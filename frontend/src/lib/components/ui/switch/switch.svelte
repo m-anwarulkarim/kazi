@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { Switch as SwitchPrimitive } from "bits-ui";
+	import { Check, X } from "lucide-svelte";
 	import { cn, type WithoutChildrenOrChild } from "$lib/utils.js";
 
 	let {
@@ -27,7 +28,13 @@
 	<SwitchPrimitive.Thumb
 		data-slot="switch-thumb"
 		class={cn(
-			"bg-gradient-to-b from-white to-slate-100 rounded-full data-[size=default]:size-5 data-[size=sm]:size-4 group-data-[size=default]/switch:data-[state=checked]:translate-x-5 group-data-[size=sm]/switch:data-[state=checked]:translate-x-4 group-data-[size=default]/switch:data-[state=unchecked]:translate-x-0.5 pointer-events-none block ring-1 ring-black/5 shadow-[0_1px_2px_rgba(0,0,0,0.3),0_1px_1px_rgba(0,0,0,0.15)] transition-transform"
+			"bg-gradient-to-b from-white to-slate-100 rounded-full group-data-[size=default]/switch:size-5 group-data-[size=sm]/switch:size-4 group-data-[size=default]/switch:data-[state=checked]:translate-x-5 group-data-[size=sm]/switch:data-[state=checked]:translate-x-4 group-data-[size=default]/switch:data-[state=unchecked]:translate-x-0.5 pointer-events-none flex items-center justify-center ring-1 ring-black/5 shadow-[0_1px_2px_rgba(0,0,0,0.3),0_1px_1px_rgba(0,0,0,0.15)] transition-transform"
 		)}
-	/>
+	>
+		{#if checked}
+			<Check class="group-data-[size=sm]/switch:size-2.5 size-3 text-emerald-600 stroke-[3]" />
+		{:else}
+			<X class="group-data-[size=sm]/switch:size-2.5 size-3 text-slate-400 stroke-[2.5]" />
+		{/if}
+	</SwitchPrimitive.Thumb>
 </SwitchPrimitive.Root>

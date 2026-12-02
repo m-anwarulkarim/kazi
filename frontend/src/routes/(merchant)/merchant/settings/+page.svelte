@@ -150,6 +150,90 @@
 	let latitude = $state('');
 	let longitude = $state('');
 	let geocodingAddress = $state(false);
+
+	// Store Schedule & Slots
+	const WEEK_DAYS = [
+		{ key: 'Mon', en: 'Mon', bn: 'সোম' },
+		{ key: 'Tue', en: 'Tue', bn: 'মঙ্গল' },
+		{ key: 'Wed', en: 'Wed', bn: 'বুধ' },
+		{ key: 'Thu', en: 'Thu', bn: 'বৃহঃ' },
+		{ key: 'Fri', en: 'Fri', bn: 'শুক্র' },
+		{ key: 'Sat', en: 'Sat', bn: 'শনি' },
+		{ key: 'Sun', en: 'Sun', bn: 'রবি' }
+	];
+	let is247 = $state(false);
+	let openDays = $state<string[]>(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']);
+	let scheduleSlots = $state<Array<{ slot: string; open: string; close: string }>>([
+		{ slot: 'Breakfast', open: '08:00', close: '11:30' },
+		{ slot: 'Lunch', open: '12:00', close: '16:00' },
+		{ slot: 'Dinner', open: '18:00', close: '23:00' }
+	]);
+	let savingSchedule = $state(false);
+
+	function toggleOpenDay(dayKey: string) {
+		if (openDays.includes(dayKey)) {
+			openDays = openDays.filter((d) => d !== dayKey);
+		} else {
+			openDays = [...openDays, dayKey];
+		}
+	}
+
+	function applySlotPreset(count: 2 | 3 | 4) {
+		is247 = false;
+		if (count === 2) {
+			scheduleSlots = [
+				{ slot: 'Lunch', open: '11:00', close: '16:00' },
+				{ slot: 'Dinner', open: '17:00', close: '23:00' }
+			];
+		} else if (count === 3) {
+			scheduleSlots = [
+				{ slot: 'Breakfast', open: '08:00', close: '11:30' },
+				{ slot: 'Lunch', open: '12:00', close: '16:00' },
+				{ slot: 'Dinner', open: '18:00', close: '23:00' }
+			];
+		} else {
+			scheduleSlots = [
+				{ slot: 'Breakfast', open: '07:30', close: '11:00' },
+				{ slot: 'Lunch', open: '12:00', close: '15:30' },
+				{ slot: 'Snacks', open: '16:00', close: '18:30' },
+				{ slot: 'Dinner', open: '19:00', close: '23:30' }
+			];
+		}
+	}
+
+	function addCustomSlot() {
+		is247 = false;
+		scheduleSlots = [...scheduleSlots, { slot: 'Custom', open: '09:00', close: '22:00' }];
+	}
+
+	async function saveStoreSchedule() {
+		if (!merchantId || savingSchedule) return;
+		savingSchedule = true;
+		try {
+			const hoursPayload: Array<{ day: string; open: string; close: string; slot?: string; is_24_7?: boolean; closed?: boolean }> = [];
+			for (const d of WEEK_DAYS) {
+				if (!openDays.includes(d.key)) {
+					hoursPayload.push({ day: d.key, open: '00:00', close: '00:00', closed: true });
+				} else if (is247) {
+					hoursPayload.push({ day: d.key, open: '00:00', close: '23:59', slot: '24/7', is_24_7: true });
+				} else {
+					for (const s of scheduleSlots) {
+						hoursPayload.push({ day: d.key, open: s.open, close: s.close, slot: s.slot });
+					}
+				}
+			}
+			const res = await api.put('/restaurants/my/store-hours', { hours: hoursPayload });
+			if (res.success) {
+				toast.success(tr('Store schedule saved successfully', 'স্টোরের সময়সূচী সফলভাবে সংরক্ষিত হয়েছে'));
+			} else {
+				toast.error(res.error || tr('Failed to save schedule', 'সময়সূচী সংরক্ষণ করা যায়নি'));
+			}
+		} catch {
+			toast.error(t('unable_to_connect_to_the_server'));
+		} finally {
+			savingSchedule = false;
+		}
+	}
 	/** values as loaded from the server, so only what really changed is sent */
 	let saved = $state({
 		prepTime: 0,
@@ -543,9 +627,17 @@
 				bankAccountNumber = bAccNum;
 				bankAccountName = bAccName;
 				routingNumber = bRouting;
-				toast.success(
-					t('payout_bank_accounts_saved_successfully')
-				);
+				const hasBank = Boolean(bName || bAccNum || bAccName || bBranch || bRouting);
+				const hasMfs = Boolean(bkash || nagad || rocket);
+				if (hasBank && hasMfs) {
+					toast.success(t('payout_bank_accounts_saved_successfully'));
+				} else if (hasBank) {
+					toast.success(tr('Bank account details saved successfully', 'ব্যাংক অ্যাকাউন্টের তথ্য সফলভাবে সংরক্ষিত হয়েছে'));
+				} else if (hasMfs) {
+					toast.success(tr('Mobile banking (MFS) payout saved successfully', 'মোবাইল ব্যাংকিং (MFS) পেআউট সফলভাবে সংরক্ষিত হয়েছে'));
+				} else {
+					toast.success(tr('Default payout method saved (no bank or MFS details entered)', 'ডিফল্ট পেআউট মেথড সংরক্ষিত হয়েছে (কোনো ব্যাংক বা MFS তথ্য দেওয়া হয়নি)'));
+				}
 			} else {
 				toast.error(
 					res.error ||
@@ -920,7 +1012,7 @@
 
 				<div>
 					<label for="prep-time-input" class="text-xs text-slate-700 dark:text-slate-300 font-bold block mb-1.5">
-						{t('average_prep_time_minutes')}
+						{tr('Kitchen Prep Time (Internal — Rider Dispatch)', 'রান্নার প্রস্তুতির সময় (ইন্টারনাল — রাইডার ডাকার হিসাব)')}
 					</label>
 					<input
 						id="prep-time-input"
@@ -938,14 +1030,14 @@
 					/>
 					<p id="prep-time-help" class="text-[11px] mt-1.5 {formErrors.prep ? 'text-rose-600 font-semibold' : 'text-slate-400 dark:text-slate-500'}">
 						{formErrors.prep ??
-							t('customers_see_an_estimated_prep_time_based_on_this')}
+							tr('Internal kitchen time used to decide when to dispatch a delivery rider.', 'এটি ইন্টারনাল সময় — খাবার তৈরি হওয়ার ঠিক আগে রাইডারকে ডাকার জন্য ব্যবহৃত হয়।')}
 					</p>
 				</div>
 
 				<!-- Manual Delivery Time Range -->
 				<div class="sm:col-span-2">
 					<label class="text-xs text-slate-700 dark:text-slate-300 font-bold block mb-1.5">
-						{t('manual_delivery_time_minutes')}
+						{tr('Customer Delivery Time Range (Total Minutes Shown to Customer)', 'ডেলিভারি সময়সীমা (কাস্টমারের কাছে দেখানো মোট সময়)')}
 					</label>
 					<div class="flex items-center gap-3">
 						<div class="flex-1">
@@ -1208,6 +1300,102 @@
 				</div>
 			</div>
 		</div>
+
+		<!-- Store Schedule & Time Slots Card -->
+		<section class="p-6 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs space-y-5">
+			<div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3">
+				<div class="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
+					<Clock class="w-4 h-4 text-[#5B4DFF]" />
+					<span>{tr('Store Schedule & Time Slots', 'স্টোর শিডিউল ও টাইম স্লট')}</span>
+				</div>
+				<div class="flex flex-wrap items-center gap-2">
+					<button
+						type="button"
+						onclick={() => (is247 = !is247)}
+						class="px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer {is247
+							? 'bg-emerald-600 text-white border-emerald-600'
+							: 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'}"
+					>
+						{is247 ? tr('24/7 Active', '২৪/৭ চালু') : tr('Enable 24/7', '২৪/৭ চালু করুন')}
+					</button>
+					<button type="button" onclick={() => applySlotPreset(2)} class="px-2.5 py-1.5 rounded-xl text-[11px] font-semibold border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">
+						{tr('2 Slots', '২ স্লট')}
+					</button>
+					<button type="button" onclick={() => applySlotPreset(3)} class="px-2.5 py-1.5 rounded-xl text-[11px] font-semibold border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">
+						{tr('3 Slots', '৩ স্লট')}
+					</button>
+					<button type="button" onclick={() => applySlotPreset(4)} class="px-2.5 py-1.5 rounded-xl text-[11px] font-semibold border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">
+						{tr('4 Slots', '৪ স্লট')}
+					</button>
+					<button type="button" onclick={addCustomSlot} class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 cursor-pointer">
+						+ {tr('Custom Slot', 'কাস্টম স্লট')}
+					</button>
+				</div>
+			</div>
+
+			<!-- Weekly Open Days -->
+			<div class="space-y-2">
+				<span class="text-xs font-bold text-slate-700 dark:text-slate-300 block">
+					{tr('Weekly Open Days', 'সপ্তাহের যে দিনগুলো খোলা থাকবে')}
+				</span>
+				<div class="flex flex-wrap gap-2">
+					{#each WEEK_DAYS as d (d.key)}
+						<button
+							type="button"
+							onclick={() => toggleOpenDay(d.key)}
+							class="px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer {openDays.includes(d.key)
+								? 'bg-[#5B4DFF] text-white border-[#5B4DFF]'
+								: 'bg-slate-50 dark:bg-slate-800 text-slate-500 border-slate-200 dark:border-slate-700'}"
+						>
+							{i18n.isBangla ? d.bn : d.en}
+						</button>
+					{/each}
+				</div>
+			</div>
+
+			{#if !is247}
+				<div class="space-y-2.5">
+					{#each scheduleSlots as sl, idx (idx)}
+						<div class="grid grid-cols-1 sm:grid-cols-4 gap-2 items-center p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200/80 dark:border-slate-800">
+							<Input
+								type="text"
+								bind:value={sl.slot}
+								placeholder={tr('Slot name (e.g. Lunch)', 'স্লটের নাম')}
+								class="h-9 text-xs bg-white dark:bg-slate-900"
+							/>
+							<Input type="time" bind:value={sl.open} class="h-9 text-xs bg-white dark:bg-slate-900 font-mono" />
+							<Input type="time" bind:value={sl.close} class="h-9 text-xs bg-white dark:bg-slate-900 font-mono" />
+							<div class="flex justify-end">
+								{#if scheduleSlots.length > 1}
+									<button
+										type="button"
+										onclick={() => (scheduleSlots = scheduleSlots.filter((_, i) => i !== idx))}
+										class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-rose-600 hover:bg-rose-50 cursor-pointer"
+									>
+										{tr('Remove', 'সরান')}
+									</button>
+								{/if}
+							</div>
+						</div>
+					{/each}
+				</div>
+			{:else}
+				<div class="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-800 dark:text-emerald-300 font-semibold">
+					{tr('Store is configured to stay open 24/7 on all selected days.', 'নির্বাচিত দিনগুলোতে স্টোর ২৪ ঘণ্টা খোলা থাকবে।')}
+				</div>
+			{/if}
+
+			<div class="flex justify-end">
+				<Button
+					type="button"
+					onclick={saveStoreSchedule}
+					disabled={savingSchedule}
+					class="rounded-xl bg-[#5B4DFF] hover:bg-[#4838F5] text-white text-xs font-bold h-9 px-4 cursor-pointer"
+				>
+					{savingSchedule ? tr('Saving...', 'সংরক্ষণ হচ্ছে...') : tr('Save Schedule', 'শিডিউল সেভ করুন')}
+				</Button>
+			</div>
+		</section>
 
 		<!-- Payout & Bank Account Configuration Card -->
 		<section

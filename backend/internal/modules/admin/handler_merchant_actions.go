@@ -290,3 +290,41 @@ func (h *AdminHandler) UpdateMerchantLocation(w http.ResponseWriter, r *http.Req
 
 	response.Success(w, http.StatusOK, "Merchant location updated successfully", resp)
 }
+
+const docReqSettingKey = "onboarding.document_requirements"
+
+// GetDocumentRequirements returns per-vertical / per-country dynamic document requirement rules.
+func (h *AdminHandler) GetDocumentRequirements(w http.ResponseWriter, r *http.Request) {
+	var raw string
+	err := h.db().WithContext(r.Context()).
+		Raw(`SELECT value FROM system_settings WHERE key = ? LIMIT 1`, docReqSettingKey).
+		Scan(&raw).Error
+	if err != nil || strings.TrimSpace(raw) == "" {
+		response.Success(w, http.StatusOK, "Document requirements", map[string]any{"rules": []any{}})
+		return
+	}
+	var parsed any
+	if jsonErr := json.Unmarshal([]byte(raw), &parsed); jsonErr != nil {
+		response.Success(w, http.StatusOK, "Document requirements", map[string]any{"rules": []any{}})
+		return
+	}
+	response.Success(w, http.StatusOK, "Document requirements", parsed)
+}
+
+// SaveDocumentRequirements persists per-vertical / per-country dynamic document requirement rules.
+func (h *AdminHandler) SaveDocumentRequirements(w http.ResponseWriter, r *http.Request) {
+	var body json.RawMessage
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid JSON payload")
+		return
+	}
+	if err := h.db().WithContext(r.Context()).Exec(`
+		INSERT INTO system_settings (key, value, description, created_at, updated_at)
+		VALUES (?, ?, 'Dynamic vertical/country document requirements builder config', now(), now())
+		ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()
+	`, docReqSettingKey, string(body)).Error; err != nil {
+		response.Error(w, http.StatusInternalServerError, "Failed to save document requirements")
+		return
+	}
+	response.Success(w, http.StatusOK, "Document requirements saved", json.RawMessage(body))
+}

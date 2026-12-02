@@ -63,6 +63,23 @@
 		}
 	}
 
+	function clearForm() {
+		form = {
+			...form,
+			name: '',
+			name_bn: '',
+			description: '',
+			price: '',
+			compare_at_price: '',
+			discount_reason: '',
+			image_url: '',
+			prep_time_min: '',
+			stock_quantity: '',
+			low_stock_threshold: ''
+		};
+		toast.info(i18n.isBangla ? 'ফর্ম ক্লিয়ার করা হয়েছে' : 'Form cleared');
+	}
+
 	function submit(e: Event) {
 		e.preventDefault();
 		const result = buildProductPayload(form);
@@ -143,6 +160,10 @@
 				<div>
 					<label for="pf-stock" class={labelCls}>{i18n.isBangla ? 'স্টক পরিমাণ (টি)' : 'Stock Quantity (units)'}</label>
 					<input id="pf-stock" type="number" min="0" bind:value={form.stock_quantity} placeholder="50" class="{inputCls} font-mono" />
+				</div>
+				<div>
+					<label for="pf-low-stock" class={labelCls}>{i18n.isBangla ? 'মিনিমাম স্টক সতর্কতা (টি)' : 'Low Stock Warning Level'}</label>
+					<input id="pf-low-stock" type="number" min="0" bind:value={form.low_stock_threshold} placeholder="5" class="{inputCls} font-mono" />
 				</div>
 				<div>
 					<label for="pf-prep" class={labelCls}>{i18n.isBangla ? 'প্রস্তুতির সময় (মিনিট)' : 'Prep Time (minutes)'}</label>
@@ -259,17 +280,22 @@
 	</div>
 
 	<!-- Actions -->
-	<div class="lg:col-span-3 flex justify-end gap-2 pt-4 border-t border-slate-200/80">
-		<Button type="button" variant="outline" size="sm" onclick={oncancel} class="rounded-xl text-xs cursor-pointer">
-			{i18n.isBangla ? 'বাতিল' : 'Cancel'}
+	<div class="lg:col-span-3 flex justify-between items-center gap-2 pt-4 border-t border-slate-200/80">
+		<Button type="button" variant="ghost" size="sm" onclick={clearForm} class="rounded-xl text-xs text-slate-500 hover:text-rose-600 cursor-pointer">
+			{i18n.isBangla ? 'ফর্ম ক্লিয়ার করুন' : 'Clear Form'}
 		</Button>
-		<Button
-			type="submit"
-			size="sm"
-			disabled={saving || uploading}
-			class="rounded-xl bg-[#5B4DFF] hover:bg-[#4838F5] text-white text-xs font-bold cursor-pointer"
-		>
-			{saving ? (i18n.isBangla ? 'সংরক্ষণ হচ্ছে...' : 'Saving...') : submitLabel}
-		</Button>
+		<div class="flex gap-2">
+			<Button type="button" variant="outline" size="sm" onclick={oncancel} class="rounded-xl text-xs cursor-pointer">
+				{i18n.isBangla ? 'বাতিল' : 'Cancel'}
+			</Button>
+			<Button
+				type="submit"
+				size="sm"
+				disabled={saving || uploading}
+				class="rounded-xl bg-[#5B4DFF] hover:bg-[#4838F5] text-white text-xs font-bold cursor-pointer"
+			>
+				{saving ? (i18n.isBangla ? 'সংরক্ষণ হচ্ছে...' : 'Saving...') : submitLabel}
+			</Button>
+		</div>
 	</div>
 </form>

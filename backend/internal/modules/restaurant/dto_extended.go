@@ -350,9 +350,12 @@ type UpdateCategoryRequest struct {
 // ── Store Hours / Holidays ──────────────────────────────────────────
 
 type StoreHoursEntry struct {
-	Day   string `json:"day"`
-	Open  string `json:"open"`
-	Close string `json:"close"`
+	Day    string `json:"day"`
+	Open   string `json:"open"`
+	Close  string `json:"close"`
+	Slot   string `json:"slot,omitempty"`
+	Is247  bool   `json:"is_24_7,omitempty"`
+	Closed bool   `json:"closed,omitempty"`
 }
 
 type HolidayEntry struct {

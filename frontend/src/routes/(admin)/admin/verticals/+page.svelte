@@ -27,7 +27,77 @@
 	} from 'lucide-svelte';
 
 	let isBn = $derived(i18n.isBangla);
-	let activeTab = $state<'offers' | 'bookings'>('offers');
+	let activeTab = $state<'offers' | 'bookings' | 'doc_builder'>('offers');
+
+	// Document Requirement Form Builder state
+	interface DocField {
+		id: string;
+		label: string;
+		label_bn: string;
+		type: 'text' | 'number' | 'datetime' | 'file';
+		required: boolean;
+	}
+	interface DocRule {
+		vertical: string;
+		country: string;
+		fields: DocField[];
+	}
+	let docRules = $state<DocRule[]>([]);
+	let docVertical = $state('pharmacy');
+	let docCountry = $state('GB');
+	let savingDocs = $state(false);
+
+	const activeDocFields = $derived.by(() => {
+		const found = docRules.find((r) => r.vertical === docVertical && r.country === docCountry);
+		return found ? found.fields : [];
+	});
+
+	function ensureActiveDocRule(): DocRule {
+		let found = docRules.find((r) => r.vertical === docVertical && r.country === docCountry);
+		if (!found) {
+			found = { vertical: docVertical, country: docCountry, fields: [] };
+			docRules = [...docRules, found];
+		}
+		return found;
+	}
+
+	function addDocField(type: DocField['type'] = 'text') {
+		const rule = ensureActiveDocRule();
+		const next: DocField = {
+			id: `fld_${Date.now()}`,
+			label: type === 'file' ? 'License / Document Upload' : type === 'number' ? 'Registration Number' : type === 'datetime' ? 'Expiry Date' : 'Document Title',
+			label_bn: type === 'file' ? 'ডকুমেন্ট আপলোড' : type === 'number' ? 'রেজিস্ট্রেশন নাম্বার' : type === 'datetime' ? 'মেয়াদের তারিখ' : 'ডকুমেন্টের নাম',
+			type,
+			required: true
+		};
+		docRules = docRules.map((r) =>
+			r.vertical === docVertical && r.country === docCountry ? { ...r, fields: [...rule.fields, next] } : r
+		);
+	}
+
+	function removeDocField(fieldId: string) {
+		docRules = docRules.map((r) =>
+			r.vertical === docVertical && r.country === docCountry
+				? { ...r, fields: r.fields.filter((f) => f.id !== fieldId) }
+				: r
+		);
+	}
+
+	async function saveDocRequirements() {
+		savingDocs = true;
+		try {
+			const res = await api.put('/admin/document-requirements', { rules: docRules });
+			if (res.success) {
+				toast.success(isBn ? 'ডকুমেন্ট রিকোয়ারমেন্ট সেভ হয়েছে' : 'Document requirements saved');
+			} else {
+				toast.error(res.error || 'Failed to save');
+			}
+		} catch {
+			toast.error('Server error');
+		} finally {
+			savingDocs = false;
+		}
+	}
 	let filterVertical = $state('all');
 	let filterStatus = $state('all');
 	let searchQuery = $state('');
@@ -51,12 +121,16 @@
 		loading = true;
 		try {
 			const vParam = filterVertical !== 'all' ? `&vertical=${filterVertical}` : '';
-			const [offRes, bkRes] = await Promise.all([
+			const [offRes, bkRes, docRes] = await Promise.all([
 				api.get<VerticalOffer[]>(`/admin/verticals/offers?q=${encodeURIComponent(searchQuery)}${vParam}`),
-				api.get<any[]>(`/admin/verticals/bookings?q=${encodeURIComponent(searchQuery)}${vParam}${filterStatus !== 'all' ? `&status=${filterStatus}` : ''}`)
+				api.get<any[]>(`/admin/verticals/bookings?q=${encodeURIComponent(searchQuery)}${vParam}${filterStatus !== 'all' ? `&status=${filterStatus}` : ''}`),
+				api.get<{ rules?: DocRule[] }>('/admin/document-requirements').catch(() => ({ success: false, data: null }))
 			]);
 			offers = offRes.success && Array.isArray(offRes.data) ? offRes.data : [];
 			bookings = bkRes.success && Array.isArray(bkRes.data) ? bkRes.data : [];
+			if (docRes.success && docRes.data && Array.isArray(docRes.data.rules)) {
+				docRules = docRes.data.rules;
+			}
 		} catch (err: any) {
 			toast.error(err?.message || 'Failed to load data');
 		} finally {
@@ -240,6 +314,15 @@
 				}`}
 			>
 				{isBn ? `কাস্টমার বুকিং ও Rx (${bookings.length})` : `Customer Bookings & Rx (${bookings.length})`}
+			</button>
+			<button
+				type="button"
+				onclick={() => (activeTab = 'doc_builder')}
+				class={`px-4 py-2 rounded-xl text-xs font-bold cursor-pointer transition-all ${
+					activeTab === 'doc_builder' ? 'bg-[#5B4DFF] text-white' : 'bg-slate-100 text-slate-600'
+				}`}
+			>
+				{isBn ? 'ডকুমেন্ট ফর্ম বিল্ডার' : 'Document Form Builder'}
 			</button>
 		</div>
 
@@ -427,6 +510,76 @@
 				{/each}
 			</div>
 		{/if}
+	{:else if activeTab === 'doc_builder'}
+		<Card class="rounded-2xl border-slate-200/80 shadow-2xs">
+			<CardContent class="p-6 space-y-5">
+				<div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+					<div>
+						<h2 class="text-base font-black text-slate-900">
+							{isBn ? 'ভার্টিকেল ও এলাকাভিত্তিক ডকুমেন্ট ফর্ম বিল্ডার' : 'Vertical & Area Document Requirement Builder'}
+						</h2>
+						<p class="text-xs text-slate-500 mt-0.5">
+							{isBn ? 'টেক্সট, নিউমেরিক, ডেট/টাইম ও ফাইল ফিল্ড যোগ করে প্রতিটি ভার্টিকেল ও দেশের জন্য ডকুমেন্ট রিকোয়ারমেন্ট সেট করুন।' : 'Configure text, numeric, date/time, and file upload fields per vertical and country.'}
+						</p>
+					</div>
+					<div class="flex flex-wrap items-center gap-2">
+						<select bind:value={docVertical} class="h-9 px-3 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold">
+							<option value="restaurant">Restaurant / Food</option>
+							<option value="pharmacy">Pharmacy</option>
+							<option value="grocery">Grocery / Mart</option>
+							<option value="rider">Rider / Driver</option>
+							<option value="telehealth">Telehealth</option>
+						</select>
+						<select bind:value={docCountry} class="h-9 px-3 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold">
+							<option value="BD">BD (Bangladesh)</option>
+							<option value="GB">GB (United Kingdom)</option>
+							<option value="US">US (United States)</option>
+							<option value="ALL">ALL (Global Default)</option>
+						</select>
+						<Button size="sm" onclick={saveDocRequirements} disabled={savingDocs} class="rounded-xl h-9 px-4 bg-[#5B4DFF] text-white text-xs font-bold cursor-pointer">
+							{savingDocs ? (isBn ? 'সেভ হচ্ছে...' : 'Saving...') : (isBn ? 'ফর্ম সেভ করুন' : 'Save Form')}
+						</Button>
+					</div>
+				</div>
+
+				<div class="flex flex-wrap gap-2">
+					<Button variant="outline" size="sm" onclick={() => addDocField('text')} class="rounded-xl text-xs font-bold cursor-pointer">+ Text Box</Button>
+					<Button variant="outline" size="sm" onclick={() => addDocField('number')} class="rounded-xl text-xs font-bold cursor-pointer">+ Numeric Box</Button>
+					<Button variant="outline" size="sm" onclick={() => addDocField('datetime')} class="rounded-xl text-xs font-bold cursor-pointer">+ Date / Time</Button>
+					<Button variant="outline" size="sm" onclick={() => addDocField('file')} class="rounded-xl text-xs font-bold cursor-pointer">+ File Upload</Button>
+				</div>
+
+				{#if activeDocFields.length === 0}
+					<div class="p-8 rounded-2xl border border-dashed border-slate-200 text-center text-xs text-slate-400">
+						{isBn ? 'এই ভার্টিকেল ও দেশের জন্য এখনো কোনো ডকুমেন্ট ফিল্ড যোগ করা হয়নি। উপরের বাটন থেকে ফিল্ড যোগ করুন।' : 'No fields configured for this vertical & country yet. Use the buttons above to add fields.'}
+					</div>
+				{:else}
+					<div class="space-y-2.5">
+						{#each activeDocFields as fld (fld.id)}
+							<div class="grid grid-cols-1 sm:grid-cols-5 gap-2 items-center p-3 rounded-xl bg-slate-50 border border-slate-200">
+								<input bind:value={fld.label} placeholder="Field Label (EN)" class="h-9 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold" />
+								<input bind:value={fld.label_bn} placeholder="Field Label (BN)" class="h-9 px-2.5 rounded-lg border border-slate-200 bg-white text-xs" />
+								<select bind:value={fld.type} class="h-9 px-2 rounded-lg border border-slate-200 bg-white text-xs font-bold">
+									<option value="text">Text</option>
+									<option value="number">Numeric</option>
+									<option value="datetime">Date / Time</option>
+									<option value="file">File Upload</option>
+								</select>
+								<label class="flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+									<input type="checkbox" bind:checked={fld.required} />
+									<span>{isBn ? 'বাধ্যতামূলক' : 'Required'}</span>
+								</label>
+								<div class="flex justify-end">
+									<Button variant="ghost" size="sm" onclick={() => removeDocField(fld.id)} class="text-rose-600 text-xs font-bold cursor-pointer">
+										<Trash2 class="w-3.5 h-3.5" />
+									</Button>
+								</div>
+							</div>
+						{/each}
+					</div>
+				{/if}
+			</CardContent>
+		</Card>
 	{/if}
 </div>
 

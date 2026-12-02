@@ -18,6 +18,7 @@
 	accent="from-[#072B22] via-[#0C4235] to-[#051F19] border border-[#00EB79]/25"
 	allowPrescription={true}
 	categories={[
+		{ key: 'emergency_injection', en: 'Emergency Injection (Clinic)', bn: 'জরুরি ইনজেকশন (ক্লিনিক)' },
 		{ key: 'fever', en: 'Fever & Pain', bn: 'জ্বর ও ব্যথা' },
 		{ key: 'gastric', en: 'Gastric', bn: 'গ্যাস্ট্রিক' },
 		{ key: 'electrolyte', en: 'Electrolyte', bn: 'ইলেকট্রোলাইট' },

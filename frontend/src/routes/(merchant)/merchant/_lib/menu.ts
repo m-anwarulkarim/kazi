@@ -78,6 +78,7 @@ export interface ProductFormState {
 	image_url: string;
 	prep_time_min: number | '';
 	stock_quantity: number | '';
+	low_stock_threshold?: number | '';
 	dietary_type: DietaryType;
 	// Global shipping fields
 	is_global_shippable: boolean;
@@ -188,6 +189,13 @@ export function buildProductPayload(form: ProductFormState): PayloadResult {
 		const stockVal = Number(form.stock_quantity);
 		if (Number.isFinite(stockVal) && stockVal >= 0) {
 			payload.stock_quantity = Math.round(stockVal);
+		}
+	}
+
+	if (form.low_stock_threshold !== '' && form.low_stock_threshold !== null && form.low_stock_threshold !== undefined) {
+		const minStockVal = Number(form.low_stock_threshold);
+		if (Number.isFinite(minStockVal) && minStockVal >= 0) {
+			payload.low_stock_threshold = Math.round(minStockVal);
 		}
 	}
 

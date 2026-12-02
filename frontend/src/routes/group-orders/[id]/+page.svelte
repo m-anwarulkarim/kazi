@@ -70,6 +70,28 @@
     }
   }
 
+  let invitePhone = $state('');
+
+  function sendDirectInvite() {
+    const cleaned = invitePhone.trim().replace(/[^\d+]/g, '');
+    const msg = encodeURIComponent(
+      isBn
+        ? `আমাদের KAZI গ্রুপ অর্ডারে যোগ দিন! আপনার পছন্দের খাবার যোগ করতে এই লিংকে ক্লিক করুন: ${shareUrl}`
+        : `Join our KAZI Group Order! Pick your items here: ${shareUrl}`
+    );
+    if (cleaned.length >= 6) {
+      const waDigits = cleaned.replace(/^\+/, '');
+      window.open(`https://wa.me/${waDigits}?text=${msg}`, '_blank', 'noopener,noreferrer');
+      invitePhone = '';
+      return;
+    }
+    if (typeof navigator !== 'undefined' && navigator.share) {
+      navigator.share({ title: 'KAZI Group Order', text: decodeURIComponent(msg), url: shareUrl }).catch(() => {});
+    } else {
+      copyShareLink();
+    }
+  }
+
   async function handleLock() {
     locking = true;
     try {
@@ -241,6 +263,18 @@
               <Button size="sm" class="shrink-0 rounded-lg bg-orange-500 hover:bg-orange-600 text-white" onclick={copyShareLink}>
                 <Copy class="mr-1 h-3.5 w-3.5" />
                 {isBn ? 'কপি' : 'Copy'}
+              </Button>
+            </div>
+            <div class="mt-2.5 flex items-center gap-2">
+              <input
+                type="tel"
+                bind:value={invitePhone}
+                placeholder={isBn ? 'বন্ধুর মোবাইল নাম্বার দিন (যেমন: +88017...)' : 'Enter friend phone (+88017... / +44...)'}
+                class="flex-1 h-8 rounded-lg border border-orange-200 bg-white px-3 text-xs text-slate-700 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200"
+              />
+              <Button size="sm" variant="outline" class="shrink-0 h-8 rounded-lg border-orange-300 text-orange-700 hover:bg-orange-100 text-xs font-bold" onclick={sendDirectInvite}>
+                <Share2 class="mr-1 h-3.5 w-3.5" />
+                {isBn ? 'পাঠান' : 'Send'}
               </Button>
             </div>
           </CardContent>
