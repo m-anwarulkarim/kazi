@@ -114,6 +114,7 @@ type logisticsRepository struct {
 }
 
 func NewLogisticsRepository(db *gorm.DB) LogisticsRepository {
+	EnsureWorkingZoneSchema(db)
 	return &logisticsRepository{db: db}
 }
 

@@ -15,6 +15,7 @@ interface RawProduct {
 	description_bn?: string;
 	price?: number;
 	compare_at_price?: number | null;
+	discount_reason?: string;
 	image_url?: string;
 	image_urls?: string[];
 	stock_quantity?: number | null;
@@ -48,6 +49,7 @@ export interface MenuItem {
 	image_url: string;
 	base_price: number; // BDT
 	compare_at_price: number | null; // BDT or null
+	discount_reason: string;
 	prep_time_min: number | null;
 	stock_quantity: number | null;
 	dietary_tags: string[];
@@ -71,6 +73,7 @@ export interface ProductFormState {
 	description: string;
 	price: number | '';
 	compare_at_price: number | '';
+	discount_reason: string;
 	category_id: string;
 	image_url: string;
 	prep_time_min: number | '';
@@ -105,6 +108,7 @@ export function emptyProductForm(categoryId = ''): ProductFormState {
 		description: '',
 		price: 250,
 		compare_at_price: '',
+		discount_reason: '',
 		category_id: categoryId && categoryId !== UNCATEGORIZED_ID ? categoryId : '',
 		image_url: '',
 		prep_time_min: 20,
@@ -126,6 +130,7 @@ export function productToForm(item: MenuItem): ProductFormState {
 		description: item.description || '',
 		price: item.base_price,
 		compare_at_price: item.compare_at_price ?? '',
+		discount_reason: item.discount_reason || '',
 		category_id: item.category_id && item.category_id !== UNCATEGORIZED_ID ? item.category_id : '',
 		image_url: item.image_url || '',
 		prep_time_min: item.prep_time_min !== null ? item.prep_time_min : '',
@@ -170,6 +175,7 @@ export function buildProductPayload(form: ProductFormState): PayloadResult {
 	} else {
 		payload.compare_at_price = 0;
 	}
+	payload.discount_reason = form.discount_reason.trim();
 
 	if (form.prep_time_min !== '' && form.prep_time_min !== null) {
 		const prepVal = Number(form.prep_time_min);
@@ -261,6 +267,7 @@ export async function fetchMenu(merchantId: string | null = null): Promise<MenuC
 							'',
 						base_price: Number((Number(p.price || 0) / 100).toFixed(2)),
 						compare_at_price: compareAtBdt,
+						discount_reason: p.discount_reason || '',
 						prep_time_min: p.prep_time_min != null ? Number(p.prep_time_min) : null,
 						stock_quantity: p.stock_quantity != null ? Number(p.stock_quantity) : null,
 						dietary_tags: tags,

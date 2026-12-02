@@ -124,6 +124,7 @@ type Product struct {
 	SKU             *string        `gorm:"size:100" json:"sku,omitempty"`
 	Price           int64          `gorm:"not null" json:"price"`
 	CompareAtPrice  *int64         `json:"compare_at_price,omitempty"`
+	DiscountReason  *string        `gorm:"size:120" json:"discount_reason,omitempty"`
 	CostPrice       *int64         `json:"cost_price,omitempty"`
 	Currency        string         `gorm:"size:3;default:'BDT'" json:"currency"`
 	ImageURLs       StringArr      `gorm:"type:varchar(500)[];column:image_urls" json:"image_urls,omitempty"`

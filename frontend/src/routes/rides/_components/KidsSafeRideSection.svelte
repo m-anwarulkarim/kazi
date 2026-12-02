@@ -128,6 +128,20 @@
 	let newGuardianName = $state('');
 	let newGuardianRole = $state('school_guard');
 	let newGuardianPhone = $state('');
+	let guardianPhoneTouched = $state(false);
+	let emergencyPhoneTouched = $state(false);
+
+	$effect(() => {
+		const userPhone = auth.user?.phone;
+		if (userPhone) {
+			if (!guardianPhoneTouched && !newGuardianPhone) {
+				newGuardianPhone = userPhone;
+			}
+			if (!emergencyPhoneTouched && !newEmergencyPhone) {
+				newEmergencyPhone = userPhone;
+			}
+		}
+	});
 
 	let selectedChild = $derived(children.find((c) => c.id === selectedChildId) || children[0]);
 
@@ -199,7 +213,8 @@
 				showAddChildModal = false;
 				newChildName = '';
 				newSchoolName = '';
-				newEmergencyPhone = '';
+				newEmergencyPhone = auth.user?.phone || '';
+				emergencyPhoneTouched = false;
 				await loadChildren();
 			} else {
 				toast.error(res.error || (isBn ? 'সংরক্ষণ ব্যর্থ' : 'Failed to save child'));
@@ -228,7 +243,8 @@
 				toast.success(isBn ? 'অনুমোদিত ব্যক্তি যুক্ত হয়েছে!' : 'Authorized guardian added!');
 				showAddGuardianModal = false;
 				newGuardianName = '';
-				newGuardianPhone = '';
+				newGuardianPhone = auth.user?.phone || '';
+				guardianPhoneTouched = false;
 				await loadChildren();
 			} else {
 				toast.error(res.error || (isBn ? 'সংরক্ষণ ব্যর্থ' : 'Failed to save guardian'));
@@ -864,7 +880,7 @@
 			</div>
 			<div>
 				<Label class="text-xs font-bold mb-1 block">{isBn ? 'জরুরি যোগাযোগের ফোন নম্বর *' : 'Emergency Contact Phone *'}</Label>
-				<Input bind:value={newEmergencyPhone} placeholder="+1 555-0199" class="h-9 text-xs rounded-xl" />
+				<Input bind:value={newEmergencyPhone} oninput={() => (emergencyPhoneTouched = true)} placeholder="+1 555-0199" class="h-9 text-xs rounded-xl" />
 			</div>
 			<div>
 				<Label class="text-xs font-bold mb-1 block">{isBn ? 'অ্যালার্জি বা বিশেষ নির্দেশনা (ঐচ্ছিক)' : 'Medical / Allergy Notes (Optional)'}</Label>
@@ -906,7 +922,7 @@
 			</div>
 			<div>
 				<Label class="text-xs font-bold mb-1 block">{isBn ? 'মোবাইল নম্বর *' : 'Phone Number *'}</Label>
-				<Input bind:value={newGuardianPhone} placeholder="+1 555-0199" class="h-9 text-xs rounded-xl" />
+				<Input bind:value={newGuardianPhone} oninput={() => (guardianPhoneTouched = true)} placeholder="+1 555-0199" class="h-9 text-xs rounded-xl" />
 			</div>
 		</div>
 		<Dialog.Footer class="pt-2">

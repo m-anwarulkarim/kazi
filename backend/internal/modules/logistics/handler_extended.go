@@ -135,6 +135,7 @@ func (h *LogisticsHandler) RegisterExtendedRoutes(r chi.Router, authMiddleware, 
 		protected.Put("/drivers/me/working-zone", h.SetWorkingZone)
 		protected.Delete("/drivers/me/working-zone", h.ClearWorkingZone)
 		protected.Put("/drivers/me/location-mode", h.SetLocationMode)
+		protected.Put("/drivers/me/pharmacy-24-7", h.SetPharmacy247)
 
 		// Heatmap
 		protected.Get("/drivers/heatmap", h.GetDemandHeatmap)

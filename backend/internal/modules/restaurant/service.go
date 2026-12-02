@@ -625,6 +625,9 @@ func (s *restaurantService) CreateProduct(ctx context.Context, req *CreateProduc
 		cp := restoFixToPaisa(req.CompareAt)
 		product.CompareAtPrice = &cp
 	}
+	if dr := strings.TrimSpace(req.DiscountReason); dr != "" {
+		product.DiscountReason = &dr
+	}
 	if req.CostPrice > 0 {
 		cp := restoFixToPaisa(req.CostPrice)
 		product.CostPrice = &cp
@@ -675,6 +678,14 @@ func (s *restaurantService) UpdateProduct(ctx context.Context, merchantID, produ
 			product.CompareAtPrice = &ca
 		} else {
 			product.CompareAtPrice = nil
+		}
+	}
+	if req.DiscountReason != nil {
+		dr := strings.TrimSpace(*req.DiscountReason)
+		if dr != "" {
+			product.DiscountReason = &dr
+		} else {
+			product.DiscountReason = nil
 		}
 	}
 	if req.DietaryTags != nil {

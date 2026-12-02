@@ -52,12 +52,18 @@ class AuthStore {
 
 	constructor() {
 		if (typeof window !== 'undefined') {
-			// Check sessionStorage first (merchant/rider), then localStorage (customer/admin/super_admin)
+			// Each tab keeps its active session in sessionStorage, falling back to localStorage only when empty
 			const ssToken = sessionStorage.getItem('access_token');
 			const lsToken = localStorage.getItem('access_token');
 			const savedToken = ssToken || lsToken;
-			const storage = ssToken ? sessionStorage : localStorage;
-			const savedUser = storage.getItem('kazi_user');
+			if (!ssToken && lsToken) {
+				sessionStorage.setItem('access_token', lsToken);
+				const lsRefresh = localStorage.getItem('refresh_token');
+				if (lsRefresh) sessionStorage.setItem('refresh_token', lsRefresh);
+				const lsUser = localStorage.getItem('kazi_user');
+				if (lsUser) sessionStorage.setItem('kazi_user', lsUser);
+			}
+			const savedUser = sessionStorage.getItem('kazi_user') || localStorage.getItem('kazi_user');
 			if (savedToken) {
 				this.token = savedToken;
 				this.isLoggedIn = true;
@@ -65,7 +71,8 @@ class AuthStore {
 					try {
 						this.user = JSON.parse(savedUser);
 					} catch {
-						storage.removeItem('kazi_user');
+						sessionStorage.removeItem('kazi_user');
+						if (!ssToken) localStorage.removeItem('kazi_user');
 					}
 				}
 			}
@@ -157,7 +164,11 @@ class AuthStore {
 		};
 		this.user = nextUser;
 		if (typeof window !== 'undefined') {
-			this.getStorage(nextUser.role).setItem('kazi_user', JSON.stringify(nextUser));
+			const serialized = JSON.stringify(nextUser);
+			sessionStorage.setItem('kazi_user', serialized);
+			if (!this.shouldUseSessionStorage(nextUser.role)) {
+				localStorage.setItem('kazi_user', serialized);
+			}
 			if (nextUser.role) {
 				const maxAge = this.cookieMaxAge(nextUser.role);
 				document.cookie = `kazi_role=${encodeURIComponent(nextUser.role)}; Path=/; SameSite=Lax;${maxAge}`;
@@ -245,9 +256,12 @@ class AuthStore {
 		this.token = accessToken;
 		this.isLoggedIn = true;
 		if (typeof window !== 'undefined') {
-			const storage = this.getStorage(this.user?.role);
-			storage.setItem('access_token', accessToken);
-			if (refreshToken) storage.setItem('refresh_token', refreshToken);
+			sessionStorage.setItem('access_token', accessToken);
+			if (refreshToken) sessionStorage.setItem('refresh_token', refreshToken);
+			if (!this.shouldUseSessionStorage(this.user?.role)) {
+				localStorage.setItem('access_token', accessToken);
+				if (refreshToken) localStorage.setItem('refresh_token', refreshToken);
+			}
 		}
 	}
 
@@ -262,17 +276,24 @@ class AuthStore {
 
 		if (typeof window !== 'undefined') {
 			const role = data.user?.role;
-			const storage = this.getStorage(role);
-			const otherStorage = storage === sessionStorage ? localStorage : sessionStorage;
+			const serializedUser = JSON.stringify(data.user);
 
-			// Clear auth data from the other storage to avoid stale sessions
-			otherStorage.removeItem('access_token');
-			otherStorage.removeItem('refresh_token');
-			otherStorage.removeItem('kazi_user');
+			// Always scope the active tab's session to sessionStorage so logging in
+			// here does not overwrite another tab's active session.
+			sessionStorage.setItem('access_token', data.access_token);
+			if (data.refresh_token) {
+				sessionStorage.setItem('refresh_token', data.refresh_token);
+			} else {
+				sessionStorage.removeItem('refresh_token');
+			}
+			sessionStorage.setItem('kazi_user', serializedUser);
 
-			storage.setItem('access_token', data.access_token);
-			if (data.refresh_token) storage.setItem('refresh_token', data.refresh_token);
-			storage.setItem('kazi_user', JSON.stringify(data.user));
+			// Persistent roles also mirror to localStorage for new tabs / reloads
+			if (!this.shouldUseSessionStorage(role)) {
+				localStorage.setItem('access_token', data.access_token);
+				if (data.refresh_token) localStorage.setItem('refresh_token', data.refresh_token);
+				localStorage.setItem('kazi_user', serializedUser);
+			}
 
 			// Session-only roles (merchant/rider) get session cookies (no Max-Age)
 			const maxAge = this.cookieMaxAge(role);
@@ -407,7 +428,11 @@ class AuthStore {
 			if (res.success && res.data) {
 				this.user = res.data;
 				if (typeof window !== 'undefined') {
-					this.getStorage(res.data.role).setItem('kazi_user', JSON.stringify(res.data));
+					const serialized = JSON.stringify(res.data);
+					sessionStorage.setItem('kazi_user', serialized);
+					if (!this.shouldUseSessionStorage(res.data.role)) {
+						localStorage.setItem('kazi_user', serialized);
+					}
 					if (res.data.role) {
 						const maxAge = this.cookieMaxAge(res.data.role);
 						document.cookie = `kazi_role=${encodeURIComponent(res.data.role)}; Path=/; SameSite=Lax;${maxAge}`;
@@ -425,7 +450,11 @@ class AuthStore {
 			if (res.success && res.data) {
 				this.user = res.data;
 				if (typeof window !== 'undefined') {
-					this.getStorage(res.data.role).setItem('kazi_user', JSON.stringify(res.data));
+					const serialized = JSON.stringify(res.data);
+					sessionStorage.setItem('kazi_user', serialized);
+					if (!this.shouldUseSessionStorage(res.data.role)) {
+						localStorage.setItem('kazi_user', serialized);
+					}
 				}
 				return { success: true };
 			}

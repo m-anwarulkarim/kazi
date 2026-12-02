@@ -36,6 +36,7 @@ type Driver struct {
 	MaxConcurrentOrders int       `gorm:"default:1" json:"max_concurrent_orders"`
 	CurrentActiveOrders int       `gorm:"default:0" json:"current_active_orders"`
 	LocationMode       string     `gorm:"column:location_mode;default:live_gps" json:"location_mode"`
+	IsPharmacy247      bool       `gorm:"column:is_pharmacy_24_7;default:false" json:"is_pharmacy_24_7"`
 	SOSContactName     *string    `gorm:"size:100;column:sos_contact_name" json:"sos_contact_name,omitempty"`
 	SOSContactPhone    *string    `gorm:"size:20;column:sos_contact_phone" json:"sos_contact_phone,omitempty"`
 	BankAccount        JSON       `gorm:"type:jsonb" json:"bank_account,omitempty"`

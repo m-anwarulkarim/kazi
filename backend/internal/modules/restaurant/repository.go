@@ -96,7 +96,22 @@ type restaurantRepository struct {
 
 func NewRestaurantRepository(db *gorm.DB) RestaurantRepository {
 	EnsureMerchantSchema(db)
+	EnsureProductSchema(db)
 	return &restaurantRepository{db: db}
+}
+
+// EnsureProductSchema guarantees product discount columns exist even if
+// the API boots before an external migration runner applies them.
+func EnsureProductSchema(db *gorm.DB) {
+	if db == nil {
+		return
+	}
+	stmts := []string{
+		`ALTER TABLE products ADD COLUMN IF NOT EXISTS discount_reason VARCHAR(120)`,
+	}
+	for _, stmt := range stmts {
+		_ = db.Exec(stmt).Error
+	}
 }
 
 // EnsureMerchantSchema guarantees pharmacy columns exist on merchants even if

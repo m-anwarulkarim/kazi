@@ -26,6 +26,12 @@
 	const labelCls = 'text-xs font-bold text-slate-700 block mb-1';
 	const currCode = $derived(country.current.currency || 'BDT');
 	const currSymbol = $derived(currCode === 'GBP' ? '£' : currCode === 'USD' ? '$' : '৳');
+	const discountPercent = $derived.by(() => {
+		const p = Number(form.price);
+		const c = Number(form.compare_at_price);
+		if (!Number.isFinite(p) || !Number.isFinite(c) || p <= 0 || c <= p) return 0;
+		return Math.round(((c - p) / c) * 100);
+	});
 
 	async function handleImageUpload(event: Event) {
 		const input = event.target as HTMLInputElement;
@@ -120,8 +126,19 @@
 					<input id="pf-price" type="number" min="0.01" step="0.01" bind:value={form.price} class="{inputCls} font-mono" />
 				</div>
 				<div>
-					<label for="pf-compare" class={labelCls}>{i18n.isBangla ? `পূর্বের / কম্পেয়ার মূল্য (${currSymbol}, ঐচ্ছিক)` : `Original / Compare-at Price (${currSymbol}, optional)`}</label>
+					<div class="flex items-center justify-between gap-2 mb-1">
+						<label for="pf-compare" class="text-xs font-bold text-slate-700">{i18n.isBangla ? `পূর্বের / কম্পেয়ার মূল্য (${currSymbol}, ঐচ্ছিক)` : `Original / Compare-at Price (${currSymbol}, optional)`}</label>
+						{#if discountPercent > 0}
+							<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-black tracking-wide">
+								{discountPercent}% OFF
+							</span>
+						{/if}
+					</div>
 					<input id="pf-compare" type="number" min="0" step="0.01" bind:value={form.compare_at_price} placeholder="320" class="{inputCls} font-mono" />
+				</div>
+				<div class="md:col-span-2">
+					<label for="pf-discount-reason" class={labelCls}>{i18n.isBangla ? 'ডিসকাউন্টের কারণ (ঐচ্ছিক, যেমন: নতুন ওপেনিং, ব্ল্যাক ফ্রাইডে)' : 'Discount Reason (optional, e.g. New Opening, Black Friday)'}</label>
+					<input id="pf-discount-reason" type="text" maxlength="120" bind:value={form.discount_reason} placeholder="e.g. New Opening, Black Friday" class={inputCls} />
 				</div>
 				<div>
 					<label for="pf-stock" class={labelCls}>{i18n.isBangla ? 'স্টক পরিমাণ (টি)' : 'Stock Quantity (units)'}</label>

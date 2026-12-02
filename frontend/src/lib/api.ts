@@ -67,25 +67,40 @@ class ApiClient {
 		return sessionStorage.getItem('refresh_token') || localStorage.getItem('refresh_token');
 	}
 
+	private isSessionOnlyUser(): boolean {
+		try {
+			const raw = sessionStorage.getItem('kazi_user') || localStorage.getItem('kazi_user');
+			if (!raw) return false;
+			const role = String(JSON.parse(raw)?.role || '').trim().toLowerCase();
+			return role === 'merchant' || role === 'driver' || role === 'rider';
+		} catch {
+			return false;
+		}
+	}
+
 	private setTokens(access: string, refresh?: string) {
 		if (typeof window === 'undefined') return;
-		const isSession =
-			!!sessionStorage.getItem('access_token') ||
-			!!sessionStorage.getItem('kazi_user');
-		const storage = isSession ? sessionStorage : localStorage;
-		storage.setItem('access_token', access);
-		if (refresh) storage.setItem('refresh_token', refresh);
+		sessionStorage.setItem('access_token', access);
+		if (refresh) sessionStorage.setItem('refresh_token', refresh);
+		if (!this.isSessionOnlyUser()) {
+			localStorage.setItem('access_token', access);
+			if (refresh) localStorage.setItem('refresh_token', refresh);
+		}
 		window.dispatchEvent(new CustomEvent('auth:refreshed', { detail: { accessToken: access } }));
 	}
 
 	private clearTokens() {
 		if (typeof window === 'undefined') return;
-		localStorage.removeItem('access_token');
-		localStorage.removeItem('refresh_token');
-		localStorage.removeItem('kazi_user');
+		const ssToken = sessionStorage.getItem('access_token');
+		const lsToken = localStorage.getItem('access_token');
 		sessionStorage.removeItem('access_token');
 		sessionStorage.removeItem('refresh_token');
 		sessionStorage.removeItem('kazi_user');
+		if (!ssToken || ssToken === lsToken) {
+			localStorage.removeItem('access_token');
+			localStorage.removeItem('refresh_token');
+			localStorage.removeItem('kazi_user');
+		}
 	}
 
 	private buildHeaders(custom: Record<string, string> = {}, skipAuth = false): Record<string, string> {

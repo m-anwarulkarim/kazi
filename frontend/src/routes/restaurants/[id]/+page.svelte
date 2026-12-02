@@ -80,6 +80,7 @@
     description: string;
     price: number;
     compare_at_price?: number;
+    discount_reason?: string;
     image_urls?: string[];
     is_available: boolean;
     addon_groups?: AddonGroup[];
@@ -145,6 +146,13 @@
 
   function priceTaka(paisa: number): number {
     return Math.round(paisa / 100);
+  }
+
+  function discountPercent(item: MenuItem): number {
+    if (!item.compare_at_price || item.compare_at_price <= item.price || item.compare_at_price <= 0) {
+      return 0;
+    }
+    return Math.round(((item.compare_at_price - item.price) / item.compare_at_price) * 100);
   }
 
   function getFilteredItems(items?: MenuItem[]): MenuItem[] {
@@ -889,10 +897,25 @@
                               </div>
                             {/if}
                             {#if item.compare_at_price && item.compare_at_price > item.price}
-                              <div
-                                class="text-[11px] text-slate-400 dark:text-slate-500 line-through"
-                              >
-                                {formatPrice(priceTaka(item.compare_at_price))}
+                              {@const offPct = discountPercent(item)}
+                              <div class="flex items-center justify-end gap-1.5 mt-0.5 flex-wrap">
+                                <span
+                                  class="text-[11px] text-slate-400 dark:text-slate-500 line-through"
+                                >
+                                  {formatPrice(priceTaka(item.compare_at_price))}
+                                </span>
+                                {#if offPct > 0}
+                                  <span class="px-1.5 py-0.5 rounded-md bg-rose-500/15 text-rose-600 dark:text-rose-400 text-[10px] font-black">
+                                    {offPct}% OFF
+                                  </span>
+                                {/if}
+                              </div>
+                            {/if}
+                            {#if item.discount_reason}
+                              <div class="mt-1 flex justify-end">
+                                <span class="px-1.5 py-0.5 rounded-md bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/25 text-[10px] font-bold">
+                                  {item.discount_reason}
+                                </span>
                               </div>
                             {/if}
                           </div>
@@ -1067,6 +1090,26 @@
               <div class="text-lg font-black text-[#00EB79]">
                 {formatPrice(modalPrice)}
               </div>
+              {#if modalItem.compare_at_price && modalItem.compare_at_price > modalItem.price}
+                {@const modalOffPct = discountPercent(modalItem)}
+                <div class="flex items-center justify-end gap-1.5 mt-0.5">
+                  <span class="text-xs text-slate-400 line-through">
+                    {formatPrice(priceTaka(modalItem.compare_at_price))}
+                  </span>
+                  {#if modalOffPct > 0}
+                    <span class="px-1.5 py-0.5 rounded-md bg-rose-500/15 text-rose-600 dark:text-rose-400 text-[10px] font-black">
+                      {modalOffPct}% OFF
+                    </span>
+                  {/if}
+                </div>
+              {/if}
+              {#if modalItem.discount_reason}
+                <div class="mt-1 flex justify-end">
+                  <span class="px-1.5 py-0.5 rounded-md bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/25 text-[10px] font-bold">
+                    {modalItem.discount_reason}
+                  </span>
+                </div>
+              {/if}
             </div>
           </div>
 

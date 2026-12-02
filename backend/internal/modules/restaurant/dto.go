@@ -51,9 +51,10 @@ type CreateProductRequest struct {
 	Name        string     `json:"name" validate:"required,min=2,max=200"`
 	Description string     `json:"description,omitempty"`
 	ImageURL    string     `json:"image_url,omitempty"`
-	Price       float64    `json:"price" validate:"required,min=0"`
-	CompareAt   float64    `json:"compare_at_price,omitempty"`
-	CostPrice   float64    `json:"cost_price,omitempty"`
+	Price          float64    `json:"price" validate:"required,min=0"`
+	CompareAt      float64    `json:"compare_at_price,omitempty"`
+	DiscountReason string     `json:"discount_reason,omitempty" validate:"max=120"`
+	CostPrice      float64    `json:"cost_price,omitempty"`
 	SKU         string     `json:"sku,omitempty"`
 	StockQty    int        `json:"stock_quantity,omitempty"`
 	PrepTimeMin int        `json:"prep_time_min,omitempty"`
@@ -73,9 +74,10 @@ type UpdateProductRequest struct {
 	Description   *string    `json:"description,omitempty"`
 	DescriptionBn *string    `json:"description_bn,omitempty"`
 	ImageURL      *string    `json:"image_url,omitempty"`
-	Price         *float64   `json:"price,omitempty"`
-	CompareAt     *float64   `json:"compare_at_price,omitempty"`
-	PrepTimeMin   *int       `json:"prep_time_min,omitempty"`
+	Price          *float64   `json:"price,omitempty"`
+	CompareAt      *float64   `json:"compare_at_price,omitempty"`
+	DiscountReason *string    `json:"discount_reason,omitempty" validate:"omitempty,max=120"`
+	PrepTimeMin    *int       `json:"prep_time_min,omitempty"`
 	StockQty      *int       `json:"stock_quantity,omitempty"`
 	DietaryTags   []string   `json:"dietary_tags,omitempty"`
 	IsAvailable   *bool      `json:"is_available,omitempty"`

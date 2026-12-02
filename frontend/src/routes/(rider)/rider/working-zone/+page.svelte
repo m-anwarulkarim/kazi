@@ -18,7 +18,8 @@
 		AlertTriangle,
 		CheckCircle2,
 		Loader2,
-		Clock
+		Clock,
+		Pill
 	} from 'lucide-svelte';
 
 	// ── Constants ──────────────────────────────────────────────────────
@@ -60,6 +61,7 @@
 		zone_name?: string;
 		set_at?: string;
 		location_mode?: 'live_gps' | 'working_zone';
+		is_pharmacy_24_7?: boolean;
 	} | null>(null);
 
 	let draftLat = $state<number | null>(null);
@@ -70,6 +72,8 @@
 	// ── Location mode (live GPS vs saved Working Zone) ─────────────────
 	let locationMode = $state<'live_gps' | 'working_zone'>('live_gps');
 	let modeSwitching = $state(false);
+	let isPharmacy247 = $state(false);
+	let pharmacy247Saving = $state(false);
 
 	const bn = $derived(i18n.isBangla);
 
@@ -119,6 +123,7 @@ function formatDate(iso?: string): string {
 			if (res.success && res.data) {
 				savedZone = res.data;
 				locationMode = res.data.location_mode || 'live_gps';
+				isPharmacy247 = Boolean(res.data.is_pharmacy_24_7);
 				if (res.data.has_zone && res.data.lat) {
 					draftLat = res.data.lat;
 					draftLng = res.data.lng!;
@@ -213,7 +218,8 @@ function formatDate(iso?: string): string {
 				lat: draftLat,
 				lng: draftLng,
 				radius_m: draftRadius,
-				zone_name: draftName.trim() || undefined
+				zone_name: draftName.trim() || undefined,
+				is_pharmacy_24_7: isPharmacy247
 			});
 			if (res.success) {
 				toast.success('Working Zone saved ✓');
@@ -295,6 +301,35 @@ function formatDate(iso?: string): string {
 			toast.error('Server error');
 		} finally {
 			modeSwitching = false;
+		}
+	}
+
+	// ── 24/7 Pharmacy Delivery Zone toggle ─────────────────────────────
+	async function togglePharmacy247() {
+		if (pharmacy247Saving) return;
+		const next = !isPharmacy247;
+		pharmacy247Saving = true;
+		try {
+			const res = await api.put<typeof savedZone>('/logistics/drivers/me/pharmacy-24-7', {
+				is_pharmacy_24_7: next
+			});
+			if (res.success) {
+				isPharmacy247 = res.data ? Boolean(res.data.is_pharmacy_24_7) : next;
+				if (savedZone) {
+					savedZone = { ...savedZone, is_pharmacy_24_7: isPharmacy247 };
+				}
+				toast.success(
+					isPharmacy247
+						? '24/7 Pharmacy Delivery Zone enabled ✓'
+						: '24/7 Pharmacy Delivery Zone disabled'
+				);
+			} else {
+				toast.error(res.error || res.message || 'Failed to update Pharmacy 24/7 mode');
+			}
+		} catch {
+			toast.error('Server error');
+		} finally {
+			pharmacy247Saving = false;
 		}
 	}
 
@@ -474,6 +509,45 @@ function formatDate(iso?: string): string {
 					{'Switching...'}
 				</div>
 			{/if}
+		</div>
+
+		<!-- 24/7 Pharmacy Delivery Zone Mode -->
+		<div class="bg-white border border-slate-200/80 rounded-2xl p-4 flex items-center justify-between gap-4 {isPharmacy247 ? 'ring-2 ring-emerald-500/30 border-emerald-200' : ''}">
+			<div class="flex items-start gap-3 min-w-0">
+				<div class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 {isPharmacy247 ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-500'}">
+					<Pill class="w-5 h-5" />
+				</div>
+				<div class="min-w-0">
+					<div class="flex items-center gap-2 flex-wrap">
+						<p class="text-sm font-bold text-slate-900">
+							{bn ? '২৪/৭ ফার্মেসি ডেলিভারি জোন' : '24/7 Pharmacy Delivery Zone'}
+						</p>
+						{#if isPharmacy247}
+							<Badge class="bg-emerald-50 text-emerald-700 border-emerald-200 text-[10px] font-bold px-2 py-0">
+								{bn ? 'চালু' : '24/7 Active'}
+							</Badge>
+						{/if}
+					</div>
+					<p class="text-xs text-slate-500 mt-0.5 leading-relaxed">
+						{bn
+							? 'চালু করলে রাত-দিন ২৪ ঘণ্টা ফার্মেসি ও জরুরি ওষুধের ডেলিভারি রিকোয়েস্ট পাবেন'
+							: 'Enable to receive urgent 24/7 pharmacy & medicine delivery requests in your zone'}
+					</p>
+				</div>
+			</div>
+			<button
+				type="button"
+				role="switch"
+				aria-checked={isPharmacy247}
+				aria-label="Toggle 24/7 Pharmacy Delivery Zone"
+				disabled={pharmacy247Saving}
+				onclick={togglePharmacy247}
+				class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none disabled:opacity-50 {isPharmacy247 ? 'bg-emerald-500' : 'bg-slate-200'}"
+			>
+				<span
+					class="pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out {isPharmacy247 ? 'translate-x-5' : 'translate-x-0'}"
+				></span>
+			</button>
 		</div>
 
 		<!-- Current mode status banner -->
