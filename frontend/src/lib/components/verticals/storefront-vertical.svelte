@@ -302,6 +302,9 @@
 			const res = await api.upload<{ url: string }>('/upload?folder=prescriptions', fd);
 			if (res.success && res.data?.url) {
 				rxUrl = res.data.url;
+				if (typeof localStorage !== 'undefined') {
+					localStorage.setItem('kazi_uploaded_rx', JSON.stringify({ url: rxUrl, digital: '' }));
+				}
 				toast.success(
 					t('prescription_uploaded_our_licensed_pharmacist_will')
 				);
@@ -310,6 +313,9 @@
 					const scanRes = await api.post<{ digital_text?: string }>('/ai/scan-prescription', { image_url: rxUrl });
 					if (scanRes.success && scanRes.data?.digital_text) {
 						rxDigitalText = scanRes.data.digital_text;
+						if (typeof localStorage !== 'undefined') {
+							localStorage.setItem('kazi_uploaded_rx', JSON.stringify({ url: rxUrl, digital: rxDigitalText }));
+						}
 					}
 				} catch {
 					// non-fatal
@@ -328,10 +334,25 @@
 	function removeRxImage() {
 		rxUrl = '';
 		rxDigitalText = '';
+		if (typeof localStorage !== 'undefined') {
+			localStorage.removeItem('kazi_uploaded_rx');
+		}
 		toast.info(isBn ? 'প্রেসক্রিপশন ছবি মুছে ফেলা হয়েছে' : 'Prescription image removed');
 	}
 
 	onMount(async () => {
+		if (typeof localStorage !== 'undefined') {
+			try {
+				const raw = localStorage.getItem('kazi_uploaded_rx');
+				if (raw) {
+					const parsed = JSON.parse(raw);
+					if (parsed?.url) rxUrl = parsed.url;
+					if (parsed?.digital) rxDigitalText = parsed.digital;
+				}
+			} catch {
+				// ignore
+			}
+		}
 		try {
 			const vis = await api.get<{ rules?: Array<{ vertical: string; country: string; enabled: boolean }> }>('/ai/vertical-visibility');
 			if (vis.success && vis.data?.rules) {
@@ -385,14 +406,6 @@
 								: t('upload_prescription')}
 					</span>
 				</label>
-				{#if vertical === 'pharmacy'}
-					<a
-						href="/pharmacy/quick-register"
-						class="px-5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-white text-xs font-bold text-center transition-all"
-					>
-						{isBn ? 'ফার্মেসি পার্টনার রেজিস্ট্রেশন →' : 'Register Your Pharmacy →'}
-					</a>
-				{/if}
 			</div>
 		{/if}
 	</div>

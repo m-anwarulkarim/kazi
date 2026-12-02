@@ -164,14 +164,19 @@
 		if (voiceAI.messages.length) scrollToBottom();
 	});
 
+	let addressesFetchedForSession = false;
+
 	$effect(() => {
 		if (voiceAI.isOpen) {
-			if (auth.isLoggedIn && userLocation.savedAddresses.length === 0) {
+			if (auth.isLoggedIn && !addressesFetchedForSession && userLocation.savedAddresses.length === 0) {
+				addressesFetchedForSession = true;
 				userLocation.loadServerAddresses();
 			}
 			if (inputRef) {
 				setTimeout(() => inputRef?.focus(), 200);
 			}
+		} else {
+			addressesFetchedForSession = false;
 		}
 	});
 

@@ -176,7 +176,8 @@ class ApiClient {
 	): Promise<ApiResponse<T>> {
 		const url = this.buildUrl(endpoint);
 		const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-		const timeoutId = controller ? setTimeout(() => controller.abort(), 12000) : null;
+		const timeoutMs = endpoint.startsWith('/ai/') ? 45000 : 15000;
+		const timeoutId = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
 		const opts: RequestInit = {
 			method,
 			headers: this.buildHeaders(headers),
