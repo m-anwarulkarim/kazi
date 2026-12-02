@@ -67,8 +67,11 @@
 	let query = $state('');
 	let selectedCat = $state(initialCategory);
 	let uploadingRx = $state(false);
+	let scanningRx = $state(false);
 	let rxUrl = $state('');
+	let rxDigitalText = $state('');
 	let brokenImages = $state<Record<string, boolean>>({});
+	let verticalPausedInCountry = $state(false);
 
 	interface PharmacyProduct {
 		id: string;
@@ -289,7 +292,8 @@
 	}
 
 	async function handleRxUpload(e: Event) {
-		const file = (e.target as HTMLInputElement).files?.[0];
+		const input = e.target as HTMLInputElement;
+		const file = input.files?.[0];
 		if (!file) return;
 		uploadingRx = true;
 		try {
@@ -301,15 +305,47 @@
 				toast.success(
 					t('prescription_uploaded_our_licensed_pharmacist_will')
 				);
+				scanningRx = true;
+				try {
+					const scanRes = await api.post<{ digital_text?: string }>('/ai/scan-prescription', { image_url: rxUrl });
+					if (scanRes.success && scanRes.data?.digital_text) {
+						rxDigitalText = scanRes.data.digital_text;
+					}
+				} catch {
+					// non-fatal
+				} finally {
+					scanningRx = false;
+				}
 			}
 		} catch {
 			toast.error(t('prescription_upload_failed'));
 		} finally {
 			uploadingRx = false;
+			input.value = '';
 		}
 	}
 
-	onMount(loadStores);
+	function removeRxImage() {
+		rxUrl = '';
+		rxDigitalText = '';
+		toast.info(isBn ? 'প্রেসক্রিপশন ছবি মুছে ফেলা হয়েছে' : 'Prescription image removed');
+	}
+
+	onMount(async () => {
+		try {
+			const vis = await api.get<{ rules?: Array<{ vertical: string; country: string; enabled: boolean }> }>('/ai/vertical-visibility');
+			if (vis.success && vis.data?.rules) {
+				const code = (country.code || 'BD').toUpperCase();
+				const match = vis.data.rules.find((r) => r.vertical === vertical && (r.country === code || r.country === 'ALL'));
+				if (match && match.enabled === false) {
+					verticalPausedInCountry = true;
+				}
+			}
+		} catch {
+			// default enabled
+		}
+		await loadStores();
+	});
 </script>
 
 <div class="max-w-7xl mx-auto px-4 py-8 space-y-8">
@@ -361,12 +397,48 @@
 		{/if}
 	</div>
 
+	{#if verticalPausedInCountry}
+		<div class="p-6 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-center space-y-1">
+			<p class="text-sm font-black">{isBn ? 'এই সার্ভিসটি বর্তমানে আপনার এলাকায় অ্যাডমিন কর্তৃক সাময়িকভাবে বন্ধ রাখা হয়েছে' : 'This service is currently paused in your region by Admin'}</p>
+			<p class="text-xs opacity-80">{isBn ? 'অনুগ্রহ করে অন্য ক্যাটাগরি দেখুন বা পরে চেষ্টা করুন।' : 'Please check back later or switch region.'}</p>
+		</div>
+	{/if}
+
 	{#if rxUrl}
-		<div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-2 font-semibold">
-			<CheckCircle2 class="w-4 h-4 text-emerald-600" />
-			<span>
-				{t('your_prescription_has_been_safely_received_a_verif')}
-			</span>
+		<div class="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 space-y-3">
+			<div class="flex flex-col sm:flex-row sm:items-center gap-4">
+				<a href={rxUrl} target="_blank" rel="noopener noreferrer" class="w-24 h-24 rounded-xl overflow-hidden border border-emerald-300 bg-white shrink-0 block shadow-xs">
+					<img src={rxUrl} alt="Prescription preview" class="w-full h-full object-cover" />
+				</a>
+				<div class="flex-1 min-w-0 space-y-1.5">
+					<div class="flex items-center gap-2 text-emerald-800 dark:text-emerald-300 text-xs font-bold">
+						<CheckCircle2 class="w-4 h-4 text-emerald-600 shrink-0" />
+						<span>{t('your_prescription_has_been_safely_received_a_verif')}</span>
+					</div>
+					{#if scanningRx}
+						<p class="text-[11px] text-emerald-700/80 animate-pulse">
+							{isBn ? 'এআই দিয়ে প্রেসক্রিপশন ডিজিটাল টেক্সটে রূপান্তর হচ্ছে...' : 'Digitizing prescription with AI...'}
+						</p>
+					{:else if rxDigitalText}
+						<div class="text-[11px] text-slate-700 dark:text-slate-200 bg-white/80 dark:bg-slate-900/70 border border-emerald-200/80 rounded-xl p-2.5 whitespace-pre-line max-h-28 overflow-y-auto">
+							{rxDigitalText}
+						</div>
+					{/if}
+				</div>
+				<div class="flex sm:flex-col gap-2 shrink-0">
+					<label class="px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-emerald-300 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold cursor-pointer hover:bg-emerald-100/60 text-center">
+						<input type="file" accept="image/*,.pdf" class="hidden" onchange={handleRxUpload} />
+						{isBn ? 'ছবি বদলান' : 'Edit / Replace'}
+					</label>
+					<button
+						type="button"
+						onclick={removeRxImage}
+						class="px-3 py-2 rounded-xl bg-rose-50 border border-rose-200 text-rose-600 text-[11px] font-bold cursor-pointer hover:bg-rose-100"
+					>
+						{isBn ? 'মুছে ফেলুন' : 'Delete'}
+					</button>
+				</div>
+			</div>
 		</div>
 	{/if}
 

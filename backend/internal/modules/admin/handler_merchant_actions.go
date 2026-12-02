@@ -6,6 +6,7 @@ import (
 	"math"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -327,4 +328,77 @@ func (h *AdminHandler) SaveDocumentRequirements(w http.ResponseWriter, r *http.R
 		return
 	}
 	response.Success(w, http.StatusOK, "Document requirements saved", json.RawMessage(body))
+}
+
+const verticalVisKey = "platform.vertical_visibility"
+
+func (h *AdminHandler) GetVerticalVisibility(w http.ResponseWriter, r *http.Request) {
+	var raw string
+	err := h.db().WithContext(r.Context()).
+		Raw(`SELECT value FROM system_settings WHERE key = ? LIMIT 1`, verticalVisKey).
+		Scan(&raw).Error
+	if err != nil || strings.TrimSpace(raw) == "" {
+		response.Success(w, http.StatusOK, "Vertical visibility", map[string]any{"rules": []any{}})
+		return
+	}
+	var parsed any
+	if json.Unmarshal([]byte(raw), &parsed) != nil {
+		response.Success(w, http.StatusOK, "Vertical visibility", map[string]any{"rules": []any{}})
+		return
+	}
+	response.Success(w, http.StatusOK, "Vertical visibility", parsed)
+}
+
+func (h *AdminHandler) SaveVerticalVisibility(w http.ResponseWriter, r *http.Request) {
+	var body json.RawMessage
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid JSON payload")
+		return
+	}
+	if err := h.db().WithContext(r.Context()).Exec(`
+		INSERT INTO system_settings (key, value, description, created_at, updated_at)
+		VALUES (?, ?, 'Per-country & per-vertical visibility rules managed by Admin', now(), now())
+		ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()
+	`, verticalVisKey, string(body)).Error; err != nil {
+		response.Error(w, http.StatusInternalServerError, "Failed to save vertical visibility")
+		return
+	}
+	response.Success(w, http.StatusOK, "Vertical visibility saved", json.RawMessage(body))
+}
+
+func (h *AdminHandler) ListAllPrescriptionLogs(w http.ResponseWriter, r *http.Request) {
+	_ = h.db().Exec(`
+		CREATE TABLE IF NOT EXISTS prescription_edit_logs (
+			id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+			order_id UUID NOT NULL,
+			merchant_id UUID NOT NULL,
+			edited_by_user_id UUID NOT NULL,
+			edited_by_name TEXT,
+			action_type TEXT NOT NULL DEFAULT 'edit_digital',
+			old_text TEXT,
+			new_text TEXT,
+			reason TEXT,
+			created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+		)
+	`).Error
+	type row struct {
+		ID           uuid.UUID `json:"id"`
+		OrderID      uuid.UUID `json:"order_id"`
+		MerchantID   uuid.UUID `json:"merchant_id"`
+		EditedByName string    `json:"edited_by_name"`
+		ActionType   string    `json:"action_type"`
+		OldText      string    `json:"old_text"`
+		NewText      string    `json:"new_text"`
+		Reason       string    `json:"reason"`
+		CreatedAt    time.Time `json:"created_at"`
+	}
+	rows := make([]row, 0)
+	_ = h.db().WithContext(r.Context()).Raw(`
+		SELECT id, order_id, merchant_id, COALESCE(edited_by_name, '') AS edited_by_name, action_type,
+		       COALESCE(old_text, '') AS old_text, COALESCE(new_text, '') AS new_text,
+		       COALESCE(reason, '') AS reason, created_at
+		FROM prescription_edit_logs
+		ORDER BY created_at DESC LIMIT 100
+	`).Scan(&rows).Error
+	response.Success(w, http.StatusOK, "Prescription audit logs", rows)
 }

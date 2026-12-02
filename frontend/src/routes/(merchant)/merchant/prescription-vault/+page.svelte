@@ -54,6 +54,44 @@
   let unlockError = $state("");
   let unlockedPrescriptionUrl = $state<string | null>(null);
   let unlockedPrescriptionNotes = $state<string | null>(null);
+  let showOriginalRx = $state(false);
+  let editDigitalText = $state("");
+  let editDigitalReason = $state("");
+  let savingDigitalRx = $state(false);
+
+  async function handleViewOriginalFallback() {
+    if (!selectedOrder) return;
+    showOriginalRx = !showOriginalRx;
+    if (showOriginalRx) {
+      await api.post("/merchant/pharmacy/view-original-log", {
+        order_id: selectedOrder.id,
+        reason: "Pharmacist temporary original view"
+      }).catch(() => {});
+    }
+  }
+
+  async function handleSaveDigitalRx() {
+    if (!selectedOrder || !editDigitalText.trim() || savingDigitalRx) return;
+    savingDigitalRx = true;
+    try {
+      const res = await api.put("/merchant/pharmacy/prescription-digital", {
+        order_id: selectedOrder.id,
+        digital_text: editDigitalText.trim(),
+        reason: editDigitalReason.trim() || "Pharmacist correction"
+      });
+      if (res.success) {
+        unlockedPrescriptionNotes = editDigitalText.trim();
+        toast.success(isBn ? "ডিজিটাল প্রেসক্রিপশন আপডেট ও লগ করা হয়েছে" : "Digital prescription updated & logged");
+        editDigitalReason = "";
+      } else {
+        toast.error(res.error || "Failed to update");
+      }
+    } catch {
+      toast.error(isBn ? "সার্ভার এরর" : "Server error");
+    } finally {
+      savingDigitalRx = false;
+    }
+  }
 
   async function loadPharmacyData() {
     refreshing = true;
@@ -134,6 +172,8 @@
       const data = res?.data || {};
       unlockedPrescriptionUrl = data.prescription_url || selectedOrder.prescription_url || null;
       unlockedPrescriptionNotes = data.prescription_notes || selectedOrder.prescription_notes || null;
+      editDigitalText = unlockedPrescriptionNotes || "";
+      showOriginalRx = false;
 
       orders = orders.map((o) =>
         o.id === selectedOrder!.id
@@ -405,27 +445,54 @@
 
         {#if unlockedPrescriptionUrl || unlockedPrescriptionNotes || selectedOrder.prescription_unlocked}
           <div class="rounded-xl bg-emerald-950/60 border border-emerald-400/30 p-4 space-y-3">
-            <div class="flex items-center gap-2 text-emerald-300 text-xs font-semibold">
-              <Unlock class="w-4 h-4" />
-              <span>{isBn ? "প্রেসক্রিপশন আনলকড" : "Prescription Unlocked"}</span>
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 text-emerald-300 text-xs font-semibold">
+                <Unlock class="w-4 h-4" />
+                <span>{isBn ? "ডিজিটাল প্রেসক্রিপশন (হালকা টেক্সট)" : "Digital Prescription (Lightweight)"}</span>
+              </div>
+              {#if unlockedPrescriptionUrl}
+                <button
+                  type="button"
+                  onclick={handleViewOriginalFallback}
+                  class="px-2.5 py-1 rounded-lg bg-amber-500/20 border border-amber-400/40 text-amber-200 text-[11px] font-bold hover:bg-amber-500/30 cursor-pointer"
+                >
+                  {showOriginalRx ? (isBn ? "অরিজিনাল লুকান" : "Hide Original") : (isBn ? "অরিজিনাল ছবি দেখুন (সাময়িক)" : "View Original (Temporary)")}
+                </button>
+              {/if}
             </div>
-            {#if unlockedPrescriptionUrl}
+
+            {#if showOriginalRx && unlockedPrescriptionUrl}
               <img
                 src={unlockedPrescriptionUrl}
                 alt="Prescription"
                 class="w-full max-h-64 object-contain rounded-lg border border-emerald-500/20 bg-black/30"
               />
-            {:else}
-              <div class="flex items-center gap-2 text-xs text-emerald-100/80">
-                <FileText class="w-4 h-4 text-teal-300" />
-                <span>{isBn ? "প্রেসক্রিপশন যাচাইকৃত" : "Prescription verified & accessible"}</span>
+            {/if}
+
+            <div class="space-y-2">
+              <textarea
+                rows="4"
+                bind:value={editDigitalText}
+                placeholder={isBn ? "ডিজিটাল ওষুধের তালিকা ও ডোজ..." : "Digital medicines list & dosage..."}
+                class="w-full px-3 py-2 rounded-lg bg-black/30 border border-emerald-500/30 text-xs text-emerald-100 focus:outline-none focus:border-teal-400"
+              ></textarea>
+              <div class="flex gap-2">
+                <input
+                  type="text"
+                  bind:value={editDigitalReason}
+                  placeholder={isBn ? "সংশোধনের কারণ (অডিট লগের জন্য)" : "Edit reason (audit log)"}
+                  class="flex-1 h-8 px-2.5 rounded-lg bg-black/30 border border-emerald-500/30 text-[11px] text-emerald-100"
+                />
+                <button
+                  type="button"
+                  onclick={handleSaveDigitalRx}
+                  disabled={savingDigitalRx || !editDigitalText.trim()}
+                  class="px-3 h-8 rounded-lg bg-teal-500 hover:bg-teal-400 text-[#041815] text-[11px] font-bold cursor-pointer disabled:opacity-50"
+                >
+                  {savingDigitalRx ? "..." : (isBn ? "সেভ ও লগ করুন" : "Save & Log")}
+                </button>
               </div>
-            {/if}
-            {#if unlockedPrescriptionNotes}
-              <p class="text-xs text-emerald-100/90 bg-black/25 p-2.5 rounded-lg">
-                {unlockedPrescriptionNotes}
-              </p>
-            {/if}
+            </div>
           </div>
         {:else}
           <form onsubmit={handleUnlockPrescription} class="space-y-3">

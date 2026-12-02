@@ -4,9 +4,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -65,6 +67,8 @@ func (h *AIHandler) RegisterRoutes(r chi.Router, authMw func(http.Handler) http.
 	r.Post("/search/nlp", h.NLPSearch)
 	r.Post("/support/chat", h.SupportChat)
 	r.Post("/chat/public", h.PublicChat)
+	r.Post("/scan-prescription", h.ScanPrescription)
+	r.Get("/vertical-visibility", h.GetPublicVerticalVisibility)
 
 	r.Group(func(r chi.Router) {
 		r.Use(authMw)
@@ -509,4 +513,97 @@ func (h *AIHandler) RiderRouteAdvice(w http.ResponseWriter, r *http.Request) {
 	}
 
 	response.Success(w, http.StatusOK, "rider route advice", result)
+}
+
+// ScanPrescription converts an uploaded prescription image (.webp/.jpg/.png) into a structured digital text version.
+func (h *AIHandler) ScanPrescription(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		ImageURL string `json:"image_url"`
+		OrderID  string `json:"order_id,omitempty"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || strings.TrimSpace(req.ImageURL) == "" {
+		response.Error(w, http.StatusBadRequest, "image_url is required")
+		return
+	}
+
+	httpClient := &http.Client{Timeout: 10 * time.Second}
+	imgURL := strings.TrimSpace(req.ImageURL)
+	if strings.HasPrefix(imgURL, "/") {
+		imgURL = "http://127.0.0.1:8000" + imgURL
+	}
+	resp, err := httpClient.Get(imgURL)
+	if err != nil || resp.StatusCode >= 400 {
+		response.Success(w, http.StatusOK, "Digital scan fallback", map[string]any{
+			"digital_text": "Unable to auto-read prescription image clearly. Pharmacy can use 'View Original' fallback.",
+			"confidence":   0.0,
+			"needs_review": true,
+		})
+		return
+	}
+	defer resp.Body.Close()
+	imgBytes, _ := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
+	mimeType := resp.Header.Get("Content-Type")
+	if mimeType == "" {
+		mimeType = "image/webp"
+	}
+
+	digitalText := "Prescription uploaded (review medicines with pharmacist)"
+	confidence := 0.5
+	needsReview := true
+
+	if gp, ok := h.service.Provider().(*aicore.GeminiProvider); ok && len(imgBytes) > 0 {
+		prompt := `Read this medical prescription carefully and list every medicine in plain, clear structured text:
+- Medicine Name & Strength (e.g. Napa Extend 665mg)
+- Quantity / Duration (e.g. 10 tablets / 5 days)
+- Dosage instructions (e.g. 1+0+1 after meal)
+- Doctor / Clinic name & Date if visible.
+If handwriting is unclear, explicitly mark [UNCLEAR - check original image].`
+		sys := "You are a clinical pharmacy prescription digitizer. Be accurate, concise, and never invent medicine names."
+		if out, aerr := gp.AnalyzeImage(r.Context(), imgBytes, mimeType, prompt, sys); aerr == nil && strings.TrimSpace(out) != "" {
+			digitalText = strings.TrimSpace(out)
+			confidence = 0.9
+			needsReview = strings.Contains(strings.ToUpper(digitalText), "UNCLEAR")
+		}
+	}
+
+	if oid, oerr := uuid.Parse(strings.TrimSpace(req.OrderID)); oerr == nil && h.service.db != nil {
+		patch, _ := json.Marshal(map[string]any{
+			"prescription_digital":      digitalText,
+			"prescription_original_url": strings.TrimSpace(req.ImageURL),
+			"prescription_scanned_at":   time.Now().UTC().Format(time.RFC3339),
+			"prescription_needs_review": needsReview,
+		})
+		_ = h.service.db.WithContext(r.Context()).Exec(`
+			UPDATE orders SET metadata = COALESCE(metadata, '{}'::jsonb) || ?::jsonb, updated_at = now()
+			WHERE id = ?
+		`, string(patch), oid).Error
+	}
+
+	response.Success(w, http.StatusOK, "Prescription digitized", map[string]any{
+		"digital_text": digitalText,
+		"confidence":   confidence,
+		"needs_review": needsReview,
+		"original_url": strings.TrimSpace(req.ImageURL),
+	})
+}
+
+func (h *AIHandler) GetPublicVerticalVisibility(w http.ResponseWriter, r *http.Request) {
+	if h.service == nil || h.service.db == nil {
+		response.Success(w, http.StatusOK, "Vertical visibility", map[string]any{"rules": []any{}})
+		return
+	}
+	var raw string
+	err := h.service.db.WithContext(r.Context()).
+		Raw(`SELECT value FROM system_settings WHERE key = 'platform.vertical_visibility' LIMIT 1`).
+		Scan(&raw).Error
+	if err != nil || strings.TrimSpace(raw) == "" {
+		response.Success(w, http.StatusOK, "Vertical visibility", map[string]any{"rules": []any{}})
+		return
+	}
+	var parsed any
+	if json.Unmarshal([]byte(raw), &parsed) != nil {
+		response.Success(w, http.StatusOK, "Vertical visibility", map[string]any{"rules": []any{}})
+		return
+	}
+	response.Success(w, http.StatusOK, "Vertical visibility", parsed)
 }

@@ -22,6 +22,8 @@
   } from "$lib/components/admin/admin-nav";
   import { badgeCounts } from "$lib/stores/badge-counts.svelte";
   import PushPermissionPrompt from "$lib/components/shared/PushPermissionPrompt.svelte";
+  import { api } from "$lib/api";
+  import { AlertTriangle, VolumeX } from "lucide-svelte";
 
   let { children }: LayoutProps = $props();
 
@@ -48,6 +50,50 @@
   const currentTitle = $derived(getAdminPageTitle(page.url.pathname));
 
 
+  let urgentPharmacyAlert = $state<{ id: string; title: string; description: string } | null>(null);
+  let alarmMuted = $state(false);
+
+  function playAdminAlarmBeep() {
+    if (alarmMuted || typeof window === "undefined") return;
+    try {
+      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      [0, 0.22, 0.44].forEach((delay) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(880, ctx.currentTime + delay);
+        gain.gain.setValueAtTime(0.18, ctx.currentTime + delay);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + delay + 0.16);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(ctx.currentTime + delay);
+        osc.stop(ctx.currentTime + delay + 0.16);
+      });
+    } catch {
+      // autoplay blocked before user interaction
+    }
+  }
+
+  async function checkUrgentPharmacyAlerts() {
+    if (!auth.isLoggedIn || !auth.isAdmin || page.url.pathname === "/admin/login") return;
+    try {
+      const res = await api.get<Array<{ id: string; alert_type: string; title: string; description: string; status: string }>>("/admin/anomaly-alerts?status=open&limit=5");
+      if (res.success && Array.isArray(res.data)) {
+        const hit = res.data.find((a) => a.alert_type === "no_rider_pharmacy" && a.status === "open");
+        if (hit) {
+          urgentPharmacyAlert = { id: hit.id, title: hit.title, description: hit.description };
+          playAdminAlarmBeep();
+        } else {
+          urgentPharmacyAlert = null;
+        }
+      }
+    } catch {
+      // ignore
+    }
+  }
+
   onMount(() => {
     portalTheme.apply();
     customization.init();
@@ -68,6 +114,8 @@
     badgeCounts.fetch();
     badgeCounts.connectWS();
     checkAdminAuth();
+    checkUrgentPharmacyAlerts();
+    const alertInterval = setInterval(checkUrgentPharmacyAlerts, 20000);
 
     const onAuthExpired = () => {
       authChecked = true;
@@ -78,6 +126,7 @@
     window.addEventListener("auth:expired", onAuthExpired);
 
     return () => {
+      clearInterval(alertInterval);
       badgeCounts.disconnectWS();
       window.removeEventListener("auth:expired", onAuthExpired);
     };
@@ -208,6 +257,35 @@
         {dashboardSubItems}
         {mainNavItems}
       />
+
+      {#if urgentPharmacyAlert}
+        <div class="mx-4 sm:mx-6 lg:mx-7 mt-3 p-3.5 rounded-2xl bg-rose-600 text-white shadow-lg flex flex-wrap items-center justify-between gap-3 animate-pulse">
+          <div class="flex items-center gap-2.5">
+            <AlertTriangle class="w-5 h-5 shrink-0" />
+            <div>
+              <p class="text-xs font-black">{urgentPharmacyAlert.title}</p>
+              <p class="text-[11px] opacity-90">{urgentPharmacyAlert.description}</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <button
+              type="button"
+              onclick={() => (alarmMuted = !alarmMuted)}
+              class="px-2.5 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+            >
+              <VolumeX class="w-3.5 h-3.5" />
+              <span>{alarmMuted ? "Unmute" : "Mute Sound"}</span>
+            </button>
+            <button
+              type="button"
+              onclick={() => goto("/admin/orders")}
+              class="px-3 py-1.5 rounded-xl bg-white text-rose-700 text-[11px] font-black cursor-pointer"
+            >
+              Assign / Resolve →
+            </button>
+          </div>
+        </div>
+      {/if}
 
       <!-- Page View Slot -->
       <main class="flex-1 p-4 sm:p-6 lg:p-7 pb-24 lg:pb-7">

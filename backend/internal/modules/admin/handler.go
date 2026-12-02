@@ -121,6 +121,9 @@ func (h *AdminHandler) RegisterRoutes(r chi.Router, authMiddleware func(http.Han
 		r.Post("/users/{id}/reset-password", h.ResetUserPassword)
 		r.Get("/document-requirements", h.GetDocumentRequirements)
 		r.Put("/document-requirements", h.SaveDocumentRequirements)
+		r.Get("/vertical-visibility", h.GetVerticalVisibility)
+		r.Put("/vertical-visibility", h.SaveVerticalVisibility)
+		r.Get("/pharmacy/prescription-logs", h.ListAllPrescriptionLogs)
 		r.Get("/customers", h.GetCustomers)
 
 		r.Get("/gallery", h.GetGalleryMedia)

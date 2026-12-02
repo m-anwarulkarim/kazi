@@ -406,6 +406,91 @@ func (s *orderService) CreateOrder(ctx context.Context, customerID uuid.UUID, re
 		}(*orderRecord, orderItems, customerID, req.MerchantID, req.DeliveryAddress)
 	}
 
+	// Pharmacy direct-to-rider + Admin visibility & no-rider urgent alert
+	if s.db != nil {
+		go func(ord models.Order) {
+			bgCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			defer cancel()
+			var mInfo struct {
+				UserID       uuid.UUID
+				BusinessName string
+				BusinessType string
+				Lat          float64
+				Lng          float64
+			}
+			if err := s.db.WithContext(bgCtx).Raw(`
+				SELECT user_id, business_name, COALESCE(business_type, '') AS business_type,
+				       COALESCE(ST_Y(location::geometry), 0) AS lat, COALESCE(ST_X(location::geometry), 0) AS lng
+				FROM merchants WHERE id = ? LIMIT 1
+			`, ord.MerchantID).Scan(&mInfo).Error; err != nil || strings.ToLower(mInfo.BusinessType) != "pharmacy" {
+				return
+			}
+
+			// 1) Notify Pharmacy Merchant immediately
+			if s.notifier != nil && mInfo.UserID != uuid.Nil {
+				s.notifier.Notify(bgCtx, mInfo.UserID, "PHARMACY_NEW_ORDER",
+					"New Pharmacy Order",
+					fmt.Sprintf("Order %s received — prepare medicines for direct rider pickup (No KDS).", ord.OrderNumber),
+					map[string]interface{}{"order_id": ord.ID.String(), "order_number": ord.OrderNumber, "urgent": true})
+			}
+
+			// 2) Find nearest online driver (prioritizing 24/7 Pharmacy Zone riders)
+			var driverUserID uuid.UUID
+			if mInfo.Lat != 0 || mInfo.Lng != 0 {
+				_ = s.db.WithContext(bgCtx).Raw(`
+					SELECT user_id FROM drivers
+					WHERE is_online = true AND is_available = true AND deleted_at IS NULL
+					  AND current_location IS NOT NULL
+					  AND ST_DWithin(current_location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, 15000)
+					ORDER BY is_pharmacy_24_7 DESC,
+					         ST_Distance(current_location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography) ASC
+					LIMIT 1
+				`, mInfo.Lng, mInfo.Lat, mInfo.Lng, mInfo.Lat).Scan(&driverUserID).Error
+			} else {
+				_ = s.db.WithContext(bgCtx).Raw(`
+					SELECT user_id FROM drivers
+					WHERE is_online = true AND is_available = true AND deleted_at IS NULL
+					ORDER BY is_pharmacy_24_7 DESC, updated_at DESC LIMIT 1
+				`).Scan(&driverUserID).Error
+			}
+
+			var adminIDs []uuid.UUID
+			_ = s.db.WithContext(bgCtx).Raw(`SELECT id FROM users WHERE role IN ('admin', 'super_admin') AND deleted_at IS NULL`).Scan(&adminIDs).Error
+
+			if driverUserID != uuid.Nil {
+				// Direct rider notification (bypassing KDS)
+				if s.notifier != nil {
+					s.notifier.Notify(bgCtx, driverUserID, "PHARMACY_DIRECT_DISPATCH",
+						"Urgent Pharmacy Pickup",
+						fmt.Sprintf("Pickup from %s for Order %s", mInfo.BusinessName, ord.OrderNumber),
+						map[string]interface{}{"order_id": ord.ID.String(), "order_number": ord.OrderNumber})
+					for _, aid := range adminIDs {
+						s.notifier.Notify(bgCtx, aid, "PHARMACY_ORDER_CREATED",
+							"Pharmacy Order Dispatched",
+							fmt.Sprintf("Order %s (%s) — rider alerted directly.", ord.OrderNumber, mInfo.BusinessName),
+							map[string]interface{}{"order_id": ord.ID.String(), "order_number": ord.OrderNumber})
+					}
+				}
+			} else {
+				// NO RIDER FOUND: Urgent alert + alarm sound for Admin Control Center
+				if s.notifier != nil {
+					for _, aid := range adminIDs {
+						s.notifier.Notify(bgCtx, aid, "NO_RIDER_PHARMACY_ALERT",
+							"URGENT: No Rider for Pharmacy Order!",
+							fmt.Sprintf("Order %s at %s has NO available rider! Assign manually or contact customer.", ord.OrderNumber, mInfo.BusinessName),
+							map[string]interface{}{"order_id": ord.ID.String(), "order_number": ord.OrderNumber, "urgent": true, "sound": "alarm"})
+					}
+				}
+				_ = s.db.WithContext(bgCtx).Exec(`
+					INSERT INTO anomaly_alerts (id, alert_type, severity, title, description, status, metadata, created_at)
+					VALUES (gen_random_uuid(), 'no_rider_pharmacy', 'critical', ?, ?, 'open', ?::jsonb, now())
+				`, fmt.Sprintf("No Rider: Pharmacy Order %s", ord.OrderNumber),
+					fmt.Sprintf("Order %s at %s could not find an online rider. Manual resolution required.", ord.OrderNumber, mInfo.BusinessName),
+					fmt.Sprintf(`{"order_id":"%s","merchant_id":"%s"}`, ord.ID.String(), ord.MerchantID.String())).Error
+			}
+		}(*orderRecord)
+	}
+
 	return orderRecord, nil
 }
 

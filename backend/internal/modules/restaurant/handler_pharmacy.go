@@ -53,6 +53,9 @@ func (h *RestaurantHandler) RegisterPharmacyMerchantRoutes(r chi.Router, authMid
 	r.Group(func(protected chi.Router) {
 		protected.Use(authMiddleware)
 		protected.Post("/pharmacy/unlock-prescription", h.UnlockPrescription(db))
+		protected.Put("/pharmacy/prescription-digital", h.UpdateDigitalPrescription(db))
+		protected.Post("/pharmacy/view-original-log", h.LogOriginalPrescriptionView(db))
+		protected.Get("/pharmacy/prescription-logs", h.ListPrescriptionLogs(db))
 	})
 }
 
@@ -229,5 +232,157 @@ func (h *RestaurantHandler) QuickRegisterPharmacy(db *gorm.DB) http.HandlerFunc 
 			"pharmacy_code": code,
 			"status":        "active",
 		})
+	}
+}
+
+func ensurePrescriptionLogsTable(db *gorm.DB) {
+	_ = db.Exec(`
+		CREATE TABLE IF NOT EXISTS prescription_edit_logs (
+			id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+			order_id UUID NOT NULL,
+			merchant_id UUID NOT NULL,
+			edited_by_user_id UUID NOT NULL,
+			edited_by_name TEXT,
+			action_type TEXT NOT NULL DEFAULT 'edit_digital',
+			old_text TEXT,
+			new_text TEXT,
+			reason TEXT,
+			created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+		)
+	`).Error
+}
+
+func (h *RestaurantHandler) UpdateDigitalPrescription(db *gorm.DB) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		userID := middleware.GetUserID(r)
+		if userID == uuid.Nil {
+			response.Error(w, http.StatusUnauthorized, "Unauthorized")
+			return
+		}
+		access, err := h.service.ResolveMerchantAccess(r.Context(), userID)
+		if err != nil || access == nil {
+			response.Error(w, http.StatusForbidden, "Merchant access required")
+			return
+		}
+		var req struct {
+			OrderID     string `json:"order_id"`
+			DigitalText string `json:"digital_text"`
+			Reason      string `json:"reason"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			response.Error(w, http.StatusBadRequest, "Invalid request body")
+			return
+		}
+		orderID, err := uuid.Parse(strings.TrimSpace(req.OrderID))
+		if err != nil {
+			response.Error(w, http.StatusBadRequest, "Invalid order_id")
+			return
+		}
+		newText := strings.TrimSpace(req.DigitalText)
+		if newText == "" {
+			response.Error(w, http.StatusBadRequest, "digital_text is required")
+			return
+		}
+		ensurePrescriptionLogsTable(db)
+
+		var oldText string
+		_ = db.WithContext(r.Context()).Raw(`SELECT COALESCE(metadata->>'prescription_digital', '') FROM orders WHERE id = ? AND merchant_id = ?`, orderID, access.MerchantID).Scan(&oldText).Error
+
+		var editorName string
+		_ = db.WithContext(r.Context()).Raw(`SELECT COALESCE(NULLIF(full_name, ''), phone, 'Staff') FROM users WHERE id = ?`, userID).Scan(&editorName).Error
+
+		patchBytes, _ := json.Marshal(map[string]interface{}{
+			"prescription_digital":           newText,
+			"prescription_edited_by":         editorName,
+			"prescription_edited_at":         time.Now().UTC().Format(time.RFC3339),
+			"prescription_last_edit_reason":  strings.TrimSpace(req.Reason),
+		})
+		if err := db.WithContext(r.Context()).Exec(`
+			UPDATE orders SET metadata = COALESCE(metadata, '{}'::jsonb) || ?::jsonb, updated_at = now()
+			WHERE id = ? AND merchant_id = ?
+		`, string(patchBytes), orderID, access.MerchantID).Error; err != nil {
+			response.Error(w, http.StatusInternalServerError, "Failed to update digital prescription")
+			return
+		}
+
+		_ = db.WithContext(r.Context()).Exec(`
+			INSERT INTO prescription_edit_logs (order_id, merchant_id, edited_by_user_id, edited_by_name, action_type, old_text, new_text, reason)
+			VALUES (?, ?, ?, ?, 'edit_digital', ?, ?, ?)
+		`, orderID, access.MerchantID, userID, editorName, oldText, newText, strings.TrimSpace(req.Reason)).Error
+
+		response.Success(w, http.StatusOK, "Digital prescription updated and logged", map[string]interface{}{
+			"order_id":     orderID,
+			"digital_text": newText,
+			"edited_by":    editorName,
+		})
+	}
+}
+
+func (h *RestaurantHandler) LogOriginalPrescriptionView(db *gorm.DB) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		userID := middleware.GetUserID(r)
+		if userID == uuid.Nil {
+			response.Error(w, http.StatusUnauthorized, "Unauthorized")
+			return
+		}
+		access, err := h.service.ResolveMerchantAccess(r.Context(), userID)
+		if err != nil || access == nil {
+			response.Error(w, http.StatusForbidden, "Merchant access required")
+			return
+		}
+		var req struct {
+			OrderID string `json:"order_id"`
+			Reason  string `json:"reason"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&req)
+		orderID, err := uuid.Parse(strings.TrimSpace(req.OrderID))
+		if err != nil {
+			response.Error(w, http.StatusBadRequest, "Invalid order_id")
+			return
+		}
+		ensurePrescriptionLogsTable(db)
+		var editorName string
+		_ = db.WithContext(r.Context()).Raw(`SELECT COALESCE(NULLIF(full_name, ''), phone, 'Staff') FROM users WHERE id = ?`, userID).Scan(&editorName).Error
+		_ = db.WithContext(r.Context()).Exec(`
+			INSERT INTO prescription_edit_logs (order_id, merchant_id, edited_by_user_id, edited_by_name, action_type, reason)
+			VALUES (?, ?, ?, ?, 'view_original_fallback', ?)
+		`, orderID, access.MerchantID, userID, editorName, strings.TrimSpace(req.Reason)).Error
+		response.Success(w, http.StatusOK, "Original view logged", nil)
+	}
+}
+
+func (h *RestaurantHandler) ListPrescriptionLogs(db *gorm.DB) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		userID := middleware.GetUserID(r)
+		if userID == uuid.Nil {
+			response.Error(w, http.StatusUnauthorized, "Unauthorized")
+			return
+		}
+		access, err := h.service.ResolveMerchantAccess(r.Context(), userID)
+		if err != nil || access == nil {
+			response.Error(w, http.StatusForbidden, "Merchant access required")
+			return
+		}
+		ensurePrescriptionLogsTable(db)
+		type logRow struct {
+			ID           uuid.UUID `json:"id"`
+			OrderID      uuid.UUID `json:"order_id"`
+			EditedByName string    `json:"edited_by_name"`
+			ActionType   string    `json:"action_type"`
+			OldText      string    `json:"old_text"`
+			NewText      string    `json:"new_text"`
+			Reason       string    `json:"reason"`
+			CreatedAt    time.Time `json:"created_at"`
+		}
+		rows := make([]logRow, 0)
+		_ = db.WithContext(r.Context()).Raw(`
+			SELECT id, order_id, COALESCE(edited_by_name, '') AS edited_by_name, action_type,
+			       COALESCE(old_text, '') AS old_text, COALESCE(new_text, '') AS new_text,
+			       COALESCE(reason, '') AS reason, created_at
+			FROM prescription_edit_logs
+			WHERE merchant_id = ?
+			ORDER BY created_at DESC LIMIT 50
+		`, access.MerchantID).Scan(&rows).Error
+		response.Success(w, http.StatusOK, "Prescription logs", rows)
 	}
 }

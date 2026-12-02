@@ -47,6 +47,41 @@
 	let docCountry = $state('GB');
 	let savingDocs = $state(false);
 
+	// Country & Vertical Visibility Control (Admin can enable/disable/edit/delete per country)
+	interface VisibilityRule {
+		id: string;
+		vertical: string;
+		country: string;
+		enabled: boolean;
+		note?: string;
+	}
+	let visRules = $state<VisibilityRule[]>([]);
+	let savingVis = $state(false);
+	let rxAuditLogs = $state<Array<{ id: string; order_id: string; edited_by_name: string; action_type: string; old_text: string; new_text: string; reason: string; created_at: string }>>([]);
+
+	function addVisRule() {
+		visRules = [
+			...visRules,
+			{ id: `vis_${Date.now()}`, vertical: 'pharmacy', country: 'GB', enabled: true, note: '' }
+		];
+	}
+
+	async function saveVisRules() {
+		savingVis = true;
+		try {
+			const res = await api.put('/admin/vertical-visibility', { rules: visRules });
+			if (res.success) {
+				toast.success(isBn ? 'ভিজিবিলিটি রুলস সেভ হয়েছে' : 'Visibility rules saved');
+			} else {
+				toast.error(res.error || 'Failed to save');
+			}
+		} catch {
+			toast.error('Server error');
+		} finally {
+			savingVis = false;
+		}
+	}
+
 	const activeDocFields = $derived.by(() => {
 		const found = docRules.find((r) => r.vertical === docVertical && r.country === docCountry);
 		return found ? found.fields : [];
@@ -121,15 +156,23 @@
 		loading = true;
 		try {
 			const vParam = filterVertical !== 'all' ? `&vertical=${filterVertical}` : '';
-			const [offRes, bkRes, docRes] = await Promise.all([
+			const [offRes, bkRes, docRes, visRes, logRes] = await Promise.all([
 				api.get<VerticalOffer[]>(`/admin/verticals/offers?q=${encodeURIComponent(searchQuery)}${vParam}`),
 				api.get<any[]>(`/admin/verticals/bookings?q=${encodeURIComponent(searchQuery)}${vParam}${filterStatus !== 'all' ? `&status=${filterStatus}` : ''}`),
-				api.get<{ rules?: DocRule[] }>('/admin/document-requirements').catch(() => ({ success: false, data: null }))
+				api.get<{ rules?: DocRule[] }>('/admin/document-requirements').catch(() => ({ success: false, data: null })),
+				api.get<{ rules?: VisibilityRule[] }>('/admin/vertical-visibility').catch(() => ({ success: false, data: null })),
+				api.get<any[]>('/admin/pharmacy/prescription-logs').catch(() => ({ success: false, data: [] }))
 			]);
 			offers = offRes.success && Array.isArray(offRes.data) ? offRes.data : [];
 			bookings = bkRes.success && Array.isArray(bkRes.data) ? bkRes.data : [];
 			if (docRes.success && docRes.data && Array.isArray(docRes.data.rules)) {
 				docRules = docRes.data.rules;
+			}
+			if (visRes.success && visRes.data && Array.isArray(visRes.data.rules)) {
+				visRules = visRes.data.rules;
+			}
+			if (logRes.success && Array.isArray(logRes.data)) {
+				rxAuditLogs = logRes.data;
 			}
 		} catch (err: any) {
 			toast.error(err?.message || 'Failed to load data');
@@ -574,6 +617,86 @@
 										<Trash2 class="w-3.5 h-3.5" />
 									</Button>
 								</div>
+							</div>
+						{/each}
+					</div>
+				{/if}
+			</CardContent>
+		</Card>
+
+		<!-- Country & Vertical Visibility Control -->
+		<Card class="rounded-2xl border-slate-200/80 shadow-2xs">
+			<CardContent class="p-6 space-y-4">
+				<div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+					<div>
+						<h3 class="text-base font-black text-slate-900">
+							{isBn ? 'দেশ ও সার্ভিস ভিজিবিলিটি কন্ট্রোল (চালু/বন্ধ)' : 'Country & Service Visibility Control (ON/OFF)'}
+						</h3>
+						<p class="text-xs text-slate-500 mt-0.5">
+							{isBn ? 'ডিফল্টভাবে সব সার্ভিস সব দেশে চালু থাকে। এখান থেকে যেকোনো দেশের জন্য যেকোনো সার্ভিস (যেমন ফার্মেসি) বন্ধ, চালু, এডিট বা ডিলিট করতে পারবেন।' : 'All services display everywhere by default. Toggle, edit, or delete country-specific visibility rules here.'}
+						</p>
+					</div>
+					<div class="flex gap-2">
+						<Button variant="outline" size="sm" onclick={addVisRule} class="rounded-xl text-xs font-bold cursor-pointer">
+							+ {isBn ? 'রুল যোগ করুন' : 'Add Rule'}
+						</Button>
+						<Button size="sm" onclick={saveVisRules} disabled={savingVis} class="rounded-xl bg-[#5B4DFF] text-white text-xs font-bold cursor-pointer">
+							{savingVis ? '...' : (isBn ? 'ভিজিবিলিটি সেভ' : 'Save Visibility')}
+						</Button>
+					</div>
+				</div>
+				{#if visRules.length === 0}
+					<p class="text-xs text-slate-400">{isBn ? 'বর্তমানে কোনো কাস্টম অফ-রুল নেই — সব সার্ভিস সব দেশে চালু আছে।' : 'No custom overrides — all services are currently visible in all countries.'}</p>
+				{:else}
+					<div class="space-y-2">
+						{#each visRules as vr (vr.id)}
+							<div class="grid grid-cols-1 sm:grid-cols-5 gap-2 items-center p-3 rounded-xl bg-slate-50 border border-slate-200">
+								<select bind:value={vr.vertical} class="h-9 px-2 rounded-lg border border-slate-200 bg-white text-xs font-bold">
+									<option value="pharmacy">Pharmacy</option>
+									<option value="grocery">Grocery</option>
+									<option value="turbo_mart">Turbo Mart</option>
+								</select>
+								<select bind:value={vr.country} class="h-9 px-2 rounded-lg border border-slate-200 bg-white text-xs font-bold">
+									<option value="GB">GB (UK / London)</option>
+									<option value="BD">BD (Bangladesh)</option>
+									<option value="US">US (United States)</option>
+									<option value="ALL">ALL (Global)</option>
+								</select>
+								<label class="flex items-center gap-2 text-xs font-bold cursor-pointer">
+									<input type="checkbox" bind:checked={vr.enabled} />
+									<span class={vr.enabled ? 'text-emerald-600' : 'text-rose-600'}>{vr.enabled ? (isBn ? 'চালু (ON)' : 'Enabled (ON)') : (isBn ? 'বন্ধ (OFF)' : 'Disabled (OFF)')}</span>
+								</label>
+								<input bind:value={vr.note} placeholder={isBn ? 'নোট (ঐচ্ছিক)' : 'Note (optional)'} class="h-9 px-2.5 rounded-lg border border-slate-200 bg-white text-xs" />
+								<div class="flex justify-end">
+									<Button variant="ghost" size="sm" onclick={() => (visRules = visRules.filter((x) => x.id !== vr.id))} class="text-rose-600 text-xs cursor-pointer">
+										<Trash2 class="w-3.5 h-3.5" />
+									</Button>
+								</div>
+							</div>
+						{/each}
+					</div>
+				{/if}
+			</CardContent>
+		</Card>
+
+		<!-- Pharmacy Prescription Edit & View Audit Logs -->
+		<Card class="rounded-2xl border-slate-200/80 shadow-2xs">
+			<CardContent class="p-6 space-y-3">
+				<h3 class="text-base font-black text-slate-900">
+					{isBn ? 'ফার্মেসি প্রেসক্রিপশন এডিট ও ভিউ অডিট লগ' : 'Pharmacy Prescription Edit & View Audit Logs'}
+				</h3>
+				{#if rxAuditLogs.length === 0}
+					<p class="text-xs text-slate-400">{isBn ? 'এখনো কোনো প্রেসক্রিপশন এডিট বা অরিজিনাল ভিউ লগ নেই।' : 'No prescription edit or original-view logs yet.'}</p>
+				{:else}
+					<div class="space-y-2 max-h-64 overflow-y-auto">
+						{#each rxAuditLogs as lg (lg.id)}
+							<div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1">
+								<div class="flex items-center justify-between font-bold">
+									<span>{lg.edited_by_name} · <span class="text-[#5B4DFF]">{lg.action_type}</span></span>
+									<span class="text-[10px] text-slate-400 font-mono">{new Date(lg.created_at).toLocaleString()}</span>
+								</div>
+								{#if lg.reason}<p class="text-[11px] text-slate-600">Reason: {lg.reason}</p>{/if}
+								{#if lg.new_text}<p class="text-[11px] text-emerald-700 bg-emerald-50 p-1.5 rounded">Updated: {lg.new_text}</p>{/if}
 							</div>
 						{/each}
 					</div>
