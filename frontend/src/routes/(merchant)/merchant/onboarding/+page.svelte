@@ -40,7 +40,6 @@
 	import { normalizePhone, normalizePhoneForCountry } from '$lib/auth/phone';
 	import {
 		AREA_PRESETS,
-		isInsideBangladesh,
 		isValidCoordinate,
 		normalizeBdPhone,
 		presetText,
@@ -310,7 +309,7 @@
 			if (
 				form.latitude === null ||
 				form.longitude === null ||
-				!isInsideBangladesh(form.latitude, form.longitude)
+				!isValidCoordinate(form.latitude, form.longitude)
 			) {
 				errors.location = t('select_a_valid_store_location');
 			}
@@ -326,8 +325,39 @@
 		return true;
 	}
 
+	async function resolveCoordinatesFromAddress() {
+		if (form.latitude !== null && form.longitude !== null && isValidCoordinate(form.latitude, form.longitude)) {
+			return;
+		}
+		if (suggestions.length > 0) {
+			form.latitude = suggestions[0].lat;
+			form.longitude = suggestions[0].lng;
+			return;
+		}
+		const q = form.full_address.trim();
+		if (q.length < 2) return;
+		const matched = matchPresets(q, i18n.isBangla);
+		if (matched.length > 0) {
+			form.latitude = matched[0].lat;
+			form.longitude = matched[0].lng;
+			return;
+		}
+		try {
+			const remote = await searchPlaces(q, i18n.isBangla);
+			if (remote.length > 0 && isValidCoordinate(remote[0].lat, remote[0].lng)) {
+				form.latitude = remote[0].lat;
+				form.longitude = remote[0].lng;
+			}
+		} catch {
+			// ignore geocoder failure; validation will prompt user
+		}
+	}
+
 	// Back never validates — data is kept in $state and survives step changes
-	function goNextStep() {
+	async function goNextStep() {
+		if (currentStep === 2) {
+			await resolveCoordinatesFromAddress();
+		}
 		if (!validateStep(currentStep)) return;
 		currentStep = Math.min(currentStep + 1, TOTAL_STEPS);
 	}
@@ -528,11 +558,13 @@
 		fieldErrors = {};
 		const allErrors: typeof fieldErrors = {};
 
+		await resolveCoordinatesFromAddress();
+
 		if (!form.business_name.trim()) allErrors.business_name = t('enter_business_name');
 		const cleanPhone = formatStorePhone(form.store_phone, form.country_code);
 		if (!cleanPhone) allErrors.store_phone = t('enter_a_valid_mobile_number');
 		if (!form.full_address.trim()) allErrors.full_address = t('enter_store_address');
-		if (form.latitude === null || form.longitude === null || !isInsideBangladesh(form.latitude, form.longitude)) {
+		if (form.latitude === null || form.longitude === null || !isValidCoordinate(form.latitude, form.longitude)) {
 			allErrors.location = t('select_a_valid_location');
 		}
 
@@ -1177,7 +1209,7 @@
 							</div>
 						</div>
 
-						{#if form.latitude !== null && form.longitude !== null && isInsideBangladesh(form.latitude, form.longitude)}
+						{#if form.latitude !== null && form.longitude !== null && isValidCoordinate(form.latitude, form.longitude)}
 							<div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-between text-xs text-emerald-800">
 								<div class="flex items-center gap-2">
 									<CheckCircle2 class="w-4 h-4 text-emerald-600 shrink-0" />

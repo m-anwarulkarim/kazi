@@ -217,12 +217,13 @@ class GroupOrderStore {
 		await this.load(this.current.id);
 	}
 
-	async finalize(billSplitMode: string) {
-		if (!this.current) return;
+	async finalize(billSplitMode: string): Promise<GroupOrder | null> {
+		if (!this.current) return null;
 		const res = await api.post<GroupOrder>(`/orders/group-orders/${this.current.id}/finalize`, {
 			bill_split_mode: billSplitMode
 		});
 		this.current = res.data ?? null;
+		return this.current;
 	}
 
 	async cancel() {

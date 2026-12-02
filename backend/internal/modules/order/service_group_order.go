@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"math"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -400,6 +401,109 @@ func (s *groupOrderService) FinalizeGroupOrder(ctx context.Context, groupOrderID
 	s.db.WithContext(ctx).First(&go_, "id = ?", groupOrderID)
 
 	s.calculateShares(ctx, &go_)
+
+	// Create a real Order record so group orders enter the standard restaurant/tracking/thank-you flow.
+	if go_.OrderID == nil {
+		var groupItems []models.GroupOrderItem
+		s.db.WithContext(ctx).Where("group_order_id = ?", groupOrderID).Find(&groupItems)
+
+		if len(groupItems) > 0 {
+			countryCode := "BD"
+			currency := "BDT"
+			var merchantRow struct {
+				UserID      uuid.UUID
+				CountryCode *string
+				Currency    *string
+			}
+			_ = s.db.WithContext(ctx).Raw(`
+				SELECT m.user_id, c.code AS country_code, c.currency_code AS currency
+				FROM merchants m
+				LEFT JOIN countries c ON c.id = m.country_id
+				WHERE m.id = ?
+				LIMIT 1
+			`, go_.MerchantID).Scan(&merchantRow).Error
+			if merchantRow.CountryCode != nil && strings.TrimSpace(*merchantRow.CountryCode) != "" {
+				countryCode = strings.ToUpper(strings.TrimSpace(*merchantRow.CountryCode))
+			}
+			if merchantRow.Currency != nil && strings.TrimSpace(*merchantRow.Currency) != "" {
+				currency = strings.ToUpper(strings.TrimSpace(*merchantRow.Currency))
+			}
+
+			orderType := go_.OrderType
+			if strings.TrimSpace(orderType) == "" {
+				orderType = "delivery"
+			}
+			orderID := uuid.New()
+			orderNumber := fmt.Sprintf("GRP-%s", strings.ToUpper(orderID.String()[:8]))
+			codMethod := "cod"
+			now := time.Now()
+
+			newOrder := models.Order{
+				ID:               orderID,
+				CreatedAt:        now,
+				UpdatedAt:        now,
+				OrderNumber:      orderNumber,
+				UserID:           go_.MasterUserID,
+				MerchantID:       go_.MerchantID,
+				AddressID:        go_.AddressID,
+				CountryCode:      countryCode,
+				Currency:         currency,
+				Status:           "pending",
+				OrderType:        orderType,
+				PaymentStatus:    "pending",
+				PaymentMethod:    &codMethod,
+				DeliveryLocation: go_.DeliveryLocation,
+				DeliveryAddress:  go_.DeliveryAddress,
+				DeliveryNote:     go_.DeliveryNote,
+				Subtotal:         go_.Subtotal,
+				DeliveryFee:      go_.DeliveryFee,
+				ServiceFee:       go_.ServiceFee,
+				TaxAmount:        go_.TaxAmount,
+				DiscountAmount:   go_.DiscountAmount,
+				TotalAmount:      go_.TotalAmount,
+			}
+
+			if err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+				if err := tx.Create(&newOrder).Error; err != nil {
+					return err
+				}
+				orderItems := make([]models.OrderItem, 0, len(groupItems))
+				for _, gi := range groupItems {
+					orderItems = append(orderItems, models.OrderItem{
+						ID:                  uuid.New(),
+						OrderID:             orderID,
+						ProductID:           gi.ProductID,
+						ProductName:         gi.ProductName,
+						Quantity:            gi.Quantity,
+						UnitPrice:           gi.UnitPrice,
+						TotalPrice:          gi.TotalPrice,
+						SpecialInstructions: gi.SpecialInstructions,
+						SelectedAddons:      gi.Addons,
+						Status:              "pending",
+						CreatedAt:           now,
+					})
+				}
+				if err := tx.Create(&orderItems).Error; err != nil {
+					return err
+				}
+				go_.OrderID = &orderID
+				go_.Status = "submitted"
+				return tx.Save(&go_).Error
+			}); err != nil {
+				return nil, fmt.Errorf("failed to create order for group order: %w", err)
+			}
+
+			if s.notifier != nil && merchantRow.UserID != uuid.Nil {
+				s.notifier.Notify(ctx, merchantRow.UserID, "new_order", "New Group Order", fmt.Sprintf("Group order %s has been submitted", orderNumber), map[string]interface{}{
+					"order_id":       orderID.String(),
+					"order_number":   orderNumber,
+					"group_order_id": go_.ID.String(),
+				})
+			}
+
+			return s.GetGroupOrder(ctx, groupOrderID)
+		}
+	}
 
 	go_.Status = "submitted"
 	if err := s.db.WithContext(ctx).Save(&go_).Error; err != nil {

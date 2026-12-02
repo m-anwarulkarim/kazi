@@ -86,8 +86,12 @@
     if (!go) return;
     finalizing = true;
     try {
-      await groupOrder.finalize(go.bill_split_mode);
+      const finalized = await groupOrder.finalize(go.bill_split_mode);
       toast.success(isBn ? 'অর্ডার সাবমিট হয়েছে!' : 'Order submitted!');
+      if (finalized?.order_id) {
+        await goto(`/orders/track/${finalized.order_id}?new=1`);
+        return;
+      }
     } catch (e: unknown) {
       toast.error(e instanceof Error ? e.message : 'Failed');
     } finally {
@@ -449,14 +453,24 @@
         {/if}
 
         {#if go.status === 'submitted'}
-          <div class="rounded-xl bg-blue-50 p-4 text-center dark:bg-blue-900/20">
-            <CheckCircle2 class="mx-auto mb-2 h-8 w-8 text-blue-500" />
-            <p class="text-sm font-semibold text-blue-700 dark:text-blue-300">
-              {isBn ? 'অর্ডার সাবমিট হয়েছে!' : 'Order Submitted!'}
-            </p>
-            <p class="mt-1 text-xs text-blue-500">
-              {isBn ? 'রেস্টুরেন্ট থেকে কনফার্মেশনের অপেক্ষায়' : 'Waiting for restaurant confirmation'}
-            </p>
+          <div class="rounded-xl bg-blue-50 p-4 text-center dark:bg-blue-900/20 space-y-3">
+            <CheckCircle2 class="mx-auto h-8 w-8 text-blue-500" />
+            <div>
+              <p class="text-sm font-semibold text-blue-700 dark:text-blue-300">
+                {isBn ? 'অর্ডার সাবমিট হয়েছে!' : 'Order Submitted!'}
+              </p>
+              <p class="mt-1 text-xs text-blue-500">
+                {isBn ? 'রেস্টুরেন্ট থেকে কনফার্মেশনের অপেক্ষায়' : 'Waiting for restaurant confirmation'}
+              </p>
+            </div>
+            {#if go.order_id}
+              <Button
+                class="w-full rounded-xl bg-blue-600 text-white hover:bg-blue-700"
+                onclick={() => goto(`/orders/track/${go?.order_id}`)}
+              >
+                {isBn ? 'অর্ডার ট্র্যাক করুন' : 'Track Order'}
+              </Button>
+            {/if}
           </div>
         {/if}
 

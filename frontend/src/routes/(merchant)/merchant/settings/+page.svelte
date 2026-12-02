@@ -3,6 +3,8 @@
 	import { api } from '$lib/api';
 	import { i18n, t} from '$lib/i18n/index.svelte.js';
 	import { errorCode, errorText, tr } from '../_lib/format';
+	import { searchPlaces } from '../_lib/places';
+	import { isValidCoordinate } from '$lib/utils/geo';
 	import { merchantStore } from '../_lib/merchant.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
@@ -32,7 +34,9 @@
 		Lock,
 		Info,
 		Printer,
-		Zap
+		Zap,
+		Crosshair,
+		Search
 	} from 'lucide-svelte';
 	import { silentAutoPrint, generateTestKOT } from '$lib/utils/print';
 
@@ -142,6 +146,10 @@
 	let autoPrintFormat = $state<'kot' | 'receipt' | 'both'>('kot');
 	let autoPrintCopies = $state<number>(1);
 	let testPrinting = $state(false);
+	let fullAddress = $state('');
+	let latitude = $state('');
+	let longitude = $state('');
+	let geocodingAddress = $state(false);
 	/** values as loaded from the server, so only what really changed is sent */
 	let saved = $state({
 		prepTime: 0,
@@ -152,7 +160,10 @@
 		autoAccept: false,
 		autoPrint: false,
 		autoPrintFormat: 'kot' as 'kot' | 'receipt' | 'both',
-		autoPrintCopies: 1
+		autoPrintCopies: 1,
+		fullAddress: '',
+		latitude: '',
+		longitude: ''
 	});
 	let formErrors = $state<{ prep?: string; min?: string; desc?: string }>({});
 	const DESC_MAX = 5000;
@@ -165,7 +176,10 @@
 			autoAccept !== saved.autoAccept ||
 			autoPrint !== saved.autoPrint ||
 			autoPrintFormat !== saved.autoPrintFormat ||
-			autoPrintCopies !== saved.autoPrintCopies
+			autoPrintCopies !== saved.autoPrintCopies ||
+			fullAddress.trim() !== saved.fullAddress ||
+			latitude.trim() !== saved.latitude ||
+			longitude.trim() !== saved.longitude
 	);
 	const storeStatus = $derived(String(restaurant?.status ?? merchantStore.profile?.status ?? '').toLowerCase());
 
@@ -240,6 +254,9 @@
 				autoPrint = data.auto_print_orders ?? false;
 				autoPrintFormat = (data.auto_print_format as 'kot' | 'receipt' | 'both') || 'kot';
 				autoPrintCopies = Number(data.auto_print_copies ?? 1) || 1;
+				fullAddress = data.full_address || '';
+				latitude = data.location?.lat !== undefined ? String(data.location.lat) : '';
+				longitude = data.location?.lng !== undefined ? String(data.location.lng) : '';
 				saved = {
 					prepTime: prep,
 					minOrder: min,
@@ -249,7 +266,10 @@
 					autoAccept: data.auto_accept_orders ?? false,
 					autoPrint: data.auto_print_orders ?? false,
 					autoPrintFormat: (data.auto_print_format as 'kot' | 'receipt' | 'both') || 'kot',
-					autoPrintCopies: Number(data.auto_print_copies ?? 1) || 1
+					autoPrintCopies: Number(data.auto_print_copies ?? 1) || 1,
+					fullAddress: fullAddress.trim(),
+					latitude: latitude.trim(),
+					longitude: longitude.trim()
 				};
 			} else if (resResult.status === 'rejected') {
 				toast.error(errorText(resResult.reason, t('could_not_load_settings')));
@@ -291,6 +311,53 @@
 		return !e.prep && !e.min && !e.desc;
 	}
 
+	async function geocodeStoreAddress(showToast = true) {
+		const q = fullAddress.trim();
+		if (q.length < 2) {
+			if (showToast) toast.error(tr('Enter an address first', 'আগে একটি ঠিকানা লিখুন'));
+			return false;
+		}
+		geocodingAddress = true;
+		try {
+			const res = await searchPlaces(q, i18n.isBangla);
+			if (res.length > 0 && isValidCoordinate(res[0].lat, res[0].lng)) {
+				latitude = res[0].lat.toFixed(6);
+				longitude = res[0].lng.toFixed(6);
+				if (showToast) {
+					toast.success(tr(`Coordinates found (${latitude}, ${longitude})`, `লোকেশন পাওয়া গেছে (${latitude}, ${longitude})`));
+				}
+				return true;
+			}
+			if (showToast) toast.error(tr('Could not find coordinates for this address', 'এই ঠিকানার কোঅর্ডিনেট খুঁজে পাওয়া যায়নি'));
+		} catch {
+			if (showToast) toast.error(tr('Location lookup failed', 'লোকেশন খোঁজা ব্যর্থ হয়েছে'));
+		} finally {
+			geocodingAddress = false;
+		}
+		return false;
+	}
+
+	function detectStoreGps() {
+		if (typeof navigator === 'undefined' || !navigator.geolocation) {
+			toast.error(t('geolocation_is_not_supported'));
+			return;
+		}
+		geocodingAddress = true;
+		navigator.geolocation.getCurrentPosition(
+			(pos) => {
+				latitude = pos.coords.latitude.toFixed(6);
+				longitude = pos.coords.longitude.toFixed(6);
+				geocodingAddress = false;
+				toast.success(tr(`GPS coordinates captured (${latitude}, ${longitude})`, `জিপিএস লোকেশন নেওয়া হয়েছে (${latitude}, ${longitude})`));
+			},
+			() => {
+				geocodingAddress = false;
+				toast.error(t('please_allow_location_permission'));
+			},
+			{ enableHighAccuracy: true, timeout: 10000 }
+		);
+	}
+
 	async function saveSettings() {
 		if (!merchantId || saving || !dirty) return;
 		if (!validateOps()) return;
@@ -305,6 +372,23 @@
 		if (autoPrint !== saved.autoPrint) body.auto_print_orders = autoPrint;
 		if (autoPrintFormat !== saved.autoPrintFormat) body.auto_print_format = autoPrintFormat;
 		if (autoPrintCopies !== saved.autoPrintCopies) body.auto_print_copies = autoPrintCopies;
+		if (fullAddress.trim() !== saved.fullAddress) {
+			body.full_address = fullAddress.trim();
+			// Auto-resolve coordinates when merchant changes address without manually editing lat/lng
+			if (latitude.trim() === saved.latitude && longitude.trim() === saved.longitude) {
+				await geocodeStoreAddress(false);
+			}
+		}
+		if (latitude.trim() !== saved.latitude || longitude.trim() !== saved.longitude) {
+			const latNum = Number(latitude);
+			const lngNum = Number(longitude);
+			if (!isValidCoordinate(latNum, lngNum)) {
+				toast.error(tr('Please enter valid Latitude and Longitude coordinates', 'সঠিক Latitude ও Longitude দিন'));
+				return;
+			}
+			body.latitude = latNum;
+			body.longitude = lngNum;
+		}
 		// NOTE: `is_featured` is never sent: only an admin may change it (403 admin_only_field).
 		try {
 			saving = true;
@@ -318,9 +402,26 @@
 				autoAccept,
 				autoPrint,
 				autoPrintFormat,
-				autoPrintCopies
+				autoPrintCopies,
+				fullAddress: fullAddress.trim(),
+				latitude: latitude.trim(),
+				longitude: longitude.trim()
 			};
 			description = description.trim();
+			if (restaurant) {
+				restaurant = {
+					...restaurant,
+					full_address: fullAddress.trim(),
+					location:
+						body.latitude !== undefined && body.longitude !== undefined
+							? { lat: Number(body.latitude), lng: Number(body.longitude) }
+							: restaurant.location,
+					config:
+						body.latitude !== undefined
+							? { ...(restaurant.config || {}), needs_location: false }
+							: restaurant.config
+				};
+			}
 			merchantStore.patch({
 				auto_accept_orders: autoAccept,
 				auto_print_orders: autoPrint,
@@ -743,15 +844,57 @@
 					</div>
 				</div>
 
-				<div class="space-y-1.5">
-					<span class="text-xs font-medium text-slate-500 dark:text-slate-400 block"
-						>{t('address_location_25')}</span
-					>
-					<div
-						class="text-xs text-slate-700 dark:text-slate-300 p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200/60 dark:border-slate-800 flex items-center gap-2"
-					>
-						<MapPin class="w-4 h-4 text-slate-400 dark:text-slate-500 shrink-0" />
-						<span>{restaurant.full_address || (t('dhanmondi_dhaka'))}</span>
+				<div class="space-y-2">
+					<div class="flex items-center justify-between gap-2">
+						<span class="text-xs font-medium text-slate-500 dark:text-slate-400"
+							>{t('address_location_25')}</span
+						>
+						<div class="flex items-center gap-1.5">
+							<button
+								type="button"
+								onclick={() => geocodeStoreAddress(true)}
+								disabled={geocodingAddress}
+								class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-500/15 dark:text-indigo-300 cursor-pointer disabled:opacity-50"
+							>
+								<Search class="w-3 h-3" />
+								<span>{tr('Find Coordinates', 'লোকেশন খুঁজুন')}</span>
+							</button>
+							<button
+								type="button"
+								onclick={detectStoreGps}
+								disabled={geocodingAddress}
+								class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-500/15 dark:text-emerald-300 cursor-pointer disabled:opacity-50"
+							>
+								<Crosshair class="w-3 h-3" />
+								<span>{tr('Use GPS', 'GPS নিন')}</span>
+							</button>
+						</div>
+					</div>
+					<Input
+						type="text"
+						bind:value={fullAddress}
+						placeholder={tr('Full store address (e.g. street, city, postcode)', 'দোকানের পূর্ণ ঠিকানা লিখুন')}
+						class="h-10 text-xs rounded-xl bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800"
+					/>
+					<div class="grid grid-cols-2 gap-2">
+						<div>
+							<span class="text-[10px] font-semibold text-slate-500 block mb-1">Latitude</span>
+							<Input
+								type="text"
+								bind:value={latitude}
+								placeholder="e.g. 51.6016"
+								class="h-9 text-xs font-mono rounded-xl bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800"
+							/>
+						</div>
+						<div>
+							<span class="text-[10px] font-semibold text-slate-500 block mb-1">Longitude</span>
+							<Input
+								type="text"
+								bind:value={longitude}
+								placeholder="e.g. 0.2133"
+								class="h-9 text-xs font-mono rounded-xl bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800"
+							/>
+						</div>
 					</div>
 				</div>
 
