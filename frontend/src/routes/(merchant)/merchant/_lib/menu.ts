@@ -245,7 +245,7 @@ export async function fetchMenu(merchantId: string | null = null): Promise<MenuC
 					const compareAtPaisa = p.compare_at_price;
 					const compareAtBdt =
 						compareAtPaisa != null && Number(compareAtPaisa) > 0
-							? Math.round(Number(compareAtPaisa) / 100)
+							? Number((Number(compareAtPaisa) / 100).toFixed(2))
 							: null;
 					return {
 						id: p.id,
@@ -259,7 +259,7 @@ export async function fetchMenu(merchantId: string | null = null): Promise<MenuC
 							p.image_url ||
 							(Array.isArray(p.image_urls) && p.image_urls.length > 0 ? p.image_urls[0] : '') ||
 							'',
-						base_price: Math.round(Number(p.price || 0) / 100),
+						base_price: Number((Number(p.price || 0) / 100).toFixed(2)),
 						compare_at_price: compareAtBdt,
 						prep_time_min: p.prep_time_min != null ? Number(p.prep_time_min) : null,
 						stock_quantity: p.stock_quantity != null ? Number(p.stock_quantity) : null,

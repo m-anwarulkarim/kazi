@@ -2,6 +2,7 @@
 	import { untrack } from 'svelte';
 	import { api } from '$lib/api';
 	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { country } from '$lib/stores/country.svelte';
 	import { toast } from 'svelte-sonner';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Upload, RefreshCw, Globe } from 'lucide-svelte';
@@ -23,6 +24,8 @@
 
 	const inputCls = 'w-full h-10 px-3 rounded-xl border border-slate-200 text-sm bg-white focus:border-[#5B4DFF] focus:outline-none';
 	const labelCls = 'text-xs font-bold text-slate-700 block mb-1';
+	const currCode = $derived(country.current.currency || 'BDT');
+	const currSymbol = $derived(currCode === 'GBP' ? '£' : currCode === 'USD' ? '$' : '৳');
 
 	async function handleImageUpload(event: Event) {
 		const input = event.target as HTMLInputElement;
@@ -113,11 +116,11 @@
 			<h2 class="text-sm font-black text-slate-900">{i18n.isBangla ? 'মূল্য, স্টক ও প্রস্তুতি' : 'Pricing, Stock & Preparation'}</h2>
 			<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
 				<div>
-					<label for="pf-price" class={labelCls}>{i18n.isBangla ? 'বিক্রয় মূল্য (৳ BDT) *' : 'Selling Price (৳ BDT) *'}</label>
+					<label for="pf-price" class={labelCls}>{i18n.isBangla ? `বিক্রয় মূল্য (${currSymbol} ${currCode}) *` : `Selling Price (${currSymbol} ${currCode}) *`}</label>
 					<input id="pf-price" type="number" min="0.01" step="0.01" bind:value={form.price} class="{inputCls} font-mono" />
 				</div>
 				<div>
-					<label for="pf-compare" class={labelCls}>{i18n.isBangla ? 'পূর্বের / কম্পেয়ার মূল্য (৳, ঐচ্ছিক)' : 'Original / Compare-at Price (৳, optional)'}</label>
+					<label for="pf-compare" class={labelCls}>{i18n.isBangla ? `পূর্বের / কম্পেয়ার মূল্য (${currSymbol}, ঐচ্ছিক)` : `Original / Compare-at Price (${currSymbol}, optional)`}</label>
 					<input id="pf-compare" type="number" min="0" step="0.01" bind:value={form.compare_at_price} placeholder="320" class="{inputCls} font-mono" />
 				</div>
 				<div>
