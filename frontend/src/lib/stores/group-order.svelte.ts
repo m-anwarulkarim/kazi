@@ -157,7 +157,12 @@ class GroupOrderStore {
 	}) {
 		this.loading = true;
 		try {
-			const res = await api.post<GroupOrderMember>(`/orders/group-orders/join/${shareCode}`, opts ?? {});
+			const payload: Record<string, string> = {};
+			if (opts?.guestName) payload.guest_name = opts.guestName;
+			if (opts?.guestPhone) payload.guest_phone = opts.guestPhone;
+			if (opts?.deviceFingerprint) payload.device_fingerprint = opts.deviceFingerprint;
+			if (opts?.referralSource) payload.referral_source = opts.referralSource;
+			const res = await api.post<GroupOrderMember>(`/orders/group-orders/join/${shareCode}`, payload);
 			this.myMember = res.data ?? null;
 			await this.loadByCode(shareCode);
 			return this.myMember;
@@ -214,6 +219,12 @@ class GroupOrderStore {
 	async lock() {
 		if (!this.current) return;
 		await api.post(`/orders/group-orders/${this.current.id}/lock`);
+		await this.load(this.current.id);
+	}
+
+	async unlock() {
+		if (!this.current) return;
+		await api.post(`/orders/group-orders/${this.current.id}/unlock`);
 		await this.load(this.current.id);
 	}
 

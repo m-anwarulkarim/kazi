@@ -72,6 +72,30 @@
     options: AddonOption[];
   }
 
+  interface VariantOption {
+    id: string;
+    name: string;
+    name_bn?: string;
+    price_modifier: number;
+    is_default?: boolean;
+  }
+
+  interface ProductVariantGroup {
+    id: string;
+    name: string;
+    name_bn?: string;
+    is_required: boolean;
+    max_select: number;
+    options?: VariantOption[];
+  }
+
+  interface ProductAddonItem {
+    id: string;
+    name: string;
+    name_bn?: string;
+    price: number;
+  }
+
   interface MenuItem {
     id: string;
     merchant_id: string;
@@ -84,6 +108,8 @@
     image_urls?: string[];
     is_available: boolean;
     addon_groups?: AddonGroup[];
+    variants?: ProductVariantGroup[];
+    addons?: ProductAddonItem[];
   }
 
   interface CategoryWithItems {
@@ -260,6 +286,42 @@
   }
 
   const isPharmacy = $derived(restaurant?.business_type === "pharmacy");
+
+  function toggleVariantOption(itemId: string, group: ProductVariantGroup, opt: VariantOption) {
+    const current = selectedAddons[itemId] || [];
+    const groupOptionIds = new Set((group.options || []).map((o) => o.id));
+    let next = current;
+    if ((group.max_select || 1) <= 1) {
+      next = current.filter((a) => !groupOptionIds.has(a.id));
+      next = [...next, { id: opt.id, name: `${group.name}: ${opt.name}`, price: priceTaka(opt.price_modifier || 0) }];
+    } else {
+      const exists = current.some((a) => a.id === opt.id);
+      if (exists) {
+        next = current.filter((a) => a.id !== opt.id);
+      } else {
+        const groupSelectedCount = current.filter((a) => groupOptionIds.has(a.id)).length;
+        if (groupSelectedCount >= group.max_select) {
+          toast.info(i18n.isBangla ? `সর্বোচ্চ ${group.max_select}টি সিলেক্ট করা যাবে` : `Select up to ${group.max_select}`);
+          return;
+        }
+        next = [...current, { id: opt.id, name: `${group.name}: ${opt.name}`, price: priceTaka(opt.price_modifier || 0) }];
+      }
+    }
+    selectedAddons = { ...selectedAddons, [itemId]: next };
+  }
+
+  function toggleProductAddon(itemId: string, addon: ProductAddonItem) {
+    const current = selectedAddons[itemId] || [];
+    const exists = current.some((a) => a.id === addon.id);
+    const next = exists
+      ? current.filter((a) => a.id !== addon.id)
+      : [...current, { id: addon.id, name: addon.name, price: priceTaka(addon.price || 0) }];
+    selectedAddons = { ...selectedAddons, [itemId]: next };
+  }
+
+  function addonsExtraPrice(itemId: string): number {
+    return (selectedAddons[itemId] || []).reduce((sum, a) => sum + (Number(a.price) || 0), 0);
+  }
 
   function handleAddToCart(item: MenuItem) {
     if (item.is_available === false) {
@@ -1113,6 +1175,60 @@
             </div>
           </div>
 
+          {#if (modalItem.variants?.length ?? 0) > 0 || (modalItem.addons?.length ?? 0) > 0}
+            <div class="space-y-3 rounded-2xl border border-slate-200/80 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/50 p-3.5 max-h-56 overflow-y-auto">
+              {#each modalItem.variants ?? [] as vg (vg.id)}
+                <div class="space-y-1.5">
+                  <div class="flex items-center justify-between text-xs font-bold text-slate-800 dark:text-slate-200">
+                    <span>{i18n.isBangla ? (vg.name_bn || vg.name) : vg.name}</span>
+                    {#if vg.is_required}
+                      <span class="text-[10px] px-1.5 py-0.5 rounded bg-rose-100 text-rose-700">{i18n.isBangla ? 'বাধ্যতামূলক' : 'Required'}</span>
+                    {/if}
+                  </div>
+                  <div class="flex flex-wrap gap-1.5">
+                    {#each vg.options ?? [] as opt (opt.id)}
+                      {@const active = (selectedAddons[modalItem.id] || []).some((a) => a.id === opt.id)}
+                      <button
+                        type="button"
+                        onclick={() => toggleVariantOption(modalItem.id, vg, opt)}
+                        class="px-2.5 py-1.5 rounded-xl border text-[11px] font-semibold cursor-pointer transition-all {active
+                          ? 'bg-[#00EB79] text-[#04110D] border-[#00EB79] font-bold'
+                          : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'}"
+                      >
+                        {i18n.isBangla ? (opt.name_bn || opt.name) : opt.name}
+                        {#if (opt.price_modifier || 0) > 0}
+                          <span class="ml-1 opacity-80">+{formatPrice(priceTaka(opt.price_modifier))}</span>
+                        {/if}
+                      </button>
+                    {/each}
+                  </div>
+                </div>
+              {/each}
+
+              {#if (modalItem.addons?.length ?? 0) > 0}
+                <div class="space-y-1.5 pt-2 border-t border-slate-200/80 dark:border-slate-700">
+                  <span class="text-xs font-bold text-slate-800 dark:text-slate-200 block">
+                    {i18n.isBangla ? 'এক্সট্রা অ্যাড-অন' : 'Extra Add-ons'}
+                  </span>
+                  <div class="flex flex-wrap gap-1.5">
+                    {#each modalItem.addons ?? [] as ad (ad.id)}
+                      {@const active = (selectedAddons[modalItem.id] || []).some((a) => a.id === ad.id)}
+                      <button
+                        type="button"
+                        onclick={() => toggleProductAddon(modalItem.id, ad)}
+                        class="px-2.5 py-1.5 rounded-xl border text-[11px] font-semibold cursor-pointer transition-all {active
+                          ? 'bg-[#5B4DFF] text-white border-[#5B4DFF] font-bold'
+                          : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'}"
+                      >
+                        + {i18n.isBangla ? (ad.name_bn || ad.name) : ad.name} ({formatPrice(priceTaka(ad.price))})
+                      </button>
+                    {/each}
+                  </div>
+                </div>
+              {/if}
+            </div>
+          {/if}
+
           <!-- Distance & Delivery Time Breakdown Card -->
           <div
             class="rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700 p-3.5 space-y-2.5"
@@ -1193,7 +1309,7 @@
               disabled={modalItem.is_available === false}
             >
               <Plus class="w-4 h-4 mr-1" />
-              {t("add_to_cart")} • {formatPrice(modalPrice * modalQty)}
+              {t("add_to_cart")} • {formatPrice((modalPrice + addonsExtraPrice(modalItem.id)) * modalQty)}
             </Button>
           </div>
         </div>

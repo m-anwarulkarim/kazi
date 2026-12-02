@@ -45,6 +45,28 @@ type CreateCategoryRequest struct {
 	SortOrder  int       `json:"sort_order,omitempty"`
 }
 
+type ProductVariantOptionInput struct {
+	Name          string  `json:"name"`
+	NameBn        string  `json:"name_bn,omitempty"`
+	PriceModifier float64 `json:"price_modifier"`
+	IsDefault     bool    `json:"is_default,omitempty"`
+}
+
+type ProductVariantInput struct {
+	Name       string                      `json:"name"`
+	NameBn     string                      `json:"name_bn,omitempty"`
+	IsRequired bool                        `json:"is_required"`
+	MinSelect  int                         `json:"min_select"`
+	MaxSelect  int                         `json:"max_select"`
+	Options    []ProductVariantOptionInput `json:"options"`
+}
+
+type ProductAddonInput struct {
+	Name   string  `json:"name"`
+	NameBn string  `json:"name_bn,omitempty"`
+	Price  float64 `json:"price"`
+}
+
 type CreateProductRequest struct {
 	MerchantID  uuid.UUID  `json:"merchant_id,omitempty"`
 	CategoryID  *uuid.UUID `json:"category_id,omitempty"`
@@ -59,8 +81,10 @@ type CreateProductRequest struct {
 	StockQty    int        `json:"stock_quantity,omitempty"`
 	PrepTimeMin int        `json:"prep_time_min,omitempty"`
 	TrackStock  bool       `json:"track_stock,omitempty"`
-	DietaryTags []string   `json:"dietary_tags,omitempty"`
-	SortOrder   int        `json:"sort_order,omitempty"`
+	DietaryTags []string              `json:"dietary_tags,omitempty"`
+	SortOrder   int                   `json:"sort_order,omitempty"`
+	Variants    []ProductVariantInput `json:"variants,omitempty"`
+	Addons      []ProductAddonInput   `json:"addons,omitempty"`
 }
 
 type UpdateItemAvailabilityRequest struct {
@@ -79,8 +103,10 @@ type UpdateProductRequest struct {
 	DiscountReason *string    `json:"discount_reason,omitempty" validate:"omitempty,max=120"`
 	PrepTimeMin    *int       `json:"prep_time_min,omitempty"`
 	StockQty      *int       `json:"stock_quantity,omitempty"`
-	DietaryTags   []string   `json:"dietary_tags,omitempty"`
-	IsAvailable   *bool      `json:"is_available,omitempty"`
+	DietaryTags   []string               `json:"dietary_tags,omitempty"`
+	IsAvailable   *bool                  `json:"is_available,omitempty"`
+	Variants      *[]ProductVariantInput `json:"variants,omitempty"`
+	Addons        *[]ProductAddonInput   `json:"addons,omitempty"`
 }
 
 type LinkCategoryRequest struct {

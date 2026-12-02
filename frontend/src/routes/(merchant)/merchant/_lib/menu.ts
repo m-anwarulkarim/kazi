@@ -67,6 +67,24 @@ export interface MenuCategory {
 	items: MenuItem[];
 }
 
+export interface ProductVariantOptionState {
+	name: string;
+	price_modifier: number | '';
+	is_default?: boolean;
+}
+
+export interface ProductVariantGroupState {
+	name: string;
+	is_required: boolean;
+	max_select: number;
+	options: ProductVariantOptionState[];
+}
+
+export interface ProductAddonState {
+	name: string;
+	price: number | '';
+}
+
 export interface ProductFormState {
 	name: string;
 	name_bn: string;
@@ -80,6 +98,8 @@ export interface ProductFormState {
 	stock_quantity: number | '';
 	low_stock_threshold?: number | '';
 	dietary_type: DietaryType;
+	variants?: ProductVariantGroupState[];
+	addons?: ProductAddonState[];
 	// Global shipping fields
 	is_global_shippable: boolean;
 	shipping_weight_gram: number | '';
@@ -197,6 +217,33 @@ export function buildProductPayload(form: ProductFormState): PayloadResult {
 		if (Number.isFinite(minStockVal) && minStockVal >= 0) {
 			payload.low_stock_threshold = Math.round(minStockVal);
 		}
+	}
+
+	if (Array.isArray(form.variants)) {
+		payload.variants = form.variants
+			.filter((v) => v.name.trim().length > 0)
+			.map((v) => ({
+				name: v.name.trim(),
+				is_required: !!v.is_required,
+				min_select: v.is_required ? 1 : 0,
+				max_select: Math.max(1, Number(v.max_select) || 1),
+				options: (v.options || [])
+					.filter((o) => o.name.trim().length > 0)
+					.map((o) => ({
+						name: o.name.trim(),
+						price_modifier: Number(o.price_modifier) || 0,
+						is_default: !!o.is_default
+					}))
+			}));
+	}
+
+	if (Array.isArray(form.addons)) {
+		payload.addons = form.addons
+			.filter((a) => a.name.trim().length > 0)
+			.map((a) => ({
+				name: a.name.trim(),
+				price: Number(a.price) || 0
+			}));
 	}
 
 	// Global shipping fields

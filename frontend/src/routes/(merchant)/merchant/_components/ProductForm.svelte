@@ -5,8 +5,14 @@
 	import { country } from '$lib/stores/country.svelte';
 	import { toast } from 'svelte-sonner';
 	import { Button } from '$lib/components/ui/button/index.js';
-	import { Upload, RefreshCw, Globe } from 'lucide-svelte';
-	import { buildProductPayload, type MenuCategory, type ProductFormState } from '../_lib/menu';
+	import { Upload, RefreshCw, Globe, Plus, Trash2, Layers } from 'lucide-svelte';
+	import {
+		buildProductPayload,
+		type MenuCategory,
+		type ProductFormState,
+		type ProductVariantGroupState,
+		type ProductAddonState
+	} from '../_lib/menu';
 
 	interface Props {
 		categories: MenuCategory[];
@@ -19,7 +25,66 @@
 
 	let { categories, initial, submitLabel, saving = false, onsubmit, oncancel }: Props = $props();
 
-	let form = $state<ProductFormState>(untrack(() => ({ ...initial })));
+	let form = $state<ProductFormState>(
+		untrack(() => ({
+			...initial,
+			variants: initial.variants ? initial.variants.map((v) => ({ ...v, options: [...v.options] })) : [],
+			addons: initial.addons ? initial.addons.map((a) => ({ ...a })) : []
+		}))
+	);
+
+	function addVariantGroup() {
+		form.variants = [
+			...(form.variants || []),
+			{ name: '', is_required: false, max_select: 1, options: [{ name: '', price_modifier: 0, is_default: true }] }
+		];
+	}
+
+	function applyPizzaPreset() {
+		form.variants = [
+			{
+				name: 'Size',
+				is_required: true,
+				max_select: 1,
+				options: [
+					{ name: 'Small (9")', price_modifier: 0, is_default: true },
+					{ name: 'Medium (12")', price_modifier: 3, is_default: false },
+					{ name: 'Large (15")', price_modifier: 6, is_default: false }
+				]
+			},
+			{
+				name: 'Crust',
+				is_required: true,
+				max_select: 1,
+				options: [
+					{ name: 'Classic Hand-Tossed', price_modifier: 0, is_default: true },
+					{ name: 'Thin & Crispy', price_modifier: 0, is_default: false },
+					{ name: 'Cheese Burst', price_modifier: 2.5, is_default: false }
+				]
+			},
+			{
+				name: 'Half & Half Split (Optional)',
+				is_required: false,
+				max_select: 2,
+				options: [
+					{ name: 'Half Margherita', price_modifier: 0, is_default: false },
+					{ name: 'Half Pepperoni', price_modifier: 1.5, is_default: false },
+					{ name: 'Half BBQ Chicken', price_modifier: 1.5, is_default: false }
+				]
+			}
+		];
+		form.addons = [
+			{ name: 'Extra Mozzarella Cheese', price: 1.5 },
+			{ name: 'Pepperoni', price: 2.0 },
+			{ name: 'Jalapenos & Olives', price: 1.0 },
+			{ name: 'Garlic Dip', price: 0.75 }
+		];
+		toast.success(i18n.isBangla ? 'পিজ্জা কাস্টমাইজেশন প্রিসেট যোগ হয়েছে!' : 'Pizza customization preset applied!');
+	}
+
+	function addAddonRow() {
+		form.addons = [...(form.addons || []), { name: '', price: '' }];
+	}
 	let uploading = $state(false);
 
 	const inputCls = 'w-full h-10 px-3 rounded-xl border border-slate-200 text-sm bg-white focus:border-[#5B4DFF] focus:outline-none';
@@ -225,6 +290,137 @@
 							</select>
 						</div>
 					</div>
+				</div>
+			{/if}
+		</section>
+
+		<!-- Universal Customizations (Variants & Add-ons — Pizza, Burgers, Meals, etc.) -->
+		<section class="bg-white rounded-2xl border border-slate-200/80 p-5 space-y-4 shadow-xs">
+			<div class="flex flex-wrap items-center justify-between gap-2">
+				<div class="flex items-center gap-2">
+					<Layers class="w-4 h-4 text-[#5B4DFF]" />
+					<h2 class="text-sm font-black text-slate-900">
+						{i18n.isBangla ? 'কাস্টমাইজেশন (ভ্যারিয়েন্ট ও অ্যাড-অন)' : 'Customizations (Variants & Add-ons)'}
+					</h2>
+				</div>
+				<div class="flex flex-wrap gap-1.5">
+					<button
+						type="button"
+						onclick={applyPizzaPreset}
+						class="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 text-[11px] font-bold cursor-pointer"
+					>
+						{i18n.isBangla ? '🍕 পিজ্জা প্রিসেট' : '🍕 Pizza Preset'}
+					</button>
+					<button
+						type="button"
+						onclick={addVariantGroup}
+						class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 text-[11px] font-bold cursor-pointer"
+					>
+						+ {i18n.isBangla ? 'ভ্যারিয়েন্ট গ্রুপ' : 'Variant Group'}
+					</button>
+					<button
+						type="button"
+						onclick={addAddonRow}
+						class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 text-[11px] font-bold cursor-pointer"
+					>
+						+ {i18n.isBangla ? 'অ্যাড-অন' : 'Add-on'}
+					</button>
+				</div>
+			</div>
+			<p class="text-[11px] text-slate-500">
+				{i18n.isBangla
+					? 'পিজ্জা (Size, Crust, Half & Half) বা যেকোনো ডিশে (Portion, Spice Level, Drinks, Toppings) কাস্টম অপশন যোগ করুন।'
+					: 'Add custom option groups (Size, Crust, Portion, Half & Half) and paid add-ons for Pizza or any other menu item.'}
+			</p>
+
+			{#if (form.variants?.length ?? 0) > 0}
+				<div class="space-y-3">
+					{#each form.variants ?? [] as vg, vIdx (vIdx)}
+						<div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
+							<div class="flex flex-wrap items-center gap-2">
+								<input
+									bind:value={vg.name}
+									placeholder={i18n.isBangla ? 'গ্রুপের নাম (যেমন: Size, Crust, Portion)' : 'Group Name (e.g. Size, Crust, Portion)'}
+									class="flex-1 min-w-[160px] h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-bold"
+								/>
+								<label class="flex items-center gap-1.5 text-[11px] font-semibold text-slate-700 cursor-pointer">
+									<input type="checkbox" bind:checked={vg.is_required} />
+									<span>{i18n.isBangla ? 'বাধ্যতামূলক' : 'Required'}</span>
+								</label>
+								<button
+									type="button"
+									onclick={() => (form.variants = (form.variants || []).filter((_, i) => i !== vIdx))}
+									class="p-1 text-rose-600 hover:bg-rose-50 rounded cursor-pointer"
+								>
+									<Trash2 class="w-3.5 h-3.5" />
+								</button>
+							</div>
+							<div class="space-y-1.5 pl-2 border-l-2 border-indigo-200">
+								{#each vg.options as opt, oIdx (oIdx)}
+									<div class="flex items-center gap-2">
+										<input
+											bind:value={opt.name}
+											placeholder={i18n.isBangla ? 'অপশন (যেমন: Large 15")' : 'Option (e.g. Large 15")'}
+											class="flex-1 h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs"
+										/>
+										<input
+											type="number"
+											step="0.01"
+											bind:value={opt.price_modifier}
+											placeholder="+0.00"
+											class="w-24 h-8 px-2 rounded-lg border border-slate-200 bg-white text-xs font-mono"
+										/>
+										{#if vg.options.length > 1}
+											<button
+												type="button"
+												onclick={() => (vg.options = vg.options.filter((_, i) => i !== oIdx))}
+												class="text-rose-500 text-xs px-1.5 cursor-pointer"
+											>
+												✕
+											</button>
+										{/if}
+									</div>
+								{/each}
+								<button
+									type="button"
+									onclick={() => (vg.options = [...vg.options, { name: '', price_modifier: 0 }])}
+									class="text-[11px] font-bold text-[#5B4DFF] hover:underline cursor-pointer"
+								>
+									+ {i18n.isBangla ? 'আরও অপশন যোগ করুন' : 'Add Option'}
+								</button>
+							</div>
+						</div>
+					{/each}
+				</div>
+			{/if}
+
+			{#if (form.addons?.length ?? 0) > 0}
+				<div class="space-y-2 pt-2 border-t border-slate-100">
+					<span class="text-xs font-bold text-slate-700 block">{i18n.isBangla ? 'অ্যাড-অন / এক্সট্রা আইটেম' : 'Add-ons / Extra Items'}</span>
+					{#each form.addons ?? [] as ad, aIdx (aIdx)}
+						<div class="flex items-center gap-2">
+							<input
+								bind:value={ad.name}
+								placeholder={i18n.isBangla ? 'অ্যাড-অন নাম (যেমন: Extra Cheese)' : 'Add-on name (e.g. Extra Cheese)'}
+								class="flex-1 h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs"
+							/>
+							<input
+								type="number"
+								step="0.01"
+								min="0"
+								bind:value={ad.price}
+								placeholder="+1.50"
+								class="w-24 h-8 px-2 rounded-lg border border-slate-200 bg-white text-xs font-mono"
+							/>
+							<button
+								type="button"
+								onclick={() => (form.addons = (form.addons || []).filter((_, i) => i !== aIdx))}
+								class="p-1 text-rose-600 hover:bg-rose-50 rounded cursor-pointer"
+							>
+								<Trash2 class="w-3.5 h-3.5" />
+							</button>
+						</div>
+					{/each}
 				</div>
 			{/if}
 		</section>

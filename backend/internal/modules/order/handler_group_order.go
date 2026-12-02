@@ -35,6 +35,7 @@ func (h *GroupOrderHandler) RegisterRoutes(r chi.Router, authMiddleware, optiona
 			protected.Get("/", h.GetUserGroupOrders)
 			protected.Get("/{id}", h.GetGroupOrder)
 			protected.Post("/{id}/lock", h.LockGroupOrder)
+			protected.Post("/{id}/unlock", h.UnlockGroupOrder)
 			protected.Post("/{id}/finalize", h.FinalizeGroupOrder)
 			protected.Post("/{id}/cancel", h.CancelGroupOrder)
 			protected.Post("/{id}/change-master", h.ChangeMaster)
@@ -224,6 +225,23 @@ func (h *GroupOrderHandler) LockGroupOrder(w http.ResponseWriter, r *http.Reques
 	}
 
 	response.Success(w, http.StatusOK, "Group order locked", go_)
+}
+
+func (h *GroupOrderHandler) UnlockGroupOrder(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "invalid group order ID")
+		return
+	}
+
+	userID := middleware.GetUserID(r)
+	go_, err := h.service.UnlockGroupOrder(r.Context(), id, userID)
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	response.Success(w, http.StatusOK, "Group order unlocked", go_)
 }
 
 func (h *GroupOrderHandler) FinalizeGroupOrder(w http.ResponseWriter, r *http.Request) {

@@ -24,6 +24,7 @@ type GroupOrderService interface {
 	RemoveItem(ctx context.Context, itemID, memberID uuid.UUID) error
 	MemberReady(ctx context.Context, memberID uuid.UUID) (*models.GroupOrderMember, error)
 	LockGroupOrder(ctx context.Context, groupOrderID, masterUserID uuid.UUID) (*models.GroupOrder, error)
+	UnlockGroupOrder(ctx context.Context, groupOrderID, masterUserID uuid.UUID) (*models.GroupOrder, error)
 	FinalizeGroupOrder(ctx context.Context, groupOrderID, masterUserID uuid.UUID, req *FinalizeGroupOrderRequest) (*models.GroupOrder, error)
 	ChangeMaster(ctx context.Context, groupOrderID, currentMasterID, newMasterID uuid.UUID) (*models.GroupOrder, error)
 	RemoveMember(ctx context.Context, groupOrderID, masterUserID, memberID uuid.UUID) error
@@ -214,7 +215,37 @@ func (s *groupOrderService) JoinGroupOrder(ctx context.Context, shareCode string
 	if req.UserID != nil {
 		for _, m := range go_.Members {
 			if m.UserID != nil && *m.UserID == *req.UserID {
+				// Update guest phone/name/device if newly provided
+				updates := map[string]interface{}{}
+				if req.GuestPhone != nil && strings.TrimSpace(*req.GuestPhone) != "" {
+					updates["guest_phone"] = strings.TrimSpace(*req.GuestPhone)
+				}
+				if req.GuestName != nil && strings.TrimSpace(*req.GuestName) != "" {
+					updates["guest_name"] = strings.TrimSpace(*req.GuestName)
+				}
+				if req.DeviceFingerprint != nil && strings.TrimSpace(*req.DeviceFingerprint) != "" {
+					updates["device_fingerprint"] = strings.TrimSpace(*req.DeviceFingerprint)
+				}
+				if len(updates) > 0 {
+					_ = s.db.WithContext(ctx).Model(&models.GroupOrderMember{}).Where("id = ?", m.ID).Updates(updates).Error
+				}
 				return &m, nil
+			}
+		}
+		if req.GuestPhone == nil || strings.TrimSpace(*req.GuestPhone) == "" {
+			var uRow struct {
+				FullName string
+				Phone    string
+			}
+			if err := s.db.WithContext(ctx).Raw(`SELECT full_name, phone FROM users WHERE id = ?`, *req.UserID).Scan(&uRow).Error; err == nil {
+				if uRow.Phone != "" {
+					p := uRow.Phone
+					req.GuestPhone = &p
+				}
+				if (req.GuestName == nil || strings.TrimSpace(*req.GuestName) == "") && uRow.FullName != "" {
+					n := uRow.FullName
+					req.GuestName = &n
+				}
 			}
 		}
 	}
@@ -381,6 +412,24 @@ func (s *groupOrderService) LockGroupOrder(ctx context.Context, groupOrderID, ma
 	return &go_, nil
 }
 
+func (s *groupOrderService) UnlockGroupOrder(ctx context.Context, groupOrderID, masterUserID uuid.UUID) (*models.GroupOrder, error) {
+	var go_ models.GroupOrder
+	if err := s.db.WithContext(ctx).First(&go_, "id = ? AND master_user_id = ?", groupOrderID, masterUserID).Error; err != nil {
+		return nil, fmt.Errorf("group order not found or unauthorized: %w", err)
+	}
+
+	if go_.Status != "locked" {
+		return nil, fmt.Errorf("group order is %s, can only unlock from locked", go_.Status)
+	}
+
+	go_.Status = "open"
+	if err := s.db.WithContext(ctx).Save(&go_).Error; err != nil {
+		return nil, fmt.Errorf("failed to unlock group order: %w", err)
+	}
+
+	return s.GetGroupOrder(ctx, groupOrderID)
+}
+
 func (s *groupOrderService) FinalizeGroupOrder(ctx context.Context, groupOrderID, masterUserID uuid.UUID, req *FinalizeGroupOrderRequest) (*models.GroupOrder, error) {
 	var go_ models.GroupOrder
 	if err := s.db.WithContext(ctx).
@@ -499,6 +548,28 @@ func (s *groupOrderService) FinalizeGroupOrder(ctx context.Context, groupOrderID
 					"order_number":   orderNumber,
 					"group_order_id": go_.ID.String(),
 				})
+			}
+
+			// Notify every participating member with their split share & payment link when split mode is active
+			if s.notifier != nil && (go_.BillSplitMode == "equal" || go_.BillSplitMode == "per_item") {
+				var updatedMembers []models.GroupOrderMember
+				_ = s.db.WithContext(ctx).Where("group_order_id = ? AND status != 'removed'", groupOrderID).Find(&updatedMembers).Error
+				for _, m := range updatedMembers {
+					if m.UserID != nil && *m.UserID != uuid.Nil {
+						payURL := fmt.Sprintf("/pay/%s?member=%s", orderID.String(), m.ID.String())
+						s.notifier.Notify(ctx, *m.UserID, "GROUP_SPLIT_PAYMENT",
+							"Group Order Payment Link",
+							fmt.Sprintf("Order %s submitted! Your share is %d %s. Tap to pay.", orderNumber, m.ShareAmount, currency),
+							map[string]interface{}{
+								"order_id":       orderID.String(),
+								"group_order_id": go_.ID.String(),
+								"member_id":      m.ID.String(),
+								"share_amount":   m.ShareAmount,
+								"payment_url":    payURL,
+								"cod_allowed":    m.OrderCount > 0 || m.IsTrusted,
+							})
+					}
+				}
 			}
 
 			return s.GetGroupOrder(ctx, groupOrderID)

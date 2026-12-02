@@ -640,6 +640,12 @@ func (s *restaurantService) CreateProduct(ctx context.Context, req *CreateProduc
 		return nil, fmt.Errorf("failed to create product: %w", err)
 	}
 
+	if len(req.Variants) > 0 || len(req.Addons) > 0 {
+		if err := s.syncProductCustomizations(ctx, product.ID, req.Variants, req.Addons); err != nil {
+			return nil, fmt.Errorf("failed to save product customizations: %w", err)
+		}
+	}
+
 	s.indexProduct(product)
 	s.invalidateMenuCache(ctx, req.MerchantID)
 	return product, nil
@@ -705,9 +711,106 @@ func (s *restaurantService) UpdateProduct(ctx context.Context, merchantID, produ
 		return nil, fmt.Errorf("failed to update product: %w", err)
 	}
 
+	if req.Variants != nil || req.Addons != nil {
+		var variants []ProductVariantInput
+		var addons []ProductAddonInput
+		if req.Variants != nil {
+			variants = *req.Variants
+		}
+		if req.Addons != nil {
+			addons = *req.Addons
+		}
+		if err := s.syncProductCustomizations(ctx, product.ID, variants, addons); err != nil {
+			return nil, fmt.Errorf("failed to update product customizations: %w", err)
+		}
+	}
+
 	s.invalidateMenuCache(ctx, merchantID)
 	go s.indexProduct(&product)
 	return &product, nil
+}
+
+func (s *restaurantService) syncProductCustomizations(ctx context.Context, productID uuid.UUID, variants []ProductVariantInput, addons []ProductAddonInput) error {
+	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Exec(`DELETE FROM product_variant_options WHERE variant_id IN (SELECT id FROM product_variants WHERE product_id = ?)`, productID).Error; err != nil {
+			return err
+		}
+		if err := tx.Where("product_id = ?", productID).Delete(&models.ProductVariant{}).Error; err != nil {
+			return err
+		}
+		if err := tx.Where("product_id = ?", productID).Delete(&models.ProductAddon{}).Error; err != nil {
+			return err
+		}
+
+		for i, v := range variants {
+			name := strings.TrimSpace(v.Name)
+			if name == "" {
+				continue
+			}
+			maxSel := v.MaxSelect
+			if maxSel <= 0 {
+				maxSel = 1
+			}
+			pv := models.ProductVariant{
+				ID:         uuid.New(),
+				ProductID:  productID,
+				Name:       name,
+				IsRequired: v.IsRequired,
+				MinSelect:  v.MinSelect,
+				MaxSelect:  maxSel,
+				SortOrder:  i,
+			}
+			if bn := strings.TrimSpace(v.NameBn); bn != "" {
+				pv.NameBn = &bn
+			}
+			if err := tx.Create(&pv).Error; err != nil {
+				return err
+			}
+			for j, opt := range v.Options {
+				optName := strings.TrimSpace(opt.Name)
+				if optName == "" {
+					continue
+				}
+				pvo := models.ProductVariantOption{
+					ID:            uuid.New(),
+					VariantID:     pv.ID,
+					Name:          optName,
+					PriceModifier: restoFixToPaisa(opt.PriceModifier),
+					IsDefault:     opt.IsDefault,
+					IsAvailable:   true,
+					SortOrder:     j,
+				}
+				if bn := strings.TrimSpace(opt.NameBn); bn != "" {
+					pvo.NameBn = &bn
+				}
+				if err := tx.Create(&pvo).Error; err != nil {
+					return err
+				}
+			}
+		}
+
+		for i, a := range addons {
+			name := strings.TrimSpace(a.Name)
+			if name == "" {
+				continue
+			}
+			pa := models.ProductAddon{
+				ID:          uuid.New(),
+				ProductID:   productID,
+				Name:        name,
+				Price:       restoFixToPaisa(a.Price),
+				IsAvailable: true,
+				SortOrder:   i,
+			}
+			if bn := strings.TrimSpace(a.NameBn); bn != "" {
+				pa.NameBn = &bn
+			}
+			if err := tx.Create(&pa).Error; err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 }
 
 func (s *restaurantService) DeleteProduct(ctx context.Context, merchantID, productID uuid.UUID) error {

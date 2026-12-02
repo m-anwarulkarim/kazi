@@ -36,7 +36,9 @@
   let loaded = $state(false);
   let finalizing = $state(false);
   let locking = $state(false);
+  let unlocking = $state(false);
   let cancelling = $state(false);
+  let selectedSplitMode = $state<'single' | 'equal' | 'per_item'>('single');
 
   onMount(async () => {
     try {
@@ -104,11 +106,23 @@
     }
   }
 
+  async function handleUnlock() {
+    unlocking = true;
+    try {
+      await groupOrder.unlock();
+      toast.success(isBn ? 'অর্ডার আনলক করা হয়েছে — এখন এডিট করা যাবে' : 'Order unlocked — editing re-enabled');
+    } catch (e: unknown) {
+      toast.error(e instanceof Error ? e.message : 'Failed');
+    } finally {
+      unlocking = false;
+    }
+  }
+
   async function handleFinalize() {
     if (!go) return;
     finalizing = true;
     try {
-      const finalized = await groupOrder.finalize(go.bill_split_mode);
+      const finalized = await groupOrder.finalize(selectedSplitMode);
       toast.success(isBn ? 'অর্ডার সাবমিট হয়েছে!' : 'Order submitted!');
       if (finalized?.order_id) {
         await goto(`/orders/track/${finalized.order_id}?new=1`);
@@ -472,18 +486,64 @@
         {/if}
 
         {#if go.status === 'locked' && isMaster}
-          <Button
-            class="w-full rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 py-3 text-base font-semibold text-white shadow-lg shadow-orange-200 hover:from-orange-600 hover:to-amber-600 dark:shadow-orange-900/20"
-            onclick={handleFinalize}
-            disabled={finalizing}
-          >
-            {#if finalizing}
-              <Loader2 class="mr-2 h-4 w-4 animate-spin" />
-            {:else}
-              <ShoppingBag class="mr-2 h-5 w-5" />
-            {/if}
-            {isBn ? 'অর্ডার সাবমিট করুন' : 'Submit Order'}
-          </Button>
+          <div class="space-y-3 rounded-2xl border border-orange-200 bg-orange-50/70 p-4 dark:border-orange-900/40 dark:bg-orange-950/20">
+            <p class="text-xs font-bold text-slate-800 dark:text-slate-200">
+              {isBn ? 'বিল পেমেন্ট কে করবে?' : 'How should the bill be paid?'}
+            </p>
+            <div class="grid grid-cols-3 gap-2">
+              <button
+                type="button"
+                onclick={() => (selectedSplitMode = 'single')}
+                class="rounded-xl border px-2.5 py-2 text-xs font-bold transition-all cursor-pointer {selectedSplitMode === 'single' ? 'bg-orange-500 text-white border-orange-500' : 'bg-white text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300'}"
+              >
+                {isBn ? 'একজনই পুরোটা' : 'One Person Pays'}
+              </button>
+              <button
+                type="button"
+                onclick={() => (selectedSplitMode = 'equal')}
+                class="rounded-xl border px-2.5 py-2 text-xs font-bold transition-all cursor-pointer {selectedSplitMode === 'equal' ? 'bg-orange-500 text-white border-orange-500' : 'bg-white text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300'}"
+              >
+                {isBn ? 'সমান ভাগ' : 'Split Equally'}
+              </button>
+              <button
+                type="button"
+                onclick={() => (selectedSplitMode = 'per_item')}
+                class="rounded-xl border px-2.5 py-2 text-xs font-bold transition-all cursor-pointer {selectedSplitMode === 'per_item' ? 'bg-orange-500 text-white border-orange-500' : 'bg-white text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300'}"
+              >
+                {isBn ? 'যার যার অর্ডার' : 'Pay Own Items'}
+              </button>
+            </div>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">
+              {selectedSplitMode === 'single'
+                ? (isBn ? 'আপনি নিজেই পুরো বিল পে করবেন।' : 'You will pay the full bill on checkout.')
+                : (isBn ? 'প্রত্যেক সদস্য নিজ নিজ ভাগের পেমেন্ট লিংক পাবে (পুরনো কাস্টমার COD/কার্ড, নতুনদের আগে পে করতে হবে)।' : 'Each member receives a payment link for their share (returning customers get COD/Card, new users prepay).')}
+            </p>
+            <div class="flex gap-2">
+              <Button
+                variant="outline"
+                class="rounded-xl border-amber-300 text-amber-800 hover:bg-amber-100 text-xs font-bold"
+                onclick={handleUnlock}
+                disabled={unlocking || finalizing}
+              >
+                {#if unlocking}
+                  <Loader2 class="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                {/if}
+                {isBn ? 'লক খুলুন' : 'Unlock'}
+              </Button>
+              <Button
+                class="flex-1 rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 py-3 text-sm font-semibold text-white shadow-lg shadow-orange-200 hover:from-orange-600 hover:to-amber-600 dark:shadow-orange-900/20"
+                onclick={handleFinalize}
+                disabled={finalizing}
+              >
+                {#if finalizing}
+                  <Loader2 class="mr-2 h-4 w-4 animate-spin" />
+                {:else}
+                  <ShoppingBag class="mr-2 h-5 w-5" />
+                {/if}
+                {isBn ? 'অর্ডার সাবমিট করুন' : 'Submit Order'}
+              </Button>
+            </div>
+          </div>
         {/if}
 
         {#if go.status === 'submitted'}

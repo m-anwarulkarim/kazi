@@ -28,9 +28,23 @@
   let guestPhone = $state('');
   let showGuestForm = $state(false);
 
+  function getDeviceFingerprint(): string {
+    if (typeof window === 'undefined') return 'ssr';
+    let did = localStorage.getItem('kazi_device_id');
+    if (!did) {
+      did = `dev_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+      localStorage.setItem('kazi_device_id', did);
+    }
+    return `${did} | ${navigator.userAgent.slice(0, 120)}`;
+  }
+
   onMount(async () => {
+    if (auth.user) {
+      if (!guestName) guestName = auth.user.full_name || '';
+      if (!guestPhone) guestPhone = auth.user.phone || '';
+    }
     try {
-      await groupOrder.loadByCode(shareCode);
+      await groupOrder.loadByCode(shareCode ?? '');
       loaded = true;
     } catch {
       toast.error(isBn ? 'গ্রুপ অর্ডার পাওয়া যায়নি' : 'Group order not found');
@@ -38,21 +52,20 @@
   });
 
   async function handleJoin() {
+    const cleanName = (guestName || auth.user?.full_name || '').trim();
+    const cleanPhone = (guestPhone || auth.user?.phone || '').trim();
+    if (!cleanName || cleanPhone.length < 6) {
+      showGuestForm = true;
+      toast.error(isBn ? 'যোগ দিতে আপনার নাম ও মোবাইল নাম্বার দিন' : 'Please enter your name and mobile number to join');
+      return;
+    }
     joining = true;
     try {
-      if (auth.user) {
-        await groupOrder.join(shareCode);
-      } else if (guestName && guestPhone) {
-        await groupOrder.join(shareCode, {
-          guestName,
-          guestPhone,
-          deviceFingerprint: navigator.userAgent,
-        });
-      } else {
-        showGuestForm = true;
-        joining = false;
-        return;
-      }
+      await groupOrder.join(shareCode ?? '', {
+        guestName: cleanName,
+        guestPhone: cleanPhone,
+        deviceFingerprint: getDeviceFingerprint(),
+      });
       toast.success(isBn ? 'গ্রুপ অর্ডারে যোগ দেওয়া হয়েছে!' : 'Joined group order!');
       goto(`/group-orders/${groupOrder.current?.id}`);
     } catch (e: unknown) {
