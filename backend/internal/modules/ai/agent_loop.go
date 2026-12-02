@@ -301,44 +301,44 @@ func (s *AIService) toolSearchProducts(ctx context.Context, state *AgentState, a
 	}
 
 	var rows []prodRow
-	q := s.db.WithContext(ctx)
 	cleanQ := strings.TrimSpace(strings.ToLower(query))
-	if cleanQ == "" || cleanQ == "all" || cleanQ == "food" || cleanQ == "suggest" || cleanQ == "মেনু" {
-		q = q.Raw(`
-			SELECT p.id, p.name, COALESCE(p.name_bn, '') AS name_bn, p.price,
-			       COALESCE(p.description, '') AS description,
-			       m.id AS merchant_id, m.business_name AS merchant_name,
-			       COALESCE(p.image_urls[1], '') AS image_url
-			FROM products p
-			JOIN merchants m ON m.id = p.merchant_id
-			WHERE p.is_available = true AND p.deleted_at IS NULL AND m.status = 'active'
-			ORDER BY p.is_featured DESC, p.created_at DESC
-			LIMIT ?
-		`, limit)
-	} else {
-		like := "%" + cleanQ + "%"
-		q = q.Raw(`
-			SELECT p.id, p.name, COALESCE(p.name_bn, '') AS name_bn, p.price,
-			       COALESCE(p.description, '') AS description,
-			       m.id AS merchant_id, m.business_name AS merchant_name,
-			       COALESCE(p.image_urls[1], '') AS image_url
-			FROM products p
-			JOIN merchants m ON m.id = p.merchant_id
-			WHERE p.is_available = true AND p.deleted_at IS NULL AND m.status = 'active'
-			  AND (p.name ILIKE ? OR COALESCE(p.name_bn, '') ILIKE ? OR m.business_name ILIKE ?)
-			ORDER BY p.is_featured DESC, p.created_at DESC
-			LIMIT ?
-		`, like, like, like, limit)
-	}
+	hasGeo := state.Lat != 0 || state.Lng != 0
+	budget := floatArg(args, "budget", 0)
 
-	if err := q.Scan(&rows).Error; err != nil || len(rows) == 0 {
+	sql := `
+		SELECT p.id, p.name, COALESCE(p.name_bn, '') AS name_bn, p.price,
+		       COALESCE(p.description, '') AS description,
+		       m.id AS merchant_id, m.business_name AS merchant_name,
+		       COALESCE(p.image_urls[1], '') AS image_url
+		FROM products p
+		JOIN merchants m ON m.id = p.merchant_id
+		WHERE p.is_available = true AND p.deleted_at IS NULL AND m.status = 'active'
+	`
+	sqlArgs := make([]any, 0, 8)
+	if hasGeo {
+		sql += ` AND m.location IS NOT NULL AND ST_DWithin(m.location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, 15000)`
+		sqlArgs = append(sqlArgs, state.Lng, state.Lat)
+	}
+	if budget > 0 {
+		sql += ` AND p.price <= ?`
+		sqlArgs = append(sqlArgs, int64(budget*100))
+	}
+	if cleanQ != "" && cleanQ != "all" && cleanQ != "food" && cleanQ != "suggest" && cleanQ != "মেনু" {
+		like := "%" + cleanQ + "%"
+		sql += ` AND (p.name ILIKE ? OR COALESCE(p.name_bn, '') ILIKE ? OR m.business_name ILIKE ?)`
+		sqlArgs = append(sqlArgs, like, like, like)
+	}
+	sql += ` ORDER BY p.is_featured DESC, p.created_at DESC LIMIT ?`
+	sqlArgs = append(sqlArgs, limit)
+
+	if err := s.db.WithContext(ctx).Raw(sql, sqlArgs...).Scan(&rows).Error; err != nil || len(rows) == 0 {
 		return aicore.ToolResult{Name: "search_products", Content: "[]"}, nil
 	}
 
 	items := make([]map[string]any, 0, len(rows))
 	for _, r := range rows {
 		name := r.Name
-		if state.Lang == "bn" && r.NameBn != "" {
+		if state.Lang == "bn" && r.NameBn != "" && !strings.Contains(r.NameBn, "???") {
 			name = r.NameBn
 		}
 		items = append(items, map[string]any{
@@ -588,9 +588,12 @@ func (s *AIService) toolBuildCart(ctx context.Context, state *AgentState, args m
 	totalBDT := subtotalBDT + deliveryBDT
 
 	addr, addrLat, addrLng := s.defaultAddressGeo(ctx, state.UserID)
+	if addrLat == 0 && addrLng == 0 && (state.Lat != 0 || state.Lng != 0) {
+		addrLat, addrLng = state.Lat, state.Lng
+	}
 
 	// Prefer the platform's real pricing (delivery/service fee, tax, coupons, open hours, radius).
-	if s.orderQuoter != nil && len(cartItems) > 0 {
+	if s.orderQuoter != nil && len(cartItems) > 0 && (addrLat != 0 || addrLng != 0) {
 		qItems := make([]AgentOrderItem, 0, len(cartItems))
 		for _, ci := range cartItems {
 			pid, _ := uuid.Parse(ci.ProductID)
