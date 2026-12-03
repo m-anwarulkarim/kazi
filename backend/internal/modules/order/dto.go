@@ -29,7 +29,7 @@ type CreateOrderRequest struct {
 	CustomerEmail       string             `json:"customer_email,omitempty"`
 	PrescriptionURL     string             `json:"prescription_url,omitempty" validate:"omitempty,max=500"`
 	PrescriptionDigital string             `json:"prescription_digital,omitempty"`
-	Items               []OrderItemRequest `json:"items" validate:"required,min=1"`
+	Items               []OrderItemRequest `json:"items"`
 	IdempotencyKey      string             `json:"idempotency_key,omitempty" validate:"omitempty,max=128"`
 }
 

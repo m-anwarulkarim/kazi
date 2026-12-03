@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { goto } from '$app/navigation';
 	import { api } from '$lib/api';
+	import { auth } from '$lib/stores/auth.svelte';
 	import { cart } from '$lib/stores/cart.svelte';
 	import { userLocation } from '$lib/stores/location.svelte';
 	import { mediaUrl } from '$lib/utils/media-url';
@@ -21,7 +23,8 @@
 		MapPin,
 		Pill,
 		Package,
-		ArrowRight
+		ArrowRight,
+		X
 	} from 'lucide-svelte';
 
 	interface CategoryOption {
@@ -70,6 +73,13 @@
 	let scanningRx = $state(false);
 	let rxUrl = $state('');
 	let rxDigitalText = $state('');
+	let rxOrderOpen = $state(false);
+	let rxOrderStoreId = $state('');
+	let rxOrderAddress = $state('');
+	let rxOrderNotes = $state('');
+	let rxGuestName = $state('');
+	let rxGuestPhone = $state('');
+	let submittingRxOrder = $state(false);
 	let brokenImages = $state<Record<string, boolean>>({});
 	let verticalPausedInCountry = $state(false);
 
@@ -334,10 +344,108 @@
 	function removeRxImage() {
 		rxUrl = '';
 		rxDigitalText = '';
+		rxOrderOpen = false;
 		if (typeof localStorage !== 'undefined') {
 			localStorage.removeItem('kazi_uploaded_rx');
 		}
 		toast.info(isBn ? 'প্রেসক্রিপশন ছবি মুছে ফেলা হয়েছে' : 'Prescription image removed');
+	}
+
+	function openRxOrderModal() {
+		if (!rxUrl) return;
+		if (!rxOrderStoreId || !stores.some((s) => s.id === rxOrderStoreId)) {
+			rxOrderStoreId = stores[0]?.id || '';
+		}
+		if (!rxOrderAddress.trim()) {
+			rxOrderAddress = userLocation.address || userLocation.areaName || '';
+		}
+		rxOrderOpen = true;
+	}
+
+	async function submitRxOrder(e: Event) {
+		e.preventDefault();
+		if (!rxUrl) return;
+		const targetMerchant = rxOrderStoreId || stores[0]?.id;
+		if (!targetMerchant) {
+			toast.error(
+				isBn
+					? 'আপনার এলাকায় এই মুহূর্তে কোনো ভেরিফায়েড ফার্মেসি পাওয়া যায়নি'
+					: 'No verified pharmacy is currently available in your area'
+			);
+			return;
+		}
+		if (!rxOrderAddress.trim()) {
+			toast.error(isBn ? 'ডেলিভারি ঠিকানা লিখুন' : 'Please enter your delivery address');
+			return;
+		}
+		if (!auth.isLoggedIn && !rxGuestPhone.trim()) {
+			toast.error(isBn ? 'আপনার মোবাইল নম্বর দিন' : 'Please enter your phone number');
+			return;
+		}
+
+		submittingRxOrder = true;
+		try {
+			const payload: Record<string, unknown> = {
+				merchant_id: targetMerchant,
+				order_type: 'delivery',
+				items: [],
+				prescription_url: rxUrl,
+				prescription_digital: rxDigitalText,
+				delivery_address: rxOrderAddress.trim(),
+				delivery_lat: userLocation.lat,
+				delivery_lng: userLocation.lng,
+				special_instructions:
+					rxOrderNotes.trim() ||
+					'Prescription medicine order — pharmacist to review & confirm price',
+				payment_method: 'cod'
+			};
+			if (!auth.isLoggedIn) {
+				payload.customer_name = rxGuestName.trim() || 'Guest Customer';
+				payload.customer_phone = rxGuestPhone.trim();
+			}
+
+			const res = await api.post<{
+				id: string;
+				order_number: string;
+				access_token?: string;
+				refresh_token?: string;
+				user?: any;
+			}>('/orders', payload);
+
+			if (res.success && res.data) {
+				if (res.data.access_token && res.data.user) {
+					auth.setSession({
+						access_token: res.data.access_token,
+						refresh_token: res.data.refresh_token,
+						user: res.data.user
+					});
+				}
+				rxOrderOpen = false;
+				rxUrl = '';
+				rxDigitalText = '';
+				if (typeof localStorage !== 'undefined') {
+					localStorage.removeItem('kazi_uploaded_rx');
+				}
+				toast.success(
+					isBn
+						? `প্রেসক্রিপশন অর্ডার #${res.data.order_number || ''} পাঠানো হয়েছে! ফার্মাসিস্ট যাচাই করে কনফার্ম করবেন।`
+						: `Prescription order #${res.data.order_number || ''} placed! A pharmacist will review and confirm.`
+				);
+				await goto(`/orders/${res.data.id}`);
+			} else {
+				toast.error(
+					res.error ||
+						(isBn ? 'প্রেসক্রিপশন অর্ডার করা যায়নি' : 'Could not place prescription order')
+				);
+			}
+		} catch (err: any) {
+			toast.error(
+				err?.message ||
+					(isBn ? 'প্রেসক্রিপশন অর্ডার করতে সমস্যা হয়েছে' : 'Failed to submit prescription order')
+			);
+		} finally {
+			submittingRxOrder = false;
+		}
 	}
 
 	onMount(async () => {
@@ -438,7 +546,15 @@
 						</div>
 					{/if}
 				</div>
-				<div class="flex sm:flex-col gap-2 shrink-0">
+				<div class="flex flex-wrap sm:flex-col gap-2 shrink-0">
+					<button
+						type="button"
+						onclick={openRxOrderModal}
+						class="px-4 py-2.5 rounded-xl bg-[#00EB79] hover:bg-[#00d46d] text-[#04110D] text-xs font-black cursor-pointer transition-all shadow-md shadow-[#00EB79]/20 flex items-center justify-center gap-1.5"
+					>
+						<ShoppingBag class="w-3.5 h-3.5" />
+						<span>{isBn ? 'ওষুধ অর্ডার করুন' : 'Order Prescription'}</span>
+					</button>
 					<label class="px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-emerald-300 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold cursor-pointer hover:bg-emerald-100/60 text-center">
 						<input type="file" accept="image/*,.pdf" class="hidden" onchange={handleRxUpload} />
 						{isBn ? 'ছবি বদলান' : 'Edit / Replace'}
@@ -732,3 +848,163 @@
 		</div>
 	{/if}
 </div>
+
+{#if rxOrderOpen}
+	<div
+		class="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4"
+		role="dialog"
+		aria-modal="true"
+		aria-label={isBn ? 'প্রেসক্রিপশন অর্ডার করুন' : 'Order Prescription Medicines'}
+	>
+		<div class="w-full max-w-lg rounded-3xl bg-white dark:bg-[#081A14] border border-slate-200 dark:border-[#00EB79]/25 shadow-2xl overflow-hidden">
+			<div class="flex items-center justify-between px-5 py-4 border-b border-slate-200 dark:border-white/10">
+				<div class="flex items-center gap-2.5">
+					<div class="w-9 h-9 rounded-xl bg-[#00EB79]/15 text-[#00EB79] flex items-center justify-center">
+						<Pill class="w-5 h-5" />
+					</div>
+					<div>
+						<h3 class="text-base font-black text-slate-900 dark:text-white">
+							{isBn ? 'প্রেসক্রিপশন অনুযায়ী ওষুধ অর্ডার' : 'Order Prescription Medicines'}
+						</h3>
+						<p class="text-[11px] text-slate-500 dark:text-slate-400">
+							{isBn
+								? 'ফার্মাসিস্ট প্রেসক্রিপশন যাচাই করে ওষুধের দাম ও ডেলিভারি কনফার্ম করবেন'
+								: 'A verified pharmacist will review your prescription & confirm medicine pricing'}
+						</p>
+					</div>
+				</div>
+				<button
+					type="button"
+					onclick={() => (rxOrderOpen = false)}
+					class="p-2 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10 cursor-pointer"
+					aria-label="Close"
+				>
+					<X class="w-4 h-4" />
+				</button>
+			</div>
+
+			<form onsubmit={submitRxOrder} class="p-5 space-y-4 max-h-[80vh] overflow-y-auto">
+				{#if rxDigitalText}
+					<div class="rounded-2xl bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 p-3 space-y-1">
+						<p class="text-[11px] font-bold text-emerald-600 dark:text-[#00EB79]">
+							{isBn ? 'প্রেসক্রিপশনের ওষুধসমূহ:' : 'Detected Medicines:'}
+						</p>
+						<div class="text-xs text-slate-700 dark:text-slate-200 whitespace-pre-line max-h-28 overflow-y-auto">
+							{rxDigitalText}
+						</div>
+					</div>
+				{/if}
+
+				<div class="space-y-1.5">
+					<label for="rx-store-select" class="block text-xs font-bold text-slate-700 dark:text-slate-200">
+						{isBn ? 'ভেরিফায়েড ফার্মেসি নির্বাচন করুন' : 'Select Verified Pharmacy'}
+					</label>
+					{#if stores.length > 0}
+						<select
+							id="rx-store-select"
+							bind:value={rxOrderStoreId}
+							class="w-full h-11 px-3 rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-[#0D261D] text-sm text-slate-900 dark:text-white"
+						>
+							{#each stores as st (st.id)}
+								<option value={st.id}>
+									{st.business_name || st.name} {st.city ? `— ${st.city}` : ''}
+								</option>
+							{/each}
+						</select>
+					{:else}
+						<p class="text-xs text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-xl px-3 py-2.5">
+							{isBn
+								? 'আপনার বর্তমান লোকেশনে কোনো ভেরিফায়েড ফার্মেসি পাওয়া যায়নি। দয়া করে উপরে থেকে লোকেশন পরিবর্তন করুন।'
+								: 'No verified pharmacy found near your current location. Please adjust your delivery location.'}
+						</p>
+					{/if}
+				</div>
+
+				<div class="space-y-1.5">
+					<label for="rx-delivery-address" class="block text-xs font-bold text-slate-700 dark:text-slate-200">
+						{isBn ? 'ডেলিভারি ঠিকানা' : 'Delivery Address'}
+					</label>
+					<input
+						id="rx-delivery-address"
+						type="text"
+						required
+						bind:value={rxOrderAddress}
+						placeholder={isBn ? 'বাসা, রোড ও এলাকার নাম লিখুন' : 'House, road and area details'}
+						class="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-[#0D261D] text-sm text-slate-900 dark:text-white"
+					/>
+				</div>
+
+				{#if !auth.isLoggedIn}
+					<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+						<div class="space-y-1.5">
+							<label for="rx-guest-name" class="block text-xs font-bold text-slate-700 dark:text-slate-200">
+								{isBn ? 'আপনার নাম' : 'Your Name'}
+							</label>
+							<input
+								id="rx-guest-name"
+								type="text"
+								bind:value={rxGuestName}
+								placeholder={isBn ? 'নাম লিখুন' : 'Full name'}
+								class="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-[#0D261D] text-sm text-slate-900 dark:text-white"
+							/>
+						</div>
+						<div class="space-y-1.5">
+							<label for="rx-guest-phone" class="block text-xs font-bold text-slate-700 dark:text-slate-200">
+								{isBn ? 'মোবাইল নম্বর *' : 'Phone Number *'}
+							</label>
+							<input
+								id="rx-guest-phone"
+								type="tel"
+								required
+								bind:value={rxGuestPhone}
+								placeholder="01XXXXXXXXX"
+								class="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-[#0D261D] text-sm text-slate-900 dark:text-white"
+							/>
+						</div>
+					</div>
+				{/if}
+
+				<div class="space-y-1.5">
+					<label for="rx-order-notes" class="block text-xs font-bold text-slate-700 dark:text-slate-200">
+						{isBn ? 'অতিরিক্ত নির্দেশনা (ঐচ্ছিক)' : 'Instructions for Pharmacist (Optional)'}
+					</label>
+					<textarea
+						id="rx-order-notes"
+						rows="2"
+						bind:value={rxOrderNotes}
+						placeholder={isBn ? 'যেমন: সব ওষুধ ফুল কোর্স দিন, বা পাঠানোর আগে কল করবেন' : 'e.g., Send full course, or call to confirm price before dispatch'}
+						class="w-full p-3 rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-[#0D261D] text-sm text-slate-900 dark:text-white resize-none"
+					></textarea>
+				</div>
+
+				<div class="flex items-center justify-between gap-3 pt-2">
+					<span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+						{isBn ? 'পেমেন্ট: ক্যাশ অন ডেলিভারি (COD)' : 'Payment: Cash on Delivery'}
+					</span>
+					<div class="flex items-center gap-2">
+						<button
+							type="button"
+							onclick={() => (rxOrderOpen = false)}
+							class="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-white/15 text-xs font-bold text-slate-600 dark:text-slate-300 cursor-pointer"
+						>
+							{isBn ? 'বাতিল' : 'Cancel'}
+						</button>
+						<button
+							type="submit"
+							disabled={submittingRxOrder || stores.length === 0}
+							class="px-5 py-2.5 rounded-xl bg-[#00EB79] hover:bg-[#00d46d] disabled:opacity-50 text-[#04110D] text-xs font-black cursor-pointer transition-all"
+						>
+							{submittingRxOrder
+								? isBn
+									? 'পাঠানো হচ্ছে...'
+									: 'Submitting...'
+								: isBn
+									? 'প্রেসক্রিপশন অর্ডার কনফার্ম করুন'
+									: 'Confirm Prescription Order'}
+						</button>
+					</div>
+				</div>
+			</form>
+		</div>
+	</div>
+{/if}

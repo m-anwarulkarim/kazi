@@ -232,7 +232,8 @@ func problemText(err error) string {
 // error) and the read-only quote (soft=true: item/coupon/location/payment problems are collected and
 // pricing continues with whatever is valid). Nothing here writes to the database.
 func (s *orderService) priceOrder(ctx context.Context, customerID uuid.UUID, req *CreateOrderRequest, soft bool) (*orderPricing, error) {
-	if len(req.Items) == 0 {
+	isPrescriptionOnly := len(req.Items) == 0 && strings.TrimSpace(req.PrescriptionURL) != ""
+	if len(req.Items) == 0 && !isPrescriptionOnly {
 		return nil, pricingErr("কার্ট খালি", "Cannot create an order with zero items")
 	}
 	out := &orderPricing{PayMethod: normalizePayMethod(req.PaymentMethod)}
@@ -278,22 +279,24 @@ func (s *orderService) priceOrder(ctx context.Context, customerID uuid.UUID, req
 	if s.db == nil {
 		return nil, fmt.Errorf("failed to price order: database unavailable")
 	}
-	products, addons, err := loadPricingCatalog(ctx, s.db, req.Items)
-	if err != nil {
-		return nil, err
-	}
 	var subtotal int64
-	for _, it := range req.Items {
-		lines, lineTotal, err := buildPricedItems([]OrderItemRequest{it}, req.MerchantID, products, addons)
+	if len(req.Items) > 0 {
+		products, addons, err := loadPricingCatalog(ctx, s.db, req.Items)
 		if err != nil {
-			if !soft {
-				return nil, err
-			}
-			out.ItemErrors = append(out.ItemErrors, QuoteItemError{ProductID: it.ProductID, Message: problemText(err)})
-			continue
+			return nil, err
 		}
-		out.Items = append(out.Items, lines...)
-		subtotal += lineTotal
+		for _, it := range req.Items {
+			lines, lineTotal, err := buildPricedItems([]OrderItemRequest{it}, req.MerchantID, products, addons)
+			if err != nil {
+				if !soft {
+					return nil, err
+				}
+				out.ItemErrors = append(out.ItemErrors, QuoteItemError{ProductID: it.ProductID, Message: problemText(err)})
+				continue
+			}
+			out.Items = append(out.Items, lines...)
+			subtotal += lineTotal
+		}
 	}
 
 	minOrderMinor := out.Market.defaultMinOrderMinor()
@@ -304,7 +307,7 @@ func (s *orderService) priceOrder(ctx context.Context, customerID uuid.UUID, req
 			minOrderMinor = 0
 		}
 	}
-	if minOrderMinor > 0 && subtotal < minOrderMinor && len(out.ItemErrors) == 0 {
+	if minOrderMinor > 0 && subtotal < minOrderMinor && len(out.ItemErrors) == 0 && !isPrescriptionOnly {
 		disp := out.Market.formatDisplayMinor(minOrderMinor)
 		err := pricingErr(fmt.Sprintf("ন্যূনতম অর্ডার %s", disp), fmt.Sprintf("Minimum order amount is %s", disp))
 		if e := fail(err, &out.Reason); e != nil {
