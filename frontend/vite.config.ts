@@ -17,16 +17,23 @@ export default defineConfig({
 		},
 		proxy: {
 			'/api': {
-				target: 'http://localhost:8000',
-				changeOrigin: true
-			},
-			// Uploaded images (/media/...) live in the SeaweedFS S3 bucket. Behind Nginx this path is
-			// already routed; here the dev server does the same so previews also work on :3000.
-			'/media': {
-				target: 'http://localhost:9000',
+				target: process.env.DEV_API_TARGET || 'http://localhost:8000',
 				changeOrigin: true,
-				rewrite: (path) => path.replace(/^\/media/, '/kazi-media')
-			}
+				secure: false
+			},
+			// Uploaded images (/media/...) live in the SeaweedFS/MinIO S3 bucket.
+			// When DEV_API_TARGET is set (e.g. https://kaziai.tech), proxy /media straight to it.
+			'/media': process.env.DEV_API_TARGET
+				? {
+						target: process.env.DEV_API_TARGET,
+						changeOrigin: true,
+						secure: false
+					}
+				: {
+						target: 'http://localhost:9000',
+						changeOrigin: true,
+						rewrite: (path) => path.replace(/^\/media/, '/kazi-media')
+					}
 		}
 	},
 	optimizeDeps: {
