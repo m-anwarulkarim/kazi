@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Flame, Bike, Store, Phone } from 'lucide-svelte';
+	import { Flame, Bike, Store, Phone, Download, Smartphone } from 'lucide-svelte';
 	import { t, i18n } from '$lib/i18n/index.svelte.js';
 </script>
 
@@ -22,6 +22,35 @@
 				<div class="flex items-center gap-2 text-xs pt-1 text-slate-600 dark:text-white/75">
 					<Phone class="w-3.5 h-3.5 text-[#5B4DFF] dark:text-primary" />
 					<span class="font-bold">{t('footer_hotline')}</span>
+				</div>
+				<div class="pt-2 space-y-2">
+					<p class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-white/50">
+						{i18n.isBangla ? 'অ্যান্ড্রয়েড অ্যাপ ডাউনলোড' : 'Download Android App'}
+					</p>
+					<div class="flex flex-wrap gap-2">
+						<a
+							href="https://kaziai.tech/downloads/kazi-app.apk"
+							download="kazi-app.apk"
+							target="_blank"
+							rel="noopener noreferrer"
+							class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 border border-emerald-500/25 text-xs font-bold transition-colors"
+						>
+							<Smartphone class="w-3.5 h-3.5" />
+							<span>{i18n.isBangla ? 'কাস্টমার অ্যাপ' : 'Customer App'}</span>
+							<Download class="w-3 h-3 opacity-80" />
+						</a>
+						<a
+							href="https://kaziai.tech/downloads/kazi-rider.apk"
+							download="kazi-rider.apk"
+							target="_blank"
+							rel="noopener noreferrer"
+							class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-white/[0.06] dark:hover:bg-white/[0.12] text-slate-700 dark:text-white/85 border border-slate-200 dark:border-white/10 text-xs font-bold transition-colors"
+						>
+							<Bike class="w-3.5 h-3.5 text-emerald-500 dark:text-primary" />
+							<span>{i18n.isBangla ? 'রাইডার অ্যাপ' : 'Rider App'}</span>
+							<Download class="w-3 h-3 opacity-80" />
+						</a>
+					</div>
 				</div>
 			</div>
 
