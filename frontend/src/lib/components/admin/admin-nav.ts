@@ -116,6 +116,11 @@ export function getAdminMainNavItems(counts?: AdminBadgeCounts | number): AdminN
 			sectionLabel: t('operations')
 		},
 		{
+			title: isBn ? 'গ্রুপ অর্ডার' : 'Group Orders',
+			href: '/admin/group-orders',
+			icon: Users
+		},
+		{
 			title: t('all_bookings'),
 			href: '/admin/bookings',
 			icon: ShoppingBag
@@ -153,12 +158,6 @@ export function getAdminMainNavItems(counts?: AdminBadgeCounts | number): AdminN
 			icon: ShieldCheck,
 			badge: 'SAFE',
 			badgeType: 'hub'
-		},
-
-		{
-			title: isBn ? 'গ্রুপ অর্ডার' : 'Group Orders',
-			href: '/admin/group-orders',
-			icon: Users
 		},
 
 		// Catalog
