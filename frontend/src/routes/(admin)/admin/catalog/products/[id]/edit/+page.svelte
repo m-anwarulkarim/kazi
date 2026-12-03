@@ -73,6 +73,8 @@
 
 	let stores = $state<StoreItem[]>([]);
 	let categories = $state<CategoryItem[]>([]);
+	let allCuisines = $state<{ id: string; name: string; name_bn?: string }[]>([]);
+	let selectedCuisineIds = $state<string[]>([]);
 
 	let productId = $derived(page.params.id);
 
@@ -122,14 +124,20 @@
 	async function loadProduct() {
 		try {
 			loading = true;
-			const [prodRes, storeRes, catRes] = await Promise.all([
+			const [prodRes, storeRes, catRes, cuiRes, prodCuiRes] = await Promise.all([
 				api.get<ProductData>(`/admin/catalog/products/${productId}`),
 				api.get<StoreItem[]>('/admin/stores'),
-				api.get<CategoryItem[]>('/admin/catalog/categories')
+				api.get<CategoryItem[]>('/admin/catalog/categories'),
+				api.get<{ id: string; name: string; name_bn?: string }[]>('/admin/cuisines'),
+				api.get<{ cuisine_ids: string[] }>(`/admin/catalog/products/${productId}/cuisines`)
 			]);
 
 			if (storeRes.success && storeRes.data) stores = storeRes.data;
 			if (catRes.success && catRes.data) categories = catRes.data;
+			if (cuiRes.success && Array.isArray(cuiRes.data)) allCuisines = cuiRes.data;
+			if (prodCuiRes.success && Array.isArray(prodCuiRes.data?.cuisine_ids)) {
+				selectedCuisineIds = prodCuiRes.data.cuisine_ids;
+			}
 
 			if (prodRes.success && prodRes.data) {
 				const p = prodRes.data;
@@ -235,6 +243,7 @@
 
 			const res = await api.put(`/admin/catalog/products/${productId}`, payload);
 			if (res.success) {
+				await api.put(`/admin/catalog/products/${productId}/cuisines`, { cuisine_ids: selectedCuisineIds }).catch(() => {});
 				toast.success(t('p4_toast_b664528b'));
 				goto('/admin/catalog/products');
 			} else {
@@ -549,6 +558,40 @@
 							/>
 							<span class="text-[10px] text-slate-400 mt-1 block">লাভের হিসাবের জন্য</span>
 						</div>
+					</CardContent>
+				</Card>
+
+				<!-- Cuisines (Multi-Select) -->
+				<Card class="rounded-2xl border-slate-200 shadow-xs bg-white">
+					<CardHeader class="p-6 border-b border-slate-100">
+						<CardTitle class="text-sm font-black text-slate-900 flex items-center gap-2">
+							<Tags class="w-4 h-4 text-emerald-600" />
+							<span>Cuisines (কুইজিন)</span>
+						</CardTitle>
+					</CardHeader>
+					<CardContent class="p-6">
+						{#if allCuisines.length === 0}
+							<p class="text-xs text-slate-400">No cuisines available</p>
+						{:else}
+							<div class="flex flex-wrap gap-2">
+								{#each allCuisines as c (c.id)}
+									{@const active = selectedCuisineIds.includes(c.id)}
+									<button
+										type="button"
+										onclick={() => {
+											selectedCuisineIds = active
+												? selectedCuisineIds.filter((x) => x !== c.id)
+												: [...selectedCuisineIds, c.id];
+										}}
+										class="px-3 py-1.5 rounded-full text-xs font-bold border transition-colors cursor-pointer {active
+											? 'bg-emerald-600 text-white border-emerald-600'
+											: 'bg-slate-50 text-slate-700 border-slate-200 hover:border-emerald-400'}"
+									>
+										{c.name}{c.name_bn ? ` (${c.name_bn})` : ''}
+									</button>
+								{/each}
+							</div>
+						{/if}
 					</CardContent>
 				</Card>
 			</div>

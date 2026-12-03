@@ -21,6 +21,7 @@
     Sparkles,
     CheckCircle2,
     RefreshCw,
+    Package,
   } from "lucide-svelte";
 
   interface SuggestionItem {
@@ -74,6 +75,60 @@
   let fSuggestions = $state<SuggestionItem[]>([]);
   let newSugEn = $state("");
   let newSugBn = $state("");
+
+  // Manage Cuisine Products modal state
+  let prodModalOpen = $state(false);
+  let prodCuisine = $state<CuisineItem | null>(null);
+  let prodLoading = $state(false);
+  let prodSaving = $state(false);
+  let allProducts = $state<{ id: string; name: string; store_name?: string; image_url?: string }[]>([]);
+  let selectedProdIds = $state<string[]>([]);
+  let prodSearch = $state("");
+
+  const filteredModalProducts = $derived.by(() => {
+    const q = prodSearch.trim().toLowerCase();
+    if (!q) return allProducts;
+    return allProducts.filter(
+      (p) => p.name.toLowerCase().includes(q) || (p.store_name || "").toLowerCase().includes(q)
+    );
+  });
+
+  async function openProductsModal(c: CuisineItem) {
+    prodCuisine = c;
+    prodSearch = "";
+    prodModalOpen = true;
+    prodLoading = true;
+    try {
+      const res = await api.get<{
+        product_ids: string[];
+        products: { id: string; name: string; store_name?: string; image_url?: string }[];
+      }>(`/admin/cuisines/${c.id}/products`);
+      if (res.data) {
+        selectedProdIds = res.data.product_ids || [];
+        allProducts = res.data.products || [];
+      }
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to load cuisine products");
+    } finally {
+      prodLoading = false;
+    }
+  }
+
+  async function saveCuisineProducts() {
+    if (!prodCuisine) return;
+    prodSaving = true;
+    try {
+      await api.put(`/admin/cuisines/${prodCuisine.id}/products`, {
+        product_ids: selectedProdIds,
+      });
+      toast.success(isBn ? "কুইজিনের প্রোডাক্ট আপডেট হয়েছে" : "Cuisine products updated");
+      prodModalOpen = false;
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to save cuisine products");
+    } finally {
+      prodSaving = false;
+    }
+  }
 
   const isBn = $derived(i18n.isBangla);
 
@@ -493,6 +548,15 @@
                   <div class="inline-flex items-center gap-1">
                     <button
                       type="button"
+                      onclick={() => openProductsModal(c)}
+                      class="px-2.5 py-1.5 rounded-xl text-xs font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-500/10 hover:bg-emerald-500/20 transition-colors cursor-pointer inline-flex items-center gap-1"
+                      title={isBn ? "প্রোডাক্ট যোগ করুন" : "Manage Products"}
+                    >
+                      <Package class="w-3.5 h-3.5" />
+                      <span>{isBn ? "প্রোডাক্ট" : "Products"}</span>
+                    </button>
+                    <button
+                      type="button"
                       onclick={() => openEdit(c)}
                       class="p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
                       title={isBn ? "এডিট" : "Edit"}
@@ -650,6 +714,81 @@
           </Button>
         </div>
       </form>
+    </div>
+  </div>
+{/if}
+
+<!-- Manage Cuisine Products Modal -->
+{#if prodModalOpen && prodCuisine}
+  <div class="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <button
+      type="button"
+      aria-label="Close products modal"
+      class="fixed inset-0 bg-slate-950/60 backdrop-blur-xs cursor-default"
+      onclick={() => (prodModalOpen = false)}
+    ></button>
+
+    <div class="relative z-10 w-full max-w-xl rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl overflow-hidden max-h-[88vh] flex flex-col">
+      <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+        <div>
+          <h2 class="text-base font-black text-slate-900 dark:text-white">
+            {isBn ? `"${prodCuisine.name}" কুইজিনে প্রোডাক্ট যোগ করুন` : `Assign Products to "${prodCuisine.name}"`}
+          </h2>
+          <p class="text-xs text-slate-500">{selectedProdIds.length} {isBn ? "টি সিলেক্টেড" : "selected"}</p>
+        </div>
+        <button type="button" onclick={() => (prodModalOpen = false)} class="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">
+          <X class="w-4 h-4" />
+        </button>
+      </div>
+
+      <div class="p-4 border-b border-slate-100 dark:border-slate-800">
+        <Input bind:value={prodSearch} placeholder={isBn ? "প্রোডাক্ট বা স্টোরের নাম দিয়ে খুঁজুন..." : "Search products or stores..."} />
+      </div>
+
+      <div class="p-4 overflow-y-auto flex-1 space-y-2">
+        {#if prodLoading}
+          <p class="py-8 text-center text-xs text-slate-400">{isBn ? "লোড হচ্ছে..." : "Loading products..."}</p>
+        {:else if filteredModalProducts.length === 0}
+          <p class="py-8 text-center text-xs text-slate-400">{isBn ? "কোনো প্রোডাক্ট পাওয়া যায়নি" : "No products found"}</p>
+        {:else}
+          {#each filteredModalProducts as p (p.id)}
+            {@const checked = selectedProdIds.includes(p.id)}
+            <label class="flex items-center gap-3 p-2.5 rounded-xl border cursor-pointer transition-colors {checked ? 'border-emerald-500 bg-emerald-500/5' : 'border-slate-200 dark:border-slate-800'}">
+              <input
+                type="checkbox"
+                {checked}
+                onchange={() => {
+                  selectedProdIds = checked
+                    ? selectedProdIds.filter((x) => x !== p.id)
+                    : [...selectedProdIds, p.id];
+                }}
+                class="w-4 h-4 accent-emerald-600"
+              />
+              <div class="w-9 h-9 rounded-lg bg-slate-100 dark:bg-slate-800 overflow-hidden shrink-0">
+                {#if p.image_url}
+                  <img src={p.image_url} alt={p.name} class="w-full h-full object-cover" />
+                {/if}
+              </div>
+              <div class="min-w-0 flex-1">
+                <p class="text-xs font-bold text-slate-900 dark:text-white truncate">{p.name}</p>
+                {#if p.store_name}
+                  <p class="text-[11px] text-slate-500 truncate">{p.store_name}</p>
+                {/if}
+              </div>
+            </label>
+          {/each}
+        {/if}
+      </div>
+
+      <div class="px-6 py-4 border-t border-slate-100 dark:border-slate-800 flex justify-end gap-2">
+        <Button type="button" variant="outline" onclick={() => (prodModalOpen = false)}>
+          {isBn ? "বাতিল" : "Cancel"}
+        </Button>
+        <Button type="button" onclick={saveCuisineProducts} disabled={prodSaving} class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold">
+          <Save class="w-4 h-4 mr-1.5" />
+          {prodSaving ? (isBn ? "সেভ হচ্ছে..." : "Saving...") : (isBn ? "সংরক্ষণ করুন" : "Save Products")}
+        </Button>
+      </div>
     </div>
   </div>
 {/if}

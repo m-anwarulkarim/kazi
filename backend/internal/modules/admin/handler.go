@@ -93,6 +93,10 @@ func (h *AdminHandler) RegisterRoutes(r chi.Router, authMiddleware func(http.Han
 		r.Put("/cuisines/{id}", h.UpdateGlobalCategory)
 		r.Patch("/cuisines/{id}/featured", h.ToggleGlobalCategoryFeatured)
 		r.Delete("/cuisines/{id}", h.DeleteGlobalCategory)
+		r.Get("/cuisines/{id}/products", h.GetCuisineProducts)
+		r.Put("/cuisines/{id}/products", h.UpdateCuisineProducts)
+		r.Get("/catalog/products/{id}/cuisines", h.GetAdminProductCuisines)
+		r.Put("/catalog/products/{id}/cuisines", h.UpdateAdminProductCuisines)
 
 		// Discovery & Merchandising Control (Pins, Premium Picks, Badges)
 		r.Get("/discovery", h.GetDiscoveryControl)

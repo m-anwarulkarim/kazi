@@ -223,3 +223,112 @@ func (h *AdminHandler) DeleteDiscoveryPin(w http.ResponseWriter, r *http.Request
 	}
 	response.Success(w, http.StatusOK, "Pin deleted", nil)
 }
+
+// ── Admin Product <-> Cuisine Assignment ─────────────────────────────────────
+
+func (h *AdminHandler) GetAdminProductCuisines(w http.ResponseWriter, r *http.Request) {
+	pid, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid product ID")
+		return
+	}
+	var ids []uuid.UUID
+	_ = h.service.GetDB().WithContext(r.Context()).
+		Raw("SELECT cuisine_id FROM product_cuisines WHERE product_id = ?", pid).
+		Scan(&ids).Error
+	if ids == nil {
+		ids = []uuid.UUID{}
+	}
+	response.Success(w, http.StatusOK, "Product cuisines retrieved", map[string]interface{}{"cuisine_ids": ids})
+}
+
+func (h *AdminHandler) UpdateAdminProductCuisines(w http.ResponseWriter, r *http.Request) {
+	pid, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid product ID")
+		return
+	}
+	var body struct {
+		CuisineIDs []uuid.UUID `json:"cuisine_ids"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid request body")
+		return
+	}
+	db := h.service.GetDB()
+	ctx := r.Context()
+	_ = db.WithContext(ctx).Exec("DELETE FROM product_cuisines WHERE product_id = ?", pid).Error
+	seen := make(map[uuid.UUID]bool)
+	for _, cid := range body.CuisineIDs {
+		if cid == uuid.Nil || seen[cid] {
+			continue
+		}
+		seen[cid] = true
+		_ = db.WithContext(ctx).Exec(
+			"INSERT INTO product_cuisines (product_id, cuisine_id) VALUES (?, ?) ON CONFLICT DO NOTHING",
+			pid, cid,
+		).Error
+	}
+	response.Success(w, http.StatusOK, "Product cuisines updated", map[string]interface{}{"cuisine_ids": body.CuisineIDs})
+}
+
+func (h *AdminHandler) GetCuisineProducts(w http.ResponseWriter, r *http.Request) {
+	cid, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid cuisine ID")
+		return
+	}
+	db := h.service.GetDB()
+	ctx := r.Context()
+	var selectedIDs []uuid.UUID
+	_ = db.WithContext(ctx).Raw("SELECT product_id FROM product_cuisines WHERE cuisine_id = ?", cid).Scan(&selectedIDs).Error
+	if selectedIDs == nil {
+		selectedIDs = []uuid.UUID{}
+	}
+	var products []AdminDiscoveryCatalogOption
+	_ = db.WithContext(ctx).Raw(`
+		SELECT p.id, p.name, m.business_name AS store_name, COALESCE(p.image_urls[1], '') AS image_url
+		FROM products p
+		JOIN merchants m ON m.id = p.merchant_id AND m.deleted_at IS NULL
+		WHERE p.deleted_at IS NULL
+		ORDER BY p.name ASC
+		LIMIT 400
+	`).Scan(&products).Error
+	if products == nil {
+		products = []AdminDiscoveryCatalogOption{}
+	}
+	response.Success(w, http.StatusOK, "Cuisine products retrieved", map[string]interface{}{
+		"product_ids": selectedIDs,
+		"products":    products,
+	})
+}
+
+func (h *AdminHandler) UpdateCuisineProducts(w http.ResponseWriter, r *http.Request) {
+	cid, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid cuisine ID")
+		return
+	}
+	var body struct {
+		ProductIDs []uuid.UUID `json:"product_ids"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid request body")
+		return
+	}
+	db := h.service.GetDB()
+	ctx := r.Context()
+	_ = db.WithContext(ctx).Exec("DELETE FROM product_cuisines WHERE cuisine_id = ?", cid).Error
+	seen := make(map[uuid.UUID]bool)
+	for _, pid := range body.ProductIDs {
+		if pid == uuid.Nil || seen[pid] {
+			continue
+		}
+		seen[pid] = true
+		_ = db.WithContext(ctx).Exec(
+			"INSERT INTO product_cuisines (product_id, cuisine_id) VALUES (?, ?) ON CONFLICT DO NOTHING",
+			pid, cid,
+		).Error
+	}
+	response.Success(w, http.StatusOK, "Cuisine products updated", map[string]interface{}{"product_ids": body.ProductIDs})
+}
