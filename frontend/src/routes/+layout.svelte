@@ -95,10 +95,14 @@
         notifications.disconnectWS();
         if (!isPortal) {
           const isGuestTracking = path.startsWith("/orders/track");
+          const isGuestGroupJoin = path.startsWith("/groups/join");
           const isOrdersList = path === "/orders" || (path.startsWith("/orders/") && !isGuestTracking);
-          const needsAuth = isOrdersList || PROTECTED_PATHS.some(
-            (p) => path === p || path.startsWith(p + "/"),
-          );
+          const needsAuth =
+            !isGuestGroupJoin &&
+            (isOrdersList ||
+              PROTECTED_PATHS.some(
+                (p) => path === p || path.startsWith(p + "/"),
+              ));
           if (needsAuth) {
             goto(`/auth/login?redirect=${encodeURIComponent(path)}`);
           }

@@ -74,6 +74,8 @@ interface SavedGroupSession {
 	merchantId: string;
 	shareCode: string;
 	memberName: string;
+	itemCount?: number;
+	subtotal?: number;
 }
 
 class GroupOrderStore {
@@ -100,12 +102,17 @@ class GroupOrderStore {
 			this.savedSession = null;
 			return;
 		}
+		const totalItems = (go.members || [])
+			.filter((m) => m.status !== 'removed')
+			.reduce((sum, m) => sum + (m.items?.reduce((s, it) => s + (it.quantity || 1), 0) ?? 0), 0);
 		const session: SavedGroupSession = {
 			groupId: go.id,
 			memberId: member.id,
 			merchantId: go.merchant_id,
 			shareCode: go.share_code,
-			memberName: member.guest_name || member.user?.full_name || 'Member'
+			memberName: member.guest_name || member.user?.full_name || 'Member',
+			itemCount: totalItems,
+			subtotal: go.subtotal || 0
 		};
 		localStorage.setItem(GROUP_SESSION_KEY, JSON.stringify(session));
 		this.savedSession = session;
