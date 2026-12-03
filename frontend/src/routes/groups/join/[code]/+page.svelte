@@ -200,41 +200,54 @@
         </div>
       {:else}
         <form onsubmit={handleJoin} class="rounded-2xl bg-white dark:bg-[#091d16] border border-slate-200/80 dark:border-white/10 p-5 space-y-4 shadow-sm">
-          <div class="space-y-3">
-            <div>
-              <label for="guest-name" class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                {isBn ? 'আপনার নাম *' : 'Your Name *'}
-              </label>
-              <div class="relative">
-                <User class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                <input
-                  id="guest-name"
-                  type="text"
-                  bind:value={guestName}
-                  required
-                  placeholder={isBn ? 'যেমন: রাকিব হাসান' : 'e.g. Rakib Hasan'}
-                  class="w-full h-11 pl-9 pr-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#04110D] text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
-                />
+          {#if auth.isLoggedIn && auth.user?.full_name && auth.user?.phone}
+            <div class="flex items-center gap-3 p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/25">
+              <div class="w-9 h-9 rounded-full bg-emerald-500 text-slate-950 flex items-center justify-center font-black text-sm shrink-0">
+                {auth.user.full_name[0]}
               </div>
+              <div class="min-w-0 flex-1">
+                <p class="text-xs font-bold text-slate-900 dark:text-white truncate">{auth.user.full_name}</p>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400">{auth.user.phone}</p>
+              </div>
+              <CheckCircle2 class="w-4 h-4 text-emerald-500 shrink-0" />
             </div>
+          {:else}
+            <div class="space-y-3">
+              <div>
+                <label for="guest-name" class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                  {isBn ? 'আপনার নাম *' : 'Your Name *'}
+                </label>
+                <div class="relative">
+                  <User class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    id="guest-name"
+                    type="text"
+                    bind:value={guestName}
+                    required
+                    placeholder={isBn ? 'যেমন: রাকিব হাসান' : 'e.g. Rakib Hasan'}
+                    class="w-full h-11 pl-9 pr-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#04110D] text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
+                  />
+                </div>
+              </div>
 
-            <div>
-              <label for="guest-phone" class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                {isBn ? 'মোবাইল নাম্বার *' : 'Mobile Number *'}
-              </label>
-              <div class="relative">
-                <Phone class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                <input
-                  id="guest-phone"
-                  type="tel"
-                  bind:value={guestPhone}
-                  required
-                  placeholder="+88017... / +44..."
-                  class="w-full h-11 pl-9 pr-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#04110D] text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
-                />
+              <div>
+                <label for="guest-phone" class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                  {isBn ? 'মোবাইল নাম্বার *' : 'Mobile Number *'}
+                </label>
+                <div class="relative">
+                  <Phone class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    id="guest-phone"
+                    type="tel"
+                    bind:value={guestPhone}
+                    required
+                    placeholder="+88017... / +44..."
+                    class="w-full h-11 pl-9 pr-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#04110D] text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
+                  />
+                </div>
               </div>
             </div>
-          </div>
+          {/if}
 
           <Button
             type="submit"
