@@ -31,17 +31,35 @@ export interface PlaceSuggestion {
 }
 
 // Map centre used only until the customer picks a place or allows GPS.
-const DEFAULT_CENTER = { lat: 23.8103, lng: 90.4125, name: 'Dhaka' };
-const COUNTRY_CENTERS: Record<string, { lat: number; lng: number; name: string }> = {
+const DEFAULT_CENTER = { lat: 23.8103, lng: 90.4125, name: 'Dhaka', code: 'BD', countryName: 'Bangladesh' };
+const COUNTRY_CENTERS: Record<string, { lat: number; lng: number; name: string; code: string; countryName: string }> = {
 	BD: DEFAULT_CENTER,
-	GB: { lat: 51.5074, lng: -0.1278, name: 'London' },
-	US: { lat: 40.7128, lng: -74.006, name: 'New York' }
+	GB: { lat: 51.5074, lng: -0.1278, name: 'London', code: 'GB', countryName: 'United Kingdom' },
+	US: { lat: 40.7128, lng: -74.006, name: 'New York', code: 'US', countryName: 'United States' }
 };
-function initialCenter(): { lat: number; lng: number; name: string } {
+const BARE_COUNTRY_NAMES = new Set([
+	'bangladesh',
+	'বাংলাদেশ',
+	'united kingdom',
+	'uk',
+	'great britain',
+	'united states',
+	'united states of america',
+	'usa'
+]);
+function isBareCountryName(name: string | undefined | null): boolean {
+	return !!name && BARE_COUNTRY_NAMES.has(name.trim().toLowerCase());
+}
+function initialCenter(): { lat: number; lng: number; name: string; code: string; countryName: string } {
 	try {
 		if (typeof localStorage !== 'undefined') {
 			const c = localStorage.getItem('kazi_country');
 			if (c && COUNTRY_CENTERS[c]) return COUNTRY_CENTERS[c];
+		}
+		const lang = typeof navigator !== 'undefined' ? navigator.language : '';
+		const regionMatch = lang.match(/-([A-Z]{2})$/);
+		if (regionMatch && COUNTRY_CENTERS[regionMatch[1]]) {
+			return COUNTRY_CENTERS[regionMatch[1]];
 		}
 		const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
 		if (tz === 'Europe/London') return COUNTRY_CENTERS.GB;
@@ -63,7 +81,7 @@ function uniqueParts(parts: Array<string | undefined | null>): string[] {
 		if (p.includes('|')) p = p.split('|')[0].trim();
 		// Drop "Division", "District", "Upazila" suffixes for a cleaner line.
 		p = p.replace(/\s+(Division|District|Upazila|Sadar Upazila|City Corporation|বিভাগ|জেলা|উপজেলা)$/i, '').trim();
-		if (!p || /^\d{4}$/.test(p) || p === 'Bangladesh' || p === 'বাংলাদেশ') continue;
+		if (!p || /^\d{4}$/.test(p) || isBareCountryName(p)) continue;
 		const key = p.toLowerCase();
 		if ([...seen].some((s) => s === key || s.includes(key) || key.includes(s))) continue;
 		seen.add(key);
@@ -93,7 +111,8 @@ function formatNominatim(item: any): PlaceSuggestion | null {
 	const title = parts[0];
 	const subtitle = parts.slice(1, 4).join(', ');
 	const area = uniqueParts([locality, town, district])[0] || title;
-	return { title, subtitle, address: parts.slice(0, 4).join(', '), area, lat, lng };
+	const cc = (a.country_code || '').toUpperCase() || undefined;
+	return { title, subtitle, address: parts.slice(0, 4).join(', '), area, lat, lng, countryCode: cc };
 }
 
 /** Formats a Photon (komoot) GeoJSON feature into a short, readable place. */
@@ -110,18 +129,19 @@ function formatPhoton(f: any): PlaceSuggestion | null {
 	const title = parts[0];
 	const subtitle = parts.slice(1, 4).join(', ');
 	const area = uniqueParts([p.locality, p.district, p.city, p.county])[0] || title;
-	return { title, subtitle, address: parts.slice(0, 4).join(', '), area, lat, lng };
+	return { title, subtitle, address: parts.slice(0, 4).join(', '), area, lat, lng, countryCode: cc || undefined };
 }
 
 class LocationStore {
-	lat = $state<number>(initialCenter().lat);
-	lng = $state<number>(initialCenter().lng);
-	address = $state<string>(initialCenter().name);
-	areaName = $state<string>(initialCenter().name);
+	private bootCenter = initialCenter();
+	lat = $state<number>(this.bootCenter.lat);
+	lng = $state<number>(this.bootCenter.lng);
+	address = $state<string>(this.bootCenter.name);
+	areaName = $state<string>(this.bootCenter.name);
 	/** ISO 3166-1 alpha-2 country code detected from the delivery location. */
-	countryCode = $state<string>('BD');
+	countryCode = $state<string>(this.bootCenter.code);
 	/** Country name detected from the delivery location. */
-	countryName = $state<string>('Bangladesh');
+	countryName = $state<string>(this.bootCenter.countryName);
 	isLocating = $state<boolean>(false);
 	/** True once a real place is known (GPS or chosen by the customer). */
 	locationDetected = $state<boolean>(false);
@@ -134,6 +154,7 @@ class LocationStore {
 
 	constructor() {
 		if (typeof window === 'undefined') return;
+		country.onChange((code, explicit) => this.syncFromCountry(code, explicit));
 		try {
 			const saved = localStorage.getItem(STORAGE_KEY);
 			if (!saved) return;
@@ -146,11 +167,18 @@ class LocationStore {
 			if (data.address) this.address = data.address;
 			if (data.areaName) this.areaName = data.areaName;
 			if (data.countryCode) {
-				this.countryCode = data.countryCode;
-				country.syncFromLocation(data.countryCode);
+				this.countryCode = String(data.countryCode).toUpperCase();
 			}
 			if (data.countryName) this.countryName = data.countryName;
 			this.manuallySelected = data.manual === true;
+			if (isBareCountryName(this.areaName)) {
+				const fallbackCenter = COUNTRY_CENTERS[this.countryCode] || this.bootCenter;
+				this.areaName = fallbackCenter.name;
+				if (isBareCountryName(this.address)) this.address = fallbackCenter.name;
+			}
+			if (this.manuallySelected && this.countryCode) {
+				country.syncFromLocation(this.countryCode);
+			}
 			if (Array.isArray(data.savedAddresses)) {
 				this.savedAddresses = data.savedAddresses.filter(
 					(a: SavedAddress) => a && !LEGACY_DEMO_ADDRESS_IDS.has(a.id)
@@ -159,6 +187,37 @@ class LocationStore {
 		} catch (e) {
 			console.error('Failed to load saved location:', e);
 		}
+	}
+
+	/** Keeps the delivery location aligned when the active country changes via IP detection or the country switcher. */
+	syncFromCountry(code: string, explicit = false) {
+		const center = COUNTRY_CENTERS[code];
+		if (!center) return;
+		if (explicit) {
+			if (this.countryCode === code && this.locationDetected && !isBareCountryName(this.areaName)) return;
+		} else {
+			// Auto-detected country on boot: override only if the user hasn't manually pinned a real street/area,
+			// or if the stored areaName was just a bare country name (e.g. "United Kingdom").
+			if (this.manuallySelected && this.locationDetected && !isBareCountryName(this.areaName)) {
+				if (this.countryCode && this.countryCode !== code) {
+					country.syncFromLocation(this.countryCode);
+				}
+				return;
+			}
+			if (this.countryCode === code && !isBareCountryName(this.areaName)) return;
+		}
+		this.locateGeneration++;
+		this.stopWatching();
+		this.isLocating = false;
+		this.lat = center.lat;
+		this.lng = center.lng;
+		this.address = center.name;
+		this.areaName = center.name;
+		this.countryCode = center.code;
+		this.countryName = center.countryName;
+		this.locationDetected = false;
+		this.manuallySelected = false;
+		this.persist();
 	}
 
 	private persist() {
@@ -195,10 +254,15 @@ class LocationStore {
 		this.address = (address || '').trim() || `${lat.toFixed(4)}, ${lng.toFixed(4)}`;
 		this.lat = lat;
 		this.lng = lng;
-		this.areaName = (areaName || this.extractAreaFromAddress(this.address)).trim();
-		if (countryCode) {
-			this.countryCode = countryCode;
-			country.syncFromLocation(countryCode);
+		const normalizedCc = countryCode ? countryCode.toUpperCase() : undefined;
+		let nextArea = (areaName || this.extractAreaFromAddress(this.address)).trim();
+		if (isBareCountryName(nextArea)) {
+			nextArea = this.extractAreaFromAddress(this.address) || (normalizedCc && COUNTRY_CENTERS[normalizedCc]?.name) || nextArea;
+		}
+		this.areaName = nextArea;
+		if (normalizedCc) {
+			this.countryCode = normalizedCc;
+			country.syncFromLocation(normalizedCc);
 		}
 		if (countryName) this.countryName = countryName;
 		this.locationDetected = true;

@@ -64,6 +64,22 @@ class CountryStore {
 	loaded = $state(false);
 	/** True when the user explicitly picked a country via the switcher. */
 	userSelected = $state(false);
+	private listeners = new Set<(code: string, explicit: boolean) => void>();
+
+	onChange(fn: (code: string, explicit: boolean) => void): () => void {
+		this.listeners.add(fn);
+		return () => this.listeners.delete(fn);
+	}
+
+	private notify(explicit: boolean) {
+		for (const fn of this.listeners) {
+			try {
+				fn(this.code, explicit);
+			} catch {
+				/* ignore listener error */
+			}
+		}
+	}
 
 	get current(): CountryConfig {
 		return this.countries.find((c) => c.code === this.code) ?? FALLBACK[0];
@@ -130,6 +146,7 @@ class CountryStore {
 			}
 		}
 		this.loaded = true;
+		this.notify(false);
 	}
 
 	private readSaved(): string | null {
@@ -151,6 +168,7 @@ class CountryStore {
 			/* ignore */
 		}
 		this.apply();
+		this.notify(true);
 	}
 
 	syncFromLocation(code: string) {

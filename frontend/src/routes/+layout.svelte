@@ -16,6 +16,7 @@
   import { customization } from "$lib/stores/customization.svelte";
   import { publicTheme } from "$lib/stores/public-theme.svelte";
   import { country } from "$lib/stores/country.svelte";
+  import { userLocation } from "$lib/stores/location.svelte";
   import { portalTheme } from "$lib/stores/portal-theme.svelte";
   import PortalThemeScene from "$lib/components/shared/portal-theme-scene.svelte";
   import { pixel } from "$lib/utils/pixel";
@@ -182,6 +183,16 @@
     if (!isStandalonePortal) {
       pixel.trackPageView(`${page.url.pathname}${page.url.search}`);
       pixel.init();
+      if (!userLocation.manuallySelected && typeof navigator !== "undefined" && navigator.permissions?.query) {
+        navigator.permissions
+          .query({ name: "geolocation" })
+          .then((status) => {
+            if (status.state === "granted") {
+              void userLocation.detectLiveLocation();
+            }
+          })
+          .catch(() => {});
+      }
     }
 
     if (auth.isLoggedIn) {
