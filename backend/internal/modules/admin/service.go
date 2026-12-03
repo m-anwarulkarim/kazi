@@ -76,6 +76,8 @@ type AdminService interface {
 	CreateGlobalCategory(ctx context.Context, req *GlobalCategoryFormInput) (*GlobalCategoryItem, error)
 	UpdateGlobalCategory(ctx context.Context, id uuid.UUID, req *GlobalCategoryFormInput) (*GlobalCategoryItem, error)
 	ToggleGlobalCategoryStatus(ctx context.Context, id uuid.UUID) (*GlobalCategoryItem, error)
+	ToggleGlobalCategoryFeatured(ctx context.Context, id uuid.UUID) (*GlobalCategoryItem, error)
+	ReorderGlobalCategories(ctx context.Context, items []AdminCuisineReorderItem) error
 	DeleteGlobalCategory(ctx context.Context, id uuid.UUID) error
 	GetCustomers(ctx context.Context) ([]models.User, error)
 

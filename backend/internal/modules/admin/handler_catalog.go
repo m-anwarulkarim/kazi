@@ -272,3 +272,34 @@ func (h *AdminHandler) DeleteGlobalCategory(w http.ResponseWriter, r *http.Reque
 	}
 	response.Success(w, http.StatusOK, "Global category deleted successfully", nil)
 }
+
+func (h *AdminHandler) ToggleGlobalCategoryFeatured(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid cuisine ID")
+		return
+	}
+	item, err := h.service.ToggleGlobalCategoryFeatured(r.Context(), id)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			response.Error(w, http.StatusNotFound, "Cuisine not found")
+			return
+		}
+		response.Error(w, http.StatusInternalServerError, "Failed to toggle cuisine featured status", err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Cuisine featured status updated", item)
+}
+
+func (h *AdminHandler) ReorderGlobalCategories(w http.ResponseWriter, r *http.Request) {
+	var req AdminCuisineReorderInput
+	if err := validator.DecodeAndValidate(r.Body, &req); err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if err := h.service.ReorderGlobalCategories(r.Context(), req.Items); err != nil {
+		response.Error(w, http.StatusInternalServerError, "Failed to reorder cuisines", err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Cuisines reordered successfully", nil)
+}

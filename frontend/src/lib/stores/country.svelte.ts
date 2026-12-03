@@ -62,6 +62,8 @@ class CountryStore {
 	countries = $state<CountryConfig[]>(FALLBACK);
 	code = $state<string>('BD');
 	loaded = $state(false);
+	/** True when the user explicitly picked a country via the switcher. */
+	userSelected = $state(false);
 
 	get current(): CountryConfig {
 		return this.countries.find((c) => c.code === this.code) ?? FALLBACK[0];
@@ -95,6 +97,7 @@ class CountryStore {
 	async init() {
 		const saved = this.readSaved();
 		this.code = saved ?? guessCountryCode();
+		this.userSelected = saved !== null;
 		this.apply();
 
 		// 1) Load country catalog (currency/config per country).
@@ -141,11 +144,20 @@ class CountryStore {
 	select(code: string) {
 		if (!this.countries.some((c) => c.code === code)) return;
 		this.code = code;
+		this.userSelected = true;
 		try {
 			localStorage.setItem(KEY, code);
 		} catch {
 			/* ignore */
 		}
+		this.apply();
+	}
+
+	syncFromLocation(code: string) {
+		if (this.userSelected) return;
+		if (!this.countries.some((c) => c.code === code)) return;
+		if (code === this.code) return;
+		this.code = code;
 		this.apply();
 	}
 

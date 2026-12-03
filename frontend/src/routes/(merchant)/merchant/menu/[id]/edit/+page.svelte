@@ -7,7 +7,7 @@
 	import { toast } from 'svelte-sonner';
 	import { ArrowLeft } from 'lucide-svelte';
 	import MenuTabs from '../../../_components/MenuTabs.svelte';
-	import ProductForm from '../../../_components/ProductForm.svelte';
+	import ProductForm, { type ProductTagSelection } from '../../../_components/ProductForm.svelte';
 	import {
 		fetchMenu,
 		productToForm,
@@ -18,27 +18,54 @@
 
 	let categories = $state<MenuCategory[]>([]);
 	let item = $state<MenuItem | null>(null);
+	let initialCuisineIds = $state<string[]>([]);
+	let initialCategoryIds = $state<string[]>([]);
 	let loading = $state(true);
 	let saving = $state(false);
 
 	const productId = page.params.id;
 
 	onMount(async () => {
-		const data = await fetchMenu();
+		const [data, tagsRes] = await Promise.all([
+			fetchMenu(),
+			api
+				.get<{ cuisine_ids: string[]; category_ids: string[] }>(
+					`/restaurants/my/products/${productId}/tags`
+				)
+				.catch(() => null)
+		]);
 		if (data) {
 			categories = data.filter((c) => c.id !== UNCATEGORIZED_ID);
 			item = data.flatMap((c) => c.items).find((i) => i.id === productId) ?? null;
 		} else {
 			toast.error(t('p4_toast_78aca134'));
 		}
+		if (tagsRes?.data) {
+			initialCuisineIds = Array.isArray(tagsRes.data.cuisine_ids) ? tagsRes.data.cuisine_ids : [];
+			initialCategoryIds = Array.isArray(tagsRes.data.category_ids) ? tagsRes.data.category_ids : [];
+		}
 		loading = false;
 	});
 
-	async function save(payload: Record<string, unknown>) {
+	async function save(payload: Record<string, unknown>, tags?: ProductTagSelection) {
 		saving = true;
 		try {
 			const res = await api.put(`/restaurants/my/products/${productId}`, payload);
 			if (res.success) {
+				if (tags) {
+					const calls: Promise<unknown>[] = [
+						api.put(`/restaurants/my/products/${productId}/cuisines`, { cuisine_ids: tags.cuisineIds })
+					];
+					if (tags.categoryIds.length > 0) {
+						calls.push(
+							api.put(`/restaurants/my/products/${productId}/categories`, {
+								category_ids: tags.categoryIds,
+								primary_id: tags.primaryCategoryId || tags.categoryIds[0]
+							})
+						);
+					}
+					await Promise.allSettled(calls);
+				}
 				toast.success(t('p4_toast_1c5310a6'));
 				await goto('/merchant/menu');
 			} else {
@@ -81,6 +108,8 @@
 		<ProductForm
 			{categories}
 			initial={productToForm(item)}
+			{initialCuisineIds}
+			{initialCategoryIds}
 			submitLabel="আপডেট করুন"
 			{saving}
 			onsubmit={save}

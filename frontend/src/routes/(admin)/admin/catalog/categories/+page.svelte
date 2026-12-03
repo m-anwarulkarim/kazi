@@ -64,6 +64,7 @@
   let gSortOrder = $state<number>(0);
   let gIsActive = $state(true);
   let gPreviewError = $state(false);
+  let gParentId = $state("");
 
   async function loadAllData() {
     try {
@@ -169,34 +170,64 @@
   );
 
   // Global tab filtered list & KPI counts
-  let filteredGlobalCategories = $derived.by(() => {
-    let list = globalCategories;
+  function filterGlobalTree(
+    items: GlobalCategoryItem[],
+    statusFilter: string,
+    query: string,
+  ): GlobalCategoryItem[] {
+    const q = query.trim().toLowerCase();
+    const result: GlobalCategoryItem[] = [];
 
-    if (globalStatusFilter === "ACTIVE") {
-      list = list.filter((c) => c.is_active);
-    } else if (globalStatusFilter === "INACTIVE") {
-      list = list.filter((c) => !c.is_active);
-    }
-
-    if (globalSearchQuery.trim()) {
-      const q = globalSearchQuery.trim().toLowerCase();
-      list = list.filter(
-        (c) =>
-          c.name.toLowerCase().includes(q) ||
-          (c.name_bn && c.name_bn.toLowerCase().includes(q)) ||
-          c.slug.toLowerCase().includes(q),
+    for (const item of items) {
+      const filteredChildren = filterGlobalTree(
+        item.children ?? [],
+        statusFilter,
+        query,
       );
+
+      const matchesStatus =
+        statusFilter === "ALL" ||
+        (statusFilter === "ACTIVE" && item.is_active) ||
+        (statusFilter === "INACTIVE" && !item.is_active);
+
+      const matchesQuery =
+        !q ||
+        item.name.toLowerCase().includes(q) ||
+        (item.name_bn && item.name_bn.toLowerCase().includes(q)) ||
+        item.slug.toLowerCase().includes(q);
+
+      if (filteredChildren.length > 0) {
+        result.push({ ...item, children: filteredChildren });
+      } else if (matchesStatus && matchesQuery) {
+        result.push({ ...item, children: [] });
+      }
     }
 
-    return list;
-  });
+    return result;
+  }
 
-  let globalTotalCount = $derived(globalCategories.length);
+  let filteredGlobalCategories = $derived.by(() =>
+    filterGlobalTree(globalCategories, globalStatusFilter, globalSearchQuery),
+  );
+
+  function countGlobalTree(
+    items: GlobalCategoryItem[],
+    predicate?: (c: GlobalCategoryItem) => boolean,
+  ): number {
+    let count = 0;
+    for (const item of items) {
+      if (!predicate || predicate(item)) count++;
+      count += countGlobalTree(item.children ?? [], predicate);
+    }
+    return count;
+  }
+
+  let globalTotalCount = $derived(countGlobalTree(globalCategories));
   let globalActiveCount = $derived(
-    globalCategories.filter((c) => c.is_active).length,
+    countGlobalTree(globalCategories, (c) => c.is_active),
   );
   let globalInactiveCount = $derived(
-    globalCategories.filter((c) => !c.is_active).length,
+    countGlobalTree(globalCategories, (c) => !c.is_active),
   );
   let globalLinkedStoresTotal = $derived(
     globalCategories.reduce((sum, c) => sum + (c.store_count || 0), 0),
@@ -382,9 +413,7 @@
           `/admin/catalog/global-categories/${target.item.id}`,
         );
         if (res.success) {
-          globalCategories = globalCategories.filter(
-            (c) => c.id !== target.item.id,
-          );
+          await loadAllData();
           toast.success(
             `"${target.item.name_bn || target.item.name}" সফলভাবে ডিলিট করা হয়েছে`,
           );
@@ -416,6 +445,26 @@
     gSortOrder = maxSort + 1;
     gIsActive = true;
     gPreviewError = false;
+    gParentId = "";
+    globalModalOpen = true;
+  }
+
+  function openCreateSubGlobalModal(parent: GlobalCategoryItem) {
+    globalModalMode = "create";
+    editingGlobalId = null;
+    slugManuallyEdited = false;
+    gName = "";
+    gNameBn = "";
+    gSlug = "";
+    gIconUrl = "";
+    const maxSort = globalCategories.reduce(
+      (max, c) => Math.max(max, c.sort_order ?? 0),
+      -1,
+    );
+    gSortOrder = maxSort + 1;
+    gIsActive = true;
+    gPreviewError = false;
+    gParentId = parent.id;
     globalModalOpen = true;
   }
 
@@ -430,6 +479,7 @@
     gSortOrder = item.sort_order ?? 0;
     gIsActive = item.is_active ?? true;
     gPreviewError = false;
+    gParentId = item.parent_id || "";
     globalModalOpen = true;
   }
 
@@ -466,6 +516,7 @@
         icon_url: gIconUrl.trim() || undefined,
         sort_order: Math.max(0, Number(gSortOrder) || 0),
         is_active: Boolean(gIsActive),
+        parent_id: gParentId || undefined,
       };
 
       if (globalModalMode === "create") {
@@ -474,13 +525,7 @@
           payload,
         );
         if (res.success && res.data) {
-          globalCategories = sortByOrderAndName([
-            ...globalCategories,
-            {
-              ...res.data,
-              store_count: res.data.store_count ?? 0,
-            },
-          ]);
+          await loadAllData();
           toast.success(t('p4_toast_791bb4b8'));
           globalModalOpen = false;
         } else {
@@ -492,23 +537,12 @@
           payload,
         );
         if (res.success && res.data) {
-          const updated = res.data;
-          globalCategories = sortByOrderAndName(
-            globalCategories.map((c) =>
-              c.id === editingGlobalId
-                ? {
-                    ...c,
-                    ...updated,
-                    store_count: updated.store_count ?? c.store_count ?? 0,
-                  }
-                : c,
-            ),
-          );
           if (failedIconIds[editingGlobalId]) {
             const next = { ...failedIconIds };
             delete next[editingGlobalId];
             failedIconIds = next;
           }
+          await loadAllData();
           toast.success(t('p4_toast_0e02c446'));
           globalModalOpen = false;
         } else {
@@ -624,6 +658,7 @@
       {handleQuickSortGlobal}
       {openDeleteGlobalModal}
       {openEditGlobalModal}
+      {openCreateSubGlobalModal}
     />
   {/if}
 </div>
@@ -648,6 +683,9 @@
   bind:gSortOrder
   bind:gIsActive
   bind:gPreviewError
+  bind:gParentId
+  parentOptions={globalCategories}
+  {editingGlobalId}
   {closeGlobalModal}
   {handleGlobalNameInput}
   {handleGlobalSlugInput}

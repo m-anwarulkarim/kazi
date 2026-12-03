@@ -61,10 +61,28 @@ export interface MenuItem {
 export interface MenuCategory {
 	id: string;
 	restaurant_id: string;
+	parent_id?: string | null;
 	name: string;
 	name_bn: string;
+	slug?: string;
+	icon_url?: string;
 	sort_order: number;
+	is_active?: boolean;
+	children?: MenuCategory[];
 	items: MenuItem[];
+}
+
+export interface CategoryTreeItem {
+	id: string;
+	merchant_id: string;
+	parent_id?: string | null;
+	name: string;
+	name_bn?: string;
+	slug?: string;
+	icon_url?: string;
+	sort_order: number;
+	is_active: boolean;
+	children?: CategoryTreeItem[];
 }
 
 export interface ProductVariantOptionState {
@@ -337,6 +355,16 @@ export async function fetchMenu(merchantId: string | null = null): Promise<MenuC
 				})
 			};
 		});
+	} catch {
+		return null;
+	}
+}
+
+export async function fetchCategoryTree(): Promise<CategoryTreeItem[] | null> {
+	try {
+		const res = await api.get<CategoryTreeItem[]>('/restaurants/my/categories/tree');
+		if (!res.success || !Array.isArray(res.data)) return null;
+		return res.data;
 	} catch {
 		return null;
 	}

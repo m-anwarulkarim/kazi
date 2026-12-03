@@ -26,6 +26,7 @@
   import TurboMartHero from "./_components/TurboMartHero.svelte";
   import TopBrandsSlider from "./_components/TopBrandsSlider.svelte";
   import CuisineRail from "./_components/CuisineRail.svelte";
+  import CuisineDrillDown, { type DrillDownCategory, type DrillDownDish } from "./_components/CuisineDrillDown.svelte";
   import TrendingDishes from "./_components/TrendingDishes.svelte";
   import AiRecommendations from "./_components/AiRecommendations.svelte";
   import AiTrending from "./_components/AiTrending.svelte";
@@ -48,6 +49,11 @@
   let apiCampaigns = $state<ApiCampaign[]>([]);
   let searchQuery = $state("");
   let selectedCuisine = $state("ALL");
+  let selectedCuisines = $state<string[]>([]);
+  let selectedDrillCategories = $state<string[]>([]);
+  let drillCategories = $state<DrillDownCategory[]>([]);
+  let drillDishes = $state<DrillDownDish[]>([]);
+  let drillLoading = $state(false);
   let favoriteStoreIds = $state<Record<string, boolean>>({});
   let showLocationModal = $state(false);
   let showAppQrModal = $state(false);
@@ -584,19 +590,61 @@
     }
   }
 
-  function filterByCuisine(cuisineId: string) {
-    if (selectedCuisine === cuisineId) {
-      selectedCuisine = "ALL";
-      toast.info(t('p4_toast_acd3ec61'));
-    } else {
-      selectedCuisine = cuisineId;
-      const target = cuisines.find((c) => c.id === cuisineId);
-      if (target) {
-        toast.info(`ফিল্টার করা হচ্ছে: ${target.name}`);
-      }
-      const el = document.getElementById("restaurants");
-      if (el) el.scrollIntoView({ behavior: "smooth" });
+  async function fetchCuisineDrillDown() {
+    if (selectedCuisines.length === 0) {
+      drillCategories = [];
+      drillDishes = [];
+      selectedDrillCategories = [];
+      return;
     }
+    drillLoading = true;
+    try {
+      const params = new URLSearchParams();
+      params.set("cuisines", selectedCuisines.join(","));
+      if (selectedDrillCategories.length > 0) {
+        params.set("categories", selectedDrillCategories.join(","));
+      }
+      const res = await api.get<{
+        categories: DrillDownCategory[];
+        dishes: DrillDownDish[];
+      }>(`/restaurants/cuisines/filter?${params.toString()}`);
+      if (res.data) {
+        drillCategories = res.data.categories || [];
+        drillDishes = res.data.dishes || [];
+      }
+    } catch {
+      /* ignore */
+    } finally {
+      drillLoading = false;
+    }
+  }
+
+  function filterByCuisine(cuisineId: string) {
+    if (selectedCuisines.includes(cuisineId)) {
+      selectedCuisines = selectedCuisines.filter((x) => x !== cuisineId);
+    } else {
+      selectedCuisines = [...selectedCuisines, cuisineId];
+    }
+    selectedCuisine = selectedCuisines.length === 1 ? selectedCuisines[0] : "ALL";
+    selectedDrillCategories = [];
+    void fetchCuisineDrillDown();
+  }
+
+  function toggleDrillCategory(catId: string) {
+    if (selectedDrillCategories.includes(catId)) {
+      selectedDrillCategories = selectedDrillCategories.filter((x) => x !== catId);
+    } else {
+      selectedDrillCategories = [...selectedDrillCategories, catId];
+    }
+    void fetchCuisineDrillDown();
+  }
+
+  function clearCuisineFilters() {
+    selectedCuisines = [];
+    selectedDrillCategories = [];
+    selectedCuisine = "ALL";
+    drillCategories = [];
+    drillDishes = [];
   }
 
   // Filtered Restaurants based on search, cuisine, and mart mode
@@ -901,7 +949,17 @@
       <TopBrandsSlider brands={topBrandMerchants} bind:brandSliderRef {canBrandScrollLeft} {canBrandScrollRight} {checkBrandScrollPosition} {handleBrandClick} {handleBrandSliderMouseDown} {handleBrandSliderMouseLeave} {handleBrandSliderMouseMove} {handleBrandSliderMouseUp} {isBrandDragging} bind:isBrandSliderHovered {selectedBrand} {slideBrands} />
     {/if}
     {#if cuisines.length > 1}
-      <CuisineRail {cuisines} {filterByCuisine} {selectedCuisine} />
+      <CuisineRail {cuisines} {filterByCuisine} {selectedCuisine} {selectedCuisines} />
+      <CuisineDrillDown
+        {selectedCuisines}
+        selectedCategories={selectedDrillCategories}
+        categories={drillCategories}
+        dishes={drillDishes}
+        loading={drillLoading}
+        onToggleCuisine={filterByCuisine}
+        onToggleCategory={toggleDrillCategory}
+        onClearAll={clearCuisineFilters}
+      />
     {/if}
     <!-- ========================================== -->
     <!-- 7. RAPPI RESTAURANT CARDS GRID             -->
@@ -915,7 +973,7 @@
       {favoriteStoreIds}
       onToggleFavorite={toggleFavorite}
       onResetFilters={() => {
-        selectedCuisine = "ALL";
+        clearCuisineFilters();
         searchQuery = "";
         searchModal.searchQuery = "";
       }}

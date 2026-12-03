@@ -11,6 +11,9 @@
     Globe,
     Minus,
     Tag,
+    ChevronRight,
+    ChevronDown,
+    FolderPlus,
   } from "lucide-svelte";
 
   import type { GlobalCategoryItem } from "../_lib/types.js";
@@ -29,6 +32,7 @@
     handleQuickSortGlobal,
     openDeleteGlobalModal,
     openEditGlobalModal,
+    openCreateSubGlobalModal,
   }: {
     loading: boolean;
     failedIconIds: Record<string, boolean>;
@@ -43,7 +47,56 @@
     handleQuickSortGlobal: (cat: GlobalCategoryItem, delta: number) => void;
     openDeleteGlobalModal: (cat: GlobalCategoryItem) => void;
     openEditGlobalModal: (cat: GlobalCategoryItem) => void;
+    openCreateSubGlobalModal: (cat: GlobalCategoryItem) => void;
   } = $props();
+
+  let expandedIds = $state<Set<string>>(new Set());
+
+  function toggleExpand(id: string) {
+    const next = new Set(expandedIds);
+    if (next.has(id)) {
+      next.delete(id);
+    } else {
+      next.add(id);
+    }
+    expandedIds = next;
+  }
+
+  interface FlatRow {
+    item: GlobalCategoryItem;
+    depth: number;
+    hasChildren: boolean;
+    isExpanded: boolean;
+  }
+
+  function flattenTree(
+    items: GlobalCategoryItem[],
+    depth: number,
+    expanded: Set<string>,
+  ): FlatRow[] {
+    const rows: FlatRow[] = [];
+    for (const item of items) {
+      const hasChildren = (item.children?.length ?? 0) > 0;
+      const isExpanded = expanded.has(item.id);
+      rows.push({ item, depth, hasChildren, isExpanded });
+      if (hasChildren && isExpanded) {
+        rows.push(...flattenTree(item.children!, depth + 1, expanded));
+      }
+    }
+    return rows;
+  }
+
+  let flatRows = $derived(
+    flattenTree(filteredGlobalCategories, 0, expandedIds),
+  );
+
+  const depthColors = [
+    "border-l-violet-400",
+    "border-l-blue-400",
+    "border-l-teal-400",
+    "border-l-amber-400",
+    "border-l-pink-400",
+  ];
 </script>
 
 <!-- Global Categories Table -->
@@ -96,16 +149,38 @@
               <span class="font-medium">{t("loading")}</span>
             </Table.Cell>
           </Table.Row>
-        {:else if filteredGlobalCategories.length > 0}
-          {#each filteredGlobalCategories as item (item.id)}
+        {:else if flatRows.length > 0}
+          {#each flatRows as row (row.item.id)}
+            {@const item = row.item}
+            {@const indent = row.depth * 28}
+            {@const borderColor = depthColors[row.depth % depthColors.length]}
             <Table.Row
-              class="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 border-slate-100 dark:border-slate-800/80 transition-colors"
+              class="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 border-slate-100 dark:border-slate-800/80 transition-colors {row.depth > 0 ? `border-l-2 ${borderColor}` : ''}"
             >
-              <!-- Icon + Name -->
+              <!-- Icon + Name with tree indent -->
               <Table.Cell class="text-xs pl-4 py-3.5">
-                <div class="flex items-center gap-3">
+                <div class="flex items-center gap-2" style="padding-left: {indent}px">
+                  <!-- Expand/Collapse toggle -->
+                  {#if row.hasChildren}
+                    <button
+                      type="button"
+                      onclick={() => toggleExpand(item.id)}
+                      class="w-6 h-6 rounded-lg flex items-center justify-center text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-[#5B4DFF] dark:hover:text-indigo-300 transition-colors cursor-pointer shrink-0"
+                      aria-label={row.isExpanded ? "সংকুচিত করুন" : "প্রসারিত করুন"}
+                    >
+                      {#if row.isExpanded}
+                        <ChevronDown class="w-4 h-4" />
+                      {:else}
+                        <ChevronRight class="w-4 h-4" />
+                      {/if}
+                    </button>
+                  {:else}
+                    <span class="w-6 shrink-0"></span>
+                  {/if}
+
+                  <!-- Icon -->
                   <div
-                    class="w-10 h-10 rounded-xl bg-violet-50 dark:bg-violet-500/15 border border-violet-100 dark:border-violet-500/20 flex items-center justify-center shrink-0 overflow-hidden text-[#5B4DFF] dark:text-indigo-300"
+                    class="w-9 h-9 rounded-xl bg-violet-50 dark:bg-violet-500/15 border border-violet-100 dark:border-violet-500/20 flex items-center justify-center shrink-0 overflow-hidden text-[#5B4DFF] dark:text-indigo-300 {row.depth > 0 ? 'w-8 h-8 rounded-lg' : ''}"
                   >
                     {#if item.icon_url && !failedIconIds[item.id]}
                       <img
@@ -120,16 +195,28 @@
                         }}
                       />
                     {:else}
-                      <Tag class="w-4 h-4" />
+                      <Tag class="w-3.5 h-3.5" />
                     {/if}
                   </div>
+
+                  <!-- Name -->
                   <div class="min-w-0">
-                    <div
-                      class="font-bold text-slate-900 dark:text-slate-100 text-sm line-clamp-1"
-                    >
-                      {i18n.locale === "bn" && item.name_bn
-                        ? item.name_bn
-                        : item.name}
+                    <div class="flex items-center gap-1.5">
+                      <span
+                        class="font-bold text-slate-900 dark:text-slate-100 line-clamp-1 {row.depth === 0 ? 'text-sm' : 'text-xs'}"
+                      >
+                        {i18n.locale === "bn" && item.name_bn
+                          ? item.name_bn
+                          : item.name}
+                      </span>
+                      {#if row.depth > 0}
+                        <Badge
+                          variant="outline"
+                          class="text-[9px] font-bold px-1.5 py-0 h-4 bg-slate-50 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700"
+                        >
+                          লেভেল {row.depth + 1}
+                        </Badge>
+                      {/if}
                     </div>
                     {#if i18n.locale === "bn" && item.name_bn}
                       <div
@@ -206,7 +293,7 @@
                     type="button"
                     onclick={() => handleQuickSortGlobal(item, 1)}
                     disabled={sortingId === item.id}
-                    aria-label="ক্রম বাড়ান"
+                    aria-label="ক্রম বাড়ান"
                     title="পরে দেখান (+1)"
                     class="w-6 h-6 rounded-lg flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 hover:text-[#5B4DFF] disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer"
                   >
@@ -247,6 +334,17 @@
               <!-- Actions -->
               <Table.Cell class="text-right pr-4">
                 <div class="inline-flex items-center gap-1.5">
+                  <!-- Add Sub-category -->
+                  <button
+                    type="button"
+                    onclick={() => openCreateSubGlobalModal(item)}
+                    class="inline-flex items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 hover:border-violet-300 dark:hover:border-violet-500/50 bg-white dark:bg-slate-800 text-slate-500 dark:text-slate-400 hover:text-violet-600 dark:hover:text-violet-300 h-8 w-8 transition-colors shadow-2xs cursor-pointer"
+                    title="সাব-ক্যাটাগরি যোগ করুন"
+                  >
+                    <FolderPlus class="w-3.5 h-3.5" />
+                  </button>
+
+                  <!-- Edit -->
                   <button
                     type="button"
                     onclick={() => openEditGlobalModal(item)}
@@ -257,6 +355,7 @@
                     <span>{t("admin_edit")}</span>
                   </button>
 
+                  <!-- Delete -->
                   <button
                     type="button"
                     onclick={() => openDeleteGlobalModal(item)}
@@ -284,7 +383,7 @@
                 class="w-8 h-8 text-slate-300 dark:text-slate-600 mx-auto mb-2"
               />
               <p class="font-bold text-slate-600 dark:text-slate-300 text-sm">
-                কোনো গ্লোবাল ক্যাটাগরি পাওয়া যায়নি
+                কোনো গ্লোবাল ক্যাটাগরি পাওয়া যায়নি
               </p>
               {#if globalSearchQuery || globalStatusFilter !== "ALL"}
                 <button

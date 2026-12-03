@@ -6,6 +6,7 @@
 	import { api } from '$lib/api';
 	import { cart } from '$lib/stores/cart.svelte';
 	import { userLocation } from '$lib/stores/location.svelte';
+	import { country as countryStore } from '$lib/stores/country.svelte';
 	import { getDeliveryEstimate } from '$lib/utils/delivery-eta';
 	import { i18n, t} from '$lib/i18n/index.svelte.js';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
@@ -263,9 +264,9 @@
 		globalLoading = true;
 		try {
 			const q = meta.keywords[0] || slug;
-			const country = userLocation.countryCode || 'BD';
+			const customerCountry = countryStore.code || 'BD';
 			const res = await api.get<any[]>(
-				`/restaurants/global-products?q=${encodeURIComponent(q)}&customer_country=${country}&limit=12`
+				`/restaurants/global-products?q=${encodeURIComponent(q)}&customer_country=${customerCountry}&limit=12`
 			);
 			if (res.success && res.data) {
 				globalFallback = res.data.map((p) => ({

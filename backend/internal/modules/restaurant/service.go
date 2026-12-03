@@ -131,6 +131,7 @@ type RestaurantService interface {
 	CreateMerchantCategory(ctx context.Context, merchantID uuid.UUID, req *CreateCategoryRequest) (*models.ProductCategory, error)
 	UpdateMerchantCategory(ctx context.Context, merchantID, catID uuid.UUID, req *UpdateCategoryRequest) error
 	DeleteMerchantCategory(ctx context.Context, merchantID, catID uuid.UUID) error
+	GetCategoryTree(ctx context.Context, merchantID uuid.UUID) ([]models.ProductCategory, error)
 
 	// Store hours & settings
 	UpdateStoreHours(ctx context.Context, merchantID uuid.UUID, req *UpdateStoreHoursRequest) error

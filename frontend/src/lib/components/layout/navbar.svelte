@@ -9,6 +9,7 @@
 	import { searchModal } from '$lib/stores/search-modal.svelte';
 	import PublicThemeSwitcher from '$lib/components/shared/public-theme-switcher.svelte';
 	import CountrySwitcher from '$lib/components/shared/country-switcher.svelte';
+	import { country } from '$lib/stores/country.svelte';
 	import { page } from '$app/state';
 	import { toast } from 'svelte-sonner';
 	import {
@@ -284,7 +285,7 @@
 				title={userLocation.areaName || (t('select_delivery_location'))}
 				class="inline-flex items-center gap-1 sm:gap-1.5 px-1.5 sm:px-2.5 py-1.5 sm:py-2 rounded-xl hover:bg-slate-100 dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0"
 			>
-				{#if userLocation.countryCode === 'GB'}
+				{#if country.code === 'GB'}
 					<span class="w-5 h-3.5 rounded-[3px] overflow-hidden inline-flex items-stretch shrink-0 ring-1 ring-black/10 dark:ring-white/20 relative bg-[#012169]">
 						<svg viewBox="0 0 60 42" class="w-full h-full" xmlns="http://www.w3.org/2000/svg">
 							<rect width="60" height="42" fill="#012169"/>
@@ -298,7 +299,7 @@
 							<rect x="0" y="17" width="60" height="8" fill="#C8102E"/>
 						</svg>
 					</span>
-				{:else if userLocation.countryCode === 'US'}
+				{:else if country.code === 'US'}
 					<span class="w-5 h-3.5 rounded-[3px] overflow-hidden inline-flex items-stretch shrink-0 ring-1 ring-black/10 dark:ring-white/20 relative">
 						<span class="w-[40%] h-full bg-[#3C3B6E] inline-flex items-center justify-center">
 							<span class="text-white text-[5px] leading-none">★</span>

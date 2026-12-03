@@ -7,7 +7,7 @@
 	import { toast } from 'svelte-sonner';
 	import { ArrowLeft } from 'lucide-svelte';
 	import MenuTabs from '../../_components/MenuTabs.svelte';
-	import ProductForm from '../../_components/ProductForm.svelte';
+	import ProductForm, { type ProductTagSelection } from '../../_components/ProductForm.svelte';
 	import { emptyProductForm, fetchMenu, UNCATEGORIZED_ID, type MenuCategory } from '../../_lib/menu';
 
 	let categories = $state<MenuCategory[]>([]);
@@ -27,11 +27,27 @@
 		loading = false;
 	});
 
-	async function save(payload: Record<string, unknown>) {
+	async function save(payload: Record<string, unknown>, tags?: ProductTagSelection) {
 		saving = true;
 		try {
-			const res = await api.post('/restaurants/my/products', payload);
+			const res = await api.post<{ id?: string; data?: { id?: string } }>('/restaurants/my/products', payload);
 			if (res.success) {
+				const createdId = res.data?.id || (res as any)?.id;
+				if (createdId && tags) {
+					const calls: Promise<unknown>[] = [];
+					if (tags.cuisineIds.length > 0) {
+						calls.push(api.put(`/restaurants/my/products/${createdId}/cuisines`, { cuisine_ids: tags.cuisineIds }));
+					}
+					if (tags.categoryIds.length > 0) {
+						calls.push(
+							api.put(`/restaurants/my/products/${createdId}/categories`, {
+								category_ids: tags.categoryIds,
+								primary_id: tags.primaryCategoryId || tags.categoryIds[0]
+							})
+						);
+					}
+					if (calls.length > 0) await Promise.allSettled(calls);
+				}
 				toast.success(i18n.isBangla ? 'নতুন আইটেম মেনুতে যোগ হয়েছে!' : 'New item added to menu!');
 				await goto('/merchant/menu');
 			} else {

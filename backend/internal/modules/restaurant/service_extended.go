@@ -1433,13 +1433,31 @@ func (s *restaurantService) RespondToReview(ctx context.Context, merchantID, rev
 // ── Categories ──────────────────────────────────────────────────────
 
 func (s *restaurantService) CreateMerchantCategory(ctx context.Context, merchantID uuid.UUID, req *CreateCategoryRequest) (*models.ProductCategory, error) {
+	if req.ParentID != nil && *req.ParentID != uuid.Nil {
+		if err := s.repo.ValidateCategoryOwnership(ctx, merchantID, *req.ParentID); err != nil {
+			return nil, fmt.Errorf("invalid parent: %w", err)
+		}
+	}
+	slugBase := strings.TrimSpace(req.Slug)
+	if slugBase == "" {
+		slugBase = req.Name
+	}
+	slug := s.repo.EnsureUniqueCategorySlug(ctx, merchantID, slugBase, nil)
+
 	cat := &models.ProductCategory{
 		MerchantID: merchantID,
 		Name:       req.Name,
 		SortOrder:  req.SortOrder,
+		Slug:       &slug,
 	}
 	if req.NameBn != "" {
 		cat.NameBn = &req.NameBn
+	}
+	if req.IconURL != "" {
+		cat.IconURL = &req.IconURL
+	}
+	if req.ParentID != nil && *req.ParentID != uuid.Nil {
+		cat.ParentID = req.ParentID
 	}
 	if err := s.repo.CreateCategory(ctx, cat); err != nil {
 		return nil, err
@@ -1455,6 +1473,30 @@ func (s *restaurantService) UpdateMerchantCategory(ctx context.Context, merchant
 	}
 	if req.NameBn != "" {
 		updates["name_bn"] = req.NameBn
+	}
+	if req.Slug != "" {
+		slug := s.repo.EnsureUniqueCategorySlug(ctx, merchantID, req.Slug, &catID)
+		updates["slug"] = slug
+	}
+	if req.IconURL != nil {
+		if *req.IconURL == "" {
+			updates["icon_url"] = nil
+		} else {
+			updates["icon_url"] = *req.IconURL
+		}
+	}
+	if req.ParentID != nil {
+		if *req.ParentID == uuid.Nil {
+			updates["parent_id"] = nil
+		} else {
+			if err := s.repo.ValidateCategoryOwnership(ctx, merchantID, *req.ParentID); err != nil {
+				return fmt.Errorf("invalid parent: %w", err)
+			}
+			if err := s.repo.CheckCircularRef(ctx, catID, *req.ParentID); err != nil {
+				return err
+			}
+			updates["parent_id"] = *req.ParentID
+		}
 	}
 	if req.SortOrder != nil {
 		updates["sort_order"] = *req.SortOrder
@@ -1473,11 +1515,15 @@ func (s *restaurantService) UpdateMerchantCategory(ctx context.Context, merchant
 }
 
 func (s *restaurantService) DeleteMerchantCategory(ctx context.Context, merchantID, catID uuid.UUID) error {
-	if err := s.repo.DeleteCategory(ctx, merchantID, catID); err != nil {
+	if err := s.repo.DeleteCategoryTree(ctx, merchantID, catID); err != nil {
 		return err
 	}
 	s.invalidateMenuCache(ctx, merchantID)
 	return nil
+}
+
+func (s *restaurantService) GetCategoryTree(ctx context.Context, merchantID uuid.UUID) ([]models.ProductCategory, error) {
+	return s.repo.GetCategoryTree(ctx, merchantID)
 }
 
 // ── Store Hours ─────────────────────────────────────────────────────

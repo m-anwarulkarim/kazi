@@ -117,9 +117,11 @@
   interface CategoryWithItems {
     id: string;
     merchant_id: string;
+    parent_id?: string | null;
     name: string;
     slug: string;
     products?: MenuItem[];
+    children?: CategoryWithItems[];
   }
 
   interface RestaurantInfo {
@@ -194,6 +196,35 @@
     );
   }
 
+  function buildMenuCategoryTree(flat: CategoryWithItems[]): CategoryWithItems[] {
+    const map = new Map<string, CategoryWithItems>();
+    for (const c of flat) {
+      map.set(c.id, { ...c, children: [] });
+    }
+    const roots: CategoryWithItems[] = [];
+    for (const c of map.values()) {
+      if (c.parent_id && map.has(c.parent_id)) {
+        map.get(c.parent_id)!.children!.push(c);
+      } else {
+        roots.push(c);
+      }
+    }
+    return roots;
+  }
+
+  function flattenCategoryTree(tree: CategoryWithItems[], depth = 0): Array<{ cat: CategoryWithItems; depth: number }> {
+    const result: Array<{ cat: CategoryWithItems; depth: number }> = [];
+    for (const cat of tree) {
+      result.push({ cat, depth });
+      if (cat.children?.length) {
+        result.push(...flattenCategoryTree(cat.children, depth + 1));
+      }
+    }
+    return result;
+  }
+
+  let flatCategoriesForRender = $derived(flattenCategoryTree(categories));
+
   function scrollToCategory(catId: string) {
     activeCategoryTab = catId;
     const el = document.getElementById(`category-${catId}`);
@@ -221,12 +252,12 @@
       ]);
 
       if (menuRes?.success && menuRes.data) {
-        categories = menuRes.data;
+        const flat = menuRes.data;
+        categories = buildMenuCategoryTree(flat);
         if (categories.length > 0) {
           activeCategoryTab = categories[0].id;
         }
-        // Initialize quantities
-        categories.forEach((c) => {
+        flat.forEach((c) => {
           c.products?.forEach((i) => {
             itemQuantities[i.id] = 1;
             selectedAddons[i.id] = [];
@@ -736,7 +767,7 @@
         <div
           class="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5"
         >
-          {#each categories as cat}
+          {#each flatCategoriesForRender as { cat, depth }}
             {@const itemCount = cat.products?.length || 0}
             {#if itemCount > 0}
               <button
@@ -746,6 +777,9 @@
                   ? 'bg-[#00EB79] text-[#04110D] border-[#00EB79] shadow-xs'
                   : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:bg-slate-800'}"
               >
+                {#if depth > 0}
+                  <span class="text-[9px] opacity-60">↳</span>
+                {/if}
                 <span>{cat.name}</span>
                 <span
                   class="text-[10px] px-1.5 py-0.2 rounded-full {activeCategoryTab ===
@@ -786,19 +820,19 @@
         {t("menu_loading")}
       </p>
     </div>
-  {:else if categories.length > 0}
+  {:else if flatCategoriesForRender.length > 0}
     <div class="space-y-10">
-      {#each categories as category}
+      {#each flatCategoriesForRender as { cat: category, depth }}
         {@const filteredItems = getFilteredItems(category.products)}
         {#if filteredItems.length > 0}
-          <div id="category-{category.id}" class="space-y-4 scroll-mt-24">
+          <div id="category-{category.id}" class="scroll-mt-24 {depth > 0 ? 'ml-4 pl-4 border-l-2 border-slate-200/60 dark:border-slate-700/40 space-y-3' : 'space-y-4'}">
             <!-- Category Title Header with Counter -->
             <div
-              class="flex items-center justify-between border-b border-slate-200/80 pb-3"
+              class="flex items-center justify-between {depth === 0 ? 'border-b border-slate-200/80 pb-3' : 'pb-2'}"
             >
               <div class="flex items-center gap-2.5">
-                <UtensilsCrossed class="w-4 h-4 text-[#00EB79]" />
-                <h3 class="text-lg font-black text-slate-900 dark:text-white">
+                <UtensilsCrossed class="w-4 h-4 text-[#00EB79] {depth > 0 ? 'w-3.5 h-3.5' : ''}" />
+                <h3 class="{depth === 0 ? 'text-lg' : 'text-base'} font-black text-slate-900 dark:text-white">
                   {category.name}
                 </h3>
               </div>
@@ -1094,7 +1128,7 @@
     {@const modalPrice = priceTaka(modalItem.price)}
     {@const modalQty = itemQuantities[modalItem.id] || 1}
     <div
-      class="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4"
+      class="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
       role="dialog"
       aria-modal="true"
       onclick={() => (detailItem = null)}
@@ -1103,11 +1137,11 @@
       }}
     >
       <div
-        class="bg-white dark:bg-slate-900 rounded-3xl max-w-md w-full overflow-hidden shadow-2xl border border-slate-200 dark:border-slate-800"
+        class="bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl max-w-md w-full max-h-[92vh] sm:max-h-[90vh] overflow-hidden shadow-2xl border border-slate-200 dark:border-slate-800 flex flex-col"
         onclick={(e) => e.stopPropagation()}
         role="document"
       >
-        <div class="relative h-52 bg-slate-100 dark:bg-slate-800">
+        <div class="relative h-44 sm:h-52 bg-slate-100 dark:bg-slate-800 shrink-0">
           <img
             src={getItemImage(modalItem)}
             alt={modalItem.name}
@@ -1138,7 +1172,7 @@
           </div>
         </div>
 
-        <div class="p-5 space-y-4">
+        <div class="p-4 sm:p-5 space-y-4 overflow-y-auto overscroll-contain">
           <div class="flex items-start justify-between gap-3">
             <div>
               <h3
@@ -1300,7 +1334,10 @@
             </p>
           </div>
 
-          <div class="flex items-center justify-between gap-3 pt-1">
+        </div>
+
+        <div class="shrink-0 p-4 sm:p-5 pt-2 border-t border-slate-200/80 dark:border-slate-700/80 bg-white dark:bg-slate-900">
+          <div class="flex items-center justify-between gap-3">
             <div
               class="flex items-center gap-2 bg-slate-100 dark:bg-slate-800 p-1.5 rounded-xl"
             >

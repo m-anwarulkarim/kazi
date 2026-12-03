@@ -1,5 +1,6 @@
 import { api } from '$lib/api';
 import { t } from '$lib/i18n/index.svelte.js';
+import { country } from '$lib/stores/country.svelte';
 
 export interface SavedAddress {
 	id: string;
@@ -144,7 +145,10 @@ class LocationStore {
 			}
 			if (data.address) this.address = data.address;
 			if (data.areaName) this.areaName = data.areaName;
-			if (data.countryCode) this.countryCode = data.countryCode;
+			if (data.countryCode) {
+				this.countryCode = data.countryCode;
+				country.syncFromLocation(data.countryCode);
+			}
 			if (data.countryName) this.countryName = data.countryName;
 			this.manuallySelected = data.manual === true;
 			if (Array.isArray(data.savedAddresses)) {
@@ -192,7 +196,10 @@ class LocationStore {
 		this.lat = lat;
 		this.lng = lng;
 		this.areaName = (areaName || this.extractAreaFromAddress(this.address)).trim();
-		if (countryCode) this.countryCode = countryCode;
+		if (countryCode) {
+			this.countryCode = countryCode;
+			country.syncFromLocation(countryCode);
+		}
 		if (countryName) this.countryName = countryName;
 		this.locationDetected = true;
 		this.manuallySelected = manual;

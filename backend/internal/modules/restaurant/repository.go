@@ -88,6 +88,11 @@ type RestaurantRepository interface {
 	CreateCategory(ctx context.Context, cat *models.ProductCategory) error
 	UpdateCategory(ctx context.Context, merchantID, catID uuid.UUID, updates map[string]interface{}) error
 	DeleteCategory(ctx context.Context, merchantID, catID uuid.UUID) error
+	DeleteCategoryTree(ctx context.Context, merchantID, catID uuid.UUID) error
+	ValidateCategoryOwnership(ctx context.Context, merchantID, catID uuid.UUID) error
+	CheckCircularRef(ctx context.Context, catID, newParentID uuid.UUID) error
+	EnsureUniqueCategorySlug(ctx context.Context, merchantID uuid.UUID, base string, excludeID *uuid.UUID) string
+	GetCategoryTree(ctx context.Context, merchantID uuid.UUID) ([]models.ProductCategory, error)
 }
 
 type restaurantRepository struct {

@@ -86,29 +86,38 @@ func (m *Merchant) ResolveCurrency(db *gorm.DB) string {
 }
 
 type MerchantCategory struct {
-	ID        uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
-	Name      string     `gorm:"size:100;not null" json:"name"`
-	NameBn    *string    `gorm:"size:100" json:"name_bn,omitempty"`
-	Slug      string     `gorm:"size:100;uniqueIndex;not null" json:"slug"`
-	ParentID  *uuid.UUID `gorm:"type:uuid" json:"parent_id,omitempty"`
-	IconURL   *string    `gorm:"size:500" json:"icon_url,omitempty"`
-	SortOrder int        `gorm:"default:0" json:"sort_order"`
-	IsActive  bool       `gorm:"default:true" json:"is_active"`
+	ID            uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	Name          string     `gorm:"size:100;not null" json:"name"`
+	NameBn        *string    `gorm:"size:100" json:"name_bn,omitempty"`
+	Slug          string     `gorm:"size:100;uniqueIndex;not null" json:"slug"`
+	ParentID      *uuid.UUID `gorm:"type:uuid" json:"parent_id,omitempty"`
+	IconURL       *string    `gorm:"size:500" json:"icon_url,omitempty"`
+	CoverURL      *string    `gorm:"size:500" json:"cover_url,omitempty"`
+	Description   *string    `gorm:"type:text" json:"description,omitempty"`
+	DescriptionBn *string    `gorm:"type:text" json:"description_bn,omitempty"`
+	ColorHex      *string    `gorm:"size:7" json:"color_hex,omitempty"`
+	SortOrder     int        `gorm:"default:0" json:"sort_order"`
+	IsActive      bool       `gorm:"default:true" json:"is_active"`
+	IsFeatured    bool       `gorm:"default:false" json:"is_featured"`
 }
 
 func (MerchantCategory) TableName() string { return "merchant_categories" }
 
 type ProductCategory struct {
-	ID         uuid.UUID `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
-	MerchantID uuid.UUID `gorm:"type:uuid;not null;index" json:"merchant_id"`
-	Name       string    `gorm:"size:100;not null" json:"name"`
-	NameBn     *string   `gorm:"size:100" json:"name_bn,omitempty"`
-	SortOrder  int       `gorm:"default:0" json:"sort_order"`
-	IsActive   bool      `gorm:"default:true" json:"is_active"`
-	Schedule   JSON      `gorm:"type:jsonb" json:"schedule,omitempty"`
+	ID         uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	MerchantID uuid.UUID  `gorm:"type:uuid;not null;index" json:"merchant_id"`
+	ParentID   *uuid.UUID `gorm:"type:uuid" json:"parent_id,omitempty"`
+	Name       string     `gorm:"size:100;not null" json:"name"`
+	NameBn     *string    `gorm:"size:100" json:"name_bn,omitempty"`
+	Slug       *string    `gorm:"size:100" json:"slug,omitempty"`
+	IconURL    *string    `gorm:"size:500" json:"icon_url,omitempty"`
+	SortOrder  int        `gorm:"default:0" json:"sort_order"`
+	IsActive   bool       `gorm:"default:true" json:"is_active"`
+	Schedule   JSON       `gorm:"type:jsonb" json:"schedule,omitempty"`
 
-	Products []Product `gorm:"foreignKey:CategoryID" json:"products,omitempty"`
-	Merchant *Merchant `gorm:"foreignKey:MerchantID" json:"merchant,omitempty"`
+	Children []ProductCategory `gorm:"foreignKey:ParentID" json:"children,omitempty"`
+	Products []Product         `gorm:"foreignKey:CategoryID" json:"products,omitempty"`
+	Merchant *Merchant         `gorm:"foreignKey:MerchantID" json:"merchant,omitempty"`
 }
 
 func (ProductCategory) TableName() string { return "product_categories" }
@@ -155,13 +164,39 @@ type Product struct {
 	UpdatedAt       time.Time      `gorm:"default:now()" json:"updated_at"`
 	DeletedAt       gorm.DeletedAt `gorm:"index" json:"-"`
 
-	Merchant *Merchant        `gorm:"foreignKey:MerchantID" json:"merchant,omitempty"`
-	Category *ProductCategory `gorm:"foreignKey:CategoryID" json:"category,omitempty"`
-	Variants []ProductVariant `gorm:"foreignKey:ProductID" json:"variants,omitempty"`
-	Addons   []ProductAddon   `gorm:"foreignKey:ProductID" json:"addons,omitempty"`
+	Merchant    *Merchant        `gorm:"foreignKey:MerchantID" json:"merchant,omitempty"`
+	Category    *ProductCategory `gorm:"foreignKey:CategoryID" json:"category,omitempty"`
+	Variants    []ProductVariant `gorm:"foreignKey:ProductID" json:"variants,omitempty"`
+	Addons      []ProductAddon   `gorm:"foreignKey:ProductID" json:"addons,omitempty"`
+	CuisineIDs  []uuid.UUID      `gorm:"-" json:"cuisine_ids,omitempty"`
+	CategoryIDs []uuid.UUID      `gorm:"-" json:"category_ids,omitempty"`
 }
 
 func (Product) TableName() string { return "products" }
+
+type ProductCuisine struct {
+	ProductID uuid.UUID `gorm:"type:uuid;primaryKey" json:"product_id"`
+	CuisineID uuid.UUID `gorm:"type:uuid;primaryKey" json:"cuisine_id"`
+}
+
+func (ProductCuisine) TableName() string { return "product_cuisines" }
+
+type ProductCategoryLink struct {
+	ProductID  uuid.UUID `gorm:"type:uuid;primaryKey" json:"product_id"`
+	CategoryID uuid.UUID `gorm:"type:uuid;primaryKey" json:"category_id"`
+	IsPrimary  bool      `gorm:"default:false" json:"is_primary"`
+}
+
+func (ProductCategoryLink) TableName() string { return "product_category_links" }
+
+type CuisineCategorySuggestion struct {
+	CuisineID      uuid.UUID `gorm:"type:uuid;primaryKey" json:"cuisine_id"`
+	CategoryName   string    `gorm:"size:100;primaryKey" json:"category_name"`
+	CategoryNameBn *string   `gorm:"size:100" json:"category_name_bn,omitempty"`
+	SortOrder      int       `gorm:"default:0" json:"sort_order"`
+}
+
+func (CuisineCategorySuggestion) TableName() string { return "cuisine_category_suggestions" }
 
 type ProductVariant struct {
 	ID         uuid.UUID `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`

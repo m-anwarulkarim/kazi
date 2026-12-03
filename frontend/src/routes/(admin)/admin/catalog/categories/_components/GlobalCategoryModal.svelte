@@ -3,9 +3,10 @@
   import { Button } from "$lib/components/ui/button/index.js";
   import { Input } from "$lib/components/ui/input/index.js";
   import { Switch } from "$lib/components/ui/switch/index.js";
-  import { RefreshCw, Globe, X, Save, Tag } from "lucide-svelte";
+  import { RefreshCw, Globe, X, Save, Tag, ChevronRight } from "lucide-svelte";
+  import type { GlobalCategoryItem } from "../_lib/types.js";
 
-  let { globalModalOpen, globalModalMode, globalSaving, gName = $bindable(), gNameBn = $bindable(), gSlug = $bindable(), gIconUrl = $bindable(), gSortOrder = $bindable(), gIsActive = $bindable(), gPreviewError = $bindable(), closeGlobalModal, handleGlobalNameInput, handleGlobalSlugInput, handleSaveGlobalCategory }: {
+  let { globalModalOpen, globalModalMode, globalSaving, gName = $bindable(), gNameBn = $bindable(), gSlug = $bindable(), gIconUrl = $bindable(), gSortOrder = $bindable(), gIsActive = $bindable(), gPreviewError = $bindable(), gParentId = $bindable(), parentOptions, editingGlobalId, closeGlobalModal, handleGlobalNameInput, handleGlobalSlugInput, handleSaveGlobalCategory }: {
     globalModalOpen: boolean;
     globalModalMode: 'create' | 'edit';
     globalSaving: boolean;
@@ -16,11 +17,29 @@
     gSortOrder: number;
     gIsActive: boolean;
     gPreviewError: boolean;
+    gParentId: string;
+    parentOptions: GlobalCategoryItem[];
+    editingGlobalId: string | null;
     closeGlobalModal: () => void;
     handleGlobalNameInput: (e: Event) => void;
     handleGlobalSlugInput: (e: Event) => void;
     handleSaveGlobalCategory: (e: Event) => void | Promise<void>;
   } = $props();
+
+  function flattenForSelect(items: GlobalCategoryItem[], depth = 0, excludeId?: string | null): Array<{ id: string; label: string; depth: number }> {
+    const result: Array<{ id: string; label: string; depth: number }> = [];
+    for (const item of items) {
+      if (excludeId && item.id === excludeId) continue;
+      const prefix = depth > 0 ? "  ".repeat(depth) + "└ " : "";
+      result.push({ id: item.id, label: `${prefix}${item.name_bn || item.name}`, depth });
+      if (item.children?.length) {
+        result.push(...flattenForSelect(item.children, depth + 1, excludeId));
+      }
+    }
+    return result;
+  }
+
+  let selectableParents = $derived(flattenForSelect(parentOptions, 0, editingGlobalId));
 </script>
 
 {#if globalModalOpen}
@@ -111,6 +130,31 @@
             />
           </div>
         </div>
+
+        {#if selectableParents.length > 0}
+          <div>
+            <label
+              for="g-parent"
+              class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5"
+            >
+              <ChevronRight class="w-3.5 h-3.5 inline -mt-0.5 mr-0.5" />
+              প্যারেন্ট ক্যাটাগরি (Parent)
+            </label>
+            <select
+              id="g-parent"
+              bind:value={gParentId}
+              class="w-full h-10 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-xs font-semibold px-3 focus:ring-2 focus:ring-[#5B4DFF] focus:outline-none"
+            >
+              <option value="">— রুট লেভেল (কোনো প্যারেন্ট নেই) —</option>
+              {#each selectableParents as opt (opt.id)}
+                <option value={opt.id}>{opt.label}</option>
+              {/each}
+            </select>
+            <span class="text-[10px] text-slate-400 dark:text-slate-500 mt-1 block">
+              সাব-ক্যাটাগরি হিসেবে নেস্ট করতে প্যারেন্ট সিলেক্ট করুন
+            </span>
+          </div>
+        {/if}
 
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div class="sm:col-span-2">

@@ -688,24 +688,54 @@ type AdminStoreStatusInput struct {
 	Status string `json:"status" validate:"required,oneof=pending active suspended closed"`
 }
 
+type CuisineSuggestionInput struct {
+	CategoryName   string `json:"category_name"`
+	CategoryNameBn string `json:"category_name_bn"`
+	SortOrder      int    `json:"sort_order"`
+}
+
+type AdminCuisineReorderItem struct {
+	ID        uuid.UUID `json:"id" validate:"required"`
+	SortOrder int       `json:"sort_order"`
+}
+
+type AdminCuisineReorderInput struct {
+	Items []AdminCuisineReorderItem `json:"items" validate:"required,min=1"`
+}
+
 type GlobalCategoryItem struct {
-	ID         uuid.UUID `json:"id"`
-	Name       string    `json:"name"`
-	NameBn     string    `json:"name_bn"`
-	Slug       string    `json:"slug"`
-	IconURL    string    `json:"icon_url"`
-	SortOrder  int       `json:"sort_order"`
-	IsActive   bool      `json:"is_active"`
-	StoreCount int64     `json:"store_count"`
+	ID                  uuid.UUID                `json:"id"`
+	ParentID            *uuid.UUID               `json:"parent_id,omitempty"`
+	Name                string                   `json:"name"`
+	NameBn              string                   `json:"name_bn"`
+	Slug                string                   `json:"slug"`
+	IconURL             string                   `json:"icon_url"`
+	CoverURL            string                   `json:"cover_url"`
+	Description         string                   `json:"description"`
+	DescriptionBn       string                   `json:"description_bn"`
+	ColorHex            string                   `json:"color_hex"`
+	SortOrder           int                      `json:"sort_order"`
+	IsActive            bool                     `json:"is_active"`
+	IsFeatured          bool                     `json:"is_featured"`
+	StoreCount          int64                    `json:"store_count"`
+	SuggestedCategories []CuisineSuggestionInput `json:"suggested_categories,omitempty"`
+	Children            []GlobalCategoryItem     `json:"children,omitempty"`
 }
 
 type GlobalCategoryFormInput struct {
-	Name      string `json:"name" validate:"required,min=2,max=100"`
-	NameBn    string `json:"name_bn"`
-	Slug      string `json:"slug"`
-	IconURL   string `json:"icon_url"`
-	SortOrder int    `json:"sort_order"`
-	IsActive  bool   `json:"is_active"`
+	ParentID            *uuid.UUID               `json:"parent_id,omitempty"`
+	Name                string                   `json:"name" validate:"required,min=2,max=100"`
+	NameBn              string                   `json:"name_bn"`
+	Slug                string                   `json:"slug"`
+	IconURL             string                   `json:"icon_url"`
+	CoverURL            string                   `json:"cover_url"`
+	Description         string                   `json:"description"`
+	DescriptionBn       string                   `json:"description_bn"`
+	ColorHex            string                   `json:"color_hex"`
+	SortOrder           int                      `json:"sort_order"`
+	IsActive            bool                     `json:"is_active"`
+	IsFeatured          bool                     `json:"is_featured"`
+	SuggestedCategories []CuisineSuggestionInput `json:"suggested_categories,omitempty"`
 }
 
 func ToPaisa(f float64) int64   { return int64(f * 100) }

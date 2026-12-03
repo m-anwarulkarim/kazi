@@ -39,10 +39,13 @@ type UpdateRestaurantRequest struct {
 }
 
 type CreateCategoryRequest struct {
-	MerchantID uuid.UUID `json:"merchant_id,omitempty"`
-	Name       string    `json:"name" validate:"required,min=2"`
-	NameBn     string    `json:"name_bn,omitempty"`
-	SortOrder  int       `json:"sort_order,omitempty"`
+	MerchantID uuid.UUID  `json:"merchant_id,omitempty"`
+	ParentID   *uuid.UUID `json:"parent_id,omitempty"`
+	Name       string     `json:"name" validate:"required,min=2"`
+	NameBn     string     `json:"name_bn,omitempty"`
+	Slug       string     `json:"slug,omitempty"`
+	IconURL    string     `json:"icon_url,omitempty"`
+	SortOrder  int        `json:"sort_order,omitempty"`
 }
 
 type ProductVariantOptionInput struct {

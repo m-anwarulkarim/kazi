@@ -86,6 +86,14 @@ func (h *AdminHandler) RegisterRoutes(r chi.Router, authMiddleware func(http.Han
 		r.Put("/catalog/global-categories/{id}/status", h.ToggleGlobalCategoryStatus)
 		r.Delete("/catalog/global-categories/{id}", h.DeleteGlobalCategory)
 
+		// Dedicated Cuisines API (enhanced merchant_categories)
+		r.Get("/cuisines", h.GetGlobalCategories)
+		r.Post("/cuisines", h.CreateGlobalCategory)
+		r.Put("/cuisines/reorder", h.ReorderGlobalCategories)
+		r.Put("/cuisines/{id}", h.UpdateGlobalCategory)
+		r.Patch("/cuisines/{id}/featured", h.ToggleGlobalCategoryFeatured)
+		r.Delete("/cuisines/{id}", h.DeleteGlobalCategory)
+
 		r.Get("/security/blocked-ips", h.GetBlockedIPs)
 		r.Get("/security/stats", h.GetSecurityStats)
 		r.Get("/security/check-ip", h.CheckIPStatus)

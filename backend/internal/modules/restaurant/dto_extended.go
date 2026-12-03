@@ -341,10 +341,13 @@ type ReviewWithResponse struct {
 // ── Category Management ─────────────────────────────────────────────
 
 type UpdateCategoryRequest struct {
-	Name      string `json:"name,omitempty"`
-	NameBn    string `json:"name_bn,omitempty"`
-	SortOrder *int   `json:"sort_order,omitempty"`
-	IsActive  *bool  `json:"is_active,omitempty"`
+	ParentID  *uuid.UUID `json:"parent_id,omitempty"`
+	Name      string     `json:"name,omitempty"`
+	NameBn    string     `json:"name_bn,omitempty"`
+	Slug      string     `json:"slug,omitempty"`
+	IconURL   *string    `json:"icon_url,omitempty"`
+	SortOrder *int       `json:"sort_order,omitempty"`
+	IsActive  *bool      `json:"is_active,omitempty"`
 }
 
 // ── Store Hours / Holidays ──────────────────────────────────────────

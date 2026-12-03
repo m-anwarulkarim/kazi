@@ -11,6 +11,7 @@
 	import { Switch } from '$lib/components/ui/switch/index.js';
 	import { toast } from 'svelte-sonner';
 	import InviteWidget from '$lib/components/shared/invite-widget.svelte';
+	import MerchantCuisineSelector from '../_components/MerchantCuisineSelector.svelte';
 	import {
 		Settings,
 		Store,
@@ -807,6 +808,7 @@
 			<p class="text-xs font-semibold text-slate-500 dark:text-slate-400" role="status">{t('loading_settings')}</p>
 		</div>
 	{:else if restaurant}
+		<MerchantCuisineSelector />
 		<div class="grid grid-cols-1 md:grid-cols-2 gap-6">
 			<!-- Store Info Card -->
 			<div

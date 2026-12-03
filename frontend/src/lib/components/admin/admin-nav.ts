@@ -28,6 +28,7 @@ import {
 	Calendar,
 	Megaphone,
 	Gift,
+	UtensilsCrossed,
 	FileCheck2,
 	MapPin,
 	LayoutGrid
@@ -171,6 +172,11 @@ export function getAdminMainNavItems(counts?: AdminBadgeCounts | number): AdminN
 			title: t('admin_nav_catalog'),
 			href: '/admin/catalog/categories',
 			icon: Layers
+		},
+		{
+			title: i18n.isBangla ? 'কুইজিন ম্যানেজমেন্ট' : 'Cuisines',
+			href: '/admin/catalog/cuisines',
+			icon: UtensilsCrossed
 		},
 		{
 			title: t('admin_nav_merchant_stores'),

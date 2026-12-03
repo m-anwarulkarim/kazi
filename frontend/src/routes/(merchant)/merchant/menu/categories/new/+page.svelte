@@ -7,25 +7,35 @@
 	import { ArrowLeft } from 'lucide-svelte';
 	import MenuTabs from '../../../_components/MenuTabs.svelte';
 	import CategoryForm from '../../../_components/CategoryForm.svelte';
-	import { fetchMenu, UNCATEGORIZED_ID } from '../../../_lib/menu';
+	import { fetchMenu, fetchCategoryTree, UNCATEGORIZED_ID, type CategoryTreeItem } from '../../../_lib/menu';
 
 	let loading = $state(true);
 	let saving = $state(false);
 	let nextOrder = $state(1);
+	let categoryTree = $state<CategoryTreeItem[]>([]);
+	let initialParentId = $state('');
 
 	onMount(async () => {
-		const data = await fetchMenu();
+		const [data, tree] = await Promise.all([fetchMenu(), fetchCategoryTree()]);
 		if (data) {
 			const orders = data.filter((c) => c.id !== UNCATEGORIZED_ID).map((c) => c.sort_order);
 			nextOrder = orders.length > 0 ? Math.max(...orders) + 1 : 1;
 		}
+		if (tree) categoryTree = tree;
+		const params = new URLSearchParams(window.location.search);
+		initialParentId = params.get('parent') || '';
 		loading = false;
 	});
 
-	async function save(payload: { name: string; name_bn: string; sort_order: number }) {
+	async function save(payload: { name: string; name_bn: string; sort_order: number; parent_id?: string }) {
 		saving = true;
 		try {
-			const res = await api.post('/restaurants/my/categories', payload);
+			const res = await api.post('/restaurants/my/categories', {
+			name: payload.name,
+			name_bn: payload.name_bn,
+			sort_order: payload.sort_order,
+			parent_id: payload.parent_id || undefined,
+		});
 			if (res.success) {
 				toast.success(t('p4_toast_74790f66'));
 				await goto('/merchant/menu/categories');
@@ -59,9 +69,10 @@
 		</div>
 	{:else}
 		<CategoryForm
-			initial={{ name: '', name_bn: '', sort_order: nextOrder }}
+			initial={{ name: '', name_bn: '', sort_order: nextOrder, parent_id: initialParentId }}
 			submitLabel="তৈরি করুন"
 			{saving}
+			parentOptions={categoryTree}
 			onsubmit={save}
 			oncancel={() => goto('/merchant/menu/categories')}
 		/>

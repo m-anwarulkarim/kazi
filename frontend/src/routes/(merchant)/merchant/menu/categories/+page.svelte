@@ -6,31 +6,109 @@
 	import { Button } from '$lib/components/ui/button/index.js';
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu/index.js';
 	import { toast } from 'svelte-sonner';
-	import { Layers, Plus, RotateCw, Pencil, Trash2, MoreVertical, Search, UtensilsCrossed } from 'lucide-svelte';
+	import { Layers, Plus, RotateCw, Pencil, Trash2, MoreVertical, Search, UtensilsCrossed, ChevronRight, ChevronDown, FolderPlus } from 'lucide-svelte';
 	import MenuTabs from '../../_components/MenuTabs.svelte';
-	import { fetchMenu, UNCATEGORIZED_ID, type MenuCategory } from '../../_lib/menu';
+	import { fetchMenu, fetchCategoryTree, UNCATEGORIZED_ID, type MenuCategory, type CategoryTreeItem } from '../../_lib/menu';
 
 	let categories = $state<MenuCategory[]>([]);
+	let categoryTree = $state<CategoryTreeItem[]>([]);
 	let loading = $state(true);
 	let deletingId = $state<string | null>(null);
 	let searchQuery = $state('');
+	let expandedIds = $state<Set<string>>(new Set());
 
-	let rows = $derived.by(() => {
-		const q = searchQuery.trim().toLowerCase();
-		if (!q) return categories;
-		return categories.filter(
-			(c) => c.name.toLowerCase().includes(q) || c.name_bn.toLowerCase().includes(q)
-		);
+	interface FlatRow {
+		cat: MenuCategory;
+		depth: number;
+		hasChildren: boolean;
+		isExpanded: boolean;
+		itemCount: number;
+	}
+
+	const itemCountMap = $derived.by(() => {
+		const map = new Map<string, number>();
+		for (const cat of categories) {
+			map.set(cat.id, cat.items.length);
+		}
+		return map;
 	});
+
+	function flattenMenuTree(
+		tree: CategoryTreeItem[],
+		depth: number,
+		expanded: Set<string>,
+		catMap: Map<string, MenuCategory>,
+		countMap: Map<string, number>,
+	): FlatRow[] {
+		const rows: FlatRow[] = [];
+		for (const node of tree) {
+			const cat: MenuCategory = catMap.get(node.id) ?? {
+				id: node.id,
+				restaurant_id: node.merchant_id,
+				parent_id: node.parent_id,
+				name: node.name,
+				name_bn: node.name_bn || '',
+				slug: node.slug,
+				sort_order: node.sort_order,
+				is_active: node.is_active,
+				items: [],
+			};
+			const hasChildren = (node.children?.length ?? 0) > 0;
+			const isExpanded = expanded.has(node.id);
+			rows.push({ cat, depth, hasChildren, isExpanded, itemCount: countMap.get(node.id) ?? 0 });
+			if (hasChildren && isExpanded) {
+				rows.push(...flattenMenuTree(node.children!, depth + 1, expanded, catMap, countMap));
+			}
+		}
+		return rows;
+	}
+
+	const categoryMap = $derived.by(() => {
+		const map = new Map<string, MenuCategory>();
+		for (const cat of categories) map.set(cat.id, cat);
+		return map;
+	});
+
+	function filterTree(items: CategoryTreeItem[], q: string): CategoryTreeItem[] {
+		if (!q) return items;
+		const result: CategoryTreeItem[] = [];
+		for (const item of items) {
+			const filteredChildren = filterTree(item.children ?? [], q);
+			const matches = item.name.toLowerCase().includes(q) || (item.name_bn?.toLowerCase().includes(q) ?? false);
+			if (filteredChildren.length > 0) {
+				result.push({ ...item, children: filteredChildren });
+			} else if (matches) {
+				result.push({ ...item, children: [] });
+			}
+		}
+		return result;
+	}
+
+	let filteredTree = $derived.by(() => {
+		const q = searchQuery.trim().toLowerCase();
+		return filterTree(categoryTree, q);
+	});
+
+	let flatRows = $derived(flattenMenuTree(filteredTree, 0, expandedIds, categoryMap, itemCountMap));
+
+	let uncategorized = $derived(categories.find((c) => c.id === UNCATEGORIZED_ID));
+
+	function toggleExpand(id: string) {
+		const next = new Set(expandedIds);
+		if (next.has(id)) next.delete(id);
+		else next.add(id);
+		expandedIds = next;
+	}
 
 	async function loadCategories() {
 		loading = true;
-		const data = await fetchMenu();
+		const [data, tree] = await Promise.all([fetchMenu(), fetchCategoryTree()]);
 		if (data) {
 			categories = data;
 		} else {
 			toast.error(t('p4_toast_27f44e33'));
 		}
+		if (tree) categoryTree = tree;
 		loading = false;
 	}
 
@@ -122,7 +200,7 @@
 				প্রথম ক্যাটাগরি বানান
 			</Button>
 		</div>
-	{:else if rows.length === 0}
+	{:else if flatRows.length === 0 && !uncategorized}
 		<div class="p-14 rounded-2xl border border-slate-200/80 bg-white text-center shadow-xs">
 			<p class="text-sm font-bold text-slate-800">কোনো ক্যাটাগরি পাওয়া যায়নি</p>
 		</div>
@@ -138,15 +216,64 @@
 					</tr>
 				</thead>
 				<tbody>
-					{#each rows as cat (cat.id)}
-						{@const isUncat = cat.id === UNCATEGORIZED_ID}
+					{#if uncategorized}
 						<tr>
-							<td class="{td} font-mono text-slate-600">{isUncat ? '—' : cat.sort_order}</td>
+							<td class="{td} font-mono text-slate-600">—</td>
 							<td class={td}>
-								<p class="font-bold text-slate-900">{cat.name}</p>
-								{#if !isUncat && cat.name_bn && cat.name_bn !== cat.name}
-									<p class="text-xs text-slate-500 mt-0.5">{cat.name_bn}</p>
-								{/if}
+								<p class="font-bold text-slate-900">{uncategorized.name}</p>
+							</td>
+							<td class={td}>
+								<a
+									href="/merchant/menu?category={uncategorized.id}"
+									class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-violet-100 bg-violet-50 text-[#5B4DFF] text-xs font-bold font-mono hover:bg-violet-100"
+									title="এই ক্যাটাগরির ডিশগুলো দেখুন"
+								>
+									<UtensilsCrossed class="w-3 h-3" />
+									{uncategorized.items.length} টি ডিশ
+								</a>
+							</td>
+							<td class="{td} text-right">
+								<span class="text-xs text-slate-400">—</span>
+							</td>
+						</tr>
+					{/if}
+					{#each flatRows as row (row.cat.id)}
+						{@const cat = row.cat}
+						{@const indent = row.depth * 24}
+						<tr>
+							<td class="{td} font-mono text-slate-600">{cat.sort_order}</td>
+							<td class={td}>
+								<div class="flex items-center gap-2" style="padding-left: {indent}px">
+									{#if row.hasChildren}
+										<button
+											type="button"
+											onclick={() => toggleExpand(cat.id)}
+											class="w-6 h-6 rounded-lg flex items-center justify-center text-slate-500 hover:bg-slate-100 hover:text-[#5B4DFF] transition-colors cursor-pointer shrink-0"
+											aria-label={row.isExpanded ? 'সংকুচিত' : 'প্রসারিত'}
+										>
+											{#if row.isExpanded}
+												<ChevronDown class="w-4 h-4" />
+											{:else}
+												<ChevronRight class="w-4 h-4" />
+											{/if}
+										</button>
+									{:else}
+										<span class="w-6 shrink-0"></span>
+									{/if}
+									<div class="min-w-0">
+										<div class="flex items-center gap-1.5">
+											<p class="font-bold text-slate-900 {row.depth === 0 ? '' : 'text-xs'}">{cat.name}</p>
+											{#if row.depth > 0}
+												<span class="text-[9px] font-bold px-1.5 py-0 h-4 inline-flex items-center rounded bg-slate-100 text-slate-500 border border-slate-200">
+													লেভেল {row.depth + 1}
+												</span>
+											{/if}
+										</div>
+										{#if cat.name_bn && cat.name_bn !== cat.name}
+											<p class="text-xs text-slate-500 mt-0.5">{cat.name_bn}</p>
+										{/if}
+									</div>
+								</div>
 							</td>
 							<td class={td}>
 								<a
@@ -155,13 +282,19 @@
 									title="এই ক্যাটাগরির ডিশগুলো দেখুন"
 								>
 									<UtensilsCrossed class="w-3 h-3" />
-									{cat.items.length} টি ডিশ
+									{row.itemCount} টি ডিশ
 								</a>
 							</td>
 							<td class="{td} text-right">
-								{#if isUncat}
-									<span class="text-xs text-slate-400">—</span>
-								{:else}
+								<div class="inline-flex items-center gap-1">
+									<button
+										type="button"
+										onclick={() => goto(`/merchant/menu/categories/new?parent=${cat.id}`)}
+										class="inline-flex items-center justify-center w-8 h-8 rounded-lg text-slate-500 hover:bg-violet-50 hover:text-violet-600 cursor-pointer transition-colors"
+										title="সাব-ক্যাটাগরি যোগ করুন"
+									>
+										<FolderPlus class="w-3.5 h-3.5" />
+									</button>
 									<DropdownMenu.Root>
 										<DropdownMenu.Trigger
 											class="inline-flex items-center justify-center w-8 h-8 rounded-lg text-slate-600 hover:bg-slate-100 cursor-pointer disabled:opacity-50"
@@ -177,13 +310,16 @@
 											<DropdownMenu.Item onSelect={() => goto(`/merchant/menu/new?category=${cat.id}`)}>
 												<Plus class="w-3.5 h-3.5" /> এই ক্যাটাগরিতে ডিশ যোগ করুন
 											</DropdownMenu.Item>
+											<DropdownMenu.Item onSelect={() => goto(`/merchant/menu/categories/new?parent=${cat.id}`)}>
+												<FolderPlus class="w-3.5 h-3.5" /> সাব-ক্যাটাগরি তৈরি করুন
+											</DropdownMenu.Item>
 											<DropdownMenu.Separator />
 											<DropdownMenu.Item variant="destructive" onSelect={() => deleteCategory(cat)}>
 												<Trash2 class="w-3.5 h-3.5" /> মুছে ফেলুন
 											</DropdownMenu.Item>
 										</DropdownMenu.Content>
 									</DropdownMenu.Root>
-								{/if}
+								</div>
 							</td>
 						</tr>
 					{/each}

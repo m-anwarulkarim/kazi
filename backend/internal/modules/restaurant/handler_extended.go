@@ -88,14 +88,22 @@ func (h *RestaurantHandler) RegisterExtendedRoutes(r chi.Router, authMiddleware 
 		p.Post("/my/reviews/{reviewId}/respond", h.RespondToReview)
 
 		// Categories
+		p.Get("/my/categories/tree", h.GetCategoryTree)
 		p.Post("/my/categories", h.CreateMerchantCategory)
 		p.Put("/my/categories/{catId}", h.UpdateMerchantCategory)
 		p.Delete("/my/categories/{catId}", h.DeleteMerchantCategory)
+
+		// Cuisines (merchant self-service)
+		p.Get("/my/cuisines", h.GetMyCuisines)
+		p.Put("/my/cuisines", h.UpdateMyCuisines)
 
 		// Products (my restaurant shorthand)
 		p.Post("/my/products", h.CreateMyProduct)
 		p.Put("/my/products/{productId}", h.UpdateMyProduct)
 		p.Delete("/my/products/{productId}", h.DeleteMyProduct)
+		p.Get("/my/products/{productId}/tags", h.GetMyProductTags)
+		p.Put("/my/products/{productId}/cuisines", h.UpdateProductCuisines)
+		p.Put("/my/products/{productId}/categories", h.UpdateProductCategories)
 
 		// Store hours & settings
 		p.Put("/my/store-hours", h.UpdateStoreHours)
@@ -910,6 +918,20 @@ func (h *RestaurantHandler) RespondToReview(w http.ResponseWriter, r *http.Reque
 }
 
 // ── Categories ──────────────────────────────────────────────────────
+
+func (h *RestaurantHandler) GetCategoryTree(w http.ResponseWriter, r *http.Request) {
+	mid, err := h.getMerchantIDForUser(r)
+	if err != nil || mid == uuid.Nil {
+		response.Error(w, http.StatusForbidden, restoFixMsgMerchantNotFound)
+		return
+	}
+	tree, err := h.service.GetCategoryTree(r.Context(), mid)
+	if err != nil {
+		restoFixFail(w, "GetCategoryTree", err, http.StatusInternalServerError)
+		return
+	}
+	response.Success(w, http.StatusOK, "Category tree", tree)
+}
 
 func (h *RestaurantHandler) CreateMerchantCategory(w http.ResponseWriter, r *http.Request) {
 	mid, err := h.getMerchantIDForUser(r)

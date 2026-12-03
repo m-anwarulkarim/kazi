@@ -72,12 +72,18 @@ func (r *adminRepo) GetGlobalCategories(ctx context.Context) ([]GlobalCategoryIt
 	err := r.db.WithContext(ctx).Raw(`
 		SELECT
 			mc.id,
+			mc.parent_id,
 			mc.name,
 			COALESCE(mc.name_bn, '') AS name_bn,
 			mc.slug,
 			COALESCE(mc.icon_url, '') AS icon_url,
+			COALESCE(mc.cover_url, '') AS cover_url,
+			COALESCE(mc.description, '') AS description,
+			COALESCE(mc.description_bn, '') AS description_bn,
+			COALESCE(mc.color_hex, '') AS color_hex,
 			COALESCE(mc.sort_order, 0) AS sort_order,
 			COALESCE(mc.is_active, true) AS is_active,
+			COALESCE(mc.is_featured, false) AS is_featured,
 			COALESCE(cnt.store_count, 0) AS store_count
 		FROM merchant_categories mc
 		LEFT JOIN (
@@ -94,7 +100,59 @@ func (r *adminRepo) GetGlobalCategories(ctx context.Context) ([]GlobalCategoryIt
 	if items == nil {
 		items = []GlobalCategoryItem{}
 	}
-	return items, nil
+	// Attach suggested categories if table exists
+	type sugRow struct {
+		CuisineID      uuid.UUID `gorm:"column:cuisine_id"`
+		CategoryName   string    `gorm:"column:category_name"`
+		CategoryNameBn string    `gorm:"column:category_name_bn"`
+		SortOrder      int       `gorm:"column:sort_order"`
+	}
+	var sugs []sugRow
+	if err := r.db.WithContext(ctx).Raw(`
+		SELECT cuisine_id, category_name, COALESCE(category_name_bn, '') AS category_name_bn, sort_order
+		FROM cuisine_category_suggestions
+		ORDER BY sort_order ASC, category_name ASC
+	`).Scan(&sugs).Error; err == nil && len(sugs) > 0 {
+		sugMap := make(map[uuid.UUID][]CuisineSuggestionInput)
+		for _, s := range sugs {
+			sugMap[s.CuisineID] = append(sugMap[s.CuisineID], CuisineSuggestionInput{
+				CategoryName:   s.CategoryName,
+				CategoryNameBn: s.CategoryNameBn,
+				SortOrder:      s.SortOrder,
+			})
+		}
+		for i := range items {
+			if list, ok := sugMap[items[i].ID]; ok {
+				items[i].SuggestedCategories = list
+			}
+		}
+	}
+	return buildGlobalCategoryTree(items), nil
+}
+
+func buildGlobalCategoryTree(flat []GlobalCategoryItem) []GlobalCategoryItem {
+	byID := make(map[uuid.UUID]*GlobalCategoryItem, len(flat))
+	for i := range flat {
+		flat[i].Children = nil
+		byID[flat[i].ID] = &flat[i]
+	}
+	var roots []uuid.UUID
+	for i := range flat {
+		if flat[i].ParentID == nil || *flat[i].ParentID == uuid.Nil {
+			roots = append(roots, flat[i].ID)
+		} else if parent, ok := byID[*flat[i].ParentID]; ok {
+			parent.Children = append(parent.Children, flat[i])
+		} else {
+			roots = append(roots, flat[i].ID)
+		}
+	}
+	result := make([]GlobalCategoryItem, 0, len(roots))
+	for _, id := range roots {
+		if node, ok := byID[id]; ok {
+			result = append(result, *node)
+		}
+	}
+	return result
 }
 
 func (r *adminRepo) GetGlobalCategoryByID(ctx context.Context, id uuid.UUID) (*GlobalCategoryItem, error) {
@@ -102,12 +160,18 @@ func (r *adminRepo) GetGlobalCategoryByID(ctx context.Context, id uuid.UUID) (*G
 	res := r.db.WithContext(ctx).Raw(`
 		SELECT
 			mc.id,
+			mc.parent_id,
 			mc.name,
 			COALESCE(mc.name_bn, '') AS name_bn,
 			mc.slug,
 			COALESCE(mc.icon_url, '') AS icon_url,
+			COALESCE(mc.cover_url, '') AS cover_url,
+			COALESCE(mc.description, '') AS description,
+			COALESCE(mc.description_bn, '') AS description_bn,
+			COALESCE(mc.color_hex, '') AS color_hex,
 			COALESCE(mc.sort_order, 0) AS sort_order,
 			COALESCE(mc.is_active, true) AS is_active,
+			COALESCE(mc.is_featured, false) AS is_featured,
 			COALESCE(cnt.store_count, 0) AS store_count
 		FROM merchant_categories mc
 		LEFT JOIN (
@@ -124,7 +188,37 @@ func (r *adminRepo) GetGlobalCategoryByID(ctx context.Context, id uuid.UUID) (*G
 	if res.RowsAffected == 0 || item.ID == uuid.Nil {
 		return nil, gorm.ErrRecordNotFound
 	}
+	var sugs []CuisineSuggestionInput
+	if err := r.db.WithContext(ctx).Raw(`
+		SELECT category_name, COALESCE(category_name_bn, '') AS category_name_bn, sort_order
+		FROM cuisine_category_suggestions
+		WHERE cuisine_id = ?
+		ORDER BY sort_order ASC, category_name ASC
+	`, id).Scan(&sugs).Error; err == nil && len(sugs) > 0 {
+		item.SuggestedCategories = sugs
+	}
 	return &item, nil
+}
+
+func (r *adminRepo) saveCuisineSuggestions(ctx context.Context, cuisineID uuid.UUID, sugs []CuisineSuggestionInput) {
+	_ = r.db.WithContext(ctx).Exec("DELETE FROM cuisine_category_suggestions WHERE cuisine_id = ?", cuisineID).Error
+	for idx, s := range sugs {
+		name := strings.TrimSpace(s.CategoryName)
+		if name == "" {
+			continue
+		}
+		order := s.SortOrder
+		if order == 0 {
+			order = idx + 1
+		}
+		_ = r.db.WithContext(ctx).Exec(`
+			INSERT INTO cuisine_category_suggestions (cuisine_id, category_name, category_name_bn, sort_order)
+			VALUES (?, ?, ?, ?)
+			ON CONFLICT (cuisine_id, category_name) DO UPDATE SET
+				category_name_bn = EXCLUDED.category_name_bn,
+				sort_order = EXCLUDED.sort_order
+		`, cuisineID, name, nullIfEmptyString(s.CategoryNameBn), order).Error
+	}
 }
 
 func (r *adminRepo) CreateGlobalCategory(ctx context.Context, req *GlobalCategoryFormInput) (*GlobalCategoryItem, error) {
@@ -134,16 +228,25 @@ func (r *adminRepo) CreateGlobalCategory(ctx context.Context, req *GlobalCategor
 	}
 	slug := r.ensureUniqueSlug(ctx, "merchant_categories", slugBase, nil)
 	cat := &models.MerchantCategory{
-		ID:        uuid.New(),
-		Name:      strings.TrimSpace(req.Name),
-		NameBn:    nullIfEmptyString(req.NameBn),
-		Slug:      slug,
-		IconURL:   nullIfEmptyString(req.IconURL),
-		SortOrder: req.SortOrder,
-		IsActive:  req.IsActive,
+		ID:            uuid.New(),
+		Name:          strings.TrimSpace(req.Name),
+		NameBn:        nullIfEmptyString(req.NameBn),
+		Slug:          slug,
+		ParentID:      req.ParentID,
+		IconURL:       nullIfEmptyString(req.IconURL),
+		CoverURL:      nullIfEmptyString(req.CoverURL),
+		Description:   nullIfEmptyString(req.Description),
+		DescriptionBn: nullIfEmptyString(req.DescriptionBn),
+		ColorHex:      nullIfEmptyString(req.ColorHex),
+		SortOrder:     req.SortOrder,
+		IsActive:      req.IsActive,
+		IsFeatured:    req.IsFeatured,
 	}
 	if err := r.db.WithContext(ctx).Create(cat).Error; err != nil {
 		return nil, err
+	}
+	if len(req.SuggestedCategories) > 0 {
+		r.saveCuisineSuggestions(ctx, cat.ID, req.SuggestedCategories)
 	}
 	return r.GetGlobalCategoryByID(ctx, cat.ID)
 }
@@ -158,17 +261,49 @@ func (r *adminRepo) UpdateGlobalCategory(ctx context.Context, id uuid.UUID, req 
 		slug = r.ensureUniqueSlug(ctx, "merchant_categories", req.Slug, &id)
 	}
 	updates := map[string]interface{}{
-		"name":       strings.TrimSpace(req.Name),
-		"name_bn":    nullIfEmptyString(req.NameBn),
-		"slug":       slug,
-		"icon_url":   nullIfEmptyString(req.IconURL),
-		"sort_order": req.SortOrder,
-		"is_active":  req.IsActive,
+		"name":           strings.TrimSpace(req.Name),
+		"name_bn":        nullIfEmptyString(req.NameBn),
+		"slug":           slug,
+		"parent_id":      req.ParentID,
+		"icon_url":       nullIfEmptyString(req.IconURL),
+		"cover_url":      nullIfEmptyString(req.CoverURL),
+		"description":    nullIfEmptyString(req.Description),
+		"description_bn": nullIfEmptyString(req.DescriptionBn),
+		"color_hex":      nullIfEmptyString(req.ColorHex),
+		"sort_order":     req.SortOrder,
+		"is_active":      req.IsActive,
+		"is_featured":    req.IsFeatured,
 	}
 	if err := r.db.WithContext(ctx).Model(&models.MerchantCategory{}).Where("id = ?", id).Updates(updates).Error; err != nil {
 		return nil, err
 	}
+	if req.SuggestedCategories != nil {
+		r.saveCuisineSuggestions(ctx, id, req.SuggestedCategories)
+	}
 	return r.GetGlobalCategoryByID(ctx, id)
+}
+
+func (r *adminRepo) ToggleGlobalCategoryFeatured(ctx context.Context, id uuid.UUID) (*GlobalCategoryItem, error) {
+	res := r.db.WithContext(ctx).
+		Exec("UPDATE merchant_categories SET is_featured = NOT COALESCE(is_featured, false) WHERE id = ?", id)
+	if res.Error != nil {
+		return nil, res.Error
+	}
+	if res.RowsAffected == 0 {
+		return nil, gorm.ErrRecordNotFound
+	}
+	return r.GetGlobalCategoryByID(ctx, id)
+}
+
+func (r *adminRepo) ReorderGlobalCategories(ctx context.Context, items []AdminCuisineReorderItem) error {
+	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		for _, it := range items {
+			if err := tx.Exec("UPDATE merchant_categories SET sort_order = ? WHERE id = ?", it.SortOrder, it.ID).Error; err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 }
 
 func (r *adminRepo) ToggleGlobalCategoryStatus(ctx context.Context, id uuid.UUID) (*GlobalCategoryItem, error) {
@@ -650,6 +785,14 @@ func (s *adminService) UpdateGlobalCategory(ctx context.Context, id uuid.UUID, r
 		"bg-blue-50 text-blue-700 border-blue-200",
 	)
 	return item, nil
+}
+
+func (s *adminService) ToggleGlobalCategoryFeatured(ctx context.Context, id uuid.UUID) (*GlobalCategoryItem, error) {
+	return s.repo.ToggleGlobalCategoryFeatured(ctx, id)
+}
+
+func (s *adminService) ReorderGlobalCategories(ctx context.Context, items []AdminCuisineReorderItem) error {
+	return s.repo.ReorderGlobalCategories(ctx, items)
 }
 
 func (s *adminService) ToggleGlobalCategoryStatus(ctx context.Context, id uuid.UUID) (*GlobalCategoryItem, error) {

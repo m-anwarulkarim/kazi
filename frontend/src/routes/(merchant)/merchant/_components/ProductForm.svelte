@@ -1,11 +1,11 @@
 <script lang="ts">
-	import { untrack } from 'svelte';
+	import { untrack, onMount } from 'svelte';
 	import { api } from '$lib/api';
 	import { i18n } from '$lib/i18n/index.svelte.js';
 	import { country } from '$lib/stores/country.svelte';
 	import { toast } from 'svelte-sonner';
 	import { Button } from '$lib/components/ui/button/index.js';
-	import { Upload, RefreshCw, Globe, Plus, Trash2, Layers } from 'lucide-svelte';
+	import { Upload, RefreshCw, Globe, Plus, Trash2, Layers, UtensilsCrossed, FolderTree, Star, Check, ArrowRight, ArrowLeft, Search, Sparkles } from 'lucide-svelte';
 	import {
 		buildProductPayload,
 		type MenuCategory,
@@ -14,16 +14,121 @@
 		type ProductAddonState
 	} from '../_lib/menu';
 
+	interface CuisineTag {
+		id: string;
+		name: string;
+		name_bn?: string;
+		icon_url?: string;
+		color_hex?: string;
+	}
+
+	export interface ProductTagSelection {
+		cuisineIds: string[];
+		categoryIds: string[];
+		primaryCategoryId: string;
+	}
+
 	interface Props {
 		categories: MenuCategory[];
 		initial: ProductFormState;
+		initialCuisineIds?: string[];
+		initialCategoryIds?: string[];
 		submitLabel: string;
 		saving?: boolean;
-		onsubmit: (payload: Record<string, unknown>) => void;
+		onsubmit: (payload: Record<string, unknown>, tags: ProductTagSelection) => void;
 		oncancel: () => void;
 	}
 
-	let { categories, initial, submitLabel, saving = false, onsubmit, oncancel }: Props = $props();
+	let {
+		categories,
+		initial,
+		initialCuisineIds = [],
+		initialCategoryIds = [],
+		submitLabel,
+		saving = false,
+		onsubmit,
+		oncancel
+	}: Props = $props();
+
+	let currentStep = $state<1 | 2 | 3>(untrack(() => (initial.name ? 3 : 1)));
+	let availableCuisines = $state<CuisineTag[]>([]);
+	let cuisinesLoading = $state(true);
+	let selectedCuisineIds = $state<string[]>(untrack(() => [...initialCuisineIds]));
+	let selectedCategoryIds = $state<string[]>(
+		untrack(() =>
+			initialCategoryIds.length > 0
+				? [...initialCategoryIds]
+				: initial.category_id
+				? [initial.category_id]
+				: []
+		)
+	);
+	let primaryCategoryId = $state<string>(
+		untrack(() => initial.category_id || initialCategoryIds[0] || '')
+	);
+	let catSearch = $state('');
+
+	onMount(async () => {
+		try {
+			const [myRes, allRes] = await Promise.all([
+				api.get<{ cuisines: CuisineTag[]; cuisine_ids: string[] }>('/restaurants/my/cuisines'),
+				api.get<CuisineTag[]>('/restaurants/cuisines')
+			]);
+			const myList = Array.isArray(myRes.data?.cuisines) ? myRes.data.cuisines : [];
+			const allList = Array.isArray(allRes.data) ? allRes.data : [];
+			availableCuisines = myList.length > 0 ? myList : allList;
+			if (selectedCuisineIds.length === 0 && myList.length === 1 && !initial.name) {
+				selectedCuisineIds = [myList[0].id];
+			}
+		} catch {
+			/* ignore */
+		} finally {
+			cuisinesLoading = false;
+		}
+	});
+
+	function toggleDishCuisine(id: string) {
+		if (selectedCuisineIds.includes(id)) {
+			selectedCuisineIds = selectedCuisineIds.filter((x) => x !== id);
+		} else {
+			if (selectedCuisineIds.length >= 5) {
+				toast.error(i18n.isBangla ? 'একটি ডিশে সর্বোচ্চ ৫টি কুইজিন দেওয়া যাবে' : 'Maximum 5 cuisines per dish');
+				return;
+			}
+			selectedCuisineIds = [...selectedCuisineIds, id];
+		}
+	}
+
+	function toggleDishCategory(id: string) {
+		if (selectedCategoryIds.includes(id)) {
+			selectedCategoryIds = selectedCategoryIds.filter((x) => x !== id);
+			if (primaryCategoryId === id) {
+				primaryCategoryId = selectedCategoryIds[0] || '';
+			}
+		} else {
+			selectedCategoryIds = [...selectedCategoryIds, id];
+			if (!primaryCategoryId) {
+				primaryCategoryId = id;
+			}
+		}
+		form.category_id = primaryCategoryId || selectedCategoryIds[0] || '';
+	}
+
+	function setPrimaryCategory(id: string) {
+		if (!selectedCategoryIds.includes(id)) {
+			selectedCategoryIds = [...selectedCategoryIds, id];
+		}
+		primaryCategoryId = id;
+		form.category_id = id;
+	}
+
+	const filteredCategories = $derived.by(() => {
+		const q = catSearch.trim().toLowerCase();
+		if (!q) return categories;
+		return categories.filter(
+			(c) => c.name.toLowerCase().includes(q) || (c.name_bn || '').toLowerCase().includes(q)
+		);
+	});
 
 	let form = $state<ProductFormState>(
 		untrack(() => ({
@@ -168,15 +273,180 @@
 
 	function submit(e: Event) {
 		e.preventDefault();
+		if (primaryCategoryId) {
+			form.category_id = primaryCategoryId;
+		} else if (selectedCategoryIds.length > 0) {
+			form.category_id = selectedCategoryIds[0];
+		}
 		const result = buildProductPayload(form);
 		if (!result.ok) {
+			currentStep = 3;
 			toast.error(result.error);
 			return;
 		}
-		onsubmit(result.payload);
+		onsubmit(result.payload, {
+			cuisineIds: selectedCuisineIds,
+			categoryIds: selectedCategoryIds.length > 0 ? selectedCategoryIds : (form.category_id ? [form.category_id] : []),
+			primaryCategoryId: primaryCategoryId || selectedCategoryIds[0] || form.category_id || ''
+		});
 	}
 </script>
 
+<!-- 3-Step Wizard Progress Header -->
+<div class="mb-6 bg-white rounded-2xl border border-slate-200/80 p-3 sm:p-4 shadow-xs">
+	<div class="grid grid-cols-3 gap-2">
+		{#each [
+			{ step: 1, title: i18n.isBangla ? '১. কুইজিন' : '1. Cuisine', icon: UtensilsCrossed },
+			{ step: 2, title: i18n.isBangla ? '২. ক্যাটাগরি' : '2. Category', icon: FolderTree },
+			{ step: 3, title: i18n.isBangla ? '৩. ডিশের তথ্য' : '3. Dish Details', icon: Layers }
+		] as item}
+			{@const StepIcon = item.icon}
+			{@const active = currentStep === item.step}
+			{@const done = currentStep > item.step}
+			<button
+				type="button"
+				onclick={() => (currentStep = item.step as 1 | 2 | 3)}
+				class="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs font-bold transition-all cursor-pointer border {active
+					? 'bg-[#5B4DFF] text-white border-[#5B4DFF] shadow-sm shadow-[#5B4DFF]/25'
+					: done
+					? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+					: 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'}"
+			>
+				<StepIcon class="w-3.5 h-3.5 shrink-0" />
+				<span class="truncate">{item.title}</span>
+			</button>
+		{/each}
+	</div>
+</div>
+
+{#if currentStep === 1}
+	<div class="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 space-y-5 shadow-xs">
+		<div>
+			<h2 class="text-base font-black text-slate-900">
+				{i18n.isBangla ? 'ধাপ ১: কোন কুইজিনে এই ডিশটি পড়ে?' : 'Step 1: Which cuisine(s) does this dish belong to?'}
+			</h2>
+			<p class="text-xs text-slate-500 mt-0.5">
+				{i18n.isBangla ? 'একাধিক কুইজিন সিলেক্ট করতে পারবেন (সর্বোচ্চ ৫টি)' : 'Select one or multiple cuisines (up to 5)'}
+			</p>
+		</div>
+
+		{#if cuisinesLoading}
+			<div class="py-10 text-center text-xs text-slate-400">{i18n.isBangla ? 'কুইজিন লোড হচ্ছে...' : 'Loading cuisines...'}</div>
+		{:else}
+			<div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+				{#each availableCuisines as c (c.id)}
+					{@const active = selectedCuisineIds.includes(c.id)}
+					<button
+						type="button"
+						onclick={() => toggleDishCuisine(c.id)}
+						class="relative flex flex-col items-center justify-center gap-2 p-4 rounded-2xl border-2 text-center transition-all cursor-pointer {active
+							? 'border-[#5B4DFF] bg-indigo-50/70 text-[#5B4DFF] scale-[1.02] shadow-sm'
+							: 'border-slate-200 bg-slate-50/50 text-slate-700 hover:border-slate-300'}"
+					>
+						{#if active}
+							<span class="absolute top-2 right-2 w-5 h-5 rounded-full bg-[#5B4DFF] text-white flex items-center justify-center">
+								<Check class="w-3 h-3" />
+							</span>
+						{/if}
+						<div class="w-11 h-11 rounded-xl flex items-center justify-center overflow-hidden" style="background-color: {c.color_hex ? c.color_hex + '1F' : '#5B4DFF1A'}">
+							{#if c.icon_url}
+								<img src={c.icon_url} alt={c.name} class="w-full h-full object-cover" />
+							{:else}
+								<Sparkles class="w-5 h-5" style="color: {c.color_hex || '#5B4DFF'}" />
+							{/if}
+						</div>
+						<span class="text-xs font-bold">{i18n.isBangla && c.name_bn ? c.name_bn : c.name}</span>
+					</button>
+				{/each}
+			</div>
+		{/if}
+
+		<div class="flex items-center justify-between pt-4 border-t border-slate-100">
+			<Button type="button" variant="outline" size="sm" onclick={oncancel}>{i18n.isBangla ? 'বাতিল' : 'Cancel'}</Button>
+			<Button type="button" size="sm" onclick={() => (currentStep = 2)} class="bg-[#5B4DFF] hover:bg-[#4838F5] text-white font-bold">
+				{i18n.isBangla ? 'পরবর্তী ধাপ' : 'Next Step'}
+				<ArrowRight class="w-4 h-4 ml-1.5" />
+			</Button>
+		</div>
+	</div>
+{:else if currentStep === 2}
+	<div class="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 space-y-5 shadow-xs">
+		<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+			<div>
+				<h2 class="text-base font-black text-slate-900">
+					{i18n.isBangla ? 'ধাপ ২: কোন ক্যাটাগরিতে এই ডিশ দেখাবে?' : 'Step 2: Select Categories (Multi-Select)'}
+				</h2>
+				<p class="text-xs text-slate-500 mt-0.5">
+					{i18n.isBangla ? 'একাধিক ক্যাটাগরি সিলেক্ট করতে পারবেন এবং ⭐ দিয়ে প্রধান ক্যাটাগরি ঠিক করুন' : 'Select one or more categories and mark ⭐ as primary'}
+				</p>
+			</div>
+			<a href="/merchant/menu/categories/new" class="text-xs font-bold text-[#5B4DFF] hover:underline">
+				+ {i18n.isBangla ? 'নতুন ক্যাটাগরি' : 'New Category'}
+			</a>
+		</div>
+
+		<div class="relative">
+			<Search class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+			<input
+				type="text"
+				bind:value={catSearch}
+				placeholder={i18n.isBangla ? 'ক্যাটাগরি খুঁজুন...' : 'Search categories...'}
+				class="w-full h-10 pl-9 pr-3 rounded-xl border border-slate-200 text-xs focus:border-[#5B4DFF] focus:outline-none"
+			/>
+		</div>
+
+		<div class="space-y-2 max-h-80 overflow-y-auto pr-1">
+			{#if filteredCategories.length === 0}
+				<p class="py-8 text-center text-xs text-slate-400">
+					{i18n.isBangla ? 'কোনো ক্যাটাগরি পাওয়া যায়নি' : 'No categories found'}
+				</p>
+			{:else}
+				{#each filteredCategories as c (c.id)}
+					{@const checked = selectedCategoryIds.includes(c.id)}
+					{@const isPrimary = primaryCategoryId === c.id}
+					<div class="flex items-center justify-between gap-3 p-3 rounded-xl border transition-colors {checked ? 'border-[#5B4DFF]/50 bg-indigo-50/40' : 'border-slate-200 hover:bg-slate-50'}">
+						<label class="flex items-center gap-3 flex-1 cursor-pointer">
+							<input
+								type="checkbox"
+								checked={checked}
+								onchange={() => toggleDishCategory(c.id)}
+								class="w-4 h-4 rounded accent-[#5B4DFF]"
+							/>
+							<div>
+								<p class="text-xs font-bold text-slate-900">{i18n.isBangla && c.name_bn ? c.name_bn : c.name}</p>
+								{#if c.name_bn && c.name !== c.name_bn}
+									<p class="text-[11px] text-slate-400">{i18n.isBangla ? c.name : c.name_bn}</p>
+								{/if}
+							</div>
+						</label>
+						{#if checked}
+							<button
+								type="button"
+								onclick={() => setPrimaryCategory(c.id)}
+								class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold cursor-pointer transition-colors {isPrimary
+									? 'bg-amber-100 text-amber-800 border border-amber-300'
+									: 'bg-white text-slate-500 border border-slate-200 hover:border-amber-300'}"
+							>
+								<Star class="w-3 h-3 {isPrimary ? 'fill-amber-500 text-amber-500' : ''}" />
+								<span>{isPrimary ? (i18n.isBangla ? 'প্রধান' : 'Primary') : (i18n.isBangla ? 'প্রধান করুন' : 'Set Primary')}</span>
+							</button>
+						{/if}
+					</div>
+				{/each}
+			{/if}
+		</div>
+
+		<div class="flex items-center justify-between pt-4 border-t border-slate-100">
+			<Button type="button" variant="outline" size="sm" onclick={() => (currentStep = 1)}>
+				<ArrowLeft class="w-4 h-4 mr-1.5" /> {i18n.isBangla ? 'আগের ধাপ' : 'Back'}
+			</Button>
+			<Button type="button" size="sm" onclick={() => (currentStep = 3)} class="bg-[#5B4DFF] hover:bg-[#4838F5] text-white font-bold">
+				{i18n.isBangla ? 'পরবর্তী ধাপ' : 'Next Step'}
+				<ArrowRight class="w-4 h-4 ml-1.5" />
+			</Button>
+		</div>
+	</div>
+{:else}
 <form onsubmit={submit} class="grid grid-cols-1 lg:grid-cols-3 gap-6">
 	<!-- Main details -->
 	<div class="lg:col-span-2 space-y-6">
@@ -528,6 +798,9 @@
 			{i18n.isBangla ? 'ফর্ম ক্লিয়ার করুন' : 'Clear Form'}
 		</Button>
 		<div class="flex gap-2">
+			<Button type="button" variant="outline" size="sm" onclick={() => (currentStep = 2)} class="rounded-xl text-xs cursor-pointer">
+				<ArrowLeft class="w-3.5 h-3.5 mr-1" /> {i18n.isBangla ? 'আগের ধাপ' : 'Back'}
+			</Button>
 			<Button type="button" variant="outline" size="sm" onclick={oncancel} class="rounded-xl text-xs cursor-pointer">
 				{i18n.isBangla ? 'বাতিল' : 'Cancel'}
 			</Button>
@@ -542,3 +815,4 @@
 		</div>
 	</div>
 </form>
+{/if}

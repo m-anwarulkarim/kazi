@@ -1271,3 +1271,144 @@ func (r *restaurantRepository) DeleteCategory(ctx context.Context, merchantID, c
 		return tx.Delete(&models.ProductCategory{}, "id = ? AND merchant_id = ?", catID, merchantID).Error
 	})
 }
+
+func (r *restaurantRepository) DeleteCategoryTree(ctx context.Context, merchantID, catID uuid.UUID) error {
+	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var cat models.ProductCategory
+		if err := tx.Where("id = ? AND merchant_id = ?", catID, merchantID).First(&cat).Error; err != nil {
+			return err
+		}
+		if err := tx.Exec(
+			`UPDATE product_categories SET parent_id = ? WHERE parent_id = ? AND merchant_id = ?`,
+			cat.ParentID, catID, merchantID,
+		).Error; err != nil {
+			return err
+		}
+		if err := tx.Exec(
+			`UPDATE products SET category_id = NULL, updated_at = now() WHERE category_id = ? AND merchant_id = ?`,
+			catID, merchantID,
+		).Error; err != nil {
+			return err
+		}
+		return tx.Delete(&models.ProductCategory{}, "id = ? AND merchant_id = ?", catID, merchantID).Error
+	})
+}
+
+func (r *restaurantRepository) ValidateCategoryOwnership(ctx context.Context, merchantID, catID uuid.UUID) error {
+	var count int64
+	if err := r.db.WithContext(ctx).Model(&models.ProductCategory{}).
+		Where("id = ? AND merchant_id = ?", catID, merchantID).
+		Count(&count).Error; err != nil {
+		return err
+	}
+	if count == 0 {
+		return gorm.ErrRecordNotFound
+	}
+	return nil
+}
+
+func (r *restaurantRepository) CheckCircularRef(ctx context.Context, catID, newParentID uuid.UUID) error {
+	if catID == newParentID {
+		return fmt.Errorf("category cannot be its own parent")
+	}
+	visited := map[uuid.UUID]bool{catID: true}
+	current := newParentID
+	for i := 0; i < 20; i++ {
+		if visited[current] {
+			return fmt.Errorf("circular reference detected")
+		}
+		visited[current] = true
+		var cat models.ProductCategory
+		if err := r.db.WithContext(ctx).Select("parent_id").Where("id = ?", current).First(&cat).Error; err != nil {
+			return nil
+		}
+		if cat.ParentID == nil {
+			return nil
+		}
+		current = *cat.ParentID
+	}
+	return fmt.Errorf("category tree too deep (max 20 levels)")
+}
+
+func categorySlugify(raw string) string {
+	s := strings.ToLower(strings.TrimSpace(raw))
+	s = strings.ReplaceAll(s, "&", " and ")
+	var b strings.Builder
+	prevDash := false
+	for _, ch := range s {
+		if (ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9') {
+			b.WriteRune(ch)
+			prevDash = false
+		} else if !prevDash && b.Len() > 0 {
+			b.WriteByte('-')
+			prevDash = true
+		}
+	}
+	out := strings.Trim(b.String(), "-")
+	if out == "" {
+		out = "category"
+	}
+	if len(out) > 85 {
+		out = strings.TrimRight(out[:85], "-")
+	}
+	return out
+}
+
+func (r *restaurantRepository) EnsureUniqueCategorySlug(ctx context.Context, merchantID uuid.UUID, base string, excludeID *uuid.UUID) string {
+	slug := categorySlugify(base)
+	candidate := slug
+	for attempt := 0; attempt < 10; attempt++ {
+		var cnt int64
+		q := r.db.WithContext(ctx).Model(&models.ProductCategory{}).
+			Where("merchant_id = ? AND slug = ?", merchantID, candidate)
+		if excludeID != nil && *excludeID != uuid.Nil {
+			q = q.Where("id != ?", *excludeID)
+		}
+		_ = q.Count(&cnt).Error
+		if cnt == 0 {
+			return candidate
+		}
+		if attempt < 5 {
+			candidate = fmt.Sprintf("%s-%d", slug, attempt+2)
+		} else {
+			candidate = fmt.Sprintf("%s-%s", slug, uuid.New().String()[:6])
+		}
+	}
+	return fmt.Sprintf("%s-%s", slug, uuid.New().String()[:8])
+}
+
+func (r *restaurantRepository) GetCategoryTree(ctx context.Context, merchantID uuid.UUID) ([]models.ProductCategory, error) {
+	var all []models.ProductCategory
+	if err := r.db.WithContext(ctx).
+		Where("merchant_id = ?", merchantID).
+		Order("sort_order ASC, name ASC").
+		Find(&all).Error; err != nil {
+		return nil, err
+	}
+	return buildCategoryTree(all), nil
+}
+
+func buildCategoryTree(flat []models.ProductCategory) []models.ProductCategory {
+	byID := make(map[uuid.UUID]*models.ProductCategory, len(flat))
+	for i := range flat {
+		flat[i].Children = nil
+		byID[flat[i].ID] = &flat[i]
+	}
+	var roots []models.ProductCategory
+	for i := range flat {
+		if flat[i].ParentID == nil || *flat[i].ParentID == uuid.Nil {
+			roots = append(roots, flat[i])
+		} else if parent, ok := byID[*flat[i].ParentID]; ok {
+			parent.Children = append(parent.Children, flat[i])
+		} else {
+			roots = append(roots, flat[i])
+		}
+	}
+	result := make([]models.ProductCategory, 0, len(roots))
+	for _, root := range roots {
+		if node, ok := byID[root.ID]; ok {
+			result = append(result, *node)
+		}
+	}
+	return result
+}
