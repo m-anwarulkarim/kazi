@@ -151,6 +151,7 @@
   // Active selected addon states per item
   let selectedAddons = $state<Record<string, CartAddon[]>>({});
   let itemQuantities = $state<Record<string, number>>({});
+  let specialNotes = $state<Record<string, string>>({});
 
   let restId = $derived(page.params.id ?? "");
 
@@ -315,7 +316,7 @@
   function changeQty(itemId: string, delta: number) {
     const curr = itemQuantities[itemId] || 1;
     const next = Math.max(1, curr + delta);
-    itemQuantities[itemId] = next;
+    itemQuantities = { ...itemQuantities, [itemId]: next };
   }
 
   const isPharmacy = $derived(restaurant?.business_type === "pharmacy");
@@ -348,12 +349,48 @@
     const exists = current.some((a) => a.id === addon.id);
     const next = exists
       ? current.filter((a) => a.id !== addon.id)
-      : [...current, { id: addon.id, name: addon.name, price: priceTaka(addon.price || 0) }];
+      : [...current, { id: addon.id, name: addon.name, price: priceTaka(addon.price || 0), quantity: 1 }];
     selectedAddons = { ...selectedAddons, [itemId]: next };
   }
 
+  function changeAddonQty(itemId: string, addon: ProductAddonItem, delta: number) {
+    const current = selectedAddons[itemId] || [];
+    const existing = current.find((a) => a.id === addon.id);
+    if (!existing) {
+      if (delta > 0) {
+        selectedAddons = {
+          ...selectedAddons,
+          [itemId]: [...current, { id: addon.id, name: addon.name, price: priceTaka(addon.price || 0), quantity: 1 }]
+        };
+      }
+      return;
+    }
+    const nextQty = (existing.quantity ?? 1) + delta;
+    if (nextQty <= 0) {
+      selectedAddons = {
+        ...selectedAddons,
+        [itemId]: current.filter((a) => a.id !== addon.id)
+      };
+      return;
+    }
+    const maxAllowed = 10;
+    const clamped = Math.min(maxAllowed, nextQty);
+    selectedAddons = {
+      ...selectedAddons,
+      [itemId]: current.map((a) => (a.id === addon.id ? { ...a, quantity: clamped } : a))
+    };
+  }
+
+  function getAddonQty(itemId: string, addonId: string): number {
+    const found = (selectedAddons[itemId] || []).find((a) => a.id === addonId);
+    return found ? (found.quantity ?? 1) : 0;
+  }
+
   function addonsExtraPrice(itemId: string): number {
-    return (selectedAddons[itemId] || []).reduce((sum, a) => sum + (Number(a.price) || 0), 0);
+    return (selectedAddons[itemId] || []).reduce(
+      (sum, a) => sum + (Number(a.price) || 0) * (a.quantity ?? 1),
+      0
+    );
   }
 
   async function handleAddToCart(item: MenuItem) {
@@ -367,6 +404,13 @@
     const addons = selectedAddons[item.id] || [];
 
     const activeMerchantId = restaurant?.id || restId;
+    const extraPaisa = Math.round(addonsExtraPrice(item.id) * 100);
+    const noteText = (specialNotes[item.id] || '').trim();
+    const addonSummary = addons
+      .map((a) => ((a.quantity ?? 1) > 1 ? `${a.name} ×${a.quantity}` : a.name))
+      .join(', ');
+    const combinedInstructions = [addonSummary, noteText].filter(Boolean).join(' | ');
+
     if (groupOrder.isActiveForMerchant(activeMerchantId) && groupOrder.savedSession?.memberId) {
       try {
         await groupOrder.addItem(groupOrder.savedSession.memberId, {
@@ -375,7 +419,8 @@
           productNameBn: item.name_bn,
           productImageUrl: item.image_urls?.[0],
           quantity: qty,
-          unitPrice: pricePaisa,
+          unitPrice: pricePaisa + extraPaisa,
+          ...(combinedInstructions ? { specialInstructions: combinedInstructions } : {}),
         });
         toast.success(
           i18n.isBangla
@@ -388,8 +433,9 @@
             },
           }
         );
-        itemQuantities[item.id] = 1;
-        selectedAddons[item.id] = [];
+        itemQuantities = { ...itemQuantities, [item.id]: 1 };
+        selectedAddons = { ...selectedAddons, [item.id]: [] };
+        specialNotes = { ...specialNotes, [item.id]: '' };
       } catch (e: unknown) {
         toast.error(e instanceof Error ? e.message : "Failed to add to group order");
       }
@@ -398,7 +444,7 @@
 
     const ok = cart.addItem(
       activeMerchantId,
-      restaurant?.business_name || "রেস্তোরাঁ",
+      restaurant?.business_name || "Restaurant",
       { id: item.id, name: item.name, price, image: item.image_urls?.[0] },
       qty,
       addons,
@@ -406,8 +452,9 @@
 
     if (ok) {
       toast.success(t("added_to_cart_toast", { name: item.name }));
-      itemQuantities[item.id] = 1;
-      selectedAddons[item.id] = [];
+      itemQuantities = { ...itemQuantities, [item.id]: 1 };
+      selectedAddons = { ...selectedAddons, [item.id]: [] };
+      specialNotes = { ...specialNotes, [item.id]: '' };
     }
   }
 
@@ -1170,7 +1217,7 @@
                         <span
                           >{item.is_available === false
                             ? t("out_of_stock")
-                            : t("add_to_cart")}</span
+                            : `${t("add_to_cart")} • ${formatPrice((finalPrice + addonsExtraPrice(item.id)) * qty)}`}</span
                         >
                       </Button>
                     </div>
@@ -1320,37 +1367,87 @@
 
               {#if (modalItem.addons?.length ?? 0) > 0}
                 <div class="space-y-2 pt-2 border-t border-slate-200/80 dark:border-slate-700">
-                  <span class="text-xs font-bold text-slate-800 dark:text-slate-200 block">
-                    {i18n.isBangla ? 'এক্সট্রা অ্যাড-অন (ছবিসহ)' : 'Extra Add-ons'}
-                  </span>
-                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <div class="flex items-center justify-between">
+                    <span class="text-xs font-bold text-slate-800 dark:text-slate-200">
+                      {i18n.isBangla ? 'এক্সট্রা অ্যাড-অন' : 'Extra Add-ons'}
+                    </span>
+                    <span class="text-[10px] text-slate-400">
+                      {i18n.isBangla ? 'সংখ্যা বাড়াতে পারবেন' : 'Tap to add & adjust qty'}
+                    </span>
+                  </div>
+                  <div class="grid grid-cols-1 gap-2">
                     {#each modalItem.addons ?? [] as ad (ad.id)}
-                      {@const active = (selectedAddons[modalItem.id] || []).some((a) => a.id === ad.id)}
-                      <button
-                        type="button"
-                        onclick={() => toggleProductAddon(modalItem.id, ad)}
-                        class="flex items-center gap-2.5 p-2 rounded-xl border text-left cursor-pointer transition-all {active
+                      {@const adQty = getAddonQty(modalItem.id, ad.id)}
+                      {@const active = adQty > 0}
+                      <div
+                        class="flex items-center justify-between gap-2.5 p-2 rounded-xl border transition-all {active
                           ? 'bg-[#5B4DFF]/15 border-[#5B4DFF] ring-1 ring-[#5B4DFF] text-slate-900 dark:text-white'
-                          : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-slate-400'}"
+                          : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'}"
                       >
-                        {#if ad.image_url}
-                          <img src={ad.image_url} alt={ad.name} class="w-10 h-10 rounded-lg object-cover shrink-0 border border-black/10" />
-                        {:else}
-                          <div class="w-10 h-10 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center shrink-0 text-xs font-black text-slate-400">
-                            +
+                        <button
+                          type="button"
+                          onclick={() => toggleProductAddon(modalItem.id, ad)}
+                          class="flex items-center gap-2.5 flex-1 min-w-0 text-left cursor-pointer"
+                        >
+                          {#if ad.image_url}
+                            <img src={ad.image_url} alt={ad.name} class="w-10 h-10 rounded-lg object-cover shrink-0 border border-black/10" />
+                          {:else}
+                            <div class="w-10 h-10 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center shrink-0 text-xs font-black text-slate-400">
+                              +
+                            </div>
+                          {/if}
+                          <div class="flex-1 min-w-0">
+                            <div class="text-xs font-bold truncate">{i18n.isBangla ? (ad.name_bn || ad.name) : ad.name}</div>
+                            <div class="text-[11px] font-mono {active ? 'text-[#5B4DFF] dark:text-indigo-300 font-bold' : 'text-slate-400'}">
+                              +{formatPrice(priceTaka(ad.price))}
+                            </div>
                           </div>
-                        {/if}
-                        <div class="flex-1 min-w-0">
-                          <div class="text-xs font-bold truncate">{i18n.isBangla ? (ad.name_bn || ad.name) : ad.name}</div>
-                          <div class="text-[11px] font-mono {active ? 'text-[#5B4DFF] dark:text-indigo-300 font-bold' : 'text-slate-400'}">
-                            +{formatPrice(priceTaka(ad.price))}
-                          </div>
+                        </button>
+
+                        <div class="flex items-center gap-1 shrink-0 bg-slate-100 dark:bg-slate-800 p-1 rounded-lg">
+                          {#if active}
+                            <button
+                              type="button"
+                              onclick={() => changeAddonQty(modalItem.id, ad, -1)}
+                              class="w-6 h-6 rounded-md bg-white dark:bg-slate-900 flex items-center justify-center text-slate-700 dark:text-slate-200 cursor-pointer"
+                              aria-label="Decrease addon"
+                            >
+                              <Minus class="w-3 h-3" />
+                            </button>
+                            <span class="w-5 text-center text-xs font-black">{toBengaliNum(adQty)}</span>
+                          {/if}
+                          <button
+                            type="button"
+                            onclick={() => changeAddonQty(modalItem.id, ad, 1)}
+                            class="w-6 h-6 rounded-md bg-white dark:bg-slate-900 flex items-center justify-center text-slate-700 dark:text-slate-200 cursor-pointer"
+                            aria-label="Increase addon"
+                          >
+                            <Plus class="w-3 h-3" />
+                          </button>
                         </div>
-                      </button>
+                      </div>
                     {/each}
                   </div>
                 </div>
               {/if}
+
+              <!-- Optional Special Instructions -->
+              <div class="pt-2 border-t border-slate-200/80 dark:border-slate-700">
+                <label for="modal-special-note" class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5">
+                  {i18n.isBangla ? 'বিশেষ নির্দেশনা (ঐচ্ছিক)' : 'Special Instructions (Optional)'}
+                </label>
+                <input
+                  id="modal-special-note"
+                  type="text"
+                  maxlength="160"
+                  value={specialNotes[modalItem.id] || ''}
+                  oninput={(e) => {
+                    specialNotes = { ...specialNotes, [modalItem.id]: (e.target as HTMLInputElement).value };
+                  }}
+                  placeholder={i18n.isBangla ? 'যেমন: কম ঝাল, আলাদা সস...' : 'e.g. Less spicy, extra sauce on side...'}
+                  class="w-full h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#00EB79]/40"
+                />
+              </div>
             </div>
           {/if}
 

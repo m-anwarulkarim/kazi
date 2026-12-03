@@ -4,6 +4,7 @@ export interface CartAddon {
 	id: string;
 	name: string;
 	price: number;
+	quantity?: number;
 }
 
 export interface CartItem {
@@ -122,7 +123,7 @@ class CartStore {
 
 	get itemsTotal(): number {
 		return this.items.reduce((sum, item) => {
-			const addonTotal = item.addons.reduce((a, b) => a + b.price, 0);
+			const addonTotal = item.addons.reduce((a, b) => a + b.price * (b.quantity ?? 1), 0);
 			return sum + (item.price + addonTotal) * item.quantity;
 		}, 0);
 	}
@@ -160,7 +161,7 @@ class CartStore {
 		}
 
 		const addonKey = addons
-			.map((a) => a.id)
+			.map((a) => `${a.id}x${a.quantity ?? 1}`)
 			.sort()
 			.join('-');
 		const cartItemId = `${restId}::${item.id}_${addonKey}`;
