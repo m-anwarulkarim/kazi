@@ -50,7 +50,7 @@
           class="w-36 h-36 mx-auto bg-slate-50 dark:bg-white/[0.06] rounded-xl flex items-center justify-center border border-slate-200 dark:border-white/[0.08] p-2"
         >
           <img
-            src="https://api.qrserver.com/v1/create-qr-code/?size=140x140&data=http://localhost:5174/"
+            src="https://api.qrserver.com/v1/create-qr-code/?size=140x140&data=https://kaziai.tech/downloads/kazi-app.apk"
             alt="KAZI App QR"
             class="w-full h-full rounded"
           />
@@ -60,6 +60,15 @@
         >
           {t("scan_qr_desc")}
         </p>
+        <a
+          href="https://kaziai.tech/downloads/kazi-app.apk"
+          download="kazi-app.apk"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="inline-flex items-center justify-center w-full py-1.5 px-3 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-700 dark:text-emerald-400 text-[11px] font-bold transition-colors"
+        >
+          {t("download_app")}
+        </a>
       </div>
     {/if}
   </div>
