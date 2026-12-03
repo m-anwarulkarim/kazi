@@ -10,6 +10,7 @@
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
+	import SmartProductImage from '$lib/components/shared/SmartProductImage.svelte';
 	import { toast } from 'svelte-sonner';
 	import {
 		Zap,
@@ -642,22 +643,17 @@
 						<Card class="rounded-2xl border-slate-200/80 dark:border-white/10 hover:border-[#00EB79]/50 hover:shadow-md transition-all overflow-hidden flex flex-col justify-between group {prod.isAvailable ? '' : 'opacity-65'}">
 							<a
 								href="/restaurants/{prod.storeSlug}?product={prod.id}"
-								class="block relative h-36 w-full overflow-hidden bg-gradient-to-br from-teal-500/15 via-emerald-500/10 to-teal-900/20 dark:from-teal-900/50 dark:via-emerald-950/60 dark:to-slate-900"
+								class="block relative h-36 w-full overflow-hidden"
 							>
-								{#if hasProdImg}
-									<img
-										src={prod.imageUrl}
-										alt={prod.name}
-										class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-										onerror={() => markImageBroken(prodImgKey)}
-									/>
-								{:else}
-									<div class="w-full h-full flex flex-col items-center justify-center gap-1.5 text-emerald-600/70 dark:text-emerald-400/70">
-										<div class="w-12 h-12 rounded-2xl bg-white/80 dark:bg-white/10 backdrop-blur-sm flex items-center justify-center shadow-xs">
-											<Pill class="w-6 h-6 text-emerald-600 dark:text-emerald-400" />
-										</div>
-									</div>
-								{/if}
+								<SmartProductImage
+									src={hasProdImg ? prod.imageUrl : ''}
+									alt={prod.name}
+									mode="smart"
+									fallbackIcon={vertical === 'pharmacy' ? 'pill' : 'bag'}
+									class="w-full h-full"
+									imgClass="group-hover:scale-105"
+									onerror={() => markImageBroken(prodImgKey)}
+								/>
 								<Badge
 									variant="outline"
 									class="absolute top-2.5 left-2.5 bg-white/90 dark:bg-slate-950/85 backdrop-blur-md border-slate-200/80 dark:border-white/10 text-[10px] font-bold text-slate-700 dark:text-slate-200 max-w-[80%] truncate"

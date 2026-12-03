@@ -5,6 +5,7 @@
 	import { api } from '$lib/api';
 	import { country } from '$lib/stores/country.svelte';
 	import { i18n, formatPrice, t} from '$lib/i18n/index.svelte.js';
+	import SmartProductImage from '$lib/components/shared/SmartProductImage.svelte';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Switch } from '$lib/components/ui/switch/index.js';
@@ -495,13 +496,13 @@
 										class="hidden"
 										onchange={(e) => handleItemImageUpload(e, item)}
 									/>
-									{#if item.image_url}
-										<img src={item.image_url} alt={item.name} class="w-full h-full object-cover" />
-									{:else}
-										<div class="w-full h-full bg-slate-50 flex items-center justify-center">
-											<ImagePlus class="w-5 h-5 text-slate-300" />
-										</div>
-									{/if}
+									<SmartProductImage
+										src={item.image_url || ''}
+										alt={item.name}
+										mode="smart"
+										fallbackIcon="utensils"
+										class="w-full h-full"
+									/>
 									{#if uploadingItemId === item.id}
 										<div class="absolute inset-0 bg-black/40 flex items-center justify-center">
 											<RefreshCw class="w-4 h-4 text-white animate-spin" />

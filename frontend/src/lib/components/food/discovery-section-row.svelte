@@ -2,6 +2,7 @@
   import { api } from "$lib/api";
   import { i18n } from "$lib/i18n/index.svelte.js";
   import { PLACEHOLDER_IMG } from "$lib/utils/placeholder";
+  import SmartProductImage from "$lib/components/shared/SmartProductImage.svelte";
   import { ChevronLeft, ChevronRight, Star, Flame, Eye, Heart, Clock } from "lucide-svelte";
 
   export interface DiscoveryItem {
@@ -116,13 +117,15 @@
           class="group w-[255px] sm:w-[280px] flex-shrink-0 rounded-2xl bg-white dark:bg-[#091d16] border border-slate-200/80 dark:border-white/10 overflow-hidden shadow-2xs hover:shadow-md hover:border-emerald-500/40 transition-all"
         >
           <div class="relative h-36 sm:h-40 w-full overflow-hidden bg-slate-100 dark:bg-[#04110D]">
-            <img
+            <SmartProductImage
               src={item.image_url || PLACEHOLDER_IMG}
               alt={item.title}
-              loading="lazy"
-              class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+              mode={item.item_type === "product" ? "smart" : "cover"}
+              fallbackIcon="utensils"
+              class="w-full h-full"
+              imgClass="group-hover:scale-105 duration-500"
             />
-            <div class="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent pointer-events-none"></div>
+            <div class="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent pointer-events-none z-10"></div>
 
             {#if showRank}
               <span class="absolute top-1.5 left-3 text-4xl sm:text-5xl font-black text-white leading-none select-none drop-shadow-[0_4px_12px_rgba(0,0,0,0.65)]">

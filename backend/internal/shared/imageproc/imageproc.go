@@ -20,14 +20,15 @@ import (
 
 // Preset is how big and how good an image of one kind should be.
 type Preset struct {
-	MaxDim  int // longest side in pixels; never upscaled
-	Quality int // WebP quality 1–100
+	MaxDim       int  // longest side in pixels; never upscaled unless SmartProduct is true
+	Quality      int  // WebP quality 1–100
+	SmartProduct bool // trim borders, upscale tiny thumbnails, and frame extreme aspect ratios
 }
 
 var presets = map[string]Preset{
 	"avatars":       {MaxDim: 512, Quality: 80},
-	"menu":          {MaxDim: 1200, Quality: 80},
-	"products":      {MaxDim: 1200, Quality: 80},
+	"menu":          {MaxDim: 1200, Quality: 82, SmartProduct: true},
+	"products":      {MaxDim: 1200, Quality: 82, SmartProduct: true},
 	"reviews":       {MaxDim: 1200, Quality: 80},
 	"restaurants":   {MaxDim: 1920, Quality: 82},
 	"banners":       {MaxDim: 1920, Quality: 82},
@@ -224,8 +225,13 @@ func ToWebP(data []byte, p Preset) (*Result, error) {
 			return encodeAnim(anim.Image, anim.Delay, anim.LoopCount, p, format)
 		}
 		tw, th := fit(cfg.Width, cfg.Height, p.MaxDim)
+		needsSmartFix := false
+		if p.SmartProduct && cfg.Height > 0 {
+			aspect := float64(cfg.Width) / float64(cfg.Height)
+			needsSmartFix = (cfg.Width < 480 && cfg.Height < 480) || aspect > 1.85 || aspect < 0.54
+		}
 		// Already the right size with nothing to strip: keep it, re-encoding would only lose quality.
-		if tw == cfg.Width && th == cfg.Height && !info.metadata {
+		if !needsSmartFix && tw == cfg.Width && th == cfg.Height && !info.metadata {
 			return &Result{Data: data, Width: cfg.Width, Height: cfg.Height, SourceFormat: format, Passthrough: true}, nil
 		}
 		img, err := webp.Decode(bytes.NewReader(data), webp.Options{AutoRotate: true})
@@ -247,7 +253,10 @@ func encodeStill(img image.Image, orientation int, p Preset, format string) (*Re
 	if orientation >= 5 && orientation <= 8 {
 		rw, rh = th, tw
 	}
-	out := orient(resize(img, rw, rh), orientation)
+	var out image.Image = orient(resize(img, rw, rh), orientation)
+	if p.SmartProduct {
+		out = enhanceProductImage(out, p.MaxDim)
+	}
 	var buf bytes.Buffer
 	if err := webp.Encode(&buf, out, webp.Options{Quality: p.Quality, Method: 4}); err != nil {
 		return nil, fmt.Errorf("imageproc: webp encode: %w", err)
