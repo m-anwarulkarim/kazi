@@ -114,7 +114,7 @@ type PublicCuisineDTO struct {
 	SortOrder           int                    `json:"sort_order"`
 	IsFeatured          bool                   `json:"is_featured"`
 	MerchantCount       int64                  `json:"merchant_count"`
-	SuggestedCategories []CuisineSuggestionDTO `json:"suggested_categories,omitempty"`
+	SuggestedCategories []CuisineSuggestionDTO `gorm:"-" json:"suggested_categories,omitempty"`
 }
 
 type UpdateMyCuisinesRequest struct {

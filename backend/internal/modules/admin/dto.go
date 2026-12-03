@@ -718,8 +718,8 @@ type GlobalCategoryItem struct {
 	IsActive            bool                     `json:"is_active"`
 	IsFeatured          bool                     `json:"is_featured"`
 	StoreCount          int64                    `json:"store_count"`
-	SuggestedCategories []CuisineSuggestionInput `json:"suggested_categories,omitempty"`
-	Children            []GlobalCategoryItem     `json:"children,omitempty"`
+	SuggestedCategories []CuisineSuggestionInput `gorm:"-" json:"suggested_categories,omitempty"`
+	Children            []GlobalCategoryItem     `gorm:"-" json:"children,omitempty"`
 }
 
 type GlobalCategoryFormInput struct {
