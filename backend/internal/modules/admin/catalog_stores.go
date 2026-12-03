@@ -3,6 +3,7 @@ package admin
 import (
 	"context"
 	"fmt"
+	"math"
 	"strings"
 	"time"
 
@@ -354,6 +355,8 @@ type adminStoreScanRow struct {
 	Phone            *string    `gorm:"column:phone"`
 	Email            *string    `gorm:"column:email"`
 	FullAddress      *string    `gorm:"column:full_address"`
+	Latitude         *float64   `gorm:"column:latitude"`
+	Longitude        *float64   `gorm:"column:longitude"`
 	CityID           *uuid.UUID `gorm:"column:city_id"`
 	ZoneID           *uuid.UUID `gorm:"column:zone_id"`
 	CommissionRate   float64    `gorm:"column:commission_rate"`
@@ -425,6 +428,8 @@ func (r *adminRepo) buildAdminStoreItems(ctx context.Context, rows []adminStoreS
 			Phone:             row.Phone,
 			Email:             row.Email,
 			FullAddress:       row.FullAddress,
+			Latitude:          row.Latitude,
+			Longitude:         row.Longitude,
 			CityID:            row.CityID,
 			ZoneID:            row.ZoneID,
 			CommissionRate:    row.CommissionRate,
@@ -464,6 +469,8 @@ const adminStoreSelectSQL = `
 		m.phone,
 		m.email,
 		m.full_address,
+		ST_Y(m.location::geometry) AS latitude,
+		ST_X(m.location::geometry) AS longitude,
 		m.city_id,
 		m.zone_id,
 		COALESCE(m.commission_rate, 20.00) AS commission_rate,
@@ -580,6 +587,14 @@ func (r *adminRepo) CreateStore(ctx context.Context, ownerID uuid.UUID, req *Adm
 	newID := uuid.New()
 	slug := r.ensureUniqueSlug(ctx, "merchants", req.BusinessName, nil)
 	cityID, lng, lat := r.resolveZoneCityAndPoint(ctx, req.ZoneID)
+	if req.Latitude != nil && req.Longitude != nil &&
+		!math.IsNaN(*req.Latitude) && !math.IsNaN(*req.Longitude) &&
+		*req.Latitude >= -90 && *req.Latitude <= 90 &&
+		*req.Longitude >= -180 && *req.Longitude <= 180 &&
+		(*req.Latitude != 0 || *req.Longitude != 0) {
+		lat = *req.Latitude
+		lng = *req.Longitude
+	}
 
 	status := strings.TrimSpace(req.Status)
 	if status == "" {
@@ -663,10 +678,30 @@ func (r *adminRepo) UpdateStore(ctx context.Context, id uuid.UUID, req *AdminSto
 		"cover_image_url": nullIfEmptyString(req.CoverImageURL),
 		"updated_at":      time.Now(),
 	}
+	hasExplicitCoords := req.Latitude != nil && req.Longitude != nil &&
+		!math.IsNaN(*req.Latitude) && !math.IsNaN(*req.Longitude) &&
+		*req.Latitude >= -90 && *req.Latitude <= 90 &&
+		*req.Longitude >= -180 && *req.Longitude <= 180 &&
+		(*req.Latitude != 0 || *req.Longitude != 0)
+
+	if hasExplicitCoords {
+		updates["location"] = gorm.Expr("ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography", *req.Longitude, *req.Latitude)
+		updates["config"] = gorm.Expr("COALESCE(config, '{}'::jsonb) || '{\"needs_location\": false}'::jsonb")
+	}
+
 	if req.ZoneID != nil && *req.ZoneID != uuid.Nil {
-		cityID, _, _ := r.resolveZoneCityAndPoint(ctx, req.ZoneID)
+		var prevZone struct {
+			ZoneID *uuid.UUID `gorm:"column:zone_id"`
+		}
+		_ = r.db.WithContext(ctx).Table("merchants").Select("zone_id").Where("id = ?", id).Take(&prevZone).Error
+		cityID, zLng, zLat := r.resolveZoneCityAndPoint(ctx, req.ZoneID)
 		if cityID != nil {
 			updates["city_id"] = cityID
+		}
+		zoneChanged := prevZone.ZoneID == nil || *prevZone.ZoneID != *req.ZoneID
+		if !hasExplicitCoords && zoneChanged && (zLng != 0 || zLat != 0) {
+			updates["location"] = gorm.Expr("ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography", zLng, zLat)
+			updates["config"] = gorm.Expr("COALESCE(config, '{}'::jsonb) || '{\"needs_location\": false}'::jsonb")
 		}
 	}
 	if strings.TrimSpace(req.Status) != "" {

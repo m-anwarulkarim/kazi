@@ -44,6 +44,8 @@
   let formPhone = $state("");
   let formEmail = $state("");
   let formFullAddress = $state("");
+  let formLatitude = $state<number | null>(null);
+  let formLongitude = $state<number | null>(null);
   let formDescription = $state("");
   let formZoneId = $state("");
   let formCommissionRate = $state<number>(15);
@@ -354,6 +356,8 @@
     formPhone = "";
     formEmail = "";
     formFullAddress = "";
+    formLatitude = null;
+    formLongitude = null;
     formDescription = "";
     formZoneId = zones[0]?.id ?? "";
     formCommissionRate = 15;
@@ -374,6 +378,8 @@
     formPhone = st.phone || "";
     formEmail = st.email || "";
     formFullAddress = st.full_address || "";
+    formLatitude = typeof st.latitude === "number" ? st.latitude : null;
+    formLongitude = typeof st.longitude === "number" ? st.longitude : null;
     formDescription = st.description || "";
 
     // Resolve zone_id from store or match by name
@@ -446,6 +452,11 @@
       is_busy: formIsBusy,
       global_category_ids: formGlobalCategoryIds,
     };
+
+    if (formLatitude != null && formLongitude != null) {
+      payload.latitude = formLatitude;
+      payload.longitude = formLongitude;
+    }
 
     if (formZoneId) {
       payload.zone_id = formZoneId;
@@ -616,6 +627,8 @@
   bind:formPhone
   bind:formEmail
   bind:formFullAddress
+  bind:formLatitude
+  bind:formLongitude
   bind:formDescription
   bind:formZoneId
   bind:formCommissionRate

@@ -10,6 +10,8 @@ export interface AdminStoreItem {
   phone?: string;
   email?: string;
   full_address?: string;
+  latitude?: number;
+  longitude?: number;
   zone_id?: string;
   zone?: { id: string; name: string };
   zone_name?: string;

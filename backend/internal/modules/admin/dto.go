@@ -642,6 +642,8 @@ type AdminStoreItem struct {
 	Phone             *string         `json:"phone,omitempty"`
 	Email             *string         `json:"email,omitempty"`
 	FullAddress       *string         `json:"full_address,omitempty"`
+	Latitude          *float64        `json:"latitude,omitempty"`
+	Longitude         *float64        `json:"longitude,omitempty"`
 	CityID            *uuid.UUID      `json:"city_id,omitempty"`
 	ZoneID            *uuid.UUID      `json:"zone_id,omitempty"`
 	CommissionRate    float64         `json:"commission_rate"`
@@ -672,6 +674,8 @@ type AdminStoreFormInput struct {
 	Phone             string      `json:"phone"`
 	Email             string      `json:"email"`
 	FullAddress       string      `json:"full_address"`
+	Latitude          *float64    `json:"latitude,omitempty"`
+	Longitude         *float64    `json:"longitude,omitempty"`
 	ZoneID            *uuid.UUID  `json:"zone_id"`
 	CommissionRate    float64     `json:"commission_rate" validate:"gte=0,lte=60"`
 	PrepTimeAvg       int         `json:"prep_time_avg" validate:"gte=1,lte=180"`

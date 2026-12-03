@@ -3,10 +3,54 @@
   import { Badge } from "$lib/components/ui/badge/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
   import { Switch } from "$lib/components/ui/switch/index.js";
-  import { Store, RefreshCw, X, Sparkles, BadgeCheck, Check, Tag, Flame } from "lucide-svelte";
+  import { Store, RefreshCw, X, Sparkles, BadgeCheck, Check, Tag, Flame, MapPin } from "lucide-svelte";
   import { BUSINESS_TYPES } from "../_lib/constants";
+  import { userLocation, type PlaceSuggestion } from "$lib/stores/location.svelte";
 
-  let { zones, globalCategories, modalOpen, modalMode, savingStore, formBusinessName = $bindable(), formBusinessType = $bindable(), formPhone = $bindable(), formEmail = $bindable(), formFullAddress = $bindable(), formDescription = $bindable(), formZoneId = $bindable(), formCommissionRate = $bindable(), formPrepTimeAvg = $bindable(), formStatus = $bindable(), formIsVerified = $bindable(), formIsFeatured = $bindable(), formIsBusy = $bindable(), formGlobalCategoryIds = $bindable(), closeFormModal, toggleGlobalCategory, handleSaveStore }: { zones: any; globalCategories: any; modalOpen: any; modalMode: any; savingStore: any; formBusinessName: any; formBusinessType: any; formPhone: any; formEmail: any; formFullAddress: any; formDescription: any; formZoneId: any; formCommissionRate: any; formPrepTimeAvg: any; formStatus: any; formIsVerified: any; formIsFeatured: any; formIsBusy: any; formGlobalCategoryIds: any; closeFormModal: any; toggleGlobalCategory: any; handleSaveStore: any } = $props();
+  let { zones, globalCategories, modalOpen, modalMode, savingStore, formBusinessName = $bindable(), formBusinessType = $bindable(), formPhone = $bindable(), formEmail = $bindable(), formFullAddress = $bindable(), formLatitude = $bindable(), formLongitude = $bindable(), formDescription = $bindable(), formZoneId = $bindable(), formCommissionRate = $bindable(), formPrepTimeAvg = $bindable(), formStatus = $bindable(), formIsVerified = $bindable(), formIsFeatured = $bindable(), formIsBusy = $bindable(), formGlobalCategoryIds = $bindable(), closeFormModal, toggleGlobalCategory, handleSaveStore }: { zones: any; globalCategories: any; modalOpen: any; modalMode: any; savingStore: any; formBusinessName: any; formBusinessType: any; formPhone: any; formEmail: any; formFullAddress: any; formLatitude: any; formLongitude: any; formDescription: any; formZoneId: any; formCommissionRate: any; formPrepTimeAvg: any; formStatus: any; formIsVerified: any; formIsFeatured: any; formIsBusy: any; formGlobalCategoryIds: any; closeFormModal: any; toggleGlobalCategory: any; handleSaveStore: any } = $props();
+
+  let addrSuggestions = $state<PlaceSuggestion[]>([]);
+  let searchingAddr = $state(false);
+  let showAddrDropdown = $state(false);
+  let addrTimer: ReturnType<typeof setTimeout> | undefined;
+  let addrAbort: AbortController | undefined;
+
+  function handleAddressInput(val: string) {
+    formFullAddress = val;
+    formLatitude = null;
+    formLongitude = null;
+    clearTimeout(addrTimer);
+    addrAbort?.abort();
+    const q = val.trim();
+    if (q.length < 3) {
+      addrSuggestions = [];
+      showAddrDropdown = false;
+      searchingAddr = false;
+      return;
+    }
+    searchingAddr = true;
+    addrTimer = setTimeout(async () => {
+      addrAbort = new AbortController();
+      try {
+        const results = await userLocation.searchPlaces(q, { signal: addrAbort.signal });
+        addrSuggestions = results;
+        showAddrDropdown = results.length > 0;
+      } catch {
+        addrSuggestions = [];
+        showAddrDropdown = false;
+      } finally {
+        searchingAddr = false;
+      }
+    }, 320);
+  }
+
+  function pickAddressSuggestion(s: PlaceSuggestion) {
+    formFullAddress = s.address || s.title;
+    formLatitude = s.lat;
+    formLongitude = s.lng;
+    showAddrDropdown = false;
+    addrSuggestions = [];
+  }
 </script>
 
 {#if modalOpen}
@@ -163,20 +207,54 @@
               />
             </div>
 
-            <div class="space-y-1.5 sm:col-span-2">
-              <label
-                for="store-address"
-                class="block text-xs font-bold text-slate-700 dark:text-slate-300"
-              >
-                পূর্ণ ঠিকানা
-              </label>
-              <input
-                id="store-address"
-                type="text"
-                bind:value={formFullAddress}
-                placeholder="বাড়ি নং, রোড, এলাকা, ঢাকা"
-                class="w-full h-10 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white placeholder:text-slate-400 text-sm focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]"
-              />
+            <div class="space-y-1.5 sm:col-span-2 relative">
+              <div class="flex items-center justify-between gap-2">
+                <label
+                  for="store-address"
+                  class="block text-xs font-bold text-slate-700 dark:text-slate-300"
+                >
+                  পূর্ণ ঠিকানা (সাজেশন থেকে নির্বাচন করলে লোকেশন ম্যাপেও আপডেট হবে)
+                </label>
+                {#if formLatitude != null && formLongitude != null}
+                  <span class="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+                    📍 {Number(formLatitude).toFixed(4)}, {Number(formLongitude).toFixed(4)}
+                  </span>
+                {/if}
+              </div>
+              <div class="relative">
+                <input
+                  id="store-address"
+                  type="text"
+                  value={formFullAddress}
+                  oninput={(e) => handleAddressInput((e.currentTarget as HTMLInputElement).value)}
+                  onblur={() => setTimeout(() => (showAddrDropdown = false), 180)}
+                  placeholder="ঠিকানা লিখুন (যেমন: College Road, Debiganj)..."
+                  autocomplete="off"
+                  class="w-full h-10 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white placeholder:text-slate-400 text-sm focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]"
+                />
+                {#if searchingAddr}
+                  <span class="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] text-slate-400">খুঁজছে...</span>
+                {/if}
+                {#if showAddrDropdown && addrSuggestions.length > 0}
+                  <div class="absolute left-0 right-0 top-full mt-1 z-30 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xl max-h-56 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
+                    {#each addrSuggestions as sug}
+                      <button
+                        type="button"
+                        onmousedown={() => pickAddressSuggestion(sug)}
+                        class="w-full text-left px-3.5 py-2.5 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-start gap-2.5 cursor-pointer"
+                      >
+                        <MapPin class="w-4 h-4 text-[#5B4DFF] shrink-0 mt-0.5" />
+                        <div class="min-w-0">
+                          <div class="text-xs font-bold text-slate-900 dark:text-white truncate">{sug.title}</div>
+                          {#if sug.subtitle}
+                            <div class="text-[11px] text-slate-500 dark:text-slate-400 truncate">{sug.subtitle}</div>
+                          {/if}
+                        </div>
+                      </button>
+                    {/each}
+                  </div>
+                {/if}
+              </div>
             </div>
 
             <div class="space-y-1.5 sm:col-span-2">
