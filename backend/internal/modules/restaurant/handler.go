@@ -14,13 +14,22 @@ import (
 	"github.com/kazi/delivery-platform/internal/config"
 	"github.com/kazi/delivery-platform/internal/middleware"
 	"github.com/kazi/delivery-platform/internal/models"
+	"github.com/kazi/delivery-platform/internal/modules/auth"
 	"github.com/kazi/delivery-platform/internal/shared/response"
 	"github.com/kazi/delivery-platform/internal/shared/validator"
+	"github.com/redis/go-redis/v9"
 )
 
 type RestaurantHandler struct {
-	service RestaurantService
-	cfg     *config.Config
+	service     RestaurantService
+	cfg         *config.Config
+	authService auth.AuthService
+	rdb         *redis.Client
+}
+
+func (h *RestaurantHandler) SetSignupDeps(authService auth.AuthService, rdb *redis.Client) {
+	h.authService = authService
+	h.rdb = rdb
 }
 
 func NewRestaurantHandler(service RestaurantService, cfg ...*config.Config) *RestaurantHandler {
@@ -33,6 +42,7 @@ func NewRestaurantHandler(service RestaurantService, cfg ...*config.Config) *Res
 
 func (h *RestaurantHandler) RegisterRoutes(r chi.Router, authMiddleware func(http.Handler) http.Handler) {
 	r.Get("/", h.GetRestaurants)
+	h.RegisterMerchantSignupRoutes(r)
 	r.Get("/nearby", h.GetNearby)
 	r.Get("/search", h.SearchMerchants)
 	r.Get("/search/products", h.SearchProducts)

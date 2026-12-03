@@ -157,6 +157,7 @@ func main() {
 	restRepo := restaurant.NewRestaurantRepository(db)
 	restService := restaurant.NewRestaurantService(restRepo, db, rdb, searchClient)
 	restHandler := restaurant.NewRestaurantHandler(restService, cfg)
+	restHandler.SetSignupDeps(authService, rdb)
 
 	orderRepo := order.NewOrderRepository(db)
 	orderService := order.NewOrderService(orderRepo, db, producer)
