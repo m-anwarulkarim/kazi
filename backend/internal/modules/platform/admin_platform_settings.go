@@ -100,6 +100,9 @@ func (h *Handler) SaveSystemSettingsByGroup(w http.ResponseWriter, r *http.Reque
 // loadGroupConfig reads every saved key of a settings group into a map
 // keyed by the short (un-prefixed) key name.
 func (h *Handler) loadGroupConfig(ctx context.Context, group string) map[string]interface{} {
+	if h.db == nil {
+		return map[string]interface{}{}
+	}
 	var rows []struct {
 		Key   string
 		Value string
