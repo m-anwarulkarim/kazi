@@ -94,6 +94,12 @@ func (h *AdminHandler) RegisterRoutes(r chi.Router, authMiddleware func(http.Han
 		r.Patch("/cuisines/{id}/featured", h.ToggleGlobalCategoryFeatured)
 		r.Delete("/cuisines/{id}", h.DeleteGlobalCategory)
 
+		// Discovery & Merchandising Control (Pins, Premium Picks, Badges)
+		r.Get("/discovery", h.GetDiscoveryControl)
+		r.Put("/discovery/settings", h.UpdateDiscoverySettings)
+		r.Post("/discovery/pins", h.UpsertDiscoveryPin)
+		r.Delete("/discovery/pins/{id}", h.DeleteDiscoveryPin)
+
 		r.Get("/security/blocked-ips", h.GetBlockedIPs)
 		r.Get("/security/stats", h.GetSecurityStats)
 		r.Get("/security/check-ip", h.CheckIPStatus)

@@ -174,6 +174,7 @@ func (s *restaurantService) SetNotificationService(notifSvc notification.Notific
 
 func NewRestaurantService(repo RestaurantRepository, db *gorm.DB, rdb *redis.Client, searchClient *search.SearchClient) RestaurantService {
 	EnsureCatalogTreeAndCuisineSchema(db)
+	EnsureDiscoverySchema(db)
 	return &restaurantService{repo: repo, db: db, rdb: rdb, searchClient: searchClient}
 }
 

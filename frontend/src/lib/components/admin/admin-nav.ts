@@ -179,6 +179,11 @@ export function getAdminMainNavItems(counts?: AdminBadgeCounts | number): AdminN
 			icon: UtensilsCrossed
 		},
 		{
+			title: i18n.isBangla ? 'ডিসকভারি কন্ট্রোল' : 'Discovery Control',
+			href: '/admin/catalog/discovery',
+			icon: Sparkles
+		},
+		{
 			title: t('admin_nav_merchant_stores'),
 			href: '/admin/stores',
 			icon: Store

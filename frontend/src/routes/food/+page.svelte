@@ -10,6 +10,7 @@
   import OfferCampaignSlider from "$lib/components/home/offer-campaign-slider.svelte";
   import PersonalizedForYou from "$lib/components/food/personalized-for-you.svelte";
   import PremiumPicksRow from "$lib/components/food/premium-picks-row.svelte";
+  import DiscoverySectionRow, { type DiscoveryItem } from "$lib/components/food/discovery-section-row.svelte";
   import TrendingRestaurantsRow from "$lib/components/food/trending-restaurants-row.svelte";
   import RestaurantCardsGrid from "$lib/components/food/restaurant-cards-grid.svelte";
   import { trackBehavior } from "$lib/utils/personalization";
@@ -49,6 +50,21 @@
   let apiCampaigns = $state<ApiCampaign[]>([]);
   let searchQuery = $state("");
   let selectedCuisine = $state("ALL");
+  let discoverySettings = $state({
+    show_sold_badge: true,
+    show_views_badge: true,
+    enable_recommended: true,
+    enable_premium_picks: true,
+    enable_top_trending: true,
+    enable_popular: true,
+    enable_favourite_brands: true,
+    trending_window_hours: 48,
+  });
+  let discoveryPremiumPicks = $state<DiscoveryItem[]>([]);
+  let discoveryTopTrending = $state<DiscoveryItem[]>([]);
+  let discoveryPopular = $state<DiscoveryItem[]>([]);
+  let discoveryFavouriteBrands = $state<DiscoveryItem[]>([]);
+  let discoveryLoaded = $state(false);
   let selectedCuisines = $state<string[]>([]);
   let selectedDrillCategories = $state<string[]>([]);
   let drillCategories = $state<DrillDownCategory[]>([]);
@@ -742,6 +758,25 @@
     if (coordKey !== lastFetchedCoords) {
       lastFetchedCoords = coordKey;
       loadPlatformData();
+    void api
+      .get<{
+        settings?: typeof discoverySettings;
+        premium_picks?: DiscoveryItem[];
+        top_trending?: DiscoveryItem[];
+        popular_restaurants?: DiscoveryItem[];
+        favourite_brands?: DiscoveryItem[];
+      }>("/restaurants/discovery/feed")
+      .then((res) => {
+        if (res.data) {
+          if (res.data.settings) discoverySettings = { ...discoverySettings, ...res.data.settings };
+          discoveryPremiumPicks = res.data.premium_picks || [];
+          discoveryTopTrending = res.data.top_trending || [];
+          discoveryPopular = res.data.popular_restaurants || [];
+          discoveryFavouriteBrands = res.data.favourite_brands || [];
+          discoveryLoaded = true;
+        }
+      })
+      .catch(() => {});
     }
   });
 
@@ -823,6 +858,25 @@
     }
 
     loadPlatformData();
+    void api
+      .get<{
+        settings?: typeof discoverySettings;
+        premium_picks?: DiscoveryItem[];
+        top_trending?: DiscoveryItem[];
+        popular_restaurants?: DiscoveryItem[];
+        favourite_brands?: DiscoveryItem[];
+      }>("/restaurants/discovery/feed")
+      .then((res) => {
+        if (res.data) {
+          if (res.data.settings) discoverySettings = { ...discoverySettings, ...res.data.settings };
+          discoveryPremiumPicks = res.data.premium_picks || [];
+          discoveryTopTrending = res.data.top_trending || [];
+          discoveryPopular = res.data.popular_restaurants || [];
+          discoveryFavouriteBrands = res.data.favourite_brands || [];
+          discoveryLoaded = true;
+        }
+      })
+      .catch(() => {});
     // Automatically detect user's live GPS/WiFi location on page mount
     userLocation.detectLiveLocation();
 
@@ -895,7 +949,7 @@
     <!-- ========================================== -->
     <!-- 3.0 PERSONALIZED "FOR YOU" FEED (Phase 1) -->
     <!-- ========================================== -->
-    {#if !isMartMode}
+    {#if !isMartMode && discoverySettings.enable_recommended}
       <PersonalizedForYou
         lat={userLocation.lat}
         lng={userLocation.lng}
@@ -905,17 +959,52 @@
     {/if}
 
     <!-- ========================================== -->
-    <!-- 3.1 PREMIUM PICKS ROW (Screenshot 2 Top)  -->
+    <!-- 3.1 PREMIUM PICKS ROW (Admin-Only)        -->
     <!-- ========================================== -->
-    {#if !isMartMode}
-      <PremiumPicksRow restaurants={premiumPicks} {isBn} />
+    {#if !isMartMode && discoverySettings.enable_premium_picks}
+      {#if discoveryLoaded}
+        <DiscoverySectionRow
+          title={t('premium_picks')}
+          subtitle={isBn ? "অ্যাডমিন নির্বাচিত বিশেষ আয়োজন" : "Admin curated premium selection"}
+          items={discoveryPremiumPicks}
+          showSoldBadge={discoverySettings.show_sold_badge}
+          showViewsBadge={discoverySettings.show_views_badge}
+        />
+      {:else}
+        <PremiumPicksRow restaurants={premiumPicks} {isBn} />
+      {/if}
     {/if}
 
     <!-- ========================================== -->
-    <!-- 3.2 TOP TRENDING RESTAURANTS (1, 2, 3, 4)  -->
+    <!-- 3.2 TOP TRENDING (Last 24-48h)            -->
     <!-- ========================================== -->
-    {#if !isMartMode}
-      <TrendingRestaurantsRow restaurants={topTrendingRestaurants} {isBn} />
+    {#if !isMartMode && discoverySettings.enable_top_trending}
+      {#if discoveryLoaded && discoveryTopTrending.length > 0}
+        <DiscoverySectionRow
+          title={t('top_trending_restaurants')}
+          subtitle={isBn ? `গত ${discoverySettings.trending_window_hours} ঘণ্টায় সবচেয়ে বেশি বিক্রি ও ভিজিট` : `Most ordered & visited in the last ${discoverySettings.trending_window_hours}h`}
+          items={discoveryTopTrending}
+          showRank={true}
+          useRecentCounts={true}
+          showSoldBadge={discoverySettings.show_sold_badge}
+          showViewsBadge={discoverySettings.show_views_badge}
+        />
+      {:else}
+        <TrendingRestaurantsRow restaurants={topTrendingRestaurants} {isBn} />
+      {/if}
+    {/if}
+
+    <!-- ========================================== -->
+    <!-- 3.3 POPULAR RESTAURANTS (All-Time)        -->
+    <!-- ========================================== -->
+    {#if !isMartMode && discoverySettings.enable_popular && discoveryPopular.length > 0}
+      <DiscoverySectionRow
+        title={isBn ? "সবসময়ের জনপ্রিয় রেস্টুরেন্ট" : "All-Time Popular Restaurants"}
+        subtitle={isBn ? "মাসিক ও সর্বকালের সর্বোচ্চ বিক্রি এবং ভিজিট অনুযায়ী" : "Top rated by lifetime orders & visits"}
+        items={discoveryPopular}
+        showSoldBadge={discoverySettings.show_sold_badge}
+        showViewsBadge={discoverySettings.show_views_badge}
+      />
     {/if}
 
     <!-- ========================================== -->
@@ -945,7 +1034,16 @@
       />
     {/if}
 
-    {#if topBrandMerchants.length > 0}
+    {#if !isMartMode && discoverySettings.enable_favourite_brands && discoveryFavouriteBrands.length > 0}
+      <DiscoverySectionRow
+        title={isBn ? "সেরা ১০ ফেভারিট ব্র্যান্ড" : "Top 10 Favourite Brands"}
+        subtitle={isBn ? "কাস্টমারদের সবচেয়ে বেশি পছন্দ ও অর্ডারের ভিত্তিতে" : "Most liked & ordered globally by customers"}
+        items={discoveryFavouriteBrands}
+        showLikesBadge={true}
+        showSoldBadge={discoverySettings.show_sold_badge}
+        showViewsBadge={discoverySettings.show_views_badge}
+      />
+    {:else if topBrandMerchants.length > 0}
       <TopBrandsSlider brands={topBrandMerchants} bind:brandSliderRef {canBrandScrollLeft} {canBrandScrollRight} {checkBrandScrollPosition} {handleBrandClick} {handleBrandSliderMouseDown} {handleBrandSliderMouseLeave} {handleBrandSliderMouseMove} {handleBrandSliderMouseUp} {isBrandDragging} bind:isBrandSliderHovered {selectedBrand} {slideBrands} />
     {/if}
     {#if cuisines.length > 1}
