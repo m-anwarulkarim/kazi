@@ -950,76 +950,48 @@
                       <div class="flex-1 min-w-0">
                         <div class="flex items-start justify-between gap-2">
                           <div>
-                            <div class="flex items-center gap-1.5 flex-wrap">
-                              <button
-                                type="button"
-                                onclick={() => (detailItem = item)}
-                                class="text-left cursor-pointer"
-                              >
-                                <h4
-                                  class="font-bold text-slate-900 dark:text-white text-sm group-hover:text-[#00EB79] transition-colors leading-snug"
-                                >
-                                  {item.name}
-                                </h4>
-                              </button>
-                              {#if (item as any).food_type === "VEG"}
-                                <Badge
-                                  class="bg-emerald-50 text-emerald-700 border-emerald-200 text-[9px] px-1.5 py-0"
-                                  >VEG</Badge
-                                >
-                              {:else}
-                                <Badge
-                                  class="bg-violet-50 text-[#00EB79] border-violet-200 text-[9px] px-1.5 py-0"
-                                  >HALAL</Badge
-                                >
-                              {/if}
-                              {#if item.is_global_shippable}
-                                <Badge
-                                  class="bg-indigo-500/15 text-indigo-700 dark:text-indigo-400 border-indigo-500/30 text-[9px] px-2 py-0.5 font-black inline-flex items-center gap-1 shadow-2xs"
-                                >
-                                  <Globe class="w-2.5 h-2.5" />
-                                  <span>{isBn ? 'গ্লোবাল শিপিং' : 'Worldwide Shipping'}</span>
-                                </Badge>
-                                {#if item.shipping_category === 'frozen'}
-                                  <Badge class="bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/30 text-[9px] px-1.5 py-0 inline-flex items-center gap-1">
-                                    <Snowflake class="w-2.5 h-2.5" />
-                                    <span>{isBn ? 'ফ্রোজেন' : 'Frozen'}</span>
-                                  </Badge>
-                                {:else if item.shipping_category === 'dry'}
-                                  <Badge class="bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30 text-[9px] px-1.5 py-0 inline-flex items-center gap-1">
-                                    <Wheat class="w-2.5 h-2.5" />
-                                    <span>{isBn ? 'ড্রাই / শুকনো' : 'Dry'}</span>
-                                  </Badge>
-                                {/if}
-                              {/if}
-                            </div>
-                            <p
-                              class="text-[11px] text-slate-500 dark:text-slate-400 mt-1 line-clamp-2 leading-relaxed"
+                            <button
+                              type="button"
+                              onclick={() => (detailItem = item)}
+                              class="text-left cursor-pointer block"
                             >
-                              {item.description}
-                            </p>
-                            <!-- Compact Location & Shipping Chip -->
-                            <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
-                              {#if item.is_global_shippable}
-                                <span
-                                  class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 text-[10px] font-bold"
-                                >
-                                  <Plane class="w-3 h-3 shrink-0" />
-                                  <span>{isBn ? 'গ্লোবাল শিপিং' : 'Global'}</span>
-                                </span>
+                              <h4
+                                class="font-bold text-slate-900 dark:text-white text-sm group-hover:text-[#00EB79] transition-colors leading-snug line-clamp-1"
+                              >
+                                {item.name}
+                              </h4>
+                            </button>
+                            <!-- Single-line compact badges -->
+                            <div class="flex items-center gap-1 flex-nowrap overflow-x-auto no-scrollbar mt-1.5">
+                              {#if (item as any).food_type === "VEG"}
+                                <Badge class="bg-emerald-50 text-emerald-700 border-emerald-200 text-[9px] px-1.5 py-0 shrink-0">VEG</Badge>
                               {:else}
-                                <span
-                                  class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-cyan-50 dark:bg-cyan-950/40 text-cyan-700 dark:text-cyan-300 text-[10px] font-bold"
-                                >
-                                  <MapPin class="w-3 h-3 shrink-0" />
-                                  <span>{deliveryEstimate.distanceText}</span>
-                                  >
+                                <Badge class="bg-violet-50 text-[#00EB79] border-violet-200 text-[9px] px-1.5 py-0 shrink-0">HALAL</Badge>
+                              {/if}
+                              {#if item.is_global_shippable}
+                                <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 text-[9px] font-bold shrink-0 whitespace-nowrap">
+                                  <Globe class="w-2.5 h-2.5" />
+                                  {isBn ? 'গ্লোবাল' : 'Global'}
                                 </span>
-                                <span
-                                  class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/50 text-[10px] font-bold"
-                                >
-                                  <Clock class="w-3 h-3 shrink-0" />
-                                  <span>{deliveryEstimate.etaText}</span>
+                                {#if item.shipping_category === 'frozen'}
+                                  <span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-sky-500/15 text-sky-700 dark:text-sky-300 text-[9px] font-bold shrink-0 whitespace-nowrap">
+                                    <Snowflake class="w-2.5 h-2.5" />
+                                    {isBn ? 'ফ্রোজেন' : 'Frozen'}
+                                  </span>
+                                {:else if item.shipping_category === 'dry'}
+                                  <span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[9px] font-bold shrink-0 whitespace-nowrap">
+                                    <Wheat class="w-2.5 h-2.5" />
+                                    {isBn ? 'ড্রাই' : 'Dry'}
+                                  </span>
+                                {/if}
+                              {:else}
+                                <span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-cyan-50 dark:bg-cyan-950/40 text-cyan-700 dark:text-cyan-300 text-[9px] font-bold shrink-0 whitespace-nowrap">
+                                  <MapPin class="w-2.5 h-2.5" />
+                                  {deliveryEstimate.distanceText}
+                                </span>
+                                <span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 text-[9px] font-bold shrink-0 whitespace-nowrap">
+                                  <Clock class="w-2.5 h-2.5" />
+                                  {deliveryEstimate.etaText}
                                 </span>
                               {/if}
                             </div>
