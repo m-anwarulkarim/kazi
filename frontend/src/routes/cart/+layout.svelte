@@ -381,6 +381,15 @@
 			}
 			if (co.scheduledAt) payload.scheduled_at = new Date(co.scheduledAt).toISOString();
 
+			try {
+				const rxRaw = localStorage.getItem('kazi_uploaded_rx');
+				if (rxRaw) {
+					const rx = JSON.parse(rxRaw);
+					if (rx?.url) payload.prescription_url = rx.url;
+					if (rx?.digital) payload.prescription_digital = rx.digital;
+				}
+			} catch {}
+
 			const res = await api.post<{
 				id: string;
 				order_number: string;
@@ -428,6 +437,7 @@
 				toast.success(t('co_placed', { number: res.data.order_number }));
 				co.resetIdempotency();
 				co.clearPersisted();
+				try { localStorage.removeItem('kazi_uploaded_rx'); } catch {}
 				cart.clear();
 
 				if (paidOnline === 'stripe' || paidOnline === 'apple_pay' || paidOnline === 'google_pay') {

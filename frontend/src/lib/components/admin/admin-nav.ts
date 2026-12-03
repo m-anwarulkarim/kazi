@@ -415,6 +415,11 @@ export function getAdminMainNavItems(counts?: AdminBadgeCounts | number): AdminN
 			badgeType: 'hub' as const,
 			sectionLabel: isBn ? 'প্ল্যাটফর্ম' : 'Platform'
 		},
+		{
+			title: isBn ? 'ফিচার ম্যানেজমেন্ট' : 'Feature Management',
+			href: '/admin/feature-management',
+			icon: Sliders
+		},
 
 		// System
 		{

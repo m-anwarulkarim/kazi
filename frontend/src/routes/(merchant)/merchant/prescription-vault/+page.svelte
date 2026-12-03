@@ -19,7 +19,11 @@
     AlertCircle,
     X,
     ExternalLink,
-    Stethoscope
+    Stethoscope,
+    Maximize2,
+    ZoomIn,
+    ZoomOut,
+    RotateCw
   } from "lucide-svelte";
 
   interface PharmacyOrder {
@@ -59,6 +63,20 @@
   let editDigitalReason = $state("");
   let savingDigitalRx = $state(false);
 
+  let fullscreenRx = $state(false);
+  let rxZoom = $state(1);
+  let rxRotation = $state(0);
+
+  function openFullscreenRx() {
+    rxZoom = 1;
+    rxRotation = 0;
+    fullscreenRx = true;
+  }
+  function closeFullscreenRx() { fullscreenRx = false; }
+  function zoomIn() { rxZoom = Math.min(rxZoom + 0.5, 5); }
+  function zoomOut() { rxZoom = Math.max(rxZoom - 0.5, 0.5); }
+  function rotateRx() { rxRotation = (rxRotation + 90) % 360; }
+
   async function handleViewOriginalFallback() {
     if (!selectedOrder) return;
     showOriginalRx = !showOriginalRx;
@@ -96,25 +114,29 @@
   async function loadPharmacyData() {
     refreshing = true;
     try {
-      const [profileRes, ordersRes] = await Promise.allSettled([
-        api.get<any>("/restaurants/me"),
-        api.get<any>("/orders/merchant")
-      ]);
-
-      if (profileRes.status === "fulfilled" && profileRes.value?.data) {
-        const p = profileRes.value.data;
+      const profileRes = await api.get<any>("/restaurants/my");
+      if (profileRes?.data) {
+        const p = profileRes.data;
         pharmacyCode = p.pharmacy_code || p.code || "PHM-1042";
         pharmacyName = p.business_name || p.name || "";
-      }
 
-      if (ordersRes.status === "fulfilled" && ordersRes.value?.data) {
-        const list = Array.isArray(ordersRes.value.data)
-          ? ordersRes.value.data
-          : ordersRes.value.data.orders || [];
-        orders = list;
-        for (const o of list) {
-          if (o.sealed_bag_ready) {
-            sealedBagMap[o.id] = true;
+        const merchantId = p.id;
+        if (merchantId) {
+          const ordersRes = await api
+            .get<any>(`/orders/merchant/${merchantId}/all?limit=100`)
+            .catch(() => null);
+          if (ordersRes?.data) {
+            const rawList = Array.isArray(ordersRes.data) ? ordersRes.data : ordersRes.data.orders || [];
+            const list: PharmacyOrder[] = rawList.map((o: any) => ({
+              id: o.id,
+              order_number: o.order_number,
+              status: o.status,
+              total_amount: o.grand_total,
+              items_count: Array.isArray(o.items) ? o.items.length : undefined,
+              has_prescription: !!o.has_prescription,
+              created_at: o.created_at
+            }));
+            orders = list;
           }
         }
       }
@@ -383,19 +405,25 @@
               </div>
 
               <div class="flex items-center gap-2.5 flex-wrap">
-                <button
-                  type="button"
-                  onclick={() => openVault(order)}
-                  class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-teal-500/20 hover:bg-teal-500/30 border border-teal-400/30 text-xs font-semibold text-teal-200 transition"
-                >
-                  {#if order.prescription_unlocked}
-                    <Unlock class="w-3.5 h-3.5 text-emerald-300" />
-                    <span>{isBn ? "প্রেসক্রিপশন দেখুন" : "View Prescription"}</span>
-                  {:else}
-                    <Lock class="w-3.5 h-3.5" />
-                    <span>{isBn ? "প্রেসক্রিপশন ভল্ট" : "Prescription Vault"}</span>
-                  {/if}
-                </button>
+                {#if order.has_prescription}
+                  <button
+                    type="button"
+                    onclick={() => openVault(order)}
+                    class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-teal-500/20 hover:bg-teal-500/30 border border-teal-400/30 text-xs font-semibold text-teal-200 transition"
+                  >
+                    {#if order.prescription_unlocked}
+                      <Unlock class="w-3.5 h-3.5 text-emerald-300" />
+                      <span>{isBn ? "প্রেসক্রিপশন দেখুন" : "View Prescription"}</span>
+                    {:else}
+                      <Lock class="w-3.5 h-3.5" />
+                      <span>{isBn ? "প্রেসক্রিপশন ভল্ট" : "Prescription Vault"}</span>
+                    {/if}
+                  </button>
+                {:else}
+                  <span class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/5 border border-white/10 text-xs font-medium text-emerald-200/50">
+                    {isBn ? "প্রেসক্রিপশন নেই (OTC)" : "No Prescription (OTC)"}
+                  </span>
+                {/if}
 
                 <button
                   type="button"
@@ -462,37 +490,73 @@
             </div>
 
             {#if showOriginalRx && unlockedPrescriptionUrl}
-              <img
-                src={unlockedPrescriptionUrl}
-                alt="Prescription"
-                class="w-full max-h-64 object-contain rounded-lg border border-emerald-500/20 bg-black/30"
-              />
-            {/if}
-
-            <div class="space-y-2">
-              <textarea
-                rows="4"
-                bind:value={editDigitalText}
-                placeholder={isBn ? "ডিজিটাল ওষুধের তালিকা ও ডোজ..." : "Digital medicines list & dosage..."}
-                class="w-full px-3 py-2 rounded-lg bg-black/30 border border-emerald-500/30 text-xs text-emerald-100 focus:outline-none focus:border-teal-400"
-              ></textarea>
-              <div class="flex gap-2">
-                <input
-                  type="text"
-                  bind:value={editDigitalReason}
-                  placeholder={isBn ? "সংশোধনের কারণ (অডিট লগের জন্য)" : "Edit reason (audit log)"}
-                  class="flex-1 h-8 px-2.5 rounded-lg bg-black/30 border border-emerald-500/30 text-[11px] text-emerald-100"
-                />
+              <div class="relative group">
                 <button
                   type="button"
-                  onclick={handleSaveDigitalRx}
-                  disabled={savingDigitalRx || !editDigitalText.trim()}
-                  class="px-3 h-8 rounded-lg bg-teal-500 hover:bg-teal-400 text-[#041815] text-[11px] font-bold cursor-pointer disabled:opacity-50"
+                  onclick={openFullscreenRx}
+                  class="w-full cursor-zoom-in"
+                  aria-label={isBn ? "প্রেসক্রিপশন বড় করে দেখুন" : "View prescription fullscreen"}
                 >
-                  {savingDigitalRx ? "..." : (isBn ? "সেভ ও লগ করুন" : "Save & Log")}
+                  <img
+                    src={unlockedPrescriptionUrl}
+                    alt="Prescription"
+                    class="w-full max-h-96 object-contain rounded-lg border border-emerald-500/20 bg-black/40"
+                  />
+                </button>
+                <button
+                  type="button"
+                  onclick={openFullscreenRx}
+                  class="absolute top-2 right-2 p-2 rounded-lg bg-black/60 text-white opacity-0 group-hover:opacity-100 transition-opacity"
+                  title={isBn ? "ফুলস্ক্রিন দেখুন" : "View Fullscreen"}
+                >
+                  <Maximize2 class="w-4 h-4" />
                 </button>
               </div>
-            </div>
+            {/if}
+
+            <!-- Digital Prescription Display -->
+            {#if unlockedPrescriptionNotes || editDigitalText}
+              <div class="rounded-lg bg-white/5 border border-emerald-500/20 p-4">
+                <h4 class="text-xs font-semibold text-emerald-300 mb-2 flex items-center gap-1.5">
+                  <FileText class="w-3.5 h-3.5" />
+                  {isBn ? "ডিজিটাল প্রেসক্রিপশন টেক্সট" : "Digital Prescription Text"}
+                </h4>
+                <div class="text-sm text-emerald-100 leading-relaxed whitespace-pre-wrap font-mono bg-black/30 rounded-lg p-3 max-h-48 overflow-y-auto">
+                  {unlockedPrescriptionNotes || editDigitalText || (isBn ? "কোনো ডিজিটাল টেক্সট নেই" : "No digital text available")}
+                </div>
+              </div>
+            {/if}
+
+            <!-- Edit Digital Prescription -->
+            <details class="group">
+              <summary class="text-[11px] font-medium text-emerald-200/70 cursor-pointer hover:text-emerald-200 transition select-none">
+                {isBn ? "▸ ডিজিটাল প্রেসক্রিপশন সম্পাদনা করুন" : "▸ Edit Digital Prescription"}
+              </summary>
+              <div class="mt-2 space-y-2">
+                <textarea
+                  rows="6"
+                  bind:value={editDigitalText}
+                  placeholder={isBn ? "ডিজিটাল ওষুধের তালিকা ও ডোজ..." : "Digital medicines list & dosage..."}
+                  class="w-full px-3 py-2.5 rounded-lg bg-black/30 border border-emerald-500/30 text-sm text-emerald-100 font-mono leading-relaxed focus:outline-none focus:border-teal-400 focus:ring-1 focus:ring-teal-400/30"
+                ></textarea>
+                <div class="flex gap-2">
+                  <input
+                    type="text"
+                    bind:value={editDigitalReason}
+                    placeholder={isBn ? "সংশোধনের কারণ (অডিট লগের জন্য)" : "Edit reason (audit log)"}
+                    class="flex-1 h-8 px-2.5 rounded-lg bg-black/30 border border-emerald-500/30 text-[11px] text-emerald-100"
+                  />
+                  <button
+                    type="button"
+                    onclick={handleSaveDigitalRx}
+                    disabled={savingDigitalRx || !editDigitalText.trim()}
+                    class="px-3 h-8 rounded-lg bg-teal-500 hover:bg-teal-400 text-[#041815] text-[11px] font-bold cursor-pointer disabled:opacity-50"
+                  >
+                    {savingDigitalRx ? "..." : (isBn ? "সেভ ও লগ করুন" : "Save & Log")}
+                  </button>
+                </div>
+              </div>
+            </details>
           </div>
         {:else}
           <form onsubmit={handleUnlockPrescription} class="space-y-3">
@@ -541,6 +605,46 @@
           </form>
         {/if}
       </div>
+    </div>
+  </div>
+{/if}
+
+<!-- Fullscreen Prescription Image Viewer -->
+{#if fullscreenRx && unlockedPrescriptionUrl}
+  <div
+    class="fixed inset-0 z-[100] bg-black/95 flex flex-col"
+    role="dialog"
+    aria-label={isBn ? "প্রেসক্রিপশন ফুলস্ক্রিন ভিউয়ার" : "Prescription Fullscreen Viewer"}
+  >
+    <div class="flex items-center justify-between px-4 py-3 bg-black/80 border-b border-white/10">
+      <span class="text-sm font-semibold text-white">
+        {isBn ? "প্রেসক্রিপশন ইমেজ" : "Prescription Image"} — #{selectedOrder?.order_number || ''}
+      </span>
+      <div class="flex items-center gap-2">
+        <button onclick={zoomOut} class="p-2 rounded-lg bg-white/10 hover:bg-white/20 text-white transition" title="Zoom Out">
+          <ZoomOut class="w-4 h-4" />
+        </button>
+        <span class="text-xs text-white/70 min-w-[3rem] text-center">{Math.round(rxZoom * 100)}%</span>
+        <button onclick={zoomIn} class="p-2 rounded-lg bg-white/10 hover:bg-white/20 text-white transition" title="Zoom In">
+          <ZoomIn class="w-4 h-4" />
+        </button>
+        <button onclick={rotateRx} class="p-2 rounded-lg bg-white/10 hover:bg-white/20 text-white transition" title="Rotate">
+          <RotateCw class="w-4 h-4" />
+        </button>
+        <div class="w-px h-6 bg-white/20 mx-1"></div>
+        <button onclick={closeFullscreenRx} class="p-2 rounded-lg bg-white/10 hover:bg-white/20 text-white transition" title="Close">
+          <X class="w-5 h-5" />
+        </button>
+      </div>
+    </div>
+    <div class="flex-1 overflow-auto flex items-center justify-center p-4">
+      <img
+        src={unlockedPrescriptionUrl}
+        alt="Prescription fullscreen"
+        class="max-w-none transition-transform duration-200 ease-out select-none"
+        style="transform: scale({rxZoom}) rotate({rxRotation}deg);"
+        draggable="false"
+      />
     </div>
   </div>
 {/if}

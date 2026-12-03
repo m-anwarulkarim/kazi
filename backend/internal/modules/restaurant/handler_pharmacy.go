@@ -130,8 +130,15 @@ func (h *RestaurantHandler) UnlockPrescription(db *gorm.DB) http.HandlerFunc {
 			prescURL = *ord.PrescriptionURL
 		}
 
+		var prescDigital string
+		_ = db.WithContext(r.Context()).Raw(
+			`SELECT COALESCE(metadata->>'prescription_digital', '') FROM orders WHERE id = ?`,
+			orderID,
+		).Scan(&prescDigital).Error
+
 		response.Success(w, http.StatusOK, "Prescription unlocked", map[string]interface{}{
-			"prescription_url": prescURL,
+			"prescription_url":   prescURL,
+			"prescription_notes": prescDigital,
 		})
 	}
 }

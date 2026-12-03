@@ -34,6 +34,8 @@ export interface MerchantProfile {
 	phone?: string;
 	business_type?: string;
 	pharmacy_code?: string;
+	enabled_features?: string[];
+	disabled_features?: string[];
 	staff_role: StaffRole;
 }
 
@@ -156,6 +158,8 @@ class MerchantStore {
 						phone: d.phone,
 						business_type: d.business_type ? String(d.business_type) : undefined,
 						pharmacy_code: d.pharmacy_code ? String(d.pharmacy_code) : undefined,
+						enabled_features: Array.isArray(d.enabled_features) ? d.enabled_features : undefined,
+						disabled_features: Array.isArray(d.disabled_features) ? d.disabled_features : undefined,
 						staff_role: normalizeStaffRole(d.access_role ?? d.staff_role ?? d.my_role)
 					};
 					this.error = '';

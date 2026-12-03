@@ -27,6 +27,8 @@ type CreateOrderRequest struct {
 	CustomerName        string             `json:"customer_name,omitempty"`
 	CustomerPhone       string             `json:"customer_phone,omitempty"`
 	CustomerEmail       string             `json:"customer_email,omitempty"`
+	PrescriptionURL     string             `json:"prescription_url,omitempty" validate:"omitempty,max=500"`
+	PrescriptionDigital string             `json:"prescription_digital,omitempty"`
 	Items               []OrderItemRequest `json:"items" validate:"required,min=1"`
 	IdempotencyKey      string             `json:"idempotency_key,omitempty" validate:"omitempty,max=128"`
 }
@@ -300,6 +302,7 @@ type OrderResponse struct {
 	TableNumber            string                      `json:"table_number,omitempty"`
 	CurbsideVehicle        string                      `json:"curbside_vehicle,omitempty"`
 	TransactionID          string                      `json:"transaction_id,omitempty"`
+	HasPrescription        bool                        `json:"has_prescription,omitempty"`
 	CreatedAt              string                      `json:"created_at"`
 	AccessToken            string                      `json:"access_token,omitempty"`
 	RefreshToken           string                      `json:"refresh_token,omitempty"`

@@ -15,6 +15,7 @@
   import { normalizePhone, normalizePhoneForCountry, looksLikeEmail, passwordStrength } from "$lib/auth/phone";
   import { userLocation } from "$lib/stores/location.svelte";
   import { describeAuthFailure, type AuthFeedback } from "$lib/auth/login-feedback";
+  import { getAllBusinessTypes, getBusinessTypeConfig } from '$lib/config/business-types';
   import {
     UtensilsCrossed,
     Store,
@@ -44,6 +45,7 @@
   let businessName = $state("");
   let businessType = $state("restaurant");
   let drugLicenseNumber = $state("");
+  let dynamicFieldValues = $state<Record<string, any>>({});
   let ownerName = $state("");
   let phone = $state("");
   let email = $state("");
@@ -98,12 +100,16 @@
   );
   const strengthColor = ["bg-slate-300", "bg-rose-500", "bg-amber-500", "bg-orange-400", "bg-emerald-400"];
 
-  const CATEGORIES = [
-    { id: "restaurant", labelBn: "রেস্তোরাঁ ও ক্যাফে", labelEn: "Restaurant & Cafe", icon: UtensilsCrossed, descBn: "খাবার ও ফাস্টফুড", descEn: "Dine-in & takeaways" },
-    { id: "grocery", labelBn: "গ্রোসারি ও সুপারশপ", labelEn: "Grocery & Mart", icon: ShoppingBag, descBn: "মুদি ও নিত্যপ্রয়োজনীয়", descEn: "Groceries & FMCG" },
-    { id: "cloud_kitchen", labelBn: "ক্লাউড কিচেন", labelEn: "Cloud Kitchen", icon: CookingPot, descBn: "হোমমেড ও ডেলিভারি অনলি", descEn: "Delivery-only food" },
-    { id: "pharmacy", labelBn: "ফার্মেসি", labelEn: "Pharmacy", icon: Pill, descBn: "ওষুধ ও হেলথকেয়ার", descEn: "Medicine & Health" }
-  ];
+  const CATEGORIES = getAllBusinessTypes().map(bt => ({
+    id: bt.id,
+    labelBn: bt.labelBn,
+    labelEn: bt.labelEn,
+    icon: bt.icon,
+    descBn: bt.descBn,
+    descEn: bt.descEn
+  }));
+
+  const dynamicFields = $derived(getBusinessTypeConfig(businessType).registrationFields);
 
   const DEFAULT_CITIES = [
     { id: "Nilphamari", nameBn: "নীলফামারী", nameEn: "Nilphamari" },
@@ -317,6 +323,10 @@
   }
 
   onMount(async () => {
+    const urlType = new URL(window.location.href).searchParams.get('type');
+    if (urlType && CATEGORIES.some(c => c.id === urlType)) {
+      businessType = urlType;
+    }
     if (auth.isLoggedIn && auth.user) {
       if (!ownerName && auth.user.full_name) ownerName = auth.user.full_name;
       if (!phone && auth.user.phone) phone = auth.user.phone;
@@ -400,17 +410,25 @@
       const createOnboardingDraft = async () => {
         try {
           const storePhone = normalizedPhone ?? phone.trim();
+          const extraFields: Record<string, any> = {};
+          for (const f of dynamicFields) {
+            const v = dynamicFieldValues[f.key];
+            if (v !== undefined && v !== '' && !(Array.isArray(v) && v.length === 0)) {
+              extraFields[f.key] = v;
+            }
+          }
+          if (drugLicenseNumber.trim()) {
+            extraFields.drug_license_number = drugLicenseNumber.trim();
+          }
           await api.post("/restaurants/onboarding", {
             business_name: businessName.trim(),
             business_type: businessType,
-            ...(businessType === "pharmacy" && drugLicenseNumber.trim()
-              ? { drug_license_number: drugLicenseNumber.trim() }
-              : {}),
             country_code: country.code,
             store_phone: storePhone,
             full_address: `${address.trim()}, ${city}`,
             latitude: coords.lat,
-            longitude: coords.lng
+            longitude: coords.lng,
+            ...extraFields
           });
         } catch (err) {
           console.warn("Initial merchant onboarding apply notice:", err);
@@ -719,34 +737,86 @@
           </div>
         </div>
 
-        {#if businessType === "pharmacy"}
-          <div class="rounded-2xl bg-emerald-500/10 border border-emerald-400/30 p-4 space-y-3">
-            <div class="flex items-center justify-between gap-2 flex-wrap">
-              <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
-                <Pill class="w-3.5 h-3.5" />
-                {isBn ? "ফার্মেসি রেজিস্ট্রেশন" : "Pharmacy Registration"}
-              </span>
-              <a href="/pharmacy/quick-register" class="text-[11px] text-teal-300 hover:underline font-medium">
-                {isBn ? "১-পৃষ্ঠার কুইক রেজিস্টার →" : "1-Page Quick Register →"}
-              </a>
-            </div>
-            <p class="text-xs text-emerald-100/80 leading-relaxed">
-              {isBn
-                ? "ফার্মেসি হিসেবে রেজিস্ট্রেশন করলে আপনি একটি PHM-XXXX কোড এবং প্রেসক্রিপশন ভল্ট অ্যাক্সেস পাবেন।"
-                : "Registering as a Pharmacy grants you a PHM-XXXX code and Prescription Vault access."}
-            </p>
-            <div class="space-y-1.5">
-              <label for="reg-drug-license" class="text-xs font-bold text-emerald-200 flex items-center justify-between">
-                <span>{isBn ? "ড্রাগ লাইসেন্স নম্বর" : "Drug License Number"}</span>
-              </label>
-              <input
-                id="reg-drug-license"
-                type="text"
-                bind:value={drugLicenseNumber}
-                placeholder="DL-XXXX-XXXX"
-                class="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.04] border border-emerald-400/30 text-sm text-white font-mono placeholder:text-slate-500 focus:outline-none focus:border-emerald-400"
-              />
-            </div>
+        {#if dynamicFields.length > 0}
+          <div class="rounded-2xl bg-violet-500/10 border border-violet-400/30 p-4 space-y-3">
+            <h3 class="text-xs font-bold text-violet-200">
+              {isBn ? 'অতিরিক্ত তথ্য' : 'Additional Details'}
+            </h3>
+            {#each dynamicFields as field}
+              {#if field.type === 'text'}
+                <div class="space-y-1.5">
+                  <label class="text-xs font-bold text-slate-300 flex items-center justify-between">
+                    <span>{isBn ? field.labelBn : field.labelEn}</span>
+                    {#if field.required}<span class="text-rose-400 text-xs">*</span>{/if}
+                  </label>
+                  <input
+                    type="text"
+                    bind:value={dynamicFieldValues[field.key]}
+                    placeholder={isBn ? (field.placeholderBn ?? '') : (field.placeholderEn ?? '')}
+                    class="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.04] border border-white/10 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 transition-all"
+                  />
+                </div>
+              {:else if field.type === 'number'}
+                <div class="space-y-1.5">
+                  <label class="text-xs font-bold text-slate-300 flex items-center justify-between">
+                    <span>{isBn ? field.labelBn : field.labelEn}</span>
+                    {#if field.required}<span class="text-rose-400 text-xs">*</span>{/if}
+                  </label>
+                  <input
+                    type="number"
+                    bind:value={dynamicFieldValues[field.key]}
+                    placeholder={isBn ? (field.placeholderBn ?? '') : (field.placeholderEn ?? '')}
+                    class="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.04] border border-white/10 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 transition-all"
+                  />
+                </div>
+              {:else if field.type === 'toggle'}
+                <label class="flex items-center gap-3 cursor-pointer py-1">
+                  <input type="checkbox" bind:checked={dynamicFieldValues[field.key]} class="sr-only peer" />
+                  <div class="w-11 h-6 bg-white/10 rounded-full peer-checked:bg-violet-500 relative after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:after:translate-x-5"></div>
+                  <span class="text-xs font-bold text-slate-300">{isBn ? field.labelBn : field.labelEn}</span>
+                </label>
+              {:else if field.type === 'select' && field.options}
+                <div class="space-y-1.5">
+                  <label class="text-xs font-bold text-slate-300">
+                    {isBn ? field.labelBn : field.labelEn}
+                  </label>
+                  <select
+                    bind:value={dynamicFieldValues[field.key]}
+                    class="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.04] border border-white/10 text-sm text-white focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 transition-all"
+                  >
+                    <option value="">{isBn ? 'নির্বাচন করুন' : 'Select...'}</option>
+                    {#each field.options as opt}
+                      <option value={opt.id}>{isBn ? opt.labelBn : opt.labelEn}</option>
+                    {/each}
+                  </select>
+                </div>
+              {:else if field.type === 'multi-select' && field.options}
+                <div class="space-y-1.5">
+                  <label class="text-xs font-bold text-slate-300">
+                    {isBn ? field.labelBn : field.labelEn}
+                  </label>
+                  <div class="flex flex-wrap gap-2">
+                    {#each field.options as opt}
+                      {@const selected = Array.isArray(dynamicFieldValues[field.key]) && dynamicFieldValues[field.key].includes(opt.id)}
+                      <button
+                        type="button"
+                        onclick={() => {
+                          const arr = Array.isArray(dynamicFieldValues[field.key]) ? [...dynamicFieldValues[field.key]] : [];
+                          if (arr.includes(opt.id)) {
+                            dynamicFieldValues[field.key] = arr.filter((x: string) => x !== opt.id);
+                          } else {
+                            dynamicFieldValues[field.key] = [...arr, opt.id];
+                          }
+                        }}
+                        class="px-3 py-1.5 rounded-full text-xs font-medium border transition-all {selected ? 'bg-violet-500 text-white border-violet-500' : 'bg-white/[0.04] text-slate-300 border-white/15 hover:border-violet-400/50'}"
+                      >
+                        {isBn ? opt.labelBn : opt.labelEn}
+                      </button>
+                    {/each}
+                  </div>
+                </div>
+              {/if}
+            {/each}
           </div>
         {/if}
 

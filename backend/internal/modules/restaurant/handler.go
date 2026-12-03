@@ -73,7 +73,9 @@ func (h *RestaurantHandler) RegisterRoutes(r chi.Router, authMiddleware func(htt
 // caller's capacity. Staff do not receive the owner's bank/tax details.
 type MyRestaurant struct {
 	models.Merchant
-	AccessRole string `json:"access_role"` // owner | manager | cashier | kitchen | staff
+	AccessRole       string   `json:"access_role"`                  // owner | manager | cashier | kitchen | staff
+	EnabledFeatures  []string `json:"enabled_features,omitempty"`
+	DisabledFeatures []string `json:"disabled_features,omitempty"`
 }
 
 func (h *RestaurantHandler) GetMyRestaurant(w http.ResponseWriter, r *http.Request) {
@@ -106,7 +108,13 @@ func (h *RestaurantHandler) GetMyRestaurant(w http.ResponseWriter, r *http.Reque
 		merchant.TaxID = nil
 	}
 
-	response.Success(w, http.StatusOK, "My restaurant", MyRestaurant{Merchant: *merchant, AccessRole: access.Role})
+	enabled, disabled := resolveFeatureFlags(h.service.GetDB(), r.Context(), merchant.ID, merchant.BusinessType)
+	response.Success(w, http.StatusOK, "My restaurant", MyRestaurant{
+		Merchant:         *merchant,
+		AccessRole:       access.Role,
+		EnabledFeatures:  enabled,
+		DisabledFeatures: disabled,
+	})
 }
 
 func (h *RestaurantHandler) GetRestaurants(w http.ResponseWriter, r *http.Request) {

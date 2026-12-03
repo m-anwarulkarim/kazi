@@ -301,6 +301,8 @@ func (s *orderService) CreateOrder(ctx context.Context, customerID uuid.UUID, re
 		CallStatus:  "PENDING",
 		IsPriority:  req.IsPriority && orderFixRequiresRider(orderType),
 
+		PrescriptionDigital: strings.TrimSpace(req.PrescriptionDigital),
+
 		IdempotencyKey: strings.TrimSpace(req.IdempotencyKey),
 		Fingerprint:    orderFingerprint(customerID, req, payMethod),
 	}
@@ -331,6 +333,7 @@ func (s *orderService) CreateOrder(ctx context.Context, customerID uuid.UUID, re
 		ScheduledAt:      req.ScheduledAt,
 		Metadata:         models.JSON(metaJSON),
 		DropoffMode:      normalizeDropoffMode(req.DropoffMode),
+		PrescriptionURL:  StrPtr(strings.TrimSpace(req.PrescriptionURL)),
 	}
 
 	guard := CreateOrderOptions{

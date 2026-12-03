@@ -163,6 +163,9 @@ func (h *RestaurantHandler) SubmitOnboarding(w http.ResponseWriter, r *http.Requ
 		response.Error(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	if req.BusinessType == "grocery" {
+		req.BusinessType = "grocery_mart"
+	}
 	app, err := h.service.SubmitMerchantOnboarding(r.Context(), userID, &req)
 	if err != nil {
 		restoFixFail(w, "SubmitOnboarding", err, http.StatusInternalServerError)
@@ -181,6 +184,9 @@ func (h *RestaurantHandler) UpdateOnboarding(w http.ResponseWriter, r *http.Requ
 	if err := validator.DecodeAndValidate(r.Body, &req); err != nil {
 		response.Error(w, http.StatusBadRequest, err.Error())
 		return
+	}
+	if req.BusinessType == "grocery" {
+		req.BusinessType = "grocery_mart"
 	}
 	app, err := h.service.UpdateMerchantOnboarding(r.Context(), userID, &req)
 	if err != nil {

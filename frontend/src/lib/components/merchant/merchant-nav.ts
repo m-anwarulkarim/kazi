@@ -22,6 +22,7 @@ import {
 } from 'lucide-svelte';
 import { i18n, t} from '$lib/i18n/index.svelte.js';
 import { merchantStore, type Feature } from '../../../routes/(merchant)/merchant/_lib/merchant.svelte';
+import { getBusinessTypeConfig, pathToFeatureKey } from '$lib/config/business-types';
 
 export interface MerchantSubNavItem {
 	title: string;
@@ -51,7 +52,6 @@ export function getMerchantMainNavItems(
 	businessType?: string
 ): MerchantNavItem[] {
 	const isBn = i18n.locale === 'bn' || i18n.isBangla;
-	const isPharmacy = (businessType ?? merchantStore.merchant?.business_type) === 'pharmacy';
 	const badge = (n?: number) => (n && n > 0 ? String(n) : undefined);
 
 	const items: MerchantNavItem[] = [
@@ -251,41 +251,36 @@ export function getMerchantMainNavItems(
 		}
 	];
 
-	if (!isPharmacy) return items;
+	const config = getBusinessTypeConfig(businessType ?? merchantStore.merchant?.business_type ?? 'restaurant');
 
-	const hiddenForPharmacy = new Set([
-		'/merchant/reservations',
-		'/merchant/dine-in',
-		'/merchant/floor-live',
-		'/merchant/floor-plan',
-		'/merchant/subscriptions',
-		'/merchant/boxes'
-	]);
+	let filtered = items.filter(item => !config.hiddenMenuPaths.includes(item.href));
 
-	const pharmacyItems: MerchantNavItem[] = [
-		{
-			title: isBn ? 'প্রেসক্রিপশন ভল্ট' : 'Prescription Vault',
-			href: '/merchant/prescription-vault',
-			icon: ClipboardCheck,
-			badge: 'PHM',
-			badgeType: 'ai'
-		}
-	];
+	filtered = filtered.map(item => {
+		const override = config.menuOverrides[item.href];
+		if (!override) return item;
+		return {
+			...item,
+			title: isBn ? (override.titleBn ?? item.title) : (override.title ?? item.title),
+			...(override.badge ? { badge: override.badge } : {}),
+			...(override.badgeType ? { badgeType: override.badgeType } : {})
+		};
+	});
 
-	for (const item of items) {
-		if (hiddenForPharmacy.has(item.href)) continue;
-		if (item.href === '/merchant') {
-			pharmacyItems.push({ ...item, title: isBn ? 'লাইভ অর্ডার' : 'Live Orders' });
-		} else if (item.href === '/merchant/kds') {
-			pharmacyItems.push({ ...item, title: isBn ? 'অর্ডার বোর্ড' : 'Order Board', badge: 'QUEUE' });
-		} else if (item.href === '/merchant/menu') {
-			pharmacyItems.push({ ...item, title: isBn ? 'ওষুধ ও স্টক' : 'Medicines & Stock' });
-		} else {
-			pharmacyItems.push(item);
-		}
-	}
+	const extras: MerchantNavItem[] = config.extraMenuItems.map(e => ({
+		title: isBn ? e.titleBn : e.titleEn,
+		href: e.href,
+		icon: e.icon,
+		badge: e.badge,
+		badgeType: e.badgeType
+	}));
 
-	return pharmacyItems;
+	const disabledByAdmin = new Set(merchantStore.merchant?.disabled_features ?? []);
+	const finalItems = [...extras, ...filtered].filter(item => {
+		const fk = pathToFeatureKey(item.href);
+		return !fk || !disabledByAdmin.has(fk);
+	});
+
+	return finalItems;
 }
 
 export function isMerchantSubItemActive(pathname: string, href: string, allHrefs?: string[]): boolean {

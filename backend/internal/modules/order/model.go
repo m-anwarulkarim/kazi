@@ -117,6 +117,8 @@ type OrderMetadata struct {
 	IsPriority            bool   `json:"is_priority,omitempty"`
 	ArrivedAtRestaurantAt string `json:"arrived_at_restaurant_at,omitempty"`
 
+	PrescriptionDigital string `json:"prescription_digital,omitempty"`
+
 	IdempotencyKey string `json:"idempotency_key,omitempty"`
 	Fingerprint    string `json:"fingerprint,omitempty"`
 }
@@ -203,6 +205,7 @@ func ToOrderResponse(o *models.Order) *OrderResponse {
 		CurbsideVehicle:    DerefStr(o.CurbsideVehicle),
 		DropoffMode:        o.DropoffMode,
 		IsPriorityDelivery: meta.IsPriority,
+		HasPrescription:    o.PrescriptionURL != nil && *o.PrescriptionURL != "",
 		CreatedAt:          o.CreatedAt.Format(time.RFC3339),
 	}
 
