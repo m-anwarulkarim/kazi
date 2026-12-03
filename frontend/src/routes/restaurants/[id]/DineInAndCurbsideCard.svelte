@@ -240,54 +240,43 @@
 			{/if}
 		</div>
 
-		<!-- ═══ Dine-In Visual Section ═══ -->
+		<!-- ═══ Dine-In Visual Section (1 clean 2-col row on mobile & desktop) ═══ -->
 		{#if !previewLoading && (hasFloorPlan || bookingEnabled)}
 			<div class="border-t border-slate-100 dark:border-slate-800">
-				<div class="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-slate-100 dark:divide-slate-800">
+				<div class="grid grid-cols-2 divide-x divide-slate-100 dark:divide-slate-800">
 
 					<!-- Floor Map Preview Card -->
 					<a
 						href="/restaurants/{merchantId}/floor-map"
-						class="group relative p-5 hover:bg-gradient-to-br hover:from-emerald-50/50 hover:to-teal-50/30 dark:hover:from-emerald-950/20 dark:hover:to-teal-950/10 transition-all duration-300"
+						class="group relative p-3 sm:p-5 hover:bg-gradient-to-br hover:from-emerald-50/50 hover:to-teal-50/30 dark:hover:from-emerald-950/20 dark:hover:to-teal-950/10 transition-all duration-300 flex items-center justify-between gap-2.5"
 					>
-						<div class="flex items-start gap-4">
-							<!-- Icon -->
-							<div class="shrink-0 w-14 h-14 rounded-2xl bg-gradient-to-br from-[#00EB79]/20 to-emerald-200/30 dark:from-[#00EB79]/10 dark:to-emerald-900/20 flex items-center justify-center group-hover:scale-105 transition-transform">
-								<Compass class="w-7 h-7 text-[#00EB79]" />
+						<div class="flex items-center gap-2.5 sm:gap-3.5 min-w-0">
+							<div class="shrink-0 w-9 h-9 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-gradient-to-br from-[#00EB79]/20 to-emerald-200/30 dark:from-[#00EB79]/10 dark:to-emerald-900/20 flex items-center justify-center group-hover:scale-105 transition-transform">
+								<Compass class="w-4 h-4 sm:w-6 sm:h-6 text-[#00EB79]" />
 							</div>
 
 							<div class="flex-1 min-w-0">
-								<div class="flex items-center gap-2 mb-1">
-									<h3 class="text-sm font-black text-slate-900 dark:text-white">
-										{isBn ? 'ইন্টারেক্টিভ ফ্লোর ম্যাপ' : 'Interactive Floor Map'}
+								<div class="flex items-center gap-1">
+									<h3 class="text-xs sm:text-sm font-black text-slate-900 dark:text-white truncate">
+										{isBn ? 'ফ্লোর ম্যাপ' : 'Floor Map'}
 									</h3>
-									<ArrowRight class="w-4 h-4 text-slate-400 group-hover:text-[#00EB79] group-hover:translate-x-0.5 transition-all" />
+									<ArrowRight class="w-3.5 h-3.5 text-slate-400 group-hover:text-[#00EB79] shrink-0" />
 								</div>
-								<p class="text-[11px] text-slate-500 leading-relaxed mb-2.5">
+								<p class="hidden sm:block text-[11px] text-slate-500 leading-relaxed mt-0.5 mb-2">
 									{isBn
-										? 'রেস্টুরেন্টের সম্পূর্ণ লেআউট দেখুন এবং আপনার পছন্দের টেবিল বাছাই করুন'
-										: 'Explore the full restaurant layout and choose your favorite table'}
+										? 'রেস্টুরেন্টের লেআউট দেখে পছন্দের টেবিল বাছাই করুন'
+										: 'Explore layout & pick your favorite table'}
 								</p>
-
-								<!-- Mini Stats -->
 								{#if totalTables > 0}
-									<div class="flex flex-wrap items-center gap-2">
+									<div class="flex flex-wrap items-center gap-1.5 mt-1 sm:mt-0">
 										{#if freeTables > 0}
-											<span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-100 dark:bg-emerald-900/30 text-[10px] font-bold text-emerald-700 dark:text-emerald-400">
-												<CheckCircle2 class="w-3 h-3" />
-												{freeTables}/{totalTables} {isBn ? 'খালি' : 'available'}
+											<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-emerald-100 dark:bg-emerald-900/30 text-[10px] font-bold text-emerald-700 dark:text-emerald-400">
+												<CheckCircle2 class="w-2.5 h-2.5" />
+												{freeTables}/{totalTables} {isBn ? 'খালি' : 'free'}
 											</span>
 										{/if}
-										{#each areaNames.slice(0, 3) as area}
-											<span class="inline-flex items-center gap-0.5 px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-[10px] font-medium text-slate-600 dark:text-slate-400">
-												<MapPin class="w-2.5 h-2.5" /> {area}
-											</span>
-										{/each}
-									</div>
-								{:else if areaNames.length > 0}
-									<div class="flex flex-wrap items-center gap-2">
-										{#each areaNames.slice(0, 3) as area}
-											<span class="inline-flex items-center gap-0.5 px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-[10px] font-medium text-slate-600 dark:text-slate-400">
+										{#each areaNames.slice(0, 2) as area}
+											<span class="hidden md:inline-flex items-center gap-0.5 px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[10px] font-medium text-slate-600 dark:text-slate-400">
 												<MapPin class="w-2.5 h-2.5" /> {area}
 											</span>
 										{/each}
@@ -296,18 +285,18 @@
 							</div>
 						</div>
 
-						<!-- Visual Mini Floor Plan Preview -->
-						<div class="hidden sm:flex flex-col items-center justify-center shrink-0 rounded-2xl border border-emerald-500/30 bg-emerald-950/40 dark:bg-emerald-950/60 p-2.5 gap-1.5 group-hover:border-[#00EB79]/60 group-hover:shadow-md group-hover:shadow-[#00EB79]/10 transition-all">
-							<div class="grid grid-cols-3 gap-1.5">
-								<span class="w-4 h-4 rounded-md bg-[#00EB79]/80 border border-[#00EB79] shadow-xs"></span>
-								<span class="w-4 h-4 rounded-md bg-[#00EB79]/80 border border-[#00EB79] shadow-xs"></span>
-								<span class="w-4 h-4 rounded-md bg-slate-600/60 border border-slate-500/50"></span>
-								<span class="w-4 h-4 rounded-full bg-[#00EB79]/80 border border-[#00EB79] shadow-xs"></span>
-								<span class="w-4 h-4 rounded-md bg-amber-400/70 border border-amber-400"></span>
-								<span class="w-4 h-4 rounded-full bg-[#00EB79]/80 border border-[#00EB79] shadow-xs"></span>
+						<!-- Visual Mini Floor Plan Preview (Desktop) -->
+						<div class="hidden lg:flex flex-col items-center justify-center shrink-0 rounded-2xl border border-emerald-500/30 bg-emerald-950/40 dark:bg-emerald-950/60 p-2 gap-1 group-hover:border-[#00EB79]/60 transition-all">
+							<div class="grid grid-cols-3 gap-1">
+								<span class="w-3 h-3 rounded bg-[#00EB79]/80"></span>
+								<span class="w-3 h-3 rounded bg-[#00EB79]/80"></span>
+								<span class="w-3 h-3 rounded bg-slate-600/60"></span>
+								<span class="w-3 h-3 rounded-full bg-[#00EB79]/80"></span>
+								<span class="w-3 h-3 rounded bg-amber-400/70"></span>
+								<span class="w-3 h-3 rounded-full bg-[#00EB79]/80"></span>
 							</div>
-							<span class="text-[9px] font-bold text-emerald-300 tracking-wide">
-								{isBn ? 'ম্যাপ দেখুন' : 'View Map'}
+							<span class="text-[9px] font-bold text-emerald-300">
+								{isBn ? 'ম্যাপ' : 'Map'}
 							</span>
 						</div>
 					</a>
@@ -316,45 +305,37 @@
 					<button
 						type="button"
 						onclick={() => { bookingType = 'dine_in'; reserveOpen = true; }}
-						class="group relative p-5 text-left hover:bg-gradient-to-br hover:from-indigo-50/50 hover:to-purple-50/30 dark:hover:from-indigo-950/20 dark:hover:to-purple-950/10 transition-all duration-300 cursor-pointer"
+						class="group relative p-3 sm:p-5 text-left hover:bg-gradient-to-br hover:from-indigo-50/50 hover:to-purple-50/30 dark:hover:from-indigo-950/20 dark:hover:to-purple-950/10 transition-all duration-300 cursor-pointer flex items-center gap-2.5 sm:gap-3.5"
 					>
-						<div class="flex items-start gap-4">
-							<!-- Icon -->
-							<div class="shrink-0 w-14 h-14 rounded-2xl bg-gradient-to-br from-indigo-100 to-purple-100 dark:from-indigo-900/30 dark:to-purple-900/20 flex items-center justify-center group-hover:scale-105 transition-transform">
-								<CalendarClock class="w-7 h-7 text-indigo-600 dark:text-indigo-400" />
+						<div class="shrink-0 w-9 h-9 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-gradient-to-br from-indigo-100 to-purple-100 dark:from-indigo-900/30 dark:to-purple-900/20 flex items-center justify-center group-hover:scale-105 transition-transform">
+							<CalendarClock class="w-4 h-4 sm:w-6 sm:h-6 text-indigo-600 dark:text-indigo-400" />
+						</div>
+
+						<div class="flex-1 min-w-0">
+							<div class="flex items-center gap-1">
+								<h3 class="text-xs sm:text-sm font-black text-slate-900 dark:text-white truncate">
+									{isBn ? 'টেবিল রিজার্ভ' : 'Reserve Table'}
+								</h3>
+								<ArrowRight class="w-3.5 h-3.5 text-slate-400 group-hover:text-indigo-500 shrink-0" />
 							</div>
-
-							<div class="flex-1 min-w-0">
-								<div class="flex items-center gap-2 mb-1">
-									<h3 class="text-sm font-black text-slate-900 dark:text-white">
-										{isBn ? 'টেবিল রিজার্ভ করুন' : 'Reserve a Table'}
-									</h3>
-									<ArrowRight class="w-4 h-4 text-slate-400 group-hover:text-indigo-500 group-hover:translate-x-0.5 transition-all" />
-								</div>
-								<p class="text-[11px] text-slate-500 leading-relaxed mb-2.5">
-									{isBn
-										? 'ডাইন-ইন টেবিল বুক করুন অথবা কার্বসাইড গাড়ি পিকআপ শিডিউল করুন'
-										: 'Book a dine-in table or schedule a curbside car pickup'}
-								</p>
-
-								<!-- Features -->
-								<div class="flex flex-wrap items-center gap-2">
-									<span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-indigo-100 dark:bg-indigo-900/30 text-[10px] font-bold text-indigo-700 dark:text-indigo-400">
-										<UtensilsCrossed class="w-2.5 h-2.5" /> {isBn ? 'ডাইন-ইন' : 'Dine-In'}
+							<p class="hidden sm:block text-[11px] text-slate-500 leading-relaxed mt-0.5 mb-2">
+								{isBn
+									? 'ডাইন-ইন টেবিল বা কার্বসাইড পিকআপ বুক করুন'
+									: 'Book a dine-in table or curbside pickup'}
+							</p>
+							<div class="flex flex-wrap items-center gap-1.5 mt-1 sm:mt-0">
+								{#if availableSlots > 0}
+									<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-emerald-100 dark:bg-emerald-900/30 text-[10px] font-bold text-emerald-700 dark:text-emerald-400">
+										<Clock class="w-2.5 h-2.5" /> {availableSlots} {isBn ? 'স্লট' : 'slots'}
 									</span>
-									<span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-purple-100 dark:bg-purple-900/30 text-[10px] font-bold text-purple-700 dark:text-purple-400">
-										<Car class="w-2.5 h-2.5" /> {isBn ? 'কার্বসাইড' : 'Curbside'}
+								{:else}
+									<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-indigo-100 dark:bg-indigo-900/30 text-[10px] font-bold text-indigo-700 dark:text-indigo-400">
+										<UtensilsCrossed class="w-2.5 h-2.5" /> {isBn ? 'বুক করুন' : 'Book now'}
 									</span>
-									{#if availableSlots > 0}
-										<span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-100 dark:bg-emerald-900/30 text-[10px] font-bold text-emerald-700 dark:text-emerald-400">
-											<Clock class="w-2.5 h-2.5" /> {availableSlots} {isBn ? 'স্লট খালি' : 'slots open'}
-										</span>
-									{:else}
-										<span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-100 dark:bg-amber-900/30 text-[10px] font-bold text-amber-700 dark:text-amber-400">
-											<Clock class="w-2.5 h-2.5" /> {isBn ? 'অগ্রিম বুকিং উন্মুক্ত' : 'Advance booking open'}
-										</span>
-									{/if}
-								</div>
+								{/if}
+								<span class="hidden md:inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-purple-100 dark:bg-purple-900/30 text-[10px] font-bold text-purple-700 dark:text-purple-400">
+									<Car class="w-2.5 h-2.5" /> {isBn ? 'কার্বসাইড' : 'Curbside'}
+								</span>
 							</div>
 						</div>
 

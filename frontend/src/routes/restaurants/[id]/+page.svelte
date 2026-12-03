@@ -717,153 +717,100 @@
     />
   {/if}
 
-  <!-- Store Banner Card -->
+  <!-- Compact Store Banner Card -->
   <div
-    class="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white rounded-3xl p-6 sm:p-8 shadow-xl border border-slate-800 relative overflow-hidden"
+    class="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white rounded-2xl sm:rounded-3xl p-4 sm:p-6 shadow-lg border border-slate-800 relative overflow-hidden"
   >
-    <!-- Background Glow -->
     <div
-      class="absolute -right-20 -bottom-20 w-80 h-80 rounded-full bg-white dark:bg-slate-900/5 blur-3xl pointer-events-none"
-    ></div>
-
-    <div
-      class="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6"
+      class="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4"
     >
-      <div class="space-y-3 max-w-2xl">
-        <div
-          class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white dark:bg-slate-900/10 backdrop-blur-md text-emerald-400 text-xs font-bold border border-white/10"
-        >
-          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"
-          ></span>
-          <span>{t("open_for_orders")}</span>
+      <div class="space-y-2 max-w-2xl">
+        <div class="flex flex-wrap items-center gap-2">
+          <div
+            class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/10 text-emerald-400 text-[11px] font-bold border border-white/10"
+          >
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+            <span>{t("open_for_orders")}</span>
+          </div>
+          <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#00EB79]/20 text-[#00EB79] text-[10px] font-bold">
+            <ShieldCheck class="w-3 h-3" />
+            {isPharmacy ? (i18n.isBangla ? "১০০% আসল ওষুধ" : "100% Genuine") : t("halal_highlight")}
+          </span>
         </div>
 
-        <h2 class="text-2xl sm:text-3xl font-black text-white">
+        <h2 class="text-xl sm:text-2xl font-black text-white leading-tight">
           {restaurant?.business_name}
         </h2>
-        <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
-          {restaurant?.description}
-        </p>
+        {#if restaurant?.description}
+          <p class="text-xs text-slate-300 line-clamp-2 leading-relaxed">
+            {restaurant?.description}
+          </p>
+        {/if}
 
-        <div
-          class="flex flex-wrap items-center gap-3 text-xs font-semibold pt-1"
-        >
-          <div
-            class="flex items-center gap-1.5 text-amber-400 bg-white dark:bg-slate-900/10 px-3 py-1.5 rounded-xl border border-white/10"
-          >
-            <Star class="w-3.5 h-3.5 fill-amber-400" />
-            <span
-              >{restaurant?.rating_avg
-                ? `${toBengaliNum(Number(restaurant.rating_avg).toFixed(1))} ${t("rating_label")}`
-                : t("no_ratings_yet")}</span
-            >
-          </div>
-          <div
-            class="flex items-center gap-1.5 text-slate-200 bg-white dark:bg-slate-900/10 px-3 py-1.5 rounded-xl border border-white/10"
-          >
-            <Clock class="w-3.5 h-3.5 text-emerald-400" />
-            <span>{deliveryEstimate.etaText}</span>
-          </div>
+        <div class="flex flex-wrap items-center gap-2 text-[11px] font-semibold">
+          <span class="inline-flex items-center gap-1 text-amber-400 bg-white/10 px-2.5 py-1 rounded-lg">
+            <Star class="w-3 h-3 fill-amber-400" />
+            {restaurant?.rating_avg ? toBengaliNum(Number(restaurant.rating_avg).toFixed(1)) : "New"}
+          </span>
+          <span class="inline-flex items-center gap-1 text-slate-200 bg-white/10 px-2.5 py-1 rounded-lg">
+            <Clock class="w-3 h-3 text-emerald-400" />
+            {deliveryEstimate.etaText}
+          </span>
+          <span class="inline-flex items-center gap-1 text-cyan-200 bg-white/10 px-2.5 py-1 rounded-lg">
+            <Navigation class="w-3 h-3 text-cyan-400" />
+            {deliveryEstimate.distanceText}
+          </span>
           {#if restaurant?.is_busy}
-            <div
-              class="flex items-center gap-1.5 text-amber-950 bg-amber-400 px-3 py-1.5 rounded-xl font-black"
-              role="status"
-              title={t("this_store_is_busy_delivery_may_take_a_little_long")}
-            >
-              <Clock class="w-3.5 h-3.5" />
-              <span
-                >{i18n.isBangla
-                  ? `ব্যস্ত — প্রায় +${toBengaliNum(restaurant.eta_extra_minutes || 15)} মিনিট`
-                  : `Busy — about +${restaurant.eta_extra_minutes || 15} min`}</span
-              >
-            </div>
+            <span class="inline-flex items-center gap-1 text-amber-950 bg-amber-400 px-2.5 py-1 rounded-lg font-black">
+              +{restaurant.eta_extra_minutes || 15}m
+            </span>
           {/if}
-          <div
-            class="flex items-center gap-1.5 text-cyan-200 bg-white dark:bg-slate-900/10 px-3 py-1.5 rounded-xl border border-white/10"
-          >
-            <Navigation class="w-3.5 h-3.5 text-cyan-400" />
-            <span>{deliveryEstimate.distanceText} {t("away")}</span>
-          </div>
-          <div
-            class="flex items-center gap-1.5 text-[#04110D] bg-[#00EB79]/80 px-3 py-1.5 rounded-xl border border-indigo-400/30"
-          >
-            <ShieldCheck class="w-3.5 h-3.5" />
-            <span>{isPharmacy ? (i18n.isBangla ? "১০০% আসল ওষুধ" : "100% Genuine Medicine") : t("halal_highlight")}</span>
-          </div>
         </div>
       </div>
 
-      <!-- Order Mode & Favorite Controls -->
-      <div class="flex flex-col items-start md:items-end gap-3 shrink-0">
-        <div
-          class="inline-flex rounded-xl bg-white/10 p-1 border border-white/15"
-        >
+      <!-- Compact Action Row -->
+      <div class="flex flex-wrap items-center gap-2 shrink-0">
+        <div class="inline-flex rounded-xl bg-white/10 p-1 border border-white/15">
           <button
             type="button"
             onclick={() => (orderMode = "delivery")}
-            class="px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer {orderMode ===
-            'delivery'
-              ? 'bg-white text-slate-900'
-              : 'text-white/80'}"
-            >{i18n.isBangla ? "ডেলিভারি" : "Delivery"}</button
-          >
+            class="px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer {orderMode === 'delivery' ? 'bg-white text-slate-900' : 'text-white/80'}"
+          >{i18n.isBangla ? "ডেলিভারি" : "Delivery"}</button>
           <button
             type="button"
             onclick={() => (orderMode = "pickup")}
-            class="px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer {orderMode ===
-            'pickup'
-              ? 'bg-white text-slate-900'
-              : 'text-white/80'}"
-            >{isPharmacy ? (i18n.isBangla ? "পিকআপ" : "Pickup") : (i18n.isBangla ? "পিকআপ / ডাইন-আউট" : "Pickup / Dine-in")}</button
-          >
+            class="px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer {orderMode === 'pickup' ? 'bg-white text-slate-900' : 'text-white/80'}"
+          >{isPharmacy ? (i18n.isBangla ? "পিকআপ" : "Pickup") : (i18n.isBangla ? "পিকআপ" : "Pickup")}</button>
         </div>
         <button
           type="button"
           onclick={toggleFavorite}
-          class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold border border-white/20 cursor-pointer"
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-white text-[11px] font-bold border border-white/20 cursor-pointer"
         >
-          <Heart
-            class="w-4 h-4 {isFavorite
-              ? 'fill-rose-500 text-rose-500'
-              : 'text-white'}"
-          />
-          <span
-            >{isFavorite
-              ? i18n.isBangla
-                ? "ফেভারিটে যুক্ত"
-                : "Favorited"
-              : i18n.isBangla
-                ? "ফেভারিট করুন"
-                : "Add to Favorites"}</span
-          >
+          <Heart class="w-3.5 h-3.5 {isFavorite ? 'fill-rose-500 text-rose-500' : 'text-white'}" />
+          <span>{isFavorite ? (i18n.isBangla ? "সেভড" : "Saved") : (i18n.isBangla ? "ফেভারিট" : "Favorite")}</span>
         </button>
         <button
           type="button"
           onclick={startGroupOrder}
           disabled={creatingGroupOrder}
-          class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-orange-500/80 to-amber-500/80 hover:from-orange-500 hover:to-amber-500 text-white text-xs font-bold border border-white/20 cursor-pointer disabled:opacity-50"
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 text-white text-[11px] font-bold cursor-pointer disabled:opacity-50"
         >
           {#if creatingGroupOrder}
-            <Loader2 class="w-4 h-4 animate-spin" />
+            <Loader2 class="w-3.5 h-3.5 animate-spin" />
           {:else}
-            <Users class="w-4 h-4" />
+            <Users class="w-3.5 h-3.5" />
           {/if}
           <span>{i18n.isBangla ? "গ্রুপ অর্ডার" : "Group Order"}</span>
         </button>
       </div>
     </div>
 
-    {#if aiReviewSummary}
-      <div
-        class="relative z-10 mt-5 p-4 rounded-2xl bg-white/10 backdrop-blur-md border border-white/15 text-xs text-slate-100 flex items-start gap-2.5"
-      >
-        <Sparkles class="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
+    {#if aiReviewSummary && aiReviewSummary.total_reviews > 0}
+      <div class="relative z-10 mt-3 p-3 rounded-xl bg-white/10 border border-white/15 text-[11px] text-slate-100 flex items-start gap-2">
+        <Sparkles class="w-3.5 h-3.5 text-amber-300 shrink-0 mt-0.5" />
         <div>
-          <span class="font-bold text-amber-300"
-            >{i18n.isBangla
-              ? `AI রিভিউ সামারি (${toBengaliNum(aiReviewSummary.total_reviews)}টি রিভিউ):`
-              : `AI Review Summary (${aiReviewSummary.total_reviews} reviews):`}</span
-          >
+          <span class="font-bold text-amber-300">{i18n.isBangla ? `AI রিভিউ (${toBengaliNum(aiReviewSummary.total_reviews)}):` : `AI Summary (${aiReviewSummary.total_reviews}):`}</span>
           <span class="ml-1 text-slate-200">{aiReviewSummary.summary}</span>
         </div>
       </div>
@@ -1051,38 +998,21 @@
                             >
                               {item.description}
                             </p>
-                            {#if item.description || item.name}
-                              <div class="mt-1.5">
-                                <AITranslateBox text={item.description ? `${item.name}: ${item.description}` : item.name} compact />
-                              </div>
-                            {/if}
-                            <!-- Product Location Distance & Estimated Delivery Time -->
-                            <div
-                              class="flex flex-wrap items-center gap-1.5 mt-2"
-                            >
+                            <!-- Compact Location & Shipping Chip -->
+                            <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
                               {#if item.is_global_shippable}
                                 <span
-                                  class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-800/50 text-[10px] font-bold"
+                                  class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 text-[10px] font-bold"
                                 >
                                   <Plane class="w-3 h-3 shrink-0" />
-                                  <span>{isBn ? 'আন্তর্জাতিক ডেলিভারি' : 'International Shipping'}</span>
+                                  <span>{isBn ? 'গ্লোবাল শিপিং' : 'Global'}</span>
                                 </span>
-                                {#if item.shelf_life_days}
-                                  <span
-                                    class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-300 text-[10px] font-semibold"
-                                  >
-                                    <Clock class="w-3 h-3 shrink-0" />
-                                    <span>{item.shelf_life_days} {isBn ? 'দিন স্থায়িত্ব' : 'days shelf life'}</span>
-                                  </span>
-                                {/if}
                               {:else}
                                 <span
-                                  class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-cyan-50 dark:bg-cyan-950/40 text-cyan-700 dark:text-cyan-300 border border-cyan-200/70 dark:border-cyan-800/50 text-[10px] font-bold"
+                                  class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-cyan-50 dark:bg-cyan-950/40 text-cyan-700 dark:text-cyan-300 text-[10px] font-bold"
                                 >
                                   <MapPin class="w-3 h-3 shrink-0" />
-                                  <span
-                                    >{deliveryEstimate.distanceText}
-                                    {t("away")}</span
+                                  <span>{deliveryEstimate.distanceText}</span>
                                   >
                                 </span>
                                 <span
