@@ -234,18 +234,18 @@
 				<span class="text-[11px] text-slate-400">{t('use_the_arrow_to_see_items_print')}</span>
 			</div>
 
-			<!-- Desktop table -->
-			<div class="hidden lg:block overflow-x-auto">
+			<!-- Desktop table (wide screens) -->
+			<div class="hidden 2xl:block overflow-x-auto">
 				<table class="w-full text-left border-collapse text-xs">
 					<thead class="bg-slate-50/90 border-b border-slate-200/70 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
 						<tr>
-							<th scope="col" class="py-3 px-3.5 whitespace-nowrap">{t('order_time')}</th>
-							<th scope="col" class="py-3 px-3 whitespace-nowrap">{t('address_104')}</th>
-							<th scope="col" class="py-3 px-3 whitespace-nowrap">{t('items')}</th>
-							<th scope="col" class="py-3 px-3 whitespace-nowrap">{t('total_payment')}</th>
-							<th scope="col" class="py-3 px-3 whitespace-nowrap">{t('comm_col_status')}</th>
-							<th scope="col" class="py-3 px-3 whitespace-nowrap">{t('ord_rider_assigned_label')}</th>
-							<th scope="col" class="py-3 px-3.5 text-right whitespace-nowrap">{t('actions')}</th>
+							<th scope="col" class="py-3 px-3 whitespace-nowrap">{t('order_time')}</th>
+							<th scope="col" class="py-3 px-2.5 whitespace-nowrap">{t('address_104')}</th>
+							<th scope="col" class="py-3 px-2.5 whitespace-nowrap">{t('items')}</th>
+							<th scope="col" class="py-3 px-2.5 whitespace-nowrap">{t('total_payment')}</th>
+							<th scope="col" class="py-3 px-2.5 whitespace-nowrap">{t('comm_col_status')}</th>
+							<th scope="col" class="py-3 px-2.5 whitespace-nowrap">{t('ord_rider_assigned_label')}</th>
+							<th scope="col" class="py-3 px-3 text-right whitespace-nowrap">{t('actions')}</th>
 						</tr>
 					</thead>
 					<tbody class="divide-y divide-slate-100">
@@ -355,8 +355,8 @@
 				</table>
 			</div>
 
-			<!-- Mobile / tablet rows -->
-			<div class="lg:hidden divide-y divide-slate-100">
+			<!-- Responsive card rows (mobile, tablet, and standard laptops so actions never clip) -->
+			<div class="2xl:hidden divide-y divide-slate-100">
 				{#each filtered as ord (ord.id)}
 					{@const isExpanded = expandedOrderId === ord.id}
 					<div class="p-3.5 space-y-2">
