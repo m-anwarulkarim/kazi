@@ -428,6 +428,7 @@
             full_address: `${address.trim()}, ${city}`,
             latitude: coords.lat,
             longitude: coords.lng,
+            extra_fields: extraFields,
             ...extraFields
           });
         } catch (err) {

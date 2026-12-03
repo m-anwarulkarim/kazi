@@ -60,6 +60,7 @@
 		mfs_provider?: string;
 		mfs_number?: string;
 		documents?: string | Record<string, string>;
+		metadata?: string | Record<string, unknown>;
 		status: string;
 		reviewer_name?: string;
 		rejection_reason?: string;
@@ -920,6 +921,7 @@
 									<select bind:value={editForm.business_type} class="w-full h-8.5 px-2.5 rounded-md border border-slate-200 bg-white text-xs">
 										<option value="restaurant">Restaurant</option>
 										<option value="grocery">Grocery</option>
+										<option value="grocery_mart">Grocery / Turbo Mart</option>
 										<option value="pharmacy">Pharmacy</option>
 										<option value="fashion">Fashion</option>
 										<option value="electronics">Electronics</option>
@@ -1008,6 +1010,17 @@
 									<span class="text-slate-500 shrink-0">NID</span>
 									<span class="font-mono font-semibold text-slate-900 text-right">{app.nid_number || '—'}</span>
 								</div>
+								{#if app.metadata}
+									{@const metaObj = typeof app.metadata === 'string' ? (() => { try { return JSON.parse(app.metadata); } catch { return {}; } })() : app.metadata}
+									{#each Object.entries(metaObj || {}) as [mKey, mVal]}
+										{#if mVal !== null && mVal !== undefined && mVal !== '' && !(Array.isArray(mVal) && mVal.length === 0)}
+											<div class="flex justify-between gap-2">
+												<span class="text-slate-500 shrink-0 capitalize">{mKey.replace(/_/g, ' ')}</span>
+												<span class="font-semibold text-slate-900 text-right">{Array.isArray(mVal) ? mVal.join(', ') : String(mVal)}</span>
+											</div>
+										{/if}
+									{/each}
+								{/if}
 							</div>
 						</div>
 

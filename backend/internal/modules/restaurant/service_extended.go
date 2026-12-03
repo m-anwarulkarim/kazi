@@ -166,6 +166,7 @@ func (s *restaurantService) validateMerchantOnboardingInput(ctx context.Context,
 }
 
 func (s *restaurantService) SubmitMerchantOnboarding(ctx context.Context, userID uuid.UUID, req *SubmitMerchantOnboardingRequest) (*models.MerchantOnboardingApplication, error) {
+	models.EnsureOnboardingAuditSchema(s.db)
 	if existing, err := s.repo.GetMerchantOnboardingByUserID(ctx, userID); err == nil && existing != nil {
 		if existing.Status == models.MerchantOnboardingPending ||
 			existing.Status == models.MerchantOnboardingDocsUploaded ||
@@ -213,6 +214,11 @@ func (s *restaurantService) SubmitMerchantOnboarding(ctx context.Context, userID
 	}
 	if req.BankRouting != "" {
 		app.BankRouting = &req.BankRouting
+	}
+	if len(req.ExtraFields) > 0 {
+		if metaBytes, mErr := json.Marshal(req.ExtraFields); mErr == nil {
+			app.Metadata = models.JSON(metaBytes)
+		}
 	}
 	if req.MFSProvider != "" {
 		app.MFSProvider = &req.MFSProvider

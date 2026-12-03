@@ -332,6 +332,7 @@ type MerchantApplicationItem struct {
 	MFSProvider     *string    `json:"mfs_provider,omitempty"`
 	MFSNumber       *string    `json:"mfs_number,omitempty"`
 	Documents       string     `json:"documents"`
+	Metadata        string     `json:"metadata,omitempty"`
 	Status          string     `json:"status"`
 	ReviewerID      *uuid.UUID `json:"reviewer_id,omitempty"`
 	ReviewerName    string     `json:"reviewer_name,omitempty"`

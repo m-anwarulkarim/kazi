@@ -41,8 +41,9 @@ type SubmitMerchantOnboardingRequest struct {
 	BankRouting   string   `json:"bank_routing,omitempty"`
 	MFSProvider   string   `json:"mfs_provider,omitempty"`
 	MFSNumber     string   `json:"mfs_number,omitempty"`
-	LogoURL       string   `json:"logo_url,omitempty"`
-	StorePhotoURL string   `json:"store_photo_url,omitempty"`
+	LogoURL       string                 `json:"logo_url,omitempty"`
+	StorePhotoURL string                 `json:"store_photo_url,omitempty"`
+	ExtraFields   map[string]interface{} `json:"extra_fields,omitempty"`
 }
 
 type UploadMerchantDocRequest struct {

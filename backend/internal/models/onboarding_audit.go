@@ -40,7 +40,8 @@ func EnsureOnboardingAuditSchema(db *gorm.DB) {
 			ALTER TABLE merchant_onboarding_applications
 				ADD COLUMN IF NOT EXISTS correction_note TEXT,
 				ADD COLUMN IF NOT EXISTS last_edited_by UUID,
-				ADD COLUMN IF NOT EXISTS last_edited_at TIMESTAMPTZ;
+				ADD COLUMN IF NOT EXISTS last_edited_at TIMESTAMPTZ,
+				ADD COLUMN IF NOT EXISTS metadata JSONB DEFAULT '{}'::jsonb;
 			ALTER TABLE driver_onboarding_applications
 				ADD COLUMN IF NOT EXISTS correction_note TEXT,
 				ADD COLUMN IF NOT EXISTS last_edited_by UUID,

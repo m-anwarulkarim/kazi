@@ -57,6 +57,7 @@ func (r *adminRepo) GetMerchantApplications(ctx context.Context, status, search 
 		        a.bank_name, a.bank_account, a.bank_routing,
 		        a.mfs_provider, a.mfs_number,
 		        COALESCE(a.documents::text, '{}') AS documents,
+		        COALESCE(a.metadata::text, '{}') AS metadata,
 		        a.status, a.reviewer_id,
 		        COALESCE(rev.full_name, '') AS reviewer_name,
 		        a.rejection_reason, a.correction_note, a.last_edited_at, a.reviewed_at, a.created_at, a.updated_at`).
@@ -229,6 +230,7 @@ func (r *adminRepo) UpdateMerchantApplication(ctx context.Context, appID, adminI
 		        a.bank_name, a.bank_account, a.bank_routing,
 		        a.mfs_provider, a.mfs_number,
 		        COALESCE(a.documents::text, '{}') AS documents,
+		        COALESCE(a.metadata::text, '{}') AS metadata,
 		        a.status, a.reviewer_id,
 		        COALESCE(rev.full_name, '') AS reviewer_name,
 		        a.rejection_reason, a.correction_note, a.last_edited_at, a.reviewed_at, a.created_at, a.updated_at`).
@@ -502,11 +504,15 @@ func (r *adminRepo) ReviewMerchantApplication(ctx context.Context, appID, review
 		var existing models.Merchant
 		errFind := tx.Where("user_id = ? AND LOWER(business_name) = LOWER(?)", app.UserID, app.BusinessName).First(&existing).Error
 		if errFind != nil {
+			merchantBusinessType := app.BusinessType
+			if strings.EqualFold(merchantBusinessType, "grocery_mart") {
+				merchantBusinessType = "grocery"
+			}
 			merchant := models.Merchant{
 				UserID:       app.UserID,
 				BusinessName: app.BusinessName,
-				Slug:         fmt.Sprintf("%s-%s", app.BusinessType, uuid.New().String()[:8]),
-				BusinessType: &app.BusinessType,
+				Slug:         fmt.Sprintf("%s-%s", merchantBusinessType, uuid.New().String()[:8]),
+				BusinessType: &merchantBusinessType,
 				CountryID:    countryIDPtr,
 				TaxID:        app.TINNumber,
 				Status:       "active",

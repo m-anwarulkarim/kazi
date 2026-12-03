@@ -29,6 +29,7 @@ type MerchantOnboardingApplication struct {
 	LogoURL         *string    `gorm:"type:text;column:logo_url" json:"logo_url,omitempty"`
 	StorePhotoURL   *string    `gorm:"type:text;column:store_photo_url" json:"store_photo_url,omitempty"`
 	Documents       JSON       `gorm:"type:jsonb;default:'{}'" json:"documents"`
+	Metadata        JSON       `gorm:"type:jsonb;default:'{}';column:metadata" json:"metadata,omitempty"`
 	Status          string     `gorm:"size:20;not null;default:'pending'" json:"status"`
 	ReviewerID      *uuid.UUID `gorm:"type:uuid" json:"reviewer_id,omitempty"`
 	RejectionReason *string    `gorm:"type:text" json:"rejection_reason,omitempty"`
