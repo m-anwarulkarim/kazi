@@ -129,7 +129,8 @@
   let { children }: LayoutProps = $props();
   let isStandalonePortal = $derived(
     page.url.pathname.startsWith("/admin") ||
-      page.url.pathname.startsWith("/merchant") ||
+      (page.url.pathname.startsWith("/merchant") &&
+        !page.url.pathname.startsWith("/merchant/register")) ||
       page.url.pathname.startsWith("/rider"),
   );
 

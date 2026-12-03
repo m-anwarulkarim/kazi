@@ -5,6 +5,7 @@
   import { auth } from "$lib/stores/auth.svelte";
   import { country } from "$lib/stores/country.svelte";
   import { userLocation, type PlaceSuggestion } from "$lib/stores/location.svelte";
+  import { i18n } from "$lib/i18n/index.svelte.js";
   import { toast } from "svelte-sonner";
   import {
     Store,
@@ -76,6 +77,7 @@
   let errorMsg = $state("");
 
   let activeCountry = $derived(COUNTRY_META[selectedCountry] ?? COUNTRY_META.BD);
+  let isBn = $derived(i18n.isBangla);
 
   onMount(() => {
     // Auto-select country from detected market
@@ -328,30 +330,7 @@
   <title>Become a Merchant | KAZI</title>
 </svelte:head>
 
-<div class="min-h-screen bg-[#0B0F0E] text-white flex flex-col font-sans">
-  <!-- Minimal Top Header -->
-  <header class="border-b border-white/10 bg-[#0B0F0E]/95 backdrop-blur-md">
-    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
-      <a href="/" class="flex items-center gap-2.5">
-        <div class="w-8 h-8 rounded-lg bg-[#00EB79] text-[#04110D] flex items-center justify-center font-black text-sm">
-          K
-        </div>
-        <span class="font-black text-lg tracking-tight">KAZI</span>
-      </a>
-      <div class="flex items-center gap-4 text-sm">
-        <a href="/merchant/login" class="text-slate-300 hover:text-white font-medium transition-colors">
-          Sign in
-        </a>
-        <a
-          href="/merchant/dashboard"
-          class="px-4 py-2 rounded-lg bg-[#00EB79] hover:bg-[#00d46d] text-[#04110D] font-bold text-xs transition-colors"
-        >
-          Dashboard
-        </a>
-      </div>
-    </div>
-  </header>
-
+<div class="min-h-[calc(100vh-4rem)] bg-white dark:bg-[#0B0F0E] text-slate-900 dark:text-white flex flex-col font-sans transition-colors">
   <!-- Main 2-Column Content -->
   <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-10 sm:py-14">
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-start">
@@ -359,14 +338,20 @@
       <div class="lg:col-span-7 space-y-6">
         {#if step === "form"}
           <div class="space-y-2">
-            <h1 class="text-3xl sm:text-4xl font-black tracking-tight text-white">Become a merchant</h1>
-            <p class="text-sm text-slate-400">One shop or a national brand: sign-up takes two minutes.</p>
+            <h1 class="text-3xl sm:text-4xl font-black tracking-tight text-slate-900 dark:text-white">
+              {isBn ? "মার্চেন্ট হিসেবে যুক্ত হোন" : "Become a merchant"}
+            </h1>
+            <p class="text-sm text-slate-600 dark:text-slate-400">
+              {isBn ? "একটি দোকান বা বড় ব্র্যান্ড — সাইন-আপ করতে মাত্র দুই মিনিট লাগবে।" : "One shop or a national brand: sign-up takes two minutes."}
+            </p>
           </div>
 
           <form onsubmit={handleFormSubmit} autocomplete="off" class="space-y-5">
             <!-- Business Type Selector -->
             <div class="space-y-2">
-              <span class="block text-xs font-semibold text-slate-300">What type of business are you?</span>
+              <span class="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                {isBn ? "আপনার ব্যবসার ধরন কোনটি?" : "What type of business are you?"}
+              </span>
               <div class="flex flex-wrap gap-2">
                 {#each VERTICALS as v (v.id)}
                   {@const Icon = v.icon}
@@ -375,8 +360,8 @@
                     type="button"
                     onclick={() => (businessType = v.id)}
                     class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold border transition-all cursor-pointer {active
-                      ? 'bg-[#00EB79]/15 border-[#00EB79] text-[#00EB79]'
-                      : 'bg-[#121816] border-white/10 text-slate-300 hover:border-white/25'}"
+                      ? 'bg-[#00EB79]/15 border-[#00c965] dark:border-[#00EB79] text-emerald-700 dark:text-[#00EB79]'
+                      : 'bg-slate-50 dark:bg-[#121816] border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300 hover:border-slate-300 dark:hover:border-white/25'}"
                   >
                     <Icon class="w-3.5 h-3.5" />
                     <span>{v.label}</span>
@@ -388,31 +373,35 @@
             <!-- Business Name & Your Name -->
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div class="space-y-1.5">
-                <label for="ms-business-name" class="block text-xs font-semibold text-slate-300">Business name</label>
+                <label for="ms-business-name" class="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  {isBn ? "দোকান বা ব্যবসার নাম" : "Business name"}
+                </label>
                 <div class="relative">
-                  <Store class="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <Store class="w-4 h-4 text-slate-400 dark:text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     id="ms-business-name"
                     type="text"
                     required
                     bind:value={businessName}
                     placeholder="e.g. Green Valley Store"
-                    class="w-full h-11 pl-10 pr-3.5 rounded-lg bg-[#121816] border border-white/15 focus:border-[#00EB79] focus:outline-none text-sm text-white placeholder:text-slate-500"
+                    class="w-full h-11 pl-10 pr-3.5 rounded-lg bg-white dark:bg-[#121816] border border-slate-300 dark:border-white/15 focus:border-[#00c965] dark:focus:border-[#00EB79] focus:outline-none text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500"
                   />
                 </div>
               </div>
 
               <div class="space-y-1.5">
-                <label for="ms-your-name" class="block text-xs font-semibold text-slate-300">Your name</label>
+                <label for="ms-your-name" class="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  {isBn ? "আপনার নাম" : "Your name"}
+                </label>
                 <div class="relative">
-                  <User class="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <User class="w-4 h-4 text-slate-400 dark:text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     id="ms-your-name"
                     type="text"
                     required
                     bind:value={fullName}
                     placeholder="Full name"
-                    class="w-full h-11 pl-10 pr-3.5 rounded-lg bg-[#121816] border border-white/15 focus:border-[#00EB79] focus:outline-none text-sm text-white placeholder:text-slate-500"
+                    class="w-full h-11 pl-10 pr-3.5 rounded-lg bg-white dark:bg-[#121816] border border-slate-300 dark:border-white/15 focus:border-[#00c965] dark:focus:border-[#00EB79] focus:outline-none text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500"
                   />
                 </div>
               </div>
@@ -421,17 +410,19 @@
             <!-- Mobile Number + Email Address -->
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div class="space-y-2">
-                <label for="ms-phone" class="block text-xs font-semibold text-slate-300">Mobile number</label>
-                <div class="flex rounded-lg bg-[#121816] border border-white/15 focus-within:border-[#00EB79] overflow-hidden">
-                  <div class="relative flex items-center border-r border-white/10 bg-white/[0.03]">
+                <label for="ms-phone" class="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  {isBn ? "মোবাইল নম্বর" : "Mobile number"}
+                </label>
+                <div class="flex rounded-lg bg-white dark:bg-[#121816] border border-slate-300 dark:border-white/15 focus-within:border-[#00c965] dark:focus-within:border-[#00EB79] overflow-hidden">
+                  <div class="relative flex items-center border-r border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/[0.03]">
                     <select
                       aria-label="Country code"
                       bind:value={selectedCountry}
-                      class="appearance-none bg-transparent pl-3 pr-7 h-11 text-xs font-bold text-slate-200 focus:outline-none cursor-pointer"
+                      class="appearance-none bg-transparent pl-3 pr-7 h-11 text-xs font-bold text-slate-700 dark:text-slate-200 focus:outline-none cursor-pointer"
                     >
-                      <option value="BD" class="bg-[#121816]">🇧🇩 +880</option>
-                      <option value="GB" class="bg-[#121816]">🇬🇧 +44</option>
-                      <option value="US" class="bg-[#121816]">🇺🇸 +1</option>
+                      <option value="BD" class="bg-white dark:bg-[#121816]">🇧🇩 +880</option>
+                      <option value="GB" class="bg-white dark:bg-[#121816]">🇬🇧 +44</option>
+                      <option value="US" class="bg-white dark:bg-[#121816]">🇺🇸 +1</option>
                     </select>
                     <ChevronDown class="w-3 h-3 text-slate-400 absolute right-2 pointer-events-none" />
                   </div>
@@ -441,18 +432,18 @@
                     required
                     bind:value={phone}
                     placeholder={activeCountry.placeholder}
-                    class="flex-1 h-11 px-3 bg-transparent text-sm text-white placeholder:text-slate-500 focus:outline-none"
+                    class="flex-1 h-11 px-3 bg-transparent text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none"
                   />
                 </div>
-                <div class="flex items-center gap-2 text-xs text-slate-400">
-                  <span>Send the code by</span>
-                  <div class="inline-flex rounded-full bg-[#121816] border border-white/10 p-0.5">
+                <div class="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+                  <span>{isBn ? "কোড পাঠান:" : "Send the code by"}</span>
+                  <div class="inline-flex rounded-full bg-slate-100 dark:bg-[#121816] border border-slate-200 dark:border-white/10 p-0.5">
                     <button
                       type="button"
                       onclick={() => (channel = "sms")}
                       class="px-2.5 py-1 rounded-full text-[11px] font-bold transition-colors cursor-pointer {channel === 'sms'
-                        ? 'bg-white text-[#04110D]'
-                        : 'text-slate-300 hover:text-white'}"
+                        ? 'bg-slate-900 text-white dark:bg-white dark:text-[#04110D]'
+                        : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'}"
                     >
                       SMS
                     </button>
@@ -460,8 +451,8 @@
                       type="button"
                       onclick={() => (channel = "whatsapp")}
                       class="px-2.5 py-1 rounded-full text-[11px] font-bold transition-colors cursor-pointer {channel === 'whatsapp'
-                        ? 'bg-white text-[#04110D]'
-                        : 'text-slate-300 hover:text-white'}"
+                        ? 'bg-slate-900 text-white dark:bg-white dark:text-[#04110D]'
+                        : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'}"
                     >
                       WhatsApp
                     </button>
@@ -470,20 +461,22 @@
               </div>
 
               <div class="space-y-1.5">
-                <label for="ms-email" class="block text-xs font-semibold text-slate-300">Email address</label>
+                <label for="ms-email" class="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  {isBn ? "ইমেইল অ্যাড্রেস" : "Email address"}
+                </label>
                 <div class="relative">
-                  <Mail class="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <Mail class="w-4 h-4 text-slate-400 dark:text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     id="ms-email"
                     type="email"
                     required
                     bind:value={email}
                     placeholder="you@business.com"
-                    class="w-full h-11 pl-10 pr-3.5 rounded-lg bg-[#121816] border border-white/15 focus:border-[#00EB79] focus:outline-none text-sm text-white placeholder:text-slate-500"
+                    class="w-full h-11 pl-10 pr-3.5 rounded-lg bg-white dark:bg-[#121816] border border-slate-300 dark:border-white/15 focus:border-[#00c965] dark:focus:border-[#00EB79] focus:outline-none text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500"
                   />
                 </div>
-                <p class="text-[11px] text-slate-400 leading-snug">
-                  We will email a code to confirm it. You can sign in with it or your mobile.
+                <p class="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
+                  {isBn ? "কনফার্ম করার জন্য ইমেইলে কোড পাঠানো হবে।" : "We will email a code to confirm it. You can sign in with it or your mobile."}
                 </p>
               </div>
             </div>
@@ -491,11 +484,11 @@
             <!-- Store / Pickup Address with Expanded Point-by-Point Suggestions -->
             <div class="space-y-1.5 relative">
               <div class="flex items-center justify-between gap-2">
-                <label for="ms-pickup-address" class="block text-xs font-semibold text-slate-300">
-                  Store / Pickup address
+                <label for="ms-pickup-address" class="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  {isBn ? "স্টোর / পিকআপ ঠিকানা" : "Store / Pickup address"}
                 </label>
                 {#if pinnedLat !== null && pinnedLng !== null}
-                  <span class="text-[11px] font-semibold text-[#00EB79]">
+                  <span class="text-[11px] font-semibold text-emerald-600 dark:text-[#00EB79]">
                     Exact location pinned ({pinnedLat.toFixed(4)}, {pinnedLng.toFixed(4)})
                   </span>
                 {/if}
@@ -510,8 +503,8 @@
                   value={pickupAddress}
                   oninput={(e) => handleAddressInput((e.currentTarget as HTMLTextAreaElement).value)}
                   onblur={() => setTimeout(() => (showSuggestions = false), 180)}
-                  placeholder="Type street, village, thana, district (e.g. College Road, Debiganj, Panchagarh)..."
-                  class="w-full px-3.5 py-2.5 rounded-lg bg-[#121816] border border-white/15 focus:border-[#00EB79] focus:outline-none text-sm text-white placeholder:text-slate-500 resize-none"
+                  placeholder="House, road, village, thana, district (e.g. College Road, Debiganj, Panchagarh)..."
+                  class="w-full px-3.5 py-2.5 rounded-lg bg-white dark:bg-[#121816] border border-slate-300 dark:border-white/15 focus:border-[#00c965] dark:focus:border-[#00EB79] focus:outline-none text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 resize-none"
                 ></textarea>
                 {#if searchingAddress}
                   <span class="absolute right-3 top-2.5 text-[11px] text-slate-400">Searching places...</span>
@@ -519,18 +512,18 @@
               </div>
 
               {#if showSuggestions && suggestions.length > 0}
-                <div class="absolute left-0 right-0 top-full mt-1 z-30 rounded-xl border border-white/15 bg-[#121816] shadow-2xl max-h-60 overflow-y-auto divide-y divide-white/10">
+                <div class="absolute left-0 right-0 top-full mt-1 z-30 rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-[#121816] shadow-2xl max-h-60 overflow-y-auto divide-y divide-slate-100 dark:divide-white/10">
                   {#each suggestions as sug}
                     <button
                       type="button"
                       onmousedown={() => selectSuggestion(sug)}
-                      class="w-full text-left px-3.5 py-2.5 hover:bg-white/[0.06] flex items-start gap-2.5 cursor-pointer transition-colors"
+                      class="w-full text-left px-3.5 py-2.5 hover:bg-slate-50 dark:hover:bg-white/[0.06] flex items-start gap-2.5 cursor-pointer transition-colors"
                     >
-                      <MapPin class="w-4 h-4 text-[#00EB79] shrink-0 mt-0.5" />
+                      <MapPin class="w-4 h-4 text-emerald-600 dark:text-[#00EB79] shrink-0 mt-0.5" />
                       <div class="min-w-0">
-                        <div class="text-xs font-bold text-white truncate">{sug.title}</div>
+                        <div class="text-xs font-bold text-slate-900 dark:text-white truncate">{sug.title}</div>
                         {#if sug.subtitle}
-                          <div class="text-[11px] text-slate-400 truncate">{sug.subtitle}</div>
+                          <div class="text-[11px] text-slate-500 dark:text-slate-400 truncate">{sug.subtitle}</div>
                         {/if}
                       </div>
                     </button>
@@ -542,7 +535,9 @@
             <!-- Password & Confirm Password -->
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div class="space-y-1.5">
-                <label for="ms-password" class="block text-xs font-semibold text-slate-300">Password</label>
+                <label for="ms-password" class="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  {isBn ? "পাসওয়ার্ড" : "Password"}
+                </label>
                 <div class="relative">
                   <input
                     id="ms-password"
@@ -551,12 +546,12 @@
                     minlength="6"
                     bind:value={password}
                     autocomplete="new-password"
-                    class="w-full h-11 pl-3.5 pr-14 rounded-lg bg-[#121816] border border-white/15 focus:border-[#00EB79] focus:outline-none text-sm text-white"
+                    class="w-full h-11 pl-3.5 pr-14 rounded-lg bg-white dark:bg-[#121816] border border-slate-300 dark:border-white/15 focus:border-[#00c965] dark:focus:border-[#00EB79] focus:outline-none text-sm text-slate-900 dark:text-white"
                   />
                   <button
                     type="button"
                     onclick={() => (showPassword = !showPassword)}
-                    class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400 hover:text-white cursor-pointer"
+                    class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white cursor-pointer"
                   >
                     {showPassword ? "Hide" : "Show"}
                   </button>
@@ -564,7 +559,9 @@
               </div>
 
               <div class="space-y-1.5">
-                <label for="ms-confirm-password" class="block text-xs font-semibold text-slate-300">Confirm password</label>
+                <label for="ms-confirm-password" class="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  {isBn ? "পাসওয়ার্ড নিশ্চিত করুন" : "Confirm password"}
+                </label>
                 <div class="relative">
                   <input
                     id="ms-confirm-password"
@@ -573,12 +570,12 @@
                     minlength="6"
                     bind:value={confirmPassword}
                     autocomplete="new-password"
-                    class="w-full h-11 pl-3.5 pr-14 rounded-lg bg-[#121816] border border-white/15 focus:border-[#00EB79] focus:outline-none text-sm text-white"
+                    class="w-full h-11 pl-3.5 pr-14 rounded-lg bg-white dark:bg-[#121816] border border-slate-300 dark:border-white/15 focus:border-[#00c965] dark:focus:border-[#00EB79] focus:outline-none text-sm text-slate-900 dark:text-white"
                   />
                   <button
                     type="button"
                     onclick={() => (showConfirmPassword = !showConfirmPassword)}
-                    class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400 hover:text-white cursor-pointer"
+                    class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white cursor-pointer"
                   >
                     {showConfirmPassword ? "Hide" : "Show"}
                   </button>
@@ -586,12 +583,12 @@
               </div>
             </div>
 
-            <p class="text-[11px] text-slate-400">
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">
               At least 6 characters. By creating an account you agree to the KAZI Merchant terms and conditions.
             </p>
 
             {#if errorMsg}
-              <div class="p-3 rounded-lg bg-rose-500/15 border border-rose-500/30 text-xs font-medium text-rose-300">
+              <div class="p-3 rounded-lg bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 text-xs font-medium text-rose-700 dark:text-rose-300">
                 {errorMsg}
               </div>
             {/if}
@@ -605,14 +602,14 @@
                 <Loader2 class="w-4 h-4 animate-spin" />
                 <span>Sending code...</span>
               {:else}
-                <span>Continue</span>
+                <span>{isBn ? "পরবর্তী ধাপ" : "Continue"}</span>
               {/if}
             </button>
 
-            <div class="pt-2 border-t border-white/10 text-xs text-slate-400">
-              Already a merchant?
-              <a href="/merchant/login" class="text-[#00EB79] font-semibold hover:underline ml-1 inline-flex items-center gap-1">
-                Sign in <ArrowRight class="w-3 h-3" />
+            <div class="pt-2 border-t border-slate-200 dark:border-white/10 text-xs text-slate-500 dark:text-slate-400">
+              {isBn ? "আগেই মার্চেন্ট অ্যাকাউন্ট আছে?" : "Already a merchant?"}
+              <a href="/merchant/login" class="text-emerald-600 dark:text-[#00EB79] font-semibold hover:underline ml-1 inline-flex items-center gap-1">
+                {isBn ? "সাইন ইন করুন" : "Sign in"} <ArrowRight class="w-3 h-3" />
               </a>
             </div>
           </form>
@@ -622,20 +619,20 @@
           <div class="space-y-6">
             <div class="grid grid-cols-2 gap-2">
               <div class="h-1 rounded-full bg-[#00EB79]"></div>
-              <div class="h-1 rounded-full bg-white/15"></div>
+              <div class="h-1 rounded-full bg-slate-200 dark:bg-white/15"></div>
             </div>
 
             <div class="space-y-1.5">
-              <p class="text-xs font-semibold text-slate-400">Step 1 of 2</p>
-              <h1 class="text-3xl font-black text-white">Confirm your phone</h1>
-              <p class="text-sm text-slate-400">
-                We sent a 6-digit code by {channel === "whatsapp" ? "WhatsApp" : "SMS"}. Default test code: <span class="font-mono font-bold text-[#00EB79]">123456</span>.
+              <p class="text-xs font-semibold text-slate-500 dark:text-slate-400">Step 1 of 2</p>
+              <h1 class="text-3xl font-black text-slate-900 dark:text-white">Confirm your phone</h1>
+              <p class="text-sm text-slate-600 dark:text-slate-400">
+                We sent a 6-digit code by {channel === "whatsapp" ? "WhatsApp" : "SMS"}. Default test code: <span class="font-mono font-bold text-emerald-600 dark:text-[#00EB79]">123456</span>.
               </p>
             </div>
 
             <form onsubmit={handleVerifyPhone} class="space-y-4">
               <div class="space-y-1.5">
-                <label for="ms-phone-code" class="block text-xs font-semibold text-slate-300">Verification code</label>
+                <label for="ms-phone-code" class="block text-xs font-semibold text-slate-700 dark:text-slate-300">Verification code</label>
                 <input
                   id="ms-phone-code"
                   type="text"
@@ -644,12 +641,12 @@
                   required
                   bind:value={phoneCode}
                   placeholder="123456"
-                  class="w-full h-12 px-4 rounded-lg bg-[#121816] border border-white/15 focus:border-[#00EB79] focus:outline-none text-base font-mono tracking-[0.35em] text-white"
+                  class="w-full h-12 px-4 rounded-lg bg-white dark:bg-[#121816] border border-slate-300 dark:border-white/15 focus:border-[#00c965] dark:focus:border-[#00EB79] focus:outline-none text-base font-mono tracking-[0.35em] text-slate-900 dark:text-white"
                 />
               </div>
 
               {#if errorMsg}
-                <div class="p-3 rounded-lg bg-rose-500/15 border border-rose-500/30 text-xs font-medium text-rose-300">
+                <div class="p-3 rounded-lg bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 text-xs font-medium text-rose-700 dark:text-rose-300">
                   {errorMsg}
                 </div>
               {/if}
@@ -666,7 +663,7 @@
               </button>
             </form>
 
-            <div class="text-xs text-slate-400">
+            <div class="text-xs text-slate-500 dark:text-slate-400">
               Entered the wrong number?
               <button
                 type="button"
@@ -674,7 +671,7 @@
                   errorMsg = "";
                   step = "form";
                 }}
-                class="text-[#00EB79] font-semibold hover:underline ml-1 cursor-pointer"
+                class="text-emerald-600 dark:text-[#00EB79] font-semibold hover:underline ml-1 cursor-pointer"
               >
                 Go back
               </button>
@@ -690,19 +687,19 @@
             </div>
 
             <div class="space-y-1.5">
-              <p class="text-xs font-semibold text-slate-400">Step 2 of 2 · Your phone is confirmed.</p>
-              <h1 class="text-3xl font-black text-white">Confirm your email</h1>
-              <p class="text-sm text-slate-400">
-                We sent a 6-digit code to <span class="text-white font-medium">{email}</span>.
+              <p class="text-xs font-semibold text-slate-500 dark:text-slate-400">Step 2 of 2 · Your phone is confirmed.</p>
+              <h1 class="text-3xl font-black text-slate-900 dark:text-white">Confirm your email</h1>
+              <p class="text-sm text-slate-600 dark:text-slate-400">
+                We sent a 6-digit code to <span class="text-slate-900 dark:text-white font-medium">{email}</span>.
                 {#if !emailSentReal}
-                  <span class="text-[#00EB79] font-mono font-semibold"> (Use 123456)</span>
+                  <span class="text-emerald-600 dark:text-[#00EB79] font-mono font-semibold"> (Use 123456)</span>
                 {/if}
               </p>
             </div>
 
             <form onsubmit={handleCompleteSignup} class="space-y-3">
               <div class="space-y-1.5">
-                <label for="ms-email-code" class="block text-xs font-semibold text-slate-300">Verification code</label>
+                <label for="ms-email-code" class="block text-xs font-semibold text-slate-700 dark:text-slate-300">Verification code</label>
                 <input
                   id="ms-email-code"
                   type="text"
@@ -711,12 +708,12 @@
                   required
                   bind:value={emailCode}
                   placeholder="123456"
-                  class="w-full h-12 px-4 rounded-lg bg-[#121816] border border-white/15 focus:border-[#00EB79] focus:outline-none text-base font-mono tracking-[0.35em] text-white"
+                  class="w-full h-12 px-4 rounded-lg bg-white dark:bg-[#121816] border border-slate-300 dark:border-white/15 focus:border-[#00c965] dark:focus:border-[#00EB79] focus:outline-none text-base font-mono tracking-[0.35em] text-slate-900 dark:text-white"
                 />
               </div>
 
               {#if errorMsg}
-                <div class="p-3 rounded-lg bg-rose-500/15 border border-rose-500/30 text-xs font-medium text-rose-300">
+                <div class="p-3 rounded-lg bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 text-xs font-medium text-rose-700 dark:text-rose-300">
                   {errorMsg}
                 </div>
               {/if}
@@ -736,20 +733,20 @@
                 type="button"
                 disabled={resendCountdown > 0 || submitting}
                 onclick={() => handleResendEmail()}
-                class="w-full h-11 rounded-lg bg-[#121816] border border-white/10 text-xs font-semibold text-slate-300 hover:text-white disabled:opacity-50 cursor-pointer transition-colors"
+                class="w-full h-11 rounded-lg bg-slate-100 dark:bg-[#121816] border border-slate-200 dark:border-white/10 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white disabled:opacity-50 cursor-pointer transition-colors"
               >
                 {resendCountdown > 0 ? `Send a new code in ${resendCountdown} s` : "Send a new code"}
               </button>
             </form>
 
-            <div class="border-t border-white/10 pt-4 space-y-3">
+            <div class="border-t border-slate-200 dark:border-white/10 pt-4 space-y-3">
               <button
                 type="button"
                 onclick={() => (showChangeEmail = !showChangeEmail)}
-                class="w-full flex items-center justify-between text-xs font-semibold text-slate-300 hover:text-white cursor-pointer"
+                class="w-full flex items-center justify-between text-xs font-semibold text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white cursor-pointer"
               >
                 <span>Wrong email address? Use a different email</span>
-                <Plus class="w-4 h-4 text-[#00EB79] transition-transform {showChangeEmail ? 'rotate-45' : ''}" />
+                <Plus class="w-4 h-4 text-emerald-600 dark:text-[#00EB79] transition-transform {showChangeEmail ? 'rotate-45' : ''}" />
               </button>
 
               {#if showChangeEmail}
@@ -758,7 +755,7 @@
                     type="email"
                     bind:value={alternateEmail}
                     placeholder="new@business.com"
-                    class="flex-1 h-10 px-3 rounded-lg bg-[#121816] border border-white/15 text-xs text-white focus:border-[#00EB79] focus:outline-none"
+                    class="flex-1 h-10 px-3 rounded-lg bg-white dark:bg-[#121816] border border-slate-300 dark:border-white/15 text-xs text-slate-900 dark:text-white focus:border-[#00c965] dark:focus:border-[#00EB79] focus:outline-none"
                   />
                   <button
                     type="button"
@@ -771,7 +768,7 @@
                 </div>
               {/if}
 
-              <div class="text-xs text-slate-400">
+              <div class="text-xs text-slate-500 dark:text-slate-400">
                 Start over?
                 <button
                   type="button"
@@ -779,7 +776,7 @@
                     errorMsg = "";
                     step = "form";
                   }}
-                  class="text-[#00EB79] font-semibold hover:underline ml-1 cursor-pointer"
+                  class="text-emerald-600 dark:text-[#00EB79] font-semibold hover:underline ml-1 cursor-pointer"
                 >
                   Go back
                 </button>
@@ -791,7 +788,7 @@
 
       <!-- Right Column: "What happens next" + Bespoke Illustration -->
       <div class="lg:col-span-5">
-        <div class="rounded-2xl bg-[#111614] border border-white/10 p-6 space-y-6">
+        <div class="rounded-2xl bg-[#0D1311] text-white border border-slate-200/20 dark:border-white/10 p-6 space-y-6 shadow-xl">
           <h2 class="text-lg font-bold text-white">What happens next</h2>
 
           <div class="space-y-4">
