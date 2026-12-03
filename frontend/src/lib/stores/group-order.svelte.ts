@@ -66,11 +66,62 @@ export interface GroupOrderItem {
 	created_at: string;
 }
 
+const GROUP_SESSION_KEY = 'kazi_active_group_order';
+
+interface SavedGroupSession {
+	groupId: string;
+	memberId: string;
+	merchantId: string;
+	shareCode: string;
+	memberName: string;
+}
+
 class GroupOrderStore {
 	current = $state<GroupOrder | null>(null);
 	myMember = $state<GroupOrderMember | null>(null);
+	savedSession = $state<SavedGroupSession | null>(this.readSession());
 	loading = $state(false);
 	error = $state<string | null>(null);
+
+	private readSession(): SavedGroupSession | null {
+		if (typeof window === 'undefined') return null;
+		try {
+			const raw = localStorage.getItem(GROUP_SESSION_KEY);
+			return raw ? JSON.parse(raw) : null;
+		} catch {
+			return null;
+		}
+	}
+
+	private persistSession(go: GroupOrder | null, member: GroupOrderMember | null) {
+		if (typeof window === 'undefined') return;
+		if (!go || !member || go.status === 'cancelled' || go.status === 'completed' || go.status === 'submitted') {
+			localStorage.removeItem(GROUP_SESSION_KEY);
+			this.savedSession = null;
+			return;
+		}
+		const session: SavedGroupSession = {
+			groupId: go.id,
+			memberId: member.id,
+			merchantId: go.merchant_id,
+			shareCode: go.share_code,
+			memberName: member.guest_name || member.user?.full_name || 'Member'
+		};
+		localStorage.setItem(GROUP_SESSION_KEY, JSON.stringify(session));
+		this.savedSession = session;
+	}
+
+	clearSession() {
+		if (typeof window !== 'undefined') {
+			localStorage.removeItem(GROUP_SESSION_KEY);
+		}
+		this.savedSession = null;
+	}
+
+	isActiveForMerchant(merchantId?: string | null): boolean {
+		if (!merchantId || !this.savedSession) return false;
+		return this.savedSession.merchantId === merchantId;
+	}
 
 	get isOpen() { return this.current?.status === 'open'; }
 	get isLocked() { return this.current?.status === 'locked'; }
@@ -111,6 +162,7 @@ class GroupOrderStore {
 			this.current = res.data ?? null;
 			if (this.current?.members?.[0]) {
 				this.myMember = this.current.members[0];
+				this.persistSession(this.current, this.myMember);
 			}
 			return this.current;
 		} catch (e: unknown) {
@@ -126,6 +178,13 @@ class GroupOrderStore {
 		try {
 			const res = await api.get<GroupOrder>(`/orders/group-orders/${id}`);
 			this.current = res.data ?? null;
+			if (this.current && this.savedSession?.groupId === this.current.id) {
+				const found = this.current.members?.find((m) => m.id === this.savedSession?.memberId && m.status !== 'removed');
+				if (found) {
+					this.myMember = found;
+					this.persistSession(this.current, found);
+				}
+			}
 			return this.current;
 		} catch (e: unknown) {
 			this.error = e instanceof Error ? e.message : 'Failed to load group order';
@@ -163,9 +222,13 @@ class GroupOrderStore {
 			if (opts?.deviceFingerprint) payload.device_fingerprint = opts.deviceFingerprint;
 			if (opts?.referralSource) payload.referral_source = opts.referralSource;
 			const res = await api.post<GroupOrderMember>(`/orders/group-orders/join/${shareCode}`, payload);
-			this.myMember = res.data ?? null;
+			const joinedMember = res.data ?? null;
+			this.myMember = joinedMember;
 			await this.loadByCode(shareCode);
-			return this.myMember;
+			if (this.current && joinedMember) {
+				this.persistSession(this.current, joinedMember);
+			}
+			return joinedMember;
 		} catch (e: unknown) {
 			this.error = e instanceof Error ? e.message : 'Failed to join';
 			throw e;
@@ -262,6 +325,7 @@ class GroupOrderStore {
 		this.myMember = null;
 		this.loading = false;
 		this.error = null;
+		this.clearSession();
 	}
 }
 

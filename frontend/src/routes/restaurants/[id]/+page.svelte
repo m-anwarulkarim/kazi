@@ -356,7 +356,7 @@
     return (selectedAddons[itemId] || []).reduce((sum, a) => sum + (Number(a.price) || 0), 0);
   }
 
-  function handleAddToCart(item: MenuItem) {
+  async function handleAddToCart(item: MenuItem) {
     if (item.is_available === false) {
       toast.error(t("this_item_is_currently_out_of_stock"));
       return;
@@ -366,8 +366,38 @@
     const qty = itemQuantities[item.id] || 1;
     const addons = selectedAddons[item.id] || [];
 
+    const activeMerchantId = restaurant?.id || restId;
+    if (groupOrder.isActiveForMerchant(activeMerchantId) && groupOrder.savedSession?.memberId) {
+      try {
+        await groupOrder.addItem(groupOrder.savedSession.memberId, {
+          productId: item.id,
+          productName: item.name,
+          productNameBn: item.name_bn,
+          productImageUrl: item.image_urls?.[0],
+          quantity: qty,
+          unitPrice: pricePaisa,
+        });
+        toast.success(
+          i18n.isBangla
+            ? `গ্রুপ অর্ডারে যোগ হয়েছে: ${item.name}`
+            : `Added to Group Order: ${item.name}`,
+          {
+            action: {
+              label: i18n.isBangla ? "গ্রুপ দেখুন" : "View Group",
+              onClick: () => goto(`/group-orders/${groupOrder.savedSession?.groupId}`),
+            },
+          }
+        );
+        itemQuantities[item.id] = 1;
+        selectedAddons[item.id] = [];
+      } catch (e: unknown) {
+        toast.error(e instanceof Error ? e.message : "Failed to add to group order");
+      }
+      return;
+    }
+
     const ok = cart.addItem(
-      restaurant?.id || restId,
+      activeMerchantId,
       restaurant?.business_name || "রেস্তোরাঁ",
       { id: item.id, name: item.name, price, image: item.image_urls?.[0] },
       qty,
@@ -594,6 +624,44 @@
       </a>
     {/if}
   </div>
+
+  {#if groupOrder.isActiveForMerchant(restaurant?.id || restId) && groupOrder.savedSession}
+    <div class="rounded-2xl bg-gradient-to-r from-emerald-500/15 via-teal-500/10 to-emerald-500/15 border border-emerald-500/35 p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-emerald-500 text-slate-950 flex items-center justify-center font-black shrink-0">
+          <Users class="w-4 h-4" />
+        </div>
+        <div class="min-w-0">
+          <p class="text-xs sm:text-sm font-black text-slate-900 dark:text-white">
+            {i18n.isBangla
+              ? `গ্রুপ অর্ডার অ্যাক্টিভ (#${groupOrder.savedSession.shareCode})`
+              : `Group Order Active (#${groupOrder.savedSession.shareCode})`}
+          </p>
+          <p class="text-[11px] text-slate-600 dark:text-slate-300">
+            {i18n.isBangla
+              ? `আপনি "${groupOrder.savedSession.memberName}" হিসেবে যেকোনো খাবার যোগ করলে সরাসরি গ্রুপে যুক্ত হবে`
+              : `Items you add as "${groupOrder.savedSession.memberName}" go straight into the group cart`}
+          </p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <Button
+          size="sm"
+          onclick={() => goto(`/group-orders/${groupOrder.savedSession?.groupId}`)}
+          class="bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-black text-xs rounded-xl h-9 px-3.5 cursor-pointer"
+        >
+          {i18n.isBangla ? "গ্রুপ অর্ডারে ফিরুন →" : "Back to Group →"}
+        </Button>
+        <button
+          type="button"
+          onclick={() => groupOrder.clearSession()}
+          class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold text-slate-500 hover:text-rose-500 cursor-pointer"
+        >
+          {i18n.isBangla ? "বন্ধ করুন" : "Exit"}
+        </button>
+      </div>
+    </div>
+  {/if}
 
   {#if (restaurant?.id || restId) && !isPharmacy}
     <DineInAndCurbsideCard

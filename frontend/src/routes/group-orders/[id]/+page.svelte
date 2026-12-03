@@ -40,22 +40,35 @@
   let cancelling = $state(false);
   let selectedSplitMode = $state<'single' | 'equal' | 'per_item'>('single');
 
-  onMount(async () => {
-    try {
-      await groupOrder.load(orderId);
-      loaded = true;
-    } catch {
-      toast.error(isBn ? 'গ্রুপ অর্ডার লোড করা যায়নি' : 'Failed to load group order');
-    }
+  onMount(() => {
+    void (async () => {
+      try {
+        await groupOrder.load(orderId);
+        loaded = true;
+      } catch {
+        toast.error(isBn ? 'গ্রুপ অর্ডার লোড করা যায়নি' : 'Failed to load group order');
+      }
+    })();
+
+    const timer = setInterval(() => {
+      if (groupOrder.current?.status === 'open') {
+        void groupOrder.load(orderId).catch(() => {});
+      }
+    }, 5000);
+    return () => clearInterval(timer);
   });
 
   let go = $derived(groupOrder.current);
   let activeMembers = $derived(
     go?.members?.filter((m) => m.status !== 'removed') ?? []
   );
-  let isMaster = $derived(go?.master_user_id === auth.user?.id);
+  let isMaster = $derived(Boolean(auth.user?.id && go?.master_user_id === auth.user.id));
   let myMember = $derived(
-    activeMembers.find((m) => m.user_id === auth.user?.id)
+    activeMembers.find(
+      (m) =>
+        (groupOrder.savedSession?.memberId && m.id === groupOrder.savedSession.memberId) ||
+        (auth.user?.id && m.user_id === auth.user.id)
+    )
   );
 
   let shareUrl = $derived(
@@ -235,31 +248,47 @@
         {/if}
       </div>
 
-      <!-- Restaurant + Order Type -->
-      <Card class="mb-4 border-0 shadow-md">
-        <CardContent class="p-4">
+      <!-- Restaurant + Order Type + Add Items CTA -->
+      <Card class="mb-4 border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#091d16] shadow-sm rounded-2xl">
+        <CardContent class="p-4 space-y-3">
           <div class="flex items-center gap-3">
             <img
               src={go.merchant?.logo_url || PLACEHOLDER_IMG}
               alt=""
-              class="h-11 w-11 rounded-xl object-cover"
+              class="h-12 w-12 rounded-xl object-cover border border-slate-200 dark:border-white/10"
             />
             <div class="flex-1 min-w-0">
-              <p class="font-semibold text-slate-900 dark:text-white truncate">
+              <p class="font-bold text-slate-900 dark:text-white truncate">
                 {go.merchant?.business_name ?? 'Restaurant'}
               </p>
-              <div class="flex items-center gap-3 text-xs text-slate-500">
+              <div class="flex items-center gap-3 text-xs text-slate-500 dark:text-slate-400">
                 <span class="flex items-center gap-1">
-                  <Store class="h-3 w-3" />
+                  <Store class="h-3 w-3 text-emerald-500" />
                   {go.order_type === 'pickup' ? (isBn ? 'পিকআপ' : 'Pickup') : (isBn ? 'ডেলিভারি' : 'Delivery')}
                 </span>
                 <span class="flex items-center gap-1">
-                  <Receipt class="h-3 w-3" />
+                  <Receipt class="h-3 w-3 text-emerald-500" />
                   {go.bill_split_mode === 'equal' ? (isBn ? 'সমান ভাগ' : 'Equal') : go.bill_split_mode === 'per_item' ? (isBn ? 'আইটেম অনুযায়ী' : 'Per item') : (isBn ? 'একজন পে' : 'Single')}
                 </span>
+                {#if go.status === 'open'}
+                  <span class="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                    Live
+                  </span>
+                {/if}
               </div>
             </div>
           </div>
+
+          {#if go.status === 'open' && myMember}
+            <Button
+              onclick={() => goto(`/restaurants/${go.merchant_id}?group=${go.id}`)}
+              class="w-full h-10 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-black text-xs shadow-sm shadow-emerald-500/20 cursor-pointer"
+            >
+              <Plus class="w-4 h-4 mr-1.5" />
+              {isBn ? 'মেনু থেকে খাবার যোগ করুন' : 'Browse Menu & Add Items'}
+            </Button>
+          {/if}
         </CardContent>
       </Card>
 
@@ -370,7 +399,7 @@
                       <p class="text-xs font-semibold text-slate-700 dark:text-slate-200">
                         {formatPrice(item.total_price)}
                       </p>
-                      {#if (member.user_id === auth.user?.id || isMaster) && go.status === 'open'}
+                      {#if ((myMember && member.id === myMember.id) || isMaster) && go.status === 'open'}
                         <button
                           onclick={() => handleRemoveItem(member.id, item.id)}
                           class="p-1 text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 rounded"

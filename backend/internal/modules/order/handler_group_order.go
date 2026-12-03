@@ -26,6 +26,11 @@ func (h *GroupOrderHandler) RegisterRoutes(r chi.Router, authMiddleware, optiona
 		gr.Group(func(optAuth chi.Router) {
 			optAuth.Use(optionalAuthMiddleware)
 			optAuth.Post("/join/{shareCode}", h.JoinGroupOrder)
+			optAuth.Get("/{id}", h.GetGroupOrder)
+			optAuth.Post("/members/{memberId}/items", h.AddItem)
+			optAuth.Patch("/items/{itemId}", h.UpdateItem)
+			optAuth.Delete("/members/{memberId}/items/{itemId}", h.RemoveItem)
+			optAuth.Post("/members/{memberId}/ready", h.MemberReady)
 		})
 
 		gr.Group(func(protected chi.Router) {
@@ -33,18 +38,12 @@ func (h *GroupOrderHandler) RegisterRoutes(r chi.Router, authMiddleware, optiona
 
 			protected.Post("/", h.CreateGroupOrder)
 			protected.Get("/", h.GetUserGroupOrders)
-			protected.Get("/{id}", h.GetGroupOrder)
 			protected.Post("/{id}/lock", h.LockGroupOrder)
 			protected.Post("/{id}/unlock", h.UnlockGroupOrder)
 			protected.Post("/{id}/finalize", h.FinalizeGroupOrder)
 			protected.Post("/{id}/cancel", h.CancelGroupOrder)
 			protected.Post("/{id}/change-master", h.ChangeMaster)
 			protected.Delete("/{id}/members/{memberId}", h.RemoveMember)
-
-			protected.Post("/members/{memberId}/items", h.AddItem)
-			protected.Patch("/items/{itemId}", h.UpdateItem)
-			protected.Delete("/members/{memberId}/items/{itemId}", h.RemoveItem)
-			protected.Post("/members/{memberId}/ready", h.MemberReady)
 		})
 	})
 }
