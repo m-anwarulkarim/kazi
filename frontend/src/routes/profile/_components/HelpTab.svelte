@@ -28,8 +28,8 @@
 									</div>
 									<h3 class="font-bold text-sm text-slate-900 dark:text-white">কাস্টমার কেয়ার হটলাইন</h3>
 									<p class="text-xs text-slate-500">২৪ ঘণ্টা কাস্টমার সাপোর্ট লাইন খোলা রয়েছে</p>
-									<a href="tel:09612889900" class="text-xs font-black text-[#00EB79] hover:underline block pt-1">
-										০৯৬১২-৮৮৯৯০০ ↗
+									<a href="tel:+442079934043" class="text-xs font-black text-[#00EB79] hover:underline block pt-1">
+										+44 207 993 4043 ↗
 									</a>
 								</div>
 

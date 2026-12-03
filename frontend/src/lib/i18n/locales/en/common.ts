@@ -614,7 +614,7 @@ const common = {
 	finding_address: "Finding address...",
 	food_delivery: "Food Delivery",
 	food_dining: "Food & dining",
-	footer_hotline: "Hotline: 09612-889900",
+	footer_hotline: "Hotline: +44 207 993 4043",
 	footer_tagline: "Your trusted online food platform delivering hot meals & fresh groceries to your doorstep in 25-35 minutes.",
 	for_good: "For Good",
 	for_partners: "For partners",

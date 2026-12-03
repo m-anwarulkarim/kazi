@@ -616,7 +616,7 @@ const common: Partial<Record<CommonKeys, string>> = {
 	finding_address: "جارٍ تحديد العنوان...",
 	food_delivery: "توصيل الطعام",
 	food_dining: "الطعام والمطاعم",
-	footer_hotline: "الخط الساخن: 09612-889900",
+	footer_hotline: "الخط الساخن: +44 207 993 4043",
 	footer_tagline: "منصتك الموثوقة للطعام عبر الإنترنت، توصل وجبات ساخنة وبقالة طازجة إلى باب منزلك في 25-35 دقيقة.",
 	for_good: "من أجل الخير",
 	for_partners: "للشركاء",

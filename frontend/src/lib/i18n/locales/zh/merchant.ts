@@ -83,7 +83,7 @@ const merchant: Partial<Record<MerchantKeys, string>> = {
 	file_must_be_under_5mb: "文件大小必须小于 5MB",
 	general_support: "常规咨询",
 	go_to_payouts: "前往结算中心",
-	hotline_09612345678: "客服热线：09612345678",
+	hotline_09612345678: "客服热线：+44 207 993 4043",
 	how_does_rush_hour_work: "高峰模式如何运作？",
 	how_long_do_payouts_take: "结算需要多长时间？",
 	how_to_dispute_a_refund_deduction: "如何对退款扣款提出申诉？",

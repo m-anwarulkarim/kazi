@@ -616,7 +616,7 @@ const common: Partial<Record<CommonKeys, string>> = {
 	finding_address: "ঠিকানা খোঁজা হচ্ছে...",
 	food_delivery: "ফুড ডেলিভারি",
 	food_dining: "খাবার ও ডাইনিং",
-	footer_hotline: "হটলাইন: ০৯৬১২-৮৮৯৯০০",
+	footer_hotline: "হটলাইন: +44 207 993 4043",
 	footer_tagline: "আপনার শহরের সেরা রেস্তোরাঁর গরম গরম খাবার ও তাজা গ্রোসারি ২৫-৩৫ মিনিটে আপনার দরজায় পৌঁছে দেওয়ার বিশ্বস্ত অনলাইন ফুড প্ল্যাটফর্ম।",
 	for_good: "সাসটেইনেবিলিটি",
 	for_partners: "পার্টনারদের জন্য",

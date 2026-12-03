@@ -81,7 +81,7 @@ const merchant = {
 	file_must_be_under_5mb: "File must be under 5MB",
 	general_support: "General Support",
 	go_to_payouts: "Go to Payouts",
-	hotline_09612345678: "Hotline: 09612345678",
+	hotline_09612345678: "Hotline: +44 207 993 4043",
 	how_does_rush_hour_work: "How does Rush Hour work?",
 	how_long_do_payouts_take: "How long do payouts take?",
 	how_to_dispute_a_refund_deduction: "How to dispute a refund deduction?",

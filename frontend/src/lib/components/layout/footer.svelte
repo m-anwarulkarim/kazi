@@ -19,10 +19,10 @@
 				<p class="text-xs leading-relaxed text-slate-500 dark:text-white/60">
 					{t('footer_tagline')}
 				</p>
-				<div class="flex items-center gap-2 text-xs pt-1 text-slate-600 dark:text-white/75">
+				<a href="tel:+442079934043" class="inline-flex items-center gap-2 text-xs pt-1 text-slate-600 dark:text-white/75 hover:text-[#5B4DFF] dark:hover:text-primary transition-colors">
 					<Phone class="w-3.5 h-3.5 text-[#5B4DFF] dark:text-primary" />
 					<span class="font-bold">{t('footer_hotline')}</span>
-				</div>
+				</a>
 				<div class="pt-2 space-y-2">
 					<p class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-white/50">
 						{i18n.isBangla ? 'অ্যান্ড্রয়েড অ্যাপ ডাউনলোড' : 'Download Android App'}

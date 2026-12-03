@@ -83,7 +83,7 @@ const merchant: Partial<Record<MerchantKeys, string>> = {
 	file_must_be_under_5mb: "يجب أن يكون حجم الملف أقل من 5 ميغابايت",
 	general_support: "دعم عام",
 	go_to_payouts: "الانتقال إلى الدفعات",
-	hotline_09612345678: "الخط الساخن: 09612345678",
+	hotline_09612345678: "الخط الساخن: +44 207 993 4043",
 	how_does_rush_hour_work: "كيف تعمل ساعة الازدحام؟",
 	how_long_do_payouts_take: "ما المدة التي تستغرقها الدفعات؟",
 	how_to_dispute_a_refund_deduction: "كيف أطعن في خصم مبلغ مرتجع؟",

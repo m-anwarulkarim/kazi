@@ -467,7 +467,7 @@
 	let sosEmergencyNumbers = $state<{ police: string; next_of_kin: string; control_center: string }>({
 		police: '999',
 		next_of_kin: (auth.user as any)?.next_of_kin_phone || '',
-		control_center: '+8801700000000'
+		control_center: '+44 207 993 4043'
 	});
 
 	async function triggerCustomerSos() {

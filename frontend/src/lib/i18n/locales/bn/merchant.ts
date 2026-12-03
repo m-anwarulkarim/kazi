@@ -83,7 +83,7 @@ const merchant: Partial<Record<MerchantKeys, string>> = {
 	file_must_be_under_5mb: "ছবির সাইজ সর্বোচ্চ ৫ মেগাবাইট হতে হবে",
 	general_support: "অন্যান্য সহায়তা",
 	go_to_payouts: "পেআউট পেজে যান",
-	hotline_09612345678: "হটলাইন: ০৯৬১২৩৪৫৬৭৮",
+	hotline_09612345678: "হটলাইন: +44 207 993 4043",
 	how_does_rush_hour_work: "রাশ আওয়ার মোড কীভাবে কাজ করে?",
 	how_long_do_payouts_take: "পে-আউট কত দ্রুত সম্পন্ন হয়?",
 	how_to_dispute_a_refund_deduction: "অন্যায় কাস্টমার রিফান্ড কীভাবে চ্যালেঞ্জ করবেন?",

@@ -616,7 +616,7 @@ const common: Partial<Record<CommonKeys, string>> = {
 	finding_address: "正在查找地址...",
 	food_delivery: "美食外卖",
 	food_dining: "餐饮美食",
-	footer_hotline: "热线电话：09612-889900",
+	footer_hotline: "热线电话：+44 207 993 4043",
 	footer_tagline: "您值得信赖的线上美食平台，25-35 分钟内将热餐与生鲜百货送货上门。",
 	for_good: "公益向善",
 	for_partners: "合作伙伴",
