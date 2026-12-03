@@ -184,6 +184,8 @@ func (r *restaurantRepository) FindNear(ctx context.Context, lat, lng float64, r
 		bt := strings.ToLower(strings.TrimSpace(*businessType))
 		if bt == "grocery_mart" || bt == "grocery" || bt == "mart" || bt == "dark_store" {
 			query += " AND business_type IN ('grocery', 'dark_store')"
+		} else if bt == "food" || bt == "restaurant" {
+			query += " AND business_type IN ('restaurant', 'cloud_kitchen')"
 		} else {
 			query += " AND business_type = ?"
 			args = append(args, *businessType)

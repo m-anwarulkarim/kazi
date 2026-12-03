@@ -143,7 +143,35 @@ func loadDiscoverySettings(db *gorm.DB) DiscoverySettingsDTO {
 	return cfg
 }
 
-func fetchPinnedSectionItems(db *gorm.DB, sectionKey string, windowSince time.Time) []DiscoveryPinItemDTO {
+func buildDiscoveryGeoAndTypeFilter(lat, lng, radiusKm float64, hasCoords bool, businessType string) (string, []interface{}) {
+	var clauses []string
+	var args []interface{}
+
+	bt := strings.ToLower(strings.TrimSpace(businessType))
+	switch bt {
+	case "", "food", "restaurant":
+		clauses = append(clauses, "m.business_type IN ('restaurant', 'cloud_kitchen')")
+	case "grocery_mart", "grocery", "mart", "dark_store":
+		clauses = append(clauses, "m.business_type IN ('grocery', 'dark_store')")
+	case "all":
+		// no business_type restriction
+	default:
+		clauses = append(clauses, "m.business_type = ?")
+		args = append(args, bt)
+	}
+
+	if hasCoords {
+		clauses = append(clauses, "m.location IS NOT NULL AND ST_DWithin(m.location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ? * 1000)")
+		args = append(args, lng, lat, radiusKm)
+	}
+
+	if len(clauses) == 0 {
+		return "", nil
+	}
+	return " AND " + strings.Join(clauses, " AND "), args
+}
+
+func fetchPinnedSectionItems(db *gorm.DB, sectionKey string, windowSince time.Time, extraWhere string, extraArgs []interface{}) []DiscoveryPinItemDTO {
 	type pinRow struct {
 		PinID    uuid.UUID `gorm:"column:id"`
 		ItemType string    `gorm:"column:item_type"`
@@ -164,7 +192,7 @@ func fetchPinnedSectionItems(db *gorm.DB, sectionKey string, windowSince time.Ti
 	for _, p := range pins {
 		if p.ItemType == "product" {
 			var item DiscoveryPinItemDTO
-			res := db.Raw(`
+			q := `
 				SELECT
 					p.id,
 					'product' AS item_type,
@@ -195,9 +223,11 @@ func fetchPinnedSectionItems(db *gorm.DB, sectionKey string, windowSince time.Ti
 					COALESCE((SELECT COUNT(*) FROM discovery_view_events WHERE target_type='product' AND target_id=p.id), 0) AS views_total
 				FROM products p
 				JOIN merchants m ON m.id = p.merchant_id AND m.deleted_at IS NULL AND m.status = 'active'
-				WHERE p.id = ? AND p.deleted_at IS NULL AND p.is_available = true
+				WHERE p.id = ? AND p.deleted_at IS NULL AND p.is_available = true` + extraWhere + `
 				LIMIT 1
-			`, windowSince, windowSince, p.ItemID).Scan(&item)
+			`
+			qArgs := append([]interface{}{windowSince, windowSince, p.ItemID}, extraArgs...)
+			res := db.Raw(q, qArgs...).Scan(&item)
 			if res.Error == nil && res.RowsAffected > 0 && item.ID != uuid.Nil {
 				item.SectionKey = sectionKey
 				item.Position = p.Position
@@ -206,7 +236,7 @@ func fetchPinnedSectionItems(db *gorm.DB, sectionKey string, windowSince time.Ti
 			}
 		} else if p.ItemType == "merchant" {
 			var item DiscoveryPinItemDTO
-			res := db.Raw(`
+			q := `
 				SELECT
 					m.id,
 					'merchant' AS item_type,
@@ -233,9 +263,11 @@ func fetchPinnedSectionItems(db *gorm.DB, sectionKey string, windowSince time.Ti
 					COALESCE((SELECT COUNT(*) FROM discovery_view_events WHERE target_type='merchant' AND target_id=m.id), 0) AS views_total,
 					COALESCE((SELECT COUNT(*) FROM user_favorites uf WHERE uf.merchant_id = m.id), 0) AS likes_count
 				FROM merchants m
-				WHERE m.id = ? AND m.deleted_at IS NULL AND m.status = 'active'
+				WHERE m.id = ? AND m.deleted_at IS NULL AND m.status = 'active'` + extraWhere + `
 				LIMIT 1
-			`, windowSince, windowSince, p.ItemID).Scan(&item)
+			`
+			qArgs := append([]interface{}{windowSince, windowSince, p.ItemID}, extraArgs...)
+			res := db.Raw(q, qArgs...).Scan(&item)
 			if res.Error == nil && res.RowsAffected > 0 && item.ID != uuid.Nil {
 				item.SectionKey = sectionKey
 				item.Position = p.Position
@@ -282,12 +314,30 @@ func (h *RestaurantHandler) GetDiscoveryFeed(w http.ResponseWriter, r *http.Requ
 	db := h.service.GetDB()
 	cfg := loadDiscoverySettings(db)
 
+	lat, err1 := strconv.ParseFloat(r.URL.Query().Get("lat"), 64)
+	lng, err2 := strconv.ParseFloat(r.URL.Query().Get("lng"), 64)
+	hasCoords := err1 == nil && err2 == nil && (lat != 0 || lng != 0) && lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180
+	radiusKm, _ := strconv.ParseFloat(r.URL.Query().Get("radius_km"), 64)
+	if radiusKm <= 0 {
+		radiusKm = 15.0
+		var raw string
+		if err := db.WithContext(ctx).Raw(
+			`SELECT value FROM platform_settings WHERE category = 'delivery-charge' AND key = 'delivery_radius_km' LIMIT 1`,
+		).Scan(&raw).Error; err == nil && raw != "" {
+			if parsed, err := strconv.ParseFloat(strings.Trim(raw, `"`), 64); err == nil && parsed > 0 {
+				radiusKm = parsed
+			}
+		}
+	}
+	businessType := r.URL.Query().Get("business_type")
+	extraWhere, extraArgs := buildDiscoveryGeoAndTypeFilter(lat, lng, radiusKm, hasCoords, businessType)
+
 	windowSince := time.Now().Add(-time.Duration(cfg.TrendingWindowHours) * time.Hour)
 
 	// 1. Admin-Only Premium Picks
 	var premiumPicks []DiscoveryPinItemDTO
 	if cfg.EnablePremiumPicks {
-		premiumPicks = fetchPinnedSectionItems(db, "premium_picks", windowSince)
+		premiumPicks = fetchPinnedSectionItems(db, "premium_picks", windowSince, extraWhere, extraArgs)
 	} else {
 		premiumPicks = []DiscoveryPinItemDTO{}
 	}
@@ -295,9 +345,9 @@ func (h *RestaurantHandler) GetDiscoveryFeed(w http.ResponseWriter, r *http.Requ
 	// 2. Top Trending (Recent 24-48h sales & views) + Admin pins first
 	var topTrending []DiscoveryPinItemDTO
 	if cfg.EnableTopTrending {
-		pinned := fetchPinnedSectionItems(db, "top_trending", windowSince)
+		pinned := fetchPinnedSectionItems(db, "top_trending", windowSince, extraWhere, extraArgs)
 		var auto []DiscoveryPinItemDTO
-		_ = db.WithContext(ctx).Raw(`
+		topQ := `
 			SELECT
 				m.id,
 				'merchant' AS item_type,
@@ -337,10 +387,12 @@ func (h *RestaurantHandler) GetDiscoveryFeed(w http.ResponseWriter, r *http.Requ
 				WHERE target_type = 'merchant'
 				GROUP BY target_id
 			) tot_vw ON tot_vw.target_id = m.id
-			WHERE m.deleted_at IS NULL AND m.status = 'active'
+			WHERE m.deleted_at IS NULL AND m.status = 'active'` + extraWhere + `
 			ORDER BY (COALESCE(rec_ord.cnt, 0) * 5 + COALESCE(rec_vw.cnt, 0)) DESC, m.rating_count DESC
 			LIMIT 12
-		`, windowSince, windowSince).Scan(&auto).Error
+		`
+		topArgs := append([]interface{}{windowSince, windowSince}, extraArgs...)
+		_ = db.WithContext(ctx).Raw(topQ, topArgs...).Scan(&auto).Error
 		topTrending = mergePinnedFirst(pinned, auto, 12)
 	} else {
 		topTrending = []DiscoveryPinItemDTO{}
@@ -349,9 +401,9 @@ func (h *RestaurantHandler) GetDiscoveryFeed(w http.ResponseWriter, r *http.Requ
 	// 3. Popular Restaurants (All-time / monthly sales + views + rating) + Admin pins first
 	var popular []DiscoveryPinItemDTO
 	if cfg.EnablePopular {
-		pinned := fetchPinnedSectionItems(db, "popular_restaurants", windowSince)
+		pinned := fetchPinnedSectionItems(db, "popular_restaurants", windowSince, extraWhere, extraArgs)
 		var auto []DiscoveryPinItemDTO
-		_ = db.WithContext(ctx).Raw(`
+		popQ := `
 			SELECT
 				m.id,
 				'merchant' AS item_type,
@@ -379,10 +431,11 @@ func (h *RestaurantHandler) GetDiscoveryFeed(w http.ResponseWriter, r *http.Requ
 				WHERE target_type = 'merchant'
 				GROUP BY target_id
 			) tot_vw ON tot_vw.target_id = m.id
-			WHERE m.deleted_at IS NULL AND m.status = 'active'
+			WHERE m.deleted_at IS NULL AND m.status = 'active'` + extraWhere + `
 			ORDER BY (COALESCE(tot_ord.cnt, 0) * 3 + COALESCE(tot_vw.cnt, 0) + COALESCE(m.rating_count, 0) * 2) DESC, m.rating_avg DESC
 			LIMIT 12
-		`).Scan(&auto).Error
+		`
+		_ = db.WithContext(ctx).Raw(popQ, extraArgs...).Scan(&auto).Error
 		popular = mergePinnedFirst(pinned, auto, 12)
 	} else {
 		popular = []DiscoveryPinItemDTO{}
@@ -391,9 +444,9 @@ func (h *RestaurantHandler) GetDiscoveryFeed(w http.ResponseWriter, r *http.Requ
 	// 4. Global Top 10 Favourite Brands (Likes + Orders) + Admin pins first
 	var favouriteBrands []DiscoveryPinItemDTO
 	if cfg.EnableFavouriteBrands {
-		pinned := fetchPinnedSectionItems(db, "favourite_brands", windowSince)
+		pinned := fetchPinnedSectionItems(db, "favourite_brands", windowSince, extraWhere, extraArgs)
 		var auto []DiscoveryPinItemDTO
-		_ = db.WithContext(ctx).Raw(`
+		favQ := `
 			SELECT
 				m.id,
 				'merchant' AS item_type,
@@ -425,17 +478,18 @@ func (h *RestaurantHandler) GetDiscoveryFeed(w http.ResponseWriter, r *http.Requ
 				WHERE target_type = 'merchant'
 				GROUP BY target_id
 			) tot_vw ON tot_vw.target_id = m.id
-			WHERE m.deleted_at IS NULL AND m.status = 'active'
+			WHERE m.deleted_at IS NULL AND m.status = 'active'` + extraWhere + `
 			ORDER BY (COALESCE(fav.cnt, 0) * 4 + COALESCE(tot_ord.cnt, 0) * 2 + COALESCE(m.rating_avg, 0) * 5) DESC
 			LIMIT 10
-		`).Scan(&auto).Error
+		`
+		_ = db.WithContext(ctx).Raw(favQ, extraArgs...).Scan(&auto).Error
 		favouriteBrands = mergePinnedFirst(pinned, auto, 10)
 	} else {
 		favouriteBrands = []DiscoveryPinItemDTO{}
 	}
 
 	// 5. Recommended For You Admin Pins
-	recommendedPins := fetchPinnedSectionItems(db, "recommended_for_you", windowSince)
+	recommendedPins := fetchPinnedSectionItems(db, "recommended_for_you", windowSince, extraWhere, extraArgs)
 
 	response.Success(w, http.StatusOK, "Discovery feed retrieved", map[string]interface{}{
 		"settings":            cfg,

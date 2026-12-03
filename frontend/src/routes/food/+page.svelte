@@ -425,7 +425,7 @@
       loadingDishes = true;
       const lat = userLocation.lat;
       const lng = userLocation.lng;
-      const martParam = isMartMode ? "&business_type=GROCERY_MART" : "";
+      const martParam = isMartMode ? "&business_type=GROCERY_MART" : "&business_type=food";
 
       const [restRes, cuisineRes, campaignRes, sponsoredRes] = await Promise.all([
         api
@@ -758,25 +758,26 @@
     if (coordKey !== lastFetchedCoords) {
       lastFetchedCoords = coordKey;
       loadPlatformData();
-    void api
-      .get<{
-        settings?: typeof discoverySettings;
-        premium_picks?: DiscoveryItem[];
-        top_trending?: DiscoveryItem[];
-        popular_restaurants?: DiscoveryItem[];
-        favourite_brands?: DiscoveryItem[];
-      }>("/restaurants/discovery/feed")
-      .then((res) => {
-        if (res.data) {
-          if (res.data.settings) discoverySettings = { ...discoverySettings, ...res.data.settings };
-          discoveryPremiumPicks = res.data.premium_picks || [];
-          discoveryTopTrending = res.data.top_trending || [];
-          discoveryPopular = res.data.popular_restaurants || [];
-          discoveryFavouriteBrands = res.data.favourite_brands || [];
-          discoveryLoaded = true;
-        }
-      })
-      .catch(() => {});
+      const btParam = isMartMode ? "GROCERY_MART" : "food";
+      void api
+        .get<{
+          settings?: typeof discoverySettings;
+          premium_picks?: DiscoveryItem[];
+          top_trending?: DiscoveryItem[];
+          popular_restaurants?: DiscoveryItem[];
+          favourite_brands?: DiscoveryItem[];
+        }>(`/restaurants/discovery/feed?lat=${lat}&lng=${lng}&business_type=${btParam}`)
+        .then((res) => {
+          if (res.data) {
+            if (res.data.settings) discoverySettings = { ...discoverySettings, ...res.data.settings };
+            discoveryPremiumPicks = res.data.premium_picks || [];
+            discoveryTopTrending = res.data.top_trending || [];
+            discoveryPopular = res.data.popular_restaurants || [];
+            discoveryFavouriteBrands = res.data.favourite_brands || [];
+            discoveryLoaded = true;
+          }
+        })
+        .catch(() => {});
     }
   });
 
@@ -858,6 +859,9 @@
     }
 
     loadPlatformData();
+    const initLat = userLocation.lat;
+    const initLng = userLocation.lng;
+    const initBt = isMartMode ? "GROCERY_MART" : "food";
     void api
       .get<{
         settings?: typeof discoverySettings;
@@ -865,7 +869,7 @@
         top_trending?: DiscoveryItem[];
         popular_restaurants?: DiscoveryItem[];
         favourite_brands?: DiscoveryItem[];
-      }>("/restaurants/discovery/feed")
+      }>(`/restaurants/discovery/feed?lat=${initLat}&lng=${initLng}&business_type=${initBt}`)
       .then((res) => {
         if (res.data) {
           if (res.data.settings) discoverySettings = { ...discoverySettings, ...res.data.settings };
