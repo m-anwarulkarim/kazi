@@ -70,7 +70,9 @@
   // The register page is public too: a visitor without an account (or any logged-in
   // partner opening a new store / phone number) must see the sign-up form.
   let isLoginPage = $derived(
-    page.url.pathname === "/merchant/login" || page.url.pathname === "/merchant/register"
+    page.url.pathname === "/merchant/login" ||
+      page.url.pathname === "/merchant/register" ||
+      page.url.pathname.startsWith("/merchant/register/")
   );
   let isOnboardingPage = $derived(page.url.pathname.startsWith("/merchant/onboarding"));
 
@@ -94,7 +96,8 @@
 
   function checkMerchantAuth(pathname = page.url.pathname) {
     if (typeof window === "undefined") return;
-    const registerPage = pathname === "/merchant/register";
+    const registerPage =
+      pathname === "/merchant/register" || pathname.startsWith("/merchant/register/");
     const loginOnlyPage = pathname === "/merchant/login";
     const onboardingPage = pathname.startsWith("/merchant/onboarding");
     const loggedIn = auth.isLoggedIn;
@@ -173,6 +176,9 @@
         });
     } else {
       authChecked = true;
+      if (!onboardingPage && !merchantStore.loaded) {
+        loadRestaurantStatus();
+      }
     }
   }
 

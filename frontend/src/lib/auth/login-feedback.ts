@@ -297,3 +297,33 @@ export function wrongPortalFeedback(audience: 'merchant' | 'rider', role: string
 		secondaryHref: audience === 'rider' ? '/rider/register' : '/merchant/register'
 	};
 }
+
+/**
+ * Show an AuthFeedback item as a toast notification via svelte-sonner.
+ */
+export function toastAuthFeedback(
+	toastApi: {
+		error: (msg: string, opts?: any) => any;
+		warning: (msg: string, opts?: any) => any;
+		info: (msg: string, opts?: any) => any;
+		success: (msg: string, opts?: any) => any;
+	},
+	fb: AuthFeedback,
+	navigate?: (href: string) => void
+): void {
+	const description = fb.hint ? `${fb.message} ${fb.hint}` : fb.message;
+	const action =
+		fb.actionLabel && fb.actionHref && navigate
+			? { label: fb.actionLabel, onClick: () => navigate(fb.actionHref!) }
+			: undefined;
+	const opts = { description, ...(action ? { action } : {}) };
+	if (fb.tone === 'warning') {
+		toastApi.warning(fb.title, opts);
+	} else if (fb.tone === 'info') {
+		toastApi.info(fb.title, opts);
+	} else if (fb.tone === 'success') {
+		toastApi.success(fb.title, opts);
+	} else {
+		toastApi.error(fb.title, opts);
+	}
+}

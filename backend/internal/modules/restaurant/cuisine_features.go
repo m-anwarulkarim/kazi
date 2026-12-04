@@ -367,10 +367,18 @@ func (h *RestaurantHandler) FilterByCuisines(w http.ResponseWriter, r *http.Requ
 		}
 	}
 
-	// Build matching restaurants
+	// Build matching restaurants.
+	// Cuisine/dish filters are a food-ordering concept, so unless a caller explicitly
+	// asks for another business_type, restrict matches to food merchants. Without this,
+	// a pharmacy or grocery merchant that happens to share a category tag (e.g. "Fast Food")
+	// would surface medicines/groceries as "matching dishes".
+	bt := strings.TrimSpace(r.URL.Query().Get("business_type"))
+	const foodBusinessTypesSQL = "(merchants.business_type IS NULL OR merchants.business_type IN ('restaurant', 'cloud_kitchen'))"
 	q := db.WithContext(ctx).Model(&models.Merchant{}).Where("merchants.deleted_at IS NULL AND merchants.status = 'active'")
-	if bt := strings.TrimSpace(r.URL.Query().Get("business_type")); bt != "" {
+	if bt != "" {
 		q = q.Where("merchants.business_type = ?", bt)
+	} else {
+		q = q.Where(foodBusinessTypesSQL)
 	}
 	if len(cuisineIDs) > 0 {
 		q = q.Where(`
@@ -425,9 +433,10 @@ func (h *RestaurantHandler) FilterByCuisines(w http.ResponseWriter, r *http.Requ
 		JOIN product_category_links pcl ON pcl.category_id = cat.id
 		JOIN products p ON p.id = pcl.product_id AND p.deleted_at IS NULL AND p.is_available = true
 		JOIN merchants m ON m.id = cat.merchant_id AND m.deleted_at IS NULL AND m.status = 'active'
+			AND (m.business_type IS NULL OR m.business_type IN ('restaurant', 'cloud_kitchen') OR m.business_type = NULLIF(?, ''))
 		WHERE COALESCE(cat.is_active, true) = true
 	`
-	var catArgs []interface{}
+	catArgs := []interface{}{bt}
 	if len(cuisineIDs) > 0 {
 		catSQL += `
 			AND (

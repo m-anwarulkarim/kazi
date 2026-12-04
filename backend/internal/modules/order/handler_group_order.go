@@ -25,8 +25,14 @@ func (h *GroupOrderHandler) RegisterRoutes(r chi.Router, authMiddleware, optiona
 
 		gr.Group(func(optAuth chi.Router) {
 			optAuth.Use(optionalAuthMiddleware)
+			optAuth.Post("/", h.CreateGroupOrder)
 			optAuth.Post("/join/{shareCode}", h.JoinGroupOrder)
 			optAuth.Get("/{id}", h.GetGroupOrder)
+			optAuth.Post("/{id}/lock", h.LockGroupOrder)
+			optAuth.Post("/{id}/unlock", h.UnlockGroupOrder)
+			optAuth.Post("/{id}/finalize", h.FinalizeGroupOrder)
+			optAuth.Post("/{id}/cancel", h.CancelGroupOrder)
+			optAuth.Delete("/{id}/members/{memberId}", h.RemoveMember)
 			optAuth.Post("/members/{memberId}/items", h.AddItem)
 			optAuth.Patch("/items/{itemId}", h.UpdateItem)
 			optAuth.Delete("/members/{memberId}/items/{itemId}", h.RemoveItem)
@@ -36,24 +42,30 @@ func (h *GroupOrderHandler) RegisterRoutes(r chi.Router, authMiddleware, optiona
 		gr.Group(func(protected chi.Router) {
 			protected.Use(authMiddleware)
 
-			protected.Post("/", h.CreateGroupOrder)
 			protected.Get("/", h.GetUserGroupOrders)
-			protected.Post("/{id}/lock", h.LockGroupOrder)
-			protected.Post("/{id}/unlock", h.UnlockGroupOrder)
-			protected.Post("/{id}/finalize", h.FinalizeGroupOrder)
-			protected.Post("/{id}/cancel", h.CancelGroupOrder)
 			protected.Post("/{id}/change-master", h.ChangeMaster)
-			protected.Delete("/{id}/members/{memberId}", h.RemoveMember)
 		})
 	})
 }
 
+func (h *GroupOrderHandler) resolveMasterUserID(r *http.Request, groupOrderID uuid.UUID) uuid.UUID {
+	if userID := middleware.GetUserID(r); userID != uuid.Nil {
+		return userID
+	}
+	rawMemberID := r.Header.Get("X-Group-Master-Member")
+	if rawMemberID == "" {
+		rawMemberID = r.URL.Query().Get("master_member_id")
+	}
+	if memberID, err := uuid.Parse(rawMemberID); err == nil && memberID != uuid.Nil {
+		if masterID, err := h.service.ResolveMasterUserID(r.Context(), groupOrderID, memberID); err == nil && masterID != uuid.Nil {
+			return masterID
+		}
+	}
+	return uuid.Nil
+}
+
 func (h *GroupOrderHandler) CreateGroupOrder(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.GetUserID(r)
-	if userID == uuid.Nil {
-		response.Error(w, http.StatusUnauthorized, "unauthorized")
-		return
-	}
 
 	var req CreateGroupOrderRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -216,7 +228,11 @@ func (h *GroupOrderHandler) LockGroupOrder(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	userID := middleware.GetUserID(r)
+	userID := h.resolveMasterUserID(r, id)
+	if userID == uuid.Nil {
+		response.Error(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
 	go_, err := h.service.LockGroupOrder(r.Context(), id, userID)
 	if err != nil {
 		response.Error(w, http.StatusBadRequest, err.Error())
@@ -233,7 +249,11 @@ func (h *GroupOrderHandler) UnlockGroupOrder(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	userID := middleware.GetUserID(r)
+	userID := h.resolveMasterUserID(r, id)
+	if userID == uuid.Nil {
+		response.Error(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
 	go_, err := h.service.UnlockGroupOrder(r.Context(), id, userID)
 	if err != nil {
 		response.Error(w, http.StatusBadRequest, err.Error())
@@ -250,7 +270,11 @@ func (h *GroupOrderHandler) FinalizeGroupOrder(w http.ResponseWriter, r *http.Re
 		return
 	}
 
-	userID := middleware.GetUserID(r)
+	userID := h.resolveMasterUserID(r, id)
+	if userID == uuid.Nil {
+		response.Error(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
 	var req FinalizeGroupOrderRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		response.Error(w, http.StatusBadRequest, "invalid request body")
@@ -273,7 +297,11 @@ func (h *GroupOrderHandler) CancelGroupOrder(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	userID := middleware.GetUserID(r)
+	userID := h.resolveMasterUserID(r, id)
+	if userID == uuid.Nil {
+		response.Error(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
 	if err := h.service.CancelGroupOrder(r.Context(), id, userID); err != nil {
 		response.Error(w, http.StatusBadRequest, err.Error())
 		return
@@ -319,7 +347,11 @@ func (h *GroupOrderHandler) RemoveMember(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	userID := middleware.GetUserID(r)
+	userID := h.resolveMasterUserID(r, id)
+	if userID == uuid.Nil {
+		response.Error(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
 	if err := h.service.RemoveMember(r.Context(), id, userID, memberID); err != nil {
 		response.Error(w, http.StatusBadRequest, err.Error())
 		return

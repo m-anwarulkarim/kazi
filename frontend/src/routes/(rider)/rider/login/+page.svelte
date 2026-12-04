@@ -6,8 +6,9 @@
   import { auth } from "$lib/stores/auth.svelte";
   import { toast } from "svelte-sonner";
   import { Button } from "$lib/components/ui/button/index.js";
+  import { Input } from "$lib/components/ui/input/index.js";
+  import { Label } from "$lib/components/ui/label/index.js";
   import { i18n } from "$lib/i18n/index.svelte.js";
-  import AuthAlert from "$lib/components/auth/AuthAlert.svelte";
   import LanguageSwitcher from "$lib/components/layout/language-switcher.svelte";
   import CountrySwitcher from "$lib/components/shared/country-switcher.svelte";
   import { country } from "$lib/stores/country.svelte";
@@ -16,8 +17,8 @@
     describeAuthFailure,
     missingCredentialsFeedback,
     portalAccessFeedback,
+    toastAuthFeedback,
     wrongPortalFeedback,
-    type AuthFeedback,
   } from "$lib/auth/login-feedback";
   import {
     Bike,
@@ -38,7 +39,6 @@
   let loginInput = $state("");
   let loginPassword = $state("");
   let showPassword = $state(false);
-  let feedback = $state<AuthFeedback | null>(null);
 
   const isBn = $derived(i18n.isBangla);
   let redirectTo = $derived(page.url.searchParams.get("redirect") || "/rider");
@@ -50,13 +50,16 @@
   });
 
   async function handleRiderLogin() {
-    feedback = null;
     const hasId = loginInput.trim() !== "";
     const hasPass = loginPassword.trim() !== "";
     if (!hasId || !hasPass) {
-      feedback = missingCredentialsFeedback(
-        i18n.isBangla,
-        !hasId && !hasPass ? "both" : !hasId ? "identifier" : "password",
+      toastAuthFeedback(
+        toast,
+        missingCredentialsFeedback(
+          i18n.isBangla,
+          !hasId && !hasPass ? "both" : !hasId ? "identifier" : "password",
+        ),
+        goto,
       );
       return;
     }
@@ -67,9 +70,13 @@
       : normalizePhoneForCountry(rawId, country.code) ?? normalizePhone(rawId) ?? rawId;
     const result = await auth.login(normalizedId, loginPassword.trim());
     if (!result.success) {
-      feedback = describeAuthFailure(
-        { status: result.status, code: result.code, message: result.error },
-        i18n.isBangla,
+      toastAuthFeedback(
+        toast,
+        describeAuthFailure(
+          { status: result.status, code: result.code, message: result.error },
+          i18n.isBangla,
+        ),
+        goto,
       );
       return;
     }
@@ -85,10 +92,10 @@
       }
       auth.logout();
       if ((role as string) !== "customer") {
-        feedback = wrongPortalFeedback("rider", role, i18n.isBangla);
+        toastAuthFeedback(toast, wrongPortalFeedback("rider", role, i18n.isBangla), goto);
         return;
       }
-      feedback = portalAccessFeedback("rider", i18n.isBangla);
+      toastAuthFeedback(toast, portalAccessFeedback("rider", i18n.isBangla), goto);
       return;
     }
     toast.success(t('welcome_to_the_rider_portal'));
@@ -163,211 +170,209 @@
     </div>
   </header>
 
-  <!-- Main Login Card Canvas -->
-  <main class="relative z-10 w-full max-w-md mx-auto px-4 py-8">
-    <div
-      class="bg-white/[0.04] backdrop-blur-2xl border border-white/10 rounded-3xl p-7 sm:p-9 shadow-2xl relative overflow-hidden"
-    >
-      <!-- Top Accent Glow Stripe -->
-      <div
-        class="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-emerald-400 via-teal-500 to-cyan-500"
-      ></div>
-
-      <!-- Role Badge & Header -->
-      <div class="text-center mb-6">
-        <div
-          class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-bold mb-3"
-        >
-          <Bike class="w-4 h-4 text-emerald-400" />
-          <span>{t('rider_fleet_portal')}</span>
+  <!-- Main Full-Screen Split Canvas -->
+  <main class="relative z-10 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10 flex-1 flex items-center">
+    <div class="w-full grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+      <!-- Left Showcase Panel -->
+      <section class="lg:col-span-6 space-y-6 order-2 lg:order-1">
+        <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-bold">
+          <Navigation class="w-3.5 h-3.5 text-emerald-400" />
+          <span>{isBn ? 'স্মার্ট রাইডার ফ্লিট' : 'Smart Rider Fleet'}</span>
         </div>
-        <h1 class="text-2xl font-black text-white tracking-tight">
-          {t('rider_login')}
-        </h1>
-        <p class="text-xs text-slate-400 mt-1.5 leading-relaxed">
-          {t('log_in_to_accept_live_orders_navigate_with_gps_and')}
-        </p>
-      </div>
 
-      <!-- Form Inputs -->
-      <form
-        onsubmit={(e) => {
-          e.preventDefault();
-          handleRiderLogin();
-        }}
-        class="space-y-4"
-      >
-        <div class="space-y-1.5">
-          <div class="flex items-center justify-between gap-2">
-            <label
-              for="rider-login-id"
-              class="text-xs font-bold text-slate-300"
+        <div class="space-y-3">
+          <h2 class="text-3xl sm:text-4xl font-black tracking-tight text-white leading-[1.15]">
+            {isBn
+              ? 'স্মার্ট জোনে রাইড নিন, প্রতিটি ট্রিপে দ্রুত আয় করুন'
+              : 'Deliver smarter across zones, earn faster every shift'}
+          </h2>
+          <p class="text-sm sm:text-base text-slate-300/90 leading-relaxed max-w-xl">
+            {isBn
+              ? 'লাইভ জিপিএস নেভিগেশন, অটোমেটিক ডিসপ্যাচ, তাৎক্ষণিক ওয়ালেট পে-আউট এবং ২৪/৭ এসওএস সেফটি সাপোর্ট সব এক অ্যাপে।'
+              : 'Live GPS routing, smart order batching, instant wallet payouts and 24/7 SOS safety protection built for every delivery partner.'}
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div class="p-4 rounded-2xl bg-white/[0.04] border border-white/10 space-y-1.5">
+            <DollarSign class="w-5 h-5 text-emerald-400" />
+            <div class="text-xs font-bold text-white">{t('instant_earnings_per_order')}</div>
+            <p class="text-[11px] text-slate-400 leading-snug">
+              {isBn ? 'প্রতিটি ডেলিভারির সাথে সাথে ইনস্ট্যান্ট ইনকাম আপডেট' : 'Real-time earnings & bonus tracking'}
+            </p>
+          </div>
+          <div class="p-4 rounded-2xl bg-white/[0.04] border border-white/10 space-y-1.5">
+            <Zap class="w-5 h-5 text-cyan-400" />
+            <div class="text-xs font-bold text-white">{t('flexible_shifts_live_map')}</div>
+            <p class="text-[11px] text-slate-400 leading-snug">
+              {isBn ? 'আপনার সুবিধামতো সময়ে অনলাইন হয়ে ট্রিপ নিন' : 'Go online anytime in high-demand zones'}
+            </p>
+          </div>
+          <div class="p-4 rounded-2xl bg-white/[0.04] border border-white/10 space-y-1.5">
+            <Shield class="w-5 h-5 text-teal-400" />
+            <div class="text-xs font-bold text-white">{isBn ? '২৪/৭ এসওএস ও সেফটি' : '24/7 SOS & Safety'}</div>
+            <p class="text-[11px] text-slate-400 leading-snug">
+              {isBn ? 'জরুরি অবস্থায় ১ ট্যাপেই সাপোর্ট ও লোকেশন শেয়ার' : 'One-tap emergency dispatch & live help'}
+            </p>
+          </div>
+        </div>
+
+        <!-- New Rider Registration Callout -->
+        <div class="p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-emerald-500/15 via-teal-500/10 to-transparent border border-emerald-500/30">
+          <div class="flex items-center justify-between gap-4">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-11 h-11 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0">
+                <Bike class="w-5 h-5" />
+              </div>
+              <div class="min-w-0">
+                <div class="text-sm font-bold text-white tracking-tight">
+                  {t('want_to_become_a_rider')}
+                </div>
+                <div class="text-xs text-slate-300/80">
+                  {t('drive_a_bike_or_bicycle_to_start_earning_today')}
+                </div>
+              </div>
+            </div>
+            <a
+              href="/rider/register"
+              class="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold transition-all shadow-md shadow-emerald-500/20 shrink-0 flex items-center gap-1.5"
             >
-              <span>{t('rider_phone_or_email')}</span>
-            </label>
-            <CountrySwitcher class="scale-90" />
-          </div>
-          <div class="relative">
-            <Bike
-              class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"
-            />
-            <input
-              id="rider-login-id"
-              bind:value={loginInput}
-              oninput={() => (feedback = null)}
-              autocomplete="username"
-              type="text"
-              placeholder={country.isBd ? t('riderkazicom_or_01xxxxxxxxx') : `rider@kazi.com / ${country.current.config.phone_example ?? '+447123456789'}`}
-              class="w-full pl-10 pr-4 py-3 rounded-2xl bg-white/[0.05] border border-white/10 text-white placeholder-slate-500 text-sm focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 focus:bg-white/[0.08] transition-all"
-            />
+              <span>{t('sign_up')}</span>
+              <ArrowRight class="w-3.5 h-3.5" />
+            </a>
           </div>
         </div>
+      </section>
 
-        <div class="space-y-1.5">
-          <label for="rider-login-pass" class="text-xs font-bold text-slate-300"
-            >{t('password')}</label
+      <!-- Right Login Card -->
+      <section class="lg:col-span-6 order-1 lg:order-2 w-full max-w-md mx-auto lg:ml-auto lg:mr-0">
+        <div class="bg-white/[0.04] backdrop-blur-2xl border border-white/10 rounded-3xl p-7 sm:p-9 shadow-2xl relative overflow-hidden">
+          <div class="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-emerald-400 via-teal-500 to-cyan-500"></div>
+
+          <div class="mb-6">
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-bold mb-3">
+              <Bike class="w-3.5 h-3.5 text-emerald-400" />
+              <span>{t('rider_fleet_portal')}</span>
+            </div>
+            <h1 class="text-2xl sm:text-3xl font-black text-white tracking-tight">
+              {t('rider_login')}
+            </h1>
+            <p class="text-xs sm:text-sm text-slate-400 mt-1.5 leading-relaxed">
+              {t('log_in_to_accept_live_orders_navigate_with_gps_and')}
+            </p>
+          </div>
+
+          <form
+            onsubmit={(e) => {
+              e.preventDefault();
+              handleRiderLogin();
+            }}
+            class="space-y-4"
           >
-          <div class="relative">
-            <Lock
-              class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"
-            />
-            <input
-              id="rider-login-pass"
-              bind:value={loginPassword}
-              oninput={() => (feedback = null)}
-              autocomplete="current-password"
-              type={showPassword ? "text" : "password"}
-              placeholder={t('enter_rider_password')}
-              class="w-full pl-10 pr-11 py-3 rounded-2xl bg-white/[0.05] border border-white/10 text-white placeholder-slate-500 text-sm focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 focus:bg-white/[0.08] transition-all"
-            />
-            <button
-              type="button"
-              onclick={() => (showPassword = !showPassword)}
-              class="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white transition-colors cursor-pointer"
+            <div class="space-y-1.5">
+              <div class="relative z-20 flex items-center justify-between gap-2">
+                <Label for="rider-login-id" class="text-xs font-bold text-slate-300">
+                  {t('rider_phone_or_email')}
+                </Label>
+                <CountrySwitcher tone="dark" />
+              </div>
+              <div class="relative">
+                <Bike class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Input
+                  id="rider-login-id"
+                  bind:value={loginInput}
+                  autocomplete="username"
+                  type="text"
+                  placeholder={country.isBd ? t('riderkazicom_or_01xxxxxxxxx') : `rider@kazi.com / ${country.current.config.phone_example ?? '+447123456789'}`}
+                  class="h-12 pl-10 pr-4 rounded-xl bg-white/[0.05] border-white/15 text-white placeholder:text-slate-500 text-sm focus-visible:border-emerald-500 focus-visible:ring-2 focus-visible:ring-emerald-500/25"
+                />
+              </div>
+            </div>
+
+            <div class="space-y-1.5">
+              <Label for="rider-login-pass" class="text-xs font-bold text-slate-300">
+                {t('password')}
+              </Label>
+              <div class="relative">
+                <Lock class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Input
+                  id="rider-login-pass"
+                  bind:value={loginPassword}
+                  autocomplete="current-password"
+                  type={showPassword ? "text" : "password"}
+                  placeholder={t('enter_rider_password')}
+                  class="h-12 pl-10 pr-11 rounded-xl bg-white/[0.05] border-white/15 text-white placeholder:text-slate-500 text-sm focus-visible:border-emerald-500 focus-visible:ring-2 focus-visible:ring-emerald-500/25"
+                />
+                <button
+                  type="button"
+                  onclick={() => (showPassword = !showPassword)}
+                  class="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white transition-colors cursor-pointer"
+                >
+                  {#if showPassword}
+                    <EyeOff class="w-4 h-4" />
+                  {:else}
+                    <Eye class="w-4 h-4" />
+                  {/if}
+                </button>
+              </div>
+            </div>
+
+            <Button
+              type="submit"
+              disabled={auth.loading}
+              class="w-full h-12 rounded-xl bg-gradient-to-r from-emerald-500 via-teal-600 to-cyan-600 hover:from-emerald-600 hover:to-cyan-700 text-white font-bold text-sm shadow-lg shadow-emerald-500/25 transition-all mt-2 cursor-pointer flex items-center justify-center gap-2"
             >
-              {#if showPassword}
-                <EyeOff class="w-4 h-4" />
+              {#if auth.loading}
+                <Loader2 class="w-4 h-4 animate-spin" />
+                <span>{t('verifying')}</span>
               {:else}
-                <Eye class="w-4 h-4" />
+                <Navigation class="w-4 h-4" />
+                <span>{t('sign_in_to_rider_portal')}</span>
               {/if}
-            </button>
-          </div>
-        </div>
+            </Button>
 
-        <AuthAlert {feedback} variant="dark" onDismiss={() => (feedback = null)} />
-
-        <Button
-          type="submit"
-          disabled={auth.loading}
-          class="w-full h-11 rounded-2xl bg-gradient-to-r from-emerald-500 via-teal-600 to-cyan-600 hover:from-emerald-600 hover:to-cyan-700 text-white font-bold text-sm shadow-lg shadow-emerald-500/25 transition-all mt-2 cursor-pointer flex items-center justify-center gap-2"
-        >
-          {#if auth.loading}
-            <Loader2 class="w-4 h-4 animate-spin" />
-            <span>{t('verifying')}</span>
-          {:else}
-            <Navigation class="w-4 h-4" />
-            <span>{t('sign_in_to_rider_portal')}</span>
-          {/if}
-        </Button>
-
-        <div class="text-center pt-1">
-          <a
-            href="/rider/register"
-            class="text-xs text-emerald-400 hover:text-emerald-300 font-bold hover:underline inline-flex items-center justify-center gap-1.5 transition-colors text-center"
-          >
-            <span>{t('new_here_sign_up_as_a_rider')}</span>
-            <ArrowRight class="w-3.5 h-3.5" />
-          </a>
-        </div>
-      </form>
-
-      <!-- New Rider Registration Callout -->
-      <div
-        class="mt-5 p-4 rounded-2xl bg-gradient-to-br from-emerald-500/10 via-teal-500/10 to-transparent border border-emerald-500/30 text-left"
-      >
-        <div class="flex items-center justify-between gap-3">
-          <div class="flex items-center gap-3 min-w-0">
-            <div
-              class="w-10 h-10 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0"
-            >
-              <Bike class="w-5 h-5" />
+            <div class="text-center pt-1">
+              <a
+                href="/rider/register"
+                class="text-xs text-emerald-400 hover:text-emerald-300 font-bold hover:underline inline-flex items-center justify-center gap-1.5 transition-colors"
+              >
+                <span>{t('new_here_sign_up_as_a_rider')}</span>
+                <ArrowRight class="w-3.5 h-3.5" />
+              </a>
             </div>
-            <div class="min-w-0">
-              <div class="text-sm font-bold text-white tracking-tight">
-                {t('want_to_become_a_rider')}
-              </div>
-              <div class="text-[11px] text-slate-400">
-                {t('drive_a_bike_or_bicycle_to_start_earning_today')}
-              </div>
+          </form>
+
+          <!-- Cross Role Login Switcher -->
+          <div class="mt-6 pt-5 border-t border-white/[0.08] space-y-2.5 text-center">
+            <p class="text-[11px] text-slate-400 font-semibold">
+              {t('looking_for_another_portal')}
+            </p>
+            <div class="flex items-center justify-center gap-2 flex-wrap">
+              <a
+                href="/auth/login"
+                class="px-3 py-1.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-xs text-slate-300 font-medium transition-all flex items-center gap-1.5"
+              >
+                <User class="w-3.5 h-3.5 text-cyan-400" />
+                <span>{t('customer_login')}</span>
+              </a>
+              <a
+                href="/merchant/login"
+                class="px-3 py-1.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-xs text-slate-300 font-medium transition-all flex items-center gap-1.5"
+              >
+                <Store class="w-3.5 h-3.5 text-amber-400" />
+                <span>{t('merchant_portal')}</span>
+              </a>
+              <a
+                href="/admin/login"
+                class="px-3 py-1.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-xs text-slate-300 font-medium transition-all flex items-center gap-1.5"
+              >
+                <Shield class="w-3.5 h-3.5 text-violet-400" />
+                <span>{t('admin_console')}</span>
+              </a>
             </div>
           </div>
-          <a
-            href="/rider/register"
-            class="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold transition-all shadow-md shadow-emerald-500/20 shrink-0 flex items-center gap-1.5"
-          >
-            <span>{t('sign_up')}</span>
-            <ArrowRight class="w-3.5 h-3.5" />
-          </a>
         </div>
-        <div
-          class="mt-3 pt-3 border-t border-emerald-500/20 flex items-center justify-between text-[11px] text-slate-400"
-        >
-          <span>{t('standard_customer_account')}</span>
-          <a
-            href="/auth/login"
-            class="text-emerald-400 hover:text-emerald-300 font-semibold hover:underline flex items-center gap-1"
-          >
-            <span>{t('customer_login')}</span>
-            <ArrowRight class="w-3 h-3" />
-          </a>
-        </div>
-      </div>
-
-      <!-- Rider Perks -->
-      <div
-        class="mt-6 pt-5 border-t border-white/[0.08] grid grid-cols-2 gap-2 text-center text-[10px] text-slate-400"
-      >
-        <div class="p-2 rounded-xl bg-white/[0.02] border border-white/[0.04]">
-          <DollarSign class="w-3.5 h-3.5 text-emerald-400 mx-auto mb-1" />
-          <span>{t('instant_earnings_per_order')}</span>
-        </div>
-        <div class="p-2 rounded-xl bg-white/[0.02] border border-white/[0.04]">
-          <Zap class="w-3.5 h-3.5 text-cyan-400 mx-auto mb-1" />
-          <span>{t('flexible_shifts_live_map')}</span>
-        </div>
-      </div>
-    </div>
-
-    <!-- Cross Role Login Switcher -->
-    <div
-      class="mt-6 p-4 rounded-2xl bg-white/[0.02] border border-white/[0.06] text-center space-y-2"
-    >
-      <p class="text-xs text-slate-400 font-semibold">
-        {t('looking_for_another_portal')}
-      </p>
-      <div class="flex items-center justify-center gap-2 flex-wrap">
-        <a
-          href="/auth/login"
-          class="px-3 py-1.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-xs text-slate-300 font-medium transition-all flex items-center gap-1.5"
-        >
-          <User class="w-3.5 h-3.5 text-cyan-400" />
-          <span>{t('customer_login')}</span>
-        </a>
-        <a
-          href="/merchant/login"
-          class="px-3 py-1.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-xs text-slate-300 font-medium transition-all flex items-center gap-1.5"
-        >
-          <Store class="w-3.5 h-3.5 text-amber-400" />
-          <span>{t('merchant_portal')}</span>
-        </a>
-        <a
-          href="/admin/login"
-          class="px-3 py-1.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-xs text-slate-300 font-medium transition-all flex items-center gap-1.5"
-        >
-          <Shield class="w-3.5 h-3.5 text-violet-400" />
-          <span>{t('admin_console')}</span>
-        </a>
-      </div>
+      </section>
     </div>
   </main>
 

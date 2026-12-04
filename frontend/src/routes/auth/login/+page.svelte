@@ -1,11 +1,11 @@
 <script lang="ts">
+	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { onMount } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import { auth } from '$lib/stores/auth.svelte';
 	import { i18n, t} from '$lib/i18n/index.svelte.js';
 	import { Button } from '$lib/components/ui/button/index.js';
-	import AuthAlert from '$lib/components/auth/AuthAlert.svelte';
 	import AuthInput from '$lib/components/auth/AuthInput.svelte';
 	import AuthShell from '$lib/components/auth/AuthShell.svelte';
 	import GoogleSignIn from '$lib/components/auth/GoogleSignIn.svelte';
@@ -15,7 +15,7 @@
 	import { looksLikeEmail, normalizeBdPhone, normalizePhone, normalizePhoneForCountry } from '$lib/auth/phone';
 	import { country } from '$lib/stores/country.svelte';
 	import CountrySwitcher from '$lib/components/shared/country-switcher.svelte';
-	import { describeAuthFailure, type AuthFeedback } from '$lib/auth/login-feedback';
+	import { describeAuthFailure, toastAuthFeedback } from '$lib/auth/login-feedback';
 	import { Phone, Lock, ArrowRight, Loader2, Fingerprint } from 'lucide-svelte';
 
 	const bn = $derived(i18n.isBangla);
@@ -23,7 +23,6 @@
 
 	let identifier = $state('');
 	let password = $state('');
-	let feedback = $state<AuthFeedback | null>(null);
 	let errors = $state<{ identifier?: string; password?: string }>({});
 	let passkeyLoading = $state(false);
 	let passkeySupported = $state(false);
@@ -59,7 +58,6 @@
 	}
 
 	function clear() {
-		feedback = null;
 		errors = {};
 	}
 
@@ -76,7 +74,10 @@
 		if (!identifier.trim()) errors.identifier = t('enter_your_phone_number_or_email_19');
 		else if (!resolveIdentifier()) errors.identifier = t('enter_a_valid_phone_number_01xxxxxxxxx_or_email');
 		if (!password) errors.password = t('enter_your_password_20');
-		if (errors.identifier || errors.password) return;
+		if (errors.identifier || errors.password) {
+			toast.error(errors.identifier || errors.password || t('enter_your_phone_number_or_email_19'));
+			return;
+		}
 
 		// The password is sent exactly as typed: a space can be part of it.
 		const result = await auth.login(resolveIdentifier()!, password);
@@ -84,7 +85,7 @@
 			toast.success(t('welcome_back_you_are_signed_in'));
 			afterLogin(redirect);
 		} else {
-			feedback = describeAuthFailure({ status: result.status, code: result.code, message: result.error }, bn);
+			toastAuthFeedback(toast, describeAuthFailure({ status: result.status, code: result.code, message: result.error }, bn), goto);
 		}
 	}
 
@@ -100,11 +101,9 @@
 
 <AuthShell active="login" title={t('welcome_back')} subtitle={t('sign_in_with_your_phone_or_email_and_password')}>
 	<form onsubmit={submit} class="space-y-4" novalidate>
-		<AuthAlert {feedback} variant="light" onDismiss={() => (feedback = null)} />
-
-		<div class="flex items-center justify-between gap-2">
-			<span class="text-xs font-bold text-slate-500">{t('phone_number_or_email')}</span>
-			<CountrySwitcher class="scale-90" />
+		<div class="relative z-20 flex items-center justify-between gap-2">
+			<span class="text-xs font-bold text-slate-500 dark:text-slate-400">{t('phone_number_or_email')}</span>
+			<CountrySwitcher />
 		</div>
 		<AuthInput
 			id="login-identifier"
@@ -140,7 +139,7 @@
 		</Button>
 	</form>
 
-	<GoogleSignIn onSuccess={() => afterLogin(redirect)} onFeedback={(f) => (feedback = f)} />
+	<GoogleSignIn onSuccess={() => afterLogin(redirect)} onFeedback={(f) => { if (f) toastAuthFeedback(toast, f, goto); }} />
 
 	{#if passkeySupported}
 		<div class="mt-3">

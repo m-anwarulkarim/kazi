@@ -531,10 +531,6 @@
 
   let creatingGroupOrder = $state(false);
   async function startGroupOrder() {
-    if (!auth.isLoggedIn) {
-      toast.error(i18n.isBangla ? "গ্রুপ অর্ডার করতে লগইন করুন" : "Please sign in to start a group order");
-      return;
-    }
     const merchantId = restaurant?.id || restId;
     if (!merchantId) return;
     creatingGroupOrder = true;
@@ -947,93 +943,80 @@
                       </button>
 
                       <!-- Dish Info & Pricing -->
-                      <div class="flex-1 min-w-0">
-                        <div class="flex items-start justify-between gap-2">
-                          <div>
-                            <button
-                              type="button"
-                              onclick={() => (detailItem = item)}
-                              class="text-left cursor-pointer block"
-                            >
-                              <h4
-                                class="font-bold text-slate-900 dark:text-white text-sm group-hover:text-[#00EB79] transition-colors leading-snug line-clamp-1"
-                              >
-                                {item.name}
-                              </h4>
-                            </button>
-                            <!-- Single-line compact badges -->
-                            <div class="flex items-center gap-1 flex-nowrap overflow-x-auto no-scrollbar mt-1.5">
-                              {#if (item as any).food_type === "VEG"}
-                                <Badge class="bg-emerald-50 text-emerald-700 border-emerald-200 text-[9px] px-1.5 py-0 shrink-0">VEG</Badge>
-                              {:else}
-                                <Badge class="bg-violet-50 text-[#00EB79] border-violet-200 text-[9px] px-1.5 py-0 shrink-0">HALAL</Badge>
-                              {/if}
-                              {#if item.is_global_shippable}
-                                <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 text-[9px] font-bold shrink-0 whitespace-nowrap">
-                                  <Globe class="w-2.5 h-2.5" />
-                                  {isBn ? 'গ্লোবাল' : 'Global'}
-                                </span>
-                                {#if item.shipping_category === 'frozen'}
-                                  <span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-sky-500/15 text-sky-700 dark:text-sky-300 text-[9px] font-bold shrink-0 whitespace-nowrap">
-                                    <Snowflake class="w-2.5 h-2.5" />
-                                    {isBn ? 'ফ্রোজেন' : 'Frozen'}
-                                  </span>
-                                {:else if item.shipping_category === 'dry'}
-                                  <span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[9px] font-bold shrink-0 whitespace-nowrap">
-                                    <Wheat class="w-2.5 h-2.5" />
-                                    {isBn ? 'ড্রাই' : 'Dry'}
-                                  </span>
-                                {/if}
-                              {:else}
-                                <span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-cyan-50 dark:bg-cyan-950/40 text-cyan-700 dark:text-cyan-300 text-[9px] font-bold shrink-0 whitespace-nowrap">
-                                  <MapPin class="w-2.5 h-2.5" />
-                                  {deliveryEstimate.distanceText}
-                                </span>
-                                <span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 text-[9px] font-bold shrink-0 whitespace-nowrap">
-                                  <Clock class="w-2.5 h-2.5" />
-                                  {deliveryEstimate.etaText}
-                                </span>
-                              {/if}
-                            </div>
-                          </div>
+                      <div class="flex-1 min-w-0 space-y-1.5">
+                        <button
+                          type="button"
+                          onclick={() => (detailItem = item)}
+                          class="text-left cursor-pointer block w-full"
+                        >
+                          <h4
+                            class="font-bold text-slate-900 dark:text-white text-sm group-hover:text-[#00EB79] transition-colors leading-snug line-clamp-1"
+                          >
+                            {item.name}
+                          </h4>
+                        </button>
 
-                          <!-- Price Display -->
-                          <div class="text-right shrink-0">
-                            <div
-                              class="text-base font-black text-slate-900 dark:text-white"
-                            >
-                              {formatPrice(finalPrice)}
-                            </div>
-                            {#if item.is_global_shippable && item.global_price}
-                              <div
-                                class="text-[11px] font-bold text-indigo-600 dark:text-indigo-400"
-                              >
-                                (${(item.global_price / 100).toFixed(2)} USD)
-                              </div>
+                        <!-- Single-line compact badges -->
+                        <div class="flex items-center gap-1 flex-nowrap overflow-x-auto no-scrollbar">
+                          {#if (item as any).food_type === "VEG"}
+                            <Badge class="bg-emerald-50 text-emerald-700 border-emerald-200 text-[9px] px-1.5 py-0 shrink-0">VEG</Badge>
+                          {:else}
+                            <Badge class="bg-violet-50 text-[#00EB79] border-violet-200 text-[9px] px-1.5 py-0 shrink-0">HALAL</Badge>
+                          {/if}
+                          {#if item.is_global_shippable}
+                            <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 text-[9px] font-bold shrink-0 whitespace-nowrap">
+                              <Globe class="w-2.5 h-2.5" />
+                              {isBn ? 'গ্লোবাল' : 'Global'}
+                            </span>
+                            {#if item.shipping_category === 'frozen'}
+                              <span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-sky-500/15 text-sky-700 dark:text-sky-300 text-[9px] font-bold shrink-0 whitespace-nowrap">
+                                <Snowflake class="w-2.5 h-2.5" />
+                                {isBn ? 'ফ্রোজেন' : 'Frozen'}
+                              </span>
+                            {:else if item.shipping_category === 'dry'}
+                              <span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[9px] font-bold shrink-0 whitespace-nowrap">
+                                <Wheat class="w-2.5 h-2.5" />
+                                {isBn ? 'ড্রাই' : 'Dry'}
+                              </span>
                             {/if}
-                            {#if item.compare_at_price && item.compare_at_price > item.price}
-                              {@const offPct = discountPercent(item)}
-                              <div class="flex items-center justify-end gap-1.5 mt-0.5 flex-wrap">
-                                <span
-                                  class="text-[11px] text-slate-400 dark:text-slate-500 line-through"
-                                >
-                                  {formatPrice(priceTaka(item.compare_at_price))}
-                                </span>
-                                {#if offPct > 0}
-                                  <span class="px-1.5 py-0.5 rounded-md bg-rose-500/15 text-rose-600 dark:text-rose-400 text-[10px] font-black">
-                                    {offPct}% OFF
-                                  </span>
-                                {/if}
-                              </div>
+                          {:else}
+                            <span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-cyan-50 dark:bg-cyan-950/40 text-cyan-700 dark:text-cyan-300 text-[9px] font-bold shrink-0 whitespace-nowrap">
+                              <MapPin class="w-2.5 h-2.5" />
+                              {deliveryEstimate.distanceText}
+                            </span>
+                            <span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 text-[9px] font-bold shrink-0 whitespace-nowrap">
+                              <Clock class="w-2.5 h-2.5" />
+                              {deliveryEstimate.etaText}
+                            </span>
+                          {/if}
+                        </div>
+
+                        <!-- Price Display (below badges so it never clips on narrow screens) -->
+                        <div class="flex items-center gap-2 flex-wrap pt-0.5">
+                          <span class="text-base font-black text-slate-900 dark:text-white">
+                            {formatPrice(finalPrice)}
+                          </span>
+                          {#if item.compare_at_price && item.compare_at_price > item.price}
+                            {@const offPct = discountPercent(item)}
+                            <span class="text-xs text-slate-400 dark:text-slate-500 line-through">
+                              {formatPrice(priceTaka(item.compare_at_price))}
+                            </span>
+                            {#if offPct > 0}
+                              <span class="px-1.5 py-0.5 rounded-md bg-rose-500/15 text-rose-600 dark:text-rose-400 text-[10px] font-black">
+                                {offPct}% OFF
+                              </span>
                             {/if}
-                            {#if item.discount_reason}
-                              <div class="mt-1 flex justify-end">
-                                <span class="px-1.5 py-0.5 rounded-md bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/25 text-[10px] font-bold">
-                                  {item.discount_reason}
-                                </span>
-                              </div>
-                            {/if}
-                          </div>
+                          {/if}
+                          {#if item.is_global_shippable && item.global_price}
+                            <span class="text-[11px] font-bold text-indigo-600 dark:text-indigo-400">
+                              (${(item.global_price / 100).toFixed(2)} USD)
+                            </span>
+                          {/if}
+                          {#if item.discount_reason}
+                            <span class="px-1.5 py-0.5 rounded-md bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/25 text-[10px] font-bold">
+                              {item.discount_reason}
+                            </span>
+                          {/if}
                         </div>
                       </div>
                     </div>

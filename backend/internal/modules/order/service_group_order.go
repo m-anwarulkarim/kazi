@@ -33,6 +33,7 @@ type GroupOrderService interface {
 	RecalcTotals(ctx context.Context, groupOrderID uuid.UUID) error
 	AdminListGroupOrders(ctx context.Context, status *string, search string, limit, offset int) ([]models.GroupOrder, int64, error)
 	AdminCancelGroupOrder(ctx context.Context, groupOrderID uuid.UUID) error
+	ResolveMasterUserID(ctx context.Context, groupOrderID, memberID uuid.UUID) (uuid.UUID, error)
 }
 
 type groupOrderService struct {
@@ -56,7 +57,9 @@ type CreateGroupOrderRequest struct {
 	Latitude        *float64  `json:"latitude,omitempty"`
 	Longitude       *float64  `json:"longitude,omitempty"`
 	Deadline        *time.Time `json:"deadline,omitempty"`
-	MaxMembers      *int      `json:"max_members,omitempty"`
+	MaxMembers      *int       `json:"max_members,omitempty"`
+	GuestName       *string    `json:"guest_name,omitempty"`
+	GuestPhone      *string    `json:"guest_phone,omitempty"`
 }
 
 type JoinGroupOrderRequest struct {
@@ -92,6 +95,26 @@ type FinalizeGroupOrderRequest struct {
 // --- Service methods ---
 
 func (s *groupOrderService) CreateGroupOrder(ctx context.Context, masterUserID uuid.UUID, req *CreateGroupOrderRequest) (*models.GroupOrder, error) {
+	isGuestHost := false
+	guestHostName := "Group Host"
+	if req.GuestName != nil && strings.TrimSpace(*req.GuestName) != "" {
+		guestHostName = strings.TrimSpace(*req.GuestName)
+	}
+	if masterUserID == uuid.Nil {
+		isGuestHost = true
+		guestUser := models.User{
+			ID:       uuid.New(),
+			Phone:    fmt.Sprintf("g-%s", uuid.NewString()[:12]),
+			FullName: guestHostName,
+			Role:     "customer",
+			Status:   "active",
+		}
+		if err := s.db.WithContext(ctx).Create(&guestUser).Error; err != nil {
+			return nil, fmt.Errorf("failed to create guest host: %w", err)
+		}
+		masterUserID = guestUser.ID
+	}
+
 	code, err := generateShareCode()
 	if err != nil {
 		return nil, fmt.Errorf("failed to generate share code: %w", err)
@@ -141,6 +164,13 @@ func (s *groupOrderService) CreateGroupOrder(ctx context.Context, masterUserID u
 			Role:         "master",
 			Status:       "browsing",
 		}
+		if isGuestHost {
+			master.GuestName = &guestHostName
+			if req.GuestPhone != nil && strings.TrimSpace(*req.GuestPhone) != "" {
+				gp := strings.TrimSpace(*req.GuestPhone)
+				master.GuestPhone = &gp
+			}
+		}
 
 		var orderCount int64
 		tx.Model(&models.Order{}).Where("user_id = ? AND status = 'delivered'", masterUserID).Count(&orderCount)
@@ -159,7 +189,24 @@ func (s *groupOrderService) CreateGroupOrder(ctx context.Context, masterUserID u
 		return nil, err
 	}
 
-	return &go_, nil
+	return s.GetGroupOrder(ctx, go_.ID)
+}
+
+func (s *groupOrderService) ResolveMasterUserID(ctx context.Context, groupOrderID, memberID uuid.UUID) (uuid.UUID, error) {
+	var row struct {
+		MasterUserID uuid.UUID `gorm:"column:master_user_id"`
+	}
+	err := s.db.WithContext(ctx).Raw(`
+		SELECT go.master_user_id
+		FROM group_orders go
+		JOIN group_order_members gm ON gm.group_order_id = go.id
+		WHERE go.id = ? AND gm.id = ? AND gm.role = 'master' AND gm.status != 'removed'
+		LIMIT 1
+	`, groupOrderID, memberID).Scan(&row).Error
+	if err != nil || row.MasterUserID == uuid.Nil {
+		return uuid.Nil, fmt.Errorf("unauthorized")
+	}
+	return row.MasterUserID, nil
 }
 
 func (s *groupOrderService) GetGroupOrder(ctx context.Context, id uuid.UUID) (*models.GroupOrder, error) {

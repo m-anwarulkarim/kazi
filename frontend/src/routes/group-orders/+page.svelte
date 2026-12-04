@@ -10,6 +10,7 @@
   import { Badge } from '$lib/components/ui/badge/index.js';
   import { PLACEHOLDER_IMG } from '$lib/utils/placeholder';
   import type { GroupOrder } from '$lib/stores/group-order.svelte';
+  import { groupOrder } from '$lib/stores/group-order.svelte';
   import {
     ArrowLeft,
     Users,
@@ -81,14 +82,14 @@
 </svelte:head>
 
 <div class="min-h-screen bg-gradient-to-br from-orange-50 via-white to-amber-50 dark:from-slate-950 dark:via-slate-900 dark:to-slate-950">
-  <div class="mx-auto max-w-lg px-4 py-6 sm:py-8">
+  <div class="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
     <!-- Header -->
     <div class="mb-6 flex items-center justify-between">
       <div class="flex items-center gap-3">
-        <button onclick={() => goto('/')} class="flex h-9 w-9 items-center justify-center rounded-xl bg-white shadow-sm dark:bg-slate-800">
+        <button onclick={() => goto('/')} class="flex h-10 w-10 items-center justify-center rounded-xl bg-white shadow-sm hover:bg-slate-50 dark:bg-slate-800 cursor-pointer">
           <ArrowLeft class="h-4 w-4 text-slate-600 dark:text-slate-300" />
         </button>
-        <h1 class="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
+        <h1 class="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
           <Users class="h-5 w-5 text-orange-500" />
           {isBn ? 'গ্রুপ অর্ডার' : 'Group Orders'}
         </h1>
@@ -96,15 +97,15 @@
     </div>
 
     <!-- How it works -->
-    <Card class="mb-5 border-0 shadow-md bg-gradient-to-r from-orange-500 to-amber-500 text-white overflow-hidden relative">
+    <Card class="mb-6 border-0 shadow-md bg-gradient-to-r from-orange-500 to-amber-500 text-white overflow-hidden relative">
       <div class="absolute -top-6 -right-6 h-24 w-24 rounded-full bg-white/10"></div>
-      <CardContent class="p-5">
-        <h2 class="mb-2 text-sm font-bold">{isBn ? 'বন্ধুদের সাথে একসাথে অর্ডার করুন!' : 'Order together with friends!'}</h2>
-        <div class="space-y-1.5 text-xs text-white/85">
-          <p>1. {isBn ? 'রেস্টুরেন্ট থেকে গ্রুপ অর্ডার শুরু করুন' : 'Start a group order from a restaurant'}</p>
-          <p>2. {isBn ? 'বন্ধুদের লিংক শেয়ার করুন' : 'Share the link with friends'}</p>
-          <p>3. {isBn ? 'সবাই নিজেদের আইটেম বাছাই করুক' : 'Everyone picks their items'}</p>
-          <p>4. {isBn ? 'একসাথে অর্ডার সাবমিট করুন' : 'Submit the order together'}</p>
+      <CardContent class="p-5 sm:p-6">
+        <h2 class="mb-3 text-sm sm:text-base font-bold">{isBn ? 'বন্ধুদের সাথে একসাথে অর্ডার করুন!' : 'Order together with friends!'}</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs text-white/90">
+          <p class="rounded-xl bg-white/10 px-3 py-2">1. {isBn ? 'রেস্টুরেন্ট থেকে গ্রুপ অর্ডার শুরু করুন' : 'Start a group order from a restaurant'}</p>
+          <p class="rounded-xl bg-white/10 px-3 py-2">2. {isBn ? 'বন্ধুদের লিংক শেয়ার করুন' : 'Share the link with friends'}</p>
+          <p class="rounded-xl bg-white/10 px-3 py-2">3. {isBn ? 'সবাই নিজেদের আইটেম বাছাই করুক' : 'Everyone picks their items'}</p>
+          <p class="rounded-xl bg-white/10 px-3 py-2">4. {isBn ? 'একসাথে অর্ডার সাবমিট করুন' : 'Submit the order together'}</p>
         </div>
       </CardContent>
     </Card>
@@ -115,12 +116,35 @@
         <p class="text-sm text-slate-500">{isBn ? 'লোড হচ্ছে...' : 'Loading...'}</p>
       </div>
     {:else if !auth.isLoggedIn}
+      {#if groupOrder.savedSession}
+        <Card class="border-0 shadow-md mb-4">
+          <CardContent class="p-5 flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <p class="text-xs font-bold uppercase tracking-wider text-orange-600 dark:text-orange-400">
+                {isBn ? 'চলমান গেস্ট গ্রুপ অর্ডার' : 'Active Guest Group Order'}
+              </p>
+              <p class="text-sm font-bold text-slate-900 dark:text-white mt-0.5 truncate">
+                {isBn ? `কোড: ${groupOrder.savedSession.shareCode}` : `Code: ${groupOrder.savedSession.shareCode}`}
+              </p>
+              <p class="text-xs text-slate-500 mt-0.5">
+                {groupOrder.savedSession.itemCount ?? 0} {isBn ? 'টি আইটেম' : 'items'}
+              </p>
+            </div>
+            <Button class="rounded-xl bg-orange-500 hover:bg-orange-600 text-white shrink-0" onclick={() => goto(`/group-orders/${groupOrder.savedSession?.groupId}`)}>
+              {isBn ? 'খুলুন' : 'Open'}
+              <ChevronRight class="ml-1 h-4 w-4" />
+            </Button>
+          </CardContent>
+        </Card>
+      {/if}
       <Card class="border-0 shadow-md">
-        <CardContent class="py-12 text-center">
-          <Users class="mx-auto mb-3 h-12 w-12 text-slate-300" />
-          <p class="text-slate-500">{isBn ? 'লগইন করুন গ্রুপ অর্ডার দেখতে' : 'Sign in to view group orders'}</p>
-          <Button class="mt-4 rounded-xl bg-orange-500 hover:bg-orange-600" onclick={() => goto('/login')}>
-            {isBn ? 'লগইন' : 'Sign In'}
+        <CardContent class="py-10 text-center">
+          <Users class="mx-auto mb-3 h-12 w-12 text-orange-300" />
+          <p class="text-slate-600 dark:text-slate-300 font-medium">
+            {isBn ? 'রেস্টুরেন্ট পেজ থেকে লগইন ছাড়াই গ্রুপ অর্ডার শুরু করুন!' : 'Start a group order from any restaurant page — no login needed!'}
+          </p>
+          <Button class="mt-4 rounded-xl bg-orange-500 hover:bg-orange-600 text-white" onclick={() => goto('/food')}>
+            {isBn ? 'রেস্টুরেন্ট দেখুন' : 'Browse Restaurants'}
           </Button>
         </CardContent>
       </Card>

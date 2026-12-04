@@ -286,15 +286,20 @@ class GroupOrderStore {
 		if (this.current) await this.load(this.current.id);
 	}
 
+	private masterHeaders(): Record<string, string> {
+		const mid = this.myMember?.id || this.savedSession?.memberId;
+		return mid ? { 'X-Group-Master-Member': mid } : {};
+	}
+
 	async lock() {
 		if (!this.current) return;
-		await api.post(`/orders/group-orders/${this.current.id}/lock`);
+		await api.post(`/orders/group-orders/${this.current.id}/lock`, undefined, this.masterHeaders());
 		await this.load(this.current.id);
 	}
 
 	async unlock() {
 		if (!this.current) return;
-		await api.post(`/orders/group-orders/${this.current.id}/unlock`);
+		await api.post(`/orders/group-orders/${this.current.id}/unlock`, undefined, this.masterHeaders());
 		await this.load(this.current.id);
 	}
 
@@ -302,14 +307,14 @@ class GroupOrderStore {
 		if (!this.current) return null;
 		const res = await api.post<GroupOrder>(`/orders/group-orders/${this.current.id}/finalize`, {
 			bill_split_mode: billSplitMode
-		});
+		}, this.masterHeaders());
 		this.current = res.data ?? null;
 		return this.current;
 	}
 
 	async cancel() {
 		if (!this.current) return;
-		await api.post(`/orders/group-orders/${this.current.id}/cancel`);
+		await api.post(`/orders/group-orders/${this.current.id}/cancel`, undefined, this.masterHeaders());
 		if (this.current) this.current.status = 'cancelled';
 	}
 
@@ -323,7 +328,7 @@ class GroupOrderStore {
 
 	async removeMember(memberId: string) {
 		if (!this.current) return;
-		await api.delete(`/orders/group-orders/${this.current.id}/members/${memberId}`);
+		await api.delete(`/orders/group-orders/${this.current.id}/members/${memberId}`, undefined, this.masterHeaders());
 		await this.load(this.current.id);
 	}
 
