@@ -50,10 +50,70 @@ var (
 )
 
 func (h *RestaurantHandler) RegisterMerchantSignupRoutes(r chi.Router) {
+	r.Get("/signup/check-availability", h.SignupCheckAvailability)
+	r.Get("/signup/session", h.SignupGetSession)
 	r.Post("/signup/send-phone-code", h.SignupSendPhoneCode)
 	r.Post("/signup/verify-phone", h.SignupVerifyPhone)
 	r.Post("/signup/resend-email", h.SignupResendEmail)
 	r.Post("/signup/complete", h.SignupComplete)
+}
+
+func (h *RestaurantHandler) checkPhoneOrEmailTaken(ctx context.Context, phone, emailAddr string) (phoneTaken, emailTaken bool) {
+	db := h.service.GetDB()
+	if db == nil {
+		return false, false
+	}
+	if p := strings.TrimSpace(phone); p != "" {
+		var cnt int64
+		_ = db.WithContext(ctx).Table("users").Where("phone = ? AND deleted_at IS NULL", p).Count(&cnt).Error
+		phoneTaken = cnt > 0
+	}
+	if e := strings.TrimSpace(emailAddr); e != "" {
+		var cnt int64
+		_ = db.WithContext(ctx).Table("users").Where("LOWER(email) = LOWER(?) AND deleted_at IS NULL", e).Count(&cnt).Error
+		emailTaken = cnt > 0
+	}
+	return phoneTaken, emailTaken
+}
+
+func (h *RestaurantHandler) SignupCheckAvailability(w http.ResponseWriter, r *http.Request) {
+	phone := strings.TrimSpace(r.URL.Query().Get("phone"))
+	emailAddr := strings.TrimSpace(r.URL.Query().Get("email"))
+	phoneTaken, emailTaken := h.checkPhoneOrEmailTaken(r.Context(), phone, emailAddr)
+	response.Success(w, http.StatusOK, "Availability checked", map[string]bool{
+		"phone_taken": phoneTaken,
+		"email_taken": emailTaken,
+	})
+}
+
+func (h *RestaurantHandler) SignupGetSession(w http.ResponseWriter, r *http.Request) {
+	sid := strings.TrimSpace(r.URL.Query().Get("session_id"))
+	if sid == "" {
+		response.Error(w, http.StatusBadRequest, "session_id is required")
+		return
+	}
+	sess, ok := h.loadSignupSession(r.Context(), sid)
+	if !ok {
+		response.Error(w, http.StatusNotFound, "Signup session expired or not found")
+		return
+	}
+	step := "phone"
+	if sess.PhoneVerified {
+		step = "email"
+	}
+	response.Success(w, http.StatusOK, "Session loaded", map[string]interface{}{
+		"session_id":     sess.ID,
+		"step":           step,
+		"business_type":  sess.BusinessType,
+		"business_name":  sess.BusinessName,
+		"full_name":      sess.FullName,
+		"phone":          sess.Phone,
+		"country_code":   sess.CountryCode,
+		"email":          sess.Email,
+		"pickup_address": sess.PickupAddress,
+		"channel":        sess.Channel,
+		"phone_verified": sess.PhoneVerified,
+	})
 }
 
 func randomSixDigit() string {
@@ -123,6 +183,16 @@ func (h *RestaurantHandler) SignupSendPhoneCode(w http.ResponseWriter, r *http.R
 	var req signupSendPhoneReq
 	if err := validator.DecodeAndValidate(r.Body, &req); err != nil {
 		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	phoneTaken, emailTaken := h.checkPhoneOrEmailTaken(r.Context(), req.Phone, req.Email)
+	if phoneTaken {
+		response.Error(w, http.StatusConflict, "This mobile number is already registered. Please sign in or use another number.")
+		return
+	}
+	if emailTaken {
+		response.Error(w, http.StatusConflict, "This email address is already registered. Please sign in or use another email.")
 		return
 	}
 
@@ -218,6 +288,10 @@ func (h *RestaurantHandler) SignupResendEmail(w http.ResponseWriter, r *http.Req
 	}
 
 	if newEmail := strings.TrimSpace(req.Email); newEmail != "" {
+		if _, emailTaken := h.checkPhoneOrEmailTaken(r.Context(), "", newEmail); emailTaken {
+			response.Error(w, http.StatusConflict, "This email address is already registered. Please use another email.")
+			return
+		}
 		sess.Email = newEmail
 	}
 	sess.EmailCode = randomSixDigit()
@@ -278,7 +352,7 @@ func (h *RestaurantHandler) SignupComplete(w http.ResponseWriter, r *http.Reques
 			Password: sess.Password,
 		}, r.UserAgent(), r.RemoteAddr)
 		if loginErr != nil {
-			response.Error(w, http.StatusConflict, "An account with this phone or email already exists with a different password. Please sign in.")
+			response.Error(w, http.StatusConflict, regErr.Error())
 			return
 		}
 		authResp = loginResp

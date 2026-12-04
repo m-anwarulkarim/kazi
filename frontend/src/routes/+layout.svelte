@@ -159,9 +159,11 @@
     const nextPath = to?.url?.pathname || page.url.pathname;
     const isPortal =
       nextPath.startsWith("/admin") ||
-      nextPath.startsWith("/merchant") ||
+      (nextPath.startsWith("/merchant") &&
+        !nextPath.startsWith("/merchant/register")) ||
       nextPath.startsWith("/rider");
 
+    publicTheme.applyToDocument(isPortal);
     if (!isPortal && to?.url?.pathname) {
       pixel.trackPageView(`${to.url.pathname}${to.url.search}`);
     } else if (isPortal) {
@@ -224,7 +226,8 @@
     // portalTheme.apply() (lib/stores/portal-theme.svelte.ts); keep the key in sync.
     (function () {
       try {
-        if (/^\/(admin|merchant|rider)(\/|$)/.test(window.location.pathname)) {
+        var p = window.location.pathname;
+        if (/^\/(admin|merchant|rider)(\/|$)/.test(p) && !/^\/merchant\/register(\/|$)/.test(p)) {
           var r = document.documentElement;
           var t = localStorage.getItem("kazi-portal-theme-v1");
           if (t !== "glass" && t !== "aurora") t = "light";
