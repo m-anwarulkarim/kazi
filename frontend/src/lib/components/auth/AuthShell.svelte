@@ -3,8 +3,7 @@
 	import { page } from '$app/state';
 	import { i18n, t} from '$lib/i18n/index.svelte.js';
 	import { safeRedirect } from '$lib/auth/after-login';
-	import LanguageSwitcher from '$lib/components/layout/language-switcher.svelte';
-	import { Flame, Shield, Store, Bike, Crown, Sparkles, UtensilsCrossed, ShoppingBag, Pill } from 'lucide-svelte';
+	import { Shield, Store, Bike, Crown, Sparkles, UtensilsCrossed, ShoppingBag, Pill } from 'lucide-svelte';
 
 	interface Props {
 		active: 'login' | 'otp' | 'register';
@@ -33,21 +32,6 @@
 	<div class="relative w-full max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
 		<!-- Left Showcase Panel -->
 		<section class="lg:col-span-6 space-y-6 order-2 lg:order-1">
-			<div class="flex items-center justify-between gap-3">
-				<a href="/" class="group inline-flex items-center gap-3">
-					<span class="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#00EB79] text-[#04110D] shadow-lg shadow-[#00EB79]/25 transition-transform group-hover:scale-105">
-						<Flame class="h-6 w-6" aria-hidden="true" />
-					</span>
-					<span class="text-left">
-						<span class="block text-xl font-black tracking-tight text-slate-900 dark:text-white">KAZI <span class="text-violet-600 dark:text-violet-400">SuperApp</span></span>
-						<span class="block text-[11px] font-medium text-slate-500 dark:text-slate-400">{t('customer_account')}</span>
-					</span>
-				</a>
-				<div class="shrink-0">
-					<LanguageSwitcher variant="pill" />
-				</div>
-			</div>
-
 			<div class="space-y-3">
 				<div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-emerald-700 dark:text-[#00EB79] text-xs font-bold">
 					<Sparkles class="w-3.5 h-3.5" />

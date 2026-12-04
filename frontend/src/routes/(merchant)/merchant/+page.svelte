@@ -8,6 +8,7 @@
 	import { api } from '$lib/api';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
+	import * as Alert from '$lib/components/ui/alert/index.js';
 	import { toast } from 'svelte-sonner';
 	import { formatNumber, t} from '$lib/i18n/index.svelte.js';
 	import {
@@ -252,12 +253,22 @@
 			</div>
 
 			{#if !canToggleOpen}
-				<div class="mx-5 mb-5 p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800 flex items-start gap-2" role="alert">
-					<AlertTriangle class="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
-					{restaurant.status === 'suspended'
-						? t('your_store_is_suspended_contact_kazi_support_to_re')
-						: t('your_store_is_awaiting_approval_you_can_open_it_on')}
-				</div>
+				<Alert.Root class="mx-5 mb-5 w-auto border-amber-200 bg-amber-50 text-amber-900" role="alert">
+					<AlertTriangle class="h-4 w-4" aria-hidden="true" />
+					<Alert.Description class="flex flex-wrap items-center justify-between gap-3">
+						<span>
+							{restaurant.status === 'suspended'
+								? t('your_store_is_suspended_contact_kazi_support_to_re')
+								: t('your_store_is_awaiting_approval_you_can_open_it_on')}
+						</span>
+						{#if restaurant.status !== 'suspended'}
+							<Button href="/merchant/onboarding" size="sm" class="gap-1.5">
+								{tr('Complete verification', 'ভেরিফিকেশন সম্পন্ন করুন')}
+								<ArrowRight class="h-3.5 w-3.5" />
+							</Button>
+						{/if}
+					</Alert.Description>
+				</Alert.Root>
 			{/if}
 		</div>
 	{:else if merchantStore.loading || !merchantStore.loaded}

@@ -1,6 +1,13 @@
 import { i18n, t} from '$lib/i18n/index.svelte.js';
 import { localizeToastMessage } from '$lib/utils/toast-i18n';
 import { compressFormDataImage } from '$lib/utils/compress-image';
+import {
+	getAccessToken,
+	getRefreshTokenValue,
+	readUserIdFromUserJson,
+	tabOwnsMirror,
+	withRefreshLock
+} from '$lib/auth/tab-session';
 
 const envApiUrl =
 	(typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.PUBLIC_API_URL) ||
@@ -58,18 +65,16 @@ class ApiClient {
 	}
 
 	private getToken(): string | null {
-		if (typeof window === 'undefined') return null;
-		return sessionStorage.getItem('access_token') || localStorage.getItem('access_token');
+		return getAccessToken();
 	}
 
 	private getRefreshToken(): string | null {
-		if (typeof window === 'undefined') return null;
-		return sessionStorage.getItem('refresh_token') || localStorage.getItem('refresh_token');
+		return getRefreshTokenValue();
 	}
 
 	private isSessionOnlyUser(): boolean {
 		try {
-			const raw = sessionStorage.getItem('kazi_user') || localStorage.getItem('kazi_user');
+			const raw = sessionStorage.getItem('kazi_user');
 			if (!raw) return false;
 			const role = String(JSON.parse(raw)?.role || '').trim().toLowerCase();
 			return role === 'merchant' || role === 'driver' || role === 'rider';
@@ -82,7 +87,7 @@ class ApiClient {
 		if (typeof window === 'undefined') return;
 		sessionStorage.setItem('access_token', access);
 		if (refresh) sessionStorage.setItem('refresh_token', refresh);
-		if (!this.isSessionOnlyUser()) {
+		if (!this.isSessionOnlyUser() && tabOwnsMirror()) {
 			localStorage.setItem('access_token', access);
 			if (refresh) localStorage.setItem('refresh_token', refresh);
 		}
@@ -121,28 +126,46 @@ class ApiClient {
 		return `${base}/${endpoint.replace(/^\/+/, '')}`;
 	}
 
-	private async refreshAccessToken(): Promise<boolean> {
-		const refreshToken = this.getRefreshToken();
-		if (!refreshToken) return false;
+	/**
+	 * Refreshes this tab's tokens. A cross-tab lock serialises refreshes, and when another tab on the
+	 * same account already refreshed (rotating the refresh token), this tab adopts those tokens instead
+	 * of replaying its now-invalid one, which would sign the user out.
+	 */
+	private refreshAccessToken(): Promise<boolean> {
+		return withRefreshLock(async () => {
+			const refreshToken = this.getRefreshToken();
+			if (!refreshToken) return false;
 
-		try {
-			const res = await fetch(this.buildUrl('/auth/refresh'), {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ refresh_token: refreshToken })
-			});
-
-			if (!res.ok) return false;
-
-			const data: ApiResponse<{ access_token: string; refresh_token?: string }> = await res.json();
-			if (data.success && data.data?.access_token) {
-				this.setTokens(data.data.access_token, data.data.refresh_token);
-				return true;
+			if (typeof window !== 'undefined' && !this.isSessionOnlyUser()) {
+				const sharedRefresh = localStorage.getItem('refresh_token');
+				const sharedAccess = localStorage.getItem('access_token');
+				const myId = readUserIdFromUserJson(sessionStorage.getItem('kazi_user'));
+				const sharedId = readUserIdFromUserJson(localStorage.getItem('kazi_user'));
+				if (myId && myId === sharedId && sharedRefresh && sharedAccess && sharedRefresh !== refreshToken) {
+					this.setTokens(sharedAccess, sharedRefresh);
+					return true;
+				}
 			}
-			return false;
-		} catch {
-			return false;
-		}
+
+			try {
+				const res = await fetch(this.buildUrl('/auth/refresh'), {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify({ refresh_token: refreshToken })
+				});
+
+				if (!res.ok) return false;
+
+				const data: ApiResponse<{ access_token: string; refresh_token?: string }> = await res.json();
+				if (data.success && data.data?.access_token) {
+					this.setTokens(data.data.access_token, data.data.refresh_token);
+					return true;
+				}
+				return false;
+			} catch {
+				return false;
+			}
+		});
 	}
 
 	private async handleResponse<T>(res: Response): Promise<ApiResponse<T>> {

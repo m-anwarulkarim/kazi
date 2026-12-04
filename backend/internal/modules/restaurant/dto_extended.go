@@ -25,7 +25,7 @@ type MerchantOnboardingStatusResponse struct {
 
 type SubmitMerchantOnboardingRequest struct {
 	BusinessName  string   `json:"business_name" validate:"required,min=2"`
-	BusinessType  string   `json:"business_type" validate:"required,oneof=restaurant grocery grocery_mart pharmacy cloud_kitchen fashion electronics retail"`
+	BusinessType  string   `json:"business_type" validate:"required,min=2,max=30"`
 	StorePhone    string   `json:"store_phone"`
 	FullAddress   string   `json:"full_address"`
 	CountryCode   string   `json:"country_code,omitempty"`

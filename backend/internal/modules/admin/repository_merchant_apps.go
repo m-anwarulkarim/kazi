@@ -52,7 +52,8 @@ func (r *adminRepo) GetMerchantApplications(ctx context.Context, status, search 
 		        COALESCE(u.phone, '') AS applicant_phone,
 		        COALESCE(u.email, '') AS applicant_email,
 		        a.business_name, a.business_type,
-		        a.store_phone, a.full_address,
+		        a.country_code, a.store_phone, a.full_address, a.postal_code, a.state_code,
+		        a.latitude, a.longitude, a.logo_url, a.store_photo_url,
 		        a.trade_license, a.tin_number, a.nid_number,
 		        a.bank_name, a.bank_account, a.bank_routing,
 		        a.mfs_provider, a.mfs_number,
@@ -133,71 +134,90 @@ func (r *adminRepo) UpdateMerchantApplication(ctx context.Context, appID, adminI
 		}
 	}
 
-	if v := strings.TrimSpace(req.BusinessName); v != "" && v != app.BusinessName {
-		track("business_name", app.BusinessName, v)
-		updates["business_name"] = v
-		merchantUpdates["business_name"] = v
-	}
-	if v := strings.TrimSpace(req.BusinessType); v != "" && v != app.BusinessType {
-		track("business_type", app.BusinessType, v)
-		updates["business_type"] = v
-		merchantUpdates["business_type"] = v
-	}
-	if v := strings.TrimSpace(req.StorePhone); v != "" && v != adminPtrStr(app.StorePhone) {
-		track("store_phone", adminPtrStr(app.StorePhone), v)
-		updates["store_phone"] = v
-		merchantUpdates["phone"] = v
-	}
-	if v := strings.TrimSpace(req.FullAddress); v != "" && v != adminPtrStr(app.FullAddress) {
-		track("full_address", adminPtrStr(app.FullAddress), v)
-		updates["full_address"] = v
-		merchantUpdates["full_address"] = v
-	}
-	if req.TradeLicense != "" && strings.TrimSpace(req.TradeLicense) != adminPtrStr(app.TradeLicense) {
-		v := strings.TrimSpace(req.TradeLicense)
-		track("trade_license", adminPtrStr(app.TradeLicense), v)
-		updates["trade_license"] = v
-		merchantUpdates["tax_id"] = v
-	}
-	if req.TINNumber != "" && strings.TrimSpace(req.TINNumber) != adminPtrStr(app.TINNumber) {
-		v := strings.TrimSpace(req.TINNumber)
-		track("tin_number", adminPtrStr(app.TINNumber), v)
-		updates["tin_number"] = v
-	}
-	if req.NIDNumber != "" && strings.TrimSpace(req.NIDNumber) != adminPtrStr(app.NIDNumber) {
-		v := strings.TrimSpace(req.NIDNumber)
-		var dupCount int64
-		_ = r.db.WithContext(ctx).Model(&models.MerchantOnboardingApplication{}).
-			Where("nid_number = ? AND status = 'approved' AND user_id != ?", v, app.UserID).
-			Count(&dupCount).Error
-		if dupCount > 0 {
-			return nil, newAdminUserErr(409, "nid_in_use", "NID number is already registered to another approved partner")
+	// str applies an optional-string edit. required fields ignore blanks; others clear on "".
+	str := func(in *string, field string, cur string, required bool, set func(v *string)) {
+		if in == nil {
+			return
 		}
-		track("nid_number", adminPtrStr(app.NIDNumber), v)
-		updates["nid_number"] = v
+		v := strings.TrimSpace(*in)
+		if v == "" && required {
+			return
+		}
+		if v == strings.TrimSpace(cur) {
+			return
+		}
+		track(field, cur, v)
+		if v == "" {
+			updates[field] = nil
+			set(nil)
+			return
+		}
+		updates[field] = v
+		set(&v)
 	}
-	if req.BankName != "" || req.BankAccount != "" || req.BankRouting != "" {
-		if strings.TrimSpace(req.BankName) != adminPtrStr(app.BankName) {
-			track("bank_name", adminPtrStr(app.BankName), req.BankName)
-			updates["bank_name"] = adminStrPtr(req.BankName)
-		}
-		if strings.TrimSpace(req.BankAccount) != adminPtrStr(app.BankAccount) {
-			track("bank_account", adminPtrStr(app.BankAccount), req.BankAccount)
-			updates["bank_account"] = adminStrPtr(req.BankAccount)
-		}
-		if strings.TrimSpace(req.BankRouting) != adminPtrStr(app.BankRouting) {
-			track("bank_routing", adminPtrStr(app.BankRouting), req.BankRouting)
-			updates["bank_routing"] = adminStrPtr(req.BankRouting)
+	noop := func(*string) {}
+
+	str(req.BusinessName, "business_name", app.BusinessName, true, func(v *string) { merchantUpdates["business_name"] = *v })
+	if req.BusinessType != nil {
+		if v := strings.ToLower(strings.TrimSpace(*req.BusinessType)); v != "" && v != app.BusinessType {
+			var known int64
+			_ = r.db.WithContext(ctx).Table("business_types").Where("slug = ?", v).Count(&known).Error
+			if known == 0 {
+				return nil, newAdminUserErr(400, "invalid_business_type", "Unknown business type. Create it under Business Types first.")
+			}
+			track("business_type", app.BusinessType, v)
+			updates["business_type"] = v
+			merchantUpdates["business_type"] = v
 		}
 	}
-	if req.MFSProvider != "" || req.MFSNumber != "" {
-		if strings.TrimSpace(req.MFSProvider) != adminPtrStr(app.MFSProvider) {
-			track("mfs_provider", adminPtrStr(app.MFSProvider), req.MFSProvider)
-			updates["mfs_provider"] = adminStrPtr(req.MFSProvider)
+	str(req.CountryCode, "country_code", app.CountryCode, true, noop)
+	str(req.StorePhone, "store_phone", adminPtrStr(app.StorePhone), true, func(v *string) { merchantUpdates["phone"] = *v })
+	str(req.FullAddress, "full_address", adminPtrStr(app.FullAddress), true, func(v *string) { merchantUpdates["full_address"] = *v })
+	str(req.PostalCode, "postal_code", adminPtrStr(app.PostalCode), false, noop)
+	str(req.StateCode, "state_code", adminPtrStr(app.StateCode), false, noop)
+	str(req.LogoURL, "logo_url", adminPtrStr(app.LogoURL), false, func(v *string) { merchantUpdates["logo_url"] = *v })
+	str(req.StorePhotoURL, "store_photo_url", adminPtrStr(app.StorePhotoURL), false, func(v *string) { merchantUpdates["cover_image_url"] = *v })
+	str(req.TradeLicense, "trade_license", adminPtrStr(app.TradeLicense), false, func(v *string) { merchantUpdates["tax_id"] = *v })
+	str(req.TINNumber, "tin_number", adminPtrStr(app.TINNumber), false, noop)
+	if req.NIDNumber != nil {
+		if v := strings.TrimSpace(*req.NIDNumber); v != "" && v != adminPtrStr(app.NIDNumber) {
+			var dupCount int64
+			_ = r.db.WithContext(ctx).Model(&models.MerchantOnboardingApplication{}).
+				Where("nid_number = ? AND status = 'approved' AND user_id != ?", v, app.UserID).
+				Count(&dupCount).Error
+			if dupCount > 0 {
+				return nil, newAdminUserErr(409, "nid_in_use", "NID number is already registered to another approved partner")
+			}
 		}
-		if strings.TrimSpace(req.MFSNumber) != adminPtrStr(app.MFSNumber) {
-			track("mfs_number", adminPtrStr(app.MFSNumber), req.MFSNumber)
-			updates["mfs_number"] = adminStrPtr(req.MFSNumber)
+	}
+	str(req.NIDNumber, "nid_number", adminPtrStr(app.NIDNumber), false, noop)
+	str(req.BankName, "bank_name", adminPtrStr(app.BankName), false, noop)
+	str(req.BankAccount, "bank_account", adminPtrStr(app.BankAccount), false, noop)
+	str(req.BankRouting, "bank_routing", adminPtrStr(app.BankRouting), false, noop)
+	str(req.MFSProvider, "mfs_provider", adminPtrStr(app.MFSProvider), false, noop)
+	str(req.MFSNumber, "mfs_number", adminPtrStr(app.MFSNumber), false, noop)
+	str(req.CorrectionNote, "correction_note", adminPtrStr(app.CorrectionNote), false, noop)
+
+	// Coordinates move together: both must be valid to be applied.
+	coordsChanged := false
+	if req.Latitude != nil && req.Longitude != nil {
+		lat, lng := *req.Latitude, *req.Longitude
+		if lat < -90 || lat > 90 || lng < -180 || lng > 180 {
+			return nil, newAdminUserErr(400, "invalid_coordinates", "Latitude/longitude out of range")
+		}
+		oldLat, oldLng := 0.0, 0.0
+		if app.Latitude != nil {
+			oldLat = *app.Latitude
+		}
+		if app.Longitude != nil {
+			oldLng = *app.Longitude
+		}
+		if lat != oldLat || lng != oldLng {
+			track("latitude", fmt.Sprintf("%.6f", oldLat), fmt.Sprintf("%.6f", lat))
+			track("longitude", fmt.Sprintf("%.6f", oldLng), fmt.Sprintf("%.6f", lng))
+			updates["latitude"] = lat
+			updates["longitude"] = lng
+			coordsChanged = true
 		}
 	}
 
@@ -208,6 +228,12 @@ func (r *adminRepo) UpdateMerchantApplication(ctx context.Context, appID, adminI
 		if app.Status == models.MerchantOnboardingApproved && len(merchantUpdates) > 0 {
 			merchantUpdates["updated_at"] = now
 			if err := tx.Table("merchants").Where("user_id = ?", app.UserID).Updates(merchantUpdates).Error; err != nil {
+				return err
+			}
+		}
+		if app.Status == models.MerchantOnboardingApproved && coordsChanged {
+			if err := tx.Exec(`UPDATE merchants SET location = ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, updated_at = now() WHERE user_id = ?`,
+				updates["longitude"], updates["latitude"], app.UserID).Error; err != nil {
 				return err
 			}
 		}
@@ -225,7 +251,8 @@ func (r *adminRepo) UpdateMerchantApplication(ctx context.Context, appID, adminI
 		        COALESCE(u.phone, '') AS applicant_phone,
 		        COALESCE(u.email, '') AS applicant_email,
 		        a.business_name, a.business_type,
-		        a.store_phone, a.full_address,
+		        a.country_code, a.store_phone, a.full_address, a.postal_code, a.state_code,
+		        a.latitude, a.longitude, a.logo_url, a.store_photo_url,
 		        a.trade_license, a.tin_number, a.nid_number,
 		        a.bank_name, a.bank_account, a.bank_routing,
 		        a.mfs_provider, a.mfs_number,

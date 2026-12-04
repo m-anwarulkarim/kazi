@@ -85,6 +85,7 @@ func (r *adminRepo) GetGlobalCategories(ctx context.Context) ([]GlobalCategoryIt
 			COALESCE(mc.sort_order, 0) AS sort_order,
 			COALESCE(mc.is_active, true) AS is_active,
 			COALESCE(mc.is_featured, false) AS is_featured,
+			mc.vertical,
 			COALESCE(cnt.store_count, 0) AS store_count
 		FROM merchant_categories mc
 		LEFT JOIN (
@@ -173,6 +174,7 @@ func (r *adminRepo) GetGlobalCategoryByID(ctx context.Context, id uuid.UUID) (*G
 			COALESCE(mc.sort_order, 0) AS sort_order,
 			COALESCE(mc.is_active, true) AS is_active,
 			COALESCE(mc.is_featured, false) AS is_featured,
+			mc.vertical,
 			COALESCE(cnt.store_count, 0) AS store_count
 		FROM merchant_categories mc
 		LEFT JOIN (
@@ -228,6 +230,10 @@ func (r *adminRepo) CreateGlobalCategory(ctx context.Context, req *GlobalCategor
 		slugBase = req.Name
 	}
 	slug := r.ensureUniqueSlug(ctx, "merchant_categories", slugBase, nil)
+	vertical, err := r.resolveCategoryVertical(ctx, uuid.Nil, req.ParentID, req.Vertical)
+	if err != nil {
+		return nil, err
+	}
 	cat := &models.MerchantCategory{
 		ID:            uuid.New(),
 		Name:          strings.TrimSpace(req.Name),
@@ -242,6 +248,7 @@ func (r *adminRepo) CreateGlobalCategory(ctx context.Context, req *GlobalCategor
 		SortOrder:     req.SortOrder,
 		IsActive:      req.IsActive,
 		IsFeatured:    req.IsFeatured,
+		Vertical:      vertical,
 	}
 	if err := r.db.WithContext(ctx).Create(cat).Error; err != nil {
 		return nil, err
@@ -261,10 +268,15 @@ func (r *adminRepo) UpdateGlobalCategory(ctx context.Context, id uuid.UUID, req 
 	if strings.TrimSpace(req.Slug) != "" {
 		slug = r.ensureUniqueSlug(ctx, "merchant_categories", req.Slug, &id)
 	}
+	vertical, err := r.resolveCategoryVertical(ctx, id, req.ParentID, firstNonEmptyStr(req.Vertical, existing.Vertical))
+	if err != nil {
+		return nil, err
+	}
 	updates := map[string]interface{}{
 		"name":           strings.TrimSpace(req.Name),
 		"name_bn":        nullIfEmptyString(req.NameBn),
 		"slug":           slug,
+		"vertical":       vertical,
 		"parent_id":      req.ParentID,
 		"icon_url":       nullIfEmptyString(req.IconURL),
 		"cover_url":      nullIfEmptyString(req.CoverURL),
@@ -278,6 +290,7 @@ func (r *adminRepo) UpdateGlobalCategory(ctx context.Context, id uuid.UUID, req 
 	if err := r.db.WithContext(ctx).Model(&models.MerchantCategory{}).Where("id = ?", id).Updates(updates).Error; err != nil {
 		return nil, err
 	}
+	r.cascadeCategoryVertical(ctx, id, vertical)
 	if req.SuggestedCategories != nil {
 		r.saveCuisineSuggestions(ctx, id, req.SuggestedCategories)
 	}
@@ -299,6 +312,15 @@ func (r *adminRepo) ToggleGlobalCategoryFeatured(ctx context.Context, id uuid.UU
 func (r *adminRepo) ReorderGlobalCategories(ctx context.Context, items []AdminCuisineReorderItem) error {
 	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		for _, it := range items {
+			if it.SetParent {
+				vertical, err := (&adminRepo{db: tx}).resolveCategoryVertical(ctx, it.ID, it.ParentID, "")
+				if err != nil {
+					return err
+				}
+				if err := tx.Exec("UPDATE merchant_categories SET parent_id = ?, vertical = ? WHERE id = ?", it.ParentID, vertical, it.ID).Error; err != nil {
+					return err
+				}
+			}
 			if err := tx.Exec("UPDATE merchant_categories SET sort_order = ? WHERE id = ?", it.SortOrder, it.ID).Error; err != nil {
 				return err
 			}
@@ -324,7 +346,7 @@ func (r *adminRepo) DeleteGlobalCategory(ctx context.Context, id uuid.UUID) erro
 		if err := tx.Exec("UPDATE commission_rules SET category_id = NULL WHERE category_id = ?", id).Error; err != nil {
 			return err
 		}
-		if err := tx.Exec("UPDATE merchant_categories SET parent_id = NULL WHERE parent_id = ?", id).Error; err != nil {
+		if err := tx.Exec("UPDATE merchant_categories SET parent_id = (SELECT parent_id FROM merchant_categories WHERE id = ?) WHERE parent_id = ?", id, id).Error; err != nil {
 			return err
 		}
 		if err := tx.Exec("DELETE FROM merchant_category_map WHERE category_id = ?", id).Error; err != nil {
@@ -963,4 +985,64 @@ func (s *adminService) DeleteStore(ctx context.Context, id uuid.UUID) error {
 		"bg-rose-50 text-rose-700 border-rose-200",
 	)
 	return nil
+}
+
+func firstNonEmptyStr(vals ...string) string {
+	for _, v := range vals {
+		if strings.TrimSpace(v) != "" {
+			return strings.TrimSpace(v)
+		}
+	}
+	return ""
+}
+
+// resolveCategoryVertical validates a parent assignment and returns the vertical the node must
+// use. A node can never be its own ancestor, and a child always shares its parent's vertical.
+// id may be uuid.Nil for a node that does not exist yet.
+func (r *adminRepo) resolveCategoryVertical(ctx context.Context, id uuid.UUID, parentID *uuid.UUID, requested string) (string, error) {
+	requested = strings.TrimSpace(requested)
+	if requested == "" {
+		requested = "food"
+	}
+	if parentID == nil {
+		return requested, nil
+	}
+	if id != uuid.Nil && *parentID == id {
+		return "", newAdminUserErr(400, "invalid_parent", "A category cannot be its own parent")
+	}
+	var parentVertical string
+	res := r.db.WithContext(ctx).Raw(`SELECT vertical FROM merchant_categories WHERE id = ?`, *parentID).Scan(&parentVertical)
+	if res.Error != nil {
+		return "", res.Error
+	}
+	if res.RowsAffected == 0 {
+		return "", newAdminUserErr(400, "invalid_parent", "Parent category not found")
+	}
+	if id != uuid.Nil {
+		var cycle int64
+		if err := r.db.WithContext(ctx).Raw(`
+			WITH RECURSIVE sub AS (
+				SELECT id FROM merchant_categories WHERE parent_id = ?
+				UNION
+				SELECT c.id FROM merchant_categories c JOIN sub s ON c.parent_id = s.id
+			)
+			SELECT COUNT(*) FROM sub WHERE id = ?`, id, *parentID).Scan(&cycle).Error; err != nil {
+			return "", err
+		}
+		if cycle > 0 {
+			return "", newAdminUserErr(400, "invalid_parent", "A category cannot be moved under one of its own sub-categories")
+		}
+	}
+	return parentVertical, nil
+}
+
+// cascadeCategoryVertical keeps every descendant in the same vertical as its ancestor.
+func (r *adminRepo) cascadeCategoryVertical(ctx context.Context, id uuid.UUID, vertical string) {
+	_ = r.db.WithContext(ctx).Exec(`
+		WITH RECURSIVE sub AS (
+			SELECT id FROM merchant_categories WHERE parent_id = ?
+			UNION
+			SELECT c.id FROM merchant_categories c JOIN sub s ON c.parent_id = s.id
+		)
+		UPDATE merchant_categories SET vertical = ? WHERE id IN (SELECT id FROM sub)`, id, vertical).Error
 }

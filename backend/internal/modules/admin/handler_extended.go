@@ -71,6 +71,8 @@ func (h *AdminHandler) RegisterExtendedRoutes(r chi.Router, authMiddleware func(
 		r.Put("/anomaly-alerts/{id}/acknowledge", h.AcknowledgeAlert)
 
 		h.RegisterFeatureFlagRoutes(r)
+		h.RegisterBusinessTypeRoutes(r)
+		h.RegisterChangeRequestRoutes(r)
 
 		r.Get("/profitability", h.GetProfitability)
 		r.Get("/merchant-applications", h.GetMerchantApplications)

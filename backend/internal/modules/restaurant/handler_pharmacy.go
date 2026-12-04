@@ -56,6 +56,11 @@ func (h *RestaurantHandler) RegisterPharmacyMerchantRoutes(r chi.Router, authMid
 		protected.Put("/pharmacy/prescription-digital", h.UpdateDigitalPrescription(db))
 		protected.Post("/pharmacy/view-original-log", h.LogOriginalPrescriptionView(db))
 		protected.Get("/pharmacy/prescription-logs", h.ListPrescriptionLogs(db))
+		protected.Get("/pharmacy/orders", h.PharmacyOrders(db))
+		protected.Get("/pharmacy/vault-settings", h.VaultSettings(db))
+		protected.Put("/pharmacy/vault-settings", h.UpdateVaultSettings(db))
+		protected.Post("/pharmacy/vault-lock", h.LockVault())
+		protected.Put("/pharmacy/sealed-bag", h.SetSealedBag(db))
 	})
 }
 
@@ -105,16 +110,24 @@ func (h *RestaurantHandler) UnlockPrescription(db *gorm.DB) http.HandlerFunc {
 			return
 		}
 
-		if (merchant.PharmacyCode == nil || strings.TrimSpace(*merchant.PharmacyCode) == "") &&
-			merchant.BusinessType != nil && strings.EqualFold(*merchant.BusinessType, "pharmacy") {
-			code := generatePharmacyCode()
-			merchant.PharmacyCode = &code
-			_ = db.WithContext(r.Context()).Model(&merchant).Update("pharmacy_code", code).Error
-		}
+		ensurePharmacyCode(r.Context(), db, &merchant)
 
-		if merchant.PharmacyCode == nil || !strings.EqualFold(strings.TrimSpace(req.PharmacyCode), strings.TrimSpace(*merchant.PharmacyCode)) {
-			response.Error(w, http.StatusForbidden, "Invalid pharmacy code")
-			return
+		// The code requirement depends on the store's chosen vault mode (code / session / open).
+		mode := vaultModeFor(r.Context(), db, access.MerchantID)
+		how := "pharmacy code"
+		switch {
+		case mode == vaultModeOpen:
+			how = "open mode (no code)"
+		case mode == vaultModeSession && h.vaultSessionActive(r.Context(), access.MerchantID, userID):
+			how = "unlocked session"
+		default:
+			if merchant.PharmacyCode == nil || !strings.EqualFold(strings.TrimSpace(req.PharmacyCode), strings.TrimSpace(*merchant.PharmacyCode)) {
+				response.Error(w, http.StatusForbidden, "Invalid pharmacy code")
+				return
+			}
+			if mode == vaultModeSession {
+				h.startVaultSession(r.Context(), access.MerchantID, userID)
+			}
 		}
 
 		var ord models.Order
@@ -135,6 +148,8 @@ func (h *RestaurantHandler) UnlockPrescription(db *gorm.DB) http.HandlerFunc {
 			`SELECT COALESCE(metadata->>'prescription_digital', '') FROM orders WHERE id = ?`,
 			orderID,
 		).Scan(&prescDigital).Error
+
+		logVaultAccess(r.Context(), db, orderID, access.MerchantID, userID, how)
 
 		response.Success(w, http.StatusOK, "Prescription unlocked", map[string]interface{}{
 			"prescription_url":   prescURL,

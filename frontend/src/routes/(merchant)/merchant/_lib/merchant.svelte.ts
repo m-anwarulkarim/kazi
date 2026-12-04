@@ -125,6 +125,11 @@ class MerchantStore {
 		return this.profile;
 	}
 
+	/** Store awaiting admin approval: the portal is view-only and the store cannot be opened. */
+	get isPending(): boolean {
+		return this.profile?.status === 'pending';
+	}
+
 	canAccess(feature: Feature): boolean {
 		return ROLE_FEATURES[this.role].includes(feature);
 	}

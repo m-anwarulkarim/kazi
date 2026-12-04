@@ -3,6 +3,7 @@ import { i18n, t} from '$lib/i18n/index.svelte.js';
 import { cart } from '$lib/stores/cart.svelte';
 import { riderDuty } from '$lib/stores/rider-duty.svelte';
 import type { User } from '$lib/types';
+import { portalForPath, roleFitsPortal, readRoleFromUserJson, tabOwnsMirror } from '$lib/auth/tab-session';
 
 export type UserRole = 'customer' | 'merchant' | 'driver' | 'admin' | 'super_admin' | 'rider';
 
@@ -52,18 +53,22 @@ class AuthStore {
 
 	constructor() {
 		if (typeof window !== 'undefined') {
-			// Each tab keeps its active session in sessionStorage, falling back to localStorage only when empty
+			// Each tab keeps its own session in sessionStorage. A brand-new tab may adopt the mirrored
+			// (persistent-role) login from localStorage, but only if it fits the portal being opened:
+			// /merchant or /rider never silently inherit an admin/customer login.
+			const portal = portalForPath(window.location.pathname);
 			const ssToken = sessionStorage.getItem('access_token');
 			const lsToken = localStorage.getItem('access_token');
-			const savedToken = ssToken || lsToken;
-			if (!ssToken && lsToken) {
+			const lsUser = localStorage.getItem('kazi_user');
+			const adopt = !ssToken && !!lsToken && roleFitsPortal(readRoleFromUserJson(lsUser), portal);
+			if (adopt && lsToken) {
 				sessionStorage.setItem('access_token', lsToken);
 				const lsRefresh = localStorage.getItem('refresh_token');
 				if (lsRefresh) sessionStorage.setItem('refresh_token', lsRefresh);
-				const lsUser = localStorage.getItem('kazi_user');
 				if (lsUser) sessionStorage.setItem('kazi_user', lsUser);
 			}
-			const savedUser = sessionStorage.getItem('kazi_user') || localStorage.getItem('kazi_user');
+			const savedToken = ssToken || (adopt ? lsToken : null);
+			const savedUser = sessionStorage.getItem('kazi_user');
 			if (savedToken) {
 				this.token = savedToken;
 				this.isLoggedIn = true;
@@ -72,7 +77,6 @@ class AuthStore {
 						this.user = JSON.parse(savedUser);
 					} catch {
 						sessionStorage.removeItem('kazi_user');
-						if (!ssToken) localStorage.removeItem('kazi_user');
 					}
 				}
 			}
@@ -258,7 +262,7 @@ class AuthStore {
 		if (typeof window !== 'undefined') {
 			sessionStorage.setItem('access_token', accessToken);
 			if (refreshToken) sessionStorage.setItem('refresh_token', refreshToken);
-			if (!this.shouldUseSessionStorage(this.user?.role)) {
+			if (!this.shouldUseSessionStorage(this.user?.role) && tabOwnsMirror()) {
 				localStorage.setItem('access_token', accessToken);
 				if (refreshToken) localStorage.setItem('refresh_token', refreshToken);
 			}
@@ -471,15 +475,21 @@ class AuthStore {
 		this.stopOtpCountdown();
 		riderDuty.reset();
 		if (typeof window !== 'undefined') {
-			// Clear both storages
-			localStorage.removeItem('access_token');
-			localStorage.removeItem('refresh_token');
-			localStorage.removeItem('kazi_user');
+			// Tab-scoped logout: always end this tab's session, but only remove the shared (mirrored)
+			// copy and cookies when that copy is this tab's own login. Logging out of a merchant tab
+			// must not sign an admin tab out, and vice versa.
+			const ownToken = sessionStorage.getItem('access_token');
+			const mirrored = localStorage.getItem('access_token');
 			sessionStorage.removeItem('access_token');
 			sessionStorage.removeItem('refresh_token');
 			sessionStorage.removeItem('kazi_user');
-			document.cookie = 'kazi_auth=; Path=/; Max-Age=0';
-			document.cookie = 'kazi_role=; Path=/; Max-Age=0';
+			if (!ownToken || ownToken === mirrored) {
+				localStorage.removeItem('access_token');
+				localStorage.removeItem('refresh_token');
+				localStorage.removeItem('kazi_user');
+				document.cookie = 'kazi_auth=; Path=/; Max-Age=0';
+				document.cookie = 'kazi_role=; Path=/; Max-Age=0';
+			}
 		}
 	}
 

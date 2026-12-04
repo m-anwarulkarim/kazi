@@ -1,0 +1,81 @@
+package restaurant
+
+import (
+	"context"
+
+	"github.com/google/uuid"
+	"gorm.io/gorm"
+)
+
+// EnsureCategoryTreeSchema mirrors migration 000120 and seeds the Turbo Mart category tree
+// (previously hardcoded in the frontend) the first time it runs. Seeds are ordinary rows the
+// admin can rename, re-image, reorder, nest or delete.
+func EnsureCategoryTreeSchema(db *gorm.DB) {
+	if db == nil {
+		return
+	}
+	stmts := []string{
+		`ALTER TABLE merchant_categories ADD COLUMN IF NOT EXISTS vertical VARCHAR(30) NOT NULL DEFAULT 'food'`,
+		`CREATE INDEX IF NOT EXISTS idx_mc_vertical_parent ON merchant_categories (vertical, parent_id, sort_order)`,
+	}
+	for _, s := range stmts {
+		_ = db.Exec(s).Error
+	}
+
+	var existing int64
+	_ = db.Raw(`SELECT COUNT(*) FROM merchant_categories WHERE vertical = 'grocery_mart'`).Scan(&existing).Error
+	if existing > 0 {
+		return
+	}
+	type seed struct {
+		slug, name, nameBn, img string
+		order                   int
+		children                [][3]string // slug, name, nameBn
+	}
+	img := func(id string) string {
+		return "https://images.unsplash.com/" + id + "?w=500&auto=format&fit=crop&q=80"
+	}
+	seeds := []seed{
+		{"mart-dairy", "Dairy & Eggs", "ডেইরি ও ডিম", img("photo-1550583724-b2692b85b150"), 1,
+			[][3]string{{"mart-milk", "Milk", "দুধ"}, {"mart-eggs", "Eggs", "ডিম"}, {"mart-butter-cheese", "Butter & Cheese", "মাখন ও পনির"}}},
+		{"mart-vegetables", "Fresh Vegetables", "তাজা শাকসবজি", img("photo-1546470427-e26264be0b0d"), 2,
+			[][3]string{{"mart-leafy", "Leafy Greens", "শাক"}, {"mart-roots", "Roots & Tubers", "মূল ও কন্দ"}}},
+		{"mart-staples", "Rice, Lentils & Oil", "চাল, ডাল ও তেল", img("photo-1586201375761-83865001e31c"), 3,
+			[][3]string{{"mart-rice", "Rice", "চাল"}, {"mart-lentils", "Lentils", "ডাল"}, {"mart-oil", "Cooking Oil", "রান্নার তেল"}}},
+		{"mart-snacks", "Snacks & Chips", "স্ন্যাক্স ও চিপস", img("photo-1558961363-fa8fdf82db35"), 4, nil},
+		{"mart-drinks", "Juice & Drinks", "জুস ও পানীয়", img("photo-1546173159-315724a31696"), 5,
+			[][3]string{{"mart-tea-coffee", "Tea & Coffee", "চা ও কফি"}, {"mart-juice", "Juice", "জুস"}, {"mart-soft-drinks", "Soft Drinks", "কোমল পানীয়"}}},
+		{"mart-pharmacy", "Pharmacy & Safety", "ফার্মেসি ও সুরক্ষা", img("photo-1584308666744-24d5c474f2ae"), 6, nil},
+		{"mart-personal-care", "Personal Care", "পার্সোনাল কেয়ার", img("photo-1607602132700-068258431c6c"), 7, nil},
+	}
+	for _, s := range seeds {
+		_ = db.Exec(`INSERT INTO merchant_categories (name, name_bn, slug, icon_url, sort_order, is_active, vertical)
+			VALUES (?, ?, ?, ?, ?, true, 'grocery_mart') ON CONFLICT (slug) DO NOTHING`,
+			s.name, s.nameBn, s.slug, s.img, s.order).Error
+		for i, c := range s.children {
+			_ = db.Exec(`INSERT INTO merchant_categories (name, name_bn, slug, parent_id, sort_order, is_active, vertical)
+				SELECT ?, ?, ?, p.id, ?, true, 'grocery_mart' FROM merchant_categories p WHERE p.slug = ?
+				ON CONFLICT (slug) DO NOTHING`, c[1], c[2], c[0], i+1, s.slug).Error
+		}
+	}
+}
+
+// expandCuisineDescendants returns ids plus every descendant category id, so filtering by a
+// parent ("Asian") also matches dishes tagged with its children ("Thai", "Japanese"...).
+func expandCuisineDescendants(ctx context.Context, db *gorm.DB, ids []uuid.UUID) []uuid.UUID {
+	if len(ids) == 0 {
+		return ids
+	}
+	var out []uuid.UUID
+	err := db.WithContext(ctx).Raw(`
+		WITH RECURSIVE tree AS (
+			SELECT id FROM merchant_categories WHERE id IN ?
+			UNION
+			SELECT c.id FROM merchant_categories c JOIN tree t ON c.parent_id = t.id
+		)
+		SELECT id FROM tree`, ids).Scan(&out).Error
+	if err != nil || len(out) == 0 {
+		return ids
+	}
+	return out
+}

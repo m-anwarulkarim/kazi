@@ -419,6 +419,16 @@ export function getAdminMainNavItems(counts?: AdminBadgeCounts | number): AdminN
 			href: '/admin/feature-management',
 			icon: Sliders
 		},
+		{
+			title: isBn ? 'বিজনেস টাইপ' : 'Business Types',
+			href: '/admin/business-types',
+			icon: Store
+		},
+		{
+			title: isBn ? 'মার্চেন্ট পরিবর্তন অনুরোধ' : 'Merchant Change Requests',
+			href: '/admin/merchant-changes',
+			icon: ShieldCheck
+		},
 
 		// System
 		{

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount, untrack } from "svelte";
+  import { businessTypeRegistry } from "$lib/config/business-types-registry.svelte";
   import { merchantStore, featureForPath, type Feature } from "./merchant/_lib/merchant.svelte";
   import { sound } from "./merchant/_lib/sound.svelte";
   import { errorText } from "./merchant/_lib/format";
@@ -9,6 +10,7 @@
   import { Button } from "$lib/components/ui/button/index.js";
   import { Badge } from "$lib/components/ui/badge/index.js";
   import { Switch } from "$lib/components/ui/switch/index.js";
+  import * as Alert from "$lib/components/ui/alert/index.js";
   import { Separator } from "$lib/components/ui/separator/index.js";
   import { Avatar, AvatarFallback } from "$lib/components/ui/avatar/index.js";
   import { toast } from "svelte-sonner";
@@ -43,6 +45,7 @@
     Clock,
     Loader2,
     ArrowRight,
+    ShieldAlert,
   } from "lucide-svelte";
   import BottomLoader from "$lib/components/layout/bottom-loader.svelte";
   import LanguageSwitcher from "$lib/components/layout/language-switcher.svelte";
@@ -54,6 +57,7 @@
   import type { LayoutProps } from "./$types";
   import { auth } from "$lib/stores/auth.svelte";
   import { portalTheme } from "$lib/stores/portal-theme.svelte";
+  import { isPortalPath } from "$lib/utils/portal-paths";
   import MerchantSidebar from "$lib/components/merchant/merchant-sidebar.svelte";
   import { getMerchantMainNavItems } from "$lib/components/merchant/merchant-nav";
   import { badgeCounts } from "$lib/stores/badge-counts.svelte";
@@ -183,7 +187,8 @@
   }
 
   afterNavigate(({ to }) => {
-    portalTheme.apply();
+    // The public sign-up pages follow the site theme; only real portal pages get the portal theme.
+    if (isPortalPath(to?.url?.pathname ?? page.url.pathname)) portalTheme.apply();
     if (to?.url?.pathname) {
       checkMerchantAuth(to.url.pathname);
     }
@@ -312,7 +317,8 @@
   }
 
   onMount(() => {
-    portalTheme.apply();
+    if (isPortalPath(page.url.pathname)) portalTheme.apply();
+    businessTypeRegistry.load();
     checkMerchantAuth();
     if (typeof localStorage !== "undefined") {
       try {
@@ -900,6 +906,25 @@
               {t('pm_retry')}
             </button>
           </div>
+        {/if}
+        {#if merchantStore.isPending && !isOnboardingPage}
+          <Alert.Root class="border-amber-300 bg-amber-50 text-amber-900">
+            <ShieldAlert class="h-4 w-4" />
+            <Alert.Title>
+              {i18n.isBangla ? 'ভিউ-অনলি মোড: স্টোর অনুমোদনের অপেক্ষায়' : 'View-only mode: store awaiting approval'}
+            </Alert.Title>
+            <Alert.Description class="flex flex-wrap items-center justify-between gap-2">
+              <span>
+                {i18n.isBangla
+                  ? 'আপনি সবকিছু দেখতে পারবেন, কিন্তু অনুমোদনের আগে স্টোর চালু বা মেনু/অর্ডার পরিবর্তন করা যাবে না।'
+                  : 'You can look around, but opening the store or changing menu/orders is locked until you are approved.'}
+              </span>
+              <Button size="sm" onclick={() => goto('/merchant/onboarding')} class="gap-1.5 cursor-pointer">
+                {i18n.isBangla ? 'ভেরিফিকেশন সম্পন্ন করুন' : 'Complete verification'}
+                <ArrowRight class="h-3.5 w-3.5" />
+              </Button>
+            </Alert.Description>
+          </Alert.Root>
         {/if}
         {@render children()}
       </main>

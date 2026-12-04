@@ -30,6 +30,9 @@ func (h *RestaurantHandler) RegisterExtendedRoutes(r chi.Router, authMiddleware 
 		p.Post("/onboarding/docs", h.UploadOnboardingDoc)
 		p.Post("/onboarding/submit", h.SubmitOnboardingForReview)
 		p.Get("/onboarding/status", h.GetOnboardingStatus)
+		p.Post("/onboarding/change-request", h.SubmitChangeRequest)
+		p.Get("/onboarding/change-request", h.GetMyChangeRequest)
+		p.Delete("/onboarding/change-request", h.WithdrawChangeRequest)
 		p.Get("/onboarding/history", h.GetMyOnboardingHistory)
 
 		// Onboarding review — restricted strictly to admins

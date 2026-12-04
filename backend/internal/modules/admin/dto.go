@@ -701,6 +701,9 @@ type CuisineSuggestionInput struct {
 type AdminCuisineReorderItem struct {
 	ID        uuid.UUID `json:"id" validate:"required"`
 	SortOrder int       `json:"sort_order"`
+	// SetParent=true re-parents the node (ParentID nil = move to top level); used by drag & drop.
+	SetParent bool       `json:"set_parent,omitempty"`
+	ParentID  *uuid.UUID `json:"parent_id,omitempty"`
 }
 
 type AdminCuisineReorderInput struct {
@@ -721,6 +724,7 @@ type GlobalCategoryItem struct {
 	SortOrder           int                      `json:"sort_order"`
 	IsActive            bool                     `json:"is_active"`
 	IsFeatured          bool                     `json:"is_featured"`
+	Vertical            string                   `json:"vertical"`
 	StoreCount          int64                    `json:"store_count"`
 	SuggestedCategories []CuisineSuggestionInput `gorm:"-" json:"suggested_categories,omitempty"`
 	Children            []GlobalCategoryItem     `gorm:"-" json:"children,omitempty"`
@@ -739,6 +743,7 @@ type GlobalCategoryFormInput struct {
 	SortOrder           int                      `json:"sort_order"`
 	IsActive            bool                     `json:"is_active"`
 	IsFeatured          bool                     `json:"is_featured"`
+	Vertical            string                   `json:"vertical"`
 	SuggestedCategories []CuisineSuggestionInput `json:"suggested_categories,omitempty"`
 }
 

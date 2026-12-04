@@ -176,6 +176,9 @@ func NewRestaurantService(repo RestaurantRepository, db *gorm.DB, rdb *redis.Cli
 	EnsureCatalogTreeAndCuisineSchema(db)
 	EnsureDiscoverySchema(db)
 	EnsureFeatureFlagsSchema(db)
+	EnsureBusinessTypesSchema(db)
+	EnsureCategoryTreeSchema(db)
+	EnsureChangeRequestSchema(db)
 	return &restaurantService{repo: repo, db: db, rdb: rdb, searchClient: searchClient}
 }
 

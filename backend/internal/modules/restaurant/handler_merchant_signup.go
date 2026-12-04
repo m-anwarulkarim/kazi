@@ -18,6 +18,7 @@ import (
 	"github.com/kazi/delivery-platform/internal/email"
 	"github.com/kazi/delivery-platform/internal/models"
 	"github.com/kazi/delivery-platform/internal/modules/auth"
+	sharedphone "github.com/kazi/delivery-platform/internal/shared/phone"
 	"github.com/kazi/delivery-platform/internal/shared/response"
 	"github.com/kazi/delivery-platform/internal/shared/validator"
 	"gorm.io/gorm"
@@ -28,6 +29,9 @@ const defaultTestOTP = "123456"
 type merchantSignupSession struct {
 	ID            string   `json:"id"`
 	BusinessType  string   `json:"business_type"`
+	// CustomType / CustomDetails are set when the merchant chose "Other" and wants admin to add a new type.
+	CustomType    string   `json:"custom_type,omitempty"`
+	CustomDetails string   `json:"custom_details,omitempty"`
 	BusinessName  string   `json:"business_name"`
 	FullName      string   `json:"full_name"`
 	Phone         string   `json:"phone"`
@@ -50,6 +54,7 @@ var (
 )
 
 func (h *RestaurantHandler) RegisterMerchantSignupRoutes(r chi.Router) {
+	r.Get("/signup/business-types", h.SignupListBusinessTypes)
 	r.Get("/signup/check-availability", h.SignupCheckAvailability)
 	r.Get("/signup/session", h.SignupGetSession)
 	r.Post("/signup/send-phone-code", h.SignupSendPhoneCode)
@@ -58,14 +63,17 @@ func (h *RestaurantHandler) RegisterMerchantSignupRoutes(r chi.Router) {
 	r.Post("/signup/complete", h.SignupComplete)
 }
 
-func (h *RestaurantHandler) checkPhoneOrEmailTaken(ctx context.Context, phone, emailAddr string) (phoneTaken, emailTaken bool) {
+func (h *RestaurantHandler) checkPhoneOrEmailTaken(ctx context.Context, phoneRaw, emailAddr string) (phoneTaken, emailTaken bool) {
 	db := h.service.GetDB()
 	if db == nil {
 		return false, false
 	}
-	if p := strings.TrimSpace(phone); p != "" {
+	if p := strings.TrimSpace(phoneRaw); p != "" {
+		// Users are stored in E.164 (+8801XXXXXXXXX) while the form sends the local format,
+		// so match every known representation of the same number.
+		variants := sharedphone.LookupVariants(p)
 		var cnt int64
-		_ = db.WithContext(ctx).Table("users").Where("phone = ? AND deleted_at IS NULL", p).Count(&cnt).Error
+		_ = db.WithContext(ctx).Table("users").Where("phone IN ? AND deleted_at IS NULL", variants).Count(&cnt).Error
 		phoneTaken = cnt > 0
 	}
 	if e := strings.TrimSpace(emailAddr); e != "" {
@@ -166,7 +174,10 @@ func (h *RestaurantHandler) deleteSignupSession(ctx context.Context, id string) 
 }
 
 type signupSendPhoneReq struct {
-	BusinessType  string   `json:"business_type" validate:"required,oneof=restaurant food grocery grocery_mart turbo_mart pharmacy cloud_kitchen"`
+	BusinessType  string   `json:"business_type" validate:"required,min=2,max=30"`
+	// Only used when BusinessType == "other": the merchant's own proposal, reviewed by admin.
+	CustomType    string   `json:"custom_type" validate:"omitempty,max=80"`
+	CustomDetails string   `json:"custom_details" validate:"omitempty,max=500"`
 	BusinessName  string   `json:"business_name" validate:"required,min=2,max=200"`
 	FullName      string   `json:"full_name" validate:"required,min=2,max=120"`
 	Phone         string   `json:"phone" validate:"required,min=6,max=30"`
@@ -186,6 +197,23 @@ func (h *RestaurantHandler) SignupSendPhoneCode(w http.ResponseWriter, r *http.R
 		return
 	}
 
+	businessType := strings.ToLower(strings.TrimSpace(req.BusinessType))
+	customType := strings.TrimSpace(req.CustomType)
+	if businessType == CustomBusinessTypeSlug {
+		if len([]rune(customType)) < 2 {
+			response.Error(w, http.StatusBadRequest, "Please describe your business type (at least 2 characters).")
+			return
+		}
+	} else {
+		resolved := resolveBusinessTypeSlug(r.Context(), h.service.GetDB(), businessType)
+		if resolved == "" {
+			response.Error(w, http.StatusBadRequest, "Selected business type is not available.")
+			return
+		}
+		businessType = resolved
+		customType = ""
+	}
+	
 	phoneTaken, emailTaken := h.checkPhoneOrEmailTaken(r.Context(), req.Phone, req.Email)
 	if phoneTaken {
 		response.Error(w, http.StatusConflict, "This mobile number is already registered. Please sign in or use another number.")
@@ -207,7 +235,9 @@ func (h *RestaurantHandler) SignupSendPhoneCode(w http.ResponseWriter, r *http.R
 
 	sess := merchantSignupSession{
 		ID:            uuid.NewString(),
-		BusinessType:  strings.ToLower(strings.TrimSpace(req.BusinessType)),
+		BusinessType:  businessType,
+		CustomType:    customType,
+		CustomDetails: strings.TrimSpace(req.CustomDetails),
 		BusinessName:  strings.TrimSpace(req.BusinessName),
 		FullName:      strings.TrimSpace(req.FullName),
 		Phone:         strings.TrimSpace(req.Phone),
@@ -352,7 +382,14 @@ func (h *RestaurantHandler) SignupComplete(w http.ResponseWriter, r *http.Reques
 			Password: sess.Password,
 		}, r.UserAgent(), r.RemoteAddr)
 		if loginErr != nil {
-			response.Error(w, http.StatusConflict, regErr.Error())
+			msg := regErr.Error()
+			switch msg {
+			case "phone_taken":
+				msg = "This mobile number is already registered. Please sign in or use another number."
+			case "email_taken":
+				msg = "This email address is already registered. Please sign in or use another email."
+			}
+			response.Error(w, http.StatusConflict, msg)
 			return
 		}
 		authResp = loginResp
@@ -390,14 +427,21 @@ func (h *RestaurantHandler) SignupComplete(w http.ResponseWriter, r *http.Reques
 		}
 	}
 
-	dbBusinessType := normalizeDBMerchantType(sess.BusinessType)
-	metaJSON, _ := json.Marshal(map[string]interface{}{
-		"vertical": sess.BusinessType,
-	})
-	cfgJSON, _ := json.Marshal(map[string]interface{}{
-		"vertical":       sess.BusinessType,
-		"needs_location": !hasCoords,
-	})
+	// A pending custom type runs on the fallback preset until admin approves it.
+	isCustomType := sess.BusinessType == CustomBusinessTypeSlug && sess.CustomType != ""
+	dbBusinessType := sess.BusinessType
+	if isCustomType {
+		dbBusinessType = fallbackBaseType
+	}
+	metaMap := map[string]interface{}{"vertical": dbBusinessType}
+	cfgMap := map[string]interface{}{"vertical": dbBusinessType, "needs_location": !hasCoords}
+	if isCustomType {
+		metaMap["requested_business_type"] = sess.CustomType
+		cfgMap["requested_business_type"] = sess.CustomType
+	}
+	metaJSON, _ := json.Marshal(metaMap)
+	cfgJSON, _ := json.Marshal(cfgMap)
+	var createdAppID, createdMerchantID *uuid.UUID
 
 	err := db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := tx.Exec(`UPDATE users SET role = 'merchant', email_verified = true, updated_at = now() WHERE id = ? AND role = 'customer'`, userID).Error; err != nil {
@@ -418,7 +462,7 @@ func (h *RestaurantHandler) SignupComplete(w http.ResponseWriter, r *http.Reques
 			app := &models.MerchantOnboardingApplication{
 				UserID:       userID,
 				BusinessName: sess.BusinessName,
-				BusinessType: sess.BusinessType,
+				BusinessType: dbBusinessType,
 				CountryCode:  sess.CountryCode,
 				StorePhone:   &sess.Phone,
 				FullAddress:  &sess.PickupAddress,
@@ -430,6 +474,7 @@ func (h *RestaurantHandler) SignupComplete(w http.ResponseWriter, r *http.Reques
 			if err := tx.Create(app).Error; err != nil {
 				return err
 			}
+			createdAppID = &app.ID
 		}
 
 		// Create merchant store row so merchant panel opens immediately in the chosen vertical
@@ -460,14 +505,22 @@ func (h *RestaurantHandler) SignupComplete(w http.ResponseWriter, r *http.Reques
 			if err := tx.Create(m).Error; err != nil {
 				return err
 			}
+			createdMerchantID = &m.ID
 			if err := tx.Exec(`UPDATE merchants SET location = ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography WHERE id = ?`, lng, lat, m.ID).Error; err != nil {
 				return err
 			}
 		}
+		if isCustomType {
+			if err := tx.Exec(`
+				INSERT INTO business_type_requests (user_id, merchant_id, application_id, requested_name, details)
+				VALUES (?, ?, ?, ?, ?)`, userID, createdMerchantID, createdAppID, sess.CustomType, sess.CustomDetails).Error; err != nil {
+				return err
+			}
+		}
 		return nil
-	})
-	if err != nil {
-		response.Error(w, http.StatusInternalServerError, "Could not create merchant account: "+err.Error())
+		})
+		if err != nil {
+			response.Error(w, http.StatusInternalServerError, "Could not create merchant account: "+err.Error())
 		return
 	}
 
@@ -484,21 +537,6 @@ func (h *RestaurantHandler) SignupComplete(w http.ResponseWriter, r *http.Reques
 	}
 
 	response.Success(w, http.StatusCreated, "Merchant account created", finalAuth)
-}
-
-func normalizeDBMerchantType(raw string) string {
-	switch strings.ToLower(strings.TrimSpace(raw)) {
-	case "food", "restaurant":
-		return "restaurant"
-	case "grocery", "grocery_mart", "turbo_mart":
-		return "grocery"
-	case "pharmacy":
-		return "pharmacy"
-	case "cloud_kitchen":
-		return "cloud_kitchen"
-	default:
-		return "restaurant"
-	}
 }
 
 func (h *RestaurantHandler) trySendEmailOTP(ctx context.Context, toEmail, code string) bool {

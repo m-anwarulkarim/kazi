@@ -8,6 +8,7 @@
 	import { toast } from 'svelte-sonner';
 	import { Save, Search, RotateCcw, ToggleLeft, ToggleRight, Shield, X } from 'lucide-svelte';
 	import { getAllBusinessTypes, getBusinessTypeConfig } from '$lib/config/business-types';
+	import { businessTypeRegistry } from '$lib/config/business-types-registry.svelte';
 
 	let isBn = $derived(i18n.isBangla);
 
@@ -82,7 +83,7 @@
 	type Tab = 'type_defaults' | 'merchant_override';
 	let activeTab = $state<Tab>('type_defaults');
 
-	const businessTypes = getAllBusinessTypes();
+	const businessTypes = $derived(getAllBusinessTypes());
 	let selectedTypeId = $state(businessTypes[0]?.id ?? 'restaurant');
 
 	let typeFlags = $state<Record<string, boolean>>({});
@@ -278,6 +279,7 @@
 	// ─── Lifecycle ───
 
 	onMount(() => {
+		businessTypeRegistry.load(true);
 		loadTypeFlags(selectedTypeId);
 	});
 

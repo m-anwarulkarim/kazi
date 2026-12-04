@@ -4,9 +4,26 @@ import {
 	ShoppingBag,
 	CookingPot,
 	ClipboardCheck,
+	Store,
+	Cake,
+	Shirt,
+	Laptop,
+	Flower2,
+	Wrench,
+	Gift,
+	Package,
+	BookOpen,
+	Dumbbell,
+	Scissors,
+	PawPrint,
+	Coffee,
+	Apple,
+	Smartphone,
+	Sparkles,
 	type Icon
 } from 'lucide-svelte';
 import type { ComponentType } from 'svelte';
+import { businessTypeRegistry, type DynamicBusinessType } from './business-types-registry.svelte';
 
 // ─── Field definition for dynamic registration forms ───
 
@@ -332,20 +349,68 @@ const BUSINESS_TYPES: BusinessTypeConfig[] = [
 	}
 ];
 
+// ─── Icons an admin can pick for a dynamic business type ───
+
+export const BUSINESS_TYPE_ICONS: Record<string, ComponentType<Icon>> = {
+	utensils: UtensilsCrossed,
+	pill: Pill,
+	'shopping-bag': ShoppingBag,
+	'cooking-pot': CookingPot,
+	store: Store,
+	cake: Cake,
+	shirt: Shirt,
+	laptop: Laptop,
+	flower: Flower2,
+	wrench: Wrench,
+	gift: Gift,
+	package: Package,
+	book: BookOpen,
+	dumbbell: Dumbbell,
+	scissors: Scissors,
+	paw: PawPrint,
+	coffee: Coffee,
+	apple: Apple,
+	smartphone: Smartphone,
+	sparkles: Sparkles
+};
+
+export function resolveBusinessTypeIcon(name: string | undefined): ComponentType<Icon> {
+	return BUSINESS_TYPE_ICONS[name ?? ''] ?? Store;
+}
+
 // ─── Lookup helpers ───
 
 const CONFIG_MAP = new Map(BUSINESS_TYPES.map((c) => [c.id, c]));
 
+/** Combine an admin-managed type with the built-in preset named by its base_type. */
+function fromDynamic(d: DynamicBusinessType): BusinessTypeConfig {
+	const preset = CONFIG_MAP.get(d.base_type) ?? CONFIG_MAP.get('restaurant')!;
+	return {
+		...preset,
+		id: d.slug,
+		labelEn: d.label_en,
+		labelBn: d.label_bn || d.label_en,
+		descEn: d.description_en,
+		descBn: d.description_bn || d.description_en,
+		icon: resolveBusinessTypeIcon(d.icon)
+	};
+}
+
 export function getBusinessTypeConfig(id: string): BusinessTypeConfig {
+	const dyn = businessTypeRegistry.items.find((d) => d.slug === id);
+	if (dyn) return fromDynamic(dyn);
 	return CONFIG_MAP.get(id) ?? CONFIG_MAP.get('restaurant')!;
 }
 
+/** Admin-managed list once loaded; built-in presets while offline / before the first load. */
 export function getAllBusinessTypes(): BusinessTypeConfig[] {
-	return BUSINESS_TYPES;
+	return businessTypeRegistry.items.length > 0
+		? businessTypeRegistry.items.map(fromDynamic)
+		: BUSINESS_TYPES;
 }
 
 export function getBusinessTypeIds(): string[] {
-	return BUSINESS_TYPES.map((c) => c.id);
+	return getAllBusinessTypes().map((c) => c.id);
 }
 
 export function pathToFeatureKey(path: string): string | undefined {

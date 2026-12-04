@@ -99,6 +99,7 @@ type MerchantCategory struct {
 	SortOrder     int        `gorm:"default:0" json:"sort_order"`
 	IsActive      bool       `gorm:"default:true" json:"is_active"`
 	IsFeatured    bool       `gorm:"default:false" json:"is_featured"`
+	Vertical      string     `gorm:"size:30;not null;default:'food'" json:"vertical"`
 }
 
 func (MerchantCategory) TableName() string { return "merchant_categories" }

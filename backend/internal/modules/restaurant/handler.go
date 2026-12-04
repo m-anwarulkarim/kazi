@@ -43,6 +43,8 @@ func NewRestaurantHandler(service RestaurantService, cfg ...*config.Config) *Res
 func (h *RestaurantHandler) RegisterRoutes(r chi.Router, authMiddleware func(http.Handler) http.Handler) {
 	r.Get("/", h.GetRestaurants)
 	h.RegisterMerchantSignupRoutes(r)
+	r.Get("/service-areas", h.ListServiceAreas)
+	r.Get("/collection/products", h.CollectionProducts)
 	r.Get("/nearby", h.GetNearby)
 	r.Get("/search", h.SearchMerchants)
 	r.Get("/search/products", h.SearchProducts)
@@ -67,11 +69,11 @@ func (h *RestaurantHandler) RegisterRoutes(r chi.Router, authMiddleware func(htt
 		protected.Post("/", h.CreateRestaurant)
 		protected.Put("/{id}", h.UpdateRestaurant)
 		protected.Put("/{id}/status", h.UpdateStatus)
-		protected.Put("/{id}/busy", h.UpdateBusy)
-		protected.Post("/{id}/products", h.CreateProduct)
-		protected.Put("/{id}/products/{productId}", h.UpdateProduct)
-		protected.Delete("/{id}/products/{productId}", h.DeleteProduct)
-		protected.Put("/{id}/products/{productId}/availability", h.UpdateItemAvailability)
+		protected.With(h.requireApprovedStore).Put("/{id}/busy", h.UpdateBusy)
+		protected.With(h.requireApprovedStore).Post("/{id}/products", h.CreateProduct)
+		protected.With(h.requireApprovedStore).Put("/{id}/products/{productId}", h.UpdateProduct)
+		protected.With(h.requireApprovedStore).Delete("/{id}/products/{productId}", h.DeleteProduct)
+		protected.With(h.requireApprovedStore).Put("/{id}/products/{productId}/availability", h.UpdateItemAvailability)
 	})
 
 	r.Get("/{idOrSlug}", h.GetRestaurant)
@@ -117,6 +119,9 @@ func (h *RestaurantHandler) GetMyRestaurant(w http.ResponseWriter, r *http.Reque
 		merchant.BankAccount = nil
 		merchant.TaxID = nil
 	}
+
+	// Pharmacy stores get their vault code created on first load, so the UI never shows a placeholder.
+	ensurePharmacyCode(r.Context(), h.service.GetDB(), merchant)
 
 	enabled, disabled := resolveFeatureFlags(h.service.GetDB(), r.Context(), merchant.ID, merchant.BusinessType)
 	response.Success(w, http.StatusOK, "My restaurant", MyRestaurant{

@@ -321,8 +321,15 @@ type MerchantApplicationItem struct {
 	ApplicantEmail  string     `json:"applicant_email"`
 	BusinessName    string     `json:"business_name"`
 	BusinessType    string     `json:"business_type"`
+	CountryCode     string     `json:"country_code"`
 	StorePhone      *string    `json:"store_phone,omitempty"`
 	FullAddress     *string    `json:"full_address,omitempty"`
+	PostalCode      *string    `json:"postal_code,omitempty"`
+	StateCode       *string    `json:"state_code,omitempty"`
+	Latitude        *float64   `json:"latitude,omitempty"`
+	Longitude       *float64   `json:"longitude,omitempty"`
+	LogoURL         *string    `json:"logo_url,omitempty"`
+	StorePhotoURL   *string    `json:"store_photo_url,omitempty"`
 	TradeLicense    *string    `json:"trade_license,omitempty"`
 	TINNumber       *string    `json:"tin_number,omitempty"`
 	NIDNumber       *string    `json:"nid_number,omitempty"`
@@ -350,20 +357,31 @@ type ReviewMerchantApplicationRequest struct {
 	Force  bool   `json:"force,omitempty"`
 }
 
+// AdminUpdateMerchantAppRequest lets an admin edit every field of an application.
+// nil = leave unchanged; "" (or a null coordinate) = clear the value, except the required
+// fields (business name / type / phone / address), which ignore blanks.
 type AdminUpdateMerchantAppRequest struct {
-	BusinessName string `json:"business_name,omitempty"`
-	BusinessType string `json:"business_type,omitempty"`
-	StorePhone   string `json:"store_phone,omitempty"`
-	FullAddress  string `json:"full_address,omitempty"`
-	TradeLicense string `json:"trade_license,omitempty"`
-	TINNumber    string `json:"tin_number,omitempty"`
-	NIDNumber    string `json:"nid_number,omitempty"`
-	BankName     string `json:"bank_name,omitempty"`
-	BankAccount  string `json:"bank_account,omitempty"`
-	BankRouting  string `json:"bank_routing,omitempty"`
-	MFSProvider  string `json:"mfs_provider,omitempty"`
-	MFSNumber    string `json:"mfs_number,omitempty"`
-	EditReason   string `json:"edit_reason,omitempty"`
+	BusinessName   *string  `json:"business_name,omitempty"`
+	BusinessType   *string  `json:"business_type,omitempty"`
+	CountryCode    *string  `json:"country_code,omitempty"`
+	StorePhone     *string  `json:"store_phone,omitempty"`
+	FullAddress    *string  `json:"full_address,omitempty"`
+	PostalCode     *string  `json:"postal_code,omitempty"`
+	StateCode      *string  `json:"state_code,omitempty"`
+	Latitude       *float64 `json:"latitude,omitempty"`
+	Longitude      *float64 `json:"longitude,omitempty"`
+	LogoURL        *string  `json:"logo_url,omitempty"`
+	StorePhotoURL  *string  `json:"store_photo_url,omitempty"`
+	TradeLicense   *string  `json:"trade_license,omitempty"`
+	TINNumber      *string  `json:"tin_number,omitempty"`
+	NIDNumber      *string  `json:"nid_number,omitempty"`
+	BankName       *string  `json:"bank_name,omitempty"`
+	BankAccount    *string  `json:"bank_account,omitempty"`
+	BankRouting    *string  `json:"bank_routing,omitempty"`
+	MFSProvider    *string  `json:"mfs_provider,omitempty"`
+	MFSNumber      *string  `json:"mfs_number,omitempty"`
+	CorrectionNote *string  `json:"correction_note,omitempty"`
+	EditReason     string   `json:"edit_reason,omitempty"`
 }
 
 // ── Ads Manager (3-Level Meta Structure) ───────────────────────────
