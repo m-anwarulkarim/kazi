@@ -114,7 +114,10 @@ type PublicCuisineDTO struct {
 	SortOrder           int                    `json:"sort_order"`
 	IsFeatured          bool                   `json:"is_featured"`
 	MerchantCount       int64                  `json:"merchant_count"`
+	Vertical            string                 `json:"vertical,omitempty"`
+	ChildrenCount       int64                  `json:"children_count"`
 	SuggestedCategories []CuisineSuggestionDTO `gorm:"-" json:"suggested_categories,omitempty"`
+	Children            []PublicCuisineDTO     `gorm:"-" json:"children,omitempty"`
 }
 
 type UpdateMyCuisinesRequest struct {
@@ -157,6 +160,26 @@ func (h *RestaurantHandler) GetCuisinesEnhanced(w http.ResponseWriter, r *http.R
 	ctx := r.Context()
 	db := h.service.GetDB()
 
+	// ?vertical=food|grocery_mart|... (default food)  ?parent=<slug> returns that node's children
+	// ?tree=1 returns the whole vertical as a nested tree; default returns the top level only.
+	q := r.URL.Query()
+	vertical := strings.TrimSpace(q.Get("vertical"))
+	if vertical == "" {
+		vertical = "food"
+	}
+	parentSlug := strings.TrimSpace(q.Get("parent"))
+	wantTree := q.Get("tree") == "1"
+
+	where := "COALESCE(mc.is_active, true) = true AND mc.vertical = ?"
+	args := []interface{}{vertical}
+	switch {
+	case parentSlug != "":
+		where += " AND mc.parent_id = (SELECT id FROM merchant_categories WHERE slug = ? LIMIT 1)"
+		args = append(args, parentSlug)
+	case !wantTree:
+		where += " AND mc.parent_id IS NULL"
+	}
+
 	var items []PublicCuisineDTO
 	err := db.WithContext(ctx).Raw(`
 		SELECT
@@ -172,6 +195,9 @@ func (h *RestaurantHandler) GetCuisinesEnhanced(w http.ResponseWriter, r *http.R
 			COALESCE(mc.color_hex, '') AS color_hex,
 			COALESCE(mc.sort_order, 0) AS sort_order,
 			COALESCE(mc.is_featured, false) AS is_featured,
+			mc.vertical,
+			(SELECT COUNT(*) FROM merchant_categories ch
+			   WHERE ch.parent_id = mc.id AND COALESCE(ch.is_active, true) = true) AS children_count,
 			COALESCE(cnt.merchant_count, 0) AS merchant_count
 		FROM merchant_categories mc
 		LEFT JOIN (
@@ -182,9 +208,9 @@ func (h *RestaurantHandler) GetCuisinesEnhanced(w http.ResponseWriter, r *http.R
 				AND m.status = 'active'
 			GROUP BY mcm.category_id
 		) cnt ON cnt.category_id = mc.id
-		WHERE COALESCE(mc.is_active, true) = true
+		WHERE `+where+`
 		ORDER BY COALESCE(mc.is_featured, false) DESC, mc.sort_order ASC, mc.name ASC
-	`).Scan(&items).Error
+	`, args...).Scan(&items).Error
 	if err != nil {
 		restoFixFail(w, "GetCuisinesEnhanced", err, http.StatusInternalServerError)
 		return
@@ -220,7 +246,43 @@ func (h *RestaurantHandler) GetCuisinesEnhanced(w http.ResponseWriter, r *http.R
 		}
 	}
 
+	if wantTree {
+		items = nestCuisines(items)
+	}
 	response.Success(w, http.StatusOK, "Cuisines retrieved", items)
+}
+
+// nestCuisines turns the flat list into a tree (unlimited depth). Items whose parent is not in the
+// list (e.g. inactive parent) are dropped, so an inactive node hides its whole subtree.
+func nestCuisines(flat []PublicCuisineDTO) []PublicCuisineDTO {
+	byParent := map[uuid.UUID][]PublicCuisineDTO{}
+	var roots []PublicCuisineDTO
+	ids := make(map[uuid.UUID]bool, len(flat))
+	for _, it := range flat {
+		ids[it.ID] = true
+	}
+	for _, it := range flat {
+		if it.ParentID == nil {
+			roots = append(roots, it)
+		} else if ids[*it.ParentID] {
+			byParent[*it.ParentID] = append(byParent[*it.ParentID], it)
+		}
+	}
+	var attach func(n PublicCuisineDTO, depth int) PublicCuisineDTO
+	attach = func(n PublicCuisineDTO, depth int) PublicCuisineDTO {
+		if depth > 12 { // cycle / runaway guard
+			return n
+		}
+		for _, c := range byParent[n.ID] {
+			n.Children = append(n.Children, attach(c, depth+1))
+		}
+		return n
+	}
+	out := make([]PublicCuisineDTO, 0, len(roots))
+	for _, r := range roots {
+		out = append(out, attach(r, 0))
+	}
+	return out
 }
 
 func (h *RestaurantHandler) GetCuisineDetail(w http.ResponseWriter, r *http.Request) {
@@ -350,6 +412,8 @@ func (h *RestaurantHandler) FilterByCuisines(w http.ResponseWriter, r *http.Requ
 			}
 		}
 	}
+
+	cuisineIDs = expandCuisineDescendants(ctx, db, cuisineIDs)
 
 	var categoryNames []string
 	var categoryIDs []uuid.UUID

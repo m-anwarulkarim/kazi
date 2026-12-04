@@ -8,6 +8,7 @@
   import { i18n } from "$lib/i18n/index.svelte.js";
   import { WORLD_COUNTRY_DIALS } from "$lib/data/country-dial-codes";
   import { getAllBusinessTypes } from "$lib/config/business-types";
+  import { businessTypeRegistry } from "$lib/config/business-types-registry.svelte";
   import { Button } from "$lib/components/ui/button/index.js";
   import { Input } from "$lib/components/ui/input/index.js";
   import { Label } from "$lib/components/ui/label/index.js";
@@ -27,17 +28,24 @@
     ArrowRight,
     ChevronDown,
     Search,
-    Check
+    Check,
+    Sparkles
   } from "lucide-svelte";
 
-  const VERTICALS = getAllBusinessTypes();
+  // Admin-managed list (falls back to built-in presets until the API answers).
+  const VERTICALS = $derived(getAllBusinessTypes());
+  // Sentinel: merchant wants a type that is not listed; admin reviews the typed name.
+  const OTHER_TYPE = "other";
 
   // Unified smart focus ring across every Input, Textarea & Select.Trigger
+  // Theme-token based so fields follow every public theme (light, dark, glass, aurora).
   const smartFocus =
-    "focus-visible:border-[#00EB79] focus-visible:ring-2 focus-visible:ring-[#00EB79]/25 dark:focus-visible:border-[#00EB79] dark:focus-visible:ring-[#00EB79]/25 transition-all";
+    "bg-muted hover:bg-accent focus:bg-card border-border text-foreground caret-orange-500 placeholder:text-muted-foreground focus-visible:border-orange-500 focus-visible:ring-2 focus-visible:ring-orange-500/25 transition-all";
 
   let businessType = $state("restaurant");
   let businessName = $state("");
+  let customType = $state("");
+  let customDetails = $state("");
   let fullName = $state("");
   let selectedCountry = $state("BD");
   let phone = $state("");
@@ -61,6 +69,7 @@
   // Live duplicate-check (phone / email) — validated on this page, before the user
   // ever submits, instead of only surfacing as a 409 after a full round trip.
   type Availability = "idle" | "checking" | "available" | "taken";
+  let availabilitySeq = 0;
   let phoneAvailability = $state<Availability>("idle");
   let emailAvailability = $state<Availability>("idle");
   let availabilityTimer: ReturnType<typeof setTimeout> | undefined;
@@ -80,6 +89,7 @@
       (c) => c.code.toLowerCase().includes(q) || c.dial.includes(q) || c.name.toLowerCase().includes(q)
     );
   });
+  let isOtherType = $derived(businessType === OTHER_TYPE);
   let activeVertical = $derived(VERTICALS.find((v) => v.id === businessType) ?? VERTICALS[0]);
   let phoneValid = $derived(Boolean(phone.trim() && normalizePhone(phone, selectedCountry)));
   let emailValid = $derived(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()));
@@ -115,16 +125,16 @@
   async function runAvailabilityCheck() {
     const normPhone = normalizePhone(phone, selectedCountry);
     const hasEmail = emailValid;
+    if (!normPhone) phoneAvailability = "idle";
+    if (!hasEmail) emailAvailability = "idle";
     if (!normPhone && !hasEmail) {
-      phoneAvailability = "idle";
-      emailAvailability = "idle";
+      availabilitySeq++;
       return;
     }
     if (normPhone) phoneAvailability = "checking";
     if (hasEmail) emailAvailability = "checking";
 
-    availabilityAbort?.abort();
-    availabilityAbort = new AbortController();
+    const myCheck = ++availabilitySeq;
     try {
       const params = new URLSearchParams();
       if (normPhone) params.set("phone", normPhone);
@@ -132,12 +142,14 @@
       const res = await api.get<{ phone_taken: boolean; email_taken: boolean }>(
         `/restaurants/signup/check-availability?${params.toString()}`
       );
+      if (myCheck !== availabilitySeq) return; // a newer check superseded this one
       if (res.success && res.data) {
         if (normPhone) phoneAvailability = res.data.phone_taken ? "taken" : "available";
         if (hasEmail) emailAvailability = res.data.email_taken ? "taken" : "available";
       }
     } catch {
       // Silent: the final submit still performs an authoritative server-side check.
+      if (myCheck !== availabilitySeq) return;
       if (normPhone) phoneAvailability = "idle";
       if (hasEmail) emailAvailability = "idle";
     }
@@ -145,6 +157,9 @@
 
   onMount(() => {
     const urlType = page.url.searchParams.get("type");
+    businessTypeRegistry.load().then(() => {
+      if (urlType && VERTICALS.some((v) => v.id === urlType)) businessType = urlType;
+    });
     if (urlType && VERTICALS.some((v) => v.id === urlType)) {
       businessType = urlType;
     }
@@ -239,6 +254,10 @@
       errorMsg = "Please enter your business name.";
       return;
     }
+    if (isOtherType && customType.trim().length < 2) {
+      errorMsg = "Please tell us your business type.";
+      return;
+    }
     if (!fullName.trim() || fullName.trim().length < 2) {
       errorMsg = "Please enter your full name.";
       return;
@@ -277,6 +296,7 @@
     try {
       const res = await api.post<{ session_id: string; phone: string }>("/restaurants/signup/send-phone-code", {
         business_type: businessType,
+        ...(isOtherType ? { custom_type: customType.trim(), custom_details: customDetails.trim() } : {}),
         business_name: businessName.trim(),
         full_name: fullName.trim(),
         phone: normPhone,
@@ -306,17 +326,32 @@
   <title>Become a Merchant | KAZI</title>
 </svelte:head>
 
-<div class="min-h-[calc(100vh-4rem)] bg-white dark:bg-[#0B0F0E] text-slate-900 dark:text-white flex flex-col font-sans transition-colors">
+<div class="min-h-[calc(100vh-4rem)] bg-background text-foreground flex flex-col font-sans relative overflow-hidden">
+  <!-- Ambient glow — mirrors the login page -->
+  <div class="absolute -top-40 -left-40 w-96 h-96 rounded-full bg-amber-500/15 blur-[130px] pointer-events-none"></div>
+  <div class="absolute top-1/3 -right-40 w-96 h-96 rounded-full bg-violet-600/20 blur-[140px] pointer-events-none"></div>
+  <div class="absolute -bottom-40 left-1/3 w-96 h-96 rounded-full bg-rose-500/15 blur-[130px] pointer-events-none"></div>
+  <!-- Grid pattern -->
+  <div class="absolute inset-0 bg-[linear-gradient(to_right,rgba(128,128,128,0.09)_1px,transparent_1px),linear-gradient(to_bottom,rgba(128,128,128,0.09)_1px,transparent_1px)] bg-[size:32px_32px] pointer-events-none"></div>
+
   <!-- Main 2-Column Content -->
-  <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-10 sm:py-14">
+  <main class="relative z-10 flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-10 sm:py-14">
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch">
       <!-- Right Column on Desktop: Registration Form -->
-      <div class="order-1 lg:order-2 lg:col-span-7 space-y-6">
-        <div class="space-y-2">
-          <h1 class="text-3xl sm:text-4xl font-black tracking-tight text-slate-900 dark:text-white">
+      <div class="order-1 lg:order-2 lg:col-span-7">
+        <!-- Form Card — glass card matching login -->
+        <div class="bg-card/85 backdrop-blur-2xl border border-border rounded-3xl p-6 sm:p-8 shadow-2xl relative overflow-hidden">
+          <div class="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500"></div>
+
+        <div class="space-y-2 mb-6">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-orange-500/15 border border-orange-500/30 text-orange-600 text-xs font-bold mb-1">
+            <Store class="w-3.5 h-3.5 text-orange-500" />
+            <span>{isBn ? "নতুন মার্চেন্ট নিবন্ধন" : "New Merchant Registration"}</span>
+          </div>
+          <h1 class="text-3xl sm:text-4xl font-black tracking-tight text-foreground">
             {isBn ? "মার্চেন্ট হিসেবে যুক্ত হোন" : "Become a merchant"}
           </h1>
-          <p class="text-sm text-slate-600 dark:text-slate-400">
+          <p class="text-sm text-muted-foreground">
             {isBn ? "একটি দোকান বা বড় ব্র্যান্ড — সাইন-আপ করতে মাত্র দুই মিনিট লাগবে।" : "One shop or a national brand: sign-up takes two minutes."}
           </p>
         </div>
@@ -325,7 +360,7 @@
           <!-- Business Name & Your Name -->
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div class="space-y-1.5">
-              <Label for="ms-business-name" class="text-xs font-semibold text-foreground/90">
+              <Label for="ms-business-name" class="text-xs font-semibold text-foreground/80">
                 {isBn ? "দোকান বা ব্যবসার নাম" : "Business name"}
               </Label>
               <div class="relative">
@@ -342,7 +377,7 @@
             </div>
 
             <div class="space-y-1.5">
-              <Label for="ms-your-name" class="text-xs font-semibold text-foreground/90">
+              <Label for="ms-your-name" class="text-xs font-semibold text-foreground/80">
                 {isBn ? "আপনার নাম" : "Your name"}
               </Label>
               <div class="relative">
@@ -363,7 +398,7 @@
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div class="space-y-2">
               <div class="flex items-center justify-between gap-2">
-                <Label for="ms-phone" class="text-xs font-semibold text-foreground/90">
+                <Label for="ms-phone" class="text-xs font-semibold text-foreground/80">
                   {isBn ? "মোবাইল নম্বর" : "Mobile number"}
                 </Label>
                 {#if phoneAvailability === "checking"}
@@ -374,19 +409,23 @@
                   <span class="text-[11px] font-semibold text-destructive inline-flex items-center gap-1">
                     <XCircle class="w-3 h-3" /> {isBn ? "আগে থেকেই নিবন্ধিত" : "Already registered"}
                   </span>
+                {:else if phoneAvailability === "available"}
+                  <span class="text-[11px] font-semibold text-emerald-600 inline-flex items-center gap-1">
+                    <CheckCircle2 class="w-3 h-3" /> {isBn ? "উপলব্ধ" : "Available"}
+                  </span>
                 {:else if phoneValid}
-                  <span class="text-[11px] font-semibold text-emerald-600 dark:text-[#00EB79] inline-flex items-center gap-1">
+                  <span class="text-[11px] font-semibold text-amber-600 inline-flex items-center gap-1">
                     <CheckCircle2 class="w-3 h-3" /> {activeCountry.name}
                   </span>
                 {:else}
                   <span class="text-[11px] text-muted-foreground">{activeCountry.hint}</span>
                 {/if}
               </div>
-              <div class="flex items-center h-11 rounded-lg border {phoneAvailability === 'taken' ? 'border-destructive' : 'border-input'} bg-transparent dark:bg-input/30 focus-within:border-[#00EB79] focus-within:ring-2 focus-within:ring-[#00EB79]/25 transition-all overflow-hidden">
+              <div class="flex items-center h-11 rounded-lg border {phoneAvailability === 'taken' ? 'border-destructive' : 'border-border'} bg-muted focus-within:border-orange-500 focus-within:ring-2 focus-within:ring-orange-500/25 transition-all overflow-hidden">
                 <Popover.Root bind:open={countryPickerOpen}>
                   <Popover.Trigger
                     type="button"
-                    class="h-full inline-flex items-center gap-1.5 px-3 shrink-0 text-xs font-bold bg-muted/40 dark:bg-white/[0.03] hover:bg-muted/70 border-r border-input cursor-pointer transition-colors"
+                    class="h-full inline-flex items-center gap-1.5 px-3 shrink-0 text-xs font-bold bg-muted hover:bg-accent border-r border-border text-foreground cursor-pointer transition-colors"
                     title={activeCountry.name}
                   >
                     <span class="whitespace-nowrap">{activeCountry.code} {activeCountry.dial}</span>
@@ -414,8 +453,8 @@
                             scheduleAvailabilityCheck();
                           }}
                           class="w-full flex items-center justify-between px-2.5 py-1.5 rounded-md text-xs font-semibold cursor-pointer transition-colors {selectedCountry === c.code
-                            ? 'bg-[#00EB79]/15 text-emerald-600 dark:text-[#00EB79]'
-                            : 'hover:bg-accent hover:text-accent-foreground'}"
+                            ? 'bg-amber-500/15 text-amber-600'
+                            : 'hover:bg-accent hover:text-foreground'}"
                         >
                           <span>{c.code} {c.dial}</span>
                           {#if selectedCountry === c.code}
@@ -454,7 +493,7 @@
                     type="button"
                     onclick={() => (channel = "sms")}
                     class="px-2.5 py-1 rounded-full text-[11px] font-bold transition-colors cursor-pointer {channel === 'sms'
-                      ? 'bg-foreground text-background'
+                      ? 'bg-amber-500 text-white'
                       : 'text-muted-foreground hover:text-foreground'}"
                   >
                     SMS
@@ -463,7 +502,7 @@
                     type="button"
                     onclick={() => (channel = "whatsapp")}
                     class="px-2.5 py-1 rounded-full text-[11px] font-bold transition-colors cursor-pointer {channel === 'whatsapp'
-                      ? 'bg-foreground text-background'
+                      ? 'bg-amber-500 text-white'
                       : 'text-muted-foreground hover:text-foreground'}"
                   >
                     WhatsApp
@@ -474,7 +513,7 @@
 
             <div class="space-y-1.5">
               <div class="flex items-center justify-between gap-2">
-                <Label for="ms-email" class="text-xs font-semibold text-foreground/90">
+                <Label for="ms-email" class="text-xs font-semibold text-foreground/80">
                   {isBn ? "ইমেইল অ্যাড্রেস" : "Email address"}
                 </Label>
                 {#if emailAvailability === "checking"}
@@ -486,7 +525,7 @@
                     <XCircle class="w-3 h-3" /> {isBn ? "আগে থেকেই নিবন্ধিত" : "Already registered"}
                   </span>
                 {:else if emailAvailability === "available"}
-                  <span class="text-[11px] font-semibold text-emerald-600 dark:text-[#00EB79] inline-flex items-center gap-1">
+                  <span class="text-[11px] font-semibold text-emerald-600 inline-flex items-center gap-1">
                     <CheckCircle2 class="w-3 h-3" /> {isBn ? "উপলব্ধ" : "Available"}
                   </span>
                 {/if}
@@ -520,11 +559,11 @@
           <!-- Store / Pickup Address with Expanded Point-by-Point Suggestions -->
           <div class="space-y-1.5 relative">
             <div class="flex items-center justify-between gap-2">
-              <Label for="ms-pickup-address" class="text-xs font-semibold text-foreground/90">
+              <Label for="ms-pickup-address" class="text-xs font-semibold text-foreground/80">
                 {isBn ? "স্টোর / পিকআপ ঠিকানা" : "Store / Pickup address"}
               </Label>
               {#if pinnedLat !== null && pinnedLng !== null}
-                <span class="text-[11px] font-semibold text-emerald-600 dark:text-[#00EB79]">
+                <span class="text-[11px] font-semibold text-amber-600">
                   Exact location pinned ({pinnedLat.toFixed(4)}, {pinnedLng.toFixed(4)})
                 </span>
               {/if}
@@ -548,14 +587,14 @@
             </div>
 
             {#if showSuggestions && suggestions.length > 0}
-              <div class="absolute left-0 right-0 top-full mt-1 z-30 rounded-xl border border-border bg-popover text-popover-foreground shadow-2xl max-h-60 overflow-y-auto divide-y divide-border">
+              <div class="absolute left-0 right-0 top-full mt-1 z-30 rounded-xl border border-border bg-[#1a1225] text-foreground shadow-2xl max-h-60 overflow-y-auto divide-y divide-border">
                 {#each suggestions as sug}
                   <button
                     type="button"
                     onmousedown={() => selectSuggestion(sug)}
-                    class="w-full text-left px-3.5 py-2.5 hover:bg-accent hover:text-accent-foreground flex items-start gap-2.5 cursor-pointer transition-colors"
+                    class="w-full text-left px-3.5 py-2.5 hover:bg-accent flex items-start gap-2.5 cursor-pointer transition-colors"
                   >
-                    <MapPin class="w-4 h-4 text-emerald-600 dark:text-[#00EB79] shrink-0 mt-0.5" />
+                    <MapPin class="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
                     <div class="min-w-0">
                       <div class="text-xs font-bold truncate">{sug.title}</div>
                       {#if sug.subtitle}
@@ -570,40 +609,75 @@
 
           <!-- Business Type Shadcn Select (Single line right above Password) -->
           <div class="space-y-1.5">
-            <Label for="ms-business-type" class="text-xs font-semibold text-foreground/90">
+            <Label for="ms-business-type" class="text-xs font-semibold text-foreground/80">
               {isBn ? "ব্যবসার ধরন" : "Business type"}
             </Label>
             <Select.Root type="single" bind:value={businessType}>
-              {@const ActiveIcon = activeVertical.icon}
+              {@const ActiveIcon = isOtherType ? Sparkles : activeVertical.icon}
               <Select.Trigger id="ms-business-type" class="w-full h-11 text-sm font-medium {smartFocus}">
                 <span class="inline-flex items-center gap-2 truncate">
-                  <ActiveIcon class="w-4 h-4 text-emerald-600 dark:text-[#00EB79] shrink-0" />
-                  <span class="truncate">{isBn ? activeVertical.labelBn : activeVertical.labelEn}</span>
+                  <ActiveIcon class="w-4 h-4 text-amber-600 shrink-0" />
+                  <span class="truncate">
+                    {isOtherType
+                      ? isBn ? "অন্যান্য (নতুন ধরন)" : "Other (request new type)"
+                      : isBn ? activeVertical.labelBn : activeVertical.labelEn}
+                  </span>
                 </span>
               </Select.Trigger>
               <Select.Content
                 side="top"
                 sideOffset={6}
                 avoidCollisions={true}
-                class="w-[var(--bits-select-anchor-width)] max-h-60 overflow-y-auto z-50"
+                class="w-[var(--bits-select-anchor-width)] max-h-60 overflow-y-auto z-50 bg-popover text-popover-foreground border border-border"
               >
                 {#each VERTICALS as v (v.id)}
                   {@const VIcon = v.icon}
-                  <Select.Item value={v.id} label={isBn ? v.labelBn : v.labelEn} class="py-2.5 cursor-pointer">
+                  <Select.Item value={v.id} label={isBn ? v.labelBn : v.labelEn} class="py-2.5 cursor-pointer text-foreground focus:bg-accent focus:text-accent-foreground data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground">
                     <span class="inline-flex items-center gap-2.5">
-                      <VIcon class="w-4 h-4 text-emerald-600 dark:text-[#00EB79] shrink-0" />
+                      <VIcon class="w-4 h-4 text-amber-600 shrink-0" />
                       <span class="font-medium">{isBn ? v.labelBn : v.labelEn}</span>
                     </span>
                   </Select.Item>
                 {/each}
+                <Select.Item value={OTHER_TYPE} label={isBn ? "অন্যান্য" : "Other"} class="py-2.5 cursor-pointer text-foreground focus:bg-accent focus:text-accent-foreground data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground">
+                  <span class="inline-flex items-center gap-2.5">
+                    <Sparkles class="w-4 h-4 text-amber-600 shrink-0" />
+                    <span class="font-medium">{isBn ? "অন্যান্য (নতুন ধরন)" : "Other (request new type)"}</span>
+                  </span>
+                </Select.Item>
               </Select.Content>
             </Select.Root>
+
+            {#if isOtherType}
+              <div class="space-y-2 rounded-xl border border-amber-500/30 bg-amber-500/5 p-3">
+                <Input
+                  id="ms-custom-type"
+                  bind:value={customType}
+                  maxlength={80}
+                  required
+                  placeholder={isBn ? "আপনার ব্যবসার ধরন লিখুন (যেমন: বেকারি, ফুলের দোকান)" : "Your business type (e.g. Bakery, Florist)"}
+                  class="h-11 text-sm {smartFocus}"
+                />
+                <Textarea
+                  bind:value={customDetails}
+                  maxlength={500}
+                  rows={2}
+                  placeholder={isBn ? "সংক্ষেপে বিস্তারিত (ঐচ্ছিক)" : "Short description (optional)"}
+                  class="text-sm {smartFocus}"
+                />
+                <p class="text-[11px] leading-snug text-amber-700">
+                  {isBn
+                    ? "আমাদের টিম রিভিউ করে অনুমোদন দিলে আপনার ব্যবসার ধরন যোগ হবে। ততক্ষণ আপনি স্ট্যান্ডার্ড মার্চেন্ট প্যানেল ব্যবহার করতে পারবেন।"
+                    : "Our team will review and approve your type. Until then you can use the standard merchant panel."}
+                </p>
+              </div>
+            {/if}
           </div>
 
           <!-- Password & Confirm Password -->
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div class="space-y-1.5">
-              <Label for="ms-password" class="text-xs font-semibold text-foreground/90">
+              <Label for="ms-password" class="text-xs font-semibold text-foreground/80">
                 {isBn ? "পাসওয়ার্ড" : "Password"}
               </Label>
               <div class="relative">
@@ -627,7 +701,7 @@
             </div>
 
             <div class="space-y-1.5">
-              <Label for="ms-confirm-password" class="text-xs font-semibold text-foreground/90">
+              <Label for="ms-confirm-password" class="text-xs font-semibold text-foreground/80">
                 {isBn ? "পাসওয়ার্ড নিশ্চিত করুন" : "Confirm password"}
               </Label>
               <div class="relative">
@@ -664,7 +738,7 @@
           <Button
             type="submit"
             disabled={submitting || phoneAvailability === "taken" || emailAvailability === "taken"}
-            class="w-full h-12 rounded-lg bg-[#00EB79] hover:bg-[#00d46d] text-[#04110D] font-bold text-sm cursor-pointer"
+            class="w-full h-12 rounded-xl bg-gradient-to-r from-amber-500 via-orange-600 to-rose-600 hover:from-amber-600 hover:to-rose-700 text-white font-bold text-sm shadow-lg shadow-orange-500/25 transition-all cursor-pointer flex items-center justify-center gap-2"
           >
             {#if submitting}
               <Loader2 class="w-4 h-4 animate-spin mr-2" />
@@ -676,11 +750,12 @@
 
           <div class="pt-2 border-t border-border text-xs text-muted-foreground">
             {isBn ? "আগেই মার্চেন্ট অ্যাকাউন্ট আছে?" : "Already a merchant?"}
-            <a href="/merchant/login" class="text-emerald-600 dark:text-[#00EB79] font-semibold hover:underline ml-1 inline-flex items-center gap-1">
+            <a href="/merchant/login" class="text-amber-600 hover:text-amber-600 font-semibold hover:underline ml-1 inline-flex items-center gap-1">
               {isBn ? "সাইন ইন করুন" : "Sign in"} <ArrowRight class="w-3 h-3" />
             </a>
           </div>
         </form>
+        </div><!-- end glass card -->
       </div>
 
       <SignupVisualPanel step="form" verticalLabel={isBn ? activeVertical.labelBn : activeVertical.labelEn} />
