@@ -108,18 +108,9 @@
     return () => clearTimeout(timer);
   });
 
+  /** a price in the store's currency, shown in the viewer's currency with live rates */
   function price(minor: number, currency?: string | null): string {
-    const cur = currency || "BDT";
-    try {
-      return new Intl.NumberFormat(isBn ? "bn-BD" : "en-US", {
-        style: "currency",
-        currency: cur,
-        minimumFractionDigits: 0,
-        maximumFractionDigits: 2
-      }).format(minor / 100);
-    } catch {
-      return `${(minor / 100).toFixed(2)} ${cur}`;
-    }
+    return i18n.formatMinorPrice(minor, currency || "BDT");
   }
 
   function km(d: number): string {

@@ -52,6 +52,8 @@ export interface TrendingDish {
   description: string;
   basePrice: number;
   discountPrice: number;
+  /** currency of the prices above (the store's own) */
+  currency?: string;
   imageUrl: string;
   distanceKm?: number;
   prepTime?: number;

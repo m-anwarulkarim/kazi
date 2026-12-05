@@ -604,6 +604,7 @@
         name: dish.name,
         price: price,
         image: dish.imageUrl,
+        currency: dish.currency,
       },
       1,
       [],
@@ -1154,9 +1155,9 @@
                 <p class="text-[10px] font-bold text-slate-500 dark:text-slate-400 truncate">{dish.restaurantName}</p>
                 <a href="/restaurants/{dish.merchantId}" class="font-bold text-xs text-slate-900 dark:text-white truncate block hover:text-[#00EB79]">{dish.name}</a>
                 <div class="flex items-center gap-1.5 mt-1">
-                  <span class="text-xs font-black text-emerald-700 dark:text-emerald-400">৳{finalPrice.toLocaleString()}</span>
+                  <span class="text-xs font-black text-emerald-700 dark:text-emerald-400">{i18n.formatPrice(finalPrice, dish.currency)}</span>
                   {#if dish.discountPrice > 0}
-                    <span class="text-[10px] text-slate-400 line-through">৳{dish.basePrice.toLocaleString()}</span>
+                    <span class="text-[10px] text-slate-400 line-through">{i18n.formatPrice(dish.basePrice, dish.currency)}</span>
                   {/if}
                 </div>
               </div>

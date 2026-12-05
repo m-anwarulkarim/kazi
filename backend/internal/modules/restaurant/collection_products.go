@@ -77,6 +77,7 @@ func (h *RestaurantHandler) CollectionProducts(w http.ResponseWriter, r *http.Re
 	base := `
 		FROM products p
 		JOIN merchants m ON m.id = p.merchant_id
+		LEFT JOIN countries mc ON mc.id = m.country_id
 		WHERE p.is_available = true AND p.status = 'active' AND p.deleted_at IS NULL AND p.archived_at IS NULL
 		  AND m.status = 'active' AND m.deleted_at IS NULL
 		  AND (
@@ -128,7 +129,7 @@ func (h *RestaurantHandler) CollectionProducts(w http.ResponseWriter, r *http.Re
 	}
 
 	selectSQL := `SELECT p.id::text AS id, p.name, COALESCE(p.name_bn, '') AS name_bn, COALESCE(p.description, '') AS description,
-		p.price, p.global_price, COALESCE(p.currency, 'BDT') AS currency, p.global_currency, p.image_urls,
+		p.price, p.global_price, COALESCE(NULLIF(mc.currency, ''), NULLIF(p.currency, ''), 'BDT') AS currency, p.global_currency, p.image_urls,
 		m.id::text AS merchant_id, m.business_name AS merchant_name, m.slug AS merchant_slug, m.logo_url AS merchant_logo,
 		COALESCE(m.rating_avg, 0) AS rating_avg, COALESCE(m.rating_count, 0) AS rating_count,
 		` + distExpr + ` AS distance_km,

@@ -119,12 +119,12 @@
               <div class="flex items-baseline gap-1.5">
                 <span
                   class="text-xs font-black text-slate-900 dark:text-white"
-                  >{formatPrice(finalPrice)}</span
+                  >{formatPrice(finalPrice, dish.currency)}</span
                 >
                 {#if dish.discountPrice > 0}
                   <span
                     class="text-[10px] text-slate-400 dark:text-slate-500 line-through"
-                    >{formatPrice(dish.basePrice)}</span
+                    >{formatPrice(dish.basePrice, dish.currency)}</span
                   >
                 {/if}
               </div>

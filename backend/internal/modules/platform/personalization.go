@@ -219,11 +219,13 @@ func (h *Handler) GetFeaturedDishesBatch(w http.ResponseWriter, r *http.Request)
 		DistanceKm     float64        `gorm:"column:distance_km"`
 		MerchantLat    *float64       `gorm:"column:merchant_lat"`
 		MerchantLng    *float64       `gorm:"column:merchant_lng"`
+		Currency       string         `gorm:"column:currency"`
 	}
 
 	_ = h.db.WithContext(r.Context()).Raw(`
 		SELECT
 			p.id, p.merchant_id, m.business_name AS restaurant_name,
+			COALESCE(NULLIF(mc.currency, ''), NULLIF(p.currency, ''), 'BDT') AS currency,
 			COALESCE(m.full_address, '') AS full_address,
 			p.name, COALESCE(p.name_bn, '') AS name_bn,
 			COALESCE(p.description, '') AS description,
@@ -236,6 +238,7 @@ func (h *Handler) GetFeaturedDishesBatch(w http.ResponseWriter, r *http.Request)
 			CASE WHEN m.location IS NOT NULL THEN ST_X(m.location::geometry) ELSE NULL END AS merchant_lng
 		FROM products p
 		JOIN merchants m ON m.id = p.merchant_id
+		LEFT JOIN countries mc ON mc.id = m.country_id
 		WHERE p.is_available = true AND p.deleted_at IS NULL AND m.status = 'active' AND m.deleted_at IS NULL
 			AND (m.business_type IS NULL OR m.business_type NOT IN ('grocery', 'grocery_mart', 'mart', 'pharmacy', 'convenience'))
 			AND (m.location IS NULL OR ST_Distance(m.location::geography, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography) / 1000.0 <= ?)
@@ -253,9 +256,10 @@ func (h *Handler) GetFeaturedDishesBatch(w http.ResponseWriter, r *http.Request)
 		if d.NameBn != "" {
 			name = d.NameBn
 		}
-		disc := int64(0)
+		// Major units with decimals kept (12.99 stays 12.99), in the store's own currency.
+		disc := float64(0)
 		if d.CompareAtPrice != nil {
-			disc = *d.CompareAtPrice / 100
+			disc = float64(*d.CompareAtPrice) / 100
 		}
 		out = append(out, map[string]interface{}{
 			"id":              d.ID,
@@ -263,7 +267,8 @@ func (h *Handler) GetFeaturedDishesBatch(w http.ResponseWriter, r *http.Request)
 			"restaurantName":  d.RestaurantName,
 			"name":            name,
 			"description":     d.Description,
-			"basePrice":       d.Price / 100,
+			"basePrice":       float64(d.Price) / 100,
+			"currency":        d.Currency,
 			"discountPrice":   disc,
 			"imageUrl":        img,
 			"distanceKm":      d.DistanceKm,
@@ -729,6 +734,7 @@ func (h *Handler) GetPersonalizedFeed(w http.ResponseWriter, r *http.Request) {
 		RatingAvg      float64        `gorm:"column:rating_avg"`
 		PrepTimeAvg    int            `gorm:"column:prep_time_avg"`
 		DistanceKm     float64        `gorm:"column:distance_km"`
+		Currency       string         `gorm:"column:currency"`
 	}
 
 	radiusKm := h.deliveryRadiusKm(ctx)
@@ -738,6 +744,7 @@ func (h *Handler) GetPersonalizedFeed(w http.ResponseWriter, r *http.Request) {
 			p.id, p.merchant_id, p.name, COALESCE(p.name_bn, '') AS name_bn,
 			COALESCE(p.description, '') AS description,
 			p.price, p.compare_at_price, p.image_urls, p.dietary_tags,
+			COALESCE(NULLIF(mc.currency, ''), NULLIF(p.currency, ''), 'BDT') AS currency,
 			m.business_name AS restaurant_name, COALESCE(m.slug, '') AS restaurant_slug,
 			COALESCE(m.rating_avg, 4.6) AS rating_avg,
 			COALESCE(m.prep_time_avg, 25) AS prep_time_avg,
@@ -746,6 +753,7 @@ func (h *Handler) GetPersonalizedFeed(w http.ResponseWriter, r *http.Request) {
 			ELSE 2.5 END AS distance_km
 		FROM products p
 		JOIN merchants m ON m.id = p.merchant_id
+		LEFT JOIN countries mc ON mc.id = m.country_id
 		WHERE p.is_available = true AND p.deleted_at IS NULL AND m.status = 'active' AND m.deleted_at IS NULL
 			AND (m.business_type IS NULL OR m.business_type NOT IN ('grocery', 'grocery_mart', 'mart', 'pharmacy', 'convenience'))
 			AND m.location IS NOT NULL
@@ -863,9 +871,10 @@ func (h *Handler) GetPersonalizedFeed(w http.ResponseWriter, r *http.Request) {
 		}
 		// products.price/compare_at_price are stored in paisa (smallest unit); convert to
 		// taka here like GetFeaturedDishesBatch does, or the UI shows a 100x-inflated price.
-		var compareAtTaka *int64
+		// Major units with decimals kept, in the store's own currency (the app converts it for the viewer).
+		var compareAtTaka *float64
 		if d.CompareAtPrice != nil {
-			v := *d.CompareAtPrice / 100
+			v := float64(*d.CompareAtPrice) / 100
 			compareAtTaka = &v
 		}
 		scoredDishes = append(scoredDishes, scoredDish{
@@ -876,7 +885,8 @@ func (h *Handler) GetPersonalizedFeed(w http.ResponseWriter, r *http.Request) {
 				"name":             d.Name,
 				"name_bn":          d.NameBn,
 				"description":      d.Description,
-				"price":            d.Price / 100,
+				"price":            float64(d.Price) / 100,
+				"currency":         d.Currency,
 				"compare_at_price": compareAtTaka,
 				"image_url":        img,
 				"restaurant_name":  d.RestaurantName,

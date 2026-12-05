@@ -28,6 +28,7 @@
 	import { i18n, t} from '$lib/i18n/index.svelte.js';
 	import { TURBO_CATEGORIES, type TurboProduct, type TurboCategory } from './_lib/products-data';
 	import { userLocation } from '$lib/stores/location.svelte';
+	import { country } from '$lib/stores/country.svelte';
 	import { getDeliveryEstimate } from '$lib/utils/delivery-eta';
 	import { PLACEHOLDER_IMG } from '$lib/utils/placeholder';
 	import { startSpeech, speechErrorMessage, type SpeechSession } from '$lib/utils/speech';
@@ -62,6 +63,9 @@
 		is_busy?: boolean;
 	}
 	let store = $state<MartStore | null>(null);
+	/** the store's own currency (from its products); every price below is shown in the viewer's currency */
+	let menuCurrency = $state('');
+	const money = (amount: number) => i18n.formatPrice(amount, menuCurrency || (store as { currency?: string } | null)?.currency || country.current.currency);
 	let storeError = $state('');
 	let storeName = $derived(store?.business_name || '');
 	let storeEta = $derived(
@@ -150,8 +154,9 @@
 			const dbList: TurboProduct[] = [];
 			for (const cat of Array.isArray(res?.data) ? res.data : []) {
 				for (const p of Array.isArray(cat.products) ? cat.products : []) {
-					const price = Math.round((p.price || 0) / 100);
-					const old = p.compare_at_price && p.compare_at_price > p.price ? Math.round(p.compare_at_price / 100) : price;
+					if (p.currency && !menuCurrency) menuCurrency = String(p.currency).toUpperCase();
+					const price = (p.price || 0) / 100;
+					const old = p.compare_at_price && p.compare_at_price > p.price ? p.compare_at_price / 100 : price;
 					const catKey = categoryKeyFor(`${cat.name || ''} ${p.name || ''}`);
 					dbList.push({
 						id: p.id,
@@ -235,7 +240,8 @@
 					{
 						id: it.product.id,
 						name: i18n.isBangla ? it.product.nameBn : it.product.name,
-						price: it.product.price
+						price: it.product.price,
+						currency: menuCurrency || undefined
 					},
 					it.quantity
 				);
@@ -365,7 +371,8 @@
 			{
 				id: product.id,
 				name: itemName,
-				price: product.price
+				price: product.price,
+				currency: menuCurrency || undefined
 			},
 			1
 		);
@@ -513,7 +520,7 @@
 				>
 					<span class="flex items-center gap-1.5"><ShoppingCart class="h-3.5 w-3.5" strokeWidth={2.2} aria-hidden="true" />{cart.totalCount} {t('admin_unit_pcs')}</span>
 					<span>•</span>
-					<span>৳{cart.itemsTotal}</span>
+					<span>{money(cart.itemsTotal)}</span>
 				</a>
 			{/if}
 		</div>
@@ -620,7 +627,7 @@
 									loading="lazy"
 								/>
 								<span class="absolute top-1 left-1 bg-red-600 text-white text-[9px] font-black px-1.5 py-0.5 rounded shadow">
-									-৳{p.originalPrice - p.price}
+									-{money(p.originalPrice - p.price)}
 								</span>
 							</div>
 							<div class="mt-2 flex-1 flex flex-col justify-between">
@@ -633,8 +640,8 @@
 								</div>
 								<div class="mt-2 flex items-center justify-between">
 									<div>
-										<span class="text-xs sm:text-sm font-black text-emerald-600 dark:text-emerald-400">৳{p.price}</span>
-										<span class="text-[10px] text-slate-400 line-through ml-1">৳{p.originalPrice}</span>
+										<span class="text-xs sm:text-sm font-black text-emerald-600 dark:text-emerald-400">{money(p.price)}</span>
+										<span class="text-[10px] text-slate-400 line-through ml-1">{money(p.originalPrice)}</span>
 									</div>
 
 									{#if qty === 0}
@@ -778,17 +785,17 @@
 								<div>
 									<div class="flex items-baseline gap-1">
 										<span class="text-sm sm:text-base font-black text-emerald-600 dark:text-emerald-400">
-											৳{product.price}
+											{money(product.price)}
 										</span>
 										{#if discount > 0}
 											<span class="text-[11px] text-slate-400 line-through">
-												৳{product.originalPrice}
+												{money(product.originalPrice)}
 											</span>
 										{/if}
 									</div>
 									{#if discount > 0}
 										<span class="text-[9px] text-emerald-600 dark:text-emerald-400 font-bold block">
-											{i18n.isBangla ? `সাশ্রয় ৳${discount}` : `Save ৳${discount}`}
+											{i18n.isBangla ? `সাশ্রয় ${money(discount)}` : `Save ${money(discount)}`}
 										</span>
 									{/if}
 								</div>
@@ -846,7 +853,7 @@
 							</span>
 							<span class="text-xs text-emerald-300 font-bold">•</span>
 							<span class="text-sm sm:text-base font-black text-emerald-300">
-								৳{cart.itemsTotal}
+								{money(cart.itemsTotal)}
 							</span>
 						</div>
 						<p class="text-[11px] text-emerald-200/90 flex items-center gap-1 font-medium">
@@ -920,9 +927,9 @@
 									</div>
 									<div class="text-right">
 										<span class="text-xs font-black text-emerald-600 dark:text-emerald-400">
-											{it.quantity}x • ৳{it.product.price * it.quantity}
+											{it.quantity}x • {money(it.product.price * it.quantity)}
 										</span>
-										<span class="text-[9px] text-slate-400 block">৳{it.product.price}/টি</span>
+										<span class="text-[9px] text-slate-400 block">{money(it.product.price)}/টি</span>
 									</div>
 								</div>
 							{/each}
@@ -931,15 +938,15 @@
 						<!-- Pricing Summary -->
 						<div class="pt-2 border-t border-slate-100 dark:border-emerald-500/10 flex items-center justify-between text-xs">
 							<span class="text-slate-500 dark:text-slate-400">{t('items_total')}</span>
-							<span class="font-black text-slate-800 dark:text-slate-200">৳{aiOrderModal.totalAmount}</span>
+							<span class="font-black text-slate-800 dark:text-slate-200">{money(aiOrderModal.totalAmount)}</span>
 						</div>
 						<div class="flex items-center justify-between text-xs">
 							<span class="text-slate-500 dark:text-slate-400">{t('express_delivery')}</span>
-							<span class="font-black text-emerald-600 dark:text-emerald-400">৳30</span>
+							<span class="font-black text-emerald-600 dark:text-emerald-400">{money(30)}</span>
 						</div>
 						<div class="flex items-center justify-between text-sm font-black pt-1 border-t border-dashed border-slate-200 dark:border-emerald-500/20">
 							<span>{t('total_payable_178')}</span>
-							<span class="text-emerald-500 text-base">৳{aiOrderModal.totalAmount + 30}</span>
+							<span class="text-emerald-500 text-base">{money(aiOrderModal.totalAmount + 30)}</span>
 						</div>
 
 						<!-- Actions -->
@@ -982,7 +989,7 @@
 											{/if}
 											<div class="min-w-0 flex-1">
 												<span class="block text-slate-800 dark:text-slate-200 truncate group-hover:text-emerald-500 transition">{sug.label}</span>
-												<span class="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold">৳{sug.item.price}</span>
+												<span class="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold">{money(sug.item.price)}</span>
 											</div>
 										</button>
 									{/each}

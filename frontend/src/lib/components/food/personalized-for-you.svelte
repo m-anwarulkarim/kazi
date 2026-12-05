@@ -81,6 +81,8 @@
 		description?: string;
 		price: number;
 		compare_at_price?: number;
+		/** currency of price (the store's own) */
+		currency?: string;
 		image_url?: string;
 		restaurant_name: string;
 		restaurant_slug?: string;
@@ -255,7 +257,7 @@
 		const added = cart.addItem(
 			d.merchant_id,
 			d.restaurant_name,
-			{ id: d.id, name: d.name, price: d.price, image: d.image_url },
+			{ id: d.id, name: d.name, price: d.price, image: d.image_url, currency: d.currency },
 			1,
 			[]
 		);
@@ -494,7 +496,7 @@
 
 							<div class="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-white/10">
 								<span class="text-sm font-black text-slate-900 dark:text-white font-mono">
-									{formatPrice(dish.price)}
+									{formatPrice(dish.price, dish.currency)}
 								</span>
 								<button
 									type="button"

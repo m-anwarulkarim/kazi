@@ -9,14 +9,8 @@
 
 	const isBn = $derived(i18n.isBangla);
 	const name = $derived(isBn && product.name_bn ? product.name_bn : product.name);
-	const price = $derived.by(() => {
-		const cur = product.currency || 'BDT';
-		try {
-			return new Intl.NumberFormat(isBn ? 'bn-BD' : 'en-US', { style: 'currency', currency: cur, minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(product.price / 100);
-		} catch {
-			return `${(product.price / 100).toFixed(2)} ${cur}`;
-		}
-	});
+	// The price is in the store's currency; show it in the viewer's currency (live rates, with its symbol).
+	const price = $derived(i18n.formatMinorPrice(product.price, product.currency));
 	const km = $derived(
 		product.distance_km == null ? '' : product.distance_km < 1 ? `${Math.round(product.distance_km * 1000)} m` : `${product.distance_km.toFixed(1)} km`
 	);

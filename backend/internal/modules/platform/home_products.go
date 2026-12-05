@@ -73,11 +73,13 @@ func (h *Handler) homeProductCandidates(ctx context.Context, scope string, lat, 
 	}
 
 	// the global scope shows the global price when the product has one
-	priceExpr, curExpr := `p.price`, `COALESCE(p.currency, 'BDT')`
+	// Prices are entered in the store's own currency: its country's currency is the base, never a global default.
+	baseCur := `COALESCE(NULLIF(mc.currency, ''), NULLIF(p.currency, ''), 'BDT')`
+	priceExpr, curExpr := `p.price`, baseCur
 	if scope == "global" {
 		// a global price of 0 means "not set", not "free": fall back to the normal price
 		priceExpr = `CASE WHEN COALESCE(p.global_price, 0) > 0 THEN p.global_price ELSE p.price END`
-		curExpr = `CASE WHEN COALESCE(p.global_price, 0) > 0 THEN COALESCE(p.global_currency, p.currency, 'BDT') ELSE COALESCE(p.currency, 'BDT') END`
+		curExpr = `CASE WHEN COALESCE(p.global_price, 0) > 0 THEN COALESCE(NULLIF(p.global_currency, ''), ` + baseCur + `) ELSE ` + baseCur + ` END`
 	}
 
 	where := []string{
@@ -129,7 +131,7 @@ func (h *Handler) homeProductCandidates(ctx context.Context, scope string, lat, 
 			       COALESCE(m.rating_avg, 0)::float8 AS rating_avg, COALESCE(m.rating_count, 0)::bigint AS rating_count,
 			       %s AS distance_km, %s AS is_local, %s AS is_global, COALESCE(p.is_featured, false) AS is_featured,
 			       row_number() OVER (PARTITION BY p.merchant_id ORDER BY p.is_featured DESC, p.created_at DESC) AS rn
-			FROM products p JOIN merchants m ON m.id = p.merchant_id
+			FROM products p JOIN merchants m ON m.id = p.merchant_id LEFT JOIN countries mc ON mc.id = m.country_id
 			WHERE %s
 		), cand AS (
 			SELECT * FROM base WHERE rn <= %d ORDER BY distance_km ASC NULLS LAST, rating_avg DESC LIMIT %d

@@ -41,15 +41,9 @@
     }
   }
 
+  /** a price in the product's own currency, shown in the viewer's currency with live rates */
   function formatPrice(cents: number, currency?: string): string {
-    const amount = cents / 100;
-    const cur = currency || 'USD';
-    return new Intl.NumberFormat(isBn ? 'bn-BD' : 'en-US', {
-      style: 'currency',
-      currency: cur,
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 2,
-    }).format(amount);
+    return i18n.formatMinorPrice(cents, currency || 'BDT');
   }
 
   function handleProductClick(product: GlobalProductItem) {
@@ -122,8 +116,9 @@
   <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
     {#each products as product (product.id)}
       {@const catBadge = getCategoryBadge(product.shipping_category)}
-      {@const displayPrice = product.global_price ?? product.price}
-      {@const displayCurrency = product.global_currency ?? 'USD'}
+      {@const hasGlobalPrice = (product.global_price ?? 0) > 0}
+      {@const displayPrice = hasGlobalPrice ? (product.global_price as number) : product.price}
+      {@const displayCurrency = hasGlobalPrice ? (product.global_currency || product.currency || 'BDT') : (product.currency || 'BDT')}
       <button
         type="button"
         onclick={() => handleProductClick(product)}
