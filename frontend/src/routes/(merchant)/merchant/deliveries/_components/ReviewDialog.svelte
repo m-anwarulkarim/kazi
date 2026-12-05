@@ -71,7 +71,7 @@
 	</dl>
 	<p class="text-[11px] text-muted-foreground">
 		{summary.scheduledLabel
-			? tr('A rider is assigned shortly before the pickup time.', 'পিকআপের সময়ের একটু আগে রাইডার নির্ধারিত হবে।')
-			: tr('The nearest online rider is assigned right away after you confirm.', 'কনফার্ম করলেই কাছের অনলাইন রাইডারকে সঙ্গে সঙ্গে নির্ধারণ করা হবে।')}
+			? tr('A delivery partner is assigned shortly before the pickup time.', 'পিকআপের সময়ের একটু আগে কুরিয়ার / ডেলিভারি বয় নির্ধারিত হবে।')
+			: tr('The nearest online delivery partner is assigned right away after you confirm.', 'কনফার্ম করলেই কাছের অনলাইন কুরিয়ার / ডেলিভারি বয়কে সঙ্গে সঙ্গে নির্ধারণ করা হবে।')}
 	</p>
 </ConfirmDialog>

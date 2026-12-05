@@ -219,13 +219,12 @@
   let detectedFoods = $state<string[]>([]);
   let imageFileInput: HTMLInputElement | null = $state(null);
 
-  async function handleImageUpload(e: Event) {
-    const file = (e.currentTarget as HTMLInputElement).files?.[0];
-    if (!file) return;
+  async function processImageFile(file: File) {
     if (!file.type.startsWith("image/")) {
       toast.error(t('please_upload_an_image_file_jpg_png_webp'));
       return;
     }
+    if (isImageSearching) return;
 
     isImageSearching = true;
     detectedFoods = [];
@@ -284,6 +283,40 @@
       isImageSearching = false;
       if (imageFileInput) imageFileInput.value = "";
     }
+  }
+
+  async function handleImageUpload(e: Event) {
+    const file = (e.currentTarget as HTMLInputElement).files?.[0];
+    if (!file) return;
+    await processImageFile(file);
+  }
+
+  function handleSearchPaste(e: ClipboardEvent) {
+    const dt = e.clipboardData;
+    if (!dt) return;
+    let imgFile: File | null = null;
+    if (dt.items && dt.items.length > 0) {
+      for (const item of Array.from(dt.items)) {
+        if (item.kind === "file" && item.type.startsWith("image/")) {
+          const f = item.getAsFile();
+          if (f) {
+            imgFile = f;
+            break;
+          }
+        }
+      }
+    }
+    if (!imgFile && dt.files && dt.files.length > 0) {
+      for (const f of Array.from(dt.files)) {
+        if (f.type.startsWith("image/")) {
+          imgFile = f;
+          break;
+        }
+      }
+    }
+    if (!imgFile) return;
+    e.preventDefault();
+    void processImageFile(imgFile);
   }
 
   async function toggleVoice() {
@@ -391,6 +424,7 @@
         <input
           type="text"
           bind:value={query}
+          onpaste={handleSearchPaste}
           placeholder={i18n.isBangla
             ? "বিরিয়ানি, বার্গার, পিজ্জা, কাচ্চি ভাই বা 'কম তেলের খাবার'..."
             : "Biryani, burger, pizza, or healthy food..."}

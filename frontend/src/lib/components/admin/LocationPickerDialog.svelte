@@ -10,6 +10,7 @@
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import LeafletMap from '$lib/components/map/leaflet-map.svelte';
 	import { searchPlaces, type PlaceSuggestion } from '../../../routes/(merchant)/merchant/_lib/places';
+	import { userLocation } from '$lib/stores/location.svelte';
 	import { isValidCoordinate } from '$lib/utils/geo';
 	import { MapPin, Search, Loader2, Undo2, AlertTriangle, Crosshair } from 'lucide-svelte';
 
@@ -66,10 +67,12 @@
 	let query = $state('');
 	let results = $state<PlaceSuggestion[]>([]);
 	let searching = $state(false);
+	let reverseGeocoding = $state(false);
 	let zones = $state<ZonePreset[]>([]);
 	let zonesLoaded = false;
 	let searchTimer: ReturnType<typeof setTimeout> | undefined;
 	let searchSeq = 0;
+	let reverseSeq = 0;
 
 	const point = $derived.by(() => {
 		const la = lat.trim() === '' ? NaN : Number(lat);
@@ -124,10 +127,31 @@
 		query = '';
 	}
 
-	function onMapClick(la: number, ln: number) {
+	async function onMapClick(la: number, ln: number, autoReverse = true) {
 		setPoint(la, ln);
 		const c = countryFor(la, ln);
 		if (c) country = c;
+		if (!autoReverse) {
+			reverseSeq++;
+			reverseGeocoding = false;
+			return;
+		}
+		const mine = ++reverseSeq;
+		reverseGeocoding = true;
+		try {
+			const geo = await userLocation.reverseGeocode(la, ln);
+			if (mine !== reverseSeq) return;
+			if (geo?.address && !/^\s*-?\d+(?:\.\d+)?\s*,\s*-?\d+(?:\.\d+)?\s*$/.test(geo.address)) {
+				address = geo.address;
+			}
+			if (geo?.countryCode && COUNTRIES.some((item) => item.value === geo.countryCode)) {
+				country = geo.countryCode;
+			}
+		} catch {
+			// Keep existing address on reverse-geocode failure
+		} finally {
+			if (mine === reverseSeq) reverseGeocoding = false;
+		}
 	}
 
 	function onQuery(v: string) {
@@ -253,7 +277,7 @@
 							<button
 								type="button"
 								onclick={() => {
-									onMapClick(z.lat, z.lng);
+									void onMapClick(z.lat, z.lng, false);
 									address = `${z.name}, ${z.city_name}`;
 								}}
 								class="rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors hover:bg-accent"
@@ -329,7 +353,12 @@
 			</div>
 
 			<div class="space-y-1.5">
-				<Label for="loc-address" class="text-[11px] font-bold">{isBn ? 'ঠিকানা' : 'Address'}</Label>
+				<Label for="loc-address" class="text-[11px] font-bold flex items-center gap-1.5">
+					<span>{isBn ? 'ঠিকানা' : 'Address'}</span>
+					{#if reverseGeocoding}
+						<Loader2 class="h-3 w-3 animate-spin text-muted-foreground" />
+					{/if}
+				</Label>
 				<Input id="loc-address" bind:value={address} placeholder={isBn ? 'স্টোরের পূর্ণ ঠিকানা' : 'Full store address'} class="h-9 text-xs" />
 			</div>
 

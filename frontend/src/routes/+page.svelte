@@ -1,8 +1,12 @@
 <script lang="ts">
 	import { onMount, onDestroy } from 'svelte';
 	import { auth } from '$lib/stores/auth.svelte';
+	import { country } from '$lib/stores/country.svelte';
+	import { userLocation } from '$lib/stores/location.svelte';
 	import { api } from '$lib/api';
 	import { i18n, t} from '$lib/i18n/index.svelte.js';
+	import { serviceIcon } from '$lib/data/service-icons';
+	import ServicesMarquee from '$lib/components/home/services-marquee.svelte';
 	import {
 		Flame,
 		Car,
@@ -25,11 +29,7 @@
 		Baby
 	} from 'lucide-svelte';
 
-	// Icon name → component mapping for dynamic services
-	const ICON_MAP: Record<string, any> = {
-		UtensilsCrossed, Car, Zap, Package, HeartPulse, Wallet,
-		Store, Bike, Sparkles, Globe, Flame, Briefcase, Baby, ShieldCheck
-	};
+	const getIcon = serviceIcon;
 
 	interface ServiceItem {
 		id: string;
@@ -60,6 +60,32 @@
 	// Dynamic services from API
 	let allServices = $state<ServiceItem[]>([]);
 	let servicesLoaded = $state(false);
+	let lastServicesRegionKey = '';
+
+	async function loadRegionServices(cc: string, city: string) {
+		try {
+			const params = new URLSearchParams();
+			if (cc) params.set('country', cc);
+			if (city) params.set('city', city);
+			const res = await api.get<ServiceItem[]>(`/services/items?${params.toString()}`);
+			if (res.success && Array.isArray(res.data) && res.data.length > 0) {
+				allServices = res.data;
+				servicesLoaded = true;
+			}
+		} catch {
+			// Silently fall back to hardcoded
+		}
+	}
+
+	$effect(() => {
+		const cc = (country.code || 'BD').toUpperCase();
+		const city = userLocation.areaName || '';
+		const key = `${cc}_${city}`;
+		if (key !== lastServicesRegionKey) {
+			lastServicesRegionKey = key;
+			void loadRegionServices(cc, city);
+		}
+	});
 
 	// Local services (section = local or both)
 	let localServices = $derived(allServices.filter(s => s.section === 'local' || s.section === 'both'));
@@ -77,6 +103,21 @@
 		{ title: t('kazi_pay'), subtitle: t('instant_wallet_bills_rewards_cashback'), href: '/wallet', icon: 'Wallet', accent: 'dark:from-emerald-500/20 dark:to-cyan-500/5 dark:border-emerald-500/20 dark:hover:border-[#00EB79]/60', badge: '' }
 	]);
 
+	// What the marquee shows: the admin-managed list once loaded (even if empty), the built-in set only
+	// while loading or if the API is unreachable.
+	const marqueeItems = $derived(
+		servicesLoaded
+			? localServices.map((s) => ({
+					id: s.id,
+					href: s.href,
+					title: isBn ? s.title_bn || s.title : s.title,
+					subtitle: isBn ? s.subtitle_bn || s.subtitle : s.subtitle,
+					icon: s.icon,
+					badge: isBn ? s.badge_bn || s.badge : s.badge
+				}))
+			: FALLBACK_SERVICES.map((s, i) => ({ id: `fallback-${i}`, href: s.href, title: s.title, subtitle: s.subtitle, icon: s.icon, badge: s.badge }))
+	);
+
 	// Cycling vertical word
 	const WORDS_EN = ['rides', 'food', 'kids school rides', 'groceries', 'parcels', 'medicine'];
 	const WORDS_BN = ['রাইডস', 'খাবার', 'বাচ্চাদের স্কুল রাইড', 'গ্রোসারি', 'পার্সেল', 'ওষুধ'];
@@ -85,9 +126,6 @@
 
 	let activeWord = $derived(isBn ? WORDS_BN[wordIndex] : WORDS_EN[wordIndex]);
 
-	function getIcon(name: string) {
-		return ICON_MAP[name] || Package;
-	}
 
 	function toggleMute() {
 		isMuted = !isMuted;
@@ -120,16 +158,11 @@
 			wordIndex = (wordIndex + 1) % WORDS_EN.length;
 		}, 2400);
 
-		// Fetch dynamic services from API
-		try {
-			const res = await api.get<ServiceItem[]>('/services/items');
-			if (res.success && Array.isArray(res.data) && res.data.length > 0) {
-				allServices = res.data;
-				servicesLoaded = true;
-			}
-		} catch {
-			// Silently fall back to hardcoded
-		}
+		// Fetch dynamic services from API with country & city
+		const cc = (country.code || 'BD').toUpperCase();
+		const city = userLocation.areaName || '';
+		lastServicesRegionKey = `${cc}_${city}`;
+		await loadRegionServices(cc, city);
 	});
 
 	onDestroy(() => {
@@ -294,92 +327,38 @@
 	<!-- ========================================================= -->
 	<!-- 2. LOCAL SERVICES GRID (Dynamic from API)                 -->
 	<!-- ========================================================= -->
-	<section id="kazi-services" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 sm:py-24">
-		<div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-12">
-			<div>
-				<p class="text-xs font-bold uppercase tracking-[0.22em] text-[#5B4DFF] dark:text-[#00EB79] mb-2">
-					{t('our_services')}
-				</p>
-				<h2 class="text-3xl sm:text-4xl font-black tracking-tight text-slate-900 dark:text-white">
-					{t('everything_you_need_in_one_tap')}
-				</h2>
+	{#if marqueeItems.length > 0}
+		<section id="kazi-services" class="py-20 sm:py-24" aria-labelledby="kazi-services-title">
+			<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
+				<div>
+					<p class="text-xs font-bold uppercase tracking-[0.22em] text-primary mb-2">
+						{t('our_services')}
+					</p>
+					<h2 id="kazi-services-title" class="text-3xl sm:text-4xl font-black tracking-tight text-foreground">
+						{t('everything_you_need_in_one_tap')}
+					</h2>
+				</div>
+				<div class="flex flex-wrap items-center gap-x-5 gap-y-2 self-start sm:self-auto">
+					<a href="/services" class="inline-flex items-center gap-1.5 text-xs font-bold text-muted-foreground hover:text-primary transition-colors">
+						<span>{isBn ? 'সব সার্ভিস' : 'All services'}</span>
+						<ArrowRight class="w-3.5 h-3.5" />
+					</a>
+					<a href="/ai/assistant" class="inline-flex items-center gap-2 text-xs font-bold text-primary hover:opacity-80 transition-opacity">
+						<Sparkles class="w-4 h-4" />
+						<span>{t('try_kazi_ai_assistant')}</span>
+						<ArrowRight class="w-3.5 h-3.5" />
+					</a>
+				</div>
 			</div>
-			<a
-				href="/ai/assistant"
-				class="inline-flex items-center gap-2 text-xs font-bold text-[#5B4DFF] hover:text-[#4838F5] dark:text-[#00EB79] dark:hover:text-emerald-300 transition-colors self-start sm:self-auto"
-			>
-				<Sparkles class="w-4 h-4" />
-				<span>{t('try_kazi_ai_assistant')}</span>
-				<ArrowRight class="w-3.5 h-3.5" />
-			</a>
-		</div>
 
-		<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-			{#if servicesLoaded}
-				{#each localServices as svc (svc.id)}
-					{@const IconComp = getIcon(svc.icon)}
-					{@const badgeText = isBn ? (svc.badge_bn || svc.badge) : svc.badge}
-					<a
-						href={svc.href}
-						class="group relative p-6 rounded-3xl bg-white hover:shadow-lg border border-slate-200/80 hover:border-[#5B4DFF]/40 dark:bg-transparent dark:bg-gradient-to-br {svc.accent} backdrop-blur-sm transition-all duration-200 hover:-translate-y-1 flex flex-col justify-between min-h-[180px]"
-					>
-						<div class="flex items-start justify-between gap-3">
-							<div class="w-12 h-12 rounded-2xl bg-[#5B4DFF]/10 border border-[#5B4DFF]/20 text-[#5B4DFF] group-hover:bg-[#5B4DFF] group-hover:text-white dark:bg-[#00EB79]/15 dark:border-[#00EB79]/25 dark:text-[#00EB79] dark:group-hover:bg-[#00EB79] dark:group-hover:text-[#04110D] flex items-center justify-center transition-colors">
-								<IconComp class="w-6 h-6" />
-							</div>
-							{#if badgeText}
-								<span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-[#5B4DFF]/10 text-[#5B4DFF] border border-[#5B4DFF]/20 dark:bg-[#00EB79]/15 dark:text-[#00EB79] dark:border-[#00EB79]/20">
-									{badgeText}
-								</span>
-							{/if}
-						</div>
-						<div class="mt-6">
-							<div class="flex items-center justify-between gap-2">
-								<h3 class="text-lg font-extrabold text-slate-900 group-hover:text-[#5B4DFF] dark:text-white dark:group-hover:text-[#00EB79] transition-colors">
-									{isBn ? (svc.title_bn || svc.title) : svc.title}
-								</h3>
-								<ArrowRight class="w-4 h-4 text-slate-400 group-hover:text-[#5B4DFF] dark:text-white/40 dark:group-hover:text-[#00EB79] group-hover:translate-x-1 transition-all" />
-							</div>
-							<p class="text-xs text-slate-500 dark:text-white/65 mt-1.5 leading-relaxed">
-								{isBn ? (svc.subtitle_bn || svc.subtitle) : svc.subtitle}
-							</p>
-						</div>
-					</a>
-				{/each}
-			{:else}
-				<!-- Fallback while loading -->
-				{#each FALLBACK_SERVICES as svc}
-					{@const IconComp = getIcon(svc.icon)}
-					<a
-						href={svc.href}
-						class="group relative p-6 rounded-3xl bg-white hover:shadow-lg border border-slate-200/80 hover:border-[#5B4DFF]/40 dark:bg-transparent dark:bg-gradient-to-br {svc.accent} backdrop-blur-sm transition-all duration-200 hover:-translate-y-1 flex flex-col justify-between min-h-[180px]"
-					>
-						<div class="flex items-start justify-between gap-3">
-							<div class="w-12 h-12 rounded-2xl bg-[#5B4DFF]/10 border border-[#5B4DFF]/20 text-[#5B4DFF] group-hover:bg-[#5B4DFF] group-hover:text-white dark:bg-[#00EB79]/15 dark:border-[#00EB79]/25 dark:text-[#00EB79] dark:group-hover:bg-[#00EB79] dark:group-hover:text-[#04110D] flex items-center justify-center transition-colors">
-								<IconComp class="w-6 h-6" />
-							</div>
-							{#if svc.badge}
-								<span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-[#5B4DFF]/10 text-[#5B4DFF] border border-[#5B4DFF]/20 dark:bg-[#00EB79]/15 dark:text-[#00EB79] dark:border-[#00EB79]/20">
-									{svc.badge}
-								</span>
-							{/if}
-						</div>
-						<div class="mt-6">
-							<div class="flex items-center justify-between gap-2">
-								<h3 class="text-lg font-extrabold text-slate-900 group-hover:text-[#5B4DFF] dark:text-white dark:group-hover:text-[#00EB79] transition-colors">
-									{svc.title}
-								</h3>
-								<ArrowRight class="w-4 h-4 text-slate-400 group-hover:text-[#5B4DFF] dark:text-white/40 dark:group-hover:text-[#00EB79] group-hover:translate-x-1 transition-all" />
-							</div>
-							<p class="text-xs text-slate-500 dark:text-white/65 mt-1.5 leading-relaxed">
-								{svc.subtitle}
-							</p>
-						</div>
-					</a>
-				{/each}
-			{/if}
-		</div>
-	</section>
+			<ServicesMarquee
+				services={marqueeItems}
+				label={t('our_services')}
+				pauseLabel={isBn ? 'থামান' : 'Pause'}
+				playLabel={isBn ? 'চালু করুন' : 'Play'}
+			/>
+		</section>
+	{/if}
 
 	<!-- ========================================================= -->
 	<!-- 2b. GLOBAL SERVICES SECTION                               -->

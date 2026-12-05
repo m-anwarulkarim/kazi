@@ -56,6 +56,34 @@
     showLocationModal = $bindable(),
     slideCuisines,
   }: Props = $props();
+
+  function handleSearchPaste(e: ClipboardEvent) {
+    const dt = e.clipboardData;
+    if (!dt) return;
+    let imgFile: File | null = null;
+    if (dt.items && dt.items.length > 0) {
+      for (const item of Array.from(dt.items)) {
+        if (item.kind === "file" && item.type.startsWith("image/")) {
+          const f = item.getAsFile();
+          if (f) {
+            imgFile = f;
+            break;
+          }
+        }
+      }
+    }
+    if (!imgFile && dt.files && dt.files.length > 0) {
+      for (const f of Array.from(dt.files)) {
+        if (f.type.startsWith("image/")) {
+          imgFile = f;
+          break;
+        }
+      }
+    }
+    if (!imgFile) return;
+    e.preventDefault();
+    searchModal.openWithImageFile(imgFile);
+  }
 </script>
 
 <!-- ========================================================= -->
@@ -110,6 +138,7 @@
           <input
             type="text"
             bind:value={searchQuery}
+            onpaste={handleSearchPaste}
             onkeydown={(e) => {
               if (e.key === "Enter") {
                 e.preventDefault();

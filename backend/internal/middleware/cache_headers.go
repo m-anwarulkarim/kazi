@@ -16,7 +16,7 @@ import (
 // cached by default, so this costs no speed; it makes the rule explicit and safe.
 func PrivateResponseHeaders(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("Authorization") != "" {
+		if r.Header.Get("Authorization") != "" || r.Header.Get("Cookie") != "" {
 			next.ServeHTTP(&privateHeaderWriter{ResponseWriter: w}, r)
 			return
 		}

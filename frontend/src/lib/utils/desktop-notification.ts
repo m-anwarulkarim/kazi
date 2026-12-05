@@ -33,7 +33,7 @@ export async function registerServiceWorker(): Promise<ServiceWorkerRegistration
 	try {
 		const existing = await navigator.serviceWorker.getRegistration('/');
 		if (existing) return existing;
-		const reg = await navigator.serviceWorker.register('/sw.js', { scope: '/' });
+		const reg = await navigator.serviceWorker.register('/sw.js', { scope: '/', updateViaCache: 'none' });
 		return reg;
 	} catch (err) {
 		console.warn('[desktop-notif] Service worker registration error:', err);

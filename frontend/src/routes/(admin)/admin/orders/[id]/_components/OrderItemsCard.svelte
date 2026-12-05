@@ -82,10 +82,10 @@
 											{formatNumber(item.quantity)}×
 										</Table.Cell>
 										<Table.Cell class="text-xs text-right text-slate-600">
-											{formatPrice(item.unit_price)}
+											{formatPrice(item.unit_price, order.currency)}
 										</Table.Cell>
 										<Table.Cell class="text-xs text-right font-extrabold text-slate-900">
-											{formatPrice(item.subtotal)}
+											{formatPrice(item.subtotal, order.currency)}
 										</Table.Cell>
 									</Table.Row>
 								{/each}

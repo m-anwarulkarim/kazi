@@ -7,7 +7,8 @@
  *   that the backend uses for every merchant-facing string.
  */
 import { ApiError } from '$lib/api';
-import { i18n, formatNumber, t} from '$lib/i18n/index.svelte.js';
+import { i18n, formatNumber, formatPrice, t } from '$lib/i18n/index.svelte.js';
+import { country } from '$lib/stores/country.svelte';
 
 export const DHAKA_TZ = 'Asia/Dhaka';
 export const getActiveTimezone = () => i18n.timezone;
@@ -57,20 +58,16 @@ export function roundBdt(bdt: number): number {
 	return Math.round(toNum(bdt) * 100) / 100;
 }
 
-/** "৳120" for whole taka, "৳19.99" / "৳19.50" when paisa exist. Digits follow the active locale. */
-export function formatMoney(bdt: unknown): string {
-	const v = roundBdt(toNum(bdt));
-	const whole = Number.isInteger(v);
-	const s = v.toLocaleString('en-US', {
-		minimumFractionDigits: whole ? 0 : 2,
-		maximumFractionDigits: 2
-	});
-	return `৳${formatNumber(s)}`;
+/** Formats a major-unit amount in the active currency (or explicit sourceCurrency) via `formatPrice`. */
+export function formatMoney(amount: unknown, currency?: string): string {
+	const v = roundBdt(toNum(amount));
+	const cur = currency || i18n.currency || country.current.currency;
+	return formatPrice(v, cur);
 }
 
-/** Same as `formatMoney` for an amount stored in paisa (BIGINT). */
-export function formatPaisa(paisa: unknown): string {
-	return formatMoney(toNum(paisa) / 100);
+/** Same as `formatMoney` for an amount stored in minor units (paisa/pence/cents). */
+export function formatPaisa(paisa: unknown, currency?: string): string {
+	return formatMoney(toNum(paisa) / 100, currency);
 }
 
 // ---------------------------------------------------------------- time (Asia/Dhaka)

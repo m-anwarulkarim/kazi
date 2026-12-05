@@ -641,7 +641,7 @@ const common: Partial<Record<CommonKeys, string>> = {
 	location_permission_is_off_allow_it_in_your_browse: "লোকেশন অনুমতি বন্ধ। ব্রাউজার/ফোনের সেটিংস থেকে Location Allow করুন, অথবা এলাকার নাম লিখে খুঁজুন।",
 	login_to_order: "অর্ডার করতে লগইন করুন",
 	menu_items: "খাবার আইটেমস",
-	merchant_login_footer: "রেস্তোরাঁ মার্চেন্ট লগইন",
+	merchant_login_footer: "মার্চেন্ট লগইন",
 	microphone_permission_required: "মাইক্রোফোন অনুমতি প্রয়োজন:",
 	no_mic_sound_detected_check_microphone: "মাইকে কোনো শব্দ পাওয়া যাচ্ছে না — মাইক বা সাউন্ড ইনপুট চেক করুন",
 	no_orders_in_your_area_yet_so_there_is_nothing_tre: "আপনার এলাকায় এখনো কোনো অর্ডার হয়নি, তাই ট্রেন্ডিং তালিকা নেই। খাবার বা রেস্তোরাঁর নাম লিখে খুঁজুন।",

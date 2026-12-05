@@ -10,6 +10,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/middleware"
+	"github.com/kazi/delivery-platform/internal/models"
 	"github.com/kazi/delivery-platform/internal/modules/restaurant"
 	"github.com/kazi/delivery-platform/internal/shared/response"
 	"gorm.io/gorm"
@@ -23,31 +24,37 @@ var validBaseTypes = map[string]bool{
 var errSlugTaken = errors.New("a business type with this name already exists")
 
 type adminBusinessType struct {
-	ID            uuid.UUID `json:"id" gorm:"column:id"`
-	Slug          string    `json:"slug" gorm:"column:slug"`
-	LabelEn       string    `json:"label_en" gorm:"column:label_en"`
-	LabelBn       string    `json:"label_bn" gorm:"column:label_bn"`
-	DescriptionEn string    `json:"description_en" gorm:"column:description_en"`
-	DescriptionBn string    `json:"description_bn" gorm:"column:description_bn"`
-	Icon          string    `json:"icon" gorm:"column:icon"`
-	BaseType      string    `json:"base_type" gorm:"column:base_type"`
-	SortOrder     int       `json:"sort_order" gorm:"column:sort_order"`
-	IsActive      bool      `json:"is_active" gorm:"column:is_active"`
-	IsSystem      bool      `json:"is_system" gorm:"column:is_system"`
-	MerchantCount int64     `json:"merchant_count" gorm:"column:merchant_count"`
-	CreatedAt     time.Time `json:"created_at" gorm:"column:created_at"`
+	ID               uuid.UUID   `json:"id" gorm:"column:id"`
+	Slug             string      `json:"slug" gorm:"column:slug"`
+	LabelEn          string      `json:"label_en" gorm:"column:label_en"`
+	LabelBn          string      `json:"label_bn" gorm:"column:label_bn"`
+	DescriptionEn    string      `json:"description_en" gorm:"column:description_en"`
+	DescriptionBn    string      `json:"description_bn" gorm:"column:description_bn"`
+	Icon             string      `json:"icon" gorm:"column:icon"`
+	BaseType         string      `json:"base_type" gorm:"column:base_type"`
+	SortOrder        int         `json:"sort_order" gorm:"column:sort_order"`
+	IsActive         bool        `json:"is_active" gorm:"column:is_active"`
+	IsSystem         bool        `json:"is_system" gorm:"column:is_system"`
+	ParentID         *uuid.UUID  `json:"parent_id,omitempty" gorm:"column:parent_id"`
+	AllowedCountries models.JSON `json:"allowed_countries" gorm:"column:allowed_countries"`
+	AllowedCities    models.JSON `json:"allowed_cities" gorm:"column:allowed_cities"`
+	MerchantCount    int64       `json:"merchant_count" gorm:"column:merchant_count"`
+	CreatedAt        time.Time   `json:"created_at" gorm:"column:created_at"`
 }
 
 type businessTypeInput struct {
-	Slug          string `json:"slug"`
-	LabelEn       string `json:"label_en"`
-	LabelBn       string `json:"label_bn"`
-	DescriptionEn string `json:"description_en"`
-	DescriptionBn string `json:"description_bn"`
-	Icon          string `json:"icon"`
-	BaseType      string `json:"base_type"`
-	SortOrder     *int   `json:"sort_order"`
-	IsActive      *bool  `json:"is_active"`
+	Slug             string    `json:"slug"`
+	LabelEn          string    `json:"label_en"`
+	LabelBn          string    `json:"label_bn"`
+	DescriptionEn    string    `json:"description_en"`
+	DescriptionBn    string    `json:"description_bn"`
+	Icon             string    `json:"icon"`
+	BaseType         string    `json:"base_type"`
+	SortOrder        *int      `json:"sort_order"`
+	IsActive         *bool     `json:"is_active"`
+	ParentID         *string   `json:"parent_id"`
+	AllowedCountries *[]string `json:"allowed_countries"`
+	AllowedCities    *[]string `json:"allowed_cities"`
 }
 
 type adminBusinessTypeRequest struct {
@@ -80,7 +87,11 @@ func (h *AdminHandler) ListBusinessTypes(w http.ResponseWriter, r *http.Request)
 	var rows []adminBusinessType
 	err := h.db().WithContext(r.Context()).Raw(`
 		SELECT bt.id, bt.slug, bt.label_en, bt.label_bn, bt.description_en, bt.description_bn,
-		       bt.icon, bt.base_type, bt.sort_order, bt.is_active, bt.is_system, bt.created_at,
+		       bt.icon, bt.base_type, bt.sort_order, bt.is_active, bt.is_system,
+		       bt.parent_id,
+		       COALESCE(bt.allowed_countries, '[]'::jsonb) AS allowed_countries,
+		       COALESCE(bt.allowed_cities, '[]'::jsonb) AS allowed_cities,
+		       bt.created_at,
 		       (SELECT COUNT(*) FROM merchants m WHERE m.business_type = bt.slug AND m.deleted_at IS NULL) AS merchant_count
 		FROM business_types bt ORDER BY bt.sort_order, bt.label_en`).Scan(&rows).Error
 	if err != nil {
@@ -88,6 +99,33 @@ func (h *AdminHandler) ListBusinessTypes(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	response.Success(w, http.StatusOK, "Business types", rows)
+}
+
+func marshalStringSliceJSON(list *[]string, upper bool) string {
+	if list == nil {
+		return "[]"
+	}
+	cleaned := make([]string, 0, len(*list))
+	seen := make(map[string]bool, len(*list))
+	for _, s := range *list {
+		v := strings.TrimSpace(s)
+		if v == "" {
+			continue
+		}
+		if upper {
+			v = strings.ToUpper(v)
+		}
+		key := strings.ToLower(v)
+		if !seen[key] {
+			seen[key] = true
+			cleaned = append(cleaned, v)
+		}
+	}
+	b, err := json.Marshal(cleaned)
+	if err != nil {
+		return "[]"
+	}
+	return string(b)
 }
 
 // insertBusinessType creates the type and copies the menu/feature flags of its base preset
@@ -124,12 +162,23 @@ func insertBusinessType(tx *gorm.DB, in businessTypeInput) (uuid.UUID, string, e
 	if in.IsActive != nil {
 		active = *in.IsActive
 	}
+	var parentID *uuid.UUID
+	if in.ParentID != nil && strings.TrimSpace(*in.ParentID) != "" {
+		pid, err := uuid.Parse(strings.TrimSpace(*in.ParentID))
+		if err != nil {
+			return uuid.Nil, "", errors.New("invalid parent_id")
+		}
+		parentID = &pid
+	}
+	allowedCountriesJSON := marshalStringSliceJSON(in.AllowedCountries, true)
+	allowedCitiesJSON := marshalStringSliceJSON(in.AllowedCities, false)
+
 	var id uuid.UUID
 	err := tx.Raw(`
-		INSERT INTO business_types (slug, label_en, label_bn, description_en, description_bn, icon, base_type, sort_order, is_active)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+		INSERT INTO business_types (slug, label_en, label_bn, description_en, description_bn, icon, base_type, sort_order, is_active, parent_id, allowed_countries, allowed_cities)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?::jsonb) RETURNING id`,
 		slug, in.LabelEn, strings.TrimSpace(in.LabelBn), strings.TrimSpace(in.DescriptionEn), strings.TrimSpace(in.DescriptionBn),
-		icon, base, sortOrder, active).Scan(&id).Error
+		icon, base, sortOrder, active, parentID, allowedCountriesJSON, allowedCitiesJSON).Scan(&id).Error
 	if err != nil {
 		return uuid.Nil, "", err
 	}
@@ -192,6 +241,31 @@ func (h *AdminHandler) UpdateBusinessType(w http.ResponseWriter, r *http.Request
 		return
 	}
 	// The slug is the stable key (merchants + feature flags reference it), so it is never changed here.
+	updateParent := false
+	var parentID *uuid.UUID
+	if in.ParentID != nil {
+		updateParent = true
+		trimmed := strings.TrimSpace(*in.ParentID)
+		if trimmed != "" {
+			pid, pErr := uuid.Parse(trimmed)
+			if pErr != nil || pid == id {
+				response.Error(w, http.StatusBadRequest, "Invalid parent_id")
+				return
+			}
+			parentID = &pid
+		}
+	}
+	var allowedCountriesJSON *string
+	if in.AllowedCountries != nil {
+		s := marshalStringSliceJSON(in.AllowedCountries, true)
+		allowedCountriesJSON = &s
+	}
+	var allowedCitiesJSON *string
+	if in.AllowedCities != nil {
+		s := marshalStringSliceJSON(in.AllowedCities, false)
+		allowedCitiesJSON = &s
+	}
+
 	res := h.db().WithContext(r.Context()).Exec(`
 		UPDATE business_types SET
 			label_en = COALESCE(NULLIF(?, ''), label_en),
@@ -202,13 +276,17 @@ func (h *AdminHandler) UpdateBusinessType(w http.ResponseWriter, r *http.Request
 			base_type = COALESCE(NULLIF(?, ''), base_type),
 			sort_order = COALESCE(?, sort_order),
 			is_active = COALESCE(?, is_active),
+			parent_id = CASE WHEN ? THEN ? ELSE parent_id END,
+			allowed_countries = COALESCE(?::jsonb, allowed_countries),
+			allowed_cities = COALESCE(?::jsonb, allowed_cities),
 			updated_at = now()
 		WHERE id = ?`,
 		strings.TrimSpace(in.LabelEn),
 		strings.TrimSpace(in.LabelBn), strings.TrimSpace(in.LabelBn),
 		strings.TrimSpace(in.DescriptionEn), strings.TrimSpace(in.DescriptionEn),
 		strings.TrimSpace(in.DescriptionBn), strings.TrimSpace(in.DescriptionBn),
-		strings.TrimSpace(in.Icon), in.BaseType, in.SortOrder, in.IsActive, id)
+		strings.TrimSpace(in.Icon), in.BaseType, in.SortOrder, in.IsActive,
+		updateParent, parentID, allowedCountriesJSON, allowedCitiesJSON, id)
 	if res.Error != nil {
 		response.Error(w, http.StatusInternalServerError, "Failed to update business type")
 		return

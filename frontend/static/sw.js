@@ -7,19 +7,15 @@
 //  - API calls and anything carrying credentials are NEVER cached here (they are per-user and live).
 // Cache names carry the build version, so every deploy retires the previous caches by itself.
 
-const SW_LOGIC = 'v8'; // bump only when this file's behaviour changes
+const SW_LOGIC = 'v9'; // bump only when this file's behaviour changes
 const OFFLINE_URL = '/offline.html';
 const PRECACHE = [OFFLINE_URL, '/favicon.svg', '/manifest.json'];
 
-let versionPromise = null;
 function buildVersion() {
-	if (!versionPromise) {
-		versionPromise = fetch('/_app/version.json', { cache: 'no-store' })
-			.then((r) => r.json())
-			.then((j) => String(j.version || 'dev'))
-			.catch(() => 'dev');
-	}
-	return versionPromise;
+	return fetch(`/_app/version.json?t=${Date.now()}`, { cache: 'no-store' })
+		.then((r) => r.json())
+		.then((j) => String(j.version || 'dev'))
+		.catch(() => 'dev');
 }
 const cacheNameFor = async () => `kazi-${SW_LOGIC}-${await buildVersion()}`;
 
@@ -107,7 +103,20 @@ self.addEventListener('fetch', (event) => {
 
 self.addEventListener('message', (event) => {
 	if (event.data && event.data.type === 'CLEAR_CACHES') {
-		event.waitUntil(caches.keys().then((keys) => Promise.all(keys.map((k) => caches.delete(k)))));
+		event.waitUntil(
+			caches
+				.keys()
+				.then((keys) => Promise.all(keys.map((k) => caches.delete(k))))
+				.then(() => self.clients.claim())
+				.then(() => {
+					if (event.ports && event.ports[0]) {
+						event.ports[0].postMessage({ cleared: true });
+					} else if (event.source && 'postMessage' in event.source) {
+						event.source.postMessage({ type: 'CACHES_CLEARED' });
+					}
+				})
+				.catch(() => {})
+		);
 		return;
 	}
 	if (event.data && event.data.type === 'SKIP_WAITING') {

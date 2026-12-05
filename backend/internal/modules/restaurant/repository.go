@@ -143,11 +143,9 @@ func (r *restaurantRepository) FindAll(ctx context.Context, zoneID *uuid.UUID, b
 		query = query.Where("zone_id = ?", *zoneID)
 	}
 	if businessType != nil {
-		bt := strings.ToLower(strings.TrimSpace(*businessType))
-		if bt == "grocery_mart" || bt == "grocery" || bt == "mart" || bt == "dark_store" {
-			query = query.Where("business_type IN ('grocery', 'dark_store', 'pharmacy', 'retail')")
-		} else {
-			query = query.Where("business_type = ?", *businessType)
+		slugs := resolveBusinessTypeSlugs(ctx, r.db, *businessType)
+		if len(slugs) > 0 {
+			query = query.Where("business_type IN ?", slugs)
 		}
 	}
 
@@ -181,14 +179,10 @@ func (r *restaurantRepository) FindNear(ctx context.Context, lat, lng float64, r
 	args := []interface{}{lng, lat, lng, lat, radiusKm}
 
 	if businessType != nil {
-		bt := strings.ToLower(strings.TrimSpace(*businessType))
-		if bt == "grocery_mart" || bt == "grocery" || bt == "mart" || bt == "dark_store" {
-			query += " AND business_type IN ('grocery', 'dark_store')"
-		} else if bt == "food" || bt == "restaurant" {
-			query += " AND business_type IN ('restaurant', 'cloud_kitchen')"
-		} else {
-			query += " AND business_type = ?"
-			args = append(args, *businessType)
+		slugs := resolveBusinessTypeSlugs(ctx, r.db, *businessType)
+		if len(slugs) > 0 {
+			query += " AND business_type IN ?"
+			args = append(args, slugs)
 		}
 	}
 

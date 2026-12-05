@@ -316,6 +316,25 @@ type RateRideRequest struct {
 
 type GeocodeLocation struct {
 	DisplayName string  `json:"display_name"`
+	HouseNumber string  `json:"house_number,omitempty"`
+	Road        string  `json:"road,omitempty"`
+	Suburb      string  `json:"suburb,omitempty"`
+	City        string  `json:"city,omitempty"`
+	Postcode    string  `json:"postcode,omitempty"`
+	CountryCode string  `json:"country_code,omitempty"`
+	Lat         float64 `json:"lat"`
+	Lng         float64 `json:"lng"`
+}
+
+type ReverseGeocodeResult struct {
+	Address     string  `json:"address"`
+	HouseNumber string  `json:"house_number,omitempty"`
+	Road        string  `json:"road,omitempty"`
+	Suburb      string  `json:"suburb,omitempty"`
+	City        string  `json:"city,omitempty"`
+	Postcode    string  `json:"postcode,omitempty"`
+	CountryCode string  `json:"country_code,omitempty"`
+	CountryName string  `json:"country_name,omitempty"`
 	Lat         float64 `json:"lat"`
 	Lng         float64 `json:"lng"`
 }

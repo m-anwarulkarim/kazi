@@ -17,11 +17,13 @@ export interface CartItem {
 	restaurantId?: string;
 	restaurantName?: string;
 	image?: string;
+	currency?: string;
 }
 
 export interface StoreBasket {
 	restaurantId: string;
 	restaurantName: string;
+	currency?: string;
 	items: CartItem[];
 }
 
@@ -117,6 +119,11 @@ class CartStore {
 		return Object.values(this.baskets);
 	}
 
+	get currency(): string | undefined {
+		const first = this.basketsList[0];
+		return first?.currency || this.items[0]?.currency;
+	}
+
 	get isMultiMerchant(): boolean {
 		return Object.keys(this.baskets).length > 1;
 	}
@@ -148,7 +155,7 @@ class CartStore {
 	addItem(
 		restId: string,
 		restName: string,
-		item: { id: string; name: string; price: number; image?: string },
+		item: { id: string; name: string; price: number; image?: string; currency?: string },
 		quantity: number = 1,
 		addons: CartAddon[] = []
 	): boolean {
@@ -156,8 +163,11 @@ class CartStore {
 			this.baskets[restId] = {
 				restaurantId: restId,
 				restaurantName: restName,
+				...(item.currency ? { currency: item.currency } : {}),
 				items: []
 			};
+		} else if (item.currency && !this.baskets[restId].currency) {
+			this.baskets[restId].currency = item.currency;
 		}
 
 		const addonKey = addons
@@ -180,7 +190,8 @@ class CartStore {
 				addons,
 				restaurantId: restId,
 				restaurantName: restName,
-				...(item.image ? { image: item.image } : {})
+				...(item.image ? { image: item.image } : {}),
+				...(item.currency ? { currency: item.currency } : {})
 			});
 		}
 

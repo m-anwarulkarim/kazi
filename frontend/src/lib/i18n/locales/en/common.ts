@@ -639,7 +639,7 @@ const common = {
 	location_permission_is_off_allow_it_in_your_browse: "Location permission is off. Allow it in your browser/phone settings, or search your area by name.",
 	login_to_order: "Login to place orders",
 	menu_items: "Menu Items",
-	merchant_login_footer: "Restaurant Merchant Login",
+	merchant_login_footer: "Merchant Login",
 	microphone_permission_required: "Microphone permission required:",
 	no_mic_sound_detected_check_microphone: "No mic sound detected — check your microphone input",
 	no_orders_in_your_area_yet_so_there_is_nothing_tre: "No orders in your area yet, so there is nothing trending. Type a dish or restaurant name to search.",

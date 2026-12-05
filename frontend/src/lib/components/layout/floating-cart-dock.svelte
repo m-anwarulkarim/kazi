@@ -55,7 +55,7 @@
 						{/if}
 					</div>
 					<div class="text-xs sm:text-sm font-black text-[#00EB79] tracking-tight leading-tight">
-						{formatPrice(cart.itemsTotal)}
+						{formatPrice(cart.itemsTotal, cart.currency)}
 					</div>
 				</div>
 			</div>

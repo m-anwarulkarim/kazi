@@ -21,8 +21,6 @@
 	} from '$lib/auth/login-feedback';
 	import {
 		Store,
-		UtensilsCrossed,
-		CookingPot,
 		Lock,
 		Eye,
 		EyeOff,
@@ -122,7 +120,7 @@
 	<header class="relative z-10 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 flex items-center justify-between">
 		<a href="/" class="flex items-center gap-3 group">
 			<div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-amber-500 via-orange-600 to-rose-600 flex items-center justify-center text-white shadow-lg shadow-orange-500/25 group-hover:scale-105 transition-transform">
-				<UtensilsCrossed class="w-5 h-5" />
+				<Store class="w-5 h-5" />
 			</div>
 			<div>
 				<div class="font-black text-base text-white tracking-tight flex items-center gap-1.5">
@@ -163,8 +161,8 @@
 				<div class="space-y-3">
 					<h2 class="text-3xl sm:text-4xl font-black tracking-tight text-white leading-[1.15]">
 						{isBn
-							? 'লাইভ অর্ডার, কিচেন ও পে-আউট সামলান এক জায়গায়'
-							: 'Run live orders, kitchen & payouts from one hub'}
+							? 'লাইভ অর্ডার, স্টোর ও পে-আউট সামলান এক জায়গায়'
+							: 'Run live orders, store & payouts from one hub'}
 					</h2>
 					<p class="text-sm sm:text-base text-slate-300/90 leading-relaxed max-w-xl">
 						{isBn
@@ -300,7 +298,7 @@
 								<Loader2 class="w-4 h-4 animate-spin" />
 								<span>{t('verifying')}</span>
 							{:else}
-								<CookingPot class="w-4 h-4" />
+								<Store class="w-4 h-4" />
 								<span>{t('enter_merchant_dashboard')}</span>
 							{/if}
 						</Button>

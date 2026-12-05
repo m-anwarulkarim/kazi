@@ -12,6 +12,7 @@ import (
 	"math/big"
 	"net/http"
 	"net/url"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -164,18 +165,264 @@ func normalizeGeocodeQuery(q string) string {
 	return strings.Join(fields, " ")
 }
 
-func (s *logisticsService) GeocodeSearch(ctx context.Context, query string, biasLat, biasLng *float64) ([]GeocodeLocation, error) {
+type nominatimAddress struct {
+	HouseNumber   string `json:"house_number"`
+	Road          string `json:"road"`
+	Pedestrian    string `json:"pedestrian"`
+	Residential   string `json:"residential"`
+	Suburb        string `json:"suburb"`
+	Neighbourhood string `json:"neighbourhood"`
+	Quarter       string `json:"quarter"`
+	CityDistrict  string `json:"city_district"`
+	City          string `json:"city"`
+	Town          string `json:"town"`
+	Village       string `json:"village"`
+	Municipality  string `json:"municipality"`
+	StateDistrict string `json:"state_district"`
+	County        string `json:"county"`
+	State         string `json:"state"`
+	Postcode      string `json:"postcode"`
+	CountryCode   string `json:"country_code"`
+	Country       string `json:"country"`
+}
+
+var (
+	reLeadingHouseNum   = regexp.MustCompile(`^(\d+[A-Za-z]?(?:-\d+[A-Za-z]?)?)\s+(.+)$`)
+	reLeadingHouseLabel = regexp.MustCompile(`(?i)^((?:house|flat|apt|apartment|unit|plot|holding)\s*#?\s*\d+[A-Za-z]?(?:\s*,\s*(?:road|rd)\s*#?\s*\d+[A-Za-z]?)?)[,\s]+(.+)$`)
+	reBare4DigitZip     = regexp.MustCompile(`^\d{4}$`)
+)
+
+func resolveAcceptLanguage(lang string) string {
+	l := strings.TrimSpace(lang)
+	if l == "" {
+		return "en,bn;q=0.8"
+	}
+	lower := strings.ToLower(l)
+	if strings.HasPrefix(lower, "bn") {
+		return "bn,en;q=0.8"
+	}
+	if strings.Contains(l, ",") || strings.Contains(l, ";") {
+		return l
+	}
+	return fmt.Sprintf("%s,en;q=0.8", l)
+}
+
+func firstNonEmptyStr(vals ...string) string {
+	for _, v := range vals {
+		if t := strings.TrimSpace(v); t != "" {
+			return t
+		}
+	}
+	return ""
+}
+
+func isBareCountryStr(s string) bool {
+	switch strings.ToLower(strings.TrimSpace(s)) {
+	case "bangladesh", "বাংলাদেশ", "united kingdom", "uk", "great britain", "united states", "united states of america", "usa":
+		return true
+	default:
+		return false
+	}
+}
+
+func formatNominatimAddress(name string, addr nominatimAddress, displayName string) (formatted, houseNumber, road, suburb, city, postcode string) {
+	houseNumber = strings.TrimSpace(addr.HouseNumber)
+	road = firstNonEmptyStr(addr.Road, addr.Pedestrian, addr.Residential)
+	suburb = firstNonEmptyStr(addr.Neighbourhood, addr.Quarter, addr.Suburb, addr.CityDistrict)
+	city = firstNonEmptyStr(addr.City, addr.Town, addr.Village, addr.Municipality, addr.County, addr.StateDistrict)
+	postcode = strings.TrimSpace(addr.Postcode)
+
+	streetLine := road
+	if houseNumber != "" && road != "" {
+		streetLine = houseNumber + " " + road
+	} else if houseNumber != "" {
+		streetLine = houseNumber
+	}
+
+	rawParts := make([]string, 0, 6)
+	cleanName := strings.TrimSpace(name)
+	if cleanName != "" && !strings.EqualFold(cleanName, road) && !strings.EqualFold(cleanName, houseNumber) && !strings.EqualFold(cleanName, streetLine) {
+		rawParts = append(rawParts, cleanName)
+	}
+	if streetLine != "" {
+		rawParts = append(rawParts, streetLine)
+	}
+	if suburb != "" {
+		rawParts = append(rawParts, suburb)
+	}
+	if city != "" {
+		rawParts = append(rawParts, city)
+	}
+	if postcode != "" && !reBare4DigitZip.MatchString(postcode) {
+		rawParts = append(rawParts, postcode)
+	}
+
+	dedup := make([]string, 0, len(rawParts))
+	seen := make([]string, 0, len(rawParts))
+	for _, p := range rawParts {
+		p = strings.TrimSpace(p)
+		if p == "" || isBareCountryStr(p) {
+			continue
+		}
+		lp := strings.ToLower(p)
+		dup := false
+		for _, s := range seen {
+			if s == lp || strings.Contains(s, lp) || strings.Contains(lp, s) {
+				dup = true
+				break
+			}
+		}
+		if !dup {
+			seen = append(seen, lp)
+			dedup = append(dedup, p)
+		}
+	}
+
+	if len(dedup) == 0 && displayName != "" {
+		for _, part := range strings.Split(displayName, ",") {
+			p := strings.TrimSpace(part)
+			if p == "" || isBareCountryStr(p) {
+				continue
+			}
+			dedup = append(dedup, p)
+			if len(dedup) >= 4 {
+				break
+			}
+		}
+	}
+	if len(dedup) > 4 {
+		dedup = dedup[:4]
+	}
+	formatted = strings.Join(dedup, ", ")
+	if formatted == "" {
+		formatted = strings.TrimSpace(displayName)
+	}
+	return formatted, houseNumber, road, suburb, city, postcode
+}
+
+// extractLeadingPropertyNumber splits a user-typed house/property prefix such as
+// "18 Hartness Close" -> ("18", "Hartness Close", false) or
+// "House 12, Road 5, Dhanmondi" -> ("House 12, Road 5", "Dhanmondi", true).
+func extractLeadingPropertyNumber(q string) (prefix, rest string, useComma bool) {
+	trimmed := strings.TrimSpace(q)
+	if m := reLeadingHouseLabel.FindStringSubmatch(trimmed); len(m) == 3 {
+		return strings.TrimSpace(m[1]), strings.TrimSpace(m[2]), true
+	}
+	if m := reLeadingHouseNum.FindStringSubmatch(trimmed); len(m) == 3 {
+		return strings.TrimSpace(m[1]), strings.TrimSpace(m[2]), false
+	}
+	return "", "", false
+}
+
+func applyLeadingPropertyNumber(results []GeocodeLocation, prefix string, useComma bool) []GeocodeLocation {
+	if prefix == "" || len(results) == 0 {
+		return results
+	}
+	lowerPrefix := strings.ToLower(prefix)
+	out := make([]GeocodeLocation, len(results))
+	for i, r := range results {
+		item := r
+		lowerDisp := strings.ToLower(item.DisplayName)
+		alreadyHas := strings.EqualFold(strings.TrimSpace(item.HouseNumber), prefix) ||
+			strings.HasPrefix(lowerDisp, lowerPrefix+" ") ||
+			strings.HasPrefix(lowerDisp, lowerPrefix+",")
+		if !alreadyHas {
+			item.HouseNumber = prefix
+			if useComma {
+				item.DisplayName = prefix + ", " + item.DisplayName
+			} else {
+				item.DisplayName = prefix + " " + item.DisplayName
+			}
+		}
+		out[i] = item
+	}
+	return out
+}
+
+func (s *logisticsService) ReverseGeocode(ctx context.Context, lat, lng float64, lang string) (*ReverseGeocodeResult, error) {
+	acceptLang := resolveAcceptLanguage(lang)
+	cacheKey := fmt.Sprintf("geocode:reverse:%.5f:%.5f:%s", lat, lng, url.QueryEscape(acceptLang))
+	if s.rdb != nil {
+		if cached, err := s.rdb.Get(ctx, cacheKey).Result(); err == nil && cached != "" {
+			var res ReverseGeocodeResult
+			if err := json.Unmarshal([]byte(cached), &res); err == nil && res.Address != "" {
+				return &res, nil
+			}
+		}
+	}
+
+	reverseURL := fmt.Sprintf("https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=%.6f&lon=%.6f&zoom=18&addressdetails=1", lat, lng)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, reverseURL, nil)
+	if err != nil {
+		return &ReverseGeocodeResult{Address: fmt.Sprintf("%.5f, %.5f", lat, lng), Lat: lat, Lng: lng}, nil
+	}
+	req.Header.Set("User-Agent", "KAZI-SuperApp/1.0 (dev@kazi.local; contact@kazi.app)")
+	req.Header.Set("Accept-Language", acceptLang)
+
+	client := &http.Client{Timeout: 5 * time.Second}
+	resp, err := client.Do(req)
+	if err != nil || resp.StatusCode != http.StatusOK {
+		if resp != nil && resp.Body != nil {
+			resp.Body.Close()
+		}
+		return &ReverseGeocodeResult{Address: fmt.Sprintf("%.5f, %.5f", lat, lng), Lat: lat, Lng: lng}, nil
+	}
+	defer resp.Body.Close()
+
+	bodyBytes, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return &ReverseGeocodeResult{Address: fmt.Sprintf("%.5f, %.5f", lat, lng), Lat: lat, Lng: lng}, nil
+	}
+
+	var raw struct {
+		DisplayName string           `json:"display_name"`
+		Name        string           `json:"name"`
+		Error       string           `json:"error"`
+		Address     nominatimAddress `json:"address"`
+	}
+	if err := json.Unmarshal(bodyBytes, &raw); err != nil || raw.Error != "" {
+		return &ReverseGeocodeResult{Address: fmt.Sprintf("%.5f, %.5f", lat, lng), Lat: lat, Lng: lng}, nil
+	}
+
+	formatted, houseNumber, road, suburb, city, postcode := formatNominatimAddress(raw.Name, raw.Address, raw.DisplayName)
+	if formatted == "" {
+		formatted = fmt.Sprintf("%.5f, %.5f", lat, lng)
+	}
+	result := &ReverseGeocodeResult{
+		Address:     formatted,
+		HouseNumber: houseNumber,
+		Road:        road,
+		Suburb:      suburb,
+		City:        city,
+		Postcode:    postcode,
+		CountryCode: strings.ToUpper(strings.TrimSpace(raw.Address.CountryCode)),
+		CountryName: strings.TrimSpace(raw.Address.Country),
+		Lat:         lat,
+		Lng:         lng,
+	}
+
+	if s.rdb != nil && result.Address != "" {
+		if bytes, err := json.Marshal(result); err == nil {
+			_ = s.rdb.Set(ctx, cacheKey, string(bytes), 7*24*time.Hour).Err()
+		}
+	}
+	return result, nil
+}
+
+func (s *logisticsService) GeocodeSearch(ctx context.Context, query string, biasLat, biasLng *float64, lang string) ([]GeocodeLocation, error) {
 	trimmed := strings.TrimSpace(query)
 	if len(trimmed) < 2 {
 		return []GeocodeLocation{}, nil
 	}
 
+	acceptLang := resolveAcceptLanguage(lang)
 	normalized := normalizeGeocodeQuery(trimmed)
+	propPrefix, propRest, propUseComma := extractLeadingPropertyNumber(trimmed)
 
 	// Caller location biases results (country-agnostic "near me" ranking) instead of being
 	// baked into the cache key — the same place name should resolve the same way for everyone
 	// searching from roughly the same area, so round to ~1 degree for a shared cache bucket.
-	cacheKey := fmt.Sprintf("geocode:search:%s", url.QueryEscape(strings.ToLower(normalized)))
+	cacheKey := fmt.Sprintf("geocode:search:v2:%s:%s", url.QueryEscape(strings.ToLower(normalized)), url.QueryEscape(acceptLang))
 	if biasLat != nil && biasLng != nil {
 		cacheKey = fmt.Sprintf("%s:%.0f:%.0f", cacheKey, *biasLat, *biasLng)
 	}
@@ -189,7 +436,7 @@ func (s *logisticsService) GeocodeSearch(ctx context.Context, query string, bias
 	}
 
 	fetchNominatim := func(q string) []GeocodeLocation {
-		searchURL := fmt.Sprintf("https://nominatim.openstreetmap.org/search?format=json&q=%s&limit=6&addressdetails=1",
+		searchURL := fmt.Sprintf("https://nominatim.openstreetmap.org/search?format=jsonv2&q=%s&limit=6&addressdetails=1",
 			url.QueryEscape(q))
 		// Soft proximity bias (not a country filter): bounded=0 means Nominatim prefers results
 		// near the caller's location but still returns real matches anywhere else on Earth.
@@ -203,7 +450,7 @@ func (s *logisticsService) GeocodeSearch(ctx context.Context, query string, bias
 			return nil
 		}
 		req.Header.Set("User-Agent", "KAZI-SuperApp/1.0 (dev@kazi.local; contact@kazi.app)")
-		req.Header.Set("Accept-Language", "bn,en;q=0.8")
+		req.Header.Set("Accept-Language", acceptLang)
 
 		client := &http.Client{Timeout: 4 * time.Second}
 		resp, err := client.Do(req)
@@ -221,9 +468,11 @@ func (s *logisticsService) GeocodeSearch(ctx context.Context, query string, bias
 		}
 
 		var rawList []struct {
-			DisplayName string `json:"display_name"`
-			Lat         string `json:"lat"`
-			Lon         string `json:"lon"`
+			DisplayName string           `json:"display_name"`
+			Name        string           `json:"name"`
+			Lat         string           `json:"lat"`
+			Lon         string           `json:"lon"`
+			Address     nominatimAddress `json:"address"`
 		}
 		if err := json.Unmarshal(bodyBytes, &rawList); err != nil {
 			return nil
@@ -235,13 +484,15 @@ func (s *logisticsService) GeocodeSearch(ctx context.Context, query string, bias
 			fmt.Sscanf(item.Lat, "%f", &lat)
 			fmt.Sscanf(item.Lon, "%f", &lng)
 			if lat >= -90.0 && lat <= 90.0 && lng >= -180.0 && lng <= 180.0 {
-				parts := strings.Split(item.DisplayName, ",")
-				shortName := item.DisplayName
-				if len(parts) > 3 {
-					shortName = strings.TrimSpace(strings.Join(parts[:3], ", "))
-				}
+				formatted, houseNumber, road, suburb, city, postcode := formatNominatimAddress(item.Name, item.Address, item.DisplayName)
 				results = append(results, GeocodeLocation{
-					DisplayName: shortName,
+					DisplayName: formatted,
+					HouseNumber: houseNumber,
+					Road:        road,
+					Suburb:      suburb,
+					City:        city,
+					Postcode:    postcode,
+					CountryCode: strings.ToUpper(strings.TrimSpace(item.Address.CountryCode)),
 					Lat:         lat,
 					Lng:         lng,
 				})
@@ -253,6 +504,18 @@ func (s *logisticsService) GeocodeSearch(ctx context.Context, query string, bias
 	results := fetchNominatim(normalized)
 	if len(results) == 0 && normalized != trimmed {
 		results = fetchNominatim(trimmed)
+	}
+	// If the user typed a leading house/property number (e.g. "18 Hartness Close" or
+	// "House 12, Road 5, Dhanmondi") and Nominatim returned 0 results for the numbered query,
+	// retry without the leading number and prepend the typed property number onto matching streets.
+	if len(results) == 0 && propPrefix != "" && len(propRest) >= 2 {
+		results = fetchNominatim(normalizeGeocodeQuery(propRest))
+		if len(results) == 0 {
+			results = fetchNominatim(propRest)
+		}
+	}
+	if propPrefix != "" && len(results) > 0 {
+		results = applyLeadingPropertyNumber(results, propPrefix, propUseComma)
 	}
 
 	// Nominatim's own relevance ranking doesn't always put the nearest match first even with

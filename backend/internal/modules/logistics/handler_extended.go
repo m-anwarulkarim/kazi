@@ -22,6 +22,7 @@ func (h *LogisticsHandler) RegisterExtendedRoutes(r chi.Router, authMiddleware, 
 	// Public endpoints for both logged-in and guest users
 	r.Post("/rides/estimate", h.GetRideEstimate)
 	r.Get("/geocode", h.GeocodeSearch)
+	r.Get("/reverse-geocode", h.ReverseGeocode)
 	r.Get("/cities", h.ListActiveCities)
 
 	// Ride request (supports both authenticated and seamless guest booking)
@@ -1427,12 +1428,35 @@ func (h *LogisticsHandler) GeocodeSearch(w http.ResponseWriter, r *http.Request)
 	if v, err := strconv.ParseFloat(r.URL.Query().Get("lng"), 64); err == nil && v != 0 {
 		lng = &v
 	}
-	results, err := h.service.GeocodeSearch(r.Context(), q, lat, lng)
+	lang := strings.TrimSpace(r.URL.Query().Get("lang"))
+	if lang == "" {
+		lang = strings.TrimSpace(r.Header.Get("Accept-Language"))
+	}
+	results, err := h.service.GeocodeSearch(r.Context(), q, lat, lng, lang)
 	if err != nil {
 		response.Error(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 	response.Success(w, http.StatusOK, "Locations", results)
+}
+
+func (h *LogisticsHandler) ReverseGeocode(w http.ResponseWriter, r *http.Request) {
+	lat, err1 := strconv.ParseFloat(strings.TrimSpace(r.URL.Query().Get("lat")), 64)
+	lng, err2 := strconv.ParseFloat(strings.TrimSpace(r.URL.Query().Get("lng")), 64)
+	if err1 != nil || err2 != nil || lat < -90 || lat > 90 || lng < -180 || lng > 180 {
+		response.Error(w, http.StatusBadRequest, "Valid lat and lng query parameters are required")
+		return
+	}
+	lang := strings.TrimSpace(r.URL.Query().Get("lang"))
+	if lang == "" {
+		lang = strings.TrimSpace(r.Header.Get("Accept-Language"))
+	}
+	res, err := h.service.ReverseGeocode(r.Context(), lat, lng, lang)
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Address resolved", res)
 }
 
 // ── Delivery Time Extensions & Customer Arrival Proximity Alert ──────

@@ -133,7 +133,7 @@
 			variant="outline"
 			class="{size === 'lg' || size === 'xl' ? 'w-full' : ''} {h} rounded-xl border-[#5B4DFF]/30 text-[#5B4DFF] hover:bg-[#5B4DFF]/5 font-bold gap-1.5 cursor-pointer"
 			disabled={busy || f.dispatchDisabled}
-			aria-label={tr(`Call a rider for order ${n}`, `অর্ডার ${n} এর জন্য রাইডার ডাকুন`)}
+			aria-label={tr(`Book delivery partner for order ${n}`, `অর্ডার ${n} এর জন্য কুরিয়ার / ডেলিভারি বয় ডাকুন`)}
 			onclick={() => actions.dispatchRider(order)}
 		>
 			<Bike class={iconSize} />

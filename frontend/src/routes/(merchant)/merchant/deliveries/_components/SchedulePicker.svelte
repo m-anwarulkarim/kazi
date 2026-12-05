@@ -48,8 +48,8 @@
 			<Input id="br-schedule" type="datetime-local" bind:value {min} {max} aria-invalid={error ? 'true' : undefined} class="h-11" />
 			<p class="text-[11px] text-muted-foreground">
 				{tr(
-					`A rider is assigned shortly before this time. Between ${minLeadMinutes} minutes and ${maxDaysAhead} days from now.`,
-					`এই সময়ের একটু আগে রাইডার নির্ধারিত হবে। এখন থেকে ${minLeadMinutes} মিনিট থেকে ${maxDaysAhead} দিনের মধ্যে।`
+					`A delivery partner is assigned shortly before this time. Between ${minLeadMinutes} minutes and ${maxDaysAhead} days from now.`,
+					`এই সময়ের একটু আগে কুরিয়ার / ডেলিভারি বয় নির্ধারিত হবে। এখন থেকে ${minLeadMinutes} মিনিট থেকে ${maxDaysAhead} দিনের মধ্যে।`
 				)}
 			</p>
 			{#if error}<p class="text-[11px] font-semibold text-destructive" role="alert">{error}</p>{/if}

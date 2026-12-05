@@ -450,7 +450,7 @@
           }),
         api.get<ApiCuisineTag[]>("/restaurants/cuisines").catch(() => null),
         api.get<ApiCampaign[]>("/orders/campaigns").catch(() => null),
-        api.get<SponsoredAd[]>(`/restaurants/ads/active?limit=15&country=${country.code || 'BD'}&lat=${lat}&lng=${lng}`).catch(() => null),
+        api.get<SponsoredAd[]>(`/restaurants/ads/active?limit=15&country=${encodeURIComponent(country.code || 'BD')}&city=${encodeURIComponent(userLocation.areaName || '')}&lat=${lat}&lng=${lng}`).catch(() => null),
         isMartMode
           ? api.get<ApiCuisineTag[]>("/restaurants/cuisines?vertical=grocery_mart").catch(() => null)
           : Promise.resolve(null),
@@ -692,6 +692,10 @@
       "supermart",
       "pharmacy",
       "convenience",
+      "retail",
+      "super_store",
+      "pound_store",
+      "corner_shop",
     ];
     if (isMartMode) {
       // Turbo Mart: show only grocery/mart type merchants.

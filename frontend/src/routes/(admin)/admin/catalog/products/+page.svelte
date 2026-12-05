@@ -6,6 +6,7 @@
     i18n,
     formatNumber,
     formatPrice,
+    formatMinorPrice,
     field,
   } from "$lib/i18n/index.svelte.js";
   import { Card, CardContent } from "$lib/components/ui/card/index.js";
@@ -493,15 +494,15 @@
                   </Badge>
                 </Table.Cell>
 
-                <!-- 4. Selling Price (Paisa converted to Taka: price / 100) -->
+                <!-- 4. Selling Price (minor units -> major units, preserving decimals) -->
                 <Table.Cell class="text-xs">
                   <div class="font-black text-slate-900 text-sm">
-                    {formatPrice(Math.round(prod.price / 100))}
+                    {formatMinorPrice(prod.price, prod.currency)}
                   </div>
                   {#if prod.compare_at_price && prod.compare_at_price > prod.price}
                     <div class="flex items-center gap-1 text-[10px]">
                       <span class="text-slate-400 line-through">
-                        {formatPrice(Math.round(prod.compare_at_price / 100))}
+                        {formatMinorPrice(prod.compare_at_price, prod.currency)}
                       </span>
                       <span class="text-[#E21A70] font-black">
                         -{formatNumber(
@@ -517,7 +518,7 @@
                 <!-- 5. Cost Price -->
                 <Table.Cell class="text-xs text-slate-600 font-medium">
                   {#if prod.cost_price && prod.cost_price > 0}
-                    {formatPrice(Math.round(prod.cost_price / 100))}
+                    {formatMinorPrice(prod.cost_price, prod.currency)}
                   {:else}
                     <span class="text-slate-300">—</span>
                   {/if}

@@ -198,22 +198,43 @@ class I18nEngine {
 		BDT: '৳', GBP: '£', USD: '$', EUR: '€', INR: '₹', SGD: 'S$', AED: 'د.إ', SAR: '﷼'
 	};
 
-	// Formats price with currency symbol and live FX conversion when currency != BDT
-	formatPrice(amount: number | string, currency?: string): string {
-		const cur = (currency ?? this.currentCurrency).toUpperCase();
-		const symbol = this.fxRates[cur]?.symbol ?? I18nEngine.CURRENCY_SYMBOLS[cur] ?? cur;
+	// Formats price with currency symbol and live FX conversion when sourceCurrency != active currency
+	formatPrice(amount: number | string, sourceCurrency?: string): string {
+		const targetCur = this.currentCurrency.toUpperCase();
+		const sourceCur = (sourceCurrency || 'BDT').toUpperCase();
+		const symbol = this.fxRates[targetCur]?.symbol ?? I18nEngine.CURRENCY_SYMBOLS[targetCur] ?? targetCur;
 		let numeric = typeof amount === 'number' ? amount : parseFloat(String(amount).replace(/[^0-9.-]/g, ''));
 		if (!Number.isFinite(numeric)) {
 			return `${symbol}${this.formatNumber(amount)}`;
 		}
-		// When caller doesn't override currency and active currency is non-BDT, convert from base BDT
-		if (!currency && cur !== 'BDT') {
-			numeric = this.convertFromBDT(numeric, cur);
-			const fixed = numeric.toFixed(2);
-			return `${symbol}${this.formatNumber(fixed)}`;
+		if (sourceCur !== targetCur) {
+			const sourceRate = sourceCur === 'BDT' ? 1.0 : this.fxRates[sourceCur]?.rate_from_bdt;
+			const targetRate = targetCur === 'BDT' ? 1.0 : this.fxRates[targetCur]?.rate_from_bdt;
+			if (sourceRate && sourceRate > 0 && targetRate && targetRate > 0) {
+				const amountInBdt = numeric / sourceRate;
+				numeric = amountInBdt * targetRate;
+			}
 		}
-		const formatted = this.formatNumber(numeric);
-		return `${symbol}${formatted}`;
+		const rounded = Math.round(numeric * 100) / 100;
+		const formattedNum =
+			targetCur !== 'BDT'
+				? rounded.toFixed(2)
+				: Number.isInteger(rounded)
+					? String(rounded)
+					: rounded.toFixed(2);
+		return `${symbol}${this.formatNumber(formattedNum)}`;
+	}
+
+	// Formats minor units (paisa/pence/cents) without rounding away decimals
+	formatMinorPrice(minorUnits: number | string, sourceCurrency?: string): string {
+		const numeric =
+			typeof minorUnits === 'number'
+				? minorUnits
+				: parseFloat(String(minorUnits).replace(/[^0-9.-]/g, ''));
+		if (!Number.isFinite(numeric)) {
+			return this.formatPrice(minorUnits, sourceCurrency);
+		}
+		return this.formatPrice(numeric / 100, sourceCurrency);
 	}
 
 	field<T extends Record<string, any>>(
@@ -232,7 +253,10 @@ export const i18n = new I18nEngine();
 export const t = (key: string, params?: Record<string, string | number>) =>
 	i18n.t(key, params);
 export const formatNumber = (num: number | string) => i18n.formatNumber(num);
-export const formatPrice = (amount: number | string, currency?: string) => i18n.formatPrice(amount, currency);
+export const formatPrice = (amount: number | string, sourceCurrency?: string) =>
+	i18n.formatPrice(amount, sourceCurrency);
+export const formatMinorPrice = (minorUnits: number | string, sourceCurrency?: string) =>
+	i18n.formatMinorPrice(minorUnits, sourceCurrency);
 export const field = <T extends Record<string, any>>(
 	item: T | null | undefined,
 	prop: string

@@ -55,7 +55,7 @@ class AccessibilityAndPWAStore {
 				if ('caches' in window) void caches.keys().then((keys) => keys.forEach((k) => void caches.delete(k)));
 			} else {
 				navigator.serviceWorker
-					.register('/sw.js')
+					.register('/sw.js', { updateViaCache: 'none' })
 					.then(() => {
 						this.swRegistered = true;
 					})

@@ -13,9 +13,12 @@
 		Compass,
 		Loader2,
 		ZoomIn,
-		ZoomOut
+		ZoomOut,
+		Clock,
+		Bookmark,
+		Trash2
 	} from 'lucide-svelte';
-	import { userLocation, type SavedAddress, type PlaceSuggestion } from '$lib/stores/location.svelte';
+	import { userLocation, type SavedAddress, type RecentAddress, type PlaceSuggestion } from '$lib/stores/location.svelte';
 	import { auth } from '$lib/stores/auth.svelte';
 	import { i18n, t} from '$lib/i18n/index.svelte.js';
 	import { toast } from 'svelte-sonner';
@@ -57,10 +60,13 @@
 	let moveDebounceTimer: any = null;
 	/** True while the user is actively typing a search query (between first keystroke and results arriving). */
 	let userIsTypingSearch = $state(false);
+	/** Optional quick-save label selected before confirming a pinned/searched address. */
+	let saveAsLabel = $state<'' | 'Home' | 'Work' | 'Other'>('');
 
 	function handleClose() {
 		isOpen = false;
 		currentView = 'map';
+		saveAsLabel = '';
 	}
 
 	function handleKeyDown(e: KeyboardEvent) {
@@ -300,12 +306,25 @@
 	// Confirm & Select Location ("FIND RESTAURANTS")
 	async function confirmLocation() {
 		const finalAddress =
-			displayAddress || searchAddressQuery || `${currentCenterLat.toFixed(5)}, ${currentCenterLng.toFixed(5)}`;
+			searchAddressQuery.trim() || displayAddress || `${currentCenterLat.toFixed(5)}, ${currentCenterLng.toFixed(5)}`;
 		const area = selectedArea || userLocation.extractAreaFromAddress(finalAddress);
 
 		// Extract country from reverse geocode for flag display
 		const geo = await userLocation.reverseGeocode(currentCenterLat, currentCenterLng);
 		userLocation.setLocation(finalAddress, currentCenterLat, currentCenterLng, area, true, geo.countryCode, geo.countryName);
+
+		if (saveAsLabel) {
+			userLocation.addSavedAddress({
+				label: saveAsLabel,
+				address: finalAddress,
+				areaName: area,
+				lat: currentCenterLat,
+				lng: currentCenterLng,
+				countryCode: geo.countryCode,
+				countryName: geo.countryName
+			});
+			saveAsLabel = '';
+		}
 
 		if (onLocationChange) {
 			onLocationChange(finalAddress, currentCenterLat, currentCenterLng);
@@ -317,6 +336,16 @@
 
 	// Quick Select Saved / Hub Address
 	function selectSavedAddress(addr: SavedAddress) {
+		userLocation.setLocation(addr.address, addr.lat, addr.lng, addr.areaName, true, addr.countryCode, addr.countryName);
+		if (onLocationChange) {
+			onLocationChange(addr.address, addr.lat, addr.lng);
+		}
+		toast.success(i18n.isBangla ? `ডেলিভারি লোকেশন "${addr.areaName}" সেট করা হয়েছে!` : `Delivery location set to "${addr.areaName}"!`);
+		handleClose();
+	}
+
+	// Quick Select Recent Address
+	function selectRecentAddress(addr: RecentAddress) {
 		userLocation.setLocation(addr.address, addr.lat, addr.lng, addr.areaName, true, addr.countryCode, addr.countryName);
 		if (onLocationChange) {
 			onLocationChange(addr.address, addr.lat, addr.lng);
@@ -436,7 +465,7 @@
 						<div class="text-[11px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider px-1">
 							{t('saved_addresses')}
 						</div>
-						{#each userLocation.savedAddresses as addr}
+						{#each userLocation.savedAddresses as addr (addr.id)}
 							<div
 								role="button"
 								tabindex="0"
@@ -445,13 +474,13 @@
 								class="w-full p-3 rounded-2xl border transition-all text-left flex items-center justify-between gap-3 cursor-pointer {userLocation.address === addr.address ? 'bg-[#00EB79]/5 border-[#00EB79] ring-1 ring-[#00EB79]/20' : 'bg-white dark:bg-slate-900 hover:bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700/80'}"
 							>
 								<div class="flex items-center gap-3 min-w-0">
-									<div class="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-600 dark:text-slate-400 dark:text-slate-500 shrink-0">
+									<div class="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-600 dark:text-slate-400 shrink-0">
 										{#if addr.label === 'Home'}
 											<Home class="w-4 h-4 text-[#00EB79]" />
 										{:else if addr.label === 'Work'}
 											<Briefcase class="w-4 h-4 text-[#00EB79]" />
 										{:else}
-											<MapPin class="w-4 h-4 text-slate-600 dark:text-slate-400 dark:text-slate-500" />
+											<MapPin class="w-4 h-4 text-slate-600 dark:text-slate-400" />
 										{/if}
 									</div>
 									<div class="min-w-0">
@@ -461,20 +490,68 @@
 												<span class="text-[10px] bg-[#00EB79] text-[#04110D] px-1.5 py-0.2 rounded-full font-semibold">{t('current')}</span>
 											{/if}
 										</div>
-										<div class="text-[11px] text-slate-500 dark:text-slate-400 dark:text-slate-500 truncate">{addr.address}</div>
+										<div class="text-[11px] text-slate-500 dark:text-slate-400 truncate">{addr.address}</div>
 									</div>
 								</div>
-								<button
-									type="button"
-									onclick={(e) => {
-										e.stopPropagation();
-										openMapView(addr.lat, addr.lng, addr.address);
-									}}
-									class="text-[11px] text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:text-slate-300 font-semibold px-2 py-1 rounded-lg hover:bg-slate-100 dark:bg-slate-800 shrink-0"
-								>
-									{t('edit')}
-								</button>
+								<div class="flex items-center gap-1 shrink-0">
+									<button
+										type="button"
+										onclick={(e) => {
+											e.stopPropagation();
+											openMapView(addr.lat, addr.lng, addr.address);
+										}}
+										class="text-[11px] text-slate-400 hover:text-slate-700 dark:text-slate-300 font-semibold px-2 py-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+									>
+										{t('edit')}
+									</button>
+									{#if !addr.id.startsWith('srv_')}
+										<button
+											type="button"
+											onclick={(e) => {
+												e.stopPropagation();
+												userLocation.deleteSavedAddress(addr.id);
+											}}
+											aria-label="Delete saved address"
+											class="p-1.5 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer"
+										>
+											<Trash2 class="w-3.5 h-3.5" />
+										</button>
+									{/if}
+								</div>
 							</div>
+						{/each}
+					</div>
+				{/if}
+
+				<!-- 4. Recent Addresses Section (up to 5) -->
+				{#if userLocation.recentAddresses.length > 0}
+					<div class="space-y-2 pt-1">
+						<div class="flex items-center justify-between px-1">
+							<span class="text-[11px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
+								{i18n.isBangla ? 'সাম্প্রতিক ঠিকানা' : 'Recent Addresses'}
+							</span>
+							<button
+								type="button"
+								onclick={() => userLocation.clearRecentAddresses()}
+								class="text-[11px] font-semibold text-slate-400 hover:text-rose-500 transition-colors cursor-pointer"
+							>
+								{i18n.isBangla ? 'মুছুন' : 'Clear'}
+							</button>
+						</div>
+						{#each userLocation.recentAddresses as rec (rec.address + rec.lat + rec.lng)}
+							<button
+								type="button"
+								onclick={() => selectRecentAddress(rec)}
+								class="w-full p-3 rounded-2xl border transition-all text-left flex items-center gap-3 cursor-pointer {userLocation.address === rec.address ? 'bg-[#00EB79]/5 border-[#00EB79] ring-1 ring-[#00EB79]/20' : 'bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 border-slate-200 dark:border-slate-700/80'}"
+							>
+								<div class="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-500 dark:text-slate-400 shrink-0">
+									<Clock class="w-4 h-4" />
+								</div>
+								<div class="min-w-0 flex-1">
+									<div class="text-xs font-bold text-slate-900 dark:text-white truncate">{rec.areaName || rec.address}</div>
+									<div class="text-[11px] text-slate-500 dark:text-slate-400 truncate">{rec.address}</div>
+								</div>
+							</button>
 						{/each}
 					</div>
 				{/if}
@@ -574,6 +651,43 @@
 							: `No place found for "${searchAddressQuery.trim()}". Try a nearby market or upazila name, or move the map pin.`}
 					</div>
 				{/if}
+				<!-- Quick-pick Saved & Recent Address Chips (1-click access from map view) -->
+				{#if userLocation.savedAddresses.length > 0 || userLocation.recentAddresses.length > 0}
+					<div class="mt-2 flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+						{#each userLocation.savedAddresses as addr (addr.id)}
+							<button
+								type="button"
+								onclick={() => selectSavedAddress(addr)}
+								title={addr.address}
+								class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold border shrink-0 transition-colors cursor-pointer {userLocation.address === addr.address
+									? 'bg-[#00EB79]/15 border-[#00EB79] text-emerald-700 dark:text-[#00EB79]'
+									: 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-[#00EB79]'}"
+							>
+								{#if addr.label === 'Home'}
+									<Home class="w-3 h-3 text-[#00EB79]" />
+								{:else if addr.label === 'Work'}
+									<Briefcase class="w-3 h-3 text-[#00EB79]" />
+								{:else}
+									<Bookmark class="w-3 h-3 text-[#00EB79]" />
+								{/if}
+								<span>{addr.label}</span>
+							</button>
+						{/each}
+						{#each userLocation.recentAddresses.slice(0, 5) as rec (rec.address + rec.lat + rec.lng)}
+							<button
+								type="button"
+								onclick={() => selectRecentAddress(rec)}
+								title={rec.address}
+								class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold border shrink-0 max-w-[170px] transition-colors cursor-pointer {userLocation.address === rec.address
+									? 'bg-[#00EB79]/15 border-[#00EB79] text-emerald-700 dark:text-[#00EB79]'
+									: 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-[#00EB79]'}"
+							>
+								<Clock class="w-3 h-3 text-slate-400 shrink-0" />
+								<span class="truncate">{rec.address}</span>
+							</button>
+						{/each}
+					</div>
+				{/if}
 			</div>
 
 			<!-- Live Map Container with Centered Delivery Pin -->
@@ -649,8 +763,34 @@
 				</div>
 			</div>
 
-			<!-- Bottom Action Button: "FIND RESTAURANTS" (Matching Image 2) -->
-			<div class="p-3 sm:p-4 bg-white dark:bg-slate-900 border-t border-slate-100 dark:border-slate-800 shrink-0">
+			<!-- Bottom Action Bar: Quick Save + "FIND RESTAURANTS" -->
+			<div class="p-3 sm:p-4 bg-white dark:bg-slate-900 border-t border-slate-100 dark:border-slate-800 shrink-0 space-y-2.5">
+				<div class="flex items-center justify-between gap-2 flex-wrap">
+					<span class="text-[11px] font-bold text-slate-500 dark:text-slate-400 flex items-center gap-1">
+						<Bookmark class="w-3.5 h-3.5 text-[#00EB79]" />
+						{i18n.isBangla ? 'ঠিকানা সেভ করুন:' : 'Save as:'}
+					</span>
+					<div class="flex items-center gap-1.5">
+						{#each (['Home', 'Work', 'Other'] as const) as lbl}
+							<button
+								type="button"
+								onclick={() => (saveAsLabel = saveAsLabel === lbl ? '' : lbl)}
+								class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold border transition-all cursor-pointer {saveAsLabel === lbl
+									? 'bg-[#00EB79] border-[#00EB79] text-[#04110D]'
+									: 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-[#00EB79]'}"
+							>
+								{#if lbl === 'Home'}
+									<Home class="w-3 h-3" />
+								{:else if lbl === 'Work'}
+									<Briefcase class="w-3 h-3" />
+								{:else}
+									<MapPin class="w-3 h-3" />
+								{/if}
+								<span>{lbl}</span>
+							</button>
+						{/each}
+					</div>
+				</div>
 				<button
 					type="button"
 					onclick={confirmLocation}

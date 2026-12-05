@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -22,8 +23,11 @@ func init() {
 // RegisterServiceRoutes adds public + admin service-item endpoints.
 func (h *Handler) RegisterServiceRoutes(r chi.Router, authMw func(http.Handler) http.Handler) {
 	if h.db != nil {
-		// Auto-migrate the table
+		// Auto-migrate the table and ensure hierarchy/region columns exist
 		h.db.AutoMigrate(&models.ServiceItem{})
+		_ = h.db.Exec(`ALTER TABLE service_items ADD COLUMN IF NOT EXISTS parent_id UUID NULL`).Error
+		_ = h.db.Exec(`ALTER TABLE service_items ADD COLUMN IF NOT EXISTS allowed_countries JSONB NOT NULL DEFAULT '[]'::jsonb`).Error
+		_ = h.db.Exec(`ALTER TABLE service_items ADD COLUMN IF NOT EXISTS allowed_cities JSONB NOT NULL DEFAULT '[]'::jsonb`).Error
 		seedDefaultServices(h.db)
 	}
 
@@ -44,8 +48,57 @@ func (h *Handler) RegisterServiceRoutes(r chi.Router, authMw func(http.Handler) 
 
 // ──── Public Endpoint ────────────────────────────────────────────────────────
 
+func parseServiceRegionList(raw models.JSON) []string {
+	if len(raw) == 0 {
+		return nil
+	}
+	s := strings.TrimSpace(string(raw))
+	if s == "" || s == "null" || s == "[]" {
+		return nil
+	}
+	var list []string
+	if err := json.Unmarshal(raw, &list); err != nil {
+		return nil
+	}
+	out := make([]string, 0, len(list))
+	for _, v := range list {
+		if t := strings.TrimSpace(v); t != "" {
+			out = append(out, t)
+		}
+	}
+	return out
+}
+
+func matchesServiceRegion(allowed []string, query string, allowSubstring bool) bool {
+	if len(allowed) == 0 {
+		return true
+	}
+	for _, item := range allowed {
+		if strings.EqualFold(item, "ALL") || strings.EqualFold(item, "GLOBAL") {
+			return true
+		}
+	}
+	q := strings.TrimSpace(query)
+	if q == "" {
+		return false
+	}
+	qLow := strings.ToLower(q)
+	for _, item := range allowed {
+		iLow := strings.ToLower(strings.TrimSpace(item))
+		if iLow == qLow {
+			return true
+		}
+		if allowSubstring && len(iLow) >= 3 && (strings.Contains(qLow, iLow) || strings.Contains(iLow, qLow)) {
+			return true
+		}
+	}
+	return false
+}
+
 func (h *Handler) ListPublicServices(w http.ResponseWriter, r *http.Request) {
 	section := r.URL.Query().Get("section") // "local", "global", "both", or empty=all active
+	qCountry := strings.ToUpper(strings.TrimSpace(r.URL.Query().Get("country")))
+	qCity := strings.TrimSpace(r.URL.Query().Get("city"))
 
 	var items []models.ServiceItem
 	q := h.db.Where("is_active = true").Order("sort_order ASC, created_at ASC")
@@ -60,6 +113,22 @@ func (h *Handler) ListPublicServices(w http.ResponseWriter, r *http.Request) {
 	if err := q.Find(&items).Error; err != nil {
 		http.Error(w, `{"error":"failed to load services"}`, 500)
 		return
+	}
+
+	if qCountry != "" || qCity != "" {
+		filtered := make([]models.ServiceItem, 0, len(items))
+		for _, item := range items {
+			countries := parseServiceRegionList(item.AllowedCountries)
+			cities := parseServiceRegionList(item.AllowedCities)
+			if qCountry != "" && len(countries) > 0 && !matchesServiceRegion(countries, qCountry, false) {
+				continue
+			}
+			if qCity != "" && len(cities) > 0 && !matchesServiceRegion(cities, qCity, true) {
+				continue
+			}
+			filtered = append(filtered, item)
+		}
+		items = filtered
 	}
 
 	w.Header().Set("Content-Type", "application/json")
@@ -95,6 +164,14 @@ func (h *Handler) AdminCreateService(w http.ResponseWriter, r *http.Request) {
 	if item.Slug == "" || item.Title == "" {
 		http.Error(w, `{"error":"slug and title are required"}`, 400)
 		return
+	}
+
+	// Set default JSON arrays if omitted
+	if len(item.AllowedCountries) == 0 {
+		item.AllowedCountries = models.JSON("[]")
+	}
+	if len(item.AllowedCities) == 0 {
+		item.AllowedCities = models.JSON("[]")
 	}
 
 	// Set sort_order to max+1
@@ -138,6 +215,20 @@ func (h *Handler) AdminUpdateService(w http.ResponseWriter, r *http.Request) {
 	// Prevent changing ID
 	delete(updates, "id")
 	delete(updates, "created_at")
+
+	// Normalize nullable parent_id and JSONB region arrays
+	if v, ok := updates["parent_id"]; ok {
+		if v == nil || v == "" {
+			updates["parent_id"] = nil
+		}
+	}
+	for _, key := range []string{"allowed_countries", "allowed_cities"} {
+		if v, ok := updates[key]; ok {
+			if b, mErr := json.Marshal(v); mErr == nil {
+				updates[key] = models.JSON(b)
+			}
+		}
+	}
 
 	if err := h.db.Model(&existing).Updates(updates).Error; err != nil {
 		http.Error(w, `{"error":"failed to update: `+err.Error()+`"}`, 500)
@@ -237,9 +328,22 @@ func (h *Handler) AdminToggleService(w http.ResponseWriter, r *http.Request) {
 // ──── Helper: seed default services on first run ─────────────────────────────
 
 func seedDefaultServices(db *gorm.DB) {
+	retailService := models.ServiceItem{
+		Slug: "retail", Title: "Retail", TitleBn: "রিটেইল",
+		Subtitle: "Super stores, pound stores & corner shops", SubtitleBn: "সুপার স্টোর, পাউন্ড স্টোর ও কর্নার শপ",
+		Icon: "Store", Href: "/retail", HrefGlobal: "/retail?mode=global",
+		Badge: "Trolley", BadgeBn: "ট্রলি",
+		Accent: "dark:from-emerald-500/20 dark:to-teal-500/5 dark:border-emerald-500/20 dark:hover:border-[#00EB79]/60",
+		AccentGlobal: "from-emerald-500/10 to-teal-500/5 border-emerald-500/20 hover:border-emerald-500/50",
+		SortOrder: 6, IsActive: true, IsGlobal: false, Section: "local",
+		AllowedCountries: models.JSON("[]"), AllowedCities: models.JSON("[]"),
+	}
+
 	var count int64
 	db.Model(&models.ServiceItem{}).Count(&count)
 	if count > 0 {
+		// The table is admin-managed: never re-create a service an admin removed or renamed.
+		// (Retail is part of the first-run defaults below.)
 		return
 	}
 
@@ -253,6 +357,7 @@ func seedDefaultServices(db *gorm.DB) {
 			AccentGlobal: "from-blue-500/10 to-cyan-500/5 border-blue-500/20 hover:border-blue-500/50",
 			SortOrder: 0, IsActive: true, IsGlobal: true, Section: "both",
 			GlobalDesc: "Order specialty food from merchants worldwide", GlobalDescBn: "বিশ্বব্যাপী বিশেষ খাবার অর্ডার করুন",
+			AllowedCountries: models.JSON("[]"), AllowedCities: models.JSON("[]"),
 		},
 		{
 			Slug: "rides", Title: "Rides", TitleBn: "রাইডস",
@@ -263,6 +368,7 @@ func seedDefaultServices(db *gorm.DB) {
 			AccentGlobal: "from-purple-500/10 to-indigo-500/5 border-purple-500/20 hover:border-purple-500/50",
 			SortOrder: 1, IsActive: true, IsGlobal: true, Section: "both",
 			GlobalDesc: "Book rides in 100+ cities worldwide", GlobalDescBn: "বিশ্বব্যাপী ১০০+ শহরে রাইড বুক করুন",
+			AllowedCountries: models.JSON("[]"), AllowedCities: models.JSON("[]"),
 		},
 		{
 			Slug: "turbo-mart", Title: "Turbo Mart", TitleBn: "টার্বো মার্ট",
@@ -273,6 +379,7 @@ func seedDefaultServices(db *gorm.DB) {
 			AccentGlobal: "from-lime-500/10 to-green-500/5 border-lime-500/20 hover:border-lime-500/50",
 			SortOrder: 2, IsActive: true, IsGlobal: true, Section: "both",
 			GlobalDesc: "Shop groceries from international stores", GlobalDescBn: "আন্তর্জাতিক স্টোর থেকে গ্রোসারি শপিং",
+			AllowedCountries: models.JSON("[]"), AllowedCities: models.JSON("[]"),
 		},
 		{
 			Slug: "parcel", Title: "Parcel", TitleBn: "পার্সেল",
@@ -283,6 +390,7 @@ func seedDefaultServices(db *gorm.DB) {
 			AccentGlobal: "from-teal-500/10 to-emerald-500/5 border-teal-500/20 hover:border-teal-500/50",
 			SortOrder: 3, IsActive: true, IsGlobal: true, Section: "both",
 			GlobalDesc: "Send parcels internationally", GlobalDescBn: "আন্তর্জাতিকভাবে পার্সেল পাঠান",
+			AllowedCountries: models.JSON("[]"), AllowedCities: models.JSON("[]"),
 		},
 		{
 			Slug: "pharmacy", Title: "Pharmacy", TitleBn: "ফার্মেসি",
@@ -291,6 +399,7 @@ func seedDefaultServices(db *gorm.DB) {
 			Badge: "24/7", BadgeBn: "২৪/৭",
 			Accent: "dark:from-emerald-500/20 dark:to-green-500/5 dark:border-emerald-500/20 dark:hover:border-[#00EB79]/60",
 			SortOrder: 4, IsActive: true, IsGlobal: false, Section: "local",
+			AllowedCountries: models.JSON("[]"), AllowedCities: models.JSON("[]"),
 		},
 		{
 			Slug: "kazi-pay", Title: "KAZI Pay", TitleBn: "কাজি পে",
@@ -299,7 +408,9 @@ func seedDefaultServices(db *gorm.DB) {
 			Badge: "", BadgeBn: "",
 			Accent: "dark:from-emerald-500/20 dark:to-cyan-500/5 dark:border-emerald-500/20 dark:hover:border-[#00EB79]/60",
 			SortOrder: 5, IsActive: true, IsGlobal: false, Section: "local",
+			AllowedCountries: models.JSON("[]"), AllowedCities: models.JSON("[]"),
 		},
+		retailService,
 	}
 
 	for i := range defaults {
@@ -307,6 +418,6 @@ func seedDefaultServices(db *gorm.DB) {
 	}
 
 	// Log seed count so admin knows
-	finalCount, _ := strconv.Atoi("6")
+	finalCount, _ := strconv.Atoi("7")
 	_ = finalCount
 }

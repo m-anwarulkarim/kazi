@@ -1,6 +1,7 @@
 <script lang="ts">
   import ProductImage from "$lib/components/food/product-image.svelte";
   import { api } from "$lib/api";
+  import { mediaUrl } from "$lib/utils/media-url";
   import { PLACEHOLDER_IMG } from "$lib/utils/placeholder";
   import { t, formatNumber, i18n } from "$lib/i18n/index.svelte.js";
   import { getDeliveryEstimate } from "$lib/utils/delivery-eta";
@@ -315,10 +316,25 @@
                 ? 'পণ্য ও অর্ডার'
                 : 'মেনু ও অর্ডার'}"
             >
-              <ProductImage fill src={r.cover_image_url || r.banner_url} alt={r.business_name} class="transition-transform duration-500 group-hover/img:scale-105 pointer-events-none" />
+              <ProductImage fill src={r.cover_image_url || r.banner_url || r.logo_url} alt={r.business_name} class="transition-transform duration-500 group-hover/img:scale-105 pointer-events-none" />
               <div
                 class="absolute inset-0 bg-gradient-to-t from-[#0a0a1a]/80 via-transparent to-transparent pointer-events-none"
               ></div>
+
+              <!-- Store Logo Avatar -->
+              <div class="absolute bottom-3 left-3 z-10 pointer-events-none">
+                <div class="w-11 h-11 rounded-2xl overflow-hidden bg-white dark:bg-slate-900 border-2 border-white/90 dark:border-slate-800 shadow-md flex items-center justify-center">
+                  {#if r.logo_url}
+                    <img
+                      src={mediaUrl(r.logo_url)}
+                      alt={r.business_name}
+                      class="w-full h-full object-cover"
+                    />
+                  {:else}
+                    <Store class="w-5 h-5 text-violet-600 dark:text-[#00EB79]" />
+                  {/if}
+                </div>
+              </div>
 
               <!-- Floating Promo Badges -->
               <div

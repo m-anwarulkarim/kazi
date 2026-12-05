@@ -5,6 +5,7 @@
 	import { auth } from '$lib/stores/auth.svelte';
 	import { cart } from '$lib/stores/cart.svelte';
 	import { userLocation } from '$lib/stores/location.svelte';
+	import { country } from '$lib/stores/country.svelte';
 	import { mediaUrl } from '$lib/utils/media-url';
 	import { i18n, formatPrice, t } from '$lib/i18n/index.svelte.js';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
@@ -47,7 +48,7 @@
 		categories = [] as Array<string | CategoryOption>,
 		initialCategory = 'all'
 	}: {
-		vertical: 'turbo_mart' | 'grocery' | 'pharmacy';
+		vertical: 'turbo_mart' | 'grocery' | 'pharmacy' | 'retail' | string;
 		title: string;
 		titleBn?: string;
 		subtitle: string;
@@ -130,6 +131,12 @@
 			{ id: 'gr-4', name: 'Fresh Tomato & Green Chili', nameBn: 'তাজা টমেটো ও কাঁচামরিচ', unit: '1 kg', unitBn: '১ কেজি', price: 110, catKey: 'vegetables', catEn: 'Vegetables', catBn: 'সবজি' },
 			{ id: 'gr-5', name: 'Seasonal Ripe Mango / Fruits', nameBn: 'দেশি পাকা আম / মৌসুমি ফল', unit: '1 kg', unitBn: '১ কেজি', price: 180, catKey: 'fruits', catEn: 'Fruits', catBn: 'ফলমূল' },
 			{ id: 'gr-6', name: 'Pure Mustard Oil', nameBn: 'খাঁটি সরিষার তেল', unit: '1 Litre', unitBn: '১ লিটার', price: 290, catKey: 'oil_spices', catEn: 'Oil & Spices', catBn: 'তেল ও মসলা' }
+		],
+		retail: [
+			{ id: 'rt-1', name: 'Household Essentials Bundle', nameBn: 'দৈনন্দিন ঘরোয়া প্যাক', unit: 'Combo', unitBn: 'কম্বো', price: 250, catKey: 'super_store', catEn: 'Super Store', catBn: 'সুপার স্টোর' },
+			{ id: 'rt-2', name: 'Everyday Value Pack', nameBn: 'সাশ্রয়ী ভ্যালু প্যাক', unit: 'Value', unitBn: 'ভ্যালু', price: 120, catKey: 'pound_store', catEn: 'Pound Store', catBn: 'পাউন্ড স্টোর' },
+			{ id: 'rt-3', name: 'Quick Snacks & Drinks', nameBn: 'স্ন্যাকস ও পানীয়', unit: 'Pack', unitBn: 'প্যাক', price: 95, catKey: 'corner_shop', catEn: 'Corner Shop', catBn: 'কর্নার শপ' },
+			{ id: 'rt-4', name: 'Kitchen & Cleaning Kit', nameBn: 'কিচেন ও ক্লিনিং কিট', unit: 'Set', unitBn: 'সেট', price: 320, catKey: 'super_store', catEn: 'Super Store', catBn: 'সুপার স্টোর' }
 		],
 		pharmacy: []
 	};
@@ -252,7 +259,9 @@
 			const lat = userLocation.lat;
 			const lng = userLocation.lng;
 			const bt = vertical === 'turbo_mart' ? 'grocery_mart' : vertical;
-			const res = await api.get<any[]>(`/restaurants/nearby?lat=${lat}&lng=${lng}&business_type=${bt}`);
+			const cc = encodeURIComponent((country.code || 'BD').toUpperCase());
+			const city = encodeURIComponent(userLocation.areaName || '');
+			const res = await api.get<any[]>(`/restaurants/nearby?lat=${lat}&lng=${lng}&business_type=${encodeURIComponent(bt)}&country=${cc}&city=${city}`);
 			if (res.success && Array.isArray(res.data)) {
 				stores = res.data;
 				if (vertical === 'pharmacy') {
@@ -267,7 +276,9 @@
 	$effect(() => {
 		const lat = userLocation.lat;
 		const lng = userLocation.lng;
-		const key = `${lat.toFixed(4)},${lng.toFixed(4)}_${vertical}`;
+		const cc = country.code || 'BD';
+		const city = userLocation.areaName || '';
+		const key = `${lat.toFixed(4)},${lng.toFixed(4)}_${cc}_${city}_${vertical}`;
 		if (key !== lastCoords) {
 			lastCoords = key;
 			loadStores();

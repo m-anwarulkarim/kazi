@@ -206,7 +206,7 @@
 										</div>
 									{/if}
 									{#if st?.s === 'sending'}
-										<p class="flex items-center gap-1 text-[11px] text-muted-foreground"><Loader2 class="h-3 w-3 animate-spin" />{tr('Finding a rider…', 'রাইডার খোঁজা হচ্ছে…')}</p>
+										<p class="flex items-center gap-1 text-[11px] text-muted-foreground"><Loader2 class="h-3 w-3 animate-spin" />{tr('Finding a delivery partner…', 'কুরিয়ার / ডেলিভারি বয় খোঁজা হচ্ছে…')}</p>
 									{:else if st?.s === 'done'}
 										<p class="flex items-center gap-1 text-[11px] font-semibold text-emerald-700"><CheckCircle2 class="h-3 w-3" />{tr('Sent', 'পাঠানো হয়েছে')}</p>
 									{:else if st?.s === 'failed'}

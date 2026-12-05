@@ -4,6 +4,7 @@
 	import PaymentStep from './PaymentStep.svelte';
 	import { cart } from '$lib/stores/cart.svelte';
 	import { api } from '$lib/api';
+	import { formatMinorPrice } from '$lib/i18n/index.svelte.js';
 	import { toast } from 'svelte-sonner';
 	import { ShoppingBag, MapPin, CreditCard, Sparkles } from 'lucide-svelte';
 	import type { CheckoutState, MerchantInfo, Quote, UserAddress } from './checkout-state.svelte';
@@ -103,7 +104,7 @@
 							Pay with Corporate Allowance ({corpAllowance.allowance?.company_name})
 						</p>
 						<p class="text-xs text-indigo-700 dark:text-indigo-300">
-							Remaining Today: ৳{Math.round((corpAllowance.remaining_daily || 0) / 100)} • Month: ৳{Math.round((corpAllowance.remaining_monthly || 0) / 100)}
+							Remaining Today: {formatMinorPrice(corpAllowance.remaining_daily || 0, corpAllowance.currency)} • Month: {formatMinorPrice(corpAllowance.remaining_monthly || 0, corpAllowance.currency)}
 						</p>
 					</div>
 					<input

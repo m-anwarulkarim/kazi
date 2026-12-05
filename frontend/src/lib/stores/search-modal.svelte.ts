@@ -30,6 +30,7 @@ class SearchModalStore {
 	onSelectKeywordCallback = $state<((kw: string) => void) | null>(null);
 	autoStartVoice = $state(false);
 	autoTriggerImage = $state(false);
+	pendingImageFile = $state<File | null>(null);
 	private imageTriggerFn: (() => void) | null = null;
 	private voiceTriggerFn: (() => void) | null = null;
 
@@ -69,10 +70,18 @@ class SearchModalStore {
 		}
 	}
 
+	openWithImageFile(file: File) {
+		this.pendingImageFile = file;
+		this.autoTriggerImage = false;
+		this.autoStartVoice = false;
+		this.isOpen = true;
+	}
+
 	close() {
 		this.isOpen = false;
 		this.autoStartVoice = false;
 		this.autoTriggerImage = false;
+		this.pendingImageFile = null;
 	}
 
 	toggle() {

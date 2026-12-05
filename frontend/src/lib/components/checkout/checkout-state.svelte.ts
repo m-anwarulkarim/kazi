@@ -30,6 +30,7 @@ export interface UserAddress {
 	full_address: string;
 	latitude?: number;
 	longitude?: number;
+	location?: { lat?: number; lng?: number };
 	is_default?: boolean;
 }
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { SERVICE_ICON_KEYS } from '$lib/data/service-icons';
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
 	import { i18n } from '$lib/i18n/index.svelte.js';
@@ -30,6 +31,9 @@
 		global_desc: string;
 		global_desc_bn: string;
 		section: string;
+		parent_id?: string | null;
+		allowed_countries?: string[];
+		allowed_cities?: string[];
 	}
 
 	let isBn = $derived(i18n.locale === 'bn');
@@ -37,14 +41,35 @@
 	let loading = $state(true);
 	let editingId = $state<string | null>(null);
 	let editForm = $state<Partial<ServiceItem>>({});
+	let editCountriesCsv = $state('');
+	let editCitiesCsv = $state('');
 	let showAddForm = $state(false);
 	let newForm = $state<Partial<ServiceItem>>({
 		slug: '', title: '', title_bn: '', subtitle: '', subtitle_bn: '',
 		icon: 'Package', href: '/', href_global: '',
 		badge: '', badge_bn: '', accent: '', accent_global: '',
 		image_url: '', is_active: true, is_global: false,
-		global_desc: '', global_desc_bn: '', section: 'local'
+		global_desc: '', global_desc_bn: '', section: 'local',
+		parent_id: ''
 	});
+	let newCountriesCsv = $state('');
+	let newCitiesCsv = $state('');
+
+	function parseCsv(raw: string, upper = false): string[] {
+		return raw
+			.split(',')
+			.map((s) => (upper ? s.trim().toUpperCase() : s.trim()))
+			.filter(Boolean);
+	}
+
+	function formatCsv(list?: string[] | null): string {
+		return Array.isArray(list) ? list.join(', ') : '';
+	}
+
+	function parentTitleOf(parentId?: string | null): string {
+		if (!parentId) return '';
+		return items.find((i) => i.id === parentId)?.title || '';
+	}
 	let saving = $state(false);
 	let dragIdx = $state<number | null>(null);
 
@@ -66,19 +91,29 @@
 
 	function startEdit(item: ServiceItem) {
 		editingId = item.id;
-		editForm = { ...item };
+		editForm = { ...item, parent_id: item.parent_id || '' };
+		editCountriesCsv = formatCsv(item.allowed_countries);
+		editCitiesCsv = formatCsv(item.allowed_cities);
 	}
 
 	function cancelEdit() {
 		editingId = null;
 		editForm = {};
+		editCountriesCsv = '';
+		editCitiesCsv = '';
 	}
 
 	async function saveEdit() {
 		if (!editingId) return;
 		saving = true;
 		try {
-			const res = await api.put(`/admin/services/${editingId}`, editForm);
+			const payload = {
+				...editForm,
+				parent_id: editForm.parent_id || null,
+				allowed_countries: parseCsv(editCountriesCsv, true),
+				allowed_cities: parseCsv(editCitiesCsv, false)
+			};
+			const res = await api.put(`/admin/services/${editingId}`, payload);
 			if (res.success) {
 				toast.success(isBn ? 'আপডেট হয়েছে!' : 'Updated!');
 				await loadServices();
@@ -100,7 +135,13 @@
 		}
 		saving = true;
 		try {
-			const res = await api.post('/admin/services', newForm);
+			const payload = {
+				...newForm,
+				parent_id: newForm.parent_id || null,
+				allowed_countries: parseCsv(newCountriesCsv, true),
+				allowed_cities: parseCsv(newCitiesCsv, false)
+			};
+			const res = await api.post('/admin/services', payload);
 			if (res.success) {
 				toast.success(isBn ? 'সার্ভিস যোগ হয়েছে!' : 'Service added!');
 				showAddForm = false;
@@ -109,8 +150,11 @@
 					icon: 'Package', href: '/', href_global: '',
 					badge: '', badge_bn: '', accent: '', accent_global: '',
 					image_url: '', is_active: true, is_global: false,
-					global_desc: '', global_desc_bn: '', section: 'local'
+					global_desc: '', global_desc_bn: '', section: 'local',
+					parent_id: ''
 				};
+				newCountriesCsv = '';
+				newCitiesCsv = '';
 				await loadServices();
 			} else {
 				toast.error(res.error || 'Failed');
@@ -165,11 +209,7 @@
 	const inputCls = 'w-full h-9 px-3 rounded-lg border border-slate-200 text-sm bg-white focus:border-[#5B4DFF] focus:outline-none dark:bg-slate-800 dark:border-slate-700 dark:text-white';
 	const labelCls = 'text-[11px] font-bold text-slate-500 dark:text-slate-400 block mb-0.5';
 
-	const ICON_OPTIONS = [
-		'UtensilsCrossed', 'Car', 'Zap', 'Package', 'HeartPulse', 'Wallet',
-		'Store', 'Bike', 'ShoppingBag', 'Globe', 'Sparkles', 'Layers',
-		'Truck', 'Gift', 'Ticket', 'MapPin', 'LayoutGrid', 'Crown'
-	];
+	const ICON_OPTIONS = SERVICE_ICON_KEYS;
 </script>
 
 <svelte:head>
@@ -272,6 +312,23 @@
 						<option value="global">Global Only</option>
 						<option value="both">Both</option>
 					</select>
+				</div>
+				<div>
+					<label class={labelCls}>{isBn ? 'প্যারেন্ট সার্ভিস' : 'Parent Service'}</label>
+					<select bind:value={newForm.parent_id} class={inputCls}>
+						<option value="">{isBn ? 'কোনোটি নয় (টপ-লেভেল)' : 'None (Top-level)'}</option>
+						{#each items as p (p.id)}
+							<option value={p.id}>{p.title} ({p.slug})</option>
+						{/each}
+					</select>
+				</div>
+				<div>
+					<label class={labelCls}>{isBn ? 'অনুমোদিত দেশ (কমা-সেপারেটেড)' : 'Allowed Countries (comma-separated)'}</label>
+					<input bind:value={newCountriesCsv} placeholder="BD, GB, US (empty = all)" class={inputCls} />
+				</div>
+				<div>
+					<label class={labelCls}>{isBn ? 'অনুমোদিত শহর (কমা-সেপারেটেড)' : 'Allowed Cities (comma-separated)'}</label>
+					<input bind:value={newCitiesCsv} placeholder="Dhaka, London (empty = all)" class={inputCls} />
 				</div>
 				<div class="flex items-center gap-4 pt-4">
 					<label class="flex items-center gap-2 text-xs font-bold text-slate-700 dark:text-slate-300 cursor-pointer">
@@ -381,6 +438,23 @@
 								<label class={labelCls}>Global Accent</label>
 								<input bind:value={editForm.accent_global} class={inputCls} />
 							</div>
+							<div>
+								<label class={labelCls}>{isBn ? 'প্যারেন্ট সার্ভিস' : 'Parent Service'}</label>
+								<select bind:value={editForm.parent_id} class={inputCls}>
+									<option value="">{isBn ? 'কোনোটি নয় (টপ-লেভেল)' : 'None (Top-level)'}</option>
+									{#each items.filter((p) => p.id !== item.id) as p (p.id)}
+										<option value={p.id}>{p.title} ({p.slug})</option>
+									{/each}
+								</select>
+							</div>
+							<div>
+								<label class={labelCls}>{isBn ? 'অনুমোদিত দেশ' : 'Allowed Countries'}</label>
+								<input bind:value={editCountriesCsv} placeholder="BD, GB (empty = all)" class={inputCls} />
+							</div>
+							<div>
+								<label class={labelCls}>{isBn ? 'অনুমোদিত শহর' : 'Allowed Cities'}</label>
+								<input bind:value={editCitiesCsv} placeholder="Dhaka, London (empty = all)" class={inputCls} />
+							</div>
 							<div class="flex items-center gap-4 pt-4">
 								<label class="flex items-center gap-2 text-xs font-bold cursor-pointer">
 									<input type="checkbox" bind:checked={editForm.is_active} class="accent-[#5B4DFF]" /> Active
@@ -429,6 +503,15 @@
 								<span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-slate-100 dark:bg-white/10 text-slate-500 dark:text-slate-400">{item.slug}</span>
 								{#if item.badge}
 									<span class="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-[#5B4DFF]/10 text-[#5B4DFF] dark:bg-[#00EB79]/15 dark:text-[#00EB79]">{item.badge}</span>
+								{/if}
+								{#if item.parent_id && parentTitleOf(item.parent_id)}
+									<span class="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-violet-100 text-violet-700 dark:bg-violet-900/30 dark:text-violet-300">↳ {parentTitleOf(item.parent_id)}</span>
+								{/if}
+								{#if item.allowed_countries && item.allowed_countries.length > 0}
+									<span class="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-sky-100 text-sky-700 dark:bg-sky-900/30 dark:text-sky-300">{item.allowed_countries.join(', ')}</span>
+								{/if}
+								{#if item.allowed_cities && item.allowed_cities.length > 0}
+									<span class="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300">{item.allowed_cities.join(', ')}</span>
 								{/if}
 							</div>
 							<p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">{item.subtitle}</p>

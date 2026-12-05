@@ -282,13 +282,17 @@ func (h *Handler) ServeActiveAds(w http.ResponseWriter, r *http.Request) {
 					continue
 				}
 			}
-			// City filter
-			if len(tgt.Cities) > 0 && qCity != "" && !containsStr(tgt.Cities, qCity) {
-				continue
+			// City filter (strict: city-targeted ads never leak when city is missing or mismatched)
+			if len(tgt.Cities) > 0 && !containsStr(tgt.Cities, "ALL") {
+				if qCity == "" || !containsStr(tgt.Cities, qCity) {
+					continue
+				}
 			}
-			// Zone filter
-			if len(tgt.Zones) > 0 && qZone != "" && !containsStr(tgt.Zones, qZone) {
-				continue
+			// Zone filter (strict: zone-targeted ads never leak when zone is missing or mismatched)
+			if len(tgt.Zones) > 0 && !containsStr(tgt.Zones, "ALL") {
+				if qZone == "" || !containsStr(tgt.Zones, qZone) {
+					continue
+				}
 			}
 			// Device filter
 			if len(tgt.DeviceTypes) > 0 && qDevice != "" && !containsStr(tgt.DeviceTypes, qDevice) {

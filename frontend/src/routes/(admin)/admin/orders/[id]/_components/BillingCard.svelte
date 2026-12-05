@@ -61,25 +61,25 @@
 					<CardContent class="p-6 space-y-3">
 						<div class="flex items-center justify-between text-xs text-slate-600">
 							<span>{t('ord_detail_items_total')}:</span>
-							<span class="font-semibold text-slate-800">{formatPrice(order.items_total)}</span>
+							<span class="font-semibold text-slate-800">{formatPrice(order.items_total, order.currency)}</span>
 						</div>
 						<div class="flex items-center justify-between text-xs text-slate-600">
 							<span>{t('ord_detail_delivery_fee')}:</span>
 							<span class="font-semibold text-slate-800">
-								{formatPrice(order.delivery_fee ?? 0)}
+								{formatPrice(order.delivery_fee ?? 0, order.currency)}
 							</span>
 						</div>
 						<div class="flex items-center justify-between text-xs text-slate-600">
 							<span>{t('ord_detail_platform_fee')}:</span>
 							<span class="font-semibold text-slate-800">
-								{formatPrice(order.platform_fee ?? order.service_fee ?? 0)}
+								{formatPrice(order.platform_fee ?? order.service_fee ?? 0, order.currency)}
 							</span>
 						</div>
 						{#if (order.tax_amount ?? 0) > 0}
 							<div class="flex items-center justify-between text-xs text-slate-600">
 								<span>{t('ord_detail_tax')}:</span>
 								<span class="font-semibold text-slate-800">
-									{formatPrice(order.tax_amount ?? 0)}
+									{formatPrice(order.tax_amount ?? 0, order.currency)}
 								</span>
 							</div>
 						{/if}
@@ -96,14 +96,14 @@
 										</span>
 									{/if}
 								</span>
-								<span class="font-bold">- {formatPrice(order.discount_amount ?? 0)}</span>
+								<span class="font-bold">- {formatPrice(order.discount_amount ?? 0, order.currency)}</span>
 							</div>
 						{/if}
 						{#if (order.rider_tip ?? 0) > 0}
 							<div class="flex items-center justify-between text-xs text-slate-600">
 								<span>{t('ord_detail_rider_tip')}:</span>
 								<span class="font-semibold text-slate-800">
-									{formatPrice(order.rider_tip ?? 0)}
+									{formatPrice(order.rider_tip ?? 0, order.currency)}
 								</span>
 							</div>
 						{/if}
@@ -126,7 +126,7 @@
 										field="total_amount"
 										label={t('ord_detail_grand_total')}
 										value={(order.grand_total ?? 0).toFixed(2)}
-										displayValue={formatPrice(order.grand_total)}
+										displayValue={formatPrice(order.grand_total, order.currency)}
 										type="number"
 										onEditRequest={onFieldEdit}
 									/>

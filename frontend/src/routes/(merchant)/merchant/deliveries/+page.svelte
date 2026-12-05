@@ -122,8 +122,8 @@
         ) {
           toast.success(
             tr(
-              `Rider confirmed for delivery #${r.tracking_code}`,
-              `#${r.tracking_code} ডেলিভারির জন্য রাইডার নিশ্চিত হয়েছে`,
+              `Delivery partner confirmed for delivery #${r.tracking_code}`,
+              `#${r.tracking_code} ডেলিভারির জন্য কুরিয়ার / ডেলিভারি বয় নিশ্চিত হয়েছে`,
             ),
           );
           sound.chime();
@@ -356,9 +356,9 @@
     rider: preferredDriverId
       ? (() => {
           const sel = nearby?.riders?.find((r) => r.id === preferredDriverId);
-          return `${sel?.name || "Rider"} (${vehicleLabel(sel?.vehicle_type || "bike")})`;
+          return `${sel?.name || tr("Delivery Partner", "ডেলিভারি বয়")} (${vehicleLabel(sel?.vehicle_type || "bike")})`;
         })()
-      : tr("Nearest online rider (Auto)", "নিকটস্থ অনলাইন রাইডার (স্বয়ংক্রিয়)"),
+      : tr("Nearest online delivery partner (Auto)", "নিকটস্থ অনলাইন কুরিয়ার / ডেলিভারি বয় (স্বয়ংক্রিয়)"),
     scheduledLabel,
   });
 
@@ -720,7 +720,7 @@
       case "staff_forbidden":
         formError = by(
           "Your staff role cannot send deliveries. Ask the owner or a manager.",
-          "আপনার স্টাফ ভূমিকায় রাইডার বুক করা যাবে না। মালিক বা ম্যানেজারকে বলুন।",
+          "আপনার স্টাফ ভূমিকায় কুরিয়ার / ডেলিভারি বুক করা যাবে না। মালিক বা ম্যানেজারকে বলুন।",
         );
         break;
       case "merchant_required":
@@ -736,7 +736,7 @@
             ? errorText(err, "")
             : by(
                 "Could not send the delivery right now. Please try again.",
-                "এখন রাইডার বুক করা যায়নি। আবার চেষ্টা করুন।",
+                "এখন কুরিয়ার / ডেলিভারি বুক করা যায়নি। আবার চেষ্টা করুন।",
               );
     }
     if (formError) toast.error(formError);
@@ -872,8 +872,8 @@
         <h1 class="text-2xl font-black tracking-tight">{tr("Deliveries", "ডেলিভারি")}</h1>
         <p class="text-sm text-muted-foreground">
           {tr(
-            "Send a customer order, a parcel or a cash collection with a KAZI rider — straight from your store.",
-            "কাস্টমারের অর্ডার, পার্সেল বা টাকা সংগ্রহ KAZI রাইডারের মাধ্যমে সরাসরি আপনার স্টোর থেকে পাঠান।",
+            "Send a customer order, a parcel or a cash collection with a KAZI courier / delivery partner — straight from your store.",
+            "কাস্টমারের অর্ডার, পার্সেল বা টাকা সংগ্রহ KAZI কুরিয়ার / ডেলিভারি বয়ের মাধ্যমে সরাসরি আপনার স্টোর থেকে পাঠান।",
           )}
         </p>
       </div>
@@ -904,7 +904,7 @@
     <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
       {#each [
         { label: tr("Active now", "এখন চলমান"), value: counts.active, icon: Truck, tone: "text-primary bg-primary/10" },
-        { label: tr("Waiting for a rider", "রাইডারের অপেক্ষায়"), value: waitingCount, icon: Clock3, tone: "text-amber-600 bg-amber-500/10" },
+        { label: tr("Waiting for delivery partner", "কুরিয়ার / ডেলিভারি বয়ের অপেক্ষায়"), value: waitingCount, icon: Clock3, tone: "text-amber-600 bg-amber-500/10" },
         { label: tr("Delivered today", "আজ পৌঁছেছে"), value: deliveredToday, icon: CheckCircle2, tone: "text-emerald-600 bg-emerald-500/10" },
         { label: tr("Delivery fees today", "আজকের ডেলিভারি ফি"), value: feesToday, icon: Banknote, tone: "text-violet-600 bg-violet-500/10", money: true }
       ] as s (s.label)}
@@ -1179,7 +1179,7 @@
               </div>
 
               <div class="space-y-1.5">
-                <Label for="br-notes">{tr("Note for the rider (optional)", "রাইডারের জন্য নির্দেশনা (ঐচ্ছিক)")}</Label>
+                <Label for="br-notes">{tr("Note for the delivery partner (optional)", "কুরিয়ার / ডেলিভারি বয়ের জন্য নির্দেশনা (ঐচ্ছিক)")}</Label>
                 <Textarea id="br-notes" bind:value={notes} maxlength={500} rows={2} placeholder={tr("e.g. hot food, handle carefully", "যেমন: গরম খাবার, সাবধানে নেবেন")} />
                 <div class="flex flex-wrap gap-1.5">
                   {#each NOTE_CHIPS as [en, bn] (en)}
@@ -1227,7 +1227,7 @@
               {#if paymentMethod === "cod"}
                 <div class="space-y-1.5">
                   <Label for="br-cod">
-                    {tr("Cash the rider collects from the customer", "রাইডার কাস্টমারের কাছ থেকে যত টাকা নেবে")} ({currencySymbol})
+                    {tr("Cash the delivery partner collects from the customer", "ডেলিভারি বয় কাস্টমারের কাছ থেকে যত টাকা নেবে")} ({currencySymbol})
                     <span class="text-destructive" aria-hidden="true">*</span>
                   </Label>
                   <Input
@@ -1246,7 +1246,7 @@
                 </div>
               {:else}
                 <p class="text-[11px] font-semibold text-emerald-700">
-                  {tr("The customer has already paid — the rider will not collect any cash.", "কাস্টমার আগেই পরিশোধ করেছেন — রাইডার কোনো টাকা নেবে না।")}
+                  {tr("The customer has already paid — the delivery partner will not collect any cash.", "কাস্টমার আগেই পরিশোধ করেছেন — ডেলিভারি বয় কোনো টাকা নেবে না।")}
                 </p>
               {/if}
             </CardContent>
@@ -1258,7 +1258,7 @@
               <CardContent class="space-y-3 p-5">
                 <div class="flex items-center gap-2">
                   <span class="flex h-6 w-6 items-center justify-center rounded-full bg-primary text-xs font-black text-primary-foreground">5</span>
-                  <h2 class="text-sm font-black">{tr("When should the rider come?", "রাইডার কখন আসবে?")}</h2>
+                  <h2 class="text-sm font-black">{tr("When should the delivery partner come?", "কুরিয়ার / ডেলিভারি বয় কখন আসবে?")}</h2>
                 </div>
                 <SchedulePicker bind:value={scheduleAt} minLeadMinutes={cfg.schedule.min_lead_minutes} maxDaysAhead={cfg.schedule.max_days_ahead} error={errors.schedule ?? ""} />
               </CardContent>
@@ -1300,7 +1300,7 @@
 
               <Button type="button" onclick={review} disabled={submitting || !cfg} class="h-12 w-full gap-1.5 text-sm font-black">
                 {#if submitting}
-                  <Loader2 class="h-4 w-4 animate-spin" />{tr("Finding a rider…", "রাইডার খোঁজা হচ্ছে…")}
+                  <Loader2 class="h-4 w-4 animate-spin" />{tr("Finding a delivery partner…", "কুরিয়ার / ডেলিভারি বয় খোঁজা হচ্ছে…")}
                 {:else}
                   <Truck class="h-4 w-4" />{scheduleAt ? tr("Review & schedule delivery", "রিভিউ করে ডেলিভারি শিডিউল করুন") : tr("Review & send delivery", "রিভিউ করে ডেলিভারি পাঠান")}
                 {/if}

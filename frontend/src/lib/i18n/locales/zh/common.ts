@@ -641,7 +641,7 @@ const common: Partial<Record<CommonKeys, string>> = {
 	location_permission_is_off_allow_it_in_your_browse: "定位权限已关闭，请在浏览器或手机设置中允许定位，或按区域名称搜索。",
 	login_to_order: "登录后下单",
 	menu_items: "菜单菜品",
-	merchant_login_footer: "餐厅商家登录",
+	merchant_login_footer: "商家登录",
 	microphone_permission_required: "需要麦克风权限：",
 	no_mic_sound_detected_check_microphone: "未检测到麦克风声音 — 请检查您的麦克风输入",
 	no_orders_in_your_area_yet_so_there_is_nothing_tre: "您所在区域暂无订单，因此暂无热门内容。请输入菜品或餐厅名称进行搜索。",

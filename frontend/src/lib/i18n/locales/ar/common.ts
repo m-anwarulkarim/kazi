@@ -641,7 +641,7 @@ const common: Partial<Record<CommonKeys, string>> = {
 	location_permission_is_off_allow_it_in_your_browse: "إذن الموقع متوقف. فعّله في إعدادات متصفحك/هاتفك، أو ابحث عن منطقتك بالاسم.",
 	login_to_order: "سجّل الدخول لتقديم الطلبات",
 	menu_items: "عناصر القائمة",
-	merchant_login_footer: "تسجيل دخول تاجر المطعم",
+	merchant_login_footer: "تسجيل دخول التاجر",
 	microphone_permission_required: "إذن الميكروفون مطلوب:",
 	no_mic_sound_detected_check_microphone: "لم يُكتشف صوت من الميكروفون — تحقق من إدخال الميكروفون",
 	no_orders_in_your_area_yet_so_there_is_nothing_tre: "لا توجد طلبات في منطقتك بعد، لذا لا يوجد ما هو رائج. اكتب اسم طبق أو مطعم للبحث.",

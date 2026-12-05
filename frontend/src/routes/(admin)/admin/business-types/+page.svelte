@@ -27,6 +27,9 @@
 		sort_order: number;
 		is_active: boolean;
 		is_system: boolean;
+		parent_id?: string | null;
+		allowed_countries?: string[];
+		allowed_cities?: string[];
 		merchant_count: number;
 	}
 	interface TypeRequest {
@@ -48,6 +51,9 @@
 		icon: string;
 		base_type: string;
 		sort_order: number;
+		parent_id: string;
+		allowed_countries_csv: string;
+		allowed_cities_csv: string;
 	}
 
 	const BASE_TYPES = [
@@ -58,8 +64,37 @@
 	];
 	const emptyForm = (): TypeForm => ({
 		label_en: '', label_bn: '', description_en: '', description_bn: '',
-		icon: 'store', base_type: 'restaurant', sort_order: 100
+		icon: 'store', base_type: 'restaurant', sort_order: 100,
+		parent_id: '', allowed_countries_csv: '', allowed_cities_csv: ''
 	});
+
+	function parseCsv(raw: string, upper = false): string[] {
+		return raw
+			.split(',')
+			.map((s) => (upper ? s.trim().toUpperCase() : s.trim()))
+			.filter(Boolean);
+	}
+
+	function buildTypePayload(f: TypeForm) {
+		return {
+			label_en: f.label_en,
+			label_bn: f.label_bn,
+			description_en: f.description_en,
+			description_bn: f.description_bn,
+			icon: f.icon,
+			base_type: f.base_type,
+			sort_order: Number(f.sort_order) || 100,
+			parent_id: f.parent_id || '',
+			allowed_countries: parseCsv(f.allowed_countries_csv, true),
+			allowed_cities: parseCsv(f.allowed_cities_csv, false)
+		};
+	}
+
+	function parentLabelOf(parentId?: string | null): string {
+		if (!parentId) return '';
+		const found = types.find((x) => x.id === parentId);
+		return found ? (isBn && found.label_bn ? found.label_bn : found.label_en) : '';
+	}
 
 	let isBn = $derived(i18n.isBangla);
 	let tab = $state<'types' | 'requests'>('types');
@@ -110,7 +145,10 @@
 		editingId = t.id;
 		form = {
 			label_en: t.label_en, label_bn: t.label_bn, description_en: t.description_en,
-			description_bn: t.description_bn, icon: t.icon, base_type: t.base_type, sort_order: t.sort_order
+			description_bn: t.description_bn, icon: t.icon, base_type: t.base_type, sort_order: t.sort_order,
+			parent_id: t.parent_id || '',
+			allowed_countries_csv: Array.isArray(t.allowed_countries) ? t.allowed_countries.join(', ') : '',
+			allowed_cities_csv: Array.isArray(t.allowed_cities) ? t.allowed_cities.join(', ') : ''
 		};
 		formOpen = true;
 	}
@@ -138,8 +176,9 @@
 			toast.error(isBn ? 'ইংরেজি নাম দিন' : 'English name is required');
 			return;
 		}
+		const payload = buildTypePayload(form);
 		const ok = await run(
-			() => (editingId ? api.put(`/admin/business-types/${editingId}`, form) : api.post('/admin/business-types', form)),
+			() => (editingId ? api.put(`/admin/business-types/${editingId}`, payload) : api.post('/admin/business-types', payload)),
 			editingId ? (isBn ? 'আপডেট হয়েছে' : 'Business type updated') : (isBn ? 'নতুন টাইপ যোগ হয়েছে' : 'Business type created')
 		);
 		if (ok) formOpen = false;
@@ -164,7 +203,7 @@
 
 	async function approve() {
 		if (!reviewing) return;
-		const body = reviewMode === 'existing' ? { existing_slug: existingSlug } : reviewForm;
+		const body = reviewMode === 'existing' ? { existing_slug: existingSlug } : buildTypePayload(reviewForm);
 		const ok = await run(
 			() => api.post(`/admin/business-type-requests/${reviewing!.id}/approve`, body),
 			isBn ? 'অনুমোদন হয়েছে, মার্চেন্ট আপডেট হয়েছে' : 'Approved — merchant moved to the new type'
@@ -228,6 +267,23 @@
 			<Label class="text-xs font-semibold">{isBn ? 'ক্রম' : 'Sort order'}</Label>
 			<Input type="number" bind:value={f.sort_order} />
 		</div>
+		<div class="space-y-1.5">
+			<Label class="text-xs font-semibold">{isBn ? 'প্যারেন্ট টাইপ (ঐচ্ছিক)' : 'Parent type (optional)'}</Label>
+			<select class={selectClass} bind:value={f.parent_id}>
+				<option value="">{isBn ? 'কোনোটি নয় (টপ-লেভেল)' : 'None (Top-level)'}</option>
+				{#each types.filter((x) => x.id !== editingId) as p (p.id)}
+					<option value={p.id}>{isBn && p.label_bn ? p.label_bn : p.label_en} ({p.slug})</option>
+				{/each}
+			</select>
+		</div>
+		<div class="space-y-1.5">
+			<Label class="text-xs font-semibold">{isBn ? 'অনুমোদিত দেশ (কমা-সেপারেটেড)' : 'Allowed countries (comma-separated)'}</Label>
+			<Input bind:value={f.allowed_countries_csv} placeholder="BD, GB, US (empty = all)" />
+		</div>
+		<div class="space-y-1.5">
+			<Label class="text-xs font-semibold">{isBn ? 'অনুমোদিত শহর (কমা-সেপারেটেড)' : 'Allowed cities (comma-separated)'}</Label>
+			<Input bind:value={f.allowed_cities_csv} placeholder="Dhaka, London (empty = all)" />
+		</div>
 	</div>
 {/snippet}
 
@@ -285,6 +341,15 @@
 								<span class="font-bold">{isBn && t.label_bn ? t.label_bn : t.label_en}</span>
 								{#if t.is_system}<Badge variant="secondary">{isBn ? 'বিল্ট-ইন' : 'Built-in'}</Badge>{/if}
 								{#if !t.is_active}<Badge variant="outline">{isBn ? 'নিষ্ক্রিয়' : 'Inactive'}</Badge>{/if}
+								{#if t.parent_id && parentLabelOf(t.parent_id)}
+									<Badge variant="outline" class="border-violet-300 text-violet-700">↳ {parentLabelOf(t.parent_id)}</Badge>
+								{/if}
+								{#if t.allowed_countries && t.allowed_countries.length > 0}
+									<Badge variant="outline" class="border-sky-300 text-sky-700">{t.allowed_countries.join(', ')}</Badge>
+								{/if}
+								{#if t.allowed_cities && t.allowed_cities.length > 0}
+									<Badge variant="outline" class="border-amber-300 text-amber-700">{t.allowed_cities.join(', ')}</Badge>
+								{/if}
 							</div>
 							<p class="truncate text-xs text-slate-500">{t.slug} · {t.base_type} · {t.merchant_count} {isBn ? 'মার্চেন্ট' : 'merchants'}</p>
 						</div>

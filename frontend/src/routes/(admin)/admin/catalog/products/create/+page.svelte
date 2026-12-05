@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { t } from '$lib/i18n/index.svelte.js';
+	import { t, i18n } from '$lib/i18n/index.svelte.js';
+	import { country } from '$lib/stores/country.svelte';
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { api } from '$lib/api';
@@ -25,6 +26,8 @@
 	interface StoreItem {
 		id: string;
 		business_name: string;
+		currency?: string;
+		country?: { currency?: string; currency_code?: string };
 	}
 
 	interface CategoryItem {
@@ -87,6 +90,21 @@
 		return categories.filter((c) => !c.merchant_id || c.merchant_id === merchantId);
 	});
 
+	let selectedStoreCurrency = $derived.by(() => {
+		const store = stores.find((s) => s.id === merchantId);
+		return (
+			store?.currency ||
+			store?.country?.currency ||
+			store?.country?.currency_code ||
+			i18n.currency ||
+			country.current.currency
+		).toUpperCase();
+	});
+
+	let selectedCurrencySymbol = $derived(
+		i18n.fxRates[selectedStoreCurrency]?.symbol ?? selectedStoreCurrency
+	);
+
 	async function handleSubmit(e: Event) {
 		e.preventDefault();
 		if (!name.trim()) {
@@ -114,6 +132,7 @@
 				base_price: Number(basePrice),
 				compare_at_price: Number(compareAtPrice) || 0,
 				cost_price: Number(costPrice) || 0,
+				currency: selectedStoreCurrency,
 				sku: sku.trim() || undefined,
 				stock_quantity: trackStock ? Number(stockQuantity) : null,
 				track_stock: Boolean(trackStock),
@@ -292,13 +311,13 @@
 				<CardHeader class="p-5 sm:p-6 border-b border-slate-100">
 					<CardTitle class="text-sm font-bold text-slate-900 flex items-center gap-2">
 						<DollarSign class="w-4 h-4 text-[#5B4DFF]" />
-						<span>মূল্য নির্ধারণ (টাকায় / BDT)</span>
+						<span>মূল্য নির্ধারণ ({selectedStoreCurrency})</span>
 					</CardTitle>
 				</CardHeader>
 				<CardContent class="p-5 sm:p-6 grid grid-cols-1 sm:grid-cols-3 gap-4">
 					<div>
 						<label for="base-price" class="text-xs font-bold text-slate-700 block mb-1.5">
-							বিক্রয়মূল্য (Selling Price ৳) *
+							বিক্রয়মূল্য (Selling Price {selectedCurrencySymbol}) *
 						</label>
 						<Input
 							id="base-price"
@@ -315,7 +334,7 @@
 
 					<div>
 						<label for="compare-price" class="text-xs font-bold text-slate-700 block mb-1.5">
-							পূর্বের / আসল মূল্য (Compare Price ৳)
+							পূর্বের / আসল মূল্য (Compare Price {selectedCurrencySymbol})
 						</label>
 						<Input
 							id="compare-price"
@@ -332,7 +351,7 @@
 
 					<div>
 						<label for="cost-price" class="text-xs font-bold text-slate-700 block mb-1.5">
-							ক্রয়মূল্য / খরচ (Cost Price ৳)
+							ক্রয়মূল্য / খরচ (Cost Price {selectedCurrencySymbol})
 						</label>
 						<Input
 							id="cost-price"

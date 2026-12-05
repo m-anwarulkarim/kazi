@@ -1,6 +1,7 @@
 package restaurant
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"strconv"
@@ -143,21 +144,20 @@ func loadDiscoverySettings(db *gorm.DB) DiscoverySettingsDTO {
 	return cfg
 }
 
-func buildDiscoveryGeoAndTypeFilter(lat, lng, radiusKm float64, hasCoords bool, businessType string) (string, []interface{}) {
+func buildDiscoveryGeoAndTypeFilter(ctx context.Context, db *gorm.DB, lat, lng, radiusKm float64, hasCoords bool, businessType string) (string, []interface{}) {
 	var clauses []string
 	var args []interface{}
 
 	bt := strings.ToLower(strings.TrimSpace(businessType))
-	switch bt {
-	case "", "food", "restaurant":
-		clauses = append(clauses, "m.business_type IN ('restaurant', 'cloud_kitchen')")
-	case "grocery_mart", "grocery", "mart", "dark_store":
-		clauses = append(clauses, "m.business_type IN ('grocery', 'dark_store')")
-	case "all":
-		// no business_type restriction
-	default:
-		clauses = append(clauses, "m.business_type = ?")
-		args = append(args, bt)
+	if bt == "" {
+		bt = "food"
+	}
+	if bt != "all" {
+		slugs := resolveBusinessTypeSlugs(ctx, db, bt)
+		if len(slugs) > 0 {
+			clauses = append(clauses, "m.business_type IN ?")
+			args = append(args, slugs)
+		}
 	}
 
 	if hasCoords {
@@ -330,7 +330,7 @@ func (h *RestaurantHandler) GetDiscoveryFeed(w http.ResponseWriter, r *http.Requ
 		}
 	}
 	businessType := r.URL.Query().Get("business_type")
-	extraWhere, extraArgs := buildDiscoveryGeoAndTypeFilter(lat, lng, radiusKm, hasCoords, businessType)
+	extraWhere, extraArgs := buildDiscoveryGeoAndTypeFilter(ctx, db, lat, lng, radiusKm, hasCoords, businessType)
 
 	windowSince := time.Now().Add(-time.Duration(cfg.TrendingWindowHours) * time.Hour)
 

@@ -6,7 +6,7 @@
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { toast } from 'svelte-sonner';
-	import { Save, Search, RotateCcw, ToggleLeft, ToggleRight, Shield, X } from 'lucide-svelte';
+	import { Save, Search, RotateCcw, ToggleLeft, ToggleRight, Shield, X, Info } from 'lucide-svelte';
 	import { getAllBusinessTypes, getBusinessTypeConfig } from '$lib/config/business-types';
 	import { businessTypeRegistry } from '$lib/config/business-types-registry.svelte';
 
@@ -46,7 +46,7 @@
 		live_kds: { en: 'Live KDS', bn: 'লাইভ KDS' },
 		kanban_kds: { en: 'Kanban KDS', bn: 'কানবান KDS' },
 		orders: { en: 'Order History', bn: 'অর্ডার হিস্ট্রি' },
-		book_rider: { en: 'Book Rider', bn: 'রাইডার বুক' },
+		book_rider: { en: 'Book Courier / Delivery', bn: 'কুরিয়ার / ডেলিভারি বুক' },
 		menu: { en: 'Menu & Stock', bn: 'মেনু ও স্টক' },
 		dine_in: { en: 'Dine-In & QR', bn: 'ডাইন-ইন ও QR' },
 		floor_live: { en: 'Live Floor', bn: 'লাইভ ফ্লোর' },
@@ -72,10 +72,127 @@
 		onboarding: { en: 'Onboarding', bn: 'অনবোর্ডিং' }
 	};
 
+	const FEATURE_DESCRIPTIONS: Record<string, { en: string; bn: string }> = {
+		live_kds: {
+			en: 'Main merchant dashboard & live incoming orders (/merchant)',
+			bn: 'মূল মার্চেন্ট ড্যাশবোর্ড ও লাইভ ইনকামিং অর্ডার (/merchant)'
+		},
+		kanban_kds: {
+			en: 'Dedicated kitchen/packing Kanban board (/merchant/kds)',
+			bn: 'আলাদা কিচেন / প্যাকিং কানবান বোর্ড (/merchant/kds)'
+		},
+		orders: {
+			en: 'Past & active order list, filters, and receipts (/merchant/orders)',
+			bn: 'চলমান ও পূর্ববর্তী অর্ডার তালিকা ও রিসিপ্ট (/merchant/orders)'
+		},
+		book_rider: {
+			en: 'On-demand courier / delivery partner dispatch (/merchant/deliveries)',
+			bn: 'অর্ডার ও পার্সেলের জন্য কুরিয়ার / ডেলিভারি বয় বুকিং (/merchant/deliveries)'
+		},
+		menu: {
+			en: 'Catalog items, prices, modifiers & stock toggles (/merchant/menu)',
+			bn: 'আইটেম, দাম, অপশন ও স্টক চালু/বন্ধ (/merchant/menu)'
+		},
+		dine_in: {
+			en: 'Table reservations & QR dine-in ordering (/merchant/reservations)',
+			bn: 'টেবিল রিজার্ভেশন ও QR ডাইন-ইন অর্ডার (/merchant/reservations)'
+		},
+		floor_live: {
+			en: 'Real-time table occupancy & dine-in service view (/merchant/floor-live)',
+			bn: 'লাইভ টেবিল স্ট্যাটাস ও ডাইন-ইন সার্ভিস ভিউ (/merchant/floor-live)'
+		},
+		floor_plan: {
+			en: 'Visual floor layout & table designer (/merchant/floor-plan)',
+			bn: 'ফ্লোর লেআউট ও টেবিল ডিজাইনার (/merchant/floor-plan)'
+		},
+		prescription_vault: {
+			en: 'Rx prescription upload & pharmacist verification (/merchant/prescription-vault)',
+			bn: 'প্রেসক্রিপশন আপলোড ও ফার্মাসিস্ট যাচাই (/merchant/prescription-vault)'
+		},
+		returns: {
+			en: 'Return requests, inspection & refund approvals (/merchant/returns)',
+			bn: 'রিটার্ন রিকোয়েস্ট, যাচাই ও রিফান্ড অনুমোদন (/merchant/returns)'
+		},
+		subscriptions: {
+			en: 'Recurring boxes, meal plans & allergen tags (/merchant/subscriptions)',
+			bn: 'সাবস্ক্রিপশন বক্স, মিল প্ল্যান ও অ্যালার্জেন (/merchant/subscriptions)'
+		},
+		reels: {
+			en: 'Short product videos & live shopping streams (/merchant/reels)',
+			bn: 'শর্ট ভিডিও রিলস ও লাইভ শপিং (/merchant/reels)'
+		},
+		ads: {
+			en: 'Sponsored search & feed ad campaigns (/merchant/ads)',
+			bn: 'স্পনসরড অ্যাড ক্যাম্পেইন ও ROAS (/merchant/ads)'
+		},
+		pricing_ai: {
+			en: 'Dynamic AI pricing & surplus waste rescue (/merchant/pricing-ai)',
+			bn: 'AI ডাইনামিক প্রাইসিং ও ওয়েস্ট রেসকিউ (/merchant/pricing-ai)'
+		},
+		copilot: {
+			en: 'AI business assistant for copy, insights & replies (/merchant/ai-copilot)',
+			bn: 'AI অ্যাসিস্ট্যান্ট — ইনসাইট, কপি ও রিভিউ রিপ্লাই (/merchant/ai-copilot)'
+		},
+		promotions: {
+			en: 'Coupons, discounts & flash deals (/merchant/promotions)',
+			bn: 'কুপন, ডিসকাউন্ট ও ফ্ল্যাশ অফার (/merchant/promotions)'
+		},
+		analytics: {
+			en: 'Sales, conversion & revenue reports (/merchant/analytics)',
+			bn: 'সেলস, কনভার্সন ও রেভিনিউ রিপোর্ট (/merchant/analytics)'
+		},
+		tutorials: {
+			en: 'Merchant onboarding & training videos (/merchant/tutorials)',
+			bn: 'মার্চেন্ট ট্রেনিং ও গাইড ভিডিও (/merchant/tutorials)'
+		},
+		payouts: {
+			en: 'Settlement ledger, balance & withdrawal requests (/merchant/payouts)',
+			bn: 'পেআউট ব্যালেন্স, লেজার ও উইথড্র (/merchant/payouts)'
+		},
+		inventory: {
+			en: 'SKU stock levels, alerts & replenishment (/merchant/inventory)',
+			bn: 'স্টক লেভেল, লো-স্টক অ্যালার্ট ও ইনভেন্টরি (/merchant/inventory)'
+		},
+		reviews: {
+			en: 'Customer ratings & merchant replies (/merchant/reviews)',
+			bn: 'কাস্টমার রেটিং ও রিভিউ রিপ্লাই (/merchant/reviews)'
+		},
+		staff: {
+			en: 'Team members & role-based portal access (/merchant/staff)',
+			bn: 'স্টাফ অ্যাকাউন্ট ও রোল-ভিত্তিক অ্যাক্সেস (/merchant/staff)'
+		},
+		import_export: {
+			en: 'Bulk CSV/Excel catalog import & export (/merchant/import-export)',
+			bn: 'বাল্ক CSV/Excel ক্যাটালগ ইমপোর্ট ও এক্সপোর্ট (/merchant/import-export)'
+		},
+		global_shipping: {
+			en: 'Cross-border shipping zones & customs (/merchant/global-shipping)',
+			bn: 'আন্তর্জাতিক শিপিং জোন ও রেট (/merchant/global-shipping)'
+		},
+		settings: {
+			en: 'Store profile, hours, delivery & print settings (/merchant/settings)',
+			bn: 'স্টোর প্রোফাইল, সময়সূচি ও প্রিন্ট সেটিংস (/merchant/settings)'
+		},
+		support: {
+			en: 'Partner helpdesk tickets & helpline (/merchant/support)',
+			bn: 'পার্টনার সাপোর্ট টিকেট ও হেল্পলাইন (/merchant/support)'
+		},
+		onboarding: {
+			en: 'KYC documents & verification checklist (/merchant/onboarding)',
+			bn: 'KYC ডকুমেন্ট ও ভেরিফিকেশন ধাপ (/merchant/onboarding)'
+		}
+	};
+
 	function featureLabel(key: string): string {
 		const lbl = FEATURE_LABELS[key];
 		if (!lbl) return key;
 		return isBn ? lbl.bn : lbl.en;
+	}
+
+	function featureDescription(key: string): string {
+		const desc = FEATURE_DESCRIPTIONS[key];
+		if (!desc) return '';
+		return isBn ? desc.bn : desc.en;
 	}
 
 	// ─── State ───
@@ -365,18 +482,25 @@
 							<div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
 								{#each group.keys as key}
 									<button
-										class="flex items-center justify-between rounded-lg border px-4 py-3 transition-all {typeFlags[key]
+										class="flex items-start justify-between gap-3 rounded-lg border px-4 py-3 text-left transition-all {typeFlags[key]
 											? 'border-emerald-200 bg-emerald-50 dark:border-emerald-800 dark:bg-emerald-950'
 											: 'border-rose-200 bg-rose-50 dark:border-rose-800 dark:bg-rose-950'}"
 										onclick={() => toggleTypeFlag(key)}
 									>
-										<span class="text-sm font-medium {typeFlags[key] ? 'text-emerald-800 dark:text-emerald-200' : 'text-rose-800 dark:text-rose-200'}">
-											{featureLabel(key)}
-										</span>
+										<div class="min-w-0">
+											<span class="block text-sm font-medium {typeFlags[key] ? 'text-emerald-800 dark:text-emerald-200' : 'text-rose-800 dark:text-rose-200'}">
+												{featureLabel(key)}
+											</span>
+											{#if featureDescription(key)}
+												<span class="mt-0.5 block text-[11px] leading-snug {typeFlags[key] ? 'text-emerald-700/80 dark:text-emerald-300/80' : 'text-rose-700/80 dark:text-rose-300/80'}">
+													{featureDescription(key)}
+												</span>
+											{/if}
+										</div>
 										{#if typeFlags[key]}
-											<ToggleRight class="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
+											<ToggleRight class="mt-0.5 h-5 w-5 shrink-0 text-emerald-600 dark:text-emerald-400" />
 										{:else}
-											<ToggleLeft class="h-5 w-5 text-rose-400 dark:text-rose-500" />
+											<ToggleLeft class="mt-0.5 h-5 w-5 shrink-0 text-rose-400 dark:text-rose-500" />
 										{/if}
 									</button>
 								{/each}
@@ -414,6 +538,20 @@
 
 	<!-- Tab 2: Merchant Override -->
 	{#if activeTab === 'merchant_override'}
+		<div class="flex items-start gap-3 rounded-xl border border-sky-200 bg-sky-50/80 p-4 text-sky-900 dark:border-sky-800 dark:bg-sky-950/60 dark:text-sky-100">
+			<Info class="mt-0.5 h-5 w-5 shrink-0 text-sky-600 dark:text-sky-400" />
+			<div class="space-y-1 text-xs leading-relaxed">
+				<p class="font-semibold text-sm">
+					{isBn ? 'মার্চেন্ট ওভাররাইড কীভাবে কাজ করে?' : 'How per-merchant overrides work'}
+				</p>
+				<p class="text-sky-800/90 dark:text-sky-200/90">
+					{isBn
+						? 'মার্চেন্ট ওভাররাইড বিজনেস টাইপের ডিফল্ট সেটিংসকে অতিক্রম করে। কোনো হিডেন ফিচার চালু (ON) করলে সেটি এই মার্চেন্টের সাইডবারে দেখা যাবে ও ব্যবহার করা যাবে; বন্ধ (OFF) করলে সাইডবার থেকে লুকিয়ে যাবে এবং সরাসরি URL অ্যাক্সেসও ব্লক হবে। ওভাররাইড মুছে ফেললে আবার টাইপ ডিফল্ট প্রযোজ্য হবে।'
+						: 'Per-merchant overrides take priority over Business Type Defaults. Turning a feature ON unlocks it in the merchant sidebar even if hidden by their business type; turning it OFF hides it from the sidebar and blocks direct URL access. Removing an override restores the business-type default.'}
+				</p>
+			</div>
+		</div>
+
 		<Card>
 			<CardHeader>
 				<CardTitle>{isBn ? 'মার্চেন্ট সার্চ' : 'Search Merchant'}</CardTitle>
@@ -491,10 +629,17 @@
 						{:else}
 							<div class="space-y-2">
 								{#each Object.entries(merchantOverrides) as [key, enabled]}
-									<div class="flex items-center justify-between rounded-lg border px-4 py-3 {enabled ? 'border-emerald-200 bg-emerald-50 dark:border-emerald-800 dark:bg-emerald-950' : 'border-rose-200 bg-rose-50 dark:border-rose-800 dark:bg-rose-950'}">
-										<span class="text-sm font-medium {enabled ? 'text-emerald-800 dark:text-emerald-200' : 'text-rose-800 dark:text-rose-200'}">
-											{featureLabel(key)}
-										</span>
+									<div class="flex items-center justify-between gap-3 rounded-lg border px-4 py-3 {enabled ? 'border-emerald-200 bg-emerald-50 dark:border-emerald-800 dark:bg-emerald-950' : 'border-rose-200 bg-rose-50 dark:border-rose-800 dark:bg-rose-950'}">
+										<div class="min-w-0">
+											<span class="block text-sm font-medium {enabled ? 'text-emerald-800 dark:text-emerald-200' : 'text-rose-800 dark:text-rose-200'}">
+												{featureLabel(key)}
+											</span>
+											{#if featureDescription(key)}
+												<span class="mt-0.5 block text-[11px] leading-snug {enabled ? 'text-emerald-700/80 dark:text-emerald-300/80' : 'text-rose-700/80 dark:text-rose-300/80'}">
+													{featureDescription(key)}
+												</span>
+											{/if}
+										</div>
 										<div class="flex items-center gap-2">
 											<button onclick={() => toggleOverride(key)} class="rounded p-1 transition-colors hover:bg-white/50 dark:hover:bg-black/20">
 												{#if enabled}

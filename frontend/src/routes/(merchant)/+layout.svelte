@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, untrack } from "svelte";
   import { businessTypeRegistry } from "$lib/config/business-types-registry.svelte";
+  import { pathToFeatureKey } from "$lib/config/business-types";
   import { merchantStore, featureForPath, type Feature } from "./merchant/_lib/merchant.svelte";
   import { sound } from "./merchant/_lib/sound.svelte";
   import { errorText } from "./merchant/_lib/format";
@@ -257,15 +258,25 @@
     await merchantStore.load();
   }
 
-  // Staff role guard: send e.g. kitchen staff away from pages they may not use.
+  // Staff role & admin feature-flag guard: block unauthorized or admin-disabled pages.
   $effect(() => {
     if (!authChecked || isLoginPage || isOnboardingPage || !merchantStore.loaded) return;
     const path = page.url.pathname;
     const feature = featureForPath(path);
+    const basePath = "/" + path.split("?")[0].split("/").filter(Boolean).slice(0, 2).join("/");
+    const featureKey = pathToFeatureKey(path) ?? pathToFeatureKey(basePath) ?? (feature ?? undefined);
+    const disabledFeatures = merchantStore.merchant?.disabled_features ?? [];
+    const enabledFeatures = merchantStore.merchant?.enabled_features ?? [];
+    const isAdminDisabled =
+      Boolean(featureKey) &&
+      disabledFeatures.includes(featureKey!) &&
+      !enabledFeatures.includes(featureKey!);
     untrack(() => {
-      if (feature && !merchantStore.canAccess(feature) && path !== "/merchant") {
+      if (path !== "/merchant" && ((feature && !merchantStore.canAccess(feature)) || isAdminDisabled)) {
         toast.error(
-          t('you_do_not_have_access_to_this_page'),
+          isAdminDisabled
+            ? (isBn ? "এই ফিচারটি আপনার স্টোরের জন্য বন্ধ করা আছে" : "This feature is currently disabled for your store")
+            : t('you_do_not_have_access_to_this_page'),
         );
         goto("/merchant", { replaceState: true });
       }

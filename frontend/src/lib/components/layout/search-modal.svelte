@@ -645,11 +645,23 @@
 	}
 
 	$effect(() => {
+		const pending = searchModal.pendingImageFile;
+		if (isOpen && pending) {
+			searchModal.pendingImageFile = null;
+			void processImageFile(pending);
+		}
+	});
+
+	$effect(() => {
 		if (isOpen) {
 			document.body.style.overflow = 'hidden';
 			loadTrending();
 			setTimeout(() => {
-				if (searchModal.autoStartVoice) {
+				if (searchModal.pendingImageFile) {
+					const file = searchModal.pendingImageFile;
+					searchModal.pendingImageFile = null;
+					void processImageFile(file);
+				} else if (searchModal.autoStartVoice) {
 					searchModal.autoStartVoice = false;
 					startVoice();
 				} else if (searchModal.autoTriggerImage) {

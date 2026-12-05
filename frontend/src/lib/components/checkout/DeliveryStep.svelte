@@ -83,10 +83,12 @@
 
 	function pickSaved(a: UserAddress) {
 		suggestions = [];
-		co.address = a.full_address;
-		if (a.latitude && a.longitude) {
-			co.setPin(a.latitude, a.longitude);
+		const lat = a.latitude ?? a.location?.lat;
+		const lng = a.longitude ?? a.location?.lng;
+		if (isValidCoordinate(lat, lng)) {
+			co.setPin(lat as number, lng as number, a.full_address);
 		} else {
+			co.address = a.full_address;
 			co.pinConfirmed = false;
 		}
 	}

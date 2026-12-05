@@ -603,11 +603,20 @@ func (s *restaurantService) CreateProduct(ctx context.Context, req *CreateProduc
 	}
 	pricePaisa := restoFixToPaisa(req.Price)
 
+	currency := "BDT"
+	var merchant models.Merchant
+	if err := s.db.WithContext(ctx).Select("id", "country_id").First(&merchant, "id = ?", req.MerchantID).Error; err == nil {
+		if resolved := merchant.ResolveCurrency(s.db.WithContext(ctx)); resolved != "" {
+			currency = resolved
+		}
+	}
+
 	product := &models.Product{
 		MerchantID:  req.MerchantID,
 		CategoryID:  req.CategoryID,
 		Name:        req.Name,
 		Price:       pricePaisa,
+		Currency:    currency,
 		TrackStock:  req.TrackStock,
 		IsAvailable: true,
 		Status:      "active",
@@ -712,6 +721,13 @@ func (s *restaurantService) UpdateProduct(ctx context.Context, merchantID, produ
 	}
 	if req.IsAvailable != nil {
 		product.IsAvailable = *req.IsAvailable
+	}
+
+	var merchant models.Merchant
+	if err := s.db.WithContext(ctx).Select("id", "country_id").First(&merchant, "id = ?", merchantID).Error; err == nil {
+		if resolved := merchant.ResolveCurrency(s.db.WithContext(ctx)); resolved != "" {
+			product.Currency = resolved
+		}
 	}
 
 	if err := s.db.WithContext(ctx).Save(&product).Error; err != nil {

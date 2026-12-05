@@ -27,11 +27,14 @@ type ServiceItem struct {
 	SortOrder   int       `gorm:"default:0;index" json:"sort_order"`                 // drag-reorder
 	IsActive    bool      `gorm:"default:true;index" json:"is_active"`               // show/hide
 	IsGlobal    bool      `gorm:"default:false;index" json:"is_global"`              // appears in Global section
-	GlobalDesc  string    `gorm:"size:255" json:"global_desc"`                       // extra description for global
-	GlobalDescBn string   `gorm:"size:255" json:"global_desc_bn"`                    // Bengali global description
-	Section     string    `gorm:"size:30;default:'local'" json:"section"`             // "local", "global", "both"
-	CreatedAt   time.Time `gorm:"default:now()" json:"created_at"`
-	UpdatedAt   time.Time `gorm:"default:now()" json:"updated_at"`
+	GlobalDesc       string     `gorm:"size:255" json:"global_desc"`                       // extra description for global
+	GlobalDescBn     string     `gorm:"size:255" json:"global_desc_bn"`                    // Bengali global description
+	Section          string     `gorm:"size:30;default:'local'" json:"section"`             // "local", "global", "both"
+	ParentID         *uuid.UUID `gorm:"type:uuid;index" json:"parent_id,omitempty"`         // optional parent service item
+	AllowedCountries JSON       `gorm:"type:jsonb;default:'[]'" json:"allowed_countries"`   // e.g. ["BD","GB"]
+	AllowedCities    JSON       `gorm:"type:jsonb;default:'[]'" json:"allowed_cities"`      // e.g. ["Dhaka","London"]
+	CreatedAt        time.Time  `gorm:"default:now()" json:"created_at"`
+	UpdatedAt        time.Time  `gorm:"default:now()" json:"updated_at"`
 }
 
 func (ServiceItem) TableName() string { return "service_items" }

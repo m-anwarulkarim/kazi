@@ -15,6 +15,16 @@ export interface SavedAddress {
 	countryName?: string;
 }
 
+export interface RecentAddress {
+	address: string;
+	areaName: string;
+	lat: number;
+	lng: number;
+	countryCode?: string;
+	countryName?: string;
+	usedAt: number;
+}
+
 /** One place suggestion from the geocoder, already formatted for display. */
 export interface PlaceSuggestion {
 	/** Short name, e.g. "Domar Bazar" */
@@ -69,8 +79,29 @@ function initialCenter(): { lat: number; lng: number; name: string; code: string
 }
 
 const STORAGE_KEY = 'kazi_user_location';
+const RECENT_STORAGE_KEY = 'kazi_recent_addresses';
+const MAX_RECENT_ADDRESSES = 5;
 // Ids of the demo addresses older builds put in every browser; removed on load.
 const LEGACY_DEMO_ADDRESS_IDS = new Set(['home-1', 'work-1']);
+
+function isCoordinatePlaceholder(addr: string): boolean {
+	return /^\s*-?\d+(?:\.\d+)?\s*,\s*-?\d+(?:\.\d+)?\s*$/.test(addr);
+}
+
+function extractLeadingPropertyNumber(query: string): { prefix: string; rest: string; useComma: boolean } | null {
+	const trimmed = query.trim();
+	const labeled = trimmed.match(
+		/^((?:house|flat|apt|apartment|unit|plot|holding)\s*#?\s*\d+[A-Za-z]?(?:\s*,\s*(?:road|rd)\s*#?\s*\d+[A-Za-z]?)?)[,\s]+(.+)$/i
+	);
+	if (labeled) {
+		return { prefix: labeled[1].trim(), rest: labeled[2].trim(), useComma: true };
+	}
+	const numbered = trimmed.match(/^(\d+[A-Za-z]?(?:-\d+[A-Za-z]?)?)\s+(.+)$/);
+	if (numbered) {
+		return { prefix: numbered[1].trim(), rest: numbered[2].trim(), useComma: false };
+	}
+	return null;
+}
 
 function uniqueParts(parts: Array<string | undefined | null>): string[] {
 	const out: string[] = [];
@@ -81,6 +112,7 @@ function uniqueParts(parts: Array<string | undefined | null>): string[] {
 		if (p.includes('|')) p = p.split('|')[0].trim();
 		// Drop "Division", "District", "Upazila" suffixes for a cleaner line.
 		p = p.replace(/\s+(Division|District|Upazila|Sadar Upazila|City Corporation|বিভাগ|জেলা|উপজেলা)$/i, '').trim();
+		// Skip bare 4-digit BD postcodes and bare country names, while preserving UK/US postcodes (e.g. E1 6AN, SW1A 1AA, 10001).
 		if (!p || /^\d{4}$/.test(p) || isBareCountryName(p)) continue;
 		const key = p.toLowerCase();
 		if ([...seen].some((s) => s === key || s.includes(key) || key.includes(s))) continue;
@@ -96,13 +128,24 @@ function formatNominatim(item: any): PlaceSuggestion | null {
 	const lng = parseFloat(item?.lon);
 	if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
 	const a = item.address || {};
-	const name = item.name || a.amenity || a.shop || a.building || a.road || '';
+	const houseNumber = a.house_number ? String(a.house_number).trim() : '';
+	const road = (a.road || a.pedestrian || a.residential || '').trim();
+	const streetLine = houseNumber && road ? `${houseNumber} ${road}` : road || houseNumber;
+	const rawPoi = (item.name || a.amenity || a.shop || a.building || '').trim();
+	const poiName =
+		rawPoi &&
+		rawPoi.toLowerCase() !== road.toLowerCase() &&
+		rawPoi.toLowerCase() !== houseNumber.toLowerCase() &&
+		rawPoi.toLowerCase() !== streetLine.toLowerCase()
+			? rawPoi
+			: '';
 	const locality =
-		a.neighbourhood || a.quarter || a.suburb || a.city_district || a.residential || a.hamlet || a.village || '';
+		a.neighbourhood || a.quarter || a.suburb || a.city_district || a.hamlet || a.village || '';
 	const town = a.town || a.city || a.municipality || '';
 	const district = a.state_district || a.county || a.district || '';
 	const division = a.state || '';
-	const parts = uniqueParts([name, locality, town, district, division]);
+	const postcode = a.postcode ? String(a.postcode).trim() : '';
+	const parts = uniqueParts([poiName, streetLine, locality, town, postcode, district, division]);
 	if (parts.length === 0) {
 		const fallback = uniqueParts(String(item.display_name || '').split(','));
 		if (fallback.length === 0) return null;
@@ -122,9 +165,14 @@ function formatPhoton(f: any): PlaceSuggestion | null {
 	const [lng, lat] = c;
 	const p = f.properties || {};
 	const cc = p.countrycode ? String(p.countrycode).toUpperCase() : '';
-	if (cc && cc !== 'BD' && cc !== 'GB' && cc !== 'US') return null;
-	const streetLine = p.street ? (p.housenumber ? `${p.housenumber} ${p.street}` : p.street) : '';
-	const parts = uniqueParts([p.name || streetLine, p.locality, p.district, p.city, p.county, p.state]);
+	const streetLine = p.street
+		? p.housenumber
+			? `${p.housenumber} ${p.street}`
+			: p.street
+		: p.housenumber
+			? String(p.housenumber)
+			: '';
+	const parts = uniqueParts([p.name, streetLine, p.locality, p.district, p.city, p.postcode, p.county, p.state]);
 	if (parts.length === 0) return null;
 	const title = parts[0];
 	const subtitle = parts.slice(1, 4).join(', ');
@@ -149,12 +197,24 @@ class LocationStore {
 	manuallySelected = $state<boolean>(false);
 	watchId: number | null = null;
 	savedAddresses = $state<SavedAddress[]>([]);
+	recentAddresses = $state<RecentAddress[]>([]);
 	/** Bumped on every manual choice so a GPS answer that arrives later is ignored. */
 	private locateGeneration = 0;
 
 	constructor() {
 		if (typeof window === 'undefined') return;
 		country.onChange((code, explicit) => this.syncFromCountry(code, explicit));
+		try {
+			const rawRecent = localStorage.getItem(RECENT_STORAGE_KEY);
+			if (rawRecent) {
+				const parsed = JSON.parse(rawRecent);
+				if (Array.isArray(parsed)) {
+					this.recentAddresses = parsed
+						.filter((r: RecentAddress) => r && typeof r.address === 'string' && Number.isFinite(r.lat) && Number.isFinite(r.lng))
+						.slice(0, MAX_RECENT_ADDRESSES);
+				}
+			}
+		} catch {}
 		try {
 			const saved = localStorage.getItem(STORAGE_KEY);
 			if (!saved) return;
@@ -267,7 +327,50 @@ class LocationStore {
 		if (countryName) this.countryName = countryName;
 		this.locationDetected = true;
 		this.manuallySelected = manual;
+		if (
+			this.address &&
+			!isCoordinatePlaceholder(this.address) &&
+			!isBareCountryName(this.address) &&
+			Number.isFinite(lat) &&
+			Number.isFinite(lng)
+		) {
+			this.addRecentAddress({
+				address: this.address,
+				areaName: this.areaName,
+				lat,
+				lng,
+				countryCode: this.countryCode,
+				countryName: this.countryName
+			});
+		}
 		this.persist();
+	}
+
+	private persistRecent() {
+		if (typeof window === 'undefined') return;
+		try {
+			localStorage.setItem(RECENT_STORAGE_KEY, JSON.stringify(this.recentAddresses.slice(0, MAX_RECENT_ADDRESSES)));
+		} catch (e) {
+			console.error('Failed to persist recent addresses:', e);
+		}
+	}
+
+	addRecentAddress(entry: Omit<RecentAddress, 'usedAt'>) {
+		const cleanAddr = (entry.address || '').trim();
+		if (!cleanAddr || isCoordinatePlaceholder(cleanAddr) || isBareCountryName(cleanAddr)) return;
+		const norm = cleanAddr.toLowerCase();
+		const filtered = this.recentAddresses.filter(
+			(r) =>
+				r.address.toLowerCase() !== norm &&
+				!(Math.abs(r.lat - entry.lat) < 0.0004 && Math.abs(r.lng - entry.lng) < 0.0004)
+		);
+		this.recentAddresses = [{ ...entry, address: cleanAddr, usedAt: Date.now() }, ...filtered].slice(0, MAX_RECENT_ADDRESSES);
+		this.persistRecent();
+	}
+
+	clearRecentAddresses() {
+		this.recentAddresses = [];
+		this.persistRecent();
 	}
 
 	addSavedAddress(addr: Omit<SavedAddress, 'id'>) {
@@ -410,15 +513,17 @@ class LocationStore {
 		const lang = typeof document !== 'undefined' && document.documentElement.lang === 'bn' ? 'bn,en;q=0.8' : 'en,bn;q=0.8';
 		try {
 			const res = await fetch(
-				`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`,
+				`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`,
 				{ headers: { 'Accept-Language': lang } }
 			);
 			if (res.ok) {
 				const data = await res.json();
 				const place = data && !data.error ? formatNominatim({ ...data, name: '' }) : null;
 				if (place) {
-					const road = data.address?.road;
-					const address = uniqueParts([road, ...place.address.split(',')]).slice(0, 4).join(', ');
+					const houseNumber = data.address?.house_number ? String(data.address.house_number).trim() : '';
+					const road = (data.address?.road || data.address?.pedestrian || data.address?.residential || '').trim();
+					const streetLine = houseNumber && road ? `${houseNumber} ${road}` : road || houseNumber;
+					const address = uniqueParts([streetLine, ...place.address.split(',')]).slice(0, 4).join(', ');
 					const cc = (data.address?.country_code || '').toUpperCase() || undefined;
 					const cn = data.address?.country || undefined;
 					return { address, area: place.area, countryCode: cc, countryName: cn };
@@ -443,47 +548,76 @@ class LocationStore {
 		const q = query.trim();
 		if (q.length < 2) return [];
 		const near = this.locationDetected ? `&lat=${this.lat}&lon=${this.lng}` : '';
-		// Wide (~5 degree) soft bounding box centered on the user, only when we actually know
-		// where they are — otherwise omit it entirely so results aren't biased toward anywhere.
-		// Use a soft bounding box when we know the user's location; otherwise search globally
 		const biasBbox = this.locationDetected
 			? `&bbox=${this.lng - 5},${this.lat - 5},${this.lng + 5},${this.lat + 5}`
 			: '';
-		const photonUrl = `https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=8${biasBbox}${near}`;
 		const nominatimViewbox = this.locationDetected
 			? `&viewbox=${this.lng - 5},${this.lat + 5},${this.lng + 5},${this.lat - 5}&bounded=0`
 			: '';
-		// No countrycodes restriction — global search for UK/US/BD support
-		const nominatimUrl =
-			`https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=8&dedupe=1` +
-			`&q=${encodeURIComponent(q)}${nominatimViewbox}`;
 
-		const [photon, nominatim] = await Promise.allSettled([
-			fetch(photonUrl, { signal: opts.signal }).then((r) => (r.ok ? r.json() : null)),
-			fetch(nominatimUrl, {
-				signal: opts.signal,
-				headers: { 'Accept-Language': opts.bangla ? 'bn,en;q=0.8' : 'en,bn;q=0.8' }
-			}).then((r) => (r.ok ? r.json() : null))
-		]);
+		const fetchBoth = async (searchText: string): Promise<PlaceSuggestion[]> => {
+			const photonUrl = `https://photon.komoot.io/api/?q=${encodeURIComponent(searchText)}&limit=8${biasBbox}${near}`;
+			const nominatimUrl =
+				`https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=8&dedupe=1` +
+				`&q=${encodeURIComponent(searchText)}${nominatimViewbox}`;
 
-		const results: PlaceSuggestion[] = [];
-		if (nominatim.status === 'fulfilled' && Array.isArray(nominatim.value)) {
-			for (const item of nominatim.value) {
-				const p = formatNominatim(item);
-				if (p) results.push(p);
+			const [photon, nominatim] = await Promise.allSettled([
+				fetch(photonUrl, { signal: opts.signal }).then((r) => (r.ok ? r.json() : null)),
+				fetch(nominatimUrl, {
+					signal: opts.signal,
+					headers: { 'Accept-Language': opts.bangla ? 'bn,en;q=0.8' : 'en,bn;q=0.8' }
+				}).then((r) => (r.ok ? r.json() : null))
+			]);
+
+			if (photon.status === 'rejected' && nominatim.status === 'rejected') {
+				throw new Error('place search unavailable');
 			}
-		}
-		if (photon.status === 'fulfilled' && Array.isArray(photon.value?.features)) {
-			for (const f of photon.value.features) {
-				const p = formatPhoton(f);
-				if (p) results.push(p);
+
+			const out: PlaceSuggestion[] = [];
+			if (nominatim.status === 'fulfilled' && Array.isArray(nominatim.value)) {
+				for (const item of nominatim.value) {
+					const p = formatNominatim(item);
+					if (p) out.push(p);
+				}
 			}
-		}
-		if (photon.status === 'rejected' && nominatim.status === 'rejected') {
-			throw new Error('place search unavailable');
+			if (photon.status === 'fulfilled' && Array.isArray(photon.value?.features)) {
+				for (const f of photon.value.features) {
+					const p = formatPhoton(f);
+					if (p) out.push(p);
+				}
+			}
+			return out;
+		};
+
+		const prop = extractLeadingPropertyNumber(q);
+		let results = await fetchBoth(q);
+		// If the user typed a house/property number (e.g. "18 Hartness Close") and geocoders
+		// returned no matches for the numbered string, retry with the street name alone.
+		if (results.length === 0 && prop && prop.rest.length >= 2) {
+			results = await fetchBoth(prop.rest);
 		}
 
-		// Drop near-duplicates (same name within ~300 m) while allowing global (BD/UK/US) places.
+		// Preserve user-typed leading house/property number on matching street suggestions
+		// whenever the geocoder omitted it.
+		if (prop && results.length > 0) {
+			const lowerPrefix = prop.prefix.toLowerCase();
+			results = results.map((r) => {
+				const lowerTitle = r.title.toLowerCase();
+				const lowerAddr = r.address.toLowerCase();
+				const alreadyHas =
+					lowerTitle.startsWith(lowerPrefix + ' ') ||
+					lowerTitle.startsWith(lowerPrefix + ',') ||
+					lowerAddr.startsWith(lowerPrefix + ' ') ||
+					lowerAddr.startsWith(lowerPrefix + ',');
+				if (alreadyHas) return r;
+				const sep = prop.useComma ? ', ' : ' ';
+				const nextTitle = `${prop.prefix}${sep}${r.title}`;
+				const nextAddress = r.subtitle ? `${nextTitle}, ${r.subtitle}` : nextTitle;
+				return { ...r, title: nextTitle, address: nextAddress };
+			});
+		}
+
+		// Drop near-duplicates (same name within ~300 m) while allowing global places.
 		const unique: PlaceSuggestion[] = [];
 		for (const r of results) {
 			if (!Number.isFinite(r.lat) || !Number.isFinite(r.lng) || (r.lat === 0 && r.lng === 0)) continue;

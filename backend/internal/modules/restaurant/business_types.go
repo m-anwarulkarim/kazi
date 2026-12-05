@@ -2,10 +2,13 @@ package restaurant
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"regexp"
 	"strings"
 
+	"github.com/google/uuid"
+	"github.com/kazi/delivery-platform/internal/models"
 	"github.com/kazi/delivery-platform/internal/shared/response"
 	"gorm.io/gorm"
 )
@@ -18,14 +21,18 @@ const CustomBusinessTypeSlug = "other"
 const fallbackBaseType = "restaurant"
 
 type BusinessTypeRow struct {
-	Slug          string `json:"slug" gorm:"column:slug"`
-	LabelEn       string `json:"label_en" gorm:"column:label_en"`
-	LabelBn       string `json:"label_bn" gorm:"column:label_bn"`
-	DescriptionEn string `json:"description_en" gorm:"column:description_en"`
-	DescriptionBn string `json:"description_bn" gorm:"column:description_bn"`
-	Icon          string `json:"icon" gorm:"column:icon"`
-	BaseType      string `json:"base_type" gorm:"column:base_type"`
-	SortOrder     int    `json:"sort_order" gorm:"column:sort_order"`
+	ID               uuid.UUID   `json:"id" gorm:"column:id"`
+	Slug             string      `json:"slug" gorm:"column:slug"`
+	LabelEn          string      `json:"label_en" gorm:"column:label_en"`
+	LabelBn          string      `json:"label_bn" gorm:"column:label_bn"`
+	DescriptionEn    string      `json:"description_en" gorm:"column:description_en"`
+	DescriptionBn    string      `json:"description_bn" gorm:"column:description_bn"`
+	Icon             string      `json:"icon" gorm:"column:icon"`
+	BaseType         string      `json:"base_type" gorm:"column:base_type"`
+	SortOrder        int         `json:"sort_order" gorm:"column:sort_order"`
+	ParentID         *uuid.UUID  `json:"parent_id,omitempty" gorm:"column:parent_id"`
+	AllowedCountries models.JSON `json:"allowed_countries" gorm:"column:allowed_countries"`
+	AllowedCities    models.JSON `json:"allowed_cities" gorm:"column:allowed_cities"`
 }
 
 // EnsureBusinessTypesSchema mirrors migration 000119 so the feature works even when
@@ -67,11 +74,25 @@ func EnsureBusinessTypesSchema(db *gorm.DB) {
 			created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 		)`,
 		`CREATE INDEX IF NOT EXISTS idx_btr_status ON business_type_requests(status, created_at DESC)`,
+		`ALTER TABLE business_types ADD COLUMN IF NOT EXISTS parent_id UUID NULL REFERENCES business_types(id) ON DELETE SET NULL`,
+		`ALTER TABLE business_types ADD COLUMN IF NOT EXISTS allowed_countries JSONB NOT NULL DEFAULT '[]'::jsonb`,
+		`ALTER TABLE business_types ADD COLUMN IF NOT EXISTS allowed_cities JSONB NOT NULL DEFAULT '[]'::jsonb`,
+		`CREATE INDEX IF NOT EXISTS idx_business_types_parent_id ON business_types(parent_id)`,
 		`INSERT INTO business_types (slug, label_en, label_bn, description_en, description_bn, icon, base_type, sort_order, is_system) VALUES
 			('restaurant', 'Restaurant & Cafe', 'রেস্তোরাঁ ও ক্যাফে', 'Dine-in, takeaway & delivery', 'খাবার ও ফাস্টফুড', 'utensils', 'restaurant', 10, true),
 			('pharmacy', 'Pharmacy', 'ফার্মেসি', 'Medicine & Health', 'ওষুধ ও হেলথকেয়ার', 'pill', 'pharmacy', 20, true),
 			('grocery_mart', 'Grocery & Mart', 'গ্রোসারি ও মার্ট', 'Groceries & FMCG', 'মুদি ও নিত্যপ্রয়োজনীয়', 'shopping-bag', 'grocery_mart', 30, true),
+			('retail', 'Retail', 'রিটেইল', 'Super stores, pound stores & corner shops', 'সুপার স্টোর, পাউন্ড স্টোর ও কর্নার শপ', 'store', 'grocery_mart', 35, true),
 			('cloud_kitchen', 'Cloud Kitchen', 'ক্লাউড কিচেন', 'Delivery-only food', 'হোমমেড ও ডেলিভারি অনলি', 'cooking-pot', 'cloud_kitchen', 40, true)
+		ON CONFLICT (slug) DO NOTHING`,
+		`INSERT INTO business_types (slug, label_en, label_bn, description_en, description_bn, icon, base_type, sort_order, is_system, parent_id)
+		SELECT v.slug, v.label_en, v.label_bn, v.description_en, v.description_bn, v.icon, 'grocery_mart', v.sort_order, false, p.id
+		FROM (VALUES
+			('super_store', 'Super Store', 'সুপার স্টোর', 'Large supermarkets & hypermarkets', 'বড় সুপারমার্কেট ও হাইপারমার্কেট', 'shopping-bag', 36),
+			('pound_store', 'Pound Store', 'পাউন্ড স্টোর', 'Value & discount everyday stores', 'সাশ্রয়ী ও ডিসকাউন্ট নিত্যপণ্য স্টোর', 'tag', 37),
+			('corner_shop', 'Corner Shop', 'কর্নার শপ', 'Local neighbourhood convenience shops', 'স্থানীয় পাড়ার কনভিনিয়েন্স শপ', 'store', 38)
+		) AS v(slug, label_en, label_bn, description_en, description_bn, icon, sort_order)
+		CROSS JOIN (SELECT id FROM business_types WHERE slug = 'retail' LIMIT 1) AS p
 		ON CONFLICT (slug) DO NOTHING`,
 	}
 	for _, s := range stmts {
@@ -79,13 +100,130 @@ func EnsureBusinessTypesSchema(db *gorm.DB) {
 	}
 }
 
-// listActiveBusinessTypes returns the types merchants may pick at signup.
-func listActiveBusinessTypes(ctx context.Context, db *gorm.DB) ([]BusinessTypeRow, error) {
+func parseJSONStringList(raw models.JSON) []string {
+	if len(raw) == 0 {
+		return nil
+	}
+	s := strings.TrimSpace(string(raw))
+	if s == "" || s == "null" || s == "[]" {
+		return nil
+	}
+	var out []string
+	if err := json.Unmarshal(raw, &out); err != nil {
+		return nil
+	}
+	cleaned := make([]string, 0, len(out))
+	for _, item := range out {
+		if t := strings.TrimSpace(item); t != "" {
+			cleaned = append(cleaned, t)
+		}
+	}
+	return cleaned
+}
+
+func matchesRegionList(allowed []string, query string, allowSubstring bool) bool {
+	if len(allowed) == 0 {
+		return true
+	}
+	for _, item := range allowed {
+		if strings.EqualFold(item, "ALL") || strings.EqualFold(item, "GLOBAL") {
+			return true
+		}
+	}
+	q := strings.TrimSpace(query)
+	if q == "" {
+		return false
+	}
+	qLow := strings.ToLower(q)
+	for _, item := range allowed {
+		iLow := strings.ToLower(strings.TrimSpace(item))
+		if iLow == qLow {
+			return true
+		}
+		if allowSubstring && len(iLow) >= 3 && (strings.Contains(qLow, iLow) || strings.Contains(iLow, qLow)) {
+			return true
+		}
+	}
+	return false
+}
+
+// listActiveBusinessTypes returns the types merchants may pick at signup, optionally filtered by country/city.
+func listActiveBusinessTypes(ctx context.Context, db *gorm.DB, country, city string) ([]BusinessTypeRow, error) {
 	var rows []BusinessTypeRow
 	err := db.WithContext(ctx).Raw(`
-		SELECT slug, label_en, label_bn, description_en, description_bn, icon, base_type, sort_order
+		SELECT id, slug, label_en, label_bn, description_en, description_bn, icon, base_type, sort_order,
+		       parent_id, COALESCE(allowed_countries, '[]'::jsonb) AS allowed_countries,
+		       COALESCE(allowed_cities, '[]'::jsonb) AS allowed_cities
 		FROM business_types WHERE is_active = true ORDER BY sort_order, label_en`).Scan(&rows).Error
-	return rows, err
+	if err != nil {
+		return nil, err
+	}
+	qCountry := strings.ToUpper(strings.TrimSpace(country))
+	qCity := strings.TrimSpace(city)
+	if qCountry == "" && qCity == "" {
+		return rows, nil
+	}
+	filtered := make([]BusinessTypeRow, 0, len(rows))
+	for _, row := range rows {
+		allowedCountries := parseJSONStringList(row.AllowedCountries)
+		allowedCities := parseJSONStringList(row.AllowedCities)
+		if qCountry != "" && len(allowedCountries) > 0 && !matchesRegionList(allowedCountries, qCountry, false) {
+			continue
+		}
+		if qCity != "" && len(allowedCities) > 0 && !matchesRegionList(allowedCities, qCity, true) {
+			continue
+		}
+		filtered = append(filtered, row)
+	}
+	return filtered, nil
+}
+
+// resolveBusinessTypeSlugs expands a vertical/business_type query into all matching merchant business_type slugs,
+// including legacy aliases and any dynamic child types from business_types.parent_id.
+func resolveBusinessTypeSlugs(ctx context.Context, db *gorm.DB, raw string) []string {
+	bt := strings.ToLower(strings.TrimSpace(raw))
+	if bt == "" || bt == "all" {
+		return nil
+	}
+	var base []string
+	switch bt {
+	case "food", "restaurant":
+		base = []string{"restaurant", "cloud_kitchen"}
+	case "grocery_mart", "grocery", "mart", "dark_store", "turbo_mart":
+		base = []string{"grocery", "grocery_mart", "dark_store", "mart"}
+	case "retail":
+		base = []string{"retail", "super_store", "pound_store", "corner_shop"}
+	default:
+		base = []string{bt}
+	}
+
+	seen := make(map[string]bool, len(base)+4)
+	out := make([]string, 0, len(base)+4)
+	for _, s := range base {
+		if !seen[s] {
+			seen[s] = true
+			out = append(out, s)
+		}
+	}
+
+	if db != nil {
+		var descendants []string
+		_ = db.WithContext(ctx).Raw(`
+			WITH RECURSIVE tree AS (
+				SELECT id, slug FROM business_types WHERE slug IN ?
+				UNION ALL
+				SELECT bt.id, bt.slug FROM business_types bt INNER JOIN tree t ON bt.parent_id = t.id
+			)
+			SELECT DISTINCT slug FROM tree`, out).Scan(&descendants).Error
+		for _, d := range descendants {
+			dl := strings.ToLower(strings.TrimSpace(d))
+			if dl != "" && !seen[dl] {
+				seen[dl] = true
+				out = append(out, dl)
+			}
+		}
+	}
+	return out
 }
 
 // resolveBusinessTypeSlug maps a legacy/raw value to an active slug. Returns "" when unknown.
@@ -126,7 +264,9 @@ func (h *RestaurantHandler) SignupListBusinessTypes(w http.ResponseWriter, r *ht
 		response.Error(w, http.StatusServiceUnavailable, "Database unavailable")
 		return
 	}
-	rows, err := listActiveBusinessTypes(r.Context(), db)
+	country := strings.TrimSpace(r.URL.Query().Get("country"))
+	city := strings.TrimSpace(r.URL.Query().Get("city"))
+	rows, err := listActiveBusinessTypes(r.Context(), db, country, city)
 	if err != nil {
 		response.Error(w, http.StatusInternalServerError, "Could not load business types")
 		return

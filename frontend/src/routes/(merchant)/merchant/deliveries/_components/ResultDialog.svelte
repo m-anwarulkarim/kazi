@@ -43,14 +43,14 @@
 		{@const r = result}
 		<p class="text-xs text-muted-foreground">
 			{#if scheduled && r.scheduled_at}
-				{tr(`Pickup is set for ${fmtWhen(r.scheduled_at)}. A rider is assigned shortly before then.`, `${fmtWhen(r.scheduled_at)}-এ পিকআপ নির্ধারিত। তার একটু আগে রাইডার নির্ধারিত হবে।`)}
+				{tr(`Pickup is set for ${fmtWhen(r.scheduled_at)}. A delivery partner is assigned shortly before then.`, `${fmtWhen(r.scheduled_at)}-এ পিকআপ নির্ধারিত। তার একটু আগে কুরিয়ার / ডেলিভারি বয় নির্ধারিত হবে।`)}
 			{:else if r.assigned && r.driver}
 				{tr(
-					`${r.driver.full_name ?? 'A rider'}${r.driver.vehicle_number ? ` (${r.driver.vehicle_type ?? ''} ${r.driver.vehicle_number})` : ''} is heading to your store.`,
-					`${r.driver.full_name ?? 'একজন রাইডার'}${r.driver.vehicle_number ? ` (${r.driver.vehicle_type ?? ''} ${r.driver.vehicle_number})` : ''} আপনার স্টোরে আসছেন।`
+					`${r.driver.full_name ?? 'A delivery partner'}${r.driver.vehicle_number ? ` (${r.driver.vehicle_type ?? ''} ${r.driver.vehicle_number})` : ''} is heading to your store.`,
+					`${r.driver.full_name ?? 'একজন কুরিয়ার / ডেলিভারি বয়'}${r.driver.vehicle_number ? ` (${r.driver.vehicle_type ?? ''} ${r.driver.vehicle_number})` : ''} আপনার স্টোরে আসছেন।`
 				)}
 			{:else}
-				{tr('No rider accepted yet — nearby riders are being notified. You will see the rider here once assigned.', 'এখনো কোনো রাইডার নেননি — কাছের রাইডারদের জানানো হচ্ছে। রাইডার নির্ধারিত হলে এখানে দেখতে পাবেন।')}
+				{tr('No delivery partner accepted yet — nearby delivery partners are being notified. You will see them here once assigned.', 'এখনো কোনো ডেলিভারি বয় নেননি — কাছের কুরিয়ার / ডেলিভারি বয়দের জানানো হচ্ছে। নির্ধারিত হলে এখানে দেখতে পাবেন।')}
 			{/if}
 		</p>
 
@@ -77,6 +77,6 @@
 			</div>
 			<div class="p-3 text-muted-foreground"><b class="text-foreground">{r.receiver}</b> · {r.dropoff}</div>
 		</div>
-		<p class="text-[11px] text-muted-foreground">{tr('Share the OTP only with the customer. The rider asks for it at delivery.', 'ওটিপি শুধু কাস্টমারকে দিন। ডেলিভারির সময় রাইডার এটি চাইবেন।')}</p>
+		<p class="text-[11px] text-muted-foreground">{tr('Share the OTP only with the customer. The delivery partner asks for it at delivery.', 'ওটিপি শুধু কাস্টমারকে দিন। ডেলিভারির সময় ডেলিভারি বয় এটি চাইবেন।')}</p>
 	{/if}
 </ConfirmDialog>

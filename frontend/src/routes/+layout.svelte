@@ -172,17 +172,37 @@
     return stop;
   });
 
-  // A new deploy is detected by SvelteKit's version polling (kit.version.pollInterval). Tell the user
-  // once, and pick the new build up on the next navigation so nobody keeps running stale code.
+  // A new deploy is detected by SvelteKit's version polling (kit.version.pollInterval).
+  // Notify the user, purge all SW & Cache Storage caches, check for a fresh SW, and reload cleanly once.
   let updateToastShown = false;
   $effect(() => {
     if (!updated.current || updateToastShown) return;
     updateToastShown = true;
-    toast.info(i18n.isBangla ? "নতুন আপডেট এসেছে" : "A new version is available", {
-      description: i18n.isBangla ? "পরের পেজেই নিজে থেকে আপডেট হবে, বা এখনই রিফ্রেশ করুন।" : "It will load on your next page change, or refresh now.",
-      duration: 15000,
-      action: { label: i18n.isBangla ? "রিফ্রেশ" : "Refresh", onClick: () => location.reload() }
-    });
+    toast.info(
+      i18n.isBangla
+        ? "নতুন আপডেট পাওয়া গেছে—ক্যাশ পরিষ্কার করে লোড হচ্ছে..."
+        : "New update available — clearing cache & refreshing...",
+      { duration: 5000 }
+    );
+    void (async () => {
+      try {
+        if ("serviceWorker" in navigator) {
+          navigator.serviceWorker.controller?.postMessage({ type: "CLEAR_CACHES" });
+          const regs = await navigator.serviceWorker.getRegistrations();
+          await Promise.all(regs.map((reg) => reg.update().catch(() => {})));
+        }
+        if ("caches" in window) {
+          const keys = await window.caches.keys();
+          await Promise.all(keys.map((k) => window.caches.delete(k)));
+        }
+      } catch {
+        // best-effort cache cleanup before reload
+      } finally {
+        setTimeout(() => {
+          window.location.reload();
+        }, 800);
+      }
+    })();
   });
   beforeNavigate(({ willUnload, to }) => {
     if (updated.current && !willUnload && to?.url) {

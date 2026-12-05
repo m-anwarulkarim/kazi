@@ -140,7 +140,7 @@
 				type="button"
 				onclick={() => oncancel(req)}
 				class="inline-flex items-center gap-1 px-3 min-h-10 text-[11px] font-bold text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer"
-				aria-label={tr(`Cancel rider request ${req.tracking_code}`, `রাইডার রিকোয়েস্ট ${req.tracking_code} বাতিল করুন`)}
+				aria-label={tr(`Cancel delivery request ${req.tracking_code}`, `ডেলিভারি রিকোয়েস্ট ${req.tracking_code} বাতিল করুন`)}
 			>
 				<XCircle class="w-4 h-4" aria-hidden="true" />{t('pm_cancel')}
 			</button>

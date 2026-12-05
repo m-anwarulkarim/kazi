@@ -9,6 +9,7 @@
   import { auth } from "$lib/stores/auth.svelte";
   import { cart, type CartAddon } from "$lib/stores/cart.svelte";
   import { groupOrder } from "$lib/stores/group-order.svelte";
+  import { country } from "$lib/stores/country.svelte";
   import { userLocation } from "$lib/stores/location.svelte";
   import { getDeliveryEstimate } from "$lib/utils/delivery-eta";
   import { pixel } from "$lib/utils/pixel";
@@ -105,6 +106,7 @@
     name: string;
     description: string;
     price: number;
+    currency?: string;
     compare_at_price?: number;
     discount_reason?: string;
     image_urls?: string[];
@@ -139,6 +141,8 @@
     logo_url?: string;
     is_busy?: boolean;
     eta_extra_minutes?: number;
+    currency?: string;
+    country?: { currency?: string; currency_code?: string; code?: string };
   }
 
   let loading = $state(true);
@@ -176,7 +180,17 @@
   }
 
   function priceTaka(paisa: number): number {
-    return Math.round(paisa / 100);
+    return Math.round(paisa) / 100;
+  }
+
+  function itemCurrency(item?: MenuItem | null): string {
+    return (
+      item?.currency ||
+      restaurant?.currency ||
+      restaurant?.country?.currency ||
+      restaurant?.country?.currency_code ||
+      country.current.currency
+    );
   }
 
   function discountPercent(item: MenuItem): number {
@@ -445,7 +459,7 @@
     const ok = cart.addItem(
       activeMerchantId,
       restaurant?.business_name || "Restaurant",
-      { id: item.id, name: item.name, price, image: item.image_urls?.[0] },
+      { id: item.id, name: item.name, price, image: item.image_urls?.[0], currency: itemCurrency(item) },
       qty,
       addons,
     );
@@ -994,12 +1008,12 @@
                         <!-- Price Display (below badges so it never clips on narrow screens) -->
                         <div class="flex items-center gap-2 flex-wrap pt-0.5">
                           <span class="text-base font-black text-slate-900 dark:text-white">
-                            {formatPrice(finalPrice)}
+                            {formatPrice(finalPrice, itemCurrency(item))}
                           </span>
                           {#if item.compare_at_price && item.compare_at_price > item.price}
                             {@const offPct = discountPercent(item)}
                             <span class="text-xs text-slate-400 dark:text-slate-500 line-through">
-                              {formatPrice(priceTaka(item.compare_at_price))}
+                              {formatPrice(priceTaka(item.compare_at_price), itemCurrency(item))}
                             </span>
                             {#if offPct > 0}
                               <span class="px-1.5 py-0.5 rounded-md bg-rose-500/15 text-rose-600 dark:text-rose-400 text-[10px] font-black">
@@ -1054,7 +1068,7 @@
                                   <span class="truncate">{opt.name}</span>
                                   <span
                                     class="font-bold shrink-0 ml-1 text-[10px]"
-                                    >+{formatPrice(opt.price)}</span
+                                    >+{formatPrice(opt.price, itemCurrency(item))}</span
                                   >
                                 </button>
                               {/each}
@@ -1102,7 +1116,7 @@
                         <span
                           >{item.is_available === false
                             ? t("out_of_stock")
-                            : `${t("add_to_cart")} • ${formatPrice((finalPrice + addonsExtraPrice(item.id)) * qty)}`}</span
+                            : `${t("add_to_cart")} • ${formatPrice((finalPrice + addonsExtraPrice(item.id)) * qty, itemCurrency(item))}`}</span
                         >
                       </Button>
                     </div>
@@ -1186,13 +1200,13 @@
             </div>
             <div class="text-right shrink-0">
               <div class="text-lg font-black text-[#00EB79]">
-                {formatPrice(modalPrice)}
+                {formatPrice(modalPrice, itemCurrency(modalItem))}
               </div>
               {#if modalItem.compare_at_price && modalItem.compare_at_price > modalItem.price}
                 {@const modalOffPct = discountPercent(modalItem)}
                 <div class="flex items-center justify-end gap-1.5 mt-0.5">
                   <span class="text-xs text-slate-400 line-through">
-                    {formatPrice(priceTaka(modalItem.compare_at_price))}
+                    {formatPrice(priceTaka(modalItem.compare_at_price), itemCurrency(modalItem))}
                   </span>
                   {#if modalOffPct > 0}
                     <span class="px-1.5 py-0.5 rounded-md bg-rose-500/15 text-rose-600 dark:text-rose-400 text-[10px] font-black">
@@ -1241,7 +1255,7 @@
                         <div class="flex-1 min-w-0">
                           <div class="text-xs font-bold truncate">{i18n.isBangla ? (opt.name_bn || opt.name) : opt.name}</div>
                           <div class="text-[11px] font-mono {active ? 'text-emerald-600 dark:text-[#00EB79] font-bold' : 'text-slate-400'}">
-                            {(opt.price_modifier || 0) > 0 ? `+${formatPrice(priceTaka(opt.price_modifier))}` : (i18n.isBangla ? 'ফ্রি' : 'Included')}
+                            {(opt.price_modifier || 0) > 0 ? `+${formatPrice(priceTaka(opt.price_modifier), itemCurrency(modalItem))}` : (i18n.isBangla ? 'ফ্রি' : 'Included')}
                           </div>
                         </div>
                       </button>
@@ -1284,7 +1298,7 @@
                           <div class="flex-1 min-w-0">
                             <div class="text-xs font-bold truncate">{i18n.isBangla ? (ad.name_bn || ad.name) : ad.name}</div>
                             <div class="text-[11px] font-mono {active ? 'text-[#5B4DFF] dark:text-indigo-300 font-bold' : 'text-slate-400'}">
-                              +{formatPrice(priceTaka(ad.price))}
+                              +{formatPrice(priceTaka(ad.price), itemCurrency(modalItem))}
                             </div>
                           </div>
                         </button>
@@ -1419,7 +1433,7 @@
               disabled={modalItem.is_available === false}
             >
               <Plus class="w-4 h-4 mr-1" />
-              {t("add_to_cart")} • {formatPrice((modalPrice + addonsExtraPrice(modalItem.id)) * modalQty)}
+              {t("add_to_cart")} • {formatPrice((modalPrice + addonsExtraPrice(modalItem.id)) * modalQty, itemCurrency(modalItem))}
             </Button>
           </div>
         </div>

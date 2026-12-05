@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import { api } from '$lib/api';
   import { i18n, formatNumber, formatPrice, t} from '$lib/i18n/index.svelte.js';
+  import { country } from '$lib/stores/country.svelte';
   import { toast } from 'svelte-sonner';
   import { ArrowLeft, CheckCircle2, Clock, Star, TrendingUp, Wallet, Zap, Loader2 } from 'lucide-svelte';
 
@@ -101,7 +102,7 @@
             <Wallet class="w-3.5 h-3.5" />
           </div>
         </div>
-        <div class="text-2xl font-black text-slate-900 font-mono">{formatPrice(earnings ? Math.round(earnings.today_earnings / 100) : 0)}</div>
+        <div class="text-2xl font-black text-slate-900 font-mono">{formatPrice(earnings ? earnings.today_earnings / 100 : 0, country.current.currency)}</div>
         <div class="text-[11px] font-medium text-emerald-600 mt-1 flex items-center gap-1">
           <CheckCircle2 class="w-3 h-3" />
           <span>{formatNumber(earnings?.today_deliveries ?? 0)} {t('deliveries')}</span>
@@ -115,7 +116,7 @@
             <TrendingUp class="w-3.5 h-3.5" />
           </div>
         </div>
-        <div class="text-2xl font-black text-[#5B4DFF] font-mono">{formatPrice(earnings ? Math.round(earnings.today_tips / 100) : 0)}</div>
+        <div class="text-2xl font-black text-[#5B4DFF] font-mono">{formatPrice(earnings ? earnings.today_tips / 100 : 0, country.current.currency)}</div>
         <div class="text-[11px] text-slate-500 mt-1">{t('100_yours_to_keep')}</div>
       </div>
 
@@ -126,7 +127,7 @@
             <Clock class="w-3.5 h-3.5" />
           </div>
         </div>
-        <div class="text-2xl font-black text-amber-600 font-mono">{formatPrice(earnings ? Math.round(earnings.week_earnings / 100) : 0)}</div>
+        <div class="text-2xl font-black text-amber-600 font-mono">{formatPrice(earnings ? earnings.week_earnings / 100 : 0, country.current.currency)}</div>
         <div class="text-[11px] text-slate-500 mt-1">{formatNumber(earnings?.week_deliveries ?? 0)} {t('trips_141')}</div>
       </div>
 
@@ -163,13 +164,13 @@
           </div>
           <div class="rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-2 text-right">
             <p class="text-[10px] font-bold uppercase text-emerald-700">{bn ? 'উত্তোলনযোগ্য EWA সীমা' : 'Eligible Now'}</p>
-            <p class="text-xl font-black font-mono text-emerald-700">৳{Number(ewa.eligible_bdt || 0).toLocaleString()}</p>
+            <p class="text-xl font-black font-mono text-emerald-700">{formatPrice(Number(ewa.eligible_bdt || 0), country.current.currency)}</p>
           </div>
         </div>
 
         <form onsubmit={requestEwaAdvance} class="flex flex-col sm:flex-row gap-3 items-end text-xs">
           <div class="w-full sm:w-56">
-            <label for="ewa-amt" class="font-bold text-slate-700 block mb-1">{bn ? 'অ্যাডভান্স পরিমাণ (৳)' : 'Advance Amount (৳)'}</label>
+            <label for="ewa-amt" class="font-bold text-slate-700 block mb-1">{bn ? `অ্যাডভান্স পরিমাণ (${country.current.currency})` : `Advance Amount (${country.current.currency})`}</label>
             <input
               id="ewa-amt"
               type="number"
@@ -196,7 +197,7 @@
               {#each ewa.advances.slice(0, 4) as adv}
                 <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/70 flex items-center justify-between text-xs">
                   <div>
-                    <p class="font-bold text-slate-800">৳{adv.amount_bdt} <span class="text-[10px] text-slate-400">(net ৳{adv.net_bdt})</span></p>
+                    <p class="font-bold text-slate-800">{formatPrice(adv.amount_bdt, country.current.currency)} <span class="text-[10px] text-slate-400">(net {formatPrice(adv.net_bdt, country.current.currency)})</span></p>
                     <p class="text-[10px] text-slate-400">{new Date(adv.disbursed_at).toLocaleDateString(bn ? 'bn-BD' : 'en-US')}</p>
                   </div>
                   <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-bold text-[10px]">{adv.status}</span>

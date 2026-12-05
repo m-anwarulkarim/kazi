@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
+	import { country } from '$lib/stores/country.svelte';
+	import { userLocation } from '$lib/stores/location.svelte';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { i18n, t } from '$lib/i18n/index.svelte.js';
@@ -25,11 +27,23 @@
 		Receipt,
 		Building2,
 		Leaf,
-		Gift
+		Gift,
+		Store,
+		UtensilsCrossed,
+		HeartPulse,
+		Wallet
 	} from 'lucide-svelte';
+
+	const ICON_MAP: Record<string, any> = {
+		Sparkles, Zap, ShoppingBasket, Pill, Package, Car, Wrench, Scissors, Shirt,
+		Stethoscope, Plane, Bus, Film, HeartHandshake, Bot, ChefHat, Send, Receipt,
+		Building2, Leaf, Gift, Store, UtensilsCrossed, HeartPulse, Wallet
+	};
 
 	let isBn = $derived(i18n.isBangla);
 	let summary = $state<Record<string, { active_offers?: number; min_price_bdt?: number; total_bookings?: number }>>({});
+	let dynamicHubItems = $state<Array<{ slug?: string; href: string; title: string; titleBn: string; desc: string; descBn: string; icon: any; tag: string; tagBn: string }>>([]);
+	let lastServiceKey = '';
 
 	const HUB_ITEMS = [
 		{ href: '/turbo-mart', title: 'Turbo Mart (20 min)', titleBn: 'টার্বো মার্ট (২০ মি.)', desc: 'Dark store express grocery delivery', descBn: 'ডার্ক স্টোর এক্সপ্রেস গ্রোসারি', icon: Zap, tag: '20 min', tagBn: '২০ মি.' },
@@ -53,6 +67,48 @@
 		{ href: '/sustainability', title: 'Food Rescue & Green', titleBn: 'ফুড রেসকিউ ও গ্রিন', desc: 'Up to 60% off surplus food rescue', descBn: '৬০% ছাড়ে সারপ্লাস ফুড রেসকিউ', icon: Leaf, tag: 'Eco', tagBn: 'ইকো' },
 		{ href: '/rewards/games', title: 'Reward Games', titleBn: 'রিওয়ার্ড গেমস', desc: 'Spin wheel & daily streaks', descBn: 'স্পিন হুইল ও ডেইলি স্ট্রিক', icon: Gift, tag: 'Win', tagBn: 'জিতুন' }
 	];
+
+	let displayItems = $derived.by(() => {
+		if (dynamicHubItems.length === 0) return HUB_ITEMS;
+		const seenHrefs = new Set(dynamicHubItems.map((i) => i.href));
+		return [...dynamicHubItems, ...HUB_ITEMS.filter((h) => !seenHrefs.has(h.href))];
+	});
+
+	async function loadDynamicServices(cc: string, city: string) {
+		try {
+			const params = new URLSearchParams();
+			if (cc) params.set('country', cc);
+			if (city) params.set('city', city);
+			const res = await api.get<any[]>(`/services/items?${params.toString()}`);
+			if (res.success && Array.isArray(res.data) && res.data.length > 0) {
+				dynamicHubItems = res.data.map((s) => ({
+					slug: s.slug,
+					href: s.href || `/vertical/${s.slug}`,
+					title: s.title,
+					titleBn: s.title_bn || s.title,
+					desc: s.subtitle || '',
+					descBn: s.subtitle_bn || s.subtitle || '',
+					icon: ICON_MAP[s.icon] || Store,
+					tag: s.badge || 'Live',
+					tagBn: s.badge_bn || s.badge || 'লাইভ'
+				}));
+			} else {
+				dynamicHubItems = [];
+			}
+		} catch {
+			// keep static HUB_ITEMS fallback
+		}
+	}
+
+	$effect(() => {
+		const cc = (country.code || 'BD').toUpperCase();
+		const city = userLocation.areaName || '';
+		const key = `${cc}_${city}`;
+		if (key !== lastServiceKey) {
+			lastServiceKey = key;
+			void loadDynamicServices(cc, city);
+		}
+	});
 
 	onMount(async () => {
 		try {
@@ -78,7 +134,7 @@
 	</div>
 
 	<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
-		{#each HUB_ITEMS as item}
+		{#each displayItems as item}
 			{@const live = item.slug ? summary[item.slug] : undefined}
 			{@const Icon = item.icon}
 			<a href={item.href} class="block group">

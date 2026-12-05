@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { t } from '$lib/i18n/index.svelte.js';
   import { ChevronDown, MapPin, Search, UtensilsCrossed, X, Zap } from "lucide-svelte";
+  import { searchModal } from "$lib/stores/search-modal.svelte";
   import { userLocation } from "$lib/stores/location.svelte";
   import type { RestaurantNearby } from "../_lib/types";
 
@@ -27,6 +28,34 @@
     clearSearch,
     showLocationModal = $bindable(),
   }: Props = $props();
+
+  function handleSearchPaste(e: ClipboardEvent) {
+    const dt = e.clipboardData;
+    if (!dt) return;
+    let imgFile: File | null = null;
+    if (dt.items && dt.items.length > 0) {
+      for (const item of Array.from(dt.items)) {
+        if (item.kind === "file" && item.type.startsWith("image/")) {
+          const f = item.getAsFile();
+          if (f) {
+            imgFile = f;
+            break;
+          }
+        }
+      }
+    }
+    if (!imgFile && dt.files && dt.files.length > 0) {
+      for (const f of Array.from(dt.files)) {
+        if (f.type.startsWith("image/")) {
+          imgFile = f;
+          break;
+        }
+      }
+    }
+    if (!imgFile) return;
+    e.preventDefault();
+    searchModal.openWithImageFile(imgFile);
+  }
 </script>
 
 <!-- ========================================================= -->
@@ -114,6 +143,7 @@
         <input
           type="text"
           bind:value={searchQuery}
+          onpaste={handleSearchPaste}
           placeholder={t('search_for_restaurants_or_dish')}
           data-keep-light
           class="flex-1 min-w-0 bg-transparent border-0 outline-none px-2.5 text-xs sm:text-sm font-medium text-slate-800 placeholder:text-slate-400"

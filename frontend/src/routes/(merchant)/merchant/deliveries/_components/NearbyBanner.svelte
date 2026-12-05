@@ -56,7 +56,7 @@
 				<Radio class="w-4 h-4 shrink-0 {hasOnline ? 'text-emerald-600' : 'text-amber-600'}" aria-hidden="true" />
 				<span class="flex-1 text-xs sm:text-sm font-bold {hasOnline ? 'text-emerald-900' : 'text-amber-900'}">
 					{#if hasOnline}
-						{tr(`${nearby.online_count} riders online`, `${formatNumber(nearby.online_count)} জন রাইডার অনলাইন`)}
+						{tr(`${nearby.online_count} delivery partners online`, `${formatNumber(nearby.online_count)} জন কুরিয়ার / ডেলিভারি বয় অনলাইন`)}
 						{#if nearby.nearest_distance_km !== null}
 							<span class="font-semibold"> · {t('nearest')} {km(nearby.nearest_distance_km)}</span>
 						{/if}
@@ -67,7 +67,7 @@
 							{@const sel = onlineRiders.find((r) => r.id === selectedRiderId)}
 							<span class="ml-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#5B4DFF] text-white text-[11px] font-bold">
 								<Check class="w-3 h-3" />
-								{tr(`Assigned to ${sel?.name || 'Rider'}`, `${sel?.name || 'রাইডার'} নির্বাচিত`)}
+								{tr(`Assigned to ${sel?.name || 'Delivery Partner'}`, `${sel?.name || 'ডেলিভারি বয়'} নির্বাচিত`)}
 							</span>
 						{/if}
 					{:else}
@@ -159,7 +159,7 @@
 											: 'bg-white border-slate-200 hover:bg-slate-50 text-slate-700'}"
 									>
 										<div>
-											<div class="text-xs font-bold">{r.name || t('kazi_rider')}</div>
+											<div class="text-xs font-bold">{r.name || t('kazi_rider_16')}</div>
 											<div class="text-[10px] text-slate-500 font-semibold">
 												{vehicleLabel(r.vehicle_type)} · {km(r.distance_km)}
 											</div>

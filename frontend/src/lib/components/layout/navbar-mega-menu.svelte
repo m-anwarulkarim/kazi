@@ -23,6 +23,9 @@
 		ShieldCheck,
 		Store
 	} from 'lucide-svelte';
+	import { api } from '$lib/api';
+	import { country } from '$lib/stores/country.svelte';
+	import { userLocation } from '$lib/stores/location.svelte';
 	import { i18n, t} from '$lib/i18n/index.svelte.js';
 
 	interface Props {
@@ -30,9 +33,54 @@
 		onClose: () => void;
 	}
 
+	interface DynamicService {
+		id: string;
+		slug: string;
+		title: string;
+		title_bn?: string;
+		subtitle?: string;
+		subtitle_bn?: string;
+		icon: string;
+		href: string;
+		badge?: string;
+		badge_bn?: string;
+		parent_id?: string | null;
+	}
+
+	const ICON_MAP: Record<string, any> = {
+		Car, Package, Bike, Clock, Utensils, Users2, Zap, ShoppingBasket, Wallet,
+		Trophy, Sparkles, Crown, HeartPulse, Search, Bot, Heart, Gift, Headphones,
+		Briefcase, UtensilsCrossed, ShieldCheck, Store
+	};
+
 	let { open, onClose }: Props = $props();
 
 	let isBn = $derived(i18n.locale === 'bn');
+	let dynamicServices = $state<DynamicService[]>([]);
+	let lastServiceKey = '';
+
+	$effect(() => {
+		if (!open) return;
+		const cc = (country.code || 'BD').toUpperCase();
+		const city = userLocation.areaName || '';
+		const key = `${cc}_${city}`;
+		if (key === lastServiceKey && dynamicServices.length > 0) return;
+		lastServiceKey = key;
+		const params = new URLSearchParams();
+		if (cc) params.set('country', cc);
+		if (city) params.set('city', city);
+		api.get<DynamicService[]>(`/services/items?${params.toString()}`)
+			.then((res) => {
+				if (res.success && Array.isArray(res.data)) {
+					dynamicServices = res.data;
+				}
+			})
+			.catch(() => {});
+	});
+
+	function getServiceIcon(name: string) {
+		return ICON_MAP[name] || Store;
+	}
 </script>
 
 {#if open}
@@ -50,7 +98,29 @@
 		role="region"
 		aria-label="All KAZI Services"
 	>
-		<div class="max-w-7xl mx-auto px-6 lg:px-8 py-9">
+		<div class="max-w-7xl mx-auto px-6 lg:px-8 py-9 space-y-8">
+			{#if dynamicServices.length > 0}
+				<div class="pb-6 border-b border-slate-200 dark:border-white/10">
+					<h3 class="text-xs font-bold tracking-wide text-[#5B4DFF] dark:text-[#00EB79] mb-4">
+						{isBn ? 'আপনার এলাকায় সক্রিয় সার্ভিসসমূহ' : 'Available Services in Your Region'}
+					</h3>
+					<div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">
+						{#each dynamicServices as svc (svc.id)}
+							{@const Icon = getServiceIcon(svc.icon)}
+							<a
+								href={svc.href || `/vertical/${svc.slug}`}
+								onclick={onClose}
+								class="flex items-center gap-2.5 p-2.5 rounded-xl bg-slate-50 hover:bg-[#5B4DFF]/10 dark:bg-white/[0.04] dark:hover:bg-[#00EB79]/10 border border-slate-200/70 dark:border-white/10 transition-colors group"
+							>
+								<Icon class="w-4 h-4 text-[#5B4DFF] dark:text-[#00EB79] shrink-0 group-hover:scale-110 transition-transform" />
+								<span class="text-xs font-bold text-slate-800 dark:text-white truncate">
+									{isBn && svc.title_bn ? svc.title_bn : svc.title}
+								</span>
+							</a>
+						{/each}
+					</div>
+				</div>
+			{/if}
 			<div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-x-8 gap-y-8">
 				<!-- Column 1: Transportation -->
 				<div class="space-y-4">

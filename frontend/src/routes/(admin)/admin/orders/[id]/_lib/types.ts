@@ -38,6 +38,7 @@ export interface OrderDetail {
 	tip?: number;
 	grand_total: number;
 	total_amount?: number;
+	currency?: string;
 	payment_method: string;
 	payment_status: string;
 	delivery_address?: string;

@@ -252,8 +252,14 @@ export function getMerchantMainNavItems(
 	];
 
 	const config = getBusinessTypeConfig(businessType ?? merchantStore.merchant?.business_type ?? 'restaurant');
+	const enabledByAdmin = new Set(merchantStore.merchant?.enabled_features ?? []);
+	const disabledByAdmin = new Set(merchantStore.merchant?.disabled_features ?? []);
 
-	let filtered = items.filter(item => !config.hiddenMenuPaths.includes(item.href));
+	let filtered = items.filter(item => {
+		const fk = pathToFeatureKey(item.href);
+		if (fk && enabledByAdmin.has(fk)) return true;
+		return !config.hiddenMenuPaths.includes(item.href);
+	});
 
 	filtered = filtered.map(item => {
 		const override = config.menuOverrides[item.href];
@@ -274,9 +280,9 @@ export function getMerchantMainNavItems(
 		badgeType: e.badgeType
 	}));
 
-	const disabledByAdmin = new Set(merchantStore.merchant?.disabled_features ?? []);
 	const finalItems = [...extras, ...filtered].filter(item => {
 		const fk = pathToFeatureKey(item.href);
+		if (fk && enabledByAdmin.has(fk)) return true;
 		return !fk || !disabledByAdmin.has(fk);
 	});
 

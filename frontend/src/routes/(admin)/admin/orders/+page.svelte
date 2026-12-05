@@ -40,6 +40,7 @@
 		merchant_name?: string;
 		grand_total?: number;
 		total_amount?: number;
+		currency?: string;
 		payment_method: string;
 		payment_status: string;
 		status: string;
@@ -939,7 +940,7 @@
 
 								<!-- Grand Total -->
 								<Table.Cell class="px-3 py-3 font-extrabold text-slate-900 text-xs whitespace-nowrap">
-									{formatPrice(ord.grand_total ?? ord.total_amount ?? 0)}
+									{formatPrice(ord.grand_total ?? ord.total_amount ?? 0, ord.currency)}
 								</Table.Cell>
 
 								<!-- Payment -->
