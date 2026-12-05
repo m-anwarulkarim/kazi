@@ -2,6 +2,7 @@
 	import { Globe, MapPin, Repeat, Star, Store } from 'lucide-svelte';
 	import ProductImage from '$lib/components/food/product-image.svelte';
 	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { countryFlag, countryName } from '$lib/data/countries';
 	import type { HomeProduct } from './home-types';
 
 	/** One product in a Global or Collection rail. Colours come from the active theme's tokens. */
@@ -33,6 +34,9 @@
 	<div class="space-y-1 p-3.5">
 		<h3 class="line-clamp-1 text-sm font-extrabold text-foreground">{name}</h3>
 		<p class="flex items-center gap-1.5 text-xs text-muted-foreground"><Store class="h-3 w-3 shrink-0" aria-hidden="true" /><span class="line-clamp-1">{product.merchant_name}</span></p>
+		{#if product.country_of_origin}
+			<p class="text-[11px] text-muted-foreground" title={isBn ? 'উৎপত্তির দেশ' : 'Country of origin'}>{countryFlag(product.country_of_origin)} {isBn ? 'তৈরি:' : 'Made in'} {countryName(product.country_of_origin, isBn ? 'bn' : 'en')}</p>
+		{/if}
 		<div class="flex items-center justify-between gap-2 pt-0.5">
 			<span class="text-sm font-black text-foreground">{price}</span>
 			{#if product.rating_count > 0}

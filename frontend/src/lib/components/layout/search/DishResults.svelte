@@ -91,7 +91,7 @@
 												<div class="text-[11px] text-slate-400 truncate">{product.description}</div>
 											{/if}
 											<div class="text-xs font-black text-slate-900 dark:text-white mt-0.5">
-												৳{Math.round(product.price / 100).toLocaleString()}
+												{i18n.formatMinorPrice(product.price, product.currency)}
 											</div>
 										</div>
 									</button>
@@ -164,10 +164,10 @@
 											<h4 class="text-xs font-bold text-slate-900 truncate group-hover:text-[#00EB79] transition-colors">{dish.name}</h4>
 											<div class="text-[11px] text-slate-400 truncate">{dish.restaurantName}</div>
 											<div class="text-xs font-black text-slate-900 mt-0.5">
-												৳{(dish.discountPrice > 0 ? dish.discountPrice : dish.basePrice).toLocaleString()}
+												{i18n.formatPrice(dish.discountPrice > 0 ? dish.discountPrice : dish.basePrice, dish.currency)}
 												{#if dish.discountPrice > 0}
 													<span class="text-[10px] text-slate-400 line-through font-normal ml-1">
-														৳{dish.basePrice.toLocaleString()}
+														{i18n.formatPrice(dish.basePrice, dish.currency)}
 													</span>
 												{/if}
 											</div>

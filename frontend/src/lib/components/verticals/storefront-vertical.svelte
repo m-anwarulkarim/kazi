@@ -786,7 +786,7 @@
 
 <!-- Local -> Global -> Collection. The pharmacy page already lists its local products and stores above,
      so it only continues with Global and Collection. -->
-<ScopedCatalogue businessType={catalogueType} scopes={vertical === 'pharmacy' ? ['global', 'collection'] : ['local', 'global', 'collection']} />
+<ScopedCatalogue businessType={catalogueType} service={vertical === 'pharmacy' ? 'pharmacy' : ''} scopes={vertical === 'pharmacy' ? ['global', 'collection'] : ['local', 'global', 'collection']} />
 
 {#if rxOrderOpen}
 	<div

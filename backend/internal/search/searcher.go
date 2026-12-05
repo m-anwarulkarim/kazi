@@ -2,6 +2,7 @@ package search
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 
 	"github.com/meilisearch/meilisearch-go"
@@ -78,4 +79,21 @@ func (s *SearchClient) SearchProducts(ctx context.Context, opts SearchOpts) (*Se
 		ProcessingTimeMs: resp.ProcessingTimeMs,
 		Query:            opts.Query,
 	}, nil
+}
+
+// HitMaps returns the hits as editable maps that share storage with the result, so a caller can add
+// fields (for example the display currency) before the result is sent. Nil when there are no search hits.
+func (r *SearchResult) HitMaps() []map[string]json.RawMessage {
+	if r == nil {
+		return nil
+	}
+	hits, ok := r.Hits.([]meilisearch.Hit)
+	if !ok {
+		return nil
+	}
+	out := make([]map[string]json.RawMessage, len(hits))
+	for i, h := range hits {
+		out[i] = map[string]json.RawMessage(h)
+	}
+	return out
 }

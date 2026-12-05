@@ -179,6 +179,7 @@ func NewRestaurantService(repo RestaurantRepository, db *gorm.DB, rdb *redis.Cli
 	EnsureBusinessTypesSchema(db)
 	EnsureCategoryTreeSchema(db)
 	EnsureChangeRequestSchema(db)
+	EnsureProductOriginSchema(db)
 	return &restaurantService{repo: repo, db: db, rdb: rdb, searchClient: searchClient}
 }
 
@@ -651,6 +652,13 @@ func (s *restaurantService) CreateProduct(ctx context.Context, req *CreateProduc
 	if len(req.DietaryTags) > 0 {
 		product.DietaryTags = models.StringArr(req.DietaryTags)
 	}
+	if req.CountryOfOrigin != nil {
+		origin, err := normalizeCountryOfOrigin(*req.CountryOfOrigin)
+		if err != nil {
+			return nil, err
+		}
+		product.CountryOfOrigin = origin
+	}
 
 	if err := s.db.WithContext(ctx).Create(product).Error; err != nil {
 		return nil, fmt.Errorf("failed to create product: %w", err)
@@ -715,6 +723,13 @@ func (s *restaurantService) UpdateProduct(ctx context.Context, merchantID, produ
 	}
 	if req.PrepTimeMin != nil && *req.PrepTimeMin > 0 {
 		product.PrepTimeMin = req.PrepTimeMin
+	}
+	if req.CountryOfOrigin != nil {
+		origin, err := normalizeCountryOfOrigin(*req.CountryOfOrigin)
+		if err != nil {
+			return nil, err
+		}
+		product.CountryOfOrigin = origin
 	}
 	if req.StockQty != nil && *req.StockQty >= 0 {
 		product.StockQuantity = req.StockQty
@@ -1181,6 +1196,58 @@ func (s *restaurantService) SearchMerchants(ctx context.Context, query string, l
 // SearchProducts searches products by the whole query, then by known dish-name synonyms
 // (so Bangla voice-search spelling variants still match), then word by word.
 func (s *restaurantService) SearchProducts(ctx context.Context, query string, merchantID *uuid.UUID, limit, offset int, coords ...float64) (*search.SearchResult, error) {
+	res, err := s.searchProductsWithFallback(ctx, query, merchantID, limit, offset, coords...)
+	if err == nil {
+		s.attachProductCurrency(ctx, res)
+	}
+	return res, err
+}
+
+// attachProductCurrency adds a "currency" field to every product hit: the store's own currency, so the app can show
+// the price in the viewer's currency instead of assuming one. The search index itself stores no currency.
+func (s *restaurantService) attachProductCurrency(ctx context.Context, res *search.SearchResult) {
+	hits := res.HitMaps()
+	if len(hits) == 0 {
+		return
+	}
+	ids := make([]string, 0, len(hits))
+	for _, h := range hits {
+		var id string
+		if json.Unmarshal(h["id"], &id) == nil && id != "" {
+			ids = append(ids, id)
+		}
+	}
+	if len(ids) == 0 {
+		return
+	}
+	var rows []struct {
+		ID       string `gorm:"column:id"`
+		Currency string `gorm:"column:currency"`
+	}
+	if err := s.db.WithContext(ctx).Raw(`
+		SELECT p.id::text AS id, COALESCE(NULLIF(mc.currency, ''), NULLIF(p.currency, ''), 'BDT') AS currency
+		FROM products p JOIN merchants m ON m.id = p.merchant_id LEFT JOIN countries mc ON mc.id = m.country_id
+		WHERE p.id::text IN ?`, ids).Scan(&rows).Error; err != nil {
+		return // prices still render, in the default currency
+	}
+	byID := make(map[string]string, len(rows))
+	for _, r := range rows {
+		byID[r.ID] = r.Currency
+	}
+	for _, h := range hits {
+		var id string
+		if json.Unmarshal(h["id"], &id) != nil {
+			continue
+		}
+		if cur, ok := byID[id]; ok {
+			if raw, err := json.Marshal(cur); err == nil {
+				h["currency"] = raw
+			}
+		}
+	}
+}
+
+func (s *restaurantService) searchProductsWithFallback(ctx context.Context, query string, merchantID *uuid.UUID, limit, offset int, coords ...float64) (*search.SearchResult, error) {
 	clean := cleanSearchQuery(query)
 	res, err := s.searchProductsTerm(ctx, clean, merchantID, limit, offset, coords...)
 	if err != nil || (res != nil && res.TotalHits > 0) || offset > 0 || clean == "" {
@@ -1205,6 +1272,7 @@ type TrendingDish struct {
 	MerchantSlug string    `json:"merchant_slug" gorm:"column:merchant_slug"`
 	ImageURL     string    `json:"image_url,omitempty" gorm:"column:image_url"`
 	Price        int64     `json:"price" gorm:"column:price"`
+	Currency     string    `json:"currency" gorm:"column:currency"`
 	OrderCount   int64     `json:"order_count" gorm:"column:order_count"`
 }
 
@@ -1248,17 +1316,19 @@ func (s *restaurantService) Trending(ctx context.Context, lat, lng, radiusKm flo
 		SELECT p.id AS product_id, p.name, COALESCE(p.name_bn, '') AS name_bn,
 			m.id AS merchant_id, m.business_name AS merchant_name, m.slug AS merchant_slug,
 			COALESCE(p.image_urls[1], '') AS image_url, p.price,
+			COALESCE(NULLIF(mc.currency, ''), NULLIF(p.currency, ''), 'BDT') AS currency,
 			SUM(oi.quantity)::bigint AS order_count
 		FROM order_items oi
 		JOIN orders o ON o.id = oi.order_id
 		JOIN products p ON p.id = oi.product_id
 		JOIN merchants m ON m.id = p.merchant_id
+		LEFT JOIN countries mc ON mc.id = m.country_id
 		WHERE o.created_at >= now() - (? * interval '1 day')
 			AND o.status NOT IN ('cancelled', 'refunded')
 			AND p.deleted_at IS NULL AND p.is_available = true
 			AND m.status = 'active' AND m.deleted_at IS NULL
 			AND ST_DWithin(m.location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ? * 1000)
-		GROUP BY p.id, p.name, p.name_bn, m.id, m.business_name, m.slug, p.image_urls, p.price
+		GROUP BY p.id, p.name, p.name_bn, m.id, m.business_name, m.slug, p.image_urls, p.price, mc.currency, p.currency
 		ORDER BY order_count DESC
 		LIMIT ?
 	`, days, lng, lat, radiusKm, limit).Scan(&res.Dishes).Error; err != nil {

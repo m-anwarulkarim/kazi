@@ -156,6 +156,8 @@ type Product struct {
 	ShippingWeightGram *int    `json:"shipping_weight_gram,omitempty"`
 	ShippingCategory   *string `gorm:"size:30" json:"shipping_category,omitempty"` // frozen, dry, ambient, fragile
 	ShelfLifeDays      *int    `json:"shelf_life_days,omitempty"`
+	// Optional: where the product was made or grown, as an ISO 3166-1 alpha-2 code (BD, GB, US ...).
+	CountryOfOrigin *string `gorm:"size:2;column:country_of_origin" json:"country_of_origin,omitempty"`
 	GlobalPrice        *int64  `json:"global_price,omitempty"`
 	GlobalCurrency     *string `gorm:"size:3" json:"global_currency,omitempty"`
 	ArchivedAt      *time.Time     `json:"archived_at,omitempty"`

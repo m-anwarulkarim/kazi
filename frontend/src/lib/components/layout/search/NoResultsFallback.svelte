@@ -52,8 +52,9 @@
           restaurantId: td.merchant_id || '',
           restaurantName: td.merchant_name || t('restaurant'),
           name: td.name,
-          basePrice: Math.round(td.price / 100),
+          basePrice: td.price / 100,
           discountPrice: 0,
+          currency: td.currency,
           imageUrl: td.image_url || PLACEHOLDER_IMG,
         });
       }
@@ -132,9 +133,9 @@
 												</a>
 												<div class="text-[10px] text-slate-400 truncate">{item.restaurantName}</div>
 												<div class="flex items-center gap-1.5 mt-0.5">
-													<span class="text-xs font-black text-emerald-700 dark:text-emerald-400">৳{finalPrice.toLocaleString()}</span>
+													<span class="text-xs font-black text-emerald-700 dark:text-emerald-400">{i18n.formatPrice(finalPrice, item.currency)}</span>
 													{#if item.discountPrice > 0}
-														<span class="text-[10px] text-slate-400 line-through">৳{item.basePrice.toLocaleString()}</span>
+														<span class="text-[10px] text-slate-400 line-through">{i18n.formatPrice(item.basePrice, item.currency)}</span>
 													{/if}
 												</div>
 											</div>

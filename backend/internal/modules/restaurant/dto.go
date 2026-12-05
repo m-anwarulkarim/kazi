@@ -87,6 +87,8 @@ type CreateProductRequest struct {
 	PrepTimeMin int        `json:"prep_time_min,omitempty"`
 	TrackStock  bool       `json:"track_stock,omitempty"`
 	DietaryTags []string              `json:"dietary_tags,omitempty"`
+	// optional ISO country code of origin, e.g. "BD"
+	CountryOfOrigin *string `json:"country_of_origin,omitempty"`
 	SortOrder   int                   `json:"sort_order,omitempty"`
 	Variants    []ProductVariantInput `json:"variants,omitempty"`
 	Addons      []ProductAddonInput   `json:"addons,omitempty"`
@@ -109,6 +111,8 @@ type UpdateProductRequest struct {
 	PrepTimeMin    *int       `json:"prep_time_min,omitempty"`
 	StockQty      *int       `json:"stock_quantity,omitempty"`
 	DietaryTags   []string               `json:"dietary_tags,omitempty"`
+	// optional ISO country code of origin; an empty string clears it
+	CountryOfOrigin *string `json:"country_of_origin,omitempty"`
 	IsAvailable   *bool                  `json:"is_available,omitempty"`
 	Variants      *[]ProductVariantInput `json:"variants,omitempty"`
 	Addons        *[]ProductAddonInput   `json:"addons,omitempty"`

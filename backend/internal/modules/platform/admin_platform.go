@@ -59,6 +59,7 @@ func NewHandler(db *gorm.DB, rdb *redis.Client, aiSvc *aimod.AIService) *Handler
 	h := &Handler{db: db, rdb: rdb, ai: aiSvc}
 	EnsureDeliveryExtrasSchema(db)
 	EnsureHomeSectionsSchema(db)
+	EnsurePhoneLookupIndexes(db)
 	h.migratePaymentSecretsToEncrypted(context.Background())
 	return h
 }

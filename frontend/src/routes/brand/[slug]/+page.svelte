@@ -49,6 +49,8 @@
 	}
 
 	interface BrandProduct {
+		/** currency of the prices (the store's own) */
+		currency?: string;
 		id: string;
 		restaurantId: string;
 		restaurantName: string;
@@ -138,11 +140,12 @@
 							for (const cat of mRes.data) {
 								for (const it of cat.products || cat.items || []) {
 									if (it.is_available === false) continue;
-									const sell = Math.round((it.price || 0) / 100);
+									const sell = (it.price || 0) / 100;
 									const old =
-										it.compare_at_price && it.compare_at_price > it.price ? Math.round(it.compare_at_price / 100) : 0;
+										it.compare_at_price && it.compare_at_price > it.price ? it.compare_at_price / 100 : 0;
 									dishes.push({
 										id: it.id,
+										currency: it.currency,
 										restaurantId: r.id,
 										restaurantName: r.business_name,
 										name: it.name,
@@ -229,7 +232,7 @@
 		const added = cart.addItem(
 			dish.restaurantId,
 			dish.restaurantName,
-			{ id: dish.id, name: dish.name, price, image: dish.imageUrl },
+			{ id: dish.id, name: dish.name, price, image: dish.imageUrl, currency: dish.currency },
 			1,
 			[]
 		);
@@ -569,9 +572,9 @@
 					<div class="p-3.5 pt-0 border-t border-slate-100 dark:border-slate-800/80 mt-2 flex items-center justify-between gap-3">
 						<div>
 							<div class="flex items-baseline gap-1.5">
-								<span class="text-base font-black text-slate-900 dark:text-white">৳{toBengaliNum(finalPrice)}</span>
+								<span class="text-base font-black text-slate-900 dark:text-white">{i18n.formatPrice(finalPrice, dish.currency)}</span>
 								{#if dish.discountPrice > 0}
-									<span class="text-xs text-slate-400 dark:text-slate-500 line-through">৳{toBengaliNum(dish.basePrice)}</span>
+									<span class="text-xs text-slate-400 dark:text-slate-500 line-through">{i18n.formatPrice(dish.basePrice, dish.currency)}</span>
 								{/if}
 							</div>
 							<span class="text-[10px] text-emerald-600 font-semibold block">তাজা ডেলিভারি</span>

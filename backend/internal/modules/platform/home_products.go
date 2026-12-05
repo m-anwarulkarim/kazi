@@ -49,6 +49,9 @@ type homeProduct struct {
 	DistanceKm   *float64         `json:"distance_km" gorm:"column:distance_km"`
 	IsGlobal     bool             `json:"is_global" gorm:"column:is_global"`
 	IsLocal      bool             `json:"is_local" gorm:"column:is_local"`
+	Origin       string           `json:"country_of_origin,omitempty" gorm:"column:country_of_origin"`
+	BaseType     string           `json:"-" gorm:"column:base_type"`
+	Primary      bool             `json:"-" gorm:"-"`
 	IsFeatured   bool             `json:"-" gorm:"column:is_featured"`
 	RecentSold   int64            `json:"-" gorm:"column:recent_sold"`
 	TotalSold    int64            `json:"-" gorm:"column:total_sold"`
@@ -59,7 +62,7 @@ type homeProduct struct {
 const homeGlobalCond = `(p.is_global_shippable = true AND m.global_shipping_enabled = true)`
 const homeCollectionCond = `((m.business_type IS NULL OR m.business_type IN ('restaurant', 'cloud_kitchen')) OR ` + homeGlobalCond + `)`
 
-func (h *Handler) homeProductCandidates(ctx context.Context, scope string, lat, lng float64, hasGeo bool, radiusKm float64, businessType string, userID *uuid.UUID) ([]homeProduct, error) {
+func (h *Handler) homeProductCandidates(ctx context.Context, scope string, lat, lng float64, hasGeo bool, radiusKm float64, businessType string, rule *relevanceRule, userID *uuid.UUID) ([]homeProduct, error) {
 	args := []interface{}{}
 
 	// distance and the "is this store in the local area" flag
@@ -102,7 +105,7 @@ func (h *Handler) homeProductCandidates(ctx context.Context, scope string, lat, 
 		}
 	default: // collection
 		switch {
-		case businessType == "":
+		case businessType == "" && rule == nil:
 			where = append(where, homeCollectionCond)
 		case hasGeo: // a service page: what is deliverable here, plus what ships worldwide
 			where = append(where, `(ST_DWithin(m.location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ?) OR `+homeGlobalCond+`)`)
@@ -111,7 +114,11 @@ func (h *Handler) homeProductCandidates(ctx context.Context, scope string, lat, 
 			where = append(where, homeGlobalCond)
 		}
 	}
-	if businessType != "" {
+	if rule != nil { // a service page: the stores that really serve it, which replaces the plain business-type filter
+		cond, rargs := rule.cond()
+		where = append(where, cond)
+		args = append(args, rargs...)
+	} else if businessType != "" {
 		cond, bargs := homeBusinessTypeCond("m.business_type", businessType)
 		where = append(where, cond)
 		args = append(args, bargs...)
@@ -129,15 +136,16 @@ func (h *Handler) homeProductCandidates(ctx context.Context, scope string, lat, 
 			       m.id AS merchant_id, m.business_name AS merchant_name, m.slug AS merchant_slug, m.logo_url AS merchant_logo,
 			       COALESCE(m.business_type, '') AS business_type,
 			       COALESCE(m.rating_avg, 0)::float8 AS rating_avg, COALESCE(m.rating_count, 0)::bigint AS rating_count,
-			       %s AS distance_km, %s AS is_local, %s AS is_global, COALESCE(p.is_featured, false) AS is_featured,
+			       %s AS distance_km, %s AS is_local, %s AS is_global, COALESCE(p.is_featured, false) AS is_featured, COALESCE(p.country_of_origin, '') AS country_of_origin, %s AS base_type,
 			       row_number() OVER (PARTITION BY p.merchant_id ORDER BY p.is_featured DESC, p.created_at DESC) AS rn
 			FROM products p JOIN merchants m ON m.id = p.merchant_id LEFT JOIN countries mc ON mc.id = m.country_id
+			LEFT JOIN business_types bt ON bt.slug = m.business_type
 			WHERE %s
 		), cand AS (
 			SELECT * FROM base WHERE rn <= %d ORDER BY distance_km ASC NULLS LAST, rating_avg DESC LIMIT %d
 		)
 		SELECT c.id, c.name, c.name_bn, c.price, c.currency, c.image_urls, c.merchant_id, c.merchant_name, c.merchant_slug,
-		       c.merchant_logo, c.business_type, c.rating_avg, c.rating_count, c.distance_km, c.is_local, c.is_global, c.is_featured,
+		       c.merchant_logo, c.business_type, c.rating_avg, c.rating_count, c.distance_km, c.is_local, c.is_global, c.is_featured, c.country_of_origin, c.base_type,
 		       COALESCE(s.recent, 0) AS recent_sold, COALESCE(s.total, 0) AS total_sold, COALESCE(uo.cnt, 0) AS user_orders
 		FROM cand c
 		LEFT JOIN LATERAL (
@@ -146,7 +154,7 @@ func (h *Handler) homeProductCandidates(ctx context.Context, scope string, lat, 
 			FROM order_items oi
 			WHERE oi.product_id = c.id AND oi.status NOT IN ('unavailable')
 		) s ON true
-		%s`, priceExpr, curExpr, dist, localExpr, homeGlobalCond, strings.Join(where, " AND "), homeProductPerStoreSQL, homeProductPool, userJoin)
+		%s`, priceExpr, curExpr, dist, localExpr, homeGlobalCond, baseTypeExpr, strings.Join(where, " AND "), homeProductPerStoreSQL, homeProductPool, userJoin)
 
 	if userID != nil {
 		args = append(args, *userID)
@@ -171,7 +179,11 @@ func homeProductScore(p homeProduct, radiusKm float64) float64 {
 		feat = 1
 	}
 	repeat := math.Min(float64(p.UserOrders), 5) / 5.0
-	return rating*0.35 + volume*0.1 + sold*0.2 + near*0.1 + feat*0.1 + repeat*0.6
+	primary := 0.0
+	if p.Primary { // the stores that exist for this service come before the others that also carry it
+		primary = 1
+	}
+	return rating*0.35 + volume*0.1 + sold*0.2 + near*0.1 + feat*0.1 + repeat*0.6 + primary*0.5
 }
 
 // homeLimitPerMerchant keeps the first `per` products of every store, preserving order.
@@ -228,9 +240,20 @@ func (h *Handler) HomeProducts(w http.ResponseWriter, r *http.Request) {
 	}
 
 	ctx := r.Context()
+	// service=food|pharmacy: only stores that really serve it (see home_relevance.go)
+	service := strings.ToLower(strings.TrimSpace(q.Get("service")))
+	var rule *relevanceRule
+	if service != "" {
+		rl, ok := h.relevanceFor(ctx, service)
+		if !ok {
+			response.Error(w, http.StatusBadRequest, "unknown service")
+			return
+		}
+		rule = &rl
+	}
 	cacheKey := ""
 	if h.rdb != nil && userID == nil {
-		cacheKey = fmt.Sprintf("home:products:%s:%s:%s:%.2f:%.2f:%t:%d", scope, mode, businessType, lat, lng, hasGeo, limit)
+		cacheKey = fmt.Sprintf("home:products:%s:%s:%s:%s:%.2f:%.2f:%t:%d", scope, mode, businessType, service, lat, lng, hasGeo, limit)
 		if raw, err := h.rdb.Get(ctx, cacheKey).Bytes(); err == nil && len(raw) > 0 {
 			w.Header().Set("Content-Type", "application/json")
 			w.Header().Set("X-Cache", "HIT")
@@ -240,11 +263,17 @@ func (h *Handler) HomeProducts(w http.ResponseWriter, r *http.Request) {
 	}
 
 	radius := h.homeRadiusKm(ctx)
-	cands, err := h.homeProductCandidates(ctx, scope, lat, lng, hasGeo, radius, businessType, userID)
+	cands, err := h.homeProductCandidates(ctx, scope, lat, lng, hasGeo, radius, businessType, rule, userID)
 	if err != nil {
 		log.Printf("[home] products %s/%s: %v", scope, mode, err)
 		response.Error(w, http.StatusInternalServerError, "Failed to load products")
 		return
+	}
+
+	if rule != nil {
+		for i := range cands {
+			cands[i].Primary = rule.isPrimary(cands[i].BaseType)
+		}
 	}
 
 	switch mode {

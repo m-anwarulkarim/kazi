@@ -90,6 +90,8 @@ export interface HomeProduct {
 	distance_km: number | null;
 	is_global: boolean;
 	is_local: boolean;
+	/** optional ISO country code the product comes from */
+	country_of_origin?: string;
 	reason?: 'reorder' | 'top_pick';
 }
 

@@ -195,12 +195,11 @@
 
   function handleAddToCart(product: Product, merchantName: string) {
     // `price` is the selling price; compare_at_price is only the old (crossed-out) price.
-    const pricePaisa = product.price;
-    const price = Math.round(pricePaisa / 100);
+    const price = product.price / 100;
     const added = cart.addItem(
       product.merchant_id,
       merchantName || (product as any).merchant_name || (i18n.isBangla ? "রেস্তোরাঁ" : "Restaurant"),
-      { id: product.id, name: product.name, price },
+      { id: product.id, name: product.name, price, currency: (product as any).currency },
       1,
       [],
     );
@@ -740,7 +739,7 @@
         {:else}
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {#each products as p}
-              {@const price = (p.compare_at_price && p.compare_at_price > 0 ? p.compare_at_price : p.price) / 100}
+              {@const price = p.price / 100}
               {@const prodAny = p as any}
               {@const pEta = getDeliveryEstimate({
                 distanceKm: prodAny.distance_km,
@@ -797,7 +796,7 @@
                   <div class="flex items-center justify-between mt-2">
                     <span
                       class="text-xs font-black text-slate-900 dark:text-white"
-                      >৳{price.toFixed(0)}</span
+                      >{i18n.formatPrice(price, prodAny.currency)}</span
                     >
                     <Button
                       onclick={() => handleAddToCart(p, prodAny.merchant_name || "")}

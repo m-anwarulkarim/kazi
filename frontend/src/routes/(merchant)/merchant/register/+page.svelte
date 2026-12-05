@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import { api } from "$lib/api";
@@ -17,6 +17,8 @@
   import * as Select from "$lib/components/ui/select/index.js";
   import { toast } from "svelte-sonner";
   import SignupVisualPanel from "./_components/SignupVisualPanel.svelte";
+  import { parseForm, firstInvalid, type FormErrors } from "$lib/validation/zod-form";
+  import { registerSchema, REGISTER_FIELD_IDS, REGISTER_FIELD_ORDER } from "./_lib/schema";
   import {
     Store,
     User,
@@ -77,6 +79,18 @@
 
   let submitting = $state(false);
   let errorMsg = $state("");
+  /** one message per invalid field (from the Zod schema); cleared as the person edits */
+  let fieldErrors = $state<FormErrors>({});
+  // An error disappears as soon as that field is edited.
+  let previousValues: Record<string, string> = {};
+  $effect(() => {
+    const current: Record<string, string> = { businessName, customType, fullName, phone, email, pickupAddress, password, confirmPassword };
+    untrack(() => {
+      const cleared = Object.keys(fieldErrors).filter((k) => k in previousValues && previousValues[k] !== current[k]);
+      if (cleared.length) fieldErrors = Object.fromEntries(Object.entries(fieldErrors).filter(([k]) => !cleared.includes(k)));
+    });
+    previousValues = current;
+  });
 
   let countryPickerOpen = $state(false);
   let countrySearch = $state("");
@@ -250,47 +264,25 @@
     e.preventDefault();
     errorMsg = "";
 
-    if (!businessName.trim() || businessName.trim().length < 2) {
-      errorMsg = "Please enter your business name.";
+    const parsed = parseForm(
+      registerSchema({
+        isOtherType,
+        countryCode: selectedCountry,
+        phoneExample: activeCountry.placeholder,
+        normalizePhone: (raw) => normalizePhone(raw, selectedCountry),
+        phoneTaken: phoneAvailability === "taken",
+        emailTaken: emailAvailability === "taken"
+      }),
+      { businessName, customType, fullName, phone, email, pickupAddress, password, confirmPassword }
+    );
+    fieldErrors = parsed.errors;
+    if (!parsed.ok) {
+      const first = firstInvalid([...REGISTER_FIELD_ORDER], parsed.errors);
+      errorMsg = first ? parsed.errors[first] : "Please check your details.";
+      if (first) document.getElementById(REGISTER_FIELD_IDS[first])?.focus();
       return;
     }
-    if (isOtherType && customType.trim().length < 2) {
-      errorMsg = "Please tell us your business type.";
-      return;
-    }
-    if (!fullName.trim() || fullName.trim().length < 2) {
-      errorMsg = "Please enter your full name.";
-      return;
-    }
-    const normPhone = normalizePhone(phone, selectedCountry);
-    if (!normPhone) {
-      errorMsg = `Please enter a valid ${selectedCountry} mobile number (e.g. ${activeCountry.placeholder}).`;
-      return;
-    }
-    if (phoneAvailability === "taken") {
-      errorMsg = "This mobile number is already registered. Please sign in or use another number.";
-      return;
-    }
-    if (!emailValid) {
-      errorMsg = "Please enter a valid email address.";
-      return;
-    }
-    if (emailAvailability === "taken") {
-      errorMsg = "This email address is already registered. Please sign in or use another email.";
-      return;
-    }
-    if (!pickupAddress.trim() || pickupAddress.trim().length < 4) {
-      errorMsg = "Please enter your exact store / pickup address.";
-      return;
-    }
-    if (password.length < 6) {
-      errorMsg = "Password must be at least 6 characters.";
-      return;
-    }
-    if (password !== confirmPassword) {
-      errorMsg = "Passwords do not match.";
-      return;
-    }
+    const normPhone = normalizePhone(phone, selectedCountry) as string;
 
     submitting = true;
     try {
@@ -356,7 +348,7 @@
           </p>
         </div>
 
-        <form onsubmit={handleFormSubmit} autocomplete="off" class="space-y-5">
+        <form onsubmit={handleFormSubmit} novalidate autocomplete="off"class="space-y-5">
           <!-- Business Name & Your Name -->
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div class="space-y-1.5">
@@ -367,6 +359,7 @@
                 <Store class="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none z-10" />
                 <Input
                   id="ms-business-name"
+                  aria-invalid={fieldErrors.businessName ? "true" : undefined}
                   type="text"
                   required
                   bind:value={businessName}
@@ -384,6 +377,7 @@
                 <User class="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none z-10" />
                 <Input
                   id="ms-your-name"
+                  aria-invalid={fieldErrors.fullName ? "true" : undefined}
                   type="text"
                   required
                   bind:value={fullName}
@@ -470,6 +464,7 @@
                 </Popover.Root>
                 <input
                   id="ms-phone"
+                  aria-invalid={fieldErrors.phone ? "true" : undefined}
                   type="tel"
                   inputmode="tel"
                   maxlength={15}
@@ -534,6 +529,7 @@
                 <Mail class="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none z-10" />
                 <Input
                   id="ms-email"
+                  aria-invalid={fieldErrors.email ? "true" : undefined}
                   type="email"
                   required
                   value={email}
@@ -571,6 +567,7 @@
             <div class="relative">
               <Textarea
                 id="ms-pickup-address"
+                aria-invalid={fieldErrors.pickupAddress ? "true" : undefined}
                 name="kazi_store_pickup_search"
                 rows={3}
                 required
@@ -652,6 +649,7 @@
               <div class="space-y-2 rounded-xl border border-amber-500/30 bg-amber-500/5 p-3">
                 <Input
                   id="ms-custom-type"
+                  aria-invalid={fieldErrors.customType ? "true" : undefined}
                   bind:value={customType}
                   maxlength={80}
                   required
@@ -683,6 +681,7 @@
               <div class="relative">
                 <Input
                   id="ms-password"
+                  aria-invalid={fieldErrors.password ? "true" : undefined}
                   type={showPassword ? "text" : "password"}
                   required
                   minlength={6}
@@ -707,6 +706,7 @@
               <div class="relative">
                 <Input
                   id="ms-confirm-password"
+                  aria-invalid={fieldErrors.confirmPassword ? "true" : undefined}
                   type={showConfirmPassword ? "text" : "password"}
                   required
                   minlength={6}

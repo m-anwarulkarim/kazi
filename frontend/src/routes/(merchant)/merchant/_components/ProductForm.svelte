@@ -5,6 +5,7 @@
 	import { country } from '$lib/stores/country.svelte';
 	import { toast } from 'svelte-sonner';
 	import { Button } from '$lib/components/ui/button/index.js';
+	import CountrySelect from '$lib/components/shared/country-select.svelte';
 	import { Upload, RefreshCw, Globe, Plus, Trash2, Layers, UtensilsCrossed, FolderTree, Star, Check, ArrowRight, ArrowLeft, Search, Sparkles } from 'lucide-svelte';
 	import {
 		buildProductPayload,
@@ -265,6 +266,7 @@
 			discount_reason: '',
 			image_url: '',
 			prep_time_min: '',
+			country_of_origin: '',
 			stock_quantity: '',
 			low_stock_threshold: ''
 		};
@@ -524,6 +526,10 @@
 				<div>
 					<label for="pf-prep" class={labelCls}>{i18n.isBangla ? 'প্রস্তুতির সময় (মিনিট)' : 'Prep Time (minutes)'}</label>
 					<input id="pf-prep" type="number" min="0" max="240" bind:value={form.prep_time_min} placeholder="20" class="{inputCls} font-mono" />
+				</div>
+				<div>
+					<label for="pf-origin" class={labelCls}>{i18n.isBangla ? 'উৎপত্তির দেশ (ঐচ্ছিক)' : 'Country of origin (optional)'}</label>
+					<CountrySelect id="pf-origin" bind:value={form.country_of_origin} placeholder={i18n.isBangla ? 'নির্বাচন করুন' : 'Not specified'} clearLabel={i18n.isBangla ? 'উল্লেখ নেই' : 'Not specified'} />
 				</div>
 			</div>
 		</section>

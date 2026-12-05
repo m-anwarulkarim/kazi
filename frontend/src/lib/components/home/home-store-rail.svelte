@@ -27,7 +27,8 @@
 		linkLabel = '',
 		eager = false,
 		scope = 'local',
-		cards
+		cards,
+		service = ''
 	}: {
 		mode: 'recommended' | 'trending' | 'popular' | 'category';
 		businessType?: string;
@@ -43,6 +44,8 @@
 		scope?: HomeScope;
 		/** card type; defaults to stores for local and products for global / collection */
 		cards?: 'stores' | 'products';
+		/** food | pharmacy: only stores that really serve that service (see the server's relevance rules) */
+		service?: string;
 	} = $props();
 
 	const kind = $derived(cards ?? (scope === 'local' ? 'stores' : 'products'));
@@ -103,7 +106,8 @@
 		const mine = ++seq;
 		status = 'loading';
 		const params = new URLSearchParams({ mode, limit: String(limit) });
-		if (businessType) params.set('business_type', businessType);
+		if (service && kind === 'products') params.set('service', service);
+		else if (businessType) params.set('business_type', businessType);
 		if (Number.isFinite(userLocation.lat) && Number.isFinite(userLocation.lng)) {
 			params.set('lat', String(userLocation.lat));
 			params.set('lng', String(userLocation.lng));
@@ -130,6 +134,7 @@
 		void limit;
 		void scope;
 		void kind;
+		void service;
 		void load();
 	});
 

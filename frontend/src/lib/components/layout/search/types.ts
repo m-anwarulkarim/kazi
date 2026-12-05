@@ -20,6 +20,8 @@ export interface DishItem {
 	description?: string;
 	basePrice: number;
 	discountPrice: number;
+	/** currency of the prices above (the store's own) */
+	currency?: string;
 	imageUrl?: string;
 }
 
@@ -30,6 +32,8 @@ export interface ApiProductHit {
 	name_bn?: string;
 	description?: string;
 	price: number;
+	/** the store's own currency; shown to the viewer in their currency */
+	currency?: string;
 	merchant_id?: string;
 	merchant_name?: string;
 	distance_km?: number;
@@ -60,6 +64,7 @@ export interface TrendingDish {
 	merchant_slug: string;
 	image_url?: string;
 	price: number;
+	currency?: string;
 	order_count: number;
 }
 

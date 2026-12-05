@@ -31,6 +31,7 @@ type CollectionProduct struct {
 	IsGlobal       bool             `json:"is_global" gorm:"column:is_global"`
 	IsLocal        bool             `json:"is_local" gorm:"column:is_local"`
 	ShippingType   *string          `json:"shipping_category,omitempty" gorm:"column:shipping_category"`
+	Origin         string           `json:"country_of_origin,omitempty" gorm:"column:country_of_origin"`
 }
 
 // GET /restaurants/collection/products
@@ -135,7 +136,7 @@ func (h *RestaurantHandler) CollectionProducts(w http.ResponseWriter, r *http.Re
 		` + distExpr + ` AS distance_km,
 		` + globalCond + ` AS is_global,
 		` + localExpr + ` AS is_local,
-		p.shipping_category ` + base + where + ` ORDER BY ` + order + ` LIMIT ? OFFSET ?`
+		p.shipping_category, COALESCE(p.country_of_origin, '') AS country_of_origin ` + base + where + ` ORDER BY ` + order + ` LIMIT ? OFFSET ?`
 
 	full := append([]interface{}{}, args...)
 	if hasPos {

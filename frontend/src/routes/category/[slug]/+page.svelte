@@ -129,6 +129,8 @@
 	};
 
 	interface CategoryProduct {
+		/** currency of the prices (the store's own) */
+		currency?: string;
 		id: string;
 		restaurantId: string;
 		restaurantName: string;
@@ -166,6 +168,7 @@
 		merchantSlug: string;
 		imageUrl: string;
 		price: number;
+		currency?: string;
 		shippingCategory: string;
 		estimatedDays: number | null;
 	}
@@ -214,12 +217,13 @@
 										const matches = keywords.some((kw) => searchStr.includes(kw.toLowerCase()));
 										if (matches) {
 											// price is the selling price in poisha; compare_at_price (if higher) is the old price.
-											const sell = Math.round((it.price || 0) / 100);
-											const old = it.compare_at_price && it.compare_at_price > it.price ? Math.round(it.compare_at_price / 100) : 0;
+											const sell = (it.price || 0) / 100;
+											const old = it.compare_at_price && it.compare_at_price > it.price ? it.compare_at_price / 100 : 0;
 											const basePrice = old || sell;
 											const discountPrice = old ? sell : 0;
 											dishes.push({
 												id: it.id,
+												currency: it.currency,
 												restaurantId: r.id,
 												restaurantName: r.business_name || r.name,
 												name: it.name,
@@ -275,7 +279,8 @@
 					merchantName: p.merchant_name,
 					merchantSlug: p.merchant_slug,
 					imageUrl: (p.image_urls && p.image_urls[0]) || PLACEHOLDER_IMG,
-					price: Math.round((p.global_price ?? p.price ?? 0) / 100),
+					price: (p.global_price > 0 ? p.global_price : (p.price ?? 0)) / 100,
+					currency: p.global_price > 0 ? (p.global_currency || p.currency) : p.currency,
 					shippingCategory: p.shipping_category || 'ambient',
 					// shelf_life_days is how long the product keeps, not how long shipping
 					// takes — only estimated_days (set when a destination country is known)
@@ -341,7 +346,7 @@
 		const added = cart.addItem(
 			dish.restaurantId,
 			dish.restaurantName,
-			{ id: dish.id, name: dish.name, price, image: dish.imageUrl },
+			{ id: dish.id, name: dish.name, price, image: dish.imageUrl, currency: dish.currency },
 			1,
 			[]
 		);
@@ -618,9 +623,9 @@
 					<div class="p-3.5 pt-0 border-t border-slate-100 dark:border-slate-800/80 mt-2 flex items-center justify-between gap-3">
 						<div>
 							<div class="flex items-baseline gap-1.5">
-								<span class="text-base font-black text-slate-900 dark:text-white">৳{toBengaliNum(finalPrice)}</span>
+								<span class="text-base font-black text-slate-900 dark:text-white">{i18n.formatPrice(finalPrice, dish.currency)}</span>
 								{#if dish.discountPrice > 0}
-									<span class="text-xs text-slate-400 dark:text-slate-500 line-through">৳{toBengaliNum(dish.basePrice)}</span>
+									<span class="text-xs text-slate-400 dark:text-slate-500 line-through">{i18n.formatPrice(dish.basePrice, dish.currency)}</span>
 								{/if}
 							</div>
 							<span class="text-[10px] text-emerald-600 font-semibold block">তাজা ডেলিভারি</span>
@@ -719,7 +724,7 @@
 							<h4 class="text-xs font-bold text-slate-900 dark:text-white line-clamp-2 leading-snug">{item.name}</h4>
 							<p class="text-[10px] text-slate-500 dark:text-slate-400 truncate">{item.merchantName}</p>
 							<div class="mt-auto flex items-center justify-between pt-1">
-								<span class="text-sm font-black text-slate-900 dark:text-white">৳{toBengaliNum(item.price)}</span>
+								<span class="text-sm font-black text-slate-900 dark:text-white">{i18n.formatPrice(item.price, item.currency)}</span>
 								<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-sky-100 dark:bg-sky-900/40 text-sky-700 dark:text-sky-300 text-[10px] font-bold">
 									🚢 {item.estimatedDays ? `${toBengaliNum(item.estimatedDays)} দিন` : 'শিপিং'}
 								</span>

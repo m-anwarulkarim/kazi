@@ -17,12 +17,15 @@
 	 */
 	let {
 		businessType,
+		service = '',
 		scopes = ['local', 'global', 'collection'],
 		first = '',
 		showSwitcher = true,
 		onfirst
 	}: {
 		businessType: string;
+		/** food | pharmacy: also include other stores that really carry this service, not only the stores of this type */
+		service?: string;
 		scopes?: HomeScope[];
 		first?: HomeScope | '';
 		showSwitcher?: boolean;
@@ -69,9 +72,9 @@
 	{#each ordered as s (s)}
 		{@const M = META[s]}
 		<div class="catalogue-part">
-			<HomeStoreRail mode="recommended" scope={s} cards="products" {businessType} limit={12} eyebrow={isBn ? M.bn : M.en} title={isBn ? 'আপনার জন্য বাছাই' : 'Picked for you'} subtitle={isBn ? M.hintBn : M.hintEn} />
-			<HomeStoreRail mode="trending" scope={s} cards="products" {businessType} limit={12} title={isBn ? 'ট্রেন্ডিং' : 'Trending'} />
-			<HomeStoreRail mode="popular" scope={s} cards="products" {businessType} limit={12} title={isBn ? 'জনপ্রিয়' : 'Popular'} />
+			<HomeStoreRail mode="recommended" scope={s} cards="products" {businessType} {service} limit={12} eyebrow={isBn ? M.bn : M.en} title={isBn ? 'আপনার জন্য বাছাই' : 'Picked for you'} subtitle={isBn ? M.hintBn : M.hintEn} />
+			<HomeStoreRail mode="trending" scope={s} cards="products" {businessType} {service} limit={12} title={isBn ? 'ট্রেন্ডিং' : 'Trending'} />
+			<HomeStoreRail mode="popular" scope={s} cards="products" {businessType} {service} limit={12} title={isBn ? 'জনপ্রিয়' : 'Popular'} />
 		</div>
 	{/each}
 </div>

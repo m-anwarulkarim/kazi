@@ -222,6 +222,12 @@ func (h *Handler) GetFeaturedDishesBatch(w http.ResponseWriter, r *http.Request)
 		Currency       string         `gorm:"column:currency"`
 	}
 
+	// Food page: restaurants and takeaways first, plus other stores only for products that are really prepared meals.
+	foodRule, _ := h.relevanceFor(r.Context(), "food")
+	foodCond, foodRuleArgs := foodRule.cond()
+	featuredArgs := append([]interface{}{lng, lat}, foodRuleArgs...)
+	featuredArgs = append(featuredArgs, lng, lat, radiusKm, limit)
+
 	_ = h.db.WithContext(r.Context()).Raw(`
 		SELECT
 			p.id, p.merchant_id, m.business_name AS restaurant_name,
@@ -239,12 +245,13 @@ func (h *Handler) GetFeaturedDishesBatch(w http.ResponseWriter, r *http.Request)
 		FROM products p
 		JOIN merchants m ON m.id = p.merchant_id
 		LEFT JOIN countries mc ON mc.id = m.country_id
+		LEFT JOIN business_types bt ON bt.slug = m.business_type
 		WHERE p.is_available = true AND p.deleted_at IS NULL AND m.status = 'active' AND m.deleted_at IS NULL
-			AND (m.business_type IS NULL OR m.business_type NOT IN ('grocery', 'grocery_mart', 'mart', 'pharmacy', 'convenience', 'retail', 'super_store', 'pound_store', 'corner_shop'))
+			AND `+foodCond+`
 			AND (m.location IS NULL OR ST_Distance(m.location::geography, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography) / 1000.0 <= ?)
 		ORDER BY m.rating_avg DESC NULLS LAST, distance_km ASC
 		LIMIT ?
-	`, lng, lat, lng, lat, radiusKm, limit).Scan(&rows)
+	`, featuredArgs...).Scan(&rows)
 
 	out := make([]map[string]interface{}, 0, len(rows))
 	for _, d := range rows {
@@ -739,6 +746,11 @@ func (h *Handler) GetPersonalizedFeed(w http.ResponseWriter, r *http.Request) {
 
 	radiusKm := h.deliveryRadiusKm(ctx)
 
+	feedRule, _ := h.relevanceFor(ctx, "food")
+	feedCond, feedRuleArgs := feedRule.cond()
+	feedArgs := append([]interface{}{lng, lat}, feedRuleArgs...)
+	feedArgs = append(feedArgs, lng, lat, radiusKm)
+
 	_ = h.db.WithContext(ctx).Raw(`
 		SELECT
 			p.id, p.merchant_id, p.name, COALESCE(p.name_bn, '') AS name_bn,
@@ -754,12 +766,13 @@ func (h *Handler) GetPersonalizedFeed(w http.ResponseWriter, r *http.Request) {
 		FROM products p
 		JOIN merchants m ON m.id = p.merchant_id
 		LEFT JOIN countries mc ON mc.id = m.country_id
+		LEFT JOIN business_types bt ON bt.slug = m.business_type
 		WHERE p.is_available = true AND p.deleted_at IS NULL AND m.status = 'active' AND m.deleted_at IS NULL
-			AND (m.business_type IS NULL OR m.business_type NOT IN ('grocery', 'grocery_mart', 'mart', 'pharmacy', 'convenience', 'retail', 'super_store', 'pound_store', 'corner_shop'))
+			AND `+feedCond+`
 			AND m.location IS NOT NULL
 			AND ST_DWithin(m.location::geography, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ? * 1000)
 		LIMIT 160
-	`, lng, lat, lng, lat, radiusKm).Scan(&rawDishes)
+	`, feedArgs...).Scan(&rawDishes)
 
 	type scoredDish struct {
 		Item  map[string]interface{}

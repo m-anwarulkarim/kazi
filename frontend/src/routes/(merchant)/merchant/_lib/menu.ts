@@ -13,6 +13,7 @@ interface RawProduct {
 	name_bn?: string;
 	description?: string;
 	description_bn?: string;
+	country_of_origin?: string;
 	price?: number;
 	compare_at_price?: number | null;
 	discount_reason?: string;
@@ -51,6 +52,7 @@ export interface MenuItem {
 	compare_at_price: number | null; // BDT or null
 	discount_reason: string;
 	prep_time_min: number | null;
+	country_of_origin?: string;
 	stock_quantity: number | null;
 	dietary_tags: string[];
 	food_type: DietaryType;
@@ -115,6 +117,8 @@ export interface ProductFormState {
 	category_id: string;
 	image_url: string;
 	prep_time_min: number | '';
+	/** optional ISO country code of origin; empty = not set */
+	country_of_origin: string;
 	stock_quantity: number | '';
 	low_stock_threshold?: number | '';
 	dietary_type: DietaryType;
@@ -153,6 +157,7 @@ export function emptyProductForm(categoryId = ''): ProductFormState {
 		category_id: categoryId && categoryId !== UNCATEGORIZED_ID ? categoryId : '',
 		image_url: '',
 		prep_time_min: 20,
+		country_of_origin: '',
 		stock_quantity: 50,
 		dietary_type: 'NON_VEG',
 		is_global_shippable: false,
@@ -175,6 +180,7 @@ export function productToForm(item: MenuItem): ProductFormState {
 		category_id: item.category_id && item.category_id !== UNCATEGORIZED_ID ? item.category_id : '',
 		image_url: item.image_url || '',
 		prep_time_min: item.prep_time_min !== null ? item.prep_time_min : '',
+		country_of_origin: item.country_of_origin || '',
 		stock_quantity: item.stock_quantity !== null ? item.stock_quantity : '',
 		dietary_type: item.food_type,
 		is_global_shippable: (item as any).is_global_shippable ?? false,
@@ -224,6 +230,9 @@ export function buildProductPayload(form: ProductFormState): PayloadResult {
 			payload.prep_time_min = Math.round(prepVal);
 		}
 	}
+
+	// optional; an empty string clears a previously set origin
+	payload.country_of_origin = (form.country_of_origin || '').trim().toUpperCase();
 
 	if (form.stock_quantity !== '' && form.stock_quantity !== null) {
 		const stockVal = Number(form.stock_quantity);
@@ -346,6 +355,7 @@ export async function fetchMenu(merchantId: string | null = null): Promise<MenuC
 						compare_at_price: compareAtBdt,
 						discount_reason: p.discount_reason || '',
 						prep_time_min: p.prep_time_min != null ? Number(p.prep_time_min) : null,
+						country_of_origin: p.country_of_origin || '',
 						stock_quantity: p.stock_quantity != null ? Number(p.stock_quantity) : null,
 						dietary_tags: tags,
 						food_type: foodType,
