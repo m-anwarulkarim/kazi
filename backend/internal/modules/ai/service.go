@@ -72,8 +72,16 @@ type GovernancePolicy struct {
 type RecommendationItem struct {
 	RestaurantID   uuid.UUID `json:"restaurant_id"`
 	RestaurantName string    `json:"restaurant_name"`
+	Slug           string    `json:"slug,omitempty"`
+	LogoURL        string    `json:"logo_url,omitempty"`
+	CoverImageURL  string    `json:"cover_image_url,omitempty"`
+	RatingAvg      float64   `json:"rating_avg,omitempty"`
+	DistanceKm     float64   `json:"distance_km"`
+	PrepTimeAvg    int       `json:"prep_time_avg"`
 	Score          float64   `json:"score"`
 	Reason         string    `json:"reason"`
+	ReasonEn       string    `json:"reason_en"`
+	ReasonBn       string    `json:"reason_bn"`
 }
 
 type SearchSuggestion struct {
@@ -588,12 +596,16 @@ func (s *AIService) GetPersonalizedRecommendations(ctx context.Context, userID u
 	}
 
 	type result struct {
-		ID         uuid.UUID `gorm:"column:id"`
-		Name       string    `gorm:"column:name"`
-		AvgRating  float64   `gorm:"column:avg_rating"`
-		OrderCount int       `gorm:"column:order_count"`
-		Distance   float64   `gorm:"column:distance"`
-		UserOrders int       `gorm:"column:user_orders"`
+		ID            uuid.UUID `gorm:"column:id"`
+		Name          string    `gorm:"column:name"`
+		Slug          string    `gorm:"column:slug"`
+		LogoURL       string    `gorm:"column:logo_url"`
+		CoverImageURL string    `gorm:"column:cover_image_url"`
+		AvgRating     float64   `gorm:"column:avg_rating"`
+		OrderCount    int       `gorm:"column:order_count"`
+		PrepTimeAvg   int       `gorm:"column:prep_time_avg"`
+		Distance      float64   `gorm:"column:distance"`
+		UserOrders    int       `gorm:"column:user_orders"`
 	}
 
 	var rows []result
@@ -613,10 +625,14 @@ func (s *AIService) GetPersonalizedRecommendations(ctx context.Context, userID u
 	}
 
 	query := `
-		SELECT m.id, m.business_name as name, COALESCE(m.rating_avg, 0) as avg_rating, COALESCE(m.rating_count, 0) as order_count,
+		SELECT m.id, m.business_name as name, COALESCE(m.slug, '') as slug,
+			COALESCE(NULLIF(m.logo_url, ''), NULLIF(m.logo, ''), '') as logo_url,
+			COALESCE(NULLIF(m.cover_image_url, ''), NULLIF(m.cover_image, ''), '') as cover_image_url,
+			COALESCE(m.rating_avg, 0) as avg_rating, COALESCE(m.rating_count, 0) as order_count,
+			COALESCE(NULLIF(m.prep_time_avg, 0), 25) as prep_time_avg,
 			CASE WHEN m.location IS NOT NULL THEN
-				ST_Distance(m.location::geography, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography) / 1000.0
-			ELSE 5.0 END as distance,
+				ROUND((ST_Distance(m.location::geography, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography) / 1000.0)::numeric, 1)
+			ELSE 2.5 END as distance,
 			COALESCE(uo.cnt, 0) as user_orders
 		FROM merchants m
 		LEFT JOIN (
@@ -625,6 +641,7 @@ func (s *AIService) GetPersonalizedRecommendations(ctx context.Context, userID u
 			GROUP BY o.merchant_id
 		) uo ON uo.merchant_id = m.id
 		WHERE m.status = 'active' AND m.deleted_at IS NULL
+			AND COALESCE(NULLIF(m.business_type, ''), 'restaurant') IN ('restaurant', 'cloud_kitchen', 'cafe', 'bakery', 'takeaway')
 			AND (m.location IS NULL OR ST_Distance(m.location::geography, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography) / 1000.0 <= ?)
 		ORDER BY m.rating_avg DESC NULLS LAST, m.rating_count DESC NULLS LAST
 		LIMIT ?
@@ -644,20 +661,32 @@ func (s *AIService) GetPersonalizedRecommendations(ctx context.Context, userID u
 			score += math.Min(float64(r.UserOrders)/5, 1) * 0.3
 		}
 
-		reason := "জনপ্রিয় restaurant"
+		reasonEn := "Popular restaurant"
+		reasonBn := "জনপ্রিয় রেস্টুরেন্ট"
 		if r.UserOrders > 2 {
-			reason = "your pickের restaurant"
+			reasonEn = "Your favorite"
+			reasonBn = "আপনার পছন্দের"
 		} else if r.Distance < 1.5 {
-			reason = "your কাছে"
+			reasonEn = "Right nearby"
+			reasonBn = "একদম কাছেই"
 		} else if r.AvgRating >= 4.5 && r.OrderCount > 0 {
-			reason = "সর্বোচ্চ Rating"
+			reasonEn = "Top rated"
+			reasonBn = "সর্বোচ্চ রেটিং"
 		}
 
 		items = append(items, RecommendationItem{
 			RestaurantID:   r.ID,
 			RestaurantName: r.Name,
+			Slug:           r.Slug,
+			LogoURL:        r.LogoURL,
+			CoverImageURL:  r.CoverImageURL,
+			RatingAvg:      math.Round(r.AvgRating*10) / 10,
+			DistanceKm:     math.Round(r.Distance*10) / 10,
+			PrepTimeAvg:    r.PrepTimeAvg,
 			Score:          math.Round(score*100) / 100,
-			Reason:         reason,
+			Reason:         reasonEn,
+			ReasonEn:       reasonEn,
+			ReasonBn:       reasonBn,
 		})
 	}
 

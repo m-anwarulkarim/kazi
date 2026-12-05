@@ -65,8 +65,14 @@ export interface TrendingDish {
 export interface AIRecommendation {
   restaurant_id: string;
   restaurant_name: string;
+  slug?: string;
+  logo_url?: string;
+  cover_image_url?: string;
+  rating_avg?: number;
   score: number;
   reason: string;
+  reason_en?: string;
+  reason_bn?: string;
   distance_km?: number;
   prep_time_avg?: number;
 }

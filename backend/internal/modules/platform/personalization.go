@@ -240,7 +240,7 @@ func (h *Handler) GetFeaturedDishesBatch(w http.ResponseWriter, r *http.Request)
 		JOIN merchants m ON m.id = p.merchant_id
 		LEFT JOIN countries mc ON mc.id = m.country_id
 		WHERE p.is_available = true AND p.deleted_at IS NULL AND m.status = 'active' AND m.deleted_at IS NULL
-			AND (m.business_type IS NULL OR m.business_type NOT IN ('grocery', 'grocery_mart', 'mart', 'pharmacy', 'convenience'))
+			AND (m.business_type IS NULL OR m.business_type NOT IN ('grocery', 'grocery_mart', 'mart', 'pharmacy', 'convenience', 'retail', 'super_store', 'pound_store', 'corner_shop'))
 			AND (m.location IS NULL OR ST_Distance(m.location::geography, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography) / 1000.0 <= ?)
 		ORDER BY m.rating_avg DESC NULLS LAST, distance_km ASC
 		LIMIT ?
@@ -253,7 +253,7 @@ func (h *Handler) GetFeaturedDishesBatch(w http.ResponseWriter, r *http.Request)
 			img = d.ImageURLs[0]
 		}
 		name := d.Name
-		if d.NameBn != "" {
+		if d.NameBn != "" && !strings.Contains(d.NameBn, "???") && strings.EqualFold(r.URL.Query().Get("lang"), "bn") {
 			name = d.NameBn
 		}
 		// Major units with decimals kept (12.99 stays 12.99), in the store's own currency.
@@ -755,7 +755,7 @@ func (h *Handler) GetPersonalizedFeed(w http.ResponseWriter, r *http.Request) {
 		JOIN merchants m ON m.id = p.merchant_id
 		LEFT JOIN countries mc ON mc.id = m.country_id
 		WHERE p.is_available = true AND p.deleted_at IS NULL AND m.status = 'active' AND m.deleted_at IS NULL
-			AND (m.business_type IS NULL OR m.business_type NOT IN ('grocery', 'grocery_mart', 'mart', 'pharmacy', 'convenience'))
+			AND (m.business_type IS NULL OR m.business_type NOT IN ('grocery', 'grocery_mart', 'mart', 'pharmacy', 'convenience', 'retail', 'super_store', 'pound_store', 'corner_shop'))
 			AND m.location IS NOT NULL
 			AND ST_DWithin(m.location::geography, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ? * 1000)
 		LIMIT 160
@@ -937,6 +937,7 @@ func (h *Handler) GetPersonalizedFeed(w http.ResponseWriter, r *http.Request) {
 			ELSE 2.5 END AS distance_km
 		FROM merchants m
 		WHERE m.status = 'active' AND m.deleted_at IS NULL
+			AND (m.business_type IS NULL OR m.business_type NOT IN ('grocery', 'grocery_mart', 'mart', 'pharmacy', 'convenience', 'retail', 'super_store', 'pound_store', 'corner_shop'))
 			AND m.location IS NOT NULL
 			AND ST_DWithin(m.location::geography, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ? * 1000)
 		LIMIT 60
