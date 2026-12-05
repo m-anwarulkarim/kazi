@@ -570,6 +570,10 @@ func main() {
 			platformHandler.RegisterAIRoutes(r, authMiddleware)
 		})
 
+		api.Route("/home", func(r chi.Router) {
+			platformHandler.RegisterHomeRoutes(r, authMiddleware, optionalAuthMiddleware)
+		})
+
 		api.Route("/personalization", func(r chi.Router) {
 			platformHandler.RegisterPersonalizationRoutes(r, authMiddleware, optionalAuthMiddleware)
 		})

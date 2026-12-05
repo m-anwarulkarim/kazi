@@ -6,6 +6,7 @@
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { i18n, t } from '$lib/i18n/index.svelte.js';
+	import { resolveServiceImage } from '$lib/data/service-images';
 	import {
 		Sparkles,
 		Zap,
@@ -42,7 +43,7 @@
 
 	let isBn = $derived(i18n.isBangla);
 	let summary = $state<Record<string, { active_offers?: number; min_price_bdt?: number; total_bookings?: number }>>({});
-	let dynamicHubItems = $state<Array<{ slug?: string; href: string; title: string; titleBn: string; desc: string; descBn: string; icon: any; tag: string; tagBn: string }>>([]);
+	let dynamicHubItems = $state<Array<{ slug?: string; href: string; title: string; titleBn: string; desc: string; descBn: string; icon: any; tag: string; tagBn: string; imageUrl?: string }>>([]);
 	let lastServiceKey = '';
 
 	const HUB_ITEMS = [
@@ -90,7 +91,8 @@
 					descBn: s.subtitle_bn || s.subtitle || '',
 					icon: ICON_MAP[s.icon] || Store,
 					tag: s.badge || 'Live',
-					tagBn: s.badge_bn || s.badge || 'লাইভ'
+					tagBn: s.badge_bn || s.badge || 'লাইভ',
+					imageUrl: resolveServiceImage(s.slug, s.image_url)
 				}));
 			} else {
 				dynamicHubItems = [];
@@ -137,26 +139,57 @@
 		{#each displayItems as item}
 			{@const live = item.slug ? summary[item.slug] : undefined}
 			{@const Icon = item.icon}
+			{@const cardImg = 'imageUrl' in item && item.imageUrl ? item.imageUrl : resolveServiceImage(item.slug)}
 			<a href={item.href} class="block group">
-				<Card class="rounded-2xl border-slate-200/80 dark:border-white/10 hover:border-[#00EB79] hover:shadow-md transition-all h-full">
-					<CardContent class="p-4 space-y-2 flex flex-col justify-between h-full">
-						<div class="space-y-2">
-							<div class="flex items-center justify-between gap-1">
-								<span
-									class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#5B4DFF]/10 dark:bg-[#00EB79]/15 border border-[#5B4DFF]/20 dark:border-[#00EB79]/25 text-[#5B4DFF] dark:text-[#00EB79] group-hover:scale-110 transition-transform"
-								>
-									<Icon class="h-[22px] w-[22px]" strokeWidth={1.75} aria-hidden="true" />
-								</span>
+				<Card class="rounded-2xl overflow-hidden border-slate-200/80 dark:border-white/10 hover:border-[#00EB79] hover:shadow-md transition-all h-full">
+					{#if cardImg}
+						<div class="relative h-24 w-full overflow-hidden bg-slate-900">
+							<img
+								src={cardImg}
+								alt={isBn ? item.titleBn : item.title}
+								loading="lazy"
+								decoding="async"
+								class="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+							/>
+							<div class="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent"></div>
+							<div class="absolute top-2 right-2">
 								{#if live && (live.active_offers || 0) > 0}
-									<Badge class="bg-[#00EB79]/15 text-emerald-800 dark:text-[#00EB79] border border-[#00EB79]/25 text-[10px] font-bold">
+									<Badge class="bg-black/65 backdrop-blur-md text-[#00EB79] border border-[#00EB79]/35 text-[10px] font-bold">
 										{live.active_offers} {isBn ? 'অফার' : 'Offers'}
 									</Badge>
 								{:else}
-									<Badge class="bg-[#00EB79]/15 text-[#00EB79] border border-[#00EB79]/25 text-[10px] font-bold">
+									<Badge class="bg-black/65 backdrop-blur-md text-[#00EB79] border border-[#00EB79]/35 text-[10px] font-bold">
 										{isBn ? item.tagBn : item.tag}
 									</Badge>
 								{/if}
 							</div>
+							<span
+								class="absolute bottom-2 left-2.5 inline-flex h-8 w-8 items-center justify-center rounded-lg bg-black/65 backdrop-blur-md border border-[#00EB79]/35 text-[#00EB79]"
+							>
+								<Icon class="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+							</span>
+						</div>
+					{/if}
+					<CardContent class="p-4 space-y-2 flex flex-col justify-between h-full">
+						<div class="space-y-2">
+							{#if !cardImg}
+								<div class="flex items-center justify-between gap-1">
+									<span
+										class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#5B4DFF]/10 dark:bg-[#00EB79]/15 border border-[#5B4DFF]/20 dark:border-[#00EB79]/25 text-[#5B4DFF] dark:text-[#00EB79] group-hover:scale-110 transition-transform"
+									>
+										<Icon class="h-[22px] w-[22px]" strokeWidth={1.75} aria-hidden="true" />
+									</span>
+									{#if live && (live.active_offers || 0) > 0}
+										<Badge class="bg-[#00EB79]/15 text-emerald-800 dark:text-[#00EB79] border border-[#00EB79]/25 text-[10px] font-bold">
+											{live.active_offers} {isBn ? 'অফার' : 'Offers'}
+										</Badge>
+									{:else}
+										<Badge class="bg-[#00EB79]/15 text-[#00EB79] border border-[#00EB79]/25 text-[10px] font-bold">
+											{isBn ? item.tagBn : item.tag}
+										</Badge>
+									{/if}
+								</div>
+							{/if}
 							<h2 class="font-bold text-sm text-slate-900 dark:text-white group-hover:text-[#00EB79]">{isBn ? item.titleBn : item.title}</h2>
 							<p class="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">{isBn ? item.descBn : item.desc}</p>
 						</div>

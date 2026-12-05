@@ -183,7 +183,7 @@
     <p class="text-xs text-muted-foreground">{total} {isBn ? "টি প্রোডাক্ট" : "products"}</p>
     <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
       {#each items as p (p.id)}
-        {@const showGlobalPrice = source === "global" && p.global_price != null}
+        {@const showGlobalPrice = source === "global" && p.global_price != null && p.global_price > 0}
         <a href={`/restaurants/${p.merchant_slug || p.merchant_id}?product=${p.id}`} class="group block">
           <Card class="h-full overflow-hidden transition-shadow group-hover:shadow-md">
             <div class="relative">

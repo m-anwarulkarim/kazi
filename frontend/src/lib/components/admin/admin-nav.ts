@@ -31,7 +31,8 @@ import {
 	UtensilsCrossed,
 	FileCheck2,
 	MapPin,
-	LayoutGrid
+	LayoutGrid,
+	LayoutTemplate
 } from 'lucide-svelte';
 import { t, i18n, formatNumber } from '$lib/i18n/index.svelte.js';
 
@@ -413,6 +414,13 @@ export function getAdminMainNavItems(counts?: AdminBadgeCounts | number): AdminN
 			badge: t('new'),
 			badgeType: 'hub' as const,
 			sectionLabel: isBn ? 'প্ল্যাটফর্ম' : 'Platform'
+		},
+		{
+			title: isBn ? 'হোমপেজ লেআউট' : 'Homepage Layout',
+			href: '/admin/home-sections',
+			icon: LayoutTemplate,
+			badge: t('new'),
+			badgeType: 'hub' as const
 		},
 		{
 			title: isBn ? 'ফিচার ম্যানেজমেন্ট' : 'Feature Management',

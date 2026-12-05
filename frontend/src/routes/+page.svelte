@@ -6,7 +6,12 @@
 	import { api } from '$lib/api';
 	import { i18n, t} from '$lib/i18n/index.svelte.js';
 	import { serviceIcon } from '$lib/data/service-icons';
+	import { resolveServiceImage } from '$lib/data/service-images';
 	import ServicesMarquee from '$lib/components/home/services-marquee.svelte';
+	import HomeStoreRail from '$lib/components/home/home-store-rail.svelte';
+	import HomeAdSlot from '$lib/components/home/home-ad-slot.svelte';
+	import HomeCollectionTeaser from '$lib/components/home/home-collection-teaser.svelte';
+	import { DEFAULT_HOME_SECTIONS, type HomeSection } from '$lib/components/home/home-types';
 	import {
 		Flame,
 		Car,
@@ -45,6 +50,7 @@
 		badge_bn: string;
 		accent: string;
 		accent_global: string;
+		image_url?: string;
 		is_active: boolean;
 		is_global: boolean;
 		global_desc: string;
@@ -62,7 +68,25 @@
 	let servicesLoaded = $state(false);
 	let lastServicesRegionKey = '';
 
+	// Homepage layout (admin-managed). Shows the built-in layout until the server answers, and keeps it if it cannot.
+	let sections = $state<HomeSection[]>(DEFAULT_HOME_SECTIONS);
+	let layoutSeq = 0;
+	async function loadHomeLayout(cc: string, city: string) {
+		const mine = ++layoutSeq; // ignore answers that a newer request (country/city change) has superseded
+		try {
+			const params = new URLSearchParams({ country: cc });
+			if (city) params.set('city', city);
+			const res = await api.get<HomeSection[]>(`/home/sections?${params}`);
+			if (mine === layoutSeq && res.success && Array.isArray(res.data) && res.data.length > 0) sections = res.data;
+		} catch {
+			// keep the built-in layout
+		}
+	}
+	/** admin-set title in the visitor's language, else the fallback */
+	const loc = (en: string, bn: string, fallback = '') => (isBn ? bn || en : en) || fallback;
+
 	async function loadRegionServices(cc: string, city: string) {
+		void loadHomeLayout(cc, city);
 		try {
 			const params = new URLSearchParams();
 			if (cc) params.set('country', cc);
@@ -94,13 +118,13 @@
 
 	// Fallback hardcoded services (used while API loads or if API fails)
 	const FALLBACK_SERVICES = $derived([
-		{ title: t('food'), subtitle: t('top_restaurants_delivered_hot_in_30_mins'), href: '/food', icon: 'UtensilsCrossed', accent: 'dark:from-emerald-500/20 dark:to-teal-500/5 dark:border-emerald-500/20 dark:hover:border-[#00EB79]/60', badge: t('popular') },
-		{ title: t('rides'), subtitle: t('bike_car_comfort_rides_across_the_city'), href: '/rides', icon: 'Car', accent: 'dark:from-cyan-500/20 dark:to-emerald-500/5 dark:border-cyan-500/20 dark:hover:border-[#00EB79]/60', badge: t('live_gps') },
-		{ title: isBn ? 'কিডস সেফরাইড™' : 'Kids SafeRide™', subtitle: isBn ? 'বাচ্চাদের নিরাপদ স্কুল রাইড, সিক্রেট কোড ও লাইভ ট্র্যাকিং' : 'Safe school commute with secret codeword & vetted CareDrivers', href: '/rides?category=school', icon: 'Baby', accent: 'dark:from-emerald-500/25 dark:to-[#00EB79]/10 dark:border-[#00EB79]/40 dark:hover:border-[#00EB79]/80', badge: isBn ? 'শিশু সুরক্ষা' : 'SafeRide' },
-		{ title: t('turbo_mart'), subtitle: t('daily_groceries_essentials_in_15_mins'), href: '/turbo-mart', icon: 'Zap', accent: 'dark:from-lime-500/20 dark:to-emerald-500/5 dark:border-lime-500/20 dark:hover:border-[#00EB79]/60', badge: '15 min' },
-		{ title: t('parcel_box'), subtitle: t('instant_doortodoor_city_courier'), href: '/parcel', icon: 'Package', accent: 'dark:from-teal-500/20 dark:to-emerald-500/5 dark:border-teal-500/20 dark:hover:border-[#00EB79]/60', badge: '' },
-		{ title: t('pharmacy'), subtitle: t('247_authentic_medicines_healthcare'), href: '/pharmacy', icon: 'HeartPulse', accent: 'dark:from-emerald-500/20 dark:to-green-500/5 dark:border-emerald-500/20 dark:hover:border-[#00EB79]/60', badge: '24/7' },
-		{ title: t('kazi_pay'), subtitle: t('instant_wallet_bills_rewards_cashback'), href: '/wallet', icon: 'Wallet', accent: 'dark:from-emerald-500/20 dark:to-cyan-500/5 dark:border-emerald-500/20 dark:hover:border-[#00EB79]/60', badge: '' }
+		{ slug: 'food', title: t('food'), subtitle: t('top_restaurants_delivered_hot_in_30_mins'), href: '/food', icon: 'UtensilsCrossed', accent: 'dark:from-emerald-500/20 dark:to-teal-500/5 dark:border-emerald-500/20 dark:hover:border-[#00EB79]/60', badge: t('popular') },
+		{ slug: 'rides', title: t('rides'), subtitle: t('bike_car_comfort_rides_across_the_city'), href: '/rides', icon: 'Car', accent: 'dark:from-cyan-500/20 dark:to-emerald-500/5 dark:border-cyan-500/20 dark:hover:border-[#00EB79]/60', badge: t('live_gps') },
+		{ slug: 'kids-saferide', title: isBn ? 'কিডস সেফরাইড™' : 'Kids SafeRide™', subtitle: isBn ? 'বাচ্চাদের নিরাপদ স্কুল রাইড, সিক্রেট কোড ও লাইভ ট্র্যাকিং' : 'Safe school commute with secret codeword & vetted CareDrivers', href: '/rides?category=school', icon: 'Baby', accent: 'dark:from-emerald-500/25 dark:to-[#00EB79]/10 dark:border-[#00EB79]/40 dark:hover:border-[#00EB79]/80', badge: isBn ? 'শিশু সুরক্ষা' : 'SafeRide' },
+		{ slug: 'turbo-mart', title: t('turbo_mart'), subtitle: t('daily_groceries_essentials_in_15_mins'), href: '/turbo-mart', icon: 'Zap', accent: 'dark:from-lime-500/20 dark:to-emerald-500/5 dark:border-lime-500/20 dark:hover:border-[#00EB79]/60', badge: '15 min' },
+		{ slug: 'parcel', title: t('parcel_box'), subtitle: t('instant_doortodoor_city_courier'), href: '/parcel', icon: 'Package', accent: 'dark:from-teal-500/20 dark:to-emerald-500/5 dark:border-teal-500/20 dark:hover:border-[#00EB79]/60', badge: '' },
+		{ slug: 'pharmacy', title: t('pharmacy'), subtitle: t('247_authentic_medicines_healthcare'), href: '/pharmacy', icon: 'HeartPulse', accent: 'dark:from-emerald-500/20 dark:to-green-500/5 dark:border-emerald-500/20 dark:hover:border-[#00EB79]/60', badge: '24/7' },
+		{ slug: 'kazi-pay', title: t('kazi_pay'), subtitle: t('instant_wallet_bills_rewards_cashback'), href: '/wallet', icon: 'Wallet', accent: 'dark:from-emerald-500/20 dark:to-cyan-500/5 dark:border-emerald-500/20 dark:hover:border-[#00EB79]/60', badge: '' }
 	]);
 
 	// What the marquee shows: the admin-managed list once loaded (even if empty), the built-in set only
@@ -113,9 +137,18 @@
 					title: isBn ? s.title_bn || s.title : s.title,
 					subtitle: isBn ? s.subtitle_bn || s.subtitle : s.subtitle,
 					icon: s.icon,
-					badge: isBn ? s.badge_bn || s.badge : s.badge
+					badge: isBn ? s.badge_bn || s.badge : s.badge,
+					imageUrl: resolveServiceImage(s.slug, s.image_url)
 				}))
-			: FALLBACK_SERVICES.map((s, i) => ({ id: `fallback-${i}`, href: s.href, title: s.title, subtitle: s.subtitle, icon: s.icon, badge: s.badge }))
+			: FALLBACK_SERVICES.map((s, i) => ({
+					id: `fallback-${i}`,
+					href: s.href,
+					title: s.title,
+					subtitle: s.subtitle,
+					icon: s.icon,
+					badge: s.badge,
+					imageUrl: resolveServiceImage(s.slug)
+				}))
 	);
 
 	// Cycling vertical word
@@ -327,6 +360,22 @@
 	<!-- ========================================================= -->
 	<!-- 2. LOCAL SERVICES GRID (Dynamic from API)                 -->
 	<!-- ========================================================= -->
+	{#each sections as sec (sec.id)}
+		{@render homeSection(sec)}
+	{/each}
+
+	<!-- ========================================================= -->
+	<!-- 2b. GLOBAL SERVICES SECTION                               -->
+	<!-- ========================================================= -->
+	
+
+	<!-- ========================================================= -->
+	<!-- 3. MINIMAL TRUST PILLARS + PARTNER PORTALS                -->
+	<!-- ========================================================= -->
+	
+</div>
+
+{#snippet servicesBlock(sec: HomeSection)}
 	{#if marqueeItems.length > 0}
 		<section id="kazi-services" class="py-20 sm:py-24" aria-labelledby="kazi-services-title">
 			<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
@@ -335,7 +384,7 @@
 						{t('our_services')}
 					</p>
 					<h2 id="kazi-services-title" class="text-3xl sm:text-4xl font-black tracking-tight text-foreground">
-						{t('everything_you_need_in_one_tap')}
+						{loc(sec.title_en, sec.title_bn, t('everything_you_need_in_one_tap'))}
 					</h2>
 				</div>
 				<div class="flex flex-wrap items-center gap-x-5 gap-y-2 self-start sm:self-auto">
@@ -359,17 +408,65 @@
 			/>
 		</section>
 	{/if}
+{/snippet}
 
-	<!-- ========================================================= -->
-	<!-- 2b. GLOBAL SERVICES SECTION                               -->
-	<!-- ========================================================= -->
+{#snippet globalBlock()}
 	{#if globalServices.length > 0}
+		{#snippet globalCard(svc: ServiceItem, real: boolean)}
+							{@const IconComp = getIcon(svc.icon)}
+								{@const badgeText = isBn ? (svc.badge_bn || svc.badge) : svc.badge}
+								{@const cardImg = resolveServiceImage(svc.slug, svc.image_url)}
+								<a
+									href={svc.href_global || svc.href}
+									tabindex={real ? undefined : -1}
+									aria-hidden={real ? undefined : 'true'}
+									class="group relative overflow-hidden p-6 rounded-3xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 hover:border-cyan-400/40 backdrop-blur-sm transition-all duration-200 hover:-translate-y-1 flex flex-col justify-between min-h-[200px]"
+								>
+									{#if cardImg}
+										<img
+											src={cardImg}
+											alt={isBn ? (svc.title_bn || svc.title) : svc.title}
+											loading="lazy"
+											decoding="async"
+											class="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+										/>
+										<div class="absolute inset-0 bg-gradient-to-b from-slate-950/35 via-slate-950/55 to-slate-950/95"></div>
+									{/if}
+									<div class="relative z-10 flex items-start justify-between gap-3">
+										<div class="w-11 h-11 rounded-2xl bg-cyan-400/15 backdrop-blur-md border border-cyan-400/30 text-cyan-300 group-hover:bg-cyan-400 group-hover:text-slate-900 flex items-center justify-center transition-colors">
+											<IconComp class="w-5 h-5" />
+										</div>
+										<div class="flex items-center gap-1.5">
+											<span class="px-2 py-0.5 rounded-full text-[9px] font-bold bg-slate-950/65 backdrop-blur-md text-cyan-300 border border-cyan-400/30">
+												<Globe class="w-2.5 h-2.5 inline -mt-0.5 mr-0.5" />{isBn ? 'গ্লোবাল' : 'GLOBAL'}
+											</span>
+											{#if badgeText}
+												<span class="px-2 py-0.5 rounded-full text-[9px] font-bold bg-slate-950/65 backdrop-blur-md text-white/85 border border-white/20">
+													{badgeText}
+												</span>
+											{/if}
+										</div>
+									</div>
+									<div class="relative z-10 mt-6">
+										<div class="flex items-center justify-between gap-2">
+											<h3 class="text-lg font-extrabold text-white group-hover:text-cyan-400 transition-colors">
+												{isBn ? (svc.title_bn || svc.title) : svc.title}
+											</h3>
+											<ArrowRight class="w-4 h-4 text-white/60 group-hover:text-cyan-400 group-hover:translate-x-1 transition-all" />
+										</div>
+										<p class="text-xs text-white/75 mt-1.5 leading-relaxed">
+											{isBn ? (svc.global_desc_bn || svc.global_desc || svc.subtitle_bn || svc.subtitle) : (svc.global_desc || svc.subtitle)}
+										</p>
+									</div>
+								</a>
+						{/snippet}
+
 		<section class="relative overflow-hidden">
 			<!-- Gradient background -->
 			<div class="absolute inset-0 bg-gradient-to-br from-indigo-950 via-[#0B1A3E] to-slate-950 dark:from-[#030D08] dark:via-[#051812] dark:to-[#071E14]"></div>
 			<div class="absolute inset-0 bg-[url('/images/grid-pattern.svg')] opacity-[0.04]"></div>
 
-			<div class="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 sm:py-24">
+			<div class="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-20 sm:pt-24">
 				<div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-12">
 					<div>
 						<div class="flex items-center gap-2 mb-2">
@@ -393,51 +490,21 @@
 						<ArrowRight class="w-3.5 h-3.5" />
 					</a>
 				</div>
-
-				<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-					{#each globalServices as svc (svc.id)}
-						{@const IconComp = getIcon(svc.icon)}
-						{@const badgeText = isBn ? (svc.badge_bn || svc.badge) : svc.badge}
-						<a
-							href={svc.href_global || svc.href}
-							class="group relative p-6 rounded-3xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 hover:border-cyan-400/40 backdrop-blur-sm transition-all duration-200 hover:-translate-y-1 flex flex-col justify-between min-h-[180px]"
-						>
-							<div class="flex items-start justify-between gap-3">
-								<div class="w-12 h-12 rounded-2xl bg-cyan-400/15 border border-cyan-400/25 text-cyan-400 group-hover:bg-cyan-400 group-hover:text-slate-900 flex items-center justify-center transition-colors">
-									<IconComp class="w-6 h-6" />
-								</div>
-								<div class="flex items-center gap-1.5">
-									<span class="px-2 py-0.5 rounded-full text-[9px] font-bold bg-cyan-400/15 text-cyan-400 border border-cyan-400/20">
-										<Globe class="w-2.5 h-2.5 inline -mt-0.5 mr-0.5" />{isBn ? 'গ্লোবাল' : 'GLOBAL'}
-									</span>
-									{#if badgeText}
-										<span class="px-2 py-0.5 rounded-full text-[9px] font-bold bg-white/10 text-white/70 border border-white/15">
-											{badgeText}
-										</span>
-									{/if}
-								</div>
-							</div>
-							<div class="mt-6">
-								<div class="flex items-center justify-between gap-2">
-									<h3 class="text-lg font-extrabold text-white group-hover:text-cyan-400 transition-colors">
-										{isBn ? (svc.title_bn || svc.title) : svc.title}
-									</h3>
-									<ArrowRight class="w-4 h-4 text-white/30 group-hover:text-cyan-400 group-hover:translate-x-1 transition-all" />
-								</div>
-								<p class="text-xs text-white/50 mt-1.5 leading-relaxed">
-									{isBn ? (svc.global_desc_bn || svc.global_desc || svc.subtitle_bn || svc.subtitle) : (svc.global_desc || svc.subtitle)}
-								</p>
-							</div>
-						</a>
-					{/each}
-				</div>
+			</div>
+			<div class="relative pb-20 sm:pb-24">
+				<ServicesMarquee
+					services={globalServices}
+					label={isBn ? 'গ্লোবাল সার্ভিসেস' : 'Global Services'}
+					pauseLabel={isBn ? 'থামান' : 'Pause'}
+					playLabel={isBn ? 'চালু করুন' : 'Play'}
+					card={globalCard}
+				/>
 			</div>
 		</section>
 	{/if}
+{/snippet}
 
-	<!-- ========================================================= -->
-	<!-- 3. MINIMAL TRUST PILLARS + PARTNER PORTALS                -->
-	<!-- ========================================================= -->
+{#snippet trustBlock()}
 	<section class="border-t border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#061812]">
 		<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-20 space-y-14">
 			<!-- 3 Minimal Value Highlights -->
@@ -492,4 +559,42 @@
 			</div>
 		</div>
 	</section>
-</div>
+{/snippet}
+
+{#snippet railOf(sec: HomeSection, mode: 'recommended' | 'category' | 'trending' | 'popular', fallbackTitle: string, eager: boolean = false)}
+	{@const scope = sec.config.scope ?? 'local'}
+	<HomeStoreRail
+		{mode}
+		{scope}
+		{eager}
+		businessType={sec.config.business_type ?? ''}
+		limit={sec.config.limit ?? 12}
+		eyebrow={scope === 'global' ? (isBn ? 'গ্লোবাল' : 'Global') : scope === 'collection' ? (isBn ? 'কালেকশন' : 'Collection') : mode === 'recommended' ? (isBn ? 'আপনার জন্য' : 'For you') : ''}
+		title={loc(sec.title_en, sec.title_bn, fallbackTitle)}
+		subtitle={loc(sec.subtitle_en, sec.subtitle_bn)}
+		href={sec.config.href ?? ''}
+		linkLabel={sec.config.href ? (isBn ? 'সব দেখুন' : 'See all') : ''}
+	/>
+{/snippet}
+
+{#snippet homeSection(sec: HomeSection)}
+	{#if sec.type === 'recommended'}
+		{@render railOf(sec, 'recommended', isBn ? 'আপনার জন্য সাজেস্টেড' : 'Recommended for you', (sec.config.scope ?? 'local') === 'local')}
+	{:else if sec.type === 'services'}
+		{@render servicesBlock(sec)}
+	{:else if sec.type === 'global_services'}
+		{@render globalBlock()}
+	{:else if sec.type === 'ad_slot'}
+		<HomeAdSlot placement={sec.config.placement ?? 'banner'} limit={sec.config.limit ?? 3} />
+	{:else if sec.type === 'collection_teaser'}
+		<HomeCollectionTeaser title={loc(sec.title_en, sec.title_bn, isBn ? 'কালেকশন' : 'Collection')} subtitle={loc(sec.subtitle_en, sec.subtitle_bn)} href={sec.config.href ?? '/food?mode=collection'} />
+	{:else if sec.type === 'category_stores'}
+		{@render railOf(sec, 'category', '')}
+	{:else if sec.type === 'trending'}
+		{@render railOf(sec, 'trending', isBn ? 'ট্রেন্ডিং' : 'Trending')}
+	{:else if sec.type === 'popular'}
+		{@render railOf(sec, 'popular', isBn ? 'জনপ্রিয়' : 'Popular')}
+	{:else if sec.type === 'trust'}
+		{@render trustBlock()}
+	{/if}
+{/snippet}

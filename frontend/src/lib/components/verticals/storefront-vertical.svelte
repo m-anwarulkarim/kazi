@@ -12,6 +12,7 @@
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import SmartProductImage from '$lib/components/shared/SmartProductImage.svelte';
+	import ScopedCatalogue from '$lib/components/home/scoped-catalogue.svelte';
 	import { toast } from 'svelte-sonner';
 	import {
 		Zap,
@@ -65,6 +66,8 @@
 	let displayTitle = $derived(isBn && titleBn ? titleBn : title);
 	let displaySubtitle = $derived(isBn && subtitleBn ? subtitleBn : subtitle);
 	let displayBadge = $derived(isBn && badgeTextBn ? badgeTextBn : badgeText);
+	/** the business type this page's catalogue is filtered to (turbo mart sells the grocery_mart type) */
+	let catalogueType = $derived(vertical === 'turbo_mart' ? 'grocery_mart' : vertical);
 
 	let stores = $state<any[]>([]);
 	let loading = $state(true);
@@ -101,46 +104,6 @@
 
 	let pharmacyProducts = $state<PharmacyProduct[]>([]);
 
-	interface CuratedItem {
-		id: string;
-		name: string;
-		nameBn: string;
-		unit: string;
-		unitBn: string;
-		price: number;
-		catKey: string;
-		catEn: string;
-		catBn: string;
-	}
-
-	const CURATED_ITEMS: Record<string, CuratedItem[]> = {
-		turbo_mart: [
-			{ id: 'tm-1', name: 'Aarong Pasteurized Milk', nameBn: 'আড়ং পাস্তুরিত দুধ', unit: '1 Litre', unitBn: '১ লিটার', price: 95, catKey: 'dairy', catEn: 'Dairy', catBn: 'ডেইরি' },
-			{ id: 'tm-2', name: 'Fresh Brown Bread', nameBn: 'ফ্রেশ ব্রাউন ব্রেড', unit: '400 g', unitBn: '৪০০ গ্রাম', price: 85, catKey: 'bakery', catEn: 'Bakery', catBn: 'বেকারি' },
-			{ id: 'tm-3', name: 'Farm Fresh Eggs (12 pcs)', nameBn: 'দেশি ডিম (১২ পিস)', unit: '1 Dozen', unitBn: '১ ডজন', price: 165, catKey: 'dairy', catEn: 'Dairy', catBn: 'ডেইরি' },
-			{ id: 'tm-4', name: 'Coca-Cola Zero', nameBn: 'কোকাকোলা জিরো', unit: '1.25 Litre', unitBn: '১.২৫ লিটার', price: 90, catKey: 'drinks', catEn: 'Drinks', catBn: 'পানীয়' },
-			{ id: 'tm-5', name: 'PRAN Potato Crackers (4 Pack)', nameBn: 'প্রাণ পটেটো ক্র্যাকার্স (৪ প্যাক)', unit: 'Combo', unitBn: 'কম্বো', price: 80, catKey: 'snacks', catEn: 'Snacks', catBn: 'স্ন্যাকস' },
-			{ id: 'tm-6', name: 'Miniket Premium Rice', nameBn: 'মিনিকেট প্রিমিয়াম চাল', unit: '5 kg', unitBn: '৫ কেজি', price: 390, catKey: 'essentials', catEn: 'Essentials', catBn: 'নিত্যপণ্য' },
-			{ id: 'tm-7', name: 'Fresh Local Tomato & Cucumber', nameBn: 'তাজা দেশি টমেটো ও শসা', unit: '1 kg', unitBn: '১ কেজি', price: 90, catKey: 'vegetables', catEn: 'Vegetables', catBn: 'সবজি' },
-			{ id: 'tm-8', name: 'Lux Soap & Sunsilk Shampoo Combo', nameBn: 'লাক্স সাবান ও সানসিল্ক শ্যাম্পু কম্বো', unit: 'Combo', unitBn: 'কম্বো', price: 220, catKey: 'personal_care', catEn: 'Personal Care', catBn: 'পার্সোনাল কেয়ার' }
-		],
-		grocery: [
-			{ id: 'gr-1', name: 'Fresh Local Red Onion', nameBn: 'টাটকা দেশি পেঁয়াজ', unit: '1 kg', unitBn: '১ কেজি', price: 95, catKey: 'vegetables', catEn: 'Vegetables', catBn: 'সবজি' },
-			{ id: 'gr-2', name: 'Rui Fish (Cut & Cleaned)', nameBn: 'রুই মাছ (কাটা ও পরিষ্কার)', unit: '1 kg', unitBn: '১ কেজি', price: 380, catKey: 'fish_meat', catEn: 'Fish & Meat', catBn: 'মাছ ও মাংস' },
-			{ id: 'gr-3', name: 'Sonali Chicken (Dressed)', nameBn: 'সোনালি মুরগি (ড্রেসড)', unit: '1 kg', unitBn: '১ কেজি', price: 340, catKey: 'fish_meat', catEn: 'Fish & Meat', catBn: 'মাছ ও মাংস' },
-			{ id: 'gr-4', name: 'Fresh Tomato & Green Chili', nameBn: 'তাজা টমেটো ও কাঁচামরিচ', unit: '1 kg', unitBn: '১ কেজি', price: 110, catKey: 'vegetables', catEn: 'Vegetables', catBn: 'সবজি' },
-			{ id: 'gr-5', name: 'Seasonal Ripe Mango / Fruits', nameBn: 'দেশি পাকা আম / মৌসুমি ফল', unit: '1 kg', unitBn: '১ কেজি', price: 180, catKey: 'fruits', catEn: 'Fruits', catBn: 'ফলমূল' },
-			{ id: 'gr-6', name: 'Pure Mustard Oil', nameBn: 'খাঁটি সরিষার তেল', unit: '1 Litre', unitBn: '১ লিটার', price: 290, catKey: 'oil_spices', catEn: 'Oil & Spices', catBn: 'তেল ও মসলা' }
-		],
-		retail: [
-			{ id: 'rt-1', name: 'Household Essentials Bundle', nameBn: 'দৈনন্দিন ঘরোয়া প্যাক', unit: 'Combo', unitBn: 'কম্বো', price: 250, catKey: 'super_store', catEn: 'Super Store', catBn: 'সুপার স্টোর' },
-			{ id: 'rt-2', name: 'Everyday Value Pack', nameBn: 'সাশ্রয়ী ভ্যালু প্যাক', unit: 'Value', unitBn: 'ভ্যালু', price: 120, catKey: 'pound_store', catEn: 'Pound Store', catBn: 'পাউন্ড স্টোর' },
-			{ id: 'rt-3', name: 'Quick Snacks & Drinks', nameBn: 'স্ন্যাকস ও পানীয়', unit: 'Pack', unitBn: 'প্যাক', price: 95, catKey: 'corner_shop', catEn: 'Corner Shop', catBn: 'কর্নার শপ' },
-			{ id: 'rt-4', name: 'Kitchen & Cleaning Kit', nameBn: 'কিচেন ও ক্লিনিং কিট', unit: 'Set', unitBn: 'সেট', price: 320, catKey: 'super_store', catEn: 'Super Store', catBn: 'সুপার স্টোর' }
-		],
-		pharmacy: []
-	};
-
 	let normalizedCats = $derived<CategoryOption[]>(
 		categories.map((c) =>
 			typeof c === 'string' ? { key: c.toLowerCase(), en: c, bn: c } : c
@@ -166,15 +129,6 @@
 		}
 		return merged;
 	});
-
-	let items = $derived(
-		(CURATED_ITEMS[vertical] || []).filter((i) => {
-			const matchCat = selectedCat === 'all' || i.catKey === selectedCat || i.catEn.toLowerCase() === selectedCat;
-			const q = query.trim().toLowerCase();
-			const matchQ = !q || i.name.toLowerCase().includes(q) || i.nameBn.toLowerCase().includes(q);
-			return matchCat && matchQ;
-		})
-	);
 
 	let filteredPharmacyProducts = $derived(
 		pharmacyProducts.filter((p) => {
@@ -284,13 +238,6 @@
 			loadStores();
 		}
 	});
-
-	function quickAdd(item: CuratedItem) {
-		const targetRestId = stores[0]?.id || 'b0000000-0000-0000-0000-000000000099';
-		const label = isBn ? item.nameBn : item.name;
-		cart.addItem(targetRestId, displayTitle, { id: item.id, name: label, price: item.price }, 1, []);
-		toast.success(isBn ? `"${label}" কার্টে যোগ হয়েছে!` : `"${label}" added to cart!`);
-	}
 
 	function addPharmacyProduct(p: PharmacyProduct) {
 		if (!p.isAvailable) {
@@ -583,6 +530,7 @@
 		</div>
 	{/if}
 
+	{#if vertical === 'pharmacy'}
 	<!-- Search & Category Filter -->
 	<div class="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
 		<div class="relative flex-1 max-w-md">
@@ -616,6 +564,7 @@
 			{/each}
 		</div>
 	</div>
+	{/if}
 
 	{#if vertical === 'pharmacy'}
 		<!-- Real Pharmacy Products Grid -->
@@ -722,27 +671,6 @@
 					</p>
 				</div>
 			{/if}
-		</div>
-	{:else}
-		<!-- Express Items Grid -->
-		<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
-			{#each items as item}
-				<Card class="rounded-2xl border-slate-200/80 dark:border-white/10 hover:border-[#00EB79]/50 transition-all">
-					<CardContent class="p-4 flex flex-col justify-between h-full space-y-3">
-						<div>
-							<Badge variant="outline" class="text-[10px] mb-2">{isBn ? item.catBn : item.catEn}</Badge>
-							<h3 class="font-bold text-xs text-slate-900 dark:text-white leading-snug">{isBn ? item.nameBn : item.name}</h3>
-							<p class="text-[11px] text-slate-400 mt-0.5">{isBn ? item.unitBn : item.unit}</p>
-						</div>
-						<div class="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-white/10">
-							<span class="font-black text-sm text-[#00EB79] font-mono">{formatPrice(item.price)}</span>
-							<Button size="sm" onclick={() => quickAdd(item)} class="h-8 px-2.5 rounded-xl bg-[#00EB79] hover:bg-[#00D16B] text-[#04110D] text-[11px] font-bold cursor-pointer">
-								<ShoppingBag class="w-3 h-3 mr-1" /> {t('add')}
-							</Button>
-						</div>
-					</CardContent>
-				</Card>
-			{/each}
 		</div>
 	{/if}
 
@@ -855,6 +783,10 @@
 		</div>
 	{/if}
 </div>
+
+<!-- Local -> Global -> Collection. The pharmacy page already lists its local products and stores above,
+     so it only continues with Global and Collection. -->
+<ScopedCatalogue businessType={catalogueType} scopes={vertical === 'pharmacy' ? ['global', 'collection'] : ['local', 'global', 'collection']} />
 
 {#if rxOrderOpen}
 	<div

@@ -1,0 +1,305 @@
+package platform
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"log"
+	"math"
+	"net/http"
+	"sort"
+	"strconv"
+	"strings"
+
+	"github.com/google/uuid"
+	"github.com/kazi/delivery-platform/internal/middleware"
+	"github.com/kazi/delivery-platform/internal/models"
+	"github.com/kazi/delivery-platform/internal/shared/response"
+)
+
+// Product rails for the Global and Collection parts of the homepage.
+//
+//	scope=local       products of stores inside the visitor's delivery radius
+//	scope=global      products that ship worldwide, from stores that are NOT already in the visitor's local area
+//	                  (those stores are already shown in the Local part, so they are never repeated here)
+//	scope=collection  the whole catalogue, local and global mixed (nothing is removed as a duplicate)
+//
+// Modes mirror the store rails: recommended | trending | popular | category.
+
+const (
+	homeProductPerMerchant = 4 // no store may fill a whole rail
+	homeProductPool        = 150
+	homeProductPerStoreSQL = 6 // candidates considered per store before ranking
+)
+
+type homeProduct struct {
+	ID           uuid.UUID        `json:"id" gorm:"column:id"`
+	Name         string           `json:"name" gorm:"column:name"`
+	NameBn       string           `json:"name_bn" gorm:"column:name_bn"`
+	Price        int64            `json:"price" gorm:"column:price"`       // minor units, in `currency`
+	Currency     string           `json:"currency" gorm:"column:currency"` // currency of `price` (the global price when scope=global)
+	ImageURLs    models.StringArr `json:"image_urls" gorm:"column:image_urls;type:varchar(500)[]"`
+	MerchantID   uuid.UUID        `json:"merchant_id" gorm:"column:merchant_id"`
+	MerchantName string           `json:"merchant_name" gorm:"column:merchant_name"`
+	MerchantSlug string           `json:"merchant_slug" gorm:"column:merchant_slug"`
+	MerchantLogo *string          `json:"merchant_logo,omitempty" gorm:"column:merchant_logo"`
+	BusinessTyp  string           `json:"business_type" gorm:"column:business_type"`
+	RatingAvg    float64          `json:"rating_avg" gorm:"column:rating_avg"`
+	RatingCount  int64            `json:"rating_count" gorm:"column:rating_count"`
+	DistanceKm   *float64         `json:"distance_km" gorm:"column:distance_km"`
+	IsGlobal     bool             `json:"is_global" gorm:"column:is_global"`
+	IsLocal      bool             `json:"is_local" gorm:"column:is_local"`
+	IsFeatured   bool             `json:"-" gorm:"column:is_featured"`
+	RecentSold   int64            `json:"-" gorm:"column:recent_sold"`
+	TotalSold    int64            `json:"-" gorm:"column:total_sold"`
+	UserOrders   int64            `json:"-" gorm:"column:user_orders"`
+	Reason       string           `json:"reason,omitempty" gorm:"-"`
+}
+
+const homeGlobalCond = `(p.is_global_shippable = true AND m.global_shipping_enabled = true)`
+const homeCollectionCond = `((m.business_type IS NULL OR m.business_type IN ('restaurant', 'cloud_kitchen')) OR ` + homeGlobalCond + `)`
+
+func (h *Handler) homeProductCandidates(ctx context.Context, scope string, lat, lng float64, hasGeo bool, radiusKm float64, businessType string, userID *uuid.UUID) ([]homeProduct, error) {
+	args := []interface{}{}
+
+	// distance and the "is this store in the local area" flag
+	dist := `NULL::float8`
+	localExpr := `false`
+	if hasGeo {
+		dist = `ST_Distance(m.location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography) / 1000.0`
+		args = append(args, lng, lat)
+		localExpr = `ST_DWithin(m.location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ?)`
+		args = append(args, lng, lat, radiusKm*1000)
+	}
+
+	// the global scope shows the global price when the product has one
+	priceExpr, curExpr := `p.price`, `COALESCE(p.currency, 'BDT')`
+	if scope == "global" {
+		// a global price of 0 means "not set", not "free": fall back to the normal price
+		priceExpr = `CASE WHEN COALESCE(p.global_price, 0) > 0 THEN p.global_price ELSE p.price END`
+		curExpr = `CASE WHEN COALESCE(p.global_price, 0) > 0 THEN COALESCE(p.global_currency, p.currency, 'BDT') ELSE COALESCE(p.currency, 'BDT') END`
+	}
+
+	where := []string{
+		`p.is_available = true`, `p.status = 'active'`, `p.deleted_at IS NULL`, `p.archived_at IS NULL`,
+		`m.status = 'active'`, `m.deleted_at IS NULL`,
+	}
+	switch scope {
+	case "local":
+		if hasGeo {
+			where = append(where, `ST_DWithin(m.location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ?)`)
+			args = append(args, lng, lat, radiusKm*1000)
+		} else {
+			where = append(where, `false`) // "local" needs a position
+		}
+	case "global":
+		where = append(where, homeGlobalCond)
+		if hasGeo { // stores already shown in the Local part are not repeated
+			where = append(where, `NOT ST_DWithin(m.location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ?)`)
+			args = append(args, lng, lat, radiusKm*1000)
+		}
+	default: // collection
+		switch {
+		case businessType == "":
+			where = append(where, homeCollectionCond)
+		case hasGeo: // a service page: what is deliverable here, plus what ships worldwide
+			where = append(where, `(ST_DWithin(m.location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ?) OR `+homeGlobalCond+`)`)
+			args = append(args, lng, lat, radiusKm*1000)
+		default:
+			where = append(where, homeGlobalCond)
+		}
+	}
+	if businessType != "" {
+		cond, bargs := homeBusinessTypeCond("m.business_type", businessType)
+		where = append(where, cond)
+		args = append(args, bargs...)
+	}
+
+	userJoin := `LEFT JOIN LATERAL (SELECT 0::bigint AS cnt) uo ON true`
+	if userID != nil {
+		userJoin = `LEFT JOIN LATERAL (SELECT COUNT(*)::bigint AS cnt FROM orders ox WHERE ox.user_id = ? AND ox.merchant_id = c.merchant_id AND ox.status = 'delivered') uo ON true`
+	}
+
+	// Placeholder order in the SQL text: distance, local flag, then the WHERE clauses, then the user join.
+	sql := fmt.Sprintf(`
+		WITH base AS (
+			SELECT p.id, p.name, COALESCE(p.name_bn, '') AS name_bn, %s AS price, %s AS currency, p.image_urls,
+			       m.id AS merchant_id, m.business_name AS merchant_name, m.slug AS merchant_slug, m.logo_url AS merchant_logo,
+			       COALESCE(m.business_type, '') AS business_type,
+			       COALESCE(m.rating_avg, 0)::float8 AS rating_avg, COALESCE(m.rating_count, 0)::bigint AS rating_count,
+			       %s AS distance_km, %s AS is_local, %s AS is_global, COALESCE(p.is_featured, false) AS is_featured,
+			       row_number() OVER (PARTITION BY p.merchant_id ORDER BY p.is_featured DESC, p.created_at DESC) AS rn
+			FROM products p JOIN merchants m ON m.id = p.merchant_id
+			WHERE %s
+		), cand AS (
+			SELECT * FROM base WHERE rn <= %d ORDER BY distance_km ASC NULLS LAST, rating_avg DESC LIMIT %d
+		)
+		SELECT c.id, c.name, c.name_bn, c.price, c.currency, c.image_urls, c.merchant_id, c.merchant_name, c.merchant_slug,
+		       c.merchant_logo, c.business_type, c.rating_avg, c.rating_count, c.distance_km, c.is_local, c.is_global, c.is_featured,
+		       COALESCE(s.recent, 0) AS recent_sold, COALESCE(s.total, 0) AS total_sold, COALESCE(uo.cnt, 0) AS user_orders
+		FROM cand c
+		LEFT JOIN LATERAL (
+			SELECT COALESCE(SUM(oi.quantity) FILTER (WHERE oi.created_at > now() - interval '7 days'), 0)::bigint AS recent,
+			       COALESCE(SUM(oi.quantity), 0)::bigint AS total
+			FROM order_items oi
+			WHERE oi.product_id = c.id AND oi.status NOT IN ('unavailable')
+		) s ON true
+		%s`, priceExpr, curExpr, dist, localExpr, homeGlobalCond, strings.Join(where, " AND "), homeProductPerStoreSQL, homeProductPool, userJoin)
+
+	if userID != nil {
+		args = append(args, *userID)
+	}
+	var rows []homeProduct
+	if err := h.db.WithContext(ctx).Raw(sql, args...).Scan(&rows).Error; err != nil {
+		return nil, err
+	}
+	return rows, nil
+}
+
+func homeProductScore(p homeProduct, radiusKm float64) float64 {
+	rating := math.Min(p.RatingAvg/5.0, 1)
+	volume := math.Min(math.Log1p(float64(p.RatingCount))/math.Log1p(500), 1)
+	sold := math.Min(math.Log1p(float64(p.TotalSold))/math.Log1p(200), 1)
+	near := 0.3
+	if p.DistanceKm != nil && radiusKm > 0 {
+		near = math.Max(0, 1-*p.DistanceKm/(radiusKm*4)) // global rails reach farther than local ones
+	}
+	feat := 0.0
+	if p.IsFeatured {
+		feat = 1
+	}
+	repeat := math.Min(float64(p.UserOrders), 5) / 5.0
+	return rating*0.35 + volume*0.1 + sold*0.2 + near*0.1 + feat*0.1 + repeat*0.6
+}
+
+// homeLimitPerMerchant keeps the first `per` products of every store, preserving order.
+func homeLimitPerMerchant(list []homeProduct, per, limit int) []homeProduct {
+	count := map[uuid.UUID]int{}
+	out := make([]homeProduct, 0, limit)
+	for _, p := range list {
+		if count[p.MerchantID] >= per {
+			continue
+		}
+		count[p.MerchantID]++
+		out = append(out, p)
+		if len(out) >= limit {
+			break
+		}
+	}
+	return out
+}
+
+func (h *Handler) HomeProducts(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	scope := strings.ToLower(strings.TrimSpace(q.Get("scope")))
+	if scope != "local" && scope != "global" && scope != "collection" {
+		response.Error(w, http.StatusBadRequest, "scope must be local, global or collection")
+		return
+	}
+	mode := strings.ToLower(strings.TrimSpace(q.Get("mode")))
+	switch mode {
+	case "recommended", "trending", "popular", "category":
+	default:
+		response.Error(w, http.StatusBadRequest, "mode must be recommended, trending, popular or category")
+		return
+	}
+	businessType := strings.ToLower(strings.TrimSpace(q.Get("business_type")))
+	if mode == "category" && (businessType == "" || len(businessType) > 50) {
+		response.Error(w, http.StatusBadRequest, "business_type is required for category rails")
+		return
+	}
+	limit := homeStoresDefaultLimit
+	if n, err := strconv.Atoi(q.Get("limit")); err == nil && n > 0 {
+		limit = n
+	}
+	if limit > homeStoresMaxLimit {
+		limit = homeStoresMaxLimit
+	}
+	lat, _ := strconv.ParseFloat(q.Get("lat"), 64)
+	lng, _ := strconv.ParseFloat(q.Get("lng"), 64)
+	hasGeo := validGeo(lat, lng)
+
+	var userID *uuid.UUID
+	if uid := middleware.GetUserID(r); uid != uuid.Nil && mode == "recommended" {
+		u := uid
+		userID = &u
+	}
+
+	ctx := r.Context()
+	cacheKey := ""
+	if h.rdb != nil && userID == nil {
+		cacheKey = fmt.Sprintf("home:products:%s:%s:%s:%.2f:%.2f:%t:%d", scope, mode, businessType, lat, lng, hasGeo, limit)
+		if raw, err := h.rdb.Get(ctx, cacheKey).Bytes(); err == nil && len(raw) > 0 {
+			w.Header().Set("Content-Type", "application/json")
+			w.Header().Set("X-Cache", "HIT")
+			_, _ = w.Write(raw)
+			return
+		}
+	}
+
+	radius := h.homeRadiusKm(ctx)
+	cands, err := h.homeProductCandidates(ctx, scope, lat, lng, hasGeo, radius, businessType, userID)
+	if err != nil {
+		log.Printf("[home] products %s/%s: %v", scope, mode, err)
+		response.Error(w, http.StatusInternalServerError, "Failed to load products")
+		return
+	}
+
+	switch mode {
+	case "trending":
+		sort.SliceStable(cands, func(i, j int) bool {
+			if cands[i].RecentSold != cands[j].RecentSold {
+				return cands[i].RecentSold > cands[j].RecentSold
+			}
+			return homeProductScore(cands[i], radius) > homeProductScore(cands[j], radius)
+		})
+		kept := cands[:0:0]
+		for _, p := range cands {
+			if p.RecentSold > 0 {
+				kept = append(kept, p)
+			}
+		}
+		cands = kept
+	case "popular":
+		sort.SliceStable(cands, func(i, j int) bool {
+			if cands[i].TotalSold != cands[j].TotalSold {
+				return cands[i].TotalSold > cands[j].TotalSold
+			}
+			return homeProductScore(cands[i], radius) > homeProductScore(cands[j], radius)
+		})
+		kept := cands[:0:0]
+		for _, p := range cands {
+			if p.TotalSold > 0 || p.RatingCount > 0 {
+				kept = append(kept, p)
+			}
+		}
+		cands = kept
+	default: // recommended, category
+		sort.SliceStable(cands, func(i, j int) bool { return homeProductScore(cands[i], radius) > homeProductScore(cands[j], radius) })
+	}
+	out := homeLimitPerMerchant(cands, homeProductPerMerchant, limit)
+	if mode == "recommended" {
+		for i := range out {
+			if out[i].UserOrders > 0 {
+				out[i].Reason = "reorder"
+			} else {
+				out[i].Reason = "top_pick"
+			}
+		}
+	}
+
+	body, _ := json.Marshal(map[string]interface{}{"success": true, "message": "Products", "data": out})
+	if cacheKey != "" {
+		_ = h.rdb.Set(ctx, cacheKey, body, homeStoresCacheTTL).Err()
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_, _ = w.Write(body)
+}
+
+// homeBusinessTypeCond matches a service page's business type the way the admin models it: the type itself,
+// its children, and every type whose base type is it (so "retail" also covers super_store, pound_store ...).
+func homeBusinessTypeCond(column, businessType string) (string, []interface{}) {
+	cond := `(` + column + ` = ? OR ` + column + ` IN (
+		SELECT slug FROM business_types WHERE base_type = ? OR parent_id IN (SELECT id FROM business_types WHERE slug = ?)))`
+	return cond, []interface{}{businessType, businessType, businessType}
+}

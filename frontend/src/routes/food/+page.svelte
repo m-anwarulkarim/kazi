@@ -38,6 +38,7 @@
   import GlobalDeliveryToggle from "./_components/GlobalDeliveryToggle.svelte";
   import GlobalProductsGrid from "./_components/GlobalProductsGrid.svelte";
   import CollectionView from "./_components/CollectionView.svelte";
+  import LazyMount from "$lib/components/shared/lazy-mount.svelte";
   import type { GlobalProductItem } from "./_lib/types";
 
   // State
@@ -80,6 +81,12 @@
 
   // Global Delivery Mode
   let deliveryMode = $state<'local' | 'global' | 'collection'>('local');
+  /** Local first, then Global, then Collection. The part the visitor asked for (via the toggle) moves to the front. */
+  const partOrder = $derived<Array<'local' | 'global' | 'collection'>>(
+    deliveryMode === 'global' ? ['global', 'local', 'collection'] : deliveryMode === 'collection' ? ['collection', 'local', 'global'] : ['local', 'global', 'collection']
+  );
+  /** the Global part sits below the fold: load its products once it is near the viewport */
+  let globalWanted = $state(false);
   let globalProducts = $state<GlobalProductItem[]>([]);
   let loadingGlobal = $state(false);
   let globalShippingCategory = $state('all');
@@ -805,7 +812,7 @@
 
   // Reactively refetch global products when search query changes in global mode
   $effect(() => {
-    if (deliveryMode === 'global' && searchQuery !== undefined) {
+    if ((deliveryMode === 'global' || globalWanted) && searchQuery !== undefined) {
       // debounce — trigger after stabilization
       const timer = setTimeout(() => {
         lastGlobalFetchKey = ""; // force refetch
@@ -957,22 +964,34 @@
     <!-- ========================================== -->
     <!-- GLOBAL MODE: Product Grid                  -->
     <!-- ========================================== -->
-    {#if !isMartMode && deliveryMode === 'global'}
-      <GlobalProductsGrid
-        products={globalProducts}
-        loading={loadingGlobal}
-        {searchQuery}
-        selectedCategory={globalShippingCategory}
-        onCategoryChange={handleGlobalCategoryChange}
-      />
-    {:else if !isMartMode && deliveryMode === 'collection'}
-      <CollectionView
-        lat={userLocation.lat}
-        lng={userLocation.lng}
-        {searchQuery}
-        areaName={userLocation.areaName || currentLocationName}
-      />
+    {#if isMartMode}
+      {@render localPart()}
     {:else}
+      {#each partOrder as part, i (part)}
+        <div id="food-part-{part}" class="space-y-8 sm:space-y-10 scroll-mt-36">
+          {#if part === 'local'}
+            {@render localPart()}
+          {:else if part === 'global'}
+            {@render globalPart(i > 0)}
+          {:else}
+            {@render collectionPart(i > 0)}
+          {/if}
+        </div>
+      {/each}
+    {/if}
+    <HowItWorks />
+    <!-- END: local/global conditional -->
+  </div>
+
+  <AppQrWidget bind:showAppQrModal />
+  <!-- Location Selector Popup Modal (What's your exact location + Map + Realtime Geocoding) -->
+  <LocationModal
+    bind:isOpen={showLocationModal}
+    onLocationChange={handleLocationChanged}
+  />
+</div>
+
+{#snippet localPart()}
 
     <!-- ========================================== -->
     <!-- SPONSORED BANNER ADS (home_banner type)   -->
@@ -1163,16 +1182,38 @@
     {/if}
     <AiRecommendations {aiRecommendations} {restaurants} />
     <AiTrending {aiTrending} {restaurants} />
-    <HowItWorks />
 
-    {/if}
-    <!-- END: local/global conditional -->
-  </div>
+{/snippet}
 
-  <AppQrWidget bind:showAppQrModal />
-  <!-- Location Selector Popup Modal (What's your exact location + Map + Realtime Geocoding) -->
-  <LocationModal
-    bind:isOpen={showLocationModal}
-    onLocationChange={handleLocationChanged}
-  />
-</div>
+{#snippet globalPart(below: boolean)}
+  {#snippet grid()}
+    <GlobalProductsGrid
+      products={globalProducts}
+      loading={loadingGlobal}
+      {searchQuery}
+      selectedCategory={globalShippingCategory}
+      onCategoryChange={handleGlobalCategoryChange}
+    />
+  {/snippet}
+  {#if below}
+    <LazyMount onvisible={() => { globalWanted = true; loadGlobalProducts(); }}>{@render grid()}</LazyMount>
+  {:else}
+    {@render grid()}
+  {/if}
+{/snippet}
+
+{#snippet collectionPart(below: boolean)}
+  {#snippet view()}
+    <CollectionView
+      lat={userLocation.lat}
+      lng={userLocation.lng}
+      {searchQuery}
+      areaName={userLocation.areaName || currentLocationName}
+    />
+  {/snippet}
+  {#if below}
+    <LazyMount>{@render view()}</LazyMount>
+  {:else}
+    {@render view()}
+  {/if}
+{/snippet}

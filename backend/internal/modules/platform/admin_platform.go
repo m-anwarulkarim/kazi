@@ -58,6 +58,7 @@ func (h *Handler) SetAuthService(svc auth.AuthService) {
 func NewHandler(db *gorm.DB, rdb *redis.Client, aiSvc *aimod.AIService) *Handler {
 	h := &Handler{db: db, rdb: rdb, ai: aiSvc}
 	EnsureDeliveryExtrasSchema(db)
+	EnsureHomeSectionsSchema(db)
 	h.migratePaymentSecretsToEncrypted(context.Background())
 	return h
 }

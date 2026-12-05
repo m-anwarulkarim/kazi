@@ -8,6 +8,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
+	"github.com/kazi/delivery-platform/internal/middleware"
 	"github.com/kazi/delivery-platform/internal/models"
 	"gorm.io/gorm"
 )
@@ -28,6 +29,7 @@ func (h *Handler) RegisterServiceRoutes(r chi.Router, authMw func(http.Handler) 
 		_ = h.db.Exec(`ALTER TABLE service_items ADD COLUMN IF NOT EXISTS parent_id UUID NULL`).Error
 		_ = h.db.Exec(`ALTER TABLE service_items ADD COLUMN IF NOT EXISTS allowed_countries JSONB NOT NULL DEFAULT '[]'::jsonb`).Error
 		_ = h.db.Exec(`ALTER TABLE service_items ADD COLUMN IF NOT EXISTS allowed_cities JSONB NOT NULL DEFAULT '[]'::jsonb`).Error
+		_ = h.db.Exec(`ALTER TABLE service_items ALTER COLUMN image_url TYPE TEXT`).Error
 		seedDefaultServices(h.db)
 	}
 
@@ -36,7 +38,8 @@ func (h *Handler) RegisterServiceRoutes(r chi.Router, authMw func(http.Handler) 
 
 	// Admin routes
 	r.Group(func(p chi.Router) {
-		p.Use(authMw)
+		// Managing the platform's services is an admin job: being logged in is not enough.
+		p.Use(authMw, middleware.RequireRole("admin", "super_admin"))
 		p.Get("/admin/services", h.AdminListServices)
 		p.Post("/admin/services", h.AdminCreateService)
 		p.Put("/admin/services/{id}", h.AdminUpdateService)
@@ -132,10 +135,26 @@ func (h *Handler) ListPublicServices(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-cache")
 	json.NewEncoder(w).Encode(map[string]interface{}{
 		"success": true,
 		"data":    items,
 	})
+}
+
+func sanitizeServiceImageURL(raw string) (string, bool) {
+	cleaned := strings.TrimSpace(raw)
+	if cleaned == "" {
+		return "", true
+	}
+	lower := strings.ToLower(cleaned)
+	if strings.HasPrefix(lower, "https://") || strings.HasPrefix(lower, "http://") {
+		return cleaned, true
+	}
+	if strings.HasPrefix(cleaned, "/") && !strings.HasPrefix(cleaned, "//") {
+		return cleaned, true
+	}
+	return "", false
 }
 
 // ──── Admin Endpoints ────────────────────────────────────────────────────────
@@ -148,6 +167,7 @@ func (h *Handler) AdminListServices(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-cache")
 	json.NewEncoder(w).Encode(map[string]interface{}{
 		"success": true,
 		"data":    items,
@@ -163,6 +183,13 @@ func (h *Handler) AdminCreateService(w http.ResponseWriter, r *http.Request) {
 
 	if item.Slug == "" || item.Title == "" {
 		http.Error(w, `{"error":"slug and title are required"}`, 400)
+		return
+	}
+
+	if cleanedImg, ok := sanitizeServiceImageURL(item.ImageURL); ok {
+		item.ImageURL = cleanedImg
+	} else {
+		http.Error(w, `{"error":"invalid image_url: must be a relative path or http(s) URL"}`, 400)
 		return
 	}
 
@@ -215,6 +242,19 @@ func (h *Handler) AdminUpdateService(w http.ResponseWriter, r *http.Request) {
 	// Prevent changing ID
 	delete(updates, "id")
 	delete(updates, "created_at")
+
+	if rawImg, hasImg := updates["image_url"]; hasImg {
+		if rawImg == nil {
+			updates["image_url"] = ""
+		} else if s, ok := rawImg.(string); ok {
+			if cleanedImg, valid := sanitizeServiceImageURL(s); valid {
+				updates["image_url"] = cleanedImg
+			} else {
+				http.Error(w, `{"error":"invalid image_url: must be a relative path or http(s) URL"}`, 400)
+				return
+			}
+		}
+	}
 
 	// Normalize nullable parent_id and JSONB region arrays
 	if v, ok := updates["parent_id"]; ok {

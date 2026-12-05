@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { SERVICE_ICON_KEYS } from '$lib/data/service-icons';
+	import { SERVICE_ICON_KEYS, serviceIcon } from '$lib/data/service-icons';
+	import { resolveServiceImage } from '$lib/data/service-images';
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
 	import { i18n } from '$lib/i18n/index.svelte.js';
@@ -7,7 +8,7 @@
 	import { Button } from '$lib/components/ui/button/index.js';
 	import {
 		Plus, GripVertical, Pencil, Trash2, Eye, EyeOff, Globe, ToggleLeft, ToggleRight,
-		Save, X, ArrowUpDown, ChevronDown, ChevronUp, LayoutGrid
+		Save, X, ArrowUpDown, ChevronDown, ChevronUp, LayoutGrid, Upload, Image as ImageIcon, RotateCcw, ArrowRight
 	} from 'lucide-svelte';
 
 	interface ServiceItem {
@@ -71,7 +72,72 @@
 		return items.find((i) => i.id === parentId)?.title || '';
 	}
 	let saving = $state(false);
+	let uploadingTarget = $state<'new' | 'edit' | null>(null);
 	let dragIdx = $state<number | null>(null);
+
+	async function uploadServiceImage(file: File, target: 'new' | 'edit') {
+		if (!file.type.startsWith('image/')) {
+			toast.error(isBn ? 'শুধু ইমেজ ফাইল (JPG, PNG, WebP) আপলোড করুন' : 'Please select an image file (JPG, PNG, WebP)');
+			return;
+		}
+		if (file.size > 10 * 1024 * 1024) {
+			toast.error(isBn ? 'ইমেজ সর্বোচ্চ ১০ MB হতে পারবে' : 'Image must be under 10 MB');
+			return;
+		}
+		uploadingTarget = target;
+		try {
+			const fd = new FormData();
+			fd.append('file', file);
+			const formRef = target === 'new' ? newForm : editForm;
+			fd.append('title', `${formRef.title || formRef.slug || 'service'} card image`);
+			fd.append('source_type', 'SERVICE_CARD');
+			fd.append('source_name', 'Service Card Image');
+			const res = await api.upload<{ file_url?: string; url?: string }>('/admin/gallery/upload', fd);
+			const uploadedUrl = res.data?.file_url || res.data?.url || '';
+			if (res.success && uploadedUrl) {
+				if (target === 'new') {
+					newForm.image_url = uploadedUrl;
+				} else {
+					editForm.image_url = uploadedUrl;
+				}
+				toast.success(isBn ? 'ইমেজ আপলোড হয়েছে — সেভ করুন' : 'Image uploaded — click Save to apply');
+			} else {
+				toast.error(res.error || (isBn ? 'আপলোড ব্যর্থ হয়েছে' : 'Upload failed'));
+			}
+		} catch {
+			toast.error(isBn ? 'ইমেজ আপলোড করতে সমস্যা হয়েছে' : 'Failed to upload image');
+		} finally {
+			uploadingTarget = null;
+		}
+	}
+
+	function handleImageFileInput(e: Event, target: 'new' | 'edit') {
+		const input = e.currentTarget as HTMLInputElement;
+		const file = input.files?.[0];
+		if (file) void uploadServiceImage(file, target);
+		input.value = '';
+	}
+
+	function handleImageDrop(e: DragEvent, target: 'new' | 'edit') {
+		e.preventDefault();
+		const file = e.dataTransfer?.files?.[0];
+		if (file) void uploadServiceImage(file, target);
+	}
+
+	function handleImagePaste(e: ClipboardEvent, target: 'new' | 'edit') {
+		const items = e.clipboardData?.items;
+		if (!items) return;
+		for (const item of items) {
+			if (item.type.startsWith('image/')) {
+				const file = item.getAsFile();
+				if (file) {
+					e.preventDefault();
+					void uploadServiceImage(file, target);
+					return;
+				}
+			}
+		}
+	}
 
 	onMount(loadServices);
 
@@ -262,6 +328,8 @@
 
 	<!-- Add New Form -->
 	{#if showAddForm}
+		{@const newPreviewImg = resolveServiceImage(newForm.slug, newForm.image_url)}
+		{@const NewIconComp = serviceIcon(newForm.icon || 'Package')}
 		<div class="bg-white dark:bg-white/[0.04] rounded-2xl border border-[#5B4DFF]/30 dark:border-[#00EB79]/30 p-5 space-y-4">
 			<h2 class="text-sm font-black text-slate-900 dark:text-white">{isBn ? 'নতুন সার্ভিস যোগ' : 'Add New Service'}</h2>
 			<div class="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -341,8 +409,70 @@
 					</label>
 				</div>
 			</div>
+			<!-- Service Card Image Upload & Live Preview -->
+			<div
+				class="rounded-xl border border-slate-200/80 dark:border-white/10 bg-slate-50/70 dark:bg-white/[0.02] p-4 grid grid-cols-1 lg:grid-cols-3 gap-4 items-center"
+				ondragover={(e) => e.preventDefault()}
+				ondrop={(e) => handleImageDrop(e, 'new')}
+				onpaste={(e) => handleImagePaste(e, 'new')}
+			>
+				<div class="lg:col-span-2 space-y-2.5">
+					<div class="flex items-center justify-between gap-2">
+						<label class={labelCls + ' !mb-0 flex items-center gap-1.5'}>
+							<ImageIcon class="w-3.5 h-3.5 text-[#5B4DFF] dark:text-[#00EB79]" />
+							{isBn ? 'সার্ভিস কার্ড ইমেজ (আপলোড / পেস্ট / URL)' : 'Service Card Image (Upload / Paste / URL)'}
+						</label>
+						{#if newForm.image_url}
+							<button
+								type="button"
+								onclick={() => (newForm.image_url = '')}
+								class="inline-flex items-center gap-1 text-[10px] font-bold text-rose-500 hover:text-rose-600 cursor-pointer"
+							>
+								<RotateCcw class="w-3 h-3" />{isBn ? 'মুছুন / ডিফল্ট' : 'Clear / Default'}
+							</button>
+						{/if}
+					</div>
+					<div class="flex flex-wrap items-center gap-2">
+						<label class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#5B4DFF] dark:bg-[#00EB79] text-white dark:text-[#041811] text-xs font-bold cursor-pointer hover:opacity-90 transition-opacity">
+							<Upload class="w-3.5 h-3.5" />
+							{uploadingTarget === 'new' ? (isBn ? 'আপলোড হচ্ছে...' : 'Uploading...') : (isBn ? 'ইমেজ আপলোড' : 'Upload Image')}
+							<input type="file" accept="image/*" class="hidden" disabled={uploadingTarget === 'new'} onchange={(e) => handleImageFileInput(e, 'new')} />
+						</label>
+						<input
+							bind:value={newForm.image_url}
+							placeholder="https://... or /images/services/food.jpg"
+							class="flex-1 min-w-[200px] px-3 py-2 rounded-lg bg-white dark:bg-white/[0.06] border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30"
+						/>
+					</div>
+					<p class="text-[10px] text-slate-500 dark:text-slate-400">
+						{isBn ? 'টিপস: ১৬:৯ ল্যান্ডস্কেপ ইমেজ সেরা দেখায়। ড্র্যাগ-ড্রপ বা Ctrl+V দিয়ে পেস্ট করতে পারবেন (অটো WebP কনভার্ট হবে)।' : 'Tip: 16:9 landscape images work best. Supports drag-drop or Ctrl+V paste (auto-converted to WebP).'}
+					</p>
+				</div>
+				<!-- Live Mini Card Preview -->
+				<div class="relative overflow-hidden rounded-2xl h-32 p-3.5 flex flex-col justify-between border border-white/15 bg-[#061812] shadow-md">
+					{#if newPreviewImg}
+						<img src={newPreviewImg} alt="Preview" class="absolute inset-0 w-full h-full object-cover" />
+						<div class="absolute inset-0 bg-gradient-to-b from-black/25 via-black/45 to-black/90"></div>
+					{/if}
+					<div class="relative z-10 flex items-start justify-between">
+						<span class="w-8 h-8 rounded-lg bg-black/60 backdrop-blur-md border border-[#00EB79]/35 text-[#00EB79] flex items-center justify-center">
+							<NewIconComp class="w-4 h-4" />
+						</span>
+						{#if newForm.badge}
+							<span class="px-2 py-0.5 rounded-full text-[9px] font-bold bg-black/65 text-[#00EB79] border border-[#00EB79]/35">{newForm.badge}</span>
+						{/if}
+					</div>
+					<div class="relative z-10">
+						<div class="flex items-center justify-between gap-1">
+							<p class="text-sm font-extrabold text-white truncate">{newForm.title || 'Service Title'}</p>
+							<ArrowRight class="w-3.5 h-3.5 text-white/75 shrink-0" />
+						</div>
+						<p class="text-[10px] text-white/75 truncate">{newForm.subtitle || 'Service subtitle preview'}</p>
+					</div>
+				</div>
+			</div>
 			<div class="flex gap-2 pt-2">
-				<Button size="sm" class="rounded-lg bg-[#5B4DFF] text-white text-xs font-bold cursor-pointer" disabled={saving} onclick={addService}>
+				<Button size="sm" class="rounded-lg bg-[#5B4DFF] text-white text-xs font-bold cursor-pointer" disabled={saving || uploadingTarget === 'new'} onclick={addService}>
 					<Save class="w-3.5 h-3.5 mr-1" />{saving ? 'Saving...' : (isBn ? 'সেভ করুন' : 'Save')}
 				</Button>
 				<Button size="sm" variant="outline" class="rounded-lg text-xs cursor-pointer" onclick={() => (showAddForm = false)}>
@@ -367,6 +497,8 @@
 		<div class="space-y-2">
 			{#each items as item, idx (item.id)}
 				{#if editingId === item.id}
+					{@const editPreviewImg = resolveServiceImage(editForm.slug, editForm.image_url)}
+					{@const EditIconComp = serviceIcon(editForm.icon || 'Package')}
 					<!-- Inline Edit Form -->
 					<div class="bg-white dark:bg-white/[0.04] rounded-xl border-2 border-[#5B4DFF]/40 dark:border-[#00EB79]/40 p-4 space-y-3">
 						<div class="grid grid-cols-1 md:grid-cols-4 gap-3">
@@ -464,8 +596,71 @@
 								</label>
 							</div>
 						</div>
+						<!-- Inline Edit Image Manager & Live Preview -->
+						<div
+							class="rounded-xl border border-slate-200/80 dark:border-white/10 bg-slate-50/70 dark:bg-white/[0.02] p-3.5 grid grid-cols-1 lg:grid-cols-3 gap-4 items-center"
+							ondragover={(e) => e.preventDefault()}
+							ondrop={(e) => handleImageDrop(e, 'edit')}
+							onpaste={(e) => handleImagePaste(e, 'edit')}
+						>
+							<div class="lg:col-span-2 space-y-2">
+								<div class="flex items-center justify-between gap-2">
+									<label class={labelCls + ' !mb-0 flex items-center gap-1.5'}>
+										<ImageIcon class="w-3.5 h-3.5 text-[#5B4DFF] dark:text-[#00EB79]" />
+										{isBn ? 'কার্ড ইমেজ (আপলোড / পেস্ট / URL)' : 'Card Image (Upload / Paste / URL)'}
+									</label>
+									{#if editForm.image_url}
+										<button
+											type="button"
+											onclick={() => (editForm.image_url = '')}
+											class="inline-flex items-center gap-1 text-[10px] font-bold text-rose-500 hover:text-rose-600 cursor-pointer"
+										>
+											<RotateCcw class="w-3 h-3" />{isBn ? 'রিমুভ / ডিফল্ট' : 'Reset to Default'}
+										</button>
+									{/if}
+								</div>
+								<div class="flex flex-wrap items-center gap-2">
+									<label class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#5B4DFF] dark:bg-[#00EB79] text-white dark:text-[#041811] text-xs font-bold cursor-pointer hover:opacity-90 transition-opacity">
+										<Upload class="w-3.5 h-3.5" />
+										{uploadingTarget === 'edit' ? (isBn ? 'আপলোড হচ্ছে...' : 'Uploading...') : (isBn ? 'নতুন ইমেজ দিন' : 'Upload Image')}
+										<input type="file" accept="image/*" class="hidden" disabled={uploadingTarget === 'edit'} onchange={(e) => handleImageFileInput(e, 'edit')} />
+									</label>
+									<input
+										bind:value={editForm.image_url}
+										placeholder="https://... or /images/services/food.jpg (empty = default)"
+										class="flex-1 min-w-[200px] px-3 py-2 rounded-lg bg-white dark:bg-white/[0.06] border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30"
+									/>
+								</div>
+								<p class="text-[10px] text-slate-500 dark:text-slate-400">
+									{editForm.image_url
+										? (isBn ? 'কাস্টম ইমেজ সেট করা আছে। সেভ করলেই হোমপেজে আপডেট হয়ে যাবে।' : 'Custom image set. Click Save to publish immediately.')
+										: (isBn ? 'বর্তমানে ডিফল্ট ইমেজ ব্যবহার হচ্ছে। নতুন ইমেজ আপলোড করলে তা ওভাররাইড হবে।' : 'Using built-in default image. Upload or paste a URL to override.')}
+								</p>
+							</div>
+							<div class="relative overflow-hidden rounded-2xl h-32 p-3.5 flex flex-col justify-between border border-white/15 bg-[#061812] shadow-md">
+								{#if editPreviewImg}
+									<img src={editPreviewImg} alt="Preview" class="absolute inset-0 w-full h-full object-cover" />
+									<div class="absolute inset-0 bg-gradient-to-b from-black/25 via-black/45 to-black/90"></div>
+								{/if}
+								<div class="relative z-10 flex items-start justify-between">
+									<span class="w-8 h-8 rounded-lg bg-black/60 backdrop-blur-md border border-[#00EB79]/35 text-[#00EB79] flex items-center justify-center">
+										<EditIconComp class="w-4 h-4" />
+									</span>
+									{#if editForm.badge}
+										<span class="px-2 py-0.5 rounded-full text-[9px] font-bold bg-black/65 text-[#00EB79] border border-[#00EB79]/35">{editForm.badge}</span>
+									{/if}
+								</div>
+								<div class="relative z-10">
+									<div class="flex items-center justify-between gap-1">
+										<p class="text-sm font-extrabold text-white truncate">{editForm.title || 'Service Title'}</p>
+										<ArrowRight class="w-3.5 h-3.5 text-white/75 shrink-0" />
+									</div>
+									<p class="text-[10px] text-white/75 truncate">{editForm.subtitle || ''}</p>
+								</div>
+							</div>
+						</div>
 						<div class="flex gap-2">
-							<Button size="sm" class="rounded-lg bg-[#5B4DFF] text-white text-xs font-bold cursor-pointer" disabled={saving} onclick={saveEdit}>
+							<Button size="sm" class="rounded-lg bg-[#5B4DFF] text-white text-xs font-bold cursor-pointer" disabled={saving || uploadingTarget === 'edit'} onclick={saveEdit}>
 								<Save class="w-3 h-3 mr-1" />{saving ? '...' : 'Save'}
 							</Button>
 							<Button size="sm" variant="outline" class="rounded-lg text-xs cursor-pointer" onclick={cancelEdit}>
@@ -474,6 +669,8 @@
 						</div>
 					</div>
 				{:else}
+					{@const rowImg = resolveServiceImage(item.slug, item.image_url)}
+					{@const RowIcon = serviceIcon(item.icon)}
 					<!-- Service Row -->
 					<div class="group bg-white dark:bg-white/[0.04] rounded-xl border border-slate-200/80 dark:border-white/10 hover:border-[#5B4DFF]/30 dark:hover:border-[#00EB79]/30 p-4 flex items-center gap-4 transition-colors">
 						<!-- Drag handle -->
@@ -488,10 +685,20 @@
 							</button>
 						</div>
 
-						<!-- Icon badge -->
-						<div class="w-10 h-10 rounded-xl bg-[#5B4DFF]/10 dark:bg-[#00EB79]/15 flex items-center justify-center shrink-0">
-							<span class="text-[#5B4DFF] dark:text-[#00EB79] text-xs font-black">{item.icon.slice(0, 2)}</span>
-						</div>
+						<!-- Thumbnail / Icon badge -->
+						{#if rowImg}
+							<div class="relative w-16 h-11 rounded-xl overflow-hidden border border-slate-200/80 dark:border-white/15 shrink-0 bg-slate-900">
+								<img src={rowImg} alt={item.title} loading="lazy" class="w-full h-full object-cover" />
+								<div class="absolute inset-0 bg-gradient-to-t from-black/55 to-transparent"></div>
+								<span class="absolute bottom-1 left-1 w-5 h-5 rounded-md bg-black/65 text-[#00EB79] flex items-center justify-center">
+									<RowIcon class="w-3 h-3" />
+								</span>
+							</div>
+						{:else}
+							<div class="w-16 h-11 rounded-xl bg-[#5B4DFF]/10 dark:bg-[#00EB79]/15 flex items-center justify-center shrink-0 text-[#5B4DFF] dark:text-[#00EB79]">
+								<RowIcon class="w-5 h-5" />
+							</div>
+						{/if}
 
 						<!-- Info -->
 						<div class="flex-1 min-w-0">

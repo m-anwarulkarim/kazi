@@ -23,7 +23,7 @@ type ServiceItem struct {
 	BadgeBn     string    `gorm:"size:30" json:"badge_bn"`                           // Bengali badge
 	Accent      string    `gorm:"size:255" json:"accent"`                            // tailwind accent classes
 	AccentGlobal string   `gorm:"size:255" json:"accent_global"`                     // accent for global card
-	ImageURL    string    `gorm:"size:500" json:"image_url"`                         // optional hero image
+	ImageURL    string    `gorm:"type:text" json:"image_url"`                        // optional card/hero image URL
 	SortOrder   int       `gorm:"default:0;index" json:"sort_order"`                 // drag-reorder
 	IsActive    bool      `gorm:"default:true;index" json:"is_active"`               // show/hide
 	IsGlobal    bool      `gorm:"default:false;index" json:"is_global"`              // appears in Global section

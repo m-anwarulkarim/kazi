@@ -1,4 +1,5 @@
-<script lang="ts">
+<script lang="ts" generics="T extends { id: string }">
+	import type { Snippet } from 'svelte';
 	import { ArrowRight, Pause, Play } from 'lucide-svelte';
 	import { serviceIcon } from '$lib/data/service-icons';
 
@@ -19,14 +20,23 @@
 		subtitle: string;
 		icon: string;
 		badge?: string;
+		imageUrl?: string;
 	}
 
 	let {
 		services,
 		label,
 		pauseLabel = 'Pause',
-		playLabel = 'Play'
-	}: { services: MarqueeService[]; label: string; pauseLabel?: string; playLabel?: string } = $props();
+		playLabel = 'Play',
+		card: customCard
+	}: {
+		services: T[];
+		label: string;
+		pauseLabel?: string;
+		playLabel?: string;
+		/** Optional custom card (e.g. the image cards of the Global section). `real` is false for repeated filler cards: give them tabindex=-1 and aria-hidden. */
+		card?: Snippet<[T, boolean]>;
+	} = $props();
 
 	/** cards per row group: wide enough that one group always covers an ultra-wide screen */
 	const MIN_GROUP = 10;
@@ -36,12 +46,19 @@
 	let paused = $state(false);
 	let offscreen = $state(false);
 	let root = $state<HTMLElement | null>(null);
+	let brokenImages = $state<Record<string, boolean>>({});
+
+	function markImageBroken(id: string) {
+		if (!brokenImages[id]) {
+			brokenImages = { ...brokenImages, [id]: true };
+		}
+	}
 
 	const animate = $derived(services.length >= MIN_FOR_MOTION);
 	const rows = $derived([services.filter((_, i) => i % 2 === 0), services.filter((_, i) => i % 2 === 1)].filter((r) => r.length > 0));
 
 	/** one loop group: the row's services repeated until it is wide enough; only the first pass is "real" */
-	function groupOf(items: MarqueeService[]) {
+	function groupOf(items: T[]) {
 		const reps = Math.max(1, Math.ceil(MIN_GROUP / items.length));
 		return Array.from({ length: reps * items.length }, (_, i) => ({ svc: items[i % items.length], real: i < items.length }));
 	}
@@ -55,20 +72,41 @@
 	});
 </script>
 
-{#snippet card(svc: MarqueeService, real: boolean)}
+{#snippet card(svc: T, real: boolean)}
+	{#if customCard}
+		<div class="svc-slot">{@render customCard(svc, real)}</div>
+	{:else}
+		{@render defaultCard(svc as unknown as MarqueeService, real)}
+	{/if}
+{/snippet}
+
+{#snippet defaultCard(svc: MarqueeService, real: boolean)}
 	{@const Icon = serviceIcon(svc.icon)}
+	{@const hasImg = Boolean(svc.imageUrl && !brokenImages[svc.id])}
 	<a
 		href={svc.href}
 		class="svc-card group"
+		class:has-img={hasImg}
 		tabindex={real ? undefined : -1}
 		aria-hidden={real ? undefined : 'true'}
 		data-sveltekit-preload-data="hover"
 	>
-		<div class="flex items-start justify-between gap-3">
-			<span class="svc-icon"><Icon class="h-6 w-6" aria-hidden="true" /></span>
+		{#if hasImg}
+			<img
+				src={svc.imageUrl}
+				alt={real ? svc.title : ''}
+				loading="lazy"
+				decoding="async"
+				class="svc-bg-img"
+				onerror={() => markImageBroken(svc.id)}
+			/>
+			<div class="svc-scrim" aria-hidden="true"></div>
+		{/if}
+		<div class="svc-card-inner flex items-start justify-between gap-3">
+			<span class="svc-icon"><Icon class="h-5 w-5" aria-hidden="true" /></span>
 			{#if svc.badge}<span class="svc-badge">{svc.badge}</span>{/if}
 		</div>
-		<div class="mt-auto pt-6">
+		<div class="svc-card-inner mt-auto pt-6">
 			<div class="flex items-center justify-between gap-2">
 				<h3 class="svc-title">{svc.title}</h3>
 				<ArrowRight class="svc-arrow h-4 w-4" aria-hidden="true" />
@@ -145,6 +183,20 @@
 	.svc-cell {
 		display: flex;
 	}
+	/* custom cards: same width as the built-in card, the card itself fills the slot */
+	.svc-slot {
+		display: flex;
+		flex: none;
+		width: 16.5rem;
+	}
+	@media (min-width: 640px) {
+		.svc-slot {
+			width: 19rem;
+		}
+	}
+	.svc-slot > :global(*) {
+		width: 100%;
+	}
 	.svc-still {
 		display: grid;
 		grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
@@ -188,11 +240,12 @@
 	/* card: surface from the active theme (glass theme supplies --glass-*; the rest use their card colour) */
 	.svc-card {
 		position: relative;
+		overflow: hidden;
 		display: flex;
 		flex-direction: column;
 		flex: none;
-		width: 16.5rem;
-		min-height: 10.5rem;
+		width: 17rem;
+		min-height: 11.75rem;
 		padding: 1.25rem;
 		border-radius: 1.75rem;
 		color: var(--color-card-foreground);
@@ -206,10 +259,79 @@
 	}
 	@media (min-width: 640px) {
 		.svc-card {
-			width: 19rem;
-			min-height: 11.5rem;
+			width: 20rem;
+			min-height: 13rem;
 			padding: 1.5rem;
 		}
+	}
+	.svc-card-inner {
+		position: relative;
+		z-index: 2;
+	}
+	.svc-bg-img {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+		object-position: center;
+		z-index: 0;
+		transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+	}
+	.svc-card:hover .svc-bg-img {
+		transform: scale(1.07);
+	}
+	.svc-scrim {
+		position: absolute;
+		inset: 0;
+		z-index: 1;
+		background: linear-gradient(
+			180deg,
+			rgba(3, 14, 10, 0.22) 0%,
+			rgba(3, 14, 10, 0.38) 42%,
+			rgba(3, 12, 9, 0.9) 85%,
+			rgba(2, 10, 7, 0.96) 100%
+		);
+		transition: background 0.25s ease;
+	}
+	.svc-card.has-img {
+		border-color: rgba(255, 255, 255, 0.14);
+		box-shadow: 0 10px 28px rgba(0, 0, 0, 0.24);
+	}
+	.svc-card.has-img .svc-icon {
+		width: 2.5rem;
+		height: 2.5rem;
+		border-radius: 0.85rem;
+		color: #00eb79;
+		background: rgba(4, 18, 13, 0.62);
+		border-color: rgba(0, 235, 121, 0.35);
+		backdrop-filter: blur(8px);
+		-webkit-backdrop-filter: blur(8px);
+	}
+	.svc-card.has-img:hover .svc-icon {
+		color: #041811;
+		background: #00eb79;
+		border-color: #00eb79;
+	}
+	.svc-card.has-img .svc-badge {
+		color: #00eb79;
+		background: rgba(4, 18, 13, 0.68);
+		border-color: rgba(0, 235, 121, 0.35);
+		backdrop-filter: blur(8px);
+		-webkit-backdrop-filter: blur(8px);
+	}
+	.svc-card.has-img .svc-title {
+		color: #ffffff;
+		text-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+	}
+	.svc-card.has-img .svc-sub {
+		color: rgba(255, 255, 255, 0.8);
+	}
+	.svc-card.has-img :global(.svc-arrow) {
+		color: rgba(255, 255, 255, 0.78);
+	}
+	.svc-card.has-img:hover :global(.svc-arrow) {
+		color: #00eb79;
 	}
 	.svc-card:hover {
 		transform: translate3d(0, -4px, 0);

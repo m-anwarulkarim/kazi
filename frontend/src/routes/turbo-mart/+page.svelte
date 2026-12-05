@@ -5,6 +5,7 @@
 	import { userLocation } from '$lib/stores/location.svelte';
 	import LocationModal from '$lib/components/layout/location-modal.svelte';
 	import RestaurantCardsGrid from '$lib/components/food/restaurant-cards-grid.svelte';
+	import ScopedCatalogue from '$lib/components/home/scoped-catalogue.svelte';
 	import { toast } from 'svelte-sonner';
 
 	interface MartStore {
@@ -136,6 +137,9 @@
 			linkBase="/turbo-mart"
 		/>
 	</main>
+
+	<!-- Local -> Global -> Collection products for the mart, after the local store list -->
+	<ScopedCatalogue businessType="grocery_mart" />
 
 	<LocationModal bind:isOpen={showLocationModal} onLocationChange={handleLocationChanged} />
 </div>
