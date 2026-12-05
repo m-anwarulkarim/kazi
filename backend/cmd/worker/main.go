@@ -189,8 +189,28 @@ func main() {
 		}
 	}
 
+	// Scheduled merchant deliveries: offer them to riders shortly before the requested pickup time.
+	scheduledParcels := platform.NewHandler(db, rdb, nil)
+	go func() {
+		ticker := time.NewTicker(1 * time.Minute)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				n, err := scheduledParcels.ReleaseDueScheduledParcels(ctx)
+				if err != nil {
+					zapLog.Error("Scheduled parcel release failed", zap.Error(err))
+				} else if n > 0 {
+					zapLog.Info("Released scheduled parcels", zap.Int("count", n))
+				}
+			}
+		}
+	}()
+
 	// Alert admins to bookings no rider has accepted (orders, rides, parcels).
-	dispatchWatcher := handlers.NewDispatchWatcher(db, rdb, notifier, zapLog)
+	dispatchWatcher :=handlers.NewDispatchWatcher(db, rdb, notifier, zapLog)
 	go func() {
 		ticker := time.NewTicker(1 * time.Minute)
 		defer ticker.Stop()

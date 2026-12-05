@@ -5,6 +5,7 @@ import { toast } from 'svelte-sonner';
 import { showDesktopNotification } from './desktop-notification';
 import { Capacitor } from '@capacitor/core';
 import { t } from '$lib/i18n/index.svelte.js';
+import { getAccessToken, getRefreshTokenValue } from '$lib/auth/tab-session';
 
 function readPublicEnv(key: string): string {
 	return (typeof import.meta !== 'undefined' && (import.meta.env?.[key] as string)) || '';
@@ -273,7 +274,7 @@ async function initWebPush(): Promise<PushInitStatus> {
 
 	const hasSession =
 		typeof window !== 'undefined' &&
-		(!!sessionStorage.getItem('access_token') || !!localStorage.getItem('access_token'));
+		!!getAccessToken();
 	if (hasSession) {
 		try {
 			await api.post('/notifications/push-token', { token, platform: 'web' });

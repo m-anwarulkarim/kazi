@@ -77,6 +77,12 @@ export default defineConfig({
 			// multipart/form POST — e.g. image search. Real auth/CSRF is enforced backend-side.
 			csrf: {
 				trustedOrigins: ['*']
+			},
+
+			// Detect a new deploy while the tab is open (drives the "new version" prompt in the root
+			// layout). One tiny request a minute to /_app/version.json.
+			version: {
+				pollInterval: 60_000
 			}
 		})
 	]

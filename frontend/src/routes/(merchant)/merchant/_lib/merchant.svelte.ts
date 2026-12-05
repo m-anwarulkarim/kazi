@@ -88,7 +88,7 @@ export function featureForPath(pathname: string): Feature | null {
 	switch (seg) {
 		case 'kds': return 'kds';
 		case 'orders': return 'orders';
-		case 'book-rider': return 'book_rider';
+		case 'deliveries':
 		case 'book-rider':
 		case 'rider-booking': return 'book_rider';
 		case 'menu': return 'menu';

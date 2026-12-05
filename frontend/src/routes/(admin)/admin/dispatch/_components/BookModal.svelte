@@ -2,7 +2,8 @@
 	import { untrack } from 'svelte';
 	import { Car, Package, X, Star, Search, ChevronDown, MapPin, Check, AlertTriangle, RefreshCw } from 'lucide-svelte';
 	import { i18n } from '$lib/i18n/index.svelte.js';
-	import { DHAKA_PRESETS } from '../_lib/types';
+	import { dhakaPresetsFromAreas } from '../_lib/types';
+	import { AREA_PRESETS, loadAreaPresets } from '$lib/data/service-areas.svelte';
 	import { formatBDT, formatBDTPlain, formatDigits } from '../_lib/helpers';
 	import {
 		buildSuccess,
@@ -263,9 +264,12 @@
 		}, 300);
 	}
 
+	const presets = $derived(dhakaPresetsFromAreas(AREA_PRESETS));
+	void loadAreaPresets();
+
 	function searchPlacesLocal(q: string): LocationSuggestion[] {
 		const n = q.trim().toLowerCase();
-		return DHAKA_PRESETS.filter((p) => p.nameEn.toLowerCase().includes(n) || p.nameBn.toLowerCase().includes(n) || p.aliases.some((a) => a.toLowerCase().includes(n))).map(
+		return presets.filter((p) => p.nameEn.toLowerCase().includes(n) || p.nameBn.toLowerCase().includes(n) || p.aliases.some((a) => a.toLowerCase().includes(n))).map(
 			(p) => ({ display_name: isBn ? p.addressBn : p.addressEn, lat: p.lat, lng: p.lng, preset: true })
 		);
 	}
@@ -644,7 +648,7 @@
 			{/if}
 		</p>
 		<div class="flex flex-wrap gap-1 mt-1" role="group" aria-label={t('p4_quick_presets')}>
-			{#each DHAKA_PRESETS as preset (preset.nameEn)}
+			{#each presets as preset (preset.nameEn)}
 				<button
 					type="button"
 					onclick={() => {

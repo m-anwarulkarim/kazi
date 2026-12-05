@@ -1,3 +1,4 @@
+import type { AreaPreset } from '$lib/data/service-areas.svelte';
 export interface DispatchDriver {
 	id: string;
 	user_id?: string;
@@ -130,18 +131,18 @@ export interface DhakaPreset {
 	aliases: string[];
 }
 
-export const DHAKA_PRESETS: DhakaPreset[] = [
-	{ nameBn: 'ধানমন্ডি ২৭', nameEn: 'Dhanmondi 27', addressBn: 'ধানমন্ডি ২৭, ঢাকা', addressEn: 'Dhanmondi 27, Dhaka', lat: 23.7512, lng: 90.3742, aliases: ['ধানমন্ডি', 'dhanmondi'] },
-	{ nameBn: 'গুলশান ১', nameEn: 'Gulshan 1', addressBn: 'গুলশান ১, ঢাকা', addressEn: 'Gulshan 1, Dhaka', lat: 23.7808, lng: 90.4168, aliases: ['গুলশান ১', 'গুলশান 1', 'gulshan 1', 'gulshan-1'] },
-	{ nameBn: 'গুলশান ২', nameEn: 'Gulshan 2', addressBn: 'গুলশান ২, ঢাকা', addressEn: 'Gulshan 2, Dhaka', lat: 23.7925, lng: 90.4078, aliases: ['গুলশান ২', 'গুলশান 2', 'gulshan 2', 'gulshan-2'] },
-	{ nameBn: 'বনানী ১১', nameEn: 'Banani 11', addressBn: 'বনানী ১১, ঢাকা', addressEn: 'Banani 11, Dhaka', lat: 23.7937, lng: 90.4066, aliases: ['বনানী', 'banani'] },
-	{ nameBn: 'মিরপুর ১০', nameEn: 'Mirpur 10', addressBn: 'মিরপুর ১০, ঢাকা', addressEn: 'Mirpur 10, Dhaka', lat: 23.8069, lng: 90.3687, aliases: ['মিরপুর', 'mirpur'] },
-	{ nameBn: 'উত্তরা সেক্টর ৭', nameEn: 'Uttara Sector 7', addressBn: 'উত্তরা সেক্টর ৭, ঢাকা', addressEn: 'Uttara Sector 7, Dhaka', lat: 23.8682, lng: 90.4003, aliases: ['উত্তরা', 'uttara'] },
-	{ nameBn: 'মতিঝিল', nameEn: 'Motijheel', addressBn: 'মতিঝিল, ঢাকা', addressEn: 'Motijheel, Dhaka', lat: 23.733, lng: 90.4172, aliases: ['মতিঝিল', 'motijheel'] },
-	{ nameBn: 'বসুন্ধরা R/A', nameEn: 'Bashundhara R/A', addressBn: 'বসুন্ধরা R/A, ঢাকা', addressEn: 'Bashundhara R/A, Dhaka', lat: 23.8151, lng: 90.4255, aliases: ['বসুন্ধরা', 'bashundhara'] },
-	{ nameBn: 'মোহাম্মদপুর', nameEn: 'Mohammadpur', addressBn: 'মোহাম্মদপুর, ঢাকা', addressEn: 'Mohammadpur, Dhaka', lat: 23.7662, lng: 90.3589, aliases: ['মোহাম্মদপুর', 'mohammadpur'] },
-	{ nameBn: 'পুরান ঢাকা', nameEn: 'Old Dhaka', addressBn: 'পুরান ঢাকা, ঢাকা', addressEn: 'Old Dhaka, Dhaka', lat: 23.7104, lng: 90.4074, aliases: ['পুরান ঢাকা', 'old dhaka', 'puran dhaka', 'সদরঘাট'] }
-];
+/** Real presets: the active cities/zones the admin manages (see $lib/data/service-areas.svelte.ts). */
+export function dhakaPresetsFromAreas(areas: readonly AreaPreset[]): DhakaPreset[] {
+	return areas.map((a) => ({
+		nameBn: a.bn,
+		nameEn: a.en,
+		addressBn: a.bn,
+		addressEn: a.en,
+		lat: a.lat,
+		lng: a.lng,
+		aliases: a.aliases
+	}));
+}
 
 export const STATUS_CHIPS: { key: StatusFilter; labelBn: string; labelEn: string }[] = [
 	{ key: 'all', labelBn: 'সব', labelEn: 'All' },

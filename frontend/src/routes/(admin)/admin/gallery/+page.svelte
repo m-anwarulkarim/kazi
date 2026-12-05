@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/auth/tab-session';
 	import { onMount } from 'svelte';
 	import { i18n, t} from '$lib/i18n';
 
@@ -228,7 +229,7 @@
 				// Pre-compress in browser
 				await compressFormDataImage(formData);
 
-				const token = localStorage.getItem('access_token');
+				const token = getAccessToken();
 				const response = await fetch(`${PUBLIC_API_URL}/admin/gallery/upload`, {
 					method: 'POST',
 					headers: {

@@ -10,8 +10,12 @@
   import { Toaster } from "$lib/components/ui/sonner/index.js";
   import AppUpdateBanner from "$lib/components/shared/AppUpdateBanner.svelte";
   import { onMount, untrack } from "svelte";
-  import { goto, afterNavigate } from "$app/navigation";
+  import { goto, afterNavigate, beforeNavigate } from "$app/navigation";
   import { auth } from "$lib/stores/auth.svelte";
+  import { startTabTitleBadge } from "$lib/auth/tab-session";
+  import { isPortalPath } from "$lib/utils/portal-paths";
+  import { installSessionCleanup, hardRefresh } from "$lib/utils/session-cleanup";
+  import { updated } from "$app/state";
   import { notifications } from "$lib/stores/notification.svelte";
   import { customization } from "$lib/stores/customization.svelte";
   import { publicTheme } from "$lib/stores/public-theme.svelte";
@@ -86,10 +90,7 @@
     const loggedIn = auth.isLoggedIn;
     const path = page.url.pathname;
     untrack(() => {
-      const isPortal =
-        path.startsWith("/admin") ||
-        path.startsWith("/merchant") ||
-        path.startsWith("/rider");
+      const isPortal = isPortalPath(path);
 
       if (!loggedIn) {
         pushInitDone = false;
@@ -127,21 +128,13 @@
   });
 
   let { children }: LayoutProps = $props();
-  let isStandalonePortal = $derived(
-    page.url.pathname.startsWith("/admin") ||
-      (page.url.pathname.startsWith("/merchant") &&
-        !page.url.pathname.startsWith("/merchant/register")) ||
-      page.url.pathname.startsWith("/rider"),
-  );
+  let isStandalonePortal = $derived(isPortalPath(page.url.pathname));
 
   // Sync dual Public Theme (Dark = Obsidian-Emerald | Light = Classic Light) without touching Admin/Merchant/Rider
   $effect(() => {
     if (typeof document === "undefined") return;
     const path = page.url.pathname;
-    const isPortal =
-      path.startsWith("/admin") ||
-      path.startsWith("/merchant") ||
-      path.startsWith("/rider");
+    const isPortal = isPortalPath(path);
 
     untrack(() => {
       if (isPortal) {
@@ -157,11 +150,7 @@
 
   afterNavigate(({ to }) => {
     const nextPath = to?.url?.pathname || page.url.pathname;
-    const isPortal =
-      nextPath.startsWith("/admin") ||
-      (nextPath.startsWith("/merchant") &&
-        !nextPath.startsWith("/merchant/register")) ||
-      nextPath.startsWith("/rider");
+    const isPortal = isPortalPath(nextPath);
 
     publicTheme.applyToDocument(isPortal);
     if (!isPortal && to?.url?.pathname) {
@@ -170,6 +159,34 @@
       voiceAI.stopListening();
       voiceAI.stopWakeWordListening();
       portalTheme.apply();
+    }
+  });
+
+  // Prefix the tab title with the signed-in portal role so several tabs are easy to tell apart.
+  onMount(() => startTabTitleBadge(() => auth.role));
+
+  // Forget the previous user's data whenever the session changes, and support /any-page?reset=1.
+  onMount(() => {
+    const stop = installSessionCleanup();
+    if (new URLSearchParams(window.location.search).get("reset") === "1") void hardRefresh();
+    return stop;
+  });
+
+  // A new deploy is detected by SvelteKit's version polling (kit.version.pollInterval). Tell the user
+  // once, and pick the new build up on the next navigation so nobody keeps running stale code.
+  let updateToastShown = false;
+  $effect(() => {
+    if (!updated.current || updateToastShown) return;
+    updateToastShown = true;
+    toast.info(i18n.isBangla ? "নতুন আপডেট এসেছে" : "A new version is available", {
+      description: i18n.isBangla ? "পরের পেজেই নিজে থেকে আপডেট হবে, বা এখনই রিফ্রেশ করুন।" : "It will load on your next page change, or refresh now.",
+      duration: 15000,
+      action: { label: i18n.isBangla ? "রিফ্রেশ" : "Refresh", onClick: () => location.reload() }
+    });
+  });
+  beforeNavigate(({ willUnload, to }) => {
+    if (updated.current && !willUnload && to?.url) {
+      location.href = to.url.href; // full load of the next page = new build, no stale chunks
     }
   });
 

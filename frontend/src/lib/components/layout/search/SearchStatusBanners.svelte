@@ -19,6 +19,8 @@
     toggleVoiceLang: (...args: any[]) => any;
     onSelectDetectedFood?: (food: string) => void;
     voiceLang: 'bn-BD' | 'en-US';
+    imagePreviewUrl?: string | null;
+    onClearImage?: () => void;
   }
 
   let {
@@ -36,35 +38,70 @@
     toggleVoiceLang,
     onSelectDetectedFood,
     voiceLang,
+    imagePreviewUrl = null,
+    onClearImage,
   }: Props = $props();
 </script>
 
-		<!-- ── Image searching indicator ── -->
+		<!-- ── Image searching indicator with smooth preview ── -->
 		{#if isImageSearching}
-			<div class="px-4 py-2.5 bg-emerald-50 dark:bg-emerald-950/40 border-b border-emerald-100 dark:border-emerald-900/50 flex items-center gap-2 shrink-0">
-				<Loader class="w-4 h-4 text-emerald-600 dark:text-[#00EB79] animate-spin shrink-0" />
-				<span class="text-xs text-emerald-700 dark:text-[#00EB79] font-bold">
-					{t('ai_is_analyzing_the_image_detecting_dishes')}
-				</span>
+			<div class="px-4 py-3 bg-emerald-50 dark:bg-emerald-950/40 border-b border-emerald-100 dark:border-emerald-900/50 flex items-center gap-3 shrink-0">
+				{#if imagePreviewUrl}
+					<img
+						src={imagePreviewUrl}
+						alt="Analyzing"
+						class="w-10 h-10 rounded-xl object-cover border border-[#00EB79]/60 shadow-xs shrink-0 animate-pulse"
+					/>
+				{/if}
+				<div class="min-w-0 flex-1 space-y-1.5">
+					<div class="flex items-center gap-2">
+						<Loader class="w-3.5 h-3.5 text-emerald-600 dark:text-[#00EB79] animate-spin shrink-0" />
+						<span class="text-xs text-emerald-700 dark:text-[#00EB79] font-bold truncate">
+							{t('ai_is_analyzing_the_image_detecting_dishes')}
+						</span>
+					</div>
+					<div class="h-1 w-full rounded-full bg-emerald-200/70 dark:bg-emerald-900/60 overflow-hidden">
+						<div class="h-full w-1/2 rounded-full bg-[#00EB79] animate-pulse"></div>
+					</div>
+				</div>
 			</div>
 		{/if}
 
-		<!-- ── AI-detected foods label (clickable keywords) ── -->
+		<!-- ── AI-detected foods label (clickable keywords + thumbnail) ── -->
 		{#if detectedFoods.length > 0}
-			<div class="px-4 py-2 bg-emerald-50/90 dark:bg-emerald-950/40 border-b border-emerald-100 dark:border-emerald-900/50 flex items-center flex-wrap gap-2 shrink-0">
-				<Sparkles class="w-3.5 h-3.5 text-emerald-600 dark:text-[#00EB79] shrink-0" />
-				<span class="text-xs text-emerald-700 dark:text-[#00EB79] font-semibold">{t('ai_detected')}</span>
-				<div class="flex flex-wrap gap-1.5">
-					{#each detectedFoods as food}
-						<button
-							type="button"
-							onclick={() => onSelectDetectedFood?.(food)}
-							class="text-[11px] bg-white dark:bg-emerald-900/50 hover:bg-[#00EB79] text-emerald-700 dark:text-[#00EB79] hover:text-[#04110D] border border-emerald-200 dark:border-emerald-700/60 font-bold px-2.5 py-0.5 rounded-full transition-colors cursor-pointer"
-						>
-							{food}
-						</button>
-					{/each}
+			<div class="px-4 py-2.5 bg-emerald-50/90 dark:bg-emerald-950/40 border-b border-emerald-100 dark:border-emerald-900/50 flex items-center justify-between gap-2.5 shrink-0">
+				<div class="flex items-center flex-wrap gap-2 min-w-0">
+					{#if imagePreviewUrl}
+						<img
+							src={imagePreviewUrl}
+							alt="Matched"
+							class="w-8 h-8 rounded-lg object-cover border border-[#00EB79]/50 shrink-0"
+						/>
+					{/if}
+					<Sparkles class="w-3.5 h-3.5 text-emerald-600 dark:text-[#00EB79] shrink-0" />
+					<span class="text-xs text-emerald-700 dark:text-[#00EB79] font-semibold">{t('ai_detected')}</span>
+					<div class="flex flex-wrap gap-1.5">
+						{#each detectedFoods as food}
+							<button
+								type="button"
+								onclick={() => onSelectDetectedFood?.(food)}
+								class="text-[11px] bg-white dark:bg-emerald-900/50 hover:bg-[#00EB79] text-emerald-700 dark:text-[#00EB79] hover:text-[#04110D] border border-emerald-200 dark:border-emerald-700/60 font-bold px-2.5 py-0.5 rounded-full transition-colors cursor-pointer"
+							>
+								{food}
+							</button>
+						{/each}
+					</div>
 				</div>
+				{#if onClearImage}
+					<button
+						type="button"
+						onclick={onClearImage}
+						aria-label="Clear image results"
+						class="p-1 rounded-lg text-emerald-700/70 dark:text-emerald-300/70 hover:text-emerald-900 dark:hover:text-white cursor-pointer shrink-0"
+					>
+						<X class="w-3.5 h-3.5" />
+					</button>
+				{/if}
 			</div>
 		{/if}
 

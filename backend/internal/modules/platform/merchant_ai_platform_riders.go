@@ -7,6 +7,7 @@ import (
 	"math"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/middleware"
@@ -153,6 +154,8 @@ func (h *Handler) ListMerchantRiderRequests(w http.ResponseWriter, r *http.Reque
 	}
 	for _, row := range rows {
 		delete(row, "driver_phone") // riders' phone numbers are never shown to merchants
+		delete(row, "driver_lat")   // nor their live GPS
+		delete(row, "driver_lng")
 	}
 	response.Success(w, http.StatusOK, "Rider requests", rows)
 }
@@ -164,24 +167,26 @@ var merchantFixParcelPayments = map[string]bool{"cod": true, "prepaid": true, "c
 func (h *Handler) MerchantBookRider(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	var req struct {
-		MerchantID     string   `json:"merchant_id"` // admins only
-		SenderName     string   `json:"sender_name"`
-		SenderPhone    string   `json:"sender_phone"`
-		PickupAddress  string   `json:"pickup_address"`
-		PickupLat      *float64 `json:"pickup_lat"`
-		PickupLng      *float64 `json:"pickup_lng"`
-		ReceiverName   string   `json:"receiver_name"`
-		ReceiverPhone  string   `json:"receiver_phone"`
-		DropoffAddress string   `json:"dropoff_address"`
-		DropoffLat     *float64 `json:"dropoff_lat"`
-		DropoffLng     *float64 `json:"dropoff_lng"`
-		ParcelCategory string   `json:"parcel_category"`
-		WeightKg       float64  `json:"weight_kg"`
-		IsFragile      bool     `json:"is_fragile"`
-		CODAmountBDT   float64  `json:"cod_amount_bdt"`
-		PaymentMethod     string   `json:"payment_method"`
-		Notes             string   `json:"notes"`
-		PreferredDriverID string   `json:"preferred_driver_id"`
+		MerchantID        string     `json:"merchant_id"` // admins only
+		SenderName        string     `json:"sender_name"`
+		SenderPhone       string     `json:"sender_phone"`
+		PickupAddress     string     `json:"pickup_address"`
+		PickupLat         *float64   `json:"pickup_lat"`
+		PickupLng         *float64   `json:"pickup_lng"`
+		ReceiverName      string     `json:"receiver_name"`
+		ReceiverPhone     string     `json:"receiver_phone"`
+		DropoffAddress    string     `json:"dropoff_address"`
+		DropoffLat        *float64   `json:"dropoff_lat"`
+		DropoffLng        *float64   `json:"dropoff_lng"`
+		ParcelCategory    string     `json:"parcel_category"`
+		WeightKg          float64    `json:"weight_kg"`
+		IsFragile         bool       `json:"is_fragile"`
+		CODAmountBDT      float64    `json:"cod_amount_bdt"`
+		PaymentMethod     string     `json:"payment_method"`
+		Notes             string     `json:"notes"`
+		PreferredDriverID string     `json:"preferred_driver_id"`
+		VehicleType       string     `json:"vehicle_type"`
+		ScheduledAt       *time.Time `json:"scheduled_at"`
 	}
 	if !dispatchCoreDecode(w, r, &req) {
 		return
@@ -307,10 +312,26 @@ func (h *Handler) MerchantBookRider(w http.ResponseWriter, r *http.Request) {
 		notes = string(rs[:500])
 	}
 
+	// Scheduled pickup: held back from the rider pool until shortly before the requested time.
+	var scheduledAt *time.Time
+	if req.ScheduledAt != nil {
+		now := time.Now()
+		lead, horizon := deliveryScheduleMinLead, deliveryScheduleMaxAhead
+		if req.ScheduledAt.Before(now.Add(lead)) || req.ScheduledAt.After(now.Add(horizon)) {
+			merchantFixFail(w, http.StatusBadRequest, "invalid_schedule",
+				fmt.Sprintf("Schedule a pickup between %d minutes and %d days from now", int(lead.Minutes()), int(horizon.Hours()/24)),
+				fmt.Sprintf("পিকআপ এখন থেকে %d মিনিট থেকে %d দিনের মধ্যে শিডিউল করুন", int(lead.Minutes()), int(horizon.Hours()/24)))
+			return
+		}
+		t := req.ScheduledAt.UTC()
+		scheduledAt = &t
+	}
+
 	// One fare function for admin estimate, admin booking and merchant booking.
 	est, be := h.dispatchBookComputeEstimate(ctx, dispatchBookEstimateInput{
 		Type: "parcel", PickupLat: pickupLat, PickupLng: pickupLng,
 		DropoffLat: *req.DropoffLat, DropoffLng: *req.DropoffLng, WeightKg: req.WeightKg, IsFragile: req.IsFragile,
+		VehicleType: req.VehicleType,
 	})
 	if be != nil {
 		writeDispatchBookErr(w, be)
@@ -338,19 +359,19 @@ func (h *Handler) MerchantBookRider(w http.ResponseWriter, r *http.Request) {
 					sender_name, sender_phone, pickup_address, pickup_lat, pickup_lng,
 					receiver_name, receiver_phone, dropoff_address, dropoff_lat, dropoff_lng,
 					parcel_category, weight_kg, is_fragile, delivery_fee, cod_amount,
-					payment_method, status, notes, pickup_pin, delivery_otp, created_at, updated_at
+					payment_method, status, notes, pickup_pin, delivery_otp, vehicle_type, scheduled_at, created_at, updated_at
 				) VALUES (
 					?, ?, ?, ?, NULL, 'merchant',
 					?, ?, ?, ?, ?,
 					?, ?, ?, ?, ?,
 					?, ?, ?, ?, ?,
-					?, 'placed', ?, ?, ?, now(), now()
+					?, 'placed', ?, ?, ?, ?, ?, now(), now()
 				) ON CONFLICT (tracking_code) DO NOTHING`,
 				id, code, uid, mid,
 				senderName, senderPhone, pickupAddr, pickupLat, pickupLng,
 				req.ReceiverName, receiverPhone, req.DropoffAddress, *req.DropoffLat, *req.DropoffLng,
 				category, req.WeightKg, req.IsFragile, est.FarePaisa, codPaisa,
-				pay, notes, pickupPin, deliveryOTP)
+				pay, notes, pickupPin, deliveryOTP, est.VehicleType, scheduledAt)
 			if res.Error != nil {
 				return res.Error
 			}
@@ -358,6 +379,10 @@ func (h *Handler) MerchantBookRider(w http.ResponseWriter, r *http.Request) {
 		}
 		if !inserted {
 			return errors.New("could not allocate a unique tracking code")
+		}
+
+		if scheduledAt != nil {
+			return nil // released to the rider pool by ReleaseDueScheduledParcels
 		}
 
 		// If merchant specified a preferred rider, attempt direct assign first
@@ -433,6 +458,9 @@ func (h *Handler) MerchantBookRider(w http.ResponseWriter, r *http.Request) {
 		AND current_location IS NOT NULL AND last_location_update > now() - interval '%d minutes'`, dispatchCoreFreshLocation)).Scan(&onlineCount)
 
 	msg := dispatchCoreBi("Rider request sent. We are finding the nearest rider.", "রাইডার রিকোয়েস্ট পাঠানো হয়েছে। কাছের রাইডার খোঁজা হচ্ছে।")
+	if scheduledAt != nil {
+		msg = dispatchCoreBi("Delivery scheduled. A rider is assigned shortly before pickup.", "ডেলিভারি শিডিউল হয়েছে। পিকআপের একটু আগে রাইডার নির্ধারিত হবে।")
+	}
 	if assigned != nil {
 		msg = dispatchCoreBi(
 			fmt.Sprintf("Rider %s is confirmed for pickup!", assigned.Driver.FullName),
@@ -450,6 +478,8 @@ func (h *Handler) MerchantBookRider(w http.ResponseWriter, r *http.Request) {
 		"pickup_pin":            pickupPin,
 		"delivery_otp":          deliveryOTP,
 		"status":                status,
+		"vehicle_type":          est.VehicleType,
+		"scheduled_at":          scheduledAt,
 		"assigned":              assigned != nil,
 		"driver":                driverOut,
 		"nearby_drivers_online": onlineCount,

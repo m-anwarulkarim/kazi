@@ -3,7 +3,8 @@ import { isValidCoordinate } from '$lib/utils/geo';
 // Booking helpers for the admin Dispatch Center manual-booking dialog (Stream F2).
 // Self-contained on purpose: only imports stable helpers + the shared API base URL.
 import { dispatchApi, DispatchHttpError } from './http';
-import { DHAKA_PRESETS } from './types';
+import { dhakaPresetsFromAreas } from './types';
+import { AREA_PRESETS, loadAreaPresets } from '$lib/data/service-areas.svelte';
 import type { DhakaPreset } from './types';
 
 /* ------------------------------------------------------------------ */
@@ -199,7 +200,8 @@ export const dispatchPost = <T>(endpoint: string, body: unknown, signal?: AbortS
 export function matchPresets(q: string, isBn: boolean): LocationSuggestion[] {
 	const n = q.trim().toLowerCase();
 	if (n.length < 1) return [];
-	return DHAKA_PRESETS.filter(
+	void loadAreaPresets();
+	return dhakaPresetsFromAreas(AREA_PRESETS).filter(
 		(p) => p.nameEn.toLowerCase().includes(n) || p.nameBn.toLowerCase().includes(n) || p.aliases.some((a) => a.toLowerCase().includes(n))
 	).map((p) => ({ display_name: isBn ? p.addressBn : p.addressEn, lat: p.lat, lng: p.lng, preset: true }));
 }

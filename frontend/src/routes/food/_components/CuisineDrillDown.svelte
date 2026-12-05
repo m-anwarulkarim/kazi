@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ProductImage from "$lib/components/food/product-image.svelte";
   import { i18n } from "$lib/i18n/index.svelte.js";
   import { X, FolderTree, SlidersHorizontal, Sparkles, ArrowRight } from "lucide-svelte";
 
@@ -125,14 +126,9 @@
               href="/restaurants/{dish.merchant_slug || dish.merchant_id}"
               class="w-36 sm:w-44 shrink-0 rounded-xl bg-white dark:bg-white/[0.05] border border-slate-200 dark:border-white/10 overflow-hidden hover:border-emerald-400/60 transition-all group"
             >
-              <div class="h-24 bg-slate-100 dark:bg-slate-800 overflow-hidden">
+              <div class="relative h-24 bg-slate-100 dark:bg-slate-800 overflow-hidden">
                 {#if dish.image_url}
-                  <img
-                    src={dish.image_url}
-                    alt={dish.name}
-                    loading="lazy"
-                    class="w-full h-full object-cover group-hover:scale-105 transition-transform"
-                  />
+                  <ProductImage fill src={dish.image_url} alt={dish.name} class="group-hover:scale-105 transition-transform" />
                 {:else}
                   <div class="w-full h-full flex items-center justify-center text-slate-400">
                     <Sparkles class="w-5 h-5" />

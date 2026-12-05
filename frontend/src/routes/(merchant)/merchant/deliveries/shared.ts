@@ -35,6 +35,8 @@ export interface RiderRequest {
 	driver_vehicle_type?: string;
 	driver_vehicle_number?: string;
 	created_at: string;
+	vehicle_type?: string;
+	scheduled_at?: string | null;
 }
 
 export interface BookingResult {
@@ -47,6 +49,8 @@ export interface BookingResult {
 	pickup_pin?: string;
 	delivery_otp?: string;
 	status?: string;
+	vehicle_type?: string;
+	scheduled_at?: string | null;
 	assigned?: boolean;
 	driver?: { full_name?: string; vehicle_type?: string; vehicle_number?: string } | null;
 	receiver: string;
@@ -149,4 +153,82 @@ export function otpMessage(storeName: string, otp: string, tracking: string): st
 		`Your delivery OTP from ${store}: ${otp}. Tell it to the KAZI rider only when you receive the parcel. Tracking #${tracking}`,
 		`${store} থেকে আপনার ডেলিভারি ওটিপি: ${otp}। পার্সেল হাতে পেলে শুধু KAZI রাইডারকে এটি বলুন। ট্র্যাকিং #${tracking}`
 	);
+}
+
+// ---------------------------------------------------------------- config & saved data
+
+export interface DeliveryCategory { key: string; en: string; bn: string }
+export interface DeliveryVehicle { key: string; en: string; bn: string; multiplier: number }
+
+/** GET /restaurants/my/delivery-config: everything the form offers comes from the server. */
+export interface DeliveryConfig {
+	categories: DeliveryCategory[];
+	vehicles: DeliveryVehicle[];
+	min_weight_kg: number;
+	max_weight_kg: number;
+	max_cod: number;
+	currency: string;
+	schedule: { min_lead_minutes: number; max_days_ahead: number };
+	bulk_max: number;
+}
+
+export interface SavedAddress {
+	id: string;
+	label: string;
+	receiver_name: string;
+	receiver_phone: string;
+	address: string;
+	lat: number;
+	lng: number;
+}
+
+/** An open store order that can be turned into a delivery. */
+export interface OpenOrder {
+	id: string;
+	order_number: string;
+	status: string;
+	receiver_name: string;
+	receiver_phone: string;
+	address: string;
+	lat: number | null;
+	lng: number | null;
+	cod_amount_bdt: number;
+	created_at: string;
+}
+
+/** Builds a currency formatter from the server-provided currency (no currency is hardcoded). */
+export function makeMoney(currency: string, isBn: boolean): (v: unknown) => string {
+	return (v) => {
+		const n = Number(v);
+		const x = Number.isFinite(n) ? n : 0;
+		if (!currency) return x.toFixed(2);
+		try {
+			return new Intl.NumberFormat(isBn ? 'bn-BD' : 'en-US', { style: 'currency', currency, maximumFractionDigits: 2 }).format(x);
+		} catch {
+			return `${x.toFixed(2)} ${currency}`;
+		}
+	};
+}
+
+/** `datetime-local` value ("2026-12-05T14:30") for a Date in the user's own timezone. */
+export function toLocalInput(d: Date): string {
+	const p = (n: number) => String(n).padStart(2, '0');
+	return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+/** What the review dialog shows before a delivery is sent. */
+export interface ReviewSummary {
+	store: string;
+	receiver: string;
+	phone: string;
+	address: string;
+	pinMayNotMatch: boolean;
+	/** null = already paid, nothing to collect */
+	cashToCollect: number | null;
+	parcel: string;
+	vehicle: string;
+	notes: string;
+	rider: string;
+	/** empty = send now */
+	scheduledLabel: string;
 }

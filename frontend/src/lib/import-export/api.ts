@@ -1,4 +1,5 @@
 import { api, ApiError, PUBLIC_API_URL } from '$lib/api';
+import { getAccessToken, getRefreshTokenValue } from '$lib/auth/tab-session';
 import { i18n, t} from '$lib/i18n/index.svelte.js';
 
 export type Area = 'admin' | 'merchant';
@@ -113,7 +114,7 @@ export function rowErrorText(e: RowError): string {
 
 function readToken(): string | null {
 	try {
-		return localStorage.getItem('access_token');
+		return getAccessToken();
 	} catch {
 		return null;
 	}

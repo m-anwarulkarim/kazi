@@ -3,10 +3,10 @@
 	import { onMount } from 'svelte';
 
 	onMount(() => {
-		goto('/merchant/book-rider', { replaceState: true });
+		goto('/merchant/deliveries', { replaceState: true });
 	});
 </script>
 
 <div class="p-8 text-center text-muted-foreground text-sm">
-	Redirecting to /merchant/book-rider...
+	Redirecting to /merchant/deliveries...
 </div>

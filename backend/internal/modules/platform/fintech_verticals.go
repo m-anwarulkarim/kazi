@@ -286,7 +286,7 @@ const parcelSelectWithDriverSQL = `
 		p.parcel_category, p.weight_kg, p.is_fragile, p.delivery_fee, p.cod_amount,
 		p.payment_method, p.status, p.notes, p.pickup_pin, p.delivery_otp,
 		p.accepted_at, p.picked_up_at, p.delivered_at, p.cancelled_at, p.cancel_reason,
-		p.created_at, p.updated_at,
+		p.created_at, p.updated_at, p.vehicle_type, p.scheduled_at,
 		COALESCE(du.full_name, '') AS driver_name,
 		COALESCE(du.phone, '') AS driver_phone,
 		COALESCE(d.vehicle_type, '') AS driver_vehicle_type,

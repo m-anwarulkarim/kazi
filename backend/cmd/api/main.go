@@ -336,6 +336,7 @@ func main() {
 	r.Use(chimiddleware.RequestID)
 	r.Use(chimiddleware.RealIP)
 	r.Use(middleware.SecurityHeadersMiddleware)
+	r.Use(middleware.PrivateResponseHeaders)
 	r.Use(middleware.IPBlockMiddleware(db, rdb))
 	r.Use(middleware.BotTelemetryMiddleware(db, rdb))
 	r.Use(chimiddleware.Recoverer)

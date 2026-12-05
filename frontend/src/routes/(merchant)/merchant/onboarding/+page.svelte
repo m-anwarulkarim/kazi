@@ -6,6 +6,10 @@
 	import { i18n, t} from '$lib/i18n/index.svelte.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
+	import { Input } from '$lib/components/ui/input/index.js';
+	import { Label } from '$lib/components/ui/label/index.js';
+	import * as Select from '$lib/components/ui/select/index.js';
+	import * as Alert from '$lib/components/ui/alert/index.js';
 	import { toast } from 'svelte-sonner';
 	import DocumentCard from '$lib/components/onboarding/DocumentCard.svelte';
 	import ImageLightbox from '$lib/components/onboarding/ImageLightbox.svelte';
@@ -37,6 +41,9 @@
 	} from 'lucide-svelte';
 	import { userLocation } from '$lib/stores/location.svelte';
 	import { country } from '$lib/stores/country.svelte';
+	import { loadAreaPresets } from '$lib/data/service-areas.svelte';
+	import { getAllBusinessTypes } from '$lib/config/business-types';
+	import { businessTypeRegistry } from '$lib/config/business-types-registry.svelte';
 	import { normalizePhone, normalizePhoneForCountry } from '$lib/auth/phone';
 	import {
 		AREA_PRESETS,
@@ -461,15 +468,28 @@
 		suggOpen = false;
 	}
 
-	const businessTypes = $derived([
-		{ value: 'restaurant', label: t('restaurant') },
-		{ value: 'grocery', label: t('grocery') },
-		{ value: 'pharmacy', label: t('pharmacy') },
-		{ value: 'fashion', label: t('fashion') },
-		{ value: 'electronics', label: t('electronics') },
-		{ value: 'retail', label: t('retail') },
-		{ value: 'cloud_kitchen', label: t('cloud_kitchen') }
-	]);
+	// Admin-managed list (same source as the register page); includes the merchant's current
+	// type even if an admin later deactivated it, so editing never silently changes it.
+	const businessTypes = $derived.by(() => {
+		const list = getAllBusinessTypes().map((c) => ({
+			value: c.id,
+			label: i18n.isBangla ? c.labelBn : c.labelEn
+		}));
+		const current = form.business_type;
+		if (current && !list.some((b) => b.value === current)) list.push({ value: current, label: current });
+		return list;
+	});
+
+	const COUNTRY_OPTIONS = [
+		{ value: 'BD', label: 'BD · Bangladesh (BDT · ৳)' },
+		{ value: 'GB', label: 'UK · United Kingdom (GBP · £)' },
+		{ value: 'US', label: 'US · United States (USD · $)' }
+	];
+	const MFS_OPTIONS = [
+		{ value: 'bkash', label: 'বিকাশ (bKash)' },
+		{ value: 'nagad', label: 'নগদ (Nagad)' },
+		{ value: 'rocket', label: 'রকেট (Rocket)' }
+	];
 
 	function getStatusConfig(status: string) {
 		const bn = i18n.isBangla;
@@ -489,6 +509,71 @@
 		}
 	}
 
+	// ── Change requests (approved merchants edit via admin approval) ──
+	interface ChangeRequest {
+		id: string;
+		status: 'pending' | 'approved' | 'rejected';
+		changes: Record<string, { old: string; new: string }>;
+		rejection_reason?: string | null;
+		created_at: string;
+	}
+	let changeRequest = $state<ChangeRequest | null>(null);
+	let withdrawing = $state(false);
+	const isApprovedEdit = $derived(application?.status === 'approved');
+	const hasPendingChange = $derived(changeRequest?.status === 'pending');
+
+	const FIELD_LABELS: Record<string, [string, string]> = {
+		business_name: ['Business name', 'ব্যবসার নাম'],
+		business_type: ['Business type', 'ব্যবসার ধরন'],
+		country_code: ['Country', 'দেশ'],
+		store_phone: ['Store phone', 'স্টোর ফোন'],
+		full_address: ['Address', 'ঠিকানা'],
+		postal_code: ['Postal code', 'পোস্টাল কোড'],
+		state_code: ['State', 'স্টেট'],
+		latitude: ['Latitude', 'অক্ষাংশ'],
+		longitude: ['Longitude', 'দ্রাঘিমাংশ'],
+		logo_url: ['Logo', 'লোগো'],
+		store_photo_url: ['Store photo', 'স্টোরের ছবি'],
+		trade_license: ['Trade license', 'ট্রেড লাইসেন্স'],
+		tin_number: ['TIN', 'TIN'],
+		nid_number: ['NID', 'NID'],
+		bank_name: ['Bank', 'ব্যাংক'],
+		bank_account: ['Bank account', 'ব্যাংক অ্যাকাউন্ট'],
+		bank_routing: ['Routing', 'রাউটিং'],
+		mfs_provider: ['MFS provider', 'MFS প্রোভাইডার'],
+		mfs_number: ['MFS number', 'MFS নম্বর']
+	};
+	const fieldLabel = (k: string) => (FIELD_LABELS[k] ? FIELD_LABELS[k][i18n.isBangla ? 1 : 0] : k);
+	const changeEntries = $derived(
+		Object.entries(changeRequest?.changes ?? {}).filter(([k]) => k !== 'longitude')
+	);
+
+	async function loadChangeRequest() {
+		try {
+			const res = await api.get<ChangeRequest | null>('/restaurants/onboarding/change-request');
+			changeRequest = res.success ? (res.data ?? null) : null;
+		} catch {
+			/* keep the last known state */
+		}
+	}
+
+	async function withdrawChangeRequest() {
+		withdrawing = true;
+		try {
+			const res = await api.delete('/restaurants/onboarding/change-request');
+			if (res.success) {
+				changeRequest = null;
+				toast.success(i18n.isBangla ? 'অনুরোধ প্রত্যাহার করা হয়েছে' : 'Request withdrawn');
+			} else {
+				toast.error(formatApiError(res.error || res.message, t('server_error')));
+			}
+		} catch (err) {
+			toast.error(formatApiError(err, t('server_error')));
+		} finally {
+			withdrawing = false;
+		}
+	}
+
 	async function loadStatus(silent = false) {
 		if (!silent) loading = true;
 		try {
@@ -498,6 +583,7 @@
 				pollFailed = false;
 				if (application.status === 'approved') {
 					auth.refreshProfile().catch(() => {});
+					void loadChangeRequest();
 				}
 			} else {
 				application = null;
@@ -533,6 +619,12 @@
 			form.bank_routing = application.bank_routing || '';
 			form.mfs_provider = application.mfs_provider || '';
 			form.mfs_number = application.mfs_number || '';
+		}
+		// Re-opening a pending request starts from what the merchant already proposed.
+		if (application?.status === 'approved' && changeRequest?.status === 'pending') {
+			for (const [k, c] of Object.entries(changeRequest.changes)) {
+				if (k in form) (form as Record<string, unknown>)[k] = k === 'latitude' || k === 'longitude' ? Number(c.new) : c.new;
+			}
 		}
 		fieldErrors = {};
 		currentStep = 1;
@@ -612,6 +704,18 @@
 				postal_code: form.postal_code.trim(),
 				state_code: form.state_code.trim()
 			};
+			if (application?.status === 'approved') {
+				const crRes = await api.post<ChangeRequest>('/restaurants/onboarding/change-request', payload);
+				if (crRes.success && crRes.data) {
+					changeRequest = crRes.data;
+					toast.success(i18n.isBangla ? 'পরিবর্তনের অনুরোধ অ্যাডমিনের কাছে পাঠানো হয়েছে' : 'Change request sent for admin approval');
+					showReapplyForm = false;
+					currentStep = 1;
+				} else {
+					toast.error(formatApiError(crRes.error || crRes.message, t('failed_to_submit_application')));
+				}
+				return;
+			}
 			const isEditing = Boolean(application && application.status !== 'approved');
 			const res = isEditing
 				? await api.patch<MerchantApp>('/restaurants/onboarding', payload)
@@ -669,6 +773,8 @@
 			goto('/merchant/register');
 			return;
 		}
+		businessTypeRegistry.load();
+		void loadAreaPresets();
 		loadStatus();
 		pollTimer = setInterval(() => {
 			if (typeof document !== 'undefined' && !document.hidden) {
@@ -707,17 +813,37 @@
 				{t('complete_business_registration_and_kyb_verificatio')}
 			</p>
 		</div>
-		<Button
-			variant="outline"
-			size="sm"
-			onclick={() => loadStatus(false)}
-			disabled={loading}
-			class="rounded-xl text-xs font-bold border-slate-200 cursor-pointer self-start sm:self-auto"
-		>
-			<RefreshCw class="w-3.5 h-3.5 mr-1.5 {loading ? 'animate-spin' : ''}" />
-			{t('refresh')}
-		</Button>
+		<div class="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+			{#if auth.isMerchant}
+				<Button variant="ghost" size="sm" onclick={goToMerchantDashboard} class="rounded-xl text-xs font-bold gap-1.5 cursor-pointer">
+					{i18n.isBangla ? 'পরে করব, ড্যাশবোর্ড দেখুন' : 'Skip for now — view dashboard'}
+					<ArrowRight class="w-3.5 h-3.5" />
+				</Button>
+			{/if}
+			<Button
+				variant="outline"
+				size="sm"
+				onclick={() => loadStatus(false)}
+				disabled={loading}
+				class="rounded-xl text-xs font-bold cursor-pointer"
+			>
+				<RefreshCw class="w-3.5 h-3.5 mr-1.5 {loading ? 'animate-spin' : ''}" />
+				{t('refresh')}
+			</Button>
+		</div>
 	</div>
+
+	{#if auth.isMerchant && (!application || application.status !== 'approved')}
+		<Alert.Root>
+			<Clock class="h-4 w-4" />
+			<Alert.Title>{i18n.isBangla ? 'ভেরিফিকেশন ঐচ্ছিক, তবে স্টোর চালু করতে প্রয়োজন' : 'Verification is optional — but required to open your store'}</Alert.Title>
+			<Alert.Description>
+				{i18n.isBangla
+					? 'আপনি এখন ড্যাশবোর্ডের সবকিছু দেখতে পারবেন। অনুমোদনের আগে স্টোর বন্ধ থাকবে এবং মেনু, অর্ডার ইত্যাদি পরিবর্তন করা যাবে না। যেকোনো সময় ফিরে এসে তথ্য এডিট ও ডকুমেন্ট জমা দিতে পারবেন।'
+					: 'You can browse the whole dashboard meanwhile. Until approval your store stays closed and menu or order actions are locked. Come back any time to edit details and upload documents.'}
+			</Alert.Description>
+		</Alert.Root>
+	{/if}
 
 	<!-- Offline notice -->
 	{#if pollFailed && application}
@@ -792,6 +918,15 @@
 								<Pencil class="w-3.5 h-3.5" />
 								<span>{i18n.isBangla ? 'তথ্য এডিট করুন' : 'Edit Details'}</span>
 							</Button>
+						{:else}
+							<Button variant="outline" size="sm" onclick={startReapply} class="h-8 px-3 rounded-xl text-xs font-bold gap-1.5 cursor-pointer">
+								<Pencil class="w-3.5 h-3.5" />
+								<span>
+									{hasPendingChange
+										? (i18n.isBangla ? 'অনুরোধ এডিট করুন' : 'Edit your request')
+										: (i18n.isBangla ? 'পরিবর্তনের অনুরোধ করুন' : 'Request changes')}
+								</span>
+							</Button>
 						{/if}
 					</div>
 				</div>
@@ -799,6 +934,46 @@
 					<OnboardingStepper {steps} ariaLabel={t('onboarding_progress')} />
 				</div>
 			</section>
+
+			{#if application.status === 'approved' && hasPendingChange && changeRequest}
+				<Alert.Root class="border-amber-300 bg-amber-50 text-amber-900">
+					<Clock class="h-4 w-4" />
+					<Alert.Title>{i18n.isBangla ? 'আপনার পরিবর্তন অ্যাডমিনের অনুমোদনের অপেক্ষায়' : 'Your changes are waiting for admin approval'}</Alert.Title>
+					<Alert.Description class="space-y-3">
+						<p>
+							{i18n.isBangla
+								? 'অনুমোদন না হওয়া পর্যন্ত আপনার স্টোর আগের তথ্য নিয়েই চলবে, কোনো বাধা হবে না।'
+								: 'Your store keeps running on the current details until then — nothing is interrupted.'}
+						</p>
+						<ul class="divide-y rounded-xl border border-amber-200 bg-white/70 text-xs">
+							{#each changeEntries as [key, c] (key)}
+								<li class="flex flex-wrap items-center gap-x-3 gap-y-0.5 px-3 py-2">
+									<span class="w-28 shrink-0 font-bold">{fieldLabel(key)}</span>
+									<span class="text-slate-500 line-through">{c.old || '—'}</span>
+									<ArrowRight class="h-3 w-3 shrink-0" />
+									<span class="font-semibold text-slate-900">{c.new || '—'}</span>
+								</li>
+							{/each}
+						</ul>
+						<div class="flex flex-wrap gap-2">
+							<Button size="sm" variant="outline" onclick={startReapply} class="gap-1.5"><Pencil class="h-3.5 w-3.5" />{i18n.isBangla ? 'অনুরোধ এডিট' : 'Edit request'}</Button>
+							<Button size="sm" variant="ghost" onclick={withdrawChangeRequest} disabled={withdrawing} class="gap-1.5 text-rose-600">
+								{#if withdrawing}<Loader2 class="h-3.5 w-3.5 animate-spin" />{/if}{i18n.isBangla ? 'প্রত্যাহার করুন' : 'Withdraw'}
+							</Button>
+						</div>
+					</Alert.Description>
+				</Alert.Root>
+			{:else if application.status === 'approved' && changeRequest?.status === 'rejected'}
+				<Alert.Root variant="destructive">
+					<AlertTriangle class="h-4 w-4" />
+					<Alert.Title>{i18n.isBangla ? 'আপনার পরিবর্তনের অনুরোধ গ্রহণ করা হয়নি' : 'Your change request was not approved'}</Alert.Title>
+					<Alert.Description class="space-y-2">
+						{#if changeRequest.rejection_reason}<p class="font-semibold">{changeRequest.rejection_reason}</p>{/if}
+						<p>{i18n.isBangla ? 'আপনার স্টোর আগের তথ্য নিয়েই চলছে। চাইলে ঠিক করে আবার পাঠাতে পারেন।' : 'Your store is unchanged. You can fix it and send a new request.'}</p>
+						<Button size="sm" variant="outline" onclick={startReapply} class="gap-1.5"><Pencil class="h-3.5 w-3.5" />{i18n.isBangla ? 'আবার অনুরোধ করুন' : 'Send a new request'}</Button>
+					</Alert.Description>
+				</Alert.Root>
+			{/if}
 
 			{#if application.status === 'approved'}
 				<div class="p-5 rounded-2xl bg-gradient-to-r from-emerald-50 via-teal-50 to-emerald-50 border border-emerald-300 flex flex-col sm:flex-row sm:items-center justify-between gap-4" role="status" aria-live="polite">
@@ -966,6 +1141,20 @@
 				{/if}
 			</div>
 
+			{#if isApprovedEdit}
+				<div class="px-6 pt-4">
+					<Alert.Root>
+						<Clock class="h-4 w-4" />
+						<Alert.Title>{i18n.isBangla ? 'এই পরিবর্তনে অ্যাডমিনের অনুমোদন লাগবে' : 'These changes need admin approval'}</Alert.Title>
+						<Alert.Description>
+							{i18n.isBangla
+								? 'আপনার স্টোর আগের তথ্য নিয়ে চলবে, অনুমোদনের পর নতুন তথ্য কার্যকর হবে। শুধু যা বদলাবেন সেটাই পাঠানো হয়।'
+								: 'Your store keeps running on the current details; the new ones go live once approved. Only what you actually change is sent.'}
+						</Alert.Description>
+					</Alert.Root>
+				</div>
+			{/if}
+
 			<!-- Step Progress Bar -->
 			<div class="px-6 py-4 bg-slate-50/60 border-b border-slate-100">
 				<div class="flex items-center">
@@ -976,13 +1165,12 @@
 						<div class="flex items-center {idx < stepMeta.length - 1 ? 'flex-1' : ''}">
 							<button
 								type="button"
-								onclick={() => { if (isDone) currentStep = step.n; }}
-								disabled={!isDone}
-								title={isDone ? (t('go_back_to_this_step')) : undefined}
+								onclick={() => { currentStep = step.n; }}
+								title={step.label}
 								class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold transition-all whitespace-nowrap
 									{isActive ? 'bg-[#5B4DFF] text-white shadow-sm' : ''}
 									{isDone ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 cursor-pointer hover:bg-emerald-100' : ''}
-									{!isActive && !isDone ? 'text-slate-400 cursor-default' : ''}"
+									{!isActive && !isDone ? 'text-slate-500 cursor-pointer hover:bg-slate-100' : ''}"
 								aria-current={isActive ? 'step' : undefined}
 							>
 								{#if isDone}
@@ -1026,67 +1214,64 @@
 					<!-- ── Step 1: Business Info ── -->
 					<div class="space-y-5">
 						<div>
-							<label for="merchant-country" class="block text-xs font-bold text-slate-700 mb-1.5">
+							<Label for="merchant-country" class="mb-1.5 text-xs font-bold text-foreground/80">
 								{i18n.isBangla ? 'ব্যবসার দেশ ও মুদ্রা' : 'Operating Country & Market'}
-							</label>
-							<select
-								id="merchant-country"
-								bind:value={form.country_code}
-								onchange={() => country.select(form.country_code)}
-								class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-[#5B4DFF]/20 focus:border-[#5B4DFF] outline-none bg-white"
-							>
-								<option value="BD">BD · Bangladesh (BDT · ৳)</option>
-								<option value="GB">UK · United Kingdom (GBP · £)</option>
-								<option value="US">US · United States (USD · $)</option>
-							</select>
+							</Label>
+							<Select.Root type="single" bind:value={form.country_code} onValueChange={() => country.select(form.country_code)}>
+							<Select.Trigger id="merchant-country" class="h-11 w-full text-sm">
+								{COUNTRY_OPTIONS.find((c) => c.value === form.country_code)?.label ?? form.country_code}
+							</Select.Trigger>
+							<Select.Content>
+								{#each COUNTRY_OPTIONS as c (c.value)}
+									<Select.Item value={c.value} label={c.label}>{c.label}</Select.Item>
+								{/each}
+							</Select.Content>
+						</Select.Root>
 						</div>
 
 						<div>
-							<label for="merchant-biz-name" class="block text-xs font-bold text-slate-700 mb-1.5">
+							<Label for="merchant-biz-name" class="mb-1.5 text-xs font-bold text-foreground/80">
 								{t('business_name_102')}
-							</label>
-							<input
+							</Label>
+							<Input
 								id="merchant-biz-name"
 								type="text"
 								bind:value={form.business_name}
 								oninput={() => (fieldErrors = { ...fieldErrors, business_name: undefined })}
-								placeholder={form.country_code === 'GB' ? 'e.g. Soho Burger Kitchen London' : form.country_code === 'US' ? 'e.g. Brooklyn Tacos NYC' : t('eg_kacchi_bhai_dhanmondi')}
-								class="w-full px-3.5 py-2.5 rounded-xl border text-sm focus:ring-2 focus:ring-[#5B4DFF]/20 focus:border-[#5B4DFF] outline-none {fieldErrors.business_name ? 'border-rose-400 bg-rose-50/20' : 'border-slate-200 bg-white'}"
-							/>
+								placeholder={form.country_code === 'GB' ? 'e.g. Soho Burger Kitchen London' : form.country_code === 'US' ? 'e.g. Brooklyn Tacos NYC' : t('eg_kacchi_bhai_dhanmondi')} class="h-11" aria-invalid={!!fieldErrors.business_name} />
 							{#if fieldErrors.business_name}
 								<p class="text-[11px] text-rose-600 font-semibold mt-1">{fieldErrors.business_name}</p>
 							{/if}
 						</div>
 
 						<div>
-							<label for="merchant-biz-type" class="block text-xs font-bold text-slate-700 mb-1.5">
+							<Label for="merchant-biz-type" class="mb-1.5 text-xs font-bold text-foreground/80">
 								{t('business_type_103')}
-							</label>
-							<select
-								id="merchant-biz-type"
-								bind:value={form.business_type}
-								class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-[#5B4DFF]/20 focus:border-[#5B4DFF] outline-none bg-white"
-							>
-								{#each businessTypes as bt}
-									<option value={bt.value}>{bt.label}</option>
+							</Label>
+							<Select.Root type="single" bind:value={form.business_type}>
+							<Select.Trigger id="merchant-biz-type" class="h-11 w-full text-sm">
+								{businessTypes.find((b) => b.value === form.business_type)?.label ?? form.business_type}
+							</Select.Trigger>
+							<Select.Content>
+								{#each businessTypes as bt (bt.value)}
+									<Select.Item value={bt.value} label={bt.label}>{bt.label}</Select.Item>
 								{/each}
-							</select>
+							</Select.Content>
+						</Select.Root>
 						</div>
 
 						<div>
-							<label for="merchant-store-phone" class="block text-xs font-bold text-slate-700 mb-1.5">
+							<Label for="merchant-store-phone" class="mb-1.5 text-xs font-bold text-foreground/80">
 								{t('store_mobile_number_for_orders_riders')}
-							</label>
+							</Label>
 							<div class="relative">
 								<Phone class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-								<input
+								<Input
 									id="merchant-store-phone"
 									type="tel"
 									bind:value={form.store_phone}
 									oninput={() => { fieldErrors = { ...fieldErrors, store_phone: undefined }; checkAvailabilityLive(); }}
-									placeholder={form.country_code === 'GB' ? '+44 7123 456789' : form.country_code === 'US' ? '+1 (202) 555-0123' : '01XXXXXXXXX'}
-									class="w-full pl-9 pr-3 py-2.5 rounded-xl border text-sm outline-none focus:ring-2 focus:ring-[#5B4DFF]/20 focus:border-[#5B4DFF] font-mono {fieldErrors.store_phone ? 'border-rose-400 bg-rose-50/20' : 'border-slate-200 bg-white'}"
-								/>
+									placeholder={form.country_code === 'GB' ? '+44 7123 456789' : form.country_code === 'US' ? '+1 (202) 555-0123' : '01XXXXXXXXX'} class="h-11 pl-9 font-mono" aria-invalid={!!fieldErrors.store_phone} />
 							</div>
 							{#if fieldErrors.store_phone}
 								<p class="text-[11px] text-rose-600 font-semibold mt-1">{fieldErrors.store_phone}</p>
@@ -1107,9 +1292,9 @@
 					<div class="space-y-4">
 						<div class="relative">
 							<div class="flex items-center justify-between mb-1.5">
-								<label for="merchant-full-address" class="block text-xs font-bold text-slate-700">
+								<Label for="merchant-full-address" class="mb-1.5 text-xs font-bold text-foreground/80">
 									{t('store_full_address_map_location')}
-								</label>
+								</Label>
 								<button
 									type="button"
 									onclick={detectGpsLocation}
@@ -1128,15 +1313,13 @@
 										<Search class="w-4 h-4" />
 									{/if}
 								</div>
-								<input
+								<Input
 									id="merchant-full-address"
 									type="text"
 									bind:value={form.full_address}
 									oninput={onAddressInput}
 									onfocus={() => { if (suggestions.length > 0) suggOpen = true; }}
-									placeholder={t('type_address_eg_domar_nilphamari_or_london')}
-									class="w-full pl-9 pr-3 py-2.5 rounded-xl border text-sm outline-none focus:ring-2 focus:ring-[#5B4DFF]/20 focus:border-[#5B4DFF] {fieldErrors.full_address ? 'border-rose-400 bg-rose-50/20' : 'border-slate-200 bg-white'}"
-								/>
+									placeholder={t('type_address_eg_domar_nilphamari_or_london')} class="h-11 pl-9" aria-invalid={!!fieldErrors.full_address} />
 							</div>
 							{#if fieldErrors.full_address}
 								<p class="text-[11px] text-rose-600 font-semibold mt-1">{fieldErrors.full_address}</p>
@@ -1164,29 +1347,25 @@
 						{#if form.country_code === 'GB' || form.country_code === 'US'}
 							<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
 								<div>
-									<label for="merchant-postal-code" class="block text-xs font-bold text-slate-700 mb-1.5">
+									<Label for="merchant-postal-code" class="mb-1.5 text-xs font-bold text-foreground/80">
 										{form.country_code === 'GB' ? 'Postcode' : 'ZIP Code'}
-									</label>
-									<input
+									</Label>
+									<Input
 										id="merchant-postal-code"
 										type="text"
 										bind:value={form.postal_code}
-										placeholder={form.country_code === 'GB' ? 'SW1A 1AA' : '10001'}
-										class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm outline-none focus:ring-2 focus:ring-[#5B4DFF]/20 focus:border-[#5B4DFF] bg-white font-mono"
-									/>
+										placeholder={form.country_code === 'GB' ? 'SW1A 1AA' : '10001'} class="h-11 font-mono" />
 								</div>
 								{#if form.country_code === 'US'}
 									<div>
-										<label for="merchant-state-code" class="block text-xs font-bold text-slate-700 mb-1.5">
+										<Label for="merchant-state-code" class="mb-1.5 text-xs font-bold text-foreground/80">
 											State
-										</label>
-										<input
+										</Label>
+										<Input
 											id="merchant-state-code"
 											type="text"
 											bind:value={form.state_code}
-											placeholder="NY"
-											class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm outline-none focus:ring-2 focus:ring-[#5B4DFF]/20 focus:border-[#5B4DFF] bg-white uppercase"
-										/>
+											placeholder="NY" class="h-11 uppercase" />
 									</div>
 								{/if}
 							</div>
@@ -1234,45 +1413,39 @@
 						</p>
 						<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
 							<div>
-								<label for="form-trade-license" class="block text-xs font-bold text-slate-700 mb-1.5">
+								<Label for="form-trade-license" class="mb-1.5 text-xs font-bold text-foreground/80">
 									{form.country_code === 'GB' ? 'Company / Food Registration No.' : form.country_code === 'US' ? 'Business License / Health Permit No.' : t('trade_license_number')}
-								</label>
-								<input
+								</Label>
+								<Input
 									id="form-trade-license"
 									type="text"
 									bind:value={form.trade_license}
 									oninput={() => { fieldErrors = { ...fieldErrors, trade_license: undefined }; checkAvailabilityLive(); }}
-									placeholder={form.country_code === 'GB' ? 'UK-CO-12345678' : form.country_code === 'US' ? 'NYC-FD-987654' : 'TRAD/DNCC/12345/2026'}
-									class="w-full px-3.5 py-2.5 rounded-xl border text-sm outline-none focus:ring-2 focus:ring-[#5B4DFF]/20 focus:border-[#5B4DFF] bg-white {fieldErrors.trade_license ? 'border-rose-400 bg-rose-50/20' : 'border-slate-200'}"
-								/>
+									placeholder={form.country_code === 'GB' ? 'UK-CO-12345678' : form.country_code === 'US' ? 'NYC-FD-987654' : 'TRAD/DNCC/12345/2026'} class="h-11" aria-invalid={!!fieldErrors.trade_license} />
 								{#if fieldErrors.trade_license}
 									<p class="text-[11px] text-rose-600 font-semibold mt-1">{fieldErrors.trade_license}</p>
 								{/if}
 							</div>
 							<div>
-								<label for="form-tin-number" class="block text-xs font-bold text-slate-700 mb-1.5">
+								<Label for="form-tin-number" class="mb-1.5 text-xs font-bold text-foreground/80">
 									{form.country_code === 'GB' ? 'UTR / VAT Number' : form.country_code === 'US' ? 'EIN (Federal Tax ID)' : t('tin_number')}
-								</label>
-								<input
+								</Label>
+								<Input
 									id="form-tin-number"
 									type="text"
 									bind:value={form.tin_number}
-									placeholder={form.country_code === 'GB' ? 'GB123456789' : form.country_code === 'US' ? '12-3456789' : '123456789012'}
-									class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm outline-none focus:ring-2 focus:ring-[#5B4DFF]/20 focus:border-[#5B4DFF] bg-white"
-								/>
+									placeholder={form.country_code === 'GB' ? 'GB123456789' : form.country_code === 'US' ? '12-3456789' : '123456789012'} class="h-11" />
 							</div>
 							<div class="sm:col-span-2">
-								<label for="form-nid-number" class="block text-xs font-bold text-slate-700 mb-1.5">
+								<Label for="form-nid-number" class="mb-1.5 text-xs font-bold text-foreground/80">
 									{form.country_code === 'GB' ? 'Owner Passport / Driving Licence No.' : form.country_code === 'US' ? "Owner Driver's License / State ID No." : t('owner_nid_number')}
-								</label>
-								<input
+								</Label>
+								<Input
 									id="form-nid-number"
 									type="text"
 									bind:value={form.nid_number}
 									oninput={() => { fieldErrors = { ...fieldErrors, nid_number: undefined }; checkAvailabilityLive(); }}
-									placeholder={form.country_code === 'GB' ? 'Passport / Licence ID' : form.country_code === 'US' ? 'State ID / DL Number' : t('10_or_17_digit_nid_number')}
-									class="w-full px-3.5 py-2.5 rounded-xl border text-sm outline-none focus:ring-2 focus:ring-[#5B4DFF]/20 focus:border-[#5B4DFF] bg-white {fieldErrors.nid_number ? 'border-rose-400 bg-rose-50/20' : 'border-slate-200'}"
-								/>
+									placeholder={form.country_code === 'GB' ? 'Passport / Licence ID' : form.country_code === 'US' ? 'State ID / DL Number' : t('10_or_17_digit_nid_number')} class="h-11" aria-invalid={!!fieldErrors.nid_number} />
 								{#if fieldErrors.nid_number}
 									<p class="text-[11px] text-rose-600 font-semibold mt-1">{fieldErrors.nid_number}</p>
 								{/if}
@@ -1290,19 +1463,16 @@
 							</div>
 							<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
 								<div>
-									<label for="form-bank-name" class="block text-[11px] font-semibold text-slate-600 mb-1.5">{t('bank_name')}</label>
-									<input id="form-bank-name" type="text" bind:value={form.bank_name} placeholder="City Bank, BRAC Bank"
-										class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm outline-none focus:ring-2 focus:ring-[#5B4DFF]/20 focus:border-[#5B4DFF] bg-white" />
+									<Label for="form-bank-name" class="mb-1.5 text-xs font-bold text-foreground/80">{t('bank_name')}</Label>
+									<Input id="form-bank-name" type="text" bind:value={form.bank_name} placeholder="City Bank, BRAC Bank" class="h-11" />
 								</div>
 								<div>
-									<label for="form-bank-account" class="block text-[11px] font-semibold text-slate-600 mb-1.5">{t('paymentMethods.accountNumber')}</label>
-									<input id="form-bank-account" type="text" bind:value={form.bank_account} placeholder="1234567890"
-										class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm outline-none focus:ring-2 focus:ring-[#5B4DFF]/20 focus:border-[#5B4DFF] bg-white font-mono" />
+									<Label for="form-bank-account" class="mb-1.5 text-xs font-bold text-foreground/80">{t('paymentMethods.accountNumber')}</Label>
+									<Input id="form-bank-account" type="text" bind:value={form.bank_account} placeholder="1234567890" class="h-11 font-mono" />
 								</div>
 								<div class="sm:col-span-2">
-									<label for="form-bank-routing" class="block text-[11px] font-semibold text-slate-600 mb-1.5">{t('routing_number')}</label>
-									<input id="form-bank-routing" type="text" bind:value={form.bank_routing} placeholder="225272635"
-										class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm outline-none focus:ring-2 focus:ring-[#5B4DFF]/20 focus:border-[#5B4DFF] bg-white font-mono" />
+									<Label for="form-bank-routing" class="mb-1.5 text-xs font-bold text-foreground/80">{t('routing_number')}</Label>
+									<Input id="form-bank-routing" type="text" bind:value={form.bank_routing} placeholder="225272635" class="h-11 font-mono" />
 								</div>
 							</div>
 						</div>
@@ -1314,19 +1484,21 @@
 							</div>
 							<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
 								<div>
-									<label for="form-mfs-provider" class="block text-[11px] font-semibold text-slate-600 mb-1.5">{t('mfs_provider')}</label>
-									<select id="form-mfs-provider" bind:value={form.mfs_provider}
-										class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm outline-none focus:ring-2 focus:ring-[#5B4DFF]/20 focus:border-[#5B4DFF] bg-white">
-										<option value="">{t('common.selectProvider')}</option>
-										<option value="bkash">বিকাশ (bKash)</option>
-										<option value="nagad">নগদ (Nagad)</option>
-										<option value="rocket">রকেট (Rocket)</option>
-									</select>
+									<Label for="form-mfs-provider" class="mb-1.5 text-xs font-bold text-foreground/80">{t('mfs_provider')}</Label>
+									<Select.Root type="single" bind:value={form.mfs_provider}>
+										<Select.Trigger id="form-mfs-provider" class="h-11 w-full text-sm">
+											{MFS_OPTIONS.find((m) => m.value === form.mfs_provider)?.label ?? t('common.selectProvider')}
+										</Select.Trigger>
+										<Select.Content>
+											{#each MFS_OPTIONS as m (m.value)}
+												<Select.Item value={m.value} label={m.label}>{m.label}</Select.Item>
+											{/each}
+										</Select.Content>
+									</Select.Root>
 								</div>
 								<div>
-									<label for="form-mfs-number" class="block text-[11px] font-semibold text-slate-600 mb-1.5">{t('mfs_mobile_number')}</label>
-									<input id="form-mfs-number" type="text" bind:value={form.mfs_number} placeholder="01XXXXXXXXX"
-										class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm outline-none focus:ring-2 focus:ring-[#5B4DFF]/20 focus:border-[#5B4DFF] bg-white font-mono" />
+									<Label for="form-mfs-number" class="mb-1.5 text-xs font-bold text-foreground/80">{t('mfs_mobile_number')}</Label>
+									<Input id="form-mfs-number" type="text" bind:value={form.mfs_number} placeholder="01XXXXXXXXX" class="h-11 font-mono" />
 								</div>
 							</div>
 						</div>
@@ -1385,7 +1557,7 @@
 						{#if submitting}
 							<div class="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
 						{/if}
-						{t('submit_application')}
+						{isApprovedEdit ? (i18n.isBangla ? 'অনুমোদনের জন্য পাঠান' : 'Send for approval') : t('submit_application')}
 					</Button>
 				{/if}
 			</div>
@@ -1396,7 +1568,7 @@
 
 <ConfirmSubmitModal
 	open={showApplyConfirm}
-	title={t('submit_your_application')}
+	title={isApprovedEdit ? (i18n.isBangla ? 'অনুমোদনের জন্য পাঠাবেন?' : 'Send changes for approval?') : t('submit_your_application')}
 	description={t('your_restaurant_details_will_go_to_the_admin_team')}
 	loading={submitting}
 	onConfirm={() => { showApplyConfirm = false; submitApplication(); }}

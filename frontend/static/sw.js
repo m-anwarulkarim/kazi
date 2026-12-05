@@ -1,49 +1,119 @@
-// KAZI SuperApp Offline-First Service Worker (Phase 7)
-const CACHE_NAME = 'kazi-superapp-v7';
-const STATIC_ASSETS = ['/', '/manifest.json', '/favicon.svg', '/global', '/grocery', '/cart'];
+// KAZI SuperApp service worker.
+//
+// Speed first, correctness always:
+//  - hashed build files (/_app/immutable/*) are cached forever (cache-first) -> repeat visits are instant;
+//  - images/fonts/static files use stale-while-revalidate -> instant paint, refreshed in the background;
+//  - page navigations go to the network, with an offline page only when the network is down;
+//  - API calls and anything carrying credentials are NEVER cached here (they are per-user and live).
+// Cache names carry the build version, so every deploy retires the previous caches by itself.
+
+const SW_LOGIC = 'v8'; // bump only when this file's behaviour changes
+const OFFLINE_URL = '/offline.html';
+const PRECACHE = [OFFLINE_URL, '/favicon.svg', '/manifest.json'];
+
+let versionPromise = null;
+function buildVersion() {
+	if (!versionPromise) {
+		versionPromise = fetch('/_app/version.json', { cache: 'no-store' })
+			.then((r) => r.json())
+			.then((j) => String(j.version || 'dev'))
+			.catch(() => 'dev');
+	}
+	return versionPromise;
+}
+const cacheNameFor = async () => `kazi-${SW_LOGIC}-${await buildVersion()}`;
 
 self.addEventListener('install', (event) => {
 	event.waitUntil(
-		caches.open(CACHE_NAME).then((cache) => cache.addAll(STATIC_ASSETS)).catch(() => Promise.resolve())
+		cacheNameFor()
+			.then((name) => caches.open(name))
+			.then((cache) => cache.addAll(PRECACHE))
+			.catch(() => {})
 	);
 	self.skipWaiting();
 });
 
 self.addEventListener('activate', (event) => {
 	event.waitUntil(
-		caches.keys().then((keys) =>
-			Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-		)
+		(async () => {
+			const keep = await cacheNameFor();
+			const keys = await caches.keys();
+			await Promise.all(keys.filter((k) => k !== keep).map((k) => caches.delete(k)));
+			await self.clients.claim();
+		})()
 	);
-	self.clients.claim();
 });
+
+function isStaticAsset(req, url) {
+	return (
+		req.destination === 'image' ||
+		req.destination === 'font' ||
+		url.pathname.startsWith('/images/') ||
+		url.pathname.startsWith('/aurora/') ||
+		url.pathname.startsWith('/videos/') ||
+		url.pathname === '/favicon.svg'
+	);
+}
 
 self.addEventListener('fetch', (event) => {
 	const req = event.request;
 	if (req.method !== 'GET') return;
-
 	const url = new URL(req.url);
 	if (url.origin !== self.location.origin) return;
+	// Per-user / live data: leave it entirely to the network.
+	if (url.pathname.startsWith('/api/') || req.headers.has('authorization')) return;
+	if (url.pathname.startsWith('/uploads/')) return;
 
-	// Network-first with cache fallback for HTML & API GETs
-	event.respondWith(
-		fetch(req)
-			.then((res) => {
-				if (res && res.status === 200) {
-					const clone = res.clone();
-					caches.open(CACHE_NAME).then((cache) => cache.put(req, clone)).catch(() => {});
-				}
+	// Hashed build output: the file name changes whenever the content does, so cache-first is safe.
+	if (url.pathname.startsWith('/_app/immutable/')) {
+		event.respondWith(
+			(async () => {
+				const cache = await caches.open(await cacheNameFor());
+				const hit = await cache.match(req);
+				if (hit) return hit;
+				const res = await fetch(req);
+				if (res && res.status === 200) cache.put(req, res.clone()).catch(() => {});
 				return res;
-			})
-			.catch(async () => {
-				const cached = await caches.match(req);
-				if (cached) return cached;
-				return caches.match('/');
-			})
-	);
+			})()
+		);
+		return;
+	}
+
+	// Images, fonts, static media: show the cached copy now, refresh it in the background.
+	if (isStaticAsset(req, url)) {
+		event.respondWith(
+			(async () => {
+				const cache = await caches.open(await cacheNameFor());
+				const hit = await cache.match(req);
+				const refresh = fetch(req)
+					.then((res) => {
+						if (res && res.status === 200) cache.put(req, res.clone()).catch(() => {});
+						return res;
+					})
+					.catch(() => hit);
+				return hit || refresh;
+			})()
+		);
+		return;
+	}
+
+	// Pages: always the network (HTML can contain per-user data); offline page only when it is down.
+	if (req.mode === 'navigate') {
+		event.respondWith(
+			fetch(req).catch(async () => (await caches.match(OFFLINE_URL)) || Response.error())
+		);
+	}
 });
 
 self.addEventListener('message', (event) => {
+	if (event.data && event.data.type === 'CLEAR_CACHES') {
+		event.waitUntil(caches.keys().then((keys) => Promise.all(keys.map((k) => caches.delete(k)))));
+		return;
+	}
+	if (event.data && event.data.type === 'SKIP_WAITING') {
+		self.skipWaiting();
+		return;
+	}
 	if (event.data && event.data.type === 'SHOW_NOTIFICATION') {
 		const title = event.data.title || 'KAZI SuperApp';
 		const options = event.data.options || {};

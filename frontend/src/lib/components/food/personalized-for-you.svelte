@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ProductImage from '$lib/components/food/product-image.svelte';
 	import { PLACEHOLDER_IMG } from '$lib/utils/placeholder';
 	import { userLocation } from '$lib/stores/location.svelte';
 	import { onMount } from 'svelte';
@@ -456,13 +457,7 @@
 								})}
 							class="relative block h-36 w-full overflow-hidden bg-slate-100 dark:bg-[#04110D]"
 						>
-							<img
-								src={dish.image_url ||
-									PLACEHOLDER_IMG}
-								alt={dish.name}
-								loading="lazy"
-								class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-							/>
+							<ProductImage fill src={dish.image_url} alt={dish.name} class="group-hover:scale-105 transition-transform duration-500" />
 							<span
 								class="absolute top-2.5 left-2.5 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/95 dark:bg-[#04110D]/80 backdrop-blur-md text-slate-900 dark:text-[#00EB79] text-[10px] font-extrabold border border-slate-200/80 dark:border-[#00EB79]/35 shadow-xs"
 							>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ProductImage from "$lib/components/food/product-image.svelte";
   import { api } from "$lib/api";
   import { PLACEHOLDER_IMG } from "$lib/utils/placeholder";
   import { t, formatNumber, i18n } from "$lib/i18n/index.svelte.js";
@@ -314,13 +315,7 @@
                 ? 'পণ্য ও অর্ডার'
                 : 'মেনু ও অর্ডার'}"
             >
-              <img
-                src={r.cover_image_url ||
-                  r.banner_url ||
-                  PLACEHOLDER_IMG}
-                alt={r.business_name}
-                class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105 pointer-events-none"
-              />
+              <ProductImage fill src={r.cover_image_url || r.banner_url} alt={r.business_name} class="transition-transform duration-500 group-hover/img:scale-105 pointer-events-none" />
               <div
                 class="absolute inset-0 bg-gradient-to-t from-[#0a0a1a]/80 via-transparent to-transparent pointer-events-none"
               ></div>

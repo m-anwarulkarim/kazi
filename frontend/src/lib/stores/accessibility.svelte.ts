@@ -47,14 +47,20 @@ class AccessibilityAndPWAStore {
 			}
 		}).catch(() => {});
 
-		// Register Offline-First Service Worker
+		// Service worker: production only. In development it would cache half-built modules and serve
+		// them back later, which is exactly the "old cache" problem, so dev actively removes it.
 		if ('serviceWorker' in navigator) {
-			navigator.serviceWorker
-				.register('/sw.js')
-				.then(() => {
-					this.swRegistered = true;
-				})
-				.catch(() => {});
+			if (import.meta.env.DEV) {
+				void navigator.serviceWorker.getRegistrations().then((regs) => regs.forEach((r) => void r.unregister()));
+				if ('caches' in window) void caches.keys().then((keys) => keys.forEach((k) => void caches.delete(k)));
+			} else {
+				navigator.serviceWorker
+					.register('/sw.js')
+					.then(() => {
+						this.swRegistered = true;
+					})
+					.catch(() => {});
+			}
 		}
 
 		window.addEventListener('online', () => {

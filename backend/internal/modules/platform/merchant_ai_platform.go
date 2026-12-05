@@ -30,8 +30,13 @@ func (h *Handler) RegisterMerchantRoutes(r chi.Router, authMw func(http.Handler)
 		p.Post("/my/ads/{id}/simulate-event", h.RecordMerchantAdEvent)
 
 		// Phase 3: Merchant On-Demand Rider Booking & Order Rider Dispatch
+		p.Get("/my/delivery-config", h.MerchantDeliveryConfig)
 		p.Get("/my/nearby-riders", h.MerchantNearbyRiders)
 		p.Get("/my/rider-requests", h.ListMerchantRiderRequests)
+		p.Get("/my/delivery-addresses", h.ListDeliveryAddresses)
+		p.Post("/my/delivery-addresses", h.SaveDeliveryAddress)
+		p.Delete("/my/delivery-addresses/{id}", h.RemoveDeliveryAddress)
+		p.Get("/my/delivery-orders", h.ListDeliveryOrders)
 		p.Post("/my/book-rider", h.MerchantBookRider)
 		p.Post("/my/book-rider/estimate", h.MerchantEstimateRider)
 		p.Post("/my/orders/{id}/dispatch-rider", h.MerchantDispatchOrderRider)

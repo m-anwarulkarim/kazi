@@ -13,6 +13,7 @@
     color_hex?: string;
     merchant_count?: number;
     is_featured?: boolean;
+    children_count?: number;
   }
 
   interface Props {
@@ -52,6 +53,40 @@
   );
 
   const displayList = $derived(apiCuisines.length > 0 ? apiCuisines : cuisines);
+
+  // ── Nested cuisines (unlimited depth) ──
+  // Selecting a cuisine that has sub-cuisines reveals them in a row underneath; selecting one of
+  // those can reveal the next level, and so on. Children are loaded lazily from the real API.
+  let childrenMap = $state<Record<string, ApiCuisine[]>>({});
+  const requested = new Set<string>();
+
+  function findNode(key: string): ApiCuisine | undefined {
+    const all: ApiCuisine[] = [...displayList, ...Object.values(childrenMap).flat()];
+    return all.find((x) => (x.slug || x.id) === key || x.id === key);
+  }
+
+  $effect(() => {
+    for (const key of activeSet) {
+      const node = findNode(key);
+      if (!node || !(node.children_count && node.children_count > 0) || requested.has(node.slug)) continue;
+      requested.add(node.slug);
+      api
+        .get<ApiCuisine[]>(`/restaurants/cuisines?parent=${encodeURIComponent(node.slug)}`)
+        .then((res) => {
+          if (Array.isArray(res.data) && res.data.length > 0) {
+            childrenMap = { ...childrenMap, [node.slug]: res.data };
+          }
+        })
+        .catch(() => requested.delete(node.slug));
+    }
+  });
+
+  /** Selected cuisines that have a loaded child list, in selection order. */
+  const openParents = $derived(
+    activeSet
+      .map((k) => findNode(k))
+      .filter((n): n is ApiCuisine => !!n && !!childrenMap[n.slug]?.length)
+  );
 </script>
 
 <!-- ========================================== -->
@@ -121,4 +156,32 @@
       </button>
     {/each}
   </div>
+
+  {#each openParents as parent (parent.id)}
+    <div class="rounded-2xl border border-emerald-500/20 bg-emerald-500/5 p-3 space-y-2">
+      <p class="text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
+        {isBn && parent.name_bn ? parent.name_bn : parent.name} →
+        {isBn ? "সাব-ক্যাটাগরি" : "sub-categories"}
+      </p>
+      <div class="flex items-start gap-2 overflow-x-auto no-scrollbar py-0.5">
+        {#each childrenMap[parent.slug] as child (child.id)}
+          {@const childKey = child.slug || child.id}
+          {@const on = activeSet.includes(childKey) || activeSet.includes(child.id)}
+          <button
+            type="button"
+            onclick={() => filterByCuisine(childKey)}
+            class="shrink-0 flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-bold transition-all cursor-pointer {on
+              ? 'border-emerald-500 bg-emerald-500 text-white shadow'
+              : 'border-slate-200 bg-white text-slate-700 hover:border-emerald-400 dark:border-white/10 dark:bg-white/5 dark:text-slate-200'}"
+          >
+            {#if child.icon_url}
+              <img src={child.icon_url} alt="" loading="lazy" class="h-5 w-5 rounded-full object-cover" />
+            {/if}
+            <span>{isBn && child.name_bn ? child.name_bn : child.name}</span>
+            {#if child.children_count}<span class="opacity-70">›</span>{/if}
+          </button>
+        {/each}
+      </div>
+    </div>
+  {/each}
 </section>

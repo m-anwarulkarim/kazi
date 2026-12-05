@@ -21,9 +21,11 @@ func init() {
 
 // RegisterServiceRoutes adds public + admin service-item endpoints.
 func (h *Handler) RegisterServiceRoutes(r chi.Router, authMw func(http.Handler) http.Handler) {
-	// Auto-migrate the table
-	h.db.AutoMigrate(&models.ServiceItem{})
-	seedDefaultServices(h.db)
+	if h.db != nil {
+		// Auto-migrate the table
+		h.db.AutoMigrate(&models.ServiceItem{})
+		seedDefaultServices(h.db)
+	}
 
 	// Public (no auth required) — homepage & navbar fetch these
 	r.Get("/services/items", h.ListPublicServices)

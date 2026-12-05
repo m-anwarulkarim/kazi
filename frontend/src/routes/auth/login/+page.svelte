@@ -101,8 +101,7 @@
 
 <AuthShell active="login" title={t('welcome_back')} subtitle={t('sign_in_with_your_phone_or_email_and_password')}>
 	<form onsubmit={submit} class="space-y-4" novalidate>
-		<div class="relative z-20 flex items-center justify-between gap-2">
-			<span class="text-xs font-bold text-slate-500 dark:text-slate-400">{t('phone_number_or_email')}</span>
+		<div class="relative z-20 flex justify-end">
 			<CountrySwitcher />
 		</div>
 		<AuthInput

@@ -6,6 +6,8 @@
   import { Button } from "$lib/components/ui/button/index.js";
   import { Input } from "$lib/components/ui/input/index.js";
   import { Switch } from "$lib/components/ui/switch/index.js";
+  import * as Select from "$lib/components/ui/select/index.js";
+  import * as Tabs from "$lib/components/ui/tabs/index.js";
   import {
     UtensilsCrossed,
     Plus,
@@ -22,6 +24,9 @@
     CheckCircle2,
     RefreshCw,
     Package,
+    Upload,
+    Loader2,
+    CornerDownRight,
   } from "lucide-svelte";
 
   interface SuggestionItem {
@@ -46,8 +51,18 @@
     is_featured: boolean;
     store_count: number;
     suggested_categories?: SuggestionItem[];
+    vertical?: string;
     children?: CuisineItem[];
   }
+
+  const VERTICALS = [
+    { key: "food", en: "Food & Cuisines", bn: "খাবার ও কুইজিন" },
+    { key: "grocery_mart", en: "Turbo Mart", bn: "টার্বো মার্ট" },
+    { key: "pharmacy", en: "Pharmacy", bn: "ফার্মেসি" },
+  ];
+  let vertical = $state("food");
+  let fParentId = $state<string>("");
+  let uploading = $state<"" | "icon" | "cover">("");
 
   let cuisines = $state<CuisineItem[]>([]);
   let loading = $state(true);
@@ -144,13 +159,42 @@
   }
 
   const flatCuisines = $derived(flattenCuisines(cuisines));
-  const totalCount = $derived(flatCuisines.length);
-  const activeCount = $derived(flatCuisines.filter((c) => c.is_active).length);
-  const featuredCount = $derived(flatCuisines.filter((c) => c.is_featured).length);
+  /** depth of every node in the tree (0 = top level) for indentation */
+  const depthById = $derived.by(() => {
+    const m = new Map<string, number>();
+    const walk = (list: CuisineItem[], d: number) => {
+      for (const n of list) {
+        m.set(n.id, d);
+        if (n.children?.length) walk(n.children, d + 1);
+      }
+    };
+    walk(cuisines, 0);
+    return m;
+  });
+  /** ids of a node and all its descendants (a node cannot be moved under itself) */
+  function subtreeIds(node: CuisineItem | undefined): Set<string> {
+    const out = new Set<string>();
+    const walk = (n: CuisineItem) => {
+      out.add(n.id);
+      n.children?.forEach(walk);
+    };
+    if (node) walk(node);
+    return out;
+  }
+  const parentOptions = $derived.by(() => {
+    const blocked = subtreeIds(flatCuisines.find((c) => c.id === editingId));
+    return flatCuisines
+      .filter((c) => (c.vertical || "food") === vertical && !blocked.has(c.id))
+      .map((c) => ({ id: c.id, label: `${"— ".repeat(depthById.get(c.id) ?? 0)}${c.name}` }));
+  });
+  const inVertical = $derived(flatCuisines.filter((c) => (c.vertical || "food") === vertical));
+  const totalCount = $derived(inVertical.length);
+  const activeCount = $derived(inVertical.filter((c) => c.is_active).length);
+  const featuredCount = $derived(inVertical.filter((c) => c.is_featured).length);
 
   const filteredCuisines = $derived.by(() => {
     const q = searchQuery.trim().toLowerCase();
-    return flatCuisines.filter((c) => {
+    return inVertical.filter((c) => {
       if (filterMode === "active" && !c.is_active) return false;
       if (filterMode === "featured" && !c.is_featured) return false;
       if (!q) return true;
@@ -176,9 +220,10 @@
 
   onMount(fetchCuisines);
 
-  function openCreate() {
+  function openCreate(parent?: CuisineItem) {
     modalMode = "create";
     editingId = null;
+    fParentId = parent?.id ?? "";
     fName = "";
     fNameBn = "";
     fSlug = "";
@@ -187,7 +232,7 @@
     fDescription = "";
     fDescriptionBn = "";
     fColorHex = "#2E7D32";
-    fSortOrder = flatCuisines.length + 1;
+    fSortOrder = (parent?.children?.length ?? inVertical.filter((c) => !c.parent_id).length) + 1;
     fIsActive = true;
     fIsFeatured = false;
     fSuggestions = [];
@@ -199,6 +244,7 @@
   function openEdit(c: CuisineItem) {
     modalMode = "edit";
     editingId = c.id;
+    fParentId = c.parent_id ?? "";
     fName = c.name;
     fNameBn = c.name_bn || "";
     fSlug = c.slug || "";
@@ -258,6 +304,8 @@
       sort_order: Number(fSortOrder) || 0,
       is_active: fIsActive,
       is_featured: fIsFeatured,
+      parent_id: fParentId || null,
+      vertical,
       suggested_categories: fSuggestions,
     };
     try {
@@ -308,14 +356,16 @@
     }
   }
 
-  async function moveOrder(index: number, delta: -1 | 1) {
-    const list = [...flatCuisines];
-    const target = index + delta;
-    if (target < 0 || target >= list.length) return;
-    const temp = list[index];
-    list[index] = list[target];
-    list[target] = temp;
-    const items = list.map((item, idx) => ({ id: item.id, sort_order: idx + 1 }));
+  /** Swap a node with its previous/next sibling (same parent) and persist both sort orders. */
+  async function moveOrder(c: CuisineItem, delta: -1 | 1) {
+    const siblings = inVertical
+      .filter((x) => (x.parent_id ?? null) === (c.parent_id ?? null))
+      .sort((a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name));
+    const idx = siblings.findIndex((x) => x.id === c.id);
+    const target = idx + delta;
+    if (idx < 0 || target < 0 || target >= siblings.length) return;
+    [siblings[idx], siblings[target]] = [siblings[target], siblings[idx]];
+    const items = siblings.map((n, k) => ({ id: n.id, sort_order: k + 1 }));
     reordering = true;
     try {
       await api.put("/admin/cuisines/reorder", { items });
@@ -324,6 +374,31 @@
       toast.error(err?.message || "Failed to reorder");
     } finally {
       reordering = false;
+    }
+  }
+
+  /** Upload an image to the media store and put its URL in the icon/cover field. */
+  async function uploadImage(kind: "icon" | "cover", e: Event) {
+    const input = e.currentTarget as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+    uploading = kind;
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const res = await api.upload<{ url: string }>("/upload?folder=categories", fd);
+      if (res.success && res.data?.url) {
+        if (kind === "icon") fIconUrl = res.data.url;
+        else fCoverUrl = res.data.url;
+        toast.success(isBn ? "ছবি আপলোড হয়েছে" : "Image uploaded");
+      } else {
+        toast.error(res.error || res.message || "Upload failed");
+      }
+    } catch (err: any) {
+      toast.error(err?.message || "Upload failed");
+    } finally {
+      uploading = "";
+      input.value = "";
     }
   }
 </script>
@@ -356,12 +431,21 @@
         <RefreshCw class="w-4 h-4 mr-1.5 {loading ? 'animate-spin' : ''}" />
         {isBn ? "রিফ্রেশ" : "Refresh"}
       </Button>
-      <Button size="sm" onclick={openCreate} class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold">
+      <Button size="sm" onclick={() => openCreate()} class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold">
         <Plus class="w-4 h-4 mr-1.5" />
         {isBn ? "নতুন কুইজিন" : "New Cuisine"}
       </Button>
     </div>
   </div>
+
+  <!-- Vertical tabs: each storefront reads its own category tree -->
+  <Tabs.Root value={vertical} onValueChange={(v) => (vertical = v)}>
+    <Tabs.List>
+      {#each VERTICALS as v (v.key)}
+        <Tabs.Trigger value={v.key}>{isBn ? v.bn : v.en}</Tabs.Trigger>
+      {/each}
+    </Tabs.List>
+  </Tabs.Root>
 
   <!-- KPI Cards -->
   <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -462,8 +546,8 @@
                     {#if filterMode === "all" && !searchQuery.trim()}
                       <button
                         type="button"
-                        disabled={idx === 0 || reordering}
-                        onclick={() => moveOrder(idx, -1)}
+                        disabled={reordering}
+                        onclick={() => moveOrder(c, -1)}
                         class="p-1 rounded hover:bg-slate-200 dark:hover:bg-slate-700 disabled:opacity-30 cursor-pointer"
                         title="Move up"
                       >
@@ -471,8 +555,8 @@
                       </button>
                       <button
                         type="button"
-                        disabled={idx === filteredCuisines.length - 1 || reordering}
-                        onclick={() => moveOrder(idx, 1)}
+                        disabled={reordering}
+                        onclick={() => moveOrder(c, 1)}
                         class="p-1 rounded hover:bg-slate-200 dark:hover:bg-slate-700 disabled:opacity-30 cursor-pointer"
                         title="Move down"
                       >
@@ -482,7 +566,10 @@
                   </div>
                 </td>
                 <td class="py-3 px-4">
-                  <div class="flex items-center gap-3">
+                  <div class="flex items-center gap-3" style="padding-left: {(depthById.get(c.id) ?? 0) * 22}px">
+                    {#if (depthById.get(c.id) ?? 0) > 0}
+                      <CornerDownRight class="w-4 h-4 text-slate-300 shrink-0" />
+                    {/if}
                     <div
                       class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 overflow-hidden border border-slate-200 dark:border-slate-700"
                       style="background-color: {c.color_hex ? c.color_hex + '1A' : '#10b9811A'}"
@@ -546,6 +633,15 @@
                 </td>
                 <td class="py-3 px-4 text-right">
                   <div class="inline-flex items-center gap-1">
+                    <button
+                      type="button"
+                      onclick={() => openCreate(c)}
+                      class="px-2.5 py-1.5 rounded-xl text-xs font-bold text-sky-700 dark:text-sky-400 bg-sky-500/10 hover:bg-sky-500/20 transition-colors inline-flex items-center gap-1 cursor-pointer"
+                      title={isBn ? "সাব-ক্যাটাগরি যোগ করুন" : "Add sub-category"}
+                    >
+                      <Plus class="w-3.5 h-3.5" />
+                      <span>{isBn ? "সাব" : "Sub"}</span>
+                    </button>
                     <button
                       type="button"
                       onclick={() => openProductsModal(c)}
@@ -624,19 +720,50 @@
           </div>
         </div>
 
+        <div class="space-y-1.5">
+          <label for="c-parent" class="text-xs font-bold text-slate-700 dark:text-slate-300 block">
+            {isBn ? "প্যারেন্ট ক্যাটাগরি (খালি = শীর্ষ স্তর)" : "Parent category (empty = top level)"}
+          </label>
+          <Select.Root type="single" value={fParentId || "__root"} onValueChange={(v) => (fParentId = v === "__root" ? "" : v)}>
+            <Select.Trigger id="c-parent" class="w-full">
+              {fParentId ? (parentOptions.find((o) => o.id === fParentId)?.label ?? "—") : isBn ? "— শীর্ষ স্তর —" : "— Top level —"}
+            </Select.Trigger>
+            <Select.Content class="max-h-64 overflow-y-auto">
+              <Select.Item value="__root" label="Top level">{isBn ? "— শীর্ষ স্তর —" : "— Top level —"}</Select.Item>
+              {#each parentOptions as o (o.id)}
+                <Select.Item value={o.id} label={o.label}>{o.label}</Select.Item>
+              {/each}
+            </Select.Content>
+          </Select.Root>
+        </div>
+
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label for="c-icon" class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-              Icon URL (WebP)
-            </label>
-            <Input id="c-icon" bind:value={fIconUrl} placeholder="https://.../icon.webp" />
-          </div>
-          <div>
-            <label for="c-cover" class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-              Cover Banner URL (WebP)
-            </label>
-            <Input id="c-cover" bind:value={fCoverUrl} placeholder="https://.../cover.webp" />
-          </div>
+          {#each [{ k: "icon" as const, label: "Icon image", id: "c-icon" }, { k: "cover" as const, label: "Cover banner", id: "c-cover" }] as f (f.k)}
+            <div class="space-y-1.5">
+              <label for={f.id} class="text-xs font-bold text-slate-700 dark:text-slate-300 block">{f.label}</label>
+              <div class="flex items-center gap-2">
+                {#if (f.k === "icon" ? fIconUrl : fCoverUrl)}
+                  <img src={f.k === "icon" ? fIconUrl : fCoverUrl} alt="" class="w-10 h-10 rounded-lg object-cover border border-slate-200" />
+                {/if}
+                <Input
+                  id={f.id}
+                  value={f.k === "icon" ? fIconUrl : fCoverUrl}
+                  oninput={(e) => {
+                    const v = (e.currentTarget as HTMLInputElement).value;
+                    if (f.k === "icon") fIconUrl = v;
+                    else fCoverUrl = v;
+                  }}
+                  placeholder="https://… or upload →"
+                  class="flex-1"
+                />
+                <label class="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 text-xs font-bold hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800">
+                  {#if uploading === f.k}<Loader2 class="h-3.5 w-3.5 animate-spin" />{:else}<Upload class="h-3.5 w-3.5" />{/if}
+                  <span>{isBn ? "আপলোড" : "Upload"}</span>
+                  <input type="file" accept="image/*" class="hidden" onchange={(e) => uploadImage(f.k, e)} />
+                </label>
+              </div>
+            </div>
+          {/each}
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">

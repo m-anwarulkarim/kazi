@@ -173,6 +173,9 @@ func (h *AuthHandler) Logout(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewDecoder(r.Body).Decode(&req)
 
 	_ = h.service.Logout(r.Context(), accessToken, req.RefreshToken)
+	// Ask the browser to drop its HTTP cache for this site. Deliberately NOT "cookies"/"storage":
+	// sessions are tab-scoped, so wiping shared storage would sign out the user's other tabs.
+	w.Header().Set("Clear-Site-Data", `"cache"`)
 	response.Success(w, http.StatusOK, "Logged out successfully", nil)
 }
 

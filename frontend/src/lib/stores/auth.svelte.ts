@@ -4,6 +4,7 @@ import { cart } from '$lib/stores/cart.svelte';
 import { riderDuty } from '$lib/stores/rider-duty.svelte';
 import type { User } from '$lib/types';
 import { portalForPath, roleFitsPortal, readRoleFromUserJson, tabOwnsMirror } from '$lib/auth/tab-session';
+import { emitSessionReset } from '$lib/utils/session-events';
 
 export type UserRole = 'customer' | 'merchant' | 'driver' | 'admin' | 'super_admin' | 'rider';
 
@@ -144,6 +145,7 @@ class AuthStore {
 	private clearUserScopedState(nextUserId?: string) {
 		cart.clear();
 		riderDuty.reset();
+		emitSessionReset('switch');
 		if (typeof window !== 'undefined') {
 			window.dispatchEvent(
 				new CustomEvent('kazi:account-switched', { detail: { userId: nextUserId } })
@@ -274,6 +276,8 @@ class AuthStore {
 	}
 
 	private persist(data: LoginResponse) {
+		// A different person signing in on this tab must not inherit the previous user's data.
+		if (this.user?.id && data.user?.id && this.user.id !== data.user.id) emitSessionReset('login');
 		this.token = data.access_token;
 		this.user = data.user;
 		this.isLoggedIn = true;
@@ -474,6 +478,7 @@ class AuthStore {
 		this.isLoggedIn = false;
 		this.stopOtpCountdown();
 		riderDuty.reset();
+		emitSessionReset('logout');
 		if (typeof window !== 'undefined') {
 			// Tab-scoped logout: always end this tab's session, but only remove the shared (mirrored)
 			// copy and cookies when that copy is this tab's own login. Logging out of a merchant tab

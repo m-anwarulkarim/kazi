@@ -1,4 +1,5 @@
 import { PUBLIC_API_URL } from '$lib/api';
+import { getAccessToken, getRefreshTokenValue } from '$lib/auth/tab-session';
 import { i18n } from '$lib/i18n/index.svelte';
 
 // Delegates to the currency-aware i18n.formatPrice instead of hardcoding ৳,
@@ -28,7 +29,7 @@ export function rangeFor(period: 'day' | 'week' | 'month'): { from: string; to: 
 
 /** Authenticated CSV/file download (the API needs the Bearer token, so a plain link will not work). */
 export async function downloadAuthed(path: string, fallbackName: string): Promise<void> {
-	const token = typeof localStorage !== 'undefined' ? localStorage.getItem('access_token') : null;
+	const token = getAccessToken();
 	const url = `${PUBLIC_API_URL.replace(/\/+$/, '')}/${path.replace(/^\/+/, '')}`;
 	const res = await fetch(url, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
 	if (!res.ok) throw new Error(`HTTP ${res.status}`);

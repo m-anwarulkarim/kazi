@@ -1,5 +1,6 @@
 import { goto } from '$app/navigation';
 import { api } from '$lib/api';
+import { getAccessToken, getRefreshTokenValue } from '$lib/auth/tab-session';
 import { auth } from '$lib/stores/auth.svelte';
 import { toast } from 'svelte-sonner';
 import type { Notification } from '$lib/types';
@@ -144,7 +145,7 @@ class NotificationStore {
 		if (this.ws && (this.ws.readyState === WebSocket.OPEN || this.ws.readyState === WebSocket.CONNECTING)) return;
 		const token =
 			(typeof window !== 'undefined' &&
-				(sessionStorage.getItem('access_token') || localStorage.getItem('access_token'))) ||
+				getAccessToken()) ||
 			auth.token;
 		if (!token) return;
 
@@ -223,7 +224,7 @@ class NotificationStore {
 		this.reconnectTimer = setTimeout(async () => {
 			this.reconnectTimer = null;
 			if (!auth.token || this.intentionalClose) return;
-			const refreshToken = typeof localStorage !== 'undefined' ? localStorage.getItem('refresh_token') : null;
+			const refreshToken = getRefreshTokenValue();
 			if (refreshToken && !this.refreshingToken) {
 				this.refreshingToken = true;
 				try {
@@ -236,11 +237,10 @@ class NotificationStore {
 						const body = await res.json().catch(() => null);
 						const nextAccess = body?.data?.access_token;
 						if (nextAccess && typeof window !== 'undefined') {
-							const isSession = !!sessionStorage.getItem('access_token');
-							const storage = isSession ? sessionStorage : localStorage;
-							storage.setItem('access_token', nextAccess);
+							// Tab-scoped: update this tab's session; the shared mirror is left to api.ts.
+							sessionStorage.setItem('access_token', nextAccess);
 							if (body?.data?.refresh_token) {
-								storage.setItem('refresh_token', body.data.refresh_token);
+								sessionStorage.setItem('refresh_token', body.data.refresh_token);
 							}
 						}
 					}

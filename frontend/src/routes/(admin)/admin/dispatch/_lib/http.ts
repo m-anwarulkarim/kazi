@@ -6,6 +6,7 @@
  * This wrapper keeps the code + extra details and reuses the same token storage / refresh endpoint.
  */
 import { PUBLIC_API_URL } from '$lib/api';
+import { getAccessToken, getRefreshTokenValue, tabOwnsMirror } from '$lib/auth/tab-session';
 
 export interface DispatchResponse<T = unknown> {
 	success: boolean;
@@ -35,7 +36,7 @@ function url(path: string): string {
 
 function authHeaders(): Record<string, string> {
 	const headers: Record<string, string> = { 'Content-Type': 'application/json', Accept: 'application/json' };
-	const token = typeof localStorage !== 'undefined' ? localStorage.getItem('access_token') : null;
+	const token = getAccessToken();
 	if (token) headers['Authorization'] = `Bearer ${token}`;
 	return headers;
 }
@@ -43,7 +44,7 @@ function authHeaders(): Record<string, string> {
 let refreshing: Promise<boolean> | null = null;
 
 async function refreshAccessToken(): Promise<boolean> {
-	const refresh = typeof localStorage !== 'undefined' ? localStorage.getItem('refresh_token') : null;
+	const refresh = getRefreshTokenValue();
 	if (!refresh) return false;
 	try {
 		const res = await fetch(url('/auth/refresh'), {
@@ -54,8 +55,12 @@ async function refreshAccessToken(): Promise<boolean> {
 		if (!res.ok) return false;
 		const body = (await res.json()) as DispatchResponse<{ access_token: string; refresh_token?: string }>;
 		if (body.success && body.data?.access_token) {
-			localStorage.setItem('access_token', body.data.access_token);
-			if (body.data.refresh_token) localStorage.setItem('refresh_token', body.data.refresh_token);
+			sessionStorage.setItem('access_token', body.data.access_token);
+			if (body.data.refresh_token) sessionStorage.setItem('refresh_token', body.data.refresh_token);
+			if (tabOwnsMirror()) {
+				localStorage.setItem('access_token', body.data.access_token);
+				if (body.data.refresh_token) localStorage.setItem('refresh_token', body.data.refresh_token);
+			}
 			return true;
 		}
 	} catch {

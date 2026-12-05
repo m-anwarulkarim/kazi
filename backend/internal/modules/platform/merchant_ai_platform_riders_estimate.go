@@ -16,13 +16,14 @@ import (
 func (h *Handler) MerchantEstimateRider(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	var req struct {
-		MerchantID string   `json:"merchant_id"` // admins only
-		PickupLat  *float64 `json:"pickup_lat"`
-		PickupLng  *float64 `json:"pickup_lng"`
-		DropoffLat *float64 `json:"dropoff_lat"`
-		DropoffLng *float64 `json:"dropoff_lng"`
-		WeightKg   float64  `json:"weight_kg"`
-		IsFragile  bool     `json:"is_fragile"`
+		MerchantID  string   `json:"merchant_id"` // admins only
+		PickupLat   *float64 `json:"pickup_lat"`
+		PickupLng   *float64 `json:"pickup_lng"`
+		DropoffLat  *float64 `json:"dropoff_lat"`
+		DropoffLng  *float64 `json:"dropoff_lng"`
+		WeightKg    float64  `json:"weight_kg"`
+		IsFragile   bool     `json:"is_fragile"`
+		VehicleType string   `json:"vehicle_type"`
 	}
 	if !dispatchCoreDecode(w, r, &req) {
 		return
@@ -64,7 +65,7 @@ func (h *Handler) MerchantEstimateRider(w http.ResponseWriter, r *http.Request) 
 
 	est, be := h.dispatchBookComputeEstimate(ctx, dispatchBookEstimateInput{
 		Type: "parcel", PickupLat: pickupLat, PickupLng: pickupLng,
-		DropoffLat: *req.DropoffLat, DropoffLng: *req.DropoffLng, WeightKg: req.WeightKg, IsFragile: req.IsFragile,
+		DropoffLat: *req.DropoffLat, DropoffLng: *req.DropoffLng, WeightKg: req.WeightKg, IsFragile: req.IsFragile, VehicleType: req.VehicleType,
 	})
 	if be != nil {
 		writeDispatchBookErr(w, be)
@@ -76,5 +77,6 @@ func (h *Handler) MerchantEstimateRider(w http.ResponseWriter, r *http.Request) 
 		"delivery_fee_bdt": est.FareBDT,
 		"distance_km":      est.DistanceKm,
 		"duration_min":     est.DurationMin,
+		"vehicle_type":     est.VehicleType,
 	})
 }

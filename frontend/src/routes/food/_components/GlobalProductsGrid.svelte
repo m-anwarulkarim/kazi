@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ProductImage from "$lib/components/food/product-image.svelte";
   import { t, i18n } from "$lib/i18n/index.svelte.js";
   import { goto } from "$app/navigation";
   import { Globe, Package, Clock, Star, Snowflake, Wheat, Thermometer, ShieldAlert } from "lucide-svelte";
@@ -130,12 +131,7 @@
       >
         <!-- Product Image -->
         <div class="relative h-44 overflow-hidden bg-gray-100 dark:bg-emerald-950/50">
-          <img
-            src={product.image_urls?.[0] || PLACEHOLDER_IMG}
-            alt={product.name}
-            class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-            loading="lazy"
-          />
+          <ProductImage fill src={product.image_urls?.[0]} alt={product.name} class="group-hover:scale-105 transition-transform duration-500" />
           <!-- Shipping Badge -->
           <div class="absolute top-3 left-3 flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/90 dark:bg-black/70 backdrop-blur-sm text-xs font-medium text-violet-700 dark:text-violet-300 shadow-sm">
             <Globe class="w-3 h-3" />

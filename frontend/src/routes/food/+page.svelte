@@ -20,7 +20,6 @@
   import { toast } from "svelte-sonner";
   import { UtensilsCrossed } from "lucide-svelte";
   import type { RestaurantNearby, TrendingDish, AIRecommendation, AITrendingItem, ApiCuisineTag, ApiCampaign } from "./_lib/types";
-  import { martCategories } from "./_lib/cuisine-data";
   import { PLACEHOLDER_IMG } from "$lib/utils/placeholder";
   import FoodHero from "./_components/FoodHero.svelte";
   import StickyCategoryDock from "./_components/StickyCategoryDock.svelte";
@@ -38,6 +37,7 @@
   import SponsoredFeaturedRow from "$lib/components/ads/sponsored-featured-row.svelte";
   import GlobalDeliveryToggle from "./_components/GlobalDeliveryToggle.svelte";
   import GlobalProductsGrid from "./_components/GlobalProductsGrid.svelte";
+  import CollectionView from "./_components/CollectionView.svelte";
   import type { GlobalProductItem } from "./_lib/types";
 
   // State
@@ -47,6 +47,8 @@
   let restaurants = $state<RestaurantNearby[]>([]);
   let trendingDishes = $state<TrendingDish[]>([]);
   let apiCuisines = $state<ApiCuisineTag[]>([]);
+  /** Turbo Mart categories: real admin-managed tree roots (vertical = grocery_mart) */
+  let martApiCategories = $state<ApiCuisineTag[]>([]);
   let apiCampaigns = $state<ApiCampaign[]>([]);
   let searchQuery = $state("");
   let selectedCuisine = $state("ALL");
@@ -77,7 +79,7 @@
   let aiTrending = $state<AITrendingItem[]>([]);
 
   // Global Delivery Mode
-  let deliveryMode = $state<'local' | 'global'>('local');
+  let deliveryMode = $state<'local' | 'global' | 'collection'>('local');
   let globalProducts = $state<GlobalProductItem[]>([]);
   let loadingGlobal = $state(false);
   let globalShippingCategory = $state('all');
@@ -192,8 +194,18 @@
         imageUrl: c.icon_url,
       })),
   );
+  let martSliderItems = $derived(
+    martApiCategories
+      .filter((c) => c.icon_url)
+      .map((c) => ({
+        id: c.slug,
+        title: i18n.locale === "en" ? c.name || c.name_bn : c.name_bn || c.name,
+        subtitle: c.name_bn || c.name,
+        imageUrl: c.icon_url,
+      })),
+  );
   let activeSliderItems = $derived(
-    isMartMode ? martCategories : apiSliderCuisines,
+    isMartMode ? martSliderItems : apiSliderCuisines,
   );
 
   // Cuisine Auto & Manual Drag Slider State
@@ -267,10 +279,10 @@
       area_name: userLocation.areaName,
     });
     if (isMartMode) {
-      if (cuisineId === "pharmacy") {
+      if (cuisineId === "mart-pharmacy") {
         goto("/pharmacy");
       } else {
-        goto(`/turbo-mart?cat=${cuisineId}`);
+        goto(`/category/${cuisineId}`);
       }
       return;
     }
@@ -427,7 +439,7 @@
       const lng = userLocation.lng;
       const martParam = isMartMode ? "&business_type=GROCERY_MART" : "&business_type=food";
 
-      const [restRes, cuisineRes, campaignRes, sponsoredRes] = await Promise.all([
+      const [restRes, cuisineRes, campaignRes, sponsoredRes, martCatRes] = await Promise.all([
         api
           .get<
             RestaurantNearby[]
@@ -439,7 +451,13 @@
         api.get<ApiCuisineTag[]>("/restaurants/cuisines").catch(() => null),
         api.get<ApiCampaign[]>("/orders/campaigns").catch(() => null),
         api.get<SponsoredAd[]>(`/restaurants/ads/active?limit=15&country=${country.code || 'BD'}&lat=${lat}&lng=${lng}`).catch(() => null),
+        isMartMode
+          ? api.get<ApiCuisineTag[]>("/restaurants/cuisines?vertical=grocery_mart").catch(() => null)
+          : Promise.resolve(null),
       ]);
+      if (martCatRes?.success && Array.isArray(martCatRes.data)) {
+        martApiCategories = martCatRes.data;
+      }
 
       if (
         cuisineRes?.success &&
@@ -545,7 +563,7 @@
     }
   }
 
-  function handleDeliveryModeToggle(mode: 'local' | 'global') {
+  function handleDeliveryModeToggle(mode: 'local' | 'global' | 'collection') {
     deliveryMode = mode;
     if (mode === 'global') {
       loadGlobalProducts();
@@ -856,6 +874,8 @@
     if (initialMode === 'global') {
       deliveryMode = 'global';
       loadGlobalProducts();
+    } else if (initialMode === 'collection') {
+      deliveryMode = 'collection';
     }
 
     loadPlatformData();
@@ -940,6 +960,13 @@
         {searchQuery}
         selectedCategory={globalShippingCategory}
         onCategoryChange={handleGlobalCategoryChange}
+      />
+    {:else if !isMartMode && deliveryMode === 'collection'}
+      <CollectionView
+        lat={userLocation.lat}
+        lng={userLocation.lng}
+        {searchQuery}
+        areaName={userLocation.areaName || currentLocationName}
       />
     {:else}
 

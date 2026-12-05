@@ -174,6 +174,7 @@ func (w *DispatchWatcher) rules() []watchRule {
 			after: w.ParcelAfter,
 			query: `SELECT id, tracking_code AS label, COALESCE(pickup_address, '') AS detail, EXTRACT(EPOCH FROM (now() - created_at))::bigint AS age_secs FROM parcel_orders
 				WHERE driver_id IS NULL AND status = 'placed'
+				  AND (scheduled_at IS NULL OR dispatch_released_at IS NOT NULL)
 				  AND created_at < now() - make_interval(secs => ?) AND created_at > now() - interval '6 hours'
 				ORDER BY created_at LIMIT 50`,
 		},

@@ -170,7 +170,18 @@ func (h *Handler) dispatchBookComputeEstimate(ctx context.Context, in dispatchBo
 		if in.IsFragile {
 			bd.FragilePaisa = 3000
 		}
-		est.FarePaisa, est.Breakdown = core+bd.FragilePaisa, bd
+		fare := core + bd.FragilePaisa
+		vehicle, mult, okV := h.deliveryVehicleFor(ctx, in.VehicleType)
+		if !okV {
+			return nil, dispatchBookErr(http.StatusBadRequest, "invalid_vehicle_type",
+				"This vehicle type is not available for deliveries")
+		}
+		if mult != 1 {
+			// Whole-taka rounding, same as the base fare.
+			fare = int64(math.Round(float64(fare)*mult/100.0)) * 100
+		}
+		est.VehicleType = vehicle
+		est.FarePaisa, est.Breakdown = fare, bd
 
 	default:
 		return nil, dispatchBookErr(http.StatusBadRequest, "invalid_type",

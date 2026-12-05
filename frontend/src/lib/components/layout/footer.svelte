@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { Flame, Bike, Store, Phone, Download, Smartphone } from 'lucide-svelte';
 	import { t, i18n } from '$lib/i18n/index.svelte.js';
+	import { hardRefresh } from '$lib/utils/session-cleanup';
 </script>
 
 <footer class="w-full py-12 pb-28 lg:pb-12 mt-auto border-t border-slate-200 dark:border-white/10 bg-white dark:bg-[#04110D] text-slate-900 dark:text-white transition-colors print:hidden">
@@ -111,6 +112,9 @@
 
 		<div class="pt-6 border-t border-slate-100 dark:border-white/10 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-400 dark:text-white/45">
 			<p>{t('copyright')}</p>
+			<button type="button" onclick={() => void hardRefresh()} class="underline-offset-2 hover:underline cursor-pointer" title="Fixes outdated pages and data">
+				{i18n.isBangla ? 'ক্যাশ পরিষ্কার করে রিফ্রেশ' : 'Clear cache & refresh'}
+			</button>
 			<div class="flex items-center gap-4">
 				<span>{t('halal_highlight')}</span>
 				<span>•</span>

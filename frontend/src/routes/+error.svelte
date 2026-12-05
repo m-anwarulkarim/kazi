@@ -4,6 +4,7 @@
   import { page } from "$app/state";
   import { i18n } from "$lib/i18n/index.svelte.js";
   import { AlertCircle, RotateCcw, Home } from "lucide-svelte";
+  import { hardRefresh } from "$lib/utils/session-cleanup";
 
   let isBn = $derived(i18n.isBangla);
 
@@ -93,6 +94,14 @@
       >
         <RotateCcw class="w-3.5 h-3.5" />
         <span>{t('reload_page')}</span>
+      </button>
+
+      <button
+        type="button"
+        onclick={() => void hardRefresh()}
+        class="w-full sm:w-auto px-5 py-2.5 rounded-xl border border-slate-200/80 dark:border-white/15 bg-white dark:bg-white/5 hover:bg-slate-50 dark:hover:bg-white/10 text-xs font-bold text-slate-700 dark:text-slate-200 transition-all flex items-center justify-center gap-2 cursor-pointer"
+      >
+        <span>{i18n.isBangla ? "ক্যাশ পরিষ্কার করে রিফ্রেশ" : "Clear cache & refresh"}</span>
       </button>
 
       <a

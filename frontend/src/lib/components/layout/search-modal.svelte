@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { t } from '$lib/i18n/index.svelte.js';
 	import { onMount, onDestroy } from "svelte";
-	import { Search } from "lucide-svelte";
+	import { Search, Sparkles } from "lucide-svelte";
 	import { goto } from "$app/navigation";
 	import { cart } from "$lib/stores/cart.svelte";
 	import { toast } from "svelte-sonner";
@@ -60,6 +60,9 @@
 	let isImageSearching = $state(false);
 	let detectedFoods = $state<string[]>([]);
 	let imageSearchError = $state('');
+	let imagePreviewUrl = $state<string | null>(null);
+	let isDraggingImage = $state(false);
+	let dragDepth = 0;
 
 	// API search state (debounced backend search)
 	let apiProducts = $state<ApiProductHit[]>([]);
@@ -352,20 +355,31 @@
 		recognition?.stop(false);
 	}
 
-	// ── Image Search ──────────────────────────────────────────────────────────
+	// ── Image Search (Upload, Copy-Paste Ctrl+V, Drag & Drop) ────────────────
 	function triggerImageUpload() {
 		imageFileInput?.click();
 	}
 
-	async function handleImageUpload(e: Event) {
-		const file = (e.target as HTMLInputElement).files?.[0];
-		if (!file) return;
+	function clearImagePreview() {
+		if (imagePreviewUrl) {
+			URL.revokeObjectURL(imagePreviewUrl);
+			imagePreviewUrl = null;
+		}
+		detectedFoods = [];
+		imageSearchError = '';
+	}
 
+	async function processImageFile(file: File) {
 		if (!file.type.startsWith('image/')) {
 			toast.error(t('please_upload_an_image_file_jpg_png_webp'));
 			return;
 		}
+		if (isImageSearching) return;
 
+		if (imagePreviewUrl) {
+			URL.revokeObjectURL(imagePreviewUrl);
+		}
+		imagePreviewUrl = URL.createObjectURL(file);
 		isImageSearching = true;
 		detectedFoods = [];
 		imageSearchError = '';
@@ -438,6 +452,71 @@
 		} finally {
 			isImageSearching = false;
 			if (imageFileInput) imageFileInput.value = '';
+		}
+	}
+
+	async function handleImageUpload(e: Event) {
+		const file = (e.target as HTMLInputElement).files?.[0];
+		if (!file) return;
+		await processImageFile(file);
+	}
+
+	function extractImageFromClipboard(e: ClipboardEvent): File | null {
+		const dt = e.clipboardData;
+		if (!dt) return null;
+		if (dt.items && dt.items.length > 0) {
+			for (const item of Array.from(dt.items)) {
+				if (item.kind === 'file' && item.type.startsWith('image/')) {
+					const f = item.getAsFile();
+					if (f) return f;
+				}
+			}
+		}
+		if (dt.files && dt.files.length > 0) {
+			for (const f of Array.from(dt.files)) {
+				if (f.type.startsWith('image/')) return f;
+			}
+		}
+		return null;
+	}
+
+	function handlePaste(e: ClipboardEvent) {
+		if (!isOpen) return;
+		const imgFile = extractImageFromClipboard(e);
+		if (!imgFile) return;
+		e.preventDefault();
+		void processImageFile(imgFile);
+	}
+
+	function handleDragEnter(e: DragEvent) {
+		if (!e.dataTransfer?.types?.includes('Files')) return;
+		e.preventDefault();
+		dragDepth += 1;
+		isDraggingImage = true;
+	}
+
+	function handleDragOver(e: DragEvent) {
+		if (!e.dataTransfer?.types?.includes('Files')) return;
+		e.preventDefault();
+		isDraggingImage = true;
+	}
+
+	function handleDragLeave(e: DragEvent) {
+		if (!e.dataTransfer?.types?.includes('Files')) return;
+		e.preventDefault();
+		dragDepth = Math.max(0, dragDepth - 1);
+		if (dragDepth === 0) isDraggingImage = false;
+	}
+
+	function handleDrop(e: DragEvent) {
+		e.preventDefault();
+		dragDepth = 0;
+		isDraggingImage = false;
+		const file = e.dataTransfer?.files?.[0];
+		if (file && file.type.startsWith('image/')) {
+			void processImageFile(file);
+		} else if (file) {
+			toast.error(t('please_upload_an_image_file_jpg_png_webp'));
 		}
 	}
 
@@ -586,7 +665,7 @@
 	});
 </script>
 
-<svelte:window onkeydown={handleKeyDown} />
+<svelte:window onkeydown={handleKeyDown} onpaste={handlePaste} />
 
 <!-- Hidden file input for image search -->
 <input
@@ -609,9 +688,46 @@
 
 	<!-- Modal -->
 	<div
-		class="public-main fixed inset-x-3 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 top-16 sm:top-20 w-auto sm:w-[600px] max-h-[80vh] bg-white dark:bg-[#081C15] rounded-3xl shadow-2xl z-50 flex flex-col overflow-hidden animate-in zoom-in-95 fade-in duration-200 border border-slate-200/90 dark:border-white/15 ring-1 ring-slate-900/10 dark:ring-[#00EB79]/10"
+		role="dialog"
+		aria-modal="true"
+		aria-label="Search"
+		ondragenter={handleDragEnter}
+		ondragover={handleDragOver}
+		ondragleave={handleDragLeave}
+		ondrop={handleDrop}
+		class="public-main fixed inset-x-3 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 top-14 sm:top-16 w-auto sm:w-[660px] max-h-[82vh] bg-white dark:bg-[#071913] rounded-3xl shadow-2xl shadow-black/25 z-50 flex flex-col overflow-hidden animate-in zoom-in-95 fade-in duration-200 border border-slate-200/90 dark:border-white/15 ring-1 ring-slate-900/10 dark:ring-[#00EB79]/15"
 	>
-		<SearchHeader bind:detectedFoods {handleClose} {handleSearchSubmit} bind:inputEl {isApiSearching} {isImageSearching} {isListening} {restaurants} bind:searchQuery {startVoice} {stopVoice} {triggerImageUpload} {voiceSupported} />
+		{#if isDraggingImage}
+			<div class="absolute inset-0 z-40 bg-[#071913]/90 backdrop-blur-sm flex flex-col items-center justify-center gap-3 p-6 border-2 border-dashed border-[#00EB79] rounded-3xl pointer-events-none animate-in fade-in duration-150">
+				<div class="w-14 h-14 rounded-2xl bg-[#00EB79]/15 border border-[#00EB79]/40 flex items-center justify-center text-[#00EB79]">
+					<Sparkles class="w-7 h-7 animate-pulse" />
+				</div>
+				<p class="text-base font-black text-white">
+					{i18n.isBangla ? 'AI দিয়ে খুঁজতে ছবিটি এখানে ছাড়ুন' : 'Drop image here for AI Visual Search'}
+				</p>
+				<p class="text-xs text-slate-300">
+					{i18n.isBangla ? 'যেকোনো খাবারের ছবি, স্ক্রিনশট বা ফটো' : 'Supports food photos, screenshots, JPG, PNG, WebP'}
+				</p>
+			</div>
+		{/if}
+
+		<SearchHeader
+			bind:detectedFoods
+			{handleClose}
+			{handleSearchSubmit}
+			bind:inputEl
+			{isApiSearching}
+			{isImageSearching}
+			{isListening}
+			{restaurants}
+			bind:searchQuery
+			{startVoice}
+			{stopVoice}
+			{triggerImageUpload}
+			{voiceSupported}
+			{imagePreviewUrl}
+			onClearImage={clearImagePreview}
+		/>
 		<SearchStatusBanners
 			{detectedFoods}
 			{dishes}
@@ -625,6 +741,8 @@
 			{startVoice}
 			{stopVoice}
 			{toggleVoiceLang}
+			{imagePreviewUrl}
+			onClearImage={clearImagePreview}
 			onSelectDetectedFood={(food) => {
 				searchQuery = food;
 				searchModal.searchQuery = food;

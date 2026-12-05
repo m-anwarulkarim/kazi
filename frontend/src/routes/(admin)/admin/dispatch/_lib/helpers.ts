@@ -3,7 +3,8 @@ import { DispatchHttpError } from './http';
 import { i18n, t} from '$lib/i18n/index.svelte.js';
 import { localizeToastMessage } from '$lib/utils/toast-i18n';
 import type { DhakaPreset, DispatchDriver } from './types';
-import { DHAKA_PRESETS } from './types';
+import { dhakaPresetsFromAreas } from './types';
+import { AREA_PRESETS } from '$lib/data/service-areas.svelte';
 import { clock } from './clock.svelte';
 
 // Entity lifecycle helpers live in entity.ts; re-exported so existing imports keep working.
@@ -129,7 +130,7 @@ export function matchDhakaPreset(input: string): DhakaPreset | null {
 	const normalized = input.trim().toLowerCase();
 	if (!normalized) return null;
 	// Check specific aliases first (e.g., গুলশান ২ before গুলশান ১)
-	for (const p of DHAKA_PRESETS) {
+	for (const p of dhakaPresetsFromAreas(AREA_PRESETS)) {
 		if (normalized.includes(p.nameBn.toLowerCase()) || normalized.includes(p.nameEn.toLowerCase())) return p;
 		for (const alias of p.aliases) {
 			if (normalized.includes(alias.toLowerCase())) return p;

@@ -8,6 +8,12 @@
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
+	import { Label } from '$lib/components/ui/label/index.js';
+	import LocationPickerDialog, { type LocationValue } from '$lib/components/admin/LocationPickerDialog.svelte';
+	import { Textarea } from '$lib/components/ui/textarea/index.js';
+	import * as Select from '$lib/components/ui/select/index.js';
+	import { getAllBusinessTypes } from '$lib/config/business-types';
+	import { businessTypeRegistry } from '$lib/config/business-types-registry.svelte';
 	import * as Table from '$lib/components/ui/table/index.js';
 	import { toast } from 'svelte-sonner';
 	import ImageLightbox from '$lib/components/onboarding/ImageLightbox.svelte';
@@ -48,6 +54,11 @@
 		business_type: string;
 		store_phone?: string;
 		full_address?: string;
+		country_code?: string;
+		postal_code?: string;
+		state_code?: string;
+		logo_url?: string;
+		store_photo_url?: string;
 		latitude?: number;
 		longitude?: number;
 		country?: string;
@@ -93,11 +104,18 @@
 	let editingApp = $state(false);
 	let savingEdit = $state(false);
 	let editReason = $state('');
-	let editForm = $state({
+	const emptyEditForm = () => ({
 		business_name: '',
 		business_type: 'restaurant',
+		country_code: 'BD',
 		store_phone: '',
 		full_address: '',
+		postal_code: '',
+		state_code: '',
+		latitude: '',
+		longitude: '',
+		logo_url: '',
+		store_photo_url: '',
 		trade_license: '',
 		tin_number: '',
 		nid_number: '',
@@ -105,17 +123,45 @@
 		bank_account: '',
 		bank_routing: '',
 		mfs_provider: '',
-		mfs_number: ''
+		mfs_number: '',
+		correction_note: ''
+	});
+	let editForm = $state(emptyEditForm());
+	const COUNTRY_OPTIONS = [
+		{ value: 'BD', label: 'Bangladesh (BD)' },
+		{ value: 'GB', label: 'United Kingdom (GB)' },
+		{ value: 'US', label: 'United States (US)' }
+	];
+	const MFS_OPTIONS = [
+		{ value: '', label: '—' },
+		{ value: 'bkash', label: 'bKash' },
+		{ value: 'nagad', label: 'Nagad' },
+		{ value: 'rocket', label: 'Rocket' }
+	];
+	// Admin-managed types; keep the application's current type selectable even if deactivated.
+	const typeOptions = $derived.by(() => {
+		const list = getAllBusinessTypes().map((c) => ({ value: c.id, label: c.labelEn }));
+		const cur = editForm.business_type;
+		if (cur && !list.some((o) => o.value === cur)) list.push({ value: cur, label: cur });
+		return list;
 	});
 	let auditLogs = $state<AuditLogItem[]>([]);
 	let loadingHistory = $state(false);
 
 	function startAdminEdit(app: MerchantApp) {
+		void businessTypeRegistry.load();
 		editForm = {
 			business_name: app.business_name || '',
 			business_type: app.business_type || 'restaurant',
+			country_code: app.country_code || 'BD',
 			store_phone: app.store_phone || '',
 			full_address: app.full_address || '',
+			postal_code: app.postal_code || '',
+			state_code: app.state_code || '',
+			latitude: app.latitude != null ? String(app.latitude) : '',
+			longitude: app.longitude != null ? String(app.longitude) : '',
+			logo_url: app.logo_url || '',
+			store_photo_url: app.store_photo_url || '',
 			trade_license: app.trade_license || '',
 			tin_number: app.tin_number || '',
 			nid_number: app.nid_number || '',
@@ -123,7 +169,8 @@
 			bank_account: app.bank_account || '',
 			bank_routing: app.bank_routing || '',
 			mfs_provider: app.mfs_provider || '',
-			mfs_number: app.mfs_number || ''
+			mfs_number: app.mfs_number || '',
+			correction_note: app.correction_note || ''
 		};
 		editReason = '';
 		editingApp = true;
@@ -134,8 +181,18 @@
 		if (savingEdit) return;
 		savingEdit = true;
 		try {
+			const { latitude, longitude, ...rest } = editForm;
+			const lat = latitude.trim() === '' ? null : Number(latitude);
+			const lng = longitude.trim() === '' ? null : Number(longitude);
+			if ((lat !== null && Number.isNaN(lat)) || (lng !== null && Number.isNaN(lng))) {
+				toast.error(i18n.isBangla ? 'অক্ষাংশ/দ্রাঘিমাংশ সংখ্যা হতে হবে' : 'Latitude/longitude must be numbers');
+				savingEdit = false;
+				return;
+			}
 			const res = await api.patch<MerchantApp>(`/admin/merchant-applications/${app.id}`, {
-				...editForm,
+				...rest,
+				// coordinates are applied together only when both are present
+				...(lat !== null && lng !== null ? { latitude: lat, longitude: lng } : {}),
 				edit_reason: editReason.trim()
 			});
 			if (res.success && res.data) {
@@ -238,104 +295,27 @@
 		}
 	}
 
-	// ── Set Store Location Modal ──
-	const LOCATION_PRESETS = [
-		{
-			key: 'london',
-			labelEn: 'London, UK',
-			labelBn: 'লন্ডন, যুক্তরাজ্য',
-			lat: 51.5074,
-			lng: -0.1278,
-			country: 'GB',
-			address: 'London, United Kingdom'
-		},
-		{
-			key: 'dhaka',
-			labelEn: 'Dhaka, BD',
-			labelBn: 'ঢাকা, বাংলাদেশ',
-			lat: 23.8103,
-			lng: 90.4125,
-			country: 'BD',
-			address: 'Dhaka, Bangladesh'
-		},
-		{
-			key: 'domar',
-			labelEn: 'Domar, BD',
-			labelBn: 'ডোমার, বাংলাদেশ',
-			lat: 26.1227,
-			lng: 88.7575,
-			country: 'BD',
-			address: 'Domar, Nilphamari, Bangladesh'
-		},
-		{
-			key: 'newyork',
-			labelEn: 'New York, US',
-			labelBn: 'নিউ ইয়র্ক, যুক্তরাষ্ট্র',
-			lat: 40.7128,
-			lng: -74.006,
-			country: 'US',
-			address: 'New York, NY, USA'
-		}
-	] as const;
-
-	let locationModal = $state<{
-		open: boolean;
-		app: MerchantApp | null;
-		latitude: string;
-		longitude: string;
-		country: string;
-		address: string;
-		submitting: boolean;
-	}>({
-		open: false,
-		app: null,
-		latitude: '',
-		longitude: '',
-		country: 'BD',
-		address: '',
-		submitting: false
-	});
+	// ── Set Store Location (search + map pin dialog) ──
+	let locationOpen = $state(false);
+	let locationApp = $state<MerchantApp | null>(null);
+	let locationSaving = $state(false);
 
 	function openLocationModal(app: MerchantApp) {
-		locationModal = {
-			open: true,
-			app,
-			latitude: app.latitude !== undefined ? String(app.latitude) : '23.8103',
-			longitude: app.longitude !== undefined ? String(app.longitude) : '90.4125',
-			country: app.country || 'BD',
-			address: app.full_address || '',
-			submitting: false
-		};
+		locationApp = app;
+		locationOpen = true;
 	}
 
-	function applyLocationPreset(preset: (typeof LOCATION_PRESETS)[number]) {
-		locationModal.latitude = String(preset.lat);
-		locationModal.longitude = String(preset.lng);
-		locationModal.country = preset.country;
-		locationModal.address = preset.address;
-	}
-
-	async function submitLocationUpdate() {
-		const app = locationModal.app;
-		if (!app || locationModal.submitting) return;
-		const lat = Number(locationModal.latitude);
-		const lng = Number(locationModal.longitude);
-		if (!Number.isFinite(lat) || lat < -90 || lat > 90 || !Number.isFinite(lng) || lng < -180 || lng > 180) {
-			toast.error(
-				i18n.isBangla
-					? 'সঠিক অক্ষাংশ (Latitude) ও দ্রাঘিমাংশ (Longitude) দিন'
-					: 'Please enter valid latitude (-90 to 90) and longitude (-180 to 180)'
-			);
-			return;
-		}
-		locationModal.submitting = true;
+	async function saveLocation(v: LocationValue) {
+		const app = locationApp;
+		if (!app || locationSaving) return;
+		locationSaving = true;
 		try {
 			const merchantId = app.merchant_id || app.id;
 			const res = await api.put(`/admin/merchants/${merchantId}/location`, {
-				latitude: lat,
-				longitude: lng,
-				country: locationModal.country,
-				address: locationModal.address.trim()
+				latitude: v.latitude,
+				longitude: v.longitude,
+				country: v.country,
+				address: v.address
 			});
 			if (res.success) {
 				toast.success(
@@ -343,7 +323,7 @@
 						? `"${app.business_name}"-এর লোকেশন আপডেট হয়েছে`
 						: `Store location updated for "${app.business_name}"`
 				);
-				locationModal.open = false;
+				locationOpen = false;
 				await loadApps();
 			} else {
 				toast.error(
@@ -355,7 +335,7 @@
 		} catch (err: unknown) {
 			toast.error(err instanceof ApiError ? err.message : t('could_not_connect_to_server'));
 		} finally {
-			locationModal.submitting = false;
+			locationSaving = false;
 		}
 	}
 
@@ -909,69 +889,119 @@
 
 				{#if activeTab === 'info'}
 					{#if editingApp}
-						<!-- ── Admin Edit Form ── -->
+						<!-- ── Admin Edit Form (every application field is editable; blank clears optional fields) ── -->
 						<div class="p-4 rounded-2xl border border-teal-200 bg-teal-50/30 space-y-4">
 							<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
-								<div>
-									<label class="block text-[11px] font-bold text-slate-600 mb-1">{i18n.isBangla ? 'ব্যবসার নাম' : 'Business Name'}</label>
-									<Input bind:value={editForm.business_name} class="h-8.5 text-xs bg-white" />
+								<div class="space-y-1.5 ">
+									<Label for="ae-business_name" class="text-[11px] font-bold text-muted-foreground">{i18n.isBangla ? 'ব্যবসার নাম' : 'Business Name'}</Label>
+									<Input id="ae-business_name" bind:value={editForm.business_name} class="h-9 text-xs " />
 								</div>
-								<div>
-									<label class="block text-[11px] font-bold text-slate-600 mb-1">{t('admin_col_type')}</label>
-									<select bind:value={editForm.business_type} class="w-full h-8.5 px-2.5 rounded-md border border-slate-200 bg-white text-xs">
-										<option value="restaurant">Restaurant</option>
-										<option value="grocery">Grocery</option>
-										<option value="grocery_mart">Grocery / Turbo Mart</option>
-										<option value="pharmacy">Pharmacy</option>
-										<option value="fashion">Fashion</option>
-										<option value="electronics">Electronics</option>
-										<option value="retail">Retail</option>
-										<option value="cloud_kitchen">Cloud Kitchen</option>
-									</select>
+								<div class="space-y-1.5">
+									<Label for="ae-business_type" class="text-[11px] font-bold text-muted-foreground">{i18n.isBangla ? 'ব্যবসার ধরন' : 'Business Type'}</Label>
+									<Select.Root type="single" bind:value={editForm.business_type}>
+										<Select.Trigger id="ae-business_type" class="h-9 w-full text-xs">
+											{typeOptions.find((o) => o.value === editForm.business_type)?.label ?? editForm.business_type}
+										</Select.Trigger>
+										<Select.Content>
+											{#each typeOptions as o (o.value)}
+												<Select.Item value={o.value} label={o.label}>{o.label}</Select.Item>
+											{/each}
+										</Select.Content>
+									</Select.Root>
 								</div>
-								<div>
-									<label class="block text-[11px] font-bold text-slate-600 mb-1">{i18n.isBangla ? 'স্টোর ফোন' : 'Store Phone'}</label>
-									<Input bind:value={editForm.store_phone} class="h-8.5 text-xs bg-white font-mono" />
+								<div class="space-y-1.5">
+									<Label for="ae-country_code" class="text-[11px] font-bold text-muted-foreground">{i18n.isBangla ? 'দেশ' : 'Country'}</Label>
+									<Select.Root type="single" bind:value={editForm.country_code}>
+										<Select.Trigger id="ae-country_code" class="h-9 w-full text-xs">
+											{COUNTRY_OPTIONS.find((o) => o.value === editForm.country_code)?.label ?? editForm.country_code}
+										</Select.Trigger>
+										<Select.Content>
+											{#each COUNTRY_OPTIONS as o (o.value)}
+												<Select.Item value={o.value} label={o.label}>{o.label}</Select.Item>
+											{/each}
+										</Select.Content>
+									</Select.Root>
 								</div>
-								<div class="sm:col-span-2 lg:col-span-3">
-									<label class="block text-[11px] font-bold text-slate-600 mb-1">{i18n.isBangla ? 'ঠিকানা' : 'Full Address'}</label>
-									<Input bind:value={editForm.full_address} class="h-8.5 text-xs bg-white" />
+								<div class="space-y-1.5 ">
+									<Label for="ae-store_phone" class="text-[11px] font-bold text-muted-foreground">{i18n.isBangla ? 'স্টোর ফোন' : 'Store Phone'}</Label>
+									<Input id="ae-store_phone" bind:value={editForm.store_phone} class="h-9 text-xs font-mono" />
 								</div>
-								<div>
-									<label class="block text-[11px] font-bold text-slate-600 mb-1">{t('trade_license')}</label>
-									<Input bind:value={editForm.trade_license} class="h-8.5 text-xs bg-white font-mono" />
+								<div class="space-y-1.5 sm:col-span-2">
+									<Label for="ae-full_address" class="text-[11px] font-bold text-muted-foreground">{i18n.isBangla ? 'ঠিকানা' : 'Full Address'}</Label>
+									<Input id="ae-full_address" bind:value={editForm.full_address} class="h-9 text-xs " />
 								</div>
-								<div>
-									<label class="block text-[11px] font-bold text-slate-600 mb-1">TIN</label>
-									<Input bind:value={editForm.tin_number} class="h-8.5 text-xs bg-white font-mono" />
+								<div class="space-y-1.5 ">
+									<Label for="ae-postal_code" class="text-[11px] font-bold text-muted-foreground">{i18n.isBangla ? 'পোস্টাল কোড' : 'Postal / ZIP'}</Label>
+									<Input id="ae-postal_code" bind:value={editForm.postal_code} class="h-9 text-xs font-mono" />
 								</div>
-								<div>
-									<label class="block text-[11px] font-bold text-slate-600 mb-1">NID</label>
-									<Input bind:value={editForm.nid_number} class="h-8.5 text-xs bg-white font-mono" />
+								<div class="space-y-1.5 ">
+									<Label for="ae-state_code" class="text-[11px] font-bold text-muted-foreground">{i18n.isBangla ? 'স্টেট' : 'State'}</Label>
+									<Input id="ae-state_code" bind:value={editForm.state_code} class="h-9 text-xs " />
 								</div>
-								<div>
-									<label class="block text-[11px] font-bold text-slate-600 mb-1">{t('bank')}</label>
-									<Input bind:value={editForm.bank_name} class="h-8.5 text-xs bg-white" />
+								<div class="space-y-1.5 ">
+									<Label for="ae-latitude" class="text-[11px] font-bold text-muted-foreground">{i18n.isBangla ? 'অক্ষাংশ' : 'Latitude'}</Label>
+									<Input id="ae-latitude" bind:value={editForm.latitude} class="h-9 text-xs font-mono" />
 								</div>
-								<div>
-									<label class="block text-[11px] font-bold text-slate-600 mb-1">{t('account')}</label>
-									<Input bind:value={editForm.bank_account} class="h-8.5 text-xs bg-white font-mono" />
+								<div class="space-y-1.5 ">
+									<Label for="ae-longitude" class="text-[11px] font-bold text-muted-foreground">{i18n.isBangla ? 'দ্রাঘিমাংশ' : 'Longitude'}</Label>
+									<Input id="ae-longitude" bind:value={editForm.longitude} class="h-9 text-xs font-mono" />
 								</div>
-								<div>
-									<label class="block text-[11px] font-bold text-slate-600 mb-1">{t('routing')}</label>
-									<Input bind:value={editForm.bank_routing} class="h-8.5 text-xs bg-white font-mono" />
+								<div class="space-y-1.5 sm:col-span-2">
+									<Label for="ae-logo_url" class="text-[11px] font-bold text-muted-foreground">{i18n.isBangla ? 'লোগো URL' : 'Logo URL'}</Label>
+									<Input id="ae-logo_url" bind:value={editForm.logo_url} class="h-9 text-xs font-mono" />
 								</div>
-								<div>
-									<label class="block text-[11px] font-bold text-slate-600 mb-1">MFS Provider</label>
-									<Input bind:value={editForm.mfs_provider} class="h-8.5 text-xs bg-white" />
+								<div class="space-y-1.5 sm:col-span-2 lg:col-span-3">
+									<Label for="ae-store_photo_url" class="text-[11px] font-bold text-muted-foreground">{i18n.isBangla ? 'স্টোর ফটো URL' : 'Store Photo URL'}</Label>
+									<Input id="ae-store_photo_url" bind:value={editForm.store_photo_url} class="h-9 text-xs font-mono" />
 								</div>
-								<div>
-									<label class="block text-[11px] font-bold text-slate-600 mb-1">MFS Number</label>
-									<Input bind:value={editForm.mfs_number} class="h-8.5 text-xs bg-white font-mono" />
+								<div class="space-y-1.5 ">
+									<Label for="ae-trade_license" class="text-[11px] font-bold text-muted-foreground">{i18n.isBangla ? 'ট্রেড লাইসেন্স' : 'Trade License'}</Label>
+									<Input id="ae-trade_license" bind:value={editForm.trade_license} class="h-9 text-xs font-mono" />
 								</div>
-								<div>
-									<label class="block text-[11px] font-bold text-slate-600 mb-1">{i18n.isBangla ? 'এডিটের কারণ (ঐচ্ছিক)' : 'Edit Reason (optional)'}</label>
-									<Input bind:value={editReason} placeholder={i18n.isBangla ? 'কেন পরিবর্তন করা হলো...' : 'Why was this edited...'} class="h-8.5 text-xs bg-white" />
+								<div class="space-y-1.5 ">
+									<Label for="ae-tin_number" class="text-[11px] font-bold text-muted-foreground">{i18n.isBangla ? 'TIN' : 'TIN'}</Label>
+									<Input id="ae-tin_number" bind:value={editForm.tin_number} class="h-9 text-xs font-mono" />
+								</div>
+								<div class="space-y-1.5 ">
+									<Label for="ae-nid_number" class="text-[11px] font-bold text-muted-foreground">{i18n.isBangla ? 'NID' : 'NID'}</Label>
+									<Input id="ae-nid_number" bind:value={editForm.nid_number} class="h-9 text-xs font-mono" />
+								</div>
+								<div class="space-y-1.5 ">
+									<Label for="ae-bank_name" class="text-[11px] font-bold text-muted-foreground">{i18n.isBangla ? 'ব্যাংক' : 'Bank'}</Label>
+									<Input id="ae-bank_name" bind:value={editForm.bank_name} class="h-9 text-xs " />
+								</div>
+								<div class="space-y-1.5 ">
+									<Label for="ae-bank_account" class="text-[11px] font-bold text-muted-foreground">{i18n.isBangla ? 'অ্যাকাউন্ট' : 'Account'}</Label>
+									<Input id="ae-bank_account" bind:value={editForm.bank_account} class="h-9 text-xs font-mono" />
+								</div>
+								<div class="space-y-1.5 ">
+									<Label for="ae-bank_routing" class="text-[11px] font-bold text-muted-foreground">{i18n.isBangla ? 'রাউটিং' : 'Routing'}</Label>
+									<Input id="ae-bank_routing" bind:value={editForm.bank_routing} class="h-9 text-xs font-mono" />
+								</div>
+								<div class="space-y-1.5">
+									<Label for="ae-mfs_provider" class="text-[11px] font-bold text-muted-foreground">{i18n.isBangla ? 'MFS প্রোভাইডার' : 'MFS Provider'}</Label>
+									<Select.Root type="single" bind:value={editForm.mfs_provider}>
+										<Select.Trigger id="ae-mfs_provider" class="h-9 w-full text-xs">
+											{MFS_OPTIONS.find((o) => o.value === editForm.mfs_provider)?.label ?? editForm.mfs_provider}
+										</Select.Trigger>
+										<Select.Content>
+											{#each MFS_OPTIONS as o (o.value)}
+												<Select.Item value={o.value} label={o.label}>{o.label}</Select.Item>
+											{/each}
+										</Select.Content>
+									</Select.Root>
+								</div>
+								<div class="space-y-1.5 ">
+									<Label for="ae-mfs_number" class="text-[11px] font-bold text-muted-foreground">{i18n.isBangla ? 'MFS নম্বর' : 'MFS Number'}</Label>
+									<Input id="ae-mfs_number" bind:value={editForm.mfs_number} class="h-9 text-xs font-mono" />
+								</div>
+								<div class="space-y-1.5 sm:col-span-2 lg:col-span-3">
+									<Label for="ae-correction_note" class="text-[11px] font-bold text-muted-foreground">{i18n.isBangla ? 'মার্চেন্টকে নোট (সংশোধন)' : 'Note shown to merchant (correction)'}</Label>
+									<Textarea id="ae-correction_note" bind:value={editForm.correction_note} rows={2} class="text-xs" />
+								</div>
+								<div class="space-y-1.5 sm:col-span-2 lg:col-span-3">
+									<Label for="ae-reason" class="text-[11px] font-bold text-muted-foreground">{i18n.isBangla ? 'এডিটের কারণ (ঐচ্ছিক)' : 'Edit Reason (optional)'}</Label>
+									<Input id="ae-reason" bind:value={editReason} placeholder={i18n.isBangla ? 'কেন পরিবর্তন করা হলো...' : 'Why was this edited...'} class="h-9 text-xs" />
 								</div>
 							</div>
 							<div class="flex items-center justify-end gap-2 pt-2 border-t border-teal-200/70">
@@ -1539,165 +1569,24 @@
 	</div>
 {/if}
 
-<!-- ══════════════════════════════════════════
-     SET STORE LOCATION MODAL
-══════════════════════════════════════════ -->
-{#if locationModal.open && locationModal.app}
-	{@const lApp = locationModal.app}
-	<div
-		class="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4"
-		role="dialog"
-		aria-modal="true"
-		aria-label={i18n.isBangla ? 'স্টোর লোকেশন সেট করুন' : 'Set Store Location'}
-	>
-		<div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 space-y-4">
-			<div class="flex items-start justify-between gap-3">
-				<div class="flex items-start gap-3">
-					<div class="w-10 h-10 rounded-xl bg-sky-100 text-sky-700 flex items-center justify-center shrink-0">
-						<MapPin class="w-5 h-5" />
-					</div>
-					<div>
-						<h3 class="text-sm font-bold text-slate-900">
-							{i18n.isBangla ? 'স্টোর লোকেশন আপডেট করুন' : 'Set Store Location'}
-						</h3>
-						<p class="text-xs text-slate-500 mt-0.5">{lApp.business_name}</p>
-					</div>
-				</div>
-				<button
-					type="button"
-					onclick={() => (locationModal.open = false)}
-					class="w-7 h-7 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center cursor-pointer"
-					aria-label="Close"
-				>
-					<X class="w-4 h-4" />
-				</button>
-			</div>
-
-			<!-- Quick City Presets -->
-			<div class="space-y-1.5">
-				<p class="text-[11px] font-bold text-slate-600 uppercase tracking-wider">
-					{i18n.isBangla ? 'দ্রুত শহর প্রিসেট' : 'Quick City Presets'}
-				</p>
-				<div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-					{#each LOCATION_PRESETS as preset}
-						{@const isSelected =
-							Number(locationModal.latitude) === preset.lat &&
-							Number(locationModal.longitude) === preset.lng &&
-							locationModal.country === preset.country}
-						<button
-							type="button"
-							onclick={() => applyLocationPreset(preset)}
-							class="px-2.5 py-2 rounded-xl border text-left transition-all cursor-pointer {isSelected
-								? 'border-sky-500 bg-sky-50 text-sky-800 ring-1 ring-sky-400/50'
-								: 'border-slate-200 bg-slate-50/70 text-slate-700 hover:border-sky-300 hover:bg-sky-50/40'}"
-						>
-							<div class="text-xs font-bold leading-tight">
-								{i18n.isBangla ? preset.labelBn : preset.labelEn}
-							</div>
-							<div class="text-[10px] font-mono text-slate-500 mt-0.5">
-								{preset.lat}, {preset.lng}
-							</div>
-						</button>
-					{/each}
-				</div>
-			</div>
-
-			<form
-				onsubmit={(e) => {
-					e.preventDefault();
-					void submitLocationUpdate();
-				}}
-				class="space-y-3"
-			>
-				<div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-					<div>
-						<label for="loc-latitude" class="block text-[11px] font-bold text-slate-600 mb-1">
-							{i18n.isBangla ? 'অক্ষাংশ (Latitude)' : 'Latitude'}
-						</label>
-						<Input
-							id="loc-latitude"
-							type="number"
-							step="any"
-							bind:value={locationModal.latitude}
-							placeholder="23.8103"
-							class="h-9 text-xs font-mono rounded-xl border-slate-200"
-						/>
-					</div>
-					<div>
-						<label for="loc-longitude" class="block text-[11px] font-bold text-slate-600 mb-1">
-							{i18n.isBangla ? 'দ্রাঘিমাংশ (Longitude)' : 'Longitude'}
-						</label>
-						<Input
-							id="loc-longitude"
-							type="number"
-							step="any"
-							bind:value={locationModal.longitude}
-							placeholder="90.4125"
-							class="h-9 text-xs font-mono rounded-xl border-slate-200"
-						/>
-					</div>
-					<div>
-						<label for="loc-country" class="block text-[11px] font-bold text-slate-600 mb-1">
-							{i18n.isBangla ? 'দেশ (Country)' : 'Country'}
-						</label>
-						<select
-							id="loc-country"
-							bind:value={locationModal.country}
-							class="w-full h-9 px-2.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-800"
-						>
-							<option value="BD">BD — Bangladesh</option>
-							<option value="GB">GB — United Kingdom</option>
-							<option value="US">US — United States</option>
-						</select>
-					</div>
-				</div>
-
-				<div>
-					<label for="loc-address" class="block text-[11px] font-bold text-slate-600 mb-1">
-						{i18n.isBangla ? 'ঠিকানা (Address)' : 'Address'}
-					</label>
-					<Input
-						id="loc-address"
-						type="text"
-						bind:value={locationModal.address}
-						placeholder={i18n.isBangla ? 'স্টোরের পূর্ণ ঠিকানা লিখুন...' : 'Enter store address...'}
-						class="h-9 text-xs rounded-xl border-slate-200"
-					/>
-				</div>
-
-				<div class="flex items-center gap-2 pt-2">
-					<Button
-						type="submit"
-						size="sm"
-						disabled={locationModal.submitting}
-						class="flex-1 h-9 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold gap-1.5 cursor-pointer"
-					>
-						{#if locationModal.submitting}
-							<RefreshCw class="w-3.5 h-3.5 animate-spin" />
-						{:else}
-							<MapPin class="w-3.5 h-3.5" />
-						{/if}
-						<span>
-							{locationModal.submitting
-								? (i18n.isBangla ? 'সেভ হচ্ছে...' : 'Saving...')
-								: (i18n.isBangla ? 'লোকেশন সেভ করুন' : 'Save Location')}
-						</span>
-					</Button>
-					<Button
-						type="button"
-						variant="outline"
-						size="sm"
-						disabled={locationModal.submitting}
-						onclick={() => (locationModal.open = false)}
-						class="flex-1 h-9 rounded-xl border-slate-200 text-xs font-medium cursor-pointer"
-					>
-						{i18n.isBangla ? 'বাতিল' : 'Cancel'}
-					</Button>
-				</div>
-			</form>
-		</div>
-	</div>
-{/if}
+<!-- Set Store Location -->
+<LocationPickerDialog
+	bind:open={locationOpen}
+	title={locationApp?.business_name ?? ''}
+	submitted={locationApp && locationApp.latitude != null && locationApp.longitude != null
+		? { lat: locationApp.latitude, lng: locationApp.longitude }
+		: null}
+	initial={locationApp
+		? {
+				latitude: locationApp.latitude,
+				longitude: locationApp.longitude,
+				country: locationApp.country_code || locationApp.country,
+				address: locationApp.full_address
+			}
+		: null}
+	saving={locationSaving}
+	onSave={saveLocation}
+/>
 
 <!-- Lightbox -->
 <ImageLightbox

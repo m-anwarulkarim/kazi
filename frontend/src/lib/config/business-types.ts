@@ -84,7 +84,7 @@ export const FEATURE_KEY_TO_PATH: Record<string, string> = {
 	live_kds: '/merchant',
 	kanban_kds: '/merchant/kds',
 	orders: '/merchant/orders',
-	book_rider: '/merchant/rider-booking',
+	book_rider: '/merchant/deliveries',
 	menu: '/merchant/menu',
 	dine_in: '/merchant/reservations',
 	floor_live: '/merchant/floor-live',

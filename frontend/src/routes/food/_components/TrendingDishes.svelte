@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ProductImage from "$lib/components/food/product-image.svelte";
   import { Button } from "$lib/components/ui/button/index.js";
   import { Clock, Flame, MapPin, Plus } from "lucide-svelte";
   import { formatPrice, t } from "$lib/i18n/index.svelte.js";
@@ -68,11 +69,7 @@
             class="relative w-20 h-20 rounded-xl overflow-hidden bg-slate-100 dark:bg-white/[0.04] shrink-0 block cursor-pointer"
             title="{dish.restaurantName} - {dish.name}"
           >
-            <img
-              src={dish.imageUrl}
-              alt={dish.name}
-              class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-            />
+            <ProductImage fill src={dish.imageUrl} alt={dish.name} class="group-hover:scale-105 transition-transform duration-300" />
             {#if dish.discountPrice > 0}
               <span
                 class="absolute top-1 left-1 px-1.5 py-0.5 rounded bg-rose-500/90 text-white font-bold text-[8px]"

@@ -51,7 +51,7 @@ func dispatchCorePickupPoint(db *gorm.DB, eType string, id uuid.UUID) dispatchCo
 
 // dispatchCoreVehicleTypes returns the rider vehicle types that may serve the job.
 func dispatchCoreVehicleTypes(eType string, rideVehicle string) []string {
-	if eType == "ride" {
+	if eType == "ride" || eType == "parcel" {
 		vt := strings.ToLower(strings.TrimSpace(rideVehicle))
 		if vt == "car" || vt == "premium" {
 			return dispatchCoreCarTypes
@@ -193,6 +193,8 @@ func dispatchCoreAutoAssignTx(tx *gorm.DB, eType string, id uuid.UUID) (*dispatc
 	rideVehicle := ""
 	if eType == "ride" {
 		_ = tx.Raw(`SELECT vehicle_type FROM ride_trips WHERE id = ?`, id).Scan(&rideVehicle).Error
+	} else if eType == "parcel" {
+		_ = tx.Raw(`SELECT COALESCE(vehicle_type, '') FROM parcel_orders WHERE id = ?`, id).Scan(&rideVehicle).Error
 	}
 	vehicles := dispatchCoreVehicleTypes(eType, rideVehicle)
 	pt := dispatchCorePickupPoint(tx, eType, id)

@@ -103,6 +103,7 @@ export interface ApiCuisineTag {
   icon_url: string;
   priority: number;
   is_active: boolean;
+  children_count?: number;
 }
 
 export interface GlobalProductItem {

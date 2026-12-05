@@ -284,7 +284,7 @@
                   autocomplete="username"
                   type="text"
                   placeholder={country.isBd ? t('riderkazicom_or_01xxxxxxxxx') : `rider@kazi.com / ${country.current.config.phone_example ?? '+447123456789'}`}
-                  class="h-12 pl-10 pr-4 rounded-xl bg-white/[0.05] border-white/15 text-white placeholder:text-slate-500 text-sm focus-visible:border-emerald-500 focus-visible:ring-2 focus-visible:ring-emerald-500/25"
+                  class="h-12 pl-10 pr-4 rounded-xl bg-white/[0.05] hover:bg-white/[0.09] focus:bg-white/[0.09] border-white/15 text-white caret-white placeholder:text-slate-500 text-sm focus-visible:border-emerald-500 focus-visible:ring-2 focus-visible:ring-emerald-500/25"
                 />
               </div>
             </div>
@@ -301,7 +301,7 @@
                   autocomplete="current-password"
                   type={showPassword ? "text" : "password"}
                   placeholder={t('enter_rider_password')}
-                  class="h-12 pl-10 pr-11 rounded-xl bg-white/[0.05] border-white/15 text-white placeholder:text-slate-500 text-sm focus-visible:border-emerald-500 focus-visible:ring-2 focus-visible:ring-emerald-500/25"
+                  class="h-12 pl-10 pr-11 rounded-xl bg-white/[0.05] hover:bg-white/[0.09] focus:bg-white/[0.09] border-white/15 text-white caret-white placeholder:text-slate-500 text-sm focus-visible:border-emerald-500 focus-visible:ring-2 focus-visible:ring-emerald-500/25"
                 />
                 <button
                   type="button"

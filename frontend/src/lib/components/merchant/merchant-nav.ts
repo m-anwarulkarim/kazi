@@ -82,8 +82,8 @@ export function getMerchantMainNavItems(
 			badgeType: badge(merchantOrders) ? ('count' as const) : undefined
 		},
 		{
-			title: t('book_kazi_rider'),
-			href: '/merchant/rider-booking',
+			title: isBn ? 'ডেলিভারি' : 'Deliveries',
+			href: '/merchant/deliveries',
 			icon: Bike,
 			feature: 'book_rider',
 			badge: 'EXPRESS',

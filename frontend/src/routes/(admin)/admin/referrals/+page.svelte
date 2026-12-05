@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getAccessToken } from '$lib/auth/tab-session';
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { toast } from 'svelte-sonner';
@@ -290,7 +291,7 @@
 			if (referrerRoleFilter) params.set('referrer_role', referrerRoleFilter);
 			if (referredRoleFilter) params.set('referred_role', referredRoleFilter);
 
-			const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null;
+			const token = getAccessToken();
 			const res = await fetch(`/api/v1/admin/referrals/export?${params.toString()}`, {
 				headers: token ? { Authorization: `Bearer ${token}` } : {}
 			});
