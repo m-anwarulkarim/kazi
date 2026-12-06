@@ -26,15 +26,48 @@ try {
 	const messaging = firebase.messaging();
 
 	messaging.onBackgroundMessage((payload) => {
-		const title = payload.notification?.title || payload.data?.title || 'KAZI SuperApp';
-		const body = payload.notification?.body || payload.data?.body || '';
-		const linkUrl = payload.data?.link_url || payload.data?.click_url || '/';
-		const tag = payload.data?.notification_id || payload.data?.id || (payload.data?.type ? `kazi-${payload.data.type}` : 'kazi-alert');
+		const data = payload.data || {};
+		const msgType = data.type || '';
+		const callId = data.call_id || '';
+
+		// If caller cancelled/ended the call, dismiss any ringing notification immediately
+		if (msgType === 'CALL_CANCELLED' && callId) {
+			self.registration.getNotifications({ tag: `kazi-call-${callId}` }).then((list) => {
+				for (const n of list) n.close();
+			}).catch(() => {});
+			return;
+		}
+
+		const title = payload.notification?.title || data.title || 'KAZI SuperApp';
+		const body = payload.notification?.body || data.body || '';
+		const linkUrl = data.link_url || data.click_url || '/';
+
+		if (msgType === 'INCOMING_CALL' && callId) {
+			// Show rich high-priority incoming call notification with Accept & Decline action buttons
+			self.registration.showNotification(title, {
+				body: body || 'Tap Accept to answer live HD audio call',
+				icon: '/icons/kazi-notif-192.png',
+				badge: '/icons/kazi-notif-192.png',
+				tag: `kazi-call-${callId}`,
+				renotify: true,
+				requireInteraction: true,
+				vibrate: [400, 150, 400, 150, 400, 150, 400],
+				silent: false,
+				actions: [
+					{ action: 'accept_call', title: '✅ রিসিভ (Accept)' },
+					{ action: 'decline_call', title: '❌ ক্যানসেল (Decline)' }
+				],
+				data: { linkUrl, callId, type: 'INCOMING_CALL', ...data }
+			});
+			return;
+		}
+
+		const tag = data.notification_id || data.id || (msgType ? `kazi-${msgType}` : 'kazi-alert');
 
 		// Avoid double notifications: when payload.notification is present, Firebase SDK already displays it automatically.
 		// Only call showNotification manually for data-only pushes.
 		if (!payload.notification) {
-			const image = payload.data?.image_url || payload.data?.image || undefined;
+			const image = data.image_url || data.image || undefined;
 			self.registration.showNotification(title, {
 				body,
 				icon: '/icons/kazi-notif-192.png',
@@ -45,7 +78,7 @@ try {
 				requireInteraction: false,
 				vibrate: [200, 100, 200],
 				silent: false,
-				data: { linkUrl, ...(payload.data || {}) }
+				data: { linkUrl, ...data }
 			});
 		}
 
@@ -98,7 +131,21 @@ self.addEventListener('message', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
 	event.notification.close();
-	const rawLink = event.notification.data?.linkUrl || event.notification.data?.link_url || '/';
+	const notifData = event.notification.data || {};
+	const callId = notifData.callId || notifData.call_id || '';
+
+	// Handle direct Decline button on incoming call notification without even opening a tab!
+	if (event.action === 'decline_call' && callId) {
+		event.waitUntil(
+			fetch(new URL(`/api/v1/calls/${callId}/end`, self.location.origin).href, {
+				method: 'POST',
+				credentials: 'include'
+			}).catch(() => {})
+		);
+		return;
+	}
+
+	const rawLink = notifData.linkUrl || notifData.link_url || (callId ? `/?accept_call=${callId}` : '/');
 	const targetUrl = new URL(rawLink, self.location.origin).href;
 	event.waitUntil(
 		self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async (clientList) => {

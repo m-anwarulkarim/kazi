@@ -1,6 +1,7 @@
 package calling
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -12,17 +13,19 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/middleware"
+	"github.com/kazi/delivery-platform/internal/push"
 	"github.com/kazi/delivery-platform/internal/shared/response"
 	"gorm.io/gorm"
 )
 
 type Handler struct {
-	db *gorm.DB
+	db     *gorm.DB
+	pusher push.Sender
 }
 
-func NewHandler(db *gorm.DB) *Handler {
+func NewHandler(db *gorm.DB, pusher push.Sender) *Handler {
 	EnsureCallSessionsSchema(db)
-	return &Handler{db: db}
+	return &Handler{db: db, pusher: pusher}
 }
 
 func EnsureCallSessionsSchema(db *gorm.DB) {
@@ -313,6 +316,9 @@ func (h *Handler) StartCall(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Fire High-Priority FCM Device Push asynchronously so minimized/closed browsers & Android APK ring immediately
+	go h.sendIncomingCallPush(call)
+
 	response.Success(w, http.StatusCreated, "Call initiated", map[string]any{
 		"call":        call,
 		"livekit_url": lkURL,
@@ -551,6 +557,7 @@ func (h *Handler) RejectCall(w http.ResponseWriter, r *http.Request) {
 		UPDATE call_sessions SET status = 'rejected', ended_at = NOW()
 		WHERE id = ? AND status = 'ringing'
 	`, callID).Error
+	go h.sendCallCancelledPush(existing)
 	response.Success(w, http.StatusOK, "Call rejected", nil)
 }
 
@@ -560,6 +567,9 @@ func (h *Handler) EndCall(w http.ResponseWriter, r *http.Request) {
 		response.Error(w, http.StatusBadRequest, "Invalid call ID")
 		return
 	}
+	var prev CallSessionDTO
+	_ = h.db.WithContext(r.Context()).Raw(`SELECT `+callSelectCols+` FROM call_sessions WHERE id = ? LIMIT 1`, callID).Scan(&prev).Error
+
 	_ = h.db.WithContext(r.Context()).Exec(`
 		UPDATE call_sessions
 		SET status = CASE WHEN status = 'ringing' THEN 'cancelled' ELSE 'ended' END,
@@ -567,6 +577,9 @@ func (h *Handler) EndCall(w http.ResponseWriter, r *http.Request) {
 		    duration_sec = CASE WHEN answered_at IS NOT NULL THEN GREATEST(0, EXTRACT(EPOCH FROM (NOW() - answered_at))::int) ELSE 0 END
 		WHERE id = ? AND status IN ('ringing', 'active')
 	`, callID).Error
+	if prev.ID != uuid.Nil && prev.Status == "ringing" {
+		go h.sendCallCancelledPush(prev)
+	}
 	response.Success(w, http.StatusOK, "Call ended", nil)
 }
 
@@ -704,4 +717,102 @@ func (h *Handler) GetCallDirectory(w http.ResponseWriter, r *http.Request) {
 		"merchants": merchants,
 		"customers": customers,
 	})
+}
+
+func (h *Handler) collectTargetPushTokens(ctx context.Context, call CallSessionDTO) []string {
+	if h.db == nil {
+		return nil
+	}
+	tokens := make([]string, 0)
+	switch call.TargetType {
+	case "admin":
+		_ = h.db.WithContext(ctx).Raw(`
+			SELECT DISTINCT pt.token
+			FROM push_tokens pt
+			JOIN users u ON u.id = pt.user_id
+			WHERE pt.is_active = true AND u.role IN ('admin', 'super_admin', 'support')
+			LIMIT 50
+		`).Scan(&tokens).Error
+	case "merchant":
+		if call.TargetMerchantID != nil {
+			_ = h.db.WithContext(ctx).Raw(`
+				SELECT DISTINCT pt.token
+				FROM push_tokens pt
+				JOIN merchants m ON m.owner_id = pt.user_id
+				WHERE pt.is_active = true AND m.id = ?
+				LIMIT 20
+			`, *call.TargetMerchantID).Scan(&tokens).Error
+		}
+		if len(tokens) == 0 && call.TargetUserID != nil {
+			_ = h.db.WithContext(ctx).Raw(`
+				SELECT DISTINCT token FROM push_tokens WHERE is_active = true AND user_id = ? LIMIT 20
+			`, *call.TargetUserID).Scan(&tokens).Error
+		}
+	case "customer":
+		if call.TargetUserID != nil {
+			_ = h.db.WithContext(ctx).Raw(`
+				SELECT DISTINCT token FROM push_tokens WHERE is_active = true AND user_id = ? LIMIT 20
+			`, *call.TargetUserID).Scan(&tokens).Error
+		}
+	}
+	return tokens
+}
+
+func acceptLinkForCall(call CallSessionDTO) string {
+	switch call.TargetType {
+	case "admin":
+		return fmt.Sprintf("/admin/call-center?accept_call=%s", call.ID.String())
+	case "merchant":
+		return fmt.Sprintf("/merchant?accept_call=%s", call.ID.String())
+	default:
+		return fmt.Sprintf("/?accept_call=%s", call.ID.String())
+	}
+}
+
+func (h *Handler) sendIncomingCallPush(call CallSessionDTO) {
+	if h.pusher == nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 6*time.Second)
+	defer cancel()
+
+	tokens := h.collectTargetPushTokens(ctx, call)
+	if len(tokens) == 0 {
+		return
+	}
+	title := fmt.Sprintf("📞 Incoming Call: %s", call.CallerName)
+	body := call.Topic
+	if call.CallerPhone != "" {
+		body = fmt.Sprintf("%s · %s", call.CallerPhone, call.Topic)
+	}
+	data := map[string]string{
+		"type":         "INCOMING_CALL",
+		"call_id":      call.ID.String(),
+		"caller_name":  call.CallerName,
+		"caller_phone": call.CallerPhone,
+		"caller_role":  call.CallerRole,
+		"target_type":  call.TargetType,
+		"room_name":    call.RoomName,
+		"link_url":     acceptLinkForCall(call),
+		"click_url":    acceptLinkForCall(call),
+	}
+	_ = h.pusher.SendMulti(ctx, tokens, title, body, data)
+}
+
+func (h *Handler) sendCallCancelledPush(call CallSessionDTO) {
+	if h.pusher == nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	tokens := h.collectTargetPushTokens(ctx, call)
+	if len(tokens) == 0 {
+		return
+	}
+	data := map[string]string{
+		"type":    "CALL_CANCELLED",
+		"call_id": call.ID.String(),
+	}
+	_ = h.pusher.SendMulti(ctx, tokens, "Call Ended", "The incoming call has ended", data)
 }

@@ -10,6 +10,22 @@
 	let isPortal = $derived(
 		page.url.pathname.startsWith('/admin') || page.url.pathname.startsWith('/merchant')
 	);
+	let lastHandledAcceptId = '';
+
+	// Auto-accept incoming call when opened via Device Push Notification "Accept" action (?accept_call=<id>)
+	$effect(() => {
+		if (typeof window === 'undefined' || !auth.isLoggedIn) return;
+		const acceptId = page.url.searchParams.get('accept_call');
+		if (acceptId && acceptId !== lastHandledAcceptId && callStore.callState === 'idle') {
+			lastHandledAcceptId = acceptId;
+			const mode = page.url.pathname.startsWith('/admin') ? 'agent' : 'callee';
+			void callStore.acceptCall(acceptId, mode);
+			// Clean query param from URL without reloading
+			const cleanUrl = new URL(window.location.href);
+			cleanUrl.searchParams.delete('accept_call');
+			window.history.replaceState({}, '', cleanUrl.pathname + cleanUrl.search);
+		}
+	});
 
 	// Poll personal incoming calls whenever a Customer is logged in (Merchant & Admin have their own Navbar Call Bar)
 	$effect(() => {

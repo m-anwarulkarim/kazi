@@ -416,7 +416,7 @@ func main() {
 		countrycfg.NewHandler(db).Register(api)
 		blogHandler.RegisterPublicRoutes(api)
 		logisticsHandler.RegisterKidsRideRoutes(api, authMiddleware)
-		calling.NewHandler(db).RegisterRoutes(api, authMiddleware)
+		calling.NewHandler(db, pushSender).RegisterRoutes(api, authMiddleware)
 		api.Post("/analytics/track", adminHandler.TrackVisitorEvent)
 		api.Post("/webhooks/courier/{provider}", adminHandler.HandleCourierWebhook)
 

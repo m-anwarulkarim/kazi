@@ -441,6 +441,23 @@ services:
     networks:
       - kazi_net
 
+  # ----------------------------------------------------------------------------
+  # LiveKit WebRTC Server (Self-Hosted HD Audio Calling — Pinned v1.13.11)
+  # ----------------------------------------------------------------------------
+  livekit:
+    image: livekit/livekit-server:v1.13.11
+    container_name: kazi_livekit
+    restart: unless-stopped
+    command: --config /etc/livekit.yaml
+    ports:
+      - "7880:7880"
+      - "7881:7881"
+      - "50000-50100:50000-50100/udp"
+    volumes:
+      - ./docker/livekit.yaml:/etc/livekit.yaml:ro
+    networks:
+      - kazi_net
+
 networks:
   kazi_net:
     driver: bridge

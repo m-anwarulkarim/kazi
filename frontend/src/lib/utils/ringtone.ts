@@ -1,13 +1,16 @@
 /**
  * Telecom-grade synthesized audio tones for KAZI Calling System:
- * 1. start()             -> Pleasant continuous musical incoming ringtone (Admin side)
- * 2. startRingback()     -> Authentic soft telecom ringback tone (Caller side, ONLY when ringing on Admin!)
+ * 1. start()             -> Pleasant continuous musical incoming ringtone (Receiver/Admin side)
+ * 2. startRingback()     -> Authentic soft telecom ringback tone (Caller side, ONLY when ringing on target!)
  * 3. playUnavailableTone -> Soft 3-beep unavailable / offline / busy tone
+ *
+ * Tracks all live OscillatorNodes + GainNodes so stop() silences audio in 0ms immediately on cancel!
  */
 class CallRingtone {
 	private ctx: AudioContext | null = null;
 	private loopTimer: ReturnType<typeof setInterval> | null = null;
 	private activeMode: 'none' | 'incoming' | 'ringback' = 'none';
+	private activeNodes: Array<{ osc: OscillatorNode; gain: GainNode }> = [];
 
 	private ensureContext(): AudioContext | null {
 		if (typeof window === 'undefined') return null;
@@ -26,7 +29,45 @@ class CallRingtone {
 		}
 	}
 
+	private trackNode(osc: OscillatorNode, gain: GainNode) {
+		const entry = { osc, gain };
+		this.activeNodes.push(entry);
+		osc.onended = () => {
+			this.activeNodes = this.activeNodes.filter((n) => n !== entry);
+			try {
+				osc.disconnect();
+				gain.disconnect();
+			} catch {
+				// ignore
+			}
+		};
+	}
+
+	private killActiveNodesImmediately() {
+		for (const { osc, gain } of this.activeNodes) {
+			try {
+				gain.gain.cancelScheduledValues(0);
+				gain.gain.setValueAtTime(0, 0);
+			} catch {
+				// ignore
+			}
+			try {
+				osc.stop();
+			} catch {
+				// ignore
+			}
+			try {
+				osc.disconnect();
+				gain.disconnect();
+			} catch {
+				// ignore
+			}
+		}
+		this.activeNodes = [];
+	}
+
 	private playChimePhrase() {
+		if (this.activeMode !== 'incoming') return;
 		const ctx = this.ensureContext();
 		if (!ctx) return;
 
@@ -51,12 +92,14 @@ class CallRingtone {
 
 			osc.connect(gain);
 			gain.connect(ctx.destination);
+			this.trackNode(osc, gain);
 			osc.start(now + n.delay);
 			osc.stop(now + n.delay + n.dur + 0.05);
 		}
 	}
 
 	private playRingbackBurst() {
+		if (this.activeMode !== 'ringback') return;
 		const ctx = this.ensureContext();
 		if (!ctx) return;
 
@@ -76,6 +119,7 @@ class CallRingtone {
 
 			osc.connect(gain);
 			gain.connect(ctx.destination);
+			this.trackNode(osc, gain);
 			osc.start(now);
 			osc.stop(now + dur + 0.04);
 		}
@@ -123,6 +167,7 @@ class CallRingtone {
 			gain.gain.exponentialRampToValueAtTime(0.0001, now + t.delay + t.dur);
 			osc.connect(gain);
 			gain.connect(ctx.destination);
+			this.trackNode(osc, gain);
 			osc.start(now + t.delay);
 			osc.stop(now + t.delay + t.dur + 0.04);
 		}
@@ -134,6 +179,7 @@ class CallRingtone {
 			clearInterval(this.loopTimer);
 			this.loopTimer = null;
 		}
+		this.killActiveNodesImmediately();
 	}
 
 	isPlaying() {
