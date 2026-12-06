@@ -21,6 +21,7 @@
 	import { showDesktopNotification } from '$lib/utils/desktop-notification';
 	import DealSubstitutionModal from './DealSubstitutionModal.svelte';
 	import Phase3PostOrderControls from './Phase3PostOrderControls.svelte';
+	import OrderLiveChatDrawer from '$lib/components/orders/OrderLiveChatDrawer.svelte';
 	import QRCode from 'qrcode';
 	import {
 		CheckCircle2,
@@ -906,6 +907,8 @@
 						</span>
 					</div>
 					<div class="flex flex-wrap items-center gap-2">
+						<OrderLiveChatDrawer orderId={order.id} orderNumber={order.order_number} roleHint="customer" />
+						{#if callStore.policy.master_enabled && callStore.policy.allow_customer_to_support}
 						<button
 							type="button"
 							onclick={() =>
@@ -925,8 +928,9 @@
 							<Headphones class="w-3.5 h-3.5" />
 							<span>{i18n.isBangla ? 'সাপোর্টে কল' : 'Call Support'}</span>
 						</button>
+						{/if}
 
-						{#if order.restaurant_id}
+						{#if order.restaurant_id && callStore.policy.master_enabled && callStore.policy.allow_customer_to_merchant_order}
 							<button
 								type="button"
 								onclick={() =>
@@ -949,7 +953,7 @@
 							</button>
 						{/if}
 
-						{#if order.rider && order.rider_id && !['DELIVERED', 'CANCELLED', 'REJECTED', 'FAILED'].includes(order.status)}
+						{#if order.rider && order.rider_id && callStore.policy.master_enabled && callStore.policy.allow_customer_rider_calls && !['DELIVERED', 'CANCELLED', 'REJECTED', 'FAILED'].includes(order.status)}
 							<button
 								type="button"
 								onclick={() =>

@@ -56,6 +56,7 @@
   } from "lucide-svelte";
 
   let isBn = $derived(i18n.isBangla);
+  let canPreorderCall = $state(false);
 
   interface AddonOption {
     id: string;
@@ -503,6 +504,15 @@
     }
   });
 
+  $effect(() => {
+    const mid = restaurant?.id;
+    if (mid) {
+      callStore.refreshPolicy(mid).then((pol) => {
+        canPreorderCall = Boolean(pol?.merchant_policy?.can_preorder_call);
+      });
+    }
+  });
+
   async function toggleFavorite() {
     if (!auth.isLoggedIn) {
       toast.error(
@@ -748,7 +758,7 @@
             <ShieldCheck class="w-3 h-3" />
             {isPharmacy ? (i18n.isBangla ? "১০০% আসল ওষুধ" : "100% Genuine") : t("halal_highlight")}
           </span>
-          {#if restaurant?.id || restId}
+          {#if (restaurant?.id || restId) && canPreorderCall}
             <button
               type="button"
               onclick={() =>

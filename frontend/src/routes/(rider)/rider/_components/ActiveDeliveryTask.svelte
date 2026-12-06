@@ -35,6 +35,7 @@
   import { callStore } from "$lib/stores/call.svelte";
   import { toast } from "svelte-sonner";
   import EmergencyHandoverModal from "./EmergencyHandoverModal.svelte";
+  import OrderLiveChatDrawer from "$lib/components/orders/OrderLiveChatDrawer.svelte";
 
   interface Props {
     activeInProgressOrders: any;
@@ -606,25 +607,28 @@
           {activeOrder.delivery_address}
         </p>
         <div class="pt-1 flex items-center justify-between gap-2 flex-wrap">
-          <button
-            type="button"
-            onclick={() =>
-              callStore.startCall({
-                caller_name: auth.user?.full_name || 'KAZI Rider',
-                caller_phone: auth.user?.phone || '',
-                caller_role: 'rider',
-                target_type: 'customer',
-                target_user_id: activeOrder.customer_id || activeOrder.user_id,
-                order_id: activeOrder.id,
-                order_ref: activeOrder.order_number,
-                topic: `Order #${activeOrder.order_number} · Rider Delivery Call`
-              })}
-            disabled={callStore.callState !== 'idle'}
-            class="h-9 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black inline-flex items-center gap-1.5 shadow-sm shadow-emerald-600/20 cursor-pointer disabled:opacity-50 transition-colors"
-          >
-            <Phone class="w-3.5 h-3.5" />
-            <span>{i18n.isBangla ? 'কাস্টমারকে ফ্রি কল দিন (নম্বর গোপন)' : 'Free Call Customer (Masked ID)'}</span>
-          </button>
+          <div class="flex items-center gap-2 flex-wrap">
+            <button
+              type="button"
+              onclick={() =>
+                callStore.startCall({
+                  caller_name: auth.user?.full_name || 'KAZI Rider',
+                  caller_phone: auth.user?.phone || '',
+                  caller_role: 'rider',
+                  target_type: 'customer',
+                  target_user_id: activeOrder.customer_id || activeOrder.user_id,
+                  order_id: activeOrder.id,
+                  order_ref: activeOrder.order_number,
+                  topic: `Order #${activeOrder.order_number} · Rider Delivery Call`
+                })}
+              disabled={callStore.callState !== 'idle'}
+              class="h-9 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black inline-flex items-center gap-1.5 shadow-sm shadow-emerald-600/20 cursor-pointer disabled:opacity-50 transition-colors"
+            >
+              <Phone class="w-3.5 h-3.5" />
+              <span>{i18n.isBangla ? 'কাস্টমারকে ফ্রি কল দিন (নম্বর গোপন)' : 'Free Call Customer (Masked ID)'}</span>
+            </button>
+            <OrderLiveChatDrawer orderId={activeOrder.id} orderNumber={activeOrder.order_number} roleHint="rider" />
+          </div>
           <span class="text-[10px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
             🔒 {i18n.isBangla ? 'নম্বর সুরক্ষিত' : 'Number Masked'}
           </span>

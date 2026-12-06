@@ -4,7 +4,7 @@
 	import { auth } from '$lib/stores/auth.svelte';
 	import { callStore } from '$lib/stores/call.svelte';
 	import { i18n } from '$lib/i18n/index.svelte.js';
-	import { Phone, PhoneIncoming, PhoneOff, Mic, MicOff, Headphones, Users } from 'lucide-svelte';
+	import { Phone, PhoneIncoming, PhoneOff, Mic, MicOff, Headphones, Users, Star, X } from 'lucide-svelte';
 
 	let isBn = $derived(i18n.isBangla);
 	let isPortal = $derived(
@@ -93,6 +93,8 @@
 							{isBn ? 'কানেক্ট হচ্ছে...' : 'Connecting HD audio...'}
 						{:else if callStore.callState === 'unavailable'}
 							⚠️ {callStore.statusNotice || (isBn ? 'এখন অফলাইনে আছেন' : 'Currently unavailable')}
+						{:else if callStore.onHold}
+							⏸ <span class="text-amber-300">{isBn ? 'হোল্ডে রাখা হয়েছে — অনুগ্রহ করে অপেক্ষা করুন...' : 'On Hold — Please wait...'}</span>
 						{:else}
 							● {callStore.roleMode === 'callee'
 								? isBn
@@ -193,6 +195,42 @@
 				<PhoneOff class="w-4 h-4" />
 				<span>{isBn ? 'ক্যানসেল' : 'Decline'}</span>
 			</button>
+		</div>
+	</div>
+{:else if callStore.ratingPromptCall}
+	<!-- Post-Call 1-Tap Star Rating Prompt -->
+	<div
+		class="fixed bottom-4 right-4 left-4 sm:left-auto sm:w-84 z-[90] rounded-3xl border border-amber-400/40 bg-[#04110D]/95 backdrop-blur-xl text-white shadow-2xl p-4 space-y-3 animate-in fade-in slide-in-from-bottom-4 duration-200"
+	>
+		<div class="flex items-center justify-between gap-2">
+			<div>
+				<p class="text-xs font-black text-white">
+					{isBn ? 'সাপোর্ট কলটি কেমন ছিল?' : 'How was your support call?'}
+				</p>
+				<p class="text-[11px] text-emerald-200/80 truncate">
+					{callStore.ratingPromptCall.targetName}
+				</p>
+			</div>
+			<button
+				type="button"
+				onclick={() => callStore.dismissRatingPrompt()}
+				class="w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 text-slate-300 flex items-center justify-center cursor-pointer"
+				aria-label="Dismiss rating"
+			>
+				<X class="w-3.5 h-3.5" />
+			</button>
+		</div>
+		<div class="flex items-center justify-between gap-1.5 pt-1">
+			{#each [1, 2, 3, 4, 5] as star}
+				<button
+					type="button"
+					onclick={() => callStore.submitRating(callStore.ratingPromptCall!.id, star)}
+					class="flex-1 h-10 rounded-xl bg-white/10 hover:bg-amber-400 hover:text-slate-950 text-amber-300 font-black text-xs flex items-center justify-center gap-1 transition-colors cursor-pointer"
+				>
+					<Star class="w-3.5 h-3.5 fill-current" />
+					<span>{star}</span>
+				</button>
+			{/each}
 		</div>
 	</div>
 {/if}

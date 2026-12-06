@@ -103,6 +103,8 @@ func EnsureCallSessionsSchema(db *gorm.DB) {
 	for _, s := range stmts {
 		_ = db.Exec(s).Error
 	}
+	EnsureCallProSchema(db)
+	EnsureCallGovernanceSchema(db)
 }
 
 type OrderCallContext struct {
@@ -155,6 +157,11 @@ type CallSessionDTO struct {
 	AnsweredByName   string               `json:"answered_by_name"`
 	DurationSec      int                  `json:"duration_sec"`
 	Delivered        bool                 `json:"delivered"`
+	IsOnHold         bool                 `json:"is_on_hold"`
+	CallbackResolved bool                 `json:"callback_resolved"`
+	QATag            string               `json:"qa_tag"`
+	QANotes          string               `json:"qa_notes"`
+	CustomerRating   int                  `json:"customer_rating"`
 	Participants     []CallParticipantDTO `json:"participants,omitempty" gorm:"-"`
 	StartedAt        time.Time            `json:"started_at"`
 	DeliveredAt      *time.Time           `json:"delivered_at,omitempty"`
@@ -292,10 +299,12 @@ func (h *Handler) RegisterRoutes(r chi.Router, authMiddleware func(http.Handler)
 		if optMw != nil {
 			pub.Use(optMw)
 		}
+		pub.Get("/calls/public-policy", h.GetPublicCallPolicy)
 		pub.Post("/calls/start", h.StartCall)
 		pub.Get("/calls/{id}/status", h.GetCallStatus)
 		pub.Post("/calls/{id}/end", h.EndCall)
 		pub.Post("/calls/{id}/recording", h.UploadCallRecording)
+		pub.Post("/calls/{id}/rating", h.SubmitCallRating)
 	})
 
 	// Authenticated endpoints for Customers, Merchants, Riders & Admins
@@ -304,6 +313,7 @@ func (h *Handler) RegisterRoutes(r chi.Router, authMiddleware func(http.Handler)
 		p.Get("/calls/my-incoming", h.ListMyIncomingCalls)
 		p.Post("/calls/{id}/accept", h.AcceptCall)
 		p.Post("/calls/{id}/reject", h.RejectCall)
+		p.Post("/calls/{id}/hold", h.ToggleCallHold)
 		p.Post("/calls/{id}/invite", h.InviteParticipant)
 		p.Post("/calls/{id}/transfer", h.TransferCall)
 		p.Get("/calls/merchant-availability", h.GetMerchantCallAvailability)
@@ -316,6 +326,16 @@ func (h *Handler) RegisterRoutes(r chi.Router, authMiddleware func(http.Handler)
 		a.Get("/calls/ringing", h.ListRingingCalls)
 		a.Get("/calls/logs", h.GetCallLogs)
 		a.Get("/calls/directory", h.GetCallDirectory)
+		a.Get("/calls/missed-queue", h.ListMissedCallbackQueue)
+		a.Post("/calls/{id}/resolve-missed", h.ResolveMissedCall)
+		a.Put("/calls/{id}/notes", h.UpdateCallQANotes)
+		a.Get("/calls/sla-alerts", h.GetOrderSLAAlerts)
+		a.Get("/calls/settings", h.AdminGetCallSettings)
+		a.Put("/calls/settings", h.AdminUpdateCallSettings)
+		a.Put("/calls/merchants/{id}/permissions", h.AdminUpdateMerchantCallPermissions)
+		a.Post("/calls/users/{id}/block", h.AdminToggleUserCallBlock)
+		a.Post("/calls/{id}/join-supervisor", h.AdminSupervisorJoin)
+		a.Post("/calls/{id}/force-end", h.AdminForceEndCall)
 	})
 }
 
@@ -324,7 +344,13 @@ const callSelectCols = `
 	target_type, target_user_id, target_merchant_id, target_driver_id, target_name,
 	order_id, order_ref, COALESCE(context_json::text, '{}') AS context_raw, COALESCE(recording_url, '') AS recording_url,
 	topic, status, answered_by, answered_by_name, duration_sec,
-	(delivered_at IS NOT NULL) AS delivered, started_at, delivered_at, answered_at, ended_at
+	(delivered_at IS NOT NULL) AS delivered,
+	COALESCE(is_on_hold, false) AS is_on_hold,
+	COALESCE(callback_resolved, false) AS callback_resolved,
+	COALESCE(qa_tag, '') AS qa_tag,
+	COALESCE(qa_notes, '') AS qa_notes,
+	COALESCE(customer_rating, 0) AS customer_rating,
+	started_at, delivered_at, answered_at, ended_at
 `
 
 func (h *Handler) isUserAdmin(ctx context.Context, uid uuid.UUID) bool {
@@ -423,6 +449,7 @@ func (h *Handler) StartCall(w http.ResponseWriter, r *http.Request) {
 		TargetDriverID   string `json:"target_driver_id"`   // for calling specific rider/driver
 		TargetName       string `json:"target_name"`
 		OrderID          string `json:"order_id"`
+		RideID           string `json:"ride_id"`
 		OrderRef         string `json:"order_ref"`
 		Topic            string `json:"topic"`
 	}
@@ -501,6 +528,27 @@ func (h *Handler) StartCall(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	// Auto-resolve Passenger/Driver from RideID when calling from Ride Hailing console
+	if rawRID := strings.TrimSpace(req.RideID); rawRID != "" {
+		if parsedRID, err := uuid.Parse(rawRID); err == nil {
+			var rt struct {
+				RiderID  uuid.UUID  `gorm:"column:rider_id"`
+				DriverID *uuid.UUID `gorm:"column:driver_id"`
+			}
+			if res := h.db.WithContext(ctx).Raw(`SELECT rider_id, driver_id FROM ride_trips WHERE id = ? LIMIT 1`, parsedRID).Scan(&rt); res.Error == nil && res.RowsAffected > 0 {
+				if targetType == "rider" && strings.TrimSpace(req.TargetDriverID) == "" && rt.DriverID != nil {
+					req.TargetDriverID = rt.DriverID.String()
+				}
+				if targetType == "customer" && strings.TrimSpace(req.TargetUserID) == "" && rt.RiderID != uuid.Nil {
+					req.TargetUserID = rt.RiderID.String()
+				}
+				if strings.TrimSpace(req.OrderRef) == "" {
+					req.OrderRef = "RIDE-" + parsedRID.String()[:6]
+				}
+			}
+		}
+	}
+
 	var targetUserID *uuid.UUID
 	var targetMerchantID *uuid.UUID
 	var targetDriverID *uuid.UUID
@@ -525,10 +573,6 @@ func (h *Handler) StartCall(w http.ResponseWriter, r *http.Request) {
 		`, mid).Scan(&m)
 		if res.Error != nil || res.RowsAffected == 0 {
 			response.Error(w, http.StatusNotFound, "Store not found")
-			return
-		}
-		if role != "admin" && !m.AcceptsWebCalls {
-			response.Error(w, http.StatusConflict, "এই স্টোরটি এখন কল রিসিভ করছে না")
 			return
 		}
 		targetMerchantID = &m.ID
@@ -570,27 +614,6 @@ func (h *Handler) StartCall(w http.ResponseWriter, r *http.Request) {
 			targetName = drv.Name
 		}
 
-		// Active-Order Guard for Customer -> Rider call (Module 2)
-		if role != "admin" {
-			if callerID == nil {
-				response.Error(w, http.StatusUnauthorized, "রাইডারকে কল দিতে লগইন করুন")
-				return
-			}
-			var hasActiveOrder bool
-			_ = h.db.WithContext(ctx).Raw(`
-				SELECT EXISTS(
-					SELECT 1 FROM orders
-					WHERE user_id = ?
-					  AND driver_id = ?
-					  AND LOWER(status) NOT IN ('delivered', 'completed', 'cancelled', 'canceled', 'refunded', 'failed')
-				)
-			`, *callerID, drv.DriverID).Scan(&hasActiveOrder).Error
-			if !hasActiveOrder {
-				response.Error(w, http.StatusForbidden, "শুধুমাত্র চলমান ডেলিভারির ক্ষেত্রেই রাইডারকে কল দেওয়া যাবে")
-				return
-			}
-		}
-
 	case "customer":
 		uid, err := uuid.Parse(strings.TrimSpace(req.TargetUserID))
 		if err != nil {
@@ -612,32 +635,17 @@ func (h *Handler) StartCall(w http.ResponseWriter, r *http.Request) {
 			targetName = "KAZI Customer"
 		}
 
-		// Active-Order Guard for Rider -> Customer call (Module 2)
-		if role == "rider" {
-			if callerID == nil {
-				response.Error(w, http.StatusUnauthorized, "কাস্টমারকে কল দিতে লগইন করুন")
-				return
-			}
-			var hasActiveOrder bool
-			_ = h.db.WithContext(ctx).Raw(`
-				SELECT EXISTS(
-					SELECT 1 FROM orders o
-					JOIN drivers d ON d.id = o.driver_id
-					WHERE d.user_id = ?
-					  AND o.user_id = ?
-					  AND LOWER(o.status) NOT IN ('delivered', 'completed', 'cancelled', 'canceled', 'refunded', 'failed')
-				)
-			`, *callerID, uid).Scan(&hasActiveOrder).Error
-			if !hasActiveOrder {
-				response.Error(w, http.StatusForbidden, "ডেলিভারি সম্পন্ন বা বাতিল হওয়ার পর কাস্টমারকে কল দেওয়া যাবে না")
-				return
-			}
-		}
-
 	default:
 		if targetName == "" {
 			targetName = "KAZI Support"
 		}
+	}
+
+	// Enforce Admin Master Call Governance Policy (10 Role-Pair Matrix, Per-Merchant Overrides, Blocks & Rate Limits)
+	callCfg := h.loadCallSettings(ctx)
+	if govCode, govMsg := h.validateCallGovernance(ctx, callCfg, callerID, role, targetType, targetUserID, targetMerchantID, targetDriverID, orderUUID); govCode != http.StatusOK {
+		response.Error(w, govCode, govMsg)
+		return
 	}
 
 	topic := strings.TrimSpace(req.Topic)
@@ -679,6 +687,15 @@ func (h *Handler) StartCall(w http.ResponseWriter, r *http.Request) {
 	).Scan(&call).Error; err != nil {
 		response.Error(w, http.StatusInternalServerError, err.Error())
 		return
+	}
+
+	// If Admin initiates outbound callback to a customer, auto-resolve their pending missed calls!
+	if role == "admin" && targetType == "customer" && targetUserID != nil {
+		_ = h.db.WithContext(ctx).Exec(`
+			UPDATE call_sessions
+			SET callback_resolved = true
+			WHERE caller_id = ? AND target_type = 'admin' AND status IN ('missed', 'rejected') AND callback_resolved = false
+		`, *targetUserID).Error
 	}
 
 	// Keep unmasked copy for admin push, mask DTO for non-admin HTTP response
@@ -1093,6 +1110,7 @@ func (h *Handler) EndCall(w http.ResponseWriter, r *http.Request) {
 	_ = h.db.WithContext(ctx).Exec(`
 		UPDATE call_sessions
 		SET status = CASE WHEN status = 'ringing' THEN 'cancelled' ELSE 'ended' END,
+		    is_on_hold = false,
 		    ended_at = NOW(),
 		    duration_sec = CASE WHEN answered_at IS NOT NULL THEN GREATEST(0, EXTRACT(EPOCH FROM (NOW() - answered_at))::int) ELSE 0 END
 		WHERE id = ? AND status IN ('ringing', 'active')
@@ -1370,9 +1388,12 @@ func (h *Handler) GetMerchantCallAvailability(w http.ResponseWriter, r *http.Req
 		MerchantID      uuid.UUID `json:"merchant_id" gorm:"column:id"`
 		BusinessName    string    `json:"business_name" gorm:"column:business_name"`
 		AcceptsWebCalls bool      `json:"accepts_web_calls" gorm:"column:accepts_web_calls"`
+		CallReceiveMode string    `json:"call_receive_mode" gorm:"column:call_receive_mode"`
 	}
 	res := h.db.WithContext(r.Context()).Raw(`
-		SELECT id, business_name, COALESCE(accepts_web_calls, true) AS accepts_web_calls
+		SELECT id, business_name,
+		       COALESCE(accepts_web_calls, true) AS accepts_web_calls,
+		       COALESCE(call_receive_mode, 'inherit') AS call_receive_mode
 		FROM merchants WHERE owner_id = ? AND deleted_at IS NULL ORDER BY created_at ASC LIMIT 1
 	`, uid).Scan(&row)
 	if res.Error != nil || res.RowsAffected == 0 {
@@ -1393,6 +1414,14 @@ func (h *Handler) SetMerchantCallAvailability(w http.ResponseWriter, r *http.Req
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		response.Error(w, http.StatusBadRequest, "Invalid request")
+		return
+	}
+	var mode string
+	_ = h.db.WithContext(r.Context()).Raw(`
+		SELECT COALESCE(call_receive_mode, 'inherit') FROM merchants WHERE owner_id = ? AND deleted_at IS NULL ORDER BY created_at ASC LIMIT 1
+	`, uid).Scan(&mode).Error
+	if mode == "force_on" || mode == "force_off" {
+		response.Error(w, http.StatusForbidden, "অ্যাডমিন থেকে আপনার স্টোরের কল স্ট্যাটাস নির্ধারণ করা আছে")
 		return
 	}
 	_ = h.db.WithContext(r.Context()).Exec(`
@@ -1452,21 +1481,35 @@ func (h *Handler) GetCallDirectory(w http.ResponseWriter, r *http.Request) {
 	like := "%" + q + "%"
 
 	merchants := make([]struct {
-		ID              uuid.UUID `json:"id"`
-		BusinessName    string    `json:"business_name"`
-		Phone           string    `json:"phone"`
-		AcceptsWebCalls bool      `json:"accepts_web_calls"`
+		ID                      uuid.UUID `json:"id"`
+		BusinessName            string    `json:"business_name"`
+		Phone                   string    `json:"phone"`
+		AcceptsWebCalls         bool      `json:"accepts_web_calls"`
+		CallReceiveMode         string    `json:"call_receive_mode"`
+		CanReceivePreorderCalls bool      `json:"can_receive_preorder_calls"`
+		CanCallCustomers        bool      `json:"can_call_customers"`
+		CanCallRiders           bool      `json:"can_call_riders"`
 	}, 0)
 	if q != "" {
 		_ = h.db.WithContext(ctx).Raw(`
-			SELECT id, business_name, COALESCE(phone, '') AS phone, COALESCE(accepts_web_calls, true) AS accepts_web_calls
+			SELECT id, business_name, COALESCE(phone, '') AS phone,
+			       COALESCE(accepts_web_calls, true) AS accepts_web_calls,
+			       COALESCE(call_receive_mode, 'inherit') AS call_receive_mode,
+			       COALESCE(can_receive_preorder_calls, false) AS can_receive_preorder_calls,
+			       COALESCE(can_call_customers, true) AS can_call_customers,
+			       COALESCE(can_call_riders, true) AS can_call_riders
 			FROM merchants
 			WHERE deleted_at IS NULL AND (business_name ILIKE ? OR phone ILIKE ?)
 			ORDER BY business_name ASC LIMIT 30
 		`, like, like).Scan(&merchants).Error
 	} else {
 		_ = h.db.WithContext(ctx).Raw(`
-			SELECT id, business_name, COALESCE(phone, '') AS phone, COALESCE(accepts_web_calls, true) AS accepts_web_calls
+			SELECT id, business_name, COALESCE(phone, '') AS phone,
+			       COALESCE(accepts_web_calls, true) AS accepts_web_calls,
+			       COALESCE(call_receive_mode, 'inherit') AS call_receive_mode,
+			       COALESCE(can_receive_preorder_calls, false) AS can_receive_preorder_calls,
+			       COALESCE(can_call_customers, true) AS can_call_customers,
+			       COALESCE(can_call_riders, true) AS can_call_riders
 			FROM merchants
 			WHERE deleted_at IS NULL
 			ORDER BY business_name ASC LIMIT 30
@@ -1474,12 +1517,13 @@ func (h *Handler) GetCallDirectory(w http.ResponseWriter, r *http.Request) {
 	}
 
 	riders := make([]struct {
-		DriverID    uuid.UUID `json:"driver_id"`
-		UserID      uuid.UUID `json:"user_id"`
-		Name        string    `json:"name"`
-		Phone       string    `json:"phone"`
-		VehicleType string    `json:"vehicle_type"`
-		IsOnline    bool      `json:"is_online"`
+		DriverID      uuid.UUID `json:"driver_id"`
+		UserID        uuid.UUID `json:"user_id"`
+		Name          string    `json:"name"`
+		Phone         string    `json:"phone"`
+		VehicleType   string    `json:"vehicle_type"`
+		IsOnline      bool      `json:"is_online"`
+		IsCallBlocked bool      `json:"is_call_blocked"`
 	}, 0)
 	if q != "" {
 		_ = h.db.WithContext(ctx).Raw(`
@@ -1487,7 +1531,8 @@ func (h *Handler) GetCallDirectory(w http.ResponseWriter, r *http.Request) {
 			       COALESCE(NULLIF(TRIM(CONCAT(u.first_name, ' ', u.last_name)), ''), u.phone, 'Rider') AS name,
 			       COALESCE(u.phone, '') AS phone,
 			       COALESCE(d.vehicle_type, 'bike') AS vehicle_type,
-			       COALESCE(d.is_online, false) AS is_online
+			       COALESCE(d.is_online, false) AS is_online,
+			       COALESCE(u.is_call_blocked, false) AS is_call_blocked
 			FROM drivers d
 			JOIN users u ON u.id = d.user_id
 			WHERE u.deleted_at IS NULL
@@ -1500,7 +1545,8 @@ func (h *Handler) GetCallDirectory(w http.ResponseWriter, r *http.Request) {
 			       COALESCE(NULLIF(TRIM(CONCAT(u.first_name, ' ', u.last_name)), ''), u.phone, 'Rider') AS name,
 			       COALESCE(u.phone, '') AS phone,
 			       COALESCE(d.vehicle_type, 'bike') AS vehicle_type,
-			       COALESCE(d.is_online, false) AS is_online
+			       COALESCE(d.is_online, false) AS is_online,
+			       COALESCE(u.is_call_blocked, false) AS is_call_blocked
 			FROM drivers d
 			JOIN users u ON u.id = d.user_id
 			WHERE u.deleted_at IS NULL
@@ -1509,17 +1555,19 @@ func (h *Handler) GetCallDirectory(w http.ResponseWriter, r *http.Request) {
 	}
 
 	customers := make([]struct {
-		ID    uuid.UUID `json:"id"`
-		Name  string    `json:"name"`
-		Phone string    `json:"phone"`
-		Email string    `json:"email"`
+		ID            uuid.UUID `json:"id"`
+		Name          string    `json:"name"`
+		Phone         string    `json:"phone"`
+		Email         string    `json:"email"`
+		IsCallBlocked bool      `json:"is_call_blocked"`
 	}, 0)
 	if q != "" {
 		_ = h.db.WithContext(ctx).Raw(`
 			SELECT id,
 			       COALESCE(NULLIF(TRIM(CONCAT(first_name, ' ', last_name)), ''), phone, email, 'Customer') AS name,
 			       COALESCE(phone, '') AS phone,
-			       COALESCE(email, '') AS email
+			       COALESCE(email, '') AS email,
+			       COALESCE(is_call_blocked, false) AS is_call_blocked
 			FROM users
 			WHERE deleted_at IS NULL AND role = 'customer'
 			  AND (first_name ILIKE ? OR last_name ILIKE ? OR phone ILIKE ? OR email ILIKE ?)
@@ -1530,7 +1578,8 @@ func (h *Handler) GetCallDirectory(w http.ResponseWriter, r *http.Request) {
 			SELECT id,
 			       COALESCE(NULLIF(TRIM(CONCAT(first_name, ' ', last_name)), ''), phone, email, 'Customer') AS name,
 			       COALESCE(phone, '') AS phone,
-			       COALESCE(email, '') AS email
+			       COALESCE(email, '') AS email,
+			       COALESCE(is_call_blocked, false) AS is_call_blocked
 			FROM users
 			WHERE deleted_at IS NULL AND role = 'customer'
 			ORDER BY created_at DESC LIMIT 30

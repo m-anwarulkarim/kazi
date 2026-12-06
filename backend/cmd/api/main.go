@@ -164,6 +164,7 @@ func main() {
 	orderService := order.NewOrderService(orderRepo, db, producer)
 	orderService.SetNotifier(handlers.NewNotifier(db, rdb, pushSender, zapLog))
 	orderHandler := order.NewOrderHandler(orderService, trackingHub, db, authService)
+	orderHandler.SetPusher(pushSender)
 	groupOrderService := order.NewGroupOrderService(db, handlers.NewNotifier(db, rdb, pushSender, zapLog))
 	groupOrderHandler := order.NewGroupOrderHandler(groupOrderService)
 

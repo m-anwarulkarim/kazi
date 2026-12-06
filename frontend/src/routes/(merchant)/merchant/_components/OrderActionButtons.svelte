@@ -6,9 +6,13 @@
 	 * Accept/Reject open dialogs hosted by `OrderDialogs` - render that component once on the page.
 	 */
 	import { Button } from '$lib/components/ui/button/index.js';
-	import { CookingPot, CheckCircle2, XCircle, Bike, PackageCheck, Sparkles } from 'lucide-svelte';
-	import { orderFlags, type MerchantOrder, type OrderActions } from '../_lib/orders.svelte';
+	import { CookingPot, CheckCircle2, XCircle, Bike, PackageCheck, Sparkles, Phone } from 'lucide-svelte';
+	import { hasRider, orderFlags, type MerchantOrder, type OrderActions } from '../_lib/orders.svelte';
+	import { merchantStore } from '../_lib/merchant.svelte';
 	import { tr } from '../_lib/format';
+	import { auth } from '$lib/stores/auth.svelte';
+	import { callStore } from '$lib/stores/call.svelte';
+	import OrderLiveChatDrawer from '$lib/components/orders/OrderLiveChatDrawer.svelte';
 
 	let {
 		order,
@@ -142,5 +146,56 @@
 		{#if f.dispatchDisabled}
 			<p class="text-[11px] text-slate-500">{t('accept_the_order_first_to_call_a_rider')}</p>
 		{/if}
+	{/if}
+
+	<!-- Merchant Live Communication Strip (Governed by Admin Call Policy) -->
+	{#if !['DELIVERED', 'CANCELLED', 'REFUNDED'].includes(order.status)}
+		<div class="flex items-center gap-1.5 flex-wrap pt-0.5">
+			<OrderLiveChatDrawer orderId={order.id} orderNumber={order.order_number} roleHint="merchant" />
+
+			{#if callStore.policy.master_enabled && callStore.merchantPolicy.merchant_can_call_customer}
+				<button
+					type="button"
+					onclick={() =>
+						callStore.startCall({
+							caller_name: merchantStore.profile?.name || auth.user?.full_name || 'Store',
+							caller_phone: auth.user?.phone || '',
+							caller_role: 'merchant',
+							target_type: 'customer',
+							target_user_id: order.customer_id,
+							order_id: order.id,
+							order_ref: order.order_number,
+							topic: `Order #${order.order_number} · Store Call`
+						})}
+					disabled={callStore.callState !== 'idle'}
+					class="inline-flex h-9 items-center gap-1 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 px-3 text-xs font-bold cursor-pointer disabled:opacity-50 transition-colors"
+				>
+					<Phone class="w-3.5 h-3.5 text-emerald-600" />
+					<span>{tr('Call Customer', 'কাস্টমার কল')}</span>
+				</button>
+			{/if}
+
+			{#if hasRider(order) && callStore.policy.master_enabled && callStore.merchantPolicy.merchant_can_call_rider}
+				<button
+					type="button"
+					onclick={() =>
+						callStore.startCall({
+							caller_name: merchantStore.profile?.name || auth.user?.full_name || 'Store',
+							caller_phone: auth.user?.phone || '',
+							caller_role: 'merchant',
+							target_type: 'rider',
+							target_driver_id: order.driver_id || order.rider_id,
+							order_id: order.id,
+							order_ref: order.order_number,
+							topic: `Order #${order.order_number} · Store Pickup Call`
+						})}
+					disabled={callStore.callState !== 'idle'}
+					class="inline-flex h-9 items-center gap-1 rounded-xl border border-violet-200 bg-violet-50 hover:bg-violet-100 text-violet-800 px-3 text-xs font-bold cursor-pointer disabled:opacity-50 transition-colors"
+				>
+					<Bike class="w-3.5 h-3.5 text-violet-600" />
+					<span>{tr('Call Rider', 'রাইডার কল')}</span>
+				</button>
+			{/if}
+		</div>
 	{/if}
 </div>

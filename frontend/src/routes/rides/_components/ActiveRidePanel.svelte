@@ -5,6 +5,8 @@
   import { Camera, CheckCircle2, Clock, Copy, Headphones, KeyRound, Loader2, Phone, QrCode, Radio, ScanLine, ShieldAlert, ShieldCheck, Star, XCircle, Zap } from "lucide-svelte";
   import { CANCEL_REASONS, STATUS_STEPS, formatBDT, getStatusSteps, statusBadgeText, stepIndex } from "../_lib/ride-data";
   import type { RideTrip } from "../_lib/types";
+  import { auth } from "$lib/stores/auth.svelte";
+  import { callStore } from "$lib/stores/call.svelte";
   import { onMount } from "svelte";
   import QRCode from "qrcode";
 
@@ -311,14 +313,37 @@
 												</p>
 											</div>
 										</div>
-										{#if activeRide.driver.user?.phone}
-											<a
-												href="tel:{activeRide.driver.user.phone}"
-												class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#00EB79] text-[#04110D] text-xs font-black shadow-xs hover:bg-[#00D16B] transition-colors"
-											>
-												<Phone class="w-3.5 h-3.5" /> {t('call')}
-											</a>
-										{/if}
+										<div class="flex items-center gap-1.5 shrink-0">
+											{#if callStore.policy.master_enabled && callStore.policy.allow_customer_rider_calls && !['completed', 'cancelled'].includes(activeRide.status)}
+												<button
+													type="button"
+													onclick={() =>
+														callStore.startCall({
+															caller_name: auth.user?.full_name || 'Passenger',
+															caller_phone: auth.user?.phone || '',
+															caller_role: 'customer',
+															target_type: 'rider',
+															target_driver_id: (activeRide as any).driver_id || activeRide.driver?.id,
+															target_name: activeRide.driver?.user?.full_name || 'KAZI Captain',
+															ride_id: activeRide.id,
+															topic: 'Active Ride Call (Masked)'
+														})}
+													disabled={callStore.callState !== 'idle'}
+													class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#00EB79] text-[#04110D] text-xs font-black shadow-xs hover:bg-[#00D16B] transition-colors cursor-pointer disabled:opacity-50"
+												>
+													<Phone class="w-3.5 h-3.5" />
+													{isBn ? 'ফ্রি কল' : 'Free Call'}
+												</button>
+											{/if}
+											{#if activeRide.driver.user?.phone}
+												<a
+													href="tel:{activeRide.driver.user.phone}"
+													class="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl border border-slate-300 dark:border-white/15 text-xs font-bold"
+												>
+													<Phone class="w-3 h-3" /> SIM
+												</a>
+											{/if}
+										</div>
 									</div>
 								</div>
 							{/if}

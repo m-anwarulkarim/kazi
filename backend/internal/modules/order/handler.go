@@ -15,6 +15,7 @@ import (
 	"github.com/kazi/delivery-platform/internal/models"
 	"github.com/kazi/delivery-platform/internal/modules/auth"
 	"github.com/kazi/delivery-platform/internal/modules/tracking"
+	"github.com/kazi/delivery-platform/internal/push"
 	"github.com/kazi/delivery-platform/internal/shared/response"
 	"github.com/kazi/delivery-platform/internal/shared/validator"
 	"gorm.io/gorm"
@@ -25,10 +26,16 @@ type OrderHandler struct {
 	hub         *tracking.Hub
 	db          *gorm.DB
 	authService auth.AuthService
+	pusher      push.Sender
 }
 
 func NewOrderHandler(service OrderService, hub *tracking.Hub, db *gorm.DB, authService auth.AuthService) *OrderHandler {
+	EnsureOrderChatSchema(db)
 	return &OrderHandler{service: service, hub: hub, db: db, authService: authService}
+}
+
+func (h *OrderHandler) SetPusher(p push.Sender) {
+	h.pusher = p
 }
 
 func (h *OrderHandler) RegisterRoutes(r chi.Router, authMiddleware, optionalAuthMiddleware func(http.Handler) http.Handler) {
@@ -57,6 +64,8 @@ func (h *OrderHandler) RegisterRoutes(r chi.Router, authMiddleware, optionalAuth
 		protected.Post("/{id}/reorder", h.Reorder)
 		protected.Post("/{id}/tip", h.AddTip)
 		protected.Post("/{id}/photo", h.UploadDeliveryPhoto)
+		protected.Get("/{id}/chat", h.ListOrderChatMessages)
+		protected.Post("/{id}/chat", h.SendOrderChatMessage)
 		protected.Post("/{id}/sos", h.TriggerOrderSOS)
 		protected.Patch("/{id}/dropoff-mode", h.UpdateDropoffMode)
 		protected.Post("/{id}/change-address", h.ChangeAddress)

@@ -52,11 +52,66 @@ export interface CallSession {
 	answered_by_name?: string;
 	duration_sec: number;
 	delivered?: boolean;
+	is_on_hold?: boolean;
+	callback_resolved?: boolean;
+	qa_tag?: string;
+	qa_notes?: string;
+	customer_rating?: number;
 	participants?: CallParticipant[];
 	started_at: string;
 	answered_at?: string;
 	ended_at?: string;
 }
+
+export interface CallPolicySettings {
+	master_enabled: boolean;
+	allow_guest_to_support: boolean;
+	allow_customer_to_support: boolean;
+	allow_customer_to_merchant_preorder: boolean;
+	allow_customer_to_merchant_order: boolean;
+	allow_customer_rider_calls: boolean;
+	allow_merchant_to_support: boolean;
+	allow_merchant_to_customer: boolean;
+	allow_merchant_to_rider: boolean;
+	allow_rider_to_support: boolean;
+	allow_rider_to_merchant: boolean;
+	mask_customer_rider_phone: boolean;
+	mask_customer_merchant_phone: boolean;
+	recording_mode: 'all_calls' | 'support_only' | 'off' | string;
+	ring_timeout_sec: number;
+	max_call_duration_min: number;
+	post_delivery_grace_min: number;
+	rate_limit_per_min: number;
+	support_24x7: boolean;
+	support_open_hour: number;
+	support_close_hour: number;
+	offline_message_bn: string;
+}
+
+const DEFAULT_CALL_POLICY: CallPolicySettings = {
+	master_enabled: true,
+	allow_guest_to_support: true,
+	allow_customer_to_support: true,
+	allow_customer_to_merchant_preorder: false,
+	allow_customer_to_merchant_order: true,
+	allow_customer_rider_calls: true,
+	allow_merchant_to_support: true,
+	allow_merchant_to_customer: true,
+	allow_merchant_to_rider: true,
+	allow_rider_to_support: true,
+	allow_rider_to_merchant: true,
+	mask_customer_rider_phone: true,
+	mask_customer_merchant_phone: true,
+	recording_mode: 'all_calls',
+	ring_timeout_sec: 60,
+	max_call_duration_min: 15,
+	post_delivery_grace_min: 0,
+	rate_limit_per_min: 4,
+	support_24x7: true,
+	support_open_hour: 8,
+	support_close_hour: 23,
+	offline_message_bn: 'সাপোর্ট লাইন এখন বন্ধ আছে — অনুগ্রহ করে একটু পর আবার কল দিন।'
+};
 
 class CallStore {
 	// Active call (either as caller or as receiver/agent)
@@ -65,9 +120,23 @@ class CallStore {
 	callState = $state<'idle' | 'calling' | 'ringing' | 'connecting' | 'connected' | 'unavailable'>('idle');
 	statusNotice = $state<string>('');
 	muted = $state(false);
+	onHold = $state(false);
 	elapsedSec = $state(0);
 	isRecording = $state(false);
 	remoteParticipants = $state<string[]>([]);
+	ratingPromptCall = $state<{ id: string; targetName: string } | null>(null);
+	policy = $state<CallPolicySettings>({ ...DEFAULT_CALL_POLICY });
+	merchantPolicy = $state<{
+		merchant_can_call_customer: boolean;
+		merchant_can_call_rider: boolean;
+		call_receive_mode: string;
+	}>({
+		merchant_can_call_customer: true,
+		merchant_can_call_rider: true,
+		call_receive_mode: 'inherit'
+	});
+	// All active platform calls (visible to Admin Supervisor)
+	platformActiveCalls = $state<CallSession[]>([]);
 
 	// Admin incoming ringing queue (target_type = 'admin')
 	incomingCalls = $state<CallSession[]>([]);
@@ -123,6 +192,35 @@ class CallStore {
 				// ignore if BroadcastChannel blocked
 			}
 		}
+		if (typeof window !== 'undefined') {
+			void this.refreshPolicy();
+		}
+	}
+
+	async refreshPolicy(merchantId?: string): Promise<{
+		settings: CallPolicySettings;
+		merchant_policy?: Record<string, any>;
+	}> {
+		try {
+			const q = merchantId ? `?merchant_id=${encodeURIComponent(merchantId)}` : '';
+			const res = await api.get<{ settings: CallPolicySettings; merchant_policy?: any }>(
+				`/calls/public-policy${q}`
+			);
+			if (res.success && res.data?.settings) {
+				this.policy = { ...DEFAULT_CALL_POLICY, ...res.data.settings };
+				if (!merchantId && res.data.merchant_policy) {
+					this.merchantPolicy = {
+						merchant_can_call_customer: Boolean(res.data.merchant_policy.merchant_can_call_customer ?? true),
+						merchant_can_call_rider: Boolean(res.data.merchant_policy.merchant_can_call_rider ?? true),
+						call_receive_mode: String(res.data.merchant_policy.call_receive_mode || 'inherit')
+					};
+				}
+				return { settings: this.policy, merchant_policy: res.data.merchant_policy };
+			}
+		} catch {
+			// fallback to default policy
+		}
+		return { settings: this.policy };
 	}
 
 	private broadcastSync(msg: { type: string; callId?: string }) {
@@ -159,6 +257,14 @@ class CallStore {
 
 	private startMixedRecording(callId: string) {
 		if (typeof window === 'undefined' || typeof MediaRecorder === 'undefined' || !this.room) return;
+		if (this.policy.recording_mode === 'off') return;
+		if (
+			this.policy.recording_mode === 'support_only' &&
+			this.activeCall?.target_type !== 'admin' &&
+			this.activeCall?.caller_role !== 'admin'
+		) {
+			return;
+		}
 		this.stopAndUploadRecording();
 		try {
 			const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
@@ -268,6 +374,11 @@ class CallStore {
 		this.elapsedSec = 0;
 		this.elapsedTimer = setInterval(() => {
 			this.elapsedSec += 1;
+			const maxSec = Math.max(60, (this.policy.max_call_duration_min || 15) * 60);
+			if (this.elapsedSec >= maxSec && this.callState === 'connected') {
+				toast.info('সর্বোচ্চ কল সময়সীমা পূর্ণ হওয়ায় কলটি শেষ হয়েছে');
+				void this.endCall();
+			}
 		}, 1000);
 	}
 
@@ -365,6 +476,11 @@ class CallStore {
 	}
 
 	private cleanupLocalState() {
+		const endedCall = this.activeCall;
+		const wasCaller = this.roleMode === 'caller';
+		const wasConnected = this.callState === 'connected';
+		const lasted = this.elapsedSec;
+
 		this.sessionSeq += 1;
 		callRingtone.stop();
 		this.stopAndUploadRecording();
@@ -379,7 +495,22 @@ class CallStore {
 		this.callState = 'idle';
 		this.statusNotice = '';
 		this.muted = false;
+		this.onHold = false;
 		this.elapsedSec = 0;
+
+		if (
+			endedCall &&
+			wasCaller &&
+			wasConnected &&
+			lasted >= 2 &&
+			endedCall.caller_role !== 'admin' &&
+			endedCall.target_type === 'admin'
+		) {
+			this.ratingPromptCall = {
+				id: endedCall.id,
+				targetName: endedCall.answered_by_name || endedCall.target_name || 'KAZI Support'
+			};
+		}
 	}
 
 	private showUnavailable(message: string, callIdToEnd?: string) {
@@ -419,6 +550,7 @@ class CallStore {
 			target_driver_id?: string;
 			target_name?: string;
 			order_id?: string;
+			ride_id?: string;
 			order_ref?: string;
 			topic?: string;
 		} = {}
@@ -496,15 +628,23 @@ class CallStore {
 								);
 								return;
 							}
-						} else if (st.data.status === 'active' && this.callState !== 'connected') {
-							callRingtone.stop();
-							this.callState = 'connected';
-							this.startElapsedTimer();
-							// If admin initiated outbound call, record from admin caller side too
-							if (opts.caller_role === 'admin') {
-								this.startMixedRecording(callId);
+						} else if (st.data.status === 'active') {
+							if (this.callState !== 'connected') {
+								callRingtone.stop();
+								this.callState = 'connected';
+								this.startElapsedTimer();
+								if (opts.caller_role === 'admin') {
+									this.startMixedRecording(callId);
+								}
+								toast.success(`সংযুক্ত হয়েছে: ${st.data.answered_by_name || targetLabel}`);
 							}
-							toast.success(`সংযুক্ত হয়েছে: ${st.data.answered_by_name || targetLabel}`);
+							if (st.data.is_on_hold && !this.onHold) {
+								this.onHold = true;
+								callRingtone.startHoldMusic();
+							} else if (!st.data.is_on_hold && this.onHold) {
+								this.onHold = false;
+								callRingtone.stop();
+							}
 						} else if (st.data.status === 'rejected') {
 							this.showUnavailable(`${targetLabel} এখন ব্যস্ত আছেন — একটু পর আবার কল দিন।`);
 						} else if (st.data.status === 'missed') {
@@ -598,6 +738,7 @@ class CallStore {
 					(c) => !this.cancelledIds.has(c.id) && c.id !== this.activeCall?.id
 				);
 				this.incomingCalls = ringingList;
+				this.platformActiveCalls = Array.isArray(res.data.active) ? res.data.active : [];
 
 				if (ringingList.length > 0 && this.callState === 'idle') {
 					callRingtone.start();
@@ -746,6 +887,72 @@ class CallStore {
 			this.muted = nextMuted;
 		} catch {
 			// ignore
+		}
+	}
+
+	async toggleHold() {
+		if (!this.activeCall || this.callState !== 'connected') return;
+		const nextHold = !this.onHold;
+		try {
+			const res = await api.post<{ is_on_hold: boolean }>(`/calls/${this.activeCall.id}/hold`, {
+				on_hold: nextHold
+			});
+			if (res.success) {
+				this.onHold = Boolean(res.data?.is_on_hold ?? nextHold);
+				if (this.room) {
+					await this.room.localParticipant.setMicrophoneEnabled(!this.onHold);
+					this.muted = this.onHold;
+				}
+				toast.info(this.onHold ? 'কল হোল্ডে রাখা হয়েছে (Hold Music চালু)' : 'কল পুনরায় সচল হয়েছে');
+			}
+		} catch {
+			toast.error('কল হোল্ড পরিবর্তন করা যায়নি');
+		}
+	}
+
+	async submitRating(callId: string, rating: number) {
+		this.ratingPromptCall = null;
+		try {
+			await api.post(`/calls/${callId}/rating`, { rating });
+			toast.success('ধন্যবাদ! আপনার মূল্যবান রেটিং যুক্ত হয়েছে ⭐');
+		} catch {
+			// ignore
+		}
+	}
+
+	dismissRatingPrompt() {
+		this.ratingPromptCall = null;
+	}
+
+	async joinAsSupervisor(callId: string) {
+		if (this.callState !== 'idle') return;
+		this.sessionSeq += 1;
+		const mySeq = this.sessionSeq;
+		this.roleMode = 'agent';
+		this.callState = 'connecting';
+		try {
+			const res = await api.post<{
+				call: CallSession;
+				livekit_url: string;
+				token: string;
+			}>(`/calls/${callId}/join-supervisor`, {});
+			if (this.sessionSeq !== mySeq) return;
+			if (!res.success || !res.data) {
+				toast.error(res.message || 'সুপারভাইজার হিসেবে যুক্ত হওয়া যায়নি');
+				this.cleanupLocalState();
+				return;
+			}
+			this.activeCall = res.data.call;
+			await this.joinLiveKitRoom(res.data.livekit_url, res.data.token, mySeq);
+			if (this.sessionSeq !== mySeq) return;
+			this.callState = 'connected';
+			this.startElapsedTimer();
+			toast.success(`সুপারভাইজার মোডে কলে যুক্ত হয়েছেন: ${res.data.call.caller_name}`);
+		} catch (e: any) {
+			if (this.sessionSeq === mySeq) {
+				toast.error(e?.message || 'সুপারভাইজার জয়েন ব্যর্থ হয়েছে');
+				this.cleanupLocalState();
+			}
 		}
 	}
 

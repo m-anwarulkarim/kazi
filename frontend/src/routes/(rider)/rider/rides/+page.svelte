@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { onMount, onDestroy } from 'svelte';
 	import { api } from '$lib/api';
+	import { auth } from '$lib/stores/auth.svelte';
+	import { callStore } from '$lib/stores/call.svelte';
 	import { userLocation } from '$lib/stores/location.svelte';
 	import { initPushNotifications } from '$lib/utils/push-notifications';
 	import { calculateDistanceKm, formatDistanceLabel, getDeliveryEstimate } from '$lib/utils/delivery-eta';
@@ -722,15 +724,38 @@
 							</p>
 						</div>
 					</div>
-					{#if activeRide.rider?.phone}
-						<a
-							href="tel:{activeRide.rider.phone}"
-							class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shrink-0"
-						>
-							<Phone class="w-3.5 h-3.5" />
-							{t('call')}
-						</a>
-					{/if}
+					<div class="flex items-center gap-1.5 shrink-0">
+						{#if callStore.policy.master_enabled && callStore.policy.allow_customer_rider_calls && !['completed', 'cancelled'].includes(activeRide.status)}
+							<button
+								type="button"
+								onclick={() =>
+									callStore.startCall({
+										caller_name: auth.user?.full_name || 'KAZI Captain',
+										caller_phone: auth.user?.phone || '',
+										caller_role: 'rider',
+										target_type: 'customer',
+										target_user_id: activeRide!.rider?.id,
+										target_name: activeRide!.rider?.full_name || 'Passenger',
+										ride_id: activeRide!.id,
+										topic: 'Captain Ride Call (Masked)'
+									})}
+								disabled={callStore.callState !== 'idle'}
+								class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black cursor-pointer disabled:opacity-50"
+							>
+								<Phone class="w-3.5 h-3.5" />
+								{i18n.isBangla ? 'ফ্রি কল (মাস্কড)' : 'Free Call'}
+							</button>
+						{/if}
+						{#if activeRide.rider?.phone}
+							<a
+								href="tel:{activeRide.rider.phone}"
+								class="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold"
+							>
+								<Phone class="w-3 h-3" />
+								SIM
+							</a>
+						{/if}
+					</div>
 				</div>
 
 				<!-- Fare & Payment -->

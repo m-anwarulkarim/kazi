@@ -9,7 +9,7 @@
 class CallRingtone {
 	private ctx: AudioContext | null = null;
 	private loopTimer: ReturnType<typeof setInterval> | null = null;
-	private activeMode: 'none' | 'incoming' | 'ringback' = 'none';
+	private activeMode: 'none' | 'incoming' | 'ringback' | 'hold' = 'none';
 	private activeNodes: Array<{ osc: OscillatorNode; gain: GainNode }> = [];
 
 	private ensureContext(): AudioContext | null {
@@ -145,6 +145,48 @@ class CallRingtone {
 			if (this.activeMode !== 'ringback') return;
 			this.playRingbackBurst();
 		}, 3200);
+	}
+
+	private playHoldPhrase() {
+		if (this.activeMode !== 'hold') return;
+		const ctx = this.ensureContext();
+		if (!ctx) return;
+
+		// Soft ambient lounge marimba/harp progression (Fmaj7 -> Cmaj7) while on hold
+		const notes = [
+			{ freq: 349.23, delay: 0.0, dur: 0.7 },
+			{ freq: 440.0, delay: 0.45, dur: 0.7 },
+			{ freq: 523.25, delay: 0.9, dur: 0.8 },
+			{ freq: 659.25, delay: 1.35, dur: 0.95 },
+			{ freq: 587.33, delay: 2.0, dur: 0.75 },
+			{ freq: 523.25, delay: 2.55, dur: 1.0 }
+		];
+		const now = ctx.currentTime;
+		for (const n of notes) {
+			const osc = ctx.createOscillator();
+			const gain = ctx.createGain();
+			osc.type = 'triangle';
+			osc.frequency.setValueAtTime(n.freq, now + n.delay);
+			gain.gain.setValueAtTime(0.0001, now + n.delay);
+			gain.gain.exponentialRampToValueAtTime(0.06, now + n.delay + 0.08);
+			gain.gain.exponentialRampToValueAtTime(0.0001, now + n.delay + n.dur);
+			osc.connect(gain);
+			gain.connect(ctx.destination);
+			this.trackNode(osc, gain);
+			osc.start(now + n.delay);
+			osc.stop(now + n.delay + n.dur + 0.05);
+		}
+	}
+
+	startHoldMusic() {
+		if (this.activeMode === 'hold') return;
+		this.stop();
+		this.activeMode = 'hold';
+		this.playHoldPhrase();
+		this.loopTimer = setInterval(() => {
+			if (this.activeMode !== 'hold') return;
+			this.playHoldPhrase();
+		}, 3800);
 	}
 
 	playUnavailableTone() {
