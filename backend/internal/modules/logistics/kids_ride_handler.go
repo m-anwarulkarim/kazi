@@ -12,6 +12,9 @@ import (
 
 // RegisterKidsRideRoutes registers customer/parent and driver kids ride endpoints
 func (h *LogisticsHandler) RegisterKidsRideRoutes(r chi.Router, authMiddleware func(http.Handler) http.Handler) {
+	// Public verified school directory
+	r.Get("/kids/schools", h.ListSchoolInstitutions)
+
 	r.Group(func(p chi.Router) {
 		p.Use(authMiddleware)
 
@@ -22,6 +25,13 @@ func (h *LogisticsHandler) RegisterKidsRideRoutes(r chi.Router, authMiddleware f
 		p.Delete("/kids/profiles/{id}", h.DeleteChildProfile)
 		p.Post("/kids/profiles/{id}/guardians", h.AddAuthorizedGuardian)
 		p.Delete("/kids/guardians/{id}", h.DeleteAuthorizedGuardian)
+
+		// School Management (Verified Schools, Daily Attendance / Absent Toggle, Gate Handover PIN, Transport Passes)
+		p.Post("/kids/schools", h.CreateSchoolInstitution)
+		p.Get("/kids/school-overview", h.GetKidsSchoolOverview)
+		p.Post("/kids/attendance/absent", h.ToggleChildAbsentToday)
+		p.Post("/kids/attendance/checkin", h.RecordSchoolCheckin)
+		p.Post("/kids/transport-pass", h.UpsertSchoolTransportPass)
 
 		// Recurring School Schedule
 		p.Get("/kids/recurring", h.ListRecurringKidsRides)

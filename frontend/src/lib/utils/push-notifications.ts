@@ -2,7 +2,7 @@ import { initializeApp, type FirebaseApp } from 'firebase/app';
 import { getMessaging, getToken, onMessage, type Messaging } from 'firebase/messaging';
 import { api } from '$lib/api';
 import { toast } from 'svelte-sonner';
-import { showDesktopNotification } from './desktop-notification';
+import { showDesktopNotification, isDuplicateNotification } from './desktop-notification';
 import { Capacitor } from '@capacitor/core';
 import { t } from '$lib/i18n/index.svelte.js';
 import { getAccessToken, getRefreshTokenValue } from '$lib/auth/tab-session';
@@ -49,9 +49,17 @@ function attachForegroundListener(msg: Messaging) {
 	onMessage(msg, (payload) => {
 		const title = payload.notification?.title || payload.data?.title || 'KAZI SuperApp';
 		const body = payload.notification?.body || payload.data?.body || '';
-		const linkUrl = payload.data?.link_url || '/';
-		toast.success(title, { description: body || undefined });
-		showDesktopNotification(title, { body, linkUrl });
+		const image = payload.notification?.image || payload.data?.image_url || payload.data?.image || undefined;
+		const linkUrl = payload.data?.link_url || payload.data?.click_url || '/';
+		const tag = payload.data?.notification_id || payload.data?.id || payload.messageId || undefined;
+		const contentKey = `fg:${title.trim().toLowerCase()}|${body.trim().toLowerCase()}`;
+		// Skip if WebSocket already delivered & displayed this exact notification within 15s
+		if (isDuplicateNotification(contentKey)) return;
+		toast.success(title, {
+			description: body || undefined,
+			action: linkUrl && linkUrl !== '/' ? { label: 'দেখুন →', onClick: () => { window.location.href = linkUrl; } } : undefined
+		});
+		showDesktopNotification(title, { body, image, linkUrl, tag });
 	});
 }
 

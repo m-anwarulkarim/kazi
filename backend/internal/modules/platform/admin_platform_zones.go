@@ -96,26 +96,37 @@ func (h *Handler) ListCities(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) ListZones(w http.ResponseWriter, r *http.Request) {
+	EnsureZoneManagementSchema(h.db)
 	zones := make([]struct {
-		ID          uuid.UUID `json:"id"`
-		CityID      uuid.UUID `json:"city_id"`
-		CityName    string    `json:"city_name"`
-		Name        string    `json:"name"`
-		Type        string    `json:"type"`
-		IsActive    bool      `json:"is_active"`
-		StoreCount  int64     `json:"store_count"`
-		DriverCount int64     `json:"driver_count"`
-		Lat         float64   `json:"lat"`
-		Lng         float64   `json:"lng"`
-		CreatedAt   time.Time `json:"created_at"`
+		ID               uuid.UUID `json:"id"`
+		CityID           uuid.UUID `json:"city_id"`
+		CityName         string    `json:"city_name"`
+		Name             string    `json:"name"`
+		Type             string    `json:"type"`
+		IsActive         bool      `json:"is_active"`
+		StoreCount       int64     `json:"store_count"`
+		DriverCount      int64     `json:"driver_count"`
+		ReturnPointCount int64     `json:"return_point_count"`
+		ExcludedCount    int64     `json:"excluded_count"`
+		IncludedCount    int64     `json:"included_count"`
+		Lat              float64   `json:"lat"`
+		Lng              float64   `json:"lng"`
+		AvgRadiusKm      float64   `json:"avg_radius_km"`
+		BoundaryGeoJSON  string    `json:"boundary_geojson"`
+		CreatedAt        time.Time `json:"created_at"`
 	}, 0)
 	err := h.db.WithContext(r.Context()).Raw(`
 		SELECT z.id, z.city_id, COALESCE(c.name, 'Dhaka') AS city_name, z.name,
 		       COALESCE(z.type, 'area') AS type, z.is_active, z.created_at,
 		       (SELECT COUNT(*) FROM merchants m WHERE m.zone_id = z.id AND m.deleted_at IS NULL) AS store_count,
 		       (SELECT COUNT(*) FROM drivers d WHERE d.zone_id = z.id AND d.deleted_at IS NULL) AS driver_count,
+		       (SELECT COUNT(*) FROM return_points rp WHERE rp.zone_id = z.id AND rp.is_active = true) AS return_point_count,
+		       (SELECT COUNT(*) FROM zone_postcode_rules zpr WHERE zpr.zone_id = z.id AND zpr.rule_type = 'exclude') AS excluded_count,
+		       (SELECT COUNT(*) FROM zone_postcode_rules zpr WHERE zpr.zone_id = z.id AND zpr.rule_type = 'include') AS included_count,
 		       CASE WHEN z.boundary IS NOT NULL THEN ST_Y(ST_Centroid(z.boundary::geometry)) ELSE 23.7808 END AS lat,
-		       CASE WHEN z.boundary IS NOT NULL THEN ST_X(ST_Centroid(z.boundary::geometry)) ELSE 90.4000 END AS lng
+		       CASE WHEN z.boundary IS NOT NULL THEN ST_X(ST_Centroid(z.boundary::geometry)) ELSE 90.4000 END AS lng,
+		       CASE WHEN z.boundary IS NOT NULL THEN ROUND((GREATEST(0.5, SQRT(ST_Area(z.boundary) / 3.14159265) / 1000.0))::numeric, 2)::float8 ELSE 2.0 END AS avg_radius_km,
+		       CASE WHEN z.boundary IS NOT NULL THEN ST_AsGeoJSON(z.boundary::geometry) ELSE '' END AS boundary_geojson
 		FROM zones z
 		LEFT JOIN cities c ON c.id = z.city_id
 		ORDER BY c.name ASC, z.name ASC`).Scan(&zones).Error

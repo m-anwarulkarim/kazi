@@ -13,6 +13,7 @@
     type MapCircle,
     type MapMarker,
   } from "$lib/components/map/leaflet-map.svelte";
+  import ZoneOperationsPanel, { type ManagedZone } from "./ZoneOperationsPanel.svelte";
   import { toast } from "svelte-sonner";
   import {
     MapPin,
@@ -34,6 +35,7 @@
     Loader2,
     Building2,
     Crosshair,
+    Compass,
   } from "lucide-svelte";
 
   interface CityRow {
@@ -52,8 +54,13 @@
     is_active: boolean;
     store_count?: number;
     driver_count?: number;
+    return_point_count?: number;
+    excluded_count?: number;
+    included_count?: number;
     lat?: number | null;
     lng?: number | null;
+    avg_radius_km?: number;
+    boundary_geojson?: string;
     created_at?: string;
   }
 
@@ -112,6 +119,9 @@
   // Delete Confirmation Modal
   let deleteTarget = $state<ZoneRow | null>(null);
   let deleting = $state(false);
+
+  // Enterprise Zone Operations Panel (Polygon/Circle, Postcodes, 360° Return Points & Drivers)
+  let managingZone = $state<ManagedZone | null>(null);
 
   function escapeHtml(text: string): string {
     return text
@@ -1068,12 +1078,20 @@
                   {#if togglingId === z.id}
                     {t('minv_btn_updating')}
                   {:else}
-                    z.is_active ? (t('active')) : (t('inactive'))
+                    {z.is_active ? t('active') : t('inactive')}
                   {/if}
                 </span>
               </div>
 
-              <div class="flex items-center gap-1.5">
+              <div class="flex items-center gap-1.5 flex-wrap justify-end">
+                <Button
+                  size="sm"
+                  onclick={() => (managingZone = z)}
+                  class="h-8 px-2.5 rounded-xl text-[11px] font-bold cursor-pointer bg-primary hover:bg-primary/90 text-primary-foreground shadow-2xs"
+                >
+                  <Compass class="w-3.5 h-3.5 mr-1" />
+                  {isBn ? 'কন্ট্রোল / ৩৬০°' : 'Manage 360°'}
+                </Button>
                 <Button
                   size="sm"
                   variant="outline"
@@ -1408,4 +1426,14 @@
       </div>
     </div>
   </div>
+{/if}
+
+{#if managingZone}
+  <ZoneOperationsPanel
+    zone={managingZone}
+    onClose={() => (managingZone = null)}
+    onUpdated={() => {
+      loadData();
+    }}
+  />
 {/if}

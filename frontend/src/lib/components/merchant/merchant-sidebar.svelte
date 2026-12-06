@@ -9,6 +9,7 @@
 	import MerchantSidebarNav from './merchant-sidebar-nav.svelte';
 	import { getMerchantMainNavItems, type MerchantNavItem } from './merchant-nav';
 	import { badgeCounts } from '$lib/stores/badge-counts.svelte';
+	import { businessTypeRegistry } from '$lib/config/business-types-registry.svelte';
 	import RoleSwitcher from '$lib/components/auth/RoleSwitcher.svelte';
 	import AccountSwitcher from '$lib/components/auth/AccountSwitcher.svelte';
 	import StoreSwitcher from '$lib/components/auth/StoreSwitcher.svelte';
@@ -60,6 +61,7 @@
 		}
 
 		window.addEventListener('keydown', handleKeyDown);
+		businessTypeRegistry.load();
 		badgeCounts.fetch();
 		badgeCounts.connectWS();
 		return () => {

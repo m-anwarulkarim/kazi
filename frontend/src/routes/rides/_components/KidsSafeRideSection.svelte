@@ -10,6 +10,7 @@
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import * as Dialog from '$lib/components/ui/dialog/index.js';
 	import { toast } from 'svelte-sonner';
+	import SchoolManagementPanel from './SchoolManagementPanel.svelte';
 	import {
 		ShieldCheck,
 		Baby,
@@ -36,6 +37,7 @@
 	} from 'lucide-svelte';
 
 	interface Props {
+		subTab?: 'single' | 'recurring' | 'profiles' | 'school_mgmt';
 		pickupAddress?: string;
 		dropoffAddress?: string;
 		pickupLat?: number;
@@ -55,6 +57,7 @@
 	}
 
 	let {
+		subTab = $bindable<'single' | 'recurring' | 'profiles' | 'school_mgmt'>('school_mgmt'),
 		pickupAddress = $bindable(''),
 		dropoffAddress = $bindable(''),
 		pickupLat = 0,
@@ -78,9 +81,6 @@
 	// Suggestion dropdown states
 	let showPickupSuggestions = $state(false);
 	let showDropoffSuggestions = $state(false);
-
-	// Active tab inside kids section
-	let subTab = $state<'single' | 'recurring' | 'profiles'>('single');
 
 	// Data
 	let children = $state<any[]>([]);
@@ -360,8 +360,8 @@
 </script>
 
 <div class="space-y-6">
-	<!-- Top Sub-Nav Switcher -->
-	<div class="flex items-center gap-2 p-1.5 rounded-2xl bg-slate-100 dark:bg-white/5 border border-slate-200/80 dark:border-white/10 max-w-md mx-auto">
+	<!-- Top Sub-Nav Switcher (Responsive 2x2 on mobile, 4-col on desktop) -->
+	<div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 p-1.5 rounded-2xl bg-slate-100 dark:bg-white/5 border border-slate-200/80 dark:border-white/10 max-w-2xl mx-auto">
 		<button
 			type="button"
 			onclick={() => (subTab = 'single')}
@@ -389,9 +389,24 @@
 		>
 			{isBn ? 'চাইল্ড প্রোফাইল' : 'Child Profiles'}
 		</button>
+		<button
+			type="button"
+			onclick={() => (subTab = 'school_mgmt')}
+			class="flex-1 py-2 px-3 rounded-xl text-xs font-bold transition-all cursor-pointer {subTab === 'school_mgmt'
+				? 'bg-white dark:bg-[#00EB79] text-slate-900 dark:text-[#04110D] shadow-sm'
+				: 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'}"
+		>
+			{isBn ? 'স্কুল ম্যানেজমেন্ট' : 'School Hub'}
+		</button>
 	</div>
 
-	{#if subTab === 'profiles'}
+	{#if subTab === 'school_mgmt'}
+		<SchoolManagementPanel
+			{children}
+			bind:selectedChildId
+			onOpenAddChild={() => (showAddChildModal = true)}
+		/>
+	{:else if subTab === 'profiles'}
 		<!-- Profiles Management Card -->
 		<Card class="rounded-3xl border-slate-200/80 dark:border-white/10 shadow-sm bg-white dark:bg-[#051811]">
 			<CardContent class="p-6 space-y-6">

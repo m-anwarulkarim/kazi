@@ -31,6 +31,7 @@
 
 
 	let activeCategory = $state<CategoryTabKey>('rides');
+	let kidsSubTab = $state<'single' | 'recurring' | 'profiles' | 'school_mgmt'>('school_mgmt');
 	let heroSearchQuery = $state('');
 	let showHeroSuggestions = $state(false);
 	let openFaqIndex = $state<number | null>(0);
@@ -69,13 +70,15 @@
 		},
 		{
 			key: 'school' as CategoryTabKey,
-			title: t('school_rides'),
-			subtitle: t('safe_packages_for_kids'),
-			bannerTitle: '',
-			bannerDesc: t('with_just_a_tap_you_can_purchase_a_school_rides_pa'),
+			title: isBn ? 'স্কুল রাইডস ও ম্যানেজমেন্ট' : 'School Rides & Management',
+			subtitle: isBn ? 'নিরাপদ স্কুল পুল, অ্যাটেনডেন্স ও মাসিক পাস' : 'Safe school hub, attendance & passes',
+			bannerTitle: isBn ? 'স্কুল ম্যানেজমেন্ট ও সেফরাইড™' : 'School Management & SafeRide™',
+			bannerDesc: isBn
+				? 'ভেরিফায়েড স্কুল ও মাদ্রাসা ডিরেক্টরি, ৪-ডিজিট গেট হ্যান্ডওভার পিন, ১-ট্যাপ ছুটি (Absent), লাইভ ট্র্যাকিং ও মাসিক ট্রান্সপোর্ট পাস — সব এক জায়গায়।'
+				: 'Verified school directory, 4-digit Gate Handover PIN, 1-tap Absent toggle, live parent tracking & monthly school transport passes — all in one hub.',
 			bannerImage: '/images/rides/banner-school.jpg',
 			vehicle: 'car' as const,
-			showTitleInBanner: false
+			showTitleInBanner: true
 		}
 	]);
 
@@ -83,16 +86,22 @@
 
 	const SCHOOL_HIGHLIGHTS = $derived([
 		{
-			title: t('daily_school_commute'),
-			desc: t('trusted_verified_captains_for_daily_school_pickups')
+			title: isBn ? 'ভেরিফায়েড স্কুল ও গেট পিন' : 'Verified Schools & Gate PIN',
+			desc: isBn
+				? 'ডেইলি ৪-ডিজিট গেট হ্যান্ডওভার পিন দিয়ে টিচার বা গার্ডের কাছে নিরাপদ হস্তান্তর ও ইনস্ট্যান্ট নোটিফিকেশন।'
+				: 'Daily 4-digit Gate Handover PIN verified with school guards & teachers, with instant parent alerts.'
 		},
 		{
-			title: t('upfront_fares'),
-			desc: t('transparent_upfront_rates_with_zero_hidden_charges')
+			title: isBn ? 'ডেইলি অ্যাটেনডেন্স ও ১-ট্যাপ ছুটি' : 'Daily Attendance & 1-Tap Absent',
+			desc: isBn
+				? 'সন্তান স্কুলে না গেলে ১ ট্যাপে Absent মার্ক করুন — ড্রাইভারের রুট থেকে আজকের পিকআপ অটো স্কিপ হবে।'
+				: 'Mark your child absent in 1 tap so the driver automatically skips today’s pickup without calls.'
 		},
 		{
-			title: t('your_kids_are_in_safe_hands'),
-			desc: t('realtime_tracking_4digit_safety_pin_and_notificati')
+			title: isBn ? 'মাসিক ও টার্ম ট্রান্সপোর্ট পাস' : 'Monthly & Term Transport Pass',
+			desc: isBn
+				? 'সাপ্তাহিক, মাসিক বা ৩ মাসের ফিক্সড স্কুল পাস — নির্ধারিত চাইল্ডকেয়ার-ভেরিফায়েড ক্যাপ্টেন ও লাইভ ট্র্যাকিং।'
+				: 'Flexible weekly, monthly, or term school passes with dedicated vetted captains & 24/7 live tracking.'
 		}
 	]);
 
@@ -174,10 +183,15 @@
 		},
 		{
 			id: 'kids',
-			name: t('kids_family'),
-			pillSub: t('child_safety_care'),
-			desc: t('safe_family_rides_with_courteous_vetted_captains_4'),
-			cta: t('book_kids'),
+			name: isBn ? 'কিডস, ফ্যামিলি ও স্কুল ম্যানেজমেন্ট' : 'Kids, Family & School Management',
+			pillSub: isBn ? 'স্কুল হাব ও সেফরাইড™' : 'School Hub & SafeRide™',
+			desc: isBn
+				? 'সম্পূর্ণ স্কুল ট্রান্সপোর্ট ও ম্যানেজমেন্ট সিস্টেম — ভেরিফায়েড স্কুল ও মাদ্রাসা, ৪-ডিজিট গেট হ্যান্ডওভার পিন, ডেইলি অ্যাটেনডেন্স, ১-ট্যাপ ছুটি (Absent), মাসিক স্কুল পাস এবং ২৪/৭ লাইভ ট্র্যাকিং।'
+				: 'Complete School Management & Safe Family Rides — verified schools & campuses, 4-digit Gate Handover PIN, daily attendance & 1-tap Absent toggle, monthly transport passes, and 24/7 live tracking.',
+			cta: isBn ? 'স্কুল ম্যানেজমেন্ট হাব খুলুন →' : 'Open School Management Hub →',
+			badges: isBn
+				? ['ভেরিফায়েড স্কুল', 'গেট হ্যান্ডওভার পিন', '১-ট্যাপ ছুটি', 'মাসিক পাস']
+				: ['Verified Schools', 'Gate Handover PIN', '1-Tap Absent', 'Monthly Pass'],
 			image: '/images/rides/fleet-kids.jpg',
 			vehicle: 'car' as const,
 			icon: Baby
@@ -513,10 +527,11 @@
 		label: string,
 		presetDrop?: RidePreset | null
 	) {
-		if (label.toLowerCase().includes('kids') || label.toLowerCase().includes('child') || label.toLowerCase().includes('school')) {
+		if (label.toLowerCase().includes('kids') || label.toLowerCase().includes('child') || label.toLowerCase().includes('school') || label.includes('স্কুল') || label.includes('কিডস')) {
 			activeCategory = 'school';
+			kidsSubTab = 'school_mgmt';
 			scrollToElement('ride-booking-studio');
-			toast.info(isBn ? 'কিডস সেফরাইড™ বুকিং প্যানেল ওপেন হয়েছে' : 'Kids SafeRide™ booking studio opened');
+			toast.info(isBn ? 'স্কুল ম্যানেজমেন্ট ও কিডস সেফরাইড™ হাব ওপেন হয়েছে' : 'School Management & Kids SafeRide™ Hub opened');
 			return;
 		}
 
@@ -1010,6 +1025,7 @@
 					<CardContent class="p-6 space-y-5">
 						{#if activeCategory === 'school'}
 							<KidsSafeRideSection
+								bind:subTab={kidsSubTab}
 								bind:pickupAddress
 								bind:dropoffAddress
 								bind:pinMode

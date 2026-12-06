@@ -1,0 +1,109 @@
+package restaurant
+
+import (
+	"sort"
+	"strings"
+)
+
+// genericImageTerms are words an image-recognition model puts into its keyword list that describe
+// the kind of picture rather than a specific dish. Searching for them matches almost everything,
+// which is how an unrelated burger ended up under a photo of a Bengali rice dish.
+var genericImageTerms = map[string]bool{
+	"food": true, "foods": true, "dish": true, "dishes": true, "meal": true, "meals": true,
+	"cuisine": true, "item": true, "items": true, "snack": true, "snacks": true,
+	"drink": true, "drinks": true, "beverage": true, "beverages": true, "platter": true,
+	"plate": true, "bowl": true, "comfort": true, "traditional": true, "authentic": true,
+	"fresh": true, "hot": true, "cold": true, "delicious": true, "tasty": true, "spicy": true,
+	"homemade": true, "style": true, "special": true, "popular": true, "lunch": true,
+	"dinner": true, "breakfast": true, "grocery": true, "product": true, "products": true,
+	"bengali": true, "bangladeshi": true, "indian": true, "asian": true, "south": true,
+	"খাবার": true, "খাদ্য": true, "পদ": true, "আইটেম": true,
+}
+
+// imageSpecificTerms turns the model's keywords into the terms a product must actually contain:
+// generic words are dropped, multi-word keywords are split, and known spelling variants
+// (biryani / বিরিয়ানি / biriyani) are added so a Bangla-named product still matches.
+func imageSpecificTerms(detected []string) []string {
+	seen := map[string]bool{}
+	var out []string
+	add := func(w string) {
+		w = strings.ToLower(strings.Trim(strings.TrimSpace(w), ".,!?;:।\"'`()[]"))
+		if len([]rune(w)) < 2 || seen[w] || searchStopWords[w] || genericImageTerms[w] {
+			return
+		}
+		seen[w] = true
+		out = append(out, w)
+	}
+	for _, kw := range detected {
+		for _, word := range strings.Fields(kw) {
+			add(word)
+		}
+	}
+	// expand with synonyms after the base words are known, without growing while iterating
+	base := append([]string(nil), out...)
+	for _, w := range base {
+		for _, syn := range dishSynonyms[w] {
+			add(syn)
+		}
+	}
+	return out
+}
+
+// rankProductsForImage keeps only products whose name, Bangla name or description contain at
+// least one specific term, ordered by how many different terms they match (then by distance).
+// With no specific terms nothing is returned: an image we could not identify must not be
+// answered with random dishes.
+func rankProductsForImage(hits []productSearchHit, terms []string) []productSearchHit {
+	if len(terms) == 0 {
+		return nil
+	}
+	type scored struct {
+		hit   productSearchHit
+		score int
+	}
+	var kept []scored
+	for _, h := range hits {
+		hay := strings.ToLower(h.Name + " " + h.NameBn + " " + h.Description)
+		n := 0
+		for _, t := range terms {
+			if strings.Contains(hay, t) {
+				n++
+			}
+		}
+		if n > 0 {
+			kept = append(kept, scored{h, n})
+		}
+	}
+	sort.SliceStable(kept, func(i, j int) bool {
+		if kept[i].score != kept[j].score {
+			return kept[i].score > kept[j].score
+		}
+		return kept[i].hit.DistanceKm < kept[j].hit.DistanceKm
+	})
+	out := make([]productSearchHit, len(kept))
+	for i, k := range kept {
+		out[i] = k.hit
+	}
+	return out
+}
+
+// rankMerchantsForImage does the same for stores, matching the business name and description.
+func rankMerchantsForImage(merchants []NearbyMerchant, terms []string) []NearbyMerchant {
+	if len(terms) == 0 {
+		return nil
+	}
+	var out []NearbyMerchant
+	for _, m := range merchants {
+		hay := strings.ToLower(m.BusinessName)
+		if m.Description != nil {
+			hay += " " + strings.ToLower(*m.Description)
+		}
+		for _, t := range terms {
+			if strings.Contains(hay, t) {
+				out = append(out, m)
+				break
+			}
+		}
+	}
+	return out
+}

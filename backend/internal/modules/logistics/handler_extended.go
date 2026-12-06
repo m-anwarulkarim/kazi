@@ -133,6 +133,7 @@ func (h *LogisticsHandler) RegisterExtendedRoutes(r chi.Router, authMiddleware, 
 
 		// Working Zone
 		protected.Get("/drivers/me/working-zone", h.GetWorkingZone)
+		protected.Get("/drivers/me/zone-overview", h.GetRiderZoneOverview)
 		protected.Put("/drivers/me/working-zone", h.SetWorkingZone)
 		protected.Delete("/drivers/me/working-zone", h.ClearWorkingZone)
 		protected.Put("/drivers/me/location-mode", h.SetLocationMode)

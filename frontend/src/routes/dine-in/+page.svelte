@@ -8,6 +8,7 @@
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
+	import SearchField from '$lib/components/shared/search-field.svelte';
 	import * as Dialog from '$lib/components/ui/dialog/index.js';
 	import { toast } from 'svelte-sonner';
 	import {
@@ -223,13 +224,13 @@
 			<!-- Search & Filters -->
 			<div class="sticky top-0 z-20 -mx-4 px-4 pb-4 pt-1 bg-gradient-to-b from-slate-50 via-slate-50 to-transparent dark:from-slate-950 dark:via-slate-950">
 				<div class="flex flex-col sm:flex-row gap-3">
-					<div class="relative flex-1">
-						<Search class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-						<Input
+					<div class="flex-1" oninput={onSearchInput}>
+						<SearchField
 							bind:value={searchQ}
-							oninput={onSearchInput}
-							placeholder={isBn ? 'রেস্টুরেন্ট বা এলাকা খুঁজুন...' : 'Search restaurants or areas...'}
-							class="pl-10 h-11 rounded-2xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-sm font-medium shadow-sm"
+							onsubmit={() => { page_ = 1; loadRestaurants(); }}
+							onclear={() => { page_ = 1; loadRestaurants(); }}
+							placeholder={isBn ? 'রেস্টুরেন্ট বা এলাকা খুঁজুন (ভয়েস/ছবি/টেক্সট)...' : 'Search restaurants or areas (text, voice, photo)...'}
+							inputClass="h-11 rounded-2xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-sm font-medium shadow-sm"
 						/>
 					</div>
 					<div class="flex gap-2">

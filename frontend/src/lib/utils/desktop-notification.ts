@@ -2,19 +2,44 @@
  * Native OS / Desktop Notification Utility for KAZI SuperApp
  *
  * Dispatches real Windows Action Center / macOS / Android native notifications
- * using ServiceWorkerRegistration.showNotification (with fallback to Notification constructor).
+ * using ServiceWorkerRegistration.showNotification (with safe fallback to Notification constructor).
+ * Includes 15-second cross-channel deduplication so WebSocket + FCM never double-fire.
  */
 
 export interface DesktopNotificationOptions {
 	body?: string;
 	icon?: string;
 	badge?: string;
+	image?: string;
 	tag?: string;
 	linkUrl?: string;
 	silent?: boolean;
 	requireInteraction?: boolean;
 	vibrate?: number[];
 	renotify?: boolean;
+}
+
+const DEFAULT_ICON_PNG = '/icons/kazi-notif-192.png';
+const DEDUP_TTL_MS = 15_000;
+const recentDisplayed = new Map<string, number>();
+
+/**
+ * Shared deduplication guard (used by WS notification store, FCM foreground listener, and OS banner).
+ * Returns true if this notification was already shown within the last 15 seconds.
+ */
+export function isDuplicateNotification(key: string): boolean {
+	const now = Date.now();
+	// Prune stale keys
+	for (const [k, ts] of recentDisplayed) {
+		if (now - ts > DEDUP_TTL_MS) recentDisplayed.delete(k);
+	}
+	if (!key) return false;
+	const prev = recentDisplayed.get(key);
+	if (prev && now - prev < DEDUP_TTL_MS) {
+		return true;
+	}
+	recentDisplayed.set(key, now);
+	return false;
 }
 
 export function isDesktopNotificationSupported(): boolean {
@@ -58,7 +83,8 @@ export async function requestDesktopNotificationPermission(): Promise<Notificati
 }
 
 /**
- * Show a native OS desktop notification (e.g. Windows Action Center banner toast)
+ * Show a native OS / mobile notification ONLY when permission is already granted.
+ * Never triggers Notification.requestPermission() without a user gesture.
  */
 export async function showDesktopNotification(
 	title: string,
@@ -67,34 +93,35 @@ export async function showDesktopNotification(
 	if (!isDesktopNotificationSupported()) {
 		return false;
 	}
-
-	let perm: NotificationPermission | 'unsupported' = Notification.permission;
-	if (perm !== 'granted') {
-		perm = await requestDesktopNotificationPermission();
-	}
-	if (perm !== 'granted') {
+	if (Notification.permission !== 'granted') {
 		return false;
 	}
 
-	const body = opts.body || '';
-	const icon = opts.icon || '/favicon.svg';
-	const badge = opts.badge || '/favicon.svg';
-	const tag = opts.tag || `kazi-${Date.now()}`;
+	const body = (opts.body || '').trim();
+	const dedupKey = `os:${opts.tag || ''}|${title.trim().toLowerCase()}|${body.toLowerCase()}`;
+	if (isDuplicateNotification(dedupKey)) {
+		return false;
+	}
+
+	const icon = opts.icon || DEFAULT_ICON_PNG;
+	const badge = opts.badge || DEFAULT_ICON_PNG;
+	const tag = opts.tag || `kazi-${title.trim().toLowerCase().slice(0, 32)}`;
 	const linkUrl = opts.linkUrl || '/';
 
 	const notifOpts: Record<string, any> = {
 		body,
 		icon,
 		badge,
+		...(opts.image ? { image: opts.image } : {}),
 		tag,
 		data: { linkUrl },
-		requireInteraction: opts.requireInteraction ?? true,
+		requireInteraction: opts.requireInteraction ?? false,
 		silent: opts.silent ?? false,
-		vibrate: opts.vibrate ?? [300, 100, 300, 100, 500, 200, 500],
-		renotify: opts.renotify ?? true
+		vibrate: opts.vibrate ?? [200, 100, 200],
+		renotify: opts.renotify ?? false
 	};
 
-	// 1. Primary path: Service Worker showNotification (connects to Windows Action Center & Chrome OS notifications)
+	// 1. Primary path: Service Worker showNotification (required on Android Chrome & best for Windows Action Center)
 	if ('serviceWorker' in navigator) {
 		try {
 			await registerServiceWorker();
@@ -111,7 +138,7 @@ export async function showDesktopNotification(
 		}
 	}
 
-	// 2. Secondary fallback: window Notification constructor
+	// 2. Secondary fallback: window Notification constructor (desktop browsers only; mobile throws Illegal constructor)
 	try {
 		const n = new Notification(title, notifOpts as any);
 		if (linkUrl) {
@@ -121,8 +148,7 @@ export async function showDesktopNotification(
 			};
 		}
 		return true;
-	} catch (notifErr) {
-		console.warn('[desktop-notif] window.Notification fallback failed:', notifErr);
+	} catch {
 		return false;
 	}
 }

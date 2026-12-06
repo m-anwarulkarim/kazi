@@ -11,6 +11,7 @@
   import { i18n } from "$lib/i18n/index.svelte.js";
   import { Badge } from "$lib/components/ui/badge/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
+  import VoiceGuidePopover from "$lib/components/shared/voice-guide-popover.svelte";
   import { toast } from "svelte-sonner";
   import {
     Search,
@@ -55,6 +56,33 @@
   let loading = $state(false);
   let searched = $state(false);
   let searchError = $state("");
+  let showVoiceGuide = $state(false);
+  let hideGuideTimer: ReturnType<typeof setTimeout> | null = null;
+  let isDraggingImage = $state(false);
+
+  function openVoiceGuide() {
+    if (hideGuideTimer) {
+      clearTimeout(hideGuideTimer);
+      hideGuideTimer = null;
+    }
+    showVoiceGuide = true;
+  }
+
+  function scheduleHideVoiceGuide() {
+    if (hideGuideTimer) clearTimeout(hideGuideTimer);
+    hideGuideTimer = setTimeout(() => {
+      showVoiceGuide = false;
+      hideGuideTimer = null;
+    }, 260);
+  }
+
+  function closeVoiceGuideNow() {
+    if (hideGuideTimer) {
+      clearTimeout(hideGuideTimer);
+      hideGuideTimer = null;
+    }
+    showVoiceGuide = false;
+  }
   let isAIMode = $state(true);
   let aiIntent = $state<NLPIntent | null>(null);
   let aiExplanation = $state<string>("");
@@ -416,7 +444,23 @@
       onchange={handleImageUpload}
     />
     <form onsubmit={handleSubmit} class="flex items-center gap-3">
-      <div class="relative flex-1">
+      <div
+        class="relative flex-1 rounded-2xl transition-all {isDraggingImage ? 'ring-2 ring-[#00EB79]' : ''}"
+        ondragover={(e) => {
+          if (e.dataTransfer?.types?.includes("Files")) {
+            e.preventDefault();
+            isDraggingImage = true;
+          }
+        }}
+        ondragleave={() => (isDraggingImage = false)}
+        ondrop={(e) => {
+          isDraggingImage = false;
+          const file = Array.from(e.dataTransfer?.files ?? []).find((f) => f.type.startsWith("image/"));
+          if (!file) return;
+          e.preventDefault();
+          runImageSearch(file);
+        }}
+      >
         <Search
           class="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 dark:text-slate-500"
         />
@@ -425,8 +469,8 @@
           bind:value={query}
           onpaste={handleSearchPaste}
           placeholder={i18n.isBangla
-            ? "বিরিয়ানি, বার্গার, পিজ্জা, কাচ্চি ভাই বা 'কম তেলের খাবার'..."
-            : "Biryani, burger, pizza, or healthy food..."}
+            ? "বিরিয়ানি, বার্গার, পিজ্জা, কাচ্চি ভাই বা ছবি পেস্ট করুন (Ctrl+V)..."
+            : "Biryani, burger, pizza, or paste/drop a photo (Ctrl+V)..."}
           class="w-full pl-10 pr-28 py-3 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-[#00EB79]/30 focus:border-[#00EB79] shadow-xs"
         />
         <div class="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
@@ -448,19 +492,33 @@
             </button>
           {/if}
           {#if isSpeechSupported()}
-            <button
-              type="button"
-              onclick={toggleVoice}
-              title={isListening ? (i18n.isBangla ? 'শোনা বন্ধ করুন' : 'Stop voice') : (i18n.isBangla ? 'ভয়েস সার্চ (যেমন: কাচ্চি)' : 'Voice search')}
-              aria-label="Voice search"
-              class="w-8 h-8 rounded-xl flex items-center justify-center transition-all cursor-pointer {isListening ? 'bg-red-500 text-white animate-pulse shadow-md shadow-red-500/30' : 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 hover:text-[#00EB79]'}"
+            <div
+              class="relative inline-flex"
+              onmouseenter={openVoiceGuide}
+              onmouseleave={scheduleHideVoiceGuide}
+              onfocusin={openVoiceGuide}
+              onfocusout={scheduleHideVoiceGuide}
             >
-              {#if isListening}
-                <MicOff class="w-4 h-4" />
-              {:else}
-                <Mic class="w-4 h-4" />
+              <button
+                type="button"
+                onclick={toggleVoice}
+                aria-label="Voice search"
+                class="w-8 h-8 rounded-xl flex items-center justify-center transition-all cursor-pointer {isListening ? 'bg-red-500 text-white animate-pulse shadow-md shadow-red-500/30' : 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 hover:text-[#00EB79]'}"
+              >
+                {#if isListening}
+                  <MicOff class="w-4 h-4" />
+                {:else}
+                  <Mic class="w-4 h-4" />
+                {/if}
+              </button>
+              {#if showVoiceGuide || isListening}
+                <VoiceGuidePopover
+                  align="right"
+                  onstart={toggleVoice}
+                  onclose={closeVoiceGuideNow}
+                />
               {/if}
-            </button>
+            </div>
           {/if}
           <button
             type="button"

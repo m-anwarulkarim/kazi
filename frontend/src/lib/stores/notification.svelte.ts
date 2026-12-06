@@ -7,7 +7,8 @@ import type { Notification } from '$lib/types';
 import {
 	showDesktopNotification,
 	requestDesktopNotificationPermission,
-	registerServiceWorker
+	registerServiceWorker,
+	isDuplicateNotification
 } from '$lib/utils/desktop-notification';
 import { notificationSound } from '$lib/utils/notification-sound';
 import { Capacitor } from '@capacitor/core';
@@ -278,6 +279,11 @@ class NotificationStore {
 
 	push(notification: Notification) {
 		const normalized = normalizeNotification(notification);
+		// Deduplicate against duplicate WS frames, reconnects, and simultaneous FCM delivery
+		const contentKey = `fg:${normalized.title.trim().toLowerCase()}|${normalized.message.trim().toLowerCase()}`;
+		if (this.items.some((n) => n.id === normalized.id) || isDuplicateNotification(contentKey)) {
+			return;
+		}
 		this.items = [normalized, ...this.items];
 
 		// Play synthesized Web Audio chime / loud urgent alert
@@ -307,11 +313,20 @@ class NotificationStore {
 			});
 		}
 
-		// Trigger real native OS desktop notification (Windows Action Center banner)
+		const imageUrl =
+			(typeof normalized.data?.image_url === 'string' && normalized.data.image_url) ||
+			(typeof normalized.data?.image === 'string' && normalized.data.image) ||
+			(typeof normalized.data?.photo_url === 'string' && normalized.data.photo_url) ||
+			undefined;
+
+		const isUrgent = ['new_order', 'ride_request', 'sos', 'urgent', 'order_assigned'].includes(normalized.type);
+		// Trigger real native OS / mobile notification with rich food image (when permission already granted)
 		showDesktopNotification(normalized.title, {
 			body: normalized.message,
+			image: imageUrl,
 			tag: normalized.id,
-			linkUrl
+			linkUrl: linkUrl || '/notifications',
+			requireInteraction: isUrgent
 		});
 	}
 

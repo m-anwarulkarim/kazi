@@ -756,12 +756,14 @@ func (s *AIService) GetTrendingItems(ctx context.Context, limit int, coords ...f
 		PrepTimeAvg     int       `gorm:"column:prep_time_avg"`
 		DistanceKm      float64   `gorm:"column:distance_km"`
 		OrderCount      int64     `gorm:"column:order_count"`
+		ImageURL        string    `gorm:"column:image_url"`
 	}
 
 	var results []trendingRow
 
 	query := `
 		SELECT oi.product_id as menu_item_id, m.id as merchant_id, oi.product_name as item_name,
+			COALESCE(MAX(p.image_urls[1]), '') as image_url,
 			m.business_name as rest_name, COALESCE(m.full_address, '') as merchant_address,
 			COALESCE(m.prep_time_avg, 25) as prep_time_avg,
 			CASE WHEN m.location IS NOT NULL THEN
@@ -771,6 +773,7 @@ func (s *AIService) GetTrendingItems(ctx context.Context, limit int, coords ...f
 		FROM order_items oi
 		JOIN orders o ON o.id = oi.order_id
 		JOIN merchants m ON m.id = o.merchant_id
+		LEFT JOIN products p ON p.id = oi.product_id
 		WHERE o.status NOT IN ('cancelled', 'refunded')
 			AND o.created_at >= now() - interval '30 days'
 			AND m.status = 'active' AND m.deleted_at IS NULL
@@ -797,6 +800,7 @@ func (s *AIService) GetTrendingItems(ctx context.Context, limit int, coords ...f
 			"prep_time_avg":    r.PrepTimeAvg,
 			"distance_km":      r.DistanceKm,
 			"order_count":      r.OrderCount,
+			"image_url":        r.ImageURL,
 		})
 	}
 

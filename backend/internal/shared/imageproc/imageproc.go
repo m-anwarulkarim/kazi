@@ -35,6 +35,7 @@ var presets = map[string]Preset{
 	"verticals":     {MaxDim: 1920, Quality: 82},
 	"ads":           {MaxDim: 1920, Quality: 82},
 	"gallery":       {MaxDim: 1920, Quality: 82},
+	"categories":    {MaxDim: 800, Quality: 82}, // shown as small circles and card covers
 	"deliveries":    {MaxDim: 1600, Quality: 80},
 	"support":       {MaxDim: 1600, Quality: 80},
 	"general":       {MaxDim: 1600, Quality: 80},

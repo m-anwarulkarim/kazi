@@ -29,6 +29,7 @@
 		ArrowRight,
 		X
 	} from 'lucide-svelte';
+	import SearchField from '$lib/components/shared/search-field.svelte';
 
 	interface CategoryOption {
 		key: string;
@@ -533,13 +534,8 @@
 	{#if vertical === 'pharmacy'}
 	<!-- Search & Category Filter -->
 	<div class="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
-		<div class="relative flex-1 max-w-md">
-			<Search class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-			<input
-				bind:value={query}
-				placeholder={t('search_products')}
-				class="w-full h-11 pl-10 pr-4 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm"
-			/>
+		<div class="flex-1 max-w-md">
+			<SearchField bind:value={query} placeholder={t('search_products')} />
 		</div>
 		<div class="flex items-center gap-2 overflow-x-auto pb-1">
 			<button

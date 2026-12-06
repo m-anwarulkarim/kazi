@@ -34,6 +34,7 @@ var allowedFolders = map[string]bool{
 	"verticals":     true,
 	"ads":           true,
 	"gallery":       true,
+	"categories":    true, // cuisine / category icons and covers from the admin catalogue
 }
 
 type UploadHandler struct {

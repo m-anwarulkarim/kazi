@@ -150,8 +150,33 @@
 </div>
 
 <style>
+	/* how many cards fit across: 3 on phones, 4 on tablets, 5 on desktop. Card width is derived from
+	   the container, so it always divides evenly whatever the screen width. */
 	.svc-root {
 		position: relative;
+		container-type: inline-size;
+		/* the same container as the section heading (max-w-7xl + its side padding), so the card
+		   rows start and end on the heading's lines. Phones keep the full-width swipe feel. */
+		box-sizing: border-box;
+		width: 100%;
+		max-width: 80rem;
+		margin-inline: auto;
+		--svc-n: 3;
+		--svc-gap: 0.5rem;
+		--svc-card-w: calc((100cqw - var(--svc-gap) * (var(--svc-n) - 1)) / var(--svc-n));
+	}
+	@media (min-width: 640px) {
+		.svc-root {
+			--svc-n: 4;
+			--svc-gap: 1rem;
+			padding-inline: 1.5rem;
+		}
+	}
+	@media (min-width: 1024px) {
+		.svc-root {
+			--svc-n: 5;
+			padding-inline: 2rem;
+		}
 	}
 	.svc-rows {
 		display: flex;
@@ -162,8 +187,16 @@
 		overflow: hidden;
 		contain: layout paint;
 		padding-block: 0.5rem;
-		-webkit-mask-image: linear-gradient(to right, transparent, #000 7%, #000 93%, transparent);
-		mask-image: linear-gradient(to right, transparent, #000 7%, #000 93%, transparent);
+		-webkit-mask-image: linear-gradient(to right, transparent, #000 2.5%, #000 97.5%, transparent);
+		mask-image: linear-gradient(to right, transparent, #000 2.5%, #000 97.5%, transparent);
+	}
+	/* inside the container the rows end on the heading's lines: a softer, wider fade so the cards
+	   dissolve into the page instead of being cut off by a hard edge */
+	@media (min-width: 640px) {
+		.svc-row {
+			-webkit-mask-image: linear-gradient(to right, transparent, #000 5%, #000 95%, transparent);
+			mask-image: linear-gradient(to right, transparent, #000 5%, #000 95%, transparent);
+		}
 	}
 	.svc-track {
 		display: flex;
@@ -177,8 +210,8 @@
 	.svc-group {
 		display: flex;
 		flex: none;
-		gap: 1rem;
-		padding-right: 1rem; /* equals the gap, so the loop point is seamless */
+		gap: var(--svc-gap);
+		padding-right: var(--svc-gap); /* equals the gap, so the loop point is seamless */
 	}
 	.svc-cell {
 		display: flex;
@@ -187,20 +220,15 @@
 	.svc-slot {
 		display: flex;
 		flex: none;
-		width: 16.5rem;
-	}
-	@media (min-width: 640px) {
-		.svc-slot {
-			width: 19rem;
-		}
+		width: var(--svc-card-w);
 	}
 	.svc-slot > :global(*) {
 		width: 100%;
 	}
 	.svc-still {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
-		gap: 1rem;
+		grid-template-columns: repeat(var(--svc-n), var(--svc-card-w));
+		gap: var(--svc-gap);
 		justify-items: center;
 	}
 
@@ -244,10 +272,10 @@
 		display: flex;
 		flex-direction: column;
 		flex: none;
-		width: 17rem;
-		min-height: 11.75rem;
-		padding: 1.25rem;
-		border-radius: 1.75rem;
+		width: var(--svc-card-w);
+		min-height: 9.5rem;
+		padding: 0.625rem;
+		border-radius: 1rem;
 		color: var(--color-card-foreground);
 		background: var(
 			--glass-fill,
@@ -259,9 +287,15 @@
 	}
 	@media (min-width: 640px) {
 		.svc-card {
-			width: 20rem;
-			min-height: 13rem;
-			padding: 1.5rem;
+			min-height: 11rem;
+			padding: 1rem;
+			border-radius: 1.5rem;
+		}
+	}
+	@media (min-width: 1024px) {
+		.svc-card {
+			min-height: 12.5rem;
+			padding: 1.125rem;
 		}
 	}
 	.svc-card-inner {
@@ -298,10 +332,26 @@
 		border-color: rgba(255, 255, 255, 0.14);
 		box-shadow: 0 10px 28px rgba(0, 0, 0, 0.24);
 	}
+	.svc-icon :global(svg) {
+		width: 1rem;
+		height: 1rem;
+	}
+	@media (min-width: 640px) {
+		.svc-icon,
+		.svc-card.has-img .svc-icon {
+			width: 2.5rem;
+			height: 2.5rem;
+			border-radius: 0.85rem;
+		}
+		.svc-icon :global(svg) {
+			width: 1.25rem;
+			height: 1.25rem;
+		}
+	}
 	.svc-card.has-img .svc-icon {
-		width: 2.5rem;
-		height: 2.5rem;
-		border-radius: 0.85rem;
+		width: 2rem;
+		height: 2rem;
+		border-radius: 0.65rem;
 		color: #00eb79;
 		background: rgba(4, 18, 13, 0.62);
 		border-color: rgba(0, 235, 121, 0.35);
@@ -345,9 +395,9 @@
 	.svc-icon {
 		display: grid;
 		place-items: center;
-		width: 3rem;
-		height: 3rem;
-		border-radius: 1rem;
+		width: 2rem;
+		height: 2rem;
+		border-radius: 0.65rem;
 		color: var(--color-primary);
 		background: color-mix(in oklab, var(--color-primary) 14%, transparent);
 		border: 1px solid color-mix(in oklab, var(--color-primary) 28%, transparent);
@@ -358,6 +408,7 @@
 		background: var(--color-primary);
 	}
 	.svc-badge {
+		display: none; /* too tight for 3-across on phones */
 		padding: 0.25rem 0.625rem;
 		border-radius: 9999px;
 		font-size: 0.625rem;
@@ -369,17 +420,18 @@
 		border: 1px solid color-mix(in oklab, var(--color-primary) 25%, transparent);
 	}
 	.svc-title {
-		font-size: 1.125rem;
+		font-size: 0.8125rem;
 		font-weight: 800;
-		line-height: 1.25;
+		line-height: 1.2;
 		color: var(--color-foreground);
+		overflow-wrap: anywhere;
 	}
 	.svc-sub {
-		margin-top: 0.375rem;
-		font-size: 0.75rem;
-		line-height: 1.5;
+		display: none; /* phones: the image + name is enough */
+		margin-top: 0.25rem;
+		font-size: 0.625rem;
+		line-height: 1.35;
 		color: var(--color-muted-foreground);
-		display: -webkit-box;
 		-webkit-line-clamp: 2;
 		line-clamp: 2;
 		-webkit-box-orient: vertical;
@@ -393,6 +445,25 @@
 	.svc-card:hover :global(.svc-arrow) {
 		color: var(--color-primary);
 		transform: translate3d(4px, 0, 0);
+	}
+
+	@media (min-width: 640px) {
+		.svc-badge {
+			display: inline-block;
+		}
+		.svc-title {
+			font-size: 1rem;
+		}
+		.svc-sub {
+			display: -webkit-box;
+			font-size: 0.75rem;
+			line-height: 1.5;
+		}
+	}
+	@media (min-width: 1024px) {
+		.svc-title {
+			font-size: 1.0625rem;
+		}
 	}
 
 	/* reduced motion: no animation, each row is a plain swipeable list without the repeated cards */

@@ -112,12 +112,22 @@ func (h *Handler) RegisterAdminRoutes(r chi.Router, authMw func(http.Handler) ht
 		p.Put("/system-settings/{group}", h.SaveSystemSettingsByGroup)
 		p.Post("/system-settings/{group}/test", h.TestSystemSettingsByGroup)
 
-		// Geo Zones
+		// Geo Zones & Enterprise Zone Management (Postcodes, 360° Return Points, Driver Assignments)
 		p.Get("/cities", h.ListCities)
 		p.Get("/zones", h.ListZones)
 		p.Post("/zones", h.CreateZone)
 		p.Put("/zones/{id}", h.UpdateZone)
 		p.Delete("/zones/{id}", h.DeleteZone)
+		p.Get("/zones/{id}/postcode-rules", h.ListZonePostcodeRules)
+		p.Post("/zones/{id}/postcode-rules", h.UpsertZonePostcodeRule)
+		p.Delete("/zones/{id}/postcode-rules/{ruleId}", h.DeleteZonePostcodeRule)
+		p.Post("/zones/{id}/grab-postcodes", h.GrabZonePostcodes)
+		p.Get("/zones/{id}/return-points", h.ListZoneReturnPoints)
+		p.Post("/zones/{id}/return-points/generate", h.GenerateZoneReturnPoints)
+		p.Get("/zones/{id}/drivers", h.ListZoneDrivers)
+		p.Put("/return-points/{pointId}", h.UpdateReturnPoint)
+		p.Delete("/return-points/{pointId}", h.DeleteReturnPoint)
+		p.Post("/return-points/{pointId}/drivers", h.AssignDriversToReturnPoint)
 
 		// Finance & Settlements
 		p.Get("/finance/summary", h.GetFinanceSummary)

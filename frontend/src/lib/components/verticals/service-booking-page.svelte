@@ -14,6 +14,7 @@
 	import VerticalOfferCard from './VerticalOfferCard.svelte';
 	import BookingCheckoutDialog from './BookingCheckoutDialog.svelte';
 	import BookingTicketAndRxModal from './BookingTicketAndRxModal.svelte';
+	import SearchField from '$lib/components/shared/search-field.svelte';
 	import {
 		ArrowLeft,
 		Search,
@@ -266,12 +267,11 @@
 			{/each}
 		</div>
 
-		<div class="relative w-full md:w-72 shrink-0">
-			<Search class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-			<input
+		<div class="w-full md:w-80 shrink-0">
+			<SearchField
 				bind:value={searchQuery}
-				placeholder={isBn ? 'সার্ভিস বা প্রোভাইডার খুঁজুন...' : 'Search offers or providers...'}
-				class="w-full h-10 pl-10 pr-4 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 text-xs"
+				placeholder={isBn ? 'সার্ভিস বা প্রোভাইডার খুঁজুন (ভয়েস/ছবি/টেক্সট)...' : 'Search offers or providers (text, voice, photo)...'}
+				inputClass="h-10 rounded-xl border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 text-xs"
 			/>
 		</div>
 	</div>

@@ -28,6 +28,7 @@
 		Award,
 		ChevronRight
 	} from 'lucide-svelte';
+	import SearchField from '$lib/components/shared/search-field.svelte';
 
 	import { PLACEHOLDER_IMG } from '$lib/utils/placeholder';
 
@@ -378,14 +379,8 @@
 	<div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200/80 dark:border-slate-800 shadow-2xs space-y-3">
 		<div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
 			<!-- In-Brand Search -->
-			<div class="relative flex-1 max-w-md">
-				<Search class="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 dark:text-slate-500" />
-				<input
-					type="text"
-					bind:value={searchQuery}
-					placeholder="{meta.title}-এর খাবার বা আইটেম খুঁজুন..."
-					class="w-full pl-10 pr-4 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 focus:outline-none focus:border-[#00EB79] focus:ring-2 focus:ring-[#00EB79]/20 transition-all text-slate-900 dark:text-white bg-slate-50/50 dark:bg-slate-800"
-				/>
+			<div class="flex-1 max-w-md">
+				<SearchField bind:value={searchQuery} placeholder="{meta.title}-এর খাবার বা আইটেম খুঁজুন..." />
 			</div>
 
 			<!-- Sorting Tabs -->

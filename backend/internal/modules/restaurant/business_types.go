@@ -33,6 +33,7 @@ type BusinessTypeRow struct {
 	ParentID         *uuid.UUID  `json:"parent_id,omitempty" gorm:"column:parent_id"`
 	AllowedCountries models.JSON `json:"allowed_countries" gorm:"column:allowed_countries"`
 	AllowedCities    models.JSON `json:"allowed_cities" gorm:"column:allowed_cities"`
+	DefaultMenus     models.JSON `json:"default_menus" gorm:"column:default_menus"`
 }
 
 // EnsureBusinessTypesSchema mirrors migration 000119 so the feature works even when
@@ -59,6 +60,7 @@ func EnsureBusinessTypesSchema(db *gorm.DB) {
 			updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 		)`,
 		`CREATE INDEX IF NOT EXISTS idx_business_types_active ON business_types(is_active, sort_order)`,
+		`ALTER TABLE business_types ADD COLUMN IF NOT EXISTS default_menus JSONB NOT NULL DEFAULT '[]'::jsonb`,
 		`CREATE TABLE IF NOT EXISTS business_type_requests (
 			id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
 			user_id UUID NOT NULL,
@@ -153,7 +155,8 @@ func listActiveBusinessTypes(ctx context.Context, db *gorm.DB, country, city str
 	err := db.WithContext(ctx).Raw(`
 		SELECT id, slug, label_en, label_bn, description_en, description_bn, icon, base_type, sort_order,
 		       parent_id, COALESCE(allowed_countries, '[]'::jsonb) AS allowed_countries,
-		       COALESCE(allowed_cities, '[]'::jsonb) AS allowed_cities
+		       COALESCE(allowed_cities, '[]'::jsonb) AS allowed_cities,
+		       COALESCE(default_menus, '[]'::jsonb) AS default_menus
 		FROM business_types WHERE is_active = true ORDER BY sort_order, label_en`).Scan(&rows).Error
 	if err != nil {
 		return nil, err

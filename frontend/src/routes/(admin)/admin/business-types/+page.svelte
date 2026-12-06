@@ -30,6 +30,7 @@
 		parent_id?: string | null;
 		allowed_countries?: string[];
 		allowed_cities?: string[];
+		default_menus?: string[];
 		merchant_count: number;
 	}
 	interface TypeRequest {
@@ -54,6 +55,45 @@
 		parent_id: string;
 		allowed_countries_csv: string;
 		allowed_cities_csv: string;
+		default_menus: string[];
+	}
+
+	const ALL_MERCHANT_MENUS: { key: string; en: string; bn: string }[] = [
+		{ key: 'live_kds', en: 'Live Dashboard', bn: 'লাইভ ড্যাশবোর্ড' },
+		{ key: 'kanban_kds', en: 'Kitchen / Order Board', bn: 'কিচেন / অর্ডার বোর্ড' },
+		{ key: 'orders', en: 'Order History', bn: 'অর্ডার হিস্ট্রি' },
+		{ key: 'book_rider', en: 'Deliveries / Rider', bn: 'ডেলিভারি / রাইডার' },
+		{ key: 'menu', en: 'Menu / Products', bn: 'মেনু / প্রোডাক্ট' },
+		{ key: 'prescription_vault', en: 'Prescription / Report Vault', bn: 'প্রেসক্রিপশন / রিপোর্ট ভল্ট' },
+		{ key: 'dine_in', en: 'Dine-In / Bookings', bn: 'ডাইন-ইন / বুকিং' },
+		{ key: 'floor_live', en: 'Live Floor', bn: 'লাইভ ফ্লোর' },
+		{ key: 'floor_plan', en: 'Floor Plan & Tables', bn: 'ফ্লোর প্ল্যান ও টেবিল' },
+		{ key: 'returns', en: 'Returns & Refunds', bn: 'রিটার্ন ও রিফান্ড' },
+		{ key: 'subscriptions', en: 'Subscriptions / Boxes', bn: 'সাবস্ক্রিপশন ও বক্স' },
+		{ key: 'inventory', en: 'Inventory & Stock', bn: 'ইনভেন্টরি ও স্টক' },
+		{ key: 'import_export', en: 'Bulk Import / Export', bn: 'বাল্ক ইমপোর্ট / এক্সপোর্ট' },
+		{ key: 'global_shipping', en: 'Global Shipping', bn: 'গ্লোবাল শিপিং' },
+		{ key: 'reels', en: 'Reels & Live', bn: 'রিলস ও লাইভ' },
+		{ key: 'ads', en: 'Sponsored Ads', bn: 'স্পন্সরড অ্যাডস' },
+		{ key: 'pricing_ai', en: 'AI Pricing', bn: 'AI প্রাইসিং' },
+		{ key: 'copilot', en: 'AI Copilot', bn: 'AI কোপাইলট' },
+		{ key: 'promotions', en: 'Promotions & Offers', bn: 'প্রমোশন ও অফার' },
+		{ key: 'analytics', en: 'Analytics', bn: 'অ্যানালিটিক্স' },
+		{ key: 'payouts', en: 'Payouts & Balance', bn: 'পেআউট ও ব্যালেন্স' },
+		{ key: 'reviews', en: 'Customer Reviews', bn: 'কাস্টমার রিভিউ' },
+		{ key: 'staff', en: 'Staff Management', bn: 'স্টাফ ম্যানেজমেন্ট' },
+		{ key: 'tutorials', en: 'Video Academy', bn: 'ভিডিও একাডেমি' },
+		{ key: 'settings', en: 'Store Settings', bn: 'স্টোর সেটিংস' },
+		{ key: 'support', en: 'Partner Support', bn: 'পার্টনার সাপোর্ট' },
+		{ key: 'onboarding', en: 'Onboarding Profile', bn: 'অনবোর্ডিং প্রোফাইল' }
+	];
+
+	function toggleDefaultMenu(f: TypeForm, key: string) {
+		if (f.default_menus.includes(key)) {
+			f.default_menus = f.default_menus.filter((k) => k !== key);
+		} else {
+			f.default_menus = [...f.default_menus, key];
+		}
 	}
 
 	const BASE_TYPES = [
@@ -65,7 +105,8 @@
 	const emptyForm = (): TypeForm => ({
 		label_en: '', label_bn: '', description_en: '', description_bn: '',
 		icon: 'store', base_type: 'restaurant', sort_order: 100,
-		parent_id: '', allowed_countries_csv: '', allowed_cities_csv: ''
+		parent_id: '', allowed_countries_csv: '', allowed_cities_csv: '',
+		default_menus: ['live_kds', 'orders', 'book_rider', 'menu', 'promotions', 'analytics', 'payouts', 'reviews', 'staff', 'settings', 'support', 'onboarding']
 	});
 
 	function parseCsv(raw: string, upper = false): string[] {
@@ -86,7 +127,8 @@
 			sort_order: Number(f.sort_order) || 100,
 			parent_id: f.parent_id || '',
 			allowed_countries: parseCsv(f.allowed_countries_csv, true),
-			allowed_cities: parseCsv(f.allowed_cities_csv, false)
+			allowed_cities: parseCsv(f.allowed_cities_csv, false),
+			default_menus: f.default_menus
 		};
 	}
 
@@ -148,7 +190,8 @@
 			description_bn: t.description_bn, icon: t.icon, base_type: t.base_type, sort_order: t.sort_order,
 			parent_id: t.parent_id || '',
 			allowed_countries_csv: Array.isArray(t.allowed_countries) ? t.allowed_countries.join(', ') : '',
-			allowed_cities_csv: Array.isArray(t.allowed_cities) ? t.allowed_cities.join(', ') : ''
+			allowed_cities_csv: Array.isArray(t.allowed_cities) ? t.allowed_cities.join(', ') : '',
+			default_menus: Array.isArray(t.default_menus) ? [...t.default_menus] : []
 		};
 		formOpen = true;
 	}
@@ -284,6 +327,50 @@
 			<Label class="text-xs font-semibold">{isBn ? 'অনুমোদিত শহর (কমা-সেপারেটেড)' : 'Allowed cities (comma-separated)'}</Label>
 			<Input bind:value={f.allowed_cities_csv} placeholder="Dhaka, London (empty = all)" />
 		</div>
+		<div class="space-y-2 sm:col-span-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+			<div class="flex items-center justify-between gap-2 flex-wrap">
+				<Label class="text-xs font-bold">
+					{isBn
+						? `বাই-ডিফল্ট মার্চেন্ট মেনু (${f.default_menus.length}টি সিলেক্টেড — অ্যাডমিন চাইলে যেকোনো সময় বদলাতে পারবেন)`
+						: `Default Merchant Menus (${f.default_menus.length} selected — auto-applied to all merchants of this type)`}
+				</Label>
+				<div class="flex gap-1.5">
+					<button
+						type="button"
+						onclick={() => (f.default_menus = ALL_MERCHANT_MENUS.map((m) => m.key))}
+						class="text-[11px] font-semibold text-[#5B4DFF] hover:underline cursor-pointer"
+					>
+						{isBn ? 'সব সিলেক্ট' : 'Select all'}
+					</button>
+					<span class="text-slate-300">|</span>
+					<button
+						type="button"
+						onclick={() => (f.default_menus = ['live_kds', 'orders', 'menu', 'payouts', 'settings'])}
+						class="text-[11px] font-semibold text-slate-500 hover:underline cursor-pointer"
+					>
+						{isBn ? 'শুধু বেসিক' : 'Minimal'}
+					</button>
+				</div>
+			</div>
+			<div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5 max-h-52 overflow-y-auto p-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50">
+				{#each ALL_MERCHANT_MENUS as m (m.key)}
+					{@const checked = f.default_menus.includes(m.key)}
+					<label
+						class="flex items-center gap-1.5 px-2 py-1.5 rounded-lg border text-[11px] font-medium cursor-pointer transition-colors {checked
+							? 'border-[#5B4DFF]/50 bg-[#5B4DFF]/10 text-[#5B4DFF] font-semibold'
+							: 'border-slate-200/80 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300'}"
+					>
+						<input
+							type="checkbox"
+							{checked}
+							onchange={() => toggleDefaultMenu(f, m.key)}
+							class="accent-[#5B4DFF] shrink-0"
+						/>
+						<span class="truncate">{isBn ? m.bn : m.en}</span>
+					</label>
+				{/each}
+			</div>
+		</div>
 	</div>
 {/snippet}
 
@@ -349,6 +436,9 @@
 								{/if}
 								{#if t.allowed_cities && t.allowed_cities.length > 0}
 									<Badge variant="outline" class="border-amber-300 text-amber-700">{t.allowed_cities.join(', ')}</Badge>
+								{/if}
+								{#if t.default_menus && t.default_menus.length > 0}
+									<Badge variant="outline" class="border-emerald-300 text-emerald-700">{t.default_menus.length} {isBn ? 'মেনু' : 'menus'}</Badge>
 								{/if}
 							</div>
 							<p class="truncate text-xs text-slate-500">{t.slug} · {t.base_type} · {t.merchant_count} {isBn ? 'মার্চেন্ট' : 'merchants'}</p>

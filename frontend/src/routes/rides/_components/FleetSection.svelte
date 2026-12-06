@@ -85,6 +85,15 @@
 							<p class="text-sm sm:text-[15px] text-slate-600 dark:text-[#9dc2b5] leading-relaxed max-w-md">
 								{fleet.desc}
 							</p>
+							{#if Array.isArray(fleet.badges) && fleet.badges.length > 0}
+								<div class="flex flex-wrap gap-2 pt-0.5">
+									{#each fleet.badges as b}
+										<span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#00EB79]/12 text-emerald-700 dark:text-[#00EB79] border border-[#00EB79]/30">
+											{b}
+										</span>
+									{/each}
+								</div>
+							{/if}
 							<div class="pt-1">
 								<button
 									type="button"

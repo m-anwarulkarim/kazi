@@ -1531,6 +1531,18 @@ func (s *restaurantService) SearchByImage(ctx context.Context, imageBase64, mime
 		}
 	}
 
+	// Drop results that do not actually contain a specific detected dish name (generic words like
+	// "food" or "comfort" otherwise pull in unrelated items), and prefer a specific search phrase.
+	terms := imageSpecificTerms(detectedFoods)
+	allProducts = rankProductsForImage(allProducts, terms)
+	allMerchants = rankMerchantsForImage(allMerchants, terms)
+	for _, food := range detectedFoods {
+		if len(imageSpecificTerms([]string{food})) > 0 {
+			bestQuery = strings.TrimSpace(food)
+			break
+		}
+	}
+
 	if bestQuery == "" && len(detectedFoods) > 0 {
 		bestQuery = detectedFoods[0]
 	}
@@ -1692,7 +1704,7 @@ func identifyFoodWithGemini(ctx context.Context, apiKey, imageBase64, mimeType s
 						},
 					},
 					{
-						Text: `Identify the food dish(es), drinks, snacks, or grocery item(s) in this photo. Return a JSON array of up to 6 search keywords mixing general dish category and specific names in both English and Bengali (e.g., ["kacchi", "কাচ্চি", "biryani", "বিরিয়ানি", "mutton"]). Return ONLY the JSON array, no markdown fences or explanation.`,
+						Text: `Identify the food dish(es), drinks, snacks, or grocery item(s) in this photo. Return a JSON array of up to 6 search keywords: the specific dish or product names actually visible, in both English and Bengali (e.g., ["kacchi", "কাচ্চি", "biryani", "বিরিয়ানি", "mutton"]). Do NOT include generic words such as food, dish, meal, cuisine, comfort, snack or a nationality; if you cannot name a specific item return []. Return ONLY the JSON array, no markdown fences or explanation.`,
 					},
 				},
 			},

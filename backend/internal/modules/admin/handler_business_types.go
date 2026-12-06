@@ -38,6 +38,7 @@ type adminBusinessType struct {
 	ParentID         *uuid.UUID  `json:"parent_id,omitempty" gorm:"column:parent_id"`
 	AllowedCountries models.JSON `json:"allowed_countries" gorm:"column:allowed_countries"`
 	AllowedCities    models.JSON `json:"allowed_cities" gorm:"column:allowed_cities"`
+	DefaultMenus     models.JSON `json:"default_menus" gorm:"column:default_menus"`
 	MerchantCount    int64       `json:"merchant_count" gorm:"column:merchant_count"`
 	CreatedAt        time.Time   `json:"created_at" gorm:"column:created_at"`
 }
@@ -55,6 +56,7 @@ type businessTypeInput struct {
 	ParentID         *string   `json:"parent_id"`
 	AllowedCountries *[]string `json:"allowed_countries"`
 	AllowedCities    *[]string `json:"allowed_cities"`
+	DefaultMenus     *[]string `json:"default_menus"`
 }
 
 type adminBusinessTypeRequest struct {
@@ -91,6 +93,7 @@ func (h *AdminHandler) ListBusinessTypes(w http.ResponseWriter, r *http.Request)
 		       bt.parent_id,
 		       COALESCE(bt.allowed_countries, '[]'::jsonb) AS allowed_countries,
 		       COALESCE(bt.allowed_cities, '[]'::jsonb) AS allowed_cities,
+		       COALESCE(bt.default_menus, '[]'::jsonb) AS default_menus,
 		       bt.created_at,
 		       (SELECT COUNT(*) FROM merchants m WHERE m.business_type = bt.slug AND m.deleted_at IS NULL) AS merchant_count
 		FROM business_types bt ORDER BY bt.sort_order, bt.label_en`).Scan(&rows).Error
@@ -172,13 +175,14 @@ func insertBusinessType(tx *gorm.DB, in businessTypeInput) (uuid.UUID, string, e
 	}
 	allowedCountriesJSON := marshalStringSliceJSON(in.AllowedCountries, true)
 	allowedCitiesJSON := marshalStringSliceJSON(in.AllowedCities, false)
+	defaultMenusJSON := marshalStringSliceJSON(in.DefaultMenus, false)
 
 	var id uuid.UUID
 	err := tx.Raw(`
-		INSERT INTO business_types (slug, label_en, label_bn, description_en, description_bn, icon, base_type, sort_order, is_active, parent_id, allowed_countries, allowed_cities)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?::jsonb) RETURNING id`,
+		INSERT INTO business_types (slug, label_en, label_bn, description_en, description_bn, icon, base_type, sort_order, is_active, parent_id, allowed_countries, allowed_cities, default_menus)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?::jsonb, ?::jsonb) RETURNING id`,
 		slug, in.LabelEn, strings.TrimSpace(in.LabelBn), strings.TrimSpace(in.DescriptionEn), strings.TrimSpace(in.DescriptionBn),
-		icon, base, sortOrder, active, parentID, allowedCountriesJSON, allowedCitiesJSON).Scan(&id).Error
+		icon, base, sortOrder, active, parentID, allowedCountriesJSON, allowedCitiesJSON, defaultMenusJSON).Scan(&id).Error
 	if err != nil {
 		return uuid.Nil, "", err
 	}
@@ -265,6 +269,11 @@ func (h *AdminHandler) UpdateBusinessType(w http.ResponseWriter, r *http.Request
 		s := marshalStringSliceJSON(in.AllowedCities, false)
 		allowedCitiesJSON = &s
 	}
+	var defaultMenusJSON *string
+	if in.DefaultMenus != nil {
+		s := marshalStringSliceJSON(in.DefaultMenus, false)
+		defaultMenusJSON = &s
+	}
 
 	res := h.db().WithContext(r.Context()).Exec(`
 		UPDATE business_types SET
@@ -279,6 +288,7 @@ func (h *AdminHandler) UpdateBusinessType(w http.ResponseWriter, r *http.Request
 			parent_id = CASE WHEN ? THEN ? ELSE parent_id END,
 			allowed_countries = COALESCE(?::jsonb, allowed_countries),
 			allowed_cities = COALESCE(?::jsonb, allowed_cities),
+			default_menus = COALESCE(?::jsonb, default_menus),
 			updated_at = now()
 		WHERE id = ?`,
 		strings.TrimSpace(in.LabelEn),
@@ -286,7 +296,7 @@ func (h *AdminHandler) UpdateBusinessType(w http.ResponseWriter, r *http.Request
 		strings.TrimSpace(in.DescriptionEn), strings.TrimSpace(in.DescriptionEn),
 		strings.TrimSpace(in.DescriptionBn), strings.TrimSpace(in.DescriptionBn),
 		strings.TrimSpace(in.Icon), in.BaseType, in.SortOrder, in.IsActive,
-		updateParent, parentID, allowedCountriesJSON, allowedCitiesJSON, id)
+		updateParent, parentID, allowedCountriesJSON, allowedCitiesJSON, defaultMenusJSON, id)
 	if res.Error != nil {
 		response.Error(w, http.StatusInternalServerError, "Failed to update business type")
 		return

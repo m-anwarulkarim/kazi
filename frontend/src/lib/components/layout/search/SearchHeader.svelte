@@ -2,6 +2,7 @@
 	import { t } from '$lib/i18n/index.svelte.js';
   import { Camera, Flame, Loader, Mic, MicOff, Search, X } from "lucide-svelte";
   import { i18n } from "$lib/i18n/index.svelte.js";
+  import VoiceGuidePopover from "$lib/components/shared/voice-guide-popover.svelte";
   import type { RestaurantItem } from "./types";
 
   interface Props {
@@ -39,6 +40,33 @@
     imagePreviewUrl = null,
     onClearImage,
   }: Props = $props();
+
+  let showVoiceGuide = $state(false);
+  let hideGuideTimer: ReturnType<typeof setTimeout> | null = null;
+
+  function openVoiceGuide() {
+    if (hideGuideTimer) {
+      clearTimeout(hideGuideTimer);
+      hideGuideTimer = null;
+    }
+    showVoiceGuide = true;
+  }
+
+  function scheduleHideVoiceGuide() {
+    if (hideGuideTimer) clearTimeout(hideGuideTimer);
+    hideGuideTimer = setTimeout(() => {
+      showVoiceGuide = false;
+      hideGuideTimer = null;
+    }, 260);
+  }
+
+  function closeVoiceGuideNow() {
+    if (hideGuideTimer) {
+      clearTimeout(hideGuideTimer);
+      hideGuideTimer = null;
+    }
+    showVoiceGuide = false;
+  }
 </script>
 
 		<!-- ── HEADER: Polished Search Bar + Paste-Ready Visual Search + Voice + Close ── -->
@@ -148,26 +176,40 @@
 							<span class="hidden sm:inline">{i18n.isBangla ? 'ছবি' : 'Photo'}</span>
 						</button>
 
-						<!-- Inline Voice button -->
+						<!-- Inline Voice button with Guided Popover -->
 						{#if voiceSupported}
-							<button
-								type="button"
-								onclick={isListening ? stopVoice : startVoice}
-								title={isListening ? (t('stop')) : (t('voice_search_eg_biryani'))}
-								aria-label="Voice search"
-								class={[
-									'w-8 h-8 rounded-xl flex items-center justify-center transition-all cursor-pointer border',
-									isListening
-										? 'bg-red-500 border-red-500 text-white animate-pulse shadow-md shadow-red-500/30'
-										: 'bg-white dark:bg-white/[0.07] border-slate-200/80 dark:border-white/10 text-slate-500 dark:text-slate-300 hover:border-[#00EB79]/50 hover:text-emerald-700 dark:hover:text-[#00EB79]'
-								].join(' ')}
+							<div
+								class="relative inline-flex"
+								onmouseenter={openVoiceGuide}
+								onmouseleave={scheduleHideVoiceGuide}
+								onfocusin={openVoiceGuide}
+								onfocusout={scheduleHideVoiceGuide}
 							>
-								{#if isListening}
-									<MicOff class="w-3.5 h-3.5" />
-								{:else}
-									<Mic class="w-3.5 h-3.5" />
+								<button
+									type="button"
+									onclick={isListening ? stopVoice : startVoice}
+									aria-label="Voice search"
+									class={[
+										'w-8 h-8 rounded-xl flex items-center justify-center transition-all cursor-pointer border',
+										isListening
+											? 'bg-red-500 border-red-500 text-white animate-pulse shadow-md shadow-red-500/30'
+											: 'bg-white dark:bg-white/[0.07] border-slate-200/80 dark:border-white/10 text-slate-500 dark:text-slate-300 hover:border-[#00EB79]/50 hover:text-emerald-700 dark:hover:text-[#00EB79]'
+									].join(' ')}
+								>
+									{#if isListening}
+										<MicOff class="w-3.5 h-3.5" />
+									{:else}
+										<Mic class="w-3.5 h-3.5" />
+									{/if}
+								</button>
+								{#if showVoiceGuide || isListening}
+									<VoiceGuidePopover
+										align="right"
+										onstart={isListening ? stopVoice : startVoice}
+										onclose={closeVoiceGuideNow}
+									/>
 								{/if}
-							</button>
+							</div>
 						{/if}
 					</div>
 				</div>

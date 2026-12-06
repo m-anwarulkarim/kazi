@@ -7,9 +7,9 @@
 //  - API calls and anything carrying credentials are NEVER cached here (they are per-user and live).
 // Cache names carry the build version, so every deploy retires the previous caches by itself.
 
-const SW_LOGIC = 'v9'; // bump only when this file's behaviour changes
+const SW_LOGIC = 'v10'; // bump only when this file's behaviour changes
 const OFFLINE_URL = '/offline.html';
-const PRECACHE = [OFFLINE_URL, '/favicon.svg', '/manifest.json'];
+const PRECACHE = [OFFLINE_URL, '/favicon.svg', '/icons/kazi-notif-192.png', '/manifest.json'];
 
 function buildVersion() {
 	return fetch(`/_app/version.json?t=${Date.now()}`, { cache: 'no-store' })
@@ -127,11 +127,11 @@ self.addEventListener('message', (event) => {
 		const title = event.data.title || 'KAZI SuperApp';
 		const options = event.data.options || {};
 		self.registration.showNotification(title, {
-			icon: '/favicon.svg',
-			badge: '/favicon.svg',
-			requireInteraction: true,
-			vibrate: [300, 100, 300, 100, 500, 200, 500],
-			renotify: true,
+			icon: '/icons/kazi-notif-192.png',
+			badge: '/icons/kazi-notif-192.png',
+			requireInteraction: false,
+			vibrate: [200, 100, 200],
+			renotify: false,
 			silent: false,
 			...options
 		});
@@ -140,20 +140,25 @@ self.addEventListener('message', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
 	event.notification.close();
-	const linkUrl = event.notification.data?.linkUrl || '/';
+	const rawLink = event.notification.data?.linkUrl || event.notification.data?.link_url || '/';
+	const targetUrl = new URL(rawLink, self.location.origin).href;
 	event.waitUntil(
-		self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+		self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(async (clientList) => {
 			for (const client of clientList) {
 				if (client.url && 'focus' in client) {
-					client.focus();
-					if (linkUrl && linkUrl !== '/' && client.navigate) {
-						return client.navigate(linkUrl);
+					await client.focus();
+					if (rawLink && rawLink !== '/' && 'navigate' in client) {
+						try {
+							return await client.navigate(targetUrl);
+						} catch {
+							return;
+						}
 					}
 					return;
 				}
 			}
 			if (self.clients.openWindow) {
-				return self.clients.openWindow(linkUrl);
+				return self.clients.openWindow(targetUrl);
 			}
 		})
 	);

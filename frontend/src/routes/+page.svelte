@@ -420,7 +420,7 @@
 									href={svc.href_global || svc.href}
 									tabindex={real ? undefined : -1}
 									aria-hidden={real ? undefined : 'true'}
-									class="group relative overflow-hidden p-6 rounded-3xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 hover:border-cyan-400/40 backdrop-blur-sm transition-all duration-200 hover:-translate-y-1 flex flex-col justify-between min-h-[200px]"
+									class="group relative overflow-hidden p-2.5 sm:p-5 lg:p-6 rounded-2xl sm:rounded-3xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 hover:border-cyan-400/40 backdrop-blur-sm transition-all duration-200 hover:-translate-y-1 flex flex-col justify-between min-h-[9.5rem] sm:min-h-[11rem] lg:min-h-[200px]"
 								>
 									{#if cardImg}
 										<img
@@ -433,10 +433,10 @@
 										<div class="absolute inset-0 bg-gradient-to-b from-slate-950/35 via-slate-950/55 to-slate-950/95"></div>
 									{/if}
 									<div class="relative z-10 flex items-start justify-between gap-3">
-										<div class="w-11 h-11 rounded-2xl bg-cyan-400/15 backdrop-blur-md border border-cyan-400/30 text-cyan-300 group-hover:bg-cyan-400 group-hover:text-slate-900 flex items-center justify-center transition-colors">
-											<IconComp class="w-5 h-5" />
+										<div class="w-8 h-8 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-cyan-400/15 backdrop-blur-md border border-cyan-400/30 text-cyan-300 group-hover:bg-cyan-400 group-hover:text-slate-900 flex items-center justify-center transition-colors">
+											<IconComp class="w-4 h-4 sm:w-5 sm:h-5" />
 										</div>
-										<div class="flex items-center gap-1.5">
+										<div class="hidden sm:flex items-center gap-1.5">
 											<span class="px-2 py-0.5 rounded-full text-[9px] font-bold bg-slate-950/65 backdrop-blur-md text-cyan-300 border border-cyan-400/30">
 												<Globe class="w-2.5 h-2.5 inline -mt-0.5 mr-0.5" />{isBn ? 'গ্লোবাল' : 'GLOBAL'}
 											</span>
@@ -447,14 +447,14 @@
 											{/if}
 										</div>
 									</div>
-									<div class="relative z-10 mt-6">
+									<div class="relative z-10 mt-4 sm:mt-6">
 										<div class="flex items-center justify-between gap-2">
-											<h3 class="text-lg font-extrabold text-white group-hover:text-cyan-400 transition-colors">
+											<h3 class="text-[0.8125rem] sm:text-base lg:text-lg leading-tight font-extrabold text-white group-hover:text-cyan-400 transition-colors">
 												{isBn ? (svc.title_bn || svc.title) : svc.title}
 											</h3>
-											<ArrowRight class="w-4 h-4 text-white/60 group-hover:text-cyan-400 group-hover:translate-x-1 transition-all" />
+											<ArrowRight class="hidden sm:block w-4 h-4 shrink-0 text-white/60 group-hover:text-cyan-400 group-hover:translate-x-1 transition-all" />
 										</div>
-										<p class="text-xs text-white/75 mt-1.5 leading-relaxed">
+										<p class="hidden sm:block text-xs text-white/75 mt-1.5 leading-relaxed">
 											{isBn ? (svc.global_desc_bn || svc.global_desc || svc.subtitle_bn || svc.subtitle) : (svc.global_desc || svc.subtitle)}
 										</p>
 									</div>

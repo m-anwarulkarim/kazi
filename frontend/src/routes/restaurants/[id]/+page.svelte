@@ -6,6 +6,7 @@
   import { api } from "$lib/api";
   import DineInAndCurbsideCard from "./DineInAndCurbsideCard.svelte";
   import AITranslateBox from "$lib/components/ai/AITranslateBox.svelte";
+  import SearchField from "$lib/components/shared/search-field.svelte";
   import { auth } from "$lib/stores/auth.svelte";
   import { cart, type CartAddon } from "$lib/stores/cart.svelte";
   import { groupOrder } from "$lib/stores/group-order.svelte";
@@ -866,16 +867,12 @@
           {/each}
         </div>
 
-        <!-- In-Shop Live Search -->
-        <div class="relative w-full sm:w-64 shrink-0">
-          <Search
-            class="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400 dark:text-slate-500"
-          />
-          <input
-            type="text"
+        <!-- In-Shop Live Search (Full AI: Text, Voice, Photo, Paste & Drag-Drop) -->
+        <div class="w-full sm:w-80 shrink-0">
+          <SearchField
             bind:value={inShopSearch}
             placeholder={t("search_restaurant_menu")}
-            class="w-full pl-8 pr-3 py-1.5 text-xs rounded-xl border border-slate-200 dark:border-slate-700 focus:outline-none focus:border-[#00EB79] focus:ring-2 focus:ring-[#00EB79]/20 bg-slate-50/80 text-slate-900 dark:text-white transition-all"
+            inputClass="h-9 text-xs bg-slate-50/80 dark:bg-slate-900 border-slate-200 dark:border-slate-700"
           />
         </div>
       </div>

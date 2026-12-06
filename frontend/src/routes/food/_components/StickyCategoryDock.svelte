@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { t } from '$lib/i18n/index.svelte.js';
-  import { Camera, ChevronDown, ChevronLeft, ChevronRight, MapPin, Mic, Search, X } from "lucide-svelte";
-  import { searchModal } from "$lib/stores/search-modal.svelte";
+  import { ChevronDown, ChevronLeft, ChevronRight, MapPin } from "lucide-svelte";
+  import SearchField from "$lib/components/shared/search-field.svelte";
   import { userLocation } from "$lib/stores/location.svelte";
   import type { RestaurantNearby } from "../_lib/types";
 
@@ -57,33 +57,6 @@
     slideCuisines,
   }: Props = $props();
 
-  function handleSearchPaste(e: ClipboardEvent) {
-    const dt = e.clipboardData;
-    if (!dt) return;
-    let imgFile: File | null = null;
-    if (dt.items && dt.items.length > 0) {
-      for (const item of Array.from(dt.items)) {
-        if (item.kind === "file" && item.type.startsWith("image/")) {
-          const f = item.getAsFile();
-          if (f) {
-            imgFile = f;
-            break;
-          }
-        }
-      }
-    }
-    if (!imgFile && dt.files && dt.files.length > 0) {
-      for (const f of Array.from(dt.files)) {
-        if (f.type.startsWith("image/")) {
-          imgFile = f;
-          break;
-        }
-      }
-    }
-    if (!imgFile) return;
-    e.preventDefault();
-    searchModal.openWithImageFile(imgFile);
-  }
 </script>
 
 <!-- ========================================================= -->
@@ -112,79 +85,14 @@
             <ChevronDown class="w-3.5 h-3.5 text-slate-400 shrink-0" />
           </button>
 
-          <div class="flex items-center gap-1 md:hidden">
-            <button
-              type="button"
-              onclick={() => searchModal.openWithVoice()}
-              class="p-1.5 rounded-full bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-300 cursor-pointer"
-              aria-label="ভয়েস সার্চ"
-            >
-              <Mic class="w-3.5 h-3.5" />
-            </button>
-            <button
-              type="button"
-              onclick={() => searchModal.openWithImage()}
-              class="p-1.5 rounded-full bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-300 cursor-pointer"
-              aria-label="ছবি সার্চ"
-            >
-              <Camera class="w-3.5 h-3.5" />
-            </button>
-          </div>
         </div>
 
-        <div
-          class="food-category-search-field flex items-center gap-1.5 h-10 px-3 rounded-xl bg-slate-50 dark:bg-[#0b221a] border border-slate-200/90 dark:border-white/12 focus-within:border-[#00EB79] focus-within:ring-2 focus-within:ring-[#00EB79]/20 transition-all"
-        >
-          <input
-            type="text"
-            bind:value={searchQuery}
-            onpaste={handleSearchPaste}
-            onkeydown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                handleFoodSearchSubmit();
-              }
-            }}
-            placeholder={t('search_for_restaurants')}
-            class="flex-1 min-w-0 bg-transparent border-0 outline-none text-xs font-medium text-slate-800 dark:text-white placeholder:text-slate-400"
-          />
-          {#if searchQuery}
-            <button
-              type="button"
-              onclick={clearSearch}
-              class="p-1 rounded-full hover:bg-slate-200 dark:hover:bg-white/10 text-slate-400 cursor-pointer"
-              aria-label="Clear search"
-            >
-              <X class="w-3.5 h-3.5" />
-            </button>
-          {/if}
-          <button
-            type="button"
-            onclick={() => searchModal.openWithVoice()}
-            title={t('voice_search')}
-            class="hidden md:inline-flex p-1 rounded-full hover:bg-slate-200/70 dark:hover:bg-white/10 text-slate-400 hover:text-[#00EB79] cursor-pointer"
-            aria-label={t('voice_search')}
-          >
-            <Mic class="w-3.5 h-3.5" />
-          </button>
-          <button
-            type="button"
-            onclick={() => searchModal.openWithImage()}
-            title={t('search_image')}
-            class="hidden md:inline-flex p-1 rounded-full hover:bg-slate-200/70 dark:hover:bg-white/10 text-slate-400 hover:text-[#00EB79] cursor-pointer"
-            aria-label={t('search_image')}
-          >
-            <Camera class="w-3.5 h-3.5" />
-          </button>
-          <button
-            type="button"
-            onclick={handleFoodSearchSubmit}
-            aria-label="Search"
-            class="p-1 text-slate-500 dark:text-slate-300 hover:text-[#00EB79] cursor-pointer"
-          >
-            <Search class="w-4 h-4" />
-          </button>
-        </div>
+        <SearchField
+          bind:value={searchQuery}
+          placeholder={t('search_for_restaurants')}
+          onsubmit={() => handleFoodSearchSubmit()}
+          onclear={clearSearch}
+        />
       </div>
 
       <!-- Right Horizontal Scrollable Circular Categories Strip -->

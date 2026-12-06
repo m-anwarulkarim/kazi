@@ -21,7 +21,9 @@
 		Briefcase,
 		UtensilsCrossed,
 		ShieldCheck,
-		Store
+		Store,
+		ChevronLeft,
+		ChevronRight
 	} from 'lucide-svelte';
 	import { api } from '$lib/api';
 	import { country } from '$lib/stores/country.svelte';
@@ -58,6 +60,21 @@
 	let isBn = $derived(i18n.locale === 'bn');
 	let dynamicServices = $state<DynamicService[]>([]);
 	let lastServiceKey = '';
+	let sliderEl = $state<HTMLDivElement | null>(null);
+
+	function slideServices(dir: -1 | 1) {
+		if (!sliderEl) return;
+		const step = Math.max(240, Math.round(sliderEl.clientWidth * 0.65));
+		sliderEl.scrollBy({ left: dir * step, behavior: 'smooth' });
+	}
+
+	function handleSliderWheel(e: WheelEvent) {
+		if (!sliderEl || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+		if (sliderEl.scrollWidth > sliderEl.clientWidth) {
+			e.preventDefault();
+			sliderEl.scrollLeft += e.deltaY;
+		}
+	}
 
 	$effect(() => {
 		if (!open) return;
@@ -101,21 +118,55 @@
 		<div class="max-w-7xl mx-auto px-6 lg:px-8 py-9 space-y-8">
 			{#if dynamicServices.length > 0}
 				<div class="pb-6 border-b border-slate-200 dark:border-white/10">
-					<h3 class="text-xs font-bold tracking-wide text-[#5B4DFF] dark:text-[#00EB79] mb-4">
-						{isBn ? 'আপনার এলাকায় সক্রিয় সার্ভিসসমূহ' : 'Available Services in Your Region'}
-					</h3>
-					<div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">
+					<div class="flex items-center justify-between gap-3 mb-3.5">
+						<h3 class="text-xs font-bold tracking-wide text-[#5B4DFF] dark:text-[#00EB79]">
+							{isBn ? 'আপনার এলাকায় সক্রিয় সার্ভিসসমূহ' : 'Available Services in Your Region'}
+							<span class="ml-1.5 text-[10px] font-semibold text-slate-400 dark:text-slate-500">
+								({dynamicServices.length})
+							</span>
+						</h3>
+						<div class="flex items-center gap-1.5 shrink-0">
+							<button
+								type="button"
+								onclick={() => slideServices(-1)}
+								aria-label={isBn ? 'বামে স্লাইড করুন' : 'Slide left'}
+								class="w-7 h-7 rounded-full border border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-white/[0.05] hover:border-[#5B4DFF] dark:hover:border-[#00EB79] text-slate-600 dark:text-slate-300 hover:text-[#5B4DFF] dark:hover:text-[#00EB79] flex items-center justify-center transition-colors cursor-pointer"
+							>
+								<ChevronLeft class="w-4 h-4" />
+							</button>
+							<button
+								type="button"
+								onclick={() => slideServices(1)}
+								aria-label={isBn ? 'ডানে স্লাইড করুন' : 'Slide right'}
+								class="w-7 h-7 rounded-full border border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-white/[0.05] hover:border-[#5B4DFF] dark:hover:border-[#00EB79] text-slate-600 dark:text-slate-300 hover:text-[#5B4DFF] dark:hover:text-[#00EB79] flex items-center justify-center transition-colors cursor-pointer"
+							>
+								<ChevronRight class="w-4 h-4" />
+							</button>
+						</div>
+					</div>
+					<div
+						bind:this={sliderEl}
+						onwheel={handleSliderWheel}
+						class="flex items-center gap-3 overflow-x-auto no-scrollbar scroll-smooth snap-x snap-mandatory pb-1"
+					>
 						{#each dynamicServices as svc (svc.id)}
 							{@const Icon = getServiceIcon(svc.icon)}
 							<a
 								href={svc.href || `/vertical/${svc.slug}`}
 								onclick={onClose}
-								class="flex items-center gap-2.5 p-2.5 rounded-xl bg-slate-50 hover:bg-[#5B4DFF]/10 dark:bg-white/[0.04] dark:hover:bg-[#00EB79]/10 border border-slate-200/70 dark:border-white/10 transition-colors group"
+								class="shrink-0 min-w-[165px] sm:min-w-[185px] snap-start flex items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-xl bg-slate-50 hover:bg-[#5B4DFF]/10 dark:bg-white/[0.04] dark:hover:bg-[#00EB79]/10 border border-slate-200/70 dark:border-white/10 hover:border-[#5B4DFF]/40 dark:hover:border-[#00EB79]/40 transition-all group"
 							>
-								<Icon class="w-4 h-4 text-[#5B4DFF] dark:text-[#00EB79] shrink-0 group-hover:scale-110 transition-transform" />
-								<span class="text-xs font-bold text-slate-800 dark:text-white truncate">
-									{isBn && svc.title_bn ? svc.title_bn : svc.title}
-								</span>
+								<div class="flex items-center gap-2.5 min-w-0">
+									<Icon class="w-4 h-4 text-[#5B4DFF] dark:text-[#00EB79] shrink-0 group-hover:scale-110 transition-transform" />
+									<span class="text-xs font-bold text-slate-800 dark:text-white truncate">
+										{isBn && svc.title_bn ? svc.title_bn : svc.title}
+									</span>
+								</div>
+								{#if svc.badge}
+									<span class="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded-md bg-[#5B4DFF]/10 dark:bg-[#00EB79]/15 text-[#5B4DFF] dark:text-[#00EB79] shrink-0">
+										{isBn && svc.badge_bn ? svc.badge_bn : svc.badge}
+									</span>
+								{/if}
 							</a>
 						{/each}
 					</div>

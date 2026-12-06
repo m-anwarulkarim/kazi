@@ -10,6 +10,7 @@ export interface DynamicBusinessType {
 	icon: string;
 	base_type: string;
 	sort_order: number;
+	default_menus?: string[];
 }
 
 /**
@@ -35,6 +36,15 @@ class BusinessTypeRegistry {
 		} finally {
 			this.loading = false;
 		}
+	}
+
+	getDefaultMenus(slug?: string): string[] | null {
+		if (!slug) return null;
+		const found = this.items.find((x) => x.slug === slug);
+		if (found && Array.isArray(found.default_menus) && found.default_menus.length > 0) {
+			return found.default_menus;
+		}
+		return null;
 	}
 }
 

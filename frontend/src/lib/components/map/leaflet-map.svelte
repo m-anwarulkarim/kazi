@@ -11,6 +11,7 @@
 		popup?: string;
 		kind?: 'restaurant' | 'customer' | 'rider' | 'pin' | 'hot';
 		color?: string;
+		draggable?: boolean;
 	}
 
 	export interface MapCircle {
@@ -24,24 +25,38 @@
 		popup?: string;
 	}
 
+	export interface MapPolygon {
+		id: string;
+		points: [number, number][];
+		color?: string;
+		fillColor?: string;
+		fillOpacity?: number;
+		dashArray?: string;
+		popup?: string;
+	}
+
 	let {
 		center = [userLocation.lat, userLocation.lng] as [number, number],
 		zoom = 13,
 		markers = [] as MapMarker[],
 		polyline = [] as [number, number][],
 		circles = [] as MapCircle[],
+		polygons = [] as MapPolygon[],
 		fitBounds = true,
 		height = 'h-80',
-		onMapClick
+		onMapClick,
+		onMarkerDragEnd
 	}: {
 		center?: [number, number];
 		zoom?: number;
 		markers?: MapMarker[];
 		polyline?: [number, number][];
 		circles?: MapCircle[];
+		polygons?: MapPolygon[];
 		fitBounds?: boolean;
 		height?: string;
 		onMapClick?: (lat: number, lng: number) => void;
+		onMarkerDragEnd?: (id: string, lat: number, lng: number) => void;
 	} = $props();
 
 	let mapEl: HTMLDivElement;
@@ -126,10 +141,34 @@
 			}
 		}
 
+		for (const poly of polygons) {
+			const validPts = (poly.points || []).filter(([lat, lng]) => Number.isFinite(lat) && Number.isFinite(lng));
+			if (validPts.length < 3) continue;
+			const polygon = L.polygon(validPts, {
+				color: poly.color || '#00EB79',
+				fillColor: poly.fillColor || poly.color || '#00EB79',
+				fillOpacity: poly.fillOpacity ?? 0.22,
+				weight: 2.5,
+				dashArray: poly.dashArray
+			});
+			if (poly.popup) polygon.bindPopup(poly.popup);
+			polygon.addTo(overlayLayer);
+			for (const pt of validPts) boundsPoints.push(pt);
+		}
+
 		for (const m of markers) {
 			if (!Number.isFinite(m.lat) || !Number.isFinite(m.lng)) continue;
-			const marker = L.marker([m.lat, m.lng], { icon: buildIcon(m) });
+			const marker = L.marker([m.lat, m.lng], {
+				icon: buildIcon(m),
+				draggable: Boolean(m.draggable)
+			});
 			if (m.popup) marker.bindPopup(m.popup);
+			if (m.draggable && onMarkerDragEnd) {
+				marker.on('dragend', (ev: any) => {
+					const pos = ev.target.getLatLng();
+					onMarkerDragEnd(m.id, pos.lat, pos.lng);
+				});
+			}
 			marker.addTo(markerLayer);
 			boundsPoints.push([m.lat, m.lng]);
 		}
@@ -184,10 +223,11 @@
 		const _m = markers;
 		const _p = polyline;
 		const _c = circles;
+		const _pg = polygons;
 		const _center = center;
 		if (mapReady) {
 			renderLayers();
-			if (_m.length === 0 && _c.length === 0 && _p.length === 0 && _center) {
+			if (_m.length === 0 && _c.length === 0 && _p.length === 0 && _pg.length === 0 && _center) {
 				map?.setView(_center, zoom);
 			}
 		}

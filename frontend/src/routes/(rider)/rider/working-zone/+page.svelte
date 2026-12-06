@@ -9,6 +9,7 @@
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import * as AlertDialog from '$lib/components/ui/alert-dialog/index.js';
 	import LeafletMap, { type MapMarker, type MapCircle } from '$lib/components/map/leaflet-map.svelte';
+	import RiderAssignedZoneCard from './RiderAssignedZoneCard.svelte';
 	import {
 		MapPin,
 		Crosshair,
@@ -425,6 +426,9 @@ function formatDate(iso?: string): string {
 			{/if}
 		{/if}
 	</div>
+
+	<!-- Admin-Assigned Zone, Return Point & Excluded Areas -->
+	<RiderAssignedZoneCard />
 
 	<!-- Pending shift cancellation notice -->
 	{#if pendingCancellationCount > 0}

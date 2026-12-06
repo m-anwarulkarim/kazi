@@ -86,6 +86,7 @@ export interface AITrendingItem {
   prep_time_avg?: number;
   distance_km?: number;
   order_count: number;
+  image_url?: string;
 }
 
 export interface ApiBanner {

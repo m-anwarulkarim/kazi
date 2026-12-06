@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { api } from "$lib/api";
-  import { UtensilsCrossed, Check, Sparkles } from "lucide-svelte";
+  import { UtensilsCrossed, Check } from "lucide-svelte";
   import { t, i18n } from "$lib/i18n/index.svelte.js";
 
   interface ApiCuisine {
@@ -131,7 +131,7 @@
           {:else if IconComp}
             <IconComp class="w-6 h-6 {isSelected ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-700 dark:text-slate-200'}" />
           {:else}
-            <Sparkles class="w-6 h-6" style="color: {c.color_hex || '#10b981'}" />
+            <UtensilsCrossed class="w-6 h-6" style="color: {c.color_hex || '#10b981'}" aria-hidden="true" />
           {/if}
 
           {#if isSelected}

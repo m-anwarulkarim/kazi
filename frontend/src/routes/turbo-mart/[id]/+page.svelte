@@ -4,6 +4,7 @@
 		Zap,
 		X,
 		Mic,
+		Camera,
 		Search,
 		Sparkles,
 		Flame,
@@ -23,6 +24,9 @@
 		SprayCan
 	} from 'lucide-svelte';
 	import { page } from '$app/state';
+	import { searchModal } from '$lib/stores/search-modal.svelte';
+	import { imageFromClipboard } from '$lib/utils/clipboard-image';
+	import VoiceGuidePopover from '$lib/components/shared/voice-guide-popover.svelte';
 	import { cart } from '$lib/stores/cart.svelte';
 	import { api } from '$lib/api';
 	import { i18n, t} from '$lib/i18n/index.svelte.js';
@@ -448,19 +452,36 @@
 				</div>
 			</div>
 
-			<!-- Search Bar & AI Voice Ordering Engine -->
-			<div class="relative flex-1 max-w-lg">
+			<!-- Search Bar & AI Voice + Photo Ordering Engine -->
+			<div
+				class="relative flex-1 max-w-lg"
+				ondragover={(e) => {
+					if (e.dataTransfer?.types?.includes('Files')) e.preventDefault();
+				}}
+				ondrop={(e) => {
+					const file = Array.from(e.dataTransfer?.files ?? []).find((f) => f.type.startsWith('image/'));
+					if (!file) return;
+					e.preventDefault();
+					searchModal.openWithImageFile(file);
+				}}
+			>
 				<div class="relative flex items-center">
 					<input
 						type="text"
 						bind:value={searchQuery}
 						onkeydown={handleSearchKeydown}
+						onpaste={(e) => {
+							const file = imageFromClipboard(e);
+							if (!file) return;
+							e.preventDefault();
+							searchModal.openWithImageFile(file);
+						}}
 						placeholder={t('search_or_say_order_2_milk_1_bread')}
-						class="w-full pl-9 pr-24 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm bg-slate-100 dark:bg-emerald-950/30 border border-slate-200 dark:border-emerald-500/20 focus:outline-none focus:ring-2 focus:ring-purple-500 text-slate-800 dark:text-slate-100 placeholder-slate-400 transition"
+						class="w-full pl-9 pr-32 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm bg-slate-100 dark:bg-emerald-950/30 border border-slate-200 dark:border-emerald-500/20 focus:outline-none focus:ring-2 focus:ring-purple-500 text-slate-800 dark:text-slate-100 placeholder-slate-400 transition"
 					/>
 					<Search class="absolute left-3 top-2.5 sm:top-3 h-4 w-4 text-slate-400" strokeWidth={2} aria-hidden="true" />
 
-					<!-- Right Action Buttons (Voice Mic + AI Order Trigger) -->
+					<!-- Right Action Buttons (Photo + Voice Mic with Guide Popover + AI Order Trigger) -->
 					<div class="absolute right-1.5 top-1.5 flex items-center gap-1">
 						{#if searchQuery}
 							<button
@@ -472,16 +493,32 @@
 							</button>
 						{/if}
 
-						<!-- Voice Microphone -->
+						<!-- Photo / Visual Search -->
 						<button
-							onclick={startVoiceRecognition}
-							title={t('voice_order')}
-							class="w-7 h-7 rounded-lg flex items-center justify-center text-xs transition {isListening
-								? 'bg-red-500 text-white animate-pulse'
-								: 'bg-slate-200 dark:bg-emerald-900/40 text-slate-600 dark:text-slate-300 hover:bg-slate-300 dark:hover:bg-emerald-800/60'}"
+							type="button"
+							onclick={() => searchModal.openWithImage()}
+							title={t('search_image')}
+							aria-label={t('search_image')}
+							class="w-7 h-7 rounded-lg flex items-center justify-center text-xs transition bg-slate-200 dark:bg-emerald-900/40 text-slate-600 dark:text-slate-300 hover:bg-slate-300 dark:hover:bg-emerald-800/60 cursor-pointer"
 						>
-							<Mic class="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
+							<Camera class="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
 						</button>
+
+						<!-- Voice Microphone with Hover/Focus Guide -->
+						<div class="relative inline-flex group/mic">
+							<button
+								onclick={startVoiceRecognition}
+								aria-label={t('voice_order')}
+								class="w-7 h-7 rounded-lg flex items-center justify-center text-xs transition cursor-pointer {isListening
+									? 'bg-red-500 text-white animate-pulse'
+									: 'bg-slate-200 dark:bg-emerald-900/40 text-slate-600 dark:text-slate-300 hover:bg-slate-300 dark:hover:bg-emerald-800/60'}"
+							>
+								<Mic class="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
+							</button>
+							<div class="{isListening ? 'block' : 'hidden group-hover/mic:block group-focus-within/mic:block'}">
+								<VoiceGuidePopover align="right" />
+							</div>
+						</div>
 
 						<!-- AI Order Trigger Pill -->
 						<button

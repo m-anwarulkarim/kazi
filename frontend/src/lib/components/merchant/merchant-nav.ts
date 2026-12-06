@@ -23,6 +23,7 @@ import {
 import { i18n, t} from '$lib/i18n/index.svelte.js';
 import { merchantStore, type Feature } from '../../../routes/(merchant)/merchant/_lib/merchant.svelte';
 import { getBusinessTypeConfig, pathToFeatureKey } from '$lib/config/business-types';
+import { businessTypeRegistry } from '$lib/config/business-types-registry.svelte';
 
 export interface MerchantSubNavItem {
 	title: string;
@@ -251,13 +252,17 @@ export function getMerchantMainNavItems(
 		}
 	];
 
-	const config = getBusinessTypeConfig(businessType ?? merchantStore.merchant?.business_type ?? 'restaurant');
+	const resolvedType = businessType ?? merchantStore.merchant?.business_type ?? 'restaurant';
+	const config = getBusinessTypeConfig(resolvedType);
+	const dbDefaultMenus = businessTypeRegistry.getDefaultMenus(resolvedType);
+	const defaultMenuSet = dbDefaultMenus ? new Set(dbDefaultMenus) : null;
 	const enabledByAdmin = new Set(merchantStore.merchant?.enabled_features ?? []);
 	const disabledByAdmin = new Set(merchantStore.merchant?.disabled_features ?? []);
 
 	let filtered = items.filter(item => {
 		const fk = pathToFeatureKey(item.href);
 		if (fk && enabledByAdmin.has(fk)) return true;
+		if (defaultMenuSet && fk) return defaultMenuSet.has(fk);
 		return !config.hiddenMenuPaths.includes(item.href);
 	});
 
@@ -272,18 +277,39 @@ export function getMerchantMainNavItems(
 		};
 	});
 
-	const extras: MerchantNavItem[] = config.extraMenuItems.map(e => ({
-		title: isBn ? e.titleBn : e.titleEn,
-		href: e.href,
-		icon: e.icon,
-		badge: e.badge,
-		badgeType: e.badgeType
-	}));
+	// Include Prescription Vault automatically if enabled in DB default_menus or per-merchant overrides
+	const hasExtraRx = config.extraMenuItems.some(e => e.href === '/merchant/prescription-vault');
+	const needRxFromDb =
+		!hasExtraRx &&
+		((defaultMenuSet && defaultMenuSet.has('prescription_vault')) || enabledByAdmin.has('prescription_vault'));
+
+	const extras: MerchantNavItem[] = [
+		...config.extraMenuItems.map(e => ({
+			title: isBn ? e.titleBn : e.titleEn,
+			href: e.href,
+			icon: e.icon,
+			badge: e.badge,
+			badgeType: e.badgeType
+		})),
+		...(needRxFromDb
+			? [
+					{
+						title: isBn ? 'প্রেসক্রিপশন ও রিপোর্ট ভল্ট' : 'Prescription & Report Vault',
+						href: '/merchant/prescription-vault',
+						icon: ClipboardCheck,
+						badge: 'RX',
+						badgeType: 'ai' as const
+					}
+				]
+			: [])
+	];
 
 	const finalItems = [...extras, ...filtered].filter(item => {
 		const fk = pathToFeatureKey(item.href);
 		if (fk && enabledByAdmin.has(fk)) return true;
-		return !fk || !disabledByAdmin.has(fk);
+		if (fk && disabledByAdmin.has(fk)) return false;
+		if (defaultMenuSet && fk) return defaultMenuSet.has(fk);
+		return true;
 	});
 
 	return finalItems;

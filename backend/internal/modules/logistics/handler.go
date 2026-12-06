@@ -50,6 +50,7 @@ func (h *LogisticsHandler) RegisterRoutes(r chi.Router, authMiddleware func(http
 		protected.Post("/orders/{id}/arrived-at-restaurant", h.ArrivedAtRestaurant)
 
 		protected.Get("/drivers/me/working-zone", h.GetWorkingZone)
+		protected.Get("/drivers/me/zone-overview", h.GetRiderZoneOverview)
 		protected.Put("/drivers/me/working-zone", h.SetWorkingZone)
 		protected.Delete("/drivers/me/working-zone", h.ClearWorkingZone)
 

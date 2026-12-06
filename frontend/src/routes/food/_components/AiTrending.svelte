@@ -1,5 +1,6 @@
 <script lang="ts">
   import { Badge } from "$lib/components/ui/badge/index.js";
+  import ProductImage from "$lib/components/food/product-image.svelte";
   import { Clock, Flame, MapPin } from "lucide-svelte";
   import { formatNumber, t } from "$lib/i18n/index.svelte.js";
   import { getDeliveryEstimate } from "$lib/utils/delivery-eta";
@@ -44,10 +45,13 @@
             : "/search?q=" + encodeURIComponent(item.name)}
           class="flex items-center gap-3 p-3 rounded-2xl bg-white dark:bg-white/[0.04] dark:backdrop-blur-xl border border-slate-200 dark:border-white/[0.08] hover:border-rose-400/30 shadow-xs hover:shadow-md dark:shadow-none transition-all group"
         >
-          <div
-            class="w-9 h-9 rounded-xl bg-rose-500/10 text-rose-500 dark:text-rose-400 flex items-center justify-center shrink-0 font-black text-sm"
-          >
-            {formatNumber(i + 1)}
+          <div class="relative w-16 h-16 rounded-xl overflow-hidden bg-slate-100 dark:bg-white/[0.04] shrink-0">
+            <ProductImage fill src={item.image_url} alt={item.name} class="group-hover:scale-105 transition-transform duration-300" />
+            <span
+              class="absolute top-1 left-1 min-w-5 h-5 px-1 rounded-md bg-black/65 backdrop-blur-sm text-white text-[10px] font-black flex items-center justify-center"
+            >
+              {formatNumber(i + 1)}
+            </span>
           </div>
           <div class="flex-1 min-w-0">
             <p

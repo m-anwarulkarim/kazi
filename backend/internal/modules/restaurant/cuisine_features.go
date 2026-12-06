@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/go-chi/chi/v5"
@@ -142,16 +143,30 @@ type CategoryFilterOptionDTO struct {
 	DishCount  int64      `json:"dish_count"`
 }
 
+type CuisineBreadcrumbDTO struct {
+	ID     uuid.UUID `json:"id"`
+	Name   string    `json:"name"`
+	NameBn string    `json:"name_bn"`
+	Slug   string    `json:"slug"`
+}
+
 type CuisineDishPreviewDTO struct {
-	ID             uuid.UUID `json:"id"`
-	MerchantID     uuid.UUID `json:"merchant_id"`
-	MerchantName   string    `json:"merchant_name"`
-	MerchantSlug   string    `json:"merchant_slug"`
-	Name           string    `json:"name"`
-	NameBn         string    `json:"name_bn"`
-	Price          int64     `json:"price"`
-	CompareAtPrice *int64    `json:"compare_at_price,omitempty"`
-	ImageURL       string    `json:"image_url"`
+	ID              uuid.UUID `json:"id"`
+	MerchantID      uuid.UUID `json:"merchant_id"`
+	MerchantName    string    `json:"merchant_name"`
+	MerchantSlug    string    `json:"merchant_slug"`
+	Name            string    `json:"name"`
+	NameBn          string    `json:"name_bn"`
+	Description     string    `json:"description"`
+	Price           int64     `json:"price"`
+	CompareAtPrice  *int64    `json:"compare_at_price,omitempty"`
+	Currency        string    `json:"currency"`
+	CountryOfOrigin *string   `json:"country_of_origin,omitempty"`
+	ImageURL        string    `json:"image_url"`
+	RatingAvg       float64   `json:"rating_avg"`
+	RatingCount     int       `json:"rating_count"`
+	PrepTimeAvg     int       `json:"prep_time_avg"`
+	DistanceKm      *float64  `json:"distance_km,omitempty"`
 }
 
 // ── Public Handlers ───────────────────────────────────────────────────────────
@@ -325,38 +340,122 @@ func (h *RestaurantHandler) GetCuisineDetail(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
+	// 1. Recursive breadcrumb chain (root -> ... -> current cuisine, max depth 10)
+	var ancestors []CuisineBreadcrumbDTO
+	_ = db.WithContext(ctx).Raw(`
+		WITH RECURSIVE anc AS (
+			SELECT id, parent_id, name, COALESCE(name_bn, '') AS name_bn, slug, 0 AS depth
+			FROM merchant_categories
+			WHERE id = ?
+			UNION ALL
+			SELECT p.id, p.parent_id, p.name, COALESCE(p.name_bn, '') AS name_bn, p.slug, anc.depth + 1
+			FROM merchant_categories p
+			JOIN anc ON p.id = anc.parent_id
+			WHERE anc.depth < 10
+		)
+		SELECT id, name, name_bn, slug FROM anc ORDER BY depth DESC
+	`, cuisine.ID).Scan(&ancestors).Error
+	if len(ancestors) == 0 {
+		ancestors = []CuisineBreadcrumbDTO{{
+			ID:     cuisine.ID,
+			Name:   cuisine.Name,
+			NameBn: cuisine.NameBn,
+			Slug:   cuisine.Slug,
+		}}
+	}
+
+	// 2. Direct child sub-cuisines for circular icon row
+	var children []PublicCuisineDTO
+	_ = db.WithContext(ctx).Raw(`
+		SELECT
+			mc.id,
+			mc.parent_id,
+			mc.name,
+			COALESCE(mc.name_bn, '') AS name_bn,
+			mc.slug,
+			COALESCE(mc.icon_url, '') AS icon_url,
+			COALESCE(mc.cover_url, '') AS cover_url,
+			COALESCE(mc.description, '') AS description,
+			COALESCE(mc.description_bn, '') AS description_bn,
+			COALESCE(mc.color_hex, '') AS color_hex,
+			COALESCE(mc.sort_order, 0) AS sort_order,
+			COALESCE(mc.is_featured, false) AS is_featured,
+			COALESCE(ch.children_count, 0) AS children_count
+		FROM merchant_categories mc
+		LEFT JOIN (
+			SELECT parent_id, COUNT(*) AS children_count
+			FROM merchant_categories
+			WHERE COALESCE(is_active, true) = true AND parent_id IS NOT NULL
+			GROUP BY parent_id
+		) ch ON ch.parent_id = mc.id
+		WHERE mc.parent_id = ? AND COALESCE(mc.is_active, true) = true
+		ORDER BY mc.sort_order ASC, mc.name ASC
+	`, cuisine.ID).Scan(&children).Error
+	if children == nil {
+		children = []PublicCuisineDTO{}
+	}
+
 	restaurants, err := h.service.GetMerchantsByCategory(ctx, cuisine.ID, 30, 0)
 	if err != nil {
 		restaurants = []models.Merchant{}
 	}
 
+	lat, _ := strconv.ParseFloat(r.URL.Query().Get("lat"), 64)
+	lng, _ := strconv.ParseFloat(r.URL.Query().Get("lng"), 64)
+	hasCoords := lat != 0 && lng != 0
+
+	// 3. Products belonging to this cuisine OR any descendant sub-cuisine
 	var dishes []CuisineDishPreviewDTO
+	distSelect := "NULL::double precision AS distance_km"
+	dishArgs := []interface{}{cuisine.ID}
+	if hasCoords {
+		distSelect = "CASE WHEN m.location IS NOT NULL THEN ROUND((ST_Distance(m.location::geography, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography) / 1000.0)::numeric, 1)::double precision ELSE NULL END AS distance_km"
+		dishArgs = append(dishArgs, lng, lat)
+	}
 	_ = db.WithContext(ctx).Raw(`
+		WITH RECURSIVE sub AS (
+			SELECT id FROM merchant_categories WHERE id = ?
+			UNION ALL
+			SELECT mc.id FROM merchant_categories mc JOIN sub ON mc.parent_id = sub.id
+		)
 		SELECT DISTINCT ON (p.id)
 			p.id,
 			p.merchant_id,
 			m.business_name AS merchant_name,
-			m.slug AS merchant_slug,
+			COALESCE(m.slug, '') AS merchant_slug,
 			p.name,
 			COALESCE(p.name_bn, '') AS name_bn,
+			COALESCE(p.description, '') AS description,
 			p.price,
 			p.compare_at_price,
-			COALESCE(p.image_urls[1], '') AS image_url
+			COALESCE(NULLIF(co.currency, ''), NULLIF(p.currency, ''), 'BDT') AS currency,
+			p.country_of_origin,
+			COALESCE(p.image_urls[1], '') AS image_url,
+			COALESCE(m.rating_avg, 0) AS rating_avg,
+			COALESCE(m.rating_count, 0) AS rating_count,
+			COALESCE(NULLIF(m.prep_time_avg, 0), 25) AS prep_time_avg,
+			`+distSelect+`
 		FROM products p
 		JOIN merchants m ON m.id = p.merchant_id AND m.deleted_at IS NULL AND m.status = 'active'
+		LEFT JOIN countries co ON co.id = m.country_id
 		LEFT JOIN product_cuisines pc ON pc.product_id = p.id
 		LEFT JOIN merchant_category_map mcm ON mcm.merchant_id = m.id
 		WHERE p.deleted_at IS NULL AND p.is_available = true
-			AND (pc.cuisine_id = ? OR mcm.category_id = ?)
+			AND (pc.cuisine_id IN (SELECT id FROM sub) OR mcm.category_id IN (SELECT id FROM sub))
 		ORDER BY p.id, p.is_featured DESC, p.sort_order ASC
-		LIMIT 24
-	`, cuisine.ID, cuisine.ID).Scan(&dishes).Error
+		LIMIT 60
+	`, dishArgs...).Scan(&dishes).Error
 	if dishes == nil {
 		dishes = []CuisineDishPreviewDTO{}
 	}
 
 	var categories []CategoryFilterOptionDTO
 	_ = db.WithContext(ctx).Raw(`
+		WITH RECURSIVE sub AS (
+			SELECT id FROM merchant_categories WHERE id = ?
+			UNION ALL
+			SELECT mc.id FROM merchant_categories mc JOIN sub ON mc.parent_id = sub.id
+		)
 		SELECT
 			cat.id,
 			cat.parent_id,
@@ -371,17 +470,20 @@ func (h *RestaurantHandler) GetCuisineDetail(w http.ResponseWriter, r *http.Requ
 		LEFT JOIN product_cuisines pc ON pc.product_id = p.id
 		LEFT JOIN merchant_category_map mcm ON mcm.merchant_id = m.id
 		WHERE COALESCE(cat.is_active, true) = true
-			AND (pc.cuisine_id = ? OR mcm.category_id = ?)
+			AND (pc.cuisine_id IN (SELECT id FROM sub) OR mcm.category_id IN (SELECT id FROM sub))
 		GROUP BY cat.id, cat.parent_id, cat.name, cat.name_bn, cat.slug
 		ORDER BY dish_count DESC, cat.name ASC
 		LIMIT 30
-	`, cuisine.ID, cuisine.ID).Scan(&categories).Error
+	`, cuisine.ID).Scan(&categories).Error
 	if categories == nil {
 		categories = []CategoryFilterOptionDTO{}
 	}
 
+	w.Header().Set("Cache-Control", "no-cache")
 	response.Success(w, http.StatusOK, "Cuisine details retrieved", map[string]interface{}{
 		"cuisine":     cuisine,
+		"ancestors":   ancestors,
+		"children":    children,
 		"restaurants": restoFixPublicList(restaurants),
 		"dishes":      dishes,
 		"categories":  categories,
