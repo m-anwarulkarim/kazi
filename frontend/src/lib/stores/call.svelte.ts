@@ -1,24 +1,58 @@
 import { Room, RoomEvent, Track, type RemoteTrack } from 'livekit-client';
 import { api } from '$lib/api';
+import { getAccessToken } from '$lib/auth/tab-session';
 import { toast } from 'svelte-sonner';
 import { callRingtone } from '$lib/utils/ringtone';
+
+export interface OrderCallContext {
+	order_id?: string;
+	order_number?: string;
+	order_status?: string;
+	total_amount?: number;
+	merchant_id?: string;
+	merchant_name?: string;
+	driver_id?: string;
+	driver_name?: string;
+	customer_id?: string;
+	customer_name?: string;
+}
+
+export interface CallParticipant {
+	id: string;
+	call_id: string;
+	user_id?: string | null;
+	merchant_id?: string | null;
+	driver_id?: string | null;
+	target_type: 'merchant' | 'rider' | 'customer' | 'admin' | string;
+	display_name: string;
+	is_transfer: boolean;
+	status: 'ringing' | 'joined' | 'rejected' | 'left' | 'missed' | 'cancelled' | string;
+	created_at: string;
+	joined_at?: string | null;
+}
 
 export interface CallSession {
 	id: string;
 	room_name: string;
+	caller_id?: string | null;
 	caller_name: string;
 	caller_phone: string;
 	caller_role: 'customer' | 'merchant' | 'rider' | 'admin' | string;
-	target_type: 'admin' | 'merchant' | 'customer' | string;
+	target_type: 'admin' | 'merchant' | 'rider' | 'customer' | string;
 	target_user_id?: string | null;
 	target_merchant_id?: string | null;
+	target_driver_id?: string | null;
 	target_name: string;
+	order_id?: string | null;
 	order_ref: string;
+	order_context?: OrderCallContext | null;
+	recording_url?: string;
 	topic: string;
 	status: 'ringing' | 'active' | 'ended' | 'rejected' | 'missed' | 'cancelled' | string;
 	answered_by_name?: string;
 	duration_sec: number;
 	delivered?: boolean;
+	participants?: CallParticipant[];
 	started_at: string;
 	answered_at?: string;
 	ended_at?: string;
@@ -32,15 +66,16 @@ class CallStore {
 	statusNotice = $state<string>('');
 	muted = $state(false);
 	elapsedSec = $state(0);
+	isRecording = $state(false);
+	remoteParticipants = $state<string[]>([]);
 
 	// Admin incoming ringing queue (target_type = 'admin')
 	incomingCalls = $state<CallSession[]>([]);
-	// User / Merchant personal incoming ringing queue (target_user_id or owned merchant)
+	// User / Merchant / Rider personal incoming ringing queue (direct or 3-way invite)
 	myIncomingCalls = $state<CallSession[]>([]);
 
 	// Monotonic session token — incremented on every startCall/acceptCall/cleanup so stale async awaits NEVER resurrect a cancelled call!
 	private sessionSeq = 0;
-	// Track recently cancelled call IDs so incoming pollers never ring for a call this client just cancelled
 	private cancelledIds = new Set<string>();
 	private syncChannel: BroadcastChannel | null = null;
 
@@ -50,6 +85,14 @@ class CallStore {
 	private callerPollTimer: ReturnType<typeof setInterval> | null = null;
 	private adminPollTimer: ReturnType<typeof setInterval> | null = null;
 	private userPollTimer: ReturnType<typeof setInterval> | null = null;
+
+	// Mixed WebRTC Audio Recorder (Module 4)
+	private mixAudioCtx: AudioContext | null = null;
+	private mixDest: MediaStreamAudioDestinationNode | null = null;
+	private mediaRecorder: MediaRecorder | null = null;
+	private recordedChunks: Blob[] = [];
+	private recordingCallId: string | null = null;
+	private attachedMixTrackIds = new Set<string>();
 
 	constructor() {
 		if (typeof window !== 'undefined' && 'BroadcastChannel' in window) {
@@ -64,11 +107,14 @@ class CallStore {
 						this.myIncomingCalls = this.myIncomingCalls.filter((c) => c.id !== data.callId);
 						if (this.activeCall?.id === data.callId) {
 							this.cleanupLocalState();
-						} else if (this.incomingCalls.length === 0 && this.myIncomingCalls.length === 0 && this.callState === 'idle') {
+						} else if (
+							this.incomingCalls.length === 0 &&
+							this.myIncomingCalls.length === 0 &&
+							this.callState === 'idle'
+						) {
 							callRingtone.stop();
 						}
 					} else if (data.type === 'CALL_STARTED') {
-						// Wake sibling tabs to check incoming calls immediately
 						void this.pollAdminOnce();
 						void this.pollUserOnce();
 					}
@@ -84,6 +130,136 @@ class CallStore {
 			this.syncChannel?.postMessage(msg);
 		} catch {
 			// ignore
+		}
+	}
+
+	private refreshRemoteParticipantList() {
+		if (!this.room) {
+			this.remoteParticipants = [];
+			return;
+		}
+		const names: string[] = [];
+		for (const p of this.room.remoteParticipants.values()) {
+			names.push(p.name || p.identity);
+		}
+		this.remoteParticipants = names;
+	}
+
+	private attachTrackToMixer(mediaTrack?: MediaStreamTrack | null) {
+		if (!mediaTrack || !this.mixAudioCtx || !this.mixDest) return;
+		if (mediaTrack.kind !== 'audio' || this.attachedMixTrackIds.has(mediaTrack.id)) return;
+		try {
+			this.attachedMixTrackIds.add(mediaTrack.id);
+			const src = this.mixAudioCtx.createMediaStreamSource(new MediaStream([mediaTrack]));
+			src.connect(this.mixDest);
+		} catch {
+			// ignore mixer track error
+		}
+	}
+
+	private startMixedRecording(callId: string) {
+		if (typeof window === 'undefined' || typeof MediaRecorder === 'undefined' || !this.room) return;
+		this.stopAndUploadRecording();
+		try {
+			const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+			if (!Ctx) return;
+			const ctx = new Ctx();
+			if (ctx.state === 'suspended') {
+				void ctx.resume().catch(() => {});
+			}
+			const dest = ctx.createMediaStreamDestination();
+			this.mixAudioCtx = ctx;
+			this.mixDest = dest;
+			this.recordedChunks = [];
+			this.recordingCallId = callId;
+			this.attachedMixTrackIds.clear();
+
+			// Attach local mic track
+			for (const pub of this.room.localParticipant.audioTrackPublications.values()) {
+				this.attachTrackToMixer(pub.track?.mediaStreamTrack);
+			}
+			// Attach all currently subscribed remote audio tracks
+			for (const rp of this.room.remoteParticipants.values()) {
+				for (const pub of rp.audioTrackPublications.values()) {
+					this.attachTrackToMixer(pub.track?.mediaStreamTrack);
+				}
+			}
+
+			const preferredTypes = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus'];
+			let mimeType = '';
+			for (const t of preferredTypes) {
+				if (MediaRecorder.isTypeSupported(t)) {
+					mimeType = t;
+					break;
+				}
+			}
+			const recorder = mimeType
+				? new MediaRecorder(dest.stream, { mimeType, audioBitsPerSecond: 48000 })
+				: new MediaRecorder(dest.stream);
+
+			recorder.ondataavailable = (ev) => {
+				if (ev.data && ev.data.size > 0) {
+					this.recordedChunks.push(ev.data);
+				}
+			};
+			recorder.start(1000);
+			this.mediaRecorder = recorder;
+			this.isRecording = true;
+		} catch (err) {
+			console.warn('[call] Auto-recording unavailable:', err);
+			this.isRecording = false;
+		}
+	}
+
+	private stopAndUploadRecording() {
+		const recorder = this.mediaRecorder;
+		const callId = this.recordingCallId;
+		const chunks = this.recordedChunks;
+		const audioCtx = this.mixAudioCtx;
+
+		this.mediaRecorder = null;
+		this.recordingCallId = null;
+		this.recordedChunks = [];
+		this.mixAudioCtx = null;
+		this.mixDest = null;
+		this.attachedMixTrackIds.clear();
+		this.isRecording = false;
+
+		if (!recorder || !callId) {
+			if (audioCtx) void audioCtx.close().catch(() => {});
+			return;
+		}
+
+		const finalizeUpload = () => {
+			if (audioCtx) void audioCtx.close().catch(() => {});
+			if (chunks.length === 0) return;
+			const mimeType = recorder.mimeType || 'audio/webm';
+			const blob = new Blob(chunks, { type: mimeType });
+			if (blob.size < 256) return;
+
+			const ext = mimeType.includes('ogg') ? 'ogg' : 'webm';
+			const fd = new FormData();
+			fd.append('audio', blob, `${callId}.${ext}`);
+			const headers: Record<string, string> = {};
+			const tok = getAccessToken();
+			if (tok) headers['Authorization'] = `Bearer ${tok}`;
+
+			void fetch(`/api/v1/calls/${callId}/recording`, {
+				method: 'POST',
+				headers,
+				body: fd
+			}).catch((e) => console.warn('[call] Recording upload error:', e));
+		};
+
+		try {
+			if (recorder.state !== 'inactive') {
+				recorder.onstop = finalizeUpload;
+				recorder.stop();
+			} else {
+				finalizeUpload();
+			}
+		} catch {
+			finalizeUpload();
 		}
 	}
 
@@ -111,18 +287,29 @@ class CallStore {
 			dynacast: true
 		});
 
+		room.on(RoomEvent.ParticipantConnected, () => {
+			if (this.sessionSeq === expectedSeq) this.refreshRemoteParticipantList();
+		});
+		room.on(RoomEvent.ParticipantDisconnected, () => {
+			if (this.sessionSeq === expectedSeq) this.refreshRemoteParticipantList();
+		});
+
 		room.on(RoomEvent.TrackSubscribed, (track: RemoteTrack) => {
 			if (this.sessionSeq !== expectedSeq) return;
+			this.refreshRemoteParticipantList();
 			if (track.kind === Track.Kind.Audio) {
 				const el = track.attach() as HTMLAudioElement;
 				el.autoplay = true;
 				document.body.appendChild(el);
 				this.audioEls.push(el);
+				// Also pipe newly joined remote participant audio (incl. 3-way invitees) into mixer!
+				this.attachTrackToMixer(track.mediaStreamTrack);
 			}
 		});
 
 		room.on(RoomEvent.TrackUnsubscribed, (track: RemoteTrack) => {
 			track.detach().forEach((el) => el.remove());
+			if (this.sessionSeq === expectedSeq) this.refreshRemoteParticipantList();
 		});
 
 		room.on(RoomEvent.Disconnected, () => {
@@ -132,7 +319,6 @@ class CallStore {
 		});
 
 		await room.connect(url, token);
-		// If user clicked Cancel while room.connect() was in flight, disconnect immediately!
 		if (this.sessionSeq !== expectedSeq) {
 			try {
 				await room.disconnect();
@@ -158,6 +344,7 @@ class CallStore {
 		}
 		this.room = room;
 		this.muted = false;
+		this.refreshRemoteParticipantList();
 	}
 
 	private async leaveLiveKitRoom() {
@@ -165,6 +352,7 @@ class CallStore {
 			el.remove();
 		}
 		this.audioEls = [];
+		this.remoteParticipants = [];
 		if (this.room) {
 			const r = this.room;
 			this.room = null;
@@ -179,6 +367,7 @@ class CallStore {
 	private cleanupLocalState() {
 		this.sessionSeq += 1;
 		callRingtone.stop();
+		this.stopAndUploadRecording();
 		this.stopElapsedTimer();
 		if (this.callerPollTimer) {
 			clearInterval(this.callerPollTimer);
@@ -197,6 +386,7 @@ class CallStore {
 		this.sessionSeq += 1;
 		const unavailSeq = this.sessionSeq;
 		callRingtone.playUnavailableTone();
+		this.stopAndUploadRecording();
 		this.stopElapsedTimer();
 		if (this.callerPollTimer) {
 			clearInterval(this.callerPollTimer);
@@ -217,18 +407,22 @@ class CallStore {
 		}, 4500);
 	}
 
-	// ── Outgoing Call (Customer→Admin, Customer→Store, Merchant→Admin, Admin→Merchant/Customer) ──
-	async startCall(opts: {
-		caller_name?: string;
-		caller_phone?: string;
-		caller_role?: 'customer' | 'merchant' | 'rider' | 'admin';
-		target_type?: 'admin' | 'merchant' | 'customer';
-		target_user_id?: string;
-		target_merchant_id?: string;
-		target_name?: string;
-		order_ref?: string;
-		topic?: string;
-	} = {}) {
+	// ── Outgoing Call (Customer/Rider/Merchant/Admin → Support/Store/Rider/Customer) ──
+	async startCall(
+		opts: {
+			caller_name?: string;
+			caller_phone?: string;
+			caller_role?: 'customer' | 'merchant' | 'rider' | 'admin';
+			target_type?: 'admin' | 'merchant' | 'rider' | 'customer';
+			target_user_id?: string;
+			target_merchant_id?: string;
+			target_driver_id?: string;
+			target_name?: string;
+			order_id?: string;
+			order_ref?: string;
+			topic?: string;
+		} = {}
+	) {
 		if (this.callState !== 'idle') return;
 		this.sessionSeq += 1;
 		const mySeq = this.sessionSeq;
@@ -243,7 +437,6 @@ class CallStore {
 				token: string;
 			}>('/calls/start', opts);
 
-			// User clicked Cancel while POST /calls/start was in flight -> end immediately on server too!
 			if (this.sessionSeq !== mySeq) {
 				if (res.success && res.data?.call?.id) {
 					this.cancelledIds.add(res.data.call.id);
@@ -269,7 +462,6 @@ class CallStore {
 				console.warn('[call] LiveKit connect failed:', err);
 			}
 
-			// Re-check after awaiting LiveKit room connect!
 			if (this.sessionSeq !== mySeq || !this.activeCall || this.activeCall.id !== callId) {
 				return;
 			}
@@ -280,7 +472,6 @@ class CallStore {
 				}
 				try {
 					const st = await api.get<CallSession>(`/calls/${callId}/status`);
-					// CRITICAL GUARD: if user cancelled while GET /status was in flight, abort immediately so ringback NEVER restarts!
 					if (
 						this.sessionSeq !== mySeq ||
 						this.cancelledIds.has(callId) ||
@@ -309,6 +500,10 @@ class CallStore {
 							callRingtone.stop();
 							this.callState = 'connected';
 							this.startElapsedTimer();
+							// If admin initiated outbound call, record from admin caller side too
+							if (opts.caller_role === 'admin') {
+								this.startMixedRecording(callId);
+							}
 							toast.success(`সংযুক্ত হয়েছে: ${st.data.answered_by_name || targetLabel}`);
 						} else if (st.data.status === 'rejected') {
 							this.showUnavailable(`${targetLabel} এখন ব্যস্ত আছেন — একটু পর আবার কল দিন।`);
@@ -330,6 +525,69 @@ class CallStore {
 		}
 	}
 
+	// ── 3-Way Conference Invite & Live Call Transfer (Module 3) ────────
+	async inviteParticipant(target: {
+		target_type: 'merchant' | 'rider' | 'customer' | 'admin';
+		target_merchant_id?: string;
+		target_driver_id?: string;
+		target_user_id?: string;
+		target_name?: string;
+	}) {
+		if (!this.activeCall) return false;
+		try {
+			const res = await api.post<{
+				participant: CallParticipant;
+				participants: CallParticipant[];
+			}>(`/calls/${this.activeCall.id}/invite`, target);
+			if (res.success && res.data) {
+				this.activeCall = {
+					...this.activeCall,
+					participants: res.data.participants || this.activeCall.participants
+				};
+				this.broadcastSync({ type: 'CALL_STARTED', callId: this.activeCall.id });
+				toast.success(
+					`৩-ওয়ে কনফারেন্সে ইনভাইট পাঠানো হয়েছে: ${res.data.participant?.display_name || target.target_type}`
+				);
+				return true;
+			}
+			toast.error(res.message || 'কনফারেন্স ইনভাইট পাঠানো যায়নি');
+			return false;
+		} catch (e: any) {
+			toast.error(e?.message || 'কনফারেন্স ইনভাইট পাঠানো যায়নি');
+			return false;
+		}
+	}
+
+	async transferCall(target: {
+		target_type: 'merchant' | 'rider' | 'customer' | 'admin';
+		target_merchant_id?: string;
+		target_driver_id?: string;
+		target_user_id?: string;
+		target_name?: string;
+	}) {
+		if (!this.activeCall) return false;
+		try {
+			const res = await api.post<{
+				participant: CallParticipant;
+				participants: CallParticipant[];
+			}>(`/calls/${this.activeCall.id}/transfer`, target);
+			if (res.success && res.data) {
+				this.broadcastSync({ type: 'CALL_STARTED', callId: this.activeCall.id });
+				toast.success(
+					`কল ট্রান্সফার করা হয়েছে → ${res.data.participant?.display_name || target.target_type}`
+				);
+				// Leave LiveKit room locally without ending call_sessions so customer & target stay connected!
+				this.cleanupLocalState();
+				return true;
+			}
+			toast.error(res.message || 'কল ট্রান্সফার করা যায়নি');
+			return false;
+		} catch (e: any) {
+			toast.error(e?.message || 'কল ট্রান্সফার করা যায়নি');
+			return false;
+		}
+	}
+
 	// ── Admin Incoming Queue Polling ───────────────────────────────────
 	private async pollAdminOnce() {
 		if (!this.adminPollTimer) return;
@@ -348,8 +606,10 @@ class CallStore {
 				}
 
 				if (this.roleMode === 'agent' && this.activeCall) {
-					const stillActive = (res.data.active || []).some((c) => c.id === this.activeCall?.id);
-					if (!stillActive && this.callState === 'connected') {
+					const matchActive = (res.data.active || []).find((c) => c.id === this.activeCall?.id);
+					if (matchActive) {
+						this.activeCall = matchActive;
+					} else if (this.callState === 'connected') {
 						toast.info('কল শেষ হয়েছে');
 						this.cleanupLocalState();
 					}
@@ -376,7 +636,7 @@ class CallStore {
 		}
 	}
 
-	// ── Merchant & Customer Personal Incoming Call Polling ─────────────
+	// ── Merchant, Rider & Customer Personal Incoming Call Polling ──────
 	private async pollUserOnce() {
 		if (!this.userPollTimer) return;
 		try {
@@ -450,6 +710,8 @@ class CallStore {
 			if (this.sessionSeq !== mySeq) return;
 			this.callState = 'connected';
 			this.startElapsedTimer();
+			// Start automatic mixed WebRTC recording for QA & dispute audit (Module 4)
+			this.startMixedRecording(callId);
 			toast.success(`সংযুক্ত হয়েছে: ${res.data.call.caller_name}`);
 		} catch (err) {
 			console.warn('[call] Accept failed:', err);

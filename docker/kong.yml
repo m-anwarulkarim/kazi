@@ -114,6 +114,23 @@ services:
               - "X-Content-Type-Options: nosniff"
 
   # ----------------------------------------------------------
+  # LiveKit WebRTC Signaling WSS Proxy (/livekit-rtc -> livekit:7880)
+  # ----------------------------------------------------------
+  - name: kazi-livekit-rtc
+    url: http://livekit:7880
+    connect_timeout: 10000
+    read_timeout: 86400000
+    write_timeout: 86400000
+    routes:
+      - name: livekit-rtc-route
+        paths:
+          - /livekit-rtc
+        strip_path: true
+        protocols:
+          - http
+          - https
+
+  # ----------------------------------------------------------
   # WebSocket (real-time GPS tracking, order status)
   # ----------------------------------------------------------
   - name: kazi-websocket

@@ -31,6 +31,8 @@
     t,
   } from "$lib/i18n/index.svelte.js";
   import { api } from "$lib/api";
+  import { auth } from "$lib/stores/auth.svelte";
+  import { callStore } from "$lib/stores/call.svelte";
   import { toast } from "svelte-sonner";
   import EmergencyHandoverModal from "./EmergencyHandoverModal.svelte";
 
@@ -525,15 +527,37 @@
                 </p>
               {/if}
             </div>
-            {#if activeOrder.merchant.phone}
-              <a
-                href="tel:{activeOrder.merchant.phone}"
-                class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold inline-flex items-center gap-1 shrink-0"
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onclick={() =>
+                  callStore.startCall({
+                    caller_name: auth.user?.full_name || 'KAZI Rider',
+                    caller_phone: auth.user?.phone || '',
+                    caller_role: 'rider',
+                    target_type: 'merchant',
+                    target_merchant_id: activeOrder.merchant?.id || activeOrder.merchant_id || activeOrder.restaurant_id,
+                    target_name: activeOrder.merchant?.business_name || 'Store',
+                    order_id: activeOrder.id,
+                    order_ref: activeOrder.order_number,
+                    topic: `Order #${activeOrder.order_number} · Rider Pickup Call`
+                  })}
+                disabled={callStore.callState !== 'idle'}
+                class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
               >
                 <Phone class="w-3 h-3" />
-                {t("call")}
-              </a>
-            {/if}
+                {i18n.isBangla ? 'ফ্রি কল' : 'Free Call'}
+              </button>
+              {#if activeOrder.merchant.phone}
+                <a
+                  href="tel:{activeOrder.merchant.phone}"
+                  class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold inline-flex items-center gap-1"
+                >
+                  <Phone class="w-3 h-3" />
+                  SIM
+                </a>
+              {/if}
+            </div>
           </div>
         {/if}
         {#if activeOrder.items?.length}
@@ -581,6 +605,30 @@
         <p class="text-xs font-bold text-slate-800 leading-snug">
           {activeOrder.delivery_address}
         </p>
+        <div class="pt-1 flex items-center justify-between gap-2 flex-wrap">
+          <button
+            type="button"
+            onclick={() =>
+              callStore.startCall({
+                caller_name: auth.user?.full_name || 'KAZI Rider',
+                caller_phone: auth.user?.phone || '',
+                caller_role: 'rider',
+                target_type: 'customer',
+                target_user_id: activeOrder.customer_id || activeOrder.user_id,
+                order_id: activeOrder.id,
+                order_ref: activeOrder.order_number,
+                topic: `Order #${activeOrder.order_number} · Rider Delivery Call`
+              })}
+            disabled={callStore.callState !== 'idle'}
+            class="h-9 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black inline-flex items-center gap-1.5 shadow-sm shadow-emerald-600/20 cursor-pointer disabled:opacity-50 transition-colors"
+          >
+            <Phone class="w-3.5 h-3.5" />
+            <span>{i18n.isBangla ? 'কাস্টমারকে ফ্রি কল দিন (নম্বর গোপন)' : 'Free Call Customer (Masked ID)'}</span>
+          </button>
+          <span class="text-[10px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+            🔒 {i18n.isBangla ? 'নম্বর সুরক্ষিত' : 'Number Masked'}
+          </span>
+        </div>
         {#if activeOrder.dropoff_mode}
           <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold {activeOrder.dropoff_mode === 'leave_at_door' ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-slate-100 text-slate-700 border border-slate-200'}">
             <span>

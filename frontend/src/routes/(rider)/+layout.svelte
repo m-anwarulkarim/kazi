@@ -53,6 +53,8 @@
   import { portalTheme } from "$lib/stores/portal-theme.svelte";
   import RiderSidebar from "$lib/components/rider/rider-sidebar.svelte";
   import RideRingOverlay from "$lib/components/rider/ride-ring-overlay.svelte";
+  import RiderNavbarCallBar from "$lib/components/rider/RiderNavbarCallBar.svelte";
+  import { callStore } from "$lib/stores/call.svelte";
   import PushPermissionPrompt from "$lib/components/shared/PushPermissionPrompt.svelte";
 
   let { children }: LayoutProps = $props();
@@ -741,11 +743,18 @@
             <!-- Quick Helpline Call in Drawer -->
             <button
               type="button"
-              onclick={() =>
-                toast.info(
-                  t('rider_helpline_support_16216'),
-                )}
-              class="w-full flex items-center justify-between p-2.5 rounded-xl bg-white border border-slate-200/80 text-xs font-bold text-slate-700 hover:text-[#5B4DFF] hover:border-[#5B4DFF]/40 transition-colors"
+              onclick={() => {
+                mobileMenuOpen = false;
+                callStore.startCall({
+                  caller_name: auth.user?.full_name || 'KAZI Rider',
+                  caller_phone: auth.user?.phone || '',
+                  caller_role: 'rider',
+                  target_type: 'admin',
+                  target_name: 'KAZI Rider Support',
+                  topic: 'Rider Helpline Live Call'
+                });
+              }}
+              class="w-full flex items-center justify-between p-2.5 rounded-xl bg-white border border-slate-200/80 text-xs font-bold text-slate-700 hover:text-[#5B4DFF] hover:border-[#5B4DFF]/40 transition-colors cursor-pointer"
             >
               <div class="flex items-center gap-2">
                 <Headphones class="w-4 h-4 text-[#5B4DFF]" />
@@ -852,18 +861,8 @@
         </div>
 
         <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
-          <!-- Support Helpline (in drawer on mobile, icon button on sm+) -->
-          <button
-            type="button"
-            onclick={() =>
-              toast.info(
-                t('rider_helpline_support_16216'),
-              )}
-            class="hidden sm:inline-flex w-8 h-8 rounded-full bg-[#5B4DFF] text-white items-center justify-center shadow-sm shadow-[#5B4DFF]/30 active:scale-95 transition-all shrink-0 cursor-pointer"
-            title={t("admin_support")}
-          >
-            <Headphones class="w-4 h-4" />
-          </button>
+          <!-- Live WebRTC Incoming / Support Call Bar -->
+          <RiderNavbarCallBar />
 
           <!-- Audio Alert Mute/Unmute Toggle -->
           <button
@@ -988,6 +987,7 @@
 
         <!-- Top Actions -->
         <div class="flex items-center gap-2.5">
+          <RiderNavbarCallBar />
           <a
             href="/rider/working-zone"
             class="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200/80 text-[11px] font-medium text-slate-600 hover:border-[#5B4DFF]/40 hover:text-[#5B4DFF] transition-colors"

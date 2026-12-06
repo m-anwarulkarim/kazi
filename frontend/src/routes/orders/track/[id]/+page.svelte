@@ -3,6 +3,7 @@
 	import { page } from '$app/state';
 	import { api } from '$lib/api';
 	import { auth } from '$lib/stores/auth.svelte';
+	import { callStore } from '$lib/stores/call.svelte';
 	import { floatingSlot } from '$lib/actions/floating-slot';
 	import { pixel } from '$lib/utils/pixel';
 	import { normalizeStatus } from '$lib/utils';
@@ -42,7 +43,9 @@
 		Receipt,
 		Zap,
 		ShieldCheck,
-		Lock
+		Lock,
+		Headphones,
+		Store
 	} from 'lucide-svelte';
 
 	interface OrderItemAddon {
@@ -892,6 +895,85 @@
 					</div>
 				</div>
 
+				<!-- Contextual Free Live Call Strip (Module 1 & Module 2: Support, Store & Masked Rider Call) -->
+				<div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-900/70 px-5 py-3.5 sm:px-6">
+					<div class="flex items-center gap-2 text-xs font-bold text-slate-700 dark:text-slate-200">
+						<span class="w-2 h-2 rounded-full bg-[#00EB79] animate-pulse"></span>
+						<span>
+							{i18n.isBangla
+								? 'ফ্রি লাইভ কল (অর্ডার তথ্য স্বয়ংক্রিয়ভাবে যুক্ত হবে):'
+								: 'Free In-App HD Call (Order context auto-attached):'}
+						</span>
+					</div>
+					<div class="flex flex-wrap items-center gap-2">
+						<button
+							type="button"
+							onclick={() =>
+								callStore.startCall({
+									caller_name: auth.user?.full_name || 'Customer',
+									caller_phone: auth.user?.phone || '',
+									caller_role: 'customer',
+									target_type: 'admin',
+									target_name: 'KAZI Support',
+									order_id: order!.id,
+									order_ref: order!.order_number,
+									topic: `Order #${order!.order_number} (${order!.status})`
+								})}
+							disabled={callStore.callState !== 'idle'}
+							class="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#04110D] hover:bg-slate-800 text-[#00EB79] border border-[#00EB79]/40 px-3.5 text-xs font-black shadow-xs cursor-pointer disabled:opacity-50 transition-colors"
+						>
+							<Headphones class="w-3.5 h-3.5" />
+							<span>{i18n.isBangla ? 'সাপোর্টে কল' : 'Call Support'}</span>
+						</button>
+
+						{#if order.restaurant_id}
+							<button
+								type="button"
+								onclick={() =>
+									callStore.startCall({
+										caller_name: auth.user?.full_name || 'Customer',
+										caller_phone: auth.user?.phone || '',
+										caller_role: 'customer',
+										target_type: 'merchant',
+										target_merchant_id: order!.restaurant_id,
+										target_name: restaurant?.name || order!.merchant_name || 'Store',
+										order_id: order!.id,
+										order_ref: order!.order_number,
+										topic: `Order #${order!.order_number} · Store Call`
+									})}
+								disabled={callStore.callState !== 'idle'}
+								class="inline-flex h-9 items-center gap-1.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white px-3.5 text-xs font-bold shadow-xs cursor-pointer disabled:opacity-50 transition-colors"
+							>
+								<Store class="w-3.5 h-3.5" />
+								<span>{i18n.isBangla ? 'স্টোরে ফ্রি কল' : 'Call Store'}</span>
+							</button>
+						{/if}
+
+						{#if order.rider && order.rider_id && !['DELIVERED', 'CANCELLED', 'REJECTED', 'FAILED'].includes(order.status)}
+							<button
+								type="button"
+								onclick={() =>
+									callStore.startCall({
+										caller_name: auth.user?.full_name || 'Customer',
+										caller_phone: auth.user?.phone || '',
+										caller_role: 'customer',
+										target_type: 'rider',
+										target_driver_id: order!.rider_id,
+										target_name: order!.rider?.name || 'KAZI Rider',
+										order_id: order!.id,
+										order_ref: order!.order_number,
+										topic: `Order #${order!.order_number} · Customer Call`
+									})}
+								disabled={callStore.callState !== 'idle'}
+								class="inline-flex h-9 items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 text-xs font-bold shadow-xs cursor-pointer disabled:opacity-50 transition-colors"
+							>
+								<Bike class="w-3.5 h-3.5" />
+								<span>{i18n.isBangla ? 'রাইডারকে ফ্রি কল (মাস্কড)' : 'Free Call Rider'}</span>
+							</button>
+						{/if}
+					</div>
+				</div>
+
 				{#if order.rider}
 					<div class="flex flex-wrap items-center justify-between gap-3 border-b border-emerald-200/80 bg-emerald-50/70 p-5 sm:px-6" data-testid="rider-card">
 						<div class="flex min-w-0 items-center gap-3.5">
@@ -915,16 +997,40 @@
 								</p>
 							</div>
 						</div>
-						{#if order.rider.phone}
-							<a
-								href="tel:{order.rider.phone}"
-								class="inline-flex h-10 shrink-0 items-center gap-2 rounded-xl bg-emerald-600 px-4 text-xs font-bold text-white shadow-sm hover:bg-emerald-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
-								aria-label={(t('call_your_rider')) + order.rider.name}
-							>
-								<Phone class="h-4 w-4" aria-hidden="true" />
-								{t('call')}
-							</a>
-						{/if}
+						<div class="flex items-center gap-2 shrink-0">
+							{#if order.rider_id && !['DELIVERED', 'CANCELLED', 'REJECTED', 'FAILED'].includes(order.status)}
+								<button
+									type="button"
+									onclick={() =>
+										callStore.startCall({
+											caller_name: auth.user?.full_name || 'Customer',
+											caller_phone: auth.user?.phone || '',
+											caller_role: 'customer',
+											target_type: 'rider',
+											target_driver_id: order!.rider_id,
+											target_name: order!.rider?.name || 'KAZI Rider',
+											order_id: order!.id,
+											order_ref: order!.order_number,
+											topic: `Order #${order!.order_number} · Customer Call`
+										})}
+									disabled={callStore.callState !== 'idle'}
+									class="inline-flex h-10 shrink-0 items-center gap-2 rounded-xl bg-emerald-600 px-4 text-xs font-black text-white shadow-sm hover:bg-emerald-700 cursor-pointer disabled:opacity-50"
+								>
+									<Phone class="h-4 w-4" aria-hidden="true" />
+									{i18n.isBangla ? 'ফ্রি কল (নম্বর গোপন)' : 'Free Call (Masked)'}
+								</button>
+							{/if}
+							{#if order.rider.phone}
+								<a
+									href="tel:{order.rider.phone}"
+									class="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl border border-emerald-300 bg-white px-3 text-xs font-bold text-emerald-800 shadow-2xs hover:bg-emerald-50"
+									aria-label={(t('call_your_rider')) + order.rider.name}
+								>
+									<Phone class="h-3.5 w-3.5" aria-hidden="true" />
+									SIM
+								</a>
+							{/if}
+						</div>
 					</div>
 				{:else if searchingRider}
 					<div class="flex items-start gap-3 border-b border-sky-200/80 bg-sky-50/70 p-5 sm:px-6" role="status" aria-live="polite" data-testid="searching-rider">

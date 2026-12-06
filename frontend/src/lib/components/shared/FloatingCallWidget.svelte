@@ -4,15 +4,18 @@
 	import { auth } from '$lib/stores/auth.svelte';
 	import { callStore } from '$lib/stores/call.svelte';
 	import { i18n } from '$lib/i18n/index.svelte.js';
-	import { Phone, PhoneIncoming, PhoneOff, Mic, MicOff, Headphones } from 'lucide-svelte';
+	import { Phone, PhoneIncoming, PhoneOff, Mic, MicOff, Headphones, Users } from 'lucide-svelte';
 
 	let isBn = $derived(i18n.isBangla);
 	let isPortal = $derived(
-		page.url.pathname.startsWith('/admin') || page.url.pathname.startsWith('/merchant')
+		page.url.pathname.startsWith('/admin') ||
+			page.url.pathname.startsWith('/merchant') ||
+			page.url.pathname.startsWith('/rider')
 	);
+	let isRiderPath = $derived(page.url.pathname.startsWith('/rider'));
 	let lastHandledAcceptId = '';
 
-	// Auto-accept incoming call when opened via Device Push Notification "Accept" action (?accept_call=<id>)
+	// Auto-accept incoming call when opened via Device Push Notification / Android Lock-Screen "Accept" (?accept_call=<id>)
 	$effect(() => {
 		if (typeof window === 'undefined' || !auth.isLoggedIn) return;
 		const acceptId = page.url.searchParams.get('accept_call');
@@ -20,14 +23,13 @@
 			lastHandledAcceptId = acceptId;
 			const mode = page.url.pathname.startsWith('/admin') ? 'agent' : 'callee';
 			void callStore.acceptCall(acceptId, mode);
-			// Clean query param from URL without reloading
 			const cleanUrl = new URL(window.location.href);
 			cleanUrl.searchParams.delete('accept_call');
 			window.history.replaceState({}, '', cleanUrl.pathname + cleanUrl.search);
 		}
 	});
 
-	// Poll personal incoming calls whenever a Customer is logged in (Merchant & Admin have their own Navbar Call Bar)
+	// Poll personal incoming calls whenever a Customer is logged in (Admin, Merchant & Rider have their own Navbar Call Bar)
 	$effect(() => {
 		if (auth.isLoggedIn && !isPortal) {
 			callStore.startUserIncomingPolling();
@@ -50,7 +52,7 @@
 {#if showOutgoingOrActive}
 	<!-- Active / Outgoing Call Floating Widget -->
 	<div
-		class="fixed bottom-4 right-4 left-4 sm:left-auto sm:w-84 z-[90] rounded-3xl border border-[#00EB79]/40 bg-[#04110D]/95 backdrop-blur-xl text-white shadow-2xl shadow-black/50 p-4 space-y-3.5 animate-in fade-in slide-in-from-bottom-4 duration-200"
+		class="fixed {isRiderPath ? 'bottom-20 lg:bottom-4' : 'bottom-4'} right-4 left-4 sm:left-auto sm:w-88 z-[90] rounded-3xl border border-[#00EB79]/40 bg-[#04110D]/95 backdrop-blur-xl text-white shadow-2xl shadow-black/50 p-4 space-y-3.5 animate-in fade-in slide-in-from-bottom-4 duration-200"
 	>
 		<div class="flex items-center justify-between gap-2">
 			<div class="flex items-center gap-2.5 min-w-0">
@@ -64,13 +66,20 @@
 					/>
 				</div>
 				<div class="min-w-0">
-					<p class="text-xs font-black truncate">
-						{#if callStore.roleMode === 'callee'}
-							{callStore.activeCall?.caller_name || 'KAZI Support'}
-						{:else}
-							{callStore.activeCall?.target_name || (isBn ? 'KAZI লাইভ সাপোর্ট' : 'KAZI Live Support')}
+					<div class="flex items-center gap-1.5">
+						<p class="text-xs font-black truncate">
+							{#if callStore.roleMode === 'callee'}
+								{callStore.activeCall?.caller_name || 'KAZI Support'}
+							{:else}
+								{callStore.activeCall?.target_name || (isBn ? 'KAZI লাইভ সাপোর্ট' : 'KAZI Live Support')}
+							{/if}
+						</p>
+						{#if callStore.activeCall?.order_ref}
+							<span class="px-1.5 py-0.5 rounded bg-white/15 text-[9px] font-mono font-bold text-emerald-200 shrink-0">
+								#{callStore.activeCall.order_ref}
+							</span>
 						{/if}
-					</p>
+					</div>
 					<p
 						class="text-[11px] font-semibold {callStore.callState === 'unavailable'
 							? 'text-rose-400'
@@ -95,9 +104,21 @@
 					</p>
 				</div>
 			</div>
-			<span class="text-[9px] font-black uppercase px-2 py-0.5 rounded-full bg-white/10 text-emerald-300 shrink-0">
-				HD Audio
-			</span>
+			<div class="flex flex-col items-end gap-1 shrink-0">
+				<span class="text-[9px] font-black uppercase px-2 py-0.5 rounded-full bg-white/10 text-emerald-300">
+					{callStore.activeCall?.target_type === 'rider' || callStore.activeCall?.caller_role === 'rider'
+						? isBn
+							? 'নম্বর মাস্কড'
+							: 'Masked ID'
+						: 'HD Audio'}
+				</span>
+				{#if callStore.remoteParticipants.length > 1}
+					<span class="inline-flex items-center gap-1 text-[9px] font-bold text-amber-300">
+						<Users class="w-3 h-3" />
+						{callStore.remoteParticipants.length + 1}-Way
+					</span>
+				{/if}
+			</div>
 		</div>
 
 		<div class="flex items-center justify-center gap-3 pt-1">
@@ -130,20 +151,29 @@
 		</div>
 	</div>
 {:else if topIncoming}
-	<!-- Customer Incoming Call Popup (e.g. Admin calling this Customer!) -->
+	<!-- Customer Incoming Call Popup (Admin, Store, or Rider calling this Customer with Masked Phone!) -->
 	<div
-		class="fixed bottom-4 right-4 left-4 sm:left-auto sm:w-84 z-[95] rounded-3xl border-2 border-[#00EB79] bg-gradient-to-br from-emerald-950 to-[#04110D] text-white shadow-2xl shadow-emerald-900/50 p-4 space-y-3.5 animate-in fade-in slide-in-from-bottom-4 duration-200"
+		class="fixed bottom-4 right-4 left-4 sm:left-auto sm:w-88 z-[95] rounded-3xl border-2 border-[#00EB79] bg-gradient-to-br from-emerald-950 to-[#04110D] text-white shadow-2xl shadow-emerald-900/50 p-4 space-y-3.5 animate-in fade-in slide-in-from-bottom-4 duration-200"
 	>
 		<div class="flex items-center gap-3">
 			<div class="w-11 h-11 rounded-2xl bg-[#00EB79]/20 border border-[#00EB79]/50 text-[#00EB79] flex items-center justify-center shrink-0">
 				<PhoneIncoming class="w-5 h-5 animate-bounce" />
 			</div>
 			<div class="min-w-0 flex-1">
-				<p class="text-[10px] font-black uppercase tracking-wider text-[#00EB79]">
-					{isBn ? 'ইনকামিং কল...' : 'Incoming Call...'}
-				</p>
+				<div class="flex items-center gap-1.5">
+					<p class="text-[10px] font-black uppercase tracking-wider text-[#00EB79]">
+						{isBn ? 'ইনকামিং ফ্রি কল...' : 'Incoming Free Call...'}
+					</p>
+					{#if topIncoming.order_ref}
+						<span class="px-1.5 py-0.5 rounded bg-white/15 text-[9px] font-mono font-bold text-amber-200">
+							#{topIncoming.order_ref}
+						</span>
+					{/if}
+				</div>
 				<p class="text-sm font-black truncate">{topIncoming.caller_name}</p>
-				<p class="text-[11px] text-emerald-200/80 truncate">{topIncoming.topic}</p>
+				<p class="text-[11px] text-emerald-200/80 truncate font-mono">
+					{topIncoming.caller_phone ? `${topIncoming.caller_phone} · ` : ''}{topIncoming.topic}
+				</p>
 			</div>
 		</div>
 		<div class="grid grid-cols-2 gap-2.5">

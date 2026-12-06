@@ -33,6 +33,17 @@ services:
           status_code_metrics: true
           latency_metrics: true
 
+  - name: kazi-livekit-rtc-prod
+    url: http://livekit:7880
+    connect_timeout: 10000
+    read_timeout: 86400000
+    write_timeout: 86400000
+    routes:
+      - name: livekit-rtc-prod
+        paths:
+          - /livekit-rtc
+        strip_path: true
+
   - name: kazi-frontend-prod
     url: http://frontend:3000
     routes:

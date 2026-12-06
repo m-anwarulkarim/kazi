@@ -4,6 +4,12 @@ rtc:
   port_range_start: 50000
   port_range_end: 50100
   use_external_ip: true
+turn:
+  enabled: true
+  domain: kaziai.tech
+  udp_port: 3478
+  relay_range_start: 30000
+  relay_range_end: 30100
 keys:
   kazi_lk_key: kazi_lk_secret_2026_superapp_secure_key_32chars
 logging:

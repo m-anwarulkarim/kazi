@@ -22,23 +22,37 @@
 {#if activeCall && callStore.callState === 'connected'}
 	<!-- Active Connected Call Pill right in Admin Navbar -->
 	<div
-		class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-emerald-700 dark:text-[#00EB79] shadow-sm max-w-[340px]"
+		class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-emerald-700 dark:text-[#00EB79] shadow-sm max-w-[370px]"
 	>
 		<span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0"></span>
 		<div class="min-w-0 leading-tight">
 			<p class="text-[11px] font-extrabold truncate text-slate-900 dark:text-white">
 				{activeCall.caller_name}
-				{#if activeCall.caller_phone}
+				{#if activeCall.order_ref}
+					<span class="font-mono text-[10px] text-amber-600 dark:text-amber-300 ml-1">
+						#{activeCall.order_ref}
+					</span>
+				{:else if activeCall.caller_phone}
 					<span class="font-mono font-normal text-[10px] text-slate-500 dark:text-slate-300">
 						· {activeCall.caller_phone}
 					</span>
 				{/if}
 			</p>
-			<p class="text-[10px] font-bold text-emerald-600 dark:text-[#00EB79] font-mono">
-				LIVE {callStore.formatTimer(callStore.elapsedSec)}
+			<p class="text-[10px] font-bold text-emerald-600 dark:text-[#00EB79] font-mono flex items-center gap-1.5">
+				<span>LIVE {callStore.formatTimer(callStore.elapsedSec)}</span>
+				{#if callStore.isRecording}
+					<span class="text-[9px] text-rose-500 font-black">● REC</span>
+				{/if}
 			</p>
 		</div>
 		<div class="flex items-center gap-1 shrink-0 ml-1">
+			<a
+				href="/admin/call-center"
+				title={isBn ? '৩-ওয়ে কনফারেন্স / ট্রান্সফার' : '3-Way Conference / Transfer'}
+				class="h-7 px-2 rounded-full bg-white/80 dark:bg-white/10 text-[10px] font-black text-slate-700 dark:text-white flex items-center hover:bg-slate-200"
+			>
+				3-Way
+			</a>
 			<button
 				type="button"
 				onclick={() => callStore.toggleMute()}
@@ -64,9 +78,9 @@
 		</div>
 	</div>
 {:else if topIncoming}
-	<!-- Live Ringing Incoming Call Pill right in Admin Navbar (Accept / Decline without leaving page!) -->
+	<!-- Live Ringing Incoming Call Pill right in Admin Navbar -->
 	<div
-		class="flex items-center gap-2.5 px-3 py-1.5 rounded-full bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-lg shadow-emerald-600/30 ring-2 ring-[#00EB79]/70 animate-pulse max-w-[380px]"
+		class="flex items-center gap-2.5 px-3 py-1.5 rounded-full bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-lg shadow-emerald-600/30 ring-2 ring-[#00EB79]/70 animate-pulse max-w-[400px]"
 	>
 		<div class="w-7 h-7 rounded-full bg-white/20 flex items-center justify-center shrink-0">
 			<PhoneIncoming class="w-4 h-4 animate-bounce" />
@@ -77,8 +91,13 @@
 				<span class="px-1.5 py-0.2 rounded bg-black/25 text-[9px] font-bold uppercase shrink-0">
 					{topIncoming.caller_role}
 				</span>
+				{#if topIncoming.order_ref}
+					<span class="px-1.5 rounded bg-amber-400 text-slate-950 text-[9px] font-mono font-black shrink-0">
+						#{topIncoming.order_ref}
+					</span>
+				{/if}
 				{#if queueExtra > 0}
-					<span class="px-1.5 rounded-full bg-amber-400 text-slate-950 text-[9px] font-black shrink-0">
+					<span class="px-1.5 rounded-full bg-white text-slate-950 text-[9px] font-black shrink-0">
 						+{queueExtra}
 					</span>
 				{/if}
