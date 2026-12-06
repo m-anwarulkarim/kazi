@@ -623,7 +623,7 @@ func (s *logisticsService) ArrivedAtRestaurant(ctx context.Context, callerUserID
 		})
 	}
 	if s.notifSvc != nil {
-		title := "রাইডার রেস্টুরেন্টে পৌঁছেছেন 🏪"
+		title := "রাইডার রেস্টুরেন্টে পৌঁছেছেন"
 		body := "আপনার রাইডার রেস্টুরেন্টে পৌঁছে পিকআপের জন্য অপেক্ষা করছেন।"
 		if foodReady {
 			body = "আপনার রাইডার রেস্টুরেন্টে পৌঁছেছেন এবং অর্ডার পিকআপ করতে যাচ্ছেন।"

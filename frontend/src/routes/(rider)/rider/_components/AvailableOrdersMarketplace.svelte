@@ -93,7 +93,7 @@
 	<!-- ═══════════════════════════════════════════════════════════════ -->
 	{#if isOnline}
 		<div class="space-y-4">
-			<!-- 🚨 Emergency Colleague Rescue Banner -->
+			<!-- Emergency Colleague Rescue Banner -->
 			{#if activeRescueHandovers.length > 0}
 				<div class="p-4 rounded-2xl bg-gradient-to-r from-rose-500/10 via-amber-500/10 to-rose-500/10 border-2 border-rose-400 dark:border-rose-600 space-y-3 shadow-md animate-in fade-in duration-200">
 					<div class="flex items-center justify-between gap-3">
@@ -103,8 +103,9 @@
 							</div>
 							<div>
 								<div class="flex items-center gap-2">
-									<h3 class="text-xs sm:text-sm font-black text-rose-950 dark:text-rose-100 uppercase tracking-wider">
-										{i18n.isBangla ? '🚨 সহকর্মী জরুরি উদ্ধার (Emergency Rescue)' : '🚨 Emergency Colleague Rescue'}
+									<h3 class="text-xs sm:text-sm font-black text-rose-950 dark:text-rose-100 uppercase tracking-wider inline-flex items-center gap-1.5">
+										<AlertTriangle class="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
+										<span>{i18n.isBangla ? 'সহকর্মী জরুরি উদ্ধার (Emergency Rescue)' : 'Emergency Colleague Rescue'}</span>
 									</h3>
 									<span class="px-2 py-0.5 rounded-full text-[10px] bg-rose-600 text-white font-black animate-pulse">
 										{activeRescueHandovers.length} {i18n.isBangla ? 'টি রিকোয়েস্ট' : 'Nearby'}
@@ -138,9 +139,11 @@
 											</a>
 										{/if}
 									</div>
-									<div class="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1">
+									<div class="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1 min-w-0">
 										<MapPin class="w-3 h-3 text-rose-500 shrink-0" />
-										<span class="truncate">{rescue.merchant_name} ➔ {rescue.customer_address}</span>
+										<span class="truncate">{rescue.merchant_name}</span>
+										<ArrowRight class="w-3 h-3 text-slate-400 shrink-0" />
+										<span class="truncate">{rescue.customer_address}</span>
 									</div>
 									<div class="text-[10px] text-amber-700 dark:text-amber-400 font-medium">
 										{i18n.isBangla

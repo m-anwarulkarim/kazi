@@ -2,6 +2,9 @@ package admin
 
 import (
 	"context"
+	"fmt"
+	"strings"
+
 	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/models"
 	"gorm.io/gorm"
@@ -67,21 +70,125 @@ func (r *adminRepo) GetCategoryByID(ctx context.Context, id uuid.UUID) (*models.
 	return &cat, nil
 }
 
+func (r *adminRepo) ensureUniqueStoreCategorySlug(ctx context.Context, merchantID uuid.UUID, base string, excludeID *uuid.UUID) string {
+	slug := slugifyAdmin(base)
+	candidate := slug
+	for attempt := 0; attempt < 10; attempt++ {
+		var cnt int64
+		q := r.db.WithContext(ctx).Model(&models.ProductCategory{}).
+			Where("merchant_id = ? AND slug = ?", merchantID, candidate)
+		if excludeID != nil && *excludeID != uuid.Nil {
+			q = q.Where("id != ?", *excludeID)
+		}
+		_ = q.Count(&cnt).Error
+		if cnt == 0 {
+			return candidate
+		}
+		if attempt < 5 {
+			candidate = fmt.Sprintf("%s-%d", slug, attempt+2)
+		} else {
+			candidate = fmt.Sprintf("%s-%s", slug, uuid.New().String()[:6])
+		}
+	}
+	return fmt.Sprintf("%s-%s", slug, uuid.New().String()[:8])
+}
+
+func (r *adminRepo) validateStoreCategoryParent(ctx context.Context, merchantID, selfID uuid.UUID, parentID *uuid.UUID) error {
+	if parentID == nil || *parentID == uuid.Nil {
+		return nil
+	}
+	if selfID != uuid.Nil && *parentID == selfID {
+		return fmt.Errorf("category cannot be its own parent")
+	}
+	var parent models.ProductCategory
+	if err := r.db.WithContext(ctx).Select("id", "merchant_id", "parent_id").Where("id = ?", *parentID).First(&parent).Error; err != nil {
+		return fmt.Errorf("parent category not found")
+	}
+	if parent.MerchantID != merchantID {
+		return fmt.Errorf("parent category belongs to a different store")
+	}
+	if selfID != uuid.Nil {
+		visited := map[uuid.UUID]bool{selfID: true}
+		cur := *parentID
+		for i := 0; i < 25; i++ {
+			if visited[cur] {
+				return fmt.Errorf("circular category hierarchy detected")
+			}
+			visited[cur] = true
+			var node models.ProductCategory
+			if err := r.db.WithContext(ctx).Select("parent_id").Where("id = ?", cur).First(&node).Error; err != nil || node.ParentID == nil {
+				break
+			}
+			cur = *node.ParentID
+		}
+	}
+	return nil
+}
+
 func (r *adminRepo) CreateCategory(ctx context.Context, cat *models.ProductCategory) error {
+	if err := r.validateStoreCategoryParent(ctx, cat.MerchantID, uuid.Nil, cat.ParentID); err != nil {
+		return err
+	}
+	slugBase := cat.Name
+	if cat.Slug != nil && strings.TrimSpace(*cat.Slug) != "" {
+		slugBase = strings.TrimSpace(*cat.Slug)
+	}
+	uniqueSlug := r.ensureUniqueStoreCategorySlug(ctx, cat.MerchantID, slugBase, nil)
+	cat.Slug = &uniqueSlug
+	if cat.CreatedByRole == "" {
+		cat.CreatedByRole = "admin"
+	}
 	return r.db.WithContext(ctx).Create(cat).Error
 }
 
 func (r *adminRepo) UpdateCategory(ctx context.Context, cat *models.ProductCategory) error {
+	if err := r.validateStoreCategoryParent(ctx, cat.MerchantID, cat.ID, cat.ParentID); err != nil {
+		return err
+	}
+	slugBase := cat.Name
+	if cat.Slug != nil && strings.TrimSpace(*cat.Slug) != "" {
+		slugBase = strings.TrimSpace(*cat.Slug)
+	}
+	uniqueSlug := r.ensureUniqueStoreCategorySlug(ctx, cat.MerchantID, slugBase, &cat.ID)
+	cat.Slug = &uniqueSlug
 	return r.db.WithContext(ctx).Save(cat).Error
 }
 
 func (r *adminRepo) ReassignCategoryProductsMerchant(ctx context.Context, categoryID, newMerchantID uuid.UUID) error {
-	return r.db.WithContext(ctx).
-		Exec("UPDATE products SET merchant_id = ?, updated_at = now() WHERE category_id = ?", newMerchantID, categoryID).Error
+	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		// Move entire category subtree + products attached to any category in that subtree
+		if err := tx.Exec(`
+			WITH RECURSIVE sub AS (
+				SELECT id FROM product_categories WHERE id = ?
+				UNION ALL
+				SELECT pc.id FROM product_categories pc JOIN sub s ON pc.parent_id = s.id
+			)
+			UPDATE product_categories SET merchant_id = ? WHERE id IN (SELECT id FROM sub)
+		`, categoryID, newMerchantID).Error; err != nil {
+			return err
+		}
+		return tx.Exec(`
+			WITH RECURSIVE sub AS (
+				SELECT id FROM product_categories WHERE id = ?
+				UNION ALL
+				SELECT pc.id FROM product_categories pc JOIN sub s ON pc.parent_id = s.id
+			)
+			UPDATE products SET merchant_id = ?, updated_at = now() WHERE category_id IN (SELECT id FROM sub)
+		`, categoryID, newMerchantID).Error
+	})
 }
 
 func (r *adminRepo) DeleteCategory(ctx context.Context, id uuid.UUID) error {
 	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var cat models.ProductCategory
+		if err := tx.Where("id = ?", id).First(&cat).Error; err != nil {
+			return err
+		}
+		// Promote direct children up one level so deleting a parent never breaks FK constraints
+		if err := tx.Exec("UPDATE product_categories SET parent_id = ? WHERE parent_id = ?", cat.ParentID, id).Error; err != nil {
+			return err
+		}
+		_ = tx.Exec("DELETE FROM product_category_links WHERE category_id = ?", id).Error
 		if err := tx.Exec("UPDATE products SET category_id = NULL, updated_at = now() WHERE category_id = ?", id).Error; err != nil {
 			return err
 		}

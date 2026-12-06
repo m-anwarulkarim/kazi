@@ -31,6 +31,7 @@
 		Menu,
 		X,
 		Globe,
+		Check,
 		Layers,
 		Car,
 		Wallet,
@@ -321,7 +322,7 @@
 				{:else if (userLocation.countryCode || country.code) === 'US'}
 					<span class="w-5 h-3.5 rounded-[3px] overflow-hidden inline-flex items-stretch shrink-0 ring-1 ring-black/10 dark:ring-white/20 relative">
 						<span class="w-[40%] h-full bg-[#3C3B6E] inline-flex items-center justify-center">
-							<span class="text-white text-[5px] leading-none">★</span>
+							<span class="w-1 h-1 rounded-full bg-white block"></span>
 						</span>
 						<span class="w-[60%] h-full flex flex-col">
 							<span class="flex-1 bg-[#B22234]"></span>
@@ -396,7 +397,7 @@
 										: 'text-slate-700 hover:bg-slate-100 dark:text-white/90 dark:hover:bg-white/10'}"
 								>
 									<span>{lang.label}</span>
-									{#if i18n.locale === lang.code}<span aria-hidden="true">✓</span>{/if}
+									{#if i18n.locale === lang.code}<Check class="w-3.5 h-3.5 shrink-0" aria-hidden="true" />{/if}
 								</button>
 							</li>
 						{/each}

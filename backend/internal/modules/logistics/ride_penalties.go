@@ -106,10 +106,10 @@ func (s *logisticsService) insertPenalty(ctx context.Context, driverID, rideID u
 		return
 	}
 
-	title := "⚠️ সতর্কতা"
+	title := "সতর্কতা"
 	body := reason
 	if !isWarning && amount > 0 {
-		title = "🚨 জরিমানা"
+		title = "জরিমানা"
 		body = fmt.Sprintf("%s — ৳%d জরিমানা করা হয়েছে", reason, amount/100)
 	}
 

@@ -40,7 +40,8 @@
 		MapPin,
 		Clock,
 		Heart,
-		HelpCircle
+		HelpCircle,
+		Star
 	} from 'lucide-svelte';
 
 	// Real-time ticking clock & date
@@ -66,7 +67,7 @@
 		gradient: string;
 		iconColor: string;
 		href: string;
-		stats: { label: string; value: string }[];
+		stats: { label: string; value: string; showStar?: boolean }[];
 	}
 
 	let selectedApp = $state<AppItem | null>(null);
@@ -207,7 +208,7 @@
 			stats: [
 				{ label: 'Total registered customers', value: '1,420 people' },
 				{ label: 'Repeat purchase rate', value: '68.4%' },
-				{ label: 'Average customer rating', value: '4.9 ★' }
+				{ label: 'Average customer rating', value: '4.9', showStar: true }
 			]
 		},
 		{
@@ -831,7 +832,10 @@
 								{#each app.stats.slice(0, 2) as stat}
 									<div class="bg-slate-50 p-2 rounded-xl border border-slate-200/60">
 										<p class="text-[9px] text-slate-500 font-semibold truncate">{stat.label}</p>
-										<p class="text-xs font-bold text-slate-800 truncate">{stat.value}</p>
+										<p class="text-xs font-bold text-slate-800 truncate inline-flex items-center gap-1">
+											<span>{stat.value}</span>
+											{#if stat.showStar}<Star class="w-3 h-3 text-amber-500 fill-amber-500 shrink-0" />{/if}
+										</p>
 									</div>
 								{/each}
 							</div>
@@ -904,7 +908,10 @@
 								class="flex items-center justify-between p-2.5 rounded-xl bg-white border border-slate-200 shadow-2xs"
 							>
 								<span class="text-xs font-medium text-slate-600">{stat.label}</span>
-								<span class="text-xs font-black text-slate-900 font-mono">{stat.value}</span>
+								<span class="text-xs font-black text-slate-900 font-mono inline-flex items-center gap-1">
+									<span>{stat.value}</span>
+									{#if stat.showStar}<Star class="w-3.5 h-3.5 text-amber-500 fill-amber-500 shrink-0" />{/if}
+								</span>
 							</div>
 						{/each}
 					</div>

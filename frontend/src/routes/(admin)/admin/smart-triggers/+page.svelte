@@ -28,7 +28,13 @@
 		Save,
 		AlertCircle,
 		SlidersHorizontal,
-		Compass
+		Compass,
+		Croissant,
+		Coffee,
+		UtensilsCrossed,
+		CloudSun,
+		Moon,
+		Megaphone
 	} from 'lucide-svelte';
 	import GeoEventsPanel from './_components/GeoEventsPanel.svelte';
 	import {
@@ -128,14 +134,14 @@
 	]);
 
 	let LOG_FILTER_OPTIONS = $derived([
-		{ key: 'all', label: t('ref_tab_all') },
-		{ key: 'rain', label: '🌧️ Rain' },
-		{ key: 'hot', label: '☀️ Hot' },
-		{ key: 'cold', label: '❄️ Cold' },
-		{ key: 'breakfast', label: '🥐 Breakfast' },
-		{ key: 'lunch', label: '🍛 Lunch' },
-		{ key: 'snacks', label: '☕ Snacks' },
-		{ key: 'dinner', label: '🍽️ Dinner' }
+		{ key: 'all', label: t('ref_tab_all'), icon: null },
+		{ key: 'rain', label: 'Rain', icon: CloudRain },
+		{ key: 'hot', label: 'Hot', icon: Sun },
+		{ key: 'cold', label: 'Cold', icon: Snowflake },
+		{ key: 'breakfast', label: 'Breakfast', icon: Croissant },
+		{ key: 'lunch', label: 'Lunch', icon: UtensilsCrossed },
+		{ key: 'snacks', label: 'Snacks', icon: Coffee },
+		{ key: 'dinner', label: 'Dinner', icon: UtensilsCrossed }
 	]);
 
 	let loading = $state(true);
@@ -502,20 +508,36 @@
 
 				<div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
 					<div class="flex items-center gap-4">
-						<div class="w-14 h-14 rounded-2xl bg-white/10 border border-white/15 flex items-center justify-center text-3xl shrink-0">
-							{data.live_context.weather?.emoji || '🌤️'}
+						<div class="w-14 h-14 rounded-2xl bg-white/10 border border-white/15 flex items-center justify-center shrink-0">
+							{#if (data.live_context.weather?.rain_mm ?? 0) > 0 || data.live_context.trigger === 'rain'}
+								<CloudRain class="w-7 h-7 text-sky-300" />
+							{:else if (data.live_context.weather?.temperature_c ?? 25) >= (data.config?.hot_temp_c ?? 33) || data.live_context.trigger === 'hot'}
+								<Sun class="w-7 h-7 text-amber-300" />
+							{:else if (data.live_context.weather?.temperature_c ?? 25) <= (data.config?.cold_temp_c ?? 18) || data.live_context.trigger === 'cold'}
+								<Snowflake class="w-7 h-7 text-cyan-200" />
+							{:else}
+								<CloudSun class="w-7 h-7 text-amber-200" />
+							{/if}
 						</div>
 						<div>
 							<div class="flex items-center gap-2 flex-wrap">
 								<Badge class="bg-[#00EB79]/20 text-[#00EB79] border-[#00EB79]/40 text-[10px] font-black uppercase">
 									LIVE {data.live_context.weather?.source || 'open-meteo'} · {selectedCity.label}
 								</Badge>
-								<Badge class="bg-white/10 text-white border-white/20 text-[10px] font-bold">
-									{data.live_context.meal?.emoji} {data.live_context.meal?.label_bn}
+								<Badge class="bg-white/10 text-white border-white/20 text-[10px] font-bold inline-flex items-center gap-1">
+									{#if data.live_context.meal?.slot === 'breakfast'}
+										<Croissant class="w-3 h-3" />
+									{:else if data.live_context.meal?.slot === 'snacks'}
+										<Coffee class="w-3 h-3" />
+									{:else}
+										<UtensilsCrossed class="w-3 h-3" />
+									{/if}
+									<span>{data.live_context.meal?.label_bn}</span>
 								</Badge>
 								{#if data.live_context.quiet_hours}
-									<Badge class="bg-amber-500/20 text-amber-300 border-amber-400/40 text-[10px] font-bold">
-										🌙 Quiet Hours Active
+									<Badge class="bg-amber-500/20 text-amber-300 border-amber-400/40 text-[10px] font-bold inline-flex items-center gap-1">
+										<Moon class="w-3 h-3" />
+										<span>Quiet Hours Active</span>
 									</Badge>
 								{/if}
 							</div>
@@ -673,11 +695,12 @@
 						<button
 							type="button"
 							onclick={() => (simScope = 'all')}
-							class="px-3.5 py-2 rounded-xl text-xs font-bold border cursor-pointer {simScope === 'all'
+							class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border cursor-pointer {simScope === 'all'
 								? 'bg-amber-50 border-amber-500 text-amber-800'
 								: 'bg-white border-slate-200 text-slate-600'}"
 						>
-							{isBn ? `📣 সব রিচেবল ইউজারে পাঠান (${eligibleUsersCount} জন)` : `📣 Broadcast to all reachable users (${eligibleUsersCount})`}
+							<Megaphone class="w-3.5 h-3.5 shrink-0" />
+							<span>{isBn ? `সব রিচেবল ইউজারে পাঠান (${eligibleUsersCount} জন)` : `Broadcast to all reachable users (${eligibleUsersCount})`}</span>
 						</button>
 					</div>
 
@@ -951,11 +974,14 @@
 						<button
 							type="button"
 							onclick={() => (logFilter = opt.key)}
-							class="px-2.5 py-1 rounded-full text-[11px] font-bold border transition-all cursor-pointer {logFilter === opt.key
+							class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border transition-all cursor-pointer {logFilter === opt.key
 								? 'bg-[#5B4DFF] text-white border-[#5B4DFF]'
 								: 'bg-slate-50 text-slate-600 border-slate-200 hover:border-slate-300'}"
 						>
-							{opt.label}
+							{#if opt.icon}
+								<opt.icon class="w-3 h-3 shrink-0" />
+							{/if}
+							<span>{opt.label}</span>
 						</button>
 					{/each}
 				</div>

@@ -38,7 +38,7 @@ export const AD_STYLE_TOKENS: Record<string, AdStyleToken> = {
 		imageFilter: 'brightness(1.04) saturate(1.12)',
 		overlayGradient: 'from-emerald-950/80 via-black/20 to-transparent',
 		cardClass: 'border-emerald-200/80',
-		defaultBadge: '★ TOP RATED'
+		defaultBadge: 'TOP RATED'
 	},
 	value_combo: {
 		ctaClass: 'bg-indigo-600 text-white shadow-sm',

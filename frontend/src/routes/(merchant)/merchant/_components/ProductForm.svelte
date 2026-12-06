@@ -6,10 +6,16 @@
 	import { toast } from 'svelte-sonner';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import CountrySelect from '$lib/components/shared/country-select.svelte';
-	import { Upload, RefreshCw, Globe, Plus, Trash2, Layers, UtensilsCrossed, FolderTree, Star, Check, ArrowRight, ArrowLeft, Search, Sparkles } from 'lucide-svelte';
+	import { Upload, RefreshCw, Globe, Plus, Trash2, Layers, UtensilsCrossed, FolderTree, Star, Check, ArrowRight, ArrowLeft, Search, Sparkles, X } from 'lucide-svelte';
 	import {
 		buildProductPayload,
+		fetchCategoryTree,
+		fetchCategoryPolicy,
+		DEFAULT_MERCHANT_CATEGORY_POLICY,
+		UNCATEGORIZED_ID,
 		type MenuCategory,
+		type CategoryTreeItem,
+		type MerchantCategoryPolicy,
 		type ProductFormState,
 		type ProductVariantGroupState,
 		type ProductAddonState
@@ -68,12 +74,62 @@
 		untrack(() => initial.category_id || initialCategoryIds[0] || '')
 	);
 	let catSearch = $state('');
+	let categoryTree = $state<CategoryTreeItem[]>([]);
+	let categoryPolicy = $state<MerchantCategoryPolicy>({ ...DEFAULT_MERCHANT_CATEGORY_POLICY });
+
+	interface FlatCatOption {
+		id: string;
+		name: string;
+		name_bn: string;
+		pathLabel: string;
+		depth: number;
+	}
+
+	function flattenTreeOptions(
+		nodes: CategoryTreeItem[],
+		depth = 0,
+		parentPath = ''
+	): FlatCatOption[] {
+		const out: FlatCatOption[] = [];
+		for (const n of nodes) {
+			const display = i18n.isBangla && n.name_bn ? n.name_bn : n.name;
+			const pathLabel = parentPath ? `${parentPath} › ${display}` : display;
+			out.push({
+				id: n.id,
+				name: n.name,
+				name_bn: n.name_bn || '',
+				pathLabel,
+				depth
+			});
+			if (n.children?.length) {
+				out.push(...flattenTreeOptions(n.children, depth + 1, pathLabel));
+			}
+		}
+		return out;
+	}
+
+	const allCategoryOptions = $derived.by<FlatCatOption[]>(() => {
+		if (categoryTree.length > 0) {
+			return flattenTreeOptions(categoryTree);
+		}
+		return categories
+			.filter((c) => c.id !== UNCATEGORIZED_ID)
+			.map((c) => ({
+				id: c.id,
+				name: c.name,
+				name_bn: c.name_bn || '',
+				pathLabel: i18n.isBangla && c.name_bn ? c.name_bn : c.name,
+				depth: 0
+			}));
+	});
 
 	onMount(async () => {
 		try {
-			const [myRes, allRes] = await Promise.all([
+			const [myRes, allRes, treeRes, polRes] = await Promise.all([
 				api.get<{ cuisines: CuisineTag[]; cuisine_ids: string[] }>('/restaurants/my/cuisines'),
-				api.get<CuisineTag[]>('/restaurants/cuisines')
+				api.get<CuisineTag[]>('/restaurants/cuisines'),
+				fetchCategoryTree(),
+				fetchCategoryPolicy()
 			]);
 			const myList = Array.isArray(myRes.data?.cuisines) ? myRes.data.cuisines : [];
 			const allList = Array.isArray(allRes.data) ? allRes.data : [];
@@ -81,6 +137,8 @@
 			if (selectedCuisineIds.length === 0 && myList.length === 1 && !initial.name) {
 				selectedCuisineIds = [myList[0].id];
 			}
+			if (treeRes) categoryTree = treeRes;
+			categoryPolicy = polRes;
 		} catch {
 			/* ignore */
 		} finally {
@@ -125,9 +183,12 @@
 
 	const filteredCategories = $derived.by(() => {
 		const q = catSearch.trim().toLowerCase();
-		if (!q) return categories;
-		return categories.filter(
-			(c) => c.name.toLowerCase().includes(q) || (c.name_bn || '').toLowerCase().includes(q)
+		if (!q) return allCategoryOptions;
+		return allCategoryOptions.filter(
+			(c) =>
+				c.name.toLowerCase().includes(q) ||
+				c.name_bn.toLowerCase().includes(q) ||
+				c.pathLabel.toLowerCase().includes(q)
 		);
 	});
 
@@ -378,13 +439,25 @@
 				<h2 class="text-base font-black text-slate-900">
 					{i18n.isBangla ? 'ধাপ ২: কোন ক্যাটাগরিতে এই ডিশ দেখাবে?' : 'Step 2: Select Categories (Multi-Select)'}
 				</h2>
-				<p class="text-xs text-slate-500 mt-0.5">
-					{i18n.isBangla ? 'একাধিক ক্যাটাগরি সিলেক্ট করতে পারবেন এবং ⭐ দিয়ে প্রধান ক্যাটাগরি ঠিক করুন' : 'Select one or more categories and mark ⭐ as primary'}
+				<p class="text-xs text-slate-500 mt-0.5 inline-flex items-center gap-1 flex-wrap">
+					{#if i18n.isBangla}
+						<span>একাধিক ক্যাটাগরি সিলেক্ট করতে পারবেন এবং</span>
+						<Star class="w-3.5 h-3.5 text-amber-500 fill-amber-400 inline shrink-0" />
+						<span>দিয়ে প্রধান ক্যাটাগরি ঠিক করুন</span>
+					{:else}
+						<span>Select one or more categories and mark</span>
+						<Star class="w-3.5 h-3.5 text-amber-500 fill-amber-400 inline shrink-0" />
+						<span>as primary</span>
+					{/if}
 				</p>
 			</div>
-			<a href="/merchant/menu/categories/new" class="text-xs font-bold text-[#5B4DFF] hover:underline">
-				+ {i18n.isBangla ? 'নতুন ক্যাটাগরি' : 'New Category'}
-			</a>
+			{#if categoryPolicy.effective_mode !== 'read_only'}
+				<a href="/merchant/menu/categories/new" class="text-xs font-bold text-[#5B4DFF] hover:underline">
+					+ {categoryPolicy.can_create_root
+						? i18n.isBangla ? 'নতুন ক্যাটাগরি' : 'New Category'
+						: i18n.isBangla ? 'নতুন সাব-ক্যাটাগরি' : 'New Sub-Category'}
+				</a>
+			{/if}
 		</div>
 
 		<div class="relative">
@@ -406,18 +479,30 @@
 				{#each filteredCategories as c (c.id)}
 					{@const checked = selectedCategoryIds.includes(c.id)}
 					{@const isPrimary = primaryCategoryId === c.id}
-					<div class="flex items-center justify-between gap-3 p-3 rounded-xl border transition-colors {checked ? 'border-[#5B4DFF]/50 bg-indigo-50/40' : 'border-slate-200 hover:bg-slate-50'}">
-						<label class="flex items-center gap-3 flex-1 cursor-pointer">
+					<div
+						class="flex items-center justify-between gap-3 p-3 rounded-xl border transition-colors {checked
+							? 'border-[#5B4DFF]/50 bg-indigo-50/40'
+							: 'border-slate-200 hover:bg-slate-50'}"
+						style="margin-left: {Math.min(c.depth, 4) * 16}px"
+					>
+						<label class="flex items-center gap-3 flex-1 cursor-pointer min-w-0">
 							<input
 								type="checkbox"
 								checked={checked}
 								onchange={() => toggleDishCategory(c.id)}
-								class="w-4 h-4 rounded accent-[#5B4DFF]"
+								class="w-4 h-4 rounded accent-[#5B4DFF] shrink-0"
 							/>
-							<div>
-								<p class="text-xs font-bold text-slate-900">{i18n.isBangla && c.name_bn ? c.name_bn : c.name}</p>
+							<div class="min-w-0">
+								<div class="flex items-center gap-1.5 flex-wrap">
+									<p class="text-xs font-bold text-slate-900 truncate">{c.pathLabel}</p>
+									{#if c.depth > 0}
+										<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200/80">
+											{i18n.isBangla ? `সাব • L${c.depth + 1}` : `Sub • L${c.depth + 1}`}
+										</span>
+									{/if}
+								</div>
 								{#if c.name_bn && c.name !== c.name_bn}
-									<p class="text-[11px] text-slate-400">{i18n.isBangla ? c.name : c.name_bn}</p>
+									<p class="text-[11px] text-slate-400 truncate">{i18n.isBangla ? c.name : c.name_bn}</p>
 								{/if}
 							</div>
 						</label>
@@ -467,8 +552,8 @@
 					<label for="pf-cat" class={labelCls}>{i18n.isBangla ? 'ক্যাটাগরি' : 'Category'}</label>
 					<select id="pf-cat" bind:value={form.category_id} class={inputCls}>
 						<option value="">{i18n.isBangla ? 'ক্যাটাগরি ছাড়া (Uncategorized)' : 'Uncategorized'}</option>
-						{#each categories as c (c.id)}
-							<option value={c.id}>{i18n.isBangla ? (c.name_bn || c.name) : c.name}</option>
+						{#each allCategoryOptions as c (c.id)}
+							<option value={c.id}>{c.pathLabel}</option>
 						{/each}
 					</select>
 				</div>
@@ -604,9 +689,10 @@
 					<button
 						type="button"
 						onclick={applyPizzaPreset}
-						class="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 text-[11px] font-bold cursor-pointer"
+						class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 text-[11px] font-bold cursor-pointer"
 					>
-						{i18n.isBangla ? '🍕 পিজ্জা প্রিসেট' : '🍕 Pizza Preset'}
+						<UtensilsCrossed class="w-3 h-3 shrink-0" />
+						<span>{i18n.isBangla ? 'পিজ্জা প্রিসেট' : 'Pizza Preset'}</span>
 					</button>
 					<button
 						type="button"
@@ -684,9 +770,10 @@
 											<button
 												type="button"
 												onclick={() => (vg.options = vg.options.filter((_, i) => i !== oIdx))}
-												class="text-rose-500 text-xs px-1.5 cursor-pointer"
+												class="p-1 text-rose-500 hover:bg-rose-50 rounded cursor-pointer inline-flex items-center justify-center"
+												aria-label={i18n.isBangla ? 'অপশন মুছুন' : 'Remove option'}
 											>
-												✕
+												<X class="w-3.5 h-3.5" />
 											</button>
 										{/if}
 									</div>

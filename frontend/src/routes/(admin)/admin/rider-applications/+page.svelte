@@ -37,7 +37,8 @@
 		Trash2,
 		Pencil,
 		History,
-		Save
+		Save,
+		X
 	} from 'lucide-svelte';
 
 	interface RiderApp {
@@ -770,10 +771,10 @@
 						<button
 							type="button"
 							onclick={() => (selectedApp = null)}
-							class="w-8 h-8 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center cursor-pointer text-base font-bold transition"
+							class="w-8 h-8 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center cursor-pointer transition"
 							title={t('close')}
 						>
-							✕
+							<X class="w-4 h-4" />
 						</button>
 					</div>
 				</div>

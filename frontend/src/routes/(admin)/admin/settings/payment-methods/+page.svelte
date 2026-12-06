@@ -2,7 +2,7 @@
 	import { onMount } from 'svelte';
 	import { beforeNavigate, goto } from '$app/navigation';
 	import { toast } from 'svelte-sonner';
-	import { ArrowLeft, History, Loader2, RefreshCw } from 'lucide-svelte';
+	import { ArrowLeft, Check, History, Loader2, RefreshCw, X } from 'lucide-svelte';
 	import { t } from '$lib/i18n/index.svelte.js';
 	import { PaymentSettings } from './_lib/state.svelte';
 	import { providerLabel } from './_lib/helpers';
@@ -250,7 +250,9 @@
 	<ul class="space-y-2 text-sm">
 		{#each ps.checklist as c (c.key)}
 			<li class="flex items-start gap-2">
-				<span class="mt-0.5 font-bold {c.ok ? 'text-emerald-600' : 'text-rose-600'}">{c.ok ? '✓' : '✗'}</span>
+				<span class="mt-0.5 shrink-0 {c.ok ? 'text-emerald-600' : 'text-rose-600'}">
+					{#if c.ok}<Check class="w-4 h-4" />{:else}<X class="w-4 h-4" />{/if}
+				</span>
 				<span>
 					<span class="font-medium text-slate-800 dark:text-slate-100">{t(`pm_check_${c.key}`)}</span>
 					{#if !c.ok}<span class="block text-xs text-slate-500">{t(checklistHints[c.key])}</span>{/if}

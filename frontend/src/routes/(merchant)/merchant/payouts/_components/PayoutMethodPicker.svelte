@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { i18n, t} from '$lib/i18n/index.svelte.js';
-	import { Check } from 'lucide-svelte';
+	import { Check, Zap } from 'lucide-svelte';
 	import { METHODS } from '../constants';
 	import { getMethodLabel, getMethodSubtitle } from '../helpers';
 
@@ -49,8 +49,11 @@
 					<p class="text-xs font-black text-slate-900 dark:text-white leading-tight">
 						{getMethodLabel(m)}
 					</p>
-					<p class="text-[10px] font-semibold text-slate-500 dark:text-slate-400 mt-0.5">
-						{getMethodSubtitle(m, mfsFeePercent)}
+					<p class="text-[10px] font-semibold text-slate-500 dark:text-slate-400 mt-0.5 inline-flex items-center gap-1">
+						<span>{getMethodSubtitle(m, mfsFeePercent)}</span>
+						{#if m.value === 'wallet'}
+							<Zap class="w-3 h-3 text-[#5B4DFF] dark:text-violet-300 shrink-0" />
+						{/if}
 					</p>
 				</div>
 			</button>

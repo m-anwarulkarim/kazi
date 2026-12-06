@@ -2,12 +2,14 @@
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { api } from '$lib/api';
-	import { formatNumber, t } from '$lib/i18n/index.svelte.js';
+	import { formatNumber, i18n, t } from '$lib/i18n/index.svelte.js';
 	import { Card, CardHeader, CardTitle, CardContent } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { Switch } from '$lib/components/ui/switch/index.js';
+	import ImageUploadField from '$lib/components/admin/category-tree/image-upload-field.svelte';
+	import { buildTree, pathLabels } from '$lib/utils/category-tree';
 	import { toast } from 'svelte-sonner';
 	import {
 		ArrowLeft,
@@ -18,7 +20,9 @@
 		PlusCircle,
 		Search,
 		X,
-		RefreshCw
+		RefreshCw,
+		GitBranch,
+		Lock
 	} from 'lucide-svelte';
 
 	interface StoreItem {
@@ -26,18 +30,31 @@
 		business_name: string;
 	}
 
+	interface CategoryRecord {
+		id: string;
+		merchant_id: string;
+		parent_id?: string | null;
+		name: string;
+		name_bn?: string;
+		sort_order: number;
+	}
+
 	let saving = $state(false);
 	let savingMode = $state<'exit' | 'another' | null>(null);
 	let loading = $state(true);
 	let stores = $state<StoreItem[]>([]);
+	let allCategories = $state<CategoryRecord[]>([]);
 	let storeSearch = $state('');
 
 	// Form values
 	let name = $state('');
 	let nameBn = $state('');
 	let merchantId = $state<string>('');
+	let parentId = $state<string>('');
+	let iconUrl = $state<string>('');
 	let sortOrder = $state<number>(0);
 	let isActive = $state(true);
+	let isLockedByAdmin = $state(false);
 	let createdCount = $state(0);
 
 	let filteredStores = $derived.by(() => {
@@ -46,21 +63,55 @@
 		return stores.filter((s) => s.business_name.toLowerCase().includes(q));
 	});
 
+	let storeParentOptions = $derived.by(() => {
+		if (!merchantId) return [];
+		const scoped = allCategories.filter((c) => c.merchant_id === merchantId);
+		const tree = buildTree(scoped);
+		const labels = pathLabels(tree, (n) => (i18n.isBangla ? n.name_bn || n.name : n.name));
+		return Array.from(labels.entries()).map(([id, label]) => ({ id, label }));
+	});
 
-	async function loadStores() {
+	async function loadInitial() {
 		try {
 			loading = true;
-			const res = await api.get<StoreItem[]>('/admin/stores');
-			if (res.success && res.data) {
-				stores = res.data;
-				if (stores.length > 0) {
+			const params = new URLSearchParams(window.location.search);
+			const qMerchant = params.get('merchant') || '';
+			const qParent = params.get('parent') || '';
+
+			const [storeRes, catRes] = await Promise.all([
+				api.get<StoreItem[]>('/admin/stores'),
+				api.get<CategoryRecord[]>('/admin/catalog/categories')
+			]);
+
+			if (storeRes.success && storeRes.data) {
+				stores = storeRes.data;
+				if (qMerchant && stores.some((s) => s.id === qMerchant)) {
+					merchantId = qMerchant;
+				} else if (stores.length > 0) {
 					merchantId = stores[0].id;
+				}
+			}
+
+			if (catRes.success && catRes.data) {
+				allCategories = catRes.data;
+				if (qParent) {
+					const found = catRes.data.find((c) => c.id === qParent);
+					if (found) {
+						merchantId = found.merchant_id;
+						parentId = found.id;
+					}
 				}
 			}
 		} catch {
 			toast.error(t('p4_toast_9e3376f7'));
 		} finally {
 			loading = false;
+		}
+	}
+
+	function handleStoreChange() {
+		if (parentId && !allCategories.some((c) => c.id === parentId && c.merchant_id === merchantId)) {
+			parentId = '';
 		}
 	}
 
@@ -80,10 +131,13 @@
 
 			const payload = {
 				merchant_id: merchantId,
+				parent_id: parentId || null,
 				name: name.trim(),
 				name_bn: nameBn.trim() || undefined,
+				icon_url: iconUrl.trim() || undefined,
 				sort_order: Math.max(0, Number(sortOrder) || 0),
-				is_active: Boolean(isActive)
+				is_active: Boolean(isActive),
+				is_locked_by_admin: Boolean(isLockedByAdmin)
 			};
 
 			const res = await api.post('/admin/catalog/categories', payload);
@@ -93,8 +147,11 @@
 					toast.success(
 						`"${nameBn.trim() || name.trim()}" তৈরি হয়েছে! এখন পরবর্তী ক্যাটাগরি যোগ করুন।`
 					);
+					const catRes = await api.get<CategoryRecord[]>('/admin/catalog/categories');
+					if (catRes.success && catRes.data) allCategories = catRes.data;
 					name = '';
 					nameBn = '';
+					iconUrl = '';
 					sortOrder = Math.max(0, (Number(sortOrder) || 0) + 1);
 					const nameEl = document.getElementById('category-name');
 					nameEl?.focus();
@@ -119,7 +176,7 @@
 	}
 
 	onMount(() => {
-		loadStores();
+		loadInitial();
 	});
 </script>
 
@@ -150,7 +207,7 @@
 					<span>নতুন ক্যাটাগরি তৈরি করুন (Create Category)</span>
 				</h1>
 				<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-					রেস্তোরাঁ ও সুপারশপের পণ্য সাজানোর জন্য ডেডিকেটেড ক্যাটাগরি
+					রুট বা যেকোনো লেভেলের সাব-ক্যাটাগরি তৈরি ও অ্যাডমিন সুরক্ষা নিয়ন্ত্রণ করুন
 				</p>
 			</div>
 		</div>
@@ -168,7 +225,7 @@
 				variant="outline"
 				class="border-[#5B4DFF]/30 dark:border-indigo-500/40 text-[#5B4DFF] dark:text-indigo-300 bg-[#5B4DFF]/5 dark:bg-indigo-500/15 text-xs font-semibold px-3 py-1"
 			>
-				Category Creator
+				Category Tree Creator
 			</Badge>
 		</div>
 	</div>
@@ -185,41 +242,10 @@
 						class="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2"
 					>
 						<Layers class="w-4 h-4 text-[#5B4DFF]" />
-						<span>ক্যাটাগরির সাধারণ তথ্য</span>
+						<span>ক্যাটাগরির তথ্য ও ট্রি পজিশন</span>
 					</CardTitle>
 				</CardHeader>
 				<CardContent class="p-6 space-y-4">
-					<div>
-						<label
-							for="category-name"
-							class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5"
-						>
-							ক্যাটাগরির নাম (English) *
-						</label>
-						<Input
-							id="category-name"
-							bind:value={name}
-							placeholder="e.g. Traditional Biryani, Fast Food, Dairy & Eggs"
-							class="h-11 rounded-xl bg-slate-50 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-xs font-semibold focus-visible:ring-[#5B4DFF]"
-							required
-						/>
-					</div>
-
-					<div>
-						<label
-							for="category-name-bn"
-							class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5"
-						>
-							ক্যাটাগরির নাম (বাংলা)
-						</label>
-						<Input
-							id="category-name-bn"
-							bind:value={nameBn}
-							placeholder="e.g. ট্র্যাডিশনাল বিরিয়ানি, ফাস্ট ফুড, ডেইরি ও ডিম"
-							class="h-11 rounded-xl bg-slate-50 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-xs font-semibold focus-visible:ring-[#5B4DFF]"
-						/>
-					</div>
-
 					<div class="space-y-2">
 						<div class="flex items-center justify-between gap-2">
 							<label
@@ -243,14 +269,13 @@
 							</Badge>
 						</div>
 
-						<!-- Quick Store Search -->
 						<div class="relative">
 							<Search
 								class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
 							/>
 							<Input
 								bind:value={storeSearch}
-								placeholder="স্টোরের নাম দিয়ে দ্রুত খুঁজুন..."
+								placeholder="স্টোরের নাম দিয়ে দ্রুত খুঁজুন..."
 								disabled={loading}
 								class="pl-9 pr-8 h-9 rounded-xl bg-slate-50/70 dark:bg-slate-800/50 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-xs focus-visible:ring-[#5B4DFF]"
 							/>
@@ -269,6 +294,7 @@
 						<select
 							id="store-select"
 							bind:value={merchantId}
+							onchange={handleStoreChange}
 							disabled={loading || filteredStores.length === 0}
 							class="w-full h-11 px-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-[#5B4DFF] focus:outline-none disabled:opacity-60"
 							required
@@ -276,13 +302,80 @@
 							{#if loading}
 								<option value="">স্টোর তালিকা লোড হচ্ছে...</option>
 							{:else if filteredStores.length === 0}
-								<option value="">কোনো স্টোর পাওয়া যায়নি</option>
+								<option value="">কোনো স্টোর পাওয়া যায়নি</option>
 							{:else}
 								{#each filteredStores as store (store.id)}
 									<option value={store.id}>{store.business_name}</option>
 								{/each}
 							{/if}
 						</select>
+					</div>
+
+					<div>
+						<label
+							for="parent-select"
+							class="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5 mb-1.5"
+						>
+							<GitBranch class="w-3.5 h-3.5 text-[#5B4DFF]" />
+							<span>প্যারেন্ট ক্যাটাগরি (ঐচ্ছিক)</span>
+						</label>
+						<select
+							id="parent-select"
+							bind:value={parentId}
+							disabled={loading || !merchantId}
+							class="w-full h-11 px-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-[#5B4DFF] focus:outline-none disabled:opacity-60"
+						>
+							<option value="">— রুট ক্যাটাগরি (শীর্ষ স্তর) —</option>
+							{#each storeParentOptions as opt (opt.id)}
+								<option value={opt.id}>{opt.label}</option>
+							{/each}
+						</select>
+						<span class="text-[11px] text-slate-400 dark:text-slate-500 mt-1 block">
+							সাব-ক্যাটাগরি বানাতে এই স্টোরের যেকোনো ক্যাটাগরি সিলেক্ট করুন
+						</span>
+					</div>
+
+					<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+						<div>
+							<label
+								for="category-name"
+								class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5"
+							>
+								ক্যাটাগরির নাম (English) *
+							</label>
+							<Input
+								id="category-name"
+								bind:value={name}
+								placeholder="e.g. Traditional Biryani, Dairy & Eggs"
+								class="h-11 rounded-xl bg-slate-50 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-xs font-semibold focus-visible:ring-[#5B4DFF]"
+								required
+							/>
+						</div>
+
+						<div>
+							<label
+								for="category-name-bn"
+								class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5"
+							>
+								ক্যাটাগরির নাম (বাংলা)
+							</label>
+							<Input
+								id="category-name-bn"
+								bind:value={nameBn}
+								placeholder="যেমন: ট্র্যাডিশনাল বিরিয়ানি, ডেইরি ও ডিম"
+								class="h-11 rounded-xl bg-slate-50 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-xs font-semibold focus-visible:ring-[#5B4DFF]"
+							/>
+						</div>
+					</div>
+
+					<div class="pt-1">
+						<ImageUploadField
+							id="category-icon"
+							label="ক্যাটাগরি আইকন বা ছবি (ঐচ্ছিক)"
+							bind:value={iconUrl}
+							folder="categories"
+							isBn={i18n.isBangla}
+						/>
 					</div>
 				</CardContent>
 			</Card>
@@ -298,7 +391,7 @@
 						class="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2"
 					>
 						<SlidersHorizontal class="w-4 h-4 text-[#5B4DFF]" />
-						<span>প্রদর্শন ও স্ট্যাটাস</span>
+						<span>প্রদর্শন ও সুরক্ষা</span>
 					</CardTitle>
 				</CardHeader>
 				<CardContent class="p-6 space-y-4">
@@ -323,7 +416,7 @@
 					</div>
 
 					<div
-						class="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between"
+						class="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3"
 					>
 						<div>
 							<div class="text-xs font-bold text-slate-800 dark:text-slate-200">
@@ -334,6 +427,21 @@
 							</div>
 						</div>
 						<Switch bind:checked={isActive} />
+					</div>
+
+					<div
+						class="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3"
+					>
+						<div>
+							<div class="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+								<Lock class="w-3.5 h-3.5 text-amber-500" />
+								<span>অ্যাডমিন লক</span>
+							</div>
+							<div class="text-[11px] text-slate-400 dark:text-slate-500">
+								মার্চেন্ট এটি এডিট বা মুছতে পারবে না
+							</div>
+						</div>
+						<Switch bind:checked={isLockedByAdmin} />
 					</div>
 				</CardContent>
 			</Card>

@@ -251,7 +251,7 @@ export function generateTestKOT(storeName = 'KAZI ডেমো রেস্ত�
 			<div class="small" style="margin-top: 2px;">পিকআপ পিন কোড</div>
 		</div>
 		<div class="footer">
-			<div>✓ থার্মাল পেপার সাইজ: ৮০মিমি / ৫৪মিমি সঠিক</div>
+			<div><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-1px;margin-right:3px;"><polyline points="20 6 9 17 4 12"/></svg>থার্মাল পেপার সাইজ: ৮০মিমি / ৫৪মিমি সঠিক</div>
 			<div style="margin-top: 2px;">KAZI Cloud POS & KDS Systems</div>
 		</div>
 	`;

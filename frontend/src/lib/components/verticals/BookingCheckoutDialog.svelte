@@ -6,6 +6,7 @@
 	import { i18n, formatPrice } from '$lib/i18n/index.svelte.js';
 	import { country } from '$lib/stores/country.svelte';
 	import InteractiveSeatMap from './InteractiveSeatMap.svelte';
+	import VerticalIcon from './VerticalIcon.svelte';
 	import {
 		Wallet,
 		Banknote,
@@ -128,8 +129,9 @@
 		{#if offer}
 			<div class="bg-gradient-to-r {config.accent} text-white p-6 space-y-1">
 				<div class="flex items-center justify-between gap-2">
-					<Badge class="bg-white/20 text-white border-white/25 text-[10px] font-bold">
-						{config.emoji} {isBn ? config.badgeBn : config.badge}
+					<Badge class="bg-white/20 text-white border-white/25 text-[10px] font-bold inline-flex items-center gap-1">
+						<VerticalIcon slug={config.slug} class="w-3.5 h-3.5 shrink-0" />
+						<span>{isBn ? config.badgeBn : config.badge}</span>
 					</Badge>
 					<span class="text-xs font-bold text-white/80">
 						{isBn && offer.provider_name_bn ? offer.provider_name_bn : offer.provider_name}

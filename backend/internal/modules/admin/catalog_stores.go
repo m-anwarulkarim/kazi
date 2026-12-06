@@ -133,25 +133,65 @@ func (r *adminRepo) GetGlobalCategories(ctx context.Context) ([]GlobalCategoryIt
 }
 
 func buildGlobalCategoryTree(flat []GlobalCategoryItem) []GlobalCategoryItem {
-	byID := make(map[uuid.UUID]*GlobalCategoryItem, len(flat))
-	for i := range flat {
-		flat[i].Children = nil
-		byID[flat[i].ID] = &flat[i]
+	if len(flat) == 0 {
+		return []GlobalCategoryItem{}
 	}
+	byID := make(map[uuid.UUID]GlobalCategoryItem, len(flat))
+	for _, it := range flat {
+		it.Children = nil
+		byID[it.ID] = it
+	}
+	childrenMap := make(map[uuid.UUID][]uuid.UUID)
 	var roots []uuid.UUID
-	for i := range flat {
-		if flat[i].ParentID == nil || *flat[i].ParentID == uuid.Nil {
-			roots = append(roots, flat[i].ID)
-		} else if parent, ok := byID[*flat[i].ParentID]; ok {
-			parent.Children = append(parent.Children, flat[i])
+	for _, it := range flat {
+		if it.ParentID == nil || *it.ParentID == uuid.Nil || *it.ParentID == it.ID {
+			roots = append(roots, it.ID)
+			continue
+		}
+		if _, exists := byID[*it.ParentID]; exists {
+			childrenMap[*it.ParentID] = append(childrenMap[*it.ParentID], it.ID)
 		} else {
-			roots = append(roots, flat[i].ID)
+			roots = append(roots, it.ID)
 		}
 	}
+
+	visited := make(map[uuid.UUID]bool, len(flat))
+	var materialize func(id uuid.UUID) (GlobalCategoryItem, bool)
+	materialize = func(id uuid.UUID) (GlobalCategoryItem, bool) {
+		if visited[id] {
+			return GlobalCategoryItem{}, false
+		}
+		visited[id] = true
+		node, ok := byID[id]
+		if !ok {
+			return GlobalCategoryItem{}, false
+		}
+		kidIDs := childrenMap[id]
+		if len(kidIDs) > 0 {
+			kids := make([]GlobalCategoryItem, 0, len(kidIDs))
+			for _, kidID := range kidIDs {
+				if child, childOK := materialize(kidID); childOK {
+					kids = append(kids, child)
+				}
+			}
+			node.Children = kids
+		}
+		return node, true
+	}
+
 	result := make([]GlobalCategoryItem, 0, len(roots))
 	for _, id := range roots {
-		if node, ok := byID[id]; ok {
-			result = append(result, *node)
+		if node, ok := materialize(id); ok {
+			result = append(result, node)
+		}
+	}
+	// Surface any cyclic nodes that were not reachable from roots
+	for _, it := range flat {
+		if !visited[it.ID] {
+			if node, ok := materialize(it.ID); ok {
+				node.ParentID = nil
+				result = append(result, node)
+			}
 		}
 	}
 	return result

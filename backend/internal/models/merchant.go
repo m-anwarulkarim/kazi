@@ -105,16 +105,18 @@ type MerchantCategory struct {
 func (MerchantCategory) TableName() string { return "merchant_categories" }
 
 type ProductCategory struct {
-	ID         uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
-	MerchantID uuid.UUID  `gorm:"type:uuid;not null;index" json:"merchant_id"`
-	ParentID   *uuid.UUID `gorm:"type:uuid" json:"parent_id,omitempty"`
-	Name       string     `gorm:"size:100;not null" json:"name"`
-	NameBn     *string    `gorm:"size:100" json:"name_bn,omitempty"`
-	Slug       *string    `gorm:"size:100" json:"slug,omitempty"`
-	IconURL    *string    `gorm:"size:500" json:"icon_url,omitempty"`
-	SortOrder  int        `gorm:"default:0" json:"sort_order"`
-	IsActive   bool       `gorm:"default:true" json:"is_active"`
-	Schedule   JSON       `gorm:"type:jsonb" json:"schedule,omitempty"`
+	ID              uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	MerchantID      uuid.UUID  `gorm:"type:uuid;not null;index" json:"merchant_id"`
+	ParentID        *uuid.UUID `gorm:"type:uuid" json:"parent_id,omitempty"`
+	Name            string     `gorm:"size:100;not null" json:"name"`
+	NameBn          *string    `gorm:"size:100" json:"name_bn,omitempty"`
+	Slug            *string    `gorm:"size:100" json:"slug,omitempty"`
+	IconURL         *string    `gorm:"size:500" json:"icon_url,omitempty"`
+	SortOrder       int        `gorm:"default:0" json:"sort_order"`
+	IsActive        bool       `gorm:"default:true" json:"is_active"`
+	CreatedByRole   string     `gorm:"size:20;default:'merchant';column:created_by_role" json:"created_by_role"`
+	IsLockedByAdmin bool       `gorm:"default:false;column:is_locked_by_admin" json:"is_locked_by_admin"`
+	Schedule        JSON       `gorm:"type:jsonb" json:"schedule,omitempty"`
 
 	Children []ProductCategory `gorm:"foreignKey:ParentID" json:"children,omitempty"`
 	Products []Product         `gorm:"foreignKey:CategoryID" json:"products,omitempty"`

@@ -2,6 +2,7 @@
 	import { onMount, onDestroy } from 'svelte';
 	import { api } from '$lib/api';
 	import { browser } from '$app/environment';
+	import { Car, MapPin, Flag, Check, X } from 'lucide-svelte';
 
 	let visible = $state(false);
 	let rideData = $state<any>(null);
@@ -152,15 +153,18 @@
 				<span class="countdown-text">{countdown}s</span>
 			</div>
 
-			<h2 class="ring-title">🚗 নতুন রাইড!</h2>
+			<h2 class="ring-title inline-flex items-center justify-center gap-2">
+				<Car class="w-5 h-5" />
+				<span>নতুন রাইড!</span>
+			</h2>
 
 			<div class="ride-info">
 				<div class="info-row">
-					<span class="label">📍 পিকআপ</span>
+					<span class="label inline-flex items-center gap-1"><MapPin class="w-3.5 h-3.5" /> পিকআপ</span>
 					<span class="value">{rideData.pickup_address || 'Pickup'}</span>
 				</div>
 				<div class="info-row">
-					<span class="label">🏁 ড্রপঅফ</span>
+					<span class="label inline-flex items-center gap-1"><Flag class="w-3.5 h-3.5" /> ড্রপঅফ</span>
 					<span class="value">{rideData.dropoff_address || 'Destination'}</span>
 				</div>
 				<div class="info-stats">
@@ -180,11 +184,17 @@
 			</div>
 
 			<div class="actions">
-				<button class="btn-accept" onclick={acceptOffer} disabled={submitting}>
-					{submitting ? '...' : '✅ Accept'}
+				<button class="btn-accept inline-flex items-center justify-center gap-1.5" onclick={acceptOffer} disabled={submitting}>
+					{#if submitting}
+						<span>...</span>
+					{:else}
+						<Check class="w-4 h-4" />
+						<span>Accept</span>
+					{/if}
 				</button>
-				<button class="btn-decline" onclick={openDeclineModal} disabled={submitting}>
-					❌ Decline
+				<button class="btn-decline inline-flex items-center justify-center gap-1.5" onclick={openDeclineModal} disabled={submitting}>
+					<X class="w-4 h-4" />
+					<span>Decline</span>
 				</button>
 			</div>
 		</div>

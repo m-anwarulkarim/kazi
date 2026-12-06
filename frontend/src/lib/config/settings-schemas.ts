@@ -416,7 +416,7 @@ export const SETTINGS_SCHEMAS: Record<string, SettingGroupSchema> = {
 				defaultValue: 'multi_step',
 				hint: 'মাল্টি-স্টেপ উইজার্ড (৩টি আলাদা পেজ) অথবা ১-পেজ এক্সপ্রেস চেকআউট (এক পেজে নাম, ঠিকানা ও পেমেন্ট সিলেক্ট করে এক ক্লিকে অর্ডার)',
 				options: [
-					{ value: 'multi_step', label: 'Multi-Step Wizard (কার্ট ➔ ডেলিভারি ➔ পেমেন্ট ৩টি পেজে — রিলোড প্রুফ)' },
+					{ value: 'multi_step', label: 'Multi-Step Wizard (কার্ট → ডেলিভারি → পেমেন্ট ৩টি পেজে — রিলোড প্রুফ)' },
 					{ value: 'single_page', label: '1-Page Express Checkout (এক পেজে নাম, ঠিকানা ও পেমেন্ট সিলেক্ট করে এক ক্লিকে অর্ডার)' }
 				]
 			},

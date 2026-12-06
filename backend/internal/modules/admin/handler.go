@@ -74,11 +74,18 @@ func (h *AdminHandler) RegisterRoutes(r chi.Router, authMiddleware func(http.Han
 		r.Delete("/catalog/products/{id}", h.DeleteProduct)
 
 		r.Get("/catalog/categories", h.GetCategories)
+		r.Put("/catalog/categories/reorder", h.ReorderStoreCategories)
 		r.Get("/catalog/categories/{id}", h.GetCategoryByID)
 		r.Post("/catalog/categories", h.CreateCategory)
 		r.Put("/catalog/categories/{id}", h.UpdateCategory)
 		r.Put("/catalog/categories/{id}/status", h.ToggleCategoryStatus)
+		r.Put("/catalog/categories/{id}/lock", h.ToggleStoreCategoryLock)
 		r.Delete("/catalog/categories/{id}", h.DeleteCategory)
+
+		r.Get("/catalog/category-governance", h.GetCategoryGovernance)
+		r.Put("/catalog/category-governance", h.UpdateCategoryGovernance)
+		r.Put("/catalog/category-governance/merchants/{merchantId}", h.UpdateMerchantCategoryOverride)
+		r.Post("/catalog/category-governance/push-roots", h.PushRootCategoriesToStores)
 
 		r.Get("/catalog/global-categories", h.GetGlobalCategories)
 		r.Post("/catalog/global-categories", h.CreateGlobalCategory)

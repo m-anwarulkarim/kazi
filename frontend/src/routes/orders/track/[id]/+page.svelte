@@ -692,7 +692,7 @@
 						</div>
 						<div>
 							<h2 class="text-xl sm:text-2xl font-black tracking-tight">
-								{i18n.isBangla ? 'অর্ডার সফলভাবে গ্রহণ করা হয়েছে! 🎉' : 'Thank You! Your Order is Placed! 🎉'}
+								{i18n.isBangla ? 'অর্ডার সফলভাবে গ্রহণ করা হয়েছে!' : 'Thank You! Your Order is Placed!'}
 							</h2>
 							<p class="text-xs font-semibold text-emerald-950/80">
 								{i18n.isBangla ? `অর্ডার #${order.order_number} সফলভাবে সিস্টেমে জমা হয়েছে। লাইভ স্ট্যাটাস নিচে দেখুন।` : `Order #${order.order_number} is confirmed. Track live kitchen preparation and delivery below.`}
@@ -876,10 +876,11 @@
 								</p>
 							{/if}
 							{#if Number(order.eta_extended_minutes) > 0}
-								<p class="text-[11px] font-bold text-sky-300 mt-1">
-									⏱️ {i18n.isBangla
+								<p class="text-[11px] font-bold text-sky-300 mt-1 inline-flex items-center justify-end gap-1">
+									<Clock class="w-3.5 h-3.5 shrink-0" />
+									<span>{i18n.isBangla
 										? `ডেলিভারি সময় +${order.eta_extended_minutes} মিনিট বর্ধিত করা হয়েছে`
-										: `Delivery time extended by +${order.eta_extended_minutes} min`}
+										: `Delivery time extended by +${order.eta_extended_minutes} min`}</span>
 								</p>
 								{#if order.eta_extension_reason}
 									<p class="text-[10px] text-sky-200/70 mt-0.5">

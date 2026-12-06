@@ -5,6 +5,7 @@
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
+	import VerticalIcon from './VerticalIcon.svelte';
 	import { Star, Clock, Users, ShieldCheck, MapPin, HeartHandshake } from 'lucide-svelte';
 
 	let {
@@ -64,15 +65,15 @@
 				{/if}
 			</div>
 			<div class="absolute bottom-3 left-3 flex items-center gap-1.5 text-white text-xs font-bold">
-				<span class="text-base">{config.emoji}</span>
+				<VerticalIcon slug={config.slug} class="w-4 h-4 text-[#00EB79] shrink-0" />
 				<span class="truncate max-w-[220px]">{provider}</span>
 			</div>
 		</div>
 	{:else}
 		<div class="px-5 pt-5 pb-0 flex items-center justify-between gap-2">
 			<div class="flex items-center gap-2 min-w-0">
-				<div class="w-10 h-10 rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/70 dark:border-emerald-500/20 flex items-center justify-center text-xl shrink-0">
-					{config.emoji}
+				<div class="w-10 h-10 rounded-2xl bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/70 dark:border-emerald-500/20 flex items-center justify-center text-emerald-600 dark:text-[#00EB79] shrink-0">
+					<VerticalIcon slug={config.slug} class="w-5 h-5" />
 				</div>
 				<div class="min-w-0">
 					<p class="text-xs font-bold text-slate-600 dark:text-slate-300 truncate">{provider}</p>

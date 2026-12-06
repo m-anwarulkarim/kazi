@@ -59,9 +59,10 @@
 			<button
 				type="button"
 				onclick={() => askBI(s)}
-				class="px-3 py-1.5 rounded-full text-xs font-bold bg-violet-50 text-[#5B4DFF] border border-violet-200 hover:bg-violet-100 cursor-pointer transition-colors"
+				class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold bg-violet-50 text-[#5B4DFF] border border-violet-200 hover:bg-violet-100 cursor-pointer transition-colors"
 			>
-				✨ {s}
+				<Sparkles class="w-3.5 h-3.5 shrink-0" />
+				<span>{s}</span>
 			</button>
 		{/each}
 	</div>

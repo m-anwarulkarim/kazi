@@ -246,11 +246,24 @@ type ProductFormInput struct {
 }
 
 type CategoryFormInput struct {
-	MerchantID uuid.UUID `json:"merchant_id" validate:"required"`
-	Name       string    `json:"name" validate:"required,min=2,max=100"`
-	NameBn     string    `json:"name_bn"`
-	SortOrder  int       `json:"sort_order"`
-	IsActive   bool      `json:"is_active"`
+	MerchantID      uuid.UUID  `json:"merchant_id" validate:"required"`
+	ParentID        *uuid.UUID `json:"parent_id"`
+	Name            string     `json:"name" validate:"required,min=2,max=100"`
+	NameBn          string     `json:"name_bn"`
+	Slug            string     `json:"slug"`
+	IconURL         string     `json:"icon_url"`
+	SortOrder       int        `json:"sort_order"`
+	IsActive        bool       `json:"is_active"`
+	IsLockedByAdmin *bool      `json:"is_locked_by_admin"`
+}
+
+type StoreCategoryReorderItem struct {
+	ID        uuid.UUID `json:"id" validate:"required"`
+	SortOrder int       `json:"sort_order"`
+}
+
+type StoreCategoryReorderInput struct {
+	Items []StoreCategoryReorderItem `json:"items" validate:"required,min=1"`
 }
 
 type BlockIPInput struct {

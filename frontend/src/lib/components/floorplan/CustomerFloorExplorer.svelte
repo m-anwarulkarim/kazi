@@ -232,7 +232,7 @@
 					transition:scale={{ duration: 220, start: 0.85 }}
 					class="absolute top-3 left-1/2 -translate-x-1/2 z-10 inline-flex items-center gap-1.5 rounded-2xl bg-[#00EB79]/95 backdrop-blur text-[#04110D] px-3.5 py-1.5 text-xs font-extrabold shadow-lg animate-bounce-once group-badge-pulse"
 				>
-					<span class="text-base leading-none">🪑</span>
+					<Armchair class="w-4 h-4 shrink-0" />
 					{isBn
 						? `${bnNum(selectedTables.length)}টি টেবিল একসাথে`
 						: `${selectedTables.length} tables joined`}

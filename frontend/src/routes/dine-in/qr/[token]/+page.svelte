@@ -21,7 +21,7 @@
 		QrCode, UtensilsCrossed, Plus, Loader2, Lock, ChefHat,
 		CheckCircle2, Receipt, MapPin, Clock, Flame, CookingPot,
 		CircleDot, Sparkles, ArrowDown, Users, SplitSquareVertical,
-		Timer, Bell, Coffee, Utensils
+		Timer, Bell, Coffee, Utensils, CreditCard
 	} from 'lucide-svelte';
 
 	let isBn = $derived(i18n.isBangla);
@@ -292,15 +292,16 @@
 							</div>
 							<div class="flex gap-2 mb-3">
 								{#each [
-									{ v: 'single', en: 'One pays', bn: 'একজন দিবে', icon: '💳' },
-									{ v: 'equal', en: 'Split equally', bn: 'সমান ভাগ', icon: '👥' }
+									{ v: 'single', en: 'One pays', bn: 'একজন দিবে', icon: CreditCard },
+									{ v: 'equal', en: 'Split equally', bn: 'সমান ভাগ', icon: Users }
 								] as opt (opt.v)}
+									{@const OptIcon = opt.icon}
 									<button type="button" onclick={() => (splitMode = opt.v as any)}
 										class="flex-1 flex items-center justify-center gap-2 rounded-2xl border-2 px-3 py-3 text-xs font-bold cursor-pointer transition-all duration-200
 										{splitMode === opt.v
 											? 'border-[#00EB79] bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 shadow-sm shadow-emerald-500/10'
 											: 'border-slate-200 dark:border-slate-700 text-slate-500 hover:border-slate-300 dark:hover:border-slate-600 bg-white dark:bg-slate-900'}">
-										<span class="text-base">{opt.icon}</span>
+										<OptIcon class="w-4 h-4 shrink-0" />
 										{isBn ? opt.bn : opt.en}
 									</button>
 								{/each}

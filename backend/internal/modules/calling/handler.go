@@ -1671,7 +1671,7 @@ func (h *Handler) sendIncomingCallPush(call CallSessionDTO) {
 	if len(tokens) == 0 {
 		return
 	}
-	title := fmt.Sprintf("📞 Incoming Call: %s", call.CallerName)
+	title := fmt.Sprintf("Incoming Call: %s", call.CallerName)
 	body := call.Topic
 	if call.CallerPhone != "" {
 		body = fmt.Sprintf("%s · %s", call.CallerPhone, call.Topic)

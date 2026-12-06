@@ -12,6 +12,7 @@
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { toast } from 'svelte-sonner';
 	import VerticalOfferCard from './VerticalOfferCard.svelte';
+	import VerticalIcon from './VerticalIcon.svelte';
 	import BookingCheckoutDialog from './BookingCheckoutDialog.svelte';
 	import BookingTicketAndRxModal from './BookingTicketAndRxModal.svelte';
 	import SearchField from '$lib/components/shared/search-field.svelte';
@@ -223,7 +224,7 @@
 				{pageBadge}
 			</Badge>
 			<h1 class="text-2xl sm:text-4xl font-black tracking-tight flex items-center gap-2.5">
-				<span>{config.emoji}</span>
+				<VerticalIcon slug={config.slug} class="w-7 h-7 sm:w-9 sm:h-9 text-[#00EB79] shrink-0" />
 				<span>{pageTitle}</span>
 			</h1>
 			<p class="text-xs sm:text-sm text-white/90 leading-relaxed">{pageSubtitle}</p>
@@ -284,7 +285,9 @@
 		</div>
 	{:else if filteredOffers.length === 0}
 		<div class="rounded-3xl border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-10 text-center space-y-3">
-			<div class="text-4xl">{config.emoji}</div>
+			<div class="w-16 h-16 mx-auto rounded-2xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-[#00EB79] flex items-center justify-center">
+				<VerticalIcon slug={config.slug} class="w-8 h-8" />
+			</div>
 			<h2 class="text-base font-black text-slate-900 dark:text-white">
 				{searchQuery || activeCategory !== 'all'
 					? (isBn ? 'এই ফিল্টারে কোনো অফার পাওয়া যায়নি' : 'No matching offers found')

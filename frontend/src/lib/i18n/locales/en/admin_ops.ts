@@ -797,7 +797,7 @@ const adminOps = {
 	bonus_amount_bdt: "Bonus Amount (BDT)",
 	bonus_amount_must_be_0: "Bonus amount must be > 0",
 	challenge_name: "Challenge Name",
-	claimed: "Claimed ✓",
+	claimed: "Claimed",
 	click_the_new_incentive_button_above_to_launch_you: "Click the \"+ New Incentive\" button above to launch your first delivery challenge.",
 	create_first_incentive: "Create First Incentive",
 	create_incentive: "Create Incentive",
@@ -980,7 +980,7 @@ const adminOps = {
 	this_rider_has_been_approved_and_is_active_in_the: "This rider has been approved and is active in the fleet.",
 	vehicle_city: "Vehicle & City",
 	verify_kyc_documents_driving_licenses_vehicle_info: "Verify KYC documents, driving licenses, vehicle info, and activate new riders.",
-	warning_application_not_yet_reviewed: "⚠️ Warning: Application Not Yet Reviewed",
+	warning_application_not_yet_reviewed: "Warning: Application Not Yet Reviewed",
 	when_new_riders_apply_they_will_appear_here: "When new riders apply, they will appear here.",
 
 	// ---------------------------------------------------------------------------
@@ -1047,7 +1047,7 @@ const adminOps = {
 	outdated: " · outdated",
 	outdated_location: "Outdated location",
 	realtime_rider_locations_and_delivery_fleet_monito: "Real-time rider locations and delivery fleet monitoring (PostGIS + Leaflet)",
-	release_52: "⚡ Release",
+	release_52: "Release",
 	release_rider_set_online: "Release rider & set online",
 	set_offline: "Set offline",
 	set_online: "Set online",

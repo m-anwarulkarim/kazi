@@ -96,17 +96,17 @@ const aiSupport = {
 	explore: "Explore →",
 	failed_to_send_test_push: "Failed to send test push",
 	get_instant_realtime_alerts_for_orders_and_exclusi: "Get instant real-time alerts for orders and exclusive promos",
-	notifications_are_blocked_in_browser_click_the_loc: "⚠️ Notifications are blocked in browser! Click the lock/settings icon next to address bar and Allow notifications.",
-	notifications_blocked_click_the_locksettings_icon: "⚠️ Notifications blocked! Click the lock/settings icon in address bar to Allow.",
+	notifications_are_blocked_in_browser_click_the_loc: "Notifications are blocked in browser! Click the lock/settings icon next to address bar and Allow notifications.",
+	notifications_blocked_click_the_locksettings_icon: "Notifications blocked! Click the lock/settings icon in address bar to Allow.",
 	notifications_blocked_in_browser: "Notifications Blocked in Browser",
 	notifications_kazi_superapp: "Notifications | KAZI SuperApp",
 	order_updates_exclusive_offers_and_alerts_will_app: "Order updates, exclusive offers, and alerts will appear here",
-	please_click_allow_on_the_browser_notification_pro: "⚠️ Please click \"Allow\" on the browser notification prompt.",
-	push_notifications_enabled: "🎉 Push notifications enabled!",
+	please_click_allow_on_the_browser_notification_pro: "Please click \"Allow\" on the browser notification prompt.",
+	push_notifications_enabled: "Push notifications enabled!",
 	recheck: "Re-check",
 	sign_in_to_view_notifications: "Sign in to view notifications",
 	test_push: "Test Push",
-	test_push_sent_check_your_device_notification: "🎉 Test push sent (check your device notification)!",
+	test_push_sent_check_your_device_notification: "Test push sent (check your device notification)!",
 
 	// ---------------------------------------------------------------------------
 	// Reviews & Ratings

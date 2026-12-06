@@ -91,24 +91,24 @@ const aiSupport: Partial<Record<AiSupportKeys, string>> = {
 	// ---------------------------------------------------------------------------
 	// Notifications & Alerts
 	// ---------------------------------------------------------------------------
-	click_the_site_infolock_icon_in_your_address_bar_a: "ডিভাইসের স্ক্রিনে নোটিফিকেশন পেতে অ্যাড্রেস বারের বামের আইকন (🔒 বা 🎛️) থেকে Notifications Allow করুন।",
+	click_the_site_infolock_icon_in_your_address_bar_a: "ডিভাইসের স্ক্রিনে নোটিফিকেশন পেতে অ্যাড্রেস বারের বামের আইকন (লক বা সেটিংস) থেকে Notifications Allow করুন।",
 	device_push_notifications_are_now_active: "ডিভাইস নোটিফিকেশন সফলভাবে চালু হয়েছে!",
 	enable: "অনুমতি দিন",
 	enable_browser_push_notifications: "ব্রাউজার পুশ নোটিফিকেশন চালু করুন",
 	explore: "খাবার দেখুন →",
 	failed_to_send_test_push: "নোটিফিকেশন পাঠাতে সমস্যা হয়েছে",
 	get_instant_realtime_alerts_for_orders_and_exclusi: "অর্ডার আপডেট ও অফার সাথে সাথে স্ক্রিনে পেতে নোটিফিকেশন এলাউ করুন",
-	notifications_are_blocked_in_browser_click_the_loc: "⚠️ ব্রাউজারে নোটিফিকেশন ব্লক করা আছে! অ্যাড্রেস বারের বামের সাইট আইকন (🔒 বা 🎛️) থেকে Notifications: Allow করুন।",
-	notifications_blocked_click_the_locksettings_icon: "⚠️ ব্রাউজারে নোটিফিকেশন ব্লক করা আছে! অ্যাড্রেস বারের বামের সাইট আইকন (🔒 বা 🎛️) থেকে Notifications Allow করুন।",
+	notifications_are_blocked_in_browser_click_the_loc: "ব্রাউজারে নোটিফিকেশন ব্লক করা আছে! অ্যাড্রেস বারের বামের সাইট আইকন (লক বা সেটিংস) থেকে Notifications: Allow করুন।",
+	notifications_blocked_click_the_locksettings_icon: "ব্রাউজারে নোটিফিকেশন ব্লক করা আছে! অ্যাড্রেস বারের বামের সাইট আইকন (লক বা সেটিংস) থেকে Notifications Allow করুন।",
 	notifications_blocked_in_browser: "ব্রাউজারে নোটিফিকেশন ব্লক করা আছে",
 	notifications_kazi_superapp: "নোটিফিকেশন | KAZI SuperApp",
 	order_updates_exclusive_offers_and_alerts_will_app: "অর্ডার আপডেট, অফার ও প্রোমো সব এখানে আসবে",
-	please_click_allow_on_the_browser_notification_pro: "⚠️ ব্রাউজার নোটিফিকেশন পারমিশন বক্সে \"Allow\" দিন।",
-	push_notifications_enabled: "🎉 পুশ নোটিফিকেশন সফলভাবে চালু হয়েছে!",
+	please_click_allow_on_the_browser_notification_pro: "ব্রাউজার নোটিফিকেশন পারমিশন বক্সে \"Allow\" দিন।",
+	push_notifications_enabled: "পুশ নোটিফিকেশন সফলভাবে চালু হয়েছে!",
 	recheck: "যাচাই করুন",
 	sign_in_to_view_notifications: "নোটিফিকেশন দেখতে লগইন করুন",
 	test_push: "টেস্ট পুশ",
-	test_push_sent_check_your_device_notification: "🎉 টেস্ট পুশ পাঠানো হয়েছে (ডিভাইসের নোটিফিকেশন চেক করুন)!",
+	test_push_sent_check_your_device_notification: "টেস্ট পুশ পাঠানো হয়েছে (ডিভাইসের নোটিফিকেশন চেক করুন)!",
 
 	// ---------------------------------------------------------------------------
 	// Reviews & Ratings

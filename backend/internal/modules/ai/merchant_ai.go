@@ -309,7 +309,7 @@ Respond in concise, actionable executive English (structured with bullet points,
 
 Live Restaurant Business Snapshot:
 - Restaurant Name: %s
-- Rating: %.1f★ (%d reviews)
+- Rating: %.1f/5 (%d reviews)
 - Today's Orders: %d
 - Last 7 Days Orders: %d
 - Last 7 Days Revenue: %.0f
@@ -326,7 +326,7 @@ Respond in natural Bengali (keep answers concise, structured with bullet points,
 
 Live Restaurant Business Snapshot:
 - Restaurant Name: %s
-- Rating: %.1f★ (%d reviews)
+- Rating: %.1f/5 (%d reviews)
 - Today's Orders: %d
 - Last 7 Days Orders: %d
 - Last 7 Days Revenue: %.0f
@@ -528,9 +528,9 @@ func deriveQuickInsights(m MerchantBusinessMetrics, lang string) []string {
 			insights = append(insights, "Introduce combo meals and beverage/dessert add-ons to lift your average order value.")
 		}
 		if m.RatingAvg >= 4.5 {
-			insights = append(insights, fmt.Sprintf("Strong %.1f★ rating! Maintaining this quality drives up to 25%% higher organic order conversion.", m.RatingAvg))
+			insights = append(insights, fmt.Sprintf("Strong %.1f/5 rating! Maintaining this quality drives up to 25%% higher organic order conversion.", m.RatingAvg))
 		} else if m.RatingAvg > 0 && m.RatingAvg < 4.2 {
-			insights = append(insights, "Tightening packaging quality and kitchen prep time can help lift your rating above 4.5★.")
+			insights = append(insights, "Tightening packaging quality and kitchen prep time can help lift your rating above 4.5/5.")
 		}
 		if len(insights) == 0 {
 			insights = append(insights, "Running flash deals during Dhaka peak hours (12-3pm & 8-10pm) can boost order volume by up to 30%.")
@@ -545,9 +545,9 @@ func deriveQuickInsights(m MerchantBusinessMetrics, lang string) []string {
 		insights = append(insights, "Average order value orড়াতে কম্বো মিল ও অ্যাড-অন (পানীয়/ডেজার্ট) যোগ please।")
 	}
 	if m.RatingAvg >= 4.5 {
-		insights = append(insights, fmt.Sprintf("চমৎকার %.1f★ Rating! এই Value ধরে রাখলে অর্গানিক order ২৫%% পর্যন্ত orড়ে।", m.RatingAvg))
+		insights = append(insights, fmt.Sprintf("চমৎকার %.1f/5 Rating! এই Value ধরে রাখলে অর্গানিক order ২৫%% পর্যন্ত orড়ে।", m.RatingAvg))
 	} else if m.RatingAvg > 0 && m.RatingAvg < 4.2 {
-		insights = append(insights, "প্যাকেজিং and Readyির সময় কমালে Rating দ্রুত ৪.৫★-এ উন্নীত হবে।")
+		insights = append(insights, "প্যাকেজিং and Readyির সময় কমালে Rating দ্রুত ৪.৫/৫-এ উন্নীত হবে।")
 	}
 	if len(insights) == 0 {
 		insights = append(insights, "পিক আওয়ারে (দুপুর ১২-৩টা ও রাত ৮-১০টা) ফ্ল্যাশ offer দিলে order 30% পর্যন্ত orড়ে।")
@@ -575,7 +575,7 @@ func buildFallbackCopilotReply(msg string, m MerchantBusinessMetrics, lang strin
 		return fmt.Sprintf("**%s — Live Executive Snapshot:**\n"+
 			"• Today's Orders: **%d**\n"+
 			"• Last 7 Days Orders: **%d** (Revenue: **%.0f**)\n"+
-			"• Average Rating: **%.1f★** (%d reviews)\n\n"+
+			"• Average Rating: **%.1f/5** (%d reviews)\n\n"+
 			"**AI Recommendation:** Keep kitchen prep time under 15 minutes during peak hours and bundle top dishes with drinks to lift average ticket size. Ask a specific question for a tailored action plan!",
 			m.BusinessName, m.OrdersToday, m.Orders7Days, m.Revenue7DaysBDT, m.RatingAvg, m.RatingCount)
 	}
@@ -597,7 +597,7 @@ func buildFallbackCopilotReply(msg string, m MerchantBusinessMetrics, lang strin
 	return fmt.Sprintf("**%s — লাইভ বিজনেস সারাংশ:**\n"+
 		"• Today's orders: **%d**\n"+
 		"• Last ৭ day total orders: **%d** (sales: **%.0f**)\n"+
-		"• average Rating: **%.1f★** (%d রিভিউ)\n\n"+
+		"• average Rating: **%.1f/5** (%d রিভিউ)\n\n"+
 		"**AI পরামর্শ:** পিক আওয়ারে whatচেন প্রিপারেশন টাইম ১৫ মিনিটের নিচে রাখুন and কম্বো ডিল চালু please। আরও নির্দিষ্ট something জানতে প্রশ্ন please!",
 		m.BusinessName, m.OrdersToday, m.Orders7Days, m.Revenue7DaysBDT, m.RatingAvg, m.RatingCount)
 }

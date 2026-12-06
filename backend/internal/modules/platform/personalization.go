@@ -26,18 +26,18 @@ type TasteOption struct {
 }
 
 var TasteCatalog = []TasteOption{
-	{Key: "biryani", LabelBn: "কাচ্চি ও বিরিয়ানি", LabelEn: "Biryani & Kacchi", Emoji: "🍛"},
-	{Key: "burger", LabelBn: "বার্গার ও ফ্রাই", LabelEn: "Burgers & Fries", Emoji: "🍔"},
-	{Key: "pizza", LabelBn: "পিৎজা ও পাস্তা", LabelEn: "Pizza & Pasta", Emoji: "🍕"},
-	{Key: "kebab", LabelBn: "কাবাব ও গ্রিল", LabelEn: "Kebab & Grill", Emoji: "🍢"},
-	{Key: "chicken", LabelBn: "ফ্রাইড চিকেন", LabelEn: "Fried Chicken", Emoji: "🍗"},
-	{Key: "deshi", LabelBn: "দেশি ও খিচুড়ি", LabelEn: "Deshi & Khichuri", Emoji: "🍲"},
-	{Key: "asian", LabelBn: "চাইনিজ ও থাই", LabelEn: "Asian & Noodles", Emoji: "🍜"},
-	{Key: "healthy", LabelBn: "হেলদি ও সালাদ", LabelEn: "Healthy & Salads", Emoji: "🥗"},
-	{Key: "sweets", LabelBn: "মিষ্টি ও ডেজার্ট", LabelEn: "Sweets & Desserts", Emoji: "🍰"},
-	{Key: "coffee", LabelBn: "কফি, চা ও জুস", LabelEn: "Coffee & Drinks", Emoji: "☕"},
-	{Key: "spicy", LabelBn: "ঝাল ও নাগা", LabelEn: "Extra Spicy", Emoji: "🌶️"},
-	{Key: "breakfast", LabelBn: "নাস্তা ও পরোটা", LabelEn: "Breakfast", Emoji: "🥐"},
+	{Key: "biryani", LabelBn: "কাচ্চি ও বিরিয়ানি", LabelEn: "Biryani & Kacchi", Emoji: ""},
+	{Key: "burger", LabelBn: "বার্গার ও ফ্রাই", LabelEn: "Burgers & Fries", Emoji: ""},
+	{Key: "pizza", LabelBn: "পিৎজা ও পাস্তা", LabelEn: "Pizza & Pasta", Emoji: ""},
+	{Key: "kebab", LabelBn: "কাবাব ও গ্রিল", LabelEn: "Kebab & Grill", Emoji: ""},
+	{Key: "chicken", LabelBn: "ফ্রাইড চিকেন", LabelEn: "Fried Chicken", Emoji: ""},
+	{Key: "deshi", LabelBn: "দেশি ও খিচুড়ি", LabelEn: "Deshi & Khichuri", Emoji: ""},
+	{Key: "asian", LabelBn: "চাইনিজ ও থাই", LabelEn: "Asian & Noodles", Emoji: ""},
+	{Key: "healthy", LabelBn: "হেলদি ও সালাদ", LabelEn: "Healthy & Salads", Emoji: ""},
+	{Key: "sweets", LabelBn: "মিষ্টি ও ডেজার্ট", LabelEn: "Sweets & Desserts", Emoji: ""},
+	{Key: "coffee", LabelBn: "কফি, চা ও জুস", LabelEn: "Coffee & Drinks", Emoji: ""},
+	{Key: "spicy", LabelBn: "ঝাল ও নাগা", LabelEn: "Extra Spicy", Emoji: ""},
+	{Key: "breakfast", LabelBn: "নাস্তা ও পরোটা", LabelEn: "Breakfast", Emoji: ""},
 }
 
 var cuisineKeywords = map[string][]string{

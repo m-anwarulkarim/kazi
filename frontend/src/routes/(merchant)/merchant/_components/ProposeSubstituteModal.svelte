@@ -4,7 +4,7 @@
 	 * Merchant modal for proposing an attractive deal / substitute item when an ordered item is unavailable.
 	 */
 	import { onMount } from 'svelte';
-	import { Sparkles, Tag, Clock, ArrowRight, Check, X, AlertCircle } from 'lucide-svelte';
+	import { Sparkles, Tag, Clock, ArrowRight, Check, X, XCircle, AlertCircle } from 'lucide-svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { Textarea } from '$lib/components/ui/textarea/index.js';
@@ -169,7 +169,10 @@
 									: 'border-slate-200 dark:border-slate-800 hover:border-slate-300 bg-slate-50/50'}"
 							>
 								<div class="min-w-0">
-									<div class="text-xs font-bold truncate">❌ {it.item_name}</div>
+									<div class="text-xs font-bold truncate flex items-center gap-1.5">
+										<XCircle class="w-3.5 h-3.5 text-rose-500 shrink-0" />
+										<span class="truncate">{it.item_name}</span>
+									</div>
 									<div class="text-[11px] text-slate-500 font-mono mt-0.5">
 										{formatNumber(it.quantity)}× {formatMoney(it.unit_price)}
 									</div>
@@ -219,7 +222,10 @@
 										: 'border-slate-200 dark:border-slate-800 hover:border-slate-300 bg-white dark:bg-slate-900'}"
 								>
 									<div class="min-w-0">
-										<div class="text-xs font-bold truncate">✨ {i18n.isBangla && p.name_bn ? p.name_bn : p.name}</div>
+										<div class="text-xs font-bold truncate flex items-center gap-1.5">
+											<Sparkles class="w-3.5 h-3.5 text-[#5B4DFF] shrink-0" />
+											<span class="truncate">{i18n.isBangla && p.name_bn ? p.name_bn : p.name}</span>
+										</div>
 										<div class="text-[11px] text-slate-500 font-mono mt-0.5">
 											{t('regular')}: {formatMoney(p.base_price)}
 										</div>
@@ -269,8 +275,9 @@
 							</div>
 							<div class="text-right text-xs pt-4 font-mono">
 								<span class="text-slate-400 line-through">{formatMoney(selectedProposedProduct.base_price)}</span>
-								<div class="text-sm font-black text-purple-600">
-									➔ {formatMoney(offerPrice)}
+								<div class="text-sm font-black text-purple-600 inline-flex items-center justify-end gap-1">
+									<ArrowRight class="w-3.5 h-3.5 shrink-0" />
+									<span>{formatMoney(offerPrice)}</span>
 								</div>
 							</div>
 						</div>

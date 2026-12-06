@@ -227,7 +227,7 @@ func (h *OrderHandler) SendOrderChatMessage(w http.ResponseWriter, r *http.Reque
 	if h.hub != nil {
 		preview := text
 		if preview == "" && img != "" {
-			preview = "📷 ছবি পাঠিয়েছেন"
+			preview = "ছবি পাঠিয়েছেন"
 		}
 		h.hub.BroadcastOrderEvent(orderID, "ORDER_CHAT", preview, saved)
 	}
@@ -282,10 +282,10 @@ func (h *OrderHandler) sendOrderChatPush(acc orderChatAccess, senderUID uuid.UUI
 	case "admin":
 		roleLabel = "Support"
 	}
-	title := fmt.Sprintf("💬 Order #%s · %s (%s)", acc.OrderNumber, msg.SenderName, roleLabel)
+	title := fmt.Sprintf("Order #%s · %s (%s)", acc.OrderNumber, msg.SenderName, roleLabel)
 	body := msg.Message
 	if body == "" && msg.ImageURL != "" {
-		body = "📷 একটি ছবি পাঠিয়েছেন (ট্যাপ করে দেখুন)"
+		body = "একটি ছবি পাঠিয়েছেন (ট্যাপ করে দেখুন)"
 	}
 	clickURL := fmt.Sprintf("/orders/track/%s", acc.OrderID.String())
 	if acc.DriverUserID != nil && len(recipientIDs) == 1 && recipientIDs[0] == *acc.DriverUserID {

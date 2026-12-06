@@ -381,32 +381,32 @@ func (s *AIService) handleBye(lang string) intentResult {
 
 func (s *AIService) handleHelp(lang string) intentResult {
 	reply := "Here's how I can help you:\n\n" +
-		"🍔 \"Suggest something\" — I will recommend food based on your taste\n" +
-		"🔍 \"Find biryani\" — I will search for a specific dish or restaurant\n" +
-		"🛒 \"I want to order\" — I will help add to cart and place the order\n" +
-		"📍 \"Where is my order\" — I will track your order\n" +
-		"🔥 \"What is trending\" — I will show popular food\n" +
-		"🎁 \"Any offers?\" — I will tell you about current discounts and coupons\n" +
-		"❌ \"Cancel order\" — I will cancel a pending order\n" +
-		"💰 \"I need a refund\" — I will file a refund request\n" +
-		"🏠 \"Change address\" — I will update your delivery address\n" +
-		"🔄 \"Reorder\" — I will repeat your previous order\n" +
-		"👤 \"Show profile\" — I will view and update your profile\n" +
-		"🎫 \"I have a problem\" — I will create a support ticket"
+		"• \"Suggest something\" — I will recommend food based on your taste\n" +
+		"• \"Find biryani\" — I will search for a specific dish or restaurant\n" +
+		"• \"I want to order\" — I will help add to cart and place the order\n" +
+		"• \"Where is my order\" — I will track your order\n" +
+		"• \"What is trending\" — I will show popular food\n" +
+		"• \"Any offers?\" — I will tell you about current discounts and coupons\n" +
+		"• \"Cancel order\" — I will cancel a pending order\n" +
+		"• \"I need a refund\" — I will file a refund request\n" +
+		"• \"Change address\" — I will update your delivery address\n" +
+		"• \"Reorder\" — I will repeat your previous order\n" +
+		"• \"Show profile\" — I will view and update your profile\n" +
+		"• \"I have a problem\" — I will create a support ticket"
 	if lang == "en" {
 		reply = "I can help you with:\n\n" +
-			"🍔 \"Suggest something to eat\" — Personalized food recommendations\n" +
-			"🔍 \"Find biryani\" — Search for specific food or restaurants\n" +
-			"🛒 \"I want to order\" — Help with cart and ordering\n" +
-			"📍 \"Where's my order\" — Track your delivery\n" +
-			"🔥 \"What's trending\" — Popular dishes right now\n" +
-			"🎁 \"Any offers?\" — Current discounts and coupons\n" +
-			"❌ \"Cancel order\" — Cancel a pending order\n" +
-			"💰 \"Request refund\" — Submit a refund request\n" +
-			"🏠 \"Change address\" — Update delivery address\n" +
-			"🔄 \"Reorder\" — Repeat a previous order\n" +
-			"👤 \"My profile\" — View and update profile\n" +
-			"🎫 \"I have a problem\" — Create a support ticket"
+			"• \"Suggest something to eat\" — Personalized food recommendations\n" +
+			"• \"Find biryani\" — Search for specific food or restaurants\n" +
+			"• \"I want to order\" — Help with cart and ordering\n" +
+			"• \"Where's my order\" — Track your delivery\n" +
+			"• \"What's trending\" — Popular dishes right now\n" +
+			"• \"Any offers?\" — Current discounts and coupons\n" +
+			"• \"Cancel order\" — Cancel a pending order\n" +
+			"• \"Request refund\" — Submit a refund request\n" +
+			"• \"Change address\" — Update delivery address\n" +
+			"• \"Reorder\" — Repeat a previous order\n" +
+			"• \"My profile\" — View and update profile\n" +
+			"• \"I have a problem\" — Create a support ticket"
 	}
 	return intentResult{intent: "help", reply: reply}
 }
@@ -521,9 +521,9 @@ func (s *AIService) handleSearch(ctx context.Context, msg, lang string) intentRe
 	}
 
 	for i, s := range suggestions {
-		label := "🏪"
+		label := "[Store]"
 		if s.Category == "item" {
-			label = "🍽️"
+			label = "[Item]"
 		}
 		sb.WriteString(fmt.Sprintf("%d. %s %s\n", i+1, label, s.Text))
 	}
@@ -734,9 +734,9 @@ func (s *AIService) handleOrderConfirm(ctx context.Context, userID uuid.UUID, la
 	address, _ := cartData["address"].(string)
 
 	if total > 5000 {
-		reply := fmt.Sprintf("⚠️ AI order limit is 5,000. Your cart is %.0f. Please order manually.", total)
+		reply := fmt.Sprintf("AI order limit is 5,000. Your cart is %.0f. Please order manually.", total)
 		if lang == "en" {
-			reply = fmt.Sprintf("⚠️ AI order limit is ৳5,000. Your cart is %.0f. Please order manually.", total)
+			reply = fmt.Sprintf("AI order limit is ৳5,000. Your cart is %.0f. Please order manually.", total)
 		}
 		return intentResult{intent: "order_limit_exceeded", reply: reply,
 			action: &ChatAction{Type: "navigate", Payload: map[string]string{"route": "/"}}}
@@ -809,9 +809,9 @@ func (s *AIService) handleOrderConfirm(ctx context.Context, userID uuid.UUID, la
 
 	var sb strings.Builder
 	if lang == "en" {
-		sb.WriteString(fmt.Sprintf("✅ **Order placed successfully!**\n\nOrder: **%s**\nTotal: **%.0f**\n\nTrack your order for live updates.", orderNumber, total))
+		sb.WriteString(fmt.Sprintf("**Order placed successfully!**\n\nOrder: **%s**\nTotal: **%.0f**\n\nTrack your order for live updates.", orderNumber, total))
 	} else {
-		sb.WriteString(fmt.Sprintf("✅ **Order placed!**\n\nOrder number: **%s**\nTotal: **%.0f**\n\nTrack your order for live updates.", orderNumber, total))
+		sb.WriteString(fmt.Sprintf("**Order placed!**\n\nOrder number: **%s**\nTotal: **%.0f**\n\nTrack your order for live updates.", orderNumber, total))
 	}
 
 	return intentResult{
@@ -925,7 +925,7 @@ func (s *AIService) handleTrending(ctx context.Context, lang string) intentResul
 	for i, item := range items {
 		name := fmt.Sprintf("%v", item["name"])
 		rest := fmt.Sprintf("%v", item["restaurant_name"])
-		sb.WriteString(fmt.Sprintf("%d. 🔥 **%s** — %s\n", i+1, name, rest))
+		sb.WriteString(fmt.Sprintf("%d. **%s** — %s\n", i+1, name, rest))
 	}
 
 	if lang == "en" {
@@ -969,11 +969,11 @@ func (s *AIService) handleOffers(ctx context.Context, lang string) intentResult 
 
 	for i, c := range campaigns {
 		if c.Type == "percentage" {
-			sb.WriteString(fmt.Sprintf("%d. 🎁 **%d%% discount** — কোড: `%s`\n", i+1, c.Value/100, c.Code))
+			sb.WriteString(fmt.Sprintf("%d. **%d%% discount** — কোড: `%s`\n", i+1, c.Value/100, c.Code))
 		} else if c.Type == "free_delivery" {
-			sb.WriteString(fmt.Sprintf("%d. 🚴 **ফ্রি Delivery** — কোড: `%s`\n", i+1, c.Code))
+			sb.WriteString(fmt.Sprintf("%d. **ফ্রি Delivery** — কোড: `%s`\n", i+1, c.Code))
 		} else {
-			sb.WriteString(fmt.Sprintf("%d. 💰 **৳%d discount** — কোড: `%s`\n", i+1, c.Value/100, c.Code))
+			sb.WriteString(fmt.Sprintf("%d. **৳%d discount** — কোড: `%s`\n", i+1, c.Value/100, c.Code))
 		}
 	}
 

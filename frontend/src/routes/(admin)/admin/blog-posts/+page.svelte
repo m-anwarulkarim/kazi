@@ -8,7 +8,7 @@
 	import * as Table from '$lib/components/ui/table/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { toast } from 'svelte-sonner';
-	import { Plus, Pencil, Trash2, Image as ImageIcon, X, Save, BookOpen, ArrowLeft, ExternalLink } from 'lucide-svelte';
+	import { Plus, Pencil, Trash2, Image as ImageIcon, X, Save, BookOpen, ArrowLeft, ExternalLink, Star } from 'lucide-svelte';
 
 	interface BlogPost {
 		id: string;
@@ -301,9 +301,9 @@
 									</div>
 								</Table.Cell>
 								<Table.Cell>
-									<p class="text-xs font-bold text-slate-900 line-clamp-1">
-										{p.title}
-										{#if p.is_featured}<span class="ml-1 text-amber-500">★</span>{/if}
+									<p class="text-xs font-bold text-slate-900 line-clamp-1 flex items-center gap-1">
+										<span class="truncate">{p.title}</span>
+										{#if p.is_featured}<Star class="w-3.5 h-3.5 text-amber-500 fill-amber-500 shrink-0" />{/if}
 									</p>
 									<p class="text-[10px] text-slate-400 line-clamp-1 mt-0.5">/blog/{p.slug}</p>
 								</Table.Cell>

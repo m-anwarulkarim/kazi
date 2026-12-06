@@ -22,7 +22,10 @@
 		Layers,
 		Compass,
 		Calendar,
-		ArrowRight
+		ArrowRight,
+		Trophy,
+		PartyPopper,
+		Package
 	} from 'lucide-svelte';
 
 	let isBn = $derived(i18n.locale === 'bn' || i18n.isBangla);
@@ -69,7 +72,7 @@
 	let data = $state<OverviewData | null>(null);
 
 	// Event Form State
-	let title = $state('🏏 মিরপুর শের-ই-বাংলা স্টেডিয়াম স্পেশাল অফার!');
+	let title = $state('মিরপুর শের-ই-বাংলা স্টেডিয়াম স্পেশাল অফার!');
 	let body = $state('স্টেডিয়ামের আশেপাশে ৩০ মিনিটে গরম খাবার ডেলিভারি নিন! ম্যাচ চলাকালীন স্পেশাল ১৫% ছাড়ে খাবার উপভোগ করুন।');
 	let couponCode = $state('MATCH15');
 	let currentLat = $state(23.8069);
@@ -98,7 +101,7 @@
 		currentLat = preset.lat;
 		currentLng = preset.lng;
 		locationName = isBn ? preset.nameBn : preset.nameEn;
-		title = `🎉 ${preset.nameBn} স্পেশাল লাইভ অফার!`;
+		title = `${preset.nameBn} স্পেশাল লাইভ অফার!`;
 		body = `${preset.nameBn}-এর আশেপাশে দ্রুততম সময়ে আপনার পছন্দের খাবার উপভোগ করুন!`;
 		estimateAudience();
 	}
@@ -192,7 +195,7 @@
 				latitude: hotspot.latitude,
 				longitude: hotspot.longitude,
 				radius_meters: 3000,
-				title: `🔥 ${hotspot.zone_name} এলাকায় হট ডিল!`,
+				title: `${hotspot.zone_name} এলাকায় হট ডিল!`,
 				body: hotspot.recommended_msg || `${hotspot.zone_name} এলাকায় চমৎকার খাবার দ্রুত ডেলিভারিতে অর্ডার করুন!`
 			});
 			if (res.success) {
@@ -225,7 +228,7 @@
 			id: `hotspot_${h.zone_id}`,
 			lat: h.latitude,
 			lng: h.longitude,
-			label: `🔥 ${h.zone_name}`,
+			label: `${h.zone_name} (Hotspot)`,
 			kind: 'hot' as const,
 			color: '#EF4444',
 			popup: `<b>${h.zone_name}</b><br/>সক্রিয় অর্ডার: ${h.active_orders} | স্কোর: ${h.demand_score}`
@@ -354,8 +357,8 @@
 									{spot.recommended_msg}
 								</p>
 								<div class="mt-2.5 flex items-center gap-3 text-[11px] font-semibold text-slate-500">
-									<span>📦 {t('active_orders')}: <strong class="text-slate-800">{spot.active_orders}</strong></span>
-									<span>👥 {t('target_audience')}: <strong class="text-slate-800">{spot.audience_count}</strong></span>
+									<span class="inline-flex items-center gap-1"><Package class="w-3.5 h-3.5 text-slate-400 shrink-0" /> {t('active_orders')}: <strong class="text-slate-800">{spot.active_orders}</strong></span>
+									<span class="inline-flex items-center gap-1"><Users class="w-3.5 h-3.5 text-slate-400 shrink-0" /> {t('target_audience')}: <strong class="text-slate-800">{spot.audience_count}</strong></span>
 								</div>
 							</div>
 							<div class="mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2">
@@ -365,7 +368,7 @@
 										currentLat = spot.latitude;
 										currentLng = spot.longitude;
 										locationName = spot.zone_name;
-										title = `🔥 ${spot.zone_name} স্পেশাল অফার!`;
+										title = `${spot.zone_name} স্পেশাল অফার!`;
 										body = spot.recommended_msg;
 										estimateAudience();
 									}}
@@ -413,8 +416,9 @@
 				<CardContent class="p-5 space-y-4">
 					<!-- Preset Venue Quick Buttons -->
 					<div>
-						<label class="block text-xs font-bold text-slate-700 mb-1.5">
-							{t('popular_venue_presets')}
+						<label class="block text-xs font-bold text-slate-700 mb-1.5 flex items-center gap-1.5">
+							<Trophy class="w-3.5 h-3.5 text-amber-500 shrink-0" />
+							<span>{t('popular_venue_presets')}</span>
 						</label>
 						<div class="flex flex-wrap gap-1.5">
 							{#each VENUE_PRESETS as p}
@@ -477,8 +481,9 @@
 
 					<!-- Event Title -->
 					<div>
-						<label class="block text-xs font-bold text-slate-700 mb-1">
-							{t('notification_title')}
+						<label class="block text-xs font-bold text-slate-700 mb-1 flex items-center gap-1.5">
+							<PartyPopper class="w-3.5 h-3.5 text-[#5B4DFF] shrink-0" />
+							<span>{t('notification_title')}</span>
 						</label>
 						<input
 							type="text"

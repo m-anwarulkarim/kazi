@@ -225,24 +225,24 @@ func (ws *WeatherService) classify(lat, lng, tempC, rainMM float64, code int, so
 func (ws *WeatherService) classifyWithThresholds(lat, lng, tempC, rainMM float64, code int, source string, hotTempC, coldTempC, rainThreshold float64) *WeatherSnapshot {
 	tempRounded := math.Round(tempC*10) / 10
 	cond := WeatherPleasant
-	emoji := "🌤️"
+	emoji := ""
 	sumBn := fmt.Sprintf("চমৎকার আবহাওয়া (%.0f°C)", tempRounded)
 	sumEn := fmt.Sprintf("Pleasant weather (%.0f°C)", tempRounded)
 
 	switch {
 	case rainMM >= rainThreshold || isWMORainCode(code):
 		cond = WeatherRain
-		emoji = "🌧️"
+		emoji = ""
 		sumBn = fmt.Sprintf("বাইরে বৃষ্টি হচ্ছে (%.0f°C)", tempRounded)
 		sumEn = fmt.Sprintf("Rainy outside (%.0f°C)", tempRounded)
 	case tempC >= hotTempC:
 		cond = WeatherHot
-		emoji = "☀️"
+		emoji = ""
 		sumBn = fmt.Sprintf("প্রচণ্ড গরম (%.0f°C)", tempRounded)
 		sumEn = fmt.Sprintf("Hot weather (%.0f°C)", tempRounded)
 	case tempC <= coldTempC:
 		cond = WeatherCold
-		emoji = "❄️"
+		emoji = ""
 		sumBn = fmt.Sprintf("হালকা শীতল আবহাওয়া (%.0f°C)", tempRounded)
 		sumEn = fmt.Sprintf("Chilly weather (%.0f°C)", tempRounded)
 	}

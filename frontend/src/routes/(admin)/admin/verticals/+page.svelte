@@ -23,7 +23,8 @@
 		Stethoscope,
 		QrCode,
 		ToggleLeft,
-		ToggleRight
+		ToggleRight,
+		Star
 	} from 'lucide-svelte';
 
 	let isBn = $derived(i18n.isBangla);
@@ -377,7 +378,7 @@
 			>
 				<option value="all">{isBn ? 'সব ৮টি ভার্টিক্যাল' : 'All 8 Verticals'}</option>
 				{#each VERTICAL_SLUGS as slug}
-					<option value={slug}>{VERTICALS_CATALOG[slug].emoji} {isBn ? VERTICALS_CATALOG[slug].titleBn : VERTICALS_CATALOG[slug].title}</option>
+					<option value={slug}>{isBn ? VERTICALS_CATALOG[slug].titleBn : VERTICALS_CATALOG[slug].title}</option>
 				{/each}
 			</select>
 
@@ -437,8 +438,8 @@
 									{#if offer.image_url}
 										<img src={mediaUrl(offer.image_url)} alt={offer.title} class="w-12 h-12 rounded-xl object-cover shrink-0 border border-slate-200" />
 									{:else}
-										<div class="w-12 h-12 rounded-xl bg-slate-100 flex items-center justify-center text-2xl shrink-0">
-											{cfg?.emoji || '✨'}
+										<div class="w-12 h-12 rounded-xl bg-slate-100 flex items-center justify-center text-[#5B4DFF] shrink-0">
+											<Sparkles class="w-5 h-5" />
 										</div>
 									{/if}
 									<div class="min-w-0">
@@ -458,7 +459,14 @@
 								{#if offer.total_capacity}
 									<span>{isBn ? `সিট/স্লট: ${offer.remaining_capacity ?? offer.total_capacity}/${offer.total_capacity}` : `Slots: ${offer.remaining_capacity ?? offer.total_capacity}/${offer.total_capacity}`}</span>
 								{/if}
-								<span>{offer.rating_count > 0 ? `★ ${Number(offer.rating_avg).toFixed(1)}` : 'No reviews'}</span>
+								<span class="inline-flex items-center gap-1">
+									{#if offer.rating_count > 0}
+										<Star class="w-3.5 h-3.5 text-amber-500 fill-amber-500 shrink-0" />
+										<span>{Number(offer.rating_avg).toFixed(1)}</span>
+									{:else}
+										No reviews
+									{/if}
+								</span>
 							</div>
 
 							<div class="flex items-center justify-between gap-2 pt-1">

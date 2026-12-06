@@ -191,7 +191,7 @@ func (s *logisticsService) sendRideRingNotification(ctx context.Context, ride *m
 	}
 	fareBDT := ride.TotalFare / 100
 
-	title := "🔔 নতুন রাইড! এখনই Accept করুন"
+	title := "নতুন রাইড! এখনই Accept করুন"
 	body := fmt.Sprintf("%s → %s · ৳%d · %.1f কিমি দূরে", pickup, dropoff, fareBDT, distKm)
 
 	dataMap := map[string]interface{}{

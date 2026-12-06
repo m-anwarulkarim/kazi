@@ -23,7 +23,8 @@
 		Send,
 		MessageSquare,
 		Bot,
-		ShieldCheck
+		ShieldCheck,
+		Phone
 	} from 'lucide-svelte';
 
 	interface SupportTicket {
@@ -273,7 +274,8 @@
 					disabled={callStore.callState !== 'idle'}
 					class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#00EB79] hover:bg-[#00d66c] text-[#04110D] text-xs font-black shadow-sm transition-colors cursor-pointer disabled:opacity-60"
 				>
-					<span>📞 লাইভ কল করুন (Call Support)</span>
+					<Phone class="w-4 h-4 shrink-0" />
+					<span>লাইভ কল করুন (Call Support)</span>
 				</button>
 				<a
 					href="/support/refund"

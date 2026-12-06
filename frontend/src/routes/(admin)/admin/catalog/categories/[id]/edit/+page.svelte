@@ -3,12 +3,14 @@
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { api } from '$lib/api';
-	import { formatNumber, t } from '$lib/i18n/index.svelte.js';
+	import { formatNumber, i18n, t } from '$lib/i18n/index.svelte.js';
 	import { Card, CardHeader, CardTitle, CardContent } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { Switch } from '$lib/components/ui/switch/index.js';
+	import ImageUploadField from '$lib/components/admin/category-tree/image-upload-field.svelte';
+	import { buildTree, descendantIds, pathLabels } from '$lib/utils/category-tree';
 	import { toast } from 'svelte-sonner';
 	import {
 		ArrowLeft,
@@ -19,7 +21,9 @@
 		RefreshCw,
 		Package,
 		ExternalLink,
-		AlertTriangle
+		AlertTriangle,
+		GitBranch,
+		Lock
 	} from 'lucide-svelte';
 
 	interface StoreItem {
@@ -30,10 +34,15 @@
 	interface CategoryData {
 		id: string;
 		merchant_id: string;
+		parent_id?: string | null;
 		name: string;
 		name_bn?: string;
+		slug?: string;
+		icon_url?: string;
 		sort_order: number;
 		is_active: boolean;
+		created_by_role?: string;
+		is_locked_by_admin?: boolean;
 		products?: Array<{ id: string; name: string }>;
 		merchant?: {
 			id: string;
@@ -48,35 +57,72 @@
 	let deleting = $state(false);
 	let deleteModalOpen = $state(false);
 	let stores = $state<StoreItem[]>([]);
+	let allCategories = $state<CategoryData[]>([]);
 	let category = $state<CategoryData | null>(null);
 
 	// Form values
 	let name = $state('');
 	let nameBn = $state('');
 	let merchantId = $state<string>('');
+	let parentId = $state<string>('');
+	let iconUrl = $state<string>('');
 	let sortOrder = $state<number>(0);
 	let isActive = $state(true);
+	let isLockedByAdmin = $state(false);
 
 	let productCount = $derived(category?.products ? category.products.length : 0);
+	let directChildCount = $derived(
+		allCategories.filter((c) => c.parent_id === categoryId).length
+	);
 	let merchantChangedWithProducts = $derived(
 		Boolean(
 			category &&
 				merchantId &&
 				merchantId !== category.merchant_id &&
-				productCount > 0
+				(productCount > 0 || directChildCount > 0)
 		)
 	);
+
+	let storeParentOptions = $derived.by(() => {
+		if (!merchantId) return [];
+		const scoped = allCategories.filter((c) => c.merchant_id === merchantId);
+		const tree = buildTree(scoped);
+		const findNode = (nodes: typeof tree): (typeof tree)[number] | undefined => {
+			for (const n of nodes) {
+				if (n.id === categoryId) return n;
+				const sub = findNode(n.children ?? []);
+				if (sub) return sub;
+			}
+			return undefined;
+		};
+		const blocked = descendantIds(findNode(tree));
+		blocked.add(categoryId || '');
+		const labels = pathLabels(tree, (n) => (i18n.isBangla ? n.name_bn || n.name : n.name));
+		return Array.from(labels.entries())
+			.filter(([id]) => !blocked.has(id))
+			.map(([id, label]) => ({ id, label }));
+	});
+
+	function handleStoreChange() {
+		if (parentId && !allCategories.some((c) => c.id === parentId && c.merchant_id === merchantId)) {
+			parentId = '';
+		}
+	}
 
 	async function loadData() {
 		try {
 			loading = true;
-			const [catRes, storeRes] = await Promise.all([
+			const [catRes, storeRes, allCatRes] = await Promise.all([
 				api.get<CategoryData>(`/admin/catalog/categories/${categoryId}`),
-				api.get<StoreItem[]>('/admin/stores')
+				api.get<StoreItem[]>('/admin/stores'),
+				api.get<CategoryData[]>('/admin/catalog/categories')
 			]);
 
 			if (storeRes.success && storeRes.data) {
 				stores = storeRes.data;
+			}
+			if (allCatRes.success && allCatRes.data) {
+				allCategories = allCatRes.data;
 			}
 
 			if (catRes.success && catRes.data) {
@@ -84,8 +130,11 @@
 				name = category.name || '';
 				nameBn = category.name_bn || '';
 				merchantId = category.merchant_id || '';
+				parentId = category.parent_id || '';
+				iconUrl = category.icon_url || '';
 				sortOrder = category.sort_order ?? 0;
 				isActive = category.is_active ?? true;
+				isLockedByAdmin = category.is_locked_by_admin ?? false;
 			} else {
 				toast.error(catRes.error || 'Category data not found');
 			}
@@ -111,10 +160,13 @@
 			saving = true;
 			const payload = {
 				merchant_id: merchantId,
+				parent_id: parentId || null,
 				name: name.trim(),
 				name_bn: nameBn.trim() || undefined,
+				icon_url: iconUrl.trim(),
 				sort_order: Math.max(0, Number(sortOrder) || 0),
-				is_active: Boolean(isActive)
+				is_active: Boolean(isActive),
+				is_locked_by_admin: Boolean(isLockedByAdmin)
 			};
 
 			const res = await api.put(`/admin/catalog/categories/${categoryId}`, payload);
@@ -201,12 +253,20 @@
 					<span>ক্যাটাগরি এডিট করুন (Edit Category)</span>
 				</h1>
 				<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-					ক্যাটাগরি নাম, ভাষা, স্টোর অ্যাসাইনমেন্ট ও ক্রম পরিবর্তন
+					নাম, প্যারেন্ট ট্রি, আইকন, স্টোর ম্যাপিং ও অ্যাডমিন সুরক্ষা পরিবর্তন করুন
 				</p>
 			</div>
 		</div>
 
 		<div class="flex items-center gap-2">
+			{#if category?.is_locked_by_admin}
+				<Badge
+					variant="outline"
+					class="bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-500/30 text-xs font-bold gap-1"
+				>
+					<Lock class="w-3 h-3" /> অ্যাডমিন লকড
+				</Badge>
+			{/if}
 			{#if category}
 				<Badge
 					variant="outline"
@@ -227,7 +287,7 @@
 				ক্যাটাগরি ডাটা লোড হচ্ছে...
 			</p>
 			<p class="text-xs text-slate-400 dark:text-slate-500 mt-1">
-				অনুগ্রহ করে কয়েক সেকেন্ড অপেক্ষা করুন
+				অনুগ্রহ করে কয়েক সেকেন্ড অপেক্ষা করুন
 			</p>
 		</div>
 	{:else if !category}
@@ -236,16 +296,16 @@
 		>
 			<XCircle class="w-10 h-10 text-rose-500 mx-auto mb-2" />
 			<h2 class="text-base font-bold text-slate-900 dark:text-slate-100">
-				ক্যাটাগরি পাওয়া যায়নি
+				ক্যাটাগরি পাওয়া যায়নি
 			</h2>
 			<p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
-				অনুরোধকৃত ক্যাটাগরি আইডি পাওয়া যায়নি বা ইতিমধ্যে মুছে ফেলা হয়েছে।
+				অনুরোধকৃত ক্যাটাগরি আইডি পাওয়া যায়নি বা ইতিমধ্যে মুছে ফেলা হয়েছে।
 			</p>
 			<a href="/admin/catalog/categories" class="mt-4 inline-block">
 				<Button
 					class="bg-[#5B4DFF] hover:bg-[#4838F5] text-white rounded-xl text-xs cursor-pointer"
 				>
-					ক্যাটাগরি তালিকায় ফিরে যান
+					ক্যাটাগরি তালিকায় ফিরে যান
 				</Button>
 			</a>
 		</Card>
@@ -254,7 +314,6 @@
 		<form onsubmit={handleSubmit} class="grid grid-cols-1 md:grid-cols-3 gap-6">
 			<!-- Left Column: Primary Details (2 Cols) -->
 			<div class="md:col-span-2 space-y-6">
-				<!-- Category Info -->
 				<Card
 					class="rounded-2xl border-slate-200 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900"
 				>
@@ -263,44 +322,10 @@
 							class="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2"
 						>
 							<Layers class="w-4 h-4 text-[#5B4DFF]" />
-							<span>ক্যাটাগরির বিবরণ</span>
+							<span>ক্যাটাগরির বিবরণ ও ট্রি স্ট্রাকচার</span>
 						</CardTitle>
 					</CardHeader>
 					<CardContent class="p-6 space-y-4">
-						<div>
-							<label
-								for="category-name"
-								class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5"
-							>
-								ক্যাটাগরির নাম (English) *
-							</label>
-							<Input
-								id="category-name"
-								bind:value={name}
-								placeholder="e.g. Traditional Biryani, Fast Food, Snacks"
-								class="h-11 rounded-xl bg-slate-50 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-xs font-semibold focus-visible:ring-[#5B4DFF]"
-								required
-							/>
-						</div>
-
-						<div>
-							<label
-								for="category-name-bn"
-								class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5"
-							>
-								ক্যাটাগরির নাম (বাংলা)
-							</label>
-							<Input
-								id="category-name-bn"
-								bind:value={nameBn}
-								placeholder="যেমন: ঐতিহ্যবাহী বিরিয়ানি, ফাস্ট ফুড"
-								class="h-11 rounded-xl bg-slate-50 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-xs font-semibold focus-visible:ring-[#5B4DFF]"
-							/>
-							<p class="text-[11px] text-slate-400 dark:text-slate-500 mt-1">
-								কাস্টমার মোবাইল অ্যাপ ও ওয়েবসাইটে বাংলা ইন্টারফেসে প্রদর্শনের জন্য
-							</p>
-						</div>
-
 						<div>
 							<label
 								for="category-store"
@@ -308,22 +333,18 @@
 							>
 								সংযুক্ত রেস্তোরাঁ / স্টোর (Store Mapping) *
 							</label>
-							<div class="relative">
-								<select
-									id="category-store"
-									bind:value={merchantId}
-									class="w-full h-11 px-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-[#5B4DFF] focus:outline-none"
-									required
-								>
-									<option value="" disabled>স্টোর নির্বাচন করুন</option>
-									{#each stores as store (store.id)}
-										<option value={store.id}>{store.business_name}</option>
-									{/each}
-								</select>
-							</div>
-							<p class="text-[11px] text-slate-400 dark:text-slate-500 mt-1">
-								এই ক্যাটাগরি কোন স্টোর বা রেস্তোরাঁর মেনুবারে দেখাবে
-							</p>
+							<select
+								id="category-store"
+								bind:value={merchantId}
+								onchange={handleStoreChange}
+								class="w-full h-11 px-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-[#5B4DFF] focus:outline-none"
+								required
+							>
+								<option value="" disabled>স্টোর নির্বাচন করুন</option>
+								{#each stores as store (store.id)}
+									<option value={store.id}>{store.business_name}</option>
+								{/each}
+							</select>
 
 							{#if merchantChangedWithProducts}
 								<div
@@ -334,14 +355,80 @@
 									/>
 									<div class="leading-relaxed">
 										<span class="font-bold">
-											সতর্কতা: স্টোর পরিবর্তন করলে সংযুক্ত প্রোডাক্টগুলোও নতুন স্টোরে স্থানান্তর হবে
+											সতর্কতা: স্টোর পরিবর্তন করলে সাব-ক্যাটাগরি ও সংযুক্ত প্রোডাক্টগুলোও নতুন স্টোরে স্থানান্তর হবে
 										</span>
 										<span class="block text-[11px] text-amber-700/90 dark:text-amber-300/90 mt-0.5">
-											বর্তমানে এই ক্যাটাগরিতে {formatNumber(productCount)}টি প্রোডাক্ট সংযুক্ত রয়েছে।
+											প্রোডাক্ট: {formatNumber(productCount)}টি • সাব-ক্যাটাগরি: {formatNumber(directChildCount)}টি
 										</span>
 									</div>
 								</div>
 							{/if}
+						</div>
+
+						<div>
+							<label
+								for="parent-select"
+								class="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5 mb-1.5"
+							>
+								<GitBranch class="w-3.5 h-3.5 text-[#5B4DFF]" />
+								<span>প্যারেন্ট ক্যাটাগরি</span>
+							</label>
+							<select
+								id="parent-select"
+								bind:value={parentId}
+								class="w-full h-11 px-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-[#5B4DFF] focus:outline-none"
+							>
+								<option value="">— রুট ক্যাটাগরি (শীর্ষ স্তর) —</option>
+								{#each storeParentOptions as opt (opt.id)}
+									<option value={opt.id}>{opt.label}</option>
+								{/each}
+							</select>
+							<p class="text-[11px] text-slate-400 dark:text-slate-500 mt-1">
+								নিজের বা নিজের সাব-ক্যাটাগরির ভেতরে নেস্ট করা স্বয়ংক্রিয়ভাবে ব্লক করা হয়েছে
+							</p>
+						</div>
+
+						<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+							<div>
+								<label
+									for="category-name"
+									class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5"
+								>
+									ক্যাটাগরির নাম (English) *
+								</label>
+								<Input
+									id="category-name"
+									bind:value={name}
+									placeholder="e.g. Traditional Biryani, Fast Food"
+									class="h-11 rounded-xl bg-slate-50 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-xs font-semibold focus-visible:ring-[#5B4DFF]"
+									required
+								/>
+							</div>
+
+							<div>
+								<label
+									for="category-name-bn"
+									class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5"
+								>
+									ক্যাটাগরির নাম (বাংলা)
+								</label>
+								<Input
+									id="category-name-bn"
+									bind:value={nameBn}
+									placeholder="যেমন: ঐতিহ্যবাহী বিরিয়ানি, ফাস্ট ফুড"
+									class="h-11 rounded-xl bg-slate-50 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-xs font-semibold focus-visible:ring-[#5B4DFF]"
+								/>
+							</div>
+						</div>
+
+						<div class="pt-1">
+							<ImageUploadField
+								id="category-icon"
+								label="ক্যাটাগরি আইকন বা ছবি (ঐচ্ছিক)"
+								bind:value={iconUrl}
+								folder="categories"
+								isBn={i18n.isBangla}
+							/>
 						</div>
 					</CardContent>
 				</Card>
@@ -407,17 +494,15 @@
 
 			<!-- Right Column: Settings & Actions (1 Col) -->
 			<div class="space-y-6">
-				<!-- Settings Card -->
 				<Card
 					class="rounded-2xl border-slate-200 dark:border-slate-800 shadow-xs bg-white dark:bg-slate-900"
 				>
 					<CardHeader class="p-5 border-b border-slate-100 dark:border-slate-800">
 						<CardTitle class="text-xs font-bold text-slate-900 dark:text-slate-100">
-							ডিসপ্লে সেটিংস ও ক্রম
+							ডিসপ্লে ও সুরক্ষা সেটিংস
 						</CardTitle>
 					</CardHeader>
 					<CardContent class="p-5 space-y-4">
-						<!-- Sort Order -->
 						<div>
 							<label
 								for="sort-order"
@@ -437,18 +522,32 @@
 							</p>
 						</div>
 
-						<!-- Active Status Toggle -->
 						<div class="pt-3 border-t border-slate-100 dark:border-slate-800">
-							<div class="flex items-center justify-between">
+							<div class="flex items-center justify-between gap-3">
 								<div>
 									<p class="text-xs font-bold text-slate-800 dark:text-slate-200">
 										ক্যাটাগরি স্ট্যাটাস
 									</p>
 									<p class="text-[11px] text-slate-500 dark:text-slate-400">
-										{isActive ? 'গ্রাহকদের কাছে দৃশ্যমান' : 'সাময়িকভাবে লুকানো'}
+										{isActive ? 'গ্রাহকদের কাছে দৃশ্যমান' : 'সাময়িকভাবে লুকানো'}
 									</p>
 								</div>
 								<Switch bind:checked={isActive} />
+							</div>
+						</div>
+
+						<div class="pt-3 border-t border-slate-100 dark:border-slate-800">
+							<div class="flex items-center justify-between gap-3">
+								<div>
+									<p class="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+										<Lock class="w-3.5 h-3.5 text-amber-500" />
+										<span>অ্যাডমিন লক</span>
+									</p>
+									<p class="text-[11px] text-slate-500 dark:text-slate-400">
+										মার্চেন্ট এটি এডিট/ডিলিট করতে পারবে না
+									</p>
+								</div>
+								<Switch bind:checked={isLockedByAdmin} />
 							</div>
 						</div>
 					</CardContent>
@@ -535,16 +634,25 @@
 							<span class="font-bold text-slate-900 dark:text-slate-100">
 								"{category.name_bn || category.name}"
 							</span>
-							মুছে ফেলতে চান? এই কাজটি আর ফিরিয়ে আনা যাবে না।
+							মুছে ফেলতে চান? এই কাজটি আর ফিরিয়ে আনা যাবে না।
 						</p>
 					</div>
 				</div>
 
-				{#if productCount > 0}
+				{#if directChildCount > 0 || productCount > 0}
 					<div
-						class="rounded-xl bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30 p-3 text-xs text-amber-800 dark:text-amber-300 font-medium"
+						class="rounded-xl bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30 p-3 text-xs text-amber-800 dark:text-amber-300 font-medium space-y-1"
 					>
-						এই ক্যাটাগরিতে <strong>{formatNumber(productCount)}টি প্রোডাক্ট</strong> যুক্ত আছে। ক্যাটাগরি মুছে ফেললে প্রোডাক্টগুলো নিরাপদে ক্যাটাগরি-মুক্ত (Uncategorized) হয়ে থাকবে, কোনো প্রোডাক্ট মুছে যাবে না।
+						{#if directChildCount > 0}
+							<p>
+								এই ক্যাটাগরির অধীনে <strong>{formatNumber(directChildCount)}টি সাব-ক্যাটাগরি</strong> আছে — সেগুলো নিরাপদে এক ধাপ উপরে প্রমোট হয়ে যাবে।
+							</p>
+						{/if}
+						{#if productCount > 0}
+							<p>
+								সংযুক্ত <strong>{formatNumber(productCount)}টি প্রোডাক্ট</strong> নিরাপদে আনক্যাটাগরাইজড হয়ে থাকবে, কোনো প্রোডাক্ট মুছে যাবে না।
+							</p>
+						{/if}
 					</div>
 				{/if}
 

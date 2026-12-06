@@ -192,7 +192,10 @@
 					<span>স্টোর রেটিং</span>
 					<Star class="w-3.5 h-3.5 text-amber-500 fill-amber-400" />
 				</div>
-				<div class="text-xl font-black text-amber-600 font-mono mt-1">{metrics.rating_avg.toFixed(1)}★</div>
+				<div class="text-xl font-black text-amber-600 font-mono mt-1 inline-flex items-center gap-1">
+					<span>{metrics.rating_avg.toFixed(1)}</span>
+					<Star class="w-4 h-4 fill-amber-400 text-amber-500 shrink-0" />
+				</div>
 			</div>
 		</div>
 	{/if}
@@ -204,9 +207,10 @@
 				type="button"
 				onclick={() => sendPrompt(chip)}
 				disabled={sending}
-				class="text-xs font-semibold px-3 py-1.5 rounded-full bg-white border border-slate-200 hover:border-[#5B4DFF] hover:text-[#5B4DFF] hover:bg-violet-50/50 text-slate-700 transition-all shadow-2xs cursor-pointer disabled:opacity-50"
+				class="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full bg-white border border-slate-200 hover:border-[#5B4DFF] hover:text-[#5B4DFF] hover:bg-violet-50/50 text-slate-700 transition-all shadow-2xs cursor-pointer disabled:opacity-50"
 			>
-				✨ {chip}
+				<Sparkles class="w-3.5 h-3.5 text-[#5B4DFF] shrink-0" />
+				<span>{chip}</span>
 			</button>
 		{/each}
 	</div>

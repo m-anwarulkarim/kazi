@@ -333,7 +333,8 @@
 											: 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}"
 									>
 										<div class="text-xs font-bold flex items-center gap-1.5">
-											<span>🌐 সব দেশ (Global / Worldwide)</span>
+											<Globe class="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+											<span>সব দেশ (Global / Worldwide)</span>
 										</div>
 										<div class="text-[10px] text-slate-500 mt-0.5">সব দেশের অ্যাপ ব্যবহারকারীদের দেখানো হবে</div>
 									</button>
@@ -345,7 +346,8 @@
 											: 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}"
 									>
 										<div class="text-xs font-bold flex items-center gap-1.5">
-											<span>📍 নির্দিষ্ট দেশসমূহ (Specific Countries)</span>
+											<MapPin class="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+											<span>নির্দিষ্ট দেশসমূহ (Specific Countries)</span>
 										</div>
 										<div class="text-[10px] text-slate-500 mt-0.5">শুধু বাছাইকৃত দেশের ব্যবহারকারীদের দেখানো হবে</div>
 									</button>
@@ -372,9 +374,9 @@
 													? 'bg-indigo-600 text-white border-indigo-600 shadow-2xs'
 													: 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'}"
 											>
-												<span>{c.code === 'BD' ? '🇧🇩' : c.code === 'GB' ? '🇬🇧' : c.code === 'US' ? '🇺🇸' : '🌍'}</span>
+												<Globe class="w-3.5 h-3.5 shrink-0 opacity-80" />
+												<span class="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold {checked ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'}">{c.code}</span>
 												<span>{c.name}</span>
-												<span class="text-[10px] opacity-75 font-mono">({c.code})</span>
 											</button>
 										{/each}
 									</div>

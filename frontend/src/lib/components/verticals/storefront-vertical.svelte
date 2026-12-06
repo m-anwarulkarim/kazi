@@ -27,6 +27,8 @@
 		Pill,
 		Package,
 		ArrowRight,
+		Lock,
+		ShieldCheck,
 		X
 	} from 'lucide-svelte';
 	import SearchField from '$lib/components/shared/search-field.svelte';
@@ -455,9 +457,9 @@
 			<p class="text-sm sm:text-base text-white/85 leading-relaxed">{displaySubtitle}</p>
 			{#if vertical === 'pharmacy'}
 				<div class="flex flex-wrap items-center gap-2.5 pt-1 text-xs font-bold text-emerald-100">
-					<span class="px-3 py-1.5 rounded-xl bg-white/10 border border-white/10 backdrop-blur-sm">⚡ {isBn ? '২৪/৭ এক্সপ্রেস ডেলিভারি' : '24/7 Express Delivery'}</span>
-					<span class="px-3 py-1.5 rounded-xl bg-white/10 border border-white/10 backdrop-blur-sm">🔒 {isBn ? 'এনক্রিপ্টেড প্রেসক্রিপশন প্রাইভেসি' : 'Encrypted Prescription Privacy'}</span>
-					<span class="px-3 py-1.5 rounded-xl bg-white/10 border border-white/10 backdrop-blur-sm">🏥 {isBn ? 'ভেরিফায়েড ফার্মেসি' : 'Verified Pharmacies'}</span>
+					<span class="px-3 py-1.5 rounded-xl bg-white/10 border border-white/10 backdrop-blur-sm inline-flex items-center gap-1.5"><Zap class="w-3.5 h-3.5 text-[#00EB79]" /> {isBn ? '২৪/৭ এক্সপ্রেস ডেলিভারি' : '24/7 Express Delivery'}</span>
+					<span class="px-3 py-1.5 rounded-xl bg-white/10 border border-white/10 backdrop-blur-sm inline-flex items-center gap-1.5"><Lock class="w-3.5 h-3.5 text-[#00EB79]" /> {isBn ? 'এনক্রিপ্টেড প্রেসক্রিপশন প্রাইভেসি' : 'Encrypted Prescription Privacy'}</span>
+					<span class="px-3 py-1.5 rounded-xl bg-white/10 border border-white/10 backdrop-blur-sm inline-flex items-center gap-1.5"><ShieldCheck class="w-3.5 h-3.5 text-[#00EB79]" /> {isBn ? 'ভেরিফায়েড ফার্মেসি' : 'Verified Pharmacies'}</span>
 				</div>
 			{/if}
 		</div>

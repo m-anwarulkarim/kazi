@@ -98,17 +98,17 @@ const aiSupport: Partial<Record<AiSupportKeys, string>> = {
 	explore: "去探索 →",
 	failed_to_send_test_push: "发送测试推送失败",
 	get_instant_realtime_alerts_for_orders_and_exclusi: "即时接收订单动态和专属优惠的实时提醒",
-	notifications_are_blocked_in_browser_click_the_loc: "⚠️ 浏览器已屏蔽通知！请点击地址栏旁的锁形/设置图标并允许通知。",
-	notifications_blocked_click_the_locksettings_icon: "⚠️ 通知已被屏蔽！请点击地址栏中的锁形/设置图标以允许通知。",
+	notifications_are_blocked_in_browser_click_the_loc: "浏览器已屏蔽通知！请点击地址栏旁的锁形/设置图标并允许通知。",
+	notifications_blocked_click_the_locksettings_icon: "通知已被屏蔽！请点击地址栏中的锁形/设置图标以允许通知。",
 	notifications_blocked_in_browser: "浏览器中的通知已被屏蔽",
 	notifications_kazi_superapp: "通知 | KAZI SuperApp",
 	order_updates_exclusive_offers_and_alerts_will_app: "订单更新、专属优惠和提醒将显示在这里",
-	please_click_allow_on_the_browser_notification_pro: "⚠️ 请在浏览器通知提示框中点击“允许”。",
-	push_notifications_enabled: "🎉 推送通知已开启！",
+	please_click_allow_on_the_browser_notification_pro: "请在浏览器通知提示框中点击“允许”。",
+	push_notifications_enabled: "推送通知已开启！",
 	recheck: "重新检查",
 	sign_in_to_view_notifications: "登录后查看通知",
 	test_push: "测试推送",
-	test_push_sent_check_your_device_notification: "🎉 测试推送已发送（请查看您的设备通知）！",
+	test_push_sent_check_your_device_notification: "测试推送已发送（请查看您的设备通知）！",
 
 	// ---------------------------------------------------------------------------
 	// Reviews & Ratings

@@ -8,6 +8,8 @@ export interface CategoryItem {
   icon_url?: string;
   sort_order: number;
   is_active: boolean;
+  created_by_role?: string;
+  is_locked_by_admin?: boolean;
   children?: CategoryItem[];
   products?: Array<{ id: string; name: string }>;
   merchant?: {
@@ -24,6 +26,13 @@ export interface GlobalCategoryItem {
   name_bn?: string;
   slug: string;
   icon_url?: string;
+  /** the API returns these too; they must be sent back unchanged on edit so nothing gets wiped */
+  cover_url?: string;
+  description?: string;
+  description_bn?: string;
+  color_hex?: string;
+  is_featured?: boolean;
+  vertical?: string;
   sort_order: number;
   is_active: boolean;
   store_count: number;
@@ -33,6 +42,36 @@ export interface GlobalCategoryItem {
 export interface StoreItem {
   id: string;
   business_name: string;
+  business_type?: string;
 }
 
-export type ActiveTab = "store" | "global";
+export type MerchantCategoryMode = "full_access" | "subcategories_only" | "read_only";
+export type MerchantOverrideMode = "inherit" | MerchantCategoryMode;
+
+export interface CategoryGovernancePolicy {
+  default_merchant_mode: MerchantCategoryMode;
+  protect_admin_roots: boolean;
+  allow_merchant_reorder: boolean;
+  allow_merchant_icon_upload: boolean;
+}
+
+export interface MerchantCategoryGovernanceItem {
+  merchant_id: string;
+  business_name: string;
+  business_type: string;
+  status: string;
+  override_mode: MerchantOverrideMode;
+  effective_mode: MerchantCategoryMode;
+  note: string;
+  root_count: number;
+  sub_count: number;
+  locked_count: number;
+  updated_at?: string;
+}
+
+export interface CategoryGovernanceOverview {
+  policy: CategoryGovernancePolicy;
+  merchants: MerchantCategoryGovernanceItem[];
+}
+
+export type ActiveTab = "store" | "global" | "governance";

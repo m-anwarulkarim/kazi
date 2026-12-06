@@ -95,9 +95,10 @@
 						<button
 							type="button"
 							onclick={submitGuestCall}
-							class="w-full h-8 rounded-lg bg-[#00EB79] hover:bg-[#00d66c] text-[#04110D] text-xs font-black cursor-pointer transition-colors"
+							class="w-full h-8 rounded-lg bg-[#00EB79] hover:bg-[#00d66c] text-[#04110D] text-xs font-black cursor-pointer transition-colors inline-flex items-center justify-center gap-1.5"
 						>
-							{i18n.isBangla ? '📞 এখনই কল করুন' : '📞 Start Live Call Now'}
+							<Phone class="w-3.5 h-3.5" />
+							<span>{i18n.isBangla ? 'এখনই কল করুন' : 'Start Live Call Now'}</span>
 						</button>
 					</div>
 				{/if}

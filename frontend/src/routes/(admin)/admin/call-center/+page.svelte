@@ -22,6 +22,7 @@
 		Clock,
 		RefreshCw,
 		Sparkles,
+		User,
 		Users,
 		UserPlus,
 		ArrowRightLeft,
@@ -314,11 +315,12 @@
 				<button
 					type="button"
 					onclick={() => (mainTab = 'console')}
-					class="px-3 py-1.5 rounded-lg text-xs font-black cursor-pointer transition-colors {mainTab === 'console'
+					class="px-3 py-1.5 rounded-lg text-xs font-black cursor-pointer transition-colors flex items-center gap-1.5 {mainTab === 'console'
 						? 'bg-background text-foreground shadow-xs'
 						: 'text-muted-foreground'}"
 				>
-					📞 {isBn ? 'লাইভ কনসোল' : 'Live Console'}
+					<Phone class="w-3.5 h-3.5" />
+					{isBn ? 'লাইভ কনসোল' : 'Live Console'}
 				</button>
 				<button
 					type="button"
@@ -404,8 +406,9 @@
 							<div class="min-w-0">
 								<div class="flex items-center gap-1.5 flex-wrap">
 									<span class="font-mono text-xs font-black text-slate-900 dark:text-white">#{al.order_number}</span>
-									<Badge class="bg-orange-500/15 text-orange-700 dark:text-orange-300 border-0 text-[10px] font-bold">
-										⏱ {al.wait_minutes}m
+									<Badge class="bg-orange-500/15 text-orange-700 dark:text-orange-300 border-0 text-[10px] font-bold inline-flex items-center gap-1">
+										<Clock class="w-3 h-3" />
+										{al.wait_minutes}m
 									</Badge>
 									<span class="text-[10px] font-bold uppercase text-rose-600">
 										{al.alert_kind === 'store_unaccepted'
@@ -417,8 +420,12 @@
 												: 'No Rider Yet'}
 									</span>
 								</div>
-								<p class="text-xs font-semibold text-slate-700 dark:text-slate-300 truncate mt-0.5">
-									🏪 {al.merchant_name} · 👤 {al.customer_name} · {formatPrice(Math.round(al.total_amount / 100))}
+								<p class="text-xs font-semibold text-slate-700 dark:text-slate-300 truncate mt-0.5 flex items-center gap-1.5 flex-wrap">
+									<span class="inline-flex items-center gap-1"><Store class="w-3.5 h-3.5 text-slate-500 shrink-0" /> {al.merchant_name}</span>
+									<span>·</span>
+									<span class="inline-flex items-center gap-1"><User class="w-3.5 h-3.5 text-slate-500 shrink-0" /> {al.customer_name}</span>
+									<span>·</span>
+									<span>{formatPrice(Math.round(al.total_amount / 100))}</span>
 								</p>
 							</div>
 							<div class="flex items-center gap-1.5 shrink-0">
@@ -515,8 +522,8 @@
 								</div>
 								{#if oc}
 									<div class="text-[11px] text-slate-300 space-y-0.5">
-										{#if oc.merchant_name}<p>🏪 {oc.merchant_name}</p>{/if}
-										{#if oc.driver_name}<p>🛵 {oc.driver_name}</p>{/if}
+										{#if oc.merchant_name}<p class="flex items-center gap-1.5"><Store class="w-3.5 h-3.5 text-emerald-400 shrink-0" /> <span>{oc.merchant_name}</span></p>{/if}
+										{#if oc.driver_name}<p class="flex items-center gap-1.5"><Bike class="w-3.5 h-3.5 text-emerald-400 shrink-0" /> <span>{oc.driver_name}</span></p>{/if}
 										{#if oc.total_amount}
 											<p class="font-mono text-emerald-200">
 												Total: {formatPrice(Math.round(oc.total_amount / 100))}

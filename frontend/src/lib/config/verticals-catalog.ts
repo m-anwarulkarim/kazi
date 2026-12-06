@@ -52,7 +52,7 @@ export interface VerticalConfig {
 export const VERTICALS_CATALOG: Record<string, VerticalConfig> = {
 	home: {
 		slug: 'home',
-		emoji: '🔧',
+		emoji: '',
 		title: 'Home Services & Repair',
 		titleBn: 'হোম সার্ভিস ও রিপেয়ার',
 		subtitle: 'AC servicing, electrician, plumber & home deep cleaning — verified technicians with warranty',
@@ -71,7 +71,7 @@ export const VERTICALS_CATALOG: Record<string, VerticalConfig> = {
 	},
 	beauty: {
 		slug: 'beauty',
-		emoji: '💅',
+		emoji: '',
 		title: 'Beauty & Wellness at Home',
 		titleBn: 'বিউটি ও ওয়েলনেস অ্যাট হোম',
 		subtitle: "Experienced beauticians, spa therapists, and men's grooming experts right at your doorstep",
@@ -90,7 +90,7 @@ export const VERTICALS_CATALOG: Record<string, VerticalConfig> = {
 	},
 	laundry: {
 		slug: 'laundry',
-		emoji: '👔',
+		emoji: '',
 		title: 'Laundry & Dry Cleaning Express',
 		titleBn: 'লন্ড্রি ও ড্রাই ক্লিনিং এক্সপ্রেস',
 		subtitle: 'Doorstep pickup and fast delivery with hygienic fabric care & steam ironing',
@@ -109,7 +109,7 @@ export const VERTICALS_CATALOG: Record<string, VerticalConfig> = {
 	},
 	telehealth: {
 		slug: 'telehealth',
-		emoji: '🩺',
+		emoji: '',
 		title: 'Telehealth Doctors & Home Lab Tests',
 		titleBn: 'টেলিহেলথ ডাক্তার ও হোম ল্যাব টেস্ট',
 		subtitle: 'Live video consultations with verified doctors, digital e-prescriptions & doorstep diagnostics',
@@ -128,7 +128,7 @@ export const VERTICALS_CATALOG: Record<string, VerticalConfig> = {
 	},
 	travel: {
 		slug: 'travel',
-		emoji: '✈️',
+		emoji: '',
 		title: 'Travel, Hotels & Flight Booking',
 		titleBn: 'ট্রাভেল, হোটেল ও ফ্লাইট বুকিং',
 		subtitle: 'Transparent bookings for resorts, boutique hotels, domestic flights & curated tour packages',
@@ -146,7 +146,7 @@ export const VERTICALS_CATALOG: Record<string, VerticalConfig> = {
 	},
 	transport: {
 		slug: 'transport',
-		emoji: '🚌',
+		emoji: '',
 		title: 'Public Transport & Intercity Tickets',
 		titleBn: 'পাবলিক ট্রান্সপোর্ট ও ইন্টারসিটি টিকিট',
 		subtitle: 'Choose your exact seat on intercity buses, rail, metro passes & eco-mobility',
@@ -166,7 +166,7 @@ export const VERTICALS_CATALOG: Record<string, VerticalConfig> = {
 	},
 	events: {
 		slug: 'events',
-		emoji: '🎬',
+		emoji: '',
 		title: 'Movies, Concerts & Event Tickets',
 		titleBn: 'মুভি, কনসার্ট ও ইভেন্ট টিকেটিং',
 		subtitle: 'Interactive seat picker & instant encrypted QR passes for cinema, concerts & live shows',
@@ -186,7 +186,7 @@ export const VERTICALS_CATALOG: Record<string, VerticalConfig> = {
 	},
 	charity: {
 		slug: 'charity',
-		emoji: '💚',
+		emoji: '',
 		title: 'KAZI Charity & Food Bank',
 		titleBn: 'কাজী চ্যারিটি ও ফুড ব্যাংক',
 		subtitle: '100% transparent Zakat, Sadaqah, food bank meals & disaster relief with instant receipts',

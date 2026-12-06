@@ -54,6 +54,7 @@
   import NotificationBell from "$lib/components/shared/notification-bell.svelte";
   import MerchantNavbarCallBar from "$lib/components/merchant/MerchantNavbarCallBar.svelte";
   import RoleSwitcher from "$lib/components/auth/RoleSwitcher.svelte";
+  import PortalBackButton from "$lib/components/shared/portal-back-button.svelte";
   import AccountSwitcher from "$lib/components/auth/AccountSwitcher.svelte";
   import { t, i18n } from "$lib/i18n/index.svelte.js";
   import type { LayoutProps } from "./$types";
@@ -677,6 +678,7 @@
           >
             <MenuIcon class="w-4 h-4" />
           </button>
+          <PortalBackButton home="/merchant" compact />
           <a href="/merchant" class="flex items-center gap-1.5 shrink-0 group">
             <div
               class="w-8 h-8 rounded-xl bg-gradient-to-br from-[#5B4DFF] to-indigo-600 flex items-center justify-center text-white shadow-sm shadow-[#5B4DFF]/25 shrink-0"
@@ -781,6 +783,7 @@
               <PanelLeftOpen class="w-4 h-4 text-[#5B4DFF]" />
             {/if}
           </button>
+          <PortalBackButton home="/merchant" />
           <div>
             <div class="flex items-center gap-2">
               <h1

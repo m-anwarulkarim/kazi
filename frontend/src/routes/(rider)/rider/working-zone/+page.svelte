@@ -223,7 +223,7 @@ function formatDate(iso?: string): string {
 				is_pharmacy_24_7: isPharmacy247
 			});
 			if (res.success) {
-				toast.success('Working Zone saved ✓');
+				toast.success('Working Zone saved');
 				await loadZone();
 				pickMode = false;
 			} else {
@@ -292,8 +292,8 @@ function formatDate(iso?: string): string {
 				toast.success(
 					customSuccessMsg ||
 						(mode === 'working_zone'
-							? ('Orders will now match your saved location ✓')
-							: ('Live GPS enabled ✓'))
+							? ('Orders will now match your saved location')
+							: ('Live GPS enabled'))
 				);
 			} else {
 				toast.error(res.error || res.message || ('Failed to switch mode'));
@@ -321,7 +321,7 @@ function formatDate(iso?: string): string {
 				}
 				toast.success(
 					isPharmacy247
-						? '24/7 Pharmacy Delivery Zone enabled ✓'
+						? '24/7 Pharmacy Delivery Zone enabled'
 						: '24/7 Pharmacy Delivery Zone disabled'
 				);
 			} else {
@@ -560,15 +560,15 @@ function formatDate(iso?: string): string {
 				<MapPin class="w-4 h-4 text-[#5B4DFF] shrink-0 mt-0.5" />
 				<p class="text-[#4a3ee8] text-xs font-semibold leading-relaxed">
 					{bn
-						? `📍 আপনি এখন সেভ করা '${activeZoneName}' থেকে অর্ডার পাচ্ছেন — আপনার লাইভ অবস্থান উপেক্ষা করা হচ্ছে।`
-						: `📍 You're currently matched by your saved '${activeZoneName}' — your live location is being ignored.`}
+						? `আপনি এখন সেভ করা '${activeZoneName}' থেকে অর্ডার পাচ্ছেন — আপনার লাইভ অবস্থান উপেক্ষা করা হচ্ছে।`
+						: `You're currently matched by your saved '${activeZoneName}' — your live location is being ignored.`}
 				</p>
 			</div>
 		{:else}
 			<div class="bg-blue-50 border border-blue-200/80 rounded-2xl p-3.5 flex items-start gap-2.5">
 				<CheckCircle2 class="w-4 h-4 text-blue-500 shrink-0 mt-0.5" />
 				<p class="text-blue-800 text-xs font-semibold leading-relaxed">
-					{"✅ You're currently matched by Live GPS — based on your phone's current location."}
+					{"You're currently matched by Live GPS — based on your phone's current location."}
 				</p>
 			</div>
 		{/if}

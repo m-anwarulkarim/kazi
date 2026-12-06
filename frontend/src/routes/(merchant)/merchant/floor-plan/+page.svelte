@@ -1015,10 +1015,13 @@
 
 				{#if drawTool === 'wall'}
 					<div class="rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/60 px-3 py-2 text-xs text-emerald-800 dark:text-emerald-200 flex items-center justify-between gap-2">
-						<span>
-							{isBn
-								? '✏️ দেয়াল আঁকার মোড চালু আছে: গ্রিডের এক প্রান্ত থেকে অন্য প্রান্তে ক্লিক করে ড্র্যাগ করুন (সোজা বা গোল দেয়াল তৈরি হবে)। শেষ হলে "বাছাই ও সরান" এ ক্লিক করুন।'
-								: '✏️ Wall Draw Mode active: click and drag on the grid to draw straight or round walls. Switch back to "Select & Move" when done.'}
+						<span class="inline-flex items-center gap-2">
+							<Pencil class="w-3.5 h-3.5 shrink-0" />
+							<span>
+								{isBn
+									? 'দেয়াল আঁকার মোড চালু আছে: গ্রিডের এক প্রান্ত থেকে অন্য প্রান্তে ক্লিক করে ড্র্যাগ করুন (সোজা বা গোল দেয়াল তৈরি হবে)। শেষ হলে "বাছাই ও সরান" এ ক্লিক করুন।'
+									: 'Wall Draw Mode active: click and drag on the grid to draw straight or round walls. Switch back to "Select & Move" when done.'}
+							</span>
 						</span>
 						<button type="button" onclick={() => (drawTool = 'select')} class="shrink-0 rounded-lg bg-[#04110D] text-white dark:bg-[#00EB79] dark:text-[#04110D] px-2.5 py-1 text-[11px] font-bold cursor-pointer">
 							{isBn ? 'সম্পন্ন' : 'Done'}

@@ -590,13 +590,29 @@ func (s *adminService) GetCategoryByID(ctx context.Context, id uuid.UUID) (*mode
 
 func (s *adminService) CreateCategory(ctx context.Context, req *CategoryFormInput) (*models.ProductCategory, error) {
 	cat := &models.ProductCategory{
-		MerchantID: req.MerchantID,
-		Name:       req.Name,
-		SortOrder:  req.SortOrder,
-		IsActive:   req.IsActive,
+		MerchantID:    req.MerchantID,
+		Name:          strings.TrimSpace(req.Name),
+		SortOrder:     req.SortOrder,
+		IsActive:      req.IsActive,
+		CreatedByRole: "admin",
 	}
-	if req.NameBn != "" {
-		cat.NameBn = &req.NameBn
+	if req.ParentID != nil && *req.ParentID != uuid.Nil {
+		cat.ParentID = req.ParentID
+	}
+	if strings.TrimSpace(req.NameBn) != "" {
+		nb := strings.TrimSpace(req.NameBn)
+		cat.NameBn = &nb
+	}
+	if strings.TrimSpace(req.Slug) != "" {
+		sl := strings.TrimSpace(req.Slug)
+		cat.Slug = &sl
+	}
+	if strings.TrimSpace(req.IconURL) != "" {
+		ic := strings.TrimSpace(req.IconURL)
+		cat.IconURL = &ic
+	}
+	if req.IsLockedByAdmin != nil {
+		cat.IsLockedByAdmin = *req.IsLockedByAdmin
 	}
 	if err := s.repo.CreateCategory(ctx, cat); err != nil {
 		return nil, err
@@ -621,11 +637,36 @@ func (s *adminService) UpdateCategory(ctx context.Context, id uuid.UUID, req *Ca
 	}
 	oldMerchantID := cat.MerchantID
 
-	cat.Name = req.Name
-	if req.NameBn != "" {
-		cat.NameBn = &req.NameBn
+	cat.Name = strings.TrimSpace(req.Name)
+	if strings.TrimSpace(req.NameBn) != "" {
+		nb := strings.TrimSpace(req.NameBn)
+		cat.NameBn = &nb
 	} else {
 		cat.NameBn = nil
+	}
+	if strings.TrimSpace(req.Slug) != "" {
+		sl := strings.TrimSpace(req.Slug)
+		cat.Slug = &sl
+	}
+	if strings.TrimSpace(req.IconURL) != "" {
+		ic := strings.TrimSpace(req.IconURL)
+		cat.IconURL = &ic
+	} else {
+		cat.IconURL = nil
+	}
+	if req.ParentID != nil && *req.ParentID != uuid.Nil {
+		cat.ParentID = req.ParentID
+	} else {
+		cat.ParentID = nil
+	}
+	if oldMerchantID != req.MerchantID && cat.ParentID != nil {
+		// Moving to another store: detach old-store parent if needed
+		if p, pErr := s.repo.GetCategoryByID(ctx, *cat.ParentID); pErr != nil || p.MerchantID != req.MerchantID {
+			cat.ParentID = nil
+		}
+	}
+	if req.IsLockedByAdmin != nil {
+		cat.IsLockedByAdmin = *req.IsLockedByAdmin
 	}
 	cat.SortOrder = req.SortOrder
 	cat.IsActive = req.IsActive

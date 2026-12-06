@@ -98,17 +98,17 @@ const aiSupport: Partial<Record<AiSupportKeys, string>> = {
 	explore: "استكشف ←",
 	failed_to_send_test_push: "تعذر إرسال الإشعار التجريبي",
 	get_instant_realtime_alerts_for_orders_and_exclusi: "احصل على تنبيهات فورية ومباشرة للطلبات والعروض الحصرية",
-	notifications_are_blocked_in_browser_click_the_loc: "⚠️ الإشعارات محظورة في المتصفح! انقر على أيقونة القفل/الإعدادات بجانب شريط العناوين واختر السماح بالإشعارات.",
-	notifications_blocked_click_the_locksettings_icon: "⚠️ الإشعارات محظورة! انقر على أيقونة القفل/الإعدادات في شريط العناوين للسماح بها.",
+	notifications_are_blocked_in_browser_click_the_loc: "الإشعارات محظورة في المتصفح! انقر على أيقونة القفل/الإعدادات بجانب شريط العناوين واختر السماح بالإشعارات.",
+	notifications_blocked_click_the_locksettings_icon: "الإشعارات محظورة! انقر على أيقونة القفل/الإعدادات في شريط العناوين للسماح بها.",
 	notifications_blocked_in_browser: "الإشعارات محظورة في المتصفح",
 	notifications_kazi_superapp: "الإشعارات | KAZI SuperApp",
 	order_updates_exclusive_offers_and_alerts_will_app: "ستظهر هنا تحديثات الطلبات والعروض الحصرية والتنبيهات",
-	please_click_allow_on_the_browser_notification_pro: "⚠️ يرجى النقر على \"سماح\" في نافذة إشعارات المتصفح.",
-	push_notifications_enabled: "🎉 تم تفعيل الإشعارات الفورية!",
+	please_click_allow_on_the_browser_notification_pro: "يرجى النقر على \"سماح\" في نافذة إشعارات المتصفح.",
+	push_notifications_enabled: "تم تفعيل الإشعارات الفورية!",
 	recheck: "إعادة التحقق",
 	sign_in_to_view_notifications: "سجّل الدخول لعرض الإشعارات",
 	test_push: "إشعار تجريبي",
-	test_push_sent_check_your_device_notification: "🎉 تم إرسال الإشعار التجريبي (تحقق من إشعارات جهازك)!",
+	test_push_sent_check_your_device_notification: "تم إرسال الإشعار التجريبي (تحقق من إشعارات جهازك)!",
 
 	// ---------------------------------------------------------------------------
 	// Reviews & Ratings

@@ -276,7 +276,7 @@
 					id: `ex-${rule.id}`,
 					lat: rule.lat,
 					lng: rule.lng,
-					label: `✕ ${rule.postcode}`,
+					label: `Excluded: ${rule.postcode}`,
 					popup: `<strong>Excluded: ${rule.postcode}</strong><br/>${rule.reason || ''}`,
 					kind: 'hot',
 					color: '#EF4444'
@@ -837,6 +837,9 @@
 								<div class="rounded-xl border border-border bg-card px-3 py-2 flex items-center justify-between gap-2">
 									<div class="min-w-0">
 										<div class="flex items-center gap-1.5">
+											{#if rule.rule_type === 'exclude'}
+												<X class="w-3 h-3 text-rose-500 shrink-0" />
+											{/if}
 											<span class="text-xs font-bold text-foreground">{rule.postcode}</span>
 											<span
 												class="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase {rule.rule_type === 'exclude'

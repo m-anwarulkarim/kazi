@@ -15,7 +15,7 @@
 	import {
 		Star, UtensilsCrossed, Users, Sparkles, ArrowLeft,
 		Loader2, CheckCircle2, ChefHat, Heart, Sofa,
-		MessageSquare, Send
+		MessageSquare, Send, Frown, Meh, Smile, Laugh, Award
 	} from 'lucide-svelte';
 
 	let isBn = $derived(i18n.isBangla);
@@ -49,8 +49,8 @@
 		5: { en: 'Excellent', bn: 'চমৎকার' }
 	};
 
-	const ratingEmojis: Record<number, string> = {
-		1: '😞', 2: '😕', 3: '🙂', 4: '😊', 5: '🤩'
+	const ratingIcons: Record<number, any> = {
+		1: Frown, 2: Meh, 3: Smile, 4: Laugh, 5: Award
 	};
 
 	async function loadReservation() {
@@ -217,8 +217,9 @@
 
 					<!-- Rating label -->
 					{#if overallRating > 0}
+						{@const RatingIcon = ratingIcons[overallRating] || Smile}
 						<div class="flex items-center justify-center gap-2">
-							<span class="text-2xl">{ratingEmojis[overallRating]}</span>
+							<RatingIcon class="w-6 h-6 text-amber-500" />
 							<span class="text-sm font-bold text-slate-600 dark:text-slate-300">
 								{isBn ? ratingLabels[overallRating].bn : ratingLabels[overallRating].en}
 							</span>

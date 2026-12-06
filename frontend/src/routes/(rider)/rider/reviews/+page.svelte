@@ -48,10 +48,13 @@
 	<div class="flex items-center justify-between flex-wrap gap-3">
 		<div>
 			<h1 class="text-lg font-black text-slate-900">{isBn ? 'কাস্টমার রিভিউ' : 'Customer Reviews'}</h1>
-			<p class="text-xs text-slate-500 mt-0.5">
-				{isBn ? `মোট ${total}টি রিভিউ` : `${total} total reviews`}
+			<p class="text-xs text-slate-500 mt-0.5 inline-flex items-center gap-1 flex-wrap">
+				<span>{isBn ? `মোট ${total}টি রিভিউ` : `${total} total reviews`}</span>
 				{#if reviews.length > 0}
-					• {isBn ? 'গড়' : 'avg'} {avg.toFixed(1)}★
+					<span class="inline-flex items-center gap-0.5">
+						<span>• {isBn ? 'গড়' : 'avg'} {avg.toFixed(1)}</span>
+						<Star class="w-3 h-3 fill-amber-400 text-amber-500 shrink-0" />
+					</span>
 				{/if}
 			</p>
 		</div>

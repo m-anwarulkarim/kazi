@@ -90,7 +90,7 @@ export function driverOptionLabel(d: DispatchDriver): string {
 			: (t('offline_43'));
 	const plate = d.vehicle_number ? ' · ' + d.vehicle_number : '';
 	const capStr = ' [' + (t('cap_44')) + driverCapacityLabel(d) + ']';
-	return statusBadge + ' | ' + d.full_name + ' (' + d.vehicle_type + plate + ')' + capStr + ' · ★' + Number(d.rating_avg || 5).toFixed(1);
+	return statusBadge + ' | ' + d.full_name + ' (' + d.vehicle_type + plate + ')' + capStr + ' · ' + Number(d.rating_avg || 5).toFixed(1) + '/5';
 }
 
 export function timeAgo(iso?: string, referenceMs = clock.now): string {

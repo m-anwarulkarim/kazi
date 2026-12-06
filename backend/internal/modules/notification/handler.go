@@ -201,7 +201,7 @@ func (h *NotificationHandler) SendTestNotification(w http.ResponseWriter, r *htt
 	notif, err := h.service.SendNotification(r.Context(), &CreateNotificationRequest{
 		UserID: userID,
 		Type:   "test",
-		Title:  "🎉 KAZI Test Push Notification",
+		Title:  "KAZI Test Push Notification",
 		Body:   "Firebase Cloud Messaging (FCM v1) is working perfectly!",
 	})
 	if err != nil {

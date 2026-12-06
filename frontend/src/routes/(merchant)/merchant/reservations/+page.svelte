@@ -13,7 +13,7 @@
 		Users, Clock, ChefHat, Star, Shield, Eye, Check, X, Bell,
 		ArrowUpRight, Utensils, CalendarDays, TrendingUp, UserCheck,
 		Package, MessageSquare, Hash, Timer, CircleDot, ChevronRight,
-		Phone, MapPin, AlertCircle, Sparkles
+		Phone, MapPin, AlertCircle, Sparkles, FileText, Handshake, Lock
 	} from 'lucide-svelte';
 
 	let isBn = $derived(i18n.isBangla);
@@ -261,8 +261,8 @@
 		return `৳${(taka ?? 0).toFixed(0)}`;
 	}
 
-	function renderStars(rating: number) {
-		return '★'.repeat(Math.round(rating)) + '☆'.repeat(5 - Math.round(rating));
+	function starCount(rating: number) {
+		return Math.min(5, Math.max(0, Math.round(Number(rating) || 0)));
 	}
 
 	$effect(() => {
@@ -303,7 +303,7 @@
 			seenPendingIds = new Set(freshIds);
 			if (hasNew) {
 				ringBell();
-				toast.info(isBn ? '🔔 নতুন রিজার্ভেশন এসেছে!' : '🔔 New reservation request!');
+				toast.info(isBn ? 'নতুন রিজার্ভেশন এসেছে!' : 'New reservation request!');
 				await loadAll();
 			}
 		} catch {}
@@ -519,7 +519,10 @@
 														</span>
 													{/if}
 													{#if r.notes}
-														<span class="text-[10px] text-slate-400 italic truncate max-w-48">📝 {r.notes}</span>
+														<span class="inline-flex items-center gap-1 text-[10px] text-slate-400 italic max-w-48">
+															<FileText class="w-3 h-3 shrink-0" />
+															<span class="truncate">{r.notes}</span>
+														</span>
 													{/if}
 												</div>
 											{/if}
@@ -766,14 +769,18 @@
 								<div class="flex-1 min-w-0">
 									<div class="flex items-center gap-2 mb-1">
 										<span class="font-bold text-sm text-slate-900 dark:text-white">{rv.guest_name}</span>
-										<span class="text-yellow-500 text-sm tracking-tight">{renderStars(rv.overall_rating)}</span>
+										<span class="inline-flex items-center gap-0.5">
+											{#each [1, 2, 3, 4, 5] as star}
+												<Star class="w-3.5 h-3.5 {star <= starCount(rv.overall_rating) ? 'fill-amber-400 text-amber-400' : 'text-slate-300 dark:text-slate-600'}" />
+											{/each}
+										</span>
 										<span class="text-xs font-bold text-slate-500">{rv.overall_rating.toFixed(1)}</span>
 									</div>
 									<div class="flex flex-wrap gap-3 text-[11px] text-slate-500 mb-2">
-										<span>🍽️ Food {rv.food_rating.toFixed(1)}</span>
-										<span>🤝 Service {rv.service_rating.toFixed(1)}</span>
-										<span>✨ Ambience {rv.ambience_rating.toFixed(1)}</span>
-										<span><Clock class="w-3 h-3 inline" /> {fmtTime(rv.created_at)}</span>
+										<span class="inline-flex items-center gap-1"><UtensilsCrossed class="w-3 h-3" /> Food {rv.food_rating.toFixed(1)}</span>
+										<span class="inline-flex items-center gap-1"><Handshake class="w-3 h-3" /> Service {rv.service_rating.toFixed(1)}</span>
+										<span class="inline-flex items-center gap-1"><Sparkles class="w-3 h-3" /> Ambience {rv.ambience_rating.toFixed(1)}</span>
+										<span class="inline-flex items-center gap-1"><Clock class="w-3 h-3" /> {fmtTime(rv.created_at)}</span>
 									</div>
 									{#if rv.comment}
 										<p class="text-xs text-slate-700 dark:text-slate-300 leading-relaxed">{rv.comment}</p>
@@ -922,7 +929,7 @@
 											{:else if round.status === 'preparing'}
 												<button onclick={() => advanceRound(round.id, 'served')} class="text-[10px] font-bold text-emerald-600 cursor-pointer">{isBn ? 'সার্ভ হয়েছে' : 'Served'}</button>
 											{:else if round.status === 'served'}
-												<button onclick={() => advanceRound(round.id, 'locked')} class="text-[10px] font-bold text-slate-500 cursor-pointer">🔒 {isBn ? 'লক করুন' : 'Lock'}</button>
+												<button onclick={() => advanceRound(round.id, 'locked')} class="inline-flex items-center gap-1 text-[10px] font-bold text-slate-500 cursor-pointer"><Lock class="w-3 h-3 shrink-0" /> {isBn ? 'লক করুন' : 'Lock'}</button>
 											{:else if round.status === 'locked'}
 												<button onclick={() => unlockRound(round.id)} class="text-[10px] font-bold text-amber-600 cursor-pointer">{isBn ? 'PIN দিয়ে খুলুন' : 'Unlock (PIN)'}</button>
 											{/if}
@@ -941,14 +948,19 @@
 						<div class="flex items-center gap-2 mb-2">
 							<Star class="w-4 h-4 text-yellow-500" />
 							<span class="text-xs font-bold text-yellow-700 dark:text-yellow-400">{isBn ? 'রিভিউ' : 'Review'}</span>
-							<span class="text-yellow-500 text-sm">{renderStars(rv.overall_rating)}</span>
+							<span class="inline-flex items-center gap-0.5">
+								{#each [1, 2, 3, 4, 5] as star}
+									<Star class="w-3.5 h-3.5 {star <= starCount(rv.overall_rating) ? 'fill-amber-400 text-amber-400' : 'text-slate-300 dark:text-slate-600'}" />
+								{/each}
+							</span>
 						</div>
 						{#if rv.comment}
 							<p class="text-xs text-slate-700 dark:text-slate-300">{rv.comment}</p>
 						{/if}
 						{#if rv.merchant_reply}
-							<div class="mt-2 p-2 rounded-lg bg-emerald-50 dark:bg-emerald-900/20 text-[11px] text-emerald-700 dark:text-emerald-300">
-								💬 {rv.merchant_reply}
+							<div class="mt-2 p-2 rounded-lg bg-emerald-50 dark:bg-emerald-900/20 text-[11px] text-emerald-700 dark:text-emerald-300 flex items-start gap-1.5">
+								<MessageSquare class="w-3.5 h-3.5 shrink-0 mt-0.5" />
+								<span>{rv.merchant_reply}</span>
 							</div>
 						{/if}
 					</div>

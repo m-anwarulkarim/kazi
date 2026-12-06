@@ -223,7 +223,7 @@ func (s *logisticsService) TriggerArrivalAlert(ctx context.Context, orderID, dri
 
 	// Customer Notification
 	if s.notifSvc != nil {
-		title := "রাইডার প্রায় পৌঁছে গেছেন! 🛵"
+		title := "রাইডার প্রায় পৌঁছে গেছেন!"
 		body := fmt.Sprintf("রাইডার আপনার ঠিকানার কাছাকাছি আছেন (প্রায় %d মিনিটের মধ্যে উপস্থিত হবেন)। অনুগ্রহ করে প্রস্তুত থাকুন!", mins)
 		notifData := fmt.Sprintf(`{"order_id":"%s","minutes":%d}`, ord.ID.String(), mins)
 		_, _ = s.notifSvc.SendNotification(ctx, &notification.CreateNotificationRequest{
@@ -541,7 +541,7 @@ func (s *logisticsService) checkAndSendArrivalAlertByProximity(ctx context.Conte
 
 		// Send In-App & Device Notification
 		if s.notifSvc != nil {
-			title := "রাইডার খুব কাছাকাছি চলে এসেছেন! 🛵"
+			title := "রাইডার খুব কাছাকাছি চলে এসেছেন!"
 			body := fmt.Sprintf("রাইডার আপনার ঠিকানার কাছাকাছি আছেন (প্রায় %d মিনিটের মধ্যে পৌঁছাবেন)। অনুগ্রহ করে প্রস্তুত থাকুন!", etaMinutes)
 			notifData := fmt.Sprintf(`{"order_id":"%s","minutes":%d}`, ol.ID.String(), etaMinutes)
 			_, _ = s.notifSvc.SendNotification(ctx, &notification.CreateNotificationRequest{

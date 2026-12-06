@@ -17,6 +17,14 @@ func EnsureCategoryTreeSchema(db *gorm.DB) {
 	stmts := []string{
 		`ALTER TABLE merchant_categories ADD COLUMN IF NOT EXISTS vertical VARCHAR(30) NOT NULL DEFAULT 'food'`,
 		`CREATE INDEX IF NOT EXISTS idx_mc_vertical_parent ON merchant_categories (vertical, parent_id, sort_order)`,
+		`ALTER TABLE product_categories ADD COLUMN IF NOT EXISTS created_by_role VARCHAR(20) NOT NULL DEFAULT 'merchant'`,
+		`ALTER TABLE product_categories ADD COLUMN IF NOT EXISTS is_locked_by_admin BOOLEAN NOT NULL DEFAULT false`,
+		`CREATE TABLE IF NOT EXISTS merchant_category_policies (
+			merchant_id UUID PRIMARY KEY REFERENCES merchants(id) ON DELETE CASCADE,
+			mode VARCHAR(30) NOT NULL DEFAULT 'inherit',
+			note TEXT,
+			updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+		)`,
 	}
 	for _, s := range stmts {
 		_ = db.Exec(s).Error

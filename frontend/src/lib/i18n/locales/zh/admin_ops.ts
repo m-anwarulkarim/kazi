@@ -799,7 +799,7 @@ const adminOps: Partial<Record<AdminOpsKeys, string>> = {
 	bonus_amount_bdt: "奖励金额 (BDT)",
 	bonus_amount_must_be_0: "奖励金额必须大于 0",
 	challenge_name: "挑战名称",
-	claimed: "已领取 ✓",
+	claimed: "已领取",
 	click_the_new_incentive_button_above_to_launch_you: "点击上方的“+ 新建激励”按钮，发起您的首个配送挑战活动。",
 	create_first_incentive: "创建首个激励",
 	create_incentive: "创建激励",
@@ -982,7 +982,7 @@ const adminOps: Partial<Record<AdminOpsKeys, string>> = {
 	this_rider_has_been_approved_and_is_active_in_the: "该骑手已获批准，现已在车队中处于活跃状态。",
 	vehicle_city: "车辆与城市",
 	verify_kyc_documents_driving_licenses_vehicle_info: "核验 KYC 身份文件、驾驶证与车辆信息，并激活新骑手账号。",
-	warning_application_not_yet_reviewed: "⚠️ 警告：该申请尚未审核",
+	warning_application_not_yet_reviewed: "警告：该申请尚未审核",
 	when_new_riders_apply_they_will_appear_here: "新骑手提交入驻申请后将显示在这里。",
 
 	// ---------------------------------------------------------------------------
@@ -1049,7 +1049,7 @@ const adminOps: Partial<Record<AdminOpsKeys, string>> = {
 	outdated: " · 已过时",
 	outdated_location: "位置已过时",
 	realtime_rider_locations_and_delivery_fleet_monito: "骑手实时定位与配送车队监控 (PostGIS + Leaflet)",
-	release_52: "⚡ 释放空闲",
+	release_52: "释放空闲",
 	release_rider_set_online: "释放骑手并设为在线",
 	set_offline: "设为离线",
 	set_online: "设为在线",

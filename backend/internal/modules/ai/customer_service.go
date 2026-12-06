@@ -689,9 +689,9 @@ func (s *AIService) handleProfileIntent(ctx context.Context, userID uuid.UUID, l
 		}
 	}
 
-	reply := fmt.Sprintf("your profile:\n\n👤 name: %s\n📧 ইমেইল: %s\n🌐 ভাষা: %s\n\nকী পরিবর্তন করতে চান বলুন — যেমন: \"name চেঞ্জ করো\" or \"ইমেইল update করো\"।", fullName, emailDisplay, locale)
+	reply := fmt.Sprintf("your profile:\n\n• name: %s\n• ইমেইল: %s\n• ভাষা: %s\n\nকী পরিবর্তন করতে চান বলুন — যেমন: \"name চেঞ্জ করো\" or \"ইমেইল update করো\"।", fullName, emailDisplay, locale)
 	if lang == "en" {
-		reply = fmt.Sprintf("Your profile:\n\n👤 Name: %s\n📧 Email: %s\n🌐 Language: %s\n\nTell me what to change — e.g. \"Change name\" or \"Update email\".", fullName, emailDisplay, locale)
+		reply = fmt.Sprintf("Your profile:\n\n• Name: %s\n• Email: %s\n• Language: %s\n\nTell me what to change — e.g. \"Change name\" or \"Update email\".", fullName, emailDisplay, locale)
 	}
 	return intentResult{intent: "profile", reply: reply}
 }

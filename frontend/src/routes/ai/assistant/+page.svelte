@@ -4,7 +4,7 @@
 	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
-	import { Sparkles, Send, Bot, User, Loader2, UtensilsCrossed } from 'lucide-svelte';
+	import { Sparkles, Send, Bot, User, Loader2, UtensilsCrossed, Camera, Package } from 'lucide-svelte';
 	import CartPreview from './_components/CartPreview.svelte';
 	import OrderConfirm from './_components/OrderConfirm.svelte';
 	import RestaurantCard from './_components/RestaurantCard.svelte';
@@ -192,10 +192,12 @@
 		</div>
 		<div class="flex items-center gap-2 flex-wrap">
 			<a href="/ai/photo-order" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-[#00EB79] text-xs font-bold border border-emerald-200 dark:border-emerald-800">
-				<span>📷 {i18n.isBangla ? 'ছবি দিয়ে অর্ডার' : 'Photo-to-Order'}</span>
+				<Camera class="w-3.5 h-3.5" />
+				<span>{i18n.isBangla ? 'ছবি দিয়ে অর্ডার' : 'Photo-to-Order'}</span>
 			</a>
 			<a href="/subscriptions" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 text-xs font-bold border border-amber-200 dark:border-amber-800">
-				<span>📦 {i18n.isBangla ? 'সাবস্ক্রিপশন বক্স' : 'Boxes'}</span>
+				<Package class="w-3.5 h-3.5" />
+				<span>{i18n.isBangla ? 'সাবস্ক্রিপশন বক্স' : 'Boxes'}</span>
 			</a>
 			<a href="/ai/meal-planner" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-violet-50 dark:bg-violet-950/40 text-[#00EB79] text-xs font-bold border border-violet-200 dark:border-violet-800 hover:bg-violet-100 dark:hover:bg-violet-900/40">
 				<UtensilsCrossed class="w-3.5 h-3.5" />

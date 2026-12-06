@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { t } from '$lib/i18n/index.svelte.js';
+	import { Check, Circle } from 'lucide-svelte';
 	import type { ChecklistItem, Mode } from '../_lib/types';
 	import ModeBadge from './ModeBadge.svelte';
 
@@ -34,10 +35,11 @@
 	<div class="flex items-center gap-3">
 		<ul class="hidden md:flex items-center gap-2 text-[11px]">
 			{#each checklist as c (c.key)}
-				<li class="px-2 py-0.5 rounded-full border {c.ok
+				<li class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border {c.ok
 					? 'border-emerald-300 text-emerald-700 dark:text-emerald-300'
 					: 'border-slate-300 text-slate-500'}">
-					{c.ok ? '✓' : '○'} {t(`pm_check_${c.key}`)}
+					{#if c.ok}<Check class="w-3 h-3 shrink-0" />{:else}<Circle class="w-2.5 h-2.5 shrink-0" />{/if}
+					<span>{t(`pm_check_${c.key}`)}</span>
 				</li>
 			{/each}
 		</ul>

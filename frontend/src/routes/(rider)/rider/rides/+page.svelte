@@ -33,6 +33,7 @@
 		Banknote,
 		ShieldCheck,
 		ScanLine,
+		AlertTriangle,
 		X
 	} from 'lucide-svelte';
 
@@ -499,8 +500,8 @@
 					activeRide = null;
 					toast.success(
 						i18n.isBangla
-							? `🎉 ট্রিপ সম্পন্ন! ${formatBDT(completedToRate.total_fare)} আপনার আয়ে যুক্ত হয়েছে।`
-							: `🎉 Trip completed! ${formatBDT(completedToRate.total_fare)} added to your earnings.`
+							? `ট্রিপ সম্পন্ন! ${formatBDT(completedToRate.total_fare)} আপনার আয়ে যুক্ত হয়েছে।`
+							: `Trip completed! ${formatBDT(completedToRate.total_fare)} added to your earnings.`
 					);
 					await Promise.all([loadProfile(), loadRideData(true)]);
 				} else if (nextStatus === 'cancelled') {
@@ -1042,7 +1043,7 @@
 
 							{#if !isVehicleMatch(ride.vehicle_type, driverProfile?.vehicle_type)}
 								<div class="px-3 py-2 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 text-amber-800 dark:text-amber-300 text-[11px] font-medium flex items-center gap-1.5">
-									<span>⚠️</span>
+									<AlertTriangle class="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
 									<span>{i18n.isBangla ? `এই রাইডের জন্য ${vehicleLabel(ride.vehicle_type)} প্রয়োজন (আপনার নিবন্ধিত বাহন: ${vehicleLabel(driverProfile?.vehicle_type)})` : `Requires ${vehicleLabel(ride.vehicle_type)} (Your vehicle: ${vehicleLabel(driverProfile?.vehicle_type)})`}</span>
 								</div>
 								<Button

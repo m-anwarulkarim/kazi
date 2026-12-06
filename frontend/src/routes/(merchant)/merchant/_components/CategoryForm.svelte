@@ -1,16 +1,21 @@
 <script lang="ts">
-	import { t } from '$lib/i18n/index.svelte.js';
+	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import { untrack } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import { Button } from '$lib/components/ui/button/index.js';
-	import { ChevronRight } from 'lucide-svelte';
+	import { Switch } from '$lib/components/ui/switch/index.js';
+	import ImageUploadField from '$lib/components/admin/category-tree/image-upload-field.svelte';
+	import { descendantIds, pathLabels } from '$lib/utils/category-tree';
+	import { GitBranch, Layers, ShieldCheck, AlertTriangle, Save } from 'lucide-svelte';
 	import type { CategoryTreeItem } from '../_lib/menu';
 
-	interface CategoryFormState {
+	export interface CategoryFormState {
 		name: string;
 		name_bn: string;
 		sort_order: number | '';
 		parent_id: string;
+		icon_url?: string;
+		is_active?: boolean;
 	}
 
 	interface Props {
@@ -19,31 +24,77 @@
 		saving?: boolean;
 		parentOptions?: CategoryTreeItem[];
 		editingId?: string | null;
-		onsubmit: (payload: { name: string; name_bn: string; sort_order: number; parent_id?: string }) => void;
+		canCreateRoot?: boolean;
+		allowIconUpload?: boolean;
+		onsubmit: (payload: {
+			name: string;
+			name_bn: string;
+			sort_order: number;
+			parent_id?: string | null;
+			icon_url?: string;
+			is_active: boolean;
+		}) => void;
 		oncancel: () => void;
 	}
 
-	let { initial, submitLabel, saving = false, parentOptions = [], editingId = null, onsubmit, oncancel }: Props = $props();
+	let {
+		initial,
+		submitLabel,
+		saving = false,
+		parentOptions = [],
+		editingId = null,
+		canCreateRoot = true,
+		allowIconUpload = true,
+		onsubmit,
+		oncancel
+	}: Props = $props();
 
-	let form = $state<CategoryFormState>(untrack(() => ({ ...initial })));
+	let form = $state<Required<CategoryFormState>>(
+		untrack(() => ({
+			name: initial.name || '',
+			name_bn: initial.name_bn || '',
+			sort_order: initial.sort_order ?? 0,
+			parent_id: initial.parent_id || '',
+			icon_url: initial.icon_url || '',
+			is_active: initial.is_active ?? true
+		}))
+	);
 
-	const inputCls = 'w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-sm bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:border-[#5B4DFF] focus:outline-none';
-	const labelCls = 'text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1';
+	const inputCls =
+		'w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 text-sm bg-white dark:bg-slate-800/80 text-slate-900 dark:text-slate-100 focus:border-[#5B4DFF] focus:ring-2 focus:ring-[#5B4DFF]/20 focus:outline-none transition-all';
+	const labelCls = 'text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5';
 
-	function flattenForSelect(items: CategoryTreeItem[], depth = 0, excludeId?: string | null): Array<{ id: string; label: string }> {
-		const result: Array<{ id: string; label: string }> = [];
-		for (const item of items) {
-			if (excludeId && item.id === excludeId) continue;
-			const prefix = depth > 0 ? '  '.repeat(depth) + '└ ' : '';
-			result.push({ id: item.id, label: `${prefix}${item.name_bn || item.name}` });
-			if (item.children?.length) {
-				result.push(...flattenForSelect(item.children, depth + 1, excludeId));
-			}
+	function findNode(nodes: CategoryTreeItem[], targetId: string): CategoryTreeItem | undefined {
+		for (const n of nodes) {
+			if (n.id === targetId) return n;
+			const sub = findNode(n.children ?? [], targetId);
+			if (sub) return sub;
 		}
-		return result;
+		return undefined;
 	}
 
-	let selectableParents = $derived(flattenForSelect(parentOptions, 0, editingId));
+	let selectableParents = $derived.by(() => {
+		const blocked = editingId ? descendantIds(findNode(parentOptions, editingId)) : new Set<string>();
+		if (editingId) blocked.add(editingId);
+		const labels = pathLabels(parentOptions, (n) =>
+			i18n.isBangla ? n.name_bn || n.name : n.name
+		);
+		return Array.from(labels.entries())
+			.filter(([id]) => !blocked.has(id))
+			.map(([id, label]) => ({ id, label }));
+	});
+
+	$effect(() => {
+		if (!canCreateRoot && !form.parent_id && selectableParents.length > 0) {
+			form.parent_id = selectableParents[0].id;
+		}
+	});
+
+	let selectedParentLabel = $derived(
+		form.parent_id ? selectableParents.find((p) => p.id === form.parent_id)?.label || '' : ''
+	);
+
+	let blockedByMissingRoot = $derived(!canCreateRoot && selectableParents.length === 0);
 
 	function submit(e: Event) {
 		e.preventDefault();
@@ -52,64 +103,167 @@
 			toast.error(t('p4_toast_d63ebab2'));
 			return;
 		}
+		if (!canCreateRoot && !form.parent_id) {
+			toast.error('রুট ক্যাটাগরি শুধুমাত্র অ্যাডমিন তৈরি করতে পারেন। অনুগ্রহ করে একটি প্যারেন্ট ক্যাটাগরি নির্বাচন করুন।');
+			return;
+		}
 		const sort = Number(form.sort_order);
 		onsubmit({
 			name,
 			name_bn: form.name_bn.trim() || name,
-			sort_order: form.sort_order === '' || !Number.isFinite(sort) ? 0 : Math.round(sort),
-			parent_id: form.parent_id || undefined,
+			sort_order: form.sort_order === '' || !Number.isFinite(sort) ? 0 : Math.max(0, Math.round(sort)),
+			parent_id: form.parent_id ? form.parent_id : null,
+			icon_url: form.icon_url.trim(),
+			is_active: Boolean(form.is_active)
 		});
 	}
 </script>
 
-<form onsubmit={submit} class="max-w-2xl space-y-6">
-	<section class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-5 space-y-4 shadow-xs">
-		<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-			<div>
-				<label for="cf-name" class={labelCls}>ক্যাটাগরির নাম (English) *</label>
-				<input id="cf-name" bind:value={form.name} placeholder="e.g. Biryani" class={inputCls} />
-			</div>
-			<div>
-				<label for="cf-name-bn" class={labelCls}>ক্যাটাগরির নাম (বাংলা)</label>
-				<input id="cf-name-bn" bind:value={form.name_bn} placeholder="যেমন: বিরিয়ানি" class={inputCls} />
-			</div>
+<form onsubmit={submit} class="max-w-2xl space-y-5">
+	{#if !canCreateRoot}
+		<div
+			class="rounded-2xl border p-4 flex items-start gap-3 {blockedByMissingRoot
+				? 'border-amber-200 bg-amber-50/80 text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200'
+				: 'border-indigo-200/80 bg-indigo-50/70 text-indigo-950 dark:border-indigo-500/30 dark:bg-indigo-500/10 dark:text-indigo-200'}"
+		>
+			{#if blockedByMissingRoot}
+				<AlertTriangle class="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+				<div class="text-xs leading-relaxed">
+					<p class="font-bold">এখনো কোনো রুট ক্যাটাগরি নির্ধারিত হয়নি</p>
+					<p class="mt-0.5 text-amber-800/90 dark:text-amber-300/90">
+						এই স্টোরে শুধুমাত্র সাব-ক্যাটাগরি তৈরির অনুমতি চালু আছে, কিন্তু এখনো কোনো রুট ক্যাটাগরি নেই। অ্যাডমিন রুট ক্যাটাগরি যুক্ত করলে তার অধীনে সাব-ক্যাটাগরি তৈরি করতে পারবেন।
+					</p>
+				</div>
+			{:else}
+				<ShieldCheck class="w-5 h-5 text-[#5B4DFF] dark:text-indigo-400 shrink-0 mt-0.5" />
+				<div class="text-xs leading-relaxed">
+					<p class="font-bold">সাব-ক্যাটাগরি মোড সক্রিয়</p>
+					<p class="mt-0.5 text-indigo-900/80 dark:text-indigo-300/90">
+						রুট ক্যাটাগরি অ্যাডমিন নির্ধারণ করেন। নিচের তালিকা থেকে যেকোনো প্যারেন্ট ক্যাটাগরি বেছে নিয়ে তার অধীনে সাব-ক্যাটাগরি তৈরি করুন।
+					</p>
+				</div>
+			{/if}
 		</div>
+	{/if}
 
-		{#if selectableParents.length > 0}
+	<section
+		class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-5 sm:p-6 space-y-5 shadow-xs"
+	>
+		<!-- Parent Category Selector -->
+		{#if selectableParents.length > 0 || !canCreateRoot}
 			<div>
-				<label for="cf-parent" class={labelCls}>
-					<ChevronRight class="w-3.5 h-3.5 inline -mt-0.5 mr-0.5" />
-					প্যারেন্ট ক্যাটাগরি
+				<label for="cf-parent" class="{labelCls} flex items-center gap-1.5">
+					<GitBranch class="w-3.5 h-3.5 text-[#5B4DFF]" />
+					<span>প্যারেন্ট ক্যাটাগরি {!canCreateRoot ? '*' : '(ঐচ্ছিক)'}</span>
 				</label>
-				<select id="cf-parent" bind:value={form.parent_id} class={inputCls}>
-					<option value="">— রুট লেভেল (কোনো প্যারেন্ট নেই) —</option>
+				<select
+					id="cf-parent"
+					bind:value={form.parent_id}
+					disabled={blockedByMissingRoot}
+					required={!canCreateRoot}
+					class="{inputCls} font-semibold disabled:opacity-60"
+				>
+					{#if canCreateRoot}
+						<option value="">— রুট ক্যাটাগরি (কোনো প্যারেন্ট নেই) —</option>
+					{:else if selectableParents.length === 0}
+						<option value="">কোনো প্যারেন্ট রুট ক্যাটাগরি পাওয়া যায়নি</option>
+					{/if}
 					{#each selectableParents as opt (opt.id)}
 						<option value={opt.id}>{opt.label}</option>
 					{/each}
 				</select>
-				<span class="text-[10px] text-slate-400 dark:text-slate-500 mt-1 block">
-					সাব-ক্যাটাগরি হিসেবে নেস্ট করতে প্যারেন্ট সিলেক্ট করুন
-				</span>
+				{#if selectedParentLabel}
+					<p class="text-[11px] font-semibold text-[#5B4DFF] dark:text-indigo-400 mt-1.5 flex items-center gap-1">
+						<Layers class="w-3 h-3" />
+						<span>নেস্টিং পাথ: {selectedParentLabel} › {form.name_bn.trim() || form.name.trim() || 'নতুন সাব-ক্যাটাগরি'}</span>
+					</p>
+				{:else if canCreateRoot}
+					<span class="text-[11px] text-slate-400 dark:text-slate-500 mt-1 block">
+						রুট হিসেবে রাখতে ফাঁকা রাখুন, অথবা সাব-ক্যাটাগরি বানাতে প্যারেন্ট বেছে নিন
+					</span>
+				{/if}
 			</div>
 		{/if}
 
-		<div class="md:w-1/2">
-			<label for="cf-sort" class={labelCls}>ক্রম (সংখ্যা যত ছোট, তত আগে দেখাবে)</label>
-			<input id="cf-sort" type="number" min="0" bind:value={form.sort_order} class="{inputCls} font-mono" />
+		<!-- Names -->
+		<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+			<div>
+				<label for="cf-name" class={labelCls}>ক্যাটাগরির নাম (English) *</label>
+				<input
+					id="cf-name"
+					bind:value={form.name}
+					placeholder="e.g. Traditional Biryani, Cold Drinks"
+					class={inputCls}
+					required
+				/>
+			</div>
+			<div>
+				<label for="cf-name-bn" class={labelCls}>ক্যাটাগরির নাম (বাংলা)</label>
+				<input
+					id="cf-name-bn"
+					bind:value={form.name_bn}
+					placeholder="যেমন: ট্র্যাডিশনাল বিরিয়ানি, কোল্ড ড্রিংকস"
+					class={inputCls}
+				/>
+			</div>
+		</div>
+
+		<!-- Icon Upload -->
+		{#if allowIconUpload}
+			<div class="pt-1">
+				<ImageUploadField
+					id="cf-icon"
+					label="ক্যাটাগরি আইকন বা থাম্বনেইল (ঐচ্ছিক)"
+					bind:value={form.icon_url}
+					folder="categories"
+					isBn={i18n.isBangla}
+				/>
+			</div>
+		{/if}
+
+		<!-- Sort Order & Active Status -->
+		<div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-slate-100 dark:border-slate-800">
+			<div>
+				<label for="cf-sort" class={labelCls}>সাজানোর ক্রম (ছোট সংখ্যা আগে দেখাবে)</label>
+				<input
+					id="cf-sort"
+					type="number"
+					min="0"
+					bind:value={form.sort_order}
+					class="{inputCls} font-mono font-bold"
+				/>
+			</div>
+
+			<div class="flex items-center justify-between rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 px-4 py-3">
+				<div>
+					<p class="text-xs font-bold text-slate-800 dark:text-slate-200">ক্যাটাগরি সক্রিয় রাখুন</p>
+					<p class="text-[11px] text-slate-500 dark:text-slate-400">
+						{form.is_active ? 'গ্রাহকদের মেনুতে প্রদর্শিত হবে' : 'মেনু থেকে সাময়িকভাবে লুকানো'}
+					</p>
+				</div>
+				<Switch bind:checked={form.is_active} />
+			</div>
 		</div>
 	</section>
 
-	<div class="flex justify-end gap-2">
-		<Button type="button" variant="outline" size="sm" onclick={oncancel} class="rounded-xl text-xs cursor-pointer">
+	<div class="flex items-center justify-end gap-2.5">
+		<Button
+			type="button"
+			variant="outline"
+			size="sm"
+			onclick={oncancel}
+			class="rounded-xl h-10 px-4 text-xs font-bold cursor-pointer"
+		>
 			বাতিল
 		</Button>
 		<Button
 			type="submit"
 			size="sm"
-			disabled={saving}
-			class="rounded-xl bg-[#5B4DFF] hover:bg-[#4838F5] text-white text-xs font-bold cursor-pointer"
+			disabled={saving || blockedByMissingRoot}
+			class="rounded-xl bg-[#5B4DFF] hover:bg-[#4838F5] text-white h-10 px-5 text-xs font-bold gap-1.5 cursor-pointer shadow-sm shadow-[#5B4DFF]/25"
 		>
-			{saving ? 'সংরক্ষণ হচ্ছে...' : submitLabel}
+			<Save class="w-3.5 h-3.5" />
+			<span>{saving ? 'সংরক্ষণ হচ্ছে...' : submitLabel}</span>
 		</Button>
 	</div>
 </form>

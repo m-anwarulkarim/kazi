@@ -95,9 +95,8 @@
     }
   }
 
-  function renderStars(rating: number): string {
-    const r = Math.min(5, Math.max(0, Math.round(Number(rating) || 0)));
-    return "★".repeat(r) + "☆".repeat(5 - r);
+  function starCount(rating: number): number {
+    return Math.min(5, Math.max(0, Math.round(Number(rating) || 0)));
   }
 
   $effect(() => {
@@ -132,9 +131,15 @@
             <div>
               <p class="text-sm font-bold text-slate-900">{review.user_name}</p>
               <div class="flex items-center gap-2 mt-0.5">
-                <span class="text-amber-500 text-sm tracking-wider"
-                  >{renderStars(review.rating)}</span
-                >
+                <span class="inline-flex items-center gap-0.5">
+                  {#each [1, 2, 3, 4, 5] as star}
+                    <Star
+                      class="w-3.5 h-3.5 {star <= starCount(review.rating)
+                        ? 'fill-amber-400 text-amber-400'
+                        : 'text-slate-300'}"
+                    />
+                  {/each}
+                </span>
                 <span class="text-[10px] text-slate-400"
                   >{new Date(review.created_at).toLocaleDateString(
                     i18n.isBangla ? "bn-BD" : "en-US",

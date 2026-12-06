@@ -372,7 +372,8 @@
 							disabled={callStore.callState !== 'idle'}
 							class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#00EB79] hover:bg-[#00d66c] text-[#04110D] text-xs font-black shadow-sm cursor-pointer transition-colors disabled:opacity-60"
 						>
-							<span>📞 Call KAZI Admin Support (Live Audio)</span>
+							<Phone class="w-3.5 h-3.5 shrink-0" />
+							<span>Call KAZI Admin Support (Live Audio)</span>
 						</button>
 					</div>
 				</div>

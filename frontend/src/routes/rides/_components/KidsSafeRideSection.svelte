@@ -33,7 +33,8 @@
 		Bot,
 		Pencil,
 		Radio,
-		ArrowRight
+		ArrowRight,
+		X
 	} from 'lucide-svelte';
 
 	interface Props {
@@ -551,7 +552,7 @@
 									}}
 									class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-xs cursor-pointer"
 								>
-									✕
+									<X class="w-3.5 h-3.5" />
 								</button>
 							{/if}
 						</div>
@@ -626,7 +627,7 @@
 									}}
 									class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-xs cursor-pointer"
 								>
-									✕
+									<X class="w-3.5 h-3.5" />
 								</button>
 							{/if}
 						</div>

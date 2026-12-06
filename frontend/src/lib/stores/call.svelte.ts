@@ -914,7 +914,7 @@ class CallStore {
 		this.ratingPromptCall = null;
 		try {
 			await api.post(`/calls/${callId}/rating`, { rating });
-			toast.success('ধন্যবাদ! আপনার মূল্যবান রেটিং যুক্ত হয়েছে ⭐');
+			toast.success('ধন্যবাদ! আপনার মূল্যবান রেটিং যুক্ত হয়েছে');
 		} catch {
 			// ignore
 		}

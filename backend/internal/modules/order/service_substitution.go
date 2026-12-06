@@ -129,7 +129,7 @@ func (s *orderService) ProposeSubstitution(ctx context.Context, orderID, callerU
 
 	// Trigger notifications to customer (in-app + device push)
 	if s.notifier != nil && order.UserID != uuid.Nil {
-		pushTitle := "মার্চেন্ট একটি দারুণ অফার দিয়েছেন! 🎁"
+		pushTitle := "মার্চেন্ট একটি দারুণ অফার দিয়েছেন!"
 		pushBody := fmt.Sprintf("আপনার অর্ডারের '%s' এর বদলে লোভনীয় অফারে '%s' (৳%.2f) প্রস্তাব করা হয়েছে। ৫ মিনিটের মধ্যে গ্রহণ করুন!", originalItem.ProductName, proposedProduct.Name, req.OfferPrice)
 		s.notifier.Notify(ctx, order.UserID, "order_deal_offer", pushTitle, pushBody, map[string]interface{}{
 			"order_id":        orderID.String(),
@@ -290,7 +290,7 @@ func (s *orderService) AcceptSubstitution(ctx context.Context, orderID, customer
 	if s.notifier != nil {
 		var merchant models.Merchant
 		if err := s.db.WithContext(ctx).Select("user_id").First(&merchant, "id = ?", order.MerchantID).Error; err == nil && merchant.UserID != uuid.Nil {
-			title := "কাস্টমার অফার গ্রহণ করেছেন! 🍳"
+			title := "কাস্টমার অফার গ্রহণ করেছেন!"
 			body := fmt.Sprintf("অর্ডার #%s এর বিকল্প অফার '%s' গৃহীত হয়েছে। রান্না শুরু করুন!", order.OrderNumber, sub.ProposedProductName)
 			s.notifier.Notify(ctx, merchant.UserID, "order_deal_accepted", title, body, map[string]interface{}{
 				"order_id":        orderID.String(),
@@ -361,7 +361,7 @@ func (s *orderService) CustomizeSubstitution(ctx context.Context, orderID, custo
 	if s.notifier != nil {
 		var merchant models.Merchant
 		if err := s.db.WithContext(ctx).Select("user_id").First(&merchant, "id = ?", order.MerchantID).Error; err == nil && merchant.UserID != uuid.Nil {
-			title := "কাস্টমার ভিন্ন পণ্য পছন্দ করেছেন 🔄"
+			title := "কাস্টমার ভিন্ন পণ্য পছন্দ করেছেন"
 			body := fmt.Sprintf("অর্ডার #%s এর জন্য কাস্টমার '%s' চেয়েছেন। অনুগ্রহ করে নিশ্চিত করুন!", order.OrderNumber, selectedProduct.Name)
 			s.notifier.Notify(ctx, merchant.UserID, "order_deal_countered", title, body, map[string]interface{}{
 				"order_id":        orderID.String(),
@@ -506,7 +506,7 @@ func (s *orderService) ConfirmCounterSubstitution(ctx context.Context, orderID, 
 	}
 
 	if s.notifier != nil && order.UserID != uuid.Nil {
-		s.notifier.Notify(ctx, order.UserID, "order_status", "অর্ডার কনফার্ম হয়েছে! 🍳", fmt.Sprintf("আপনার পছন্দের বিকল্প '%s' গ্রহণ করা হয়েছে এবং অর্ডার প্রস্তুত করা হচ্ছে।", product.Name), map[string]interface{}{
+		s.notifier.Notify(ctx, order.UserID, "order_status", "অর্ডার কনফার্ম হয়েছে!", fmt.Sprintf("আপনার পছন্দের বিকল্প '%s' গ্রহণ করা হয়েছে এবং অর্ডার প্রস্তুত করা হচ্ছে।", product.Name), map[string]interface{}{
 			"order_id": orderID.String(),
 			"status":   StatusConfirmed,
 		})
@@ -674,7 +674,7 @@ func (s *orderService) RemoveItemSubstitution(ctx context.Context, orderID, cust
 	if s.notifier != nil {
 		var merchant models.Merchant
 		if err := s.db.WithContext(ctx).Select("user_id").First(&merchant, "id = ?", order.MerchantID).Error; err == nil && merchant.UserID != uuid.Nil {
-			title := "কাস্টমার আইটেম বাদ দিয়েছেন ❌"
+			title := "কাস্টমার আইটেম বাদ দিয়েছেন"
 			body := fmt.Sprintf("অর্ডার #%s থেকে অনুপস্থিত পণ্য বাদ দিয়ে বাকি অর্ডার কনফার্ম করা হয়েছে।", order.OrderNumber)
 			s.notifier.Notify(ctx, merchant.UserID, "order_item_removed", title, body, map[string]interface{}{
 				"order_id": orderID.String(),

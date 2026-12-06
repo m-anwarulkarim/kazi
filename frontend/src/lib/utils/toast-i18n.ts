@@ -256,8 +256,8 @@ const DICT_BN_TO_EN: Record<string, string> = {
 	'AI বিবরণ তৈরি হয়েছে (লোকাল প্রিভিউ)': 'AI description generated (local preview)',
 	'AI রিপ্লাই তৈরি করা যায়নি': 'Could not generate AI reply',
 	'AI সার্ভারে যোগাযোগ করতে সমস্যা হয়েছে': 'Failed to communicate with AI server',
-	'কাজী প্রাইম সাবস্ক্রিপশন সফলভাবে সক্রিয় হয়েছে! 🎉':
-		'KAZI Prime subscription activated successfully! 🎉',
+	'কাজী প্রাইম সাবস্ক্রিপশন সফলভাবে সক্রিয় হয়েছে!':
+		'KAZI Prime subscription activated successfully!',
 	'আপনার ব্রাউজার GPS সাপোর্ট করে না': 'Your browser does not support GPS',
 	'আপনি অফলাইন হয়েছেন': 'You are now offline',
 	'আপনি এখন অনলাইন! রাইড রিকোয়েস্ট পাবেন।': 'You are now online! Receiving ride requests.',

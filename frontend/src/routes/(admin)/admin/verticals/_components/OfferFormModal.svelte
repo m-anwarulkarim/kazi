@@ -243,7 +243,7 @@
 					>
 						{#each VERTICAL_SLUGS as slug}
 							<option value={slug}>
-								{VERTICALS_CATALOG[slug].emoji} {isBn ? VERTICALS_CATALOG[slug].titleBn : VERTICALS_CATALOG[slug].title}
+								{isBn ? VERTICALS_CATALOG[slug].titleBn : VERTICALS_CATALOG[slug].title}
 							</option>
 						{/each}
 					</select>
@@ -321,8 +321,9 @@
 
 			<!-- Dynamic Vertical Configuration -->
 			<div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 space-y-3">
-				<p class="font-black text-slate-800 text-xs">
-					{currentCfg.emoji} {isBn ? 'ভার্টিক্যাল-ভিত্তিক স্পেশাল সেটিংস' : 'Vertical-Specific Configuration'}
+				<p class="font-black text-slate-800 text-xs flex items-center gap-1.5">
+					<Sparkles class="w-3.5 h-3.5 text-[#5B4DFF] shrink-0" />
+					<span>{isBn ? 'ভার্টিক্যাল-ভিত্তিক স্পেশাল সেটিংস' : 'Vertical-Specific Configuration'}</span>
 				</p>
 
 				{#if vertical === 'events' || vertical === 'transport'}

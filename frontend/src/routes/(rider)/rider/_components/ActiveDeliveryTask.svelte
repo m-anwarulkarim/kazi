@@ -21,6 +21,10 @@
     QrCode,
     Camera,
     Store,
+    Lock,
+    Package,
+    DoorOpen,
+    Home,
   } from "lucide-svelte";
   import { Button } from "$lib/components/ui/button/index.js";
   import { Input } from "$lib/components/ui/input/index.js";
@@ -629,19 +633,23 @@
             </button>
             <OrderLiveChatDrawer orderId={activeOrder.id} orderNumber={activeOrder.order_number} roleHint="rider" />
           </div>
-          <span class="text-[10px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
-            🔒 {i18n.isBangla ? 'নম্বর সুরক্ষিত' : 'Number Masked'}
+          <span class="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+            <Lock class="w-3 h-3 shrink-0" />
+            <span>{i18n.isBangla ? 'নম্বর সুরক্ষিত' : 'Number Masked'}</span>
           </span>
         </div>
         {#if activeOrder.dropoff_mode}
           <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold {activeOrder.dropoff_mode === 'leave_at_door' ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-slate-100 text-slate-700 border border-slate-200'}">
-            <span>
-              {activeOrder.dropoff_mode === 'leave_at_door'
-                ? (i18n.isBangla ? '📦 দরজায় রেখে যান (ছবি প্রয়োজন · OTP নয়)' : '📦 Leave at Door (Photo proof · No OTP)')
-                : activeOrder.dropoff_mode === 'meet_outside'
-                  ? (i18n.isBangla ? '🚪 বাইরে দেখা করুন (OTP সহ)' : '🚪 Meet Outside (OTP)')
-                  : (i18n.isBangla ? '🏠 দরজায় দেখা করুন (OTP সহ)' : '🏠 Meet at Door (OTP)')}
-            </span>
+            {#if activeOrder.dropoff_mode === 'leave_at_door'}
+              <Package class="w-3.5 h-3.5 shrink-0" />
+              <span>{i18n.isBangla ? 'দরজায় রেখে যান (ছবি প্রয়োজন · OTP নয়)' : 'Leave at Door (Photo proof · No OTP)'}</span>
+            {:else if activeOrder.dropoff_mode === 'meet_outside'}
+              <DoorOpen class="w-3.5 h-3.5 shrink-0" />
+              <span>{i18n.isBangla ? 'বাইরে দেখা করুন (OTP সহ)' : 'Meet Outside (OTP)'}</span>
+            {:else}
+              <Home class="w-3.5 h-3.5 shrink-0" />
+              <span>{i18n.isBangla ? 'দরজায় দেখা করুন (OTP সহ)' : 'Meet at Door (OTP)'}</span>
+            {/if}
           </div>
         {/if}
         {#if activeOrder.delivery_note || activeOrder.delivery_notes}
@@ -860,7 +868,10 @@
                 class="w-16 h-16 object-cover rounded-lg border border-emerald-200"
               />
               <div class="text-xs">
-                <p class="font-bold text-emerald-800">{i18n.isBangla ? "ছবি সংরক্ষিত হয়েছে ✓" : "Proof photo saved ✓"}</p>
+                <p class="font-bold text-emerald-800 inline-flex items-center gap-1">
+                  <span>{i18n.isBangla ? "ছবি সংরক্ষিত হয়েছে" : "Proof photo saved"}</span>
+                  <Check class="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                </p>
                 <p class="text-[11px] text-emerald-700">{i18n.isBangla ? "এখন ডেলিভারি সম্পন্ন করতে পারেন" : "Ready to complete delivery"}</p>
               </div>
             </div>

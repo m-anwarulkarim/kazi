@@ -7,7 +7,7 @@
 	} from '$lib/utils/desktop-notification';
 	import { toast } from 'svelte-sonner';
 	import { i18n, t } from '$lib/i18n/index.svelte.js';
-	import { Bell, Package, Truck, Tag, Info, Sparkles, CheckCheck } from 'lucide-svelte';
+	import { Bell, Package, Truck, Tag, Info, Sparkles, CheckCheck, UtensilsCrossed } from 'lucide-svelte';
 	import type { Notification } from '$lib/types';
 
 	interface Props {
@@ -79,7 +79,7 @@
 			return;
 		}
 		const ok = await showDesktopNotification(
-			i18n.isBangla ? '🍜 গরম গরম সিজলিং চাওমিন রেডি!' : '🍜 Hot Sizzling Chow Mein — Order Now!',
+			i18n.isBangla ? 'গরম গরম সিজলিং চাওমিন রেডি!' : 'Hot Sizzling Chow Mein — Order Now!',
 			{
 				body: i18n.isBangla
 					? 'Haq Plus থেকে স্পেশাল অফার! ক্লিক করে এখনই দেখুন →'
@@ -142,9 +142,10 @@
 				<button
 					type="button"
 					onclick={sendTestFoodNotification}
-					class="text-[11px] font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-2 py-1 rounded-lg transition-colors cursor-pointer"
+					class="text-[11px] font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-2 py-1 rounded-lg transition-colors cursor-pointer inline-flex items-center gap-1"
 				>
-					{i18n.isBangla ? '🍜 টেস্ট নোটিফিকেশন' : '🍜 Test Alert'}
+					<UtensilsCrossed class="w-3 h-3" />
+					<span>{i18n.isBangla ? 'টেস্ট নোটিফিকেশন' : 'Test Alert'}</span>
 				</button>
 			</div>
 

@@ -216,8 +216,9 @@
                   পূর্ণ ঠিকানা (সাজেশন থেকে নির্বাচন করলে লোকেশন ম্যাপেও আপডেট হবে)
                 </label>
                 {#if formLatitude != null && formLongitude != null}
-                  <span class="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
-                    📍 {Number(formLatitude).toFixed(4)}, {Number(formLongitude).toFixed(4)}
+                  <span class="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 inline-flex items-center gap-1">
+                    <MapPin class="w-3 h-3 shrink-0" />
+                    <span>{Number(formLatitude).toFixed(4)}, {Number(formLongitude).toFixed(4)}</span>
                   </span>
                 {/if}
               </div>

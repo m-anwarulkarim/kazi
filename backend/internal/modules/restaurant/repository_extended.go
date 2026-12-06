@@ -1284,6 +1284,7 @@ func (r *restaurantRepository) DeleteCategoryTree(ctx context.Context, merchantI
 		).Error; err != nil {
 			return err
 		}
+		_ = tx.Exec(`DELETE FROM product_category_links WHERE category_id = ?`, catID).Error
 		if err := tx.Exec(
 			`UPDATE products SET category_id = NULL, updated_at = now() WHERE category_id = ? AND merchant_id = ?`,
 			catID, merchantID,
@@ -1389,25 +1390,64 @@ func (r *restaurantRepository) GetCategoryTree(ctx context.Context, merchantID u
 }
 
 func buildCategoryTree(flat []models.ProductCategory) []models.ProductCategory {
-	byID := make(map[uuid.UUID]*models.ProductCategory, len(flat))
-	for i := range flat {
-		flat[i].Children = nil
-		byID[flat[i].ID] = &flat[i]
+	if len(flat) == 0 {
+		return []models.ProductCategory{}
 	}
-	var roots []models.ProductCategory
-	for i := range flat {
-		if flat[i].ParentID == nil || *flat[i].ParentID == uuid.Nil {
-			roots = append(roots, flat[i])
-		} else if parent, ok := byID[*flat[i].ParentID]; ok {
-			parent.Children = append(parent.Children, flat[i])
+	byID := make(map[uuid.UUID]models.ProductCategory, len(flat))
+	for _, it := range flat {
+		it.Children = nil
+		byID[it.ID] = it
+	}
+	childrenMap := make(map[uuid.UUID][]uuid.UUID)
+	var roots []uuid.UUID
+	for _, it := range flat {
+		if it.ParentID == nil || *it.ParentID == uuid.Nil || *it.ParentID == it.ID {
+			roots = append(roots, it.ID)
+			continue
+		}
+		if _, exists := byID[*it.ParentID]; exists {
+			childrenMap[*it.ParentID] = append(childrenMap[*it.ParentID], it.ID)
 		} else {
-			roots = append(roots, flat[i])
+			roots = append(roots, it.ID)
 		}
 	}
+
+	visited := make(map[uuid.UUID]bool, len(flat))
+	var materialize func(id uuid.UUID) (models.ProductCategory, bool)
+	materialize = func(id uuid.UUID) (models.ProductCategory, bool) {
+		if visited[id] {
+			return models.ProductCategory{}, false
+		}
+		visited[id] = true
+		node, ok := byID[id]
+		if !ok {
+			return models.ProductCategory{}, false
+		}
+		kidIDs := childrenMap[id]
+		if len(kidIDs) > 0 {
+			kids := make([]models.ProductCategory, 0, len(kidIDs))
+			for _, kidID := range kidIDs {
+				if child, childOK := materialize(kidID); childOK {
+					kids = append(kids, child)
+				}
+			}
+			node.Children = kids
+		}
+		return node, true
+	}
+
 	result := make([]models.ProductCategory, 0, len(roots))
-	for _, root := range roots {
-		if node, ok := byID[root.ID]; ok {
-			result = append(result, *node)
+	for _, id := range roots {
+		if node, ok := materialize(id); ok {
+			result = append(result, node)
+		}
+	}
+	for _, it := range flat {
+		if !visited[it.ID] {
+			if node, ok := materialize(it.ID); ok {
+				node.ParentID = nil
+				result = append(result, node)
+			}
 		}
 	}
 	return result

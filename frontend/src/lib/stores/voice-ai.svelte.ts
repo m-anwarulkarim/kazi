@@ -470,7 +470,7 @@ class VoiceAIStore {
 
 		this.synthesis.cancel();
 
-		const cleanText = text.replace(/\*\*/g, '').replace(/[🍔🔍🛒📍🔥🎁🏪🍽️💰🚴]/g, '').replace(/`[^`]+`/g, '');
+		const cleanText = text.replace(/\*\*/g, '').replace(/[\uD800-\uDBFF][\uDC00-\uDFFF]|[\u2300-\u27BF]|[\uFE00-\uFE0F]/g, '').replace(/`[^`]+`/g, '');
 
 		const utterance = new SpeechSynthesisUtterance(cleanText);
 		utterance.lang = this.language === 'bn' ? 'bn-BD' : 'en-US';

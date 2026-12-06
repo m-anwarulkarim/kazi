@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { i18n, t} from '$lib/i18n/index.svelte.js';
 	import { Button } from '$lib/components/ui/button/index.js';
-	import { Wallet, CheckCircle2, Zap, X, Loader2 } from 'lucide-svelte';
+	import { Wallet, Check, CheckCircle2, Zap, X, Loader2 } from 'lucide-svelte';
 	import { formatMoney, getMethodLabel } from '../helpers';
 
 	let { submitting, selectedMethod, accountNumber, accountName, bankName, saveAccount, showConfirmModal, walletBalancePaisa, activeMethodConfig, parsedAmountPaisa, projectedWalletBalancePaisa, submitCashout, closeModals } = $props();
@@ -142,8 +142,9 @@
 							</div>
 						{/if}
 						{#if saveAccount}
-							<p class="text-[10px] font-semibold text-[#5B4DFF] dark:text-violet-400 pt-1">
-								✓ {t('will_be_saved_to_your_payout_account')}
+							<p class="text-[10px] font-semibold text-[#5B4DFF] dark:text-violet-400 pt-1 inline-flex items-center gap-1">
+								<Check class="w-3 h-3 shrink-0" />
+								<span>{t('will_be_saved_to_your_payout_account')}</span>
 							</p>
 						{/if}
 					</div>

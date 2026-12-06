@@ -3,7 +3,38 @@ import { api } from '$lib/api';
 export type DietaryType = 'NON_VEG' | 'VEG' | 'SPICY';
 
 export const UNCATEGORIZED_ID = 'uncategorized';
-const NIL_UUID = '00000000-0000-0000-0000-000000000000';
+export const NIL_UUID = '00000000-0000-0000-0000-000000000000';
+
+export type CategoryPermissionMode = 'full_access' | 'subcategories_only' | 'read_only';
+
+export interface MerchantCategoryPolicy {
+	effective_mode: CategoryPermissionMode;
+	source: 'global' | 'merchant_override';
+	note?: string;
+	protect_admin_roots: boolean;
+	allow_reorder: boolean;
+	allow_icon_upload: boolean;
+	can_create_root: boolean;
+	can_create_subcategory: boolean;
+	can_edit_root: boolean;
+	can_delete_root: boolean;
+	root_categories_count: number;
+	sub_categories_count: number;
+}
+
+export const DEFAULT_MERCHANT_CATEGORY_POLICY: MerchantCategoryPolicy = {
+	effective_mode: 'full_access',
+	source: 'global',
+	protect_admin_roots: true,
+	allow_reorder: true,
+	allow_icon_upload: true,
+	can_create_root: true,
+	can_create_subcategory: true,
+	can_edit_root: true,
+	can_delete_root: true,
+	root_categories_count: 0,
+	sub_categories_count: 0
+};
 
 interface RawProduct {
 	id: string;
@@ -31,10 +62,15 @@ interface RawCategory {
 	category_id?: string;
 	merchant_id?: string;
 	restaurant_id?: string;
+	parent_id?: string | null;
 	name?: string;
 	name_bn?: string;
+	slug?: string;
+	icon_url?: string;
 	sort_order?: number;
 	is_active?: boolean;
+	created_by_role?: string;
+	is_locked_by_admin?: boolean;
 	products?: RawProduct[];
 	items?: RawProduct[];
 }
@@ -70,6 +106,8 @@ export interface MenuCategory {
 	icon_url?: string;
 	sort_order: number;
 	is_active?: boolean;
+	created_by_role?: string;
+	is_locked_by_admin?: boolean;
 	children?: MenuCategory[];
 	items: MenuItem[];
 }
@@ -84,7 +122,37 @@ export interface CategoryTreeItem {
 	icon_url?: string;
 	sort_order: number;
 	is_active: boolean;
+	created_by_role?: string;
+	is_locked_by_admin?: boolean;
 	children?: CategoryTreeItem[];
+}
+
+export function isMerchantCategoryProtected(
+	cat: { parent_id?: string | null; created_by_role?: string; is_locked_by_admin?: boolean },
+	policy: MerchantCategoryPolicy
+): boolean {
+	if (policy.effective_mode === 'read_only') return true;
+	if (cat.is_locked_by_admin) return true;
+	const isRoot = !cat.parent_id || cat.parent_id === NIL_UUID;
+	if (isRoot && policy.effective_mode === 'subcategories_only') return true;
+	if (isRoot && policy.protect_admin_roots && (cat.created_by_role || '').toLowerCase() === 'admin') {
+		return true;
+	}
+	return false;
+}
+
+export function findCategoryInTree(
+	nodes: CategoryTreeItem[],
+	targetId: string
+): CategoryTreeItem | null {
+	for (const node of nodes) {
+		if (node.id === targetId) return node;
+		if (node.children?.length) {
+			const found = findCategoryInTree(node.children, targetId);
+			if (found) return found;
+		}
+	}
+	return null;
 }
 
 export interface ProductVariantOptionState {
@@ -328,9 +396,15 @@ export async function fetchMenu(merchantId: string | null = null): Promise<MenuC
 			return {
 				id: catId,
 				restaurant_id: cat.merchant_id || cat.restaurant_id || merchantId || '',
+				parent_id: cat.parent_id ?? null,
 				name: catName,
 				name_bn: cat.name_bn || '',
+				slug: cat.slug,
+				icon_url: cat.icon_url || '',
 				sort_order: cat.sort_order ?? 0,
+				is_active: cat.is_active ?? true,
+				created_by_role: cat.created_by_role,
+				is_locked_by_admin: cat.is_locked_by_admin ?? false,
 				items: rawProducts.map((p): MenuItem => {
 					const tags = Array.isArray(p.dietary_tags) ? p.dietary_tags.map((t) => String(t)) : [];
 					const foodType = detectDietaryType(tags);
@@ -378,4 +452,16 @@ export async function fetchCategoryTree(): Promise<CategoryTreeItem[] | null> {
 	} catch {
 		return null;
 	}
+}
+
+export async function fetchCategoryPolicy(): Promise<MerchantCategoryPolicy> {
+	try {
+		const res = await api.get<MerchantCategoryPolicy>('/restaurants/my/category-policy');
+		if (res.success && res.data) {
+			return res.data;
+		}
+	} catch {
+		// fall back to full_access if endpoint unreachable
+	}
+	return { ...DEFAULT_MERCHANT_CATEGORY_POLICY };
 }

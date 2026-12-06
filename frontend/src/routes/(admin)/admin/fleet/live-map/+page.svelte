@@ -21,6 +21,7 @@
 		CheckCircle2,
 		Clock,
 		AlertCircle,
+		AlertTriangle,
 		Sparkles,
 		Power,
 		PackageCheck,
@@ -270,14 +271,14 @@
 					lng,
 					kind: 'rider',
 					color,
-					label: `${name} (${st})${stale ? ' ⚠' : ''}`,
+					label: `${name} (${st})${stale ? ' [Stale]' : ''}`,
 					popup: `<div style="font-size:12px;min-width:180px;">
 						<div style="font-weight:700;margin-bottom:4px;color:#0f172a;">${esc(name)}</div>
 						<div>${t('admin_col_status')}: <b>${esc(st)}</b></div>
 						<div>${t('vehicle_49')}: ${esc(d.vehicle_type || 'bike')} ${d.vehicle_number ? `(${esc(d.vehicle_number)})` : ''}</div>
 						<div>${t('active_load')}: <b>${activeCount}/${maxCap} ${t('orders_count_badge')}</b></div>
 						<div>${t('phone_51')}: ${esc(d.user?.phone || 'N/A')}</div>
-						<div>${t('rating')}: ⭐ ${esc((d.rating_avg || 5).toFixed(1))} | ${t('trips')}: ${esc(d.total_deliveries || 0)}</div>
+						<div>${t('rating')}: <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="#f59e0b" stroke="#f59e0b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-1px;"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg> <b>${esc((d.rating_avg || 5).toFixed(1))}</b> | ${t('trips')}: ${esc(d.total_deliveries || 0)}</div>
 						${etaLine}
 						<div style="margin-top:4px;font-size:10px;color:${stale ? '#d97706' : '#64748b'};">${t('gps_last_seen')}: ${esc(ageLabel(age))}${stale ? (t('location_may_be_outdated')) : ''}</div>
 						<div style="margin-top:8px;padding-top:6px;border-top:1px solid #e2e8f0;display:flex;gap:6px;">
@@ -453,8 +454,9 @@
 					<p class="text-xs text-slate-500 font-medium">{t('offline')}</p>
 					<p class="text-2xl font-black text-slate-700 dark:text-slate-300">{offlineCount}</p>
 					{#if staleCount > 0}
-						<p class="text-[10px] text-amber-600 font-semibold mt-0.5">
-							{isBn ? `${staleCount}জনের GPS পুরনো` : `${staleCount} with outdated GPS`}
+						<p class="text-[10px] text-amber-600 font-semibold mt-0.5 inline-flex items-center gap-1">
+							<AlertTriangle class="w-3 h-3 shrink-0" />
+							<span>{isBn ? `${staleCount}জনের GPS পুরনো` : `${staleCount} with outdated GPS`}</span>
 						</p>
 					{/if}
 				</div>
@@ -604,8 +606,9 @@
 								<Table.TableCell class="text-[11px] font-mono text-slate-500">
 									{#if d.current_location && (d.current_location.lat !== 0 || d.current_location.lng !== 0)}
 										{d.current_location.lat.toFixed(4)}, {d.current_location.lng.toFixed(4)}
-										<div class="font-sans text-[10px] {stale ? 'text-amber-600 font-semibold' : 'text-slate-400'}">
-											{ageLabel(age)}{stale ? (t('outdated')) : ''}
+										<div class="font-sans text-[10px] {stale ? 'text-amber-600 font-semibold inline-flex items-center gap-1' : 'text-slate-400'}">
+											{#if stale}<AlertTriangle class="w-3 h-3 shrink-0" />{/if}
+											<span>{ageLabel(age)}{stale ? (t('outdated')) : ''}</span>
 										</div>
 									{:else}
 										<span class="text-slate-400 italic font-sans">{t('no_gps_signal')}</span>

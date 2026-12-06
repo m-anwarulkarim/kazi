@@ -590,9 +590,9 @@
 					<button
 						type="button"
 						onclick={() => { searchQuery = ''; loadDeposits(); }}
-						class="absolute right-2.5 top-2 text-slate-400 hover:text-slate-600 text-xs cursor-pointer"
+						class="absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-600 cursor-pointer"
 					>
-						✕
+						<X class="w-3.5 h-3.5" />
 					</button>
 				{/if}
 			</div>
@@ -927,7 +927,7 @@
 				<h3 class="font-bold text-base text-slate-900 dark:text-white">
 					{t('p4_approve_cash_deposit')}
 				</h3>
-				<button type="button" onclick={() => (confirmModal = null)} class="text-slate-400 hover:text-slate-600 text-sm cursor-pointer">✕</button>
+				<button type="button" onclick={() => (confirmModal = null)} class="text-slate-400 hover:text-slate-600 cursor-pointer"><X class="w-4 h-4" /></button>
 			</div>
 
 			<div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 space-y-1.5 text-xs">
@@ -1021,7 +1021,7 @@
 					<X class="w-4 h-4" />
 					{t('p4_reject_deposit_request')}
 				</h3>
-				<button type="button" onclick={() => (rejectModal = null)} class="text-slate-400 hover:text-slate-600 text-sm cursor-pointer">✕</button>
+				<button type="button" onclick={() => (rejectModal = null)} class="text-slate-400 hover:text-slate-600 cursor-pointer"><X class="w-4 h-4" /></button>
 			</div>
 
 			<div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 space-y-1 text-xs">
@@ -1108,7 +1108,7 @@
 						</p>
 					</div>
 				</div>
-				<button type="button" onclick={() => (manualModalOpen = false)} class="text-slate-400 hover:text-slate-600 text-sm cursor-pointer">✕</button>
+				<button type="button" onclick={() => (manualModalOpen = false)} class="text-slate-400 hover:text-slate-600 cursor-pointer"><X class="w-4 h-4" /></button>
 			</div>
 
 			<!-- Search Rider -->

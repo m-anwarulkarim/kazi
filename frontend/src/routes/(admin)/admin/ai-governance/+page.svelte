@@ -734,8 +734,9 @@
 								<span>{formatNumber(Math.round(item.avg_latency_ms || 0))}ms</span>
 								<span>{formatNumber(item.tokens || 0)} tok</span>
 								{#if (item.flagged || 0) > 0}
-									<span class="text-rose-600 font-bold">
-										⚑ {formatNumber(item.flagged)}
+									<span class="text-rose-600 font-bold inline-flex items-center gap-1">
+										<Flag class="w-3 h-3" />
+										{formatNumber(item.flagged)}
 									</span>
 								{/if}
 							</div>

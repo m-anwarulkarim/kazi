@@ -799,7 +799,7 @@ const adminOps: Partial<Record<AdminOpsKeys, string>> = {
 	bonus_amount_bdt: "বোনাস পরিমাণ (টাকা)",
 	bonus_amount_must_be_0: "সঠিক বোনাস অ্যামাউন্ট দিন",
 	challenge_name: "চ্যালেঞ্জের নাম",
-	claimed: "ক্লেইমড ✓",
+	claimed: "ক্লেইমড",
 	click_the_new_incentive_button_above_to_launch_you: "নতুন একটি ডেলিভারি বা পিক আওয়ার ইনসেন্টিভ ক্যাম্পেইন তৈরি করতে উপরের বাটনে ক্লিক করুন।",
 	create_first_incentive: "প্রথম ইনসেন্টিভ তৈরি করুন",
 	create_incentive: "তৈরি করুন",
@@ -982,7 +982,7 @@ const adminOps: Partial<Record<AdminOpsKeys, string>> = {
 	this_rider_has_been_approved_and_is_active_in_the: "এই রাইডার অনুমোদিত ও ফ্লিটে সক্রিয় করা হয়েছে।",
 	vehicle_city: "যানবাহন ও শহর",
 	verify_kyc_documents_driving_licenses_vehicle_info: "নতুন রাইডারদের তথ্য, এনআইডি, ড্রাইভিং লাইসেন্স যাচাই ও সক্রিয়করণ করুন।",
-	warning_application_not_yet_reviewed: "⚠️ সতর্কতা: এই আবেদন এখনো রিভিউ হয়নি",
+	warning_application_not_yet_reviewed: "সতর্কতা: এই আবেদন এখনো রিভিউ হয়নি",
 	when_new_riders_apply_they_will_appear_here: "নতুন রাইডার রেজিস্ট্রেশন করলে এখানে জমা হবে।",
 
 	// ---------------------------------------------------------------------------
@@ -1049,7 +1049,7 @@ const adminOps: Partial<Record<AdminOpsKeys, string>> = {
 	outdated: " · পুরনো",
 	outdated_location: "পুরনো লোকেশন",
 	realtime_rider_locations_and_delivery_fleet_monito: "PostGIS ও Leaflet সমন্বিত রিয়েল-টাইম রাইডার অবস্থান ও ডেলিভারি ফ্লিট মনিটরিং",
-	release_52: "⚡ খালি করুন",
+	release_52: "খালি করুন",
 	release_rider_set_online: "রাইডারকে খালি করে অনলাইন করুন",
 	set_offline: "অফলাইন করুন",
 	set_online: "অনলাইন করুন",

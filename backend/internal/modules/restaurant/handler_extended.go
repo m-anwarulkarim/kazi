@@ -3,7 +3,6 @@ package restaurant
 import (
 	"encoding/json"
 	"errors"
-	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -91,7 +90,9 @@ func (h *RestaurantHandler) RegisterExtendedRoutes(r chi.Router, authMiddleware 
 		p.Post("/my/reviews/{reviewId}/respond", h.RespondToReview)
 
 		// Categories
+		p.Get("/my/category-policy", h.GetMyCategoryPolicy)
 		p.Get("/my/categories/tree", h.GetCategoryTree)
+		p.Put("/my/categories/reorder", h.ReorderMerchantCategories)
 		p.Post("/my/categories", h.CreateMerchantCategory)
 		p.Put("/my/categories/{catId}", h.UpdateMerchantCategory)
 		p.Delete("/my/categories/{catId}", h.DeleteMerchantCategory)
@@ -978,8 +979,7 @@ func (h *RestaurantHandler) UpdateMerchantCategory(w http.ResponseWriter, r *htt
 		return
 	}
 	if err := h.service.UpdateMerchantCategory(r.Context(), mid, cid, &req); err != nil {
-		log.Printf("[merchant] UpdateMerchantCategory: %v", err)
-		response.Error(w, http.StatusNotFound, "Category not found or access denied")
+		restoFixFail(w, "UpdateMerchantCategory", err, http.StatusBadRequest)
 		return
 	}
 	response.Success(w, http.StatusOK, "Category updated", nil)
@@ -997,8 +997,7 @@ func (h *RestaurantHandler) DeleteMerchantCategory(w http.ResponseWriter, r *htt
 		return
 	}
 	if err := h.service.DeleteMerchantCategory(r.Context(), mid, cid); err != nil {
-		log.Printf("[merchant] DeleteMerchantCategory: %v", err)
-		response.Error(w, http.StatusNotFound, "Category not found or access denied")
+		restoFixFail(w, "DeleteMerchantCategory", err, http.StatusBadRequest)
 		return
 	}
 	response.Success(w, http.StatusOK, "Category deleted", nil)

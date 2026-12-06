@@ -383,7 +383,7 @@
 									: 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'}"
 							>
 								<div class="text-xs flex items-center gap-1.5">
-									<span>🌍</span>
+									<Globe class="w-3.5 h-3.5 shrink-0" />
 									<span>{isBn ? 'সব দেশ (Global)' : 'All Countries'}</span>
 								</div>
 								<div class="text-[10px] opacity-80 mt-0.5">{isBn ? 'সারা বিশ্বে যেকোনো ইউজার দেখতে পাবে' : 'Visible everywhere worldwide'}</div>
@@ -397,7 +397,7 @@
 									: 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'}"
 							>
 								<div class="text-xs flex items-center gap-1.5">
-									<span>🎯</span>
+									<Target class="w-3.5 h-3.5 shrink-0" />
 									<span>{isBn ? 'নির্দিষ্ট দেশসমূহ' : 'Specific Countries'}</span>
 								</div>
 								<div class="text-[10px] opacity-80 mt-0.5">{isBn ? 'শুধু বাছাইকৃত দেশের ইউজারদের দেখানো হবে' : 'Target select markets'}</div>
@@ -425,9 +425,9 @@
 											? 'bg-indigo-600 text-white border-indigo-600 shadow-2xs'
 											: 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'}"
 									>
-										<span>{c.code === 'BD' ? '🇧🇩' : c.code === 'GB' ? '🇬🇧' : c.code === 'US' ? '🇺🇸' : '🌍'}</span>
+										<Globe class="w-3.5 h-3.5 shrink-0 opacity-80" />
+										<span class="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold {checked ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'}">{c.code}</span>
 										<span>{c.name}</span>
-										<span class="text-[10px] opacity-75 font-mono">({c.code})</span>
 									</button>
 								{/each}
 							</div>

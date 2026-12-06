@@ -15,6 +15,7 @@
   import PortalThemeSwitcher from "$lib/components/shared/portal-theme-switcher.svelte";
   import NotificationBell from "$lib/components/shared/notification-bell.svelte";
   import AdminNavbarCallBar from "$lib/components/admin/AdminNavbarCallBar.svelte";
+  import PortalBackButton from "$lib/components/shared/portal-back-button.svelte";
   import { auth } from "$lib/stores/auth.svelte";
   import { t, i18n } from "$lib/i18n/index.svelte.js";
 
@@ -54,6 +55,7 @@
     >
       <MenuIcon class="w-4 h-4" />
     </button>
+    <PortalBackButton home="/admin" compact />
     <a href="/admin" class="flex items-center gap-2 shrink-0 group">
       <div
         class="w-8 h-8 rounded-xl bg-gradient-to-br from-[#5B4DFF] to-indigo-600 flex items-center justify-center text-white shadow-sm shadow-[#5B4DFF]/25"
@@ -110,6 +112,8 @@
         <PanelLeftOpen class="w-4 h-4 text-[#5B4DFF]" />
       {/if}
     </button>
+
+    <PortalBackButton home="/admin" />
 
     <h2 class="text-base font-extrabold text-slate-900 tracking-tight">
       {currentTitle}

@@ -21,7 +21,7 @@ export const THEME_PRESETS: ThemePreset[] = [
 		primaryHover: '#00D16B',
 		accentBg: '#0A291E',
 		description: 'কাজি সুপার-অ্যাপের অফিসিয়াল ডার্ক অবসিডিয়ান ও নিয়ন এমেরাল্ড প্রিমিয়াম থিম',
-		icon: '💚',
+		icon: 'emerald',
 		tag: 'Official'
 	},
 	{
@@ -32,7 +32,7 @@ export const THEME_PRESETS: ThemePreset[] = [
 		primaryHover: '#4838F5',
 		accentBg: '#ECEAFE',
 		description: 'কাজি সুপার-অ্যাপের ক্লাসিক ফিনটেক-ফুড বেগুনি থিম',
-		icon: '👑',
+		icon: 'crown',
 		tag: 'Classic'
 	},
 	{
@@ -43,7 +43,7 @@ export const THEME_PRESETS: ThemePreset[] = [
 		primaryHover: '#C2185B',
 		accentBg: '#FCE7F3',
 		description: 'জনপ্রিয় ফুড ও ডেলিভারি প্ল্যাটফর্মের মতো প্রাণবন্ত ও আকর্ষণীয় পিঙ্ক থিম',
-		icon: '🌸',
+		icon: 'flower',
 		tag: 'Popular'
 	},
 	{
@@ -54,7 +54,7 @@ export const THEME_PRESETS: ThemePreset[] = [
 		primaryHover: '#059669',
 		accentBg: '#D1FAE5',
 		description: '১০-মিনিট সুপারমার্ট, গ্রোসারি, ফ্রেশ ভেজিটেবল ও অর্গানিক গ্রিন স্টাইল',
-		icon: '⚡',
+		icon: 'zap',
 		tag: 'Grocery'
 	},
 	{
@@ -65,7 +65,7 @@ export const THEME_PRESETS: ThemePreset[] = [
 		primaryHover: '#0369A1',
 		accentBg: '#E0F2FE',
 		description: 'ক্লিন, প্রফেশনাল, কর্পোরেট ও টেক-ফোকাসড আধুনিক ব্লু লুক',
-		icon: '🌊',
+		icon: 'waves',
 		tag: 'Modern'
 	},
 	{
@@ -76,7 +76,7 @@ export const THEME_PRESETS: ThemePreset[] = [
 		primaryHover: '#D97706',
 		accentBg: '#FEF3C7',
 		description: 'বার্গার, পিজ্জা ও ফাস্টফুডের জন্য ক্ষুধাবর্ধক উষ্ণ গোল্ডেন অ্যাম্বার',
-		icon: '🔥',
+		icon: 'flame',
 		tag: 'FastFood'
 	},
 	{
@@ -87,7 +87,7 @@ export const THEME_PRESETS: ThemePreset[] = [
 		primaryHover: '#4F46E5',
 		accentBg: '#E0E7FF',
 		description: 'অভিজাত ড্রিম ইন্ডিগো কালার—ডার্ক ও অ্যামোলেড মোডের সাথে অসাধারণ',
-		icon: '🌌',
+		icon: 'sparkles',
 		tag: 'Luxury'
 	},
 	{
@@ -98,7 +98,7 @@ export const THEME_PRESETS: ThemePreset[] = [
 		primaryHover: '#E11D48',
 		accentBg: '#FFE4E6',
 		description: 'মেগা অফার, ডিসকাউন্ট ফ্লাশ সেল এবং স্পাইসি ফুড আইটেমের জন্য উপযুক্ত',
-		icon: '💎',
+		icon: 'gem',
 		tag: 'Deals'
 	},
 	{
@@ -109,7 +109,7 @@ export const THEME_PRESETS: ThemePreset[] = [
 		primaryHover: '#0D9488',
 		accentBg: '#CCFBF1',
 		description: 'চোখের জন্য শান্ত ও আরামদায়ক রিফ্রেশিং পেপারমিন্ট ও টিল ব্লেন্ড',
-		icon: '🌿',
+		icon: 'leaf',
 		tag: 'Fresh'
 	}
 ];

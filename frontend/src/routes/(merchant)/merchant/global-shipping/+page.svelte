@@ -241,8 +241,9 @@
 			<ArrowLeft class="w-5 h-5 text-slate-600 dark:text-slate-300" />
 		</a>
 		<div>
-			<h1 class="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
-				{isBn ? '🌍 গ্লোবাল শিপিং' : '🌍 Global Shipping'}
+			<h1 class="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
+				<Globe class="w-5 h-5 sm:w-6 sm:h-6 text-[#5B4DFF] dark:text-[#00EB79] shrink-0" />
+				<span>{isBn ? 'গ্লোবাল শিপিং' : 'Global Shipping'}</span>
 			</h1>
 			<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
 				{isBn ? 'আপনার পণ্য বিশ্বব্যাপী বিক্রি করুন' : 'Sell your products worldwide'}
@@ -377,7 +378,11 @@
 											onclick={() => { toggleCountry(country.code); showCountryDropdown = false; }}
 											class="w-full px-3 py-2 text-left text-sm text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/5 cursor-pointer flex items-center gap-2"
 										>
-											<span class="text-base">{country.code === 'BD' ? '🇧🇩' : country.code === 'IN' ? '🇮🇳' : country.code === 'US' ? '🇺🇸' : country.code === 'GB' ? '🇬🇧' : country.code === 'AE' ? '🇦🇪' : country.code === 'SA' ? '🇸🇦' : '🌍'}</span>
+											{#if country.code}
+												<span class="inline-flex items-center justify-center px-1.5 py-0.5 rounded bg-slate-100 dark:bg-white/10 border border-slate-200 dark:border-white/15 text-[10px] font-mono font-black tracking-wider text-slate-700 dark:text-slate-200 shrink-0 uppercase">{country.code}</span>
+											{:else}
+												<Globe class="w-4 h-4 text-slate-400 shrink-0" />
+											{/if}
 											{country.name}
 										</button>
 									{/each}

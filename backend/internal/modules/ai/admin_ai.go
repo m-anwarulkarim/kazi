@@ -156,7 +156,7 @@ Verified Live Platform Metrics (Last %d days):
 - Users: %d total (+%d new)
 - Merchants: %d total (%d active)
 - Drivers: %d total (%d online right now)
-- Open Support Tickets: %d | Avg Rating: %.2f★ (%d reviews)
+- Open Support Tickets: %d | Avg Rating: %.2f/5 (%d reviews)
 - Top Merchants: %s
 
 Provide a clear answer + 1 concrete operational recommendation.`,
@@ -313,7 +313,7 @@ func buildBIPresentation(q string, s platformBISnapshot) (intent, sqlPreview str
 		sqlPreview = fmt.Sprintf("SELECT m.business_name, COUNT(o.id) AS orders, SUM(o.total_amount)/100.0 AS revenue_bdt, m.rating_avg\nFROM orders o JOIN merchants m ON m.id = o.merchant_id\nWHERE o.created_at >= NOW() - INTERVAL '%d days' AND o.status != 'cancelled'\nGROUP BY m.id ORDER BY revenue_bdt DESC LIMIT 5;", s.WindowDays)
 		cols = []string{"মার্চেন্ট নাম", "অর্ডার সংখ্যা", "Total বিক্রি (BDT)", "রেটিং"}
 		for _, m := range s.TopMerchants {
-			rows = append(rows, []string{m.Name, fmt.Sprintf("%d", m.Orders), fmt.Sprintf("%.0f", float64(m.RevenueRaw)/100.0), fmt.Sprintf("%.1f★", m.Rating)})
+			rows = append(rows, []string{m.Name, fmt.Sprintf("%d", m.Orders), fmt.Sprintf("%.0f", float64(m.RevenueRaw)/100.0), fmt.Sprintf("%.1f/5", m.Rating)})
 		}
 		kpis = []BIKPICard{
 			{Label: "Total merchants", Value: fmt.Sprintf("%d", s.TotalMerchants), Hint: fmt.Sprintf("%d active", s.ActiveMerchants)},
@@ -369,13 +369,13 @@ func buildBIPresentation(q string, s platformBISnapshot) (intent, sqlPreview str
 			{fmt.Sprintf("Last %d day total revenue", s.WindowDays), fmt.Sprintf("%.0f", s.RevenueWindowBDT)},
 			{"Total users / new users", fmt.Sprintf("%d (+%d new)", s.TotalUsers, s.NewUsersWindow)},
 			{"Active merchants / online riders", fmt.Sprintf("%d merchant · %d rider", s.ActiveMerchants, s.OnlineDrivers)},
-			{"Open support tickets / avg rating", fmt.Sprintf("%d tickets · %.2f★", s.OpenSupportTickets, s.AvgReviewRating)},
+			{"Open support tickets / avg rating", fmt.Sprintf("%d tickets · %.2f/5", s.OpenSupportTickets, s.AvgReviewRating)},
 		}
 		kpis = []BIKPICard{
 			{Label: fmt.Sprintf("%d dayের revenue", s.WindowDays), Value: fmt.Sprintf("%.0f", s.RevenueWindowBDT), Hint: fmt.Sprintf("Today %.0f", s.RevenueTodayBDT)},
 			{Label: "Total order", Value: fmt.Sprintf("%d", s.OrdersWindow), Hint: fmt.Sprintf("%.1f%% cancelled", s.CancelRatePct)},
 			{Label: "Online riders", Value: fmt.Sprintf("%d / %d", s.OnlineDrivers, s.TotalDrivers)},
-			{Label: "ওপেন tickets", Value: fmt.Sprintf("%d", s.OpenSupportTickets), Hint: fmt.Sprintf("%.1f★ average Rating", s.AvgReviewRating)},
+			{Label: "ওপেন tickets", Value: fmt.Sprintf("%d", s.OpenSupportTickets), Hint: fmt.Sprintf("%.1f/5 average Rating", s.AvgReviewRating)},
 		}
 	}
 
@@ -611,7 +611,7 @@ func buildFallbackMarketingVariants(req MarketingGenRequest, offer string) *Mark
 		Variants: []MarketingCopyVariant{
 			{
 				VariantLabel: "ভ্যারিয়েন্ট A — ফ্ল্যাশ আর্জেন্সি",
-				Title:        "⚡ ঝড়ো offer! প্রিয় foodে দারুণ discount!",
+				Title:        "ঝড়ো offer! প্রিয় foodে দারুণ discount!",
 				Body:         fmt.Sprintf("ক্ষুধা লেগেছে? এখনই KAZI-তে order করে উপভোগ please %s — offer সীমিত সময়ের for!", offer),
 				CTA:          "এখনই order please",
 				PromoCode:    "KAZI30",
@@ -619,7 +619,7 @@ func buildFallbackMarketingVariants(req MarketingGenRequest, offer string) *Mark
 			},
 			{
 				VariantLabel: "ভ্যারিয়েন্ট B — আবেগী ও বন্ধুত্বপূর্ণ",
-				Title:        "🍲 Today রান্না থাক, গরম food আসছে দরজায়!",
+				Title:        "Today রান্না থাক, গরম food আসছে দরজায়!",
 				Body:         fmt.Sprintf("পরিorর or বন্ধুদের সাথে আড্ডা জমুক pickের foodে। সাথে পাচ্ছেন %s!", offer),
 				CTA:          "মেনু দেখুন",
 				PromoCode:    "ADDA25",
@@ -627,7 +627,7 @@ func buildFallbackMarketingVariants(req MarketingGenRequest, offer string) *Mark
 			},
 			{
 				VariantLabel: "ভ্যারিয়েন্ট C — প্রিমিয়াম / VIP offer",
-				Title:        "👑 for you স্পেশাল KAZI রিওয়ার্ড!",
+				Title:        "for you স্পেশাল KAZI রিওয়ার্ড!",
 				Body:         fmt.Sprintf("আমাদের প্রিয় গ্রাহক হিসেবে your পরবর্তী orderে আনলক হয়েছে %s। এখনই ক্লেইম please।", offer),
 				CTA:          "offer নিন",
 				PromoCode:    "KAZIVIP",

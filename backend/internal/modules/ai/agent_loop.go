@@ -812,12 +812,12 @@ func (s *AIService) executePlaceOrder(ctx context.Context, state *AgentState) (*
 	state.TotalSpent += cart.Total
 
 	reply := fmt.Sprintf(
-		"your order Successভাবে দেওয়া হয়েছে! 🎉\n\norder নম্বর: **%s**\nTotal: **%.0f**\nপেমেন্ট: ক্যাশ অন Delivery\n\norder ট্র্যাক করতে পারবেন।",
+		"your order Successভাবে দেওয়া হয়েছে!\n\norder নম্বর: **%s**\nTotal: **%.0f**\nপেমেন্ট: ক্যাশ অন Delivery\n\norder ট্র্যাক করতে পারবেন।",
 		orderNumber, cart.Total,
 	)
 	if state.Lang == "en" {
 		reply = fmt.Sprintf(
-			"Your order has been placed successfully! 🎉\n\nOrder #: **%s**\nTotal: **%.0f**\nPayment: Cash on Delivery\n\nYou can track your order.",
+			"Your order has been placed successfully!\n\nOrder #: **%s**\nTotal: **%.0f**\nPayment: Cash on Delivery\n\nYou can track your order.",
 			orderNumber, cart.Total,
 		)
 	}

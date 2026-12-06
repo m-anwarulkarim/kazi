@@ -799,7 +799,7 @@ const adminOps: Partial<Record<AdminOpsKeys, string>> = {
 	bonus_amount_bdt: "مبلغ المكافأة (BDT)",
 	bonus_amount_must_be_0: "يجب أن يكون مبلغ المكافأة > 0",
 	challenge_name: "اسم التحدي",
-	claimed: "تمت المطالبة ✓",
+	claimed: "تمت المطالبة",
 	click_the_new_incentive_button_above_to_launch_you: "اضغط على زر \"+ حافز جديد\" أعلاه لإطلاق أول تحدي توصيل لك.",
 	create_first_incentive: "إنشاء أول حافز",
 	create_incentive: "إنشاء حافز",
@@ -982,7 +982,7 @@ const adminOps: Partial<Record<AdminOpsKeys, string>> = {
 	this_rider_has_been_approved_and_is_active_in_the: "تمت الموافقة على هذا المندوب وهو نشط في الأسطول.",
 	vehicle_city: "المركبة والمدينة",
 	verify_kyc_documents_driving_licenses_vehicle_info: "تحقق من مستندات KYC، رخص القيادة، معلومات المركبة، وفعّل المناديب الجدد.",
-	warning_application_not_yet_reviewed: "⚠️ تحذير: الطلب لم يُراجع بعد",
+	warning_application_not_yet_reviewed: "تحذير: الطلب لم يُراجع بعد",
 	when_new_riders_apply_they_will_appear_here: "عندما يتقدم مناديب جدد، سيظهرون هنا.",
 
 	// ---------------------------------------------------------------------------
@@ -1049,7 +1049,7 @@ const adminOps: Partial<Record<AdminOpsKeys, string>> = {
 	outdated: " · قديم",
 	outdated_location: "موقع قديم",
 	realtime_rider_locations_and_delivery_fleet_monito: "مواقع المناديب في الوقت الفعلي ومراقبة أسطول التوصيل (PostGIS + Leaflet)",
-	release_52: "⚡ تحرير",
+	release_52: "تحرير",
 	release_rider_set_online: "تحرير المندوب وتعيينه متصلاً",
 	set_offline: "تعيين غير متصل",
 	set_online: "تعيين متصل",

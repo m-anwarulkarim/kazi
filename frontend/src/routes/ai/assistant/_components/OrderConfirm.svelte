@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Check, MapPin, Store, Wallet } from 'lucide-svelte';
+	import { Check, Clock, MapPin, Store, Wallet } from 'lucide-svelte';
   import { i18n } from '$lib/i18n/index.svelte.js';
 
   let {
@@ -33,7 +33,7 @@
       <span>{i18n.isBangla ? 'মোট:' : 'Total:'} {formatPrice(total)}</span>
     </div>
     <div class="detail-row">
-      <span>⏱️</span>
+      <Clock class="h-4 w-4" strokeWidth={2} aria-hidden="true" />
       <span>{i18n.isBangla ? `আনুমানিক সময়: ${estimatedTime} মিনিট` : `Estimated Time: ${estimatedTime} mins`}</span>
     </div>
   </div>

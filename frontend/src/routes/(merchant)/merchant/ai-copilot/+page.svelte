@@ -537,9 +537,10 @@
 						type="button"
 						disabled={asking}
 						onclick={() => askCopilot(qp)}
-						class="px-3 py-1.5 rounded-full text-[11px] font-bold bg-violet-50 hover:bg-violet-100 text-[#5B4DFF] border border-violet-200 transition-colors cursor-pointer disabled:opacity-50"
+						class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-bold bg-violet-50 hover:bg-violet-100 text-[#5B4DFF] border border-violet-200 transition-colors cursor-pointer disabled:opacity-50"
 					>
-						✨ {qp}
+						<Sparkles class="w-3 h-3 shrink-0" />
+						<span>{qp}</span>
 					</button>
 				{/each}
 			</div>
@@ -848,10 +849,11 @@
 								<button
 									type="button"
 									onclick={() => loadReviewPreset(rev)}
-									class="px-2.5 py-1 rounded-full bg-amber-50 hover:bg-amber-100 border border-amber-200 text-[11px] font-semibold text-amber-900 max-w-[230px] truncate cursor-pointer"
+									class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-50 hover:bg-amber-100 border border-amber-200 text-[11px] font-semibold text-amber-900 max-w-[230px] cursor-pointer"
 									title={rev.comment}
 								>
-									⭐ {formatNumber(Math.round(rev.rating))} · {rev.comment}
+									<Star class="w-3 h-3 fill-amber-400 text-amber-500 shrink-0" />
+									<span class="truncate">{formatNumber(Math.round(rev.rating))} · {rev.comment}</span>
 								</button>
 							{/each}
 						</div>
@@ -878,17 +880,20 @@
 							<label for="review-rating" class="text-xs font-bold text-slate-700 block mb-1">
 								{t('mcop_metric_rating')}
 							</label>
-							<select
-								id="review-rating"
-								bind:value={reviewRating}
-								class="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-xs outline-none focus:border-amber-500"
-							>
-								<option value={5}>⭐ {formatNumber(5)} {t('stars')}</option>
-								<option value={4}>⭐ {formatNumber(4)} {t('stars')}</option>
-								<option value={3}>⭐ {formatNumber(3)} {t('stars')}</option>
-								<option value={2}>⭐ {formatNumber(2)} {t('stars')}</option>
-								<option value={1}>⭐ {formatNumber(1)} {t('star')}</option>
-							</select>
+							<div class="relative">
+								<Star class="w-3.5 h-3.5 fill-amber-400 text-amber-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+								<select
+									id="review-rating"
+									bind:value={reviewRating}
+									class="w-full h-10 pl-8 pr-3 rounded-xl border border-slate-200 bg-white text-xs outline-none focus:border-amber-500"
+								>
+									<option value={5}>{formatNumber(5)} {t('stars')}</option>
+									<option value={4}>{formatNumber(4)} {t('stars')}</option>
+									<option value={3}>{formatNumber(3)} {t('stars')}</option>
+									<option value={2}>{formatNumber(2)} {t('stars')}</option>
+									<option value={1}>{formatNumber(1)} {t('star')}</option>
+								</select>
+							</div>
 						</div>
 
 						<div>

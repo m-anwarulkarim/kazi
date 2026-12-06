@@ -118,10 +118,10 @@ func (h *Handler) GetAdminGeoEventsOverview(w http.ResponseWriter, r *http.Reque
 			score = 99.0
 		}
 		surgeLevel := "Normal"
-		recMsg := fmt.Sprintf("🔥 %s এলাকায় গরম গরম খাবারের বিশেষ অফার! অর্ডার করুন ৩০ মিনিটে।", rh.ZoneName)
+		recMsg := fmt.Sprintf("%s এলাকায় গরম গরম খাবারের বিশেষ অফার! অর্ডার করুন ৩০ মিনিটে।", rh.ZoneName)
 		if rh.ActiveOrders >= 4 || score >= 50 {
 			surgeLevel = "High Surge"
-			recMsg = fmt.Sprintf("🎉 %s এলাকায় জমজমাট ভিড়! ক্ষুধা পেলে আপনার পছন্দের খাবার এখনই অর্ডার করুন।", rh.ZoneName)
+			recMsg = fmt.Sprintf("%s এলাকায় জমজমাট ভিড়! ক্ষুধা পেলে আপনার পছন্দের খাবার এখনই অর্ডার করুন।", rh.ZoneName)
 		} else if rh.ActiveOrders >= 2 {
 			surgeLevel = "Moderate"
 		}
@@ -352,7 +352,7 @@ func (h *Handler) TriggerCrowdSpikePromo(w http.ResponseWriter, r *http.Request)
 	}
 
 	if req.Title == "" {
-		req.Title = fmt.Sprintf("🔥 %s এলাকায় স্পেশাল ক্রাউড ডিল!", req.ZoneName)
+		req.Title = fmt.Sprintf("%s এলাকায় স্পেশাল ক্রাউড ডিল!", req.ZoneName)
 	}
 	if req.Body == "" {
 		req.Body = "আপনার আশেপাশে এখন চমৎকার খাবারের অফার চলছে। দ্রুততম ডেলিভারিতে এখনই অর্ডার করুন!"

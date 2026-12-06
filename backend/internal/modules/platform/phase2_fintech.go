@@ -185,7 +185,7 @@ func (h *Handler) ListSavingsPockets(w http.ResponseWriter, r *http.Request) {
 		CreatedAt  time.Time  `json:"created_at"`
 	}
 	_ = h.db.WithContext(r.Context()).Raw(`
-		SELECT sp.id, sp.name, sp.goal_amount, sp.balance, COALESCE(sp.emoji, '🎯') AS emoji, sp.is_locked, sp.target_date, sp.created_at
+		SELECT sp.id, sp.name, sp.goal_amount, sp.balance, COALESCE(sp.emoji, 'target') AS emoji, sp.is_locked, sp.target_date, sp.created_at
 		FROM wallet_savings_pockets sp
 		JOIN wallets wa ON wa.id = sp.wallet_id
 		WHERE wa.user_id = ?
@@ -234,7 +234,7 @@ func (h *Handler) CreateSavingsPocket(w http.ResponseWriter, r *http.Request) {
 	}
 	emoji := strings.TrimSpace(req.Emoji)
 	if emoji == "" {
-		emoji = "🎯"
+		emoji = "target"
 	}
 	var goalPtr *int64
 	if req.GoalBDT > 0 {

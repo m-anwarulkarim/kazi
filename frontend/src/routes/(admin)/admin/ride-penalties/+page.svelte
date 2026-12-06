@@ -2,6 +2,21 @@
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
 	import { toast } from 'svelte-sonner';
+	import {
+		Car,
+		Settings,
+		Siren,
+		ClipboardList,
+		UtensilsCrossed,
+		Save,
+		RefreshCw,
+		Clock,
+		XCircle,
+		Ban,
+		AlertTriangle,
+		CheckCircle2,
+		Search
+	} from 'lucide-svelte';
 
 	// Settings
 	let settings = $state({
@@ -108,23 +123,27 @@
 </svelte:head>
 
 <div class="max-w-6xl mx-auto p-6">
-	<h1 class="text-2xl font-bold mb-1">🚗 রাইড পেনাল্টি ম্যানেজমেন্ট</h1>
+	<h1 class="text-2xl font-bold mb-1 flex items-center gap-2">
+		<Car class="w-6 h-6 text-indigo-600 shrink-0" />
+		<span>রাইড পেনাল্টি ম্যানেজমেন্ট</span>
+	</h1>
 	<p class="text-sm text-gray-500 mb-6">Auto-assign সেটিংস, জরিমানা কনফিগারেশন এবং লগ</p>
 
 	<!-- Tabs -->
 	<div class="flex gap-1 mb-6 border-b">
 		{#each [
-			{ key: 'settings', label: '⚙️ সেটিংস' },
-			{ key: 'penalties', label: '🚨 জরিমানা তালিকা' },
-			{ key: 'logs', label: '📋 অফার লগ' }
+			{ key: 'settings', label: 'সেটিংস', icon: Settings },
+			{ key: 'penalties', label: 'জরিমানা তালিকা', icon: Siren },
+			{ key: 'logs', label: 'অফার লগ', icon: ClipboardList }
 		] as tab}
 			<button
-				class="px-4 py-2 text-sm font-medium border-b-2 transition-colors {activeTab === tab.key
+				class="px-4 py-2 text-sm font-medium border-b-2 transition-colors inline-flex items-center gap-1.5 {activeTab === tab.key
 					? 'border-indigo-500 text-indigo-600'
 					: 'border-transparent text-gray-500 hover:text-gray-700'}"
 				onclick={() => (activeTab = tab.key as any)}
 			>
-				{tab.label}
+				<tab.icon class="w-4 h-4 shrink-0" />
+				<span>{tab.label}</span>
 			</button>
 		{/each}
 	</div>
@@ -136,8 +155,9 @@
 			<div class="bg-gradient-to-r {settings.auto_assign_enabled ? 'from-green-50 to-emerald-50 border-green-200' : 'from-red-50 to-orange-50 border-red-200'} border rounded-xl p-5 mb-6">
 				<div class="flex items-center justify-between">
 					<div>
-						<h2 class="text-lg font-bold {settings.auto_assign_enabled ? 'text-green-800' : 'text-red-800'}">
-							{settings.auto_assign_enabled ? '🟢 Auto-Assign চালু আছে' : '🔴 Auto-Assign বন্ধ আছে'}
+						<h2 class="text-lg font-bold flex items-center gap-2 {settings.auto_assign_enabled ? 'text-green-800' : 'text-red-800'}">
+							<span class="w-2.5 h-2.5 rounded-full shrink-0 {settings.auto_assign_enabled ? 'bg-emerald-500' : 'bg-rose-500'}"></span>
+							<span>{settings.auto_assign_enabled ? 'Auto-Assign চালু আছে' : 'Auto-Assign বন্ধ আছে'}</span>
 						</h2>
 						<p class="text-sm {settings.auto_assign_enabled ? 'text-green-600' : 'text-red-600'} mt-1">চালু থাকলে রাইডারদের কাছে অটোমেটিক অ্যাসাইন হবে</p>
 					</div>
@@ -153,12 +173,18 @@
 					<div class="mt-4 flex gap-6">
 						<label class="flex items-center gap-2 cursor-pointer">
 							<input type="checkbox" bind:checked={settings.rides_auto_assign} class="w-4 h-4 text-green-600 rounded" />
-							<span class="text-sm font-medium text-gray-700">🚗 রাইড বুকিং</span>
+							<span class="text-sm font-medium text-gray-700 inline-flex items-center gap-1.5">
+								<Car class="w-4 h-4 text-indigo-600 shrink-0" />
+								<span>রাইড বুকিং</span>
+							</span>
 							<span class="text-xs text-gray-400">(সাথে সাথে)</span>
 						</label>
 						<label class="flex items-center gap-2 cursor-pointer">
 							<input type="checkbox" bind:checked={settings.food_auto_assign} class="w-4 h-4 text-green-600 rounded" />
-							<span class="text-sm font-medium text-gray-700">🍔 খাবার অর্ডার</span>
+							<span class="text-sm font-medium text-gray-700 inline-flex items-center gap-1.5">
+								<UtensilsCrossed class="w-4 h-4 text-orange-600 shrink-0" />
+								<span>খাবার অর্ডার</span>
+							</span>
 							<span class="text-xs text-gray-400">(merchant accept করলে)</span>
 						</label>
 					</div>
@@ -279,9 +305,10 @@
 				<button
 					onclick={saveSettings}
 					disabled={savingSettings}
-					class="px-6 py-2.5 bg-indigo-600 text-white rounded-lg font-medium hover:bg-indigo-700 disabled:opacity-50 transition-colors"
+					class="px-6 py-2.5 bg-indigo-600 text-white rounded-lg font-medium hover:bg-indigo-700 disabled:opacity-50 transition-colors inline-flex items-center gap-2"
 				>
-					{savingSettings ? 'সেভ হচ্ছে...' : '💾 সেটিংস সেভ করুন'}
+					<Save class="w-4 h-4 shrink-0" />
+					<span>{savingSettings ? 'সেভ হচ্ছে...' : 'সেটিংস সেভ করুন'}</span>
 				</button>
 			</div>
 		</div>
@@ -294,9 +321,10 @@
 				<h2 class="text-lg font-semibold">জরিমানা তালিকা</h2>
 				<button
 					onclick={loadPenalties}
-					class="text-sm text-indigo-600 hover:text-indigo-800"
+					class="text-sm text-indigo-600 hover:text-indigo-800 inline-flex items-center gap-1.5"
 				>
-					🔄 রিফ্রেশ
+					<RefreshCw class="w-3.5 h-3.5 shrink-0" />
+					<span>রিফ্রেশ</span>
 				</button>
 			</div>
 
@@ -325,11 +353,23 @@
 										<div class="text-xs text-gray-400">{p.driver_phone || ''}</div>
 									</td>
 									<td class="px-4 py-3">
-										<span class="px-2 py-0.5 rounded-full text-xs font-medium {penaltyBadge(p.penalty_type)}">
-											{p.penalty_type === 'timeout' ? '⏰ Timeout' : p.penalty_type === 'decline' ? '❌ Decline' : '🚫 Cancel'}
+										<span class="px-2 py-0.5 rounded-full text-xs font-medium inline-flex items-center gap-1 {penaltyBadge(p.penalty_type)}">
+											{#if p.penalty_type === 'timeout'}
+												<Clock class="w-3 h-3 shrink-0" />
+												<span>Timeout</span>
+											{:else if p.penalty_type === 'decline'}
+												<XCircle class="w-3 h-3 shrink-0" />
+												<span>Decline</span>
+											{:else}
+												<Ban class="w-3 h-3 shrink-0" />
+												<span>Cancel</span>
+											{/if}
 										</span>
 										{#if p.is_warning}
-											<span class="ml-1 text-xs text-yellow-600">⚠️ Warning</span>
+											<span class="ml-1 text-xs text-yellow-600 inline-flex items-center gap-1">
+												<AlertTriangle class="w-3 h-3 shrink-0" />
+												<span>Warning</span>
+											</span>
 										{/if}
 									</td>
 									<td class="px-4 py-3 font-medium">
@@ -342,9 +382,15 @@
 										{#if p.is_warning}
 											<span class="text-gray-400">N/A</span>
 										{:else if p.deducted}
-											<span class="text-green-600">✅ হ্যাঁ</span>
+											<span class="text-green-600 inline-flex items-center gap-1">
+												<CheckCircle2 class="w-3.5 h-3.5 shrink-0" />
+												<span>হ্যাঁ</span>
+											</span>
 										{:else}
-											<span class="text-red-500">❌ বাকি</span>
+											<span class="text-red-500 inline-flex items-center gap-1">
+												<XCircle class="w-3.5 h-3.5 shrink-0" />
+												<span>বাকি</span>
+											</span>
 										{/if}
 									</td>
 									<td class="px-4 py-3 text-gray-500 text-xs">
@@ -372,9 +418,10 @@
 				/>
 				<button
 					onclick={loadOfferLogs}
-					class="text-sm bg-indigo-50 text-indigo-600 px-3 py-1.5 rounded-lg hover:bg-indigo-100"
+					class="text-sm bg-indigo-50 text-indigo-600 px-3 py-1.5 rounded-lg hover:bg-indigo-100 inline-flex items-center gap-1.5"
 				>
-					🔍 ফিল্টার
+					<Search class="w-3.5 h-3.5 shrink-0" />
+					<span>ফিল্টার</span>
 				</button>
 			</div>
 

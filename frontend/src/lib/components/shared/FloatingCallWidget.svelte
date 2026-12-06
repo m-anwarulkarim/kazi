@@ -4,7 +4,7 @@
 	import { auth } from '$lib/stores/auth.svelte';
 	import { callStore } from '$lib/stores/call.svelte';
 	import { i18n } from '$lib/i18n/index.svelte.js';
-	import { Phone, PhoneIncoming, PhoneOff, Mic, MicOff, Headphones, Users, Star, X } from 'lucide-svelte';
+	import { Phone, PhoneIncoming, PhoneOff, Mic, MicOff, Headphones, Users, Star, X, Bell, AlertTriangle, Pause } from 'lucide-svelte';
 
 	let isBn = $derived(i18n.isBangla);
 	let isPortal = $derived(
@@ -88,13 +88,13 @@
 						{#if callStore.callState === 'calling'}
 							{isBn ? 'কলিং... (সংযোগ খোঁজা হচ্ছে)' : 'Calling... (Connecting)'}
 						{:else if callStore.callState === 'ringing'}
-							🔔 {isBn ? 'রিংইং... (অপর প্রান্তে রিং বাজছে)' : 'Ringing...'}
+							<span class="inline-flex items-center gap-1"><Bell class="w-3 h-3 animate-bounce" /> {isBn ? 'রিংইং... (অপর প্রান্তে রিং বাজছে)' : 'Ringing...'}</span>
 						{:else if callStore.callState === 'connecting'}
 							{isBn ? 'কানেক্ট হচ্ছে...' : 'Connecting HD audio...'}
 						{:else if callStore.callState === 'unavailable'}
-							⚠️ {callStore.statusNotice || (isBn ? 'এখন অফলাইনে আছেন' : 'Currently unavailable')}
+							<span class="inline-flex items-center gap-1"><AlertTriangle class="w-3 h-3 shrink-0" /> {callStore.statusNotice || (isBn ? 'এখন অফলাইনে আছেন' : 'Currently unavailable')}</span>
 						{:else if callStore.onHold}
-							⏸ <span class="text-amber-300">{isBn ? 'হোল্ডে রাখা হয়েছে — অনুগ্রহ করে অপেক্ষা করুন...' : 'On Hold — Please wait...'}</span>
+							<span class="inline-flex items-center gap-1 text-amber-300"><Pause class="w-3 h-3 shrink-0" /> {isBn ? 'হোল্ডে রাখা হয়েছে — অনুগ্রহ করে অপেক্ষা করুন...' : 'On Hold — Please wait...'}</span>
 						{:else}
 							● {callStore.roleMode === 'callee'
 								? isBn

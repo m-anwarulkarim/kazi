@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { i18n, formatNumber, t} from '$lib/i18n/index.svelte.js';
 	import { Button } from '$lib/components/ui/button/index.js';
-	import { Wallet, CheckCircle2, Zap, X, Loader2 } from 'lucide-svelte';
+	import { Wallet, Check, CheckCircle2, Zap, X, Loader2 } from 'lucide-svelte';
 	import { formatMoney, getMethodLabel } from '../helpers';
 
 	let { payouts, selectedMethod, accountNumber, accountName, bankName, saveAccount, showConfirmModal, submitting, walletBalancePaisa, activeMethodConfig, parsedAmountPaisa, activeFeePercent, estimatedFeePaisa, estimatedNetPaisa, projectedWalletBalancePaisa, submitPayout, closeModals } = $props();
@@ -63,8 +63,8 @@
 						</span>
 						<span class="font-bold text-slate-900 dark:text-white inline-flex items-center gap-1.5">
 							{getMethodLabel(activeMethodConfig)}
-							<span class="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
-								({i18n.isBangla ? activeMethodConfig.etaBn : activeMethodConfig.etaEn})
+							<span class="text-[10px] font-semibold text-slate-500 dark:text-slate-400 inline-flex items-center gap-0.5">
+								({i18n.isBangla ? activeMethodConfig.etaBn : activeMethodConfig.etaEn}{#if activeMethodConfig.value === 'wallet'}<Zap class="w-2.5 h-2.5 text-[#5B4DFF] dark:text-violet-300 shrink-0" />{/if})
 							</span>
 						</span>
 					</div>
@@ -152,8 +152,9 @@
 							</div>
 						{/if}
 						{#if saveAccount}
-							<p class="text-[10px] font-semibold text-[#5B4DFF] dark:text-violet-400 pt-1">
-								✓ {t('account_will_be_saved_for_future_payouts')}
+							<p class="text-[10px] font-semibold text-[#5B4DFF] dark:text-violet-400 pt-1 inline-flex items-center gap-1">
+								<Check class="w-3 h-3 shrink-0" />
+								<span>{t('account_will_be_saved_for_future_payouts')}</span>
 							</p>
 						{/if}
 					</div>

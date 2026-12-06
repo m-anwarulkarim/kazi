@@ -53,6 +53,7 @@
     Plane,
     Users,
     Loader2,
+    Phone,
   } from "lucide-svelte";
 
   let isBn = $derived(i18n.isBangla);
@@ -774,7 +775,8 @@
               disabled={callStore.callState !== "idle"}
               class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#00EB79] hover:bg-[#00d66c] text-[#04110D] text-[11px] font-black shadow-sm cursor-pointer transition-colors disabled:opacity-60"
             >
-              <span>📞 {i18n.isBangla ? "স্টোরে ফ্রি কল দিন" : "Call Store (Free)"}</span>
+              <Phone class="w-3.5 h-3.5 shrink-0" />
+              <span>{i18n.isBangla ? "স্টোরে ফ্রি কল দিন" : "Call Store (Free)"}</span>
             </button>
           {/if}
         </div>
