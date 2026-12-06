@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
-	import { UtensilsCrossed, Search, Eye, LogOut } from 'lucide-svelte';
+	import { Store, Search, Eye, LogOut } from 'lucide-svelte';
 	import { toast } from 'svelte-sonner';
 	import { auth } from '$lib/stores/auth.svelte';
 	import { t, i18n } from '$lib/i18n/index.svelte.js';
@@ -80,7 +80,7 @@
 	<div class="h-18 flex items-center {sidebarOpen ? 'justify-between px-5' : 'justify-center px-2'} border-b border-slate-100 shrink-0">
 		<a href="/merchant" class="flex items-center gap-3 group min-w-0" title="KAZI MERCHANT">
 			<div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-[#5B4DFF] to-indigo-600 flex items-center justify-center text-white font-black text-lg shadow-sm shadow-[#5B4DFF]/25 shrink-0">
-				<UtensilsCrossed class="w-5 h-5" />
+				<Store class="w-5 h-5" />
 			</div>
 			{#if sidebarOpen}
 				<div class="min-w-0">

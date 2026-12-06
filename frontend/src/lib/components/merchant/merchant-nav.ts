@@ -1,8 +1,10 @@
 import {
-	CookingPot,
+	LayoutDashboard,
+	ClipboardList,
 	ShoppingBag,
 	Bike,
-	UtensilsCrossed,
+	Layers,
+	CalendarCheck,
 	BarChart3,
 	Tag,
 	Sparkles,
@@ -56,11 +58,11 @@ export function getMerchantMainNavItems(
 	const badge = (n?: number) => (n && n > 0 ? String(n) : undefined);
 
 	const items: MerchantNavItem[] = [
-		// Kitchen Operations
+		// Live Operations
 		{
 			title: t('live_kds'),
 			href: '/merchant',
-			icon: CookingPot,
+			icon: LayoutDashboard,
 			feature: 'dashboard',
 			badge: badge(merchantOrders) || (t('pm_live')),
 			badgeType: badge(merchantOrders) ? ('count' as const) : 'live',
@@ -69,7 +71,7 @@ export function getMerchantMainNavItems(
 		{
 			title: t('kanban_kds'),
 			href: '/merchant/kds',
-			icon: CookingPot,
+			icon: ClipboardList,
 			feature: 'kds',
 			badge: badge(merchantOrders) || 'KDS',
 			badgeType: badge(merchantOrders) ? ('count' as const) : 'default'
@@ -93,7 +95,7 @@ export function getMerchantMainNavItems(
 		{
 			title: t('menu_and_stock'),
 			href: '/merchant/menu',
-			icon: UtensilsCrossed,
+			icon: Layers,
 			feature: 'menu',
 			badge: t('active_7'),
 			badgeType: 'default'
@@ -101,7 +103,7 @@ export function getMerchantMainNavItems(
 		{
 			title: isBn ? 'ডাইন-ইন ও টেবিল QR' : 'Dine-In & Table QR',
 			href: '/merchant/reservations',
-			icon: UtensilsCrossed,
+			icon: CalendarCheck,
 			badge: 'QR',
 			badgeType: 'ai'
 		},

@@ -1,0 +1,152 @@
+<script lang="ts">
+	import { onDestroy } from 'svelte';
+	import { page } from '$app/state';
+	import { auth } from '$lib/stores/auth.svelte';
+	import { callStore } from '$lib/stores/call.svelte';
+	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { Phone, PhoneIncoming, PhoneOff, Mic, MicOff, Headphones } from 'lucide-svelte';
+
+	let isBn = $derived(i18n.isBangla);
+	let isPortal = $derived(
+		page.url.pathname.startsWith('/admin') || page.url.pathname.startsWith('/merchant')
+	);
+
+	// Poll personal incoming calls whenever a Customer is logged in (Merchant & Admin have their own Navbar Call Bar)
+	$effect(() => {
+		if (auth.isLoggedIn && !isPortal) {
+			callStore.startUserIncomingPolling();
+		} else if (!isPortal) {
+			callStore.stopUserIncomingPolling();
+		}
+	});
+
+	onDestroy(() => {
+		if (!isPortal) callStore.stopUserIncomingPolling();
+	});
+
+	let topIncoming = $derived(!isPortal ? (callStore.myIncomingCalls[0] ?? null) : null);
+	let showOutgoingOrActive = $derived(
+		(callStore.roleMode === 'caller' || (callStore.roleMode === 'callee' && !isPortal)) &&
+			callStore.callState !== 'idle'
+	);
+</script>
+
+{#if showOutgoingOrActive}
+	<!-- Active / Outgoing Call Floating Widget -->
+	<div
+		class="fixed bottom-4 right-4 left-4 sm:left-auto sm:w-84 z-[90] rounded-3xl border border-[#00EB79]/40 bg-[#04110D]/95 backdrop-blur-xl text-white shadow-2xl shadow-black/50 p-4 space-y-3.5 animate-in fade-in slide-in-from-bottom-4 duration-200"
+	>
+		<div class="flex items-center justify-between gap-2">
+			<div class="flex items-center gap-2.5 min-w-0">
+				<div
+					class="w-10 h-10 rounded-2xl bg-[#00EB79]/20 border border-[#00EB79]/40 text-[#00EB79] flex items-center justify-center shrink-0"
+				>
+					<Headphones
+						class="w-5 h-5 {callStore.callState === 'calling' || callStore.callState === 'ringing'
+							? 'animate-pulse'
+							: ''}"
+					/>
+				</div>
+				<div class="min-w-0">
+					<p class="text-xs font-black truncate">
+						{#if callStore.roleMode === 'callee'}
+							{callStore.activeCall?.caller_name || 'KAZI Support'}
+						{:else}
+							{callStore.activeCall?.target_name || (isBn ? 'KAZI লাইভ সাপোর্ট' : 'KAZI Live Support')}
+						{/if}
+					</p>
+					<p
+						class="text-[11px] font-semibold {callStore.callState === 'unavailable'
+							? 'text-rose-400'
+							: 'text-[#00EB79]'}"
+					>
+						{#if callStore.callState === 'calling'}
+							{isBn ? 'কলিং... (সংযোগ খোঁজা হচ্ছে)' : 'Calling... (Connecting)'}
+						{:else if callStore.callState === 'ringing'}
+							🔔 {isBn ? 'রিংইং... (অপর প্রান্তে রিং বাজছে)' : 'Ringing...'}
+						{:else if callStore.callState === 'connecting'}
+							{isBn ? 'কানেক্ট হচ্ছে...' : 'Connecting HD audio...'}
+						{:else if callStore.callState === 'unavailable'}
+							⚠️ {callStore.statusNotice || (isBn ? 'এখন অফলাইনে আছেন' : 'Currently unavailable')}
+						{:else}
+							● {callStore.roleMode === 'callee'
+								? isBn
+									? 'সংযুক্ত'
+									: 'Connected'
+								: callStore.activeCall?.answered_by_name || (isBn ? 'সংযুক্ত' : 'Connected')} ·
+							<span class="font-mono">{callStore.formatTimer(callStore.elapsedSec)}</span>
+						{/if}
+					</p>
+				</div>
+			</div>
+			<span class="text-[9px] font-black uppercase px-2 py-0.5 rounded-full bg-white/10 text-emerald-300 shrink-0">
+				HD Audio
+			</span>
+		</div>
+
+		<div class="flex items-center justify-center gap-3 pt-1">
+			{#if callStore.callState !== 'unavailable'}
+				<button
+					type="button"
+					onclick={() => callStore.toggleMute()}
+					class="flex-1 h-10 rounded-2xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer {callStore.muted
+						? 'bg-amber-500 text-white'
+						: 'bg-white/10 hover:bg-white/20 text-white'}"
+				>
+					{#if callStore.muted}
+						<MicOff class="w-4 h-4" />
+						<span>{isBn ? 'মিউট আছে' : 'Muted'}</span>
+					{:else}
+						<Mic class="w-4 h-4" />
+						<span>{isBn ? 'মিউট' : 'Mute'}</span>
+					{/if}
+				</button>
+			{/if}
+
+			<button
+				type="button"
+				onclick={() => callStore.endCall()}
+				class="flex-1 h-10 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black flex items-center justify-center gap-1.5 shadow-md shadow-rose-600/30 cursor-pointer transition-colors"
+			>
+				<PhoneOff class="w-4 h-4" />
+				<span>{isBn ? 'কল কাটুন' : 'End Call'}</span>
+			</button>
+		</div>
+	</div>
+{:else if topIncoming}
+	<!-- Customer Incoming Call Popup (e.g. Admin calling this Customer!) -->
+	<div
+		class="fixed bottom-4 right-4 left-4 sm:left-auto sm:w-84 z-[95] rounded-3xl border-2 border-[#00EB79] bg-gradient-to-br from-emerald-950 to-[#04110D] text-white shadow-2xl shadow-emerald-900/50 p-4 space-y-3.5 animate-in fade-in slide-in-from-bottom-4 duration-200"
+	>
+		<div class="flex items-center gap-3">
+			<div class="w-11 h-11 rounded-2xl bg-[#00EB79]/20 border border-[#00EB79]/50 text-[#00EB79] flex items-center justify-center shrink-0">
+				<PhoneIncoming class="w-5 h-5 animate-bounce" />
+			</div>
+			<div class="min-w-0 flex-1">
+				<p class="text-[10px] font-black uppercase tracking-wider text-[#00EB79]">
+					{isBn ? 'ইনকামিং কল...' : 'Incoming Call...'}
+				</p>
+				<p class="text-sm font-black truncate">{topIncoming.caller_name}</p>
+				<p class="text-[11px] text-emerald-200/80 truncate">{topIncoming.topic}</p>
+			</div>
+		</div>
+		<div class="grid grid-cols-2 gap-2.5">
+			<button
+				type="button"
+				onclick={() => callStore.acceptCall(topIncoming.id, 'callee')}
+				class="h-10 rounded-2xl bg-[#00EB79] hover:bg-emerald-400 text-[#04110D] text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer"
+			>
+				<Phone class="w-4 h-4" />
+				<span>{isBn ? 'রিসিভ' : 'Accept'}</span>
+			</button>
+			<button
+				type="button"
+				onclick={() => callStore.rejectCall(topIncoming.id)}
+				class="h-10 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+			>
+				<PhoneOff class="w-4 h-4" />
+				<span>{isBn ? 'ক্যানসেল' : 'Decline'}</span>
+			</button>
+		</div>
+	</div>
+{/if}

@@ -3,6 +3,7 @@
 	import { page } from '$app/state';
 	import { api } from '$lib/api';
 	import { auth } from '$lib/stores/auth.svelte';
+	import { floatingSlot } from '$lib/actions/floating-slot';
 	import { pixel } from '$lib/utils/pixel';
 	import { normalizeStatus } from '$lib/utils';
 	import { ws } from '$lib/stores/ws.svelte';
@@ -1472,7 +1473,8 @@
 			<button
 				type="button"
 				onclick={() => (showSosModal = true)}
-				class="fixed bottom-6 right-6 z-40 flex items-center gap-2 rounded-full bg-red-600 hover:bg-red-700 text-white px-4 py-3 text-xs font-black shadow-lg shadow-red-600/30 transition-transform active:scale-95 cursor-pointer"
+				use:floatingSlot={{ order: 20 }}
+				class="relative flex items-center gap-2 rounded-full bg-red-600 hover:bg-red-700 text-white px-4 py-3 text-xs font-black shadow-lg shadow-red-600/30 transition-transform active:scale-95 cursor-pointer"
 				aria-label="Emergency SOS"
 			>
 				<AlertCircle class="w-4 h-4" />

@@ -52,6 +52,7 @@
   import LanguageSwitcher from "$lib/components/layout/language-switcher.svelte";
   import PortalThemeSwitcher from "$lib/components/shared/portal-theme-switcher.svelte";
   import NotificationBell from "$lib/components/shared/notification-bell.svelte";
+  import MerchantNavbarCallBar from "$lib/components/merchant/MerchantNavbarCallBar.svelte";
   import RoleSwitcher from "$lib/components/auth/RoleSwitcher.svelte";
   import AccountSwitcher from "$lib/components/auth/AccountSwitcher.svelte";
   import { t, i18n } from "$lib/i18n/index.svelte.js";
@@ -736,6 +737,7 @@
             <Flame class="w-4 h-4 {isBusy ? 'animate-pulse' : ''}" />
           </button>
 
+          <MerchantNavbarCallBar />
           <!-- Notifications Bell -->
           <NotificationBell
             size="compact"
@@ -868,6 +870,7 @@
 
           <Separator orientation="vertical" class="h-6 mx-0.5 bg-slate-200" />
 
+          <MerchantNavbarCallBar />
           <NotificationBell />
 
           <PortalThemeSwitcher variant="segmented" />

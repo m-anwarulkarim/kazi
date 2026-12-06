@@ -1,7 +1,37 @@
 <script lang="ts">
-	import { Flame, Bike, Store, Phone, Download, Smartphone } from 'lucide-svelte';
+	import { Flame, Bike, Store, Phone, Download, Smartphone, Headphones, X } from 'lucide-svelte';
 	import { t, i18n } from '$lib/i18n/index.svelte.js';
 	import { hardRefresh } from '$lib/utils/session-cleanup';
+	import { auth } from '$lib/stores/auth.svelte';
+	import { callStore } from '$lib/stores/call.svelte';
+
+	let showGuestCallForm = $state(false);
+	let guestName = $state('');
+	let guestPhone = $state('');
+
+	function handleFooterLiveCall() {
+		if (callStore.callState !== 'idle') return;
+		if (auth.isLoggedIn) {
+			callStore.startCall({
+				caller_name: auth.user?.full_name || 'KAZI Customer',
+				caller_phone: auth.user?.phone || '',
+				caller_role: 'customer',
+				topic: 'Website Footer Live Call'
+			});
+			return;
+		}
+		showGuestCallForm = !showGuestCallForm;
+	}
+
+	function submitGuestCall() {
+		showGuestCallForm = false;
+		callStore.startCall({
+			caller_name: guestName.trim() || 'Website Guest',
+			caller_phone: guestPhone.trim(),
+			caller_role: 'customer',
+			topic: 'Guest Live Support Call'
+		});
+	}
 </script>
 
 <footer class="w-full py-12 pb-28 lg:pb-12 mt-auto border-t border-slate-200 dark:border-white/10 bg-white dark:bg-[#04110D] text-slate-900 dark:text-white transition-colors print:hidden">
@@ -20,10 +50,57 @@
 				<p class="text-xs leading-relaxed text-slate-500 dark:text-white/60">
 					{t('footer_tagline')}
 				</p>
-				<a href="tel:+442079934043" class="inline-flex items-center gap-2 text-xs pt-1 text-slate-600 dark:text-white/75 hover:text-[#5B4DFF] dark:hover:text-primary transition-colors">
-					<Phone class="w-3.5 h-3.5 text-[#5B4DFF] dark:text-primary" />
-					<span class="font-bold">{t('footer_hotline')}</span>
-				</a>
+				<div class="pt-1 flex flex-wrap items-center gap-2">
+					<button
+						type="button"
+						onclick={handleFooterLiveCall}
+						disabled={callStore.callState !== 'idle'}
+						class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#00EB79] hover:bg-[#00d66c] text-[#04110D] text-xs font-black shadow-sm transition-all cursor-pointer disabled:opacity-60"
+					>
+						<Headphones class="w-3.5 h-3.5" />
+						<span>{i18n.isBangla ? 'লাইভ সাপোর্ট কল (ফ্রি)' : 'Live Support Call (Free)'}</span>
+					</button>
+					<a href="tel:+442079934043" class="inline-flex items-center gap-1.5 text-xs text-slate-600 dark:text-white/75 hover:text-[#5B4DFF] dark:hover:text-primary transition-colors">
+						<Phone class="w-3.5 h-3.5 text-[#5B4DFF] dark:text-primary" />
+						<span class="font-bold">{t('footer_hotline')}</span>
+					</a>
+				</div>
+				{#if showGuestCallForm}
+					<div class="mt-2 p-3 rounded-2xl border border-[#00EB79]/40 bg-slate-50 dark:bg-white/[0.05] space-y-2">
+						<div class="flex items-center justify-between">
+							<span class="text-[11px] font-bold text-slate-800 dark:text-white">
+								{i18n.isBangla ? 'আপনার নাম ও নাম্বার দিয়ে কল দিন' : 'Enter name & phone to call'}
+							</span>
+							<button
+								type="button"
+								onclick={() => (showGuestCallForm = false)}
+								class="text-slate-400 hover:text-slate-600 dark:hover:text-white cursor-pointer"
+								aria-label="Close"
+							>
+								<X class="w-3.5 h-3.5" />
+							</button>
+						</div>
+						<input
+							type="text"
+							bind:value={guestName}
+							placeholder={i18n.isBangla ? 'আপনার নাম (ঐচ্ছিক)' : 'Your name (optional)'}
+							class="w-full h-8 px-2.5 rounded-lg border border-slate-200 dark:border-white/15 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-white"
+						/>
+						<input
+							type="tel"
+							bind:value={guestPhone}
+							placeholder={i18n.isBangla ? 'মোবাইল নাম্বার (ঐচ্ছিক)' : 'Phone number (optional)'}
+							class="w-full h-8 px-2.5 rounded-lg border border-slate-200 dark:border-white/15 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-white"
+						/>
+						<button
+							type="button"
+							onclick={submitGuestCall}
+							class="w-full h-8 rounded-lg bg-[#00EB79] hover:bg-[#00d66c] text-[#04110D] text-xs font-black cursor-pointer transition-colors"
+						>
+							{i18n.isBangla ? '📞 এখনই কল করুন' : '📞 Start Live Call Now'}
+						</button>
+					</div>
+				{/if}
 				<div class="pt-2 space-y-2">
 					<p class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-white/50">
 						{i18n.isBangla ? 'অ্যান্ড্রয়েড অ্যাপ ডাউনলোড' : 'Download Android App'}

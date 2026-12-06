@@ -14,6 +14,7 @@
   import LanguageSwitcher from "$lib/components/layout/language-switcher.svelte";
   import PortalThemeSwitcher from "$lib/components/shared/portal-theme-switcher.svelte";
   import NotificationBell from "$lib/components/shared/notification-bell.svelte";
+  import AdminNavbarCallBar from "$lib/components/admin/AdminNavbarCallBar.svelte";
   import { auth } from "$lib/stores/auth.svelte";
   import { t, i18n } from "$lib/i18n/index.svelte.js";
 
@@ -66,30 +67,7 @@
   </div>
 
   <div class="flex items-center gap-2">
-    <button
-      type="button"
-      onclick={() =>
-        toast.info(
-          t('247_live_support_helpline_16216'),
-        )}
-      class="w-8 h-8 rounded-full bg-[#5B4DFF] text-white flex items-center justify-center shadow-sm shadow-[#5B4DFF]/30 active:scale-95 transition-all"
-      title={t("admin_support")}
-    >
-      <Headphones class="w-4 h-4" />
-    </button>
-
-    <button
-      type="button"
-      onclick={() =>
-        toast.info(
-          t('region_bangladesh_apsoutheast1'),
-        )}
-      class="w-8 h-8 rounded-full bg-slate-100/90 text-slate-600 flex items-center justify-center hover:bg-slate-200 active:scale-95 transition-all"
-      title="Region"
-    >
-      <Globe class="w-4 h-4" />
-    </button>
-
+    <AdminNavbarCallBar />
     <PortalThemeSwitcher variant="compact" />
     <LanguageSwitcher variant="compact" />
 
@@ -155,6 +133,7 @@
   </div>
 
   <div class="flex items-center gap-2.5">
+    <AdminNavbarCallBar />
     <PortalThemeSwitcher variant="segmented" />
     <LanguageSwitcher variant="pill" />
 

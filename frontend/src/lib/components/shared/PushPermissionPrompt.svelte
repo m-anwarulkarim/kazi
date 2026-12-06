@@ -7,6 +7,7 @@
 	} from '$lib/utils/desktop-notification';
 	import { initPushNotifications } from '$lib/utils/push-notifications';
 	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { floatingSlot } from '$lib/actions/floating-slot';
 
 	let isBn = $derived(i18n.isBangla);
 
@@ -17,9 +18,11 @@
 		storageKey?: string;
 		/** Role label shown in the prompt body (e.g. "অর্ডার") */
 		role?: string;
+		/** true: sit inside the shared bottom-right button stack instead of floating on its own */
+		dock?: boolean;
 	}
 
-	let { delay = 4000, storageKey = 'kazi_push_prompt_dismissed', role = '' }: Props = $props();
+	let { delay = 4000, storageKey = 'kazi_push_prompt_dismissed', role = '', dock = false }: Props = $props();
 
 	let visible = $state(false);
 	let entered = $state(false);
@@ -68,7 +71,8 @@
 		role="dialog"
 		aria-modal="false"
 		aria-label="Enable push notifications"
-		class="fixed bottom-6 right-6 z-[9999] w-80 max-w-[calc(100vw-2rem)] bg-white rounded-2xl shadow-2xl border border-slate-100
+		use:floatingSlot={{ order: 90, enabled: dock }}
+		class="{dock ? 'relative' : 'fixed bottom-6 right-6 z-[9999]'} w-80 max-w-[calc(100vw-2rem)] bg-white rounded-2xl shadow-2xl border border-slate-100
 			transition-all duration-[400ms] ease-out select-none
 			{entered ? 'translate-y-0 opacity-100' : 'translate-y-6 opacity-0'}"
 	>

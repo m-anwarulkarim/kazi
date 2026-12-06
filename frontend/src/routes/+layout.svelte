@@ -31,7 +31,10 @@
   import FloatingCartDock from "$lib/components/layout/floating-cart-dock.svelte";
   import { voiceAI } from "$lib/stores/voice-ai.svelte";
   import ChatWidget from "$lib/components/layout/chat-widget.svelte";
+  import FloatingStack from "$lib/components/layout/floating-stack.svelte";
+  import { floatingUi } from "$lib/stores/floating-ui.svelte";
   import PushPermissionPrompt from "$lib/components/shared/PushPermissionPrompt.svelte";
+  import FloatingCallWidget from "$lib/components/shared/FloatingCallWidget.svelte";
   import { toast } from "svelte-sonner";
   import { api } from "$lib/api";
   import { i18n, setCurrency } from "$lib/i18n/index.svelte.js";
@@ -82,7 +85,6 @@
     "/scheduled-orders",
     "/groups",
     "/reviews",
-    "/support",
   ];
 
   $effect(() => {
@@ -291,7 +293,13 @@
 
 <ModeWatcher defaultMode="light" track={false} />
 <TopLoader />
-<Toaster position="bottom-right" richColors />
+<!-- Toasts rise above the floating button stack instead of covering it. -->
+<Toaster
+  position="bottom-right"
+  richColors
+  offset={floatingUi.stackHeight > 0 ? floatingUi.stackHeight + 36 : 24}
+  mobileOffset={(floatingUi.cartDockVisible ? 134 : 80) + (floatingUi.stackHeight > 0 ? floatingUi.stackHeight + 12 : 0)}
+/>
 <AppUpdateBanner />
 
 {#if isStandalonePortal}
@@ -331,14 +339,20 @@
     <Footer />
   </div>
   <div class="print:hidden">
+    <!-- The stack must come before the assistant so the open chat panel paints above it. -->
+    <FloatingStack />
     <FloatingCartDock />
     <VoiceAssistant />
     <ChatWidget />
     {#if auth.isLoggedIn}
       <PushPermissionPrompt
+        dock
         role={i18n.isBangla ? "অর্ডার ও রাইড" : "Orders & Rides"}
         storageKey="kazi_customer_push_dismissed"
       />
     {/if}
   </div>
 {/if}
+<div class="print:hidden">
+  <FloatingCallWidget />
+</div>

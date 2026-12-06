@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { cart } from '$lib/stores/cart.svelte';
+	import { floatingUi } from '$lib/stores/floating-ui.svelte';
 	import { t, i18n, formatPrice } from '$lib/i18n/index.svelte.js';
 	import { toBengaliNum } from '$lib/utils';
 	import { ShoppingBag, ArrowRight } from 'lucide-svelte';
@@ -24,6 +25,14 @@
 	});
 
 	let shouldShow = $derived(cart.totalCount > 0 && !isHiddenRoute);
+
+	// the button stack sits above this bar on phones, so tell it when the bar is on screen
+	$effect(() => {
+		floatingUi.cartDockVisible = shouldShow;
+		return () => {
+			floatingUi.cartDockVisible = false;
+		};
+	});
 </script>
 
 {#if shouldShow}

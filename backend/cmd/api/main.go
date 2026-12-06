@@ -25,6 +25,7 @@ import (
 	"github.com/kazi/delivery-platform/internal/modules/ai"
 	"github.com/kazi/delivery-platform/internal/modules/auth"
 	"github.com/kazi/delivery-platform/internal/modules/blog"
+	"github.com/kazi/delivery-platform/internal/modules/calling"
 	"github.com/kazi/delivery-platform/internal/modules/countrycfg"
 	"github.com/kazi/delivery-platform/internal/modules/finance"
 	"github.com/kazi/delivery-platform/internal/modules/group"
@@ -415,6 +416,7 @@ func main() {
 		countrycfg.NewHandler(db).Register(api)
 		blogHandler.RegisterPublicRoutes(api)
 		logisticsHandler.RegisterKidsRideRoutes(api, authMiddleware)
+		calling.NewHandler(db).RegisterRoutes(api, authMiddleware)
 		api.Post("/analytics/track", adminHandler.TrackVisitorEvent)
 		api.Post("/webhooks/courier/{provider}", adminHandler.HandleCourierWebhook)
 

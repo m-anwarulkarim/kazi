@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
+	import { auth } from '$lib/stores/auth.svelte';
+	import { callStore } from '$lib/stores/call.svelte';
 	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import { Card, CardHeader, CardTitle, CardContent } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
@@ -258,13 +260,29 @@
 					<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">আপনার সমস্যা জানান, আমরা সমাধান করব</p>
 				</div>
 			</div>
-			<a
-				href="/support/refund"
-				class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 text-xs font-bold transition-colors"
-			>
-				<span>রিফান্ড দাবি</span>
-				<ArrowRight class="w-3.5 h-3.5" />
-			</a>
+			<div class="flex items-center gap-2 flex-wrap">
+				<button
+					type="button"
+					onclick={() =>
+						callStore.startCall({
+							caller_name: auth.user?.full_name || 'KAZI Customer',
+							caller_phone: auth.user?.phone || '',
+							caller_role: 'customer',
+							topic: 'Customer Support Call'
+						})}
+					disabled={callStore.callState !== 'idle'}
+					class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#00EB79] hover:bg-[#00d66c] text-[#04110D] text-xs font-black shadow-sm transition-colors cursor-pointer disabled:opacity-60"
+				>
+					<span>📞 লাইভ কল করুন (Call Support)</span>
+				</button>
+				<a
+					href="/support/refund"
+					class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 text-xs font-bold transition-colors"
+				>
+					<span>রিফান্ড দাবি</span>
+					<ArrowRight class="w-3.5 h-3.5" />
+				</a>
+			</div>
 		</div>
 
 		<!-- Tabs: 24/7 AI Support vs Tickets -->

@@ -2,7 +2,7 @@
 	import { t } from '$lib/i18n/index.svelte.js';
 	import { voiceAI } from '$lib/stores/voice-ai.svelte';
 	import { searchModal } from '$lib/stores/search-modal.svelte';
-	import { cart } from '$lib/stores/cart.svelte';
+	import { floatingSlot } from '$lib/actions/floating-slot';
 	import { auth } from '$lib/stores/auth.svelte';
 	import { userLocation } from '$lib/stores/location.svelte';
 	import { api } from '$lib/api';
@@ -18,7 +18,6 @@
 	let chatContainer = $state<HTMLDivElement | null>(null);
 	let inputRef = $state<HTMLInputElement | null>(null);
 
-	let hasCartItems = $derived(cart.totalCount > 0);
 	let savedAddress = $derived((auth.user as { address?: string } | null)?.address || userLocation.savedAddresses[0]?.address || '');
 
 	// Inline delivery address state (for missing_address prompts)
@@ -240,7 +239,8 @@
 {#if !voiceAI.isOpen && !voiceAI.orbActive}
 	<button
 		onclick={handleFloatingButtonClick}
-		class="fixed {hasCartItems ? 'bottom-[134px] lg:bottom-6' : 'bottom-20 lg:bottom-6'} right-5 lg:right-6 z-50 group transition-all duration-200"
+		use:floatingSlot={{ order: 10 }}
+		class="relative group transition-all duration-200"
 		aria-label="KAZI AI Assistant"
 	>
 		<div class="relative">

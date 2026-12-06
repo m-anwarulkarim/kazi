@@ -8,6 +8,7 @@
   import AITranslateBox from "$lib/components/ai/AITranslateBox.svelte";
   import SearchField from "$lib/components/shared/search-field.svelte";
   import { auth } from "$lib/stores/auth.svelte";
+  import { callStore } from "$lib/stores/call.svelte";
   import { cart, type CartAddon } from "$lib/stores/cart.svelte";
   import { groupOrder } from "$lib/stores/group-order.svelte";
   import { country } from "$lib/stores/country.svelte";
@@ -747,6 +748,25 @@
             <ShieldCheck class="w-3 h-3" />
             {isPharmacy ? (i18n.isBangla ? "১০০% আসল ওষুধ" : "100% Genuine") : t("halal_highlight")}
           </span>
+          {#if restaurant?.id || restId}
+            <button
+              type="button"
+              onclick={() =>
+                callStore.startCall({
+                  caller_name: auth.user?.full_name || (i18n.isBangla ? "কাস্টমার" : "KAZI Customer"),
+                  caller_phone: auth.user?.phone || "",
+                  caller_role: "customer",
+                  target_type: "merchant",
+                  target_merchant_id: restaurant?.id || restId,
+                  target_name: restaurant?.business_name || "Store",
+                  topic: `Store Inquiry — ${restaurant?.business_name || "Store"}`
+                })}
+              disabled={callStore.callState !== "idle"}
+              class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#00EB79] hover:bg-[#00d66c] text-[#04110D] text-[11px] font-black shadow-sm cursor-pointer transition-colors disabled:opacity-60"
+            >
+              <span>📞 {i18n.isBangla ? "স্টোরে ফ্রি কল দিন" : "Call Store (Free)"}</span>
+            </button>
+          {/if}
         </div>
 
         <h2 class="text-xl sm:text-2xl font-black text-white leading-tight">

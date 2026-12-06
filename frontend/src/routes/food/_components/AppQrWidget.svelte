@@ -1,6 +1,7 @@
 <script lang="ts">
   import { QrCode, Smartphone, X } from "lucide-svelte";
   import { api } from "$lib/api";
+  import { floatingSlot } from "$lib/actions/floating-slot";
   import { t } from "$lib/i18n/index.svelte.js";
 
   interface Props {
@@ -16,7 +17,8 @@
 <!-- 10. RAPPI-STYLE FLOATING APP QR WIDGET     -->
 <!-- ========================================== -->
 <aside
-  class="fixed bottom-5 right-24 z-40 hidden md:block"
+  use:floatingSlot={{ order: 40 }}
+  class="relative hidden md:block"
   aria-label="Mobile app download"
 >
   <div class="relative">

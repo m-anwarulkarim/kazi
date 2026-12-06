@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount, onDestroy } from 'svelte';
 	import { api } from '$lib/api';
+	import { callStore } from '$lib/stores/call.svelte';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { toast } from 'svelte-sonner';
@@ -358,6 +359,22 @@
 					<p class="text-xs text-slate-300">
 						{t('247_live_order_resolution_payout_assistance_and_di')}
 					</p>
+					<div class="pt-2">
+						<button
+							type="button"
+							onclick={() =>
+								callStore.startCall({
+									caller_name: merchantStore.profile?.name || 'KAZI Merchant',
+									caller_phone: merchantStore.profile?.phone || '',
+									caller_role: 'merchant',
+									topic: 'Merchant Partner Support Call'
+								})}
+							disabled={callStore.callState !== 'idle'}
+							class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#00EB79] hover:bg-[#00d66c] text-[#04110D] text-xs font-black shadow-sm cursor-pointer transition-colors disabled:opacity-60"
+						>
+							<span>📞 Call KAZI Admin Support (Live Audio)</span>
+						</button>
+					</div>
 				</div>
 			</div>
 		</div>
