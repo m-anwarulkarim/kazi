@@ -43,53 +43,35 @@
   import RiderControl from "../dispatch/_components/RiderControl.svelte";
   import ArchiveAction from "$lib/components/admin/ArchiveAction.svelte";
   import ConfirmDialog from "../dispatch/_components/ConfirmDialog.svelte";
-
-  type Kind = "food" | "ride" | "parcel" | "service";
-  type KindFilter = "all" | Kind;
-
-  interface Booking {
-    kind: Kind;
-    id: string;
-    ref: string;
-    status: string; // raw per-vertical status
-    unified_status: string; // placed | confirmed | preparing | ready | assigned | picked_up | in_transit | delivered | cancelled | refunded
-    amount: number; // paisa
-    payment_method?: string;
-    payment_status?: string;
-    pickup: string;
-    dropoff: string;
-    order_type: string;
-    provider_name?: string;
-    requires_rider: boolean;
-    awaiting_rider: boolean;
-    created_at: string;
-    customer_name: string;
-    customer_phone: string;
-    driver_id: string | null;
-    driver_name: string;
-    driver_phone: string;
-    archived?: boolean;
-  }
-
-  interface BookingsResponse {
-    items: Booking[];
-    total: number;
-    limit: number;
-    offset: number;
-    counts: {
-      food: number;
-      ride: number;
-      parcel: number;
-      service?: number;
-      unassigned: number;
-      today_total?: number;
-      today_revenue?: number;
-    }; // 30-day + today headline
-    kind_counts: { food: number; ride: number; parcel: number; service?: number }; // under the active filters
-  }
+  import BookingKpiStrip from "./_components/BookingKpiStrip.svelte";
+  import {
+    type Kind,
+    type KindFilter,
+    type Booking,
+    type BookingsResponse,
+    SERVICE_VERTICALS,
+    kindBadgeClass,
+    STATUS_META,
+    TERMINAL,
+    verticalLabel as _verticalLabel,
+    kindLabel as _kindLabel,
+    statusBadgeProps as _statusBadgeProps,
+    riderState,
+    detailHref,
+    taka,
+    formatBookingDate,
+    formatBookingDateCompact,
+    timeAgo as _timeAgo,
+  } from "./_lib/constants";
 
   const isBn = $derived(i18n.locale === "bn");
   const REFRESH_MS = 20000;
+
+  // Bind locale-aware wrappers so template call sites stay concise.
+  const verticalLabel = (slug?: string) => _verticalLabel(slug, isBn);
+  const kindLabel = (k: string, orderType?: string) => _kindLabel(k, isBn, orderType);
+  const statusBadgeProps = (b: Pick<Booking, "unified_status" | "status">) => _statusBadgeProps(b, isBn);
+  const timeAgo = (iso?: string) => _timeAgo(iso, isBn);
 
   let PAGE = $state(30);
   let data = $state<BookingsResponse | null>(null);
@@ -113,174 +95,6 @@
   let timer: ReturnType<typeof setInterval> | undefined;
   let debounce: ReturnType<typeof setTimeout> | undefined;
   let activeRequestId = 0;
-
-  // ── labels ────────────────────────────────────────────────────────────
-  const SERVICE_VERTICALS: { v: string; bn: string; en: string }[] = [
-    { v: "home", bn: "হোম সার্ভিস", en: "Home" },
-    { v: "beauty", bn: "বিউটি", en: "Beauty" },
-    { v: "laundry", bn: "লন্ড্রি", en: "Laundry" },
-    { v: "telehealth", bn: "টেলিহেলথ", en: "Telehealth" },
-    { v: "travel", bn: "ট্রাভেল", en: "Travel" },
-    { v: "transport", bn: "ট্রান্সপোর্ট", en: "Transport" },
-    { v: "events", bn: "ইভেন্ট", en: "Events" },
-    { v: "charity", bn: "চ্যারিটি", en: "Charity" },
-  ];
-
-  const verticalLabel = (slug?: string) => {
-    const found = SERVICE_VERTICALS.find((x) => x.v === (slug || "").toLowerCase());
-    if (!found) return isBn ? "সার্ভিস" : "Service";
-    return isBn ? found.bn : found.en;
-  };
-
-  const kindLabel = (k: string, orderType?: string) => {
-    if (k === "food") return t('foodmart');
-    if (k === "ride") return t('ride');
-    if (k === "parcel") return t('parcel');
-    if (k === "service") return orderType ? verticalLabel(orderType) : (isBn ? "সার্ভিস" : "Services");
-    return t('parcel');
-  };
-
-  const kindBadgeClass: Record<string, string> = {
-    food: "bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20",
-    ride: "bg-blue-500/10 text-blue-700 dark:text-blue-400 border border-blue-500/20",
-    parcel:
-      "bg-purple-500/10 text-purple-700 dark:text-purple-400 border border-purple-500/20",
-    service:
-      "bg-teal-500/10 text-teal-700 dark:text-teal-400 border border-teal-500/20",
-  };
-
-  const STATUS_META: Record<string, { bn: string; en: string; cls: string }> = {
-    placed: {
-      bn: "নতুন",
-      en: "Placed",
-      cls: "bg-slate-500/10 text-slate-700 dark:text-slate-300 border-slate-500/20",
-    },
-    confirmed: {
-      bn: "কনফার্মড",
-      en: "Confirmed",
-      cls: "bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 border-indigo-500/20",
-    },
-    preparing: {
-      bn: "প্রস্তুতি",
-      en: "Preparing",
-      cls: "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/20",
-    },
-    ready: {
-      bn: "রেডি",
-      en: "Ready",
-      cls: "bg-violet-500/10 text-violet-700 dark:text-violet-400 border-violet-500/20",
-    },
-    assigned: {
-      bn: "রাইডার নিশ্চিত",
-      en: "Rider Assigned",
-      cls: "bg-cyan-500/10 text-cyan-700 dark:text-cyan-400 border-cyan-500/20",
-    },
-    picked_up: {
-      bn: "পিকআপ হয়েছে",
-      en: "Picked Up",
-      cls: "bg-sky-500/10 text-sky-700 dark:text-sky-400 border-sky-500/20",
-    },
-    in_transit: {
-      bn: "চলমান",
-      en: "In Transit",
-      cls: "bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-500/20",
-    },
-    delivered: {
-      bn: "সম্পন্ন",
-      en: "Delivered",
-      cls: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20",
-    },
-    cancelled: {
-      bn: "বাতিল",
-      en: "Cancelled",
-      cls: "bg-rose-500/10 text-rose-700 dark:text-rose-400 border-rose-500/20",
-    },
-    refunded: {
-      bn: "রিফান্ডেড",
-      en: "Refunded",
-      cls: "bg-orange-500/10 text-orange-700 dark:text-orange-400 border-orange-500/20",
-    },
-  };
-
-  function statusBadgeProps(b: Pick<Booking, "unified_status" | "status">) {
-    const meta = STATUS_META[b.unified_status];
-    if (meta) return { label: isBn ? meta.bn : meta.en, class: meta.cls };
-    return {
-      label: b.status || b.unified_status || "—",
-      class:
-        "bg-slate-500/10 text-slate-700 dark:text-slate-300 border-slate-500/20",
-    };
-  }
-
-  const TERMINAL = ["delivered", "cancelled", "refunded"];
-
-  /** What to show in the Rider column when no rider is attached. */
-  function riderState(
-    b: Booking,
-  ): "awaiting" | "not_needed" | "merchant" | "none" {
-    if (b.awaiting_rider) return "awaiting";
-    if (TERMINAL.includes(b.unified_status)) return "none";
-    if (!b.requires_rider) return "not_needed";
-    if (b.kind === "food" && b.unified_status === "placed") return "merchant";
-    return "none";
-  }
-
-  const detailHref = (b: Pick<Booking, "kind" | "id" | "ref">) =>
-    b.kind === "food"
-      ? `/admin/orders/${b.id}`
-      : b.kind === "service"
-        ? `/admin/verticals?tab=bookings&q=${encodeURIComponent(b.ref || "")}`
-        : `/admin/bookings/${b.kind}/${b.id}`;
-
-  const taka = (paisa: number) => {
-    const v = (paisa || 0) / 100;
-    return formatPrice(Number.isInteger(v) ? v : v.toFixed(2));
-  };
-
-  function formatBookingDate(iso?: string): string {
-    if (!iso) return "—";
-    const d = new Date(iso);
-    if (isNaN(d.getTime())) return "—";
-    return d.toLocaleString(i18n.intlLocale, {
-      timeZone: i18n.timezone,
-      day: "2-digit",
-      month: "short",
-      year: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-      hour12: true,
-    });
-  }
-
-  function formatBookingDateCompact(iso?: string): string {
-    if (!iso) return "—";
-    const d = new Date(iso);
-    if (isNaN(d.getTime())) return "—";
-    return d.toLocaleString(i18n.intlLocale, {
-      timeZone: i18n.timezone,
-      day: "2-digit",
-      month: "short",
-      hour: "2-digit",
-      minute: "2-digit",
-      hour12: true,
-    });
-  }
-
-  function timeAgo(iso?: string): string {
-    if (!iso) return "";
-    const ts = Date.parse(iso);
-    if (!Number.isFinite(ts)) return "";
-    const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
-    if (diffSec < 60) return t('admin_courier_just_now');
-    const diffMin = Math.floor(diffSec / 60);
-    if (diffMin < 60)
-      return isBn ? `${formatNumber(diffMin)} মি. আগে` : `${diffMin}m ago`;
-    const diffHr = Math.floor(diffMin / 60);
-    if (diffHr < 24)
-      return isBn ? `${formatNumber(diffHr)} ঘণ্টা আগে` : `${diffHr}h ago`;
-    const diffDay = Math.floor(diffHr / 24);
-    return isBn ? `${formatNumber(diffDay)} দিন আগে` : `${diffDay}d ago`;
-  }
 
   // ── status filter options adapt to the selected vertical ──────────────
   const statusOptions = $derived.by(() => {
@@ -991,144 +805,20 @@
 
   <!-- 4 Interactive KPI Summary Cards -->
   {#if data?.counts}
-    {@const c = data.counts}
-    {@const total30d = (c.food || 0) + (c.ride || 0) + (c.parcel || 0) + (c.service || 0)}
-    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
-      <!-- Today's Volume & Revenue -->
-      <button
-        type="button"
-        onclick={() => applyDatePreset(activeDatePreset === "today" ? "all" : "today")}
-        class="text-left p-3.5 sm:p-4 rounded-2xl border bg-white dark:bg-slate-900 shadow-2xs hover:border-[#5B4DFF]/50 transition-all cursor-pointer {activeDatePreset ===
-        'today'
-          ? 'border-[#5B4DFF] ring-1 ring-[#5B4DFF]/30'
-          : 'border-slate-200/80 dark:border-slate-800'}"
-      >
-        <div class="flex items-center justify-between gap-2">
-          <span class="text-[11px] font-bold text-slate-500 dark:text-slate-400">
-            {isBn ? "আজকের বুকিং ও আয়" : "Today's Bookings"}
-          </span>
-          <div class="w-8 h-8 rounded-xl bg-indigo-50 dark:bg-indigo-500/15 text-[#5B4DFF] dark:text-indigo-400 flex items-center justify-center shrink-0">
-            <TrendingUp class="w-4 h-4" />
-          </div>
-        </div>
-        <div class="mt-2 flex items-baseline gap-2 flex-wrap">
-          <span class="text-xl sm:text-2xl font-black text-slate-900 dark:text-white font-mono">
-            {formatNumber(c.today_total ?? 0)}
-          </span>
-          <span class="text-xs font-bold text-emerald-600 dark:text-emerald-400 font-mono">
-            {taka(c.today_revenue ?? 0)}
-          </span>
-        </div>
-        <div class="text-[10px] text-slate-400 mt-1">
-          {isBn ? `গত ৩০ দিনে মোট ${formatNumber(total30d)}টি` : `${formatNumber(total30d)} in last 30 days`}
-        </div>
-      </button>
-
-      <!-- Awaiting Rider (Actionable Queue) -->
-      <button
-        type="button"
-        onclick={() => {
-          assigned = assigned === "no" ? "" : "no";
-          showArchived = false;
-          reset();
-        }}
-        class="text-left p-3.5 sm:p-4 rounded-2xl border bg-white dark:bg-slate-900 shadow-2xs transition-all cursor-pointer {assigned ===
-        'no'
-          ? 'border-rose-500 ring-1 ring-rose-500/30 bg-rose-50/30 dark:bg-rose-950/20'
-          : (c.unassigned || 0) > 0
-            ? 'border-rose-200/90 dark:border-rose-900/50 hover:border-rose-400'
-            : 'border-slate-200/80 dark:border-slate-800 hover:border-slate-300'}"
-      >
-        <div class="flex items-center justify-between gap-2">
-          <span class="text-[11px] font-bold text-slate-500 dark:text-slate-400">
-            {isBn ? "রাইডার অপেক্ষমাণ" : "Awaiting Rider"}
-          </span>
-          <div
-            class="w-8 h-8 rounded-xl flex items-center justify-center shrink-0 {(c.unassigned || 0) >
-            0
-              ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
-              : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'}"
-          >
-            <Bike class="w-4 h-4" />
-          </div>
-        </div>
-        <div class="mt-2 flex items-center gap-2">
-          <span
-            class="text-xl sm:text-2xl font-black font-mono {(c.unassigned || 0) > 0
-              ? 'text-rose-600 dark:text-rose-400'
-              : 'text-emerald-600 dark:text-emerald-400'}"
-          >
-            {formatNumber(c.unassigned || 0)}
-          </span>
-          {#if (c.unassigned || 0) > 0}
-            <span class="w-2 h-2 rounded-full bg-rose-500 animate-pulse"></span>
-          {/if}
-        </div>
-        <div class="text-[10px] text-slate-400 mt-1">
-          {(c.unassigned || 0) > 0
-            ? isBn
-              ? "ক্লিক করে দ্রুত রাইডার অ্যাসাইন করুন"
-              : "Click to filter & assign riders"
-            : isBn
-              ? "সব অ্যাক্টিভ বুকিংয়ে রাইডার যুক্ত"
-              : "All active bookings covered"}
-        </div>
-      </button>
-
-      <!-- Food & Mart (30d) -->
-      <button
-        type="button"
-        onclick={() => setType(type === "food" ? "all" : "food")}
-        class="text-left p-3.5 sm:p-4 rounded-2xl border bg-white dark:bg-slate-900 shadow-2xs hover:border-amber-400/70 transition-all cursor-pointer {type ===
-        'food'
-          ? 'border-amber-500 ring-1 ring-amber-500/30'
-          : 'border-slate-200/80 dark:border-slate-800'}"
-      >
-        <div class="flex items-center justify-between gap-2">
-          <span class="text-[11px] font-bold text-slate-500 dark:text-slate-400">
-            {isBn ? "ফুড ও মার্ট (৩০ দিন)" : "Food & Mart (30d)"}
-          </span>
-          <div class="w-8 h-8 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
-            <ShoppingBag class="w-4 h-4" />
-          </div>
-        </div>
-        <div class="mt-2 text-xl sm:text-2xl font-black text-slate-900 dark:text-white font-mono">
-          {formatNumber(c.food || 0)}
-        </div>
-        <div class="text-[10px] text-slate-400 mt-1">
-          {isBn ? "রেস্টুরেন্ট, সুপারশপ ও ফার্মেসি" : "Restaurants, Mart & Pharmacy"}
-        </div>
-      </button>
-
-      <!-- Rides, Parcels & Services (30d) -->
-      <button
-        type="button"
-        onclick={() => setType(type === "ride" ? "parcel" : type === "parcel" ? "service" : type === "service" ? "all" : "ride")}
-        class="text-left p-3.5 sm:p-4 rounded-2xl border bg-white dark:bg-slate-900 shadow-2xs hover:border-blue-400/70 transition-all cursor-pointer {type ===
-          'ride' || type === 'parcel' || type === 'service'
-          ? 'border-blue-500 ring-1 ring-blue-500/30'
-          : 'border-slate-200/80 dark:border-slate-800'}"
-      >
-        <div class="flex items-center justify-between gap-2">
-          <span class="text-[11px] font-bold text-slate-500 dark:text-slate-400">
-            {isBn ? "রাইড, পার্সেল ও সার্ভিস (৩০ দিন)" : "Rides, Parcels & Services (30d)"}
-          </span>
-          <div class="w-8 h-8 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
-            <Car class="w-4 h-4" />
-          </div>
-        </div>
-        <div class="mt-2 text-xl sm:text-2xl font-black text-slate-900 dark:text-white font-mono">
-          {formatNumber((c.ride || 0) + (c.parcel || 0) + (c.service || 0))}
-        </div>
-        <div class="text-[10px] text-slate-400 mt-1 flex items-center gap-1.5 flex-wrap font-semibold">
-          <span class="text-blue-600 dark:text-blue-400">{isBn ? "রাইড" : "Ride"}: {formatNumber(c.ride || 0)}</span>
-          <span>•</span>
-          <span class="text-purple-600 dark:text-purple-400">{isBn ? "পার্সেল" : "Parcel"}: {formatNumber(c.parcel || 0)}</span>
-          <span>•</span>
-          <span class="text-teal-600 dark:text-teal-400">{isBn ? "সার্ভিস" : "Services"}: {formatNumber(c.service || 0)}</span>
-        </div>
-      </button>
-    </div>
+    <BookingKpiStrip
+      counts={data.counts}
+      {isBn}
+      {activeDatePreset}
+      {assigned}
+      {type}
+      onToggleToday={() => applyDatePreset(activeDatePreset === "today" ? "all" : "today")}
+      onToggleUnassigned={() => {
+        assigned = assigned === "no" ? "" : "no";
+        showArchived = false;
+        reset();
+      }}
+      onSetType={setType}
+    />
   {/if}
 
   <!-- Filters -->

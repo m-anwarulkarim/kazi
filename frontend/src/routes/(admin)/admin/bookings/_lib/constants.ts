@@ -1,0 +1,230 @@
+/**
+ * Shared types, status metadata, and formatting helpers for the unified
+ * Admin Bookings & Orders operations console (/admin/bookings).
+ */
+
+import { i18n, formatNumber, formatPrice, t } from '$lib/i18n/index.svelte.js';
+
+export type Kind = 'food' | 'ride' | 'parcel' | 'service';
+export type KindFilter = 'all' | Kind;
+
+/** Unified booking record returned by GET /admin/bookings across all verticals. */
+export interface Booking {
+	kind: Kind;
+	id: string;
+	ref: string;
+	/** Raw per-vertical status stored in the underlying database table. */
+	status: string;
+	/** Normalized cross-vertical status vocabulary. */
+	unified_status: string;
+	/** Total amount in paisa (1 BDT = 100 paisa). */
+	amount: number;
+	payment_method?: string;
+	payment_status?: string;
+	pickup: string;
+	dropoff: string;
+	order_type: string;
+	provider_name?: string;
+	requires_rider: boolean;
+	awaiting_rider: boolean;
+	created_at: string;
+	customer_name: string;
+	customer_phone: string;
+	driver_id: string | null;
+	driver_name: string;
+	driver_phone: string;
+	archived?: boolean;
+}
+
+/** Paginated response payload for the unified bookings feed. */
+export interface BookingsResponse {
+	items: Booking[];
+	total: number;
+	limit: number;
+	offset: number;
+	/** 30-day and today headline counters (filter-independent). */
+	counts: {
+		food: number;
+		ride: number;
+		parcel: number;
+		service?: number;
+		unassigned: number;
+		today_total?: number;
+		today_revenue?: number;
+	};
+	/** Per-vertical counters under the currently active filters. */
+	kind_counts: { food: number; ride: number; parcel: number; service?: number };
+}
+
+/** Supported SuperApp service vertical slugs and localized labels. */
+export const SERVICE_VERTICALS: { v: string; bn: string; en: string }[] = [
+	{ v: 'home', bn: 'হোম সার্ভিস', en: 'Home' },
+	{ v: 'beauty', bn: 'বিউটি', en: 'Beauty' },
+	{ v: 'laundry', bn: 'লন্ড্রি', en: 'Laundry' },
+	{ v: 'telehealth', bn: 'টেলিহেলথ', en: 'Telehealth' },
+	{ v: 'travel', bn: 'ট্রাভেল', en: 'Travel' },
+	{ v: 'transport', bn: 'ট্রান্সপোর্ট', en: 'Transport' },
+	{ v: 'events', bn: 'ইভেন্ট', en: 'Events' },
+	{ v: 'charity', bn: 'চ্যারিটি', en: 'Charity' }
+];
+
+/** Tailwind badge classes keyed by booking kind. */
+export const kindBadgeClass: Record<string, string> = {
+	food: 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20',
+	ride: 'bg-blue-500/10 text-blue-700 dark:text-blue-400 border border-blue-500/20',
+	parcel: 'bg-purple-500/10 text-purple-700 dark:text-purple-400 border border-purple-500/20',
+	service: 'bg-teal-500/10 text-teal-700 dark:text-teal-400 border border-teal-500/20'
+};
+
+/** Display labels and badge classes for each unified booking status. */
+export const STATUS_META: Record<string, { bn: string; en: string; cls: string }> = {
+	placed: {
+		bn: 'নতুন',
+		en: 'Placed',
+		cls: 'bg-slate-500/10 text-slate-700 dark:text-slate-300 border-slate-500/20'
+	},
+	confirmed: {
+		bn: 'কনফার্মড',
+		en: 'Confirmed',
+		cls: 'bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 border-indigo-500/20'
+	},
+	preparing: {
+		bn: 'প্রস্তুতি',
+		en: 'Preparing',
+		cls: 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/20'
+	},
+	ready: {
+		bn: 'রেডি',
+		en: 'Ready',
+		cls: 'bg-violet-500/10 text-violet-700 dark:text-violet-400 border-violet-500/20'
+	},
+	assigned: {
+		bn: 'রাইডার নিশ্চিত',
+		en: 'Rider Assigned',
+		cls: 'bg-cyan-500/10 text-cyan-700 dark:text-cyan-400 border-cyan-500/20'
+	},
+	picked_up: {
+		bn: 'পিকআপ হয়েছে',
+		en: 'Picked Up',
+		cls: 'bg-sky-500/10 text-sky-700 dark:text-sky-400 border-sky-500/20'
+	},
+	in_transit: {
+		bn: 'চলমান',
+		en: 'In Transit',
+		cls: 'bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-500/20'
+	},
+	delivered: {
+		bn: 'সম্পন্ন',
+		en: 'Delivered',
+		cls: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20'
+	},
+	cancelled: {
+		bn: 'বাতিল',
+		en: 'Cancelled',
+		cls: 'bg-rose-500/10 text-rose-700 dark:text-rose-400 border-rose-500/20'
+	},
+	refunded: {
+		bn: 'রিফান্ডেড',
+		en: 'Refunded',
+		cls: 'bg-orange-500/10 text-orange-700 dark:text-orange-400 border-orange-500/20'
+	}
+};
+
+/** Finalized statuses where bookings are no longer active in dispatch. */
+export const TERMINAL = ['delivered', 'cancelled', 'refunded'];
+
+/** Returns a localized display label for a service vertical slug. */
+export function verticalLabel(slug: string | undefined, isBn: boolean): string {
+	const found = SERVICE_VERTICALS.find((x) => x.v === (slug || '').toLowerCase());
+	if (!found) return isBn ? 'সার্ভিস' : 'Service';
+	return isBn ? found.bn : found.en;
+}
+
+/** Returns a localized display label for a booking kind and optional sub-vertical. */
+export function kindLabel(k: string, isBn: boolean, orderType?: string): string {
+	if (k === 'food') return t('foodmart');
+	if (k === 'ride') return t('ride');
+	if (k === 'parcel') return t('parcel');
+	if (k === 'service') return orderType ? verticalLabel(orderType, isBn) : isBn ? 'সার্ভিস' : 'Services';
+	return t('parcel');
+}
+
+/** Resolves the status badge text and color classes for a booking. */
+export function statusBadgeProps(b: Pick<Booking, 'unified_status' | 'status'>, isBn: boolean) {
+	const meta = STATUS_META[b.unified_status];
+	if (meta) return { label: isBn ? meta.bn : meta.en, class: meta.cls };
+	return {
+		label: b.status || b.unified_status || '—',
+		class: 'bg-slate-500/10 text-slate-700 dark:text-slate-300 border-slate-500/20'
+	};
+}
+
+/** Determines what placeholder state to render in the Rider column when unassigned. */
+export function riderState(b: Booking): 'awaiting' | 'not_needed' | 'merchant' | 'none' {
+	if (b.awaiting_rider) return 'awaiting';
+	if (TERMINAL.includes(b.unified_status)) return 'none';
+	if (!b.requires_rider) return 'not_needed';
+	if (b.kind === 'food' && b.unified_status === 'placed') return 'merchant';
+	return 'none';
+}
+
+/** Builds the canonical admin detail URL for any booking kind. */
+export function detailHref(b: Pick<Booking, 'kind' | 'id' | 'ref'>): string {
+	return b.kind === 'food'
+		? `/admin/orders/${b.id}`
+		: b.kind === 'service'
+			? `/admin/verticals?tab=bookings&q=${encodeURIComponent(b.ref || '')}`
+			: `/admin/bookings/${b.kind}/${b.id}`;
+}
+
+/** Formats an amount in paisa into localized currency units. */
+export function taka(paisa: number): string {
+	const v = (paisa || 0) / 100;
+	return formatPrice(Number.isInteger(v) ? v : v.toFixed(2));
+}
+
+/** Formats an ISO timestamp with full date and 12-hour time in the active locale. */
+export function formatBookingDate(iso?: string): string {
+	if (!iso) return '—';
+	const d = new Date(iso);
+	if (isNaN(d.getTime())) return '—';
+	return d.toLocaleString(i18n.intlLocale, {
+		timeZone: i18n.timezone,
+		day: '2-digit',
+		month: 'short',
+		year: 'numeric',
+		hour: '2-digit',
+		minute: '2-digit',
+		hour12: true
+	});
+}
+
+/** Formats an ISO timestamp without the year for compact table cells. */
+export function formatBookingDateCompact(iso?: string): string {
+	if (!iso) return '—';
+	const d = new Date(iso);
+	if (isNaN(d.getTime())) return '—';
+	return d.toLocaleString(i18n.intlLocale, {
+		timeZone: i18n.timezone,
+		day: '2-digit',
+		month: 'short',
+		hour: '2-digit',
+		minute: '2-digit',
+		hour12: true
+	});
+}
+
+/** Returns a concise relative elapsed time string (e.g. "5m ago"). */
+export function timeAgo(iso: string | undefined, isBn: boolean): string {
+	if (!iso) return '';
+	const ts = Date.parse(iso);
+	if (!Number.isFinite(ts)) return '';
+	const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+	if (diffSec < 60) return t('admin_courier_just_now');
+	const diffMin = Math.floor(diffSec / 60);
+	if (diffMin < 60) return isBn ? `${formatNumber(diffMin)} মি. আগে` : `${diffMin}m ago`;
+	const diffHr = Math.floor(diffMin / 60);
+	if (diffHr < 24) return isBn ? `${formatNumber(diffHr)} ঘণ্টা আগে` : `${diffHr}h ago`;
+	const diffDay = Math.floor(diffHr / 24);
+	return isBn ? `${formatNumber(diffDay)} দিন আগে` : `${diffDay}d ago`;
+}
