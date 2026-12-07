@@ -104,7 +104,28 @@ export function getAdminMainNavItems(counts?: AdminBadgeCounts | number): AdminN
 			]
 		},
 
-		// Partners & Fleet (Right below Overview)
+		// Orders (Right below Overview, above Riders)
+		{
+			title: t('admin_nav_orders'),
+			href: '/admin/orders',
+			icon: ShoppingBag,
+			badge: ordersBadge || undefined,
+			badgeType: ordersBadge ? 'count' : undefined,
+			hasSubmenu: true,
+			submenu: [
+				{
+					title: t('admin_nav_orders'),
+					href: '/admin/orders',
+					icon: ShoppingBag,
+					badge: ordersBadge || undefined,
+					badgeType: ordersBadge ? 'count' : undefined
+				},
+				{ title: isBn ? 'গ্রুপ অর্ডার' : 'Group Orders', href: '/admin/group-orders', icon: Users },
+				{ title: t('all_bookings'), href: '/admin/bookings', icon: Layers }
+			]
+		},
+
+		// Partners & Fleet (Right below Orders)
 		{
 			title: isBn ? 'রাইডার ম্যানেজমেন্ট' : 'Riders',
 			href: '/admin/riders',
@@ -202,31 +223,12 @@ export function getAdminMainNavItems(counts?: AdminBadgeCounts | number): AdminN
 			]
 		},
 
-		// Operations (Collapsible Orders menu + distinct ops tools)
-		{
-			title: t('admin_nav_orders'),
-			href: '/admin/orders',
-			icon: ShoppingBag,
-			badge: ordersBadge || undefined,
-			badgeType: ordersBadge ? 'count' : undefined,
-			sectionLabel: t('operations'),
-			hasSubmenu: true,
-			submenu: [
-				{
-					title: t('admin_nav_orders'),
-					href: '/admin/orders',
-					icon: ShoppingBag,
-					badge: ordersBadge || undefined,
-					badgeType: ordersBadge ? 'count' : undefined
-				},
-				{ title: isBn ? 'গ্রুপ অর্ডার' : 'Group Orders', href: '/admin/group-orders', icon: Users },
-				{ title: t('all_bookings'), href: '/admin/bookings', icon: Layers }
-			]
-		},
+		// Operations (distinct ops tools)
 		{
 			title: isBn ? 'সার্ভিস ভার্টিক্যালস' : 'Service Verticals',
 			href: '/admin/verticals',
-			icon: Sparkles
+			icon: Sparkles,
+			sectionLabel: t('operations')
 		},
 		{
 			title: t('dispatch_center'),
