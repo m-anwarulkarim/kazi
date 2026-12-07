@@ -253,8 +253,64 @@
 	let cancelReason = $state('');
 	let cancellingBooking = $state(false);
 
-	// Booking detail preview modal
+	// Booking detail preview & inline edit modal
 	let detailBooking = $state<any>(null);
+	let editingBooking = $state(false);
+	let savingBooking = $state(false);
+	let bookingEditForm = $state({
+		scheduled_at: '',
+		address: '',
+		provider_name: '',
+		amount_bdt: '',
+		notes: ''
+	});
+
+	function startBookingEdit(b: any) {
+		if (!b) return;
+		let sched = '';
+		if (b.scheduled_at) {
+			const d = new Date(b.scheduled_at);
+			if (!isNaN(d.getTime())) {
+				const pad = (n: number) => String(n).padStart(2, '0');
+				sched = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+			}
+		}
+		bookingEditForm = {
+			scheduled_at: sched,
+			address: b.address || '',
+			provider_name: b.provider_name || '',
+			amount_bdt: ((b.amount_paisa || 0) / 100).toFixed(2),
+			notes: b.notes || ''
+		};
+		editingBooking = true;
+	}
+
+	async function saveBookingEdit() {
+		if (!detailBooking || savingBooking) return;
+		savingBooking = true;
+		try {
+			const amt = parseFloat(bookingEditForm.amount_bdt);
+			const res = await api.put(`/admin/verticals/bookings/${detailBooking.id}`, {
+				scheduled_at: bookingEditForm.scheduled_at,
+				address: bookingEditForm.address,
+				provider_name: bookingEditForm.provider_name,
+				amount_bdt: Number.isFinite(amt) && amt >= 0 ? amt : undefined,
+				notes: bookingEditForm.notes
+			});
+			if (res.success) {
+				toast.success(isBn ? 'বুকিং সফলভাবে আপডেট হয়েছে' : 'Booking updated');
+				editingBooking = false;
+				detailBooking = null;
+				await loadAll();
+			} else {
+				toast.error(res.error || (isBn ? 'আপডেট ব্যর্থ হয়েছে' : 'Failed to update booking'));
+			}
+		} catch {
+			toast.error(isBn ? 'আপডেট ব্যর্থ হয়েছে' : 'Failed to update booking');
+		} finally {
+			savingBooking = false;
+		}
+	}
 
 	function fmtDate(iso?: string | null): string {
 		if (!iso) return '—';
@@ -1333,7 +1389,7 @@
 </Dialog.Root>
 
 <!-- Booking Details Preview Modal -->
-<Dialog.Root open={!!detailBooking} onOpenChange={(v) => !v && (detailBooking = null)}>
+<Dialog.Root open={!!detailBooking} onOpenChange={(v) => { if (!v) { detailBooking = null; editingBooking = false; } }}>
 	<Dialog.Content class="max-w-lg max-h-[90vh] overflow-y-auto rounded-3xl p-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
 		{#if detailBooking}
 			<Dialog.Header>
@@ -1349,6 +1405,41 @@
 				</Dialog.Description>
 			</Dialog.Header>
 
+			{#if editingBooking}
+				<div class="space-y-3 pt-3 text-xs">
+					<div>
+						<label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">{isBn ? 'শিডিউল তারিখ ও সময়' : 'Scheduled Date & Time'}</label>
+						<input type="datetime-local" bind:value={bookingEditForm.scheduled_at} class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs" />
+					</div>
+					<div class="grid grid-cols-2 gap-3">
+						<div>
+							<label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">{isBn ? 'প্রোভাইডার / স্টাফ' : 'Provider Name'}</label>
+							<input type="text" bind:value={bookingEditForm.provider_name} class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs" />
+						</div>
+						<div>
+							<label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">{isBn ? 'মূল্য (৳)' : 'Amount (BDT)'}</label>
+							<input type="number" step="0.01" min="0" bind:value={bookingEditForm.amount_bdt} class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs font-mono" />
+						</div>
+					</div>
+					<div>
+						<label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">{isBn ? 'ঠিকানা' : 'Service Address'}</label>
+						<input type="text" bind:value={bookingEditForm.address} class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs" />
+					</div>
+					<div>
+						<label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">{isBn ? 'নোট' : 'Notes'}</label>
+						<textarea rows="3" bind:value={bookingEditForm.notes} class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs"></textarea>
+					</div>
+				</div>
+
+				<Dialog.Footer class="flex justify-end gap-2 pt-4">
+					<Button variant="outline" size="sm" onclick={() => (editingBooking = false)} disabled={savingBooking} class="rounded-xl text-xs font-bold cursor-pointer">
+						{isBn ? 'বাতিল' : 'Cancel'}
+					</Button>
+					<Button size="sm" onclick={saveBookingEdit} disabled={savingBooking} class="rounded-xl text-xs font-bold bg-[#5B4DFF] hover:bg-[#4B3DE8] text-white cursor-pointer">
+						{savingBooking ? (isBn ? 'সংরক্ষণ হচ্ছে...' : 'Saving...') : (isBn ? 'সংরক্ষণ করুন' : 'Save Changes')}
+					</Button>
+				</Dialog.Footer>
+			{:else}
 			<div class="space-y-3 pt-3 text-xs">
 				<div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 space-y-2">
 					<div class="flex items-center justify-between">
@@ -1423,11 +1514,17 @@
 				{/if}
 			</div>
 
-			<Dialog.Footer class="flex justify-end pt-4">
-				<Button variant="outline" size="sm" onclick={() => (detailBooking = null)} class="rounded-xl text-xs font-bold cursor-pointer">
+			<Dialog.Footer class="flex justify-end gap-2 pt-4">
+				{#if detailBooking.status !== 'completed' && detailBooking.status !== 'cancelled'}
+					<Button variant="outline" size="sm" onclick={() => startBookingEdit(detailBooking)} class="rounded-xl text-xs font-bold border-[#5B4DFF]/30 text-[#5B4DFF] hover:bg-[#5B4DFF]/5 cursor-pointer">
+						{isBn ? 'বুকিং এডিট করুন' : 'Edit Booking'}
+					</Button>
+				{/if}
+				<Button variant="outline" size="sm" onclick={() => { detailBooking = null; editingBooking = false; }} class="rounded-xl text-xs font-bold cursor-pointer">
 					{isBn ? 'বন্ধ করুন' : 'Close'}
 				</Button>
 			</Dialog.Footer>
+			{/if}
 		{/if}
 	</Dialog.Content>
 </Dialog.Root>

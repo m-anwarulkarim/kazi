@@ -204,6 +204,55 @@ func (h *AdminHandler) UpdateOrderField(w http.ResponseWriter, r *http.Request) 
 	response.Success(w, http.StatusOK, "Order updated", nil)
 }
 
+func (h *AdminHandler) UpdateOrderItemQuantity(w http.ResponseWriter, r *http.Request) {
+	orderID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid order ID")
+		return
+	}
+	itemID, err := uuid.Parse(chi.URLParam(r, "itemId"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid item ID")
+		return
+	}
+	var req UpdateOrderItemRequest
+	if err := validator.DecodeAndValidate(r.Body, &req); err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if err := h.service.UpdateOrderItemQuantity(r.Context(), orderID, itemID, req.Quantity); err != nil {
+		if strings.Contains(strings.ToLower(err.Error()), "not found") {
+			response.Error(w, http.StatusNotFound, err.Error())
+			return
+		}
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Order item quantity updated", nil)
+}
+
+func (h *AdminHandler) RemoveOrderItem(w http.ResponseWriter, r *http.Request) {
+	orderID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid order ID")
+		return
+	}
+	itemID, err := uuid.Parse(chi.URLParam(r, "itemId"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid item ID")
+		return
+	}
+	if err := h.service.RemoveOrderItem(r.Context(), orderID, itemID); err != nil {
+		if strings.Contains(strings.ToLower(err.Error()), "not found") {
+			response.Error(w, http.StatusNotFound, err.Error())
+			return
+		}
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Order item removed", nil)
+}
+
 func (h *AdminHandler) ListReviews(w http.ResponseWriter, r *http.Request) {
 	qs := r.URL.Query()
 	q := ReviewListQuery{TargetType: qs.Get("target_type")}

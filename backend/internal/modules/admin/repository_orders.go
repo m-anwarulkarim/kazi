@@ -794,9 +794,14 @@ func (r *adminRepo) UpdateOrderField(ctx context.Context, id uuid.UUID, field, v
 	trimmedVal := strings.TrimSpace(value)
 	now := time.Now()
 	updates := map[string]interface{}{}
+	ordStatus := strings.ToLower(strings.TrimSpace(ord.Status))
+	isFinalized := ordStatus == "delivered" || ordStatus == "cancelled" || ordStatus == "refunded"
 
 	switch strings.ToLower(strings.TrimSpace(field)) {
 	case "customer_name":
+		if trimmedVal == "" {
+			return "", "", fmt.Errorf("customer name cannot be empty")
+		}
 		if ord.CustomerNameOverride != nil && *ord.CustomerNameOverride != "" {
 			oldValue = *ord.CustomerNameOverride
 		} else {
@@ -809,6 +814,9 @@ func (r *adminRepo) UpdateOrderField(ctx context.Context, id uuid.UUID, field, v
 		updates["customer_name_override"] = trimmedVal
 
 	case "customer_phone":
+		if trimmedVal == "" {
+			return "", "", fmt.Errorf("customer phone cannot be empty")
+		}
 		if ord.CustomerPhoneOverride != nil && *ord.CustomerPhoneOverride != "" {
 			oldValue = *ord.CustomerPhoneOverride
 		} else {
@@ -821,13 +829,89 @@ func (r *adminRepo) UpdateOrderField(ctx context.Context, id uuid.UUID, field, v
 		updates["customer_phone_override"] = trimmedVal
 
 	case "delivery_address":
+		if trimmedVal == "" {
+			return "", "", fmt.Errorf("delivery address cannot be empty")
+		}
 		if ord.DeliveryAddress != nil {
 			oldValue = *ord.DeliveryAddress
 		}
 		newValue = trimmedVal
 		updates["delivery_address"] = trimmedVal
 
+	case "delivery_note":
+		if len(trimmedVal) > 500 {
+			return "", "", fmt.Errorf("delivery note is too long (max 500 chars)")
+		}
+		if ord.DeliveryNote != nil {
+			oldValue = *ord.DeliveryNote
+		}
+		newValue = trimmedVal
+		updates["delivery_note"] = trimmedVal
+
+	case "delivery_fee":
+		if isFinalized {
+			return "", "", fmt.Errorf("delivery fee is not editable after order is %s", ordStatus)
+		}
+		oldValue = fmt.Sprintf("%.2f", float64(ord.DeliveryFee)/100.0)
+		parsed, parseErr := strconv.ParseFloat(trimmedVal, 64)
+		if parseErr != nil || parsed < 0 {
+			return "", "", fmt.Errorf("delivery fee must be a non-negative number")
+		}
+		newFee := int64(math.Round(parsed * 100))
+		newTotal := ord.Subtotal + newFee + ord.ServiceFee + ord.TaxAmount + ord.TipAmount - ord.DiscountAmount
+		if newTotal < 0 {
+			newTotal = 0
+		}
+		newValue = fmt.Sprintf("%.2f", parsed)
+		updates["delivery_fee"] = newFee
+		updates["total_amount"] = newTotal
+		updates["total_amount_adjusted_at"] = now
+		if actorID != uuid.Nil {
+			updates["total_amount_adjusted_by"] = actorID
+		}
+
+	case "discount_amount":
+		if isFinalized {
+			return "", "", fmt.Errorf("discount is not editable after order is %s", ordStatus)
+		}
+		oldValue = fmt.Sprintf("%.2f", float64(ord.DiscountAmount)/100.0)
+		parsed, parseErr := strconv.ParseFloat(trimmedVal, 64)
+		if parseErr != nil || parsed < 0 {
+			return "", "", fmt.Errorf("discount must be a non-negative number")
+		}
+		newDiscount := int64(math.Round(parsed * 100))
+		newTotal := ord.Subtotal + ord.DeliveryFee + ord.ServiceFee + ord.TaxAmount + ord.TipAmount - newDiscount
+		if newTotal < 0 {
+			newTotal = 0
+		}
+		newValue = fmt.Sprintf("%.2f", parsed)
+		updates["discount_amount"] = newDiscount
+		updates["total_amount"] = newTotal
+		updates["total_amount_adjusted_at"] = now
+		if actorID != uuid.Nil {
+			updates["total_amount_adjusted_by"] = actorID
+		}
+
+	case "payment_method":
+		if isFinalized || strings.EqualFold(ord.PaymentStatus, "paid") || strings.EqualFold(ord.PaymentStatus, "refunded") {
+			return "", "", fmt.Errorf("payment method is not editable after payment is settled or order is finalized")
+		}
+		pm := strings.ToLower(trimmedVal)
+		switch pm {
+		case "cod", "cash", "bkash", "nagad", "card", "wallet", "online":
+		default:
+			return "", "", fmt.Errorf("invalid payment method %q", value)
+		}
+		if ord.PaymentMethod != nil {
+			oldValue = *ord.PaymentMethod
+		}
+		newValue = pm
+		updates["payment_method"] = pm
+
 	case "total_amount":
+		if isFinalized {
+			return "", "", fmt.Errorf("total amount is not editable after order is %s", ordStatus)
+		}
 		oldValue = fmt.Sprintf("%.2f", float64(ord.TotalAmount)/100.0)
 		parsed, parseErr := strconv.ParseFloat(trimmedVal, 64)
 		if parseErr != nil || parsed < 0 {
@@ -853,4 +937,91 @@ func (r *adminRepo) UpdateOrderField(ctx context.Context, id uuid.UUID, field, v
 	}
 
 	return oldValue, newValue, nil
+}
+
+func isOrderItemsEditableStatus(status string) bool {
+	switch strings.ToLower(strings.TrimSpace(status)) {
+	case "pending", "confirmed", "preparing":
+		return true
+	default:
+		return false
+	}
+}
+
+func (r *adminRepo) recalcOrderTotalsTx(tx *gorm.DB, ord *models.Order) error {
+	var subtotal int64
+	if err := tx.Model(&models.OrderItem{}).Where("order_id = ?", ord.ID).Select("COALESCE(SUM(total_price), 0)").Scan(&subtotal).Error; err != nil {
+		return err
+	}
+	total := subtotal + ord.DeliveryFee + ord.ServiceFee + ord.TaxAmount + ord.TipAmount - ord.DiscountAmount
+	if total < 0 {
+		total = 0
+	}
+	return tx.Model(&models.Order{}).Where("id = ?", ord.ID).Updates(map[string]interface{}{
+		"subtotal":     subtotal,
+		"total_amount": total,
+		"updated_at":   time.Now(),
+	}).Error
+}
+
+func (r *adminRepo) UpdateOrderItemQuantity(ctx context.Context, orderID, itemID uuid.UUID, quantity int) (string, int, error) {
+	if quantity < 1 {
+		return "", 0, fmt.Errorf("quantity must be at least 1")
+	}
+	var itemName string
+	var oldQty int
+	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var ord models.Order
+		if err := tx.First(&ord, "id = ?", orderID).Error; err != nil {
+			return fmt.Errorf("order not found: %w", err)
+		}
+		if !isOrderItemsEditableStatus(ord.Status) {
+			return fmt.Errorf("order items are not editable when status is %s", ord.Status)
+		}
+		var item models.OrderItem
+		if err := tx.First(&item, "id = ? AND order_id = ?", itemID, orderID).Error; err != nil {
+			return fmt.Errorf("order item not found: %w", err)
+		}
+		itemName = item.ProductName
+		oldQty = item.Quantity
+		newTotalPrice := item.UnitPrice * int64(quantity)
+		if err := tx.Model(&models.OrderItem{}).Where("id = ?", item.ID).Updates(map[string]interface{}{
+			"quantity":    quantity,
+			"total_price": newTotalPrice,
+		}).Error; err != nil {
+			return err
+		}
+		return r.recalcOrderTotalsTx(tx, &ord)
+	})
+	return itemName, oldQty, err
+}
+
+func (r *adminRepo) RemoveOrderItem(ctx context.Context, orderID, itemID uuid.UUID) (string, error) {
+	var itemName string
+	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var ord models.Order
+		if err := tx.First(&ord, "id = ?", orderID).Error; err != nil {
+			return fmt.Errorf("order not found: %w", err)
+		}
+		if !isOrderItemsEditableStatus(ord.Status) {
+			return fmt.Errorf("order items are not editable when status is %s", ord.Status)
+		}
+		var count int64
+		if err := tx.Model(&models.OrderItem{}).Where("order_id = ?", orderID).Count(&count).Error; err != nil {
+			return err
+		}
+		if count <= 1 {
+			return fmt.Errorf("cannot remove the last item — cancel the order instead")
+		}
+		var item models.OrderItem
+		if err := tx.First(&item, "id = ? AND order_id = ?", itemID, orderID).Error; err != nil {
+			return fmt.Errorf("order item not found: %w", err)
+		}
+		itemName = item.ProductName
+		if err := tx.Delete(&models.OrderItem{}, "id = ? AND order_id = ?", itemID, orderID).Error; err != nil {
+			return err
+		}
+		return r.recalcOrderTotalsTx(tx, &ord)
+	})
+	return itemName, err
 }

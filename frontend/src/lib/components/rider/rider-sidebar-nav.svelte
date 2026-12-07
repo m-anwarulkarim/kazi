@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { t } from '$lib/i18n/index.svelte.js';
   import { page } from "$app/state";
+  import { goto } from "$app/navigation";
   import { ChevronDown, ChevronUp } from "lucide-svelte";
   import { i18n } from "$lib/i18n/index.svelte.js";
   import {
@@ -45,13 +46,28 @@
 
   const allNavHrefs = $derived(mainNavItems.map((item) => item.href));
 
-  function toggleSubmenu(key: string) {
+  function toggleSubmenu(item: RiderNavItem) {
+    const key = item.href;
+    const firstHref = item.submenu?.[0]?.href;
+    const alreadyInGroup = isRiderItemActive(page.url.pathname, item, allNavHrefs);
     if (collapsed) {
       openSubmenu = key;
       onRequestExpand?.();
+      if (firstHref && !alreadyInGroup) {
+        goto(firstHref);
+        onNavigate?.();
+      }
       return;
     }
-    openSubmenu = openSubmenu === key ? null : key;
+    if (openSubmenu === key) {
+      openSubmenu = null;
+      return;
+    }
+    openSubmenu = key;
+    if (firstHref && !alreadyInGroup) {
+      goto(firstHref);
+      onNavigate?.();
+    }
   }
 
   function handleNonSubmenuClick() {
@@ -95,7 +111,7 @@
       <div>
         <button
           type="button"
-          onclick={() => toggleSubmenu(item.href)}
+          onclick={() => toggleSubmenu(item)}
           title={item.title}
           class="{collapsed
             ? 'w-11 h-11 mx-auto justify-center px-0'

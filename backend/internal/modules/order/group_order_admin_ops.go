@@ -131,6 +131,84 @@ func (s *groupOrderService) AdminUnlockGroupOrder(ctx context.Context, id, actor
 	return nil
 }
 
+type AdminUpdateGroupOrderInput struct {
+	ExtendMinutes   *int    `json:"extend_minutes"`
+	DeliveryAddress *string `json:"delivery_address"`
+	DeliveryNote    *string `json:"delivery_note"`
+	BillSplitMode   *string `json:"bill_split_mode"`
+}
+
+// AdminUpdateGroupOrder lets an admin extend the deadline, update delivery address/note,
+// or adjust the bill split mode while the group order is still open or locked.
+func (s *groupOrderService) AdminUpdateGroupOrder(ctx context.Context, id, actorID uuid.UUID, req AdminUpdateGroupOrderInput) (*models.GroupOrder, error) {
+	db := s.db.WithContext(ctx)
+	var group models.GroupOrder
+	if err := db.Preload("Members").First(&group, "id = ?", id).Error; err != nil {
+		return nil, errors.New("group order not found")
+	}
+	if group.Status != "open" && group.Status != "locked" {
+		return nil, fmt.Errorf("group order cannot be edited when status is %s", group.Status)
+	}
+
+	updates := map[string]interface{}{}
+	changes := []string{}
+
+	if req.ExtendMinutes != nil && *req.ExtendMinutes > 0 {
+		if *req.ExtendMinutes > 1440 {
+			return nil, errors.New("cannot extend deadline by more than 24 hours at once")
+		}
+		base := time.Now()
+		if group.Deadline != nil && group.Deadline.After(base) {
+			base = *group.Deadline
+		}
+		newDeadline := base.Add(time.Duration(*req.ExtendMinutes) * time.Minute)
+		updates["deadline"] = newDeadline
+		changes = append(changes, fmt.Sprintf("deadline +%dm", *req.ExtendMinutes))
+	}
+	if req.DeliveryAddress != nil {
+		addr := strings.TrimSpace(*req.DeliveryAddress)
+		if addr == "" || len(addr) > 400 {
+			return nil, errors.New("delivery address must be 1–400 characters")
+		}
+		updates["delivery_address"] = addr
+		changes = append(changes, "delivery_address updated")
+	}
+	if req.DeliveryNote != nil {
+		note := strings.TrimSpace(*req.DeliveryNote)
+		if len(note) > 500 {
+			return nil, errors.New("delivery note too long (max 500 chars)")
+		}
+		updates["delivery_note"] = note
+		changes = append(changes, "delivery_note updated")
+	}
+	splitChanged := false
+	if req.BillSplitMode != nil {
+		mode := strings.ToLower(strings.TrimSpace(*req.BillSplitMode))
+		switch mode {
+		case "single", "equal", "per_item":
+		default:
+			return nil, errors.New("bill_split_mode must be single, equal, or per_item")
+		}
+		updates["bill_split_mode"] = mode
+		group.BillSplitMode = mode
+		splitChanged = true
+		changes = append(changes, fmt.Sprintf("split=%s", mode))
+	}
+
+	if len(updates) == 0 {
+		return nil, errors.New("no fields provided to update")
+	}
+	updates["updated_at"] = time.Now()
+	if err := db.Model(&models.GroupOrder{}).Where("id = ?", id).Updates(updates).Error; err != nil {
+		return nil, err
+	}
+	if splitChanged {
+		s.calculateShares(ctx, &group)
+	}
+	s.logGroupAction(ctx, actorID, id, "Group Order Edited", strings.Join(changes, ", "))
+	return s.GetGroupOrder(ctx, id)
+}
+
 func canRemindPayment(status, split string) bool {
 	return status == "submitted" && (split == "equal" || split == "per_item")
 }

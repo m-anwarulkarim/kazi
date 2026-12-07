@@ -1,9 +1,9 @@
 <script lang="ts">
-	import DiscoveryGateway from '$lib/components/discovery/discovery-gateway.svelte';
+	import PartChain from '$lib/components/discovery/part-chain.svelte';
+	import type { Part } from '$lib/components/discovery/part-chain';
 	import { i18n } from '$lib/i18n/index.svelte.js';
 	import HomeStoreRail from './home-store-rail.svelte';
 	import type { HomeScope } from './home-types';
-	import type { HomePart } from './home-parts';
 
 	/**
 	 * The one rule for every service page: what is near you shows first; Worldwide and Collection
@@ -24,8 +24,7 @@
 	} = $props();
 
 	const isBn = $derived(i18n.isBangla);
-	const doors = $derived(scopes.filter((s): s is HomePart => s !== 'local'));
-	let openPart = $state<HomePart | null>(null);
+	const doors = $derived(scopes.filter((s): s is Part => s !== 'local'));
 
 	const META: Record<HomeScope, { en: string; bn: string; hintEn: string; hintBn: string }> = {
 		local: { en: 'Near you', bn: 'আপনার কাছে', hintEn: 'From stores that deliver to your area', hintBn: 'আপনার এলাকায় ডেলিভারি দেয় এমন স্টোর থেকে' },
@@ -49,13 +48,6 @@
 	{/if}
 
 	{#if doors.length > 0}
-		<div class="mx-auto max-w-7xl px-3 py-6 sm:px-6 lg:px-8">
-			<DiscoveryGateway parts={doors} pictures={false} selected={openPart} onselect={(p) => (openPart = openPart === p ? null : p)} />
-		</div>
-		{#if openPart}
-			{#key openPart}
-				{@render part(openPart)}
-			{/key}
-		{/if}
+		<PartChain parts={doors} anchor="catalogue-chooser" pictures={false} content={part} />
 	{/if}
 </div>

@@ -409,6 +409,7 @@ func (h *GroupOrderHandler) RegisterAdminRoutes(r chi.Router, authMiddleware fun
 		sub.Post("/{id}/unlock", h.AdminUnlock)
 		sub.Post("/{id}/remind", h.AdminRemind)
 		sub.Get("/{id}", h.AdminGetGroupOrder)
+		sub.Put("/{id}", h.AdminUpdateGroupOrder)
 		sub.Get("/{id}/cancel-preview", h.AdminCancelPreview)
 		sub.Post("/{id}/cancel", h.AdminCancelGroupOrder)
 	})
@@ -447,6 +448,25 @@ func (h *GroupOrderHandler) AdminUnlock(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	response.Success(w, http.StatusOK, "Group order unlocked", nil)
+}
+
+func (h *GroupOrderHandler) AdminUpdateGroupOrder(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "invalid group order ID")
+		return
+	}
+	var req AdminUpdateGroupOrderInput
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.Error(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+	updated, err := h.service.AdminUpdateGroupOrder(r.Context(), id, middleware.GetUserID(r), req)
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Group order updated", updated)
 }
 
 func (h *GroupOrderHandler) AdminRemind(w http.ResponseWriter, r *http.Request) {

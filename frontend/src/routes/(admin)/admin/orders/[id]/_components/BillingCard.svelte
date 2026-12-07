@@ -10,6 +10,7 @@
   interface Props {
     isPaid: any;
     isRefunded: any;
+    isLocked?: boolean;
     order: OrderDetail;
     togglePaymentStatus: (...args: any[]) => any;
     updatingPayment: boolean;
@@ -19,6 +20,7 @@
   let {
     isPaid,
     isRefunded,
+    isLocked = false,
     order,
     togglePaymentStatus,
     updatingPayment,
@@ -66,7 +68,18 @@
 						<div class="flex items-center justify-between text-xs text-slate-600">
 							<span>{t('ord_detail_delivery_fee')}:</span>
 							<span class="font-semibold text-slate-800">
-								{formatPrice(order.delivery_fee ?? 0, order.currency)}
+								{#if isLocked}
+									{formatPrice(order.delivery_fee ?? 0, order.currency)}
+								{:else}
+									<InlineEditField
+										field="delivery_fee"
+										label={t('ord_detail_delivery_fee')}
+										value={(order.delivery_fee ?? 0).toFixed(2)}
+										displayValue={formatPrice(order.delivery_fee ?? 0, order.currency)}
+										type="number"
+										onEditRequest={onFieldEdit}
+									/>
+								{/if}
 							</span>
 						</div>
 						<div class="flex items-center justify-between text-xs text-slate-600">
@@ -83,22 +96,33 @@
 								</span>
 							</div>
 						{/if}
-						{#if (order.discount_amount ?? 0) > 0}
-							<div class="flex items-center justify-between text-xs text-emerald-600">
-								<span class="flex items-center gap-1.5">
-									<span>{t('ord_detail_coupon_discount')}:</span>
-									{#if order.promo_code}
-										<span
-											class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-[10px] font-bold text-emerald-700 font-mono"
-										>
-											<Tag class="w-2.5 h-2.5" />
-											{order.promo_code}
-										</span>
-									{/if}
-								</span>
-								<span class="font-bold">- {formatPrice(order.discount_amount ?? 0, order.currency)}</span>
-							</div>
-						{/if}
+						<div class="flex items-center justify-between text-xs text-emerald-600">
+							<span class="flex items-center gap-1.5">
+								<span>{t('ord_detail_coupon_discount')}:</span>
+								{#if order.promo_code}
+									<span
+										class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-[10px] font-bold text-emerald-700 font-mono"
+									>
+										<Tag class="w-2.5 h-2.5" />
+										{order.promo_code}
+									</span>
+								{/if}
+							</span>
+							<span class="font-bold">
+								{#if isLocked}
+									- {formatPrice(order.discount_amount ?? 0, order.currency)}
+								{:else}
+									<InlineEditField
+										field="discount_amount"
+										label={t('ord_detail_coupon_discount')}
+										value={(order.discount_amount ?? 0).toFixed(2)}
+										displayValue={`- ${formatPrice(order.discount_amount ?? 0, order.currency)}`}
+										type="number"
+										onEditRequest={onFieldEdit}
+									/>
+								{/if}
+							</span>
+						</div>
 						{#if (order.rider_tip ?? 0) > 0}
 							<div class="flex items-center justify-between text-xs text-slate-600">
 								<span>{t('ord_detail_rider_tip')}:</span>
@@ -113,11 +137,32 @@
 								<div class="text-base font-extrabold text-slate-900">
 									{t('ord_detail_grand_total')}
 								</div>
-								<div class="text-[11px] text-slate-500 mt-0.5">
-									{t('ord_detail_payment_mode')}:
-									<span class="font-semibold text-slate-700">
-										{getPaymentMethodLabel(order.payment_method)}
-									</span>
+								<div class="text-[11px] text-slate-500 mt-0.5 flex items-center gap-1.5">
+									<span>{t('ord_detail_payment_mode')}:</span>
+									{#if !isPaid && !isRefunded && !isLocked}
+										<select
+											class="text-[11px] font-semibold text-slate-700 bg-slate-50 border border-slate-200 rounded-md px-1.5 py-0.5 cursor-pointer"
+											value={(order.payment_method || 'cod').toLowerCase()}
+											onchange={(e) => {
+												const next = (e.currentTarget as HTMLSelectElement).value;
+												const prev = (order.payment_method || 'cod').toLowerCase();
+												if (next !== prev) {
+													onFieldEdit('payment_method', t('ord_detail_payment_mode'), prev, next);
+												}
+											}}
+										>
+											<option value="cod">COD</option>
+											<option value="cash">Cash</option>
+											<option value="bkash">bKash</option>
+											<option value="nagad">Nagad</option>
+											<option value="card">Card</option>
+											<option value="wallet">Wallet</option>
+										</select>
+									{:else}
+										<span class="font-semibold text-slate-700">
+											{getPaymentMethodLabel(order.payment_method)}
+										</span>
+									{/if}
 								</div>
 							</div>
 							<div class="text-right">

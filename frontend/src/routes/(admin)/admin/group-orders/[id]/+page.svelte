@@ -20,7 +20,8 @@
     Loader2,
     RefreshCw,
     ExternalLink,
-    Copy
+    Copy,
+    Pencil
   } from 'lucide-svelte';
   import CancelGroupOrderDialog from '../_components/CancelGroupOrderDialog.svelte';
   import GroupActivityPanel from '../_components/GroupActivityPanel.svelte';
@@ -80,6 +81,57 @@
   let groupOrder = $state<GroupOrderDetail | null>(null);
   let errorMsg = $state('');
 
+  // Admin Edit Modal state
+  let editOpen = $state(false);
+  let savingEdit = $state(false);
+  let editExtendMin = $state<number>(0);
+  let editAddress = $state('');
+  let editNote = $state('');
+  let editSplit = $state('single');
+
+  function openGroupEdit() {
+    if (!groupOrder) return;
+    editExtendMin = 0;
+    editAddress = groupOrder.delivery_address || '';
+    editNote = (groupOrder as any).delivery_note || '';
+    editSplit = groupOrder.bill_split_mode || 'single';
+    editOpen = true;
+  }
+
+  async function saveGroupEdit() {
+    if (!groupOrder || savingEdit) return;
+    const payload: Record<string, unknown> = {};
+    if (editExtendMin > 0) payload.extend_minutes = editExtendMin;
+    if (editAddress.trim() && editAddress.trim() !== (groupOrder.delivery_address || '').trim()) {
+      payload.delivery_address = editAddress.trim();
+    }
+    if (editNote.trim() !== ((groupOrder as any).delivery_note || '').trim()) {
+      payload.delivery_note = editNote.trim();
+    }
+    if (editSplit !== groupOrder.bill_split_mode) {
+      payload.bill_split_mode = editSplit;
+    }
+    if (Object.keys(payload).length === 0) {
+      editOpen = false;
+      return;
+    }
+    savingEdit = true;
+    try {
+      const res = await api.put(`/admin/group-orders/${groupOrder.id}`, payload);
+      if (res.success) {
+        toast.success(isBn ? 'গ্রুপ অর্ডার আপডেট হয়েছে' : 'Group order updated');
+        editOpen = false;
+        await fetchDetail();
+      } else {
+        toast.error(res.error || (isBn ? 'আপডেট ব্যর্থ হয়েছে' : 'Failed to update group order'));
+      }
+    } catch {
+      toast.error(isBn ? 'আপডেট ব্যর্থ হয়েছে' : 'Failed to update group order');
+    } finally {
+      savingEdit = false;
+    }
+  }
+
   const statusColor: Record<string, string> = {
     open: 'bg-emerald-500/15 text-emerald-700 border-emerald-500/30',
     locked: 'bg-amber-500/15 text-amber-700 border-amber-500/30',
@@ -135,6 +187,85 @@
 
 <CancelGroupOrderDialog groupOrderId={cancelId} onclose={() => (cancelId = null)} ondone={fetchDetail} />
 
+{#if editOpen && groupOrder}
+  <div class="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl w-full max-w-md p-6 space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+        <h3 class="text-base font-bold text-slate-900 dark:text-white">
+          {isBn ? 'গ্রুপ অর্ডার এডিট করুন' : 'Edit Group Order'}
+        </h3>
+        <button type="button" onclick={() => (editOpen = false)} class="text-slate-400 hover:text-slate-600 cursor-pointer">✕</button>
+      </div>
+
+      <div class="space-y-3 text-xs">
+        <div>
+          <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+            {isBn ? 'ডেডলাইন বাড়ান (ঐচ্ছিক)' : 'Extend Deadline (optional)'}
+          </label>
+          <div class="flex items-center gap-2">
+            {#each [0, 15, 30, 60] as mins}
+              <button
+                type="button"
+                onclick={() => (editExtendMin = mins)}
+                class="px-3 py-1.5 rounded-lg border text-xs font-bold cursor-pointer transition-colors {editExtendMin === mins
+                  ? 'bg-violet-600 text-white border-violet-600'
+                  : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50'}"
+              >
+                {mins === 0 ? (isBn ? 'পরিবর্তন নয়' : 'No change') : `+${mins}m`}
+              </button>
+            {/each}
+          </div>
+        </div>
+
+        <div>
+          <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+            {isBn ? 'ডেলিভারি ঠিকানা' : 'Delivery Address'}
+          </label>
+          <input
+            type="text"
+            bind:value={editAddress}
+            class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs"
+          />
+        </div>
+
+        <div>
+          <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+            {isBn ? 'ডেলিভারি নোট' : 'Delivery Note'}
+          </label>
+          <input
+            type="text"
+            bind:value={editNote}
+            class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs"
+          />
+        </div>
+
+        <div>
+          <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+            {isBn ? 'বিল স্প্লিট মোড' : 'Bill Split Mode'}
+          </label>
+          <select
+            bind:value={editSplit}
+            class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs"
+          >
+            <option value="single">{isBn ? 'হোস্ট সম্পূর্ণ পেমেন্ট করবেন' : 'Single Payer (Host)'}</option>
+            <option value="equal">{isBn ? 'সমান ভাগে বিভক্ত' : 'Equal Split'}</option>
+            <option value="per_item">{isBn ? 'নিজ নিজ আইটেম অনুযায়ী' : 'Pay for Own Items'}</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+        <Button variant="outline" size="sm" onclick={() => (editOpen = false)} disabled={savingEdit}>
+          {isBn ? 'বাতিল' : 'Cancel'}
+        </Button>
+        <Button size="sm" onclick={saveGroupEdit} disabled={savingEdit} class="bg-violet-600 hover:bg-violet-700 text-white">
+          {savingEdit ? (isBn ? 'সংরক্ষণ হচ্ছে...' : 'Saving...') : (isBn ? 'সংরক্ষণ করুন' : 'Save Changes')}
+        </Button>
+      </div>
+    </div>
+  </div>
+{/if}
+
 <div class="space-y-6 p-4 md:p-6 max-w-6xl mx-auto">
   <!-- Header -->
   <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -159,6 +290,12 @@
         <RefreshCw class="h-4 w-4 mr-1.5 {loading ? 'animate-spin' : ''}" />
         {isBn ? 'রিফ্রেশ' : 'Refresh'}
       </Button>
+      {#if groupOrder && (groupOrder.status === 'open' || groupOrder.status === 'locked')}
+        <Button variant="outline" size="sm" onclick={openGroupEdit} class="border-violet-300 text-violet-700 hover:bg-violet-50">
+          <Pencil class="h-4 w-4 mr-1.5" />
+          {isBn ? 'এডিট করুন' : 'Edit'}
+        </Button>
+      {/if}
       {#if groupOrder && groupOrder.status !== 'cancelled' && groupOrder.status !== 'completed'}
         <Button variant="destructive" size="sm" onclick={() => (cancelId = groupOrder?.id ?? null)}>
           <XCircle class="h-4 w-4 mr-1.5" />

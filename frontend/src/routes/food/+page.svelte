@@ -36,7 +36,8 @@
   import SponsoredBannerAds from "$lib/components/ads/sponsored-banner-ads.svelte";
   import SponsoredFeaturedRow from "$lib/components/ads/sponsored-featured-row.svelte";
   import GlobalDeliveryToggle from "./_components/GlobalDeliveryToggle.svelte";
-  import DiscoveryGateway from "$lib/components/discovery/discovery-gateway.svelte";
+  import PartChain from "$lib/components/discovery/part-chain.svelte";
+  import type { Part } from "$lib/components/discovery/part-chain";
   import GlobalInline from "./_components/GlobalInline.svelte";
   import CollectionView from "./_components/CollectionView.svelte";
   import type { GlobalProductItem } from "./_lib/types";
@@ -702,15 +703,13 @@
   }
 
   // Worldwide and Collection stay closed until chosen, then open inside this page
-  let openPart = $state<'global' | 'collection' | null>(null);
+  let opened = $state<Part[]>([]);
 
-  function showPart(part: 'global' | 'collection' | null) {
-    openPart = part;
-    if (part) void tick().then(() => document.getElementById('food-chooser')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  // the toggle at the top does what the doors do
+  function openDeliveryMode(mode: 'local' | Part) {
+    opened = mode === 'local' ? [] : [mode];
+    if (mode !== 'local') void tick().then(() => document.getElementById('food-chooser')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
   }
-
-  const togglePart = (part: 'global' | 'collection') => showPart(openPart === part ? null : part);
-  const openDeliveryMode = (mode: 'local' | 'global' | 'collection') => showPart(mode === 'local' ? null : mode);
 
   function handleLocationChanged(_address: string, _lat: number, _lng: number) {
     // The location modal already saved the chosen place; the $effect below reloads the data.
@@ -1019,7 +1018,7 @@
     }
     // ?mode=global or ?mode=collection opens that part
     const initialMode = page.url.searchParams.get("mode");
-    if (initialMode === 'global' || initialMode === 'collection') showPart(initialMode);
+    if (initialMode === 'global' || initialMode === 'collection') openDeliveryMode(initialMode);
 
     loadPlatformData();
     const initLat = userLocation.lat;
@@ -1120,7 +1119,7 @@
     <!-- LOCAL / GLOBAL DELIVERY TOGGLE             -->
     <!-- ========================================== -->
     {#if !isMartMode}
-      <GlobalDeliveryToggle deliveryMode={openPart ?? "local"} onToggle={openDeliveryMode} />
+      <GlobalDeliveryToggle deliveryMode={opened[0] ?? "local"} onToggle={openDeliveryMode} />
     {/if}
 
     {@render localPart()}
@@ -1134,6 +1133,16 @@
     onLocationChange={handleLocationChanged}
   />
 </div>
+
+{#snippet foodPart(part: Part)}
+  <div class="px-3 sm:px-6 lg:px-8">
+    {#if part === 'global'}
+      <GlobalInline {searchQuery} />
+    {:else}
+      <CollectionView lat={userLocation.lat} lng={userLocation.lng} {searchQuery} areaName={userLocation.areaName || currentLocationName} />
+    {/if}
+  </div>
+{/snippet}
 
 {#snippet localPart()}
 
@@ -1282,13 +1291,8 @@
     />
 
     {#if !isMartMode}
-      <div id="food-chooser" class="scroll-mt-36 space-y-6">
-        <DiscoveryGateway parts={['global', 'collection']} selected={openPart} onselect={togglePart} />
-        {#if openPart === 'global'}
-          <GlobalInline {searchQuery} />
-        {:else if openPart === 'collection'}
-          <CollectionView lat={userLocation.lat} lng={userLocation.lng} {searchQuery} areaName={userLocation.areaName || currentLocationName} />
-        {/if}
+      <div class="-mx-3 sm:-mx-6 lg:-mx-8">
+        <PartChain parts={['global', 'collection']} anchor="food-chooser" bind:opened content={foodPart} />
       </div>
     {/if}
 

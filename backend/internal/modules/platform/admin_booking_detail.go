@@ -1,8 +1,12 @@
 package platform
 
 import (
+	"encoding/json"
+	"fmt"
 	"log"
+	"math"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -86,6 +90,7 @@ type rideDetailRow struct {
 	DriverVehicleType   string     `gorm:"column:driver_vehicle_type"`
 	DriverVehicleNumber string     `gorm:"column:driver_vehicle_number"`
 	DriverRating        float64    `gorm:"column:driver_rating"`
+	AdminNotes          string     `gorm:"column:admin_notes"`
 }
 
 type parcelDetailRow struct {
@@ -127,6 +132,7 @@ type parcelDetailRow struct {
 	DriverVehicleType   string     `gorm:"column:driver_vehicle_type"`
 	DriverVehicleNumber string     `gorm:"column:driver_vehicle_number"`
 	DriverRating        float64    `gorm:"column:driver_rating"`
+	AdminNotes          string     `gorm:"column:admin_notes"`
 }
 
 // GetAdminBookingDetail returns the full record of a ride or parcel (food orders have
@@ -166,7 +172,8 @@ func (h *Handler) GetAdminBookingDetail(w http.ResponseWriter, r *http.Request) 
 			       COALESCE(du.full_name, '') AS driver_name, COALESCE(du.phone, '') AS driver_phone,
 			       COALESCE(d.vehicle_type, '') AS driver_vehicle_type,
 			       COALESCE(d.vehicle_number, '') AS driver_vehicle_number,
-			       COALESCE(d.rating_avg, 0) AS driver_rating
+			       COALESCE(d.rating_avg, 0) AS driver_rating,
+			       COALESCE(rt.metadata->>'admin_notes', '') AS admin_notes
 			FROM ride_trips rt
 			LEFT JOIN users cu ON cu.id = rt.rider_id
 			LEFT JOIN drivers d ON d.id = rt.driver_id
@@ -219,6 +226,7 @@ func (h *Handler) GetAdminBookingDetail(w http.ResponseWriter, r *http.Request) 
 				"vehicle_type": row.VehicleType, "distance_meters": row.DistanceMeters,
 				"duration_seconds": row.DurationSeconds, "base_fare": row.BaseFare,
 				"surge_multiplier": row.SurgeMultiplier, "cancelled_by": row.CancelledBy,
+				"admin_notes": row.AdminNotes,
 			},
 		})
 	case "parcel":
@@ -303,6 +311,202 @@ func (h *Handler) GetAdminBookingDetail(w http.ResponseWriter, r *http.Request) 
 		})
 	case "food":
 		response.Error(w, http.StatusBadRequest, "Food orders are managed at /admin/orders/{id}")
+	default:
+		response.Error(w, http.StatusBadRequest, "kind must be ride or parcel")
+	}
+}
+
+// UpdateAdminBookingField lets an admin edit ride or parcel fields with audit logging.
+//
+//	PUT /admin/bookings/{kind}/{id}/field   kind = ride | parcel
+func (h *Handler) UpdateAdminBookingField(w http.ResponseWriter, r *http.Request) {
+	kind := strings.ToLower(strings.TrimSpace(chi.URLParam(r, "kind")))
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid booking ID")
+		return
+	}
+	var req struct {
+		Field string `json:"field"`
+		Value string `json:"value"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid request body")
+		return
+	}
+	field := strings.ToLower(strings.TrimSpace(req.Field))
+	val := strings.TrimSpace(req.Value)
+	if field == "" {
+		response.Error(w, http.StatusBadRequest, "field is required")
+		return
+	}
+
+	isTerminal := func(st string) bool {
+		switch strings.ToLower(strings.TrimSpace(st)) {
+		case "completed", "delivered", "cancelled", "canceled", "refunded":
+			return true
+		default:
+			return false
+		}
+	}
+
+	switch kind {
+	case "ride":
+		var current struct {
+			Status string
+		}
+		res := h.db.WithContext(r.Context()).Raw(`SELECT status FROM ride_trips WHERE id = ?`, id).Scan(&current)
+		if res.Error != nil {
+			response.Error(w, http.StatusInternalServerError, "Failed to load ride")
+			return
+		}
+		if res.RowsAffected == 0 {
+			response.Error(w, http.StatusNotFound, "Ride not found")
+			return
+		}
+		if isTerminal(current.Status) && field != "admin_notes" {
+			response.Error(w, http.StatusBadRequest, fmt.Sprintf("Ride cannot be edited when status is %s", current.Status))
+			return
+		}
+		var execErr error
+		switch field {
+		case "pickup_address":
+			if val == "" || len(val) > 400 {
+				response.Error(w, http.StatusBadRequest, "Pickup address must be 1–400 characters")
+				return
+			}
+			execErr = h.db.WithContext(r.Context()).Exec(`UPDATE ride_trips SET pickup_address = ? WHERE id = ?`, val, id).Error
+		case "dropoff_address":
+			if val == "" || len(val) > 400 {
+				response.Error(w, http.StatusBadRequest, "Dropoff address must be 1–400 characters")
+				return
+			}
+			execErr = h.db.WithContext(r.Context()).Exec(`UPDATE ride_trips SET dropoff_address = ? WHERE id = ?`, val, id).Error
+		case "total_fare":
+			parsed, parseErr := strconv.ParseFloat(val, 64)
+			if parseErr != nil || parsed < 0 {
+				response.Error(w, http.StatusBadRequest, "Fare must be a non-negative number")
+				return
+			}
+			paisa := int64(math.Round(parsed * 100))
+			execErr = h.db.WithContext(r.Context()).Exec(`UPDATE ride_trips SET total_fare = ? WHERE id = ?`, paisa, id).Error
+		case "payment_method":
+			pm := strings.ToLower(val)
+			switch pm {
+			case "cash", "cod", "bkash", "nagad", "card", "wallet":
+			default:
+				response.Error(w, http.StatusBadRequest, "Invalid payment method")
+				return
+			}
+			execErr = h.db.WithContext(r.Context()).Exec(`UPDATE ride_trips SET payment_method = ? WHERE id = ?`, pm, id).Error
+		case "admin_notes":
+			if len(val) > 500 {
+				response.Error(w, http.StatusBadRequest, "Notes too long (max 500 chars)")
+				return
+			}
+			execErr = h.db.WithContext(r.Context()).Exec(
+				`UPDATE ride_trips SET metadata = jsonb_set(COALESCE(metadata, '{}'::jsonb), '{admin_notes}', to_jsonb(?::text), true) WHERE id = ?`,
+				val, id,
+			).Error
+		default:
+			response.Error(w, http.StatusBadRequest, fmt.Sprintf("Field %q cannot be edited", field))
+			return
+		}
+		if execErr != nil {
+			response.Error(w, http.StatusInternalServerError, "Failed to update ride", execErr.Error())
+			return
+		}
+		h.writeAudit(r, "admin.booking.edit_field", "ride_trips", id.String(), map[string]interface{}{"field": field, "value": val})
+		response.Success(w, http.StatusOK, "Ride updated", nil)
+
+	case "parcel":
+		var current struct {
+			Status string
+		}
+		res := h.db.WithContext(r.Context()).Raw(`SELECT status FROM parcel_orders WHERE id = ?`, id).Scan(&current)
+		if res.Error != nil {
+			response.Error(w, http.StatusInternalServerError, "Failed to load parcel")
+			return
+		}
+		if res.RowsAffected == 0 {
+			response.Error(w, http.StatusNotFound, "Parcel not found")
+			return
+		}
+		if isTerminal(current.Status) && field != "notes" {
+			response.Error(w, http.StatusBadRequest, fmt.Sprintf("Parcel cannot be edited when status is %s", current.Status))
+			return
+		}
+		var execErr error
+		switch field {
+		case "pickup_address":
+			if val == "" || len(val) > 400 {
+				response.Error(w, http.StatusBadRequest, "Pickup address must be 1–400 characters")
+				return
+			}
+			execErr = h.db.WithContext(r.Context()).Exec(`UPDATE parcel_orders SET pickup_address = ?, updated_at = now() WHERE id = ?`, val, id).Error
+		case "dropoff_address":
+			if val == "" || len(val) > 400 {
+				response.Error(w, http.StatusBadRequest, "Dropoff address must be 1–400 characters")
+				return
+			}
+			execErr = h.db.WithContext(r.Context()).Exec(`UPDATE parcel_orders SET dropoff_address = ?, updated_at = now() WHERE id = ?`, val, id).Error
+		case "sender_name":
+			if val == "" || len(val) > 120 {
+				response.Error(w, http.StatusBadRequest, "Sender name must be 1–120 characters")
+				return
+			}
+			execErr = h.db.WithContext(r.Context()).Exec(`UPDATE parcel_orders SET sender_name = ?, updated_at = now() WHERE id = ?`, val, id).Error
+		case "sender_phone":
+			if val == "" || len(val) > 30 {
+				response.Error(w, http.StatusBadRequest, "Sender phone must be 1–30 characters")
+				return
+			}
+			execErr = h.db.WithContext(r.Context()).Exec(`UPDATE parcel_orders SET sender_phone = ?, updated_at = now() WHERE id = ?`, val, id).Error
+		case "receiver_name":
+			if val == "" || len(val) > 120 {
+				response.Error(w, http.StatusBadRequest, "Receiver name must be 1–120 characters")
+				return
+			}
+			execErr = h.db.WithContext(r.Context()).Exec(`UPDATE parcel_orders SET receiver_name = ?, updated_at = now() WHERE id = ?`, val, id).Error
+		case "receiver_phone":
+			if val == "" || len(val) > 30 {
+				response.Error(w, http.StatusBadRequest, "Receiver phone must be 1–30 characters")
+				return
+			}
+			execErr = h.db.WithContext(r.Context()).Exec(`UPDATE parcel_orders SET receiver_phone = ?, updated_at = now() WHERE id = ?`, val, id).Error
+		case "delivery_fee":
+			parsed, parseErr := strconv.ParseFloat(val, 64)
+			if parseErr != nil || parsed < 0 {
+				response.Error(w, http.StatusBadRequest, "Delivery fee must be a non-negative number")
+				return
+			}
+			paisa := int64(math.Round(parsed * 100))
+			execErr = h.db.WithContext(r.Context()).Exec(`UPDATE parcel_orders SET delivery_fee = ?, updated_at = now() WHERE id = ?`, paisa, id).Error
+		case "cod_amount":
+			parsed, parseErr := strconv.ParseFloat(val, 64)
+			if parseErr != nil || parsed < 0 {
+				response.Error(w, http.StatusBadRequest, "COD amount must be a non-negative number")
+				return
+			}
+			paisa := int64(math.Round(parsed * 100))
+			execErr = h.db.WithContext(r.Context()).Exec(`UPDATE parcel_orders SET cod_amount = ?, updated_at = now() WHERE id = ?`, paisa, id).Error
+		case "notes":
+			if len(val) > 500 {
+				response.Error(w, http.StatusBadRequest, "Notes too long (max 500 chars)")
+				return
+			}
+			execErr = h.db.WithContext(r.Context()).Exec(`UPDATE parcel_orders SET notes = ?, updated_at = now() WHERE id = ?`, val, id).Error
+		default:
+			response.Error(w, http.StatusBadRequest, fmt.Sprintf("Field %q cannot be edited", field))
+			return
+		}
+		if execErr != nil {
+			response.Error(w, http.StatusInternalServerError, "Failed to update parcel", execErr.Error())
+			return
+		}
+		h.writeAudit(r, "admin.booking.edit_field", "parcel_orders", id.String(), map[string]interface{}{"field": field, "value": val})
+		response.Success(w, http.StatusOK, "Parcel updated", nil)
+
 	default:
 		response.Error(w, http.StatusBadRequest, "kind must be ride or parcel")
 	}

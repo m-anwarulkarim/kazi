@@ -8,8 +8,6 @@
 	import RiderSidebarNav from './rider-sidebar-nav.svelte';
 	import { getRiderMainNavItems, type RiderNavItem } from './rider-nav';
 	import { badgeCounts } from '$lib/stores/badge-counts.svelte';
-	import RoleSwitcher from '$lib/components/auth/RoleSwitcher.svelte';
-	import AccountSwitcher from '$lib/components/auth/AccountSwitcher.svelte';
 
 	interface Props {
 		openSubmenu: string | null;
@@ -130,13 +128,9 @@
 		onRequestExpand={() => !sidebarOpen && onToggleSidebar?.()}
 	/>
 
-	<!-- Role & Account Switchers + Duty Shift Quick Control (Above Bottom Bar) -->
+	<!-- Duty Shift Quick Control (Above Bottom Bar) -->
 	{#if sidebarOpen}
-		<div class="px-4 pt-2.5 pb-1.5 border-t border-slate-100 space-y-2 shrink-0">
-			<RoleSwitcher dropUp />
-			<AccountSwitcher dropUp />
-		</div>
-		<div class="px-4 pb-3 pt-1">
+		<div class="px-4 pb-3 pt-2 border-t border-slate-100">
 			<div class="p-3 rounded-2xl bg-slate-50 border border-slate-200/70 flex items-center justify-between">
 				<div class="flex items-center gap-2">
 					<Power class="w-4 h-4 {isOnline ? 'text-emerald-500' : 'text-slate-400'}" />

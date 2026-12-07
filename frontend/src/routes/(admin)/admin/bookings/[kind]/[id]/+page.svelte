@@ -33,7 +33,8 @@
 		FileText,
 		Pause,
 		Play,
-		AlertTriangle
+		AlertTriangle,
+		Pencil
 	} from 'lucide-svelte';
 	import { toast } from 'svelte-sonner';
 	import { DispatchActions } from '../../../dispatch/_lib/actions.svelte';
@@ -154,6 +155,115 @@
 	};
 
 	const isTerminal = $derived(Boolean(booking && TERMINAL.includes(booking.unified_status)));
+
+	// Admin Edit Modal state
+	let editModalOpen = $state(false);
+	let savingBookingEdit = $state(false);
+	let editForm = $state({
+		pickup_address: '',
+		dropoff_address: '',
+		amount_bdt: '',
+		cod_amount_bdt: '',
+		payment_method: '',
+		sender_name: '',
+		sender_phone: '',
+		receiver_name: '',
+		receiver_phone: '',
+		notes: ''
+	});
+
+	function openEditModal() {
+		if (!booking) return;
+		const x = booking.extra || {};
+		editForm = {
+			pickup_address: booking.pickup || '',
+			dropoff_address: booking.dropoff || '',
+			amount_bdt: ((booking.amount || 0) / 100).toFixed(2),
+			cod_amount_bdt: ((Number(x.cod_amount || 0)) / 100).toFixed(2),
+			payment_method: (booking.payment_method || 'cash').toLowerCase(),
+			sender_name: booking.customer_name || '',
+			sender_phone: booking.customer_phone || '',
+			receiver_name: String(x.receiver_name || ''),
+			receiver_phone: String(x.receiver_phone || ''),
+			notes: String(booking.kind === 'ride' ? x.admin_notes || '' : x.notes || '')
+		};
+		editModalOpen = true;
+	}
+
+	async function saveBookingEdits() {
+		if (!booking || savingBookingEdit) return;
+		const x = booking.extra || {};
+		const updates: { field: string; value: string }[] = [];
+
+		if (!isTerminal) {
+			if (editForm.pickup_address.trim() !== (booking.pickup || '').trim()) {
+				updates.push({ field: 'pickup_address', value: editForm.pickup_address.trim() });
+			}
+			if (editForm.dropoff_address.trim() !== (booking.dropoff || '').trim()) {
+				updates.push({ field: 'dropoff_address', value: editForm.dropoff_address.trim() });
+			}
+			const curAmt = ((booking.amount || 0) / 100).toFixed(2);
+			if (editForm.amount_bdt.trim() !== curAmt) {
+				updates.push({
+					field: booking.kind === 'ride' ? 'total_fare' : 'delivery_fee',
+					value: editForm.amount_bdt.trim()
+				});
+			}
+			if (booking.kind === 'ride') {
+				if (editForm.payment_method !== (booking.payment_method || 'cash').toLowerCase()) {
+					updates.push({ field: 'payment_method', value: editForm.payment_method });
+				}
+			} else {
+				const curCod = ((Number(x.cod_amount || 0)) / 100).toFixed(2);
+				if (editForm.cod_amount_bdt.trim() !== curCod) {
+					updates.push({ field: 'cod_amount', value: editForm.cod_amount_bdt.trim() });
+				}
+				if (editForm.sender_name.trim() !== (booking.customer_name || '').trim()) {
+					updates.push({ field: 'sender_name', value: editForm.sender_name.trim() });
+				}
+				if (editForm.sender_phone.trim() !== (booking.customer_phone || '').trim()) {
+					updates.push({ field: 'sender_phone', value: editForm.sender_phone.trim() });
+				}
+				if (editForm.receiver_name.trim() !== String(x.receiver_name || '').trim()) {
+					updates.push({ field: 'receiver_name', value: editForm.receiver_name.trim() });
+				}
+				if (editForm.receiver_phone.trim() !== String(x.receiver_phone || '').trim()) {
+					updates.push({ field: 'receiver_phone', value: editForm.receiver_phone.trim() });
+				}
+			}
+		}
+
+		const prevNotes = String(booking.kind === 'ride' ? x.admin_notes || '' : x.notes || '').trim();
+		if (editForm.notes.trim() !== prevNotes) {
+			updates.push({
+				field: booking.kind === 'ride' ? 'admin_notes' : 'notes',
+				value: editForm.notes.trim()
+			});
+		}
+
+		if (updates.length === 0) {
+			editModalOpen = false;
+			return;
+		}
+
+		savingBookingEdit = true;
+		try {
+			for (const u of updates) {
+				const res = await api.put(`/admin/bookings/${booking.kind}/${booking.id}/field`, u);
+				if (!res.success) {
+					toast.error(res.error || res.message || (isBn ? 'আপডেট ব্যর্থ হয়েছে' : 'Update failed'));
+					return;
+				}
+			}
+			toast.success(isBn ? 'বুকিংয়ের তথ্য সফলভাবে আপডেট হয়েছে' : 'Booking details updated');
+			editModalOpen = false;
+			await load(true);
+		} catch (e) {
+			toast.error(e instanceof Error ? e.message : (isBn ? 'আপডেট ব্যর্থ হয়েছে' : 'Update failed'));
+		} finally {
+			savingBookingEdit = false;
+		}
+	}
 
 	const forwardStatuses = $derived(
 		(booking?.allowed_next_statuses ?? []).filter((s) => s !== 'cancelled')
@@ -389,6 +499,7 @@
 				add('আনুমানিক সময়', 'Duration', `${Math.round(Number(x.duration_seconds) / 60)} min`);
 			}
 			add('বাতিল করেছেন', 'Cancelled By', x.cancelled_by);
+			add('অ্যাডমিন নোট', 'Admin Notes', x.admin_notes);
 		} else {
 			add('প্রাপকের নাম', 'Receiver Name', x.receiver_name);
 			add('প্রাপকের ফোন', 'Receiver Phone', x.receiver_phone, x.receiver_phone || undefined);
@@ -435,6 +546,16 @@
 			{/if}
 
 			{#if booking}
+				<Button
+					variant="outline"
+					size="sm"
+					onclick={openEditModal}
+					class="h-8 rounded-xl text-xs font-bold cursor-pointer gap-1.5 border-[#5B4DFF]/30 text-[#5B4DFF] hover:bg-[#5B4DFF]/5"
+				>
+					<Pencil class="w-3.5 h-3.5" />
+					<span>{isBn ? 'তথ্য এডিট করুন' : 'Edit Details'}</span>
+				</Button>
+
 				<Button
 					variant="outline"
 					size="sm"
@@ -1029,3 +1150,163 @@
 		</div>
 	</div>
 </ConfirmDialog>
+
+{#if editModalOpen && booking}
+	<div class="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-xs flex items-center justify-center p-4">
+		<div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-6 space-y-4">
+			<div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+				<div>
+					<h3 class="text-base font-black text-slate-900 dark:text-white">
+						{isBn ? 'বুকিংয়ের তথ্য এডিট করুন' : 'Edit Booking Details'}
+					</h3>
+					<p class="text-xs text-slate-500 mt-0.5 font-mono">{booking.ref}</p>
+				</div>
+				<button type="button" onclick={() => (editModalOpen = false)} class="text-slate-400 hover:text-slate-600 cursor-pointer">✕</button>
+			</div>
+
+			{#if isTerminal}
+				<div class="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-500/30 text-xs text-amber-800 dark:text-amber-300">
+					{isBn
+						? 'এই বুকিংটি সম্পন্ন/বাতিল হয়ে গেছে, তাই শুধুমাত্র নোট এডিট করা যাবে।'
+						: 'This booking is finalized; only notes can be updated.'}
+				</div>
+			{/if}
+
+			<div class="space-y-3 text-xs">
+				{#if !isTerminal}
+					<div>
+						<label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+							{isBn ? 'পিকআপ ঠিকানা' : 'Pickup Address'}
+						</label>
+						<input
+							type="text"
+							bind:value={editForm.pickup_address}
+							class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs"
+						/>
+					</div>
+					<div>
+						<label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+							{isBn ? 'ড্রপঅফ ঠিকানা' : 'Dropoff Address'}
+						</label>
+						<input
+							type="text"
+							bind:value={editForm.dropoff_address}
+							class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs"
+						/>
+					</div>
+
+					<div class="grid grid-cols-2 gap-3">
+						<div>
+							<label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+								{booking.kind === 'ride' ? (isBn ? 'মোট ভাড়া (৳)' : 'Total Fare (BDT)') : (isBn ? 'ডেলিভারি ফি (৳)' : 'Delivery Fee (BDT)')}
+							</label>
+							<input
+								type="number"
+								step="0.01"
+								min="0"
+								bind:value={editForm.amount_bdt}
+								class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs font-mono"
+							/>
+						</div>
+						{#if booking.kind === 'ride'}
+							<div>
+								<label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+									{isBn ? 'পেমেন্ট মেথড' : 'Payment Method'}
+								</label>
+								<select
+									bind:value={editForm.payment_method}
+									class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs"
+								>
+									<option value="cash">Cash</option>
+									<option value="cod">COD</option>
+									<option value="bkash">bKash</option>
+									<option value="nagad">Nagad</option>
+									<option value="card">Card</option>
+									<option value="wallet">Wallet</option>
+								</select>
+							</div>
+						{:else}
+							<div>
+								<label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+									{isBn ? 'COD অ্যামাউন্ট (৳)' : 'COD Amount (BDT)'}
+								</label>
+								<input
+									type="number"
+									step="0.01"
+									min="0"
+									bind:value={editForm.cod_amount_bdt}
+									class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs font-mono"
+								/>
+							</div>
+						{/if}
+					</div>
+
+					{#if booking.kind === 'parcel'}
+						<div class="grid grid-cols-2 gap-3">
+							<div>
+								<label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+									{isBn ? 'প্রেরকের নাম' : 'Sender Name'}
+								</label>
+								<input
+									type="text"
+									bind:value={editForm.sender_name}
+									class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs"
+								/>
+							</div>
+							<div>
+								<label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+									{isBn ? 'প্রেরকের ফোন' : 'Sender Phone'}
+								</label>
+								<input
+									type="text"
+									bind:value={editForm.sender_phone}
+									class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs"
+								/>
+							</div>
+							<div>
+								<label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+									{isBn ? 'প্রাপকের নাম' : 'Receiver Name'}
+								</label>
+								<input
+									type="text"
+									bind:value={editForm.receiver_name}
+									class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs"
+								/>
+							</div>
+							<div>
+								<label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+									{isBn ? 'প্রাপকের ফোন' : 'Receiver Phone'}
+								</label>
+								<input
+									type="text"
+									bind:value={editForm.receiver_phone}
+									class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs"
+								/>
+							</div>
+						</div>
+					{/if}
+				{/if}
+
+				<div>
+					<label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+						{isBn ? 'অ্যাডমিন / ডেলিভারি নোট' : 'Admin / Delivery Notes'}
+					</label>
+					<textarea
+						rows="3"
+						bind:value={editForm.notes}
+						class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs"
+					></textarea>
+				</div>
+			</div>
+
+			<div class="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+				<Button variant="outline" size="sm" onclick={() => (editModalOpen = false)} disabled={savingBookingEdit} class="rounded-xl text-xs">
+					{isBn ? 'বাতিল' : 'Cancel'}
+				</Button>
+				<Button size="sm" onclick={saveBookingEdits} disabled={savingBookingEdit} class="rounded-xl text-xs bg-[#5B4DFF] hover:bg-[#4B3DE8] text-white">
+					{savingBookingEdit ? (isBn ? 'সংরক্ষণ হচ্ছে...' : 'Saving...') : (isBn ? 'পরিবর্তন সংরক্ষণ করুন' : 'Save Changes')}
+				</Button>
+			</div>
+		</div>
+	</div>
+{/if}

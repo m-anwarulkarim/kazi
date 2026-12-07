@@ -41,6 +41,7 @@ type GroupOrderService interface {
 	UseOrderLifecycle(orders OrderLifecycle)
 	AdminGroupTimeline(ctx context.Context, groupOrderID uuid.UUID) ([]GroupTimelineEvent, error)
 	AdminUnlockGroupOrder(ctx context.Context, groupOrderID, actorID uuid.UUID) error
+	AdminUpdateGroupOrder(ctx context.Context, groupOrderID, actorID uuid.UUID, req AdminUpdateGroupOrderInput) (*models.GroupOrder, error)
 	AdminSendPaymentReminders(ctx context.Context, groupOrderID, actorID uuid.UUID) (int, error)
 	AdminExportGroupOrders(ctx context.Context, f GroupListFilter, w io.Writer) error
 	ResolveMasterUserID(ctx context.Context, groupOrderID, memberID uuid.UUID) (uuid.UUID, error)

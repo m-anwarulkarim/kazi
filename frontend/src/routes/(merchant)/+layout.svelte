@@ -53,9 +53,7 @@
   import PortalThemeSwitcher from "$lib/components/shared/portal-theme-switcher.svelte";
   import NotificationBell from "$lib/components/shared/notification-bell.svelte";
   import MerchantNavbarCallBar from "$lib/components/merchant/MerchantNavbarCallBar.svelte";
-  import RoleSwitcher from "$lib/components/auth/RoleSwitcher.svelte";
   import PortalBackButton from "$lib/components/shared/portal-back-button.svelte";
-  import AccountSwitcher from "$lib/components/auth/AccountSwitcher.svelte";
   import { t, i18n } from "$lib/i18n/index.svelte.js";
   import type { LayoutProps } from "./$types";
   import { auth } from "$lib/stores/auth.svelte";
@@ -625,11 +623,6 @@
                 <span class="text-xs font-bold text-slate-500">{i18n.isBangla ? 'ভাষা / Language' : 'Language'}</span>
                 <LanguageSwitcher variant="compact" />
               </div>
-
-              <div class="pt-2 space-y-2">
-                <RoleSwitcher onNavigate={() => (mobileMenuOpen = false)} />
-                <AccountSwitcher onSwitched={() => (mobileMenuOpen = false)} />
-              </div>
             </div>
           </div>
 
@@ -879,7 +872,11 @@
           <PortalThemeSwitcher variant="segmented" />
           <LanguageSwitcher variant="pill" />
 
-          <div class="flex items-center gap-2.5 pl-1">
+          <a
+            href="/profile"
+            title={t("profile")}
+            class="flex items-center gap-2.5 pl-1 pr-2 py-1 rounded-full hover:bg-slate-100 transition-colors cursor-pointer"
+          >
             <Avatar class="w-8 h-8 border border-violet-100 shadow-xs">
               <AvatarFallback
                 class="bg-violet-100 text-[#5B4DFF] font-bold text-xs"
@@ -895,7 +892,7 @@
                 >{roleLabel}</span
               >
             </div>
-          </div>
+          </a>
         </div>
       </header>
 

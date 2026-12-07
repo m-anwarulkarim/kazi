@@ -171,6 +171,7 @@ func (h *Handler) RegisterAdminRoutes(r chi.Router, authMw func(http.Handler) ht
 		p.Post("/unarchive", h.UnarchiveRecord)
 		p.Put("/coupons/{id}/active", h.SetCouponActive)
 		p.Get("/bookings/{kind}/{id}", h.GetAdminBookingDetail)
+		p.Put("/bookings/{kind}/{id}/field", h.UpdateAdminBookingField)
 		p.Post("/dispatch/reveal-codes", h.RevealDispatchCodes)
 		p.Get("/dispatch-staff", h.ListDispatchStaff)
 		p.Put("/dispatch-staff", h.SaveDispatchStaff)
@@ -223,6 +224,7 @@ func (h *Handler) RegisterAdminRoutes(r chi.Router, authMw func(http.Handler) ht
 		p.Patch("/verticals/offers/{id}/status", h.AdminToggleVerticalOfferStatus)
 		p.Delete("/verticals/offers/{id}", h.AdminDeleteVerticalOffer)
 		p.Get("/verticals/bookings", h.AdminListVerticalBookings)
+		p.Put("/verticals/bookings/{id}", h.AdminUpdateVerticalBooking)
 		p.Put("/verticals/bookings/{id}/status", h.AdminUpdateVerticalBookingStatus)
 		p.Put("/verticals/bookings/{id}/prescription", h.AdminSaveTelehealthPrescription)
 

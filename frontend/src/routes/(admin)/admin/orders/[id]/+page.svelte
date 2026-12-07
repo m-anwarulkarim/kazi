@@ -66,6 +66,7 @@
 	let showFieldEditModal = $state(false);
 	let savingFieldEdit = $state(false);
 	let pendingFieldEdit = $state<{ field: string; label: string; oldValue: string; newValue: string } | null>(null);
+	let updatingItemId = $state<string | null>(null);
 
 	const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 	let orderId = $derived(page.params.id);
@@ -74,6 +75,9 @@
 	let ordStatus = $derived((order?.status || '').toUpperCase());
 	let isLocked = $derived(
 		ordStatus === 'DELIVERED' || ordStatus === 'CANCELLED' || ordStatus === 'REFUNDED'
+	);
+	let canEditItems = $derived(
+		ordStatus === 'PENDING' || ordStatus === 'CONFIRMED' || ordStatus === 'PREPARING'
 	);
 	let isPaid = $derived((order?.payment_status || '').toLowerCase() === 'paid');
 	let isRefunded = $derived((order?.payment_status || '').toLowerCase() === 'refunded');
@@ -377,6 +381,46 @@
 		}
 	}
 
+	async function handleUpdateItemQty(itemId: string, newQty: number) {
+		if (!orderId || newQty < 1 || updatingItemId) return;
+		updatingItemId = itemId;
+		try {
+			const res = await api.put(`/admin/orders/${orderId}/items/${itemId}`, { quantity: newQty });
+			if (res.success) {
+				toast.success(i18n.isBangla ? 'আইটেমের পরিমাণ আপডেট হয়েছে' : 'Item quantity updated');
+				await loadOrderDetail({ silent: true });
+			} else {
+				toast.error(pickLang(res.error) || (i18n.isBangla ? 'আপডেট ব্যর্থ হয়েছে' : 'Failed to update item'));
+			}
+		} catch (err: any) {
+			toast.error(pickLang(err?.message) || (i18n.isBangla ? 'আপডেট ব্যর্থ হয়েছে' : 'Failed to update item'));
+		} finally {
+			updatingItemId = null;
+		}
+	}
+
+	async function handleRemoveItem(itemId: string, itemName: string) {
+		if (!orderId || updatingItemId) return;
+		const confirmed = typeof window !== 'undefined' && window.confirm(
+			i18n.isBangla ? `"${itemName}" অর্ডার থেকে বাদ দিতে চান?` : `Remove "${itemName}" from this order?`
+		);
+		if (!confirmed) return;
+		updatingItemId = itemId;
+		try {
+			const res = await api.delete(`/admin/orders/${orderId}/items/${itemId}`);
+			if (res.success) {
+				toast.success(i18n.isBangla ? 'আইটেম অর্ডার থেকে বাদ দেওয়া হয়েছে' : 'Item removed from order');
+				await loadOrderDetail({ silent: true });
+			} else {
+				toast.error(pickLang(res.error) || (i18n.isBangla ? 'বাদ দেওয়া যায়নি' : 'Failed to remove item'));
+			}
+		} catch (err: any) {
+			toast.error(pickLang(err?.message) || (i18n.isBangla ? 'বাদ দেওয়া যায়নি' : 'Failed to remove item'));
+		} finally {
+			updatingItemId = null;
+		}
+	}
+
 	async function saveCallVerification() {
 		try {
 			savingNotes = true;
@@ -526,9 +570,15 @@
 			<div class="lg:col-span-2 space-y-6">
 				<CustomerInfoCard {copyToClipboard} {order} onFieldEdit={requestFieldEdit} />
 
-				<OrderItemsCard {order} />
+				<OrderItemsCard
+					{order}
+					{canEditItems}
+					{updatingItemId}
+					onUpdateQty={handleUpdateItemQty}
+					onRemoveItem={handleRemoveItem}
+				/>
 
-				<BillingCard {isPaid} {isRefunded} {order} {togglePaymentStatus} {updatingPayment} onFieldEdit={requestFieldEdit} />
+				<BillingCard {isPaid} {isRefunded} {isLocked} {order} {togglePaymentStatus} {updatingPayment} onFieldEdit={requestFieldEdit} />
 
 				<SecurityPinsCard {order} />
 

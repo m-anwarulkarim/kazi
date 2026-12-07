@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/state';
+	import { goto } from '$app/navigation';
 	import { ChevronDown } from 'lucide-svelte';
 	import { t } from '$lib/i18n/index.svelte.js';
 	import {
@@ -73,12 +74,25 @@
 	}
 
 	function toggleGroup(item: AdminNavItem) {
+		const firstHref = item.submenu?.[0]?.href;
 		if (collapsed) {
 			onRequestExpand?.();
 			openSubmenu = item.href;
+			if (firstHref && !hasActiveSubitem(item)) {
+				goto(firstHref);
+				onNavigate?.();
+			}
 			return;
 		}
-		openSubmenu = openSubmenu === item.href ? null : item.href;
+		if (openSubmenu === item.href) {
+			openSubmenu = null;
+			return;
+		}
+		openSubmenu = item.href;
+		if (firstHref && !hasActiveSubitem(item)) {
+			goto(firstHref);
+			onNavigate?.();
+		}
 	}
 
 	function visibleSubitems(item: AdminNavItem): AdminSubNavItem[] {

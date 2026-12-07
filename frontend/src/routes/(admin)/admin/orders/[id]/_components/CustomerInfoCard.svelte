@@ -91,14 +91,18 @@
 									onEditRequest={onFieldEdit}
 								/>
 							</div>
-							{#if order.delivery_notes}
-								<div
-									class="mt-2.5 p-2.5 rounded-xl bg-amber-50 border border-amber-200/60 text-amber-800 text-xs"
-								>
-									<span class="font-bold">{t('ord_detail_delivery_notes')}:</span>
-									{order.delivery_notes}
-								</div>
-							{/if}
+							<div
+								class="mt-2.5 p-2.5 rounded-xl bg-amber-50 border border-amber-200/60 text-amber-800 text-xs flex items-start gap-1.5"
+							>
+								<span class="font-bold shrink-0">{t('ord_detail_delivery_notes')}:</span>
+								<InlineEditField
+									field="delivery_note"
+									label={t('ord_detail_delivery_notes')}
+									value={order.delivery_notes || ''}
+									displayValue={order.delivery_notes || '— (double-click to add note)'}
+									onEditRequest={onFieldEdit}
+								/>
+							</div>
 						</div>
 					</CardContent>
 				</Card>

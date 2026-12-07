@@ -1,17 +1,25 @@
 <script lang="ts">
   import { Badge } from "$lib/components/ui/badge/index.js";
   import { Card, CardHeader, CardTitle } from "$lib/components/ui/card/index.js";
-  import { ShoppingBag } from "lucide-svelte";
+  import { ShoppingBag, Minus, Plus, Trash2 } from "lucide-svelte";
   import * as Table from "$lib/components/ui/table/index.js";
   import { formatNumber, formatPrice, t } from "$lib/i18n/index.svelte.js";
   import type { OrderDetail } from "../_lib/types";
 
   interface Props {
     order: OrderDetail;
+    canEditItems?: boolean;
+    updatingItemId?: string | null;
+    onUpdateQty?: (itemId: string, newQty: number) => void;
+    onRemoveItem?: (itemId: string, itemName: string) => void;
   }
 
   let {
     order,
+    canEditItems = false,
+    updatingItemId = null,
+    onUpdateQty,
+    onRemoveItem,
   }: Props = $props();
 </script>
 
@@ -50,10 +58,14 @@
 									<Table.Head class="font-bold text-slate-700 text-xs text-right">
 										{t('ord_detail_col_total')}
 									</Table.Head>
+									{#if canEditItems}
+										<Table.Head class="w-10"></Table.Head>
+									{/if}
 								</Table.Row>
 							</Table.Header>
 							<Table.Body>
 								{#each order.items || [] as item}
+									{@const busy = updatingItemId === item.id}
 									<Table.Row class="hover:bg-slate-50/50">
 										<Table.Cell class="text-xs">
 											<div class="flex items-center gap-3">
@@ -79,7 +91,31 @@
 											</div>
 										</Table.Cell>
 										<Table.Cell class="text-xs text-center font-bold text-slate-800">
-											{formatNumber(item.quantity)}×
+											{#if canEditItems && onUpdateQty}
+												<div class="inline-flex items-center gap-1 bg-slate-50 border border-slate-200 rounded-lg px-1 py-0.5">
+													<button
+														type="button"
+														disabled={busy || item.quantity <= 1}
+														onclick={() => onUpdateQty?.(item.id, item.quantity - 1)}
+														class="w-5 h-5 rounded flex items-center justify-center text-slate-600 hover:bg-slate-200 disabled:opacity-40 cursor-pointer"
+														title="Decrease quantity"
+													>
+														<Minus class="w-3 h-3" />
+													</button>
+													<span class="min-w-[20px] text-center font-bold text-slate-900">{formatNumber(item.quantity)}</span>
+													<button
+														type="button"
+														disabled={busy}
+														onclick={() => onUpdateQty?.(item.id, item.quantity + 1)}
+														class="w-5 h-5 rounded flex items-center justify-center text-slate-600 hover:bg-slate-200 disabled:opacity-40 cursor-pointer"
+														title="Increase quantity"
+													>
+														<Plus class="w-3 h-3" />
+													</button>
+												</div>
+											{:else}
+												{formatNumber(item.quantity)}×
+											{/if}
 										</Table.Cell>
 										<Table.Cell class="text-xs text-right text-slate-600">
 											{formatPrice(item.unit_price, order.currency)}
@@ -87,6 +123,19 @@
 										<Table.Cell class="text-xs text-right font-extrabold text-slate-900">
 											{formatPrice(item.subtotal, order.currency)}
 										</Table.Cell>
+										{#if canEditItems}
+											<Table.Cell class="text-right">
+												<button
+													type="button"
+													disabled={busy || (order.items?.length ?? 0) <= 1}
+													onclick={() => onRemoveItem?.(item.id, item.item_name)}
+													class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 disabled:opacity-30 cursor-pointer transition-colors"
+													title={(order.items?.length ?? 0) <= 1 ? 'Cannot remove the last item' : 'Remove item'}
+												>
+													<Trash2 class="w-3.5 h-3.5" />
+												</button>
+											</Table.Cell>
+										{/if}
 									</Table.Row>
 								{/each}
 							</Table.Body>

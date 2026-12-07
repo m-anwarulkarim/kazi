@@ -43,9 +43,7 @@
   import LanguageSwitcher from "$lib/components/layout/language-switcher.svelte";
   import PortalThemeSwitcher from "$lib/components/shared/portal-theme-switcher.svelte";
   import NotificationBell from "$lib/components/shared/notification-bell.svelte";
-  import RoleSwitcher from "$lib/components/auth/RoleSwitcher.svelte";
   import PortalBackButton from "$lib/components/shared/portal-back-button.svelte";
-  import AccountSwitcher from "$lib/components/auth/AccountSwitcher.svelte";
   import { t, i18n, formatNumber } from "$lib/i18n/index.svelte.js";
   import type { LayoutProps } from "./$types";
   import { auth } from "$lib/stores/auth.svelte";
@@ -769,11 +767,6 @@
               <span class="text-xs font-bold text-slate-500">{i18n.isBangla ? 'ভাষা / Language' : 'Language'}</span>
               <LanguageSwitcher variant="compact" />
             </div>
-
-            <div class="pt-2 space-y-2">
-              <RoleSwitcher onNavigate={() => (mobileMenuOpen = false)} />
-              <AccountSwitcher onSwitched={() => (mobileMenuOpen = false)} />
-            </div>
           </div>
         </div>
 
@@ -932,7 +925,7 @@
 
           <!-- Rider Profile Avatar -->
           <a
-            href="/rider/profile"
+            href="/profile"
             class="w-8 h-8 rounded-full bg-gradient-to-tr from-indigo-500 to-violet-600 flex items-center justify-center text-white font-black text-xs ring-2 ring-slate-100 overflow-hidden cursor-pointer active:scale-95 transition-all shrink-0"
             title={t("profile")}
           >
@@ -1047,6 +1040,21 @@
 
           <PortalThemeSwitcher variant="segmented" />
           <LanguageSwitcher variant="pill" />
+
+          <a
+            href="/profile"
+            title={t("profile")}
+            class="flex items-center gap-2 pl-1 pr-2.5 py-1 rounded-full border border-slate-200/80 bg-slate-50/70 hover:bg-slate-100 transition-colors cursor-pointer"
+          >
+            <Avatar class="w-7 h-7 border border-indigo-100">
+              <AvatarFallback class="bg-[#5B4DFF] text-white font-bold text-[11px]">
+                {(auth.user?.full_name || "Rider").slice(0, 2).toUpperCase()}
+              </AvatarFallback>
+            </Avatar>
+            <span class="text-xs font-bold text-slate-800 max-w-[100px] truncate">
+              {auth.user?.full_name || t('ord_rider_assigned_label')}
+            </span>
+          </a>
 
           <Button
             variant="ghost"

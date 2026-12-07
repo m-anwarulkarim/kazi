@@ -43,6 +43,8 @@ func (h *AdminHandler) RegisterRoutes(r chi.Router, authMiddleware func(http.Han
 		r.Put("/orders/{id}/payment-status", h.UpdatePaymentStatus)
 		r.Put("/orders/{id}/call-status", h.UpdateCallStatus)
 		r.Put("/orders/{id}/field", h.UpdateOrderField)
+		r.Put("/orders/{id}/items/{itemId}", h.UpdateOrderItemQuantity)
+		r.Delete("/orders/{id}/items/{itemId}", h.RemoveOrderItem)
 
 		r.Get("/reviews", h.ListReviews)
 		r.Put("/reviews/{id}/flag", h.SetReviewFlag)

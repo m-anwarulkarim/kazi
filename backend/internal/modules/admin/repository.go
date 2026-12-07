@@ -27,6 +27,8 @@ type AdminRepository interface {
 	UpdatePaymentStatus(ctx context.Context, id uuid.UUID, paymentStatus, note string, changedBy *uuid.UUID, changedByRole string) (string, error)
 	UpdateCallStatus(ctx context.Context, id uuid.UUID, callStatus, notes string) error
 	UpdateOrderField(ctx context.Context, id uuid.UUID, field, value string, actorID uuid.UUID) (oldValue, newValue string, err error)
+	UpdateOrderItemQuantity(ctx context.Context, orderID, itemID uuid.UUID, quantity int) (itemName string, oldQty int, err error)
+	RemoveOrderItem(ctx context.Context, orderID, itemID uuid.UUID) (itemName string, err error)
 	ListReviews(ctx context.Context, q ReviewListQuery) (*ReviewListResponse, error)
 	SetReviewFlag(ctx context.Context, id uuid.UUID, flagged bool) error
 	DeleteReview(ctx context.Context, id uuid.UUID) error

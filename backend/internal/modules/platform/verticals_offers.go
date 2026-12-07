@@ -1482,6 +1482,115 @@ func (h *Handler) AdminUpdateVerticalBookingStatus(w http.ResponseWriter, r *htt
 	response.Success(w, http.StatusOK, "Booking status updated", nil)
 }
 
+// AdminUpdateVerticalBooking lets an admin edit schedule, address, provider, amount, or notes on a service booking.
+func (h *Handler) AdminUpdateVerticalBooking(w http.ResponseWriter, r *http.Request) {
+	ensureVerticalsAdminSchema(h.db)
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid booking ID")
+		return
+	}
+	var req struct {
+		ScheduledAt  *string  `json:"scheduled_at"`
+		Address      *string  `json:"address"`
+		ProviderName *string  `json:"provider_name"`
+		AmountBDT    *float64 `json:"amount_bdt"`
+		Notes        *string  `json:"notes"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid JSON")
+		return
+	}
+
+	var cur struct {
+		ID     uuid.UUID
+		Status string
+	}
+	if err := h.db.WithContext(r.Context()).Raw(`SELECT id, status FROM service_bookings WHERE id = ?`, id).Scan(&cur).Error; err != nil || cur.ID == uuid.Nil {
+		response.Error(w, http.StatusNotFound, "Booking not found")
+		return
+	}
+	st := strings.ToLower(strings.TrimSpace(cur.Status))
+	if st == "cancelled" || st == "completed" {
+		response.Error(w, http.StatusBadRequest, fmt.Sprintf("Booking cannot be edited when status is %s", st))
+		return
+	}
+
+	setClauses := []string{"updated_at = now()"}
+	args := []interface{}{}
+
+	if req.ScheduledAt != nil {
+		raw := strings.TrimSpace(*req.ScheduledAt)
+		if raw == "" {
+			setClauses = append(setClauses, "scheduled_at = NULL")
+		} else {
+			var parsed time.Time
+			var parseErr error
+			for _, layout := range []string{time.RFC3339, "2006-01-02T15:04", "2006-01-02 15:04:05", "2006-01-02 15:04"} {
+				parsed, parseErr = time.ParseInLocation(layout, raw, dhakaLocation())
+				if parseErr == nil {
+					break
+				}
+			}
+			if parseErr != nil {
+				response.Error(w, http.StatusBadRequest, "Invalid scheduled_at datetime format")
+				return
+			}
+			setClauses = append(setClauses, "scheduled_at = ?")
+			args = append(args, parsed)
+		}
+	}
+	if req.Address != nil {
+		addr := strings.TrimSpace(*req.Address)
+		if len(addr) > 400 {
+			response.Error(w, http.StatusBadRequest, "Address too long (max 400 chars)")
+			return
+		}
+		setClauses = append(setClauses, "address = ?")
+		args = append(args, addr)
+	}
+	if req.ProviderName != nil {
+		prov := strings.TrimSpace(*req.ProviderName)
+		if len(prov) > 150 {
+			response.Error(w, http.StatusBadRequest, "Provider name too long (max 150 chars)")
+			return
+		}
+		setClauses = append(setClauses, "provider_name = ?")
+		args = append(args, prov)
+	}
+	if req.AmountBDT != nil {
+		if *req.AmountBDT < 0 {
+			response.Error(w, http.StatusBadRequest, "Amount must be non-negative")
+			return
+		}
+		paisa := int64(math.Round(*req.AmountBDT * 100))
+		setClauses = append(setClauses, "amount_paisa = ?")
+		args = append(args, paisa)
+	}
+	if req.Notes != nil {
+		notes := strings.TrimSpace(*req.Notes)
+		if len(notes) > 1000 {
+			response.Error(w, http.StatusBadRequest, "Notes too long (max 1000 chars)")
+			return
+		}
+		setClauses = append(setClauses, "notes = ?")
+		args = append(args, notes)
+	}
+
+	if len(setClauses) == 1 {
+		response.Error(w, http.StatusBadRequest, "No fields provided to update")
+		return
+	}
+	args = append(args, id)
+	sql := fmt.Sprintf("UPDATE service_bookings SET %s WHERE id = ?", strings.Join(setClauses, ", "))
+	if err := h.db.WithContext(r.Context()).Exec(sql, args...).Error; err != nil {
+		response.Error(w, http.StatusInternalServerError, "Failed to update booking", err.Error())
+		return
+	}
+	h.writeAudit(r, "admin.vertical_booking.edit", "service_bookings", id.String(), req)
+	response.Success(w, http.StatusOK, "Booking updated", nil)
+}
+
 func (h *Handler) AdminSaveTelehealthPrescription(w http.ResponseWriter, r *http.Request) {
 	id, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
