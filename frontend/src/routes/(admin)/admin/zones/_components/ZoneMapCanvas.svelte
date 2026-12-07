@@ -63,23 +63,28 @@
 	// Style picker popover
 	let styleMenuOpen = $state(false);
 
-	const TILE_URLS: Record<MapStyleKey, { url: string; attr: string; labels?: string }> = {
+	const TILE_URLS: Record<MapStyleKey, { url: string; attr: string; labels?: string; maxNativeZoom?: number; className?: string }> = {
 		street: {
-			url: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
-			attr: '&copy; OpenStreetMap &copy; CARTO'
+			url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+			attr: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+			maxNativeZoom: 19
 		},
 		satellite: {
 			url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-			attr: '&copy; Esri World Imagery'
+			attr: '&copy; Esri World Imagery',
+			maxNativeZoom: 19
 		},
 		hybrid: {
 			url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-			attr: '&copy; Esri &copy; CARTO',
-			labels: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager_only_labels/{z}/{x}/{y}{r}.png'
+			attr: '&copy; Esri World Imagery',
+			labels: 'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
+			maxNativeZoom: 19
 		},
 		dark: {
-			url: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
-			attr: '&copy; OpenStreetMap &copy; CARTO'
+			url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+			attr: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+			maxNativeZoom: 19,
+			className: 'kazi-dark-tiles'
 		}
 	};
 
@@ -96,9 +101,18 @@
 			labelsOverlay = null;
 		}
 		const cfg = TILE_URLS[style] || TILE_URLS.street;
-		baseLayer = L.tileLayer(cfg.url, { maxZoom: 20, attribution: cfg.attr }).addTo(map);
+		baseLayer = L.tileLayer(cfg.url, {
+			maxZoom: 20,
+			maxNativeZoom: cfg.maxNativeZoom ?? 19,
+			attribution: cfg.attr,
+			className: cfg.className ?? ''
+		}).addTo(map);
 		if (cfg.labels) {
-			labelsOverlay = L.tileLayer(cfg.labels, { maxZoom: 20, pane: 'overlayPane' }).addTo(map);
+			labelsOverlay = L.tileLayer(cfg.labels, {
+				maxZoom: 20,
+				maxNativeZoom: cfg.maxNativeZoom ?? 19,
+				pane: 'overlayPane'
+			}).addTo(map);
 		}
 	}
 
@@ -547,9 +561,9 @@
 	<!-- Leaflet Map Root -->
 	<div bind:this={mapEl} class="h-full w-full z-0"></div>
 
-	<!-- Top-Left: Compact Google-Maps Place Search -->
-	<div class="pointer-events-none absolute top-3 left-3 z-[450] flex max-w-[260px] flex-col gap-1.5 sm:max-w-[300px]">
-		<div class="pointer-events-auto relative">
+	<!-- Top Bar: Place Search + Drawing Toolbar (non-overlapping flex layout) -->
+	<div class="pointer-events-none absolute top-3 right-3 left-3 z-[450] flex flex-wrap items-start justify-between gap-2">
+		<div class="pointer-events-auto relative w-full max-w-[220px] sm:max-w-[240px]">
 			<Search class="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
 			<input
 				type="text"
@@ -590,10 +604,7 @@
 				</div>
 			{/if}
 		</div>
-	</div>
 
-	<!-- Top-Center / Top-Right Floating Drawing Toolbar -->
-	<div class="pointer-events-none absolute top-3 right-3 left-3 z-[440] flex justify-center sm:left-[315px] lg:left-3">
 		<ZoneDrawingToolbar {store} />
 	</div>
 
@@ -710,3 +721,9 @@
 		</div>
 	</div>
 </div>
+
+<style>
+	:global(.kazi-dark-tiles) {
+		filter: invert(100%) hue-rotate(180deg) brightness(95%) contrast(90%);
+	}
+</style>
