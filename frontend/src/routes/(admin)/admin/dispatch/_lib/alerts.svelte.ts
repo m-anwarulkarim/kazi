@@ -1,5 +1,6 @@
-/** Delay alert preferences (per browser) and the sound / notification they trigger. */
+/** Delay alert preferences (sound/notify per browser; thresholds shared across all admins via DB). */
 import { z } from 'zod';
+import { api } from '$lib/api';
 import { DEFAULT_THRESHOLDS, type Delay, type DelayThresholds } from './delays';
 
 const STORAGE_KEY = 'kazi_dispatch_alerts';
@@ -31,12 +32,29 @@ class DispatchAlerts {
 	restore() {
 		try {
 			const parsed = prefsSchema.safeParse(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null'));
-			if (!parsed.success) return;
-			this.thresholds = parsed.data.thresholds;
-			this.sound = parsed.data.sound;
-			this.notify = parsed.data.notify;
+			if (parsed.success) {
+				this.thresholds = parsed.data.thresholds;
+				this.sound = parsed.data.sound;
+				this.notify = parsed.data.notify;
+			}
 		} catch {
 			// unreadable or blocked storage: keep the defaults
+		}
+		void this.syncFromServer();
+	}
+
+	async syncFromServer() {
+		try {
+			const res = await api.get<DelayThresholds>('/admin/platform/dispatch/delay-thresholds');
+			if (res.success && res.data) {
+				const parsed = thresholdSchema.safeParse(res.data);
+				if (parsed.success) {
+					this.thresholds = parsed.data;
+					this.save();
+				}
+			}
+		} catch {
+			// keep cached/default thresholds if offline
 		}
 	}
 
@@ -48,9 +66,23 @@ class DispatchAlerts {
 		}
 	}
 
-	setThresholds(next: DelayThresholds) {
+	async setThresholds(next: DelayThresholds): Promise<boolean> {
 		this.thresholds = next;
 		this.save();
+		try {
+			const res = await api.put<DelayThresholds>('/admin/platform/dispatch/delay-thresholds', next);
+			if (res.success && res.data) {
+				const parsed = thresholdSchema.safeParse(res.data);
+				if (parsed.success) {
+					this.thresholds = parsed.data;
+					this.save();
+				}
+				return true;
+			}
+			return false;
+		} catch {
+			return false;
+		}
 	}
 
 	/** Must run from a click: browsers only allow audio after one. */

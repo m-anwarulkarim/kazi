@@ -235,6 +235,8 @@ func (h *Handler) registerDispatchRoutes(r chi.Router, authMw func(http.Handler)
 		p.Get("/dispatch/overview", h.GetAdminDispatchOverview)
 		p.Get("/dispatch/drivers", h.GetDispatchDrivers)
 		p.Get("/dispatch/areas", h.GetDispatchAreas)
+		p.Get("/dispatch/delay-thresholds", h.GetDispatchDelayThresholds)
+		p.Put("/dispatch/delay-thresholds", h.SaveDispatchDelayThresholds)
 		p.With(h.dispatchBookingGuard).Get("/dispatch/bookings/{kind}/{id}", h.GetAdminBookingDetail)
 
 		job := p.With(h.dispatchGuard(dispatchActionJob))

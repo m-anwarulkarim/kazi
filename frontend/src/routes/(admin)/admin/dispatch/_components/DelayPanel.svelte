@@ -39,7 +39,7 @@
 		settingsOpen = true;
 	}
 
-	function saveSettings(e: SubmitEvent) {
+	async function saveSettings(e: SubmitEvent) {
 		e.preventDefault();
 		const result = parseForm(thresholdSchema, form);
 		if (!result.ok) {
@@ -51,7 +51,12 @@
 			if (id) document.getElementById(`delay-${id}`)?.focus();
 			return;
 		}
-		dispatchAlerts.setThresholds(result.data);
+		const saved = await dispatchAlerts.setThresholds(result.data);
+		if (saved) {
+			toast.success(tr('সব অ্যাডমিনের জন্য সময়সীমা সেভ হয়েছে', 'Delay limits saved for all admins'));
+		} else {
+			toast.warning(tr('শুধু এই ব্রাউজারে সেভ হয়েছে (অ্যাডমিন অনুমতি প্রয়োজন)', 'Saved locally only (admin permission required to sync)'));
+		}
 		settingsOpen = false;
 	}
 
@@ -120,7 +125,7 @@
 		<Dialog.Header>
 			<Dialog.Title>{tr('দেরির সময়সীমা (মিনিট)', 'Delay limits (minutes)')}</Dialog.Title>
 			<Dialog.Description>
-				{tr('বুকিংয়ের সময় থেকে গোনা হয়। এই সেটিং শুধু এই ব্রাউজারে থাকে।', 'Counted from the booking time. Saved in this browser only.')}
+				{tr('বুকিংয়ের সময় থেকে গোনা হয়। সেভ করলে সব অ্যাডমিন ও ডিসপ্যাচারের জন্য একসাথে আপডেট হবে।', 'Counted from the booking time. Saved in the database and shared across all admins & dispatchers.')}
 			</Dialog.Description>
 		</Dialog.Header>
 		<form class="space-y-3" novalidate onsubmit={saveSettings}>

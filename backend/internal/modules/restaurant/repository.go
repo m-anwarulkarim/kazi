@@ -13,6 +13,8 @@ import (
 type NearbyMerchant struct {
 	models.Merchant
 	DistanceKm float64 `json:"distance_km"`
+	// IsOpen indicates whether the merchant is currently open for orders (status == "active").
+	IsOpen bool `gorm:"-" json:"is_open"`
 	// EtaExtraMinutes is the busy-mode ETA bump (15 while is_busy); filled by the handler, not the DB.
 	EtaExtraMinutes int `gorm:"-" json:"eta_extra_minutes"`
 }
@@ -203,6 +205,9 @@ func (r *restaurantRepository) FindNear(ctx context.Context, lat, lng float64, r
 
 	if results == nil {
 		results = []NearbyMerchant{}
+	}
+	for i := range results {
+		results[i].IsOpen = results[i].Status == "active"
 	}
 	return results, nil
 }

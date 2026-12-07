@@ -20,6 +20,7 @@ export interface RestaurantNearby {
   commission_rate?: number;
   is_verified?: boolean;
   is_featured?: boolean;
+  is_open?: boolean;
   status?: string;
   created_at?: string;
 }
