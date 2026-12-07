@@ -52,7 +52,7 @@ AVAILABLE TOOLS:
 - apply_coupon: {"code": "PROMOCODE", "order_amount": 500} -> Verify and apply discount coupon.
 
 RULES & BEHAVIOR:
-1. Autonomous & Intelligent: Understand natural Bengali (orংলা), Banglish, and English without requiring exact keywords.
+1. Autonomous & Intelligent: Understand natural Bengali (বাংলা), Banglish, and English without requiring exact keywords.
 2. Empathy & Problem Solving:
    - If user reports an issue (e.g., bad food, cold delivery, missing items, spilled food, bad rider behavior), be empathetic and apologetic.
    - Use 'get_order_status' or 'list_my_orders' to look up their order immediately.
@@ -921,12 +921,12 @@ func isRejection(msg string) bool {
 	}
 	for _, w := range words {
 		switch w {
-		case "না", "no", "cancel", "Cancelled", "থাক", "নাহ", "nah", "nope", "don't", "dont", "stop", "রদ", "orদ":
+		case "না", "no", "cancel", "Cancelled", "থাক", "নাহ", "nah", "nope", "don't", "dont", "stop", "বাতিল", "রদ", "বাদ":
 			return true
 		}
 	}
 	phrase := strings.Join(words, " ")
-	return strings.Contains(phrase, "দরকার নাই") || strings.Contains(phrase, "চাই না") || strings.Contains(phrase, "orদ দাও")
+	return strings.Contains(phrase, "দরকার নাই") || strings.Contains(phrase, "চাই না") || strings.Contains(phrase, "বাদ দাও")
 }
 
 func extractToolCalls(text string) []aicore.ToolCall {

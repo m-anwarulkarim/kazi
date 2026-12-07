@@ -48,6 +48,8 @@ export interface DispatchOrder extends DispatchItemBase {
 	order_number: string;
 	order_type?: string;
 	total_amount?: number;
+	/** ISO code of the order's money; rides and parcels are always in the base currency (BDT) */
+	currency?: string;
 	merchant_name?: string;
 	customer_name?: string;
 	customer_phone?: string;
@@ -118,7 +120,7 @@ export interface DispatchStats {
 }
 
 export type VerticalTab = 'orders' | 'rides' | 'parcels';
-export type EntityType = 'order' | 'ride' | 'parcel';
+export type EntityType = 'order' | 'ride' | 'parcel' | 'service';
 export type StatusFilter = 'all' | 'unassigned' | 'active' | 'done' | 'cancelled';
 
 export interface DhakaPreset {

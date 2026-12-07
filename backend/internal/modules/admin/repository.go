@@ -143,9 +143,12 @@ type AdminRepository interface {
 	AddTicketMessage(ctx context.Context, msg *SupportTicketMessage) error
 
 	GetCampaigns(ctx context.Context) ([]Campaign, error)
+	GetCampaignByID(ctx context.Context, id uuid.UUID) (*Campaign, error)
 	CreateCampaign(ctx context.Context, c *Campaign) error
 	UpdateCampaign(ctx context.Context, id uuid.UUID, updates map[string]interface{}) error
 	DeleteCampaign(ctx context.Context, id uuid.UUID) error
+	SyncCampaignToCoupon(ctx context.Context, c *Campaign, oldCode, titleBn, applicableTo string) error
+	DeactivateCouponByCode(ctx context.Context, code string) error
 
 	GetAnomalyAlerts(ctx context.Context, acknowledged *bool, limit int) ([]AnomalyAlert, error)
 	AcknowledgeAlert(ctx context.Context, id, userID uuid.UUID) error

@@ -820,23 +820,114 @@ func (s *adminService) CreateCampaign(ctx context.Context, req *CreateCampaignRe
 		c.Description = &req.Description
 	}
 	if couponCode != "" {
-		c.CouponCode = &couponCode
+		upper := strings.ToUpper(strings.TrimSpace(couponCode))
+		c.CouponCode = &upper
 	}
-	return c, s.repo.CreateCampaign(ctx, c)
+	if err := s.repo.CreateCampaign(ctx, c); err != nil {
+		return nil, err
+	}
+	if c.CouponCode != nil && *c.CouponCode != "" {
+		_ = s.repo.SyncCampaignToCoupon(ctx, c, "", req.TitleBn, req.ApplicableTo)
+	}
+	return c, nil
 }
 
 func (s *adminService) UpdateCampaign(ctx context.Context, id uuid.UUID, req *UpdateCampaignRequest) error {
+	existing, err := s.repo.GetCampaignByID(ctx, id)
+	if err != nil {
+		return err
+	}
+	oldCode := ""
+	if existing.CouponCode != nil {
+		oldCode = *existing.CouponCode
+	}
+
 	updates := make(map[string]interface{})
-	if req.IsActive != nil {
-		updates["is_active"] = *req.IsActive
+	if req.Name != nil && strings.TrimSpace(*req.Name) != "" {
+		name := strings.TrimSpace(*req.Name)
+		updates["name"] = name
+		existing.Name = name
+	}
+	if req.Description != nil {
+		desc := strings.TrimSpace(*req.Description)
+		updates["description"] = desc
+		existing.Description = &desc
+	}
+	if req.CampaignType != nil && strings.TrimSpace(*req.CampaignType) != "" {
+		ct := strings.TrimSpace(*req.CampaignType)
+		updates["campaign_type"] = ct
+		existing.CampaignType = ct
+	}
+	if req.DiscountType != nil && strings.TrimSpace(*req.DiscountType) != "" {
+		dt := strings.TrimSpace(*req.DiscountType)
+		updates["discount_type"] = dt
+		existing.DiscountType = dt
+		if dt == "free_delivery" {
+			updates["campaign_type"] = "free_delivery"
+			existing.CampaignType = "free_delivery"
+		}
+	}
+	if req.DiscountValue != nil {
+		updates["discount_value"] = *req.DiscountValue
+		existing.DiscountValue = *req.DiscountValue
+	}
+	if req.MinOrder != nil {
+		updates["min_order"] = *req.MinOrder
+		existing.MinOrder = *req.MinOrder
+	}
+	if req.MaxDiscount != nil {
+		updates["max_discount"] = req.MaxDiscount
+		existing.MaxDiscount = req.MaxDiscount
 	}
 	if req.Budget != nil {
 		updates["budget"] = *req.Budget
+		existing.Budget = *req.Budget
 	}
-	return s.repo.UpdateCampaign(ctx, id, updates)
+	if req.UsageLimit != nil {
+		updates["usage_limit"] = req.UsageLimit
+		existing.UsageLimit = req.UsageLimit
+	}
+	if req.CouponCode != nil {
+		upper := strings.ToUpper(strings.TrimSpace(*req.CouponCode))
+		updates["coupon_code"] = upper
+		existing.CouponCode = &upper
+	}
+	if req.TargetAudience != nil && strings.TrimSpace(*req.TargetAudience) != "" {
+		ta := strings.TrimSpace(*req.TargetAudience)
+		updates["target_audience"] = ta
+		existing.TargetAudience = ta
+	}
+	if req.StartsAt != nil && !req.StartsAt.IsZero() {
+		updates["starts_at"] = *req.StartsAt
+		existing.StartsAt = *req.StartsAt
+	}
+	if req.EndsAt != nil && !req.EndsAt.IsZero() {
+		updates["ends_at"] = *req.EndsAt
+		existing.EndsAt = *req.EndsAt
+	}
+	if req.IsActive != nil {
+		updates["is_active"] = *req.IsActive
+		existing.IsActive = *req.IsActive
+	}
+	if err := s.repo.UpdateCampaign(ctx, id, updates); err != nil {
+		return err
+	}
+	titleBn := ""
+	if req.TitleBn != nil {
+		titleBn = *req.TitleBn
+	}
+	applicableTo := ""
+	if req.ApplicableTo != nil {
+		applicableTo = *req.ApplicableTo
+	}
+	_ = s.repo.SyncCampaignToCoupon(ctx, existing, oldCode, titleBn, applicableTo)
+	return nil
 }
 
 func (s *adminService) DeleteCampaign(ctx context.Context, id uuid.UUID) error {
+	if existing, err := s.repo.GetCampaignByID(ctx, id); err == nil && existing.CouponCode != nil && *existing.CouponCode != "" {
+		_ = s.repo.DeactivateCouponByCode(ctx, *existing.CouponCode)
+	}
 	return s.repo.DeleteCampaign(ctx, id)
 }
 

@@ -203,8 +203,7 @@ func (s *BadgeService) InvalidateRiderCache(ctx context.Context, riderUserID uui
 }
 
 // BroadcastAdminBadge invalidates the admin cache, re-fetches counts, and publishes a
-// badge_update WebSocket frame to all connected users via the Redis bridge.
-// Admin users receive this frame and update their nav badge counts.
+// badge_update WebSocket frame via the Redis bridge, which delivers it to admins only.
 func (s *BadgeService) BroadcastAdminBadge(ctx context.Context) {
 	s.InvalidateAdminCache(ctx)
 	counts, err := s.GetAdminCounts(ctx)
@@ -253,8 +252,7 @@ func (s *BadgeService) BroadcastRiderBadge(ctx context.Context, riderUserID uuid
 }
 
 // StartAdminBadgeBridge subscribes to BadgeBroadcastChannel and delivers badge_update
-// frames to all currently connected WebSocket clients. Admin clients filter by role on
-// the frontend side; non-admin clients ignore badge_update frames they don't need.
+// frames only to connections whose token role matches the broadcast's role.
 func (h *NotificationHub) StartAdminBadgeBridge(ctx context.Context) {
 	if h.rdb == nil {
 		return
@@ -280,15 +278,7 @@ func (h *NotificationHub) StartAdminBadgeBridge(ctx context.Context) {
 					if json.Unmarshal([]byte(m.Payload), &env) != nil {
 						continue
 					}
-					h.mutex.RLock()
-					targets := make([]uuid.UUID, 0, len(h.userRooms))
-					for uid := range h.userRooms {
-						targets = append(targets, uid)
-					}
-					h.mutex.RUnlock()
-					for _, uid := range targets {
-						h.SendToUser(uid, []byte(env.Frame))
-					}
+					h.SendToRole(env.BroadcastRole, []byte(env.Frame))
 				}
 			}
 			_ = sub.Close()

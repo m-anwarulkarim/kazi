@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { dispatchAccess } from '../_lib/access.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { UserCheck, UserMinus, Loader2, Zap } from 'lucide-svelte';
 	import DriverPicker from './DriverPicker.svelte';
@@ -44,7 +45,7 @@
 	const icon = $derived(compact ? 'w-3 h-3' : 'w-3.5 h-3.5');
 </script>
 
-{#if canControl}
+{#if canControl && dispatchAccess.write}
 	<div class="flex items-center gap-1.5 flex-wrap">
 		<DriverPicker
 			entityType={kind}

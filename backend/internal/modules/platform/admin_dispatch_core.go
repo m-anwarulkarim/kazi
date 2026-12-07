@@ -101,16 +101,18 @@ func (c dispatchCapacityConfig) limitFor(vType, eType string) int {
 
 // dispatchCoreTerminal lists the finished statuses per entity type.
 var dispatchCoreTerminal = map[string][]string{
-	"order":  {"delivered", "cancelled", "refunded"},
-	"ride":   {"completed", "cancelled"},
-	"parcel": {"delivered", "cancelled"},
+	"order":   {"delivered", "cancelled", "refunded"},
+	"ride":    {"completed", "cancelled"},
+	"parcel":  {"delivered", "cancelled"},
+	"service": {"completed", "cancelled"},
 }
 
 // dispatchCoreTable maps an entity type to its table.
 var dispatchCoreTable = map[string]string{
-	"order":  "orders",
-	"ride":   "ride_trips",
-	"parcel": "parcel_orders",
+	"order":   "orders",
+	"ride":    "ride_trips",
+	"parcel":  "parcel_orders",
+	"service": "service_bookings",
 }
 
 func dispatchCoreIsTerminal(eType, status string) bool {
@@ -180,7 +182,7 @@ func dispatchCoreParseEntity(rawType, rawID string) (string, uuid.UUID, error) {
 	eType := strings.ToLower(strings.TrimSpace(rawType))
 	if _, ok := dispatchCoreTable[eType]; !ok {
 		return "", uuid.Nil, dispatchCoreErr(http.StatusBadRequest, "invalid_entity_type",
-			"entity_type must be order, ride or parcel", "entity_type অবশ্যই order, ride বা parcel হতে হবে")
+			"entity_type must be order, ride, parcel or service", "entity_type অবশ্যই order, ride, parcel বা service হতে হবে")
 	}
 	id, err := uuid.Parse(strings.TrimSpace(rawID))
 	if err != nil {
@@ -211,6 +213,8 @@ var dispatchCoreLockSQL = map[string]string{
 	         FROM ride_trips WHERE id = ? FOR UPDATE`,
 	"parcel": `SELECT status, driver_id, user_id AS customer_id, tracking_code AS label, 'parcel' AS order_type
 	           FROM parcel_orders WHERE id = ? FOR UPDATE`,
+	"service": `SELECT status, driver_id, user_id AS customer_id, booking_number AS label, COALESCE(vertical, 'home') AS order_type
+	            FROM service_bookings WHERE id = ? FOR UPDATE`,
 }
 
 func dispatchCoreErrNotFound() *dispatchCoreError {
@@ -240,9 +244,15 @@ func (e *dispatchCoreEntity) requiresConfirmation() bool {
 	return e.Kind == "order" && e.Status == "pending"
 }
 
-// noRiderNeeded is true for pickup / dine-in food orders: the customer collects them, so no rider is ever assigned.
+// noRiderNeeded is true for pickup / dine-in food orders and non-laundry service bookings.
 func (e *dispatchCoreEntity) noRiderNeeded() bool {
-	return e.Kind == "order" && e.OrderType != "delivery" && e.OrderType != "scheduled"
+	if e.Kind == "order" {
+		return e.OrderType != "delivery" && e.OrderType != "scheduled"
+	}
+	if e.Kind == "service" {
+		return e.OrderType != "laundry"
+	}
+	return false
 }
 
 func dispatchCoreErrRiderNotNeeded() *dispatchCoreError {
@@ -349,6 +359,10 @@ func dispatchCoreApplyAssign(tx *gorm.DB, eType string, id, driverID uuid.UUID) 
 		sql = `UPDATE ride_trips SET driver_id = ?,
 		         status = CASE WHEN status = 'requested' THEN 'accepted' ELSE status END,
 		         accepted_at = COALESCE(accepted_at, now()) WHERE id = ?`
+	case "service":
+		sql = `UPDATE service_bookings SET driver_id = ?,
+		         status = CASE WHEN status = 'pending' THEN 'confirmed' ELSE status END,
+		         updated_at = now() WHERE id = ?`
 	default:
 		sql = `UPDATE parcel_orders SET driver_id = ?,
 		         status = CASE WHEN status = 'placed' THEN 'rider_assigned' ELSE status END,
@@ -482,6 +496,15 @@ func dispatchCoreUnassignTx(tx *gorm.DB, eType string, id uuid.UUID, force bool,
 				"ট্রিপ চলমান। রাইডার সরানোর বদলে ট্রিপ সম্পন্ন বা বাতিল করুন।")
 		}
 		if err := tx.Exec(`UPDATE ride_trips SET driver_id = NULL, status = 'requested', accepted_at = NULL WHERE id = ?`, id).Error; err != nil {
+			return nil, err
+		}
+	case "service":
+		if e.Status == "in_progress" && !force {
+			return nil, dispatchCoreErr(http.StatusConflict, "entity_in_progress",
+				"This service is already in progress. Remove the rider anyway?",
+				"এই সার্ভিসটি ইতিমধ্যে চলমান। তবুও রাইডার সরাবেন?")
+		}
+		if err := tx.Exec(`UPDATE service_bookings SET driver_id = NULL, updated_at = now() WHERE id = ?`, id).Error; err != nil {
 			return nil, err
 		}
 	default:

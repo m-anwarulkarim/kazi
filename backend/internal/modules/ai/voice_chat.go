@@ -949,7 +949,7 @@ func (s *AIService) handleOffers(ctx context.Context, lang string) intentResult 
 		Type  string `gorm:"column:type"`
 	}
 	s.db.WithContext(ctx).Raw(
-		"SELECT code, title, value, type FROM campaigns WHERE is_active = true AND expires_at > NOW() ORDER BY created_at DESC LIMIT 5",
+		"SELECT code, title, value, type FROM coupons WHERE is_active = true AND starts_at <= NOW() AND expires_at > NOW() ORDER BY created_at DESC LIMIT 5",
 	).Scan(&campaigns)
 
 	if len(campaigns) == 0 {

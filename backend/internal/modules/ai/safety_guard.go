@@ -117,7 +117,7 @@ func (sg *SafetyGuard) CanCancelAIOrder(ctx context.Context, orderID uuid.UUID) 
 		return SafetyCheck{
 			Allowed:  false,
 			Reason:   "Order not found or not placed by AI",
-			ReasonBn: "Order not found or AI দ্orরা দেওয়া হয়নি",
+			ReasonBn: "Order not found or AI দ্বারা দেওয়া হয়নি",
 		}
 	}
 

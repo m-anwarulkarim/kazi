@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"net/http"
+	"regexp"
 	"strings"
 	"time"
 
@@ -129,6 +130,8 @@ func dispatchCoreDecorate(rows []dispatchCoreDriverRow, cfg dispatchCapacityConf
 
 const dispatchCoreOrdersBase = `
 	SELECT o.id, o.order_number, o.status, o.driver_id, o.total_amount, o.payment_method,
+		COALESCE(NULLIF(o.currency, ''), 'BDT') AS currency,
+		o.confirmed_at, o.preparing_at, o.ready_at, o.picked_up_at, o.delivered_at, o.cancelled_at,
 		COALESCE(o.order_type, 'delivery') AS order_type,
 		COALESCE(o.delivery_address, '') AS delivery_address,
 		CASE WHEN o.delivery_location IS NOT NULL THEN ST_Y(o.delivery_location::geometry) END AS delivery_lat,
@@ -197,13 +200,28 @@ type dispatchCoreFeed struct {
 	doneAt    string // finished-time expression (alias-qualified)
 	extras    string
 	stripKeys []string
+	search    []string // columns the board search looks in (the same fields the screen shows)
 }
 
 var dispatchCoreFeeds = []dispatchCoreFeed{
-	{kind: "orders", base: dispatchCoreOrdersBase, alias: "o", doneAt: "o.updated_at", stripKeys: nil},
-	{kind: "rides", base: dispatchCoreRidesBase, alias: "rt", doneAt: "COALESCE(rt.completed_at, rt.cancelled_at, rt.created_at)"},
+	{kind: "orders", base: dispatchCoreOrdersBase, alias: "o", doneAt: "o.updated_at", stripKeys: nil,
+		search: []string{"o.id::text", "o.order_number", "cu.full_name", "cu.phone", "m.business_name", "o.delivery_address", "du.full_name", "du.phone"}},
+	{kind: "rides", base: dispatchCoreRidesBase, alias: "rt", doneAt: "COALESCE(rt.completed_at, rt.cancelled_at, rt.created_at)",
+		search: []string{"rt.id::text", "ru.full_name", "ru.phone", "rt.pickup_address", "rt.dropoff_address", "du.full_name", "du.phone"}},
 	{kind: "parcels", base: parcelSelectWithDriverSQL, alias: "p", doneAt: "p.updated_at",
-		extras: dispatchCoreParcelExtras, stripKeys: []string{"pickup_pin", "delivery_otp"}},
+		extras: dispatchCoreParcelExtras, stripKeys: []string{"pickup_pin", "delivery_otp"},
+		search: []string{"p.id::text", "p.tracking_code", "p.sender_name", "p.sender_phone", "p.receiver_name", "p.receiver_phone", "p.pickup_address", "p.dropoff_address", "du.full_name", "du.phone"}},
+}
+
+var dispatchCoreSearchPrefix = regexp.MustCompile(`(?i)^(ord-?|rid-?|prc-?|#)`)
+
+// dispatchCoreSearchTerm cleans what the dispatcher typed ("ORD-12", "#12") the way the screen does.
+func dispatchCoreSearchTerm(raw string) string {
+	term := strings.TrimSpace(dispatchCoreSearchPrefix.ReplaceAllString(strings.TrimSpace(raw), ""))
+	if r := []rune(term); len(r) > 80 {
+		term = string(r[:80])
+	}
+	return term
 }
 
 func (f dispatchCoreFeed) entityType() string {
@@ -211,9 +229,30 @@ func (f dispatchCoreFeed) entityType() string {
 }
 
 // sql builds: all active rows (cap+1 to detect truncation) UNION the latest finished rows of 24 h.
-func (f dispatchCoreFeed) sql() string {
+// query builds the feed's SQL with the arguments in the order its placeholders appear.
+func (f dispatchCoreFeed) query(search string, area dispatchArea) (string, []interface{}) {
+	points := map[string]string{"orders": dispatchOrderPickupPoint, "rides": dispatchRidePickupPoint, "parcels": dispatchParcelPickupPoint}
+	areaSQL, areaArgs := area.condition(points[f.kind])
+	var args []interface{}
+	part := append([]interface{}{}, areaArgs...)
+	if search != "" {
+		like := "%" + strings.NewReplacer(`\`, `\`, `%`, `\%`, `_`, `\_`).Replace(search) + "%"
+		for range f.search {
+			part = append(part, like)
+		}
+	}
+	args = append(append(args, part...), part...) // active part, then finished part
+	return f.sql(search != "", areaSQL), args
+}
+
+func (f dispatchCoreFeed) sql(searching bool, areaSQL string) string {
 	term := quoteList(dispatchCoreTerminal[f.entityType()])
 	piece := func(where string, limit int) string {
+		where += areaSQL
+		if searching {
+			// searched in the database, so a job outside the display cap can still be found
+			where += " AND (" + strings.Join(f.search, " ILIKE ? OR ") + " ILIKE ?)"
+		}
 		inner := fmt.Sprintf("%s WHERE %s ORDER BY %s.created_at DESC LIMIT %d", f.base, where, f.alias, limit)
 		if f.extras == "" {
 			return "(" + inner + ")"
@@ -226,9 +265,10 @@ func (f dispatchCoreFeed) sql() string {
 }
 
 // load runs the feed, strips secrets and applies the active cap. truncated is true when active items were cut.
-func (f dispatchCoreFeed) load(db *gorm.DB) (rows []map[string]interface{}, truncated bool, err error) {
+func (f dispatchCoreFeed) load(db *gorm.DB, search string, area dispatchArea) (rows []map[string]interface{}, truncated bool, err error) {
 	var raw []map[string]interface{}
-	if err = db.Raw(f.sql()).Scan(&raw).Error; err != nil {
+	query, args := f.query(search, area)
+	if err = db.Raw(query, args...).Scan(&raw).Error; err != nil {
 		return nil, false, err
 	}
 	eType := f.entityType()
@@ -264,25 +304,37 @@ type dispatchCoreStats struct {
 }
 
 // Unassigned counts use the unified "awaiting rider" definition shared with the bookings page.
-const dispatchCoreStatsSQL = `
+const dispatchCoreStatsTemplate = `
 	SELECT
 		(SELECT COUNT(*) FILTER (WHERE status = 'online') FROM drivers WHERE deleted_at IS NULL)::int AS online_drivers,
 		(SELECT COUNT(*) FILTER (WHERE status = 'busy') FROM drivers WHERE deleted_at IS NULL)::int AS busy_drivers,
 		(SELECT COUNT(*) FILTER (WHERE status = 'offline') FROM drivers WHERE deleted_at IS NULL)::int AS offline_drivers,
 		(SELECT COUNT(*) FROM drivers WHERE deleted_at IS NULL)::int AS total_drivers,
-		(SELECT COUNT(*) FROM orders WHERE driver_id IS NULL AND COALESCE(order_type, 'delivery') IN ('delivery', 'scheduled')
-		   AND status NOT IN ('pending', 'delivered', 'cancelled', 'refunded'))::int AS unassigned_orders,
-		(SELECT COUNT(*) FROM ride_trips WHERE driver_id IS NULL AND status NOT IN ('completed', 'cancelled'))::int AS unassigned_rides,
-		(SELECT COUNT(*) FROM parcel_orders WHERE driver_id IS NULL AND status NOT IN ('delivered', 'cancelled'))::int AS unassigned_parcels`
+		(SELECT COUNT(*) FROM orders o LEFT JOIN merchants m ON m.id = o.merchant_id
+		   WHERE o.driver_id IS NULL AND COALESCE(o.order_type, 'delivery') IN ('delivery', 'scheduled')
+		   AND o.status NOT IN ('pending', 'delivered', 'cancelled', 'refunded')%s)::int AS unassigned_orders,
+		(SELECT COUNT(*) FROM ride_trips rt WHERE rt.driver_id IS NULL AND rt.status NOT IN ('completed', 'cancelled')%s)::int AS unassigned_rides,
+		(SELECT COUNT(*) FROM parcel_orders p WHERE p.driver_id IS NULL AND p.status NOT IN ('delivered', 'cancelled')%s)::int AS unassigned_parcels`
+
+// dispatchCoreStatsQuery counts waiting jobs inside the area; rider counts stay platform-wide.
+func dispatchCoreStatsQuery(area dispatchArea) (string, []interface{}) {
+	orders, args := area.condition(dispatchOrderPickupPoint)
+	rides, rideArgs := area.condition(dispatchRidePickupPoint)
+	parcels, parcelArgs := area.condition(dispatchParcelPickupPoint)
+	args = append(append(args, rideArgs...), parcelArgs...)
+	return fmt.Sprintf(dispatchCoreStatsTemplate, orders, rides, parcels), args
+}
 
 // ── Handlers ────────────────────────────────────────────────────────────────
 
 func (h *Handler) GetAdminDispatchOverview(w http.ResponseWriter, r *http.Request) {
 	db := h.db.WithContext(r.Context())
 
+	access := dispatchAccessFrom(r.Context())
+	ownRiders, ownArgs := access.driverFilter()
 	var drivers []dispatchCoreDriverRow
-	if err := db.Raw(fmt.Sprintf(dispatchCoreDriversSQL, "NULL::float8", "") +
-		fmt.Sprintf("ORDER BY %s, t.rating_avg DESC LIMIT %d", dispatchCoreStatusRank, dispatchCoreDriverListCap)).Scan(&drivers).Error; err != nil {
+	if err := db.Raw(fmt.Sprintf(dispatchCoreDriversSQL, "NULL::float8", ownRiders)+
+		fmt.Sprintf("ORDER BY %s, t.rating_avg DESC LIMIT %d", dispatchCoreStatusRank, dispatchCoreDriverListCap), ownArgs...).Scan(&drivers).Error; err != nil {
 		dispatchCoreFail(w, "overview drivers", err)
 		return
 	}
@@ -294,8 +346,15 @@ func (h *Handler) GetAdminDispatchOverview(w http.ResponseWriter, r *http.Reques
 
 	lists := map[string][]map[string]interface{}{}
 	truncated := map[string]bool{}
+	search := dispatchCoreSearchTerm(r.URL.Query().Get("q"))
+	area, err := parseDispatchArea(r.URL.Query())
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	area = access.restrict(area)
 	for _, f := range dispatchCoreFeeds {
-		rows, trunc, err := f.load(db)
+		rows, trunc, err := f.load(db, search, area)
 		if err != nil {
 			dispatchCoreFail(w, "overview "+f.kind, err)
 			return
@@ -304,9 +363,24 @@ func (h *Handler) GetAdminDispatchOverview(w http.ResponseWriter, r *http.Reques
 	}
 
 	var stats dispatchCoreStats
-	if err := db.Raw(dispatchCoreStatsSQL).Scan(&stats).Error; err != nil {
+	statsSQL, statsArgs := dispatchCoreStatsQuery(area)
+	if err := db.Raw(statsSQL, statsArgs...).Scan(&stats).Error; err != nil {
 		dispatchCoreFail(w, "overview stats", err)
 		return
+	}
+
+	if !access.Admin { // rider totals describe only the riders a dispatcher may see
+		stats.OnlineDrivers, stats.BusyDrivers, stats.OfflineDrivers, stats.TotalDrivers = 0, 0, 0, len(drivers)
+		for _, d := range drivers {
+			switch d.Status {
+			case "online":
+				stats.OnlineDrivers++
+			case "busy":
+				stats.BusyDrivers++
+			case "offline":
+				stats.OfflineDrivers++
+			}
+		}
 	}
 
 	response.Success(w, http.StatusOK, "Admin dispatch overview", map[string]interface{}{
@@ -348,6 +422,9 @@ func (h *Handler) GetDispatchDrivers(w http.ResponseWriter, r *http.Request) {
 		like := "%" + strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(text) + "%"
 		args = append(args, like, like, like)
 	}
+	ownRiders, ownArgs := dispatchAccessFrom(r.Context()).driverFilter()
+	filter += " " + ownRiders
+	args = append(args, ownArgs...)
 	order := fmt.Sprintf("%s, t.rating_avg DESC", dispatchCoreStatusRank)
 	if hasEntity {
 		order = fmt.Sprintf(`(t.status <> 'suspended' AND t.is_verified) DESC, %s, t.distance_km ASC NULLS LAST,

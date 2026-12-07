@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { dispatchAccess } from '../_lib/access.svelte';
 	import { onDestroy } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import { KeyRound, Eye, EyeOff, Copy, Loader2 } from 'lucide-svelte';
@@ -61,7 +62,7 @@
 	onDestroy(hide);
 </script>
 
-{#if hasCodes}
+{#if hasCodes && dispatchAccess.admin}
 	<div class="inline-flex items-center gap-1.5 flex-wrap">
 		{#if codes}
 			{#each LABELS as l (l.key)}

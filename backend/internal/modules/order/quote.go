@@ -352,7 +352,12 @@ func (s *orderService) priceOrder(ctx context.Context, customerID uuid.UUID, req
 				}
 				out.CouponError = msg
 			} else {
-				discount = d
+				if coupon.Type != nil && *coupon.Type == "free_delivery" {
+					deliveryFee = 0
+					discount = 0
+				} else {
+					discount = d
+				}
 				id := coupon.ID
 				out.CouponID = &id
 			}

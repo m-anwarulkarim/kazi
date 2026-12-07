@@ -1,11 +1,12 @@
 <script lang="ts">
+	import { dispatchAccess } from '../_lib/access.svelte';
 	import { Phone, MapPin, Clock, ChevronUp, ChevronDown, Archive } from 'lucide-svelte';
 	import StatusBadge from './StatusBadge.svelte';
 	import RiderStateChip from './RiderStateChip.svelte';
 	import RiderControl from './RiderControl.svelte';
 	import StatusActions from './StatusActions.svelte';
 	import CodesReveal from './CodesReveal.svelte';
-	import { formatBDT, isAwaitingRider, isSlaDelayed, timeAgo } from '../_lib/helpers';
+	import { formatMoney, isAwaitingRider, isSlaDelayed, timeAgo } from '../_lib/helpers';
 	import type { DispatchActions } from '../_lib/actions.svelte';
 	import type { DispatchDriver, DispatchOrder } from '../_lib/types';
 	import { i18n, t} from '$lib/i18n/index.svelte.js';
@@ -47,7 +48,7 @@
 				<tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors {delayed ? 'bg-rose-50/30 dark:bg-rose-950/20' : ''}">
 					<td class="py-3 px-3.5 align-top">
 						<div class="flex items-center gap-1.5 flex-wrap">
-							<a href="/admin/orders/{o.id}" class="font-mono text-xs font-black text-[#5B4DFF] dark:text-indigo-400 hover:underline">#{o.order_number}</a>
+							<a href={dispatchAccess.admin ? `/admin/orders/${o.id}` : undefined} class="font-mono text-xs font-black text-[#5B4DFF] dark:text-indigo-400 hover:underline">#{o.order_number}</a>
 							{#if delayed}<span class="w-2 h-2 rounded-full bg-rose-500 animate-pulse" role="img" aria-label={t('delayed')} title={t('delayed')}></span>{/if}
 						</div>
 						<div class="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5 flex items-center gap-1"><Clock class="w-3 h-3" /><span>{timeAgo(o.created_at)}</span></div>
@@ -69,7 +70,7 @@
 					</td>
 
 					<td class="py-3 px-3 align-top">
-						<div class="font-black font-mono text-slate-900 dark:text-white whitespace-nowrap">{formatBDT(o.total_amount)}</div>
+						<div class="font-black font-mono text-slate-900 dark:text-white whitespace-nowrap">{formatMoney(o.total_amount, o.currency)}</div>
 						<div class="mt-1"><CodesReveal entityType="order" entityId={o.id} hasCodes={o.has_codes} compact /></div>
 					</td>
 
@@ -85,6 +86,7 @@
 					<td class="py-3 px-3.5 align-top">
 						<div class="flex items-start justify-end gap-1.5">
 							<StatusActions kind="order" item={o} {actions} compact />
+							{#if dispatchAccess.admin}
 							<button
 								type="button"
 								onclick={() => actions.requestArchive('order', o)}
@@ -94,6 +96,7 @@
 							>
 								<Archive class="w-4 h-4" />
 							</button>
+							{/if}
 							<button
 								type="button"
 								onclick={() => (expandedRowId = isExpanded ? null : o.id)}
@@ -129,7 +132,7 @@
 									{/if}
 								</div>
 								<div class="space-y-1 text-right">
-									<a href="/admin/orders/{o.id}" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-900 text-white dark:bg-white dark:text-slate-900 font-bold text-xs hover:opacity-90 transition-opacity">
+									<a href={dispatchAccess.admin ? `/admin/orders/${o.id}` : undefined} class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-900 text-white dark:bg-white dark:text-slate-900 font-bold text-xs hover:opacity-90 transition-opacity">
 										<span>{t('view_full_order')}</span><span aria-hidden="true">→</span>
 									</a>
 								</div>

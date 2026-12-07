@@ -1,9 +1,11 @@
 package admin
 
 import (
+	"encoding/json"
 	"errors"
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
+	"github.com/kazi/delivery-platform/internal/shared/catalogcfg"
 	"github.com/kazi/delivery-platform/internal/shared/response"
 	"github.com/kazi/delivery-platform/internal/shared/validator"
 	"gorm.io/gorm"
@@ -199,6 +201,50 @@ func (h *AdminHandler) GetGlobalCategories(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	response.Success(w, http.StatusOK, "Global categories retrieved", items)
+}
+
+func (h *AdminHandler) GetCuisineSettings(w http.ResponseWriter, r *http.Request) {
+	db := h.db()
+	ctx := r.Context()
+	enabled := catalogcfg.IsNestedCuisinesEnabled(ctx, db)
+	var hiddenSubCount int64
+	if db != nil {
+		_ = db.WithContext(ctx).
+			Raw(`SELECT COUNT(*) FROM merchant_categories WHERE parent_id IS NOT NULL`).
+			Scan(&hiddenSubCount).Error
+	}
+	response.Success(w, http.StatusOK, "Cuisine settings retrieved", map[string]interface{}{
+		"nested_cuisines_enabled": enabled,
+		"sub_cuisines_count":      hiddenSubCount,
+	})
+}
+
+func (h *AdminHandler) UpdateCuisineSettings(w http.ResponseWriter, r *http.Request) {
+	db := h.db()
+	if db == nil {
+		response.Error(w, http.StatusInternalServerError, "Database unavailable")
+		return
+	}
+	var body struct {
+		NestedCuisinesEnabled *bool `json:"nested_cuisines_enabled"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body.NestedCuisinesEnabled == nil {
+		response.Error(w, http.StatusBadRequest, "nested_cuisines_enabled (boolean) is required")
+		return
+	}
+	ctx := r.Context()
+	if err := catalogcfg.SetNestedCuisinesEnabled(ctx, db, *body.NestedCuisinesEnabled); err != nil {
+		response.Error(w, http.StatusInternalServerError, "Failed to save cuisine settings", err.Error())
+		return
+	}
+	var subCount int64
+	_ = db.WithContext(ctx).
+		Raw(`SELECT COUNT(*) FROM merchant_categories WHERE parent_id IS NOT NULL`).
+		Scan(&subCount).Error
+	response.Success(w, http.StatusOK, "Cuisine settings updated", map[string]interface{}{
+		"nested_cuisines_enabled": *body.NestedCuisinesEnabled,
+		"sub_cuisines_count":      subCount,
+	})
 }
 
 func (h *AdminHandler) CreateGlobalCategory(w http.ResponseWriter, r *http.Request) {

@@ -297,6 +297,23 @@ class ApiClient {
 
 		return this.handleResponse<T>(res);
 	}
+
+	/** Fetches a file (CSV and the like) with the signed-in user's token; a plain link cannot send it. */
+	async download(endpoint: string, retry = true): Promise<Blob> {
+		const token = this.getToken();
+		const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
+		const res = await fetch(this.buildUrl(endpoint), { headers });
+		if (res.status === 401 && retry && this.getRefreshToken()) {
+			if (!this.refreshing) {
+				this.refreshing = this.refreshAccessToken().finally(() => {
+					this.refreshing = null;
+				});
+			}
+			if (await this.refreshing) return this.download(endpoint, false);
+		}
+		if (!res.ok) throw new ApiError(res.status, res.statusText);
+		return res.blob();
+	}
 }
 
 export const api = new ApiClient(PUBLIC_API_URL);

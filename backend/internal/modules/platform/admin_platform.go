@@ -85,6 +85,7 @@ func (h *Handler) SetSmsProvider(p *sms.DynamicProvider) {
 }
 
 func (h *Handler) RegisterAdminRoutes(r chi.Router, authMw func(http.Handler) http.Handler) {
+	h.registerDispatchRoutes(r, authMw)
 	r.Group(func(p chi.Router) {
 		p.Use(authMw)
 		p.Use(middleware.RequireRole("admin", "super_admin"))
@@ -170,16 +171,9 @@ func (h *Handler) RegisterAdminRoutes(r chi.Router, authMw func(http.Handler) ht
 		p.Post("/unarchive", h.UnarchiveRecord)
 		p.Put("/coupons/{id}/active", h.SetCouponActive)
 		p.Get("/bookings/{kind}/{id}", h.GetAdminBookingDetail)
-		p.Get("/dispatch/overview", h.GetAdminDispatchOverview)
-		p.Get("/dispatch/drivers", h.GetDispatchDrivers)
 		p.Post("/dispatch/reveal-codes", h.RevealDispatchCodes)
-		p.Post("/dispatch/estimate", h.EstimateDispatchBooking)
-		p.Post("/dispatch/assign", h.AdminAssignRider)
-		p.Post("/dispatch/auto-assign", h.AdminAutoAssignRider)
-		p.Post("/dispatch/unassign", h.AdminUnassignRider)
-		p.Put("/dispatch/status", h.AdminUpdateDispatchStatus)
-		p.Post("/dispatch/book-ride", h.AdminManualBookRide)
-		p.Post("/dispatch/book-parcel", h.AdminManualBookParcel)
+		p.Get("/dispatch-staff", h.ListDispatchStaff)
+		p.Put("/dispatch-staff", h.SaveDispatchStaff)
 		p.Put("/dispatch/riders/{id}/location-mode", h.AdminSetRiderLocationMode)
 
 		// Rider zone restriction + surge-assist

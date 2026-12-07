@@ -166,6 +166,8 @@ func main() {
 	orderHandler := order.NewOrderHandler(orderService, trackingHub, db, authService)
 	orderHandler.SetPusher(pushSender)
 	groupOrderService := order.NewGroupOrderService(db, handlers.NewNotifier(db, rdb, pushSender, zapLog))
+	// an admin cancel must go through the order lifecycle so the linked order is cancelled properly
+	groupOrderService.UseOrderLifecycle(orderService)
 	groupOrderHandler := order.NewGroupOrderHandler(groupOrderService)
 
 	logisticsRepo := logistics.NewLogisticsRepository(db)
@@ -326,6 +328,7 @@ func main() {
 	// Realtime frames published by the Kafka worker (order/ride/parcel alerts) reach connected sockets via Redis.
 	notifHub.StartRedisBridge(bgCtx)
 	notifHub.StartAdminBadgeBridge(bgCtx)
+	platformHandler.StartDispatchWatcher(bgCtx)
 	platformHandler.SetNotifier(handlers.NewNotifier(db, rdb, pushSender, zapLog))
 	platformHandler.SetPushSender(pushSender)
 

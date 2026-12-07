@@ -1,3 +1,7 @@
+import { notifications } from '$lib/stores/notification.svelte';
+import { dispatchAccess } from './access.svelte';
+import { areaQuery } from './area';
+import { isDispatchChange } from './live';
 import { clock } from './clock.svelte';
 import { dispatchApi, DispatchHttpError } from './http';
 import { extractErrorMessage } from './helpers';
@@ -13,6 +17,10 @@ interface OverviewPayload {
 }
 
 const BASE_INTERVAL_MS = 8000;
+/** with the live socket up, polling only covers what it does not signal (rider positions) */
+const LIVE_INTERVAL_MS = 20000;
+/** several changes close together cause one reload */
+const SIGNAL_DELAY_MS = 1000;
 const MAX_INTERVAL_MS = 60000;
 
 /**
@@ -46,6 +54,13 @@ export class OverviewStore {
 	parcels = $state<DispatchParcel[]>([]);
 	meta = $state<DispatchMeta>({});
 
+	/** the search the shown rows were loaded with ('' = the whole board) */
+	loadedSearch = $state('');
+	private search = '';
+	/** the area filter the shown rows were loaded with */
+	loadedArea = $state('');
+	private area = '';
+
 	private seq = 0;
 	private failures = 0;
 	private timer: ReturnType<typeof setTimeout> | null = null;
@@ -61,7 +76,9 @@ export class OverviewStore {
 
 	/** Current interval including back-off. */
 	get intervalMs(): number {
-		return Math.min(MAX_INTERVAL_MS, BASE_INTERVAL_MS * 2 ** Math.min(this.failures, 4));
+		// only admins receive the change signal, so dispatchers keep the short interval
+		const base = notifications.connected && dispatchAccess.admin ? LIVE_INTERVAL_MS : BASE_INTERVAL_MS;
+		return Math.min(MAX_INTERVAL_MS, base * 2 ** Math.min(this.failures, 4));
 	}
 
 	async load(manual = false): Promise<void> {
@@ -70,11 +87,18 @@ export class OverviewStore {
 		const controller = new AbortController();
 		this.controller = controller;
 		if (manual || !this.hasLoadedOnce) this.refreshing = true;
+		const search = this.search;
+		const area = this.area;
+		const params = new URLSearchParams(areaQuery(area));
+		if (search) params.set('q', search);
+		const query = params.size ? `?${params}` : '';
 		try {
-			const res = await dispatchApi.get<OverviewPayload>('/admin/dispatch/overview', controller.signal);
+			const res = await dispatchApi.get<OverviewPayload>(`/admin/dispatch/overview${query}`, controller.signal);
 			if (id !== this.seq) return; // a newer request superseded this one
 			if (!res.success || !res.data) throw new DispatchHttpError(500, res.message || 'Empty response');
 			this.apply(res.data);
+			this.loadedSearch = search;
+			this.loadedArea = area;
 			this.failures = 0;
 			this.failed = false;
 			this.errorMessage = '';
@@ -130,12 +154,37 @@ export class OverviewStore {
 		this.timer = setTimeout(() => void this.load(false), this.intervalMs);
 	}
 
+	/** Searches the whole database, not only the rows already on screen. */
+	setSearch(term: string) {
+		if (term === this.search) return;
+		this.search = term;
+		if (this.started) void this.load(true);
+	}
+
+	setArea(area: string) {
+		if (area === this.area) return;
+		this.area = area;
+		if (this.started) void this.load(true);
+	}
+
 	/** Called when the auto-refresh toggle changes. */
 	setAutoRefresh(on: boolean) {
 		this.autoRefresh = on;
 		if (on && this.started && !this.hidden) void this.load(false);
 		else this.schedule();
 	}
+
+	private signalTimer: ReturnType<typeof setTimeout> | null = null;
+
+	/** The server says the board changed; reload unless the dispatcher paused updates. */
+	private handleSignal = (event: Event) => {
+		if (!isDispatchChange((event as CustomEvent<string>).detail)) return;
+		if (this.signalTimer || !this.autoRefresh || this.hidden) return;
+		this.signalTimer = setTimeout(() => {
+			this.signalTimer = null;
+			void this.load(false);
+		}, SIGNAL_DELAY_MS);
+	};
 
 	private handleVisibility = () => {
 		this.hidden = document.hidden;
@@ -152,6 +201,7 @@ export class OverviewStore {
 		this.started = true;
 		this.hidden = typeof document !== 'undefined' && document.hidden;
 		document.addEventListener('visibilitychange', this.handleVisibility);
+		window.addEventListener('kazi:ws:message', this.handleSignal);
 		if (this.hidden) this.loading = true;
 		else void this.load(false);
 	}
@@ -159,7 +209,12 @@ export class OverviewStore {
 	stop() {
 		this.started = false;
 		this.clearTimer();
+		if (this.signalTimer) clearTimeout(this.signalTimer);
+		this.signalTimer = null;
 		this.controller?.abort();
-		if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', this.handleVisibility);
+		if (typeof document !== 'undefined') {
+			document.removeEventListener('visibilitychange', this.handleVisibility);
+			window.removeEventListener('kazi:ws:message', this.handleSignal);
+		}
 	}
 }

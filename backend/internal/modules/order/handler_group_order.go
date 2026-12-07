@@ -2,6 +2,8 @@ package order
 
 import (
 	"encoding/json"
+	"log"
+	"time"
 	"net/http"
 	"strconv"
 
@@ -399,44 +401,110 @@ func (h *GroupOrderHandler) RegisterAdminRoutes(r chi.Router, authMiddleware fun
 	r.Route("/group-orders", func(sub chi.Router) {
 		sub.Use(authMiddleware, middleware.RequireRole("admin", "super_admin"))
 		sub.Get("/", h.AdminListGroupOrders)
+		sub.Get("/stats", h.AdminGroupStats)
+		sub.Get("/export", h.AdminExport)
+		sub.Get("/{id}/timeline", h.AdminTimeline)
+		sub.Post("/{id}/unlock", h.AdminUnlock)
+		sub.Post("/{id}/remind", h.AdminRemind)
 		sub.Get("/{id}", h.AdminGetGroupOrder)
+		sub.Get("/{id}/cancel-preview", h.AdminCancelPreview)
 		sub.Post("/{id}/cancel", h.AdminCancelGroupOrder)
 	})
 }
 
-func (h *GroupOrderHandler) AdminListGroupOrders(w http.ResponseWriter, r *http.Request) {
-	status := r.URL.Query().Get("status")
-	search := r.URL.Query().Get("search")
-	var statusPtr *string
-	if status != "" {
-		statusPtr = &status
+func (h *GroupOrderHandler) AdminExport(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
+	w.Header().Set("Content-Disposition", `attachment; filename="group-orders.csv"`)
+	if err := h.service.AdminExportGroupOrders(r.Context(), parseGroupListFilter(r.URL.Query()), w); err != nil {
+		log.Printf("[group-order] export: %v", err)
 	}
+}
 
-	limit := 20
-	offset := 0
-	if l := r.URL.Query().Get("limit"); l != "" {
-		if v, err := strconv.Atoi(l); err == nil {
-			limit = v
-		}
-	}
-	if p := r.URL.Query().Get("page"); p != "" {
-		if v, err := strconv.Atoi(p); err == nil && v > 1 {
-			offset = (v - 1) * limit
-		}
-	}
-
-	orders, total, err := h.service.AdminListGroupOrders(r.Context(), statusPtr, search, limit, offset)
+func (h *GroupOrderHandler) AdminTimeline(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
-		response.Error(w, http.StatusInternalServerError, err.Error())
+		response.Error(w, http.StatusBadRequest, "invalid group order ID")
+		return
+	}
+	events, err := h.service.AdminGroupTimeline(r.Context(), id)
+	if err != nil {
+		response.Error(w, http.StatusNotFound, err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Timeline", events)
+}
+
+func (h *GroupOrderHandler) AdminUnlock(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "invalid group order ID")
+		return
+	}
+	if err := h.service.AdminUnlockGroupOrder(r.Context(), id, middleware.GetUserID(r)); err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Group order unlocked", nil)
+}
+
+func (h *GroupOrderHandler) AdminRemind(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "invalid group order ID")
+		return
+	}
+	sent, err := h.service.AdminSendPaymentReminders(r.Context(), id, middleware.GetUserID(r))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Reminders sent", map[string]int{"sent": sent})
+}
+
+func (h *GroupOrderHandler) AdminCancelPreview(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "invalid group order ID")
+		return
+	}
+	preview, err := h.service.AdminCancelPreview(r.Context(), id)
+	if err != nil {
+		response.Error(w, http.StatusNotFound, err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Cancellation preview", preview)
+}
+
+func (h *GroupOrderHandler) AdminListGroupOrders(w http.ResponseWriter, r *http.Request) {
+	filter := parseGroupListFilter(r.URL.Query())
+	orders, total, err := h.service.AdminListGroupOrders(r.Context(), filter)
+	if err != nil {
+		log.Printf("[group-order] admin list: %v", err)
+		response.Error(w, http.StatusInternalServerError, "could not load group orders")
 		return
 	}
 
 	response.Success(w, http.StatusOK, "Group orders retrieved", map[string]interface{}{
 		"orders": orders,
 		"total":  total,
-		"limit":  limit,
-		"offset": offset,
+		"limit":  filter.Limit,
+		"page":   filter.Page,
 	})
+}
+
+// AdminGroupStats serves the summary numbers; day_start is the admin's local midnight (RFC 3339).
+func (h *GroupOrderHandler) AdminGroupStats(w http.ResponseWriter, r *http.Request) {
+	dayStart, err := time.Parse(time.RFC3339, r.URL.Query().Get("day_start"))
+	if err != nil {
+		dayStart = time.Now().Truncate(24 * time.Hour)
+	}
+	stats, err := h.service.AdminGroupStats(r.Context(), dayStart)
+	if err != nil {
+		log.Printf("[group-order] admin stats: %v", err)
+		response.Error(w, http.StatusInternalServerError, "could not load group order stats")
+		return
+	}
+	response.Success(w, http.StatusOK, "Group order stats", stats)
 }
 
 func (h *GroupOrderHandler) AdminGetGroupOrder(w http.ResponseWriter, r *http.Request) {
@@ -462,10 +530,19 @@ func (h *GroupOrderHandler) AdminCancelGroupOrder(w http.ResponseWriter, r *http
 		return
 	}
 
-	if err := h.service.AdminCancelGroupOrder(r.Context(), id); err != nil {
+	var body struct {
+		Reason string `json:"reason"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&body); err != nil {
+		response.Error(w, http.StatusBadRequest, "a cancellation reason is required")
+		return
+	}
+
+	result, err := h.service.AdminCancelGroupOrder(r.Context(), id, middleware.GetUserID(r), body.Reason)
+	if err != nil {
 		response.Error(w, http.StatusBadRequest, err.Error())
 		return
 	}
 
-	response.Success(w, http.StatusOK, "Group order cancelled", nil)
+	response.Success(w, http.StatusOK, "Group order cancelled", result)
 }

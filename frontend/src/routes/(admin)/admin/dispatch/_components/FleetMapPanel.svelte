@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { dispatchAccess } from '../_lib/access.svelte';
 	import LeafletMap from '$lib/components/map/leaflet-map.svelte';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Radio, Phone, Star, Navigation, ShieldCheck, Bike, Utensils, MapPin, Loader2, ShieldQuestion } from 'lucide-svelte';
@@ -197,6 +198,7 @@
 										{t('no_location')}
 									</span>
 								{/if}
+								{#if dispatchAccess.admin}
 								<button
 									type="button"
 									onclick={() => onopenzoneaccess?.(d.id, d.full_name)}
@@ -206,7 +208,8 @@
 									<ShieldQuestion class="w-3 h-3" />
 									{isBn ? 'জোন ও অ্যাক্সেস' : 'Zone & Access'}
 								</button>
-								{#if d.location_mode === 'working_zone'}
+								{/if}
+								{#if d.location_mode === 'working_zone' && dispatchAccess.admin}
 									<button
 										type="button"
 										disabled={actions.busy[d.id] === 'location-mode'}

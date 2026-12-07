@@ -400,7 +400,7 @@ func buildFallbackBIAnswer(intent string, s platformBISnapshot) string {
 			return fmt.Sprintf("Last %d dayে কোনো merchant order রেকর্ড not found। বর্তValueে platformে Total %d merchant (%d active) রয়েছে।", s.WindowDays, s.TotalMerchants, s.ActiveMerchants)
 		}
 		top := s.TopMerchants[0]
-		return fmt.Sprintf("Last %d dayে শীর্ষ merchant হলো **%s** (%d order, %.0f sales)। Total %d active merchant থেকে platformের Total revenue %.0f। পরামর্শ: top merchantদের সাথে ফিচার্ড ক্যাম্পেইন চালালে কনভার্সন আরও orড়বে।",
+		return fmt.Sprintf("Last %d dayে শীর্ষ merchant হলো **%s** (%d order, %.0f sales)। Total %d active merchant থেকে platformের Total revenue %.0f। পরামর্শ: top merchantদের সাথে ফিচার্ড ক্যাম্পেইন চালালে কনভার্সন আরও বাড়বে।",
 			s.WindowDays, top.Name, top.Orders, float64(top.RevenueRaw)/100.0, s.ActiveMerchants, s.RevenueWindowBDT)
 	case "rider_fleet":
 		return fmt.Sprintf("বর্তValueে Total %d জন নিবন্ধিত riderের মধ্যে **%d জন online** আছেন and Today %d order এসেছে। পিক আওয়ারে সার্জ ইনসেন্ভ চালু রাখলে Offline ridersদের দ্রুত onlineে আনা সম্ভব।",
@@ -620,7 +620,7 @@ func buildFallbackMarketingVariants(req MarketingGenRequest, offer string) *Mark
 			{
 				VariantLabel: "ভ্যারিয়েন্ট B — আবেগী ও বন্ধুত্বপূর্ণ",
 				Title:        "Today রান্না থাক, গরম food আসছে দরজায়!",
-				Body:         fmt.Sprintf("পরিorর or বন্ধুদের সাথে আড্ডা জমুক pickের foodে। সাথে পাচ্ছেন %s!", offer),
+				Body:         fmt.Sprintf("পরিবার or বন্ধুদের সাথে আড্ডা জমুক pickের foodে। সাথে পাচ্ছেন %s!", offer),
 				CTA:          "মেনু দেখুন",
 				PromoCode:    "ADDA25",
 				BestSendTime: "দুপুর ১২:১৫ টা (লাঞ্চ পিক)",

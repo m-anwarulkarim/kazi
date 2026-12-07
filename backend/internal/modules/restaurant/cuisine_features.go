@@ -10,6 +10,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/models"
+	"github.com/kazi/delivery-platform/internal/shared/catalogcfg"
 	"github.com/kazi/delivery-platform/internal/shared/response"
 	"github.com/kazi/delivery-platform/internal/shared/validator"
 	"gorm.io/gorm"
@@ -174,6 +175,7 @@ type CuisineDishPreviewDTO struct {
 func (h *RestaurantHandler) GetCuisinesEnhanced(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	db := h.service.GetDB()
+	nestedEnabled := catalogcfg.IsNestedCuisinesEnabled(ctx, db)
 
 	// ?vertical=food|grocery_mart|... (default food)  ?parent=<slug> returns that node's children
 	// ?tree=1 returns the whole vertical as a nested tree; default returns the top level only.
@@ -185,13 +187,25 @@ func (h *RestaurantHandler) GetCuisinesEnhanced(w http.ResponseWriter, r *http.R
 	parentSlug := strings.TrimSpace(q.Get("parent"))
 	wantTree := q.Get("tree") == "1"
 
+	if !nestedEnabled && parentSlug != "" {
+		response.Success(w, http.StatusOK, "Cuisines retrieved", []PublicCuisineDTO{})
+		return
+	}
+
 	where := "COALESCE(mc.is_active, true) = true AND mc.vertical = ?"
 	args := []interface{}{vertical}
-	switch {
-	case parentSlug != "":
-		where += " AND mc.parent_id = (SELECT id FROM merchant_categories WHERE slug = ? LIMIT 1)"
-		args = append(args, parentSlug)
-	case !wantTree:
+	childrenCountSQL := `0::bigint AS children_count,`
+	if nestedEnabled {
+		childrenCountSQL = `(SELECT COUNT(*) FROM merchant_categories ch
+			   WHERE ch.parent_id = mc.id AND COALESCE(ch.is_active, true) = true) AS children_count,`
+		switch {
+		case parentSlug != "":
+			where += " AND mc.parent_id = (SELECT id FROM merchant_categories WHERE slug = ? LIMIT 1)"
+			args = append(args, parentSlug)
+		case !wantTree:
+			where += " AND mc.parent_id IS NULL"
+		}
+	} else {
 		where += " AND mc.parent_id IS NULL"
 	}
 
@@ -211,8 +225,7 @@ func (h *RestaurantHandler) GetCuisinesEnhanced(w http.ResponseWriter, r *http.R
 			COALESCE(mc.sort_order, 0) AS sort_order,
 			COALESCE(mc.is_featured, false) AS is_featured,
 			mc.vertical,
-			(SELECT COUNT(*) FROM merchant_categories ch
-			   WHERE ch.parent_id = mc.id AND COALESCE(ch.is_active, true) = true) AS children_count,
+			`+childrenCountSQL+`
 			COALESCE(cnt.merchant_count, 0) AS merchant_count
 		FROM merchant_categories mc
 		LEFT JOIN (
@@ -261,7 +274,7 @@ func (h *RestaurantHandler) GetCuisinesEnhanced(w http.ResponseWriter, r *http.R
 		}
 	}
 
-	if wantTree {
+	if wantTree && nestedEnabled {
 		items = nestCuisines(items)
 	}
 	response.Success(w, http.StatusOK, "Cuisines retrieved", items)
@@ -340,21 +353,29 @@ func (h *RestaurantHandler) GetCuisineDetail(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
+	nestedEnabled := catalogcfg.IsNestedCuisinesEnabled(ctx, db)
+	if !nestedEnabled && cuisine.ParentID != nil {
+		response.Error(w, http.StatusNotFound, "Cuisine not found")
+		return
+	}
+
 	// 1. Recursive breadcrumb chain (root -> ... -> current cuisine, max depth 10)
 	var ancestors []CuisineBreadcrumbDTO
-	_ = db.WithContext(ctx).Raw(`
-		WITH RECURSIVE anc AS (
-			SELECT id, parent_id, name, COALESCE(name_bn, '') AS name_bn, slug, 0 AS depth
-			FROM merchant_categories
-			WHERE id = ?
-			UNION ALL
-			SELECT p.id, p.parent_id, p.name, COALESCE(p.name_bn, '') AS name_bn, p.slug, anc.depth + 1
-			FROM merchant_categories p
-			JOIN anc ON p.id = anc.parent_id
-			WHERE anc.depth < 10
-		)
-		SELECT id, name, name_bn, slug FROM anc ORDER BY depth DESC
-	`, cuisine.ID).Scan(&ancestors).Error
+	if nestedEnabled {
+		_ = db.WithContext(ctx).Raw(`
+			WITH RECURSIVE anc AS (
+				SELECT id, parent_id, name, COALESCE(name_bn, '') AS name_bn, slug, 0 AS depth
+				FROM merchant_categories
+				WHERE id = ?
+				UNION ALL
+				SELECT p.id, p.parent_id, p.name, COALESCE(p.name_bn, '') AS name_bn, p.slug, anc.depth + 1
+				FROM merchant_categories p
+				JOIN anc ON p.id = anc.parent_id
+				WHERE anc.depth < 10
+			)
+			SELECT id, name, name_bn, slug FROM anc ORDER BY depth DESC
+		`, cuisine.ID).Scan(&ancestors).Error
+	}
 	if len(ancestors) == 0 {
 		ancestors = []CuisineBreadcrumbDTO{{
 			ID:     cuisine.ID,
@@ -365,34 +386,36 @@ func (h *RestaurantHandler) GetCuisineDetail(w http.ResponseWriter, r *http.Requ
 	}
 
 	// 2. Direct child sub-cuisines for circular icon row
-	var children []PublicCuisineDTO
-	_ = db.WithContext(ctx).Raw(`
-		SELECT
-			mc.id,
-			mc.parent_id,
-			mc.name,
-			COALESCE(mc.name_bn, '') AS name_bn,
-			mc.slug,
-			COALESCE(mc.icon_url, '') AS icon_url,
-			COALESCE(mc.cover_url, '') AS cover_url,
-			COALESCE(mc.description, '') AS description,
-			COALESCE(mc.description_bn, '') AS description_bn,
-			COALESCE(mc.color_hex, '') AS color_hex,
-			COALESCE(mc.sort_order, 0) AS sort_order,
-			COALESCE(mc.is_featured, false) AS is_featured,
-			COALESCE(ch.children_count, 0) AS children_count
-		FROM merchant_categories mc
-		LEFT JOIN (
-			SELECT parent_id, COUNT(*) AS children_count
-			FROM merchant_categories
-			WHERE COALESCE(is_active, true) = true AND parent_id IS NOT NULL
-			GROUP BY parent_id
-		) ch ON ch.parent_id = mc.id
-		WHERE mc.parent_id = ? AND COALESCE(mc.is_active, true) = true
-		ORDER BY mc.sort_order ASC, mc.name ASC
-	`, cuisine.ID).Scan(&children).Error
-	if children == nil {
-		children = []PublicCuisineDTO{}
+	children := []PublicCuisineDTO{}
+	if nestedEnabled {
+		_ = db.WithContext(ctx).Raw(`
+			SELECT
+				mc.id,
+				mc.parent_id,
+				mc.name,
+				COALESCE(mc.name_bn, '') AS name_bn,
+				mc.slug,
+				COALESCE(mc.icon_url, '') AS icon_url,
+				COALESCE(mc.cover_url, '') AS cover_url,
+				COALESCE(mc.description, '') AS description,
+				COALESCE(mc.description_bn, '') AS description_bn,
+				COALESCE(mc.color_hex, '') AS color_hex,
+				COALESCE(mc.sort_order, 0) AS sort_order,
+				COALESCE(mc.is_featured, false) AS is_featured,
+				COALESCE(ch.children_count, 0) AS children_count
+			FROM merchant_categories mc
+			LEFT JOIN (
+				SELECT parent_id, COUNT(*) AS children_count
+				FROM merchant_categories
+				WHERE COALESCE(is_active, true) = true AND parent_id IS NOT NULL
+				GROUP BY parent_id
+			) ch ON ch.parent_id = mc.id
+			WHERE mc.parent_id = ? AND COALESCE(mc.is_active, true) = true
+			ORDER BY mc.sort_order ASC, mc.name ASC
+		`, cuisine.ID).Scan(&children).Error
+		if children == nil {
+			children = []PublicCuisineDTO{}
+		}
 	}
 
 	restaurants, err := h.service.GetMerchantsByCategory(ctx, cuisine.ID, 30, 0)

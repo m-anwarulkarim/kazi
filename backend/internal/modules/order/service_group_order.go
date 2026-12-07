@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"fmt"
+	"io"
 	"math"
 	"strings"
 	"time"
@@ -31,14 +32,22 @@ type GroupOrderService interface {
 	CancelGroupOrder(ctx context.Context, groupOrderID, masterUserID uuid.UUID) error
 	GetUserGroupOrders(ctx context.Context, userID uuid.UUID, status *string, limit, offset int) ([]models.GroupOrder, error)
 	RecalcTotals(ctx context.Context, groupOrderID uuid.UUID) error
-	AdminListGroupOrders(ctx context.Context, status *string, search string, limit, offset int) ([]models.GroupOrder, int64, error)
-	AdminCancelGroupOrder(ctx context.Context, groupOrderID uuid.UUID) error
+	AdminListGroupOrders(ctx context.Context, f GroupListFilter) ([]AdminGroupRow, int64, error)
+	AdminGroupStats(ctx context.Context, dayStart time.Time) (*AdminGroupStats, error)
+	AdminCancelPreview(ctx context.Context, groupOrderID uuid.UUID) (*GroupCancelPreview, error)
+	AdminCancelGroupOrder(ctx context.Context, groupOrderID, actorID uuid.UUID, reason string) (*GroupCancelPreview, error)
+	UseOrderLifecycle(orders OrderLifecycle)
+	AdminGroupTimeline(ctx context.Context, groupOrderID uuid.UUID) ([]GroupTimelineEvent, error)
+	AdminUnlockGroupOrder(ctx context.Context, groupOrderID, actorID uuid.UUID) error
+	AdminSendPaymentReminders(ctx context.Context, groupOrderID, actorID uuid.UUID) (int, error)
+	AdminExportGroupOrders(ctx context.Context, f GroupListFilter, w io.Writer) error
 	ResolveMasterUserID(ctx context.Context, groupOrderID, memberID uuid.UUID) (uuid.UUID, error)
 }
 
 type groupOrderService struct {
 	db       *gorm.DB
 	notifier OrderNotifier
+	orders   OrderLifecycle
 }
 
 func NewGroupOrderService(db *gorm.DB, notifier OrderNotifier) GroupOrderService {
@@ -679,17 +688,7 @@ func (s *groupOrderService) RemoveMember(ctx context.Context, groupOrderID, mast
 }
 
 func (s *groupOrderService) CancelGroupOrder(ctx context.Context, groupOrderID, masterUserID uuid.UUID) error {
-	var go_ models.GroupOrder
-	if err := s.db.WithContext(ctx).First(&go_, "id = ? AND master_user_id = ?", groupOrderID, masterUserID).Error; err != nil {
-		return fmt.Errorf("group order not found or unauthorized: %w", err)
-	}
-
-	if go_.Status == "completed" {
-		return fmt.Errorf("cannot cancel a completed group order")
-	}
-
-	go_.Status = "cancelled"
-	return s.db.WithContext(ctx).Save(&go_).Error
+	return s.hostCancel(ctx, groupOrderID, masterUserID)
 }
 
 func (s *groupOrderService) GetUserGroupOrders(ctx context.Context, userID uuid.UUID, status *string, limit, offset int) ([]models.GroupOrder, error) {
@@ -796,39 +795,6 @@ func (s *groupOrderService) calculateShares(ctx context.Context, go_ *models.Gro
 				Update("share_amount", go_.TotalAmount)
 		}
 	}
-}
-
-func (s *groupOrderService) AdminListGroupOrders(ctx context.Context, status *string, search string, limit, offset int) ([]models.GroupOrder, int64, error) {
-	q := s.db.WithContext(ctx).Model(&models.GroupOrder{})
-	if status != nil && *status != "" {
-		q = q.Where("status = ?", *status)
-	}
-	if search != "" {
-		q = q.Where("share_code ILIKE ? OR id::text ILIKE ?", "%"+search+"%", "%"+search+"%")
-	}
-
-	var total int64
-	if err := q.Count(&total).Error; err != nil {
-		return nil, 0, fmt.Errorf("failed to count group orders: %w", err)
-	}
-
-	var orders []models.GroupOrder
-	if err := q.Preload("Members").Preload("Members.User").Preload("Merchant").Preload("Master").
-		Order("created_at DESC").Limit(limit).Offset(offset).Find(&orders).Error; err != nil {
-		return nil, 0, fmt.Errorf("failed to list group orders: %w", err)
-	}
-	return orders, total, nil
-}
-
-func (s *groupOrderService) AdminCancelGroupOrder(ctx context.Context, groupOrderID uuid.UUID) error {
-	var go_ models.GroupOrder
-	if err := s.db.WithContext(ctx).First(&go_, "id = ?", groupOrderID).Error; err != nil {
-		return fmt.Errorf("group order not found: %w", err)
-	}
-	if go_.Status == "cancelled" || go_.Status == "completed" {
-		return fmt.Errorf("group order is already %s", go_.Status)
-	}
-	return s.db.WithContext(ctx).Model(&go_).Update("status", "cancelled").Error
 }
 
 func generateShareCode() (string, error) {

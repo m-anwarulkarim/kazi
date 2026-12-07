@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { dispatchAccess } from '../_lib/access.svelte';
 	import { Phone, Clock, ChevronUp, ChevronDown, Archive } from 'lucide-svelte';
 	import StatusBadge from './StatusBadge.svelte';
 	import RiderStateChip from './RiderStateChip.svelte';
@@ -102,6 +103,7 @@
 					<td class="py-3 px-3.5 align-top">
 						<div class="flex items-start justify-end gap-1.5">
 							<StatusActions kind="parcel" item={p} {actions} compact />
+							{#if dispatchAccess.admin}
 							<button
 								type="button"
 								onclick={() => actions.requestArchive('parcel', p)}
@@ -111,6 +113,7 @@
 							>
 								<Archive class="w-4 h-4" />
 							</button>
+							{/if}
 							<button
 								type="button"
 								onclick={() => (expandedRowId = isExpanded ? null : p.id)}

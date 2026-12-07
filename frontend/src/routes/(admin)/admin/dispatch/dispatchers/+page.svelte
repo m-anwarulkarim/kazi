@@ -1,0 +1,167 @@
+<script lang="ts">
+	import { onMount } from 'svelte';
+	import { ArrowLeft, Loader2, UserPlus } from 'lucide-svelte';
+	import { toast } from 'svelte-sonner';
+	import { z } from 'zod';
+	import { api, formatApiError } from '$lib/api';
+	import { Badge } from '$lib/components/ui/badge/index.js';
+	import { Button } from '$lib/components/ui/button/index.js';
+	import * as Card from '$lib/components/ui/card/index.js';
+	import { Input } from '$lib/components/ui/input/index.js';
+	import { NativeSelect, NativeSelectOption } from '$lib/components/ui/native-select/index.js';
+	import { Switch } from '$lib/components/ui/switch/index.js';
+	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { parseForm } from '$lib/validation/zod-form';
+	import type { AreaRow } from '../_lib/area';
+
+	const tr = (bn: string, en: string) => (i18n.isBangla ? bn : en);
+
+	interface Staff {
+		user_id: string;
+		full_name: string;
+		phone: string;
+		email: string;
+		access: 'read' | 'write';
+		active: boolean;
+		zone_ids: string[];
+	}
+
+	const schema = z
+		.object({
+			contact: z.string().trim().min(5),
+			access: z.enum(['read', 'write']),
+			active: z.boolean(),
+			zone_ids: z.array(z.string())
+		})
+		.refine((v) => !v.active || v.zone_ids.length > 0, { path: ['zone_ids'] });
+
+	let staff = $state<Staff[]>([]);
+	let zones = $state<AreaRow[]>([]);
+	let loading = $state(true);
+	let saving = $state(false);
+	let errors = $state<Record<string, string>>({});
+	let form = $state({ contact: '', access: 'read' as 'read' | 'write', active: true, zone_ids: [] as string[] });
+
+	const zoneName = (id: string) => zones.find((z) => z.zone_id === id)?.zone ?? '—';
+
+	async function load() {
+		try {
+			const [list, areas] = await Promise.all([api.get<Staff[]>('/admin/dispatch-staff'), api.get<AreaRow[]>('/admin/dispatch/areas')]);
+			staff = list.data ?? [];
+			zones = areas.data ?? [];
+		} catch (err) {
+			toast.error(formatApiError(err));
+		} finally {
+			loading = false;
+		}
+	}
+	onMount(load);
+
+	function edit(s: Staff) {
+		form = { contact: s.phone || s.email, access: s.access, active: s.active, zone_ids: [...s.zone_ids] };
+		errors = {};
+		document.getElementById('dispatcher-contact')?.focus();
+	}
+
+	function toggleZone(id: string, on: boolean) {
+		form.zone_ids = on ? [...form.zone_ids, id] : form.zone_ids.filter((z) => z !== id);
+	}
+
+	async function save(e: SubmitEvent) {
+		e.preventDefault();
+		const result = parseForm(schema, form);
+		errors = result.errors;
+		if (!result.ok) return;
+		saving = true;
+		try {
+			await api.put('/admin/dispatch-staff', result.data);
+			toast.success(tr('সংরক্ষণ হয়েছে', 'Saved'));
+			form = { contact: '', access: 'read', active: true, zone_ids: [] };
+			await load();
+		} catch (err) {
+			toast.error(formatApiError(err));
+		} finally {
+			saving = false;
+		}
+	}
+</script>
+
+<svelte:head><title>{tr('ডিসপ্যাচার', 'Dispatchers')} | KAZI Admin</title></svelte:head>
+
+<div class="mx-auto max-w-6xl space-y-4">
+	<div class="flex flex-wrap items-center gap-3">
+		<Button variant="outline" size="sm" href="/admin/dispatch"><ArrowLeft />{tr('ডিসপ্যাচে ফিরুন', 'Back to dispatch')}</Button>
+		<h1 class="text-lg font-black">{tr('ডিসপ্যাচার', 'Dispatchers')}</h1>
+	</div>
+	<p class="text-xs text-muted-foreground">
+		{tr(
+			'ডিসপ্যাচার শুধু নিজের জোনের কাজ দেখেন (ঠিকানা: /dispatcher)। তিনি PIN/OTP দেখতে বা কাজ বাতিল করতে পারেন না।',
+			'A dispatcher sees only their zones (at /dispatcher) and can never reveal PIN/OTP codes or cancel a job.'
+		)}
+	</p>
+
+	<div class="grid items-start gap-4 lg:grid-cols-5">
+		<Card.Root class="lg:col-span-2">
+			<Card.Header><Card.Title class="text-base">{tr('যোগ বা পরিবর্তন', 'Add or change')}</Card.Title></Card.Header>
+			<Card.Content>
+				<form class="space-y-4" novalidate onsubmit={save}>
+					<div class="space-y-1">
+						<label class="text-sm font-medium" for="dispatcher-contact">{tr('অ্যাকাউন্টের ফোন বা ইমেইল', 'Account phone or email')}</label>
+						<Input id="dispatcher-contact" bind:value={form.contact} aria-invalid={!!errors.contact} />
+						{#if errors.contact}<p class="text-xs text-destructive">{tr('ফোন বা ইমেইল দিন', 'Enter a phone number or email')}</p>{/if}
+					</div>
+					<div class="space-y-1">
+						<label class="text-sm font-medium" for="dispatcher-access">{tr('অনুমতি', 'Access')}</label>
+						<NativeSelect id="dispatcher-access" bind:value={form.access}>
+							<NativeSelectOption value="read">{tr('শুধু দেখা (Read)', 'Read only')}</NativeSelectOption>
+							<NativeSelectOption value="write">{tr('দেখা ও কাজ করা (Read-Write)', 'Read and write')}</NativeSelectOption>
+						</NativeSelect>
+					</div>
+					<fieldset class="space-y-1">
+						<legend class="text-sm font-medium">{tr('জোন', 'Zones')}</legend>
+						<div class="max-h-56 space-y-1 overflow-y-auto rounded-md border border-border p-2">
+							{#each zones as z (z.zone_id)}
+								<label class="flex items-center gap-2 text-sm">
+									<input type="checkbox" class="size-4 accent-primary" checked={form.zone_ids.includes(z.zone_id)} onchange={(e) => toggleZone(z.zone_id, e.currentTarget.checked)} />
+									{z.zone}, {z.city}
+								</label>
+							{:else}
+								<p class="text-xs text-muted-foreground">{tr('কোনো সক্রিয় জোন নেই', 'There are no active zones')}</p>
+							{/each}
+						</div>
+						{#if errors.zone_ids}<p class="text-xs text-destructive">{tr('অন্তত একটা জোন বাছুন', 'Choose at least one zone')}</p>{/if}
+					</fieldset>
+					<label class="flex items-center gap-2 text-sm"><Switch bind:checked={form.active} />{tr('সক্রিয়', 'Active')}</label>
+					<Button type="submit" disabled={saving}>
+						{#if saving}<Loader2 class="animate-spin" />{:else}<UserPlus />{/if}{tr('সংরক্ষণ করুন', 'Save')}
+					</Button>
+				</form>
+			</Card.Content>
+		</Card.Root>
+
+		<div class="space-y-2 lg:col-span-3">
+			{#if loading}
+				<Loader2 class="mx-auto size-6 animate-spin text-muted-foreground" />
+			{:else}
+				{#each staff as s (s.user_id)}
+					<Card.Root>
+						<Card.Content class="flex flex-wrap items-center justify-between gap-3 p-4">
+							<div class="min-w-0">
+								<p class="truncate text-sm font-bold">{s.full_name || s.phone || s.email}</p>
+								<p class="truncate text-xs text-muted-foreground">{s.phone || s.email}</p>
+								<p class="text-xs text-muted-foreground">{s.zone_ids.map(zoneName).join(', ') || tr('কোনো জোন নেই', 'No zones')}</p>
+							</div>
+							<div class="flex items-center gap-2">
+								<Badge variant="outline">{s.access === 'write' ? 'Read-Write' : 'Read'}</Badge>
+								{#if !s.active}<Badge variant="destructive">{tr('বন্ধ', 'Off')}</Badge>{/if}
+								<Button size="sm" variant="outline" onclick={() => edit(s)}>{tr('বদলান', 'Change')}</Button>
+							</div>
+						</Card.Content>
+					</Card.Root>
+				{:else}
+					<p class="py-8 text-center text-sm text-muted-foreground">{tr('এখনো কোনো ডিসপ্যাচার নেই', 'No dispatchers yet')}</p>
+				{/each}
+			{/if}
+		</div>
+	</div>
+</div>

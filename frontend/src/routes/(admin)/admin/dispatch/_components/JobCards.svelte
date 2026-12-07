@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { dispatchAccess } from '../_lib/access.svelte';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Phone, MapPin, Clock, AlertTriangle } from 'lucide-svelte';
@@ -8,7 +9,7 @@
 	import StatusActions from './StatusActions.svelte';
 	import CodesReveal from './CodesReveal.svelte';
 	import { PARCEL_CATEGORIES } from '../_lib/types';
-	import { formatBDT, formatDigits, isAwaitingRider, isSlaDelayed, timeAgo } from '../_lib/helpers';
+	import { formatBDT, formatMoney, formatDigits, isAwaitingRider, isSlaDelayed, timeAgo } from '../_lib/helpers';
 	import type { DispatchActions } from '../_lib/actions.svelte';
 	import type { DispatchDriver, DispatchItem, DispatchOrder, DispatchParcel, DispatchRide, EntityType } from '../_lib/types';
 	import { i18n, t} from '$lib/i18n/index.svelte.js';
@@ -44,7 +45,7 @@
 					<!-- Header: reference, status, money, time -->
 					<div class="flex items-center gap-2 flex-wrap">
 						{#if kind === 'order'}
-							<a href="/admin/orders/{item.id}" class="font-mono text-sm font-black text-[#5B4DFF] dark:text-indigo-400 hover:underline">#{asOrder(item).order_number}</a>
+							<a href={dispatchAccess.admin ? `/admin/orders/${item.id}` : undefined} class="font-mono text-sm font-black text-[#5B4DFF] dark:text-indigo-400 hover:underline">#{asOrder(item).order_number}</a>
 						{:else if kind === 'ride'}
 							<span class="font-mono text-sm font-black text-slate-900 dark:text-white">#{item.id.slice(0, 8)}</span>
 							<Badge class="bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-300 dark:border-indigo-800 text-[10px] uppercase font-black">{asRide(item).vehicle_type}</Badge>
@@ -53,7 +54,7 @@
 						{/if}
 						<StatusBadge status={item.status} />
 						<span class="text-xs font-black font-mono text-emerald-700 dark:text-emerald-400">
-							{#if kind === 'order'}{formatBDT(asOrder(item).total_amount)}{:else if kind === 'ride'}{formatBDT(asRide(item).total_fare)}{:else}{t('fee_32')}: {formatBDT(asParcel(item).delivery_fee)}{/if}
+							{#if kind === 'order'}{formatMoney(asOrder(item).total_amount, asOrder(item).currency)}{:else if kind === 'ride'}{formatBDT(asRide(item).total_fare)}{:else}{t('fee_32')}: {formatBDT(asParcel(item).delivery_fee)}{/if}
 						</span>
 						{#if kind === 'ride' && km(asRide(item).distance_meters)}
 							<span class="text-[10px] font-mono bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 px-2 py-0.5 rounded-md font-bold">{formatDigits(km(asRide(item).distance_meters))} {t('km')}</span>

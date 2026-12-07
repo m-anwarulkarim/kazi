@@ -96,6 +96,8 @@ func (h *AdminHandler) RegisterRoutes(r chi.Router, authMiddleware func(http.Han
 		// Dedicated Cuisines API (enhanced merchant_categories)
 		r.Get("/cuisines", h.GetGlobalCategories)
 		r.Post("/cuisines", h.CreateGlobalCategory)
+		r.Get("/cuisines/settings", h.GetCuisineSettings)
+		r.Put("/cuisines/settings", h.UpdateCuisineSettings)
 		r.Put("/cuisines/reorder", h.ReorderGlobalCategories)
 		r.Put("/cuisines/{id}", h.UpdateGlobalCategory)
 		r.Patch("/cuisines/{id}/featured", h.ToggleGlobalCategoryFeatured)

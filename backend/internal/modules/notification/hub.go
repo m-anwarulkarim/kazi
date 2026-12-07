@@ -17,7 +17,50 @@ import (
 
 type NotifClient struct {
 	UserID uuid.UUID
-	Conn   *websocket.Conn
+	// Role comes from the connection's token and decides which role broadcasts it receives.
+	Role string
+	Conn *websocket.Conn
+}
+
+// roleReceives reports whether a connection with clientRole may get a broadcast meant for target.
+// An empty target reaches nobody.
+func roleReceives(target, clientRole string) bool {
+	switch target {
+	case "":
+		return false
+	case "admin":
+		return clientRole == "admin" || clientRole == "super_admin"
+	default:
+		return clientRole == target
+	}
+}
+
+// usersWithRole lists the connected users who may receive a broadcast for target.
+func (h *NotificationHub) usersWithRole(target string) []uuid.UUID {
+	h.mutex.RLock()
+	defer h.mutex.RUnlock()
+	var out []uuid.UUID
+	for userID, clients := range h.userRooms {
+		for c := range clients {
+			if roleReceives(target, c.Role) {
+				out = append(out, userID)
+				break
+			}
+		}
+	}
+	return out
+}
+
+// HasRole reports whether anyone who may receive target's broadcasts is connected here.
+func (h *NotificationHub) HasRole(target string) bool {
+	return len(h.usersWithRole(target)) > 0
+}
+
+// SendToRole delivers data only to the connections whose own token carries the role.
+func (h *NotificationHub) SendToRole(target string, data []byte) {
+	for _, userID := range h.usersWithRole(target) {
+		h.send(userID, data, func(c *NotifClient) bool { return roleReceives(target, c.Role) })
+	}
 }
 
 type NotifWSMessage struct {
@@ -76,12 +119,14 @@ func (h *NotificationHub) run() {
 }
 
 func (h *NotificationHub) SendToUser(userID uuid.UUID, data []byte) {
+	h.send(userID, data, func(*NotifClient) bool { return true })
+}
+
+func (h *NotificationHub) send(userID uuid.UUID, data []byte, allow func(*NotifClient) bool) {
 	h.mutex.RLock()
-	clientsMap := h.userRooms[userID]
 	var clients []*NotifClient
-	if len(clientsMap) > 0 {
-		clients = make([]*NotifClient, 0, len(clientsMap))
-		for c := range clientsMap {
+	for c := range h.userRooms[userID] {
+		if allow(c) {
 			clients = append(clients, c)
 		}
 	}
@@ -108,9 +153,9 @@ type notifWSClaims struct {
 	jwt.RegisteredClaims
 }
 
-func (h *NotificationHub) authenticateToken(tokenStr string) (uuid.UUID, error) {
+func (h *NotificationHub) authenticateToken(tokenStr string) (uuid.UUID, string, error) {
 	if tokenStr == "" {
-		return uuid.Nil, fmt.Errorf("missing token")
+		return uuid.Nil, "", fmt.Errorf("missing token")
 	}
 
 	claims := &notifWSClaims{}
@@ -118,20 +163,20 @@ func (h *NotificationHub) authenticateToken(tokenStr string) (uuid.UUID, error) 
 		return []byte(h.jwtSecret), nil
 	})
 	if err != nil || !token.Valid {
-		return uuid.Nil, fmt.Errorf("invalid token")
+		return uuid.Nil, "", fmt.Errorf("invalid token")
 	}
 
 	userID, err := uuid.Parse(claims.UserID)
 	if err != nil {
-		return uuid.Nil, fmt.Errorf("invalid user_id in token")
+		return uuid.Nil, "", fmt.Errorf("invalid user_id in token")
 	}
 
-	return userID, nil
+	return userID, claims.Role, nil
 }
 
 func (h *NotificationHub) WebSocketHandler(w http.ResponseWriter, r *http.Request) {
 	tokenStr := r.URL.Query().Get("token")
-	userID, err := h.authenticateToken(tokenStr)
+	userID, role, err := h.authenticateToken(tokenStr)
 	if err != nil {
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
@@ -157,6 +202,7 @@ func (h *NotificationHub) WebSocketHandler(w http.ResponseWriter, r *http.Reques
 
 	client := &NotifClient{
 		UserID: userID,
+		Role:   role,
 		Conn:   c,
 	}
 

@@ -27,6 +27,7 @@
     Upload,
     Loader2,
     CornerDownRight,
+    Layers,
   } from "lucide-svelte";
 
   interface SuggestionItem {
@@ -66,6 +67,9 @@
 
   let cuisines = $state<CuisineItem[]>([]);
   let loading = $state(true);
+  let nestedCuisinesEnabled = $state(false);
+  let subCuisinesCount = $state(0);
+  let togglingNested = $state(false);
   let searchQuery = $state("");
   let filterMode = $state<"all" | "active" | "featured">("all");
   let reordering = $state(false);
@@ -209,12 +213,48 @@
   async function fetchCuisines() {
     loading = true;
     try {
-      const res = await api.get<CuisineItem[]>("/admin/cuisines");
+      const [res, settingsRes] = await Promise.all([
+        api.get<CuisineItem[]>("/admin/cuisines"),
+        api.get<{ nested_cuisines_enabled: boolean; sub_cuisines_count: number }>("/admin/cuisines/settings").catch(() => null),
+      ]);
       cuisines = Array.isArray(res.data) ? res.data : [];
+      if (settingsRes?.data) {
+        nestedCuisinesEnabled = Boolean(settingsRes.data.nested_cuisines_enabled);
+        subCuisinesCount = Number(settingsRes.data.sub_cuisines_count || 0);
+      }
     } catch (e: any) {
       toast.error(e?.message || "Failed to load cuisines");
     } finally {
       loading = false;
+    }
+  }
+
+  async function toggleNestedCuisines(next: boolean) {
+    if (togglingNested) return;
+    togglingNested = true;
+    try {
+      const res = await api.put<{ nested_cuisines_enabled: boolean; sub_cuisines_count: number }>(
+        "/admin/cuisines/settings",
+        { nested_cuisines_enabled: next },
+      );
+      nestedCuisinesEnabled = res.data ? Boolean(res.data.nested_cuisines_enabled) : next;
+      if (res.data) {
+        subCuisinesCount = Number(res.data.sub_cuisines_count || 0);
+      }
+      toast.success(
+        nestedCuisinesEnabled
+          ? isBn
+            ? "সাব-কুইজিন চালু করা হয়েছে (অ্যাডমিন ও কাস্টমার পেজে দেখাবে)"
+            : "Nested sub-cuisines enabled across Admin & Public pages"
+          : isBn
+            ? "সাব-কুইজিন বন্ধ করা হয়েছে — এখন শুধু রুট কুইজিন দেখাবে"
+            : "Nested sub-cuisines disabled — showing root cuisines only",
+      );
+      await fetchCuisines();
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to update setting");
+    } finally {
+      togglingNested = false;
     }
   }
 
@@ -223,7 +263,7 @@
   function openCreate(parent?: CuisineItem) {
     modalMode = "create";
     editingId = null;
-    fParentId = parent?.id ?? "";
+    fParentId = nestedCuisinesEnabled ? (parent?.id ?? "") : "";
     fName = "";
     fNameBn = "";
     fSlug = "";
@@ -304,7 +344,7 @@
       sort_order: Number(fSortOrder) || 0,
       is_active: fIsActive,
       is_featured: fIsFeatured,
-      parent_id: fParentId || null,
+      parent_id: nestedCuisinesEnabled ? (fParentId || null) : null,
       vertical,
       suggested_categories: fSuggestions,
     };
@@ -435,6 +475,61 @@
         <Plus class="w-4 h-4 mr-1.5" />
         {isBn ? "নতুন কুইজিন" : "New Cuisine"}
       </Button>
+    </div>
+  </div>
+
+  <!-- Nested / Sub-Cuisines Global Control -->
+  <div
+    class="rounded-2xl border p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors {nestedCuisinesEnabled
+      ? 'border-emerald-200 dark:border-emerald-900/50 bg-emerald-50/50 dark:bg-emerald-950/20'
+      : 'border-amber-200/90 dark:border-amber-900/50 bg-amber-50/50 dark:bg-amber-950/20'}"
+  >
+    <div class="flex items-start gap-3">
+      <div
+        class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 {nestedCuisinesEnabled
+          ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+          : 'bg-amber-500/15 text-amber-600 dark:text-amber-400'}"
+      >
+        <Layers class="w-4 h-4" />
+      </div>
+      <div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <p class="text-sm font-black text-slate-900 dark:text-white">
+            {isBn ? "সাব-কুইজিন (নেস্টেড লেয়ার)" : "Nested Sub-Cuisines"}
+          </p>
+          <span
+            class="px-2 py-0.5 rounded-full text-[10px] font-bold {nestedCuisinesEnabled
+              ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+              : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'}"
+          >
+            {nestedCuisinesEnabled
+              ? isBn ? "চালু (মাল্টি-লেয়ার)" : "ON (Multi-level)"
+              : isBn ? "বন্ধ (শুধু রুট কুইজিন)" : "OFF (Root Only)"}
+          </span>
+        </div>
+        <p class="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+          {#if nestedCuisinesEnabled}
+            {isBn
+              ? "কুইজিনের আন্ডারে সাব-কুইজিন অ্যাডমিন প্যানেল ও কাস্টমার পেজে দেখানো হচ্ছে।"
+              : "Multi-level sub-cuisines are visible in both the Admin Panel and Customer storefront."}
+          {:else}
+            {isBn
+              ? `শুধুমাত্র রুট কুইজিন দেখানো হচ্ছে। ${subCuisinesCount}টি সাব-কুইজিন অ্যাডমিন ও কাস্টমার পেজে হাইড আছে (ডেটা নিরাপদ আছে)।`
+              : `Only root cuisines are shown. ${subCuisinesCount} sub-cuisine${subCuisinesCount === 1 ? '' : 's'} hidden in Admin & Public storefront (data is preserved).`}
+          {/if}
+        </p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2.5 shrink-0 self-end sm:self-center">
+      {#if togglingNested}
+        <Loader2 class="w-4 h-4 animate-spin text-slate-400" />
+      {/if}
+      <Switch
+        checked={nestedCuisinesEnabled}
+        disabled={togglingNested}
+        onCheckedChange={toggleNestedCuisines}
+      />
     </div>
   </div>
 
@@ -633,15 +728,17 @@
                 </td>
                 <td class="py-3 px-4 text-right">
                   <div class="inline-flex items-center gap-1">
-                    <button
-                      type="button"
-                      onclick={() => openCreate(c)}
-                      class="px-2.5 py-1.5 rounded-xl text-xs font-bold text-sky-700 dark:text-sky-400 bg-sky-500/10 hover:bg-sky-500/20 transition-colors inline-flex items-center gap-1 cursor-pointer"
-                      title={isBn ? "সাব-ক্যাটাগরি যোগ করুন" : "Add sub-category"}
-                    >
-                      <Plus class="w-3.5 h-3.5" />
-                      <span>{isBn ? "সাব" : "Sub"}</span>
-                    </button>
+                    {#if nestedCuisinesEnabled}
+                      <button
+                        type="button"
+                        onclick={() => openCreate(c)}
+                        class="px-2.5 py-1.5 rounded-xl text-xs font-bold text-sky-700 dark:text-sky-400 bg-sky-500/10 hover:bg-sky-500/20 transition-colors inline-flex items-center gap-1 cursor-pointer"
+                        title={isBn ? "সাব-ক্যাটাগরি যোগ করুন" : "Add sub-category"}
+                      >
+                        <Plus class="w-3.5 h-3.5" />
+                        <span>{isBn ? "সাব" : "Sub"}</span>
+                      </button>
+                    {/if}
                     <button
                       type="button"
                       onclick={() => openProductsModal(c)}
@@ -720,22 +817,24 @@
           </div>
         </div>
 
-        <div class="space-y-1.5">
-          <label for="c-parent" class="text-xs font-bold text-slate-700 dark:text-slate-300 block">
-            {isBn ? "প্যারেন্ট ক্যাটাগরি (খালি = শীর্ষ স্তর)" : "Parent category (empty = top level)"}
-          </label>
-          <Select.Root type="single" value={fParentId || "__root"} onValueChange={(v) => (fParentId = v === "__root" ? "" : v)}>
-            <Select.Trigger id="c-parent" class="w-full">
-              {fParentId ? (parentOptions.find((o) => o.id === fParentId)?.label ?? "—") : isBn ? "— শীর্ষ স্তর —" : "— Top level —"}
-            </Select.Trigger>
-            <Select.Content class="max-h-64 overflow-y-auto">
-              <Select.Item value="__root" label="Top level">{isBn ? "— শীর্ষ স্তর —" : "— Top level —"}</Select.Item>
-              {#each parentOptions as o (o.id)}
-                <Select.Item value={o.id} label={o.label}>{o.label}</Select.Item>
-              {/each}
-            </Select.Content>
-          </Select.Root>
-        </div>
+        {#if nestedCuisinesEnabled}
+          <div class="space-y-1.5">
+            <label for="c-parent" class="text-xs font-bold text-slate-700 dark:text-slate-300 block">
+              {isBn ? "প্যারেন্ট ক্যাটাগরি (খালি = শীর্ষ স্তর)" : "Parent category (empty = top level)"}
+            </label>
+            <Select.Root type="single" value={fParentId || "__root"} onValueChange={(v) => (fParentId = v === "__root" ? "" : v)}>
+              <Select.Trigger id="c-parent" class="w-full">
+                {fParentId ? (parentOptions.find((o) => o.id === fParentId)?.label ?? "—") : isBn ? "— শীর্ষ স্তর —" : "— Top level —"}
+              </Select.Trigger>
+              <Select.Content class="max-h-64 overflow-y-auto">
+                <Select.Item value="__root" label="Top level">{isBn ? "— শীর্ষ স্তর —" : "— Top level —"}</Select.Item>
+                {#each parentOptions as o (o.id)}
+                  <Select.Item value={o.id} label={o.label}>{o.label}</Select.Item>
+                {/each}
+              </Select.Content>
+            </Select.Root>
+          </div>
+        {/if}
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
           {#each [{ k: "icon" as const, label: "Icon image", id: "c-icon" }, { k: "cover" as const, label: "Cover banner", id: "c-cover" }] as f (f.k)}

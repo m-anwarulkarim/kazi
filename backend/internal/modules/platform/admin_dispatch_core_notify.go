@@ -14,6 +14,8 @@ func dispatchCoreNoun(eType string) (en, bn string) {
 		return "ride", "রাইড"
 	case "parcel":
 		return "parcel", "পার্সেল"
+	case "service":
+		return "service booking", "সার্ভিস বুকিং"
 	}
 	return "order", "অর্ডার"
 }

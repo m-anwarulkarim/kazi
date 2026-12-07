@@ -1,309 +1,494 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { page } from '$app/state';
   import { goto } from '$app/navigation';
   import { api } from '$lib/api';
-  import { t, i18n, formatPrice } from '$lib/i18n/index.svelte.js';
-  import { Card, CardContent } from '$lib/components/ui/card/index.js';
+  import { i18n } from '$lib/i18n/index.svelte.js';
+  import { toast } from 'svelte-sonner';
+  import {
+    Activity,
+    AlarmClock,
+    Banknote,
+    CalendarDays,
+    ChevronLeft,
+    ChevronRight,
+    Download,
+    Eye,
+    RefreshCw,
+    Search,
+    Store,
+    Users,
+    X,
+    XCircle,
+  } from 'lucide-svelte';
+  import * as Table from '$lib/components/ui/table/index.js';
+  import * as Select from '$lib/components/ui/select/index.js';
   import { Badge } from '$lib/components/ui/badge/index.js';
   import { Button } from '$lib/components/ui/button/index.js';
   import { Input } from '$lib/components/ui/input/index.js';
-  import * as Table from '$lib/components/ui/table/index.js';
-  import { toast } from 'svelte-sonner';
-  import {
-    Search,
-    RefreshCw,
-    Eye,
-    Users,
-    ChevronLeft,
-    ChevronRight,
-    Crown,
-    XCircle,
-    Loader2,
-    Store,
-    Clock,
-  } from 'lucide-svelte';
+  import { Skeleton } from '$lib/components/ui/skeleton/index.js';
+  import CategoryKpiCards from '$lib/components/admin/category-tree/category-kpi-cards.svelte';
+  import type { KpiItem } from '$lib/components/admin/category-tree/types';
+  import CancelGroupOrderDialog from './_components/CancelGroupOrderDialog.svelte';
 
-  interface GroupOrderRow {
+  interface Row {
     id: string;
-    merchant_id: string;
-    master_user_id: string;
     share_code: string;
-    order_type: string;
     status: string;
+    order_type: string;
     bill_split_mode: string;
     total_amount: number;
+    currency: string;
     max_members: number;
+    deadline?: string;
     created_at: string;
-    members?: { id: string; role: string; status: string; user?: { full_name: string }; guest_name?: string }[];
-    merchant?: { id: string; business_name: string; logo_url?: string };
-    master?: { id: string; full_name: string };
+    merchant_name: string;
+    merchant_logo: string;
+    host_name: string;
+    host_phone: string;
+    member_count: number;
+    members: { name: string; role: string }[];
   }
 
-  let isBn = $derived(i18n.isBangla);
-  let loading = $state(true);
-  let orders = $state<GroupOrderRow[]>([]);
+  interface Stats {
+    by_status: Record<string, number>;
+    total: number;
+    active: number;
+    overdue: number;
+    today: number;
+    today_sales: { currency: string; amount: number }[];
+  }
+
+  const PER_PAGE = 20;
+  const isBn = $derived(i18n.isBangla);
+  const tr = (bn: string, en: string) => (isBn ? bn : en);
+
+  // ── the URL is the single source of the filters, so back / refresh / shared links keep them ──
+  const params = $derived(page.url.searchParams);
+  const status = $derived(params.get('status') ?? '');
+  const split = $derived(params.get('split') ?? '');
+  const orderType = $derived(params.get('type') ?? '');
+  const query = $derived(params.get('q') ?? '');
+  const fromDate = $derived(params.get('from') ?? '');
+  const toDate = $derived(params.get('to') ?? '');
+  const overdue = $derived(params.get('overdue') === '1');
+  const currentPage = $derived(Math.max(1, Number(params.get('page')) || 1));
+  const hasFilters = $derived(!!(status || split || orderType || query || fromDate || toDate || overdue));
+
+  let rows = $state<Row[]>([]);
   let total = $state(0);
-  let currentPage = $state(1);
-  let selectedStatus = $state('');
-  let searchQuery = $state('');
-  let cancelling = $state<string | null>(null);
-  const perPage = 20;
+  let stats = $state<Stats | null>(null);
+  let loading = $state(true);
+  let loadError = $state(false);
+  let cancelId = $state<string | null>(null);
+  let searchText = $state(page.url.searchParams.get('q') ?? '');
+  let now = $state(Date.now());
 
-  let totalPages = $derived(Math.max(1, Math.ceil(total / perPage)));
+  const totalPages = $derived(Math.max(1, Math.ceil(total / PER_PAGE)));
 
-  const statusTabs = [
-    { value: '', label: ['সব', 'All'] },
-    { value: 'open', label: ['চালু', 'Open'] },
-    { value: 'locked', label: ['লক', 'Locked'] },
-    { value: 'submitted', label: ['সাবমিট', 'Submitted'] },
-    { value: 'completed', label: ['সম্পন্ন', 'Completed'] },
-    { value: 'cancelled', label: ['বাতিল', 'Cancelled'] },
-  ];
+  function setFilters(changes: Record<string, string>) {
+    const next = new URL(page.url.href);
+    // any filter change starts again from the first page
+    if (!('page' in changes)) next.searchParams.delete('page');
+    for (const [key, value] of Object.entries(changes)) {
+      if (value) next.searchParams.set(key, value);
+      else next.searchParams.delete(key);
+    }
+    void goto(`${next.pathname}${next.search}`, { replace: true, reset: false });
+  }
 
-  async function fetchOrders() {
-    loading = true;
+  function clearFilters() {
+    searchText = '';
+    void goto(page.url.pathname, { replace: true, reset: false });
+  }
+
+  let searchTimer: ReturnType<typeof setTimeout> | undefined;
+  function onSearchInput() {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => setFilters({ q: searchText.trim() }), 350);
+  }
+
+  /** local midnight of a yyyy-mm-dd value, optionally the following day (the API's `to` is exclusive) */
+  function dayBoundary(value: string, nextDay = false): string {
+    const [y, m, d] = value.split('-').map(Number);
+    return new Date(y, m - 1, d + (nextDay ? 1 : 0)).toISOString();
+  }
+
+  let requestNo = 0;
+  async function loadList(quiet = false) {
+    const q = new URLSearchParams({ page: String(currentPage), limit: String(PER_PAGE) });
+    if (status) q.set('status', status);
+    if (split) q.set('split', split);
+    if (orderType) q.set('order_type', orderType);
+    if (query) q.set('search', query);
+    if (overdue) q.set('overdue', '1');
+    if (fromDate) q.set('from', dayBoundary(fromDate));
+    if (toDate) q.set('to', dayBoundary(toDate, true));
+
+    const mine = ++requestNo;
+    if (!quiet) {
+      loading = true;
+      loadError = false;
+    }
     try {
-      const params = new URLSearchParams();
-      if (selectedStatus) params.set('status', selectedStatus);
-      if (searchQuery) params.set('search', searchQuery);
-      params.set('page', String(currentPage));
-      params.set('limit', String(perPage));
-
-      const res = await api.get<{ orders: GroupOrderRow[]; total: number }>(`/admin/group-orders?${params}`);
-      if (res.data) {
-        orders = res.data.orders ?? [];
+      const res = await api.get<{ orders: Row[]; total: number }>(`/admin/group-orders?${q}`);
+      if (mine !== requestNo) return; // a newer filter already asked again
+      if (res.success && res.data) {
+        rows = res.data.orders ?? [];
         total = res.data.total ?? 0;
+      } else if (!quiet) {
+        loadError = true;
       }
     } catch {
-      toast.error(isBn ? 'লোড করা যায়নি' : 'Failed to load');
+      if (mine === requestNo && !quiet) loadError = true;
     } finally {
-      loading = false;
+      if (mine === requestNo) loading = false;
     }
   }
 
-  async function cancelOrder(id: string) {
-    cancelling = id;
+  async function loadStats() {
+    const start = new Date();
+    start.setHours(0, 0, 0, 0);
     try {
-      await api.post(`/admin/group-orders/${id}/cancel`);
-      toast.success(isBn ? 'গ্রুপ অর্ডার বাতিল করা হয়েছে' : 'Group order cancelled');
-      await fetchOrders();
+      const res = await api.get<Stats>(`/admin/group-orders/stats?day_start=${encodeURIComponent(start.toISOString())}`);
+      if (res.success && res.data) stats = res.data;
     } catch {
-      toast.error(isBn ? 'বাতিল করা যায়নি' : 'Failed to cancel');
+      toast.error(tr('সারাংশ আনা যায়নি', 'Could not load the summary'));
+    }
+  }
+
+  function refresh() {
+    void loadList();
+    void loadStats();
+  }
+
+  let exporting = $state(false);
+  async function exportCsv() {
+    exporting = true;
+    try {
+      const q = new URLSearchParams();
+      if (status) q.set('status', status);
+      if (split) q.set('split', split);
+      if (orderType) q.set('order_type', orderType);
+      if (query) q.set('search', query);
+      if (overdue) q.set('overdue', '1');
+      if (fromDate) q.set('from', dayBoundary(fromDate));
+      if (toDate) q.set('to', dayBoundary(toDate, true));
+      const url = URL.createObjectURL(await api.download(`/admin/group-orders/export?${q}`));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'group-orders.csv';
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      toast.error(tr('এক্সপোর্ট করা যায়নি', 'Could not export'));
     } finally {
-      cancelling = null;
+      exporting = false;
     }
   }
 
-  function statusColor(status: string): string {
-    switch (status) {
-      case 'open': return 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400';
-      case 'locked': return 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400';
-      case 'submitted': return 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400';
-      case 'completed': return 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400';
-      case 'cancelled': return 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400';
-      default: return 'bg-slate-100 text-slate-700';
-    }
+  /** keeps live groups current without blanking the table; only while this tab is looked at */
+  async function quietRefresh() {
+    if (document.visibilityState !== 'visible' || loading || cancelId) return;
+    await Promise.all([loadList(true), loadStats()]);
   }
 
-  function splitLabel(mode: string): string {
-    const m: Record<string, [string, string]> = {
-      single: ['একজন পে', 'Single Payer'],
-      equal: ['সমান ভাগ', 'Equal Split'],
-      per_item: ['আইটেম অনুযায়ী', 'Per Item'],
+  // reloads whenever a filter in the URL changes (loadList reads them before it first awaits)
+  $effect(() => {
+    void loadList();
+  });
+  $effect(() => {
+    void loadStats();
+    // keeps the deadline countdowns honest and the live rows fresh
+    const tick = setInterval(() => {
+      now = Date.now();
+      void quietRefresh();
+    }, 30_000);
+    return () => {
+      clearInterval(tick);
+      clearTimeout(searchTimer);
     };
-    return (m[mode] ?? ['—', '—'])[isBn ? 0 : 1];
+  });
+
+  const STATUS: Record<string, { bn: string; en: string; tone: string }> = {
+    open: { bn: 'চালু', en: 'Open', tone: 'bg-emerald-500/10 text-emerald-700 border-emerald-500/30 dark:text-emerald-400' },
+    locked: { bn: 'লক করা', en: 'Locked', tone: 'bg-amber-500/10 text-amber-700 border-amber-500/30 dark:text-amber-400' },
+    submitted: { bn: 'অর্ডার হয়েছে', en: 'Submitted', tone: 'bg-sky-500/10 text-sky-700 border-sky-500/30 dark:text-sky-400' },
+    completed: { bn: 'সম্পন্ন', en: 'Completed', tone: 'bg-green-500/10 text-green-700 border-green-500/30 dark:text-green-400' },
+    cancelled: { bn: 'বাতিল', en: 'Cancelled', tone: 'bg-rose-500/10 text-rose-700 border-rose-500/30 dark:text-rose-400' },
+  };
+  const statusLabel = (s: string) => (STATUS[s] ? tr(STATUS[s].bn, STATUS[s].en) : s);
+
+  const SPLITS = [
+    { value: 'single', bn: 'একজন দেবে', en: 'Single payer' },
+    { value: 'equal', bn: 'সমান ভাগ', en: 'Equal split' },
+    { value: 'per_item', bn: 'আইটেম অনুযায়ী', en: 'Per item' },
+  ];
+  const TYPES = [
+    { value: 'delivery', bn: 'ডেলিভারি', en: 'Delivery' },
+    { value: 'pickup', bn: 'পিকআপ', en: 'Pickup' },
+  ];
+  const labelOf = (list: { value: string; bn: string; en: string }[], value: string, fallback: string) => {
+    const hit = list.find((x) => x.value === value);
+    return hit ? tr(hit.bn, hit.en) : fallback;
+  };
+
+  const money = (minor: number, currency: string) => i18n.formatMinorPrice(minor, currency);
+
+  const salesText = $derived.by(() => {
+    const sales = stats?.today_sales ?? [];
+    if (sales.length === 0) return money(0, 'BDT');
+    return money(sales[0].amount, sales[0].currency) + (sales.length > 1 ? ` +${sales.length - 1}` : '');
+  });
+
+  const kpis = $derived<KpiItem[]>([
+    { key: 'active', label: tr('চালু ও লক করা', 'Open and locked'), value: stats?.active ?? '—', tone: 'emerald', icon: Activity },
+    { key: 'today', label: tr('আজকের গ্রুপ অর্ডার', "Today's group orders"), value: stats?.today ?? '—', tone: 'sky', icon: CalendarDays },
+    { key: 'sales', label: tr('আজকের বিক্রি', "Today's sales"), value: stats ? salesText : '—', tone: 'slate', icon: Banknote },
+    {
+      key: 'overdue',
+      label: tr('ডেডলাইন পার হয়ে আটকে', 'Stuck past deadline'),
+      value: stats?.overdue ?? '—',
+      tone: 'rose',
+      icon: AlarmClock,
+      active: overdue,
+      onclick: () => setFilters({ overdue: overdue ? '' : '1', status: '' }),
+    },
+  ]);
+
+  const tabs = $derived([
+    { value: '', label: tr('সব', 'All'), count: stats?.total },
+    ...Object.keys(STATUS).map((s) => ({ value: s, label: statusLabel(s), count: stats ? (stats.by_status[s] ?? 0) : undefined })),
+  ]);
+
+  function timeAgo(value: string): string {
+    const mins = Math.floor((now - new Date(value).getTime()) / 60000);
+    if (mins < 1) return tr('এইমাত্র', 'Just now');
+    if (mins < 60) return tr(`${mins} মি. আগে`, `${mins}m ago`);
+    const hours = Math.floor(mins / 60);
+    if (hours < 24) return tr(`${hours} ঘণ্টা আগে`, `${hours}h ago`);
+    return tr(`${Math.floor(hours / 24)} দিন আগে`, `${Math.floor(hours / 24)}d ago`);
   }
 
-  function timeAgo(dateStr: string): string {
-    const diff = Date.now() - new Date(dateStr).getTime();
-    const mins = Math.floor(diff / 60000);
-    if (mins < 1) return isBn ? 'এইমাত্র' : 'Just now';
-    if (mins < 60) return isBn ? `${mins} মি. আগে` : `${mins}m ago`;
-    const hrs = Math.floor(mins / 60);
-    if (hrs < 24) return isBn ? `${hrs} ঘণ্টা আগে` : `${hrs}h ago`;
-    const days = Math.floor(hrs / 24);
-    return isBn ? `${days} দিন আগে` : `${days}d ago`;
+  /** only a group that is still collecting items has a live deadline */
+  function deadline(row: Row): { text: string; late: boolean } | null {
+    if (!row.deadline || (row.status !== 'open' && row.status !== 'locked')) return null;
+    const mins = Math.round((new Date(row.deadline).getTime() - now) / 60000);
+    if (mins <= 0) return { text: tr('ডেডলাইন পার', 'Deadline passed'), late: true };
+    const text = mins < 60 ? tr(`${mins} মি. বাকি`, `${mins}m left`) : tr(`${Math.floor(mins / 60)} ঘণ্টা বাকি`, `${Math.floor(mins / 60)}h left`);
+    return { text, late: false };
   }
 
-  onMount(() => { fetchOrders(); });
-
-  function handleSearch() { currentPage = 1; fetchOrders(); }
-  function handleTabChange(tab: string) { selectedStatus = tab; currentPage = 1; fetchOrders(); }
-  function prevPage() { if (currentPage > 1) { currentPage--; fetchOrders(); } }
-  function nextPage() { if (currentPage < totalPages) { currentPage++; fetchOrders(); } }
+  const initial = (name: string) => (name.trim()[0] ?? '?').toUpperCase();
+  const canCancel = (s: string) => s !== 'cancelled' && s !== 'completed';
+  const open = (id: string) => void goto(`/admin/group-orders/${id}`);
 </script>
 
 <svelte:head>
-  <title>{isBn ? 'গ্রুপ অর্ডার ম্যানেজমেন্ট' : 'Group Order Management'} — Admin</title>
+  <title>{tr('গ্রুপ অর্ডার', 'Group Orders')} — Admin</title>
 </svelte:head>
 
-<div class="space-y-6">
-  <!-- Header -->
-  <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-    <div>
-      <h1 class="text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
-        <Users class="h-6 w-6 text-orange-500" />
-        {isBn ? 'গ্রুপ অর্ডার ম্যানেজমেন্ট' : 'Group Order Management'}
-      </h1>
-      <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
-        {isBn ? 'সকল গ্রুপ অর্ডার দেখুন ও পরিচালনা করুন' : 'View and manage all group orders'}
+<CancelGroupOrderDialog groupOrderId={cancelId} onclose={() => (cancelId = null)} ondone={refresh} />
+
+{#snippet statusBadge(row: Row)}
+  {@const dl = deadline(row)}
+  <Badge variant="outline" class="whitespace-nowrap font-bold {STATUS[row.status]?.tone ?? ''}">{statusLabel(row.status)}</Badge>
+  {#if dl}
+    <p class="mt-1 text-[11px] font-semibold {dl.late ? 'text-destructive' : 'text-muted-foreground'}">{dl.text}</p>
+  {/if}
+{/snippet}
+
+{#snippet members(row: Row)}
+  <div class="flex items-center gap-2">
+    <div class="flex -space-x-2">
+      {#each row.members as m, i (i)}
+        <span
+          class="flex size-7 items-center justify-center rounded-full border-2 border-card text-[11px] font-black {m.role === 'master' ? 'bg-primary/15 text-primary' : 'bg-muted text-muted-foreground'}"
+          title={m.name || tr('অতিথি', 'Guest')}
+        >
+          {initial(m.name)}
+        </span>
+      {/each}
+    </div>
+    <span class="text-xs font-semibold text-muted-foreground">{row.member_count}/{row.max_members}</span>
+  </div>
+{/snippet}
+
+{#snippet store(row: Row)}
+  <div class="flex min-w-0 items-center gap-3">
+    <div class="relative flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border bg-muted text-muted-foreground">
+      <Store class="size-4" aria-hidden="true" />
+      {#if row.merchant_logo}
+        <img src={row.merchant_logo} alt="" loading="lazy" class="absolute inset-0 size-full object-cover" onerror={(e) => ((e.currentTarget as HTMLImageElement).style.display = 'none')} />
+      {/if}
+    </div>
+    <div class="min-w-0">
+      <p class="truncate text-sm font-bold text-foreground">{row.merchant_name || '—'}</p>
+      <p class="truncate text-xs text-muted-foreground">
+        <span class="font-mono">{row.share_code}</span> · {labelOf(TYPES, row.order_type, row.order_type)}
       </p>
     </div>
-    <Button variant="outline" size="sm" onclick={() => fetchOrders()}>
-      <RefreshCw class="mr-2 h-4 w-4" />
-      {isBn ? 'রিফ্রেশ' : 'Refresh'}
-    </Button>
+  </div>
+{/snippet}
+
+<div class="space-y-5 pb-10">
+  <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <div class="flex items-center gap-3">
+      <div class="flex size-11 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-sm">
+        <Users class="size-5" aria-hidden="true" />
+      </div>
+      <div>
+        <h1 class="text-xl font-black text-foreground">{tr('গ্রুপ অর্ডার', 'Group orders')}</h1>
+        <p class="text-xs text-muted-foreground">{tr('একসাথে করা অর্ডার দেখুন, খুঁজুন ও পরিচালনা করুন', 'See, search and manage shared orders')}</p>
+      </div>
+    </div>
+    <div class="flex items-center gap-2">
+      <Button variant="outline" size="sm" onclick={exportCsv} disabled={exporting || total === 0}>
+        <Download />{tr('CSV নামান', 'Export CSV')}
+      </Button>
+      <Button variant="outline" size="sm" onclick={refresh} disabled={loading}>
+        <RefreshCw class={loading ? 'animate-spin' : ''} />{tr('রিফ্রেশ', 'Refresh')}
+      </Button>
+    </div>
   </div>
 
-  <!-- Status Tabs -->
-  <div class="flex flex-wrap gap-2">
-    {#each statusTabs as tab}
+  <CategoryKpiCards items={kpis} />
+
+  <div class="flex gap-1 overflow-x-auto rounded-xl bg-muted p-1" role="group" aria-label={tr('স্ট্যাটাস', 'Status')}>
+    {#each tabs as tab (tab.value)}
       <button
-        class="px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors
-          {selectedStatus === tab.value
-            ? 'bg-orange-500 text-white'
-            : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'}"
-        onclick={() => handleTabChange(tab.value)}
+        type="button"
+        aria-pressed={status === tab.value && !overdue}
+        onclick={() => setFilters({ status: tab.value, overdue: '' })}
+        class="flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-colors {status === tab.value && !overdue ? 'bg-background text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground'}"
       >
-        {tab.label[isBn ? 0 : 1]}
+        {tab.label}
+        {#if tab.count !== undefined}<span class="rounded-full bg-muted-foreground/15 px-1.5 text-[10px]">{tab.count}</span>{/if}
       </button>
     {/each}
   </div>
 
-  <!-- Search -->
-  <div class="flex gap-2">
-    <div class="relative flex-1 max-w-sm">
-      <Search class="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-      <Input
-        type="text"
-        placeholder={isBn ? 'শেয়ার কোড বা ID দিয়ে খুঁজুন...' : 'Search by share code or ID...'}
-        class="pl-10"
-        bind:value={searchQuery}
-        onkeydown={(e: KeyboardEvent) => { if (e.key === 'Enter') handleSearch(); }}
-      />
+  <div class="flex flex-col gap-2 xl:flex-row xl:items-center">
+    <div class="relative w-full max-w-md">
+      <Search class="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+      <Input bind:value={searchText} oninput={onSearchInput} class="rounded-xl pl-9" aria-label={tr('খুঁজুন', 'Search')} placeholder={tr('রেস্টুরেন্ট, হোস্ট, ফোন বা কোড...', 'Restaurant, host, phone or code...')} />
     </div>
-    <Button size="sm" onclick={handleSearch}>
-      <Search class="h-4 w-4" />
-    </Button>
+
+    <div class="flex flex-wrap items-center gap-2">
+      <Select.Root type="single" value={split || 'all'} onValueChange={(v) => setFilters({ split: v === 'all' ? '' : v })}>
+        <Select.Trigger class="w-40" aria-label={tr('বিল ভাগ', 'Bill split')}>{labelOf(SPLITS, split, tr('সব বিল ভাগ', 'Any split'))}</Select.Trigger>
+        <Select.Content>
+          <Select.Item value="all" label={tr('সব বিল ভাগ', 'Any split')}>{tr('সব বিল ভাগ', 'Any split')}</Select.Item>
+          {#each SPLITS as s (s.value)}<Select.Item value={s.value} label={tr(s.bn, s.en)}>{tr(s.bn, s.en)}</Select.Item>{/each}
+        </Select.Content>
+      </Select.Root>
+      <Select.Root type="single" value={orderType || 'all'} onValueChange={(v) => setFilters({ type: v === 'all' ? '' : v })}>
+        <Select.Trigger class="w-36" aria-label={tr('ধরন', 'Type')}>{labelOf(TYPES, orderType, tr('সব ধরন', 'Any type'))}</Select.Trigger>
+        <Select.Content>
+          <Select.Item value="all" label={tr('সব ধরন', 'Any type')}>{tr('সব ধরন', 'Any type')}</Select.Item>
+          {#each TYPES as s (s.value)}<Select.Item value={s.value} label={tr(s.bn, s.en)}>{tr(s.bn, s.en)}</Select.Item>{/each}
+        </Select.Content>
+      </Select.Root>
+      <Input type="date" class="w-40" value={fromDate} max={toDate || undefined} onchange={(e) => setFilters({ from: e.currentTarget.value })} aria-label={tr('থেকে', 'From date')} />
+      <span class="text-xs text-muted-foreground">—</span>
+      <Input type="date" class="w-40" value={toDate} min={fromDate || undefined} onchange={(e) => setFilters({ to: e.currentTarget.value })} aria-label={tr('পর্যন্ত', 'To date')} />
+      {#if hasFilters}
+        <Button variant="ghost" size="sm" onclick={clearFilters}><X />{tr('ফিল্টার মুছুন', 'Clear')}</Button>
+      {/if}
+    </div>
   </div>
 
-  <!-- Table -->
-  <Card class="border-0 shadow-sm">
-    <CardContent class="p-0">
-      {#if loading}
-        <div class="flex items-center justify-center py-16">
-          <Loader2 class="h-8 w-8 animate-spin text-orange-500" />
-        </div>
-      {:else if orders.length === 0}
-        <div class="py-16 text-center">
-          <Users class="mx-auto h-12 w-12 text-slate-300" />
-          <p class="mt-3 text-sm text-slate-500">{isBn ? 'কোনো গ্রুপ অর্ডার নেই' : 'No group orders found'}</p>
-        </div>
-      {:else}
-        <div class="overflow-x-auto">
-          <Table.Root>
-            <Table.Header>
-              <Table.Row>
-                <Table.Head>{isBn ? 'রেস্টুরেন্ট' : 'Restaurant'}</Table.Head>
-                <Table.Head>{isBn ? 'হোস্ট' : 'Host'}</Table.Head>
-                <Table.Head>{isBn ? 'কোড' : 'Code'}</Table.Head>
-                <Table.Head>{isBn ? 'সদস্য' : 'Members'}</Table.Head>
-                <Table.Head>{isBn ? 'মোট' : 'Total'}</Table.Head>
-                <Table.Head>{isBn ? 'বিল ভাগ' : 'Split'}</Table.Head>
-                <Table.Head>{isBn ? 'স্ট্যাটাস' : 'Status'}</Table.Head>
-                <Table.Head>{isBn ? 'সময়' : 'Time'}</Table.Head>
-                <Table.Head class="text-right">{isBn ? 'অ্যাকশন' : 'Actions'}</Table.Head>
-              </Table.Row>
-            </Table.Header>
-            <Table.Body>
-              {#each orders as order (order.id)}
-                <Table.Row class="hover:bg-slate-50 dark:hover:bg-slate-800/50">
-                  <Table.Cell>
-                    <div class="flex items-center gap-2">
-                      {#if order.merchant?.logo_url}
-                        <img src={order.merchant.logo_url} alt="" class="h-8 w-8 rounded-lg object-cover" />
-                      {:else}
-                        <div class="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 dark:bg-slate-800">
-                          <Store class="h-4 w-4 text-slate-400" />
-                        </div>
-                      {/if}
-                      <span class="text-sm font-medium truncate max-w-[150px]">{order.merchant?.business_name ?? '—'}</span>
-                    </div>
-                  </Table.Cell>
-                  <Table.Cell>
-                    <div class="flex items-center gap-1.5">
-                      <Crown class="h-3.5 w-3.5 text-amber-500" />
-                      <span class="text-sm">{order.master?.full_name ?? '—'}</span>
-                    </div>
-                  </Table.Cell>
-                  <Table.Cell>
-                    <code class="rounded bg-slate-100 px-2 py-0.5 text-xs font-mono dark:bg-slate-800">{order.share_code}</code>
-                  </Table.Cell>
-                  <Table.Cell>
-                    <div class="flex items-center gap-1">
-                      <Users class="h-3.5 w-3.5 text-slate-400" />
-                      <span class="text-sm">{order.members?.filter(m => m.status !== 'removed').length ?? 0}/{order.max_members}</span>
-                    </div>
-                  </Table.Cell>
-                  <Table.Cell>
-                    <span class="text-sm font-semibold">{formatPrice(order.total_amount)}</span>
-                  </Table.Cell>
-                  <Table.Cell>
-                    <span class="text-xs text-slate-500">{splitLabel(order.bill_split_mode)}</span>
-                  </Table.Cell>
-                  <Table.Cell>
-                    <Badge class="text-[10px] {statusColor(order.status)}">{order.status}</Badge>
-                  </Table.Cell>
-                  <Table.Cell>
-                    <div class="flex items-center gap-1 text-xs text-slate-400">
-                      <Clock class="h-3 w-3" />
-                      {timeAgo(order.created_at)}
-                    </div>
-                  </Table.Cell>
-                  <Table.Cell class="text-right">
-                    <div class="flex items-center justify-end gap-1">
-                      <Button variant="ghost" size="sm" onclick={() => goto(`/admin/group-orders/${order.id}`)}>
-                        <Eye class="h-4 w-4" />
-                      </Button>
-                      {#if order.status !== 'cancelled' && order.status !== 'completed'}
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          class="text-red-500 hover:text-red-600"
-                          disabled={cancelling === order.id}
-                          onclick={() => cancelOrder(order.id)}
-                        >
-                          {#if cancelling === order.id}
-                            <Loader2 class="h-4 w-4 animate-spin" />
-                          {:else}
-                            <XCircle class="h-4 w-4" />
-                          {/if}
-                        </Button>
-                      {/if}
-                    </div>
-                  </Table.Cell>
-                </Table.Row>
+  <div class="overflow-hidden rounded-2xl border border-border bg-card shadow-xs">
+    {#if loading}
+      <div class="space-y-3 p-4">
+        {#each [0, 1, 2, 3, 4] as i (i)}<Skeleton class="h-12 w-full rounded-xl" />{/each}
+      </div>
+    {:else if loadError}
+      <div class="py-16 text-center">
+        <p class="text-sm text-destructive" role="alert">{tr('তালিকা আনা যায়নি', 'Could not load the list')}</p>
+        <Button variant="outline" size="sm" class="mt-3" onclick={refresh}><RefreshCw />{tr('আবার চেষ্টা', 'Try again')}</Button>
+      </div>
+    {:else if rows.length === 0}
+      <div class="flex flex-col items-center gap-2 py-16 text-muted-foreground">
+        <Users class="size-10 opacity-40" aria-hidden="true" />
+        <p class="text-sm">{hasFilters ? tr('ফিল্টারের সাথে কিছু মেলেনি', 'Nothing matches these filters') : tr('এখনো কোনো গ্রুপ অর্ডার নেই', 'No group orders yet')}</p>
+        {#if hasFilters}<Button variant="outline" size="sm" onclick={clearFilters}>{tr('ফিল্টার মুছুন', 'Clear filters')}</Button>{/if}
+      </div>
+    {:else}
+      <!-- desktop and tablet -->
+      <div class="hidden overflow-x-auto md:block">
+        <Table.Root>
+          <Table.Header>
+            <Table.Row class="bg-muted/40 hover:bg-muted/40">
+              {#each [tr('রেস্টুরেন্ট', 'Restaurant'), tr('হোস্ট', 'Host'), tr('সদস্য', 'Members'), tr('মোট', 'Total'), tr('স্ট্যাটাস', 'Status'), tr('সময়', 'Created')] as head (head)}
+                <Table.Head class="text-[11px] font-bold uppercase tracking-wider">{head}</Table.Head>
               {/each}
-            </Table.Body>
-          </Table.Root>
-        </div>
+              <Table.Head class="text-right text-[11px] font-bold uppercase tracking-wider">{tr('অ্যাকশন', 'Actions')}</Table.Head>
+            </Table.Row>
+          </Table.Header>
+          <Table.Body>
+            {#each rows as row (row.id)}
+              <Table.Row>
+                <Table.Cell class="max-w-[260px]">{@render store(row)}</Table.Cell>
+                <Table.Cell>
+                  <p class="text-sm font-semibold">{row.host_name || '—'}</p>
+                  <p class="text-xs text-muted-foreground">{row.host_phone}</p>
+                </Table.Cell>
+                <Table.Cell>{@render members(row)}</Table.Cell>
+                <Table.Cell>
+                  <p class="text-sm font-black">{money(row.total_amount, row.currency)}</p>
+                  <p class="text-[11px] text-muted-foreground">{labelOf(SPLITS, row.bill_split_mode, '—')}</p>
+                </Table.Cell>
+                <Table.Cell>{@render statusBadge(row)}</Table.Cell>
+                <Table.Cell class="whitespace-nowrap text-xs text-muted-foreground" title={new Date(row.created_at).toLocaleString()}>{timeAgo(row.created_at)}</Table.Cell>
+                <Table.Cell class="text-right">
+                  <div class="inline-flex items-center gap-1">
+                    <Button variant="ghost" size="icon-sm" onclick={() => open(row.id)} aria-label={tr('বিস্তারিত', 'View details')}><Eye /></Button>
+                    {#if canCancel(row.status)}
+                      <Button variant="ghost" size="icon-sm" class="text-destructive hover:bg-destructive/10 hover:text-destructive" onclick={() => (cancelId = row.id)} aria-label={tr('বাতিল করুন', 'Cancel group order')}><XCircle /></Button>
+                    {/if}
+                  </div>
+                </Table.Cell>
+              </Table.Row>
+            {/each}
+          </Table.Body>
+        </Table.Root>
+      </div>
 
-        <!-- Pagination -->
-        <div class="flex items-center justify-between border-t px-4 py-3 dark:border-slate-700">
-          <p class="text-xs text-slate-500">
-            {isBn ? `মোট ${total}টি গ্রুপ অর্ডার` : `${total} group orders total`}
-          </p>
-          <div class="flex items-center gap-2">
-            <Button variant="outline" size="sm" disabled={currentPage <= 1} onclick={prevPage}>
-              <ChevronLeft class="h-4 w-4" />
-            </Button>
-            <span class="text-xs text-slate-600 dark:text-slate-400">{currentPage} / {totalPages}</span>
-            <Button variant="outline" size="sm" disabled={currentPage >= totalPages} onclick={nextPage}>
-              <ChevronRight class="h-4 w-4" />
-            </Button>
-          </div>
+      <!-- phones: one card per order -->
+      <ul class="divide-y divide-border md:hidden">
+        {#each rows as row (row.id)}
+          <li class="space-y-3 p-4">
+            <div class="flex items-start justify-between gap-3">
+              {@render store(row)}
+              <div class="shrink-0 text-right">{@render statusBadge(row)}</div>
+            </div>
+            <div class="flex items-center justify-between gap-3">
+              {@render members(row)}
+              <p class="text-sm font-black">{money(row.total_amount, row.currency)}</p>
+            </div>
+            <div class="flex items-center justify-between gap-2">
+              <p class="truncate text-xs text-muted-foreground">{row.host_name || '—'} · {timeAgo(row.created_at)}</p>
+              <div class="flex shrink-0 gap-1">
+                <Button variant="outline" size="sm" onclick={() => open(row.id)}><Eye />{tr('দেখুন', 'View')}</Button>
+                {#if canCancel(row.status)}
+                  <Button variant="ghost" size="sm" class="text-destructive" onclick={() => (cancelId = row.id)}><XCircle />{tr('বাতিল', 'Cancel')}</Button>
+                {/if}
+              </div>
+            </div>
+          </li>
+        {/each}
+      </ul>
+
+      <div class="flex items-center justify-between border-t border-border px-4 py-3">
+        <p class="text-xs text-muted-foreground">
+          {tr(`${total}টির মধ্যে ${(currentPage - 1) * PER_PAGE + 1}–${Math.min(currentPage * PER_PAGE, total)}`, `${(currentPage - 1) * PER_PAGE + 1}–${Math.min(currentPage * PER_PAGE, total)} of ${total}`)}
+        </p>
+        <div class="flex items-center gap-2">
+          <Button variant="outline" size="icon-sm" disabled={currentPage <= 1} onclick={() => setFilters({ page: String(currentPage - 1) })} aria-label={tr('আগের পাতা', 'Previous page')}><ChevronLeft /></Button>
+          <span class="text-xs text-muted-foreground">{currentPage} / {totalPages}</span>
+          <Button variant="outline" size="icon-sm" disabled={currentPage >= totalPages} onclick={() => setFilters({ page: String(currentPage + 1) })} aria-label={tr('পরের পাতা', 'Next page')}><ChevronRight /></Button>
         </div>
-      {/if}
-    </CardContent>
-  </Card>
+      </div>
+    {/if}
+  </div>
 </div>

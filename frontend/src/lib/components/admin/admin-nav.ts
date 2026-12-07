@@ -40,6 +40,7 @@ export interface AdminSubNavItem {
 	title: string;
 	href: string;
 	badge?: string;
+	badgeType?: 'hub' | 'default' | 'count';
 	isLive?: boolean;
 }
 
@@ -161,6 +162,79 @@ export function getAdminMainNavItems(counts?: AdminBadgeCounts | number): AdminN
 			badgeType: 'hub'
 		},
 
+		{
+			title: isBn ? 'গ্লোবাল শিপিং' : 'Global Shipping',
+			href: '/admin/global-shipping',
+			icon: Package,
+			badge: 'NEW',
+			badgeType: 'hub'
+		},
+
+		// Partners & Fleet (Collapsible Role-Based Menus)
+		{
+			title: isBn ? 'রাইডার ম্যানেজমেন্ট' : 'Riders',
+			href: '/admin/riders',
+			icon: Bike,
+			badge: badge(c.pending_rider_apps),
+			badgeType: badge(c.pending_rider_apps) ? 'count' : undefined,
+			sectionLabel: isBn ? 'পার্টনার ও ফ্লিট' : 'Partners & Fleet',
+			hasSubmenu: true,
+			submenu: [
+				{ title: isBn ? 'সব রাইডার' : 'All Riders', href: '/admin/riders' },
+				{
+					title: t('admin_nav_rider_apps'),
+					href: '/admin/rider-applications',
+					badge: badge(c.pending_rider_apps),
+					badgeType: badge(c.pending_rider_apps) ? 'count' : undefined
+				},
+				{
+					title: isBn ? 'ফ্লিট লাইভ ম্যাপ' : 'Fleet & Live Map',
+					href: '/admin/fleet/live-map',
+					isLive: true
+				},
+				{ title: isBn ? 'জিও ও ওয়ার্কিং জোন' : 'Geo & Working Zones', href: '/admin/zones' },
+				{ title: isBn ? 'ডিসপ্যাচ জোন ম্যাপ' : 'Dispatch Zones Map', href: '/admin/dispatch/zones' },
+				{ title: t('shifts_cancellations'), href: '/admin/shifts' },
+				{
+					title: t('rider_incentives'),
+					href: '/admin/rider-incentives',
+					badge: t('bonus'),
+					badgeType: 'hub'
+				},
+				{ title: isBn ? 'রাইড পেনাল্টি' : 'Ride Penalties', href: '/admin/ride-penalties' },
+				{ title: t('rider_cash_deposits'), href: '/admin/finance/cash-deposits' }
+			]
+		},
+		{
+			title: isBn ? 'মার্চেন্ট ম্যানেজমেন্ট' : 'Merchants',
+			href: '/admin/stores',
+			icon: Store,
+			badge: badge(c.pending_merchant_apps),
+			badgeType: badge(c.pending_merchant_apps) ? 'count' : undefined,
+			hasSubmenu: true,
+			submenu: [
+				{ title: t('admin_nav_merchant_stores'), href: '/admin/stores' },
+				{
+					title: t('admin_nav_merchant_apps'),
+					href: '/admin/merchant-applications',
+					badge: badge(c.pending_merchant_apps),
+					badgeType: badge(c.pending_merchant_apps) ? 'count' : undefined
+				},
+				{
+					title: isBn ? 'পরিবর্তন অনুরোধ' : 'Change Requests',
+					href: '/admin/merchant-changes'
+				},
+				{
+					title: isBn ? 'বিজনেস টাইপ' : 'Business Types',
+					href: '/admin/business-types'
+				},
+				{
+					title: t('admin_nav_commission_rules'),
+					href: '/admin/commission-rules'
+				}
+			]
+		},
+
 		// Catalog
 		{
 			title: t('admin_nav_products'),
@@ -183,11 +257,6 @@ export function getAdminMainNavItems(counts?: AdminBadgeCounts | number): AdminN
 			href: '/admin/catalog/discovery',
 			icon: Sparkles
 		},
-		{
-			title: t('admin_nav_merchant_stores'),
-			href: '/admin/stores',
-			icon: Store
-		},
 
 		// Marketing
 		{
@@ -195,12 +264,18 @@ export function getAdminMainNavItems(counts?: AdminBadgeCounts | number): AdminN
 			href: '/admin/ads',
 			icon: Megaphone,
 			badge: 'META',
-			badgeType: 'hub'
+			badgeType: 'hub',
+			sectionLabel: isBn ? 'মার্কেটিং' : 'Marketing'
 		},
 		{
 			title: t('admin_nav_campaigns'),
 			href: '/admin/campaigns',
 			icon: BadgeDollarSign
+		},
+		{
+			title: isBn ? 'রেফারেল প্রোগ্রাম' : 'Referral Program',
+			href: '/admin/referrals',
+			icon: Gift
 		},
 		{
 			title: isBn ? 'লয়ালটি ও মিশন' : 'Loyalty & Missions',
@@ -271,64 +346,6 @@ export function getAdminMainNavItems(counts?: AdminBadgeCounts | number): AdminN
 			icon: FileCheck2
 		},
 
-		// Riders
-		{
-			title: isBn ? 'ফ্লিট লাইভ ম্যাপ' : 'Fleet & Live Map',
-			href: '/admin/fleet/live-map',
-			icon: MapPin,
-			badge: t('live'),
-			badgeType: 'hub',
-			isLive: true,
-			sectionLabel: t('riders')
-		},
-		{
-			title: t('rider_incentives'),
-			href: '/admin/rider-incentives',
-			icon: Trophy,
-			badge: t('bonus'),
-			badgeType: 'hub'
-		},
-		{
-			title: 'রাইড পেনাল্টি',
-			href: '/admin/ride-penalties',
-			icon: ShieldAlert
-		},
-		{
-			title: t('shifts_cancellations'),
-			href: '/admin/shifts',
-			icon: Calendar
-		},
-		{
-			title: t('admin_nav_rider_apps'),
-			href: '/admin/rider-applications',
-			icon: Bike,
-			badge: badge(c.pending_rider_apps),
-			badgeType: badge(c.pending_rider_apps) ? 'count' : undefined
-		},
-		{
-			title: t('admin_nav_merchant_apps'),
-			href: '/admin/merchant-applications',
-			icon: Store,
-			badge: badge(c.pending_merchant_apps),
-			badgeType: badge(c.pending_merchant_apps) ? 'count' : undefined
-		},
-		{
-			title: t('geo_zones'),
-			href: '/admin/zones',
-			icon: Radio
-		},
-		{
-			title: isBn ? 'গ্লোবাল শিপিং' : 'Global Shipping',
-			href: '/admin/global-shipping',
-			icon: Package,
-			badge: 'NEW'
-		},
-		{
-			title: isBn ? 'রেফারেল প্রোগ্রাম' : 'Referral Program',
-			href: '/admin/referrals',
-			icon: Gift
-		},
-
 		// Finance
 		{
 			title: t('finance_settlements'),
@@ -347,16 +364,6 @@ export function getAdminMainNavItems(counts?: AdminBadgeCounts | number): AdminN
 			title: t('reconciliation'),
 			href: '/admin/finance/reconciliation',
 			icon: Activity
-		},
-		{
-			title: t('admin_nav_commission_rules'),
-			href: '/admin/commission-rules',
-			icon: BadgeDollarSign
-		},
-		{
-			title: t('rider_cash_deposits'),
-			href: '/admin/finance/cash-deposits',
-			icon: Store
 		},
 		{
 			title: t('backfill_preview'),
@@ -426,16 +433,6 @@ export function getAdminMainNavItems(counts?: AdminBadgeCounts | number): AdminN
 			title: isBn ? 'ফিচার ম্যানেজমেন্ট' : 'Feature Management',
 			href: '/admin/feature-management',
 			icon: Sliders
-		},
-		{
-			title: isBn ? 'বিজনেস টাইপ' : 'Business Types',
-			href: '/admin/business-types',
-			icon: Store
-		},
-		{
-			title: isBn ? 'মার্চেন্ট পরিবর্তন অনুরোধ' : 'Merchant Change Requests',
-			href: '/admin/merchant-changes',
-			icon: ShieldCheck
 		},
 
 		// System
@@ -510,7 +507,12 @@ export function isAdminItemActive(pathname: string, href: string, allHrefs?: str
 	if (!cleanPath.startsWith(`${cleanHref}/`)) return false;
 
 	const candidateHrefs =
-		allHrefs && allHrefs.length > 0 ? allHrefs : getAdminMainNavItems().map((i) => i.href);
+		allHrefs && allHrefs.length > 0
+			? allHrefs
+			: getAdminMainNavItems().flatMap((i) => [
+					i.href,
+					...(i.submenu?.map((s) => s.href) ?? [])
+				]);
 
 	const hasMoreSpecificMatch = candidateHrefs.some(
 		(other) => {
@@ -534,7 +536,14 @@ export function isAdminSubmenuParentActive(pathname: string, search: string, ite
 
 export function getAdminPageTitle(pathname: string): string {
 	const _ = i18n.locale;
-	const allItems = [...getDashboardSubItems(), ...getAdminMainNavItems()];
+	const main = getAdminMainNavItems();
+	const allItems: Array<{ title: string; href: string }> = [
+		...getDashboardSubItems(),
+		...main.flatMap((i) => [
+			...(i.submenu ?? []),
+			{ title: i.title, href: i.href }
+		])
+	];
 	const match = allItems
 		.filter((item) => pathname === item.href || (item.href !== '/admin' && pathname.startsWith(`${item.href}/`)))
 		.sort((a, b) => b.href.length - a.href.length)[0];

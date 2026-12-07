@@ -63,14 +63,17 @@ func TestUnifiedStatusCaseSQLCoversAllRawStatuses(t *testing.T) {
 }
 
 func TestBookingsFeedSQLPrunesTables(t *testing.T) {
-	if s := bookingsFeedSQL("ride"); strings.Contains(s, "FROM orders") || strings.Contains(s, "FROM parcel_orders") {
-		t.Error("ride feed must not touch orders/parcel_orders")
+	if s := bookingsFeedSQL("ride"); strings.Contains(s, "FROM orders") || strings.Contains(s, "FROM parcel_orders") || strings.Contains(s, "FROM service_bookings") {
+		t.Error("ride feed must not touch orders/parcel_orders/service_bookings")
 	}
-	if s := bookingsFeedSQL("parcel"); strings.Contains(s, "FROM orders") || strings.Contains(s, "FROM ride_trips") {
-		t.Error("parcel feed must not touch orders/ride_trips")
+	if s := bookingsFeedSQL("parcel"); strings.Contains(s, "FROM orders") || strings.Contains(s, "FROM ride_trips") || strings.Contains(s, "FROM service_bookings") {
+		t.Error("parcel feed must not touch orders/ride_trips/service_bookings")
+	}
+	if s := bookingsFeedSQL("service"); strings.Contains(s, "FROM orders") || strings.Contains(s, "FROM ride_trips") || strings.Contains(s, "FROM parcel_orders") {
+		t.Error("service feed must not touch orders/ride_trips/parcel_orders")
 	}
 	all := bookingsFeedSQL("all")
-	for _, tbl := range []string{"FROM orders", "FROM ride_trips", "FROM parcel_orders"} {
+	for _, tbl := range []string{"FROM orders", "FROM ride_trips", "FROM parcel_orders", "FROM service_bookings"} {
 		if !strings.Contains(all, tbl) {
 			t.Errorf("all feed is missing %s", tbl)
 		}

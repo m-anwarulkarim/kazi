@@ -6,6 +6,7 @@ import type { DhakaPreset, DispatchDriver } from './types';
 import { dhakaPresetsFromAreas } from './types';
 import { AREA_PRESETS } from '$lib/data/service-areas.svelte';
 import { clock } from './clock.svelte';
+import { dispatchAlerts } from './alerts.svelte';
 
 // Entity lifecycle helpers live in entity.ts; re-exported so existing imports keep working.
 export * from './entity';
@@ -51,6 +52,18 @@ export function formatBDT(paisa?: number): string {
 		return '৳' + Math.round(Number(paisa || 0) / 100).toLocaleString('bn-BD');
 	}
 	return '৳' + Math.round(Number(paisa || 0) / 100).toLocaleString('en-US');
+}
+
+/** Minor units in the money's own currency (no conversion). */
+export function formatMoney(minor?: number, currency?: string): string {
+	const code = (currency || 'BDT').toUpperCase();
+	if (code === 'BDT') return formatBDT(minor);
+	const amount = Number(minor || 0) / 100;
+	try {
+		return new Intl.NumberFormat(i18n.isBangla ? 'bn-BD' : 'en-US', { style: 'currency', currency: code }).format(amount);
+	} catch {
+		return `${code} ${amount.toFixed(2)}`;
+	}
 }
 
 export function formatBDTPlain(bdt?: number): string {
@@ -112,7 +125,7 @@ export function isSlaDelayed(iso?: string, isUnassigned = false, referenceMs = c
 	if (!isUnassigned || !iso) return false;
 	const ts = Date.parse(iso);
 	if (!Number.isFinite(ts)) return false;
-	return referenceMs - ts > 15 * 60 * 1000;
+	return referenceMs - ts > dispatchAlerts.thresholds.unassigned * 60 * 1000;
 }
 
 export function toValidCoord(lat: unknown, lng: unknown): [number, number] | null {

@@ -39,6 +39,9 @@ func dispatchCorePickupPoint(db *gorm.DB, eType string, id uuid.UUID) dispatchCo
 	case "ride":
 		sql = `SELECT ST_Y(pickup_location::geometry) AS lat, ST_X(pickup_location::geometry) AS lng
 		       FROM ride_trips WHERE id = ? AND pickup_location IS NOT NULL`
+	case "service":
+		// service_bookings does not store pickup coordinates; fall back cleanly to rating/capacity ranking.
+		return dispatchCorePoint{}
 	default:
 		sql = `SELECT pickup_lat AS lat, pickup_lng AS lng FROM parcel_orders WHERE id = ? AND pickup_lat IS NOT NULL AND pickup_lng IS NOT NULL`
 	}

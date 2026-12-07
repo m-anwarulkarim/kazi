@@ -26,6 +26,8 @@ export interface ArchiveRequest {
 	reason: string;
 }
 
+export const BULK_LIMIT = 20;
+
 const bn = () => i18n.isBangla;
 const t = (en: string, bnText: string) => (bn() ? bnText : en);
 
@@ -40,6 +42,10 @@ export class DispatchActions {
 	cancelSubmitting = $state(false);
 	archiveRequest = $state<ArchiveRequest | null>(null);
 	archiveSubmitting = $state(false);
+
+	/** set on a job's own page, so its card does not link to itself */
+	focusedId = $state('');
+	bulkRunning = $state(false);
 
 	private refresh: () => Promise<void>;
 	/** Called when a status change needs a rider first (page may expand/focus the row). */
@@ -199,6 +205,48 @@ export class DispatchActions {
 				if (err instanceof DispatchHttpError && err.code !== 'no_driver_available') await this.refresh();
 			}
 		});
+	}
+
+	/** Auto-assigns waiting jobs one by one, so two jobs never race for the same rider. */
+	async autoAssignMany(kind: EntityType, items: DispatchItem[]) {
+		const batch = items.slice(0, BULK_LIMIT);
+		if (this.bulkRunning || batch.length === 0) return;
+		const ok = await this.ask({
+			title: t('Auto-assign all waiting jobs?', 'অপেক্ষমাণ সব কাজে অটো-অ্যাসাইন করবেন?'),
+			message: t(
+				`Riders will be picked automatically for ${batch.length} job(s), longest waiting first.`,
+				`${batch.length}টি কাজে রাইডার নিজে থেকে বাছাই হবে, সবচেয়ে বেশি অপেক্ষারটা আগে।`
+			),
+			confirmLabel: t('Assign riders', 'রাইডার দিন'),
+			tone: 'info'
+		});
+		if (!ok) return;
+		this.bulkRunning = true;
+		let done = 0;
+		let noRider = 0;
+		let failed = 0;
+		try {
+			for (const item of batch) {
+				await this.run(item.id, 'auto', async () => {
+					try {
+						await dispatchApi.post('/admin/dispatch/auto-assign', { entity_type: kind, entity_id: item.id });
+						done++;
+					} catch (err) {
+						if (err instanceof DispatchHttpError && err.code === 'no_driver_available') noRider++;
+						else failed++;
+					}
+				});
+			}
+			await this.refresh();
+		} finally {
+			this.bulkRunning = false;
+		}
+		const summary = t(
+			`Assigned ${done} · no rider ${noRider} · failed ${failed}`,
+			`অ্যাসাইন ${done} · রাইডার নেই ${noRider} · ব্যর্থ ${failed}`
+		);
+		if (failed || noRider) toast.warning(summary);
+		else toast.success(summary);
 	}
 
 	// ---------- unassign ----------

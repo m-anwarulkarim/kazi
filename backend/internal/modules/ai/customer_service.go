@@ -589,7 +589,7 @@ func (s *AIService) handleAddressIntent(ctx context.Context, userID uuid.UUID, l
 	).Scan(&addrs)
 
 	if len(addrs) == 0 {
-		reply := "your কোনো সেভ করা address নেই। new address যোগ করতে চাইলে বলুন — যেমন: \"address যোগ করো: orসা ১২, রোড ৫, ধানমন্ডি\"।"
+		reply := "your কোনো সেভ করা address নেই। new address যোগ করতে চাইলে বলুন — যেমন: \"address যোগ করো: বাসা ১২, রোড ৫, ধানমন্ডি\"।"
 		if lang == "en" {
 			reply = "You don't have any saved addresses. To add one, say something like: \"Add address: House 12, Road 5, Dhanmondi\"."
 		}
@@ -663,7 +663,7 @@ func (s *AIService) handleReorderIntent(ctx context.Context, userID uuid.UUID, l
 	if lang == "en" {
 		sb.WriteString("\nTell me which one to reorder!")
 	} else {
-		sb.WriteString("\nকোনটা আorর order করবেন বলুন!")
+		sb.WriteString("\nকোনটা আবার order করবেন বলুন!")
 	}
 	return intentResult{intent: "reorder", reply: sb.String()}
 }

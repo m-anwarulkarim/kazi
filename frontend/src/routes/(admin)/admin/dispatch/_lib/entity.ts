@@ -14,6 +14,7 @@ const norm = (s?: string | null) => (s || '').toLowerCase();
 export const ORDER_TERMINAL = ['delivered', 'cancelled', 'refunded'];
 export const RIDE_TERMINAL = ['completed', 'cancelled'];
 export const PARCEL_TERMINAL = ['delivered', 'cancelled'];
+export const SERVICE_TERMINAL = ['completed', 'cancelled'];
 
 export function isOrderTerminal(o: Pick<DispatchOrder, 'status'>): boolean {
 	return ORDER_TERMINAL.includes(norm(o.status));
@@ -25,7 +26,10 @@ export function isParcelTerminal(p: Pick<DispatchParcel, 'status'>): boolean {
 	return PARCEL_TERMINAL.includes(norm(p.status));
 }
 export function isTerminal(kind: EntityType, item: Pick<DispatchItem, 'status'>): boolean {
-	return kind === 'order' ? isOrderTerminal(item) : kind === 'ride' ? isRideTerminal(item) : isParcelTerminal(item);
+	if (kind === 'order') return isOrderTerminal(item);
+	if (kind === 'ride') return isRideTerminal(item);
+	if (kind === 'service') return SERVICE_TERMINAL.includes(norm(item.status));
+	return isParcelTerminal(item);
 }
 
 /** Does this entity need a rider at all? Server flag wins; local fallback follows the contract. */
@@ -34,6 +38,9 @@ export function requiresRider(kind: EntityType, item: DispatchItem): boolean {
 	if (kind === 'order') {
 		const type = norm((item as DispatchOrder).order_type) || 'delivery';
 		return type === 'delivery' || type === 'scheduled';
+	}
+	if (kind === 'service') {
+		return norm((item as DispatchOrder).order_type) === 'laundry';
 	}
 	return true;
 }

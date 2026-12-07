@@ -35,6 +35,7 @@ var archiveTargets = map[string]archiveTarget{
 		", status = CASE WHEN status IN ('pending','placed','confirmed') THEN 'cancelled' ELSE status END, cancel_reason = CASE WHEN status IN ('pending','placed','confirmed') THEN COALESCE(cancel_reason, 'Deleted by admin') ELSE cancel_reason END, cancelled_at = CASE WHEN status IN ('pending','placed','confirmed') THEN now() ELSE cancelled_at END"},
 	"ride":                 {"ride_trips", "status IN ('completed','cancelled')", "Ride", ""},
 	"parcel":               {"parcel_orders", "status IN ('delivered','cancelled','returned')", "Parcel", ""},
+	"service":              {"service_bookings", "status IN ('completed','cancelled')", "Service booking", ""},
 	"merchant_application": {"merchant_onboarding_applications", "1=1", "Merchant application", ""},
 	"rider_application":    {"driver_onboarding_applications", "1=1", "Rider application", ""},
 	"product":              {"products", "1=1", "Product", ""},
@@ -211,6 +212,12 @@ var archiveListSQL = map[string]struct{ from, ref, title, subtitle string }{
 		ref:      "x.tracking_code",
 		title:    "COALESCE(x.sender_name, '')",
 		subtitle: "COALESCE(x.dropoff_address, '')",
+	},
+	"service": {
+		from:     "service_bookings x LEFT JOIN users cu ON cu.id = x.user_id",
+		ref:      "x.booking_number",
+		title:    "COALESCE(cu.full_name, x.service_title, '')",
+		subtitle: "COALESCE(x.service_title, x.vertical, '')",
 	},
 	"merchant_application": {
 		from:     "merchant_onboarding_applications x LEFT JOIN users cu ON cu.id = x.user_id",

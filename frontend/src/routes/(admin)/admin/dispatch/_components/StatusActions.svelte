@@ -1,6 +1,7 @@
 <script lang="ts">
+	import { dispatchAccess, dispatchBase } from '../_lib/access.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
-	import { Check, Play, XCircle, Loader2 } from 'lucide-svelte';
+	import { Check, Play, XCircle, Loader2, PanelRight } from 'lucide-svelte';
 	import { entityRef, isTerminal, nextActions } from '../_lib/helpers';
 	import type { DispatchActions } from '../_lib/actions.svelte';
 	import type { DispatchItem, EntityType } from '../_lib/types';
@@ -12,7 +13,7 @@
 
 	let busyKind = $derived(actions.busy[item.id]);
 	let busy = $derived(Boolean(busyKind));
-	let steps = $derived(nextActions(kind, item));
+	let steps = $derived(dispatchAccess.write ? nextActions(kind, item) : []);
 	let ref = $derived(entityRef(kind, item));
 
 	const TONE = {
@@ -24,8 +25,20 @@
 	const icon = $derived(compact ? 'w-3 h-3' : 'w-3.5 h-3.5');
 </script>
 
-{#if !isTerminal(kind, item)}
-	<div class="flex items-center gap-1.5 flex-wrap">
+<div class="flex items-center gap-1.5 flex-wrap">
+	{#if actions.focusedId !== item.id}
+		<Button
+			size="sm"
+			variant="outline"
+			href="{dispatchBase()}/{kind}/{item.id}"
+			class="{btn} font-bold cursor-pointer"
+			aria-label={isBn ? `${ref} — বিস্তারিত` : `${ref} — details`}
+		>
+			<PanelRight class={icon} />
+			<span class="ml-1">{isBn ? 'বিস্তারিত' : 'Details'}</span>
+		</Button>
+	{/if}
+	{#if !isTerminal(kind, item)}
 		{#each steps as step (step.status)}
 			<Button
 				size="sm"
@@ -39,6 +52,7 @@
 				<span class="ml-1">{step.label}</span>
 			</Button>
 		{/each}
+		{#if dispatchAccess.admin}
 		<Button
 			size="sm"
 			variant="outline"
@@ -51,5 +65,6 @@
 			<XCircle class={icon} />
 			<span class="ml-1">{t('cancel')}</span>
 		</Button>
-	</div>
-{/if}
+		{/if}
+	{/if}
+</div>

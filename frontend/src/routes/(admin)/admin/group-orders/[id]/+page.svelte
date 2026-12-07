@@ -22,6 +22,8 @@
     ExternalLink,
     Copy
   } from 'lucide-svelte';
+  import CancelGroupOrderDialog from '../_components/CancelGroupOrderDialog.svelte';
+  import GroupActivityPanel from '../_components/GroupActivityPanel.svelte';
 
   interface GroupOrderItem {
     id: string;
@@ -53,7 +55,7 @@
     id: string;
     merchant_id: string;
     master_user_id: string;
-    master_order_id?: string;
+    order_id?: string;
     share_code: string;
     order_type: string;
     status: string;
@@ -74,7 +76,7 @@
   let isBn = $derived(i18n.isBangla);
   let id = $derived(page.params.id);
   let loading = $state(true);
-  let cancelling = $state(false);
+  let cancelId = $state<string | null>(null);
   let groupOrder = $state<GroupOrderDetail | null>(null);
   let errorMsg = $state('');
 
@@ -89,11 +91,11 @@
 
   function splitLabel(mode: string): string {
     switch (mode) {
-      case 'host_pays_all':
+      case 'single':
         return isBn ? 'হোস্ট সম্পূর্ণ পেমেন্ট করবেন' : 'Single Payer (Host)';
-      case 'equal_split':
+      case 'equal':
         return isBn ? 'সমান ভাগে বিভক্ত' : 'Equal Split';
-      case 'pay_own':
+      case 'per_item':
       default:
         return isBn ? 'নিজ নিজ আইটেম অনুযায়ী' : 'Pay for Own Items';
     }
@@ -121,24 +123,6 @@
     }
   }
 
-  async function handleCancel() {
-    if (!groupOrder) return;
-    cancelling = true;
-    try {
-      const res = await api.post(`/admin/group-orders/${groupOrder.id}/cancel`, {});
-      if (res.success) {
-        toast.success(isBn ? 'গ্রুপ অর্ডার বাতিল করা হয়েছে' : 'Group order cancelled');
-        await fetchDetail();
-      } else {
-        toast.error(res.error || (isBn ? 'বাতিল করা যায়নি' : 'Failed to cancel'));
-      }
-    } catch {
-      toast.error(isBn ? 'বাতিল করা যায়নি' : 'Failed to cancel');
-    } finally {
-      cancelling = false;
-    }
-  }
-
   function copyShareCode(code: string) {
     if (typeof navigator !== 'undefined' && navigator.clipboard) {
       navigator.clipboard.writeText(code);
@@ -148,6 +132,8 @@
 
   onMount(fetchDetail);
 </script>
+
+<CancelGroupOrderDialog groupOrderId={cancelId} onclose={() => (cancelId = null)} ondone={fetchDetail} />
 
 <div class="space-y-6 p-4 md:p-6 max-w-6xl mx-auto">
   <!-- Header -->
@@ -174,12 +160,8 @@
         {isBn ? 'রিফ্রেশ' : 'Refresh'}
       </Button>
       {#if groupOrder && groupOrder.status !== 'cancelled' && groupOrder.status !== 'completed'}
-        <Button variant="destructive" size="sm" onclick={handleCancel} disabled={cancelling}>
-          {#if cancelling}
-            <Loader2 class="h-4 w-4 mr-1.5 animate-spin" />
-          {:else}
-            <XCircle class="h-4 w-4 mr-1.5" />
-          {/if}
+        <Button variant="destructive" size="sm" onclick={() => (cancelId = groupOrder?.id ?? null)}>
+          <XCircle class="h-4 w-4 mr-1.5" />
           {isBn ? 'গ্রুপ অর্ডার বাতিল করুন' : 'Cancel Group Order'}
         </Button>
       {/if}
@@ -295,9 +277,9 @@
               <span>{groupOrder.delivery_address}</span>
             </div>
           {/if}
-          {#if groupOrder.master_order_id}
+          {#if groupOrder.order_id}
             <div class="pt-2">
-              <Button variant="outline" size="sm" class="w-full" onclick={() => goto(`/admin/orders?search=${groupOrder?.master_order_id}`)}>
+              <Button variant="outline" size="sm" class="w-full" onclick={() => goto(`/admin/orders?search=${groupOrder?.order_id}`)}>
                 <ExternalLink class="h-3.5 w-3.5 mr-1.5" />
                 {isBn ? 'মাস্টার অর্ডার দেখুন' : 'View Master Order'}
               </Button>
@@ -306,6 +288,8 @@
         </CardContent>
       </Card>
     </div>
+
+    <GroupActivityPanel groupOrderId={groupOrder.id} status={groupOrder.status} split={groupOrder.bill_split_mode} onchanged={fetchDetail} />
 
     <!-- Members & Items -->
     <Card>
@@ -327,7 +311,7 @@
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div class="flex items-center gap-2">
                   <span class="font-bold text-sm">{memberName}</span>
-                  {#if member.role === 'host'}
+                  {#if member.role === 'master'}
                     <Badge class="bg-amber-500/15 text-amber-700 border-amber-500/30 text-[10px]">
                       <Crown class="h-3 w-3 mr-1" /> Host
                     </Badge>

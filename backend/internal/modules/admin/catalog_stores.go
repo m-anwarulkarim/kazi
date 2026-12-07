@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/models"
+	"github.com/kazi/delivery-platform/internal/shared/catalogcfg"
 	"gorm.io/gorm"
 )
 
@@ -69,6 +70,11 @@ func (r *adminRepo) ensureUniqueSlug(ctx context.Context, table, base string, ex
 // ── Global Store Categories (merchant_categories) ───────────────────────────
 
 func (r *adminRepo) GetGlobalCategories(ctx context.Context) ([]GlobalCategoryItem, error) {
+	nestedEnabled := catalogcfg.IsNestedCuisinesEnabled(ctx, r.db)
+	whereClause := ""
+	if !nestedEnabled {
+		whereClause = "WHERE mc.parent_id IS NULL"
+	}
 	var items []GlobalCategoryItem
 	err := r.db.WithContext(ctx).Raw(`
 		SELECT
@@ -94,6 +100,7 @@ func (r *adminRepo) GetGlobalCategories(ctx context.Context) ([]GlobalCategoryIt
 			JOIN merchants m ON m.id = mcm.merchant_id AND m.deleted_at IS NULL
 			GROUP BY mcm.category_id
 		) cnt ON cnt.category_id = mc.id
+		` + whereClause + `
 		ORDER BY mc.sort_order ASC, mc.name ASC
 	`).Scan(&items).Error
 	if err != nil {
@@ -265,6 +272,9 @@ func (r *adminRepo) saveCuisineSuggestions(ctx context.Context, cuisineID uuid.U
 }
 
 func (r *adminRepo) CreateGlobalCategory(ctx context.Context, req *GlobalCategoryFormInput) (*GlobalCategoryItem, error) {
+	if !catalogcfg.IsNestedCuisinesEnabled(ctx, r.db) {
+		req.ParentID = nil
+	}
 	slugBase := strings.TrimSpace(req.Slug)
 	if slugBase == "" {
 		slugBase = req.Name
@@ -303,6 +313,9 @@ func (r *adminRepo) UpdateGlobalCategory(ctx context.Context, id uuid.UUID, req 
 	var existing models.MerchantCategory
 	if err := r.db.WithContext(ctx).First(&existing, "id = ?", id).Error; err != nil {
 		return nil, err
+	}
+	if !catalogcfg.IsNestedCuisinesEnabled(ctx, r.db) {
+		req.ParentID = existing.ParentID
 	}
 	slug := existing.Slug
 	if strings.TrimSpace(req.Slug) != "" {
@@ -350,9 +363,10 @@ func (r *adminRepo) ToggleGlobalCategoryFeatured(ctx context.Context, id uuid.UU
 }
 
 func (r *adminRepo) ReorderGlobalCategories(ctx context.Context, items []AdminCuisineReorderItem) error {
+	nestedEnabled := catalogcfg.IsNestedCuisinesEnabled(ctx, r.db)
 	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		for _, it := range items {
-			if it.SetParent {
+			if it.SetParent && nestedEnabled {
 				vertical, err := (&adminRepo{db: tx}).resolveCategoryVertical(ctx, it.ID, it.ParentID, "")
 				if err != nil {
 					return err

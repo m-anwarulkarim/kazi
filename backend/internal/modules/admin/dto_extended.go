@@ -264,6 +264,7 @@ type TicketReplyRequest struct {
 
 type CreateCampaignRequest struct {
 	Name           string     `json:"name" validate:"required,min=2"`
+	TitleBn        string     `json:"title_bn,omitempty"`
 	CampaignType   string     `json:"campaign_type,omitempty"`
 	Type           string     `json:"type,omitempty"`
 	Description    string     `json:"description,omitempty"`
@@ -275,14 +276,29 @@ type CreateCampaignRequest struct {
 	UsageLimit     *int       `json:"usage_limit,omitempty"`
 	CouponCode     string     `json:"coupon_code,omitempty"`
 	Code           string     `json:"code,omitempty"`
+	ApplicableTo   string     `json:"applicable_to,omitempty"`
 	TargetAudience string     `json:"target_audience,omitempty"`
 	StartsAt       *time.Time `json:"starts_at,omitempty"`
 	EndsAt         *time.Time `json:"ends_at,omitempty"`
 }
 
 type UpdateCampaignRequest struct {
-	IsActive *bool  `json:"is_active,omitempty"`
-	Budget   *int64 `json:"budget,omitempty"`
+	Name           *string    `json:"name,omitempty"`
+	TitleBn        *string    `json:"title_bn,omitempty"`
+	Description    *string    `json:"description,omitempty"`
+	CampaignType   *string    `json:"campaign_type,omitempty"`
+	DiscountType   *string    `json:"discount_type,omitempty"`
+	DiscountValue  *int       `json:"discount_value,omitempty"`
+	MinOrder       *int64     `json:"min_order,omitempty"`
+	MaxDiscount    *int64     `json:"max_discount,omitempty"`
+	Budget         *int64     `json:"budget,omitempty"`
+	UsageLimit     *int       `json:"usage_limit,omitempty"`
+	CouponCode     *string    `json:"coupon_code,omitempty"`
+	ApplicableTo   *string    `json:"applicable_to,omitempty"`
+	TargetAudience *string    `json:"target_audience,omitempty"`
+	StartsAt       *time.Time `json:"starts_at,omitempty"`
+	EndsAt         *time.Time `json:"ends_at,omitempty"`
+	IsActive       *bool      `json:"is_active,omitempty"`
 }
 
 // ── Profitability ───────────────────────────────────────────────────

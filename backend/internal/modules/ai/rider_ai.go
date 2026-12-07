@@ -125,7 +125,7 @@ func (s *AIService) GetRiderRouteAdvice(ctx context.Context, req RiderRouteAdvic
 			headline = fmt.Sprintf("এখন %s জোনে orderের চাহিদা সবচেয়ে বেশি — দ্রুত Statusন নিন!", bestZone)
 			tips = []string{
 				fmt.Sprintf("%s এলাকায় rider কম থাকায় দ্রুত order অ্যাসাইন হওয়ার সম্ভাবনা বেশি।", bestZone),
-				"মূল সড়কের জ্যাম এড়াতে গলির শর্টকাট ও orই-লেন ব্যবহার please।",
+				"মূল সড়কের জ্যাম এড়াতে গলির শর্টকাট ও বাই-লেন ব্যবহার please।",
 				"পিক আওয়ারে শিফট বুক করে রাখলে অগ্রাধিকার order ও বোনাস পাবেন।",
 			}
 		}

@@ -313,7 +313,7 @@ Tone: Respectful, reassuring, and concise. Reply in Bengali if user asks in Beng
 		}(),
 	)
 
-	reply := "your orর্তার for ধন্যorদ। আমাদের ম সার্বক্ষণিক your সেorয় নিয়োজিত। বিস্তারিত কোনো problem হলে please আমাদের সাপোর্ট whatট তৈরি please।"
+	reply := "your বার্তার for ধন্যবাদ। আমাদের ম সার্বক্ষণিক your সেবায় নিয়োজিত। বিস্তারিত কোনো problem হলে please আমাদের সাপোর্ট whatট তৈরি please।"
 	if lang == "en" {
 		reply = "Thank you for reaching out. If you are experiencing an order issue, please open a support ticket and our team will resolve it swiftly."
 	}

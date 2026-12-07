@@ -32,7 +32,7 @@ func decodeAPIError(t *testing.T, rec *httptest.ResponseRecorder) apiError {
 	return out
 }
 
-func TestWriteAuthErrorGivesFriendlyBilingualMessages(t *testing.T) {
+func TestWriteAuthErrorGivesFriendlyMessages(t *testing.T) {
 	cases := []struct {
 		err    error
 		status int
@@ -53,8 +53,9 @@ func TestWriteAuthErrorGivesFriendlyBilingualMessages(t *testing.T) {
 		if rec.Code != c.status || got.Error.Code != c.code {
 			t.Errorf("%v: status %d code %q, want %d %q", c.err, rec.Code, got.Error.Code, c.status, c.code)
 		}
-		if !strings.Contains(got.Message, " | ") {
-			t.Errorf("%s: message is not bilingual: %q", c.code, got.Message)
+		// English only since the English-default sweep; the apps translate on screen.
+		if !strings.Contains(got.Message, " ") {
+			t.Errorf("%s: message is not a sentence: %q", c.code, got.Message)
 		}
 		if strings.Contains(got.Message, c.code) {
 			t.Errorf("%s: machine code leaked into the message: %q", c.code, got.Message)

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { dispatchAccess } from '../_lib/access.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Bike, RefreshCw, Car, Package, Clock, Map as MapIcon, ChevronUp, ChevronDown, ShieldAlert } from 'lucide-svelte';
 	import { goto } from '$app/navigation';
@@ -45,9 +46,12 @@
 	</div>
 
 	<div class="flex items-center gap-2 flex-wrap">
+		{#if dispatchAccess.write}
 		<Button onclick={() => onbook('ride')} class="rounded-xl bg-[#5B4DFF] hover:bg-[#4838F5] text-white text-xs font-black h-9 px-3.5 cursor-pointer shadow-sm" title={t('book_a_ride_by_phone_b')}>
 			<Car class="w-4 h-4 mr-1.5" /> {t('book_ride')}
 		</Button>
+		{/if}
+		{#if dispatchAccess.write}
 		<Button
 			onclick={() => onbook('parcel')}
 			variant="outline"
@@ -56,6 +60,13 @@
 		>
 			<Package class="w-4 h-4 mr-1.5" /> {t('book_parcel')}
 		</Button>
+		{/if}
+		{#if dispatchAccess.admin}
+			<Button variant="outline" size="sm" href="/admin/dispatch/dispatchers" class="rounded-xl text-xs font-bold h-9">
+				{isBn ? 'ডিসপ্যাচার' : 'Dispatchers'}
+			</Button>
+		{/if}
+		{#if dispatchAccess.admin}
 		<Button
 			variant="outline"
 			size="sm"
@@ -66,6 +77,7 @@
 			<ShieldAlert class="w-3.5 h-3.5 mr-1.5" />
 			{isBn ? 'জোন' : 'Zones'}
 		</Button>
+		{/if}
 		<Button
 			variant="outline"
 			size="sm"
