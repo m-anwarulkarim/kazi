@@ -2,7 +2,7 @@
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
 	import { cart } from '$lib/stores/cart.svelte';
-	import { i18n, formatPrice } from '$lib/i18n/index.svelte.js';
+	import { i18n, formatPrice, t } from '$lib/i18n/index.svelte.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { toast } from 'svelte-sonner';
@@ -39,7 +39,7 @@
 </script>
 
 <svelte:head>
-	<title>{isBn ? '৩ডি ও AR ভার্চুয়াল শোরুম | KAZI' : '3D & AR Virtual Showroom | KAZI'}</title>
+	<title>{t('ui_lbl_3d_ar_virtual_showroom_kazi')}</title>
 	<script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/3.5.0/model-viewer.min.js"></script>
 </svelte:head>
 
@@ -51,10 +51,10 @@
 					<Sparkles class="mr-1.5 h-3.5 w-3.5" /> Spatial Commerce • 3D & WebXR
 				</Badge>
 				<h1 class="mt-2 text-2xl font-black sm:text-3xl">
-					{isBn ? 'ইন্টারঅ্যাক্টিভ ৩ডি / AR শোরুম ও মেনু প্রিভিউ' : 'Interactive 3D / AR Product & Menu Showroom'}
+					{t('ui_interactive_3d_ar_product_menu_showroom')}
 				</h1>
 				<p class="mt-1 text-xs text-slate-300">
-					{isBn ? '৩৬০° ঘুরিয়ে ও জুম করে পণ্য দেখুন এবং সরাসরি কার্টে যোগ করুন' : 'Inspect products in 360° interactive perspective / AR WebXR and shop directly'}
+					{t('ui_inspect_products_in_360_interactive_perspe')}
 				</p>
 			</div>
 			<a href="/ecosystem" class="rounded-xl bg-white/10 px-4 py-2 text-xs font-bold hover:bg-white/20">IoT & Lockers Hub</a>
@@ -107,13 +107,13 @@
 						<h2 class="mt-1 text-2xl font-black">{isBn && selected.name_bn ? selected.name_bn : selected.name}</h2>
 						<p class="mt-3 text-3xl font-black text-emerald-400">{formatPrice(Math.round((selected.price || 0) / 100))}</p>
 						<p class="mt-3 text-xs text-slate-400">
-							{isBn ? 'WebXR AR সাপোর্টেড — মোবাইল ক্যামেরায় আপনার টেবিলে প্রিভিউ করতে পারবেন।' : 'Supports 360° spatial rotation and WebXR AR placement directly from your smartphone.'}
+							{t('ui_supports_360_spatial_rotation_and_webxr_ar')}
 						</p>
 					</div>
 
 					<div class="mt-6 space-y-3">
 						<Button class="w-full bg-emerald-500 py-6 text-sm font-black text-slate-950 hover:bg-emerald-400" onclick={() => addToCart(selected)}>
-							<ShoppingBag class="mr-2 h-4 w-4" /> {isBn ? 'কার্টে যোগ করুন' : 'Add to Cart'}
+							<ShoppingBag class="mr-2 h-4 w-4" /> {t('add_to_cart')}
 						</Button>
 					</div>
 				</div>

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { api } from '$lib/api';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import * as Dialog from '$lib/components/ui/dialog/index.js';
 	import * as Select from '$lib/components/ui/select/index.js';
 	import * as Alert from '$lib/components/ui/alert/index.js';
@@ -91,10 +91,10 @@
 	});
 	const markers = $derived([
 		...(point
-			? [{ id: 'chosen', lat: point.lat, lng: point.lng, kind: 'restaurant' as const, label: isBn ? 'স্টোর' : 'Store' }]
+			? [{ id: 'chosen', lat: point.lat, lng: point.lng, kind: 'restaurant' as const, label: t('store') }]
 			: []),
 		...(submitted && (movedKm === null || movedKm > 0.02)
-			? [{ id: 'submitted', lat: submitted.lat, lng: submitted.lng, kind: 'pin' as const, label: isBn ? 'মার্চেন্টের পিন' : 'Merchant pin' }]
+			? [{ id: 'submitted', lat: submitted.lat, lng: submitted.lng, kind: 'pin' as const, label: t('ui_merchant_pin') }]
 			: [])
 	]);
 
@@ -228,7 +228,7 @@
 		<Dialog.Header>
 			<Dialog.Title class="flex items-center gap-2">
 				<MapPin class="h-4 w-4 text-sky-600" />
-				{isBn ? 'স্টোর লোকেশন সেট করুন' : 'Set Store Location'}
+				{t('ui_set_store_location')}
 			</Dialog.Title>
 			<Dialog.Description>{title}</Dialog.Description>
 		</Dialog.Header>
@@ -236,7 +236,7 @@
 		<form onsubmit={submit} class="space-y-4">
 			<!-- Address search -->
 			<div class="relative space-y-1.5">
-				<Label for="loc-search" class="text-xs font-bold">{isBn ? 'ঠিকানা খুঁজুন' : 'Search address'}</Label>
+				<Label for="loc-search" class="text-xs font-bold">{t('ui_search_address')}</Label>
 				<div class="relative">
 					<Search class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
 					<Input
@@ -244,7 +244,7 @@
 						value={query}
 						oninput={(e) => onQuery((e.currentTarget as HTMLInputElement).value)}
 						autocomplete="off"
-						placeholder={isBn ? 'এলাকা, রাস্তা বা ল্যান্ডমার্ক লিখুন...' : 'Area, street or landmark...'}
+						placeholder={t('ui_area_street_or_landmark')}
 						class="h-10 pl-9 pr-9 text-sm"
 					/>
 					{#if searching}
@@ -271,7 +271,7 @@
 			<!-- Service-zone presets (from the zones the admin already manages) -->
 			{#if zones.length > 0}
 				<div class="space-y-1.5">
-					<p class="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">{isBn ? 'সার্ভিস জোন' : 'Service zones'}</p>
+					<p class="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">{t('ui_service_zones')}</p>
 					<div class="flex max-h-20 flex-wrap gap-1.5 overflow-y-auto">
 						{#each zones as z (z.id)}
 							<button
@@ -293,23 +293,23 @@
 			<div class="space-y-1.5">
 				<div class="flex items-center justify-between gap-2">
 					<p class="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-						{isBn ? 'ম্যাপে ক্লিক করে পিন বসান' : 'Click the map to place the pin'}
+						{t('ui_click_the_map_to_place_the_pin')}
 					</p>
 					<div class="flex items-center gap-1.5">
 						{#if submitted}
 							<Button type="button" variant="outline" size="sm" class="h-7 gap-1 text-[11px]" onclick={() => setPoint(submitted.lat, submitted.lng)}>
-								<Undo2 class="h-3 w-3" />{isBn ? 'মার্চেন্টের পিন' : "Merchant's pin"}
+								<Undo2 class="h-3 w-3" />{t('ui_merchant_s_pin')}
 							</Button>
 						{/if}
 						<Button type="button" variant="outline" size="sm" class="h-7 gap-1 text-[11px]" onclick={useDeviceLocation}>
-							<Crosshair class="h-3 w-3" />{isBn ? 'আমার লোকেশন' : 'My location'}
+							<Crosshair class="h-3 w-3" />{t('ui_my_location')}
 						</Button>
 					</div>
 				</div>
 				<LeafletMap center={point ? [point.lat, point.lng] : countryCenter} zoom={point ? 16 : 6} {markers} height="h-64" {onMapClick} />
 				{#if movedKm !== null}
 					<p class="text-[11px] text-muted-foreground">
-						{isBn ? 'মার্চেন্টের দেওয়া পিন থেকে দূরত্ব:' : 'Distance from merchant pin:'}
+						{t('ui_distance_from_merchant_pin')}
 						<Badge variant={movedKm > 2 ? 'destructive' : 'secondary'} class="ml-1">
 							{movedKm < 1 ? `${Math.round(movedKm * 1000)} m` : `${movedKm.toFixed(1)} km`}
 						</Badge>
@@ -321,24 +321,22 @@
 				<Alert.Root class="border-amber-300 bg-amber-50 text-amber-900">
 					<AlertTriangle class="h-4 w-4" />
 					<Alert.Description>
-						{isBn
-							? 'এই কোঅর্ডিনেট নির্বাচিত দেশের সীমার বাইরে। দেশ বা পিন ঠিক আছে কিনা দেখুন।'
-							: 'These coordinates fall outside the selected country. Check the country or the pin.'}
+						{t('ui_these_coordinates_fall_outside_the_selecte')}
 					</Alert.Description>
 				</Alert.Root>
 			{/if}
 
 			<div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
 				<div class="space-y-1.5">
-					<Label for="loc-lat" class="text-[11px] font-bold">{isBn ? 'অক্ষাংশ' : 'Latitude'}</Label>
+					<Label for="loc-lat" class="text-[11px] font-bold">{t('ui_latitude')}</Label>
 					<Input id="loc-lat" type="number" step="any" bind:value={lat} placeholder="—" class="h-9 font-mono text-xs" />
 				</div>
 				<div class="space-y-1.5">
-					<Label for="loc-lng" class="text-[11px] font-bold">{isBn ? 'দ্রাঘিমাংশ' : 'Longitude'}</Label>
+					<Label for="loc-lng" class="text-[11px] font-bold">{t('ui_longitude')}</Label>
 					<Input id="loc-lng" type="number" step="any" bind:value={lng} placeholder="—" class="h-9 font-mono text-xs" />
 				</div>
 				<div class="space-y-1.5">
-					<Label for="loc-country" class="text-[11px] font-bold">{isBn ? 'দেশ' : 'Country'}</Label>
+					<Label for="loc-country" class="text-[11px] font-bold">{t('ui_country')}</Label>
 					<Select.Root type="single" bind:value={country}>
 						<Select.Trigger id="loc-country" class="h-9 w-full text-xs">
 							{COUNTRIES.find((c) => c.value === country)?.label ?? country}
@@ -354,23 +352,23 @@
 
 			<div class="space-y-1.5">
 				<Label for="loc-address" class="text-[11px] font-bold flex items-center gap-1.5">
-					<span>{isBn ? 'ঠিকানা' : 'Address'}</span>
+					<span>{t('address_104')}</span>
 					{#if reverseGeocoding}
 						<Loader2 class="h-3 w-3 animate-spin text-muted-foreground" />
 					{/if}
 				</Label>
-				<Input id="loc-address" bind:value={address} placeholder={isBn ? 'স্টোরের পূর্ণ ঠিকানা' : 'Full store address'} class="h-9 text-xs" />
+				<Input id="loc-address" bind:value={address} placeholder={t('ui_full_store_address')} class="h-9 text-xs" />
 			</div>
 
 			<Dialog.Footer class="gap-2 sm:justify-between">
 				<p class="self-center text-[11px] text-muted-foreground">
-					{point ? '' : isBn ? 'সেভ করতে একটি লোকেশন বেছে নিন।' : 'Pick a location to enable saving.'}
+					{point ? '' : t('ui_pick_a_location_to_enable_saving')}
 				</p>
 				<div class="flex gap-2">
-					<Button type="button" variant="outline" disabled={saving} onclick={() => (open = false)}>{isBn ? 'বাতিল' : 'Cancel'}</Button>
+					<Button type="button" variant="outline" disabled={saving} onclick={() => (open = false)}>{t('p4_cancel')}</Button>
 					<Button type="submit" disabled={!point || saving} class="gap-1.5">
 						{#if saving}<Loader2 class="h-4 w-4 animate-spin" />{:else}<MapPin class="h-4 w-4" />{/if}
-						{isBn ? 'লোকেশন সেভ করুন' : 'Save Location'}
+						{t('ui_save_location')}
 					</Button>
 				</div>
 			</Dialog.Footer>

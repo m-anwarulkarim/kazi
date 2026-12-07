@@ -2,7 +2,7 @@
 	import { MapPinOff } from 'lucide-svelte';
 	import { api } from '$lib/api';
 	import { Button } from '$lib/components/ui/button/index.js';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import { auth } from '$lib/stores/auth.svelte';
 	import { userLocation } from '$lib/stores/location.svelte';
 	import LocationModal from '$lib/components/layout/location-modal.svelte';
@@ -158,21 +158,21 @@
 					<span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><MapPinOff class="h-5 w-5" aria-hidden="true" /></span>
 					<div>
 						<p class="font-bold text-foreground">{isBn ? `${userLocation.areaName || 'এই এলাকায়'} এ এখনো কোনো স্টোর নেই` : `No stores near ${userLocation.areaName || 'this area'} yet`}</p>
-						<p class="text-sm text-muted-foreground">{isBn ? 'অন্য এলাকা বেছে নিয়ে দেখুন কাছে কী আছে।' : 'Pick another area to see what is available around it.'}</p>
+						<p class="text-sm text-muted-foreground">{t('ui_pick_another_area_to_see_what_is_available')}</p>
 					</div>
 				</div>
-				<Button type="button" variant="outline" class="shrink-0 rounded-full" onclick={() => (locationOpen = true)}>{isBn ? 'এলাকা বদলান' : 'Change location'}</Button>
+				<Button type="button" variant="outline" class="shrink-0 rounded-full" onclick={() => (locationOpen = true)}>{t('ui_change_location')}</Button>
 			</div>
 		{:else if status === 'error'}
 			<div class="flex items-center justify-between gap-3 rounded-2xl border border-dashed p-5 text-sm text-muted-foreground">
-				<span>{isBn ? 'লোড করা যায়নি।' : 'Could not load this section.'}</span>
-				<Button type="button" size="sm" variant="outline" onclick={load}>{isBn ? 'আবার চেষ্টা করুন' : 'Try again'}</Button>
+				<span>{t('ui_could_not_load_this_section')}</span>
+				<Button type="button" size="sm" variant="outline" onclick={load}>{t('try_again')}</Button>
 			</div>
 		{:else}
 			<div class="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4" role="list">
 				{#if status === 'loading'}
 					{#each Array(4) as _, i (i)}
-						<div class="animate-pulse overflow-hidden rounded-[1.25rem] border" role="status" aria-label={isBn ? 'লোড হচ্ছে' : 'Loading'}>
+						<div class="animate-pulse overflow-hidden rounded-[1.25rem] border" role="status" aria-label={t('loading_8')}>
 							<div class="{kind === 'stores' ? 'aspect-[16/10]' : 'aspect-[4/3]'} bg-muted"></div>
 							<div class="space-y-2 p-3.5"><div class="h-3 w-3/4 rounded bg-muted"></div><div class="h-3 w-1/2 rounded bg-muted"></div></div>
 						</div>
@@ -188,7 +188,7 @@
 			{#if status === 'ready' && shown.length < stores.length}
 				<div class="mt-5 flex justify-center">
 					<Button type="button" variant="outline" class="rounded-full px-6 font-bold" onclick={() => pages++}>
-						{isBn ? 'আরও দেখুন' : 'See more'} ({stores.length - shown.length})
+						{t('ui_see_more')} ({stores.length - shown.length})
 					</Button>
 				</div>
 			{/if}

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { api } from "$lib/api";
-  import { i18n } from "$lib/i18n";
+  import { i18n, t } from "$lib/i18n";
   import { toast } from "svelte-sonner";
   import {
     Globe, Plus, Pencil, Trash2, Package, Truck, ArrowRight,
@@ -111,7 +111,7 @@
       }
     } catch (err) {
       console.warn("Failed to load shipping zones:", err);
-      toast.error(isBn ? "শিপিং জোন লোড করতে সমস্যা" : "Failed to load shipping zones");
+      toast.error(t('ui_failed_to_load_shipping_zones'));
     } finally {
       loading = false;
     }
@@ -144,11 +144,11 @@
 
   async function saveZone() {
     if (!form.from_country_id || !form.to_country_id) {
-      toast.error(isBn ? "দেশ নির্বাচন করুন" : "Please select both countries");
+      toast.error(t('ui_please_select_both_countries'));
       return;
     }
     if (form.base_rate <= 0) {
-      toast.error(isBn ? "বেস রেট দিন" : "Base rate is required");
+      toast.error(t('ui_base_rate_is_required'));
       return;
     }
 
@@ -168,7 +168,7 @@
       if (editingZone) {
         const res = await api.put(`/admin/shipping-zones/${editingZone.id}`, payload);
         if (res?.success) {
-          toast.success(isBn ? "শিপিং জোন আপডেট হয়েছে" : "Shipping zone updated");
+          toast.success(t('ui_shipping_zone_updated'));
           closeForm();
           loadZones();
           loadStats();
@@ -178,7 +178,7 @@
       } else {
         const res = await api.post("/admin/shipping-zones", payload);
         if (res?.success) {
-          toast.success(isBn ? "শিপিং জোন তৈরি হয়েছে" : "Shipping zone created");
+          toast.success(t('ui_shipping_zone_created'));
           closeForm();
           loadZones();
           loadStats();
@@ -187,7 +187,7 @@
         }
       }
     } catch (err) {
-      toast.error(isBn ? "সেভ করতে সমস্যা" : "Failed to save");
+      toast.error(t('ui_failed_to_save_2'));
     } finally {
       saving = false;
     }
@@ -200,12 +200,12 @@
     try {
       const res = await api.delete(`/admin/shipping-zones/${zone.id}`);
       if (res?.success) {
-        toast.success(isBn ? "মুছে ফেলা হয়েছে" : "Deleted");
+        toast.success(t('ui_deleted'));
         loadZones();
         loadStats();
       }
     } catch {
-      toast.error(isBn ? "মুছতে সমস্যা" : "Delete failed");
+      toast.error(t('ui_delete_failed'));
     }
   }
 
@@ -218,12 +218,12 @@
       if (res?.success) {
         zone.is_active = !zone.is_active;
         toast.success(zone.is_active
-          ? (isBn ? "সক্রিয় করা হয়েছে" : "Activated")
-          : (isBn ? "নিষ্ক্রিয় করা হয়েছে" : "Deactivated"));
+          ? (t('ui_activated'))
+          : (t('ui_deactivated')));
         loadZones();
       }
     } catch {
-      toast.error(isBn ? "স্ট্যাটাস পরিবর্তন করতে সমস্যা" : "Failed to toggle status");
+      toast.error(t('ui_failed_to_toggle_status'));
     }
   }
 
@@ -255,7 +255,7 @@
 </script>
 
 <svelte:head>
-  <title>{isBn ? 'গ্লোবাল শিপিং ম্যানেজমেন্ট' : 'Global Shipping Management'} | KAZI Admin</title>
+  <title>{t('ui_global_shipping_management')} | KAZI Admin</title>
 </svelte:head>
 
 <div class="min-h-screen bg-gray-50 dark:bg-[#04110D] p-4 sm:p-6 lg:p-8">
@@ -266,10 +266,10 @@
       <div>
         <h1 class="text-2xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
           <Globe class="w-7 h-7 text-violet-600" />
-          {isBn ? 'গ্লোবাল শিপিং ম্যানেজমেন্ট' : 'Global Shipping Management'}
+          {t('ui_global_shipping_management')}
         </h1>
         <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">
-          {isBn ? 'শিপিং জোন, রেট এবং গ্লোবাল ডেলিভারি ম্যানেজ করুন' : 'Manage shipping zones, rates, and global delivery'}
+          {t('ui_manage_shipping_zones_rates_and_global_del')}
         </p>
       </div>
       <button
@@ -278,17 +278,17 @@
         class="inline-flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-700 hover:to-indigo-700 text-white rounded-xl text-sm font-semibold shadow-lg shadow-violet-500/25 transition-all"
       >
         <Plus class="w-4 h-4" />
-        {isBn ? 'নতুন শিপিং জোন' : 'New Shipping Zone'}
+        {t('ui_new_shipping_zone')}
       </button>
     </div>
 
     <!-- Stats Cards -->
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
       {#each [
-        { label: isBn ? 'গ্লোবাল মার্চেন্ট' : 'Global Merchants', value: stats.total_global_merchants, icon: Store, color: 'from-violet-500 to-purple-600', bg: 'bg-violet-50 dark:bg-violet-900/20' },
-        { label: isBn ? 'গ্লোবাল পণ্য' : 'Global Products', value: stats.total_global_products, icon: ShoppingBag, color: 'from-indigo-500 to-blue-600', bg: 'bg-indigo-50 dark:bg-indigo-900/20' },
-        { label: isBn ? 'মোট শিপিং জোন' : 'Total Zones', value: stats.total_shipping_zones, icon: Globe, color: 'from-emerald-500 to-teal-600', bg: 'bg-emerald-50 dark:bg-emerald-900/20' },
-        { label: isBn ? 'সক্রিয় জোন' : 'Active Zones', value: stats.active_shipping_zones, icon: TrendingUp, color: 'from-amber-500 to-orange-600', bg: 'bg-amber-50 dark:bg-amber-900/20' },
+        { label: t('ui_global_merchants'), value: stats.total_global_merchants, icon: Store, color: 'from-violet-500 to-purple-600', bg: 'bg-violet-50 dark:bg-violet-900/20' },
+        { label: t('ui_global_products'), value: stats.total_global_products, icon: ShoppingBag, color: 'from-indigo-500 to-blue-600', bg: 'bg-indigo-50 dark:bg-indigo-900/20' },
+        { label: t('ui_total_zones'), value: stats.total_shipping_zones, icon: Globe, color: 'from-emerald-500 to-teal-600', bg: 'bg-emerald-50 dark:bg-emerald-900/20' },
+        { label: t('ui_active_zones'), value: stats.active_shipping_zones, icon: TrendingUp, color: 'from-amber-500 to-orange-600', bg: 'bg-amber-50 dark:bg-amber-900/20' },
       ] as stat}
         <div class="relative overflow-hidden rounded-2xl {stat.bg} border border-gray-200/50 dark:border-gray-800 p-5">
           <div class="flex items-start justify-between">
@@ -314,7 +314,7 @@
       <input
         type="text"
         bind:value={searchQuery}
-        placeholder={isBn ? "দেশ বা ক্যারিয়ার দিয়ে খুঁজুন..." : "Search by country or carrier..."}
+        placeholder={t('ui_search_by_country_or_carrier')}
         class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#0D1F17] text-sm text-gray-900 dark:text-white placeholder-gray-400 focus:ring-2 focus:ring-violet-500/40 focus:border-violet-500 outline-none transition"
       />
     </div>
@@ -330,10 +330,10 @@
           <Globe class="w-10 h-10 text-violet-500" />
         </div>
         <h3 class="text-lg font-semibold text-gray-800 dark:text-gray-200 mb-2">
-          {isBn ? 'কোনো শিপিং জোন নেই' : 'No shipping zones yet'}
+          {t('ui_no_shipping_zones_yet')}
         </h3>
         <p class="text-sm text-gray-500 dark:text-gray-400 max-w-sm mb-4">
-          {isBn ? 'গ্লোবাল ডেলিভারি চালু করতে শিপিং জোন তৈরি করুন' : 'Create shipping zones to enable global delivery between countries'}
+          {t('ui_create_shipping_zones_to_enable_global_del')}
         </p>
         <button
           type="button"
@@ -341,7 +341,7 @@
           class="inline-flex items-center gap-2 px-4 py-2 bg-violet-600 hover:bg-violet-700 text-white rounded-lg text-sm font-medium transition"
         >
           <Plus class="w-4 h-4" />
-          {isBn ? 'প্রথম জোন তৈরি করুন' : 'Create First Zone'}
+          {t('ui_create_first_zone')}
         </button>
       </div>
     {:else}
@@ -350,13 +350,13 @@
           <table class="w-full">
             <thead>
               <tr class="border-b border-gray-100 dark:border-gray-800">
-                <th class="text-left px-5 py-3.5 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">{isBn ? 'রুট' : 'Route'}</th>
-                <th class="text-left px-5 py-3.5 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">{isBn ? 'বেস রেট' : 'Base Rate'}</th>
-                <th class="text-left px-5 py-3.5 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">{isBn ? 'প্রতি কেজি' : 'Per KG'}</th>
-                <th class="text-left px-5 py-3.5 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">{isBn ? 'সময়' : 'Est. Days'}</th>
-                <th class="text-left px-5 py-3.5 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">{isBn ? 'ক্যারিয়ার' : 'Carrier'}</th>
-                <th class="text-left px-5 py-3.5 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">{isBn ? 'স্ট্যাটাস' : 'Status'}</th>
-                <th class="text-right px-5 py-3.5 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">{isBn ? 'অ্যাকশন' : 'Actions'}</th>
+                <th class="text-left px-5 py-3.5 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">{t('route')}</th>
+                <th class="text-left px-5 py-3.5 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">{t('ui_base_rate')}</th>
+                <th class="text-left px-5 py-3.5 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">{t('ui_per_kg')}</th>
+                <th class="text-left px-5 py-3.5 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">{t('ui_est_days')}</th>
+                <th class="text-left px-5 py-3.5 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">{t('ui_carrier')}</th>
+                <th class="text-left px-5 py-3.5 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">{t('comm_col_status')}</th>
+                <th class="text-right px-5 py-3.5 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">{t('actions')}</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-gray-50 dark:divide-gray-800/50">
@@ -390,7 +390,7 @@
                     {#if zone.estimated_days}
                       <span class="inline-flex items-center gap-1 text-xs text-gray-600 dark:text-gray-300">
                         <Clock class="w-3 h-3" />
-                        {zone.estimated_days} {isBn ? 'দিন' : 'days'}
+                        {zone.estimated_days} {t('days')}
                       </span>
                     {:else}
                       <span class="text-xs text-gray-400">—</span>
@@ -418,7 +418,7 @@
                           : 'bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400 hover:bg-gray-200'}"
                     >
                       <span class="w-1.5 h-1.5 rounded-full {zone.is_active ? 'bg-emerald-500' : 'bg-gray-400'}"></span>
-                      {zone.is_active ? (isBn ? 'সক্রিয়' : 'Active') : (isBn ? 'নিষ্ক্রিয়' : 'Inactive')}
+                      {zone.is_active ? (t('active')) : (t('inactive'))}
                     </button>
                   </td>
                   <!-- Actions -->
@@ -428,7 +428,7 @@
                         type="button"
                         onclick={() => openEdit(zone)}
                         class="p-2 rounded-lg text-gray-400 hover:text-violet-600 hover:bg-violet-50 dark:hover:bg-violet-900/30 transition"
-                        title={isBn ? 'সম্পাদনা' : 'Edit'}
+                        title={t('edit')}
                       >
                         <Pencil class="w-4 h-4" />
                       </button>
@@ -436,7 +436,7 @@
                         type="button"
                         onclick={() => deleteZone(zone)}
                         class="p-2 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 transition"
-                        title={isBn ? 'মুছুন' : 'Delete'}
+                        title={t('p4_delete')}
                       >
                         <Trash2 class="w-4 h-4" />
                       </button>
@@ -465,8 +465,8 @@
         <h2 class="text-lg font-bold text-gray-900 dark:text-white flex items-center gap-2">
           <Globe class="w-5 h-5 text-violet-600" />
           {editingZone
-            ? (isBn ? 'শিপিং জোন সম্পাদনা' : 'Edit Shipping Zone')
-            : (isBn ? 'নতুন শিপিং জোন' : 'New Shipping Zone')}
+            ? (t('ui_edit_shipping_zone'))
+            : (t('ui_new_shipping_zone'))}
         </h2>
         <button type="button" onclick={closeForm} class="p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition">
           <X class="w-5 h-5 text-gray-400" />
@@ -478,24 +478,24 @@
         <!-- Route: From → To -->
         <div class="grid grid-cols-2 gap-4">
           <div>
-            <label class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1.5">{isBn ? 'থেকে (দেশ)' : 'From Country'}</label>
+            <label class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1.5">{t('ui_from_country')}</label>
             <select
               bind:value={form.from_country_id}
               class="w-full px-3 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#071510] text-sm text-gray-900 dark:text-white focus:ring-2 focus:ring-violet-500/40 outline-none"
             >
-              <option value="">{isBn ? 'নির্বাচন করুন' : 'Select...'}</option>
+              <option value="">{t('ui_select')}</option>
               {#each countries as c}
                 <option value={c.id}>{c.name} ({c.code})</option>
               {/each}
             </select>
           </div>
           <div>
-            <label class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1.5">{isBn ? 'পর্যন্ত (দেশ)' : 'To Country'}</label>
+            <label class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1.5">{t('ui_to_country')}</label>
             <select
               bind:value={form.to_country_id}
               class="w-full px-3 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#071510] text-sm text-gray-900 dark:text-white focus:ring-2 focus:ring-violet-500/40 outline-none"
             >
-              <option value="">{isBn ? 'নির্বাচন করুন' : 'Select...'}</option>
+              <option value="">{t('ui_select')}</option>
               {#each countries as c}
                 <option value={c.id}>{c.name} ({c.code})</option>
               {/each}
@@ -506,7 +506,7 @@
         <!-- Rates -->
         <div class="grid grid-cols-3 gap-4">
           <div>
-            <label class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1.5">{isBn ? 'বেস রেট' : 'Base Rate'}</label>
+            <label class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1.5">{t('ui_base_rate')}</label>
             <div class="relative">
               <DollarSign class="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400" />
               <input
@@ -520,7 +520,7 @@
             </div>
           </div>
           <div>
-            <label class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1.5">{isBn ? 'প্রতি কেজি' : 'Per KG Rate'}</label>
+            <label class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1.5">{t('ui_per_kg_rate')}</label>
             <div class="relative">
               <DollarSign class="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400" />
               <input
@@ -534,7 +534,7 @@
             </div>
           </div>
           <div>
-            <label class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1.5">{isBn ? 'মুদ্রা' : 'Currency'}</label>
+            <label class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1.5">{t('ui_currency')}</label>
             <select
               bind:value={form.currency}
               class="w-full px-3 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#071510] text-sm text-gray-900 dark:text-white focus:ring-2 focus:ring-violet-500/40 outline-none"
@@ -553,7 +553,7 @@
         <!-- Estimated Days + Carrier -->
         <div class="grid grid-cols-2 gap-4">
           <div>
-            <label class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1.5">{isBn ? 'আনুমানিক দিন' : 'Estimated Days'}</label>
+            <label class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1.5">{t('ui_estimated_days')}</label>
             <div class="relative">
               <Clock class="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400" />
               <input
@@ -566,13 +566,13 @@
             </div>
           </div>
           <div>
-            <label class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1.5">{isBn ? 'ক্যারিয়ার নাম' : 'Carrier Name'}</label>
+            <label class="block text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1.5">{t('ui_carrier_name')}</label>
             <div class="relative">
               <Truck class="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400" />
               <input
                 type="text"
                 bind:value={form.carrier_name}
-                placeholder={isBn ? 'যেমন: DHL, FedEx' : 'e.g. DHL, FedEx'}
+                placeholder={t('ui_e_g_dhl_fedex')}
                 class="w-full pl-8 pr-3 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#071510] text-sm text-gray-900 dark:text-white placeholder-gray-400 focus:ring-2 focus:ring-violet-500/40 outline-none"
               />
             </div>
@@ -587,7 +587,7 @@
             <div class="absolute left-0.5 top-0.5 w-5 h-5 bg-white rounded-full shadow peer-checked:translate-x-5 transition-transform"></div>
           </div>
           <span class="text-sm font-medium text-gray-700 dark:text-gray-300">
-            {isBn ? 'সক্রিয়' : 'Active'}
+            {t('active')}
           </span>
         </label>
 
@@ -598,7 +598,7 @@
             onclick={closeForm}
             class="px-4 py-2.5 rounded-xl text-sm font-medium text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition"
           >
-            {isBn ? 'বাতিল' : 'Cancel'}
+            {t('p4_cancel')}
           </button>
           <button
             type="submit"
@@ -609,8 +609,8 @@
               <Loader2 class="w-4 h-4 animate-spin" />
             {/if}
             {editingZone
-              ? (isBn ? 'আপডেট করুন' : 'Update Zone')
-              : (isBn ? 'তৈরি করুন' : 'Create Zone')}
+              ? (t('ui_update_zone'))
+              : (t('ui_create_zone'))}
           </button>
         </div>
       </form>

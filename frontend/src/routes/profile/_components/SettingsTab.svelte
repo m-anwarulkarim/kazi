@@ -2,7 +2,7 @@
   import { LogOut, Store, Bike, ChevronRight, Users, ArrowRight, Clock, UserPlus } from "lucide-svelte";
   import { Button } from "$lib/components/ui/button/index.js";
   import { auth } from "$lib/stores/auth.svelte";
-  import { i18n } from "$lib/i18n/index.svelte.js";
+  import { i18n, t } from "$lib/i18n/index.svelte.js";
   import RoleSwitcher from "$lib/components/auth/RoleSwitcher.svelte";
   import AccountSwitcher from "$lib/components/auth/AccountSwitcher.svelte";
   import type { FoodpandaTab } from "../_lib/types";
@@ -35,12 +35,10 @@
 				<div>
 					<h2 class="text-base sm:text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
 						<Users class="w-4.5 h-4.5 text-[#5B4DFF] dark:text-[#00EB79]" />
-						<span>{isBn ? 'অ্যাকাউন্ট ও রোল ম্যানেজমেন্ট' : 'Manage Accounts & Roles'}</span>
+						<span>{t('ui_manage_accounts_roles')}</span>
 					</h2>
 					<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-						{isBn
-							? 'রোল পরিবর্তন করুন অথবা লিংকড অ্যাকাউন্ট যোগ করে ১ ক্লিকে সুইচ করুন।'
-							: 'Switch active roles or add linked accounts for instant switching.'}
+						{t('ui_switch_active_roles_or_add_linked_accounts')}
 					</p>
 				</div>
 				<div class="w-full sm:w-56">
@@ -57,10 +55,10 @@
 		<div class="bg-white dark:bg-slate-900 rounded-3xl p-5 sm:p-7 lg:p-8 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-6">
 			<div>
 				<h2 class="text-base sm:text-lg font-black text-slate-900 dark:text-white">
-					{isBn ? 'সেটিংস ও পছন্দসমূহ' : 'Settings & Preferences'}
+					{t('settings_preferences')}
 				</h2>
 				<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-					{isBn ? 'আপনার নোটিফিকেশন ও অ্যাকাউন্ট প্রেফারেন্স নির্ধারণ করুন।' : 'Configure your notification and account preferences.'}
+					{t('ui_configure_your_notification_and_account_pr')}
 				</p>
 			</div>
 
@@ -68,10 +66,10 @@
 				<div class="flex items-center justify-between p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
 					<div>
 						<div class="text-xs font-bold text-slate-900 dark:text-white">
-							{isBn ? 'SMS ও পুশ নোটিফিকেশন' : 'SMS & Push Notifications'}
+							{t('ui_sms_push_notifications')}
 						</div>
 						<div class="text-[11px] text-slate-500">
-							{isBn ? 'অর্ডার স্ট্যাটাস ও অফারের আপডেট ফোনে পান' : 'Receive order updates and offer alerts on your phone'}
+							{t('ui_receive_order_updates_and_offer_alerts_on_')}
 						</div>
 					</div>
 					<input type="checkbox" checked class="w-4 h-4 rounded border-slate-300 text-[#00EB79] focus:ring-[#00EB79]" />
@@ -80,10 +78,10 @@
 				<div class="flex items-center justify-between p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
 					<div>
 						<div class="text-xs font-bold text-slate-900 dark:text-white">
-							{isBn ? 'প্রমোশনাল ইমেইল ও ডিসকাউন্ট অ্যালার্ট' : 'Promotional Emails & Discount Alerts'}
+							{t('ui_promotional_emails_discount_alerts')}
 						</div>
 						<div class="text-[11px] text-slate-500">
-							{isBn ? 'সাপ্তাহিক স্পেশাল ভাউচার ইমেইলে পান' : 'Get weekly special vouchers delivered via email'}
+							{t('ui_get_weekly_special_vouchers_delivered_via_')}
 						</div>
 					</div>
 					<input type="checkbox" checked class="w-4 h-4 rounded border-slate-300 text-[#00EB79] focus:ring-[#00EB79]" />
@@ -93,7 +91,7 @@
 			<!-- Partner Network -->
 			<div class="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-3">
 				<h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider">
-					{isBn ? 'পার্টনার নেটওয়ার্ক' : 'Partner Network'}
+					{t('ui_partner_network')}
 				</h3>
 				<div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
 					<a
@@ -105,11 +103,11 @@
 							<div class="min-w-0">
 								<span class="text-xs font-bold block truncate">
 									{#if isMerchantApproved}
-										{isBn ? 'মার্চেন্ট পোর্টালে যান' : 'Open Merchant Portal'}
+										{t('ui_open_merchant_portal')}
 									{:else if isMerchantPending}
-										{isBn ? 'মার্চেন্ট আবেদন (অনুমোদনের অপেক্ষায়)' : 'Merchant Application (Pending)'}
+										{t('ui_merchant_application_pending')}
 									{:else}
-										{isBn ? 'মার্চেন্ট হিসেবে যুক্ত হোন' : 'Apply as Merchant'}
+										{t('ui_apply_as_merchant')}
 									{/if}
 								</span>
 							</div>
@@ -130,11 +128,11 @@
 							<div class="min-w-0">
 								<span class="text-xs font-bold block truncate">
 									{#if isRiderApproved}
-										{isBn ? 'রাইডার পোর্টালে যান' : 'Open Rider Portal'}
+										{t('ui_open_rider_portal')}
 									{:else if isRiderPending}
-										{isBn ? 'রাইডার আবেদন (অনুমোদনের অপেক্ষায়)' : 'Rider Application (Pending)'}
+										{t('ui_rider_application_pending')}
 									{:else}
-										{isBn ? 'রাইডার হিসেবে যুক্ত হোন' : 'Apply as Rider'}
+										{t('ui_apply_as_rider')}
 									{/if}
 								</span>
 							</div>
@@ -151,12 +149,12 @@
 				<div class="flex items-center gap-4 flex-wrap text-[11px] text-slate-500 dark:text-slate-400 pt-1">
 					<a href="/merchant/register" class="inline-flex items-center gap-1 hover:text-[#5B4DFF] dark:hover:text-[#00EB79] font-semibold transition-colors">
 						<UserPlus class="w-3.5 h-3.5" />
-						<span>{isBn ? 'নতুন নাম্বারে মার্চেন্ট খুলুন' : 'Register Merchant with another number'}</span>
+						<span>{t('ui_register_merchant_with_another_number')}</span>
 						<ArrowRight class="w-3 h-3" />
 					</a>
 					<a href="/rider/register" class="inline-flex items-center gap-1 hover:text-[#5B4DFF] dark:hover:text-[#00EB79] font-semibold transition-colors">
 						<UserPlus class="w-3.5 h-3.5" />
-						<span>{isBn ? 'নতুন নাম্বারে রাইডার খুলুন' : 'Register Rider with another number'}</span>
+						<span>{t('ui_register_rider_with_another_number')}</span>
 						<ArrowRight class="w-3 h-3" />
 					</a>
 				</div>
@@ -171,7 +169,7 @@
 						class="w-full text-rose-600 border-rose-200 dark:border-rose-900/50 hover:bg-rose-50 dark:hover:bg-rose-950/30 font-bold text-xs h-11 rounded-2xl gap-2 cursor-pointer transition-all"
 					>
 						<LogOut class="w-4 h-4 text-rose-600" />
-						<span>{isBn ? 'অ্যাকাউন্ট থেকে লগআউট করুন' : 'Log Out of Account'}</span>
+						<span>{t('ui_log_out_of_account')}</span>
 					</Button>
 				</div>
 			{/if}

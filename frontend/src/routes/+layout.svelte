@@ -37,7 +37,7 @@
   import FloatingCallWidget from "$lib/components/shared/FloatingCallWidget.svelte";
   import { toast } from "svelte-sonner";
   import { api } from "$lib/api";
-  import { i18n, setCurrency } from "$lib/i18n/index.svelte.js";
+  import { i18n, setCurrency, t } from "$lib/i18n/index.svelte.js";
   import { a11y } from "$lib/stores/accessibility.svelte";
   import { getPublicSettings } from "$lib/utils/public-settings";
   import { savePendingReferral } from "$lib/utils/referral";
@@ -209,9 +209,7 @@
     if (!updated.current || updateToastShown) return;
     updateToastShown = true;
     toast.info(
-      i18n.isBangla
-        ? "নতুন আপডেট পাওয়া গেছে—ক্যাশ পরিষ্কার করে লোড হচ্ছে..."
-        : "New update available — clearing cache & refreshing...",
+      t('ui_new_update_available_clearing_cache_refres'),
       { duration: 5000 }
     );
     void (async () => {
@@ -375,7 +373,7 @@
     {#if auth.isLoggedIn}
       <PushPermissionPrompt
         dock
-        role={i18n.isBangla ? "অর্ডার ও রাইড" : "Orders & Rides"}
+        role={t('ui_orders_rides')}
         storageKey="kazi_customer_push_dismissed"
       />
     {/if}
@@ -390,7 +388,7 @@
       class="fixed bottom-4 left-4 z-[90] inline-flex items-center gap-2 rounded-full bg-slate-900 px-3.5 py-2 text-xs font-bold text-white shadow-xl ring-2 ring-emerald-400/80 transition hover:bg-slate-800 cursor-pointer"
     >
       <span class="h-2 w-2 rounded-full bg-emerald-400 animate-pulse"></span>
-      {i18n.isBangla ? "টেস্ট সেশন শেষ • অ্যাডমিনে ফিরুন" : "Test Session • Return to Admin"}
+      {t('ui_test_session_return_to_admin')}
     </button>
   {/if}
 </div>

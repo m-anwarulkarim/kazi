@@ -10,6 +10,7 @@
   several tables (e.g. 4+4+4+4+4 for a 20-guest group) into one reservation.
 -->
 <script lang="ts">
+	import { t } from '$lib/i18n/index.svelte.js';
 	import FloorPlan from './FloorPlan.svelte';
 	import { scale } from 'svelte/transition';
 	import { featureLabel, type FloorArea, type FloorTable, type Selection } from './types';
@@ -126,7 +127,7 @@
 			<div class="flex items-center gap-2">
 				<Compass class="w-4 h-4 text-[#00B860] shrink-0" />
 				<h2 class="font-extrabold text-sm sm:text-base truncate">
-					{restaurantName || (isBn ? 'রেস্টুরেন্ট ফ্লোর ম্যাপ' : 'Restaurant Floor Map')}
+					{restaurantName || (t('ui_restaurant_floor_map'))}
 				</h2>
 			</div>
 			{#if subtitle}
@@ -140,7 +141,7 @@
 					class="inline-flex items-center gap-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-[11px] font-bold text-slate-700 dark:text-slate-200 hover:border-[#00B860] transition-colors"
 				>
 					<ExternalLink class="w-3.5 h-3.5" />
-					<span class="hidden sm:inline">{isBn ? 'আলাদা পেজে দেখুন' : 'Full Page'}</span>
+					<span class="hidden sm:inline">{t('ui_full_page')}</span>
 				</a>
 			{/if}
 			{#if showClose && onclose}
@@ -148,7 +149,7 @@
 					type="button"
 					onclick={onclose}
 					class="rounded-xl p-1.5 text-slate-500 hover:bg-slate-200/70 dark:hover:bg-slate-800 cursor-pointer"
-					aria-label={isBn ? 'বন্ধ করুন' : 'Close'}
+					aria-label={t('close_79')}
 				>
 					<X class="w-5 h-5" />
 				</button>
@@ -176,7 +177,7 @@
 						<span class="rounded-full px-1.5 py-0.5 text-[10px] font-extrabold {areaIdx === i
 							? 'bg-white/20 dark:bg-black/20'
 							: freeCount > 0 ? 'bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300' : 'bg-slate-100 dark:bg-slate-800 text-slate-400'}">
-							{bnNum(freeCount)} {isBn ? 'খালি' : 'free'}
+							{bnNum(freeCount)} {t('ui_free')}
 						</span>
 					</button>
 				{/each}
@@ -186,7 +187,7 @@
 		{#if multiSelect}
 			<div class="flex items-center gap-1.5 text-[11px] font-bold text-indigo-600 dark:text-indigo-300">
 				<Layers class="w-3.5 h-3.5" />
-				{isBn ? 'একাধিক টেবিল বাছা যাবে — বড় পার্টির জন্য যতগুলো দরকার ট্যাপ করুন' : 'Multi-select on — tap as many tables as your party needs'}
+				{t('ui_multi_select_on_tap_as_many_tables_as_your')}
 			</div>
 		{/if}
 
@@ -194,19 +195,19 @@
 		<div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-semibold text-slate-600 dark:text-slate-400">
 			<span class="inline-flex items-center gap-1.5">
 				<span class="w-3 h-3 rounded-sm bg-[#ecfdf5] border-2 border-[#10b981]"></span>
-				{isBn ? 'খালি (বাছাইযোগ্য)' : 'Available'}
+				{t('ui_available')}
 			</span>
 			<span class="inline-flex items-center gap-1.5">
 				<span class="w-3 h-3 rounded-sm bg-[#00EB79] border-2 border-[#047857]"></span>
-				{isBn ? 'নির্বাচিত' : 'Selected'}
+				{t('ui_selected')}
 			</span>
 			<span class="inline-flex items-center gap-1.5">
 				<span class="w-3 h-3 rounded-sm bg-slate-100 border border-slate-300 opacity-60"></span>
-				{isBn ? 'বুকড / অনুপলব্ধ' : 'Booked / Unavailable'}
+				{t('ui_booked_unavailable')}
 			</span>
 			<span class="inline-flex items-center gap-1.5">
 				<span class="w-3 h-1.5 rounded-xs bg-slate-700"></span>
-				{isBn ? 'দেয়াল ও পার্টিশন' : 'Walls & Partitions'}
+				{t('ui_walls_partitions')}
 			</span>
 		</div>
 	</div>
@@ -246,7 +247,7 @@
 					onclick={() => (zoom = Math.max(1, +(zoom - 0.25).toFixed(2)))}
 					disabled={zoom <= 1}
 					class="p-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-35 cursor-pointer"
-					aria-label={isBn ? 'ছোট করুন' : 'Zoom out'}
+					aria-label={t('zoom_out_9')}
 				>
 					<ZoomOut class="w-4 h-4" />
 				</button>
@@ -256,7 +257,7 @@
 					onclick={() => (zoom = Math.min(2.5, +(zoom + 0.25).toFixed(2)))}
 					disabled={zoom >= 2.5}
 					class="p-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-35 cursor-pointer"
-					aria-label={isBn ? 'বড় করুন' : 'Zoom in'}
+					aria-label={t('ui_zoom_in')}
 				>
 					<ZoomIn class="w-4 h-4" />
 				</button>
@@ -266,13 +267,13 @@
 						onclick={() => (zoom = 1)}
 						class="px-2 py-1 rounded-xl text-[10px] font-bold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 cursor-pointer"
 					>
-						{isBn ? 'ফিট' : 'Fit'}
+						{t('ui_fit')}
 					</button>
 				{/if}
 			</div>
 		{:else}
 			<div class="text-center py-12 text-sm text-slate-500">
-				{isBn ? 'ফ্লোর প্ল্যান পাওয়া যায়নি' : 'No floor plan available'}
+				{t('ui_no_floor_plan_available')}
 			</div>
 		{/if}
 	</div>
@@ -291,7 +292,7 @@
 								<Armchair class="w-3 h-3" />
 								{t.code}
 								{#if multiSelect}
-									<button type="button" onclick={() => removeTable(t.id)} class="cursor-pointer hover:text-red-600" aria-label={isBn ? 'সরান' : 'Remove'}>
+									<button type="button" onclick={() => removeTable(t.id)} class="cursor-pointer hover:text-red-600" aria-label={t('ui_remove')}>
 										<X class="w-3 h-3" />
 									</button>
 								{/if}
@@ -310,7 +311,7 @@
 								? isBn
 									? `মোট আসন ${bnNum(totalMinCapacity)}–${bnNum(totalCapacity)} জন (${bnNum(selectedTables.length)}টা টেবিল)`
 									: `Seats ${bnNum(totalMinCapacity)}–${bnNum(totalCapacity)} total (${bnNum(selectedTables.length)} tables)`
-								: `${shapeLabel(selectedTables[0].shape)} · ${bnNum(selectedTables[0].min_capacity)}–${bnNum(selectedTables[0].max_capacity)} ${isBn ? 'জন' : 'guests'}`}
+								: `${shapeLabel(selectedTables[0].shape)} · ${bnNum(selectedTables[0].min_capacity)}–${bnNum(selectedTables[0].max_capacity)} ${t('ui_guests_3')}`}
 						</span>
 					</div>
 				</div>
@@ -321,7 +322,7 @@
 						onclick={() => onselect?.([])}
 						class="rounded-xl text-xs font-bold cursor-pointer"
 					>
-						{isBn ? 'বাতিল' : 'Clear'}
+						{t('ui_clear')}
 					</Button>
 					<Button
 						type="button"
@@ -344,16 +345,12 @@
 				<span class="flex items-center gap-1.5 font-medium">
 					<Maximize2 class="w-4 h-4 text-[#00B860] shrink-0" />
 					{multiSelect
-						? isBn
-							? 'একাধিক সবুজ টেবিলে ট্যাপ করে একসাথে বাছুন — বড় দল হলে কাজে লাগবে।'
-							: 'Tap several green tables to combine them — handy for a big group.'
-						: isBn
-							? 'ম্যাপের যেকোনো সবুজ টেবিলে ট্যাপ করে বিস্তারিত দেখুন ও নির্বাচন করুন। দরকার হলে জুম করুন।'
-							: 'Tap any green table on the map to inspect its spot and select it. Pinch or use + to zoom.'}
+						? t('ui_tap_several_green_tables_to_combine_them_h')
+						: t('ui_tap_any_green_table_on_the_map_to_inspect_')}
 				</span>
 				{#if onconfirm}
 					<Button type="button" variant="outline" size="sm" onclick={() => onconfirm?.([])} class="rounded-xl text-xs font-bold cursor-pointer">
-						{isBn ? 'রেস্টুরেন্ট ঠিক করুক' : 'Let restaurant pick best table'}
+						{t('ui_let_restaurant_pick_best_table')}
 					</Button>
 				{/if}
 			</div>

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
-	import { i18n, formatPrice, formatNumber } from '$lib/i18n/index.svelte.js';
+	import { i18n, formatPrice, formatNumber, t } from '$lib/i18n/index.svelte.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { toast } from 'svelte-sonner';
@@ -39,27 +39,27 @@
 			publish_reel: status === 'approved'
 		});
 		if (res.success) {
-			toast.success(status === 'approved' ? (isBn ? 'অনুমোদিত ও ১৫০ পয়েন্ট দেওয়া হয়েছে!' : 'Approved & 150 pts credited!') : 'Rejected');
+			toast.success(status === 'approved' ? (t('ui_approved_150_pts_credited')) : 'Rejected');
 			await loadAll();
 		}
 	}
 
 	async function toggleCreator(cr: any) {
 		await api.patch(`/admin/creators/${cr.id}/status`, { is_active: !cr.is_active });
-		toast.success(isBn ? 'স্ট্যাটাস আপডেট হয়েছে' : 'Creator status updated');
+		toast.success(t('ui_creator_status_updated'));
 		await loadAll();
 	}
 </script>
 
 <svelte:head>
-	<title>{isBn ? 'রিলস, ক্রিয়েটর ও কাঁচাবাজার | KAZI Admin' : 'Reels, Creators & Wet-Market | KAZI Admin'}</title>
+	<title>{t('ui_reels_creators_wet_market_kazi_admin')}</title>
 </svelte:head>
 
 <div class="mx-auto max-w-6xl space-y-6 pb-10">
 	<div class="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
 		<div>
-			<h1 class="text-xl font-black text-slate-900">{isBn ? 'শপেবল রিলস, ক্রিয়েটর ও কাঁচাবাজার মনিটর' : 'Reels, Creators & Wet-Market Oversight'}</h1>
-			<p class="text-xs text-slate-500">{isBn ? 'UGC রিওয়ার্ড অনুমোদন, ক্রিয়েটর কমিশন এবং কাঁচাবাজার পার্সোনাল শপার অর্ডার' : 'Moderate UGC submissions, manage creator storefronts & monitor wet-market orders'}</p>
+			<h1 class="text-xl font-black text-slate-900">{t('ui_reels_creators_wet_market_oversight')}</h1>
+			<p class="text-xs text-slate-500">{t('ui_moderate_ugc_submissions_manage_creator_st')}</p>
 		</div>
 		<div class="inline-flex rounded-xl bg-slate-100 p-1">
 			<button type="button" onclick={() => (tab = 'ugc')} class="rounded-lg px-3.5 py-1.5 text-xs font-bold {tab === 'ugc' ? 'bg-white text-indigo-600 shadow-xs' : 'text-slate-600'}">

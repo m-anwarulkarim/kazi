@@ -2,7 +2,7 @@
 	import { onMount, onDestroy } from 'svelte';
 	import { api } from '$lib/api';
 	import { callStore } from '$lib/stores/call.svelte';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import { toast } from 'svelte-sonner';
 	import { Phone, PhoneIncoming, PhoneOff, Mic, MicOff, PhoneCall } from 'lucide-svelte';
 
@@ -43,12 +43,8 @@
 				acceptsCalls = next;
 				toast.success(
 					next
-						? isBn
-							? 'কাস্টমার কল রিসিভ চালু করা হয়েছে'
-							: 'Customer calls enabled for your store'
-						: isBn
-							? 'কাস্টমার কল রিসিভ বন্ধ করা হয়েছে'
-							: 'Customer calls paused for your store'
+						? t('ui_customer_calls_enabled_for_your_store')
+						: t('ui_customer_calls_paused_for_your_store')
 				);
 			}
 		} finally {
@@ -99,7 +95,7 @@
 			<button
 				type="button"
 				onclick={() => callStore.endCall()}
-				title={isBn ? 'কল কাটুন' : 'End Call'}
+				title={t('ui_end_call')}
 				class="w-7 h-7 rounded-full bg-rose-600 hover:bg-rose-700 text-white flex items-center justify-center shadow-xs cursor-pointer"
 			>
 				<PhoneOff class="w-3.5 h-3.5" />
@@ -129,16 +125,16 @@
 			<button
 				type="button"
 				onclick={() => callStore.acceptCall(topIncoming.id, 'callee')}
-				title={isBn ? 'কল রিসিভ করুন' : 'Accept Call'}
+				title={t('ui_accept_call')}
 				class="h-7 px-2.5 rounded-full bg-[#00EB79] hover:bg-emerald-300 text-[#04110D] text-[11px] font-black flex items-center gap-1 shadow-sm cursor-pointer"
 			>
 				<Phone class="w-3 h-3" />
-				<span class="hidden sm:inline">{isBn ? 'রিসিভ' : 'Accept'}</span>
+				<span class="hidden sm:inline">{t('ui_accept')}</span>
 			</button>
 			<button
 				type="button"
 				onclick={() => callStore.rejectCall(topIncoming.id)}
-				title={isBn ? 'কল ক্যানসেল করুন' : 'Decline Call'}
+				title={t('ui_decline_call')}
 				class="w-7 h-7 rounded-full bg-rose-600 hover:bg-rose-500 text-white flex items-center justify-center shadow-sm cursor-pointer"
 			>
 				<PhoneOff class="w-3.5 h-3.5" />
@@ -155,12 +151,8 @@
 		onclick={toggleAcceptCalls}
 		disabled={toggling || isAdminLocked}
 		title={isAdminLocked
-			? isBn
-				? 'অ্যাডমিন থেকে নির্ধারিত'
-				: 'Controlled by Admin policy'
-			: isBn
-				? 'কাস্টমার কল রিসিভ অন/অফ করুন'
-				: 'Toggle accepting customer web calls'}
+			? t('ui_controlled_by_admin_policy')
+			: t('ui_toggle_accepting_customer_web_calls')}
 		class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-[11px] font-bold transition-colors {isAdminLocked
 			? 'cursor-not-allowed opacity-85'
 			: 'cursor-pointer'} {effectiveOn
@@ -169,7 +161,7 @@
 	>
 		<PhoneCall class="w-3.5 h-3.5" />
 		<span class="hidden sm:inline">
-			{effectiveOn ? (isBn ? 'কল: চালু' : 'Calls: ON') : isBn ? 'কল: বন্ধ' : 'Calls: OFF'}
+			{effectiveOn ? (t('ui_calls_on')) : t('ui_calls_off')}
 		</span>
 	</button>
 {/if}

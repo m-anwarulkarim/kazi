@@ -2,7 +2,7 @@
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { api } from '$lib/api';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import { UtensilsCrossed, Star, MapPin, ArrowRight, Users, Clock, Sparkles } from 'lucide-svelte';
 
 	let isBn = $derived(i18n.isBangla);
@@ -41,16 +41,16 @@
 				</div>
 				<div>
 					<h2 class="text-base sm:text-lg font-black text-slate-900 dark:text-white">
-						{isBn ? 'ডাইন-ইন বুকিং' : 'Dine-In Booking'}
+						{t('ui_dine_in_booking')}
 					</h2>
-					<p class="text-[11px] text-slate-500">{isBn ? 'এখনই টেবিল রিজার্ভ করুন' : 'Book a table right now'}</p>
+					<p class="text-[11px] text-slate-500">{t('ui_book_a_table_right_now')}</p>
 				</div>
 			</div>
 			<button
 				onclick={() => goto('/dine-in')}
 				class="flex items-center gap-1 text-xs font-bold text-[#00B860] hover:text-emerald-600 cursor-pointer transition-colors"
 			>
-				{isBn ? 'সব দেখুন' : 'See all'} <ArrowRight class="w-3.5 h-3.5" />
+				{t('ui_see_all')} <ArrowRight class="w-3.5 h-3.5" />
 			</button>
 		</div>
 
@@ -76,7 +76,7 @@
 						{/if}
 						{#if r.available_slots > 0}
 							<div class="absolute top-2 right-2 bg-[#00EB79] text-[#04110D] text-[9px] font-black px-2 py-0.5 rounded-full shadow-sm">
-								{r.available_slots} {isBn ? 'খালি' : 'open'}
+								{r.available_slots} {t('ui_open_4')}
 							</div>
 						{/if}
 					</div>
@@ -96,7 +96,7 @@
 								<span></span>
 							{/if}
 							<span class="text-[10px] font-bold text-[#00B860] flex items-center gap-0.5">
-								<Sparkles class="w-3 h-3" />{isBn ? 'বুক' : 'Book'}
+								<Sparkles class="w-3 h-3" />{t('ui_book')}
 							</span>
 						</div>
 					</div>

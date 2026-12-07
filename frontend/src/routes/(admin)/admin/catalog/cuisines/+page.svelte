@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { api } from "$lib/api";
-  import { i18n } from "$lib/i18n/index.svelte.js";
+  import { i18n, t } from "$lib/i18n/index.svelte.js";
   import { toast } from "svelte-sonner";
   import { Button } from "$lib/components/ui/button/index.js";
   import { Input } from "$lib/components/ui/input/index.js";
@@ -140,7 +140,7 @@
       await api.put(`/admin/cuisines/${prodCuisine.id}/products`, {
         product_ids: selectedProdIds,
       });
-      toast.success(isBn ? "কুইজিনের প্রোডাক্ট আপডেট হয়েছে" : "Cuisine products updated");
+      toast.success(t('ui_cuisine_products_updated'));
       prodModalOpen = false;
     } catch (err: any) {
       toast.error(err?.message || "Failed to save cuisine products");
@@ -243,12 +243,8 @@
       }
       toast.success(
         nestedCuisinesEnabled
-          ? isBn
-            ? "সাব-কুইজিন চালু করা হয়েছে (অ্যাডমিন ও কাস্টমার পেজে দেখাবে)"
-            : "Nested sub-cuisines enabled across Admin & Public pages"
-          : isBn
-            ? "সাব-কুইজিন বন্ধ করা হয়েছে — এখন শুধু রুট কুইজিন দেখাবে"
-            : "Nested sub-cuisines disabled — showing root cuisines only",
+          ? t('ui_nested_sub_cuisines_enabled_across_admin_p')
+          : t('ui_nested_sub_cuisines_disabled_showing_root_'),
       );
       await fetchCuisines();
     } catch (err: any) {
@@ -306,7 +302,7 @@
     const en = newSugEn.trim();
     if (!en) return;
     if (fSuggestions.some((s) => s.category_name.toLowerCase() === en.toLowerCase())) {
-      toast.error(isBn ? "এই ক্যাটাগরিটি ইতিমধ্যে যুক্ত আছে" : "Already added");
+      toast.error(t('ui_already_added'));
       return;
     }
     fSuggestions = [
@@ -328,7 +324,7 @@
   async function saveCuisine(e: Event) {
     e.preventDefault();
     if (fName.trim().length < 2) {
-      toast.error(isBn ? "কুইজিনের নাম কমপক্ষে ২ অক্ষরের হতে হবে" : "Cuisine name must be at least 2 characters");
+      toast.error(t('ui_cuisine_name_must_be_at_least_2_characters'));
       return;
     }
     saving = true;
@@ -351,10 +347,10 @@
     try {
       if (modalMode === "create") {
         await api.post("/admin/cuisines", payload);
-        toast.success(isBn ? "নতুন কুইজিন তৈরি হয়েছে" : "Cuisine created");
+        toast.success(t('ui_cuisine_created'));
       } else if (editingId) {
         await api.put(`/admin/cuisines/${editingId}`, payload);
-        toast.success(isBn ? "কুইজিন আপডেট হয়েছে" : "Cuisine updated");
+        toast.success(t('ui_cuisine_updated'));
       }
       modalOpen = false;
       await fetchCuisines();
@@ -389,7 +385,7 @@
     if (!confirm(isBn ? `"${c.name}" কুইজিনটি ডিলিট করতে চান?` : `Delete cuisine "${c.name}"?`)) return;
     try {
       await api.delete(`/admin/cuisines/${c.id}`);
-      toast.success(isBn ? "কুইজিন ডিলিট করা হয়েছে" : "Cuisine deleted");
+      toast.success(t('ui_cuisine_deleted'));
       await fetchCuisines();
     } catch (err: any) {
       toast.error(err?.message || "Failed to delete cuisine");
@@ -430,7 +426,7 @@
       if (res.success && res.data?.url) {
         if (kind === "icon") fIconUrl = res.data.url;
         else fCoverUrl = res.data.url;
-        toast.success(isBn ? "ছবি আপলোড হয়েছে" : "Image uploaded");
+        toast.success(t('ui_image_uploaded_2'));
       } else {
         toast.error(res.error || res.message || "Upload failed");
       }
@@ -444,7 +440,7 @@
 </script>
 
 <svelte:head>
-  <title>{isBn ? "কুইজিন ম্যানেজমেন্ট | KAZI Admin" : "Cuisine Management | KAZI Admin"}</title>
+  <title>{t('ui_cuisine_management_kazi_admin')}</title>
 </svelte:head>
 
 <div class="p-4 sm:p-6 max-w-7xl mx-auto space-y-6">
@@ -456,12 +452,10 @@
       </div>
       <div>
         <h1 class="text-xl font-black text-slate-900 dark:text-white">
-          {isBn ? "কুইজিন ম্যানেজমেন্ট" : "Cuisine Management"}
+          {t('ui_cuisine_management')}
         </h1>
         <p class="text-xs text-slate-500 dark:text-slate-400">
-          {isBn
-            ? "মাস্টার কুইজিন তালিকা পরিচালনা করুন — মার্চেন্ট ও কাস্টমাররা এখান থেকেই কুইজিন ব্যবহার করবে"
-            : "Manage master cuisines used by merchants and customers across KAZI"}
+          {t('ui_manage_master_cuisines_used_by_merchants_a')}
         </p>
       </div>
     </div>
@@ -469,11 +463,11 @@
     <div class="flex items-center gap-2">
       <Button variant="outline" size="sm" onclick={fetchCuisines} disabled={loading}>
         <RefreshCw class="w-4 h-4 mr-1.5 {loading ? 'animate-spin' : ''}" />
-        {isBn ? "রিফ্রেশ" : "Refresh"}
+        {t('refresh')}
       </Button>
       <Button size="sm" onclick={() => openCreate()} class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold">
         <Plus class="w-4 h-4 mr-1.5" />
-        {isBn ? "নতুন কুইজিন" : "New Cuisine"}
+        {t('ui_new_cuisine')}
       </Button>
     </div>
   </div>
@@ -495,7 +489,7 @@
       <div>
         <div class="flex items-center gap-2 flex-wrap">
           <p class="text-sm font-black text-slate-900 dark:text-white">
-            {isBn ? "সাব-কুইজিন (নেস্টেড লেয়ার)" : "Nested Sub-Cuisines"}
+            {t('ui_nested_sub_cuisines')}
           </p>
           <span
             class="px-2 py-0.5 rounded-full text-[10px] font-bold {nestedCuisinesEnabled
@@ -503,15 +497,13 @@
               : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'}"
           >
             {nestedCuisinesEnabled
-              ? isBn ? "চালু (মাল্টি-লেয়ার)" : "ON (Multi-level)"
-              : isBn ? "বন্ধ (শুধু রুট কুইজিন)" : "OFF (Root Only)"}
+              ? t('ui_on_multi_level')
+              : t('ui_off_root_only')}
           </span>
         </div>
         <p class="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
           {#if nestedCuisinesEnabled}
-            {isBn
-              ? "কুইজিনের আন্ডারে সাব-কুইজিন অ্যাডমিন প্যানেল ও কাস্টমার পেজে দেখানো হচ্ছে।"
-              : "Multi-level sub-cuisines are visible in both the Admin Panel and Customer storefront."}
+            {t('ui_multi_level_sub_cuisines_are_visible_in_bo')}
           {:else}
             {isBn
               ? `শুধুমাত্র রুট কুইজিন দেখানো হচ্ছে। ${subCuisinesCount}টি সাব-কুইজিন অ্যাডমিন ও কাস্টমার পেজে হাইড আছে (ডেটা নিরাপদ আছে)।`
@@ -549,7 +541,7 @@
         <UtensilsCrossed class="w-5 h-5" />
       </div>
       <div>
-        <p class="text-xs text-slate-500 dark:text-slate-400">{isBn ? "মোট কুইজিন" : "Total Cuisines"}</p>
+        <p class="text-xs text-slate-500 dark:text-slate-400">{t('ui_total_cuisines')}</p>
         <p class="text-2xl font-black text-slate-900 dark:text-white">{totalCount}</p>
       </div>
     </div>
@@ -559,7 +551,7 @@
         <CheckCircle2 class="w-5 h-5" />
       </div>
       <div>
-        <p class="text-xs text-slate-500 dark:text-slate-400">{isBn ? "সক্রিয় কুইজিন" : "Active"}</p>
+        <p class="text-xs text-slate-500 dark:text-slate-400">{t('ui_active_2')}</p>
         <p class="text-2xl font-black text-emerald-600 dark:text-emerald-400">{activeCount}</p>
       </div>
     </div>
@@ -569,7 +561,7 @@
         <Sparkles class="w-5 h-5" />
       </div>
       <div>
-        <p class="text-xs text-slate-500 dark:text-slate-400">{isBn ? "ফিচার্ড (হোমপেজ)" : "Featured"}</p>
+        <p class="text-xs text-slate-500 dark:text-slate-400">{t('ui_featured_2')}</p>
         <p class="text-2xl font-black text-amber-500">{featuredCount}</p>
       </div>
     </div>
@@ -581,15 +573,15 @@
       <Search class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
       <Input
         bind:value={searchQuery}
-        placeholder={isBn ? "কুইজিনের নাম বা স্লাগ দিয়ে খুঁজুন..." : "Search cuisines by name or slug..."}
+        placeholder={t('ui_search_cuisines_by_name_or_slug')}
         class="pl-9 rounded-xl"
       />
     </div>
     <div class="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800/70 p-1 rounded-xl">
       {#each [
-        { key: "all", label: isBn ? "সব" : "All" },
-        { key: "active", label: isBn ? "সক্রিয়" : "Active" },
-        { key: "featured", label: isBn ? "ফিচার্ড" : "Featured" },
+        { key: "all", label: t('filter_all') },
+        { key: "active", label: t('active') },
+        { key: "featured", label: t('featured') },
       ] as tab}
         <button
           type="button"
@@ -610,26 +602,26 @@
       <table class="w-full text-left border-collapse">
         <thead>
           <tr class="border-b border-slate-100 dark:border-slate-800 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 bg-slate-50/70 dark:bg-slate-800/40">
-            <th class="py-3 px-4">{isBn ? "ক্রম" : "Order"}</th>
-            <th class="py-3 px-4">{isBn ? "কুইজিন" : "Cuisine"}</th>
-            <th class="py-3 px-4">{isBn ? "কালার" : "Color"}</th>
-            <th class="py-3 px-4">{isBn ? "সাজেস্টেড ক্যাটাগরি" : "Suggested Categories"}</th>
-            <th class="py-3 px-4">{isBn ? "মার্চেন্ট" : "Merchants"}</th>
-            <th class="py-3 px-4">{isBn ? "স্ট্যাটাস" : "Status"}</th>
-            <th class="py-3 px-4 text-right">{isBn ? "অ্যাকশন" : "Actions"}</th>
+            <th class="py-3 px-4">{t('ui_order')}</th>
+            <th class="py-3 px-4">{t('ui_cuisine')}</th>
+            <th class="py-3 px-4">{t('ui_color')}</th>
+            <th class="py-3 px-4">{t('ui_suggested_categories')}</th>
+            <th class="py-3 px-4">{t('merchants')}</th>
+            <th class="py-3 px-4">{t('comm_col_status')}</th>
+            <th class="py-3 px-4 text-right">{t('actions')}</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-slate-100 dark:divide-slate-800 text-sm">
           {#if loading}
             <tr>
               <td colspan="7" class="py-12 text-center text-slate-400 text-xs">
-                {isBn ? "লোড হচ্ছে..." : "Loading cuisines..."}
+                {t('ui_loading_cuisines')}
               </td>
             </tr>
           {:else if filteredCuisines.length === 0}
             <tr>
               <td colspan="7" class="py-12 text-center text-slate-400 text-xs">
-                {isBn ? "কোনো কুইজিন পাওয়া যায়নি" : "No cuisines found"}
+                {t('ui_no_cuisines_found')}
               </td>
             </tr>
           {:else}
@@ -717,7 +709,7 @@
                     <button
                       type="button"
                       onclick={() => toggleFeatured(c)}
-                      title={isBn ? "ফিচার্ড টগল" : "Toggle featured"}
+                      title={t('ui_toggle_featured')}
                       class="p-1.5 rounded-lg transition-colors cursor-pointer {c.is_featured
                         ? 'text-amber-500 bg-amber-500/10'
                         : 'text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'}"
@@ -733,26 +725,26 @@
                         type="button"
                         onclick={() => openCreate(c)}
                         class="px-2.5 py-1.5 rounded-xl text-xs font-bold text-sky-700 dark:text-sky-400 bg-sky-500/10 hover:bg-sky-500/20 transition-colors inline-flex items-center gap-1 cursor-pointer"
-                        title={isBn ? "সাব-ক্যাটাগরি যোগ করুন" : "Add sub-category"}
+                        title={t('ui_add_sub_category')}
                       >
                         <Plus class="w-3.5 h-3.5" />
-                        <span>{isBn ? "সাব" : "Sub"}</span>
+                        <span>{t('ui_sub_2')}</span>
                       </button>
                     {/if}
                     <button
                       type="button"
                       onclick={() => openProductsModal(c)}
                       class="px-2.5 py-1.5 rounded-xl text-xs font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-500/10 hover:bg-emerald-500/20 transition-colors cursor-pointer inline-flex items-center gap-1"
-                      title={isBn ? "প্রোডাক্ট যোগ করুন" : "Manage Products"}
+                      title={t('ui_manage_products')}
                     >
                       <Package class="w-3.5 h-3.5" />
-                      <span>{isBn ? "প্রোডাক্ট" : "Products"}</span>
+                      <span>{t('ui_products')}</span>
                     </button>
                     <button
                       type="button"
                       onclick={() => openEdit(c)}
                       class="p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-                      title={isBn ? "এডিট" : "Edit"}
+                      title={t('co_edit')}
                     >
                       <Pencil class="w-4 h-4" />
                     </button>
@@ -760,7 +752,7 @@
                       type="button"
                       onclick={() => deleteCuisine(c)}
                       class="p-2 rounded-xl text-rose-500 hover:bg-rose-500/10 transition-colors cursor-pointer"
-                      title={isBn ? "ডিলিট" : "Delete"}
+                      title={t('ui_delete')}
                     >
                       <Trash2 class="w-4 h-4" />
                     </button>
@@ -789,8 +781,8 @@
       <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
         <h2 class="text-base font-black text-slate-900 dark:text-white">
           {modalMode === "create"
-            ? isBn ? "নতুন কুইজিন তৈরি করুন" : "Create Cuisine"
-            : isBn ? "কুইজিন এডিট করুন" : "Edit Cuisine"}
+            ? t('ui_create_cuisine')
+            : t('ui_edit_cuisine')}
         </h2>
         <button
           type="button"
@@ -820,14 +812,14 @@
         {#if nestedCuisinesEnabled}
           <div class="space-y-1.5">
             <label for="c-parent" class="text-xs font-bold text-slate-700 dark:text-slate-300 block">
-              {isBn ? "প্যারেন্ট ক্যাটাগরি (খালি = শীর্ষ স্তর)" : "Parent category (empty = top level)"}
+              {t('ui_parent_category_empty_top_level')}
             </label>
             <Select.Root type="single" value={fParentId || "__root"} onValueChange={(v) => (fParentId = v === "__root" ? "" : v)}>
               <Select.Trigger id="c-parent" class="w-full">
-                {fParentId ? (parentOptions.find((o) => o.id === fParentId)?.label ?? "—") : isBn ? "— শীর্ষ স্তর —" : "— Top level —"}
+                {fParentId ? (parentOptions.find((o) => o.id === fParentId)?.label ?? "—") : t('ui_top_level')}
               </Select.Trigger>
               <Select.Content class="max-h-64 overflow-y-auto">
-                <Select.Item value="__root" label="Top level">{isBn ? "— শীর্ষ স্তর —" : "— Top level —"}</Select.Item>
+                <Select.Item value="__root" label="Top level">{t('ui_top_level')}</Select.Item>
                 {#each parentOptions as o (o.id)}
                   <Select.Item value={o.id} label={o.label}>{o.label}</Select.Item>
                 {/each}
@@ -857,7 +849,7 @@
                 />
                 <label class="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 text-xs font-bold hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800">
                   {#if uploading === f.k}<Loader2 class="h-3.5 w-3.5 animate-spin" />{:else}<Upload class="h-3.5 w-3.5" />{/if}
-                  <span>{isBn ? "আপলোড" : "Upload"}</span>
+                  <span>{t('ui_upload')}</span>
                   <input type="file" accept="image/*" class="hidden" onchange={(e) => uploadImage(f.k, e)} />
                 </label>
               </div>
@@ -909,7 +901,7 @@
         <!-- Suggested Categories -->
         <div class="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2">
           <p class="text-xs font-bold text-slate-700 dark:text-slate-300">
-            {isBn ? "সাজেস্টেড ক্যাটাগরি (মার্চেন্টদের অটো-সাজেস্ট দেখাবে)" : "Suggested Categories (Auto-suggested to merchants)"}
+            {t('ui_suggested_categories_auto_suggested_to_mer')}
           </p>
           <div class="flex flex-wrap gap-1.5">
             {#each fSuggestions as sug, i}
@@ -925,18 +917,18 @@
             <Input bind:value={newSugEn} placeholder="Category EN (e.g. Biryani)" class="flex-1" />
             <Input bind:value={newSugBn} placeholder="বাংলা (যেমন: বিরিয়ানি)" class="flex-1" />
             <Button type="button" variant="outline" size="sm" onclick={addSuggestion}>
-              <Plus class="w-4 h-4 mr-1" /> {isBn ? "যোগ" : "Add"}
+              <Plus class="w-4 h-4 mr-1" /> {t('ui_add_2')}
             </Button>
           </div>
         </div>
 
         <div class="pt-4 border-t border-slate-100 dark:border-slate-800 flex justify-end gap-2">
           <Button type="button" variant="outline" onclick={() => (modalOpen = false)}>
-            {isBn ? "বাতিল" : "Cancel"}
+            {t('p4_cancel')}
           </Button>
           <Button type="submit" disabled={saving} class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold">
             <Save class="w-4 h-4 mr-1.5" />
-            {saving ? (isBn ? "সেভ হচ্ছে..." : "Saving...") : (isBn ? "সংরক্ষণ করুন" : "Save Cuisine")}
+            {saving ? (t('ui_saving')) : (t('ui_save_cuisine'))}
           </Button>
         </div>
       </form>
@@ -960,7 +952,7 @@
           <h2 class="text-base font-black text-slate-900 dark:text-white">
             {isBn ? `"${prodCuisine.name}" কুইজিনে প্রোডাক্ট যোগ করুন` : `Assign Products to "${prodCuisine.name}"`}
           </h2>
-          <p class="text-xs text-slate-500">{selectedProdIds.length} {isBn ? "টি সিলেক্টেড" : "selected"}</p>
+          <p class="text-xs text-slate-500">{selectedProdIds.length} {t('ui_selected_2')}</p>
         </div>
         <button type="button" onclick={() => (prodModalOpen = false)} class="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">
           <X class="w-4 h-4" />
@@ -968,14 +960,14 @@
       </div>
 
       <div class="p-4 border-b border-slate-100 dark:border-slate-800">
-        <Input bind:value={prodSearch} placeholder={isBn ? "প্রোডাক্ট বা স্টোরের নাম দিয়ে খুঁজুন..." : "Search products or stores..."} />
+        <Input bind:value={prodSearch} placeholder={t('ui_search_products_or_stores')} />
       </div>
 
       <div class="p-4 overflow-y-auto flex-1 space-y-2">
         {#if prodLoading}
-          <p class="py-8 text-center text-xs text-slate-400">{isBn ? "লোড হচ্ছে..." : "Loading products..."}</p>
+          <p class="py-8 text-center text-xs text-slate-400">{t('ui_loading_products')}</p>
         {:else if filteredModalProducts.length === 0}
-          <p class="py-8 text-center text-xs text-slate-400">{isBn ? "কোনো প্রোডাক্ট পাওয়া যায়নি" : "No products found"}</p>
+          <p class="py-8 text-center text-xs text-slate-400">{t('ui_no_products_found')}</p>
         {:else}
           {#each filteredModalProducts as p (p.id)}
             {@const checked = selectedProdIds.includes(p.id)}
@@ -1008,11 +1000,11 @@
 
       <div class="px-6 py-4 border-t border-slate-100 dark:border-slate-800 flex justify-end gap-2">
         <Button type="button" variant="outline" onclick={() => (prodModalOpen = false)}>
-          {isBn ? "বাতিল" : "Cancel"}
+          {t('p4_cancel')}
         </Button>
         <Button type="button" onclick={saveCuisineProducts} disabled={prodSaving} class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold">
           <Save class="w-4 h-4 mr-1.5" />
-          {prodSaving ? (isBn ? "সেভ হচ্ছে..." : "Saving...") : (isBn ? "সংরক্ষণ করুন" : "Save Products")}
+          {prodSaving ? (t('ui_saving')) : (t('ui_save_products'))}
         </Button>
       </div>
     </div>

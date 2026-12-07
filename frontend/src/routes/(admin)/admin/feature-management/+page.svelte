@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import { Card, CardHeader, CardTitle, CardContent } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -273,7 +273,7 @@
 			const fallback = computeDefaultFlags(typeId);
 			typeFlags = fallback;
 			initialTypeFlags = { ...fallback };
-			toast.warning(isBn ? 'ফিচার ফ্ল্যাগ লোড করা যায়নি, ডিফল্ট দেখানো হচ্ছে' : 'Could not load feature flags, showing defaults');
+			toast.warning(t('ui_could_not_load_feature_flags_showing_defau'));
 		} finally {
 			typeFlagsLoading = false;
 		}
@@ -329,7 +329,7 @@
 			}
 			matrixMap = base;
 		} catch {
-			toast.error(isBn ? 'ম্যাট্রিক্স লোড করা যায়নি' : 'Failed to load matrix');
+			toast.error(t('ui_failed_to_load_matrix'));
 		} finally {
 			matrixLoading = false;
 		}
@@ -358,7 +358,7 @@
 				void loadSummary();
 			}
 		} catch {
-			toast.error(isBn ? 'আপডেট ব্যর্থ হয়েছে' : 'Failed to update flag');
+			toast.error(t('ui_failed_to_update_flag'));
 		} finally {
 			matrixBusyCell = null;
 		}
@@ -414,13 +414,13 @@
 			if (res.success) {
 				initialTypeFlags = { ...typeFlags };
 				typeFlagsDirty = false;
-				toast.success(isBn ? 'সব ফিচার ফ্ল্যাগ একসাথে সেভ হয়েছে' : 'All feature flags saved');
+				toast.success(t('ui_all_feature_flags_saved'));
 				void loadSummary();
 			} else {
-				toast.error(res.error || (isBn ? 'সেভ করতে ব্যর্থ' : 'Failed to save'));
+				toast.error(res.error || (t('p4_failed_to_save')));
 			}
 		} catch {
-			toast.error(isBn ? 'সেভ করতে ব্যর্থ' : 'Failed to save');
+			toast.error(t('p4_failed_to_save'));
 		} finally {
 			typeFlagsSaving = false;
 		}
@@ -455,7 +455,7 @@
 				toast.error(res.error || 'Bulk update failed');
 			}
 		} catch {
-			toast.error(isBn ? 'বাল্ক আপডেট ব্যর্থ' : 'Bulk update failed');
+			toast.error(t('ui_bulk_update_failed'));
 		} finally {
 			bulkApplying = false;
 		}
@@ -483,7 +483,7 @@
 				merchantResults = [];
 			}
 		} catch {
-			toast.error(isBn ? 'মার্চেন্ট তালিকা লোড ব্যর্থ' : 'Failed to load merchants');
+			toast.error(t('ui_failed_to_load_merchants'));
 		} finally {
 			merchantSearching = false;
 		}
@@ -507,7 +507,7 @@
 			merchantOverrides = map;
 		} catch {
 			merchantOverrides = {};
-			toast.error(isBn ? 'ওভাররাইড লোড করা যায়নি' : 'Could not load merchant overrides');
+			toast.error(t('ui_could_not_load_merchant_overrides'));
 		} finally {
 			merchantOverridesLoading = false;
 		}
@@ -548,7 +548,7 @@
 				);
 			}
 		} catch {
-			toast.error(isBn ? 'আপডেট ব্যর্থ হয়েছে' : 'Failed to update override');
+			toast.error(t('ui_failed_to_update_override'));
 		} finally {
 			busyOverrideKey = null;
 		}
@@ -562,9 +562,9 @@
 			await api.delete(`/admin/merchants/${mId}/features`);
 			merchantOverrides = {};
 			syncMerchantOverrideCount(mId, 0);
-			toast.success(isBn ? 'সব ওভাররাইড রিসেট হয়ে ডিফল্টে ফিরেছে' : 'All overrides reset to business-type defaults');
+			toast.success(t('ui_all_overrides_reset_to_business_type_defau'));
 		} catch {
-			toast.error(isBn ? 'রিসেট ব্যর্থ হয়েছে' : 'Failed to reset overrides');
+			toast.error(t('ui_failed_to_reset_overrides'));
 		} finally {
 			resettingAll = false;
 		}
@@ -586,7 +586,7 @@
 </script>
 
 <svelte:head>
-	<title>{isBn ? 'ফিচার ম্যানেজমেন্ট | KAZI Admin' : 'Feature Management | KAZI Admin'}</title>
+	<title>{t('ui_feature_management_kazi_admin')}</title>
 </svelte:head>
 
 <div class="max-w-7xl mx-auto space-y-6 pb-20">
@@ -598,12 +598,10 @@
 			</div>
 			<div>
 				<h1 class="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
-					{isBn ? 'মার্চেন্ট ফিচার ম্যানেজমেন্ট' : 'Feature Management'}
+					{t('ui_feature_management_2')}
 				</h1>
 				<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-					{isBn
-						? 'বিজনেস টাইপ অনুযায়ী ডিফল্ট ফিচার এবং নির্দিষ্ট মার্চেন্টের জন্য কাস্টম ওভাররাইড নিয়ন্ত্রণ করুন'
-						: 'Control merchant portal features by business type defaults and per-merchant overrides'}
+					{t('ui_control_merchant_portal_features_by_busine')}
 				</p>
 			</div>
 		</div>
@@ -618,7 +616,7 @@
 					: 'text-slate-600 dark:text-slate-300 hover:text-slate-900'}"
 			>
 				<Sliders class="w-3.5 h-3.5" />
-				<span>{isBn ? 'টাইপ ডিফল্টস' : 'Type Defaults'}</span>
+				<span>{t('ui_type_defaults')}</span>
 			</button>
 			<button
 				type="button"
@@ -628,7 +626,7 @@
 					: 'text-slate-600 dark:text-slate-300 hover:text-slate-900'}"
 			>
 				<Store class="w-3.5 h-3.5" />
-				<span>{isBn ? 'মার্চেন্ট ওভাররাইড' : 'Merchant Override'}</span>
+				<span>{t('ui_merchant_override')}</span>
 			</button>
 			<button
 				type="button"
@@ -638,7 +636,7 @@
 					: 'text-slate-600 dark:text-slate-300 hover:text-slate-900'}"
 			>
 				<Table2 class="w-3.5 h-3.5" />
-				<span>{isBn ? 'তুলনা ম্যাট্রিক্স' : 'Compare Matrix'}</span>
+				<span>{t('ui_compare_matrix')}</span>
 			</button>
 		</div>
 	</div>
@@ -673,13 +671,13 @@
 						<!-- Quick Presets -->
 						<div class="inline-flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl">
 							<button type="button" onclick={() => applyPreset('minimal')} class="px-2 py-1 rounded-lg text-[10px] font-bold text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-900 cursor-pointer">
-								{isBn ? 'বেসিক' : 'Basic'}
+								{t('ui_basic')}
 							</button>
 							<button type="button" onclick={() => applyPreset('standard')} class="px-2 py-1 rounded-lg text-[10px] font-bold text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-900 cursor-pointer">
-								{isBn ? 'স্ট্যান্ডার্ড' : 'Standard'}
+								{t('ui_standard')}
 							</button>
 							<button type="button" onclick={() => applyPreset('pro')} class="px-2 py-1 rounded-lg text-[10px] font-bold text-[#5B4DFF] hover:bg-white dark:hover:bg-slate-900 cursor-pointer">
-								{isBn ? 'ফুল প্রো' : 'Full Pro'}
+								{t('ui_full_pro')}
 							</button>
 						</div>
 
@@ -691,7 +689,7 @@
 								aria-label="Copy defaults from another type"
 								class="h-8 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-[11px] font-semibold text-slate-700 dark:text-slate-200 outline-none focus:border-[#5B4DFF] cursor-pointer"
 							>
-								<option value="">{isBn ? 'অন্য টাইপ থেকে কপি...' : 'Copy from type...'}</option>
+								<option value="">{t('ui_copy_from_type')}</option>
 								{#each businessTypes.filter((b) => b.id !== selectedTypeId) as b (b.id)}
 									<option value={b.id}>{isBn && b.labelBn ? b.labelBn : b.labelEn}</option>
 								{/each}
@@ -704,15 +702,15 @@
 					<div class="flex items-center gap-2 text-xs font-bold">
 						<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
 							<CheckCircle2 class="w-3.5 h-3.5" />
-							{enabledTypeCount} {isBn ? 'চালু' : 'ON'}
+							{enabledTypeCount} {t('on')}
 						</span>
 						<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500">
 							<XCircle class="w-3.5 h-3.5" />
-							{disabledTypeCount} {isBn ? 'বন্ধ' : 'OFF'}
+							{disabledTypeCount} {t('ui_off')}
 						</span>
 						{#if merchantCountsByType[selectedTypeId]}
 							<span class="text-[11px] font-semibold text-slate-400">
-								· {merchantCountsByType[selectedTypeId]} {isBn ? 'টি স্টোরে প্রযোজ্য' : 'stores affected'}
+								· {merchantCountsByType[selectedTypeId]} {t('ui_stores_affected')}
 							</span>
 						{/if}
 					</div>
@@ -721,7 +719,7 @@
 						<Search class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
 						<input
 							bind:value={featureSearch}
-							placeholder={isBn ? 'ফিচার খুঁজুন (যেমন: KDS, Reels)...' : 'Filter features (e.g. KDS, Reels)...'}
+							placeholder={t('ui_filter_features_e_g_kds_reels')}
 							class="w-full h-9 pl-8 pr-7 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-white outline-none focus:border-[#5B4DFF]"
 						/>
 						{#if featureSearch}
@@ -741,7 +739,7 @@
 		{#if typeFlagsLoading}
 			<div class="py-16 text-center text-xs text-slate-400 flex items-center justify-center gap-2">
 				<Loader2 class="w-4 h-4 animate-spin text-[#5B4DFF]" />
-				<span>{isBn ? 'ফিচার ফ্ল্যাগ লোড হচ্ছে...' : 'Loading feature flags...'}</span>
+				<span>{t('ui_loading_feature_flags')}</span>
 			</div>
 		{:else}
 			<div class="space-y-4">
@@ -763,14 +761,14 @@
 									onclick={() => setGroupFlags(group.keys, true)}
 									class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 cursor-pointer"
 								>
-									{isBn ? 'সব চালু' : 'All ON'}
+									{t('ui_all_on')}
 								</button>
 								<button
 									type="button"
 									onclick={() => setGroupFlags(group.keys, false)}
 									class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-200/70 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-300/70 cursor-pointer"
 								>
-									{isBn ? 'সব বন্ধ' : 'All OFF'}
+									{t('ui_all_off')}
 								</button>
 							</div>
 						</div>
@@ -802,7 +800,7 @@
 			<div class="fixed bottom-5 left-1/2 -translate-x-1/2 z-40 w-[92%] max-w-xl rounded-2xl bg-slate-900 dark:bg-slate-800 text-white px-5 py-3.5 shadow-2xl border border-slate-700 flex items-center justify-between gap-3">
 				<div class="flex items-center gap-2 text-xs font-bold">
 					<span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
-					<span>{isBn ? 'পরিবর্তনগুলো এখনও সেভ করা হয়নি' : 'You have unsaved feature changes'}</span>
+					<span>{t('ui_you_have_unsaved_feature_changes')}</span>
 				</div>
 				<div class="flex items-center gap-2">
 					<Button
@@ -813,7 +811,7 @@
 						class="text-slate-300 hover:text-white hover:bg-white/10 text-xs font-bold rounded-xl cursor-pointer"
 					>
 						<RotateCcw class="w-3.5 h-3.5 mr-1" />
-						{isBn ? 'বাতিল' : 'Discard'}
+						{t('ui_discard')}
 					</Button>
 					<Button
 						type="button"
@@ -827,7 +825,7 @@
 						{:else}
 							<Save class="w-3.5 h-3.5 mr-1.5" />
 						{/if}
-						{isBn ? 'সেভ করুন' : 'Save Changes'}
+						{t('ui_save_changes_2')}
 					</Button>
 				</div>
 			</div>
@@ -860,7 +858,7 @@
 						Force OFF
 					</Button>
 					<Button type="button" variant="outline" size="sm" disabled={bulkApplying} onclick={() => applyBulkMerchantOverride('default')} class="h-8 rounded-lg text-[11px] font-bold cursor-pointer">
-						{isBn ? 'ডিফল্ট' : 'Default'}
+						{t('default')}
 					</Button>
 					<button type="button" onclick={() => (checkedMerchantIds = [])} class="p-1 text-slate-500 hover:text-slate-800 cursor-pointer">
 						<X class="w-4 h-4" />
@@ -871,9 +869,7 @@
 		<div class="p-3.5 rounded-2xl border border-sky-200/80 dark:border-sky-900/50 bg-sky-50/70 dark:bg-sky-950/20 flex items-start gap-3 text-xs text-sky-900 dark:text-sky-200">
 			<Info class="w-4 h-4 text-sky-600 shrink-0 mt-0.5" />
 			<p class="leading-relaxed">
-				{isBn
-					? 'মার্চেন্ট ওভাররাইড বিজনেস টাইপের ডিফল্টের চেয়ে বেশি অগ্রাধিকার পায়। Force ON করলে ফিচারটি ওই মার্চেন্টের সাইডবারে আনলক হবে; Force OFF করলে হাইড ও ব্লক হবে; Default-এ রাখলে বিজনেস টাইপের ডিফল্ট কাজ করবে।'
-					: 'Per-merchant overrides take priority over Business Type Defaults. Force ON unlocks a feature for this store; Force OFF hides & blocks it; Default restores the business-type setting.'}
+				{t('ui_per_merchant_overrides_take_priority_over_')}
 			</p>
 		</div>
 
@@ -883,7 +879,7 @@
 				<div class="p-4 border-b border-slate-100 dark:border-slate-800 space-y-3">
 					<div class="flex items-center justify-between">
 						<h2 class="text-xs font-black uppercase tracking-wider text-slate-500">
-							{isBn ? 'মার্চেন্ট নির্বাচন করুন' : 'Select Merchant'}
+							{t('comm_field_merchant')}
 						</h2>
 						<button
 							type="button"
@@ -901,7 +897,7 @@
 						<input
 							bind:value={merchantSearch}
 							oninput={onSearchInput}
-							placeholder={isBn ? 'নাম, ফোন বা টাইপ দিয়ে খুঁজুন...' : 'Search by name, phone or type...'}
+							placeholder={t('ui_search_by_name_phone_or_type')}
 							class="w-full h-10 pl-9 pr-8 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-white outline-none focus:border-[#5B4DFF]"
 						/>
 						{#if merchantSearch}
@@ -929,7 +925,7 @@
 								? 'bg-[#5B4DFF]/10 text-[#5B4DFF]'
 								: 'bg-slate-100 dark:bg-slate-800 text-slate-500'}"
 						>
-							{isBn ? 'সব মার্চেন্ট' : 'All Stores'}
+							{t('ui_all_stores')}
 						</button>
 						<button
 							type="button"
@@ -941,7 +937,7 @@
 								? 'bg-[#5B4DFF]/10 text-[#5B4DFF]'
 								: 'bg-slate-100 dark:bg-slate-800 text-slate-500'}"
 						>
-							{isBn ? 'শুধু ওভাররাইড যুক্ত' : 'With Overrides'}
+							{t('ui_with_overrides')}
 						</button>
 					</div>
 				</div>
@@ -950,11 +946,11 @@
 					{#if merchantSearching && merchantResults.length === 0}
 						<div class="p-8 text-center text-xs text-slate-400 flex items-center justify-center gap-2">
 							<Loader2 class="w-4 h-4 animate-spin text-[#5B4DFF]" />
-							<span>{isBn ? 'খোঁজা হচ্ছে...' : 'Loading merchants...'}</span>
+							<span>{t('ui_loading_merchants')}</span>
 						</div>
 					{:else if merchantResults.length === 0}
 						<div class="p-8 text-center text-xs text-slate-400">
-							{isBn ? 'কোনো মার্চেন্ট পাওয়া যায়নি' : 'No merchants found'}
+							{t('ui_no_merchants_found')}
 						</div>
 					{:else}
 						{#each merchantResults as m (m.id)}
@@ -1014,12 +1010,10 @@
 							<Store class="w-6 h-6" />
 						</div>
 						<p class="text-sm font-bold text-slate-700 dark:text-slate-200">
-							{isBn ? 'বাম পাশ থেকে একজন মার্চেন্ট সিলেক্ট করুন' : 'Select a merchant from the list'}
+							{t('ui_select_a_merchant_from_the_list')}
 						</p>
 						<p class="text-xs text-slate-400 max-w-sm mx-auto">
-							{isBn
-								? 'মার্চেন্ট সিলেক্ট করলে তার সব ফিচারের ডিফল্ট ও কাস্টম ওভাররাইড এক ক্লিকেই কন্ট্রোল করতে পারবেন।'
-								: 'Once selected, you can toggle any feature between Default, Force ON, or Force OFF in a single click.'}
+							{t('ui_once_selected_you_can_toggle_any_feature_b')}
 						</p>
 					</Card>
 				{:else}
@@ -1037,7 +1031,7 @@
 									{#if activeOverrideCount > 0}
 										<Badge class="bg-[#5B4DFF]/10 text-[#5B4DFF] border border-[#5B4DFF]/20 text-[10px] font-bold">
 											<Sparkles class="w-3 h-3 mr-1" />
-											{activeOverrideCount} {isBn ? 'কাস্টম ওভাররাইড' : 'custom overrides'}
+											{activeOverrideCount} {t('ui_custom_overrides')}
 										</Badge>
 									{/if}
 								</div>
@@ -1051,7 +1045,7 @@
 									<Search class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
 									<input
 										bind:value={featureSearch}
-										placeholder={isBn ? 'ফিচার খুঁজুন...' : 'Filter features...'}
+										placeholder={t('ui_filter_features')}
 										class="w-full h-9 pl-8 pr-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs outline-none focus:border-[#5B4DFF]"
 									/>
 								</div>
@@ -1065,7 +1059,7 @@
 										class="h-9 rounded-xl text-xs font-bold text-rose-600 border-rose-200 hover:bg-rose-50 cursor-pointer"
 									>
 										<RotateCcw class="w-3.5 h-3.5 mr-1" />
-										{isBn ? 'সব রিসেট' : 'Reset All'}
+										{t('ui_reset_all')}
 									</Button>
 								{/if}
 							</div>
@@ -1075,7 +1069,7 @@
 					{#if merchantOverridesLoading}
 						<div class="py-16 text-center text-xs text-slate-400 flex items-center justify-center gap-2">
 							<Loader2 class="w-4 h-4 animate-spin text-[#5B4DFF]" />
-							<span>{isBn ? 'ফিচার ওভাররাইড লোড হচ্ছে...' : 'Loading overrides...'}</span>
+							<span>{t('ui_loading_overrides')}</span>
 						</div>
 					{:else}
 						<div class="space-y-4">
@@ -1118,7 +1112,7 @@
 															? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
 															: 'text-slate-500 hover:text-slate-800'}"
 													>
-														{isBn ? 'ডিফল্ট' : 'Default'} ({defVal ? 'ON' : 'OFF'})
+														{t('default')} ({defVal ? 'ON' : 'OFF'})
 													</button>
 													<button
 														type="button"
@@ -1157,17 +1151,17 @@
 			<div class="px-5 py-3.5 border-b border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
 				<div>
 					<h2 class="text-sm font-black text-slate-900 dark:text-white">
-						{isBn ? 'বিজনেস টাইপ তুলনা ম্যাট্রিক্স' : 'Cross-Type Feature Matrix'}
+						{t('ui_cross_type_feature_matrix')}
 					</h2>
 					<p class="text-[11px] text-slate-500">
-						{isBn ? 'যেকোনো সেলে ক্লিক করে সাথে সাথেই চালু/বন্ধ করুন' : 'Click any cell to toggle a feature immediately for that business type'}
+						{t('ui_click_any_cell_to_toggle_a_feature_immedia')}
 					</p>
 				</div>
 				<div class="relative w-full sm:w-64">
 					<Search class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
 					<input
 						bind:value={featureSearch}
-						placeholder={isBn ? 'ফিচার ফিল্টার করুন...' : 'Filter features...'}
+						placeholder={t('ui_filter_features_2')}
 						class="w-full h-9 pl-8 pr-7 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs outline-none focus:border-[#5B4DFF]"
 					/>
 				</div>
@@ -1176,7 +1170,7 @@
 			{#if matrixLoading}
 				<div class="py-16 text-center text-xs text-slate-400 flex items-center justify-center gap-2">
 					<Loader2 class="w-4 h-4 animate-spin text-[#5B4DFF]" />
-					<span>{isBn ? 'ম্যাট্রিক্স লোড হচ্ছে...' : 'Loading matrix...'}</span>
+					<span>{t('ui_loading_matrix')}</span>
 				</div>
 			{:else}
 				<div class="overflow-x-auto">
@@ -1184,7 +1178,7 @@
 						<thead>
 							<tr class="bg-slate-50/90 dark:bg-slate-800/80 border-b border-slate-200/80 dark:border-slate-800 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
 								<th class="py-3 px-4 sticky left-0 z-10 bg-slate-50 dark:bg-slate-800 min-w-[210px]">
-									{isBn ? 'ফিচার' : 'Feature'}
+									{t('ui_feature')}
 								</th>
 								{#each businessTypes as bt (bt.id)}
 									<th class="py-3 px-3 text-center whitespace-nowrap">
@@ -1242,7 +1236,7 @@
 				<div class="flex items-center gap-2">
 					<History class="w-4 h-4 text-[#5B4DFF]" />
 					<h2 class="text-xs font-black uppercase tracking-wider text-slate-600 dark:text-slate-300">
-						{isBn ? 'সাম্প্রতিক পরিবর্তন (অডিট লগ)' : 'Recent Feature Changes (Audit Trail)'}
+						{t('ui_recent_feature_changes_audit_trail')}
 					</h2>
 				</div>
 				<span class="text-[11px] font-mono text-slate-400">{recentChanges.length}</span>
@@ -1267,9 +1261,9 @@
 <!-- Impact Confirmation Dialog when disabling Type Defaults -->
 <ConfirmDialog
 	open={showImpactConfirm}
-	title={isBn ? 'ফিচার বন্ধ করার নিশ্চিতকরণ' : 'Confirm Disabling Features'}
+	title={t('ui_confirm_disabling_features')}
 	tone="warn"
-	confirmLabel={isBn ? 'হ্যাঁ, সেভ করুন' : 'Yes, Save Changes'}
+	confirmLabel={t('ui_yes_save_changes')}
 	busy={typeFlagsSaving}
 	onconfirm={saveTypeFlags}
 	oncancel={() => (showImpactConfirm = false)}

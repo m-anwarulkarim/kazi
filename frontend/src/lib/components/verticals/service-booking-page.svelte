@@ -137,7 +137,7 @@
 				toast.error(res.error || (isBn ? 'বুকিং ব্যর্থ হয়েছে' : t('booking_failed')));
 			}
 		} catch (e: any) {
-			toast.error(e?.message || (isBn ? 'বুকিং ব্যর্থ হয়েছে' : 'Booking failed'));
+			toast.error(e?.message || (t('ui_booking_failed')));
 		} finally {
 			submitting = false;
 		}
@@ -157,13 +157,13 @@
 			if (res.success) {
 				toast.success(
 					cancelTarget.payment_method === 'wallet' && cancelTarget.payment_status === 'paid'
-						? (isBn ? 'বুকিং বাতিল হয়েছে এবং ওয়ালেটে টাকা ফেরত দেওয়া হয়েছে' : 'Booking cancelled & wallet refunded')
-						: (isBn ? 'বুকিং বাতিল করা হয়েছে' : 'Booking cancelled')
+						? (t('ui_booking_cancelled_wallet_refunded'))
+						: (t('ui_booking_cancelled'))
 				);
 				cancelTarget = null;
 				await Promise.all([loadOffers(), loadUserData()]);
 			} else {
-				toast.error(res.error || (isBn ? 'বাতিল করা যায়নি' : 'Could not cancel'));
+				toast.error(res.error || (t('ui_could_not_cancel')));
 			}
 		} finally {
 			cancelling = false;
@@ -179,12 +179,12 @@
 				comment: rateComment.trim()
 			});
 			if (res.success) {
-				toast.success(isBn ? 'আপনার রিভিউয়ের জন্য ধন্যবাদ!' : 'Thank you for your review!');
+				toast.success(t('ui_thank_you_for_your_review'));
 				rateTarget = null;
 				rateComment = '';
 				await Promise.all([loadOffers(), loadUserData()]);
 			} else {
-				toast.error(res.error || (isBn ? 'রিভিউ সেভ হয়নি' : 'Failed to submit review'));
+				toast.error(res.error || (t('ui_failed_to_submit_review')));
 			}
 		} finally {
 			ratingBusy = false;
@@ -211,7 +211,7 @@
 				class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-bold hover:opacity-90"
 			>
 				<Plus class="w-3.5 h-3.5" />
-				{isBn ? 'অ্যাডমিন: অফার ম্যানেজ করুন' : 'Admin: Manage Offers'}
+				{t('ui_admin_manage_offers')}
 			</a>
 		{/if}
 	</div>
@@ -232,7 +232,7 @@
 		<div class="flex sm:flex-col items-start sm:items-end gap-2 shrink-0">
 			<div class="rounded-2xl bg-white/10 backdrop-blur-md border border-white/15 px-4 py-2.5 text-left sm:text-right">
 				<p class="text-[10px] uppercase tracking-wider text-white/75 font-bold">
-					{isBn ? 'লাইভ সার্ভিস' : 'Live Offers'}
+					{t('ui_live_offers')}
 				</p>
 				<p class="text-2xl font-black font-mono text-[#00EB79]">{offers.length}</p>
 			</div>
@@ -251,7 +251,7 @@
 						: 'bg-white dark:bg-slate-900 border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300'
 				}`}
 			>
-				{isBn ? 'সবগুলো' : 'All'}
+				{t('p4_all_2')}
 			</button>
 			{#each config.categories as cat}
 				<button
@@ -271,7 +271,7 @@
 		<div class="w-full md:w-80 shrink-0">
 			<SearchField
 				bind:value={searchQuery}
-				placeholder={isBn ? 'সার্ভিস বা প্রোভাইডার খুঁজুন (ভয়েস/ছবি/টেক্সট)...' : 'Search offers or providers (text, voice, photo)...'}
+				placeholder={t('ui_search_offers_or_providers_text_voice_phot')}
 				inputClass="h-10 rounded-xl border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 text-xs"
 			/>
 		</div>
@@ -281,7 +281,7 @@
 	{#if loadingOffers}
 		<div class="py-16 flex flex-col items-center justify-center gap-2 text-slate-500">
 			<Loader2 class="w-7 h-7 animate-spin text-[#00EB79]" />
-			<p class="text-xs font-medium">{isBn ? 'সার্ভিস অফার লোড হচ্ছে...' : 'Loading live offers...'}</p>
+			<p class="text-xs font-medium">{t('ui_loading_live_offers')}</p>
 		</div>
 	{:else if filteredOffers.length === 0}
 		<div class="rounded-3xl border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-10 text-center space-y-3">
@@ -290,7 +290,7 @@
 			</div>
 			<h2 class="text-base font-black text-slate-900 dark:text-white">
 				{searchQuery || activeCategory !== 'all'
-					? (isBn ? 'এই ফিল্টারে কোনো অফার পাওয়া যায়নি' : 'No matching offers found')
+					? (t('ui_no_matching_offers_found'))
 					: (isBn ? 'এই সার্ভিসে এখনো কোনো ভেরিফায়েড অফার যুক্ত হয়নি' : t('no_providers_have_joined_this_service_yet'))}
 			</h2>
 			<p class="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
@@ -303,7 +303,7 @@
 					<a href={`/admin/verticals?vertical=${config.slug}`}>
 						<Button size="sm" class="rounded-xl bg-[#00EB79] hover:bg-[#00d16b] text-[#04110D] font-bold text-xs cursor-pointer">
 							<Plus class="w-3.5 h-3.5 mr-1.5" />
-							{isBn ? 'প্রথম সার্ভিস অফার তৈরি করুন' : 'Create First Service Offer'}
+							{t('ui_create_first_service_offer')}
 						</Button>
 					</a>
 				</div>
@@ -336,7 +336,7 @@
 									<span class="font-bold text-slate-900 dark:text-white">{b.service_title}</span>
 									{#if b.seat_labels?.length > 0}
 										<Badge class="bg-slate-100 dark:bg-white/10 text-slate-700 dark:text-slate-200 text-[10px]">
-											{isBn ? 'সিট:' : 'Seats:'} {b.seat_labels.join(', ')}
+											{t('ui_seats_2')} {b.seat_labels.join(', ')}
 										</Badge>
 									{/if}
 								</div>
@@ -366,7 +366,7 @@
 										class="h-8 rounded-lg text-[11px] font-bold cursor-pointer"
 									>
 										<QrCode class="w-3.5 h-3.5 mr-1 text-[#00EB79]" />
-										{isBn ? 'QR পাস' : 'QR Pass'}
+										{t('ui_qr_pass')}
 									</Button>
 								{/if}
 
@@ -379,7 +379,7 @@
 											class="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold"
 										>
 											<Video class="w-3.5 h-3.5" />
-											{isBn ? 'ভিডিও কল' : 'Video Call'}
+											{t('ui_video_call')}
 										</a>
 									{/if}
 									<Button
@@ -389,7 +389,7 @@
 										class="h-8 rounded-lg text-[11px] font-bold cursor-pointer"
 									>
 										<Stethoscope class="w-3.5 h-3.5 mr-1 text-emerald-600" />
-										{isBn ? 'ই-প্রেসক্রিপশন' : 'E-Rx'}
+										{t('ui_e_rx')}
 									</Button>
 								{/if}
 
@@ -405,7 +405,7 @@
 										class="h-8 rounded-lg text-[11px] font-bold cursor-pointer"
 									>
 										<Star class="w-3.5 h-3.5 mr-1 text-amber-500" />
-										{isBn ? 'রেটিং' : 'Rate'}
+										{t('ui_rate')}
 									</Button>
 								{:else if b.rating}
 									<span class="text-[11px] font-bold text-amber-500 inline-flex items-center gap-0.5 px-2">
@@ -421,7 +421,7 @@
 										class="h-8 rounded-lg text-[11px] font-bold text-rose-600 hover:bg-rose-50 cursor-pointer"
 									>
 										<XCircle class="w-3.5 h-3.5 mr-1" />
-										{isBn ? 'বাতিল' : 'Cancel'}
+										{t('p4_cancel')}
 									</Button>
 								{/if}
 							</div>
@@ -452,7 +452,7 @@
 	<Dialog.Content class="max-w-md rounded-3xl p-6 bg-white dark:bg-slate-950">
 		<Dialog.Header>
 			<Dialog.Title class="text-base font-black text-slate-900 dark:text-white">
-				{isBn ? 'বুকিং বাতিল করবেন?' : 'Cancel Booking?'}
+				{t('ui_cancel_booking')}
 			</Dialog.Title>
 			<Dialog.Description class="text-xs text-slate-500 pt-1">
 				{cancelTarget?.payment_method === 'wallet' && cancelTarget?.payment_status === 'paid'
@@ -466,11 +466,11 @@
 		</Dialog.Header>
 		<Dialog.Footer class="flex justify-end gap-2 pt-4">
 			<Button variant="outline" size="sm" onclick={() => (cancelTarget = null)} class="rounded-xl text-xs font-bold cursor-pointer">
-				{isBn ? 'না, থাক' : 'Keep Booking'}
+				{t('ui_keep_booking')}
 			</Button>
 			<Button variant="destructive" size="sm" disabled={cancelling} onclick={confirmCancelBooking} class="rounded-xl text-xs font-bold cursor-pointer">
 				{#if cancelling}<Loader2 class="w-3.5 h-3.5 animate-spin mr-1" />{/if}
-				{isBn ? 'হ্যাঁ, বাতিল করুন' : 'Yes, Cancel'}
+				{t('yes_cancel_106')}
 			</Button>
 		</Dialog.Footer>
 	</Dialog.Content>
@@ -481,7 +481,7 @@
 	<Dialog.Content class="max-w-md rounded-3xl p-6 bg-white dark:bg-slate-950">
 		<Dialog.Header>
 			<Dialog.Title class="text-base font-black text-slate-900 dark:text-white">
-				{isBn ? 'সার্ভিস রেটিং দিন' : 'Rate Your Experience'}
+				{t('ui_rate_your_experience')}
 			</Dialog.Title>
 			<Dialog.Description class="text-xs text-slate-500">
 				{rateTarget?.service_title}
@@ -502,17 +502,17 @@
 			<textarea
 				rows="3"
 				bind:value={rateComment}
-				placeholder={isBn ? 'আপনার অভিজ্ঞতা শেয়ার করুন (ঐচ্ছিক)...' : 'Share a brief review (optional)...'}
+				placeholder={t('ui_share_a_brief_review_optional')}
 				class="w-full p-3 rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-slate-900 text-xs"
 			></textarea>
 		</div>
 		<Dialog.Footer class="flex justify-end gap-2">
 			<Button variant="outline" size="sm" onclick={() => (rateTarget = null)} class="rounded-xl text-xs font-bold cursor-pointer">
-				{isBn ? 'বন্ধ করুন' : 'Cancel'}
+				{t('ui_cancel')}
 			</Button>
 			<Button size="sm" disabled={ratingBusy} onclick={submitRating} class="rounded-xl bg-[#00EB79] hover:bg-[#00d16b] text-[#04110D] text-xs font-black cursor-pointer">
 				{#if ratingBusy}<Loader2 class="w-3.5 h-3.5 animate-spin mr-1" />{/if}
-				{isBn ? 'রেটিং জমা দিন' : 'Submit Review'}
+				{t('ui_submit_review')}
 			</Button>
 		</Dialog.Footer>
 	</Dialog.Content>

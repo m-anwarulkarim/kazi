@@ -155,7 +155,7 @@
 							<div class="absolute top-2 right-2">
 								{#if live && (live.active_offers || 0) > 0}
 									<Badge class="bg-black/65 backdrop-blur-md text-[#00EB79] border border-[#00EB79]/35 text-[10px] font-bold">
-										{live.active_offers} {isBn ? 'অফার' : 'Offers'}
+										{live.active_offers} {t('offers')}
 									</Badge>
 								{:else}
 									<Badge class="bg-black/65 backdrop-blur-md text-[#00EB79] border border-[#00EB79]/35 text-[10px] font-bold">
@@ -181,7 +181,7 @@
 									</span>
 									{#if live && (live.active_offers || 0) > 0}
 										<Badge class="bg-[#00EB79]/15 text-emerald-800 dark:text-[#00EB79] border border-[#00EB79]/25 text-[10px] font-bold">
-											{live.active_offers} {isBn ? 'অফার' : 'Offers'}
+											{live.active_offers} {t('offers')}
 										</Badge>
 									{:else}
 										<Badge class="bg-[#00EB79]/15 text-[#00EB79] border border-[#00EB79]/25 text-[10px] font-bold">

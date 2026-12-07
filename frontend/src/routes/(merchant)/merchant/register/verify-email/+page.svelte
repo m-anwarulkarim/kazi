@@ -4,7 +4,7 @@
   import { page } from "$app/state";
   import { api } from "$lib/api";
   import { auth } from "$lib/stores/auth.svelte";
-  import { i18n } from "$lib/i18n/index.svelte.js";
+  import { i18n, t } from "$lib/i18n/index.svelte.js";
   import { Button } from "$lib/components/ui/button/index.js";
   import { Input } from "$lib/components/ui/input/index.js";
   import { Label } from "$lib/components/ui/label/index.js";
@@ -160,7 +160,7 @@
         {#if loadingSession}
           <div class="flex items-center gap-2 text-sm text-muted-foreground py-10">
             <Loader2 class="w-4 h-4 animate-spin" />
-            <span>{isBn ? "লোড হচ্ছে..." : "Loading..."}</span>
+            <span>{t('loading')}</span>
           </div>
         {:else if sessionError}
           <div class="space-y-4">
@@ -168,7 +168,7 @@
               {sessionError}
             </div>
             <Button onclick={() => goto("/merchant/register")} class="h-11 rounded-xl bg-gradient-to-r from-amber-500 via-orange-600 to-rose-600 text-white font-bold border-0">
-              {isBn ? "আবার শুরু করুন" : "Start over"}
+              {t('ui_start_over')}
             </Button>
           </div>
         {:else}

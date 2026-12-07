@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { api } from '$lib/api';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { toast } from 'svelte-sonner';
 	import {
@@ -109,12 +109,12 @@
 			const res = await api.upload<{ url: string }>('/upload?folder=ads', fd);
 			if (res.success && res.data?.url) {
 				mediaUrl = res.data.url;
-				toast.success(isBn ? 'ইমেজ অপটিমাইজ ও আপলোড সম্পন্ন হয়েছে!' : 'Image optimized & uploaded!');
+				toast.success(t('ui_image_optimized_uploaded'));
 			} else {
 				throw new Error(res.message || 'Upload failed');
 			}
 		} catch (err: any) {
-			toast.error(err?.message || (isBn ? 'ইমেজ আপলোড ব্যর্থ হয়েছে' : 'Failed to upload image'));
+			toast.error(err?.message || (t('ui_failed_to_upload_image')));
 		} finally {
 			uploadingImage = false;
 			if (fileInput) fileInput.value = '';
@@ -123,7 +123,7 @@
 
 	async function generateStyles() {
 		if (!headline.trim() && !body.trim() && !productName.trim()) {
-			toast.error(isBn ? 'অপটিমাইজ করতে অন্তত প্রোডাক্ট বা শিরোনাম লিখুন' : 'Enter a product name or headline first');
+			toast.error(t('ui_enter_a_product_name_or_headline_first'));
 			return;
 		}
 		optimizing = true;
@@ -149,7 +149,7 @@
 				);
 			}
 		} catch (err: any) {
-			toast.error(err?.message || (isBn ? 'স্টাইল জেনারেট ব্যর্থ হয়েছে' : 'Failed to generate ad styles'));
+			toast.error(err?.message || (t('ui_failed_to_generate_ad_styles')));
 		} finally {
 			optimizing = false;
 		}
@@ -171,12 +171,10 @@
 		<div>
 			<h3 class="text-sm font-black text-slate-900 flex items-center gap-1.5">
 				<Wand2 class="w-4 h-4 text-[#5B4DFF]" />
-				{isBn ? 'AI কনটেন্ট ও ইমেজ অপটিমাইজার (৬টি স্টাইল)' : 'AI Content & Image Optimizer (6 Styles)'}
+				{t('ui_ai_content_image_optimizer_6_styles')}
 			</h3>
 			<p class="text-[11px] text-slate-500 mt-0.5">
-				{isBn
-					? 'আপনার ছবি ও লেখা দিন — সিস্টেম অটোমেটিক ৫–৬টি আকর্ষণীয় স্টাইলে অপটিমাইজ করে দেখাবে।'
-					: 'Upload an image and enter basic text — AI will optimize and preview 6 distinct styles.'}
+				{t('ui_upload_an_image_and_enter_basic_text_ai_wi')}
 			</p>
 		</div>
 
@@ -197,10 +195,10 @@
 			>
 				{#if uploadingImage}
 					<Loader2 class="w-3.5 h-3.5 mr-1.5 animate-spin" />
-					{isBn ? 'অপটিমাইজ হচ্ছে...' : 'Optimizing...'}
+					{t('ui_optimizing')}
 				{:else}
 					<Upload class="w-3.5 h-3.5 mr-1.5 text-[#5B4DFF]" />
-					{isBn ? 'ছবি অপটিমাইজ ও আপলোড' : 'Optimize & Upload Image'}
+					{t('ui_optimize_upload_image')}
 				{/if}
 			</Button>
 
@@ -212,10 +210,10 @@
 			>
 				{#if optimizing}
 					<Loader2 class="w-3.5 h-3.5 mr-1.5 animate-spin" />
-					{isBn ? 'তৈরি হচ্ছে...' : 'Generating...'}
+					{t('mcop_menu_generating')}
 				{:else}
 					<Sparkles class="w-3.5 h-3.5 mr-1.5" />
-					{isBn ? '৬টি স্টাইল তৈরি করুন' : 'Generate 6 Styles'}
+					{t('ui_generate_6_styles')}
 				{/if}
 			</Button>
 		</div>
@@ -225,23 +223,23 @@
 	<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
 		<div>
 			<label class="block text-[11px] font-bold text-slate-600 mb-1">
-				{isBn ? 'প্রোডাক্ট / আইটেমের নাম' : 'Product / Item Name'}
+				{t('ui_product_item_name')}
 			</label>
 			<input
 				type="text"
 				bind:value={productName}
-				placeholder={isBn ? 'যেমন: স্পেশাল কাচ্চি বিরিয়ানি' : 'e.g. Special Kacchi Biryani'}
+				placeholder={t('ui_e_g_special_kacchi_biryani')}
 				class="w-full h-9 px-3 rounded-xl border border-slate-200 bg-white text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/25"
 			/>
 		</div>
 		<div>
 			<label class="block text-[11px] font-bold text-slate-600 mb-1">
-				{isBn ? 'অফার / ডিসকাউন্ট (ঐচ্ছিক)' : 'Offer / Discount (optional)'}
+				{t('ui_offer_discount_optional')}
 			</label>
 			<input
 				type="text"
 				bind:value={offerText}
-				placeholder={isBn ? 'যেমন: ২৫% ছাড় বা ফ্রি ডেলিভারি' : 'e.g. 25% OFF or Free Delivery'}
+				placeholder={t('ui_e_g_25_off_or_free_delivery')}
 				class="w-full h-9 px-3 rounded-xl border border-slate-200 bg-white text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/25"
 			/>
 		</div>
@@ -252,7 +250,7 @@
 		<div class="space-y-2.5 pt-1">
 			<div class="flex items-center justify-between">
 				<span class="text-[11px] font-bold text-slate-700">
-					{isBn ? 'যেকোনো একটি অপটিমাইজড স্টাইল বেছে নিন:' : 'Pick any optimized style below:'}
+					{t('ui_pick_any_optimized_style_below')}
 				</span>
 				{#if activeSource}
 					<span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#5B4DFF]/10 text-[#5B4DFF]">
@@ -320,7 +318,7 @@
 								{v.cta_text}
 							</span>
 							<span class="text-[10px] font-bold {isSelected ? 'text-[#5B4DFF]' : 'text-slate-400'}">
-								{isSelected ? (isBn ? 'নির্বাচিত' : 'Selected') : (isBn ? 'সিলেক্ট করুন' : 'Use Style')}
+								{isSelected ? (t('ui_selected')) : (t('ui_use_style'))}
 							</span>
 						</div>
 					</button>

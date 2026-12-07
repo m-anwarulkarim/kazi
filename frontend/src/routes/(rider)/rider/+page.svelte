@@ -278,15 +278,15 @@
 					toast.success(t('delivery_task_accepted'));
 					await Promise.all([fetchRiderOrders(true), fetchAvailableOrders(), loadDriverProfile()]);
 				} else {
-					toast.info(i18n.isBangla ? 'ডেলিভারি অফার ডিক্লাইন করা হয়েছে' : 'Delivery offer declined');
+					toast.info(t('ui_delivery_offer_declined'));
 					await fetchDispatchOffer();
 				}
 			} else {
-				toast.error(res.message || res.error || (i18n.isBangla ? 'অফার রেসপন্স ব্যর্থ হয়েছে' : 'Failed to respond to offer'));
+				toast.error(res.message || res.error || (t('ui_failed_to_respond_to_offer')));
 				pendingOffer = null;
 			}
 		} catch (err: any) {
-			toast.error(formatApiError(err, i18n.isBangla ? 'অফার মেয়াদোত্তীর্ণ হয়েছে' : 'Offer expired or failed'));
+			toast.error(formatApiError(err, t('ui_offer_expired_or_failed')));
 			pendingOffer = null;
 		} finally {
 			respondingOffer = false;
@@ -358,14 +358,14 @@
 		const ok = await riderDuty.toggle();
 		if (ok) {
 			if (nextState) {
-				toast.success(i18n.isBangla ? 'আপনি এখন অনলাইনে আছেন।' : "You are now online.");
+				toast.success(t('ui_you_are_now_online'));
 				startLocationTracking();
 				await Promise.all([fetchAvailableOrders(), fetchRiderOrders(true)]);
 			} else {
-				toast.info(i18n.isBangla ? 'আপনি অফলাইনে গেছেন।' : "You are now offline.");
+				toast.info(t('ui_you_are_now_offline'));
 			}
 		} else {
-			toast.error(i18n.isBangla ? 'স্ট্যাটাস আপডেট ব্যর্থ হয়েছে।' : "Failed to update duty status.");
+			toast.error(t('ui_failed_to_update_duty_status'));
 		}
 	}
 

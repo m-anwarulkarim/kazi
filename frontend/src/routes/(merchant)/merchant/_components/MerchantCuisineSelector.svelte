@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import { toast } from 'svelte-sonner';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { UtensilsCrossed, Search, Check, X, Save, Sparkles } from 'lucide-svelte';
@@ -56,7 +56,7 @@
 			selectedIds = selectedIds.filter((x) => x !== id);
 		} else {
 			if (selectedIds.length >= 10) {
-				toast.error(isBn ? 'সর্বোচ্চ ১০টি কুইজিন সিলেক্ট করা যাবে' : 'Maximum 10 cuisines allowed');
+				toast.error(t('ui_maximum_10_cuisines_allowed'));
 				return;
 			}
 			selectedIds = [...selectedIds, id];
@@ -65,15 +65,15 @@
 
 	async function saveCuisines() {
 		if (selectedIds.length === 0) {
-			toast.error(isBn ? 'কমপক্ষে ১টি কুইজিন সিলেক্ট করুন' : 'Please select at least 1 cuisine');
+			toast.error(t('ui_please_select_at_least_1_cuisine'));
 			return;
 		}
 		saving = true;
 		try {
 			await api.put('/restaurants/my/cuisines', { cuisine_ids: selectedIds });
-			toast.success(isBn ? 'কুইজিন সংরক্ষিত হয়েছে!' : 'Restaurant cuisines saved!');
+			toast.success(t('ui_restaurant_cuisines_saved'));
 		} catch (e: any) {
-			toast.error(e?.message || (isBn ? 'সংরক্ষণ ব্যর্থ হয়েছে' : 'Failed to save cuisines'));
+			toast.error(e?.message || (t('ui_failed_to_save_cuisines')));
 		} finally {
 			saving = false;
 		}
@@ -88,29 +88,27 @@
 			</div>
 			<div>
 				<h2 class="text-sm font-black text-slate-900 dark:text-white">
-					{isBn ? 'আপনার রেস্টুরেন্টের কুইজিন (একাধিক সিলেক্ট)' : 'Restaurant Cuisines (Multi-Select)'}
+					{t('ui_restaurant_cuisines_multi_select')}
 				</h2>
 				<p class="text-[11px] text-slate-500 dark:text-slate-400">
-					{isBn
-						? 'কাস্টমাররা এই কুইজিনগুলো দিয়ে আপনার রেস্টুরেন্ট ও ডিশ খুঁজে পাবে'
-						: 'Customers discover your restaurant and dishes using these cuisines'}
+					{t('ui_customers_discover_your_restaurant_and_dis')}
 				</p>
 			</div>
 		</div>
 		<span class="text-xs font-bold px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
-			{selectedIds.length}/10 {isBn ? 'সিলেক্টেড' : 'Selected'}
+			{selectedIds.length}/10 {t('ui_selected_3')}
 		</span>
 	</div>
 
 	{#if loading}
-		<div class="py-8 text-center text-xs text-slate-400">{isBn ? 'কুইজিন লোড হচ্ছে...' : 'Loading cuisines...'}</div>
+		<div class="py-8 text-center text-xs text-slate-400">{t('ui_loading_cuisines_2')}</div>
 	{:else}
 		<div class="relative">
 			<Search class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
 			<input
 				type="text"
 				bind:value={searchQuery}
-				placeholder={isBn ? 'কুইজিন খুঁজুন (যেমন: Bangladeshi, Chinese)...' : 'Search cuisines...'}
+				placeholder={t('ui_search_cuisines')}
 				class="w-full h-10 pl-9 pr-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
 			/>
 		</div>
@@ -163,7 +161,7 @@
 		<div class="flex justify-end pt-1">
 			<Button type="button" size="sm" onclick={saveCuisines} disabled={saving} class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold">
 				<Save class="w-3.5 h-3.5 mr-1.5" />
-				{saving ? (isBn ? 'সেভ হচ্ছে...' : 'Saving...') : (isBn ? 'কুইজিন সংরক্ষণ করুন' : 'Save Cuisines')}
+				{saving ? (t('ui_saving')) : (t('ui_save_cuisines'))}
 			</Button>
 		</div>
 	{/if}

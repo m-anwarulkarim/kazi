@@ -1160,7 +1160,7 @@
       {#if discoveryLoaded}
         <DiscoverySectionRow
           title={t('premium_picks')}
-          subtitle={isBn ? "অ্যাডমিন নির্বাচিত বিশেষ আয়োজন" : "Admin curated premium selection"}
+          subtitle={t('ui_admin_curated_premium_selection')}
           items={discoveryPremiumPicks}
           showSoldBadge={discoverySettings.show_sold_badge}
           showViewsBadge={discoverySettings.show_views_badge}
@@ -1194,8 +1194,8 @@
     <!-- ========================================== -->
     {#if !isMartMode && discoverySettings.enable_popular && discoveryPopular.length > 0}
       <DiscoverySectionRow
-        title={isBn ? "সবসময়ের জনপ্রিয় রেস্টুরেন্ট" : "All-Time Popular Restaurants"}
-        subtitle={isBn ? "মাসিক ও সর্বকালের সর্বোচ্চ বিক্রি এবং ভিজিট অনুযায়ী" : "Top rated by lifetime orders & visits"}
+        title={t('ui_all_time_popular_restaurants')}
+        subtitle={t('ui_top_rated_by_lifetime_orders_visits')}
         items={discoveryPopular}
         showSoldBadge={discoverySettings.show_sold_badge}
         showViewsBadge={discoverySettings.show_views_badge}
@@ -1231,8 +1231,8 @@
 
     {#if !isMartMode && discoverySettings.enable_favourite_brands && discoveryFavouriteBrands.length > 0}
       <DiscoverySectionRow
-        title={isBn ? "সেরা ১০ ফেভারিট ব্র্যান্ড" : "Top 10 Favourite Brands"}
-        subtitle={isBn ? "কাস্টমারদের সবচেয়ে বেশি পছন্দ ও অর্ডারের ভিত্তিতে" : "Most liked & ordered globally by customers"}
+        title={t('ui_top_10_favourite_brands')}
+        subtitle={t('ui_most_liked_ordered_globally_by_customers')}
         items={discoveryFavouriteBrands}
         showLikesBadge={true}
         showSoldBadge={discoverySettings.show_sold_badge}
@@ -1260,7 +1260,7 @@
     {#if !isMartMode}
       <AutoSlidingAdRow />
       <div class="flex justify-end">
-        <a href="/food/nearby" class="text-sm font-bold text-primary hover:underline">{i18n.isBangla ? 'কাছের সব দোকান দেখুন' : 'See all stores near you'} →</a>
+        <a href="/food/nearby" class="text-sm font-bold text-primary hover:underline">{t('ui_see_all_stores_near_you')} →</a>
       </div>
     {/if}
     <RestaurantCardsGrid
@@ -1292,9 +1292,7 @@
       ].slice(0, 6)}
       <section class="rounded-3xl bg-gradient-to-br from-emerald-50 to-teal-50/70 dark:from-emerald-950/30 dark:to-teal-950/20 border border-emerald-200/70 dark:border-emerald-800/40 p-5 space-y-4">
         <p class="text-sm font-bold text-emerald-900 dark:text-emerald-200">
-          {i18n.isBangla
-            ? "দুঃখিত, এটি পাওয়া যায়নি — তবে আপনার পছন্দ ও চলমান অফার অনুযায়ী এগুলো দেখতে পারেন"
-            : "Not found — here are some popular & offer picks for you"}
+          {t('ui_not_found_here_are_some_popular_offer_pick')}
         </p>
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {#each suggestedDishes as dish}

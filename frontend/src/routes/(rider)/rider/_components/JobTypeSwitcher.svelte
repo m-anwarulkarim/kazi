@@ -80,7 +80,7 @@
 						{i18n.isBangla ? `কাছেই ${formatNumber(availableRidesCount)}টি নতুন প্যাসেঞ্জার রাইড রিকোয়েস্ট এসেছে!` : `You have ${availableRidesCount} new passenger ride request nearby!`}
 					</p>
 					<p class="text-[11px] text-amber-800 mt-0.5">
-						{i18n.isBangla ? 'প্যাসেঞ্জার পিকআপ করতে এখনই রাইড-হেইলিং প্যানেল খুলুন।' : 'Open the Ride Hailing panel to view and accept the ride.'}
+						{t('ui_open_the_ride_hailing_panel_to_view_and_ac')}
 					</p>
 				</div>
 			</div>
@@ -88,7 +88,7 @@
 				href="/rider/rides"
 				class="px-3.5 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shrink-0 shadow-xs transition-colors"
 			>
-				{i18n.isBangla ? 'রাইড দেখুন →' : 'View Ride →'}
+				{t('ui_view_ride')}
 			</a>
 		</div>
 	{/if}

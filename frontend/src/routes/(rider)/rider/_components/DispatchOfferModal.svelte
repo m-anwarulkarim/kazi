@@ -3,7 +3,7 @@
 	import { Bike, Clock, MapPin, Navigation, Store, X, AlertCircle } from 'lucide-svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
-	import { formatNumber, formatPrice, i18n } from '$lib/i18n/index.svelte.js';
+	import { formatNumber, formatPrice, i18n, t } from '$lib/i18n/index.svelte.js';
 	import type { DispatchOffer } from '../_lib/types';
 
 	let {
@@ -47,7 +47,7 @@
 		class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4"
 		role="dialog"
 		aria-modal="true"
-		aria-label={i18n.isBangla ? 'নতুন ডেলিভারি অফার' : 'New Delivery Offer'}
+		aria-label={t('ui_new_delivery_offer')}
 	>
 		<div class="w-full max-w-md rounded-3xl bg-white dark:bg-slate-900 border-2 border-[#00EB79] shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200">
 			<!-- Countdown Header -->
@@ -59,7 +59,7 @@
 						</span>
 						<div>
 							<p class="text-[11px] font-bold uppercase tracking-wider text-[#00EB79]">
-								{i18n.isBangla ? 'নতুন ডেলিভারি রিং' : 'Incoming Dispatch Offer'}
+								{t('ui_incoming_dispatch_offer')}
 							</p>
 							<h3 class="text-base font-black leading-tight">
 								#{offer.order_number || offer.order_id.slice(0, 8)}
@@ -85,20 +85,20 @@
 				<!-- Metrics Row -->
 				<div class="grid grid-cols-3 gap-2 text-center">
 					<div class="p-2.5 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700">
-						<p class="text-[10px] font-bold text-slate-500 uppercase">{i18n.isBangla ? 'দূরত্ব' : 'Pickup'}</p>
+						<p class="text-[10px] font-bold text-slate-500 uppercase">{t('ui_pickup')}</p>
 						<p class="text-sm font-black text-slate-900 dark:text-white font-mono mt-0.5">
 							{offer.distance_km.toFixed(1)} km
 						</p>
 					</div>
 					<div class="p-2.5 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700">
-						<p class="text-[10px] font-bold text-slate-500 uppercase">{i18n.isBangla ? 'প্রস্তুতি' : 'Prep'}</p>
+						<p class="text-[10px] font-bold text-slate-500 uppercase">{t('ui_prep')}</p>
 						<p class="text-sm font-black text-slate-900 dark:text-white font-mono mt-0.5">
 							~{offer.estimated_prep_time || 25}m
 						</p>
 					</div>
 					<div class="p-2.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800">
 						<p class="text-[10px] font-bold text-emerald-700 dark:text-emerald-300 uppercase">
-							{offer.payment_method === 'cod' ? 'COD' : (i18n.isBangla ? 'মোট' : 'Order')}
+							{offer.payment_method === 'cod' ? 'COD' : (t('ui_order_3'))}
 						</p>
 						<p class="text-sm font-black text-emerald-800 dark:text-emerald-200 font-mono mt-0.5">
 							{formatPrice(Math.round((offer.total_amount || 0) / 100))}
@@ -112,7 +112,7 @@
 						<Store class="w-4 h-4 text-[#5B4DFF] shrink-0 mt-0.5" />
 						<div class="min-w-0">
 							<p class="font-bold text-slate-900 dark:text-white truncate">
-								{offer.merchant_name || (i18n.isBangla ? 'রেস্তোরাঁ পিকআপ' : 'Restaurant Pickup')}
+								{offer.merchant_name || (t('restaurant_pickup_135'))}
 							</p>
 							{#if offer.merchant_address}
 								<p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-2">{offer.merchant_address}</p>
@@ -123,7 +123,7 @@
 						<MapPin class="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
 						<div class="min-w-0">
 							<p class="font-bold text-slate-900 dark:text-white">
-								{i18n.isBangla ? 'কাস্টমার ঠিকানা' : 'Customer Dropoff'}
+								{t('ui_customer_dropoff')}
 							</p>
 							<p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-2">
 								{offer.delivery_address || '—'}
@@ -136,7 +136,7 @@
 					<div class="p-3 rounded-2xl bg-rose-50/70 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800 space-y-2.5">
 						<p class="text-xs font-bold text-rose-900 dark:text-rose-200 flex items-center gap-1.5">
 							<AlertCircle class="w-3.5 h-3.5" />
-							{i18n.isBangla ? 'কেন ডিক্লাইন করছেন?' : 'Select decline reason'}
+							{t('ui_select_decline_reason')}
 						</p>
 						<div class="flex flex-wrap gap-1.5">
 							{#each DECLINE_REASONS as r}
@@ -158,7 +158,7 @@
 								onclick={() => (showDeclineOptions = false)}
 								class="flex-1 rounded-xl text-xs cursor-pointer"
 							>
-								{i18n.isBangla ? 'ফিরে যান' : 'Back'}
+								{t('ui_back')}
 							</Button>
 							<Button
 								size="sm"
@@ -166,7 +166,7 @@
 								onclick={() => onRespond(offer!.id, false, declineReason)}
 								class="flex-1 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs cursor-pointer"
 							>
-								{i18n.isBangla ? 'ডিক্লাইন নিশ্চিত করুন' : 'Confirm Decline'}
+								{t('ui_confirm_decline')}
 							</Button>
 						</div>
 					</div>
@@ -180,7 +180,7 @@
 							class="h-12 px-4 rounded-2xl border-rose-200 text-rose-600 hover:bg-rose-50 font-bold text-xs cursor-pointer"
 						>
 							<X class="w-4 h-4 mr-1" />
-							{i18n.isBangla ? 'ডিক্লাইন' : 'Decline'}
+							{t('ui_decline_2')}
 						</Button>
 						<Button
 							type="button"
@@ -190,8 +190,8 @@
 						>
 							<Navigation class="w-4 h-4 mr-1.5" />
 							{responding
-								? (i18n.isBangla ? 'অপেক্ষা করুন...' : 'Accepting...')
-								: (i18n.isBangla ? 'অর্ডার গ্রহণ করুন' : 'Accept Delivery')}
+								? (t('ui_accepting'))
+								: (t('ui_accept_delivery'))}
 						</Button>
 					</div>
 				{/if}

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { i18n, formatNumber } from "$lib/i18n/index.svelte.js";
+  import { i18n, formatNumber, t } from "$lib/i18n/index.svelte.js";
   import { Layers, Globe, ShieldCheck } from "lucide-svelte";
   import type { ActiveTab, MerchantCategoryMode } from "../_lib/types.js";
 
@@ -19,12 +19,12 @@
 
   const policyBadgeText = $derived.by(() => {
     if (policyMode === "subcategories_only") {
-      return isBn ? "রুট অ্যাডমিন · সাব মার্চেন্ট" : "Root Admin · Sub Merchant";
+      return t('ui_root_admin_sub_merchant');
     }
     if (policyMode === "read_only") {
-      return isBn ? "লকড (শুধু অ্যাডমিন)" : "Locked (Admin Only)";
+      return t('ui_locked_admin_only');
     }
-    return isBn ? "ফুল পারমিশন" : "Full Access";
+    return t('ui_full_access');
   });
 </script>
 
@@ -32,7 +32,7 @@
 <div
   class="inline-flex flex-wrap items-center gap-1.5 p-1.5 rounded-2xl bg-slate-100/90 dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800"
   role="tablist"
-  aria-label={isBn ? "ক্যাটাগরি ধরণ" : "Category sections"}
+  aria-label={t('ui_category_sections')}
 >
   <button
     type="button"
@@ -45,7 +45,7 @@
       : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'}"
   >
     <Layers class="w-4 h-4" />
-    <span>{isBn ? "স্টোর মেনু ক্যাটাগরি (ট্রি)" : "Store Menu Categories (Tree)"}</span>
+    <span>{t('ui_store_menu_categories_tree')}</span>
     <span
       class="px-2 py-0.5 rounded-full text-[11px] font-extrabold {activeTab ===
       'store'
@@ -67,7 +67,7 @@
       : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'}"
   >
     <Globe class="w-4 h-4" />
-    <span>{isBn ? "গ্লোবাল হোমপেজ ক্যাটাগরি" : "Global Homepage Categories"}</span>
+    <span>{t('ui_global_homepage_categories')}</span>
     <span
       class="px-2 py-0.5 rounded-full text-[11px] font-extrabold {activeTab ===
       'global'
@@ -89,7 +89,7 @@
       : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'}"
   >
     <ShieldCheck class="w-4 h-4" />
-    <span>{isBn ? "মার্চেন্ট পারমিশন ও রুট গভর্ন্যান্স" : "Merchant Permissions & Root Governance"}</span>
+    <span>{t('ui_merchant_permissions_root_governance')}</span>
     <span
       class="px-2 py-0.5 rounded-full text-[10px] font-extrabold {activeTab ===
       'governance'

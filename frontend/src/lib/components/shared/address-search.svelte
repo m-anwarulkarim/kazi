@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import { api } from '$lib/api';
 	import { isValidCoordinate } from '$lib/utils/geo';
 	import { Loader2, MapPin, Search } from 'lucide-svelte';
@@ -142,7 +142,7 @@
 		onkeydown={onKeydown}
 		onfocus={() => { if (suggestions.length > 0) open = true; }}
 		onblur={onBlur}
-		placeholder={placeholder ?? (isBn ? 'যেকোনো ঠিকানা লিখে খুঁজুন...' : 'Search any address worldwide...')}
+		placeholder={placeholder ?? (t('ui_search_any_address_worldwide'))}
 		class={inputClass}
 	/>
 	{#if loading}
@@ -157,7 +157,7 @@
 		>
 			{#if suggestions.length === 0 && searched && !loading}
 				<li class="px-3 py-2 text-slate-400 dark:text-slate-500 italic">
-					{isBn ? 'কোনো ঠিকানা পাওয়া যায়নি' : 'No addresses found'}
+					{t('ui_no_addresses_found')}
 				</li>
 			{:else}
 				{#each suggestions as s, i (s.display_name + s.lat + s.lng)}

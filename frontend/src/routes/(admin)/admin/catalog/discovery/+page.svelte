@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { api } from "$lib/api";
-  import { i18n } from "$lib/i18n/index.svelte.js";
+  import { i18n, t } from "$lib/i18n/index.svelte.js";
   import { toast } from "svelte-sonner";
   import { Button } from "$lib/components/ui/button/index.js";
   import { Input } from "$lib/components/ui/input/index.js";
@@ -136,7 +136,7 @@
     savingSettings = true;
     try {
       await api.put("/admin/discovery/settings", settings);
-      toast.success(isBn ? "ডিসকভারি সেটিংস সংরক্ষিত হয়েছে" : "Discovery settings saved");
+      toast.success(t('ui_discovery_settings_saved'));
     } catch (err: any) {
       toast.error(err?.message || "Failed to save settings");
     } finally {
@@ -147,7 +147,7 @@
   async function addPin(e: Event) {
     e.preventDefault();
     if (!pinItemId) {
-      toast.error(isBn ? "একটি মার্চেন্ট বা প্রোডাক্ট সিলেক্ট করুন" : "Select a merchant or product");
+      toast.error(t('ui_select_a_merchant_or_product'));
       return;
     }
     savingPin = true;
@@ -158,7 +158,7 @@
         item_id: pinItemId,
         position: Number(pinPosition) || 1,
       });
-      toast.success(isBn ? "পিন সংরক্ষিত হয়েছে" : "Pin saved");
+      toast.success(t('ui_pin_saved'));
       await loadControl();
     } catch (err: any) {
       toast.error(err?.message || "Failed to save pin");
@@ -170,7 +170,7 @@
   async function removePin(id: string) {
     try {
       await api.delete(`/admin/discovery/pins/${id}`);
-      toast.success(isBn ? "পিন সরানো হয়েছে" : "Pin removed");
+      toast.success(t('ui_pin_removed'));
       pins = pins.filter((p) => p.id !== id);
     } catch (err: any) {
       toast.error(err?.message || "Failed to delete pin");
@@ -179,7 +179,7 @@
 </script>
 
 <svelte:head>
-  <title>{isBn ? "ডিসকভারি ও মার্চেন্ডাইজিং কন্ট্রোল | KAZI Admin" : "Discovery & Merchandising Control | KAZI Admin"}</title>
+  <title>{t('ui_discovery_merchandising_control_kazi_admin')}</title>
 </svelte:head>
 
 <div class="p-4 sm:p-6 max-w-7xl mx-auto space-y-6">
@@ -190,19 +190,17 @@
       </div>
       <div>
         <h1 class="text-xl font-black text-slate-900 dark:text-white">
-          {isBn ? "ডিসকভারি ও মার্চেন্ডাইজিং কন্ট্রোল" : "Discovery & Merchandising Control"}
+          {t('ui_discovery_merchandising_control')}
         </h1>
         <p class="text-xs text-slate-500 dark:text-slate-400">
-          {isBn
-            ? "প্রতিটি সেকশনে #১ প্রোডাক্ট/মার্চেন্ট পিন করুন, Premium Picks নিয়ন্ত্রণ করুন এবং Sold/Views ব্যাজ অন-অফ করুন"
-            : "Pin #1 products/merchants per section, manage Admin-only Premium Picks, and toggle Sold/Views badges"}
+          {t('ui_pin_1_products_merchants_per_section_manag')}
         </p>
       </div>
     </div>
 
     <Button variant="outline" size="sm" onclick={loadControl} disabled={loading}>
       <RefreshCw class="w-4 h-4 mr-1.5 {loading ? 'animate-spin' : ''}" />
-      {isBn ? "রিফ্রেশ" : "Refresh"}
+      {t('refresh')}
     </Button>
   </div>
 
@@ -210,11 +208,11 @@
   <section class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-5 shadow-xs">
     <div class="flex items-center justify-between gap-3">
       <h2 class="text-sm font-black text-slate-900 dark:text-white">
-        {isBn ? "ব্যাজ ও সেকশন ভিজিবিলিটি কন্ট্রোল" : "Badges & Section Visibility Control"}
+        {t('ui_badges_section_visibility_control')}
       </h2>
       <Button size="sm" onclick={saveSettings} disabled={savingSettings} class="bg-[#5B4DFF] hover:bg-[#4838F5] text-white font-bold">
         <Save class="w-4 h-4 mr-1.5" />
-        {savingSettings ? (isBn ? "সেভ হচ্ছে..." : "Saving...") : (isBn ? "সেটিংস সেভ করুন" : "Save Settings")}
+        {savingSettings ? (t('ui_saving')) : (t('ui_save_settings'))}
       </Button>
     </div>
 
@@ -223,8 +221,8 @@
         <div class="flex items-center gap-2.5">
           <Flame class="w-4 h-4 text-orange-500" />
           <div>
-            <p class="text-xs font-bold text-slate-900 dark:text-white">{isBn ? "Sold Count ব্যাজ" : "Show Sold Count Badge"}</p>
-            <p class="text-[11px] text-slate-500">{isBn ? "কতগুলো বিক্রি হয়েছে তা দেখাবে" : "Displays total/recent sold badge"}</p>
+            <p class="text-xs font-bold text-slate-900 dark:text-white">{t('ui_show_sold_count_badge')}</p>
+            <p class="text-[11px] text-slate-500">{t('ui_displays_total_recent_sold_badge')}</p>
           </div>
         </div>
         <Switch checked={settings.show_sold_badge} onCheckedChange={(v) => (settings.show_sold_badge = v)} />
@@ -234,8 +232,8 @@
         <div class="flex items-center gap-2.5">
           <Eye class="w-4 h-4 text-cyan-500" />
           <div>
-            <p class="text-xs font-bold text-slate-900 dark:text-white">{isBn ? "Visitor / Views ব্যাজ" : "Show Views Count Badge"}</p>
-            <p class="text-[11px] text-slate-500">{isBn ? "কতজন ভিজিট করেছে তা দেখাবে" : "Displays visitor/view count badge"}</p>
+            <p class="text-xs font-bold text-slate-900 dark:text-white">{t('ui_show_views_count_badge')}</p>
+            <p class="text-[11px] text-slate-500">{t('ui_displays_visitor_view_count_badge')}</p>
           </div>
         </div>
         <Switch checked={settings.show_views_badge} onCheckedChange={(v) => (settings.show_views_badge = v)} />
@@ -243,8 +241,8 @@
 
       <div class="flex items-center justify-between p-3.5 rounded-xl border border-slate-200 dark:border-slate-800">
         <div>
-          <p class="text-xs font-bold text-slate-900 dark:text-white">{isBn ? "Trending সময়সীমা (ঘণ্টা)" : "Trending Window (Hours)"}</p>
-          <p class="text-[11px] text-slate-500">{isBn ? "যেমন: ২৪ বা ৪৮ ঘণ্টা" : "e.g. 24 or 48 hours"}</p>
+          <p class="text-xs font-bold text-slate-900 dark:text-white">{t('ui_trending_window_hours')}</p>
+          <p class="text-[11px] text-slate-500">{t('ui_e_g_24_or_48_hours')}</p>
         </div>
         <Input
           type="number"
@@ -301,12 +299,10 @@
   <section class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-5 shadow-xs">
     <div>
       <h2 class="text-sm font-black text-slate-900 dark:text-white">
-        {isBn ? "সেকশন অনুযায়ী #১ পিন ও Premium Picks ম্যানেজার" : "Section Pinning (#1 Position) & Premium Picks Manager"}
+        {t('ui_section_pinning_1_position_premium_picks_m')}
       </h2>
       <p class="text-xs text-slate-500 dark:text-slate-400">
-        {isBn
-          ? "প্রিমিয়াম পিকস-এ শুধুমাত্র আপনার পিন করা আইটেমগুলোই দেখাবে; অন্য সেকশনগুলোতে আপনার পিন করা আইটেম #১-এ থাকবে"
-          : "Premium Picks displays ONLY items pinned here; other sections place your pinned items at position #1"}
+        {t('ui_premium_picks_displays_only_items_pinned_h')}
       </p>
     </div>
 
@@ -329,7 +325,7 @@
     <form onsubmit={addPin} class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end bg-slate-50 dark:bg-slate-800/40 p-4 rounded-2xl border border-slate-200 dark:border-slate-800">
       <div class="sm:col-span-2">
         <span class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-          {isBn ? "ধরন" : "Type"}
+          {t('p4_type')}
         </span>
         <div class="grid grid-cols-2 gap-1 bg-white dark:bg-slate-900 p-1 rounded-xl border border-slate-200 dark:border-slate-700">
           <button
@@ -361,14 +357,14 @@
 
       <div class="sm:col-span-3">
         <label for="pin-search" class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-          {isBn ? "সার্চ ফিল্টার" : "Filter"}
+          {t('ui_filter')}
         </label>
-        <Input id="pin-search" bind:value={pinSearch} placeholder={isBn ? "নাম দিয়ে খুঁজুন..." : "Filter by name..."} />
+        <Input id="pin-search" bind:value={pinSearch} placeholder={t('ui_filter_by_name')} />
       </div>
 
       <div class="sm:col-span-4">
         <label for="pin-select" class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-          {pinItemType === "product" ? (isBn ? "প্রোডাক্ট বাছুন" : "Select Product") : (isBn ? "মার্চেন্ট বাছুন" : "Select Merchant")}
+          {pinItemType === "product" ? (t('ui_select_product')) : (t('ui_select_merchant'))}
         </label>
         <select
           id="pin-select"
@@ -385,7 +381,7 @@
 
       <div class="sm:col-span-1">
         <label for="pin-pos" class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-          {isBn ? "ক্রম" : "Pos"}
+          {t('ui_pos')}
         </label>
         <Input id="pin-pos" type="number" min="1" bind:value={pinPosition} class="font-mono text-center" />
       </div>
@@ -393,7 +389,7 @@
       <div class="sm:col-span-2">
         <Button type="submit" disabled={savingPin} class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold">
           <Pin class="w-3.5 h-3.5 mr-1.5" />
-          {savingPin ? "..." : (isBn ? "পিন করুন" : "Pin Item")}
+          {savingPin ? "..." : (t('ui_pin_item'))}
         </Button>
       </div>
     </form>
@@ -402,7 +398,7 @@
     <div class="divide-y divide-slate-100 dark:divide-slate-800 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden">
       {#if sectionPins.length === 0}
         <div class="py-10 text-center text-xs text-slate-400">
-          {isBn ? "এই সেকশনে এখনো কোনো আইটেম পিন করা হয়নি" : "No items pinned in this section yet"}
+          {t('ui_no_items_pinned_in_this_section_yet')}
         </div>
       {:else}
         {#each sectionPins as p (p.id)}

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n/index.svelte.js';
 	import { toast } from 'svelte-sonner';
 	import { Check, Copy, Link2, MessageCircle, QrCode, Send, Share2, X } from 'lucide-svelte';
 	import QRCode from 'qrcode';
@@ -32,12 +33,12 @@
 		try {
 			await navigator.clipboard.writeText(url);
 			copied = true;
-			toast.success(isBn ? 'ইনভাইট লিংক কপি হয়েছে!' : 'Invite link copied to clipboard!');
+			toast.success(t('ui_invite_link_copied_to_clipboard'));
 			setTimeout(() => {
 				copied = false;
 			}, 2500);
 		} catch {
-			toast.error(isBn ? 'কপি করা যায়নি' : 'Failed to copy link');
+			toast.error(t('ui_failed_to_copy_link'));
 		}
 	}
 
@@ -51,7 +52,7 @@
 				copiedCode = false;
 			}, 2500);
 		} catch {
-			toast.error(isBn ? 'কোড কপি করা যায়নি' : 'Failed to copy code');
+			toast.error(t('ui_failed_to_copy_code'));
 		}
 	}
 
@@ -123,10 +124,10 @@
 					</div>
 					<div>
 						<h3 class="text-base font-black text-slate-900 dark:text-white">
-							{isBn ? 'বন্ধুদের সাথে শেয়ার করুন' : 'Share with Friends'}
+							{t('ui_share_with_friends')}
 						</h3>
 						<p class="text-xs text-slate-500 dark:text-slate-400">
-							{isBn ? 'ইনভাইট লিংক বা সোশ্যাল মিডিয়ায় সরাসরি পাঠান' : 'Share your invite link or send directly'}
+							{t('ui_share_your_invite_link_or_send_directly')}
 						</p>
 					</div>
 				</div>
@@ -144,7 +145,7 @@
 				<div class="flex items-center justify-between p-3.5 rounded-2xl bg-[#00EB79]/10 border border-[#00EB79]/20">
 					<div>
 						<span class="text-[11px] font-bold text-emerald-800 dark:text-emerald-300 block">
-							{isBn ? 'আপনার রেফারেল কোড:' : 'Your Referral Code:'}
+							{t('ui_your_referral_code')}
 						</span>
 						<span class="font-mono font-black text-lg tracking-widest text-slate-900 dark:text-[#00EB79]">
 							{referralCode}
@@ -157,10 +158,10 @@
 					>
 						{#if copiedCode}
 							<Check class="w-3.5 h-3.5 text-emerald-600 dark:text-[#00EB79]" />
-							<span class="text-emerald-600 dark:text-[#00EB79]">{isBn ? 'কপি হয়েছে' : 'Copied'}</span>
+							<span class="text-emerald-600 dark:text-[#00EB79]">{t('ui_copied_2')}</span>
 						{:else}
 							<Copy class="w-3.5 h-3.5" />
-							<span>{isBn ? 'কপি' : 'Copy'}</span>
+							<span>{t('ord_detail_copy')}</span>
 						{/if}
 					</button>
 				</div>
@@ -169,7 +170,7 @@
 			<!-- Social Platform Quick Share Grid -->
 			<div class="space-y-2">
 				<p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-					{isBn ? 'সোশ্যাল মিডিয়ায় শেয়ার করুন' : 'Share via App'}
+					{t('ui_share_via_app')}
 				</p>
 				<div class="grid grid-cols-4 gap-2.5">
 					<!-- WhatsApp -->
@@ -233,7 +234,7 @@
 			<!-- Copy Invite Link Input Bar -->
 			<div class="space-y-1.5">
 				<p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-					{isBn ? 'অথবা লিংক কপি করুন' : 'Or copy link'}
+					{t('ui_or_copy_link')}
 				</p>
 				<div class="flex items-center gap-2 p-1.5 pl-3 rounded-2xl bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10">
 					<Link2 class="w-4 h-4 text-slate-400 shrink-0" />
@@ -250,10 +251,10 @@
 					>
 						{#if copied}
 							<Check class="w-3.5 h-3.5" />
-							<span>{isBn ? 'কপি হয়েছে' : 'Copied'}</span>
+							<span>{t('ui_copied_2')}</span>
 						{:else}
 							<Copy class="w-3.5 h-3.5" />
-							<span>{isBn ? 'কপি করুন' : 'Copy'}</span>
+							<span>{t('mcop_copy_btn')}</span>
 						{/if}
 					</button>
 				</div>
@@ -267,14 +268,14 @@
 					class="text-xs font-bold text-emerald-600 dark:text-[#00EB79] hover:underline flex items-center gap-1.5 cursor-pointer"
 				>
 					<QrCode class="w-3.5 h-3.5" />
-					<span>{showQr ? (isBn ? 'কিউআর কোড লুকান' : 'Hide QR Code') : (isBn ? 'কিউআর কোড দেখান' : 'Show QR Code')}</span>
+					<span>{showQr ? (t('ui_hide_qr_code')) : (t('ui_show_qr_code'))}</span>
 				</button>
 
 				{#if showQr}
 					<div class="mt-3 p-3 bg-white rounded-2xl border border-slate-200 shadow-md animate-in fade-in duration-200 flex flex-col items-center">
 						<canvas bind:this={qrCanvas}></canvas>
 						<span class="text-[10px] text-slate-500 font-medium mt-1">
-							{isBn ? 'ক্যামেরা দিয়ে স্ক্যান করে সহজে জয়েন করুন' : 'Scan with camera to open invite link'}
+							{t('ui_scan_with_camera_to_open_invite_link')}
 						</span>
 					</div>
 				{/if}

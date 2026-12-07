@@ -253,7 +253,7 @@
           <div class="min-w-0 text-left">
             {#if isMoreOptionSelected && currentVehicle}
               <div class="text-[10px] text-emerald-600 dark:text-[#00EB79] uppercase font-extrabold tracking-wider leading-none">
-                {isBn ? 'নির্বাচিত রাইড' : 'Selected Class'}
+                {t('ui_selected_class')}
               </div>
               <div class="text-xs font-black truncate text-slate-900 dark:text-white leading-tight mt-0.5">
                 {isBn ? currentVehicle.labelBn : currentVehicle.label} <span class="font-normal text-slate-500 dark:text-slate-400 text-[11px]">({isBn ? currentVehicle.descBn : currentVehicle.desc})</span>
@@ -261,20 +261,20 @@
             {:else}
               <div class="text-xs font-bold text-slate-700 dark:text-slate-200">
                 {isDropdownOpen
-                  ? (isBn ? 'কম অপশন দেখুন (সংকোচন)' : 'Hide Additional Classes')
-                  : (isBn ? 'আরও রাইড ক্লাস দেখুন (Executive, Premier Max, ইত্যাদি)' : 'More Ride Classes (Executive, Premier Max, Airport, etc.)')}
+                  ? (t('ui_hide_additional_classes'))
+                  : (t('ui_more_ride_classes_executive_premier_max_ai'))}
               </div>
               <div class="text-[10px] text-slate-400 dark:text-slate-500 font-normal">
                 {isDropdownOpen
-                  ? (isBn ? 'অতিরিক্ত কার্ড বন্ধ করতে ট্যাপ করুন' : 'Tap to collapse additional cards')
-                  : (isBn ? 'নিচে আরও ৪টি প্রিমিয়াম ও স্পেশাল রাইড কার্ড খুলুন' : 'Tap to expand 4 more fleet cards below')}
+                  ? (t('ui_tap_to_collapse_additional_cards'))
+                  : (t('ui_tap_to_expand_4_more_fleet_cards_below'))}
               </div>
             {/if}
           </div>
         </div>
         <div class="flex items-center gap-2 shrink-0 ml-2">
           <span class="text-[11px] font-bold text-slate-500 dark:text-slate-400">
-            {isDropdownOpen ? (isBn ? 'সংকোচন' : 'Collapse') : '+4 ' + (isBn ? 'আরও' : 'More')}
+            {isDropdownOpen ? (t('ui_collapse_2')) : '+4 ' + (t('more'))}
           </span>
           <ChevronDown
             class="w-4 h-4 text-slate-400 transition-transform duration-200 {isDropdownOpen
@@ -290,10 +290,10 @@
       <div class="pt-2.5 space-y-2">
         <div class="flex items-center justify-between px-1">
           <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 dark:text-slate-500">
-            {isBn ? 'অতিরিক্ত ফ্লিট ও স্পেশাল রাইড' : 'Additional Fleet & Specialty Rides'}
+            {t('ui_additional_fleet_specialty_rides')}
           </span>
           <span class="text-[10px] text-emerald-600 dark:text-[#00EB79] font-bold">
-            {MORE_VEHICLES.length} {isBn ? 'টি ক্যাটাগরি' : 'Classes'}
+            {MORE_VEHICLES.length} {t('ui_classes')}
           </span>
         </div>
 
@@ -361,7 +361,7 @@
         <div class="flex items-center gap-2 text-emerald-900 dark:text-[#00EB79] min-w-0">
           <ShieldCheck class="w-4 h-4 shrink-0 text-[#00EB79]" />
           <span class="text-[11px] font-bold leading-tight truncate">
-            {isBn ? 'কিডস সেফরাইড™: সিক্রেট কোড ও ভেরিফায়েড কেয়ার-ড্রাইভার' : 'Kids SafeRide™: Secret Codeword & Vetted CareDriver'}
+            {t('ui_kids_saferide_secret_codeword_vetted_cared')}
           </span>
         </div>
         {#if onOpenSchoolPortal}
@@ -370,7 +370,7 @@
             onclick={onOpenSchoolPortal}
             class="px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-900 dark:text-[#00EB79] font-black text-[10px] shrink-0 transition-colors cursor-pointer"
           >
-            {isBn ? 'স্কুল পোর্টাল' : 'School Studio'} →
+            {t('ui_school_studio')} →
           </button>
         {/if}
       </div>

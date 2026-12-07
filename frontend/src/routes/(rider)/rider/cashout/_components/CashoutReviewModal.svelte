@@ -83,7 +83,7 @@
 							{t('comm_col_fee')}
 						</span>
 						<span class="font-mono font-bold text-emerald-600 dark:text-emerald-400">
-							{i18n.isBangla ? '৳০' : '৳0'}
+							{t('ui_lbl_0')}
 						</span>
 					</div>
 

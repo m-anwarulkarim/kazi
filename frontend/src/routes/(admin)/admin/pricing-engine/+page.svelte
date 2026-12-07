@@ -45,22 +45,22 @@
 
 	function getConfigDisplayName(c: PricingConfig): string {
 		if (c.config_type === 'ride_bike' || c.id === 'bb000000-0000-0000-0000-000000000001') {
-			return isBn ? 'বাইক এক্সপ্রেস রেগুলার' : 'Bike Express Regular';
+			return t('ui_bike_express_regular');
 		}
 		if (c.config_type === 'ride_car' || c.id === 'bb000000-0000-0000-0000-000000000002') {
-			return isBn ? 'কমফোর্ট এসি কার' : 'Comfort AC Car';
+			return t('ui_comfort_ac_car');
 		}
 		if (c.config_type === 'ride_premium' || c.id === 'bb000000-0000-0000-0000-000000000003') {
-			return isBn ? 'এক্সিকিউটিভ প্রিমিয়াম সেডান' : 'Executive Premium Sedan';
+			return t('ui_executive_premium_sedan');
 		}
 		if (c.config_type === 'ride_shuttle' || c.id === 'bb000000-0000-0000-0000-000000000004') {
-			return isBn ? 'ম্যাক্স শাটল (৬ সিট)' : 'Max Shuttle (6-Seater)';
+			return t('ui_max_shuttle_6_seater');
 		}
 		if (c.config_type === 'delivery') {
-			return isBn ? 'স্ট্যান্ডার্ড ফুড ডেলিভারি' : 'Standard Food Delivery';
+			return t('ui_standard_food_delivery');
 		}
 		if (c.config_type === 'parcel') {
-			return isBn ? 'অন-ডিমান্ড পার্সেল কুরিয়ার' : 'On-Demand Parcel Courier';
+			return t('ui_on_demand_parcel_courier');
 		}
 		if (c.name && (c.name.includes('à¦') || c.name.includes('Ã'))) {
 			return getTypeLabel(c.config_type);
@@ -468,9 +468,7 @@
 						{t('no_pricing_configs_configured')}
 					</h3>
 					<p class="text-xs text-slate-400 mt-1">
-						{i18n.isBangla
-							? 'কোনো কনফিগ না থাকলে ডিফল্ট ৳৩০ ডেলিভারি ফি ও ৳৫ সার্ভিস ফি প্রযোজ্য হয়।'
-							: 'When no active config is set, checkout defaults to ৳30 delivery fee and ৳5 service fee.'}
+						{t('ui_when_no_active_config_is_set_checkout_defa')}
 					</p>
 				</div>
 			{:else}

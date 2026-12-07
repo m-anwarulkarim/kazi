@@ -7,7 +7,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
-	import { formatPrice } from '$lib/i18n/index.svelte.js';
+	import { formatPrice, t } from '$lib/i18n/index.svelte.js';
 	import { PLACEHOLDER_IMG } from '$lib/utils/placeholder';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
@@ -109,7 +109,7 @@
 <div class="space-y-3">
 	<div class="relative">
 		<Search class="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
-		<Input bind:value={search} placeholder={isBn ? 'মেনু খুঁজুন...' : 'Search the menu...'} class="h-9 rounded-xl pl-9 text-sm" />
+		<Input bind:value={search} placeholder={t('ui_search_the_menu')} class="h-9 rounded-xl pl-9 text-sm" />
 	</div>
 
 	{#if loading}
@@ -119,7 +119,7 @@
 			{/each}
 		</div>
 	{:else if categories.length === 0}
-		<p class="text-sm text-slate-500 text-center py-6">{isBn ? 'মেনু পাওয়া যায়নি' : 'No menu available'}</p>
+		<p class="text-sm text-slate-500 text-center py-6">{t('ui_no_menu_available')}</p>
 	{:else}
 		<div class="max-h-80 overflow-y-auto space-y-4 pr-1">
 			{#each categories as cat (cat.id)}
@@ -135,7 +135,7 @@
 									<div class="text-xs font-semibold text-slate-500">{formatPrice(Math.round(item.price) / 100)}</div>
 								</div>
 								{#if !item.is_available}
-									<span class="text-[10px] font-bold text-rose-500 shrink-0">{isBn ? 'নেই' : 'Unavailable'}</span>
+									<span class="text-[10px] font-bold text-rose-500 shrink-0">{t('ui_unavailable')}</span>
 								{:else}
 									<div class="flex items-center gap-1.5 shrink-0">
 										<button type="button" onclick={() => setQty(item.id, (qty[item.id] ?? 0) - 1)} disabled={!(qty[item.id] > 0)}
@@ -166,7 +166,7 @@
 		</div>
 		<div class="flex items-center gap-2">
 			{#if onskip}
-				<button type="button" onclick={onskip} class="text-xs font-bold text-slate-500 cursor-pointer px-2">{isBn ? 'স্কিপ করুন' : 'Skip'}</button>
+				<button type="button" onclick={onskip} class="text-xs font-bold text-slate-500 cursor-pointer px-2">{t('ui_skip')}</button>
 			{/if}
 			<Button type="button" disabled={submitting || totalQty === 0} onclick={() => onsubmit(cartItems, subtotal)}
 				class="h-9 rounded-xl bg-[#00EB79] text-[#04110D] hover:bg-[#00c766] font-bold text-xs gap-1.5 cursor-pointer">

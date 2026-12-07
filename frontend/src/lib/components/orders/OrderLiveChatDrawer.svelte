@@ -3,7 +3,7 @@
 	import { api } from '$lib/api';
 	import { auth } from '$lib/stores/auth.svelte';
 	import { ws } from '$lib/stores/ws.svelte';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import { toast } from 'svelte-sonner';
 	import { MessageCircle, Send, Camera, X, Lock, Loader2 } from 'lucide-svelte';
 
@@ -48,16 +48,16 @@
 	const quickReplies = $derived(
 		roleHint === 'rider'
 			? [
-					isBn ? 'আমি খাবার পিকআপ করেছি' : 'Order picked up',
-					isBn ? 'আমি রওনা দিয়েছি' : "I'm on the way",
-					isBn ? 'বাসার গেটের নিচে আছি' : "I'm at your gate",
-					isBn ? 'লোকেশন ঠিকানাটা একটু বলবেন?' : 'Could you confirm the gate?'
+					t('ui_order_picked_up'),
+					t('ui_i_m_on_the_way'),
+					t('ui_i_m_at_your_gate'),
+					t('ui_could_you_confirm_the_gate')
 				]
 			: [
-					isBn ? 'দরজায় রেখে যান' : 'Please leave at the door',
-					isBn ? 'আমি নিচে আসছি' : "I'm coming downstairs",
-					isBn ? 'কলিং বেল চাপবেন না' : "Please don't ring the bell",
-					isBn ? 'গেটের সামনে আসুন' : 'Please come to the main gate'
+					t('ui_please_leave_at_the_door'),
+					t('ui_i_m_coming_downstairs'),
+					t('ui_please_don_t_ring_the_bell'),
+					t('ui_please_come_to_the_main_gate')
 				]
 	);
 
@@ -114,10 +114,10 @@
 				}
 				void scrollToBottom();
 			} else {
-				toast.error(res.message || (isBn ? 'মেসেজ পাঠানো যায়নি' : 'Could not send message'));
+				toast.error(res.message || (t('ui_could_not_send_message')));
 			}
 		} catch (e: any) {
-			toast.error(e?.message || (isBn ? 'মেসেজ পাঠানো যায়নি' : 'Could not send message'));
+			toast.error(e?.message || (t('ui_could_not_send_message')));
 		} finally {
 			sending = false;
 		}
@@ -135,10 +135,10 @@
 			if (upRes.success && upRes.data?.url) {
 				await sendMessage('', upRes.data.url);
 			} else {
-				toast.error(upRes.message || (isBn ? 'ছবি আপলোড ব্যর্থ হয়েছে' : 'Photo upload failed'));
+				toast.error(upRes.message || (t('ui_photo_upload_failed')));
 			}
 		} catch {
-			toast.error(isBn ? 'ছবি আপলোড ব্যর্থ হয়েছে' : 'Photo upload failed');
+			toast.error(t('ui_photo_upload_failed'));
 		} finally {
 			uploadingPhoto = false;
 			input.value = '';
@@ -162,13 +162,13 @@
 	function roleBadgeLabel(r: string): string {
 		switch (r) {
 			case 'rider':
-				return isBn ? 'রাইডার' : 'Rider';
+				return t('ord_rider_assigned_label');
 			case 'merchant':
-				return isBn ? 'স্টোর' : 'Store';
+				return t('store');
 			case 'admin':
-				return isBn ? 'সাপোর্ট' : 'Support';
+				return t('support');
 			default:
-				return isBn ? 'কাস্টমার' : 'Customer';
+				return t('p4_customer');
 		}
 	}
 
@@ -216,7 +216,7 @@
 		class="relative inline-flex h-9 items-center gap-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white px-3.5 text-xs font-black shadow-xs cursor-pointer transition-colors"
 	>
 		<MessageCircle class="w-3.5 h-3.5" />
-		<span>{isBn ? 'লাইভ চ্যাট ও ছবি' : 'Order Chat'}</span>
+		<span>{t('ui_order_chat')}</span>
 		{#if unreadCount > 0}
 			<span
 				class="ml-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-amber-400 text-slate-950 text-[10px] font-black inline-flex items-center justify-center animate-bounce"
@@ -247,14 +247,12 @@
 					<div class="flex items-center gap-2">
 						<span class="w-2 h-2 rounded-full bg-[#00EB79] animate-pulse"></span>
 						<h3 class="text-sm font-black truncate">
-							{isBn ? 'অর্ডার লাইভ চ্যাট' : 'Live Order Chat'}
+							{t('ui_live_order_chat')}
 							{orderNumber ? ` · #${orderNumber}` : ''}
 						</h3>
 					</div>
 					<p class="text-[11px] text-emerald-200/80 truncate">
-						{isBn
-							? 'কাস্টমার, রাইডার ও স্টোর — মেসেজ ও গেটের ছবি পাঠান'
-							: 'Customer, Rider & Store — messages & gate photos'}
+						{t('ui_customer_rider_store_messages_gate_photos')}
 					</p>
 				</div>
 				<button
@@ -272,18 +270,16 @@
 				{#if loading && messages.length === 0}
 					<div class="py-12 text-center text-xs text-slate-400">
 						<Loader2 class="w-5 h-5 animate-spin mx-auto mb-2 text-emerald-500" />
-						{isBn ? 'লোড হচ্ছে...' : 'Loading chat...'}
+						{t('ui_loading_chat')}
 					</div>
 				{:else if messages.length === 0}
 					<div class="py-10 text-center space-y-1.5">
 						<MessageCircle class="w-8 h-8 text-slate-300 dark:text-slate-600 mx-auto" />
 						<p class="text-xs font-bold text-slate-600 dark:text-slate-300">
-							{isBn ? 'এখনো কোনো মেসেজ নেই' : 'No messages yet'}
+							{t('ui_no_messages_yet')}
 						</p>
 						<p class="text-[11px] text-slate-400">
-							{isBn
-								? 'নিচের কুইক বাটনে ট্যাপ করুন অথবা বাসার গেটের ছবি পাঠান।'
-								: 'Tap a quick reply below or send a gate/location photo.'}
+							{t('ui_tap_a_quick_reply_below_or_send_a_gate_loc')}
 						</p>
 					</div>
 				{:else}
@@ -329,9 +325,7 @@
 				<div class="p-3.5 border-t border-slate-200 dark:border-white/10 bg-slate-100 dark:bg-white/5 text-center text-xs font-bold text-slate-500 flex items-center justify-center gap-1.5 shrink-0">
 					<Lock class="w-3.5 h-3.5" />
 					<span>
-						{isBn
-							? 'ডেলিভারি শেষ হয়েছে — চ্যাট এখন শুধুমাত্র দেখার জন্য'
-							: 'Order completed — chat is now read-only'}
+						{t('ui_order_completed_chat_is_now_read_only')}
 					</span>
 				</div>
 			{:else}
@@ -369,7 +363,7 @@
 							type="button"
 							onclick={() => photoInput?.click()}
 							disabled={uploadingPhoto}
-							title={isBn ? 'গেট বা লোকেশনের ছবি পাঠান' : 'Send photo'}
+							title={t('ui_send_photo')}
 							class="w-10 h-10 rounded-xl border border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-white/5 hover:bg-slate-100 text-slate-700 dark:text-slate-200 flex items-center justify-center shrink-0 cursor-pointer disabled:opacity-50"
 						>
 							{#if uploadingPhoto}
@@ -382,7 +376,7 @@
 						<input
 							type="text"
 							bind:value={draft}
-							placeholder={isBn ? 'মেসেজ লিখুন...' : 'Type a message...'}
+							placeholder={t('ui_type_a_message')}
 							class="flex-1 h-10 px-3.5 rounded-xl border border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-white/5 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#00EB79]"
 						/>
 

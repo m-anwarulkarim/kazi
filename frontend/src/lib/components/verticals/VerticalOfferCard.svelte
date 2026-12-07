@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { VerticalConfig, VerticalOffer } from '$lib/config/verticals-catalog';
 	import { mediaUrl } from '$lib/utils/media-url';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -60,7 +60,7 @@
 				{/if}
 				{#if offer.is_featured}
 					<Badge class="bg-amber-400 text-amber-950 border-0 font-bold text-[10px] shadow-xs">
-						<Star class="h-3 w-3 shrink-0 fill-current" strokeWidth={0} aria-hidden="true" /> {isBn ? 'ফিচার্ড' : 'Featured'}
+						<Star class="h-3 w-3 shrink-0 fill-current" strokeWidth={0} aria-hidden="true" /> {t('featured')}
 					</Badge>
 				{/if}
 			</div>
@@ -108,7 +108,7 @@
 				<div class="text-right shrink-0">
 					{#if offer.vertical === 'charity' && offer.price_bdt === 0}
 						<div class="text-sm font-black text-emerald-600 dark:text-[#00EB79]">
-							{isBn ? 'স্বেচ্ছা অনুদান' : 'Flexible'}
+							{t('ui_flexible')}
 						</div>
 					{:else}
 						<div class="text-xl font-black text-emerald-600 dark:text-[#00EB79] font-mono">
@@ -123,7 +123,7 @@
 						</div>
 					{:else}
 						<span class="inline-block text-[10px] font-bold text-slate-400 mt-0.5">
-							{isBn ? 'নতুন সার্ভিস' : 'New'}
+							{t('ui_new')}
 						</span>
 					{/if}
 				</div>
@@ -145,14 +145,14 @@
 				{#if offer.metadata?.warranty_days}
 					<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 font-semibold">
 						<ShieldCheck class="w-3 h-3" />
-						{offer.metadata.warranty_days} {isBn ? 'দিনের ওয়ারেন্টি' : 'd Warranty'}
+						{offer.metadata.warranty_days} {t('ui_d_warranty')}
 					</span>
 				{/if}
 				{#if offer.remaining_capacity !== null && offer.remaining_capacity !== undefined}
 					<span class={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg font-semibold ${isSoldOut ? 'bg-rose-50 text-rose-600' : 'bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-300'}`}>
 						<Users class="w-3 h-3" />
 						{isSoldOut
-							? (isBn ? 'স্লট শেষ' : 'Sold Out')
+							? (t('ui_sold_out'))
 							: (isBn ? `বাকি: ${offer.remaining_capacity} টি` : `${offer.remaining_capacity} left`)}
 					</span>
 				{/if}
@@ -164,9 +164,9 @@
 					<div class="flex items-center justify-between text-[11px] font-bold">
 						<span class="text-emerald-700 dark:text-[#00EB79] inline-flex items-center gap-1">
 							<HeartHandshake class="w-3.5 h-3.5" />
-							{isBn ? 'সংগৃহীত' : 'Raised'}: ৳{charityRaisedBdt.toLocaleString()}
+							{t('ui_raised')}: ৳{charityRaisedBdt.toLocaleString()}
 						</span>
-						<span class="text-slate-500">{isBn ? 'লক্ষ্য' : 'Goal'}: ৳{charityGoalBdt.toLocaleString()}</span>
+						<span class="text-slate-500">{t('ui_goal')}: ৳{charityGoalBdt.toLocaleString()}</span>
 					</div>
 					<div class="w-full h-2 rounded-full bg-slate-100 dark:bg-white/10 overflow-hidden">
 						<div class="h-full rounded-full bg-gradient-to-r from-emerald-500 to-[#00EB79]" style={`width: ${charityPct}%`}></div>
@@ -178,7 +178,7 @@
 		<div class="flex items-center justify-between gap-2 pt-3 border-t border-slate-100 dark:border-white/10">
 			<span class="text-xs text-slate-500 dark:text-slate-400 inline-flex items-center gap-1 truncate">
 				<Clock class="w-3.5 h-3.5 shrink-0" />
-				{duration || (isBn ? 'ফ্লেক্সিবল' : 'Flexible')}
+				{duration || (t('ui_flexible_2'))}
 			</span>
 			<Button
 				size="sm"
@@ -186,7 +186,7 @@
 				onclick={() => onSelect(offer)}
 				class="rounded-xl bg-[#00EB79] hover:bg-[#00D16B] text-[#04110D] text-xs font-black px-4 h-9 cursor-pointer shrink-0 disabled:opacity-50"
 			>
-				{isSoldOut ? (isBn ? 'শেষ' : 'Full') : ctaLabel}
+				{isSoldOut ? (t('ui_full')) : ctaLabel}
 			</Button>
 		</div>
 	</CardContent>

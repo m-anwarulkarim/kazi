@@ -243,7 +243,7 @@
 					const item: GalleryMedia = result.data;
 					if (item.is_duplicate) {
 						toast.warning(
-							isBn ? `সতর্কতা: এই ছবিটি পূর্বেও আপলোড করা হয়েছিল! {isBn ? "ডুপ্লিকেট" : "Duplicate"} হিসেবে হাইলাইট করা হয়েছে (মূল ছবি ID: #${item.duplicate_of_id})` : `Warning: Duplicate image detected! Original image ID: #${item.duplicate_of_id}`,
+							isBn ? `সতর্কতা: এই ছবিটি পূর্বেও আপলোড করা হয়েছিল! {t('ui_duplicate')} হিসেবে হাইলাইট করা হয়েছে (মূল ছবি ID: #${item.duplicate_of_id})` : `Warning: Duplicate image detected! Original image ID: #${item.duplicate_of_id}`,
 							{ duration: 6000 }
 						);
 					} else {
@@ -286,7 +286,7 @@
 					const item = res.data;
 					if (item.is_duplicate) {
 						toast.warning(
-							isBn ? `সতর্কতা: এই ছবিটি পূর্বেও আপলোড ছিল! {isBn ? "ডুপ্লিকেট" : "Duplicate"} হিসেবে হাইলাইট করা হয়েছে (মূল ID: #${item.duplicate_of_id})` : `Warning: Duplicate image detected! Original ID: #${item.duplicate_of_id}`,
+							isBn ? `সতর্কতা: এই ছবিটি পূর্বেও আপলোড ছিল! {t('ui_duplicate')} হিসেবে হাইলাইট করা হয়েছে (মূল ID: #${item.duplicate_of_id})` : `Warning: Duplicate image detected! Original ID: #${item.duplicate_of_id}`,
 							{ duration: 6000 }
 						);
 					} else {

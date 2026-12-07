@@ -369,12 +369,12 @@
 				pendingFieldEdit = null;
 				await loadOrderDetail({ silent: true });
 			} else {
-				toast.error(res.error || (i18n.isBangla ? 'পরিবর্তন সংরক্ষণ করা যায়নি' : 'Failed to save the change'));
+				toast.error(res.error || (t('ui_failed_to_save_the_change')));
 			}
 		} catch (err: any) {
 			toast.error(
 				pickLang(err?.message) ||
-					(i18n.isBangla ? 'পরিবর্তন সংরক্ষণ করা যায়নি' : 'Failed to save the change')
+					(t('ui_failed_to_save_the_change'))
 			);
 		} finally {
 			savingFieldEdit = false;
@@ -387,13 +387,13 @@
 		try {
 			const res = await api.put(`/admin/orders/${orderId}/items/${itemId}`, { quantity: newQty });
 			if (res.success) {
-				toast.success(i18n.isBangla ? 'আইটেমের পরিমাণ আপডেট হয়েছে' : 'Item quantity updated');
+				toast.success(t('ui_item_quantity_updated'));
 				await loadOrderDetail({ silent: true });
 			} else {
-				toast.error(pickLang(res.error) || (i18n.isBangla ? 'আপডেট ব্যর্থ হয়েছে' : 'Failed to update item'));
+				toast.error(pickLang(res.error) || (t('ui_failed_to_update_item')));
 			}
 		} catch (err: any) {
-			toast.error(pickLang(err?.message) || (i18n.isBangla ? 'আপডেট ব্যর্থ হয়েছে' : 'Failed to update item'));
+			toast.error(pickLang(err?.message) || (t('ui_failed_to_update_item')));
 		} finally {
 			updatingItemId = null;
 		}
@@ -409,13 +409,13 @@
 		try {
 			const res = await api.delete(`/admin/orders/${orderId}/items/${itemId}`);
 			if (res.success) {
-				toast.success(i18n.isBangla ? 'আইটেম অর্ডার থেকে বাদ দেওয়া হয়েছে' : 'Item removed from order');
+				toast.success(t('ui_item_removed_from_order'));
 				await loadOrderDetail({ silent: true });
 			} else {
-				toast.error(pickLang(res.error) || (i18n.isBangla ? 'বাদ দেওয়া যায়নি' : 'Failed to remove item'));
+				toast.error(pickLang(res.error) || (t('ui_failed_to_remove_item')));
 			}
 		} catch (err: any) {
-			toast.error(pickLang(err?.message) || (i18n.isBangla ? 'বাদ দেওয়া যায়নি' : 'Failed to remove item'));
+			toast.error(pickLang(err?.message) || (t('ui_failed_to_remove_item')));
 		} finally {
 			updatingItemId = null;
 		}

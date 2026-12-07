@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
@@ -102,7 +102,7 @@
 				rides = res.data;
 			}
 		} catch {
-			toast.error(isBn ? 'লাইভ ডাটা লোড ব্যর্থ' : 'Failed to load live rides');
+			toast.error(t('ui_failed_to_load_live_rides'));
 		} finally {
 			loading = false;
 		}
@@ -110,7 +110,7 @@
 
 	async function handleSaveCareCert() {
 		if (!certDriverId.trim()) {
-			toast.error(isBn ? 'ড্রাইভার আইডি দিন' : 'Driver ID is required');
+			toast.error(t('ui_driver_id_is_required'));
 			return;
 		}
 		certifying = true;
@@ -124,15 +124,15 @@
 				notes: certNotes
 			});
 			if (res.success) {
-				toast.success(isBn ? 'কেয়ার-ড্রাইভার ভেরিফিকেশন সম্পন্ন!' : 'Driver Care Certification saved successfully!');
+				toast.success(t('ui_driver_care_certification_saved_successful'));
 				showCertModal = false;
 				certDriverId = '';
 				certRefNo = '';
 			} else {
-				toast.error(res.error || (isBn ? 'সংরক্ষণ ব্যর্থ' : 'Failed to save certificate'));
+				toast.error(res.error || (t('ui_failed_to_save_certificate')));
 			}
 		} catch (e: any) {
-			toast.error(e.message || (isBn ? 'সার্ভার এরর' : 'Server error'));
+			toast.error(e.message || (t('p4_server_error_2')));
 		} finally {
 			certifying = false;
 		}
@@ -140,7 +140,7 @@
 </script>
 
 <svelte:head>
-	<title>{isBn ? 'কিডস সেফরাইড কন্ট্রোল সেন্টার' : 'Kids SafeRide™ Mission Control'} | KAZI Admin</title>
+	<title>{t('ui_kids_saferide_mission_control')} | KAZI Admin</title>
 </svelte:head>
 
 <div class="space-y-6">
@@ -149,13 +149,13 @@
 		<div>
 			<div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-[#00EB79] text-xs font-black tracking-wide uppercase mb-1">
 				<ShieldCheck class="w-4 h-4" />
-				{isBn ? '২৪/৭ সেন্ট্রাল স্কুল ফ্লিট মিশন কন্ট্রোল' : '24/7 Global Fleet Mission Control'}
+				{t('ui_lbl_24_7_global_fleet_mission_control')}
 			</div>
 			<h1 class="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight">
-				{isBn ? 'কিডস সেফরাইড মিশন কন্ট্রোল' : 'Kids SafeRide™ Operations'}
+				{t('ui_kids_saferide_operations')}
 			</h1>
 			<p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
-				{isBn ? 'রিয়েল-টাইম লাইভ স্কুল যাতায়াত নজরদারি, কোড-ওয়ার্ড যাচাই এবং কেয়ার-ড্রাইভার ভেরিফিকেশন' : 'Live school transit monitoring, codeword tracking & CareDriver certification'}
+				{t('ui_live_school_transit_monitoring_codeword_tr')}
 			</p>
 		</div>
 
@@ -167,7 +167,7 @@
 				class="rounded-xl text-xs font-bold gap-1.5 cursor-pointer"
 			>
 				<RefreshCw class="w-3.5 h-3.5 {loading ? 'animate-spin' : ''}" />
-				{isBn ? 'রিফ্রেশ' : 'Refresh'}
+				{t('refresh')}
 			</Button>
 
 			<Button
@@ -176,7 +176,7 @@
 				class="bg-[#00EB79] hover:bg-[#00D16B] text-[#04110D] font-black text-xs rounded-xl shadow-xs gap-1.5 cursor-pointer"
 			>
 				<UserCheck class="w-4 h-4" />
-				{isBn ? 'নতুন কেয়ার-ড্রাইভার অনুমোদন' : 'Certify CareDriver'}
+				{t('ui_certify_caredriver')}
 			</Button>
 		</div>
 	</div>
@@ -186,7 +186,7 @@
 		<Card class="rounded-2xl border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#051811]">
 			<CardContent class="p-5 flex items-center justify-between">
 				<div>
-					<p class="text-xs text-slate-500 font-bold">{isBn ? 'চলমান স্কুল রাইড' : 'Active SafeRides'}</p>
+					<p class="text-xs text-slate-500 font-bold">{t('ui_active_saferides')}</p>
 					<h3 class="text-2xl font-black text-slate-900 dark:text-white mt-1">{activeRidesCount}</h3>
 				</div>
 				<div class="w-10 h-10 rounded-xl bg-emerald-500/10 text-[#00EB79] flex items-center justify-center">
@@ -198,7 +198,7 @@
 		<Card class="rounded-2xl border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#051811]">
 			<CardContent class="p-5 flex items-center justify-between">
 				<div>
-					<p class="text-xs text-slate-500 font-bold">{isBn ? 'আজকে সফল ড্রপ-অফ' : 'Completed Today'}</p>
+					<p class="text-xs text-slate-500 font-bold">{t('ui_completed_today')}</p>
 					<h3 class="text-2xl font-black text-slate-900 dark:text-white mt-1">{completedTodayCount}</h3>
 				</div>
 				<div class="w-10 h-10 rounded-xl bg-teal-500/10 text-teal-600 flex items-center justify-center">
@@ -210,7 +210,7 @@
 		<Card class="rounded-2xl border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#051811]">
 			<CardContent class="p-5 flex items-center justify-between">
 				<div>
-					<p class="text-xs text-slate-500 font-bold">{isBn ? 'অফ-রুট বিচ্যুতি অ্যালার্ট' : 'Deviation Alerts'}</p>
+					<p class="text-xs text-slate-500 font-bold">{t('ui_deviation_alerts')}</p>
 					<h3 class="text-2xl font-black text-rose-600 dark:text-rose-400 mt-1">{deviationAlertsCount}</h3>
 				</div>
 				<div class="w-10 h-10 rounded-xl bg-rose-500/10 text-rose-500 flex items-center justify-center">
@@ -222,7 +222,7 @@
 		<Card class="rounded-2xl border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#051811]">
 			<CardContent class="p-5 flex items-center justify-between">
 				<div>
-					<p class="text-xs text-slate-500 font-bold">{isBn ? 'ড্রপ-অফ ফটো প্রুফ রেট' : 'Photo Proof Compliance'}</p>
+					<p class="text-xs text-slate-500 font-bold">{t('ui_photo_proof_compliance')}</p>
 					<h3 class="text-2xl font-black text-emerald-600 dark:text-[#00EB79] mt-1">100%</h3>
 				</div>
 				<div class="w-10 h-10 rounded-xl bg-indigo-500/10 text-indigo-500 flex items-center justify-center">
@@ -240,7 +240,7 @@
 					<Search class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
 					<Input
 						bind:value={searchQuery}
-						placeholder={isBn ? 'বাচ্চা, ড্রাইভার, স্কুল বা কোড খুঁজুন...' : 'Search child, driver, school, code...'}
+						placeholder={t('ui_search_child_driver_school_code')}
 						class="pl-9 h-9 text-xs rounded-xl"
 					/>
 				</div>
@@ -252,25 +252,25 @@
 			{#if loading}
 				<div class="py-16 text-center text-slate-400">
 					<RefreshCw class="w-8 h-8 animate-spin mx-auto mb-2 text-[#00EB79]" />
-					{isBn ? 'ফ্লিট ডাটা লোড হচ্ছে...' : 'Loading fleet data...'}
+					{t('ui_loading_fleet_data')}
 				</div>
 			{:else if filteredRides.length === 0}
 				<div class="py-16 text-center space-y-2">
 					<Baby class="w-10 h-10 text-slate-300 mx-auto" />
-					<p class="text-xs text-slate-500">{isBn ? 'কোনো কিডস রাইড পাওয়া যায়নি' : 'No kids safe rides found'}</p>
+					<p class="text-xs text-slate-500">{t('ui_no_kids_safe_rides_found')}</p>
 				</div>
 			{:else}
 				<div class="overflow-x-auto">
 					<table class="w-full text-left text-xs">
 						<thead>
 							<tr class="text-slate-400 border-b border-slate-200 dark:border-white/10 pb-2">
-								<th class="py-2.5 font-bold">{isBn ? 'সন্তান ও স্কুল' : 'Child & School'}</th>
-								<th class="py-2.5 font-bold">{isBn ? 'অভিভাবক' : 'Parent'}</th>
-								<th class="py-2.5 font-bold">{isBn ? 'কেয়ার-ড্রাইভার' : 'CareDriver'}</th>
-								<th class="py-2.5 font-bold">{isBn ? 'কোড-ওয়ার্ড' : 'Codeword'}</th>
-								<th class="py-2.5 font-bold">{isBn ? 'স্ট্যাটাস' : 'Status'}</th>
-								<th class="py-2.5 font-bold">{isBn ? 'গেট ফটো প্রুফ' : 'Gate Photo Proof'}</th>
-								<th class="py-2.5 font-bold text-right">{isBn ? 'অ্যাকশন' : 'Action'}</th>
+								<th class="py-2.5 font-bold">{t('ui_child_school')}</th>
+								<th class="py-2.5 font-bold">{t('ui_parent')}</th>
+								<th class="py-2.5 font-bold">{t('ui_caredriver')}</th>
+								<th class="py-2.5 font-bold">{t('ui_codeword')}</th>
+								<th class="py-2.5 font-bold">{t('comm_col_status')}</th>
+								<th class="py-2.5 font-bold">{t('ui_gate_photo_proof')}</th>
+								<th class="py-2.5 font-bold text-right">{t('p4_action')}</th>
 							</tr>
 						</thead>
 						<tbody class="divide-y divide-slate-100 dark:divide-white/5">
@@ -318,10 +318,10 @@
 												onclick={() => (previewPhotoUrl = item.dropoff_photo_url || null)}
 												class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 dark:bg-white/10 hover:bg-[#00EB79]/20 text-[11px] font-bold text-slate-700 dark:text-slate-300 cursor-pointer"
 											>
-												<Camera class="w-3 h-3 text-[#00EB79]" /> {isBn ? 'ছবি দেখুন' : 'View Photo'}
+												<Camera class="w-3 h-3 text-[#00EB79]" /> {t('ui_view_photo')}
 											</button>
 										{:else}
-											<span class="text-[11px] text-slate-400 italic">{isBn ? 'চলমান...' : 'In transit...'}</span>
+											<span class="text-[11px] text-slate-400 italic">{t('ui_in_transit')}</span>
 										{/if}
 									</td>
 									<td class="py-3 text-right">
@@ -330,7 +330,7 @@
 												<a
 													href="tel:{item.driver_phone}"
 													class="p-1.5 rounded-lg bg-slate-100 dark:bg-white/10 hover:bg-[#00EB79] hover:text-[#04110D] transition-colors"
-													title={isBn ? 'ড্রাইভারকে কল করুন' : 'Call Driver'}
+													title={t('ui_call_driver')}
 												>
 													<Phone class="w-3.5 h-3.5" />
 												</a>
@@ -353,19 +353,19 @@
 		<Dialog.Header>
 			<Dialog.Title class="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
 				<Camera class="w-5 h-5 text-[#00EB79]" />
-				{isBn ? 'স্কুল গেটে ড্রপ-অফ ফটো প্রমাণ' : 'School Gate Drop-off Photo Proof'}
+				{t('ui_school_gate_drop_off_photo_proof')}
 			</Dialog.Title>
 		</Dialog.Header>
 		{#if previewPhotoUrl}
 			<div class="space-y-3 py-2">
 				<img src={previewPhotoUrl} alt="Drop-off Proof" class="w-full h-72 object-cover rounded-2xl border border-slate-200 dark:border-white/10" />
 				<p class="text-xs text-slate-500 text-center font-medium">
-					{isBn ? 'স্কুল গেটে দায়িত্বপ্রাপ্ত প্রতিনিধির নিকট নিরাপদে হস্তান্তর নিশ্চিত করা হয়েছে।' : 'Confirmed handoff to authorized school authority at school gates.'}
+					{t('ui_confirmed_handoff_to_authorized_school_aut')}
 				</p>
 			</div>
 		{/if}
 		<Dialog.Footer>
-			<Button onclick={() => (previewPhotoUrl = null)} class="rounded-xl text-xs font-bold w-full">{isBn ? 'বন্ধ করুন' : 'Close'}</Button>
+			<Button onclick={() => (previewPhotoUrl = null)} class="rounded-xl text-xs font-bold w-full">{t('close_79')}</Button>
 		</Dialog.Footer>
 	</Dialog.Content>
 </Dialog.Root>
@@ -376,45 +376,45 @@
 		<Dialog.Header>
 			<Dialog.Title class="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
 				<UserCheck class="w-5 h-5 text-[#00EB79]" />
-				{isBn ? 'কেয়ার-ড্রাইভার ভেরিফিকেশন ও অনুমোদন' : 'Certify CareDriver'}
+				{t('ui_certify_caredriver_2')}
 			</Dialog.Title>
 		</Dialog.Header>
 		<div class="space-y-3.5 py-2">
 			<div>
-				<Label class="text-xs font-bold mb-1 block">{isBn ? 'ড্রাইভার আইডি (UUID) *' : 'Driver ID (UUID) *'}</Label>
+				<Label class="text-xs font-bold mb-1 block">{t('ui_driver_id_uuid')}</Label>
 				<Input bind:value={certDriverId} placeholder="e.g. 9214ddf1-e68f-491e-a3fd-56914b7823df" class="h-9 text-xs rounded-xl font-mono" />
 			</div>
 			<div>
-				<Label class="text-xs font-bold mb-1 block">{isBn ? 'ব্যাকগ্রাউন্ড চেক প্রোভাইডার' : 'Background Check Provider'}</Label>
+				<Label class="text-xs font-bold mb-1 block">{t('ui_background_check_provider')}</Label>
 				<Input bind:value={certProvider} class="h-9 text-xs rounded-xl" />
 			</div>
 			<div>
-				<Label class="text-xs font-bold mb-1 block">{isBn ? 'ক্লিয়ারেন্স রেফারেন্স নম্বর' : 'Clearance Reference No'}</Label>
+				<Label class="text-xs font-bold mb-1 block">{t('ui_clearance_reference_no')}</Label>
 				<Input bind:value={certRefNo} placeholder="e.g. POL-CLEAR-881920" class="h-9 text-xs rounded-xl font-mono" />
 			</div>
 			<div class="space-y-2 pt-1 border-t border-slate-200 dark:border-white/10">
 				<label class="flex items-center gap-2 text-xs font-semibold cursor-pointer">
 					<input type="checkbox" bind:checked={certChildcare} class="w-4 h-4 accent-[#00EB79]" />
-					{isBn ? 'শিশু যত্ন ও আচরণগত ট্রেনিং সম্পন্ন' : 'Childcare Experience & Behavior Training Completed'}
+					{t('ui_childcare_experience_behavior_training_com')}
 				</label>
 				<label class="flex items-center gap-2 text-xs font-semibold cursor-pointer">
 					<input type="checkbox" bind:checked={certFirstAid} class="w-4 h-4 accent-[#00EB79]" />
-					{isBn ? 'জরুরি প্রাথমিক চিকিৎসা (First-Aid) সার্টিফাইড' : 'First-Aid / Pediatric Safety Certified'}
+					{t('ui_first_aid_pediatric_safety_certified')}
 				</label>
 				<label class="flex items-center gap-2 text-xs font-bold text-emerald-600 dark:text-[#00EB79] cursor-pointer">
 					<input type="checkbox" bind:checked={certIsApproved} class="w-4 h-4 accent-[#00EB79]" />
-					{isBn ? 'গোল্ডেন "Verified CareDriver" ব্যাজ সক্রিয় করুন' : 'Approve Golden "Verified CareDriver" Badge'}
+					{t('ui_approve_golden_verified_caredriver_badge')}
 				</label>
 			</div>
 			<div>
-				<Label class="text-xs font-bold mb-1 block">{isBn ? 'মন্তব্য (ঐচ্ছিক)' : 'Internal Notes (Optional)'}</Label>
-				<Input bind:value={certNotes} placeholder={isBn ? 'সকল পুলিশ ও ড্রাইভিং রেকর্ড সন্তোষজনক' : 'All background checks passed'} class="h-9 text-xs rounded-xl" />
+				<Label class="text-xs font-bold mb-1 block">{t('ui_internal_notes_optional')}</Label>
+				<Input bind:value={certNotes} placeholder={t('ui_all_background_checks_passed')} class="h-9 text-xs rounded-xl" />
 			</div>
 		</div>
 		<Dialog.Footer class="pt-2">
-			<Button variant="outline" onclick={() => (showCertModal = false)} class="rounded-xl text-xs font-bold">{isBn ? 'বাতিল' : 'Cancel'}</Button>
+			<Button variant="outline" onclick={() => (showCertModal = false)} class="rounded-xl text-xs font-bold">{t('p4_cancel')}</Button>
 			<Button disabled={certifying} onclick={handleSaveCareCert} class="bg-[#00EB79] hover:bg-[#00D16B] text-[#04110D] font-black text-xs rounded-xl px-5">
-				{certifying ? (isBn ? 'সংরক্ষণ হচ্ছে...' : 'Saving...') : (isBn ? 'অনুমোদন নিশ্চিত করুন' : 'Confirm Certification')}
+				{certifying ? (t('saving')) : (t('ui_confirm_certification'))}
 			</Button>
 		</Dialog.Footer>
 	</Dialog.Content>

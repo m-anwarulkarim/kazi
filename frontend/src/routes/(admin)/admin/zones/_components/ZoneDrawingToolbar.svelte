@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import type { DrawTool } from '../_lib/types';
 	import type { ZoneStudioStore } from '../_lib/zones-store.svelte';
 	import {
@@ -76,7 +76,7 @@
 		type="button"
 		disabled={!store.canUndo}
 		onclick={() => store.undo()}
-		title={isBn ? 'পূর্বাবস্থায় ফিরুন (Undo)' : 'Undo'}
+		title={t('ui_undo')}
 		class="flex h-7 w-7 items-center justify-center rounded-lg text-slate-600 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-35 dark:text-slate-300 dark:hover:bg-slate-800"
 	>
 		<Undo2 class="h-3.5 w-3.5" />
@@ -85,7 +85,7 @@
 		type="button"
 		disabled={!store.canRedo}
 		onclick={() => store.redo()}
-		title={isBn ? 'পুনরায় করুন (Redo)' : 'Redo'}
+		title={t('ui_redo')}
 		class="flex h-7 w-7 items-center justify-center rounded-lg text-slate-600 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-35 dark:text-slate-300 dark:hover:bg-slate-800"
 	>
 		<Redo2 class="h-3.5 w-3.5" />
@@ -94,7 +94,7 @@
 		type="button"
 		disabled={!store.draftShape}
 		onclick={() => store.clearDraft()}
-		title={isBn ? 'আঁকা মুছুন' : 'Clear drawn shape'}
+		title={t('ui_clear_drawn_shape')}
 		class="flex h-7 w-7 items-center justify-center rounded-lg text-rose-600 transition hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-35 dark:text-rose-400 dark:hover:bg-rose-950/50"
 	>
 		<Trash2 class="h-3.5 w-3.5" />
@@ -113,7 +113,7 @@
 			{:else}
 				<Save class="h-3.5 w-3.5" />
 			{/if}
-			<span>{isBn ? 'সেভ' : 'Save'}</span>
+			<span>{t('minv_threshold_save')}</span>
 		</button>
 	{/if}
 </div>

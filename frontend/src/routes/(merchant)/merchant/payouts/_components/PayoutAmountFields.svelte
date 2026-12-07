@@ -144,9 +144,7 @@
 					>
 						{estimatedFeePaisa > 0
 							? `-${formatMoney(estimatedFeePaisa)}`
-							: i18n.isBangla
-								? '৳০'
-								: '৳0'}
+							: t('ui_lbl_0')}
 					</p>
 				</div>
 				<div class="text-right">

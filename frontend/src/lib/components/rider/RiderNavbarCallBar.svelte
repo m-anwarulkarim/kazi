@@ -2,7 +2,7 @@
 	import { onMount, onDestroy } from 'svelte';
 	import { auth } from '$lib/stores/auth.svelte';
 	import { callStore } from '$lib/stores/call.svelte';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import { Phone, PhoneIncoming, PhoneOff, Mic, MicOff, Headphones } from 'lucide-svelte';
 
 	let isBn = $derived(i18n.isBangla);
@@ -63,7 +63,7 @@
 			<button
 				type="button"
 				onclick={() => callStore.endCall()}
-				title={isBn ? 'কল কাটুন' : 'End Call'}
+				title={t('ui_end_call')}
 				class="w-7 h-7 rounded-full bg-rose-600 hover:bg-rose-700 text-white flex items-center justify-center shadow-xs cursor-pointer"
 			>
 				<PhoneOff class="w-3.5 h-3.5" />
@@ -94,16 +94,16 @@
 			<button
 				type="button"
 				onclick={() => callStore.acceptCall(topIncoming.id, 'callee')}
-				title={isBn ? 'কল রিসিভ করুন' : 'Accept Call'}
+				title={t('ui_accept_call')}
 				class="h-7 px-2.5 rounded-full bg-[#00EB79] hover:bg-emerald-300 text-[#04110D] text-[11px] font-black flex items-center gap-1 shadow-sm cursor-pointer"
 			>
 				<Phone class="w-3 h-3" />
-				<span class="hidden sm:inline">{isBn ? 'রিসিভ' : 'Accept'}</span>
+				<span class="hidden sm:inline">{t('ui_accept')}</span>
 			</button>
 			<button
 				type="button"
 				onclick={() => callStore.rejectCall(topIncoming.id)}
-				title={isBn ? 'কল ক্যানসেল করুন' : 'Decline Call'}
+				title={t('ui_decline_call')}
 				class="w-7 h-7 rounded-full bg-rose-600 hover:bg-rose-500 text-white flex items-center justify-center shadow-sm cursor-pointer"
 			>
 				<PhoneOff class="w-3.5 h-3.5" />
@@ -115,10 +115,10 @@
 		type="button"
 		onclick={callSupport}
 		disabled={callStore.callState !== 'idle'}
-		title={isBn ? 'সাপোর্টে ফ্রি কল দিন' : 'Free Live Call to Support'}
+		title={t('ui_free_live_call_to_support')}
 		class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-[11px] font-bold transition-colors cursor-pointer disabled:opacity-50"
 	>
 		<Headphones class="w-3.5 h-3.5 text-emerald-600" />
-		<span class="hidden xl:inline">{isBn ? 'ফ্রি সাপোর্ট কল' : 'Support Call'}</span>
+		<span class="hidden xl:inline">{t('ui_support_call')}</span>
 	</button>
 {/if}

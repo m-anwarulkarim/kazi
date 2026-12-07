@@ -3,7 +3,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { api } from '$lib/api';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import { toast } from 'svelte-sonner';
 	import { ArrowLeft } from 'lucide-svelte';
 	import MenuTabs from '../../_components/MenuTabs.svelte';
@@ -22,7 +22,7 @@
 		if (data) {
 			categories = data.filter((c) => c.id !== UNCATEGORIZED_ID);
 		} else {
-			toast.error(i18n.isBangla ? 'ক্যাটাগরি লোড করতে সমস্যা হয়েছে' : 'Failed to load categories');
+			toast.error(t('ui_failed_to_load_categories'));
 		}
 		loading = false;
 	});
@@ -48,13 +48,13 @@
 					}
 					if (calls.length > 0) await Promise.allSettled(calls);
 				}
-				toast.success(i18n.isBangla ? 'নতুন আইটেম মেনুতে যোগ হয়েছে!' : 'New item added to menu!');
+				toast.success(t('ui_new_item_added_to_menu'));
 				await goto('/merchant/menu');
 			} else {
-				toast.error(res.error || (i18n.isBangla ? 'আইটেম সংরক্ষণ করা যায়নি' : 'Could not save item'));
+				toast.error(res.error || (t('ui_could_not_save_item')));
 			}
 		} catch {
-			toast.error(i18n.isBangla ? 'সার্ভার ত্রুটি' : 'Server error');
+			toast.error(t('p4_server_error'));
 		} finally {
 			saving = false;
 		}
@@ -67,9 +67,9 @@
 			href="/merchant/menu"
 			class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-slate-800"
 		>
-			<ArrowLeft class="w-3.5 h-3.5" /> {i18n.isBangla ? 'মেনুতে ফিরে যান' : 'Back to Menu'}
+			<ArrowLeft class="w-3.5 h-3.5" /> {t('ui_back_to_menu')}
 		</a>
-		<h1 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight mt-2">{i18n.isBangla ? 'নতুন ডিশ যোগ করুন' : 'Add New Dish'}</h1>
+		<h1 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight mt-2">{t('p4_add_new_dish')}</h1>
 	</div>
 
 	<MenuTabs />
@@ -77,13 +77,13 @@
 	{#if loading}
 		<div class="py-24 text-center bg-white rounded-2xl border border-slate-200/80">
 			<div class="w-10 h-10 border-4 border-[#5B4DFF] border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
-			<p class="text-xs font-semibold text-slate-500">{i18n.isBangla ? 'লোড হচ্ছে...' : 'Loading...'}</p>
+			<p class="text-xs font-semibold text-slate-500">{t('loading')}</p>
 		</div>
 	{:else}
 		<ProductForm
 			{categories}
 			{initial}
-			submitLabel={i18n.isBangla ? 'মেনুতে যোগ করুন' : 'Add to Menu'}
+			submitLabel={t('ui_add_to_menu')}
 			{saving}
 			onsubmit={save}
 			oncancel={() => goto('/merchant/menu')}

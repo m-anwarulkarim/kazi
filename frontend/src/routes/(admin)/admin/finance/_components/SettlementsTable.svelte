@@ -2,7 +2,7 @@
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { CheckCircle2, Clock, Copy, Check, AlertTriangle, XCircle, Store, Loader2, CreditCard, PlayCircle } from 'lucide-svelte';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import { formatDateTime, formatTaka, getMethodBadgeStyle, getSettlementNet, getStatusBadge } from '../helpers';
 
 	let { copiedKey, actionBusyId, filteredSettlements, copyText, openPayoutModalForSettlement, openRejectModalForSettlement, markProcessing } = $props();
@@ -13,10 +13,10 @@
 	<div class="py-16 px-6 text-center space-y-2">
 		<Store class="w-10 h-10 mx-auto text-slate-300 dark:text-slate-700" />
 		<p class="text-sm font-bold text-slate-700 dark:text-slate-300">
-			{i18n.isBangla ? 'কোনো মার্চেন্ট সেটেলমেন্ট পাওয়া যায়নি' : 'No merchant settlements found'}
+			{t('ui_no_merchant_settlements_found')}
 		</p>
 		<p class="text-xs text-slate-400 dark:text-slate-500">
-			{i18n.isBangla ? 'ফিল্টার পরিবর্তন করুন অথবা রিফ্রেশ বাটনে ক্লিক করুন' : 'Change filter options or refresh the list'}
+			{t('ui_change_filter_options_or_refresh_the_list')}
 		</p>
 	</div>
 {:else}
@@ -52,16 +52,16 @@
 						<span
 							class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#5B4DFF]/10 dark:bg-violet-500/20 text-[#5B4DFF] dark:text-violet-300 font-black font-mono text-sm"
 						>
-							{i18n.isBangla ? 'নেট প্রদেয়:' : 'Net Payable:'} {formatTaka(netAmount)}
+							{t('ui_net_payable')} {formatTaka(netAmount)}
 						</span>
 						<span class="text-slate-600 dark:text-slate-400">
-							{i18n.isBangla ? 'মোট:' : 'Gross:'} <strong class="font-mono text-slate-800 dark:text-slate-200"
+							{t('gross')} <strong class="font-mono text-slate-800 dark:text-slate-200"
 								>{formatTaka(st.amount)}</strong
 							>
 						</span>
 						{#if (st.fee || 0) > 0}
 							<span class="text-rose-600 dark:text-rose-400">
-								{i18n.isBangla ? 'ফি:' : 'Fee:'} <strong class="font-mono">-{formatTaka(st.fee)}</strong>
+								{t('ui_fee')} <strong class="font-mono">-{formatTaka(st.fee)}</strong>
 							</span>
 						{/if}
 					</div>
@@ -78,8 +78,8 @@
 								{st.account_number}
 								<button
 									type="button"
-									onclick={() => copyText(st.account_number, `st-acc-${st.id}`, i18n.isBangla ? 'অ্যাকাউন্ট নম্বর' : 'Account Number')}
-									title={i18n.isBangla ? 'অ্যাকাউন্ট নম্বর কপি করুন' : 'Copy account number'}
+									onclick={() => copyText(st.account_number, `st-acc-${st.id}`, t('ui_account_number'))}
+									title={t('ui_copy_account_number')}
 									class="p-0.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-500 dark:text-slate-300 cursor-pointer"
 								>
 									{#if copiedKey === `st-acc-${st.id}`}
@@ -91,7 +91,7 @@
 							</span>
 						{/if}
 						{#if st.account_name}
-							<span>{i18n.isBangla ? 'অ্যাকাউন্ট নাম:' : 'Account Name:'} <strong class="text-slate-700 dark:text-slate-200">{st.account_name}</strong></span>
+							<span>{t('ui_account_name')} <strong class="text-slate-700 dark:text-slate-200">{st.account_name}</strong></span>
 						{/if}
 						{#if st.reference_no}
 							<span class="inline-flex items-center gap-1 font-mono text-emerald-700 dark:text-emerald-400">
@@ -99,7 +99,7 @@
 								<button
 									type="button"
 									onclick={() => copyText(st.reference_no, `st-ref-${st.id}`, 'TrxID')}
-									title={i18n.isBangla ? 'TrxID কপি করুন' : 'Copy TrxID'}
+									title={t('copy_trxid')}
 									class="p-0.5 rounded hover:bg-emerald-100 dark:hover:bg-emerald-500/20 cursor-pointer"
 								>
 									{#if copiedKey === `st-ref-${st.id}`}
@@ -111,11 +111,11 @@
 							</span>
 						{/if}
 						<span class="inline-flex items-center gap-1">
-							<Clock class="w-3 h-3" /> {i18n.isBangla ? 'অনুরোধ:' : 'Requested:'} {formatDateTime(st.requested_at)}
+							<Clock class="w-3 h-3" /> {t('requested_112')} {formatDateTime(st.requested_at)}
 						</span>
 						{#if st.completed_at}
 							<span class="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
-								<CheckCircle2 class="w-3 h-3" /> {i18n.isBangla ? 'সম্পন্ন:' : 'Completed:'} {formatDateTime(st.completed_at)}
+								<CheckCircle2 class="w-3 h-3" /> {t('ui_completed')} {formatDateTime(st.completed_at)}
 							</span>
 						{/if}
 					</div>
@@ -130,10 +130,10 @@
 							<AlertTriangle class="w-3.5 h-3.5 shrink-0" />
 							<span>
 								{st.status === 'cancelled'
-									? (i18n.isBangla ? 'বাতিলের কারণ' : 'Cancellation Reason')
+									? (t('ord_detail_cancelled_reason'))
 									: st.status === 'failed'
-										? (i18n.isBangla ? 'ব্যর্থতার কারণ' : 'Failure Reason')
-										: (i18n.isBangla ? 'রিজেক্টের কারণ' : 'Rejection Reason')}: {st.failure_reason}
+										? (t('ui_failure_reason'))
+										: (t('ui_rejection_reason'))}: {st.failure_reason}
 							</span>
 						</div>
 					{/if}
@@ -155,7 +155,7 @@
 								{:else}
 									<PlayCircle class="w-3.5 h-3.5 mr-1" />
 								{/if}
-								{i18n.isBangla ? 'প্রসেসিং' : 'Processing'}
+								{t('processing_105')}
 							</Button>
 						{/if}
 						<Button
@@ -164,7 +164,7 @@
 							onclick={() => openPayoutModalForSettlement(st)}
 							class="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer"
 						>
-							<CheckCircle2 class="w-3.5 h-3.5 mr-1" /> {i18n.isBangla ? 'পেইড মার্ক করুন' : 'Mark as Paid'}
+							<CheckCircle2 class="w-3.5 h-3.5 mr-1" /> {t('ord_detail_mark_paid')}
 						</Button>
 						<Button
 							size="sm"
@@ -173,7 +173,7 @@
 							onclick={() => openRejectModalForSettlement(st)}
 							class="rounded-xl text-xs font-bold cursor-pointer border-rose-200 dark:border-rose-500/30 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/15"
 						>
-							<XCircle class="w-3.5 h-3.5 mr-1" /> {i18n.isBangla ? 'বাতিল/রিজেক্ট' : 'Reject / Cancel'}
+							<XCircle class="w-3.5 h-3.5 mr-1" /> {t('ui_reject_cancel')}
 						</Button>
 					</div>
 				{/if}

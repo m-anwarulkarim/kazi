@@ -215,7 +215,7 @@
 				<span class="text-xs sm:text-sm">{t('invite_earn')}</span>
 			</div>
 			<span class="px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 text-[10px] font-bold">
-				{isBn ? '৳১০০ বোনাস' : '৳100 Bonus'}
+				{t('ui_lbl_100_bonus')}
 			</span>
 		</button>
 
@@ -257,7 +257,7 @@
 			>
 				<div class="flex items-center gap-3">
 					<Store class="w-4 h-4 text-amber-500 group-hover:scale-110 transition-transform" />
-					<span class="text-xs sm:text-sm">{isBn ? 'মার্চেন্ট হিসেবে টেস্ট জয়েন' : 'Join as Merchant (Test)'}</span>
+					<span class="text-xs sm:text-sm">{t('ui_join_as_merchant_test')}</span>
 				</div>
 				<span class="px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 text-[10px] font-bold">
 					Admin
@@ -271,7 +271,7 @@
 			>
 				<div class="flex items-center gap-3">
 					<Bike class="w-4 h-4 text-emerald-500 group-hover:scale-110 transition-transform" />
-					<span class="text-xs sm:text-sm">{isBn ? 'রাইডার হিসেবে টেস্ট জয়েন' : 'Join as Rider (Test)'}</span>
+					<span class="text-xs sm:text-sm">{t('ui_join_as_rider_test')}</span>
 				</div>
 				<span class="px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold">
 					Admin

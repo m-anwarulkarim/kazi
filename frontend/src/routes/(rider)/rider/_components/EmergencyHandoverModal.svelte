@@ -176,9 +176,7 @@
           // Handover was completed or transferred
           stopPolling();
           toast.success(
-            i18n.isBangla
-              ? "অর্ডারটি সহকর্মী রাইডার সফলভাবে গ্রহণ করেছেন! আপনার দ্রুত সুস্থতা কামনা করছি।"
-              : "Order successfully transferred to colleague! Wishing you a speedy recovery."
+            t('ui_order_successfully_transferred_to_colleagu')
           );
           onHandoverComplete(null);
           onClose();
@@ -231,9 +229,7 @@
         activeHandover = res.data;
         calculateRemainingTime(res.data.expires_at);
         toast.success(
-          i18n.isBangla
-            ? "জরুরি হ্যান্ডওভার কোড তৈরি হয়েছে! সহকর্মীকে ৪ ডিজিটের পিন শেয়ার করুন।"
-            : "Emergency handover PIN generated! Share 4-digit PIN with your colleague."
+          t('ui_emergency_handover_pin_generated_share_4_d')
         );
         startPolling();
       } else {
@@ -256,7 +252,7 @@
       );
       if (res.success) {
         toast.success(
-          i18n.isBangla ? "হ্যান্ডওভার রিকোয়েস্ট বাতিল করা হয়েছে।" : "Handover request cancelled."
+          t('ui_handover_request_cancelled')
         );
         activeHandover = null;
         stopPolling();
@@ -274,7 +270,7 @@
     if (!activeHandover) return;
     navigator.clipboard.writeText(activeHandover.transfer_pin);
     copied = true;
-    toast.success(i18n.isBangla ? "পিন কপি করা হয়েছে!" : "PIN copied to clipboard!");
+    toast.success(t('ui_pin_copied_to_clipboard'));
     setTimeout(() => (copied = false), 2000);
   }
 
@@ -305,7 +301,7 @@
     const text = `https://maps.google.com/?q=${currentLat.toFixed(5)},${currentLng.toFixed(5)}`;
     navigator.clipboard.writeText(text);
     toast.success(
-      i18n.isBangla ? "লাইভ লোকেশন লিংক কপি করা হয়েছে!" : "Live location link copied to clipboard!"
+      t('ui_live_location_link_copied_to_clipboard')
     );
   }
 </script>
@@ -330,13 +326,13 @@
           </div>
           <div>
             <h3 class="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
-              <span>{i18n.isBangla ? "জরুরি অর্ডার হ্যান্ডওভার" : "Emergency Order Handover"}</span>
+              <span>{t('ui_emergency_order_handover')}</span>
               <span class="inline-flex px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-rose-100 text-rose-700 dark:bg-rose-900/50 dark:text-rose-300">
                 SOS Relay
               </span>
             </h3>
             <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              {i18n.isBangla ? "অর্ডারটি সহকর্মীকে হস্তান্তর করুন (অ্যাডমিন অনুমোদনের প্রয়োজন নেই)" : "Transfer to a nearby colleague without waiting for admin"}
+              {t('ui_transfer_to_a_nearby_colleague_without_wai')}
             </p>
           </div>
         </div>
@@ -354,7 +350,7 @@
         {#if checkingActive}
           <div class="py-12 flex flex-col items-center justify-center gap-3 text-slate-400">
             <Loader2 class="w-8 h-8 animate-spin text-rose-500" />
-            <p class="text-xs font-semibold">{i18n.isBangla ? "হ্যান্ডওভার স্ট্যাটাস যাচাই হচ্ছে..." : "Checking handover status..."}</p>
+            <p class="text-xs font-semibold">{t('ui_checking_handover_status')}</p>
           </div>
         {:else if activeHandover}
           <!-- ACTIVE HANDOVER VIEW (PIN & QR CODE READY) -->
@@ -362,13 +358,13 @@
             <div class="p-4 rounded-2xl bg-gradient-to-br from-amber-50 to-rose-50 dark:from-amber-950/30 dark:to-rose-950/30 border-2 border-amber-300/80 dark:border-amber-700/50 text-center space-y-3">
               <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-400 text-xs font-bold">
                 <Clock class="w-3.5 h-3.5" />
-                <span>{i18n.isBangla ? "মেয়াদ বাকি: " : "Expires in: "} {formatTimer(remainingSeconds)}</span>
+                <span>{t('ui_expires_in')} {formatTimer(remainingSeconds)}</span>
               </div>
 
               <!-- Big PIN Display -->
               <div class="space-y-1">
                 <p class="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest">
-                  {i18n.isBangla ? "৪-ডিজিট ট্রান্সফার পিন" : "4-Digit Transfer PIN"}
+                  {t('ui_lbl_4_digit_transfer_pin')}
                 </p>
                 <div class="flex items-center justify-center gap-2">
                   <div class="font-mono text-4xl sm:text-5xl font-black text-rose-600 dark:text-rose-400 tracking-[0.25em] pl-3 py-1">
@@ -395,7 +391,7 @@
                   <canvas bind:this={qrCanvas} class="w-[160px] h-[160px] rounded-xl"></canvas>
                 </div>
                 <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-2 font-medium">
-                  {i18n.isBangla ? "সহকর্মী রাইডারকে তার রাইডার অ্যাপের স্ক্যানার দিয়ে স্ক্যান করতে বলুন" : "Ask colleague to scan this QR code or type PIN in their Rider app"}
+                  {t('ui_ask_colleague_to_scan_this_qr_code_or_type')}
                 </p>
               </div>
 
@@ -403,12 +399,10 @@
               <div class="p-3 rounded-xl bg-white/80 dark:bg-slate-800/80 border border-amber-200 dark:border-amber-800/50 text-left text-xs text-slate-700 dark:text-slate-300 space-y-1">
                 <div class="font-bold flex items-center gap-1.5 text-amber-700 dark:text-amber-400">
                   <ShieldCheck class="w-4 h-4" />
-                  <span>{i18n.isBangla ? "ন্যায্য পারিশ্রমিক ও রেসকিউ বোনাস" : "Fair Split & Rescue Bonus"}</span>
+                  <span>{t('ui_fair_split_rescue_bonus')}</span>
                 </div>
                 <p class="text-[11px] text-slate-500 dark:text-slate-400">
-                  {i18n.isBangla
-                    ? "পিকআপ সম্পন্ন থাকলে আপনি ৩৫% ফি পাবেন, এবং সাহায্যকারী সহকর্মী বাকি ফি + ৳২০ রেসকিউ বোনাস পাবেন।"
-                    : "If pickup is complete you retain 35% pickup fee; the rescuer receives the remaining delivery fee + ৳20 bonus."}
+                  {t('ui_if_pickup_is_complete_you_retain_35_pickup')}
                 </p>
               </div>
             </div>
@@ -423,10 +417,10 @@
               >
                 {#if cancelling}
                   <Loader2 class="w-4 h-4 animate-spin mr-1.5" />
-                  {i18n.isBangla ? "বাতিল হচ্ছে..." : "Cancelling..."}
+                  {t('cancelling')}
                 {:else}
                   <X class="w-4 h-4 mr-1.5" />
-                  {i18n.isBangla ? "হ্যান্ডওভার রিকোয়েস্ট বাতিল করুন" : "Cancel Handover Request"}
+                  {t('ui_cancel_handover_request')}
                 {/if}
               </Button>
             </div>
@@ -437,7 +431,7 @@
             <!-- Step 1: Select Incident Reason -->
             <div class="space-y-2">
               <label class="block text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider">
-                {i18n.isBangla ? "১. সমস্যার ধরণ নির্বাচন করুন" : "1. Select Emergency Reason"}
+                {t('ui_lbl_1_select_emergency_reason')}
               </label>
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {#each INCIDENT_REASONS as r}
@@ -465,7 +459,7 @@
             <!-- Step 2: Handover Mode -->
             <div class="space-y-2 pt-2">
               <label class="block text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider">
-                {i18n.isBangla ? "২. হ্যান্ডওভার পদ্ধতি" : "2. Handover Method"}
+                {t('ui_lbl_2_handover_method')}
               </label>
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <button
@@ -478,10 +472,10 @@
                   </div>
                   <div>
                     <p class="text-xs font-bold text-slate-900 dark:text-white">
-                      {i18n.isBangla ? "স্পট হ্যান্ডওভার (কাছেই আছে)" : "Spot Handover (Nearby)"}
+                      {t('ui_spot_handover_nearby')}
                     </p>
                     <p class="text-[10px] text-slate-400 mt-0.5">
-                      {i18n.isBangla ? "সহকর্মী সামনে থাকলে সরাসরি পিন/QR দিন" : "Show QR or 4-digit PIN directly to colleague"}
+                      {t('ui_show_qr_or_4_digit_pin_directly_to_colleag')}
                     </p>
                   </div>
                 </button>
@@ -496,10 +490,10 @@
                   </div>
                   <div>
                     <p class="text-xs font-bold text-slate-900 dark:text-white">
-                      {i18n.isBangla ? "রেসকিউ ব্রডকাস্ট (কাছে কেউ নেই)" : "Rescue Broadcast"}
+                      {t('ui_rescue_broadcast')}
                     </p>
                     <p class="text-[10px] text-slate-400 mt-0.5">
-                      {i18n.isBangla ? "১০ কিমি-র মধ্যকার সব রাইডারকে অ্যালার্ট পাঠান" : "Alert all online riders within 10km"}
+                      {t('ui_alert_all_online_riders_within_10km')}
                     </p>
                   </div>
                 </button>
@@ -509,13 +503,13 @@
             <!-- Optional Note -->
             <div class="space-y-1.5 pt-1">
               <label for="handover-notes" class="block text-xs font-bold text-slate-700 dark:text-slate-300">
-                {i18n.isBangla ? "অতিরিক্ত তথ্য (ঐচ্ছিক)" : "Additional Notes (Optional)"}
+                {t('ui_additional_notes_optional')}
               </label>
               <input
                 id="handover-notes"
                 type="text"
                 bind:value={notes}
-                placeholder={i18n.isBangla ? "যেমন: আমি বাসস্ট্যান্ডের মোড়ে আছি..." : "e.g., Standing near the pharmacy corner..."}
+                placeholder={t('ui_e_g_standing_near_the_pharmacy_corner')}
                 class="w-full h-10 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30"
               />
             </div>
@@ -528,9 +522,7 @@
                 class="w-4 h-4 text-rose-600 rounded focus:ring-rose-500"
               />
               <span class="text-xs font-medium text-slate-700 dark:text-slate-300">
-                {i18n.isBangla
-                  ? "হ্যান্ডওভার শেষে আমাকে অফলাইনে দিন (বিশ্রাম / চিকিৎসার জন্য)"
-                  : "Set me offline after handover for rest/treatment"}
+                {t('ui_set_me_offline_after_handover_for_rest_tre')}
               </span>
             </label>
 
@@ -542,10 +534,10 @@
             >
               {#if initiating}
                 <Loader2 class="w-4 h-4 animate-spin mr-2" />
-                {i18n.isBangla ? "হ্যান্ডওভার তৈরি হচ্ছে..." : "Generating Handover PIN..."}
+                {t('ui_generating_handover_pin')}
               {:else}
                 <ShieldAlert class="w-4 h-4 mr-2" />
-                {i18n.isBangla ? "হ্যান্ডওভার শুরু করুন ও পিন পান" : "Generate Handover Code"}
+                {t('ui_generate_handover_code')}
               {/if}
             </Button>
           </div>
@@ -567,7 +559,7 @@
             class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-700 hover:bg-slate-100 text-slate-800 dark:text-white text-xs font-bold border border-slate-200 dark:border-slate-600 transition-colors"
           >
             <Phone class="w-3 h-3 text-emerald-500" />
-            <span>{i18n.isBangla ? "কাজী হেল্পলাইন" : "KAZI Support"}</span>
+            <span>{t('ui_kazi_support')}</span>
           </a>
         </div>
 
@@ -578,7 +570,7 @@
             class="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white transition-colors cursor-pointer"
           >
             <MapPin class="w-3 h-3 text-rose-500" />
-            <span>{i18n.isBangla ? "লোকেশন শেয়ার লিংক" : "Share GPS Link"}</span>
+            <span>{t('ui_share_gps_link')}</span>
           </button>
         {/if}
       </div>

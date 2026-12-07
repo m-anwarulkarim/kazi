@@ -499,7 +499,7 @@
 			case 'under_review':
 				return { label: t('under_review'), color: 'bg-purple-100 text-purple-700 border-purple-200', icon: Clock };
 			case 'changes_requested':
-				return { label: i18n.isBangla ? 'সংশোধন প্রয়োজন' : 'Changes Requested', color: 'bg-amber-100 text-amber-800 border-amber-300', icon: AlertTriangle };
+				return { label: t('ui_changes_requested'), color: 'bg-amber-100 text-amber-800 border-amber-300', icon: AlertTriangle };
 			case 'approved':
 				return { label: t('ref_tab_approved'), color: 'bg-emerald-100 text-emerald-700 border-emerald-200', icon: CheckCircle2 };
 			case 'rejected':
@@ -563,7 +563,7 @@
 			const res = await api.delete('/restaurants/onboarding/change-request');
 			if (res.success) {
 				changeRequest = null;
-				toast.success(i18n.isBangla ? 'অনুরোধ প্রত্যাহার করা হয়েছে' : 'Request withdrawn');
+				toast.success(t('ui_request_withdrawn'));
 			} else {
 				toast.error(formatApiError(res.error || res.message, t('server_error')));
 			}
@@ -708,7 +708,7 @@
 				const crRes = await api.post<ChangeRequest>('/restaurants/onboarding/change-request', payload);
 				if (crRes.success && crRes.data) {
 					changeRequest = crRes.data;
-					toast.success(i18n.isBangla ? 'পরিবর্তনের অনুরোধ অ্যাডমিনের কাছে পাঠানো হয়েছে' : 'Change request sent for admin approval');
+					toast.success(t('ui_change_request_sent_for_admin_approval'));
 					showReapplyForm = false;
 					currentStep = 1;
 				} else {
@@ -723,7 +723,7 @@
 			if (res.success && res.data) {
 				toast.success(
 					isEditing
-						? (i18n.isBangla ? 'আবেদনের তথ্য আপডেট করা হয়েছে' : 'Application details updated')
+						? (t('ui_application_details_updated'))
 						: t('application_submitted')
 				);
 				application = res.data;
@@ -816,7 +816,7 @@
 		<div class="flex flex-wrap items-center gap-2 self-start sm:self-auto">
 			{#if auth.isMerchant}
 				<Button variant="ghost" size="sm" onclick={goToMerchantDashboard} class="rounded-xl text-xs font-bold gap-1.5 cursor-pointer">
-					{i18n.isBangla ? 'পরে করব, ড্যাশবোর্ড দেখুন' : 'Skip for now — view dashboard'}
+					{t('ui_skip_for_now_view_dashboard')}
 					<ArrowRight class="w-3.5 h-3.5" />
 				</Button>
 			{/if}
@@ -836,11 +836,9 @@
 	{#if auth.isMerchant && (!application || application.status !== 'approved')}
 		<Alert.Root>
 			<Clock class="h-4 w-4" />
-			<Alert.Title>{i18n.isBangla ? 'ভেরিফিকেশন ঐচ্ছিক, তবে স্টোর চালু করতে প্রয়োজন' : 'Verification is optional — but required to open your store'}</Alert.Title>
+			<Alert.Title>{t('ui_verification_is_optional_but_required_to_o')}</Alert.Title>
 			<Alert.Description>
-				{i18n.isBangla
-					? 'আপনি এখন ড্যাশবোর্ডের সবকিছু দেখতে পারবেন। অনুমোদনের আগে স্টোর বন্ধ থাকবে এবং মেনু, অর্ডার ইত্যাদি পরিবর্তন করা যাবে না। যেকোনো সময় ফিরে এসে তথ্য এডিট ও ডকুমেন্ট জমা দিতে পারবেন।'
-					: 'You can browse the whole dashboard meanwhile. Until approval your store stays closed and menu or order actions are locked. Come back any time to edit details and upload documents.'}
+				{t('ui_you_can_browse_the_whole_dashboard_meanwhi')}
 			</Alert.Description>
 		</Alert.Root>
 	{/if}
@@ -863,21 +861,17 @@
 		<div class="p-4 rounded-2xl bg-sky-50 border border-sky-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-sky-900">
 			<div class="space-y-1">
 				<p class="font-extrabold">
-					{i18n.isBangla
-						? 'রাইডার অ্যাকাউন্ট থেকেই মার্চেন্ট হিসেবে আবেদন করছেন'
-						: 'Applying for Merchant from your Rider account'}
+					{t('ui_applying_for_merchant_from_your_rider_acco')}
 				</p>
 				<p class="text-sky-700 leading-relaxed">
-					{i18n.isBangla
-						? 'অনুমোদিত হলে একই অ্যাকাউন্টে রাইডার ও মার্চেন্ট উভয় রোলই ব্যবহার করতে পারবেন।'
-						: "Once approved, you'll hold both Rider & Merchant roles on this account and can switch portals anytime."}
+					{t('ui_once_approved_you_ll_hold_both_rider_merch')}
 				</p>
 			</div>
 			<a
 				href="/merchant/register"
 				class="px-3.5 py-2 rounded-xl bg-white border border-sky-200 hover:border-sky-300 text-sky-800 font-bold shrink-0 text-center transition-colors"
 			>
-				{i18n.isBangla ? 'আলাদা নাম্বারে আবেদন করুন' : 'Use a separate phone'}
+				{t('ui_use_a_separate_phone')}
 			</a>
 		</div>
 	{/if}
@@ -916,15 +910,15 @@
 						{#if application.status !== 'approved'}
 							<Button variant="outline" size="sm" onclick={startReapply} class="h-8 px-3 rounded-xl text-xs font-bold border-slate-200 hover:border-[#5B4DFF]/40 hover:text-[#5B4DFF] gap-1.5 cursor-pointer">
 								<Pencil class="w-3.5 h-3.5" />
-								<span>{i18n.isBangla ? 'তথ্য এডিট করুন' : 'Edit Details'}</span>
+								<span>{t('ui_edit_details')}</span>
 							</Button>
 						{:else}
 							<Button variant="outline" size="sm" onclick={startReapply} class="h-8 px-3 rounded-xl text-xs font-bold gap-1.5 cursor-pointer">
 								<Pencil class="w-3.5 h-3.5" />
 								<span>
 									{hasPendingChange
-										? (i18n.isBangla ? 'অনুরোধ এডিট করুন' : 'Edit your request')
-										: (i18n.isBangla ? 'পরিবর্তনের অনুরোধ করুন' : 'Request changes')}
+										? (t('ui_edit_your_request'))
+										: (t('ui_request_changes_2'))}
 								</span>
 							</Button>
 						{/if}
@@ -938,12 +932,10 @@
 			{#if application.status === 'approved' && hasPendingChange && changeRequest}
 				<Alert.Root class="border-amber-300 bg-amber-50 text-amber-900">
 					<Clock class="h-4 w-4" />
-					<Alert.Title>{i18n.isBangla ? 'আপনার পরিবর্তন অ্যাডমিনের অনুমোদনের অপেক্ষায়' : 'Your changes are waiting for admin approval'}</Alert.Title>
+					<Alert.Title>{t('ui_your_changes_are_waiting_for_admin_approva')}</Alert.Title>
 					<Alert.Description class="space-y-3">
 						<p>
-							{i18n.isBangla
-								? 'অনুমোদন না হওয়া পর্যন্ত আপনার স্টোর আগের তথ্য নিয়েই চলবে, কোনো বাধা হবে না।'
-								: 'Your store keeps running on the current details until then — nothing is interrupted.'}
+							{t('ui_your_store_keeps_running_on_the_current_de')}
 						</p>
 						<ul class="divide-y rounded-xl border border-amber-200 bg-white/70 text-xs">
 							{#each changeEntries as [key, c] (key)}
@@ -956,9 +948,9 @@
 							{/each}
 						</ul>
 						<div class="flex flex-wrap gap-2">
-							<Button size="sm" variant="outline" onclick={startReapply} class="gap-1.5"><Pencil class="h-3.5 w-3.5" />{i18n.isBangla ? 'অনুরোধ এডিট' : 'Edit request'}</Button>
+							<Button size="sm" variant="outline" onclick={startReapply} class="gap-1.5"><Pencil class="h-3.5 w-3.5" />{t('ui_edit_request')}</Button>
 							<Button size="sm" variant="ghost" onclick={withdrawChangeRequest} disabled={withdrawing} class="gap-1.5 text-rose-600">
-								{#if withdrawing}<Loader2 class="h-3.5 w-3.5 animate-spin" />{/if}{i18n.isBangla ? 'প্রত্যাহার করুন' : 'Withdraw'}
+								{#if withdrawing}<Loader2 class="h-3.5 w-3.5 animate-spin" />{/if}{t('ui_withdraw')}
 							</Button>
 						</div>
 					</Alert.Description>
@@ -966,11 +958,11 @@
 			{:else if application.status === 'approved' && changeRequest?.status === 'rejected'}
 				<Alert.Root variant="destructive">
 					<AlertTriangle class="h-4 w-4" />
-					<Alert.Title>{i18n.isBangla ? 'আপনার পরিবর্তনের অনুরোধ গ্রহণ করা হয়নি' : 'Your change request was not approved'}</Alert.Title>
+					<Alert.Title>{t('ui_your_change_request_was_not_approved')}</Alert.Title>
 					<Alert.Description class="space-y-2">
 						{#if changeRequest.rejection_reason}<p class="font-semibold">{changeRequest.rejection_reason}</p>{/if}
-						<p>{i18n.isBangla ? 'আপনার স্টোর আগের তথ্য নিয়েই চলছে। চাইলে ঠিক করে আবার পাঠাতে পারেন।' : 'Your store is unchanged. You can fix it and send a new request.'}</p>
-						<Button size="sm" variant="outline" onclick={startReapply} class="gap-1.5"><Pencil class="h-3.5 w-3.5" />{i18n.isBangla ? 'আবার অনুরোধ করুন' : 'Send a new request'}</Button>
+						<p>{t('ui_your_store_is_unchanged_you_can_fix_it_and')}</p>
+						<Button size="sm" variant="outline" onclick={startReapply} class="gap-1.5"><Pencil class="h-3.5 w-3.5" />{t('ui_send_a_new_request')}</Button>
 					</Alert.Description>
 				</Alert.Root>
 			{/if}
@@ -999,7 +991,7 @@
 						<AlertTriangle class="w-5 h-5 text-amber-600 mt-0.5 shrink-0" />
 						<div>
 							<h3 class="text-sm font-black text-amber-900">
-								{i18n.isBangla ? 'সংশোধন প্রয়োজন' : 'Action Needed: Please Update Your Application'}
+								{t('ui_action_needed_please_update_your_applicati')}
 							</h3>
 							{#if application.correction_note}
 								<p class="text-xs font-semibold text-amber-800 mt-1 bg-white/80 p-2.5 rounded-lg border border-amber-200">
@@ -1010,7 +1002,7 @@
 					</div>
 					<Button onclick={startReapply} class="bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs h-10 px-4 rounded-xl shadow-md shadow-amber-500/20 shrink-0 gap-1.5 cursor-pointer">
 						<Pencil class="w-3.5 h-3.5" />
-						<span>{i18n.isBangla ? 'এডিট ও রিসাবমিট' : 'Edit & Resubmit'}</span>
+						<span>{t('ui_edit_resubmit')}</span>
 					</Button>
 				</div>
 			{/if}
@@ -1145,11 +1137,9 @@
 				<div class="px-6 pt-4">
 					<Alert.Root>
 						<Clock class="h-4 w-4" />
-						<Alert.Title>{i18n.isBangla ? 'এই পরিবর্তনে অ্যাডমিনের অনুমোদন লাগবে' : 'These changes need admin approval'}</Alert.Title>
+						<Alert.Title>{t('ui_these_changes_need_admin_approval')}</Alert.Title>
 						<Alert.Description>
-							{i18n.isBangla
-								? 'আপনার স্টোর আগের তথ্য নিয়ে চলবে, অনুমোদনের পর নতুন তথ্য কার্যকর হবে। শুধু যা বদলাবেন সেটাই পাঠানো হয়।'
-								: 'Your store keeps running on the current details; the new ones go live once approved. Only what you actually change is sent.'}
+							{t('ui_your_store_keeps_running_on_the_current_de_2')}
 						</Alert.Description>
 					</Alert.Root>
 				</div>
@@ -1215,7 +1205,7 @@
 					<div class="space-y-5">
 						<div>
 							<Label for="merchant-country" class="mb-1.5 text-xs font-bold text-foreground/80">
-								{i18n.isBangla ? 'ব্যবসার দেশ ও মুদ্রা' : 'Operating Country & Market'}
+								{t('ui_operating_country_market')}
 							</Label>
 							<Select.Root type="single" bind:value={form.country_code} onValueChange={() => country.select(form.country_code)}>
 							<Select.Trigger id="merchant-country" class="h-11 w-full text-sm">
@@ -1557,7 +1547,7 @@
 						{#if submitting}
 							<div class="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
 						{/if}
-						{isApprovedEdit ? (i18n.isBangla ? 'অনুমোদনের জন্য পাঠান' : 'Send for approval') : t('submit_application')}
+						{isApprovedEdit ? (t('ui_send_for_approval')) : t('submit_application')}
 					</Button>
 				{/if}
 			</div>
@@ -1568,7 +1558,7 @@
 
 <ConfirmSubmitModal
 	open={showApplyConfirm}
-	title={isApprovedEdit ? (i18n.isBangla ? 'অনুমোদনের জন্য পাঠাবেন?' : 'Send changes for approval?') : t('submit_your_application')}
+	title={isApprovedEdit ? (t('ui_send_changes_for_approval')) : t('submit_your_application')}
 	description={t('your_restaurant_details_will_go_to_the_admin_team')}
 	loading={submitting}
 	onConfirm={() => { showApplyConfirm = false; submitApplication(); }}

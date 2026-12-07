@@ -251,15 +251,15 @@
 			for (const u of updates) {
 				const res = await api.put(`/admin/bookings/${booking.kind}/${booking.id}/field`, u);
 				if (!res.success) {
-					toast.error(res.error || res.message || (isBn ? 'আপডেট ব্যর্থ হয়েছে' : 'Update failed'));
+					toast.error(res.error || res.message || (t('ui_update_failed')));
 					return;
 				}
 			}
-			toast.success(isBn ? 'বুকিংয়ের তথ্য সফলভাবে আপডেট হয়েছে' : 'Booking details updated');
+			toast.success(t('ui_booking_details_updated'));
 			editModalOpen = false;
 			await load(true);
 		} catch (e) {
-			toast.error(e instanceof Error ? e.message : (isBn ? 'আপডেট ব্যর্থ হয়েছে' : 'Update failed'));
+			toast.error(e instanceof Error ? e.message : (t('ui_update_failed')));
 		} finally {
 			savingBookingEdit = false;
 		}
@@ -379,21 +379,17 @@
 			if (res.success) {
 				toast.success(
 					nextStatus === 'cancelled'
-						? isBn
-							? 'বুকিং বাতিল করা হয়েছে'
-							: 'Booking cancelled'
-						: isBn
-							? 'স্ট্যাটাস সফলভাবে আপডেট হয়েছে'
-							: 'Status updated'
+						? t('ui_booking_cancelled_2')
+						: t('ui_status_updated')
 				);
 				cancelDialogOpen = false;
 				cancelReasonInput = '';
 				await load(true);
 			} else {
-				toast.error(res.error || res.message || (isBn ? 'স্ট্যাটাস আপডেট ব্যর্থ হয়েছে' : 'Status update failed'));
+				toast.error(res.error || res.message || (t('ui_status_update_failed')));
 			}
 		} catch (e) {
-			toast.error(e instanceof Error ? e.message : isBn ? 'স্ট্যাটাস আপডেট ব্যর্থ হয়েছে' : 'Status update failed');
+			toast.error(e instanceof Error ? e.message : t('ui_status_update_failed'));
 		} finally {
 			statusUpdating = false;
 		}
@@ -410,15 +406,15 @@
 			if (res.success && res.data) {
 				revealedCodes = res.data;
 				if (Object.keys(res.data).length === 0) {
-					toast.info(isBn ? 'এই বুকিংয়ে কোনো PIN/OTP সেট করা নেই' : 'No PIN/OTP codes set on this booking');
+					toast.info(t('ui_no_pin_otp_codes_set_on_this_booking'));
 				} else {
-					toast.success(isBn ? 'সিকিউরিটি কোড প্রদর্শিত হয়েছে (অডিট লগড)' : 'Codes revealed (audit logged)');
+					toast.success(t('ui_codes_revealed_audit_logged'));
 				}
 			} else {
-				toast.error(res.error || res.message || (isBn ? 'কোড লোড করা যায়নি' : 'Could not reveal codes'));
+				toast.error(res.error || res.message || (t('ui_could_not_reveal_codes')));
 			}
 		} catch {
-			toast.error(isBn ? 'কোড লোড করা যায়নি' : 'Could not reveal codes');
+			toast.error(t('ui_could_not_reveal_codes'));
 		} finally {
 			revealingCodes = false;
 		}
@@ -455,24 +451,24 @@
 		const x = booking.extra || {};
 		const rows: { label: string; value: string; accent?: boolean }[] = [];
 		const pm = (booking.payment_method || '').toUpperCase();
-		if (pm) rows.push({ label: isBn ? 'পেমেন্ট মেথড' : 'Payment Method', value: pm });
+		if (pm) rows.push({ label: t('ui_payment_method_2'), value: pm });
 
 		if (booking.kind === 'ride') {
 			if (x.base_fare != null && Number(x.base_fare) > 0) {
-				rows.push({ label: isBn ? 'বেস ভাড়া' : 'Base Fare', value: taka(Number(x.base_fare)) });
+				rows.push({ label: t('ui_base_fare'), value: taka(Number(x.base_fare)) });
 			}
 			if (x.surge_multiplier && Number(x.surge_multiplier) !== 1) {
 				rows.push({
-					label: isBn ? 'সার্জ মাল্টিপ্লায়ার' : 'Surge Multiplier',
+					label: t('ui_surge_multiplier'),
 					value: `x${Number(x.surge_multiplier).toFixed(2)}`,
 					accent: true
 				});
 			}
 		} else {
-			rows.push({ label: isBn ? 'ডেলিভারি ফি' : 'Delivery Fee', value: taka(booking.amount) });
+			rows.push({ label: t('delivery_fee'), value: taka(booking.amount) });
 			if (x.cod_amount && Number(x.cod_amount) > 0) {
 				rows.push({
-					label: isBn ? 'ক্যাশ অন ডেলিভারি (COD)' : 'Cash on Delivery (COD)',
+					label: t('ui_cash_on_delivery_cod'),
 					value: taka(Number(x.cod_amount)),
 					accent: true
 				});
@@ -540,7 +536,7 @@
 						: 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-500'}"
 				>
 					<span class="w-2 h-2 rounded-full {autoRefresh ? 'bg-emerald-500 animate-pulse' : 'bg-slate-400'}"></span>
-					<span>{autoRefresh ? (isBn ? 'লাইভ • ১৫সে.' : 'Live • 15s') : isBn ? 'পজ' : 'Paused'}</span>
+					<span>{autoRefresh ? (t('ui_live_15s')) : t('ui_paused_3')}</span>
 					{#if autoRefresh}<Pause class="w-3 h-3" />{:else}<Play class="w-3 h-3" />{/if}
 				</button>
 			{/if}
@@ -553,7 +549,7 @@
 					class="h-8 rounded-xl text-xs font-bold cursor-pointer gap-1.5 border-[#5B4DFF]/30 text-[#5B4DFF] hover:bg-[#5B4DFF]/5"
 				>
 					<Pencil class="w-3.5 h-3.5" />
-					<span>{isBn ? 'তথ্য এডিট করুন' : 'Edit Details'}</span>
+					<span>{t('ui_edit_details')}</span>
 				</Button>
 
 				<Button
@@ -563,7 +559,7 @@
 					class="h-8 rounded-xl text-xs font-bold cursor-pointer gap-1.5 border-slate-200 dark:border-slate-700"
 				>
 					<Printer class="w-3.5 h-3.5" />
-					<span>{isBn ? 'প্রিন্ট' : 'Print'}</span>
+					<span>{t('print')}</span>
 				</Button>
 
 				{#if isTerminal}
@@ -634,12 +630,12 @@
 						{#if booking.awaiting_rider}
 							<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20 text-[11px] font-bold">
 								<span class="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse"></span>
-								<span>{isBn ? 'রাইডার অপেক্ষমাণ' : 'Awaiting Rider'}</span>
+								<span>{t('ui_awaiting_rider')}</span>
 							</span>
 						{/if}
 						{#if booking.archived}
 							<Badge variant="outline" class="text-[10px] font-bold border-slate-300 dark:border-slate-700 text-slate-500">
-								{isBn ? 'আর্কাইভড' : 'Archived'}
+								{t('ui_archived')}
 							</Badge>
 						{/if}
 					</div>
@@ -703,7 +699,7 @@
 						<div class="flex items-center gap-2">
 							<ShieldCheck class="w-4 h-4 text-[#5B4DFF] dark:text-indigo-400" />
 							<span class="text-xs font-extrabold text-slate-900 dark:text-white uppercase tracking-wider">
-								{isBn ? 'অ্যাডমিন অপারেশন কন্ট্রোল' : 'Admin Operations Console'}
+								{t('ui_admin_operations_console')}
 							</span>
 						</div>
 						{#if booking.has_codes}
@@ -716,7 +712,7 @@
 								class="h-8 rounded-xl text-xs font-bold gap-1.5 border-amber-300 dark:border-amber-500/40 bg-amber-50/70 dark:bg-amber-500/10 text-amber-800 dark:text-amber-300 hover:bg-amber-100 cursor-pointer"
 							>
 								<KeyRound class="w-3.5 h-3.5" />
-								<span>{revealingCodes ? (isBn ? 'লোড হচ্ছে...' : 'Revealing...') : isBn ? 'PIN / OTP দেখুন (অডিট লগড)' : 'Reveal PIN / OTP (Audited)'}</span>
+								<span>{revealingCodes ? (t('ui_revealing')) : t('ui_reveal_pin_otp_audited')}</span>
 							</Button>
 						{/if}
 					</div>
@@ -747,7 +743,7 @@
 					<!-- Direct Rider Management -->
 					<div class="space-y-1.5">
 						<div class="text-[11px] font-bold text-slate-500 dark:text-slate-400">
-							{isBn ? 'রাইডার অ্যাসাইন / পরিবর্তন / অটো-অ্যাসাইন' : 'Assign, Change or Auto-Assign Rider'}
+							{t('ui_assign_change_or_auto_assign_rider')}
 						</div>
 						<RiderControl
 							kind={booking.kind}
@@ -763,7 +759,7 @@
 						<div class="pt-3 border-t border-slate-200/70 dark:border-slate-800 flex items-center justify-between gap-2 flex-wrap">
 							<div class="flex items-center gap-2 flex-wrap">
 								<span class="text-[11px] font-bold text-slate-500 dark:text-slate-400 mr-1">
-									{isBn ? 'পরবর্তী ধাপ:' : 'Update Status:'}
+									{t('ui_update_status')}
 								</span>
 								{#each forwardStatuses as st (st)}
 									{@const stLbl = RAW_ACTION_LABEL[st]}
@@ -792,7 +788,7 @@
 									class="h-8 rounded-xl text-xs font-bold gap-1.5 border-rose-300 dark:border-rose-500/40 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 cursor-pointer"
 								>
 									<XCircle class="w-3.5 h-3.5" />
-									<span>{isBn ? 'বুকিং বাতিল করুন' : 'Cancel Booking'}</span>
+									<span>{t('ui_cancel_booking_2')}</span>
 								</Button>
 							{/if}
 						</div>
@@ -821,7 +817,7 @@
 									class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-500/15 text-[#5B4DFF] dark:text-indigo-300 hover:bg-indigo-100 text-xs font-bold transition-colors print:hidden"
 								>
 									<Navigation class="w-3.5 h-3.5" />
-									<span>{isBn ? 'Google Maps-এ রুট দেখুন' : 'Open Route in Maps'}</span>
+									<span>{t('ui_open_route_in_maps')}</span>
 									<ExternalLink class="w-3 h-3" />
 								</a>
 							{/if}
@@ -915,7 +911,7 @@
 					<CardContent class="p-5 space-y-3">
 						<div class="text-xs font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
 							<FileText class="w-4 h-4 text-[#5B4DFF]" />
-							<span>{booking.kind === 'ride' ? (isBn ? 'ট্রিপের বিবরণ' : 'Trip Specifications') : isBn ? 'পার্সেল ও প্রাপকের বিবরণ' : 'Parcel & Receiver Details'}</span>
+							<span>{booking.kind === 'ride' ? (t('ui_trip_specifications')) : t('ui_parcel_receiver_details')}</span>
 						</div>
 
 						<div class="divide-y divide-slate-100 dark:divide-slate-800">
@@ -954,7 +950,7 @@
 									href="/admin/users/{booking.customer_id}"
 									class="text-[11px] font-bold text-[#5B4DFF] hover:underline inline-flex items-center gap-1 print:hidden"
 								>
-									<span>{isBn ? 'প্রোফাইল' : 'Profile'}</span>
+									<span>{t('profile')}</span>
 									<ArrowRight class="w-3 h-3" />
 								</a>
 							{/if}
@@ -1005,7 +1001,7 @@
 									href="/admin/riders/{booking.driver_id}"
 									class="text-[11px] font-bold text-[#5B4DFF] hover:underline inline-flex items-center gap-1 print:hidden"
 								>
-									<span>{isBn ? 'প্রোফাইল' : 'Profile'}</span>
+									<span>{t('profile')}</span>
 									<ArrowRight class="w-3 h-3" />
 								</a>
 							{/if}
@@ -1079,7 +1075,7 @@
 					<CardContent class="p-5 space-y-3">
 						<div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
 							<CreditCard class="w-3.5 h-3.5 text-emerald-500" />
-							<span>{isBn ? 'ভাড়া ও পেমেন্ট ব্রেকডাউন' : 'Fare & Payment Breakdown'}</span>
+							<span>{t('ui_fare_payment_breakdown')}</span>
 						</div>
 
 						<div class="space-y-2.5 text-xs">
@@ -1121,9 +1117,9 @@
 <!-- Cancel Booking Confirmation Dialog -->
 <ConfirmDialog
 	open={cancelDialogOpen}
-	title={isBn ? 'বুকিং বাতিল করবেন?' : 'Cancel this booking?'}
+	title={t('ui_cancel_this_booking')}
 	tone="danger"
-	confirmLabel={isBn ? 'হ্যাঁ, বাতিল করুন' : 'Confirm Cancel'}
+	confirmLabel={t('ui_confirm_cancel')}
 	busy={statusUpdating}
 	onconfirm={() => updateStatus('cancelled', cancelReasonInput)}
 	oncancel={() => {
@@ -1138,13 +1134,13 @@
 		</p>
 		<div>
 			<label for="cancel-reason-input" class="text-[11px] font-bold text-slate-700 dark:text-slate-300 block mb-1">
-				{isBn ? 'বাতিলের কারণ (ঐচ্ছিক)' : 'Cancellation Reason (Optional)'}
+				{t('ui_cancellation_reason_optional')}
 			</label>
 			<textarea
 				id="cancel-reason-input"
 				bind:value={cancelReasonInput}
 				rows="2"
-				placeholder={isBn ? 'যেমন: কাস্টমার অনুরোধ করেছেন / রাইডার পাওয়া যায়নি' : 'e.g. Requested by customer / No rider available'}
+				placeholder={t('ui_e_g_requested_by_customer_no_rider_availab')}
 				class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-white focus:border-[#5B4DFF] focus:outline-none"
 			></textarea>
 		</div>
@@ -1157,7 +1153,7 @@
 			<div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
 				<div>
 					<h3 class="text-base font-black text-slate-900 dark:text-white">
-						{isBn ? 'বুকিংয়ের তথ্য এডিট করুন' : 'Edit Booking Details'}
+						{t('ui_edit_booking_details')}
 					</h3>
 					<p class="text-xs text-slate-500 mt-0.5 font-mono">{booking.ref}</p>
 				</div>
@@ -1166,9 +1162,7 @@
 
 			{#if isTerminal}
 				<div class="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-500/30 text-xs text-amber-800 dark:text-amber-300">
-					{isBn
-						? 'এই বুকিংটি সম্পন্ন/বাতিল হয়ে গেছে, তাই শুধুমাত্র নোট এডিট করা যাবে।'
-						: 'This booking is finalized; only notes can be updated.'}
+					{t('ui_this_booking_is_finalized_only_notes_can_b')}
 				</div>
 			{/if}
 
@@ -1176,7 +1170,7 @@
 				{#if !isTerminal}
 					<div>
 						<label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-							{isBn ? 'পিকআপ ঠিকানা' : 'Pickup Address'}
+							{t('ui_pickup_address')}
 						</label>
 						<input
 							type="text"
@@ -1186,7 +1180,7 @@
 					</div>
 					<div>
 						<label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-							{isBn ? 'ড্রপঅফ ঠিকানা' : 'Dropoff Address'}
+							{t('ui_dropoff_address')}
 						</label>
 						<input
 							type="text"
@@ -1198,7 +1192,7 @@
 					<div class="grid grid-cols-2 gap-3">
 						<div>
 							<label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-								{booking.kind === 'ride' ? (isBn ? 'মোট ভাড়া (৳)' : 'Total Fare (BDT)') : (isBn ? 'ডেলিভারি ফি (৳)' : 'Delivery Fee (BDT)')}
+								{booking.kind === 'ride' ? (t('ui_total_fare_bdt')) : (t('ui_delivery_fee_bdt'))}
 							</label>
 							<input
 								type="number"
@@ -1211,7 +1205,7 @@
 						{#if booking.kind === 'ride'}
 							<div>
 								<label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-									{isBn ? 'পেমেন্ট মেথড' : 'Payment Method'}
+									{t('ui_payment_method_2')}
 								</label>
 								<select
 									bind:value={editForm.payment_method}
@@ -1228,7 +1222,7 @@
 						{:else}
 							<div>
 								<label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-									{isBn ? 'COD অ্যামাউন্ট (৳)' : 'COD Amount (BDT)'}
+									{t('ui_cod_amount_bdt')}
 								</label>
 								<input
 									type="number"
@@ -1245,7 +1239,7 @@
 						<div class="grid grid-cols-2 gap-3">
 							<div>
 								<label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-									{isBn ? 'প্রেরকের নাম' : 'Sender Name'}
+									{t('ui_sender_name')}
 								</label>
 								<input
 									type="text"
@@ -1255,7 +1249,7 @@
 							</div>
 							<div>
 								<label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-									{isBn ? 'প্রেরকের ফোন' : 'Sender Phone'}
+									{t('ui_sender_phone')}
 								</label>
 								<input
 									type="text"
@@ -1265,7 +1259,7 @@
 							</div>
 							<div>
 								<label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-									{isBn ? 'প্রাপকের নাম' : 'Receiver Name'}
+									{t('ui_receiver_name')}
 								</label>
 								<input
 									type="text"
@@ -1275,7 +1269,7 @@
 							</div>
 							<div>
 								<label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-									{isBn ? 'প্রাপকের ফোন' : 'Receiver Phone'}
+									{t('ui_receiver_phone')}
 								</label>
 								<input
 									type="text"
@@ -1289,7 +1283,7 @@
 
 				<div>
 					<label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-						{isBn ? 'অ্যাডমিন / ডেলিভারি নোট' : 'Admin / Delivery Notes'}
+						{t('ui_admin_delivery_notes')}
 					</label>
 					<textarea
 						rows="3"
@@ -1301,10 +1295,10 @@
 
 			<div class="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
 				<Button variant="outline" size="sm" onclick={() => (editModalOpen = false)} disabled={savingBookingEdit} class="rounded-xl text-xs">
-					{isBn ? 'বাতিল' : 'Cancel'}
+					{t('p4_cancel')}
 				</Button>
 				<Button size="sm" onclick={saveBookingEdits} disabled={savingBookingEdit} class="rounded-xl text-xs bg-[#5B4DFF] hover:bg-[#4B3DE8] text-white">
-					{savingBookingEdit ? (isBn ? 'সংরক্ষণ হচ্ছে...' : 'Saving...') : (isBn ? 'পরিবর্তন সংরক্ষণ করুন' : 'Save Changes')}
+					{savingBookingEdit ? (t('saving')) : (t('save_changes'))}
 				</Button>
 			</div>
 		</div>

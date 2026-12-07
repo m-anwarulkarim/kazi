@@ -11,7 +11,7 @@
 	import { page } from '$app/state';
 	import { api, ApiError } from '$lib/api';
 	import { auth } from '$lib/stores/auth.svelte';
-	import { i18n, formatPrice } from '$lib/i18n/index.svelte.js';
+	import { i18n, formatPrice, t } from '$lib/i18n/index.svelte.js';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
@@ -77,7 +77,7 @@
 
 	function elapsed(startIso: string): string {
 		const mins = Math.floor((Date.now() - new Date(startIso).getTime()) / 60000);
-		if (mins < 1) return isBn ? 'এইমাত্র' : 'just now';
+		if (mins < 1) return t('just_now');
 		if (mins < 60) return isBn ? `${mins} মিনিট` : `${mins}m`;
 		const h = Math.floor(mins / 60);
 		const m = mins % 60;
@@ -110,14 +110,14 @@
 		try {
 			const res = await api.post(`/dine-in/qr/${token}/order`, { items });
 			if (res.success) {
-				toast.success(isBn ? 'অর্ডার কিচেনে পাঠানো হয়েছে!' : 'Order sent to the kitchen!');
+				toast.success(t('ui_order_sent_to_the_kitchen'));
 				showMenu = false;
 				await loadSession(true);
 			} else {
-				toast.error(res.error || (isBn ? 'অর্ডার দেওয়া যায়নি' : 'Could not place order'));
+				toast.error(res.error || (t('ui_could_not_place_order')));
 			}
 		} catch (e) {
-			toast.error(e instanceof ApiError ? e.message : isBn ? 'কিছু একটা সমস্যা হয়েছে' : 'Something went wrong');
+			toast.error(e instanceof ApiError ? e.message : t('something_went_wrong'));
 		} finally {
 			placingOrder = false;
 		}
@@ -128,10 +128,10 @@
 		try {
 			const res = await api.post<{ total: number }>(`/dine-in/qr/${token}/done`);
 			if (res.success) {
-				toast.success(isBn ? 'বিল চাওয়া হয়েছে — সার্ভার নিয়ে আসছেন' : 'Bill requested — your server will bring it shortly');
+				toast.success(t('ui_bill_requested_your_server_will_bring_it_s'));
 				await loadSession(true);
 			} else {
-				toast.error(res.error || (isBn ? 'ব্যর্থ হয়েছে' : 'Failed'));
+				toast.error(res.error || (t('ui_failed')));
 			}
 		} finally {
 			doneLoading = false;
@@ -162,7 +162,7 @@
 </script>
 
 <svelte:head>
-	<title>{isBn ? 'টেবিল অর্ডার' : 'Table Ordering'} — KAZI</title>
+	<title>{t('ui_table_ordering')} — KAZI</title>
 </svelte:head>
 
 <div class="min-h-screen bg-gradient-to-b from-slate-50 via-white to-slate-50 dark:from-slate-950 dark:via-slate-950 dark:to-slate-900">
@@ -184,10 +184,10 @@
 					<QrCode class="w-10 h-10 text-slate-300 dark:text-slate-600" />
 				</div>
 				<h2 class="text-lg font-black text-slate-900 dark:text-white mb-1">
-					{isBn ? 'সেশন পাওয়া যায়নি' : 'Session Not Found'}
+					{t('ui_session_not_found')}
 				</h2>
 				<p class="text-sm text-slate-500 max-w-xs mx-auto">
-					{isBn ? 'এই QR কোডটি মেয়াদ শেষ বা বাতিল হয়ে গেছে। নতুন করে স্ক্যান করুন।' : 'This QR code has expired or been closed. Please scan again.'}
+					{t('ui_this_qr_code_has_expired_or_been_closed_pl')}
 				</p>
 			</div>
 		{:else}
@@ -232,15 +232,15 @@
 					<!-- Stats Row -->
 					<div class="grid grid-cols-3 gap-2">
 						<div class="rounded-2xl bg-white/5 backdrop-blur-sm border border-white/10 p-3 text-center">
-							<div class="text-[10px] uppercase tracking-wider text-white/40 mb-1">{isBn ? 'সময়' : 'Time'}</div>
+							<div class="text-[10px] uppercase tracking-wider text-white/40 mb-1">{t('time')}</div>
 							<div class="text-sm font-black text-white">{elapsedStr || '—'}</div>
 						</div>
 						<div class="rounded-2xl bg-white/5 backdrop-blur-sm border border-white/10 p-3 text-center">
-							<div class="text-[10px] uppercase tracking-wider text-white/40 mb-1">{isBn ? 'আইটেম' : 'Items'}</div>
+							<div class="text-[10px] uppercase tracking-wider text-white/40 mb-1">{t('ui_items_4')}</div>
 							<div class="text-sm font-black text-white">{totalItems}</div>
 						</div>
 						<div class="rounded-2xl bg-gradient-to-br from-[#00EB79]/20 to-emerald-500/10 backdrop-blur-sm border border-[#00EB79]/30 p-3 text-center">
-							<div class="text-[10px] uppercase tracking-wider text-[#00EB79]/60 mb-1">{isBn ? 'মোট' : 'Total'}</div>
+							<div class="text-[10px] uppercase tracking-wider text-[#00EB79]/60 mb-1">{t('total')}</div>
 							<div class="text-sm font-black text-[#00EB79]">{formatPrice(runningTotal)}</div>
 						</div>
 					</div>
@@ -271,15 +271,15 @@
 								<Receipt class="w-7 h-7 text-emerald-600 dark:text-emerald-400" />
 							</div>
 							<h2 class="text-lg font-black text-emerald-800 dark:text-emerald-200 mb-1">
-								{isBn ? 'বিল চাওয়া হয়েছে' : 'Bill Requested'}
+								{t('ui_bill_requested_3')}
 							</h2>
 							<p class="text-xs text-emerald-600/70 dark:text-emerald-400/70 mb-4">
-								{isBn ? 'সার্ভার শীঘ্রই বিল নিয়ে আসবেন' : 'Your server will bring your bill shortly'}
+								{t('ui_your_server_will_bring_your_bill_shortly')}
 							</p>
 
 							<!-- Total amount -->
 							<div class="inline-flex items-baseline gap-1 bg-white dark:bg-slate-900 rounded-2xl px-6 py-3 shadow-sm border border-emerald-100 dark:border-emerald-900">
-								<span class="text-sm text-slate-500">{isBn ? 'মোট' : 'Total'}</span>
+								<span class="text-sm text-slate-500">{t('total')}</span>
 								<span class="text-3xl font-black text-slate-900 dark:text-white">{formatPrice(runningTotal)}</span>
 							</div>
 						</div>
@@ -288,7 +288,7 @@
 						<div class="border-t border-emerald-200/50 dark:border-emerald-800/50 p-4">
 							<div class="text-xs font-extrabold text-emerald-700 dark:text-emerald-300 uppercase tracking-wider mb-3 flex items-center gap-1.5">
 								<SplitSquareVertical class="w-3.5 h-3.5" />
-								{isBn ? 'বিল ভাগ করুন' : 'Split the Bill'}
+								{t('ui_split_the_bill')}
 							</div>
 							<div class="flex gap-2 mb-3">
 								{#each [
@@ -309,7 +309,7 @@
 							{#if splitMode === 'equal'}
 								<div class="flex items-center gap-3 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 p-3">
 									<Users class="w-4 h-4 text-slate-400 shrink-0" />
-									<span class="text-xs text-slate-500 shrink-0">{isBn ? 'কতজন?' : 'Guests'}</span>
+									<span class="text-xs text-slate-500 shrink-0">{t('ui_guests_5')}</span>
 									<div class="flex items-center gap-2 ml-auto">
 										<button onclick={() => splitGuests = Math.max(1, splitGuests - 1)} class="w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center cursor-pointer hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors">
 											<span class="text-sm font-bold">−</span>
@@ -321,7 +321,7 @@
 									</div>
 								</div>
 								<div class="mt-3 text-center">
-									<span class="text-xs text-slate-500">{isBn ? 'জনপ্রতি' : 'Per person'}</span>
+									<span class="text-xs text-slate-500">{t('ui_per_person')}</span>
 									<div class="text-2xl font-black text-[#00B860] mt-0.5">{formatPrice(splitPerGuest)}</div>
 								</div>
 							{/if}
@@ -331,7 +331,7 @@
 					<a href={`/auth/login?redirect=${encodeURIComponent(page.url.pathname)}`}
 						class="flex w-full h-12 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#04110D] to-[#0a3d26] text-white dark:from-white dark:to-slate-100 dark:text-[#04110D] font-extrabold text-sm shadow-lg shadow-slate-900/10 dark:shadow-white/10 hover:opacity-90 transition-opacity">
 						<QrCode class="w-5 h-5" />
-						{isBn ? 'অর্ডার করতে লগইন করুন' : 'Sign in to start ordering'}
+						{t('ui_sign_in_to_start_ordering')}
 					</a>
 				{/if}
 
@@ -342,10 +342,10 @@
 							<Coffee class="w-8 h-8 text-emerald-300 dark:text-emerald-600" />
 						</div>
 						<h3 class="text-sm font-extrabold text-slate-900 dark:text-white mb-1">
-							{isBn ? 'অর্ডার শুরু করুন!' : 'Start your order!'}
+							{t('ui_start_your_order')}
 						</h3>
 						<p class="text-xs text-slate-500 max-w-[200px] mx-auto">
-							{isBn ? 'নিচের বাটনে ট্যাপ করে মেনু থেকে আইটেম যোগ করুন' : 'Tap the button below to browse the menu and add items'}
+							{t('ui_tap_the_button_below_to_browse_the_menu_an')}
 						</p>
 					</div>
 				{:else}
@@ -362,9 +362,9 @@
 										</div>
 										<div>
 											<span class="text-xs font-extrabold">
-												{isBn ? 'রাউন্ড' : 'Round'} #{r.round_number}
+												{t('ui_round')} #{r.round_number}
 											</span>
-											<div class="text-[10px] opacity-60">{items.length} {isBn ? 'টি আইটেম' : 'items'}</div>
+											<div class="text-[10px] opacity-60">{items.length} {t('ui_items')}</div>
 										</div>
 									</div>
 									<div class="flex items-center gap-1.5 text-[11px] font-bold {cfg.animate ? 'animate-pulse' : ''}">
@@ -407,7 +407,7 @@
 
 								<!-- Subtotal -->
 								<div class="flex justify-between items-center mx-4 py-2.5 border-t border-current/10 text-xs">
-									<span class="font-bold opacity-60">{isBn ? 'সাবটোটাল' : 'Subtotal'}</span>
+									<span class="font-bold opacity-60">{t('subtotal')}</span>
 									<span class="font-black text-sm">{formatPrice(r.subtotal)}</span>
 								</div>
 							</div>
@@ -424,18 +424,18 @@
 									<Utensils class="w-4 h-4 text-white" />
 								</div>
 								<span class="text-sm font-extrabold text-slate-900 dark:text-white">
-									{isBn ? 'নতুন রাউন্ড' : 'New Round'}
+									{t('ui_new_round')}
 								</span>
 							</div>
 							<button type="button" onclick={() => (showMenu = false)} class="text-xs font-bold text-slate-400 hover:text-slate-600 cursor-pointer px-2 py-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-								{isBn ? 'বন্ধ' : 'Close'}
+								{t('ui_close')}
 							</button>
 						</div>
 						<div class="p-4">
 							<MenuPicker
 								merchantId={session.merchant_id}
 								{isBn}
-								ctaLabel={isBn ? 'কিচেনে পাঠান' : 'Send to kitchen'}
+								ctaLabel={t('ui_send_to_kitchen')}
 								submitting={placingOrder}
 								onsubmit={placeRound}
 							/>
@@ -456,7 +456,7 @@
 								class="flex-1 h-12 rounded-2xl bg-gradient-to-r from-[#00EB79] to-emerald-400 text-[#04110D] hover:from-[#00c766] hover:to-emerald-500 font-extrabold gap-2 cursor-pointer shadow-lg shadow-emerald-500/20 text-sm transition-all duration-200 hover:shadow-xl hover:shadow-emerald-500/30"
 							>
 								<Plus class="w-5 h-5" />
-								{isBn ? 'আরও অর্ডার' : 'Order More'}
+								{t('ui_order_more')}
 							</Button>
 							<Button
 								variant="outline"
@@ -469,7 +469,7 @@
 								{:else}
 									<Receipt class="w-5 h-5" />
 								{/if}
-								{isBn ? 'বিল চাই' : 'Get Bill'}
+								{t('ui_get_bill')}
 							</Button>
 						</div>
 					</div>

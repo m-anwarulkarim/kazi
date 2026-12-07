@@ -339,7 +339,7 @@
 	// 1-Click Wallet Topup
 	async function handleExecuteTopup() {
 		if (topupAmount < 10) {
-			toast.error(isBn ? 'সর্বনিম্ন ৳১০ টপ-আপ করা যাবে' : 'Minimum top-up is ৳10');
+			toast.error(t('ui_minimum_top_up_is_10'));
 			return;
 		}
 

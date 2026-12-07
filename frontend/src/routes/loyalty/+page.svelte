@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import { auth } from '$lib/stores/auth.svelte';
 	import { Card, CardHeader, CardTitle, CardContent } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
@@ -104,7 +104,7 @@
 				transactions = (txRes.data as any).transactions ?? txRes.data ?? [];
 			}
 		} catch {
-			toast.error(isBn ? 'লয়ালটি ডাটা লোড করতে সমস্যা হয়েছে' : 'Failed to load loyalty data');
+			toast.error(t('ui_failed_to_load_loyalty_data_2'));
 		} finally {
 			loading = false;
 		}
@@ -114,7 +114,7 @@
 		e?.preventDefault();
 		const pts = parseInt(redeemAmount);
 		if (isNaN(pts) || pts < 1) {
-			toast.error(isBn ? 'সঠিক পয়েন্ট সংখ্যা লিখুন' : 'Enter a valid number of points');
+			toast.error(t('ui_enter_a_valid_number_of_points'));
 			return;
 		}
 		redeeming = true;
@@ -125,7 +125,7 @@
 				redeemAmount = '';
 				await loadData();
 			} else {
-				toast.error(res.error || (isBn ? 'রিডিম ব্যর্থ' : 'Redeem failed'));
+				toast.error(res.error || (t('ui_redeem_failed')));
 			}
 		} finally {
 			redeeming = false;
@@ -139,8 +139,8 @@
 			if (res.success) {
 				toast.success(
 					next
-						? isBn ? 'ফ্যামিলি পয়েন্ট পুলিং চালু হয়েছে!' : 'Family point pooling enabled!'
-						: isBn ? 'ফ্যামিলি পয়েন্ট পুলিং বন্ধ করা হয়েছে' : 'Family point pooling disabled'
+						? t('ui_family_point_pooling_enabled')
+						: t('ui_family_point_pooling_disabled')
 				);
 				await loadData();
 			}
@@ -154,7 +154,7 @@
 		try {
 			const res = await api.post(`/loyalty/challenges/${chId}/progress`, {});
 			if (res.success) {
-				toast.success(isBn ? 'মিশন প্রগ্রেস আপডেট হয়েছে!' : 'Mission check-in recorded!');
+				toast.success(t('ui_mission_check_in_recorded'));
 				await loadData();
 			} else {
 				toast.error(res.error || 'Could not update progress');
@@ -169,10 +169,10 @@
 		try {
 			const res = await api.post<{ reward_points: number }>(`/loyalty/challenges/${chId}/claim`, {});
 			if (res.success) {
-				toast.success(res.message || (isBn ? 'রিওয়ার্ড পয়েন্ট যুক্ত হয়েছে!' : 'Reward points claimed!'));
+				toast.success(res.message || (t('ui_reward_points_claimed')));
 				await loadData();
 			} else {
-				toast.error(res.error || (isBn ? 'ক্লেইম ব্যর্থ' : 'Claim failed'));
+				toast.error(res.error || (t('ui_claim_failed')));
 			}
 		} finally {
 			claimingId = null;
@@ -195,7 +195,7 @@
 </script>
 
 <svelte:head>
-	<title>{isBn ? 'লয়ালটি ক্লাব ও রিওয়ার্ডস — KAZI' : 'Loyalty Club & Missions — KAZI'}</title>
+	<title>{t('ui_loyalty_club_missions_kazi')}</title>
 </svelte:head>
 
 <div class="min-h-screen bg-slate-50 dark:bg-slate-950 py-6 sm:py-8 px-4 sm:px-6 lg:px-8">
@@ -210,12 +210,10 @@
 				<div>
 					<h1 class="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
 						<Trophy class="w-6 h-6 text-amber-500" />
-						{isBn ? 'KAZI লয়ালটি ক্লাব ও মিশন' : 'KAZI Loyalty Club & Missions'}
+						{t('ui_kazi_loyalty_club_missions')}
 					</h1>
 					<p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
-						{isBn
-							? 'টায়ার প্রগ্রেস, ফ্যামিলি পয়েন্ট পুলিং এবং ডেইলি/উইকলি অর্ডার মিশন থেকে বোনাস জিতুন'
-							: 'Climb loyalty tiers, pool points with your family, and claim mission rewards'}
+						{t('ui_climb_loyalty_tiers_pool_points_with_your_')}
 					</p>
 				</div>
 			</div>
@@ -230,11 +228,11 @@
 				<CardContent class="py-12 text-center space-y-3">
 					<Trophy class="w-12 h-12 mx-auto text-slate-300" />
 					<p class="text-sm font-semibold text-slate-600 dark:text-slate-300">
-						{isBn ? 'আপনার পয়েন্ট ও টায়ার প্রগ্রেস দেখতে লগইন করুন' : 'Sign in to view your loyalty points and tier status'}
+						{t('ui_sign_in_to_view_your_loyalty_points_and_ti')}
 					</p>
 					<a href="/auth/login?redirect=/loyalty">
 						<Button class="rounded-xl bg-[#00EB79] text-[#04110D] font-bold text-xs px-6">
-							{isBn ? 'লগইন করুন' : 'Sign In'}
+							{t('ui_sign_in_2')}
 						</Button>
 					</a>
 				</CardContent>
@@ -251,7 +249,7 @@
 								<span class="text-sm sm:text-base font-extrabold tracking-wide">{overview.tier_name} Tier</span>
 							</div>
 							<Badge class="bg-white/20 text-white border-0 font-extrabold text-xs backdrop-blur-xs">
-								{overview.tier_multiplier}x {isBn ? 'পয়েন্ট মাল্টিপ্লায়ার' : 'Multiplier'}
+								{overview.tier_multiplier}x {t('ui_multiplier')}
 							</Badge>
 						</div>
 
@@ -259,11 +257,11 @@
 							<div>
 								<div class="text-4xl sm:text-5xl font-black tracking-tight">{overview.available_points.toLocaleString()}</div>
 								<p class="text-xs opacity-90 mt-1">
-									{isBn ? 'ব্যবহারযোগ্য পয়েন্ট' : 'Available Redeemable Points'}
+									{t('ui_available_redeemable_points')}
 								</p>
 							</div>
 							<div class="text-right">
-								<p class="text-xs opacity-80">{isBn ? 'মোট লাইফটাইম পয়েন্ট' : 'Lifetime Earned'}</p>
+								<p class="text-xs opacity-80">{t('ui_lifetime_earned')}</p>
 								<p class="text-lg font-extrabold">{overview.lifetime_points.toLocaleString()} pts</p>
 							</div>
 						</div>
@@ -277,7 +275,7 @@
 											? `পরবর্তী টায়ার: ${overview.next_tier_name} (${overview.next_tier_min_points.toLocaleString()} pts)`
 											: `Next Tier: ${overview.next_tier_name} (${overview.next_tier_min_points.toLocaleString()} pts)`}
 									{:else}
-										{isBn ? 'সর্বোচ্চ টায়ার অর্জিত!' : 'Top Tier Unlocked!'}
+										{t('ui_top_tier_unlocked')}
 									{/if}
 								</span>
 								<span>{overview.tier_progress_percent}%</span>
@@ -295,14 +293,14 @@
 						<CardHeader class="pb-3">
 							<CardTitle class="text-sm font-extrabold flex items-center gap-2">
 								<Gift class="w-4 h-4 text-amber-500" />
-								{isBn ? 'পয়েন্ট রিডিম করুন' : 'Redeem Points'}
+								{t('ui_redeem_points')}
 							</CardTitle>
 						</CardHeader>
 						<CardContent>
 							<form onsubmit={redeemPoints} class="flex gap-2">
-								<Input type="number" min="1" placeholder={isBn ? 'পয়েন্ট সংখ্যা' : 'Enter points'} bind:value={redeemAmount} class="rounded-xl h-10" />
+								<Input type="number" min="1" placeholder={t('ui_enter_points')} bind:value={redeemAmount} class="rounded-xl h-10" />
 								<Button type="submit" disabled={redeeming} class="rounded-xl h-10 px-5 bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs shrink-0 cursor-pointer">
-									{#if redeeming}<Loader2 class="w-4 h-4 animate-spin" />{:else}{isBn ? 'রিডিম' : 'Redeem'}{/if}
+									{#if redeeming}<Loader2 class="w-4 h-4 animate-spin" />{:else}{t('redeem')}{/if}
 								</Button>
 							</form>
 						</CardContent>
@@ -315,12 +313,12 @@
 									<Users class="w-4 h-4 text-indigo-500" />
 									<div>
 										<p class="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white">
-											{isBn ? 'ফ্যামিলি পয়েন্ট পুলিং' : 'Family Point Pooling'}
+											{t('ui_family_point_pooling')}
 										</p>
 										<p class="text-[11px] text-slate-500">
 											{overview.has_family
 												? `${overview.family_name}: ${overview.family_pool_total_points.toLocaleString()} pts`
-												: isBn ? 'ফ্যামিলি মেম্বারদের সাথে পয়েন্ট শেয়ার করুন' : 'Combine points with household members'}
+												: t('ui_combine_points_with_household_members')}
 										</p>
 									</div>
 								</div>
@@ -338,7 +336,7 @@
 								</div>
 							{:else if !overview.has_family}
 								<a href="/account?tab=family" class="inline-block text-xs font-bold text-indigo-600 hover:underline">
-									{isBn ? 'ফ্যামিলি অ্যাকাউন্ট তৈরি করুন →' : 'Set up Family Account →'}
+									{t('ui_set_up_family_account')}
 								</a>
 							{/if}
 						</CardContent>
@@ -370,13 +368,13 @@
 					<CardHeader class="border-b border-slate-100 dark:border-slate-800 pb-4">
 						<CardTitle class="text-base font-extrabold flex items-center gap-2">
 							<Target class="w-4 h-4 text-indigo-500" />
-							{isBn ? 'অর্ডার মিশন ও চ্যালেঞ্জ' : 'Active Missions & Challenges'}
+							{t('ui_active_missions_challenges')}
 						</CardTitle>
 					</CardHeader>
 					<CardContent class="p-5 space-y-3">
 						{#if !overview.challenges || overview.challenges.length === 0}
 							<div class="text-center py-8 text-xs text-slate-500">
-								{isBn ? 'এই মুহূর্তে কোনো সক্রিয় চ্যালেঞ্জ নেই' : 'No active missions right now'}
+								{t('ui_no_active_missions_right_now')}
 							</div>
 						{:else}
 							{#each overview.challenges as ch (ch.id)}
@@ -406,7 +404,7 @@
 											<div class="flex items-center gap-2">
 												{#if ch.reward_claimed}
 													<span class="text-emerald-600 font-bold flex items-center gap-1">
-														<CheckCircle2 class="w-3.5 h-3.5" /> {isBn ? 'ক্লেইমড' : 'Claimed'}
+														<CheckCircle2 class="w-3.5 h-3.5" /> {t('claimed')}
 													</span>
 												{:else if ch.is_completed || ch.current_value >= ch.target_value}
 													<Button
@@ -415,7 +413,7 @@
 														onclick={() => claimChallenge(ch.id)}
 														class="h-7 px-3 rounded-lg bg-[#00EB79] hover:bg-[#00c766] text-[#04110D] font-extrabold text-[11px] cursor-pointer"
 													>
-														{claimingId === ch.id ? '...' : (isBn ? 'রিওয়ার্ড নিন' : 'Claim Reward')}
+														{claimingId === ch.id ? '...' : (t('ui_claim_reward'))}
 													</Button>
 												{:else if ch.target_action === 'daily_checkin'}
 													<Button
@@ -425,7 +423,7 @@
 														onclick={() => advanceCheckIn(ch.id)}
 														class="h-7 px-3 rounded-lg text-[11px] font-bold cursor-pointer"
 													>
-														{progressId === ch.id ? '...' : (isBn ? 'চেক-ইন করুন (+1)' : 'Check In (+1)')}
+														{progressId === ch.id ? '...' : (t('ui_check_in_1'))}
 													</Button>
 												{/if}
 											</div>
@@ -442,13 +440,13 @@
 					<CardHeader class="border-b border-slate-100 dark:border-slate-800 pb-4">
 						<CardTitle class="text-base font-extrabold flex items-center gap-2">
 							<Star class="w-4 h-4 text-amber-500" />
-							{isBn ? 'পয়েন্ট ইতিহাস' : 'Points History'}
+							{t('ui_points_history')}
 						</CardTitle>
 					</CardHeader>
 					<CardContent class="p-5">
 						{#if transactions.length === 0}
 							<p class="text-xs text-slate-500 text-center py-8">
-								{isBn ? 'এখনো কোনো পয়েন্ট লেনদেন হয়নি' : 'No points activity yet'}
+								{t('ui_no_points_activity_yet')}
 							</p>
 						{:else}
 							<div class="space-y-2.5 max-h-[380px] overflow-y-auto pr-1">

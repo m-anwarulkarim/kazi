@@ -33,7 +33,7 @@
 	function reviewTransfer() {
 		if (!recipient.trim() || amountBdt < 10) {
 			toast.error(
-				isBn ? 'সঠিক প্রাপক (ফোন/ইমেইল) এবং কমপক্ষে ৳১০ দিন' : 'Enter a valid recipient (phone/email) and at least ৳10'
+				t('ui_enter_a_valid_recipient_phone_email_and_at')
 			);
 			return;
 		}
@@ -126,7 +126,7 @@
 						<input id="p2p-rec" bind:value={recipient} placeholder="+880... / +44... / email@example.com" class="w-full h-11 px-3.5 rounded-xl border bg-slate-50 text-sm" />
 					</div>
 					<div>
-						<label for="p2p-amt" class="font-bold block mb-1">{isBn ? 'পরিমাণ (৳ BDT) *' : 'Amount (৳ BDT) *'}</label>
+						<label for="p2p-amt" class="font-bold block mb-1">{t('ui_amount_bdt_2')}</label>
 						<input id="p2p-amt" type="number" min="10" bind:value={amountBdt} class="w-full h-11 px-3.5 rounded-xl border bg-slate-50 text-sm font-bold" />
 					</div>
 					<div>

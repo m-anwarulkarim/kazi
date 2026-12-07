@@ -158,9 +158,9 @@
       cart.setServiceMode("delivery", "", "");
     }
     const labels: Record<string, string> = {
-      delivery: isBn ? "ডেলিভারি মোড নির্বাচিত" : "Delivery mode selected",
-      pickup: isBn ? "পিকআপ মোড নির্বাচিত" : "Pickup mode selected",
-      curbside: isBn ? "কার্বসাইড পিকআপ মোড" : "Curbside pickup selected",
+      delivery: t('ui_delivery_mode_selected'),
+      pickup: t('ui_pickup_mode_selected'),
+      curbside: t('ui_curbside_pickup_selected'),
     };
     toast.success(labels[mode]);
   }
@@ -174,7 +174,7 @@
         await navigator.share({ title, url });
       } else {
         await navigator.clipboard.writeText(url);
-        toast.success(isBn ? "লিংক কপি হয়েছে" : "Store link copied");
+        toast.success(t('ui_store_link_copied'));
       }
     } catch {
       // User cancelled share sheet
@@ -183,20 +183,12 @@
 
   let modeLabel = $derived(
     activeServiceMode === "pickup"
-      ? isBn
-        ? "পিকআপ"
-        : "Pickup"
+      ? t('otype_pickup')
       : activeServiceMode === "dine_in"
-        ? isBn
-          ? "ডাইন-ইন"
-          : "Dine-In"
+        ? t('ui_dine_in')
         : activeServiceMode === "curbside"
-          ? isBn
-            ? "কার্বসাইড"
-            : "Curbside"
-          : isBn
-            ? "ডেলিভারি"
-            : "Delivery",
+          ? t('ui_curbside')
+          : t('co_step_delivery'),
   );
 </script>
 
@@ -234,7 +226,7 @@
       <a
         href={isPharmacy ? "/pharmacy" : "/food"}
         class="w-9 h-9 rounded-full bg-slate-950/60 hover:bg-slate-950/80 backdrop-blur-md text-white flex items-center justify-center border border-white/15 transition-colors"
-        aria-label={isBn ? "পেছনে যান" : "Back"}
+        aria-label={t('ui_back_3')}
       >
         <ArrowLeft class="w-4 h-4" />
       </a>
@@ -244,7 +236,7 @@
           type="button"
           onclick={onToggleFavorite}
           class="w-9 h-9 rounded-full bg-slate-950/60 hover:bg-slate-950/80 backdrop-blur-md text-white flex items-center justify-center border border-white/15 cursor-pointer transition-colors"
-          aria-label={isBn ? "ফেভারিট" : "Favorite"}
+          aria-label={t('ui_favorite')}
         >
           <Heart
             class="w-4 h-4 {isFavorite
@@ -262,7 +254,7 @@
               modeMenuOpen = false;
             }}
             class="w-9 h-9 rounded-full bg-slate-950/60 hover:bg-slate-950/80 backdrop-blur-md text-white flex items-center justify-center border border-white/15 cursor-pointer transition-colors"
-            aria-label={isBn ? "আরও অপশন" : "More options"}
+            aria-label={t('ui_more_options')}
           >
             <MoreHorizontal class="w-4 h-4" />
           </button>
@@ -285,7 +277,7 @@
                 {:else}
                   <Users class="w-4 h-4 text-orange-500" />
                 {/if}
-                <span>{isBn ? "গ্রুপ অর্ডার শুরু করুন" : "Start Group Order"}</span>
+                <span>{t('ui_start_group_order')}</span>
               </button>
 
               <button
@@ -294,7 +286,7 @@
                 class="w-full px-3.5 py-2.5 text-left text-xs font-bold text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2.5 cursor-pointer"
               >
                 <Share2 class="w-4 h-4 text-sky-500" />
-                <span>{isBn ? "শেয়ার করুন" : "Share Store"}</span>
+                <span>{t('ui_share_store')}</span>
               </button>
 
               <button
@@ -306,7 +298,7 @@
                 class="w-full px-3.5 py-2.5 text-left text-xs font-bold text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center gap-2.5 cursor-pointer"
               >
                 <Info class="w-4 h-4 text-emerald-500" />
-                <span>{isBn ? "দোকানের তথ্য ও রিভিউ" : "Store Info & Reviews"}</span>
+                <span>{t('ui_store_info_reviews')}</span>
               </button>
             </div>
           {/if}
@@ -336,12 +328,12 @@
         {#if restaurant?.status === "closed"}
           <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-950/70 backdrop-blur-md text-rose-400 text-[11px] font-bold border border-white/15">
             <span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span>
-            <span>{isBn ? "বন্ধ" : "Closed"}</span>
+            <span>{t('ui_closed')}</span>
           </div>
         {:else if restaurant?.status === "active"}
           <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-950/70 backdrop-blur-md text-emerald-400 text-[11px] font-bold border border-white/15">
             <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-            <span>{isBn ? "খোলা" : "Open"}</span>
+            <span>{t('open')}</span>
             {#if restaurant.is_busy}
               <span class="text-amber-300 font-black ml-0.5">· +{restaurant.eta_extra_minutes || 15}m</span>
             {/if}
@@ -376,10 +368,10 @@
           type="button"
           onclick={onOpenInfo}
           class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 text-[11px] font-bold cursor-pointer shrink-0 transition-colors"
-          aria-label={isBn ? "দোকানের তথ্য" : "Store Info"}
+          aria-label={t('ui_store_info')}
         >
           <Info class="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-          <span>{isBn ? "তথ্য" : "Info"}</span>
+          <span>{t('ui_info')}</span>
         </button>
       </div>
 
@@ -393,9 +385,7 @@
           <Star class="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
           {restaurant?.rating_avg
             ? formatNumber(Number(restaurant.rating_avg).toFixed(1))
-            : isBn
-              ? "নতুন"
-              : "New"}
+            : t('new_3')}
         </span>
         <span class="text-slate-300 dark:text-slate-700">·</span>
         <span class="inline-flex items-center gap-1">
@@ -450,7 +440,7 @@
             >
               <span class="flex items-center gap-2">
                 <Truck class="w-3.5 h-3.5 text-emerald-500" />
-                {isBn ? "ডেলিভারি" : "Delivery"}
+                {t('co_step_delivery')}
               </span>
               {#if activeServiceMode === "delivery"}
                 <Check class="w-3.5 h-3.5 text-emerald-500" />
@@ -463,7 +453,7 @@
             >
               <span class="flex items-center gap-2">
                 <Store class="w-3.5 h-3.5 text-sky-500" />
-                {isBn ? "পিকআপ" : "Pickup"}
+                {t('otype_pickup')}
               </span>
               {#if activeServiceMode === "pickup"}
                 <Check class="w-3.5 h-3.5 text-emerald-500" />
@@ -477,7 +467,7 @@
               >
                 <span class="flex items-center gap-2">
                   <UtensilsCrossed class="w-3.5 h-3.5 text-amber-500" />
-                  {isBn ? "ডাইন-ইন" : "Dine-In"}
+                  {t('ui_dine_in')}
                 </span>
                 {#if activeServiceMode === "dine_in"}
                   <Check class="w-3.5 h-3.5 text-emerald-500" />
@@ -490,7 +480,7 @@
               >
                 <span class="flex items-center gap-2">
                   <Car class="w-3.5 h-3.5 text-violet-500" />
-                  {isBn ? "কার্বসাইড" : "Curbside"}
+                  {t('ui_curbside')}
                 </span>
                 {#if activeServiceMode === "curbside"}
                   <Check class="w-3.5 h-3.5 text-emerald-500" />
@@ -508,13 +498,13 @@
           class="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 h-10 px-4 rounded-xl bg-slate-900 dark:bg-[#00EB79] hover:bg-slate-800 dark:hover:bg-[#00d66c] text-white dark:text-[#04110D] text-xs font-black shadow-sm transition-colors"
         >
           <UtensilsCrossed class="w-3.5 h-3.5 shrink-0" />
-          <span>{isBn ? "টেবিল বুক করুন" : "Book a Table"}</span>
+          <span>{t('ui_book_a_table_2')}</span>
           {#if hasFloorPlan}
             <span
               class="hidden sm:inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-white/15 dark:bg-black/15 text-[10px] font-bold"
             >
               <MapPin class="w-2.5 h-2.5" />
-              {isBn ? "ম্যাপ" : "Map"}
+              {t('ui_map')}
             </span>
           {/if}
         </a>
@@ -526,7 +516,7 @@
     <p class="flex items-center gap-2 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs font-bold">
       <UtensilsCrossed class="w-3.5 h-3.5 text-amber-500" />
       <span>{isBn ? `টেবিল ${cart.tableNumber} থেকে অর্ডার করছেন` : `Ordering from table ${cart.tableNumber}`}</span>
-      <button type="button" class="ml-auto underline cursor-pointer" onclick={() => (tableDialogOpen = true)}>{isBn ? "বদলান" : "Change"}</button>
+      <button type="button" class="ml-auto underline cursor-pointer" onclick={() => (tableDialogOpen = true)}>{t('ui_change')}</button>
     </p>
   {/if}
 </section>

@@ -2,7 +2,7 @@
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { toast } from 'svelte-sonner';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Switch } from '$lib/components/ui/switch/index.js';
@@ -23,7 +23,7 @@
 			const res = await dispatchApi.get<{ zone_surge_automation_enabled: boolean }>('/admin/system-settings/dispatch');
 			automationEnabled = Boolean(res.data?.zone_surge_automation_enabled);
 		} catch (err) {
-			toast.error(extractErrorMessage(err, isBn ? 'সেটিংস লোড করা যায়নি' : 'Failed to load settings'));
+			toast.error(extractErrorMessage(err, t('ui_failed_to_load_settings')));
 		} finally {
 			automationLoading = false;
 		}
@@ -37,16 +37,12 @@
 			await dispatchApi.put('/admin/system-settings/dispatch', { zone_surge_automation_enabled: next });
 			toast.success(
 				next
-					? isBn
-						? 'সার্জ-অ্যাসিস্ট অটোমেশন চালু হয়েছে'
-						: 'Surge-assist automation turned on'
-					: isBn
-						? 'সার্জ-অ্যাসিস্ট অটোমেশন বন্ধ হয়েছে'
-						: 'Surge-assist automation turned off'
+					? t('ui_surge_assist_automation_turned_on')
+					: t('ui_surge_assist_automation_turned_off')
 			);
 		} catch (err) {
 			automationEnabled = prev;
-			toast.error(extractErrorMessage(err, isBn ? 'সেটিংস সেভ করা যায়নি' : 'Failed to save settings'));
+			toast.error(extractErrorMessage(err, t('ui_failed_to_save_settings')));
 		} finally {
 			automationSaving = false;
 		}
@@ -76,7 +72,7 @@
 			zones = zonesRes.data ?? [];
 			surgeStatus = surgeRes.data ?? [];
 		} catch (err) {
-			toast.error(extractErrorMessage(err, isBn ? 'জোন লোড করা যায়নি' : 'Failed to load zones'));
+			toast.error(extractErrorMessage(err, t('ui_failed_to_load_zones')));
 		} finally {
 			zonesLoading = false;
 		}
@@ -91,10 +87,10 @@
 				active: true,
 				duration_minutes: duration && duration > 0 ? duration : undefined
 			});
-			toast.success(isBn ? 'সার্জ-অ্যাসিস্ট ঘোষণা করা হয়েছে' : 'Surge-assist declared');
+			toast.success(t('ui_surge_assist_declared'));
 			await loadZones();
 		} catch (err) {
-			toast.error(extractErrorMessage(err, isBn ? 'সার্জ ঘোষণা করা যায়নি' : 'Failed to declare surge'));
+			toast.error(extractErrorMessage(err, t('ui_failed_to_declare_surge')));
 		} finally {
 			zoneActionBusy = null;
 		}
@@ -104,10 +100,10 @@
 		zoneActionBusy = zoneId;
 		try {
 			await dispatchApi.post(`/admin/dispatch/zones/${zoneId}/surge`, { active: false });
-			toast.success(isBn ? 'সার্জ-অ্যাসিস্ট বাতিল হয়েছে' : 'Surge-assist cancelled');
+			toast.success(t('ui_surge_assist_cancelled'));
 			await loadZones();
 		} catch (err) {
-			toast.error(extractErrorMessage(err, isBn ? 'সার্জ বাতিল করা যায়নি' : 'Failed to cancel surge'));
+			toast.error(extractErrorMessage(err, t('ui_failed_to_cancel_surge')));
 		} finally {
 			zoneActionBusy = null;
 		}
@@ -136,7 +132,7 @@
 			violationsOffset += page.length;
 			if (page.length < VIOLATIONS_PAGE_SIZE) violationsExhausted = true;
 		} catch (err) {
-			toast.error(extractErrorMessage(err, isBn ? 'ভায়োলেশন লোড করা যায়নি' : 'Failed to load violations'));
+			toast.error(extractErrorMessage(err, t('ui_failed_to_load_violations')));
 		} finally {
 			violationsLoading = false;
 		}
@@ -145,7 +141,7 @@
 	function relativeTime(iso: string): string {
 		const diff = Date.now() - new Date(iso).getTime();
 		const mins = Math.floor(diff / 60000);
-		if (mins < 1) return isBn ? 'এইমাত্র' : 'just now';
+		if (mins < 1) return t('just_now');
 		if (mins < 60) return isBn ? `${mins} মিনিট আগে` : `${mins}m ago`;
 		const hrs = Math.floor(mins / 60);
 		if (hrs < 24) return isBn ? `${hrs} ঘন্টা আগে` : `${hrs}h ago`;
@@ -165,7 +161,7 @@
 </script>
 
 <svelte:head>
-	<title>{isBn ? 'জোন ও সার্জ-অ্যাসিস্ট কন্ট্রোল — KAZI অ্যাডমিন' : 'Zone & Surge-Assist Control — KAZI Admin'}</title>
+	<title>{t('ui_zone_surge_assist_control_kazi_admin')}</title>
 </svelte:head>
 
 <div class="max-w-5xl mx-auto space-y-6">
@@ -176,20 +172,18 @@
 				onclick={() => goto('/admin/dispatch')}
 				class="inline-flex items-center gap-1 text-[11px] font-bold text-slate-500 dark:text-slate-400 hover:text-[#5B4DFF] dark:hover:text-indigo-300 cursor-pointer mb-1"
 			>
-				<ArrowLeft class="w-3.5 h-3.5" /> {isBn ? 'ডিসপ্যাচ সেন্টারে ফিরুন' : 'Back to Dispatch Center'}
+				<ArrowLeft class="w-3.5 h-3.5" /> {t('ui_back_to_dispatch_center')}
 			</button>
 			<h1 class="text-2xl font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-2.5">
 				<ShieldAlert class="w-7 h-7 text-[#5B4DFF]" />
-				{isBn ? 'জোন ও সার্জ-অ্যাসিস্ট কন্ট্রোল' : 'Zone & Surge-Assist Control'}
+				{t('ui_zone_surge_assist_control')}
 			</h1>
 			<p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-				{isBn
-					? 'রাইডারের কাজের এলাকা, ছাড় এবং চাপ বেশি হলে জোন শিথিল করার নিয়ন্ত্রণ।'
-					: "Control riders' working areas, access overrides, and demand-surge zone relaxation."}
+				{t('ui_control_riders_working_areas_access_overri')}
 			</p>
 		</div>
 		<Button variant="outline" size="sm" onclick={refreshAll} class="rounded-xl text-xs font-bold h-9 cursor-pointer dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 w-fit">
-			<RefreshCw class="w-3.5 h-3.5 mr-1.5" /> {isBn ? 'রিফ্রেশ' : 'Refresh'}
+			<RefreshCw class="w-3.5 h-3.5 mr-1.5" /> {t('refresh')}
 		</Button>
 	</div>
 
@@ -205,12 +199,10 @@
 					{/if}
 					<div>
 						<h2 class="text-sm font-black text-slate-900 dark:text-white">
-							{isBn ? 'জোন সার্জ অটোমেশন' : 'Zone Surge Automation'}
+							{t('ui_zone_surge_automation')}
 						</h2>
 						<p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-							{isBn
-								? 'ON — চাপ বেশি হলে জোন-নিষেধাজ্ঞা নিজে থেকেই শিথিল হবে। OFF — শুধু নোটিফিকেশন যাবে, ম্যানুয়ালি ঘোষণা করতে হবে।'
-								: 'ON — an overloaded zone’s restriction relaxes automatically. OFF — admins get a notification instead and must declare it manually.'}
+							{t('ui_on_an_overloaded_zone_s_restriction_relaxe')}
 						</p>
 					</div>
 				</div>
@@ -226,11 +218,11 @@
 	<!-- Zone list + surge status -->
 	<Card class="rounded-2xl border-slate-200/80 dark:border-slate-800 dark:bg-slate-900">
 		<CardContent class="p-4 space-y-3">
-			<h2 class="text-sm font-black text-slate-900 dark:text-white">{isBn ? 'জোনসমূহ' : 'Zones'}</h2>
+			<h2 class="text-sm font-black text-slate-900 dark:text-white">{t('ui_zones')}</h2>
 			{#if zonesLoading}
 				<div class="py-10 text-center"><Loader2 class="w-6 h-6 animate-spin text-[#5B4DFF] mx-auto" /></div>
 			{:else if mergedZones.length === 0}
-				<p class="text-xs text-slate-500 dark:text-slate-400 py-6 text-center">{isBn ? 'কোনো জোন পাওয়া যায়নি' : 'No zones found'}</p>
+				<p class="text-xs text-slate-500 dark:text-slate-400 py-6 text-center">{t('ui_no_zones_found')}</p>
 			{:else}
 				<div class="space-y-2">
 					{#each mergedZones as z (z.id)}
@@ -244,8 +236,8 @@
 									</span>
 									{#if surging}
 										<span class="text-[10px] font-black px-2 py-0.5 rounded-md bg-amber-100 text-amber-800 border border-amber-300 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800">
-											{isBn ? 'সার্জ-অ্যাসিস্ট সক্রিয়' : 'Surge-assist active'}
-											{z.surgeInfo?.activated_by === 'system' ? (isBn ? ' (অটো)' : ' (auto)') : isBn ? ' (ম্যানুয়াল)' : ' (manual)'}
+											{t('ui_surge_assist_active')}
+											{z.surgeInfo?.activated_by === 'system' ? (t('ui_auto')) : t('ui_manual')}
 										</span>
 									{/if}
 								</div>
@@ -253,8 +245,8 @@
 									<p class="text-[10px] text-slate-500 dark:text-slate-400 mt-1">
 										{z.surgeInfo?.reason ?? ''}
 										{z.surgeInfo?.expires_at
-											? ` · ${isBn ? 'মেয়াদ শেষ' : 'expires'} ${new Date(z.surgeInfo.expires_at).toLocaleTimeString(isBn ? 'bn-BD' : 'en-US', { hour: '2-digit', minute: '2-digit' })}`
-											: ` · ${isBn ? 'মেয়াদহীন' : 'no expiry'}`}
+											? ` · ${t('ui_expires')} ${new Date(z.surgeInfo.expires_at).toLocaleTimeString(isBn ? 'bn-BD' : 'en-US', { hour: '2-digit', minute: '2-digit' })}`
+											: ` · ${t('ui_no_expiry')}`}
 									</p>
 								{/if}
 							</div>
@@ -267,13 +259,13 @@
 										class="h-8 px-3 rounded-lg text-[11px] font-bold border border-rose-300 bg-rose-50 text-rose-700 hover:bg-rose-100 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800 cursor-pointer disabled:opacity-60 inline-flex items-center gap-1"
 									>
 										{#if zoneActionBusy === z.id}<Loader2 class="w-3 h-3 animate-spin" />{/if}
-										{isBn ? 'সার্জ বাতিল' : 'Cancel surge'}
+										{t('ui_cancel_surge')}
 									</button>
 								{:else}
 									<input
 										type="number"
 										min="1"
-										placeholder={isBn ? 'মিনিট' : 'minutes'}
+										placeholder={t('ui_minutes')}
 										bind:value={surgeDurationInput[z.id]}
 										class="h-8 w-20 px-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-[11px]"
 									/>
@@ -284,7 +276,7 @@
 										class="h-8 px-3 rounded-lg text-[11px] font-black bg-[#5B4DFF] hover:bg-[#4838F5] text-white cursor-pointer disabled:opacity-60 inline-flex items-center gap-1"
 									>
 										{#if zoneActionBusy === z.id}<Loader2 class="w-3 h-3 animate-spin" />{/if}
-										{isBn ? 'সার্জ ঘোষণা' : 'Declare surge'}
+										{t('ui_declare_surge')}
 									</button>
 								{/if}
 							</div>
@@ -300,12 +292,12 @@
 		<CardContent class="p-4 space-y-3">
 			<h2 class="text-sm font-black text-slate-900 dark:text-white flex items-center gap-1.5">
 				<AlertTriangle class="w-4 h-4 text-amber-500" />
-				{isBn ? 'জোন ভায়োলেশন রিভিউ' : 'Zone Violations Review'}
+				{t('ui_zone_violations_review')}
 			</h2>
 			{#if violationsLoading && violations.length === 0}
 				<div class="py-10 text-center"><Loader2 class="w-6 h-6 animate-spin text-[#5B4DFF] mx-auto" /></div>
 			{:else if violations.length === 0}
-				<p class="text-xs text-slate-500 dark:text-slate-400 py-6 text-center">{isBn ? 'কোনো ভায়োলেশন পাওয়া যায়নি' : 'No violations found'}</p>
+				<p class="text-xs text-slate-500 dark:text-slate-400 py-6 text-center">{t('ui_no_violations_found')}</p>
 			{:else}
 				<div class="space-y-1.5 max-h-96 overflow-y-auto pr-1">
 					{#each violations as v (v.id)}
@@ -318,15 +310,13 @@
 										? isBn
 											? `নিকটতম জোন: ${v.nearest_zone_name} (${(v.distance_km_outside ?? 0).toFixed(1)} কিমি বাইরে)`
 											: `Nearest zone: ${v.nearest_zone_name} (${(v.distance_km_outside ?? 0).toFixed(1)} km outside)`
-										: isBn
-											? 'কোনো অ্যাসাইন করা জোন নেই'
-											: 'No assigned zone'}
+										: t('ui_no_assigned_zone')}
 								</p>
 							</div>
 							<div class="text-right shrink-0">
 								<p class="text-slate-400">{relativeTime(v.detected_at)}</p>
 								{#if v.reviewed}
-									<span class="text-[10px] font-bold text-emerald-600 dark:text-emerald-400">{isBn ? 'রিভিউ হয়েছে' : 'Reviewed'}</span>
+									<span class="text-[10px] font-bold text-emerald-600 dark:text-emerald-400">{t('ui_reviewed')}</span>
 								{/if}
 							</div>
 						</div>
@@ -341,7 +331,7 @@
 						class="w-full rounded-xl text-xs font-bold h-9 cursor-pointer dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
 					>
 						{#if violationsLoading}<Loader2 class="w-3.5 h-3.5 mr-1.5 animate-spin" />{/if}
-						{isBn ? 'আরও দেখুন' : 'Load more'}
+						{t('act_load_more')}
 					</Button>
 				{/if}
 			{/if}

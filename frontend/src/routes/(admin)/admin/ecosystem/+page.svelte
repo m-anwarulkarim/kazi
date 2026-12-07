@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
-	import { i18n, formatNumber } from '$lib/i18n/index.svelte.js';
+	import { i18n, formatNumber, t } from '$lib/i18n/index.svelte.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { toast } from 'svelte-sonner';
@@ -35,13 +35,13 @@
 </script>
 
 <svelte:head>
-	<title>{isBn ? 'ইকোসিস্টেম, মিনি-অ্যাপ ও IoT | KAZI Admin' : 'Ecosystem & Mini-Apps | KAZI Admin'}</title>
+	<title>{t('ui_ecosystem_mini_apps_kazi_admin')}</title>
 </svelte:head>
 
 <div class="mx-auto max-w-6xl space-y-6 pb-10">
 	<div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
-		<h1 class="text-xl font-black text-slate-900">{isBn ? 'মিনি-অ্যাপ গভর্ন্যান্স, স্মার্ট লকার ও EV ইকোসিস্টেম' : 'Mini-App Governance, Smart Lockers & EV Telemetry'}</h1>
-		<p class="text-xs text-slate-500">{isBn ? 'থার্ড-পার্টি মিনি-অ্যাপ অনুমোদন ও স্মার্ট সিটি অবকাঠামো মনিটর করুন' : 'Approve submitted Mini-Apps and monitor Smart Parcel Lockers & EV Swap Hubs'}</p>
+		<h1 class="text-xl font-black text-slate-900">{t('ui_mini_app_governance_smart_lockers_ev_telem')}</h1>
+		<p class="text-xs text-slate-500">{t('ui_approve_submitted_mini_apps_and_monitor_sm')}</p>
 	</div>
 
 	<section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">

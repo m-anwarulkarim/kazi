@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { api } from "$lib/api";
-  import { i18n } from "$lib/i18n/index.svelte.js";
+  import { i18n, t } from "$lib/i18n/index.svelte.js";
   import { toast } from "svelte-sonner";
   import { Ban, CheckCircle2, FolderTree, Store } from "lucide-svelte";
   import * as AlertDialog from "$lib/components/ui/alert-dialog/index.js";
@@ -61,9 +61,9 @@
     try {
       const res = await api.get<GlobalCategoryItem[]>("/admin/catalog/global-categories");
       if (res.success && Array.isArray(res.data)) items = res.data;
-      else toast.error(res.error || (isBn ? "ক্যাটাগরি লোড করা যায়নি" : "Could not load categories"));
+      else toast.error(res.error || (t('ui_could_not_load_categories')));
     } catch {
-      toast.error(isBn ? "ক্যাটাগরি লোড করা যায়নি" : "Could not load categories");
+      toast.error(t('ui_could_not_load_categories'));
     } finally {
       loading = false;
     }
@@ -112,10 +112,10 @@
   });
 
   const kpis = $derived<KpiItem[]>([
-    { key: "all", label: isBn ? "মোট ক্যাটাগরি" : "Total categories", value: totalCount, tone: "slate", icon: FolderTree, onclick: () => (status = "all"), active: status === "all" },
-    { key: "active", label: isBn ? "সক্রিয়" : "Active", value: activeCount, tone: "emerald", icon: CheckCircle2, onclick: () => (status = "active"), active: status === "active" },
-    { key: "inactive", label: isBn ? "নিষ্ক্রিয়" : "Inactive", value: inactiveCount, tone: "rose", icon: Ban, onclick: () => (status = "inactive"), active: status === "inactive" },
-    { key: "stores", label: isBn ? "লিংকড স্টোর" : "Linked stores", value: linkedStores, tone: "sky", icon: Store },
+    { key: "all", label: t('ui_total_categories'), value: totalCount, tone: "slate", icon: FolderTree, onclick: () => (status = "all"), active: status === "all" },
+    { key: "active", label: t('active'), value: activeCount, tone: "emerald", icon: CheckCircle2, onclick: () => (status = "active"), active: status === "active" },
+    { key: "inactive", label: t('inactive'), value: inactiveCount, tone: "rose", icon: Ban, onclick: () => (status = "inactive"), active: status === "inactive" },
+    { key: "stores", label: t('ui_linked_stores'), value: linkedStores, tone: "sky", icon: Store },
   ]);
 
   // ── parent picker: every category except the one being edited and everything under it ──
@@ -204,15 +204,15 @@
           ? await api.post<GlobalCategoryItem>("/admin/catalog/global-categories", payload)
           : await api.put<GlobalCategoryItem>(`/admin/catalog/global-categories/${editing!.id}`, payload);
       if (!res.success) {
-        toast.error(res.error || res.message || (isBn ? "সংরক্ষণ ব্যর্থ হয়েছে" : "Could not save"));
+        toast.error(res.error || res.message || (t('ui_could_not_save')));
         return;
       }
       if (d.parent_id) expanded = new Set([...expanded, d.parent_id]);
-      toast.success(mode === "create" ? (isBn ? "ক্যাটাগরি তৈরি হয়েছে" : "Category created") : isBn ? "ক্যাটাগরি আপডেট হয়েছে" : "Category updated");
+      toast.success(mode === "create" ? (t('ui_category_created')) : t('ui_category_updated'));
       dialogOpen = false;
       await load();
     } catch (e) {
-      toast.error(e instanceof Error && e.message ? e.message : isBn ? "সংরক্ষণ ব্যর্থ হয়েছে" : "Could not save");
+      toast.error(e instanceof Error && e.message ? e.message : t('ui_could_not_save'));
     } finally {
       saving = false;
     }
@@ -228,11 +228,11 @@
       const res = await api.put(`/admin/catalog/global-categories/${node.id}/status`, {});
       if (!res.success) {
         real.is_active = before;
-        toast.error(res.error || (isBn ? "স্ট্যাটাস বদলানো যায়নি" : "Could not change status"));
+        toast.error(res.error || (t('ui_could_not_change_status')));
       }
     } catch {
       real.is_active = before;
-      toast.error(isBn ? "স্ট্যাটাস বদলানো যায়নি" : "Could not change status");
+      toast.error(t('ui_could_not_change_status'));
     } finally {
       busyId = null;
     }
@@ -252,10 +252,10 @@
     busyId = node.id;
     try {
       const res = await api.put("/admin/cuisines/reorder", { items: order });
-      if (!res.success) toast.error(res.error || (isBn ? "ক্রম বদলানো যায়নি" : "Could not reorder"));
+      if (!res.success) toast.error(res.error || (t('ui_could_not_reorder')));
       else await load();
     } catch {
-      toast.error(isBn ? "ক্রম বদলানো যায়নি" : "Could not reorder");
+      toast.error(t('ui_could_not_reorder'));
     } finally {
       busyId = null;
     }
@@ -269,14 +269,14 @@
     try {
       const res = await api.delete(`/admin/catalog/global-categories/${deleteTarget.id}`);
       if (!res.success) {
-        toast.error(res.error || (isBn ? "ডিলিট করা যায়নি" : "Could not delete"));
+        toast.error(res.error || (t('ui_could_not_delete')));
         return;
       }
-      toast.success(isBn ? "ক্যাটাগরি ডিলিট হয়েছে" : "Category deleted");
+      toast.success(t('ui_category_deleted'));
       deleteTarget = null;
       await load();
     } catch {
-      toast.error(isBn ? "ডিলিট করা যায়নি" : "Could not delete");
+      toast.error(t('ui_could_not_delete'));
     } finally {
       deleting = false;
     }
@@ -318,13 +318,13 @@
     {busyId}
     canReorder={query.length === 0 && status === "all"}
     {isBn}
-    metaHeader={isBn ? "লিংকড স্টোর" : "Linked stores"}
+    metaHeader={t('ui_linked_stores')}
     onadd={openCreate}
     onedit={openEdit}
     ondelete={(n) => (deleteTarget = n)}
     ontoggle={toggle}
     onmove={move}
-    emptyText={query || status !== "all" ? (isBn ? "ফিল্টারের সাথে মেলে এমন ক্যাটাগরি নেই" : "No categories match the filters") : isBn ? "এখনো কোনো ক্যাটাগরি নেই। উপরের বোতামে চেপে প্রথমটি বানান।" : "No categories yet. Use the button above to create the first one."}
+    emptyText={query || status !== "all" ? (t('ui_no_categories_match_the_filters')) : t('ui_no_categories_yet_use_the_button_above_to_')}
   >
     {#snippet meta(node)}
       <span class="inline-flex items-center gap-1 text-xs font-bold text-muted-foreground">
@@ -343,12 +343,12 @@
   {parentOptions}
   {saving}
   {isBn}
-  entityLabel={isBn ? "ক্যাটাগরি" : "category"}
+  entityLabel={t('ui_category')}
   onsubmit={save}
 >
   {#snippet extra()}
     <Field.Field>
-      <Field.Label for="cat-vertical">{isBn ? 'কোন সেকশনে দেখাবে' : 'Shown in'}</Field.Label>
+      <Field.Label for="cat-vertical">{t('ui_shown_in')}</Field.Label>
       <Select.Root type="single" value={effectiveVertical} disabled={!!values.parent_id} onValueChange={(v) => (formVertical = v)}>
         <Select.Trigger id="cat-vertical" class="w-full">{verticalLabel}</Select.Trigger>
         <Select.Content>
@@ -358,7 +358,7 @@
         </Select.Content>
       </Select.Root>
       {#if values.parent_id}
-        <Field.Description>{isBn ? 'সাব-ক্যাটাগরি প্যারেন্টের সেকশনেই থাকে।' : 'A sub-category always stays in its parent’s section.'}</Field.Description>
+        <Field.Description>{t('ui_a_sub_category_always_stays_in_its_parent_')}</Field.Description>
       {/if}
     </Field.Field>
   {/snippet}
@@ -367,10 +367,10 @@
 <AlertDialog.Root open={deleteTarget !== null} onOpenChange={(o) => { if (!o && !deleting) deleteTarget = null; }}>
   <AlertDialog.Content>
     <AlertDialog.Header>
-      <AlertDialog.Title>{isBn ? 'ক্যাটাগরি ডিলিট করবেন?' : 'Delete this category?'}</AlertDialog.Title>
+      <AlertDialog.Title>{t('ui_delete_this_category')}</AlertDialog.Title>
       <AlertDialog.Description>
         <span class="font-bold">{deleteTarget?.name}</span>
-        {isBn ? ' চিরতরে মুছে যাবে।' : ' will be removed for good.'}
+        {t('ui_will_be_removed_for_good')}
         {#if deleteChildren > 0}
           {isBn
             ? ` এর ${deleteChildren}টি সাব-ক্যাটাগরি মুছবে না; সেগুলো এক ধাপ উপরে উঠে যাবে।`
@@ -382,9 +382,9 @@
       </AlertDialog.Description>
     </AlertDialog.Header>
     <AlertDialog.Footer>
-      <AlertDialog.Cancel disabled={deleting}>{isBn ? 'বাতিল' : 'Cancel'}</AlertDialog.Cancel>
+      <AlertDialog.Cancel disabled={deleting}>{t('p4_cancel')}</AlertDialog.Cancel>
       <AlertDialog.Action onclick={confirmDelete} disabled={deleting} class="bg-destructive text-white hover:bg-destructive/90">
-        {deleting ? (isBn ? 'ডিলিট হচ্ছে...' : 'Deleting...') : isBn ? 'ডিলিট করুন' : 'Delete'}
+        {deleting ? (t('deleting')) : t('ui_delete_2')}
       </AlertDialog.Action>
     </AlertDialog.Footer>
   </AlertDialog.Content>

@@ -2,7 +2,7 @@
 	import { goto } from '$app/navigation';
 	import { api } from '$lib/api';
 	import { auth } from '$lib/stores/auth.svelte';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
@@ -24,7 +24,7 @@
 
 	async function mintBlock() {
 		if (!auth.isLoggedIn) {
-			toast.info(isBn ? 'নতুন ব্লক রেকর্ড করতে লগইন করুন' : 'Sign in to mint ledger proof');
+			toast.info(t('ui_sign_in_to_mint_ledger_proof'));
 			return;
 		}
 		const res = await api.post<any>('/ledger/record', {
@@ -44,7 +44,7 @@
 </script>
 
 <svelte:head>
-	<title>{isBn ? 'ব্লকচেইন ও SHA-256 অরিজিন যাচাই | KAZI' : 'Supply-Chain SHA-256 Verifier | KAZI'}</title>
+	<title>{t('ui_supply_chain_sha_256_verifier_kazi')}</title>
 </svelte:head>
 
 <div class="mx-auto max-w-4xl space-y-6 px-4 py-10 sm:px-6">
@@ -53,10 +53,10 @@
 			<ShieldCheck class="mr-1.5 h-3.5 w-3.5" /> Cryptographic SHA-256 Proof Ledger
 		</Badge>
 		<h1 class="mt-2 text-2xl font-black sm:text-3xl">
-			{isBn ? 'ফার্ম-টু-টেবিল অরিজিন ও ডেলিভারি প্রুফ যাচাই করুন' : 'Verify Farm-to-Table Origin & Delivery Proof'}
+			{t('ui_verify_farm_to_table_origin_delivery_proof')}
 		</h1>
 		<p class="mt-1 text-xs text-slate-300">
-			{isBn ? 'প্রতিটি ডেলিভারি ও খামার ব্যাচের টেম্পার-প্রুফ SHA-256 হ্যাশ-চেইন যাচাই করুন' : 'Inspect tamper-evident SHA-256 hash-chained records for farm origin, cold-chain temp & delivery proofs'}
+			{t('ui_inspect_tamper_evident_sha_256_hash_chaine')}
 		</p>
 
 		<div class="mt-5 flex gap-2">
@@ -69,7 +69,7 @@
 
 	<div class="space-y-4 rounded-3xl border border-slate-200 bg-white p-6 shadow-xs">
 		<h2 class="flex items-center gap-2 text-base font-extrabold text-slate-900">
-			<QrCode class="h-5 w-5 text-indigo-600" /> {isBn ? 'নতুন ক্রিপ্টোগ্রাফিক প্রুফ ব্লক যুক্ত করুন' : 'Mint New Supply-Chain Proof Block'}
+			<QrCode class="h-5 w-5 text-indigo-600" /> {t('ui_mint_new_supply_chain_proof_block')}
 		</h2>
 		<div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
 			<Input bind:value={productName} placeholder="Product Name" />

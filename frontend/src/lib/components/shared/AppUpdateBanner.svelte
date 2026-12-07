@@ -2,7 +2,7 @@
 	import { onMount } from 'svelte';
 	import { Capacitor } from '@capacitor/core';
 	import { Download, X } from 'lucide-svelte';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t } from '$lib/i18n/index.svelte.js';
 
 	const STORAGE_KEY = 'kazi_known_app_build';
 
@@ -48,7 +48,7 @@
 	<div class="fixed bottom-4 left-4 right-4 z-[9999] max-w-md mx-auto bg-slate-900 text-white rounded-2xl p-3.5 shadow-2xl border border-emerald-500/40 flex items-center justify-between gap-3">
 		<div class="min-w-0">
 			<p class="text-xs font-extrabold text-emerald-400">
-				{i18n.isBangla ? 'নতুন অ্যাপ আপডেট পাওয়া গেছে!' : 'New App Update Available!'}
+				{t('ui_new_app_update_available')}
 			</p>
 			<p class="text-[11px] text-slate-300 truncate">
 				{i18n.isBangla ? `বিল্ড #${latestBuild} ডাউনলোড করুন` : `Download build #${latestBuild}`}
@@ -61,7 +61,7 @@
 				class="px-3 py-1.5 rounded-xl bg-[#00EB79] text-[#04110D] text-xs font-extrabold flex items-center gap-1 cursor-pointer"
 			>
 				<Download class="w-3.5 h-3.5" />
-				{i18n.isBangla ? 'আপডেট' : 'Update'}
+				{t('ui_update')}
 			</button>
 			<button
 				type="button"

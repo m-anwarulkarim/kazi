@@ -97,7 +97,7 @@
 							<!-- 5-Step Full Trip Progress with Enhanced, High-Visibility Status Design -->
 							<div class="p-4 sm:p-5 rounded-2xl bg-slate-50 dark:bg-white/5 border border-slate-200/80 dark:border-white/10 space-y-3 shadow-2xs">
 								<div class="flex items-center justify-between text-xs text-slate-500 font-semibold px-0.5">
-									<span>{isBn ? 'যাত্রার পূর্ণাঙ্গ অগ্রগতি' : 'Trip Progress'}</span>
+									<span>{t('ui_trip_progress')}</span>
 									<span class="text-emerald-600 dark:text-[#00EB79] font-bold">
 										{activeRide.status === 'requested' ? '20%' : activeRide.status === 'accepted' ? '40%' : activeRide.status === 'driver_arriving' ? '60%' : activeRide.status === 'in_progress' ? '80%' : '100%'}
 									</span>
@@ -149,7 +149,7 @@
 									<div class="flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-[#00EB79] text-[#04110D] text-xs font-black shadow-xs">
 										<ScanLine class="w-4 h-4" />
 										<p class="text-[11px] uppercase tracking-wider">
-											{isBn ? 'ক্যাপ্টেন পৌঁছে গেছেন! সেফটি QR কোড' : 'Captain Arrived! Safety QR Code'}
+											{t('ui_captain_arrived_safety_qr_code')}
 										</p>
 									</div>
 
@@ -191,9 +191,7 @@
 									{/if}
 
 									<p class="text-xs text-slate-700 dark:text-emerald-100 font-medium leading-relaxed max-w-[280px]">
-										{isBn
-											? 'চালক পিকআপে পৌঁছেছেন। যাত্রা শুরু করতে এই QR কোডটি চালককে স্ক্যান করতে দিন বা ৪ ডিজিটের পিন বলুন।'
-											: 'Captain is at your pickup. Let them scan this QR or share the 4-digit PIN to start the ride.'}
+										{t('ui_captain_is_at_your_pickup_let_them_scan_th')}
 									</p>
 								</div>
 							{:else if isDriverConfirmed && activeRide.status === 'accepted'}
@@ -204,17 +202,15 @@
 									</div>
 									<div class="space-y-1">
 										<h4 class="text-sm font-black text-slate-900 dark:text-white">
-											{isBn ? 'ক্যাপ্টেন আপনার দিকে আসছেন' : 'Captain Is On The Way'}
+											{t('ui_captain_is_on_the_way')}
 										</h4>
 										<p class="text-xs text-slate-600 dark:text-slate-300 max-w-[290px] leading-relaxed">
-											{isBn
-												? 'ক্যাপ্টেন আপনার পিকআপ লোকেশনে পৌঁছামাত্রই স্ক্রিনে সেফটি QR কোড ও পিন প্রদর্শিত হবে।'
-												: 'The Safety Start QR code & PIN will be displayed right here as soon as the captain arrives at your pickup location.'}
+											{t('ui_the_safety_start_qr_code_pin_will_be_displ')}
 										</p>
 									</div>
 									<div class="w-full flex items-center justify-center gap-2 p-2.5 rounded-xl bg-white/80 dark:bg-white/5 border border-blue-200/60 dark:border-white/5 text-[11px] text-blue-800 dark:text-blue-300 font-bold">
 										<KeyRound class="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
-										<span>{isBn ? 'ড্রাইভার পৌঁছালে কিউআর কোড দৃশ্যমান হবে' : 'QR code will activate upon captain arrival'}</span>
+										<span>{t('ui_qr_code_will_activate_upon_captain_arrival')}</span>
 									</div>
 								</div>
 							{:else if !isDriverConfirmed && activeRide.status !== 'completed' && activeRide.status !== 'cancelled'}
@@ -238,12 +234,10 @@
 									<div class="space-y-1">
 										<div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-[#00EB79] text-xs font-black tracking-wide">
 											<span class="w-2 h-2 rounded-full bg-[#00EB79] animate-ping"></span>
-											{isBn ? 'নিকটস্থ ক্যাপ্টেন খোঁজা হচ্ছে' : 'Searching for nearby captain'}
+											{t('ui_searching_for_nearby_captain')}
 										</div>
 										<p class="text-xs text-slate-600 dark:text-slate-300 font-medium max-w-[270px] leading-relaxed pt-1">
-											{isBn
-												? 'আপনার পিকআপের কাছাকাছি সক্রিয় চালকদের রিকোয়েস্ট পাঠানো হয়েছে। দ্রুততম চালক নিশ্চিত হবে।'
-												: 'Request sent to nearby online captains. Confirmation usually takes under a minute.'}
+											{t('ui_request_sent_to_nearby_online_captains_con')}
 										</p>
 									</div>
 
@@ -252,19 +246,19 @@
 										<div class="p-2 rounded-xl bg-white/70 dark:bg-white/5 border border-slate-200/60 dark:border-white/5 flex flex-col items-center text-center gap-1 shadow-2xs">
 											<ShieldCheck class="w-4 h-4 text-emerald-600 dark:text-[#00EB79]" />
 											<span class="text-[10px] font-bold text-slate-700 dark:text-slate-300 leading-tight">
-												{isBn ? 'ভেরিফাইড চালক' : 'Verified'}
+												{t('ui_verified')}
 											</span>
 										</div>
 										<div class="p-2 rounded-xl bg-white/70 dark:bg-white/5 border border-slate-200/60 dark:border-white/5 flex flex-col items-center text-center gap-1 shadow-2xs">
 											<Zap class="w-4 h-4 text-amber-500" />
 											<span class="text-[10px] font-bold text-slate-700 dark:text-slate-300 leading-tight">
-												{isBn ? 'ন্যায্য মিটার রেট' : 'Fair Meter'}
+												{t('ui_fair_meter')}
 											</span>
 										</div>
 										<div class="p-2 rounded-xl bg-white/70 dark:bg-white/5 border border-slate-200/60 dark:border-white/5 flex flex-col items-center text-center gap-1 shadow-2xs">
 											<Clock class="w-4 h-4 text-cyan-500" />
 											<span class="text-[10px] font-bold text-slate-700 dark:text-slate-300 leading-tight">
-												{isBn ? 'গড়ে ৩০-৬০ সে.' : 'Avg 30-60s'}
+												{t('ui_avg_30_60s')}
 											</span>
 										</div>
 									</div>
@@ -272,7 +266,7 @@
 									<!-- Safety PIN Notice -->
 									<div class="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-500/10 dark:bg-white/5 border border-emerald-500/20 dark:border-white/5 text-[11px] text-emerald-800 dark:text-emerald-300 font-medium">
 										<KeyRound class="w-3.5 h-3.5 text-emerald-600 dark:text-[#00EB79] shrink-0" />
-										<span>{isBn ? 'ড্রাইভার নিশ্চিত হলে এখানে সেফটি পিন ও QR কোড আসবে।' : 'Safety PIN & QR code will appear as soon as a driver accepts.'}</span>
+										<span>{t('ui_safety_pin_qr_code_will_appear_as_soon_as_')}</span>
 									</div>
 								</div>
 							{/if}
@@ -332,7 +326,7 @@
 													class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#00EB79] text-[#04110D] text-xs font-black shadow-xs hover:bg-[#00D16B] transition-colors cursor-pointer disabled:opacity-50"
 												>
 													<Phone class="w-3.5 h-3.5" />
-													{isBn ? 'ফ্রি কল' : 'Free Call'}
+													{t('ui_free_call_2')}
 												</button>
 											{/if}
 											{#if activeRide.driver.user?.phone}
@@ -362,18 +356,18 @@
 										{/if}
 									</div>
 									<p class="text-[11px] text-slate-600 dark:text-slate-300 font-medium">
-										{isBn ? 'ড্রাইভার বাচ্চাকে গাড়িতে তোলার আগে এই সিক্রেট কোডটি বলবে। কোড মিললে তবেই বাচ্চা গাড়িতে উঠবে।' : 'Driver must speak this secret code to your child before boarding the vehicle.'}
+										{t('ui_driver_must_speak_this_secret_code_to_your')}
 									</p>
 									{#if (activeRide as any).handed_over_to_name}
 										<div class="text-xs text-slate-700 dark:text-slate-200 flex items-center gap-1.5 pt-1 border-t border-[#00EB79]/20">
 											<CheckCircle2 class="w-4 h-4 text-emerald-500" />
-											<span>{isBn ? 'স্কুল গেটে হস্তান্তর গ্রহণকারী:' : 'Handed over at school gate to:'} <b>{(activeRide as any).handed_over_to_name}</b></span>
+											<span>{t('ui_handed_over_at_school_gate_to')} <b>{(activeRide as any).handed_over_to_name}</b></span>
 										</div>
 									{/if}
 									{#if (activeRide as any).dropoff_photo_url}
 										<div class="pt-2">
 											<p class="text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1 flex items-center gap-1">
-												<Camera class="w-3.5 h-3.5 text-[#00EB79]" /> {isBn ? 'স্কুল গেটে ড্রপ-অফ ফটো প্রমাণ:' : 'Drop-off Photo Proof at Gate:'}
+												<Camera class="w-3.5 h-3.5 text-[#00EB79]" /> {t('ui_drop_off_photo_proof_at_gate')}
 											</p>
 											<img src={(activeRide as any).dropoff_photo_url} alt="Drop-off Proof" class="w-full h-40 object-cover rounded-xl border border-slate-200 dark:border-white/10" />
 										</div>
@@ -410,12 +404,10 @@
 								<div class="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/25 space-y-2.5 text-center transition-all animate-in fade-in duration-300">
 									<div class="flex items-center justify-center gap-1.5 text-amber-700 dark:text-amber-400 font-black text-xs">
 										<ShieldAlert class="w-4 h-4 text-amber-500" />
-										<span>{isBn ? 'ক্যাপ্টেন নিশ্চিত হয়েছে' : 'Captain Confirmed — Direct Cancellation Disabled'}</span>
+										<span>{t('ui_captain_confirmed_direct_cancellation_disa')}</span>
 									</div>
 									<p class="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed max-w-sm mx-auto">
-										{isBn
-											? 'ক্যাপ্টেন নিশ্চিত হওয়ার পর সরাসরি বাতিল করার সুবিধা বন্ধ রয়েছে। বিশেষ প্রয়োজনে আপনার ক্যাপ্টেন বা সাপোর্ট সেন্টারে যোগাযোগ করুন।'
-											: 'Your captain has been confirmed. Direct passenger cancellation is disabled. Please call your captain or contact support if you need to cancel.'}
+										{t('ui_your_captain_has_been_confirmed_direct_pas')}
 									</p>
 									<div class="flex items-center justify-center gap-2 pt-1 flex-wrap">
 										{#if activeRide.driver?.user?.phone}
@@ -424,7 +416,7 @@
 												class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#00EB79] text-[#04110D] font-black text-xs shadow-xs hover:bg-[#00D16B] transition-colors"
 											>
 												<Phone class="w-3.5 h-3.5" />
-												<span>{isBn ? 'ক্যাপ্টেনকে কল করুন' : 'Call Captain'}</span>
+												<span>{t('ui_call_captain')}</span>
 											</a>
 										{/if}
 										<a
@@ -432,7 +424,7 @@
 											class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-200 dark:bg-white/10 text-slate-800 dark:text-white font-bold text-xs hover:bg-slate-300 dark:hover:bg-white/20 transition-colors"
 										>
 											<Headphones class="w-3.5 h-3.5" />
-											<span>{isBn ? 'সাপোর্ট হেল্পলাইন' : 'Contact Support'}</span>
+											<span>{t('ui_contact_support')}</span>
 										</a>
 									</div>
 								</div>
@@ -443,11 +435,11 @@
 										onclick={() => (showCancelBox = true)}
 										class="w-full h-10 rounded-xl border-rose-500/30 text-rose-500 hover:bg-rose-500/10 text-xs font-bold cursor-pointer"
 									>
-										<XCircle class="w-4 h-4 mr-1.5" /> {isBn ? 'রাইড খোঁজা বাতিল করুন' : 'Cancel Ride Search'}
+										<XCircle class="w-4 h-4 mr-1.5" /> {t('ui_cancel_ride_search')}
 									</Button>
 								{:else}
 									<div class="p-3.5 rounded-2xl border border-rose-500/30 space-y-3 bg-rose-50/20 dark:bg-rose-950/20">
-										<p class="text-xs font-bold text-slate-800 dark:text-white">{isBn ? 'বাতিল করার কারণ নির্বাচন করুন' : 'Select cancellation reason'}</p>
+										<p class="text-xs font-bold text-slate-800 dark:text-white">{t('ui_select_cancellation_reason')}</p>
 										<div class="space-y-1.5">
 											{#each CANCEL_REASONS as reason}
 												<label class="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
@@ -464,7 +456,7 @@
 										</div>
 										<input
 											bind:value={cancelReason}
-											placeholder={isBn ? 'অথবা অন্য কারণ লিখুন...' : 'Or enter custom reason...'}
+											placeholder={t('ui_or_enter_custom_reason')}
 											class="w-full h-8 px-3 rounded-xl border border-slate-200 dark:border-white/10 text-xs bg-white dark:bg-[#04110D] text-slate-900 dark:text-white"
 										/>
 										<div class="flex gap-2 pt-1">
@@ -474,7 +466,7 @@
 												onclick={() => (showCancelBox = false)}
 												class="flex-1 rounded-xl text-xs cursor-pointer border-slate-200 dark:border-white/10 dark:text-white"
 											>
-												{isBn ? 'ফিরে যান' : 'Back'}
+												{t('ui_back')}
 											</Button>
 											<Button
 												size="sm"
@@ -482,7 +474,7 @@
 												disabled={cancelling}
 												class="flex-1 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer"
 											>
-												{cancelling ? (isBn ? 'বাতিল হচ্ছে...' : 'Cancelling...') : (isBn ? 'বাতিল নিশ্চিত করুন' : 'Confirm Cancel')}
+												{cancelling ? (t('cancelling')) : (t('ui_confirm_cancel_2'))}
 											</Button>
 										</div>
 									</div>

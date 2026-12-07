@@ -44,9 +44,7 @@
 			stores = Array.isArray(near?.data) ? near.data : [];
 		} catch (e) {
 			console.error('Failed to load grocery stores', e);
-			loadError = i18n.isBangla
-				? 'গ্রোসারি স্টোরের তালিকা লোড করা যায়নি। সার্ভার বা ইন্টারনেট সংযোগ চেক করে আবার চেষ্টা করুন।'
-				: 'Could not load grocery stores. Check the server or your internet connection and try again.';
+			loadError = t('ui_could_not_load_grocery_stores_check_the_se');
 		} finally {
 			loading = false;
 		}
@@ -64,7 +62,7 @@
 	function toggleFavorite(id: string) {
 		favoriteStoreIds[id] = !favoriteStoreIds[id];
 		if (favoriteStoreIds[id]) {
-			toast.success(i18n.isBangla ? 'পছন্দের স্টোর তালিকায় যুক্ত হয়েছে!' : 'Added to favourite stores!');
+			toast.success(t('ui_added_to_favourite_stores'));
 		}
 	}
 
@@ -135,14 +133,14 @@
 					onclick={() => (showLocationModal = true)}
 					class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold text-xs transition-colors cursor-pointer"
 				>
-					{i18n.isBangla ? 'এলাকা পরিবর্তন করুন' : 'Change Location'}
+					{t('ui_change_location_2')}
 				</button>
 				<button
 					type="button"
 					onclick={() => loadStores(true)}
 					class="px-4 py-2 rounded-xl border border-slate-300 dark:border-emerald-500/30 text-slate-700 dark:text-emerald-300 hover:bg-emerald-500/10 font-bold text-xs transition-colors cursor-pointer"
 				>
-					{i18n.isBangla ? 'সব এলাকার স্টোর দেখুন' : 'Browse All Regions'}
+					{t('ui_browse_all_regions')}
 				</button>
 			</div>
 		{/if}

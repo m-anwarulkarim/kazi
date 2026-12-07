@@ -1,6 +1,6 @@
 <script lang="ts">
   import { api } from "$lib/api";
-  import { i18n } from "$lib/i18n/index.svelte.js";
+  import { i18n, t } from "$lib/i18n/index.svelte.js";
   import { Card, CardContent } from "$lib/components/ui/card/index.js";
   import { Badge } from "$lib/components/ui/badge/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
@@ -56,10 +56,10 @@
   let sort = $state<"nearest" | "rating" | "price_asc" | "price_desc">("nearest");
 
   const SORTS = $derived([
-    { v: "nearest" as const, l: isBn ? "কাছের আগে" : "Nearest first" },
-    { v: "rating" as const, l: isBn ? "সেরা রেটিং" : "Top rated" },
-    { v: "price_asc" as const, l: isBn ? "দাম: কম → বেশি" : "Price: low → high" },
-    { v: "price_desc" as const, l: isBn ? "দাম: বেশি → কম" : "Price: high → low" }
+    { v: "nearest" as const, l: t('ui_nearest_first') },
+    { v: "rating" as const, l: t('ui_top_rated') },
+    { v: "price_asc" as const, l: t('ui_price_low_high') },
+    { v: "price_desc" as const, l: t('ui_price_high_low') }
   ]);
 
   let seq = 0;
@@ -118,12 +118,12 @@
   }
 </script>
 
-<section class="space-y-4" aria-label={isBn ? "কালেকশন" : "Collection"}>
+<section class="space-y-4" aria-label={t('ui_collection')}>
   <div class="flex flex-wrap items-end justify-between gap-3">
     <div>
       <h2 class="flex items-center gap-2 text-xl font-black tracking-tight">
         <PackageCheck class="h-5 w-5 text-amber-500" />
-        {isBn ? "কালেকশন — সব প্রোডাক্ট এক জায়গায়" : "Collection — every product in one place"}
+        {t('ui_collection_every_product_in_one_place')}
       </h2>
       <p class="text-sm text-muted-foreground">
         {isBn
@@ -134,9 +134,9 @@
     <div class="flex flex-wrap items-center gap-2">
       <Tabs.Root value={source} onValueChange={(v) => (source = v as typeof source)}>
         <Tabs.List>
-          <Tabs.Trigger value="all">{isBn ? "সব" : "All"}</Tabs.Trigger>
-          <Tabs.Trigger value="local">{isBn ? "লোকাল" : "Local"}</Tabs.Trigger>
-          <Tabs.Trigger value="global">{isBn ? "গ্লোবাল" : "Global"}</Tabs.Trigger>
+          <Tabs.Trigger value="all">{t('filter_all')}</Tabs.Trigger>
+          <Tabs.Trigger value="local">{t('local_delivery')}</Tabs.Trigger>
+          <Tabs.Trigger value="global">{t('global_delivery')}</Tabs.Trigger>
         </Tabs.List>
       </Tabs.Root>
       <Select.Root type="single" value={sort} onValueChange={(v) => (sort = v as typeof sort)}>
@@ -161,17 +161,17 @@
     </div>
   {:else if failed}
     <div class="rounded-2xl border border-dashed py-14 text-center text-sm text-muted-foreground">
-      {isBn ? "প্রোডাক্ট লোড করা যায়নি।" : "Could not load products."}
-      <Button variant="link" onclick={() => fetchPage(0, true)}>{isBn ? "আবার চেষ্টা করুন" : "Try again"}</Button>
+      {t('ui_could_not_load_products')}
+      <Button variant="link" onclick={() => fetchPage(0, true)}>{t('try_again')}</Button>
     </div>
   {:else if items.length === 0}
     <div class="rounded-2xl border border-dashed py-16 text-center">
       <SearchX class="mx-auto mb-2 h-9 w-9 text-muted-foreground/50" />
-      <p class="text-sm font-semibold">{isBn ? "কোনো প্রোডাক্ট পাওয়া যায়নি" : "No products found"}</p>
-      <p class="text-xs text-muted-foreground">{isBn ? "সার্চ বা ফিল্টার বদলান।" : "Try a different search or filter."}</p>
+      <p class="text-sm font-semibold">{t('admin_no_products_found')}</p>
+      <p class="text-xs text-muted-foreground">{t('ui_try_a_different_search_or_filter')}</p>
     </div>
   {:else}
-    <p class="text-xs text-muted-foreground">{total} {isBn ? "টি প্রোডাক্ট" : "products"}</p>
+    <p class="text-xs text-muted-foreground">{total} {t('ui_products_2')}</p>
     <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
       {#each items as p (p.id)}
         {@const showGlobalPrice = source === "global" && p.global_price != null && p.global_price > 0}
@@ -181,12 +181,12 @@
               <ProductImage src={p.image_urls?.[0]} alt={p.name} ratio="4 / 3" class="transition-transform duration-500 group-hover:scale-[1.02]" />
               <div class="absolute left-2 top-2 flex flex-wrap gap-1">
                 {#if p.is_local}
-                  <Badge class="gap-1 bg-black/70 text-white"><MapPin class="h-3 w-3" />{p.distance_km != null ? km(p.distance_km) : isBn ? "লোকাল" : "Local"}</Badge>
+                  <Badge class="gap-1 bg-black/70 text-white"><MapPin class="h-3 w-3" />{p.distance_km != null ? km(p.distance_km) : t('local_delivery')}</Badge>
                 {:else if p.distance_km != null}
                   <Badge class="gap-1 bg-black/70 text-white"><Store class="h-3 w-3" />{km(p.distance_km)}</Badge>
                 {/if}
                 {#if p.is_global}
-                  <Badge class="gap-1 bg-violet-600 text-white"><Globe class="h-3 w-3" />{isBn ? "গ্লোবাল" : "Global"}</Badge>
+                  <Badge class="gap-1 bg-violet-600 text-white"><Globe class="h-3 w-3" />{t('global_delivery')}</Badge>
                 {/if}
               </div>
             </div>
@@ -208,7 +208,7 @@
       <div class="flex justify-center pt-2">
         <Button variant="outline" onclick={() => fetchPage(items.length, false)} disabled={loadingMore} class="gap-2">
           {#if loadingMore}<Loader2 class="h-4 w-4 animate-spin" />{/if}
-          {isBn ? "আরও দেখুন" : "Load more"} ({total - items.length})
+          {t('act_load_more')} ({total - items.length})
         </Button>
       </div>
     {/if}

@@ -172,9 +172,7 @@
 			const res = (await api.post<any>('/admin/ads/ad-sets', payload)) as any;
 			const createdSetId = res?.data?.id || res?.id || '';
 			toast.success(
-				isBn
-					? 'ধাপ ২ (Ad Set) সম্পন্ন! এখন ধাপ ৩ (Ad Creative) তৈরি করুন।'
-					: 'Step 2 (Ad Set) saved! Moving to Step 3 (Ad Creative)...'
+				t('ui_step_2_ad_set_saved_moving_to_step_3_ad_cr')
 			);
 			const nextParams = new URLSearchParams({
 				campaign_id: form.campaign_id,

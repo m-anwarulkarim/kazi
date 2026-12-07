@@ -57,10 +57,10 @@
         reviewComment = '';
         showReviewThanks = true;
       } else {
-        toast.error(res.error || (isBn ? 'রিভিউ জমা দেওয়া যায়নি' : 'Failed to submit review'));
+        toast.error(res.error || (t('ui_failed_to_submit_review_2')));
       }
     } catch (err: any) {
-      toast.error(err?.message || (isBn ? 'নেটওয়ার্ক সমস্যা, আবার চেষ্টা করুন' : 'Network error, please try again'));
+      toast.error(err?.message || (t('ui_network_error_please_try_again')));
     } finally {
       isSubmittingReview = false;
     }
@@ -96,7 +96,7 @@
 					href="/dine-in"
 					class="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-[#00EB79]/15 hover:text-[#00EB79] transition-all"
 				>
-					<span>{isBn ? 'টেবিল বুকিং' : 'Table Bookings'}</span>
+					<span>{t('ui_table_bookings')}</span>
 				</a>
 				<Badge variant="outline" class="border-[#00EB79]/30 bg-[#00EB79]/10 text-[#00EB79] text-xs font-bold px-2.5 py-1">
 					{toBengaliNum(orders.length, isBn)} {t('orders_count_badge')}
@@ -190,7 +190,7 @@
 								<a href={`/orders/${ord.id}/invoice`} target="_blank" rel="noopener noreferrer" class="flex-1 sm:flex-none">
 									<Button variant="outline" size="sm" class="w-full text-xs h-9 px-3 rounded-xl gap-1 border-slate-200 dark:border-slate-700 hover:border-emerald-400 hover:text-emerald-700 dark:hover:text-emerald-400 cursor-pointer">
 										<Receipt class="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-										<span>{isBn ? 'ইনভয়েস' : 'Invoice'}</span>
+										<span>{t('invoice')}</span>
 									</Button>
 								</a>
 
@@ -207,7 +207,7 @@
 									{#if ord.rating_customer}
 										<span class="flex items-center gap-1 text-[11px] font-bold text-amber-600 px-2">
 											<Star class="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-											{isBn ? 'রেটেড' : 'Rated'} {toBengaliNum(ord.rating_customer, isBn)}
+											{t('ui_rated')} {toBengaliNum(ord.rating_customer, isBn)}
 										</span>
 									{:else}
 										<Button
@@ -217,7 +217,7 @@
 											onclick={() => openRatingModal(ord)}
 										>
 											<Star class="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-											<span>{isBn ? 'রেটিং দিন' : 'Rate'}</span>
+											<span>{t('rate')}</span>
 										</Button>
 									{/if}
 								{/if}
@@ -236,14 +236,14 @@
 		<div class="bg-white dark:bg-slate-900 rounded-3xl p-6 max-w-sm w-full border border-slate-200 dark:border-slate-800 shadow-xl space-y-4">
 			<div class="text-center space-y-1">
 				<h3 class="text-base font-black text-slate-900 dark:text-white">
-					{isBn ? 'অর্ডার রেট করুন' : 'Rate this order'}
+					{t('ui_rate_this_order')}
 				</h3>
 				<p class="text-xs text-slate-400 font-mono">{ratingModalOrder.order_number}</p>
 			</div>
 
 			<div class="space-y-1.5">
 				<div class="text-xs font-bold text-slate-700 dark:text-slate-300 text-center">
-					{isBn ? 'রেস্টুরেন্ট/স্টোর' : 'Restaurant/Store'}{ratingModalOrder.merchant?.business_name ? ` — ${ratingModalOrder.merchant.business_name}` : ''}
+					{t('ui_restaurant_store')}{ratingModalOrder.merchant?.business_name ? ` — ${ratingModalOrder.merchant.business_name}` : ''}
 				</div>
 				<div class="flex items-center justify-center gap-2 py-1">
 					{#each [1, 2, 3, 4, 5] as star}
@@ -257,7 +257,7 @@
 			{#if ratingModalOrder.driver_id}
 				<div class="space-y-1.5">
 					<div class="text-xs font-bold text-slate-700 dark:text-slate-300 text-center">
-						{isBn ? 'ডেলিভারি রাইডার' : 'Delivery Rider'}
+						{t('ui_delivery_rider')}
 					</div>
 					<div class="flex items-center justify-center gap-2 py-1">
 						{#each [1, 2, 3, 4, 5] as star}
@@ -273,7 +273,7 @@
 				bind:value={reviewComment}
 				maxlength={500}
 				rows={3}
-				placeholder={isBn ? 'আপনার অভিজ্ঞতা লিখুন (ঐচ্ছিক)...' : 'Write about your experience (optional)...'}
+				placeholder={t('ui_write_about_your_experience_optional')}
 				class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 p-3 text-xs text-slate-800 dark:text-slate-100 placeholder:text-slate-400 resize-none focus:outline-none focus:ring-2 focus:ring-[#00EB79]/40"
 			></textarea>
 
@@ -306,10 +306,10 @@
 				<Star class="w-6 h-6 fill-current" />
 			</div>
 			<h3 class="text-sm font-black text-slate-900 dark:text-white">
-				{isBn ? 'ধন্যবাদ!' : 'Thank you!'}
+				{t('thank_you')}
 			</h3>
 			<p class="text-xs text-slate-500 dark:text-slate-400">
-				{isBn ? 'আপনার রিভিউ সফলভাবে জমা হয়েছে।' : 'Your review has been submitted successfully.'}
+				{t('ui_your_review_has_been_submitted_successfull')}
 			</p>
 			<Button
 				class="w-full rounded-xl text-xs font-bold h-10 bg-[#00EB79] hover:bg-[#00c766] text-[#04110D]"

@@ -130,9 +130,7 @@
           >
         </div>
         <div class="text-[11px] text-slate-400">
-          {i18n.locale === "bn"
-            ? "অ্যাডমিন ও ম্যানেজমেন্ট কনসোল"
-            : "Admin & Management Console"}
+          {t('ui_admin_management_console')}
         </div>
       </div>
     </a>
@@ -144,7 +142,7 @@
         class="px-3.5 py-1.5 rounded-full bg-white/[0.06] hover:bg-white/[0.1] border border-white/10 text-xs text-slate-300 font-semibold transition-all flex items-center gap-1.5"
       >
         <User class="w-3.5 h-3.5 text-violet-400" />
-        <span>{i18n.locale === "bn" ? "মূল সাইটে ফিরুন" : "Back to Site"}</span>
+        <span>{t('ui_back_to_site')}</span>
       </a>
     </div>
   </header>
@@ -156,42 +154,38 @@
       <section class="lg:col-span-6 space-y-6 order-2 lg:order-1">
         <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-violet-500/15 border border-violet-500/30 text-violet-300 text-xs font-bold">
           <Crown class="w-3.5 h-3.5 text-violet-400" />
-          <span>{isBn ? 'এন্টারপ্রাইজ কমান্ড কনসোল' : 'Enterprise Command Console'}</span>
+          <span>{t('ui_enterprise_command_console')}</span>
         </div>
 
         <div class="space-y-3">
           <h2 class="text-3xl sm:text-4xl font-black tracking-tight text-white leading-[1.15]">
-            {isBn
-              ? 'পুরো প্ল্যাটফর্ম, ফ্লিট ও মার্চেন্ট অপারেশন নিয়ন্ত্রণ করুন'
-              : 'Orchestrate platform operations, fleet & merchants at scale'}
+            {t('ui_orchestrate_platform_operations_fleet_merc')}
           </h2>
           <p class="text-sm sm:text-base text-slate-300/90 leading-relaxed max-w-xl">
-            {isBn
-              ? 'লাইভ অর্ডার মনিটরিং, মার্চেন্ট অ্যাপ্রুভাল, রাইডার জোন ডিসপ্যাচ, সেটেলমেন্ট এবং সিস্টেম সিকিউরিটি সব এক সেন্ট্রাল কনসোলে।'
-              : 'Monitor live orders, approve merchant onboarding, manage rider dispatch zones, audit settlements, and control platform security from one place.'}
+            {t('ui_monitor_live_orders_approve_merchant_onboa')}
           </p>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div class="p-4 rounded-2xl bg-white/[0.04] border border-white/10 space-y-1.5">
             <Sparkles class="w-5 h-5 text-violet-400" />
-            <div class="text-xs font-bold text-white">{isBn ? 'রিয়েল-টাইম টেলিমেট্রি' : 'Live Telemetry'}</div>
+            <div class="text-xs font-bold text-white">{t('ui_live_telemetry')}</div>
             <p class="text-[11px] text-slate-400 leading-snug">
-              {isBn ? 'লাইভ অর্ডার, রাইডার ও রেভিনিউ মনিটরিং' : 'Real-time orders, fleet & revenue metrics'}
+              {t('ui_real_time_orders_fleet_revenue_metrics')}
             </p>
           </div>
           <div class="p-4 rounded-2xl bg-white/[0.04] border border-white/10 space-y-1.5">
             <ShieldCheck class="w-5 h-5 text-indigo-400" />
-            <div class="text-xs font-bold text-white">{isBn ? 'রোল-ভিত্তিক অ্যাক্সেস' : 'Role-Based Access'}</div>
+            <div class="text-xs font-bold text-white">{t('ui_role_based_access')}</div>
             <p class="text-[11px] text-slate-400 leading-snug">
-              {isBn ? 'সুপার অ্যাডমিন ও স্টাফ পারমিশন কন্ট্রোল' : 'Granular permissions & full audit logs'}
+              {t('ui_granular_permissions_full_audit_logs')}
             </p>
           </div>
           <div class="p-4 rounded-2xl bg-white/[0.04] border border-white/10 space-y-1.5">
             <CheckCircle2 class="w-5 h-5 text-cyan-400" />
-            <div class="text-xs font-bold text-white">{isBn ? 'মার্চেন্ট ও কেওয়াইবি' : 'Merchant & KYB'}</div>
+            <div class="text-xs font-bold text-white">{t('ui_merchant_kyb')}</div>
             <p class="text-[11px] text-slate-400 leading-snug">
-              {isBn ? 'স্টোর অ্যাপ্রুভাল ও কমপ্লায়েন্স যাচাই' : 'Instant store review & compliance tools'}
+              {t('ui_instant_store_review_compliance_tools')}
             </p>
           </div>
         </div>
@@ -202,12 +196,10 @@
           </div>
           <div class="min-w-0">
             <div class="text-xs font-bold text-white">
-              {isBn ? 'এন্ড-টু-এন্ড এনক্রিপ্টেড সেশন' : 'End-to-End Encrypted Session'}
+              {t('ui_end_to_end_encrypted_session')}
             </div>
             <div class="text-[11px] text-slate-400">
-              {isBn
-                ? 'সিকিউর অডিট লগিং ও আইপি মনিটরিং সক্রিয় আছে'
-                : 'Protected with strict audit logging and role verification'}
+              {t('ui_protected_with_strict_audit_logging_and_ro')}
             </div>
           </div>
         </div>
@@ -227,15 +219,13 @@
               class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-violet-500/15 border border-violet-500/30 text-violet-300 text-xs font-bold mb-3"
             >
               <ShieldCheck class="w-3.5 h-3.5 text-violet-400" />
-              <span>{isBn ? "সিকিউর অ্যাডমিন কন্ট্রোল" : "Secure Admin Control"}</span>
+              <span>{t('ui_secure_admin_control')}</span>
             </div>
             <h1 class="text-2xl sm:text-3xl font-black text-white tracking-tight">
-              {isBn ? "অ্যাডমিনিস্ট্রেটর লগইন" : "Administrator Login"}
+              {t('ui_administrator_login')}
             </h1>
             <p class="text-xs sm:text-sm text-slate-400 mt-1.5 leading-relaxed">
-              {isBn
-                ? "প্ল্যাটফর্ম ম্যানেজমেন্ট, ফ্লিট কন্ট্রোল ও অ্যানালিটিক্স অ্যাক্সেস করতে আপনার অ্যাডমিন ক্রেডেনশিয়াল ব্যবহার করুন।"
-                : "Sign in with your administrator credentials to manage the platform, fleet, and analytics."}
+              {t('ui_sign_in_with_your_administrator_credential')}
             </p>
           </div>
 
@@ -249,7 +239,7 @@
             <div class="space-y-1.5">
               <div class="flex items-center justify-between gap-2">
                 <Label for="admin-login-id" class="text-xs font-bold text-slate-300">
-                  {isBn ? "অ্যাডমিন ইমেইল অথবা ফোন" : "Admin Email or Phone"}
+                  {t('ui_admin_email_or_phone')}
                 </Label>
                 <span class="text-[10px] text-violet-400 font-medium">Super Admin / Staff</span>
               </div>
@@ -260,7 +250,7 @@
                   bind:value={loginInput}
                   autocomplete="username"
                   type="text"
-                  placeholder={isBn ? "admin@kazi.com অথবা 01XXXXXXXXX" : "admin@kazi.com or 01XXXXXXXXX"}
+                  placeholder={t('ui_admin_kazi_com_or_01xxxxxxxxx')}
                   class="h-12 pl-10 pr-4 rounded-xl bg-white/[0.05] hover:bg-white/[0.09] focus:bg-white/[0.09] border-white/15 text-white caret-white placeholder:text-slate-500 text-sm focus-visible:border-violet-500 focus-visible:ring-2 focus-visible:ring-violet-500/25"
                 />
               </div>
@@ -268,7 +258,7 @@
 
             <div class="space-y-1.5">
               <Label for="admin-login-pass" class="text-xs font-bold text-slate-300">
-                {isBn ? "পাসওয়ার্ড" : "Password"}
+                {t('ui_password')}
               </Label>
               <div class="relative">
                 <Lock class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -277,7 +267,7 @@
                   bind:value={loginPassword}
                   autocomplete="current-password"
                   type={showPassword ? "text" : "password"}
-                  placeholder={isBn ? "অ্যাডমিন পাসওয়ার্ড দিন" : "Enter admin password"}
+                  placeholder={t('ui_enter_admin_password')}
                   class="h-12 pl-10 pr-11 rounded-xl bg-white/[0.05] hover:bg-white/[0.09] focus:bg-white/[0.09] border-white/15 text-white caret-white placeholder:text-slate-500 text-sm focus-visible:border-violet-500 focus-visible:ring-2 focus-visible:ring-violet-500/25"
                 />
                 <button
@@ -304,7 +294,7 @@
                 <span>{t("loading")}</span>
               {:else}
                 <Shield class="w-4 h-4" />
-                <span>{isBn ? "অ্যাডমিন কনসোলে প্রবেশ করুন" : "Enter Admin Console"}</span>
+                <span>{t('ui_enter_admin_console')}</span>
               {/if}
             </Button>
           </form>
@@ -312,7 +302,7 @@
           <!-- Cross Role Login Switcher -->
           <div class="mt-6 pt-5 border-t border-white/[0.08] space-y-2.5 text-center">
             <p class="text-[11px] text-slate-400 font-semibold">
-              {isBn ? "অন্যান্য পোর্টালে যেতে চান?" : "Switch to another portal?"}
+              {t('ui_switch_to_another_portal')}
             </p>
             <div class="flex items-center justify-center gap-2 flex-wrap">
               <a
@@ -346,9 +336,7 @@
   <!-- Footer -->
   <footer class="relative z-10 py-4 text-center text-xs text-slate-500">
     <p>
-      © 2026 KAZI SuperApp Enterprise. {i18n.locale === "bn"
-        ? "সর্বস্বত্ব সংরক্ষিত।"
-        : "All rights reserved."}
+      © 2026 KAZI SuperApp Enterprise. {t('all_rights_reserved')}
     </p>
   </footer>
 </div>

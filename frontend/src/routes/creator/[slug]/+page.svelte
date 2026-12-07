@@ -4,7 +4,7 @@
 	import { api } from '$lib/api';
 	import { auth } from '$lib/stores/auth.svelte';
 	import { cart } from '$lib/stores/cart.svelte';
-	import { i18n, formatPrice, formatNumber } from '$lib/i18n/index.svelte.js';
+	import { i18n, formatPrice, formatNumber, t } from '$lib/i18n/index.svelte.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { toast } from 'svelte-sonner';
@@ -42,7 +42,7 @@
 
 	async function toggleFollow() {
 		if (!auth.isLoggedIn) {
-			toast.info(isBn ? 'ফলো করতে লগইন করুন' : 'Sign in to follow');
+			toast.info(t('ui_sign_in_to_follow'));
 			return;
 		}
 		const res = await api.post<{ following: boolean; follower_count: number }>(`/creators/${slug}/follow`, {});
@@ -72,7 +72,7 @@
 
 	async function copyLink() {
 		await navigator.clipboard?.writeText(window.location.href);
-		toast.success(isBn ? 'স্টোরফ্রন্ট লিংক কপি হয়েছে' : 'Storefront link copied!');
+		toast.success(t('ui_storefront_link_copied'));
 	}
 </script>
 
@@ -83,16 +83,16 @@
 <div class="min-h-screen bg-slate-50 py-6 text-slate-900">
 	<div class="mx-auto max-w-5xl px-4 sm:px-6">
 		<a href="/creator" class="mb-4 inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-slate-900">
-			<ArrowLeft class="h-3.5 w-3.5" /> {isBn ? 'সকল ক্রিয়েটর' : 'All Creators'}
+			<ArrowLeft class="h-3.5 w-3.5" /> {t('ui_all_creators')}
 		</a>
 
 		{#if loading}
 			<div class="h-64 animate-pulse rounded-3xl bg-slate-200"></div>
 		{:else if notFound || !creator}
 			<div class="rounded-3xl border border-slate-200 bg-white p-12 text-center">
-				<h1 class="text-xl font-extrabold text-slate-800">{isBn ? 'ক্রিয়েটর স্টোরফ্রন্ট পাওয়া যায়নি' : 'Creator Storefront Not Found'}</h1>
+				<h1 class="text-xl font-extrabold text-slate-800">{t('ui_creator_storefront_not_found')}</h1>
 				<a href="/creator" class="mt-4 inline-block rounded-xl bg-indigo-600 px-4 py-2 text-xs font-bold text-white">
-					{isBn ? 'ক্রিয়েটর ডিরেক্টরিতে ফিরুন' : 'Browse Creators'}
+					{t('ui_browse_creators')}
 				</a>
 			</div>
 		{:else}
@@ -125,7 +125,7 @@
 								onclick={toggleFollow}
 							>
 								<Heart class="mr-1.5 h-4 w-4 {creator.following_by_me ? 'fill-rose-500 text-rose-500' : ''}" />
-								{creator.following_by_me ? (isBn ? 'ফলোয়িং' : 'Following') : (isBn ? 'ফলো করুন' : 'Follow')}
+								{creator.following_by_me ? (t('ui_following')) : (t('ui_follow'))}
 								({formatNumber(creator.follower_count || 0)})
 							</Button>
 							<Button variant="outline" size="icon" onclick={copyLink} aria-label="Share">
@@ -143,11 +143,11 @@
 			<div class="mt-8">
 				<h2 class="mb-4 flex items-center gap-2 text-lg font-extrabold text-slate-900">
 					<Sparkles class="h-5 w-5 text-amber-500" />
-					{isBn ? 'ক্রিয়েটরের পছন্দের কালেকশন' : "Creator's Curated Picks"}
+					{t('ui_creator_s_curated_picks')}
 				</h2>
 				{#if products.length === 0}
 					<div class="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
-						{isBn ? 'এই স্টোরফ্রন্টে এখনো কোনো পণ্য যুক্ত করা হয়নি।' : 'No curated products added yet.'}
+						{t('ui_no_curated_products_added_yet')}
 					</div>
 				{:else}
 					<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -170,7 +170,7 @@
 								<div class="mt-4 flex items-center justify-between border-t border-slate-100 pt-3">
 									<span class="text-base font-black text-emerald-700">{formatPrice(Math.round((prod.price || 0) / 100))}</span>
 									<Button size="sm" class="bg-emerald-600 text-xs font-bold text-white hover:bg-emerald-500" onclick={() => addToCart(prod)}>
-										<ShoppingBag class="mr-1 h-3.5 w-3.5" /> {isBn ? 'কার্টে নিন' : 'Add to Cart'}
+										<ShoppingBag class="mr-1 h-3.5 w-3.5" /> {t('ui_add_to_cart')}
 									</Button>
 								</div>
 							</div>

@@ -105,14 +105,14 @@
 								<div class="flex items-center gap-2">
 									<h3 class="text-xs sm:text-sm font-black text-rose-950 dark:text-rose-100 uppercase tracking-wider inline-flex items-center gap-1.5">
 										<AlertTriangle class="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
-										<span>{i18n.isBangla ? 'সহকর্মী জরুরি উদ্ধার (Emergency Rescue)' : 'Emergency Colleague Rescue'}</span>
+										<span>{t('ui_emergency_colleague_rescue')}</span>
 									</h3>
 									<span class="px-2 py-0.5 rounded-full text-[10px] bg-rose-600 text-white font-black animate-pulse">
-										{activeRescueHandovers.length} {i18n.isBangla ? 'টি রিকোয়েস্ট' : 'Nearby'}
+										{activeRescueHandovers.length} {t('ui_nearby')}
 									</span>
 								</div>
 								<p class="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5">
-									{i18n.isBangla ? 'সহকর্মী অসুস্থ বা সমস্যায় পড়েছেন। অর্ডারটি গ্রহণ করে সহায়তা করুন (+৳২০ রেসকিউ বোনাস পাবেন)' : 'A colleague is unwell or had an accident. Adopt order to assist (+৳20 Rescue Bonus)'}
+									{t('ui_a_colleague_is_unwell_or_had_an_accident_a')}
 								</p>
 							</div>
 						</div>
@@ -128,7 +128,7 @@
 										</Badge>
 										<span class="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded-full">
 											<Sparkles class="w-3 h-3" />
-											<span>{i18n.isBangla ? "+৳২০ রেসকিউ বোনাস" : "+৳20 Rescue Bonus"}</span>
+											<span>{t('ui_lbl_20_rescue_bonus')}</span>
 										</span>
 									</div>
 									<div class="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
@@ -162,7 +162,7 @@
 									}}
 								>
 									<Handshake class="w-3.5 h-3.5" />
-									<span>{i18n.isBangla ? 'অর্ডারটি গ্রহণ করুন' : 'Accept Handover'}</span>
+									<span>{t('ui_accept_handover')}</span>
 								</Button>
 							</div>
 						{/each}
@@ -224,7 +224,7 @@
 						class="h-8.5 px-3 rounded-xl border-emerald-500/30 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-400 text-xs font-bold gap-1.5 shadow-2xs hover:bg-emerald-100 transition-colors cursor-pointer"
 					>
 						<Handshake class="w-3.5 h-3.5 text-emerald-600" />
-						<span>{i18n.isBangla ? 'সহকর্মীর অর্ডার নিন' : 'Take Handover'}</span>
+						<span>{t('ui_take_handover')}</span>
 					</Button>
 
 					<!-- Search Box -->

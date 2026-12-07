@@ -488,7 +488,7 @@
 	{#if summaryError}
 		<div class="flex items-center gap-2 p-3 rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800 text-xs text-rose-700 dark:text-rose-300">
 			<AlertCircle class="w-4 h-4 shrink-0" />
-			<span class="font-medium">{isBn ? 'সামারি লোড করা যায়নি' : 'Could not load summary'}: {summaryError}</span>
+			<span class="font-medium">{t('ui_could_not_load_summary')}: {summaryError}</span>
 			<button type="button" onclick={loadSummary} class="ml-auto text-rose-600 hover:text-rose-800 font-bold cursor-pointer">
 				<RefreshCw class="w-3.5 h-3.5" />
 			</button>
@@ -603,7 +603,7 @@
 					{ key: 'pending', label: t('p4_pending'), count: summary?.pending_count },
 					{ key: 'confirmed', label: t('p4_confirmed') },
 					{ key: 'rejected', label: t('p4_rejected') },
-					{ key: 'cancelled', label: isBn ? 'বাতিল' : 'Cancelled' },
+					{ key: 'cancelled', label: t('status_cancelled') },
 					{ key: 'all', label: t('p4_all_records') }
 				] as tab}
 					<button
@@ -755,14 +755,14 @@
 										: d.status === 'rejected'
 											? (t('p4_rejected_2'))
 											: d.status === 'cancelled'
-												? (isBn ? 'বাতিল' : 'Cancelled')
+												? (t('status_cancelled'))
 												: (t('p4_pending_2'))}
 								</span>
 
 								{#if d.source === 'gateway'}
 									<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/40 dark:text-indigo-300 dark:border-indigo-700">
 										<Radio class="w-3 h-3" />
-										{isBn ? 'অ্যাপ পেমেন্ট' : 'App Payment'}
+										{t('ui_app_payment')}
 									</span>
 								{/if}
 
@@ -851,7 +851,7 @@
 									{#if d.confirmed_by_name}
 										<span>{t('p4_confirmed_by')} <strong class="text-slate-700 dark:text-slate-300">{d.confirmed_by_name}</strong></span>
 									{:else if d.status === 'confirmed' && d.source === 'gateway'}
-										<span class="text-indigo-600 dark:text-indigo-400 font-semibold">{isBn ? 'অটো-কনফার্মড (অ্যাপ পেমেন্ট)' : 'Auto-confirmed (App Payment)'}</span>
+										<span class="text-indigo-600 dark:text-indigo-400 font-semibold">{t('ui_auto_confirmed_app_payment')}</span>
 									{/if}
 
 									{#if d.admin_note}

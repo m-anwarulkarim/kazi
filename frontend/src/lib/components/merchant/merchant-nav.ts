@@ -85,7 +85,7 @@ export function getMerchantMainNavItems(
 			badgeType: badge(merchantOrders) ? ('count' as const) : undefined
 		},
 		{
-			title: isBn ? 'ডেলিভারি' : 'Deliveries',
+			title: t('ui_deliveries'),
 			href: '/merchant/deliveries',
 			icon: Bike,
 			feature: 'book_rider',
@@ -101,34 +101,34 @@ export function getMerchantMainNavItems(
 			badgeType: 'default'
 		},
 		{
-			title: isBn ? 'ডাইন-ইন ও টেবিল QR' : 'Dine-In & Table QR',
+			title: t('ui_dine_in_table_qr'),
 			href: '/merchant/reservations',
 			icon: CalendarCheck,
 			badge: 'QR',
 			badgeType: 'ai'
 		},
 		{
-			title: isBn ? 'লাইভ ফ্লোর' : 'Live Floor',
+			title: t('ui_live_floor'),
 			href: '/merchant/floor-live',
 			icon: MonitorPlay,
-			badge: isBn ? 'লাইভ' : 'LIVE',
+			badge: t('ui_live'),
 			badgeType: 'live',
 			isLive: true
 		},
 		{
-			title: isBn ? 'ফ্লোর প্ল্যান ও টেবিল' : 'Floor Plan & Tables',
+			title: t('ui_floor_plan_tables'),
 			href: '/merchant/floor-plan',
 			icon: LayoutGrid,
 			badge: 'NEW',
 			badgeType: 'default'
 		},
 		{
-			title: isBn ? 'রিটার্ন ও ইন্সপেকশন' : 'Returns & Refunds',
+			title: t('ui_returns_refunds'),
 			href: '/merchant/returns',
 			icon: ArrowLeftRight
 		},
 		{
-			title: isBn ? 'সাবস্ক্রিপশন ও অ্যালার্জেন' : 'Boxes & Allergens',
+			title: t('ui_boxes_allergens'),
 			href: '/merchant/subscriptions',
 			icon: Package,
 			badge: 'NEW',
@@ -137,7 +137,7 @@ export function getMerchantMainNavItems(
 
 		// Marketing & Growth
 		{
-			title: isBn ? 'রিলস ও লাইভ শপিং' : 'Reels & Live',
+			title: t('ui_reels_live'),
 			href: '/merchant/reels',
 			icon: Video,
 			badge: 'LIVE',
@@ -154,7 +154,7 @@ export function getMerchantMainNavItems(
 			badgeType: 'default'
 		},
 		{
-			title: isBn ? 'AI প্রাইসিং ও ওয়েস্ট রেসকিউ' : 'AI Pricing & Waste',
+			title: t('ui_ai_pricing_waste'),
 			href: '/merchant/pricing-ai',
 			icon: Sparkles,
 			badge: 'AI',
@@ -228,7 +228,7 @@ export function getMerchantMainNavItems(
 			feature: 'import_export'
 		},
 		{
-			title: isBn ? 'গ্লোবাল শিপিং' : 'Global Shipping',
+			title: t('ui_global_shipping'),
 			href: '/merchant/global-shipping',
 			icon: Globe,
 			badge: 'NEW',
@@ -296,7 +296,7 @@ export function getMerchantMainNavItems(
 		...(needRxFromDb
 			? [
 					{
-						title: isBn ? 'প্রেসক্রিপশন ও রিপোর্ট ভল্ট' : 'Prescription & Report Vault',
+						title: t('ui_prescription_report_vault'),
 						href: '/merchant/prescription-vault',
 						icon: ClipboardCheck,
 						badge: 'RX',

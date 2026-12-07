@@ -78,7 +78,7 @@
 
 	const tabs = $derived([
 		{ key: 'new' as Tab, label: t('new_3'), count: newT.length, icon: CookingPot },
-		{ key: 'cooking' as Tab, label: isPharmacy ? (isBn ? 'প্যাকিং' : 'Packing') : t('cooking'), count: cookingT.length, icon: Flame },
+		{ key: 'cooking' as Tab, label: isPharmacy ? (t('ui_packing')) : t('cooking'), count: cookingT.length, icon: Flame },
 		{ key: 'ready' as Tab, label: t('ready'), count: readyT.length, icon: CheckCircle2 },
 		{ key: 'transit' as Tab, label: t('on_the_way_3'), count: transitT.length, icon: Bike },
 		{ key: 'scheduled' as Tab, label: t('scheduled'), count: scheduledT.length, icon: CalendarClock },
@@ -111,7 +111,7 @@
 
 	const columns = $derived([
 		{ key: 'new', title: t('new_orders_2'), tone: 'border-amber-300/80 bg-amber-50/50', list: refine(newT) },
-		{ key: 'cooking', title: isPharmacy ? (isBn ? 'প্যাকিং' : 'Packing') : t('cooking'), tone: 'border-violet-300/80 bg-violet-50/50', list: refine(cookingT) },
+		{ key: 'cooking', title: isPharmacy ? (t('ui_packing')) : t('cooking'), tone: 'border-violet-300/80 bg-violet-50/50', list: refine(cookingT) },
 		{ key: 'ready', title: t('ready'), tone: 'border-emerald-300/80 bg-emerald-50/50', list: refine(readyT) },
 		{ key: 'transit', title: t('on_the_way_3'), tone: 'border-cyan-300/80 bg-cyan-50/50', list: refine(transitT) }
 	]);
@@ -268,9 +268,9 @@
 				<CookingPot class="w-6 h-6" />
 			</div>
 			<div>
-				<h1 class="text-xl sm:text-2xl font-black text-slate-900">{isPharmacy ? (isBn ? 'ফার্মেসি অর্ডার বোর্ড' : 'Pharmacy Order Board') : t('kitchen_display_19')}</h1>
+				<h1 class="text-xl sm:text-2xl font-black text-slate-900">{isPharmacy ? (t('ui_pharmacy_order_board')) : t('kitchen_display_19')}</h1>
 				<p class="text-xs text-slate-500 mt-0.5">
-					{isPharmacy ? (isBn ? 'লাইভ প্রেসক্রিপশন ও ওষুধ প্যাকিং এবং রাইডার হ্যান্ডওভার' : 'Live prescription & medicine queue, packing and rider handover') : t('live_tickets_prep_timers_and_rider_handover')}
+					{isPharmacy ? (t('ui_live_prescription_medicine_queue_packing_a')) : t('live_tickets_prep_timers_and_rider_handover')}
 				</p>
 			</div>
 		</div>
@@ -352,7 +352,7 @@
 			<div class="text-3xl font-black text-amber-950 mt-0.5">{formatNumber(newT.length)}</div>
 		</div>
 		<div class="p-4 rounded-2xl bg-violet-50/70 border border-violet-200">
-			<div class="text-[11px] font-bold text-violet-800 uppercase tracking-wider">{isPharmacy ? (isBn ? 'প্যাকিং' : 'Packing') : t('cooking')}</div>
+			<div class="text-[11px] font-bold text-violet-800 uppercase tracking-wider">{isPharmacy ? (t('ui_packing')) : t('cooking')}</div>
 			<div class="text-3xl font-black text-violet-950 mt-0.5">{formatNumber(cookingT.length)}</div>
 		</div>
 		<div class="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200">

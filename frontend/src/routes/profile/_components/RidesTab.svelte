@@ -385,7 +385,7 @@
           bind:value={ratingComment}
           maxlength={500}
           rows={3}
-          placeholder={isBn ? 'আপনার অভিজ্ঞতা লিখুন (ঐচ্ছিক)...' : 'Write about your experience (optional)...'}
+          placeholder={t('ui_write_about_your_experience_optional')}
           class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 p-3 text-xs text-slate-800 dark:text-slate-100 placeholder:text-slate-400 resize-none focus:outline-none focus:ring-2 focus:ring-[#00EB79]/40"
         ></textarea>
       </div>
@@ -419,10 +419,10 @@
         <Star class="w-6 h-6 fill-current" />
       </div>
       <h3 class="text-sm font-black text-slate-900 dark:text-white">
-        {isBn ? 'ধন্যবাদ!' : 'Thank you!'}
+        {t('thank_you')}
       </h3>
       <p class="text-xs text-slate-500 dark:text-slate-400">
-        {isBn ? 'আপনার রেটিং সফলভাবে জমা হয়েছে।' : 'Your rating has been submitted successfully.'}
+        {t('ui_your_rating_has_been_submitted_successfull')}
       </p>
       <Button
         class="w-full rounded-xl text-xs font-bold h-10 bg-[#00EB79] hover:bg-[#00c766] text-[#04110D]"

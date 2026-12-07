@@ -99,15 +99,15 @@
         };
         toast.success(
           res.data?.food_ready
-            ? (i18n.isBangla ? "রেস্টুরেন্টে পৌঁছেছেন — খাবার পিকআপের জন্য প্রস্তুত!" : "Arrived! Food is ready for pickup.")
-            : (i18n.isBangla ? "রেস্টুরেন্টে পৌঁছানোর তথ্য আপডেট হয়েছে" : "Marked arrived at restaurant"),
+            ? (t('ui_arrived_food_is_ready_for_pickup'))
+            : (t('ui_marked_arrived_at_restaurant')),
         );
         await onOrderUpdated?.();
       } else {
-        toast.error(res.message || res.error || (i18n.isBangla ? "অবস্থান যাচাই করা যায়নি" : "Could not mark arrival"));
+        toast.error(res.message || res.error || (t('ui_could_not_mark_arrival')));
       }
     } catch (err: any) {
-      toast.error(err?.message || (i18n.isBangla ? "আপনি রেস্টুরেন্টের ২০০ মিটারের মধ্যে নেই" : "Must be within 200m of restaurant"));
+      toast.error(err?.message || (t('ui_must_be_within_200m_of_restaurant')));
     } finally {
       markingArrived = false;
     }
@@ -123,19 +123,19 @@
       fd.append("file", file);
       const upRes = await api.upload<{ url: string }>("/upload?folder=deliveries", fd);
       if (!upRes.success || !upRes.data?.url) {
-        toast.error(upRes.message || upRes.error || (i18n.isBangla ? "ছবি আপলোড ব্যর্থ হয়েছে" : "Photo upload failed"));
+        toast.error(upRes.message || upRes.error || (t('ui_photo_upload_failed')));
         return;
       }
       const saveRes = await api.post(`/orders/${activeOrder.id}/photo`, { photo_url: upRes.data.url });
       if (saveRes.success) {
         activeOrder.delivery_photo_url = upRes.data.url;
-        toast.success(i18n.isBangla ? "ড্রপঅফ ছবি সংরক্ষিত হয়েছে!" : "Dropoff proof photo saved!");
+        toast.success(t('ui_dropoff_proof_photo_saved'));
         await onOrderUpdated?.();
       } else {
-        toast.error(saveRes.message || saveRes.error || (i18n.isBangla ? "ছবি সেভ করা যায়নি" : "Failed to save photo"));
+        toast.error(saveRes.message || saveRes.error || (t('ui_failed_to_save_photo')));
       }
     } catch {
-      toast.error(i18n.isBangla ? "ছবি আপলোড ব্যর্থ হয়েছে" : "Photo upload failed");
+      toast.error(t('ui_photo_upload_failed'));
     } finally {
       uploadingDropoffPhoto = false;
       input.value = "";
@@ -473,7 +473,7 @@
         >
           <ShieldAlert class="w-3.5 h-3.5 text-rose-600 animate-pulse" />
           <span
-            >{i18n.isBangla ? "জরুরি হ্যান্ডওভার" : "Emergency Handover"}</span
+            >{t('ui_emergency_handover')}</span
           >
         </Button>
 
@@ -551,7 +551,7 @@
                 class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
               >
                 <Phone class="w-3 h-3" />
-                {i18n.isBangla ? 'ফ্রি কল' : 'Free Call'}
+                {t('ui_free_call_2')}
               </button>
               {#if activeOrder.merchant.phone}
                 <a
@@ -629,26 +629,26 @@
               class="h-9 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black inline-flex items-center gap-1.5 shadow-sm shadow-emerald-600/20 cursor-pointer disabled:opacity-50 transition-colors"
             >
               <Phone class="w-3.5 h-3.5" />
-              <span>{i18n.isBangla ? 'কাস্টমারকে ফ্রি কল দিন (নম্বর গোপন)' : 'Free Call Customer (Masked ID)'}</span>
+              <span>{t('ui_free_call_customer_masked_id')}</span>
             </button>
             <OrderLiveChatDrawer orderId={activeOrder.id} orderNumber={activeOrder.order_number} roleHint="rider" />
           </div>
           <span class="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
             <Lock class="w-3 h-3 shrink-0" />
-            <span>{i18n.isBangla ? 'নম্বর সুরক্ষিত' : 'Number Masked'}</span>
+            <span>{t('ui_number_masked')}</span>
           </span>
         </div>
         {#if activeOrder.dropoff_mode}
           <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold {activeOrder.dropoff_mode === 'leave_at_door' ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-slate-100 text-slate-700 border border-slate-200'}">
             {#if activeOrder.dropoff_mode === 'leave_at_door'}
               <Package class="w-3.5 h-3.5 shrink-0" />
-              <span>{i18n.isBangla ? 'দরজায় রেখে যান (ছবি প্রয়োজন · OTP নয়)' : 'Leave at Door (Photo proof · No OTP)'}</span>
+              <span>{t('ui_leave_at_door_photo_proof_no_otp')}</span>
             {:else if activeOrder.dropoff_mode === 'meet_outside'}
               <DoorOpen class="w-3.5 h-3.5 shrink-0" />
-              <span>{i18n.isBangla ? 'বাইরে দেখা করুন (OTP সহ)' : 'Meet Outside (OTP)'}</span>
+              <span>{t('ui_meet_outside_otp')}</span>
             {:else}
               <Home class="w-3.5 h-3.5 shrink-0" />
-              <span>{i18n.isBangla ? 'দরজায় দেখা করুন (OTP সহ)' : 'Meet at Door (OTP)'}</span>
+              <span>{t('ui_meet_at_door_otp')}</span>
             {/if}
           </div>
         {/if}
@@ -701,13 +701,13 @@
           </div>
           <div>
             <h3 class="text-xs font-bold text-slate-900">
-              {i18n.isBangla ? 'রেস্টুরেন্টে উপস্থিতি' : 'Restaurant Arrival (200m GPS Check)'}
+              {t('ui_restaurant_arrival_200m_gps_check')}
             </h3>
             <p class="text-[11px] text-slate-500">
               {#if activeOrder.metadata?.arrived_at_restaurant_at}
-                {i18n.isBangla ? 'রেস্টুরেন্টে পৌঁছানো নিশ্চিত হয়েছে — পিকআপ PIN দিন।' : 'Arrived at restaurant — enter handover PIN when ready.'}
+                {t('ui_arrived_at_restaurant_enter_handover_pin_w')}
               {:else}
-                {i18n.isBangla ? 'রেস্টুরেন্টের ২০০ মিটারের মধ্যে পৌঁছে বাটনে চাপুন।' : 'Tap when within 200m of the restaurant to notify customer & kitchen.'}
+                {t('ui_tap_when_within_200m_of_the_restaurant_to_')}
               {/if}
             </p>
           </div>
@@ -715,7 +715,7 @@
         {#if activeOrder.metadata?.arrived_at_restaurant_at}
           <Badge class="bg-emerald-100 text-emerald-800 border-emerald-200 text-xs font-bold px-3 py-1 shrink-0">
             <Check class="w-3.5 h-3.5 mr-1" />
-            {i18n.isBangla ? 'পৌঁছেছেন' : 'Arrived'}
+            {t('ui_arrived')}
           </Badge>
         {:else}
           <Button
@@ -725,7 +725,7 @@
             disabled={markingArrived}
             class="h-9 px-4 rounded-xl border-indigo-300 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 text-xs font-bold cursor-pointer shrink-0"
           >
-            {markingArrived ? t('loading') : (i18n.isBangla ? 'রেস্টুরেন্টে পৌঁছেছি' : 'Arrived at Restaurant')}
+            {markingArrived ? t('loading') : (t('ui_arrived_at_restaurant'))}
           </Button>
         {/if}
       </div>
@@ -852,12 +852,10 @@
         >
           <div class="flex items-center gap-2 text-xs font-bold text-emerald-900">
             <Camera class="w-4 h-4 text-emerald-600" />
-            {i18n.isBangla ? "ধাপ ২: দরজায় রেখে ছবি তুলে ডেলিভারি সম্পন্ন করুন (OTP নেই)" : "Step 2: Leave at Door — Photo Proof (No OTP)"}
+            {t('ui_step_2_leave_at_door_photo_proof_no_otp')}
           </div>
           <p class="text-xs text-slate-600 leading-relaxed">
-            {i18n.isBangla
-              ? "কাস্টমারের দরজায় প্যাকেট রেখে পরিষ্কার একটি ছবি আপলোড করুন, তারপর ডেলিভারি সম্পন্ন করুন।"
-              : "Place the order safely at the customer's door, upload a clear proof photo, then complete delivery."}
+            {t('ui_place_the_order_safely_at_the_customer_s_d')}
           </p>
 
           {#if activeOrder.delivery_photo_url}
@@ -869,10 +867,10 @@
               />
               <div class="text-xs">
                 <p class="font-bold text-emerald-800 inline-flex items-center gap-1">
-                  <span>{i18n.isBangla ? "ছবি সংরক্ষিত হয়েছে" : "Proof photo saved"}</span>
+                  <span>{t('ui_proof_photo_saved')}</span>
                   <Check class="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                 </p>
-                <p class="text-[11px] text-emerald-700">{i18n.isBangla ? "এখন ডেলিভারি সম্পন্ন করতে পারেন" : "Ready to complete delivery"}</p>
+                <p class="text-[11px] text-emerald-700">{t('ui_ready_to_complete_delivery')}</p>
               </div>
             </div>
           {/if}
@@ -884,8 +882,8 @@
                 {uploadingDropoffPhoto
                   ? t("loading")
                   : activeOrder.delivery_photo_url
-                    ? (i18n.isBangla ? "নতুন ছবি তুলুন" : "Retake Photo")
-                    : (i18n.isBangla ? "ড্রপঅফ ছবি তুলুন / আপলোড" : "Upload Dropoff Photo")}
+                    ? (t('ui_retake_photo'))
+                    : (t('ui_upload_dropoff_photo'))}
               </span>
               <input
                 type="file"
@@ -1165,9 +1163,7 @@
       <canvas bind:this={scanCanvas} class="hidden"></canvas>
 
       <p class="text-xs text-center text-slate-400">
-        {i18n.isBangla
-          ? "কাস্টমারের ফোনের QR কোডটি ক্যামেরার সামনে ধরুন, এটি স্বয়ংক্রিয়ভাবে স্ক্যান হবে।"
-          : "Hold the customer's QR code in front of the camera, it will scan automatically."}
+        {t('ui_hold_the_customer_s_qr_code_in_front_of_th')}
       </p>
 
       <Button

@@ -170,7 +170,7 @@ export function getEffectiveRuleBreakdown(result: FraudScoreResult | null, sim: 
 	return [
 		{
 			rule: 'high_value_cod',
-			label: i18n.isBangla ? 'হাই-ভ্যালু COD (≥৳৫,০০০)' : 'High-Value COD (≥৳5,000)',
+			label: t('ui_high_value_cod_5_000'),
 			points: 30,
 			triggered: sim.amount_bdt >= 5000 && sim.payment_method === 'cod'
 		},

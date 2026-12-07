@@ -6,7 +6,7 @@
 -->
 <script lang="ts">
 	import { TrendingUp, Bike, ShoppingBag, Car } from 'lucide-svelte';
-	import { formatNumber } from '$lib/i18n/index.svelte.js';
+	import { formatNumber, t } from '$lib/i18n/index.svelte.js';
 	import { taka, type BookingsResponse, type KindFilter } from '../_lib/constants';
 
 	interface Props {
@@ -48,7 +48,7 @@
 	>
 		<div class="flex items-center justify-between gap-2">
 			<span class="text-[11px] font-bold text-slate-500 dark:text-slate-400">
-				{isBn ? 'আজকের বুকিং ও আয়' : "Today's Bookings"}
+				{t('ui_today_s_bookings')}
 			</span>
 			<div class="w-8 h-8 rounded-xl bg-indigo-50 dark:bg-indigo-500/15 text-[#5B4DFF] dark:text-indigo-400 flex items-center justify-center shrink-0">
 				<TrendingUp class="w-4 h-4" />
@@ -80,7 +80,7 @@
 	>
 		<div class="flex items-center justify-between gap-2">
 			<span class="text-[11px] font-bold text-slate-500 dark:text-slate-400">
-				{isBn ? 'রাইডার অপেক্ষমাণ' : 'Awaiting Rider'}
+				{t('ui_awaiting_rider')}
 			</span>
 			<div
 				class="w-8 h-8 rounded-xl flex items-center justify-center shrink-0 {(counts.unassigned || 0) > 0
@@ -104,12 +104,8 @@
 		</div>
 		<div class="text-[10px] text-slate-400 mt-1">
 			{(counts.unassigned || 0) > 0
-				? isBn
-					? 'ক্লিক করে দ্রুত রাইডার অ্যাসাইন করুন'
-					: 'Click to filter & assign riders'
-				: isBn
-					? 'সব অ্যাক্টিভ বুকিংয়ে রাইডার যুক্ত'
-					: 'All active bookings covered'}
+				? t('ui_click_to_filter_assign_riders')
+				: t('ui_all_active_bookings_covered')}
 		</div>
 	</button>
 
@@ -124,7 +120,7 @@
 	>
 		<div class="flex items-center justify-between gap-2">
 			<span class="text-[11px] font-bold text-slate-500 dark:text-slate-400">
-				{isBn ? 'ফুড ও মার্ট (৩০ দিন)' : 'Food & Mart (30d)'}
+				{t('ui_food_mart_30d')}
 			</span>
 			<div class="w-8 h-8 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
 				<ShoppingBag class="w-4 h-4" />
@@ -134,7 +130,7 @@
 			{formatNumber(counts.food || 0)}
 		</div>
 		<div class="text-[10px] text-slate-400 mt-1">
-			{isBn ? 'রেস্টুরেন্ট, সুপারশপ ও ফার্মেসি' : 'Restaurants, Mart & Pharmacy'}
+			{t('ui_restaurants_mart_pharmacy')}
 		</div>
 	</button>
 
@@ -152,7 +148,7 @@
 	>
 		<div class="flex items-center justify-between gap-2">
 			<span class="text-[11px] font-bold text-slate-500 dark:text-slate-400">
-				{isBn ? 'রাইড, পার্সেল ও সার্ভিস (৩০ দিন)' : 'Rides, Parcels & Services (30d)'}
+				{t('ui_rides_parcels_services_30d')}
 			</span>
 			<div class="w-8 h-8 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
 				<Car class="w-4 h-4" />
@@ -162,11 +158,11 @@
 			{formatNumber((counts.ride || 0) + (counts.parcel || 0) + (counts.service || 0))}
 		</div>
 		<div class="text-[10px] text-slate-400 mt-1 flex items-center gap-1.5 flex-wrap font-semibold">
-			<span class="text-blue-600 dark:text-blue-400">{isBn ? 'রাইড' : 'Ride'}: {formatNumber(counts.ride || 0)}</span>
+			<span class="text-blue-600 dark:text-blue-400">{t('ride')}: {formatNumber(counts.ride || 0)}</span>
 			<span>•</span>
-			<span class="text-purple-600 dark:text-purple-400">{isBn ? 'পার্সেল' : 'Parcel'}: {formatNumber(counts.parcel || 0)}</span>
+			<span class="text-purple-600 dark:text-purple-400">{t('parcel_20')}: {formatNumber(counts.parcel || 0)}</span>
 			<span>•</span>
-			<span class="text-teal-600 dark:text-teal-400">{isBn ? 'সার্ভিস' : 'Services'}: {formatNumber(counts.service || 0)}</span>
+			<span class="text-teal-600 dark:text-teal-400">{t('ui_services_2')}: {formatNumber(counts.service || 0)}</span>
 		</div>
 	</button>
 </div>

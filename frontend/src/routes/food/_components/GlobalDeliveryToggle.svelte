@@ -15,7 +15,7 @@
   const OPTIONS = $derived([
     { key: 'local' as const, icon: MapPin, label: t('local_delivery'), active: 'from-emerald-500 to-teal-500 shadow-emerald-500/30' },
     { key: 'global' as const, icon: Globe, label: t('global_delivery'), active: 'from-violet-500 to-indigo-500 shadow-violet-500/30' },
-    { key: 'collection' as const, icon: PackageCheck, label: isBn ? 'কালেকশন' : 'Collection', active: 'from-amber-500 to-orange-500 shadow-amber-500/30' }
+    { key: 'collection' as const, icon: PackageCheck, label: t('ui_collection'), active: 'from-amber-500 to-orange-500 shadow-amber-500/30' }
   ]);
 </script>
 
@@ -23,7 +23,7 @@
   <div
     class="relative inline-flex max-w-full items-center overflow-x-auto rounded-full border border-gray-200/60 bg-white p-1 shadow-lg shadow-black/5 dark:border-emerald-900/40 dark:bg-[#0D1F17] dark:shadow-black/30"
     role="tablist"
-    aria-label={isBn ? 'অর্ডারের ধরন' : 'How you get your order'}
+    aria-label={t('ui_how_you_get_your_order')}
   >
     {#each OPTIONS as o (o.key)}
       {@const Icon = o.icon}

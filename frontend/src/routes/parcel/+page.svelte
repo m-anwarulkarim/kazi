@@ -187,14 +187,14 @@
 					<input type="number" step="0.5" min="0.5" max="20" bind:value={form.weight_kg} placeholder={t('weight_kg')} class="h-10 px-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5" />
 				</div>
 				<div class="grid grid-cols-2 gap-2">
-					<input type="number" min="0" step="10" bind:value={form.cod_amount_bdt} placeholder={isBn ? 'ক্যাশ কালেকশন / COD (৳)' : 'COD Collection (৳)'} class="h-10 px-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5" />
+					<input type="number" min="0" step="10" bind:value={form.cod_amount_bdt} placeholder={t('ui_cod_collection')} class="h-10 px-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5" />
 					<input bind:value={form.notes} placeholder={t('special_notes_optional')} class="h-10 px-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5" />
 				</div>
 				<label class="flex items-center gap-2 p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 cursor-pointer">
 					<input type="checkbox" bind:checked={form.is_fragile} />
 					<ShieldAlert class="w-4 h-4 text-amber-600" />
 					<span class="font-bold text-amber-900 dark:text-amber-200">
-						{isBn ? 'ভঙ্গুর পণ্য — বিশেষ সুরক্ষা (+৳৩০)' : 'Fragile Item — Extra Care (+৳30)'}
+						{t('ui_fragile_item_extra_care_30')}
 					</span>
 				</label>
 				<div class="p-4 rounded-2xl bg-emerald-50 dark:bg-[#0B3828]/60 border border-emerald-200 dark:border-[#00EB79]/25 flex items-center justify-between">

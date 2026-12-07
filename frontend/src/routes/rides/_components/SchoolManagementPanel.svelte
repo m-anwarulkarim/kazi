@@ -2,7 +2,7 @@
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
 	import { auth } from '$lib/stores/auth.svelte';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
@@ -164,12 +164,8 @@
 				todayLog = res.data;
 				toast.success(
 					nextAbsent
-						? isBn
-							? 'আজকের পিকআপ স্কিপ (Absent) করা হয়েছে'
-							: 'Marked absent — driver pickup skipped today'
-						: isBn
-							? 'আজকের স্কুল রাইড পুনরায় চালু হয়েছে'
-							: 'Today’s school pickup resumed'
+						? t('ui_marked_absent_driver_pickup_skipped_today')
+						: t('ui_today_s_school_pickup_resumed')
 				);
 				loadOverview(selectedChildId);
 			}
@@ -189,7 +185,7 @@
 			});
 			if (res.success && res.data) {
 				todayLog = res.data;
-				toast.success(isBn ? 'অ্যাটেনডেন্স ও গেট স্ট্যাটাস আপডেট হয়েছে' : 'School check-in status updated');
+				toast.success(t('ui_school_check_in_status_updated'));
 				loadOverview(selectedChildId);
 			}
 		} finally {
@@ -199,7 +195,7 @@
 
 	async function activatePass(planType: 'weekly' | 'monthly' | 'term') {
 		if (!selectedChildId) {
-			toast.error(isBn ? 'আগে সন্তানের প্রোফাইল সিলেক্ট করুন' : 'Select a child profile first');
+			toast.error(t('ui_select_a_child_profile_first'));
 			return;
 		}
 		busyPass = true;
@@ -212,7 +208,7 @@
 			});
 			if (res.success && res.data) {
 				transportPass = res.data;
-				toast.success(isBn ? 'স্কুল ট্রান্সপোর্ট পাস চালু হয়েছে!' : 'School Transport Pass activated!');
+				toast.success(t('ui_school_transport_pass_activated'));
 			}
 		} finally {
 			busyPass = false;
@@ -221,7 +217,7 @@
 
 	async function registerSchool() {
 		if (!newSchoolName.trim()) {
-			toast.error(isBn ? 'স্কুল বা মাদ্রাসার নাম লিখুন' : 'School name is required');
+			toast.error(t('ui_school_name_is_required'));
 			return;
 		}
 		savingSchool = true;
@@ -240,7 +236,7 @@
 				newSchoolBranch = '';
 				newGateName = '';
 				newGatePhone = '';
-				toast.success(isBn ? 'নতুন স্কুল যুক্ত হয়েছে' : 'School registered successfully');
+				toast.success(t('ui_school_registered_successfully'));
 			}
 		} finally {
 			savingSchool = false;
@@ -255,12 +251,10 @@
 			<div>
 				<h2 class="text-base sm:text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
 					<School class="w-5 h-5 text-[#00EB79]" />
-					{isBn ? 'স্কুল ম্যানেজমেন্ট ও ট্রান্সপোর্ট হাব' : 'School Management & Transport Hub'}
+					{t('ui_school_management_transport_hub')}
 				</h2>
 				<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-					{isBn
-						? 'ভেরিফায়েড স্কুল ডিরেক্টরি, ডেইলি গেট-পিন অ্যাটেনডেন্স, ১-ট্যাপ ছুটি ও মাসিক ট্রান্সপোর্ট পাস'
-						: 'Verified schools, daily gate handover PIN, 1-tap absent toggle & monthly transport passes'}
+					{t('ui_verified_schools_daily_gate_handover_pin_1')}
 				</p>
 			</div>
 
@@ -272,7 +266,7 @@
 					class="rounded-xl text-xs font-bold h-8 px-3 cursor-pointer"
 				>
 					<Plus class="w-3.5 h-3.5 mr-1" />
-					{isBn ? 'স্কুল যুক্ত করুন' : 'Register School'}
+					{t('ui_register_school')}
 				</Button>
 			{/if}
 		</div>
@@ -281,37 +275,37 @@
 		{#if showAddSchool}
 			<div class="rounded-2xl border border-[#00EB79]/30 bg-slate-50 dark:bg-white/5 p-3.5 space-y-2.5">
 				<p class="text-xs font-bold text-slate-900 dark:text-white">
-					{isBn ? 'নতুন স্কুল / মাদ্রাসা নিবন্ধন' : 'Register a New School / Madrasa'}
+					{t('ui_register_a_new_school_madrasa')}
 				</p>
 				<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
 					<input
 						type="text"
 						bind:value={newSchoolName}
-						placeholder={isBn ? 'স্কুল/মাদ্রাসার নাম *' : 'School / Madrasa name *'}
+						placeholder={t('ui_school_madrasa_name')}
 						class="h-9 px-3 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 text-xs"
 					/>
 					<input
 						type="text"
 						bind:value={newSchoolBranch}
-						placeholder={isBn ? 'ক্যাম্পাস / ব্রাঞ্চ' : 'Campus / Branch'}
+						placeholder={t('ui_campus_branch')}
 						class="h-9 px-3 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 text-xs"
 					/>
 					<input
 						type="text"
 						bind:value={newGateName}
-						placeholder={isBn ? 'গেট গার্ড / টিচারের নাম' : 'Gate guard / teacher name'}
+						placeholder={t('ui_gate_guard_teacher_name')}
 						class="h-9 px-3 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 text-xs"
 					/>
 					<input
 						type="text"
 						bind:value={newGatePhone}
-						placeholder={isBn ? 'গেট কন্টাক্ট ফোন' : 'Gate contact phone'}
+						placeholder={t('ui_gate_contact_phone')}
 						class="h-9 px-3 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900 text-xs"
 					/>
 				</div>
 				<div class="flex justify-end gap-2">
 					<Button size="sm" variant="ghost" onclick={() => (showAddSchool = false)} class="h-8 text-xs cursor-pointer">
-						{isBn ? 'বাতিল' : 'Cancel'}
+						{t('p4_cancel')}
 					</Button>
 					<Button
 						size="sm"
@@ -319,7 +313,7 @@
 						disabled={savingSchool}
 						class="h-8 text-xs bg-[#00EB79] hover:bg-[#00d66c] text-[#04110D] font-bold cursor-pointer"
 					>
-						{savingSchool ? 'Saving...' : isBn ? 'সেভ করুন' : 'Save School'}
+						{savingSchool ? 'Saving...' : t('ui_save_school')}
 					</Button>
 				</div>
 			</div>
@@ -330,27 +324,27 @@
 			<div class="rounded-2xl border border-dashed border-slate-300 dark:border-white/15 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50/70 dark:bg-white/[0.03]">
 				<div class="space-y-0.5">
 					<p class="text-xs font-bold text-slate-900 dark:text-white">
-						{isBn ? 'সন্তানের ডেইলি অ্যাটেনডেন্স, গেট-পিন ও মাসিক পাস ম্যানেজ করতে সাইন ইন করুন' : 'Sign in to manage daily attendance, gate PIN & monthly school passes'}
+						{t('ui_sign_in_to_manage_daily_attendance_gate_pi')}
 					</p>
 					<p class="text-[11px] text-slate-500 dark:text-slate-400">
-						{isBn ? 'নিচে আমাদের ভেরিফায়েড স্কুল ও মাদ্রাসার তালিকা দেখতে পারবেন।' : 'You can browse our verified partner schools below.'}
+						{t('ui_you_can_browse_our_verified_partner_school')}
 					</p>
 				</div>
 				<a href="/login" class="shrink-0">
 					<Button size="sm" class="bg-[#00EB79] hover:bg-[#00d66c] text-[#04110D] font-bold rounded-xl text-xs cursor-pointer">
-						{isBn ? 'সাইন ইন করুন' : 'Sign In'}
+						{t('ui_sign_in_4')}
 					</Button>
 				</a>
 			</div>
 		{:else if children.length === 0}
 			<div class="rounded-2xl border border-dashed border-slate-300 dark:border-white/15 p-5 text-center space-y-2.5">
 				<p class="text-xs text-slate-500 dark:text-slate-400">
-					{isBn ? 'স্কুল অ্যাটেনডেন্স ও পাস চালু করতে আগে একটি সন্তানের প্রোফাইল যোগ করুন।' : 'Add a child profile first to activate school attendance & transport passes.'}
+					{t('ui_add_a_child_profile_first_to_activate_scho')}
 				</p>
 				{#if onOpenAddChild}
 					<Button size="sm" onclick={onOpenAddChild} class="bg-[#00EB79] text-[#04110D] font-bold text-xs rounded-xl cursor-pointer">
 						<Plus class="w-3.5 h-3.5 mr-1" />
-						{isBn ? 'সন্তান যোগ করুন' : 'Add Child Profile'}
+						{t('ui_add_child_profile_3')}
 					</Button>
 				{/if}
 			</div>
@@ -397,10 +391,10 @@
 							<div>
 								<p class="text-[10px] font-bold uppercase tracking-wide text-emerald-700 dark:text-[#00EB79] flex items-center gap-1">
 									<KeyRound class="w-3 h-3" />
-									{isBn ? 'স্কুল গেট হ্যান্ডওভার পিন' : 'Gate Handover PIN'}
+									{t('ui_gate_handover_pin')}
 								</p>
 								<p class="text-[10px] text-slate-500 dark:text-slate-400">
-									{isBn ? 'ড্রাইভার ও স্কুল গার্ড ভেরিফাই করবে' : 'Verified by driver & school guard'}
+									{t('ui_verified_by_driver_school_guard')}
 								</p>
 							</div>
 							<span class="text-lg font-black tracking-widest text-slate-900 dark:text-white font-mono">
@@ -422,10 +416,10 @@
 							>
 								{#if todayLog.status === 'absent'}
 									<CheckCircle2 class="w-3.5 h-3.5 mr-1.5" />
-									{isBn ? 'রাইড পুনরায় চালু করুন' : 'Resume Today’s Ride'}
+									{t('ui_resume_today_s_ride')}
 								{:else}
 									<Ban class="w-3.5 h-3.5 mr-1.5" />
-									{isBn ? 'আজ স্কুলে যাবে না (ছুটি)' : 'Mark Absent Today'}
+									{t('ui_mark_absent_today')}
 								{/if}
 							</Button>
 						</div>
@@ -461,7 +455,7 @@
 					<div class="flex items-center justify-between gap-2 flex-wrap">
 						<h3 class="text-xs font-extrabold text-slate-900 dark:text-white flex items-center gap-1.5">
 							<CreditCard class="w-4 h-4 text-[#00EB79]" />
-							{isBn ? 'স্কুল ট্রান্সপোর্ট পাস ও সাবস্ক্রিপশন' : 'School Transport Pass & Billing'}
+							{t('ui_school_transport_pass_billing')}
 						</h3>
 						{#if transportPass}
 							<Badge class="bg-emerald-500/15 text-emerald-500 border-emerald-500/30 text-[10px] font-bold uppercase">
@@ -504,7 +498,7 @@
 					<div class="space-y-1.5">
 						<p class="text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1">
 							<Clock class="w-3 h-3" />
-							{isBn ? 'সাম্প্রতিক অ্যাটেনডেন্স লগ' : 'Recent Attendance Log'}
+							{t('ui_recent_attendance_log')}
 						</p>
 						<div class="flex gap-2 overflow-x-auto no-scrollbar pb-1">
 							{#each history.slice(0, 7) as h (h.id)}
@@ -532,7 +526,7 @@
 				<input
 					type="text"
 					bind:value={schoolSearch}
-					placeholder={isBn ? 'স্কুল বা শহর খুঁজুন...' : 'Search school or city...'}
+					placeholder={t('ui_search_school_or_city')}
 					class="h-8 px-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 text-xs w-full sm:w-52"
 				/>
 			</div>

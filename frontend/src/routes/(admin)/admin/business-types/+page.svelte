@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -171,7 +171,7 @@
 			types = t.success && Array.isArray(t.data) ? t.data : [];
 			requests = r.success && Array.isArray(r.data) ? r.data : [];
 		} catch (e: any) {
-			toast.error(e?.message || (isBn ? 'লোড করা যায়নি' : 'Failed to load'));
+			toast.error(e?.message || (t('ui_failed_to_load')));
 		} finally {
 			loading = false;
 		}
@@ -207,7 +207,7 @@
 			businessTypeRegistry.load(true);
 			return true;
 		} catch (e: any) {
-			toast.error(e?.message || (isBn ? 'ব্যর্থ হয়েছে' : 'Action failed'));
+			toast.error(e?.message || (t('action_failed')));
 			return false;
 		} finally {
 			saving = false;
@@ -216,24 +216,24 @@
 
 	async function saveType() {
 		if (form.label_en.trim().length < 2) {
-			toast.error(isBn ? 'ইংরেজি নাম দিন' : 'English name is required');
+			toast.error(t('ui_english_name_is_required'));
 			return;
 		}
 		const payload = buildTypePayload(form);
 		const ok = await run(
 			() => (editingId ? api.put(`/admin/business-types/${editingId}`, payload) : api.post('/admin/business-types', payload)),
-			editingId ? (isBn ? 'আপডেট হয়েছে' : 'Business type updated') : (isBn ? 'নতুন টাইপ যোগ হয়েছে' : 'Business type created')
+			editingId ? (t('ui_business_type_updated')) : (t('ui_business_type_created'))
 		);
 		if (ok) formOpen = false;
 	}
 
 	const toggleActive = (t: AdminBusinessType) =>
 		run(() => api.put(`/admin/business-types/${t.id}`, { is_active: !t.is_active }),
-			t.is_active ? (isBn ? 'নিষ্ক্রিয় করা হয়েছে' : 'Deactivated') : (isBn ? 'সক্রিয় করা হয়েছে' : 'Activated'));
+			t.is_active ? (t('ui_deactivated')) : (t('ui_activated')));
 
 	async function removeType(t: AdminBusinessType) {
 		if (!confirm(isBn ? `"${t.label_en}" মুছে ফেলবেন?` : `Delete "${t.label_en}"? This cannot be undone.`)) return;
-		await run(() => api.delete(`/admin/business-types/${t.id}`), isBn ? 'মুছে ফেলা হয়েছে' : 'Deleted');
+		await run(() => api.delete(`/admin/business-types/${t.id}`), t('ui_deleted'));
 	}
 
 	function startReview(r: TypeRequest) {
@@ -249,7 +249,7 @@
 		const body = reviewMode === 'existing' ? { existing_slug: existingSlug } : buildTypePayload(reviewForm);
 		const ok = await run(
 			() => api.post(`/admin/business-type-requests/${reviewing!.id}/approve`, body),
-			isBn ? 'অনুমোদন হয়েছে, মার্চেন্ট আপডেট হয়েছে' : 'Approved — merchant moved to the new type'
+			t('ui_approved_merchant_moved_to_the_new_type')
 		);
 		if (ok) reviewing = null;
 	}
@@ -258,7 +258,7 @@
 		if (!reviewing) return;
 		const ok = await run(
 			() => api.post(`/admin/business-type-requests/${reviewing!.id}/reject`, { reason: rejectReason }),
-			isBn ? 'প্রত্যাখ্যান করা হয়েছে' : 'Request rejected'
+			t('ui_request_rejected')
 		);
 		if (ok) reviewing = null;
 	}
@@ -268,34 +268,34 @@
 	onMount(loadAll);
 </script>
 
-<svelte:head><title>{isBn ? 'বিজনেস টাইপ' : 'Business Types'} | Admin</title></svelte:head>
+<svelte:head><title>{t('ui_business_types')} | Admin</title></svelte:head>
 
 {#snippet typeFields(f: TypeForm)}
 	<div class="grid gap-3 sm:grid-cols-2">
 		<div class="space-y-1.5">
-			<Label class="text-xs font-semibold">{isBn ? 'নাম (English)' : 'Name (English)'} *</Label>
+			<Label class="text-xs font-semibold">{t('ui_name_english_2')} *</Label>
 			<Input bind:value={f.label_en} maxlength={80} placeholder="Bakery" />
 		</div>
 		<div class="space-y-1.5">
-			<Label class="text-xs font-semibold">{isBn ? 'নাম (বাংলা)' : 'Name (Bangla)'}</Label>
+			<Label class="text-xs font-semibold">{t('ui_name_bangla')}</Label>
 			<Input bind:value={f.label_bn} maxlength={80} placeholder="বেকারি" />
 		</div>
 		<div class="space-y-1.5">
-			<Label class="text-xs font-semibold">{isBn ? 'বিবরণ (English)' : 'Description (English)'}</Label>
+			<Label class="text-xs font-semibold">{t('description_english')}</Label>
 			<Input bind:value={f.description_en} maxlength={160} />
 		</div>
 		<div class="space-y-1.5">
-			<Label class="text-xs font-semibold">{isBn ? 'বিবরণ (বাংলা)' : 'Description (Bangla)'}</Label>
+			<Label class="text-xs font-semibold">{t('description_bangla')}</Label>
 			<Input bind:value={f.description_bn} maxlength={160} />
 		</div>
 		<div class="space-y-1.5 sm:col-span-2">
-			<Label class="text-xs font-semibold">{isBn ? 'প্যানেল আচরণ (মেনু ও ফিচার এখান থেকে কপি হবে)' : 'Panel behaviour (menu & features are copied from this preset)'}</Label>
+			<Label class="text-xs font-semibold">{t('ui_panel_behaviour_menu_features_are_copied_f')}</Label>
 			<select class={selectClass} bind:value={f.base_type}>
 				{#each BASE_TYPES as b}<option value={b.id}>{isBn ? b.bn : b.en}</option>{/each}
 			</select>
 		</div>
 		<div class="space-y-1.5 sm:col-span-2">
-			<Label class="text-xs font-semibold">{isBn ? 'আইকন' : 'Icon'}</Label>
+			<Label class="text-xs font-semibold">{t('ui_icon')}</Label>
 			<div class="flex flex-wrap gap-2">
 				{#each Object.keys(BUSINESS_TYPE_ICONS) as key}
 					{@const Ico = BUSINESS_TYPE_ICONS[key]}
@@ -307,24 +307,24 @@
 			</div>
 		</div>
 		<div class="space-y-1.5">
-			<Label class="text-xs font-semibold">{isBn ? 'ক্রম' : 'Sort order'}</Label>
+			<Label class="text-xs font-semibold">{t('ui_sort_order')}</Label>
 			<Input type="number" bind:value={f.sort_order} />
 		</div>
 		<div class="space-y-1.5">
-			<Label class="text-xs font-semibold">{isBn ? 'প্যারেন্ট টাইপ (ঐচ্ছিক)' : 'Parent type (optional)'}</Label>
+			<Label class="text-xs font-semibold">{t('ui_parent_type_optional')}</Label>
 			<select class={selectClass} bind:value={f.parent_id}>
-				<option value="">{isBn ? 'কোনোটি নয় (টপ-লেভেল)' : 'None (Top-level)'}</option>
+				<option value="">{t('ui_none_top_level')}</option>
 				{#each types.filter((x) => x.id !== editingId) as p (p.id)}
 					<option value={p.id}>{isBn && p.label_bn ? p.label_bn : p.label_en} ({p.slug})</option>
 				{/each}
 			</select>
 		</div>
 		<div class="space-y-1.5">
-			<Label class="text-xs font-semibold">{isBn ? 'অনুমোদিত দেশ (কমা-সেপারেটেড)' : 'Allowed countries (comma-separated)'}</Label>
+			<Label class="text-xs font-semibold">{t('ui_allowed_countries_comma_separated')}</Label>
 			<Input bind:value={f.allowed_countries_csv} placeholder="BD, GB, US (empty = all)" />
 		</div>
 		<div class="space-y-1.5">
-			<Label class="text-xs font-semibold">{isBn ? 'অনুমোদিত শহর (কমা-সেপারেটেড)' : 'Allowed cities (comma-separated)'}</Label>
+			<Label class="text-xs font-semibold">{t('ui_allowed_cities_comma_separated')}</Label>
 			<Input bind:value={f.allowed_cities_csv} placeholder="Dhaka, London (empty = all)" />
 		</div>
 		<div class="space-y-2 sm:col-span-2 pt-2 border-t border-slate-200 dark:border-slate-800">
@@ -340,7 +340,7 @@
 						onclick={() => (f.default_menus = ALL_MERCHANT_MENUS.map((m) => m.key))}
 						class="text-[11px] font-semibold text-[#5B4DFF] hover:underline cursor-pointer"
 					>
-						{isBn ? 'সব সিলেক্ট' : 'Select all'}
+						{t('ui_select_all')}
 					</button>
 					<span class="text-slate-300">|</span>
 					<button
@@ -348,7 +348,7 @@
 						onclick={() => (f.default_menus = ['live_kds', 'orders', 'menu', 'payouts', 'settings'])}
 						class="text-[11px] font-semibold text-slate-500 hover:underline cursor-pointer"
 					>
-						{isBn ? 'শুধু বেসিক' : 'Minimal'}
+						{t('ui_minimal')}
 					</button>
 				</div>
 			</div>
@@ -377,39 +377,37 @@
 <div class="mx-auto max-w-5xl space-y-6 p-4 sm:p-6">
 	<div class="flex flex-wrap items-start justify-between gap-3">
 		<div>
-			<h1 class="text-2xl font-black tracking-tight">{isBn ? 'বিজনেস টাইপ ম্যানেজমেন্ট' : 'Business Type Management'}</h1>
+			<h1 class="text-2xl font-black tracking-tight">{t('ui_business_type_management')}</h1>
 			<p class="mt-1 text-sm text-slate-500">
-				{isBn
-					? 'এখানে যোগ করা টাইপ সাথে সাথে মার্চেন্ট রেজিস্ট্রেশন ড্রপডাউনে দেখা যাবে।'
-					: 'Types added here appear instantly in the merchant registration dropdown.'}
+				{t('ui_types_added_here_appear_instantly_in_the_m')}
 			</p>
 		</div>
 		<div class="flex gap-2">
 			<a href="/admin/feature-management"
 				class="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 px-3 text-sm font-medium hover:bg-slate-50">
-				<Sliders class="h-4 w-4" />{isBn ? 'মেনু কন্ট্রোল' : 'Menu control'}
+				<Sliders class="h-4 w-4" />{t('ui_menu_control')}
 			</a>
-			<Button onclick={openCreate} class="gap-1.5"><Plus class="h-4 w-4" />{isBn ? 'নতুন টাইপ' : 'New type'}</Button>
+			<Button onclick={openCreate} class="gap-1.5"><Plus class="h-4 w-4" />{t('ui_new_type')}</Button>
 		</div>
 	</div>
 
 	<div class="flex gap-1 rounded-xl bg-slate-100 p-1 w-fit">
 		<button class="rounded-lg px-4 py-1.5 text-sm font-semibold transition-all {tab === 'types' ? 'bg-white shadow-sm' : 'text-slate-500'}" onclick={() => (tab = 'types')}>
-			{isBn ? 'সব টাইপ' : 'All types'} ({types.length})
+			{t('ui_all_types')} ({types.length})
 		</button>
 		<button class="inline-flex items-center gap-2 rounded-lg px-4 py-1.5 text-sm font-semibold transition-all {tab === 'requests' ? 'bg-white shadow-sm' : 'text-slate-500'}" onclick={() => (tab = 'requests')}>
-			{isBn ? 'মার্চেন্ট আবেদন' : 'Merchant requests'}
+			{t('ui_merchant_requests')}
 			{#if pendingCount > 0}<span class="rounded-full bg-amber-500 px-1.5 text-[10px] font-bold text-white">{pendingCount}</span>{/if}
 		</button>
 	</div>
 
 	{#if formOpen}
 		<Card><CardContent class="space-y-4 p-5">
-			<h2 class="font-bold">{editingId ? (isBn ? 'টাইপ এডিট' : 'Edit business type') : (isBn ? 'নতুন বিজনেস টাইপ' : 'New business type')}</h2>
+			<h2 class="font-bold">{editingId ? (t('ui_edit_business_type')) : (t('ui_new_business_type'))}</h2>
 			{@render typeFields(form)}
 			<div class="flex justify-end gap-2">
-				<Button variant="outline" onclick={() => (formOpen = false)} disabled={saving}>{isBn ? 'বাতিল' : 'Cancel'}</Button>
-				<Button onclick={saveType} disabled={saving}>{#if saving}<Loader2 class="mr-1.5 h-4 w-4 animate-spin" />{/if}{isBn ? 'সেভ' : 'Save'}</Button>
+				<Button variant="outline" onclick={() => (formOpen = false)} disabled={saving}>{t('p4_cancel')}</Button>
+				<Button onclick={saveType} disabled={saving}>{#if saving}<Loader2 class="mr-1.5 h-4 w-4 animate-spin" />{/if}{t('minv_threshold_save')}</Button>
 			</div>
 		</CardContent></Card>
 	{/if}
@@ -426,8 +424,8 @@
 						<div class="min-w-0 flex-1">
 							<div class="flex flex-wrap items-center gap-1.5">
 								<span class="font-bold">{isBn && t.label_bn ? t.label_bn : t.label_en}</span>
-								{#if t.is_system}<Badge variant="secondary">{isBn ? 'বিল্ট-ইন' : 'Built-in'}</Badge>{/if}
-								{#if !t.is_active}<Badge variant="outline">{isBn ? 'নিষ্ক্রিয়' : 'Inactive'}</Badge>{/if}
+								{#if t.is_system}<Badge variant="secondary">{t('ui_built_in')}</Badge>{/if}
+								{#if !t.is_active}<Badge variant="outline">{t('inactive')}</Badge>{/if}
 								{#if t.parent_id && parentLabelOf(t.parent_id)}
 									<Badge variant="outline" class="border-violet-300 text-violet-700">↳ {parentLabelOf(t.parent_id)}</Badge>
 								{/if}
@@ -438,14 +436,14 @@
 									<Badge variant="outline" class="border-amber-300 text-amber-700">{t.allowed_cities.join(', ')}</Badge>
 								{/if}
 								{#if t.default_menus && t.default_menus.length > 0}
-									<Badge variant="outline" class="border-emerald-300 text-emerald-700">{t.default_menus.length} {isBn ? 'মেনু' : 'menus'}</Badge>
+									<Badge variant="outline" class="border-emerald-300 text-emerald-700">{t.default_menus.length} {t('ui_menus')}</Badge>
 								{/if}
 							</div>
-							<p class="truncate text-xs text-slate-500">{t.slug} · {t.base_type} · {t.merchant_count} {isBn ? 'মার্চেন্ট' : 'merchants'}</p>
+							<p class="truncate text-xs text-slate-500">{t.slug} · {t.base_type} · {t.merchant_count} {t('ui_merchants_2')}</p>
 						</div>
 						<div class="flex shrink-0 gap-1">
 							<Button size="sm" variant="ghost" onclick={() => openEdit(t)} title="Edit"><Pencil class="h-4 w-4" /></Button>
-							<Button size="sm" variant="ghost" onclick={() => toggleActive(t)} disabled={saving}>{t.is_active ? (isBn ? 'বন্ধ' : 'Hide') : (isBn ? 'চালু' : 'Show')}</Button>
+							<Button size="sm" variant="ghost" onclick={() => toggleActive(t)} disabled={saving}>{t.is_active ? (t('ui_hide')) : (t('ui_show'))}</Button>
 							{#if !t.is_system && t.merchant_count === 0}
 								<Button size="sm" variant="ghost" class="text-red-600" onclick={() => removeType(t)} title="Delete"><Trash2 class="h-4 w-4" /></Button>
 							{/if}
@@ -455,7 +453,7 @@
 			{/each}
 		</div>
 	{:else if requests.length === 0}
-		<div class="flex flex-col items-center gap-2 py-16 text-slate-400"><Inbox class="h-8 w-8" /><p class="text-sm">{isBn ? 'কোনো আবেদন নেই' : 'No requests yet'}</p></div>
+		<div class="flex flex-col items-center gap-2 py-16 text-slate-400"><Inbox class="h-8 w-8" /><p class="text-sm">{t('ui_no_requests_yet')}</p></div>
 	{:else}
 		<div class="space-y-3">
 			{#each requests as r (r.id)}
@@ -475,15 +473,15 @@
 								{#if r.rejection_reason}<p class="mt-1 text-xs text-red-600">{r.rejection_reason}</p>{/if}
 							</div>
 							{#if r.status === 'pending' && reviewing?.id !== r.id}
-								<Button size="sm" onclick={() => startReview(r)}>{isBn ? 'রিভিউ' : 'Review'}</Button>
+								<Button size="sm" onclick={() => startReview(r)}>{t('review')}</Button>
 							{/if}
 						</div>
 
 						{#if reviewing?.id === r.id}
 							<div class="space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
 								<div class="flex gap-2 text-sm">
-									<button class="rounded-lg px-3 py-1 font-semibold {reviewMode === 'new' ? 'bg-[#5B4DFF] text-white' : 'bg-white border border-slate-200'}" onclick={() => (reviewMode = 'new')}>{isBn ? 'নতুন টাইপ বানান' : 'Create new type'}</button>
-									<button class="rounded-lg px-3 py-1 font-semibold {reviewMode === 'existing' ? 'bg-[#5B4DFF] text-white' : 'bg-white border border-slate-200'}" onclick={() => (reviewMode = 'existing')}>{isBn ? 'বিদ্যমান টাইপে মেলান' : 'Map to existing'}</button>
+									<button class="rounded-lg px-3 py-1 font-semibold {reviewMode === 'new' ? 'bg-[#5B4DFF] text-white' : 'bg-white border border-slate-200'}" onclick={() => (reviewMode = 'new')}>{t('ui_create_new_type')}</button>
+									<button class="rounded-lg px-3 py-1 font-semibold {reviewMode === 'existing' ? 'bg-[#5B4DFF] text-white' : 'bg-white border border-slate-200'}" onclick={() => (reviewMode = 'existing')}>{t('ui_map_to_existing')}</button>
 								</div>
 								{#if reviewMode === 'new'}
 									{@render typeFields(reviewForm)}
@@ -492,11 +490,11 @@
 										{#each activeTypes as t}<option value={t.slug}>{t.label_en} ({t.slug})</option>{/each}
 									</select>
 								{/if}
-								<Input bind:value={rejectReason} placeholder={isBn ? 'প্রত্যাখ্যানের কারণ (ঐচ্ছিক)' : 'Rejection reason (optional)'} />
+								<Input bind:value={rejectReason} placeholder={t('ui_rejection_reason_optional')} />
 								<div class="flex flex-wrap justify-end gap-2">
-									<Button variant="ghost" onclick={() => (reviewing = null)} disabled={saving}>{isBn ? 'বন্ধ' : 'Close'}</Button>
-									<Button variant="outline" class="gap-1.5 text-red-600" onclick={reject} disabled={saving}><X class="h-4 w-4" />{isBn ? 'প্রত্যাখ্যান' : 'Reject'}</Button>
-									<Button class="gap-1.5" onclick={approve} disabled={saving}><Check class="h-4 w-4" />{isBn ? 'অনুমোদন' : 'Approve'}</Button>
+									<Button variant="ghost" onclick={() => (reviewing = null)} disabled={saving}>{t('ui_close')}</Button>
+									<Button variant="outline" class="gap-1.5 text-red-600" onclick={reject} disabled={saving}><X class="h-4 w-4" />{t('ui_reject')}</Button>
+									<Button class="gap-1.5" onclick={approve} disabled={saving}><Check class="h-4 w-4" />{t('p4_approve_2')}</Button>
 								</div>
 							</div>
 						{/if}

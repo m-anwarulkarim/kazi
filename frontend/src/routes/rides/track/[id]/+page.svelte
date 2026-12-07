@@ -42,7 +42,7 @@
 			case 'stripe':
 			case 'apple_pay':
 			case 'google_pay':
-				return isBn ? 'কার্ড / স্ট্রাইপ' : 'Card / Stripe';
+				return t('ui_card_stripe');
 			default: return t('cod_tag');
 		}
 	}
@@ -57,10 +57,10 @@
 		if (!activeRide) return [];
 		const list: MapMarker[] = [];
 		if (activeRide.pickup_location) {
-			list.push({ id: 'p', lat: activeRide.pickup_location.lat, lng: activeRide.pickup_location.lng, kind: 'customer', label: isBn ? 'পিকআপ' : 'Pickup' });
+			list.push({ id: 'p', lat: activeRide.pickup_location.lat, lng: activeRide.pickup_location.lng, kind: 'customer', label: t('otype_pickup') });
 		}
 		if (activeRide.dropoff_location) {
-			list.push({ id: 'd', lat: activeRide.dropoff_location.lat, lng: activeRide.dropoff_location.lng, kind: 'customer', label: isBn ? 'গন্তব্য' : 'Dropoff' });
+			list.push({ id: 'd', lat: activeRide.dropoff_location.lat, lng: activeRide.dropoff_location.lng, kind: 'customer', label: t('ui_dropoff') });
 		}
 		if (
 			activeRide.driver?.current_location &&
@@ -71,7 +71,7 @@
 				lat: activeRide.driver.current_location.lat,
 				lng: activeRide.driver.current_location.lng,
 				kind: 'rider',
-				label: activeRide.driver.user?.full_name || (isBn ? 'আপনার ড্রাইভার' : 'Your driver')
+				label: activeRide.driver.user?.full_name || (t('ui_your_driver'))
 			});
 		}
 		return list;
@@ -113,7 +113,7 @@
 					if (prevStatus && prevStatus !== res.data.status) {
 						toast.info(statusBadgeText(res.data.status, isBn));
 						showDesktopNotification(statusBadgeText(res.data.status, isBn), {
-							body: isBn ? 'রাইড আপডেট' : 'Ride update',
+							body: t('ride_update'),
 							tag: `ride-status-${res.data.id}`
 						});
 					}
@@ -125,7 +125,7 @@
 				}
 			}
 		} catch {
-			if (!silent) toast.error(isBn ? 'আপডেট আনা যায়নি' : 'Could not refresh ride status');
+			if (!silent) toast.error(t('ui_could_not_refresh_ride_status'));
 		} finally {
 			loading = false;
 		}
@@ -153,18 +153,18 @@
 		cancelling = true;
 		try {
 			const res = await api.post(`/logistics/rides/${activeRide.id}/cancel`, {
-				reason: cancelReason.trim() || (isBn ? 'প্যাসেঞ্জার বাতিল করেছেন' : 'Cancelled by passenger')
+				reason: cancelReason.trim() || (t('ui_cancelled_by_passenger'))
 			});
 			if (res.success) {
-				toast.success(isBn ? 'রাইড বাতিল হয়েছে' : 'Ride cancelled');
+				toast.success(t('ride_cancelled'));
 				showCancelBox = false;
 				activeRide = null;
 				await resolveFinishedRide();
 			} else {
-				toast.error(res.error || (isBn ? 'বাতিল করা যায়নি' : 'Could not cancel'));
+				toast.error(res.error || (t('ui_could_not_cancel_2')));
 			}
 		} catch (err: any) {
-			toast.error(err.message || (isBn ? 'বাতিল করা যায়নি' : 'Could not cancel'));
+			toast.error(err.message || (t('ui_could_not_cancel_2')));
 		} finally {
 			cancelling = false;
 		}
@@ -182,10 +182,10 @@
 				toast.success(isBn ? `ধন্যবাদ! আপনার রেটিং ও রিভিউ গ্রহণ করা হয়েছে।` : `Thanks! Your rating and feedback were submitted.`);
 				completedToRate = null;
 			} else {
-				toast.error(res.error || (isBn ? 'রেটিং দেওয়া যায়নি' : 'Could not submit rating'));
+				toast.error(res.error || (t('ui_could_not_submit_rating')));
 			}
 		} catch (err: any) {
-			toast.error(err.message || (isBn ? 'রেটিং দেওয়া যায়নি' : 'Could not submit rating'));
+			toast.error(err.message || (t('ui_could_not_submit_rating')));
 		} finally {
 			submittingRating = false;
 		}
@@ -217,27 +217,27 @@
 </script>
 
 <svelte:head>
-	<title>{isBn ? 'আপনার রাইড ট্র্যাক করুন' : 'Track Your Ride'} | KAZI</title>
+	<title>{t('ui_track_your_ride')} | KAZI</title>
 </svelte:head>
 
 <div class="min-h-[70vh] max-w-6xl mx-auto px-4 sm:px-6 py-8 space-y-6">
 	<a href="/rides" class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-[#00EB79] transition-colors">
 		<ArrowLeft class="w-3.5 h-3.5" />
-		{isBn ? 'রাইড বুকিং-এ ফিরে যান' : 'Back to ride booking'}
+		{t('ui_back_to_ride_booking')}
 	</a>
 
 	{#if loading}
 		<div class="py-24 text-center text-slate-400">
 			<Loader2 class="w-8 h-8 animate-spin mx-auto mb-3 text-[#00EB79]" />
-			{isBn ? 'আপনার রাইড লোড হচ্ছে...' : 'Loading your ride...'}
+			{t('ui_loading_your_ride')}
 		</div>
 	{:else if activeRide}
 		<div class="text-center space-y-1.5">
 			<div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#00EB79]/10 text-emerald-700 dark:text-[#00EB79] text-[11px] font-black uppercase tracking-wide">
-				{isBn ? 'লাইভ জিপিএস ও সেফটি পিন' : 'Live GPS & Safety PIN'}
+				{t('ui_live_gps_safety_pin')}
 			</div>
 			<h1 class="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight">
-				{isBn ? 'আপনার রাইড ট্র্যাক করুন' : 'Your Ride Is On The Way'}
+				{t('ui_your_ride_is_on_the_way')}
 			</h1>
 		</div>
 
@@ -262,13 +262,13 @@
 						</div>
 						<div class="text-left">
 							<p class="text-xs font-black text-slate-900 dark:text-white flex items-center gap-2">
-								{isBn ? 'লাইভ রুট ম্যাপ' : 'Live Route Map'}
+								{t('live_route_map')}
 								<span class="text-[10px] px-2 py-0.5 rounded-full bg-[#00EB79]/15 text-emerald-700 dark:text-[#00EB79] font-bold">
-									{showMap ? (isBn ? 'লুকান' : 'Hide') : (isBn ? 'দেখুন' : 'View')}
+									{showMap ? (t('pm_hide')) : (t('view'))}
 								</span>
 							</p>
 							<p class="text-[11px] text-slate-500 dark:text-slate-400">
-								{isBn ? 'ড্রাইভারের বর্তমান অবস্থান ও ভ্রমণের পথ দেখতে ট্যাপ করুন' : 'Tap to inspect real-time captain location & route'}
+								{t('ui_tap_to_inspect_real_time_captain_location_')}
 							</p>
 						</div>
 					</div>
@@ -307,15 +307,15 @@
 			<div class="text-center space-y-1.5">
 				<PartyPopper class="w-10 h-10 text-[#00EB79] mx-auto" />
 				<h1 class="text-2xl font-black text-slate-900 dark:text-white">
-					{isBn ? 'যাত্রা সম্পন্ন হয়েছে!' : 'Trip Completed!'}
+					{t('ui_trip_completed')}
 				</h1>
-				<p class="text-xs text-slate-500">{isBn ? 'আপনার অভিজ্ঞতা জানান' : 'Tell us about your experience'}</p>
+				<p class="text-xs text-slate-500">{t('ui_tell_us_about_your_experience')}</p>
 			</div>
 			<RideRatingCard bind:completedToRate bind:selectedRating bind:reviewComment {submitRating} {submittingRating} />
 			<div class="text-center">
 				<a href="/rides">
 					<Button class="rounded-xl bg-[#00EB79] hover:bg-[#00D16B] text-[#04110D] font-bold text-xs h-10 px-6 cursor-pointer">
-						{isBn ? 'আরেকটা রাইড বুক করুন' : 'Book Another Ride'}
+						{t('ui_book_another_ride')}
 					</Button>
 				</a>
 			</div>
@@ -324,24 +324,24 @@
 		<div class="max-w-md mx-auto text-center space-y-4 py-10">
 			{#if finishedRide.status === 'cancelled'}
 				<XCircle class="w-12 h-12 text-rose-500 mx-auto" />
-				<h1 class="text-xl font-black text-slate-900 dark:text-white">{isBn ? 'রাইড বাতিল হয়েছে' : 'Ride Cancelled'}</h1>
+				<h1 class="text-xl font-black text-slate-900 dark:text-white">{t('ui_ride_cancelled')}</h1>
 			{:else}
 				<PartyPopper class="w-12 h-12 text-[#00EB79] mx-auto" />
-				<h1 class="text-xl font-black text-slate-900 dark:text-white">{isBn ? 'যাত্রা সম্পন্ন হয়েছে' : 'Trip Completed'}</h1>
+				<h1 class="text-xl font-black text-slate-900 dark:text-white">{t('ui_trip_completed_2')}</h1>
 			{/if}
 			<a href="/rides">
 				<Button class="rounded-xl bg-[#00EB79] hover:bg-[#00D16B] text-[#04110D] font-bold text-xs h-10 px-6 cursor-pointer">
-					{isBn ? 'আরেকটা রাইড বুক করুন' : 'Book Another Ride'}
+					{t('ui_book_another_ride')}
 				</Button>
 			</a>
 		</div>
 	{:else}
 		<div class="max-w-md mx-auto text-center space-y-4 py-10">
 			<XCircle class="w-12 h-12 text-slate-400 mx-auto" />
-			<h1 class="text-xl font-black text-slate-900 dark:text-white">{isBn ? 'এই রাইড খুঁজে পাওয়া যায়নি' : 'Ride not found'}</h1>
+			<h1 class="text-xl font-black text-slate-900 dark:text-white">{t('ui_ride_not_found')}</h1>
 			<a href="/rides">
 				<Button class="rounded-xl bg-[#00EB79] hover:bg-[#00D16B] text-[#04110D] font-bold text-xs h-10 px-6 cursor-pointer">
-					{isBn ? 'রাইড বুকিং-এ ফিরে যান' : 'Back to ride booking'}
+					{t('ui_back_to_ride_booking')}
 				</Button>
 			</a>
 		</div>

@@ -130,7 +130,7 @@
 	const FALLBACK_SERVICES = $derived([
 		{ slug: 'food', title: t('food'), subtitle: t('top_restaurants_delivered_hot_in_30_mins'), href: '/food', icon: 'UtensilsCrossed', accent: 'dark:from-emerald-500/20 dark:to-teal-500/5 dark:border-emerald-500/20 dark:hover:border-[#00EB79]/60', badge: t('popular') },
 		{ slug: 'rides', title: t('rides'), subtitle: t('bike_car_comfort_rides_across_the_city'), href: '/rides', icon: 'Car', accent: 'dark:from-cyan-500/20 dark:to-emerald-500/5 dark:border-cyan-500/20 dark:hover:border-[#00EB79]/60', badge: t('live_gps') },
-		{ slug: 'kids-saferide', title: isBn ? 'কিডস সেফরাইড™' : 'Kids SafeRide™', subtitle: isBn ? 'বাচ্চাদের নিরাপদ স্কুল রাইড, সিক্রেট কোড ও লাইভ ট্র্যাকিং' : 'Safe school commute with secret codeword & vetted CareDrivers', href: '/rides?category=school', icon: 'Baby', accent: 'dark:from-emerald-500/25 dark:to-[#00EB79]/10 dark:border-[#00EB79]/40 dark:hover:border-[#00EB79]/80', badge: isBn ? 'শিশু সুরক্ষা' : 'SafeRide' },
+		{ slug: 'kids-saferide', title: t('ui_kids_saferide'), subtitle: t('ui_safe_school_commute_with_secret_codeword_v'), href: '/rides?category=school', icon: 'Baby', accent: 'dark:from-emerald-500/25 dark:to-[#00EB79]/10 dark:border-[#00EB79]/40 dark:hover:border-[#00EB79]/80', badge: t('ui_saferide') },
 		{ slug: 'turbo-mart', title: t('turbo_mart'), subtitle: t('daily_groceries_essentials_in_15_mins'), href: '/turbo-mart', icon: 'Zap', accent: 'dark:from-lime-500/20 dark:to-emerald-500/5 dark:border-lime-500/20 dark:hover:border-[#00EB79]/60', badge: '15 min' },
 		{ slug: 'parcel', title: t('parcel_box'), subtitle: t('instant_doortodoor_city_courier'), href: '/parcel', icon: 'Package', accent: 'dark:from-teal-500/20 dark:to-emerald-500/5 dark:border-teal-500/20 dark:hover:border-[#00EB79]/60', badge: '' },
 		{ slug: 'pharmacy', title: t('pharmacy'), subtitle: t('247_authentic_medicines_healthcare'), href: '/pharmacy', icon: 'HeartPulse', accent: 'dark:from-emerald-500/20 dark:to-green-500/5 dark:border-emerald-500/20 dark:hover:border-[#00EB79]/60', badge: '24/7' },
@@ -320,7 +320,7 @@
 				</a>
 				<a href="/rides?category=school" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#00EB79]/20 hover:bg-[#00EB79]/30 backdrop-blur-md border border-[#00EB79]/40 text-xs font-bold text-[#00EB79] transition-colors shadow-sm">
 					<Baby class="w-3.5 h-3.5" />
-					{isBn ? 'কিডস সেফরাইড™' : 'Kids SafeRide™'}
+					{t('ui_kids_saferide')}
 				</a>
 				<a href="/food" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/15 text-xs font-semibold text-white/90 transition-colors">
 					<UtensilsCrossed class="w-3.5 h-3.5" />
@@ -407,7 +407,7 @@
 				</div>
 				<div class="flex flex-wrap items-center gap-x-5 gap-y-2 self-start sm:self-auto">
 					<a href="/services" class="inline-flex items-center gap-1.5 text-xs font-bold text-muted-foreground hover:text-primary transition-colors">
-						<span>{isBn ? 'সব সার্ভিস' : 'All services'}</span>
+						<span>{t('ui_all_services')}</span>
 						<ArrowRight class="w-3.5 h-3.5" />
 					</a>
 					<a href="/ai/assistant" class="inline-flex items-center gap-2 text-xs font-bold text-primary hover:opacity-80 transition-opacity">
@@ -421,8 +421,8 @@
 			<ServicesMarquee
 				services={marqueeItems}
 				label={t('our_services')}
-				pauseLabel={isBn ? 'থামান' : 'Pause'}
-				playLabel={isBn ? 'চালু করুন' : 'Play'}
+				pauseLabel={t('ui_pause_2')}
+				playLabel={t('ui_play_2')}
 			/>
 		</section>
 	{/if}
@@ -456,7 +456,7 @@
 										</div>
 										<div class="hidden sm:flex items-center gap-1.5">
 											<span class="px-2 py-0.5 rounded-full text-[9px] font-bold bg-slate-950/65 backdrop-blur-md text-cyan-300 border border-cyan-400/30">
-												<Globe class="w-2.5 h-2.5 inline -mt-0.5 mr-0.5" />{isBn ? 'গ্লোবাল' : 'GLOBAL'}
+												<Globe class="w-2.5 h-2.5 inline -mt-0.5 mr-0.5" />{t('ui_global')}
 											</span>
 											{#if badgeText}
 												<span class="px-2 py-0.5 rounded-full text-[9px] font-bold bg-slate-950/65 backdrop-blur-md text-white/85 border border-white/20">
@@ -490,21 +490,21 @@
 						<div class="flex items-center gap-2 mb-2">
 							<Globe class="w-5 h-5 text-cyan-400" />
 							<p class="text-xs font-bold uppercase tracking-[0.22em] text-cyan-400">
-								{isBn ? 'গ্লোবাল সার্ভিসেস' : 'Global Services'}
+								{t('ui_global_services')}
 							</p>
 						</div>
 						<h2 class="text-3xl sm:text-4xl font-black tracking-tight text-white">
-							{isBn ? 'বিশ্বব্যাপী সেবা' : 'Available Worldwide'}
+							{t('ui_available_worldwide')}
 						</h2>
 						<p class="text-sm text-white/60 mt-2 max-w-lg">
-							{isBn ? 'আন্তর্জাতিক শিপিং, ক্রস-বর্ডার রাইড এবং গ্লোবাল মার্কেটপ্লেস এক্সেস করুন' : 'Access international shipping, cross-border rides, and global marketplace'}
+							{t('ui_access_international_shipping_cross_border')}
 						</p>
 					</div>
 					<a
 						href="/services?mode=global"
 						class="inline-flex items-center gap-2 text-xs font-bold text-cyan-400 hover:text-cyan-300 transition-colors self-start sm:self-auto"
 					>
-						<span>{isBn ? 'সব গ্লোবাল সার্ভিস দেখুন' : 'View All Global Services'}</span>
+						<span>{t('ui_view_all_global_services')}</span>
 						<ArrowRight class="w-3.5 h-3.5" />
 					</a>
 				</div>
@@ -512,9 +512,9 @@
 			<div class="relative pb-20 sm:pb-24">
 				<ServicesMarquee
 					services={globalServices}
-					label={isBn ? 'গ্লোবাল সার্ভিসেস' : 'Global Services'}
-					pauseLabel={isBn ? 'থামান' : 'Pause'}
-					playLabel={isBn ? 'চালু করুন' : 'Play'}
+					label={t('ui_global_services')}
+					pauseLabel={t('ui_pause_2')}
+					playLabel={t('ui_play_2')}
 					card={globalCard}
 				/>
 			</div>
@@ -587,11 +587,11 @@
 		{eager}
 		businessType={sec.config.business_type ?? ''}
 		limit={sec.config.limit ?? 12}
-		eyebrow={scope === 'global' ? (isBn ? 'গ্লোবাল' : 'Global') : scope === 'collection' ? (isBn ? 'কালেকশন' : 'Collection') : mode === 'recommended' ? (isBn ? 'আপনার জন্য' : 'For you') : ''}
+		eyebrow={scope === 'global' ? (t('global_delivery')) : scope === 'collection' ? (t('ui_collection')) : mode === 'recommended' ? (t('ui_for_you')) : ''}
 		title={loc(sec.title_en, sec.title_bn, fallbackTitle)}
 		subtitle={loc(sec.subtitle_en, sec.subtitle_bn)}
 		href={sec.config.href ?? ''}
-		linkLabel={sec.config.href ? (isBn ? 'সব দেখুন' : 'See all') : ''}
+		linkLabel={sec.config.href ? (t('ui_see_all')) : ''}
 	/>
 {/snippet}
 
@@ -601,14 +601,14 @@
 	{/each}
 	<p class="pb-4 text-center">
 		<a href="/food/{part}" class="text-sm font-bold text-primary hover:underline">
-			{i18n.isBangla ? 'সব পণ্য এক পাতায় দেখুন' : 'See every product on one page'} →
+			{t('ui_see_every_product_on_one_page')} →
 		</a>
 	</p>
 {/snippet}
 
 {#snippet homeSection(sec: HomeSection)}
 	{#if sec.type === 'recommended'}
-		{@render railOf(sec, 'recommended', isBn ? 'আপনার জন্য সাজেস্টেড' : 'Recommended for you', (sec.config.scope ?? 'local') === 'local')}
+		{@render railOf(sec, 'recommended', t('ui_recommended_for_you'), (sec.config.scope ?? 'local') === 'local')}
 	{:else if sec.type === 'services'}
 		{@render servicesBlock(sec)}
 	{:else if sec.type === 'global_services'}
@@ -618,9 +618,9 @@
 	{:else if sec.type === 'category_stores'}
 		{@render railOf(sec, 'category', '')}
 	{:else if sec.type === 'trending'}
-		{@render railOf(sec, 'trending', isBn ? 'ট্রেন্ডিং' : 'Trending')}
+		{@render railOf(sec, 'trending', t('ui_trending'))}
 	{:else if sec.type === 'popular'}
-		{@render railOf(sec, 'popular', isBn ? 'জনপ্রিয়' : 'Popular')}
+		{@render railOf(sec, 'popular', t('ui_popular'))}
 	{:else if sec.type === 'trust'}
 		{@render trustBlock()}
 	{/if}

@@ -2,7 +2,7 @@
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
 	import { auth } from '$lib/stores/auth.svelte';
-	import { i18n, formatPrice, formatNumber } from '$lib/i18n/index.svelte.js';
+	import { i18n, formatPrice, formatNumber, t } from '$lib/i18n/index.svelte.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
@@ -37,7 +37,7 @@
 
 	async function bookLocker(lockerId: string) {
 		if (!auth.isLoggedIn) {
-			toast.info(isBn ? 'লকার বুক করতে লগইন করুন' : 'Sign in to book a locker');
+			toast.info(t('ui_sign_in_to_book_a_locker'));
 			return;
 		}
 		const res = await api.post<any>('/lockers/book', { locker_id: lockerId });
@@ -52,7 +52,7 @@
 		if (!unlockPin.trim()) return;
 		const res = await api.post('/lockers/unlock', { pickup_pin: unlockPin.trim() });
 		if (res.success) {
-			toast.success(isBn ? 'স্মার্ট লকার আনলক হয়েছে!' : 'Smart Locker compartment unlocked!');
+			toast.success(t('ui_smart_locker_compartment_unlocked'));
 			unlockPin = '';
 			await loadAll();
 		} else {
@@ -104,7 +104,7 @@
 </script>
 
 <svelte:head>
-	<title>{isBn ? 'স্মার্ট লকার, EV ফ্লিট, IoT ও B2B হোলসেল | KAZI' : 'Smart Lockers, EV Fleet, IoT & Wholesale | KAZI'}</title>
+	<title>{t('ui_smart_lockers_ev_fleet_iot_wholesale_kazi')}</title>
 </svelte:head>
 
 <div class="mx-auto max-w-6xl space-y-8 px-4 py-8 sm:px-6">
@@ -113,7 +113,7 @@
 			<div>
 				<Badge class="border-emerald-400/30 bg-emerald-500/20 text-emerald-300">Smart City & Green Logistics • Phase 8</Badge>
 				<h1 class="mt-2 text-2xl font-black sm:text-3xl">
-					{isBn ? 'স্মার্ট পার্সেল লকার, EV ব্যাটারি সোয়াপ, IoT ও B2B হোলসেল' : 'Smart Parcel Lockers, EV Swap Hubs, IoT Cold-Chain & B2B Wholesale'}
+					{t('ui_smart_parcel_lockers_ev_swap_hubs_iot_cold')}
 				</h1>
 			</div>
 			<div class="flex gap-2">
@@ -127,7 +127,7 @@
 	<section class="rounded-3xl border border-slate-200 bg-white p-6 shadow-xs">
 		<div class="flex flex-wrap items-center justify-between gap-3 mb-4">
 			<h2 class="flex items-center gap-2 text-lg font-extrabold text-slate-900">
-				<Lock class="h-5 w-5 text-indigo-600" /> {isBn ? 'কন্টাক্টলেস স্মার্ট পার্সেল লকার' : 'Contactless Smart Parcel Lockers'}
+				<Lock class="h-5 w-5 text-indigo-600" /> {t('ui_contactless_smart_parcel_lockers')}
 			</h2>
 			<div class="flex gap-2">
 				<Input bind:value={unlockPin} placeholder="Enter 6-digit PIN" class="w-40 text-xs font-mono" />
@@ -160,7 +160,7 @@
 	<div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
 		<section class="space-y-4 rounded-3xl border border-slate-200 bg-white p-6 shadow-xs">
 			<h2 class="flex items-center gap-2 text-lg font-extrabold text-slate-900">
-				<Zap class="h-5 w-5 text-emerald-600" /> {isBn ? 'EV ব্যাটারি সোয়াপ ও কার্বন লেজার' : 'EV Swap Hubs & Carbon Credit Ledger'}
+				<Zap class="h-5 w-5 text-emerald-600" /> {t('ui_ev_swap_hubs_carbon_credit_ledger')}
 			</h2>
 			{#if ecosystem?.carbon}
 				<div class="grid grid-cols-3 gap-2 rounded-2xl bg-emerald-50 p-3 text-center text-xs">
@@ -188,7 +188,7 @@
 
 		<section class="space-y-4 rounded-3xl border border-slate-200 bg-white p-6 shadow-xs">
 			<h2 class="flex items-center gap-2 text-lg font-extrabold text-slate-900">
-				<Thermometer class="h-5 w-5 text-cyan-600" /> {isBn ? 'কোল্ড-চেইন ও অটোনোমাস IoT টেলিমেট্রি' : 'Cold-Chain & Autonomous IoT Telemetry'}
+				<Thermometer class="h-5 w-5 text-cyan-600" /> {t('ui_cold_chain_autonomous_iot_telemetry')}
 			</h2>
 			<div class="flex gap-2">
 				<Input bind:value={iotDeviceId} placeholder="Device ID" class="text-xs" />
@@ -212,7 +212,7 @@
 	<!-- B2B Wholesale -->
 	<section class="rounded-3xl border border-slate-200 bg-white p-6 shadow-xs">
 		<h2 class="mb-4 flex items-center gap-2 text-lg font-extrabold text-slate-900">
-			<Truck class="h-5 w-5 text-amber-600" /> {isBn ? 'B2B প্রডিউসার-টু-রিটেইলার হোলসেল মার্কেটপ্লেস' : 'B2B Producer-to-Retailer Direct Wholesale'}
+			<Truck class="h-5 w-5 text-amber-600" /> {t('ui_b2b_producer_to_retailer_direct_wholesale')}
 		</h2>
 		<div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
 			{#each wholesale as w (w.id)}

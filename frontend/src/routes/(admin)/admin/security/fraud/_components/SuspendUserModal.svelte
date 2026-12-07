@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n/index.svelte.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { UserX, AlertTriangle, Loader2 } from 'lucide-svelte';
@@ -26,7 +27,7 @@
 
 	$effect(() => {
 		if (show) {
-			reason = isBn ? 'উচ্চ ফ্রড ঝুঁকির কারণে একাউন্ট স্থগিত করা হয়েছে' : 'Suspended due to critical fraud risk flag';
+			reason = t('ui_suspended_due_to_critical_fraud_risk_flag');
 		}
 	});
 </script>
@@ -48,7 +49,7 @@
 				</div>
 				<div>
 					<h3 class="text-base font-black text-slate-900 dark:text-white">
-						{isBn ? 'গ্রাহক একাউন্ট স্থগিত / ব্যান করুন' : 'Suspend / Ban Customer Account'}
+						{t('ui_suspend_ban_customer_account')}
 					</h3>
 					<p class="text-xs text-slate-500 mt-0.5">
 						{userName || 'Customer'} {userPhone ? `(${userPhone})` : ''}
@@ -62,16 +63,14 @@
 				<div class="p-3.5 bg-rose-50/70 dark:bg-rose-950/40 rounded-xl border border-rose-200/80 dark:border-rose-800/80 text-rose-800 dark:text-rose-300 flex items-start gap-2.5">
 					<AlertTriangle class="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
 					<div class="leading-relaxed text-[11px]">
-						{isBn
-							? 'এই গ্রাহক আর প্ল্যাটফর্মে লগইন বা নতুন কোনো অর্ডার দিতে পারবেন না। এই ইউজারের সাথে যুক্ত সমস্ত ওপেন ফ্রড অ্যালার্ট স্বয়ংক্রিয়ভাবে রেজলভ হয়ে যাবে।'
-							: 'This customer will be prevented from placing orders or logging in. All pending fraud alerts for this user will be marked resolved.'}
+						{t('ui_this_customer_will_be_prevented_from_placi')}
 					</div>
 				</div>
 
 				<!-- Action Type (Suspended vs Banned) -->
 				<div class="space-y-1.5">
 					<label class="font-bold text-slate-700 dark:text-slate-300 block">
-						{isBn ? 'স্থগিতাদেশের ধরন (Action Type):' : 'Suspension Level:'}
+						{t('ui_suspension_level')}
 					</label>
 					<div class="grid grid-cols-2 gap-2">
 						<button
@@ -79,16 +78,16 @@
 							class="p-2.5 rounded-xl border text-center font-bold transition-all cursor-pointer {status === 'suspended' ? 'bg-amber-50 dark:bg-amber-950/50 border-amber-300 text-amber-800 dark:text-amber-300 ring-2 ring-amber-500/20' : 'bg-slate-50 dark:bg-slate-800/50 border-slate-200 text-slate-600'}"
 							onclick={() => (status = 'suspended')}
 						>
-							<div class="text-xs">{isBn ? 'সাসপেন্ড (স্থগিত)' : 'Suspend'}</div>
-							<div class="text-[10px] text-slate-400 font-normal mt-0.5">{isBn ? 'সাময়িক ব্যবস্থা' : 'Can be reviewed'}</div>
+							<div class="text-xs">{t('ui_suspend')}</div>
+							<div class="text-[10px] text-slate-400 font-normal mt-0.5">{t('ui_can_be_reviewed')}</div>
 						</button>
 						<button
 							type="button"
 							class="p-2.5 rounded-xl border text-center font-bold transition-all cursor-pointer {status === 'banned' ? 'bg-rose-50 dark:bg-rose-950/50 border-rose-300 text-rose-800 dark:text-rose-300 ring-2 ring-rose-500/20' : 'bg-slate-50 dark:bg-slate-800/50 border-slate-200 text-slate-600'}"
 							onclick={() => (status = 'banned')}
 						>
-							<div class="text-xs">{isBn ? 'পার্মানেন্ট ব্যান' : 'Permanent Ban'}</div>
-							<div class="text-[10px] text-slate-400 font-normal mt-0.5">{isBn ? 'স্থায়ী নিষেধাজ্ঞা' : 'Strict enforcement'}</div>
+							<div class="text-xs">{t('ui_permanent_ban')}</div>
+							<div class="text-[10px] text-slate-400 font-normal mt-0.5">{t('ui_strict_enforcement')}</div>
 						</button>
 					</div>
 				</div>
@@ -96,11 +95,11 @@
 				<!-- Reason Input -->
 				<div class="space-y-1.5">
 					<label class="font-bold text-slate-700 dark:text-slate-300 block">
-						{isBn ? 'স্থগিতাদেশের কারণ (Reason):' : 'Reason for suspension:'}
+						{t('ui_reason_for_suspension')}
 					</label>
 					<Input
 						bind:value={reason}
-						placeholder={isBn ? 'কারণ লিখুন...' : 'Enter reason...'}
+						placeholder={t('ui_enter_reason')}
 						class="text-xs"
 					/>
 				</div>
@@ -115,7 +114,7 @@
 					onclick={closeModal}
 					class="font-semibold text-xs"
 				>
-					{isBn ? 'বাতিল' : 'Cancel'}
+					{t('p4_cancel')}
 				</Button>
 
 				<Button
@@ -126,10 +125,10 @@
 				>
 					{#if submitting}
 						<Loader2 class="w-3.5 h-3.5 mr-1.5 animate-spin" />
-						{isBn ? 'স্থগিত করা হচ্ছে...' : 'Suspending...'}
+						{t('ui_suspending')}
 					{:else}
 						<UserX class="w-3.5 h-3.5 mr-1.5" />
-						{isBn ? 'নিশ্চিত করুন' : 'Confirm Suspend'}
+						{t('ui_confirm_suspend')}
 					{/if}
 				</Button>
 			</div>

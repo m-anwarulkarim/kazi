@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { api, ApiError } from '$lib/api';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import * as Dialog from '$lib/components/ui/dialog/index.js';
 	import { toast } from 'svelte-sonner';
@@ -90,7 +90,7 @@
 
 	function msg(e: unknown): string {
 		if (e instanceof ApiError) return pickLang(e.message, isBn);
-		return isBn ? 'কিছু একটা সমস্যা হয়েছে' : 'Something went wrong';
+		return t('something_went_wrong');
 	}
 
 	function fmtTime(iso: string): string {
@@ -170,7 +170,7 @@
 			await api.post(`/restaurants/my/reservations/${r.id}/assign`, { table_ids: tableIds });
 		} catch (e) {
 			if (e instanceof ApiError && (e.code === 'too_small' || e.code === 'table_conflict')) {
-				if (!confirm(`${pickLang(e.message, isBn)}\n\n${isBn ? 'তবুও এখানে বসাবেন?' : 'Assign here anyway?'}`)) {
+				if (!confirm(`${pickLang(e.message, isBn)}\n\n${t('ui_assign_here_anyway')}`)) {
 					busy = false;
 					return false;
 				}
@@ -202,7 +202,7 @@
 				await api.put(`/restaurants/my/reservations/${r.id}/status`, { status });
 			} catch (e) {
 				if (!(e instanceof ApiError && e.code === 'table_busy')) throw e;
-				if (!confirm(`${pickLang(e.message, isBn)}\n\n${isBn ? 'আগের অতিথিরা কি চলে গেছেন? তাহলে বসান।' : 'Have the previous guests left? Seat anyway.'}`)) return false;
+				if (!confirm(`${pickLang(e.message, isBn)}\n\n${t('ui_have_the_previous_guests_left_seat_anyway')}`)) return false;
 				await api.put(`/restaurants/my/reservations/${r.id}/status`, { status, force: true });
 			}
 			toast.success(statusToast(status, r.guest_name));
@@ -235,7 +235,7 @@
 		if (!tableId && r.table_ids.length === 0) {
 			pickingRes = r;
 			pickingSeat = true;
-			toast.info(isBn ? 'কোন টেবিলে বসাবেন — ম্যাপে ট্যাপ করুন' : 'Tap a table on the map to seat them');
+			toast.info(t('ui_tap_a_table_on_the_map_to_seat_them'));
 			return;
 		}
 		await setStatus(r, 'seated');
@@ -321,7 +321,7 @@
 </script>
 
 <svelte:head>
-	<title>{isBn ? 'লাইভ ফ্লোর — KAZI Merchant' : 'Live floor — KAZI Merchant'}</title>
+	<title>{t('ui_live_floor_kazi_merchant')}</title>
 </svelte:head>
 
 <div class="space-y-4">
@@ -329,7 +329,7 @@
 		<div>
 			<h1 class="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
 				<MonitorPlay class="w-6 h-6 text-[#00EB79]" />
-				{isBn ? 'লাইভ ফ্লোর' : 'Live floor'}
+				{t('ui_live_floor_2')}
 			</h1>
 			<p class="text-xs sm:text-sm text-slate-500 mt-1">
 				{isBn
@@ -339,20 +339,20 @@
 		</div>
 		<div class="flex flex-wrap items-center gap-2">
 			<div class="inline-flex items-center rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900">
-				<button type="button" class="p-2 cursor-pointer disabled:opacity-40" disabled={!date} onclick={() => ((date = shiftDate(date, -1)), load())} aria-label={isBn ? 'আগের দিন' : 'Previous day'}><ChevronLeft class="w-4 h-4" /></button>
-				<input type="date" bind:value={date} onchange={() => load()} class="bg-transparent text-sm font-bold px-1 focus:outline-none" aria-label={isBn ? 'তারিখ' : 'Date'} />
-				<button type="button" class="p-2 cursor-pointer disabled:opacity-40" disabled={!date} onclick={() => ((date = shiftDate(date, 1)), load())} aria-label={isBn ? 'পরের দিন' : 'Next day'}><ChevronRight class="w-4 h-4" /></button>
+				<button type="button" class="p-2 cursor-pointer disabled:opacity-40" disabled={!date} onclick={() => ((date = shiftDate(date, -1)), load())} aria-label={t('ui_previous_day')}><ChevronLeft class="w-4 h-4" /></button>
+				<input type="date" bind:value={date} onchange={() => load()} class="bg-transparent text-sm font-bold px-1 focus:outline-none" aria-label={t('ref_col_date')} />
+				<button type="button" class="p-2 cursor-pointer disabled:opacity-40" disabled={!date} onclick={() => ((date = shiftDate(date, 1)), load())} aria-label={t('ui_next_day')}><ChevronRight class="w-4 h-4" /></button>
 			</div>
 			{#if date !== today}
-				<button type="button" class={chipBtn} onclick={() => ((date = today), load())}>{isBn ? 'আজ' : 'Today'}</button>
+				<button type="button" class={chipBtn} onclick={() => ((date = today), load())}>{t('ui_today')}</button>
 			{/if}
 			<Button onclick={() => (walkInOpen = true)} class="rounded-xl bg-[#00EB79] text-[#04110D] hover:bg-[#00c766] font-bold gap-1.5 cursor-pointer h-9">
-				<UserPlus class="w-4 h-4" />{isBn ? 'ওয়াক-ইন বসান' : 'Seat walk-in'}
+				<UserPlus class="w-4 h-4" />{t('ui_seat_walk_in')}
 			</Button>
-			<button type="button" class={chipBtn} onclick={() => load()} aria-label={isBn ? 'রিফ্রেশ' : 'Refresh'}>
+			<button type="button" class={chipBtn} onclick={() => load()} aria-label={t('refresh')}>
 				<RefreshCw class="w-4 h-4 {loading ? 'animate-spin' : ''}" />
 			</button>
-			<a href="/merchant/floor-plan" class={chipBtn}><LayoutGrid class="w-4 h-4" />{isBn ? 'লেআউট বদলান' : 'Edit layout'}</a>
+			<a href="/merchant/floor-plan" class={chipBtn}><LayoutGrid class="w-4 h-4" />{t('ui_edit_layout')}</a>
 		</div>
 	</div>
 
@@ -361,8 +361,8 @@
 	{:else if areas.length === 0}
 		<div class="rounded-3xl border border-dashed border-slate-300 dark:border-slate-700 p-10 text-center space-y-3">
 			<Armchair class="w-10 h-10 mx-auto text-slate-300" />
-			<p class="font-bold text-slate-700 dark:text-slate-200">{isBn ? 'এখনো কোনো টেবিল সাজানো হয়নি' : 'No tables set up yet'}</p>
-			<a href="/merchant/floor-plan"><Button class="rounded-xl bg-[#00EB79] text-[#04110D] font-bold cursor-pointer">{isBn ? 'ফ্লোর প্ল্যান বানান' : 'Create your floor plan'}</Button></a>
+			<p class="font-bold text-slate-700 dark:text-slate-200">{t('ui_no_tables_set_up_yet')}</p>
+			<a href="/merchant/floor-plan"><Button class="rounded-xl bg-[#00EB79] text-[#04110D] font-bold cursor-pointer">{t('ui_create_your_floor_plan')}</Button></a>
 		</div>
 	{:else}
 		<!-- status counters -->
@@ -383,7 +383,7 @@
 						? `${pickingRes.guest_name} (${pickingRes.party_size} জন) — যে টেবিলে বসাবেন সেটায় ট্যাপ করুন`
 						: `${pickingRes.guest_name} (${pickingRes.party_size}) — tap the table to put them on`}
 				</span>
-				<button type="button" class="rounded-lg bg-white/15 hover:bg-white/25 px-3 py-1 text-xs font-bold cursor-pointer" onclick={() => ((pickingRes = null), (pickingSeat = false))}>{isBn ? 'বাতিল' : 'Cancel'}</button>
+				<button type="button" class="rounded-lg bg-white/15 hover:bg-white/25 px-3 py-1 text-xs font-bold cursor-pointer" onclick={() => ((pickingRes = null), (pickingSeat = false))}>{t('p4_cancel')}</button>
 			</div>
 		{/if}
 
@@ -410,9 +410,7 @@
 					<FloorPlan {area} mode="live" {now} {isBn} {highlight} timeZone={tz} selected={tableOpen ? [{ kind: 'table', id: tableOpen.id }] : []} ontableclick={onTableClick} ondropreservation={onDrop} maxHeight="74vh" />
 				{/if}
 				<p class="text-[11px] text-slate-500">
-					{isBn
-						? 'টেবিলে ট্যাপ করে বসান, বিল বা পরিষ্কার চিহ্ন দিন। ডান পাশের রিজার্ভেশন টেনে টেবিলে ফেলুন। প্রতি ৩০ সেকেন্ডে আপডেট হয়।'
-						: 'Tap a table to seat, bill or clear it. Drag a reservation from the list onto a table. Updates every 30 seconds.'}
+					{t('ui_tap_a_table_to_seat_bill_or_clear_it_drag_')}
 				</p>
 			</div>
 
@@ -434,7 +432,7 @@
 				</div>
 				<div class="max-h-[70vh] overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
 					{#if visibleRes.length === 0}
-						<p class="p-6 text-center text-sm text-slate-500">{isBn ? 'কোনো রিজার্ভেশন নেই' : 'No reservations'}</p>
+						<p class="p-6 text-center text-sm text-slate-500">{t('ui_no_reservations')}</p>
 					{/if}
 					{#each visibleRes as r (r.id)}
 						{@const late = lateBy(r)}
@@ -459,11 +457,11 @@
 											<span class="text-[10px] font-bold {late > holdMin ? 'text-rose-600' : 'text-amber-600'} flex items-center gap-0.5"><Clock class="w-3 h-3" />{isBn ? `${late} মিনিট দেরি` : `${late}m late`}</span>
 										{/if}
 									</div>
-									<div class="text-sm font-bold text-slate-800 dark:text-slate-100 truncate">{r.guest_name} · {r.party_size} {isBn ? 'জন' : 'guests'}</div>
+									<div class="text-sm font-bold text-slate-800 dark:text-slate-100 truncate">{r.guest_name} · {r.party_size} {t('ui_guests_3')}</div>
 									{#if r.guest_phone}<div class="text-[11px] text-slate-500">{r.guest_phone}</div>{/if}
 								</div>
 								<span class="shrink-0 rounded-lg px-2 py-1 text-xs font-black font-mono {r.table_ids.length ? 'bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-100' : 'bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300'}">
-									{r.table_code || (isBn ? 'টেবিল নেই' : 'No table')}
+									{r.table_code || (t('ui_no_table'))}
 								</span>
 							</div>
 							{#if r.notes || r.seating_preference}
@@ -474,18 +472,18 @@
 							{/if}
 							<div class="flex flex-wrap gap-1.5">
 								{#if r.status === 'pending'}
-									<button type="button" class={chipBtn} disabled={busy} onclick={() => setStatus(r, 'confirmed')}><Check class="w-3.5 h-3.5" />{isBn ? 'কনফার্ম' : 'Confirm'}</button>
+									<button type="button" class={chipBtn} disabled={busy} onclick={() => setStatus(r, 'confirmed')}><Check class="w-3.5 h-3.5" />{t('ui_confirm')}</button>
 								{/if}
 								{#if canSeat}
-									<button type="button" class="{chipBtn} border-blue-300! text-blue-700! dark:text-blue-300!" disabled={busy} onclick={() => seatReservation(r)}><Armchair class="w-3.5 h-3.5" />{isBn ? 'বসান' : 'Seat'}</button>
-									<button type="button" class={chipBtn} disabled={busy} onclick={() => ((pickingRes = r), (pickingSeat = false))}><Hand class="w-3.5 h-3.5" />{isBn ? 'টেবিল বদলান' : 'Move'}</button>
+									<button type="button" class="{chipBtn} border-blue-300! text-blue-700! dark:text-blue-300!" disabled={busy} onclick={() => seatReservation(r)}><Armchair class="w-3.5 h-3.5" />{t('ui_seat')}</button>
+									<button type="button" class={chipBtn} disabled={busy} onclick={() => ((pickingRes = r), (pickingSeat = false))}><Hand class="w-3.5 h-3.5" />{t('ui_move')}</button>
 									{#if late !== null && late > holdMin}
-										<button type="button" class="{chipBtn} text-rose-600!" disabled={busy} onclick={() => setStatus(r, 'no_show')}>{isBn ? 'আসেননি' : 'No-show'}</button>
+										<button type="button" class="{chipBtn} text-rose-600!" disabled={busy} onclick={() => setStatus(r, 'no_show')}>{t('ui_no_show')}</button>
 									{/if}
-									<button type="button" class="{chipBtn} text-slate-500!" disabled={busy} onclick={() => confirm(isBn ? 'রিজার্ভেশন বাতিল করবেন?' : 'Cancel this reservation?') && setStatus(r, 'cancelled')}><X class="w-3.5 h-3.5" /></button>
+									<button type="button" class="{chipBtn} text-slate-500!" disabled={busy} onclick={() => confirm(t('ui_cancel_this_reservation')) && setStatus(r, 'cancelled')}><X class="w-3.5 h-3.5" /></button>
 								{:else if r.status === 'seated'}
-									<button type="button" class={chipBtn} disabled={busy} onclick={() => setStatus(r, 'completed')}><Check class="w-3.5 h-3.5" />{isBn ? 'শেষ, টেবিল খালি' : 'Finished'}</button>
-									<button type="button" class={chipBtn} disabled={busy} onclick={() => ((pickingRes = r), (pickingSeat = false))}><Hand class="w-3.5 h-3.5" />{isBn ? 'টেবিল বদলান' : 'Move'}</button>
+									<button type="button" class={chipBtn} disabled={busy} onclick={() => setStatus(r, 'completed')}><Check class="w-3.5 h-3.5" />{t('ui_finished')}</button>
+									<button type="button" class={chipBtn} disabled={busy} onclick={() => ((pickingRes = r), (pickingSeat = false))}><Hand class="w-3.5 h-3.5" />{t('ui_move')}</button>
 								{/if}
 							</div>
 						</div>
@@ -506,11 +504,11 @@
 			{@const nextRes = t.next_reservation ? reservations.find((r) => r.id === t.next_reservation?.id) : undefined}
 			<Dialog.Header>
 				<Dialog.Title class="flex items-center gap-2">
-					{isBn ? 'টেবিল' : 'Table'} {t.code}
+					{t('table')} {t.code}
 					<span class="rounded-full border px-2 py-0.5 text-[11px] font-bold" style="background:{STATUS_META[st].fill};border-color:{STATUS_META[st].stroke};color:{STATUS_META[st].text}">{isBn ? STATUS_META[st].bn : STATUS_META[st].en}</span>
 				</Dialog.Title>
 				<Dialog.Description class="text-xs">
-					{t.min_capacity}–{t.max_capacity} {isBn ? 'জন' : 'guests'}{t.features.length ? ' · ' + t.features.map((f) => featureLabel(f, isBn)).join(', ') : ''}
+					{t.min_capacity}–{t.max_capacity} {t('ui_guests_3')}{t.features.length ? ' · ' + t.features.map((f) => featureLabel(f, isBn)).join(', ') : ''}
 				</Dialog.Description>
 			</Dialog.Header>
 
@@ -518,15 +516,15 @@
 				{#if t.live_status !== 'free' && t.live_status !== 'cleaning'}
 					<div class="rounded-xl bg-blue-50 dark:bg-blue-950/30 px-3 py-2">
 						<div class="font-bold text-slate-800 dark:text-slate-100">
-							{seatedRes ? seatedRes.guest_name : isBn ? 'ওয়াক-ইন' : 'Walk-in'} · {t.live_party_size ?? '?'} {isBn ? 'জন' : 'guests'}
+							{seatedRes ? seatedRes.guest_name : t('ui_walk_in')} · {t.live_party_size ?? '?'} {t('ui_guests_3')}
 						</div>
 						<div class="text-xs text-slate-500">{isBn ? `${minutesSince(t.live_since, now) ?? 0} মিনিট ধরে বসে আছেন` : `Seated ${minutesSince(t.live_since, now) ?? 0} min ago`}</div>
 					</div>
 				{/if}
 				{#if t.next_reservation}
 					<div class="rounded-xl bg-amber-50 dark:bg-amber-950/30 px-3 py-2">
-						<div class="text-xs font-bold text-amber-800 dark:text-amber-300">{isBn ? 'পরের বুকিং' : 'Next booking'}</div>
-						<div class="font-bold text-slate-800 dark:text-slate-100">{fmtTime(t.next_reservation.time)} · {t.next_reservation.guest_name} · {t.next_reservation.party_size} {isBn ? 'জন' : 'guests'}</div>
+						<div class="text-xs font-bold text-amber-800 dark:text-amber-300">{t('ui_next_booking')}</div>
+						<div class="font-bold text-slate-800 dark:text-slate-100">{fmtTime(t.next_reservation.time)} · {t.next_reservation.guest_name} · {t.next_reservation.party_size} {t('ui_guests_3')}</div>
 					</div>
 				{/if}
 
@@ -537,31 +535,31 @@
 						</Button>
 					{/if}
 					<div class="rounded-xl border border-slate-200 dark:border-slate-800 p-3 space-y-2">
-						<div class="text-xs font-bold text-slate-600 dark:text-slate-300">{isBn ? 'ওয়াক-ইন — কতজন?' : 'Walk-in — how many?'}</div>
+						<div class="text-xs font-bold text-slate-600 dark:text-slate-300">{t('ui_walk_in_how_many')}</div>
 						<div class="flex flex-wrap gap-1">
 							{#each Array.from({ length: Math.min(t.max_capacity, 10) }, (_, i) => i + 1) as n}
 								<button type="button" onclick={() => (tableParty = n)} class="w-9 h-9 rounded-lg text-sm font-bold border cursor-pointer {tableParty === n ? 'border-[#00B860] bg-emerald-50 dark:bg-emerald-950/40 text-[#047857]' : 'border-slate-200 dark:border-slate-700'}">{n}</button>
 							{/each}
 						</div>
 						<Button disabled={busy} onclick={() => walkIn(t.id, tableParty)} class="w-full rounded-xl bg-[#00EB79] text-[#04110D] hover:bg-[#00c766] font-bold cursor-pointer gap-1.5">
-							<UserPlus class="w-4 h-4" />{isBn ? 'এখানে বসান' : 'Seat here'}
+							<UserPlus class="w-4 h-4" />{t('ui_seat_here')}
 						</Button>
 					</div>
 					{#if t.live_status === 'cleaning'}
-						<Button variant="outline" disabled={busy} onclick={() => setTable(t, 'free')} class="w-full rounded-xl font-bold cursor-pointer">{isBn ? 'পরিষ্কার হয়েছে — খালি' : 'Cleaned — mark free'}</Button>
+						<Button variant="outline" disabled={busy} onclick={() => setTable(t, 'free')} class="w-full rounded-xl font-bold cursor-pointer">{t('ui_cleaned_mark_free')}</Button>
 					{:else}
-						<Button variant="outline" disabled={busy} onclick={() => setTable(t, 'cleaning')} class="w-full rounded-xl font-bold cursor-pointer">{isBn ? 'পরিষ্কার করতে হবে' : 'Needs cleaning'}</Button>
+						<Button variant="outline" disabled={busy} onclick={() => setTable(t, 'cleaning')} class="w-full rounded-xl font-bold cursor-pointer">{t('ui_needs_cleaning')}</Button>
 					{/if}
 				{:else}
 					<div class="grid grid-cols-2 gap-2">
 						{#if t.live_status === 'seated'}
-							<Button variant="outline" disabled={busy} onclick={() => setTable(t, 'ordered')} class="rounded-xl font-bold cursor-pointer">{isBn ? 'অর্ডার দিয়েছে' : 'Ordered'}</Button>
+							<Button variant="outline" disabled={busy} onclick={() => setTable(t, 'ordered')} class="rounded-xl font-bold cursor-pointer">{t('ui_ordered')}</Button>
 						{/if}
 						{#if t.live_status !== 'bill'}
-							<Button variant="outline" disabled={busy} onclick={() => setTable(t, 'bill')} class="rounded-xl font-bold cursor-pointer">{isBn ? 'বিল চেয়েছে' : 'Bill requested'}</Button>
+							<Button variant="outline" disabled={busy} onclick={() => setTable(t, 'bill')} class="rounded-xl font-bold cursor-pointer">{t('ui_bill_requested')}</Button>
 						{/if}
 						<Button disabled={busy} onclick={() => setTable(t, 'cleaning')} class="rounded-xl bg-[#04110D] text-white hover:bg-black dark:bg-[#00EB79] dark:text-[#04110D] font-bold cursor-pointer col-span-2">
-							{isBn ? 'চলে গেছেন — টেবিল খালি করুন' : 'Guests left — clear table'}
+							{t('ui_guests_left_clear_table')}
 						</Button>
 					</div>
 				{/if}
@@ -574,9 +572,9 @@
 <Dialog.Root open={walkInOpen} onOpenChange={(o) => (walkInOpen = o)}>
 	<Dialog.Content class="max-w-sm rounded-3xl">
 		<Dialog.Header>
-			<Dialog.Title>{isBn ? 'ওয়াক-ইন অতিথি' : 'Walk-in guests'}</Dialog.Title>
+			<Dialog.Title>{t('ui_walk_in_guests')}</Dialog.Title>
 			<Dialog.Description class="text-xs">
-				{isBn ? 'কতজন বলুন — আসন্ন বুকিং মাথায় রেখে সবচেয়ে মানানসই খালি টেবিল দেব।' : "Tell us how many — we'll pick the best free table that won't clash with upcoming bookings."}
+				{t('ui_tell_us_how_many_we_ll_pick_the_best_free_')}
 			</Dialog.Description>
 		</Dialog.Header>
 		<div class="flex flex-wrap gap-1.5">

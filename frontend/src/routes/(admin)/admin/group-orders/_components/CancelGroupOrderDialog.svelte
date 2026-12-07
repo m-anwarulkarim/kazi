@@ -1,7 +1,7 @@
 <script lang="ts">
   import { z } from "zod";
   import { api } from "$lib/api";
-  import { i18n } from "$lib/i18n/index.svelte.js";
+  import { i18n, t } from "$lib/i18n/index.svelte.js";
   import { toast } from "svelte-sonner";
   import { AlertTriangle, Ban, Loader2, ReceiptText, Users, Wallet } from "lucide-svelte";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
@@ -57,9 +57,9 @@
       const res = await api.get<Preview>(`/admin/group-orders/${id}/cancel-preview`);
       if (id !== groupOrderId) return; // another row was opened meanwhile
       if (res.success && res.data) preview = res.data;
-      else loadError = res.error || res.message || (isBn ? "তথ্য আনা যায়নি" : "Could not load details");
+      else loadError = res.error || res.message || (t('ui_could_not_load_details'));
     } catch {
-      loadError = isBn ? "তথ্য আনা যায়নি" : "Could not load details";
+      loadError = t('ui_could_not_load_details');
     }
   }
 
@@ -69,8 +69,8 @@
         reason: z
           .string()
           .trim()
-          .min(3, isBn ? "কমপক্ষে ৩ অক্ষরে কারণ লিখুন" : "Write a reason of at least 3 characters")
-          .max(500, isBn ? "কারণ ৫০০ অক্ষরের বেশি হবে না" : "The reason must be 500 characters or fewer"),
+          .min(3, t('ui_write_a_reason_of_at_least_3_characters'))
+          .max(500, t('ui_the_reason_must_be_500_characters_or_fewer')),
       }),
       { reason },
     );
@@ -83,14 +83,14 @@
     try {
       const res = await api.post(`/admin/group-orders/${groupOrderId}/cancel`, { reason: parsed.data.reason });
       if (!res.success) {
-        toast.error(res.error || res.message || (isBn ? "বাতিল করা যায়নি" : "Could not cancel"));
+        toast.error(res.error || res.message || (t('ui_could_not_cancel_2')));
         return;
       }
-      toast.success(isBn ? "গ্রুপ অর্ডার বাতিল করা হয়েছে" : "Group order cancelled");
+      toast.success(t('ui_group_order_cancelled'));
       onclose();
       ondone();
     } catch (e) {
-      toast.error(e instanceof Error && e.message ? e.message : isBn ? "বাতিল করা যায়নি" : "Could not cancel");
+      toast.error(e instanceof Error && e.message ? e.message : t('ui_could_not_cancel_2'));
     } finally {
       saving = false;
     }
@@ -98,12 +98,8 @@
 
   const blockText = $derived(
     preview?.block_reason === "order_in_progress"
-      ? isBn
-        ? "রেস্টুরেন্ট বা রাইডার এই অর্ডারে কাজ শুরু করে দিয়েছে, তাই এখান থেকে বাতিল করা যাবে না। অর্ডার পেজ থেকে ব্যবস্থা নিন।"
-        : "The restaurant or rider is already working on this order, so it cannot be cancelled here. Handle it from the order page."
-      : isBn
-        ? "এই গ্রুপ অর্ডার ইতিমধ্যে শেষ বা বাতিল।"
-        : "This group order is already completed or cancelled.",
+      ? t('ui_the_restaurant_or_rider_is_already_working')
+      : t('ui_this_group_order_is_already_completed_or_c'),
   );
 </script>
 
@@ -112,9 +108,9 @@
     <Dialog.Header>
       <Dialog.Title class="flex items-center gap-2">
         <Ban class="size-5 text-destructive" aria-hidden="true" />
-        {isBn ? "গ্রুপ অর্ডার বাতিল করবেন?" : "Cancel this group order?"}
+        {t('ui_cancel_this_group_order')}
       </Dialog.Title>
-      <Dialog.Description>{isBn ? "এটি ফেরানো যায় না।" : "This cannot be undone."}</Dialog.Description>
+      <Dialog.Description>{t('ui_this_cannot_be_undone')}</Dialog.Description>
     </Dialog.Header>
 
     {#if loadError}
@@ -131,11 +127,11 @@
           <li class="flex items-start gap-2">
             <ReceiptText class="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
             <span>
-              {isBn ? "যুক্ত অর্ডার" : "Linked order"}
+              {t('ui_linked_order')}
               <span class="font-mono font-bold">{preview.linked_order.order_number}</span>
               ({preview.linked_order.status}) · {i18n.formatMinorPrice(preview.linked_order.total_amount, preview.linked_order.currency)}
               {#if preview.cancels_linked_order}
-                <span class="block font-semibold text-destructive">{isBn ? "এই অর্ডারটাও বাতিল হবে" : "This order will be cancelled too"}</span>
+                <span class="block font-semibold text-destructive">{t('ui_this_order_will_be_cancelled_too')}</span>
               {/if}
             </span>
           </li>
@@ -143,17 +139,15 @@
         {#if preview.refund_needed}
           <li class="flex items-start gap-2 rounded-lg bg-amber-500/10 p-3 text-amber-700 dark:text-amber-400">
             <Wallet class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-            {isBn
-              ? "টাকা দেওয়া আছে। টাকা নিজে থেকে ফেরত যাবে না; রিফান্ড অনুমোদনের তালিকায় একটা দাবি জমা হবে।"
-              : "This order is paid. No money moves now; a refund claim is added to the approval queue."}
+            {t('ui_this_order_is_paid_no_money_moves_now_a_re')}
           </li>
         {/if}
       </ul>
 
       {#if preview.allowed}
         <Field.Field data-invalid={reasonError ? "true" : undefined}>
-          <Field.Label for="cancel-reason">{isBn ? "বাতিলের কারণ" : "Reason for cancelling"} <span class="text-destructive">*</span></Field.Label>
-          <Textarea id="cancel-reason" bind:value={reason} rows={3} maxlength={500} aria-invalid={reasonError ? "true" : undefined} placeholder={isBn ? "সদস্যরা এই কারণ দেখতে পাবে" : "Members will see this reason"} />
+          <Field.Label for="cancel-reason">{t('ui_reason_for_cancelling')} <span class="text-destructive">*</span></Field.Label>
+          <Textarea id="cancel-reason" bind:value={reason} rows={3} maxlength={500} aria-invalid={reasonError ? "true" : undefined} placeholder={t('ui_members_will_see_this_reason')} />
           {#if reasonError}<Field.Error id="cancel-reason-err" errors={[{ message: reasonError }]} />{/if}
         </Field.Field>
       {:else}
@@ -164,11 +158,11 @@
     {/if}
 
     <Dialog.Footer>
-      <Button variant="outline" onclick={onclose} disabled={saving}>{isBn ? "ফিরে যান" : "Keep it"}</Button>
+      <Button variant="outline" onclick={onclose} disabled={saving}>{t('ui_keep_it')}</Button>
       {#if preview?.allowed}
         <Button variant="destructive" onclick={confirm} disabled={saving}>
           {#if saving}<Loader2 class="animate-spin" />{:else}<Ban />{/if}
-          <span>{isBn ? "বাতিল করুন" : "Cancel order"}</span>
+          <span>{t('ui_cancel_order')}</span>
         </Button>
       {/if}
     </Dialog.Footer>

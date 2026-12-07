@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { api } from "$lib/api";
-  import { i18n } from "$lib/i18n/index.svelte.js";
+  import { i18n, t } from "$lib/i18n/index.svelte.js";
   import {
     SlidersHorizontal,
     Check,
@@ -101,10 +101,10 @@
     0
       ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-700 dark:text-emerald-300'
       : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-emerald-500/40'}"
-    aria-label={isBn ? "ফিল্টার" : "Filter"}
+    aria-label={t('ui_filter_3')}
   >
     <SlidersHorizontal class="w-3.5 h-3.5 text-emerald-500" />
-    <span>{isBn ? "ফিল্টার" : "Filter"}</span>
+    <span>{t('ui_filter_3')}</span>
     {#if selectedSlugs.length > 0}
       <span
         class="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-emerald-500 text-slate-950 text-[10px] font-black"
@@ -120,7 +120,7 @@
     >
       <div class="flex items-center justify-between pb-1.5 border-b border-slate-100 dark:border-slate-800">
         <span class="text-xs font-black text-slate-900 dark:text-white">
-          {isBn ? "ডায়েটারি ও ফিল্টার" : "Dietary & Filters"}
+          {t('ui_dietary_filters')}
         </span>
         {#if selectedSlugs.length > 0}
           <button
@@ -128,7 +128,7 @@
             onclick={clearAll}
             class="text-[11px] font-bold text-rose-500 hover:underline cursor-pointer"
           >
-            {isBn ? "সব মুছুন" : "Clear"}
+            {t('ui_clear_3')}
           </button>
         {:else}
           <button
@@ -144,11 +144,11 @@
 
       {#if !loaded}
         <p class="text-[11px] text-slate-400 py-2 text-center">
-          {isBn ? "লোড হচ্ছে..." : "Loading filters..."}
+          {t('ui_loading_filters')}
         </p>
       {:else if filters.length === 0}
         <p class="text-[11px] text-slate-400 py-2 text-center">
-          {isBn ? "কোনো ফিল্টার কনফিগার করা নেই" : "No filters configured"}
+          {t('ui_no_filters_configured')}
         </p>
       {:else}
         <div class="space-y-1 max-h-64 overflow-y-auto">

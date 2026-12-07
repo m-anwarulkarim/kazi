@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import { toast } from 'svelte-sonner';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import {
@@ -98,7 +98,7 @@
 				shippingPolicy = res.data.shipping_policy || '';
 			}
 		} catch {
-			toast.error(isBn ? 'সেটিংস লোড করা যায়নি' : 'Failed to load settings');
+			toast.error(t('ui_failed_to_load_settings'));
 		} finally {
 			loading = false;
 		}
@@ -111,7 +111,7 @@
 				products = res.data;
 			}
 		} catch {
-			toast.error(isBn ? 'পণ্য লোড করা যায়নি' : 'Failed to load products');
+			toast.error(t('ui_failed_to_load_products'));
 		} finally {
 			loadingProducts = false;
 		}
@@ -150,12 +150,12 @@
 				shipping_policy: shippingPolicy
 			});
 			if (res.success) {
-				toast.success(isBn ? 'গ্লোবাল শিপিং সেটিংস আপডেট হয়েছে!' : 'Global shipping settings updated!');
+				toast.success(t('ui_global_shipping_settings_updated'));
 			} else {
-				toast.error(res.error || (isBn ? 'আপডেট ব্যর্থ' : 'Update failed'));
+				toast.error(res.error || (t('ui_update_failed_2')));
 			}
 		} catch (err: any) {
-			toast.error(err?.message || (isBn ? 'সার্ভার ত্রুটি' : 'Server error'));
+			toast.error(err?.message || (t('p4_server_error')));
 		} finally {
 			saving = false;
 		}
@@ -181,12 +181,12 @@
 				product.is_global_shippable = newVal;
 				toast.success(
 					newVal
-						? (isBn ? 'গ্লোবাল শিপিং চালু হয়েছে' : 'Global shipping enabled')
-						: (isBn ? 'গ্লোবাল শিপিং বন্ধ হয়েছে' : 'Global shipping disabled')
+						? (t('ui_global_shipping_enabled'))
+						: (t('ui_global_shipping_disabled'))
 				);
 			}
 		} catch {
-			toast.error(isBn ? 'আপডেট ব্যর্থ' : 'Update failed');
+			toast.error(t('ui_update_failed_2'));
 		} finally {
 			product._saving = false;
 			products = [...products];
@@ -206,13 +206,13 @@
 				global_currency: product.global_currency || null
 			});
 			if (res.success) {
-				toast.success(isBn ? 'পণ্যের শিপিং সেটিংস আপডেট হয়েছে' : 'Product shipping settings updated');
+				toast.success(t('ui_product_shipping_settings_updated'));
 				expandedProduct = null;
 			} else {
-				toast.error(res.error || (isBn ? 'আপডেট ব্যর্থ' : 'Update failed'));
+				toast.error(res.error || (t('ui_update_failed_2')));
 			}
 		} catch (err: any) {
-			toast.error(err?.message || (isBn ? 'সার্ভার ত্রুটি' : 'Server error'));
+			toast.error(err?.message || (t('p4_server_error')));
 		} finally {
 			product._saving = false;
 			products = [...products];
@@ -231,7 +231,7 @@
 </script>
 
 <svelte:head>
-	<title>{isBn ? 'গ্লোবাল শিপিং সেটিংস' : 'Global Shipping Settings'} | KAZI</title>
+	<title>{t('ui_global_shipping_settings')} | KAZI</title>
 </svelte:head>
 
 <div class="max-w-4xl mx-auto space-y-6 pb-20">
@@ -243,10 +243,10 @@
 		<div>
 			<h1 class="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
 				<Globe class="w-5 h-5 sm:w-6 sm:h-6 text-[#5B4DFF] dark:text-[#00EB79] shrink-0" />
-				<span>{isBn ? 'গ্লোবাল শিপিং' : 'Global Shipping'}</span>
+				<span>{t('ui_global_shipping')}</span>
 			</h1>
 			<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-				{isBn ? 'আপনার পণ্য বিশ্বব্যাপী বিক্রি করুন' : 'Sell your products worldwide'}
+				{t('ui_sell_your_products_worldwide')}
 			</p>
 		</div>
 	</div>
@@ -270,12 +270,10 @@
 					</div>
 					<div>
 						<h2 class="text-base font-black text-slate-900 dark:text-white">
-							{isBn ? 'গ্লোবাল শিপিং চালু করুন' : 'Enable Global Shipping'}
+							{t('ui_enable_global_shipping')}
 						</h2>
 						<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 max-w-md">
-							{isBn
-								? 'এটি চালু করলে আপনি নির্বাচিত পণ্য বিশ্বের যেকোনো দেশে পাঠাতে পারবেন। প্রতিটি পণ্যের জন্য আলাদাভাবে গ্লোবাল শিপিং সেট করতে হবে।'
-								: 'Enable this to ship selected products to customers worldwide. You\'ll need to mark individual products as globally shippable.'}
+							{t('ui_enable_this_to_ship_selected_products_to_c')}
 						</p>
 					</div>
 				</div>
@@ -300,7 +298,7 @@
 			{#if globalEnabled}
 				<div class="mt-4 pt-4 border-t border-emerald-200/60 dark:border-emerald-500/20 flex items-center gap-2 text-xs text-emerald-700 dark:text-emerald-400">
 					<Sparkles class="w-3.5 h-3.5" />
-					<span>{isBn ? 'গ্লোবাল শিপিং সক্রিয় — নিচে আপনার পণ্যগুলো কনফিগার করুন' : 'Global shipping is active — configure your products below'}</span>
+					<span>{t('ui_global_shipping_is_active_configure_your_p')}</span>
 				</div>
 			{/if}
 		</div>
@@ -311,14 +309,14 @@
 				<div class="px-6 py-4 border-b border-slate-100 dark:border-white/5">
 					<h3 class="text-sm font-black text-slate-900 dark:text-white flex items-center gap-2">
 						<Truck class="w-4 h-4 text-[#5B4DFF]" />
-						{isBn ? 'শিপিং কনফিগারেশন' : 'Shipping Configuration'}
+						{t('ui_shipping_configuration')}
 					</h3>
 				</div>
 				<div class="p-6 space-y-5">
 					<!-- Preparation Days -->
 					<div>
 						<label class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5">
-							{isBn ? 'শিপিং প্রস্তুতির সময় (দিন)' : 'Shipping Preparation Time (days)'}
+							{t('ui_shipping_preparation_time_days')}
 						</label>
 						<input
 							type="number"
@@ -329,17 +327,17 @@
 							placeholder="3"
 						/>
 						<p class="text-[11px] text-slate-400 mt-1">
-							{isBn ? 'কুরিয়ারে হস্তান্তরের আগে আপনার কতদিন প্রস্তুতি লাগবে' : 'How many days you need to prepare before handing to courier'}
+							{t('ui_how_many_days_you_need_to_prepare_before_h')}
 						</p>
 					</div>
 
 					<!-- Shipping Countries -->
 					<div>
 						<label class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5">
-							{isBn ? 'শিপিং দেশসমূহ' : 'Shipping Destinations'}
+							{t('ui_shipping_destinations')}
 						</label>
 						<p class="text-[11px] text-slate-400 mb-2">
-							{isBn ? 'খালি রাখলে সব দেশে পাঠানো যাবে' : 'Leave empty to ship to all countries'}
+							{t('ui_leave_empty_to_ship_to_all_countries')}
 						</p>
 
 						<!-- Selected tags -->
@@ -366,7 +364,7 @@
 								onclick={() => (showCountryDropdown = !showCountryDropdown)}
 								class="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-white/15 text-sm bg-white dark:bg-[#0a1f17] text-left text-slate-500 dark:text-slate-400 flex items-center justify-between cursor-pointer hover:border-[#5B4DFF] transition-colors"
 							>
-								<span>{isBn ? 'দেশ যোগ করুন...' : 'Add countries...'}</span>
+								<span>{t('ui_add_countries')}</span>
 								<ChevronDown class="w-4 h-4" />
 							</button>
 
@@ -394,13 +392,13 @@
 					<!-- Shipping Policy -->
 					<div>
 						<label class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5">
-							{isBn ? 'শিপিং পলিসি (ঐচ্ছিক)' : 'Shipping Policy (optional)'}
+							{t('ui_shipping_policy_optional')}
 						</label>
 						<textarea
 							bind:value={shippingPolicy}
 							rows={3}
 							class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-white/15 text-sm bg-white dark:bg-[#0a1f17] text-slate-800 dark:text-white focus:border-[#5B4DFF] focus:outline-none resize-none"
-							placeholder={isBn ? 'আপনার শিপিং নীতি লিখুন...' : 'Describe your shipping policy...'}
+							placeholder={t('ui_describe_your_shipping_policy')}
 						></textarea>
 					</div>
 
@@ -415,7 +413,7 @@
 						{:else}
 							<Save class="w-4 h-4 mr-2" />
 						{/if}
-						{isBn ? 'সেটিংস সংরক্ষণ করুন' : 'Save Settings'}
+						{t('save_settings')}
 					</Button>
 				</div>
 			</div>
@@ -425,11 +423,11 @@
 				<div class="px-6 py-4 border-b border-slate-100 dark:border-white/5 flex items-center justify-between">
 					<h3 class="text-sm font-black text-slate-900 dark:text-white flex items-center gap-2">
 						<Package class="w-4 h-4 text-[#5B4DFF]" />
-						{isBn ? 'পণ্যের গ্লোবাল শিপিং' : 'Product Global Shipping'}
+						{t('ui_product_global_shipping')}
 					</h3>
 					<span class="text-xs text-slate-400">
 						{filteredProducts.filter(p => p.is_global_shippable).length}/{products.length}
-						{isBn ? 'টি সক্রিয়' : ' enabled'}
+						{t('ui_enabled_2')}
 					</span>
 				</div>
 
@@ -440,7 +438,7 @@
 						<input
 							type="text"
 							bind:value={productSearch}
-							placeholder={isBn ? 'পণ্য খুঁজুন...' : 'Search products...'}
+							placeholder={t('search_products')}
 							class="flex-1 bg-transparent border-0 outline-none text-xs text-slate-700 dark:text-white placeholder:text-slate-400"
 						/>
 					</div>
@@ -463,8 +461,8 @@
 						<Package class="w-10 h-10 text-slate-300 dark:text-slate-600 mx-auto mb-2" />
 						<p class="text-sm text-slate-500 dark:text-slate-400">
 							{productSearch
-								? (isBn ? 'কোনো পণ্য পাওয়া যায়নি' : 'No products found')
-								: (isBn ? 'কোনো পণ্য নেই' : 'No products yet')}
+								? (t('ui_no_products_found_2'))
+								: (t('ui_no_products_yet'))}
 						</p>
 					</div>
 				{:else}
@@ -508,7 +506,7 @@
 												onclick={() => (expandedProduct = isExpanded ? null : product.id)}
 												class="text-xs text-[#5B4DFF] font-semibold hover:underline cursor-pointer"
 											>
-												{isBn ? 'সম্পাদনা' : 'Edit'}
+												{t('edit')}
 											</button>
 										{/if}
 										<button
@@ -539,7 +537,7 @@
 											<!-- Weight -->
 											<div>
 												<label class="text-[11px] font-bold text-slate-600 dark:text-slate-400 block mb-1">
-													{isBn ? 'ওজন (গ্রাম)' : 'Weight (grams)'}
+													{t('ui_weight_grams')}
 												</label>
 												<input
 													type="number"
@@ -552,7 +550,7 @@
 											<!-- Shelf Life -->
 											<div>
 												<label class="text-[11px] font-bold text-slate-600 dark:text-slate-400 block mb-1">
-													{isBn ? 'শেলফ লাইফ (দিন)' : 'Shelf Life (days)'}
+													{t('ui_shelf_life_days')}
 												</label>
 												<input
 													type="number"
@@ -565,7 +563,7 @@
 											<!-- Global Price -->
 											<div>
 												<label class="text-[11px] font-bold text-slate-600 dark:text-slate-400 block mb-1">
-													{isBn ? 'গ্লোবাল মূল্য' : 'Global Price'}
+													{t('ui_global_price')}
 												</label>
 												<input
 													type="number"
@@ -574,14 +572,14 @@
 													inputmode="decimal"
 													bind:value={product.global_price}
 													class="w-full h-9 px-2.5 rounded-lg border border-slate-200 dark:border-white/15 text-xs bg-white dark:bg-[#0a1f17] text-slate-800 dark:text-white focus:border-[#5B4DFF] focus:outline-none"
-													placeholder={isBn ? 'ঐচ্ছিক' : 'Optional'}
+													placeholder={t('optional')}
 												/>
 											</div>
 
 											<!-- Global Currency -->
 											<div>
 												<label class="text-[11px] font-bold text-slate-600 dark:text-slate-400 block mb-1">
-													{isBn ? 'মুদ্রা' : 'Currency'}
+													{t('ui_currency')}
 												</label>
 												<select
 													bind:value={product.global_currency}
@@ -602,7 +600,7 @@
 										<!-- Shipping Category -->
 										<div>
 											<label class="text-[11px] font-bold text-slate-600 dark:text-slate-400 block mb-1.5">
-												{isBn ? 'শিপিং ক্যাটাগরি' : 'Shipping Category'}
+												{t('ui_shipping_category')}
 											</label>
 											<div class="grid grid-cols-4 gap-1.5">
 												{#each shippingCategories as cat}
@@ -629,7 +627,7 @@
 											{#if product._saving}
 												<Loader2 class="w-3.5 h-3.5 animate-spin mr-1.5" />
 											{/if}
-											{isBn ? 'পণ্য সংরক্ষণ করুন' : 'Save Product'}
+											{t('ui_save_product')}
 										</Button>
 									</div>
 								{/if}
@@ -643,12 +641,12 @@
 			<div class="flex items-start gap-3 p-4 rounded-xl bg-blue-50 dark:bg-blue-950/30 border border-blue-100 dark:border-blue-500/20">
 				<Info class="w-4.5 h-4.5 text-blue-500 mt-0.5 flex-shrink-0" />
 				<div class="text-xs text-blue-700 dark:text-blue-400 space-y-1">
-					<p class="font-bold">{isBn ? 'গ্লোবাল শিপিং কিভাবে কাজ করে?' : 'How does global shipping work?'}</p>
+					<p class="font-bold">{t('ui_how_does_global_shipping_work')}</p>
 					<ul class="list-disc pl-4 space-y-0.5 text-blue-600 dark:text-blue-400/80">
-						<li>{isBn ? 'গ্লোবাল শিপিং চালু করুন এবং কোন দেশে পাঠাবেন তা সিলেক্ট করুন' : 'Enable global shipping and select destination countries'}</li>
-						<li>{isBn ? 'প্রতিটি পণ্যের জন্য আলাদাভাবে গ্লোবাল শিপিং চালু করুন' : 'Enable global shipping for individual products'}</li>
-						<li>{isBn ? 'ওজন, শেলফ লাইফ এবং শিপিং ক্যাটাগরি সেট করুন' : 'Set weight, shelf life, and shipping category'}</li>
-						<li>{isBn ? 'কাস্টমাররা "গ্লোবাল" ট্যাবে আপনার পণ্য দেখতে পাবে' : 'Customers will see your products in the "Global" tab'}</li>
+						<li>{t('ui_enable_global_shipping_and_select_destinat')}</li>
+						<li>{t('ui_enable_global_shipping_for_individual_prod')}</li>
+						<li>{t('ui_set_weight_shelf_life_and_shipping_categor')}</li>
+						<li>{t('ui_customers_will_see_your_products_in_the_gl')}</li>
 					</ul>
 				</div>
 			</div>

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount, onDestroy } from 'svelte';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import type { ZoneStudioStore } from '../_lib/zones-store.svelte';
 	import { ZONE_TYPES, type MapStyleKey } from '../_lib/types';
 	import {
@@ -570,7 +570,7 @@
 				bind:value={placeQuery}
 				oninput={handlePlaceInput}
 				onfocus={() => placeResults.length > 0 && (searchOpen = true)}
-				placeholder={isBn ? 'এলাকা বা রাস্তা খুঁজুন...' : 'Search area, road, thana...'}
+				placeholder={t('ui_search_area_road_thana')}
 				class="w-full rounded-xl border border-slate-200/90 bg-white/95 py-2 pr-8 pl-8.5 text-xs font-medium text-slate-900 shadow-md backdrop-blur-md placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none dark:border-slate-700/90 dark:bg-slate-900/95 dark:text-white"
 			/>
 			{#if searchingPlace}
@@ -613,15 +613,15 @@
 		{#if store.activeTool === 'freehand'}
 			<div class="pointer-events-auto flex items-center gap-1.5 rounded-xl bg-emerald-600/95 px-3 py-1.5 text-xs font-semibold text-white shadow-md backdrop-blur-md">
 				<Compass class="h-3.5 w-3.5" />
-				{isBn ? 'মাউস বা আঙুল চেপে ধরে ম্যাপে জোন আঁকুন' : 'Hold & drag with mouse or finger to sketch zone'}
+				{t('ui_hold_drag_with_mouse_or_finger_to_sketch_z')}
 			</div>
 		{/if}
 
 		{#if store.draftShape && store.draftShape.points.length >= 3}
 			<div class="pointer-events-auto flex items-center gap-2 rounded-xl border border-slate-200/90 bg-white/95 px-3 py-1.5 text-xs font-semibold text-slate-800 shadow-md backdrop-blur-md dark:border-slate-700 dark:bg-slate-900/95 dark:text-slate-100">
-				<span>{isBn ? 'আয়তন:' : 'Area:'} <strong>{store.draftAreaKm2.toFixed(2)} km²</strong></span>
+				<span>{t('ui_area')} <strong>{store.draftAreaKm2.toFixed(2)} km²</strong></span>
 				<span class="text-slate-300 dark:text-slate-600">|</span>
-				<span>{store.draftShape.points.length} {isBn ? 'পয়েন্ট' : 'pts'}</span>
+				<span>{store.draftShape.points.length} {t('ui_pts')}</span>
 			</div>
 		{/if}
 
@@ -667,7 +667,7 @@
 			<button
 				type="button"
 				onclick={() => map?.zoomIn()}
-				title={isBn ? 'জুম ইন' : 'Zoom in'}
+				title={t('ui_zoom_in_2')}
 				class="flex h-8 w-8 items-center justify-center border-b border-slate-100 text-slate-700 hover:bg-slate-100 dark:border-slate-800 dark:text-slate-200 dark:hover:bg-slate-800"
 			>
 				<Plus class="h-4 w-4" />
@@ -675,7 +675,7 @@
 			<button
 				type="button"
 				onclick={() => map?.zoomOut()}
-				title={isBn ? 'জুম আউট' : 'Zoom out'}
+				title={t('ui_zoom_out')}
 				class="flex h-8 w-8 items-center justify-center border-b border-slate-100 text-slate-700 hover:bg-slate-100 dark:border-slate-800 dark:text-slate-200 dark:hover:bg-slate-800"
 			>
 				<Minus class="h-4 w-4" />
@@ -683,7 +683,7 @@
 			<button
 				type="button"
 				onclick={fitAllZones}
-				title={isBn ? 'সব জোন দেখুন' : 'Fit all zones'}
+				title={t('ui_fit_all_zones')}
 				class="flex h-8 w-8 items-center justify-center border-b border-slate-100 text-slate-700 hover:bg-slate-100 dark:border-slate-800 dark:text-slate-200 dark:hover:bg-slate-800"
 			>
 				<Compass class="h-4 w-4" />
@@ -691,7 +691,7 @@
 			<button
 				type="button"
 				onclick={locateMe}
-				title={isBn ? 'আমার লোকেশন' : 'My location'}
+				title={t('ui_my_location')}
 				class="flex h-8 w-8 items-center justify-center border-b border-slate-100 text-slate-700 hover:bg-slate-100 dark:border-slate-800 dark:text-slate-200 dark:hover:bg-slate-800"
 			>
 				<Crosshair class="h-4 w-4" />
@@ -699,7 +699,7 @@
 			<button
 				type="button"
 				onclick={() => (styleMenuOpen = !styleMenuOpen)}
-				title={isBn ? 'ম্যাপ স্টাইল' : 'Map layers'}
+				title={t('ui_map_layers')}
 				class="flex h-8 w-8 items-center justify-center border-b border-slate-100 text-slate-700 hover:bg-slate-100 dark:border-slate-800 dark:text-slate-200 dark:hover:bg-slate-800 {styleMenuOpen ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400' : ''}"
 			>
 				<Layers class="h-4 w-4" />
@@ -708,7 +708,7 @@
 				<button
 					type="button"
 					onclick={onToggleFullscreen}
-					title={isBn ? 'ফুলস্ক্রিন' : 'Toggle fullscreen'}
+					title={t('ui_toggle_fullscreen')}
 					class="flex h-8 w-8 items-center justify-center text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"
 				>
 					{#if isFullscreen}

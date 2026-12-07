@@ -990,7 +990,7 @@
 										href={`/orders/${ord.id}/invoice`}
 										target="_blank"
 										rel="noopener noreferrer"
-										title={i18n.isBangla ? "ভ্যাট ইনভয়েস দেখুন" : "View VAT Invoice"}
+										title={t('ui_view_vat_invoice')}
 										class="ml-1.5 inline-flex h-8 w-8 items-center justify-center rounded-xl border border-slate-200 hover:border-emerald-500 bg-white text-slate-700 hover:text-emerald-600 h-8 px-2.5 text-xs font-medium transition-colors shadow-2xs"
 									>
 										<Receipt class="h-3.5 w-3.5" aria-hidden="true" />

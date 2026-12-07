@@ -6,7 +6,7 @@
 		getDesktopNotificationPermission
 	} from '$lib/utils/desktop-notification';
 	import { initPushNotifications } from '$lib/utils/push-notifications';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import { floatingSlot } from '$lib/actions/floating-slot';
 
 	let isBn = $derived(i18n.isBangla);
@@ -99,13 +99,13 @@
 				</div>
 				<div class="text-white min-w-0">
 					{#if result === 'granted'}
-						<div class="font-bold text-sm leading-tight">{isBn ? 'সব সেট!' : 'All set!'}</div>
-						<div class="text-white/80 text-[11px] mt-0.5">{isBn ? 'নোটিফিকেশন চালু হয়েছে।' : 'Push notifications enabled.'}</div>
+						<div class="font-bold text-sm leading-tight">{t('ui_all_set')}</div>
+						<div class="text-white/80 text-[11px] mt-0.5">{t('ui_push_notifications_enabled')}</div>
 					{:else if result === 'denied'}
-						<div class="font-bold text-sm leading-tight">{isBn ? 'ঠিক আছে' : 'Blocked'}</div>
-						<div class="text-white/80 text-[11px] mt-0.5">{isBn ? 'ব্রাউজার সেটিংসে পরিবর্তন করুন।' : 'Enable in browser site settings.'}</div>
+						<div class="font-bold text-sm leading-tight">{t('ui_blocked')}</div>
+						<div class="text-white/80 text-[11px] mt-0.5">{t('ui_enable_in_browser_site_settings')}</div>
 					{:else}
-						<div class="font-bold text-sm leading-tight">{isBn ? 'নোটিফিকেশন চালু করুন' : 'Enable Notifications'}</div>
+						<div class="font-bold text-sm leading-tight">{t('ui_enable_notifications')}</div>
 						<div class="text-white/80 text-[11px] mt-0.5">
 							{#if isBn}
 								{role ? `${role} আপডেট` : 'অর্ডার ও আপডেট'} মিস করবেন না
@@ -142,10 +142,10 @@
 					>
 						{#if requesting}
 							<span class="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
-							{isBn ? 'অপেক্ষা করুন' : 'Please wait'}
+							{t('ui_please_wait')}
 						{:else}
 							<Bell class="w-3.5 h-3.5" />
-							{isBn ? 'চালু করুন' : 'Allow'}
+							{t('ui_allow')}
 						{/if}
 					</button>
 					<button
@@ -154,7 +154,7 @@
 						class="h-9 px-4 rounded-xl border border-slate-200 text-slate-500 hover:text-slate-700
 							hover:bg-slate-50 text-[12.5px] font-semibold transition-colors cursor-pointer"
 					>
-						{isBn ? 'পরে' : 'Later'}
+						{t('ui_later')}
 					</button>
 				</div>
 			</div>

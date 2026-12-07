@@ -2,7 +2,7 @@
 	import * as Dialog from '$lib/components/ui/dialog/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import { Plus, Trash2, Stethoscope, Loader2, CheckCircle2 } from 'lucide-svelte';
 
 	interface MedRow {
@@ -79,7 +79,7 @@
 				<div class="flex items-center justify-between gap-2">
 					<Dialog.Title class="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
 						<Stethoscope class="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
-						{isBn ? 'টেলিহেলথ ই-প্রেসক্রিপশন ও পরামর্শ' : 'Telehealth E-Prescription & Notes'}
+						{t('ui_telehealth_e_prescription_notes')}
 					</Dialog.Title>
 					<Badge class="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-mono text-[10px]">
 						#{booking.booking_number}
@@ -93,20 +93,20 @@
 			<form onsubmit={handleSubmit} class="space-y-4 pt-3 text-xs">
 				<div>
 					<label for="rx-diag" class="font-bold block mb-1 text-slate-700 dark:text-slate-300">
-						{isBn ? 'রোগ নির্ণয় (Diagnosis) *' : 'Diagnosis *'}
+						{t('ui_diagnosis_2')}
 					</label>
 					<input
 						id="rx-diag"
 						required
 						bind:value={diagnosis}
-						placeholder={isBn ? 'যেমন: Viral Fever / Acute Pharyngitis' : 'e.g. Viral Fever'}
+						placeholder={t('ui_e_g_viral_fever')}
 						class="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/80 text-slate-900 dark:text-slate-100 text-sm focus:border-[#5B4DFF] focus:outline-none"
 					/>
 				</div>
 
 				<div>
 					<label for="rx-url" class="font-bold block mb-1 text-slate-700 dark:text-slate-300">
-						{isBn ? 'ভিডিও কল লিংক (Jitsi/WebRTC)' : 'Video Meeting URL'}
+						{t('ui_video_meeting_url')}
 					</label>
 					<input
 						id="rx-url"
@@ -117,10 +117,10 @@
 
 				<div class="space-y-2">
 					<div class="flex items-center justify-between">
-						<p class="font-bold text-slate-700 dark:text-slate-300">{isBn ? 'ওষুধের তালিকা (Rx)' : 'Medicines (Rx)'}</p>
+						<p class="font-bold text-slate-700 dark:text-slate-300">{t('ui_medicines_rx')}</p>
 						<Button type="button" variant="outline" size="sm" onclick={addRow} class="h-8 rounded-lg text-[11px] font-bold cursor-pointer border-slate-200 dark:border-slate-700">
 							<Plus class="w-3.5 h-3.5 mr-1" />
-							{isBn ? 'ওষুধ যোগ করুন' : 'Add Medicine'}
+							{t('ui_add_medicine')}
 						</Button>
 					</div>
 
@@ -129,7 +129,7 @@
 							<div class="grid grid-cols-12 gap-2 items-center p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80">
 								<input
 									bind:value={med.medicine}
-									placeholder={isBn ? 'ওষুধের নাম ও শক্তি' : 'Medicine & strength'}
+									placeholder={t('ui_medicine_strength')}
 									class="col-span-12 sm:col-span-4 h-9 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 text-xs"
 								/>
 								<input
@@ -144,7 +144,7 @@
 								/>
 								<input
 									bind:value={med.note}
-									placeholder={isBn ? 'খাবারের পর/আগে' : 'Instruction'}
+									placeholder={t('ui_instruction')}
 									class="col-span-3 sm:col-span-3 h-9 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 text-xs"
 								/>
 								<button
@@ -162,29 +162,29 @@
 
 				<div>
 					<label for="rx-notes" class="font-bold block mb-1 text-slate-700 dark:text-slate-300">
-						{isBn ? 'ডাক্তারের পরামর্শ ও ফলো-আপ' : 'Medical Advice & Follow-up'}
+						{t('ui_medical_advice_follow_up')}
 					</label>
 					<textarea
 						id="rx-notes"
 						rows="2"
 						bind:value={prescriptionNotes}
-						placeholder={isBn ? 'পর্যাপ্ত পানি পান ও বিশ্রামের পরামর্শ...' : 'Drink fluids, rest...'}
+						placeholder={t('ui_drink_fluids_rest')}
 						class="w-full p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/80 text-slate-900 dark:text-slate-100 text-xs focus:border-[#5B4DFF] focus:outline-none"
 					></textarea>
 				</div>
 
 				<label class="flex items-center gap-2 font-bold text-slate-700 dark:text-slate-300 cursor-pointer">
 					<input type="checkbox" bind:checked={markCompleted} class="rounded accent-emerald-600" />
-					{isBn ? 'প্রেসক্রিপশন সেভ করার পর সেশনটি "Completed" হিসেবে চিহ্নিত করুন' : 'Mark consultation as Completed after saving'}
+					{t('ui_mark_consultation_as_completed_after_savin')}
 				</label>
 
 				<div class="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
 					<Button type="button" variant="outline" size="sm" onclick={() => (open = false)} class="rounded-xl text-xs font-bold cursor-pointer border-slate-200 dark:border-slate-700">
-						{isBn ? 'বাতিল' : 'Cancel'}
+						{t('p4_cancel')}
 					</Button>
 					<Button type="submit" disabled={saving} class="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer">
 						{#if saving}<Loader2 class="w-3.5 h-3.5 animate-spin mr-1.5" />{:else}<CheckCircle2 class="w-3.5 h-3.5 mr-1.5" />{/if}
-						{isBn ? 'প্রেসক্রিপশন সেভ করুন' : 'Save E-Prescription'}
+						{t('ui_save_e_prescription')}
 					</Button>
 				</div>
 			</form>

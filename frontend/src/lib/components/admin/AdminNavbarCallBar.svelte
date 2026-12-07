@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount, onDestroy } from 'svelte';
 	import { callStore } from '$lib/stores/call.svelte';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import Caller360Drawer from './Caller360Drawer.svelte';
 	import { Phone, PhoneIncoming, PhoneOff, Mic, MicOff, Headphones, UserSearch } from 'lucide-svelte';
 
@@ -76,7 +76,7 @@
 			<button
 				type="button"
 				onclick={() => openCallerLookup(activeCall?.caller_phone || '', activeCall?.caller_id || '')}
-				title={isBn ? 'কলারের ফুল ডিটেইলস দেখুন' : 'View Caller 360° Details'}
+				title={t('ui_view_caller_360_details')}
 				class="h-7 px-2 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-black flex items-center gap-1 cursor-pointer"
 			>
 				<UserSearch class="w-3 h-3" />
@@ -84,7 +84,7 @@
 			</button>
 			<a
 				href="/admin/call-center"
-				title={isBn ? '৩-ওয়ে কনফারেন্স / ট্রান্সফার' : '3-Way Conference / Transfer'}
+				title={t('ui_lbl_3_way_conference_transfer')}
 				class="h-7 px-2 rounded-full bg-white/80 dark:bg-white/10 text-[10px] font-black text-slate-700 dark:text-white flex items-center hover:bg-slate-200"
 			>
 				3-Way
@@ -106,7 +106,7 @@
 			<button
 				type="button"
 				onclick={() => callStore.endCall()}
-				title={isBn ? 'কল কাটুন' : 'End Call'}
+				title={t('ui_end_call')}
 				class="w-7 h-7 rounded-full bg-rose-600 hover:bg-rose-700 text-white flex items-center justify-center shadow-xs cursor-pointer transition-colors"
 			>
 				<PhoneOff class="w-3.5 h-3.5" />
@@ -146,7 +146,7 @@
 			<button
 				type="button"
 				onclick={() => openCallerLookup(topIncoming.caller_phone || '', topIncoming.caller_id || '')}
-				title={isBn ? 'রিসিভের আগে ডিটেইলস দেখুন' : 'Preview Caller 360°'}
+				title={t('ui_preview_caller_360')}
 				class="h-7 px-2 rounded-full bg-white/20 hover:bg-white/30 text-white text-[10px] font-black flex items-center gap-1 cursor-pointer"
 			>
 				<UserSearch class="w-3 h-3" />
@@ -155,16 +155,16 @@
 			<button
 				type="button"
 				onclick={() => acceptAndInspect(topIncoming)}
-				title={isBn ? 'কল রিসিভ করুন' : 'Accept Call'}
+				title={t('ui_accept_call')}
 				class="h-7 px-2.5 rounded-full bg-[#00EB79] hover:bg-emerald-300 text-[#04110D] text-[11px] font-black flex items-center gap-1 shadow-sm cursor-pointer transition-transform active:scale-95"
 			>
 				<Phone class="w-3 h-3" />
-				<span class="hidden sm:inline">{isBn ? 'রিসিভ' : 'Accept'}</span>
+				<span class="hidden sm:inline">{t('ui_accept')}</span>
 			</button>
 			<button
 				type="button"
 				onclick={() => callStore.rejectCall(topIncoming.id)}
-				title={isBn ? 'কল ক্যানসেল করুন' : 'Decline Call'}
+				title={t('ui_decline_call')}
 				class="w-7 h-7 rounded-full bg-rose-600 hover:bg-rose-500 text-white flex items-center justify-center shadow-sm cursor-pointer transition-transform active:scale-95"
 			>
 				<PhoneOff class="w-3.5 h-3.5" />
@@ -177,19 +177,19 @@
 		<button
 			type="button"
 			onclick={() => openCallerLookup('', '')}
-			title={isBn ? 'ফোন নাম্বার দিয়ে কাস্টমার/মার্চেন্ট খুঁজুন' : 'Lookup Customer / Merchant by Phone'}
+			title={t('ui_lookup_customer_merchant_by_phone')}
 			class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 hover:border-emerald-400 text-slate-600 dark:text-slate-300 hover:text-emerald-600 dark:hover:text-[#00EB79] text-xs font-bold transition-colors cursor-pointer"
 		>
 			<UserSearch class="w-3.5 h-3.5" />
-			<span class="hidden xl:inline">{isBn ? 'ফোন সার্চ' : 'Phone Lookup'}</span>
+			<span class="hidden xl:inline">{t('ui_phone_lookup')}</span>
 		</button>
 		<a
 			href="/admin/call-center"
-			title={isBn ? 'লাইভ কল সেন্টার' : 'Live Call Center'}
+			title={t('ui_live_call_center')}
 			class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 hover:border-emerald-400 text-slate-600 dark:text-slate-300 hover:text-emerald-600 dark:hover:text-[#00EB79] text-xs font-bold transition-colors"
 		>
 			<Headphones class="w-3.5 h-3.5" />
-			<span class="hidden lg:inline">{isBn ? 'কল সেন্টার' : 'Call Center'}</span>
+			<span class="hidden lg:inline">{t('ui_call_center')}</span>
 		</a>
 	</div>
 {/if}

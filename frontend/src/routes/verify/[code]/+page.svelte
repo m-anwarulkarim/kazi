@@ -2,7 +2,7 @@
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import { api } from '$lib/api';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { ShieldCheck, ShieldAlert, ArrowLeft, Thermometer, MapPin, Hash } from 'lucide-svelte';
 
@@ -27,7 +27,7 @@
 
 <div class="mx-auto max-w-3xl space-y-6 px-4 py-10">
 	<a href="/verify" class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-slate-900">
-		<ArrowLeft class="h-3.5 w-3.5" /> {isBn ? 'ভেরিফায়ারে ফিরুন' : 'Back to Verifier'}
+		<ArrowLeft class="h-3.5 w-3.5" /> {t('ui_back_to_verifier')}
 	</a>
 
 	{#if loading}

@@ -46,7 +46,7 @@
         await groupOrder.load(orderId);
         loaded = true;
       } catch {
-        toast.error(isBn ? 'গ্রুপ অর্ডার লোড করা যায়নি' : 'Failed to load group order');
+        toast.error(t('ui_failed_to_load_group_order_2'));
       }
     })();
 
@@ -84,9 +84,9 @@
     if (!shareUrl) return;
     try {
       await navigator.clipboard.writeText(shareUrl);
-      toast.success(isBn ? 'লিংক কপি হয়েছে!' : 'Link copied!');
+      toast.success(t('ui_link_copied'));
     } catch {
-      toast.error(isBn ? 'কপি করা যায়নি' : 'Failed to copy');
+      toast.error(t('failed_to_copy'));
     }
   }
 
@@ -116,7 +116,7 @@
     locking = true;
     try {
       await groupOrder.lock();
-      toast.success(isBn ? 'অর্ডার লক করা হয়েছে' : 'Order locked');
+      toast.success(t('ui_order_locked'));
     } catch (e: unknown) {
       toast.error(e instanceof Error ? e.message : 'Failed');
     } finally {
@@ -128,7 +128,7 @@
     unlocking = true;
     try {
       await groupOrder.unlock();
-      toast.success(isBn ? 'অর্ডার আনলক করা হয়েছে — এখন এডিট করা যাবে' : 'Order unlocked — editing re-enabled');
+      toast.success(t('ui_order_unlocked_editing_re_enabled'));
     } catch (e: unknown) {
       toast.error(e instanceof Error ? e.message : 'Failed');
     } finally {
@@ -141,7 +141,7 @@
     finalizing = true;
     try {
       const finalized = await groupOrder.finalize(selectedSplitMode);
-      toast.success(isBn ? 'অর্ডার সাবমিট হয়েছে!' : 'Order submitted!');
+      toast.success(t('ui_order_submitted'));
       if (finalized?.order_id) {
         await goto(`/orders/track/${finalized.order_id}?new=1`);
         return;
@@ -157,7 +157,7 @@
     cancelling = true;
     try {
       await groupOrder.cancel();
-      toast.success(isBn ? 'অর্ডার বাতিল হয়েছে' : 'Order cancelled');
+      toast.success(t('ui_order_cancelled_2'));
     } catch (e: unknown) {
       toast.error(e instanceof Error ? e.message : 'Failed');
     } finally {
@@ -169,7 +169,7 @@
     if (!myMember) return;
     try {
       await groupOrder.markReady(myMember.id);
-      toast.success(isBn ? 'আপনি রেডি!' : "You're ready!");
+      toast.success(t('ui_you_re_ready'));
     } catch (e: unknown) {
       toast.error(e instanceof Error ? e.message : 'Failed');
     }
@@ -186,7 +186,7 @@
   async function handleRemoveMember(memberId: string) {
     try {
       await groupOrder.removeMember(memberId);
-      toast.success(isBn ? 'সদস্য সরানো হয়েছে' : 'Member removed');
+      toast.success(t('member_removed'));
     } catch (e: unknown) {
       toast.error(e instanceof Error ? e.message : 'Failed');
     }
@@ -216,7 +216,7 @@
 </script>
 
 <svelte:head>
-  <title>{isBn ? 'গ্রুপ অর্ডার' : 'Group Order'} — Kazi</title>
+  <title>{t('group_order')} — Kazi</title>
 </svelte:head>
 
 <div class="min-h-screen bg-gradient-to-br from-orange-50 via-white to-amber-50 dark:from-slate-950 dark:via-slate-900 dark:to-slate-950">
@@ -224,7 +224,7 @@
     {#if !loaded}
       <div class="flex flex-col items-center gap-4 py-24">
         <Loader2 class="h-8 w-8 animate-spin text-orange-500" />
-        <p class="text-sm text-slate-500">{isBn ? 'লোড হচ্ছে...' : 'Loading...'}</p>
+        <p class="text-sm text-slate-500">{t('loading')}</p>
       </div>
     {:else if go}
       <!-- Top Header -->
@@ -235,7 +235,7 @@
           </button>
           <div class="min-w-0">
             <h1 class="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white truncate">
-              {go.merchant?.business_name ?? (isBn ? 'গ্রুপ অর্ডার' : 'Group Order')}
+              {go.merchant?.business_name ?? (t('group_order'))}
             </h1>
             <div class="flex flex-wrap items-center gap-2 mt-0.5">
               <Badge class="text-[11px] font-semibold {statusColor(go.status)}">
@@ -244,7 +244,7 @@
               <span class="text-xs font-mono text-slate-500 dark:text-slate-400">#{go.share_code}</span>
               <span class="text-xs text-slate-400">·</span>
               <span class="text-xs text-slate-500 dark:text-slate-400">
-                {activeMembers.length}/{go.max_members} {isBn ? 'জন সদস্য' : 'members'}
+                {activeMembers.length}/{go.max_members} {t('ui_members_4')}
               </span>
             </div>
           </div>
@@ -257,7 +257,7 @@
             class="shrink-0 rounded-xl border-orange-200 bg-orange-50 text-orange-600 hover:bg-orange-100 dark:border-orange-500/30 dark:bg-orange-900/20 dark:text-orange-400 cursor-pointer"
           >
             <Share2 class="h-4 w-4 sm:mr-1.5" />
-            <span class="hidden sm:inline">{isBn ? 'লিংক শেয়ার' : 'Share Link'}</span>
+            <span class="hidden sm:inline">{t('ui_share_link')}</span>
           </Button>
         {/if}
       </div>
@@ -282,11 +282,11 @@
                   <div class="flex flex-wrap items-center gap-3 text-xs text-slate-500 dark:text-slate-400 mt-1">
                     <span class="flex items-center gap-1">
                       <Store class="h-3.5 w-3.5 text-orange-500" />
-                      {go.order_type === 'pickup' ? (isBn ? 'পিকআপ' : 'Pickup') : (isBn ? 'ডেলিভারি' : 'Delivery')}
+                      {go.order_type === 'pickup' ? (t('otype_pickup')) : (t('co_step_delivery'))}
                     </span>
                     <span class="flex items-center gap-1">
                       <Receipt class="h-3.5 w-3.5 text-orange-500" />
-                      {go.bill_split_mode === 'equal' ? (isBn ? 'সমান ভাগ' : 'Equal') : go.bill_split_mode === 'per_item' ? (isBn ? 'আইটেম অনুযায়ী' : 'Per item') : (isBn ? 'একজন পে' : 'Single')}
+                      {go.bill_split_mode === 'equal' ? (t('ui_equal')) : go.bill_split_mode === 'per_item' ? (t('ui_per_item')) : (t('ui_single'))}
                     </span>
                     {#if go.status === 'open'}
                       <span class="inline-flex items-center gap-1 text-[11px] font-bold text-orange-600 dark:text-orange-400">
@@ -304,7 +304,7 @@
                   class="w-full sm:w-auto h-10 px-5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-bold text-xs shadow-sm shrink-0 cursor-pointer"
                 >
                   <Plus class="w-4 h-4 mr-1.5" />
-                  {isBn ? 'মেনু থেকে খাবার যোগ করুন' : 'Browse Menu & Add Items'}
+                  {t('ui_browse_menu_add_items')}
                 </Button>
               {/if}
             </CardContent>
@@ -315,7 +315,7 @@
             <div class="flex items-center justify-between">
               <h2 class="text-sm font-bold text-slate-700 dark:text-slate-300 flex items-center gap-2">
                 <Users class="h-4 w-4 text-orange-500" />
-                {isBn ? 'সদস্য ও আইটেম' : 'Members & Items'} ({activeMembers.length})
+                {t('ui_members_items')} ({activeMembers.length})
               </h2>
             </div>
 
@@ -339,19 +339,19 @@
                           {/if}
                         </div>
                         <p class="text-[11px] text-slate-400">
-                          {member.items?.length ?? 0} {isBn ? 'টি আইটেম' : 'items'} · {formatPrice(member.subtotal)}
+                          {member.items?.length ?? 0} {t('ui_items')} · {formatPrice(member.subtotal)}
                         </p>
                       </div>
                       <div class="flex items-center gap-1.5 shrink-0">
                         {#if member.status === 'ready'}
                           <Badge class="text-[10px] bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400">
                             <CheckCircle2 class="mr-0.5 h-3 w-3" />
-                            {isBn ? 'রেডি' : 'Ready'}
+                            {t('ui_ready_2')}
                           </Badge>
                         {:else if member.status === 'browsing'}
                           <Badge class="text-[10px] bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-400">
                             <Utensils class="mr-0.5 h-3 w-3" />
-                            {isBn ? 'বাছাই করছে' : 'Browsing'}
+                            {t('ui_browsing')}
                           </Badge>
                         {/if}
                         {#if isMaster && member.role !== 'master' && go.status === 'open'}
@@ -401,7 +401,7 @@
                       </div>
                     {:else}
                       <p class="px-3.5 py-5 text-center text-xs text-slate-400">
-                        {isBn ? 'এখনো কোনো আইটেম নেই' : 'No items yet'}
+                        {t('ui_no_items_yet')}
                       </p>
                     {/if}
                   </CardContent>
@@ -418,7 +418,7 @@
             <Card class="border-0 shadow-md bg-gradient-to-r from-orange-50 to-amber-50 dark:from-orange-950/20 dark:to-amber-950/20">
               <CardContent class="p-4 space-y-2.5">
                 <p class="text-xs font-bold text-orange-700 dark:text-orange-400">
-                  {isBn ? 'বন্ধুদের আমন্ত্রণ করুন' : 'Invite friends'}
+                  {t('ui_invite_friends')}
                 </p>
                 <div class="flex items-center gap-2">
                   <div class="flex-1 min-w-0 rounded-lg bg-white px-3 py-2 text-xs text-slate-600 truncate dark:bg-slate-800 dark:text-slate-300">
@@ -426,19 +426,19 @@
                   </div>
                   <Button size="sm" class="shrink-0 rounded-lg bg-orange-500 hover:bg-orange-600 text-white cursor-pointer" onclick={copyShareLink}>
                     <Copy class="mr-1 h-3.5 w-3.5" />
-                    {isBn ? 'কপি' : 'Copy'}
+                    {t('ord_detail_copy')}
                   </Button>
                 </div>
                 <div class="flex items-center gap-2">
                   <input
                     type="tel"
                     bind:value={invitePhone}
-                    placeholder={isBn ? 'বন্ধুর মোবাইল নাম্বার দিন (+88017...)' : 'Enter friend phone (+88017... / +44...)'}
+                    placeholder={t('ui_enter_friend_phone_88017_44')}
                     class="flex-1 min-w-0 h-9 rounded-lg border border-orange-200 bg-white px-3 text-xs text-slate-700 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200"
                   />
                   <Button size="sm" variant="outline" class="shrink-0 h-9 rounded-lg border-orange-300 text-orange-700 hover:bg-orange-100 text-xs font-bold cursor-pointer" onclick={sendDirectInvite}>
                     <Share2 class="mr-1 h-3.5 w-3.5" />
-                    {isBn ? 'পাঠান' : 'Send'}
+                    {t('ui_send')}
                   </Button>
                 </div>
               </CardContent>
@@ -449,39 +449,39 @@
           <Card class="border-0 shadow-md">
             <CardContent class="p-4 sm:p-5">
               <h3 class="mb-3 text-sm font-bold text-slate-800 dark:text-slate-200">
-                {isBn ? 'অর্ডার সামারি' : 'Order Summary'}
+                {t('order_summary')}
               </h3>
               <div class="space-y-2 text-xs">
                 <div class="flex justify-between text-slate-500 dark:text-slate-400">
-                  <span>{isBn ? 'সাবটোটাল' : 'Subtotal'}</span>
+                  <span>{t('subtotal')}</span>
                   <span>{formatPrice(go.subtotal)}</span>
                 </div>
                 {#if go.delivery_fee > 0}
                   <div class="flex justify-between text-slate-500 dark:text-slate-400">
-                    <span>{isBn ? 'ডেলিভারি ফি' : 'Delivery fee'}</span>
+                    <span>{t('delivery_fee_7')}</span>
                     <span>{formatPrice(go.delivery_fee)}</span>
                   </div>
                 {/if}
                 {#if go.service_fee > 0}
                   <div class="flex justify-between text-slate-500 dark:text-slate-400">
-                    <span>{isBn ? 'সার্ভিস ফি' : 'Service fee'}</span>
+                    <span>{t('co_service_fee')}</span>
                     <span>{formatPrice(go.service_fee)}</span>
                   </div>
                 {/if}
                 {#if go.tax_amount > 0}
                   <div class="flex justify-between text-slate-500 dark:text-slate-400">
-                    <span>{isBn ? 'ট্যাক্স' : 'Tax'}</span>
+                    <span>{t('tax')}</span>
                     <span>{formatPrice(go.tax_amount)}</span>
                   </div>
                 {/if}
                 {#if go.discount_amount > 0}
                   <div class="flex justify-between text-green-600">
-                    <span>{isBn ? 'ডিসকাউন্ট' : 'Discount'}</span>
+                    <span>{t('discount')}</span>
                     <span>-{formatPrice(go.discount_amount)}</span>
                   </div>
                 {/if}
                 <div class="flex justify-between border-t border-slate-200 pt-2.5 text-sm font-bold text-slate-900 dark:border-slate-700 dark:text-white">
-                  <span>{isBn ? 'মোট' : 'Total'}</span>
+                  <span>{t('total')}</span>
                   <span>{formatPrice(go.total_amount)}</span>
                 </div>
               </div>
@@ -497,7 +497,7 @@
                   onclick={() => goto(`/restaurants/${go?.merchant_id}?group=${go?.id}`)}
                 >
                   <Plus class="mr-2 h-4 w-4" />
-                  {isBn ? 'আইটেম যোগ করুন' : 'Add Items from Menu'}
+                  {t('ui_add_items_from_menu')}
                 </Button>
               {/if}
 
@@ -507,7 +507,7 @@
                   onclick={handleMarkReady}
                 >
                   <CheckCircle2 class="mr-2 h-4 w-4" />
-                  {isBn ? 'আমি রেডি' : "I'm Ready"}
+                  {t('ui_i_m_ready')}
                 </Button>
               {/if}
 
@@ -522,7 +522,7 @@
                   {:else}
                     <Lock class="mr-2 h-4 w-4" />
                   {/if}
-                  {isBn ? 'অর্ডার লক করুন' : 'Lock Order'}
+                  {t('ui_lock_order')}
                 </Button>
                 <Button
                   class="w-full rounded-xl bg-red-50 py-3 text-sm font-semibold text-red-600 hover:bg-red-100 dark:bg-red-900/20 dark:text-red-400 cursor-pointer"
@@ -534,7 +534,7 @@
                   {:else}
                     <XCircle class="mr-2 h-4 w-4" />
                   {/if}
-                  {isBn ? 'অর্ডার বাতিল' : 'Cancel Order'}
+                  {t('ord_detail_btn_cancel')}
                 </Button>
               {/if}
             {/if}
@@ -542,7 +542,7 @@
             {#if go.status === 'locked' && isMaster}
               <div class="space-y-3 rounded-2xl border border-orange-200 bg-orange-50/70 p-4 dark:border-orange-900/40 dark:bg-orange-950/20">
                 <p class="text-xs font-bold text-slate-800 dark:text-slate-200">
-                  {isBn ? 'বিল পেমেন্ট কে করবে?' : 'How should the bill be paid?'}
+                  {t('ui_how_should_the_bill_be_paid')}
                 </p>
                 <div class="grid grid-cols-3 gap-2">
                   <button
@@ -550,27 +550,27 @@
                     onclick={() => (selectedSplitMode = 'single')}
                     class="rounded-xl border px-2 py-2 text-xs font-bold transition-all cursor-pointer {selectedSplitMode === 'single' ? 'bg-orange-500 text-white border-orange-500' : 'bg-white text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300'}"
                   >
-                    {isBn ? 'একজনই পুরোটা' : 'One Person Pays'}
+                    {t('ui_one_person_pays')}
                   </button>
                   <button
                     type="button"
                     onclick={() => (selectedSplitMode = 'equal')}
                     class="rounded-xl border px-2 py-2 text-xs font-bold transition-all cursor-pointer {selectedSplitMode === 'equal' ? 'bg-orange-500 text-white border-orange-500' : 'bg-white text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300'}"
                   >
-                    {isBn ? 'সমান ভাগ' : 'Split Equally'}
+                    {t('ui_split_equally')}
                   </button>
                   <button
                     type="button"
                     onclick={() => (selectedSplitMode = 'per_item')}
                     class="rounded-xl border px-2 py-2 text-xs font-bold transition-all cursor-pointer {selectedSplitMode === 'per_item' ? 'bg-orange-500 text-white border-orange-500' : 'bg-white text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300'}"
                   >
-                    {isBn ? 'যার যার অর্ডার' : 'Pay Own Items'}
+                    {t('ui_pay_own_items')}
                   </button>
                 </div>
                 <p class="text-[11px] text-slate-500 dark:text-slate-400">
                   {selectedSplitMode === 'single'
-                    ? (isBn ? 'আপনি নিজেই পুরো বিল পে করবেন।' : 'You will pay the full bill on checkout.')
-                    : (isBn ? 'প্রত্যেক সদস্য নিজ নিজ ভাগের পেমেন্ট লিংক পাবে (পুরনো কাস্টমার COD/কার্ড, নতুনদের আগে পে করতে হবে)।' : 'Each member receives a payment link for their share (returning customers get COD/Card, new users prepay).')}
+                    ? (t('ui_you_will_pay_the_full_bill_on_checkout'))
+                    : (t('ui_each_member_receives_a_payment_link_for_th'))}
                 </p>
                 <div class="flex gap-2">
                   <Button
@@ -582,7 +582,7 @@
                     {#if unlocking}
                       <Loader2 class="mr-1.5 h-3.5 w-3.5 animate-spin" />
                     {/if}
-                    {isBn ? 'লক খুলুন' : 'Unlock'}
+                    {t('ui_unlock_2')}
                   </Button>
                   <Button
                     class="flex-1 rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 py-3 text-sm font-semibold text-white shadow-lg shadow-orange-200 hover:from-orange-600 hover:to-amber-600 dark:shadow-orange-900/20 cursor-pointer"
@@ -594,7 +594,7 @@
                     {:else}
                       <ShoppingBag class="mr-2 h-5 w-5" />
                     {/if}
-                    {isBn ? 'অর্ডার সাবমিট করুন' : 'Submit Order'}
+                    {t('ui_submit_order')}
                   </Button>
                 </div>
               </div>
@@ -605,15 +605,15 @@
                 <CheckCircle2 class="mx-auto h-8 w-8 text-blue-500" />
                 <div>
                   <p class="text-sm font-semibold text-blue-700 dark:text-blue-300">
-                    {isBn ? 'অর্ডার সাবমিট হয়েছে!' : 'Order Submitted!'}
+                    {t('ui_order_submitted_2')}
                   </p>
                   <p class="mt-1 text-xs text-blue-500">
-                    {isBn ? 'রেস্টুরেন্ট থেকে কনফার্মেশনের অপেক্ষায়' : 'Waiting for restaurant confirmation'}
+                    {t('ui_waiting_for_restaurant_confirmation')}
                   </p>
                 </div>
                 {#if go.bill_split_mode !== 'single' && myMember && !isMaster}
                   <Button class="w-full rounded-xl" href="/group-orders/{go.id}/pay">
-                    {isBn ? 'আমার ভাগ দিন' : 'Pay my share'}
+                    {t('ui_pay_my_share')}
                   </Button>
                 {/if}
                 {#if go.order_id}
@@ -621,7 +621,7 @@
                     class="w-full rounded-xl bg-blue-600 text-white hover:bg-blue-700 cursor-pointer"
                     onclick={() => goto(`/orders/track/${go?.order_id}`)}
                   >
-                    {isBn ? 'অর্ডার ট্র্যাক করুন' : 'Track Order'}
+                    {t('ui_track_order')}
                   </Button>
                 {/if}
               </div>
@@ -631,7 +631,7 @@
               <div class="rounded-xl bg-red-50 p-4 text-center dark:bg-red-900/20">
                 <XCircle class="mx-auto mb-2 h-8 w-8 text-red-400" />
                 <p class="text-sm font-semibold text-red-600 dark:text-red-400">
-                  {isBn ? 'এই অর্ডার বাতিল করা হয়েছে' : 'This order has been cancelled'}
+                  {t('ui_this_order_has_been_cancelled')}
                 </p>
               </div>
             {/if}
@@ -641,7 +641,7 @@
             <div class="flex items-center justify-center gap-2 text-xs text-slate-400 pt-1">
               <Clock class="h-3.5 w-3.5" />
               <span>
-                {isBn ? 'সময়সীমা:' : 'Deadline:'}
+                {t('ui_deadline')}
                 {new Date(go.deadline).toLocaleString(isBn ? 'bn-BD' : 'en-US')}
               </span>
             </div>
@@ -651,9 +651,9 @@
     {:else}
       <div class="py-20 text-center">
         <AlertTriangle class="mx-auto mb-3 h-10 w-10 text-slate-300" />
-        <p class="text-slate-500">{isBn ? 'গ্রুপ অর্ডার পাওয়া যায়নি' : 'Group order not found'}</p>
+        <p class="text-slate-500">{t('ui_group_order_not_found_3')}</p>
         <Button class="mt-4 rounded-xl" onclick={() => goto('/group-orders')}>
-          {isBn ? 'ফিরে যান' : 'Go Back'}
+          {t('go_back_139')}
         </Button>
       </div>
     {/if}

@@ -90,11 +90,11 @@
 							: `Applied best coupon "${res.data.best_coupon.code}" (saves ${formatPrice(res.data.best_coupon.savings_bdt, quote?.currency || country.current.currency)})!`
 					);
 				} else {
-					toast.info(isBn ? 'এই মুহূর্তে কোনো প্রযোজ্য কুপন নেই' : 'No eligible coupons found for this cart total');
+					toast.info(t('ui_no_eligible_coupons_found_for_this_cart_to'));
 				}
 			}
 		} catch {
-			toast.error(isBn ? 'সেরা কুপন খোঁজা যায়নি' : 'Failed to scan best coupons');
+			toast.error(t('ui_failed_to_scan_best_coupons'));
 		} finally {
 			findingBest = false;
 		}
@@ -125,8 +125,8 @@
 						</p>
 						<p class="text-[11px] text-slate-600 dark:text-slate-400">
 							{cart.orderMode === 'dine_in'
-								? (isBn ? 'খাবার সরাসরি আপনার টেবিলে পৌঁছে যাবে' : 'Dishes served straight to your table')
-								: (isBn ? 'গাড়ি/বাইকের তথ্য লিখলে পার্কিংয়ে খাবার দেওয়া হবে' : 'Delivered directly to your vehicle outside')}
+								? (t('ui_dishes_served_straight_to_your_table'))
+								: (t('ui_delivered_directly_to_your_vehicle_outside'))}
 						</p>
 					</div>
 				</div>
@@ -136,7 +136,7 @@
 					onclick={() => cart.setServiceMode('delivery', '', '')}
 					class="rounded-xl text-xs font-bold cursor-pointer"
 				>
-					{isBn ? 'হোম ডেলিভারিতে ফিরুন' : 'Switch to Delivery'}
+					{t('ui_switch_to_delivery')}
 				</Button>
 			</CardContent>
 			{#if cart.orderMode === 'curbside'}
@@ -144,7 +144,7 @@
 					<Input
 						value={cart.curbsideVehicle}
 						oninput={(e) => (cart.curbsideVehicle = (e.currentTarget as HTMLInputElement).value)}
-						placeholder={isBn ? 'গাড়ির মডেল/রঙ/নম্বর (যেমন: White Corolla - 12-3456)' : 'Vehicle model / color / plate (e.g. White Sedan DHA-12)'}
+						placeholder={t('ui_vehicle_model_color_plate_e_g_white_sedan_')}
 						class="h-10 rounded-xl text-xs bg-white dark:bg-slate-900"
 					/>
 				</div>
@@ -167,7 +167,7 @@
 				</CardTitle>
 				<div class="flex items-center gap-2">
 					<Badge variant="outline" class="border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 text-xs font-bold">
-						{basket.items.reduce((a, b) => a + b.quantity, 0)} {isBn ? 'টি আইটেম' : 'items'}
+						{basket.items.reduce((a, b) => a + b.quantity, 0)} {t('ui_items')}
 					</Badge>
 					{#if cart.isMultiMerchant}
 						<button
@@ -175,7 +175,7 @@
 							onclick={() => cart.removeStoreBasket(basket.restaurantId)}
 							class="text-[11px] font-bold text-rose-600 hover:underline cursor-pointer"
 						>
-							{isBn ? 'শপ সরান' : 'Remove shop'}
+							{t('ui_remove_shop')}
 						</button>
 					{/if}
 				</div>
@@ -282,7 +282,7 @@
 					class="h-8 px-3 rounded-xl text-[11px] font-bold border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 bg-emerald-50/70 dark:bg-emerald-950/40 gap-1 cursor-pointer"
 				>
 					<Sparkles class="w-3.5 h-3.5 text-[#00EB79]" />
-					{findingBest ? (isBn ? 'খোঁজা হচ্ছে...' : 'Scanning...') : (isBn ? 'সেরা কুপন খুঁজুন' : 'Find Best Coupon')}
+					{findingBest ? (t('ui_scanning')) : (t('ui_find_best_coupon'))}
 				</Button>
 			</div>
 

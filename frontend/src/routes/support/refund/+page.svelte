@@ -65,7 +65,7 @@
 
 		const amount = parseFloat(formAmount);
 		if (isNaN(amount) || amount < 1) {
-			toast.error(i18n.isBangla ? 'রিফান্ডের পরিমাণ সর্বনিম্ন ৳১ হতে হবে' : 'Refund amount must be at least ৳1');
+			toast.error(t('ui_refund_amount_must_be_at_least_1'));
 			return;
 		}
 
@@ -181,13 +181,13 @@
 
 					<div class="space-y-1.5">
 						<label for="amount" class="text-xs font-bold text-slate-700 dark:text-slate-300">
-							{i18n.isBangla ? 'রিফান্ডের পরিমাণ (৳) *' : 'Refund Amount (৳) *'}
+							{t('ui_refund_amount')}
 						</label>
 						<Input
 							id="amount"
 							type="number"
 							bind:value={formAmount}
-							placeholder={i18n.isBangla ? '৳ পরিমাণ' : '৳ Amount'}
+							placeholder={t('ui_amount_4')}
 							class="rounded-xl"
 						/>
 					</div>

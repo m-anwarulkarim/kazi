@@ -226,12 +226,12 @@
 				<a
 					href="/group-orders/{groupOrder.savedSession.groupId}"
 					onclick={() => (isServicesOpen = false)}
-					title={i18n.isBangla ? 'সক্রিয় গ্রুপ অর্ডার' : 'Active Group Order'}
+					title={t('ui_active_group_order')}
 					class="inline-flex relative items-center gap-1.5 px-2.5 h-9 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-700 dark:text-[#00EB79] text-xs font-black transition-all shrink-0"
 				>
 					<span class="w-2 h-2 rounded-full bg-emerald-500 animate-ping absolute top-1.5 left-1.5 opacity-75"></span>
 					<Users class="w-3.5 h-3.5 relative z-10" />
-					<span class="hidden sm:inline">{i18n.isBangla ? 'গ্রুপ' : 'Group'}</span>
+					<span class="hidden sm:inline">{t('ui_group')}</span>
 					<span class="px-1.5 py-0.5 rounded-full bg-emerald-500 text-slate-950 text-[10px] font-black leading-none">
 						{formatNumber(groupOrder.savedSession.itemCount ?? 0)}
 					</span>
@@ -505,7 +505,7 @@
 			<div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10">
 				<span class="text-xs font-bold text-slate-700 dark:text-white/80 flex items-center gap-1.5">
 					<Globe class="w-3.5 h-3.5 text-[#5B4DFF] dark:text-[#00EB79]" />
-					{i18n.isBangla ? 'দেশ ও মুদ্রা' : 'Country & Currency'}
+					{t('ui_country_currency')}
 				</span>
 				<CountrySwitcher />
 			</div>

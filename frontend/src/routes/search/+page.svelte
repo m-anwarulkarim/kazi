@@ -227,7 +227,7 @@
     const price = product.price / 100;
     const added = cart.addItem(
       product.merchant_id,
-      merchantName || (product as any).merchant_name || (i18n.isBangla ? "রেস্তোরাঁ" : "Restaurant"),
+      merchantName || (product as any).merchant_name || (t('restaurant')),
       { id: product.id, name: product.name, price, currency: (product as any).currency },
       1,
       [],
@@ -360,12 +360,12 @@
     } catch {}
 
     isListening = true;
-    toast.info(i18n.isBangla ? 'খাবার বা রেস্তোরাঁর নাম বলুন...' : 'Speak food or restaurant name...');
+    toast.info(t('ui_speak_food_or_restaurant_name'));
     speechSession = await startSpeech({
       lang: i18n.isBangla ? 'bn-BD' : 'en-US',
       onStatus: (status) => {
         if (status === 'transcribing') {
-          toast.info(i18n.isBangla ? 'ভয়েস টেক্সট প্রসেস হচ্ছে...' : 'Processing voice...');
+          toast.info(t('ui_processing_voice'));
         }
       },
       onPartial: (text) => {
@@ -406,7 +406,7 @@
   <title
     >{query
       ? (i18n.isBangla ? `"${query}" সার্চ ফলাফল` : `"${query}" Search Results`)
-      : (i18n.isBangla ? "খাবার ও রেস্তোরাঁ খুঁজুন" : "Find Food & Restaurants")} | KAZI SuperApp</title
+      : (t('ui_find_food_restaurants'))} | KAZI SuperApp</title
   >
 </svelte:head>
 
@@ -429,10 +429,10 @@
         <h1
           class="text-xl font-black text-slate-900 dark:text-white tracking-tight"
         >
-          {i18n.isBangla ? "খাবার ও রেস্তোরাঁ সার্চ করুন" : "Search Food & Restaurants"}
+          {t('ui_search_food_restaurants')}
         </h1>
         <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-          {i18n.isBangla ? "Meilisearch দ্বারা তাৎক্ষণিক fuzzy সার্চ" : "Instant fuzzy search powered by Meilisearch"}
+          {t('ui_instant_fuzzy_search_powered_by_meilisearc')}
         </p>
       </div>
     </div>
@@ -476,9 +476,7 @@
           type="text"
           bind:value={query}
           onpaste={handleSearchPaste}
-          placeholder={i18n.isBangla
-            ? "বিরিয়ানি, বার্গার, পিজ্জা, কাচ্চি ভাই বা ছবি পেস্ট করুন (Ctrl+V)..."
-            : "Biryani, burger, pizza, or paste/drop a photo (Ctrl+V)..."}
+          placeholder={t('ui_biryani_burger_pizza_or_paste_drop_a_photo')}
           class="w-full pl-10 pr-28 py-3 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-[#00EB79]/30 focus:border-[#00EB79] shadow-xs"
         />
         <div class="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
@@ -548,7 +546,7 @@
         type="submit"
         class="bg-[#00EB79] hover:bg-emerald-600 text-[#04110D] rounded-2xl h-12 px-6 text-sm font-bold shadow-xs cursor-pointer"
       >
-        {i18n.isBangla ? "সার্চ করুন" : "Search"}
+        {t('ui_search_3')}
       </Button>
     </form>
 
@@ -556,7 +554,7 @@
     <div class="flex items-center justify-between gap-3 flex-wrap">
       <div class="flex items-center gap-1.5 flex-wrap">
         <span class="text-xs font-bold text-slate-500 dark:text-slate-400 mr-1"
-          >{i18n.isBangla ? "জনপ্রিয় সাজেশন:" : "Popular Suggestions:"}</span
+          >{t('ui_popular_suggestions')}</span
         >
         {#each quickSuggestions as qs}
           <button
@@ -592,7 +590,7 @@
         <p class="text-sm text-slate-500 dark:text-slate-400 mt-3">
           {isImageSearching
             ? t('ai_is_analyzing_the_image_detecting_dishes')
-            : (i18n.isBangla ? "KAZI AI সার্চ বিশ্লেষণ করছে..." : "KAZI AI is analyzing your search...")}
+            : (t('ui_kazi_ai_is_analyzing_your_search'))}
         </p>
       </div>
     {:else if searched && searchError}
@@ -631,7 +629,7 @@
             <div class="flex items-center gap-2 flex-wrap">
               <span
                 class="text-xs font-black text-violet-700 dark:text-violet-300"
-                >{i18n.isBangla ? "KAZI AI স্মার্ট সার্চ অ্যানালাইসিস" : "KAZI AI Smart Search Analysis"}</span
+                >{t('ui_kazi_ai_smart_search_analysis')}</span
               >
               {#if aiIntent?.cuisine}
                 <Badge
@@ -679,7 +677,7 @@
             ? 'bg-[#00EB79] text-[#04110D] shadow-xs'
             : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800'}"
         >
-          {i18n.isBangla ? "রেস্তোরাঁ" : "Restaurants"} ({merchants.length})
+          {t('restaurants')} ({merchants.length})
         </button>
         <button
           onclick={() => (activeTab = "products")}
@@ -688,7 +686,7 @@
             ? 'bg-[#00EB79] text-[#04110D] shadow-xs'
             : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800'}"
         >
-          {i18n.isBangla ? "খাবার" : "Food"} ({products.length})
+          {t('p4_food')} ({products.length})
         </button>
       </div>
 
@@ -705,9 +703,7 @@
                 : `No restaurants found for "${query}"`}
             </h3>
             <p class="text-xs text-slate-400 dark:text-slate-500">
-              {i18n.isBangla
-                ? "অন্য কোনো শব্দ দিয়ে সার্চ করুন"
-                : "Try searching with different keywords"}
+              {t('ui_try_searching_with_different_keywords')}
             </p>
           </div>
         {:else}
@@ -797,9 +793,7 @@
                 : `No food items found for "${query}"`}
             </h3>
             <p class="text-xs text-slate-400 dark:text-slate-500">
-              {i18n.isBangla
-                ? "অন্য কোনো শব্দ দিয়ে সার্চ করুন"
-                : "Try searching with different keywords"}
+              {t('ui_try_searching_with_different_keywords')}
             </p>
           </div>
         {:else}
@@ -870,7 +864,7 @@
                       class="h-7 px-2.5 rounded-lg bg-[#00EB79] hover:bg-indigo-700 text-[#04110D] text-[11px] font-bold shadow-xs cursor-pointer"
                     >
                       <Plus class="w-3.5 h-3.5 mr-0.5" />
-                      {i18n.isBangla ? "কার্ট" : "Cart"}
+                      {t('co_step_cart')}
                     </Button>
                   </div>
                 </div>
@@ -886,7 +880,7 @@
       >
         <Sparkles class="w-10 h-10 text-[#00EB79] mx-auto" />
         <h3 class="text-lg font-bold text-slate-900 dark:text-white">
-          {i18n.isBangla ? "কী খাবেন আজ?" : "What would you like to eat today?"}
+          {t('ui_what_would_you_like_to_eat_today')}
         </h3>
         <div class="flex flex-wrap justify-center gap-2">
           {#each initialSuggestions as suggestion}

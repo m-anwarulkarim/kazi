@@ -1,6 +1,6 @@
 <script lang="ts">
   import { api } from "$lib/api";
-  import { i18n } from "$lib/i18n/index.svelte.js";
+  import { i18n, t } from "$lib/i18n/index.svelte.js";
   import { PLACEHOLDER_IMG } from "$lib/utils/placeholder";
   import SmartProductImage from "$lib/components/shared/SmartProductImage.svelte";
   import { ChevronLeft, ChevronRight, Star, Flame, Eye, Heart, Clock } from "lucide-svelte";
@@ -138,13 +138,13 @@
               {#if showSoldBadge && soldCount > 0}
                 <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-orange-500/90 backdrop-blur text-white text-[10px] font-black">
                   <Flame class="w-3 h-3" />
-                  {soldCount}+ {isBn ? "বিক্রি" : "Sold"}
+                  {soldCount}+ {t('ui_sold')}
                 </span>
               {/if}
               {#if showViewsBadge && viewCount > 0}
                 <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-900/80 backdrop-blur text-white text-[10px] font-bold">
                   <Eye class="w-3 h-3 text-cyan-400" />
-                  {viewCount} {isBn ? "ভিজিট" : "Views"}
+                  {viewCount} {t('ui_views')}
                 </span>
               {/if}
               {#if showLikesBadge && (item.likes_count || 0) > 0}

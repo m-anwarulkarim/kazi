@@ -63,7 +63,7 @@
 		{/if}
 		{#if dispatchAccess.admin}
 			<Button variant="outline" size="sm" href="/admin/dispatch/dispatchers" class="rounded-xl text-xs font-bold h-9">
-				{isBn ? 'ডিসপ্যাচার' : 'Dispatchers'}
+				{t('ui_dispatchers')}
 			</Button>
 		{/if}
 		{#if dispatchAccess.admin}
@@ -72,10 +72,10 @@
 			size="sm"
 			onclick={() => goto('/admin/dispatch/zones')}
 			class="rounded-xl text-xs font-bold h-9 cursor-pointer dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
-			title={isBn ? 'রাইডার জোন ও সার্জ-অ্যাসিস্ট কন্ট্রোল' : 'Rider zones & surge-assist controls'}
+			title={t('ui_rider_zones_surge_assist_controls')}
 		>
 			<ShieldAlert class="w-3.5 h-3.5 mr-1.5" />
-			{isBn ? 'জোন' : 'Zones'}
+			{t('zones')}
 		</Button>
 		{/if}
 		<Button

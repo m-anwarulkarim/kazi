@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n/index.svelte.js';
 	import type { Snippet } from 'svelte';
 	import { Loader2, Save } from 'lucide-svelte';
 	import * as Dialog from '$lib/components/ui/dialog/index.js';
@@ -49,13 +50,13 @@
 
 	const ROOT = '__root';
 	const parentLabel = $derived(
-		values.parent_id ? (parentOptions.find((o) => o.id === values.parent_id)?.label ?? '—') : isBn ? '— শীর্ষ স্তর —' : '— Top level —'
+		values.parent_id ? (parentOptions.find((o) => o.id === values.parent_id)?.label ?? '—') : t('ui_top_level')
 	);
 	const title = $derived(
 		mode === 'edit'
 			? isBn ? `${entityLabel} এডিট` : `Edit ${entityLabel}`
 			: values.parent_id
-				? isBn ? 'নতুন সাব-ক্যাটাগরি' : 'New sub-category'
+				? t('ui_new_sub_category')
 				: isBn ? `নতুন ${entityLabel}` : `New ${entityLabel}`
 	);
 </script>
@@ -67,7 +68,7 @@
 			<Dialog.Description>
 				{values.parent_id
 					? isBn ? `"${parentLabel}"-এর নিচে যোগ হবে।` : `Will be added under "${parentLabel}".`
-					: isBn ? 'শীর্ষ স্তরে যোগ হবে। প্যারেন্ট বেছে নিলে সাব-ক্যাটাগরি হবে।' : 'Added at the top level. Pick a parent to make it a sub-category.'}
+					: t('ui_added_at_the_top_level_pick_a_parent_to_ma')}
 			</Dialog.Description>
 		</Dialog.Header>
 
@@ -82,57 +83,57 @@
 			{@render top?.()}
 
 			<Field.Field>
-				<Field.Label for="cat-parent">{isBn ? 'প্যারেন্ট ক্যাটাগরি' : 'Parent category'}</Field.Label>
+				<Field.Label for="cat-parent">{t('ui_parent_category')}</Field.Label>
 				<Select.Root type="single" value={values.parent_id || ROOT} disabled={parentLocked} onValueChange={(v) => (values.parent_id = v === ROOT ? '' : v)}>
 					<Select.Trigger id="cat-parent" class="w-full">{parentLabel}</Select.Trigger>
 					<Select.Content class="max-h-72 overflow-y-auto">
-						<Select.Item value={ROOT} label={isBn ? 'শীর্ষ স্তর' : 'Top level'}>{isBn ? '— শীর্ষ স্তর —' : '— Top level —'}</Select.Item>
+						<Select.Item value={ROOT} label={t('ui_top_level_2')}>{t('ui_top_level')}</Select.Item>
 						{#each parentOptions as o (o.id)}
 							<Select.Item value={o.id} label={o.label}>{o.label}</Select.Item>
 						{/each}
 					</Select.Content>
 				</Select.Root>
 				<Field.Description>
-					{isBn ? 'যেকোনো গভীরতা পর্যন্ত সাব-ক্যাটাগরি বানানো যায়।' : 'Sub-categories can go as deep as you need.'}
+					{t('ui_sub_categories_can_go_as_deep_as_you_need')}
 				</Field.Description>
 			</Field.Field>
 
 			<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-				<FormInputField id="cat-name" label={isBn ? 'নাম (ইংরেজি)' : 'Name (English)'} bind:value={values.name} error={errors.name} required />
-				<FormInputField id="cat-name-bn" label={isBn ? 'নাম (বাংলা)' : 'Name (Bangla)'} bind:value={values.name_bn} error={errors.name_bn} />
+				<FormInputField id="cat-name" label={t('ui_name_english')} bind:value={values.name} error={errors.name} required />
+				<FormInputField id="cat-name-bn" label={t('ui_name_bangla')} bind:value={values.name_bn} error={errors.name_bn} />
 			</div>
 
 			{#if showSlug}
 				<FormInputField
 					id="cat-slug"
-					label={isBn ? 'স্লাগ' : 'Slug'}
+					label={t('p4_slug')}
 					bind:value={values.slug}
 					error={errors.slug}
-					description={isBn ? 'ফাঁকা রাখলে নাম থেকে নিজে বানানো হবে।' : 'Leave empty to build it from the name.'}
+					description={t('ui_leave_empty_to_build_it_from_the_name')}
 				/>
 			{/if}
 
 			{@render extra?.()}
 
-			<ImageUploadField id="cat-icon" label={isBn ? 'আইকন / ছবি' : 'Icon / image'} bind:value={values.icon_url} error={errors.icon_url} {isBn} />
+			<ImageUploadField id="cat-icon" label={t('ui_icon_image')} bind:value={values.icon_url} error={errors.icon_url} {isBn} />
 
 			<div class="grid grid-cols-1 items-end gap-4 sm:grid-cols-2">
 				<Field.Field data-invalid={errors.sort_order ? 'true' : undefined}>
-					<Field.Label for="cat-sort">{isBn ? 'ক্রম' : 'Order'}</Field.Label>
+					<Field.Label for="cat-sort">{t('ui_order')}</Field.Label>
 					<Input id="cat-sort" type="number" min="0" step="1" bind:value={values.sort_order} aria-invalid={errors.sort_order ? 'true' : undefined} />
 					{#if errors.sort_order}<Field.Error id="cat-sort-err" errors={[{ message: errors.sort_order }]} />{/if}
 				</Field.Field>
 				<div class="flex h-9 items-center gap-3">
 					<Switch id="cat-active" checked={values.is_active} onCheckedChange={(v) => (values.is_active = v)} />
-					<label for="cat-active" class="text-sm font-medium">{isBn ? 'সক্রিয়' : 'Active'}</label>
+					<label for="cat-active" class="text-sm font-medium">{t('active')}</label>
 				</div>
 			</div>
 
 			<Dialog.Footer>
-				<Button type="button" variant="outline" onclick={() => (open = false)} disabled={saving}>{isBn ? 'বাতিল' : 'Cancel'}</Button>
+				<Button type="button" variant="outline" onclick={() => (open = false)} disabled={saving}>{t('p4_cancel')}</Button>
 				<Button type="submit" disabled={saving}>
 					{#if saving}<Loader2 class="animate-spin" />{:else}<Save />{/if}
-					<span>{mode === 'edit' ? (isBn ? 'আপডেট করুন' : 'Save changes') : isBn ? 'তৈরি করুন' : 'Create'}</span>
+					<span>{mode === 'edit' ? (t('ui_save_changes')) : t('ui_create')}</span>
 				</Button>
 			</Dialog.Footer>
 		</form>

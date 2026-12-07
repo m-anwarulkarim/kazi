@@ -3,7 +3,7 @@
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import type { VerticalConfig, VerticalOffer } from '$lib/config/verticals-catalog';
-	import { i18n, formatPrice } from '$lib/i18n/index.svelte.js';
+	import { i18n, formatPrice, t } from '$lib/i18n/index.svelte.js';
 	import { country } from '$lib/stores/country.svelte';
 	import InteractiveSeatMap from './InteractiveSeatMap.svelte';
 	import VerticalIcon from './VerticalIcon.svelte';
@@ -148,10 +148,10 @@
 					<div class="space-y-2">
 						<div class="flex items-center justify-between">
 							<p class="font-black text-slate-900 dark:text-white text-sm">
-								{isBn ? 'আপনার সিট নির্বাচন করুন' : 'Select Your Seats'}
+								{t('ui_select_your_seats')}
 							</p>
 							<span class="text-[11px] text-slate-500">
-								{isBn ? 'সর্বোচ্চ ৬টি সিট একসাথে বুক করা যাবে' : 'Select up to 6 seats'}
+								{t('ui_select_up_to_6_seats')}
 							</span>
 						</div>
 						<InteractiveSeatMap
@@ -166,7 +166,7 @@
 						/>
 						{#if selectedSeats.length === 0}
 							<p class="text-rose-600 text-[11px] font-semibold">
-								{isBn ? '* কমপক্ষে একটি খালি সিট নির্বাচন করুন' : '* Please select at least one available seat'}
+								{t('ui_please_select_at_least_one_available_seat')}
 							</p>
 						{/if}
 					</div>
@@ -177,7 +177,7 @@
 					<div class="space-y-3">
 						<div>
 							<p class="font-bold text-slate-700 dark:text-slate-200 mb-1.5">
-								{isBn ? 'কনসালটেশন মাধ্যম' : 'Consultation Mode'}
+								{t('ui_consultation_mode')}
 							</p>
 							<div class="grid grid-cols-3 gap-2">
 								{#each [
@@ -203,13 +203,13 @@
 						</div>
 						<div>
 							<label for="bk-sym" class="font-bold block mb-1 text-slate-700 dark:text-slate-200">
-								{isBn ? 'রোগের লক্ষণ / বিবরণ' : 'Symptoms / Reason for Visit'}
+								{t('ui_symptoms_reason_for_visit')}
 							</label>
 							<textarea
 								id="bk-sym"
 								rows="2"
 								bind:value={symptoms}
-								placeholder={isBn ? 'যেমন: ৩ দিন ধরে জ্বর ও গলা ব্যথা...' : 'Describe symptoms briefly for the doctor...'}
+								placeholder={t('ui_describe_symptoms_briefly_for_the_doctor')}
 								class="w-full p-3 rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-slate-900 text-sm"
 							></textarea>
 						</div>
@@ -232,16 +232,16 @@
 						</div>
 						<div>
 							<label for="bk-ctype" class="font-bold block mb-1 text-slate-700 dark:text-slate-200">
-								{isBn ? 'তহবিলের ধরন' : 'Contribution Type'}
+								{t('ui_contribution_type')}
 							</label>
 							<select
 								id="bk-ctype"
 								bind:value={charityType}
 								class="w-full h-11 px-3 rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-slate-900 text-sm"
 							>
-								<option value="voluntary">{isBn ? 'সাদাকা / সাধারণ অনুদান' : 'Sadaqah / Voluntary'}</option>
-								<option value="fixed">{isBn ? 'জাকাত তহবিল' : 'Zakat Fund'}</option>
-								<option value="roundup">{isBn ? 'খাদ্য ও দুর্যোগ ত্রাণ' : 'Food Bank / Relief'}</option>
+								<option value="voluntary">{t('ui_sadaqah_voluntary')}</option>
+								<option value="fixed">{t('ui_zakat_fund')}</option>
+								<option value="roundup">{t('ui_food_bank_relief')}</option>
 							</select>
 						</div>
 					</div>
@@ -254,23 +254,23 @@
 							<label for="bk-addr" class="font-bold flex items-center gap-1 mb-1 text-slate-700 dark:text-slate-200">
 								<MapPin class="w-3.5 h-3.5 text-[#00EB79]" />
 								{offer.vertical === 'telehealth'
-									? (isBn ? 'রোগীর নাম ও ফোন / এলাকা' : 'Patient Contact / Area')
+									? (t('ui_patient_contact_area'))
 									: offer.vertical === 'events' || offer.vertical === 'transport'
-										? (isBn ? 'যাত্রী / অংশগ্রহণকারীর নাম ও ফোন' : 'Attendee / Passenger Info')
-										: (isBn ? 'সার্ভিসের ঠিকানা *' : 'Service Address *')}
+										? (t('ui_attendee_passenger_info'))
+										: (t('ui_service_address'))}
 							</label>
 							<input
 								id="bk-addr"
 								bind:value={address}
 								required={offer.vertical === 'home' || offer.vertical === 'beauty' || offer.vertical === 'laundry'}
-								placeholder={isBn ? 'বাসা নং, রোড, এলাকা লিখুন' : 'House, road, area...'}
+								placeholder={t('ui_house_road_area')}
 								class="w-full h-11 px-3 rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-slate-900 text-sm"
 							/>
 						</div>
 						<div>
 							<label for="bk-time" class="font-bold flex items-center gap-1 mb-1 text-slate-700 dark:text-slate-200">
 								<Calendar class="w-3.5 h-3.5 text-[#00EB79]" />
-								{isBn ? 'পছন্দের তারিখ ও সময়' : 'Preferred Date & Time'}
+								{t('ui_preferred_date_time')}
 							</label>
 							<input
 								id="bk-time"
@@ -286,7 +286,7 @@
 					<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
 						<div>
 							<label for="bk-qty" class="font-bold block mb-1 text-slate-700 dark:text-slate-200">
-								{isBn ? 'সংখ্যা / প্যাক' : 'Quantity / Guests'}
+								{t('ui_quantity_guests')}
 							</label>
 							<input
 								id="bk-qty"
@@ -299,12 +299,12 @@
 						</div>
 						<div>
 							<label for="bk-notes" class="font-bold block mb-1 text-slate-700 dark:text-slate-200">
-								{isBn ? 'অতিরিক্ত নির্দেশনা (ঐচ্ছিক)' : 'Notes (Optional)'}
+								{t('ui_notes_optional')}
 							</label>
 							<input
 								id="bk-notes"
 								bind:value={notes}
-								placeholder={isBn ? 'বিশেষ কোনো তথ্য থাকলে লিখুন' : 'Any special request...'}
+								placeholder={t('ui_any_special_request')}
 								class="w-full h-11 px-3 rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-slate-900 text-sm"
 							/>
 						</div>
@@ -312,12 +312,12 @@
 				{:else}
 					<div>
 						<label for="bk-notes2" class="font-bold block mb-1 text-slate-700 dark:text-slate-200">
-							{offer.vertical === 'charity' ? (isBn ? 'দাতার নাম বা দোয়ার নোট (ঐচ্ছিক)' : 'Donor Note (Optional)') : (isBn ? 'অতিরিক্ত নির্দেশনা (ঐচ্ছিক)' : 'Notes (Optional)')}
+							{offer.vertical === 'charity' ? (t('ui_donor_note_optional')) : (t('ui_notes_optional'))}
 						</label>
 						<input
 							id="bk-notes2"
 							bind:value={notes}
-							placeholder={isBn ? 'ঐচ্ছিক নোট...' : 'Optional note...'}
+							placeholder={t('ui_optional_note')}
 							class="w-full h-11 px-3 rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-slate-900 text-sm"
 						/>
 					</div>
@@ -326,7 +326,7 @@
 				<!-- Real Payment Method Selection -->
 				<div class="space-y-2">
 					<p class="font-bold text-slate-700 dark:text-slate-200">
-						{isBn ? 'পেমেন্ট মাধ্যম নির্বাচন করুন' : 'Payment Method'}
+						{t('ui_payment_method')}
 					</p>
 					<div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
 						<button
@@ -343,7 +343,7 @@
 								<div>
 									<p class="font-black text-slate-900 dark:text-white">KAZI Wallet</p>
 									<p class="text-[11px] text-slate-500">
-										{isBn ? 'ব্যালেন্স:' : 'Balance:'} {formatPrice(walletBalanceBdt)}
+										{t('ui_balance')} {formatPrice(walletBalanceBdt)}
 									</p>
 								</div>
 							</div>
@@ -365,10 +365,10 @@
 								<Banknote class="w-4 h-4 text-emerald-600" />
 								<div>
 									<p class="font-black text-slate-900 dark:text-white">
-										{isBn ? 'ক্যাশ / সার্ভিসের সময় পেমেন্ট' : 'Cash / Pay Later'}
+										{t('ui_cash_pay_later')}
 									</p>
 									<p class="text-[11px] text-slate-500">
-										{isBn ? 'সার্ভিস/কালেকশনের সময় পরিশোধ' : 'Pay on service or collection'}
+										{t('ui_pay_on_service_or_collection')}
 									</p>
 								</div>
 							</div>
@@ -387,7 +387,7 @@
 									: `Insufficient wallet balance (need ${formatPrice(totalBdt)}). Top up or switch to Cash.`}
 							</span>
 							<a href="/wallet" class="font-black underline shrink-0 text-[11px]">
-								{isBn ? 'টপ-আপ' : 'Top up'}
+								{t('ui_top_up')}
 							</a>
 						</div>
 					{/if}
@@ -396,14 +396,14 @@
 				<!-- Footer Confirm Bar -->
 				<div class="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-slate-200 dark:border-white/10">
 					<div>
-						<p class="text-[11px] text-slate-500">{isBn ? 'সর্বমোট মূল্য' : 'Total Payable'}</p>
+						<p class="text-[11px] text-slate-500">{t('ui_total_payable')}</p>
 						<p class="text-2xl font-black text-emerald-600 dark:text-[#00EB79] font-mono">
 							{formatPrice(totalBdt)}
 						</p>
 					</div>
 					<div class="flex items-center gap-2">
 						<Button type="button" variant="outline" onclick={() => (open = false)} class="rounded-xl h-11 px-4 text-xs font-bold cursor-pointer">
-							{isBn ? 'বাতিল' : 'Cancel'}
+							{t('p4_cancel')}
 						</Button>
 						<Button
 							type="submit"
@@ -412,7 +412,7 @@
 						>
 							{#if submitting}
 								<Loader2 class="w-4 h-4 animate-spin mr-1.5" />
-								{isBn ? 'প্রসেস হচ্ছে...' : 'Processing...'}
+								{t('ui_processing')}
 							{:else}
 								<CheckCircle2 class="w-4 h-4 mr-1.5" />
 								{isBn ? `${formatPrice(totalBdt)} — কনফার্ম করুন` : `${formatPrice(totalBdt)} — Confirm`}

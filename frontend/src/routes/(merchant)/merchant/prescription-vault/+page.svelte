@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { api } from "$lib/api";
-  import { i18n } from "$lib/i18n/index.svelte.js";
+  import { i18n, t } from "$lib/i18n/index.svelte.js";
   import { toast } from "svelte-sonner";
   import * as Tabs from "$lib/components/ui/tabs/index.js";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
@@ -119,7 +119,7 @@
   function timeAgo(iso?: string): string {
     if (!iso) return "";
     const min = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
-    if (min < 1) return isBn ? "এইমাত্র" : "just now";
+    if (min < 1) return t('just_now');
     if (min < 60) return isBn ? `${min} মি. আগে` : `${min} min ago`;
     const h = Math.round(min / 60);
     if (h < 24) return isBn ? `${h} ঘণ্টা আগে` : `${h} h ago`;
@@ -188,7 +188,7 @@
   function copyPharmacyCode() {
     if (!pharmacyCode || typeof navigator === "undefined" || !navigator.clipboard) return;
     navigator.clipboard.writeText(pharmacyCode);
-    toast.success(isBn ? "ফার্মেসি কোড কপি করা হয়েছে" : "Pharmacy code copied");
+    toast.success(t('ui_pharmacy_code_copied'));
   }
 
   // ── Access mode ──
@@ -200,9 +200,9 @@
       if (!res.success) throw new Error(res.error || res.message);
       mode = next;
       sessionActive = next === "open";
-      toast.success(isBn ? "অ্যাক্সেস সেটিং সেভ হয়েছে" : "Access setting saved");
+      toast.success(t('ui_access_setting_saved'));
     } catch (err: any) {
-      toast.error(err?.message || (isBn ? "সেভ করা যায়নি" : "Could not save"));
+      toast.error(err?.message || (t('ui_could_not_save_2')));
     } finally {
       savingMode = "";
     }
@@ -211,7 +211,7 @@
   async function lockNow() {
     await api.post("/merchant/pharmacy/vault-lock", {}).catch(() => null);
     sessionActive = false;
-    toast.success(isBn ? "ভল্ট লক করা হয়েছে" : "Vault locked");
+    toast.success(t('ui_vault_locked'));
   }
 
   // ── Open / unlock ──
@@ -246,7 +246,7 @@
     } catch (err: any) {
       unlockError =
         err?.message ||
-        (isBn ? "কোডটি সঠিক নয় বা আনলক করা যায়নি" : "Invalid pharmacy code or unable to unlock");
+        (t('ui_invalid_pharmacy_code_or_unable_to_unlock'));
       // A stale "unlocked" session (expired on the server) falls back to asking for the code.
       if (mode === "session") sessionActive = false;
     } finally {
@@ -258,7 +258,7 @@
     e.preventDefault();
     const code = vaultCodeInput.trim().toUpperCase();
     if (!code) {
-      unlockError = isBn ? "আপনার ফার্মেসি কোড লিখুন" : "Please enter your pharmacy code";
+      unlockError = t('ui_please_enter_your_pharmacy_code');
       return;
     }
     void unlock(code);
@@ -286,12 +286,12 @@
       if (res.success) {
         rxNotes = editDigitalText.trim();
         editDigitalReason = "";
-        toast.success(isBn ? "ডিজিটাল প্রেসক্রিপশন আপডেট ও লগ করা হয়েছে" : "Digital prescription updated and logged");
+        toast.success(t('ui_digital_prescription_updated_and_logged'));
       } else {
         toast.error(res.error || "Failed to update");
       }
     } catch {
-      toast.error(isBn ? "সার্ভার এরর" : "Server error");
+      toast.error(t('p4_server_error_2'));
     } finally {
       savingDigitalRx = false;
     }
@@ -306,12 +306,12 @@
       if (!res.success) throw new Error(res.error || res.message);
       toast.success(
         next
-          ? isBn ? "সিলড ব্যাগ প্রস্তুত হিসেবে চিহ্নিত" : "Marked as Sealed Bag Ready"
-          : isBn ? "সিলড ব্যাগ স্ট্যাটাস সরানো হয়েছে" : "Sealed Bag status cleared"
+          ? t('ui_marked_as_sealed_bag_ready')
+          : t('ui_sealed_bag_status_cleared')
       );
     } catch (err: any) {
       sealedBagMap = { ...sealedBagMap, [orderId]: prev }; // roll back
-      toast.error(err?.message || (isBn ? "সেভ করা যায়নি" : "Could not save sealed bag status"));
+      toast.error(err?.message || (t('ui_could_not_save_sealed_bag_status')));
     }
   }
 
@@ -323,7 +323,7 @@
 </script>
 
 <svelte:head>
-  <title>{isBn ? "প্রেসক্রিপশন ভল্ট | কাজী" : "Prescription Vault | KAZI"}</title>
+  <title>{t('ui_prescription_vault_kazi')}</title>
 </svelte:head>
 
 <div class="mx-auto max-w-6xl space-y-5">
@@ -334,20 +334,20 @@
         <Stethoscope class="h-6 w-6" />
       </div>
       <div>
-        <h1 class="text-2xl font-black tracking-tight">{isBn ? "প্রেসক্রিপশন ভল্ট" : "Prescription Vault"}</h1>
+        <h1 class="text-2xl font-black tracking-tight">{t('ui_prescription_vault')}</h1>
         <p class="text-sm text-muted-foreground">
-          {pharmacyName || (isBn ? "প্রেসক্রিপশন যাচাই ও ওষুধ ডিসপেন্স করুন" : "Verify prescriptions & dispense medicines")}
+          {pharmacyName || (t('ui_verify_prescriptions_dispense_medicines'))}
         </p>
       </div>
     </div>
     <div class="flex flex-wrap items-center gap-2">
       <Button variant="outline" size="sm" onclick={() => (settingsOpen = true)} class="gap-1.5">
         <Settings2 class="h-4 w-4" />
-        {isBn ? "অ্যাক্সেস সেটিং" : "Access settings"}
+        {t('ui_access_settings')}
       </Button>
       <Button variant="outline" size="sm" onclick={loadPharmacyData} disabled={refreshing} class="gap-1.5">
         <RefreshCw class="h-4 w-4 {refreshing ? 'animate-spin' : ''}" />
-        {isBn ? "রিফ্রেশ" : "Refresh"}
+        {t('refresh')}
       </Button>
     </div>
   </div>
@@ -358,7 +358,7 @@
       <CardContent class="flex items-center gap-3 p-4">
         <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-amber-500/10 text-amber-600"><ClipboardList class="h-5 w-5" /></div>
         <div>
-          <p class="text-xs text-muted-foreground">{isBn ? "প্যাকিংয়ের অপেক্ষায়" : "Waiting to pack"}</p>
+          <p class="text-xs text-muted-foreground">{t('ui_waiting_to_pack')}</p>
           <p class="text-2xl font-black">{waitingCount}</p>
         </div>
       </CardContent>
@@ -367,7 +367,7 @@
       <CardContent class="flex items-center gap-3 p-4">
         <div class="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600"><PackageCheck class="h-5 w-5" /></div>
         <div>
-          <p class="text-xs text-muted-foreground">{isBn ? "সিলড ব্যাগ প্রস্তুত" : "Sealed bags ready"}</p>
+          <p class="text-xs text-muted-foreground">{t('ui_sealed_bags_ready')}</p>
           <p class="text-2xl font-black">{sealedCount}</p>
         </div>
       </CardContent>
@@ -379,16 +379,16 @@
             {#if unlockedNow}<Unlock class="h-5 w-5" />{:else}<Lock class="h-5 w-5" />{/if}
           </div>
           <div>
-            <p class="text-xs text-muted-foreground">{isBn ? "ভল্ট স্ট্যাটাস" : "Vault status"}</p>
+            <p class="text-xs text-muted-foreground">{t('ui_vault_status')}</p>
             <p class="text-sm font-bold">
-              {#if mode === "open"}{isBn ? "কোড ছাড়া খোলা" : "Open (no code)"}
+              {#if mode === "open"}{t('ui_open_no_code')}
               {:else if sessionActive}{isBn ? `আনলকড · ${sessionMinutes} মি.` : `Unlocked · ${sessionMinutes} min`}
-              {:else}{isBn ? "লকড" : "Locked"}{/if}
+              {:else}{t('ui_locked')}{/if}
             </p>
           </div>
         </div>
         {#if mode === "session" && sessionActive}
-          <Button size="sm" variant="outline" onclick={lockNow}>{isBn ? "লক করুন" : "Lock now"}</Button>
+          <Button size="sm" variant="outline" onclick={lockNow}>{t('ui_lock_now')}</Button>
         {/if}
       </CardContent>
     </Card>
@@ -401,17 +401,17 @@
         <div class="flex items-center gap-3">
           <ShieldCheck class="h-5 w-5 text-primary" />
           <div>
-            <p class="text-xs text-muted-foreground">{isBn ? "আপনার ফার্মেসি কোড" : "Your pharmacy code"}</p>
+            <p class="text-xs text-muted-foreground">{t('ui_your_pharmacy_code')}</p>
             <p class="font-mono text-lg font-bold tracking-wider">{showCode ? pharmacyCode || "—" : maskedCode}</p>
           </div>
         </div>
         <div class="flex gap-2">
           <Button variant="outline" size="sm" onclick={() => (showCode = !showCode)} disabled={!pharmacyCode} class="gap-1.5">
             {#if showCode}<EyeOff class="h-4 w-4" />{:else}<Eye class="h-4 w-4" />{/if}
-            {showCode ? (isBn ? "লুকান" : "Hide") : isBn ? "দেখান" : "Show"}
+            {showCode ? (t('pm_hide')) : t('pm_show')}
           </Button>
           <Button variant="outline" size="sm" onclick={copyPharmacyCode} disabled={!pharmacyCode} class="gap-1.5">
-            <Copy class="h-4 w-4" />{isBn ? "কপি" : "Copy"}
+            <Copy class="h-4 w-4" />{t('ord_detail_copy')}
           </Button>
         </div>
       </CardContent>
@@ -423,29 +423,29 @@
     <CardContent class="p-0">
       <div class="flex flex-wrap items-center justify-between gap-3 border-b p-4">
         <div>
-          <h2 class="text-base font-bold">{isBn ? "ফার্মেসি অর্ডার" : "Pharmacy orders"}</h2>
+          <h2 class="text-base font-bold">{t('ui_pharmacy_orders')}</h2>
           <p class="text-xs text-muted-foreground">
-            {isBn ? "প্রেসক্রিপশন যাচাই করুন, তারপর সিলড ব্যাগ প্রস্তুত চিহ্নিত করুন" : "Check the prescription, then mark the sealed bag ready"}
+            {t('ui_check_the_prescription_then_mark_the_seale')}
           </p>
         </div>
         <Tabs.Root value={scope} onValueChange={(v) => setScope(v as "prescription" | "all")}>
           <Tabs.List>
-            <Tabs.Trigger value="prescription">{isBn ? "প্রেসক্রিপশনসহ" : "With prescription"}</Tabs.Trigger>
-            <Tabs.Trigger value="all">{isBn ? "সব অর্ডার" : "All orders"}</Tabs.Trigger>
+            <Tabs.Trigger value="prescription">{t('ui_with_prescription')}</Tabs.Trigger>
+            <Tabs.Trigger value="all">{t('ui_all_orders')}</Tabs.Trigger>
           </Tabs.List>
         </Tabs.Root>
       </div>
 
       {#if loading}
         <div class="flex items-center justify-center gap-2 p-12 text-sm text-muted-foreground">
-          <Loader2 class="h-4 w-4 animate-spin" />{isBn ? "অর্ডার লোড হচ্ছে..." : "Loading orders..."}
+          <Loader2 class="h-4 w-4 animate-spin" />{t('loading_orders')}
         </div>
       {:else if orders.length === 0}
         <div class="space-y-2 p-12 text-center">
           <PackageCheck class="mx-auto h-10 w-10 text-muted-foreground/50" />
-          <p class="text-sm font-semibold">{isBn ? "এখনো কোনো ফার্মেসি অর্ডার নেই" : "No pharmacy orders yet"}</p>
+          <p class="text-sm font-semibold">{t('ui_no_pharmacy_orders_yet')}</p>
           <p class="text-xs text-muted-foreground">
-            {isBn ? "নতুন অর্ডার এলে এখানে দেখা যাবে।" : "New orders will show up here as soon as customers place them."}
+            {t('ui_new_orders_will_show_up_here_as_soon_as_cu')}
           </p>
         </div>
       {:else}
@@ -458,12 +458,12 @@
                   <span class="font-mono text-sm font-bold">#{order.order_number || order.id.slice(0, 8)}</span>
                   <Badge variant="secondary" class="capitalize">{order.status}</Badge>
                   {#if sealed}
-                    <Badge class="gap-1 bg-emerald-600 text-white"><CheckCircle2 class="h-3 w-3" />{isBn ? "ব্যাগ প্রস্তুত" : "Bag ready"}</Badge>
+                    <Badge class="gap-1 bg-emerald-600 text-white"><CheckCircle2 class="h-3 w-3" />{t('ui_bag_ready')}</Badge>
                   {/if}
                 </div>
                 <p class="text-xs text-muted-foreground">
                   {#if order.total_amount !== undefined}৳{order.total_amount}{/if}
-                  {#if order.items_count !== undefined} · {order.items_count} {isBn ? "টি আইটেম" : "items"}{/if}
+                  {#if order.items_count !== undefined} · {order.items_count} {t('ui_items')}{/if}
                   {#if order.created_at} · {timeAgo(order.created_at)}{/if}
                 </p>
               </div>
@@ -471,14 +471,14 @@
                 {#if order.has_prescription}
                   <Button size="sm" onclick={() => openVault(order)} class="gap-1.5">
                     {#if unlockedNow}<Unlock class="h-4 w-4" />{:else}<Lock class="h-4 w-4" />{/if}
-                    {isBn ? "প্রেসক্রিপশন দেখুন" : "Open prescription"}
+                    {t('ui_open_prescription')}
                   </Button>
                 {:else}
-                  <Badge variant="outline">{isBn ? "প্রেসক্রিপশন নেই (OTC)" : "No prescription (OTC)"}</Badge>
+                  <Badge variant="outline">{t('ui_no_prescription_otc')}</Badge>
                 {/if}
                 <Button size="sm" variant={sealed ? "default" : "outline"} onclick={() => toggleSealedBag(order.id)} class="gap-1.5">
                   {#if sealed}<Check class="h-4 w-4" />{:else}<PackageCheck class="h-4 w-4" />{/if}
-                  {isBn ? "সিলড ব্যাগ প্রস্তুত" : "Sealed bag ready"}
+                  {t('ui_sealed_bag_ready')}
                 </Button>
               </div>
             </li>
@@ -495,27 +495,27 @@
     <Dialog.Header>
       <Dialog.Title class="flex items-center gap-2">
         {#if unlocked}<Unlock class="h-5 w-5 text-emerald-600" />{:else}<Lock class="h-5 w-5 text-primary" />{/if}
-        {isBn ? "প্রেসক্রিপশন" : "Prescription"} · #{selectedOrder?.order_number || selectedOrder?.id.slice(0, 8)}
+        {t('ui_prescription')} · #{selectedOrder?.order_number || selectedOrder?.id.slice(0, 8)}
       </Dialog.Title>
       <Dialog.Description>
         {unlocked
-          ? isBn ? "প্রতিটি খোলা ও সংশোধন অডিট লগে সংরক্ষিত হয়।" : "Every access and edit is saved to the audit log."
-          : isBn ? "প্রেসক্রিপশন দেখতে ফার্মেসি কোড দিন।" : "Enter your pharmacy code to see this prescription."}
+          ? t('ui_every_access_and_edit_is_saved_to_the_audi')
+          : t('ui_enter_your_pharmacy_code_to_see_this_presc')}
       </Dialog.Description>
     </Dialog.Header>
 
     {#if unlocking && !unlocked}
       <div class="flex items-center justify-center gap-2 py-10 text-sm text-muted-foreground">
-        <Loader2 class="h-4 w-4 animate-spin" />{isBn ? "খোলা হচ্ছে..." : "Opening..."}
+        <Loader2 class="h-4 w-4 animate-spin" />{t('ui_opening')}
       </div>
     {:else if unlocked}
       <div class="space-y-4">
         {#if rxUrl}
           <div class="space-y-2">
             <div class="flex items-center justify-between gap-2">
-              <p class="text-xs font-bold text-muted-foreground">{isBn ? "অরিজিনাল ছবি" : "Original image"}</p>
+              <p class="text-xs font-bold text-muted-foreground">{t('ui_original_image')}</p>
               <Button size="sm" variant="outline" onclick={viewOriginal}>
-                {showOriginalRx ? (isBn ? "লুকান" : "Hide") : isBn ? "দেখুন" : "View"}
+                {showOriginalRx ? (t('pm_hide')) : t('view')}
               </Button>
             </div>
             {#if showOriginalRx}
@@ -531,21 +531,21 @@
 
         <div class="space-y-2">
           <p class="flex items-center gap-1.5 text-xs font-bold text-muted-foreground">
-            <FileText class="h-3.5 w-3.5" />{isBn ? "ডিজিটাল প্রেসক্রিপশন" : "Digital prescription"}
+            <FileText class="h-3.5 w-3.5" />{t('ui_digital_prescription')}
           </p>
           <div class="max-h-44 overflow-y-auto whitespace-pre-wrap rounded-xl border bg-muted/50 p-3 font-mono text-sm">
-            {rxNotes || (isBn ? "কোনো ডিজিটাল টেক্সট নেই" : "No digital text available")}
+            {rxNotes || (t('ui_no_digital_text_available'))}
           </div>
         </div>
 
         <details class="rounded-xl border p-3">
-          <summary class="cursor-pointer select-none text-xs font-bold">{isBn ? "ডিজিটাল প্রেসক্রিপশন সম্পাদনা" : "Edit digital prescription"}</summary>
+          <summary class="cursor-pointer select-none text-xs font-bold">{t('ui_edit_digital_prescription')}</summary>
           <div class="mt-3 space-y-2">
-            <Textarea rows={5} bind:value={editDigitalText} placeholder={isBn ? "ওষুধের তালিকা ও ডোজ..." : "Medicines list & dosage..."} class="font-mono text-sm" />
+            <Textarea rows={5} bind:value={editDigitalText} placeholder={t('ui_medicines_list_dosage')} class="font-mono text-sm" />
             <div class="flex gap-2">
-              <Input bind:value={editDigitalReason} placeholder={isBn ? "সংশোধনের কারণ (অডিট লগ)" : "Edit reason (audit log)"} class="h-9 flex-1 text-xs" />
+              <Input bind:value={editDigitalReason} placeholder={t('ui_edit_reason_audit_log')} class="h-9 flex-1 text-xs" />
               <Button size="sm" onclick={saveDigitalRx} disabled={savingDigitalRx || !editDigitalText.trim()}>
-                {savingDigitalRx ? "..." : isBn ? "সেভ ও লগ" : "Save & log"}
+                {savingDigitalRx ? "..." : t('ui_save_log')}
               </Button>
             </div>
           </div>
@@ -554,7 +554,7 @@
     {:else}
       <form onsubmit={submitCode} class="space-y-3">
         <div class="space-y-1.5">
-          <Label for="vault-code">{isBn ? "ফার্মেসি কোড" : "Pharmacy code"}</Label>
+          <Label for="vault-code">{t('ui_pharmacy_code')}</Label>
           <Input id="vault-code" bind:value={vaultCodeInput} placeholder="PHM-XXXX" autocomplete="off" class="h-11 font-mono uppercase tracking-wider" />
           {#if mode === "session"}
             <p class="text-xs text-muted-foreground">
@@ -569,10 +569,10 @@
           </Alert.Root>
         {/if}
         <Dialog.Footer>
-          <Button type="button" variant="outline" onclick={() => (vaultOpen = false)}>{isBn ? "বাতিল" : "Cancel"}</Button>
+          <Button type="button" variant="outline" onclick={() => (vaultOpen = false)}>{t('p4_cancel')}</Button>
           <Button type="submit" disabled={unlocking} class="gap-1.5">
             {#if unlocking}<Loader2 class="h-4 w-4 animate-spin" />{/if}
-            {isBn ? "আনলক করুন" : "Unlock"}
+            {t('ui_unlock')}
           </Button>
         </Dialog.Footer>
       </form>
@@ -584,9 +584,9 @@
 <Dialog.Root bind:open={settingsOpen}>
   <Dialog.Content class="sm:max-w-lg">
     <Dialog.Header>
-      <Dialog.Title class="flex items-center gap-2"><Settings2 class="h-5 w-5" />{isBn ? "প্রেসক্রিপশন অ্যাক্সেস" : "Prescription access"}</Dialog.Title>
+      <Dialog.Title class="flex items-center gap-2"><Settings2 class="h-5 w-5" />{t('ui_prescription_access')}</Dialog.Title>
       <Dialog.Description>
-        {isBn ? "কীভাবে প্রেসক্রিপশন খুলবেন তা ঠিক করুন। প্রতিটি অ্যাক্সেস সবসময় লগ হয়।" : "Choose how prescriptions are opened. Every access is always logged."}
+        {t('ui_choose_how_prescriptions_are_opened_every_')}
       </Dialog.Description>
     </Dialog.Header>
     <div class="space-y-2">
@@ -605,7 +605,7 @@
           <span class="min-w-0 flex-1">
             <span class="flex items-center gap-2 text-sm font-bold">
               {isBn ? m.bn[0] : m.en[0]}
-              {#if active}<Badge variant="secondary">{isBn ? "চালু" : "Active"}</Badge>{/if}
+              {#if active}<Badge variant="secondary">{t('p4_active_2')}</Badge>{/if}
             </span>
             <span class="block text-xs text-muted-foreground">{isBn ? m.bn[1] : m.en[1]}</span>
           </span>
@@ -614,7 +614,7 @@
     </div>
     {#if !canEditSettings}
       <p class="text-xs text-muted-foreground">
-        {isBn ? "শুধু স্টোরের মালিক এই সেটিং বদলাতে পারেন।" : "Only the store owner can change this setting."}
+        {t('ui_only_the_store_owner_can_change_this_setti')}
       </p>
     {/if}
   </Dialog.Content>
@@ -624,7 +624,7 @@
 <Dialog.Root bind:open={fullscreenRx}>
   <Dialog.Content class="flex h-[92vh] max-w-[96vw] flex-col gap-3 sm:max-w-[96vw]">
     <Dialog.Header class="flex-row items-center justify-between space-y-0">
-      <Dialog.Title>{isBn ? "প্রেসক্রিপশন ছবি" : "Prescription image"}</Dialog.Title>
+      <Dialog.Title>{t('ui_prescription_image')}</Dialog.Title>
       <div class="mr-8 flex items-center gap-1.5">
         <Button size="icon" variant="outline" onclick={() => (rxZoom = Math.max(rxZoom - 0.5, 0.5))} aria-label="Zoom out"><ZoomOut class="h-4 w-4" /></Button>
         <span class="min-w-12 text-center text-xs text-muted-foreground">{Math.round(rxZoom * 100)}%</span>

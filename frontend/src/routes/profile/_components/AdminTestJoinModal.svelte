@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { api } from '$lib/api';
 	import { auth, type LoginResponse } from '$lib/stores/auth.svelte';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import * as Dialog from '$lib/components/ui/dialog/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
@@ -53,7 +53,7 @@
 				loadedOnce = true;
 			}
 		} catch (err: any) {
-			toast.error(err?.message || (isBn ? 'তালিকা লোড করা যায়নি' : 'Failed to load list'));
+			toast.error(err?.message || (t('ui_failed_to_load_list')));
 		} finally {
 			loading = false;
 		}
@@ -109,10 +109,10 @@
 				);
 				window.location.href = mode === 'merchant' ? '/merchant' : '/rider';
 			} else {
-				toast.error(res.message || (isBn ? 'সুইচ করা যায়নি' : 'Failed to switch'));
+				toast.error(res.message || (t('ui_failed_to_switch')));
 			}
 		} catch (err: any) {
-			toast.error(err?.message || (isBn ? 'সুইচ করা যায়নি' : 'Failed to switch'));
+			toast.error(err?.message || (t('ui_failed_to_switch')));
 		} finally {
 			switchingId = null;
 		}
@@ -125,17 +125,15 @@
 			<Dialog.Title class="flex items-center gap-2 text-base">
 				{#if mode === 'merchant'}
 					<Store class="h-5 w-5 text-amber-500" />
-					{isBn ? 'মার্চেন্ট হিসেবে টেস্ট জয়েন' : 'Join as Merchant (Admin Test)'}
+					{t('ui_join_as_merchant_admin_test')}
 				{:else}
 					<Bike class="h-5 w-5 text-emerald-500" />
-					{isBn ? 'রাইডার হিসেবে টেস্ট জয়েন' : 'Join as Rider (Admin Test)'}
+					{t('ui_join_as_rider_admin_test')}
 				{/if}
 			</Dialog.Title>
 			<Dialog.Description class="flex items-center gap-1.5 text-xs">
 				<ShieldCheck class="h-3.5 w-3.5 text-emerald-500 shrink-0" />
-				{isBn
-					? 'যেকোনো অ্যাকাউন্ট সিলেক্ট করলেই সরাসরি সেই পোর্টালে সব কাজ টেস্ট করতে পারবেন।'
-					: 'Select any account below to enter their live portal with full permissions.'}
+				{t('ui_select_any_account_below_to_enter_their_li')}
 			</Dialog.Description>
 		</Dialog.Header>
 
@@ -146,8 +144,8 @@
 					type="text"
 					bind:value={query}
 					placeholder={mode === 'merchant'
-						? isBn ? 'মার্চেন্টের নাম বা ফোন খুঁজুন...' : 'Search merchant name or phone...'
-						: isBn ? 'রাইডারের নাম বা ফোন খুঁজুন...' : 'Search rider name or phone...'}
+						? t('ui_search_merchant_name_or_phone')
+						: t('ui_search_rider_name_or_phone')}
 					class="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pr-3 pl-8.5 text-xs text-slate-900 focus:border-emerald-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
 				/>
 			</div>
@@ -160,7 +158,7 @@
 				{:else if mode === 'merchant'}
 					{#if filteredMerchants.length === 0}
 						<p class="py-8 text-center text-xs text-slate-400">
-							{isBn ? 'কোনো মার্চেন্ট পাওয়া যায়নি' : 'No merchants found'}
+							{t('ui_no_merchants_found')}
 						</p>
 					{:else}
 						{#each filteredMerchants as m (m.merchant_id)}
@@ -190,7 +188,7 @@
 				{:else}
 					{#if filteredRiders.length === 0}
 						<p class="py-8 text-center text-xs text-slate-400">
-							{isBn ? 'কোনো রাইডার পাওয়া যায়নি' : 'No riders found'}
+							{t('ui_no_riders_found')}
 						</p>
 					{:else}
 						{#each filteredRiders as r (r.driver_id)}
@@ -223,7 +221,7 @@
 
 		<Dialog.Footer>
 			<Button variant="outline" size="sm" onclick={() => (open = false)}>
-				{isBn ? 'বন্ধ করুন' : 'Close'}
+				{t('close_79')}
 			</Button>
 		</Dialog.Footer>
 	</Dialog.Content>

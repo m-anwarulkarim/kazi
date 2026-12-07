@@ -3,7 +3,7 @@
 	import { goto } from '$app/navigation';
 	import { api, ApiError } from '$lib/api';
 	import { auth } from '$lib/stores/auth.svelte';
-	import { i18n, formatPrice } from '$lib/i18n/index.svelte.js';
+	import { i18n, formatPrice, t } from '$lib/i18n/index.svelte.js';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
@@ -55,7 +55,7 @@
 				total = res.data.total || 0;
 			}
 		} catch {
-			toast.error(isBn ? 'রেস্টুরেন্ট লোড হচ্ছে না' : 'Could not load restaurants');
+			toast.error(t('ui_could_not_load_restaurants'));
 		} finally {
 			discoverLoading = false;
 		}
@@ -84,7 +84,7 @@
 		try {
 			const res = await api.post(`/dine-in/reservations/${cancelTarget.id}/cancel`, {});
 			if (res.success) {
-				toast.success(isBn ? 'রিজার্ভেশন বাতিল হয়েছে' : 'Reservation cancelled');
+				toast.success(t('ui_reservation_cancelled'));
 				cancelTarget = null;
 				await loadReservations();
 			} else toast.error(res.error || 'Could not cancel');
@@ -116,7 +116,7 @@
 				date: notifyDate
 			});
 			if (res.success) {
-				toast.success(isBn ? 'টেবিল খালি হলেই জানাবো!' : "We'll notify you when a table opens!");
+				toast.success(t('ui_we_ll_notify_you_when_a_table_opens'));
 				notifyDialog = false;
 			} else toast.error(res.error || 'Could not set notification');
 		} catch (e) {
@@ -165,7 +165,7 @@
 </script>
 
 <svelte:head>
-	<title>{isBn ? 'ডাইন-ইন — রেস্টুরেন্ট বুকিং — KAZI' : 'Dine-In — Restaurant Booking — KAZI'}</title>
+	<title>{t('ui_dine_in_restaurant_booking_kazi')}</title>
 </svelte:head>
 
 <div class="min-h-screen bg-gradient-to-b from-slate-50 via-white to-slate-50 dark:from-slate-950 dark:via-slate-950 dark:to-slate-900">
@@ -186,9 +186,9 @@
 				<div>
 					<h1 class="text-2xl sm:text-3xl font-black text-white flex items-center gap-2">
 						<UtensilsCrossed class="w-7 h-7 text-[#00EB79]" />
-						{isBn ? 'ডাইন-ইন বুকিং' : 'Dine-In Booking'}
+						{t('ui_dine_in_booking')}
 					</h1>
-					<p class="text-sm text-white/50 mt-0.5">{isBn ? 'সেরা রেস্টুরেন্টে টেবিল রিজার্ভ করুন' : 'Reserve tables at the best restaurants'}</p>
+					<p class="text-sm text-white/50 mt-0.5">{t('ui_reserve_tables_at_the_best_restaurants')}</p>
 				</div>
 			</div>
 
@@ -200,7 +200,7 @@
 					onclick={() => (tab = 'discover')}
 				>
 					<Search class="w-4 h-4" />
-					{isBn ? 'রেস্টুরেন্ট খুঁজুন' : 'Find Restaurants'}
+					{t('ui_find_restaurants')}
 				</button>
 				<button
 					class="flex-1 flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-bold transition-all cursor-pointer
@@ -208,7 +208,7 @@
 					onclick={() => { tab = 'reservations'; if (!reservations.length && auth.isLoggedIn) loadReservations(); }}
 				>
 					<CalendarCheck class="w-4 h-4" />
-					{isBn ? 'আমার বুকিং' : 'My Bookings'}
+					{t('ui_my_bookings')}
 					{#if upcomingRes.length}
 						<span class="ml-1 w-5 h-5 rounded-full bg-white text-[#04110D] text-[10px] font-black flex items-center justify-center">{upcomingRes.length}</span>
 					{/if}
@@ -229,7 +229,7 @@
 							bind:value={searchQ}
 							onsubmit={() => { page_ = 1; loadRestaurants(); }}
 							onclear={() => { page_ = 1; loadRestaurants(); }}
-							placeholder={isBn ? 'রেস্টুরেন্ট বা এলাকা খুঁজুন (ভয়েস/ছবি/টেক্সট)...' : 'Search restaurants or areas (text, voice, photo)...'}
+							placeholder={t('ui_search_restaurants_or_areas_text_voice_pho')}
 							inputClass="h-11 rounded-2xl border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-sm font-medium shadow-sm"
 						/>
 					</div>
@@ -262,8 +262,8 @@
 			{:else if restaurants.length === 0}
 				<div class="text-center py-20">
 					<Store class="w-12 h-12 text-slate-300 mx-auto mb-3" />
-					<p class="text-sm font-semibold text-slate-500">{isBn ? 'কোনো রেস্টুরেন্ট পাওয়া যায়নি' : 'No restaurants found'}</p>
-					<p class="text-xs text-slate-400 mt-1">{isBn ? 'অন্য কিছু দিয়ে খুঁজুন' : 'Try a different search'}</p>
+					<p class="text-sm font-semibold text-slate-500">{t('ui_no_restaurants_found')}</p>
+					<p class="text-xs text-slate-400 mt-1">{t('ui_try_a_different_search')}</p>
 				</div>
 			{:else}
 				<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mt-2">
@@ -288,11 +288,11 @@
 								<!-- Availability Badge -->
 								{#if r.available_slots > 0}
 									<div class="absolute top-3 right-3 bg-[#00EB79] text-[#04110D] text-[10px] font-black px-2.5 py-1 rounded-full shadow-lg shadow-emerald-500/30">
-										{r.available_slots} {isBn ? 'টা খালি' : 'slots'}
+										{r.available_slots} {t('ui_slots')}
 									</div>
 								{:else if r.has_floor_plan}
 									<div class="absolute top-3 right-3 bg-rose-500 text-white text-[10px] font-black px-2.5 py-1 rounded-full">
-										{isBn ? 'পূর্ণ' : 'Full'}
+										{t('ui_full_2')}
 									</div>
 								{/if}
 							</div>
@@ -331,11 +331,11 @@
 											onclick={(e) => { e.stopPropagation(); openNotify(r); }}
 											class="flex items-center gap-1 text-[11px] font-bold text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 cursor-pointer"
 										>
-											<Bell class="w-3 h-3" />{isBn ? 'জানাও' : 'Notify Me'}
+											<Bell class="w-3 h-3" />{t('ui_notify_me')}
 										</button>
 									{:else}
 										<span class="flex items-center gap-1 text-[11px] font-bold text-[#00B860]">
-											{isBn ? 'বুক করুন' : 'Book'} <ArrowRight class="w-3 h-3" />
+											{t('book_168')} <ArrowRight class="w-3 h-3" />
 										</span>
 									{/if}
 								</div>
@@ -352,11 +352,11 @@
 				{#if total > 20}
 					<div class="flex justify-center gap-2 pt-6">
 						<Button variant="outline" size="sm" disabled={page_ <= 1} onclick={() => { page_--; loadRestaurants(); }} class="rounded-xl text-xs font-bold cursor-pointer">
-							{isBn ? 'আগে' : 'Previous'}
+							{t('ui_previous')}
 						</Button>
 						<span class="flex items-center text-xs text-slate-500 font-mono px-2">{page_} / {Math.ceil(total / 20)}</span>
 						<Button variant="outline" size="sm" disabled={page_ >= Math.ceil(total / 20)} onclick={() => { page_++; loadRestaurants(); }} class="rounded-xl text-xs font-bold cursor-pointer">
-							{isBn ? 'পরে' : 'Next'}
+							{t('ui_next')}
 						</Button>
 					</div>
 				{/if}
@@ -367,18 +367,18 @@
 			{#if !auth.isLoggedIn}
 				<div class="text-center py-20">
 					<CalendarCheck class="w-12 h-12 text-slate-300 mx-auto mb-3" />
-					<p class="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-3">{isBn ? 'আপনার বুকিং দেখতে লগইন করুন' : 'Sign in to view your bookings'}</p>
-					<a href="/auth/login?redirect=/dine-in"><Button class="bg-[#00EB79] text-[#04110D] font-bold rounded-xl cursor-pointer">{isBn ? 'লগইন করুন' : 'Sign In'}</Button></a>
+					<p class="text-sm font-semibold text-slate-700 dark:text-slate-300 mb-3">{t('ui_sign_in_to_view_your_bookings')}</p>
+					<a href="/auth/login?redirect=/dine-in"><Button class="bg-[#00EB79] text-[#04110D] font-bold rounded-xl cursor-pointer">{t('ui_sign_in_2')}</Button></a>
 				</div>
 			{:else if resLoading}
 				<div class="py-16 text-center"><Loader2 class="w-8 h-8 animate-spin text-[#00EB79] mx-auto" /></div>
 			{:else if reservations.length === 0}
 				<div class="text-center py-20">
 					<CalendarCheck class="w-12 h-12 text-slate-300 mx-auto mb-3" />
-					<p class="text-sm font-semibold text-slate-500">{isBn ? 'এখনো কোনো বুকিং নেই' : 'No bookings yet'}</p>
-					<p class="text-xs text-slate-400 mt-1 mb-4">{isBn ? 'রেস্টুরেন্ট খুঁজে টেবিল বুক করুন' : 'Find a restaurant and book a table'}</p>
+					<p class="text-sm font-semibold text-slate-500">{t('ui_no_bookings_yet')}</p>
+					<p class="text-xs text-slate-400 mt-1 mb-4">{t('ui_find_a_restaurant_and_book_a_table')}</p>
 					<Button onclick={() => (tab = 'discover')} class="bg-[#00EB79] text-[#04110D] font-bold rounded-xl cursor-pointer gap-1">
-						<Search class="w-4 h-4" />{isBn ? 'রেস্টুরেন্ট খুঁজুন' : 'Find Restaurants'}
+						<Search class="w-4 h-4" />{t('ui_find_restaurants')}
 					</Button>
 				</div>
 			{:else}
@@ -387,7 +387,7 @@
 					<div class="mb-6">
 						<h2 class="text-sm font-extrabold uppercase tracking-wider text-slate-400 mb-3 flex items-center gap-1.5">
 							<Sparkles class="w-4 h-4 text-[#00EB79]" />
-							{isBn ? 'আসন্ন বুকিং' : 'Upcoming'}
+							{t('ui_upcoming')}
 						</h2>
 						<div class="space-y-3">
 							{#each upcomingRes as res (res.id)}
@@ -423,17 +423,17 @@
 										<div class="rounded-xl bg-slate-50 dark:bg-slate-800/50 p-2.5 text-center">
 											<Users class="w-4 h-4 mx-auto text-slate-400 mb-1" />
 											<div class="text-xs font-black text-slate-900 dark:text-white">{res.party_size}</div>
-											<div class="text-[11px] text-slate-500">{isBn ? 'জন' : 'guests'}</div>
+											<div class="text-[11px] text-slate-500">{t('ui_guests_3')}</div>
 										</div>
 										<div class="rounded-xl bg-slate-50 dark:bg-slate-800/50 p-2.5 text-center">
 											<UtensilsCrossed class="w-4 h-4 mx-auto text-slate-400 mb-1" />
-											<div class="text-xs font-black text-slate-900 dark:text-white">{res.table_code || (res.area_name || (isBn ? 'অটো' : 'Auto'))}</div>
-											<div class="text-[11px] text-slate-500">{isBn ? 'টেবিল' : 'table'}</div>
+											<div class="text-xs font-black text-slate-900 dark:text-white">{res.table_code || (res.area_name || (t('auto')))}</div>
+											<div class="text-[11px] text-slate-500">{t('ui_table')}</div>
 										</div>
 										<div class="rounded-xl bg-slate-50 dark:bg-slate-800/50 p-2.5 text-center">
 											<QrCode class="w-4 h-4 mx-auto text-indigo-500 mb-1" />
 											<div class="text-xs font-black font-mono text-indigo-600 dark:text-indigo-400">{res.qr_token}</div>
-											<div class="text-[11px] text-slate-500">{isBn ? 'পাস কোড' : 'pass'}</div>
+											<div class="text-[11px] text-slate-500">{t('ui_pass')}</div>
 										</div>
 									</div>
 
@@ -442,17 +442,17 @@
 										<div class="flex flex-wrap gap-1.5">
 											{#if res.has_preorder}
 												<span class="inline-flex items-center gap-1 text-[10px] font-bold bg-orange-50 dark:bg-orange-900/20 text-orange-700 dark:text-orange-300 px-2 py-0.5 rounded-full">
-													<ChefHat class="w-3 h-3" />{isBn ? 'প্রি-অর্ডার' : 'Pre-order'}
+													<ChefHat class="w-3 h-3" />{t('ui_pre_order')}
 												</span>
 											{/if}
 											{#if res.has_group_order}
 												<span class="inline-flex items-center gap-1 text-[10px] font-bold bg-purple-50 dark:bg-purple-900/20 text-purple-700 dark:text-purple-300 px-2 py-0.5 rounded-full">
-													<UsersRound class="w-3 h-3" />{isBn ? 'গ্রুপ অর্ডার' : 'Group Order'}
+													<UsersRound class="w-3 h-3" />{t('group_order')}
 												</span>
 											{/if}
 											{#if res.bill_split_mode && res.bill_split_mode !== 'single'}
 												<span class="inline-flex items-center gap-1 text-[10px] font-bold bg-teal-50 dark:bg-teal-900/20 text-teal-700 dark:text-teal-300 px-2 py-0.5 rounded-full">
-													<SplitSquareVertical class="w-3 h-3" />{isBn ? 'বিল স্প্লিট' : 'Bill Split'}
+													<SplitSquareVertical class="w-3 h-3" />{t('ui_bill_split')}
 												</span>
 											{/if}
 											{#if res.special_requests}
@@ -472,7 +472,7 @@
 												onclick={() => (cancelTarget = res)}
 												class="h-8 px-3 rounded-xl text-[11px] font-bold text-rose-600 border-rose-200 dark:border-rose-900 cursor-pointer gap-1 hover:bg-rose-50 dark:hover:bg-rose-950/30"
 											>
-												<XCircle class="w-3.5 h-3.5" />{isBn ? 'বাতিল' : 'Cancel'}
+												<XCircle class="w-3.5 h-3.5" />{t('p4_cancel')}
 											</Button>
 										</div>
 									{/if}
@@ -483,7 +483,7 @@
 											onclick={() => goto(`/dine-in/review/${res.id}`)}
 											class="w-full flex items-center justify-center gap-1.5 h-9 rounded-xl bg-gradient-to-r from-amber-50 to-orange-50 dark:from-amber-950/30 dark:to-orange-950/30 border border-amber-200 dark:border-amber-900 text-sm font-bold text-amber-700 dark:text-amber-300 cursor-pointer hover:shadow-sm transition-shadow"
 										>
-											<Star class="w-4 h-4" />{isBn ? 'এই ভিজিটের রিভিউ দিন' : 'Rate your visit'}
+											<Star class="w-4 h-4" />{t('ui_rate_your_visit')}
 										</button>
 									{/if}
 								</div>
@@ -496,7 +496,7 @@
 				{#if pastRes.length > 0}
 					<div>
 						<h2 class="text-sm font-extrabold uppercase tracking-wider text-slate-400 mb-3">
-							{isBn ? 'আগের বুকিং' : 'Past Bookings'}
+							{t('ui_past_bookings')}
 						</h2>
 						<div class="space-y-2">
 							{#each pastRes as res (res.id)}
@@ -507,7 +507,7 @@
 										</div>
 										<div class="min-w-0">
 											<p class="text-sm font-bold text-slate-700 dark:text-slate-300 truncate">{res.merchant_name}</p>
-											<p class="text-[11px] text-slate-400">{fmtDate(res.reservation_time)} · {res.party_size} {isBn ? 'জন' : 'guests'}</p>
+											<p class="text-[11px] text-slate-400">{fmtDate(res.reservation_time)} · {res.party_size} {t('ui_guests_3')}</p>
 										</div>
 									</div>
 									<Badge class="text-[10px] font-bold shrink-0 {statusColors[res.status] || ''}">
@@ -529,29 +529,29 @@
 		<Dialog.Header>
 			<Dialog.Title class="flex items-center gap-2">
 				<Bell class="w-5 h-5 text-indigo-500" />
-				{isBn ? 'টেবিল খালি হলে জানাও' : 'Notify When Available'}
+				{t('ui_notify_when_available')}
 			</Dialog.Title>
 			<Dialog.Description class="text-xs text-slate-500">
-				{notifyMerchant?.business_name} — {isBn ? 'ক্যান্সেলেশন হলে সাথে সাথে জানাবো' : "We'll alert you instantly on a cancellation"}
+				{notifyMerchant?.business_name} — {t('ui_we_ll_alert_you_instantly_on_a_cancellatio')}
 			</Dialog.Description>
 		</Dialog.Header>
 		<div class="space-y-3 py-2">
 			<div class="grid grid-cols-2 gap-3">
 				<div>
-					<label class="text-xs font-bold text-slate-600">{isBn ? 'কতজন' : 'Party Size'}</label>
+					<label class="text-xs font-bold text-slate-600">{t('ui_party_size')}</label>
 					<Input type="number" bind:value={notifyParty} min={1} max={20} class="h-9 rounded-xl mt-1" />
 				</div>
 				<div>
-					<label class="text-xs font-bold text-slate-600">{isBn ? 'তারিখ' : 'Date'}</label>
+					<label class="text-xs font-bold text-slate-600">{t('ref_col_date')}</label>
 					<Input type="date" bind:value={notifyDate} class="h-9 rounded-xl mt-1" />
 				</div>
 			</div>
 		</div>
 		<Dialog.Footer class="gap-2">
-			<Button variant="outline" onclick={() => (notifyDialog = false)} class="rounded-xl text-xs cursor-pointer">{isBn ? 'বাদ দিন' : 'Cancel'}</Button>
+			<Button variant="outline" onclick={() => (notifyDialog = false)} class="rounded-xl text-xs cursor-pointer">{t('ui_cancel_2')}</Button>
 			<Button onclick={submitNotify} disabled={notifySubmitting} class="rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer gap-1">
 				{#if notifySubmitting}<Loader2 class="w-3 h-3 animate-spin" />{/if}
-				<Bell class="w-3.5 h-3.5" />{isBn ? 'নোটিফাই সেট করুন' : 'Set Notification'}
+				<Bell class="w-3.5 h-3.5" />{t('ui_set_notification')}
 			</Button>
 		</Dialog.Footer>
 	</Dialog.Content>
@@ -561,14 +561,14 @@
 <Dialog.Root open={!!cancelTarget} onOpenChange={(o) => !o && (cancelTarget = null)}>
 	<Dialog.Content class="max-w-sm rounded-3xl">
 		<Dialog.Header>
-			<Dialog.Title class="text-rose-600">{isBn ? 'রিজার্ভেশন বাতিল?' : 'Cancel Reservation?'}</Dialog.Title>
+			<Dialog.Title class="text-rose-600">{t('ui_cancel_reservation')}</Dialog.Title>
 			<Dialog.Description class="text-xs">{cancelTarget?.merchant_name} · {cancelTarget?.qr_token}</Dialog.Description>
 		</Dialog.Header>
 		<Dialog.Footer class="gap-2">
-			<Button variant="outline" onclick={() => (cancelTarget = null)} class="rounded-xl text-xs cursor-pointer">{isBn ? 'না' : 'No'}</Button>
+			<Button variant="outline" onclick={() => (cancelTarget = null)} class="rounded-xl text-xs cursor-pointer">{t('no')}</Button>
 			<Button variant="destructive" onclick={confirmCancel} disabled={cancelling} class="rounded-xl text-xs font-bold cursor-pointer gap-1">
 				{#if cancelling}<Loader2 class="w-3 h-3 animate-spin" />{/if}
-				{isBn ? 'হ্যাঁ, বাতিল করুন' : 'Yes, Cancel'}
+				{t('yes_cancel_106')}
 			</Button>
 		</Dialog.Footer>
 	</Dialog.Content>

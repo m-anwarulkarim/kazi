@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import { Megaphone, Target, Layers } from 'lucide-svelte';
 
 	let {
@@ -31,14 +31,14 @@
 					<Megaphone class="w-3.5 h-3.5" />
 				</span>
 				<div class="min-w-0">
-					<div class="text-xs font-black truncate">{isBn ? '১. ক্যাম্পেইন এডিট' : '1. Edit Campaign'}</div>
-					<div class="text-[10px] text-slate-500 truncate">{activeLevel === 1 ? (isBn ? 'বর্তমান ধাপ' : 'Current') : (isBn ? 'ক্লিক করে এডিট করুন' : 'Click to edit')}</div>
+					<div class="text-xs font-black truncate">{t('ui_lbl_1_edit_campaign')}</div>
+					<div class="text-[10px] text-slate-500 truncate">{activeLevel === 1 ? (t('ui_current')) : (t('ui_click_to_edit'))}</div>
 				</div>
 			</a>
 		{:else}
 			<div class="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl border border-slate-100 bg-slate-50/50 opacity-50">
 				<span class="w-7 h-7 rounded-lg bg-slate-200 text-slate-500 flex items-center justify-center shrink-0"><Megaphone class="w-3.5 h-3.5" /></span>
-				<div class="text-xs font-bold text-slate-500">{isBn ? '১. ক্যাম্পেইন' : '1. Campaign'}</div>
+				<div class="text-xs font-bold text-slate-500">{t('ui_lbl_1_campaign')}</div>
 			</div>
 		{/if}
 
@@ -54,8 +54,8 @@
 					<Target class="w-3.5 h-3.5" />
 				</span>
 				<div class="min-w-0">
-					<div class="text-xs font-black truncate">{isBn ? '২. অ্যাড সেট এডিট' : '2. Edit Ad Set'}</div>
-					<div class="text-[10px] text-slate-500 truncate">{activeLevel === 2 ? (isBn ? 'বর্তমান ধাপ' : 'Current') : (isBn ? 'টার্গেটিং ও বিড এডিট' : 'Edit targeting & bid')}</div>
+					<div class="text-xs font-black truncate">{t('ui_lbl_2_edit_ad_set')}</div>
+					<div class="text-[10px] text-slate-500 truncate">{activeLevel === 2 ? (t('ui_current')) : (t('ui_edit_targeting_bid'))}</div>
 				</div>
 			</a>
 		{:else if campaignId}
@@ -65,14 +65,14 @@
 			>
 				<span class="w-7 h-7 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0"><Target class="w-3.5 h-3.5" /></span>
 				<div class="min-w-0">
-					<div class="text-xs font-black truncate">{isBn ? '২. অ্যাড সেট তৈরি করুন' : '2. Create Ad Set'}</div>
-					<div class="text-[10px] text-indigo-500 truncate">{isBn ? 'এখনো কোনো অ্যাড সেট নেই' : 'No ad set yet'}</div>
+					<div class="text-xs font-black truncate">{t('ui_lbl_2_create_ad_set')}</div>
+					<div class="text-[10px] text-indigo-500 truncate">{t('ui_no_ad_set_yet')}</div>
 				</div>
 			</a>
 		{:else}
 			<div class="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl border border-slate-100 bg-slate-50/50 opacity-50">
 				<span class="w-7 h-7 rounded-lg bg-slate-200 text-slate-500 flex items-center justify-center shrink-0"><Target class="w-3.5 h-3.5" /></span>
-				<div class="text-xs font-bold text-slate-500">{isBn ? '২. অ্যাড সেট' : '2. Ad Set'}</div>
+				<div class="text-xs font-bold text-slate-500">{t('ui_lbl_2_ad_set')}</div>
 			</div>
 		{/if}
 
@@ -88,8 +88,8 @@
 					<Layers class="w-3.5 h-3.5" />
 				</span>
 				<div class="min-w-0">
-					<div class="text-xs font-black truncate">{isBn ? '৩. ক্রিয়েটিভ এডিট' : '3. Edit Creative'}</div>
-					<div class="text-[10px] text-slate-500 truncate">{activeLevel === 3 ? (isBn ? 'বর্তমান ধাপ' : 'Current') : (isBn ? 'ছবি, টেক্সট ও স্টাইল এডিট' : 'Edit media & styles')}</div>
+					<div class="text-xs font-black truncate">{t('ui_lbl_3_edit_creative')}</div>
+					<div class="text-[10px] text-slate-500 truncate">{activeLevel === 3 ? (t('ui_current')) : (t('ui_edit_media_styles'))}</div>
 				</div>
 			</a>
 		{:else if campaignId && adSetId}
@@ -99,14 +99,14 @@
 			>
 				<span class="w-7 h-7 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0"><Layers class="w-3.5 h-3.5" /></span>
 				<div class="min-w-0">
-					<div class="text-xs font-black truncate">{isBn ? '৩. ক্রিয়েটিভ তৈরি করুন' : '3. Create Creative'}</div>
-					<div class="text-[10px] text-indigo-500 truncate">{isBn ? 'এখনো কোনো ক্রিয়েটিভ নেই' : 'No creative yet'}</div>
+					<div class="text-xs font-black truncate">{t('ui_lbl_3_create_creative')}</div>
+					<div class="text-[10px] text-indigo-500 truncate">{t('ui_no_creative_yet')}</div>
 				</div>
 			</a>
 		{:else}
 			<div class="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl border border-slate-100 bg-slate-50/50 opacity-50">
 				<span class="w-7 h-7 rounded-lg bg-slate-200 text-slate-500 flex items-center justify-center shrink-0"><Layers class="w-3.5 h-3.5" /></span>
-				<div class="text-xs font-bold text-slate-500">{isBn ? '৩. ক্রিয়েটিভ' : '3. Creative'}</div>
+				<div class="text-xs font-bold text-slate-500">{t('ui_lbl_3_creative')}</div>
 			</div>
 		{/if}
 	</div>

@@ -110,10 +110,10 @@
 				>
 					{#if selectedAlertIds.size > 0 && selectedAlertIds.size === filteredAlerts.length}
 						<CheckSquare class="w-3.5 h-3.5 text-rose-600" />
-						<span>{isBn ? 'সবগুলো বাতিল করুন' : 'Deselect All'}</span>
+						<span>{t('ui_deselect_all')}</span>
 					{:else}
 						<Square class="w-3.5 h-3.5" />
-						<span>{isBn ? 'সব নির্বাচন করুন' : 'Select All'}</span>
+						<span>{t('ui_select_all_2')}</span>
 					{/if}
 				</button>
 			{/if}
@@ -136,7 +136,7 @@
 			<div class="flex items-center gap-2">
 				<span class="w-2 h-2 rounded-full bg-rose-500 animate-pulse"></span>
 				<span class="text-xs font-bold">
-					{selectedAlertIds.size} {isBn ? 'টি অ্যালার্ট নির্বাচিত' : 'alerts selected'}
+					{selectedAlertIds.size} {t('ui_alerts_selected')}
 				</span>
 			</div>
 
@@ -148,7 +148,7 @@
 					class="h-7 text-xs font-bold text-emerald-400 border-emerald-600 bg-emerald-950/60 hover:bg-emerald-900"
 				>
 					<CheckCircle2 class="w-3 h-3 mr-1" />
-					{isBn ? 'একসাথে সমাধান' : 'Bulk Resolve'}
+					{t('ui_bulk_resolve')}
 				</Button>
 
 				<Button
@@ -158,7 +158,7 @@
 					class="h-7 text-xs font-bold text-amber-400 border-amber-600 bg-amber-950/60 hover:bg-amber-900"
 				>
 					<Eye class="w-3 h-3 mr-1" />
-					{isBn ? 'তদন্তাধীন' : 'Bulk Investigate'}
+					{t('ui_bulk_investigate')}
 				</Button>
 
 				<Button
@@ -168,7 +168,7 @@
 					class="h-7 text-xs font-bold text-slate-300 border-slate-600 hover:bg-slate-800"
 				>
 					<XCircle class="w-3 h-3 mr-1" />
-					{isBn ? 'খারিজ' : 'Bulk Dismiss'}
+					{t('ui_bulk_dismiss')}
 				</Button>
 
 				<Button
@@ -177,7 +177,7 @@
 					onclick={() => (selectedAlertIds = new Set())}
 					class="h-7 text-xs text-slate-400 hover:text-white"
 				>
-					{isBn ? 'বাতিল' : 'Clear'}
+					{t('ui_clear')}
 				</Button>
 			</div>
 		</div>
@@ -218,7 +218,7 @@
 						onclick={resetFilters}
 						class="rounded-xl text-xs border-slate-200 dark:border-slate-700 cursor-pointer"
 					>
-						{isBn ? 'ফিল্টার রিসেট করুন' : 'Reset Filters'}
+						{t('p4_reset_filters')}
 					</Button>
 				{/if}
 			</CardContent>
@@ -250,7 +250,7 @@
 									type="button"
 									onclick={() => toggleSelect(al.id)}
 									class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-0.5 rounded cursor-pointer"
-									title={isBn ? 'নির্বাচন করুন' : 'Select alert'}
+									title={t('ui_select_alert')}
 								>
 									{#if isSelected}
 										<CheckSquare class="w-4 h-4 text-rose-600" />
@@ -326,7 +326,7 @@
 									<div class="flex items-center gap-1.5 flex-wrap">
 										<span class="inline-flex items-center gap-1 font-semibold text-slate-800 dark:text-slate-200">
 											<User class="w-3.5 h-3.5 text-slate-400" />
-											<span>{al.user_name || (isBn ? 'গ্রাহক' : 'Customer')}</span>
+											<span>{al.user_name || (t('ref_col_customer'))}</span>
 										</span>
 
 										{#if al.user_phone}
@@ -341,10 +341,10 @@
 												type="button"
 												onclick={() => openTrustModal(al.user_id!, al.user_name, al.user_phone)}
 												class="inline-flex items-center gap-1 text-[11px] font-bold text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800/60 px-2 py-0.5 rounded-md hover:shadow-2xs transition-all cursor-pointer"
-												title={isBn ? 'গ্রাহকের অতীত অর্ডার ও বাতিল হিস্ট্রি দেখুন' : 'View customer trust history'}
+												title={t('ui_view_customer_trust_history')}
 											>
 												<Sparkles class="w-3 h-3" />
-												<span>{isBn ? 'ট্রাস্ট হিস্ট্রি' : 'Trust Score'}</span>
+												<span>{t('ui_trust_score')}</span>
 											</button>
 
 											<!-- Direct Suspend User Pill -->
@@ -353,14 +353,14 @@
 												disabled={isSuspending}
 												onclick={() => openSuspendModal(al.user_id!, al.user_name, al.user_phone)}
 												class="inline-flex items-center gap-1 text-[11px] font-bold text-rose-600 dark:text-rose-400 hover:text-rose-700 bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800/60 px-2 py-0.5 rounded-md hover:shadow-2xs transition-all cursor-pointer"
-												title={isBn ? 'এই গ্রাহকের একাউন্ট সরাসরি স্থগিত করুন' : 'Suspend this customer account'}
+												title={t('ui_suspend_this_customer_account')}
 											>
 												{#if isSuspending}
 													<Loader2 class="w-3 h-3 animate-spin" />
 												{:else}
 													<UserX class="w-3 h-3" />
 												{/if}
-												<span>{isBn ? 'সাসপেন্ড' : 'Ban User'}</span>
+												<span>{t('ui_ban_user')}</span>
 											</button>
 										{/if}
 									</div>
@@ -374,7 +374,7 @@
 											href="/admin/orders/{al.order_id}"
 											target="_blank"
 											class="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 hover:underline font-mono font-bold text-xs"
-											title={isBn ? 'অর্ডার ডিটেইলস নতুন ট্যাবে দেখুন' : 'Inspect order details'}
+											title={t('ui_inspect_order_details')}
 										>
 											<ShoppingBag class="w-3.5 h-3.5" />
 											<span>#{al.order_number || (al.order_id ? al.order_id.slice(0, 8) : '')}</span>
@@ -386,14 +386,14 @@
 												disabled={isCancelling}
 												onclick={() => openCancelOrderModal(al.order_id!, al.order_number)}
 												class="inline-flex items-center gap-1 text-[11px] font-bold text-rose-600 dark:text-rose-400 hover:text-rose-700 bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800/60 px-2 py-0.5 rounded-md hover:shadow-2xs transition-all cursor-pointer"
-												title={isBn ? 'খাবার তৈরির আগেই এই ভুয়া অর্ডার বাতিল করুন' : 'Cancel this fraudulent order immediately'}
+												title={t('ui_cancel_this_fraudulent_order_immediately')}
 											>
 												{#if isCancelling}
 													<Loader2 class="w-3 h-3 animate-spin" />
 												{:else}
 													<XCircle class="w-3 h-3" />
 												{/if}
-												<span>{isBn ? 'অর্ডার বাতিল' : 'Cancel Order'}</span>
+												<span>{t('ord_detail_btn_cancel')}</span>
 											</button>
 										{/if}
 									</div>

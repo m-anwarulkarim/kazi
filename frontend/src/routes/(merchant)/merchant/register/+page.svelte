@@ -5,7 +5,7 @@
   import { api } from "$lib/api";
   import { country } from "$lib/stores/country.svelte";
   import { userLocation, type PlaceSuggestion } from "$lib/stores/location.svelte";
-  import { i18n } from "$lib/i18n/index.svelte.js";
+  import { i18n, t } from "$lib/i18n/index.svelte.js";
   import { WORLD_COUNTRY_DIALS } from "$lib/data/country-dial-codes";
   import { getAllBusinessTypes } from "$lib/config/business-types";
   import { businessTypeRegistry } from "$lib/config/business-types-registry.svelte";
@@ -338,13 +338,13 @@
         <div class="space-y-2 mb-6">
           <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-orange-500/15 border border-orange-500/30 text-orange-600 text-xs font-bold mb-1">
             <Store class="w-3.5 h-3.5 text-orange-500" />
-            <span>{isBn ? "নতুন মার্চেন্ট নিবন্ধন" : "New Merchant Registration"}</span>
+            <span>{t('ui_new_merchant_registration')}</span>
           </div>
           <h1 class="text-3xl sm:text-4xl font-black tracking-tight text-foreground">
-            {isBn ? "মার্চেন্ট হিসেবে যুক্ত হোন" : "Become a merchant"}
+            {t('ui_become_a_merchant')}
           </h1>
           <p class="text-sm text-muted-foreground">
-            {isBn ? "একটি দোকান বা বড় ব্র্যান্ড — সাইন-আপ করতে মাত্র দুই মিনিট লাগবে।" : "One shop or a national brand: sign-up takes two minutes."}
+            {t('ui_one_shop_or_a_national_brand_sign_up_takes')}
           </p>
         </div>
 
@@ -353,7 +353,7 @@
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div class="space-y-1.5">
               <Label for="ms-business-name" class="text-xs font-semibold text-foreground/80">
-                {isBn ? "দোকান বা ব্যবসার নাম" : "Business name"}
+                {t('ui_business_name')}
               </Label>
               <div class="relative">
                 <Store class="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none z-10" />
@@ -371,7 +371,7 @@
 
             <div class="space-y-1.5">
               <Label for="ms-your-name" class="text-xs font-semibold text-foreground/80">
-                {isBn ? "আপনার নাম" : "Your name"}
+                {t('co_name')}
               </Label>
               <div class="relative">
                 <User class="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none z-10" />
@@ -393,19 +393,19 @@
             <div class="space-y-2">
               <div class="flex items-center justify-between gap-2">
                 <Label for="ms-phone" class="text-xs font-semibold text-foreground/80">
-                  {isBn ? "মোবাইল নম্বর" : "Mobile number"}
+                  {t('mobile_number_23')}
                 </Label>
                 {#if phoneAvailability === "checking"}
                   <span class="text-[11px] text-muted-foreground inline-flex items-center gap-1">
-                    <Loader2 class="w-3 h-3 animate-spin" /> {isBn ? "যাচাই হচ্ছে..." : "Checking..."}
+                    <Loader2 class="w-3 h-3 animate-spin" /> {t('checking')}
                   </span>
                 {:else if phoneAvailability === "taken"}
                   <span class="text-[11px] font-semibold text-destructive inline-flex items-center gap-1">
-                    <XCircle class="w-3 h-3" /> {isBn ? "আগে থেকেই নিবন্ধিত" : "Already registered"}
+                    <XCircle class="w-3 h-3" /> {t('ui_already_registered')}
                   </span>
                 {:else if phoneAvailability === "available"}
                   <span class="text-[11px] font-semibold text-emerald-600 inline-flex items-center gap-1">
-                    <CheckCircle2 class="w-3 h-3" /> {isBn ? "উপলব্ধ" : "Available"}
+                    <CheckCircle2 class="w-3 h-3" /> {t('available')}
                   </span>
                 {:else if phoneValid}
                   <span class="text-[11px] font-semibold text-amber-600 inline-flex items-center gap-1">
@@ -477,12 +477,12 @@
               </div>
               {#if phoneAvailability === "taken"}
                 <p class="text-[11px] text-destructive font-medium">
-                  {isBn ? "এই নম্বরে আগে থেকেই একটি অ্যাকাউন্ট আছে।" : "This mobile number is already registered."}
-                  <a href="/merchant/login" class="underline font-semibold">{isBn ? "সাইন ইন করুন" : "Sign in instead"}</a>
+                  {t('ui_this_mobile_number_is_already_registered')}
+                  <a href="/merchant/login" class="underline font-semibold">{t('ui_sign_in_instead')}</a>
                 </p>
               {/if}
               <div class="flex items-center gap-2 text-xs text-muted-foreground">
-                <span>{isBn ? "কোড পাঠান:" : "Send the code by"}</span>
+                <span>{t('ui_send_the_code_by')}</span>
                 <div class="inline-flex rounded-full bg-muted border border-border p-0.5">
                   <button
                     type="button"
@@ -509,19 +509,19 @@
             <div class="space-y-1.5">
               <div class="flex items-center justify-between gap-2">
                 <Label for="ms-email" class="text-xs font-semibold text-foreground/80">
-                  {isBn ? "ইমেইল অ্যাড্রেস" : "Email address"}
+                  {t('ui_email_address')}
                 </Label>
                 {#if emailAvailability === "checking"}
                   <span class="text-[11px] text-muted-foreground inline-flex items-center gap-1">
-                    <Loader2 class="w-3 h-3 animate-spin" /> {isBn ? "যাচাই হচ্ছে..." : "Checking..."}
+                    <Loader2 class="w-3 h-3 animate-spin" /> {t('checking')}
                   </span>
                 {:else if emailAvailability === "taken"}
                   <span class="text-[11px] font-semibold text-destructive inline-flex items-center gap-1">
-                    <XCircle class="w-3 h-3" /> {isBn ? "আগে থেকেই নিবন্ধিত" : "Already registered"}
+                    <XCircle class="w-3 h-3" /> {t('ui_already_registered')}
                   </span>
                 {:else if emailAvailability === "available"}
                   <span class="text-[11px] font-semibold text-emerald-600 inline-flex items-center gap-1">
-                    <CheckCircle2 class="w-3 h-3" /> {isBn ? "উপলব্ধ" : "Available"}
+                    <CheckCircle2 class="w-3 h-3" /> {t('available')}
                   </span>
                 {/if}
               </div>
@@ -541,12 +541,12 @@
               </div>
               {#if emailAvailability === "taken"}
                 <p class="text-[11px] text-destructive font-medium">
-                  {isBn ? "এই ইমেইলে আগে থেকেই একটি অ্যাকাউন্ট আছে।" : "This email address is already registered."}
-                  <a href="/merchant/login" class="underline font-semibold">{isBn ? "সাইন ইন করুন" : "Sign in instead"}</a>
+                  {t('ui_this_email_address_is_already_registered')}
+                  <a href="/merchant/login" class="underline font-semibold">{t('ui_sign_in_instead')}</a>
                 </p>
               {:else}
                 <p class="text-[11px] text-muted-foreground leading-snug">
-                  {isBn ? "কনফার্ম করার জন্য ইমেইলে কোড পাঠানো হবে।" : "We will email a code to confirm it. You can sign in with it or your mobile."}
+                  {t('ui_we_will_email_a_code_to_confirm_it_you_can')}
                 </p>
               {/if}
             </div>
@@ -556,7 +556,7 @@
           <div class="space-y-1.5 relative">
             <div class="flex items-center justify-between gap-2">
               <Label for="ms-pickup-address" class="text-xs font-semibold text-foreground/80">
-                {isBn ? "স্টোর / পিকআপ ঠিকানা" : "Store / Pickup address"}
+                {t('ui_store_pickup_address')}
               </Label>
               {#if pinnedLat !== null && pinnedLng !== null}
                 <span class="text-[11px] font-semibold text-amber-600">
@@ -607,7 +607,7 @@
           <!-- Business Type Shadcn Select (Single line right above Password) -->
           <div class="space-y-1.5">
             <Label for="ms-business-type" class="text-xs font-semibold text-foreground/80">
-              {isBn ? "ব্যবসার ধরন" : "Business type"}
+              {t('ui_business_type')}
             </Label>
             <Select.Root type="single" bind:value={businessType}>
               {@const ActiveIcon = isOtherType ? Sparkles : activeVertical.icon}
@@ -616,7 +616,7 @@
                   <ActiveIcon class="w-4 h-4 text-amber-600 shrink-0" />
                   <span class="truncate">
                     {isOtherType
-                      ? isBn ? "অন্যান্য (নতুন ধরন)" : "Other (request new type)"
+                      ? t('ui_other_request_new_type')
                       : isBn ? activeVertical.labelBn : activeVertical.labelEn}
                   </span>
                 </span>
@@ -636,10 +636,10 @@
                     </span>
                   </Select.Item>
                 {/each}
-                <Select.Item value={OTHER_TYPE} label={isBn ? "অন্যান্য" : "Other"} class="py-2.5 cursor-pointer text-foreground focus:bg-accent focus:text-accent-foreground data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground">
+                <Select.Item value={OTHER_TYPE} label={t('other')} class="py-2.5 cursor-pointer text-foreground focus:bg-accent focus:text-accent-foreground data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground">
                   <span class="inline-flex items-center gap-2.5">
                     <Sparkles class="w-4 h-4 text-amber-600 shrink-0" />
-                    <span class="font-medium">{isBn ? "অন্যান্য (নতুন ধরন)" : "Other (request new type)"}</span>
+                    <span class="font-medium">{t('ui_other_request_new_type')}</span>
                   </span>
                 </Select.Item>
               </Select.Content>
@@ -653,20 +653,18 @@
                   bind:value={customType}
                   maxlength={80}
                   required
-                  placeholder={isBn ? "আপনার ব্যবসার ধরন লিখুন (যেমন: বেকারি, ফুলের দোকান)" : "Your business type (e.g. Bakery, Florist)"}
+                  placeholder={t('ui_your_business_type_e_g_bakery_florist')}
                   class="h-11 text-sm {smartFocus}"
                 />
                 <Textarea
                   bind:value={customDetails}
                   maxlength={500}
                   rows={2}
-                  placeholder={isBn ? "সংক্ষেপে বিস্তারিত (ঐচ্ছিক)" : "Short description (optional)"}
+                  placeholder={t('ui_short_description_optional')}
                   class="text-sm {smartFocus}"
                 />
                 <p class="text-[11px] leading-snug text-amber-700">
-                  {isBn
-                    ? "আমাদের টিম রিভিউ করে অনুমোদন দিলে আপনার ব্যবসার ধরন যোগ হবে। ততক্ষণ আপনি স্ট্যান্ডার্ড মার্চেন্ট প্যানেল ব্যবহার করতে পারবেন।"
-                    : "Our team will review and approve your type. Until then you can use the standard merchant panel."}
+                  {t('ui_our_team_will_review_and_approve_your_type')}
                 </p>
               </div>
             {/if}
@@ -676,7 +674,7 @@
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div class="space-y-1.5">
               <Label for="ms-password" class="text-xs font-semibold text-foreground/80">
-                {isBn ? "পাসওয়ার্ড" : "Password"}
+                {t('password')}
               </Label>
               <div class="relative">
                 <Input
@@ -701,7 +699,7 @@
 
             <div class="space-y-1.5">
               <Label for="ms-confirm-password" class="text-xs font-semibold text-foreground/80">
-                {isBn ? "পাসওয়ার্ড নিশ্চিত করুন" : "Confirm password"}
+                {t('ui_confirm_password')}
               </Label>
               <div class="relative">
                 <Input
@@ -744,14 +742,14 @@
               <Loader2 class="w-4 h-4 animate-spin mr-2" />
               <span>Sending code...</span>
             {:else}
-              <span>{isBn ? "পরবর্তী ধাপ" : "Continue"}</span>
+              <span>{t('ui_continue')}</span>
             {/if}
           </Button>
 
           <div class="pt-2 border-t border-border text-xs text-muted-foreground">
-            {isBn ? "আগেই মার্চেন্ট অ্যাকাউন্ট আছে?" : "Already a merchant?"}
+            {t('ui_already_a_merchant')}
             <a href="/merchant/login" class="text-amber-600 hover:text-amber-600 font-semibold hover:underline ml-1 inline-flex items-center gap-1">
-              {isBn ? "সাইন ইন করুন" : "Sign in"} <ArrowRight class="w-3 h-3" />
+              {t('ui_sign_in')} <ArrowRight class="w-3 h-3" />
             </a>
           </div>
         </form>

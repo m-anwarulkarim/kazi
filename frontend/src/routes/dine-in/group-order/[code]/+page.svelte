@@ -10,7 +10,7 @@
 	import { page } from '$app/state';
 	import { api, ApiError } from '$lib/api';
 	import { auth } from '$lib/stores/auth.svelte';
-	import { i18n, formatPrice } from '$lib/i18n/index.svelte.js';
+	import { i18n, formatPrice, t } from '$lib/i18n/index.svelte.js';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
@@ -89,13 +89,13 @@
 			if (res.success) {
 				mySaved = subtotal;
 				showMenu = false;
-				toast.success(isBn ? 'তোমার আইটেম সেভ হয়েছে!' : 'Your items are saved!');
+				toast.success(t('ui_your_items_are_saved'));
 				await load();
 			} else {
-				toast.error(res.error || (isBn ? 'ব্যর্থ হয়েছে' : 'Failed'));
+				toast.error(res.error || (t('ui_failed')));
 			}
 		} catch (e) {
-			toast.error(e instanceof ApiError ? e.message : isBn ? 'কিছু একটা সমস্যা হয়েছে' : 'Something went wrong');
+			toast.error(e instanceof ApiError ? e.message : t('something_went_wrong'));
 		} finally {
 			savingItems = false;
 		}
@@ -107,10 +107,10 @@
 		try {
 			const res = await api.post(`/dine-in/group-order/${groupOrder.id}/lock`);
 			if (res.success) {
-				toast.success(isBn ? 'গ্রুপ অর্ডার লক হয়েছে' : 'Group order locked');
+				toast.success(t('ui_group_order_locked'));
 				await load();
 			} else {
-				toast.error(res.error || (isBn ? 'শুধু হোস্ট লক করতে পারবে' : 'Only the host can lock this order'));
+				toast.error(res.error || (t('ui_only_the_host_can_lock_this_order')));
 			}
 		} finally {
 			locking = false;
@@ -121,10 +121,10 @@
 		try {
 			await navigator.clipboard.writeText(window.location.href);
 			copied = true;
-			toast.success(isBn ? 'লিংক কপি হয়েছে!' : 'Link copied!');
+			toast.success(t('ui_link_copied'));
 			setTimeout(() => (copied = false), 2000);
 		} catch {
-			toast.error(isBn ? 'কপি করা যায়নি' : 'Could not copy');
+			toast.error(t('ui_could_not_copy'));
 		}
 	}
 
@@ -137,7 +137,7 @@
 	}
 	function timeAgo(iso: string): string {
 		const mins = Math.floor((Date.now() - new Date(iso).getTime()) / 60000);
-		if (mins < 1) return isBn ? 'এইমাত্র' : 'just now';
+		if (mins < 1) return t('just_now');
 		if (mins < 60) return isBn ? `${mins} মিনিট আগে` : `${mins}m ago`;
 		const h = Math.floor(mins / 60);
 		return isBn ? `${h} ঘণ্টা আগে` : `${h}h ago`;
@@ -158,7 +158,7 @@
 </script>
 
 <svelte:head>
-	<title>{isBn ? 'গ্রুপ অর্ডার' : 'Group Order'} — KAZI</title>
+	<title>{t('group_order')} — KAZI</title>
 </svelte:head>
 
 <div class="min-h-screen bg-gradient-to-b from-slate-50 via-white to-slate-50 dark:from-slate-950 dark:via-slate-950 dark:to-slate-900">
@@ -178,10 +178,10 @@
 					<Users class="w-10 h-10 text-slate-300 dark:text-slate-600" />
 				</div>
 				<h2 class="text-lg font-black text-slate-900 dark:text-white mb-1">
-					{isBn ? 'গ্রুপ অর্ডার পাওয়া যায়নি' : 'Group Order Not Found'}
+					{t('ui_group_order_not_found_2')}
 				</h2>
 				<p class="text-sm text-slate-500 max-w-xs mx-auto">
-					{isBn ? 'এই লিংকটি মেয়াদ শেষ বা বাতিল হয়ে গেছে।' : 'This link has expired or been cancelled.'}
+					{t('ui_this_link_has_expired_or_been_cancelled')}
 				</p>
 			</div>
 		{:else if !auth.isLoggedIn}
@@ -190,15 +190,15 @@
 					<UserPlus class="w-10 h-10 text-purple-400" />
 				</div>
 				<h2 class="text-lg font-black text-slate-900 dark:text-white mb-1">
-					{isBn ? 'গ্রুপ অর্ডারে যোগ দিন' : 'Join the Group Order'}
+					{t('ui_join_the_group_order')}
 				</h2>
 				<p class="text-sm text-slate-500 max-w-xs mx-auto mb-5">
-					{isBn ? 'লগইন করে আপনার পছন্দের আইটেম বাছাই করুন' : 'Sign in to pick your items'}
+					{t('ui_sign_in_to_pick_your_items')}
 				</p>
 				<a href={`/auth/login?redirect=${encodeURIComponent(page.url.pathname)}`}>
 					<Button class="h-12 px-8 rounded-2xl bg-gradient-to-r from-[#04110D] to-[#0a3d26] text-white dark:from-white dark:to-slate-100 dark:text-[#04110D] font-extrabold text-sm shadow-lg cursor-pointer gap-2">
 						<UserPlus class="w-5 h-5" />
-						{isBn ? 'লগইন করুন' : 'Sign In to Join'}
+						{t('ui_sign_in_to_join')}
 					</Button>
 				</a>
 			</div>
@@ -234,12 +234,12 @@
 						{#if groupOrder.status === 'open'}
 							<div class="flex items-center gap-1.5 bg-emerald-500/20 backdrop-blur-sm px-2.5 py-1 rounded-full border border-emerald-500/30">
 								<div class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></div>
-								<span class="text-[10px] font-bold text-emerald-300">{isBn ? 'ওপেন' : 'OPEN'}</span>
+								<span class="text-[10px] font-bold text-emerald-300">{t('ui_open_3')}</span>
 							</div>
 						{:else}
 							<div class="flex items-center gap-1.5 bg-slate-500/20 backdrop-blur-sm px-2.5 py-1 rounded-full border border-slate-500/30">
 								<Lock class="w-3 h-3 text-slate-400" />
-								<span class="text-[10px] font-bold text-slate-300">{isBn ? 'লকড' : 'LOCKED'}</span>
+								<span class="text-[10px] font-bold text-slate-300">{t('ui_locked_2')}</span>
 							</div>
 						{/if}
 					</div>
@@ -247,15 +247,15 @@
 					<!-- Stats Row -->
 					<div class="grid grid-cols-3 gap-2">
 						<div class="rounded-2xl bg-white/5 backdrop-blur-sm border border-white/10 p-3 text-center">
-							<div class="text-[10px] uppercase tracking-wider text-white/40 mb-1">{isBn ? 'সদস্য' : 'Members'}</div>
+							<div class="text-[10px] uppercase tracking-wider text-white/40 mb-1">{t('ui_members')}</div>
 							<div class="text-sm font-black text-white">{members.length}/{groupOrder.party_size}</div>
 						</div>
 						<div class="rounded-2xl bg-white/5 backdrop-blur-sm border border-white/10 p-3 text-center">
-							<div class="text-[10px] uppercase tracking-wider text-white/40 mb-1">{isBn ? 'আইটেম' : 'Items'}</div>
+							<div class="text-[10px] uppercase tracking-wider text-white/40 mb-1">{t('ui_items_4')}</div>
 							<div class="text-sm font-black text-white">{totalItems}</div>
 						</div>
 						<div class="rounded-2xl bg-gradient-to-br from-purple-500/20 to-indigo-500/10 backdrop-blur-sm border border-purple-500/30 p-3 text-center">
-							<div class="text-[10px] uppercase tracking-wider text-purple-300/60 mb-1">{isBn ? 'মোট' : 'Total'}</div>
+							<div class="text-[10px] uppercase tracking-wider text-purple-300/60 mb-1">{t('total')}</div>
 							<div class="text-sm font-black text-purple-200">{formatPrice(totalSubtotal)}</div>
 						</div>
 					</div>
@@ -265,7 +265,7 @@
 						<div class="mt-3 flex items-center gap-2 bg-white/5 backdrop-blur-sm border border-white/10 rounded-2xl px-3 py-2">
 							<CalendarCheck class="w-4 h-4 text-white/50" />
 							<span class="text-xs text-white/60">
-								{isBn ? 'রিজার্ভেশন:' : 'Reservation:'} <span class="font-bold text-white/80">{fmtDate(groupOrder.reservation_time)}</span>
+								{t('ui_reservation')} <span class="font-bold text-white/80">{fmtDate(groupOrder.reservation_time)}</span>
 							</span>
 						</div>
 					{/if}
@@ -276,10 +276,10 @@
 							class="mt-3 w-full flex items-center justify-center gap-2 bg-white/10 backdrop-blur-sm border border-white/10 rounded-2xl px-3 py-2.5 cursor-pointer hover:bg-white/15 transition-colors">
 							{#if copied}
 								<Check class="w-4 h-4 text-emerald-400" />
-								<span class="text-xs font-bold text-emerald-300">{isBn ? 'লিংক কপি হয়েছে!' : 'Link copied!'}</span>
+								<span class="text-xs font-bold text-emerald-300">{t('ui_link_copied')}</span>
 							{:else}
 								<Share2 class="w-4 h-4 text-white/50" />
-								<span class="text-xs font-bold text-white/70">{isBn ? 'বন্ধুদের সাথে লিংক শেয়ার করুন' : 'Share link with friends'}</span>
+								<span class="text-xs font-bold text-white/70">{t('ui_share_link_with_friends')}</span>
 							{/if}
 						</button>
 					{/if}
@@ -294,10 +294,10 @@
 							<Lock class="w-7 h-7 text-purple-600 dark:text-purple-400" />
 						</div>
 						<h2 class="text-lg font-black text-purple-800 dark:text-purple-200 mb-1">
-							{isBn ? 'অর্ডার লক হয়েছে' : 'Order is Locked'}
+							{t('ui_order_is_locked')}
 						</h2>
 						<p class="text-xs text-purple-600/70 dark:text-purple-400/70">
-							{isBn ? 'আর কোনো পরিবর্তন করা যাবে না — হোস্ট অর্ডার সাবমিট করবেন' : 'No more changes allowed — the host will submit the order'}
+							{t('ui_no_more_changes_allowed_the_host_will_subm')}
 						</p>
 					</div>
 				{/if}
@@ -307,9 +307,9 @@
 					<div class="flex items-center justify-between mb-3">
 						<h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
 							<Users class="w-3.5 h-3.5" />
-							{isBn ? 'সদস্যরা' : 'Members'}
+							{t('ui_members_3')}
 						</h2>
-						<span class="text-[10px] font-bold text-slate-400">{readyCount}/{members.length} {isBn ? 'রেডি' : 'ready'}</span>
+						<span class="text-[10px] font-bold text-slate-400">{readyCount}/{members.length} {t('ui_ready')}</span>
 					</div>
 
 					<div class="space-y-2">
@@ -336,14 +336,14 @@
 										<div class="flex items-center gap-1.5">
 											<span class="text-sm font-extrabold text-slate-900 dark:text-white truncate">{m.user_name}</span>
 											{#if isMe}
-												<Badge class="text-[8px] font-black px-1.5 py-0 bg-purple-100 dark:bg-purple-900/50 text-purple-700 dark:text-purple-300 rounded-md">{isBn ? 'আমি' : 'You'}</Badge>
+												<Badge class="text-[8px] font-black px-1.5 py-0 bg-purple-100 dark:bg-purple-900/50 text-purple-700 dark:text-purple-300 rounded-md">{t('ui_you')}</Badge>
 											{/if}
 										</div>
 										<div class="text-[11px] text-slate-400 mt-0.5">
 											{#if hasItems}
-												{items.length} {isBn ? 'টি আইটেম' : 'items'}
+												{items.length} {t('ui_items')}
 											{:else}
-												<span class="text-amber-500">{isBn ? 'এখনও বাছেনি' : 'Not picked yet'}</span>
+												<span class="text-amber-500">{t('ui_not_picked_yet')}</span>
 											{/if}
 										</div>
 									</div>
@@ -380,8 +380,8 @@
 						<div class="flex items-center gap-2">
 							<ShoppingBag class="w-5 h-5 text-slate-400" />
 							<div>
-								<div class="text-xs font-bold text-slate-500">{isBn ? 'গ্রুপ টোটাল' : 'Group Total'}</div>
-								<div class="text-[10px] text-slate-400">{totalItems} {isBn ? 'টি আইটেম' : 'items'}</div>
+								<div class="text-xs font-bold text-slate-500">{t('ui_group_total')}</div>
+								<div class="text-[10px] text-slate-400">{totalItems} {t('ui_items')}</div>
 							</div>
 						</div>
 						<div class="text-xl font-black text-slate-900 dark:text-white">{formatPrice(totalSubtotal)}</div>
@@ -398,18 +398,18 @@
 										<UtensilsCrossed class="w-4 h-4 text-white" />
 									</div>
 									<span class="text-sm font-extrabold text-slate-900 dark:text-white">
-										{isBn ? 'তোমার আইটেম বাছো' : 'Pick Your Items'}
+										{t('ui_pick_your_items')}
 									</span>
 								</div>
 								<button type="button" onclick={() => (showMenu = false)} class="text-xs font-bold text-slate-400 hover:text-slate-600 cursor-pointer px-2 py-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-									{isBn ? 'বন্ধ' : 'Close'}
+									{t('ui_close')}
 								</button>
 							</div>
 							<div class="p-4">
 								<MenuPicker
 									merchantId={groupOrder.merchant_id}
 									{isBn}
-									ctaLabel={isBn ? 'সেভ করুন' : 'Save my items'}
+									ctaLabel={t('ui_save_my_items')}
 									submitting={savingItems}
 									onsubmit={saveMyItems}
 								/>
@@ -423,11 +423,11 @@
 						>
 							{#if mySaved !== null}
 								<Sparkles class="w-5 h-5" />
-								{isBn ? 'আইটেম পরিবর্তন করুন' : 'Change My Items'}
+								{t('ui_change_my_items')}
 								<span class="ml-1 text-purple-200">({formatPrice(mySaved)})</span>
 							{:else}
 								<UtensilsCrossed class="w-5 h-5" />
-								{isBn ? 'আইটেম বাছাই করুন' : 'Pick Your Items'}
+								{t('ui_pick_your_items_2')}
 							{/if}
 						</Button>
 					{/if}
@@ -436,7 +436,7 @@
 					{#if readyCount === members.length && members.length > 0}
 						<div class="rounded-2xl border-2 border-dashed border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/20 p-4 text-center">
 							<p class="text-xs font-bold text-amber-700 dark:text-amber-300 mb-3">
-								{isBn ? 'সবাই রেডি! হোস্ট এখন অর্ডার লক করতে পারবেন।' : 'Everyone is ready! Host can lock the order now.'}
+								{t('ui_everyone_is_ready_host_can_lock_the_order_')}
 							</p>
 							<Button
 								variant="outline"
@@ -445,7 +445,7 @@
 								class="h-10 px-6 rounded-xl font-bold gap-2 cursor-pointer border-amber-300 dark:border-amber-700 text-amber-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-950/40"
 							>
 								{#if locking}<Loader2 class="w-4 h-4 animate-spin" />{:else}<Lock class="w-4 h-4" />{/if}
-								{isBn ? 'অর্ডার লক করুন' : 'Lock the Order'}
+								{t('ui_lock_the_order')}
 							</Button>
 						</div>
 					{:else if members.length > 0}

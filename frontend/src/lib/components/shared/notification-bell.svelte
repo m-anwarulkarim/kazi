@@ -72,25 +72,21 @@
 		const perm = await requestDesktopNotificationPermission();
 		if (perm !== 'granted') {
 			toast.error(
-				i18n.isBangla
-					? 'ব্রাউজার নোটিফিকেশন পারমিশন Allow করুন'
-					: 'Please allow browser notification permission first'
+				t('ui_please_allow_browser_notification_permissi')
 			);
 			return;
 		}
 		const ok = await showDesktopNotification(
-			i18n.isBangla ? 'গরম গরম সিজলিং চাওমিন রেডি!' : 'Hot Sizzling Chow Mein — Order Now!',
+			t('ui_hot_sizzling_chow_mein_order_now'),
 			{
-				body: i18n.isBangla
-					? 'Haq Plus থেকে স্পেশাল অফার! ক্লিক করে এখনই দেখুন →'
-					: 'Fresh from Haq Plus — tap to explore Chinese & Noodles →',
+				body: t('ui_fresh_from_haq_plus_tap_to_explore_chinese'),
 				image: 'https://images.unsplash.com/photo-1617093727343-374698b1b08d?w=800&auto=format&fit=crop&q=80',
 				linkUrl: '/category/chinese',
 				tag: `kazi-food-test-${Date.now()}`
 			}
 		);
 		if (ok) {
-			toast.success(i18n.isBangla ? 'খাবারের ইমেজসহ নোটিফিকেশন পাঠানো হয়েছে!' : 'Rich food notification sent!');
+			toast.success(t('ui_rich_food_notification_sent'));
 		}
 	}
 
@@ -145,7 +141,7 @@
 					class="text-[11px] font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-2 py-1 rounded-lg transition-colors cursor-pointer inline-flex items-center gap-1"
 				>
 					<UtensilsCrossed class="w-3 h-3" />
-					<span>{i18n.isBangla ? 'টেস্ট নোটিফিকেশন' : 'Test Alert'}</span>
+					<span>{t('ui_test_alert')}</span>
 				</button>
 			</div>
 

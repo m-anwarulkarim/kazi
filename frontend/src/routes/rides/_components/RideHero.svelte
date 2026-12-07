@@ -49,7 +49,7 @@
       return;
     }
     isListeningHero = true;
-    toast.info(isBn ? 'গন্তব্যের নাম বলুন...' : 'Speak your destination...');
+    toast.info(t('ui_speak_your_destination'));
     heroVoiceSession = await startSpeech({
       lang: isBn ? 'bn-BD' : 'en-US',
       onPartial: (text) => {
@@ -149,7 +149,7 @@
 							<button
 								type="button"
 								onclick={toggleHeroVoice}
-								title={isListeningHero ? (isBn ? 'শোনা বন্ধ করুন' : 'Stop voice') : (isBn ? 'ভয়েস দিয়ে গন্তব্য খুঁজুন' : 'Search by voice')}
+								title={isListeningHero ? (t('ui_stop_voice')) : (t('ui_search_by_voice'))}
 								aria-label="Voice search destination"
 								class="w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center transition-all shrink-0 cursor-pointer {isListeningHero ? 'bg-red-500 text-white animate-pulse shadow-md shadow-red-500/30' : 'bg-slate-100 hover:bg-emerald-50 text-slate-600 hover:text-emerald-700'}"
 							>
@@ -187,7 +187,7 @@
 									{t('search_results')}
 								</span>
 								<span class="suggestion-badge-text text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-100">
-									{heroSuggestions.length} {isBn ? 'টি ফলাফল' : 'results'}
+									{heroSuggestions.length} {t('ui_results')}
 								</span>
 							</div>
 							<div class="space-y-1.5">

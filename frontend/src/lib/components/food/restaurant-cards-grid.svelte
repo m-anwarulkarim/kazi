@@ -205,7 +205,7 @@
           onclick={onRetry}
           class="bg-[#00EB79] hover:bg-[#00D16B] text-[#04110D] font-bold rounded-xl text-xs h-9 px-4 cursor-pointer"
         >
-          {i18n.isBangla ? 'পুনরায় চেষ্টা করুন' : 'Retry'}
+          {t('ui_retry')}
         </Button>
       {/if}
     </div>
@@ -234,7 +234,7 @@
           onclick={() => userLocation.setLocation('Domar, Nilphamari', 26.1227, 88.7575, 'Domar')}
           class="bg-[#00EB79] hover:bg-[#00D16B] text-[#04110D] rounded-xl text-xs font-bold shadow-md shadow-[#00EB79]/20"
         >
-          {i18n.isBangla ? 'ডোমার এলাকার রেস্তোরাঁ দেখুন (সক্রিয়)' : 'View Domar Stores (Live)'}
+          {t('ui_view_domar_stores_live')}
         </Button>
       </div>
     </div>
@@ -498,7 +498,7 @@
                 <span
                   class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/60 text-[10px] font-black"
                 >
-                  {i18n.isBangla ? "শুধু কালেকশন" : "Collection Only"}
+                  {t('ui_collection_only')}
                 </span>
                 {/if}
               </div>
@@ -541,7 +541,7 @@
     {#if mergedItems.length > pages * sectionSize()}
       <div class="mt-6 flex justify-center">
         <Button variant="outline" class="rounded-full px-6 font-bold" onclick={() => pages++}>
-          {i18n.isBangla ? "আরও দেখুন" : "See more"} ({mergedItems.length - pages * sectionSize()})
+          {t('ui_see_more')} ({mergedItems.length - pages * sectionSize()})
         </Button>
       </div>
     {/if}

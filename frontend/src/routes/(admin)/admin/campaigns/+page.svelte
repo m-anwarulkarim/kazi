@@ -181,7 +181,7 @@
 			return;
 		}
 		if (campForm.starts_at && campForm.ends_at && campForm.starts_at > campForm.ends_at) {
-			toast.error(isBn ? 'শুরুর তারিখ শেষের তারিখের পরে হতে পারবে না' : 'Start date cannot be after end date');
+			toast.error(t('ui_start_date_cannot_be_after_end_date'));
 			return;
 		}
 		savingCampaign = true;
@@ -222,12 +222,8 @@
 			if (res.success) {
 				toast.success(
 					editingCampaignId
-						? isBn
-							? 'ক্যাম্পেইন আপডেট হয়েছে ও চেকআউটে সিঙ্ক হয়েছে'
-							: 'Campaign updated & synced to checkout'
-						: isBn
-							? 'নতুন ক্যাম্পেইন তৈরি হয়েছে ও চেকআউটে লাইভ হয়েছে'
-							: 'Campaign created & live in checkout'
+						? t('ui_campaign_updated_synced_to_checkout')
+						: t('ui_campaign_created_live_in_checkout')
 				);
 				showModal = false;
 				editingCampaignId = null;
@@ -447,13 +443,13 @@
 			const pct = c.value > 100 ? c.value / 100 : c.value;
 			return `${pct}% OFF`;
 		}
-		if (c.type === 'free_delivery') return isBn ? 'ফ্রি ডেলিভারি' : 'Free Delivery';
+		if (c.type === 'free_delivery') return t('free_delivery');
 		return `৳${Math.round((c.value || 0) / 100)} OFF`;
 	}
 
 	function formatCampaignValue(c: AdminCampaign): string {
 		const norm = normalizeDiscountType(c.discount_type);
-		if (norm === 'free_delivery') return isBn ? 'ফ্রি ডেলিভারি' : 'Free Delivery';
+		if (norm === 'free_delivery') return t('free_delivery');
 		if (norm === 'fixed') return `৳${formatNumber(c.discount_value || 0)} OFF`;
 		return `${formatNumber(c.discount_value || 0)}% OFF`;
 	}
@@ -496,9 +492,7 @@
 					{t('campaigns_and_coupons')}
 				</h1>
 				<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-					{isBn
-						? 'ক্যাম্পেইন তৈরি বা আপডেট করলেই তা অটোমেটিক কাস্টমার চেকআউট ও পাবলিক অফারে লাইভ হয়ে যায়'
-						: 'Campaigns automatically sync to live customer checkout & storefront offers'}
+					{t('ui_campaigns_automatically_sync_to_live_custo')}
 				</p>
 			</div>
 		</div>
@@ -536,7 +530,7 @@
 		>
 			<div class="flex items-center justify-between gap-2">
 				<span class="text-[11px] font-bold text-slate-500 dark:text-slate-400">
-					{isBn ? 'লাইভ ক্যাম্পেইন' : 'Live & Active'}
+					{t('ui_live_active')}
 				</span>
 				<div class="w-8 h-8 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
 					<Globe class="w-4 h-4" />
@@ -546,7 +540,7 @@
 				{formatNumber(liveCampaignsCount)}
 			</div>
 			<p class="text-[10px] text-slate-400 mt-1">
-				{isBn ? 'কাস্টমার চেকআউটে চালু আছে' : 'Active in storefront checkout'}
+				{t('ui_active_in_storefront_checkout')}
 			</p>
 		</button>
 
@@ -563,14 +557,14 @@
 				{formatNumber(totalUsed)}
 			</div>
 			<p class="text-[10px] text-slate-400 mt-1">
-				{isBn ? 'মোট কুপন ব্যবহার হয়েছে' : 'Total coupon redemptions'}
+				{t('ui_total_coupon_redemptions')}
 			</p>
 		</div>
 
 		<div class="p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xs">
 			<div class="flex items-center justify-between gap-2">
 				<span class="text-[11px] font-bold text-slate-500 dark:text-slate-400">
-					{isBn ? 'মোট বাজেট' : 'Total Budget'}
+					{t('ui_total_budget')}
 				</span>
 				<div class="w-8 h-8 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center">
 					<TrendingUp class="w-4 h-4" />
@@ -596,7 +590,7 @@
 		>
 			<div class="flex items-center justify-between gap-2">
 				<span class="text-[11px] font-bold text-slate-500 dark:text-slate-400">
-					{isBn ? 'পজ / মেয়াদোত্তীর্ণ' : 'Paused / Expired'}
+					{t('ui_paused_expired')}
 				</span>
 				<div class="w-8 h-8 rounded-xl bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center">
 					<Clock class="w-4 h-4" />
@@ -606,7 +600,7 @@
 				{formatNumber(inactiveOrExpiredCount)}
 			</div>
 			<p class="text-[10px] text-slate-400 mt-1">
-				{isBn ? 'ক্লিক করে ফিল্টার করুন' : 'Click to inspect expired'}
+				{t('ui_click_to_inspect_expired')}
 			</p>
 		</button>
 	</div>
@@ -619,7 +613,7 @@
 			<Search class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
 			<input
 				bind:value={searchQuery}
-				placeholder={isBn ? 'ক্যাম্পেইনের নাম বা কুপন কোড দিয়ে খুঁজুন...' : 'Search by campaign name or coupon code...'}
+				placeholder={t('ui_search_by_campaign_name_or_coupon_code')}
 				class="w-full h-10 pl-10 pr-8 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-800/60 text-xs text-slate-900 dark:text-white outline-none focus:border-[#5B4DFF]"
 			/>
 			{#if searchQuery.trim()}
@@ -658,10 +652,10 @@
 				aria-label="Filter by discount type"
 				class="h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold text-slate-800 dark:text-slate-200 outline-none focus:border-[#5B4DFF] cursor-pointer"
 			>
-				<option value="all">{isBn ? 'সব ডিসকাউন্ট ধরন' : 'All Discount Types'}</option>
-				<option value="percentage">{isBn ? 'শতাংশ (%)' : 'Percentage (%)'}</option>
-				<option value="fixed">{isBn ? 'ফ্ল্যাট (৳)' : 'Flat Amount (৳)'}</option>
-				<option value="free_delivery">{isBn ? 'ফ্রি ডেলিভারি' : 'Free Delivery'}</option>
+				<option value="all">{t('ui_all_discount_types')}</option>
+				<option value="percentage">{t('percentage')}</option>
+				<option value="fixed">{t('ui_flat_amount')}</option>
+				<option value="free_delivery">{t('free_delivery')}</option>
 			</select>
 		</div>
 	</div>
@@ -680,13 +674,13 @@
 			</div>
 			<span class="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 inline-flex items-center gap-1">
 				<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-				{isBn ? 'চেকআউটে অটো-সিঙ্ক চালু' : 'Auto-synced to Checkout'}
+				{t('ui_auto_synced_to_checkout')}
 			</span>
 		</div>
 
 		{#if loading && adminCampaigns.length === 0}
 			<div class="p-10 text-center text-xs text-slate-400">
-				{isBn ? 'লোড হচ্ছে...' : 'Loading campaigns...'}
+				{t('ui_loading_campaigns')}
 			</div>
 		{:else if filteredCampaigns.length === 0}
 			<div class="p-10 text-center space-y-2">
@@ -694,10 +688,10 @@
 					<Tag class="w-5 h-5" />
 				</div>
 				<p class="text-sm font-bold text-slate-700 dark:text-slate-300">
-					{isBn ? 'কোনো ক্যাম্পেইন পাওয়া যায়নি' : 'No campaigns found'}
+					{t('ui_no_campaigns_found')}
 				</p>
 				<p class="text-xs text-slate-400">
-					{isBn ? 'নতুন ক্যাম্পেইন তৈরি করলে সেটি সাথে সাথে কাস্টমার চেকআউটে চালু হয়ে যাবে।' : 'Create a campaign and its coupon code will immediately work at checkout.'}
+					{t('ui_create_a_campaign_and_its_coupon_code_will')}
 				</p>
 			</div>
 		{:else}
@@ -705,10 +699,10 @@
 				<Table.Root>
 					<Table.Header>
 						<Table.Row class="bg-slate-50/80 dark:bg-slate-800/60 hover:bg-slate-50/80 text-[11px] uppercase tracking-wider">
-							<Table.Head class="font-bold text-slate-500">{isBn ? 'ক্যাম্পেইন' : 'Campaign'}</Table.Head>
+							<Table.Head class="font-bold text-slate-500">{t('campaign')}</Table.Head>
 							<Table.Head class="font-bold text-slate-500">{t('coupon_code')}</Table.Head>
 							<Table.Head class="font-bold text-slate-500">{t('discount')}</Table.Head>
-							<Table.Head class="font-bold text-slate-500">{isBn ? 'ব্যবহার ও বাজেট' : 'Usage & Budget'}</Table.Head>
+							<Table.Head class="font-bold text-slate-500">{t('ui_usage_budget')}</Table.Head>
 							<Table.Head class="font-bold text-slate-500">{t('validity')}</Table.Head>
 							<Table.Head class="font-bold text-slate-500">{t('admin_col_status')}</Table.Head>
 							<Table.Head class="font-bold text-slate-500 text-right">{t('admin_col_action')}</Table.Head>
@@ -756,10 +750,10 @@
 									</div>
 									<div class="text-[10px] text-slate-400 mt-0.5 flex items-center gap-2">
 										{#if camp.min_order > 0}
-											<span>{isBn ? 'সর্বনিম্ন' : 'Min'} ৳{Math.round(camp.min_order / 100)}</span>
+											<span>{t('min_26')} ৳{Math.round(camp.min_order / 100)}</span>
 										{/if}
 										{#if camp.max_discount && camp.max_discount > 0}
-											<span>• {isBn ? 'সর্বোচ্চ' : 'Max'} ৳{Math.round(camp.max_discount / 100)}</span>
+											<span>• {t('max')} ৳{Math.round(camp.max_discount / 100)}</span>
 										{/if}
 									</div>
 								</Table.Cell>
@@ -781,7 +775,7 @@
 									{/if}
 									{#if camp.budget > 0}
 										<div class="text-[10px] text-slate-400 mt-0.5 font-mono">
-											{isBn ? 'বাজেট' : 'Budget'}: ৳{formatNumber(Math.round(camp.budget / 100))}
+											{t('budget')}: ৳{formatNumber(Math.round(camp.budget / 100))}
 										</div>
 									{/if}
 								</Table.Cell>
@@ -801,7 +795,7 @@
 										<Switch checked={camp.is_active} onCheckedChange={() => toggleCampaign(camp)} />
 										{#if live}
 											<Badge class="bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20 text-[10px] font-bold">
-												{isBn ? 'লাইভ' : 'Live'}
+												{t('live')}
 											</Badge>
 										{:else if exp}
 											<Badge class="bg-rose-500/10 text-rose-700 dark:text-rose-300 border border-rose-500/20 text-[10px] font-bold">
@@ -809,7 +803,7 @@
 											</Badge>
 										{:else}
 											<Badge class="bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 text-[10px] font-bold">
-												{isBn ? 'পজ করা' : 'Paused'}
+												{t('ui_paused_2')}
 											</Badge>
 										{/if}
 									</div>
@@ -821,7 +815,7 @@
 											type="button"
 											onclick={() => openEditModal(camp)}
 											class="p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-											title={isBn ? 'এডিট' : 'Edit'}
+											title={t('co_edit')}
 										>
 											<Pencil class="w-4 h-4" />
 										</button>
@@ -829,7 +823,7 @@
 											type="button"
 											onclick={() => deleteCampaign(camp)}
 											class="p-2 rounded-xl text-rose-500 hover:bg-rose-500/10 transition-colors cursor-pointer"
-											title={isBn ? 'ডিলিট' : 'Delete'}
+											title={t('ui_delete')}
 										>
 											<Trash2 class="w-4 h-4" />
 										</button>
@@ -849,7 +843,7 @@
 			<div class="flex items-center gap-2">
 				<Tag class="w-4 h-4 text-emerald-600" />
 				<h2 class="text-sm font-black text-slate-900 dark:text-white">
-					{isBn ? 'পাবলিক চেকআউট কুপন তালিকা' : 'Storefront Checkout Coupons'}
+					{t('ui_storefront_checkout_coupons')}
 				</h2>
 				<span class="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-[10px] font-black font-mono">
 					{formatNumber(filteredCoupons.length)}
@@ -859,7 +853,7 @@
 
 		{#if loading && coupons.length === 0}
 			<div class="p-10 text-center text-xs text-slate-400">
-				{isBn ? 'কুপন লোড হচ্ছে...' : 'Loading coupons...'}
+				{t('ui_loading_coupons')}
 			</div>
 		{:else if filteredCoupons.length === 0}
 			<div class="p-10 text-center text-xs text-slate-400">
@@ -900,7 +894,7 @@
 										</button>
 										{#if synced}
 											<span class="px-1.5 py-0.5 rounded bg-indigo-500/10 text-indigo-600 dark:text-indigo-300 text-[9px] font-bold">
-												{isBn ? 'সিঙ্কড' : 'Synced'}
+												{t('ui_synced')}
 											</span>
 										{/if}
 									</div>
@@ -1000,11 +994,11 @@
 				<div>
 					<h2 class="text-base font-black text-slate-900 dark:text-white">
 						{editingCampaignId
-							? isBn ? 'ক্যাম্পেইন এডিট করুন' : 'Edit Campaign'
-							: isBn ? 'নতুন প্রোমোশনাল ক্যাম্পেইন তৈরি করুন' : 'Create Promotional Campaign'}
+							? t('ui_edit_campaign_2')
+							: t('ui_create_promotional_campaign')}
 					</h2>
 					<p class="text-[11px] text-slate-500 mt-0.5">
-						{isBn ? 'সেভ করলেই কাস্টমার চেকআউট ও পাবলিক অফারে সাথে সাথে চালু হবে' : 'Automatically synced to public checkout & offers upon saving'}
+						{t('ui_automatically_synced_to_public_checkout_of')}
 					</p>
 				</div>
 				<button
@@ -1021,21 +1015,21 @@
 				<div class="p-3.5 rounded-xl bg-gradient-to-r from-[#5B4DFF]/10 via-violet-500/10 to-emerald-500/10 border border-[#5B4DFF]/20 flex items-center justify-between gap-3">
 					<div class="min-w-0">
 						<span class="text-[10px] font-bold uppercase tracking-wider text-[#5B4DFF]">
-							{isBn ? 'কাস্টমার প্রিভিউ' : 'Customer Preview'}
+							{t('ui_customer_preview')}
 						</span>
 						<p class="text-xs font-bold text-slate-900 dark:text-white mt-0.5 truncate">
-							{campForm.name.trim() || (isBn ? 'ক্যাম্পেইনের নাম' : 'Campaign Name')} —
+							{campForm.name.trim() || (t('mads_field_name'))} —
 							<span class="text-emerald-600 dark:text-emerald-400">
 								{campForm.discount_type === 'free_delivery'
-									? isBn ? 'ফ্রি ডেলিভারি' : 'Free Delivery'
+									? t('free_delivery')
 									: campForm.discount_type === 'fixed'
 										? `৳${campForm.discount_value || 0} OFF`
 										: `${campForm.discount_value || 0}% OFF`}
 							</span>
 						</p>
 						<p class="text-[10px] text-slate-500 dark:text-slate-400">
-							{#if campForm.min_order_bdt > 0}{isBn ? 'সর্বনিম্ন অর্ডার' : 'Min order'} ৳{campForm.min_order_bdt}{/if}
-							{#if campForm.discount_type === 'percentage' && campForm.max_discount_bdt > 0} · {isBn ? 'সর্বোচ্চ ছাড়' : 'Up to'} ৳{campForm.max_discount_bdt}{/if}
+							{#if campForm.min_order_bdt > 0}{t('ui_min_order')} ৳{campForm.min_order_bdt}{/if}
+							{#if campForm.discount_type === 'percentage' && campForm.max_discount_bdt > 0} · {t('ui_up_to_2')} ৳{campForm.max_discount_bdt}{/if}
 						</p>
 					</div>
 					<span class="font-mono font-black text-xs px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 text-[#5B4DFF] border border-[#5B4DFF]/30 shrink-0">
@@ -1046,7 +1040,7 @@
 				<div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
 					<div>
 						<label for="camp-name" class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-							{isBn ? 'ক্যাম্পেইনের নাম (English) *' : 'Campaign Name (English) *'}
+							{t('ui_campaign_name_english')}
 						</label>
 						<input
 							id="camp-name"
@@ -1058,7 +1052,7 @@
 					</div>
 					<div>
 						<label for="camp-bn" class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-							{isBn ? 'বাংলা শিরোনাম (ঐচ্ছিক)' : 'Bangla Title (Optional)'}
+							{t('ui_bangla_title_optional')}
 						</label>
 						<input
 							id="camp-bn"
@@ -1086,27 +1080,27 @@
 								type="button"
 								onclick={generateCode}
 								class="h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-[#5B4DFF] text-xs font-bold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1 cursor-pointer shrink-0"
-								title={isBn ? 'অটো কোড তৈরি করুন' : 'Auto-generate code'}
+								title={t('ui_auto_generate_code')}
 							>
 								<Wand2 class="w-3.5 h-3.5 text-[#5B4DFF]" />
-								<span>{isBn ? 'অটো' : 'Auto'}</span>
+								<span>{t('auto')}</span>
 							</button>
 						</div>
 					</div>
 
 					<div>
 						<label for="camp-vertical" class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-							{isBn ? 'প্রযোজ্য সার্ভিস' : 'Applicable To'}
+							{t('ui_applicable_to')}
 						</label>
 						<select
 							id="camp-vertical"
 							bind:value={campForm.applicable_to}
 							class="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold text-slate-900 dark:text-white outline-none focus:border-[#5B4DFF]"
 						>
-							<option value="all">{isBn ? 'সব সার্ভিস (All)' : 'All Verticals'}</option>
-							<option value="food">{isBn ? 'শুধু ফুড' : 'Food Only'}</option>
-							<option value="grocery">{isBn ? 'গ্রোসারি / মার্ট' : 'Grocery / Mart'}</option>
-							<option value="pharmacy">{isBn ? 'ফার্মেসি' : 'Pharmacy'}</option>
+							<option value="all">{t('ui_all_verticals_2')}</option>
+							<option value="food">{t('ui_food_only')}</option>
+							<option value="grocery">{t('ui_grocery_mart')}</option>
+							<option value="pharmacy">{t('ui_pharmacy')}</option>
 						</select>
 					</div>
 				</div>
@@ -1114,7 +1108,7 @@
 				<!-- Discount Type Segmented Control -->
 				<div>
 					<span class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5">
-						{isBn ? 'ডিসকাউন্টের ধরন' : 'Discount Type'}
+						{t('ui_discount_type')}
 					</span>
 					<div class="grid grid-cols-3 gap-2">
 						{#each [
@@ -1142,8 +1136,8 @@
 						<div>
 							<label for="camp-val" class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
 								{campForm.discount_type === 'percentage'
-									? isBn ? 'ছাড় (%)' : 'Discount (%)'
-									: isBn ? 'ছাড় (৳)' : 'Discount (৳)'}
+									? t('ui_discount')
+									: t('ui_discount_2')}
 							</label>
 							<input
 								id="camp-val"
@@ -1158,7 +1152,7 @@
 
 					<div>
 						<label for="camp-min" class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-							{isBn ? 'সর্বনিম্ন অর্ডার (৳)' : 'Min Order (৳)'}
+							{t('ui_min_order_2')}
 						</label>
 						<input
 							id="camp-min"
@@ -1172,7 +1166,7 @@
 					{#if campForm.discount_type === 'percentage'}
 						<div>
 							<label for="camp-max" class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-								{isBn ? 'সর্বোচ্চ ছাড় (৳)' : 'Max Cap (৳)'}
+								{t('ui_max_cap')}
 							</label>
 							<input
 								id="camp-max"
@@ -1186,7 +1180,7 @@
 
 					<div>
 						<label for="camp-limit" class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-							{isBn ? 'ব্যবহার লিমিট' : 'Usage Limit'}
+							{t('ui_usage_limit')}
 						</label>
 						<input
 							id="camp-limit"
@@ -1200,7 +1194,7 @@
 
 					<div>
 						<label for="camp-budget" class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-							{isBn ? 'বাজেট (৳)' : 'Budget (৳)'}
+							{t('ui_budget')}
 						</label>
 						<input
 							id="camp-budget"
@@ -1215,7 +1209,7 @@
 				<div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
 					<div>
 						<label for="camp-start" class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-							{isBn ? 'শুরুর তারিখ' : 'Start Date'}
+							{t('mads_field_starts')}
 						</label>
 						<input
 							id="camp-start"
@@ -1226,7 +1220,7 @@
 					</div>
 					<div>
 						<label for="camp-end" class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-							{isBn ? 'শেষের তারিখ' : 'End Date'}
+							{t('mads_field_ends')}
 						</label>
 						<input
 							id="camp-end"
@@ -1240,12 +1234,12 @@
 
 				<div>
 					<label for="camp-desc" class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-						{isBn ? 'বিবরণ (ঐচ্ছিক)' : 'Description (Optional)'}
+						{t('ui_description_optional')}
 					</label>
 					<input
 						id="camp-desc"
 						bind:value={campForm.description}
-						placeholder={isBn ? 'কাস্টমারদের জন্য সংক্ষিপ্ত নোট...' : 'Short promo description for customers...'}
+						placeholder={t('ui_short_promo_description_for_customers')}
 						class="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-white outline-none focus:border-[#5B4DFF]"
 					/>
 				</div>
@@ -1254,19 +1248,19 @@
 					<label class="flex items-center gap-2 cursor-pointer">
 						<Switch checked={campForm.is_active} onCheckedChange={(v) => (campForm.is_active = v)} />
 						<span class="text-xs font-bold text-slate-700 dark:text-slate-300">
-							{isBn ? 'সাথে সাথে লাইভ করুন' : 'Active immediately'}
+							{t('ui_active_immediately')}
 						</span>
 					</label>
 					<div class="flex items-center gap-2">
 						<Button type="button" variant="outline" size="sm" onclick={() => (showModal = false)} class="rounded-xl text-xs font-bold cursor-pointer">
-							{isBn ? 'বাতিল' : 'Cancel'}
+							{t('p4_cancel')}
 						</Button>
 						<Button type="submit" size="sm" disabled={savingCampaign} class="rounded-xl bg-[#5B4DFF] hover:bg-[#4838F5] text-white text-xs font-bold cursor-pointer">
 							{savingCampaign
-								? isBn ? 'সেভ হচ্ছে...' : 'Saving...'
+								? t('ui_saving')
 								: editingCampaignId
-									? isBn ? 'আপডেট করুন' : 'Update Campaign'
-									: isBn ? 'ক্যাম্পেইন লাইভ করুন' : 'Launch Campaign'}
+									? t('ui_update_campaign')
+									: t('ui_launch_campaign')}
 						</Button>
 					</div>
 				</div>
@@ -1277,9 +1271,9 @@
 
 <ConfirmDialog
 	open={pending !== null}
-	title={isBn ? 'ক্যাম্পেইন ডিলিট করবেন?' : 'Delete campaign?'}
+	title={t('ui_delete_campaign_2')}
 	tone="danger"
-	confirmLabel={isBn ? 'হ্যাঁ, ডিলিট করুন' : 'Yes, delete'}
+	confirmLabel={t('ui_yes_delete')}
 	busy={pendingBusy}
 	onconfirm={confirmPending}
 	oncancel={() => (pending = null)}

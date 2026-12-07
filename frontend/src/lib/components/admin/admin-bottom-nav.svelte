@@ -69,9 +69,7 @@
       type="button"
       onclick={() =>
         toast.info(
-          i18n.locale === "bn"
-            ? "কোনো নতুন আনরিড নোটিফিকেশন নেই"
-            : "No unread notifications",
+          t('ui_no_unread_notifications'),
         )}
       class="relative flex flex-col items-center justify-center py-1 px-3 rounded-xl text-slate-500 hover:text-slate-800 transition-all"
     >

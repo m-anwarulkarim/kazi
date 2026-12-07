@@ -254,7 +254,7 @@
 					</Button>
 					<a href="/dine-in">
 						<Button variant="outline" size="sm" class="rounded-xl h-9 text-xs font-bold cursor-pointer">
-							{i18n.isBangla ? 'ডাইন-ইন ও রিটার্নস' : 'Dine-In & Returns'}
+							{t('ui_dine_in_returns')}
 						</Button>
 					</a>
 					<Button

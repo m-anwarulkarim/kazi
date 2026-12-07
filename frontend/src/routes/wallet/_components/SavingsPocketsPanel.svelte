@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
-	import { i18n, formatPrice } from '$lib/i18n/index.svelte.js';
+	import { i18n, formatPrice, t } from '$lib/i18n/index.svelte.js';
 	import * as Dialog from '$lib/components/ui/dialog/index.js';
 	import { Card, CardHeader, CardTitle, CardContent } from '$lib/components/ui/card/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -333,7 +333,7 @@
 			</div>
 			<div class="grid grid-cols-2 gap-3">
 				<div>
-					<label for="sp-gl" class="font-bold block mb-1">{isBn ? 'লক্ষ্যমাত্রা (৳)' : 'Goal Amount (৳)'}</label>
+					<label for="sp-gl" class="font-bold block mb-1">{t('ui_goal_amount')}</label>
 					<input id="sp-gl" type="number" min="0" bind:value={newGoalBdt} class="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm" />
 				</div>
 				<div>
@@ -359,7 +359,7 @@
 		</Dialog.Header>
 		<form onsubmit={submitTransfer} class="space-y-4 pt-2 text-xs">
 			<div>
-				<label for="tr-amt" class="font-bold block mb-1">{isBn ? 'পরিমাণ (৳)' : 'Amount (৳)'}</label>
+				<label for="tr-amt" class="font-bold block mb-1">{t('ui_amount_6')}</label>
 				<input id="tr-amt" type="number" min="10" step="1" required bind:value={transferAmt} class="w-full h-11 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-base font-bold" />
 			</div>
 			<div class="flex justify-end gap-2">

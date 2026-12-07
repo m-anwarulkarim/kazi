@@ -464,7 +464,7 @@
             : `Added to Group Order: ${item.name}`,
           {
             action: {
-              label: i18n.isBangla ? "গ্রুপ দেখুন" : "View Group",
+              label: t('ui_view_group'),
               onClick: () => goto(`/group-orders/${groupOrder.savedSession?.groupId}`),
             },
           }
@@ -535,9 +535,7 @@
   async function toggleFavorite() {
     if (!auth.isLoggedIn) {
       toast.error(
-        i18n.isBangla
-          ? "ফেভারিট করতে অনুগ্রহ করে লগইন করুন"
-          : "Please log in to add to favorites",
+        t('ui_please_log_in_to_add_to_favorites'),
       );
       return;
     }
@@ -550,26 +548,20 @@
         await api.delete(`/restaurants/${targetId}/favorite`);
         isFavorite = false;
         toast.info(
-          i18n.isBangla
-            ? "ফেভারিট তালিকা থেকে সরানো হয়েছে"
-            : "Removed from favorites",
+          t('ui_removed_from_favorites'),
         );
       } else {
         await api.post(`/restaurants/${targetId}/favorite`, {});
         isFavorite = true;
         toast.success(
-          i18n.isBangla
-            ? "ফেভারিট রেস্তোরাঁয় সংরক্ষিত হয়েছে!"
-            : "Added to favorites!",
+          t('ui_added_to_favorites'),
         );
       }
     } catch (err: any) {
       console.error("toggleFavorite failed:", err);
       toast.error(
         err?.message ||
-          (i18n.isBangla
-            ? "ফেভারিট আপডেট করতে সমস্যা হয়েছে"
-            : "Failed to update favorites"),
+          (t('ui_failed_to_update_favorites')),
       );
     }
   }
@@ -583,7 +575,7 @@
       const go = await groupOrder.create(merchantId, { orderType: orderMode });
       if (go) goto(`/group-orders/${go.id}`);
     } catch (e: unknown) {
-      toast.error(e instanceof Error ? e.message : (i18n.isBangla ? "গ্রুপ অর্ডার শুরু করা যায়নি" : "Failed to start group order"));
+      toast.error(e instanceof Error ? e.message : (t('ui_failed_to_start_group_order')));
     } finally {
       creatingGroupOrder = false;
     }
@@ -620,9 +612,7 @@
       if (!lookup.success || !lookup.data) return;
       if (!lookup.data.qr_ordering_enabled) {
         toast.error(
-          isBn
-            ? "এই রেস্টুরেন্টে QR অর্ডারিং চালু নেই"
-            : "QR ordering is not enabled at this restaurant",
+          t('ui_qr_ordering_is_not_enabled_at_this_restaur'),
         );
         return;
       }
@@ -692,14 +682,14 @@
           onclick={() => goto(`/group-orders/${groupOrder.savedSession?.groupId}`)}
           class="bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-black text-xs rounded-xl h-8 px-3 cursor-pointer"
         >
-          {i18n.isBangla ? "গ্রুপে ফিরুন" : "Back to Group"}
+          {t('ui_back_to_group')}
         </Button>
         <button
           type="button"
           onclick={() => groupOrder.clearSession()}
           class="px-2 py-1 rounded-lg text-[11px] font-bold text-slate-500 hover:text-rose-500 cursor-pointer"
         >
-          {i18n.isBangla ? "বন্ধ" : "Exit"}
+          {t('ui_exit')}
         </button>
       </div>
     </div>
@@ -867,7 +857,7 @@
                         <!-- Separate Bold Allergen Note -->
                         {#if item.allergens && item.allergens.length > 0}
                           <p class="text-[11px] text-amber-800 dark:text-amber-300 leading-snug">
-                            <strong class="font-extrabold">{isBn ? "অ্যালার্জেন নোট:" : "Allergen Note:"}</strong>
+                            <strong class="font-extrabold">{t('ui_allergen_note')}</strong>
                             <span class="ml-1">{item.allergens.join(", ")}</span>
                           </p>
                         {/if}
@@ -877,17 +867,17 @@
                           {#if item.is_global_shippable}
                             <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 text-[9px] font-bold shrink-0 whitespace-nowrap">
                               <Globe class="w-2.5 h-2.5" />
-                              {isBn ? 'গ্লোবাল' : 'Global'}
+                              {t('global_delivery')}
                             </span>
                             {#if item.shipping_category === 'frozen'}
                               <span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-sky-500/15 text-sky-700 dark:text-sky-300 text-[9px] font-bold shrink-0 whitespace-nowrap">
                                 <Snowflake class="w-2.5 h-2.5" />
-                                {isBn ? 'ফ্রোজেন' : 'Frozen'}
+                                {t('filter_frozen')}
                               </span>
                             {:else if item.shipping_category === 'dry'}
                               <span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[9px] font-bold shrink-0 whitespace-nowrap">
                                 <Wheat class="w-2.5 h-2.5" />
-                                {isBn ? 'ড্রাই' : 'Dry'}
+                                {t('ui_dry')}
                               </span>
                             {/if}
                           {:else}
@@ -1137,7 +1127,7 @@
                   <div class="flex items-center justify-between text-xs font-bold text-slate-800 dark:text-slate-200">
                     <span>{i18n.isBangla ? (vg.name_bn || vg.name) : vg.name}</span>
                     {#if vg.is_required}
-                      <span class="text-[10px] px-1.5 py-0.5 rounded bg-rose-100 text-rose-700">{i18n.isBangla ? 'বাধ্যতামূলক' : 'Required'}</span>
+                      <span class="text-[10px] px-1.5 py-0.5 rounded bg-rose-100 text-rose-700">{t('ui_required')}</span>
                     {/if}
                   </div>
                   <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -1160,7 +1150,7 @@
                         <div class="flex-1 min-w-0">
                           <div class="text-xs font-bold truncate">{i18n.isBangla ? (opt.name_bn || opt.name) : opt.name}</div>
                           <div class="text-[11px] font-mono {active ? 'text-emerald-600 dark:text-[#00EB79] font-bold' : 'text-slate-400'}">
-                            {(opt.price_modifier || 0) > 0 ? `+${formatPrice(priceTaka(opt.price_modifier), itemCurrency(modalItem))}` : (i18n.isBangla ? 'ফ্রি' : 'Included')}
+                            {(opt.price_modifier || 0) > 0 ? `+${formatPrice(priceTaka(opt.price_modifier), itemCurrency(modalItem))}` : (t('ui_included'))}
                           </div>
                         </div>
                       </button>
@@ -1173,10 +1163,10 @@
                 <div class="space-y-2 pt-2 border-t border-slate-200/80 dark:border-slate-700">
                   <div class="flex items-center justify-between">
                     <span class="text-xs font-bold text-slate-800 dark:text-slate-200">
-                      {i18n.isBangla ? 'এক্সট্রা অ্যাড-অন' : 'Extra Add-ons'}
+                      {t('ui_extra_add_ons')}
                     </span>
                     <span class="text-[10px] text-slate-400">
-                      {i18n.isBangla ? 'সংখ্যা বাড়াতে পারবেন' : 'Tap to add & adjust qty'}
+                      {t('ui_tap_to_add_adjust_qty')}
                     </span>
                   </div>
                   <div class="grid grid-cols-1 gap-2">
@@ -1238,7 +1228,7 @@
               <!-- Optional Special Instructions -->
               <div class="pt-2 border-t border-slate-200/80 dark:border-slate-700">
                 <label for="modal-special-note" class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5">
-                  {i18n.isBangla ? 'বিশেষ নির্দেশনা (ঐচ্ছিক)' : 'Special Instructions (Optional)'}
+                  {t('ui_special_instructions_optional')}
                 </label>
                 <input
                   id="modal-special-note"
@@ -1248,7 +1238,7 @@
                   oninput={(e) => {
                     specialNotes = { ...specialNotes, [modalItem.id]: (e.target as HTMLInputElement).value };
                   }}
-                  placeholder={i18n.isBangla ? 'যেমন: কম ঝাল, আলাদা সস...' : 'e.g. Less spicy, extra sauce on side...'}
+                  placeholder={t('ui_e_g_less_spicy_extra_sauce_on_side')}
                   class="w-full h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#00EB79]/40"
                 />
               </div>

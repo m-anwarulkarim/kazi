@@ -2,7 +2,7 @@
   import { onMount } from "svelte";
   import { page } from "$app/state";
   import { api } from "$lib/api";
-  import { i18n } from "$lib/i18n/index.svelte.js";
+  import { i18n, t } from "$lib/i18n/index.svelte.js";
   import { ArrowLeft, UtensilsCrossed, Star, Clock, Sparkles } from "lucide-svelte";
 
   const slug = $derived(page.params.slug);
@@ -43,15 +43,15 @@
 <div class="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
   <a href="/food" class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-emerald-600">
     <ArrowLeft class="w-4 h-4" />
-    <span>{isBn ? "ফুড পেজে ফিরুন" : "Back to Food"}</span>
+    <span>{t('ui_back_to_food')}</span>
   </a>
 
   {#if loading}
-    <div class="py-20 text-center text-xs text-slate-400">{isBn ? "লোড হচ্ছে..." : "Loading cuisine..."}</div>
+    <div class="py-20 text-center text-xs text-slate-400">{t('ui_loading_cuisine')}</div>
   {:else if !cuisine}
     <div class="py-20 text-center space-y-2">
-      <p class="text-sm font-bold text-slate-700 dark:text-slate-300">{isBn ? "কুইজিন পাওয়া যায়নি" : "Cuisine not found"}</p>
-      <a href="/food" class="text-xs font-bold text-emerald-600 hover:underline">{isBn ? "হোমে যান" : "Go back"}</a>
+      <p class="text-sm font-bold text-slate-700 dark:text-slate-300">{t('ui_cuisine_not_found')}</p>
+      <a href="/food" class="text-xs font-bold text-emerald-600 hover:underline">{t('ui_go_back_3')}</a>
     </div>
   {:else}
     <!-- Hero Banner -->
@@ -65,7 +65,7 @@
       <div class="relative z-10 space-y-2 max-w-2xl">
         <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 backdrop-blur text-xs font-bold">
           <UtensilsCrossed class="w-3.5 h-3.5" />
-          <span>{cuisine.merchant_count || restaurants.length} {isBn ? "টি রেস্টুরেন্ট" : "Restaurants"}</span>
+          <span>{cuisine.merchant_count || restaurants.length} {t('ui_restaurants')}</span>
         </div>
         <h1 class="text-2xl sm:text-4xl font-black tracking-tight">
           {isBn && cuisine.name_bn ? cuisine.name_bn : cuisine.name}
@@ -81,7 +81,7 @@
     <!-- Categories -->
     {#if categories.length > 0}
       <section class="space-y-2">
-        <h2 class="text-sm font-black text-slate-900 dark:text-white">{isBn ? "জনপ্রিয় ক্যাটাগরি" : "Popular Categories"}</h2>
+        <h2 class="text-sm font-black text-slate-900 dark:text-white">{t('popular_categories')}</h2>
         <div class="flex flex-wrap gap-2">
           {#each categories as cat}
             <a
@@ -98,7 +98,7 @@
     <!-- Restaurants -->
     {#if restaurants.length > 0}
       <section class="space-y-3">
-        <h2 class="text-base font-black text-slate-900 dark:text-white">{isBn ? "রেস্টুরেন্টসমূহ" : "Top Restaurants"}</h2>
+        <h2 class="text-base font-black text-slate-900 dark:text-white">{t('ui_top_restaurants')}</h2>
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {#each restaurants as r (r.id)}
             <a
@@ -130,7 +130,7 @@
     <!-- Dishes -->
     {#if dishes.length > 0}
       <section class="space-y-3">
-        <h2 class="text-base font-black text-slate-900 dark:text-white">{isBn ? "ট্রেন্ডিং ডিশ" : "Trending Dishes"}</h2>
+        <h2 class="text-base font-black text-slate-900 dark:text-white">{t('ui_trending_dishes')}</h2>
         <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
           {#each dishes as d (d.id)}
             <a

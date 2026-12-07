@@ -1,4 +1,5 @@
 <script lang="ts" generics="T extends TableNode & { children?: T[] }">
+	import { t } from '$lib/i18n/index.svelte.js';
 	import type { Snippet } from 'svelte';
 	import { ArrowDown, ArrowUp, ChevronRight, CornerDownRight, FolderTree, Pencil, Plus, Trash2 } from 'lucide-svelte';
 	import * as Table from '$lib/components/ui/table/index.js';
@@ -66,11 +67,11 @@
 		<Table.Root>
 			<Table.Header>
 				<Table.Row class="bg-muted/40 hover:bg-muted/40">
-					<Table.Head class="w-28 text-[11px] font-bold uppercase tracking-wider">{isBn ? 'ক্রম' : 'Order'}</Table.Head>
-					<Table.Head class="text-[11px] font-bold uppercase tracking-wider">{isBn ? 'ক্যাটাগরি' : 'Category'}</Table.Head>
+					<Table.Head class="w-28 text-[11px] font-bold uppercase tracking-wider">{t('ui_order')}</Table.Head>
+					<Table.Head class="text-[11px] font-bold uppercase tracking-wider">{t('p4_category')}</Table.Head>
 					{#if meta}<Table.Head class="text-[11px] font-bold uppercase tracking-wider">{metaHeader}</Table.Head>{/if}
-					<Table.Head class="w-24 text-[11px] font-bold uppercase tracking-wider">{isBn ? 'স্ট্যাটাস' : 'Status'}</Table.Head>
-					<Table.Head class="text-right text-[11px] font-bold uppercase tracking-wider">{isBn ? 'অ্যাকশন' : 'Actions'}</Table.Head>
+					<Table.Head class="w-24 text-[11px] font-bold uppercase tracking-wider">{t('comm_col_status')}</Table.Head>
+					<Table.Head class="text-right text-[11px] font-bold uppercase tracking-wider">{t('actions')}</Table.Head>
 				</Table.Row>
 			</Table.Header>
 			<Table.Body>
@@ -85,7 +86,7 @@
 						<Table.Cell colspan={columnCount} class="py-14 text-center">
 							<div class="mx-auto flex max-w-xs flex-col items-center gap-2 text-muted-foreground">
 								<FolderTree class="size-8 opacity-40" aria-hidden="true" />
-								<p class="text-sm">{emptyText || (isBn ? 'কোনো ক্যাটাগরি পাওয়া যায়নি' : 'No categories found')}</p>
+								<p class="text-sm">{emptyText || (t('admin_no_cats_found'))}</p>
 							</div>
 						</Table.Cell>
 					</Table.Row>
@@ -97,10 +98,10 @@
 								<div class="flex items-center gap-1">
 									<span class="w-7 font-mono text-xs text-muted-foreground">#{node.sort_order}</span>
 									{#if canReorder}
-										<Button type="button" variant="ghost" size="icon-xs" disabled={busyId === node.id} onclick={() => onmove(node, -1)} aria-label={isBn ? 'উপরে সরান' : 'Move up'}>
+										<Button type="button" variant="ghost" size="icon-xs" disabled={busyId === node.id} onclick={() => onmove(node, -1)} aria-label={t('ui_move_up')}>
 											<ArrowUp />
 										</Button>
-										<Button type="button" variant="ghost" size="icon-xs" disabled={busyId === node.id} onclick={() => onmove(node, 1)} aria-label={isBn ? 'নিচে সরান' : 'Move down'}>
+										<Button type="button" variant="ghost" size="icon-xs" disabled={busyId === node.id} onclick={() => onmove(node, 1)} aria-label={t('ui_move_down')}>
 											<ArrowDown />
 										</Button>
 									{/if}
@@ -117,7 +118,7 @@
 											class="shrink-0"
 											onclick={() => toggleOpen(node.id)}
 											aria-expanded={row.isOpen}
-											aria-label={row.isOpen ? (isBn ? 'ভাঁজ করুন' : 'Collapse') : isBn ? 'খুলুন' : 'Expand'}
+											aria-label={row.isOpen ? (t('ui_collapse')) : t('ui_expand')}
 										>
 											<ChevronRight class="transition-transform {row.isOpen ? 'rotate-90' : ''}" />
 										</Button>
@@ -148,10 +149,10 @@
 									</div>
 
 									{#if row.depth >= 3}
-										<Badge variant="outline" class="shrink-0 text-[10px]">{isBn ? 'লেভেল' : 'Level'} {row.depth + 1}</Badge>
+										<Badge variant="outline" class="shrink-0 text-[10px]">{t('ui_level')} {row.depth + 1}</Badge>
 									{/if}
 									{#if row.hasChildren && !row.isOpen}
-										<Badge variant="secondary" class="shrink-0 text-[10px]">{node.children?.length} {isBn ? 'সাব' : 'sub'}</Badge>
+										<Badge variant="secondary" class="shrink-0 text-[10px]">{node.children?.length} {t('ui_sub')}</Badge>
 									{/if}
 								</div>
 							</Table.Cell>
@@ -159,19 +160,19 @@
 							{#if meta}<Table.Cell>{@render meta(node)}</Table.Cell>{/if}
 
 							<Table.Cell>
-								<Switch checked={node.is_active} disabled={busyId === node.id} onCheckedChange={() => ontoggle(node)} aria-label={isBn ? 'সক্রিয়/নিষ্ক্রিয়' : 'Active / inactive'} />
+								<Switch checked={node.is_active} disabled={busyId === node.id} onCheckedChange={() => ontoggle(node)} aria-label={t('ui_active_inactive')} />
 							</Table.Cell>
 
 							<Table.Cell class="text-right">
 								<div class="inline-flex items-center gap-1">
-									<Button type="button" variant="ghost" size="sm" class="bg-sky-500/10 font-bold text-sky-700 hover:bg-sky-500/20 dark:text-sky-400" onclick={() => onadd(node)} title={isBn ? 'সাব-ক্যাটাগরি যোগ করুন' : 'Add sub-category'}>
+									<Button type="button" variant="ghost" size="sm" class="bg-sky-500/10 font-bold text-sky-700 hover:bg-sky-500/20 dark:text-sky-400" onclick={() => onadd(node)} title={t('ui_add_sub_category')}>
 										<Plus />
-										<span>{isBn ? 'সাব' : 'Sub'}</span>
+										<span>{t('ui_sub_2')}</span>
 									</Button>
-									<Button type="button" variant="ghost" size="icon-sm" onclick={() => onedit(node)} aria-label={isBn ? 'এডিট' : 'Edit'}>
+									<Button type="button" variant="ghost" size="icon-sm" onclick={() => onedit(node)} aria-label={t('co_edit')}>
 										<Pencil />
 									</Button>
-									<Button type="button" variant="ghost" size="icon-sm" class="text-destructive hover:bg-destructive/10 hover:text-destructive" onclick={() => ondelete(node)} aria-label={isBn ? 'ডিলিট' : 'Delete'}>
+									<Button type="button" variant="ghost" size="icon-sm" class="text-destructive hover:bg-destructive/10 hover:text-destructive" onclick={() => ondelete(node)} aria-label={t('ui_delete')}>
 										<Trash2 />
 									</Button>
 								</div>

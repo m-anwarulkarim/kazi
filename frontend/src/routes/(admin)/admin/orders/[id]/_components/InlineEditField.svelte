@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Pencil } from "lucide-svelte";
-  import { i18n } from "$lib/i18n/index.svelte.js";
+  import { i18n, t } from "$lib/i18n/index.svelte.js";
 
   interface Props {
     field: string;
@@ -83,7 +83,7 @@
     type="button"
     ondblclick={startEdit}
     disabled={disabled}
-    title={disabled ? undefined : (i18n.isBangla ? 'এডিট করতে ডাবল-ক্লিক করুন' : 'Double-click to edit')}
+    title={disabled ? undefined : (t('ui_double_click_to_edit'))}
     class="group inline-flex items-center gap-1.5 text-left rounded-lg px-1 -mx-1 {disabled
       ? 'cursor-default'
       : 'cursor-text hover:bg-[#5B4DFF]/5'} {valueClass}"

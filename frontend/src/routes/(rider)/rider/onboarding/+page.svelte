@@ -235,7 +235,7 @@
 			}
 			await auth.refreshProfile();
 			accountError = '';
-			toast.success(i18n.isBangla ? 'ফোন নম্বর আপডেট হয়েছে, আবেদন পাঠানো হচ্ছে...' : 'Phone updated! Retrying submission...');
+			toast.success(t('ui_phone_updated_retrying_submission'));
 			await submitApplication();
 		} catch (err) {
 			fixPhoneError = formatApiError(err, t('server_connection_error'));
@@ -384,7 +384,7 @@
 				return {
 					color: 'bg-amber-50 text-amber-800 border-amber-300',
 					icon: AlertTriangle,
-					label: i18n.isBangla ? 'সংশোধন প্রয়োজন' : 'Changes Requested'
+					label: t('ui_changes_requested')
 				};
 			case 'approved':
 				return {
@@ -499,7 +499,7 @@
 				fieldErrors = {};
 				toast.success(
 					isEditing
-						? (i18n.isBangla ? 'রাইডার আবেদনের তথ্য আপডেট করা হয়েছে' : 'Rider application details updated')
+						? (t('ui_rider_application_details_updated'))
 						: t('application_submitted_now_upload_your_verification')
 				);
 			} else {
@@ -674,7 +674,7 @@
 						{#if application.status !== 'approved'}
 							<Button variant="outline" size="sm" onclick={() => startReapplyAtStep(1)} class="h-8 px-3 rounded-xl text-xs font-bold border-slate-200 hover:border-[#5B4DFF]/40 hover:text-[#5B4DFF] gap-1.5 cursor-pointer">
 								<Pencil class="w-3.5 h-3.5" />
-								<span>{i18n.isBangla ? 'তথ্য এডিট করুন' : 'Edit Details'}</span>
+								<span>{t('ui_edit_details')}</span>
 							</Button>
 						{/if}
 					</div>
@@ -712,7 +712,7 @@
 						</div>
 						<div>
 							<h3 class="text-sm font-black text-amber-900">
-								{i18n.isBangla ? 'সংশোধন প্রয়োজন' : 'Action Needed: Please Update Your Application'}
+								{t('ui_action_needed_please_update_your_applicati')}
 							</h3>
 							{#if application.correction_note}
 								<p class="text-xs text-amber-800 mt-1 leading-relaxed bg-white/80 p-2 rounded-lg border border-amber-200">
@@ -883,32 +883,26 @@
 			<div class="p-4 rounded-2xl bg-amber-50 border border-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-amber-900">
 				<div class="space-y-1">
 					<p class="font-extrabold">
-						{i18n.isBangla
-							? 'মার্চেন্ট অ্যাকাউন্ট থেকেই রাইডার হিসেবে আবেদন করছেন'
-							: 'Applying for Rider from your Merchant account'}
+						{t('ui_applying_for_rider_from_your_merchant_acco')}
 					</p>
 					<p class="text-amber-800 leading-relaxed">
-						{i18n.isBangla
-							? 'অনুমোদিত হলে একই অ্যাকাউন্টে মার্চেন্ট ও রাইডার উভয় রোলই ব্যবহার করতে পারবেন।'
-							: "Once approved, you'll hold both Merchant & Rider roles on this account and can switch portals anytime."}
+						{t('ui_once_approved_you_ll_hold_both_merchant_ri')}
 					</p>
 				</div>
 				<a
 					href="/rider/register"
 					class="px-3.5 py-2 rounded-xl bg-white border border-amber-200 hover:border-amber-300 text-amber-900 font-bold shrink-0 text-center transition-colors"
 				>
-					{i18n.isBangla ? 'আলাদা নাম্বারে আবেদন করুন' : 'Use a separate phone'}
+					{t('ui_use_a_separate_phone')}
 				</a>
 			</div>
 		{:else}
 			<div class="flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl bg-slate-100/80 border border-slate-200/80 text-xs text-slate-600">
 				<span>
-					{i18n.isBangla
-						? 'অন্য মোবাইল নাম্বার দিয়ে আলাদা রাইডার অ্যাকাউন্ট খুলতে চান?'
-						: 'Prefer applying with a separate phone number?'}
+					{t('ui_prefer_applying_with_a_separate_phone_numb')}
 				</span>
 				<a href="/rider/register" class="font-bold text-[#5B4DFF] hover:underline shrink-0">
-					{i18n.isBangla ? 'নতুন নাম্বারে রেজিস্টার →' : 'Register another number →'}
+					{t('ui_register_another_number')}
 				</a>
 			</div>
 		{/if}
@@ -962,7 +956,7 @@
 							disabled={savingPhone || submitting}
 							class="h-8 px-3 rounded-lg bg-[#5B4DFF] hover:bg-[#4838F5] text-white text-xs font-bold cursor-pointer"
 						>
-							{savingPhone ? (i18n.isBangla ? 'সেভ হচ্ছে...' : 'Saving...') : (i18n.isBangla ? 'সেভ করে আবার চেষ্টা করুন' : 'Save & Retry')}
+							{savingPhone ? (t('ui_saving')) : (t('ui_save_retry'))}
 						</Button>
 					</div>
 					{#if fixPhoneError}

@@ -2,7 +2,7 @@
 	import { onMount } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import { api } from '$lib/api';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Share2, Copy, Loader2, Gift, Sparkles } from 'lucide-svelte';
@@ -88,7 +88,7 @@
 			const statsRes = await api.get<ReferralStats>('/referrals/stats').catch(() => null);
 			if (statsRes?.success && statsRes.data) stats = statsRes.data;
 		} catch {
-			toast.error(isBn ? 'ইনভাইট কোড লোড করা যায়নি' : 'Failed to load invite code');
+			toast.error(t('ui_failed_to_load_invite_code'));
 		} finally {
 			loading = false;
 		}
@@ -97,9 +97,9 @@
 	async function copyLink() {
 		try {
 			await navigator.clipboard.writeText(inviteUrl);
-			toast.success(isBn ? 'লিংক কপি হয়েছে!' : 'Link copied!');
+			toast.success(t('ui_link_copied'));
 		} catch {
-			toast.error(isBn ? 'কপি করা যায়নি' : 'Could not copy');
+			toast.error(t('ui_could_not_copy'));
 		}
 	}
 
@@ -120,7 +120,7 @@
 	<CardContent class="relative {compact ? 'p-4 space-y-2.5' : 'p-5 space-y-3'}">
 		<div class="flex items-center gap-2">
 			<Gift class="w-5 h-5" />
-			<span class="text-sm font-bold">{isBn ? 'বন্ধুকে ইনভাইট করুন ও বোনাস পান' : 'Invite & Earn'}</span>
+			<span class="text-sm font-bold">{t('ui_invite_earn')}</span>
 		</div>
 		{#if loading}
 			<Loader2 class="w-5 h-5 animate-spin" />
@@ -129,7 +129,7 @@
 				<span class="text-xl font-black tracking-widest">{code}</span>
 				<Button size="sm" onclick={share} class="bg-white/20 hover:bg-white/30 text-white rounded-xl h-8 text-xs">
 					<Share2 class="w-3.5 h-3.5 mr-1" />
-					{isBn ? 'শেয়ার' : 'Share'}
+					{t('ui_share')}
 				</Button>
 				<Button
 					size="sm"
@@ -138,7 +138,7 @@
 					class="hover:bg-white/20 text-white rounded-xl h-8 text-xs"
 				>
 					<Copy class="w-3.5 h-3.5 mr-1" />
-					{isBn ? 'কপি' : 'Copy'}
+					{t('ord_detail_copy')}
 				</Button>
 			</div>
 			<p class="text-xs opacity-90">{isBn ? REWARD_COPY[role].bn : REWARD_COPY[role].en}</p>
@@ -152,7 +152,7 @@
 				</div>
 			{/if}
 		{:else}
-			<p class="text-xs opacity-75">{isBn ? 'কোড লোড করা যায়নি' : 'Could not load invite code'}</p>
+			<p class="text-xs opacity-75">{t('ui_could_not_load_invite_code')}</p>
 		{/if}
 	</CardContent>
 </Card>

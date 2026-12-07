@@ -111,7 +111,7 @@
 			const lat = latitude.trim() === '' ? null : Number(latitude);
 			const lng = longitude.trim() === '' ? null : Number(longitude);
 			if ((lat !== null && Number.isNaN(lat)) || (lng !== null && Number.isNaN(lng))) {
-				toast.error(i18n.isBangla ? 'অক্ষাংশ/দ্রাঘিমাংশ সংখ্যা হতে হবে' : 'Latitude/longitude must be numbers');
+				toast.error(t('ui_latitude_longitude_must_be_numbers'));
 				savingEdit = false;
 				return;
 			}
@@ -122,7 +122,7 @@
 				edit_reason: editReason.trim()
 			});
 			if (res.success && res.data) {
-				toast.success(i18n.isBangla ? 'আবেদনের তথ্য আপডেট হয়েছে' : 'Application updated');
+				toast.success(t('ui_application_updated'));
 				selectedApp = res.data;
 				editingApp = false;
 				await loadApps();
@@ -188,9 +188,7 @@
 		const pwd = resetPasswordModal.newPassword.trim();
 		if (pwd.length < 6) {
 			toast.error(
-				i18n.isBangla
-					? 'পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে'
-					: 'Password must be at least 6 characters'
+				t('password_must_be_at_least_6_characters')
 			);
 			return;
 		}
@@ -211,7 +209,7 @@
 				toast.error(
 					res.message ||
 						res.error ||
-						(i18n.isBangla ? 'পাসওয়ার্ড রিসেট করা যায়নি' : 'Failed to reset password')
+						(t('ui_failed_to_reset_password'))
 				);
 			}
 		} catch (err: unknown) {
@@ -255,7 +253,7 @@
 				toast.error(
 					res.message ||
 						res.error ||
-						(i18n.isBangla ? 'লোকেশন আপডেট করা যায়নি' : 'Failed to update location')
+						(t('ui_failed_to_update_location'))
 				);
 			}
 		} catch (err: unknown) {
@@ -344,7 +342,7 @@
 				} else if (action === 'under_review') {
 					toast.success(t('application_marked_as_under_review'));
 				} else if (action === 'request_changes') {
-					toast.success(i18n.isBangla ? 'সংশোধনের অনুরোধ পাঠানো হয়েছে' : 'Correction request sent to applicant');
+					toast.success(t('ui_correction_request_sent_to_applicant'));
 				} else {
 					toast.success(t('application_rejected'));
 				}
@@ -662,8 +660,8 @@
 											variant="ghost"
 											size="sm"
 											onclick={() => openLocationModal(app)}
-											title={i18n.isBangla ? 'লোকেশন সেট করুন' : 'Set Location'}
-											aria-label={(i18n.isBangla ? 'লোকেশন সেট করুন: ' : 'Set Location: ') + app.business_name}
+											title={t('ui_set_location')}
+											aria-label={(t('ui_set_location_2')) + app.business_name}
 											class="h-8 w-8 p-0 rounded-lg text-sky-600 hover:bg-sky-50 hover:text-sky-700 cursor-pointer"
 										>
 											<MapPin class="h-4 w-4" aria-hidden="true" />
@@ -672,8 +670,8 @@
 											variant="ghost"
 											size="sm"
 											onclick={() => openResetPasswordModal(app)}
-											title={i18n.isBangla ? 'পাসওয়ার্ড রিসেট' : 'Reset Password'}
-											aria-label={(i18n.isBangla ? 'পাসওয়ার্ড রিসেট: ' : 'Reset Password: ') + app.business_name}
+											title={t('ui_reset_password')}
+											aria-label={(t('ui_reset_password_2')) + app.business_name}
 											class="h-8 w-8 p-0 rounded-lg text-amber-600 hover:bg-amber-50 hover:text-amber-700 cursor-pointer"
 										>
 											<KeyRound class="h-4 w-4" aria-hidden="true" />
@@ -742,7 +740,7 @@
 						class="h-8 px-2.5 rounded-lg text-xs font-semibold gap-1 border-sky-200 text-sky-700 hover:bg-sky-50 cursor-pointer"
 					>
 						<MapPin class="w-3.5 h-3.5" />
-						<span>{i18n.isBangla ? 'লোকেশন' : 'Set Location'}</span>
+						<span>{t('ui_set_location_3')}</span>
 					</Button>
 					<Button
 						variant="outline"
@@ -751,7 +749,7 @@
 						class="h-8 px-2.5 rounded-lg text-xs font-semibold gap-1 border-amber-200 text-amber-700 hover:bg-amber-50 cursor-pointer"
 					>
 						<KeyRound class="w-3.5 h-3.5" />
-						<span>{i18n.isBangla ? 'পাসওয়ার্ড রিসেট' : 'Reset Password'}</span>
+						<span>{t('ui_reset_password')}</span>
 					</Button>
 					<Button
 						variant="outline"
@@ -760,7 +758,7 @@
 						class="h-8 px-2.5 rounded-lg text-xs font-semibold gap-1 border-slate-200 cursor-pointer"
 					>
 						<Pencil class="w-3.5 h-3.5" />
-						<span>{editingApp ? (i18n.isBangla ? 'বাতিল' : 'Cancel') : (i18n.isBangla ? 'এডিট' : 'Edit Info')}</span>
+						<span>{editingApp ? (t('p4_cancel')) : (t('ui_edit_info'))}</span>
 					</Button>
 					<ArchiveAction
 						entityType="merchant_application"
@@ -786,7 +784,7 @@
 				{#each [
 					{ id: 'info' as const, label: t('business_info'), icon: Building2 },
 					{ id: 'docs' as const, label: t('kyb_documents'), icon: FileText },
-					{ id: 'history' as const, label: i18n.isBangla ? 'ইতিহাস' : 'History', icon: History }
+					{ id: 'history' as const, label: t('ui_history'), icon: History }
 				] as tab}
 					{@const TabIcon = tab.icon}
 					<button
@@ -819,11 +817,11 @@
 						<div class="p-4 rounded-2xl border border-teal-200 bg-teal-50/30 space-y-4">
 							<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
 								<div class="space-y-1.5 ">
-									<Label for="ae-business_name" class="text-[11px] font-bold text-muted-foreground">{i18n.isBangla ? 'ব্যবসার নাম' : 'Business Name'}</Label>
+									<Label for="ae-business_name" class="text-[11px] font-bold text-muted-foreground">{t('business_name')}</Label>
 									<Input id="ae-business_name" bind:value={editForm.business_name} class="h-9 text-xs " />
 								</div>
 								<div class="space-y-1.5">
-									<Label for="ae-business_type" class="text-[11px] font-bold text-muted-foreground">{i18n.isBangla ? 'ব্যবসার ধরন' : 'Business Type'}</Label>
+									<Label for="ae-business_type" class="text-[11px] font-bold text-muted-foreground">{t('business_type')}</Label>
 									<Select.Root type="single" bind:value={editForm.business_type}>
 										<Select.Trigger id="ae-business_type" class="h-9 w-full text-xs">
 											{typeOptions.find((o) => o.value === editForm.business_type)?.label ?? editForm.business_type}
@@ -836,7 +834,7 @@
 									</Select.Root>
 								</div>
 								<div class="space-y-1.5">
-									<Label for="ae-country_code" class="text-[11px] font-bold text-muted-foreground">{i18n.isBangla ? 'দেশ' : 'Country'}</Label>
+									<Label for="ae-country_code" class="text-[11px] font-bold text-muted-foreground">{t('ui_country')}</Label>
 									<Select.Root type="single" bind:value={editForm.country_code}>
 										<Select.Trigger id="ae-country_code" class="h-9 w-full text-xs">
 											{COUNTRY_OPTIONS.find((o) => o.value === editForm.country_code)?.label ?? editForm.country_code}
@@ -849,39 +847,39 @@
 									</Select.Root>
 								</div>
 								<div class="space-y-1.5 ">
-									<Label for="ae-store_phone" class="text-[11px] font-bold text-muted-foreground">{i18n.isBangla ? 'স্টোর ফোন' : 'Store Phone'}</Label>
+									<Label for="ae-store_phone" class="text-[11px] font-bold text-muted-foreground">{t('store_phone')}</Label>
 									<Input id="ae-store_phone" bind:value={editForm.store_phone} class="h-9 text-xs font-mono" />
 								</div>
 								<div class="space-y-1.5 sm:col-span-2">
-									<Label for="ae-full_address" class="text-[11px] font-bold text-muted-foreground">{i18n.isBangla ? 'ঠিকানা' : 'Full Address'}</Label>
+									<Label for="ae-full_address" class="text-[11px] font-bold text-muted-foreground">{t('ui_full_address')}</Label>
 									<Input id="ae-full_address" bind:value={editForm.full_address} class="h-9 text-xs " />
 								</div>
 								<div class="space-y-1.5 ">
-									<Label for="ae-postal_code" class="text-[11px] font-bold text-muted-foreground">{i18n.isBangla ? 'পোস্টাল কোড' : 'Postal / ZIP'}</Label>
+									<Label for="ae-postal_code" class="text-[11px] font-bold text-muted-foreground">{t('ui_postal_zip')}</Label>
 									<Input id="ae-postal_code" bind:value={editForm.postal_code} class="h-9 text-xs font-mono" />
 								</div>
 								<div class="space-y-1.5 ">
-									<Label for="ae-state_code" class="text-[11px] font-bold text-muted-foreground">{i18n.isBangla ? 'স্টেট' : 'State'}</Label>
+									<Label for="ae-state_code" class="text-[11px] font-bold text-muted-foreground">{t('ui_state')}</Label>
 									<Input id="ae-state_code" bind:value={editForm.state_code} class="h-9 text-xs " />
 								</div>
 								<div class="space-y-1.5 ">
-									<Label for="ae-latitude" class="text-[11px] font-bold text-muted-foreground">{i18n.isBangla ? 'অক্ষাংশ' : 'Latitude'}</Label>
+									<Label for="ae-latitude" class="text-[11px] font-bold text-muted-foreground">{t('ui_latitude')}</Label>
 									<Input id="ae-latitude" bind:value={editForm.latitude} class="h-9 text-xs font-mono" />
 								</div>
 								<div class="space-y-1.5 ">
-									<Label for="ae-longitude" class="text-[11px] font-bold text-muted-foreground">{i18n.isBangla ? 'দ্রাঘিমাংশ' : 'Longitude'}</Label>
+									<Label for="ae-longitude" class="text-[11px] font-bold text-muted-foreground">{t('ui_longitude')}</Label>
 									<Input id="ae-longitude" bind:value={editForm.longitude} class="h-9 text-xs font-mono" />
 								</div>
 								<div class="space-y-1.5 sm:col-span-2">
-									<Label for="ae-logo_url" class="text-[11px] font-bold text-muted-foreground">{i18n.isBangla ? 'লোগো URL' : 'Logo URL'}</Label>
+									<Label for="ae-logo_url" class="text-[11px] font-bold text-muted-foreground">{t('ui_logo_url')}</Label>
 									<Input id="ae-logo_url" bind:value={editForm.logo_url} class="h-9 text-xs font-mono" />
 								</div>
 								<div class="space-y-1.5 sm:col-span-2 lg:col-span-3">
-									<Label for="ae-store_photo_url" class="text-[11px] font-bold text-muted-foreground">{i18n.isBangla ? 'স্টোর ফটো URL' : 'Store Photo URL'}</Label>
+									<Label for="ae-store_photo_url" class="text-[11px] font-bold text-muted-foreground">{t('ui_store_photo_url')}</Label>
 									<Input id="ae-store_photo_url" bind:value={editForm.store_photo_url} class="h-9 text-xs font-mono" />
 								</div>
 								<div class="space-y-1.5 ">
-									<Label for="ae-trade_license" class="text-[11px] font-bold text-muted-foreground">{i18n.isBangla ? 'ট্রেড লাইসেন্স' : 'Trade License'}</Label>
+									<Label for="ae-trade_license" class="text-[11px] font-bold text-muted-foreground">{t('trade_license')}</Label>
 									<Input id="ae-trade_license" bind:value={editForm.trade_license} class="h-9 text-xs font-mono" />
 								</div>
 								<div class="space-y-1.5 ">
@@ -893,19 +891,19 @@
 									<Input id="ae-nid_number" bind:value={editForm.nid_number} class="h-9 text-xs font-mono" />
 								</div>
 								<div class="space-y-1.5 ">
-									<Label for="ae-bank_name" class="text-[11px] font-bold text-muted-foreground">{i18n.isBangla ? 'ব্যাংক' : 'Bank'}</Label>
+									<Label for="ae-bank_name" class="text-[11px] font-bold text-muted-foreground">{t('bank')}</Label>
 									<Input id="ae-bank_name" bind:value={editForm.bank_name} class="h-9 text-xs " />
 								</div>
 								<div class="space-y-1.5 ">
-									<Label for="ae-bank_account" class="text-[11px] font-bold text-muted-foreground">{i18n.isBangla ? 'অ্যাকাউন্ট' : 'Account'}</Label>
+									<Label for="ae-bank_account" class="text-[11px] font-bold text-muted-foreground">{t('account')}</Label>
 									<Input id="ae-bank_account" bind:value={editForm.bank_account} class="h-9 text-xs font-mono" />
 								</div>
 								<div class="space-y-1.5 ">
-									<Label for="ae-bank_routing" class="text-[11px] font-bold text-muted-foreground">{i18n.isBangla ? 'রাউটিং' : 'Routing'}</Label>
+									<Label for="ae-bank_routing" class="text-[11px] font-bold text-muted-foreground">{t('routing')}</Label>
 									<Input id="ae-bank_routing" bind:value={editForm.bank_routing} class="h-9 text-xs font-mono" />
 								</div>
 								<div class="space-y-1.5">
-									<Label for="ae-mfs_provider" class="text-[11px] font-bold text-muted-foreground">{i18n.isBangla ? 'MFS প্রোভাইডার' : 'MFS Provider'}</Label>
+									<Label for="ae-mfs_provider" class="text-[11px] font-bold text-muted-foreground">{t('mfs_provider')}</Label>
 									<Select.Root type="single" bind:value={editForm.mfs_provider}>
 										<Select.Trigger id="ae-mfs_provider" class="h-9 w-full text-xs">
 											{MFS_OPTIONS.find((o) => o.value === editForm.mfs_provider)?.label ?? editForm.mfs_provider}
@@ -918,25 +916,25 @@
 									</Select.Root>
 								</div>
 								<div class="space-y-1.5 ">
-									<Label for="ae-mfs_number" class="text-[11px] font-bold text-muted-foreground">{i18n.isBangla ? 'MFS নম্বর' : 'MFS Number'}</Label>
+									<Label for="ae-mfs_number" class="text-[11px] font-bold text-muted-foreground">{t('ui_mfs_number')}</Label>
 									<Input id="ae-mfs_number" bind:value={editForm.mfs_number} class="h-9 text-xs font-mono" />
 								</div>
 								<div class="space-y-1.5 sm:col-span-2 lg:col-span-3">
-									<Label for="ae-correction_note" class="text-[11px] font-bold text-muted-foreground">{i18n.isBangla ? 'মার্চেন্টকে নোট (সংশোধন)' : 'Note shown to merchant (correction)'}</Label>
+									<Label for="ae-correction_note" class="text-[11px] font-bold text-muted-foreground">{t('ui_note_shown_to_merchant_correction')}</Label>
 									<Textarea id="ae-correction_note" bind:value={editForm.correction_note} rows={2} class="text-xs" />
 								</div>
 								<div class="space-y-1.5 sm:col-span-2 lg:col-span-3">
-									<Label for="ae-reason" class="text-[11px] font-bold text-muted-foreground">{i18n.isBangla ? 'এডিটের কারণ (ঐচ্ছিক)' : 'Edit Reason (optional)'}</Label>
-									<Input id="ae-reason" bind:value={editReason} placeholder={i18n.isBangla ? 'কেন পরিবর্তন করা হলো...' : 'Why was this edited...'} class="h-9 text-xs" />
+									<Label for="ae-reason" class="text-[11px] font-bold text-muted-foreground">{t('ui_edit_reason_optional')}</Label>
+									<Input id="ae-reason" bind:value={editReason} placeholder={t('ui_why_was_this_edited')} class="h-9 text-xs" />
 								</div>
 							</div>
 							<div class="flex items-center justify-end gap-2 pt-2 border-t border-teal-200/70">
 								<Button variant="outline" size="sm" onclick={() => (editingApp = false)} class="h-8 text-xs rounded-lg cursor-pointer">
-									{i18n.isBangla ? 'বাতিল' : 'Cancel'}
+									{t('p4_cancel')}
 								</Button>
 								<Button size="sm" disabled={savingEdit} onclick={() => saveAdminEdit(app)} class="h-8 text-xs rounded-lg bg-teal-600 hover:bg-teal-700 text-white gap-1.5 cursor-pointer">
 									<Save class="w-3.5 h-3.5" />
-									<span>{savingEdit ? (i18n.isBangla ? 'সেভ হচ্ছে...' : 'Saving...') : (i18n.isBangla ? 'সেভ করুন' : 'Save Changes')}</span>
+									<span>{savingEdit ? (t('ui_saving')) : (t('ui_save_changes_2'))}</span>
 								</Button>
 							</div>
 						</div>
@@ -1074,7 +1072,7 @@
 										{#if failedDocImages[doc.url]}
 											<div class="flex flex-col items-center justify-center gap-1 text-slate-400 px-2 text-center">
 												<FileText class="w-6 h-6 text-slate-300" />
-												<span class="text-[10px] font-medium">{i18n.isBangla ? 'প্রিভিউ পাওয়া যায়নি' : 'Preview unavailable'}</span>
+												<span class="text-[10px] font-medium">{t('ui_preview_unavailable')}</span>
 											</div>
 										{:else}
 											<img
@@ -1110,9 +1108,9 @@
 					{/if}
 				{:else if activeTab === 'history'}
 					{#if loadingHistory}
-						<div class="py-12 text-center text-xs text-slate-400">{i18n.isBangla ? 'ইতিহাস লোড হচ্ছে...' : 'Loading change history...'}</div>
+						<div class="py-12 text-center text-xs text-slate-400">{t('ui_loading_change_history')}</div>
 					{:else if auditLogs.length === 0}
-						<div class="py-12 text-center text-xs text-slate-400">{i18n.isBangla ? 'এখনো কোনো পরিবর্তনের রেকর্ড নেই' : 'No edit history recorded yet.'}</div>
+						<div class="py-12 text-center text-xs text-slate-400">{t('ui_no_edit_history_recorded_yet')}</div>
 					{:else}
 						<div class="space-y-3">
 							{#each auditLogs as item}
@@ -1153,7 +1151,7 @@
 				<div class="shrink-0 border-t border-slate-100 bg-slate-50/50 p-4 space-y-3">
 					<Input
 						bind:value={rejectReason}
-						placeholder={i18n.isBangla ? 'বাতিল বা সংশোধনের কারণ লিখুন...' : 'Enter reason / correction note...'}
+						placeholder={t('ui_enter_reason_correction_note')}
 						class="w-full h-9 text-xs rounded-xl border-slate-200/80"
 					/>
 					<div class="flex flex-wrap items-center gap-2">
@@ -1177,7 +1175,7 @@
 							class="rounded-xl border-amber-300 text-amber-700 hover:bg-amber-50 text-xs font-semibold h-9 gap-1.5 cursor-pointer"
 						>
 							<AlertTriangle class="w-3.5 h-3.5" />
-							{i18n.isBangla ? 'সংশোধন চান' : 'Request Changes'}
+							{t('ui_request_changes')}
 						</Button>
 						<Button
 							size="sm"
@@ -1391,7 +1389,7 @@
 		class="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4"
 		role="dialog"
 		aria-modal="true"
-		aria-label={i18n.isBangla ? 'মার্চেন্ট পাসওয়ার্ড রিসেট' : 'Reset Merchant Password'}
+		aria-label={t('ui_reset_merchant_password')}
 	>
 		<div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
 			<div class="flex items-start justify-between gap-3">
@@ -1401,7 +1399,7 @@
 					</div>
 					<div>
 						<h3 class="text-sm font-bold text-slate-900">
-							{i18n.isBangla ? 'মার্চেন্ট পাসওয়ার্ড রিসেট করুন' : 'Reset Merchant Password'}
+							{t('ui_reset_merchant_password_2')}
 						</h3>
 						<p class="text-xs text-slate-500 mt-0.5">
 							{rApp.business_name}
@@ -1430,14 +1428,14 @@
 			>
 				<div class="space-y-1.5">
 					<label for="reset-merchant-password" class="block text-xs font-bold text-slate-700">
-						{i18n.isBangla ? 'নতুন পাসওয়ার্ড' : 'New Password'}
+						{t('new_password')}
 					</label>
 					<div class="relative">
 						<Input
 							id="reset-merchant-password"
 							type={resetPasswordModal.showPassword ? 'text' : 'password'}
 							bind:value={resetPasswordModal.newPassword}
-							placeholder={i18n.isBangla ? 'কমপক্ষে ৬ অক্ষরের পাসওয়ার্ড লিখুন' : 'Enter new password (min 6 chars)'}
+							placeholder={t('ui_enter_new_password_min_6_chars')}
 							class="h-9 pr-9 text-xs rounded-xl border-slate-200"
 							autocomplete="new-password"
 						/>
@@ -1455,9 +1453,7 @@
 						</button>
 					</div>
 					<p class="text-[11px] text-slate-400">
-						{i18n.isBangla
-							? 'মার্চেন্ট এই নতুন পাসওয়ার্ড দিয়ে সাথে সাথে লগইন করতে পারবেন।'
-							: 'The merchant will be able to sign in immediately with this new password.'}
+						{t('ui_the_merchant_will_be_able_to_sign_in_immed')}
 					</p>
 				</div>
 
@@ -1475,8 +1471,8 @@
 						{/if}
 						<span>
 							{resetPasswordModal.submitting
-								? (i18n.isBangla ? 'রিসেট হচ্ছে...' : 'Resetting...')
-								: (i18n.isBangla ? 'পাসওয়ার্ড রিসেট করুন' : 'Reset Password')}
+								? (t('ui_resetting'))
+								: (t('ui_reset_password_3'))}
 						</span>
 					</Button>
 					<Button
@@ -1487,7 +1483,7 @@
 						onclick={() => (resetPasswordModal.open = false)}
 						class="flex-1 h-9 rounded-xl border-slate-200 text-xs font-medium cursor-pointer"
 					>
-						{i18n.isBangla ? 'বাতিল' : 'Cancel'}
+						{t('p4_cancel')}
 					</Button>
 				</div>
 			</form>

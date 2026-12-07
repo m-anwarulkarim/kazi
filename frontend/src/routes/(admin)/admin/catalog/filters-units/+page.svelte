@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { api } from "$lib/api";
-  import { i18n } from "$lib/i18n/index.svelte.js";
+  import { i18n, t } from "$lib/i18n/index.svelte.js";
   import { toast } from "svelte-sonner";
   import {
     SlidersHorizontal,
@@ -100,7 +100,7 @@
         sort_order: (filters.length + 1) * 10,
       });
       if (res.success) {
-        toast.success(isBn ? "ফিল্টার যোগ হয়েছে" : "Filter added");
+        toast.success(t('ui_filter_added'));
         fLabel = "";
         fLabelBn = "";
         fTagValue = "";
@@ -127,7 +127,7 @@
     const res = await api.delete(`/admin/catalog-meta/filters/${id}`);
     if (res.success) {
       filters = filters.filter((f) => f.id !== id);
-      toast.success(isBn ? "ফিল্টার মুছে ফেলা হয়েছে" : "Filter deleted");
+      toast.success(t('ui_filter_deleted'));
     }
   }
 
@@ -142,7 +142,7 @@
         sort_order: (unitGroups.length + 1) * 10,
       });
       if (res.success) {
-        toast.success(isBn ? "ইউনিট গ্রুপ তৈরি হয়েছে" : "Unit group created");
+        toast.success(t('ui_unit_group_created'));
         gName = "";
         gNameBn = "";
         await loadAll();
@@ -166,7 +166,7 @@
         label_bn: uLabelBn.trim(),
       });
       if (res.success) {
-        toast.success(isBn ? "ইউনিট যোগ হয়েছে" : "Unit added");
+        toast.success(t('ui_unit_added'));
         uCode = "";
         uLabel = "";
         uLabelBn = "";
@@ -183,7 +183,7 @@
     const res = await api.delete(`/admin/catalog-meta/units/${id}`);
     if (res.success) {
       await loadAll();
-      toast.success(isBn ? "ইউনিট মুছে ফেলা হয়েছে" : "Unit deleted");
+      toast.success(t('ui_unit_deleted'));
     }
   }
 
@@ -191,19 +191,17 @@
 </script>
 
 <svelte:head>
-  <title>{isBn ? "ফিল্টার ও ইউনিট ম্যানেজার" : "Filters & Units Manager"} | KAZI Admin</title>
+  <title>{t('ui_filters_units_manager')} | KAZI Admin</title>
 </svelte:head>
 
 <div class="p-4 sm:p-6 max-w-6xl mx-auto space-y-5">
   <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
     <div>
       <h1 class="text-xl font-black text-slate-900 dark:text-white">
-        {isBn ? "ডাইনামিক ফিল্টার ও ইউনিট ম্যানেজার" : "Dynamic Filters & Unit Groups"}
+        {t('ui_dynamic_filters_unit_groups')}
       </h1>
       <p class="text-xs text-slate-500 mt-0.5">
-        {isBn
-          ? "কোড পরিবর্তন ছাড়াই অ্যাডমিন প্যানেল থেকে ডায়েটারি ফিল্টার ও প্রোডাক্ট ইউনিট নিয়ন্ত্রণ করুন"
-          : "Manage storefront dietary/sort filters and grouped product units without code changes"}
+        {t('ui_manage_storefront_dietary_sort_filters_and')}
       </p>
     </div>
 
@@ -217,7 +215,7 @@
           : 'text-slate-600 dark:text-slate-300'}"
       >
         <SlidersHorizontal class="w-3.5 h-3.5" />
-        {isBn ? "স্টোর ফিল্টার" : "Store Filters"} ({filters.length})
+        {t('ui_store_filters')} ({filters.length})
       </button>
       <button
         type="button"
@@ -228,7 +226,7 @@
           : 'text-slate-600 dark:text-slate-300'}"
       >
         <Layers class="w-3.5 h-3.5" />
-        {isBn ? "ইউনিট গ্রুপ" : "Unit Groups"} ({unitGroups.length})
+        {t('ui_unit_groups')} ({unitGroups.length})
       </button>
     </div>
   </div>
@@ -236,7 +234,7 @@
   {#if loading}
     <div class="py-16 flex items-center justify-center text-slate-400 gap-2 text-xs font-bold">
       <Loader2 class="w-4 h-4 animate-spin" />
-      {isBn ? "লোড হচ্ছে..." : "Loading..."}
+      {t('loading')}
     </div>
   {:else if activeTab === "filters"}
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
@@ -246,7 +244,7 @@
         class="lg:col-span-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 space-y-3 h-fit"
       >
         <h2 class="text-sm font-black text-slate-900 dark:text-white">
-          {isBn ? "নতুন ফিল্টার যোগ করুন" : "Add New Filter"}
+          {t('ui_add_new_filter')}
         </h2>
         <div class="space-y-1">
           <label for="f-label" class="text-[11px] font-bold text-slate-600">Label (English)</label>
@@ -299,7 +297,7 @@
           class="w-full h-9 rounded-xl bg-slate-900 dark:bg-[#00EB79] text-white dark:text-[#04110D] text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer"
         >
           <Plus class="w-3.5 h-3.5" />
-          {isBn ? "ফিল্টার সেভ করুন" : "Save Filter"}
+          {t('ui_save_filter')}
         </button>
       </form>
 
@@ -357,7 +355,7 @@
           class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 space-y-3"
         >
           <h2 class="text-sm font-black text-slate-900 dark:text-white">
-            {isBn ? "নতুন ইউনিট গ্রুপ" : "Add Unit Group"}
+            {t('ui_add_unit_group')}
           </h2>
           <input
             type="text"
@@ -378,7 +376,7 @@
             class="w-full h-9 rounded-xl bg-slate-900 dark:bg-[#00EB79] text-white dark:text-[#04110D] text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer"
           >
             <Plus class="w-3.5 h-3.5" />
-            {isBn ? "গ্রুপ যোগ করুন" : "Create Group"}
+            {t('ui_create_group')}
           </button>
         </form>
 
@@ -387,7 +385,7 @@
           class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 space-y-3"
         >
           <h2 class="text-sm font-black text-slate-900 dark:text-white">
-            {isBn ? "গ্রুপে সাব-ইউনিট যোগ করুন" : "Add Sub-Unit"}
+            {t('ui_add_sub_unit')}
           </h2>
           <select
             bind:value={uGroupId}
@@ -425,7 +423,7 @@
             class="w-full h-9 rounded-xl bg-emerald-600 text-white text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer"
           >
             <Plus class="w-3.5 h-3.5" />
-            {isBn ? "ইউনিট যোগ করুন" : "Add Unit"}
+            {t('ui_add_unit')}
           </button>
         </form>
       </div>

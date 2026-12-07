@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
-	import { i18n, formatPrice } from '$lib/i18n/index.svelte.js';
+	import { i18n, formatPrice, t } from '$lib/i18n/index.svelte.js';
 	import { Card, CardContent, CardHeader, CardTitle } from '$lib/components/ui/card/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
@@ -49,7 +49,7 @@
 				refund_amount_bdt: Number(refundBdt || 0)
 			});
 			if (res.success) {
-				toast.success(res.message || (isBn ? 'ইন্সপেকশন ও রিফান্ড সম্পন্ন হয়েছে' : 'Return inspected & processed'));
+				toast.success(res.message || (t('ui_return_inspected_processed')));
 				inspectTarget = null;
 				await loadReturns();
 			} else {
@@ -64,7 +64,7 @@
 </script>
 
 <svelte:head>
-	<title>{isBn ? 'রিটার্ন ইন্সপেকশন ও রিফান্ড — KAZI Merchant' : 'Return Inspections — KAZI Merchant'}</title>
+	<title>{t('ui_return_inspections_kazi_merchant')}</title>
 </svelte:head>
 
 <div class="space-y-6">
@@ -72,22 +72,22 @@
 		<div>
 			<h1 class="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
 				<RotateCcw class="w-6 h-6 text-amber-500" />
-				{isBn ? 'রিটার্ন পার্সেল ইন্সপেকশন ও অটো-রিফান্ড' : 'Return Parcel Inspection & Refunds'}
+				{t('ui_return_parcel_inspection_refunds')}
 			</h1>
 			<p class="text-xs sm:text-sm text-slate-500 mt-1">
-				{isBn ? 'কাস্টমারের রিটার্ন শিপমেন্ট যাচাই করে সরাসরি KAZI ওয়ালেটে রিফান্ড অনুমোদন করুন' : 'Inspect returned parcels and trigger instant wallet refunds'}
+				{t('ui_inspect_returned_parcels_and_trigger_insta')}
 			</p>
 		</div>
 		<Button variant="outline" size="sm" onclick={loadReturns} class="rounded-xl text-xs font-bold gap-1.5 cursor-pointer">
 			<RefreshCw class="w-3.5 h-3.5 {loading ? 'animate-spin' : ''}" />
-			{isBn ? 'রিফ্রেশ' : 'Refresh'}
+			{t('refresh')}
 		</Button>
 	</div>
 
 	<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
 		{#if returns.length === 0 && !loading}
 			<Card class="md:col-span-2 rounded-3xl p-10 text-center text-xs text-slate-500">
-				{isBn ? 'এই মুহূর্তে কোনো রিটার্ন শিপমেন্ট নেই' : 'No return shipments for your store'}
+				{t('ui_no_return_shipments_for_your_store')}
 			</Card>
 		{:else}
 			{#each returns as rt (rt.id)}
@@ -100,12 +100,12 @@
 						<Badge variant="outline" class="text-[10px] uppercase">{rt.status}</Badge>
 					</CardHeader>
 					<CardContent class="p-4 space-y-3 text-xs">
-						<p><strong>{isBn ? 'কারণ:' : 'Reason:'}</strong> [{rt.reason_category}] {rt.reason}</p>
-						<p><strong>{isBn ? 'দাবীকৃত রিফান্ড:' : 'Refund Value:'}</strong> {formatPrice(rt.refund_amount_bdt)}</p>
+						<p><strong>{t('reason')}</strong> [{rt.reason_category}] {rt.reason}</p>
+						<p><strong>{t('ui_refund_value')}</strong> {formatPrice(rt.refund_amount_bdt)}</p>
 						{#if rt.status !== 'completed' && rt.status !== 'rejected'}
 							<Button size="sm" onclick={() => openInspect(rt)} class="rounded-xl bg-[#00EB79] text-[#04110D] font-bold text-xs gap-1.5 cursor-pointer">
 								<ShieldCheck class="w-3.5 h-3.5" />
-								{isBn ? 'ইন্সপেকশন ও রিফান্ড দিন' : 'Inspect & Process Refund'}
+								{t('ui_inspect_process_refund')}
 							</Button>
 						{:else if rt.inspection_result === 'rejected'}
 							<p class="text-rose-600 font-bold flex items-center gap-1"><XCircle class="w-3.5 h-3.5" /> Rejected: {rt.inspection_notes}</p>
@@ -122,7 +122,7 @@
 <Dialog.Root open={!!inspectTarget} onOpenChange={(o) => !o && (inspectTarget = null)}>
 	<Dialog.Content class="max-w-md rounded-3xl">
 		<Dialog.Header>
-			<Dialog.Title>{isBn ? 'রিটার্ন ইন্সপেকশন' : 'Inspect Return Parcel'}</Dialog.Title>
+			<Dialog.Title>{t('ui_inspect_return_parcel')}</Dialog.Title>
 			<Dialog.Description class="text-xs">{inspectTarget?.tracking_code} · #{inspectTarget?.order_number}</Dialog.Description>
 		</Dialog.Header>
 		<form onsubmit={submitInspect} class="space-y-3.5 pt-2">

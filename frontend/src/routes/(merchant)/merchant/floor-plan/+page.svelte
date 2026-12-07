@@ -2,7 +2,7 @@
 	import { onMount } from 'svelte';
 	import { beforeNavigate } from '$app/navigation';
 	import { api, ApiError } from '$lib/api';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Switch } from '$lib/components/ui/switch/index.js';
 	import * as Dialog from '$lib/components/ui/dialog/index.js';
@@ -126,7 +126,7 @@
 
 	function msg(e: unknown): string {
 		if (e instanceof ApiError) return pickLang(e.message, isBn);
-		return isBn ? 'কিছু একটা সমস্যা হয়েছে' : 'Something went wrong';
+		return t('something_went_wrong');
 	}
 
 	function applyServer(data: any) {
@@ -224,7 +224,7 @@
 		const probe = { ...area, grid_cols: cols, grid_rows: rows };
 		const allFit = [...area.tables, ...area.objects].every((it) => inBounds(footprint(it), probe));
 		if (!allFit) {
-			toast.error(isBn ? 'কিছু জিনিস বাইরে চলে যাবে — আগে সরান' : 'Some items would fall outside — move them first');
+			toast.error(t('ui_some_items_would_fall_outside_move_them_fi'));
 			return;
 		}
 		const i = areaIdx;
@@ -275,7 +275,7 @@
 		});
 		if (!ok) {
 			past.pop();
-			toast.error(isBn ? 'এই এলাকায় আর জায়গা নেই' : 'No room left in this area');
+			toast.error(t('ui_no_room_left_in_this_area'));
 			return;
 		}
 		selection = [{ kind: 'table', id }];
@@ -496,7 +496,7 @@
 		const rotation = (it.rotation + 90) % 360;
 		const fp = footprint({ ...it, rotation });
 		if (s.kind === 'table' ? !tableFits(area, fp, it.id) : !inBounds(fp, area)) {
-			toast.error(isBn ? 'ঘোরানোর জায়গা নেই' : 'Not enough room to rotate');
+			toast.error(t('ui_not_enough_room_to_rotate'));
 			return;
 		}
 		const i = areaIdx;
@@ -566,7 +566,7 @@
 		const fp = footprint(it);
 		const spot = findFreeSpot(area, fp.w, fp.h);
 		if (!spot) {
-			toast.error(isBn ? 'এই এলাকায় আর জায়গা নেই' : 'No room left in this area');
+			toast.error(t('ui_no_room_left_in_this_area'));
 			return;
 		}
 		const id = newId();
@@ -597,7 +597,7 @@
 		if (selTables.length < 2) return;
 		const ids = selTables.map((t) => t.id).sort();
 		if (layout.combinations.some((c) => [...c.table_ids].sort().join() === ids.join())) {
-			toast.info(isBn ? 'এই টেবিলগুলো আগে থেকেই জোড়া আছে' : 'These tables are already joined');
+			toast.info(t('ui_these_tables_are_already_joined'));
 			return;
 		}
 		const max = selTables.reduce((s, t) => s + t.max_capacity, 0);
@@ -623,7 +623,7 @@
 	function validate(): string | null {
 		const codes = new Set<string>();
 		for (const a of layout.areas) {
-			if (!a.name.trim()) return isBn ? 'প্রতিটি এলাকার নাম দিন' : 'Every area needs a name';
+			if (!a.name.trim()) return t('ui_every_area_needs_a_name');
 			for (const t of a.tables) {
 				const key = t.code.trim().toLowerCase();
 				if (!/^[A-Za-z0-9][A-Za-z0-9 _-]{0,19}$/.test(t.code.trim()))
@@ -656,7 +656,7 @@
 				const idx = layout.areas.findIndex((a) => a.name === keepArea);
 				if (idx >= 0) areaIdx = idx;
 				conflict = null;
-				toast.success(isBn ? 'ফ্লোর প্ল্যান সেভ হয়েছে' : 'Floor plan saved');
+				toast.success(t('ui_floor_plan_saved'));
 			}
 		} catch (e) {
 			if (e instanceof ApiError && e.code === 'tables_in_use') {
@@ -673,7 +673,7 @@
 			const res = await api.put<BookingSettings>('/restaurants/my/floor/settings', s);
 			if (res.success && res.data) {
 				settings = res.data;
-				toast.success(isBn ? 'বুকিং সেটিংস সেভ হয়েছে' : 'Booking settings saved');
+				toast.success(t('ui_booking_settings_saved'));
 			}
 		} catch (e) {
 			toast.error(msg(e));
@@ -684,11 +684,11 @@
 
 	// ── quick setup / templates ──
 	function confirmDiscard(): boolean {
-		return !dirty || confirm(isBn ? 'সেভ না করা পরিবর্তন মুছে যাবে। চালিয়ে যাবেন?' : 'Unsaved changes will be lost. Continue?');
+		return !dirty || confirm(t('ui_unsaved_changes_will_be_lost_continue'));
 	}
 	function openQuick() {
 		if (!confirmDiscard()) return;
-		quickArea = area?.name || (isBn ? 'ভিতরে' : 'Indoor');
+		quickArea = area?.name || (t('ui_indoor'));
 		quickReplace = false;
 		quickOpen = true;
 	}
@@ -707,7 +707,7 @@
 				areaIdx = idx >= 0 ? idx : 0;
 				quickOpen = false;
 				conflict = null;
-				toast.success(isBn ? 'টেবিল যোগ হয়েছে' : 'Tables added');
+				toast.success(t('ui_tables_added'));
 			}
 		} catch (e) {
 			if (e instanceof ApiError && e.code === 'tables_in_use') {
@@ -729,7 +729,7 @@
 		}
 	}
 	async function applyTemplate(key: string, force = false) {
-		if (!force && totals.tables > 0 && !confirm(isBn ? 'বর্তমান লেআউট বদলে যাবে। চালিয়ে যাবেন?' : 'This replaces your current layout. Continue?')) return;
+		if (!force && totals.tables > 0 && !confirm(t('ui_this_replaces_your_current_layout_continue'))) return;
 		quickBusy = true;
 		try {
 			const res = await api.post<any>('/restaurants/my/floor/template', { key, force });
@@ -738,7 +738,7 @@
 				areaIdx = 0;
 				templatesOpen = false;
 				conflict = null;
-				toast.success(isBn ? 'টেমপ্লেট বসানো হয়েছে — এখন ইচ্ছামতো সাজান' : 'Template applied — now make it yours');
+				toast.success(t('ui_template_applied_now_make_it_yours'));
 			}
 		} catch (e) {
 			if (e instanceof ApiError && e.code === 'tables_in_use') {
@@ -785,7 +785,7 @@
 	}
 
 	beforeNavigate((nav) => {
-		if (dirty && !confirm(isBn ? 'সেভ না করা পরিবর্তন আছে। পেজ ছাড়বেন?' : 'You have unsaved changes. Leave this page?')) nav.cancel();
+		if (dirty && !confirm(t('ui_you_have_unsaved_changes_leave_this_page'))) nav.cancel();
 	});
 
 	onMount(() => {
@@ -813,7 +813,7 @@
 
 <svelte:window onkeydown={onKey} />
 <svelte:head>
-	<title>{isBn ? 'ফ্লোর প্ল্যান ও টেবিল — KAZI Merchant' : 'Floor plan & tables — KAZI Merchant'}</title>
+	<title>{t('ui_floor_plan_tables_kazi_merchant')}</title>
 </svelte:head>
 
 <div class="space-y-5">
@@ -822,7 +822,7 @@
 		<div>
 			<h1 class="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
 				<LayoutGrid class="w-6 h-6 text-[#00EB79]" />
-				{isBn ? 'ফ্লোর প্ল্যান ও টেবিল' : 'Floor plan & tables'}
+				{t('ui_floor_plan_tables_2')}
 			</h1>
 			<p class="text-xs sm:text-sm text-slate-500 mt-1">
 				{isBn
@@ -831,8 +831,8 @@
 			</p>
 		</div>
 		<div class="flex flex-wrap items-center gap-2">
-			<a href="/merchant/floor-live" class={chipBtn}><MonitorPlay class="w-4 h-4" />{isBn ? 'লাইভ ফ্লোর' : 'Live floor'}</a>
-			<a href="/merchant/reservations" class={chipBtn}><QrCode class="w-4 h-4" />{isBn ? 'রিজার্ভেশন ও QR' : 'Reservations & QR'}</a>
+			<a href="/merchant/floor-live" class={chipBtn}><MonitorPlay class="w-4 h-4" />{t('ui_live_floor_2')}</a>
+			<a href="/merchant/reservations" class={chipBtn}><QrCode class="w-4 h-4" />{t('ui_reservations_qr')}</a>
 		</div>
 	</div>
 
@@ -868,24 +868,24 @@
 		<!-- first run: three ways to start -->
 		<div class="rounded-3xl border border-dashed border-slate-300 dark:border-slate-700 p-6 sm:p-10 text-center space-y-6">
 			<div>
-				<h2 class="text-lg font-extrabold text-slate-900 dark:text-white">{isBn ? 'আপনার রেস্টুরেন্টের টেবিল সাজান' : 'Set up your dining room'}</h2>
-				<p class="text-sm text-slate-500 mt-1">{isBn ? 'যেকোনো একভাবে শুরু করুন — পরে যখন খুশি বদলাতে পারবেন' : 'Pick any way to start — you can change everything later'}</p>
+				<h2 class="text-lg font-extrabold text-slate-900 dark:text-white">{t('ui_set_up_your_dining_room')}</h2>
+				<p class="text-sm text-slate-500 mt-1">{t('ui_pick_any_way_to_start_you_can_change_every')}</p>
 			</div>
 			<div class="grid gap-3 sm:grid-cols-3 max-w-3xl mx-auto text-left">
 				<button type="button" onclick={openQuick} class="rounded-2xl border border-slate-200 dark:border-slate-800 p-5 hover:border-[#00B860] cursor-pointer bg-white dark:bg-slate-950">
 					<Users class="w-6 h-6 text-[#00B860]" />
-					<div class="mt-3 font-extrabold text-slate-900 dark:text-white">{isBn ? 'দ্রুত সেটআপ' : 'Quick setup'}</div>
-					<div class="text-xs text-slate-500 mt-1">{isBn ? '"৬টা ৪ জনের টেবিল" — লিখুন, আমরা সাজিয়ে দেব' : '"Six 4-seat tables" — tell us, we lay them out'}</div>
+					<div class="mt-3 font-extrabold text-slate-900 dark:text-white">{t('ui_quick_setup')}</div>
+					<div class="text-xs text-slate-500 mt-1">{t('ui_six_4_seat_tables_tell_us_we_lay_them_out')}</div>
 				</button>
 				<button type="button" onclick={openTemplates} class="rounded-2xl border border-slate-200 dark:border-slate-800 p-5 hover:border-[#00B860] cursor-pointer bg-white dark:bg-slate-950">
 					<WandSparkles class="w-6 h-6 text-indigo-500" />
-					<div class="mt-3 font-extrabold text-slate-900 dark:text-white">{isBn ? 'টেমপ্লেট থেকে' : 'From a template'}</div>
-					<div class="text-xs text-slate-500 mt-1">{isBn ? 'ক্যাফে, ফ্যামিলি, বার, ছাদ — একটা বাছুন' : 'Café, family, bar, rooftop — pick one'}</div>
+					<div class="mt-3 font-extrabold text-slate-900 dark:text-white">{t('ui_from_a_template')}</div>
+					<div class="text-xs text-slate-500 mt-1">{t('ui_caf_family_bar_rooftop_pick_one')}</div>
 				</button>
-				<button type="button" onclick={() => addArea(isBn ? 'ভিতরে' : 'Indoor')} class="rounded-2xl border border-slate-200 dark:border-slate-800 p-5 hover:border-[#00B860] cursor-pointer bg-white dark:bg-slate-950">
+				<button type="button" onclick={() => addArea(t('ui_indoor'))} class="rounded-2xl border border-slate-200 dark:border-slate-800 p-5 hover:border-[#00B860] cursor-pointer bg-white dark:bg-slate-950">
 					<Pencil class="w-6 h-6 text-amber-500" />
-					<div class="mt-3 font-extrabold text-slate-900 dark:text-white">{isBn ? 'নিজে আঁকুন' : 'Draw it yourself'}</div>
-					<div class="text-xs text-slate-500 mt-1">{isBn ? 'টেবিল, দরজা, টয়লেট টেনে বসান' : 'Drag tables, doors and toilets into place'}</div>
+					<div class="mt-3 font-extrabold text-slate-900 dark:text-white">{t('ui_draw_it_yourself')}</div>
+					<div class="text-xs text-slate-500 mt-1">{t('ui_drag_tables_doors_and_toilets_into_place')}</div>
 				</button>
 			</div>
 		</div>
@@ -908,21 +908,21 @@
 						<span class="ml-1 text-[10px] opacity-70">{a.tables.length}</span>
 					</button>
 				{/each}
-				<button type="button" onclick={() => addArea()} class="shrink-0 rounded-xl p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-900 cursor-pointer" title={isBn ? 'নতুন এলাকা' : 'New area'}>
+				<button type="button" onclick={() => addArea()} class="shrink-0 rounded-xl p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-900 cursor-pointer" title={t('ui_new_area')}>
 					<Plus class="w-4 h-4" />
 				</button>
 			</div>
 			<div class="ml-auto flex flex-wrap items-center gap-1.5">
 				<button type="button" class={chipBtn} onclick={undo} disabled={past.length === 0} title="Ctrl+Z"><Undo2 class="w-4 h-4" /></button>
 				<button type="button" class={chipBtn} onclick={redo} disabled={future.length === 0} title="Ctrl+Shift+Z"><Redo2 class="w-4 h-4" /></button>
-				<button type="button" class={chipBtn} onclick={() => (zoom = Math.max(0.6, +(zoom - 0.2).toFixed(1)))} title={isBn ? 'ছোট' : 'Zoom out'}><ZoomOut class="w-4 h-4" /></button>
+				<button type="button" class={chipBtn} onclick={() => (zoom = Math.max(0.6, +(zoom - 0.2).toFixed(1)))} title={t('ui_zoom_out_2')}><ZoomOut class="w-4 h-4" /></button>
 				<span class="text-xs font-bold text-slate-500 w-10 text-center">{Math.round(zoom * 100)}%</span>
-				<button type="button" class={chipBtn} onclick={() => (zoom = Math.min(2.4, +(zoom + 0.2).toFixed(1)))} title={isBn ? 'বড়' : 'Zoom in'}><ZoomIn class="w-4 h-4" /></button>
-				<button type="button" class={chipBtn} onclick={openQuick}><Users class="w-4 h-4" />{isBn ? 'দ্রুত যোগ' : 'Quick add'}</button>
-				<button type="button" class={chipBtn} onclick={openTemplates}><WandSparkles class="w-4 h-4" />{isBn ? 'টেমপ্লেট' : 'Templates'}</button>
+				<button type="button" class={chipBtn} onclick={() => (zoom = Math.min(2.4, +(zoom + 0.2).toFixed(1)))} title={t('ui_zoom_in_3')}><ZoomIn class="w-4 h-4" /></button>
+				<button type="button" class={chipBtn} onclick={openQuick}><Users class="w-4 h-4" />{t('ui_quick_add')}</button>
+				<button type="button" class={chipBtn} onclick={openTemplates}><WandSparkles class="w-4 h-4" />{t('ui_templates')}</button>
 				<Button onclick={() => save()} disabled={saving || !dirty} class="rounded-xl bg-[#00EB79] text-[#04110D] hover:bg-[#00c766] font-bold gap-1.5 cursor-pointer h-9">
 					{#if saving}<Loader2 class="w-4 h-4 animate-spin" />{:else}<Save class="w-4 h-4" />{/if}
-					{dirty ? (isBn ? 'সেভ করুন' : 'Save') : isBn ? 'সেভ হয়েছে' : 'Saved'}
+					{dirty ? (t('p4_save_3')) : t('ui_saved')}
 				</Button>
 			</div>
 		</div>
@@ -934,7 +934,7 @@
 					<!-- Interaction Mode Bar -->
 					<div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
 						<div class="flex flex-wrap items-center gap-1.5">
-							<span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mr-1">{isBn ? 'টুল' : 'Tool'}</span>
+							<span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mr-1">{t('ui_tool')}</span>
 							<button
 								type="button"
 								onclick={() => (drawTool = 'select')}
@@ -942,7 +942,7 @@
 									? 'bg-[#04110D] text-white border-[#04110D] dark:bg-[#00EB79] dark:text-[#04110D] dark:border-[#00EB79]'
 									: 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-[#00B860]'}"
 							>
-								<MousePointer2 class="w-3.5 h-3.5" />{isBn ? 'বাছাই ও সরান' : 'Select & Move'}
+								<MousePointer2 class="w-3.5 h-3.5" />{t('ui_select_move')}
 							</button>
 							<button
 								type="button"
@@ -951,7 +951,7 @@
 									? 'bg-[#04110D] text-white border-[#04110D] dark:bg-[#00EB79] dark:text-[#04110D] dark:border-[#00EB79]'
 									: 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-[#00B860]'}"
 							>
-								<Pencil class="w-3.5 h-3.5" />{isBn ? 'দেয়াল আঁকুন (ড্র্যাগ)' : 'Draw Wall'}
+								<Pencil class="w-3.5 h-3.5" />{t('ui_draw_wall')}
 							</button>
 							<button
 								type="button"
@@ -960,7 +960,7 @@
 									? 'bg-rose-600 text-white border-rose-600'
 									: 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-rose-400 hover:text-rose-600'}"
 							>
-								<Eraser class="w-3.5 h-3.5" />{isBn ? 'অবজেক্ট মুছুন' : 'Eraser'}
+								<Eraser class="w-3.5 h-3.5" />{t('ui_eraser')}
 							</button>
 						</div>
 
@@ -983,20 +983,20 @@
 
 					<!-- 1-Click Wall Shapes & Architectural Presets -->
 					<div class="flex flex-wrap items-center gap-1.5">
-						<span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mr-1">{isBn ? 'দেয়াল শেপ (১-ক্লিক)' : 'Walls & Shapes'}</span>
-						<button type="button" class={chipBtn} onclick={() => addWallPreset('straight')}><Plus class="w-3 h-3" />{isBn ? 'সরল দেয়াল' : 'Wall'}</button>
-						<button type="button" class={chipBtn} onclick={() => addWallPreset('full_h')}><Plus class="w-3 h-3" />{isBn ? 'ফুল আড়াআড়ি' : 'Full Width Wall'}</button>
-						<button type="button" class={chipBtn} onclick={() => addWallPreset('full_v')}><Plus class="w-3 h-3" />{isBn ? 'ফুল লম্বালম্বি' : 'Full Height Wall'}</button>
-						<button type="button" class={chipBtn} onclick={() => addWallPreset('l_corner')}><Plus class="w-3 h-3" />{isBn ? 'এল-কর্নার (L)' : 'L-Corner'}</button>
-						<button type="button" class={chipBtn} onclick={() => addWallPreset('round')}><Plus class="w-3 h-3" />{isBn ? 'গোল দেয়াল' : 'Round Wall'}</button>
-						<button type="button" class={chipBtn} onclick={() => addWallPreset('arch')}><Plus class="w-3 h-3" />{isBn ? 'বাঁকানো আর্চ' : 'Curved Arch'}</button>
-						<button type="button" class={chipBtn} onclick={() => addWallPreset('glass')}><Plus class="w-3 h-3" />{isBn ? 'গ্লাস পার্টিশন' : 'Glass'}</button>
-						<button type="button" class={chipBtn} onclick={() => addWallPreset('wood')}><Plus class="w-3 h-3" />{isBn ? 'উডেন ডিভাইডার' : 'Wood'}</button>
-						<button type="button" class={chipBtn} onclick={() => addWallPreset('perimeter')}><Plus class="w-3 h-3" />{isBn ? 'রুম বাউন্ডারি' : 'Room Border'}</button>
+						<span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mr-1">{t('ui_walls_shapes')}</span>
+						<button type="button" class={chipBtn} onclick={() => addWallPreset('straight')}><Plus class="w-3 h-3" />{t('ui_wall')}</button>
+						<button type="button" class={chipBtn} onclick={() => addWallPreset('full_h')}><Plus class="w-3 h-3" />{t('ui_full_width_wall')}</button>
+						<button type="button" class={chipBtn} onclick={() => addWallPreset('full_v')}><Plus class="w-3 h-3" />{t('ui_full_height_wall')}</button>
+						<button type="button" class={chipBtn} onclick={() => addWallPreset('l_corner')}><Plus class="w-3 h-3" />{t('ui_l_corner')}</button>
+						<button type="button" class={chipBtn} onclick={() => addWallPreset('round')}><Plus class="w-3 h-3" />{t('ui_round_wall')}</button>
+						<button type="button" class={chipBtn} onclick={() => addWallPreset('arch')}><Plus class="w-3 h-3" />{t('ui_curved_arch')}</button>
+						<button type="button" class={chipBtn} onclick={() => addWallPreset('glass')}><Plus class="w-3 h-3" />{t('ui_glass')}</button>
+						<button type="button" class={chipBtn} onclick={() => addWallPreset('wood')}><Plus class="w-3 h-3" />{t('ui_wood')}</button>
+						<button type="button" class={chipBtn} onclick={() => addWallPreset('perimeter')}><Plus class="w-3 h-3" />{t('ui_room_border')}</button>
 					</div>
 
 					<div class="flex flex-wrap items-center gap-1.5">
-						<span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mr-1">{isBn ? 'টেবিল' : 'Tables'}</span>
+						<span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mr-1">{t('ui_tables')}</span>
 						{#each TABLE_PRESETS as p (p.key)}
 							<button type="button" class={chipBtn} onclick={() => addTable(p)}>
 								<Plus class="w-3 h-3" />{isBn ? p.bn : p.en}
@@ -1004,7 +1004,7 @@
 						{/each}
 					</div>
 					<div class="flex flex-wrap items-center gap-1.5">
-						<span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mr-1">{isBn ? 'অন্যান্য' : 'Room'}</span>
+						<span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mr-1">{t('ui_room')}</span>
 						{#each OBJECT_KINDS.filter((k) => k !== 'wall') as k (k)}
 							<button type="button" class={chipBtn} onclick={() => addObject(k)}>
 								<Plus class="w-3 h-3" />{isBn ? OBJECT_META[k].bn : OBJECT_META[k].en}
@@ -1018,13 +1018,11 @@
 						<span class="inline-flex items-center gap-2">
 							<Pencil class="w-3.5 h-3.5 shrink-0" />
 							<span>
-								{isBn
-									? 'দেয়াল আঁকার মোড চালু আছে: গ্রিডের এক প্রান্ত থেকে অন্য প্রান্তে ক্লিক করে ড্র্যাগ করুন (সোজা বা গোল দেয়াল তৈরি হবে)। শেষ হলে "বাছাই ও সরান" এ ক্লিক করুন।'
-									: 'Wall Draw Mode active: click and drag on the grid to draw straight or round walls. Switch back to "Select & Move" when done.'}
+								{t('ui_wall_draw_mode_active_click_and_drag_on_th')}
 							</span>
 						</span>
 						<button type="button" onclick={() => (drawTool = 'select')} class="shrink-0 rounded-lg bg-[#04110D] text-white dark:bg-[#00EB79] dark:text-[#04110D] px-2.5 py-1 text-[11px] font-bold cursor-pointer">
-							{isBn ? 'সম্পন্ন' : 'Done'}
+							{t('ref_done')}
 						</button>
 					</div>
 				{/if}
@@ -1047,16 +1045,14 @@
 					/>
 				{/if}
 				<p class="text-[11px] text-slate-500 leading-relaxed">
-					{isBn
-						? 'টিপস: যেকোনো দেয়াল বা টেবিল টেনে সরান · দেয়াল সিলেক্ট করে সবুজ বিন্দু টেনে বড়-ছোট করুন · R চাপলে ঘুরবে · Delete চাপলে মুছবে · Ctrl+Z আগের অবস্থা · Ctrl+S সেভ।'
-						: 'Tips: drag to move · drag green handles on any selected wall/object to resize · R rotates · Delete removes · Ctrl+Z undo · Ctrl+S save.'}
+					{t('ui_tips_drag_to_move_drag_green_handles_on_an')}
 				</p>
 			</div>
 
 			<!-- inspector -->
 			<aside class="space-y-3 lg:sticky lg:top-4">
 				<label class="flex items-center justify-between gap-2 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 px-4 py-3 lg:hidden">
-					<span class="text-xs font-bold text-slate-700 dark:text-slate-200">{isBn ? 'একাধিক বাছাই (টাচ)' : 'Multi-select (touch)'}</span>
+					<span class="text-xs font-bold text-slate-700 dark:text-slate-200">{t('ui_multi_select_touch')}</span>
 					<Switch bind:checked={multiSelect} size="sm" />
 				</label>
 
@@ -1064,7 +1060,7 @@
 					{@const t = selTables[0]}
 					<div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 p-4 space-y-4">
 						<div class="flex items-center justify-between">
-							<h3 class="font-extrabold text-slate-900 dark:text-white">{isBn ? 'টেবিল' : 'Table'} {t.code}</h3>
+							<h3 class="font-extrabold text-slate-900 dark:text-white">{t('table')} {t.code}</h3>
 							<div class="flex gap-1">
 								<button type="button" class={chipBtn} onclick={rotateSelected} title="R"><RotateCw class="w-3.5 h-3.5" /></button>
 								<button type="button" class={chipBtn} onclick={duplicateSelected} title="Ctrl+D"><Copy class="w-3.5 h-3.5" /></button>
@@ -1072,21 +1068,21 @@
 							</div>
 						</div>
 						<div class="space-y-1">
-							<label class="text-xs font-bold text-slate-600 dark:text-slate-300" for="ti-code">{isBn ? 'টেবিল কোড' : 'Table code'}</label>
+							<label class="text-xs font-bold text-slate-600 dark:text-slate-300" for="ti-code">{t('ui_table_code')}</label>
 							<input id="ti-code" class={inputCls} value={t.code} maxlength="20" onchange={(e) => updateTable(t.id, { code: e.currentTarget.value.trim() })} />
 						</div>
 						<div class="grid grid-cols-2 gap-2">
 							<div class="space-y-1">
-								<label class="text-xs font-bold text-slate-600 dark:text-slate-300" for="ti-min">{isBn ? 'কমপক্ষে' : 'Min guests'}</label>
+								<label class="text-xs font-bold text-slate-600 dark:text-slate-300" for="ti-min">{t('ui_min_guests')}</label>
 								<input id="ti-min" type="number" min="1" max="40" class={inputCls} value={t.min_capacity} onchange={(e) => setCapacity(t, Number(e.currentTarget.value), t.max_capacity)} />
 							</div>
 							<div class="space-y-1">
-								<label class="text-xs font-bold text-slate-600 dark:text-slate-300" for="ti-max">{isBn ? 'সর্বোচ্চ' : 'Max guests'}</label>
+								<label class="text-xs font-bold text-slate-600 dark:text-slate-300" for="ti-max">{t('ui_max_guests')}</label>
 								<input id="ti-max" type="number" min="1" max="40" class={inputCls} value={t.max_capacity} onchange={(e) => setCapacity(t, t.min_capacity, Number(e.currentTarget.value))} />
 							</div>
 						</div>
 						<div class="space-y-1.5">
-							<span class="text-xs font-bold text-slate-600 dark:text-slate-300">{isBn ? 'আকৃতি' : 'Shape'}</span>
+							<span class="text-xs font-bold text-slate-600 dark:text-slate-300">{t('ui_shape')}</span>
 							<div class="flex flex-wrap gap-1">
 								{#each SHAPES as sh (sh.key)}
 									<button
@@ -1100,7 +1096,7 @@
 							</div>
 						</div>
 						<div class="flex items-center justify-between text-xs">
-							<span class="font-bold text-slate-600 dark:text-slate-300">{isBn ? 'মাপ' : 'Size'} {t.w}×{t.h}</span>
+							<span class="font-bold text-slate-600 dark:text-slate-300">{t('ui_size')} {t.w}×{t.h}</span>
 							<div class="flex gap-1">
 								<button type="button" class={chipBtn} onclick={() => resizeSelected(-1, 0)}>W−</button>
 								<button type="button" class={chipBtn} onclick={() => resizeSelected(1, 0)}>W+</button>
@@ -1109,7 +1105,7 @@
 							</div>
 						</div>
 						<div class="space-y-1.5">
-							<span class="text-xs font-bold text-slate-600 dark:text-slate-300">{isBn ? 'বৈশিষ্ট্য (অতিথি পছন্দ করতে পারবেন)' : 'Features (guests can ask for these)'}</span>
+							<span class="text-xs font-bold text-slate-600 dark:text-slate-300">{t('ui_features_guests_can_ask_for_these')}</span>
 							<div class="flex flex-wrap gap-1">
 								{#each FEATURES as f (f.key)}
 									<button
@@ -1123,11 +1119,11 @@
 							</div>
 						</div>
 						<label class="flex items-center justify-between gap-2 text-sm">
-							<span class="font-semibold text-slate-700 dark:text-slate-200">{isBn ? 'অনলাইনে বুক করা যাবে' : 'Bookable online'}</span>
+							<span class="font-semibold text-slate-700 dark:text-slate-200">{t('ui_bookable_online')}</span>
 							<Switch checked={t.is_reservable} onCheckedChange={(v) => updateTable(t.id, { is_reservable: v })} size="sm" />
 						</label>
 						<label class="flex items-center justify-between gap-2 text-sm">
-							<span class="font-semibold text-slate-700 dark:text-slate-200">{isBn ? 'চালু আছে' : 'In use'}</span>
+							<span class="font-semibold text-slate-700 dark:text-slate-200">{t('ui_in_use')}</span>
 							<Switch checked={t.is_active} onCheckedChange={(v) => updateTable(t.id, { is_active: v })} size="sm" />
 						</label>
 					</div>
@@ -1143,10 +1139,10 @@
 						</p>
 						<div class="flex gap-2">
 							<Button onclick={joinSelected} size="sm" class="rounded-xl gap-1.5 bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer">
-								<Link2 class="w-4 h-4" />{isBn ? 'জোড়া দিন' : 'Join tables'}
+								<Link2 class="w-4 h-4" />{t('ui_join_tables')}
 							</Button>
 							<Button onclick={deleteSelected} size="sm" variant="outline" class="rounded-xl gap-1.5 cursor-pointer">
-								<Trash2 class="w-4 h-4" />{isBn ? 'মুছুন' : 'Delete'}
+								<Trash2 class="w-4 h-4" />{t('p4_delete')}
 							</Button>
 						</div>
 					</div>
@@ -1163,7 +1159,7 @@
 							</div>
 						</div>
 						<div class="space-y-1">
-							<label class="text-xs font-bold text-slate-600 dark:text-slate-300" for="oi-label">{isBn ? 'লেখা (ঐচ্ছিক)' : 'Label (optional)'}</label>
+							<label class="text-xs font-bold text-slate-600 dark:text-slate-300" for="oi-label">{t('ui_label_optional')}</label>
 							<input
 								id="oi-label"
 								class={inputCls}
@@ -1184,7 +1180,7 @@
 						</div>
 						{#if o.kind === 'wall'}
 							<div class="space-y-1.5">
-								<span class="text-xs font-bold text-slate-600 dark:text-slate-300">{isBn ? 'দেয়ালের ডিজাইন ও শেপ' : 'Wall Shape & Material'}</span>
+								<span class="text-xs font-bold text-slate-600 dark:text-slate-300">{t('ui_wall_shape_material')}</span>
 								<div class="grid grid-cols-2 gap-1.5">
 									{#each WALL_STYLES as ws (ws.key)}
 										<button
@@ -1201,7 +1197,7 @@
 							</div>
 						{/if}
 						<div class="flex items-center justify-between text-xs">
-							<span class="font-bold text-slate-600 dark:text-slate-300">{isBn ? 'মাপ' : 'Size'} {o.w}×{o.h}</span>
+							<span class="font-bold text-slate-600 dark:text-slate-300">{t('ui_size')} {o.w}×{o.h}</span>
 							<div class="flex gap-1">
 								<button type="button" class={chipBtn} onclick={() => resizeSelected(-1, 0)}>W−</button>
 								<button type="button" class={chipBtn} onclick={() => resizeSelected(1, 0)}>W+</button>
@@ -1212,10 +1208,10 @@
 						{#if o.kind === 'wall'}
 							<div class="grid grid-cols-2 gap-1.5 pt-1">
 								<button type="button" class="{chipBtn} justify-center" onclick={() => stretchWallFull('w')}>
-									<Maximize2 class="w-3 h-3" />{isBn ? 'পুরো প্রস্থ জুড়ে' : 'Full Width'}
+									<Maximize2 class="w-3 h-3" />{t('ui_full_width')}
 								</button>
 								<button type="button" class="{chipBtn} justify-center" onclick={() => stretchWallFull('h')}>
-									<Maximize2 class="w-3 h-3" />{isBn ? 'পুরো দৈর্ঘ্য জুড়ে' : 'Full Height'}
+									<Maximize2 class="w-3 h-3" />{t('ui_full_height')}
 								</button>
 							</div>
 						{/if}
@@ -1224,12 +1220,12 @@
 					<!-- area settings -->
 					<div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 p-4 space-y-4">
 						<div class="flex items-center justify-between">
-							<h3 class="font-extrabold text-slate-900 dark:text-white">{isBn ? 'এলাকা' : 'Area'}</h3>
+							<h3 class="font-extrabold text-slate-900 dark:text-white">{t('ui_area_2')}</h3>
 							<button type="button" class="{chipBtn} hover:border-rose-400! hover:text-rose-600!" onclick={deleteArea}><Trash2 class="w-3.5 h-3.5" /></button>
 						</div>
 						<div class="grid grid-cols-2 gap-2">
 							<div class="space-y-1">
-								<label class="text-xs font-bold text-slate-600 dark:text-slate-300" for="ai-name">{isBn ? 'নাম (English)' : 'Name'}</label>
+								<label class="text-xs font-bold text-slate-600 dark:text-slate-300" for="ai-name">{t('ui_name')}</label>
 								<input
 									id="ai-name"
 									class={inputCls}
@@ -1243,7 +1239,7 @@
 								/>
 							</div>
 							<div class="space-y-1">
-								<label class="text-xs font-bold text-slate-600 dark:text-slate-300" for="ai-name-bn">{isBn ? 'নাম (বাংলা)' : 'Name (Bangla)'}</label>
+								<label class="text-xs font-bold text-slate-600 dark:text-slate-300" for="ai-name-bn">{t('ui_name_bangla')}</label>
 								<input
 									id="ai-name-bn"
 									class={inputCls}
@@ -1258,7 +1254,7 @@
 							</div>
 						</div>
 						<div class="flex items-center justify-between text-xs">
-							<span class="font-bold text-slate-600 dark:text-slate-300">{isBn ? 'ফ্লোরের মাপ' : 'Floor size'} {area.grid_cols}×{area.grid_rows}</span>
+							<span class="font-bold text-slate-600 dark:text-slate-300">{t('ui_floor_size')} {area.grid_cols}×{area.grid_rows}</span>
 							<div class="flex gap-1">
 								<button type="button" class={chipBtn} onclick={() => resizeGrid(-1, 0)}>W−</button>
 								<button type="button" class={chipBtn} onclick={() => resizeGrid(1, 0)}>W+</button>
@@ -1267,29 +1263,29 @@
 							</div>
 						</div>
 						<label class="flex items-center justify-between gap-2 text-sm">
-							<span class="font-semibold text-slate-700 dark:text-slate-200">{isBn ? 'অনলাইনে বুক করা যাবে' : 'Bookable online'}</span>
+							<span class="font-semibold text-slate-700 dark:text-slate-200">{t('ui_bookable_online')}</span>
 							<Switch checked={area.is_reservable} onCheckedChange={(v) => mutate((l) => (l.areas[areaIdx].is_reservable = v))} size="sm" />
 						</label>
 						<label class="flex items-center justify-between gap-2 text-sm">
-							<span class="font-semibold text-slate-700 dark:text-slate-200">{isBn ? 'চালু আছে' : 'Open'}</span>
+							<span class="font-semibold text-slate-700 dark:text-slate-200">{t('ui_open_2')}</span>
 							<Switch checked={area.is_active} onCheckedChange={(v) => mutate((l) => (l.areas[areaIdx].is_active = v))} size="sm" />
 						</label>
-						<p class="text-[11px] text-slate-500">{isBn ? 'কোনো টেবিল বা জিনিসে ক্লিক করলে এখানে তার সেটিংস দেখাবে।' : 'Click any table or item to edit it here.'}</p>
+						<p class="text-[11px] text-slate-500">{t('ui_click_any_table_or_item_to_edit_it_here')}</p>
 					</div>
 				{/if}
 
 				{#if areaCombos.length}
 					<div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 p-4 space-y-2">
 						<h3 class="text-sm font-extrabold text-slate-900 dark:text-white flex items-center gap-1.5">
-							<Link2 class="w-4 h-4 text-indigo-500" />{isBn ? 'জোড়া টেবিল' : 'Joined tables'}
+							<Link2 class="w-4 h-4 text-indigo-500" />{t('ui_joined_tables')}
 						</h3>
 						{#each areaCombos as c (c.id)}
 							<div class="flex items-center justify-between gap-2 text-xs">
 								<button type="button" class="font-mono font-bold text-slate-700 dark:text-slate-200 hover:underline cursor-pointer text-left" onclick={() => (selection = c.table_ids.map((id) => ({ kind: 'table' as const, id })))}>
 									{comboCodes(c.table_ids)}
 								</button>
-								<span class="text-slate-500 shrink-0">{c.min_capacity}–{c.max_capacity} {isBn ? 'জন' : 'guests'}</span>
-								<button type="button" class="p-1 text-slate-400 hover:text-rose-500 cursor-pointer" onclick={() => removeCombo(c.id)} title={isBn ? 'জোড়া খুলুন' : 'Unjoin'}>
+								<span class="text-slate-500 shrink-0">{c.min_capacity}–{c.max_capacity} {t('ui_guests_3')}</span>
+								<button type="button" class="p-1 text-slate-400 hover:text-rose-500 cursor-pointer" onclick={() => removeCombo(c.id)} title={t('ui_unjoin')}>
 									<Unlink class="w-3.5 h-3.5" />
 								</button>
 							</div>
@@ -1305,14 +1301,14 @@
 <Dialog.Root open={quickOpen} onOpenChange={(o) => (quickOpen = o)}>
 	<Dialog.Content class="max-w-lg rounded-3xl">
 		<Dialog.Header>
-			<Dialog.Title>{isBn ? 'দ্রুত টেবিল যোগ করুন' : 'Quick add tables'}</Dialog.Title>
+			<Dialog.Title>{t('ui_quick_add_tables')}</Dialog.Title>
 			<Dialog.Description class="text-xs">
-				{isBn ? 'কতগুলো, কতজনের — বলুন; আমরা সারি করে সাজিয়ে দেব। পরে টেনে সরাতে পারবেন।' : 'Say how many and for how many guests — we line them up. Drag them around later.'}
+				{t('ui_say_how_many_and_for_how_many_guests_we_li')}
 			</Dialog.Description>
 		</Dialog.Header>
 		<div class="space-y-4 pt-1">
 			<div class="space-y-1">
-				<label class="text-xs font-bold text-slate-600 dark:text-slate-300" for="qs-area">{isBn ? 'এলাকার নাম' : 'Area name'}</label>
+				<label class="text-xs font-bold text-slate-600 dark:text-slate-300" for="qs-area">{t('ui_area_name')}</label>
 				<input id="qs-area" class={inputCls} bind:value={quickArea} list="qs-areas" />
 				<datalist id="qs-areas">
 					{#each layout.areas as a (a.id)}<option value={a.name}></option>{/each}
@@ -1322,32 +1318,32 @@
 			<div class="space-y-2">
 				{#each quickGroups as g, i}
 					<div class="flex items-center gap-2 text-sm">
-						<input type="number" min="1" max="100" bind:value={g.count} class="{inputCls} w-16!" aria-label={isBn ? 'কয়টি' : 'how many'} />
+						<input type="number" min="1" max="100" bind:value={g.count} class="{inputCls} w-16!" aria-label={t('ui_how_many')} />
 						<span class="text-slate-500">×</span>
-						<select bind:value={g.capacity} class="{inputCls} w-24!" aria-label={isBn ? 'আসন' : 'seats'}>
-							{#each [1, 2, 3, 4, 5, 6, 8, 10, 12] as n}<option value={n}>{n} {isBn ? 'জন' : 'seats'}</option>{/each}
+						<select bind:value={g.capacity} class="{inputCls} w-24!" aria-label={t('ui_seats')}>
+							{#each [1, 2, 3, 4, 5, 6, 8, 10, 12] as n}<option value={n}>{n} {t('ui_seats_4')}</option>{/each}
 						</select>
-						<select bind:value={g.shape} class="{inputCls} flex-1" aria-label={isBn ? 'আকৃতি' : 'shape'}>
+						<select bind:value={g.shape} class="{inputCls} flex-1" aria-label={t('ui_shape_2')}>
 							{#each SHAPES as sh (sh.key)}<option value={sh.key}>{isBn ? sh.bn : sh.en}</option>{/each}
 						</select>
-						<button type="button" class="p-1.5 text-slate-400 hover:text-rose-500 cursor-pointer" onclick={() => quickGroups.splice(i, 1)} aria-label={isBn ? 'মুছুন' : 'Remove'}>
+						<button type="button" class="p-1.5 text-slate-400 hover:text-rose-500 cursor-pointer" onclick={() => quickGroups.splice(i, 1)} aria-label={t('remove')}>
 							<Trash2 class="w-4 h-4" />
 						</button>
 					</div>
 				{/each}
 				<button type="button" class={chipBtn} onclick={() => quickGroups.push({ count: 2, capacity: 6, shape: 'rect' })}>
-					<Plus class="w-3.5 h-3.5" />{isBn ? 'আরেক ধরনের টেবিল' : 'Another table type'}
+					<Plus class="w-3.5 h-3.5" />{t('ui_another_table_type')}
 				</button>
 			</div>
 			{#if totals.tables > 0}
 				<label class="flex items-center justify-between gap-2 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 px-3 py-2 text-xs">
-					<span class="font-semibold text-amber-800 dark:text-amber-300">{isBn ? 'আগের সব টেবিল মুছে নতুন করে শুরু' : 'Replace my whole layout'}</span>
+					<span class="font-semibold text-amber-800 dark:text-amber-300">{t('ui_replace_my_whole_layout')}</span>
 					<Switch bind:checked={quickReplace} size="sm" />
 				</label>
 			{/if}
 		</div>
 		<Dialog.Footer class="gap-2 pt-2">
-			<Button variant="outline" onclick={() => (quickOpen = false)} class="rounded-xl cursor-pointer">{isBn ? 'বাতিল' : 'Cancel'}</Button>
+			<Button variant="outline" onclick={() => (quickOpen = false)} class="rounded-xl cursor-pointer">{t('p4_cancel')}</Button>
 			<Button onclick={() => runQuick()} disabled={quickBusy || quickGroups.every((g) => !g.count)} class="rounded-xl bg-[#00EB79] text-[#04110D] hover:bg-[#00c766] font-bold cursor-pointer gap-1.5">
 				{#if quickBusy}<Loader2 class="w-4 h-4 animate-spin" />{/if}
 				{isBn ? `${quickGroups.reduce((s, g) => s + Number(g.count || 0), 0)}টি টেবিল যোগ করুন` : `Add ${quickGroups.reduce((s, g) => s + Number(g.count || 0), 0)} tables`}
@@ -1360,8 +1356,8 @@
 <Dialog.Root open={templatesOpen} onOpenChange={(o) => (templatesOpen = o)}>
 	<Dialog.Content class="max-w-4xl rounded-3xl max-h-[90vh] overflow-y-auto">
 		<Dialog.Header>
-			<Dialog.Title>{isBn ? 'একটা টেমপ্লেট বাছুন' : 'Start from a template'}</Dialog.Title>
-			<Dialog.Description class="text-xs">{isBn ? 'বসানোর পর নিজের মতো বদলে নিন' : 'Apply one, then tweak it to match your room'}</Dialog.Description>
+			<Dialog.Title>{t('ui_start_from_a_template')}</Dialog.Title>
+			<Dialog.Description class="text-xs">{t('ui_apply_one_then_tweak_it_to_match_your_room')}</Dialog.Description>
 		</Dialog.Header>
 		{#if templates.length === 0}
 			<div class="py-10 flex justify-center"><Loader2 class="w-6 h-6 animate-spin text-slate-400" /></div>
@@ -1393,7 +1389,7 @@
 								</div>
 							</div>
 							<Button size="sm" disabled={quickBusy} onclick={() => applyTemplate(tp.key)} class="rounded-xl bg-[#04110D] text-white hover:bg-black dark:bg-[#00EB79] dark:text-[#04110D] font-bold cursor-pointer shrink-0">
-								{isBn ? 'এটা নিন' : 'Use this'}
+								{t('ui_use_this')}
 							</Button>
 						</div>
 					</div>
@@ -1407,9 +1403,9 @@
 <Dialog.Root open={!!conflict} onOpenChange={(o) => !o && (conflict = null)}>
 	<Dialog.Content class="max-w-md rounded-3xl">
 		<Dialog.Header>
-			<Dialog.Title>{isBn ? 'এই টেবিলগুলোতে বুকিং আছে' : 'These tables have bookings'}</Dialog.Title>
+			<Dialog.Title>{t('ui_these_tables_have_bookings')}</Dialog.Title>
 			<Dialog.Description class="text-xs">
-				{isBn ? 'মুছে ফেললে নিচের রিজার্ভেশনগুলোর টেবিল খালি হয়ে যাবে — লাইভ ফ্লোর থেকে নতুন টেবিল দিতে হবে।' : 'If you remove them, these reservations lose their table and need a new one from the live floor.'}
+				{t('ui_if_you_remove_them_these_reservations_lose')}
 			</Dialog.Description>
 		</Dialog.Header>
 		<ul class="space-y-1.5 text-sm max-h-60 overflow-y-auto">
@@ -1421,8 +1417,8 @@
 			{/each}
 		</ul>
 		<Dialog.Footer class="gap-2 pt-2">
-			<Button variant="outline" onclick={() => (conflict = null)} class="rounded-xl cursor-pointer">{isBn ? 'থাক, বাতিল' : 'Keep tables'}</Button>
-			<Button onclick={() => conflict?.retry()} class="rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold cursor-pointer">{isBn ? 'তবুও মুছুন' : 'Remove anyway'}</Button>
+			<Button variant="outline" onclick={() => (conflict = null)} class="rounded-xl cursor-pointer">{t('ui_keep_tables')}</Button>
+			<Button onclick={() => conflict?.retry()} class="rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold cursor-pointer">{t('ui_remove_anyway')}</Button>
 		</Dialog.Footer>
 	</Dialog.Content>
 </Dialog.Root>

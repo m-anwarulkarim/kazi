@@ -1,6 +1,6 @@
 <script lang="ts">
   import { api } from "$lib/api";
-  import { i18n, formatNumber } from "$lib/i18n/index.svelte.js";
+  import { i18n, formatNumber, t } from "$lib/i18n/index.svelte.js";
   import { toast } from "svelte-sonner";
   import {
     FolderTree,
@@ -98,7 +98,7 @@
   function getStoreName(merchantId: string): string {
     return (
       stores.find((s) => s.id === merchantId)?.business_name ||
-      (isBn ? "স্টোর পাওয়া যায়নি" : "Unknown Store")
+      (t('ui_unknown_store'))
     );
   }
 
@@ -144,7 +144,7 @@
   const kpis = $derived<KpiItem[]>([
     {
       key: "all",
-      label: isBn ? "মোট ক্যাটাগরি" : "Total Categories",
+      label: t('admin_cat_total'),
       value: totalCount,
       tone: "slate",
       icon: FolderTree,
@@ -153,7 +153,7 @@
     },
     {
       key: "roots",
-      label: isBn ? "রুট ক্যাটাগরি" : "Root Categories",
+      label: t('ui_root_categories'),
       value: rootCount,
       tone: "emerald",
       icon: Layers,
@@ -162,7 +162,7 @@
     },
     {
       key: "subs",
-      label: isBn ? "সাব-ক্যাটাগরি" : "Sub-Categories",
+      label: t('ui_sub_categories'),
       value: subCount,
       tone: "sky",
       icon: GitBranch,
@@ -171,7 +171,7 @@
     },
     {
       key: "locked",
-      label: isBn ? "অ্যাডমিন লকড" : "Admin Locked",
+      label: t('ui_admin_locked'),
       value: lockedCount,
       tone: "amber",
       icon: Lock,
@@ -299,7 +299,7 @@
 
   async function saveCategory() {
     if (!formMerchantId) {
-      toast.error(isBn ? "অনুগ্রহ করে একটি স্টোর নির্বাচন করুন" : "Please select a store");
+      toast.error(t('ui_please_select_a_store'));
       return;
     }
     const parsed = parseForm(categoryFormSchema(isBn), {
@@ -334,7 +334,7 @@
           : await api.put<CategoryItem>(`/admin/catalog/categories/${editing!.id}`, payload);
 
       if (!res.success) {
-        toast.error(res.error || (isBn ? "সংরক্ষণ ব্যর্থ হয়েছে" : "Failed to save category"));
+        toast.error(res.error || (t('ui_failed_to_save_category')));
         return;
       }
       if (d.parent_id) {
@@ -342,17 +342,13 @@
       }
       toast.success(
         mode === "create"
-          ? isBn
-            ? "নতুন ক্যাটাগরি তৈরি হয়েছে"
-            : "Category created"
-          : isBn
-            ? "ক্যাটাগরি আপডেট হয়েছে"
-            : "Category updated",
+          ? t('ui_category_created_2')
+          : t('ui_category_updated'),
       );
       dialogOpen = false;
       await onReload();
     } catch (e: any) {
-      toast.error(e?.message || (isBn ? "সংরক্ষণ ব্যর্থ হয়েছে" : "Failed to save"));
+      toast.error(e?.message || (t('ui_failed_to_save')));
     } finally {
       saving = false;
     }
@@ -366,13 +362,13 @@
       const res = await api.put(`/admin/catalog/categories/${node.id}/status`, {});
       if (!res.success) {
         node.is_active = prev;
-        toast.error(res.error || (isBn ? "স্ট্যাটাস আপডেট ব্যর্থ" : "Could not toggle status"));
+        toast.error(res.error || (t('ui_could_not_toggle_status')));
       } else {
         await onReload();
       }
     } catch {
       node.is_active = prev;
-      toast.error(isBn ? "সার্ভার ত্রুটি" : "Server error");
+      toast.error(t('p4_server_error'));
     } finally {
       busyId = null;
     }
@@ -395,10 +391,10 @@
         );
         await onReload();
       } else {
-        toast.error(res.error || (isBn ? "লক পরিবর্তন করা যায়নি" : "Failed to update lock"));
+        toast.error(res.error || (t('ui_failed_to_update_lock')));
       }
     } catch {
-      toast.error(isBn ? "লক পরিবর্তন করা যায়নি" : "Failed to update lock");
+      toast.error(t('ui_failed_to_update_lock'));
     } finally {
       busyId = null;
     }
@@ -419,12 +415,12 @@
     try {
       const res = await api.put("/admin/catalog/categories/reorder", { items: order });
       if (!res.success) {
-        toast.error(res.error || (isBn ? "ক্রম পরিবর্তন ব্যর্থ" : "Could not reorder"));
+        toast.error(res.error || (t('ui_could_not_reorder_2')));
       } else {
         await onReload();
       }
     } catch {
-      toast.error(isBn ? "ক্রম পরিবর্তন ব্যর্থ" : "Could not reorder");
+      toast.error(t('ui_could_not_reorder_2'));
     } finally {
       busyId = null;
     }
@@ -450,14 +446,14 @@
     try {
       const res = await api.delete(`/admin/catalog/categories/${deleteTarget.id}`);
       if (!res.success) {
-        toast.error(res.error || (isBn ? "ডিলিট করা যায়নি" : "Could not delete"));
+        toast.error(res.error || (t('ui_could_not_delete')));
         return;
       }
-      toast.success(isBn ? "ক্যাটাগরি মুছে ফেলা হয়েছে" : "Category deleted");
+      toast.success(t('ui_category_deleted_2'));
       deleteTarget = null;
       await onReload();
     } catch {
-      toast.error(isBn ? "ডিলিট করা যায়নি" : "Could not delete");
+      toast.error(t('ui_could_not_delete'));
     } finally {
       deleting = false;
     }
@@ -506,9 +502,7 @@
         />
         <Input
           bind:value={search}
-          placeholder={isBn
-            ? "ক্যাটাগরি, সাব-ক্যাটাগরি বা স্টোরের নাম খুঁজুন..."
-            : "Search category, sub-category, or store..."}
+          placeholder={t('ui_search_category_sub_category_or_store')}
           class="h-10 pl-9 pr-8 rounded-xl text-xs"
         />
         {#if search}
@@ -552,10 +546,10 @@
           size="sm"
           class="h-9 rounded-xl text-xs gap-1 cursor-pointer"
           onclick={() => (expanded = collectParentIds(fullTree))}
-          title={isBn ? "সব সাব-ক্যাটাগরি প্রসারিত করুন" : "Expand all"}
+          title={t('ui_expand_all_2')}
         >
           <ChevronsUpDown class="w-3.5 h-3.5" />
-          <span class="hidden sm:inline">{isBn ? "সব খুলুন" : "Expand"}</span>
+          <span class="hidden sm:inline">{t('ui_expand_2')}</span>
         </Button>
 
         <Button
@@ -564,7 +558,7 @@
           size="sm"
           class="h-9 rounded-xl text-xs gap-1 cursor-pointer"
           onclick={() => (expanded = new Set())}
-          title={isBn ? "সব সংকুচিত করুন" : "Collapse all"}
+          title={t('ui_collapse_all_2')}
         >
           <ChevronsDownUp class="w-3.5 h-3.5" />
         </Button>
@@ -596,12 +590,8 @@
           class="font-bold text-[#5B4DFF] dark:text-indigo-300 hover:underline cursor-pointer"
         >
           {quickFilter === "empty"
-            ? isBn
-              ? "সব ক্যাটাগরি দেখান"
-              : "Show all categories"
-            : isBn
-              ? "শুধু খালি ক্যাটাগরি দেখুন"
-              : "Filter empty categories"}
+            ? t('ui_show_all_categories')
+            : t('ui_filter_empty_categories')}
         </button>
       </div>
     {/if}
@@ -616,22 +606,22 @@
         <Table.Header>
           <Table.Row class="bg-slate-50/80 dark:bg-slate-800/60 hover:bg-slate-50/80">
             <Table.Head class="w-28 text-[11px] font-bold uppercase tracking-wider">
-              {isBn ? "ক্রম" : "Order"}
+              {t('ui_order')}
             </Table.Head>
             <Table.Head class="text-[11px] font-bold uppercase tracking-wider">
-              {isBn ? "ক্যাটাগরি ও সাব-ক্যাটাগরি ট্রি" : "Category Hierarchy"}
+              {t('ui_category_hierarchy')}
             </Table.Head>
             <Table.Head class="text-[11px] font-bold uppercase tracking-wider">
-              {isBn ? "স্টোর" : "Store"}
+              {t('store')}
             </Table.Head>
             <Table.Head class="text-[11px] font-bold uppercase tracking-wider">
-              {isBn ? "পণ্য ও সুরক্ষা" : "Items & Lock"}
+              {t('ui_items_lock')}
             </Table.Head>
             <Table.Head class="w-24 text-[11px] font-bold uppercase tracking-wider text-center">
-              {isBn ? "স্ট্যাটাস" : "Status"}
+              {t('comm_col_status')}
             </Table.Head>
             <Table.Head class="text-right text-[11px] font-bold uppercase tracking-wider pr-4">
-              {isBn ? "অ্যাকশন" : "Actions"}
+              {t('actions')}
             </Table.Head>
           </Table.Row>
         </Table.Header>
@@ -651,12 +641,10 @@
                 <div class="mx-auto flex max-w-sm flex-col items-center gap-2.5 text-slate-400">
                   <FolderTree class="w-9 h-9 opacity-45" />
                   <p class="text-sm font-bold text-slate-700 dark:text-slate-200">
-                    {isBn ? "কোনো ক্যাটাগরি পাওয়া যায়নি" : "No categories found"}
+                    {t('admin_no_cats_found')}
                   </p>
                   <p class="text-xs text-slate-500">
-                    {isBn
-                      ? "নতুন রুট ক্যাটাগরি তৈরি করুন অথবা পারমিশন ট্যাব থেকে এক ক্লিকে রুট টেমপ্লেট পুশ করুন।"
-                      : "Create a root category or push root templates from the Governance tab."}
+                    {t('ui_create_a_root_category_or_push_root_templa')}
                   </p>
                   <Button
                     type="button"
@@ -665,7 +653,7 @@
                     class="mt-1 rounded-xl bg-[#5B4DFF] hover:bg-[#4838F5] text-white text-xs font-bold gap-1.5 cursor-pointer"
                   >
                     <Plus class="w-3.5 h-3.5" />
-                    <span>{isBn ? "প্রথম ক্যাটাগরি তৈরি করুন" : "Create Category"}</span>
+                    <span>{t('ui_create_category')}</span>
                   </Button>
                 </div>
               </Table.Cell>
@@ -692,7 +680,7 @@
                         size="icon-xs"
                         disabled={busyId === node.id}
                         onclick={() => moveNode(node, -1)}
-                        aria-label={isBn ? "উপরে সরান" : "Move up"}
+                        aria-label={t('ui_move_up')}
                       >
                         <ArrowUp />
                       </Button>
@@ -702,7 +690,7 @@
                         size="icon-xs"
                         disabled={busyId === node.id}
                         onclick={() => moveNode(node, 1)}
-                        aria-label={isBn ? "নিচে সরান" : "Move down"}
+                        aria-label={t('ui_move_down')}
                       >
                         <ArrowDown />
                       </Button>
@@ -770,7 +758,7 @@
                             variant="outline"
                             class="text-[10px] px-1.5 py-0 font-bold border-emerald-200 dark:border-emerald-500/30 bg-emerald-50/80 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
                           >
-                            {isBn ? "রুট" : "Root"}
+                            {t('ui_root')}
                           </Badge>
                         {:else}
                           <Badge
@@ -786,7 +774,7 @@
                             onclick={() => toggleRowExpand(node.id)}
                             class="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-[#5B4DFF]/10 text-[#5B4DFF] dark:text-indigo-300 hover:bg-[#5B4DFF]/20 cursor-pointer"
                           >
-                            +{node.children?.length} {isBn ? "সাব" : "sub"}
+                            +{node.children?.length} {t('ui_sub')}
                           </button>
                         {/if}
                       </div>
@@ -808,7 +796,7 @@
                       (selectedStore =
                         selectedStore === node.merchant_id ? "ALL" : node.merchant_id)}
                     class="inline-flex items-center gap-1.5 font-bold text-slate-700 dark:text-slate-200 hover:text-[#5B4DFF] dark:hover:text-indigo-300 max-w-[190px] cursor-pointer text-left"
-                    title={isBn ? "এই স্টোরে ফিল্টার করুন" : "Filter by this store"}
+                    title={t('ui_filter_by_this_store')}
                   >
                     <Store class="w-3.5 h-3.5 text-slate-400 shrink-0" />
                     <span class="truncate">
@@ -836,7 +824,7 @@
                         class="bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-500/30 text-[10px] font-bold gap-1"
                       >
                         <Lock class="w-2.5 h-2.5" />
-                        <span>{isBn ? "লকড" : "Locked"}</span>
+                        <span>{t('ui_locked')}</span>
                       </Badge>
                     {:else if node.created_by_role === "admin"}
                       <Badge
@@ -869,10 +857,10 @@
                       size="sm"
                       class="h-8 px-2.5 rounded-xl bg-sky-500/10 font-bold text-sky-700 hover:bg-sky-500/20 dark:text-sky-300 text-xs cursor-pointer"
                       onclick={() => openCreate(node)}
-                      title={isBn ? "এর আন্ডারে সাব-ক্যাটাগরি যোগ করুন" : "Add sub-category"}
+                      title={t('ui_add_sub_category_2')}
                     >
                       <Plus class="w-3.5 h-3.5" />
-                      <span>{isBn ? "সাব" : "Sub"}</span>
+                      <span>{t('ui_sub_2')}</span>
                     </Button>
 
                     <Button
@@ -885,12 +873,8 @@
                         ? "text-amber-600 dark:text-amber-400 hover:bg-amber-500/10 cursor-pointer"
                         : "text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"}
                       title={node.is_locked_by_admin
-                        ? isBn
-                          ? "মার্চেন্টের জন্য আনলক করুন"
-                          : "Unlock for merchant"
-                        : isBn
-                          ? "লক করুন (মার্চেন্ট ডিলিট/এডিট করতে পারবে না)"
-                          : "Lock from merchant edit/delete"}
+                        ? t('ui_unlock_for_merchant')
+                        : t('ui_lock_from_merchant_edit_delete')}
                     >
                       {#if node.is_locked_by_admin}
                         <Lock class="w-3.5 h-3.5" />
@@ -905,7 +889,7 @@
                       size="icon-sm"
                       class="cursor-pointer"
                       onclick={() => openEdit(node)}
-                      aria-label={isBn ? "এডিট" : "Edit"}
+                      aria-label={t('co_edit')}
                     >
                       <Pencil class="w-3.5 h-3.5" />
                     </Button>
@@ -916,7 +900,7 @@
                       size="icon-sm"
                       class="text-rose-600 hover:bg-rose-500/10 hover:text-rose-600 cursor-pointer"
                       onclick={() => (deleteTarget = node)}
-                      aria-label={isBn ? "ডিলিট" : "Delete"}
+                      aria-label={t('ui_delete')}
                     >
                       <Trash2 class="w-3.5 h-3.5" />
                     </Button>
@@ -940,19 +924,19 @@
   {parentOptions}
   {saving}
   {isBn}
-  entityLabel={isBn ? "স্টোর ক্যাটাগরি" : "store category"}
+  entityLabel={t('ui_store_category')}
   onsubmit={saveCategory}
 >
   {#snippet top()}
     <Field.Field>
       <Field.Label for="cat-store-select">
-        {isBn ? "রেস্তোরাঁ / স্টোর নির্বাচন করুন *" : "Target Store *"}
+        {t('ui_target_store')}
       </Field.Label>
       <div class="space-y-2">
         {#if stores.length > 8}
           <Input
             bind:value={storeSearch}
-            placeholder={isBn ? "স্টোরের নাম লিখে খুঁজুন..." : "Filter stores..."}
+            placeholder={t('ui_filter_stores')}
             class="h-8 text-xs"
           />
         {/if}
@@ -978,15 +962,11 @@
         <p class="text-xs font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
           <Lock class="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
           <span>
-            {isBn
-              ? "অ্যাডমিন প্রোটেকশন লক (Merchant Lock)"
-              : "Lock from Merchant Edit/Delete"}
+            {t('ui_lock_from_merchant_edit_delete_2')}
           </span>
         </p>
         <p class="text-[11px] text-slate-500 dark:text-slate-400">
-          {isBn
-            ? "চালু থাকলে মার্চেন্ট এই ক্যাটাগরি মুছতে বা রিনেম করতে পারবে না, তবে এর নিচে সাব-ক্যাটাগরি ও ডিশ যোগ করতে পারবে।"
-            : "Prevents the merchant from deleting or renaming this category while allowing sub-categories & dishes under it."}
+          {t('ui_prevents_the_merchant_from_deleting_or_ren')}
         </p>
       </div>
       <Switch
@@ -1008,14 +988,14 @@
   <AlertDialog.Content>
     <AlertDialog.Header>
       <AlertDialog.Title>
-        {isBn ? "ক্যাটাগরি মুছে ফেলবেন?" : "Delete this category?"}
+        {t('ui_delete_this_category_2')}
       </AlertDialog.Title>
       <AlertDialog.Description class="space-y-2 text-xs leading-relaxed">
         <p>
           <span class="font-bold text-slate-900 dark:text-white">
             "{deleteTarget?.name_bn || deleteTarget?.name}"
           </span>
-          {isBn ? " মুছে ফেলা হবে।" : " will be permanently deleted."}
+          {t('ui_will_be_permanently_deleted')}
         </p>
         {#if deleteChildrenCount > 0}
           <p class="text-sky-700 dark:text-sky-300 font-semibold">
@@ -1035,7 +1015,7 @@
     </AlertDialog.Header>
     <AlertDialog.Footer>
       <AlertDialog.Cancel disabled={deleting}>
-        {isBn ? "বাতিল" : "Cancel"}
+        {t('p4_cancel')}
       </AlertDialog.Cancel>
       <AlertDialog.Action
         onclick={confirmDelete}
@@ -1043,12 +1023,8 @@
         class="bg-rose-600 text-white hover:bg-rose-700"
       >
         {deleting
-          ? isBn
-            ? "মুছে ফেলা হচ্ছে..."
-            : "Deleting..."
-          : isBn
-            ? "হ্যাঁ, মুছে ফেলুন"
-            : "Delete"}
+          ? t('ui_deleting')
+          : t('ui_delete_3')}
       </AlertDialog.Action>
     </AlertDialog.Footer>
   </AlertDialog.Content>

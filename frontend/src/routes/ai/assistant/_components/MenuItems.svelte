@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { ClipboardList, ShoppingCart } from 'lucide-svelte';
   import { createEventDispatcher } from "svelte";
-  import { i18n } from "$lib/i18n/index.svelte.js";
+  import { i18n, t } from "$lib/i18n/index.svelte.js";
 
   interface MenuItem {
     id: string;
@@ -67,7 +67,7 @@
 
 <div class="menu-container">
   <div class="menu-header">
-    <h3><ClipboardList class="h-4 w-4" strokeWidth={2} aria-hidden="true" /> {merchantName} {i18n.isBangla ? 'মেনু' : 'Menu'}</h3>
+    <h3><ClipboardList class="h-4 w-4" strokeWidth={2} aria-hidden="true" /> {merchantName} {t('menu')}</h3>
   </div>
 
   <div class="menu-items">

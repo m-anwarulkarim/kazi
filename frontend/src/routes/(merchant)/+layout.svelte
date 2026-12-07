@@ -87,12 +87,12 @@
     try {
       const res = await auth.switchRole("merchant");
       if (res.success) {
-        toast.success(i18n.isBangla ? "মার্চেন্ট পোর্টালে পরিবর্তন করা হয়েছে" : "Switched to Merchant Portal");
+        toast.success(t('ui_switched_to_merchant_portal'));
         if (!page.url.pathname.startsWith("/merchant/onboarding")) {
           await loadRestaurantStatus();
         }
       } else {
-        toast.error(res.error || (i18n.isBangla ? "মার্চেন্ট রোলে সুইচ করা যায়নি" : "Could not switch to Merchant role"));
+        toast.error(res.error || (t('ui_could_not_switch_to_merchant_role')));
       }
     } finally {
       switchingToMerchant = false;
@@ -275,7 +275,7 @@
       if (path !== "/merchant" && ((feature && !merchantStore.canAccess(feature)) || isAdminDisabled)) {
         toast.error(
           isAdminDisabled
-            ? (isBn ? "এই ফিচারটি আপনার স্টোরের জন্য বন্ধ করা আছে" : "This feature is currently disabled for your store")
+            ? (t('ui_this_feature_is_currently_disabled_for_you'))
             : t('you_do_not_have_access_to_this_page'),
         );
         goto("/merchant", { replaceState: true });
@@ -372,7 +372,7 @@
 </script>
 
 <svelte:head>
-  <title>{isPharmacy ? (isBn ? 'ফার্মেসি অর্ডার কাউন্টার' : 'Pharmacy Order Counter') : t("merchant_kds")} | {t("app_name")}</title>
+  <title>{isPharmacy ? (t('ui_pharmacy_order_counter')) : t("merchant_kds")} | {t("app_name")}</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 </svelte:head>
 
@@ -436,12 +436,10 @@
         {#if auth.hasApprovedRole("merchant")}
           <div class="space-y-2">
             <h1 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
-              {i18n.isBangla ? "মার্চেন্ট পোর্টালে সুইচ করুন" : "Switch to Merchant Portal"}
+              {t('ui_switch_to_merchant_portal')}
             </h1>
             <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
-              {i18n.isBangla
-                ? "আপনার অ্যাকাউন্টে মার্চেন্ট রোল অনুমোদিত আছে। ১ ক্লিকে মার্চেন্ট ড্যাশবোর্ডে প্রবেশ করুন।"
-                : "Your account has approved Merchant access. Switch your active role to open your store dashboard."}
+              {t('ui_your_account_has_approved_merchant_access_')}
             </p>
           </div>
           <div class="pt-2 flex flex-col sm:flex-row gap-3 justify-center">
@@ -453,10 +451,10 @@
             >
               {#if switchingToMerchant}
                 <Loader2 class="w-4 h-4 animate-spin" />
-                <span>{i18n.isBangla ? "সুইচ হচ্ছে..." : "Switching..."}</span>
+                <span>{t('ui_switching')}</span>
               {:else}
                 <Store class="w-4 h-4" />
-                <span>{i18n.isBangla ? "মার্চেন্ট পোর্টালে সুইচ করুন" : "Switch to Merchant Portal"}</span>
+                <span>{t('ui_switch_to_merchant_portal')}</span>
                 <ArrowRight class="w-4 h-4" />
               {/if}
             </button>
@@ -470,12 +468,10 @@
         {:else if auth.hasPendingRole("merchant")}
           <div class="space-y-2">
             <h1 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
-              {i18n.isBangla ? "মার্চেন্ট আবেদন পর্যালোচনাধীন" : "Merchant Application Pending Approval"}
+              {t('ui_merchant_application_pending_approval')}
             </h1>
             <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
-              {i18n.isBangla
-                ? "আপনার মার্চেন্ট আবেদনটি পর্যালোচনা করা হচ্ছে। ডকুমেন্ট ও স্ট্যাটাস দেখতে অনবোর্ডিংয়ে যান।"
-                : "Your Merchant partner application is pending review. Check status or upload any missing documents in onboarding."}
+              {t('ui_your_merchant_partner_application_is_pendi')}
             </p>
           </div>
           <div class="pt-2 flex flex-col sm:flex-row gap-3 justify-center">
@@ -484,7 +480,7 @@
               class="px-5 py-3 rounded-2xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-sm shadow-md shadow-amber-500/20 flex items-center justify-center gap-2 transition-all"
             >
               <Clock class="w-4 h-4" />
-              <span>{i18n.isBangla ? "আবেদনের স্ট্যাটাস দেখুন" : "View Application Status"}</span>
+              <span>{t('ui_view_application_status')}</span>
             </a>
             <a
               href="/"
@@ -558,7 +554,7 @@
               </div>
               <span
                 class="font-extrabold text-slate-900 text-[15px] tracking-tight"
-                >{isPharmacy ? (isBn ? 'ফার্মেসি পোর্টাল' : 'Pharmacy Portal') : t("merchant_kds")}</span
+                >{isPharmacy ? (t('ui_pharmacy_portal')) : t("merchant_kds")}</span
               >
             </div>
             <Button
@@ -620,7 +616,7 @@
               </button>
 
               <div class="flex items-center justify-between px-1">
-                <span class="text-xs font-bold text-slate-500">{i18n.isBangla ? 'ভাষা / Language' : 'Language'}</span>
+                <span class="text-xs font-bold text-slate-500">{t('ui_language')}</span>
                 <LanguageSwitcher variant="compact" />
               </div>
             </div>
@@ -782,7 +778,7 @@
               <h1
                 class="text-base font-extrabold text-slate-900 tracking-tight"
               >
-                {isPharmacy ? (isBn ? 'ফার্মেসি অর্ডার কাউন্টার' : 'Pharmacy Order Counter') : t("kitchen_display_system")}
+                {isPharmacy ? (t('ui_pharmacy_order_counter')) : t("kitchen_display_system")}
               </h1>
               <Badge
                 class="bg-emerald-50 text-emerald-700 border-emerald-200 text-[10px] font-bold px-2 py-0.5"
@@ -794,7 +790,7 @@
               </Badge>
             </div>
             <p class="text-[11px] text-slate-500">
-              {isPharmacy ? (isBn ? 'লাইভ প্রেসক্রিপশন ও ওষুধ অর্ডার পরিচালনা করুন' : 'Manage live prescription & medicine orders') : t("kds_subtitle")}
+              {isPharmacy ? (t('ui_manage_live_prescription_medicine_orders')) : t("kds_subtitle")}
             </p>
           </div>
         </div>
@@ -886,7 +882,7 @@
             </Avatar>
             <div class="flex flex-col text-left">
               <span class="text-xs font-bold text-slate-900 leading-none"
-                >{merchantName || (isPharmacy ? (isBn ? 'ফার্মেসি পোর্টাল' : 'Pharmacy Portal') : t("merchant_kds"))}</span
+                >{merchantName || (isPharmacy ? (t('ui_pharmacy_portal')) : t("merchant_kds"))}</span
               >
               <span class="text-[10px] text-emerald-600 font-semibold mt-0.5"
                 >{roleLabel}</span
@@ -925,16 +921,14 @@
           <Alert.Root class="border-amber-300 bg-amber-50 text-amber-900">
             <ShieldAlert class="h-4 w-4" />
             <Alert.Title>
-              {i18n.isBangla ? 'ভিউ-অনলি মোড: স্টোর অনুমোদনের অপেক্ষায়' : 'View-only mode: store awaiting approval'}
+              {t('ui_view_only_mode_store_awaiting_approval')}
             </Alert.Title>
             <Alert.Description class="flex flex-wrap items-center justify-between gap-2">
               <span>
-                {i18n.isBangla
-                  ? 'আপনি সবকিছু দেখতে পারবেন, কিন্তু অনুমোদনের আগে স্টোর চালু বা মেনু/অর্ডার পরিবর্তন করা যাবে না।'
-                  : 'You can look around, but opening the store or changing menu/orders is locked until you are approved.'}
+                {t('ui_you_can_look_around_but_opening_the_store_')}
               </span>
               <Button size="sm" onclick={() => goto('/merchant/onboarding')} class="gap-1.5 cursor-pointer">
-                {i18n.isBangla ? 'ভেরিফিকেশন সম্পন্ন করুন' : 'Complete verification'}
+                {t('ui_complete_verification')}
                 <ArrowRight class="h-3.5 w-3.5" />
               </Button>
             </Alert.Description>

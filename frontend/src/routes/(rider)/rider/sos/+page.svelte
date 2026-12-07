@@ -337,15 +337,13 @@
 				</div>
 				<div>
 					<h3 class="text-xs sm:text-sm font-black text-slate-900 dark:text-white flex items-center gap-2">
-						<span>{i18n.isBangla ? 'আপনার কাছে একটি ডেলিভারি অর্ডার রয়েছে' : 'You have an active delivery order'}</span>
+						<span>{t('ui_you_have_an_active_delivery_order')}</span>
 						<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300">
 							Action Needed
 						</span>
 					</h3>
 					<p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-						{i18n.isBangla
-							? 'অসুস্থতা বা দুর্ঘটনার কারণে আপনি ডেলিভারি সম্পন্ন করতে না পারলে সরাসরি নিকটবর্তী সহকর্মীকে হ্যান্ডওভার করুন।'
-							: 'If unable to complete delivery due to incident, instantly hand it over to a nearby colleague.'}
+						{t('ui_if_unable_to_complete_delivery_due_to_inci')}
 					</p>
 				</div>
 			</div>
@@ -354,7 +352,7 @@
 				onclick={() => (showSosHandoverModal = true)}
 			>
 				<Handshake class="w-4 h-4" />
-				<span>{i18n.isBangla ? 'সহকর্মীকে হ্যান্ডওভার দিন' : 'Handover to Colleague'}</span>
+				<span>{t('ui_handover_to_colleague')}</span>
 			</Button>
 		</div>
 	{/if}

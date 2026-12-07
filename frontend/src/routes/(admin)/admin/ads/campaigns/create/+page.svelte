@@ -99,9 +99,7 @@
 			const res = (await api.post<any>('/admin/ads/campaigns', payload)) as any;
 			const createdId = res?.data?.id || res?.id || '';
 			toast.success(
-				isBn
-					? 'ধাপ ১ (Campaign) সম্পন্ন! এখন ধাপ ২ (Ad Set) সেটআপ করুন।'
-					: 'Step 1 (Campaign) saved! Moving to Step 2 (Ad Set)...'
+				t('ui_step_1_campaign_saved_moving_to_step_2_ad_')
 			);
 			goto(
 				createdId

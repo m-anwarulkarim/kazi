@@ -66,7 +66,7 @@
 				<div class="grid grid-cols-2 gap-2">
 					<div>
 						<label for="sim-amount" class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 block mb-1">
-							{isBn ? 'অর্ডার মূল্য (৳)' : 'Order Value (৳)'}
+							{t('ui_order_value')}
 						</label>
 						<input
 							id="sim-amount"

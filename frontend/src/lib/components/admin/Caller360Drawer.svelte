@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { api } from '$lib/api';
-	import { i18n, formatNumber } from '$lib/i18n/index.svelte.js';
+	import { i18n, formatNumber, t } from '$lib/i18n/index.svelte.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { toast } from 'svelte-sonner';
@@ -144,7 +144,7 @@
 	function copyText(val: string) {
 		if (!val || typeof navigator === 'undefined') return;
 		void navigator.clipboard.writeText(val);
-		toast.success(isBn ? 'কপি করা হয়েছে' : 'Copied');
+		toast.success(t('ui_copied'));
 	}
 
 	export async function lookup(phoneVal?: string, userIdVal?: string) {
@@ -164,10 +164,10 @@
 				tab = 'overview';
 			} else {
 				data = null;
-				toast.error(res.message || (isBn ? 'তথ্য পাওয়া যায়নি' : 'Lookup failed'));
+				toast.error(res.message || (t('ui_lookup_failed')));
 			}
 		} catch (err: any) {
-			toast.error(err?.message || (isBn ? 'সার্চ করা যায়নি' : 'Lookup error'));
+			toast.error(err?.message || (t('ui_lookup_error')));
 		} finally {
 			loading = false;
 		}
@@ -202,10 +202,10 @@
 						</span>
 						<div>
 							<h2 class="text-sm font-bold text-slate-900 dark:text-white">
-								{isBn ? 'কলার ৩৬০° প্রোফাইল ও ফোন লুকআপ' : 'Caller 360° & Phone Lookup'}
+								{t('ui_caller_360_phone_lookup')}
 							</h2>
 							<p class="text-[11px] text-slate-500 dark:text-slate-400">
-								{isBn ? 'কাস্টমার, মার্চেন্ট বা রাইডারের নাম্বার দিয়ে খুঁজুন' : 'Instant customer, merchant & rider profile'}
+								{t('ui_instant_customer_merchant_rider_profile')}
 							</p>
 						</div>
 					</div>
@@ -230,7 +230,7 @@
 						<input
 							type="tel"
 							bind:value={query}
-							placeholder={isBn ? 'ফোন নাম্বার লিখুন (যেমন 017...)' : 'Enter phone number (e.g. 017...)'}
+							placeholder={t('ui_enter_phone_number_e_g_017')}
 							class="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pr-3 pl-8.5 text-xs font-medium text-slate-900 focus:border-emerald-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
 						/>
 					</div>
@@ -238,7 +238,7 @@
 						{#if loading}
 							<Loader2 class="h-3.5 w-3.5 animate-spin" />
 						{:else}
-							{isBn ? 'খুঁজুন' : 'Search'}
+							{t('p4_search')}
 						{/if}
 					</Button>
 				</form>
@@ -249,22 +249,20 @@
 				{#if loading}
 					<div class="flex flex-col items-center justify-center py-16 text-slate-400">
 						<Loader2 class="h-6 w-6 animate-spin text-emerald-500" />
-						<p class="mt-2 text-xs">{isBn ? 'প্রোফাইল খোঁজা হচ্ছে...' : 'Looking up caller...'}</p>
+						<p class="mt-2 text-xs">{t('ui_looking_up_caller')}</p>
 					</div>
 				{:else if !data}
 					<div class="rounded-2xl border border-dashed border-slate-200 p-8 text-center dark:border-slate-800">
 						<Phone class="mx-auto mb-2.5 h-8 w-8 text-slate-300 dark:text-slate-600" />
 						<p class="text-xs font-medium text-slate-500 dark:text-slate-400">
-							{isBn
-								? 'উপরে যেকোনো কাস্টমার বা মার্চেন্টের ফোন নাম্বার লিখে এন্টার দিন।'
-								: 'Type any customer, merchant, or rider phone number above.'}
+							{t('ui_type_any_customer_merchant_or_rider_phone_')}
 						</p>
 					</div>
 				{:else if !data.found}
 					<div class="rounded-2xl border border-amber-200 bg-amber-50/70 p-6 text-center dark:border-amber-900/60 dark:bg-amber-950/30">
 						<AlertTriangle class="mx-auto mb-2 h-7 w-7 text-amber-500" />
 						<p class="text-sm font-bold text-slate-900 dark:text-white">
-							{isBn ? 'কোনো অ্যাকাউন্ট পাওয়া যায়নি' : 'No registered account found'}
+							{t('ui_no_registered_account_found')}
 						</p>
 						<p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
 							{isBn
@@ -295,7 +293,7 @@
 										{/if}
 										{#if data.driver}
 											<Badge class="bg-amber-100 text-amber-700 text-[10px] dark:bg-amber-950 dark:text-amber-300">
-												{isBn ? 'রাইডার' : 'Rider'}
+												{t('ord_rider_assigned_label')}
 											</Badge>
 										{/if}
 									</div>
@@ -350,7 +348,7 @@
 								<div class="grid grid-cols-2 gap-2.5">
 									<div class="rounded-xl border border-slate-200/80 p-3 dark:border-slate-800">
 										<p class="flex items-center gap-1 text-[11px] text-slate-500">
-											<Wallet class="h-3.5 w-3.5 text-emerald-500" />{isBn ? 'ওয়ালেট ব্যালেন্স' : 'Wallet'}
+											<Wallet class="h-3.5 w-3.5 text-emerald-500" />{t('ui_wallet')}
 										</p>
 										<p class="mt-1 text-base font-extrabold text-slate-900 dark:text-white">
 											{formatMoney(data.customer.wallet_balance_paisa, data.customer.wallet_currency)}
@@ -366,17 +364,17 @@
 									</div>
 									<div class="rounded-xl border border-slate-200/80 p-3 dark:border-slate-800">
 										<p class="flex items-center gap-1 text-[11px] text-slate-500">
-											<ShoppingBag class="h-3.5 w-3.5 text-blue-500" />{isBn ? 'মোট অর্ডার' : 'Total Orders'}
+											<ShoppingBag class="h-3.5 w-3.5 text-blue-500" />{t('ord_detail_total_orders')}
 										</p>
 										<p class="mt-1 text-base font-extrabold text-slate-900 dark:text-white">
 											{formatNumber(data.customer.total_orders)}
 											<span class="text-xs font-normal text-rose-500">
-												({formatNumber(data.customer.cancelled_orders)} {isBn ? 'বাতিল' : 'canc.'})
+												({formatNumber(data.customer.cancelled_orders)} {t('ui_canc')})
 											</span>
 										</p>
 									</div>
 									<div class="rounded-xl border border-slate-200/80 p-3 dark:border-slate-800">
-										<p class="text-[11px] text-slate-500">{isBn ? 'মোট খরচ (LTV)' : 'Total Spent'}</p>
+										<p class="text-[11px] text-slate-500">{t('ui_total_spent')}</p>
 										<p class="mt-1 text-base font-extrabold text-emerald-600 dark:text-emerald-400">
 											{formatMoney(data.customer.total_spent_paisa, data.customer.wallet_currency)}
 										</p>
@@ -406,34 +404,34 @@
 
 							{#if data.merchants.length > 0}
 								<div class="space-y-2">
-									<p class="text-xs font-bold text-slate-500 uppercase">{isBn ? 'মার্চেন্ট স্টোর' : 'Merchant Stores'}</p>
+									<p class="text-xs font-bold text-slate-500 uppercase">{t('ui_merchant_stores')}</p>
 									{#each data.merchants as m (m.id)}
 										<div class="rounded-xl border border-indigo-200/80 bg-indigo-50/40 p-3 dark:border-indigo-900/60 dark:bg-indigo-950/20">
 											<div class="flex items-center justify-between gap-2">
 												<div class="min-w-0">
 													<p class="truncate text-sm font-bold text-slate-900 dark:text-white">{m.business_name}</p>
 													<p class="text-[11px] text-slate-500">
-														{m.status} {m.is_busy ? '• BUSY' : ''} • {isBn ? 'রেটিং' : 'Rating'} {m.rating_avg.toFixed(1)} ({m.rating_count})
+														{m.status} {m.is_busy ? '• BUSY' : ''} • {t('admin_col_rating')} {m.rating_avg.toFixed(1)} ({m.rating_count})
 													</p>
 												</div>
 												<a
 													href="/admin/merchants"
 													class="inline-flex items-center gap-1 rounded-lg bg-white px-2 py-1 text-[11px] font-semibold text-indigo-600 shadow-xs dark:bg-slate-800 dark:text-indigo-300"
 												>
-													<ExternalLink class="h-3 w-3" />{isBn ? 'মার্চেন্ট' : 'Open'}
+													<ExternalLink class="h-3 w-3" />{t('ui_open')}
 												</a>
 											</div>
 											<div class="mt-2 grid grid-cols-3 gap-2 text-center text-xs">
 												<div class="rounded-lg bg-white/80 p-1.5 dark:bg-slate-900/70">
-													<p class="text-[10px] text-slate-400">{isBn ? 'চলমান' : 'Active'}</p>
+													<p class="text-[10px] text-slate-400">{t('ui_active')}</p>
 													<p class="font-bold text-amber-600">{formatNumber(m.active_orders_count)}</p>
 												</div>
 												<div class="rounded-lg bg-white/80 p-1.5 dark:bg-slate-900/70">
-													<p class="text-[10px] text-slate-400">{isBn ? 'মোট অর্ডার' : 'Orders'}</p>
+													<p class="text-[10px] text-slate-400">{t('p4_orders')}</p>
 													<p class="font-bold text-slate-900 dark:text-white">{formatNumber(m.total_orders)}</p>
 												</div>
 												<div class="rounded-lg bg-white/80 p-1.5 dark:bg-slate-900/70">
-													<p class="text-[10px] text-slate-400">{isBn ? 'সেলস' : 'Sales'}</p>
+													<p class="text-[10px] text-slate-400">{t('ui_sales')}</p>
 													<p class="font-bold text-emerald-600">{formatMoney(m.total_sales_paisa)}</p>
 												</div>
 											</div>
@@ -444,7 +442,7 @@
 						{:else if tab === 'orders'}
 							{#if !data.customer?.recent_orders?.length}
 								<p class="py-8 text-center text-xs text-slate-400">
-									{isBn ? 'কোনো কাস্টমার অর্ডার পাওয়া যায়নি' : 'No customer orders found'}
+									{t('ui_no_customer_orders_found')}
 								</p>
 							{:else}
 								<div class="space-y-1.5">
@@ -467,7 +465,7 @@
 						{:else if tab === 'stores'}
 							{#if data.merchants.length === 0 && !data.driver}
 								<p class="py-8 text-center text-xs text-slate-400">
-									{isBn ? 'কোনো স্টোর বা রাইডার অ্যাকাউন্ট যুক্ত নেই' : 'No merchant store or rider profile linked'}
+									{t('ui_no_merchant_store_or_rider_profile_linked')}
 								</p>
 							{:else}
 								{#each data.merchants as m (m.id)}
@@ -483,7 +481,7 @@
 										{/if}
 										{#if m.recent_orders.length > 0}
 											<div class="space-y-1 pt-1">
-												<p class="text-[11px] font-semibold text-slate-400">{isBn ? 'সাম্প্রতিক স্টোর অর্ডার' : 'Recent Store Orders'}</p>
+												<p class="text-[11px] font-semibold text-slate-400">{t('ui_recent_store_orders')}</p>
 												{#each m.recent_orders as o (o.id)}
 													<a
 														href="/admin/orders?q={encodeURIComponent(o.order_number)}"
@@ -501,19 +499,19 @@
 								{#if data.driver}
 									<div class="rounded-xl border border-amber-200/80 bg-amber-50/40 p-3 dark:border-amber-900/60 dark:bg-amber-950/20">
 										<p class="flex items-center gap-1.5 text-sm font-bold text-slate-900 dark:text-white">
-											<Bike class="h-4 w-4 text-amber-600" />{isBn ? 'রাইডার প্রোফাইল' : 'Rider Profile'}
+											<Bike class="h-4 w-4 text-amber-600" />{t('rider_profile')}
 										</p>
 										<div class="mt-2 grid grid-cols-3 gap-2 text-xs">
 											<div>
-												<p class="text-[10px] text-slate-400">{isBn ? 'স্ট্যাটাস' : 'Status'}</p>
+												<p class="text-[10px] text-slate-400">{t('comm_col_status')}</p>
 												<p class="font-bold uppercase">{data.driver.status}</p>
 											</div>
 											<div>
-												<p class="text-[10px] text-slate-400">{isBn ? 'যানবাহন' : 'Vehicle'}</p>
+												<p class="text-[10px] text-slate-400">{t('p4_vehicle')}</p>
 												<p class="font-bold">{data.driver.vehicle_type || '—'}</p>
 											</div>
 											<div>
-												<p class="text-[10px] text-slate-400">{isBn ? 'ডেলিভারি' : 'Trips'}</p>
+												<p class="text-[10px] text-slate-400">{t('ui_trips')}</p>
 												<p class="font-bold">{formatNumber(data.driver.total_deliveries)}</p>
 											</div>
 										</div>
@@ -523,7 +521,7 @@
 						{:else}
 							{#if data.recent_calls.length === 0}
 								<p class="py-8 text-center text-xs text-slate-400">
-									{isBn ? 'আগের কোনো কল লগ নেই' : 'No prior call logs'}
+									{t('ui_no_prior_call_logs')}
 								</p>
 							{:else}
 								<div class="space-y-1.5">

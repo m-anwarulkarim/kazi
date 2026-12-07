@@ -289,7 +289,7 @@
 		if (!order?.delivery_otp) return;
 		navigator.clipboard.writeText(order.delivery_otp).then(() => {
 			otpCopied = true;
-			toast.success(i18n.isBangla ? 'OTP কোড কপি করা হয়েছে!' : 'OTP copied to clipboard!');
+			toast.success(t('ui_otp_copied_to_clipboard'));
 			setTimeout(() => {
 				otpCopied = false;
 			}, 2000);
@@ -696,7 +696,7 @@
 						</div>
 						<div>
 							<h2 class="text-xl sm:text-2xl font-black tracking-tight">
-								{i18n.isBangla ? 'অর্ডার সফলভাবে গ্রহণ করা হয়েছে!' : 'Thank You! Your Order is Placed!'}
+								{t('ui_thank_you_your_order_is_placed')}
 							</h2>
 							<p class="text-xs font-semibold text-emerald-950/80">
 								{i18n.isBangla ? `অর্ডার #${order.order_number} সফলভাবে সিস্টেমে জমা হয়েছে। লাইভ স্ট্যাটাস নিচে দেখুন।` : `Order #${order.order_number} is confirmed. Track live kitchen preparation and delivery below.`}
@@ -705,7 +705,7 @@
 					</div>
 					<div class="flex items-center gap-2">
 						<Badge class="bg-white/90 text-emerald-900 border-none font-black text-xs px-3 py-1 shadow-xs">
-							{i18n.isBangla ? 'লাইভ ট্র্যাকিং সক্রিয়' : 'Live Tracking Active'}
+							{t('ui_live_tracking_active')}
 						</Badge>
 					</div>
 				</div>
@@ -789,10 +789,10 @@
 					<div class="space-y-2">
 						<div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/20 text-white text-xs font-black backdrop-blur-md border border-white/20">
 							<Sparkles class="w-3.5 h-3.5 text-amber-300 animate-pulse" />
-							<span>{i18n.isBangla ? 'অর্ডার সফলভাবে সম্পন্ন হয়েছে ' : 'Order Placed Successfully'}</span>
+							<span>{t('ui_order_placed_successfully_2')}</span>
 						</div>
 						<h2 class="text-2xl sm:text-3xl font-black tracking-tight text-white">
-							{i18n.isBangla ? 'ধন্যবাদ! আপনার খাবার প্রস্তুত হচ্ছে' : 'Thank You! Your Meal Is Being Prepared'}
+							{t('ui_thank_you_your_meal_is_being_prepared')}
 						</h2>
 						<p class="text-xs sm:text-sm text-emerald-50 max-w-xl leading-relaxed">
 							{i18n.isBangla
@@ -804,15 +804,15 @@
 					<!-- Big Live ETA & Kitchen Status -->
 					<div class="bg-black/25 backdrop-blur-md rounded-2xl p-4 border border-white/20 flex flex-col items-center md:items-end text-center md:text-right shrink-0 w-full md:w-auto shadow-inner">
 						<span class="text-[10px] font-bold uppercase tracking-wider text-emerald-200">
-							{i18n.isBangla ? 'সম্ভাব্য ডেলিভারি সময়' : 'Estimated Delivery Time'}
+							{t('ui_estimated_delivery_time')}
 						</span>
 						<p class="text-2xl font-black text-white font-mono flex items-center gap-1.5 mt-0.5">
 							<Clock class="w-5 h-5 text-amber-300" />
-							<span>{liveEta ? formatEtaLabel(liveEta.min, liveEta.max, true) : `~${order.prep_time_minutes || 25} ${i18n.isBangla ? 'মিনিট' : 'mins'}`}</span>
+							<span>{liveEta ? formatEtaLabel(liveEta.min, liveEta.max, true) : `~${order.prep_time_minutes || 25} ${t('mins_98')}`}</span>
 						</p>
 						<div class="flex items-center gap-2 mt-2 pt-2 border-t border-white/10 text-[10px] text-emerald-100 font-bold">
 							<span class="w-2 h-2 rounded-full bg-[#00EB79] animate-ping"></span>
-							<span>{i18n.isBangla ? 'লাইভ কিচেন সিঙ্ক সক্রিয়' : 'Live Kitchen Sync Active'}</span>
+							<span>{t('ui_live_kitchen_sync_active')}</span>
 						</div>
 					</div>
 				</div>
@@ -821,15 +821,15 @@
 				<div class="grid grid-cols-3 gap-2.5 mt-5 pt-5 border-t border-white/15 text-[11px]">
 					<div class="flex items-center gap-2">
 						<span class="w-6 h-6 rounded-lg bg-white/20 flex items-center justify-center shrink-0"><UtensilsCrossed class="w-3.5 h-3.5 text-white" /></span>
-						<span class="font-bold text-white truncate">{i18n.isBangla ? '১০০% তাজা খাবার' : '100% Fresh & Hot'}</span>
+						<span class="font-bold text-white truncate">{t('ui_lbl_100_fresh_hot')}</span>
 					</div>
 					<div class="flex items-center gap-2">
 						<span class="w-6 h-6 rounded-lg bg-white/20 flex items-center justify-center shrink-0"><Zap class="w-3.5 h-3.5 text-white" /></span>
-						<span class="font-bold text-white truncate">{i18n.isBangla ? 'অন-টাইম নিশ্চয়তা' : 'On-Time Guarantee'}</span>
+						<span class="font-bold text-white truncate">{t('ui_on_time_guarantee')}</span>
 					</div>
 					<div class="flex items-center gap-2">
 						<span class="w-6 h-6 rounded-lg bg-white/20 flex items-center justify-center shrink-0"><ShieldCheck class="w-3.5 h-3.5 text-white" /></span>
-						<span class="font-bold text-white truncate">{i18n.isBangla ? 'হাইজিন ভেরিফাইড' : 'Hygiene Verified'}</span>
+						<span class="font-bold text-white truncate">{t('ui_hygiene_verified')}</span>
 					</div>
 				</div>
 			</div>
@@ -901,9 +901,7 @@
 					<div class="flex items-center gap-2 text-xs font-bold text-slate-700 dark:text-slate-200">
 						<span class="w-2 h-2 rounded-full bg-[#00EB79] animate-pulse"></span>
 						<span>
-							{i18n.isBangla
-								? 'ফ্রি লাইভ কল (অর্ডার তথ্য স্বয়ংক্রিয়ভাবে যুক্ত হবে):'
-								: 'Free In-App HD Call (Order context auto-attached):'}
+							{t('ui_free_in_app_hd_call_order_context_auto_att')}
 						</span>
 					</div>
 					<div class="flex flex-wrap items-center gap-2">
@@ -926,7 +924,7 @@
 							class="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#04110D] hover:bg-slate-800 text-[#00EB79] border border-[#00EB79]/40 px-3.5 text-xs font-black shadow-xs cursor-pointer disabled:opacity-50 transition-colors"
 						>
 							<Headphones class="w-3.5 h-3.5" />
-							<span>{i18n.isBangla ? 'সাপোর্টে কল' : 'Call Support'}</span>
+							<span>{t('ui_call_support')}</span>
 						</button>
 						{/if}
 
@@ -949,7 +947,7 @@
 								class="inline-flex h-9 items-center gap-1.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white px-3.5 text-xs font-bold shadow-xs cursor-pointer disabled:opacity-50 transition-colors"
 							>
 								<Store class="w-3.5 h-3.5" />
-								<span>{i18n.isBangla ? 'স্টোরে ফ্রি কল' : 'Call Store'}</span>
+								<span>{t('ui_call_store')}</span>
 							</button>
 						{/if}
 
@@ -972,7 +970,7 @@
 								class="inline-flex h-9 items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 text-xs font-bold shadow-xs cursor-pointer disabled:opacity-50 transition-colors"
 							>
 								<Bike class="w-3.5 h-3.5" />
-								<span>{i18n.isBangla ? 'রাইডারকে ফ্রি কল (মাস্কড)' : 'Free Call Rider'}</span>
+								<span>{t('ui_free_call_rider')}</span>
 							</button>
 						{/if}
 					</div>
@@ -1021,7 +1019,7 @@
 									class="inline-flex h-10 shrink-0 items-center gap-2 rounded-xl bg-emerald-600 px-4 text-xs font-black text-white shadow-sm hover:bg-emerald-700 cursor-pointer disabled:opacity-50"
 								>
 									<Phone class="h-4 w-4" aria-hidden="true" />
-									{i18n.isBangla ? 'ফ্রি কল (নম্বর গোপন)' : 'Free Call (Masked)'}
+									{t('ui_free_call_masked')}
 								</button>
 							{/if}
 							{#if order.rider.phone}
@@ -1068,14 +1066,12 @@
 										</span>
 									</div>
 									<p class="text-xs text-amber-900/90 dark:text-amber-200/80 leading-relaxed max-w-md">
-										{i18n.isBangla
-											? 'রাইডারকে QR কোডটি স্ক্যান করান অথবা কিউআর কোডে ট্যাপ করে ওটিপি কোড দেখে বলুন।'
-											: 'Let the rider scan the QR code, or tap the QR to reveal and share the OTP code.'}
+										{t('ui_let_the_rider_scan_the_qr_code_or_tap_the_')}
 									</p>
 									<p class="text-[11px] text-amber-700/80 dark:text-amber-300/70 font-medium">
 										{showOtpCode
-											? (i18n.isBangla ? 'ওটিপি কোড দৃশ্যমান (লুকাতে আবার ট্যাপ করুন)' : 'OTP code revealed (tap QR to hide)')
-											: (i18n.isBangla ? 'ওটিপি কোড দেখতে QR কোডে ট্যাপ করুন' : 'Tap QR code to reveal OTP')}
+											? (t('ui_otp_code_revealed_tap_qr_to_hide'))
+											: (t('ui_tap_qr_code_to_reveal_otp'))}
 									</p>
 								</div>
 							</div>
@@ -1086,7 +1082,7 @@
 									type="button"
 									class="rounded-2xl overflow-hidden shadow-md border-2 border-amber-300 dark:border-amber-800/60 bg-white cursor-pointer transition-transform active:scale-95 relative group"
 									onclick={() => (showOtpCode = !showOtpCode)}
-									title={showOtpCode ? (i18n.isBangla ? 'কোড লুকাতে ট্যাপ করুন' : 'Tap to hide code') : (i18n.isBangla ? 'কোড দেখতে ট্যাপ করুন' : 'Tap to reveal code')}
+									title={showOtpCode ? (t('ui_tap_to_hide_code')) : (t('tap_to_reveal_code'))}
 									aria-label="Toggle OTP reveal"
 								>
 									<canvas
@@ -1140,9 +1136,7 @@
 									{t('customer_delivery_security_otp')}
 								</h3>
 								<p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed max-w-md">
-									{i18n.isBangla
-										? 'রাইডার রওনা হলে (অন দ্য ওয়ে) এই QR কোড ও ওটিপি এখানে দেখা যাবে।'
-										: 'The delivery QR code and OTP will appear here once the rider is on the way to you.'}
+									{t('ui_the_delivery_qr_code_and_otp_will_appear_h')}
 								</p>
 							</div>
 						</div>
@@ -1221,7 +1215,7 @@
 								onclick={() => (showLiveMap = !showLiveMap)}
 							>
 								<MapPin class="w-3.5 h-3.5 text-[#00EB79]" />
-								<span>{showLiveMap ? (i18n.isBangla ? 'ম্যাপ লুকান' : 'Hide Map') : (i18n.isBangla ? 'রুট ম্যাপ দেখুন' : 'View Route Map')}</span>
+								<span>{showLiveMap ? (t('hide_map')) : (t('ui_view_route_map'))}</span>
 							</Button>
 							<Badge variant="outline" class="text-xs text-emerald-700 border-emerald-300 bg-emerald-50">
 								<span class="w-2 h-2 rounded-full bg-emerald-500 mr-1.5 animate-ping"></span>
@@ -1332,7 +1326,7 @@
 						{:else if order.rider_id || order.rider}
 							<div class="flex items-center gap-2 p-2 px-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/40 text-[11px] text-amber-800 dark:text-amber-300">
 								<Lock class="w-3.5 h-3.5 text-amber-600 shrink-0" />
-								<span>{i18n.isBangla ? 'রাইডার নিশ্চিত হয়েছে। সরাসরি বাতিল করার সুবিধা বন্ধ রয়েছে — প্রয়োজনে রাইডারকে কল করুন।' : 'Rider confirmed. Direct cancellation is disabled — please call your rider or contact support.'}</span>
+								<span>{t('ui_rider_confirmed_direct_cancellation_is_dis')}</span>
 							</div>
 						{/if}
 					</div>
@@ -1361,7 +1355,7 @@
 							<a href="/orders/{orderId}/invoice" target="_blank" rel="noopener noreferrer">
 								<Button size="sm" variant="outline" class="h-7 px-2 text-xs gap-1 border-emerald-300 text-emerald-700 dark:border-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/40">
 									<Receipt class="w-3.5 h-3.5" />
-									<span>{i18n.isBangla ? 'ইনভয়েস PDF' : 'Invoice PDF'}</span>
+									<span>{t('ui_invoice_pdf')}</span>
 								</Button>
 							</a>
 							<Badge variant="outline" class="text-xs font-mono">

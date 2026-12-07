@@ -175,9 +175,9 @@
 		}
 		if (audioEnabled) {
 			playAlertBeep();
-			toast.success(isBn ? 'জরুরি অডিও সতর্কতা চালু হয়েছে' : 'High-risk audio alert enabled');
+			toast.success(t('ui_high_risk_audio_alert_enabled'));
 		} else {
-			toast.info(isBn ? 'অডিও সতর্কতা নিঃশব্দ করা হয়েছে' : 'Audio alert muted');
+			toast.info(t('ui_audio_alert_muted'));
 		}
 	}
 
@@ -245,10 +245,10 @@
 				selectedAlertIds = new Set();
 				await loadAlerts(false);
 			} else {
-				toast.error(res.error || (isBn ? 'বাল্ক আপডেট ব্যর্থ হয়েছে' : 'Bulk update failed'));
+				toast.error(res.error || (t('ui_bulk_update_failed_2')));
 			}
 		} catch {
-			toast.error(isBn ? 'সার্ভার যোগাযোগে ত্রুটি হয়েছে' : 'Failed to update alerts in bulk');
+			toast.error(t('ui_failed_to_update_alerts_in_bulk'));
 		}
 	}
 
@@ -288,10 +288,10 @@
 			if (res.success && res.data) {
 				trustProfile = res.data;
 			} else {
-				toast.error(res.error || (isBn ? 'গ্রাহকের হিস্ট্রি লোড করা সম্ভব হয়নি' : 'Failed to load user fraud profile'));
+				toast.error(res.error || (t('ui_failed_to_load_user_fraud_profile')));
 			}
 		} catch {
-			toast.error(isBn ? 'সার্ভার যোগাযোগে ত্রুটি হয়েছে' : 'Failed to reach server');
+			toast.error(t('ui_failed_to_reach_server'));
 		} finally {
 			trustLoading = false;
 		}
@@ -331,10 +331,10 @@
 				showSuspendModal = false;
 				await loadAlerts(false);
 			} else {
-				toast.error(res.error || (isBn ? 'গ্রাহক স্থগিত করা সম্ভব হয়নি' : 'Failed to suspend user'));
+				toast.error(res.error || (t('ui_failed_to_suspend_user')));
 			}
 		} catch {
-			toast.error(isBn ? 'সার্ভার যোগাযোগে ত্রুটি হয়েছে' : 'Failed to reach server');
+			toast.error(t('ui_failed_to_reach_server'));
 		} finally {
 			suspending = false;
 			suspendingUserId = null;
@@ -362,16 +362,14 @@
 			cancellingOrderId = targetOrderId;
 			const res = await api.post(`/admin/fraud/cancel-order/${targetOrderId}`, { reason });
 			if (res.success) {
-				toast.success(isBn 
-					? 'অর্ডারটি সফলভাবে বাতিল করা হয়েছে (রান্না ও ডেলিভারি রোধ হয়েছে)' 
-					: 'Fraudulent order cancelled successfully');
+				toast.success(t('ui_fraudulent_order_cancelled_successfully'));
 				showCancelOrderModal = false;
 				await loadAlerts(false);
 			} else {
-				toast.error(res.error || (isBn ? 'অর্ডার বাতিল করতে সমস্যা হয়েছে' : 'Failed to cancel order'));
+				toast.error(res.error || (t('failed_to_cancel_order')));
 			}
 		} catch {
-			toast.error(isBn ? 'সার্ভার যোগাযোগে ত্রুটি হয়েছে' : 'Failed to reach server');
+			toast.error(t('ui_failed_to_reach_server'));
 		} finally {
 			cancellingOrder = false;
 			cancellingOrderId = null;

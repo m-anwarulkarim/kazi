@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Compass, Navigation, MapPin, ShieldAlert, Bike, ExternalLink } from 'lucide-svelte';
@@ -70,10 +70,10 @@
 				</div>
 				<div class="min-w-0">
 					<p class="text-[11px] font-bold uppercase tracking-wider text-primary">
-						{isBn ? 'আপনার নির্ধারিত ডেলিভারি জোন' : 'Your Assigned Delivery Zone'}
+						{t('ui_your_assigned_delivery_zone')}
 					</p>
 					<h2 class="text-sm sm:text-base font-extrabold text-foreground truncate">
-						{assignedZone ? `${assignedZone.name} · ${assignedZone.city_name}` : isBn ? 'অ্যাক্টিভ জোন' : 'Active Zone'}
+						{assignedZone ? `${assignedZone.name} · ${assignedZone.city_name}` : t('ui_active_zone')}
 					</h2>
 				</div>
 			</div>
@@ -92,7 +92,7 @@
 					<div class="flex items-center gap-1.5">
 						<Bike class="w-4 h-4 text-amber-500 shrink-0" />
 						<span class="text-[11px] font-bold uppercase tracking-wide text-amber-600 dark:text-amber-400">
-							{isBn ? 'আপনার রিটার্ন পয়েন্ট (ডেলিভারি শেষে ফিরবেন)' : 'Assigned Return Point (Return After Delivery)'}
+							{t('ui_assigned_return_point_return_after_deliver')}
 						</span>
 					</div>
 					<p class="text-sm font-extrabold text-foreground truncate">
@@ -114,7 +114,7 @@
 						class="w-full sm:w-auto bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl text-xs font-bold h-9 px-3.5 cursor-pointer flex items-center gap-1.5"
 					>
 						<Navigation class="w-3.5 h-3.5" />
-						<span>{isBn ? 'রিটার্ন পয়েন্টে যান' : 'Navigate to Return Point'}</span>
+						<span>{t('ui_navigate_to_return_point')}</span>
 						<ExternalLink class="w-3 h-3 opacity-80" />
 					</Button>
 				</a>
@@ -122,7 +122,7 @@
 		{:else if zoneReturnPoints.length > 0}
 			<div class="space-y-1.5">
 				<p class="text-xs font-bold text-muted-foreground">
-					{isBn ? 'এই জোনের রিটার্ন পয়েন্টসমূহ:' : 'Return Points in Your Zone:'}
+					{t('ui_return_points_in_your_zone')}
 				</p>
 				<div class="flex flex-wrap gap-2">
 					{#each zoneReturnPoints as rp (rp.id)}

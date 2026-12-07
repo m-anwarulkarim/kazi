@@ -139,7 +139,7 @@
 					<input id="b-acc" bind:value={accountNumber} placeholder={t('eg_1409283712')} class="w-full h-11 px-3.5 rounded-xl border bg-slate-50 text-sm" />
 				</div>
 				<div>
-					<label for="b-amt" class="font-bold block mb-1">{isBn ? 'বিলের পরিমাণ (৳) *' : 'Bill amount (৳) *'}</label>
+					<label for="b-amt" class="font-bold block mb-1">{t('ui_bill_amount')}</label>
 					<input id="b-amt" type="number" min="10" bind:value={amountBdt} class="w-full h-11 px-3.5 rounded-xl border bg-slate-50 text-sm font-bold" />
 				</div>
 				<Button onclick={reviewPayment} disabled={paying} class="w-full h-11 rounded-2xl bg-[#00EB79] text-[#04110D] font-bold text-sm cursor-pointer">

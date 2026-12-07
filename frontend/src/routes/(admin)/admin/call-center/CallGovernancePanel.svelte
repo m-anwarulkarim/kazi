@@ -2,7 +2,7 @@
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
 	import { callStore, type CallPolicySettings } from '$lib/stores/call.svelte';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
@@ -115,7 +115,7 @@
 			if (res.success && res.data) {
 				cfg = { ...cfg, ...res.data };
 				await callStore.refreshPolicy();
-				toast.success(isBn ? 'কলিং পারমিশন ও পলিসি সংরক্ষিত হয়েছে!' : 'Call governance settings saved!');
+				toast.success(t('ui_call_governance_settings_saved'));
 			} else {
 				toast.error(res.message || 'Failed to save settings');
 			}
@@ -139,7 +139,7 @@
 	<Card class="rounded-3xl">
 		<CardContent class="p-10 text-center text-xs text-muted-foreground">
 			<Loader2 class="w-6 h-6 animate-spin mx-auto mb-2 text-primary" />
-			{isBn ? 'পলিসি লোড হচ্ছে...' : 'Loading call governance...'}
+			{t('ui_loading_call_governance')}
 		</CardContent>
 	</Card>
 {:else}
@@ -158,16 +158,14 @@
 					<div>
 						<div class="flex items-center gap-2">
 							<h2 class="text-base font-black text-foreground">
-								{isBn ? 'মাস্টার ইন-অ্যাপ কলিং সুইচ (Master Switch)' : 'Master In-App Calling Switch'}
+								{t('ui_master_in_app_calling_switch')}
 							</h2>
 							<Badge class={cfg.master_enabled ? 'bg-emerald-500/15 text-emerald-500' : 'bg-rose-500/15 text-rose-500'}>
 								{cfg.master_enabled ? 'ACTIVE' : 'PAUSED'}
 							</Badge>
 						</div>
 						<p class="text-xs text-muted-foreground mt-0.5">
-							{isBn
-								? 'বন্ধ করলে পুরো প্ল্যাটফর্মে নতুন কল বন্ধ থাকবে (শুধুমাত্র অ্যাডমিন কল করতে পারবেন)।'
-								: 'When paused, all non-admin calls across the platform are temporarily disabled.'}
+							{t('ui_when_paused_all_non_admin_calls_across_the')}
 						</p>
 					</div>
 				</div>
@@ -181,12 +179,8 @@
 							: 'bg-[#00EB79] text-[#04110D] hover:bg-emerald-400'}"
 					>
 						{cfg.master_enabled
-							? isBn
-								? 'সাময়িক বন্ধ করুন'
-								: 'Pause Calling'
-							: isBn
-								? 'কলিং চালু করুন'
-								: 'Enable Calling'}
+							? t('ui_pause_calling')
+							: t('ui_enable_calling')}
 					</button>
 
 					<Button
@@ -199,7 +193,7 @@
 						{:else}
 							<Save class="w-4 h-4 mr-1.5" />
 						{/if}
-						{isBn ? 'সব পরিবর্তন সেভ করুন' : 'Save Policy'}
+						{t('ui_save_policy')}
 					</Button>
 				</div>
 			</CardContent>
@@ -211,9 +205,7 @@
 				<div class="flex items-center gap-2">
 					<ShieldCheck class="w-5 h-5 text-[#00EB79]" />
 					<h3 class="text-sm font-black text-foreground">
-						{isBn
-							? 'কে কাকে কল দিতে পারবে — ১০টি রোল-টু-রোল পারমিশন ম্যাট্রিক্স'
-							: 'Role-to-Role Call Permission Matrix (10 Switches)'}
+						{t('ui_role_to_role_call_permission_matrix_10_swi')}
 					</h3>
 				</div>
 
@@ -255,17 +247,17 @@
 				<CardContent class="p-5 space-y-4">
 					<h3 class="text-sm font-black text-foreground flex items-center gap-2">
 						<Lock class="w-4 h-4 text-primary" />
-						{isBn ? 'নম্বর গোপনীয়তা ও অটো কল রেকর্ডিং' : 'Privacy Masking & Auto Recording'}
+						{t('ui_privacy_masking_auto_recording')}
 					</h3>
 
 					<div class="space-y-3">
 						<div class="flex items-center justify-between gap-3 p-3 rounded-2xl border border-border">
 							<div>
 								<p class="text-xs font-bold text-foreground">
-									{isBn ? 'কাস্টমার ↔ রাইডার নম্বর মাস্কিং (+88017••••89)' : 'Mask Customer ↔ Rider Phone'}
+									{t('ui_mask_customer_rider_phone')}
 								</p>
 								<p class="text-[11px] text-muted-foreground">
-									{isBn ? 'অ্যাডমিন ছাড়া কেউ আসল মোবাইল নম্বর দেখতে পাবে না' : 'Hide real phone numbers between customer and rider'}
+									{t('ui_hide_real_phone_numbers_between_customer_a')}
 								</p>
 							</div>
 							<input type="checkbox" bind:checked={cfg.mask_customer_rider_phone} class="w-4 h-4 accent-emerald-500 cursor-pointer" />
@@ -274,10 +266,10 @@
 						<div class="flex items-center justify-between gap-3 p-3 rounded-2xl border border-border">
 							<div>
 								<p class="text-xs font-bold text-foreground">
-									{isBn ? 'কাস্টমার ↔ মার্চেন্ট নম্বর মাস্কিং' : 'Mask Customer ↔ Merchant Phone'}
+									{t('ui_mask_customer_merchant_phone')}
 								</p>
 								<p class="text-[11px] text-muted-foreground">
-									{isBn ? 'স্টোর ও কাস্টমারের মধ্যে আসল নম্বর গোপন রাখবে' : 'Hide real phone numbers between customer and store'}
+									{t('ui_hide_real_phone_numbers_between_customer_a_2')}
 								</p>
 							</div>
 							<input type="checkbox" bind:checked={cfg.mask_customer_merchant_phone} class="w-4 h-4 accent-emerald-500 cursor-pointer" />
@@ -286,16 +278,16 @@
 						<div class="p-3 rounded-2xl border border-border space-y-2">
 							<label for="rec-mode" class="text-xs font-bold text-foreground flex items-center gap-1.5">
 								<Volume2 class="w-3.5 h-3.5 text-violet-500" />
-								{isBn ? 'অটো কল রেকর্ডিং মোড (SeaweedFS/S3)' : 'Auto Call Recording Mode'}
+								{t('ui_auto_call_recording_mode')}
 							</label>
 							<select
 								id="rec-mode"
 								bind:value={cfg.recording_mode}
 								class="w-full h-9 px-3 rounded-xl border border-border bg-background text-xs font-semibold"
 							>
-								<option value="all_calls">{isBn ? 'সব কল রেকর্ড করুন (All Calls)' : 'Record All Calls'}</option>
-								<option value="support_only">{isBn ? 'শুধুমাত্র অ্যাডমিন সাপোর্ট কল' : 'Support Calls Only'}</option>
-								<option value="off">{isBn ? 'রেকর্ডিং বন্ধ (Off)' : 'Recording Off'}</option>
+								<option value="all_calls">{t('ui_record_all_calls')}</option>
+								<option value="support_only">{t('ui_support_calls_only')}</option>
+								<option value="off">{t('ui_recording_off')}</option>
 							</select>
 						</div>
 					</div>
@@ -306,31 +298,31 @@
 				<CardContent class="p-5 space-y-4">
 					<h3 class="text-sm font-black text-foreground flex items-center gap-2">
 						<Clock class="w-4 h-4 text-primary" />
-						{isBn ? 'সময়সীমা, অ্যান্টি-স্প্যাম ও সাপোর্ট আওয়ার্স' : 'Timeouts, Rate Limits & Support Hours'}
+						{t('ui_timeouts_rate_limits_support_hours')}
 					</h3>
 
 					<div class="grid grid-cols-2 gap-3 text-xs">
 						<div class="space-y-1">
 							<label for="ring-to" class="font-bold text-muted-foreground">
-								{isBn ? 'রিং টাইমআউট (সেকেন্ড)' : 'Ring Timeout (sec)'}
+								{t('ui_ring_timeout_sec')}
 							</label>
 							<input id="ring-to" type="number" min="15" max="180" bind:value={cfg.ring_timeout_sec} class="w-full h-9 px-3 rounded-xl border border-border bg-background font-mono" />
 						</div>
 						<div class="space-y-1">
 							<label for="max-dur" class="font-bold text-muted-foreground">
-								{isBn ? 'সর্বোচ্চ কল সময় (মিনিট)' : 'Max Call Duration (min)'}
+								{t('ui_max_call_duration_min')}
 							</label>
 							<input id="max-dur" type="number" min="1" max="120" bind:value={cfg.max_call_duration_min} class="w-full h-9 px-3 rounded-xl border border-border bg-background font-mono" />
 						</div>
 						<div class="space-y-1">
 							<label for="grace-min" class="font-bold text-muted-foreground">
-								{isBn ? 'ডেলিভারি পর গ্রেস টাইম (মিনিট)' : 'Post-Delivery Grace (min)'}
+								{t('ui_post_delivery_grace_min')}
 							</label>
 							<input id="grace-min" type="number" min="0" max="120" bind:value={cfg.post_delivery_grace_min} class="w-full h-9 px-3 rounded-xl border border-border bg-background font-mono" />
 						</div>
 						<div class="space-y-1">
 							<label for="rate-lim" class="font-bold text-muted-foreground">
-								{isBn ? 'প্রতি মিনিটে সর্বোচ্চ কল' : 'Max Calls / Minute'}
+								{t('ui_max_calls_minute')}
 							</label>
 							<input id="rate-lim" type="number" min="1" max="30" bind:value={cfg.rate_limit_per_min} class="w-full h-9 px-3 rounded-xl border border-border bg-background font-mono" />
 						</div>
@@ -339,7 +331,7 @@
 					<div class="p-3 rounded-2xl border border-border space-y-2.5">
 						<div class="flex items-center justify-between">
 							<span class="text-xs font-bold text-foreground">
-								{isBn ? 'সাপোর্ট লাইন ২৪/৭ খোলা রাখুন' : '24/7 Support Line Open'}
+								{t('ui_lbl_24_7_support_line_open')}
 							</span>
 							<input type="checkbox" bind:checked={cfg.support_24x7} class="w-4 h-4 accent-emerald-500 cursor-pointer" />
 						</div>
@@ -347,11 +339,11 @@
 						{#if !cfg.support_24x7}
 							<div class="grid grid-cols-2 gap-2 text-xs">
 								<div>
-									<span class="text-[11px] text-muted-foreground">{isBn ? 'শুরুর ঘণ্টা (0-23)' : 'Open Hour (0-23)'}</span>
+									<span class="text-[11px] text-muted-foreground">{t('ui_open_hour_0_23')}</span>
 									<input type="number" min="0" max="23" bind:value={cfg.support_open_hour} class="w-full h-8 px-2.5 rounded-lg border border-border bg-background font-mono mt-0.5" />
 								</div>
 								<div>
-									<span class="text-[11px] text-muted-foreground">{isBn ? 'বন্ধের ঘণ্টা (0-23)' : 'Close Hour (0-23)'}</span>
+									<span class="text-[11px] text-muted-foreground">{t('ui_close_hour_0_23')}</span>
 									<input type="number" min="0" max="23" bind:value={cfg.support_close_hour} class="w-full h-8 px-2.5 rounded-lg border border-border bg-background font-mono mt-0.5" />
 								</div>
 							</div>
@@ -360,7 +352,7 @@
 						<input
 							type="text"
 							bind:value={cfg.offline_message_bn}
-							placeholder={isBn ? 'সাপোর্ট বন্ধ থাকলে যে মেসেজ দেখাবে...' : 'Offline message...'}
+							placeholder={t('ui_offline_message')}
 							class="w-full h-8 px-2.5 rounded-lg border border-border bg-background text-xs"
 						/>
 					</div>
@@ -371,7 +363,7 @@
 						class="w-full h-10 rounded-xl bg-[#00EB79] hover:bg-emerald-400 text-[#04110D] font-black text-xs cursor-pointer"
 					>
 						<Save class="w-4 h-4 mr-1.5" />
-						{isBn ? 'পলিসি সংরক্ষণ করুন' : 'Save All Call Rules'}
+						{t('ui_save_all_call_rules')}
 					</Button>
 				</CardContent>
 			</Card>

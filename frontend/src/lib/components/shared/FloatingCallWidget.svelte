@@ -3,7 +3,7 @@
 	import { page } from '$app/state';
 	import { auth } from '$lib/stores/auth.svelte';
 	import { callStore } from '$lib/stores/call.svelte';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import { Phone, PhoneIncoming, PhoneOff, Mic, MicOff, Headphones, Users, Star, X, Bell, AlertTriangle, Pause } from 'lucide-svelte';
 
 	let isBn = $derived(i18n.isBangla);
@@ -71,7 +71,7 @@
 							{#if callStore.roleMode === 'callee'}
 								{callStore.activeCall?.caller_name || 'KAZI Support'}
 							{:else}
-								{callStore.activeCall?.target_name || (isBn ? 'KAZI লাইভ সাপোর্ট' : 'KAZI Live Support')}
+								{callStore.activeCall?.target_name || (t('ui_kazi_live_support'))}
 							{/if}
 						</p>
 						{#if callStore.activeCall?.order_ref}
@@ -86,21 +86,19 @@
 							: 'text-[#00EB79]'}"
 					>
 						{#if callStore.callState === 'calling'}
-							{isBn ? 'কলিং... (সংযোগ খোঁজা হচ্ছে)' : 'Calling... (Connecting)'}
+							{t('ui_calling_connecting')}
 						{:else if callStore.callState === 'ringing'}
-							<span class="inline-flex items-center gap-1"><Bell class="w-3 h-3 animate-bounce" /> {isBn ? 'রিংইং... (অপর প্রান্তে রিং বাজছে)' : 'Ringing...'}</span>
+							<span class="inline-flex items-center gap-1"><Bell class="w-3 h-3 animate-bounce" /> {t('ui_ringing')}</span>
 						{:else if callStore.callState === 'connecting'}
-							{isBn ? 'কানেক্ট হচ্ছে...' : 'Connecting HD audio...'}
+							{t('ui_connecting_hd_audio')}
 						{:else if callStore.callState === 'unavailable'}
-							<span class="inline-flex items-center gap-1"><AlertTriangle class="w-3 h-3 shrink-0" /> {callStore.statusNotice || (isBn ? 'এখন অফলাইনে আছেন' : 'Currently unavailable')}</span>
+							<span class="inline-flex items-center gap-1"><AlertTriangle class="w-3 h-3 shrink-0" /> {callStore.statusNotice || (t('ui_currently_unavailable'))}</span>
 						{:else if callStore.onHold}
-							<span class="inline-flex items-center gap-1 text-amber-300"><Pause class="w-3 h-3 shrink-0" /> {isBn ? 'হোল্ডে রাখা হয়েছে — অনুগ্রহ করে অপেক্ষা করুন...' : 'On Hold — Please wait...'}</span>
+							<span class="inline-flex items-center gap-1 text-amber-300"><Pause class="w-3 h-3 shrink-0" /> {t('ui_on_hold_please_wait')}</span>
 						{:else}
 							● {callStore.roleMode === 'callee'
-								? isBn
-									? 'সংযুক্ত'
-									: 'Connected'
-								: callStore.activeCall?.answered_by_name || (isBn ? 'সংযুক্ত' : 'Connected')} ·
+								? t('ui_connected')
+								: callStore.activeCall?.answered_by_name || (t('ui_connected'))} ·
 							<span class="font-mono">{callStore.formatTimer(callStore.elapsedSec)}</span>
 						{/if}
 					</p>
@@ -109,9 +107,7 @@
 			<div class="flex flex-col items-end gap-1 shrink-0">
 				<span class="text-[9px] font-black uppercase px-2 py-0.5 rounded-full bg-white/10 text-emerald-300">
 					{callStore.activeCall?.target_type === 'rider' || callStore.activeCall?.caller_role === 'rider'
-						? isBn
-							? 'নম্বর মাস্কড'
-							: 'Masked ID'
+						? t('ui_masked_id')
 						: 'HD Audio'}
 				</span>
 				{#if callStore.remoteParticipants.length > 1}
@@ -134,10 +130,10 @@
 				>
 					{#if callStore.muted}
 						<MicOff class="w-4 h-4" />
-						<span>{isBn ? 'মিউট আছে' : 'Muted'}</span>
+						<span>{t('ui_muted')}</span>
 					{:else}
 						<Mic class="w-4 h-4" />
-						<span>{isBn ? 'মিউট' : 'Mute'}</span>
+						<span>{t('ui_mute')}</span>
 					{/if}
 				</button>
 			{/if}
@@ -148,7 +144,7 @@
 				class="flex-1 h-10 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black flex items-center justify-center gap-1.5 shadow-md shadow-rose-600/30 cursor-pointer transition-colors"
 			>
 				<PhoneOff class="w-4 h-4" />
-				<span>{isBn ? 'কল কাটুন' : 'End Call'}</span>
+				<span>{t('ui_end_call')}</span>
 			</button>
 		</div>
 	</div>
@@ -164,7 +160,7 @@
 			<div class="min-w-0 flex-1">
 				<div class="flex items-center gap-1.5">
 					<p class="text-[10px] font-black uppercase tracking-wider text-[#00EB79]">
-						{isBn ? 'ইনকামিং ফ্রি কল...' : 'Incoming Free Call...'}
+						{t('ui_incoming_free_call')}
 					</p>
 					{#if topIncoming.order_ref}
 						<span class="px-1.5 py-0.5 rounded bg-white/15 text-[9px] font-mono font-bold text-amber-200">
@@ -185,7 +181,7 @@
 				class="h-10 rounded-2xl bg-[#00EB79] hover:bg-emerald-400 text-[#04110D] text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer"
 			>
 				<Phone class="w-4 h-4" />
-				<span>{isBn ? 'রিসিভ' : 'Accept'}</span>
+				<span>{t('ui_accept')}</span>
 			</button>
 			<button
 				type="button"
@@ -193,7 +189,7 @@
 				class="h-10 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
 			>
 				<PhoneOff class="w-4 h-4" />
-				<span>{isBn ? 'ক্যানসেল' : 'Decline'}</span>
+				<span>{t('ui_decline')}</span>
 			</button>
 		</div>
 	</div>
@@ -205,7 +201,7 @@
 		<div class="flex items-center justify-between gap-2">
 			<div>
 				<p class="text-xs font-black text-white">
-					{isBn ? 'সাপোর্ট কলটি কেমন ছিল?' : 'How was your support call?'}
+					{t('ui_how_was_your_support_call')}
 				</p>
 				<p class="text-[11px] text-emerald-200/80 truncate">
 					{callStore.ratingPromptCall.targetName}

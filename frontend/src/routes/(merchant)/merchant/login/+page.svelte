@@ -155,19 +155,15 @@
 			<section class="lg:col-span-6 space-y-6 order-2 lg:order-1">
 				<div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-orange-500/15 border border-orange-500/30 text-orange-300 text-xs font-bold">
 					<Sparkles class="w-3.5 h-3.5 text-amber-400" />
-					<span>{isBn ? 'পার্টনার কমান্ড সেন্টার' : 'Partner Command Center'}</span>
+					<span>{t('ui_partner_command_center')}</span>
 				</div>
 
 				<div class="space-y-3">
 					<h2 class="text-3xl sm:text-4xl font-black tracking-tight text-white leading-[1.15]">
-						{isBn
-							? 'লাইভ অর্ডার, স্টোর ও পে-আউট সামলান এক জায়গায়'
-							: 'Run live orders, store & payouts from one hub'}
+						{t('ui_run_live_orders_store_payouts_from_one_hub')}
 					</h2>
 					<p class="text-sm sm:text-base text-slate-300/90 leading-relaxed max-w-xl">
-						{isBn
-							? 'ফুড, গ্রোসারি, টার্বো মার্ট, ফার্মেসি ও ক্লাউড কিচেন — সব ব্যবসার রিয়েল-টাইম অর্ডার, মেনু ও ডেলিভারি ট্র্যাকিং এখন হাতের মুঠোয়।'
-							: 'Built for Food, Grocery, Turbo Mart, Pharmacy & Cloud Kitchens — manage incoming orders, inventory, riders and daily settlements seamlessly.'}
+						{t('ui_built_for_food_grocery_turbo_mart_pharmacy')}
 					</p>
 				</div>
 
@@ -176,21 +172,21 @@
 						<Clock class="w-5 h-5 text-amber-400" />
 						<div class="text-xs font-bold text-white">{t('realtime_kitchen_kds')}</div>
 						<p class="text-[11px] text-slate-400 leading-snug">
-							{isBn ? 'ইনস্ট্যান্ট অর্ডার অ্যালার্ট ও প্রিপ-টাইম কন্ট্রোল' : 'Instant order alerts & prep-time tracking'}
+							{t('ui_instant_order_alerts_prep_time_tracking')}
 						</p>
 					</div>
 					<div class="p-4 rounded-2xl bg-white/[0.04] border border-white/10 space-y-1.5">
 						<CheckCircle2 class="w-5 h-5 text-emerald-400" />
 						<div class="text-xs font-bold text-white">{t('daily_auto_payout')}</div>
 						<p class="text-[11px] text-slate-400 leading-snug">
-							{isBn ? 'স্বচ্ছ লেজার ও দ্রুত ব্যাংক/মোবাইল উইথড্র' : 'Transparent ledger & fast settlements'}
+							{t('ui_transparent_ledger_fast_settlements')}
 						</p>
 					</div>
 					<div class="p-4 rounded-2xl bg-white/[0.04] border border-white/10 space-y-1.5">
 						<Flame class="w-5 h-5 text-rose-400" />
-						<div class="text-xs font-bold text-white">{isBn ? 'স্মার্ট গ্রোথ ও অ্যাডস' : 'Smart Growth & Ads'}</div>
+						<div class="text-xs font-bold text-white">{t('ui_smart_growth_ads')}</div>
 						<p class="text-[11px] text-slate-400 leading-snug">
-							{isBn ? 'প্রোমো কোড ও ফিচার্ড প্লেসমেন্টে বিক্রি বাড়ান' : 'Boost orders with promos & featured spots'}
+							{t('ui_boost_orders_with_promos_featured_spots')}
 						</p>
 					</div>
 				</div>

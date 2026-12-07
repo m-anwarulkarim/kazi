@@ -396,9 +396,7 @@
 	// now just explains that instead of letting the rider go offline.
 	function toggleDuty() {
 		toast.info(
-			i18n.isBangla
-				? 'অ্যাপ/ওয়েবসাইট খোলা থাকলে আপনি সবসময় অটোমেটিক্যালি অনলাইন থাকবেন।'
-				: "You're online automatically whenever the app/site is open."
+			t('ui_you_re_online_automatically_whenever_the_a')
 		);
 	}
 
@@ -744,7 +742,7 @@
 								class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black cursor-pointer disabled:opacity-50"
 							>
 								<Phone class="w-3.5 h-3.5" />
-								{i18n.isBangla ? 'ফ্রি কল (মাস্কড)' : 'Free Call'}
+								{t('ui_free_call')}
 							</button>
 						{/if}
 						{#if activeRide.rider?.phone}
@@ -807,7 +805,7 @@
 							class="w-full h-11 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black cursor-pointer"
 						>
 							<MapPin class="w-4 h-4 mr-1.5" />
-							{i18n.isBangla ? 'পিকআপে পৌঁছেছি (I\'ve Arrived)' : "I've Arrived at Pickup"}
+							{t('ui_i_ve_arrived_at_pickup')}
 						</Button>
 					{/if}
 
@@ -1050,7 +1048,7 @@
 									disabled={true}
 									class="w-full h-11 rounded-2xl bg-slate-200 dark:bg-slate-800 text-slate-400 text-xs font-bold cursor-not-allowed"
 								>
-									{i18n.isBangla ? 'বাহনের ধরন মেলেনি' : 'Vehicle mismatch'}
+									{t('ui_vehicle_mismatch')}
 								</Button>
 							{:else}
 								<Button

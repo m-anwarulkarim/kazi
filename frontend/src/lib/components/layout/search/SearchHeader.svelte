@@ -119,9 +119,7 @@
 								handleSearchSubmit();
 							}
 						}}
-						placeholder={i18n.isBangla
-							? 'খাবার খুঁজুন বা ছবি পেস্ট করুন (Ctrl+V)...'
-							: 'Search food, stores or paste image (Ctrl+V)...'}
+						placeholder={t('ui_search_food_stores_or_paste_image_ctrl_v')}
 						class="w-full min-w-0 bg-transparent text-sm text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-400/80 focus:outline-none"
 					/>
 
@@ -159,7 +157,7 @@
 							type="button"
 							onclick={triggerImageUpload}
 							disabled={isImageSearching}
-							title={i18n.isBangla ? 'ছবি আপলোড বা Ctrl+V পেস্ট করুন' : 'Upload or Ctrl+V paste photo'}
+							title={t('ui_upload_or_ctrl_v_paste_photo')}
 							aria-label="Image search"
 							class={[
 								'h-8 px-2.5 rounded-xl flex items-center gap-1.5 text-xs font-bold transition-all cursor-pointer border',
@@ -173,7 +171,7 @@
 							{:else}
 								<Camera class="w-3.5 h-3.5" />
 							{/if}
-							<span class="hidden sm:inline">{i18n.isBangla ? 'ছবি' : 'Photo'}</span>
+							<span class="hidden sm:inline">{t('p4_photo')}</span>
 						</button>
 
 						<!-- Inline Voice button with Guided Popover -->
@@ -229,9 +227,7 @@
 			{#if !isImageSearching && !imagePreviewUrl && !searchQuery}
 				<div class="flex items-center justify-between gap-2 px-1 text-[11px] text-slate-400 dark:text-slate-400/80">
 					<span class="truncate">
-						{i18n.isBangla
-							? 'যেকোনো খাবারের ছবি কপি করে এখানে Ctrl+V চাপুন বা ড্র্যাগ করে ছাড়ুন'
-							: 'Tip: Copy any food image and press Ctrl+V, or drag & drop it here'}
+						{t('ui_tip_copy_any_food_image_and_press_ctrl_v_o')}
 					</span>
 					<kbd class="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded-md bg-slate-100 dark:bg-white/10 border border-slate-200 dark:border-white/15 text-[10px] font-mono text-slate-500 dark:text-slate-300 shrink-0">
 						Ctrl+V

@@ -8,7 +8,7 @@
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import { api, ApiError } from '$lib/api';
-	import { formatPrice } from '$lib/i18n/index.svelte.js';
+	import { formatPrice, t } from '$lib/i18n/index.svelte.js';
 	import { auth } from '$lib/stores/auth.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
@@ -119,7 +119,7 @@
 			const loc = isBn ? 'bn-BD' : 'en-GB';
 			out.push({
 				iso: localISO(d),
-				top: i === 0 ? (isBn ? 'আজ' : 'Today') : i === 1 ? (isBn ? 'কাল' : 'Tomorrow') : d.toLocaleDateString(loc, { weekday: 'short' }),
+				top: i === 0 ? (t('ui_today')) : i === 1 ? (t('ui_tomorrow')) : d.toLocaleDateString(loc, { weekday: 'short' }),
 				sub: d.toLocaleDateString(loc, { day: 'numeric', month: 'short' })
 			});
 		}
@@ -148,7 +148,7 @@
 
 	function msg(e: unknown): string {
 		if (e instanceof ApiError) return pickLang(e.message, isBn);
-		return isBn ? 'কিছু একটা সমস্যা হয়েছে' : 'Something went wrong';
+		return t('something_went_wrong');
 	}
 
 	let reqSeq = 0;
@@ -228,11 +228,11 @@
 	async function submit(e?: SubmitEvent) {
 		e?.preventDefault();
 		if (!auth.isLoggedIn) {
-			toast.error(isBn ? 'টেবিল বুক করতে লগইন করুন' : 'Please sign in to reserve a table');
+			toast.error(t('ui_please_sign_in_to_reserve_a_table'));
 			return;
 		}
 		if (!slot) {
-			toast.error(isBn ? 'একটা সময় বাছুন' : 'Pick a time');
+			toast.error(t('ui_pick_a_time'));
 			return;
 		}
 		submitting = true;
@@ -261,7 +261,7 @@
 		} catch (err) {
 			if (err instanceof ApiError && (err.code === 'no_table' || err.code === 'slot_full')) {
 				alternatives = ((err.extra?.alternatives as Slot[]) || []).filter((s) => s.available);
-				toast.error(isBn ? 'এই সময়টা এইমাত্র ভরে গেছে' : 'That time was just taken');
+				toast.error(t('ui_that_time_was_just_taken'));
 				slot = null;
 				loadAvailability();
 			} else if (err instanceof ApiError && err.code === 'already_booked') {
@@ -290,7 +290,7 @@
 			if (res.success) {
 				preorderSaved = subtotal;
 				postPanel = 'none';
-				toast.success(isBn ? 'প্রি-অর্ডার যোগ হয়েছে!' : 'Pre-order added to your booking!');
+				toast.success(t('ui_pre_order_added_to_your_booking'));
 			} else {
 				toast.error(res.error || msg(null));
 			}
@@ -337,31 +337,27 @@
 		</div>
 		<div>
 			<div class="text-lg font-extrabold text-slate-900 dark:text-white">
-				{booked.status === 'confirmed' ? (isBn ? 'টেবিল কনফার্ম!' : 'Table confirmed!') : isBn ? 'অনুরোধ পাঠানো হয়েছে' : 'Request sent'}
+				{booked.status === 'confirmed' ? (t('ui_table_confirmed')) : t('ui_request_sent')}
 			</div>
 			<p class="text-sm text-slate-500 mt-1">
 				{booked.status === 'confirmed'
-					? isBn
-						? 'আপনার জন্য টেবিল রাখা হয়েছে।'
-						: 'Your table is held for you.'
-					: isBn
-						? 'রেস্টুরেন্ট কনফার্ম করলেই জানিয়ে দেব।'
-						: "We'll let you know as soon as the restaurant confirms."}
+					? t('ui_your_table_is_held_for_you')
+					: t('ui_we_ll_let_you_know_as_soon_as_the_restaura')}
 			</p>
 		</div>
 		<div class="rounded-2xl bg-slate-50 dark:bg-slate-900 p-4 text-sm space-y-1.5 text-left">
-			{#if booked.reservation_time}<div class="flex justify-between"><span class="text-slate-500">{isBn ? 'সময়' : 'When'}</span><span class="font-bold">{fmtSlot(booked.reservation_time)}</span></div>{/if}
-			<div class="flex justify-between"><span class="text-slate-500">{isBn ? 'অতিথি' : 'Guests'}</span><span class="font-bold">{party}</span></div>
-			{#if booked.table_code}<div class="flex justify-between"><span class="text-slate-500">{isBn ? 'টেবিল' : 'Table'}</span><span class="font-bold font-mono">{booked.table_code}</span></div>{/if}
-			<div class="flex justify-between items-center"><span class="text-slate-500">{isBn ? 'পাস কোড' : 'Pass code'}</span><span class="font-mono font-black flex items-center gap-1"><QrCode class="w-4 h-4" />{booked.qr_token}</span></div>
+			{#if booked.reservation_time}<div class="flex justify-between"><span class="text-slate-500">{t('ui_when')}</span><span class="font-bold">{fmtSlot(booked.reservation_time)}</span></div>{/if}
+			<div class="flex justify-between"><span class="text-slate-500">{t('ui_guests_4')}</span><span class="font-bold">{party}</span></div>
+			{#if booked.table_code}<div class="flex justify-between"><span class="text-slate-500">{t('table')}</span><span class="font-bold font-mono">{booked.table_code}</span></div>{/if}
+			<div class="flex justify-between items-center"><span class="text-slate-500">{t('ui_pass_code')}</span><span class="font-mono font-black flex items-center gap-1"><QrCode class="w-4 h-4" />{booked.qr_token}</span></div>
 		</div>
-		<p class="text-[11px] text-slate-500">{isBn ? 'পৌঁছে এই কোডটা দেখান। "আমার রিজার্ভেশন" থেকে বাতিল করা যাবে।' : 'Show this code when you arrive. You can cancel from "My reservations".'}</p>
+		<p class="text-[11px] text-slate-500">{t('ui_show_this_code_when_you_arrive_you_can_can')}</p>
 		<div>
 			<a
 				href="/dine-in"
 				class="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#00EB79] hover:bg-[#00c766] text-[#04110D] px-4 py-2 text-xs font-extrabold transition-colors"
 			>
-				{isBn ? 'আমার সব বুকিং দেখুন' : 'View My Reservations'}
+				{t('ui_view_my_reservations')}
 			</a>
 		</div>
 
@@ -374,13 +370,13 @@
 				</div>
 			{:else if postPanel === 'preorder'}
 				<div class="flex items-center justify-between">
-					<span class="text-sm font-bold flex items-center gap-1.5"><UtensilsCrossed class="w-4 h-4 text-[#00B860]" />{isBn ? 'খাবার প্রি-অর্ডার করুন' : 'Pre-order your food'}</span>
-					<button type="button" onclick={() => (postPanel = 'none')} class="text-xs text-slate-400 cursor-pointer">{isBn ? 'বন্ধ করুন' : 'Close'}</button>
+					<span class="text-sm font-bold flex items-center gap-1.5"><UtensilsCrossed class="w-4 h-4 text-[#00B860]" />{t('ui_pre_order_your_food')}</span>
+					<button type="button" onclick={() => (postPanel = 'none')} class="text-xs text-slate-400 cursor-pointer">{t('close_79')}</button>
 				</div>
 				<MenuPicker
 					merchantId={merchantId}
 					{isBn}
-					ctaLabel={isBn ? 'বুকিংয়ে যোগ করুন' : 'Add to booking'}
+					ctaLabel={t('ui_add_to_booking')}
 					submitting={preorderSubmitting}
 					onsubmit={submitPreorder}
 					onskip={() => (postPanel = 'none')}
@@ -388,7 +384,7 @@
 			{:else}
 				<button type="button" onclick={() => (postPanel = 'preorder')}
 					class="flex w-full items-center justify-between gap-2 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 p-3 text-left cursor-pointer hover:border-[#00B860]">
-					<span class="text-sm font-bold flex items-center gap-1.5 text-slate-700 dark:text-slate-200"><UtensilsCrossed class="w-4 h-4 text-[#00B860]" />{isBn ? 'এখনই খাবার প্রি-অর্ডার করুন (ঐচ্ছিক)' : 'Pre-order your food now (optional)'}</span>
+					<span class="text-sm font-bold flex items-center gap-1.5 text-slate-700 dark:text-slate-200"><UtensilsCrossed class="w-4 h-4 text-[#00B860]" />{t('ui_pre_order_your_food_now_optional')}</span>
 					<Plus class="w-4 h-4 text-slate-400" />
 				</button>
 			{/if}
@@ -399,20 +395,20 @@
 			<div class="rounded-2xl border border-slate-200 dark:border-slate-800 p-4 text-left space-y-3">
 				{#if groupLink}
 					<div class="space-y-2">
-						<span class="text-sm font-bold flex items-center gap-1.5"><Users class="w-4 h-4 text-purple-500" />{isBn ? 'গ্রুপ অর্ডার তৈরি হয়েছে' : 'Group order created'}</span>
-						<p class="text-[11px] text-slate-500">{isBn ? 'এই লিংক আপনার সঙ্গীদের পাঠান — যে যার খাবার নিজে বাছবে' : 'Share this link with your group — each person picks their own items'}</p>
+						<span class="text-sm font-bold flex items-center gap-1.5"><Users class="w-4 h-4 text-purple-500" />{t('ui_group_order_created')}</span>
+						<p class="text-[11px] text-slate-500">{t('ui_share_this_link_with_your_group_each_perso')}</p>
 						<div class="flex items-center gap-2">
 							<input readonly value={groupLink} class="flex-1 h-9 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-3 text-xs font-mono" />
 							<button type="button" onclick={copyGroupLink} class="h-9 px-3 rounded-xl bg-[#04110D] text-white dark:bg-white dark:text-[#04110D] text-xs font-bold flex items-center gap-1 cursor-pointer">
 								{#if linkCopied}<Check class="w-3.5 h-3.5" />{:else}<Copy class="w-3.5 h-3.5" />{/if}
-								{linkCopied ? (isBn ? 'কপি হয়েছে' : 'Copied') : (isBn ? 'কপি' : 'Copy')}
+								{linkCopied ? (t('pm_copied')) : (t('ord_detail_copy'))}
 							</button>
 						</div>
 					</div>
 				{:else}
 					<button type="button" onclick={createGroupOrder} disabled={groupCreating}
 						class="flex w-full items-center justify-between gap-2 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 p-3 text-left cursor-pointer hover:border-purple-400 disabled:opacity-60">
-						<span class="text-sm font-bold flex items-center gap-1.5 text-slate-700 dark:text-slate-200"><Users class="w-4 h-4 text-purple-500" />{isBn ? 'গ্রুপ অর্ডার শুরু করুন (ঐচ্ছিক)' : 'Start a group order (optional)'}</span>
+						<span class="text-sm font-bold flex items-center gap-1.5 text-slate-700 dark:text-slate-200"><Users class="w-4 h-4 text-purple-500" />{t('ui_start_a_group_order_optional')}</span>
 						{#if groupCreating}<Loader2 class="w-4 h-4 animate-spin text-slate-400" />{:else}<Plus class="w-4 h-4 text-slate-400" />{/if}
 					</button>
 				{/if}
@@ -423,13 +419,13 @@
 	<form onsubmit={submit} class="space-y-5">
 		<!-- party -->
 		<div class="flex items-center justify-between gap-3">
-			<Label class="text-sm font-bold">{isBn ? 'কতজন?' : 'How many guests?'}</Label>
+			<Label class="text-sm font-bold">{t('ui_how_many_guests')}</Label>
 			<div class="flex items-center gap-2">
-				<button type="button" class="{pill} w-9 h-9 flex items-center justify-center border-slate-200 dark:border-slate-700" disabled={party <= 1} onclick={() => (party = Math.max(1, party - 1))} aria-label={isBn ? 'কমান' : 'Fewer'}>
+				<button type="button" class="{pill} w-9 h-9 flex items-center justify-center border-slate-200 dark:border-slate-700" disabled={party <= 1} onclick={() => (party = Math.max(1, party - 1))} aria-label={t('ui_fewer')}>
 					<Minus class="w-4 h-4" />
 				</button>
 				<span class="w-8 text-center text-lg font-black tabular-nums">{party}</span>
-				<button type="button" class="{pill} w-9 h-9 flex items-center justify-center border-slate-200 dark:border-slate-700" disabled={party >= (avail?.max_party_size ?? 20)} onclick={() => (party = party + 1)} aria-label={isBn ? 'বাড়ান' : 'More'}>
+				<button type="button" class="{pill} w-9 h-9 flex items-center justify-center border-slate-200 dark:border-slate-700" disabled={party >= (avail?.max_party_size ?? 20)} onclick={() => (party = party + 1)} aria-label={t('ui_more')}>
 					<Plus class="w-4 h-4" />
 				</button>
 			</div>
@@ -437,7 +433,7 @@
 
 		<!-- day -->
 		<div class="space-y-2">
-			<Label class="text-sm font-bold">{isBn ? 'কোন দিন?' : 'Which day?'}</Label>
+			<Label class="text-sm font-bold">{t('ui_which_day')}</Label>
 			<div class="flex gap-1.5 overflow-x-auto pb-1">
 				{#each days as d (d.iso)}
 					<button
@@ -451,18 +447,18 @@
 						<span class="block text-[11px] font-semibold opacity-70">{d.sub}</span>
 					</button>
 				{/each}
-				<input type="date" bind:value={date} min={days[0].iso} max={maxDate} class="shrink-0 rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent px-2 text-xs font-bold" aria-label={isBn ? 'অন্য তারিখ' : 'Another date'} />
+				<input type="date" bind:value={date} min={days[0].iso} max={maxDate} class="shrink-0 rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent px-2 text-xs font-bold" aria-label={t('ui_another_date')} />
 			</div>
 		</div>
 
 		<!-- wishes -->
 		{#if avail && (avail.features.length || avail.areas.length > 1)}
 			<div class="space-y-2">
-				<Label class="text-sm font-bold">{isBn ? 'কোথায় বসতে চান? (ঐচ্ছিক)' : 'Seating wish (optional)'}</Label>
+				<Label class="text-sm font-bold">{t('ui_seating_wish_optional')}</Label>
 				<div class="flex flex-wrap gap-1.5">
 					{#if avail.areas.length > 1}
-						<select bind:value={areaId} class="rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent px-2 py-1.5 text-xs font-bold" aria-label={isBn ? 'এলাকা' : 'Area'}>
-							<option value="">{isBn ? 'যেকোনো এলাকা' : 'Any area'}</option>
+						<select bind:value={areaId} class="rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent px-2 py-1.5 text-xs font-bold" aria-label={t('ui_area_2')}>
+							<option value="">{t('ui_any_area')}</option>
 							{#each avail.areas as a (a.id)}<option value={a.id}>{isBn && a.name_bn ? a.name_bn : a.name}</option>{/each}
 						</select>
 					{/if}
@@ -472,7 +468,7 @@
 							onclick={() => (pref = f)}
 							class="rounded-full border px-3 py-1 text-xs font-bold cursor-pointer {pref === f
 								? 'border-indigo-400 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300'
-								: 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'}">{f ? featureLabel(f, isBn) : isBn ? 'যেকোনো' : 'No preference'}</button
+								: 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'}">{f ? featureLabel(f, isBn) : t('ui_no_preference')}</button
 						>
 					{/each}
 				</div>
@@ -482,21 +478,21 @@
 		<!-- times -->
 		<div class="space-y-2">
 			<div class="flex items-center justify-between">
-				<Label class="text-sm font-bold">{isBn ? 'কখন?' : 'What time?'}</Label>
+				<Label class="text-sm font-bold">{t('ui_what_time')}</Label>
 				{#if loading}<Loader2 class="w-4 h-4 animate-spin text-slate-400" />{/if}
 			</div>
 			{#if avail && !avail.enabled}
-				<p class="rounded-xl bg-slate-50 dark:bg-slate-900 p-3 text-sm text-slate-600">{isBn ? 'এই রেস্টুরেন্ট এখন অনলাইনে টেবিল বুকিং নিচ্ছে না।' : 'This restaurant is not taking online table bookings right now.'}</p>
+				<p class="rounded-xl bg-slate-50 dark:bg-slate-900 p-3 text-sm text-slate-600">{t('ui_this_restaurant_is_not_taking_online_table')}</p>
 			{:else if avail?.reason === 'party_too_large'}
 				<p class="rounded-xl bg-amber-50 dark:bg-amber-950/30 p-3 text-sm text-amber-800 dark:text-amber-300">
 					{isBn ? `${avail.max_party_size} জনের বেশি হলে রেস্টুরেন্টে সরাসরি ফোন করুন।` : `For more than ${avail.max_party_size} guests, please call the restaurant.`}
 				</p>
 			{:else if avail?.reason === 'date_out_of_range'}
-				<p class="rounded-xl bg-slate-50 dark:bg-slate-900 p-3 text-sm text-slate-600">{isBn ? 'এই তারিখে বুকিং নেওয়া হচ্ছে না।' : 'Bookings are not open for this date.'}</p>
+				<p class="rounded-xl bg-slate-50 dark:bg-slate-900 p-3 text-sm text-slate-600">{t('ui_bookings_are_not_open_for_this_date')}</p>
 			{:else if avail && avail.slots.length === 0}
-				<p class="rounded-xl bg-slate-50 dark:bg-slate-900 p-3 text-sm text-slate-600">{isBn ? 'এই দিনে আর কোনো সময় খালি নেই — অন্য দিন দেখুন।' : 'No more times this day — try another day.'}</p>
+				<p class="rounded-xl bg-slate-50 dark:bg-slate-900 p-3 text-sm text-slate-600">{t('ui_no_more_times_this_day_try_another_day')}</p>
 			{:else if avail && !anyFree}
-				<p class="rounded-xl bg-rose-50 dark:bg-rose-950/30 p-3 text-sm text-rose-700 dark:text-rose-300">{isBn ? 'এই দিন পুরো বুকড — অন্য দিন বা কম অতিথি দিয়ে দেখুন।' : 'Fully booked this day — try another day or a smaller party.'}</p>
+				<p class="rounded-xl bg-rose-50 dark:bg-rose-950/30 p-3 text-sm text-rose-700 dark:text-rose-300">{t('ui_fully_booked_this_day_try_another_day_or_a')}</p>
 			{/if}
 			{#each groups as g (g.key)}
 				<div class="space-y-1.5">
@@ -519,7 +515,7 @@
 			{/each}
 			{#if alternatives.length}
 				<div class="rounded-xl bg-amber-50 dark:bg-amber-950/30 p-3 space-y-2">
-					<div class="text-xs font-bold text-amber-800 dark:text-amber-300">{isBn ? 'কাছাকাছি খালি সময়:' : 'Nearby free times:'}</div>
+					<div class="text-xs font-bold text-amber-800 dark:text-amber-300">{t('ui_nearby_free_times')}</div>
 					<div class="flex gap-1.5">
 						{#each alternatives as a (a.time)}
 							<button type="button" class="{pill} px-3 py-1.5 border-amber-300 bg-white dark:bg-slate-900" onclick={() => pickSlot(a)}>{a.label}</button>
@@ -537,7 +533,7 @@
 						<input type="checkbox" bind:checked={choose} class="w-4 h-4 accent-[#00B860] rounded-sm cursor-pointer" />
 						<span class="text-sm font-extrabold flex items-center gap-1.5 text-slate-800 dark:text-slate-100">
 							<Armchair class="w-4 h-4 text-[#00B860]" />
-							{isBn ? 'ম্যাপ থেকে নিজের পছন্দের টেবিল বাছুন' : 'Choose your table on floor map'}
+							{t('ui_choose_your_table_on_floor_map')}
 						</span>
 					</label>
 					<button
@@ -549,14 +545,14 @@
 						class="inline-flex items-center gap-1 rounded-xl px-2.5 py-1 text-xs font-bold border border-emerald-200 dark:border-emerald-800 bg-white dark:bg-slate-900 text-emerald-700 dark:text-[#00EB79] hover:bg-emerald-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
 					>
 						<Maximize2 class="w-3.5 h-3.5" />
-						{isBn ? 'ফুল ম্যাপ' : 'Full Map'}
+						{t('ui_full_map')}
 					</button>
 				</div>
 
 				{#if choose}
 					<label class="flex items-center gap-2 cursor-pointer select-none text-xs font-bold text-slate-600 dark:text-slate-300">
 						<input type="checkbox" bind:checked={multiTable} onchange={() => (tableIds = multiTable ? tableIds : tableIds.slice(0, 1))} class="w-3.5 h-3.5 accent-indigo-500 rounded-sm cursor-pointer" />
-						{isBn ? 'বড় পার্টি? একাধিক টেবিল একসাথে বুক করুন' : 'Big party? Combine multiple tables'}
+						{t('ui_big_party_combine_multiple_tables')}
 					</label>
 					{#if floorLoading && floorAreas.length === 0}
 						<div class="h-44 rounded-2xl bg-slate-100 dark:bg-slate-900 animate-pulse flex items-center justify-center">
@@ -601,7 +597,7 @@
 				{:else}
 					<div class="flex-1 flex flex-col items-center justify-center gap-3">
 						<Loader2 class="w-8 h-8 animate-spin text-[#00B860]" />
-						<p class="text-xs font-bold text-slate-500">{isBn ? 'ফ্লোর ম্যাপ লোড হচ্ছে...' : 'Loading floor map...'}</p>
+						<p class="text-xs font-bold text-slate-500">{t('ui_loading_floor_map')}</p>
 					</div>
 				{/if}
 			</Dialog.Content>
@@ -610,25 +606,25 @@
 		<!-- guest -->
 		<div class="grid grid-cols-2 gap-3">
 			<div class="space-y-1">
-				<Label class="text-xs font-bold">{isBn ? 'নাম' : 'Name'}</Label>
+				<Label class="text-xs font-bold">{t('p4_name')}</Label>
 				<Input bind:value={guestName} required class="h-9 rounded-xl text-sm" />
 			</div>
 			<div class="space-y-1">
-				<Label class="text-xs font-bold">{isBn ? 'ফোন' : 'Phone'}</Label>
+				<Label class="text-xs font-bold">{t('phone_51')}</Label>
 				<Input bind:value={guestPhone} required class="h-9 rounded-xl text-sm" />
 			</div>
 		</div>
 		<div class="space-y-1">
-			<Label class="text-xs font-bold">{isBn ? 'নোট (ঐচ্ছিক)' : 'Note (optional)'}</Label>
-			<Input bind:value={notes} maxlength={300} placeholder={isBn ? 'রেস্টুরেন্টের জন্য মেসেজ...' : 'Message for the restaurant...'} class="h-9 rounded-xl text-sm" />
+			<Label class="text-xs font-bold">{t('note_optional')}</Label>
+			<Input bind:value={notes} maxlength={300} placeholder={t('ui_message_for_the_restaurant')} class="h-9 rounded-xl text-sm" />
 		</div>
 		<div class="space-y-1">
-			<Label class="text-xs font-bold">{isBn ? 'বিশেষ অনুরোধ (ঐচ্ছিক)' : 'Special requests (optional)'}</Label>
-			<Input bind:value={specialRequests} maxlength={300} placeholder={isBn ? 'জন্মদিন কেক, শিশুর চেয়ার, অ্যালার্জি...' : 'Birthday cake, high chair, allergies...'} class="h-9 rounded-xl text-sm" />
+			<Label class="text-xs font-bold">{t('ui_special_requests_optional')}</Label>
+			<Input bind:value={specialRequests} maxlength={300} placeholder={t('ui_birthday_cake_high_chair_allergies')} class="h-9 rounded-xl text-sm" />
 		</div>
 		{#if party > 1}
 			<div class="space-y-1.5">
-				<Label class="text-xs font-bold">{isBn ? 'বিল কিভাবে ভাগ হবে?' : 'How to split the bill?'}</Label>
+				<Label class="text-xs font-bold">{t('ui_how_to_split_the_bill')}</Label>
 				<div class="flex flex-wrap gap-1.5">
 					{#each [
 						{ val: 'single', en: 'One bill', bn: 'একটাই বিল' },
@@ -649,13 +645,13 @@
 
 		{#if alreadyBooked}
 			<div class="rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 p-3 text-sm text-amber-800 dark:text-amber-300">
-				{isBn ? 'ওই সময়ের কাছাকাছি এখানে আপনার একটি বুকিং আগেই আছে।' : 'You already have a table here around that time.'}
-				<a href="/dine-in" class="font-bold underline">{isBn ? 'আমার রিজার্ভেশন দেখুন' : 'See my reservations'}</a>
+				{t('ui_you_already_have_a_table_here_around_that_')}
+				<a href="/dine-in" class="font-bold underline">{t('ui_see_my_reservations')}</a>
 			</div>
 		{/if}
 		{#if !auth.isLoggedIn}
 			<a href={loginHref} class="flex w-full h-11 items-center justify-center rounded-xl bg-[#04110D] text-white dark:bg-white dark:text-[#04110D] font-extrabold text-sm">
-				{isBn ? 'টেবিল বুক করতে লগইন করুন' : 'Sign in to book this table'}
+				{t('ui_sign_in_to_book_this_table')}
 			</a>
 		{:else}
 		<Button type="submit" disabled={submitting || !slot} class="w-full h-11 rounded-xl bg-[#00EB79] text-[#04110D] hover:bg-[#00c766] font-extrabold gap-2 cursor-pointer">
@@ -663,7 +659,7 @@
 			{#if slot}
 				{isBn ? `${fmtSlot(slot)} — ${party} জনের টেবিল বুক করুন` : `Book for ${party} · ${fmtSlot(slot)}`}
 			{:else}
-				{isBn ? 'একটা সময় বাছুন' : 'Pick a time'}
+				{t('ui_pick_a_time')}
 			{/if}
 		</Button>
 		{/if}

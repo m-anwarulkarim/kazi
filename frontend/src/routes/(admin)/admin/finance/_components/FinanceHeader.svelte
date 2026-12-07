@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Landmark, RefreshCw, Download } from 'lucide-svelte';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t } from '$lib/i18n/index.svelte.js';
 
 	let { loading, loadFinance, exportCurrentTabCsv } = $props();
 </script>
@@ -14,10 +14,10 @@
 			>
 				<Landmark class="w-5 h-5" />
 			</span>
-			{i18n.isBangla ? 'ফিন্যান্স, লেজার ও পে-আউট সেন্টার' : 'Finance, Ledger & Payout Center'}
+			{t('ui_finance_ledger_payout_center')}
 		</h1>
 		<p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
-			{i18n.isBangla ? 'প্ল্যাটফর্ম GMV, কমিশন লেজার, মার্চেন্ট সেটেলমেন্ট এবং রাইডার ক্যাশআউট অনুমোদন' : 'Platform GMV, commission ledger, merchant settlements and driver cashout approvals'}
+			{t('ui_platform_gmv_commission_ledger_merchant_se')}
 		</p>
 	</div>
 	<div class="flex items-center gap-2">
@@ -28,7 +28,7 @@
 			disabled={loading}
 			class="rounded-xl text-xs font-semibold cursor-pointer border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
 		>
-			<Download class="w-3.5 h-3.5 mr-1.5" /> {i18n.isBangla ? 'CSV এক্সপোর্ট' : 'Export CSV'}
+			<Download class="w-3.5 h-3.5 mr-1.5" /> {t('ord_export_csv')}
 		</Button>
 		<Button
 			variant="outline"
@@ -37,7 +37,7 @@
 			disabled={loading}
 			class="rounded-xl text-xs font-semibold cursor-pointer border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
 		>
-			<RefreshCw class="w-3.5 h-3.5 mr-1.5 {loading ? 'animate-spin' : ''}" /> {i18n.isBangla ? 'রিফ্রেশ' : 'Refresh'}
+			<RefreshCw class="w-3.5 h-3.5 mr-1.5 {loading ? 'animate-spin' : ''}" /> {t('refresh')}
 		</Button>
 	</div>
 </div>

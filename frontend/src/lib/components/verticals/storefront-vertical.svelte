@@ -182,7 +182,7 @@
 						: Array.isArray(cat.items)
 							? cat.items
 							: [];
-					const catName = cat.name || (isBn ? 'ওষুধ' : 'Medicine');
+					const catName = cat.name || (t('medicine'));
 					const catSlug = (cat.slug || catName).toLowerCase();
 					for (const p of prods) {
 						if (!p?.id || seenIds.has(p.id)) continue;
@@ -244,7 +244,7 @@
 
 	function addPharmacyProduct(p: PharmacyProduct) {
 		if (!p.isAvailable) {
-			toast.error(isBn ? 'এই পণ্যটি বর্তমানে স্টকে নেই' : 'This item is currently out of stock');
+			toast.error(t('ui_this_item_is_currently_out_of_stock'));
 			return;
 		}
 		const ok = cart.addItem(
@@ -310,7 +310,7 @@
 		if (typeof localStorage !== 'undefined') {
 			localStorage.removeItem('kazi_uploaded_rx');
 		}
-		toast.info(isBn ? 'প্রেসক্রিপশন ছবি মুছে ফেলা হয়েছে' : 'Prescription image removed');
+		toast.info(t('ui_prescription_image_removed'));
 	}
 
 	function openRxOrderModal() {
@@ -330,18 +330,16 @@
 		const targetMerchant = rxOrderStoreId || stores[0]?.id;
 		if (!targetMerchant) {
 			toast.error(
-				isBn
-					? 'আপনার এলাকায় এই মুহূর্তে কোনো ভেরিফায়েড ফার্মেসি পাওয়া যায়নি'
-					: 'No verified pharmacy is currently available in your area'
+				t('ui_no_verified_pharmacy_is_currently_availabl')
 			);
 			return;
 		}
 		if (!rxOrderAddress.trim()) {
-			toast.error(isBn ? 'ডেলিভারি ঠিকানা লিখুন' : 'Please enter your delivery address');
+			toast.error(t('ui_please_enter_your_delivery_address'));
 			return;
 		}
 		if (!auth.isLoggedIn && !rxGuestPhone.trim()) {
-			toast.error(isBn ? 'আপনার মোবাইল নম্বর দিন' : 'Please enter your phone number');
+			toast.error(t('ui_please_enter_your_phone_number'));
 			return;
 		}
 
@@ -397,13 +395,13 @@
 			} else {
 				toast.error(
 					res.error ||
-						(isBn ? 'প্রেসক্রিপশন অর্ডার করা যায়নি' : 'Could not place prescription order')
+						(t('ui_could_not_place_prescription_order'))
 				);
 			}
 		} catch (err: any) {
 			toast.error(
 				err?.message ||
-					(isBn ? 'প্রেসক্রিপশন অর্ডার করতে সমস্যা হয়েছে' : 'Failed to submit prescription order')
+					(t('ui_failed_to_submit_prescription_order'))
 			);
 		} finally {
 			submittingRxOrder = false;
@@ -457,9 +455,9 @@
 			<p class="text-sm sm:text-base text-white/85 leading-relaxed">{displaySubtitle}</p>
 			{#if vertical === 'pharmacy'}
 				<div class="flex flex-wrap items-center gap-2.5 pt-1 text-xs font-bold text-emerald-100">
-					<span class="px-3 py-1.5 rounded-xl bg-white/10 border border-white/10 backdrop-blur-sm inline-flex items-center gap-1.5"><Zap class="w-3.5 h-3.5 text-[#00EB79]" /> {isBn ? '২৪/৭ এক্সপ্রেস ডেলিভারি' : '24/7 Express Delivery'}</span>
-					<span class="px-3 py-1.5 rounded-xl bg-white/10 border border-white/10 backdrop-blur-sm inline-flex items-center gap-1.5"><Lock class="w-3.5 h-3.5 text-[#00EB79]" /> {isBn ? 'এনক্রিপ্টেড প্রেসক্রিপশন প্রাইভেসি' : 'Encrypted Prescription Privacy'}</span>
-					<span class="px-3 py-1.5 rounded-xl bg-white/10 border border-white/10 backdrop-blur-sm inline-flex items-center gap-1.5"><ShieldCheck class="w-3.5 h-3.5 text-[#00EB79]" /> {isBn ? 'ভেরিফায়েড ফার্মেসি' : 'Verified Pharmacies'}</span>
+					<span class="px-3 py-1.5 rounded-xl bg-white/10 border border-white/10 backdrop-blur-sm inline-flex items-center gap-1.5"><Zap class="w-3.5 h-3.5 text-[#00EB79]" /> {t('ui_lbl_24_7_express_delivery')}</span>
+					<span class="px-3 py-1.5 rounded-xl bg-white/10 border border-white/10 backdrop-blur-sm inline-flex items-center gap-1.5"><Lock class="w-3.5 h-3.5 text-[#00EB79]" /> {t('ui_encrypted_prescription_privacy')}</span>
+					<span class="px-3 py-1.5 rounded-xl bg-white/10 border border-white/10 backdrop-blur-sm inline-flex items-center gap-1.5"><ShieldCheck class="w-3.5 h-3.5 text-[#00EB79]" /> {t('ui_verified_pharmacies')}</span>
 				</div>
 			{/if}
 		</div>
@@ -482,8 +480,8 @@
 
 	{#if verticalPausedInCountry}
 		<div class="p-6 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-center space-y-1">
-			<p class="text-sm font-black">{isBn ? 'এই সার্ভিসটি বর্তমানে আপনার এলাকায় অ্যাডমিন কর্তৃক সাময়িকভাবে বন্ধ রাখা হয়েছে' : 'This service is currently paused in your region by Admin'}</p>
-			<p class="text-xs opacity-80">{isBn ? 'অনুগ্রহ করে অন্য ক্যাটাগরি দেখুন বা পরে চেষ্টা করুন।' : 'Please check back later or switch region.'}</p>
+			<p class="text-sm font-black">{t('ui_this_service_is_currently_paused_in_your_r')}</p>
+			<p class="text-xs opacity-80">{t('ui_please_check_back_later_or_switch_region')}</p>
 		</div>
 	{/if}
 
@@ -500,7 +498,7 @@
 					</div>
 					{#if scanningRx}
 						<p class="text-[11px] text-emerald-700/80 animate-pulse">
-							{isBn ? 'এআই দিয়ে প্রেসক্রিপশন ডিজিটাল টেক্সটে রূপান্তর হচ্ছে...' : 'Digitizing prescription with AI...'}
+							{t('ui_digitizing_prescription_with_ai')}
 						</p>
 					{:else if rxDigitalText}
 						<div class="text-[11px] text-slate-700 dark:text-slate-200 bg-white/80 dark:bg-slate-900/70 border border-emerald-200/80 rounded-xl p-2.5 whitespace-pre-line max-h-28 overflow-y-auto">
@@ -515,18 +513,18 @@
 						class="px-4 py-2.5 rounded-xl bg-[#00EB79] hover:bg-[#00d46d] text-[#04110D] text-xs font-black cursor-pointer transition-all shadow-md shadow-[#00EB79]/20 flex items-center justify-center gap-1.5"
 					>
 						<ShoppingBag class="w-3.5 h-3.5" />
-						<span>{isBn ? 'ওষুধ অর্ডার করুন' : 'Order Prescription'}</span>
+						<span>{t('ui_order_prescription')}</span>
 					</button>
 					<label class="px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-emerald-300 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold cursor-pointer hover:bg-emerald-100/60 text-center">
 						<input type="file" accept="image/*,.pdf" class="hidden" onchange={handleRxUpload} />
-						{isBn ? 'ছবি বদলান' : 'Edit / Replace'}
+						{t('ui_edit_replace')}
 					</label>
 					<button
 						type="button"
 						onclick={removeRxImage}
 						class="px-3 py-2 rounded-xl bg-rose-50 border border-rose-200 text-rose-600 text-[11px] font-bold cursor-pointer hover:bg-rose-100"
 					>
-						{isBn ? 'মুছে ফেলুন' : 'Delete'}
+						{t('admin_delete')}
 					</button>
 				</div>
 			</div>
@@ -570,11 +568,11 @@
 			<div class="flex items-center justify-between gap-2">
 				<h2 class="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
 					<Pill class="w-5 h-5 text-[#00EB79]" />
-					{isBn ? 'ফার্মেসি মেডিসিন ও পণ্য' : 'Pharmacy Medicines & Products'}
+					{t('ui_pharmacy_medicines_products')}
 				</h2>
 				{#if filteredPharmacyProducts.length > 0}
 					<span class="text-xs font-semibold text-slate-500 dark:text-slate-400">
-						{filteredPharmacyProducts.length} {isBn ? 'টি পণ্য' : 'items'}
+						{filteredPharmacyProducts.length} {t('ui_items_3')}
 					</span>
 				{/if}
 			</div>
@@ -620,7 +618,7 @@
 								</Badge>
 								{#if !prod.isAvailable}
 									<Badge class="absolute top-2.5 right-2.5 bg-rose-500/90 text-white border-0 text-[10px] font-bold">
-										{isBn ? 'স্টক আউট' : 'Out of stock'}
+										{t('out_of_stock')}
 									</Badge>
 								{/if}
 							</a>
@@ -660,12 +658,12 @@
 				<div class="rounded-2xl border border-dashed border-slate-200 dark:border-white/10 bg-white/60 dark:bg-white/[0.02] p-8 text-center space-y-2">
 					<Package class="w-8 h-8 text-emerald-500/70 mx-auto" />
 					<p class="text-sm font-bold text-slate-700 dark:text-slate-200">
-						{isBn ? 'কোনো ফার্মেসি পণ্য পাওয়া যায়নি' : 'No pharmacy products found'}
+						{t('ui_no_pharmacy_products_found')}
 					</p>
 					<p class="text-xs text-slate-500 dark:text-slate-400">
 						{query || selectedCat !== 'all'
-							? (isBn ? 'অন্য ক্যাটাগরি বা সার্চ দিয়ে চেষ্টা করুন।' : 'Try clearing your search or selecting another category.')
-							: (isBn ? 'নিকটস্থ ভেরিফায়েড ফার্মেসি থেকে সরাসরি অর্ডার করতে নিচের স্টোর দেখুন।' : 'Browse verified pharmacies below to order or upload a prescription.')}
+							? (t('ui_try_clearing_your_search_or_selecting_anot'))
+							: (t('ui_browse_verified_pharmacies_below_to_order_'))}
 					</p>
 				</div>
 			{/if}
@@ -681,7 +679,7 @@
 					{t('verified_stores_nearby')}
 				</h2>
 				<span class="text-xs font-semibold text-slate-500 dark:text-slate-400">
-					{stores.length} {isBn ? 'টি স্টোর' : 'stores'}
+					{stores.length} {t('ui_stores')}
 				</span>
 			</div>
 			<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
@@ -769,7 +767,7 @@
 										{isBn ? `${st.prep_time_avg || 20} মিনিটে ডেলিভারি` : `${st.prep_time_avg || 20} min delivery`}
 									</span>
 									<span class="font-bold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1 group-hover:text-[#00EB79] transition-colors">
-										{isBn ? 'স্টোর দেখুন' : 'Visit Store'}
+										{t('ui_visit_store')}
 										<ArrowRight class="w-3 h-3" />
 									</span>
 								</div>
@@ -791,7 +789,7 @@
 		class="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4"
 		role="dialog"
 		aria-modal="true"
-		aria-label={isBn ? 'প্রেসক্রিপশন অর্ডার করুন' : 'Order Prescription Medicines'}
+		aria-label={t('ui_order_prescription_medicines')}
 	>
 		<div class="w-full max-w-lg rounded-3xl bg-white dark:bg-[#081A14] border border-slate-200 dark:border-[#00EB79]/25 shadow-2xl overflow-hidden">
 			<div class="flex items-center justify-between px-5 py-4 border-b border-slate-200 dark:border-white/10">
@@ -801,12 +799,10 @@
 					</div>
 					<div>
 						<h3 class="text-base font-black text-slate-900 dark:text-white">
-							{isBn ? 'প্রেসক্রিপশন অনুযায়ী ওষুধ অর্ডার' : 'Order Prescription Medicines'}
+							{t('ui_order_prescription_medicines_2')}
 						</h3>
 						<p class="text-[11px] text-slate-500 dark:text-slate-400">
-							{isBn
-								? 'ফার্মাসিস্ট প্রেসক্রিপশন যাচাই করে ওষুধের দাম ও ডেলিভারি কনফার্ম করবেন'
-								: 'A verified pharmacist will review your prescription & confirm medicine pricing'}
+							{t('ui_a_verified_pharmacist_will_review_your_pre')}
 						</p>
 					</div>
 				</div>
@@ -824,7 +820,7 @@
 				{#if rxDigitalText}
 					<div class="rounded-2xl bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 p-3 space-y-1">
 						<p class="text-[11px] font-bold text-emerald-600 dark:text-[#00EB79]">
-							{isBn ? 'প্রেসক্রিপশনের ওষুধসমূহ:' : 'Detected Medicines:'}
+							{t('ui_detected_medicines')}
 						</p>
 						<div class="text-xs text-slate-700 dark:text-slate-200 whitespace-pre-line max-h-28 overflow-y-auto">
 							{rxDigitalText}
@@ -834,7 +830,7 @@
 
 				<div class="space-y-1.5">
 					<label for="rx-store-select" class="block text-xs font-bold text-slate-700 dark:text-slate-200">
-						{isBn ? 'ভেরিফায়েড ফার্মেসি নির্বাচন করুন' : 'Select Verified Pharmacy'}
+						{t('ui_select_verified_pharmacy')}
 					</label>
 					{#if stores.length > 0}
 						<select
@@ -850,23 +846,21 @@
 						</select>
 					{:else}
 						<p class="text-xs text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-xl px-3 py-2.5">
-							{isBn
-								? 'আপনার বর্তমান লোকেশনে কোনো ভেরিফায়েড ফার্মেসি পাওয়া যায়নি। দয়া করে উপরে থেকে লোকেশন পরিবর্তন করুন।'
-								: 'No verified pharmacy found near your current location. Please adjust your delivery location.'}
+							{t('ui_no_verified_pharmacy_found_near_your_curre')}
 						</p>
 					{/if}
 				</div>
 
 				<div class="space-y-1.5">
 					<label for="rx-delivery-address" class="block text-xs font-bold text-slate-700 dark:text-slate-200">
-						{isBn ? 'ডেলিভারি ঠিকানা' : 'Delivery Address'}
+						{t('p4_delivery_address')}
 					</label>
 					<input
 						id="rx-delivery-address"
 						type="text"
 						required
 						bind:value={rxOrderAddress}
-						placeholder={isBn ? 'বাসা, রোড ও এলাকার নাম লিখুন' : 'House, road and area details'}
+						placeholder={t('ui_house_road_and_area_details')}
 						class="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-[#0D261D] text-sm text-slate-900 dark:text-white"
 					/>
 				</div>
@@ -875,19 +869,19 @@
 					<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
 						<div class="space-y-1.5">
 							<label for="rx-guest-name" class="block text-xs font-bold text-slate-700 dark:text-slate-200">
-								{isBn ? 'আপনার নাম' : 'Your Name'}
+								{t('ui_your_name')}
 							</label>
 							<input
 								id="rx-guest-name"
 								type="text"
 								bind:value={rxGuestName}
-								placeholder={isBn ? 'নাম লিখুন' : 'Full name'}
+								placeholder={t('ui_full_name_2')}
 								class="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-[#0D261D] text-sm text-slate-900 dark:text-white"
 							/>
 						</div>
 						<div class="space-y-1.5">
 							<label for="rx-guest-phone" class="block text-xs font-bold text-slate-700 dark:text-slate-200">
-								{isBn ? 'মোবাইল নম্বর *' : 'Phone Number *'}
+								{t('ui_phone_number')}
 							</label>
 							<input
 								id="rx-guest-phone"
@@ -903,20 +897,20 @@
 
 				<div class="space-y-1.5">
 					<label for="rx-order-notes" class="block text-xs font-bold text-slate-700 dark:text-slate-200">
-						{isBn ? 'অতিরিক্ত নির্দেশনা (ঐচ্ছিক)' : 'Instructions for Pharmacist (Optional)'}
+						{t('ui_instructions_for_pharmacist_optional')}
 					</label>
 					<textarea
 						id="rx-order-notes"
 						rows="2"
 						bind:value={rxOrderNotes}
-						placeholder={isBn ? 'যেমন: সব ওষুধ ফুল কোর্স দিন, বা পাঠানোর আগে কল করবেন' : 'e.g., Send full course, or call to confirm price before dispatch'}
+						placeholder={t('ui_e_g_send_full_course_or_call_to_confirm_pr')}
 						class="w-full p-3 rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-[#0D261D] text-sm text-slate-900 dark:text-white resize-none"
 					></textarea>
 				</div>
 
 				<div class="flex items-center justify-between gap-3 pt-2">
 					<span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-						{isBn ? 'পেমেন্ট: ক্যাশ অন ডেলিভারি (COD)' : 'Payment: Cash on Delivery'}
+						{t('ui_payment_cash_on_delivery')}
 					</span>
 					<div class="flex items-center gap-2">
 						<button
@@ -924,7 +918,7 @@
 							onclick={() => (rxOrderOpen = false)}
 							class="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-white/15 text-xs font-bold text-slate-600 dark:text-slate-300 cursor-pointer"
 						>
-							{isBn ? 'বাতিল' : 'Cancel'}
+							{t('p4_cancel')}
 						</button>
 						<button
 							type="submit"
@@ -932,12 +926,8 @@
 							class="px-5 py-2.5 rounded-xl bg-[#00EB79] hover:bg-[#00d46d] disabled:opacity-50 text-[#04110D] text-xs font-black cursor-pointer transition-all"
 						>
 							{submittingRxOrder
-								? isBn
-									? 'পাঠানো হচ্ছে...'
-									: 'Submitting...'
-								: isBn
-									? 'প্রেসক্রিপশন অর্ডার কনফার্ম করুন'
-									: 'Confirm Prescription Order'}
+								? t('ui_submitting_2')
+								: t('ui_confirm_prescription_order')}
 						</button>
 					</div>
 				</div>

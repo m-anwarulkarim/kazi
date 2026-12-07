@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount, onDestroy } from 'svelte';
 	import { api } from '$lib/api';
-	import { i18n, formatPrice } from '$lib/i18n/index.svelte.js';
+	import { i18n, formatPrice, t } from '$lib/i18n/index.svelte.js';
 	import { Card, CardContent, CardHeader, CardTitle } from '$lib/components/ui/card/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
@@ -96,7 +96,7 @@
 			}
 			const res = await api.patch(`/orders/${orderId}/quick-edit`, payload);
 			if (res.success) {
-				toast.success(isBn ? 'কুইক এডিট সফল হয়েছে!' : 'Order quick-edit saved!');
+				toast.success(t('ui_order_quick_edit_saved'));
 				await loadQuickEdit();
 				if (onUpdated) await onUpdated();
 			} else {
@@ -179,7 +179,7 @@
 			<div class="flex flex-wrap items-center justify-between gap-2">
 				<CardTitle class="text-sm font-extrabold text-emerald-950 dark:text-emerald-200 flex items-center gap-2">
 					<Timer class="w-4 h-4 text-[#00EB79]" />
-					{isBn ? '২-মিনিট পোস্ট-চেকআউট কুইক এডিট' : '2-Minute Quick Order Edit'}
+					{t('ui_lbl_2_minute_quick_order_edit')}
 				</CardTitle>
 				<Badge class="bg-[#00EB79] text-[#04110D] font-mono font-black text-xs">
 					{formatCountdown(remSeconds)}
@@ -190,7 +190,7 @@
 			<div class="flex flex-col sm:flex-row gap-2">
 				<Input
 					bind:value={quickNote}
-					placeholder={isBn ? 'ডেলিভারি / রান্নার নোট পরিবর্তন করুন...' : 'Update delivery or kitchen note...'}
+					placeholder={t('ui_update_delivery_or_kitchen_note')}
 					class="h-9 rounded-xl bg-white dark:bg-slate-900 text-xs flex-1"
 				/>
 				<Button
@@ -199,7 +199,7 @@
 					onclick={() => submitQuickEdit(false)}
 					class="h-9 px-4 rounded-xl bg-slate-900 text-white text-xs font-bold cursor-pointer"
 				>
-					{isBn ? 'নোট সেভ করুন' : 'Update Note'}
+					{t('ui_update_note')}
 				</Button>
 			</div>
 
@@ -217,7 +217,7 @@
 						class="h-9 px-4 rounded-xl bg-[#00EB79] hover:bg-[#00c766] text-[#04110D] text-xs font-extrabold gap-1 cursor-pointer"
 					>
 						<Plus class="w-3.5 h-3.5" />
-						{isBn ? 'অর্ডার আইটেম যোগ করুন' : 'Quick-Add Item (+1)'}
+						{t('ui_quick_add_item_1')}
 					</Button>
 				</div>
 			{/if}
@@ -234,7 +234,7 @@
 				<div class="flex items-center gap-2">
 					<HeartHandshake class="w-4 h-4 text-rose-500" />
 					<h3 class="text-sm font-extrabold text-slate-900 dark:text-white">
-						{isBn ? 'রাইডারকে টিপস দিন' : 'Tip Your Delivery Rider'}
+						{t('ui_tip_your_delivery_rider')}
 					</h3>
 				</div>
 				<div class="flex flex-wrap gap-2">
@@ -259,7 +259,7 @@
 						onclick={() => sendTip(Number(customTip))}
 						class="h-9 px-4 rounded-xl bg-rose-500 hover:bg-rose-600 text-white text-xs font-bold cursor-pointer"
 					>
-						{isBn ? 'টিপ দিন' : 'Send Tip'}
+						{t('ui_send_tip')}
 					</Button>
 				</div>
 			</CardContent>
@@ -272,7 +272,7 @@
 					<div class="flex items-center gap-2">
 						<RotateCcw class="w-4 h-4 text-amber-500" />
 						<h3 class="text-sm font-extrabold text-slate-900 dark:text-white">
-							{isBn ? 'রিটার্ন পিকআপ ও রিফান্ড' : 'Return Pickup & Refund'}
+							{t('ui_return_pickup_refund')}
 						</h3>
 					</div>
 					{#if existingReturn}
@@ -287,21 +287,19 @@
 							<span>{formatPrice(existingReturn.refund_amount_bdt)}</span>
 						</div>
 						<p class="text-[11px] text-slate-500">
-							{isBn ? 'স্লট:' : 'Pickup:'} {existingReturn.pickup_slot || 'Scheduled'} ·
-							{existingReturn.inspection_result ? `Inspection: ${existingReturn.inspection_result}` : (isBn ? 'রাইডার / মার্চেন্ট অপেক্ষমাণ' : 'Awaiting rider pickup / inspection')}
+							{t('ui_pickup_2')} {existingReturn.pickup_slot || 'Scheduled'} ·
+							{existingReturn.inspection_result ? `Inspection: ${existingReturn.inspection_result}` : (t('ui_awaiting_rider_pickup_inspection'))}
 						</p>
 						{#if existingReturn.status === 'completed'}
 							<p class="text-emerald-600 font-bold flex items-center gap-1 pt-0.5">
 								<CheckCircle2 class="w-3.5 h-3.5" />
-								{isBn ? 'ওয়ালেটে রিফান্ড জমা হয়েছে' : 'Refund credited to wallet'}
+								{t('ui_refund_credited_to_wallet')}
 							</p>
 						{/if}
 					</div>
 				{:else}
 					<p class="text-xs text-slate-500">
-						{isBn
-							? 'ভুল বা ক্ষতিগ্রস্ত আইটেম হলে হোম পিকআপের জন্য রিটার্ন রিকোয়েস্ট করুন'
-							: 'Schedule a reverse rider home pickup for damaged, wrong, or missing items'}
+						{t('ui_schedule_a_reverse_rider_home_pickup_for_d')}
 					</p>
 					<Button
 						size="sm"
@@ -310,7 +308,7 @@
 						class="rounded-xl text-xs font-bold gap-1.5 border-amber-300 text-amber-700 hover:bg-amber-50 cursor-pointer"
 					>
 						<PackageCheck class="w-3.5 h-3.5" />
-						{isBn ? 'রিটার্ন পিকআপ রিকোয়েস্ট করুন' : 'Request Return Pickup'}
+						{t('ui_request_return_pickup')}
 					</Button>
 				{/if}
 			</CardContent>
@@ -320,7 +318,7 @@
 
 	<div class="rounded-2xl border border-indigo-200/70 bg-indigo-50/40 p-4 space-y-2 dark:border-indigo-900 dark:bg-indigo-950/20">
 		<p class="text-xs font-extrabold text-indigo-900 dark:text-indigo-200">
-			{isBn ? 'রাইডার / ডেলিভারি মেসেজ AI অনুবাদ' : 'AI Rider-Customer Message Translator'}
+			{t('ui_ai_rider_customer_message_translator')}
 		</p>
 		<AITranslateBox text={quickNote || 'I am arriving in 5 minutes. Please leave at the door.'} />
 	</div>
@@ -328,48 +326,48 @@
 <Dialog.Root open={returnOpen} onOpenChange={(o) => (returnOpen = o)}>
 	<Dialog.Content class="max-w-md rounded-3xl">
 		<Dialog.Header>
-			<Dialog.Title>{isBn ? 'রিভার্স রিটার্ন পিকআপ রিকোয়েস্ট' : 'Request Return Pickup'}</Dialog.Title>
+			<Dialog.Title>{t('ui_request_return_pickup_2')}</Dialog.Title>
 			<Dialog.Description class="text-xs">
-				{isBn ? 'আমাদের রাইডার আপনার বাসা থেকে পণ্য নিয়ে মার্চেন্ট ইন্সপেকশনে পাঠাবে' : 'Our rider will collect the return parcel and initiate an instant wallet refund upon merchant inspection'}
+				{t('ui_our_rider_will_collect_the_return_parcel_a')}
 			</Dialog.Description>
 		</Dialog.Header>
 		<form onsubmit={submitReturn} class="space-y-3.5 pt-2">
 			<div class="grid grid-cols-2 gap-3">
 				<div class="space-y-1">
-					<Label class="text-xs font-bold">{isBn ? 'সমস্যার ধরন' : 'Category'}</Label>
+					<Label class="text-xs font-bold">{t('ui_category_2')}</Label>
 					<select bind:value={retCategory} class="w-full h-9 rounded-xl border border-input bg-background px-3 text-xs">
-						<option value="damaged">{isBn ? 'নষ্ট / ক্ষতিগ্রস্ত' : 'Damaged Item'}</option>
-						<option value="wrong_item">{isBn ? 'ভুল আইটেম' : 'Wrong Item'}</option>
-						<option value="missing_item">{isBn ? 'আইটেম কম আছে' : 'Missing Item'}</option>
-						<option value="quality_issue">{isBn ? 'মানসম্মত নয়' : 'Quality Issue'}</option>
+						<option value="damaged">{t('ui_damaged_item')}</option>
+						<option value="wrong_item">{t('ui_wrong_item')}</option>
+						<option value="missing_item">{t('ui_missing_item')}</option>
+						<option value="quality_issue">{t('ui_quality_issue')}</option>
 					</select>
 				</div>
 				<div class="space-y-1">
-					<Label class="text-xs font-bold">{isBn ? 'রিফান্ড মাধ্যম' : 'Refund To'}</Label>
+					<Label class="text-xs font-bold">{t('ui_refund_to')}</Label>
 					<select bind:value={retRefundMethod} class="w-full h-9 rounded-xl border border-input bg-background px-3 text-xs">
-						<option value="wallet">{isBn ? 'KAZI ওয়ালেট (তাৎক্ষণিক)' : 'KAZI Wallet (Instant)'}</option>
-						<option value="original">{isBn ? 'মূল পেমেন্ট মাধ্যম' : 'Original Method'}</option>
+						<option value="wallet">{t('ui_kazi_wallet_instant')}</option>
+						<option value="original">{t('ui_original_method')}</option>
 					</select>
 				</div>
 			</div>
 			<div class="space-y-1">
-				<Label class="text-xs font-bold">{isBn ? 'বিস্তারিত কারণ *' : 'Reason Details *'}</Label>
-				<Input bind:value={retReason} required placeholder={isBn ? 'প্যাকেট ছেঁড়া / ভুল খাবার এসেছে...' : 'Describe issue with the parcel...'} class="h-9 rounded-xl text-xs" />
+				<Label class="text-xs font-bold">{t('ui_reason_details')}</Label>
+				<Input bind:value={retReason} required placeholder={t('ui_describe_issue_with_the_parcel')} class="h-9 rounded-xl text-xs" />
 			</div>
 			<div class="space-y-1">
-				<Label class="text-xs font-bold">{isBn ? 'পিকআপ ঠিকানা' : 'Pickup Address'}</Label>
+				<Label class="text-xs font-bold">{t('ui_pickup_address')}</Label>
 				<Input bind:value={retAddress} required class="h-9 rounded-xl text-xs" />
 			</div>
 			<div class="space-y-1">
-				<Label class="text-xs font-bold">{isBn ? 'পিকআপ টাইম স্লট' : 'Pickup Slot'}</Label>
+				<Label class="text-xs font-bold">{t('ui_pickup_slot')}</Label>
 				<Input bind:value={retSlot} class="h-9 rounded-xl text-xs" />
 			</div>
 			<Dialog.Footer class="gap-2 pt-2">
 				<Button type="button" variant="outline" onclick={() => (returnOpen = false)} class="rounded-xl text-xs cursor-pointer">
-					{isBn ? 'বাতিল' : 'Cancel'}
+					{t('p4_cancel')}
 				</Button>
 				<Button type="submit" disabled={submittingReturn} class="rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold cursor-pointer">
-					{submittingReturn ? (isBn ? 'জমা হচ্ছে...' : 'Submitting...') : (isBn ? 'রিকোয়েস্ট পাঠান' : 'Schedule Pickup')}
+					{submittingReturn ? (t('ui_submitting_3')) : (t('ui_schedule_pickup'))}
 				</Button>
 			</Dialog.Footer>
 		</form>

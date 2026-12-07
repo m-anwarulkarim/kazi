@@ -70,12 +70,10 @@
 		},
 		{
 			key: 'school' as CategoryTabKey,
-			title: isBn ? 'স্কুল রাইডস ও ম্যানেজমেন্ট' : 'School Rides & Management',
-			subtitle: isBn ? 'নিরাপদ স্কুল পুল, অ্যাটেনডেন্স ও মাসিক পাস' : 'Safe school hub, attendance & passes',
-			bannerTitle: isBn ? 'স্কুল ম্যানেজমেন্ট ও সেফরাইড™' : 'School Management & SafeRide™',
-			bannerDesc: isBn
-				? 'ভেরিফায়েড স্কুল ও মাদ্রাসা ডিরেক্টরি, ৪-ডিজিট গেট হ্যান্ডওভার পিন, ১-ট্যাপ ছুটি (Absent), লাইভ ট্র্যাকিং ও মাসিক ট্রান্সপোর্ট পাস — সব এক জায়গায়।'
-				: 'Verified school directory, 4-digit Gate Handover PIN, 1-tap Absent toggle, live parent tracking & monthly school transport passes — all in one hub.',
+			title: t('ui_school_rides_management'),
+			subtitle: t('ui_safe_school_hub_attendance_passes'),
+			bannerTitle: t('ui_school_management_saferide'),
+			bannerDesc: t('ui_verified_school_directory_4_digit_gate_han'),
 			bannerImage: '/images/rides/banner-school.jpg',
 			vehicle: 'car' as const,
 			showTitleInBanner: true
@@ -86,22 +84,16 @@
 
 	const SCHOOL_HIGHLIGHTS = $derived([
 		{
-			title: isBn ? 'ভেরিফায়েড স্কুল ও গেট পিন' : 'Verified Schools & Gate PIN',
-			desc: isBn
-				? 'ডেইলি ৪-ডিজিট গেট হ্যান্ডওভার পিন দিয়ে টিচার বা গার্ডের কাছে নিরাপদ হস্তান্তর ও ইনস্ট্যান্ট নোটিফিকেশন।'
-				: 'Daily 4-digit Gate Handover PIN verified with school guards & teachers, with instant parent alerts.'
+			title: t('ui_verified_schools_gate_pin'),
+			desc: t('ui_daily_4_digit_gate_handover_pin_verified_w')
 		},
 		{
-			title: isBn ? 'ডেইলি অ্যাটেনডেন্স ও ১-ট্যাপ ছুটি' : 'Daily Attendance & 1-Tap Absent',
-			desc: isBn
-				? 'সন্তান স্কুলে না গেলে ১ ট্যাপে Absent মার্ক করুন — ড্রাইভারের রুট থেকে আজকের পিকআপ অটো স্কিপ হবে।'
-				: 'Mark your child absent in 1 tap so the driver automatically skips today’s pickup without calls.'
+			title: t('ui_daily_attendance_1_tap_absent'),
+			desc: t('ui_mark_your_child_absent_in_1_tap_so_the_dri')
 		},
 		{
-			title: isBn ? 'মাসিক ও টার্ম ট্রান্সপোর্ট পাস' : 'Monthly & Term Transport Pass',
-			desc: isBn
-				? 'সাপ্তাহিক, মাসিক বা ৩ মাসের ফিক্সড স্কুল পাস — নির্ধারিত চাইল্ডকেয়ার-ভেরিফায়েড ক্যাপ্টেন ও লাইভ ট্র্যাকিং।'
-				: 'Flexible weekly, monthly, or term school passes with dedicated vetted captains & 24/7 live tracking.'
+			title: t('ui_monthly_term_transport_pass'),
+			desc: t('ui_flexible_weekly_monthly_or_term_school_pas')
 		}
 	]);
 
@@ -183,12 +175,10 @@
 		},
 		{
 			id: 'kids',
-			name: isBn ? 'কিডস, ফ্যামিলি ও স্কুল ম্যানেজমেন্ট' : 'Kids, Family & School Management',
-			pillSub: isBn ? 'স্কুল হাব ও সেফরাইড™' : 'School Hub & SafeRide™',
-			desc: isBn
-				? 'সম্পূর্ণ স্কুল ট্রান্সপোর্ট ও ম্যানেজমেন্ট সিস্টেম — ভেরিফায়েড স্কুল ও মাদ্রাসা, ৪-ডিজিট গেট হ্যান্ডওভার পিন, ডেইলি অ্যাটেনডেন্স, ১-ট্যাপ ছুটি (Absent), মাসিক স্কুল পাস এবং ২৪/৭ লাইভ ট্র্যাকিং।'
-				: 'Complete School Management & Safe Family Rides — verified schools & campuses, 4-digit Gate Handover PIN, daily attendance & 1-tap Absent toggle, monthly transport passes, and 24/7 live tracking.',
-			cta: isBn ? 'স্কুল ম্যানেজমেন্ট হাব খুলুন →' : 'Open School Management Hub →',
+			name: t('ui_kids_family_school_management'),
+			pillSub: t('ui_school_hub_saferide'),
+			desc: t('ui_complete_school_management_safe_family_rid'),
+			cta: t('ui_open_school_management_hub'),
 			badges: isBn
 				? ['ভেরিফায়েড স্কুল', 'গেট হ্যান্ডওভার পিন', '১-ট্যাপ ছুটি', 'মাসিক পাস']
 				: ['Verified Schools', 'Gate Handover PIN', '1-Tap Absent', 'Monthly Pass'],
@@ -333,7 +323,7 @@
 
 	function selectHeroSuggestion(item: LocationSuggestion) {
 		if (!isInsideBangladesh(item.lat, item.lng)) {
-			toast.warning(isBn ? 'অনুগ্রহ করে সঠিক লোকেশন নির্বাচন করুন' : 'Please select a valid location');
+			toast.warning(t('ui_please_select_a_valid_location'));
 			return;
 		}
 		dropoff = [item.lat, item.lng];
@@ -365,7 +355,7 @@
 
 	function selectDropoffSuggestion(item: LocationSuggestion) {
 		if (!isInsideBangladesh(item.lat, item.lng)) {
-			toast.warning(isBn ? 'অনুগ্রহ করে সঠিক লোকেশন নির্বাচন করুন' : 'Please select a valid location');
+			toast.warning(t('ui_please_select_a_valid_location'));
 			return;
 		}
 		dropoff = [item.lat, item.lng];
@@ -394,7 +384,7 @@
 
 	function selectPickupSuggestion(item: LocationSuggestion) {
 		if (!isInsideBangladesh(item.lat, item.lng)) {
-			toast.warning(isBn ? 'অনুগ্রহ করে সঠিক লোকেশন নির্বাচন করুন' : 'Please select a valid location');
+			toast.warning(t('ui_please_select_a_valid_location'));
 			return;
 		}
 		pickup = [item.lat, item.lng];
@@ -428,7 +418,7 @@
 			case 'stripe':
 			case 'apple_pay':
 			case 'google_pay':
-				return isBn ? 'কার্ড / স্ট্রাইপ' : 'Card / Stripe';
+				return t('ui_card_stripe');
 			default: return t('cod_tag');
 		}
 	}
@@ -531,7 +521,7 @@
 			activeCategory = 'school';
 			kidsSubTab = 'school_mgmt';
 			scrollToElement('ride-booking-studio');
-			toast.info(isBn ? 'স্কুল ম্যানেজমেন্ট ও কিডস সেফরাইড™ হাব ওপেন হয়েছে' : 'School Management & Kids SafeRide™ Hub opened');
+			toast.info(t('ui_school_management_kids_saferide_hub_opened'));
 			return;
 		}
 
@@ -605,7 +595,7 @@
 	function handleMapClick(lat: number, lng: number) {
 		if (activeRide) return;
 		if (!isInsideBangladesh(lat, lng)) {
-			toast.warning(isBn ? 'অনুগ্রহ করে সঠিক ম্যাপ পয়েন্ট নির্বাচন করুন' : 'Please select a valid map location');
+			toast.warning(t('ui_please_select_a_valid_map_location'));
 			return;
 		}
 		if (pinMode === 'pickup') {
@@ -644,7 +634,7 @@
 				const { latitude, longitude } = pos.coords;
 				if (!isInsideBangladesh(latitude, longitude)) {
 					toast.warning(
-						isBn ? 'সঠিক GPS লোকেশন পাওয়া যায়নি' : 'Could not determine valid GPS coordinates'
+						t('ui_could_not_determine_valid_gps_coordinates')
 					);
 					return;
 				}
@@ -673,7 +663,7 @@
 			estimate = null;
 			estimating = false;
 			if (!isSilent) {
-				toast.error(isBn ? 'সঠিক পিকআপ ও গন্তব্য নির্বাচন করুন' : 'Please select valid pickup and drop-off locations');
+				toast.error(t('ui_please_select_valid_pickup_and_drop_off_lo'));
 			}
 			return;
 		}
@@ -767,7 +757,7 @@
 			return;
 		}
 		if (!isInsideBangladesh(pickup[0], pickup[1]) || !isInsideBangladesh(dropoff[0], dropoff[1])) {
-			toast.error(isBn ? 'সঠিক পিকআপ ও গন্তব্য নির্বাচন করুন' : 'Please select valid pickup and drop-off locations');
+			toast.error(t('ui_please_select_valid_pickup_and_drop_off_lo'));
 			return;
 		}
 		if (!estimate) {
@@ -787,9 +777,7 @@
 				toast.error(
 					country.isBd
 						? t('please_enter_a_valid_11digit_bangladeshi_mobile_nu')
-						: isBn
-							? 'সঠিক মোবাইল নম্বর দিন (যেমন +44... বা +1...)'
-							: 'Please enter a valid mobile number for your selected country'
+						: t('ui_please_enter_a_valid_mobile_number_for_you')
 				);
 				return;
 			}
@@ -981,7 +969,7 @@
 						class="rounded-xl text-xs font-bold cursor-pointer gap-1.5 {showLiveRouteMap ? 'border-[#00EB79] text-emerald-600 dark:text-[#00EB79] bg-emerald-500/10' : ''}"
 					>
 						<MapPin class="w-3.5 h-3.5" />
-						<span>{showLiveRouteMap ? (isBn ? 'ম্যাপ লুকান' : 'Hide Live Map') : (isBn ? 'লাইভ রুট ম্যাপ দেখুন' : 'View Live Route Map')}</span>
+						<span>{showLiveRouteMap ? (t('ui_hide_live_map')) : (t('ui_view_live_route_map'))}</span>
 					</Button>
 				{/if}
 				{#if auth.isLoggedIn}

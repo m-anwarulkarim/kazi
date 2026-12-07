@@ -120,7 +120,7 @@
 				<div class="pb-6 border-b border-slate-200 dark:border-white/10">
 					<div class="flex items-center justify-between gap-3 mb-3.5">
 						<h3 class="text-xs font-bold tracking-wide text-[#5B4DFF] dark:text-[#00EB79]">
-							{isBn ? 'আপনার এলাকায় সক্রিয় সার্ভিসসমূহ' : 'Available Services in Your Region'}
+							{t('ui_available_services_in_your_region')}
 							<span class="ml-1.5 text-[10px] font-semibold text-slate-400 dark:text-slate-500">
 								({dynamicServices.length})
 							</span>
@@ -129,7 +129,7 @@
 							<button
 								type="button"
 								onclick={() => slideServices(-1)}
-								aria-label={isBn ? 'বামে স্লাইড করুন' : 'Slide left'}
+								aria-label={t('ui_slide_left')}
 								class="w-7 h-7 rounded-full border border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-white/[0.05] hover:border-[#5B4DFF] dark:hover:border-[#00EB79] text-slate-600 dark:text-slate-300 hover:text-[#5B4DFF] dark:hover:text-[#00EB79] flex items-center justify-center transition-colors cursor-pointer"
 							>
 								<ChevronLeft class="w-4 h-4" />
@@ -137,7 +137,7 @@
 							<button
 								type="button"
 								onclick={() => slideServices(1)}
-								aria-label={isBn ? 'ডানে স্লাইড করুন' : 'Slide right'}
+								aria-label={t('ui_slide_right')}
 								class="w-7 h-7 rounded-full border border-slate-200 dark:border-white/15 bg-slate-50 dark:bg-white/[0.05] hover:border-[#5B4DFF] dark:hover:border-[#00EB79] text-slate-600 dark:text-slate-300 hover:text-[#5B4DFF] dark:hover:text-[#00EB79] flex items-center justify-center transition-colors cursor-pointer"
 							>
 								<ChevronRight class="w-4 h-4" />
@@ -371,7 +371,7 @@
 						<li>
 							<a href="/groups" onclick={onClose} class="flex items-center gap-3 text-sm font-semibold text-slate-800 hover:text-[#5B4DFF] dark:text-white dark:hover:text-[#00EB79] transition-colors group">
 								<Users2 class="w-4 h-4 text-[#5B4DFF] dark:text-[#00EB79] shrink-0 group-hover:scale-110 transition-transform" />
-								<span>{isBn ? 'ফ্যামিলি ও টিম গ্রুপ' : 'Family & Team Groups'}</span>
+								<span>{t('ui_family_team_groups')}</span>
 							</a>
 						</li>
 						<li>

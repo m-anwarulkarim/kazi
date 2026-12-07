@@ -3,7 +3,7 @@
 	import { api } from '$lib/api';
 	import { auth } from '$lib/stores/auth.svelte';
 	import { cart } from '$lib/stores/cart.svelte';
-	import { i18n, formatPrice, formatNumber } from '$lib/i18n/index.svelte.js';
+	import { i18n, formatPrice, formatNumber, t } from '$lib/i18n/index.svelte.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
@@ -69,7 +69,7 @@
 				}
 			}
 		} catch {
-			toast.error(isBn ? 'রিলস লোড করতে ব্যর্থ হয়েছে' : 'Failed to load reels');
+			toast.error(t('ui_failed_to_load_reels'));
 		} finally {
 			loading = false;
 		}
@@ -108,7 +108,7 @@
 
 	async function toggleLike(reel: any) {
 		if (!auth.isLoggedIn) {
-			toast.info(isBn ? 'লাইক দিতে লগইন করুন' : 'Please sign in to like');
+			toast.info(t('ui_please_sign_in_to_like'));
 			return;
 		}
 		try {
@@ -118,7 +118,7 @@
 				reel.like_count = res.data.like_count;
 			}
 		} catch {
-			toast.error(isBn ? 'লাইক আপডেট করা যায়নি' : 'Could not update like');
+			toast.error(t('ui_could_not_update_like'));
 		}
 	}
 
@@ -155,16 +155,16 @@
 			}
 		}
 		await navigator.clipboard?.writeText(url);
-		toast.success(isBn ? 'লিংক কপি হয়েছে!' : 'Reel link copied!');
+		toast.success(t('ui_reel_link_copied'));
 	}
 
 	async function submitUGC() {
 		if (!auth.isLoggedIn) {
-			toast.info(isBn ? 'UGC ভিডিও জমা দিতে লগইন করুন' : 'Sign in to submit UGC');
+			toast.info(t('ui_sign_in_to_submit_ugc'));
 			return;
 		}
 		if (!ugcTitle.trim() || !ugcVideoUrl.trim()) {
-			toast.error(isBn ? 'টাইটেল ও ভিডিও লিংক দিন' : 'Title and video URL are required');
+			toast.error(t('ui_title_and_video_url_are_required'));
 			return;
 		}
 		submittingUGC = true;
@@ -175,7 +175,7 @@
 				video_url: ugcVideoUrl.trim()
 			});
 			if (res.success) {
-				toast.success(isBn ? 'ভিডিও জমা হয়েছে! অনুমোদনের পর পয়েন্ট পাবেন।' : 'UGC submitted! You will earn points upon approval.');
+				toast.success(t('ui_ugc_submitted_you_will_earn_points_upon_ap'));
 				ugcTitle = '';
 				ugcCaption = '';
 				ugcVideoUrl = '';
@@ -185,7 +185,7 @@
 				toast.error(res.message || 'Failed');
 			}
 		} catch {
-			toast.error(isBn ? 'জমা দিতে ব্যর্থ হয়েছে' : 'Submission failed');
+			toast.error(t('ui_submission_failed'));
 		} finally {
 			submittingUGC = false;
 		}
@@ -193,7 +193,7 @@
 </script>
 
 <svelte:head>
-	<title>{isBn ? 'শপেবল রিলস ও স্টোরিজ | KAZI' : 'Shoppable Reels & Stories | KAZI'}</title>
+	<title>{t('ui_shoppable_reels_stories_kazi')}</title>
 </svelte:head>
 
 <div class="min-h-screen bg-slate-950 text-white">
@@ -206,10 +206,10 @@
 				</div>
 				<div>
 					<h1 class="text-base font-extrabold tracking-tight sm:text-lg">
-						{isBn ? 'শপেবল রিলস' : 'Shoppable Reels'}
+						{t('ui_shoppable_reels')}
 					</h1>
 					<p class="hidden text-xs text-slate-400 sm:block">
-						{isBn ? 'ভিডিও দেখুন আর ট্যাপ করেই কার্টে যোগ করুন' : 'Watch & tap product cards to shop instantly'}
+						{t('ui_watch_tap_product_cards_to_shop_instantly')}
 					</p>
 				</div>
 			</div>
@@ -217,15 +217,15 @@
 			<div class="flex items-center gap-2">
 				<a href="/live" class="inline-flex items-center gap-1.5 rounded-xl border border-rose-500/40 bg-rose-500/15 px-3 py-1.5 text-xs font-bold text-rose-300 transition hover:bg-rose-500/25">
 					<Radio class="h-3.5 w-3.5 animate-pulse" />
-					{isBn ? 'লাইভ শপিং' : 'Live Shopping'}
+					{t('ui_live_shopping')}
 				</a>
 				<a href="/creator" class="hidden items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-1.5 text-xs font-semibold text-slate-200 transition hover:bg-white/10 sm:inline-flex">
 					<Sparkles class="h-3.5 w-3.5 text-amber-400" />
-					{isBn ? 'ক্রিয়েটর' : 'Creators'}
+					{t('ui_creators')}
 				</a>
 				<Button size="sm" class="h-8 gap-1.5 rounded-xl bg-emerald-500 text-xs font-bold text-slate-950 hover:bg-emerald-400" onclick={() => (showUGCModal = true)}>
 					<Plus class="h-3.5 w-3.5" />
-					{isBn ? 'ভিডিও দিন ও পয়েন্ট জিতুন' : 'Post & Earn'}
+					{t('ui_post_earn')}
 				</Button>
 			</div>
 		</div>
@@ -268,12 +268,12 @@
 		{:else if reels.length === 0}
 			<div class="my-12 w-full max-w-md rounded-3xl border border-white/10 bg-slate-900/80 p-8 text-center">
 				<Video class="mx-auto mb-3 h-12 w-12 text-slate-500" />
-				<h2 class="text-lg font-bold">{isBn ? 'এখনো কোনো রিলস নেই' : 'No Shoppable Reels Yet'}</h2>
+				<h2 class="text-lg font-bold">{t('ui_no_shoppable_reels_yet')}</h2>
 				<p class="mt-1 text-sm text-slate-400">
-					{isBn ? 'প্রথম ইউজার হিসেবে আপনার প্রিয় পণ্যের রিভিউ ভিডিও আপলোড করে রিওয়ার্ড পয়েন্ট জিতে নিন!' : 'Be the first to upload a product review reel and earn loyalty reward points!'}
+					{t('ui_be_the_first_to_upload_a_product_review_re')}
 				</p>
 				<Button class="mt-4 bg-emerald-500 text-slate-950 hover:bg-emerald-400" onclick={() => (showUGCModal = true)}>
-					{isBn ? 'UGC ভিডিও সাবমিট করুন' : 'Submit UGC Video'}
+					{t('ui_submit_ugc_video')}
 				</Button>
 			</div>
 		{:else}
@@ -370,7 +370,7 @@
 														onclick={() => addProductToCart(reel, prod)}
 														class="shrink-0 rounded-xl bg-emerald-500 px-2.5 py-1.5 text-[11px] font-extrabold text-slate-950 transition hover:bg-emerald-400"
 													>
-														{isBn ? '+ কার্ট' : '+ Add'}
+														{t('ui_add_4')}
 													</button>
 												</div>
 											{/each}
@@ -391,7 +391,7 @@
 										<span class="grid h-11 w-11 place-items-center rounded-full bg-black/50 text-white backdrop-blur-md transition hover:scale-110">
 											<Share2 class="h-5 w-5" />
 										</span>
-										<span class="text-[11px] font-bold">{isBn ? 'শেয়ার' : 'Share'}</span>
+										<span class="text-[11px] font-bold">{t('ui_share_2')}</span>
 									</button>
 
 									<div class="flex flex-col items-center gap-0.5 text-slate-300">
@@ -438,7 +438,7 @@
 			<button type="button" onclick={() => (activeStory = null)} class="absolute right-3 top-3 grid h-8 w-8 place-items-center rounded-full bg-white/10 text-white hover:bg-white/20">
 				<X class="h-4 w-4" />
 			</button>
-			<p class="text-xs font-bold uppercase tracking-wider text-amber-400">{isBn ? '২৪ ঘণ্টার স্টোরি' : '24h Story'}</p>
+			<p class="text-xs font-bold uppercase tracking-wider text-amber-400">{t('ui_lbl_24h_story')}</p>
 			<h3 class="mt-1 text-lg font-extrabold text-white">{isBn && activeStory.title_bn ? activeStory.title_bn : activeStory.title}</h3>
 			<p class="mt-1 text-xs text-slate-300">{activeStory.caption}</p>
 			{#if activeStory.thumbnail_url}
@@ -453,7 +453,7 @@
 								<p class="text-xs font-bold text-emerald-400">{formatPrice(Math.round((prod.price || 0) / 100))}</p>
 							</div>
 							<Button size="sm" class="h-7 bg-emerald-500 text-xs text-slate-950" onclick={() => addProductToCart(activeStory, prod)}>
-								{isBn ? '+ কার্ট' : '+ Add'}
+								{t('ui_add_4')}
 							</Button>
 						</div>
 					{/each}
@@ -470,37 +470,37 @@
 			<div class="flex items-center justify-between">
 				<div class="flex items-center gap-2">
 					<Award class="h-5 w-5 text-amber-400" />
-					<h2 class="text-lg font-extrabold">{isBn ? 'UGC ভিডিও জমা দিন' : 'Submit Review Video'}</h2>
+					<h2 class="text-lg font-extrabold">{t('ui_submit_review_video')}</h2>
 				</div>
 				<button type="button" onclick={() => (showUGCModal = false)} class="rounded-full p-1 text-slate-400 hover:bg-white/10 hover:text-white">
 					<X class="h-5 w-5" />
 				</button>
 			</div>
 			<p class="mt-1 text-xs text-slate-400">
-				{isBn ? 'আপনার আনবক্সিং বা খাবারের রিভিউ ভিডিও দিন — অনুমোদিত হলে ১৫০+ লয়্যালটি পয়েন্ট পাবেন!' : 'Share your unboxing or food review video — earn 150+ loyalty points once approved!'}
+				{t('ui_share_your_unboxing_or_food_review_video_e')}
 			</p>
 
 			<div class="mt-4 space-y-3">
 				<div>
-					<label class="mb-1 block text-xs font-semibold text-slate-300" for="ugc-title">{isBn ? 'ভিডিও শিরোনাম' : 'Video Title'}</label>
-					<Input id="ugc-title" bind:value={ugcTitle} placeholder={isBn ? 'যেমন: দারুণ কাচ্চি বিরিয়ানি রিভিউ' : 'e.g. Best Kacchi Biryani Unboxing'} class="border-white/15 bg-slate-800 text-white" />
+					<label class="mb-1 block text-xs font-semibold text-slate-300" for="ugc-title">{t('ui_video_title')}</label>
+					<Input id="ugc-title" bind:value={ugcTitle} placeholder={t('ui_e_g_best_kacchi_biryani_unboxing')} class="border-white/15 bg-slate-800 text-white" />
 				</div>
 				<div>
-					<label class="mb-1 block text-xs font-semibold text-slate-300" for="ugc-url">{isBn ? 'ভিডিও URL (MP4 / Link)' : 'Video URL (MP4 / Link)'}</label>
+					<label class="mb-1 block text-xs font-semibold text-slate-300" for="ugc-url">{t('ui_video_url_mp4_link')}</label>
 					<Input id="ugc-url" bind:value={ugcVideoUrl} placeholder="https://..." class="border-white/15 bg-slate-800 text-white" />
 				</div>
 				<div>
-					<label class="mb-1 block text-xs font-semibold text-slate-300" for="ugc-cap">{isBn ? 'ক্যাপশন' : 'Caption'}</label>
-					<Input id="ugc-cap" bind:value={ugcCaption} placeholder={isBn ? 'আপনার অভিজ্ঞতা লিখুন...' : 'Share your thoughts...'} class="border-white/15 bg-slate-800 text-white" />
+					<label class="mb-1 block text-xs font-semibold text-slate-300" for="ugc-cap">{t('ui_caption')}</label>
+					<Input id="ugc-cap" bind:value={ugcCaption} placeholder={t('ui_share_your_thoughts')} class="border-white/15 bg-slate-800 text-white" />
 				</div>
 				<Button class="w-full bg-emerald-500 font-bold text-slate-950 hover:bg-emerald-400" disabled={submittingUGC} onclick={submitUGC}>
-					{submittingUGC ? (isBn ? 'জমা হচ্ছে...' : 'Submitting...') : (isBn ? 'ভিডিও জমা দিন' : 'Submit for Reward Points')}
+					{submittingUGC ? (t('ui_submitting_3')) : (t('ui_submit_for_reward_points'))}
 				</Button>
 			</div>
 
 			{#if mySubmissions.length > 0}
 				<div class="mt-5 border-t border-white/10 pt-4">
-					<p class="mb-2 text-xs font-bold text-slate-400">{isBn ? 'আমার জমা দেওয়া ভিডিও' : 'My Submissions'}</p>
+					<p class="mb-2 text-xs font-bold text-slate-400">{t('ui_my_submissions')}</p>
 					<div class="max-h-36 space-y-2 overflow-y-auto">
 						{#each mySubmissions as s (s.id)}
 							<div class="flex items-center justify-between rounded-xl bg-white/5 px-3 py-2 text-xs">

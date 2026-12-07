@@ -166,9 +166,7 @@
       errors.city = t('enter_operating_city_or_area');
     }
     if (useSeparateAccount && normalizedPhone && ownPhoneNormalized && normalizedPhone === ownPhoneNormalized) {
-      errors.phone = isBn
-        ? 'আলাদা অ্যাকাউন্ট খুলতে ভিন্ন মোবাইল নাম্বার দিন'
-        : 'Enter a different phone number to open a separate linked account';
+      errors.phone = t('ui_enter_a_different_phone_number_to_open_a_s');
     }
     if (requiresPasswordFields) {
       if (!password || password.length < 6) {
@@ -226,9 +224,7 @@
         }
         await createRiderDraft();
         toast.success(
-          isBn
-            ? 'নতুন রাইডার অ্যাকাউন্ট তৈরি ও লিংক করা হয়েছে! এখন KYC সম্পন্ন করুন।'
-            : 'New linked rider account created! Please complete KYC onboarding.'
+          t('ui_new_linked_rider_account_created_please_co')
         );
         goto("/rider/onboarding");
         return;
@@ -395,16 +391,14 @@
                   <span>{isBn ? `আপনি ${auth.user?.full_name || 'ইউজার'} (${auth.user?.phone || ''}) হিসেবে লগইন আছেন` : `Logged in as ${auth.user?.full_name || 'User'} (${auth.user?.phone || ''})`}</span>
                 </div>
                 <p class="text-slate-300 text-[11px] leading-relaxed">
-                  {isBn
-                    ? 'একই অ্যাকাউন্টে রাইডার রোল যোগ করুন অথবা নতুন মোবাইল নাম্বার দিয়ে আলাদা লিংকড অ্যাকাউন্ট খুলুন।'
-                    : 'Apply on your current account (multi-role) or register a separate linked account with another phone number.'}
+                  {t('ui_apply_on_your_current_account_multi_role_o')}
                 </p>
               </div>
               <a
                 href={auth.isRider ? "/rider" : "/rider/onboarding"}
                 class="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-xs shrink-0 transition shadow-sm"
               >
-                {auth.isRider ? (isBn ? 'রাইডার পোর্টাল' : 'Rider Portal') : t('go_to_onboarding')}
+                {auth.isRider ? (t('rider_portal')) : t('go_to_onboarding')}
               </a>
             </div>
 
@@ -424,7 +418,7 @@
                   : 'bg-white/[0.04] border-white/10 text-slate-300 hover:bg-white/[0.08]'}"
               >
                 <CheckCircle2 class="w-3.5 h-3.5 shrink-0" />
-                <span>{isBn ? 'বর্তমান অ্যাকাউন্টে আবেদন' : 'Use current account'}</span>
+                <span>{t('ui_use_current_account')}</span>
               </button>
               <button
                 type="button"
@@ -438,7 +432,7 @@
                   : 'bg-white/[0.04] border-white/10 text-slate-300 hover:bg-white/[0.08]'}"
               >
                 <UserPlus class="w-3.5 h-3.5 shrink-0" />
-                <span>{isBn ? 'নতুন নাম্বারে আলাদা অ্যাকাউন্ট খুলুন' : 'Apply with another number'}</span>
+                <span>{t('ui_apply_with_another_number')}</span>
               </button>
             </div>
 
@@ -446,9 +440,7 @@
               <div class="px-3 py-2 rounded-xl bg-cyan-500/15 border border-cyan-400/30 text-cyan-200 text-[11px] font-semibold flex items-center gap-2">
                 <Sparkles class="w-3.5 h-3.5 text-cyan-300 shrink-0" />
                 <span>
-                  {isBn
-                    ? 'নতুন নাম্বার শনাক্ত হয়েছে — আপনার বর্তমান অ্যাকাউন্টের সাথে লিংকড আলাদা রাইডার অ্যাকাউন্ট তৈরি হবে।'
-                    : 'Different phone number detected — a separate linked rider account will be created & linked.'}
+                  {t('ui_different_phone_number_detected_a_separate')}
                 </span>
               </div>
             {/if}
@@ -592,14 +584,14 @@
             <!-- Optional Label for linked sub-account -->
             <div class="space-y-1.5">
               <label for="reg-rider-label" class="text-xs font-bold text-slate-300 flex items-center justify-between">
-                <span>{isBn ? 'অ্যাকাউন্ট লেবেল (ঐচ্ছিক)' : 'Account Label (Optional)'}</span>
-                <span class="text-[10px] text-slate-400">{isBn ? 'সুইচারে দেখাবে' : 'Shown in switcher'}</span>
+                <span>{t('ui_account_label_optional')}</span>
+                <span class="text-[10px] text-slate-400">{t('ui_shown_in_switcher')}</span>
               </label>
               <input
                 id="reg-rider-label"
                 bind:value={accountLabel}
                 type="text"
-                placeholder={isBn ? 'যেমন: রাইডার / কাজ / পরিবার' : 'e.g. Work, Rider, Business'}
+                placeholder={t('ui_e_g_work_rider_business')}
                 class="w-full px-4 py-2.5 rounded-2xl bg-white/[0.05] border border-white/10 text-white placeholder-slate-500 text-sm focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all"
               />
             </div>

@@ -234,7 +234,7 @@
 			deleteTarget = null;
 			loadAll();
 		} catch (err: any) {
-			toast.error(err?.message || (isBn ? 'ডিলিট করা যায়নি' : 'Failed to delete'));
+			toast.error(err?.message || (t('ui_failed_to_delete')));
 		} finally {
 			deleting = false;
 		}
@@ -558,7 +558,7 @@
 												<a
 													href={c.ad_sets_count > 0 ? `/admin/ads/campaigns/${c.id}` : `/admin/ads/ad-sets/create?campaign_id=${c.id}`}
 													class="px-2 py-1 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 text-[10px] font-bold transition-colors"
-													title={c.ad_sets_count > 0 ? (isBn ? 'অ্যাড সেটগুলো দেখুন/এডিট করুন' : 'View/Edit Ad Sets') : t('add_ad_set')}
+													title={c.ad_sets_count > 0 ? (t('ui_view_edit_ad_sets')) : t('add_ad_set')}
 												>
 													{c.ad_sets_count > 0 ? `Sets (${c.ad_sets_count})` : '+ Set'}
 												</a>
@@ -695,7 +695,7 @@
 												<a
 													href="/admin/ads/ad-sets/{s.id}"
 													class="px-2 py-1 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 text-[10px] font-bold transition-colors"
-													title={isBn ? 'এই অ্যাড সেটের ক্রিয়েটিভ দেখুন/যোগ করুন' : 'View or Add Creatives'}
+													title={t('ui_view_or_add_creatives')}
 												>
 													{s.ads_count > 0 ? `Ads (${s.ads_count})` : '+ Creative'}
 												</a>
@@ -877,25 +877,19 @@
 				</span>
 				<span>
 					{deleteTarget?.kind === 'campaign'
-						? (isBn ? 'ক্যাম্পেইন ডিলিট নিশ্চিত করুন' : 'Delete Campaign?')
+						? (t('ui_delete_campaign'))
 						: deleteTarget?.kind === 'ad_set'
-							? (isBn ? 'অ্যাড সেট ডিলিট নিশ্চিত করুন' : 'Delete Ad Set?')
-							: (isBn ? 'অ্যাড ক্রিয়েটিভ ডিলিট নিশ্চিত করুন' : 'Delete Ad Creative?')}
+							? (t('ui_delete_ad_set'))
+							: (t('ui_delete_ad_creative'))}
 				</span>
 			</Dialog.Title>
 			<Dialog.Description class="text-xs text-slate-600 pt-2 leading-relaxed">
 				{#if deleteTarget?.kind === 'campaign'}
-					{isBn
-						? 'এই ক্যাম্পেইনটি ডিলিট করলে এর অধীনে থাকা সব Ad Set এবং Ad Creative স্থায়ীভাবে মুছে যাবে।'
-						: 'Deleting this campaign will permanently remove all its Ad Sets and Ad Creatives.'}
+					{t('ui_deleting_this_campaign_will_permanently_re')}
 				{:else if deleteTarget?.kind === 'ad_set'}
-					{isBn
-						? 'এই অ্যাড সেটটি ডিলিট করলে এর অধীনে থাকা সব Ad Creative স্থায়ীভাবে মুছে যাবে।'
-						: 'Deleting this ad set will permanently remove all Ad Creatives inside it.'}
+					{t('ui_deleting_this_ad_set_will_permanently_remo')}
 				{:else}
-					{isBn
-						? 'আপনি কি নিশ্চিত যে এই অ্যাড ক্রিয়েটিভটি স্থায়ীভাবে ডিলিট করতে চান?'
-						: 'Are you sure you want to permanently delete this ad creative?'}
+					{t('ui_are_you_sure_you_want_to_permanently_delet')}
 				{/if}
 				{#if deleteTarget}
 					<span class="block mt-2.5 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200/80 font-bold text-slate-900">

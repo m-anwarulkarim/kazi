@@ -2,7 +2,7 @@
 	import { afterNavigate, goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { ArrowLeft } from 'lucide-svelte';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t } from '$lib/i18n/index.svelte.js';
 
 	/**
 	 * The back button in the top bar of the admin, merchant and rider panels. It is on every page except the
@@ -22,7 +22,7 @@
 	} = $props();
 
 	const isBn = $derived(i18n.isBangla);
-	const label = $derived(isBn ? 'পিছনে যান' : 'Go back');
+	const label = $derived(t('ui_go_back'));
 	const onHome = $derived(page.url.pathname === home || page.url.pathname === `${home}/`);
 
 	// how many pages of this visit sit behind the current one

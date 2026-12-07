@@ -3,7 +3,7 @@
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { api } from '$lib/api';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import CustomerFloorExplorer from '$lib/components/floorplan/CustomerFloorExplorer.svelte';
 	import { type FloorArea } from '$lib/components/floorplan/types';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -61,7 +61,7 @@
 				selectedTableIds = selectedTableIds.filter((id) => freeIds.includes(id));
 			}
 		} catch {
-			toast.error(isBn ? 'ফ্লোর ম্যাপ লোড করা যায়নি' : 'Could not load floor plan');
+			toast.error(t('ui_could_not_load_floor_plan'));
 		} finally {
 			loading = false;
 		}
@@ -81,7 +81,7 @@
 				selectedTableIds = selectedTableIds.filter((id) => freeIds.includes(id));
 			}
 		} catch {
-			toast.error(isBn ? 'ফ্লোর ম্যাপ লোড করা যায়নি' : 'Could not load floor plan');
+			toast.error(t('ui_could_not_load_floor_plan'));
 		} finally {
 			loading = false;
 		}
@@ -112,7 +112,7 @@
 		if (slot) params.set('time', slot);
 		if (tableIds.length) {
 			params.set('tableIds', tableIds.join(','));
-			toast.success(isBn ? 'টেবিল নির্বাচন সম্পন্ন হয়েছে! বুকিং ফর্মে ফিরে যাওয়া হচ্ছে...' : 'Table selected! Returning to reservation...');
+			toast.success(t('ui_table_selected_returning_to_reservation'));
 		}
 		goto(`/restaurants/${merchantId}?${params.toString()}`);
 	}
@@ -129,17 +129,17 @@
 			<a
 				href="/restaurants/{merchantId}"
 				class="rounded-xl p-2 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 transition-colors"
-				aria-label={isBn ? 'ফিরে যান' : 'Back'}
+				aria-label={t('ui_back')}
 			>
 				<ArrowLeft class="w-5 h-5" />
 			</a>
 			<div>
 				<h1 class="text-base sm:text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
 					<Store class="w-4 h-4 text-[#00B860]" />
-					{merchant?.business_name || (isBn ? 'রেস্টুরেন্ট ফ্লোর প্ল্যান' : 'Restaurant Floor Plan')}
+					{merchant?.business_name || (t('ui_restaurant_floor_plan'))}
 				</h1>
 				<p class="text-xs text-slate-500">
-					{isBn ? 'ইন্টারেক্টিভ ফ্লোর ম্যাপ থেকে সরাসরি পছন্দের টেবিল নির্বাচন করুন' : 'Explore the full architectural layout & pick your table'}
+					{t('ui_explore_the_full_architectural_layout_pick')}
 				</p>
 			</div>
 		</div>
@@ -151,10 +151,10 @@
 					bind:value={party}
 					onchange={() => loadFloor()}
 					class="bg-transparent focus:outline-none cursor-pointer"
-					aria-label={isBn ? 'অতিথি সংখ্যা' : 'Guests'}
+					aria-label={t('ui_guests_8')}
 				>
 					{#each [1, 2, 3, 4, 5, 6, 8, 10, 12] as n}
-						<option value={n}>{n} {isBn ? 'জন' : 'guests'}</option>
+						<option value={n}>{n} {t('ui_guests_3')}</option>
 					{/each}
 				</select>
 			</label>
@@ -166,7 +166,7 @@
 					min={localISO(new Date())}
 					onchange={() => loadFloor()}
 					class="bg-transparent focus:outline-none text-xs"
-					aria-label={isBn ? 'তারিখ' : 'Date'}
+					aria-label={t('ref_col_date')}
 				/>
 			</label>
 			{#if slots.length > 0}
@@ -176,7 +176,7 @@
 						bind:value={slot}
 						onchange={() => reloadSlotOnly()}
 						class="bg-transparent focus:outline-none cursor-pointer"
-						aria-label={isBn ? 'সময়' : 'Time'}
+						aria-label={t('time')}
 					>
 						{#each slots as s (s.time)}
 							<option value={s.time}>{s.label}</option>
@@ -186,7 +186,7 @@
 			{/if}
 			<label class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 py-1.5 text-xs font-bold cursor-pointer">
 				<input type="checkbox" bind:checked={multiTable} class="w-3.5 h-3.5 accent-indigo-500 rounded-sm cursor-pointer" />
-				{isBn ? 'একাধিক টেবিল' : 'Multiple tables'}
+				{t('ui_multiple_tables')}
 			</label>
 			<Button
 				variant="outline"
@@ -194,7 +194,7 @@
 				onclick={() => goto(`/restaurants/${merchantId}`)}
 				class="rounded-xl text-xs font-bold cursor-pointer"
 			>
-				{isBn ? 'মেনু ও রেস্টুরেন্ট' : 'Restaurant Menu'}
+				{t('ui_restaurant_menu')}
 			</Button>
 		</div>
 	</div>
@@ -204,15 +204,15 @@
 		{#if loading}
 			<div class="h-96 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-col items-center justify-center gap-3">
 				<Loader2 class="w-8 h-8 animate-spin text-[#00B860]" />
-				<p class="text-xs font-bold text-slate-500">{isBn ? 'ফ্লোর ম্যাপ তৈরি হচ্ছে...' : 'Loading architectural floor plan...'}</p>
+				<p class="text-xs font-bold text-slate-500">{t('ui_loading_architectural_floor_plan')}</p>
 			</div>
 		{:else if floorAreas.length === 0}
 			<div class="h-96 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-col items-center justify-center p-6 text-center gap-3">
 				<p class="text-sm font-bold text-slate-600 dark:text-slate-300">
 					{#if !bookingEnabled}
-						{isBn ? 'এই রেস্টুরেন্ট এখন অনলাইনে টেবিল বুকিং নিচ্ছে না।' : 'This restaurant is not taking online table bookings right now.'}
+						{t('ui_this_restaurant_is_not_taking_online_table')}
 					{:else if !hasFloorPlan}
-						{isBn ? 'এই রেস্টুরেন্টের এখনো কোনো ডিজিটাল ফ্লোর প্ল্যান প্রকাশ করা হয়নি।' : 'No digital floor plan published for this restaurant yet.'}
+						{t('ui_no_digital_floor_plan_published_for_this_r')}
 					{:else}
 						{isBn ? `এই দিনে ${party} জনের জন্য আর কোনো সময় খালি নেই — অন্য দিন বেছে দেখুন।` : `No available time today for ${party} guests — try another date.`}
 					{/if}
@@ -222,11 +222,11 @@
 						class="rounded-xl bg-[#00EB79] text-[#04110D] font-black"
 						onclick={() => { date = localISO(new Date(Date.now() + 86400000)); loadFloor(); }}
 					>
-						{isBn ? 'আগামীকাল দেখুন' : 'Try tomorrow'}
+						{t('ui_try_tomorrow')}
 					</Button>
 				{:else}
 				<Button class="rounded-xl bg-[#00EB79] text-[#04110D] font-black" onclick={() => goto(`/restaurants/${merchantId}`)}>
-					{isBn ? 'রেস্টুরেন্টে ফিরে যান' : 'Back to Restaurant'}
+					{t('ui_back_to_restaurant')}
 				</Button>
 				{/if}
 			</div>
@@ -238,7 +238,7 @@
 				multiSelect={multiTable}
 				{isBn}
 				restaurantName={merchant?.business_name}
-				subtitle={isBn ? 'সবুজ টেবিলগুলো খালি — আপনার টেবিলটি বেছে নিন' : 'Green tables are available — choose your preferred table'}
+				subtitle={t('ui_green_tables_are_available_choose_your_pre')}
 				onselect={(ids) => (selectedTableIds = ids)}
 				onconfirm={handleTableConfirmed}
 			/>

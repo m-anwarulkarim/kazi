@@ -1,5 +1,5 @@
 import { Wallet } from 'lucide-svelte';
-import { i18n } from '$lib/i18n/index.svelte.js';
+import { i18n, t } from '$lib/i18n/index.svelte.js';
 import type { MerchantSettlement, StatusFilter } from './types';
 
 export function formatTaka(paisa: number | null | undefined): string {
@@ -62,7 +62,7 @@ export function getMethodBadgeStyle(method: string | undefined): { label: string
 		};
 	}
 	return {
-		label: method || (i18n.isBangla ? 'অন্যান্য' : 'Other'),
+		label: method || (t('other')),
 		cls: 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'
 	};
 }
@@ -71,42 +71,42 @@ export function getStatusBadge(status: string): { label: string; cls: string } {
 	switch (status) {
 		case 'completed':
 			return {
-				label: i18n.isBangla ? 'সম্পন্ন' : 'Completed',
+				label: t('mads_status_completed'),
 				cls: 'bg-emerald-100 text-emerald-700 border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30'
 			};
 		case 'processing':
 			return {
-				label: i18n.isBangla ? 'প্রসেসিং' : 'Processing',
+				label: t('processing_105'),
 				cls: 'bg-sky-100 text-sky-700 border-sky-200 dark:bg-sky-500/15 dark:text-sky-300 dark:border-sky-500/30'
 			};
 		case 'awaiting_second_approval':
 			return {
-				label: i18n.isBangla ? 'দ্বিতীয় অনুমোদনের অপেক্ষা' : 'Awaiting 2nd Approval',
+				label: t('ui_awaiting_2nd_approval'),
 				cls: 'bg-violet-100 text-violet-700 border-violet-200 dark:bg-violet-500/15 dark:text-violet-300 dark:border-violet-500/30'
 			};
 		case 'pending':
 			return {
-				label: i18n.isBangla ? 'পেন্ডিং' : 'Pending',
+				label: t('ui_pending_2'),
 				cls: 'bg-amber-100 text-amber-700 border-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/30'
 			};
 		case 'rejected':
 			return {
-				label: i18n.isBangla ? 'রিজেক্টেড' : 'Rejected',
+				label: t('ui_rejected'),
 				cls: 'bg-rose-100 text-rose-700 border-rose-200 dark:bg-rose-500/15 dark:text-rose-300 dark:border-rose-500/30'
 			};
 		case 'failed':
 			return {
-				label: i18n.isBangla ? 'ব্যর্থ' : 'Failed',
+				label: t('failed'),
 				cls: 'bg-rose-100 text-rose-700 border-rose-200 dark:bg-rose-500/15 dark:text-rose-300 dark:border-rose-500/30'
 			};
 		case 'cancelled':
 			return {
-				label: i18n.isBangla ? 'বাতিলকৃত' : 'Cancelled',
+				label: t('ui_cancelled'),
 				cls: 'bg-slate-100 text-slate-700 border-slate-300 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-600'
 			};
 		default:
 			return {
-				label: status || (i18n.isBangla ? 'অজানা' : 'Unknown'),
+				label: status || (t('ui_unknown')),
 				cls: 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'
 			};
 	}

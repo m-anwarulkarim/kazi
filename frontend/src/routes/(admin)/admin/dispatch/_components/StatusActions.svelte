@@ -35,7 +35,7 @@
 			aria-label={isBn ? `${ref} — বিস্তারিত` : `${ref} — details`}
 		>
 			<PanelRight class={icon} />
-			<span class="ml-1">{isBn ? 'বিস্তারিত' : 'Details'}</span>
+			<span class="ml-1">{t('ref_btn_view')}</span>
 		</Button>
 	{/if}
 	{#if !isTerminal(kind, item)}

@@ -14,6 +14,7 @@ import rider from './rider.js';
 import adminOps from './admin_ops.js';
 import adminFinance from './admin_finance.js';
 import adminPlatform from './admin_platform.js';
+import uiStrings from './ui_strings.js';
 
 export const en = {
 	...common,
@@ -28,6 +29,7 @@ export const en = {
 	...adminOps,
 	...adminFinance,
 	...adminPlatform,
+	...uiStrings,
 } as const satisfies Record<string, string>;
 
 export default en;

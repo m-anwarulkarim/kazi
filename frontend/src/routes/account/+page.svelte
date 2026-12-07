@@ -3,7 +3,7 @@
 	import { goto } from '$app/navigation';
 	import { api } from '$lib/api';
 	import { auth } from '$lib/stores/auth.svelte';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import { removeCurrentPushToken } from '$lib/utils/push-notifications';
 	import PasskeyAndSessionsCard from '$lib/components/account/PasskeyAndSessionsCard.svelte';
 	import FamilyAccountCard from '$lib/components/account/FamilyAccountCard.svelte';
@@ -58,7 +58,7 @@
 		a.download = `kazi-personal-data-${new Date().toISOString().slice(0, 10)}.json`;
 		a.click();
 		URL.revokeObjectURL(url);
-		toast.success(isBn ? 'আপনার ব্যক্তিগত ডাটা JSON ফাইল হিসেবে ডাউনলোড হয়েছে' : 'Your personal data has been exported as JSON');
+		toast.success(t('ui_your_personal_data_has_been_exported_as_js'));
 	}
 
 	async function deleteAccount() {
@@ -69,13 +69,13 @@
 			if (res.success) {
 				deleteConfirmOpen = false;
 				auth.logout();
-				toast.success(isBn ? 'আপনার অ্যাকাউন্ট GDPR অনুযায়ী নিরাপদে মুছে ফেলা হয়েছে' : 'Your account has been permanently erased under GDPR');
+				toast.success(t('ui_your_account_has_been_permanently_erased_u'));
 				goto('/');
 			} else {
-				toast.error(res.error || (isBn ? 'অ্যাকাউন্ট ডিলিট করা যায়নি' : 'Failed to delete account'));
+				toast.error(res.error || (t('ui_failed_to_delete_account')));
 			}
 		} catch {
-			toast.error(isBn ? 'সার্ভারে সমস্যা হয়েছে' : 'Server error while deleting account');
+			toast.error(t('ui_server_error_while_deleting_account'));
 		} finally {
 			deleting = false;
 		}
@@ -90,7 +90,7 @@
 </script>
 
 <svelte:head>
-	<title>{isBn ? 'অ্যাকাউন্ট সিকিউরিটি, ফ্যামিলি ও KYC — KAZI' : 'Account Security, Family & KYC — KAZI'}</title>
+	<title>{t('ui_account_security_family_kyc_kazi')}</title>
 </svelte:head>
 
 <div class="max-w-5xl mx-auto px-4 py-6 sm:py-8 space-y-6">
@@ -99,25 +99,23 @@
 		<div>
 			<h1 class="text-xl sm:text-2xl font-black text-slate-900 dark:text-white flex items-center gap-2.5">
 				<ShieldCheck class="w-6 h-6 text-[#00EB79]" />
-				{isBn ? 'অ্যাকাউন্ট সিকিউরিটি, ফ্যামিলি ও প্রাইভেসি' : 'Account Security, Family & Privacy Hub'}
+				{t('ui_account_security_family_privacy_hub')}
 			</h1>
 			<p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-				{isBn
-					? 'Passkey বায়োমেট্রিক লগইন, সক্রিয় ডিভাইস, ফ্যামিলি বাজেট, KYC ভল্ট এবং GDPR ডাটা কন্ট্রোল'
-					: 'Manage biometric passkeys, active device sessions, family budgets, KYC vault, and GDPR controls'}
+				{t('ui_manage_biometric_passkeys_active_device_se')}
 			</p>
 		</div>
 		<div class="flex items-center gap-2">
 			<a href="/wallet">
 				<Button variant="outline" size="sm" class="rounded-xl text-xs font-bold cursor-pointer gap-1.5">
 					<Wallet class="w-3.5 h-3.5 text-[#00EB79]" />
-					{isBn ? 'ওয়ালেট হাব' : 'Wallet Hub'}
+					{t('ui_wallet_hub')}
 				</Button>
 			</a>
 			<a href="/profile">
 				<Button variant="outline" size="sm" class="rounded-xl text-xs font-bold cursor-pointer gap-1.5">
 					<User class="w-3.5 h-3.5" />
-					{isBn ? 'প্রোফাইল দেখুন' : 'Profile'}
+					{t('ui_profile')}
 				</Button>
 			</a>
 		</div>
@@ -133,7 +131,7 @@
 				: 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'}"
 		>
 			<Fingerprint class="w-4 h-4 text-[#00EB79] shrink-0" />
-			<span class="truncate">{isBn ? 'Passkey ও সেশন' : 'Passkeys & Sessions'}</span>
+			<span class="truncate">{t('ui_passkeys_sessions')}</span>
 		</button>
 
 		<button
@@ -144,7 +142,7 @@
 				: 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'}"
 		>
 			<Users class="w-4 h-4 text-indigo-500 shrink-0" />
-			<span class="truncate">{isBn ? 'ফ্যামিলি ও কন্ট্রোল' : 'Family Controls'}</span>
+			<span class="truncate">{t('ui_family_controls')}</span>
 		</button>
 
 		<button
@@ -155,7 +153,7 @@
 				: 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'}"
 		>
 			<FileCheck2 class="w-4 h-4 text-emerald-500 shrink-0" />
-			<span class="truncate">{isBn ? 'KYC ভল্ট' : 'KYC Vault'}</span>
+			<span class="truncate">{t('ui_kyc_vault')}</span>
 		</button>
 
 		<button
@@ -166,7 +164,7 @@
 				: 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'}"
 		>
 			<Lock class="w-4 h-4 text-amber-500 shrink-0" />
-			<span class="truncate">{isBn ? 'প্রাইভেসি ও GDPR' : 'Privacy & GDPR'}</span>
+			<span class="truncate">{t('ui_privacy_gdpr')}</span>
 		</button>
 	</div>
 
@@ -182,17 +180,17 @@
 			<Card class="rounded-3xl border-slate-200 dark:border-slate-800 shadow-sm">
 				<CardHeader class="border-b border-slate-100 dark:border-slate-800 pb-3">
 					<CardTitle class="text-sm sm:text-base font-bold">
-						{isBn ? 'ডাটা ও প্রাইভেসি সম্মতি (Consent Manager)' : 'Data & Privacy Consent Manager'}
+						{t('ui_data_privacy_consent_manager')}
 					</CardTitle>
 				</CardHeader>
 				<CardContent class="p-6 space-y-5">
 					<div class="flex items-center justify-between gap-4">
 						<div>
 							<p class="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
-								{isBn ? 'AI পার্সোনালাইজড রেকমেন্ডেশন' : 'AI Personalized Recommendations'}
+								{t('ui_ai_personalized_recommendations')}
 							</p>
 							<p class="text-[11px] text-slate-500">
-								{isBn ? 'আপনার পছন্দের খাবার ও রেস্তোরাঁ সাজেস্ট করতে' : 'To tailor restaurant, grocery, and offer suggestions'}
+								{t('ui_to_tailor_restaurant_grocery_and_offer_sug')}
 							</p>
 						</div>
 						<Switch checked={aiPersonalization} onCheckedChange={(v) => (aiPersonalization = v)} />
@@ -200,10 +198,10 @@
 					<div class="flex items-center justify-between gap-4">
 						<div>
 							<p class="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
-								{isBn ? 'মার্কেটিং ও প্রমোশনাল অফার' : 'Marketing & Promotional Offers'}
+								{t('ui_marketing_promotional_offers')}
 							</p>
 							<p class="text-[11px] text-slate-500">
-								{isBn ? 'ইমেইল ও পুশ নোটিফিকেশনে ডিসকাউন্ট কুপন' : 'Receive discount coupons via email and push'}
+								{t('ui_receive_discount_coupons_via_email_and_pus')}
 							</p>
 						</div>
 						<Switch checked={marketingConsent} onCheckedChange={(v) => (marketingConsent = v)} />
@@ -211,10 +209,10 @@
 					<div class="flex items-center justify-between gap-4">
 						<div>
 							<p class="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
-								{isBn ? 'লোকেশন হিস্ট্রি' : 'Location History'}
+								{t('ui_location_history')}
 							</p>
 							<p class="text-[11px] text-slate-500">
-								{isBn ? 'দ্রুত ঠিকানা সিলেকশন ও সঠিক ETA-এর জন্য' : 'Improve pickup selection and accurate arrival ETAs'}
+								{t('ui_improve_pickup_selection_and_accurate_arri')}
 							</p>
 						</div>
 						<Switch checked={locationHistory} onCheckedChange={(v) => (locationHistory = v)} />
@@ -226,15 +224,15 @@
 				<CardContent class="p-6 flex flex-wrap items-center justify-between gap-4">
 					<div>
 						<h2 class="text-sm font-bold text-slate-900 dark:text-white">
-							{isBn ? 'আপনার ব্যক্তিগত ডাটা ডাউনলোড করুন (GDPR Export)' : 'Export Your Personal Data (GDPR)'}
+							{t('ui_export_your_personal_data_gdpr')}
 						</h2>
 						<p class="text-xs text-slate-500 mt-0.5">
-							{isBn ? 'অ্যাকাউন্ট প্রোফাইল ও প্রাইভেসি সেটিংস JSON হিসেবে সংরক্ষণ করুন' : 'Download your account details and privacy choices in portable JSON'}
+							{t('ui_download_your_account_details_and_privacy_')}
 						</p>
 					</div>
 					<Button variant="outline" onclick={exportMyData} class="rounded-xl text-xs font-bold cursor-pointer">
 						<Download class="w-4 h-4 mr-1.5" />
-						{isBn ? 'ডাটা ডাউনলোড' : 'Download Data'}
+						{t('ui_download_data')}
 					</Button>
 				</CardContent>
 			</Card>
@@ -243,10 +241,10 @@
 				<CardContent class="p-6 flex flex-wrap items-center justify-between gap-4">
 					<div>
 						<h2 class="text-sm font-bold text-rose-800 dark:text-rose-300">
-							{isBn ? 'স্থায়ীভাবে অ্যাকাউন্ট মুছে ফেলুন (Right to Erasure)' : 'Permanently Delete Account (Right to Erasure)'}
+							{t('ui_permanently_delete_account_right_to_erasur')}
 						</h2>
 						<p class="text-xs text-rose-600/90 dark:text-rose-400 mt-0.5">
-							{isBn ? 'এটি সম্পূর্ণ আপনার অ্যাকাউন্ট, সেশন ও প্রোফাইল স্থায়ীভাবে মুছে দেবে' : 'This action cannot be undone and permanently erases your profile and sessions'}
+							{t('ui_this_action_cannot_be_undone_and_permanent')}
 						</p>
 					</div>
 					<Button
@@ -256,7 +254,7 @@
 						class="rounded-xl text-xs font-bold cursor-pointer"
 					>
 						<Trash2 class="w-4 h-4 mr-1.5" />
-						{isBn ? 'অ্যাকাউন্ট ডিলিট করুন' : 'Delete Account'}
+						{t('ui_delete_account')}
 					</Button>
 				</CardContent>
 			</Card>
@@ -269,20 +267,18 @@
 	<Dialog.Content class="max-w-sm rounded-3xl">
 		<Dialog.Header>
 			<Dialog.Title class="text-rose-600">
-				{isBn ? 'স্থায়ীভাবে অ্যাকাউন্ট ডিলিট করবেন?' : 'Permanently Delete Account?'}
+				{t('ui_permanently_delete_account')}
 			</Dialog.Title>
 			<Dialog.Description class="text-xs pt-1">
-				{isBn
-					? 'সতর্কতা: আপনি কি স্থায়ীভাবে আপনার অ্যাকাউন্ট মুছে ফেলতে চান? এটি আর ফিরিয়ে আনা যাবে না।'
-					: 'Warning: This permanently deletes your account under GDPR Right to Erasure and cannot be undone.'}
+				{t('ui_warning_this_permanently_deletes_your_acco')}
 			</Dialog.Description>
 		</Dialog.Header>
 		<Dialog.Footer class="gap-2 pt-2">
 			<Button variant="outline" onclick={() => (deleteConfirmOpen = false)} class="rounded-xl text-xs cursor-pointer">
-				{isBn ? 'বাতিল' : 'Cancel'}
+				{t('p4_cancel')}
 			</Button>
 			<Button variant="destructive" onclick={deleteAccount} disabled={deleting} class="rounded-xl text-xs font-bold cursor-pointer">
-				{deleting ? (isBn ? 'মুছে ফেলা হচ্ছে...' : 'Deleting...') : (isBn ? 'হ্যাঁ, স্থায়ীভাবে মুছুন' : 'Yes, Delete Permanently')}
+				{deleting ? (t('ui_deleting')) : (t('ui_yes_delete_permanently'))}
 			</Button>
 		</Dialog.Footer>
 	</Dialog.Content>

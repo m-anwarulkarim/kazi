@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
-	import { i18n, formatNumber } from '$lib/i18n/index.svelte.js';
+	import { i18n, formatNumber, t } from '$lib/i18n/index.svelte.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
@@ -61,7 +61,7 @@
 
 	async function createReel() {
 		if (!rTitle.trim() || !rVideoUrl.trim()) {
-			toast.error(isBn ? 'টাইটেল ও ভিডিও লিংক দিন' : 'Title and Video URL required');
+			toast.error(t('ui_title_and_video_url_required'));
 			return;
 		}
 		creatingReel = true;
@@ -77,7 +77,7 @@
 				tags: ['kazi', 'shoppable']
 			});
 			if (res.success) {
-				toast.success(isBn ? 'রিলস পাবলিশ হয়েছে!' : 'Shoppable Reel published!');
+				toast.success(t('ui_shoppable_reel_published'));
 				rTitle = '';
 				rTitleBn = '';
 				rVideoUrl = '';
@@ -93,13 +93,13 @@
 
 	async function deleteReel(id: string) {
 		await api.delete(`/merchants/my/reels/${id}`);
-		toast.success(isBn ? 'ডিলিট হয়েছে' : 'Deleted');
+		toast.success(t('ui_deleted_2'));
 		await loadReels();
 	}
 
 	async function createLiveStream() {
 		if (!lTitle.trim() || !lStreamUrl.trim()) {
-			toast.error(isBn ? 'টাইটেল ও স্ট্রিম URL দিন' : 'Title and Stream URL required');
+			toast.error(t('ui_title_and_stream_url_required'));
 			return;
 		}
 		creatingLive = true;
@@ -114,7 +114,7 @@
 				go_live_now: lGoLiveNow
 			});
 			if (res.success) {
-				toast.success(isBn ? 'লাইভ স্ট্রিম তৈরি হয়েছে!' : 'Live stream created!');
+				toast.success(t('ui_live_stream_created'));
 				lTitle = '';
 				lTitleBn = '';
 				lStreamUrl = '';
@@ -134,21 +134,21 @@
 </script>
 
 <svelte:head>
-	<title>{isBn ? 'শপেবল রিলস ও লাইভ শপিং | KAZI Merchant' : 'Reels & Live Commerce | KAZI Merchant'}</title>
+	<title>{t('ui_reels_live_commerce_kazi_merchant')}</title>
 </svelte:head>
 
 <div class="mx-auto max-w-6xl space-y-6 pb-10">
 	<div class="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
 		<div>
-			<h1 class="text-xl font-black text-slate-900">{isBn ? 'শপেবল রিলস ও লাইভ কমার্স স্টুডিও' : 'Shoppable Reels & Live Commerce Studio'}</h1>
-			<p class="text-xs text-slate-500">{isBn ? 'ভিডিওতে পণ্য ট্যাগ করে সরাসরি বিক্রি বাড়ান' : 'Upload short vertical reels & host live shopping shows with instant Add-to-Cart'}</p>
+			<h1 class="text-xl font-black text-slate-900">{t('ui_shoppable_reels_live_commerce_studio')}</h1>
+			<p class="text-xs text-slate-500">{t('ui_upload_short_vertical_reels_host_live_shop')}</p>
 		</div>
 		<div class="inline-flex rounded-xl bg-slate-100 p-1">
 			<button type="button" onclick={() => (tab = 'reels')} class="rounded-lg px-4 py-1.5 text-xs font-bold {tab === 'reels' ? 'bg-white text-indigo-600 shadow-xs' : 'text-slate-600'}">
-				<Video class="mr-1 inline h-3.5 w-3.5" /> {isBn ? 'শপেবল রিলস' : 'Reels & Stories'}
+				<Video class="mr-1 inline h-3.5 w-3.5" /> {t('ui_reels_stories')}
 			</button>
 			<button type="button" onclick={() => (tab = 'live')} class="rounded-lg px-4 py-1.5 text-xs font-bold {tab === 'live' ? 'bg-white text-rose-600 shadow-xs' : 'text-slate-600'}">
-				<Radio class="mr-1 inline h-3.5 w-3.5" /> {isBn ? 'লাইভ শপিং' : 'Live Streams'}
+				<Radio class="mr-1 inline h-3.5 w-3.5" /> {t('ui_live_streams')}
 			</button>
 		</div>
 	</div>
@@ -156,7 +156,7 @@
 	{#if tab === 'reels'}
 		<div class="grid grid-cols-1 gap-6 lg:grid-cols-5">
 			<div class="space-y-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs lg:col-span-2">
-				<h2 class="text-sm font-extrabold text-slate-900">{isBn ? 'নতুন শপেবল রিল আপলোড' : 'Publish Shoppable Reel / Story'}</h2>
+				<h2 class="text-sm font-extrabold text-slate-900">{t('ui_publish_shoppable_reel_story')}</h2>
 				<Input bind:value={rTitle} placeholder="Title (English)" />
 				<Input bind:value={rTitleBn} placeholder="শিরোনাম (বাংলা - ঐচ্ছিক)" />
 				<Input bind:value={rVideoUrl} placeholder="Video URL (https://.../video.mp4)" />
@@ -164,12 +164,12 @@
 				<Input bind:value={rCaption} placeholder="Caption" />
 				<label class="flex items-center gap-2 text-xs font-semibold text-slate-700">
 					<input type="checkbox" bind:checked={rIsStory} />
-					{isBn ? '২৪ ঘণ্টার স্টোরি হিসেবে পাবলিশ করুন' : 'Publish as 24h Story'}
+					{t('ui_publish_as_24h_story')}
 				</label>
 
 				{#if products.length > 0}
 					<div>
-						<p class="mb-1.5 text-xs font-bold text-slate-700">{isBn ? 'পণ্য ট্যাগ করুন' : 'Tag Products in Video'}</p>
+						<p class="mb-1.5 text-xs font-bold text-slate-700">{t('ui_tag_products_in_video')}</p>
 						<div class="flex max-h-32 flex-wrap gap-1.5 overflow-y-auto rounded-xl border border-slate-100 bg-slate-50 p-2">
 							{#each products as p (p.id)}
 								<button type="button" onclick={() => toggleProd(p.id)} class="rounded-full border px-2.5 py-1 text-[11px] font-semibold {rSelectedProducts.includes(p.id) ? 'border-emerald-500 bg-emerald-500 text-white' : 'border-slate-200 bg-white text-slate-700'}">
@@ -181,14 +181,14 @@
 				{/if}
 
 				<Button class="w-full bg-indigo-600 text-white hover:bg-indigo-500" disabled={creatingReel} onclick={createReel}>
-					<Plus class="mr-1.5 h-4 w-4" /> {creatingReel ? (isBn ? 'পাবলিশ হচ্ছে...' : 'Publishing...') : (isBn ? 'পাবলিশ করুন' : 'Publish Reel')}
+					<Plus class="mr-1.5 h-4 w-4" /> {creatingReel ? (t('ui_publishing')) : (t('ui_publish_reel'))}
 				</Button>
 			</div>
 
 			<div class="space-y-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs lg:col-span-3">
-				<h2 class="text-sm font-extrabold text-slate-900">{isBn ? 'আমার পাবলিশ করা রিলস' : 'Published Reels'} ({reels.length})</h2>
+				<h2 class="text-sm font-extrabold text-slate-900">{t('ui_published_reels')} ({reels.length})</h2>
 				{#if reels.length === 0}
-					<p class="py-8 text-center text-xs text-slate-400">{isBn ? 'কোনো রিলস নেই।' : 'No reels published yet.'}</p>
+					<p class="py-8 text-center text-xs text-slate-400">{t('ui_no_reels_published_yet')}</p>
 				{:else}
 					<div class="space-y-2.5">
 						{#each reels as r (r.id)}
@@ -216,22 +216,22 @@
 	{:else}
 		<div class="grid grid-cols-1 gap-6 lg:grid-cols-5">
 			<div class="space-y-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs lg:col-span-2">
-				<h2 class="text-sm font-extrabold text-slate-900">{isBn ? 'নতুন লাইভ শপিং শো' : 'Create Live Shopping Stream'}</h2>
+				<h2 class="text-sm font-extrabold text-slate-900">{t('ui_create_live_shopping_stream')}</h2>
 				<Input bind:value={lTitle} placeholder="Live Show Title (English)" />
 				<Input bind:value={lTitleBn} placeholder="শো-এর শিরোনাম (বাংলা)" />
 				<Input bind:value={lStreamUrl} placeholder="Stream / Video URL (https://...)" />
 				<Input bind:value={lDesc} placeholder="Show description" />
 				<label class="flex items-center gap-2 text-xs font-semibold text-slate-700">
 					<input type="checkbox" bind:checked={lGoLiveNow} />
-					{isBn ? 'এখনই লাইভ শুরু করুন' : 'Go Live Immediately'}
+					{t('ui_go_live_immediately')}
 				</label>
 				<Button class="w-full bg-rose-600 text-white hover:bg-rose-500" disabled={creatingLive} onclick={createLiveStream}>
-					<Radio class="mr-1.5 h-4 w-4" /> {creatingLive ? '...' : (isBn ? 'লাইভ শো তৈরি করুন' : 'Launch Live Stream')}
+					<Radio class="mr-1.5 h-4 w-4" /> {creatingLive ? '...' : (t('ui_launch_live_stream'))}
 				</Button>
 			</div>
 
 			<div class="space-y-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs lg:col-span-3">
-				<h2 class="text-sm font-extrabold text-slate-900">{isBn ? 'লাইভ স্ট্রিম তালিকা' : 'My Live Streams'}</h2>
+				<h2 class="text-sm font-extrabold text-slate-900">{t('ui_my_live_streams')}</h2>
 				{#each streams as st (st.id)}
 					<div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-100 bg-slate-50 p-3.5">
 						<div>

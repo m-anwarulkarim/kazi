@@ -68,7 +68,7 @@
 		});
 		if (res.success) {
 			toast.success(
-				isBn ? 'নতুন A/B এক্সপেরিমেন্ট সফলভাবে চালু হয়েছে' : 'New A/B experiment launched successfully'
+				t('ui_new_a_b_experiment_launched_successfully')
 			);
 			name = '';
 			description = '';
@@ -111,7 +111,7 @@
 </script>
 
 <svelte:head>
-	<title>{isBn ? 'A/B এক্সপেরিমেন্ট ও টেস্টিং | KAZI Admin' : 'A/B Experiments & Conversion Testing | KAZI Admin'}</title>
+	<title>{t('ui_a_b_experiments_conversion_testing_kazi_ad')}</title>
 </svelte:head>
 
 <div class="max-w-6xl mx-auto space-y-6">
@@ -122,12 +122,10 @@
 				<div class="w-9 h-9 rounded-2xl bg-[#5B4DFF]/10 text-[#5B4DFF] flex items-center justify-center">
 					<FlaskConical class="w-5 h-5 stroke-[2.2]" />
 				</div>
-				<span>{isBn ? 'জিও A/B টেস্টিং ও কনভার্সন অপটিমাইজেশন' : 'Geo A/B Testing & Conversion Experiments'}</span>
+				<span>{t('ui_geo_a_b_testing_conversion_experiments')}</span>
 			</h1>
 			<p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
-				{isBn
-					? 'ডেলিভারি ফি, চেকআউট ফ্লো এবং প্রমোশনাল ব্যানারে ডেটা-ভিত্তিক স্প্লিট পরীক্ষা পরিচালনা করুন।'
-					: 'Run controlled split experiments across delivery fees, checkout flows, and promotional campaigns.'}
+				{t('ui_run_controlled_split_experiments_across_de')}
 			</p>
 		</div>
 	</div>
@@ -140,7 +138,7 @@
 					<FlaskConical class="w-5 h-5" />
 				</div>
 				<div>
-					<p class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">{isBn ? 'মোট টেস্ট' : 'Total Tests'}</p>
+					<p class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">{t('ui_total_tests')}</p>
 					<h3 class="text-xl font-black text-slate-900 dark:text-white">{experiments.length}</h3>
 				</div>
 			</CardContent>
@@ -152,7 +150,7 @@
 					<Activity class="w-5 h-5 animate-pulse" />
 				</div>
 				<div>
-					<p class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">{isBn ? 'সক্রিয় টেস্ট' : 'Active Live'}</p>
+					<p class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">{t('ui_active_live')}</p>
 					<h3 class="text-xl font-black text-emerald-600 dark:text-emerald-400">{runningCount}</h3>
 				</div>
 			</CardContent>
@@ -164,7 +162,7 @@
 					<TrendingUp class="w-5 h-5" />
 				</div>
 				<div>
-					<p class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">{isBn ? 'গড় কনভার্সন বৃদ্ধি' : 'Avg. Lift'}</p>
+					<p class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">{t('ui_avg_lift')}</p>
 					<h3 class="text-xl font-black text-indigo-600 dark:text-indigo-400">+14.2%</h3>
 				</div>
 			</CardContent>
@@ -176,7 +174,7 @@
 					<ShieldCheck class="w-5 h-5" />
 				</div>
 				<div>
-					<p class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">{isBn ? 'কনফিডেন্স লেভেল' : 'Confidence'}</p>
+					<p class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">{t('ui_confidence')}</p>
 					<h3 class="text-xl font-black text-amber-600 dark:text-amber-400">95.0%</h3>
 				</div>
 			</CardContent>
@@ -189,19 +187,19 @@
 			<div class="flex items-center justify-between">
 				<h3 class="text-xs font-bold text-[#5B4DFF] dark:text-violet-400 uppercase tracking-wider flex items-center gap-1.5">
 					<Sparkles class="w-3.5 h-3.5" />
-					<span>{isBn ? 'নতুন A/B টেস্ট কনফিগার করুন' : 'Launch New Conversion Experiment'}</span>
+					<span>{t('ui_launch_new_conversion_experiment')}</span>
 				</h3>
 				<span class="text-[11px] text-slate-400 font-medium">Split ratio: 50% Control vs 50% Variant</span>
 			</div>
 			<div class="flex flex-wrap gap-2.5">
 				<input
 					bind:value={name}
-					placeholder={isBn ? 'পরীক্ষার নাম (যেমন: ফ্রি ডেলিভারি ব্যানার টেস্ট)' : 'Experiment Name (e.g. Free Delivery Banner Test)'}
+					placeholder={t('ui_experiment_name_e_g_free_delivery_banner_t')}
 					class="flex-1 min-w-[240px] h-11 px-3.5 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30 placeholder:text-slate-400"
 				/>
 				<input
 					bind:value={description}
-					placeholder={isBn ? 'সংক্ষিপ্ত বিবরণ বা অনুসিদ্ধান্ত...' : 'Hypothesis / Target metric (e.g. Checkout CTR lift)...'}
+					placeholder={t('ui_hypothesis_target_metric_e_g_checkout_ctr_')}
 					class="flex-1 min-w-[240px] h-11 px-3.5 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30 placeholder:text-slate-400"
 				/>
 				<select
@@ -217,7 +215,7 @@
 					class="h-11 px-5 rounded-2xl bg-[#5B4DFF] hover:bg-[#4d3ee0] text-white text-xs font-bold shadow-md shadow-[#5B4DFF]/25 cursor-pointer"
 				>
 					<Plus class="w-4 h-4 mr-1.5" />
-					{isBn ? 'লঞ্চ করুন' : 'Launch Experiment'}
+					{t('ui_launch_experiment')}
 				</Button>
 			</div>
 		</CardContent>
@@ -234,7 +232,7 @@
 					? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-2xs'
 					: 'text-slate-500 hover:text-slate-800 dark:hover:text-white'}"
 			>
-				{isBn ? 'সকল টেস্ট' : 'All'} ({experiments.length})
+				{t('ui_all')} ({experiments.length})
 			</button>
 			<button
 				type="button"
@@ -243,7 +241,7 @@
 					? 'bg-white dark:bg-slate-700 text-emerald-600 dark:text-emerald-400 shadow-2xs'
 					: 'text-slate-500 hover:text-slate-800 dark:hover:text-white'}"
 			>
-				{isBn ? 'লাইভ চলমান' : 'Running'} ({runningCount})
+				{t('ui_running')} ({runningCount})
 			</button>
 			<button
 				type="button"
@@ -252,7 +250,7 @@
 					? 'bg-white dark:bg-slate-700 text-amber-600 dark:text-amber-400 shadow-2xs'
 					: 'text-slate-500 hover:text-slate-800 dark:hover:text-white'}"
 			>
-				{isBn ? 'স্থগিত' : 'Paused'} ({pausedCount})
+				{t('ui_paused')} ({pausedCount})
 			</button>
 		</div>
 
@@ -261,7 +259,7 @@
 			<Search class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
 			<input
 				bind:value={searchQuery}
-				placeholder={isBn ? 'এক্সপেরিমেন্ট খুঁজুন...' : 'Search experiments...'}
+				placeholder={t('ui_search_experiments')}
 				class="w-full h-9 pl-8.5 pr-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[#5B4DFF]"
 			/>
 		</div>
@@ -272,7 +270,7 @@
 		{#if filteredExperiments.length === 0}
 			<div class="py-12 text-center rounded-3xl border border-dashed border-slate-200 dark:border-slate-800 text-slate-400 space-y-2">
 				<FlaskConical class="w-8 h-8 mx-auto text-slate-300 dark:text-slate-600" />
-				<p class="text-xs font-semibold">{isBn ? 'কোনো এক্সপেরিমেন্ট পাওয়া যায়নি' : 'No experiments found'}</p>
+				<p class="text-xs font-semibold">{t('ui_no_experiments_found')}</p>
 			</div>
 		{:else}
 			{#each filteredExperiments as exp}
@@ -289,7 +287,7 @@
 									{#if exp.status === 'running'}
 										<span class="w-1.5 h-1.5 rounded-full bg-emerald-500 mr-1.5 animate-pulse"></span>
 									{/if}
-									{exp.status === 'running' ? (isBn ? 'লাইভ চলমান' : 'Running') : (isBn ? 'স্থগিত' : 'Paused')}
+									{exp.status === 'running' ? (t('ui_running')) : (t('ui_paused'))}
 								</Badge>
 								<span class="text-[11px] font-mono text-slate-400">
 									{new Date(exp.created_at).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' })}
@@ -297,7 +295,7 @@
 							</div>
 
 							<p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-								{exp.description || (isBn ? '৫০% কন্ট্রোল গ্রুপ বনাম ৫০% ভেরিয়েন্ট এ' : '50% Control Group vs 50% Variant A')}
+								{exp.description || (t('ui_lbl_50_control_group_vs_50_variant_a'))}
 							</p>
 
 							<!-- Traffic Split Progress Indicator -->
@@ -340,7 +338,7 @@
 								class="h-9 px-3 rounded-xl text-xs font-bold cursor-pointer border-indigo-200 text-indigo-700 hover:bg-indigo-50"
 							>
 								<Sparkles class="w-3.5 h-3.5 mr-1" />
-								{isBn ? 'বাকেট টেস্ট' : 'Test Bucket'}
+								{t('ui_test_bucket')}
 							</Button>
 							<Button
 								size="sm"
@@ -350,10 +348,10 @@
 							>
 								{#if exp.status === 'running'}
 									<Pause class="w-3.5 h-3.5 text-amber-600" />
-									<span>{isBn ? 'স্থগিত করুন' : 'Pause'}</span>
+									<span>{t('p4_pause_2')}</span>
 								{:else}
 									<Play class="w-3.5 h-3.5 text-emerald-600" />
-									<span>{isBn ? 'চালু করুন' : 'Resume'}</span>
+									<span>{t('mads_btn_resume')}</span>
 								{/if}
 							</Button>
 						</div>

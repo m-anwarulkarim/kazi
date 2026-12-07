@@ -3,7 +3,7 @@
 	import { api } from '$lib/api';
 	import { auth } from '$lib/stores/auth.svelte';
 	import { cart } from '$lib/stores/cart.svelte';
-	import { i18n, formatPrice, formatNumber } from '$lib/i18n/index.svelte.js';
+	import { i18n, formatPrice, formatNumber, t } from '$lib/i18n/index.svelte.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
@@ -33,7 +33,7 @@
 				}
 			}
 		} catch {
-			toast.error(isBn ? 'লাইভ স্ট্রিম লোড করা যায়নি' : 'Failed to load live streams');
+			toast.error(t('ui_failed_to_load_live_streams'));
 		} finally {
 			loading = false;
 		}
@@ -59,7 +59,7 @@
 	async function likeStream() {
 		if (!activeStream) return;
 		if (!auth.isLoggedIn) {
-			toast.info(isBn ? 'লাইক দিতে লগইন করুন' : 'Please sign in to send hearts');
+			toast.info(t('ui_please_sign_in_to_send_hearts'));
 			return;
 		}
 		const res = await api.post<{ like_count: number }>(`/live-streams/${activeStream.id}/like`, {});
@@ -71,7 +71,7 @@
 	async function sendComment() {
 		if (!activeStream || !commentText.trim()) return;
 		if (!auth.isLoggedIn) {
-			toast.info(isBn ? 'কমেন্ট করতে লগইন করুন' : 'Sign in to chat');
+			toast.info(t('ui_sign_in_to_chat'));
 			return;
 		}
 		sendingComment = true;
@@ -84,7 +84,7 @@
 				commentText = '';
 			}
 		} catch {
-			toast.error(isBn ? 'কমেন্ট পাঠানো যায়নি' : 'Failed to send comment');
+			toast.error(t('ui_failed_to_send_comment'));
 		} finally {
 			sendingComment = false;
 		}
@@ -106,7 +106,7 @@
 </script>
 
 <svelte:head>
-	<title>{isBn ? 'লাইভ কমার্স শপিং | KAZI' : 'Live Shopping Streams | KAZI'}</title>
+	<title>{t('ui_live_shopping_streams_kazi')}</title>
 </svelte:head>
 
 <div class="min-h-screen bg-slate-950 text-white">
@@ -118,18 +118,18 @@
 					<Radio class="h-5 w-5 animate-pulse text-white" />
 				</div>
 				<div>
-					<h1 class="text-xl font-extrabold sm:text-2xl">{isBn ? 'লাইভ শপিং থিয়েটার' : 'Live Shopping Theatre'}</h1>
+					<h1 class="text-xl font-extrabold sm:text-2xl">{t('ui_live_shopping_theatre')}</h1>
 					<p class="text-xs text-slate-400">
-						{isBn ? 'লাইভ ডেমো দেখুন, প্রশ্ন করুন ও সরাসরি ফ্ল্যাশ প্রাইসে অর্ডার করুন' : 'Watch live product demos, chat with hosts & shop pinned flash deals'}
+						{t('ui_watch_live_product_demos_chat_with_hosts_s')}
 					</p>
 				</div>
 			</div>
 			<div class="flex gap-2">
 				<a href="/reels" class="rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs font-bold hover:bg-white/10">
-					{isBn ? 'শপেবল রিলস' : 'Shoppable Reels'}
+					{t('ui_shoppable_reels')}
 				</a>
 				<a href="/creator" class="rounded-xl border border-amber-400/30 bg-amber-500/10 px-3 py-2 text-xs font-bold text-amber-300 hover:bg-amber-500/20">
-					{isBn ? 'ক্রিয়েটর স্টোরফ্রন্ট' : 'Creator Storefronts'}
+					{t('ui_creator_storefronts')}
 				</a>
 			</div>
 		</div>
@@ -141,9 +141,9 @@
 		{:else if !activeStream}
 			<div class="rounded-3xl border border-white/10 bg-slate-900/70 p-10 text-center">
 				<PlayCircle class="mx-auto mb-3 h-12 w-12 text-slate-500" />
-				<h2 class="text-lg font-bold">{isBn ? 'এখন কোনো লাইভ স্ট্রিম চালু নেই' : 'No Live Streams Scheduled'}</h2>
+				<h2 class="text-lg font-bold">{t('ui_no_live_streams_scheduled')}</h2>
 				<p class="mt-1 text-sm text-slate-400">
-					{isBn ? 'মার্চেন্টরা লাইভ শো শুরু করলেই এখানে দেখতে পাবেন।' : 'Merchants can schedule and start live shopping shows from the Merchant Portal.'}
+					{t('ui_merchants_can_schedule_and_start_live_shop')}
 				</p>
 			</div>
 		{:else}
@@ -199,7 +199,7 @@
 							<div class="mt-4">
 								<p class="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-amber-400">
 									<Sparkles class="h-3.5 w-3.5" />
-									{isBn ? 'লাইভ শো-এর পণ্যসমূহ' : 'Featured Live Products'}
+									{t('ui_featured_live_products')}
 								</p>
 								<div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
 									{#each activeStream.products as prod (prod.id)}
@@ -218,7 +218,7 @@
 											</div>
 											<Button size="sm" class="shrink-0 bg-emerald-500 text-xs font-bold text-slate-950 hover:bg-emerald-400" onclick={() => addProduct(prod)}>
 												<ShoppingBag class="mr-1 h-3.5 w-3.5" />
-												{isBn ? 'কিনুন' : 'Add'}
+												{t('ui_add_3')}
 											</Button>
 										</div>
 									{/each}
@@ -231,12 +231,12 @@
 				<!-- Live Chat Panel -->
 				<div class="flex h-[520px] flex-col rounded-3xl border border-white/10 bg-slate-900/90 p-4">
 					<h3 class="border-b border-white/10 pb-3 text-sm font-extrabold">
-						{isBn ? 'লাইভ চ্যাট ও প্রশ্নোত্তর' : 'Live Chat & Q&A'}
+						{t('ui_live_chat_q_a')}
 					</h3>
 					<div class="flex-1 space-y-2.5 overflow-y-auto py-3">
 						{#if comments.length === 0}
 							<p class="py-10 text-center text-xs text-slate-500">
-								{isBn ? 'প্রথম মেসেজটি পাঠান!' : 'Be the first to say hello!'}
+								{t('ui_be_the_first_to_say_hello')}
 							</p>
 						{:else}
 							{#each comments as c (c.id)}
@@ -248,7 +248,7 @@
 						{/if}
 					</div>
 					<form onsubmit={(e) => { e.preventDefault(); void sendComment(); }} class="flex gap-2 border-t border-white/10 pt-3">
-						<Input bind:value={commentText} placeholder={isBn ? 'কিছু লিখুন...' : 'Ask about this product...'} class="border-white/15 bg-slate-800 text-xs text-white" />
+						<Input bind:value={commentText} placeholder={t('ui_ask_about_this_product')} class="border-white/15 bg-slate-800 text-xs text-white" />
 						<Button type="submit" size="sm" class="bg-rose-500 text-white hover:bg-rose-400" disabled={sendingComment}>
 							<Send class="h-4 w-4" />
 						</Button>
@@ -261,7 +261,7 @@
 				<div class="mt-8">
 					<h3 class="mb-3 flex items-center gap-2 text-sm font-extrabold uppercase tracking-wider text-slate-300">
 						<Calendar class="h-4 w-4 text-rose-400" />
-						{isBn ? 'অন্যান্য লাইভ ও আসন্ন শো' : 'More Live & Upcoming Shows'}
+						{t('ui_more_live_upcoming_shows')}
 					</h3>
 					<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
 						{#each streams as st (st.id)}

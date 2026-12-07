@@ -302,19 +302,19 @@
 
 		if (!Number.isFinite(bidBdt) || bidBdt < 1) {
 			toast.error(
-				i18n.isBangla ? 'CPC বিড ন্যূনতম ৳১ হতে হবে' : 'CPC bid must be at least ৳1'
+				t('ui_cpc_bid_must_be_at_least_1')
 			);
 			return;
 		}
 		if (!Number.isFinite(totalBdt) || totalBdt < 100) {
 			toast.error(
-				i18n.isBangla ? 'মোট বাজেট ন্যূনতম ৳১০০ হতে হবে' : 'Total budget must be at least ৳100'
+				t('ui_total_budget_must_be_at_least_100')
 			);
 			return;
 		}
 		if (!Number.isFinite(dailyBdt) || dailyBdt < 50) {
 			toast.error(
-				i18n.isBangla ? 'দৈনিক লিমিট ন্যূনতম ৳৫০ হতে হবে' : 'Daily limit must be at least ৳50'
+				t('ui_daily_limit_must_be_at_least_50')
 			);
 			return;
 		}

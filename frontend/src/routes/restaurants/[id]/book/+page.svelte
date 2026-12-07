@@ -4,7 +4,7 @@
   import { goto } from "$app/navigation";
   import { api } from "$lib/api";
   import { auth } from "$lib/stores/auth.svelte";
-  import { i18n, formatNumber } from "$lib/i18n/index.svelte.js";
+  import { i18n, formatNumber, t } from "$lib/i18n/index.svelte.js";
   import CustomerFloorExplorer from "$lib/components/floorplan/CustomerFloorExplorer.svelte";
   import type { FloorArea } from "$lib/components/floorplan/types";
   import { toast } from "svelte-sonner";
@@ -282,24 +282,20 @@
     e.preventDefault();
     if (!auth.isLoggedIn) {
       toast.error(
-        isBn
-          ? "টেবিল বুক করতে আগে লগইন করুন"
-          : "Please sign in to confirm your booking",
+        t('ui_please_sign_in_to_confirm_your_booking'),
       );
       goto(`/login?redirect=${encodeURIComponent(`/restaurants/${restParam}/book`)}`);
       return;
     }
     if (!selectedSlot) {
       toast.error(
-        isBn ? "একটি খালি সময় নির্বাচন করুন" : "Please select an available time slot",
+        t('ui_please_select_an_available_time_slot'),
       );
       return;
     }
     if (!guestName.trim() || !guestPhone.trim()) {
       toast.error(
-        isBn
-          ? "আপনার নাম ও ফোন নম্বর দিন"
-          : "Please enter your name and phone number",
+        t('ui_please_enter_your_name_and_phone_number'),
       );
       return;
     }
@@ -326,20 +322,18 @@
       );
       if (res.success && res.data?.id) {
         toast.success(
-          isBn
-            ? "টেবিল বুকিং সম্পন্ন হয়েছে! আপনার QR পাস তৈরি হচ্ছে..."
-            : "Table booked! Opening your instant QR pass...",
+          t('ui_table_booked_opening_your_instant_qr_pass'),
         );
         goto(`/dine-in/track/${res.data.id}`);
       } else {
         toast.error(
           res.error ||
-            (isBn ? "বুকিং সম্পন্ন করা যায়নি" : "Could not complete booking"),
+            (t('ui_could_not_complete_booking')),
         );
       }
     } catch {
       toast.error(
-        isBn ? "সার্ভারে সংযোগ করা যায়নি" : "Network error while booking",
+        t('ui_network_error_while_booking'),
       );
     } finally {
       submitting = false;
@@ -358,7 +352,7 @@
 
 <svelte:head>
   <title>
-    {isBn ? "টেবিল বুকিং" : "Book a Table"} | {merchant?.business_name ||
+    {t('ui_book_a_table')} | {merchant?.business_name ||
       "KAZI"}
   </title>
 </svelte:head>
@@ -375,7 +369,7 @@
         <a
           href="/restaurants/{restParam}"
           class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-900 hover:bg-slate-200 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 flex items-center justify-center text-slate-700 dark:text-slate-200 shrink-0 transition-colors"
-          aria-label={isBn ? "মেনুতে ফিরুন" : "Back to Menu"}
+          aria-label={t('ui_back_to_menu_2')}
         >
           <ArrowLeft class="w-4 h-4" />
         </a>
@@ -383,12 +377,12 @@
           <p
             class="text-[10px] font-black uppercase tracking-wider text-emerald-600 dark:text-emerald-400"
           >
-            {isBn ? "ভিজ্যুয়াল টেবিল বুকিং" : "Visual Table Booking"}
+            {t('ui_visual_table_booking')}
           </p>
           <h1
             class="text-sm sm:text-base font-black text-slate-900 dark:text-white truncate"
           >
-            {merchant?.business_name || (isBn ? "রেস্টুরেন্ট" : "Restaurant")}
+            {merchant?.business_name || (t('ui_restaurant'))}
           </h1>
         </div>
       </div>
@@ -397,7 +391,7 @@
         href="/restaurants/{restParam}"
         class="text-xs font-bold text-slate-600 dark:text-slate-300 hover:text-emerald-600 dark:hover:text-emerald-400 shrink-0"
       >
-        {isBn ? "মেনু দেখুন" : "View Menu"}
+        {t('view_menu')}
       </a>
     </div>
   </header>
@@ -415,14 +409,10 @@
         </div>
         <div class="space-y-1">
           <h2 class="text-lg font-black text-slate-900 dark:text-white">
-            {isBn
-              ? "এই মুহূর্তে টেবিল বুকিং চালু নেই"
-              : "Table Booking Unavailable"}
+            {t('ui_table_booking_unavailable')}
           </h2>
           <p class="text-xs text-slate-500 dark:text-slate-400">
-            {isBn
-              ? "আপনি চাইলে সরাসরি মেনু থেকে ডেলিভারি বা পিকআপ অর্ডার করতে পারেন।"
-              : "You can still order Delivery or Pickup directly from the menu."}
+            {t('ui_you_can_still_order_delivery_or_pickup_dir')}
           </p>
         </div>
         <a
@@ -430,7 +420,7 @@
           class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-slate-900 dark:bg-[#00EB79] text-white dark:text-[#04110D] text-xs font-black"
         >
           <ArrowLeft class="w-4 h-4" />
-          {isBn ? "মেনুতে ফিরে যান" : "Back to Menu"}
+          {t('ui_back_to_menu')}
         </a>
       </div>
     {:else}
@@ -446,7 +436,7 @@
                 class="inline-flex items-center gap-1.5 text-xs font-black text-slate-700 dark:text-slate-200"
               >
                 <Users class="w-3.5 h-3.5 text-emerald-500" />
-                {isBn ? "কতজন অতিথি?" : "Guests"}
+                {t('ui_guests_6')}
               </span>
               <div class="inline-flex items-center gap-1.5">
                 <button
@@ -497,7 +487,7 @@
               class="inline-flex items-center gap-1.5 text-xs font-black text-slate-700 dark:text-slate-200"
             >
               <Calendar class="w-3.5 h-3.5 text-emerald-500" />
-              {isBn ? "তারিখ নির্বাচন করুন" : "Date"}
+              {t('ui_date_3')}
             </span>
             <div class="flex items-center gap-2">
               <button
@@ -508,7 +498,7 @@
                   ? 'bg-slate-900 dark:bg-[#00EB79] text-white dark:text-[#04110D] border-slate-900 dark:border-[#00EB79]'
                   : 'bg-slate-50 dark:bg-slate-800/70 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700'}"
               >
-                {isBn ? "আজ" : "Today"}
+                {t('ui_today')}
               </button>
               <button
                 type="button"
@@ -518,7 +508,7 @@
                   ? 'bg-slate-900 dark:bg-[#00EB79] text-white dark:text-[#04110D] border-slate-900 dark:border-[#00EB79]'
                   : 'bg-slate-50 dark:bg-slate-800/70 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700'}"
               >
-                {isBn ? "আগামীকাল" : "Tomorrow"}
+                {t('tomorrow')}
               </button>
               <input
                 type="date"
@@ -538,12 +528,12 @@
               class="inline-flex items-center gap-1.5 text-xs font-black text-slate-700 dark:text-slate-200"
             >
               <Clock class="w-3.5 h-3.5 text-emerald-500" />
-              {isBn ? "খালি সময় বেছে নিন" : "Select Time Slot"}
+              {t('ui_select_time_slot')}
             </span>
             {#if loadingSlots}
               <span class="inline-flex items-center gap-1 text-[11px] text-slate-400">
                 <Loader2 class="w-3 h-3 animate-spin" />
-                {isBn ? "লোড হচ্ছে..." : "Checking..."}
+                {t('ui_checking')}
               </span>
             {/if}
           </div>
@@ -559,9 +549,7 @@
           {:else if slots.length === 0}
             <p class="text-xs text-amber-600 dark:text-amber-400 font-semibold flex items-center gap-1.5">
               <AlertCircle class="w-4 h-4 shrink-0" />
-              {isBn
-                ? "এই তারিখে কোনো খালি স্লট নেই। অন্য তারিখ বেছে নিন।"
-                : "No open time slots on this date. Please try another date."}
+              {t('ui_no_open_time_slots_on_this_date_please_try')}
             </p>
           {:else}
             <div class="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
@@ -600,21 +588,13 @@
               >
                 <Layers class="w-4 h-4 text-emerald-500" />
                 {hasFloorPlan && areas.length > 0
-                  ? isBn
-                    ? "ম্যাপ থেকে পছন্দের টেবিল সিলেক্ট করুন"
-                    : "Tap a Table on the Floor Plan"
-                  : isBn
-                    ? "পছন্দের বসার জায়গা বাছুন"
-                    : "Choose Your Seating Area"}
+                  ? t('ui_tap_a_table_on_the_floor_plan')
+                  : t('ui_choose_your_seating_area')}
               </h2>
               <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
                 {hasFloorPlan && areas.length > 0
-                  ? isBn
-                    ? "সবুজ টেবিলগুলো খালি আছে — ক্লিক করে আপনার টেবিল ঠিক করুন"
-                    : "Green tables are available — tap any table to reserve it"
-                  : isBn
-                    ? "রেস্টুরেন্ট আপনার পছন্দের জায়গায় সেরা টেবিল সাজিয়ে রাখবে"
-                    : "The restaurant will prepare the best matching table for you"}
+                  ? t('ui_green_tables_are_available_tap_any_table_t')
+                  : t('ui_the_restaurant_will_prepare_the_best_match')}
               </p>
             </div>
 
@@ -632,12 +612,8 @@
                   : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'}"
               >
                 {multiTableMode
-                  ? isBn
-                    ? "একাধিক টেবিল: চালু"
-                    : "Multi-Table: ON"
-                  : isBn
-                    ? "একাধিক টেবিল"
-                    : "Combine Tables"}
+                  ? t('ui_multi_table_on')
+                  : t('ui_combine_tables')}
               </button>
             {/if}
           </div>
@@ -649,7 +625,7 @@
               >
                 <Loader2 class="w-6 h-6 animate-spin text-emerald-500" />
                 <p class="text-xs font-bold">
-                  {isBn ? "ফ্লোর ম্যাপ লোড হচ্ছে..." : "Loading live floor plan..."}
+                  {t('ui_loading_live_floor_plan')}
                 </p>
               </div>
             {:else if hasFloorPlan && areas.length > 0}
@@ -718,26 +694,22 @@
             class="rounded-2xl bg-slate-900 dark:bg-slate-950 text-white p-3.5 space-y-2 border border-slate-800"
           >
             <div class="flex items-center justify-between text-[11px] text-slate-400 font-bold">
-              <span>{isBn ? "আপনার বুকিং সারসংক্ষেপ" : "Booking Summary"}</span>
+              <span>{t('ui_booking_summary')}</span>
               <span class="text-emerald-400 inline-flex items-center gap-1">
                 <QrCode class="w-3 h-3" />
-                {isBn ? "ফ্রি QR পাস" : "Instant QR"}
+                {t('ui_instant_qr')}
               </span>
             </div>
 
             <div class="flex flex-wrap items-center gap-2 text-xs font-black">
               <span class="px-2.5 py-1 rounded-lg bg-white/10">
-                {formatNumber(partySize)} {isBn ? "জন" : "Guests"}
+                {formatNumber(partySize)} {t('ui_guests_7')}
               </span>
               <span class="px-2.5 py-1 rounded-lg bg-white/10">
                 {selectedDate === todayStr
-                  ? isBn
-                    ? "আজ"
-                    : "Today"
+                  ? t('ui_today')
                   : selectedDate === tomorrowStr
-                    ? isBn
-                      ? "আগামীকাল"
-                      : "Tomorrow"
+                    ? t('tomorrow')
                     : selectedDate}
               </span>
               {#if selectedSlotLabel}
@@ -750,7 +722,7 @@
             {#if selectedTables.length > 0}
               <div class="pt-1 border-t border-white/10 flex items-center justify-between text-xs">
                 <span class="text-slate-300 font-semibold">
-                  {isBn ? "নির্বাচিত টেবিল:" : "Selected Table:"}
+                  {t('ui_selected_table')}
                 </span>
                 <span class="font-black text-emerald-400">
                   {selectedTables.map((t) => t.code).join(", ")}
@@ -759,19 +731,17 @@
             {:else if !hasFloorPlan || areas.length === 0}
               <div class="pt-1 border-t border-white/10 flex items-center justify-between text-xs">
                 <span class="text-slate-300 font-semibold">
-                  {isBn ? "বসার পছন্দ:" : "Seating:"}
+                  {t('ui_seating')}
                 </span>
                 <span class="font-black text-emerald-400 capitalize">
                   {seatingOptions.find((o) => o.id === seatingPreference)?.[
                     isBn ? "labelBn" : "labelEn"
-                  ] || (isBn ? "যেকোনো সেরা টেবিল" : "Best Available")}
+                  ] || (t('ui_best_available'))}
                 </span>
               </div>
             {:else}
               <p class="text-[11px] text-slate-400">
-                {isBn
-                  ? "ম্যাপ থেকে টেবিল বাছুন, অথবা না বাছলে সেরা টেবিল অটো বরাদ্দ হবে।"
-                  : "Tap a table on the map, or leave blank for best available."}
+                {t('ui_tap_a_table_on_the_map_or_leave_blank_for_')}
               </p>
             {/if}
           </div>
@@ -784,14 +754,14 @@
                 class="text-[11px] font-bold text-slate-600 dark:text-slate-300 flex items-center gap-1.5"
               >
                 <User class="w-3.5 h-3.5 text-slate-400" />
-                {isBn ? "আপনার নাম" : "Guest Name"}
+                {t('ui_guest_name')}
               </label>
               <input
                 id="book-guest-name"
                 type="text"
                 required
                 bind:value={guestName}
-                placeholder={isBn ? "আপনার পুরো নাম লিখুন" : "Enter your full name"}
+                placeholder={t('ui_enter_your_full_name')}
                 class="w-full h-10 px-3.5 rounded-xl text-xs font-semibold bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-white border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
               />
             </div>
@@ -803,7 +773,7 @@
                 class="text-[11px] font-bold text-slate-600 dark:text-slate-300 flex items-center gap-1.5"
               >
                 <Phone class="w-3.5 h-3.5 text-slate-400" />
-                {isBn ? "ফোন নম্বর" : "Phone Number"}
+                {t('phone')}
               </label>
               <input
                 id="book-guest-phone"
@@ -821,7 +791,7 @@
                 class="text-[11px] font-bold text-slate-600 dark:text-slate-300 flex items-center gap-1.5"
               >
                 <Sparkles class="w-3.5 h-3.5 text-amber-500" />
-                {isBn ? "বিশেষ অনুরোধ (ঐচ্ছিক)" : "Occasion / Requests (Optional)"}
+                {t('ui_occasion_requests_optional')}
               </span>
               <div class="flex flex-wrap gap-1.5">
                 {#each occasionChips as chip}
@@ -846,15 +816,13 @@
                 class="text-[11px] font-bold text-slate-600 dark:text-slate-300 flex items-center gap-1.5"
               >
                 <MessageSquare class="w-3.5 h-3.5 text-slate-400" />
-                {isBn ? "অতিরিক্ত নোট" : "Notes"}
+                {t('ui_notes')}
               </label>
               <textarea
                 id="book-notes"
                 rows="2"
                 bind:value={notes}
-                placeholder={isBn
-                  ? "যেমন: অ্যালার্জি বা কেক রেডি রাখার অনুরোধ..."
-                  : "Allergies, seating note, or special setup..."}
+                placeholder={t('ui_allergies_seating_note_or_special_setup')}
                 class="w-full px-3.5 py-2 rounded-xl text-xs font-medium bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-white border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 resize-none"
               ></textarea>
             </div>
@@ -866,13 +834,11 @@
             >
               {#if submitting}
                 <Loader2 class="w-4 h-4 animate-spin" />
-                <span>{isBn ? "বুকিং হচ্ছে..." : "Confirming..."}</span>
+                <span>{t('ui_confirming')}</span>
               {:else}
                 <QrCode class="w-4 h-4" />
                 <span>
-                  {isBn
-                    ? "কনফার্ম করুন ও QR পাস নিন"
-                    : "Confirm & Get QR Pass"}
+                  {t('ui_confirm_get_qr_pass')}
                 </span>
               {/if}
             </button>

@@ -202,11 +202,11 @@
 								<button
 									type="button"
 									onclick={() => onopenzoneaccess?.(d.id, d.full_name)}
-									title={isBn ? 'জোন ও অ্যাক্সেস পরিচালনা করুন' : "Manage this rider's zone & access"}
+									title={t('ui_manage_this_rider_s_zone_access')}
 									class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border bg-violet-50 text-violet-700 border-violet-200 dark:bg-violet-950/60 dark:text-violet-300 dark:border-violet-800 hover:bg-violet-100 dark:hover:bg-violet-900/60 cursor-pointer"
 								>
 									<ShieldQuestion class="w-3 h-3" />
-									{isBn ? 'জোন ও অ্যাক্সেস' : 'Zone & Access'}
+									{t('ui_zone_access')}
 								</button>
 								{/if}
 								{#if d.location_mode === 'working_zone' && dispatchAccess.admin}

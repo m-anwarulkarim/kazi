@@ -488,9 +488,7 @@
                   >
                     {prod.category
                       ? field(prod.category, "name")
-                      : i18n.locale === "bn"
-                        ? "জেনারেল"
-                        : "General"}
+                      : t('ui_general')}
                   </Badge>
                 </Table.Cell>
 

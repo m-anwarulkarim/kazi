@@ -75,7 +75,7 @@
 					size="sm"
 					class="bg-[#00EB79] hover:bg-[#00D16B] text-[#04110D] rounded-xl text-xs sm:text-sm font-black h-8 sm:h-9 px-3 sm:px-4 shadow-md shadow-[#00EB79]/25 flex items-center gap-1 sm:gap-1.5 cursor-pointer whitespace-nowrap transition-transform active:scale-95"
 				>
-					<span class="inline sm:hidden">{i18n.isBangla ? 'কার্ট দেখুন' : 'View Cart'}</span>
+					<span class="inline sm:hidden">{t('ui_view_cart')}</span>
 					<span class="hidden sm:inline">{t('view_cart_and_order')}</span>
 					<ArrowRight class="w-3.5 h-3.5 sm:w-4 sm:h-4 stroke-[2.5]" />
 				</Button>

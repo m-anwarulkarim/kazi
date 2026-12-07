@@ -1,6 +1,6 @@
 import { Banknote, Bike, Bus, Car, CreditCard, Crown, Smartphone, Wallet, Radio, ShieldCheck, MapPin, CheckCircle2, Baby, Sparkles, Plane, Clock } from "lucide-svelte";
 import { isValidCoordinate } from "$lib/utils/geo";
-import { i18n, formatPrice } from "$lib/i18n/index.svelte";
+import { i18n, formatPrice, t } from "$lib/i18n/index.svelte";
 
 export interface RidePreset {
 	label: string;
@@ -178,18 +178,18 @@ export function stepIndex(status?: string): number {
 export function statusBadgeText(status?: string, isBn: boolean = false): string {
 	switch (status) {
 		case 'requested':
-			return isBn ? 'নিকটস্থ ড্রাইভার খোঁজা হচ্ছে...' : 'Finding nearby captain...';
+			return t('ui_finding_nearby_captain');
 		case 'accepted':
-			return isBn ? 'ড্রাইভার নিশ্চিত হয়েছেন!' : 'Captain confirmed!';
+			return t('ui_captain_confirmed');
 		case 'driver_arriving':
-			return isBn ? 'ড্রাইভার পিকআপ পয়েন্টের দিকে আসছেন' : 'Captain arriving at pickup point';
+			return t('ui_captain_arriving_at_pickup_point');
 		case 'in_progress':
-			return isBn ? 'আপনার যাত্রা চলছে' : 'Your trip is in progress';
+			return t('ui_your_trip_is_in_progress');
 		case 'completed':
-			return isBn ? 'যাত্রা সম্পন্ন হয়েছে' : 'Trip completed';
+			return t('ui_trip_completed_3');
 		case 'cancelled':
-			return isBn ? 'রাইড বাতিল হয়েছে' : 'Ride cancelled';
+			return t('ui_ride_cancelled_2');
 		default:
-			return status || (isBn ? 'প্রসেসিং' : 'Processing');
+			return status || (t('processing_105'));
 	}
 }

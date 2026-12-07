@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { untrack, onMount } from 'svelte';
 	import { api } from '$lib/api';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import { country } from '$lib/stores/country.svelte';
 	import { toast } from 'svelte-sonner';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -151,7 +151,7 @@
 			selectedCuisineIds = selectedCuisineIds.filter((x) => x !== id);
 		} else {
 			if (selectedCuisineIds.length >= 5) {
-				toast.error(i18n.isBangla ? 'একটি ডিশে সর্বোচ্চ ৫টি কুইজিন দেওয়া যাবে' : 'Maximum 5 cuisines per dish');
+				toast.error(t('ui_maximum_5_cuisines_per_dish'));
 				return;
 			}
 			selectedCuisineIds = [...selectedCuisineIds, id];
@@ -210,12 +210,12 @@
 			const res = await api.upload<{ url: string }>('/upload?folder=menu', fd);
 			if (res.success && res.data?.url) {
 				onUrl(res.data.url);
-				toast.success(i18n.isBangla ? 'ছবি যোগ হয়েছে' : 'Thumbnail uploaded');
+				toast.success(t('ui_thumbnail_uploaded'));
 			} else {
 				toast.error(res.error || 'Upload failed');
 			}
 		} catch {
-			toast.error(i18n.isBangla ? 'আপলোড ব্যর্থ' : 'Upload failed');
+			toast.error(t('ui_upload_failed'));
 		} finally {
 			input.value = '';
 		}
@@ -267,7 +267,7 @@
 			{ name: 'Jalapenos & Olives', price: 1.0 },
 			{ name: 'Garlic Dip', price: 0.75 }
 		];
-		toast.success(i18n.isBangla ? 'পিজ্জা কাস্টমাইজেশন প্রিসেট যোগ হয়েছে!' : 'Pizza customization preset applied!');
+		toast.success(t('ui_pizza_customization_preset_applied'));
 	}
 
 	function addAddonRow() {
@@ -292,7 +292,7 @@
 		if (!file) return;
 
 		if (file.size > 5 * 1024 * 1024) {
-			toast.error(i18n.isBangla ? 'ছবির সাইজ ৫MB এর বেশি হতে পারবে না' : 'Image size cannot exceed 5MB');
+			toast.error(t('p4_image_size_cannot_exceed_5mb'));
 			input.value = '';
 			return;
 		}
@@ -304,12 +304,12 @@
 			const res = await api.upload<{ url: string }>('/upload?folder=menu', formData);
 			if (res.success && res.data?.url) {
 				form.image_url = res.data.url;
-				toast.success(i18n.isBangla ? 'ছবি আপলোড হয়েছে!' : 'Image uploaded successfully!');
+				toast.success(t('ui_image_uploaded_successfully_2'));
 			} else {
-				toast.error(res.error || (i18n.isBangla ? 'ছবি আপলোড ব্যর্থ' : 'Image upload failed'));
+				toast.error(res.error || (t('p4_image_upload_failed')));
 			}
 		} catch {
-			toast.error(i18n.isBangla ? 'ছবি আপলোড করতে সার্ভার ত্রুটি' : 'Server error while uploading image');
+			toast.error(t('ui_server_error_while_uploading_image'));
 		} finally {
 			uploading = false;
 			input.value = '';
@@ -331,7 +331,7 @@
 			stock_quantity: '',
 			low_stock_threshold: ''
 		};
-		toast.info(i18n.isBangla ? 'ফর্ম ক্লিয়ার করা হয়েছে' : 'Form cleared');
+		toast.info(t('ui_form_cleared'));
 	}
 
 	function submit(e: Event) {
@@ -359,9 +359,9 @@
 <div class="mb-6 bg-white rounded-2xl border border-slate-200/80 p-3 sm:p-4 shadow-xs">
 	<div class="grid grid-cols-3 gap-2">
 		{#each [
-			{ step: 1, title: i18n.isBangla ? '১. কুইজিন' : '1. Cuisine', icon: UtensilsCrossed },
-			{ step: 2, title: i18n.isBangla ? '২. ক্যাটাগরি' : '2. Category', icon: FolderTree },
-			{ step: 3, title: i18n.isBangla ? '৩. ডিশের তথ্য' : '3. Dish Details', icon: Layers }
+			{ step: 1, title: t('ui_lbl_1_cuisine'), icon: UtensilsCrossed },
+			{ step: 2, title: t('ui_lbl_2_category'), icon: FolderTree },
+			{ step: 3, title: t('ui_lbl_3_dish_details'), icon: Layers }
 		] as item}
 			{@const StepIcon = item.icon}
 			{@const active = currentStep === item.step}
@@ -386,15 +386,15 @@
 	<div class="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 space-y-5 shadow-xs">
 		<div>
 			<h2 class="text-base font-black text-slate-900">
-				{i18n.isBangla ? 'ধাপ ১: কোন কুইজিনে এই ডিশটি পড়ে?' : 'Step 1: Which cuisine(s) does this dish belong to?'}
+				{t('ui_step_1_which_cuisine_s_does_this_dish_belo')}
 			</h2>
 			<p class="text-xs text-slate-500 mt-0.5">
-				{i18n.isBangla ? 'একাধিক কুইজিন সিলেক্ট করতে পারবেন (সর্বোচ্চ ৫টি)' : 'Select one or multiple cuisines (up to 5)'}
+				{t('ui_select_one_or_multiple_cuisines_up_to_5')}
 			</p>
 		</div>
 
 		{#if cuisinesLoading}
-			<div class="py-10 text-center text-xs text-slate-400">{i18n.isBangla ? 'কুইজিন লোড হচ্ছে...' : 'Loading cuisines...'}</div>
+			<div class="py-10 text-center text-xs text-slate-400">{t('ui_loading_cuisines_2')}</div>
 		{:else}
 			<div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
 				{#each availableCuisines as c (c.id)}
@@ -425,9 +425,9 @@
 		{/if}
 
 		<div class="flex items-center justify-between pt-4 border-t border-slate-100">
-			<Button type="button" variant="outline" size="sm" onclick={oncancel}>{i18n.isBangla ? 'বাতিল' : 'Cancel'}</Button>
+			<Button type="button" variant="outline" size="sm" onclick={oncancel}>{t('p4_cancel')}</Button>
 			<Button type="button" size="sm" onclick={() => (currentStep = 2)} class="bg-[#5B4DFF] hover:bg-[#4838F5] text-white font-bold">
-				{i18n.isBangla ? 'পরবর্তী ধাপ' : 'Next Step'}
+				{t('next_step')}
 				<ArrowRight class="w-4 h-4 ml-1.5" />
 			</Button>
 		</div>
@@ -437,7 +437,7 @@
 		<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
 			<div>
 				<h2 class="text-base font-black text-slate-900">
-					{i18n.isBangla ? 'ধাপ ২: কোন ক্যাটাগরিতে এই ডিশ দেখাবে?' : 'Step 2: Select Categories (Multi-Select)'}
+					{t('ui_step_2_select_categories_multi_select')}
 				</h2>
 				<p class="text-xs text-slate-500 mt-0.5 inline-flex items-center gap-1 flex-wrap">
 					{#if i18n.isBangla}
@@ -454,8 +454,8 @@
 			{#if categoryPolicy.effective_mode !== 'read_only'}
 				<a href="/merchant/menu/categories/new" class="text-xs font-bold text-[#5B4DFF] hover:underline">
 					+ {categoryPolicy.can_create_root
-						? i18n.isBangla ? 'নতুন ক্যাটাগরি' : 'New Category'
-						: i18n.isBangla ? 'নতুন সাব-ক্যাটাগরি' : 'New Sub-Category'}
+						? t('p4_new_category')
+						: t('ui_new_sub_category_2')}
 				</a>
 			{/if}
 		</div>
@@ -465,7 +465,7 @@
 			<input
 				type="text"
 				bind:value={catSearch}
-				placeholder={i18n.isBangla ? 'ক্যাটাগরি খুঁজুন...' : 'Search categories...'}
+				placeholder={t('ui_search_categories')}
 				class="w-full h-10 pl-9 pr-3 rounded-xl border border-slate-200 text-xs focus:border-[#5B4DFF] focus:outline-none"
 			/>
 		</div>
@@ -473,7 +473,7 @@
 		<div class="space-y-2 max-h-80 overflow-y-auto pr-1">
 			{#if filteredCategories.length === 0}
 				<p class="py-8 text-center text-xs text-slate-400">
-					{i18n.isBangla ? 'কোনো ক্যাটাগরি পাওয়া যায়নি' : 'No categories found'}
+					{t('ui_no_categories_found')}
 				</p>
 			{:else}
 				{#each filteredCategories as c (c.id)}
@@ -515,7 +515,7 @@
 									: 'bg-white text-slate-500 border border-slate-200 hover:border-amber-300'}"
 							>
 								<Star class="w-3 h-3 {isPrimary ? 'fill-amber-500 text-amber-500' : ''}" />
-								<span>{isPrimary ? (i18n.isBangla ? 'প্রধান' : 'Primary') : (i18n.isBangla ? 'প্রধান করুন' : 'Set Primary')}</span>
+								<span>{isPrimary ? (t('ui_primary')) : (t('ui_set_primary'))}</span>
 							</button>
 						{/if}
 					</div>
@@ -525,10 +525,10 @@
 
 		<div class="flex items-center justify-between pt-4 border-t border-slate-100">
 			<Button type="button" variant="outline" size="sm" onclick={() => (currentStep = 1)}>
-				<ArrowLeft class="w-4 h-4 mr-1.5" /> {i18n.isBangla ? 'আগের ধাপ' : 'Back'}
+				<ArrowLeft class="w-4 h-4 mr-1.5" /> {t('ui_back_2')}
 			</Button>
 			<Button type="button" size="sm" onclick={() => (currentStep = 3)} class="bg-[#5B4DFF] hover:bg-[#4838F5] text-white font-bold">
-				{i18n.isBangla ? 'পরবর্তী ধাপ' : 'Next Step'}
+				{t('next_step')}
 				<ArrowRight class="w-4 h-4 ml-1.5" />
 			</Button>
 		</div>
@@ -538,48 +538,48 @@
 	<!-- Main details -->
 	<div class="lg:col-span-2 space-y-6">
 		<section class="bg-white rounded-2xl border border-slate-200/80 p-5 space-y-4 shadow-xs">
-			<h2 class="text-sm font-black text-slate-900">{i18n.isBangla ? 'মূল তথ্য' : 'Basic Details'}</h2>
+			<h2 class="text-sm font-black text-slate-900">{t('ui_basic_details')}</h2>
 			<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
 				<div>
-					<label for="pf-name" class={labelCls}>{i18n.isBangla ? 'ডিশের নাম (English) *' : 'Dish Name (English) *'}</label>
+					<label for="pf-name" class={labelCls}>{t('ui_dish_name_english')}</label>
 					<input id="pf-name" bind:value={form.name} placeholder="e.g. Special Kacchi Biryani" class={inputCls} />
 				</div>
 				<div>
-					<label for="pf-name-bn" class={labelCls}>{i18n.isBangla ? 'ডিশের নাম (বাংলা)' : 'Dish Name (Bengali)'}</label>
-					<input id="pf-name-bn" bind:value={form.name_bn} placeholder={i18n.isBangla ? 'যেমন: স্পেশাল কাচ্চি বিরিয়ানি' : 'e.g. স্পেশাল কাচ্চি বিরিয়ানি'} class={inputCls} />
+					<label for="pf-name-bn" class={labelCls}>{t('ui_dish_name_bengali')}</label>
+					<input id="pf-name-bn" bind:value={form.name_bn} placeholder={t('ui_e_g')} class={inputCls} />
 				</div>
 				<div>
-					<label for="pf-cat" class={labelCls}>{i18n.isBangla ? 'ক্যাটাগরি' : 'Category'}</label>
+					<label for="pf-cat" class={labelCls}>{t('p4_category')}</label>
 					<select id="pf-cat" bind:value={form.category_id} class={inputCls}>
-						<option value="">{i18n.isBangla ? 'ক্যাটাগরি ছাড়া (Uncategorized)' : 'Uncategorized'}</option>
+						<option value="">{t('ui_uncategorized')}</option>
 						{#each allCategoryOptions as c (c.id)}
 							<option value={c.id}>{c.pathLabel}</option>
 						{/each}
 					</select>
 				</div>
 				<div>
-					<label for="pf-dietary" class={labelCls}>{i18n.isBangla ? 'ডায়েটারি ধরন' : 'Dietary Type'}</label>
+					<label for="pf-dietary" class={labelCls}>{t('ui_dietary_type')}</label>
 					<select id="pf-dietary" bind:value={form.dietary_type} class={inputCls}>
-						<option value="NON_VEG">{i18n.isBangla ? 'নন-ভেজ / হালাল (NON_VEG)' : 'Non-Veg / Halal'}</option>
-						<option value="VEG">{i18n.isBangla ? 'ভেজিটেরিয়ান (VEG)' : 'Vegetarian (VEG)'}</option>
-						<option value="SPICY">{i18n.isBangla ? 'স্পাইসি / ঝাল (SPICY)' : 'Spicy'}</option>
+						<option value="NON_VEG">{t('ui_non_veg_halal')}</option>
+						<option value="VEG">{t('ui_vegetarian_veg')}</option>
+						<option value="SPICY">{t('ui_spicy')}</option>
 					</select>
 				</div>
 			</div>
 			<div>
-				<label for="pf-desc" class={labelCls}>{i18n.isBangla ? 'বিবরণ' : 'Description'}</label>
+				<label for="pf-desc" class={labelCls}>{t('p4_description')}</label>
 				<textarea
 					id="pf-desc"
 					bind:value={form.description}
 					rows="3"
-					placeholder={i18n.isBangla ? 'খাবারের উপাদান ও স্বাদের বিবরণ' : 'Description of ingredients and flavor profile'}
+					placeholder={t('ui_description_of_ingredients_and_flavor_prof')}
 					class="w-full p-3 rounded-xl border border-slate-200 text-sm focus:border-[#5B4DFF] focus:outline-none"
 				></textarea>
 			</div>
 		</section>
 
 		<section class="bg-white rounded-2xl border border-slate-200/80 p-5 space-y-4 shadow-xs">
-			<h2 class="text-sm font-black text-slate-900">{i18n.isBangla ? 'মূল্য, স্টক ও প্রস্তুতি' : 'Pricing, Stock & Preparation'}</h2>
+			<h2 class="text-sm font-black text-slate-900">{t('ui_pricing_stock_preparation')}</h2>
 			<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
 				<div>
 					<label for="pf-price" class={labelCls}>{i18n.isBangla ? `বিক্রয় মূল্য (${currSymbol} ${currCode}) *` : `Selling Price (${currSymbol} ${currCode}) *`}</label>
@@ -597,24 +597,24 @@
 					<input id="pf-compare" type="number" min="0" step="0.01" bind:value={form.compare_at_price} placeholder="320" class="{inputCls} font-mono" />
 				</div>
 				<div class="md:col-span-2">
-					<label for="pf-discount-reason" class={labelCls}>{i18n.isBangla ? 'ডিসকাউন্টের কারণ (ঐচ্ছিক, যেমন: নতুন ওপেনিং, ব্ল্যাক ফ্রাইডে)' : 'Discount Reason (optional, e.g. New Opening, Black Friday)'}</label>
+					<label for="pf-discount-reason" class={labelCls}>{t('ui_discount_reason_optional_e_g_new_opening_b')}</label>
 					<input id="pf-discount-reason" type="text" maxlength="120" bind:value={form.discount_reason} placeholder="e.g. New Opening, Black Friday" class={inputCls} />
 				</div>
 				<div>
-					<label for="pf-stock" class={labelCls}>{i18n.isBangla ? 'স্টক পরিমাণ (টি)' : 'Stock Quantity (units)'}</label>
+					<label for="pf-stock" class={labelCls}>{t('ui_stock_quantity_units')}</label>
 					<input id="pf-stock" type="number" min="0" bind:value={form.stock_quantity} placeholder="50" class="{inputCls} font-mono" />
 				</div>
 				<div>
-					<label for="pf-low-stock" class={labelCls}>{i18n.isBangla ? 'মিনিমাম স্টক সতর্কতা (টি)' : 'Low Stock Warning Level'}</label>
+					<label for="pf-low-stock" class={labelCls}>{t('ui_low_stock_warning_level')}</label>
 					<input id="pf-low-stock" type="number" min="0" bind:value={form.low_stock_threshold} placeholder="5" class="{inputCls} font-mono" />
 				</div>
 				<div>
-					<label for="pf-prep" class={labelCls}>{i18n.isBangla ? 'প্রস্তুতির সময় (মিনিট)' : 'Prep Time (minutes)'}</label>
+					<label for="pf-prep" class={labelCls}>{t('ui_prep_time_minutes')}</label>
 					<input id="pf-prep" type="number" min="0" max="240" bind:value={form.prep_time_min} placeholder="20" class="{inputCls} font-mono" />
 				</div>
 				<div>
-					<label for="pf-origin" class={labelCls}>{i18n.isBangla ? 'উৎপত্তির দেশ (ঐচ্ছিক)' : 'Country of origin (optional)'}</label>
-					<CountrySelect id="pf-origin" bind:value={form.country_of_origin} placeholder={i18n.isBangla ? 'নির্বাচন করুন' : 'Not specified'} clearLabel={i18n.isBangla ? 'উল্লেখ নেই' : 'Not specified'} />
+					<label for="pf-origin" class={labelCls}>{t('ui_country_of_origin_optional')}</label>
+					<CountrySelect id="pf-origin" bind:value={form.country_of_origin} placeholder={t('ui_not_specified')} clearLabel={t('ui_not_specified_2')} />
 				</div>
 			</div>
 		</section>
@@ -624,7 +624,7 @@
 			<div class="flex items-center justify-between">
 				<div class="flex items-center gap-2">
 					<Globe class="w-4 h-4 text-blue-600" />
-					<h2 class="text-sm font-black text-slate-900">{i18n.isBangla ? 'গ্লোবাল শিপিং' : 'Global Shipping'}</h2>
+					<h2 class="text-sm font-black text-slate-900">{t('ui_global_shipping')}</h2>
 				</div>
 				<label class="relative inline-flex items-center cursor-pointer">
 					<input type="checkbox" bind:checked={form.is_global_shippable} class="sr-only peer" />
@@ -632,32 +632,30 @@
 				</label>
 			</div>
 			<p class="text-[11px] text-slate-500">
-				{i18n.isBangla
-					? 'এটি চালু করলে এই প্রোডাক্ট গ্লোবাল মার্কেটপ্লেসে আন্তর্জাতিক কাস্টমারদের কাছে শো হবে'
-					: 'Enable this to list this product on the global marketplace for international customers'}
+				{t('ui_enable_this_to_list_this_product_on_the_gl')}
 			</p>
 
 			{#if form.is_global_shippable}
 				<div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-slate-100">
 					<div>
-						<label for="pf-shipping-cat" class={labelCls}>{i18n.isBangla ? 'শিপিং ক্যাটেগরি' : 'Shipping Category'}</label>
+						<label for="pf-shipping-cat" class={labelCls}>{t('ui_shipping_category_2')}</label>
 						<select id="pf-shipping-cat" bind:value={form.shipping_category} class={inputCls}>
-							<option value="dry">{i18n.isBangla ? 'ড্রাই / শুকনো' : 'Dry / Shelf-Stable'}</option>
-							<option value="frozen">{i18n.isBangla ? 'ফ্রোজেন / হিমায়িত' : 'Frozen'}</option>
-							<option value="ambient">{i18n.isBangla ? 'অ্যাম্বিয়েন্ট / সাধারণ' : 'Ambient'}</option>
-							<option value="fragile">{i18n.isBangla ? 'ভঙ্গুর / ফ্রাজাইল' : 'Fragile'}</option>
+							<option value="dry">{t('ui_dry_shelf_stable')}</option>
+							<option value="frozen">{t('ui_frozen')}</option>
+							<option value="ambient">{t('ui_ambient')}</option>
+							<option value="fragile">{t('ui_fragile')}</option>
 						</select>
 					</div>
 					<div>
-						<label for="pf-weight" class={labelCls}>{i18n.isBangla ? 'ওজন (গ্রাম)' : 'Weight (grams)'}</label>
+						<label for="pf-weight" class={labelCls}>{t('ui_weight_grams')}</label>
 						<input id="pf-weight" type="number" min="1" bind:value={form.shipping_weight_gram} placeholder="500" class="{inputCls} font-mono" />
 					</div>
 					<div>
-						<label for="pf-shelf" class={labelCls}>{i18n.isBangla ? 'শেলফ লাইফ (দিন)' : 'Shelf Life (days)'}</label>
+						<label for="pf-shelf" class={labelCls}>{t('ui_shelf_life_days')}</label>
 						<input id="pf-shelf" type="number" min="1" bind:value={form.shelf_life_days} placeholder="90" class="{inputCls} font-mono" />
 					</div>
 					<div>
-						<label for="pf-global-price" class={labelCls}>{i18n.isBangla ? 'গ্লোবাল মূল্য (ঐচ্ছিক)' : 'Global Price (optional)'}</label>
+						<label for="pf-global-price" class={labelCls}>{t('ui_global_price_optional')}</label>
 						<div class="flex gap-2">
 							<input id="pf-global-price" type="number" min="0" step="0.01" bind:value={form.global_price} placeholder="12.99" class="{inputCls} font-mono flex-1" />
 							<select bind:value={form.global_currency} class="w-20 h-10 px-2 rounded-xl border border-slate-200 text-sm bg-white focus:border-[#5B4DFF] focus:outline-none font-mono">
@@ -682,7 +680,7 @@
 				<div class="flex items-center gap-2">
 					<Layers class="w-4 h-4 text-[#5B4DFF]" />
 					<h2 class="text-sm font-black text-slate-900">
-						{i18n.isBangla ? 'কাস্টমাইজেশন (ভ্যারিয়েন্ট ও অ্যাড-অন)' : 'Customizations (Variants & Add-ons)'}
+						{t('ui_customizations_variants_add_ons')}
 					</h2>
 				</div>
 				<div class="flex flex-wrap gap-1.5">
@@ -692,28 +690,26 @@
 						class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 text-[11px] font-bold cursor-pointer"
 					>
 						<UtensilsCrossed class="w-3 h-3 shrink-0" />
-						<span>{i18n.isBangla ? 'পিজ্জা প্রিসেট' : 'Pizza Preset'}</span>
+						<span>{t('ui_pizza_preset')}</span>
 					</button>
 					<button
 						type="button"
 						onclick={addVariantGroup}
 						class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 text-[11px] font-bold cursor-pointer"
 					>
-						+ {i18n.isBangla ? 'ভ্যারিয়েন্ট গ্রুপ' : 'Variant Group'}
+						+ {t('ui_variant_group')}
 					</button>
 					<button
 						type="button"
 						onclick={addAddonRow}
 						class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 text-[11px] font-bold cursor-pointer"
 					>
-						+ {i18n.isBangla ? 'অ্যাড-অন' : 'Add-on'}
+						+ {t('ui_add_on')}
 					</button>
 				</div>
 			</div>
 			<p class="text-[11px] text-slate-500">
-				{i18n.isBangla
-					? 'পিজ্জা (Size, Crust, Half & Half) বা যেকোনো ডিশে (Portion, Spice Level, Drinks, Toppings) কাস্টম অপশন যোগ করুন।'
-					: 'Add custom option groups (Size, Crust, Portion, Half & Half) and paid add-ons for Pizza or any other menu item.'}
+				{t('ui_add_custom_option_groups_size_crust_portio')}
 			</p>
 
 			{#if (form.variants?.length ?? 0) > 0}
@@ -723,12 +719,12 @@
 							<div class="flex flex-wrap items-center gap-2">
 								<input
 									bind:value={vg.name}
-									placeholder={i18n.isBangla ? 'গ্রুপের নাম (যেমন: Size, Crust, Portion)' : 'Group Name (e.g. Size, Crust, Portion)'}
+									placeholder={t('ui_group_name_e_g_size_crust_portion')}
 									class="flex-1 min-w-[160px] h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-bold"
 								/>
 								<label class="flex items-center gap-1.5 text-[11px] font-semibold text-slate-700 cursor-pointer">
 									<input type="checkbox" bind:checked={vg.is_required} />
-									<span>{i18n.isBangla ? 'বাধ্যতামূলক' : 'Required'}</span>
+									<span>{t('ui_required')}</span>
 								</label>
 								<button
 									type="button"
@@ -741,7 +737,7 @@
 							<div class="space-y-1.5 pl-2 border-l-2 border-indigo-200">
 								{#each vg.options as opt, oIdx (oIdx)}
 									<div class="flex flex-wrap items-center gap-2">
-										<label class="w-8 h-8 rounded-lg border border-slate-200 bg-white overflow-hidden flex items-center justify-center shrink-0 cursor-pointer hover:border-[#5B4DFF]" title={i18n.isBangla ? 'ছবি আপলোড করুন' : 'Upload image'}>
+										<label class="w-8 h-8 rounded-lg border border-slate-200 bg-white overflow-hidden flex items-center justify-center shrink-0 cursor-pointer hover:border-[#5B4DFF]" title={t('ui_upload_image_3')}>
 											<input type="file" accept="image/*" class="hidden" onchange={(e) => uploadCustomThumb(e, (url) => (opt.image_url = url))} />
 											{#if opt.image_url}
 												<img src={opt.image_url} alt={opt.name || 'Option'} class="w-full h-full object-cover" />
@@ -751,12 +747,12 @@
 										</label>
 										<input
 											bind:value={opt.name}
-											placeholder={i18n.isBangla ? 'অপশন (যেমন: Large 15")' : 'Option (e.g. Large 15")'}
+											placeholder={t('ui_option_e_g_large_15')}
 											class="flex-1 min-w-[130px] h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs"
 										/>
 										<input
 											bind:value={opt.image_url}
-											placeholder={i18n.isBangla ? 'ছবির URL (ঐচ্ছিক)' : 'Image URL (optional)'}
+											placeholder={t('ui_image_url_optional')}
 											class="w-36 h-8 px-2 rounded-lg border border-slate-200 bg-white text-[11px]"
 										/>
 										<input
@@ -771,7 +767,7 @@
 												type="button"
 												onclick={() => (vg.options = vg.options.filter((_, i) => i !== oIdx))}
 												class="p-1 text-rose-500 hover:bg-rose-50 rounded cursor-pointer inline-flex items-center justify-center"
-												aria-label={i18n.isBangla ? 'অপশন মুছুন' : 'Remove option'}
+												aria-label={t('ui_remove_option')}
 											>
 												<X class="w-3.5 h-3.5" />
 											</button>
@@ -783,7 +779,7 @@
 									onclick={() => (vg.options = [...vg.options, { name: '', price_modifier: 0 }])}
 									class="text-[11px] font-bold text-[#5B4DFF] hover:underline cursor-pointer"
 								>
-									+ {i18n.isBangla ? 'আরও অপশন যোগ করুন' : 'Add Option'}
+									+ {t('ui_add_option')}
 								</button>
 							</div>
 						</div>
@@ -793,10 +789,10 @@
 
 			{#if (form.addons?.length ?? 0) > 0}
 				<div class="space-y-2 pt-2 border-t border-slate-100">
-					<span class="text-xs font-bold text-slate-700 block">{i18n.isBangla ? 'অ্যাড-অন / এক্সট্রা আইটেম' : 'Add-ons / Extra Items'}</span>
+					<span class="text-xs font-bold text-slate-700 block">{t('ui_add_ons_extra_items')}</span>
 					{#each form.addons ?? [] as ad, aIdx (aIdx)}
 						<div class="flex flex-wrap items-center gap-2">
-							<label class="w-8 h-8 rounded-lg border border-slate-200 bg-white overflow-hidden flex items-center justify-center shrink-0 cursor-pointer hover:border-[#5B4DFF]" title={i18n.isBangla ? 'ছবি আপলোড করুন' : 'Upload image'}>
+							<label class="w-8 h-8 rounded-lg border border-slate-200 bg-white overflow-hidden flex items-center justify-center shrink-0 cursor-pointer hover:border-[#5B4DFF]" title={t('ui_upload_image_3')}>
 								<input type="file" accept="image/*" class="hidden" onchange={(e) => uploadCustomThumb(e, (url) => (ad.image_url = url))} />
 								{#if ad.image_url}
 									<img src={ad.image_url} alt={ad.name || 'Add-on'} class="w-full h-full object-cover" />
@@ -806,12 +802,12 @@
 							</label>
 							<input
 								bind:value={ad.name}
-								placeholder={i18n.isBangla ? 'অ্যাড-অন নাম (যেমন: Extra Cheese)' : 'Add-on name (e.g. Extra Cheese)'}
+								placeholder={t('ui_add_on_name_e_g_extra_cheese')}
 								class="flex-1 min-w-[130px] h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs"
 							/>
 							<input
 								bind:value={ad.image_url}
-								placeholder={i18n.isBangla ? 'ছবির URL (ঐচ্ছিক)' : 'Image URL (optional)'}
+								placeholder={t('ui_image_url_optional')}
 								class="w-36 h-8 px-2 rounded-lg border border-slate-200 bg-white text-[11px]"
 							/>
 							<input
@@ -839,13 +835,13 @@
 	<!-- Image -->
 	<div class="space-y-6">
 		<section class="bg-white rounded-2xl border border-slate-200/80 p-5 space-y-3 shadow-xs">
-			<h2 class="text-sm font-black text-slate-900">{i18n.isBangla ? 'ডিশের ছবি' : 'Dish Photo'}</h2>
+			<h2 class="text-sm font-black text-slate-900">{t('ui_dish_photo')}</h2>
 
 			<div class="aspect-square w-full rounded-xl border border-dashed border-slate-200 bg-slate-50 overflow-hidden flex items-center justify-center">
 				{#if form.image_url}
-					<img src={form.image_url} alt={i18n.isBangla ? 'প্রিভিউ' : 'Preview'} class="w-full h-full object-cover" />
+					<img src={form.image_url} alt={t('ui_preview')} class="w-full h-full object-cover" />
 				{:else}
-					<span class="text-xs text-slate-400">{i18n.isBangla ? 'কোনো ছবি নেই' : 'No photo uploaded'}</span>
+					<span class="text-xs text-slate-400">{t('ui_no_photo_uploaded')}</span>
 				{/if}
 			</div>
 
@@ -861,15 +857,15 @@
 				/>
 				{#if uploading}
 					<RefreshCw class="w-3.5 h-3.5 animate-spin" />
-					<span>{i18n.isBangla ? 'আপলোড হচ্ছে...' : 'Uploading...'}</span>
+					<span>{t('uploading')}</span>
 				{:else}
 					<Upload class="w-3.5 h-3.5" />
-					<span>{i18n.isBangla ? 'ফাইল আপলোড' : 'Upload File'}</span>
+					<span>{t('ui_upload_file')}</span>
 				{/if}
 			</label>
 
 			<div>
-				<label for="pf-img" class={labelCls}>{i18n.isBangla ? 'অথবা ছবির URL' : 'Or Photo Image URL'}</label>
+				<label for="pf-img" class={labelCls}>{t('ui_or_photo_image_url')}</label>
 				<input id="pf-img" bind:value={form.image_url} placeholder="https://..." class={inputCls} />
 			</div>
 
@@ -879,7 +875,7 @@
 					onclick={() => (form.image_url = '')}
 					class="text-[11px] font-bold text-rose-600 hover:underline cursor-pointer"
 				>
-					{i18n.isBangla ? 'ছবি সরান' : 'Remove Photo'}
+					{t('ui_remove_photo')}
 				</button>
 			{/if}
 		</section>
@@ -888,14 +884,14 @@
 	<!-- Actions -->
 	<div class="lg:col-span-3 flex justify-between items-center gap-2 pt-4 border-t border-slate-200/80">
 		<Button type="button" variant="ghost" size="sm" onclick={clearForm} class="rounded-xl text-xs text-slate-500 hover:text-rose-600 cursor-pointer">
-			{i18n.isBangla ? 'ফর্ম ক্লিয়ার করুন' : 'Clear Form'}
+			{t('ui_clear_form')}
 		</Button>
 		<div class="flex gap-2">
 			<Button type="button" variant="outline" size="sm" onclick={() => (currentStep = 2)} class="rounded-xl text-xs cursor-pointer">
-				<ArrowLeft class="w-3.5 h-3.5 mr-1" /> {i18n.isBangla ? 'আগের ধাপ' : 'Back'}
+				<ArrowLeft class="w-3.5 h-3.5 mr-1" /> {t('ui_back_2')}
 			</Button>
 			<Button type="button" variant="outline" size="sm" onclick={oncancel} class="rounded-xl text-xs cursor-pointer">
-				{i18n.isBangla ? 'বাতিল' : 'Cancel'}
+				{t('p4_cancel')}
 			</Button>
 			<Button
 				type="submit"
@@ -903,7 +899,7 @@
 				disabled={saving || uploading}
 				class="rounded-xl bg-[#5B4DFF] hover:bg-[#4838F5] text-white text-xs font-bold cursor-pointer"
 			>
-				{saving ? (i18n.isBangla ? 'সংরক্ষণ হচ্ছে...' : 'Saving...') : submitLabel}
+				{saving ? (t('saving')) : submitLabel}
 			</Button>
 		</div>
 	</div>

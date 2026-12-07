@@ -86,7 +86,7 @@
 				type="button"
 				variant="outline"
 				onclick={toggleAudio}
-				title={audioEnabled ? (isBn ? 'অডিও অ্যালার্ট বন্ধ করুন' : 'Mute audio alerts') : (isBn ? 'উচ্চ ঝুঁকিপূর্ণ অ্যালার্টে শব্দ বাজান' : 'Enable audio alerts for high risk')}
+				title={audioEnabled ? (t('ui_mute_audio_alerts')) : (t('ui_enable_audio_alerts_for_high_risk'))}
 				class="h-9 px-3 rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold cursor-pointer {audioEnabled ? 'border-amber-400 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300' : ''}"
 			>
 				{#if audioEnabled}

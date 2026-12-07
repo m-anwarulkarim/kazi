@@ -2,7 +2,7 @@
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
 	import { auth } from '$lib/stores/auth.svelte';
-	import { i18n, formatPrice } from '$lib/i18n/index.svelte.js';
+	import { i18n, formatPrice, t } from '$lib/i18n/index.svelte.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
@@ -114,11 +114,11 @@
 
 	async function placeMarketOrder() {
 		if (!auth.isLoggedIn) {
-			toast.info(isBn ? 'পার্সোনাল শপার বুক করতে লগইন করুন' : 'Please sign in to book a personal shopper');
+			toast.info(t('ui_please_sign_in_to_book_a_personal_shopper'));
 			return;
 		}
 		if (items.length === 0) {
-			toast.error(isBn ? 'কমপক্ষে একটি বাজার আইটেম যোগ করুন' : 'Add at least one market item');
+			toast.error(t('ui_add_at_least_one_market_item'));
 			return;
 		}
 		submitting = true;
@@ -133,7 +133,7 @@
 				shopper_notes: shopperNotes.trim()
 			});
 			if (res.success) {
-				toast.success(isBn ? 'কাঁচাবাজার শপার রিকোয়েস্ট পাঠানো হয়েছে!' : 'Personal shopper request placed!');
+				toast.success(t('ui_personal_shopper_request_placed'));
 				shopperNotes = '';
 				voiceNoteUrl = '';
 				await loadOrders();
@@ -141,7 +141,7 @@
 				toast.error(res.message || 'Failed');
 			}
 		} catch {
-			toast.error(isBn ? 'অর্ডার করতে ব্যর্থ হয়েছে' : 'Failed to create order');
+			toast.error(t('ui_failed_to_create_order'));
 		} finally {
 			submitting = false;
 		}
@@ -150,14 +150,14 @@
 	async function confirmActualPrice(orderId: string) {
 		const res = await api.post(`/fresh-market/orders/${orderId}/confirm-weight`, {});
 		if (res.success) {
-			toast.success(isBn ? 'ওজন ও আসল দাম কনফার্ম হয়েছে! ডেলিভারি আসছে।' : 'Actual weight & price confirmed! Out for delivery.');
+			toast.success(t('ui_actual_weight_price_confirmed_out_for_deli'));
 			await loadOrders();
 		}
 	}
 
 	async function cancelOrder(orderId: string) {
 		await api.post(`/fresh-market/orders/${orderId}/cancel`, {});
-		toast.info(isBn ? 'অর্ডার বাতিল করা হয়েছে' : 'Order cancelled');
+		toast.info(t('ui_order_cancelled'));
 		await loadOrders();
 	}
 </script>
@@ -168,18 +168,18 @@
 			<div>
 				<Badge class="border-emerald-400/30 bg-emerald-500/20 text-emerald-300">
 					<ShoppingBasket class="mr-1.5 h-3.5 w-3.5" />
-					{isBn ? 'কাঁচাবাজার ডিজিটাইজেশন • পার্সোনাল শপার' : 'Wet-Market Personal Shopper'}
+					{t('ui_wet_market_personal_shopper')}
 				</Badge>
 				<h2 class="mt-2 text-2xl font-black tracking-tight sm:text-3xl">
-					{isBn ? 'সরাসরি কাঁচাবাজার থেকে তাজা মাছ, মাংস ও সবজি' : 'Live Wet-Market Shopping with Weight-Verified Pricing'}
+					{t('ui_live_wet_market_shopping_with_weight_verif')}
 				</h2>
 				<p class="mt-1 max-w-2xl text-xs text-emerald-100/80 sm:text-sm">
-					{isBn ? 'একাধিক স্টল (সবজি, মাছ, মাংস, মসলা) একসাথে অর্ডার করুন। শপার বাজারে গিয়ে আসল ওজন ও ভয়েস নোট পাঠালে আপনি কনফার্ম করবেন।' : 'Consolidate multiple market stalls into one order. Your personal shopper weighs items live and sends voice updates before you confirm actual price.'}
+					{t('ui_consolidate_multiple_market_stalls_into_on')}
 				</p>
 			</div>
 			<div class="flex flex-wrap gap-2">
 				<span class="inline-flex items-center gap-1.5 rounded-xl bg-amber-500/20 px-3 py-1.5 text-xs font-bold text-amber-300">
-					<Sun class="h-4 w-4" /> {isBn ? 'মর্নিং এক্সপ্রেস (সকাল ৬–৮টা)' : 'Morning Express (6–8 AM)'}
+					<Sun class="h-4 w-4" /> {t('ui_morning_express_6_8_am')}
 				</span>
 			</div>
 		</div>
@@ -189,7 +189,7 @@
 			<div class="space-y-4 rounded-2xl border border-white/10 bg-white/5 p-5 lg:col-span-3">
 				<div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
 					<div>
-						<label class="mb-1 block text-xs font-bold text-emerald-200" for="wm-market">{isBn ? 'কাঁচাবাজার নির্বাচন' : 'Select Wet Market'}</label>
+						<label class="mb-1 block text-xs font-bold text-emerald-200" for="wm-market">{t('ui_select_wet_market')}</label>
 						<select id="wm-market" bind:value={marketName} class="h-10 w-full rounded-xl border border-white/15 bg-slate-900 px-3 text-xs text-white">
 							{#each MARKETS as m (m.id)}
 								<option value={m.id}>{isBn ? m.bn : m.id}</option>
@@ -197,11 +197,11 @@
 						</select>
 					</div>
 					<div>
-						<label class="mb-1 block text-xs font-bold text-emerald-200" for="wm-slot">{isBn ? 'ডেলিভারি স্লট' : 'Delivery Slot'}</label>
+						<label class="mb-1 block text-xs font-bold text-emerald-200" for="wm-slot">{t('ui_delivery_slot')}</label>
 						<select id="wm-slot" bind:value={deliverySlot} class="h-10 w-full rounded-xl border border-white/15 bg-slate-900 px-3 text-xs text-white">
-							<option value="morning_express">{isBn ? 'ভোরের মর্নিং এক্সপ্রেস (৬টা - ৮টা)' : 'Morning Express (6 AM - 8 AM)'}</option>
-							<option value="standard">{isBn ? 'স্ট্যান্ডার্ড (৪৫-৬০ মিনিট)' : 'Standard Fresh (45-60 mins)'}</option>
-							<option value="evening">{isBn ? 'সন্ধ্যার বাজার (৫টা - ৭টা)' : 'Evening Slot (5 PM - 7 PM)'}</option>
+							<option value="morning_express">{t('ui_morning_express_6_am_8_am')}</option>
+							<option value="standard">{t('ui_standard_fresh_45_60_mins')}</option>
+							<option value="evening">{t('ui_evening_slot_5_pm_7_pm')}</option>
 						</select>
 					</div>
 				</div>
@@ -209,7 +209,7 @@
 				<!-- Multi-Stall Consolidation -->
 				<div>
 					<p class="mb-2 flex items-center gap-1.5 text-xs font-bold text-emerald-200">
-						<Store class="h-3.5 w-3.5" /> {isBn ? 'মাল্টি-স্টল কনসোলিডেশন (কোন কোন স্টল থেকে কিনবেন)' : 'Multi-Stall Consolidation'}
+						<Store class="h-3.5 w-3.5" /> {t('ui_multi_stall_consolidation')}
 					</p>
 					<div class="flex flex-wrap gap-2">
 						{#each STALL_TYPES as st (st.key)}
@@ -226,7 +226,7 @@
 
 				<!-- Market Shopping List -->
 				<div class="space-y-2">
-					<p class="text-xs font-bold text-emerald-200">{isBn ? 'বাজারের তালিকা (আনুমানিক ওজন ও দাম)' : 'Market List (Estimated Weight & Price)'}</p>
+					<p class="text-xs font-bold text-emerald-200">{t('ui_market_list_estimated_weight_price')}</p>
 					{#each items as item, idx (idx)}
 						<div class="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-slate-900/70 px-3 py-2 text-xs">
 							<div class="min-w-0 flex-1">
@@ -241,7 +241,7 @@
 					{/each}
 
 					<div class="grid grid-cols-1 gap-2 pt-1 sm:grid-cols-12">
-						<Input bind:value={newItemName} placeholder={isBn ? 'যেমন: ইলিশ মাছ / লাউ' : 'Item name (e.g. Hilsa)'} class="border-white/15 bg-slate-900 text-xs text-white sm:col-span-5" />
+						<Input bind:value={newItemName} placeholder={t('ui_item_name_e_g_hilsa')} class="border-white/15 bg-slate-900 text-xs text-white sm:col-span-5" />
 						<Input bind:value={newItemWeight} placeholder="1 kg" class="border-white/15 bg-slate-900 text-xs text-white sm:col-span-2" />
 						<Input type="number" bind:value={newItemPrice} placeholder="BDT" class="border-white/15 bg-slate-900 text-xs text-white sm:col-span-2" />
 						<select bind:value={newItemStall} class="h-9 rounded-md border border-white/15 bg-slate-900 px-2 text-xs text-white sm:col-span-2">
@@ -256,20 +256,20 @@
 				</div>
 
 				<div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-					<Input bind:value={shopperNotes} placeholder={isBn ? 'শপারের জন্য নির্দেশনা (যেমন: কম কাটা মাছ)' : 'Notes (e.g. cut medium pieces)'} class="border-white/15 bg-slate-900 text-xs text-white" />
+					<Input bind:value={shopperNotes} placeholder={t('ui_notes_e_g_cut_medium_pieces')} class="border-white/15 bg-slate-900 text-xs text-white" />
 					<div class="relative">
 						<Mic class="absolute left-3 top-2.5 h-4 w-4 text-emerald-400" />
-						<Input bind:value={voiceNoteUrl} placeholder={isBn ? 'ভয়েস নোট লিংক (ঐচ্ছিক)' : 'Optional voice note URL'} class="border-white/15 bg-slate-900 pl-9 text-xs text-white" />
+						<Input bind:value={voiceNoteUrl} placeholder={t('ui_optional_voice_note_url')} class="border-white/15 bg-slate-900 pl-9 text-xs text-white" />
 					</div>
 				</div>
 
 				<div class="flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-4">
 					<div>
-						<p class="text-[11px] text-slate-400">{isBn ? 'আনুমানিক মোট বিল' : 'Estimated Total'}</p>
+						<p class="text-[11px] text-slate-400">{t('ui_estimated_total')}</p>
 						<p class="text-xl font-black text-emerald-400">{formatPrice(estimatedTotalBdt)}</p>
 					</div>
 					<Button class="bg-emerald-500 px-6 font-extrabold text-slate-950 hover:bg-emerald-400" disabled={submitting} onclick={placeMarketOrder}>
-						{submitting ? (isBn ? 'পাঠানো হচ্ছে...' : 'Booking...') : (isBn ? 'পার্সোনাল শপার বুক করুন' : 'Book Personal Shopper')}
+						{submitting ? (t('ui_booking')) : (t('ui_book_personal_shopper'))}
 					</Button>
 				</div>
 			</div>
@@ -278,17 +278,17 @@
 			<div class="space-y-3 rounded-2xl border border-white/10 bg-slate-950/60 p-5 lg:col-span-2">
 				<h3 class="flex items-center gap-2 text-sm font-extrabold text-white">
 					<Scale class="h-4 w-4 text-amber-400" />
-					{isBn ? 'আমার কাঁচাবাজার অর্ডার ও ওজন কনফার্মেশন' : 'Live Market Orders & Weight Review'}
+					{t('ui_live_market_orders_weight_review')}
 				</h3>
 				{#if !auth.isLoggedIn}
 					<p class="py-8 text-center text-xs text-slate-400">
-						{isBn ? 'আপনার কাঁচাবাজার অর্ডার ও ওজন অ্যাডজাস্টমেন্ট দেখতে লগইন করুন।' : 'Sign in to track your wet-market orders and confirm actual weights.'}
+						{t('ui_sign_in_to_track_your_wet_market_orders_an')}
 					</p>
 				{:else if loading}
-					<p class="py-6 text-center text-xs text-slate-400">{isBn ? 'লোড হচ্ছে...' : 'Loading...'}</p>
+					<p class="py-6 text-center text-xs text-slate-400">{t('loading')}</p>
 				{:else if orders.length === 0}
 					<p class="py-8 text-center text-xs text-slate-400">
-						{isBn ? 'এখনো কোনো কাঁচাবাজার অর্ডার নেই।' : 'No fresh market orders yet.'}
+						{t('ui_no_fresh_market_orders_yet')}
 					</p>
 				{:else}
 					<div class="max-h-[420px] space-y-3 overflow-y-auto pr-1">
@@ -308,11 +308,11 @@
 								</div>
 								<div class="mt-2 flex items-center justify-between rounded-xl bg-black/30 px-3 py-2">
 									<div>
-										<span class="text-[10px] text-slate-400">{isBn ? 'আনুমানিক' : 'Est.'}: </span>
+										<span class="text-[10px] text-slate-400">{t('ui_est')}: </span>
 										<span class="font-bold">{formatPrice(Math.round((ord.estimated_total || 0) / 100))}</span>
 									</div>
 									<div>
-										<span class="text-[10px] text-amber-300">{isBn ? 'আসল ওজন বিল' : 'Actual'}: </span>
+										<span class="text-[10px] text-amber-300">{t('ui_actual')}: </span>
 										<span class="font-black text-emerald-400">{formatPrice(Math.round((ord.actual_total || 0) / 100))}</span>
 									</div>
 								</div>
@@ -324,10 +324,10 @@
 								{#if ord.status === 'review'}
 									<div class="mt-2.5 flex gap-2">
 										<Button size="sm" class="h-8 flex-1 bg-emerald-500 text-xs font-bold text-slate-950 hover:bg-emerald-400" onclick={() => confirmActualPrice(ord.id)}>
-											<CheckCircle2 class="mr-1 h-3.5 w-3.5" /> {isBn ? 'আসল দাম কনফার্ম করুন' : 'Confirm Actual Price'}
+											<CheckCircle2 class="mr-1 h-3.5 w-3.5" /> {t('ui_confirm_actual_price')}
 										</Button>
 										<Button size="sm" variant="outline" class="h-8 border-rose-400/40 text-xs text-rose-300" onclick={() => cancelOrder(ord.id)}>
-											{isBn ? 'বাতিল' : 'Cancel'}
+											{t('p4_cancel')}
 										</Button>
 									</div>
 								{/if}

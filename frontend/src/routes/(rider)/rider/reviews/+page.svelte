@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { toast } from 'svelte-sonner';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import { api } from '$lib/api';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Star, MessageSquare, RefreshCw } from 'lucide-svelte';
@@ -31,7 +31,7 @@
 				total = res.data.total || 0;
 			}
 		} catch {
-			toast.error(isBn ? 'রিভিউ লোড করা যায়নি' : 'Failed to load reviews');
+			toast.error(t('ui_failed_to_load_reviews'));
 		} finally {
 			loading = false;
 		}
@@ -41,18 +41,18 @@
 </script>
 
 <svelte:head>
-	<title>{isBn ? 'আমার রিভিউ' : 'My Reviews'} | KAZI Rider</title>
+	<title>{t('my_reviews')} | KAZI Rider</title>
 </svelte:head>
 
 <div class="space-y-5 max-w-3xl mx-auto">
 	<div class="flex items-center justify-between flex-wrap gap-3">
 		<div>
-			<h1 class="text-lg font-black text-slate-900">{isBn ? 'কাস্টমার রিভিউ' : 'Customer Reviews'}</h1>
+			<h1 class="text-lg font-black text-slate-900">{t('ui_customer_reviews')}</h1>
 			<p class="text-xs text-slate-500 mt-0.5 inline-flex items-center gap-1 flex-wrap">
 				<span>{isBn ? `মোট ${total}টি রিভিউ` : `${total} total reviews`}</span>
 				{#if reviews.length > 0}
 					<span class="inline-flex items-center gap-0.5">
-						<span>• {isBn ? 'গড়' : 'avg'} {avg.toFixed(1)}</span>
+						<span>• {t('ui_avg')} {avg.toFixed(1)}</span>
 						<Star class="w-3 h-3 fill-amber-400 text-amber-500 shrink-0" />
 					</span>
 				{/if}
@@ -65,19 +65,19 @@
 			class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer disabled:opacity-50"
 		>
 			<RefreshCw class="w-3.5 h-3.5 {loading ? 'animate-spin' : ''}" />
-			{isBn ? 'রিফ্রেশ' : 'Refresh'}
+			{t('refresh')}
 		</button>
 	</div>
 
 	{#if loading}
 		<div class="py-20 text-center text-slate-400">
 			<RefreshCw class="w-7 h-7 animate-spin mx-auto mb-2" />
-			{isBn ? 'লোড হচ্ছে...' : 'Loading...'}
+			{t('loading')}
 		</div>
 	{:else if reviews.length === 0}
 		<div class="py-20 text-center text-slate-400">
 			<MessageSquare class="w-10 h-10 mx-auto mb-2 opacity-40" />
-			{isBn ? 'এখনো কোনো রিভিউ আসেনি' : 'No reviews yet'}
+			{t('ui_no_reviews_yet_2')}
 		</div>
 	{:else}
 		<div class="space-y-3">

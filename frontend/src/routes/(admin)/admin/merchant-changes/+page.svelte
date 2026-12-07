@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import { toast } from 'svelte-sonner';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
@@ -68,7 +68,7 @@
 			const res = await api.get<ChangeRequest[]>(`/admin/merchant-change-requests?status=${tab}`);
 			items = res.success && Array.isArray(res.data) ? res.data : [];
 		} catch (e: any) {
-			toast.error(e?.message || (isBn ? 'লোড করা যায়নি' : 'Failed to load'));
+			toast.error(e?.message || (t('ui_failed_to_load')));
 		} finally {
 			loading = false;
 		}
@@ -79,10 +79,10 @@
 		try {
 			const res = await api.post(`/admin/merchant-change-requests/${r.id}/approve`, {});
 			if (!res.success) throw new Error(res.error || res.message);
-			toast.success(isBn ? 'অনুমোদিত, নতুন তথ্য কার্যকর হয়েছে' : 'Approved — the new details are live');
+			toast.success(t('ui_approved_the_new_details_are_live'));
 			await load();
 		} catch (e: any) {
-			toast.error(e?.message || (isBn ? 'ব্যর্থ হয়েছে' : 'Action failed'));
+			toast.error(e?.message || (t('action_failed')));
 		} finally {
 			busyId = '';
 		}
@@ -97,18 +97,18 @@
 	async function confirmReject() {
 		if (!rejecting) return;
 		if (!reason.trim()) {
-			toast.error(isBn ? 'মার্চেন্টকে একটা কারণ লিখুন' : 'Give the merchant a reason');
+			toast.error(t('ui_give_the_merchant_a_reason'));
 			return;
 		}
 		busyId = rejecting.id;
 		try {
 			const res = await api.post(`/admin/merchant-change-requests/${rejecting.id}/reject`, { reason: reason.trim() });
 			if (!res.success) throw new Error(res.error || res.message);
-			toast.success(isBn ? 'প্রত্যাখ্যান করা হয়েছে' : 'Request rejected');
+			toast.success(t('ui_request_rejected'));
 			rejectOpen = false;
 			await load();
 		} catch (e: any) {
-			toast.error(e?.message || (isBn ? 'ব্যর্থ হয়েছে' : 'Action failed'));
+			toast.error(e?.message || (t('action_failed')));
 		} finally {
 			busyId = '';
 		}
@@ -119,23 +119,21 @@
 	onMount(load);
 </script>
 
-<svelte:head><title>{isBn ? 'মার্চেন্ট পরিবর্তন অনুরোধ' : 'Merchant Change Requests'} | Admin</title></svelte:head>
+<svelte:head><title>{t('ui_merchant_change_requests')} | Admin</title></svelte:head>
 
 <div class="mx-auto max-w-4xl space-y-5 p-4 sm:p-6">
 	<div>
-		<h1 class="text-2xl font-black tracking-tight">{isBn ? 'মার্চেন্ট পরিবর্তন অনুরোধ' : 'Merchant Change Requests'}</h1>
+		<h1 class="text-2xl font-black tracking-tight">{t('ui_merchant_change_requests')}</h1>
 		<p class="mt-1 text-sm text-muted-foreground">
-			{isBn
-				? 'অনুমোদিত মার্চেন্টরা তথ্য বদলাতে চাইলে এখানে আসে। অনুমোদন দিলে তথ্য লাইভ হয়, না দিলে আগের তথ্যই থাকে।'
-				: 'Approved merchants who want to change their details land here. Approving makes the new details live; otherwise the current ones stay.'}
+			{t('ui_approved_merchants_who_want_to_change_thei')}
 		</p>
 	</div>
 
 	<Tabs.Root value={tab} onValueChange={(v) => { tab = v as typeof tab; void load(); }}>
 		<Tabs.List>
-			<Tabs.Trigger value="pending">{isBn ? 'অপেক্ষমাণ' : 'Pending'}</Tabs.Trigger>
-			<Tabs.Trigger value="approved">{isBn ? 'অনুমোদিত' : 'Approved'}</Tabs.Trigger>
-			<Tabs.Trigger value="rejected">{isBn ? 'প্রত্যাখ্যাত' : 'Rejected'}</Tabs.Trigger>
+			<Tabs.Trigger value="pending">{t('p4_pending_4')}</Tabs.Trigger>
+			<Tabs.Trigger value="approved">{t('ref_tab_approved')}</Tabs.Trigger>
+			<Tabs.Trigger value="rejected">{t('ref_tab_rejected')}</Tabs.Trigger>
 		</Tabs.List>
 	</Tabs.Root>
 
@@ -143,7 +141,7 @@
 		<div class="flex justify-center py-16"><Loader2 class="h-6 w-6 animate-spin text-muted-foreground" /></div>
 	{:else if items.length === 0}
 		<div class="flex flex-col items-center gap-2 py-16 text-muted-foreground">
-			<Inbox class="h-8 w-8" /><p class="text-sm">{isBn ? 'কোনো অনুরোধ নেই' : 'Nothing here'}</p>
+			<Inbox class="h-8 w-8" /><p class="text-sm">{t('ui_nothing_here')}</p>
 		</div>
 	{:else}
 		<div class="space-y-3">
@@ -164,8 +162,8 @@
 							{#each entriesOf(r) as [key, c] (key)}
 								<li class="grid gap-1 px-3 py-2.5 sm:grid-cols-[9rem_1fr] sm:items-center">
 									<span class="flex items-center gap-1.5 text-xs font-bold text-muted-foreground">
-										{key === 'latitude' ? (isBn ? 'লোকেশন' : 'Location') : label(key)}
-										{#if SENSITIVE.has(key)}<Badge variant="outline" class="px-1.5 py-0 text-[10px] text-amber-600">{isBn ? 'সংবেদনশীল' : 'sensitive'}</Badge>{/if}
+										{key === 'latitude' ? (t('location')) : label(key)}
+										{#if SENSITIVE.has(key)}<Badge variant="outline" class="px-1.5 py-0 text-[10px] text-amber-600">{t('ui_sensitive')}</Badge>{/if}
 									</span>
 									<span class="flex flex-wrap items-center gap-2">
 										{#if IMAGE_FIELDS.has(key)}
@@ -190,10 +188,10 @@
 
 						{#if r.status === 'pending'}
 							<div class="flex flex-wrap justify-end gap-2">
-								<Button variant="outline" class="gap-1.5 text-destructive" onclick={() => startReject(r)} disabled={busyId === r.id}><X class="h-4 w-4" />{isBn ? 'প্রত্যাখ্যান' : 'Reject'}</Button>
+								<Button variant="outline" class="gap-1.5 text-destructive" onclick={() => startReject(r)} disabled={busyId === r.id}><X class="h-4 w-4" />{t('ui_reject')}</Button>
 								<Button class="gap-1.5" onclick={() => approve(r)} disabled={busyId === r.id}>
 									{#if busyId === r.id}<Loader2 class="h-4 w-4 animate-spin" />{:else}<Check class="h-4 w-4" />{/if}
-									{isBn ? 'অনুমোদন ও প্রয়োগ' : 'Approve & apply'}
+									{t('ui_approve_apply')}
 								</Button>
 							</div>
 						{/if}
@@ -207,13 +205,13 @@
 <Dialog.Root bind:open={rejectOpen}>
 	<Dialog.Content class="sm:max-w-md">
 		<Dialog.Header>
-			<Dialog.Title>{isBn ? 'অনুরোধ প্রত্যাখ্যান' : 'Reject this request'}</Dialog.Title>
-			<Dialog.Description>{isBn ? 'মার্চেন্ট এই কারণটা নিজের পেজে দেখতে পাবেন।' : 'The merchant will see this reason on their onboarding page.'}</Dialog.Description>
+			<Dialog.Title>{t('ui_reject_this_request')}</Dialog.Title>
+			<Dialog.Description>{t('ui_the_merchant_will_see_this_reason_on_their')}</Dialog.Description>
 		</Dialog.Header>
-		<Textarea bind:value={reason} rows={3} placeholder={isBn ? 'যেমন: ট্রেড লাইসেন্সের ছবি অস্পষ্ট' : 'e.g. The trade licence photo is unclear'} />
+		<Textarea bind:value={reason} rows={3} placeholder={t('ui_e_g_the_trade_licence_photo_is_unclear')} />
 		<Dialog.Footer>
-			<Button variant="outline" onclick={() => (rejectOpen = false)}>{isBn ? 'বাতিল' : 'Cancel'}</Button>
-			<Button variant="destructive" onclick={confirmReject} disabled={busyId !== ''}>{isBn ? 'প্রত্যাখ্যান করুন' : 'Reject'}</Button>
+			<Button variant="outline" onclick={() => (rejectOpen = false)}>{t('p4_cancel')}</Button>
+			<Button variant="destructive" onclick={confirmReject} disabled={busyId !== ''}>{t('ui_reject_2')}</Button>
 		</Dialog.Footer>
 	</Dialog.Content>
 </Dialog.Root>

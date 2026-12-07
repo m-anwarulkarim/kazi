@@ -2,7 +2,7 @@
 	import * as Dialog from '$lib/components/ui/dialog/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import QRCode from 'qrcode';
 	import { QrCode, Stethoscope, Video, Printer, ExternalLink, Pill, Calendar, CheckCircle2, Ticket } from 'lucide-svelte';
 
@@ -70,7 +70,7 @@
 						{/if}
 						<div class="text-center">
 							<p class="text-[11px] uppercase tracking-wider text-slate-500 font-bold">
-								{isBn ? 'ভেরিফিকেশন টিকেট কোড' : 'Verification Ticket Code'}
+								{t('ui_verification_ticket_code')}
 							</p>
 							<p class="font-mono text-base font-black tracking-widest text-slate-900 dark:text-white mt-0.5">
 								{booking.ticket_code || booking.booking_number}
@@ -82,18 +82,18 @@
 					<div class="grid grid-cols-2 gap-3 text-xs">
 						{#if booking.seat_labels?.length > 0}
 							<div class="rounded-xl bg-slate-50 dark:bg-slate-900 p-3">
-								<p class="text-slate-500 text-[11px]">{isBn ? 'নির্বাচিত সিট' : 'Assigned Seats'}</p>
+								<p class="text-slate-500 text-[11px]">{t('ui_assigned_seats')}</p>
 								<p class="font-black text-slate-900 dark:text-white mt-0.5">{booking.seat_labels.join(', ')}</p>
 							</div>
 						{:else}
 							<div class="rounded-xl bg-slate-50 dark:bg-slate-900 p-3">
-								<p class="text-slate-500 text-[11px]">{isBn ? 'পরিমাণ / পাস' : 'Passes / Qty'}</p>
+								<p class="text-slate-500 text-[11px]">{t('ui_passes_qty')}</p>
 								<p class="font-black text-slate-900 dark:text-white mt-0.5">{booking.quantity || 1}</p>
 							</div>
 						{/if}
 
 						<div class="rounded-xl bg-slate-50 dark:bg-slate-900 p-3">
-							<p class="text-slate-500 text-[11px]">{isBn ? 'পরিশোধিত মূল্য' : 'Amount'}</p>
+							<p class="text-slate-500 text-[11px]">{t('ui_amount')}</p>
 							<p class="font-black text-emerald-600 dark:text-[#00EB79] mt-0.5">
 								৳{((booking.amount_paisa || 0) / 100).toLocaleString()} ({booking.payment_status})
 							</p>
@@ -102,7 +102,7 @@
 						{#if booking.scheduled_at}
 							<div class="col-span-2 rounded-xl bg-slate-50 dark:bg-slate-900 p-3 flex items-center justify-between">
 								<div>
-									<p class="text-slate-500 text-[11px]">{isBn ? 'তারিখ ও সময়' : 'Schedule'}</p>
+									<p class="text-slate-500 text-[11px]">{t('ui_schedule')}</p>
 									<p class="font-bold text-slate-900 dark:text-white mt-0.5">
 										{new Date(booking.scheduled_at).toLocaleString(isBn ? 'bn-BD' : 'en-US')}
 									</p>
@@ -115,10 +115,10 @@
 					<div class="flex items-center justify-end gap-2 pt-2">
 						<Button variant="outline" size="sm" onclick={printModal} class="rounded-xl text-xs font-bold cursor-pointer">
 							<Printer class="w-3.5 h-3.5 mr-1.5" />
-							{isBn ? 'প্রিন্ট / সেভ' : 'Print Pass'}
+							{t('ui_print_pass')}
 						</Button>
 						<Button size="sm" onclick={() => (open = false)} class="rounded-xl bg-[#00EB79] hover:bg-[#00d46d] text-[#04110D] text-xs font-bold cursor-pointer">
-							{isBn ? 'বন্ধ করুন' : 'Close'}
+							{t('close_79')}
 						</Button>
 					</div>
 				</div>
@@ -142,10 +142,10 @@
 							<div>
 								<p class="font-bold text-emerald-900 dark:text-emerald-200 flex items-center gap-1.5">
 									<Video class="w-4 h-4 text-emerald-600 dark:text-[#00EB79]" />
-									{isBn ? 'ভিডিও কনসালটেশন রুম প্রস্তুত' : 'Live Video Consultation Room'}
+									{t('ui_live_video_consultation_room')}
 								</p>
 								<p class="text-[11px] text-emerald-700/80 dark:text-emerald-300/80 mt-0.5">
-									{isBn ? 'সরাসরি ডাক্তারের সাথে কথা বলতে জয়েন করুন' : 'Join encrypted consultation call directly in browser'}
+									{t('ui_join_encrypted_consultation_call_directly_')}
 								</p>
 							</div>
 							<a
@@ -155,7 +155,7 @@
 								class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-xs"
 							>
 								<ExternalLink class="w-3.5 h-3.5" />
-								{isBn ? 'কলে জয়েন করুন' : 'Join Call'}
+								{t('ui_join_call')}
 							</a>
 						</div>
 					{/if}
@@ -163,10 +163,10 @@
 					<div class="space-y-3">
 						<div>
 							<p class="font-bold text-slate-500 uppercase tracking-wider text-[10px]">
-								{isBn ? 'রোগ নির্ণয় (Diagnosis)' : 'Diagnosis'}
+								{t('ui_diagnosis')}
 							</p>
 							<p class="mt-1 p-3 rounded-xl bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-200 font-medium">
-								{booking.diagnosis || (isBn ? 'ডাক্তার কনসালটেশন শেষে এখানে ডায়াগনোসিস ও প্রেসক্রিপশন আপলোড করবেন।' : 'Doctor will publish diagnosis & medicines here after consultation.')}
+								{booking.diagnosis || (t('ui_doctor_will_publish_diagnosis_medicines_he'))}
 							</p>
 						</div>
 
@@ -174,7 +174,7 @@
 							<div>
 								<p class="font-bold text-slate-500 uppercase tracking-wider text-[10px] mb-1.5 flex items-center gap-1">
 									<Pill class="w-3.5 h-3.5 text-[#00EB79]" />
-									{isBn ? 'ওষুধের তালিকা (Rx)' : 'Prescribed Medicines (Rx)'}
+									{t('ui_prescribed_medicines_rx')}
 								</p>
 								<div class="divide-y divide-slate-100 dark:divide-white/10 rounded-xl border border-slate-200 dark:border-white/10 overflow-hidden">
 									{#each booking.prescription as med, idx}
@@ -203,7 +203,7 @@
 							<div class="rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/70 dark:border-amber-500/30 p-3">
 								<p class="font-bold text-amber-800 dark:text-amber-200 text-[11px] flex items-center gap-1">
 									<CheckCircle2 class="w-3.5 h-3.5" />
-									{isBn ? 'ডাক্তারের পরামর্শ' : 'Medical Advice'}
+									{t('ui_medical_advice')}
 								</p>
 								<p class="text-slate-700 dark:text-slate-200 mt-1">{booking.prescription_notes}</p>
 							</div>
@@ -213,10 +213,10 @@
 					<div class="flex items-center justify-end gap-2 pt-2">
 						<Button variant="outline" size="sm" onclick={printModal} class="rounded-xl text-xs font-bold cursor-pointer">
 							<Printer class="w-3.5 h-3.5 mr-1.5" />
-							{isBn ? 'প্রিন্ট Rx' : 'Print Rx'}
+							{t('ui_print_rx')}
 						</Button>
 						<Button size="sm" onclick={() => (open = false)} class="rounded-xl bg-[#00EB79] hover:bg-[#00d46d] text-[#04110D] text-xs font-bold cursor-pointer">
-							{isBn ? 'বন্ধ করুন' : 'Close'}
+							{t('close_79')}
 						</Button>
 					</div>
 				</div>

@@ -136,7 +136,7 @@ export const TERMINAL = ['delivered', 'cancelled', 'refunded'];
 /** Returns a localized display label for a service vertical slug. */
 export function verticalLabel(slug: string | undefined, isBn: boolean): string {
 	const found = SERVICE_VERTICALS.find((x) => x.v === (slug || '').toLowerCase());
-	if (!found) return isBn ? 'সার্ভিস' : 'Service';
+	if (!found) return t('service');
 	return isBn ? found.bn : found.en;
 }
 
@@ -145,7 +145,7 @@ export function kindLabel(k: string, isBn: boolean, orderType?: string): string 
 	if (k === 'food') return t('foodmart');
 	if (k === 'ride') return t('ride');
 	if (k === 'parcel') return t('parcel');
-	if (k === 'service') return orderType ? verticalLabel(orderType, isBn) : isBn ? 'সার্ভিস' : 'Services';
+	if (k === 'service') return orderType ? verticalLabel(orderType, isBn) : t('ui_services_2');
 	return t('parcel');
 }
 

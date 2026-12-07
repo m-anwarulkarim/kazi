@@ -72,11 +72,11 @@
 
   async function createScheduledOrder() {
     if (!formMerchantId) {
-      toast.error(isBn ? "একটি রেস্টুরেন্ট বা স্টোর সিলেক্ট করুন" : "Please select a restaurant or store");
+      toast.error(t('ui_please_select_a_restaurant_or_store'));
       return;
     }
     if (!formAddress.trim()) {
-      toast.error(isBn ? "ডেলিভারি ঠিকানা দিন" : "Please enter a delivery address");
+      toast.error(t('ui_please_enter_a_delivery_address'));
       return;
     }
     creating = true;
@@ -92,13 +92,13 @@
         items,
       });
       if (res.success) {
-        toast.success(isBn ? "শিডিউল্ড অর্ডার তৈরি হয়েছে!" : "Scheduled order created!");
+        toast.success(t('ui_scheduled_order_created'));
         showCreate = false;
         formItemName = "";
         formItemQty = 1;
         await loadOrders();
       } else {
-        toast.error(res.error || (isBn ? "তৈরি করা যায়নি" : "Failed to create scheduled order"));
+        toast.error(res.error || (t('ui_failed_to_create_scheduled_order')));
       }
     } catch {
       toast.error(t('server_connection_error'));
@@ -113,9 +113,9 @@
       const res = await api.put<any>(`/scheduled-orders/${id}/toggle`, {});
       if (res.success) {
         await loadOrders();
-        toast.success(isBn ? "স্ট্যাটাস আপডেট হয়েছে" : "Schedule status updated");
+        toast.success(t('ui_schedule_status_updated'));
       } else {
-        toast.error(res.error || (isBn ? "আপডেট করা যায়নি" : "Failed to update"));
+        toast.error(res.error || (t('ui_failed_to_update')));
       }
     } catch {
       toast.error(t('server_connection_error'));
@@ -236,7 +236,7 @@
           class="rounded-xl bg-[#00EB79] hover:bg-[#00d46d] text-slate-950 font-bold text-xs gap-1.5 cursor-pointer"
         >
           <Plus class="w-4 h-4" />
-          <span>{isBn ? "নতুন শিডিউল" : "New Schedule"}</span>
+          <span>{t('ui_new_schedule')}</span>
         </Button>
       {/if}
     </div>
@@ -245,12 +245,12 @@
       <Card class="rounded-2xl border border-emerald-200 dark:border-emerald-500/20 shadow-lg dark:bg-slate-900">
         <CardContent class="p-5 space-y-3 text-xs">
           <h2 class="text-sm font-black text-slate-900 dark:text-white">
-            {isBn ? "নতুন শিডিউল্ড অর্ডার তৈরি করুন" : "Create Scheduled Order"}
+            {t('ui_create_scheduled_order')}
           </h2>
 
           <div>
             <label class="block font-bold text-slate-600 dark:text-slate-300 mb-1">
-              {isBn ? "রেস্টুরেন্ট / স্টোর" : "Restaurant / Store"}
+              {t('ui_restaurant_store_2')}
             </label>
             <select
               bind:value={formMerchantId}
@@ -258,9 +258,9 @@
               class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs"
             >
               {#if loadingMerchants}
-                <option value="">{isBn ? "লোড হচ্ছে..." : "Loading stores..."}</option>
+                <option value="">{t('ui_loading_stores')}</option>
               {:else if merchants.length === 0}
-                <option value="">{isBn ? "কোনো স্টোর পাওয়া যায়নি" : "No stores available"}</option>
+                <option value="">{t('ui_no_stores_available')}</option>
               {:else}
                 {#each merchants as m}
                   <option value={m.id}>{m.business_name}</option>
@@ -272,18 +272,18 @@
           <div class="grid grid-cols-3 gap-2">
             <div class="col-span-2">
               <label class="block font-bold text-slate-600 dark:text-slate-300 mb-1">
-                {isBn ? "আইটেম / অর্ডার নোট" : "Item / Order Note"}
+                {t('ui_item_order_note')}
               </label>
               <input
                 type="text"
                 bind:value={formItemName}
-                placeholder={isBn ? "যেমন: চিকেন বিরিয়ানি, দুধ ১ লিটার" : "e.g. Chicken Biryani, 1L Milk"}
+                placeholder={t('ui_e_g_chicken_biryani_1l_milk')}
                 class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs"
               />
             </div>
             <div>
               <label class="block font-bold text-slate-600 dark:text-slate-300 mb-1">
-                {isBn ? "পরিমাণ" : "Qty"}
+                {t('ord_detail_col_qty')}
               </label>
               <input
                 type="number"
@@ -296,12 +296,12 @@
 
           <div>
             <label class="block font-bold text-slate-600 dark:text-slate-300 mb-1">
-              {isBn ? "ডেলিভারি ঠিকানা" : "Delivery Address"}
+              {t('p4_delivery_address')}
             </label>
             <input
               type="text"
               bind:value={formAddress}
-              placeholder={isBn ? "বাড়ি, রোড, এলাকা লিখুন" : "House, Road, Area"}
+              placeholder={t('ui_house_road_area_2')}
               class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs"
             />
           </div>
@@ -309,7 +309,7 @@
           <div class="grid grid-cols-2 gap-3">
             <div>
               <label class="block font-bold text-slate-600 dark:text-slate-300 mb-1">
-                {isBn ? "ডেলিভারি সময়" : "Delivery Time"}
+                {t('delivery_time')}
               </label>
               <input
                 type="time"
@@ -319,7 +319,7 @@
             </div>
             <div>
               <label class="block font-bold text-slate-600 dark:text-slate-300 mb-1">
-                {isBn ? "পুনরাবৃত্তি" : "Recurrence"}
+                {t('ui_recurrence')}
               </label>
               <select
                 bind:value={formRecurrence}
@@ -334,7 +334,7 @@
 
           <div class="flex justify-end gap-2 pt-2">
             <Button variant="outline" size="sm" onclick={() => (showCreate = false)} class="rounded-xl text-xs cursor-pointer">
-              {isBn ? "বাতিল" : "Cancel"}
+              {t('p4_cancel')}
             </Button>
             <Button
               size="sm"
@@ -342,7 +342,7 @@
               disabled={creating}
               class="rounded-xl bg-[#00EB79] hover:bg-[#00d46d] text-slate-950 font-bold text-xs cursor-pointer"
             >
-              {creating ? (isBn ? "সংরক্ষণ হচ্ছে..." : "Saving...") : (isBn ? "শিডিউল সেভ করুন" : "Save Schedule")}
+              {creating ? (t('saving')) : (t('ui_save_schedule'))}
             </Button>
           </div>
         </CardContent>
@@ -409,7 +409,7 @@
                   <button
                     onclick={() => toggleOrder(order.id)}
                     disabled={toggling === order.id}
-                    title={order.is_active ? (isBn ? "পজ করুন" : "Pause") : (isBn ? "চালু করুন" : "Resume")}
+                    title={order.is_active ? (t('ui_pause')) : (t('mads_btn_resume'))}
                     class="p-2 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
                   >
                     {#if toggling === order.id}

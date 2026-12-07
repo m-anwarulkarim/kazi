@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { Check, Clock, MapPin, Store, Wallet } from 'lucide-svelte';
-  import { i18n } from '$lib/i18n/index.svelte.js';
+  import { i18n, t } from '$lib/i18n/index.svelte.js';
 
   let {
     orderNumber = '',
@@ -21,8 +21,8 @@
 
 <div class="order-confirm">
   <div class="confirm-icon"><Check class="h-8 w-8" strokeWidth={2.4} aria-hidden="true" /></div>
-  <h3>{i18n.isBangla ? 'অর্ডার সফল!' : 'Order Placed Successfully!'}</h3>
-  <p class="order-number">{i18n.isBangla ? 'অর্ডার নম্বর:' : 'Order Number:'} <strong>{orderNumber}</strong></p>
+  <h3>{t('ui_order_placed_successfully')}</h3>
+  <p class="order-number">{t('ui_order_number')} <strong>{orderNumber}</strong></p>
   <div class="order-details">
     <div class="detail-row">
       <Store class="h-4 w-4" strokeWidth={2} aria-hidden="true" />
@@ -30,14 +30,14 @@
     </div>
     <div class="detail-row">
       <Wallet class="h-4 w-4" strokeWidth={2} aria-hidden="true" />
-      <span>{i18n.isBangla ? 'মোট:' : 'Total:'} {formatPrice(total)}</span>
+      <span>{t('ui_total_2')} {formatPrice(total)}</span>
     </div>
     <div class="detail-row">
       <Clock class="h-4 w-4" strokeWidth={2} aria-hidden="true" />
       <span>{i18n.isBangla ? `আনুমানিক সময়: ${estimatedTime} মিনিট` : `Estimated Time: ${estimatedTime} mins`}</span>
     </div>
   </div>
-  <a href="/orders" class="track-btn"><MapPin class="h-4 w-4" strokeWidth={2} aria-hidden="true" /> {i18n.isBangla ? 'অর্ডার ট্র্যাক করুন' : 'Track Order'}</a>
+  <a href="/orders" class="track-btn"><MapPin class="h-4 w-4" strokeWidth={2} aria-hidden="true" /> {t('ui_track_order')}</a>
 </div>
 
 <style>

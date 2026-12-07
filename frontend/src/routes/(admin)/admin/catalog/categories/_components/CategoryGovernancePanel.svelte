@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { api } from "$lib/api";
-  import { i18n, formatNumber } from "$lib/i18n/index.svelte.js";
+  import { i18n, formatNumber, t } from "$lib/i18n/index.svelte.js";
   import { toast } from "svelte-sonner";
   import {
     ShieldCheck,
@@ -129,9 +129,7 @@
       }
     } catch {
       toast.error(
-        isBn
-          ? "ক্যাটাগরি গভর্ন্যান্স ডাটা লোড করা যায়নি"
-          : "Could not load category governance",
+        t('ui_could_not_load_category_governance'),
       );
     } finally {
       loading = false;
@@ -160,15 +158,13 @@
               : (m.override_mode as MerchantCategoryMode),
         }));
         toast.success(
-          isBn
-            ? "ক্যাটাগরি পারমিশন পলিসি সংরক্ষিত হয়েছে"
-            : "Category governance policy saved",
+          t('ui_category_governance_policy_saved'),
         );
       } else {
-        toast.error(res.error || (isBn ? "সংরক্ষণ ব্যর্থ" : "Save failed"));
+        toast.error(res.error || (t('save_failed')));
       }
     } catch {
-      toast.error(isBn ? "সার্ভার ত্রুটি" : "Server error");
+      toast.error(t('p4_server_error'));
     } finally {
       savingPolicy = false;
     }
@@ -200,12 +196,12 @@
       } else {
         m.override_mode = prevOverride;
         m.effective_mode = prevEffective;
-        toast.error(res.error || (isBn ? "আপডেট ব্যর্থ" : "Update failed"));
+        toast.error(res.error || (t('ui_update_failed_2')));
       }
     } catch {
       m.override_mode = prevOverride;
       m.effective_mode = prevEffective;
-      toast.error(isBn ? "আপডেট ব্যর্থ" : "Update failed");
+      toast.error(t('ui_update_failed_2'));
     } finally {
       savingMerchantId = null;
     }
@@ -226,14 +222,12 @@
     const bn = customRootBn.trim();
     if (en.length < 2) {
       toast.error(
-        isBn
-          ? "রুট ক্যাটাগরির ইংরেজি নাম অন্তত ২ অক্ষরের দিন"
-          : "Enter at least 2 characters for the category name",
+        t('ui_enter_at_least_2_characters_for_the_catego'),
       );
       return;
     }
     if (seedList.some((s) => s.name.toLowerCase() === en.toLowerCase())) {
-      toast.error(isBn ? "এই নামটি ইতিমধ্যে তালিকায় আছে" : "Already in list");
+      toast.error(t('ui_already_in_list'));
       return;
     }
     seedList = [...seedList, { name: en, name_bn: bn || en }];
@@ -248,16 +242,14 @@
   async function pushRootsNow(overrideSingleMerchantId?: string) {
     if (seedList.length === 0) {
       toast.error(
-        isBn
-          ? "অন্তত একটি রুট ক্যাটাগরি সিলেক্ট বা যোগ করুন"
-          : "Add at least one root category",
+        t('ui_add_at_least_one_root_category'),
       );
       return;
     }
     const scope = overrideSingleMerchantId ? "single" : targetScope;
     const mid = overrideSingleMerchantId || targetMerchantId;
     if (scope === "single" && !mid) {
-      toast.error(isBn ? "একটি স্টোর নির্বাচন করুন" : "Select a store");
+      toast.error(t('ui_select_a_store'));
       return;
     }
 
@@ -284,10 +276,10 @@
         await loadGovernance();
         await onRootsPushed?.();
       } else {
-        toast.error(res.error || (isBn ? "পুশ ব্যর্থ হয়েছে" : "Failed to push roots"));
+        toast.error(res.error || (t('ui_failed_to_push_roots')));
       }
     } catch {
-      toast.error(isBn ? "পুশ ব্যর্থ হয়েছে" : "Failed to push roots");
+      toast.error(t('ui_failed_to_push_roots'));
     } finally {
       pushingRoots = false;
     }
@@ -391,14 +383,10 @@
         </div>
         <div>
           <h2 class="text-base sm:text-lg font-black text-slate-900 dark:text-white">
-            {isBn
-              ? "মাস্টার ক্যাটাগরি পারমিশন পলিসি (সকল মার্চেন্টের ডিফল্ট নিয়ম)"
-              : "Master Category Permission Policy (Default for All Merchants)"}
+            {t('ui_master_category_permission_policy_default_')}
           </h2>
           <p class="text-xs text-slate-500 dark:text-slate-400">
-            {isBn
-              ? "এক ক্লিকে ঠিক করুন মার্চেন্টরা রুট ক্যাটাগরি ও সাব-ক্যাটাগরি বানাতে পারবে কিনা"
-              : "Choose whether merchants can create root categories, sub-categories only, or neither"}
+            {t('ui_choose_whether_merchants_can_create_root_c')}
           </p>
         </div>
       </div>
@@ -412,7 +400,7 @@
         class="rounded-xl h-9 text-xs gap-1.5 cursor-pointer"
       >
         <RefreshCw class="w-3.5 h-3.5 {loading ? 'animate-spin' : ''}" />
-        <span>{isBn ? "রিফ্রেশ" : "Refresh"}</span>
+        <span>{t('refresh')}</span>
       </Button>
     </div>
 
@@ -462,11 +450,11 @@
               {#if selected}
                 <span class="text-[#5B4DFF] dark:text-indigo-300 inline-flex items-center gap-1.5">
                   <CheckCircle2 class="w-4 h-4" />
-                  {isBn ? "বর্তমানে সক্রিয় পলিসি" : "Currently Active"}
+                  {t('ui_currently_active')}
                 </span>
               {:else}
                 <span class="text-slate-400">
-                  {isBn ? "সক্রিয় করতে ক্লিক করুন" : "Click to activate"}
+                  {t('ui_click_to_activate')}
                 </span>
               {/if}
             </div>
@@ -481,14 +469,10 @@
         >
           <div class="space-y-0.5">
             <p class="text-xs font-bold text-slate-900 dark:text-white">
-              {isBn
-                ? "অ্যাডমিন রুট ক্যাটাগরি সুরক্ষা"
-                : "Protect Admin-Created Roots"}
+              {t('ui_protect_admin_created_roots')}
             </p>
             <p class="text-[11px] text-slate-500 dark:text-slate-400">
-              {isBn
-                ? "অ্যাডমিনের বানানো রুট ক্যাটাগরি মার্চেন্ট মুছতে বা রিনেম করতে পারবে না"
-                : "Merchants cannot rename or delete roots created by Admin"}
+              {t('ui_merchants_cannot_rename_or_delete_roots_cr')}
             </p>
           </div>
           <Switch
@@ -503,14 +487,10 @@
         >
           <div class="space-y-0.5">
             <p class="text-xs font-bold text-slate-900 dark:text-white">
-              {isBn
-                ? "মার্চেন্ট ক্রম (Reorder) পারমিশন"
-                : "Allow Merchant Reordering"}
+              {t('ui_allow_merchant_reordering')}
             </p>
             <p class="text-[11px] text-slate-500 dark:text-slate-400">
-              {isBn
-                ? "মার্চেন্ট সাব-ক্যাটাগরির সাজানোর ক্রম উপর/নিচ করতে পারবে"
-                : "Allow merchants to reorder their categories"}
+              {t('ui_allow_merchants_to_reorder_their_categorie')}
             </p>
           </div>
           <Switch
@@ -525,14 +505,10 @@
         >
           <div class="space-y-0.5">
             <p class="text-xs font-bold text-slate-900 dark:text-white">
-              {isBn
-                ? "মার্চেন্ট আইকন/ছবি আপলোড"
-                : "Allow Category Icon Upload"}
+              {t('ui_allow_category_icon_upload')}
             </p>
             <p class="text-[11px] text-slate-500 dark:text-slate-400">
-              {isBn
-                ? "মার্চেন্ট সাব-ক্যাটাগরিতে ছবি বা আইকন যুক্ত করতে পারবে"
-                : "Allow merchants to attach icons to categories"}
+              {t('ui_allow_merchants_to_attach_icons_to_categor')}
             </p>
           </div>
           <Switch
@@ -560,14 +536,10 @@
           </div>
           <div>
             <h3 class="text-base font-black text-slate-900 dark:text-white">
-              {isBn
-                ? "১-ক্লিক স্মার্ট রুট ক্যাটাগরি পুশ (Bulk Root Template Push)"
-                : "1-Click Smart Root Category Push"}
+              {t('ui_lbl_1_click_smart_root_category_push')}
             </h3>
             <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              {isBn
-                ? "যখন 'শুধু সাব-ক্যাটাগরি' মোড চালু থাকে, তখন এক ক্লিকেই যেকোনো স্টোরে বা পুরো ভার্টিকেলের সব স্টোরে স্ট্যান্ডার্ড রুট ক্যাটাগরি তৈরি করে দিন — যাতে মার্চেন্টরা সাথে সাথে তার নিচে সাব-ক্যাটাগরি বানাতে পারে।"
-                : "Instantly push locked standard root categories to one store, a vertical, or all stores so merchants can immediately add sub-categories under them."}
+              {t('ui_instantly_push_locked_standard_root_catego')}
             </p>
           </div>
         </div>
@@ -614,14 +586,14 @@
           <div class="sm:col-span-5">
             <Input
               bind:value={customRootEn}
-              placeholder={isBn ? "নতুন রুট নাম (English, e.g. Bakery)" : "Root Name (English)"}
+              placeholder={t('ui_root_name_english')}
               class="h-9 text-xs rounded-xl"
             />
           </div>
           <div class="sm:col-span-5">
             <Input
               bind:value={customRootBn}
-              placeholder={isBn ? "বাংলা নাম (যেমন: বেকারি ও কেক)" : "Bangla Name (optional)"}
+              placeholder={t('ui_bangla_name_optional')}
               class="h-9 text-xs rounded-xl"
             />
           </div>
@@ -633,7 +605,7 @@
               class="w-full h-9 rounded-xl text-xs font-bold gap-1 cursor-pointer"
             >
               <Plus class="w-3.5 h-3.5" />
-              <span>{isBn ? "যোগ করুন" : "Add"}</span>
+              <span>{t('co_add')}</span>
             </Button>
           </div>
         </div>
@@ -647,13 +619,13 @@
             class="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold"
           >
             <option value="vertical">
-              {isBn ? "ভার্টিকেল অনুযায়ী সব স্টোর" : "All Stores in Vertical"}
+              {t('ui_all_stores_in_vertical')}
             </option>
             <option value="single">
-              {isBn ? "নির্দিষ্ট একটি স্টোর" : "Single Specific Store"}
+              {t('ui_single_specific_store')}
             </option>
             <option value="all">
-              {isBn ? "প্ল্যাটফর্মের সব স্টোর" : "Every Store on Platform"}
+              {t('ui_every_store_on_platform')}
             </option>
           </select>
         </div>
@@ -664,9 +636,9 @@
               bind:value={targetVertical}
               class="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold"
             >
-              <option value="food">{isBn ? "ফুড ও রেস্তোরাঁ স্টোরসমূহ" : "Food & Restaurants"}</option>
-              <option value="grocery_mart">{isBn ? "টার্বো মার্ট ও গ্রোসারি স্টোরসমূহ" : "Turbo Mart & Grocery"}</option>
-              <option value="pharmacy">{isBn ? "ফার্মেসি স্টোরসমূহ" : "Pharmacies"}</option>
+              <option value="food">{t('ui_food_restaurants')}</option>
+              <option value="grocery_mart">{t('ui_turbo_mart_grocery')}</option>
+              <option value="pharmacy">{t('ui_pharmacies')}</option>
             </select>
           {:else if targetScope === "single"}
             <select
@@ -692,7 +664,7 @@
             onCheckedChange={(v) => (lockPushedRoots = v)}
           />
           <span class="text-xs font-bold text-slate-700 dark:text-slate-300">
-            {isBn ? "অ্যাডমিন লকসহ" : "Lock Roots"}
+            {t('ui_lock_roots')}
           </span>
         </div>
 
@@ -705,10 +677,10 @@
           >
             {#if pushingRoots}
               <RefreshCw class="w-4 h-4 animate-spin" />
-              <span>{isBn ? "পুশ হচ্ছে..." : "Pushing..."}</span>
+              <span>{t('ui_pushing')}</span>
             {:else}
               <Send class="w-4 h-4" />
-              <span>{isBn ? "রুট ক্যাটাগরি পুশ করুন" : "Push Root Categories"}</span>
+              <span>{t('ui_push_root_categories')}</span>
             {/if}
           </Button>
         </div>
@@ -727,15 +699,11 @@
         <h3 class="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
           <Store class="w-4.5 h-4.5 text-[#5B4DFF]" />
           <span>
-            {isBn
-              ? "স্টোরভিত্তিক আলাদা পারমিশন ওভাররাইড (Per-Merchant Control)"
-              : "Per-Merchant Permission Overrides"}
+            {t('ui_per_merchant_permission_overrides')}
           </span>
         </h3>
         <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-          {isBn
-            ? "গ্লোবাল নিয়মের বাইরে গিয়ে নির্দিষ্ট কোনো মার্চেন্টকে বিশেষ পারমিশন দিন অথবা ক্যাটাগরি তৈরি বন্ধ করুন"
-            : "Grant or restrict category creation for individual stores"}
+          {t('ui_grant_or_restrict_category_creation_for_in')}
         </p>
       </div>
 
@@ -746,7 +714,7 @@
           />
           <Input
             bind:value={merchantSearch}
-            placeholder={isBn ? "স্টোর খুঁজুন..." : "Search store..."}
+            placeholder={t('ui_search_store')}
             class="h-9 pl-8 text-xs rounded-xl"
           />
         </div>
@@ -797,16 +765,16 @@
         <thead class="bg-slate-50/80 dark:bg-slate-800/60 border-b border-slate-200/80 dark:border-slate-800">
           <tr>
             <th class="text-left font-bold text-slate-600 dark:text-slate-300 px-5 py-3">
-              {isBn ? "স্টোর / মার্চেন্ট" : "Store"}
+              {t('ui_store')}
             </th>
             <th class="text-left font-bold text-slate-600 dark:text-slate-300 px-4 py-3">
-              {isBn ? "বর্তমান ক্যাটাগরি সংখ্যা" : "Categories"}
+              {t('ui_categories')}
             </th>
             <th class="text-left font-bold text-slate-600 dark:text-slate-300 px-4 py-3">
-              {isBn ? "কার্যকরী মোড" : "Effective Rule"}
+              {t('ui_effective_rule')}
             </th>
             <th class="text-right font-bold text-slate-600 dark:text-slate-300 px-5 py-3">
-              {isBn ? "পারমিশন সেট করুন" : "Permission Mode"}
+              {t('ui_permission_mode')}
             </th>
           </tr>
         </thead>
@@ -827,10 +795,10 @@
               <td class="px-4 py-3.5">
                 <div class="flex flex-wrap items-center gap-1.5">
                   <Badge variant="outline" class="text-[11px] font-bold">
-                    {formatNumber(m.root_count)} {isBn ? "রুট" : "roots"}
+                    {formatNumber(m.root_count)} {t('ui_roots')}
                   </Badge>
                   <Badge variant="outline" class="text-[11px] text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-500/30">
-                    {formatNumber(m.sub_count)} {isBn ? "সাব" : "subs"}
+                    {formatNumber(m.sub_count)} {t('ui_subs')}
                   </Badge>
                   {#if needsRoots}
                     <button
@@ -838,10 +806,10 @@
                       disabled={pushingRoots}
                       onclick={() => pushRootsNow(m.merchant_id)}
                       class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 text-[10px] font-bold hover:bg-amber-200 cursor-pointer"
-                      title={isBn ? "এই স্টোরে উপরের রুট টেমপ্লেট পুশ করুন" : "Push root template to this store"}
+                      title={t('ui_push_root_template_to_this_store')}
                     >
                       <AlertTriangle class="w-3 h-3" />
-                      <span>{isBn ? "+ রুট পুশ করুন" : "+ Push Roots"}</span>
+                      <span>{t('ui_push_roots')}</span>
                     </button>
                   {/if}
                 </div>
@@ -851,17 +819,17 @@
                 {#if m.effective_mode === "full_access"}
                   <Badge class="bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30 text-[11px] font-bold gap-1">
                     <Unlock class="w-3 h-3" />
-                    {isBn ? "ফুল পারমিশন" : "Full Access"}
+                    {t('ui_full_access')}
                   </Badge>
                 {:else if m.effective_mode === "subcategories_only"}
                   <Badge class="bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border-indigo-500/30 text-[11px] font-bold gap-1">
                     <GitBranch class="w-3 h-3" />
-                    {isBn ? "শুধু সাব-ক্যাটাগরি" : "Sub-Categories Only"}
+                    {t('ui_sub_categories_only')}
                   </Badge>
                 {:else}
                   <Badge class="bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30 text-[11px] font-bold gap-1">
                     <Lock class="w-3 h-3" />
-                    {isBn ? "ক্যাটাগরি বন্ধ (লকড)" : "Read-Only"}
+                    {t('ui_read_only')}
                   </Badge>
                 {/if}
               </td>

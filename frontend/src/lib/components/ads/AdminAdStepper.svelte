@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import { CheckCircle2, Megaphone, Target, Sparkles } from 'lucide-svelte';
 
 	let { currentStep }: { currentStep: 1 | 2 | 3 } = $props();
@@ -8,20 +8,20 @@
 	const steps = $derived([
 		{
 			num: 1,
-			title: isBn ? '১. ক্যাম্পেইন (Campaign)' : '1. Campaign',
-			desc: isBn ? 'লক্ষ্য ও বাজেট' : 'Objective & Budget',
+			title: t('ui_lbl_1_campaign_2'),
+			desc: t('ui_objective_budget'),
 			icon: Megaphone
 		},
 		{
 			num: 2,
-			title: isBn ? '২. অ্যাড সেট (Ad Set)' : '2. Ad Set',
-			desc: isBn ? 'টার্গেটিং ও প্লেসমেন্ট' : 'Targeting & Placements',
+			title: t('ui_lbl_2_ad_set_2'),
+			desc: t('ui_targeting_placements'),
 			icon: Target
 		},
 		{
 			num: 3,
-			title: isBn ? '৩. অ্যাড ক্রিয়েটিভ (Ad)' : '3. Ad Creative',
-			desc: isBn ? 'AI ৬-স্টাইল অপটিমাইজার' : 'AI 6-Style Optimizer',
+			title: t('ui_lbl_3_ad_creative'),
+			desc: t('ui_ai_6_style_optimizer'),
 			icon: Sparkles
 		}
 	]);

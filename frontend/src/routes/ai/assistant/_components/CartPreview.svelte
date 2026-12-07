@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { Check, MapPin, ShoppingCart, X } from 'lucide-svelte';
   import { createEventDispatcher } from "svelte";
-  import { i18n } from "$lib/i18n/index.svelte.js";
+  import { i18n, t } from "$lib/i18n/index.svelte.js";
 
   interface CartItem {
     product_id: string;
@@ -61,15 +61,15 @@
 
   <div class="cart-summary">
     <div class="summary-row">
-      <span>{i18n.isBangla ? "সাবটোটাল" : "Subtotal"}</span>
+      <span>{t('subtotal')}</span>
       <span>{formatPrice(cart.subtotal)}</span>
     </div>
     <div class="summary-row">
-      <span>{i18n.isBangla ? "ডেলিভারি ফি" : "Delivery Fee"}</span>
+      <span>{t('delivery_fee')}</span>
       <span>{formatPrice(cart.delivery_fee)}</span>
     </div>
     <div class="summary-row total">
-      <span>{i18n.isBangla ? "মোট" : "Total"}</span>
+      <span>{t('total')}</span>
       <span>{formatPrice(cart.total)}</span>
     </div>
     {#if cart.address}
@@ -81,10 +81,10 @@
 
   <div class="cart-actions">
     <button class="btn-confirm" on:click={confirm}>
-      <Check class="h-4 w-4" strokeWidth={2.4} aria-hidden="true" /> {i18n.isBangla ? "কনফার্ম অর্ডার" : "Confirm Order"}
+      <Check class="h-4 w-4" strokeWidth={2.4} aria-hidden="true" /> {t('ui_confirm_order')}
     </button>
     <button class="btn-reject" on:click={reject}>
-      <X class="h-4 w-4" strokeWidth={2.4} aria-hidden="true" /> {i18n.isBangla ? "বাতিল" : "Cancel"}
+      <X class="h-4 w-4" strokeWidth={2.4} aria-hidden="true" /> {t('p4_cancel')}
     </button>
   </div>
 </div>

@@ -203,7 +203,7 @@ class AuthStore {
 			}
 			return {
 				success: false,
-				error: res.error || res.message || (i18n.isBangla ? 'রোল পরিবর্তন ব্যর্থ হয়েছে' : 'Failed to switch role')
+				error: res.error || res.message || (t('ui_failed_to_switch_role'))
 			};
 		} catch (err) {
 			return authFailure(err, t('server_communication_error'));
@@ -222,7 +222,7 @@ class AuthStore {
 			}
 			return {
 				success: false,
-				error: res.error || res.message || (i18n.isBangla ? 'অ্যাকাউন্ট পরিবর্তন ব্যর্থ হয়েছে' : 'Failed to switch account')
+				error: res.error || res.message || (t('ui_failed_to_switch_account'))
 			};
 		} catch (err) {
 			return authFailure(err, t('server_communication_error'));

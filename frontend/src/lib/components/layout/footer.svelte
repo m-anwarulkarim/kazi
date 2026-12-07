@@ -58,7 +58,7 @@
 						class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#00EB79] hover:bg-[#00d66c] text-[#04110D] text-xs font-black shadow-sm transition-all cursor-pointer disabled:opacity-60"
 					>
 						<Headphones class="w-3.5 h-3.5" />
-						<span>{i18n.isBangla ? 'লাইভ সাপোর্ট কল (ফ্রি)' : 'Live Support Call (Free)'}</span>
+						<span>{t('ui_live_support_call_free')}</span>
 					</button>
 					<a href="tel:+442079934043" class="inline-flex items-center gap-1.5 text-xs text-slate-600 dark:text-white/75 hover:text-[#5B4DFF] dark:hover:text-primary transition-colors">
 						<Phone class="w-3.5 h-3.5 text-[#5B4DFF] dark:text-primary" />
@@ -69,7 +69,7 @@
 					<div class="mt-2 p-3 rounded-2xl border border-[#00EB79]/40 bg-slate-50 dark:bg-white/[0.05] space-y-2">
 						<div class="flex items-center justify-between">
 							<span class="text-[11px] font-bold text-slate-800 dark:text-white">
-								{i18n.isBangla ? 'আপনার নাম ও নাম্বার দিয়ে কল দিন' : 'Enter name & phone to call'}
+								{t('ui_enter_name_phone_to_call')}
 							</span>
 							<button
 								type="button"
@@ -83,13 +83,13 @@
 						<input
 							type="text"
 							bind:value={guestName}
-							placeholder={i18n.isBangla ? 'আপনার নাম (ঐচ্ছিক)' : 'Your name (optional)'}
+							placeholder={t('ui_your_name_optional')}
 							class="w-full h-8 px-2.5 rounded-lg border border-slate-200 dark:border-white/15 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-white"
 						/>
 						<input
 							type="tel"
 							bind:value={guestPhone}
-							placeholder={i18n.isBangla ? 'মোবাইল নাম্বার (ঐচ্ছিক)' : 'Phone number (optional)'}
+							placeholder={t('ui_phone_number_optional')}
 							class="w-full h-8 px-2.5 rounded-lg border border-slate-200 dark:border-white/15 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-white"
 						/>
 						<button
@@ -98,13 +98,13 @@
 							class="w-full h-8 rounded-lg bg-[#00EB79] hover:bg-[#00d66c] text-[#04110D] text-xs font-black cursor-pointer transition-colors inline-flex items-center justify-center gap-1.5"
 						>
 							<Phone class="w-3.5 h-3.5" />
-							<span>{i18n.isBangla ? 'এখনই কল করুন' : 'Start Live Call Now'}</span>
+							<span>{t('ui_start_live_call_now')}</span>
 						</button>
 					</div>
 				{/if}
 				<div class="pt-2 space-y-2">
 					<p class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-white/50">
-						{i18n.isBangla ? 'অ্যান্ড্রয়েড অ্যাপ ডাউনলোড' : 'Download Android App'}
+						{t('ui_download_android_app')}
 					</p>
 					<div class="flex flex-wrap gap-2">
 						<a
@@ -115,7 +115,7 @@
 							class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 border border-emerald-500/25 text-xs font-bold transition-colors"
 						>
 							<Smartphone class="w-3.5 h-3.5" />
-							<span>{i18n.isBangla ? 'কাস্টমার অ্যাপ' : 'Customer App'}</span>
+							<span>{t('ui_customer_app')}</span>
 							<Download class="w-3 h-3 opacity-80" />
 						</a>
 						<a
@@ -126,7 +126,7 @@
 							class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-white/[0.06] dark:hover:bg-white/[0.12] text-slate-700 dark:text-white/85 border border-slate-200 dark:border-white/10 text-xs font-bold transition-colors"
 						>
 							<Bike class="w-3.5 h-3.5 text-emerald-500 dark:text-primary" />
-							<span>{i18n.isBangla ? 'রাইডার অ্যাপ' : 'Rider App'}</span>
+							<span>{t('ui_rider_app')}</span>
 							<Download class="w-3 h-3 opacity-80" />
 						</a>
 					</div>
@@ -191,7 +191,7 @@
 		<div class="pt-6 border-t border-slate-100 dark:border-white/10 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-400 dark:text-white/45">
 			<p>{t('copyright')}</p>
 			<button type="button" onclick={() => void hardRefresh()} class="underline-offset-2 hover:underline cursor-pointer" title="Fixes outdated pages and data">
-				{i18n.isBangla ? 'ক্যাশ পরিষ্কার করে রিফ্রেশ' : 'Clear cache & refresh'}
+				{t('ui_clear_cache_refresh')}
 			</button>
 			<div class="flex items-center gap-4">
 				<span>{t('halal_highlight')}</span>

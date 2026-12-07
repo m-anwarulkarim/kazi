@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n/index.svelte.js';
 	import { api } from '$lib/api';
 	import { toast } from 'svelte-sonner';
 	import { ImageIcon, Loader2, Upload, X } from 'lucide-svelte';
@@ -45,12 +46,12 @@
 			const res = await api.upload<{ url: string }>(`/upload?folder=${encodeURIComponent(folder)}`, form);
 			if (res.success && res.data?.url) {
 				value = res.data.url;
-				toast.success(isBn ? 'ছবি আপলোড হয়েছে' : 'Image uploaded');
+				toast.success(t('ui_image_uploaded_2'));
 			} else {
-				toast.error(res.error || res.message || (isBn ? 'আপলোড ব্যর্থ হয়েছে' : 'Upload failed'));
+				toast.error(res.error || res.message || (t('upload_failed')));
 			}
 		} catch (err) {
-			toast.error(err instanceof Error && err.message ? err.message : isBn ? 'আপলোড ব্যর্থ হয়েছে' : 'Upload failed');
+			toast.error(err instanceof Error && err.message ? err.message : t('upload_failed'));
 		} finally {
 			uploading = false;
 			input.value = '';
@@ -67,14 +68,14 @@
 				<img src={value} alt="" class="absolute inset-0 size-full object-cover" onerror={() => (broken = true)} />
 			{/if}
 		</div>
-		<Input {id} bind:value placeholder={isBn ? 'লিংক পেস্ট করুন বা আপলোড করুন' : 'Paste a link or upload'} aria-invalid={error ? 'true' : undefined} class="min-w-0 flex-1" />
+		<Input {id} bind:value placeholder={t('ui_paste_a_link_or_upload')} aria-invalid={error ? 'true' : undefined} class="min-w-0 flex-1" />
 		<Button type="button" variant="outline" size="sm" class="shrink-0 relative" disabled={uploading}>
 			{#if uploading}<Loader2 class="animate-spin" />{:else}<Upload />{/if}
-			<span>{isBn ? 'আপলোড' : 'Upload'}</span>
-			<input type="file" accept="image/*" class="absolute inset-0 cursor-pointer opacity-0" onchange={onFile} aria-label={isBn ? 'ছবি আপলোড করুন' : 'Upload an image'} disabled={uploading} />
+			<span>{t('ui_upload')}</span>
+			<input type="file" accept="image/*" class="absolute inset-0 cursor-pointer opacity-0" onchange={onFile} aria-label={t('ui_upload_an_image')} disabled={uploading} />
 		</Button>
 		{#if value}
-			<Button type="button" variant="ghost" size="icon-sm" class="shrink-0 text-muted-foreground" onclick={() => (value = '')} aria-label={isBn ? 'ছবি সরান' : 'Remove image'}>
+			<Button type="button" variant="ghost" size="icon-sm" class="shrink-0 text-muted-foreground" onclick={() => (value = '')} aria-label={t('ui_remove_image')}>
 				<X />
 			</Button>
 		{/if}

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, onDestroy } from "svelte";
   import { api } from "$lib/api";
-  import { i18n } from "$lib/i18n/index.svelte.js";
+  import { i18n, t } from "$lib/i18n/index.svelte.js";
   import { mediaUrl } from "$lib/utils/media-url";
   import {
     Sparkles,
@@ -31,40 +31,28 @@
   let fallbackSlides = $derived<AdSlide[]>([
     {
       id: "promo-kazi-plus",
-      badge: isBn ? "স্পেশাল অফার" : "Featured Offer",
-      title: isBn
-        ? "KAZI+ মেম্বারশিপে ০ ডেলিভারি ফি"
-        : "Zero Delivery Fee with KAZI+",
-      subtitle: isBn
-        ? "প্রতিদিনের ফুড ও মার্ট অর্ডারে আনলিমিটেড ফ্রি ডেলিভারি ও এক্সক্লুসিভ ডিল"
-        : "Unlock unlimited free delivery and priority deals on food & mart",
-      ctaText: isBn ? "অফার দেখুন" : "Explore Offers",
+      badge: t('ui_featured_offer_2'),
+      title: t('ui_zero_delivery_fee_with_kazi'),
+      subtitle: t('ui_unlock_unlimited_free_delivery_and_priorit'),
+      ctaText: t('ui_explore_offers'),
       href: "/kazi-plus",
       gradient: "from-emerald-600 via-teal-600 to-cyan-700",
     },
     {
       id: "promo-group-order",
-      badge: isBn ? "গ্রুপ অর্ডার" : "Group Order",
-      title: isBn
-        ? "বন্ধু বা অফিসের সাথে একসাথে অর্ডার ও বিল ভাগ করুন"
-        : "Order Together & Split the Bill Effortlessly",
-      subtitle: isBn
-        ? "একটি লিংক শেয়ার করুন — সবাই নিজের পছন্দের খাবার যোগ করবে"
-        : "Share one link so everyone adds their own dishes in real time",
-      ctaText: isBn ? "শুরু করুন" : "Try Group Order",
+      badge: t('group_order'),
+      title: t('ui_order_together_split_the_bill_effortlessly'),
+      subtitle: t('ui_share_one_link_so_everyone_adds_their_own_'),
+      ctaText: t('ui_try_group_order'),
       href: "/food/nearby",
       gradient: "from-orange-500 via-amber-600 to-rose-600",
     },
     {
       id: "promo-global",
-      badge: isBn ? "গ্লোবাল সোর্সিং" : "Worldwide",
-      title: isBn
-        ? "বিশ্বের যেকোনো দেশ থেকে আসল প্রোডাক্ট আপনার দরজায়"
-        : "Authentic Global Products Delivered to Your Door",
-      subtitle: isBn
-        ? "লোকাল কারেন্সিতে লাইভ প্রাইস ও নিরাপদ ইন্টারন্যাশনাল শিপিং"
-        : "Live local currency pricing with verified international shipping",
-      ctaText: isBn ? "গ্লোবাল দেখুন" : "Shop Worldwide",
+      badge: t('ui_worldwide_2'),
+      title: t('ui_authentic_global_products_delivered_to_you'),
+      subtitle: t('ui_live_local_currency_pricing_with_verified_'),
+      ctaText: t('ui_shop_worldwide'),
       href: "/food/global",
       gradient: "from-indigo-600 via-violet-600 to-purple-700",
     },
@@ -88,10 +76,10 @@
       if (res.success && Array.isArray(res.data) && res.data.length > 0) {
         liveAds = res.data.map((ad, idx) => ({
           id: ad.id || `ad-${idx}`,
-          badge: isBn ? "স্পন্সরড" : "Sponsored",
+          badge: t('ui_sponsored_3'),
           title: ad.headline || ad.name || "Special Offer",
           subtitle: ad.body || "",
-          ctaText: ad.cta_text || (isBn ? "বিস্তারিত" : "View Offer"),
+          ctaText: ad.cta_text || (t('ui_view_offer')),
           href: ad.cta_link || (ad.merchant_slug ? `/restaurants/${ad.merchant_slug}` : "/food"),
           imageUrl: ad.media_url ? mediaUrl(ad.media_url) : undefined,
           gradient:
@@ -118,7 +106,7 @@
 
 <section
   class="relative"
-  aria-label={isBn ? "অ্যাডভারটাইজমেন্ট ও অফার" : "Featured Advertisements"}
+  aria-label={t('ui_featured_advertisements')}
   onmouseenter={() => (paused = true)}
   onmouseleave={() => (paused = false)}
   ontouchstart={() => (paused = true)}
@@ -128,7 +116,7 @@
     <div class="flex items-center gap-2">
       <Megaphone class="w-4 h-4 text-emerald-500" />
       <h2 class="text-sm sm:text-base font-black text-slate-900 dark:text-white tracking-tight">
-        {isBn ? "স্পেশাল অফার ও অ্যাডস" : "Featured Offers & Highlights"}
+        {t('ui_featured_offers_highlights')}
       </h2>
     </div>
     <div class="flex items-center gap-1.5">

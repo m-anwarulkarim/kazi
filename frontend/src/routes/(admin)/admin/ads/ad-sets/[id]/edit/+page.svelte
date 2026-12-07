@@ -249,7 +249,7 @@
 					href="/admin/ads/campaigns/{form.campaign_id}/edit"
 					class="inline-flex items-center gap-1.5 px-3 py-2 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold rounded-xl border border-slate-200 transition-colors"
 				>
-					← {isBn ? 'ক্যাম্পেইন এডিট' : 'Edit Campaign'}
+					← {t('ui_edit_campaign')}
 				</a>
 			{/if}
 			{#if childCreatives.length > 0}
@@ -301,7 +301,7 @@
 				<div class="space-y-4 pt-2 border-t border-slate-100">
 					<label class="block text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
 						<Users class="w-3.5 h-3.5 text-indigo-600" />
-						{isBn ? 'অডিয়েন্স ও টার্গেটিং' : 'Audience & Targeting'}
+						{t('ui_audience_targeting')}
 					</label>
 
 					<div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
@@ -327,7 +327,7 @@
 						<div>
 							<label class="block text-xs font-semibold text-slate-700 mb-1 flex items-center gap-1">
 								<Smartphone class="w-3.5 h-3.5 text-slate-500" />
-								{isBn ? 'ডিভাইস টার্গেটিং' : 'Target Devices'}
+								{t('ui_target_devices')}
 							</label>
 							<div class="flex gap-2">
 								{#each ['android', 'ios', 'web'] as dev}
@@ -346,7 +346,7 @@
 
 						<div>
 							<label class="block text-xs font-semibold text-slate-700 mb-1">
-								{isBn ? 'ইউজার সেগমেন্ট' : 'User Segment'}
+								{t('ui_user_segment')}
 							</label>
 							<select
 								bind:value={form.user_segment}
@@ -365,11 +365,11 @@
 						<div class="flex items-center justify-between">
 							<div class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
 								<Globe class="w-4 h-4 text-indigo-600" />
-								<span>{isBn ? 'দেশ ভিত্তিক টার্গেটিং (Country Targeting)' : 'Country Targeting'}</span>
+								<span>{t('ui_country_targeting')}</span>
 							</div>
 							<span class="text-[11px] text-slate-500">
 								{form.target_country_mode === 'all'
-									? (isBn ? 'সব দেশে সক্রিয় (Global / Worldwide)' : 'Worldwide')
+									? (t('ui_worldwide'))
 									: `${form.selected_countries.join(', ')}`}
 							</span>
 						</div>
@@ -384,9 +384,9 @@
 							>
 								<div class="text-xs flex items-center gap-1.5">
 									<Globe class="w-3.5 h-3.5 shrink-0" />
-									<span>{isBn ? 'সব দেশ (Global)' : 'All Countries'}</span>
+									<span>{t('ui_all_countries')}</span>
 								</div>
-								<div class="text-[10px] opacity-80 mt-0.5">{isBn ? 'সারা বিশ্বে যেকোনো ইউজার দেখতে পাবে' : 'Visible everywhere worldwide'}</div>
+								<div class="text-[10px] opacity-80 mt-0.5">{t('ui_visible_everywhere_worldwide')}</div>
 							</button>
 
 							<button
@@ -398,9 +398,9 @@
 							>
 								<div class="text-xs flex items-center gap-1.5">
 									<Target class="w-3.5 h-3.5 shrink-0" />
-									<span>{isBn ? 'নির্দিষ্ট দেশসমূহ' : 'Specific Countries'}</span>
+									<span>{t('ui_specific_countries')}</span>
 								</div>
-								<div class="text-[10px] opacity-80 mt-0.5">{isBn ? 'শুধু বাছাইকৃত দেশের ইউজারদের দেখানো হবে' : 'Target select markets'}</div>
+								<div class="text-[10px] opacity-80 mt-0.5">{t('ui_target_select_markets')}</div>
 							</button>
 						</div>
 
@@ -415,7 +415,7 @@
 												if (form.selected_countries.length > 1) {
 													form.selected_countries = form.selected_countries.filter((code) => code !== c.code);
 												} else {
-													toast.warning(isBn ? 'অন্তত একটি দেশ সিলেক্ট রাখতে হবে' : 'Keep at least one country');
+													toast.warning(t('ui_keep_at_least_one_country'));
 												}
 											} else {
 												form.selected_countries = [...form.selected_countries, c.code];
@@ -438,7 +438,7 @@
 						<div>
 							<label class="block text-xs font-semibold text-slate-700 mb-1.5 flex items-center gap-1">
 								<MapPin class="w-3.5 h-3.5 text-slate-500" />
-								{isBn ? 'টার্গেট ডেলিভারি জোন (ঐচ্ছিক)' : 'Target Zones (optional)'}
+								{t('ui_target_zones_optional')}
 							</label>
 							<div class="flex flex-wrap gap-2">
 								{#each zones as z}
@@ -585,7 +585,7 @@
 					onclick={() => saveAdSet('creative')}
 					class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-md transition-all cursor-pointer inline-flex items-center gap-1.5"
 				>
-					<span>{childCreatives.length > 0 ? (isBn ? 'সেভ করে ক্রিয়েটিভে যান' : 'Save & Edit Creative') : (isBn ? 'সেভ করে ক্রিয়েটিভ বানান' : 'Save & Add Creative')}</span>
+					<span>{childCreatives.length > 0 ? (t('ui_save_edit_creative')) : (t('ui_save_add_creative'))}</span>
 					<ArrowRight class="w-3.5 h-3.5" />
 				</Button>
 			</div>
@@ -596,7 +596,7 @@
 			<div class="flex items-center justify-between">
 				<h2 class="text-sm font-black text-slate-900 flex items-center gap-2">
 					<Layers class="w-4 h-4 text-indigo-600" />
-					<span>{isBn ? 'এই অ্যাড সেটের অধীনে থাকা ক্রিয়েটিভসমূহ' : 'Creatives in This Ad Set'} ({childCreatives.length})</span>
+					<span>{t('ui_creatives_in_this_ad_set')} ({childCreatives.length})</span>
 				</h2>
 				<a
 					href="/admin/ads/creatives/create?campaign_id={form.campaign_id}&ad_set_id={setId}"
@@ -609,7 +609,7 @@
 
 			{#if childCreatives.length === 0}
 				<p class="text-xs text-slate-500">
-					{isBn ? 'এই অ্যাড সেটে এখনো কোনো ক্রিয়েটিভ নেই। উপরের "Save & Add Creative" বাটনে ক্লিক করে বানান।' : 'No creatives yet in this ad set.'}
+					{t('ui_no_creatives_yet_in_this_ad_set')}
 				</p>
 			{:else}
 				<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -631,7 +631,7 @@
 									href="/admin/ads/creatives/{cr.id}/edit"
 									class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:border-indigo-500 text-indigo-600 text-[11px] font-bold"
 								>
-									{isBn ? 'এডিট' : 'Edit'}
+									{t('co_edit')}
 								</a>
 							</div>
 						</div>

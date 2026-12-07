@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import { Sparkles } from 'lucide-svelte';
 
 	let {
@@ -57,9 +57,9 @@
 		<div class="mx-auto max-w-xs h-2 rounded-full bg-gradient-to-r from-emerald-500/30 via-[#00EB79] to-emerald-500/30 shadow-xs"></div>
 		<p class="text-[11px] font-bold uppercase tracking-widest text-slate-500 dark:text-slate-400">
 			{#if vertical === 'transport'}
-				{isBn ? 'সামনে — ড্রাইভার কেবিন' : 'FRONT — DRIVER CABIN'}
+				{t('ui_front_driver_cabin')}
 			{:else}
-				{isBn ? 'স্ক্রিন / স্টেজ এই দিকে' : 'STAGE / SCREEN THIS WAY'}
+				{t('ui_stage_screen_this_way')}
 			{/if}
 		</p>
 	</div>
@@ -86,7 +86,7 @@
 							disabled={isTaken}
 							onclick={() => toggleSeat(label)}
 							title={isTaken
-								? `${label} (${isBn ? 'বুকড' : 'Booked'})`
+								? `${label} (${t('booked')})`
 								: `${label} • ৳${seatPrice(rowLetter)}`}
 							class={`h-8 w-8 sm:h-9 sm:w-9 rounded-lg text-[11px] font-bold transition-all border flex items-center justify-center shrink-0
 								${
@@ -112,7 +112,7 @@
 		<div class="flex flex-wrap items-center gap-3 text-slate-600 dark:text-slate-300">
 			<span class="inline-flex items-center gap-1">
 				<span class="w-3 h-3 rounded bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 inline-block"></span>
-				{isBn ? 'খালি' : 'Available'} (৳{basePriceBdt})
+				{t('ui_available_2')} (৳{basePriceBdt})
 			</span>
 			{#if vipSet.size > 0}
 				<span class="inline-flex items-center gap-1 text-amber-700 dark:text-amber-300 font-semibold">
@@ -122,11 +122,11 @@
 			{/if}
 			<span class="inline-flex items-center gap-1 font-semibold">
 				<span class="w-3 h-3 rounded bg-[#00EB79] inline-block"></span>
-				{isBn ? 'নির্বাচিত' : 'Selected'}
+				{t('ui_selected')}
 			</span>
 			<span class="inline-flex items-center gap-1 text-slate-400">
 				<span class="w-3 h-3 rounded bg-slate-200 dark:bg-slate-800 border border-slate-300 inline-block"></span>
-				{isBn ? 'বুকড' : 'Booked'}
+				{t('booked')}
 			</span>
 		</div>
 

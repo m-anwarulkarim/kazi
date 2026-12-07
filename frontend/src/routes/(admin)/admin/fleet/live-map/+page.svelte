@@ -121,7 +121,7 @@
 	async function handleMarkerDragEnd(driverId: string, lat: number, lng: number) {
 		const target = zonePolygons.find((z) => pointInPolygon(lat, lng, z.points));
 		if (!target) {
-			toast.info(isBn ? 'কোনো সক্রিয় জোনের ভেতরে রাইডারকে ছাড়ুন' : 'Drop the rider inside an active zone boundary to reassign');
+			toast.info(t('ui_drop_the_rider_inside_an_active_zone_bound'));
 			return;
 		}
 		try {
@@ -150,7 +150,7 @@
 			if (o.delivery_lat && o.delivery_lng) pts.push([o.delivery_lat, o.delivery_lng]);
 		}
 		if (pts.length < 2) {
-			toast.info(isBn ? 'এই রাইডারের কোনো অ্যাক্টিভ ডেলিভারি রুট নেই' : 'No active delivery route points for this rider');
+			toast.info(t('ui_no_active_delivery_route_points_for_this_r'));
 			activeRoutePoints = [];
 			activeRouteDriverName = '';
 			return;
@@ -276,10 +276,10 @@
 				deleteTarget = null;
 				await loadFleet(true);
 			} else {
-				toast.error(res.error || (isBn ? 'রাইডার ডিলিট করা যায়নি' : 'Failed to delete rider'));
+				toast.error(res.error || (t('ui_failed_to_delete_rider')));
 			}
 		} catch (err: any) {
-			toast.error(err?.message || (isBn ? 'রাইডার ডিলিট করার সময় ত্রুটি হয়েছে' : 'Error deleting rider'));
+			toast.error(err?.message || (t('ui_error_deleting_rider')));
 		} finally {
 			deletingRider = false;
 		}
@@ -386,10 +386,10 @@
 						<div style="margin-top:4px;font-size:10px;color:${stale ? '#d97706' : '#64748b'};">${t('gps_last_seen')}: ${esc(ageLabel(age))}${stale ? (t('location_may_be_outdated')) : ''}</div>
 						<div style="margin-top:8px;padding-top:6px;border-top:1px solid #e2e8f0;display:grid;grid-template-columns:1fr 1fr;gap:5px;">
 							<button onclick="window.__adminCallDriver('${esc(d.id)}')" style="background:#00EB79;color:#04110D;border:none;border-radius:6px;padding:5px 8px;font-size:11px;font-weight:800;cursor:pointer;">
-								${isBn ? 'কল করুন' : 'Call Rider'}
+								${t('ui_call_rider')}
 							</button>
 							<button onclick="window.__adminShowDriverRoute('${esc(d.id)}')" style="background:#4F46E5;color:#fff;border:none;border-radius:6px;padding:5px 8px;font-size:11px;font-weight:700;cursor:pointer;">
-								${isBn ? 'রুট দেখুন' : 'Show Route'}
+								${t('ui_show_route')}
 							</button>
 							<button onclick="window.__adminReleaseDriver('${esc(d.id)}')" style="background:#10B981;color:#fff;border:none;border-radius:6px;padding:5px 8px;font-size:11px;font-weight:700;cursor:pointer;">
 								${t('release_52')}
@@ -518,10 +518,10 @@
 			>
 				{#if showMap}
 					<EyeOff class="w-3.5 h-3.5 mr-1.5" />
-					{isBn ? 'লাইভ ম্যাপ: চালু' : 'Live Map: ON'}
+					{t('ui_live_map_on')}
 				{:else}
 					<MapIcon class="w-3.5 h-3.5 mr-1.5" />
-					{isBn ? 'লাইভ ম্যাপ: বন্ধ' : 'Live Map: OFF'}
+					{t('ui_live_map_off')}
 				{/if}
 			</Button>
 			<Button
@@ -628,11 +628,11 @@
 				<div class="flex items-center justify-between gap-2 mb-2 px-1">
 					<span class="text-xs font-semibold text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
 						<MapIcon class="w-3.5 h-3.5 text-[#5B4DFF]" />
-						{isBn ? 'লাইভ রাইডার ম্যাপ চালু আছে' : 'Live Fleet Map Active'}
+						{t('ui_live_fleet_map_active')}
 					</span>
 					<Button variant="outline" size="sm" class="h-7 rounded-lg text-xs" onclick={() => (showMap = false)}>
 						<EyeOff class="w-3.5 h-3.5 mr-1" />
-						{isBn ? 'ম্যাপ বন্ধ করুন' : 'Turn Off Map'}
+						{t('ui_turn_off_map')}
 					</Button>
 				</div>
 				{#if activeRoutePoints.length >= 2}
@@ -641,7 +641,7 @@
 							{isBn ? `লাইভ রুট দেখানো হচ্ছে: ${activeRouteDriverName}` : `Showing Multi-Point Route: ${activeRouteDriverName}`}
 						</span>
 						<button type="button" onclick={() => { activeRoutePoints = []; activeRouteDriverName = ''; }} class="text-[11px] font-bold text-indigo-600 hover:underline cursor-pointer">
-							{isBn ? 'রুট মুছুন' : 'Clear Route'}
+							{t('ui_clear_route')}
 						</button>
 					</div>
 				{/if}
@@ -656,9 +656,7 @@
 					onMarkerDragEnd={handleMarkerDragEnd}
 				/>
 				<p class="text-[10px] text-slate-400 mt-2 px-1">
-					{isBn
-						? 'লাল = ব্যস্ত (Occupied), সবুজ = ফ্রি (Available), ধূসর = অফলাইন। রাইডার মার্কার টেনে যেকোনো জোনের ভেতরে ছাড়লে নতুন জোনে অ্যাসাইন হবে।'
-						: 'Red = Occupied, Green = Free, Grey = Offline. Drag & drop any rider marker into a zone boundary to reassign their zone.'}
+					{t('ui_red_occupied_green_free_grey_offline_drag_')}
 				</p>
 			</CardContent>
 		{:else}
@@ -669,18 +667,16 @@
 					</div>
 					<div>
 						<p class="text-sm font-bold text-slate-900 dark:text-white">
-							{isBn ? 'লাইভ ম্যাপ বর্তমানে বন্ধ আছে' : 'Live Fleet Map is currently OFF'}
+							{t('ui_live_fleet_map_is_currently_off')}
 						</p>
 						<p class="text-xs text-slate-500 dark:text-slate-400">
-							{isBn
-								? 'রাইডারদের লাইভ লোকেশন ম্যাপে দেখতে চাইলে ম্যাপ চালু করুন।'
-								: 'Turn on the map whenever you want to view real-time rider GPS pins.'}
+							{t('ui_turn_on_the_map_whenever_you_want_to_view_')}
 						</p>
 					</div>
 				</div>
 				<Button size="sm" class="rounded-xl bg-[#5B4DFF] text-white hover:bg-[#4b3df0] text-xs shrink-0" onclick={() => (showMap = true)}>
 					<MapIcon class="w-3.5 h-3.5 mr-1.5" />
-					{isBn ? 'ম্যাপ চালু করুন' : 'Turn On Live Map'}
+					{t('ui_turn_on_live_map')}
 				</Button>
 			</CardContent>
 		{/if}
@@ -833,7 +829,7 @@
 											class="h-8 px-2.5 rounded-xl text-xs font-bold border-rose-200 text-rose-700 bg-rose-50/50 hover:bg-rose-100 hover:border-rose-400 cursor-pointer shadow-2xs"
 											onclick={() => openDeleteModal(d)}
 											disabled={actionInProgress === d.id || deletingRider}
-											title={isBn ? 'রাইডার ডিলিট করুন' : 'Delete rider'}
+											title={t('ui_delete_rider')}
 										>
 											<Trash2 class="w-3.5 h-3.5" />
 										</Button>

@@ -107,9 +107,7 @@
 								<div class="flex items-start gap-2">
 									<Tag class="w-4 h-4 text-emerald-600 dark:text-emerald-400 mt-0.5 shrink-0" />
 									<p class="text-xs font-bold text-emerald-900 dark:text-emerald-200 leading-snug">
-										{i18n.isBangla
-											? "দুঃখিত, এটি পাওয়া যায়নি — তবে আপনার পছন্দ ও চলমান অফার অনুযায়ী এগুলো দেখতে পারেন"
-											: "Not found — here are some popular & offer picks for you"}
+										{t('ui_not_found_here_are_some_popular_offer_pick')}
 									</p>
 								</div>
 								<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">

@@ -307,14 +307,14 @@
 					<div class="space-y-3 pt-2 border-t border-slate-100">
 						<div class="flex items-center justify-between">
 							<label class="block text-xs font-bold text-slate-800 uppercase tracking-wider">
-								{isBn ? 'ক্যারোসেল স্লাইড কার্ডসমূহ' : 'Carousel Slides'}
+								{t('ui_carousel_slides')}
 							</label>
 							<button
 								type="button"
 								onclick={addCarouselCard}
 								class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 text-[11px] font-bold hover:bg-indigo-100 cursor-pointer"
 							>
-								+ {isBn ? 'স্লাইড যোগ করুন' : 'Add Slide'}
+								+ {t('ui_add_slide')}
 							</button>
 						</div>
 						<div class="space-y-2.5">
@@ -324,13 +324,13 @@
 										<span class="text-[11px] font-bold text-slate-600">Slide #{idx + 1}</span>
 										{#if form.carousel_cards.length > 1}
 											<button type="button" onclick={() => removeCarouselCard(idx)} class="text-[11px] font-bold text-rose-600 hover:underline cursor-pointer">
-												{isBn ? 'মুছুন' : 'Remove'}
+												{t('remove')}
 											</button>
 										{/if}
 									</div>
 									<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-										<input type="text" bind:value={card.title} placeholder={isBn ? 'কার্ড শিরোনাম' : 'Card title'} class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs" />
-										<input type="text" bind:value={card.subtitle} placeholder={isBn ? 'অফার / দাম' : 'Offer / price'} class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs" />
+										<input type="text" bind:value={card.title} placeholder={t('ui_card_title')} class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs" />
+										<input type="text" bind:value={card.subtitle} placeholder={t('ui_offer_price')} class="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs" />
 									</div>
 									<input type="url" bind:value={card.image_url} placeholder="https://..." class="w-full px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-mono" />
 								</div>

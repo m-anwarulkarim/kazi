@@ -47,9 +47,7 @@
           {t("turbo_mart_sub")} —
           <span class="text-[#00EB79] font-bold"
             >{userLocation.areaName ||
-              (i18n.locale === "bn"
-                ? "আপনার এলাকায়"
-                : "in your area")}</span
+              (t('ui_in_your_area'))}</span
           >
         </p>
       </div>

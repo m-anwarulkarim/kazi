@@ -198,7 +198,7 @@
 		try {
 			const res = await api.get<MartStore>(`/restaurants/${page.params.id}`);
 			if (!res?.success || !res.data) {
-				storeError = i18n.isBangla ? 'এই স্টোরটি পাওয়া যায়নি।' : 'This store could not be found.';
+				storeError = t('ui_this_store_could_not_be_found');
 				return;
 			}
 			store = res.data;
@@ -1034,7 +1034,7 @@
 							</div>
 						{:else}
 							<p class="text-xs text-slate-500 dark:text-slate-400 italic">
-								{i18n.isBangla ? 'স্টোরের মেনু থেকে পণ্য পছন্দ করুন বা পছন্দের খাবারের নাম বলুন।' : 'Browse items from the store menu or speak what you would like to order.'}
+								{t('ui_browse_items_from_the_store_menu_or_speak_')}
 							</p>
 						{/if}
 					</div>

@@ -51,7 +51,7 @@
 				totalPages = res.data.total_pages || 1;
 			}
 		} catch {
-			toast.error(isBn ? 'রিভিউ লোড করা যায়নি' : 'Failed to load reviews');
+			toast.error(t('ui_failed_to_load_reviews'));
 		} finally {
 			loading = false;
 		}
@@ -63,9 +63,9 @@
 			const res = await api.put(`/admin/reviews/${rv.id}/flag`, { is_flagged: !rv.is_flagged });
 			if (res.success) {
 				rv.is_flagged = !rv.is_flagged;
-				toast.success(rv.is_flagged ? (isBn ? 'রিভিউ ফ্ল্যাগ করা হয়েছে' : 'Review flagged') : (isBn ? 'ফ্ল্যাগ সরানো হয়েছে' : 'Flag removed'));
+				toast.success(rv.is_flagged ? (t('ui_review_flagged')) : (t('ui_flag_removed')));
 			} else {
-				toast.error(res.error || (isBn ? 'ব্যর্থ হয়েছে' : 'Failed'));
+				toast.error(res.error || (t('ui_failed')));
 			}
 		} finally {
 			busyId = null;
@@ -73,15 +73,15 @@
 	}
 
 	async function removeReview(rv: ReviewItem) {
-		if (!confirm(isBn ? 'এই রিভিউটি স্থায়ীভাবে মুছে ফেলবেন?' : 'Permanently delete this review?')) return;
+		if (!confirm(t('ui_permanently_delete_this_review'))) return;
 		busyId = rv.id;
 		try {
 			const res = await api.delete(`/admin/reviews/${rv.id}`);
 			if (res.success) {
 				reviews = reviews.filter((r) => r.id !== rv.id);
-				toast.success(isBn ? 'রিভিউ মুছে ফেলা হয়েছে' : 'Review deleted');
+				toast.success(t('ui_review_deleted'));
 			} else {
-				toast.error(res.error || (isBn ? 'ব্যর্থ হয়েছে' : 'Failed'));
+				toast.error(res.error || (t('ui_failed')));
 			}
 		} finally {
 			busyId = null;
@@ -98,49 +98,49 @@
 </script>
 
 <svelte:head>
-	<title>{isBn ? 'রিভিউ ও রেটিং' : 'Reviews & Ratings'} | KAZI Admin</title>
+	<title>{t('ui_reviews_ratings')} | KAZI Admin</title>
 </svelte:head>
 
 <div class="space-y-5 max-w-5xl mx-auto">
 	<div class="flex items-center justify-between flex-wrap gap-3">
 		<div>
-			<h1 class="text-lg font-black text-slate-900">{isBn ? 'কাস্টমার রিভিউ ও রেটিং' : 'Customer Reviews & Ratings'}</h1>
+			<h1 class="text-lg font-black text-slate-900">{t('ui_customer_reviews_ratings')}</h1>
 			<p class="text-xs text-slate-500 mt-0.5">
-				{isBn ? `মোট ${total}টি রিভিউ` : `${total} total reviews`} — {isBn ? 'রেস্টুরেন্ট ও রাইডার রেটিং এখানে মডারেট করুন' : 'moderate restaurant and rider ratings here'}
+				{isBn ? `মোট ${total}টি রিভিউ` : `${total} total reviews`} — {t('ui_moderate_restaurant_and_rider_ratings_here')}
 			</p>
 		</div>
 		<Button variant="outline" size="sm" class="rounded-xl text-xs gap-1.5" onclick={load} disabled={loading}>
 			<RefreshCw class="w-3.5 h-3.5 {loading ? 'animate-spin' : ''}" />
-			{isBn ? 'রিফ্রেশ' : 'Refresh'}
+			{t('refresh')}
 		</Button>
 	</div>
 
 	<div class="flex items-center gap-2 flex-wrap">
 		<Button variant={targetFilter === '' ? 'default' : 'outline'} size="sm" class="rounded-xl text-xs" onclick={() => setFilter('')}>
-			{isBn ? 'সব' : 'All'}
+			{t('filter_all')}
 		</Button>
 		<Button variant={targetFilter === 'merchant' ? 'default' : 'outline'} size="sm" class="rounded-xl text-xs gap-1" onclick={() => setFilter('merchant')}>
-			<Store class="w-3.5 h-3.5" />{isBn ? 'রেস্টুরেন্ট/স্টোর' : 'Restaurant/Store'}
+			<Store class="w-3.5 h-3.5" />{t('ui_restaurant_store')}
 		</Button>
 		<Button variant={targetFilter === 'driver' ? 'default' : 'outline'} size="sm" class="rounded-xl text-xs gap-1" onclick={() => setFilter('driver')}>
-			<Bike class="w-3.5 h-3.5" />{isBn ? 'রাইডার' : 'Rider'}
+			<Bike class="w-3.5 h-3.5" />{t('ord_rider_assigned_label')}
 		</Button>
 		<label class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 px-3 py-1.5 rounded-xl border border-slate-200 cursor-pointer">
 			<input type="checkbox" bind:checked={flaggedOnly} onchange={() => { page = 1; load(); }} class="accent-rose-500" />
 			<Flag class="w-3.5 h-3.5 text-rose-500" />
-			{isBn ? 'শুধু ফ্ল্যাগ করা' : 'Flagged only'}
+			{t('ui_flagged_only')}
 		</label>
 	</div>
 
 	{#if loading}
 		<div class="py-20 text-center text-slate-400">
 			<RefreshCw class="w-7 h-7 animate-spin mx-auto mb-2" />
-			{isBn ? 'লোড হচ্ছে...' : 'Loading...'}
+			{t('loading')}
 		</div>
 	{:else if reviews.length === 0}
 		<div class="py-20 text-center text-slate-400">
 			<MessageSquare class="w-10 h-10 mx-auto mb-2 opacity-40" />
-			{isBn ? 'কোনো রিভিউ পাওয়া যায়নি' : 'No reviews found'}
+			{t('ui_no_reviews_found')}
 		</div>
 	{:else}
 		<div class="space-y-3">
@@ -152,10 +152,10 @@
 								<div class="flex items-center gap-2 flex-wrap">
 									<span class="text-sm font-bold text-slate-900">{rv.customer_name}</span>
 									<Badge variant="outline" class="text-[10px] px-2 py-0.5 {rv.target_type === 'driver' ? 'border-sky-300 text-sky-700 bg-sky-50' : 'border-emerald-300 text-emerald-700 bg-emerald-50'}">
-										{rv.target_type === 'driver' ? (isBn ? 'রাইডার' : 'Rider') : (isBn ? 'স্টোর' : 'Store')}
+										{rv.target_type === 'driver' ? (t('ord_rider_assigned_label')) : (t('store'))}
 									</Badge>
 									{#if rv.is_flagged}
-										<Badge class="text-[10px] px-2 py-0.5 bg-rose-100 text-rose-700 border-0">{isBn ? 'ফ্ল্যাগড' : 'Flagged'}</Badge>
+										<Badge class="text-[10px] px-2 py-0.5 bg-rose-100 text-rose-700 border-0">{t('aigov_flagged_badge')}</Badge>
 									{/if}
 								</div>
 								<div class="text-[11px] text-slate-500 mt-0.5">
@@ -182,7 +182,7 @@
 								disabled={busyId === rv.id}
 							>
 								<Flag class="w-3 h-3" />
-								{rv.is_flagged ? (isBn ? 'ফ্ল্যাগ সরান' : 'Unflag') : (isBn ? 'ফ্ল্যাগ করুন' : 'Flag')}
+								{rv.is_flagged ? (t('aigov_btn_unflag')) : (t('aigov_btn_flag'))}
 							</Button>
 							<Button
 								variant="outline"
@@ -192,7 +192,7 @@
 								disabled={busyId === rv.id}
 							>
 								<Trash2 class="w-3 h-3" />
-								{isBn ? 'মুছুন' : 'Delete'}
+								{t('p4_delete')}
 							</Button>
 						</div>
 					</CardContent>
@@ -203,11 +203,11 @@
 		{#if totalPages > 1}
 			<div class="flex items-center justify-center gap-2 pt-2">
 				<Button variant="outline" size="sm" class="rounded-xl text-xs" disabled={page <= 1} onclick={() => { page--; load(); }}>
-					{isBn ? 'আগে' : 'Prev'}
+					{t('ui_prev')}
 				</Button>
 				<span class="text-xs text-slate-500">{page} / {totalPages}</span>
 				<Button variant="outline" size="sm" class="rounded-xl text-xs" disabled={page >= totalPages} onclick={() => { page++; load(); }}>
-					{isBn ? 'পরে' : 'Next'}
+					{t('ui_next')}
 				</Button>
 			</div>
 		{/if}

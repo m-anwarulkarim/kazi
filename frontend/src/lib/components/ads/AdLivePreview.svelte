@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import { getAdStyleToken } from './ad-styles';
 	import {
 		Smartphone,
@@ -53,7 +53,7 @@
 	});
 
 	let styleTok = $derived(getAdStyleToken(stylePreset));
-	let displayMerchant = $derived(merchantName.trim() || (isBn ? 'আপনার স্টোর' : 'Your Store'));
+	let displayMerchant = $derived(merchantName.trim() || (t('ui_your_store')));
 	let validSlides = $derived(carouselCards.filter((s) => s.title?.trim() || s.image_url?.trim()));
 </script>
 
@@ -69,7 +69,7 @@
 					: 'text-slate-600 hover:bg-slate-100'}"
 			>
 				<Smartphone class="w-3.5 h-3.5" />
-				<span>{isBn ? 'মোবাইল' : 'Mobile'}</span>
+				<span>{t('mobile')}</span>
 			</button>
 			<button
 				type="button"
@@ -79,7 +79,7 @@
 					: 'text-slate-600 hover:bg-slate-100'}"
 			>
 				<Tablet class="w-3.5 h-3.5" />
-				<span>{isBn ? 'ট্যাবলেট' : 'Tablet'}</span>
+				<span>{t('tablet')}</span>
 			</button>
 			<button
 				type="button"
@@ -89,7 +89,7 @@
 					: 'text-slate-600 hover:bg-slate-100'}"
 			>
 				<Monitor class="w-3.5 h-3.5" />
-				<span>{isBn ? 'পিসি' : 'PC / Desktop'}</span>
+				<span>{t('ui_pc_desktop')}</span>
 			</button>
 		</div>
 
@@ -101,7 +101,7 @@
 					? 'bg-white text-slate-900 shadow-2xs'
 					: 'text-slate-500 hover:text-slate-800'}"
 			>
-				{isBn ? 'ব্যানার' : 'Banner'}
+				{t('admin_nav_banner')}
 			</button>
 			<button
 				type="button"
@@ -110,7 +110,7 @@
 					? 'bg-white text-slate-900 shadow-2xs'
 					: 'text-slate-500 hover:text-slate-800'}"
 			>
-				{isBn ? 'ফিচার্ড' : 'Featured'}
+				{t('featured')}
 			</button>
 			<button
 				type="button"
@@ -119,7 +119,7 @@
 					? 'bg-white text-slate-900 shadow-2xs'
 					: 'text-slate-500 hover:text-slate-800'}"
 			>
-				{isBn ? 'সার্চ কার্ড' : 'Search'}
+				{t('ui_search')}
 			</button>
 		</div>
 	</div>
@@ -149,7 +149,7 @@
 					{/if}
 				</div>
 				<span class="px-2 py-0.5 rounded-full bg-white/10 text-emerald-300 font-semibold">
-					{isBn ? 'লাইভ প্রিভিউ' : 'Real Preview'}
+					{t('ui_real_preview')}
 				</span>
 			</div>
 
@@ -167,10 +167,10 @@
 								<span class="text-[11px] font-semibold text-white/80">{displayMerchant}</span>
 							</div>
 							<h3 class="font-bold {device === 'desktop' ? 'text-xl' : 'text-base'} leading-snug">
-								{headline.trim() || (isBn ? 'শিরোনাম লিখলে এখানে দেখাবে' : 'Your ad headline will appear here')}
+								{headline.trim() || (t('ui_your_ad_headline_will_appear_here'))}
 							</h3>
 							<p class="text-white/80 text-xs sm:text-sm mt-1">
-								{body.trim() || (isBn ? 'অফারের বিবরণ লিখুন...' : 'Enter your promotional description...')}
+								{body.trim() || (t('ui_enter_your_promotional_description'))}
 							</p>
 							{#if ctaText.trim()}
 								<div class="mt-3">
@@ -202,7 +202,7 @@
 												</div>
 											{/if}
 											<div class="p-2">
-												<div class="text-xs font-bold text-slate-900 truncate">{slide.title || (isBn ? 'আইটেম' : 'Item')}</div>
+												<div class="text-xs font-bold text-slate-900 truncate">{slide.title || (t('item'))}</div>
 												{#if slide.subtitle}
 													<div class="text-[10px] font-semibold text-indigo-600 truncate">{slide.subtitle}</div>
 												{/if}
@@ -212,7 +212,7 @@
 								</div>
 							{:else}
 								<div class="rounded-xl border border-dashed border-slate-300 p-6 text-center text-xs text-slate-500">
-									{isBn ? 'ক্যারোসেল স্লাইড যোগ করলে এখানে দেখাবে' : 'Add carousel slides to preview them here'}
+									{t('ui_add_carousel_slides_to_preview_them_here')}
 								</div>
 							{/if}
 							{#if headline.trim() || ctaText.trim()}
@@ -245,7 +245,7 @@
 								<div class="w-full h-full flex flex-col items-center justify-center text-slate-400 gap-1.5 bg-slate-900">
 									<ImageIcon class="w-7 h-7 opacity-60" />
 									<span class="text-[11px] font-medium">
-										{isBn ? 'ছবি আপলোড বা URL দিলে এখানে দেখাবে' : 'Upload or enter an image URL to preview'}
+										{t('ui_upload_or_enter_an_image_url_to_preview')}
 									</span>
 								</div>
 							{/if}
@@ -255,7 +255,7 @@
 							<div class="absolute top-3 left-3 flex items-center gap-1.5 bg-white/95 backdrop-blur-sm px-2.5 py-1 rounded-full shadow-2xs">
 								<Megaphone class="w-3 h-3 text-amber-600" />
 								<span class="text-[10px] font-bold text-amber-700 uppercase tracking-wider">
-									{isBn ? 'স্পনসর্ড' : 'SPONSORED'}
+									{t('ui_sponsored')}
 								</span>
 							</div>
 
@@ -263,7 +263,7 @@
 								<div class="flex items-end justify-between gap-2">
 									<div class="flex-1 min-w-0">
 										<h3 class="text-white font-bold {device === 'desktop' ? 'text-xl' : 'text-base sm:text-lg'} leading-tight line-clamp-1">
-											{headline.trim() || (isBn ? 'শিরোনাম লিখলে এখানে দেখাবে' : 'Headline preview')}
+											{headline.trim() || (t('ui_headline_preview'))}
 										</h3>
 										{#if body.trim()}
 											<p class="text-white/85 text-xs sm:text-sm mt-0.5 line-clamp-1">{body}</p>
@@ -310,7 +310,7 @@
 									<h4 class="text-sm font-bold text-slate-900 truncate">{displayMerchant}</h4>
 								</div>
 								<p class="text-xs font-semibold text-slate-800 line-clamp-1">
-									{headline.trim() || (isBn ? 'শিরোনাম লিখলে দেখাবে' : 'Headline preview')}
+									{headline.trim() || (t('ui_headline_preview_2'))}
 								</p>
 								{#if body.trim()}
 									<p class="text-[11px] text-slate-500 line-clamp-1">{body}</p>
@@ -318,7 +318,7 @@
 								<div class="flex items-center justify-between pt-1">
 									<div class="flex items-center gap-1 text-xs text-slate-600">
 										<Star class="w-3.5 h-3.5 text-amber-500 fill-amber-500" />
-										<span class="font-semibold">{isBn ? 'নতুন' : 'Featured'}</span>
+										<span class="font-semibold">{t('ui_featured')}</span>
 									</div>
 									{#if ctaText.trim()}
 										<span class="text-[11px] font-bold text-emerald-600 flex items-center gap-0.5">
@@ -351,14 +351,14 @@
 							<div class="flex items-center justify-between gap-2">
 								<span class="text-[11px] font-bold text-slate-500 truncate">{displayMerchant}</span>
 								<span class="text-[9px] font-bold uppercase px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">
-									{isBn ? 'স্পনসর্ড' : 'Sponsored'}
+									{t('ui_sponsored_2')}
 								</span>
 							</div>
 							<h4 class="text-sm font-black text-slate-900 line-clamp-1">
-								{headline.trim() || (isBn ? 'শিরোনাম লিখলে এখানে দেখাবে' : 'Headline preview')}
+								{headline.trim() || (t('ui_headline_preview'))}
 							</h4>
 							<p class="text-xs text-slate-500 line-clamp-2">
-								{body.trim() || (isBn ? 'অফারের বিবরণ লিখলে এখানে দেখাবে...' : 'Ad description will appear here...')}
+								{body.trim() || (t('ui_ad_description_will_appear_here'))}
 							</p>
 							{#if ctaText.trim()}
 								<div class="pt-1.5">

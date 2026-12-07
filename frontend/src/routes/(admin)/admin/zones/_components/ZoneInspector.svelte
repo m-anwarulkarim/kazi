@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { i18n, formatNumber } from '$lib/i18n/index.svelte.js';
+	import { i18n, formatNumber, t } from '$lib/i18n/index.svelte.js';
 	import { api } from '$lib/api';
 	import { toast } from 'svelte-sonner';
 	import * as Select from '$lib/components/ui/select/index.js';
@@ -110,7 +110,7 @@
 		if (res.success) {
 			newRoadName = '';
 			await loadZoneRoads(zid);
-			toast.success(isBn ? 'রাস্তার নাম যোগ হয়েছে' : 'Road name added');
+			toast.success(t('ui_road_name_added'));
 		}
 	}
 
@@ -184,16 +184,16 @@
 		<div class="min-w-0">
 			<h2 class="truncate text-sm font-bold text-slate-900 dark:text-white">
 				{#if store.isCreating}
-					{isBn ? 'নতুন জোন তৈরি' : 'New Zone'}
+					{t('ui_new_zone')}
 				{:else}
-					{store.selectedZone?.name || (isBn ? 'জোন সেটিংস' : 'Zone Details')}
+					{store.selectedZone?.name || (t('ui_zone_details'))}
 				{/if}
 			</h2>
 			<p class="text-[11px] text-slate-500 dark:text-slate-400">
 				{#if store.draftShape && store.draftShape.points.length >= 3}
-					{store.draftAreaKm2.toFixed(2)} km² • {store.draftShape.points.length} {isBn ? 'পয়েন্ট' : 'vertices'}
+					{store.draftAreaKm2.toFixed(2)} km² • {store.draftShape.points.length} {t('ui_vertices')}
 				{:else}
-					{isBn ? 'উপরের টুল দিয়ে ম্যাপে জোন আঁকুন' : 'Use top toolbar to draw on map'}
+					{t('ui_use_top_toolbar_to_draw_on_map')}
 				{/if}
 			</p>
 		</div>
@@ -237,7 +237,7 @@
 			<!-- Quick Visual Draw Launchers -->
 			<div class="rounded-xl border border-slate-200/80 bg-slate-50/70 p-2.5 dark:border-slate-800 dark:bg-slate-800/40">
 				<p class="mb-2 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-					{isBn ? 'ম্যাপে জোন আঁকার পদ্ধতি বাছুন:' : 'Draw boundary on map:'}
+					{t('ui_draw_boundary_on_map')}
 				</p>
 				<div class="grid grid-cols-4 gap-1.5">
 					{#each [
@@ -264,12 +264,12 @@
 			<div class="space-y-3">
 				<div>
 					<label class="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300" for="z-name">
-						{isBn ? 'জোনের নাম *' : 'Zone Name *'}
+						{t('ui_zone_name_2')}
 					</label>
 					<input
 						id="z-name"
 						bind:value={store.formName}
-						placeholder={isBn ? 'যেমন: ধানমন্ডি সেন্ট্রাল' : 'e.g. Dhanmondi Central'}
+						placeholder={t('ui_e_g_dhanmondi_central')}
 						class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 focus:border-emerald-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800/70 dark:text-white"
 					/>
 				</div>
@@ -277,11 +277,11 @@
 				<div class="grid grid-cols-2 gap-2.5">
 					<div>
 						<span class="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
-							{isBn ? 'শহর' : 'City'}
+							{t('city_32')}
 						</span>
 						<Select.Root type="single" bind:value={store.formCityId}>
 							<Select.Trigger class="h-9 w-full rounded-lg bg-white text-xs dark:border-slate-700 dark:bg-slate-800/70">
-								{store.cities.find((c) => c.id === store.formCityId)?.name ?? (isBn ? 'শহর বাছুন' : 'Select city')}
+								{store.cities.find((c) => c.id === store.formCityId)?.name ?? (t('ui_select_city'))}
 							</Select.Trigger>
 							<Select.Content>
 								{#each store.cities as c}
@@ -293,7 +293,7 @@
 
 					<div>
 						<span class="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
-							{isBn ? 'জোনের ধরন' : 'Zone Type'}
+							{t('zone_type')}
 						</span>
 						<Select.Root type="single" bind:value={store.formType}>
 							<Select.Trigger class="h-9 w-full rounded-lg bg-white text-xs dark:border-slate-700 dark:bg-slate-800/70">
@@ -315,10 +315,10 @@
 				<div class="flex items-center justify-between rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-2.5 dark:border-slate-800 dark:bg-slate-800/40">
 					<div>
 						<p class="text-xs font-semibold text-slate-900 dark:text-white">
-							{isBn ? 'সক্রিয় জোন' : 'Active Status'}
+							{t('ui_active_status')}
 						</p>
 						<p class="text-[11px] text-slate-500 dark:text-slate-400">
-							{isBn ? 'কাস্টমার ডেলিভারির জন্য চালু' : 'Accepting customer deliveries'}
+							{t('ui_accepting_customer_deliveries')}
 						</p>
 					</div>
 					<Switch bind:checked={store.formActive} />
@@ -338,38 +338,38 @@
 					{:else}
 						<Sparkles class="mr-1.5 h-3.5 w-3.5 text-emerald-500" />
 					{/if}
-					{isBn ? 'বাউন্ডারি থেকে অটো পোস্টকোড নিন' : 'Auto-Grab Postcodes Inside Zone'}
+					{t('ui_auto_grab_postcodes_inside_zone')}
 				</Button>
 
 				<div class="space-y-2 rounded-xl border border-slate-200/80 bg-slate-50/60 p-2.5 dark:border-slate-800 dark:bg-slate-800/40">
 					<div class="grid grid-cols-2 gap-2">
 						<input
 							bind:value={newPostcode}
-							placeholder={isBn ? 'পোস্টকোড (যেমন 1209)' : 'Postcode (e.g. 1209)'}
+							placeholder={t('ui_postcode_e_g_1209')}
 							class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900 dark:text-white"
 						/>
 						<Select.Root type="single" bind:value={newRuleType}>
 							<Select.Trigger class="h-8 rounded-lg bg-white text-xs dark:border-slate-700 dark:bg-slate-900">
-								{newRuleType === 'exclude' ? (isBn ? 'বাদ দিন (Exclude)' : 'Exclude') : isBn ? 'যুক্ত করুন (Include)' : 'Include'}
+								{newRuleType === 'exclude' ? (t('ui_exclude')) : t('ui_include')}
 							</Select.Trigger>
 							<Select.Content>
-								<Select.Item value="exclude" label={isBn ? 'বাদ দিন (Exclude)' : 'Exclude'}>
-									{isBn ? 'বাদ দিন (Exclude)' : 'Exclude'}
+								<Select.Item value="exclude" label={t('ui_exclude')}>
+									{t('ui_exclude')}
 								</Select.Item>
-								<Select.Item value="include" label={isBn ? 'যুক্ত করুন (Include)' : 'Include'}>
-									{isBn ? 'যুক্ত করুন (Include)' : 'Include'}
+								<Select.Item value="include" label={t('ui_include')}>
+									{t('ui_include')}
 								</Select.Item>
 							</Select.Content>
 						</Select.Root>
 					</div>
 					<input
 						bind:value={newLabel}
-						placeholder={isBn ? 'এলাকার নাম (ঐচ্ছিক)' : 'Area label (optional)'}
+						placeholder={t('ui_area_label_optional')}
 						class="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900 dark:text-white"
 					/>
 					<Button size="sm" class="h-8 w-full text-xs" disabled={savingRule || !newPostcode.trim()} onclick={handleAddRule}>
 						<Plus class="mr-1 h-3.5 w-3.5" />
-						{isBn ? 'রুল যোগ করুন' : 'Add Rule'}
+						{t('ui_add_rule')}
 					</Button>
 				</div>
 
@@ -377,7 +377,7 @@
 					<div class="py-6 text-center text-slate-400"><Loader2 class="mx-auto h-4 w-4 animate-spin" /></div>
 				{:else if store.postcodeRules.length === 0}
 					<p class="py-4 text-center text-xs text-slate-400">
-						{isBn ? 'কোনো পোস্টকোড রুল নেই' : 'No postcode rules yet'}
+						{t('ui_no_postcode_rules_yet')}
 					</p>
 				{:else}
 					<div class="space-y-1.5">
@@ -407,9 +407,9 @@
 											: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'}"
 									>
 										{#if rule.rule_type === 'exclude'}
-											<Ban class="h-2.5 w-2.5" />{isBn ? 'বাদ' : 'Excl'}
+											<Ban class="h-2.5 w-2.5" />{t('ui_excl')}
 										{:else}
-											<CheckCircle2 class="h-2.5 w-2.5" />{isBn ? 'যুক্ত' : 'Incl'}
+											<CheckCircle2 class="h-2.5 w-2.5" />{t('ui_incl')}
 										{/if}
 									</button>
 									<button
@@ -445,13 +445,13 @@
 						{:else}
 							<Sparkles class="mr-1.5 h-3.5 w-3.5 text-sky-500" />
 						{/if}
-						{isBn ? 'জোন থেকে অটো রাস্তার নাম গ্র্যাব করুন' : 'Auto-Grab Road Names Inside Zone'}
+						{t('ui_auto_grab_road_names_inside_zone')}
 					</Button>
 
 					<div class="flex items-center gap-1.5">
 						<input
 							bind:value={newRoadName}
-							placeholder={isBn ? 'রাস্তার নাম লিখুন (যেমন: Road 27, Dhanmondi)' : 'Add road name manually'}
+							placeholder={t('ui_add_road_name_manually')}
 							class="flex-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900 dark:text-white"
 						/>
 						<Button size="sm" class="h-8 px-2.5 text-xs" disabled={!newRoadName.trim()} onclick={handleAddRoad}>
@@ -486,7 +486,7 @@
 			<div class="space-y-3">
 				<div class="rounded-xl border border-slate-200/80 bg-slate-50/60 p-2.5 dark:border-slate-800 dark:bg-slate-800/40">
 					<p class="mb-2 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-						{isBn ? '৩৬০° অটো রিটার্ন পয়েন্ট জেনারেট' : '360° Auto-Generate Staging Hubs'}
+						{t('ui_lbl_360_auto_generate_staging_hubs')}
 					</p>
 					<div class="flex items-center gap-2">
 						<input
@@ -508,11 +508,11 @@
 							{:else}
 								<RotateCcw class="mr-1.5 h-3.5 w-3.5" />
 							{/if}
-							{isBn ? 'জেনারেট করুন' : 'Generate'}
+							{t('ui_generate')}
 						</Button>
 					</div>
 					<p class="mt-1.5 text-[10px] text-slate-400">
-						{isBn ? 'টিপস: ম্যাপের হলুদ পিন টেনে যেকোনো জায়গায় সরাতে পারবেন।' : 'Tip: Drag amber hub pins directly on the map to reposition.'}
+						{t('ui_tip_drag_amber_hub_pins_directly_on_the_ma')}
 					</p>
 				</div>
 
@@ -520,7 +520,7 @@
 					<div class="space-y-2 rounded-xl border border-emerald-300 bg-emerald-50/50 p-2.5 dark:border-emerald-900 dark:bg-emerald-950/30">
 						<div class="flex items-center justify-between">
 							<p class="text-xs font-bold text-slate-900 dark:text-white">
-								{isBn ? 'রাইডার অ্যাসাইন:' : 'Assign Riders:'} {assigningPoint.name}
+								{t('ui_assign_riders')} {assigningPoint.name}
 							</p>
 							<button type="button" onclick={() => (assigningPoint = null)} class="text-slate-400 hover:text-slate-700">
 								<X class="h-3.5 w-3.5" />
@@ -540,14 +540,14 @@
 							{/each}
 						</div>
 						<Button size="sm" class="h-8 w-full text-xs" disabled={savingDrivers} onclick={saveDrivers}>
-							{savingDrivers ? (isBn ? 'সেভ হচ্ছে...' : 'Saving...') : isBn ? 'অ্যাসাইন সেভ করুন' : 'Save Assignment'}
+							{savingDrivers ? (t('ui_saving')) : t('ui_save_assignment')}
 						</Button>
 					</div>
 				{/if}
 
 				{#if store.returnPoints.length === 0}
 					<p class="py-4 text-center text-xs text-slate-400">
-						{isBn ? 'কোনো রিটার্ন পয়েন্ট নেই' : 'No return points yet'}
+						{t('ui_no_return_points_yet')}
 					</p>
 				{:else}
 					<div class="space-y-1.5">
@@ -556,13 +556,13 @@
 								<div class="min-w-0">
 									<p class="truncate text-xs font-bold text-slate-900 dark:text-white">{rp.name}</p>
 									<p class="text-[10px] text-slate-500">
-										{formatNumber(rp.assigned_drivers?.length || 0)}/{rp.capacity} {isBn ? 'রাইডার' : 'riders'}
+										{formatNumber(rp.assigned_drivers?.length || 0)}/{rp.capacity} {t('ui_riders_2')}
 									</p>
 								</div>
 								<div class="flex items-center gap-1">
 									<Button size="sm" variant="outline" class="h-7 px-2 text-[11px]" onclick={() => openAssign(rp)}>
 										<Users class="mr-1 h-3 w-3" />
-										{isBn ? 'রাইডার' : 'Assign'}
+										{t('ui_assign')}
 									</Button>
 									<button
 										type="button"
@@ -584,7 +584,7 @@
 					<div class="py-6 text-center text-slate-400"><Loader2 class="mx-auto h-4 w-4 animate-spin" /></div>
 				{:else if store.zoneDrivers.length === 0}
 					<p class="py-6 text-center text-xs text-slate-400">
-						{isBn ? 'এই জোনে কোনো রাইডার পাওয়া যায়নি' : 'No riders assigned to this zone'}
+						{t('ui_no_riders_assigned_to_this_zone')}
 					</p>
 				{:else}
 					{#each store.zoneDrivers as drv (drv.id)}
@@ -601,7 +601,7 @@
 									? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
 									: 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'}"
 							>
-								{drv.is_online ? (isBn ? 'অনলাইন' : 'Online') : isBn ? 'অফলাইন' : 'Offline'}
+								{drv.is_online ? (t('online')) : t('offline')}
 							</Badge>
 						</div>
 					{/each}
@@ -624,12 +624,8 @@
 				<Save class="mr-1.5 h-3.5 w-3.5" />
 			{/if}
 			{store.isCreating
-				? isBn
-					? 'জোন তৈরি করুন'
-					: 'Create Zone'
-				: isBn
-					? 'পরিবর্তন সেভ করুন'
-					: 'Save Changes'}
+				? t('create_zone')
+				: t('ui_save_changes_4')}
 		</Button>
 		{#if !store.isCreating && store.selectedZone}
 			<Button
@@ -637,7 +633,7 @@
 				variant="outline"
 				class="h-8 w-8 shrink-0 text-rose-600 hover:bg-rose-50 hover:text-rose-700 dark:text-rose-400 dark:hover:bg-rose-950/50"
 				onclick={onRequestDelete}
-				aria-label={isBn ? 'জোন মুছুন' : 'Delete zone'}
+				aria-label={t('ui_delete_zone_2')}
 			>
 				<Trash2 class="h-3.5 w-3.5" />
 			</Button>

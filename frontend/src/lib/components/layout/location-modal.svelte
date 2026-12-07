@@ -528,14 +528,14 @@
 					<div class="space-y-2 pt-1">
 						<div class="flex items-center justify-between px-1">
 							<span class="text-[11px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
-								{i18n.isBangla ? 'সাম্প্রতিক ঠিকানা' : 'Recent Addresses'}
+								{t('ui_recent_addresses')}
 							</span>
 							<button
 								type="button"
 								onclick={() => userLocation.clearRecentAddresses()}
 								class="text-[11px] font-semibold text-slate-400 hover:text-rose-500 transition-colors cursor-pointer"
 							>
-								{i18n.isBangla ? 'মুছুন' : 'Clear'}
+								{t('ui_clear_2')}
 							</button>
 						</div>
 						{#each userLocation.recentAddresses as rec (rec.address + rec.lat + rec.lng)}
@@ -768,7 +768,7 @@
 				<div class="flex items-center justify-between gap-2 flex-wrap">
 					<span class="text-[11px] font-bold text-slate-500 dark:text-slate-400 flex items-center gap-1">
 						<Bookmark class="w-3.5 h-3.5 text-[#00EB79]" />
-						{i18n.isBangla ? 'ঠিকানা সেভ করুন:' : 'Save as:'}
+						{t('ui_save_as')}
 					</span>
 					<div class="flex items-center gap-1.5">
 						{#each (['Home', 'Work', 'Other'] as const) as lbl}

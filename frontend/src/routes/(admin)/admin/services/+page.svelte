@@ -3,7 +3,7 @@
 	import { resolveServiceImage } from '$lib/data/service-images';
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import { toast } from 'svelte-sonner';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import {
@@ -77,11 +77,11 @@
 
 	async function uploadServiceImage(file: File, target: 'new' | 'edit') {
 		if (!file.type.startsWith('image/')) {
-			toast.error(isBn ? 'শুধু ইমেজ ফাইল (JPG, PNG, WebP) আপলোড করুন' : 'Please select an image file (JPG, PNG, WebP)');
+			toast.error(t('ui_please_select_an_image_file_jpg_png_webp'));
 			return;
 		}
 		if (file.size > 10 * 1024 * 1024) {
-			toast.error(isBn ? 'ইমেজ সর্বোচ্চ ১০ MB হতে পারবে' : 'Image must be under 10 MB');
+			toast.error(t('ui_image_must_be_under_10_mb'));
 			return;
 		}
 		uploadingTarget = target;
@@ -100,12 +100,12 @@
 				} else {
 					editForm.image_url = uploadedUrl;
 				}
-				toast.success(isBn ? 'ইমেজ আপলোড হয়েছে — সেভ করুন' : 'Image uploaded — click Save to apply');
+				toast.success(t('ui_image_uploaded_click_save_to_apply'));
 			} else {
-				toast.error(res.error || (isBn ? 'আপলোড ব্যর্থ হয়েছে' : 'Upload failed'));
+				toast.error(res.error || (t('upload_failed')));
 			}
 		} catch {
-			toast.error(isBn ? 'ইমেজ আপলোড করতে সমস্যা হয়েছে' : 'Failed to upload image');
+			toast.error(t('ui_failed_to_upload_image_2'));
 		} finally {
 			uploadingTarget = null;
 		}
@@ -149,7 +149,7 @@
 				items = res.data;
 			}
 		} catch {
-			toast.error(isBn ? 'সার্ভিস লোড করতে সমস্যা' : 'Failed to load services');
+			toast.error(t('ui_failed_to_load_services'));
 		} finally {
 			loading = false;
 		}
@@ -181,7 +181,7 @@
 			};
 			const res = await api.put(`/admin/services/${editingId}`, payload);
 			if (res.success) {
-				toast.success(isBn ? 'আপডেট হয়েছে!' : 'Updated!');
+				toast.success(t('ui_updated'));
 				await loadServices();
 				cancelEdit();
 			} else {
@@ -196,7 +196,7 @@
 
 	async function addService() {
 		if (!newForm.slug || !newForm.title) {
-			toast.error(isBn ? 'স্লাগ ও টাইটেল দিন' : 'Slug and title are required');
+			toast.error(t('ui_slug_and_title_are_required'));
 			return;
 		}
 		saving = true;
@@ -209,7 +209,7 @@
 			};
 			const res = await api.post('/admin/services', payload);
 			if (res.success) {
-				toast.success(isBn ? 'সার্ভিস যোগ হয়েছে!' : 'Service added!');
+				toast.success(t('ui_service_added'));
 				showAddForm = false;
 				newForm = {
 					slug: '', title: '', title_bn: '', subtitle: '', subtitle_bn: '',
@@ -233,11 +233,11 @@
 	}
 
 	async function deleteService(id: string) {
-		if (!confirm(isBn ? 'এই সার্ভিস মুছে ফেলতে চান?' : 'Delete this service?')) return;
+		if (!confirm(t('ui_delete_this_service'))) return;
 		try {
 			const res = await api.delete(`/admin/services/${id}`);
 			if (res.success) {
-				toast.success(isBn ? 'মুছে ফেলা হয়েছে' : 'Deleted');
+				toast.success(t('ui_deleted'));
 				await loadServices();
 			}
 		} catch {
@@ -254,7 +254,7 @@
 					if (field === 'is_active') item.is_active = !item.is_active;
 					else item.is_global = !item.is_global;
 				}
-				toast.success(isBn ? 'টগল হয়েছে' : 'Toggled');
+				toast.success(t('ui_toggled'));
 			}
 		} catch {
 			toast.error('Failed');
@@ -279,7 +279,7 @@
 </script>
 
 <svelte:head>
-	<title>{isBn ? 'সার্ভিস ম্যানেজমেন্ট' : 'Services Management'} | Admin</title>
+	<title>{t('ui_services_management')} | Admin</title>
 </svelte:head>
 
 <div class="space-y-6">
@@ -289,11 +289,11 @@
 			<div class="flex items-center gap-2 mb-1">
 				<LayoutGrid class="w-5 h-5 text-[#5B4DFF] dark:text-[#00EB79]" />
 				<h1 class="text-xl font-black text-slate-900 dark:text-white">
-					{isBn ? 'সার্ভিস ম্যানেজমেন্ট' : 'Services Management'}
+					{t('ui_services_management')}
 				</h1>
 			</div>
 			<p class="text-xs text-slate-500 dark:text-slate-400">
-				{isBn ? 'হোমপেজ, নেভবার ও গ্লোবাল সেকশনের সব সার্ভিস এখান থেকে ম্যানেজ করুন' : 'Manage all services shown on homepage, navbar & global section'}
+				{t('ui_manage_all_services_shown_on_homepage_navb')}
 			</p>
 		</div>
 		<Button
@@ -302,7 +302,7 @@
 			onclick={() => (showAddForm = !showAddForm)}
 		>
 			<Plus class="w-3.5 h-3.5 mr-1" />
-			{isBn ? 'নতুন সার্ভিস' : 'Add Service'}
+			{t('ui_add_service')}
 		</Button>
 	</div>
 
@@ -310,19 +310,19 @@
 	<div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
 		<div class="bg-white dark:bg-white/[0.04] rounded-xl border border-slate-200/80 dark:border-white/10 p-4">
 			<p class="text-2xl font-black text-slate-900 dark:text-white">{items.length}</p>
-			<p class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">{isBn ? 'মোট সার্ভিস' : 'Total Services'}</p>
+			<p class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">{t('ui_total_services')}</p>
 		</div>
 		<div class="bg-white dark:bg-white/[0.04] rounded-xl border border-slate-200/80 dark:border-white/10 p-4">
 			<p class="text-2xl font-black text-emerald-600">{items.filter(i => i.is_active).length}</p>
-			<p class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">{isBn ? 'সক্রিয়' : 'Active'}</p>
+			<p class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">{t('active')}</p>
 		</div>
 		<div class="bg-white dark:bg-white/[0.04] rounded-xl border border-slate-200/80 dark:border-white/10 p-4">
 			<p class="text-2xl font-black text-blue-600">{items.filter(i => i.is_global).length}</p>
-			<p class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">{isBn ? 'গ্লোবাল' : 'Global'}</p>
+			<p class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">{t('global_delivery')}</p>
 		</div>
 		<div class="bg-white dark:bg-white/[0.04] rounded-xl border border-slate-200/80 dark:border-white/10 p-4">
 			<p class="text-2xl font-black text-amber-600">{items.filter(i => !i.is_active).length}</p>
-			<p class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">{isBn ? 'নিষ্ক্রিয়' : 'Inactive'}</p>
+			<p class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">{t('inactive')}</p>
 		</div>
 	</div>
 
@@ -331,7 +331,7 @@
 		{@const newPreviewImg = resolveServiceImage(newForm.slug, newForm.image_url)}
 		{@const NewIconComp = serviceIcon(newForm.icon || 'Package')}
 		<div class="bg-white dark:bg-white/[0.04] rounded-2xl border border-[#5B4DFF]/30 dark:border-[#00EB79]/30 p-5 space-y-4">
-			<h2 class="text-sm font-black text-slate-900 dark:text-white">{isBn ? 'নতুন সার্ভিস যোগ' : 'Add New Service'}</h2>
+			<h2 class="text-sm font-black text-slate-900 dark:text-white">{t('ui_add_new_service')}</h2>
 			<div class="grid grid-cols-1 md:grid-cols-3 gap-3">
 				<div>
 					<label class={labelCls}>Slug *</label>
@@ -382,20 +382,20 @@
 					</select>
 				</div>
 				<div>
-					<label class={labelCls}>{isBn ? 'প্যারেন্ট সার্ভিস' : 'Parent Service'}</label>
+					<label class={labelCls}>{t('ui_parent_service')}</label>
 					<select bind:value={newForm.parent_id} class={inputCls}>
-						<option value="">{isBn ? 'কোনোটি নয় (টপ-লেভেল)' : 'None (Top-level)'}</option>
+						<option value="">{t('ui_none_top_level')}</option>
 						{#each items as p (p.id)}
 							<option value={p.id}>{p.title} ({p.slug})</option>
 						{/each}
 					</select>
 				</div>
 				<div>
-					<label class={labelCls}>{isBn ? 'অনুমোদিত দেশ (কমা-সেপারেটেড)' : 'Allowed Countries (comma-separated)'}</label>
+					<label class={labelCls}>{t('ui_allowed_countries_comma_separated_2')}</label>
 					<input bind:value={newCountriesCsv} placeholder="BD, GB, US (empty = all)" class={inputCls} />
 				</div>
 				<div>
-					<label class={labelCls}>{isBn ? 'অনুমোদিত শহর (কমা-সেপারেটেড)' : 'Allowed Cities (comma-separated)'}</label>
+					<label class={labelCls}>{t('ui_allowed_cities_comma_separated_2')}</label>
 					<input bind:value={newCitiesCsv} placeholder="Dhaka, London (empty = all)" class={inputCls} />
 				</div>
 				<div class="flex items-center gap-4 pt-4">
@@ -420,7 +420,7 @@
 					<div class="flex items-center justify-between gap-2">
 						<label class={labelCls + ' !mb-0 flex items-center gap-1.5'}>
 							<ImageIcon class="w-3.5 h-3.5 text-[#5B4DFF] dark:text-[#00EB79]" />
-							{isBn ? 'সার্ভিস কার্ড ইমেজ (আপলোড / পেস্ট / URL)' : 'Service Card Image (Upload / Paste / URL)'}
+							{t('ui_service_card_image_upload_paste_url')}
 						</label>
 						{#if newForm.image_url}
 							<button
@@ -428,14 +428,14 @@
 								onclick={() => (newForm.image_url = '')}
 								class="inline-flex items-center gap-1 text-[10px] font-bold text-rose-500 hover:text-rose-600 cursor-pointer"
 							>
-								<RotateCcw class="w-3 h-3" />{isBn ? 'মুছুন / ডিফল্ট' : 'Clear / Default'}
+								<RotateCcw class="w-3 h-3" />{t('ui_clear_default')}
 							</button>
 						{/if}
 					</div>
 					<div class="flex flex-wrap items-center gap-2">
 						<label class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#5B4DFF] dark:bg-[#00EB79] text-white dark:text-[#041811] text-xs font-bold cursor-pointer hover:opacity-90 transition-opacity">
 							<Upload class="w-3.5 h-3.5" />
-							{uploadingTarget === 'new' ? (isBn ? 'আপলোড হচ্ছে...' : 'Uploading...') : (isBn ? 'ইমেজ আপলোড' : 'Upload Image')}
+							{uploadingTarget === 'new' ? (t('uploading')) : (t('ui_upload_image'))}
 							<input type="file" accept="image/*" class="hidden" disabled={uploadingTarget === 'new'} onchange={(e) => handleImageFileInput(e, 'new')} />
 						</label>
 						<input
@@ -445,7 +445,7 @@
 						/>
 					</div>
 					<p class="text-[10px] text-slate-500 dark:text-slate-400">
-						{isBn ? 'টিপস: ১৬:৯ ল্যান্ডস্কেপ ইমেজ সেরা দেখায়। ড্র্যাগ-ড্রপ বা Ctrl+V দিয়ে পেস্ট করতে পারবেন (অটো WebP কনভার্ট হবে)।' : 'Tip: 16:9 landscape images work best. Supports drag-drop or Ctrl+V paste (auto-converted to WebP).'}
+						{t('ui_tip_16_9_landscape_images_work_best_suppor')}
 					</p>
 				</div>
 				<!-- Live Mini Card Preview -->
@@ -473,10 +473,10 @@
 			</div>
 			<div class="flex gap-2 pt-2">
 				<Button size="sm" class="rounded-lg bg-[#5B4DFF] text-white text-xs font-bold cursor-pointer" disabled={saving || uploadingTarget === 'new'} onclick={addService}>
-					<Save class="w-3.5 h-3.5 mr-1" />{saving ? 'Saving...' : (isBn ? 'সেভ করুন' : 'Save')}
+					<Save class="w-3.5 h-3.5 mr-1" />{saving ? 'Saving...' : (t('p4_save_3'))}
 				</Button>
 				<Button size="sm" variant="outline" class="rounded-lg text-xs cursor-pointer" onclick={() => (showAddForm = false)}>
-					<X class="w-3.5 h-3.5 mr-1" />{isBn ? 'বাতিল' : 'Cancel'}
+					<X class="w-3.5 h-3.5 mr-1" />{t('p4_cancel')}
 				</Button>
 			</div>
 		</div>
@@ -486,12 +486,12 @@
 	{#if loading}
 		<div class="py-20 text-center bg-white dark:bg-white/[0.04] rounded-2xl border border-slate-200/80 dark:border-white/10">
 			<div class="w-10 h-10 border-4 border-[#5B4DFF] border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
-			<p class="text-xs font-semibold text-slate-500">{isBn ? 'লোড হচ্ছে...' : 'Loading...'}</p>
+			<p class="text-xs font-semibold text-slate-500">{t('loading')}</p>
 		</div>
 	{:else if items.length === 0}
 		<div class="py-20 text-center bg-white dark:bg-white/[0.04] rounded-2xl border border-slate-200/80 dark:border-white/10">
 			<LayoutGrid class="w-10 h-10 text-slate-300 dark:text-slate-600 mx-auto mb-3" />
-			<p class="text-sm font-bold text-slate-500">{isBn ? 'কোনো সার্ভিস নেই' : 'No services yet'}</p>
+			<p class="text-sm font-bold text-slate-500">{t('ui_no_services_yet')}</p>
 		</div>
 	{:else}
 		<div class="space-y-2">
@@ -571,20 +571,20 @@
 								<input bind:value={editForm.accent_global} class={inputCls} />
 							</div>
 							<div>
-								<label class={labelCls}>{isBn ? 'প্যারেন্ট সার্ভিস' : 'Parent Service'}</label>
+								<label class={labelCls}>{t('ui_parent_service')}</label>
 								<select bind:value={editForm.parent_id} class={inputCls}>
-									<option value="">{isBn ? 'কোনোটি নয় (টপ-লেভেল)' : 'None (Top-level)'}</option>
+									<option value="">{t('ui_none_top_level')}</option>
 									{#each items.filter((p) => p.id !== item.id) as p (p.id)}
 										<option value={p.id}>{p.title} ({p.slug})</option>
 									{/each}
 								</select>
 							</div>
 							<div>
-								<label class={labelCls}>{isBn ? 'অনুমোদিত দেশ' : 'Allowed Countries'}</label>
+								<label class={labelCls}>{t('ui_allowed_countries')}</label>
 								<input bind:value={editCountriesCsv} placeholder="BD, GB (empty = all)" class={inputCls} />
 							</div>
 							<div>
-								<label class={labelCls}>{isBn ? 'অনুমোদিত শহর' : 'Allowed Cities'}</label>
+								<label class={labelCls}>{t('ui_allowed_cities')}</label>
 								<input bind:value={editCitiesCsv} placeholder="Dhaka, London (empty = all)" class={inputCls} />
 							</div>
 							<div class="flex items-center gap-4 pt-4">
@@ -607,7 +607,7 @@
 								<div class="flex items-center justify-between gap-2">
 									<label class={labelCls + ' !mb-0 flex items-center gap-1.5'}>
 										<ImageIcon class="w-3.5 h-3.5 text-[#5B4DFF] dark:text-[#00EB79]" />
-										{isBn ? 'কার্ড ইমেজ (আপলোড / পেস্ট / URL)' : 'Card Image (Upload / Paste / URL)'}
+										{t('ui_card_image_upload_paste_url')}
 									</label>
 									{#if editForm.image_url}
 										<button
@@ -615,14 +615,14 @@
 											onclick={() => (editForm.image_url = '')}
 											class="inline-flex items-center gap-1 text-[10px] font-bold text-rose-500 hover:text-rose-600 cursor-pointer"
 										>
-											<RotateCcw class="w-3 h-3" />{isBn ? 'রিমুভ / ডিফল্ট' : 'Reset to Default'}
+											<RotateCcw class="w-3 h-3" />{t('ui_reset_to_default')}
 										</button>
 									{/if}
 								</div>
 								<div class="flex flex-wrap items-center gap-2">
 									<label class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#5B4DFF] dark:bg-[#00EB79] text-white dark:text-[#041811] text-xs font-bold cursor-pointer hover:opacity-90 transition-opacity">
 										<Upload class="w-3.5 h-3.5" />
-										{uploadingTarget === 'edit' ? (isBn ? 'আপলোড হচ্ছে...' : 'Uploading...') : (isBn ? 'নতুন ইমেজ দিন' : 'Upload Image')}
+										{uploadingTarget === 'edit' ? (t('uploading')) : (t('ui_upload_image_2'))}
 										<input type="file" accept="image/*" class="hidden" disabled={uploadingTarget === 'edit'} onchange={(e) => handleImageFileInput(e, 'edit')} />
 									</label>
 									<input
@@ -633,8 +633,8 @@
 								</div>
 								<p class="text-[10px] text-slate-500 dark:text-slate-400">
 									{editForm.image_url
-										? (isBn ? 'কাস্টম ইমেজ সেট করা আছে। সেভ করলেই হোমপেজে আপডেট হয়ে যাবে।' : 'Custom image set. Click Save to publish immediately.')
-										: (isBn ? 'বর্তমানে ডিফল্ট ইমেজ ব্যবহার হচ্ছে। নতুন ইমেজ আপলোড করলে তা ওভাররাইড হবে।' : 'Using built-in default image. Upload or paste a URL to override.')}
+										? (t('ui_custom_image_set_click_save_to_publish_imm'))
+										: (t('ui_using_built_in_default_image_upload_or_pas'))}
 								</p>
 							</div>
 							<div class="relative overflow-hidden rounded-2xl h-32 p-3.5 flex flex-col justify-between border border-white/15 bg-[#061812] shadow-md">

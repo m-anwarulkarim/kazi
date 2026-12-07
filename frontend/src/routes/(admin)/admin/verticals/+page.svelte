@@ -11,7 +11,7 @@
 	import { Button } from '$lib/components/ui/button/index.js';
 	import VerticalIcon from '$lib/components/verticals/VerticalIcon.svelte';
 	import { toast } from 'svelte-sonner';
-	import { i18n, formatNumber, formatPrice } from '$lib/i18n/index.svelte.js';
+	import { i18n, formatNumber, formatPrice, t } from '$lib/i18n/index.svelte.js';
 	import OfferFormModal from './_components/OfferFormModal.svelte';
 	import PrescriptionModal from './_components/PrescriptionModal.svelte';
 	import {
@@ -78,12 +78,12 @@
 		try {
 			const res = await api.put('/admin/vertical-visibility', { rules: visRules });
 			if (res.success) {
-				toast.success(isBn ? 'ভিজিবিলিটি রুলস সেভ হয়েছে' : 'Visibility rules saved');
+				toast.success(t('ui_visibility_rules_saved'));
 			} else {
 				toast.error(res.error || 'Failed to save');
 			}
 		} catch {
-			toast.error(isBn ? 'সার্ভার ত্রুটি' : 'Server error');
+			toast.error(t('p4_server_error'));
 		} finally {
 			savingVis = false;
 		}
@@ -146,12 +146,12 @@
 		try {
 			const res = await api.put('/admin/document-requirements', { rules: docRules });
 			if (res.success) {
-				toast.success(isBn ? 'ডকুমেন্ট রিকোয়ারমেন্ট সেভ হয়েছে' : 'Document requirements saved');
+				toast.success(t('ui_document_requirements_saved'));
 			} else {
 				toast.error(res.error || 'Failed to save');
 			}
 		} catch {
-			toast.error(isBn ? 'সার্ভার ত্রুটি' : 'Server error');
+			toast.error(t('p4_server_error'));
 		} finally {
 			savingDocs = false;
 		}
@@ -240,15 +240,15 @@
 				notes: bookingEditForm.notes
 			});
 			if (res.success) {
-				toast.success(isBn ? 'বুকিং সফলভাবে আপডেট হয়েছে' : 'Booking updated');
+				toast.success(t('ui_booking_updated'));
 				editingBooking = false;
 				detailBooking = null;
 				await loadAll();
 			} else {
-				toast.error(res.error || (isBn ? 'আপডেট ব্যর্থ হয়েছে' : 'Failed to update booking'));
+				toast.error(res.error || (t('ui_failed_to_update_booking')));
 			}
 		} catch {
-			toast.error(isBn ? 'আপডেট ব্যর্থ হয়েছে' : 'Failed to update booking');
+			toast.error(t('ui_failed_to_update_booking'));
 		} finally {
 			savingBooking = false;
 		}
@@ -279,7 +279,7 @@
 				if (copiedCode === val) copiedCode = '';
 			}, 2000);
 		} catch {
-			toast.error(isBn ? 'কপি করা যায়নি' : 'Copy failed');
+			toast.error(t('copy_failed'));
 		}
 	}
 
@@ -356,7 +356,7 @@
 
 	const selectedVerticalLabel = $derived(
 		filterVertical === 'all'
-			? isBn ? 'সব ৮টি ভার্টিক্যাল' : 'All 8 Verticals'
+			? t('ui_all_8_verticals')
 			: isBn
 				? VERTICALS_CATALOG[filterVertical]?.titleBn || filterVertical
 				: VERTICALS_CATALOG[filterVertical]?.title || filterVertical
@@ -405,8 +405,8 @@
 			if (res.success) {
 				toast.success(
 					editId
-						? isBn ? 'অফার আপডেট হয়েছে' : 'Offer updated'
-						: isBn ? 'নতুন অফার তৈরি হয়েছে' : 'Offer created'
+						? t('ui_offer_updated')
+						: t('ui_offer_created')
 				);
 				offerModalOpen = false;
 				editingOffer = null;
@@ -430,14 +430,14 @@
 				activeOffersTotal = Math.max(0, activeOffersTotal + (next ? 1 : -1));
 				toast.success(
 					next
-						? isBn ? 'অফার সক্রিয় করা হয়েছে' : 'Offer activated'
-						: isBn ? 'অফার পজ করা হয়েছে' : 'Offer paused'
+						? t('ui_offer_activated')
+						: t('ui_offer_paused')
 				);
 			} else {
-				toast.error(res.error || res.message || (isBn ? 'স্ট্যাটাস পরিবর্তন ব্যর্থ হয়েছে' : 'Status update failed'));
+				toast.error(res.error || res.message || (t('ui_status_update_failed_3')));
 			}
 		} catch {
-			toast.error(isBn ? 'নেটওয়ার্ক ত্রুটি — আবার চেষ্টা করুন' : 'Network error');
+			toast.error(t('ui_network_error'));
 		}
 	}
 
@@ -447,14 +447,14 @@
 		try {
 			const res = await api.delete(`/admin/verticals/offers/${deleteTarget.id}`);
 			if (res.success) {
-				toast.success(isBn ? 'অফার ডিলিট হয়েছে' : 'Offer deleted');
+				toast.success(t('ui_offer_deleted'));
 				deleteTarget = null;
 				await loadAll();
 			} else {
 				toast.error(res.error || 'Delete failed');
 			}
 		} catch {
-			toast.error(isBn ? 'ডিলিট করা যায়নি' : 'Delete failed');
+			toast.error(t('ui_delete_failed_3'));
 		} finally {
 			deleting = false;
 		}
@@ -478,7 +478,7 @@
 				toast.error(res.error || res.message || 'Status update failed');
 			}
 		} catch {
-			toast.error(isBn ? 'স্ট্যাটাস আপডেট ব্যর্থ হয়েছে' : 'Status update failed');
+			toast.error(t('ui_status_update_failed'));
 		}
 	}
 
@@ -492,9 +492,7 @@
 			});
 			if (res.success) {
 				toast.success(
-					isBn
-						? 'বুকিং বাতিল হয়েছে (ওয়ালেট পেমেন্ট থাকলে অটো-রিফান্ড সম্পন্ন)'
-						: 'Booking cancelled & refunded if applicable'
+					t('ui_booking_cancelled_refunded_if_applicable')
 				);
 				cancelTarget = null;
 				cancelReason = '';
@@ -503,7 +501,7 @@
 				toast.error(res.error || res.message || 'Cancellation failed');
 			}
 		} catch {
-			toast.error(isBn ? 'বুকিং বাতিল করা যায়নি' : 'Cancellation failed');
+			toast.error(t('ui_cancellation_failed'));
 		} finally {
 			cancellingBooking = false;
 		}
@@ -514,7 +512,7 @@
 		try {
 			const res = await api.put(`/admin/verticals/bookings/${bookingId}/prescription`, payload);
 			if (res.success) {
-				toast.success(isBn ? 'ই-প্রেসক্রিপশন সেভ হয়েছে' : 'E-Prescription saved');
+				toast.success(t('ui_e_prescription_saved'));
 				rxOpen = false;
 				rxBooking = null;
 				await loadAll();
@@ -547,7 +545,7 @@
 </script>
 
 <svelte:head>
-	<title>{isBn ? 'সার্ভিস ভার্টিক্যালস ম্যানেজার | KAZI Admin' : 'Service Verticals Manager | KAZI Admin'}</title>
+	<title>{t('ui_service_verticals_manager_kazi_admin')}</title>
 </svelte:head>
 
 <div class="max-w-7xl mx-auto space-y-6">
@@ -558,23 +556,21 @@
 				<span class="w-9 h-9 rounded-2xl bg-[#5B4DFF]/10 dark:bg-indigo-500/15 text-[#5B4DFF] dark:text-indigo-400 flex items-center justify-center shrink-0">
 					<Sparkles class="w-5 h-5" />
 				</span>
-				<span>{isBn ? 'সুপারঅ্যাপ সার্ভিস ভার্টিক্যালস ও বুকিং' : 'SuperApp Verticals & Bookings Manager'}</span>
+				<span>{t('ui_superapp_verticals_bookings_manager')}</span>
 			</h1>
 			<p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
-				{isBn
-					? '৮টি সার্ভিসের (হোম, বিউটি, লন্ড্রি, টেলিহেলথ, ট্রাভেল, ট্রান্সপোর্ট, ইভেন্ট ও চ্যারিটি) অফার, বুকিং, ই-প্রেসক্রিপশন ও দেশভিত্তিক ভিজিবিলিটি নিয়ন্ত্রণ করুন।'
-					: 'Manage live service offers, interactive seat capacities, telehealth prescriptions, country visibility, and customer bookings.'}
+				{t('ui_manage_live_service_offers_interactive_sea')}
 			</p>
 		</div>
 
 		<div class="flex items-center gap-2 shrink-0">
 			<Button variant="outline" size="sm" onclick={loadAll} disabled={loading} class="rounded-xl h-10 text-xs font-bold cursor-pointer border-slate-200 dark:border-slate-700">
 				<RefreshCw class="w-3.5 h-3.5 mr-1.5 {loading ? 'animate-spin text-[#5B4DFF]' : ''}" />
-				{isBn ? 'রিফ্রেশ' : 'Refresh'}
+				{t('refresh')}
 			</Button>
 			<Button size="sm" onclick={openCreateModal} class="rounded-xl h-10 px-4 bg-[#5B4DFF] hover:bg-[#4b3df0] text-white text-xs font-bold cursor-pointer shadow-xs">
 				<Plus class="w-4 h-4 mr-1.5" />
-				{isBn ? 'নতুন অফার যোগ করুন' : 'Add Service Offer'}
+				{t('ui_add_service_offer')}
 			</Button>
 		</div>
 	</div>
@@ -583,25 +579,25 @@
 	<div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
 		<Card class="rounded-2xl border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xs">
 			<CardContent class="p-4">
-				<p class="text-xs text-slate-500 dark:text-slate-400 font-medium">{isBn ? 'মোট সার্ভিস অফার' : 'Total Offers'}</p>
+				<p class="text-xs text-slate-500 dark:text-slate-400 font-medium">{t('ui_total_offers')}</p>
 				<p class="text-2xl font-black text-slate-900 dark:text-white mt-1 font-mono">{formatNumber(offersTotal)}</p>
 			</CardContent>
 		</Card>
 		<Card class="rounded-2xl border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xs">
 			<CardContent class="p-4">
-				<p class="text-xs text-slate-500 dark:text-slate-400 font-medium">{isBn ? 'সক্রিয় (Live)' : 'Active Live'}</p>
+				<p class="text-xs text-slate-500 dark:text-slate-400 font-medium">{t('ui_active_live_3')}</p>
 				<p class="text-2xl font-black text-emerald-600 dark:text-emerald-400 mt-1 font-mono">{formatNumber(activeOffersTotal)}</p>
 			</CardContent>
 		</Card>
 		<Card class="rounded-2xl border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xs">
 			<CardContent class="p-4">
-				<p class="text-xs text-slate-500 dark:text-slate-400 font-medium">{isBn ? 'মোট বুকিং' : 'Total Bookings'}</p>
+				<p class="text-xs text-slate-500 dark:text-slate-400 font-medium">{t('ui_total_bookings')}</p>
 				<p class="text-2xl font-black text-[#5B4DFF] dark:text-indigo-400 mt-1 font-mono">{formatNumber(bookingsTotal)}</p>
 			</CardContent>
 		</Card>
 		<Card class="rounded-2xl border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xs">
 			<CardContent class="p-4">
-				<p class="text-xs text-slate-500 dark:text-slate-400 font-medium">{isBn ? 'মোট বুকিং ভ্যালু' : 'Gross Bookings Value'}</p>
+				<p class="text-xs text-slate-500 dark:text-slate-400 font-medium">{t('ui_gross_bookings_value')}</p>
 				<p class="text-2xl font-black text-slate-900 dark:text-white mt-1 font-mono">
 					{formatPrice(Math.round(grossBookingsPaisa / 100))}
 				</p>
@@ -637,7 +633,7 @@
 					? 'bg-[#5B4DFF] text-white shadow-xs'
 					: 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'}"
 			>
-				{isBn ? 'ডকুমেন্ট ও ভিজিবিলিটি কন্ট্রোল' : 'Docs & Visibility Control'}
+				{t('ui_docs_visibility_control')}
 			</button>
 		</div>
 
@@ -671,14 +667,14 @@
 					>
 						<Select.Item
 							value="all"
-							label={isBn ? 'সব ৮টি ভার্টিক্যাল' : 'All 8 Verticals'}
+							label={t('ui_all_8_verticals')}
 							class="rounded-xl px-2.5 py-2 text-xs font-bold cursor-pointer data-[highlighted]:bg-[#5B4DFF]/10 data-[highlighted]:text-[#5B4DFF] dark:data-[highlighted]:text-indigo-300"
 						>
 							<span class="inline-flex items-center gap-2">
 								<span class="w-6 h-6 rounded-lg bg-[#5B4DFF]/10 text-[#5B4DFF] flex items-center justify-center shrink-0">
 									<Layers class="w-3.5 h-3.5" />
 								</span>
-								<span>{isBn ? 'সব ৮টি ভার্টিক্যাল' : 'All 8 Verticals'}</span>
+								<span>{t('ui_all_8_verticals')}</span>
 							</span>
 						</Select.Item>
 						<Select.Separator class="my-1 bg-slate-100 dark:bg-slate-800" />
@@ -741,7 +737,7 @@
 					<input
 						bind:value={searchQuery}
 						oninput={onSearchInput}
-						placeholder={isBn ? 'সার্চ করুন...' : 'Search...'}
+						placeholder={t('ui_search_2')}
 						class="h-9 pl-8 pr-8 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-xs w-44 sm:w-56 focus:border-[#5B4DFF] focus:outline-none"
 					/>
 					{#if searchQuery.trim()}
@@ -765,21 +761,19 @@
 	{#if loading}
 		<div class="py-20 flex flex-col items-center justify-center gap-2 text-slate-500 dark:text-slate-400 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800">
 			<Loader2 class="w-7 h-7 animate-spin text-[#5B4DFF]" />
-			<p class="text-xs font-medium">{isBn ? 'লোড হচ্ছে...' : 'Loading...'}</p>
+			<p class="text-xs font-medium">{t('loading')}</p>
 		</div>
 	{:else if activeTab === 'offers'}
 		{#if offers.length === 0}
 			<Card class="rounded-3xl border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900">
 				<CardContent class="p-12 text-center space-y-3">
-					<p class="text-base font-black text-slate-800 dark:text-slate-100">{isBn ? 'কোনো সার্ভিস অফার নেই' : 'No service offers yet'}</p>
+					<p class="text-base font-black text-slate-800 dark:text-slate-100">{t('ui_no_service_offers_yet')}</p>
 					<p class="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
-						{isBn
-							? 'পাবলিক সার্ভিস পেজে প্রদর্শন করতে উপরের বাটনে ক্লিক করে প্রথম অফার যোগ করুন।'
-							: 'Add your first verified provider/offer to go live on public SuperApp service pages.'}
+						{t('ui_add_your_first_verified_provider_offer_to_')}
 					</p>
 					<Button size="sm" onclick={openCreateModal} class="rounded-xl bg-[#5B4DFF] hover:bg-[#4838F5] text-white text-xs font-bold cursor-pointer">
 						<Plus class="w-3.5 h-3.5 mr-1.5" />
-						{isBn ? 'অফার তৈরি করুন' : 'Create First Offer'}
+						{t('ui_create_first_offer')}
 					</Button>
 				</CardContent>
 			</Card>
@@ -838,7 +832,7 @@
 										<Star class="w-3.5 h-3.5 text-amber-500 fill-amber-500 shrink-0" />
 										<span>{Number(offer.rating_avg).toFixed(1)}</span>
 									{:else}
-										{isBn ? 'রিভিউ নেই' : 'No reviews'}
+										{t('ui_no_reviews')}
 									{/if}
 								</span>
 							</div>
@@ -851,12 +845,12 @@
 										? 'text-emerald-600 dark:text-emerald-400'
 										: 'text-slate-400 dark:text-slate-500'}"
 								>
-									{#if offer.is_active}<ToggleRight class="w-5 h-5" /> {isBn ? 'সক্রিয়' : 'Active'}{:else}<ToggleLeft class="w-5 h-5" /> {isBn ? 'পজড' : 'Paused'}{/if}
+									{#if offer.is_active}<ToggleRight class="w-5 h-5" /> {t('active')}{:else}<ToggleLeft class="w-5 h-5" /> {t('mads_status_paused')}{/if}
 								</button>
 
 								<div class="flex items-center gap-1.5">
 									<Button variant="outline" size="sm" onclick={() => openEditModal(offer)} class="h-8 rounded-lg text-xs font-bold cursor-pointer border-slate-200 dark:border-slate-700">
-										<Pencil class="w-3.5 h-3.5 mr-1" /> {isBn ? 'এডিট' : 'Edit'}
+										<Pencil class="w-3.5 h-3.5 mr-1" /> {t('co_edit')}
 									</Button>
 									<Button variant="ghost" size="sm" onclick={() => (deleteTarget = offer)} class="h-8 rounded-lg text-xs font-bold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer" aria-label="Delete offer">
 										<Trash2 class="w-3.5 h-3.5" />
@@ -884,7 +878,7 @@
 							}}
 							class="h-8 rounded-xl text-xs font-bold cursor-pointer gap-1"
 						>
-							<ChevronLeft class="w-3.5 h-3.5" /> {isBn ? 'আগে' : 'Prev'}
+							<ChevronLeft class="w-3.5 h-3.5" /> {t('ui_prev')}
 						</Button>
 						<Button
 							variant="outline"
@@ -896,7 +890,7 @@
 							}}
 							class="h-8 rounded-xl text-xs font-bold cursor-pointer gap-1"
 						>
-							{isBn ? 'পরে' : 'Next'} <ChevronRight class="w-3.5 h-3.5" />
+							{t('ui_next')} <ChevronRight class="w-3.5 h-3.5" />
 						</Button>
 					</div>
 				</div>
@@ -906,7 +900,7 @@
 		{#if bookings.length === 0}
 			<Card class="rounded-3xl border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900">
 				<CardContent class="p-12 text-center text-xs text-slate-500 dark:text-slate-400">
-					{isBn ? 'কোনো বুকিং এখনো পাওয়া যায়নি।' : 'No vertical service bookings found.'}
+					{t('ui_no_vertical_service_bookings_found')}
 				</CardContent>
 			</Card>
 		{:else}
@@ -970,7 +964,7 @@
 
 								{#if b.cancel_reason}
 									<p class="text-[11px] text-rose-600 dark:text-rose-400 font-semibold">
-										{isBn ? 'বাতিলের কারণ:' : 'Cancel reason:'} {b.cancel_reason}
+										{t('cancel_reason')} {b.cancel_reason}
 									</p>
 								{/if}
 							</div>
@@ -983,7 +977,7 @@
 									class="h-8 rounded-lg text-[11px] font-bold cursor-pointer border-slate-200 dark:border-slate-700 gap-1"
 								>
 									<Eye class="w-3.5 h-3.5" />
-									<span>{isBn ? 'বিস্তারিত' : 'Details'}</span>
+									<span>{t('ref_btn_view')}</span>
 								</Button>
 
 								{#if b.vertical === 'telehealth' && !isCancelled}
@@ -997,15 +991,15 @@
 										class="h-8 rounded-lg text-[11px] font-bold text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-500/30 cursor-pointer"
 									>
 										<Stethoscope class="w-3.5 h-3.5 mr-1" />
-										{b.diagnosis ? (isBn ? 'Rx আপডেট' : 'Edit Rx') : isBn ? 'Rx লিখুন' : 'Write Rx'}
+										{b.diagnosis ? (t('ui_edit_rx')) : t('ui_write_rx')}
 									</Button>
 								{/if}
 
 								{#if isCancelled}
 									<span class="inline-flex items-center px-2.5 h-8 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300 text-[11px] font-bold">
 										{b.payment_status === 'refunded'
-											? isBn ? 'বাতিল (রিফান্ডেড)' : 'Cancelled (Refunded)'
-											: isBn ? 'বাতিল (লকড)' : 'Cancelled (Locked)'}
+											? t('ui_cancelled_refunded')
+											: t('ui_cancelled_locked')}
 									</span>
 								{:else}
 									<Select.Root
@@ -1032,7 +1026,7 @@
 											</Select.Item>
 											<Select.Separator class="my-1 bg-slate-100 dark:bg-slate-800" />
 											<Select.Item value="cancelled" label="Cancelled" class="rounded-lg text-xs font-bold text-rose-600 dark:text-rose-400 cursor-pointer">
-												{isBn ? 'বাতিল (ওয়ালেট রিফান্ড)' : 'Cancel (Refund if Wallet)'}
+												{t('ui_cancel_refund_if_wallet')}
 											</Select.Item>
 										</Select.Content>
 									</Select.Root>
@@ -1059,7 +1053,7 @@
 							}}
 							class="h-8 rounded-xl text-xs font-bold cursor-pointer gap-1"
 						>
-							<ChevronLeft class="w-3.5 h-3.5" /> {isBn ? 'আগে' : 'Prev'}
+							<ChevronLeft class="w-3.5 h-3.5" /> {t('ui_prev')}
 						</Button>
 						<Button
 							variant="outline"
@@ -1071,7 +1065,7 @@
 							}}
 							class="h-8 rounded-xl text-xs font-bold cursor-pointer gap-1"
 						>
-							{isBn ? 'পরে' : 'Next'} <ChevronRight class="w-3.5 h-3.5" />
+							{t('ui_next')} <ChevronRight class="w-3.5 h-3.5" />
 						</Button>
 					</div>
 				</div>
@@ -1085,12 +1079,10 @@
 					<div>
 						<h2 class="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
 							<FileText class="w-4 h-4 text-[#5B4DFF]" />
-							<span>{isBn ? 'ভার্টিক্যাল ও এলাকাভিত্তিক ডকুমেন্ট ফর্ম বিল্ডার' : 'Vertical & Area Document Requirement Builder'}</span>
+							<span>{t('ui_vertical_area_document_requirement_builder')}</span>
 						</h2>
 						<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-							{isBn
-								? 'টেক্সট, নিউমেরিক, ডেট/টাইম ও ফাইল ফিল্ড যোগ করে প্রতিটি ভার্টিক্যাল ও দেশের জন্য ডকুমেন্ট রিকোয়ারমেন্ট সেট করুন।'
-								: 'Configure text, numeric, date/time, and file upload fields per vertical and country.'}
+							{t('ui_configure_text_numeric_date_time_and_file_')}
 						</p>
 					</div>
 					<div class="flex flex-wrap items-center gap-2">
@@ -1105,7 +1097,7 @@
 							{/each}
 						</select>
 						<Button size="sm" onclick={saveDocRequirements} disabled={savingDocs} class="rounded-xl h-9 px-4 bg-[#5B4DFF] hover:bg-[#4838F5] text-white text-xs font-bold cursor-pointer">
-							{savingDocs ? (isBn ? 'সেভ হচ্ছে...' : 'Saving...') : isBn ? 'ফর্ম সেভ করুন' : 'Save Form'}
+							{savingDocs ? (t('ui_saving')) : t('ui_save_form')}
 						</Button>
 					</div>
 				</div>
@@ -1119,9 +1111,7 @@
 
 				{#if activeDocFields.length === 0}
 					<div class="p-8 rounded-2xl border border-dashed border-slate-200 dark:border-slate-700 text-center text-xs text-slate-400">
-						{isBn
-							? 'এই ভার্টিক্যাল ও দেশের জন্য এখনো কোনো ডকুমেন্ট ফিল্ড যোগ করা হয়নি। উপরের বাটন থেকে ফিল্ড যোগ করুন।'
-							: 'No fields configured for this vertical & country yet. Use the buttons above to add fields.'}
+						{t('ui_no_fields_configured_for_this_vertical_cou')}
 					</div>
 				{:else}
 					<div class="space-y-2.5">
@@ -1137,7 +1127,7 @@
 								</select>
 								<label class="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300 cursor-pointer">
 									<input type="checkbox" bind:checked={fld.required} class="accent-[#5B4DFF]" />
-									<span>{isBn ? 'বাধ্যতামূলক' : 'Required'}</span>
+									<span>{t('ui_required')}</span>
 								</label>
 								<div class="flex justify-end">
 									<Button variant="ghost" size="sm" onclick={() => removeDocField(fld.id)} class="text-rose-600 dark:text-rose-400 text-xs font-bold cursor-pointer" aria-label="Remove field">
@@ -1158,28 +1148,24 @@
 					<div>
 						<h3 class="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
 							<Globe class="w-4 h-4 text-[#5B4DFF]" />
-							<span>{isBn ? 'দেশ ও সার্ভিস ভিজিবিলিটি কন্ট্রোল (চালু/বন্ধ)' : 'Country & Service Visibility Control (ON/OFF)'}</span>
+							<span>{t('ui_country_service_visibility_control_on_off')}</span>
 						</h3>
 						<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-							{isBn
-								? 'ডিফল্টভাবে সব সার্ভিস সব দেশে চালু থাকে। এখান থেকে যেকোনো দেশের জন্য যেকোনো সার্ভিস বন্ধ, চালু, এডিট বা ডিলিট করতে পারবেন।'
-								: 'All services display everywhere by default. Toggle, edit, or delete country-specific visibility rules here.'}
+							{t('ui_all_services_display_everywhere_by_default')}
 						</p>
 					</div>
 					<div class="flex gap-2">
 						<Button variant="outline" size="sm" onclick={addVisRule} class="rounded-xl text-xs font-bold cursor-pointer border-slate-200 dark:border-slate-700">
-							+ {isBn ? 'রুল যোগ করুন' : 'Add Rule'}
+							+ {t('ui_add_rule')}
 						</Button>
 						<Button size="sm" onclick={saveVisRules} disabled={savingVis} class="rounded-xl bg-[#5B4DFF] hover:bg-[#4838F5] text-white text-xs font-bold cursor-pointer">
-							{savingVis ? '...' : isBn ? 'ভিজিবিলিটি সেভ' : 'Save Visibility'}
+							{savingVis ? '...' : t('ui_save_visibility')}
 						</Button>
 					</div>
 				</div>
 				{#if visRules.length === 0}
 					<p class="text-xs text-slate-400">
-						{isBn
-							? 'বর্তমানে কোনো কাস্টম অফ-রুল নেই — সব সার্ভিস সব দেশে চালু আছে।'
-							: 'No custom overrides — all services are currently visible in all countries.'}
+						{t('ui_no_custom_overrides_all_services_are_curre')}
 					</p>
 				{:else}
 					<div class="space-y-2">
@@ -1198,10 +1184,10 @@
 								<label class="flex items-center gap-2 text-xs font-bold cursor-pointer">
 									<input type="checkbox" bind:checked={vr.enabled} class="accent-[#5B4DFF]" />
 									<span class={vr.enabled ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}>
-										{vr.enabled ? (isBn ? 'চালু (ON)' : 'Enabled (ON)') : isBn ? 'বন্ধ (OFF)' : 'Disabled (OFF)'}
+										{vr.enabled ? (t('ui_enabled_on')) : t('ui_disabled_off')}
 									</span>
 								</label>
-								<input bind:value={vr.note} placeholder={isBn ? 'নোট (ঐচ্ছিক)' : 'Note (optional)'} class="h-9 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs" />
+								<input bind:value={vr.note} placeholder={t('note_optional')} class="h-9 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs" />
 								<div class="flex justify-end">
 									<Button variant="ghost" size="sm" onclick={() => (visRules = visRules.filter((x) => x.id !== vr.id))} class="text-rose-600 dark:text-rose-400 text-xs cursor-pointer" aria-label="Delete rule">
 										<Trash2 class="w-3.5 h-3.5" />
@@ -1219,11 +1205,11 @@
 			<CardContent class="p-6 space-y-3">
 				<h3 class="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
 					<ShieldCheck class="w-4 h-4 text-emerald-500" />
-					<span>{isBn ? 'ফার্মেসি প্রেসক্রিপশন এডিট ও ভিউ অডিট লগ' : 'Pharmacy Prescription Edit & View Audit Logs'}</span>
+					<span>{t('ui_pharmacy_prescription_edit_view_audit_logs')}</span>
 				</h3>
 				{#if rxAuditLogs.length === 0}
 					<p class="text-xs text-slate-400">
-						{isBn ? 'এখনো কোনো প্রেসক্রিপশন এডিট বা অরিজিনাল ভিউ লগ নেই।' : 'No prescription edit or original-view logs yet.'}
+						{t('ui_no_prescription_edit_or_original_view_logs')}
 					</p>
 				{:else}
 					<div class="space-y-2 max-h-64 overflow-y-auto">
@@ -1263,7 +1249,7 @@
 	<Dialog.Content class="max-w-md rounded-3xl p-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
 		<Dialog.Header>
 			<Dialog.Title class="text-base font-black text-slate-900 dark:text-white">
-				{isBn ? 'অফার ডিলিট করবেন?' : 'Delete Service Offer?'}
+				{t('ui_delete_service_offer')}
 			</Dialog.Title>
 			<Dialog.Description class="text-xs text-slate-500 dark:text-slate-400 pt-1">
 				{isBn
@@ -1273,11 +1259,11 @@
 		</Dialog.Header>
 		<Dialog.Footer class="flex justify-end gap-2 pt-4">
 			<Button variant="outline" size="sm" onclick={() => (deleteTarget = null)} class="rounded-xl text-xs font-bold cursor-pointer">
-				{isBn ? 'বাতিল' : 'Cancel'}
+				{t('p4_cancel')}
 			</Button>
 			<Button variant="destructive" size="sm" disabled={deleting} onclick={confirmDeleteOffer} class="rounded-xl text-xs font-bold cursor-pointer">
 				{#if deleting}<Loader2 class="w-3.5 h-3.5 animate-spin mr-1" />{/if}
-				{isBn ? 'হ্যাঁ, ডিলিট করুন' : 'Delete Offer'}
+				{t('ui_delete_offer')}
 			</Button>
 		</Dialog.Footer>
 	</Dialog.Content>
@@ -1289,7 +1275,7 @@
 		<Dialog.Header>
 			<Dialog.Title class="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
 				<AlertTriangle class="w-5 h-5 text-rose-600" />
-				<span>{isBn ? 'বুকিং বাতিল ও রিফান্ড নিশ্চিত করুন' : 'Confirm Booking Cancellation'}</span>
+				<span>{t('ui_confirm_booking_cancellation')}</span>
 			</Dialog.Title>
 			<Dialog.Description class="text-xs text-slate-500 dark:text-slate-400 pt-1 space-y-2">
 				<p>
@@ -1308,23 +1294,23 @@
 		</Dialog.Header>
 		<div class="pt-3">
 			<label for="vb-cancel-reason" class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-				{isBn ? 'বাতিলের কারণ (ঐচ্ছিক)' : 'Cancellation Reason (Optional)'}
+				{t('ui_cancellation_reason_optional')}
 			</label>
 			<textarea
 				id="vb-cancel-reason"
 				rows="2"
 				bind:value={cancelReason}
-				placeholder={isBn ? 'যেমন: কাস্টমার অনুরোধ / স্লট খালি নেই' : 'e.g. Customer request / Slot unavailable'}
+				placeholder={t('ui_e_g_customer_request_slot_unavailable')}
 				class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-xs focus:border-[#5B4DFF] focus:outline-none"
 			></textarea>
 		</div>
 		<Dialog.Footer class="flex justify-end gap-2 pt-4">
 			<Button variant="outline" size="sm" disabled={cancellingBooking} onclick={() => (cancelTarget = null)} class="rounded-xl text-xs font-bold cursor-pointer">
-				{isBn ? 'ফিরে যান' : 'Keep Booking'}
+				{t('ui_keep_booking_2')}
 			</Button>
 			<Button variant="destructive" size="sm" disabled={cancellingBooking} onclick={confirmCancelBooking} class="rounded-xl text-xs font-bold cursor-pointer">
 				{#if cancellingBooking}<Loader2 class="w-3.5 h-3.5 animate-spin mr-1" />{/if}
-				{isBn ? 'হ্যাঁ, বাতিল করুন' : 'Confirm Cancel'}
+				{t('ui_confirm_cancel')}
 			</Button>
 		</Dialog.Footer>
 	</Dialog.Content>
@@ -1350,73 +1336,73 @@
 			{#if editingBooking}
 				<div class="space-y-3 pt-3 text-xs">
 					<div>
-						<label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">{isBn ? 'শিডিউল তারিখ ও সময়' : 'Scheduled Date & Time'}</label>
+						<label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">{t('ui_scheduled_date_time')}</label>
 						<input type="datetime-local" bind:value={bookingEditForm.scheduled_at} class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs" />
 					</div>
 					<div class="grid grid-cols-2 gap-3">
 						<div>
-							<label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">{isBn ? 'প্রোভাইডার / স্টাফ' : 'Provider Name'}</label>
+							<label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">{t('ui_provider_name')}</label>
 							<input type="text" bind:value={bookingEditForm.provider_name} class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs" />
 						</div>
 						<div>
-							<label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">{isBn ? 'মূল্য (৳)' : 'Amount (BDT)'}</label>
+							<label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">{t('ui_amount_bdt')}</label>
 							<input type="number" step="0.01" min="0" bind:value={bookingEditForm.amount_bdt} class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs font-mono" />
 						</div>
 					</div>
 					<div>
-						<label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">{isBn ? 'ঠিকানা' : 'Service Address'}</label>
+						<label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">{t('ui_service_address_2')}</label>
 						<input type="text" bind:value={bookingEditForm.address} class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs" />
 					</div>
 					<div>
-						<label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">{isBn ? 'নোট' : 'Notes'}</label>
+						<label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">{t('notes_70')}</label>
 						<textarea rows="3" bind:value={bookingEditForm.notes} class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs"></textarea>
 					</div>
 				</div>
 
 				<Dialog.Footer class="flex justify-end gap-2 pt-4">
 					<Button variant="outline" size="sm" onclick={() => (editingBooking = false)} disabled={savingBooking} class="rounded-xl text-xs font-bold cursor-pointer">
-						{isBn ? 'বাতিল' : 'Cancel'}
+						{t('p4_cancel')}
 					</Button>
 					<Button size="sm" onclick={saveBookingEdit} disabled={savingBooking} class="rounded-xl text-xs font-bold bg-[#5B4DFF] hover:bg-[#4B3DE8] text-white cursor-pointer">
-						{savingBooking ? (isBn ? 'সংরক্ষণ হচ্ছে...' : 'Saving...') : (isBn ? 'সংরক্ষণ করুন' : 'Save Changes')}
+						{savingBooking ? (t('saving')) : (t('ui_save_changes_3'))}
 					</Button>
 				</Dialog.Footer>
 			{:else}
 			<div class="space-y-3 pt-3 text-xs">
 				<div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 space-y-2">
 					<div class="flex items-center justify-between">
-						<span class="text-slate-500 dark:text-slate-400">{isBn ? 'কাস্টমার' : 'Customer'}</span>
+						<span class="text-slate-500 dark:text-slate-400">{t('p4_customer')}</span>
 						<span class="font-bold text-slate-900 dark:text-white">{detailBooking.customer_name}</span>
 					</div>
 					{#if detailBooking.customer_phone}
 						<div class="flex items-center justify-between">
-							<span class="text-slate-500 dark:text-slate-400">{isBn ? 'ফোন' : 'Phone'}</span>
+							<span class="text-slate-500 dark:text-slate-400">{t('phone_51')}</span>
 							<a href="tel:{detailBooking.customer_phone}" class="font-mono font-bold text-blue-600 dark:text-blue-400 hover:underline inline-flex items-center gap-1">
 								<Phone class="w-3 h-3" /> {detailBooking.customer_phone}
 							</a>
 						</div>
 					{/if}
 					<div class="flex items-center justify-between">
-						<span class="text-slate-500 dark:text-slate-400">{isBn ? 'মূল্য ও পেমেন্ট' : 'Amount & Payment'}</span>
+						<span class="text-slate-500 dark:text-slate-400">{t('ui_amount_payment')}</span>
 						<span class="font-mono font-bold text-emerald-600 dark:text-emerald-400">
 							{formatPrice((detailBooking.amount_paisa || 0) / 100)} ({detailBooking.payment_method} / {detailBooking.payment_status})
 						</span>
 					</div>
 					{#if detailBooking.scheduled_at}
 						<div class="flex items-center justify-between">
-							<span class="text-slate-500 dark:text-slate-400 flex items-center gap-1"><Calendar class="w-3 h-3" /> {isBn ? 'শিডিউল সময়' : 'Scheduled'}</span>
+							<span class="text-slate-500 dark:text-slate-400 flex items-center gap-1"><Calendar class="w-3 h-3" /> {t('ui_scheduled')}</span>
 							<span class="font-mono font-semibold text-slate-800 dark:text-slate-200">{fmtDate(detailBooking.scheduled_at)}</span>
 						</div>
 					{/if}
 					{#if detailBooking.ticket_code}
 						<div class="flex items-center justify-between">
-							<span class="text-slate-500 dark:text-slate-400">{isBn ? 'টিকেট কোড' : 'Ticket Code'}</span>
+							<span class="text-slate-500 dark:text-slate-400">{t('ui_ticket_code')}</span>
 							<span class="font-mono font-bold text-slate-900 dark:text-white">{detailBooking.ticket_code}</span>
 						</div>
 					{/if}
 					{#if detailBooking.seat_labels?.length > 0}
 						<div class="flex items-center justify-between">
-							<span class="text-slate-500 dark:text-slate-400">{isBn ? 'নির্বাচিত সিট' : 'Seats'}</span>
+							<span class="text-slate-500 dark:text-slate-400">{t('ui_seats_3')}</span>
 							<span class="font-bold text-amber-700 dark:text-amber-300">{detailBooking.seat_labels.join(', ')}</span>
 						</div>
 					{/if}
@@ -1424,21 +1410,21 @@
 
 				{#if detailBooking.address}
 					<div class="p-3 rounded-xl border border-slate-200 dark:border-slate-800">
-						<div class="text-[10px] font-bold text-slate-400 uppercase mb-0.5">{isBn ? 'ঠিকানা' : 'Address'}</div>
+						<div class="text-[10px] font-bold text-slate-400 uppercase mb-0.5">{t('address_104')}</div>
 						<p class="font-semibold text-slate-800 dark:text-slate-200">{detailBooking.address}</p>
 					</div>
 				{/if}
 
 				{#if detailBooking.notes}
 					<div class="p-3 rounded-xl border border-slate-200 dark:border-slate-800">
-						<div class="text-[10px] font-bold text-slate-400 uppercase mb-0.5">{isBn ? 'কাস্টমারের নোট' : 'Customer Notes'}</div>
+						<div class="text-[10px] font-bold text-slate-400 uppercase mb-0.5">{t('ui_customer_notes')}</div>
 						<p class="text-slate-700 dark:text-slate-300">{detailBooking.notes}</p>
 					</div>
 				{/if}
 
 				{#if detailBooking.cancel_reason}
 					<div class="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300">
-						<strong>{isBn ? 'বাতিলের কারণ:' : 'Cancel Reason:'}</strong> {detailBooking.cancel_reason}
+						<strong>{t('cancel_reason_113')}</strong> {detailBooking.cancel_reason}
 					</div>
 				{/if}
 
@@ -1446,7 +1432,7 @@
 					<div class="p-3.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-500/30 space-y-1.5">
 						<div class="font-bold text-emerald-800 dark:text-emerald-300 flex items-center gap-1.5">
 							<Stethoscope class="w-3.5 h-3.5" />
-							<span>{isBn ? 'ই-প্রেসক্রিপশন সারাংশ' : 'E-Prescription Summary'}</span>
+							<span>{t('ui_e_prescription_summary')}</span>
 						</div>
 						<p class="text-slate-800 dark:text-slate-200"><strong>Diagnosis:</strong> {detailBooking.diagnosis}</p>
 						{#if detailBooking.prescription_notes}
@@ -1459,11 +1445,11 @@
 			<Dialog.Footer class="flex justify-end gap-2 pt-4">
 				{#if detailBooking.status !== 'completed' && detailBooking.status !== 'cancelled'}
 					<Button variant="outline" size="sm" onclick={() => startBookingEdit(detailBooking)} class="rounded-xl text-xs font-bold border-[#5B4DFF]/30 text-[#5B4DFF] hover:bg-[#5B4DFF]/5 cursor-pointer">
-						{isBn ? 'বুকিং এডিট করুন' : 'Edit Booking'}
+						{t('ui_edit_booking')}
 					</Button>
 				{/if}
 				<Button variant="outline" size="sm" onclick={() => { detailBooking = null; editingBooking = false; }} class="rounded-xl text-xs font-bold cursor-pointer">
-					{isBn ? 'বন্ধ করুন' : 'Close'}
+					{t('close_79')}
 				</Button>
 			</Dialog.Footer>
 			{/if}

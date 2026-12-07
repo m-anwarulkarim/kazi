@@ -101,7 +101,7 @@
         onclick={() => void hardRefresh()}
         class="w-full sm:w-auto px-5 py-2.5 rounded-xl border border-slate-200/80 dark:border-white/15 bg-white dark:bg-white/5 hover:bg-slate-50 dark:hover:bg-white/10 text-xs font-bold text-slate-700 dark:text-slate-200 transition-all flex items-center justify-center gap-2 cursor-pointer"
       >
-        <span>{i18n.isBangla ? "ক্যাশ পরিষ্কার করে রিফ্রেশ" : "Clear cache & refresh"}</span>
+        <span>{t('ui_clear_cache_refresh')}</span>
       </button>
 
       <a

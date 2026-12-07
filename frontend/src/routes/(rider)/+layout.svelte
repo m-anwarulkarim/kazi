@@ -75,14 +75,14 @@
     try {
       const res = await auth.switchRole("driver");
       if (res.success) {
-        toast.success(i18n.isBangla ? "রাইডার পোর্টালে পরিবর্তন করা হয়েছে" : "Switched to Rider Portal");
+        toast.success(t('ui_switched_to_rider_portal'));
         if (!page.url.pathname.startsWith("/rider/onboarding")) {
           await loadRiderProfile();
           checkPendingRides();
           ensurePendingRidesTimer();
         }
       } else {
-        toast.error(res.error || (i18n.isBangla ? "রাইডার রোলে সুইচ করা যায়নি" : "Could not switch to Rider role"));
+        toast.error(res.error || (t('ui_could_not_switch_to_rider_role')));
       }
     } finally {
       switchingToRider = false;
@@ -379,12 +379,12 @@
     const ok = await riderDuty.toggle();
     if (ok) {
       if (nextState) {
-        toast.success(i18n.isBangla ? 'আপনি এখন অনলাইনে আছেন।' : "You are now online.");
+        toast.success(t('ui_you_are_now_online'));
       } else {
-        toast.info(i18n.isBangla ? 'আপনি অফলাইনে গেছেন।' : "You are now offline.");
+        toast.info(t('ui_you_are_now_offline'));
       }
     } else {
-      toast.error(i18n.isBangla ? 'স্ট্যাটাস আপডেট ব্যর্থ হয়েছে।' : "Failed to update duty status.");
+      toast.error(t('ui_failed_to_update_duty_status'));
     }
   }
 
@@ -537,12 +537,10 @@
         {#if auth.hasApprovedRole("driver")}
           <div class="space-y-2">
             <h1 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
-              {i18n.isBangla ? "রাইডার পোর্টালে সুইচ করুন" : "Switch to Rider Portal"}
+              {t('ui_switch_to_rider_portal')}
             </h1>
             <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
-              {i18n.isBangla
-                ? "আপনার অ্যাকাউন্টে রাইডার রোল অনুমোদিত আছে। ১ ক্লিকে রাইডার ফ্লিট ড্যাশবোর্ডে প্রবেশ করুন।"
-                : "Your account has approved Rider access. Switch your active role to open your delivery & ride console."}
+              {t('ui_your_account_has_approved_rider_access_swi')}
             </p>
           </div>
           <div class="pt-2 flex flex-col sm:flex-row gap-3 justify-center">
@@ -554,10 +552,10 @@
             >
               {#if switchingToRider}
                 <Loader2 class="w-4 h-4 animate-spin" />
-                <span>{i18n.isBangla ? "সুইচ হচ্ছে..." : "Switching..."}</span>
+                <span>{t('ui_switching')}</span>
               {:else}
                 <Bike class="w-4 h-4" />
-                <span>{i18n.isBangla ? "রাইডার পোর্টালে সুইচ করুন" : "Switch to Rider Portal"}</span>
+                <span>{t('ui_switch_to_rider_portal')}</span>
                 <ArrowRight class="w-4 h-4" />
               {/if}
             </button>
@@ -571,12 +569,10 @@
         {:else if auth.hasPendingRole("driver")}
           <div class="space-y-2">
             <h1 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
-              {i18n.isBangla ? "রাইডার আবেদন পর্যালোচনাধীন" : "Rider Application Pending Approval"}
+              {t('ui_rider_application_pending_approval')}
             </h1>
             <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
-              {i18n.isBangla
-                ? "আপনার রাইডার আবেদনটি পর্যালোচনা করা হচ্ছে। ডকুমেন্ট ও স্ট্যাটাস দেখতে অনবোর্ডিংয়ে যান।"
-                : "Your Rider application is pending review. Check status or upload any missing documents in onboarding."}
+              {t('ui_your_rider_application_is_pending_review_c')}
             </p>
           </div>
           <div class="pt-2 flex flex-col sm:flex-row gap-3 justify-center">
@@ -585,7 +581,7 @@
               class="px-5 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-md shadow-emerald-500/20 flex items-center justify-center gap-2 transition-all"
             >
               <Clock class="w-4 h-4" />
-              <span>{i18n.isBangla ? "আবেদনের স্ট্যাটাস দেখুন" : "View Application Status"}</span>
+              <span>{t('ui_view_application_status')}</span>
             </a>
             <a
               href="/"
@@ -764,7 +760,7 @@
 
             <!-- Language Switcher in Drawer -->
             <div class="flex items-center justify-between pt-1">
-              <span class="text-xs font-bold text-slate-500">{i18n.isBangla ? 'ভাষা / Language' : 'Language'}</span>
+              <span class="text-xs font-bold text-slate-500">{t('ui_language')}</span>
               <LanguageSwitcher variant="compact" />
             </div>
           </div>
@@ -1082,7 +1078,7 @@
                   {i18n.isBangla ? `কাছেই ${formatNumber(pendingRidesCount)}টি নতুন প্যাসেঞ্জার রাইড রিকোয়েস্ট এসেছে!` : `${pendingRidesCount} new passenger ride request nearby!`}
                 </p>
                 <p class="text-[11px] sm:text-xs text-amber-800 mt-0.5">
-                  {i18n.isBangla ? 'প্যাসেঞ্জার পিকআপ করতে এখনই রাইড-হেইলিং কনসোলে যান।' : 'Open Ride Hailing console to view and accept the ride.'}
+                  {t('ui_open_ride_hailing_console_to_view_and_acce')}
                 </p>
               </div>
             </div>
@@ -1090,7 +1086,7 @@
               href="/rider/rides"
               class="px-3.5 sm:px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-black shrink-0 shadow-xs transition-all active:scale-95 flex items-center gap-1.5 cursor-pointer"
             >
-              <span>{i18n.isBangla ? 'রাইড গ্রহণ করুন' : 'Accept Ride'}</span>
+              <span>{t('ui_accept_ride')}</span>
               <span>&rarr;</span>
             </a>
           </div>

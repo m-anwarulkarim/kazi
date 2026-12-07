@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n/index.svelte.js';
 	import type { Snippet } from 'svelte';
 	import { ChevronsDownUp, ChevronsUpDown, RefreshCw, Search } from 'lucide-svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -30,9 +31,9 @@
 	} = $props();
 
 	const options = $derived<{ key: StatusFilter; label: string }[]>([
-		{ key: 'all', label: isBn ? 'সব' : 'All' },
-		{ key: 'active', label: isBn ? 'সক্রিয়' : 'Active' },
-		{ key: 'inactive', label: isBn ? 'নিষ্ক্রিয়' : 'Inactive' }
+		{ key: 'all', label: t('filter_all') },
+		{ key: 'active', label: t('active') },
+		{ key: 'inactive', label: t('inactive') }
 	]);
 </script>
 
@@ -40,13 +41,13 @@
 	<div class="flex flex-1 flex-col gap-3 sm:flex-row sm:items-center">
 		<div class="relative w-full max-w-md">
 			<Search class="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-			<Input bind:value={search} placeholder={placeholder || (isBn ? 'নাম বা স্লাগ দিয়ে খুঁজুন...' : 'Search by name or slug...')} class="rounded-xl pl-9" aria-label={isBn ? 'খুঁজুন' : 'Search'} />
+			<Input bind:value={search} placeholder={placeholder || (t('ui_search_by_name_or_slug'))} class="rounded-xl pl-9" aria-label={t('p4_search')} />
 		</div>
 		{@render filters?.()}
 	</div>
 
 	<div class="flex flex-wrap items-center gap-2">
-		<div class="flex items-center gap-1 rounded-xl bg-muted p-1" role="group" aria-label={isBn ? 'স্ট্যাটাস ফিল্টার' : 'Status filter'}>
+		<div class="flex items-center gap-1 rounded-xl bg-muted p-1" role="group" aria-label={t('status_filter')}>
 			{#each options as o (o.key)}
 				<button
 					type="button"
@@ -58,9 +59,9 @@
 				</button>
 			{/each}
 		</div>
-		<Button type="button" variant="outline" size="sm" onclick={onexpandall}><ChevronsUpDown /><span class="hidden sm:inline">{isBn ? 'সব খুলুন' : 'Expand all'}</span></Button>
-		<Button type="button" variant="outline" size="sm" onclick={oncollapseall}><ChevronsDownUp /><span class="hidden sm:inline">{isBn ? 'সব বন্ধ' : 'Collapse all'}</span></Button>
-		<Button type="button" variant="outline" size="sm" onclick={onrefresh} disabled={loading} aria-label={isBn ? 'রিফ্রেশ' : 'Refresh'}>
+		<Button type="button" variant="outline" size="sm" onclick={onexpandall}><ChevronsUpDown /><span class="hidden sm:inline">{t('ui_expand_all')}</span></Button>
+		<Button type="button" variant="outline" size="sm" onclick={oncollapseall}><ChevronsDownUp /><span class="hidden sm:inline">{t('ui_collapse_all')}</span></Button>
+		<Button type="button" variant="outline" size="sm" onclick={onrefresh} disabled={loading} aria-label={t('refresh')}>
 			<RefreshCw class={loading ? 'animate-spin' : ''} />
 		</Button>
 	</div>

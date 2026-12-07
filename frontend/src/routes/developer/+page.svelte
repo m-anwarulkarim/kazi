@@ -2,7 +2,7 @@
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
 	import { auth } from '$lib/stores/auth.svelte';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
@@ -47,7 +47,7 @@
 
 	async function generateKey() {
 		if (!auth.isLoggedIn) {
-			toast.info(isBn ? 'API কী তৈরি করতে লগইন করুন' : 'Sign in to generate API keys');
+			toast.info(t('ui_sign_in_to_generate_api_keys'));
 			return;
 		}
 		if (!keyName.trim()) return;
@@ -58,7 +58,7 @@
 				newSecretKey = res.data.secret_key;
 				pingKey = res.data.secret_key;
 				keyName = '';
-				toast.success(isBn ? 'নতুন API কী তৈরি হয়েছে! কপি করে সংরক্ষণ করুন।' : 'API Key generated! Save it safely.');
+				toast.success(t('ui_api_key_generated_save_it_safely'));
 				await loadAll();
 			}
 		} finally {
@@ -68,7 +68,7 @@
 
 	async function revokeKey(id: string) {
 		await api.delete(`/developer/keys/${id}`);
-		toast.info(isBn ? 'API কী বাতিল করা হয়েছে' : 'API key revoked');
+		toast.info(t('ui_api_key_revoked'));
 		await loadAll();
 	}
 
@@ -84,7 +84,7 @@
 		try {
 			const res = await api.post('/developer/webhooks', { url: hookUrl.trim(), events: ['order.created', 'order.delivered'] });
 			if (res.success) {
-				toast.success(isBn ? 'ওয়েবহুক যুক্ত হয়েছে' : 'Webhook registered');
+				toast.success(t('ui_webhook_registered'));
 				await loadAll();
 			} else {
 				toast.error(res.message || 'Merchant profile required');
@@ -113,7 +113,7 @@
 				category: appCat
 			});
 			if (res.success) {
-				toast.success(isBn ? 'মিনি-অ্যাপ রিভিউয়ের জন্য জমা হয়েছে!' : 'Mini-App submitted for review!');
+				toast.success(t('ui_mini_app_submitted_for_review'));
 				appName = '';
 				appDesc = '';
 			} else {
@@ -126,7 +126,7 @@
 </script>
 
 <svelte:head>
-	<title>{isBn ? 'ডেভেলপার পোর্টাল ও POS API | KAZI' : 'Developer Portal & POS API | KAZI'}</title>
+	<title>{t('ui_developer_portal_pos_api_kazi')}</title>
 </svelte:head>
 
 <div class="mx-auto max-w-6xl space-y-8 px-4 py-8 sm:px-6">
@@ -137,10 +137,10 @@
 					<Terminal class="mr-1.5 h-3.5 w-3.5" /> Open Ecosystem • Phase 8
 				</Badge>
 				<h1 class="mt-2 text-2xl font-black sm:text-3xl">
-					{isBn ? 'ডেভেলপার পোর্টাল, POS API ও মিনি-অ্যাপ SDK' : 'Developer Portal, POS API Keys & Mini-App Studio'}
+					{t('ui_developer_portal_pos_api_keys_mini_app_stu')}
 				</h1>
 				<p class="mt-1 text-xs text-slate-300">
-					{isBn ? 'কাস্টম POS ইন্টিগ্রেশন, ওয়েবহুক ডেলিভারি লগ এবং থার্ড-পার্টি মিনি-অ্যাপ পাবলিশ করুন' : 'Generate SHA-256 API keys for POS sync, monitor webhook deliveries & publish Mini-Apps'}
+					{t('ui_generate_sha_256_api_keys_for_pos_sync_mon')}
 				</p>
 			</div>
 			<div class="flex gap-2">
@@ -154,7 +154,7 @@
 		<!-- API Keys -->
 		<section class="space-y-4 rounded-3xl border border-slate-200 bg-white p-6 shadow-xs">
 			<h2 class="flex items-center gap-2 text-lg font-extrabold text-slate-900">
-				<Key class="h-5 w-5 text-indigo-600" /> {isBn ? 'API কী ম্যানেজার' : 'API Keys & POS Auth'}
+				<Key class="h-5 w-5 text-indigo-600" /> {t('ui_api_keys_pos_auth')}
 			</h2>
 			<div class="flex gap-2">
 				<Input bind:value={keyName} placeholder="POS Terminal #1" />
@@ -207,7 +207,7 @@
 		<div class="space-y-6">
 			<section class="space-y-3 rounded-3xl border border-slate-200 bg-white p-6 shadow-xs">
 				<h2 class="flex items-center gap-2 text-lg font-extrabold text-slate-900">
-					<Webhook class="h-5 w-5 text-emerald-600" /> {isBn ? 'ওয়েবহুক ডেলিভারি কনসোল' : 'Webhooks & Delivery Logs'}
+					<Webhook class="h-5 w-5 text-emerald-600" /> {t('ui_webhooks_delivery_logs')}
 				</h2>
 				<div class="flex gap-2">
 					<Input bind:value={hookUrl} placeholder="https://your-pos.com/webhook" />
@@ -235,7 +235,7 @@
 
 			<section class="space-y-3 rounded-3xl border border-slate-200 bg-white p-6 shadow-xs">
 				<h2 class="flex items-center gap-2 text-lg font-extrabold text-slate-900">
-					<Boxes class="h-5 w-5 text-amber-500" /> {isBn ? 'নতুন মিনি-অ্যাপ সাবমিট করুন' : 'Publish a Mini-App'}
+					<Boxes class="h-5 w-5 text-amber-500" /> {t('ui_publish_a_mini_app')}
 				</h2>
 				<div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
 					<Input bind:value={appName} placeholder="Mini-App Name" />
@@ -251,7 +251,7 @@
 					</select>
 				</div>
 				<Button class="w-full bg-amber-500 font-bold text-slate-950 hover:bg-amber-400" disabled={submittingApp} onclick={submitMiniApp}>
-					{submittingApp ? '...' : (isBn ? 'রিভিউয়ের জন্য জমা দিন' : 'Submit Mini-App for Approval')}
+					{submittingApp ? '...' : (t('ui_submit_mini_app_for_approval'))}
 				</Button>
 			</section>
 		</div>

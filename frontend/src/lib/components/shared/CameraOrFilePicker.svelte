@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onDestroy } from "svelte";
   import { fade, scale } from "svelte/transition";
-  import { i18n } from "$lib/i18n/index.svelte.js";
+  import { i18n, t } from "$lib/i18n/index.svelte.js";
   import { Camera, FolderOpen, X, RefreshCw, Aperture, AlertCircle } from "lucide-svelte";
 
   let {
@@ -55,9 +55,7 @@
         await videoEl.play().catch(() => {});
       }
     } catch {
-      cameraError = isBn
-        ? "লাইভ ক্যামেরা চালু করা যায়নি — নিচের বাটন দিয়ে সরাসরি ক্যামেরা বা ফোল্ডার ব্যবহার করুন।"
-        : "Could not access live camera — use native camera or browse files below.";
+      cameraError = t('ui_could_not_access_live_camera_use_native_ca');
     }
   }
 
@@ -130,27 +128,19 @@
       onclick={(e) => e.stopPropagation()}
       role="dialog"
       aria-modal="true"
-      aria-label={isBn ? "ছবি দিয়ে সার্চ করুন" : "Search by Photo"}
+      aria-label={t('ui_search_by_photo')}
     >
       <div class="flex items-center justify-between px-5 py-4 border-b border-slate-100 dark:border-slate-800">
         <div>
           <h3 class="text-sm font-black text-slate-900 dark:text-white">
             {mode === "camera"
-              ? isBn
-                ? "লাইভ ক্যামেরা"
-                : "Live Camera"
-              : isBn
-                ? "ছবি দিয়ে সার্চ করুন"
-                : "Visual Photo Search"}
+              ? t('ui_live_camera')
+              : t('ui_visual_photo_search')}
           </h3>
           <p class="text-[11px] text-slate-500 dark:text-slate-400">
             {mode === "camera"
-              ? isBn
-                ? "খাবার বা প্রোডাক্টের দিকে ক্যামেরা ধরে ছবি তুলুন"
-                : "Point your camera at any dish or product"
-              : isBn
-                ? "লাইভ ছবি তুলবেন নাকি গ্যালারি/ফোল্ডার থেকে নেবেন?"
-                : "Choose to take a live photo or browse your device"}
+              ? t('ui_point_your_camera_at_any_dish_or_product')
+              : t('ui_choose_to_take_a_live_photo_or_browse_your')}
           </p>
         </div>
         <button
@@ -175,10 +165,10 @@
             </div>
             <div>
               <p class="text-xs font-black text-slate-900 dark:text-white">
-                {isBn ? "লাইভ ছবি তুলুন" : "Take Live Photo"}
+                {t('ui_take_live_photo')}
               </p>
               <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                {isBn ? "ক্যামেরা খুলে সরাসরি ছবি তুলুন" : "Open camera and snap right now"}
+                {t('ui_open_camera_and_snap_right_now')}
               </p>
             </div>
           </button>
@@ -193,10 +183,10 @@
             </div>
             <div>
               <p class="text-xs font-black text-slate-900 dark:text-white">
-                {isBn ? "ফোল্ডার / গ্যালারি" : "Browse Files"}
+                {t('ui_browse_files')}
               </p>
               <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                {isBn ? "ডিভাইস থেকে সেভ করা ছবি বাছুন" : "Pick an existing image from device"}
+                {t('ui_pick_an_existing_image_from_device')}
               </p>
             </div>
           </button>
@@ -213,14 +203,14 @@
                   onclick={() => nativeCameraInput?.click()}
                   class="px-3.5 py-2 rounded-xl bg-emerald-500 text-slate-950 text-xs font-black cursor-pointer"
                 >
-                  {isBn ? "মোবাইল ক্যামেরা" : "Device Camera"}
+                  {t('ui_device_camera')}
                 </button>
                 <button
                   type="button"
                   onclick={() => browseInput?.click()}
                   class="px-3.5 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-white text-xs font-bold cursor-pointer"
                 >
-                  {isBn ? "ফোল্ডার বাছুন" : "Browse Files"}
+                  {t('ui_browse_files_2')}
                 </button>
               </div>
             </div>
@@ -238,7 +228,7 @@
                 type="button"
                 onclick={flipCamera}
                 class="absolute top-3 right-3 w-9 h-9 rounded-full bg-slate-950/60 hover:bg-slate-950/80 text-white flex items-center justify-center backdrop-blur-md cursor-pointer"
-                aria-label={isBn ? "ক্যামেরা ঘোরান" : "Flip camera"}
+                aria-label={t('ui_flip_camera')}
               >
                 <RefreshCw class="w-4 h-4" />
               </button>
@@ -253,7 +243,7 @@
                 }}
                 class="h-10 px-4 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold cursor-pointer"
               >
-                {isBn ? "পেছনে" : "Back"}
+                {t('co_back')}
               </button>
               <button
                 type="button"
@@ -261,7 +251,7 @@
                 class="flex-1 h-10 px-4 rounded-xl bg-[#00EB79] hover:bg-[#00d66c] text-[#04110D] text-xs font-black flex items-center justify-center gap-2 cursor-pointer"
               >
                 <Aperture class="w-4 h-4" />
-                <span>{isBn ? "ছবি তুলুন ও সার্চ করুন" : "Capture & Search"}</span>
+                <span>{t('ui_capture_search')}</span>
               </button>
             </div>
           {/if}

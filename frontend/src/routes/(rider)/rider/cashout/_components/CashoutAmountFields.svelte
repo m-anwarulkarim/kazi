@@ -26,7 +26,7 @@
 				for="cashout-amount"
 				class="text-xs font-bold text-slate-700 dark:text-slate-300"
 			>
-				{i18n.isBangla ? 'উত্তোলনের পরিমাণ (৳)' : 'Withdrawal Amount (৳)'}
+				{t('ui_withdrawal_amount')}
 				<span class="text-rose-500">*</span>
 			</label>
 			<span class="text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
@@ -95,7 +95,7 @@
 				<div>
 					<div class="text-[10px] font-black uppercase tracking-widest text-emerald-600 dark:text-emerald-400">{t('you_will_receive')}</div>
 					<div class="text-xl font-black font-mono text-emerald-700 dark:text-emerald-300 mt-0.5">{formatMoney(parsedAmountPaisa)}</div>
-					<div class="text-[10px] text-emerald-600/80 dark:text-emerald-400/80 mt-0.5">{i18n.isBangla ? 'ফি: ৳০ — সম্পূর্ণ পরিমাণ পাবেন' : 'Fee: ৳0 — full amount credited'}</div>
+					<div class="text-[10px] text-emerald-600/80 dark:text-emerald-400/80 mt-0.5">{t('ui_fee_0_full_amount_credited')}</div>
 				</div>
 				<CheckCircle2 class="w-7 h-7 text-emerald-500 shrink-0" />
 			</div>

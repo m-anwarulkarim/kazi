@@ -2,7 +2,7 @@
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { api } from '$lib/api';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import { userLocation } from '$lib/stores/location.svelte';
 	import { auth } from '$lib/stores/auth.svelte';
 	import { toast } from 'svelte-sonner';
@@ -106,7 +106,7 @@
 	async function lookupStopAddress(stopId: string) {
 		const target = stops.find((s) => s.id === stopId);
 		if (!target || target.address.trim().length < 2) {
-			toast.error(isBn ? 'দোকানের ঠিকানা লিখুন' : 'Enter shop address first');
+			toast.error(t('ui_enter_shop_address_first'));
 			return;
 		}
 		try {
@@ -118,28 +118,28 @@
 				stops = stops.map((s) =>
 					s.id === stopId ? { ...s, lat: Number(top.lat), lng: Number(top.lng), address: top.display_name } : s
 				);
-				toast.success(isBn ? 'Google ম্যাপ পিন সেট হয়েছে' : 'Location pinned for driver navigation');
+				toast.success(t('ui_location_pinned_for_driver_navigation'));
 			} else {
-				toast.error(isBn ? 'লোকেশন পাওয়া যায়নি' : 'Could not locate address');
+				toast.error(t('ui_could_not_locate_address'));
 			}
 		} catch {
-			toast.error(isBn ? 'লোকেশন খোঁজা ব্যর্থ হয়েছে' : 'Location lookup failed');
+			toast.error(t('ui_location_lookup_failed'));
 		}
 	}
 
 	async function submitMixMatch() {
 		if (!auth.isLoggedIn) {
-			toast.error(isBn ? 'অর্ডার করতে আগে লগইন করুন' : 'Please log in to place a Mix & Match order');
+			toast.error(t('ui_please_log_in_to_place_a_mix_match_order'));
 			goto('/login');
 			return;
 		}
 		if (!deliveryAddress.trim()) {
-			toast.error(isBn ? 'ডেলিভারি ঠিকানা দিন' : 'Please enter your delivery address');
+			toast.error(t('ui_please_enter_your_delivery_address_2'));
 			return;
 		}
 		const validStops = stops.filter((s) => s.items_text.trim().length > 0 && (s.merchant_id || s.shop_name.trim()));
 		if (validStops.length === 0) {
-			toast.error(isBn ? 'কমপক্ষে একটি দোকান ও আইটেম যোগ করুন' : 'Add at least one shop and item list');
+			toast.error(t('ui_add_at_least_one_shop_and_item_list'));
 			return;
 		}
 
@@ -168,13 +168,13 @@
 			});
 
 			if (res.success) {
-				toast.success(isBn ? 'মিক্স অ্যান্ড ম্যাচ অর্ডার পাঠানো হয়েছে!' : 'Mix & Match order submitted!');
+				toast.success(t('ui_mix_match_order_submitted'));
 				await goto('/orders');
 			} else {
-				toast.error(res.error || (isBn ? 'অর্ডার পাঠানো যায়নি' : 'Failed to submit Mix & Match order'));
+				toast.error(res.error || (t('ui_failed_to_submit_mix_match_order')));
 			}
 		} catch {
-			toast.error(isBn ? 'সার্ভারে সংযোগ করা যায়নি' : 'Could not connect to server');
+			toast.error(t('ui_could_not_connect_to_server'));
 		} finally {
 			submitting = false;
 		}
@@ -182,7 +182,7 @@
 </script>
 
 <svelte:head>
-	<title>{isBn ? 'মিক্স অ্যান্ড ম্যাচ অর্ডার | KAZI' : 'Mix & Match Multi-Shop Order | KAZI'}</title>
+	<title>{t('ui_mix_match_multi_shop_order_kazi')}</title>
 </svelte:head>
 
 <div class="max-w-4xl mx-auto px-4 py-8 space-y-6">
@@ -193,12 +193,10 @@
 		<div>
 			<h1 class="text-2xl font-black text-slate-900 flex items-center gap-2">
 				<ShoppingBag class="w-6 h-6 text-[#5B4DFF]" />
-				<span>{isBn ? 'মিক্স অ্যান্ড ম্যাচ (এক অর্ডারে সব দোকান)' : 'Mix & Match Multi-Shop Order'}</span>
+				<span>{t('ui_mix_match_multi_shop_order')}</span>
 			</h1>
 			<p class="text-xs text-slate-500 mt-0.5">
-				{isBn
-					? 'গ্রোসারি, ফার্মেসি, ফাস্ট ফুড বা পাড়ার যেকোনো দোকান মিলিয়ে এক অর্ডারে নিন — ড্রাইভার Google Maps-এ ঘুরে এনে দেবে।'
-					: 'Combine grocery, pharmacy, fast food, or unregistered local stops in one chained delivery.'}
+				{t('ui_combine_grocery_pharmacy_fast_food_or_unre')}
 			</p>
 		</div>
 	</div>
@@ -206,11 +204,11 @@
 	<div class="flex flex-wrap gap-2">
 		<Button variant="outline" size="sm" onclick={() => addStop('registered')} class="rounded-xl text-xs font-bold cursor-pointer">
 			<Store class="w-3.5 h-3.5 mr-1.5 text-emerald-600" />
-			{isBn ? '+ রেজিস্টার্ড দোকান যোগ করুন' : '+ Add Registered Shop'}
+			{t('ui_add_registered_shop')}
 		</Button>
 		<Button variant="outline" size="sm" onclick={() => addStop('unregistered')} class="rounded-xl text-xs font-bold cursor-pointer">
 			<Navigation class="w-3.5 h-3.5 mr-1.5 text-indigo-600" />
-			{isBn ? '+ আনরেজিস্টার্ড দোকান (Google Maps)' : '+ Add Unregistered Shop (Google Maps)'}
+			{t('ui_add_unregistered_shop_google_maps')}
 		</Button>
 	</div>
 
@@ -220,7 +218,7 @@
 				<CardContent class="p-5 space-y-3">
 					<div class="flex items-center justify-between">
 						<span class="text-xs font-black uppercase tracking-wider text-[#5B4DFF]">
-							{isBn ? `স্টপ #${idx + 1}` : `Stop #${idx + 1}`} · {stop.kind === 'registered' ? (isBn ? 'রেজিস্টার্ড স্টোর' : 'Registered Store') : (isBn ? 'লোকাল স্টপ (Google Maps)' : 'Local Stop (Google Maps)')}
+							{isBn ? `স্টপ #${idx + 1}` : `Stop #${idx + 1}`} · {stop.kind === 'registered' ? (t('ui_registered_store')) : (t('ui_local_stop_google_maps'))}
 						</span>
 						{#if stops.length > 1}
 							<button type="button" onclick={() => removeStop(stop.id)} class="text-rose-600 hover:bg-rose-50 p-1.5 rounded-lg cursor-pointer">
@@ -231,13 +229,13 @@
 
 					{#if stop.kind === 'registered'}
 						<div>
-							<label class="text-xs font-bold text-slate-700 block mb-1">{isBn ? 'কাছাকাছি রেজিস্টার্ড দোকান বাছুন' : 'Choose Nearby Registered Store'}</label>
+							<label class="text-xs font-bold text-slate-700 block mb-1">{t('ui_choose_nearby_registered_store')}</label>
 							<select
 								value={stop.merchant_id}
 								onchange={(e) => onSelectMerchant(stop.id, (e.target as HTMLSelectElement).value)}
 								class="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-xs font-semibold"
 							>
-								<option value="">{loadingStores ? 'Loading nearby stores...' : (isBn ? '-- দোকান সিলেক্ট করুন --' : '-- Select a store --')}</option>
+								<option value="">{loadingStores ? 'Loading nearby stores...' : (t('ui_select_a_store_2'))}</option>
 								{#each nearbyStores as m (m.id)}
 									<option value={m.id}>{m.business_name} ({m.business_type}) {m.distance_km ? `· ${m.distance_km.toFixed(1)} km` : ''}</option>
 								{/each}
@@ -246,11 +244,11 @@
 					{:else}
 						<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
 							<div>
-								<label class="text-xs font-bold text-slate-700 block mb-1">{isBn ? 'দোকানের নাম' : 'Shop Name'}</label>
+								<label class="text-xs font-bold text-slate-700 block mb-1">{t('ui_shop_name')}</label>
 								<input bind:value={stop.shop_name} placeholder="e.g. Corner Pound Shop / Local Pharmacy" class="w-full h-10 px-3 rounded-xl border border-slate-200 text-xs" />
 							</div>
 							<div>
-								<label class="text-xs font-bold text-slate-700 block mb-1">{isBn ? 'দোকানের ঠিকানা (ড্রাইভারের ম্যাপের জন্য)' : 'Shop Address (for Driver Navigation)'}</label>
+								<label class="text-xs font-bold text-slate-700 block mb-1">{t('ui_shop_address_for_driver_navigation')}</label>
 								<div class="flex gap-1.5">
 									<input bind:value={stop.address} placeholder="Street / Area / Postcode" class="flex-1 h-10 px-3 rounded-xl border border-slate-200 text-xs" />
 									<Button type="button" variant="outline" size="sm" onclick={() => lookupStopAddress(stop.id)} class="h-10 rounded-xl text-xs font-bold cursor-pointer">
@@ -263,11 +261,11 @@
 
 					<div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
 						<div class="sm:col-span-2">
-							<label class="text-xs font-bold text-slate-700 block mb-1">{isBn ? 'কী কী লাগবে?' : 'Items Needed'}</label>
-							<input bind:value={stop.items_text} placeholder={isBn ? 'যেমন: দুধ ১ লিটার, চিনি ১ কেজি, প্যারাসিটামল ২ পাতা' : 'e.g. 1L Milk, Paracetamol, Fast food'} class="w-full h-10 px-3 rounded-xl border border-slate-200 text-xs" />
+							<label class="text-xs font-bold text-slate-700 block mb-1">{t('ui_items_needed')}</label>
+							<input bind:value={stop.items_text} placeholder={t('ui_e_g_1l_milk_paracetamol_fast_food')} class="w-full h-10 px-3 rounded-xl border border-slate-200 text-xs" />
 						</div>
 						<div>
-							<label class="text-xs font-bold text-slate-700 block mb-1">{isBn ? 'আনুমানিক বাজেট' : 'Est. Budget'}</label>
+							<label class="text-xs font-bold text-slate-700 block mb-1">{t('ui_est_budget')}</label>
 							<input bind:value={stop.estimated_budget} placeholder="e.g. 500 / £15" class="w-full h-10 px-3 rounded-xl border border-slate-200 text-xs font-mono" />
 						</div>
 					</div>
@@ -278,12 +276,12 @@
 
 	<Card class="rounded-2xl border-slate-200/80 shadow-xs">
 		<CardContent class="p-5 space-y-3">
-			<label class="text-xs font-bold text-slate-700 block">{isBn ? 'আপনার ডেলিভারি ঠিকানা *' : 'Your Delivery Address *'}</label>
-			<input bind:value={deliveryAddress} placeholder={isBn ? 'বাসা/অফিসের পূর্ণ ঠিকানা লিখুন' : 'Enter full delivery address'} class="w-full h-10 px-3 rounded-xl border border-slate-200 text-xs" />
+			<label class="text-xs font-bold text-slate-700 block">{t('ui_your_delivery_address')}</label>
+			<input bind:value={deliveryAddress} placeholder={t('ui_enter_full_delivery_address')} class="w-full h-10 px-3 rounded-xl border border-slate-200 text-xs" />
 			<div class="flex justify-end pt-2">
 				<Button onclick={submitMixMatch} disabled={submitting} class="rounded-xl bg-[#5B4DFF] hover:bg-[#4838F5] text-white text-xs font-bold h-10 px-6 cursor-pointer">
 					{#if submitting}<Loader2 class="w-4 h-4 animate-spin mr-1.5" />{/if}
-					{isBn ? 'মিক্স অ্যান্ড ম্যাচ অর্ডার কনফার্ম করুন' : 'Place Mix & Match Order'}
+					{t('ui_place_mix_match_order')}
 				</Button>
 			</div>
 		</CardContent>

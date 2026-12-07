@@ -194,7 +194,7 @@
 						class="border-blue-200 text-blue-700 hover:bg-blue-50 rounded-xl text-xs h-9 px-3"
 					>
 						<FileText class="w-3.5 h-3.5 mr-1.5" />
-						<span>{i18n.isBangla ? 'ভ্যাট চালান / ইনভয়েস' : 'VAT Invoice'}</span>
+						<span>{t('ui_vat_invoice')}</span>
 					</Button>
 				</a>
 			</div>

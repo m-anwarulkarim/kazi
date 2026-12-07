@@ -723,10 +723,10 @@
 					<Sparkles class="w-7 h-7 animate-pulse" />
 				</div>
 				<p class="text-base font-black text-white">
-					{i18n.isBangla ? 'AI দিয়ে খুঁজতে ছবিটি এখানে ছাড়ুন' : 'Drop image here for AI Visual Search'}
+					{t('ui_drop_image_here_for_ai_visual_search')}
 				</p>
 				<p class="text-xs text-slate-300">
-					{i18n.isBangla ? 'যেকোনো খাবারের ছবি, স্ক্রিনশট বা ফটো' : 'Supports food photos, screenshots, JPG, PNG, WebP'}
+					{t('ui_supports_food_photos_screenshots_jpg_png_w')}
 				</p>
 			</div>
 		{/if}
@@ -807,14 +807,14 @@
 						onclick={() => handleBulkAddToCart(false)}
 						class="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-bold transition-colors cursor-pointer"
 					>
-						{i18n.isBangla ? 'কার্টে যোগ করুন' : 'Add to Cart'}
+						{t('add_to_cart')}
 					</button>
 					<button
 						type="button"
 						onclick={() => handleBulkAddToCart(true)}
 						class="px-3 py-1.5 rounded-lg bg-[#00EB79] hover:bg-[#00d66c] text-[#04110D] text-xs font-black transition-colors cursor-pointer"
 					>
-						{i18n.isBangla ? 'অর্ডার করুন' : 'Order Now'}
+						{t('ui_order_now')}
 					</button>
 				</div>
 			</div>

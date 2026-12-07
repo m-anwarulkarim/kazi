@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
-	import { i18n, formatPrice } from '$lib/i18n/index.svelte.js';
+	import { i18n, formatPrice, t } from '$lib/i18n/index.svelte.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
@@ -36,7 +36,7 @@
 
 	async function addEmployee() {
 		if (!empEmail.trim()) {
-			toast.error(isBn ? 'কর্মচারীর ইমেইল লিখুন' : 'Employee email is required');
+			toast.error(t('ui_employee_email_is_required'));
 			return;
 		}
 		adding = true;
@@ -50,7 +50,7 @@
 				monthly_allowance_bdt: Number(monthlyLimit)
 			});
 			if (res.success) {
-				toast.success(isBn ? 'কর্মচারী যুক্ত হয়েছে!' : 'Employee added to corporate allowance!');
+				toast.success(t('ui_employee_added_to_corporate_allowance'));
 				empEmail = '';
 				empName = '';
 				await loadAll();
@@ -64,14 +64,14 @@
 
 	async function removeEmployee(id: string) {
 		await api.delete(`/verticals/corporate/employees/${id}`);
-		toast.success(isBn ? 'কর্মচারী সরানো হয়েছে' : 'Employee removed');
+		toast.success(t('ui_employee_removed'));
 		await loadAll();
 	}
 
 	async function payInvoice(id: string) {
 		const res = await api.post(`/verticals/corporate/invoices/${id}/pay`, {});
 		if (res.success) {
-			toast.success(isBn ? 'ইনভয়েস পরিশোধ হয়েছে!' : 'Corporate invoice marked paid!');
+			toast.success(t('ui_corporate_invoice_marked_paid'));
 			await loadAll();
 		}
 	}
@@ -83,7 +83,7 @@
 			<div class="flex flex-wrap items-center justify-between gap-4">
 				<div>
 					<p class="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-emerald-700">
-						<Wallet class="h-4 w-4" /> {isBn ? 'আমার কর্পোরেট এলাউন্স' : 'My Active Corporate Allowance'}
+						<Wallet class="h-4 w-4" /> {t('ui_my_active_corporate_allowance')}
 					</p>
 					<h3 class="mt-1 text-lg font-black text-slate-900">
 						{myAllowance.allowance.company_name} • {myAllowance.allowance.department}
@@ -91,11 +91,11 @@
 				</div>
 				<div class="flex gap-4 text-right">
 					<div>
-						<p class="text-[11px] text-slate-500">{isBn ? 'আজকের অবশিষ্ট' : 'Remaining Today'}</p>
+						<p class="text-[11px] text-slate-500">{t('ui_remaining_today')}</p>
 						<p class="text-lg font-black text-emerald-700">{formatPrice(Math.round((myAllowance.remaining_daily || 0) / 100))}</p>
 					</div>
 					<div>
-						<p class="text-[11px] text-slate-500">{isBn ? 'মাসিক অবশিষ্ট' : 'Remaining Month'}</p>
+						<p class="text-[11px] text-slate-500">{t('ui_remaining_month')}</p>
 						<p class="text-lg font-black text-indigo-700">{formatPrice(Math.round((myAllowance.remaining_monthly || 0) / 100))}</p>
 					</div>
 				</div>
@@ -107,32 +107,32 @@
 	<div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
 		<h3 class="mb-4 flex items-center gap-2 text-lg font-extrabold text-slate-900">
 			<Users class="h-5 w-5 text-indigo-600" />
-			{isBn ? 'কর্পোরেট কর্মচারী ও ডেইলি/মান্থলি এলাউন্স' : 'Corporate Employees & Allowance Limits'}
+			{t('ui_corporate_employees_allowance_limits')}
 		</h3>
 
 		<div class="mb-5 grid grid-cols-1 gap-2.5 rounded-xl border border-slate-100 bg-slate-50 p-4 sm:grid-cols-6">
-			<Input bind:value={empName} placeholder={isBn ? 'নাম' : 'Full Name'} class="bg-white sm:col-span-1" />
+			<Input bind:value={empName} placeholder={t('ui_full_name')} class="bg-white sm:col-span-1" />
 			<Input bind:value={empEmail} placeholder="email@company.com" class="bg-white sm:col-span-2" />
 			<Input bind:value={empDept} placeholder="Department" class="bg-white sm:col-span-1" />
 			<Input type="number" bind:value={dailyLimit} placeholder="Daily BDT" class="bg-white sm:col-span-1" />
 			<Button class="bg-indigo-600 font-bold text-white hover:bg-indigo-500 sm:col-span-1" disabled={adding} onclick={addEmployee}>
-				<Plus class="mr-1 h-4 w-4" /> {isBn ? 'যুক্ত' : 'Add'}
+				<Plus class="mr-1 h-4 w-4" /> {t('ui_add')}
 			</Button>
 		</div>
 
 		{#if employees.length === 0}
 			<p class="py-6 text-center text-xs text-slate-400">
-				{isBn ? 'এখনো কোনো কর্মচারী যুক্ত করা হয়নি। উপরে কর্পোরেট অ্যাকাউন্ট সেভ করে কর্মচারী যুক্ত করুন।' : 'No employees added yet. Activate your corporate account above, then invite employees.'}
+				{t('ui_no_employees_added_yet_activate_your_corpo')}
 			</p>
 		{:else}
 			<div class="overflow-x-auto">
 				<table class="w-full text-left text-xs">
 					<thead>
 						<tr class="border-b border-slate-200 text-slate-500">
-							<th class="py-2 pr-4 font-bold">{isBn ? 'কর্মচারী' : 'Employee'}</th>
-							<th class="py-2 pr-4 font-bold">{isBn ? 'ডিপার্টমেন্ট' : 'Dept / CC'}</th>
-							<th class="py-2 pr-4 font-bold">{isBn ? 'দৈনিক লিমিট' : 'Daily Limit'}</th>
-							<th class="py-2 pr-4 font-bold">{isBn ? 'মাসিক খরচ / লিমিট' : 'Spent / Monthly'}</th>
+							<th class="py-2 pr-4 font-bold">{t('ui_employee')}</th>
+							<th class="py-2 pr-4 font-bold">{t('ui_dept_cc')}</th>
+							<th class="py-2 pr-4 font-bold">{t('ui_daily_limit')}</th>
+							<th class="py-2 pr-4 font-bold">{t('ui_spent_monthly')}</th>
 							<th class="py-2 font-bold"></th>
 						</tr>
 					</thead>
@@ -167,7 +167,7 @@
 		<div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
 			<h3 class="mb-3 flex items-center gap-2 text-base font-extrabold text-slate-900">
 				<Receipt class="h-4 w-4 text-emerald-600" />
-				{isBn ? 'মাসিক কর্পোরেট ইনভয়েস' : 'Monthly Corporate Invoices'}
+				{t('ui_monthly_corporate_invoices')}
 			</h3>
 			<div class="space-y-2.5">
 				{#each invoices as inv (inv.id)}
@@ -180,7 +180,7 @@
 							<Badge class={inv.status === 'paid' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}>{inv.status.toUpperCase()}</Badge>
 							{#if inv.status !== 'paid'}
 								<Button size="sm" class="bg-emerald-600 text-white" onclick={() => payInvoice(inv.id)}>
-									<CheckCircle2 class="mr-1 h-3.5 w-3.5" /> {isBn ? 'পরিশোধ' : 'Mark Paid'}
+									<CheckCircle2 class="mr-1 h-3.5 w-3.5" /> {t('ui_mark_paid')}
 								</Button>
 							{/if}
 						</div>

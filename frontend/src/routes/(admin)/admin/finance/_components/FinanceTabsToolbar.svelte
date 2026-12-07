@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { Search, X, Bike, Store, Receipt } from 'lucide-svelte';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import { statusChips } from '../constants';
 	import { formatTaka } from '../helpers';
 
@@ -22,7 +22,7 @@
 			: 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'}"
 	>
 		<Store class="w-4 h-4" />
-		{i18n.isBangla ? 'মার্চেন্ট সেটেলমেন্ট' : 'Merchant Settlements'}
+		{t('ui_merchant_settlements')}
 		<span
 			class="px-2 py-0.5 rounded-full text-[10px] font-bold {activeTab === 'settlements'
 				? 'bg-[#5B4DFF]/10 text-[#5B4DFF] dark:bg-violet-500/20 dark:text-violet-300'
@@ -34,7 +34,7 @@
 			<span
 				class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300"
 			>
-				{settlementCounts.pending} {i18n.isBangla ? 'পেন্ডিং' : 'pending'}
+				{settlementCounts.pending} {t('ui_pending_3')}
 			</span>
 		{/if}
 	</button>
@@ -50,7 +50,7 @@
 			: 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'}"
 	>
 		<Bike class="w-4 h-4" />
-		{i18n.isBangla ? 'রাইডার ক্যাশআউট' : 'Rider Cashouts'}
+		{t('ui_rider_cashouts')}
 		<span
 			class="px-2 py-0.5 rounded-full text-[10px] font-bold {activeTab === 'cashouts'
 				? 'bg-[#5B4DFF]/10 text-[#5B4DFF] dark:bg-violet-500/20 dark:text-violet-300'
@@ -62,7 +62,7 @@
 			<span
 				class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-orange-100 text-orange-700 dark:bg-orange-500/20 dark:text-orange-300"
 			>
-				{cashoutCounts.pending} {i18n.isBangla ? 'পেন্ডিং' : 'pending'}
+				{cashoutCounts.pending} {t('ui_pending_3')}
 			</span>
 		{/if}
 	</button>
@@ -78,7 +78,7 @@
 			: 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'}"
 	>
 		<Receipt class="w-4 h-4" />
-		{i18n.isBangla ? 'কমিশন লেজার' : 'Commission Ledger'}
+		{t('ui_commission_ledger')}
 		<span
 			class="px-2 py-0.5 rounded-full text-[10px] font-bold {activeTab === 'ledger'
 				? 'bg-[#5B4DFF]/10 text-[#5B4DFF] dark:bg-violet-500/20 dark:text-violet-300'
@@ -101,17 +101,17 @@
 			type="text"
 			bind:value={searchQuery}
 			placeholder={activeTab === 'settlements'
-				? (i18n.isBangla ? 'মার্চেন্ট, অ্যাকাউন্ট নম্বর, রেফারেন্স খুঁজুন...' : 'Search merchant, account, reference...')
+				? (t('ui_search_merchant_account_reference'))
 				: activeTab === 'cashouts'
-					? (i18n.isBangla ? 'রাইডার নাম, ফোন, অ্যাকাউন্ট বা TrxID খুঁজুন...' : 'Search rider name, phone, account or TrxID...')
-					: (i18n.isBangla ? 'অর্ডার নম্বর বা মার্চেন্ট নাম খুঁজুন...' : 'Search order number or merchant name...')}
+					? (t('ui_search_rider_name_phone_account_or_trxid'))
+					: (t('ui_search_order_number_or_merchant_name'))}
 			class="w-full h-10 pl-9 pr-9 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30 focus:border-[#5B4DFF]"
 		/>
 		{#if searchQuery.trim()}
 			<button
 				type="button"
 				onclick={() => (searchQuery = '')}
-				aria-label={i18n.isBangla ? 'সার্চ মুছুন' : 'Clear search'}
+				aria-label={t('clear_search')}
 				class="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-slate-800 cursor-pointer"
 			>
 				<X class="w-3.5 h-3.5" />

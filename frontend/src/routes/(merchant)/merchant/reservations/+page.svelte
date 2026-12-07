@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
@@ -50,12 +50,12 @@
 
 	const statCards = $derived(stats
 		? [
-				{ label: isBn ? 'আজকের মোট' : "Today's Total", value: stats.total_today, icon: CalendarDays, color: 'text-white' },
-				{ label: isBn ? 'অপেক্ষমাণ' : 'Pending', value: stats.pending, icon: Clock, color: 'text-amber-400' },
-				{ label: isBn ? 'নিশ্চিত' : 'Confirmed', value: stats.confirmed, icon: Check, color: 'text-blue-400' },
-				{ label: isBn ? 'বসানো' : 'Seated', value: stats.seated, icon: UserCheck, color: 'text-emerald-400' },
-				{ label: isBn ? 'আসন্ন কভার' : 'Upcoming Covers', value: stats.upcoming_covers, icon: Users, color: 'text-purple-400' },
-				{ label: isBn ? 'গড় রেটিং' : 'Avg Rating', value: stats.avg_rating || '—', icon: Star, color: 'text-yellow-400' }
+				{ label: t('ui_today_s_total'), value: stats.total_today, icon: CalendarDays, color: 'text-white' },
+				{ label: t('p4_pending_4'), value: stats.pending, icon: Clock, color: 'text-amber-400' },
+				{ label: t('ui_confirmed'), value: stats.confirmed, icon: Check, color: 'text-blue-400' },
+				{ label: t('ui_seated'), value: stats.seated, icon: UserCheck, color: 'text-emerald-400' },
+				{ label: t('ui_upcoming_covers'), value: stats.upcoming_covers, icon: Users, color: 'text-purple-400' },
+				{ label: t('ui_avg_rating'), value: stats.avg_rating || '—', icon: Star, color: 'text-yellow-400' }
 			]
 		: []);
 
@@ -185,21 +185,21 @@
 	async function unlockRound(id: string) {
 		const token = detailData?.qr_session?.session_token;
 		if (!token) return;
-		const pin = window.prompt(isBn ? 'ওয়েটার PIN দিন' : 'Enter waiter PIN');
+		const pin = window.prompt(t('ui_enter_waiter_pin'));
 		if (!pin) return;
 		const res = await api.post(`/dine-in/qr/${token}/unlock`, { round_id: id, staff_pin: pin });
 		if (res.success) {
-			toast.success(isBn ? 'আনলক হয়েছে' : 'Unlocked');
+			toast.success(t('ui_unlocked'));
 			if (detailData?.reservation?.id) await openDetail(detailData.reservation.id);
 		} else {
-			toast.error(res.error || (isBn ? 'ভুল PIN' : 'Invalid PIN'));
+			toast.error(res.error || (t('ui_invalid_pin')));
 		}
 	}
 
 	async function updatePreorderStatus(id: string, status: string) {
 		const res = await api.put(`/restaurants/my/preorders/${id}/status`, { status });
 		if (res.success) {
-			toast.success(isBn ? 'প্রি-অর্ডার আপডেট হয়েছে' : 'Pre-order updated');
+			toast.success(t('ui_pre_order_updated'));
 			await loadTabData('preorders');
 		} else {
 			toast.error(res.error || 'Failed');
@@ -214,7 +214,7 @@
 			role: newPinRole
 		});
 		if (res.success) {
-			toast.success(isBn ? 'PIN তৈরি হয়েছে' : 'PIN created');
+			toast.success(t('ui_pin_created'));
 			pinDialogOpen = false;
 			newPinName = '';
 			newPinCode = '';
@@ -227,7 +227,7 @@
 	async function deletePin(id: string) {
 		const res = await api.delete(`/restaurants/my/staff-pins/${id}`);
 		if (res.success) {
-			toast.success(isBn ? 'PIN নিষ্ক্রিয় হয়েছে' : 'PIN deactivated');
+			toast.success(t('ui_pin_deactivated'));
 			await loadTabData('pins');
 		}
 	}
@@ -236,7 +236,7 @@
 		if (!replyText.trim()) return;
 		const res = await api.post(`/restaurants/my/dinein-reviews/${replyReviewId}/reply`, { reply: replyText.trim() });
 		if (res.success) {
-			toast.success(isBn ? 'রিপ্লাই পোস্ট হয়েছে' : 'Reply posted');
+			toast.success(t('ui_reply_posted'));
 			replyDialogOpen = false;
 			replyText = '';
 			await loadTabData('reviews');
@@ -248,7 +248,7 @@
 	function copyLink(path: string) {
 		const full = `${window.location.origin}${path}`;
 		navigator.clipboard?.writeText(full);
-		toast.success(isBn ? 'লিংক কপি হয়েছে!' : 'Link copied!');
+		toast.success(t('ui_link_copied'));
 	}
 
 	function fmtTime(d: string) {
@@ -303,7 +303,7 @@
 			seenPendingIds = new Set(freshIds);
 			if (hasNew) {
 				ringBell();
-				toast.info(isBn ? 'নতুন রিজার্ভেশন এসেছে!' : 'New reservation request!');
+				toast.info(t('ui_new_reservation_request'));
 				await loadAll();
 			}
 		} catch {}
@@ -317,7 +317,7 @@
 </script>
 
 <svelte:head>
-	<title>{isBn ? 'ডাইন-ইন ম্যানেজমেন্ট — KAZI Merchant' : 'Dine-In Management — KAZI Merchant'}</title>
+	<title>{t('ui_dine_in_management_kazi_merchant')}</title>
 </svelte:head>
 
 <div class="space-y-5">
@@ -333,23 +333,23 @@
 					<div class="p-2 rounded-xl bg-[#00EB79]/20 backdrop-blur-sm">
 						<UtensilsCrossed class="w-5 h-5 text-[#00EB79]" />
 					</div>
-					{isBn ? 'ডাইন-ইন ম্যানেজমেন্ট' : 'Dine-In Management'}
+					{t('ui_dine_in_management')}
 				</h1>
 				<p class="text-xs sm:text-sm text-emerald-200/60 mt-1.5 ml-12">
-					{isBn ? 'রিজার্ভেশন, প্রি-অর্ডার, QR সেশন ও রিভিউ পরিচালনা করুন' : 'Manage reservations, pre-orders, QR sessions & reviews'}
+					{t('ui_manage_reservations_pre_orders_qr_sessions')}
 				</p>
 			</div>
 			<div class="flex flex-wrap items-center gap-2">
 				<a href="/merchant/floor-live">
 					<Button size="sm" class="rounded-xl text-xs font-bold gap-1.5 cursor-pointer bg-[#00EB79] text-[#04110D] hover:bg-[#00c766]">
 						<MonitorPlay class="w-3.5 h-3.5" />
-						{isBn ? 'লাইভ ফ্লোর' : 'Live Floor'}
+						{t('ui_live_floor')}
 					</Button>
 				</a>
 				<a href="/merchant/floor-plan">
 					<Button variant="outline" size="sm" class="rounded-xl text-xs font-bold gap-1.5 cursor-pointer border-emerald-700 text-emerald-200 hover:bg-emerald-900/50">
 						<LayoutGrid class="w-3.5 h-3.5" />
-						{isBn ? 'ফ্লোর প্ল্যান' : 'Floor Plan'}
+						{t('ui_floor_plan')}
 					</Button>
 				</a>
 				<Button variant="outline" size="sm" onclick={loadAll} class="rounded-xl text-xs font-bold gap-1.5 cursor-pointer border-emerald-700 text-emerald-200 hover:bg-emerald-900/50">
@@ -412,7 +412,7 @@
 							? 'bg-[#00EB79] text-[#04110D]'
 							: 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700'}"
 				>
-					{st === 'all' ? (isBn ? 'সব' : 'All') : (isBn ? statusLabels[st]?.bn : statusLabels[st]?.en) || st}
+					{st === 'all' ? (t('filter_all')) : (isBn ? statusLabels[st]?.bn : statusLabels[st]?.en) || st}
 				</button>
 			{/each}
 		</div>
@@ -424,11 +424,11 @@
 					<div class="flex items-center justify-between mb-3">
 						<div class="flex items-center gap-2">
 							<QrCode class="w-4 h-4 text-[#00EB79]" />
-							<span class="text-sm font-bold text-slate-900 dark:text-white">{isBn ? 'টেবিল QR লিংক' : 'Table QR Links'}</span>
+							<span class="text-sm font-bold text-slate-900 dark:text-white">{t('ui_table_qr_links')}</span>
 						</div>
 						{#if curbsidePath}
 							<button onclick={() => copyLink(curbsidePath)} class="flex items-center gap-1 text-[11px] font-bold text-indigo-600 hover:text-indigo-700 cursor-pointer">
-								<Car class="w-3 h-3" /> {isBn ? 'কার্বসাইড' : 'Curbside'}
+								<Car class="w-3 h-3" /> {t('ui_curbside')}
 							</button>
 						{/if}
 					</div>
@@ -458,7 +458,7 @@
 			<Card class="rounded-2xl border-slate-200 dark:border-slate-800">
 				<CardContent class="py-16 text-center">
 					<CalendarDays class="w-10 h-10 mx-auto mb-3 text-slate-300 dark:text-slate-600" />
-					<p class="text-sm font-medium text-slate-500">{isBn ? 'কোনো রিজার্ভেশন পাওয়া যায়নি' : 'No reservations found'}</p>
+					<p class="text-sm font-medium text-slate-500">{t('ui_no_reservations_found')}</p>
 				</CardContent>
 			</Card>
 		{:else}
@@ -494,7 +494,7 @@
 												{:else}—{/if}
 												</span>
 												<span class="flex items-center gap-1">
-													<Users class="w-3 h-3" /> {r.party_size} {isBn ? 'জন' : 'guests'}
+													<Users class="w-3 h-3" /> {r.party_size} {t('ui_guests_3')}
 												</span>
 												<span class="flex items-center gap-1">
 													<Clock class="w-3 h-3" /> {fmtTime(r.reservation_time)}
@@ -532,18 +532,18 @@
 										<div class="flex flex-wrap items-center gap-1.5">
 											<Button variant="ghost" size="sm" onclick={() => openDetail(r.id)}
 												class="h-8 px-2.5 rounded-lg text-[11px] font-bold gap-1 cursor-pointer text-slate-500 hover:text-[#00EB79]">
-												<Eye class="w-3 h-3" /> {isBn ? 'বিস্তারিত' : 'Detail'}
+												<Eye class="w-3 h-3" /> {t('ui_detail')}
 											</Button>
 											{#if r.status === 'pending' || r.status === 'confirmed'}
 												<Button variant="ghost" size="sm" onclick={() => openReschedule(r)}
 													class="h-8 px-2.5 rounded-lg text-[11px] font-bold gap-1 cursor-pointer text-slate-500 hover:text-indigo-600">
-													<Clock class="w-3 h-3" /> {isBn ? 'সময় বদলান' : 'Reschedule'}
+													<Clock class="w-3 h-3" /> {t('ui_reschedule')}
 												</Button>
 											{/if}
 											{#if r.status === 'pending'}
 												<Button size="sm" onclick={() => updateStatus(r.id, 'confirmed')}
 													class="h-8 px-3 rounded-lg bg-[#00EB79] text-[#04110D] text-[11px] font-bold cursor-pointer hover:bg-[#00c766]">
-													<Check class="w-3 h-3 mr-0.5" /> {isBn ? 'নিশ্চিত' : 'Confirm'}
+													<Check class="w-3 h-3 mr-0.5" /> {t('ui_confirm_2')}
 												</Button>
 												<Button size="sm" variant="outline" onclick={() => updateStatus(r.id, 'cancelled')}
 													class="h-8 px-2.5 rounded-lg text-[11px] font-bold cursor-pointer border-red-300 text-red-600 hover:bg-red-50">
@@ -553,17 +553,17 @@
 											{#if r.status === 'confirmed'}
 												<Button size="sm" onclick={() => updateStatus(r.id, 'seated')}
 													class="h-8 px-3 rounded-lg bg-indigo-600 text-white text-[11px] font-bold cursor-pointer hover:bg-indigo-700">
-													<UserCheck class="w-3 h-3 mr-0.5" /> {isBn ? 'বসানো' : 'Seat'}
+													<UserCheck class="w-3 h-3 mr-0.5" /> {t('ui_seat_2')}
 												</Button>
 												<Button size="sm" variant="outline" onclick={() => updateStatus(r.id, 'no_show')}
 													class="h-8 px-2.5 rounded-lg text-[11px] font-bold cursor-pointer text-orange-600">
-													{isBn ? 'আসেনি' : 'No Show'}
+													{t('ui_no_show_2')}
 												</Button>
 											{/if}
 											{#if r.status === 'seated'}
 												<Button size="sm" onclick={() => updateStatus(r.id, 'completed')}
 													class="h-8 px-3 rounded-lg bg-emerald-600 text-white text-[11px] font-bold cursor-pointer hover:bg-emerald-700">
-													<Check class="w-3 h-3 mr-0.5" /> {isBn ? 'সম্পন্ন' : 'Complete'}
+													<Check class="w-3 h-3 mr-0.5" /> {t('complete')}
 												</Button>
 											{/if}
 										</div>
@@ -580,7 +580,7 @@
 		{#if preorders.length === 0}
 			<Card class="rounded-2xl"><CardContent class="py-14 text-center">
 				<Package class="w-10 h-10 mx-auto mb-3 text-slate-300 dark:text-slate-600" />
-				<p class="text-sm text-slate-500">{isBn ? 'কোনো প্রি-অর্ডার নেই' : 'No pre-orders yet'}</p>
+				<p class="text-sm text-slate-500">{t('ui_no_pre_orders_yet')}</p>
 			</CardContent></Card>
 		{:else}
 			<div class="space-y-3">
@@ -640,7 +640,7 @@
 		{#if groupOrders.length === 0}
 			<Card class="rounded-2xl"><CardContent class="py-14 text-center">
 				<Users class="w-10 h-10 mx-auto mb-3 text-slate-300 dark:text-slate-600" />
-				<p class="text-sm text-slate-500">{isBn ? 'কোনো গ্রুপ অর্ডার নেই' : 'No group orders yet'}</p>
+				<p class="text-sm text-slate-500">{t('ui_no_group_orders_yet')}</p>
 			</CardContent></Card>
 		{:else}
 			<div class="grid gap-3 sm:grid-cols-2">
@@ -652,7 +652,7 @@
 								<Badge class="text-[10px] rounded-full {go2.status === 'open' ? 'bg-emerald-100 text-emerald-700' : go2.status === 'locked' ? 'bg-blue-100 text-blue-700' : 'bg-slate-100 text-slate-600'}">{go2.status}</Badge>
 							</div>
 							<div class="grid grid-cols-2 gap-2 text-[11px] text-slate-500">
-								<div><Users class="w-3 h-3 inline text-purple-500" /> {go2.member_count} {isBn ? 'সদস্য' : 'members'}</div>
+								<div><Users class="w-3 h-3 inline text-purple-500" /> {go2.member_count} {t('members')}</div>
 								<div><Hash class="w-3 h-3 inline text-blue-500" /> {go2.share_code}</div>
 								<div><Clock class="w-3 h-3 inline" /> {fmtTime(go2.reservation_time)}</div>
 								<div class="font-bold text-slate-900 dark:text-white">{fmtMoney(go2.total_subtotal)}</div>
@@ -670,7 +670,7 @@
 		{#if qrSessions.length === 0}
 			<Card class="rounded-2xl"><CardContent class="py-14 text-center">
 				<QrCode class="w-10 h-10 mx-auto mb-3 text-slate-300 dark:text-slate-600" />
-				<p class="text-sm text-slate-500">{isBn ? 'কোনো সক্রিয় QR সেশন নেই' : 'No active QR sessions'}</p>
+				<p class="text-sm text-slate-500">{t('ui_no_active_qr_sessions')}</p>
 			</CardContent></Card>
 		{:else}
 			<div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -687,23 +687,23 @@
 										<div class="text-[10px] text-slate-500">{qs.guest_name}</div>
 									</div>
 								</div>
-								<Badge class="text-[10px] rounded-full {qs.status === 'active' ? 'bg-emerald-100 text-emerald-700' : qs.status === 'bill_requested' ? 'bg-amber-100 text-amber-700' : 'bg-slate-100 text-slate-600'}">{qs.status === 'bill_requested' ? (isBn ? 'বিল চাওয়া' : 'Bill Requested') : qs.status}</Badge>
+								<Badge class="text-[10px] rounded-full {qs.status === 'active' ? 'bg-emerald-100 text-emerald-700' : qs.status === 'bill_requested' ? 'bg-amber-100 text-amber-700' : 'bg-slate-100 text-slate-600'}">{qs.status === 'bill_requested' ? (t('ui_bill_requested_2')) : qs.status}</Badge>
 							</div>
 							<div class="grid grid-cols-3 gap-2 text-center mt-3">
 								<div class="p-2 rounded-xl bg-slate-50 dark:bg-slate-900/50">
 									<div class="text-lg font-black text-slate-900 dark:text-white">{qs.round_count}</div>
-									<div class="text-[9px] text-slate-500 uppercase">{isBn ? 'রাউন্ড' : 'Rounds'}</div>
+									<div class="text-[9px] text-slate-500 uppercase">{t('ui_rounds')}</div>
 								</div>
 								<div class="p-2 rounded-xl bg-slate-50 dark:bg-slate-900/50">
 									<div class="text-lg font-black text-slate-900 dark:text-white">{qs.party_size}</div>
-									<div class="text-[9px] text-slate-500 uppercase">{isBn ? 'অতিথি' : 'Guests'}</div>
+									<div class="text-[9px] text-slate-500 uppercase">{t('ui_guests_4')}</div>
 								</div>
 								<div class="p-2 rounded-xl bg-emerald-50 dark:bg-emerald-900/20">
 									<div class="text-lg font-black text-emerald-600">{fmtMoney(qs.running_total)}</div>
-									<div class="text-[9px] text-slate-500 uppercase">{isBn ? 'মোট' : 'Total'}</div>
+									<div class="text-[9px] text-slate-500 uppercase">{t('total')}</div>
 								</div>
 							</div>
-							<div class="mt-2 text-[10px] text-slate-400">{isBn ? 'শুরু' : 'Started'}: {fmtTime(qs.started_at)}</div>
+							<div class="mt-2 text-[10px] text-slate-400">{t('ui_started')}: {fmtTime(qs.started_at)}</div>
 						</CardContent>
 					</Card>
 				{/each}
@@ -714,14 +714,14 @@
 		<div class="flex justify-end mb-2">
 			<Button size="sm" onclick={() => { pinDialogOpen = true; }}
 				class="rounded-xl text-xs font-bold gap-1.5 cursor-pointer bg-[#00EB79] text-[#04110D] hover:bg-[#00c766]">
-				<Shield class="w-3.5 h-3.5" /> {isBn ? 'নতুন PIN' : 'New PIN'}
+				<Shield class="w-3.5 h-3.5" /> {t('ui_new_pin')}
 			</Button>
 		</div>
 		{#if staffPins.length === 0}
 			<Card class="rounded-2xl"><CardContent class="py-14 text-center">
 				<Shield class="w-10 h-10 mx-auto mb-3 text-slate-300 dark:text-slate-600" />
-				<p class="text-sm text-slate-500">{isBn ? 'কোনো স্টাফ PIN নেই' : 'No staff PINs yet'}</p>
-				<p class="text-[11px] text-slate-400 mt-1">{isBn ? 'QR অর্ডার লক করতে স্টাফ PIN যোগ করুন' : 'Add staff PINs to unlock QR order rounds'}</p>
+				<p class="text-sm text-slate-500">{t('ui_no_staff_pins_yet')}</p>
+				<p class="text-[11px] text-slate-400 mt-1">{t('ui_add_staff_pins_to_unlock_qr_order_rounds')}</p>
 			</CardContent></Card>
 		{:else}
 			<div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -758,7 +758,7 @@
 		{#if reviews.length === 0}
 			<Card class="rounded-2xl"><CardContent class="py-14 text-center">
 				<Star class="w-10 h-10 mx-auto mb-3 text-slate-300 dark:text-slate-600" />
-				<p class="text-sm text-slate-500">{isBn ? 'কোনো রিভিউ নেই' : 'No reviews yet'}</p>
+				<p class="text-sm text-slate-500">{t('ui_no_reviews_yet')}</p>
 			</CardContent></Card>
 		{:else}
 			<div class="space-y-3">
@@ -788,7 +788,7 @@
 									{#if rv.merchant_reply}
 										<div class="mt-2 p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-100 dark:border-emerald-800">
 											<div class="text-[10px] font-bold text-emerald-700 dark:text-emerald-400 mb-0.5">
-												{isBn ? 'আপনার উত্তর' : 'Your Reply'}
+												{t('ui_your_reply')}
 											</div>
 											<p class="text-[11px] text-emerald-800 dark:text-emerald-300">{rv.merchant_reply}</p>
 										</div>
@@ -798,7 +798,7 @@
 									<Button variant="outline" size="sm"
 										onclick={() => { replyReviewId = rv.id; replyDialogOpen = true; }}
 										class="h-7 px-2.5 rounded-lg text-[11px] font-bold cursor-pointer gap-1">
-										<MessageSquare class="w-3 h-3" /> {isBn ? 'উত্তর দিন' : 'Reply'}
+										<MessageSquare class="w-3 h-3" /> {t('ui_reply')}
 									</Button>
 								{/if}
 							</div>
@@ -824,7 +824,7 @@
 						<div class="flex items-center gap-2 mt-1 text-xs text-emerald-200/60">
 							<span>{res.guest_phone}</span>
 							<span>·</span>
-							<span>{res.party_size} {isBn ? 'জন' : 'guests'}</span>
+							<span>{res.party_size} {t('ui_guests_3')}</span>
 							<span>·</span>
 							<span>{fmtTime(res.reservation_time)}</span>
 						</div>
@@ -844,7 +844,7 @@
 						{#if res.seating_preference}
 							<div class="flex items-center gap-2 p-2 rounded-xl bg-purple-50 dark:bg-purple-900/20">
 								<Sparkles class="w-3.5 h-3.5 text-purple-500" />
-								<span class="text-purple-700 dark:text-purple-300">{isBn ? 'পছন্দ' : 'Preference'}: {res.seating_preference}</span>
+								<span class="text-purple-700 dark:text-purple-300">{t('ui_preference')}: {res.seating_preference}</span>
 							</div>
 						{/if}
 						{#if res.special_requests}
@@ -856,7 +856,7 @@
 						{#if res.bill_split_mode && res.bill_split_mode !== 'single'}
 							<div class="flex items-center gap-2 p-2 rounded-xl bg-teal-50 dark:bg-teal-900/20">
 								<Hash class="w-3.5 h-3.5 text-teal-500" />
-								<span class="text-teal-700 dark:text-teal-300">{isBn ? 'বিল ভাগ' : 'Bill Split'}: {res.bill_split_mode}</span>
+								<span class="text-teal-700 dark:text-teal-300">{t('ui_bill_split_2')}: {res.bill_split_mode}</span>
 							</div>
 						{/if}
 					</div>
@@ -868,7 +868,7 @@
 					<div class="border border-orange-200 dark:border-orange-800 rounded-2xl p-3">
 						<div class="flex items-center gap-2 mb-2">
 							<Package class="w-4 h-4 text-orange-500" />
-							<span class="text-xs font-bold text-orange-700 dark:text-orange-400">{isBn ? 'প্রি-অর্ডার' : 'Pre-order'}</span>
+							<span class="text-xs font-bold text-orange-700 dark:text-orange-400">{t('ui_pre_order')}</span>
 							<Badge class="text-[9px] rounded-full bg-orange-100 text-orange-700">{po.status}</Badge>
 							<span class="ml-auto font-bold text-xs text-slate-900 dark:text-white">{fmtMoney(po.subtotal)}</span>
 						</div>
@@ -889,7 +889,7 @@
 					<div class="border border-purple-200 dark:border-purple-800 rounded-2xl p-3">
 						<div class="flex items-center gap-2 mb-2">
 							<Users class="w-4 h-4 text-purple-500" />
-							<span class="text-xs font-bold text-purple-700 dark:text-purple-400">{isBn ? 'গ্রুপ অর্ডার' : 'Group Order'}</span>
+							<span class="text-xs font-bold text-purple-700 dark:text-purple-400">{t('group_order')}</span>
 							<Badge class="text-[9px] rounded-full bg-purple-100 text-purple-700">{go2.status}</Badge>
 							<span class="font-mono text-[11px] text-purple-600 ml-auto">{go2.share_code}</span>
 						</div>
@@ -912,7 +912,7 @@
 					<div class="border border-emerald-200 dark:border-emerald-800 rounded-2xl p-3">
 						<div class="flex items-center gap-2 mb-2">
 							<QrCode class="w-4 h-4 text-emerald-500" />
-							<span class="text-xs font-bold text-emerald-700 dark:text-emerald-400">{isBn ? 'QR সেশন' : 'QR Session'}</span>
+							<span class="text-xs font-bold text-emerald-700 dark:text-emerald-400">{t('ui_qr_session')}</span>
 							<Badge class="text-[9px] rounded-full bg-emerald-100 text-emerald-700">{qs.status}</Badge>
 							<span class="ml-auto font-bold text-xs text-emerald-600">{fmtMoney(qs.running_total)}</span>
 						</div>
@@ -920,18 +920,18 @@
 							<div class="space-y-1.5">
 								{#each detailData.qr_rounds as round}
 									<div class="flex items-center justify-between p-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-900/20 text-[11px]">
-										<span class="font-medium">{isBn ? 'রাউন্ড' : 'Round'} #{round.round_number}</span>
+										<span class="font-medium">{t('ui_round')} #{round.round_number}</span>
 										<div class="flex items-center gap-2">
 											<span class="font-bold">{fmtMoney(round.subtotal)}</span>
 											<Badge class="text-[9px] rounded-full {round.status === 'sent' ? 'bg-amber-100 text-amber-700' : round.status === 'served' ? 'bg-emerald-100 text-emerald-700' : round.status === 'locked' ? 'bg-slate-200 text-slate-700' : 'bg-blue-100 text-blue-700'}">{round.status}</Badge>
 											{#if round.status === 'sent'}
-												<button onclick={() => advanceRound(round.id, 'preparing')} class="text-[10px] font-bold text-purple-600 cursor-pointer">{isBn ? 'রান্না হচ্ছে' : 'Preparing'}</button>
+												<button onclick={() => advanceRound(round.id, 'preparing')} class="text-[10px] font-bold text-purple-600 cursor-pointer">{t('ui_preparing')}</button>
 											{:else if round.status === 'preparing'}
-												<button onclick={() => advanceRound(round.id, 'served')} class="text-[10px] font-bold text-emerald-600 cursor-pointer">{isBn ? 'সার্ভ হয়েছে' : 'Served'}</button>
+												<button onclick={() => advanceRound(round.id, 'served')} class="text-[10px] font-bold text-emerald-600 cursor-pointer">{t('ui_served')}</button>
 											{:else if round.status === 'served'}
-												<button onclick={() => advanceRound(round.id, 'locked')} class="inline-flex items-center gap-1 text-[10px] font-bold text-slate-500 cursor-pointer"><Lock class="w-3 h-3 shrink-0" /> {isBn ? 'লক করুন' : 'Lock'}</button>
+												<button onclick={() => advanceRound(round.id, 'locked')} class="inline-flex items-center gap-1 text-[10px] font-bold text-slate-500 cursor-pointer"><Lock class="w-3 h-3 shrink-0" /> {t('ui_lock')}</button>
 											{:else if round.status === 'locked'}
-												<button onclick={() => unlockRound(round.id)} class="text-[10px] font-bold text-amber-600 cursor-pointer">{isBn ? 'PIN দিয়ে খুলুন' : 'Unlock (PIN)'}</button>
+												<button onclick={() => unlockRound(round.id)} class="text-[10px] font-bold text-amber-600 cursor-pointer">{t('ui_unlock_pin')}</button>
 											{/if}
 										</div>
 									</div>
@@ -947,7 +947,7 @@
 					<div class="border border-yellow-200 dark:border-yellow-800 rounded-2xl p-3">
 						<div class="flex items-center gap-2 mb-2">
 							<Star class="w-4 h-4 text-yellow-500" />
-							<span class="text-xs font-bold text-yellow-700 dark:text-yellow-400">{isBn ? 'রিভিউ' : 'Review'}</span>
+							<span class="text-xs font-bold text-yellow-700 dark:text-yellow-400">{t('review')}</span>
 							<span class="inline-flex items-center gap-0.5">
 								{#each [1, 2, 3, 4, 5] as star}
 									<Star class="w-3.5 h-3.5 {star <= starCount(rv.overall_rating) ? 'fill-amber-400 text-amber-400' : 'text-slate-300 dark:text-slate-600'}" />
@@ -974,16 +974,16 @@
 <Dialog.Root open={!!rescheduleTarget} onOpenChange={(o) => { if (!o) rescheduleTarget = null; }}>
 	<Dialog.Content class="max-w-sm rounded-3xl">
 		<Dialog.Header>
-			<Dialog.Title class="font-bold">{isBn ? 'রিজার্ভেশনের সময় বদলান' : 'Reschedule Reservation'}</Dialog.Title>
+			<Dialog.Title class="font-bold">{t('ui_reschedule_reservation')}</Dialog.Title>
 		</Dialog.Header>
 		<div class="py-3 space-y-2">
-			<label class="text-xs font-medium text-slate-600 block">{isBn ? 'নতুন তারিখ ও সময়' : 'New date & time'}</label>
+			<label class="text-xs font-medium text-slate-600 block">{t('ui_new_date_time')}</label>
 			<Input type="datetime-local" bind:value={rescheduleValue} class="rounded-xl" />
 		</div>
 		<div class="flex gap-2 mt-2">
-			<Button variant="outline" onclick={() => (rescheduleTarget = null)} class="flex-1 rounded-xl cursor-pointer">{isBn ? 'বাতিল' : 'Cancel'}</Button>
+			<Button variant="outline" onclick={() => (rescheduleTarget = null)} class="flex-1 rounded-xl cursor-pointer">{t('p4_cancel')}</Button>
 			<Button onclick={confirmReschedule} disabled={rescheduling || !rescheduleValue} class="flex-1 rounded-xl bg-[#00EB79] text-[#04110D] font-bold cursor-pointer hover:bg-[#00c766]">
-				{isBn ? 'সংরক্ষণ করুন' : 'Save'}
+				{t('save')}
 			</Button>
 		</div>
 	</Dialog.Content>
@@ -993,11 +993,11 @@
 <Dialog.Root bind:open={pinDialogOpen}>
 	<Dialog.Content class="max-w-sm rounded-3xl">
 		<Dialog.Header>
-			<Dialog.Title class="font-bold">{isBn ? 'নতুন স্টাফ PIN' : 'New Staff PIN'}</Dialog.Title>
+			<Dialog.Title class="font-bold">{t('ui_new_staff_pin')}</Dialog.Title>
 		</Dialog.Header>
 		<div class="space-y-3 py-3">
 			<div>
-				<label class="text-xs font-medium text-slate-600 mb-1 block">{isBn ? 'স্টাফের নাম' : 'Staff Name'}</label>
+				<label class="text-xs font-medium text-slate-600 mb-1 block">{t('ui_staff_name')}</label>
 				<Input bind:value={newPinName} placeholder="e.g. Rahim" class="rounded-xl" />
 			</div>
 			<div>
@@ -1005,7 +1005,7 @@
 				<Input bind:value={newPinCode} placeholder="e.g. 1234" maxlength={6} class="rounded-xl font-mono tracking-widest text-center text-lg" />
 			</div>
 			<div>
-				<label class="text-xs font-medium text-slate-600 mb-1 block">{isBn ? 'ভূমিকা' : 'Role'}</label>
+				<label class="text-xs font-medium text-slate-600 mb-1 block">{t('role')}</label>
 				<div class="flex gap-2">
 					{#each ['waiter', 'captain', 'manager'] as role}
 						<button onclick={() => newPinRole = role}
@@ -1018,8 +1018,8 @@
 			</div>
 		</div>
 		<div class="flex gap-2 mt-2">
-			<Button variant="outline" onclick={() => pinDialogOpen = false} class="flex-1 rounded-xl cursor-pointer">{isBn ? 'বাতিল' : 'Cancel'}</Button>
-			<Button onclick={createPin} class="flex-1 rounded-xl bg-[#00EB79] text-[#04110D] font-bold cursor-pointer hover:bg-[#00c766]">{isBn ? 'তৈরি করুন' : 'Create'}</Button>
+			<Button variant="outline" onclick={() => pinDialogOpen = false} class="flex-1 rounded-xl cursor-pointer">{t('p4_cancel')}</Button>
+			<Button onclick={createPin} class="flex-1 rounded-xl bg-[#00EB79] text-[#04110D] font-bold cursor-pointer hover:bg-[#00c766]">{t('ui_create')}</Button>
 		</div>
 	</Dialog.Content>
 </Dialog.Root>
@@ -1028,15 +1028,15 @@
 <Dialog.Root bind:open={replyDialogOpen}>
 	<Dialog.Content class="max-w-sm rounded-3xl">
 		<Dialog.Header>
-			<Dialog.Title class="font-bold">{isBn ? 'রিভিউতে উত্তর দিন' : 'Reply to Review'}</Dialog.Title>
+			<Dialog.Title class="font-bold">{t('ui_reply_to_review')}</Dialog.Title>
 		</Dialog.Header>
 		<div class="py-3">
-			<textarea bind:value={replyText} placeholder={isBn ? 'আপনার উত্তর লিখুন...' : 'Write your reply...'}
+			<textarea bind:value={replyText} placeholder={t('ui_write_your_reply')}
 				class="w-full h-24 p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-transparent text-sm resize-none focus:outline-none focus:ring-2 focus:ring-[#00EB79]"></textarea>
 		</div>
 		<div class="flex gap-2">
-			<Button variant="outline" onclick={() => replyDialogOpen = false} class="flex-1 rounded-xl cursor-pointer">{isBn ? 'বাতিল' : 'Cancel'}</Button>
-			<Button onclick={replyToReview} class="flex-1 rounded-xl bg-[#00EB79] text-[#04110D] font-bold cursor-pointer hover:bg-[#00c766]">{isBn ? 'পোস্ট করুন' : 'Post Reply'}</Button>
+			<Button variant="outline" onclick={() => replyDialogOpen = false} class="flex-1 rounded-xl cursor-pointer">{t('p4_cancel')}</Button>
+			<Button onclick={replyToReview} class="flex-1 rounded-xl bg-[#00EB79] text-[#04110D] font-bold cursor-pointer hover:bg-[#00c766]">{t('ui_post_reply')}</Button>
 		</div>
 	</Dialog.Content>
 </Dialog.Root>

@@ -3,7 +3,7 @@
 	import { api } from '$lib/api';
 	import { auth } from '$lib/stores/auth.svelte';
 	import { cart, type OrderMode } from '$lib/stores/cart.svelte';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
@@ -51,17 +51,17 @@
 		}
 		toast.success(
 			mode === 'dine_in'
-				? isBn ? 'ডাইন-ইন QR অর্ডার মোড সক্রিয়' : 'Dine-In Table Ordering mode selected'
+				? t('ui_dine_in_table_ordering_mode_selected')
 				: mode === 'curbside'
-					? isBn ? 'কার্বসাইড পিকআপ মোড সক্রিয় (০ ডেলিভারি ফি)' : 'Curbside Pickup mode selected'
-					: isBn ? 'হোম ডেলিভারি মোড সক্রিয়' : 'Home Delivery mode selected'
+					? t('ui_curbside_pickup_mode_selected')
+					: t('ui_home_delivery_mode_selected')
 		);
 	}
 
 	async function submitReservation(e: SubmitEvent) {
 		e.preventDefault();
 		if (!auth.isLoggedIn) {
-			toast.error(isBn ? 'টেবিল বুক করতে লগইন করুন' : 'Please sign in to reserve a table');
+			toast.error(t('ui_please_sign_in_to_reserve_a_table'));
 			return;
 		}
 		submitting = true;
@@ -180,7 +180,7 @@
 			<div class="space-y-2">
 				<div class="flex flex-wrap items-center gap-2">
 					<span class="text-xs font-extrabold uppercase tracking-wider text-slate-500">
-						{isBn ? 'সার্ভিস মোড:' : 'Service Mode:'}
+						{t('ui_service_mode')}
 					</span>
 					{#if cart.orderMode === 'dine_in' && cart.tableNumber}
 						<Badge class="bg-[#00EB79] text-[#04110D] font-extrabold text-[11px]">
@@ -197,7 +197,7 @@
 						class="rounded-xl text-xs font-bold gap-1.5 cursor-pointer {cart.orderMode === 'delivery' ? 'bg-[#00EB79] text-[#04110D] hover:bg-[#00c766]' : ''}"
 					>
 						<Truck class="w-3.5 h-3.5" />
-						{isBn ? 'ডেলিভারি' : 'Delivery'}
+						{t('co_step_delivery')}
 					</Button>
 					<Button
 						type="button"
@@ -207,7 +207,7 @@
 						class="rounded-xl text-xs font-bold gap-1.5 cursor-pointer {cart.orderMode === 'dine_in' ? 'bg-[#00EB79] text-[#04110D] hover:bg-[#00c766]' : ''}"
 					>
 						<UtensilsCrossed class="w-3.5 h-3.5" />
-						{isBn ? 'ডাইন-ইন QR টেবিল' : 'Dine-In QR Table'}
+						{t('ui_dine_in_qr_table')}
 					</Button>
 					<Button
 						type="button"
@@ -217,7 +217,7 @@
 						class="rounded-xl text-xs font-bold gap-1.5 cursor-pointer {cart.orderMode === 'curbside' ? 'bg-[#00EB79] text-[#04110D] hover:bg-[#00c766]' : ''}"
 					>
 						<Car class="w-3.5 h-3.5" />
-						{isBn ? 'কার্বসাইড পিকআপ' : 'Curbside Pickup'}
+						{t('ui_curbside_pickup')}
 					</Button>
 				</div>
 				{#if cart.orderMode === 'dine_in'}
@@ -258,21 +258,19 @@
 							<div class="flex-1 min-w-0">
 								<div class="flex items-center gap-1">
 									<h3 class="text-xs sm:text-sm font-black text-slate-900 dark:text-white truncate">
-										{isBn ? 'ফ্লোর ম্যাপ' : 'Floor Map'}
+										{t('ui_floor_map')}
 									</h3>
 									<ArrowRight class="w-3.5 h-3.5 text-slate-400 group-hover:text-[#00EB79] shrink-0" />
 								</div>
 								<p class="hidden sm:block text-[11px] text-slate-500 leading-relaxed mt-0.5 mb-2">
-									{isBn
-										? 'রেস্টুরেন্টের লেআউট দেখে পছন্দের টেবিল বাছাই করুন'
-										: 'Explore layout & pick your favorite table'}
+									{t('ui_explore_layout_pick_your_favorite_table')}
 								</p>
 								{#if totalTables > 0}
 									<div class="flex flex-wrap items-center gap-1.5 mt-1 sm:mt-0">
 										{#if freeTables > 0}
 											<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-emerald-100 dark:bg-emerald-900/30 text-[10px] font-bold text-emerald-700 dark:text-emerald-400">
 												<CheckCircle2 class="w-2.5 h-2.5" />
-												{freeTables}/{totalTables} {isBn ? 'খালি' : 'free'}
+												{freeTables}/{totalTables} {t('ui_free')}
 											</span>
 										{/if}
 										{#each areaNames.slice(0, 2) as area}
@@ -296,7 +294,7 @@
 								<span class="w-3 h-3 rounded-full bg-[#00EB79]/80"></span>
 							</div>
 							<span class="text-[9px] font-bold text-emerald-300">
-								{isBn ? 'ম্যাপ' : 'Map'}
+								{t('ui_map')}
 							</span>
 						</div>
 					</a>
@@ -314,27 +312,25 @@
 						<div class="flex-1 min-w-0">
 							<div class="flex items-center gap-1">
 								<h3 class="text-xs sm:text-sm font-black text-slate-900 dark:text-white truncate">
-									{isBn ? 'টেবিল রিজার্ভ' : 'Reserve Table'}
+									{t('ui_reserve_table')}
 								</h3>
 								<ArrowRight class="w-3.5 h-3.5 text-slate-400 group-hover:text-indigo-500 shrink-0" />
 							</div>
 							<p class="hidden sm:block text-[11px] text-slate-500 leading-relaxed mt-0.5 mb-2">
-								{isBn
-									? 'ডাইন-ইন টেবিল বা কার্বসাইড পিকআপ বুক করুন'
-									: 'Book a dine-in table or curbside pickup'}
+								{t('ui_book_a_dine_in_table_or_curbside_pickup')}
 							</p>
 							<div class="flex flex-wrap items-center gap-1.5 mt-1 sm:mt-0">
 								{#if availableSlots > 0}
 									<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-emerald-100 dark:bg-emerald-900/30 text-[10px] font-bold text-emerald-700 dark:text-emerald-400">
-										<Clock class="w-2.5 h-2.5" /> {availableSlots} {isBn ? 'স্লট' : 'slots'}
+										<Clock class="w-2.5 h-2.5" /> {availableSlots} {t('ui_slots_2')}
 									</span>
 								{:else}
 									<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-indigo-100 dark:bg-indigo-900/30 text-[10px] font-bold text-indigo-700 dark:text-indigo-400">
-										<UtensilsCrossed class="w-2.5 h-2.5" /> {isBn ? 'বুক করুন' : 'Book now'}
+										<UtensilsCrossed class="w-2.5 h-2.5" /> {t('ui_book_now')}
 									</span>
 								{/if}
 								<span class="hidden md:inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-purple-100 dark:bg-purple-900/30 text-[10px] font-bold text-purple-700 dark:text-purple-400">
-									<Car class="w-2.5 h-2.5" /> {isBn ? 'কার্বসাইড' : 'Curbside'}
+									<Car class="w-2.5 h-2.5" /> {t('ui_curbside')}
 								</span>
 							</div>
 						</div>
@@ -362,7 +358,7 @@
 		<Dialog.Header>
 			<Dialog.Title>{isBn ? `${merchantName} — টেবিল / কার্বসাইড রিজার্ভেশন` : `Reserve at ${merchantName}`}</Dialog.Title>
 			<Dialog.Description class="text-xs">
-				{isBn ? 'ডাইন-ইন টেবিল বা কার্বসাইড গাড়ি-পিকআপ স্লট কনফার্ম করুন' : 'Book a dine-in table or schedule a curbside car pickup slot'}
+				{t('ui_book_a_dine_in_table_or_schedule_a_curbsid')}
 			</Dialog.Description>
 		</Dialog.Header>
 		<div class="grid grid-cols-2 gap-2 pt-2">
@@ -372,7 +368,7 @@
 					class="p-2.5 rounded-xl border text-xs font-bold cursor-pointer {bookingType === 'dine_in' ? 'border-[#00EB79] bg-emerald-50 dark:bg-emerald-950/30' : 'border-slate-200 dark:border-slate-700'}"
 				>
 					<UtensilsCrossed class="w-4 h-4 mx-auto mb-1" />
-					{isBn ? 'ডাইন-ইন টেবিল' : 'Dine-In Table'}
+					{t('ui_dine_in_table')}
 				</button>
 				<button
 					type="button"
@@ -380,7 +376,7 @@
 					class="p-2.5 rounded-xl border text-xs font-bold cursor-pointer {bookingType === 'curbside' ? 'border-[#00EB79] bg-emerald-50 dark:bg-emerald-950/30' : 'border-slate-200 dark:border-slate-700'}"
 				>
 					<Car class="w-4 h-4 mx-auto mb-1" />
-					{isBn ? 'কার্বসাইড পিকআপ' : 'Curbside Pickup'}
+					{t('ui_curbside_pickup')}
 				</button>
 		</div>
 
@@ -392,37 +388,37 @@
 		<form onsubmit={submitReservation} class="space-y-3.5">
 			<div class="grid grid-cols-2 gap-3">
 				<div class="space-y-1">
-					<Label class="text-xs font-bold">{isBn ? 'অতিথির নাম' : 'Guest Name'}</Label>
+					<Label class="text-xs font-bold">{t('ui_guest_name_2')}</Label>
 					<Input bind:value={guestName} required class="h-9 rounded-xl text-xs" />
 				</div>
 				<div class="space-y-1">
-					<Label class="text-xs font-bold">{isBn ? 'ফোন নম্বর' : 'Phone'}</Label>
+					<Label class="text-xs font-bold">{t('ui_phone')}</Label>
 					<Input bind:value={guestPhone} required class="h-9 rounded-xl text-xs" />
 				</div>
 			</div>
 
 			<div class="grid grid-cols-2 gap-3">
 				<div class="space-y-1">
-					<Label class="text-xs font-bold">{isBn ? 'তারিখ ও সময়' : 'Date & Time'}</Label>
+					<Label class="text-xs font-bold">{t('admin_col_date_time')}</Label>
 					<Input type="datetime-local" bind:value={resDateTime} required class="h-9 rounded-xl text-xs" />
 				</div>
 				<div class="space-y-1">
-					<Label class="text-xs font-bold">{isBn ? 'গাড়ির তথ্য *' : 'Vehicle Info *'}</Label>
+					<Label class="text-xs font-bold">{t('ui_vehicle_info')}</Label>
 					<Input bind:value={vehicleInfo} required placeholder="Silver Axio DHK-15" class="h-9 rounded-xl text-xs" />
 				</div>
 			</div>
 
 			<div class="space-y-1">
-				<Label class="text-xs font-bold">{isBn ? 'বিশেষ অনুরোধ' : 'Notes (Optional)'}</Label>
-				<Input bind:value={notes} placeholder={isBn ? 'জানালার পাশের টেবিল...' : 'Window seat preferred...'} class="h-9 rounded-xl text-xs" />
+				<Label class="text-xs font-bold">{t('ui_notes_optional_2')}</Label>
+				<Input bind:value={notes} placeholder={t('ui_window_seat_preferred')} class="h-9 rounded-xl text-xs" />
 			</div>
 
 			<Dialog.Footer class="gap-2 pt-2">
 				<Button type="button" variant="outline" onclick={() => (reserveOpen = false)} class="rounded-xl text-xs cursor-pointer">
-					{isBn ? 'বাতিল' : 'Cancel'}
+					{t('p4_cancel')}
 				</Button>
 				<Button type="submit" disabled={submitting} class="rounded-xl bg-[#00EB79] text-[#04110D] text-xs font-bold cursor-pointer">
-					{submitting ? (isBn ? 'বুকিং হচ্ছে...' : 'Submitting...') : (isBn ? 'বুকিং কনফার্ম করুন' : 'Confirm Reservation')}
+					{submitting ? (t('ui_submitting_4')) : (t('ui_confirm_reservation'))}
 				</Button>
 			</Dialog.Footer>
 		</form>

@@ -341,7 +341,7 @@
 				<div class="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2.5">
 					<span class="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
 						<DoorOpen class="w-3.5 h-3.5 text-[#00EB79]" />
-						{i18n.isBangla ? 'হ্যান্ডঅফ / ড্রপঅফ পদ্ধতি' : 'Dropoff Preference'}
+						{t('ui_dropoff_preference')}
 					</span>
 					<div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
 						{#each [

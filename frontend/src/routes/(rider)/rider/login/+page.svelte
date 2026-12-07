@@ -177,19 +177,15 @@
       <section class="lg:col-span-6 space-y-6 order-2 lg:order-1">
         <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-bold">
           <Navigation class="w-3.5 h-3.5 text-emerald-400" />
-          <span>{isBn ? 'স্মার্ট রাইডার ফ্লিট' : 'Smart Rider Fleet'}</span>
+          <span>{t('ui_smart_rider_fleet')}</span>
         </div>
 
         <div class="space-y-3">
           <h2 class="text-3xl sm:text-4xl font-black tracking-tight text-white leading-[1.15]">
-            {isBn
-              ? 'স্মার্ট জোনে রাইড নিন, প্রতিটি ট্রিপে দ্রুত আয় করুন'
-              : 'Deliver smarter across zones, earn faster every shift'}
+            {t('ui_deliver_smarter_across_zones_earn_faster_e')}
           </h2>
           <p class="text-sm sm:text-base text-slate-300/90 leading-relaxed max-w-xl">
-            {isBn
-              ? 'লাইভ জিপিএস নেভিগেশন, অটোমেটিক ডিসপ্যাচ, তাৎক্ষণিক ওয়ালেট পে-আউট এবং ২৪/৭ এসওএস সেফটি সাপোর্ট সব এক অ্যাপে।'
-              : 'Live GPS routing, smart order batching, instant wallet payouts and 24/7 SOS safety protection built for every delivery partner.'}
+            {t('ui_live_gps_routing_smart_order_batching_inst')}
           </p>
         </div>
 
@@ -198,21 +194,21 @@
             <DollarSign class="w-5 h-5 text-emerald-400" />
             <div class="text-xs font-bold text-white">{t('instant_earnings_per_order')}</div>
             <p class="text-[11px] text-slate-400 leading-snug">
-              {isBn ? 'প্রতিটি ডেলিভারির সাথে সাথে ইনস্ট্যান্ট ইনকাম আপডেট' : 'Real-time earnings & bonus tracking'}
+              {t('ui_real_time_earnings_bonus_tracking')}
             </p>
           </div>
           <div class="p-4 rounded-2xl bg-white/[0.04] border border-white/10 space-y-1.5">
             <Zap class="w-5 h-5 text-cyan-400" />
             <div class="text-xs font-bold text-white">{t('flexible_shifts_live_map')}</div>
             <p class="text-[11px] text-slate-400 leading-snug">
-              {isBn ? 'আপনার সুবিধামতো সময়ে অনলাইন হয়ে ট্রিপ নিন' : 'Go online anytime in high-demand zones'}
+              {t('ui_go_online_anytime_in_high_demand_zones')}
             </p>
           </div>
           <div class="p-4 rounded-2xl bg-white/[0.04] border border-white/10 space-y-1.5">
             <Shield class="w-5 h-5 text-teal-400" />
-            <div class="text-xs font-bold text-white">{isBn ? '২৪/৭ এসওএস ও সেফটি' : '24/7 SOS & Safety'}</div>
+            <div class="text-xs font-bold text-white">{t('ui_lbl_24_7_sos_safety')}</div>
             <p class="text-[11px] text-slate-400 leading-snug">
-              {isBn ? 'জরুরি অবস্থায় ১ ট্যাপেই সাপোর্ট ও লোকেশন শেয়ার' : 'One-tap emergency dispatch & live help'}
+              {t('ui_one_tap_emergency_dispatch_live_help')}
             </p>
           </div>
         </div>

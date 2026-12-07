@@ -87,7 +87,7 @@
 						<span class="text-[9px] uppercase px-1.5 py-0.5 rounded-sm bg-violet-100 text-[#5B4DFF] font-black shrink-0">PRO</span>
 					</div>
 					<div class="text-[11px] text-slate-400 font-medium mt-0.5 truncate">
-						{merchantName || (isPharmacy ? (isBn ? 'ফার্মেসি অর্ডার ও ভল্ট' : 'Pharmacy Orders & Vault') : t('kitchen_order_operations'))}
+						{merchantName || (isPharmacy ? (t('ui_pharmacy_orders_vault')) : t('kitchen_order_operations'))}
 					</div>
 				</div>
 			{/if}

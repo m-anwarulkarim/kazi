@@ -352,7 +352,7 @@
 			<AlertTriangle class="w-4 h-4 shrink-0 mt-0.5" />
 			<span>
 				{#if store.loadedSearch}
-					{isBn ? 'অনেক ফলাফল পাওয়া গেছে, শুধু সর্বশেষগুলো দেখানো হচ্ছে। আরও নির্দিষ্ট করে খুঁজুন।' : 'Many matches: only the newest are shown. Type more to narrow them down.'}
+					{t('ui_many_matches_only_the_newest_are_shown_typ')}
 				{:else}
 					{isBn
 						? `${truncatedLists.join(', ')} তালিকা সীমা ছাড়িয়েছে, শুধু সর্বশেষগুলো দেখানো হচ্ছে। পুরোনো কাজ পেতে সার্চ করুন; দেরির তালিকায়ও পুরোনোগুলো বাদ পড়তে পারে।`

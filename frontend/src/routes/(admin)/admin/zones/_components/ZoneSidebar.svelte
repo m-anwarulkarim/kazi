@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { i18n, formatNumber } from '$lib/i18n/index.svelte.js';
+	import { i18n, formatNumber, t } from '$lib/i18n/index.svelte.js';
 	import * as Select from '$lib/components/ui/select/index.js';
 	import { Switch } from '$lib/components/ui/switch/index.js';
 	import type { ZoneStudioStore } from '../_lib/zones-store.svelte';
@@ -43,7 +43,7 @@
 					class="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1 text-xs font-semibold text-white transition hover:bg-emerald-700"
 				>
 					<Plus class="h-3.5 w-3.5" />
-					{isBn ? 'নতুন' : 'New'}
+					{t('new_3')}
 				</button>
 				{#if onSelectMobileClose}
 					<button
@@ -63,7 +63,7 @@
 			<input
 				type="text"
 				bind:value={store.searchQuery}
-				placeholder={isBn ? 'জোন বা শহর খুঁজুন...' : 'Filter zones...'}
+				placeholder={t('ui_filter_zones')}
 				class="w-full rounded-lg border border-slate-200 bg-slate-50 py-1.5 pr-2.5 pl-8 text-xs text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800/70 dark:text-white dark:focus:bg-slate-900"
 			/>
 		</div>
@@ -72,14 +72,14 @@
 			<Select.Root type="single" bind:value={store.cityFilter}>
 				<Select.Trigger class="h-8 flex-1 rounded-lg bg-white text-xs dark:border-slate-700 dark:bg-slate-800/70">
 					{#if store.cityFilter === 'all'}
-						{isBn ? 'সব শহর' : 'All Cities'}
+						{t('ui_all_cities')}
 					{:else}
 						{store.cities.find((c) => c.id === store.cityFilter)?.name ?? store.cityFilter}
 					{/if}
 				</Select.Trigger>
 				<Select.Content>
-					<Select.Item value="all" label={isBn ? 'সব শহর' : 'All Cities'}>
-						{isBn ? 'সব শহর' : 'All Cities'}
+					<Select.Item value="all" label={t('ui_all_cities')}>
+						{t('ui_all_cities')}
 					</Select.Item>
 					{#each store.cities as c}
 						<Select.Item value={c.id} label={c.name}>{c.name}</Select.Item>
@@ -117,7 +117,7 @@
 			<div class="rounded-xl border border-dashed border-slate-200 p-6 text-center dark:border-slate-800">
 				<MapPin class="mx-auto mb-2 h-6 w-6 text-slate-300 dark:text-slate-600" />
 				<p class="text-xs font-medium text-slate-500 dark:text-slate-400">
-					{isBn ? 'কোনো জোন পাওয়া যায়নি' : 'No matching zones'}
+					{t('ui_no_matching_zones')}
 				</p>
 			</div>
 		{:else}

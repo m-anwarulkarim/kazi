@@ -1,3 +1,4 @@
+import { t } from '$lib/i18n/index.svelte.js';
 import { api } from '$lib/api';
 import { toast } from 'svelte-sonner';
 import type {
@@ -249,7 +250,7 @@ export class ZoneStudioStore {
 
 	async saveZone(isBn: boolean): Promise<boolean> {
 		if (!this.formName.trim()) {
-			toast.error(isBn ? 'জোনের নাম লিখুন' : 'Zone name is required');
+			toast.error(t('ui_zone_name_is_required'));
 			return false;
 		}
 		if (!this.formCityId && this.cities.length > 0) {
@@ -286,10 +287,10 @@ export class ZoneStudioStore {
 			if (this.isCreating) {
 				const res = await api.post<{ id: string }>('/admin/zones', payload);
 				if (!res.success) {
-					toast.error(res.message || (isBn ? 'জোন তৈরি করা যায়নি' : 'Failed to create zone'));
+					toast.error(res.message || (t('ui_failed_to_create_zone_2')));
 					return false;
 				}
-				toast.success(isBn ? 'নতুন জোন তৈরি হয়েছে' : 'Zone created successfully');
+				toast.success(t('ui_zone_created_successfully'));
 				await this.loadAll(true);
 				const createdId = res.data?.id;
 				const created = createdId ? this.zones.find((z) => z.id === createdId) : null;
@@ -302,10 +303,10 @@ export class ZoneStudioStore {
 			} else if (this.selectedZoneId) {
 				const res = await api.put(`/admin/zones/${this.selectedZoneId}`, payload);
 				if (!res.success) {
-					toast.error(res.message || (isBn ? 'জোন আপডেট করা যায়নি' : 'Failed to update zone'));
+					toast.error(res.message || (t('failed_to_update_zone')));
 					return false;
 				}
-				toast.success(isBn ? 'জোন ও বাউন্ডারি সেভ হয়েছে' : 'Zone & boundary saved');
+				toast.success(t('ui_zone_boundary_saved'));
 				this.draftDirty = false;
 				this.activeTool = 'select';
 				await this.loadAll(true);
@@ -320,7 +321,7 @@ export class ZoneStudioStore {
 			}
 			return false;
 		} catch (err: any) {
-			toast.error(err?.message || (isBn ? 'সেভ করতে সমস্যা হয়েছে' : 'Save failed'));
+			toast.error(err?.message || (t('ui_save_failed')));
 			return false;
 		} finally {
 			this.saving = false;
@@ -340,12 +341,8 @@ export class ZoneStudioStore {
 				}
 				toast.success(
 					!z.is_active
-						? isBn
-							? 'জোন চালু করা হয়েছে'
-							: 'Zone activated'
-						: isBn
-							? 'জোন পজ করা হয়েছে'
-							: 'Zone paused'
+						? t('ui_zone_activated')
+						: t('ui_zone_paused')
 				);
 			}
 		} catch (err: any) {
@@ -360,7 +357,7 @@ export class ZoneStudioStore {
 		try {
 			const res = await api.delete(`/admin/zones/${z.id}`);
 			if (res.success) {
-				toast.success(isBn ? 'জোন মুছে ফেলা হয়েছে' : 'Zone deleted');
+				toast.success(t('ui_zone_deleted'));
 				if (this.selectedZoneId === z.id) {
 					this.closeInspector();
 				}
@@ -391,7 +388,7 @@ export class ZoneStudioStore {
 				await this.loadAll(true);
 			}
 		} catch {
-			toast.error(isBn ? 'পোস্টকোড গ্র্যাব ব্যর্থ হয়েছে' : 'Failed to grab postcodes');
+			toast.error(t('ui_failed_to_grab_postcodes'));
 		} finally {
 			this.grabbingPostcodes = false;
 		}
@@ -415,7 +412,7 @@ export class ZoneStudioStore {
 			} else {
 				this.postcodeRules = [res.data, ...this.postcodeRules];
 			}
-			toast.success(isBn ? 'পোস্টকোড রুল সেভ হয়েছে' : 'Postcode rule saved');
+			toast.success(t('ui_postcode_rule_saved'));
 			await this.loadAll(true);
 		}
 	}
@@ -445,7 +442,7 @@ export class ZoneStudioStore {
 				await this.loadAll(true);
 			}
 		} catch {
-			toast.error(isBn ? 'রিটার্ন পয়েন্ট তৈরি ব্যর্থ হয়েছে' : 'Failed to generate return points');
+			toast.error(t('ui_failed_to_generate_return_points'));
 		} finally {
 			this.generatingPoints = false;
 		}
@@ -456,10 +453,10 @@ export class ZoneStudioStore {
 		try {
 			const res = await api.put(`/admin/return-points/${pointId}`, { lat, lng });
 			if (res.success) {
-				toast.success(isBn ? 'রিটার্ন পয়েন্ট আপডেট হয়েছে' : 'Return point moved');
+				toast.success(t('ui_return_point_moved'));
 			}
 		} catch {
-			toast.error(isBn ? 'পিন মুভ করতে সমস্যা হয়েছে' : 'Failed to move pin');
+			toast.error(t('ui_failed_to_move_pin'));
 		}
 	}
 
@@ -467,7 +464,7 @@ export class ZoneStudioStore {
 		const res = await api.delete(`/admin/return-points/${pointId}`);
 		if (res.success) {
 			this.returnPoints = this.returnPoints.filter((p) => p.id !== pointId);
-			toast.success(isBn ? 'রিটার্ন পয়েন্ট মুছে ফেলা হয়েছে' : 'Return point deleted');
+			toast.success(t('ui_return_point_deleted'));
 			await this.loadAll(true);
 		}
 	}
@@ -478,7 +475,7 @@ export class ZoneStudioStore {
 		});
 		if (res.success && Array.isArray(res.data)) {
 			this.returnPoints = res.data;
-			toast.success(isBn ? 'ড্রাইভার অ্যাসাইন হয়েছে' : 'Drivers assigned');
+			toast.success(t('ui_drivers_assigned'));
 			await this.loadAll(true);
 		}
 	}

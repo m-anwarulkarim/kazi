@@ -9,7 +9,7 @@
 	import { goto } from '$app/navigation';
 	import { api, ApiError } from '$lib/api';
 	import { auth } from '$lib/stores/auth.svelte';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { toast } from 'svelte-sonner';
 	import {
@@ -76,7 +76,7 @@
 
 	async function submitReview() {
 		if (overallRating < 1) {
-			toast.error(isBn ? 'সামগ্রিক রেটিং দিন' : 'Please give an overall rating');
+			toast.error(t('ui_please_give_an_overall_rating'));
 			return;
 		}
 		submitting = true;
@@ -92,16 +92,16 @@
 			const res = await api.post(`/dine-in/reservations/${resId}/review`, body);
 			if (res.success) {
 				submitted = true;
-				toast.success(isBn ? 'ধন্যবাদ! আপনার রিভিউ সেভ হয়েছে' : 'Thank you! Your review has been saved');
+				toast.success(t('ui_thank_you_your_review_has_been_saved'));
 			} else {
-				toast.error(res.error || (isBn ? 'রিভিউ দেওয়া যায়নি' : 'Could not submit review'));
+				toast.error(res.error || (t('ui_could_not_submit_review')));
 			}
 		} catch (e) {
 			if (e instanceof ApiError && e.status === 409) {
-				toast.error(isBn ? 'আপনি ইতিমধ্যে রিভিউ দিয়েছেন' : 'You have already reviewed this visit');
+				toast.error(t('ui_you_have_already_reviewed_this_visit'));
 				submitted = true;
 			} else {
-				toast.error(e instanceof ApiError ? e.message : isBn ? 'কিছু একটা সমস্যা হয়েছে' : 'Something went wrong');
+				toast.error(e instanceof ApiError ? e.message : t('something_went_wrong'));
 			}
 		} finally {
 			submitting = false;
@@ -116,7 +116,7 @@
 </script>
 
 <svelte:head>
-	<title>{isBn ? 'রিভিউ দিন' : 'Leave a Review'} — KAZI</title>
+	<title>{t('ui_leave_a_review')} — KAZI</title>
 </svelte:head>
 
 <div class="min-h-screen bg-gradient-to-b from-slate-50 via-white to-slate-50 dark:from-slate-950 dark:via-slate-950 dark:to-slate-900">
@@ -136,13 +136,13 @@
 					<Star class="w-10 h-10 text-slate-300 dark:text-slate-600" />
 				</div>
 				<h2 class="text-lg font-black text-slate-900 dark:text-white mb-1">
-					{isBn ? 'রিজার্ভেশন পাওয়া যায়নি' : 'Reservation Not Found'}
+					{t('ui_reservation_not_found')}
 				</h2>
 				<p class="text-sm text-slate-500 max-w-xs mx-auto mb-4">
-					{isBn ? 'শুধুমাত্র সম্পন্ন হওয়া রিজার্ভেশনে রিভিউ দেওয়া যায়' : 'You can only review completed reservations'}
+					{t('ui_you_can_only_review_completed_reservations')}
 				</p>
 				<Button onclick={() => goto('/dine-in')} class="rounded-xl bg-[#00EB79] text-[#04110D] font-bold cursor-pointer gap-1">
-					<ArrowLeft class="w-4 h-4" /> {isBn ? 'ফিরে যান' : 'Go Back'}
+					<ArrowLeft class="w-4 h-4" /> {t('go_back_139')}
 				</Button>
 			</div>
 		{:else if submitted}
@@ -152,13 +152,13 @@
 					<CheckCircle2 class="w-12 h-12 text-emerald-500" />
 				</div>
 				<h2 class="text-xl font-black text-slate-900 dark:text-white mb-2">
-					{isBn ? 'ধন্যবাদ!' : 'Thank You!'}
+					{t('ui_thank_you')}
 				</h2>
 				<p class="text-sm text-slate-500 max-w-xs mx-auto mb-6">
-					{isBn ? 'আপনার মতামত রেস্টুরেন্টকে আরও ভালো হতে সাহায্য করবে' : 'Your feedback helps the restaurant improve'}
+					{t('ui_your_feedback_helps_the_restaurant_improve')}
 				</p>
 				<Button onclick={() => goto('/dine-in')} class="rounded-xl bg-[#00EB79] text-[#04110D] font-bold cursor-pointer gap-1 h-11 px-6">
-					{isBn ? 'ডাইন-ইনে ফিরুন' : 'Back to Dine-In'}
+					{t('ui_back_to_dine_in')}
 				</Button>
 			</div>
 		{:else}
@@ -177,7 +177,7 @@
 						</button>
 						<div>
 							<h1 class="text-lg font-black text-white">
-								{isBn ? 'আপনার অভিজ্ঞতা কেমন ছিল?' : 'How was your experience?'}
+								{t('ui_how_was_your_experience')}
 							</h1>
 							<p class="text-xs text-white/60 mt-0.5">{reservation.merchant_name}</p>
 						</div>
@@ -185,7 +185,7 @@
 
 					<!-- Visit summary -->
 					<div class="flex gap-3 text-white/60 text-xs">
-						<span class="flex items-center gap-1"><Users class="w-3 h-3" /> {reservation.party_size} {isBn ? 'জন' : 'guests'}</span>
+						<span class="flex items-center gap-1"><Users class="w-3 h-3" /> {reservation.party_size} {t('ui_guests_3')}</span>
 						<span class="flex items-center gap-1"><Star class="w-3 h-3" /> {fmtDate(reservation.reservation_time)}</span>
 					</div>
 				</div>
@@ -195,10 +195,10 @@
 				<!-- ═══ Overall Rating ═══ -->
 				<div class="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 text-center shadow-sm">
 					<h3 class="text-sm font-extrabold text-slate-900 dark:text-white mb-1">
-						{isBn ? 'সামগ্রিক রেটিং' : 'Overall Rating'}
+						{t('ui_overall_rating')}
 					</h3>
 					<p class="text-xs text-slate-400 mb-4">
-						{isBn ? 'আপনার সম্পূর্ণ অভিজ্ঞতা কেমন ছিল?' : 'How was your overall experience?'}
+						{t('ui_how_was_your_overall_experience')}
 					</p>
 
 					<!-- Stars -->
@@ -231,8 +231,8 @@
 				<div class="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 shadow-sm">
 					<h3 class="text-sm font-extrabold text-slate-900 dark:text-white mb-4 flex items-center gap-1.5">
 						<Sparkles class="w-4 h-4 text-amber-500" />
-						{isBn ? 'বিস্তারিত রেটিং' : 'Detailed Ratings'}
-						<span class="text-[10px] font-normal text-slate-400 ml-1">({isBn ? 'ঐচ্ছিক' : 'optional'})</span>
+						{t('ui_detailed_ratings')}
+						<span class="text-[10px] font-normal text-slate-400 ml-1">({t('p4_optional')})</span>
 					</h3>
 
 					<div class="space-y-5">
@@ -243,7 +243,7 @@
 									<ChefHat class="w-4.5 h-4.5 text-orange-500" />
 								</div>
 								<div>
-									<span class="text-sm font-bold text-slate-900 dark:text-white">{isBn ? 'খাবার' : 'Food'}</span>
+									<span class="text-sm font-bold text-slate-900 dark:text-white">{t('p4_food')}</span>
 									{#if foodRating > 0}
 										<div class="text-[10px] text-slate-400">{isBn ? ratingLabels[foodRating].bn : ratingLabels[foodRating].en}</div>
 									{/if}
@@ -270,7 +270,7 @@
 									<Heart class="w-4.5 h-4.5 text-blue-500" />
 								</div>
 								<div>
-									<span class="text-sm font-bold text-slate-900 dark:text-white">{isBn ? 'সেবা' : 'Service'}</span>
+									<span class="text-sm font-bold text-slate-900 dark:text-white">{t('ui_service')}</span>
 									{#if serviceRating > 0}
 										<div class="text-[10px] text-slate-400">{isBn ? ratingLabels[serviceRating].bn : ratingLabels[serviceRating].en}</div>
 									{/if}
@@ -297,7 +297,7 @@
 									<Sofa class="w-4.5 h-4.5 text-purple-500" />
 								</div>
 								<div>
-									<span class="text-sm font-bold text-slate-900 dark:text-white">{isBn ? 'পরিবেশ' : 'Ambience'}</span>
+									<span class="text-sm font-bold text-slate-900 dark:text-white">{t('ui_ambience')}</span>
 									{#if ambienceRating > 0}
 										<div class="text-[10px] text-slate-400">{isBn ? ratingLabels[ambienceRating].bn : ratingLabels[ambienceRating].en}</div>
 									{/if}
@@ -323,12 +323,12 @@
 				<div class="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 shadow-sm">
 					<label class="text-sm font-extrabold text-slate-900 dark:text-white flex items-center gap-1.5 mb-3">
 						<MessageSquare class="w-4 h-4 text-slate-400" />
-						{isBn ? 'আপনার মন্তব্য' : 'Your Comment'}
-						<span class="text-[10px] font-normal text-slate-400 ml-1">({isBn ? 'ঐচ্ছিক' : 'optional'})</span>
+						{t('ui_your_comment')}
+						<span class="text-[10px] font-normal text-slate-400 ml-1">({t('p4_optional')})</span>
 					</label>
 					<textarea
 						bind:value={comment}
-						placeholder={isBn ? 'খাবার কেমন ছিল? সেবা? কোনো পরামর্শ?' : 'How was the food? Service? Any suggestions?'}
+						placeholder={t('ui_how_was_the_food_service_any_suggestions')}
 						rows="3"
 						class="w-full rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-4 py-3 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-[#00EB79]/30 focus:border-[#00EB79] transition-all"
 					></textarea>
@@ -345,10 +345,10 @@
 				>
 					{#if submitting}
 						<Loader2 class="w-5 h-5 animate-spin" />
-						{isBn ? 'পাঠানো হচ্ছে...' : 'Submitting...'}
+						{t('ui_submitting_2')}
 					{:else}
 						<Send class="w-5 h-5" />
-						{isBn ? 'রিভিউ দিন' : 'Submit Review'}
+						{t('ui_submit_review_2')}
 					{/if}
 				</Button>
 			</div>

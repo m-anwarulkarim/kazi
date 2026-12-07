@@ -68,7 +68,7 @@
   function startStoreCall() {
     callStore.startCall({
       caller_name:
-        auth.user?.full_name || (isBn ? "কাস্টমার" : "KAZI Customer"),
+        auth.user?.full_name || (t('ui_kazi_customer')),
       caller_phone: auth.user?.phone || "",
       caller_role: "customer",
       target_type: "merchant",
@@ -96,7 +96,7 @@
       onclick={(e) => e.stopPropagation()}
       role="dialog"
       aria-modal="true"
-      aria-label={isBn ? "দোকানের তথ্য" : "Store details"}
+      aria-label={t('ui_store_details')}
     >
       <!-- Mobile drag handle -->
       <div class="sm:hidden flex justify-center pt-2.5 pb-1">
@@ -138,7 +138,7 @@
           type="button"
           onclick={() => (open = false)}
           class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 flex items-center justify-center text-slate-600 dark:text-slate-300 cursor-pointer shrink-0"
-          aria-label={isBn ? "বন্ধ করুন" : "Close"}
+          aria-label={t('close_79')}
         >
           <X class="w-4 h-4" />
         </button>
@@ -153,9 +153,7 @@
           >
             <ShieldCheck class="w-3.5 h-3.5" />
             {isPharmacy
-              ? isBn
-                ? "১০০% আসল ওষুধ"
-                : "100% Genuine"
+              ? t('ui_lbl_100_genuine')
               : t("halal_highlight")}
           </span>
           <span
@@ -164,16 +162,14 @@
             <Star class="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
             {restaurant?.rating_avg
               ? formatNumber(Number(restaurant.rating_avg).toFixed(1))
-              : isBn
-                ? "নতুন"
-                : "New"}
+              : t('new_3')}
           </span>
           {#if restaurant?.is_busy}
             <span
               class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-400 text-amber-950 text-xs font-black"
             >
               +{restaurant.eta_extra_minutes || 15}m
-              {isBn ? "ব্যস্ত সময়" : "Busy"}
+              {t('ui_busy')}
             </span>
           {/if}
         </div>
@@ -201,13 +197,13 @@
               <p
                 class="text-[11px] font-bold uppercase tracking-wider text-slate-400"
               >
-                {isBn ? "ঠিকানা" : "Address"}
+                {t('address_104')}
               </p>
               <p
                 class="text-xs font-semibold text-slate-800 dark:text-slate-200 mt-0.5 leading-snug"
               >
                 {restaurant?.full_address ||
-                  (isBn ? "ঢাকা, বাংলাদেশ" : "Dhaka, Bangladesh")}
+                  (t('ui_dhaka_bangladesh'))}
               </p>
             </div>
           </div>
@@ -219,7 +215,7 @@
                 <p
                   class="text-[11px] font-bold uppercase tracking-wider text-slate-400"
                 >
-                  {isBn ? "আনুমানিক সময়" : "Est. Time"}
+                  {t('ui_est_time')}
                 </p>
                 <p
                   class="text-xs font-bold text-slate-800 dark:text-slate-200 mt-0.5"
@@ -234,7 +230,7 @@
                 <p
                   class="text-[11px] font-bold uppercase tracking-wider text-slate-400"
                 >
-                  {isBn ? "দূরত্ব" : "Distance"}
+                  {t('distance')}
                 </p>
                 <p
                   class="text-xs font-bold text-slate-800 dark:text-slate-200 mt-0.5"
@@ -257,9 +253,7 @@
             <span class="flex items-center gap-2.5">
               <Phone class="w-4 h-4" />
               <span>
-                {isBn
-                  ? "স্টোরে ফ্রি ইন-অ্যাপ কল দিন"
-                  : "Call Store (Free In-App Call)"}
+                {t('ui_call_store_free_in_app_call')}
               </span>
             </span>
             <ChevronRight class="w-4 h-4" />
@@ -276,13 +270,13 @@
                 class="inline-flex items-center gap-1.5 text-xs font-black text-amber-700 dark:text-amber-300"
               >
                 <Sparkles class="w-4 h-4" />
-                {isBn ? "AI রিভিউ সারসংক্ষেপ" : "AI Review Summary"}
+                {t('ui_ai_review_summary')}
               </span>
               <span
                 class="text-[11px] font-bold text-slate-500 dark:text-slate-400"
               >
                 {formatNumber(aiReviewSummary.total_reviews)}
-                {isBn ? "রিভিউ" : "reviews"}
+                {t('ui_reviews')}
               </span>
             </div>
             <p
@@ -308,16 +302,12 @@
               </div>
               <div class="min-w-0">
                 <p class="text-xs font-black">
-                  {isBn ? "টেবিল বুক করুন" : "Book a Table"}
+                  {t('ui_book_a_table_2')}
                 </p>
                 <p class="text-[11px] text-slate-300 truncate">
                   {hasFloorPlan
-                    ? isBn
-                      ? "ফ্লোর ম্যাপ থেকে পছন্দের টেবিল বাছুন"
-                      : "Pick your seat on the interactive floor map"
-                    : isBn
-                      ? "রিজার্ভেশন ও ইনস্ট্যান্ট QR পাস নিন"
-                      : "Reserve your table with instant QR pass"}
+                    ? t('ui_pick_your_seat_on_the_interactive_floor_ma')
+                    : t('ui_reserve_your_table_with_instant_qr_pass')}
                 </p>
               </div>
             </div>

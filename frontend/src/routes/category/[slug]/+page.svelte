@@ -7,7 +7,7 @@
 	import { searchModal } from '$lib/stores/search-modal.svelte';
 	import { getDeliveryEstimate } from '$lib/utils/delivery-eta';
 	import { PLACEHOLDER_IMG } from '$lib/utils/placeholder';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import { countryFlag, countryName } from '$lib/data/countries';
 	import ProductImage from '$lib/components/food/product-image.svelte';
 	import SearchField from '$lib/components/shared/search-field.svelte';
@@ -132,7 +132,7 @@
 
 	let activeLocationLabel = $derived.by(() => {
 		const addr = userLocation.address?.trim();
-		if (!addr) return isBn ? 'আপনার এলাকা' : 'Your area';
+		if (!addr) return t('ui_your_area');
 		return addr.split(',')[0].trim() || addr;
 	});
 
@@ -273,7 +273,7 @@
 					type="button"
 					onclick={() => goto(parentHref)}
 					class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border bg-card text-foreground transition-colors hover:border-primary/50 hover:bg-primary/10 hover:text-primary"
-					aria-label={isBn ? 'পেছনে যান' : 'Go back'}
+					aria-label={t('ui_go_back_2')}
 				>
 					<ArrowLeft class="h-4 w-4" />
 				</button>
@@ -285,7 +285,7 @@
 								href="/food"
 								class="font-medium text-muted-foreground transition-colors hover:text-primary"
 							>
-								{isBn ? 'ফুড' : 'Food'}
+								{t('food_18')}
 							</a>
 						</li>
 						{#each ancestors as anc, idx (anc.id || anc.slug)}
@@ -327,13 +327,13 @@
 	<div class="mx-auto max-w-7xl space-y-6 px-4 pt-5 sm:px-6">
 		<!-- 2. Circular Sub-Cuisine / Sub-Category Row (auto-hides on leaf nodes) -->
 		{#if !loading && children.length > 0}
-			<section aria-label={isBn ? 'সাব-ক্যাটাগরি' : 'Sub-categories'} class="relative">
+			<section aria-label={t('ui_sub_categories_2')} class="relative">
 				<div class="relative flex items-center">
 					<button
 						type="button"
 						onclick={() => scrollSubStrip(-1)}
 						class="hidden md:flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border bg-card/90 text-muted-foreground shadow-sm transition-colors hover:border-primary/50 hover:text-primary mr-2"
-						aria-label={isBn ? 'বামে স্ক্রল করুন' : 'Scroll left'}
+						aria-label={t('ui_scroll_left')}
 					>
 						<ChevronLeft class="h-4 w-4" />
 					</button>
@@ -360,7 +360,7 @@
 									{#if (child.children_count || 0) > 0}
 										<span
 											class="absolute bottom-0.5 right-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-primary px-1 text-[9px] font-black text-primary-foreground shadow"
-											title={isBn ? 'আরও সাব-ক্যাটাগরি আছে' : 'Has sub-categories'}
+											title={t('ui_has_sub_categories')}
 										>
 											+{child.children_count}
 										</span>
@@ -379,7 +379,7 @@
 						type="button"
 						onclick={() => scrollSubStrip(1)}
 						class="hidden md:flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border bg-card/90 text-muted-foreground shadow-sm transition-colors hover:border-primary/50 hover:text-primary ml-2"
-						aria-label={isBn ? 'ডানে স্ক্রল করুন' : 'Scroll right'}
+						aria-label={t('ui_scroll_right')}
 					>
 						<ChevronRight class="h-4 w-4" />
 					</button>
@@ -407,7 +407,7 @@
 					class="hidden shrink-0 gap-1.5 rounded-xl border-primary/40 bg-primary/10 px-3 text-xs font-bold text-primary hover:bg-primary/20 sm:inline-flex"
 				>
 					<Sparkles class="h-3.5 w-3.5" />
-					{isBn ? 'AI সার্চ' : 'AI Search'}
+					{t('ui_ai_search')}
 				</Button>
 			</div>
 
@@ -457,19 +457,17 @@
 					{isBn ? 'এই ক্যাটাগরিতে কোনো খাবার পাওয়া যায়নি' : `No dishes found in ${currentTitle}`}
 				</h2>
 				<p class="mt-1 max-w-md text-sm text-muted-foreground">
-					{isBn
-						? 'অন্য সাব-ক্যাটাগরি বেছে নিন অথবা KAZI AI সার্চ দিয়ে পুরো প্ল্যাটফর্মে খুঁজুন।'
-						: 'Try another sub-category above or let KAZI AI search across all nearby and global kitchens.'}
+					{t('ui_try_another_sub_category_above_or_let_kazi')}
 				</p>
 				<div class="mt-5 flex flex-wrap items-center justify-center gap-2.5">
 					{#if searchQuery.trim()}
 						<Button variant="outline" size="sm" class="rounded-full" onclick={() => (searchQuery = '')}>
-							{isBn ? 'ফিল্টার মুছুন' : 'Clear filter'}
+							{t('ui_clear_filter')}
 						</Button>
 					{/if}
 					<Button size="sm" class="rounded-full gap-1.5" onclick={openAiSearch}>
 						<Sparkles class="h-4 w-4" />
-						{isBn ? 'KAZI AI দিয়ে খুঁজুন' : 'Search with KAZI AI'}
+						{t('ui_search_with_kazi_ai')}
 					</Button>
 				</div>
 			</div>
@@ -540,7 +538,7 @@
 
 								{#if dish.country_of_origin}
 									<p class="text-[11px] text-muted-foreground">
-										{countryFlag(dish.country_of_origin)} {isBn ? 'তৈরি:' : 'Made in'} {countryName(dish.country_of_origin, isBn ? 'bn' : 'en')}
+										{countryFlag(dish.country_of_origin)} {t('ui_made_in')} {countryName(dish.country_of_origin, isBn ? 'bn' : 'en')}
 									</p>
 								{/if}
 							</div>
@@ -562,13 +560,13 @@
 									<div
 										class="inline-flex items-center gap-1.5 rounded-full border border-primary/40 bg-primary/15 px-1.5 py-1"
 										role="group"
-										aria-label={isBn ? 'পরিমাণ পরিবর্তন করুন' : 'Change quantity'}
+										aria-label={t('ui_change_quantity')}
 									>
 										<button
 											type="button"
 											onclick={(e) => handleUpdateQty(e, dish.id, -1)}
 											class="flex h-6 w-6 items-center justify-center rounded-full bg-background/80 text-foreground transition-colors hover:bg-primary hover:text-primary-foreground"
-											aria-label={isBn ? 'কমান' : 'Decrease'}
+											aria-label={t('decrease')}
 										>
 											<Minus class="h-3.5 w-3.5" />
 										</button>
@@ -579,7 +577,7 @@
 											type="button"
 											onclick={(e) => handleUpdateQty(e, dish.id, 1)}
 											class="flex h-6 w-6 items-center justify-center rounded-full bg-primary text-primary-foreground transition-transform hover:scale-105"
-											aria-label={isBn ? 'বাড়ান' : 'Increase'}
+											aria-label={t('increase')}
 										>
 											<Plus class="h-3.5 w-3.5" />
 										</button>
@@ -591,7 +589,7 @@
 										class="inline-flex items-center gap-1 rounded-full bg-primary px-3 py-1.5 text-xs font-extrabold text-primary-foreground shadow-sm transition-all hover:brightness-110 active:scale-95"
 									>
 										<Plus class="h-3.5 w-3.5" />
-										{isBn ? 'যোগ' : 'Add'}
+										{t('ui_add_2')}
 									</button>
 								{/if}
 							</div>
@@ -610,9 +608,9 @@
 				class="inline-flex items-center gap-3 rounded-full bg-primary px-5 py-3 text-sm font-extrabold text-primary-foreground shadow-xl shadow-primary/30 transition-transform hover:scale-[1.02]"
 			>
 				<ShoppingBag class="h-4 w-4" />
-				<span>{cart.totalCount} {isBn ? 'টি আইটেম' : 'items'}</span>
+				<span>{cart.totalCount} {t('ui_items')}</span>
 				<span class="opacity-70">•</span>
-				<span>{isBn ? 'কার্ট দেখুন' : 'View Cart'}</span>
+				<span>{t('ui_view_cart')}</span>
 			</a>
 		</div>
 	{/if}

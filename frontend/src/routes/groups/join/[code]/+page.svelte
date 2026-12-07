@@ -4,7 +4,7 @@
   import { goto } from '$app/navigation';
   import { auth } from '$lib/stores/auth.svelte';
   import { groupOrder } from '$lib/stores/group-order.svelte';
-  import { i18n } from '$lib/i18n/index.svelte.js';
+  import { i18n, t } from '$lib/i18n/index.svelte.js';
   import { toast } from 'svelte-sonner';
   import { Button } from '$lib/components/ui/button/index.js';
   import { Card, CardContent } from '$lib/components/ui/card/index.js';
@@ -48,7 +48,7 @@
     try {
       await groupOrder.loadByCode(shareCode ?? '');
     } catch {
-      toast.error(isBn ? 'গ্রুপ অর্ডার পাওয়া যায়নি' : 'Group order not found');
+      toast.error(t('ui_group_order_not_found_3'));
     } finally {
       loaded = true;
     }
@@ -60,9 +60,7 @@
     const cleanPhone = (guestPhone || auth.user?.phone || '').trim();
     if (!cleanName || cleanPhone.length < 6) {
       toast.error(
-        isBn
-          ? 'যোগ দিতে আপনার নাম ও সঠিক মোবাইল নাম্বার দিন'
-          : 'Please enter your name and valid mobile number'
+        t('ui_please_enter_your_name_and_valid_mobile_nu')
       );
       return;
     }
@@ -73,7 +71,7 @@
         guestPhone: cleanPhone,
         deviceFingerprint: getDeviceFingerprint(),
       });
-      toast.success(isBn ? 'গ্রুপ অর্ডারে যোগ দেওয়া হয়েছে!' : 'Joined group order!');
+      toast.success(t('ui_joined_group_order'));
       goto(`/group-orders/${groupOrder.current?.id}`);
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : 'Failed to join');
@@ -91,7 +89,7 @@
 </script>
 
 <svelte:head>
-  <title>{isBn ? 'গ্রুপ অর্ডারে যোগ দিন' : 'Join Group Order'} — KAZI</title>
+  <title>{t('ui_join_group_order')} — KAZI</title>
 </svelte:head>
 
 <div class="min-h-screen bg-gradient-to-br from-orange-50 via-white to-amber-50 dark:from-slate-950 dark:via-slate-900 dark:to-slate-950 py-8 sm:py-12 px-4">
@@ -99,7 +97,7 @@
     {#if !loaded}
       <div class="flex flex-col items-center gap-4 py-20">
         <Loader2 class="h-8 w-8 animate-spin text-orange-500" />
-        <p class="text-sm text-slate-500">{isBn ? 'লোড হচ্ছে...' : 'Loading...'}</p>
+        <p class="text-sm text-slate-500">{t('loading')}</p>
       </div>
     {:else if go}
       <!-- Header -->
@@ -108,12 +106,10 @@
           <Users class="h-8 w-8 text-white" />
         </div>
         <h1 class="text-2xl font-bold text-slate-900 dark:text-white">
-          {isBn ? 'গ্রুপ অর্ডারে যোগ দিন' : 'Join Group Order'}
+          {t('ui_join_group_order')}
         </h1>
         <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
-          {isBn
-            ? 'কোনো লগইন ছাড়াই শুধু নাম ও মোবাইল নাম্বার দিয়ে যোগ দিন'
-            : 'No account needed — just enter your name & phone to add your dishes'}
+          {t('ui_no_account_needed_just_enter_your_name_pho')}
         </p>
       </div>
 
@@ -133,15 +129,15 @@
               <div class="flex flex-wrap items-center gap-3 text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                 <span class="inline-flex items-center gap-1">
                   <Store class="h-3.5 w-3.5 text-orange-500" />
-                  {go.order_type === 'pickup' ? (isBn ? 'পিকআপ' : 'Pickup') : (isBn ? 'ডেলিভারি' : 'Delivery')}
+                  {go.order_type === 'pickup' ? (t('otype_pickup')) : (t('co_step_delivery'))}
                 </span>
                 <span class="inline-flex items-center gap-1">
                   <ShoppingBag class="h-3.5 w-3.5 text-orange-500" />
                   {go.bill_split_mode === 'equal'
-                    ? isBn ? 'সমান ভাগ' : 'Equal split'
+                    ? t('ui_equal_split_2')
                     : go.bill_split_mode === 'per_item'
-                    ? isBn ? 'নিজের আইটেম' : 'Pay per item'
-                    : isBn ? 'হোস্ট পে করবে' : 'Host pays'}
+                    ? t('ui_pay_per_item')
+                    : t('ui_host_pays')}
                 </span>
               </div>
             </div>
@@ -150,17 +146,17 @@
           <div class="flex items-center justify-between pt-2.5 border-t border-slate-100 dark:border-white/10 text-xs">
             <div class="flex items-center gap-2 text-slate-600 dark:text-slate-300">
               <Crown class="h-3.5 w-3.5 text-amber-500" />
-              <span>{isBn ? 'হোস্ট:' : 'Host:'} <strong>{go.master?.full_name ?? 'Host'}</strong></span>
+              <span>{t('ui_host')} <strong>{go.master?.full_name ?? 'Host'}</strong></span>
             </div>
             <span class="font-bold text-orange-600 dark:text-orange-400">
-              {activeMembers.length}/{go.max_members} {isBn ? 'জন' : 'members'}
+              {activeMembers.length}/{go.max_members} {t('ui_members_5')}
             </span>
           </div>
 
           {#if go.deadline}
             <div class="flex items-center gap-2 text-[11px] text-amber-600 dark:text-amber-400 bg-amber-500/10 px-3 py-1.5 rounded-xl">
               <Clock class="h-3.5 w-3.5 shrink-0" />
-              <span>{isBn ? 'সময়সীমা:' : 'Deadline:'} {new Date(go.deadline).toLocaleString(isBn ? 'bn-BD' : 'en-US')}</span>
+              <span>{t('ui_deadline_2')} {new Date(go.deadline).toLocaleString(isBn ? 'bn-BD' : 'en-US')}</span>
             </div>
           {/if}
         </CardContent>
@@ -171,7 +167,7 @@
         <Card class="border-0 shadow-md">
           <CardContent class="p-4 space-y-2.5">
             <p class="text-xs font-semibold text-slate-600 dark:text-slate-300">
-              {isBn ? 'যারা ইতিমধ্যে যোগ দিয়েছেন' : 'Already in this group'}
+              {t('ui_already_in_this_group')}
             </p>
             <div class="flex flex-wrap gap-1.5">
               {#each activeMembers as member}
@@ -195,7 +191,7 @@
         <Card class="border-0 shadow-md">
           <CardContent class="p-4 text-center">
             <p class="text-sm font-bold text-rose-600 dark:text-rose-400">
-              {isBn ? 'এই গ্রুপ অর্ডারটি বন্ধ হয়ে গেছে' : 'This group order is closed'}
+              {t('ui_this_group_order_is_closed')}
             </p>
           </CardContent>
         </Card>
@@ -203,7 +199,7 @@
         <Card class="border-0 shadow-md">
           <CardContent class="p-4 text-center">
             <p class="text-sm font-bold text-amber-600 dark:text-amber-400">
-              {isBn ? 'গ্রুপ অর্ডারটি পূর্ণ হয়ে গেছে' : 'Group order is full'}
+              {t('ui_group_order_is_full')}
             </p>
           </CardContent>
         </Card>
@@ -226,7 +222,7 @@
                 <div class="space-y-3">
                   <div>
                     <label for="guest-name" class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                      {isBn ? 'আপনার নাম *' : 'Your Name *'}
+                      {t('ui_your_name_2')}
                     </label>
                     <div class="relative">
                       <User class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -235,7 +231,7 @@
                         type="text"
                         bind:value={guestName}
                         required
-                        placeholder={isBn ? 'যেমন: রাকিব হাসান' : 'e.g. Rakib Hasan'}
+                        placeholder={t('ui_e_g_rakib_hasan')}
                         class="w-full h-11 pl-9 pr-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-800/60 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500/40"
                       />
                     </div>
@@ -243,7 +239,7 @@
 
                   <div>
                     <label for="guest-phone" class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-                      {isBn ? 'মোবাইল নাম্বার *' : 'Mobile Number *'}
+                      {t('ui_mobile_number')}
                     </label>
                     <div class="relative">
                       <Phone class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -270,14 +266,14 @@
                 {:else}
                   <UserPlus class="mr-2 h-4 w-4" />
                 {/if}
-                {isBn ? 'গ্রুপে যোগ দিন ও খাবার পছন্দ করুন' : 'Join Group & Pick Dishes'}
+                {t('ui_join_group_pick_dishes')}
               </Button>
 
               {#if !auth.user}
                 <p class="text-center text-[11px] text-slate-500 dark:text-slate-400">
-                  {isBn ? 'অ্যাকাউন্ট থাকলে' : 'Optional:'}
+                  {t('ui_optional')}
                   <a href="/login?redirect=/groups/join/{shareCode}" class="text-orange-600 dark:text-orange-400 font-bold hover:underline">
-                    {isBn ? 'লগইন করতে পারেন' : 'Sign in'}
+                    {t('ui_sign_in_3')}
                   </a>
                 </p>
               {/if}
@@ -288,7 +284,7 @@
     {:else}
       <div class="py-20 text-center space-y-2">
         <Utensils class="w-10 h-10 text-slate-400 mx-auto" />
-        <p class="text-sm font-bold text-slate-500">{isBn ? 'গ্রুপ অর্ডার পাওয়া যায়নি' : 'Group order not found'}</p>
+        <p class="text-sm font-bold text-slate-500">{t('ui_group_order_not_found_3')}</p>
       </div>
     {/if}
   </div>

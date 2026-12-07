@@ -71,13 +71,13 @@
 				if (!selectedZoneIds.includes(newId)) selectedZoneIds = [...selectedZoneIds, newId];
 				if (!primaryZoneId) primaryZoneId = newId;
 			}
-			toast.success(isBn ? 'নতুন জোন তৈরি ও যুক্ত হয়েছে — সেভ করতে "জোন সেভ করুন" চাপুন' : 'New zone created and added — click "Save Zones" to confirm');
+			toast.success(t('ui_new_zone_created_and_added_click_save_zone'));
 			showAddressSearch = false;
 			addressQuery = '';
 			pickedPlace = null;
 			newZoneName = '';
 		} catch (err) {
-			toast.error(extractErrorMessage(err, isBn ? 'জোন তৈরি করা যায়নি' : 'Failed to create zone'));
+			toast.error(extractErrorMessage(err, t('ui_failed_to_create_zone')));
 		} finally {
 			creatingZone = false;
 		}
@@ -97,7 +97,7 @@
 			selectedZoneIds = assigned.map((z) => z.id);
 			primaryZoneId = assigned.find((z) => z.is_primary)?.id ?? selectedZoneIds[0] ?? '';
 		} catch (err) {
-			toast.error(extractErrorMessage(err, isBn ? 'জোন তথ্য লোড করা যায়নি' : 'Failed to load zone data'));
+			toast.error(extractErrorMessage(err, t('ui_failed_to_load_zone_data')));
 		} finally {
 			loading = false;
 		}
@@ -124,10 +124,10 @@
 				zone_ids: selectedZoneIds,
 				primary_zone_id: primaryZoneId || undefined
 			});
-			toast.success(isBn ? 'রাইডারের জোন আপডেট হয়েছে' : "Rider's zones updated");
+			toast.success(t('ui_rider_s_zones_updated'));
 			await loadAll();
 		} catch (err) {
-			toast.error(extractErrorMessage(err, isBn ? 'জোন সেভ করা যায়নি' : 'Failed to save zones'));
+			toast.error(extractErrorMessage(err, t('ui_failed_to_save_zones')));
 		} finally {
 			saving = false;
 		}
@@ -135,7 +135,7 @@
 
 	async function grantOverride() {
 		if (!newOverrideReason.trim()) {
-			toast.error(isBn ? 'কারণ লিখুন' : 'Please enter a reason');
+			toast.error(t('ui_please_enter_a_reason'));
 			return;
 		}
 		grantingOverride = true;
@@ -145,13 +145,13 @@
 				reason: newOverrideReason.trim(),
 				valid_until: newOverrideValidUntil ? new Date(newOverrideValidUntil).toISOString() : null
 			});
-			toast.success(isBn ? 'ছাড় (override) দেওয়া হয়েছে' : 'Override granted');
+			toast.success(t('ui_override_granted'));
 			newOverrideZoneId = '';
 			newOverrideReason = '';
 			newOverrideValidUntil = '';
 			await loadAll();
 		} catch (err) {
-			toast.error(extractErrorMessage(err, isBn ? 'ছাড় দেওয়া যায়নি' : 'Failed to grant override'));
+			toast.error(extractErrorMessage(err, t('ui_failed_to_grant_override')));
 		} finally {
 			grantingOverride = false;
 		}
@@ -161,10 +161,10 @@
 		revokingId = id;
 		try {
 			await dispatchApi.delete(`/admin/drivers/${driverId}/zone-override/${id}`);
-			toast.success(isBn ? 'ছাড় বাতিল হয়েছে' : 'Override revoked');
+			toast.success(t('ui_override_revoked'));
 			await loadAll();
 		} catch (err) {
-			toast.error(extractErrorMessage(err, isBn ? 'ছাড় বাতিল করা যায়নি' : 'Failed to revoke override'));
+			toast.error(extractErrorMessage(err, t('ui_failed_to_revoke_override')));
 		} finally {
 			revokingId = null;
 		}
@@ -202,7 +202,7 @@
 <svelte:window onkeydown={onKeydown} />
 
 {#if open}
-	<div class="fixed inset-0 z-[60] flex items-end sm:items-center justify-center p-0 sm:p-4" role="dialog" aria-modal="true" aria-label={isBn ? 'জোন ও অ্যাক্সেস' : 'Zone & Access'}>
+	<div class="fixed inset-0 z-[60] flex items-end sm:items-center justify-center p-0 sm:p-4" role="dialog" aria-modal="true" aria-label={t('ui_zone_access')}>
 		<button
 			type="button"
 			tabindex="-1"
@@ -233,15 +233,13 @@
 					<!-- Assigned zones -->
 					<section class="space-y-2">
 						<h3 class="text-[11px] font-black text-slate-900 dark:text-white uppercase tracking-wide">
-							{isBn ? 'কাজের এলাকা (জোন)' : 'Working Zones'}
+							{t('ui_working_zones')}
 						</h3>
 						<p class="text-[11px] text-slate-500 dark:text-slate-400">
-							{isBn
-								? 'কোনো জোন নির্বাচন না করলে রাইডার সম্পূর্ণ অবাধ (unrestricted) থাকবে।'
-								: 'Select none to leave this rider fully unrestricted.'}
+							{t('ui_select_none_to_leave_this_rider_fully_unre')}
 						</p>
 						{#if allZones.length === 0}
-							<p class="text-slate-400 dark:text-slate-500 italic">{isBn ? 'কোনো জোন পাওয়া যায়নি' : 'No zones found'}</p>
+							<p class="text-slate-400 dark:text-slate-500 italic">{t('ui_no_zones_found')}</p>
 						{:else}
 							<div class="space-y-1.5 max-h-40 overflow-y-auto pr-1">
 								{#each allZones as z (z.id)}
@@ -253,7 +251,7 @@
 											<button
 												type="button"
 												onclick={() => (primaryZoneId = z.id)}
-												title={isBn ? 'প্রাইমারি জোন হিসেবে সেট করুন' : 'Set as primary zone'}
+												title={t('ui_set_as_primary_zone')}
 												class="shrink-0 cursor-pointer"
 											>
 												<Star class="w-4 h-4 {primaryZoneId === z.id ? 'fill-amber-400 text-amber-500' : 'text-slate-300 dark:text-slate-600'}" />
@@ -271,7 +269,7 @@
 								class="w-full h-8 rounded-lg border border-dashed border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-400 text-[11px] font-bold cursor-pointer inline-flex items-center justify-center gap-1 hover:bg-slate-50 dark:hover:bg-slate-800"
 							>
 								<Plus class="w-3.5 h-3.5" />
-								{isBn ? 'নতুন জোন তৈরি করতে একটি ঠিকানা খুঁজুন' : '+ Search an address to create a new zone'}
+								{t('ui_search_an_address_to_create_a_new_zone')}
 							</button>
 						{:else}
 							<div class="space-y-1.5 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950/40">
@@ -280,7 +278,7 @@
 									<input
 										bind:value={newZoneName}
 										maxlength="120"
-										placeholder={isBn ? 'জোনের নাম' : 'Zone name'}
+										placeholder={t('ui_zone_name')}
 										class="w-full h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-xs"
 									/>
 									<div class="flex items-center gap-1.5">
@@ -291,7 +289,7 @@
 											class="flex-1 h-8 rounded-lg bg-[#5B4DFF] hover:bg-[#4838F5] text-white text-[11px] font-black cursor-pointer disabled:opacity-60 inline-flex items-center justify-center gap-1.5"
 										>
 											{#if creatingZone}<Loader2 class="w-3.5 h-3.5 animate-spin" />{/if}
-											{isBn ? 'তৈরি ও যুক্ত করুন' : 'Create & Assign'}
+											{t('ui_create_assign')}
 										</button>
 										<button
 											type="button"
@@ -303,7 +301,7 @@
 											}}
 											class="h-8 px-3 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 text-[11px] font-bold cursor-pointer"
 										>
-											{isBn ? 'বাতিল' : 'Cancel'}
+											{t('p4_cancel')}
 										</button>
 									</div>
 								{/if}
@@ -317,17 +315,17 @@
 							class="w-full h-9 rounded-xl bg-[#5B4DFF] hover:bg-[#4838F5] text-white text-xs font-black cursor-pointer disabled:opacity-60 inline-flex items-center justify-center gap-1.5"
 						>
 							{#if saving}<Loader2 class="w-3.5 h-3.5 animate-spin" />{/if}
-							{isBn ? 'জোন সেভ করুন' : 'Save Zones'}
+							{t('ui_save_zones')}
 						</button>
 					</section>
 
 					<!-- Overrides -->
 					<section class="space-y-2 pt-3 border-t border-slate-100 dark:border-slate-800">
 						<h3 class="text-[11px] font-black text-slate-900 dark:text-white uppercase tracking-wide">
-							{isBn ? 'জোন ছাড় (Override)' : 'Zone Overrides'}
+							{t('ui_zone_overrides')}
 						</h3>
 						{#if overrides.length === 0}
-							<p class="text-slate-400 dark:text-slate-500 italic">{isBn ? 'কোনো ছাড় নেই' : 'No overrides'}</p>
+							<p class="text-slate-400 dark:text-slate-500 italic">{t('ui_no_overrides')}</p>
 						{:else}
 							<div class="space-y-1.5">
 								{#each overrides as o (o.id)}
@@ -335,17 +333,15 @@
 									<div class="flex items-start justify-between gap-2 p-2 rounded-lg border border-slate-100 dark:border-slate-800 {active ? 'bg-emerald-50/60 dark:bg-emerald-950/30' : 'bg-slate-50 dark:bg-slate-950/40 opacity-60'}">
 										<div class="min-w-0">
 											<p class="font-bold text-slate-800 dark:text-slate-200">
-												{o.zone_id ? (o.zone_name ?? '—') : isBn ? 'সব জোন (অবাধ)' : 'All zones (unrestricted)'}
+												{o.zone_id ? (o.zone_name ?? '—') : t('ui_all_zones_unrestricted')}
 											</p>
 											{#if o.reason}<p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">{o.reason}</p>{/if}
 											<p class="text-[10px] text-slate-400 dark:text-slate-500">
 												{o.valid_until
-													? `${isBn ? 'মেয়াদ' : 'Until'}: ${formatDate(o.valid_until)}`
-													: isBn
-														? 'স্থায়ী'
-														: 'Permanent'}
+													? `${t('ui_until')}: ${formatDate(o.valid_until)}`
+													: t('ui_permanent')}
 												{#if !active}
-													· {isBn ? 'বাতিল' : 'Revoked'} {formatDate(o.revoked_at)}
+													· {t('ui_revoked')} {formatDate(o.revoked_at)}
 												{/if}
 											</p>
 										</div>
@@ -354,7 +350,7 @@
 												type="button"
 												onclick={() => revokeOverride(o.id)}
 												disabled={revokingId === o.id}
-												title={isBn ? 'বাতিল করুন' : 'Revoke'}
+												title={t('ui_revoke')}
 												class="shrink-0 w-7 h-7 rounded-lg hover:bg-rose-100 dark:hover:bg-rose-950/60 flex items-center justify-center text-rose-600 dark:text-rose-400 cursor-pointer disabled:opacity-50"
 											>
 												{#if revokingId === o.id}<Loader2 class="w-3.5 h-3.5 animate-spin" />{:else}<Trash2 class="w-3.5 h-3.5" />{/if}
@@ -370,7 +366,7 @@
 								bind:value={newOverrideZoneId}
 								class="w-full h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-xs"
 							>
-								<option value="">{isBn ? 'সব জোন (অবাধ অ্যাক্সেস)' : 'All zones (unrestricted)'}</option>
+								<option value="">{t('ui_all_zones_unrestricted_2')}</option>
 								{#each allZones as z (z.id)}
 									<option value={z.id}>{z.name}</option>
 								{/each}
@@ -378,7 +374,7 @@
 							<input
 								bind:value={newOverrideReason}
 								maxlength="200"
-								placeholder={isBn ? 'কারণ (আবশ্যক)' : 'Reason (required)'}
+								placeholder={t('reason_required')}
 								class="w-full h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-xs"
 							/>
 							<input
@@ -386,7 +382,7 @@
 								bind:value={newOverrideValidUntil}
 								class="w-full h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-xs"
 							/>
-							<p class="text-[10px] text-slate-400 dark:text-slate-500">{isBn ? 'খালি রাখলে স্থায়ী ছাড় হবে' : 'Leave empty for a permanent override'}</p>
+							<p class="text-[10px] text-slate-400 dark:text-slate-500">{t('ui_leave_empty_for_a_permanent_override')}</p>
 							<button
 								type="button"
 								onclick={grantOverride}
@@ -394,7 +390,7 @@
 								class="w-full h-9 rounded-xl border border-[#5B4DFF]/50 text-[#5B4DFF] dark:text-indigo-300 dark:border-[#5B4DFF]/60 text-xs font-black cursor-pointer disabled:opacity-60 inline-flex items-center justify-center gap-1.5"
 							>
 								{#if grantingOverride}<Loader2 class="w-3.5 h-3.5 animate-spin" />{/if}
-								{isBn ? 'ছাড় দিন' : 'Grant Override'}
+								{t('ui_grant_override')}
 							</button>
 						</div>
 					</section>

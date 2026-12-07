@@ -76,20 +76,20 @@ export function getRiderMainNavItems(pendingCashout?: number): RiderNavItem[] {
 			badgeType: 'default'
 		},
 		{
-			title: isBn ? 'পছন্দের এলাকা' : 'Preferred Areas',
+			title: t('ui_preferred_areas'),
 			href: '/rider/preferred-areas',
 			icon: Heart
 		},
 		{
-			title: isBn ? 'রিটার্ন পয়েন্ট' : 'Return Points',
+			title: t('ui_return_points'),
 			href: '/rider/return-points',
 			icon: MapPinned
 		},
 		{
-			title: isBn ? 'ইনসিডেন্ট রিপোর্ট' : 'Incidents',
+			title: t('ui_incidents'),
 			href: '/rider/incidents',
 			icon: AlertTriangle,
-			badge: isBn ? 'জরুরি' : 'SOS',
+			badge: t('ui_sos'),
 			badgeType: 'risk'
 		},
 
@@ -128,12 +128,12 @@ export function getRiderMainNavItems(pendingCashout?: number): RiderNavItem[] {
 			sectionLabel: t('account')
 		},
 		{
-			title: isBn ? 'রিভার্স রিটার্ন পিকআপ' : 'Return Pickups',
+			title: t('ui_return_pickups'),
 			href: '/rider/returns',
 			icon: RotateCcw
 		},
 		{
-			title: isBn ? 'কাঁচাবাজার শপার' : 'Wet-Market Shopper',
+			title: t('ui_wet_market_shopper'),
 			href: '/rider/fresh-market',
 			icon: ShoppingBasket,
 			badge: 'NEW',

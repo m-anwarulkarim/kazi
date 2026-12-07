@@ -2,7 +2,7 @@
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
 	import { auth } from '$lib/stores/auth.svelte';
-	import { i18n, formatNumber } from '$lib/i18n/index.svelte.js';
+	import { i18n, formatNumber, t } from '$lib/i18n/index.svelte.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { toast } from 'svelte-sonner';
@@ -27,7 +27,7 @@
 
 	async function installApp(app: any) {
 		if (!auth.isLoggedIn) {
-			toast.info(isBn ? 'ইনস্টল করতে লগইন করুন' : 'Sign in to install mini-apps');
+			toast.info(t('ui_sign_in_to_install_mini_apps'));
 			return;
 		}
 		const res = await api.post(`/mini-apps/${app.id}/install`, {});
@@ -40,7 +40,7 @@
 </script>
 
 <svelte:head>
-	<title>{isBn ? 'মিনি-অ্যাপ স্টোর | KAZI SuperApp' : 'Mini-App Store | KAZI SuperApp'}</title>
+	<title>{t('ui_mini_app_store_kazi_superapp')}</title>
 </svelte:head>
 
 <div class="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
@@ -48,10 +48,10 @@
 		<div>
 			<h1 class="flex items-center gap-2 text-2xl font-black">
 				<Boxes class="h-6 w-6 text-emerald-400" />
-				{isBn ? 'KAZI মিনি-অ্যাপ স্টোর ও স্যান্ডবক্স' : 'KAZI Mini-App Store & Sandbox Runtime'}
+				{t('ui_kazi_mini_app_store_sandbox_runtime')}
 			</h1>
 			<p class="mt-1 text-xs text-slate-300">
-				{isBn ? 'কোনো আলাদা ডাউনলোড ছাড়াই সুপারঅ্যাপের ভেতরেই থার্ড-পার্টি মিনি-অ্যাপ চালান' : 'Launch instant third-party Mini-Apps inside KAZI SuperApp with zero extra downloads'}
+				{t('ui_launch_instant_third_party_mini_apps_insid')}
 			</p>
 		</div>
 		<a href="/developer" class="rounded-xl bg-white/10 px-4 py-2 text-xs font-bold hover:bg-white/20">Developer Portal →</a>
@@ -61,7 +61,7 @@
 		<div class="h-44 animate-pulse rounded-2xl bg-slate-200"></div>
 	{:else if apps.length === 0}
 		<div class="rounded-2xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">
-			{isBn ? 'এখনো কোনো মিনি-অ্যাপ পাবলিশ হয়নি। ডেভেলপার পোর্টাল থেকে একটি যুক্ত করুন।' : 'No approved Mini-Apps yet. Submit one from the Developer Portal!'}
+			{t('ui_no_approved_mini_apps_yet_submit_one_from_')}
 		</div>
 	{:else}
 		<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">

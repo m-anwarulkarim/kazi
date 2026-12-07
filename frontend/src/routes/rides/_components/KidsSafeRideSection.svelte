@@ -2,7 +2,7 @@
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
 	import { auth } from '$lib/stores/auth.svelte';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
@@ -195,7 +195,7 @@
 
 	async function handleSaveChild() {
 		if (!newChildName.trim() || !newSchoolName.trim() || !newEmergencyPhone.trim()) {
-			toast.error(isBn ? 'নাম, স্কুল এবং জরুরি ফোন নম্বর আবশ্যক' : 'Full name, school, and emergency phone are required');
+			toast.error(t('ui_full_name_school_and_emergency_phone_are_r'));
 			return;
 		}
 		try {
@@ -210,7 +210,7 @@
 				country_code: 'US'
 			});
 			if (res.success) {
-				toast.success(isBn ? 'সন্তানের প্রোফাইল যুক্ত হয়েছে!' : 'Child profile created successfully!');
+				toast.success(t('ui_child_profile_created_successfully'));
 				showAddChildModal = false;
 				newChildName = '';
 				newSchoolName = '';
@@ -218,20 +218,20 @@
 				emergencyPhoneTouched = false;
 				await loadChildren();
 			} else {
-				toast.error(res.error || (isBn ? 'সংরক্ষণ ব্যর্থ' : 'Failed to save child'));
+				toast.error(res.error || (t('ui_failed_to_save_child')));
 			}
 		} catch (e: any) {
-			toast.error(e.message || (isBn ? 'সার্ভার এরর' : 'Server error'));
+			toast.error(e.message || (t('p4_server_error_2')));
 		}
 	}
 
 	async function handleSaveGuardian() {
 		if (!selectedChildId) {
-			toast.error(isBn ? 'আগে সন্তান নির্বাচন করুন' : 'Please select a child first');
+			toast.error(t('ui_please_select_a_child_first'));
 			return;
 		}
 		if (!newGuardianName.trim() || !newGuardianPhone.trim()) {
-			toast.error(isBn ? 'অনুমোদিত ব্যক্তির নাম ও ফোন আবশ্যক' : 'Name and phone are required');
+			toast.error(t('ui_name_and_phone_are_required'));
 			return;
 		}
 		try {
@@ -241,23 +241,23 @@
 				phone: newGuardianPhone.trim()
 			});
 			if (res.success) {
-				toast.success(isBn ? 'অনুমোদিত ব্যক্তি যুক্ত হয়েছে!' : 'Authorized guardian added!');
+				toast.success(t('ui_authorized_guardian_added'));
 				showAddGuardianModal = false;
 				newGuardianName = '';
 				newGuardianPhone = auth.user?.phone || '';
 				guardianPhoneTouched = false;
 				await loadChildren();
 			} else {
-				toast.error(res.error || (isBn ? 'সংরক্ষণ ব্যর্থ' : 'Failed to save guardian'));
+				toast.error(res.error || (t('ui_failed_to_save_guardian')));
 			}
 		} catch (e: any) {
-			toast.error(e.message || (isBn ? 'সার্ভার এরর' : 'Server error'));
+			toast.error(e.message || (t('p4_server_error_2')));
 		}
 	}
 
 	async function handleBookKidsRide() {
 		if (!selectedChildId) {
-			toast.error(isBn ? 'দয়া করে একজন সন্তান নির্বাচন করুন' : 'Please select a child profile');
+			toast.error(t('ui_please_select_a_child_profile'));
 			return;
 		}
 
@@ -275,11 +275,11 @@
 
 		if (!pickupAddress?.trim() || !dropoffAddress?.trim()) {
 			if (!pickupAddress?.trim() && !dropoffAddress?.trim()) {
-				toast.error(isBn ? 'পিকআপ ও স্কুল ড্রপ-অফ ঠিকানা নির্বাচন করুন' : 'Please specify both pickup and school drop-off locations');
+				toast.error(t('ui_please_specify_both_pickup_and_school_drop'));
 			} else if (!pickupAddress?.trim()) {
-				toast.error(isBn ? 'পিকআপের শুরুর স্থান বা ঠিকানা লিখুন' : 'Please specify pickup location');
+				toast.error(t('ui_please_specify_pickup_location'));
 			} else {
-				toast.error(isBn ? 'সন্তানের স্কুল বা ড্রপ-অফ গন্তব্য ঠিকানা লিখুন' : 'Please specify school drop-off destination');
+				toast.error(t('ui_please_specify_school_drop_off_destination'));
 			}
 			return;
 		}
@@ -316,9 +316,9 @@
 					currency: 'USD'
 				});
 				if (res.success) {
-					toast.success(isBn ? 'মাসিক স্কুল শিডিউল কনফার্ম হয়েছে!' : 'Recurring school schedule created!');
+					toast.success(t('ui_recurring_school_schedule_created'));
 				} else {
-					toast.error(res.error || (isBn ? 'বুকিং ব্যর্থ' : 'Booking failed'));
+					toast.error(res.error || (t('booking_failed')));
 				}
 			} else {
 				// Instant Ride
@@ -341,11 +341,11 @@
 					toast.success(isBn ? `কিডস সেফরাইড রিকোয়েস্ট সফল! সিক্রেট কোড: ${activeCodeWord}` : `Kids SafeRide requested! Secret Code: ${activeCodeWord}`);
 					if (onBookSuccess) onBookSuccess(res.data);
 				} else {
-					toast.error(res.error || (isBn ? 'বুকিং ব্যর্থ' : 'Booking failed'));
+					toast.error(res.error || (t('booking_failed')));
 				}
 			}
 		} catch (e: any) {
-			toast.error(e.message || (isBn ? 'সার্ভার এরর' : 'Server error'));
+			toast.error(e.message || (t('p4_server_error_2')));
 		} finally {
 			submitting = false;
 		}
@@ -370,7 +370,7 @@
 				? 'bg-white dark:bg-[#00EB79] text-slate-900 dark:text-[#04110D] shadow-sm'
 				: 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'}"
 		>
-			{isBn ? 'একক স্কুল ট্রিপ' : 'Single School Trip'}
+			{t('ui_single_school_trip')}
 		</button>
 		<button
 			type="button"
@@ -379,7 +379,7 @@
 				? 'bg-white dark:bg-[#00EB79] text-slate-900 dark:text-[#04110D] shadow-sm'
 				: 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'}"
 		>
-			{isBn ? 'মাসিক স্কুল শিডিউল' : 'Monthly School Pool'}
+			{t('ui_monthly_school_pool')}
 		</button>
 		<button
 			type="button"
@@ -388,7 +388,7 @@
 				? 'bg-white dark:bg-[#00EB79] text-slate-900 dark:text-[#04110D] shadow-sm'
 				: 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'}"
 		>
-			{isBn ? 'চাইল্ড প্রোফাইল' : 'Child Profiles'}
+			{t('ui_child_profiles')}
 		</button>
 		<button
 			type="button"
@@ -397,7 +397,7 @@
 				? 'bg-white dark:bg-[#00EB79] text-slate-900 dark:text-[#04110D] shadow-sm'
 				: 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'}"
 		>
-			{isBn ? 'স্কুল ম্যানেজমেন্ট' : 'School Hub'}
+			{t('ui_school_hub')}
 		</button>
 	</div>
 
@@ -415,10 +415,10 @@
 					<div>
 						<h2 class="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
 							<Baby class="w-5 h-5 text-[#00EB79]" />
-							{isBn ? 'আপনার সন্তানদের প্রোফাইল' : 'Registered Child Profiles'}
+							{t('ui_registered_child_profiles')}
 						</h2>
 						<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-							{isBn ? 'নিরাপদ স্কুল যাতায়াতের জন্য স্কুলের তথ্য ও অনুমোদিত ব্যক্তির বিবরণ' : 'Safe pickup details and school gate handover contacts'}
+							{t('ui_safe_pickup_details_and_school_gate_handov')}
 						</p>
 					</div>
 					<Button
@@ -426,23 +426,23 @@
 						class="bg-[#00EB79] hover:bg-[#00D16B] text-[#04110D] font-bold text-xs rounded-xl h-9 px-4 cursor-pointer"
 					>
 						<Plus class="w-4 h-4 mr-1" />
-						{isBn ? 'নতুন সন্তান যোগ করুন' : 'Add Child'}
+						{t('ui_add_child')}
 					</Button>
 				</div>
 
 				{#if loadingChildren}
 					<div class="py-12 text-center text-slate-400">
 						<Loader2 class="w-6 h-6 animate-spin mx-auto mb-2 text-[#00EB79]" />
-						{isBn ? 'প্রোফাইল লোড হচ্ছে...' : 'Loading child profiles...'}
+						{t('ui_loading_child_profiles')}
 					</div>
 				{:else if children.length === 0}
 					<div class="py-12 text-center bg-slate-50 dark:bg-white/5 rounded-2xl border border-dashed border-slate-200 dark:border-white/10 p-6 space-y-3">
 						<Baby class="w-10 h-10 text-slate-400 mx-auto" />
 						<p class="text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto">
-							{isBn ? 'এখনো কোনো সন্তানের প্রোফাইল যুক্ত করেননি। নিরাপদ রাইড বুকিংয়ের জন্য সন্তানের প্রোফাইল যুক্ত করুন।' : 'No children added yet. Add your child profile to book safe school rides.'}
+							{t('ui_no_children_added_yet_add_your_child_profi')}
 						</p>
 						<Button onclick={() => (showAddChildModal = true)} class="bg-[#00EB79] hover:bg-[#00D16B] text-[#04110D] font-bold text-xs rounded-xl">
-							<Plus class="w-4 h-4 mr-1" /> {isBn ? 'প্রোফাইল তৈরি করুন' : 'Add Child Profile'}
+							<Plus class="w-4 h-4 mr-1" /> {t('ui_add_child_profile')}
 						</Button>
 					</div>
 				{:else}
@@ -456,11 +456,11 @@
 										</div>
 										<div>
 											<h3 class="font-extrabold text-sm text-slate-900 dark:text-white">{c.full_name}</h3>
-											<p class="text-[11px] text-slate-500 dark:text-slate-400">{c.age ? `${c.age} ${isBn ? 'বছর' : 'yrs'}` : ''} {c.grade_or_class ? `• ${c.grade_or_class}` : ''}</p>
+											<p class="text-[11px] text-slate-500 dark:text-slate-400">{c.age ? `${c.age} ${t('ui_yrs')}` : ''} {c.grade_or_class ? `• ${c.grade_or_class}` : ''}</p>
 										</div>
 									</div>
 									<Badge variant="outline" class="text-[10px] bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400 border-emerald-200">
-										{isBn ? 'সক্রিয়' : 'Active'}
+										{t('active')}
 									</Badge>
 								</div>
 								<div class="text-xs space-y-1 text-slate-600 dark:text-slate-300 pt-1 border-t border-slate-200/60 dark:border-white/10">
@@ -471,7 +471,7 @@
 								<!-- Authorized Handover Persons -->
 								<div class="pt-2 border-t border-slate-200/60 dark:border-white/10">
 									<div class="flex items-center justify-between mb-1.5">
-										<span class="text-[11px] font-bold text-slate-700 dark:text-slate-300">{isBn ? 'অনুমোদিত হস্তান্তরকারী:' : 'Authorized Handover Contacts:'}</span>
+										<span class="text-[11px] font-bold text-slate-700 dark:text-slate-300">{t('ui_authorized_handover_contacts')}</span>
 										<button
 											type="button"
 											onclick={() => {
@@ -480,7 +480,7 @@
 											}}
 											class="text-[10px] font-bold text-[#00EB79] hover:underline cursor-pointer"
 										>
-											+ {isBn ? 'ব্যক্তি যোগ' : 'Add Contact'}
+											+ {t('ui_add_contact')}
 										</button>
 									</div>
 									{#if c.guardians && c.guardians.length > 0}
@@ -495,7 +495,7 @@
 											{/each}
 										</div>
 									{:else}
-										<p class="text-[11px] text-slate-400 italic">{isBn ? 'কোনো নির্দিষ্ট ব্যক্তি যোগ করা নেই (ডিফল্ট: স্কুল গেট)' : 'No specific contacts added (default: school gate)'}</p>
+										<p class="text-[11px] text-slate-400 italic">{t('ui_no_specific_contacts_added_default_school_')}</p>
 									{/if}
 								</div>
 							</div>
@@ -515,9 +515,9 @@
 						<div class="flex items-center justify-between mb-1">
 							<Label class="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
 								<MapPin class="w-3.5 h-3.5 text-emerald-500" />
-								{isBn ? 'পিকআপ লোকেশন (বাসা/বর্তমান অবস্থান)' : 'Pickup Location (Home/Current)'}
+								{t('ui_pickup_location_home_current')}
 							</Label>
-							<span class="text-[10px] text-slate-400">{isBn ? 'ম্যাপ বা টাইপ করে সাজেস্ট থেকে বাছুন' : 'Click map or choose suggestion'}</span>
+							<span class="text-[10px] text-slate-400">{t('ui_click_map_or_choose_suggestion')}</span>
 						</div>
 						<div class="relative">
 							<Input
@@ -540,7 +540,7 @@
 										showPickupSuggestions = false;
 									}
 								}}
-								placeholder={isBn ? 'পিকআপ ঠিকানা লিখুন (যেমন: ধানমন্ডি ২৭)' : 'Enter pickup address (e.g. Dhanmondi 27)'}
+								placeholder={t('ui_enter_pickup_address_e_g_dhanmondi_27')}
 								class="h-10 text-xs rounded-xl bg-white dark:bg-[#04110D] border-slate-200 dark:border-white/10 pr-8"
 							/>
 							{#if pickupAddress}
@@ -579,7 +579,7 @@
 						<div class="flex items-center justify-between mb-1">
 							<Label class="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
 								<School class="w-3.5 h-3.5 text-[#00EB79]" />
-								{isBn ? 'স্কুল / ড্রপ-অফ লোকেশন (গন্তব্য)' : 'School Drop-off Destination'}
+								{t('ui_school_drop_off_destination')}
 							</Label>
 							{#if selectedChild?.school_or_institution_name}
 								<button
@@ -590,7 +590,7 @@
 									}}
 									class="text-[10px] font-bold text-[#00EB79] hover:underline cursor-pointer"
 								>
-									+ {isBn ? 'সন্তানের স্কুল ব্যবহার করুন' : "Use Child's School"}
+									+ {t('ui_use_child_s_school')}
 								</button>
 							{/if}
 						</div>
@@ -615,7 +615,7 @@
 										showDropoffSuggestions = false;
 									}
 								}}
-								placeholder={isBn ? 'স্কুল বা গন্তব্য ঠিকানা লিখুন (যেমন: ভিকারুননিসা স্কুল)' : 'Enter school or drop-off address (e.g. St. Joseph School)'}
+								placeholder={t('ui_enter_school_or_drop_off_address_e_g_st_jo')}
 								class="h-10 text-xs rounded-xl bg-white dark:bg-[#04110D] border-slate-200 dark:border-white/10 pr-8"
 							/>
 							{#if dropoffAddress}
@@ -653,17 +653,17 @@
 				<!-- Child Selector Ribbon -->
 				<div>
 					<div class="flex items-center justify-between mb-2">
-						<Label class="text-xs font-bold text-slate-700 dark:text-slate-300">{isBn ? 'কার জন্য রাইড? (সন্তান নির্বাচন করুন)' : 'Who is riding? (Select Child)'}</Label>
+						<Label class="text-xs font-bold text-slate-700 dark:text-slate-300">{t('ui_who_is_riding_select_child')}</Label>
 						<button type="button" onclick={() => (showAddChildModal = true)} class="text-xs font-bold text-[#00EB79] hover:underline cursor-pointer">
-							+ {isBn ? 'নতুন সন্তান যোগ' : 'Add Child'}
+							+ {t('ui_add_child_2')}
 						</button>
 					</div>
 
 					{#if children.length === 0}
 						<div class="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 flex items-center justify-between text-xs text-amber-800 dark:text-amber-200">
-							<span class="flex items-center gap-1.5"><AlertCircle class="w-4 h-4 shrink-0 text-amber-600" /> {isBn ? 'রাইড বুকিংয়ের আগে সন্তানের প্রোফাইল তৈরি করুন' : 'Add a child profile before requesting a safe ride'}</span>
+							<span class="flex items-center gap-1.5"><AlertCircle class="w-4 h-4 shrink-0 text-amber-600" /> {t('ui_add_a_child_profile_before_requesting_a_sa')}</span>
 							<Button size="sm" onclick={() => (showAddChildModal = true)} class="bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs rounded-lg h-7 px-2">
-								{isBn ? 'যোগ করুন' : 'Add Now'}
+								{t('ui_add_now')}
 							</Button>
 						</div>
 					{:else}
@@ -689,18 +689,16 @@
 					<div class="flex items-center justify-between">
 						<span class="text-xs font-black text-slate-900 dark:text-white flex items-center gap-1.5">
 							<KeyRound class="w-4 h-4 text-[#00EB79]" />
-							{isBn ? 'সিক্রেট কোড-ওয়ার্ড ভেরিফিকেশন' : 'Secret Codeword Authentication'}
+							{t('ui_secret_codeword_authentication')}
 						</span>
 						<Badge class="bg-[#00EB79] text-[#04110D] font-black text-[10px]">
-							{isBn ? 'গ্লোবাল শিশু সুরক্ষা স্ট্যান্ডার্ড' : 'HopSkipDrive Standard'}
+							{t('ui_hopskipdrive_standard')}
 						</Badge>
 					</div>
 
 					<p class="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed flex items-start gap-1.5">
 						<Lightbulb class="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" />
-						<span>{isBn
-							? 'কীভাবে কাজ করে? ড্রাইভার পিকআপ পয়েন্টে এসে আপনার সন্তানকে এই গোপন কোডটি মুখে বলবে। কোড মিললে তবেই সন্তান নিশ্চিত হয়ে গাড়িতে উঠবে।'
-							: 'How it works: The driver must verbally say this secret code to your child before boarding. Prevents getting into any wrong car.'}</span>
+						<span>{t('ui_how_it_works_the_driver_must_verbally_say_')}</span>
 					</p>
 
 					<!-- Codeword Mode Selector -->
@@ -713,7 +711,7 @@
 								: 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'}"
 						>
 							<Bot class="w-3.5 h-3.5 shrink-0" />
-							<span>{isBn ? 'অটো ইউনিক কোড' : 'Auto Generated'}</span>
+							<span>{t('ui_auto_generated')}</span>
 						</button>
 						<button
 							type="button"
@@ -723,7 +721,7 @@
 								: 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'}"
 						>
 							<Pencil class="w-3.5 h-3.5 shrink-0" />
-							<span>{isBn ? 'নিজের পছন্দের কোড বা পিন' : 'Custom Code / PIN'}</span>
+							<span>{t('ui_custom_code_pin')}</span>
 						</button>
 					</div>
 
@@ -731,7 +729,7 @@
 						<!-- Auto Codeword Display + Regenerate -->
 						<div class="flex items-center gap-2">
 							<div class="flex-1 h-10 px-3.5 rounded-xl bg-white dark:bg-[#04110D] border-2 border-[#00EB79]/50 flex items-center justify-between">
-								<span class="text-[11px] font-semibold text-slate-400">{isBn ? 'রাইড কোড:' : 'Trip Code:'}</span>
+								<span class="text-[11px] font-semibold text-slate-400">{t('ui_trip_code')}</span>
 								<span class="text-sm font-black tracking-wider text-[#00EB79] font-mono">{autoGeneratedCode}</span>
 							</div>
 							<Button
@@ -743,7 +741,7 @@
 								}}
 								class="h-10 text-xs rounded-xl cursor-pointer hover:border-[#00EB79] hover:bg-[#00EB79]/10"
 							>
-								<Sparkles class="w-3.5 h-3.5 mr-1 text-[#00EB79]" /> {isBn ? 'নতুন কোড নিন' : 'Shuffle'}
+								<Sparkles class="w-3.5 h-3.5 mr-1 text-[#00EB79]" /> {t('ui_shuffle')}
 							</Button>
 						</div>
 					{:else}
@@ -751,11 +749,11 @@
 						<div class="space-y-1">
 							<Input
 								bind:value={customCodeWord}
-								placeholder={isBn ? 'যেমন: নীল প্রজাপতি বা ৪ ডিজিট পিন (e.g. 5421)' : 'e.g. Blue Falcon or 4-digit PIN'}
+								placeholder={t('ui_e_g_blue_falcon_or_4_digit_pin')}
 								class="h-10 font-black text-xs uppercase tracking-wider rounded-xl bg-white dark:bg-[#04110D] border-[#00EB79]/50"
 							/>
 							<p class="text-[10px] text-slate-400">
-								{isBn ? 'সহজ কোনো শব্দ বা সংখ্যা দিন যা আপনার সন্তান সহজে মনে রাখতে পারে।' : 'Use a simple phrase or number your child can easily remember.'}
+								{t('ui_use_a_simple_phrase_or_number_your_child_c')}
 							</p>
 						</div>
 					{/if}
@@ -764,12 +762,12 @@
 				<!-- Authorized Handover Dropdown -->
 				{#if selectedChild && selectedChild.guardians && selectedChild.guardians.length > 0}
 					<div class="space-y-1.5">
-						<Label class="text-xs font-bold text-slate-700 dark:text-slate-300">{isBn ? 'স্কুলে কার হাতে সন্তানকে হস্তান্তর করা হবে?' : 'Authorized Handover Person at Destination'}</Label>
+						<Label class="text-xs font-bold text-slate-700 dark:text-slate-300">{t('ui_authorized_handover_person_at_destination')}</Label>
 						<select
 							bind:value={selectedGuardianId}
 							class="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#00EB79]"
 						>
-							<option value="">{isBn ? 'স্কুলের প্রধান গেট / দায়িত্বপ্রাপ্ত শিক্ষক (সাধারণ)' : 'School Main Gate / Duty Teacher'}</option>
+							<option value="">{t('ui_school_main_gate_duty_teacher')}</option>
 							{#each selectedChild.guardians as g}
 								<option value={g.id}>{g.full_name} ({g.role_or_relation}) - {g.phone}</option>
 							{/each}
@@ -782,7 +780,7 @@
 					<div class="p-4 rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50/50 dark:bg-white/5 space-y-3">
 						<Label class="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
 							<Calendar class="w-4 h-4 text-[#00EB79]" />
-							{isBn ? 'সাপ্তাহিক স্কুলের দিনসমূহ:' : 'Days of the Week:'}
+							{t('ui_days_of_the_week')}
 						</Label>
 						<div class="flex items-center gap-1.5 flex-wrap">
 							{#each [
@@ -808,11 +806,11 @@
 
 						<div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
 							<div>
-								<Label class="text-[11px] text-slate-500 mb-1 block">{isBn ? 'সকালের পিকআপ সময়:' : 'Morning Pickup Time:'}</Label>
+								<Label class="text-[11px] text-slate-500 mb-1 block">{t('ui_morning_pickup_time')}</Label>
 								<Input type="time" bind:value={recurringPickupTime} class="h-9 text-xs rounded-xl" />
 							</div>
 							<div>
-								<Label class="text-[11px] text-slate-500 mb-1 block">{isBn ? 'ছুটির পিকআপ সময় (ঐচ্ছিক):' : 'Afternoon Return Time:'}</Label>
+								<Label class="text-[11px] text-slate-500 mb-1 block">{t('ui_afternoon_return_time')}</Label>
 								<Input type="time" bind:value={recurringReturnTime} class="h-9 text-xs rounded-xl" />
 							</div>
 						</div>
@@ -823,16 +821,16 @@
 				<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
 					<div class="p-3.5 rounded-xl border border-slate-200/80 dark:border-white/10 flex items-center justify-between">
 						<div>
-							<p class="text-xs font-bold text-slate-900 dark:text-white">{isBn ? 'চাইল্ড কার-সিট (Car Seat)' : 'Child Car Seat'}</p>
-							<p class="text-[10px] text-slate-400">{isBn ? 'বুস্টার বা ইনফ্যান্ট সিটের প্রয়োজন' : 'Booster / Convertible safety seat'}</p>
+							<p class="text-xs font-bold text-slate-900 dark:text-white">{t('ui_child_car_seat')}</p>
+							<p class="text-[10px] text-slate-400">{t('ui_booster_convertible_safety_seat')}</p>
 						</div>
 						<input type="checkbox" bind:checked={carSeatRequired} class="w-4 h-4 accent-[#00EB79] cursor-pointer" />
 					</div>
 
 					<div class="p-3.5 rounded-xl border border-slate-200/80 dark:border-white/10 flex items-center justify-between">
 						<div>
-							<p class="text-xs font-bold text-slate-900 dark:text-white">{isBn ? 'নারী চালক অগ্রাধিকার' : 'Female CareDriver'}</p>
-							<p class="text-[10px] text-slate-400">{isBn ? 'ভেরিফায়েড নারী চালক ম্যাচিং' : 'Prefer verified female captain'}</p>
+							<p class="text-xs font-bold text-slate-900 dark:text-white">{t('ui_female_caredriver')}</p>
+							<p class="text-[10px] text-slate-400">{t('ui_prefer_verified_female_captain')}</p>
 						</div>
 						<input type="checkbox" bind:checked={preferFemaleDriver} class="w-4 h-4 accent-[#00EB79] cursor-pointer" />
 					</div>
@@ -847,17 +845,17 @@
 					>
 						{#if submitting}
 							<Loader2 class="w-4 h-4 animate-spin" />
-							{isBn ? 'বুকিং হচ্ছে...' : 'Processing...'}
+							{t('ui_processing_2')}
 						{:else}
 							<ShieldCheck class="w-5 h-5" />
 							{subTab === 'recurring'
-								? isBn ? 'মাসিক স্কুল শিডিউল কনফার্ম করুন' : 'Confirm Monthly School Schedule'
-								: isBn ? 'কিডস সেফরাইড রিকোয়েস্ট করুন' : 'Request Kids SafeRide'}
+								? t('ui_confirm_monthly_school_schedule')
+								: t('ui_request_kids_saferide')}
 						{/if}
 					</Button>
 					<div class="flex items-center justify-center gap-2 text-[10px] text-slate-400 font-semibold">
 						<KeyRound class="w-3 h-3 text-[#00EB79]" />
-						<span>{isBn ? 'ট্রিপ অথেন্টিকেশন কোড:' : 'Trip Auth Codeword:'}</span>
+						<span>{t('ui_trip_auth_codeword')}</span>
 						<span class="font-mono font-bold text-[#00EB79] tracking-wider">{activeCodeWord}</span>
 					</div>
 				</div>
@@ -872,40 +870,40 @@
 		<Dialog.Header>
 			<Dialog.Title class="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
 				<Baby class="w-5 h-5 text-[#00EB79]" />
-				{isBn ? 'সন্তানের নতুন প্রোফাইল তৈরি করুন' : 'Add Child Profile'}
+				{t('ui_add_child_profile_2')}
 			</Dialog.Title>
 		</Dialog.Header>
 		<div class="space-y-3.5 py-2">
 			<div>
-				<Label class="text-xs font-bold mb-1 block">{isBn ? 'সন্তানের পুরো নাম *' : 'Child Full Name *'}</Label>
-				<Input bind:value={newChildName} placeholder={isBn ? 'যেমন: সামিন করিম' : 'e.g. Liam Smith'} class="h-9 text-xs rounded-xl" />
+				<Label class="text-xs font-bold mb-1 block">{t('ui_child_full_name')}</Label>
+				<Input bind:value={newChildName} placeholder={t('ui_e_g_liam_smith')} class="h-9 text-xs rounded-xl" />
 			</div>
 			<div class="grid grid-cols-2 gap-2">
 				<div>
-					<Label class="text-xs font-bold mb-1 block">{isBn ? 'বয়স' : 'Age'}</Label>
+					<Label class="text-xs font-bold mb-1 block">{t('ui_age')}</Label>
 					<Input type="number" bind:value={newChildAge} placeholder="8" class="h-9 text-xs rounded-xl" />
 				</div>
 				<div>
-					<Label class="text-xs font-bold mb-1 block">{isBn ? 'শ্রেণি / গ্রেড' : 'Grade / Class'}</Label>
-					<Input bind:value={newGrade} placeholder={isBn ? 'যেমন: Grade 3' : 'e.g. 3rd Grade'} class="h-9 text-xs rounded-xl" />
+					<Label class="text-xs font-bold mb-1 block">{t('ui_grade_class')}</Label>
+					<Input bind:value={newGrade} placeholder={t('ui_e_g_3rd_grade')} class="h-9 text-xs rounded-xl" />
 				</div>
 			</div>
 			<div>
-				<Label class="text-xs font-bold mb-1 block">{isBn ? 'স্কুল বা প্রতিষ্ঠানের নাম *' : 'School or Campus Name *'}</Label>
-				<Input bind:value={newSchoolName} placeholder={isBn ? 'যেমন: সেন্ট যোসেফ হায়ার সেকেন্ডারি স্কুল' : 'e.g. St. Joseph Elementary'} class="h-9 text-xs rounded-xl" />
+				<Label class="text-xs font-bold mb-1 block">{t('ui_school_or_campus_name')}</Label>
+				<Input bind:value={newSchoolName} placeholder={t('ui_e_g_st_joseph_elementary')} class="h-9 text-xs rounded-xl" />
 			</div>
 			<div>
-				<Label class="text-xs font-bold mb-1 block">{isBn ? 'জরুরি যোগাযোগের ফোন নম্বর *' : 'Emergency Contact Phone *'}</Label>
+				<Label class="text-xs font-bold mb-1 block">{t('ui_emergency_contact_phone')}</Label>
 				<Input bind:value={newEmergencyPhone} oninput={() => (emergencyPhoneTouched = true)} placeholder="+1 555-0199" class="h-9 text-xs rounded-xl" />
 			</div>
 			<div>
-				<Label class="text-xs font-bold mb-1 block">{isBn ? 'অ্যালার্জি বা বিশেষ নির্দেশনা (ঐচ্ছিক)' : 'Medical / Allergy Notes (Optional)'}</Label>
-				<Input bind:value={newAllergyNotes} placeholder={isBn ? 'যেমন: গাড়ির পেছনের সিটে মোশন সিকনেস' : 'e.g. Motion sickness on backseat'} class="h-9 text-xs rounded-xl" />
+				<Label class="text-xs font-bold mb-1 block">{t('ui_medical_allergy_notes_optional')}</Label>
+				<Input bind:value={newAllergyNotes} placeholder={t('ui_e_g_motion_sickness_on_backseat')} class="h-9 text-xs rounded-xl" />
 			</div>
 		</div>
 		<Dialog.Footer class="pt-2">
-			<Button variant="outline" onclick={() => (showAddChildModal = false)} class="rounded-xl text-xs font-bold">{isBn ? 'বাতিল' : 'Cancel'}</Button>
-			<Button onclick={handleSaveChild} class="bg-[#00EB79] hover:bg-[#00D16B] text-[#04110D] font-black text-xs rounded-xl px-5">{isBn ? 'সংরক্ষণ করুন' : 'Save Profile'}</Button>
+			<Button variant="outline" onclick={() => (showAddChildModal = false)} class="rounded-xl text-xs font-bold">{t('p4_cancel')}</Button>
+			<Button onclick={handleSaveChild} class="bg-[#00EB79] hover:bg-[#00D16B] text-[#04110D] font-black text-xs rounded-xl px-5">{t('ui_save_profile')}</Button>
 		</Dialog.Footer>
 	</Dialog.Content>
 </Dialog.Root>
@@ -916,34 +914,34 @@
 		<Dialog.Header>
 			<Dialog.Title class="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
 				<UserCheck class="w-5 h-5 text-[#00EB79]" />
-				{isBn ? 'অনুমোদিত হস্তান্তর ব্যক্তি যোগ' : 'Add Handover Contact'}
+				{t('ui_add_handover_contact')}
 			</Dialog.Title>
 		</Dialog.Header>
 		<div class="space-y-3.5 py-2">
 			<div>
-				<Label class="text-xs font-bold mb-1 block">{isBn ? 'পূর্ণ নাম *' : 'Full Name *'}</Label>
-				<Input bind:value={newGuardianName} placeholder={isBn ? 'যেমন: মি. সালাম (হেড সিকিউরিটি)' : 'e.g. Mr. Robert (Gate Security)'} class="h-9 text-xs rounded-xl" />
+				<Label class="text-xs font-bold mb-1 block">{t('ui_full_name_3')}</Label>
+				<Input bind:value={newGuardianName} placeholder={t('ui_e_g_mr_robert_gate_security')} class="h-9 text-xs rounded-xl" />
 			</div>
 			<div>
-				<Label class="text-xs font-bold mb-1 block">{isBn ? 'পদবি বা সম্পর্ক' : 'Role or Relation'}</Label>
+				<Label class="text-xs font-bold mb-1 block">{t('ui_role_or_relation')}</Label>
 				<select
 					bind:value={newGuardianRole}
 					class="w-full h-9 px-3 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 text-xs text-slate-900 dark:text-white"
 				>
-					<option value="school_guard">{isBn ? 'স্কুল গেটম্যান / সিকিউরিটি' : 'School Gatekeeper / Security'}</option>
-					<option value="teacher">{isBn ? 'ক্লাস টিচার / শিক্ষক' : 'Class Teacher / School Staff'}</option>
-					<option value="relative">{isBn ? 'আত্মীয় / দাদা-দাদি' : 'Relative / Grandparent'}</option>
-					<option value="daycare">{isBn ? 'ডে-কেয়ার ইনচার্জ' : 'Daycare Staff'}</option>
+					<option value="school_guard">{t('ui_school_gatekeeper_security')}</option>
+					<option value="teacher">{t('ui_class_teacher_school_staff')}</option>
+					<option value="relative">{t('ui_relative_grandparent')}</option>
+					<option value="daycare">{t('ui_daycare_staff')}</option>
 				</select>
 			</div>
 			<div>
-				<Label class="text-xs font-bold mb-1 block">{isBn ? 'মোবাইল নম্বর *' : 'Phone Number *'}</Label>
+				<Label class="text-xs font-bold mb-1 block">{t('ui_phone_number')}</Label>
 				<Input bind:value={newGuardianPhone} oninput={() => (guardianPhoneTouched = true)} placeholder="+1 555-0199" class="h-9 text-xs rounded-xl" />
 			</div>
 		</div>
 		<Dialog.Footer class="pt-2">
-			<Button variant="outline" onclick={() => (showAddGuardianModal = false)} class="rounded-xl text-xs font-bold">{isBn ? 'বাতিল' : 'Cancel'}</Button>
-			<Button onclick={handleSaveGuardian} class="bg-[#00EB79] hover:bg-[#00D16B] text-[#04110D] font-black text-xs rounded-xl px-5">{isBn ? 'যুক্ত করুন' : 'Add Contact'}</Button>
+			<Button variant="outline" onclick={() => (showAddGuardianModal = false)} class="rounded-xl text-xs font-bold">{t('p4_cancel')}</Button>
+			<Button onclick={handleSaveGuardian} class="bg-[#00EB79] hover:bg-[#00D16B] text-[#04110D] font-black text-xs rounded-xl px-5">{t('ui_add_contact_2')}</Button>
 		</Dialog.Footer>
 	</Dialog.Content>
 </Dialog.Root>

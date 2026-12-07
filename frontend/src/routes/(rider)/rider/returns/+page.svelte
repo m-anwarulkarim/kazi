@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import { Card, CardContent, CardHeader, CardTitle } from '$lib/components/ui/card/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
@@ -28,7 +28,7 @@
 		try {
 			const res = await api.put(`/verticals/drivers/returns/${id}/status`, { action });
 			if (res.success) {
-				toast.success(isBn ? 'রিটার্ন স্ট্যাটাস আপডেট হয়েছে' : 'Return status updated');
+				toast.success(t('ui_return_status_updated'));
 				await loadQueue();
 			} else {
 				toast.error(res.error || 'Could not update return');
@@ -42,7 +42,7 @@
 </script>
 
 <svelte:head>
-	<title>{isBn ? 'রিভার্স রিটার্ন পিকআপ — KAZI Rider' : 'Reverse Return Pickups — KAZI Rider'}</title>
+	<title>{t('ui_reverse_return_pickups_kazi_rider')}</title>
 </svelte:head>
 
 <div class="space-y-6">
@@ -50,22 +50,22 @@
 		<div>
 			<h1 class="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
 				<RotateCcw class="w-6 h-6 text-[#00EB79]" />
-				{isBn ? 'রিভার্স রিটার্ন পিকআপ কিউ' : 'Reverse Logistics Return Pickups'}
+				{t('ui_reverse_logistics_return_pickups')}
 			</h1>
 			<p class="text-xs sm:text-sm text-slate-500 mt-1">
-				{isBn ? 'কাস্টমারের বাসা থেকে রিটার্ন পার্সেল সংগ্রহ করে মার্চেন্ট স্টোরে পৌঁছে দিন' : 'Collect return parcels from customers and hand over to the merchant'}
+				{t('ui_collect_return_parcels_from_customers_and_')}
 			</p>
 		</div>
 		<Button variant="outline" size="sm" onclick={loadQueue} class="rounded-xl text-xs font-bold gap-1.5 cursor-pointer">
 			<RefreshCw class="w-3.5 h-3.5 {loading ? 'animate-spin' : ''}" />
-			{isBn ? 'রিফ্রেশ' : 'Refresh'}
+			{t('refresh')}
 		</Button>
 	</div>
 
 	<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
 		{#if returns.length === 0 && !loading}
 			<Card class="md:col-span-2 rounded-3xl p-10 text-center text-xs text-slate-500">
-				{isBn ? 'এই মুহূর্তে কোনো রিটার্ন পিকআপ রিকোয়েস্ট নেই' : 'No active reverse pickup tasks right now'}
+				{t('ui_no_active_reverse_pickup_tasks_right_now')}
 			</Card>
 		{:else}
 			{#each returns as rt (rt.id)}
@@ -96,16 +96,16 @@
 						<div class="flex flex-wrap gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
 							{#if rt.status === 'requested'}
 								<Button size="sm" disabled={updatingId === rt.id} onclick={() => advanceReturn(rt.id, 'accept_pickup')} class="rounded-xl bg-[#00EB79] text-[#04110D] font-bold text-xs cursor-pointer">
-									{isBn ? 'পিকআপ গ্রহণ করুন' : 'Accept Return Pickup'}
+									{t('ui_accept_return_pickup')}
 								</Button>
 							{:else if rt.status === 'pickup_scheduled'}
 								<Button size="sm" disabled={updatingId === rt.id} onclick={() => advanceReturn(rt.id, 'picked_up')} class="rounded-xl bg-indigo-600 text-white font-bold text-xs cursor-pointer">
-									{isBn ? 'পার্সেল সংগ্রহ করেছি' : 'Mark Picked Up'}
+									{t('ui_mark_picked_up')}
 								</Button>
 							{:else if rt.status === 'picked_up'}
 								<Button size="sm" disabled={updatingId === rt.id} onclick={() => advanceReturn(rt.id, 'delivered_to_merchant')} class="rounded-xl bg-emerald-600 text-white font-bold text-xs cursor-pointer">
 									<CheckCircle2 class="w-3.5 h-3.5 mr-1" />
-									{isBn ? 'মার্চেন্টে জমা দিয়েছি' : 'Delivered to Merchant'}
+									{t('ui_delivered_to_merchant')}
 								</Button>
 							{/if}
 						</div>

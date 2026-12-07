@@ -1,5 +1,6 @@
 <!-- Merchant booking rules: hours, slot length, turn times, buffers, pacing, guest table choice. -->
 <script lang="ts">
+	import { t } from '$lib/i18n/index.svelte.js';
 	import { Switch } from '$lib/components/ui/switch/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Plus, Trash2, Copy, Save, Loader2 } from 'lucide-svelte';
@@ -108,39 +109,39 @@
 
 	<section class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
 		<div class="space-y-1">
-			<label class={labelCls} for="bs-interval">{isBn ? 'স্লটের ব্যবধান' : 'Time slots every'}</label>
+			<label class={labelCls} for="bs-interval">{t('ui_time_slots_every')}</label>
 			<select id="bs-interval" bind:value={s.slot_interval_min} class={inputCls}>
 				{#each [10, 15, 20, 30, 60] as m}
-					<option value={m}>{m} {isBn ? 'মিনিট' : 'min'}</option>
+					<option value={m}>{m} {t('min')}</option>
 				{/each}
 			</select>
 		</div>
 		<div class="space-y-1">
-			<label class={labelCls} for="bs-buffer">{isBn ? 'পরিষ্কারের সময় (মিনিট)' : 'Cleaning buffer (min)'}</label>
+			<label class={labelCls} for="bs-buffer">{t('ui_cleaning_buffer_min')}</label>
 			<input id="bs-buffer" type="number" min="0" max="60" bind:value={s.buffer_min} class={inputCls} />
 		</div>
 		<div class="space-y-1">
-			<label class={labelCls} for="bs-lead">{isBn ? 'কমপক্ষে কত আগে (মিনিট)' : 'Minimum notice (min)'}</label>
+			<label class={labelCls} for="bs-lead">{t('ui_minimum_notice_min')}</label>
 			<input id="bs-lead" type="number" min="0" max="1440" bind:value={s.min_lead_min} class={inputCls} />
 		</div>
 		<div class="space-y-1">
-			<label class={labelCls} for="bs-adv">{isBn ? 'সর্বোচ্চ কতদিন আগে' : 'Book up to (days ahead)'}</label>
+			<label class={labelCls} for="bs-adv">{t('ui_book_up_to_days_ahead')}</label>
 			<input id="bs-adv" type="number" min="1" max="365" bind:value={s.max_advance_days} class={inputCls} />
 		</div>
 		<div class="space-y-1">
-			<label class={labelCls} for="bs-hold">{isBn ? 'দেরিতে আসলে টেবিল ধরে রাখুন (মিনিট)' : 'Hold table for late guests (min)'}</label>
+			<label class={labelCls} for="bs-hold">{t('ui_hold_table_for_late_guests_min')}</label>
 			<input id="bs-hold" type="number" min="0" max="120" bind:value={s.hold_no_show_min} class={inputCls} />
 		</div>
 		<div class="space-y-1">
-			<label class={labelCls} for="bs-party">{isBn ? 'অনলাইনে সর্বোচ্চ অতিথি' : 'Largest online party'}</label>
+			<label class={labelCls} for="bs-party">{t('ui_largest_online_party')}</label>
 			<input id="bs-party" type="number" min="1" max="80" bind:value={s.max_party_size} class={inputCls} />
 		</div>
 		<div class="space-y-1">
-			<label class={labelCls} for="bs-covers">{isBn ? 'প্রতি স্লটে সর্বোচ্চ অতিথি' : 'Max guests arriving per slot'}</label>
-			<input id="bs-covers" type="number" min="1" placeholder={isBn ? 'সীমা নেই' : 'No limit'} bind:value={coversText} class={inputCls} />
+			<label class={labelCls} for="bs-covers">{t('ui_max_guests_arriving_per_slot')}</label>
+			<input id="bs-covers" type="number" min="1" placeholder={t('ui_no_limit')} bind:value={coversText} class={inputCls} />
 		</div>
 		<div class="space-y-1">
-			<label class={labelCls} for="bs-tz">{isBn ? 'টাইমজোন' : 'Timezone'}</label>
+			<label class={labelCls} for="bs-tz">{t('ui_timezone')}</label>
 			<input id="bs-tz" list="bs-zones" bind:value={s.timezone} class={inputCls} />
 			<datalist id="bs-zones">
 				{#each ZONES as z}<option value={z}></option>{/each}
@@ -150,18 +151,18 @@
 
 	<section class="rounded-2xl border border-slate-200 dark:border-slate-800 p-4 space-y-3">
 		<div>
-			<h3 class="text-sm font-extrabold text-slate-900 dark:text-white">{isBn ? 'অতিথিরা কতক্ষণ বসেন' : 'How long guests stay'}</h3>
-			<p class="text-[11px] text-slate-500">{isBn ? 'দলের আকার অনুযায়ী টেবিল কতক্ষণ আটকে থাকবে' : 'How long a table is held, by party size'}</p>
+			<h3 class="text-sm font-extrabold text-slate-900 dark:text-white">{t('ui_how_long_guests_stay')}</h3>
+			<p class="text-[11px] text-slate-500">{t('ui_how_long_a_table_is_held_by_party_size')}</p>
 		</div>
 		<div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
 			{#each turnRows as row, i}
 				<div class="flex items-center gap-2 text-sm">
-					<span class="text-slate-500 shrink-0">{isBn ? 'সর্বোচ্চ' : 'Up to'}</span>
-					<input type="number" min="1" max="80" bind:value={row.party} class="{inputCls} w-16!" aria-label={isBn ? 'অতিথি' : 'guests'} />
-					<span class="text-slate-500 shrink-0">{isBn ? 'জন →' : 'guests →'}</span>
-					<input type="number" min="15" max="480" step="5" bind:value={row.minutes} class="{inputCls} w-20!" aria-label={isBn ? 'মিনিট' : 'minutes'} />
-					<span class="text-slate-500 shrink-0">{isBn ? 'মিনিট' : 'min'}</span>
-					<button type="button" class="p-1.5 text-slate-400 hover:text-rose-500 cursor-pointer" onclick={() => turnRows.splice(i, 1)} aria-label={isBn ? 'মুছুন' : 'Remove'}>
+					<span class="text-slate-500 shrink-0">{t('ui_up_to')}</span>
+					<input type="number" min="1" max="80" bind:value={row.party} class="{inputCls} w-16!" aria-label={t('ui_guests')} />
+					<span class="text-slate-500 shrink-0">{t('ui_guests_2')}</span>
+					<input type="number" min="15" max="480" step="5" bind:value={row.minutes} class="{inputCls} w-20!" aria-label={t('ui_minutes')} />
+					<span class="text-slate-500 shrink-0">{t('min')}</span>
+					<button type="button" class="p-1.5 text-slate-400 hover:text-rose-500 cursor-pointer" onclick={() => turnRows.splice(i, 1)} aria-label={t('remove')}>
 						<Trash2 class="w-4 h-4" />
 					</button>
 				</div>
@@ -170,23 +171,23 @@
 		<div class="flex flex-wrap items-center gap-3 text-sm">
 			<Button type="button" variant="outline" size="sm" class="rounded-xl gap-1 cursor-pointer" onclick={() => turnRows.push({ party: (turnRows.at(-1)?.party ?? 0) + 2, minutes: 90 })}>
 				<Plus class="w-3.5 h-3.5" />
-				{isBn ? 'সারি যোগ' : 'Add row'}
+				{t('ui_add_row')}
 			</Button>
-			<span class="text-slate-500">{isBn ? 'এর চেয়ে বড় দল:' : 'Larger parties:'}</span>
-			<input type="number" min="15" max="480" step="5" bind:value={turnDefault} class="{inputCls} w-20!" aria-label={isBn ? 'বড় দলের মিনিট' : 'minutes for larger parties'} />
-			<span class="text-slate-500">{isBn ? 'মিনিট' : 'min'}</span>
+			<span class="text-slate-500">{t('ui_larger_parties')}</span>
+			<input type="number" min="15" max="480" step="5" bind:value={turnDefault} class="{inputCls} w-20!" aria-label={t('ui_minutes_for_larger_parties')} />
+			<span class="text-slate-500">{t('min')}</span>
 		</div>
 	</section>
 
 	<section class="rounded-2xl border border-slate-200 dark:border-slate-800 p-4 space-y-3">
 		<div class="flex flex-wrap items-center justify-between gap-2">
 			<div>
-				<h3 class="text-sm font-extrabold text-slate-900 dark:text-white">{isBn ? 'বসার সময়সূচি' : 'Seating hours'}</h3>
-				<p class="text-[11px] text-slate-500">{isBn ? 'কোনো সময় না দিলে সেদিন বুকিং বন্ধ। রাত ১২টা পার হলেও চলবে (যেমন ১৮:০০–০২:০০)।' : 'No period = closed that day. Late nights work too (e.g. 18:00–02:00).'}</p>
+				<h3 class="text-sm font-extrabold text-slate-900 dark:text-white">{t('ui_seating_hours')}</h3>
+				<p class="text-[11px] text-slate-500">{t('ui_no_period_closed_that_day_late_nights_work')}</p>
 			</div>
 			<Button type="button" variant="outline" size="sm" class="rounded-xl gap-1 cursor-pointer" onclick={copyMondayToAll}>
 				<Copy class="w-3.5 h-3.5" />
-				{isBn ? 'সোমবারের মতো সব দিন' : 'Copy Monday to all'}
+				{t('ui_copy_monday_to_all')}
 			</Button>
 		</div>
 		<div class="divide-y divide-slate-100 dark:divide-slate-800">
@@ -194,14 +195,14 @@
 				<div class="flex flex-wrap items-center gap-2 py-2">
 					<span class="w-14 text-sm font-bold text-slate-700 dark:text-slate-200">{isBn ? DAY_LABEL[d][1] : DAY_LABEL[d][0]}</span>
 					{#if s.service_hours[d].length === 0}
-						<span class="text-xs font-semibold text-rose-500">{isBn ? 'বন্ধ' : 'Closed'}</span>
+						<span class="text-xs font-semibold text-rose-500">{t('ui_closed')}</span>
 					{/if}
 					{#each s.service_hours[d] as win, wi}
 						<span class="inline-flex items-center gap-1 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-2 py-1">
-							<input type="time" bind:value={win.open} class="bg-transparent text-sm focus:outline-none" aria-label={isBn ? 'খোলা' : 'opens'} />
+							<input type="time" bind:value={win.open} class="bg-transparent text-sm focus:outline-none" aria-label={t('ui_opens')} />
 							<span class="text-slate-400">–</span>
-							<input type="time" bind:value={win.close} class="bg-transparent text-sm focus:outline-none" aria-label={isBn ? 'বন্ধ' : 'closes'} />
-							<button type="button" class="p-0.5 text-slate-400 hover:text-rose-500 cursor-pointer" onclick={() => s.service_hours[d].splice(wi, 1)} aria-label={isBn ? 'মুছুন' : 'Remove'}>
+							<input type="time" bind:value={win.close} class="bg-transparent text-sm focus:outline-none" aria-label={t('ui_closes')} />
+							<button type="button" class="p-0.5 text-slate-400 hover:text-rose-500 cursor-pointer" onclick={() => s.service_hours[d].splice(wi, 1)} aria-label={t('remove')}>
 								<Trash2 class="w-3.5 h-3.5" />
 							</button>
 						</span>
@@ -212,7 +213,7 @@
 							class="inline-flex items-center gap-1 text-xs font-bold text-[#00995a] hover:underline cursor-pointer"
 							onclick={() => s.service_hours[d].push(s.service_hours[d].length ? { open: '18:00', close: '23:00' } : { open: '12:00', close: '23:00' })}
 						>
-							<Plus class="w-3.5 h-3.5" />{isBn ? 'সময় যোগ' : 'Add period'}
+							<Plus class="w-3.5 h-3.5" />{t('ui_add_period')}
 						</button>
 					{/if}
 				</div>
@@ -223,7 +224,7 @@
 	<div class="flex justify-end">
 		<Button type="submit" disabled={saving} class="rounded-xl bg-[#00EB79] text-[#04110D] hover:bg-[#00c766] font-bold gap-2 cursor-pointer">
 			{#if saving}<Loader2 class="w-4 h-4 animate-spin" />{:else}<Save class="w-4 h-4" />{/if}
-			{isBn ? 'বুকিং সেটিংস সেভ করুন' : 'Save booking settings'}
+			{t('ui_save_booking_settings')}
 		</Button>
 	</div>
 </form>

@@ -118,7 +118,7 @@
 							class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white dark:bg-[#0d281f] border border-emerald-200/80 dark:border-white/10 text-emerald-700 dark:text-[#00EB79] font-bold hover:brightness-95 cursor-pointer transition-all shrink-0"
 						>
 							<ArrowLeft class="w-3.5 h-3.5" />
-							<span>{isBn ? 'পেছনে' : 'Back'}</span>
+							<span>{t('co_back')}</span>
 						</button>
 					{/if}
 
@@ -128,7 +128,7 @@
 							onclick={() => onCategoryBreadcrumbClick(-1)}
 							class="px-1.5 py-0.5 rounded-md text-slate-600 dark:text-slate-300 hover:text-emerald-700 dark:hover:text-[#00EB79] cursor-pointer transition-colors"
 						>
-							{isBn ? 'সব ক্যাটাগরি' : 'All Categories'}
+							{t('p4_all_categories')}
 						</button>
 
 						{#each categoryPath as crumb, idx (crumb.id)}
@@ -161,18 +161,18 @@
 							onclick={() => onOpenCategoryPage(currentActiveNode!.slug)}
 							class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/90 dark:bg-white/10 border border-slate-200/80 dark:border-white/10 text-[11px] font-bold text-slate-700 dark:text-slate-200 hover:border-[#00EB79] hover:text-emerald-700 dark:hover:text-[#00EB79] cursor-pointer transition-colors"
 						>
-							<span>{isBn ? 'পৃষ্ঠা দেখুন' : 'View Page'}</span>
+							<span>{t('ui_view_page')}</span>
 							<ExternalLink class="w-3 h-3" />
 						</button>
 					{/if}
 					<button
 						type="button"
 						onclick={onCategoryReset}
-						aria-label={isBn ? 'রিসেট করুন' : 'Reset'}
+						aria-label={t('ui_reset')}
 						class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer transition-colors"
 					>
 						<X class="w-3.5 h-3.5" />
-						<span class="hidden sm:inline">{isBn ? 'রিসেট' : 'Reset'}</span>
+						<span class="hidden sm:inline">{t('reset')}</span>
 					</button>
 				</div>
 			</div>

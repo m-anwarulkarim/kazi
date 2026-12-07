@@ -58,7 +58,7 @@
         <div class="p-4 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2.5">
           <div class="flex items-center justify-between gap-3">
             <span class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider shrink-0">
-              {i18n.isBangla ? 'আগের মান' : 'Current'}
+              {t('ui_current_2')}
             </span>
             <span class="text-xs font-semibold text-slate-500 line-through truncate">{oldValue || '—'}</span>
           </div>
@@ -67,16 +67,14 @@
           </div>
           <div class="flex items-center justify-between gap-3">
             <span class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider shrink-0">
-              {i18n.isBangla ? 'নতুন মান' : 'New'}
+              {t('ui_new_2')}
             </span>
             <span class="text-sm font-bold text-[#5B4DFF] truncate">{newValue}</span>
           </div>
         </div>
 
         <p class="text-[11px] text-slate-500 leading-relaxed">
-          {i18n.isBangla
-            ? 'এই পরিবর্তনটি অ্যাডমিন অ্যাক্টিভিটি লগে রেকর্ড থাকবে।'
-            : 'This change will be recorded in the admin activity log.'}
+          {t('ui_this_change_will_be_recorded_in_the_admin_')}
         </p>
 
         <div class="flex items-center justify-end gap-2.5 pt-2">
@@ -95,9 +93,9 @@
           >
             {#if saving}
               <RefreshCw class="w-3.5 h-3.5 animate-spin" />
-              <span>{i18n.isBangla ? 'সেভ হচ্ছে...' : 'Saving...'}</span>
+              <span>{t('ui_saving')}</span>
             {:else}
-              <span>{i18n.isBangla ? 'নিশ্চিত করুন' : 'Confirm'}</span>
+              <span>{t('p4_confirm')}</span>
             {/if}
           </Button>
         </div>

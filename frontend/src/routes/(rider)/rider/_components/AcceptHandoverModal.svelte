@@ -89,9 +89,7 @@
 
       if (res.success && res.data) {
         toast.success(
-          i18n.isBangla
-            ? "অর্ডার সফলভাবে গ্রহণ করা হয়েছে! এটি আপনার অ্যাক্টিভ ডেলিভারিতে যুক্ত হয়েছে।"
-            : "Emergency handover accepted! The order is now in your active deliveries."
+          t('ui_emergency_handover_accepted_the_order_is_n')
         );
         stopCamera();
         onSuccess(res.data);
@@ -211,13 +209,13 @@
           </div>
           <div>
             <h3 class="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
-              <span>{i18n.isBangla ? "সহকর্মীর অর্ডার গ্রহণ" : "Accept Emergency Handover"}</span>
+              <span>{t('ui_accept_emergency_handover')}</span>
               <span class="inline-flex px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300">
                 +৳২০ বোনাস
               </span>
             </h3>
             <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              {i18n.isBangla ? "৪-ডিজিট পিন বা QR কোড স্ক্যান করে অর্ডার নিন" : "Enter 4-digit PIN or scan QR code to adopt order"}
+              {t('ui_enter_4_digit_pin_or_scan_qr_code_to_adopt')}
             </p>
           </div>
         </div>
@@ -250,7 +248,7 @@
               <div class="absolute inset-8 border-2 border-dashed border-emerald-400 rounded-2xl pointer-events-none animate-pulse"></div>
             </div>
             <p class="text-xs text-slate-500 dark:text-slate-400">
-              {i18n.isBangla ? "সহকর্মী রাইডারের ফোনের QR কোডটি ক্যামেরার সামনে ধরুন" : "Point camera at colleague's Handover QR code"}
+              {t('ui_point_camera_at_colleague_s_handover_qr_co')}
             </p>
             <Button
               variant="outline"
@@ -258,7 +256,7 @@
               class="rounded-xl text-xs font-bold"
               onclick={stopCamera}
             >
-              {i18n.isBangla ? "ক্যামেরা বন্ধ করুন / পিন লিখুন" : "Close Camera / Enter PIN"}
+              {t('ui_close_camera_enter_pin')}
             </Button>
           </div>
         {:else}
@@ -266,7 +264,7 @@
           <div class="space-y-4">
             <div class="text-center space-y-2">
               <p class="text-xs font-bold text-slate-700 dark:text-slate-300">
-                {i18n.isBangla ? "সহকর্মীর ৪-ডিজিটের হ্যান্ডওভার পিন দিন" : "Enter Colleague's 4-Digit Handover PIN"}
+                {t('ui_enter_colleague_s_4_digit_handover_pin')}
               </p>
               <!-- 4 Box Input -->
               <div class="flex items-center justify-center gap-3">
@@ -292,7 +290,7 @@
                 <div class="w-full border-t border-slate-100 dark:border-slate-800"></div>
               </div>
               <span class="relative px-3 bg-white dark:bg-slate-900 text-[11px] font-bold text-slate-400 uppercase">
-                {i18n.isBangla ? "অথবা" : "OR"}
+                {t('ui_or')}
               </span>
             </div>
 
@@ -303,7 +301,7 @@
               onclick={startCamera}
             >
               <Camera class="w-4 h-4 text-emerald-600" />
-              <span>{i18n.isBangla ? "QR কোড স্ক্যান করুন" : "Scan Colleague's QR Code"}</span>
+              <span>{t('ui_scan_colleague_s_qr_code')}</span>
             </Button>
           </div>
         {/if}
@@ -317,7 +315,7 @@
             class="inline-flex items-center justify-center gap-2 w-full py-2.5 px-4 rounded-2xl bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/40 dark:hover:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300 text-xs font-bold border border-indigo-200 dark:border-indigo-800 transition-colors shadow-2xs"
           >
             <Navigation class="w-4 h-4 text-indigo-600 animate-pulse" />
-            <span>{i18n.isBangla ? "সহকর্মীর লোকেশনে গুগল ম্যাপস ডিরেকশন" : "Directions to Colleague (Google Maps)"}</span>
+            <span>{t('ui_directions_to_colleague_google_maps')}</span>
           </a>
         {/if}
 
@@ -325,18 +323,14 @@
         <div class="p-4 rounded-2xl bg-gradient-to-r from-emerald-50/80 to-teal-50/80 dark:from-emerald-950/30 dark:to-teal-950/30 border border-emerald-200/80 dark:border-emerald-800/40 text-xs text-slate-700 dark:text-slate-300 space-y-1.5">
           <div class="flex items-center gap-1.5 font-bold text-emerald-800 dark:text-emerald-300">
             <Sparkles class="w-4 h-4 text-emerald-600" />
-            <span>{i18n.isBangla ? "রেসকিউ পুরস্কার ও নিয়মাবলী:" : "Rescue Reward & Policy:"}</span>
+            <span>{t('ui_rescue_reward_policy')}</span>
           </div>
           <ul class="text-[11px] text-slate-600 dark:text-slate-400 space-y-1 list-disc pl-4">
             <li>
-              {i18n.isBangla
-                ? "জরুরি অবস্থায় সহকর্মীকে সাহায্য করায় আপনি অর্ডারের ডেলিভারি ফি-এর সাথে অতিরিক্ত ৳২০ বোনাস পাবেন।"
-                : "For assisting a colleague in emergency, you earn the delivery fee plus an extra ৳20 Rescue Bonus."}
+              {t('ui_for_assisting_a_colleague_in_emergency_you')}
             </li>
             <li>
-              {i18n.isBangla
-                ? "প্যাকেজটি বুঝে নেওয়ার পর কাস্টমারের ঠিকানায় সরাসরি ডেলিভারি সম্পন্ন করুন।"
-                : "Inspect the package condition and deliver directly to the customer's destination."}
+              {t('ui_inspect_the_package_condition_and_deliver_')}
             </li>
           </ul>
         </div>
@@ -350,10 +344,10 @@
           >
             {#if accepting}
               <Loader2 class="w-4 h-4 animate-spin mr-2" />
-              {i18n.isBangla ? "যাচাই হচ্ছে..." : "Verifying & Accepting..."}
+              {t('ui_verifying_accepting')}
             {:else}
               <CheckCircle2 class="w-4 h-4 mr-2" />
-              {i18n.isBangla ? "অর্ডার গ্রহণ ও ডেলিভারি শুরু" : "Accept Handover & Start Delivery"}
+              {t('ui_accept_handover_start_delivery')}
             {/if}
           </Button>
         {/if}

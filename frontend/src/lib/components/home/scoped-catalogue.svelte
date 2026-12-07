@@ -1,7 +1,7 @@
 <script lang="ts">
 	import PartChain from '$lib/components/discovery/part-chain.svelte';
 	import type { Part } from '$lib/components/discovery/part-chain';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import HomeStoreRail from './home-store-rail.svelte';
 	import type { HomeScope } from './home-types';
 
@@ -36,9 +36,9 @@
 {#snippet part(s: HomeScope)}
 	{@const M = META[s]}
 	<div class="catalogue-part">
-		<HomeStoreRail mode="recommended" scope={s} cards="products" {businessType} {service} eyebrow={isBn ? M.bn : M.en} title={isBn ? 'আপনার জন্য বাছাই' : 'Picked for you'} subtitle={isBn ? M.hintBn : M.hintEn} />
-		<HomeStoreRail mode="trending" scope={s} cards="products" {businessType} {service} title={isBn ? 'ট্রেন্ডিং' : 'Trending'} />
-		<HomeStoreRail mode="popular" scope={s} cards="products" {businessType} {service} title={isBn ? 'জনপ্রিয়' : 'Popular'} />
+		<HomeStoreRail mode="recommended" scope={s} cards="products" {businessType} {service} eyebrow={isBn ? M.bn : M.en} title={t('ui_picked_for_you')} subtitle={isBn ? M.hintBn : M.hintEn} />
+		<HomeStoreRail mode="trending" scope={s} cards="products" {businessType} {service} title={t('ui_trending')} />
+		<HomeStoreRail mode="popular" scope={s} cards="products" {businessType} {service} title={t('ui_popular')} />
 	</div>
 {/snippet}
 

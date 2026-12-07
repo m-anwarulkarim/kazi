@@ -125,7 +125,7 @@
 				edit_reason: editReason.trim()
 			});
 			if (res.success && res.data) {
-				toast.success(i18n.isBangla ? 'রাইডার আবেদনের তথ্য আপডেট হয়েছে' : 'Rider application updated');
+				toast.success(t('ui_rider_application_updated'));
 				selectedApp = res.data;
 				editingApp = false;
 				await loadApps();
@@ -261,7 +261,7 @@
 							: (t('rider_application_approved_and_activated'))
 					);
 				} else if (action === 'request_changes') {
-					toast.success(i18n.isBangla ? 'সংশোধনের অনুরোধ পাঠানো হয়েছে' : 'Correction request sent to applicant');
+					toast.success(t('ui_correction_request_sent_to_applicant'));
 				} else {
 					toast.success(t('application_rejected'));
 				}
@@ -397,7 +397,7 @@
 			case 'under_review':
 				return { bg: 'bg-violet-50 text-[#5B4DFF] border-violet-200', label: t('under_review') };
 			case 'changes_requested':
-				return { bg: 'bg-amber-100 text-amber-800 border-amber-300', label: i18n.isBangla ? 'সংশোধন প্রয়োজন' : 'Changes Requested' };
+				return { bg: 'bg-amber-100 text-amber-800 border-amber-300', label: t('ui_changes_requested') };
 			case 'documents_uploaded':
 				return { bg: 'bg-blue-50 text-blue-700 border-blue-200', label: t('docs_uploaded') };
 			case 'rejected':
@@ -745,7 +745,7 @@
 							class="h-8 px-2.5 rounded-xl text-xs font-semibold gap-1 border-slate-200 cursor-pointer"
 						>
 							<Pencil class="w-3.5 h-3.5" />
-							<span>{editingApp ? (i18n.isBangla ? 'বাতিল' : 'Cancel') : (i18n.isBangla ? 'এডিট' : 'Edit Info')}</span>
+							<span>{editingApp ? (t('p4_cancel')) : (t('ui_edit_info'))}</span>
 						</Button>
 						{#if isUnreviewed(app.status)}
 							<button
@@ -816,7 +816,7 @@
 							: 'border-transparent text-slate-500 hover:text-slate-800 hover:bg-slate-100/60'}"
 					>
 						<History class="w-3.5 h-3.5" />
-						{i18n.isBangla ? 'ইতিহাস' : 'History'}
+						{t('ui_history')}
 					</button>
 				</div>
 
@@ -864,17 +864,17 @@
 										<Input type="date" bind:value={editForm.license_expiry} class="h-8.5 text-xs bg-white font-mono" />
 									</div>
 									<div class="sm:col-span-2">
-										<label class="block text-[11px] font-bold text-slate-600 mb-1">{i18n.isBangla ? 'এডিটের কারণ (ঐচ্ছিক)' : 'Edit Reason (optional)'}</label>
-										<Input bind:value={editReason} placeholder={i18n.isBangla ? 'কেন পরিবর্তন করা হলো...' : 'Why was this edited...'} class="h-8.5 text-xs bg-white" />
+										<label class="block text-[11px] font-bold text-slate-600 mb-1">{t('ui_edit_reason_optional')}</label>
+										<Input bind:value={editReason} placeholder={t('ui_why_was_this_edited')} class="h-8.5 text-xs bg-white" />
 									</div>
 								</div>
 								<div class="flex items-center justify-end gap-2 pt-2 border-t border-violet-200/70">
 									<Button variant="outline" size="sm" onclick={() => (editingApp = false)} class="h-8 text-xs rounded-lg cursor-pointer">
-										{i18n.isBangla ? 'বাতিল' : 'Cancel'}
+										{t('p4_cancel')}
 									</Button>
 									<Button size="sm" disabled={savingEdit} onclick={() => saveAdminEdit(app)} class="h-8 text-xs rounded-lg bg-[#5B4DFF] hover:bg-[#4838F5] text-white gap-1.5 cursor-pointer">
 										<Save class="w-3.5 h-3.5" />
-										<span>{savingEdit ? (i18n.isBangla ? 'সেভ হচ্ছে...' : 'Saving...') : (i18n.isBangla ? 'সেভ করুন' : 'Save Changes')}</span>
+										<span>{savingEdit ? (t('ui_saving')) : (t('ui_save_changes_2'))}</span>
 									</Button>
 								</div>
 							</div>
@@ -1021,9 +1021,9 @@
 						</div>
 					{:else if detailTab === 'history'}
 						{#if loadingHistory}
-							<div class="py-12 text-center text-xs text-slate-400">{i18n.isBangla ? 'ইতিহাস লোড হচ্ছে...' : 'Loading change history...'}</div>
+							<div class="py-12 text-center text-xs text-slate-400">{t('ui_loading_change_history')}</div>
 						{:else if auditLogs.length === 0}
-							<div class="py-12 text-center text-xs text-slate-400">{i18n.isBangla ? 'এখনো কোনো পরিবর্তনের রেকর্ড নেই' : 'No edit history recorded yet.'}</div>
+							<div class="py-12 text-center text-xs text-slate-400">{t('ui_no_edit_history_recorded_yet')}</div>
 						{:else}
 							<div class="space-y-3">
 								{#each auditLogs as item}
@@ -1105,7 +1105,7 @@
 								class="h-9 px-4 rounded-xl border-amber-300 text-amber-700 hover:bg-amber-50 font-bold text-xs gap-1.5 cursor-pointer"
 							>
 								<AlertTriangle class="w-3.5 h-3.5" />
-								{i18n.isBangla ? 'সংশোধন চান' : 'Request Changes'}
+								{t('ui_request_changes')}
 							</Button>
 
 							<Button

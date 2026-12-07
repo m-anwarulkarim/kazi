@@ -2,7 +2,7 @@
   import { onMount } from "svelte";
   import { api } from "$lib/api";
   import { auth } from "$lib/stores/auth.svelte";
-  import { i18n } from "$lib/i18n/index.svelte.js";
+  import { i18n, t } from "$lib/i18n/index.svelte.js";
   import { toast } from "svelte-sonner";
   import LanguageSwitcher from "$lib/components/layout/language-switcher.svelte";
   import {
@@ -117,7 +117,7 @@
   function copyPharmacyCode() {
     if (typeof navigator !== "undefined" && navigator.clipboard) {
       navigator.clipboard.writeText(pharmacyCode);
-      toast.success(isBn ? "ফার্মেসি কোড কপি করা হয়েছে" : "Pharmacy code copied");
+      toast.success(t('ui_pharmacy_code_copied'));
     }
   }
 
@@ -142,7 +142,7 @@
     if (!selectedOrder) return;
     const code = vaultCodeInput.trim().toUpperCase();
     if (!code) {
-      unlockError = isBn ? "আপনার ফার্মেসি কোড লিখুন" : "Please enter your pharmacy code";
+      unlockError = t('ui_please_enter_your_pharmacy_code');
       return;
     }
 
@@ -169,14 +169,12 @@
       );
 
       toast.success(
-        isBn ? "প্রেসক্রিপশন ভল্ট আনলক হয়েছে" : "Prescription Vault unlocked"
+        t('ui_prescription_vault_unlocked')
       );
     } catch (err: any) {
       unlockError =
         err?.message ||
-        (isBn
-          ? "কোডটি সঠিক নয় বা আনলক করা যায়নি"
-          : "Invalid pharmacy code or unable to unlock");
+        (t('ui_invalid_pharmacy_code_or_unable_to_unlock'));
     } finally {
       unlocking = false;
     }
@@ -187,18 +185,14 @@
     sealedBagMap = { ...sealedBagMap, [orderId]: next };
     toast.success(
       next
-        ? isBn
-          ? "সিলড ব্যাগ প্রস্তুত হিসেবে চিহ্নিত"
-          : "Marked as Sealed Bag Ready"
-        : isBn
-          ? "সিলড ব্যাগ স্ট্যাটাস সরানো হয়েছে"
-          : "Sealed Bag status cleared"
+        ? t('ui_marked_as_sealed_bag_ready')
+        : t('ui_sealed_bag_status_cleared')
     );
   }
 </script>
 
 <svelte:head>
-  <title>{isBn ? "ফার্মেসি প্যানেল | কাজী" : "Pharmacy Panel | KAZI"}</title>
+  <title>{t('ui_pharmacy_panel_kazi')}</title>
 </svelte:head>
 
 <div class="min-h-screen bg-[#041815] text-emerald-50">
@@ -212,14 +206,14 @@
         <div>
           <div class="flex items-center gap-2">
             <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white">
-              {isBn ? "কাজী ফার্মেসি প্যানেল" : "KAZI Pharmacy Panel"}
+              {t('ui_kazi_pharmacy_panel')}
             </h1>
             <span class="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-teal-500/20 text-teal-300 border border-teal-400/30">
-              {isBn ? "ফার্মেসি মোড" : "Pharmacy Mode"}
+              {t('ui_pharmacy_mode')}
             </span>
           </div>
           <p class="text-xs text-emerald-200/75">
-            {pharmacyName || (auth.user?.full_name ? `${auth.user.full_name} Pharmacy` : isBn ? "ভেরিফায়েড মেডিকেল স্টোর" : "Verified Medical Store")}
+            {pharmacyName || (auth.user?.full_name ? `${auth.user.full_name} Pharmacy` : t('ui_verified_medical_store'))}
           </p>
         </div>
       </div>
@@ -230,10 +224,10 @@
           type="button"
           onclick={copyPharmacyCode}
           class="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-950/80 border border-emerald-400/30 hover:border-emerald-300/60 transition text-sm"
-          title={isBn ? "কোড কপি করুন" : "Copy Pharmacy Code"}
+          title={t('ui_copy_pharmacy_code')}
         >
           <ShieldCheck class="w-4 h-4 text-emerald-400" />
-          <span class="text-emerald-200/80 text-xs">{isBn ? "কোড:" : "Code:"}</span>
+          <span class="text-emerald-200/80 text-xs">{t('ui_code')}</span>
           <span class="font-mono font-bold text-emerald-300 tracking-wider">{pharmacyCode}</span>
           <Copy class="w-3.5 h-3.5 text-emerald-400/80" />
         </button>
@@ -243,7 +237,7 @@
           class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-sm font-medium text-white transition"
         >
           <Settings class="w-4 h-4 text-teal-300" />
-          <span>{isBn ? "সেটিংস ও পেআউট" : "Settings & Payouts"}</span>
+          <span>{t('ui_settings_payouts')}</span>
           <ExternalLink class="w-3.5 h-3.5 opacity-70" />
         </a>
 
@@ -260,7 +254,7 @@
           <Pill class="w-6 h-6" />
         </div>
         <div>
-          <p class="text-xs text-emerald-200/70">{isBn ? "সক্রিয় ফার্মেসি কোড" : "Active Pharmacy Code"}</p>
+          <p class="text-xs text-emerald-200/70">{t('ui_active_pharmacy_code')}</p>
           <p class="text-xl font-mono font-bold text-white tracking-wider">{pharmacyCode}</p>
         </div>
       </div>
@@ -270,25 +264,25 @@
           <Lock class="w-6 h-6" />
         </div>
         <div>
-          <p class="text-xs text-emerald-200/70">{isBn ? "প্রেসক্রিপশন ভল্ট" : "Prescription Vault"}</p>
+          <p class="text-xs text-emerald-200/70">{t('ui_prescription_vault')}</p>
           <p class="text-sm font-medium text-emerald-100">
-            {isBn ? "কোড দিয়ে নিরাপদে আনলক করুন" : "Unlock securely with your code"}
+            {t('ui_unlock_securely_with_your_code')}
           </p>
         </div>
       </div>
 
       <div class="rounded-2xl bg-[#072620] border border-emerald-500/20 p-5 flex items-center justify-between gap-3">
         <div>
-          <p class="text-xs text-emerald-200/70">{isBn ? "নতুন ফার্মেসি?" : "New Pharmacy?"}</p>
+          <p class="text-xs text-emerald-200/70">{t('ui_new_pharmacy')}</p>
           <p class="text-sm font-medium text-emerald-100">
-            {isBn ? "১ মিনিটে কুইক রেজিস্ট্রেশন" : "1-minute quick registration"}
+            {t('ui_lbl_1_minute_quick_registration')}
           </p>
         </div>
         <a
           href="/pharmacy/quick-register"
           class="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-[#041815] font-semibold text-xs transition shrink-0"
         >
-          {isBn ? "রেজিস্টার" : "Quick Register"}
+          {t('ui_quick_register')}
         </a>
       </div>
     </div>
@@ -298,12 +292,10 @@
       <div class="px-5 py-4 border-b border-emerald-500/15 flex items-center justify-between gap-4">
         <div>
           <h2 class="text-base sm:text-lg font-semibold text-white">
-            {isBn ? "ফার্মেসি অর্ডারসমূহ" : "Pharmacy Orders"}
+            {t('ui_pharmacy_orders_2')}
           </h2>
           <p class="text-xs text-emerald-200/70">
-            {isBn
-              ? "প্রেসক্রিপশন যাচাই করুন এবং সিলড ব্যাগ প্রস্তুত চিহ্নিত করুন"
-              : "Verify prescriptions in the vault and mark Sealed Bag Ready"}
+            {t('ui_verify_prescriptions_in_the_vault_and_mark')}
           </p>
         </div>
         <button
@@ -313,24 +305,22 @@
           class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/25 text-xs font-medium text-emerald-200 transition disabled:opacity-50"
         >
           <RefreshCw class="w-3.5 h-3.5 {refreshing ? 'animate-spin' : ''}" />
-          <span>{isBn ? "রিফ্রেশ" : "Refresh"}</span>
+          <span>{t('refresh')}</span>
         </button>
       </div>
 
       {#if loading}
         <div class="p-10 text-center text-emerald-200/70 text-sm">
-          {isBn ? "অর্ডার লোড হচ্ছে..." : "Loading pharmacy orders..."}
+          {t('ui_loading_pharmacy_orders')}
         </div>
       {:else if orders.length === 0}
         <div class="p-10 text-center space-y-2">
           <PackageCheck class="w-10 h-10 text-emerald-400/50 mx-auto" />
           <p class="text-sm font-medium text-emerald-100">
-            {isBn ? "এখনো কোনো ফার্মেসি অর্ডার নেই" : "No pharmacy orders yet"}
+            {t('ui_no_pharmacy_orders_yet')}
           </p>
           <p class="text-xs text-emerald-200/60">
-            {isBn
-              ? "নতুন অর্ডার এলে এখানে প্রেসক্রিপশন ভল্ট ও সিলড ব্যাগ কন্ট্রোল দেখা যাবে।"
-              : "New orders will appear here with Prescription Vault and Sealed Bag controls."}
+            {t('ui_new_orders_will_appear_here_with_prescript')}
           </p>
         </div>
       {:else}
@@ -349,17 +339,17 @@
                   {#if isSealed}
                     <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-400/35">
                       <CheckCircle2 class="w-3.5 h-3.5" />
-                      {isBn ? "সিলড ব্যাগ প্রস্তুত" : "Sealed Bag Ready"}
+                      {t('ui_sealed_bag_ready_2')}
                     </span>
                   {/if}
                 </div>
                 <p class="text-xs text-emerald-200/75">
-                  {order.customer_name || (isBn ? "গ্রাহক" : "Customer")}
+                  {order.customer_name || (t('ref_col_customer'))}
                   {#if order.total_amount !== undefined}
                     • ৳{order.total_amount}
                   {/if}
                   {#if order.items_count !== undefined}
-                    • {order.items_count} {isBn ? "টি আইটেম" : "items"}
+                    • {order.items_count} {t('ui_items')}
                   {/if}
                 </p>
               </div>
@@ -373,15 +363,15 @@
                   >
                     {#if order.prescription_unlocked}
                       <Unlock class="w-3.5 h-3.5 text-emerald-300" />
-                      <span>{isBn ? "প্রেসক্রিপশন দেখুন" : "View Prescription"}</span>
+                      <span>{t('ui_view_prescription')}</span>
                     {:else}
                       <Lock class="w-3.5 h-3.5" />
-                      <span>{isBn ? "প্রেসক্রিপশন ভল্ট" : "Prescription Vault"}</span>
+                      <span>{t('ui_prescription_vault')}</span>
                     {/if}
                   </button>
                 {:else}
                   <span class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/5 border border-white/10 text-xs font-medium text-emerald-200/50">
-                    {isBn ? "প্রেসক্রিপশন নেই (OTC)" : "No Prescription (OTC)"}
+                    {t('ui_no_prescription_otc_2')}
                   </span>
                 {/if}
 
@@ -393,7 +383,7 @@
                     : 'bg-white/5 hover:bg-white/10 text-emerald-100 border-emerald-500/25'}"
                 >
                   <PackageCheck class="w-3.5 h-3.5" />
-                  <span>{isBn ? "সিলড ব্যাগ প্রস্তুত" : "Sealed Bag Ready"}</span>
+                  <span>{t('ui_sealed_bag_ready_2')}</span>
                 </button>
               </div>
             </div>
@@ -412,7 +402,7 @@
         <div class="flex items-center gap-2.5">
           <Lock class="w-5 h-5 text-teal-300" />
           <h3 class="font-bold text-white text-base">
-            {isBn ? "প্রেসক্রিপশন ভল্ট" : "Prescription Vault"}
+            {t('ui_prescription_vault')}
           </h3>
         </div>
         <button
@@ -435,7 +425,7 @@
           <div class="rounded-xl bg-emerald-950/60 border border-emerald-400/30 p-4 space-y-3">
             <div class="flex items-center gap-2 text-emerald-300 text-xs font-semibold">
               <Unlock class="w-4 h-4" />
-              <span>{isBn ? "প্রেসক্রিপশন আনলকড" : "Prescription Unlocked"}</span>
+              <span>{t('ui_prescription_unlocked')}</span>
             </div>
             {#if unlockedPrescriptionUrl}
               <div class="relative group">
@@ -443,7 +433,7 @@
                   type="button"
                   onclick={openFullscreenRx}
                   class="w-full cursor-zoom-in"
-                  aria-label={isBn ? "প্রেসক্রিপশন বড় করে দেখুন" : "View prescription fullscreen"}
+                  aria-label={t('ui_view_prescription_fullscreen')}
                 >
                   <img
                     src={unlockedPrescriptionUrl}
@@ -455,7 +445,7 @@
                   type="button"
                   onclick={openFullscreenRx}
                   class="absolute top-2 right-2 p-2 rounded-lg bg-black/60 text-white opacity-0 group-hover:opacity-100 transition-opacity"
-                  title={isBn ? "ফুলস্ক্রিন দেখুন" : "View Fullscreen"}
+                  title={t('ui_view_fullscreen')}
                 >
                   <Maximize2 class="w-4 h-4" />
                 </button>
@@ -463,14 +453,14 @@
             {:else}
               <div class="flex items-center gap-2 text-xs text-emerald-100/80">
                 <FileText class="w-4 h-4 text-teal-300" />
-                <span>{isBn ? "প্রেসক্রিপশন যাচাইকৃত" : "Prescription verified & accessible"}</span>
+                <span>{t('ui_prescription_verified_accessible')}</span>
               </div>
             {/if}
             {#if unlockedPrescriptionNotes}
               <div class="rounded-lg bg-white/5 border border-emerald-500/20 p-4">
                 <h4 class="text-xs font-semibold text-emerald-300 mb-2 flex items-center gap-1.5">
                   <FileText class="w-3.5 h-3.5" />
-                  {isBn ? "ডিজিটাল প্রেসক্রিপশন টেক্সট" : "Digital Prescription Text"}
+                  {t('ui_digital_prescription_text')}
                 </h4>
                 <div class="text-sm text-emerald-100 leading-relaxed whitespace-pre-wrap font-mono bg-black/30 rounded-lg p-3 max-h-48 overflow-y-auto">
                   {unlockedPrescriptionNotes}
@@ -482,7 +472,7 @@
           <form onsubmit={handleUnlockPrescription} class="space-y-3">
             <div>
               <label for="vault-code" class="block text-xs font-medium text-emerald-200 mb-1.5">
-                {isBn ? "ফার্মেসি কোড (pharmacy_code)" : "Pharmacy Code (PHM-XXXX)"}
+                {t('ui_pharmacy_code_phm_xxxx')}
               </label>
               <input
                 id="vault-code"
@@ -506,7 +496,7 @@
                 onclick={closeVault}
                 class="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-medium text-white transition"
               >
-                {isBn ? "বাতিল" : "Cancel"}
+                {t('p4_cancel')}
               </button>
               <button
                 type="submit"
@@ -514,12 +504,8 @@
                 class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-[#041815] text-xs font-bold transition disabled:opacity-50"
               >
                 {unlocking
-                  ? isBn
-                    ? "আনলক হচ্ছে..."
-                    : "Unlocking..."
-                  : isBn
-                    ? "ভল্ট আনলক করুন"
-                    : "Unlock Vault"}
+                  ? t('ui_unlocking')
+                  : t('ui_unlock_vault')}
               </button>
             </div>
           </form>
@@ -534,11 +520,11 @@
   <div
     class="fixed inset-0 z-[100] bg-black/95 flex flex-col"
     role="dialog"
-    aria-label={isBn ? "প্রেসক্রিপশন ফুলস্ক্রিন ভিউয়ার" : "Prescription Fullscreen Viewer"}
+    aria-label={t('ui_prescription_fullscreen_viewer')}
   >
     <div class="flex items-center justify-between px-4 py-3 bg-black/80 border-b border-white/10">
       <span class="text-sm font-semibold text-white">
-        {isBn ? "প্রেসক্রিপশন ইমেজ" : "Prescription Image"} — #{selectedOrder?.order_number || ''}
+        {t('ui_prescription_image_2')} — #{selectedOrder?.order_number || ''}
       </span>
       <div class="flex items-center gap-2">
         <button onclick={zoomOut} class="p-2 rounded-lg bg-white/10 hover:bg-white/20 text-white transition" title="Zoom Out">

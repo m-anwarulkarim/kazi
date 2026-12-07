@@ -133,8 +133,8 @@
 									<Clock class="w-3 h-3" />
 									<span>
 										{pRole === 'merchant'
-											? (isBn ? 'মার্চেন্ট আবেদন পেন্ডিং' : 'Merchant Pending')
-											: (isBn ? 'রাইডার আবেদন পেন্ডিং' : 'Rider Pending')}
+											? (t('ui_merchant_pending'))
+											: (t('ui_rider_pending'))}
 									</span>
 								</a>
 							{/each}
@@ -146,7 +146,7 @@
 							class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-slate-200/80 dark:border-white/15 bg-slate-50/90 dark:bg-white/10 hover:bg-slate-100 dark:hover:bg-white/15 text-slate-700 dark:text-white/90 text-xs font-bold transition-colors cursor-pointer"
 						>
 							<Users class="w-3.5 h-3.5 text-[#5B4DFF] dark:text-[#00EB79]" />
-							<span>{isBn ? 'অ্যাকাউন্টসমূহ' : 'Manage Accounts'}</span>
+							<span>{t('ui_manage_accounts')}</span>
 						</button>
 					</div>
 				{/if}

@@ -1,3 +1,4 @@
+import { t } from '$lib/i18n/index.svelte.js';
 export interface AdStyleToken {
 	ctaClass: string;
 	badgeClass: string;
@@ -99,10 +100,10 @@ export function resolveAdHref(ad: AdNavTarget): string {
 export function resolveAdCtaText(ctaText: string | undefined | null, isBn: boolean): string {
 	const trimmed = (ctaText || '').trim();
 	if (!trimmed) {
-		return isBn ? 'অর্ডার করুন' : 'Order Now';
+		return t('ui_order_now');
 	}
 	if (trimmed === 'অর্ডার করুন (Order Now)') {
-		return isBn ? 'অর্ডার করুন' : 'Order Now';
+		return t('ui_order_now');
 	}
 	return trimmed;
 }

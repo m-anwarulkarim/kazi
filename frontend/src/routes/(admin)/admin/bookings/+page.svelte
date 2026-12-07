@@ -193,7 +193,7 @@
     if (v === "bkash") return "bKash";
     if (v === "nagad") return "Nagad";
     if (v === "rocket") return "Rocket";
-    if (v === "wallet") return isBn ? "ওয়ালেট" : "Wallet";
+    if (v === "wallet") return t('wallet');
     if (v === "card" || v === "sslcommerz") return "Online";
     return v.toUpperCase();
   }
@@ -201,7 +201,7 @@
   function exportCsv() {
     const rows = data?.items ?? [];
     if (rows.length === 0) {
-      toast.info(isBn ? "এক্সপোর্ট করার মতো কোনো বুকিং নেই" : "No bookings to export");
+      toast.info(t('ui_no_bookings_to_export'));
       return;
     }
     const headers = [
@@ -396,7 +396,7 @@
         );
         await load(true);
       } else {
-        toast.error(res.error || (isBn ? "স্ট্যাটাস আপডেট করা যায়নি" : "Failed to update status"));
+        toast.error(res.error || (t('failed_to_update_status')));
       }
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Failed to update status");
@@ -727,14 +727,12 @@
                 variant="outline"
                 class="bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 text-[10px] font-bold"
               >
-                {isBn ? "আর্কাইভড" : "Archived"}
+                {t('ui_archived')}
               </Badge>
             {/if}
           </h1>
           <p class="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400">
-            {isBn
-              ? "ফুড, মার্ট, রাইড, পার্সেল ও ৮টি সার্ভিস ভার্টিক্যাল — একক রিয়েল-টাইম অপারেশন মনিটর"
-              : "Unified real-time operations monitor for Food, Mart, Rides, Parcels & Services"}
+            {t('ui_unified_real_time_operations_monitor_for_f')}
           </p>
         </div>
       </div>
@@ -745,9 +743,7 @@
       <button
         type="button"
         onclick={() => (autoRefresh = !autoRefresh)}
-        title={isBn
-          ? "প্রতি ২০ সেকেন্ডে অটো-রিফ্রেশ চালু/বন্ধ করুন"
-          : "Toggle 20s auto-refresh"}
+        title={t('ui_toggle_20s_auto_refresh')}
         class="h-9 px-3 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors {autoRefresh
           ? 'border-emerald-200 dark:border-emerald-500/30 bg-emerald-50/70 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
           : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-500 dark:text-slate-400'}"
@@ -757,7 +753,7 @@
             ? 'bg-emerald-500 animate-pulse'
             : 'bg-slate-400'}"
         ></span>
-        <span>{autoRefresh ? (isBn ? "লাইভ • ২০সে." : "Live • 20s") : isBn ? "পজ করা" : "Paused"}</span>
+        <span>{autoRefresh ? (t('ui_live_20s')) : t('ui_paused_2')}</span>
         {#if autoRefresh}
           <Pause class="w-3 h-3 opacity-70" />
         {:else}
@@ -777,7 +773,7 @@
           : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'}"
       >
         <Archive class="w-3.5 h-3.5" />
-        <span>{showArchived ? (isBn ? "সক্রিয় তালিকা" : "Active List") : isBn ? "আর্কাইভ" : "Archived"}</span>
+        <span>{showArchived ? (t('ui_active_list')) : t('ui_archived_2')}</span>
       </button>
 
       <!-- CSV Export -->
@@ -885,10 +881,10 @@
             <select
               bind:value={verticalFilter}
               onchange={reset}
-              aria-label={isBn ? "সার্ভিস ভার্টিক্যাল" : "Service vertical"}
+              aria-label={t('ui_service_vertical')}
               class={selectCls}
             >
-              <option value="">{isBn ? "সব সার্ভিস (৮টি)" : "All Verticals"}</option>
+              <option value="">{t('ui_all_verticals')}</option>
               {#each SERVICE_VERTICALS as sv (sv.v)}
                 <option value={sv.v}>{isBn ? sv.bn : sv.en}</option>
               {/each}
@@ -1103,7 +1099,7 @@
                 >
                 {#if b.kind === "food" && b.ref?.startsWith("GRP-")}
                   <span class="px-1.5 py-0.5 rounded bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 text-[9px] font-bold shrink-0">
-                    {isBn ? "গ্রুপ" : "Group"}
+                    {t('ui_group')}
                   </span>
                 {/if}
               </div>
@@ -1319,7 +1315,7 @@
                     </button>
                     {#if b.kind === "food" && b.ref?.startsWith("GRP-")}
                       <span class="px-1 py-0.5 rounded bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 text-[9px] font-bold shrink-0">
-                        {isBn ? "গ্রুপ" : "Group"}
+                        {t('ui_group')}
                       </span>
                     {/if}
                   </div>
@@ -1370,10 +1366,10 @@
                     {#if waitMin >= 10}
                       <span
                         class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20 text-[9px] font-bold"
-                        title={isBn ? "দীর্ঘক্ষণ রাইডার অপেক্ষমাণ (SLA)" : "Long rider wait (SLA)"}
+                        title={t('ui_long_rider_wait_sla')}
                       >
                         <AlertTriangle class="w-2.5 h-2.5" />
-                        <span>{formatNumber(waitMin)}{isBn ? " মি. অপেক্ষা" : "m wait"}</span>
+                        <span>{formatNumber(waitMin)}{t('ui_m_wait')}</span>
                       </span>
                     {/if}
                     <div>{@render rowArchive(b)}</div>
@@ -1394,7 +1390,7 @@
                       <CreditCard class="w-2.5 h-2.5" />
                       <span>{pmLabel}</span>
                       {#if b.payment_status === "paid"}
-                        <span class="text-emerald-600 dark:text-emerald-400 font-bold">• {isBn ? "পেইড" : "Paid"}</span>
+                        <span class="text-emerald-600 dark:text-emerald-400 font-bold">• {t('ui_paid')}</span>
                       {/if}
                     </span>
                   {/if}
@@ -1632,7 +1628,7 @@
                   {selectedBooking.kind === "food"
                     ? t('merchant_pickup')
                     : selectedBooking.kind === "service"
-                      ? (isBn ? "সার্ভিস" : "Service")
+                      ? (t('service'))
                       : t('pickup_address')}
                 </span>
                 <div
@@ -1762,14 +1758,12 @@
             <div class="space-y-1">
               {#if selectedBooking.kind === "service" && selectedBooking.provider_name}
                 <div class="text-xs font-bold text-slate-900 dark:text-white">
-                  {isBn ? "প্রোভাইডার: " : "Provider: "}{selectedBooking.provider_name}
+                  {t('ui_provider')}{selectedBooking.provider_name}
                 </div>
               {/if}
               <div class="text-xs text-slate-500 italic">
                 {selectedBooking.kind === "service"
-                  ? (isBn
-                      ? "এই সার্ভিস ভার্টিক্যালের জন্য ডেলিভারি রাইডার প্রয়োজন নেই।"
-                      : "This service vertical does not require a delivery rider.")
+                  ? (t('ui_this_service_vertical_does_not_require_a_d'))
                   : t('this_order_pickup_dinein_does_not_need_a_rider')}
               </div>
             </div>
@@ -1804,7 +1798,7 @@
               class="text-[11px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5"
             >
               <Sparkles class="w-3.5 h-3.5 text-teal-500" />
-              <span>{isBn ? "কুইক স্ট্যাটাস আপডেট" : "Quick Status Update"}</span>
+              <span>{t('ui_quick_status_update')}</span>
             </div>
             <div class="grid grid-cols-2 gap-2">
               {#each [
@@ -1843,7 +1837,7 @@
             {selectedBooking.kind === "food"
               ? t('open_order_management')
               : selectedBooking.kind === "service"
-                ? (isBn ? "সার্ভিস ভার্টিক্যালে দেখুন" : "Open in Service Verticals")
+                ? (t('ui_open_in_service_verticals'))
                 : t('open_full_details')}
           </span>
           <ArrowRight class="w-4 h-4" />

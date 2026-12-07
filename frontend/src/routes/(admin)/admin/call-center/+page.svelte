@@ -3,7 +3,7 @@
 	import { api } from '$lib/api';
 	import { auth } from '$lib/stores/auth.svelte';
 	import { callStore, type CallSession } from '$lib/stores/call.svelte';
-	import { i18n, formatPrice } from '$lib/i18n/index.svelte.js';
+	import { i18n, formatPrice, t } from '$lib/i18n/index.svelte.js';
 	import { toast } from 'svelte-sonner';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -177,7 +177,7 @@
 			const res = await api.post(`/calls/${id}/resolve-missed`, {});
 			if (res.success) {
 				missedQueue = missedQueue.filter((m) => m.id !== id);
-				toast.success(isBn ? 'মিসড কল রিজলভ মার্ক করা হয়েছে' : 'Marked callback resolved');
+				toast.success(t('ui_marked_callback_resolved'));
 			}
 		} catch {
 			// ignore
@@ -201,7 +201,7 @@
 			if (res.success) {
 				logs = logs.map((l) => (l.id === callId ? { ...l, qa_tag: noteTag, qa_notes: noteText } : l));
 				editingNoteId = null;
-				toast.success(isBn ? 'কল নোট সেভ হয়েছে' : 'Call note saved');
+				toast.success(t('ui_call_note_saved'));
 			}
 		} finally {
 			savingNote = false;
@@ -221,7 +221,7 @@
 			const res = await api.put(`/calls/merchants/${merchantId}/permissions`, patch);
 			if (res.success) {
 				dirMerchants = dirMerchants.map((m) => (m.id === merchantId ? { ...m, ...patch } : m));
-				toast.success(isBn ? 'স্টোর কল পারমিশন আপডেট হয়েছে' : 'Store call permission updated');
+				toast.success(t('ui_store_call_permission_updated'));
 			}
 		} catch {
 			toast.error('Failed to update permission');
@@ -236,12 +236,8 @@
 				dirCustomers = dirCustomers.map((c) => (c.id === userId ? { ...c, is_call_blocked: nextBlocked } : c));
 				toast.success(
 					nextBlocked
-						? isBn
-							? 'ইউজারের কল করার সুবিধা ব্লক করা হয়েছে'
-							: 'User blocked from calling'
-						: isBn
-							? 'ইউজার আনব্লক করা হয়েছে'
-							: 'User unblocked'
+						? t('ui_user_blocked_from_calling')
+						: t('ui_user_unblocked')
 				);
 			}
 		} catch {
@@ -252,7 +248,7 @@
 	async function forceEndPlatformCall(callId: string) {
 		try {
 			await api.post(`/calls/${callId}/force-end`, {});
-			toast.info(isBn ? 'কলটি অ্যাডমিন থেকে শেষ করা হয়েছে' : 'Call force-ended');
+			toast.info(t('ui_call_force_ended'));
 			void loadAllTelemetry();
 		} catch {
 			// ignore
@@ -293,7 +289,7 @@
 </script>
 
 <svelte:head>
-	<title>{isBn ? 'লাইভ কল সেন্টার' : 'Live Call Center'} | KAZI Admin</title>
+	<title>{t('ui_live_call_center')} | KAZI Admin</title>
 </svelte:head>
 
 <div class="max-w-7xl mx-auto p-4 sm:p-6 space-y-6">
@@ -302,12 +298,10 @@
 		<div>
 			<h1 class="text-xl sm:text-2xl font-black text-slate-900 dark:text-white flex items-center gap-2.5">
 				<Headphones class="w-6 h-6 text-[#00EB79]" />
-				{isBn ? 'লাইভ কল সেন্টার (LiveKit Enterprise)' : 'Live Call Center (LiveKit Enterprise)'}
+				{t('ui_live_call_center_livekit_enterprise')}
 			</h1>
 			<p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-				{isBn
-					? 'লাইভ কল, ৩-ওয়ে কনফারেন্স, কল হোল্ড মিউজিক, মিসড-কল কলব্যাক কিউ, SLA ডিলে রাডার ও অটো রেকর্ডিং।'
-					: 'Live calls, 3-way conference, hold music, missed-call callback queue, SLA delay radar & recordings.'}
+				{t('ui_live_calls_3_way_conference_hold_music_mis')}
 			</p>
 		</div>
 		<div class="flex items-center gap-2 flex-wrap">
@@ -320,7 +314,7 @@
 						: 'text-muted-foreground'}"
 				>
 					<Phone class="w-3.5 h-3.5" />
-					{isBn ? 'লাইভ কনসোল' : 'Live Console'}
+					{t('ui_live_console')}
 				</button>
 				<button
 					type="button"
@@ -330,12 +324,12 @@
 						: 'text-muted-foreground'}"
 				>
 					<Settings class="w-3.5 h-3.5" />
-					{isBn ? 'কল পারমিশন ও পলিসি' : 'Call Governance'}
+					{t('ui_call_governance')}
 				</button>
 			</div>
 			<Button variant="outline" size="sm" onclick={loadAllTelemetry} class="rounded-xl text-xs font-bold cursor-pointer">
 				<RefreshCw class="w-3.5 h-3.5 mr-1.5" />
-				{isBn ? 'রিফ্রেশ' : 'Refresh'}
+				{t('refresh')}
 			</Button>
 		</div>
 	</div>
@@ -348,19 +342,19 @@
 	<div class="grid grid-cols-2 lg:grid-cols-6 gap-3 sm:gap-4">
 		<Card class="rounded-2xl">
 			<CardContent class="p-4">
-				<p class="text-xs text-muted-foreground font-semibold">{isBn ? 'চলমান কল' : 'Active Calls'}</p>
+				<p class="text-xs text-muted-foreground font-semibold">{t('ui_active_calls')}</p>
 				<p class="text-2xl font-black text-emerald-500 mt-1">{kpi.active_calls}</p>
 			</CardContent>
 		</Card>
 		<Card class="rounded-2xl">
 			<CardContent class="p-4">
-				<p class="text-xs text-muted-foreground font-semibold">{isBn ? 'রিং হচ্ছে (কিউ)' : 'Waiting Queue'}</p>
+				<p class="text-xs text-muted-foreground font-semibold">{t('ui_waiting_queue')}</p>
 				<p class="text-2xl font-black text-amber-500 mt-1">{callStore.incomingCalls.length}</p>
 			</CardContent>
 		</Card>
 		<Card class="rounded-2xl">
 			<CardContent class="p-4">
-				<p class="text-xs text-muted-foreground font-semibold">{isBn ? 'কলব্যাক বাকি' : 'Missed Queue'}</p>
+				<p class="text-xs text-muted-foreground font-semibold">{t('ui_missed_queue')}</p>
 				<p class="text-2xl font-black {missedQueue.length > 0 ? 'text-rose-500' : 'text-foreground'} mt-1">
 					{missedQueue.length}
 				</p>
@@ -368,7 +362,7 @@
 		</Card>
 		<Card class="rounded-2xl">
 			<CardContent class="p-4">
-				<p class="text-xs text-muted-foreground font-semibold">{isBn ? 'SLA অর্ডার অ্যালার্ট' : 'SLA Alerts'}</p>
+				<p class="text-xs text-muted-foreground font-semibold">{t('ui_sla_alerts')}</p>
 				<p class="text-2xl font-black {slaAlerts.length > 0 ? 'text-orange-500' : 'text-foreground'} mt-1">
 					{slaAlerts.length}
 				</p>
@@ -376,13 +370,13 @@
 		</Card>
 		<Card class="rounded-2xl">
 			<CardContent class="p-4">
-				<p class="text-xs text-muted-foreground font-semibold">{isBn ? 'আজকের মোট কল' : 'Calls Today'}</p>
+				<p class="text-xs text-muted-foreground font-semibold">{t('ui_calls_today')}</p>
 				<p class="text-2xl font-black text-foreground mt-1">{kpi.total_today}</p>
 			</CardContent>
 		</Card>
 		<Card class="rounded-2xl">
 			<CardContent class="p-4">
-				<p class="text-xs text-muted-foreground font-semibold">{isBn ? 'অটো রেকর্ডিং' : 'Recorded'}</p>
+				<p class="text-xs text-muted-foreground font-semibold">{t('ui_recorded')}</p>
 				<p class="text-2xl font-black text-violet-500 mt-1">{kpi.recorded_calls}</p>
 			</CardContent>
 		</Card>
@@ -412,12 +406,8 @@
 									</Badge>
 									<span class="text-[10px] font-bold uppercase text-rose-600">
 										{al.alert_kind === 'store_unaccepted'
-											? isBn
-												? 'স্টোর এখনো অ্যাক্সেপ্ট করেনি'
-												: 'Store Unaccepted'
-											: isBn
-												? 'রাইডার অ্যাসাইন হয়নি'
-												: 'No Rider Yet'}
+											? t('ui_store_unaccepted')
+											: t('ui_no_rider_yet')}
 									</span>
 								</div>
 								<p class="text-xs font-semibold text-slate-700 dark:text-slate-300 truncate mt-0.5 flex items-center gap-1.5 flex-wrap">
@@ -442,7 +432,7 @@
 										class="h-8 px-2.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-[11px] font-bold cursor-pointer"
 									>
 										<Store class="w-3 h-3 mr-1" />
-										{isBn ? 'স্টোর' : 'Store'}
+										{t('store')}
 									</Button>
 								{/if}
 								{#if al.customer_id}
@@ -459,7 +449,7 @@
 										class="h-8 px-2.5 rounded-xl text-[11px] font-bold cursor-pointer"
 									>
 										<Phone class="w-3 h-3 mr-1" />
-										{isBn ? 'কাস্টমার' : 'Customer'}
+										{t('p4_customer')}
 									</Button>
 								{/if}
 							</div>
@@ -537,7 +527,7 @@
 											class="inline-flex items-center gap-1 text-[11px] font-bold text-[#00EB79] hover:underline pt-1"
 										>
 											<ExternalLink class="w-3 h-3" />
-											{isBn ? 'লাইভ অর্ডার পেজ খুলুন' : 'Open Live Order Tracking'}
+											{t('ui_open_live_order_tracking')}
 										</a>
 									{/if}
 								{/if}
@@ -548,7 +538,7 @@
 						<div class="rounded-2xl border border-white/10 bg-white/5 p-3.5 space-y-2.5">
 							<p class="text-[11px] font-bold text-slate-300 flex items-center gap-1.5">
 								<UserPlus class="w-3.5 h-3.5 text-[#00EB79]" />
-								{isBn ? '৩-ওয়ে কনফারেন্স বা লাইভ কল ট্রান্সফার:' : '3-Way Conference or Warm Transfer:'}
+								{t('ui_lbl_3_way_conference_or_warm_transfer')}
 							</p>
 
 							{#if oc?.merchant_id || oc?.driver_id}
@@ -565,7 +555,7 @@
 											class="h-8 px-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-[11px] font-bold flex items-center justify-center gap-1 cursor-pointer"
 										>
 											<Store class="w-3 h-3" />
-											<span>+ {isBn ? 'স্টোর যুক্ত (3-Way)' : 'Add Store'}</span>
+											<span>+ {t('ui_add_store')}</span>
 										</button>
 										<button
 											type="button"
@@ -578,7 +568,7 @@
 											class="h-8 px-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-violet-200 text-[11px] font-bold flex items-center justify-center gap-1 cursor-pointer"
 										>
 											<ArrowRightLeft class="w-3 h-3" />
-											<span>{isBn ? 'স্টোরে ট্রান্সফার' : 'Transfer Store'}</span>
+											<span>{t('ui_transfer_store')}</span>
 										</button>
 									{/if}
 									{#if oc?.driver_id}
@@ -593,7 +583,7 @@
 											class="h-8 px-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold flex items-center justify-center gap-1 cursor-pointer"
 										>
 											<Bike class="w-3 h-3" />
-											<span>+ {isBn ? 'রাইডার যুক্ত (3-Way)' : 'Add Rider'}</span>
+											<span>+ {t('ui_add_rider')}</span>
 										</button>
 										<button
 											type="button"
@@ -606,15 +596,13 @@
 											class="h-8 px-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-emerald-200 text-[11px] font-bold flex items-center justify-center gap-1 cursor-pointer"
 										>
 											<ArrowRightLeft class="w-3 h-3" />
-											<span>{isBn ? 'রাইডারে ট্রান্সফার' : 'Transfer Rider'}</span>
+											<span>{t('ui_transfer_rider')}</span>
 										</button>
 									{/if}
 								</div>
 							{:else}
 								<p class="text-[10px] text-slate-400">
-									{isBn
-										? 'ডান পাশের ডিরেক্টরি থেকে যেকোনো মার্চেন্ট বা রাইডারের "+ 3-Way" বাটনে চাপলে এই কলেই যুক্ত হবে।'
-										: 'Click "+ 3-Way" next to any Merchant or Rider in the directory on the right to add them live.'}
+									{t('ui_click_3_way_next_to_any_merchant_or_rider_')}
 								</p>
 							{/if}
 
@@ -653,10 +641,10 @@
 							>
 								{#if callStore.onHold}
 									<Play class="w-4 h-4 mr-1.5" />
-									{isBn ? 'রিজিউম' : 'Resume'}
+									{t('ui_resume')}
 								{:else}
 									<Pause class="w-4 h-4 mr-1.5" />
-									{isBn ? 'হোল্ড' : 'Hold'}
+									{t('ui_hold')}
 								{/if}
 							</Button>
 							<Button
@@ -664,7 +652,7 @@
 								class="rounded-full h-11 px-5 bg-rose-600 hover:bg-rose-700 text-white font-bold cursor-pointer"
 							>
 								<PhoneOff class="w-4 h-4 mr-1.5" />
-								{isBn ? 'কল শেষ' : 'End'}
+								{t('ui_end')}
 							</Button>
 						</div>
 					</CardContent>
@@ -676,7 +664,7 @@
 							<div class="flex items-center justify-between">
 								<span class="inline-flex items-center gap-1.5 text-xs font-black text-[#00EB79]">
 									<PhoneIncoming class="w-4 h-4 animate-bounce" />
-									{isBn ? 'ইনকামিং কল রিং হচ্ছে...' : 'Incoming Call Ringing...'}
+									{t('ui_incoming_call_ringing')}
 								</span>
 								<div class="flex items-center gap-1.5">
 									{#if inc.order_ref}
@@ -700,14 +688,14 @@
 									class="h-11 rounded-2xl bg-[#00EB79] hover:bg-emerald-400 text-[#04110D] font-black cursor-pointer"
 								>
 									<Phone class="w-4 h-4 mr-1.5" />
-									{isBn ? 'কল রিসিভ করুন' : 'Accept Call'}
+									{t('ui_accept_call')}
 								</Button>
 								<Button
 									onclick={() => callStore.rejectCall(inc.id)}
 									class="h-11 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white font-bold cursor-pointer"
 								>
 									<PhoneOff class="w-4 h-4 mr-1.5" />
-									{isBn ? 'ক্যানসেল' : 'Decline'}
+									{t('ui_decline')}
 								</Button>
 							</div>
 						</CardContent>
@@ -720,12 +708,10 @@
 							<Headphones class="w-6 h-6" />
 						</div>
 						<h3 class="text-sm font-bold text-foreground">
-							{isBn ? 'কোনো ইনকামিং কল নেই — লাইন রেডি আছে' : 'No Incoming Calls — Line is Ready'}
+							{t('ui_no_incoming_calls_line_is_ready')}
 						</h3>
 						<p class="text-xs text-muted-foreground max-w-xs mx-auto">
-							{isBn
-								? 'কাস্টমার, মার্চেন্ট বা রাইডার কল দিলেই টপ ন্যাপবারে ও এখানে অর্ডার তথ্যসহ রিংটোন বাজবে।'
-								: 'When a customer, merchant, or rider calls, it rings immediately in the top navbar and here with order context.'}
+							{t('ui_when_a_customer_merchant_or_rider_calls_it')}
 						</p>
 						<div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-violet-500/10 text-violet-500 text-[11px] font-bold">
 							<Sparkles class="w-3.5 h-3.5" />
@@ -741,7 +727,7 @@
 					<CardContent class="p-4 space-y-2.5">
 						<h3 class="text-xs font-black text-emerald-600 dark:text-[#00EB79] flex items-center gap-1.5">
 							<ShieldAlert class="w-4 h-4" />
-							{isBn ? 'প্ল্যাটফর্মে চলমান অন্যান্য লাইভ কল (Supervisor Monitor)' : 'Other Live Platform Calls (Supervisor)'}
+							{t('ui_other_live_platform_calls_supervisor')}
 						</h3>
 						{#each callStore.platformActiveCalls.filter((c) => c.id !== activeAgentOrCallerCall?.id) as ac (ac.id)}
 							<div class="flex items-center justify-between gap-2 p-2.5 rounded-2xl border border-border bg-card">
@@ -761,7 +747,7 @@
 											onclick={() => callStore.joinAsSupervisor(ac.id)}
 											class="h-7 px-2.5 rounded-xl bg-[#00EB79] text-[#04110D] text-[10px] font-black cursor-pointer"
 										>
-											{isBn ? 'জয়েন' : 'Join'}
+											{t('ui_join')}
 										</Button>
 									{/if}
 									<button
@@ -769,7 +755,7 @@
 										onclick={() => forceEndPlatformCall(ac.id)}
 										class="h-7 px-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-600 text-[10px] font-bold cursor-pointer"
 									>
-										{isBn ? 'কাটুন' : 'End'}
+										{t('ui_end_2')}
 									</button>
 								</div>
 							</div>
@@ -816,13 +802,13 @@
 												class="h-7 px-2.5 rounded-xl bg-[#00EB79] hover:bg-emerald-400 text-[#04110D] text-[10px] font-black cursor-pointer"
 											>
 												<Phone class="w-3 h-3 mr-1" />
-												{isBn ? 'কলব্যাক' : 'Callback'}
+												{t('ui_callback')}
 											</Button>
 										{/if}
 										<button
 											type="button"
 											onclick={() => resolveMissed(mc.id)}
-											title={isBn ? 'রিজলভ মার্ক করুন' : 'Mark Resolved'}
+											title={t('ui_mark_resolved')}
 											class="h-7 px-2 rounded-xl border border-border hover:bg-muted text-[10px] font-bold text-muted-foreground flex items-center gap-1 cursor-pointer"
 										>
 											<Check class="w-3 h-3 text-emerald-500" />
@@ -843,9 +829,7 @@
 					<div class="flex flex-wrap items-center justify-between gap-2">
 						<h3 class="text-sm font-extrabold text-foreground flex items-center gap-2">
 							<Phone class="w-4 h-4 text-primary" />
-							{isBn
-								? 'মার্চেন্ট, রাইডার বা কাস্টমারকে কল / ৩-ওয়ে যুক্ত করুন'
-								: 'Call or Add 3-Way Participant'}
+							{t('ui_call_or_add_3_way_participant')}
 						</h3>
 						<div class="flex items-center gap-1 rounded-xl bg-muted p-1">
 							<button
@@ -856,7 +840,7 @@
 									? 'bg-background text-foreground shadow-xs'
 									: 'text-muted-foreground'}"
 							>
-								{isBn ? 'মার্চেন্ট' : 'Merchants'} ({dirMerchants.length})
+								{t('merchants')} ({dirMerchants.length})
 							</button>
 							<button
 								type="button"
@@ -865,7 +849,7 @@
 									? 'bg-background text-foreground shadow-xs'
 									: 'text-muted-foreground'}"
 							>
-								{isBn ? 'রাইডার' : 'Riders'} ({dirRiders.length})
+								{t('riders')} ({dirRiders.length})
 							</button>
 							<button
 								type="button"
@@ -875,7 +859,7 @@
 									? 'bg-background text-foreground shadow-xs'
 									: 'text-muted-foreground'}"
 							>
-								{isBn ? 'কাস্টমার' : 'Customers'} ({dirCustomers.length})
+								{t('admin_nav_customers')} ({dirCustomers.length})
 							</button>
 						</div>
 					</div>
@@ -884,7 +868,7 @@
 						type="text"
 						bind:value={dirQuery}
 						oninput={() => loadDirectory(dirQuery)}
-						placeholder={isBn ? 'নাম বা মোবাইল নাম্বার দিয়ে খুঁজুন...' : 'Search by name or phone number...'}
+						placeholder={t('ui_search_by_name_or_phone_number')}
 						class="w-full h-9 px-3 rounded-xl border border-border bg-background text-xs"
 					/>
 
@@ -921,7 +905,7 @@
 													class="h-8 px-3 rounded-xl bg-[#00EB79] hover:bg-emerald-400 text-[#04110D] text-[11px] font-black cursor-pointer"
 												>
 													<Phone class="w-3 h-3 mr-1" />
-													{isBn ? 'কল দিন' : 'Call'}
+													{t('ui_call')}
 												</Button>
 											{/if}
 										</div>
@@ -936,9 +920,9 @@
 												})}
 											class="h-6 px-1.5 rounded-md border border-border bg-background font-bold text-[10px]"
 										>
-											<option value="inherit">{isBn ? 'স্টোর সুইচ অনুযায়ী' : 'Store Controlled'}</option>
-											<option value="force_on">{isBn ? 'অ্যাডমিন Force ON' : 'Force ON'}</option>
-											<option value="force_off">{isBn ? 'অ্যাডমিন Force OFF' : 'Force OFF'}</option>
+											<option value="inherit">{t('ui_store_controlled')}</option>
+											<option value="force_on">{t('ui_force_on')}</option>
+											<option value="force_off">{t('ui_force_off')}</option>
 										</select>
 
 										<button
@@ -1031,7 +1015,7 @@
 												class="h-8 px-3 rounded-xl bg-[#00EB79] hover:bg-emerald-400 text-[#04110D] text-[11px] font-black cursor-pointer"
 											>
 												<Phone class="w-3 h-3 mr-1" />
-												{isBn ? 'কল দিন' : 'Call'}
+												{t('ui_call')}
 											</Button>
 										{/if}
 									</div>
@@ -1083,7 +1067,7 @@
 												class="h-8 px-3 rounded-xl bg-[#00EB79] hover:bg-emerald-400 text-[#04110D] text-[11px] font-black cursor-pointer"
 											>
 												<Phone class="w-3 h-3 mr-1" />
-												{isBn ? 'কল দিন' : 'Call'}
+												{t('ui_call')}
 											</Button>
 										{/if}
 									</div>
@@ -1099,23 +1083,23 @@
 				<CardContent class="p-5 space-y-3">
 					<h3 class="text-sm font-extrabold text-foreground flex items-center gap-2">
 						<Users class="w-4 h-4 text-primary" />
-						{isBn ? 'সাম্প্রতিক কল লগ, রেকর্ডিং ও নোট' : 'Recent Call Logs, Recordings & QA Notes'} ({logs.length})
+						{t('ui_recent_call_logs_recordings_qa_notes')} ({logs.length})
 					</h3>
 					{#if loading && logs.length === 0}
 						<div class="py-10 text-center text-xs text-muted-foreground">Loading...</div>
 					{:else if logs.length === 0}
 						<div class="py-10 text-center text-xs text-muted-foreground">
-							{isBn ? 'এখনো কোনো কল রেকর্ড নেই।' : 'No calls recorded yet.'}
+							{t('ui_no_calls_recorded_yet')}
 						</div>
 					{:else}
 						<div class="overflow-x-auto">
 							<table class="w-full text-xs">
 								<thead>
 									<tr class="border-b border-border text-left text-muted-foreground">
-										<th class="py-2 pr-3">{isBn ? 'কলার → রিসিভার' : 'Caller → Target'}</th>
-										<th class="py-2 pr-3">{isBn ? 'অর্ডার / স্ট্যাটাস' : 'Order / Status'}</th>
-										<th class="py-2 pr-3">{isBn ? 'রেকর্ডিং ও নোট' : 'Recording & QA'}</th>
-										<th class="py-2 text-right">{isBn ? 'সময়' : 'Duration'}</th>
+										<th class="py-2 pr-3">{t('ui_caller_target')}</th>
+										<th class="py-2 pr-3">{t('ui_order_status')}</th>
+										<th class="py-2 pr-3">{t('ui_recording_qa')}</th>
+										<th class="py-2 text-right">{t('ui_duration')}</th>
 									</tr>
 								</thead>
 								<tbody>
@@ -1180,7 +1164,7 @@
 																class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-violet-500/15 hover:bg-violet-500/25 text-violet-600 dark:text-violet-300 text-[10px] font-bold cursor-pointer"
 															>
 																<Volume2 class="w-3 h-3" />
-																<span>{isBn ? 'শুনুন' : 'Play'}</span>
+																<span>{t('ui_play')}</span>
 															</button>
 														{/if}
 													{/if}
@@ -1190,7 +1174,7 @@
 														class="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-border hover:bg-muted text-[10px] font-bold text-muted-foreground cursor-pointer"
 													>
 														<FileText class="w-3 h-3" />
-														<span>{log.qa_tag || log.qa_notes ? (isBn ? 'এডিট নোট' : 'Edit Note') : isBn ? '+ নোট' : '+ Note'}</span>
+														<span>{log.qa_tag || log.qa_notes ? (t('ui_edit_note')) : t('ui_note')}</span>
 													</button>
 												</div>
 
@@ -1212,7 +1196,7 @@
 														<input
 															type="text"
 															bind:value={noteText}
-															placeholder={isBn ? 'ছোট নোট লিখুন...' : 'Short QA note...'}
+															placeholder={t('ui_short_qa_note')}
 															class="w-full h-8 px-2.5 rounded-lg border border-border bg-background text-[11px]"
 														/>
 														<div class="flex items-center gap-1.5">
@@ -1222,14 +1206,14 @@
 																disabled={savingNote}
 																class="h-7 px-2.5 rounded-lg text-[10px] font-bold cursor-pointer"
 															>
-																{isBn ? 'সেভ' : 'Save'}
+																{t('minv_threshold_save')}
 															</Button>
 															<button
 																type="button"
 																onclick={() => (editingNoteId = null)}
 																class="h-7 px-2 rounded-lg text-[10px] font-semibold text-muted-foreground cursor-pointer"
 															>
-																{isBn ? 'বাতিল' : 'Cancel'}
+																{t('p4_cancel')}
 															</button>
 														</div>
 													</div>

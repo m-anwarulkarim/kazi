@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { MapPin, Repeat, Sparkles, Star, Store } from 'lucide-svelte';
 	import ProductImage from '$lib/components/food/product-image.svelte';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import type { HomeStore } from './home-types';
 
 	/** One store in a homepage rail. Surface, border and accent come from the active theme's tokens. */
@@ -13,7 +13,7 @@
 		store.distance_km == null ? '' : store.distance_km < 1 ? `${Math.round(store.distance_km * 1000)} m` : `${store.distance_km.toFixed(1)} km`
 	);
 	const reasonLabel = $derived(
-		store.reason === 'reorder' ? (isBn ? 'আবার অর্ডার' : 'Order again') : store.reason === 'your_type' ? (isBn ? 'আপনার জন্য' : 'For you') : ''
+		store.reason === 'reorder' ? (t('ui_order_again')) : store.reason === 'your_type' ? (t('ui_for_you')) : ''
 	);
 </script>
 

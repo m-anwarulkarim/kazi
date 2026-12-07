@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n/index.svelte.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { XCircle, AlertTriangle, Loader2 } from 'lucide-svelte';
@@ -23,7 +24,7 @@
 
 	$effect(() => {
 		if (show) {
-			reason = isBn ? 'উচ্চ ফ্রড ঝুঁকির কারণে অর্ডারটি সরাসরি বাতিল করা হয়েছে' : 'Cancelled due to high fraud risk detection';
+			reason = t('ui_cancelled_due_to_high_fraud_risk_detection');
 		}
 	});
 </script>
@@ -45,7 +46,7 @@
 				</div>
 				<div>
 					<h3 class="text-base font-black text-slate-900 dark:text-white">
-						{isBn ? 'সন্দেহজনক অর্ডার বাতিল করুন' : 'Cancel Fraudulent Order'}
+						{t('ui_cancel_fraudulent_order')}
 					</h3>
 					<p class="text-xs text-slate-500 font-mono mt-0.5">
 						#{orderNumber || 'Order'}
@@ -58,20 +59,18 @@
 				<div class="p-3.5 bg-rose-50/70 dark:bg-rose-950/40 rounded-xl border border-rose-200/80 dark:border-rose-800/80 text-rose-800 dark:text-rose-300 flex items-start gap-2.5">
 					<AlertTriangle class="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
 					<div class="leading-relaxed text-[11px]">
-						{isBn
-							? 'এই অর্ডারটি অবিলম্বে বাতিল হিসেবে চিহ্নিত হবে। রেস্তোরাঁ ও রাইডাররা খাবার প্রস্তুত বা যাত্রা করার আগেই নোটিফিকেশন পেয়ে যাবে।'
-							: 'This order will be immediately cancelled to prevent food waste and unnecessary delivery rider dispatch.'}
+						{t('ui_this_order_will_be_immediately_cancelled_t')}
 					</div>
 				</div>
 
 				<!-- Reason Input -->
 				<div class="space-y-1.5">
 					<label class="font-bold text-slate-700 dark:text-slate-300 block">
-						{isBn ? 'বাতিলের কারণ (Cancellation Reason):' : 'Reason for cancellation:'}
+						{t('ui_reason_for_cancellation')}
 					</label>
 					<Input
 						bind:value={reason}
-						placeholder={isBn ? 'কারণ লিখুন...' : 'Enter reason...'}
+						placeholder={t('ui_enter_reason')}
 						class="text-xs"
 					/>
 				</div>
@@ -86,7 +85,7 @@
 					onclick={closeModal}
 					class="font-semibold text-xs"
 				>
-					{isBn ? 'বাতিল' : 'Cancel'}
+					{t('p4_cancel')}
 				</Button>
 
 				<Button
@@ -97,10 +96,10 @@
 				>
 					{#if submitting}
 						<Loader2 class="w-3.5 h-3.5 mr-1.5 animate-spin" />
-						{isBn ? 'বাতিল করা হচ্ছে...' : 'Cancelling...'}
+						{t('ui_cancelling')}
 					{:else}
 						<XCircle class="w-3.5 h-3.5 mr-1.5" />
-						{isBn ? 'অর্ডার বাতিল করুন' : 'Confirm Cancellation'}
+						{t('ui_confirm_cancellation')}
 					{/if}
 				</Button>
 			</div>

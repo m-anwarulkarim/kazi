@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { Wallet, TrendingUp, Banknote, Bike, Store, Receipt } from 'lucide-svelte';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import { formatTaka } from '../helpers';
 
 	let { summary, settlements, cashouts, ledger, loading, activeTab, statusFilter, loadFinance, pendingSettlementCount, pendingCashoutCount, totalPaidOutCombined, jumpTo } = $props();
@@ -28,7 +28,7 @@
 		>
 			<div class="flex items-center justify-between gap-2">
 				<span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-					{i18n.isBangla ? 'মোট ডেলিভার্ড GMV' : 'Total Delivered GMV'}
+					{t('ui_total_delivered_gmv')}
 				</span>
 				<TrendingUp class="w-4 h-4 text-slate-400 dark:text-slate-500 group-hover:text-[#5B4DFF] transition-colors" />
 			</div>
@@ -51,7 +51,7 @@
 		>
 			<div class="flex items-center justify-between gap-2">
 				<span class="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
-					{i18n.isBangla ? 'মোট কমিশন আয়' : 'Total Commission'}
+					{t('ui_total_commission')}
 				</span>
 				<Receipt class="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
 			</div>
@@ -59,7 +59,7 @@
 				{formatTaka(summary?.total_commission)}
 			</p>
 			<p class="text-[11px] text-emerald-600/90 dark:text-emerald-400/80 mt-1">
-				{i18n.isBangla ? 'কমিশন লেজার দেখুন →' : 'View Commission Ledger →'}
+				{t('ui_view_commission_ledger')}
 			</p>
 		</button>
 
@@ -74,7 +74,7 @@
 		>
 			<div class="flex items-center justify-between gap-2">
 				<span class="text-[11px] font-semibold text-amber-800 dark:text-amber-300">
-					{i18n.isBangla ? 'পেন্ডিং মার্চেন্ট সেটেলমেন্ট' : 'Pending Merchant Payouts'}
+					{t('ui_pending_merchant_payouts')}
 				</span>
 				<Store class="w-4 h-4 text-amber-600 dark:text-amber-400" />
 			</div>
@@ -97,7 +97,7 @@
 		>
 			<div class="flex items-center justify-between gap-2">
 				<span class="text-[11px] font-semibold text-orange-800 dark:text-orange-300">
-					{i18n.isBangla ? 'পেন্ডিং রাইডার ক্যাশআউট' : 'Pending Rider Cashouts'}
+					{t('ui_pending_rider_cashouts')}
 				</span>
 				<Bike class="w-4 h-4 text-orange-600 dark:text-orange-400" />
 			</div>
@@ -117,7 +117,7 @@
 		>
 			<div class="flex items-center justify-between gap-2">
 				<span class="text-[11px] font-semibold text-sky-800 dark:text-sky-300">
-					{i18n.isBangla ? 'মোট পরিশোধিত' : 'Total Paid Out'}
+					{t('ui_total_paid_out')}
 				</span>
 				<Banknote class="w-4 h-4 text-sky-600 dark:text-sky-400" />
 			</div>
@@ -137,7 +137,7 @@
 		>
 			<div class="flex items-center justify-between gap-2">
 				<span class="text-[11px] font-semibold text-violet-800 dark:text-violet-300">
-					{i18n.isBangla ? 'কাস্টমার ওয়ালেট ফ্লোট' : 'Customer Wallet Float'}
+					{t('ui_customer_wallet_float')}
 				</span>
 				<Wallet class="w-4 h-4 text-[#5B4DFF] dark:text-violet-400" />
 			</div>
@@ -145,7 +145,7 @@
 				{formatTaka(summary?.wallet_float)}
 			</p>
 			<p class="text-[11px] text-violet-700/80 dark:text-violet-400/80 mt-1">
-				{i18n.isBangla ? 'প্ল্যাটফর্ম ওয়ালেট ব্যালেন্স' : 'Platform wallet escrow balance'}
+				{t('ui_platform_wallet_escrow_balance')}
 			</p>
 		</button>
 	</div>

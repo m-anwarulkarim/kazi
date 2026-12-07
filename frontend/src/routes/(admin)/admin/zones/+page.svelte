@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { i18n, formatNumber } from '$lib/i18n/index.svelte.js';
+	import { i18n, formatNumber, t } from '$lib/i18n/index.svelte.js';
 	import * as Dialog from '$lib/components/ui/dialog/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { ZoneStudioStore } from './_lib/zones-store.svelte';
@@ -68,7 +68,7 @@
 				type="button"
 				onclick={() => (mobileListOpen = !mobileListOpen)}
 				class="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 lg:hidden dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
-				aria-label={isBn ? 'জোন তালিকা' : 'Toggle zones list'}
+				aria-label={t('ui_toggle_zones_list')}
 			>
 				<PanelLeft class="h-4 w-4" />
 			</button>
@@ -77,7 +77,7 @@
 			</span>
 			<div>
 				<h1 class="text-sm font-bold leading-tight text-slate-900 sm:text-base dark:text-white">
-					{isBn ? 'ভিজ্যুয়াল জোন স্টুডিও' : 'Visual Zone Studio'}
+					{t('ui_visual_zone_studio')}
 				</h1>
 				<p class="hidden text-[11px] text-slate-500 sm:block dark:text-slate-400">
 					{isBn
@@ -90,7 +90,7 @@
 		<div class="flex items-center gap-1.5">
 			<Button variant="outline" size="sm" class="h-8 px-2.5 text-xs" onclick={() => store.loadAll()} disabled={store.loading}>
 				<RefreshCw class="h-3.5 w-3.5 sm:mr-1.5 {store.loading ? 'animate-spin' : ''}" />
-				<span class="hidden sm:inline">{isBn ? 'রিফ্রেশ' : 'Refresh'}</span>
+				<span class="hidden sm:inline">{t('refresh')}</span>
 			</Button>
 			<Button
 				size="sm"
@@ -98,7 +98,7 @@
 				onclick={() => store.startNewZone('polygon')}
 			>
 				<Plus class="mr-1 h-3.5 w-3.5" />
-				{isBn ? 'নতুন জোন আঁকুন' : 'Draw New Zone'}
+				{t('ui_draw_new_zone')}
 			</Button>
 		</div>
 	</div>
@@ -154,7 +154,7 @@
 		<Dialog.Header>
 			<Dialog.Title class="flex items-center gap-2 text-rose-600 dark:text-rose-400">
 				<AlertTriangle class="h-5 w-5" />
-				{isBn ? 'জোন মুছে ফেলবেন?' : 'Delete Zone?'}
+				{t('ui_delete_zone')}
 			</Dialog.Title>
 		</Dialog.Header>
 		<p class="text-sm text-slate-600 dark:text-slate-300">
@@ -166,13 +166,13 @@
 		</p>
 		<Dialog.Footer>
 			<Button variant="outline" onclick={() => (deleteConfirmOpen = false)}>
-				{isBn ? 'বাতিল' : 'Cancel'}
+				{t('p4_cancel')}
 			</Button>
 			<Button variant="destructive" disabled={store.deleting} onclick={confirmDelete}>
 				{#if store.deleting}
 					<Loader2 class="mr-1.5 h-4 w-4 animate-spin" />
 				{/if}
-				{store.deleting ? (isBn ? 'মুছে ফেলা হচ্ছে...' : 'Deleting...') : isBn ? 'মুছে ফেলুন' : 'Delete'}
+				{store.deleting ? (t('ui_deleting')) : t('admin_delete')}
 			</Button>
 		</Dialog.Footer>
 	</Dialog.Content>

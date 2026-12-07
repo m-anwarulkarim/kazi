@@ -3,7 +3,7 @@
   import { page } from '$app/state';
   import { goto } from '$app/navigation';
   import { api } from '$lib/api';
-  import { i18n, formatPrice } from '$lib/i18n/index.svelte.js';
+  import { i18n, formatPrice, t } from '$lib/i18n/index.svelte.js';
   import { Card, CardContent, CardHeader, CardTitle } from '$lib/components/ui/card/index.js';
   import { Badge } from '$lib/components/ui/badge/index.js';
   import { Button } from '$lib/components/ui/button/index.js';
@@ -119,14 +119,14 @@
     try {
       const res = await api.put(`/admin/group-orders/${groupOrder.id}`, payload);
       if (res.success) {
-        toast.success(isBn ? 'গ্রুপ অর্ডার আপডেট হয়েছে' : 'Group order updated');
+        toast.success(t('ui_group_order_updated'));
         editOpen = false;
         await fetchDetail();
       } else {
-        toast.error(res.error || (isBn ? 'আপডেট ব্যর্থ হয়েছে' : 'Failed to update group order'));
+        toast.error(res.error || (t('ui_failed_to_update_group_order')));
       }
     } catch {
-      toast.error(isBn ? 'আপডেট ব্যর্থ হয়েছে' : 'Failed to update group order');
+      toast.error(t('ui_failed_to_update_group_order'));
     } finally {
       savingEdit = false;
     }
@@ -144,12 +144,12 @@
   function splitLabel(mode: string): string {
     switch (mode) {
       case 'single':
-        return isBn ? 'হোস্ট সম্পূর্ণ পেমেন্ট করবেন' : 'Single Payer (Host)';
+        return t('ui_single_payer_host');
       case 'equal':
-        return isBn ? 'সমান ভাগে বিভক্ত' : 'Equal Split';
+        return t('ui_equal_split');
       case 'per_item':
       default:
-        return isBn ? 'নিজ নিজ আইটেম অনুযায়ী' : 'Pay for Own Items';
+        return t('ui_pay_for_own_items');
     }
   }
 
@@ -166,10 +166,10 @@
       if (res.success && res.data) {
         groupOrder = res.data;
       } else {
-        errorMsg = res.error || (isBn ? 'গ্রুপ অর্ডার পাওয়া যায়নি' : 'Group order not found');
+        errorMsg = res.error || (t('ui_group_order_not_found'));
       }
     } catch {
-      errorMsg = isBn ? 'সার্ভার থেকে তথ্য আনা যায়নি' : 'Failed to load group order';
+      errorMsg = t('ui_failed_to_load_group_order');
     } finally {
       loading = false;
     }
@@ -178,7 +178,7 @@
   function copyShareCode(code: string) {
     if (typeof navigator !== 'undefined' && navigator.clipboard) {
       navigator.clipboard.writeText(code);
-      toast.success(isBn ? 'শেয়ার কোড কপি হয়েছে' : 'Share code copied');
+      toast.success(t('ui_share_code_copied'));
     }
   }
 
@@ -192,7 +192,7 @@
     <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl w-full max-w-md p-6 space-y-4">
       <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
         <h3 class="text-base font-bold text-slate-900 dark:text-white">
-          {isBn ? 'গ্রুপ অর্ডার এডিট করুন' : 'Edit Group Order'}
+          {t('ui_edit_group_order')}
         </h3>
         <button type="button" onclick={() => (editOpen = false)} class="text-slate-400 hover:text-slate-600 cursor-pointer">✕</button>
       </div>
@@ -200,7 +200,7 @@
       <div class="space-y-3 text-xs">
         <div>
           <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-            {isBn ? 'ডেডলাইন বাড়ান (ঐচ্ছিক)' : 'Extend Deadline (optional)'}
+            {t('ui_extend_deadline_optional')}
           </label>
           <div class="flex items-center gap-2">
             {#each [0, 15, 30, 60] as mins}
@@ -211,7 +211,7 @@
                   ? 'bg-violet-600 text-white border-violet-600'
                   : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50'}"
               >
-                {mins === 0 ? (isBn ? 'পরিবর্তন নয়' : 'No change') : `+${mins}m`}
+                {mins === 0 ? (t('ui_no_change')) : `+${mins}m`}
               </button>
             {/each}
           </div>
@@ -219,7 +219,7 @@
 
         <div>
           <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-            {isBn ? 'ডেলিভারি ঠিকানা' : 'Delivery Address'}
+            {t('p4_delivery_address')}
           </label>
           <input
             type="text"
@@ -230,7 +230,7 @@
 
         <div>
           <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-            {isBn ? 'ডেলিভারি নোট' : 'Delivery Note'}
+            {t('ui_delivery_note')}
           </label>
           <input
             type="text"
@@ -241,25 +241,25 @@
 
         <div>
           <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">
-            {isBn ? 'বিল স্প্লিট মোড' : 'Bill Split Mode'}
+            {t('ui_bill_split_mode')}
           </label>
           <select
             bind:value={editSplit}
             class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs"
           >
-            <option value="single">{isBn ? 'হোস্ট সম্পূর্ণ পেমেন্ট করবেন' : 'Single Payer (Host)'}</option>
-            <option value="equal">{isBn ? 'সমান ভাগে বিভক্ত' : 'Equal Split'}</option>
-            <option value="per_item">{isBn ? 'নিজ নিজ আইটেম অনুযায়ী' : 'Pay for Own Items'}</option>
+            <option value="single">{t('ui_single_payer_host')}</option>
+            <option value="equal">{t('ui_equal_split')}</option>
+            <option value="per_item">{t('ui_pay_for_own_items')}</option>
           </select>
         </div>
       </div>
 
       <div class="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
         <Button variant="outline" size="sm" onclick={() => (editOpen = false)} disabled={savingEdit}>
-          {isBn ? 'বাতিল' : 'Cancel'}
+          {t('p4_cancel')}
         </Button>
         <Button size="sm" onclick={saveGroupEdit} disabled={savingEdit} class="bg-violet-600 hover:bg-violet-700 text-white">
-          {savingEdit ? (isBn ? 'সংরক্ষণ হচ্ছে...' : 'Saving...') : (isBn ? 'সংরক্ষণ করুন' : 'Save Changes')}
+          {savingEdit ? (t('saving')) : (t('ui_save_changes_3'))}
         </Button>
       </div>
     </div>
@@ -272,12 +272,12 @@
     <div class="flex items-center gap-3">
       <Button variant="outline" size="sm" onclick={() => goto('/admin/group-orders')}>
         <ArrowLeft class="h-4 w-4 mr-1.5" />
-        {isBn ? 'ফিরে যান' : 'Back'}
+        {t('ui_back')}
       </Button>
       <div>
         <h1 class="text-xl font-bold flex items-center gap-2">
           <Users class="h-5 w-5 text-violet-600" />
-          {isBn ? 'গ্রুপ অর্ডার বিস্তারিত' : 'Group Order Details'}
+          {t('ui_group_order_details')}
         </h1>
         {#if groupOrder}
           <p class="text-xs text-muted-foreground font-mono">{groupOrder.id}</p>
@@ -288,18 +288,18 @@
     <div class="flex items-center gap-2">
       <Button variant="outline" size="sm" onclick={fetchDetail} disabled={loading}>
         <RefreshCw class="h-4 w-4 mr-1.5 {loading ? 'animate-spin' : ''}" />
-        {isBn ? 'রিফ্রেশ' : 'Refresh'}
+        {t('refresh')}
       </Button>
       {#if groupOrder && (groupOrder.status === 'open' || groupOrder.status === 'locked')}
         <Button variant="outline" size="sm" onclick={openGroupEdit} class="border-violet-300 text-violet-700 hover:bg-violet-50">
           <Pencil class="h-4 w-4 mr-1.5" />
-          {isBn ? 'এডিট করুন' : 'Edit'}
+          {t('p4_edit')}
         </Button>
       {/if}
       {#if groupOrder && groupOrder.status !== 'cancelled' && groupOrder.status !== 'completed'}
         <Button variant="destructive" size="sm" onclick={() => (cancelId = groupOrder?.id ?? null)}>
           <XCircle class="h-4 w-4 mr-1.5" />
-          {isBn ? 'গ্রুপ অর্ডার বাতিল করুন' : 'Cancel Group Order'}
+          {t('ui_cancel_group_order')}
         </Button>
       {/if}
     </div>
@@ -314,7 +314,7 @@
       <CardContent class="py-16 text-center space-y-3">
         <p class="text-sm font-semibold text-rose-600">{errorMsg || 'Not found'}</p>
         <Button variant="outline" size="sm" onclick={() => goto('/admin/group-orders')}>
-          {isBn ? 'তালিকায় ফিরে যান' : 'Back to Group Orders'}
+          {t('ui_back_to_group_orders')}
         </Button>
       </CardContent>
     </Card>
@@ -325,7 +325,7 @@
         <CardHeader class="pb-2">
           <CardTitle class="text-xs uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
             <Store class="h-3.5 w-3.5" />
-            {isBn ? 'রেস্টুরেন্ট ও হোস্ট' : 'Restaurant & Host'}
+            {t('ui_restaurant_host')}
           </CardTitle>
         </CardHeader>
         <CardContent class="space-y-2 text-sm">
@@ -339,7 +339,7 @@
           <div class="pt-2 border-t flex items-center justify-between text-xs">
             <span class="text-muted-foreground flex items-center gap-1">
               <Crown class="h-3.5 w-3.5 text-amber-500" />
-              {isBn ? 'হোস্ট:' : 'Host:'}
+              {t('ui_host')}
             </span>
             <span class="font-semibold">
               {groupOrder.master?.full_name || 'Host'} {groupOrder.master?.phone ? `(${groupOrder.master.phone})` : ''}
@@ -352,16 +352,16 @@
         <CardHeader class="pb-2">
           <CardTitle class="text-xs uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
             <ShoppingBag class="h-3.5 w-3.5" />
-            {isBn ? 'সেশন তথ্য' : 'Session Info'}
+            {t('ui_session_info')}
           </CardTitle>
         </CardHeader>
         <CardContent class="space-y-2 text-xs">
           <div class="flex items-center justify-between">
-            <span class="text-muted-foreground">{isBn ? 'স্ট্যাটাস' : 'Status'}</span>
+            <span class="text-muted-foreground">{t('comm_col_status')}</span>
             <Badge class={statusColor[groupOrder.status] ?? 'bg-slate-100 text-slate-700'}>{groupOrder.status}</Badge>
           </div>
           <div class="flex items-center justify-between">
-            <span class="text-muted-foreground">{isBn ? 'শেয়ার কোড' : 'Share Code'}</span>
+            <span class="text-muted-foreground">{t('ui_share_code')}</span>
             <button
               type="button"
               onclick={() => copyShareCode(groupOrder!.share_code)}
@@ -372,15 +372,15 @@
             </button>
           </div>
           <div class="flex items-center justify-between">
-            <span class="text-muted-foreground">{isBn ? 'বিল স্প্লিট' : 'Bill Split'}</span>
+            <span class="text-muted-foreground">{t('ui_bill_split')}</span>
             <span class="font-semibold">{splitLabel(groupOrder.bill_split_mode)}</span>
           </div>
           <div class="flex items-center justify-between">
-            <span class="text-muted-foreground">{isBn ? 'সদস্য' : 'Members'}</span>
+            <span class="text-muted-foreground">{t('ui_members')}</span>
             <span class="font-semibold">{groupOrder.members?.length ?? 0} / {groupOrder.max_members}</span>
           </div>
           <div class="flex items-center justify-between">
-            <span class="text-muted-foreground">{isBn ? 'তৈরি হয়েছে' : 'Created'}</span>
+            <span class="text-muted-foreground">{t('ui_created')}</span>
             <span class="flex items-center gap-1">
               <Clock class="h-3 w-3 opacity-60" />
               {new Date(groupOrder.created_at).toLocaleString()}
@@ -392,20 +392,20 @@
       <Card>
         <CardHeader class="pb-2">
           <CardTitle class="text-xs uppercase tracking-wider text-muted-foreground">
-            {isBn ? 'মোট হিসাব ও ডেলিভারি' : 'Totals & Delivery'}
+            {t('ui_totals_delivery')}
           </CardTitle>
         </CardHeader>
         <CardContent class="space-y-2 text-xs">
           <div class="flex items-center justify-between">
-            <span class="text-muted-foreground">{isBn ? 'সাবটোটাল' : 'Subtotal'}</span>
+            <span class="text-muted-foreground">{t('subtotal')}</span>
             <span class="font-medium">{formatMoney(groupOrder.subtotal)}</span>
           </div>
           <div class="flex items-center justify-between">
-            <span class="text-muted-foreground">{isBn ? 'ডেলিভারি ফি' : 'Delivery Fee'}</span>
+            <span class="text-muted-foreground">{t('delivery_fee')}</span>
             <span class="font-medium">{formatMoney(groupOrder.delivery_fee)}</span>
           </div>
           <div class="flex items-center justify-between pt-1 border-t text-sm font-bold">
-            <span>{isBn ? 'সর্বমোট' : 'Total'}</span>
+            <span>{t('ui_total')}</span>
             <span class="text-emerald-600">{formatMoney(groupOrder.total_amount)}</span>
           </div>
           {#if groupOrder.delivery_address}
@@ -418,7 +418,7 @@
             <div class="pt-2">
               <Button variant="outline" size="sm" class="w-full" onclick={() => goto(`/admin/orders?search=${groupOrder?.order_id}`)}>
                 <ExternalLink class="h-3.5 w-3.5 mr-1.5" />
-                {isBn ? 'মাস্টার অর্ডার দেখুন' : 'View Master Order'}
+                {t('ui_view_master_order')}
               </Button>
             </div>
           {/if}
@@ -439,11 +439,11 @@
       <CardContent class="space-y-4">
         {#if !groupOrder.members || groupOrder.members.length === 0}
           <p class="text-sm text-muted-foreground py-6 text-center">
-            {isBn ? 'এখনো কোনো সদস্য যোগ দেয়নি' : 'No participants yet'}
+            {t('ui_no_participants_yet')}
           </p>
         {:else}
           {#each groupOrder.members as member (member.id)}
-            {@const memberName = member.user?.full_name || member.guest_name || (isBn ? 'অতিথি' : 'Guest')}
+            {@const memberName = member.user?.full_name || member.guest_name || (t('ui_guest'))}
             <div class="rounded-xl border p-4 space-y-3">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div class="flex items-center gap-2">
@@ -458,7 +458,7 @@
                   <Badge variant="outline" class="text-[10px]">{member.status}</Badge>
                 </div>
                 <div class="text-xs font-semibold">
-                  {isBn ? 'সাবটোটাল:' : 'Subtotal:'} {formatMoney(member.subtotal)}
+                  {t('ui_subtotal')} {formatMoney(member.subtotal)}
                 </div>
               </div>
 
@@ -478,7 +478,7 @@
                 </div>
               {:else}
                 <p class="text-xs text-muted-foreground italic">
-                  {isBn ? 'কোনো আইটেম যোগ করেননি' : 'No items added yet'}
+                  {t('ui_no_items_added_yet')}
                 </p>
               {/if}
             </div>

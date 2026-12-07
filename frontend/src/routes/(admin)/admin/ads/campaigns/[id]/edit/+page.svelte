@@ -149,7 +149,7 @@
 				class="inline-flex items-center gap-2 px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold rounded-xl shadow-xs transition-colors cursor-pointer"
 			>
 				<Pencil class="w-3.5 h-3.5" />
-				{isBn ? 'অ্যাড সেট এডিট করুন' : 'Edit Ad Set'}
+				{t('ui_edit_ad_set')}
 			</a>
 		{:else}
 			<a
@@ -271,7 +271,7 @@
 				<!-- Buying Type & Budget Type -->
 				<div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-slate-100">
 					<div>
-						<label class="block text-xs font-semibold text-slate-700 mb-1">{isBn ? 'বায়িং টাইপ' : 'Buying Type'}</label>
+						<label class="block text-xs font-semibold text-slate-700 mb-1">{t('ui_buying_type')}</label>
 						<select
 							bind:value={form.buying_type}
 							class="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-800 focus:bg-white focus:outline-none"
@@ -281,7 +281,7 @@
 						</select>
 					</div>
 					<div>
-						<label class="block text-xs font-semibold text-slate-700 mb-1">{isBn ? 'বাজেট কন্ট্রোল লেভেল' : 'Budget Level'}</label>
+						<label class="block text-xs font-semibold text-slate-700 mb-1">{t('ui_budget_level')}</label>
 						<select
 							bind:value={form.budget_type}
 							class="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-800 focus:bg-white focus:outline-none"
@@ -370,7 +370,7 @@
 					onclick={() => saveCampaign('adset')}
 					class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-md transition-all cursor-pointer inline-flex items-center gap-1.5"
 				>
-					<span>{childAdSets.length > 0 ? (isBn ? 'সেভ করে অ্যাড সেটে যান' : 'Save & Edit Ad Set') : (isBn ? 'সেভ করে অ্যাড সেট বানান' : 'Save & Add Ad Set')}</span>
+					<span>{childAdSets.length > 0 ? (t('ui_save_edit_ad_set')) : (t('ui_save_add_ad_set'))}</span>
 					<ArrowRight class="w-3.5 h-3.5" />
 				</Button>
 			</div>
@@ -381,7 +381,7 @@
 			<div class="flex items-center justify-between">
 				<h2 class="text-sm font-black text-slate-900 flex items-center gap-2">
 					<Target class="w-4 h-4 text-indigo-600" />
-					<span>{isBn ? 'এই ক্যাম্পেইনের অধীনে থাকা অ্যাড সেটগুলো' : 'Ad Sets in This Campaign'} ({childAdSets.length})</span>
+					<span>{t('ui_ad_sets_in_this_campaign')} ({childAdSets.length})</span>
 				</h2>
 				<a
 					href="/admin/ads/ad-sets/create?campaign_id={campId}"
@@ -394,7 +394,7 @@
 
 			{#if childAdSets.length === 0}
 				<p class="text-xs text-slate-500">
-					{isBn ? 'এখনো কোনো অ্যাড সেট নেই।' : 'No ad sets yet in this campaign.'}
+					{t('ui_no_ad_sets_yet_in_this_campaign')}
 				</p>
 			{:else}
 				<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -409,7 +409,7 @@
 									href="/admin/ads/ad-sets/{s.id}/edit"
 									class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:border-indigo-500 text-indigo-600 text-[11px] font-bold"
 								>
-									{isBn ? 'এডিট' : 'Edit'}
+									{t('co_edit')}
 								</a>
 							</div>
 						</div>

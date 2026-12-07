@@ -101,12 +101,12 @@
       </h2>
       {#if activeSet.length > 0}
         <span class="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold">
-          {activeSet.length} {isBn ? "সিলেক্টেড" : "selected"}
+          {activeSet.length} {t('ui_selected_4')}
         </span>
       {/if}
     </div>
     <span class="text-[11px] text-slate-500 dark:text-slate-400">
-      {isBn ? "একাধিক কুইজিন সিলেক্ট করুন" : "Tap to multi-select"}
+      {t('ui_tap_to_multi_select')}
     </span>
   </div>
 
@@ -161,7 +161,7 @@
     <div class="rounded-2xl border border-emerald-500/20 bg-emerald-500/5 p-3 space-y-2">
       <p class="text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
         {isBn && parent.name_bn ? parent.name_bn : parent.name} →
-        {isBn ? "সাব-ক্যাটাগরি" : "sub-categories"}
+        {t('ui_sub_categories_3')}
       </p>
       <div class="flex items-start gap-2 overflow-x-auto no-scrollbar py-0.5">
         {#each childrenMap[parent.slug] as child (child.id)}

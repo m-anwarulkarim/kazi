@@ -133,14 +133,14 @@
 						onclick={() => (format = 'a4')}
 						class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer {format === 'a4' ? 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 shadow-xs' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'}"
 					>
-						{isBn ? 'স্ট্যান্ডার্ড A4 চালান' : 'A4 Tax Invoice'}
+						{t('ui_a4_tax_invoice')}
 					</button>
 					<button
 						type="button"
 						onclick={() => (format = 'thermal')}
 						class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer {format === 'thermal' ? 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 shadow-xs' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'}"
 					>
-						{isBn ? '৮০ মিমি POS রসিদ' : '80mm POS Slip'}
+						{t('ui_lbl_80mm_pos_slip')}
 					</button>
 				</div>
 
@@ -155,14 +155,14 @@
 	{#if loading}
 		<div class="py-24 text-center">
 			<div class="w-9 h-9 border-4 border-[#00EB79] border-t-transparent rounded-full animate-spin mx-auto"></div>
-			<p class="text-xs text-slate-500 font-semibold mt-3">{isBn ? 'ইনভয়েস প্রস্তুত হচ্ছে...' : 'Generating invoice...'}</p>
+			<p class="text-xs text-slate-500 font-semibold mt-3">{t('ui_generating_invoice')}</p>
 		</div>
 	{:else if error || !invoice}
 		<div class="max-w-md mx-auto bg-white dark:bg-slate-900 rounded-3xl p-8 border border-slate-200 dark:border-slate-800 text-center space-y-3 shadow-sm print:hidden">
 			<div class="w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto">
 				<AlertCircle class="w-6 h-6" />
 			</div>
-			<h3 class="text-sm font-bold text-slate-800 dark:text-slate-200">{isBn ? 'ইনভয়েস পাওয়া যায়নি' : 'Invoice Not Found'}</h3>
+			<h3 class="text-sm font-bold text-slate-800 dark:text-slate-200">{t('ui_invoice_not_found')}</h3>
 			<p class="text-xs text-slate-500">{error || t('invoice_not_found')}</p>
 			<a href="/" class="inline-block mt-2">
 				<Button variant="outline" size="sm" class="rounded-xl">{t('back')}</Button>
@@ -179,7 +179,7 @@
 					<div class="flex items-center gap-2">
 						<span class="text-2xl font-black tracking-tight text-slate-900">{invoice.settings.company_legal_name}</span>
 						<span class="text-[11px] font-bold uppercase tracking-wider bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-md">
-							{isBn ? 'ট্যাক্স চালান' : 'Tax Invoice'}
+							{t('ui_tax_invoice')}
 						</span>
 					</div>
 					<p class="text-xs text-slate-500 mt-1 max-w-sm">{invoice.settings.company_address}</p>
@@ -192,13 +192,13 @@
 				</div>
 
 				<div class="text-left sm:text-right space-y-1">
-					<div class="text-xs text-slate-400 font-bold uppercase tracking-wider">{isBn ? 'ইনভয়েস নম্বর' : 'Invoice Number'}</div>
+					<div class="text-xs text-slate-400 font-bold uppercase tracking-wider">{t('ui_invoice_number')}</div>
 					<div class="text-lg font-black font-mono text-slate-900">{invoice.invoice_number}</div>
 					<div class="text-xs text-slate-500 font-mono">
-						{isBn ? 'অর্ডার নং' : 'Order'}: #{invoice.order_number}
+						{t('ui_order_4')}: #{invoice.order_number}
 					</div>
 					<div class="text-xs text-slate-500 font-mono">
-						{isBn ? 'ইস্যুর তারিখ' : 'Date'}: {formatDate(invoice.issued_at)}
+						{t('ui_date_2')}: {formatDate(invoice.issued_at)}
 					</div>
 				</div>
 			</div>
@@ -206,7 +206,7 @@
 			<!-- Customer & Merchant Details -->
 			<div class="grid grid-cols-1 sm:grid-cols-2 gap-6 bg-slate-50 rounded-2xl p-5 border border-slate-100 print:bg-transparent print:border print:p-4">
 				<div class="space-y-1">
-					<span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">{isBn ? 'গ্রাহকের বিবরণী (Billed To)' : 'Billed To (Customer)'}</span>
+					<span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">{t('ui_billed_to_customer')}</span>
 					<div class="font-bold text-sm text-slate-900">{invoice.customer_name || 'Valued Customer'}</div>
 					{#if invoice.customer_phone}
 						<div class="text-xs text-slate-600 font-mono">{invoice.customer_phone}</div>
@@ -217,13 +217,13 @@
 				</div>
 
 				<div class="space-y-1 sm:border-l sm:border-slate-200 sm:pl-6">
-					<span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">{isBn ? 'বিক্রেতা / রেস্টুরেন্ট (Merchant)' : 'Merchant Partner'}</span>
+					<span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">{t('ui_merchant_partner')}</span>
 					<div class="font-bold text-sm text-slate-900">{invoice.merchant_name || 'Partner Merchant'}</div>
 					{#if invoice.merchant_address}
 						<div class="text-xs text-slate-500 leading-relaxed">{invoice.merchant_address}</div>
 					{/if}
 					<div class="pt-1.5 flex items-center gap-2">
-						<span class="text-xs text-slate-500">{isBn ? 'পেমেন্ট মেথড' : 'Payment'}:</span>
+						<span class="text-xs text-slate-500">{t('ui_payment')}:</span>
 						<span class="text-xs font-bold font-mono uppercase bg-white border border-slate-200 px-2 py-0.5 rounded text-slate-800">
 							{invoice.payment_method || 'Cash On Delivery'}
 						</span>
@@ -240,10 +240,10 @@
 					<thead>
 						<tr class="border-b-2 border-slate-800 text-[11px] font-black uppercase tracking-wider text-slate-800">
 							<th class="py-3 px-2">#</th>
-							<th class="py-3 px-2">{isBn ? 'আইটেমের বিবরণ' : 'Item Description'}</th>
-							<th class="py-3 px-2 text-center">{isBn ? 'পরিমাণ' : 'Qty'}</th>
-							<th class="py-3 px-2 text-right">{isBn ? 'একক মূল্য' : 'Unit Price'}</th>
-							<th class="py-3 px-2 text-right">{isBn ? 'মোট' : 'Amount'}</th>
+							<th class="py-3 px-2">{t('ui_item_description')}</th>
+							<th class="py-3 px-2 text-center">{t('ord_detail_col_qty')}</th>
+							<th class="py-3 px-2 text-right">{t('unit_price')}</th>
+							<th class="py-3 px-2 text-right">{t('ui_amount_3')}</th>
 						</tr>
 					</thead>
 					<tbody class="divide-y divide-slate-200">
@@ -268,8 +268,8 @@
 						<div class="flex items-center gap-3 bg-slate-50 p-3 rounded-2xl border border-slate-100 w-fit">
 							<img src={qrDataUrl} alt="Order verification QR" class="w-20 h-20 rounded-lg bg-white p-1 border border-slate-200" />
 							<div class="text-[11px] text-slate-500 space-y-0.5">
-								<div class="font-bold text-slate-800">{isBn ? 'ডিজিটাল চালান ভেরিফিকেশন' : 'Official Digital Invoice'}</div>
-								<div>{isBn ? 'লাইভ ট্র্যাক করতে স্ক্যান করুন' : 'Scan to verify & track online'}</div>
+								<div class="font-bold text-slate-800">{t('ui_official_digital_invoice')}</div>
+								<div>{t('ui_scan_to_verify_track_online')}</div>
 								<div class="font-mono text-[10px] text-slate-400">Order #{invoice.order_number}</div>
 							</div>
 						</div>
