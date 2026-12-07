@@ -31,13 +31,14 @@
 
     const originalFetch = window.fetch;
     const SILENT_URLS = [
-      '/notifications/badges',
-      '/notifications/ws',
+      '/notifications',
       '/health',
       '/analytics/track',
+      '/ads/',
       '/ai/review-summary',
       '/media/',
-      '/internal/search'
+      '/internal/search',
+      '/personalization/'
     ];
 
     window.fetch = async (...args) => {
@@ -47,7 +48,16 @@
           : args[0] instanceof URL
           ? args[0].href
           : (args[0] as any)?.url || '';
-      const isSilent = SILENT_URLS.some((u) => url.includes(u));
+      const init = args[1] as RequestInit | undefined;
+      const method = (
+        init?.method ||
+        (typeof args[0] === 'object' && args[0] && 'method' in args[0] ? (args[0] as Request).method : 'GET')
+      ).toUpperCase();
+
+      // Only show the top bar on user-triggered mutations (POST/PUT/PATCH/DELETE),
+      // never on background GET polling (which caused distracting repeated flashes).
+      const isMutation = method !== 'GET' && method !== 'HEAD' && method !== 'OPTIONS';
+      const isSilent = !isMutation || SILENT_URLS.some((u) => url.includes(u));
 
       if (!isSilent) globalLoader.start(false);
       try {

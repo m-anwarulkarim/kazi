@@ -21,18 +21,16 @@ RUN npm run build
 # Production Stage
 FROM node:24-alpine
 
-RUN addgroup -S kazi && adduser -S kazi -G kazi
+RUN addgroup -S kazi && adduser -S kazi -G kazi && mkdir -p /home/kazi/app && chown kazi:kazi /home/kazi/app
 
 WORKDIR /home/kazi/app
 
-COPY --from=builder /app/build ./build
-COPY --from=builder /app/package.json .
-COPY --from=builder /app/package-lock.json .
-RUN npm ci --omit=dev && npm cache clean --force
-
-RUN chown -R kazi:kazi /home/kazi/app
+COPY --chown=kazi:kazi --from=builder /app/build ./build
+COPY --chown=kazi:kazi --from=builder /app/package.json .
+COPY --chown=kazi:kazi --from=builder /app/package-lock.json .
 
 USER kazi
+RUN npm ci --omit=dev && npm cache clean --force
 EXPOSE 3000
 
 ENV NODE_ENV=production

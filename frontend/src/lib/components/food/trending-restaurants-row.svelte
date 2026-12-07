@@ -60,7 +60,7 @@
         })}
         <a
           href="/restaurants/{rest.slug || rest.id}"
-          class="group w-[265px] sm:w-[290px] flex-shrink-0 rounded-2xl bg-white dark:bg-[#091d16] border border-slate-200/80 dark:border-white/10 overflow-hidden shadow-2xs hover:shadow-md transition-all"
+          class="group w-full sm:w-[290px] flex-shrink-0 snap-center rounded-2xl bg-white dark:bg-[#091d16] border border-slate-200/80 dark:border-white/10 overflow-hidden shadow-2xs hover:shadow-md transition-all"
         >
           <div class="relative h-40 sm:h-44 w-full overflow-hidden bg-slate-100 dark:bg-[#04110D]">
             <img
