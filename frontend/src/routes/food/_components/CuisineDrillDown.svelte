@@ -142,7 +142,7 @@
                 <p class="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1">{dish.merchant_name}</p>
                 <div class="flex items-center justify-between pt-1">
                   <span class="text-xs font-black text-emerald-600 dark:text-emerald-400">
-                    {i18n.formatPrice(dish.price / 100)}
+                    {i18n.formatPrice(dish.price / 100, (dish as any).currency)}
                   </span>
                   <ArrowRight class="w-3 h-3 text-slate-400 group-hover:text-emerald-500" />
                 </div>

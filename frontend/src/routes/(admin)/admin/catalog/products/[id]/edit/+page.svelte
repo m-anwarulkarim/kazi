@@ -4,6 +4,7 @@
 	import { goto } from '$app/navigation';
 	import { api } from '$lib/api';
 	import { i18n } from '$lib/i18n/index.svelte.js';
+	import SpiceLevelBadge from '$lib/components/shared/SpiceLevelBadge.svelte';
 	import { mediaUrl } from '$lib/utils/media-url';
 	import { buildTree, pathLabels } from '$lib/utils/category-tree';
 	import * as Select from '$lib/components/ui/select/index.js';
@@ -77,6 +78,11 @@
 		category_id?: string;
 		name: string;
 		name_bn?: string;
+		short_name?: string;
+		spice_level?: string;
+		ai_description?: string;
+		unit?: string;
+		unit_value?: number;
 		description?: string;
 		description_bn?: string;
 		sku?: string;
@@ -144,6 +150,13 @@
 	// Core form fields
 	let name = $state('');
 	let nameBn = $state('');
+	let shortName = $state('');
+	let spiceLevel = $state('');
+	let aiDescription = $state('');
+	let unit = $state('');
+	let unitValue = $state<number>(0);
+	let unitGroups = $state<Array<{ id: string; name: string; name_bn?: string; units: Array<{ id: string; code: string; label: string; label_bn?: string }> }>>([]);
+	let refiningAI = $state(false);
 	let merchantId = $state('');
 	let categoryId = $state('');
 	let description = $state('');
@@ -303,6 +316,9 @@
 			if (storeRes.success && Array.isArray(storeRes.data)) stores = storeRes.data;
 			if (catRes.success && Array.isArray(catRes.data)) categories = catRes.data;
 			if (cuiRes.success && Array.isArray(cuiRes.data)) allCuisines = cuiRes.data;
+			api.get<any[]>('/catalog/unit-groups').then((uRes) => {
+				if (uRes.success && Array.isArray(uRes.data)) unitGroups = uRes.data;
+			}).catch(() => {});
 			if (prodCuiRes.success && Array.isArray(prodCuiRes.data?.cuisine_ids)) {
 				selectedCuisineIds = prodCuiRes.data.cuisine_ids;
 			}
@@ -311,6 +327,11 @@
 				const p = prodRes.data;
 				name = p.name || '';
 				nameBn = p.name_bn || '';
+				shortName = p.short_name || '';
+				spiceLevel = p.spice_level || '';
+				aiDescription = p.ai_description || '';
+				unit = p.unit || '';
+				unitValue = p.unit_value ?? 0;
 				merchantId = p.merchant_id || stores[0]?.id || '';
 				categoryId = p.category_id || '';
 				description = p.description || '';
@@ -370,6 +391,39 @@
 		}
 	}
 
+	async function handleAIRefine() {
+		if (!name.trim()) {
+			toast.error(tr('আগে প্রোডাক্টের নাম লিখুন', 'Enter product name first'));
+			return;
+		}
+		refiningAI = true;
+		try {
+			const res = await api.post<{
+				ai_description?: string;
+				suggested_allergens?: string[];
+				suggested_short_name?: string;
+			}>('/catalog/ai-refine-description', {
+				name: name.trim(),
+				raw_description: description.trim(),
+				dietary_tags: dietaryTags,
+				allergens,
+				spice_level: spiceLevel
+			});
+			if (res.success && res.data) {
+				if (res.data.ai_description) aiDescription = res.data.ai_description;
+				if (!shortName.trim() && res.data.suggested_short_name) {
+					shortName = res.data.suggested_short_name;
+				}
+				if (allergens.length === 0 && Array.isArray(res.data.suggested_allergens) && res.data.suggested_allergens.length > 0) {
+					allergens = res.data.suggested_allergens.map((a) => a.toUpperCase());
+				}
+				toast.success(tr('AI ডেসক্রিপশন তৈরি হয়েছে (ক্যালোরি ছাড়া)', 'AI description refined (no calories)'));
+			}
+		} finally {
+			refiningAI = false;
+		}
+	}
+
 	async function handleSave(e: Event) {
 		e.preventDefault();
 		if (!name.trim()) {
@@ -392,6 +446,11 @@
 				category_id: categoryId || null,
 				name: name.trim(),
 				name_bn: nameBn.trim(),
+				short_name: shortName.trim(),
+				spice_level: spiceLevel.trim(),
+				ai_description: aiDescription.trim(),
+				unit: unit.trim(),
+				unit_value: Number(unitValue) > 0 ? Number(unitValue) : null,
 				description: description.trim(),
 				description_bn: descriptionBn.trim(),
 				image_urls: imageUrls,
@@ -527,10 +586,64 @@
 							</div>
 						</div>
 
+						<div class="grid gap-3 sm:grid-cols-3">
+							<div>
+								<label class="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300" for="p-short-name">
+									{tr('কিচেন শর্ট নেম (KOT প্রিন্ট)', 'Kitchen Short Name (KOT)')}
+								</label>
+								<Input id="p-short-name" bind:value={shortName} placeholder="e.g. CHK TK MOS" />
+							</div>
+							<div>
+								<label class="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300" for="p-spice">
+									{tr('ঝালের মাত্রা (Spice Level)', 'Spice Level')}
+								</label>
+								<div class="flex items-center gap-2">
+									<select
+										id="p-spice"
+										bind:value={spiceLevel}
+										class="h-9 flex-1 rounded-md border border-slate-200 bg-white px-2.5 text-xs dark:border-slate-700 dark:bg-slate-900"
+									>
+										<option value="">{tr('নির্বাচিত নয়', 'None')}</option>
+										<option value="mild">Mild</option>
+										<option value="mild_medium">Mild-Medium</option>
+										<option value="medium">Medium</option>
+										<option value="medium_hot">Medium-Hot</option>
+										<option value="hot">Hot</option>
+										<option value="extra_hot">Extra Hot</option>
+									</select>
+									{#if spiceLevel}
+										<SpiceLevelBadge level={spiceLevel} compact />
+									{/if}
+								</div>
+							</div>
+							<div>
+								<label class="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300" for="p-unit">
+									{tr('ইউনিট (Unit Group)', 'Unit (Grouped)')}
+								</label>
+								<div class="flex items-center gap-1.5">
+									<Input id="p-unit-val" type="number" step="any" bind:value={unitValue} placeholder="250" class="w-20" />
+									<select
+										id="p-unit"
+										bind:value={unit}
+										class="h-9 flex-1 rounded-md border border-slate-200 bg-white px-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+									>
+										<option value="">{tr('ইউনিট বাছুন', 'Select Unit')}</option>
+										{#each unitGroups as g}
+											<optgroup label={isBn && g.name_bn ? g.name_bn : g.name}>
+												{#each g.units || [] as u}
+													<option value={u.code}>{isBn && u.label_bn ? u.label_bn : u.label}</option>
+												{/each}
+											</optgroup>
+										{/each}
+									</select>
+								</div>
+							</div>
+						</div>
+
 						<div class="grid gap-3 sm:grid-cols-2">
 							<div>
 								<label class="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300" for="p-desc">
-									{tr('বিবরণ (ইংরেজি)', 'Description (EN)')}
+									{tr('বিবরণ (ইংরেজি — ১০ লাইন পর্যন্ত লিখতে পারবেন)', 'Description (EN — full merchant notes)')}
 								</label>
 								<Textarea id="p-desc" rows={3} bind:value={description} />
 							</div>
@@ -540,6 +653,27 @@
 								</label>
 								<Textarea id="p-desc-bn" rows={3} bind:value={descriptionBn} />
 							</div>
+						</div>
+
+						<!-- AI Refined 2-3 Line Customer Description (No Calories) -->
+						<div class="rounded-xl border border-emerald-200/70 bg-emerald-50/40 p-3 dark:border-emerald-900/60 dark:bg-emerald-950/20 space-y-2">
+							<div class="flex items-center justify-between gap-2">
+								<label class="text-xs font-bold text-emerald-900 dark:text-emerald-300" for="p-ai-desc">
+									{tr('AI রিফাইন্ড কার্ড ডেসক্রিপশন (২-৩ লাইন, ক্যালোরি ছাড়া)', 'AI Refined Card Description (2-3 lines, No Calories)')}
+								</label>
+								<Button type="button" size="sm" variant="outline" disabled={refiningAI} onclick={handleAIRefine}>
+									{#if refiningAI}
+										<Loader2 class="mr-1.5 h-3.5 w-3.5 animate-spin" />
+									{/if}
+									{tr('AI রিফাইন করুন', 'AI Refine')}
+								</Button>
+							</div>
+							<Textarea
+								id="p-ai-desc"
+								rows={2}
+								bind:value={aiDescription}
+								placeholder={tr('উপাদান, ডিশের ইতিহাস ও ডায়েটারি তথ্য (২-৩ লাইন)...', 'Ingredients, dish heritage & dietary summary (2-3 lines)...')}
+							/>
 						</div>
 					</CardContent>
 				</Card>

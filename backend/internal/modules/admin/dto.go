@@ -258,8 +258,12 @@ type ProductFormInput struct {
 	CategoryID         *uuid.UUID           `json:"category_id"`
 	Name               string               `json:"name" validate:"required,min=2,max=150"`
 	NameBn             string               `json:"name_bn"`
+	ShortName          string               `json:"short_name"`
 	Description        string               `json:"description"`
 	DescriptionBn      string               `json:"description_bn"`
+	AIDescription      string               `json:"ai_description"`
+	SpiceLevel         string               `json:"spice_level"`
+	UnitID             *uuid.UUID           `json:"unit_id"`
 	ImageURL           string               `json:"image_url"`
 	ImageURLs          []string             `json:"image_urls"`
 	BasePrice          float64              `json:"base_price" validate:"required,gt=0"`

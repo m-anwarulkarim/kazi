@@ -536,6 +536,18 @@ func (s *adminService) CreateProduct(ctx context.Context, req *ProductFormInput)
 	if req.Allergens != nil {
 		item.Allergens = models.StringArr(req.Allergens)
 	}
+	if sn := strings.TrimSpace(req.ShortName); sn != "" {
+		item.ShortName = &sn
+	}
+	if ad := strings.TrimSpace(req.AIDescription); ad != "" {
+		item.AIDescription = &ad
+	}
+	if sl := strings.TrimSpace(req.SpiceLevel); sl != "" {
+		item.SpiceLevel = &sl
+	}
+	if req.UnitID != nil {
+		item.UnitID = req.UnitID
+	}
 	if req.Currency != "" {
 		item.Currency = strings.ToUpper(strings.TrimSpace(req.Currency))
 	}
@@ -671,6 +683,22 @@ func (s *adminService) UpdateProduct(ctx context.Context, id uuid.UUID, req *Pro
 	}
 	if req.Allergens != nil {
 		item.Allergens = models.StringArr(req.Allergens)
+	}
+	if sn := strings.TrimSpace(req.ShortName); sn != "" {
+		item.ShortName = &sn
+	} else {
+		item.ShortName = nil
+	}
+	if ad := strings.TrimSpace(req.AIDescription); ad != "" {
+		item.AIDescription = &ad
+	}
+	if sl := strings.TrimSpace(req.SpiceLevel); sl != "" {
+		item.SpiceLevel = &sl
+	} else {
+		item.SpiceLevel = nil
+	}
+	if req.UnitID != nil {
+		item.UnitID = req.UnitID
 	}
 	if req.IsGlobalShippable != nil {
 		item.IsGlobalShippable = *req.IsGlobalShippable

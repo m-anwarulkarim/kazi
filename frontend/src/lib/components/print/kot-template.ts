@@ -49,9 +49,10 @@ export function generateKOT(order: KOTOrder, locale: 'en' | 'bn' = 'en'): string
 
 	const itemsHtml = items
 		.map((item) => {
+			const kitchenName = (item as any).short_name?.trim() || item.item_name;
 			let html = `<div class="item-row">
 				<span class="item-qty">${item.quantity}×</span>
-				<span class="item-name">${escapeHtml(item.item_name)}</span>
+				<span class="item-name">${escapeHtml(kitchenName)}</span>
 			</div>`;
 			if (item.addons && item.addons.length > 0) {
 				const names = item.addons

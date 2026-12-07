@@ -10,6 +10,9 @@
   import { Card, CardContent } from "$lib/components/ui/card/index.js";
   import { Badge } from "$lib/components/ui/badge/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
+  import DynamicCatalogFilterButton, {
+    type CatalogFilterItem,
+  } from "../../../routes/food/_components/DynamicCatalogFilterButton.svelte";
   import {
     Store,
     MapPin,
@@ -69,6 +72,40 @@
   } = $props();
 
   let pages = $state(1);
+  let activeFilterSlugs = $state<string[]>([]);
+  let activeFilterItems = $state<CatalogFilterItem[]>([]);
+
+  let filteredGridRestaurants = $derived.by(() => {
+    let list = [...restaurants];
+    if (activeFilterItems.length > 0) {
+      const dietaryTags = activeFilterItems
+        .filter((f) => f.filter_type === "dietary" || f.filter_type === "attribute")
+        .map((f) => f.tag_value.toLowerCase());
+      if (dietaryTags.length > 0) {
+        list = list.filter((r) => {
+          const hay = [
+            ...(r.dietary_tags || []),
+            ...(r.tags || []),
+            r.cuisine_type || "",
+            r.description || "",
+            r.business_name || "",
+          ]
+            .join(" ")
+            .toLowerCase();
+          return dietaryTags.some((tag) => hay.includes(tag.replace(/_/g, " ")) || hay.includes(tag));
+        });
+      }
+      const sortSlugs = activeFilterItems
+        .filter((f) => f.filter_type === "sort")
+        .map((f) => f.tag_value);
+      if (sortSlugs.includes("rating")) {
+        list.sort((a, b) => (Number(b.rating_avg) || 0) - (Number(a.rating_avg) || 0));
+      } else if (sortSlugs.includes("popular")) {
+        list.sort((a, b) => (Number(b.rating_count) || 0) - (Number(a.rating_count) || 0));
+      }
+    }
+    return list;
+  });
 
   // Positions (0-indexed) where sponsored cards are injected
   const SPONSORED_POSITIONS = [2, 6];
@@ -88,19 +125,20 @@
 
   // Build merged grid items: restaurants + sponsored ads at specific positions
   let mergedItems = $derived.by(() => {
+    const source = filteredGridRestaurants;
     if (!sponsoredListings || sponsoredListings.length === 0) {
-      return restaurants.map(r => ({ type: 'restaurant' as const, data: r }));
+      return source.map(r => ({ type: 'restaurant' as const, data: r }));
     }
     const items: Array<{ type: 'restaurant'; data: any } | { type: 'sponsored'; data: SponsoredAd }> = [];
     let sponsoredIdx = 0;
     let restaurantIdx = 0;
     let pos = 0;
-    while (restaurantIdx < restaurants.length) {
+    while (restaurantIdx < source.length) {
       if (SPONSORED_POSITIONS.includes(pos) && sponsoredIdx < sponsoredListings.length) {
         items.push({ type: 'sponsored', data: sponsoredListings[sponsoredIdx] });
         sponsoredIdx++;
       } else {
-        items.push({ type: 'restaurant', data: restaurants[restaurantIdx] });
+        items.push({ type: 'restaurant', data: source[restaurantIdx] });
         restaurantIdx++;
       }
       pos++;
@@ -133,13 +171,22 @@
         {#if loading && restaurants.length === 0}
           {t("loading")}
         {:else}
-          {currentLocationName} — {formatNumber(restaurants.length)}
+          {currentLocationName} — {formatNumber(filteredGridRestaurants.length)}
           {isMartMode
             ? t("mart_and_grocery")
             : t("restaurants_and_outlets")}
         {/if}
       </p>
     </div>
+
+    {#if !isMartMode}
+      <DynamicCatalogFilterButton
+        bind:selectedSlugs={activeFilterSlugs}
+        onchange={(_slugs, items) => {
+          activeFilterItems = items;
+        }}
+      />
+    {/if}
   </div>
 
   {#if loading && restaurants.length === 0}
@@ -430,8 +477,14 @@
                 </div>
               </div>
 
-              <!-- Distance & ETA Info Row -->
+              <!-- ETA FIRST, Distance SECOND, Collection Only if delivery disabled -->
               <div class="flex flex-wrap items-center gap-2">
+                <span
+                  class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/40 text-[10px] font-bold"
+                >
+                  <Clock class="w-3 h-3 shrink-0" />
+                  {restEta.etaText}
+                </span>
                 {#if restEta.distanceKm >= 0}
                 <span
                   class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-cyan-50 dark:bg-cyan-950/40 text-cyan-700 dark:text-cyan-300 border border-cyan-200/70 dark:border-cyan-800/40 text-[10px] font-bold"
@@ -441,12 +494,13 @@
                   {t('away')}
                 </span>
                 {/if}
+                {#if r.offers_delivery === false}
                 <span
-                  class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/40 text-[10px] font-bold"
+                  class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/60 text-[10px] font-black"
                 >
-                  <Clock class="w-3 h-3 shrink-0" />
-                  {restEta.etaText}
+                  {i18n.isBangla ? "শুধু কালেকশন" : "Collection Only"}
                 </span>
+                {/if}
               </div>
 
               <p

@@ -94,6 +94,7 @@ type OrderItem struct {
 	OrderID             uuid.UUID `gorm:"type:uuid;not null;index" json:"order_id"`
 	ProductID           uuid.UUID `gorm:"type:uuid;not null" json:"product_id"`
 	ProductName         string    `gorm:"size:200;not null" json:"product_name"`
+	ShortName           *string   `gorm:"size:60" json:"short_name,omitempty"`
 	Quantity            int       `gorm:"not null;default:1" json:"quantity"`
 	UnitPrice           int64     `gorm:"not null" json:"unit_price"`
 	TotalPrice          int64     `gorm:"not null" json:"total_price"`

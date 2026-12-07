@@ -46,6 +46,9 @@ type Merchant struct {
 	OperatingHours        JSON       `gorm:"type:jsonb" json:"operating_hours,omitempty"`
 	Config                JSON       `gorm:"type:jsonb" json:"config,omitempty"`
 
+	// Delivery vs Collection-Only (delivery is default; false => Collection Only badge)
+	OffersDelivery bool `gorm:"default:true" json:"offers_delivery"`
+
 	// Global shipping — merchant-level opt-in
 	GlobalShippingEnabled   bool      `gorm:"default:false" json:"global_shipping_enabled"`
 	GlobalShippingCountries StringArr `gorm:"type:varchar(2)[];column:global_shipping_countries" json:"global_shipping_countries,omitempty"`
@@ -131,8 +134,13 @@ type Product struct {
 	CategoryID      *uuid.UUID     `gorm:"type:uuid" json:"category_id,omitempty"`
 	Name            string         `gorm:"size:200;not null" json:"name"`
 	NameBn          *string        `gorm:"size:200" json:"name_bn,omitempty"`
+	ShortName       *string        `gorm:"size:60" json:"short_name,omitempty"`
 	Description     *string        `gorm:"type:text" json:"description,omitempty"`
 	DescriptionBn   *string        `gorm:"type:text" json:"description_bn,omitempty"`
+	AIDescription   *string        `gorm:"type:text" json:"ai_description,omitempty"`
+	AIDescriptionBn *string        `gorm:"type:text" json:"ai_description_bn,omitempty"`
+	SpiceLevel      *string        `gorm:"size:20" json:"spice_level,omitempty"`
+	UnitID          *uuid.UUID     `gorm:"type:uuid" json:"unit_id,omitempty"`
 	SKU             *string        `gorm:"size:100" json:"sku,omitempty"`
 	Price           int64          `gorm:"not null" json:"price"`
 	CompareAtPrice  *int64         `json:"compare_at_price,omitempty"`

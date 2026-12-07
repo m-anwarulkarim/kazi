@@ -198,6 +198,15 @@ class I18nEngine {
 		BDT: '৳', GBP: '£', USD: '$', EUR: '€', INR: '₹', SGD: 'S$', AED: 'د.إ', SAR: '﷼'
 	};
 
+	// Cross-currency FX markup/commission percentage (e.g. 2.5 for 2.5%), applied before converting Base -> Viewer currency
+	fxCommissionPct = $state<number>(0);
+
+	setFXCommissionPct(pct: number) {
+		if (Number.isFinite(pct) && pct >= 0 && pct <= 50) {
+			this.fxCommissionPct = pct;
+		}
+	}
+
 	// Formats price with currency symbol and live FX conversion when sourceCurrency != active currency
 	formatPrice(amount: number | string, sourceCurrency?: string): string {
 		const targetCur = this.currentCurrency.toUpperCase();
@@ -211,7 +220,8 @@ class I18nEngine {
 			const sourceRate = sourceCur === 'BDT' ? 1.0 : this.fxRates[sourceCur]?.rate_from_bdt;
 			const targetRate = targetCur === 'BDT' ? 1.0 : this.fxRates[targetCur]?.rate_from_bdt;
 			if (sourceRate && sourceRate > 0 && targetRate && targetRate > 0) {
-				const amountInBdt = numeric / sourceRate;
+				const withCommission = this.fxCommissionPct > 0 ? numeric * (1 + this.fxCommissionPct / 100) : numeric;
+				const amountInBdt = withCommission / sourceRate;
 				numeric = amountInBdt * targetRate;
 			}
 		}

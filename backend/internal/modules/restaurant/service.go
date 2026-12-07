@@ -626,6 +626,24 @@ func (s *restaurantService) CreateProduct(ctx context.Context, req *CreateProduc
 	if req.Description != "" {
 		product.Description = &req.Description
 	}
+	if sn := strings.TrimSpace(req.ShortName); sn != "" {
+		product.ShortName = &sn
+	}
+	if ad := strings.TrimSpace(req.AIDescription); ad != "" {
+		product.AIDescription = &ad
+	}
+	if sl := strings.TrimSpace(req.SpiceLevel); sl != "" {
+		product.SpiceLevel = &sl
+	}
+	if u := strings.TrimSpace(req.Unit); u != "" {
+		product.Unit = &u
+	}
+	if req.UnitID != nil {
+		product.UnitID = req.UnitID
+	}
+	if len(req.Allergens) > 0 {
+		product.Allergens = models.StringArr(req.Allergens)
+	}
 	if req.ImageURL != "" {
 		product.ImageURLs = models.StringArr{req.ImageURL}
 	}
@@ -720,6 +738,44 @@ func (s *restaurantService) UpdateProduct(ctx context.Context, merchantID, produ
 	}
 	if req.DietaryTags != nil {
 		product.DietaryTags = models.StringArr(req.DietaryTags)
+	}
+	if req.Allergens != nil {
+		product.Allergens = models.StringArr(req.Allergens)
+	}
+	if req.ShortName != nil {
+		sn := strings.TrimSpace(*req.ShortName)
+		if sn != "" {
+			product.ShortName = &sn
+		} else {
+			product.ShortName = nil
+		}
+	}
+	if req.AIDescription != nil {
+		ad := strings.TrimSpace(*req.AIDescription)
+		if ad != "" {
+			product.AIDescription = &ad
+		} else {
+			product.AIDescription = nil
+		}
+	}
+	if req.SpiceLevel != nil {
+		sl := strings.TrimSpace(*req.SpiceLevel)
+		if sl != "" {
+			product.SpiceLevel = &sl
+		} else {
+			product.SpiceLevel = nil
+		}
+	}
+	if req.Unit != nil {
+		u := strings.TrimSpace(*req.Unit)
+		if u != "" {
+			product.Unit = &u
+		} else {
+			product.Unit = nil
+		}
+	}
+	if req.UnitID != nil {
+		product.UnitID = req.UnitID
 	}
 	if req.PrepTimeMin != nil && *req.PrepTimeMin > 0 {
 		product.PrepTimeMin = req.PrepTimeMin
@@ -999,7 +1055,10 @@ type productSearchHit struct {
 	Name            string    `json:"name" gorm:"column:name"`
 	NameBn          string    `json:"name_bn,omitempty" gorm:"column:name_bn"`
 	Description     string    `json:"description,omitempty" gorm:"column:description"`
+	ShortName       string    `json:"short_name,omitempty" gorm:"column:short_name"`
+	SpiceLevel      string    `json:"spice_level,omitempty" gorm:"column:spice_level"`
 	Price           int64     `json:"price" gorm:"column:price"`
+	Currency        string    `json:"currency" gorm:"column:currency"`
 	CompareAtPrice  int64     `json:"compare_at_price,omitempty" gorm:"column:compare_at_price"`
 	ImageURL        string    `json:"image_url,omitempty" gorm:"column:image_url"`
 	IsAvailable     bool      `json:"is_available" gorm:"column:is_available"`
@@ -1024,12 +1083,17 @@ func (s *restaurantService) searchProductsTerm(ctx context.Context, query string
 				ROUND((ST_Distance(m.location::geography, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography) / 1000.0)::numeric, 1)
 			ELSE 2.5 END as distance_km,
 			p.name, COALESCE(p.name_bn, '') as name_bn,
-			COALESCE(p.description, '') as description,
-			p.price, COALESCE(p.compare_at_price, 0) as compare_at_price,
+			COALESCE(NULLIF(p.ai_description, ''), p.description, '') as description,
+			COALESCE(p.short_name, '') as short_name,
+			COALESCE(p.spice_level, '') as spice_level,
+			p.price,
+			COALESCE(NULLIF(p.currency, ''), NULLIF(c.currency, ''), 'BDT') as currency,
+			COALESCE(p.compare_at_price, 0) as compare_at_price,
 			COALESCE(p.image_urls[1], '') as image_url,
 			p.is_available
 		FROM products p
 		LEFT JOIN merchants m ON m.id = p.merchant_id
+		LEFT JOIN countries c ON c.id = m.country_id
 		WHERE p.is_available = true AND p.deleted_at IS NULL AND p.archived_at IS NULL
 	`
 	// Read admin-configured delivery radius for location filtering
@@ -1052,13 +1116,23 @@ func (s *restaurantService) searchProductsTerm(ctx context.Context, query string
 	}
 	if strings.TrimSpace(query) != "" {
 		cleanQ := strings.TrimSpace(query)
+		prefixQ := cleanQ + "%"
 		q := "%" + cleanQ + "%"
 		qNoApos := "%" + strings.ReplaceAll(cleanQ, "'", "") + "%"
-		sqlQuery += " AND (p.name ILIKE ? OR REPLACE(p.name, '''', '') ILIKE ? OR p.name_bn ILIKE ? OR p.description ILIKE ? OR m.business_name ILIKE ? OR REPLACE(m.business_name, '''', '') ILIKE ?)"
-		args = append(args, q, qNoApos, q, q, q, qNoApos)
+		if len([]rune(cleanQ)) <= 4 {
+			// Short prefix queries (e.g. "ben") match product/store names strictly, not descriptions
+			sqlQuery += " AND (p.name ILIKE ? OR REPLACE(p.name, '''', '') ILIKE ? OR p.name_bn ILIKE ? OR m.business_name ILIKE ? OR REPLACE(m.business_name, '''', '') ILIKE ?)"
+			args = append(args, q, qNoApos, q, q, qNoApos)
+		} else {
+			sqlQuery += " AND (p.name ILIKE ? OR REPLACE(p.name, '''', '') ILIKE ? OR p.name_bn ILIKE ? OR p.description ILIKE ? OR m.business_name ILIKE ? OR REPLACE(m.business_name, '''', '') ILIKE ?)"
+			args = append(args, q, qNoApos, q, q, q, qNoApos)
+		}
+		sqlQuery += " ORDER BY CASE WHEN p.name ILIKE ? OR m.business_name ILIKE ? THEN 0 WHEN p.name ILIKE ? OR m.business_name ILIKE ? THEN 1 ELSE 2 END, distance_km ASC, p.price ASC LIMIT ? OFFSET ?"
+		args = append(args, prefixQ, prefixQ, q, q, limit, offset)
+	} else {
+		sqlQuery += " ORDER BY distance_km ASC, p.price ASC LIMIT ? OFFSET ?"
+		args = append(args, limit, offset)
 	}
-	sqlQuery += " ORDER BY distance_km ASC, p.price ASC LIMIT ? OFFSET ?"
-	args = append(args, limit, offset)
 
 	if err := s.db.WithContext(ctx).Raw(sqlQuery, args...).Scan(&hits).Error; err != nil {
 		log.Printf("SearchProducts query failed for %q: %v", query, err)

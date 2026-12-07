@@ -76,7 +76,13 @@ type CreateProductRequest struct {
 	MerchantID  uuid.UUID  `json:"merchant_id,omitempty"`
 	CategoryID  *uuid.UUID `json:"category_id,omitempty"`
 	Name        string     `json:"name" validate:"required,min=2,max=200"`
+	ShortName   string     `json:"short_name,omitempty" validate:"max=60"`
 	Description string     `json:"description,omitempty"`
+	AIDescription string   `json:"ai_description,omitempty"`
+	SpiceLevel  string     `json:"spice_level,omitempty" validate:"max=20"`
+	Unit        string     `json:"unit,omitempty" validate:"max=20"`
+	UnitID      *uuid.UUID `json:"unit_id,omitempty"`
+	Allergens   []string   `json:"allergens,omitempty"`
 	ImageURL    string     `json:"image_url,omitempty"`
 	Price          float64    `json:"price" validate:"required,min=0"`
 	CompareAt      float64    `json:"compare_at_price,omitempty"`
@@ -102,8 +108,14 @@ type UpdateProductRequest struct {
 	CategoryID    *uuid.UUID `json:"category_id,omitempty"`
 	Name          *string    `json:"name,omitempty"`
 	NameBn        *string    `json:"name_bn,omitempty"`
+	ShortName     *string    `json:"short_name,omitempty"`
 	Description   *string    `json:"description,omitempty"`
 	DescriptionBn *string    `json:"description_bn,omitempty"`
+	AIDescription *string    `json:"ai_description,omitempty"`
+	SpiceLevel    *string    `json:"spice_level,omitempty"`
+	Unit          *string    `json:"unit,omitempty"`
+	UnitID        *uuid.UUID `json:"unit_id,omitempty"`
+	Allergens     []string   `json:"allergens,omitempty"`
 	ImageURL      *string    `json:"image_url,omitempty"`
 	Price          *float64   `json:"price,omitempty"`
 	CompareAt      *float64   `json:"compare_at_price,omitempty"`

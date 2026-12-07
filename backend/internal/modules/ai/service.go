@@ -710,10 +710,21 @@ func (s *AIService) GetSmartSuggestions(ctx context.Context, query string, limit
 
 	var suggestions []SearchSuggestion
 
+	cleanQ := strings.TrimSpace(query)
+	if cleanQ == "" {
+		return nil, nil
+	}
+	prefixQ := cleanQ + "%"
+	containsQ := "%" + cleanQ + "%"
+
 	var merchants []nameRow
 	s.db.WithContext(ctx).Raw(
-		"SELECT business_name as name, 'restaurant' as category FROM merchants WHERE status = 'active' AND deleted_at IS NULL AND business_name ILIKE ? LIMIT ?",
-		"%"+query+"%", limit,
+		`SELECT business_name as name, 'restaurant' as category
+		 FROM merchants
+		 WHERE status = 'active' AND deleted_at IS NULL AND business_name ILIKE ?
+		 ORDER BY CASE WHEN business_name ILIKE ? THEN 0 ELSE 1 END, LENGTH(business_name) ASC
+		 LIMIT ?`,
+		containsQ, prefixQ, limit,
 	).Scan(&merchants)
 
 	for _, m := range merchants {
@@ -722,8 +733,15 @@ func (s *AIService) GetSmartSuggestions(ctx context.Context, query string, limit
 
 	var items []nameRow
 	s.db.WithContext(ctx).Raw(
-		"SELECT DISTINCT name, 'item' as category FROM products WHERE is_available = true AND deleted_at IS NULL AND name ILIKE ? LIMIT ?",
-		"%"+query+"%", limit,
+		`SELECT name, 'item' as category
+		 FROM (
+		   SELECT DISTINCT name
+		   FROM products
+		   WHERE is_available = true AND deleted_at IS NULL AND archived_at IS NULL AND name ILIKE ?
+		 ) sub
+		 ORDER BY CASE WHEN name ILIKE ? THEN 0 ELSE 1 END, LENGTH(name) ASC
+		 LIMIT ?`,
+		containsQ, prefixQ, limit,
 	).Scan(&items)
 
 	for _, item := range items {

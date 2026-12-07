@@ -409,6 +409,7 @@ func main() {
 		platformHandler.RegisterPublicSettingsRoutes(api)
 		platformHandler.RegisterServiceRoutes(api, authMiddleware)
 		platformHandler.RegisterScheduledAndGroupRoutes(api, authMiddleware)
+		platformHandler.RegisterCatalogFiltersAndUnitsRoutes(api, authMiddleware, middleware.RequireRole("admin", "super_admin"))
 		countrycfg.NewHandler(db).Register(api)
 		blogHandler.RegisterPublicRoutes(api)
 		logisticsHandler.RegisterKidsRideRoutes(api, authMiddleware)
