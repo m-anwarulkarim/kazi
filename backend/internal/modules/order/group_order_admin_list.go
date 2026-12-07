@@ -122,7 +122,7 @@ const groupListFrom = `group_orders g
 	LEFT JOIN countries c ON c.id = m.country_id
 	LEFT JOIN users u ON u.id = g.master_user_id`
 
-const groupCurrencyExpr = `COALESCE(NULLIF(c.currency_code, ''), 'BDT')`
+const groupCurrencyExpr = `COALESCE(NULLIF(c.currency, ''), 'BDT')`
 
 func applyGroupFilter(q *gorm.DB, f GroupListFilter) *gorm.DB {
 	if f.Status != "" {

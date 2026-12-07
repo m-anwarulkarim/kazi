@@ -523,7 +523,7 @@ func (s *groupOrderService) FinalizeGroupOrder(ctx context.Context, groupOrderID
 				Currency    *string
 			}
 			_ = s.db.WithContext(ctx).Raw(`
-				SELECT m.user_id, c.code AS country_code, c.currency_code AS currency
+				SELECT m.user_id, c.code AS country_code, c.currency AS currency
 				FROM merchants m
 				LEFT JOIN countries c ON c.id = m.country_id
 				WHERE m.id = ?
