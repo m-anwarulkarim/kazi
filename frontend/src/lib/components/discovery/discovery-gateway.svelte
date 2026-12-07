@@ -8,6 +8,10 @@
 	import { collageOf, summarizeGlobal, type GatewayProduct } from './gateway';
 
 	/** The two doors beside the local list: Worldwide and Collection, shown with their real products. */
+	type Part = 'global' | 'collection';
+	// with onselect the doors open their content in place; without it they link to the full pages
+	// pictures=false where the food catalogue's pictures and counts would not describe the page
+	let { parts, selected = null, onselect, pictures = true }: { parts?: Part[]; selected?: Part | null; onselect?: (part: Part) => void; pictures?: boolean } = $props();
 	const tr = (bn: string, en: string) => (i18n.isBangla ? bn : en);
 
 	// null = still loading, or the list could not be read (the door still opens, without pictures)
@@ -16,6 +20,7 @@
 
 	$effect(() => {
 		const code = country.code;
+		if (!pictures) return;
 		api
 			.get<GatewayProduct[]>(`/restaurants/global-products?limit=24${code ? `&country=${code}` : ''}`)
 			.then((res) => (worldwide = res.success && Array.isArray(res.data) ? res.data : null))
@@ -23,6 +28,7 @@
 	});
 
 	$effect(() => {
+		if (!pictures) return;
 		const params = new URLSearchParams({ lat: String(userLocation.lat), lng: String(userLocation.lng), limit: '12', offset: '0' });
 		api
 			.get<{ items: GatewayProduct[]; total: number }>(`/restaurants/collection/products?${params}`)
@@ -35,7 +41,7 @@
 	const doors = $derived(
 		[
 			{
-				key: 'global',
+				key: 'global' as const,
 				href: '/food/global',
 				icon: Globe,
 				title: tr('গ্লোবাল', 'Worldwide'),
@@ -48,7 +54,7 @@
 				empty: worldwide !== null && worldwide.length === 0
 			},
 			{
-				key: 'collection',
+				key: 'collection' as const,
 				href: '/food/collection',
 				icon: PackageCheck,
 				title: tr('কালেকশন', 'Collection'),
@@ -57,15 +63,25 @@
 				images: collageOf(collection?.items ?? []),
 				empty: collection !== null && collection.total === 0
 			}
-		].filter((d) => !d.empty)
+		].filter((d) => (parts ? parts.includes(d.key) : !d.empty))
 	);
 </script>
 
 {#if doors.length > 0}
-	<nav class="grid gap-3 sm:gap-4 md:grid-cols-2" aria-label={tr('আরও খুঁজুন', 'Explore more')}>
+	<nav class="grid gap-2 sm:gap-4 {doors.length > 1 ? 'grid-cols-2' : ''}" aria-label={tr('আরও খুঁজুন', 'Explore more')}>
 		{#each doors as door (door.key)}
 			{@const Icon = door.icon}
-			<a href={door.href} class="door door-{door.key} group" data-sveltekit-preload-data="hover">
+			<svelte:element
+				this={onselect ? 'button' : 'a'}
+				href={onselect ? undefined : door.href}
+				type={onselect ? 'button' : undefined}
+				role={onselect ? 'button' : 'link'}
+				aria-expanded={onselect ? selected === door.key : undefined}
+				onclick={onselect ? () => onselect(door.key) : undefined}
+				class="door door-{door.key} group"
+				class:chosen={selected === door.key}
+				data-sveltekit-preload-data={onselect ? undefined : 'hover'}
+			>
 				<span class="door-body">
 					<span class="door-icon" aria-hidden="true"><Icon class="size-5" /></span>
 					<span class="block text-xl font-black tracking-tight sm:text-2xl">{door.title}</span>
@@ -73,7 +89,7 @@
 					<span class="mt-2 flex flex-wrap gap-1.5">
 						{#each door.facts.filter(Boolean) as fact (fact)}<span class="door-pill">{fact}</span>{/each}
 					</span>
-					<span class="door-go">{tr('ঘুরে দেখুন', 'Explore')}<ArrowRight class="size-4 transition-transform group-hover:translate-x-1" aria-hidden="true" /></span>
+					<span class="door-go">{selected === door.key ? tr('বন্ধ করুন', 'Hide') : tr('ঘুরে দেখুন', 'Explore')}<ArrowRight class="size-4 transition-transform group-hover:translate-x-1" aria-hidden="true" /></span>
 				</span>
 				{#if door.images.length > 0}
 					<span class="door-collage" aria-hidden="true">
@@ -82,7 +98,7 @@
 						{/each}
 					</span>
 				{/if}
-			</a>
+			</svelte:element>
 		{/each}
 	</nav>
 {/if}
@@ -92,7 +108,12 @@
 		--tone: var(--color-primary);
 		position: relative;
 		display: flex;
+		width: 100%;
+		min-width: 0;
 		min-height: 12rem;
+		padding: 0;
+		text-align: left;
+		cursor: pointer;
 		overflow: hidden;
 		border-radius: 1.5rem;
 		border: 1px solid var(--glass-line, color-mix(in oklab, var(--tone) 30%, var(--color-border)));
@@ -101,6 +122,10 @@
 		box-shadow: var(--glass-sheen, 0 1px 2px rgb(0 0 0 / 0.05));
 		transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
 		-webkit-tap-highlight-color: transparent;
+	}
+	.door.chosen {
+		border-color: var(--tone);
+		box-shadow: 0 0 0 2px var(--tone);
 	}
 	.door-global {
 		--tone: #4f7dff;
@@ -196,6 +221,42 @@
 	.door:hover .shot-1 {
 		transform: rotate(-12deg) translate(-8px, 0);
 	}
+	/* phones: two doors side by side, pictures sit faintly behind the words */
+	@media (max-width: 639px) {
+		.door {
+			min-height: 10rem;
+			border-radius: 1.1rem;
+		}
+		.door-body {
+			max-width: 100%;
+			padding: 0.75rem;
+			gap: 0.15rem;
+		}
+		.door-body > :global(.text-xl) {
+			font-size: 1rem;
+		}
+		.door-body > :global(.text-sm) {
+			font-size: 0.6875rem;
+			line-height: 1.35;
+		}
+		.door-icon {
+			width: 2rem;
+			height: 2rem;
+		}
+		.door-pill {
+			padding: 0 0.4rem;
+			font-size: 0.5625rem;
+		}
+		.door-collage {
+			width: 60%;
+			opacity: 0.3;
+		}
+		.shot {
+			width: 3.5rem;
+			height: 4.5rem;
+		}
+	}
+
 	@media (prefers-reduced-motion: reduce) {
 		.door,
 		.door:hover,

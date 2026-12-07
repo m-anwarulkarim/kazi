@@ -128,9 +128,9 @@ export class ZoneStudioStore {
 		this.opsLoading = true;
 		try {
 			const [rulesRes, rpRes, drvRes] = await Promise.allSettled([
-				api.get<PostcodeRule[]>(`/admin/platform/zones/${zoneId}/postcode-rules`),
-				api.get<ReturnPoint[]>(`/admin/platform/zones/${zoneId}/return-points`),
-				api.get<ZoneDriver[]>(`/admin/platform/zones/${zoneId}/drivers`)
+				api.get<PostcodeRule[]>(`/admin/zones/${zoneId}/postcode-rules`),
+				api.get<ReturnPoint[]>(`/admin/zones/${zoneId}/return-points`),
+				api.get<ZoneDriver[]>(`/admin/zones/${zoneId}/drivers`)
 			]);
 			this.postcodeRules =
 				rulesRes.status === 'fulfilled' && Array.isArray(rulesRes.value.data) ? rulesRes.value.data : [];
@@ -300,7 +300,7 @@ export class ZoneStudioStore {
 				}
 				return true;
 			} else if (this.selectedZoneId) {
-				const res = await api.put(`/admin/platform/zones/${this.selectedZoneId}`, payload);
+				const res = await api.put(`/admin/zones/${this.selectedZoneId}`, payload);
 				if (!res.success) {
 					toast.error(res.message || (isBn ? 'জোন আপডেট করা যায়নি' : 'Failed to update zone'));
 					return false;
@@ -380,7 +380,7 @@ export class ZoneStudioStore {
 		if (!this.selectedZoneId) return;
 		this.grabbingPostcodes = true;
 		try {
-			const res = await api.post<any>(`/admin/platform/zones/${this.selectedZoneId}/grab-postcodes`, {});
+			const res = await api.post<any>(`/admin/zones/${this.selectedZoneId}/grab-postcodes`, {});
 			if (res.success && res.data) {
 				this.postcodeRules = res.data.rules || [];
 				toast.success(
@@ -403,7 +403,7 @@ export class ZoneStudioStore {
 	) {
 		if (!this.selectedZoneId) return;
 		const res = await api.post<PostcodeRule>(
-			`/admin/platform/zones/${this.selectedZoneId}/postcode-rules`,
+			`/admin/zones/${this.selectedZoneId}/postcode-rules`,
 			payload
 		);
 		if (res.success && res.data) {
@@ -422,7 +422,7 @@ export class ZoneStudioStore {
 
 	async deletePostcodeRule(ruleId: string) {
 		if (!this.selectedZoneId) return;
-		const res = await api.delete(`/admin/platform/zones/${this.selectedZoneId}/postcode-rules/${ruleId}`);
+		const res = await api.delete(`/admin/zones/${this.selectedZoneId}/postcode-rules/${ruleId}`);
 		if (res.success) {
 			this.postcodeRules = this.postcodeRules.filter((r) => r.id !== ruleId);
 			await this.loadAll(true);
@@ -434,7 +434,7 @@ export class ZoneStudioStore {
 		this.generatingPoints = true;
 		try {
 			const res = await api.post<any>(
-				`/admin/platform/zones/${this.selectedZoneId}/return-points/generate`,
+				`/admin/zones/${this.selectedZoneId}/return-points/generate`,
 				{ count, radius_ratio: radiusRatio, capacity: 6, replace_existing: true }
 			);
 			if (res.success && res.data) {
@@ -454,7 +454,7 @@ export class ZoneStudioStore {
 	async moveReturnPoint(pointId: string, lat: number, lng: number, isBn: boolean) {
 		this.returnPoints = this.returnPoints.map((rp) => (rp.id === pointId ? { ...rp, lat, lng } : rp));
 		try {
-			const res = await api.put(`/admin/platform/return-points/${pointId}`, { lat, lng });
+			const res = await api.put(`/admin/return-points/${pointId}`, { lat, lng });
 			if (res.success) {
 				toast.success(isBn ? 'রিটার্ন পয়েন্ট আপডেট হয়েছে' : 'Return point moved');
 			}
@@ -464,7 +464,7 @@ export class ZoneStudioStore {
 	}
 
 	async deleteReturnPoint(pointId: string, isBn: boolean) {
-		const res = await api.delete(`/admin/platform/return-points/${pointId}`);
+		const res = await api.delete(`/admin/return-points/${pointId}`);
 		if (res.success) {
 			this.returnPoints = this.returnPoints.filter((p) => p.id !== pointId);
 			toast.success(isBn ? 'রিটার্ন পয়েন্ট মুছে ফেলা হয়েছে' : 'Return point deleted');
@@ -473,7 +473,7 @@ export class ZoneStudioStore {
 	}
 
 	async assignDriversToPoint(pointId: string, driverIds: string[], isBn: boolean) {
-		const res = await api.post<ReturnPoint[]>(`/admin/platform/return-points/${pointId}/drivers`, {
+		const res = await api.post<ReturnPoint[]>(`/admin/return-points/${pointId}/drivers`, {
 			driver_ids: driverIds
 		});
 		if (res.success && Array.isArray(res.data)) {

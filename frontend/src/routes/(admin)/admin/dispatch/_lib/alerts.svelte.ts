@@ -45,7 +45,7 @@ class DispatchAlerts {
 
 	async syncFromServer() {
 		try {
-			const res = await api.get<DelayThresholds>('/admin/platform/dispatch/delay-thresholds');
+			const res = await api.get<DelayThresholds>('/admin/dispatch/delay-thresholds');
 			if (res.success && res.data) {
 				const parsed = thresholdSchema.safeParse(res.data);
 				if (parsed.success) {
@@ -70,7 +70,7 @@ class DispatchAlerts {
 		this.thresholds = next;
 		this.save();
 		try {
-			const res = await api.put<DelayThresholds>('/admin/platform/dispatch/delay-thresholds', next);
+			const res = await api.put<DelayThresholds>('/admin/dispatch/delay-thresholds', next);
 			if (res.success && res.data) {
 				const parsed = thresholdSchema.safeParse(res.data);
 				if (parsed.success) {

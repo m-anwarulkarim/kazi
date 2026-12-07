@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount, onDestroy } from 'svelte';
+	import { onMount, onDestroy, tick } from 'svelte';
 	import { auth } from '$lib/stores/auth.svelte';
 	import { country } from '$lib/stores/country.svelte';
 	import { userLocation } from '$lib/stores/location.svelte';
@@ -10,7 +10,10 @@
 	import ServicesMarquee from '$lib/components/home/services-marquee.svelte';
 	import HomeStoreRail from '$lib/components/home/home-store-rail.svelte';
 	import HomeAdSlot from '$lib/components/home/home-ad-slot.svelte';
-	import HomeCollectionTeaser from '$lib/components/home/home-collection-teaser.svelte';
+	import DiscoveryGateway from '$lib/components/discovery/discovery-gateway.svelte';
+	import { splitHome, type HomePart } from '$lib/components/home/home-parts';
+	import { syncUrl } from '$lib/utils/sync-url';
+	import { page } from '$app/state';
 	import { DEFAULT_HOME_SECTIONS, type HomeSection } from '$lib/components/home/home-types';
 	import {
 		Flame,
@@ -70,6 +73,18 @@
 
 	// Homepage layout (admin-managed). Shows the built-in layout until the server answers, and keeps it if it cannot.
 	let sections = $state<HomeSection[]>(DEFAULT_HOME_SECTIONS);
+	const parts = $derived(splitHome(sections));
+
+	// Worldwide and Collection are closed until chosen; the choice is in the address so Back keeps it
+	const askedPart = page.url.searchParams.get('show');
+	let openPart = $state<HomePart | null>(askedPart === 'global' || askedPart === 'collection' ? askedPart : null);
+
+	async function togglePart(part: HomePart) {
+		openPart = openPart === part ? null : part;
+		syncUrl(openPart ? `/?show=${openPart}` : '/');
+		await tick();
+		if (openPart) document.getElementById('home-chooser')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+	}
 	let layoutSeq = 0;
 	async function loadHomeLayout(cc: string, city: string) {
 		const mine = ++layoutSeq; // ignore answers that a newer request (country/city change) has superseded
@@ -360,7 +375,29 @@
 	<!-- ========================================================= -->
 	<!-- 2. LOCAL SERVICES GRID (Dynamic from API)                 -->
 	<!-- ========================================================= -->
-	{#each sections as sec (sec.id)}
+	{#each parts.before as sec (sec.id)}
+		{@render homeSection(sec)}
+	{/each}
+
+	{#if parts.offered.length > 0}
+		<div id="home-chooser" class="mx-auto max-w-7xl scroll-mt-20 px-3 py-8 sm:px-6 lg:px-8">
+			<DiscoveryGateway parts={parts.offered} selected={openPart} onselect={togglePart} />
+		</div>
+		{#if openPart}
+			<div id="home-part-{openPart}">
+				{#each parts[openPart] as sec (sec.id)}
+					{@render homeSection(sec)}
+				{/each}
+				<p class="pb-8 text-center">
+					<a href="/food/{openPart}" class="text-sm font-bold text-primary hover:underline">
+						{i18n.isBangla ? 'সব পণ্য এক পাতায় দেখুন' : 'See every product on one page'} →
+					</a>
+				</p>
+			</div>
+		{/if}
+	{/if}
+
+	{#each parts.after as sec (sec.id)}
 		{@render homeSection(sec)}
 	{/each}
 
@@ -586,8 +623,6 @@
 		{@render globalBlock()}
 	{:else if sec.type === 'ad_slot'}
 		<HomeAdSlot placement={sec.config.placement ?? 'banner'} limit={sec.config.limit ?? 3} />
-	{:else if sec.type === 'collection_teaser'}
-		<HomeCollectionTeaser title={loc(sec.title_en, sec.title_bn, isBn ? 'কালেকশন' : 'Collection')} subtitle={loc(sec.subtitle_en, sec.subtitle_bn)} href={sec.config.href ?? '/food?mode=collection'} />
 	{:else if sec.type === 'category_stores'}
 		{@render railOf(sec, 'category', '')}
 	{:else if sec.type === 'trending'}

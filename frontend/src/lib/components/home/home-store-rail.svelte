@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { ChevronLeft, ChevronRight, MapPinOff } from 'lucide-svelte';
+	import { MapPinOff } from 'lucide-svelte';
 	import { api } from '$lib/api';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { i18n } from '$lib/i18n/index.svelte.js';
@@ -10,16 +10,16 @@
 	import HomeProductCard from './home-product-card.svelte';
 	import SectionHeading from './section-heading.svelte';
 	import type { HomeProduct, HomeScope, HomeStore } from './home-types';
+	import { sectionSize } from '$lib/utils/section-size.svelte';
 
 	/**
-	 * A horizontal rail of stores (recommended / trending / popular / one category).
-	 * Loads only when it scrolls near the viewport, keeps its height while loading (no layout jump),
+	 * A grid of stores or products (recommended / trending / popular / one category): 8 on phones,
+	 * 16 on desktop, then "see more". Loads only when it scrolls near the viewport, keeps its height while loading (no layout jump),
 	 * and removes itself entirely when there is nothing to show for the visitor's area.
 	 */
 	let {
 		mode,
 		businessType = '',
-		limit = 12,
 		eyebrow = '',
 		title,
 		subtitle = '',
@@ -32,6 +32,7 @@
 	}: {
 		mode: 'recommended' | 'trending' | 'popular' | 'category';
 		businessType?: string;
+		/** kept for the admin's layout settings; the grid size follows the screen */
 		limit?: number;
 		eyebrow?: string;
 		title: string;
@@ -51,16 +52,16 @@
 	const kind = $derived(cards ?? (scope === 'local' ? 'stores' : 'products'));
 
 	let root = $state<HTMLElement | null>(null);
-	let scroller = $state<HTMLElement | null>(null);
+	let pages = $state(1);
 	let visible = $state(false);
 	$effect.pre(() => {
 		if (eager) visible = true;
 	});
 	let status = $state<'loading' | 'ready' | 'error'>('loading');
 	let stores = $state<(HomeStore | HomeProduct)[]>([]);
-	let canPrev = $state(false);
-	let canNext = $state(false);
 	let seq = 0;
+	/** the server's cap for one section */
+	const MAX_ITEMS = 24;
 
 	// Start loading when the rail is within ~400px of the viewport. Checked right away (so rails already on
 	// screen never wait), on scroll, and by IntersectionObserver; whichever fires first wins.
@@ -105,7 +106,7 @@
 	async function load() {
 		const mine = ++seq;
 		status = 'loading';
-		const params = new URLSearchParams({ mode, limit: String(limit) });
+		const params = new URLSearchParams({ mode, limit: String(MAX_ITEMS) });
 		if (service && kind === 'products') params.set('service', service);
 		else if (businessType) params.set('business_type', businessType);
 		if (Number.isFinite(userLocation.lat) && Number.isFinite(userLocation.lng)) {
@@ -117,6 +118,7 @@
 			const res = await api.get<(HomeStore | HomeProduct)[]>(`/home/${kind}?${params}`);
 			if (mine !== seq) return;
 			stores = Array.isArray(res.data) ? res.data : [];
+			pages = 1;
 			status = 'ready';
 		} catch {
 			if (mine === seq) status = 'error';
@@ -131,29 +133,13 @@
 		void userLocation.lng;
 		void mode;
 		void businessType;
-		void limit;
 		void scope;
 		void kind;
 		void service;
 		void load();
 	});
 
-	function measure() {
-		if (!scroller) return;
-		canPrev = scroller.scrollLeft > 4;
-		canNext = scroller.scrollLeft + scroller.clientWidth < scroller.scrollWidth - 4;
-	}
-	$effect(() => {
-		void stores;
-		if (!scroller) return;
-		measure();
-		const ro = new ResizeObserver(measure);
-		ro.observe(scroller);
-		return () => ro.disconnect();
-	});
-	function page(dir: 1 | -1) {
-		scroller?.scrollBy({ left: dir * scroller.clientWidth * 0.85, behavior: 'smooth' });
-	}
+	const shown = $derived(stores.slice(0, pages * sectionSize()));
 
 	const empty = $derived(status === 'ready' && stores.length === 0);
 	// The first rail explains an empty area instead of vanishing, so the page never just looks broken.
@@ -183,54 +169,31 @@
 				<Button type="button" size="sm" variant="outline" onclick={load}>{isBn ? 'আবার চেষ্টা করুন' : 'Try again'}</Button>
 			</div>
 		{:else}
-			<div
-				bind:this={scroller}
-				onscroll={measure}
-				class="rail -mx-1 flex snap-x snap-mandatory gap-4 overflow-x-auto px-1 pb-3 pt-1"
-				role="list"
-				tabindex="-1"
-			>
+			<div class="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4" role="list">
 				{#if status === 'loading'}
 					{#each Array(4) as _, i (i)}
-						<div class="w-60 shrink-0 animate-pulse overflow-hidden rounded-[1.25rem] border sm:w-64" role="status" aria-label={isBn ? 'লোড হচ্ছে' : 'Loading'}>
+						<div class="animate-pulse overflow-hidden rounded-[1.25rem] border" role="status" aria-label={isBn ? 'লোড হচ্ছে' : 'Loading'}>
 							<div class="{kind === 'stores' ? 'aspect-[16/10]' : 'aspect-[4/3]'} bg-muted"></div>
 							<div class="space-y-2 p-3.5"><div class="h-3 w-3/4 rounded bg-muted"></div><div class="h-3 w-1/2 rounded bg-muted"></div></div>
 						</div>
 					{/each}
 				{:else}
-					{#each stores as s (s.id)}
-						<div class="w-60 shrink-0 snap-start sm:w-64" role="listitem">
+					{#each shown as s (s.id)}
+						<div class="grid min-w-0" role="listitem">
 							{#if kind === 'stores'}<HomeStoreCard store={s as HomeStore} />{:else}<HomeProductCard product={s as HomeProduct} />{/if}
 						</div>
 					{/each}
 				{/if}
 			</div>
-
-			{#if status === 'ready'}
-				{#if canPrev}
-					<Button type="button" variant="outline" size="icon" class="absolute left-1 top-[38%] hidden h-9 w-9 rounded-full shadow-md md:inline-flex" onclick={() => page(-1)} aria-label={isBn ? 'আগের' : 'Previous'}>
-						<ChevronLeft class="h-4 w-4" />
+			{#if status === 'ready' && shown.length < stores.length}
+				<div class="mt-5 flex justify-center">
+					<Button type="button" variant="outline" class="rounded-full px-6 font-bold" onclick={() => pages++}>
+						{isBn ? 'আরও দেখুন' : 'See more'} ({stores.length - shown.length})
 					</Button>
-				{/if}
-				{#if canNext}
-					<Button type="button" variant="outline" size="icon" class="absolute right-1 top-[38%] hidden h-9 w-9 rounded-full shadow-md md:inline-flex" onclick={() => page(1)} aria-label={isBn ? 'পরের' : 'Next'}>
-						<ChevronRight class="h-4 w-4" />
-					</Button>
-				{/if}
+				</div>
 			{/if}
 		{/if}
 	</div>
 </section>
 
 <LocationModal bind:isOpen={locationOpen} />
-
-<style>
-	.rail {
-		scrollbar-width: none;
-		-webkit-overflow-scrolling: touch;
-		overscroll-behavior-x: contain;
-	}
-	.rail::-webkit-scrollbar {
-		display: none;
-	}
-</style>

@@ -84,7 +84,7 @@
 
 <!-- Loading Skeletons -->
 {#if loading}
-  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+  <div class="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-5">
     {#each Array(8) as _}
       <div class="bg-white dark:bg-[#0D1F17] rounded-2xl overflow-hidden border border-gray-100 dark:border-emerald-900/30 animate-pulse">
         <div class="h-44 bg-gray-200 dark:bg-emerald-900/40"></div>
@@ -113,7 +113,7 @@
 
 <!-- Products Grid -->
 {:else}
-  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+  <div class="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-5">
     {#each products as product (product.id)}
       {@const catBadge = getCategoryBadge(product.shipping_category)}
       {@const hasGlobalPrice = (product.global_price ?? 0) > 0}

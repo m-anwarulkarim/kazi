@@ -376,29 +376,39 @@ export function getAdminMainNavItems(counts?: AdminBadgeCounts | number): AdminN
 			icon: FileCheck2
 		},
 
-		// Finance
+		// Finance (Collapsible Finance menu with icons)
 		{
-			title: t('finance_settlements'),
+			title: isBn ? 'ফিন্যান্স' : 'Finance',
 			href: '/admin/finance',
-			icon: TrendingUp,
+			icon: BadgeDollarSign,
 			badge: badge(c.pending_withdrawals),
 			badgeType: badge(c.pending_withdrawals) ? 'count' : undefined,
-			sectionLabel: t('finance')
-		},
-		{
-			title: t('profit_loss'),
-			href: '/admin/finance/pnl',
-			icon: TrendingUp
-		},
-		{
-			title: t('reconciliation'),
-			href: '/admin/finance/reconciliation',
-			icon: Activity
-		},
-		{
-			title: t('backfill_preview'),
-			href: '/admin/finance/backfill',
-			icon: Layers
+			sectionLabel: t('finance'),
+			hasSubmenu: true,
+			submenu: [
+				{
+					title: t('finance_settlements'),
+					href: '/admin/finance',
+					icon: TrendingUp,
+					badge: badge(c.pending_withdrawals),
+					badgeType: badge(c.pending_withdrawals) ? 'count' : undefined
+				},
+				{
+					title: t('profit_loss'),
+					href: '/admin/finance/pnl',
+					icon: TrendingUp
+				},
+				{
+					title: t('reconciliation'),
+					href: '/admin/finance/reconciliation',
+					icon: Activity
+				},
+				{
+					title: t('backfill_preview'),
+					href: '/admin/finance/backfill',
+					icon: Layers
+				}
+			]
 		},
 
 		// Analytics & AI

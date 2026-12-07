@@ -6,6 +6,7 @@
   import { Button } from "$lib/components/ui/button/index.js";
   import * as Tabs from "$lib/components/ui/tabs/index.js";
   import * as Select from "$lib/components/ui/select/index.js";
+  import { sectionSize } from "$lib/utils/section-size.svelte";
   import ProductImage from "$lib/components/food/product-image.svelte";
   import { Store, MapPin, Star, Globe, PackageCheck, Loader2, SearchX } from "lucide-svelte";
 
@@ -44,7 +45,6 @@
 
   let { lat, lng, searchQuery, areaName }: Props = $props();
 
-  const PAGE = 24;
   const isBn = $derived(i18n.isBangla);
 
   let items = $state<CollectionItem[]>([]);
@@ -75,7 +75,7 @@
         lng: String(lng),
         source,
         sort,
-        limit: String(PAGE),
+        limit: String(sectionSize()),
         offset: String(offset)
       });
       if (searchQuery.trim()) params.set("q", searchQuery.trim());

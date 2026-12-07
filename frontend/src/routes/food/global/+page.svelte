@@ -152,7 +152,8 @@
 			<input
 				type="number"
 				min="0"
-				bind:value={minPrice}
+				value={minPrice}
+				oninput={(e) => (minPrice = e.currentTarget.value)}
 				placeholder={tr('সর্বনিম্ন', 'Min')}
 				aria-label={tr('সর্বনিম্ন দাম', 'Minimum price')}
 				class="w-20 bg-transparent text-xs font-medium text-foreground placeholder:text-muted-foreground focus:outline-none"
@@ -161,7 +162,8 @@
 			<input
 				type="number"
 				min="0"
-				bind:value={maxPrice}
+				value={maxPrice}
+				oninput={(e) => (maxPrice = e.currentTarget.value)}
 				placeholder={tr('সর্বোচ্চ', 'Max')}
 				aria-label={tr('সর্বোচ্চ দাম', 'Maximum price')}
 				class="w-20 bg-transparent text-xs font-medium text-foreground placeholder:text-muted-foreground focus:outline-none"

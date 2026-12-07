@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { sectionSize } from "$lib/utils/section-size.svelte";
   import ProductImage from "$lib/components/food/product-image.svelte";
   import { api } from "$lib/api";
   import { mediaUrl } from "$lib/utils/media-url";
@@ -66,6 +67,8 @@
     linkBase?: string;
     onRetry?: () => void;
   } = $props();
+
+  let pages = $state(1);
 
   // Positions (0-indexed) where sponsored cards are injected
   const SPONSORED_POSITIONS = [2, 6];
@@ -212,7 +215,7 @@
       </div>
     {/if}
     <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-      {#each mergedItems as item}
+      {#each mergedItems.slice(0, pages * sectionSize()) as item}
         {#if item.type === 'sponsored'}
           {@const ad = item.data}
           <!-- Sponsored Search Ad Card -->
@@ -481,5 +484,12 @@
         {/if}
       {/each}
     </div>
+    {#if mergedItems.length > pages * sectionSize()}
+      <div class="mt-6 flex justify-center">
+        <Button variant="outline" class="rounded-full px-6 font-bold" onclick={() => pages++}>
+          {i18n.isBangla ? "আরও দেখুন" : "See more"} ({mergedItems.length - pages * sectionSize()})
+        </Button>
+      </div>
+    {/if}
   {/if}
 </section>
