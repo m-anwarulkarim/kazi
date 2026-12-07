@@ -133,22 +133,22 @@ type OrderTracking struct {
 func (OrderTracking) TableName() string { return "order_tracking" }
 
 type OrderSubstitution struct {
-	ID                         uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
-	OrderID                    uuid.UUID  `gorm:"type:uuid;not null;index" json:"order_id"`
-	OriginalItemID             uuid.UUID  `gorm:"type:uuid;not null" json:"original_item_id"`
-	ProposedProductID          uuid.UUID  `gorm:"type:uuid;not null" json:"proposed_product_id"`
-	ProposedProductName        string     `gorm:"size:200;not null" json:"proposed_product_name"`
-	OriginalPrice              int64      `gorm:"not null" json:"original_price"`
-	RegularSubstitutePrice     int64      `gorm:"not null" json:"regular_substitute_price"`
-	OfferPrice                 int64      `gorm:"not null" json:"offer_price"`
-	DiscountAmount             int64      `gorm:"default:0" json:"discount_amount"`
-	MerchantNote               *string    `gorm:"type:text" json:"merchant_note,omitempty"`
-	Status                     string     `gorm:"size:30;default:'pending_customer'" json:"status"`
+	ID                        uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	OrderID                   uuid.UUID  `gorm:"type:uuid;not null;index" json:"order_id"`
+	OriginalItemID            uuid.UUID  `gorm:"type:uuid;not null" json:"original_item_id"`
+	ProposedProductID         uuid.UUID  `gorm:"type:uuid;not null" json:"proposed_product_id"`
+	ProposedProductName       string     `gorm:"size:200;not null" json:"proposed_product_name"`
+	OriginalPrice             int64      `gorm:"not null" json:"original_price"`
+	RegularSubstitutePrice    int64      `gorm:"not null" json:"regular_substitute_price"`
+	OfferPrice                int64      `gorm:"not null" json:"offer_price"`
+	DiscountAmount            int64      `gorm:"default:0" json:"discount_amount"`
+	MerchantNote              *string    `gorm:"type:text" json:"merchant_note,omitempty"`
+	Status                    string     `gorm:"size:30;default:'pending_customer'" json:"status"`
 	CustomerSelectedProductID *uuid.UUID `gorm:"type:uuid" json:"customer_selected_product_id,omitempty"`
-	CustomerNote               *string    `gorm:"type:text" json:"customer_note,omitempty"`
-	ExpiresAt                  time.Time  `gorm:"not null" json:"expires_at"`
-	CreatedAt                  time.Time  `gorm:"default:now()" json:"created_at"`
-	UpdatedAt                  time.Time  `gorm:"default:now()" json:"updated_at"`
+	CustomerNote              *string    `gorm:"type:text" json:"customer_note,omitempty"`
+	ExpiresAt                 time.Time  `gorm:"not null" json:"expires_at"`
+	CreatedAt                 time.Time  `gorm:"default:now()" json:"created_at"`
+	UpdatedAt                 time.Time  `gorm:"default:now()" json:"updated_at"`
 
 	OriginalItem            *OrderItem `gorm:"foreignKey:OriginalItemID" json:"original_item,omitempty"`
 	ProposedProduct         *Product   `gorm:"foreignKey:ProposedProductID" json:"proposed_product,omitempty"`
@@ -158,18 +158,18 @@ type OrderSubstitution struct {
 func (OrderSubstitution) TableName() string { return "order_substitutions" }
 
 type OrderTimeExtension struct {
-	ID                  uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
-	OrderID             uuid.UUID  `gorm:"type:uuid;not null;index" json:"order_id"`
-	DriverID            *uuid.UUID `gorm:"type:uuid;index" json:"driver_id,omitempty"`
-	ExtraMinutes        int        `gorm:"not null" json:"extra_minutes"`
-	Reason              string     `gorm:"type:text;not null" json:"reason"`
-	Status              string     `gorm:"size:30;not null;default:'auto_applied'" json:"status"`
-	PreviousETAMinutes  *int       `json:"previous_eta_minutes,omitempty"`
-	NewETAMinutes       *int       `json:"new_eta_minutes,omitempty"`
-	AdminID             *uuid.UUID `gorm:"type:uuid" json:"admin_id,omitempty"`
-	AdminNotes          *string    `gorm:"type:text" json:"admin_notes,omitempty"`
-	CreatedAt           time.Time  `gorm:"default:now()" json:"created_at"`
-	UpdatedAt           time.Time  `gorm:"default:now()" json:"updated_at"`
+	ID                 uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	OrderID            uuid.UUID  `gorm:"type:uuid;not null;index" json:"order_id"`
+	DriverID           *uuid.UUID `gorm:"type:uuid;index" json:"driver_id,omitempty"`
+	ExtraMinutes       int        `gorm:"not null" json:"extra_minutes"`
+	Reason             string     `gorm:"type:text;not null" json:"reason"`
+	Status             string     `gorm:"size:30;not null;default:'auto_applied'" json:"status"`
+	PreviousETAMinutes *int       `json:"previous_eta_minutes,omitempty"`
+	NewETAMinutes      *int       `json:"new_eta_minutes,omitempty"`
+	AdminID            *uuid.UUID `gorm:"type:uuid" json:"admin_id,omitempty"`
+	AdminNotes         *string    `gorm:"type:text" json:"admin_notes,omitempty"`
+	CreatedAt          time.Time  `gorm:"default:now()" json:"created_at"`
+	UpdatedAt          time.Time  `gorm:"default:now()" json:"updated_at"`
 }
 
 func (OrderTimeExtension) TableName() string { return "order_time_extensions" }

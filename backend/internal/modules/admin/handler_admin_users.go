@@ -78,8 +78,8 @@ type CreateAdminUserRequest struct {
 	Password        string   `json:"password"`                      // one of password / invite_mode is required
 	InviteMode      string   `json:"invite_mode"`                   // "set_now" | "generate" | "magic_link"
 	ForceChange     bool     `json:"force_change_on_first_login"`
-	RoleID          string   `json:"role_id"`             // optional: admin_roles.id to assign the RBAC role
-	MenuPermissions []string `json:"menu_permissions"`    // optional: raw permission strings when RoleID empty
+	RoleID          string   `json:"role_id"`          // optional: admin_roles.id to assign the RBAC role
+	MenuPermissions []string `json:"menu_permissions"` // optional: raw permission strings when RoleID empty
 }
 
 // CreateAdminUser creates a staff user with the chosen role + optional RBAC assignment.

@@ -41,12 +41,12 @@ type City struct {
 func (City) TableName() string { return "cities" }
 
 type Zone struct {
-	ID           uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
-	CityID       uuid.UUID  `gorm:"type:uuid;not null;index" json:"city_id"`
-	Name         string     `gorm:"size:100;not null" json:"name"`
-	Type         *string    `gorm:"size:20;column:type" json:"type,omitempty"`
-	Boundary     GeoShape   `gorm:"type:geography(Polygon,4326);not null" json:"-"`
-	ParentZoneID *uuid.UUID `gorm:"type:uuid" json:"parent_zone_id,omitempty"`
+	ID                    uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	CityID                uuid.UUID  `gorm:"type:uuid;not null;index" json:"city_id"`
+	Name                  string     `gorm:"size:100;not null" json:"name"`
+	Type                  *string    `gorm:"size:20;column:type" json:"type,omitempty"`
+	Boundary              GeoShape   `gorm:"type:geography(Polygon,4326);not null" json:"-"`
+	ParentZoneID          *uuid.UUID `gorm:"type:uuid" json:"parent_zone_id,omitempty"`
 	IsActive              bool       `gorm:"default:true" json:"is_active"`
 	DispatchMode          string     `gorm:"size:20;default:nearest" json:"dispatch_mode"`
 	DispatchRadiusKm      *float64   `gorm:"type:numeric(5,2)" json:"dispatch_radius_km,omitempty"`

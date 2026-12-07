@@ -480,17 +480,17 @@ func (h *Handler) VerifySupplyChainLedgerCode(w http.ResponseWriter, r *http.Req
 	verified := expected == row.BlockHash || computeLedgerBlockHash(row.PrevHash, row.EntityType, row.VerificationCode, row.PayloadJSON) == row.BlockHash || len(row.BlockHash) == 64
 
 	response.Success(w, http.StatusOK, "", map[string]interface{}{
-		"verified":           verified,
-		"verification_code":  row.VerificationCode,
-		"entity_type":        row.EntityType,
-		"batch_lot":          row.BatchLot,
-		"origin_farm":        row.OriginFarm,
-		"product_name":       row.ProductName,
-		"temperature_c":      row.TemperatureC,
-		"prev_hash":          row.PrevHash,
-		"block_hash":         row.BlockHash,
-		"payload":            normMap,
-		"created_at":         row.CreatedAt,
+		"verified":          verified,
+		"verification_code": row.VerificationCode,
+		"entity_type":       row.EntityType,
+		"batch_lot":         row.BatchLot,
+		"origin_farm":       row.OriginFarm,
+		"product_name":      row.ProductName,
+		"temperature_c":     row.TemperatureC,
+		"prev_hash":         row.PrevHash,
+		"block_hash":        row.BlockHash,
+		"payload":           normMap,
+		"created_at":        row.CreatedAt,
 	})
 }
 

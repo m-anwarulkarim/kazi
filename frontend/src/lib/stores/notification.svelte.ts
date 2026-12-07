@@ -110,8 +110,7 @@ class NotificationStore {
 			const { App } = await import('@capacitor/app');
 			App.addListener('appStateChange', (state) => {
 				if (state.isActive) {
-					// App came back to foreground — reconnect WS + refresh
-					console.log('[notif] App resumed — reconnecting WS');
+					// Reconnect WebSocket and refresh missed notifications when the app returns to foreground.
 					this.disconnectWS();
 					this.reconnectDelay = 1000;
 					if (auth.token) {

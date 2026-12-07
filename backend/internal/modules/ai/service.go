@@ -90,11 +90,11 @@ type SearchSuggestion struct {
 }
 
 type AIService struct {
-	db       *gorm.DB
-	provider aicore.AIProvider
-	cache    *aicore.AICache
-	limiter  *aicore.AIRateLimiter
-	tracker  *aicore.GovernanceTracker
+	db          *gorm.DB
+	provider    aicore.AIProvider
+	cache       *aicore.AICache
+	limiter     *aicore.AIRateLimiter
+	tracker     *aicore.GovernanceTracker
 	orderPlacer OrderPlacer
 	orderQuoter OrderQuoter
 }

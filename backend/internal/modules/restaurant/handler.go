@@ -86,7 +86,7 @@ func (h *RestaurantHandler) RegisterRoutes(r chi.Router, authMiddleware func(htt
 // caller's capacity. Staff do not receive the owner's bank/tax details.
 type MyRestaurant struct {
 	models.Merchant
-	AccessRole       string   `json:"access_role"`                  // owner | manager | cashier | kitchen | staff
+	AccessRole       string   `json:"access_role"` // owner | manager | cashier | kitchen | staff
 	EnabledFeatures  []string `json:"enabled_features,omitempty"`
 	DisabledFeatures []string `json:"disabled_features,omitempty"`
 }

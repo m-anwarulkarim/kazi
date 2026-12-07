@@ -23,26 +23,26 @@ import (
 // ───────────────────────────────────────────────────────────────────────────────
 
 type GlobalProductItem struct {
-	ID               uuid.UUID  `json:"id"`
-	Name             string     `json:"name"`
-	NameBn           *string    `json:"name_bn,omitempty"`
-	Description      *string    `json:"description,omitempty"`
-	Price            int64      `json:"price"`
-	GlobalPrice      *int64     `json:"global_price,omitempty"`
-	GlobalCurrency   *string    `json:"global_currency,omitempty"`
-	Currency         string     `json:"currency"`
+	ID               uuid.UUID        `json:"id"`
+	Name             string           `json:"name"`
+	NameBn           *string          `json:"name_bn,omitempty"`
+	Description      *string          `json:"description,omitempty"`
+	Price            int64            `json:"price"`
+	GlobalPrice      *int64           `json:"global_price,omitempty"`
+	GlobalCurrency   *string          `json:"global_currency,omitempty"`
+	Currency         string           `json:"currency"`
 	ImageURLs        models.StringArr `json:"image_urls,omitempty"`
-	ShippingCategory *string    `json:"shipping_category,omitempty"`
-	ShelfLifeDays    *int       `json:"shelf_life_days,omitempty"`
-	ShippingWeight   *int       `json:"shipping_weight_gram,omitempty"`
-	MerchantID       uuid.UUID  `json:"merchant_id"`
-	MerchantName     string     `json:"merchant_name"`
-	MerchantSlug     string     `json:"merchant_slug"`
-	MerchantLogo     *string    `json:"merchant_logo,omitempty"`
-	RatingAvg        float64    `json:"rating_avg"`
-	RatingCount      int        `json:"rating_count"`
-	CountryCode      string     `json:"country_code,omitempty"`
-	EstimatedDays    *int       `json:"estimated_days,omitempty"`
+	ShippingCategory *string          `json:"shipping_category,omitempty"`
+	ShelfLifeDays    *int             `json:"shelf_life_days,omitempty"`
+	ShippingWeight   *int             `json:"shipping_weight_gram,omitempty"`
+	MerchantID       uuid.UUID        `json:"merchant_id"`
+	MerchantName     string           `json:"merchant_name"`
+	MerchantSlug     string           `json:"merchant_slug"`
+	MerchantLogo     *string          `json:"merchant_logo,omitempty"`
+	RatingAvg        float64          `json:"rating_avg"`
+	RatingCount      int              `json:"rating_count"`
+	CountryCode      string           `json:"country_code,omitempty"`
+	EstimatedDays    *int             `json:"estimated_days,omitempty"`
 }
 
 // GetGlobalProducts returns globally-shippable products from merchants
@@ -176,10 +176,10 @@ func enrichWithEstimatedDays(db *gorm.DB, _ interface{}, items []GlobalProductIt
 // ───────────────────────────────────────────────────────────────────────────────
 
 type UpdateGlobalShippingRequest struct {
-	GlobalShippingEnabled   *bool     `json:"global_shipping_enabled"`
-	GlobalShippingCountries []string  `json:"global_shipping_countries,omitempty"`
-	ShippingPreparationDays *int      `json:"shipping_preparation_days,omitempty"`
-	ShippingPolicy          *string   `json:"shipping_policy,omitempty"`
+	GlobalShippingEnabled   *bool    `json:"global_shipping_enabled"`
+	GlobalShippingCountries []string `json:"global_shipping_countries,omitempty"`
+	ShippingPreparationDays *int     `json:"shipping_preparation_days,omitempty"`
+	ShippingPolicy          *string  `json:"shipping_policy,omitempty"`
 }
 
 // GetMyGlobalShipping returns merchant's own global shipping settings.
@@ -416,12 +416,12 @@ func GetShippingZones(db *gorm.DB) http.HandlerFunc {
 func CreateShippingZone(db *gorm.DB) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		var req struct {
-			FromCountryID string `json:"from_country_id"`
-			ToCountryID   string `json:"to_country_id"`
-			BaseRate      int64  `json:"base_rate"`
-			PerKgRate     int64  `json:"per_kg_rate"`
-			Currency      string `json:"currency"`
-			EstimatedDays *int   `json:"estimated_days"`
+			FromCountryID string  `json:"from_country_id"`
+			ToCountryID   string  `json:"to_country_id"`
+			BaseRate      int64   `json:"base_rate"`
+			PerKgRate     int64   `json:"per_kg_rate"`
+			Currency      string  `json:"currency"`
+			EstimatedDays *int    `json:"estimated_days"`
 			CarrierName   *string `json:"carrier_name"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -564,10 +564,10 @@ func GetGlobalShippingStats(db *gorm.DB) http.HandlerFunc {
 		ctx := r.Context()
 
 		type Stats struct {
-			TotalGlobalMerchants  int64 `json:"total_global_merchants"`
-			TotalGlobalProducts   int64 `json:"total_global_products"`
-			TotalShippingZones    int64 `json:"total_shipping_zones"`
-			ActiveShippingZones   int64 `json:"active_shipping_zones"`
+			TotalGlobalMerchants int64 `json:"total_global_merchants"`
+			TotalGlobalProducts  int64 `json:"total_global_products"`
+			TotalShippingZones   int64 `json:"total_shipping_zones"`
+			ActiveShippingZones  int64 `json:"active_shipping_zones"`
 		}
 
 		var stats Stats

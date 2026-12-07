@@ -27,8 +27,8 @@ import (
 const defaultTestOTP = "123456"
 
 type merchantSignupSession struct {
-	ID            string   `json:"id"`
-	BusinessType  string   `json:"business_type"`
+	ID           string `json:"id"`
+	BusinessType string `json:"business_type"`
 	// CustomType / CustomDetails are set when the merchant chose "Other" and wants admin to add a new type.
 	CustomType    string   `json:"custom_type,omitempty"`
 	CustomDetails string   `json:"custom_details,omitempty"`
@@ -174,7 +174,7 @@ func (h *RestaurantHandler) deleteSignupSession(ctx context.Context, id string) 
 }
 
 type signupSendPhoneReq struct {
-	BusinessType  string   `json:"business_type" validate:"required,min=2,max=30"`
+	BusinessType string `json:"business_type" validate:"required,min=2,max=30"`
 	// Only used when BusinessType == "other": the merchant's own proposal, reviewed by admin.
 	CustomType    string   `json:"custom_type" validate:"omitempty,max=80"`
 	CustomDetails string   `json:"custom_details" validate:"omitempty,max=500"`
@@ -213,7 +213,7 @@ func (h *RestaurantHandler) SignupSendPhoneCode(w http.ResponseWriter, r *http.R
 		businessType = resolved
 		customType = ""
 	}
-	
+
 	phoneTaken, emailTaken := h.checkPhoneOrEmailTaken(r.Context(), req.Phone, req.Email)
 	if phoneTaken {
 		response.Error(w, http.StatusConflict, "This mobile number is already registered. Please sign in or use another number.")
@@ -518,9 +518,9 @@ func (h *RestaurantHandler) SignupComplete(w http.ResponseWriter, r *http.Reques
 			}
 		}
 		return nil
-		})
-		if err != nil {
-			response.Error(w, http.StatusInternalServerError, "Could not create merchant account: "+err.Error())
+	})
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, "Could not create merchant account: "+err.Error())
 		return
 	}
 

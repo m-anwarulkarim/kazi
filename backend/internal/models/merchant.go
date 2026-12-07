@@ -60,9 +60,9 @@ type Merchant struct {
 	DrugLicenseNumber *string `gorm:"size:100" json:"drug_license_number,omitempty"`
 	IsInstantPharmacy bool    `gorm:"default:false" json:"is_instant_pharmacy"`
 
-	CreatedAt             time.Time  `gorm:"default:now()" json:"created_at"`
-	UpdatedAt             time.Time  `gorm:"default:now()" json:"updated_at"`
-	DeletedAt             *time.Time `gorm:"index" json:"-"`
+	CreatedAt time.Time  `gorm:"default:now()" json:"created_at"`
+	UpdatedAt time.Time  `gorm:"default:now()" json:"updated_at"`
+	DeletedAt *time.Time `gorm:"index" json:"-"`
 
 	User       *User             `gorm:"foreignKey:UserID" json:"user,omitempty"`
 	City       *City             `gorm:"foreignKey:CityID" json:"city,omitempty"`
@@ -129,37 +129,37 @@ type ProductCategory struct {
 func (ProductCategory) TableName() string { return "product_categories" }
 
 type Product struct {
-	ID              uuid.UUID      `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
-	MerchantID      uuid.UUID      `gorm:"type:uuid;not null;index" json:"merchant_id"`
-	CategoryID      *uuid.UUID     `gorm:"type:uuid" json:"category_id,omitempty"`
-	Name            string         `gorm:"size:200;not null" json:"name"`
-	NameBn          *string        `gorm:"size:200" json:"name_bn,omitempty"`
-	ShortName       *string        `gorm:"size:60" json:"short_name,omitempty"`
-	Description     *string        `gorm:"type:text" json:"description,omitempty"`
-	DescriptionBn   *string        `gorm:"type:text" json:"description_bn,omitempty"`
-	AIDescription   *string        `gorm:"type:text" json:"ai_description,omitempty"`
-	AIDescriptionBn *string        `gorm:"type:text" json:"ai_description_bn,omitempty"`
-	SpiceLevel      *string        `gorm:"size:20" json:"spice_level,omitempty"`
-	UnitID          *uuid.UUID     `gorm:"type:uuid" json:"unit_id,omitempty"`
-	SKU             *string        `gorm:"size:100" json:"sku,omitempty"`
-	Price           int64          `gorm:"not null" json:"price"`
-	CompareAtPrice  *int64         `json:"compare_at_price,omitempty"`
-	DiscountReason  *string        `gorm:"size:120" json:"discount_reason,omitempty"`
-	CostPrice       *int64         `json:"cost_price,omitempty"`
-	Currency        string         `gorm:"size:3;default:'BDT'" json:"currency"`
-	ImageURLs       StringArr      `gorm:"type:varchar(500)[];column:image_urls" json:"image_urls,omitempty"`
-	Unit            *string        `gorm:"size:20" json:"unit,omitempty"`
-	UnitValue       *float64       `gorm:"type:numeric(10,3)" json:"unit_value,omitempty"`
-	StockQuantity   *int           `json:"stock_quantity,omitempty"`
-	TrackStock      bool           `gorm:"default:false" json:"track_stock"`
-	IsAvailable     bool           `gorm:"default:true" json:"is_available"`
-	IsFeatured      bool           `gorm:"default:false" json:"is_featured"`
-	DietaryTags     StringArr      `gorm:"type:varchar[]" json:"dietary_tags,omitempty"`
-	NutritionalInfo JSON           `gorm:"type:jsonb" json:"nutritional_info,omitempty"`
-	Allergens       StringArr      `gorm:"type:varchar[]" json:"allergens,omitempty"`
-	PrepTimeMin     *int           `json:"prep_time_min,omitempty"`
-	SortOrder       int            `gorm:"default:0" json:"sort_order"`
-	Status          string         `gorm:"size:20;default:'active'" json:"status"`
+	ID              uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	MerchantID      uuid.UUID  `gorm:"type:uuid;not null;index" json:"merchant_id"`
+	CategoryID      *uuid.UUID `gorm:"type:uuid" json:"category_id,omitempty"`
+	Name            string     `gorm:"size:200;not null" json:"name"`
+	NameBn          *string    `gorm:"size:200" json:"name_bn,omitempty"`
+	ShortName       *string    `gorm:"size:60" json:"short_name,omitempty"`
+	Description     *string    `gorm:"type:text" json:"description,omitempty"`
+	DescriptionBn   *string    `gorm:"type:text" json:"description_bn,omitempty"`
+	AIDescription   *string    `gorm:"type:text" json:"ai_description,omitempty"`
+	AIDescriptionBn *string    `gorm:"type:text" json:"ai_description_bn,omitempty"`
+	SpiceLevel      *string    `gorm:"size:20" json:"spice_level,omitempty"`
+	UnitID          *uuid.UUID `gorm:"type:uuid" json:"unit_id,omitempty"`
+	SKU             *string    `gorm:"size:100" json:"sku,omitempty"`
+	Price           int64      `gorm:"not null" json:"price"`
+	CompareAtPrice  *int64     `json:"compare_at_price,omitempty"`
+	DiscountReason  *string    `gorm:"size:120" json:"discount_reason,omitempty"`
+	CostPrice       *int64     `json:"cost_price,omitempty"`
+	Currency        string     `gorm:"size:3;default:'BDT'" json:"currency"`
+	ImageURLs       StringArr  `gorm:"type:varchar(500)[];column:image_urls" json:"image_urls,omitempty"`
+	Unit            *string    `gorm:"size:20" json:"unit,omitempty"`
+	UnitValue       *float64   `gorm:"type:numeric(10,3)" json:"unit_value,omitempty"`
+	StockQuantity   *int       `json:"stock_quantity,omitempty"`
+	TrackStock      bool       `gorm:"default:false" json:"track_stock"`
+	IsAvailable     bool       `gorm:"default:true" json:"is_available"`
+	IsFeatured      bool       `gorm:"default:false" json:"is_featured"`
+	DietaryTags     StringArr  `gorm:"type:varchar[]" json:"dietary_tags,omitempty"`
+	NutritionalInfo JSON       `gorm:"type:jsonb" json:"nutritional_info,omitempty"`
+	Allergens       StringArr  `gorm:"type:varchar[]" json:"allergens,omitempty"`
+	PrepTimeMin     *int       `json:"prep_time_min,omitempty"`
+	SortOrder       int        `gorm:"default:0" json:"sort_order"`
+	Status          string     `gorm:"size:20;default:'active'" json:"status"`
 
 	// Global shipping — product-level settings
 	IsGlobalShippable  bool    `gorm:"default:false" json:"is_global_shippable"`
@@ -167,9 +167,9 @@ type Product struct {
 	ShippingCategory   *string `gorm:"size:30" json:"shipping_category,omitempty"` // frozen, dry, ambient, fragile
 	ShelfLifeDays      *int    `json:"shelf_life_days,omitempty"`
 	// Optional: where the product was made or grown, as an ISO 3166-1 alpha-2 code (BD, GB, US ...).
-	CountryOfOrigin *string `gorm:"size:2;column:country_of_origin" json:"country_of_origin,omitempty"`
-	GlobalPrice        *int64  `json:"global_price,omitempty"`
-	GlobalCurrency     *string `gorm:"size:3" json:"global_currency,omitempty"`
+	CountryOfOrigin *string        `gorm:"size:2;column:country_of_origin" json:"country_of_origin,omitempty"`
+	GlobalPrice     *int64         `json:"global_price,omitempty"`
+	GlobalCurrency  *string        `gorm:"size:3" json:"global_currency,omitempty"`
 	ArchivedAt      *time.Time     `json:"archived_at,omitempty"`
 	ArchivedBy      *uuid.UUID     `gorm:"type:uuid" json:"archived_by,omitempty"`
 	ArchiveReason   *string        `json:"archive_reason,omitempty"`
@@ -259,8 +259,8 @@ type ShippingZone struct {
 	ID            uuid.UUID `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
 	FromCountryID uuid.UUID `gorm:"type:uuid;not null;index:idx_shipping_zone_route,unique" json:"from_country_id"`
 	ToCountryID   uuid.UUID `gorm:"type:uuid;not null;index:idx_shipping_zone_route,unique" json:"to_country_id"`
-	BaseRate      int64     `gorm:"not null" json:"base_rate"`           // flat rate in smallest currency unit
-	PerKgRate     int64     `gorm:"default:0" json:"per_kg_rate"`        // additional cost per kg
+	BaseRate      int64     `gorm:"not null" json:"base_rate"`    // flat rate in smallest currency unit
+	PerKgRate     int64     `gorm:"default:0" json:"per_kg_rate"` // additional cost per kg
 	Currency      string    `gorm:"size:3;default:'USD'" json:"currency"`
 	EstimatedDays *int      `json:"estimated_days,omitempty"`
 	CarrierName   *string   `gorm:"size:100" json:"carrier_name,omitempty"`

@@ -139,15 +139,15 @@ func (h *Handler) ListZones(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) CreateZone(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		CityID      string      `json:"city_id"`
-		Name        string      `json:"name"`
-		Type        string      `json:"type"`
-		IsActive    *bool       `json:"is_active"`
-		Lat         *float64    `json:"lat"`
-		Lng         *float64    `json:"lng"`
-		BoundaryType string     `json:"boundary_type"` // "rectangle" (default), "polygon", "circle"
-		Coordinates [][]float64 `json:"coordinates"`   // for polygon: [[lng,lat], ...]
-		RadiusKm    *float64    `json:"radius_km"`     // for circle
+		CityID       string      `json:"city_id"`
+		Name         string      `json:"name"`
+		Type         string      `json:"type"`
+		IsActive     *bool       `json:"is_active"`
+		Lat          *float64    `json:"lat"`
+		Lng          *float64    `json:"lng"`
+		BoundaryType string      `json:"boundary_type"` // "rectangle" (default), "polygon", "circle"
+		Coordinates  [][]float64 `json:"coordinates"`   // for polygon: [[lng,lat], ...]
+		RadiusKm     *float64    `json:"radius_km"`     // for circle
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || strings.TrimSpace(req.Name) == "" {
 		response.Error(w, http.StatusBadRequest, "Zone name is required")

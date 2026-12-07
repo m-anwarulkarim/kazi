@@ -48,10 +48,10 @@ type AdminIncentivesOverviewResponse struct {
 }
 
 type AdminIncentiveKPIs struct {
-	ActiveCampaigns           int   `json:"active_campaigns"`
-	TotalRidersParticipating  int   `json:"total_riders_participating"`
-	TotalQuestsCompleted      int   `json:"total_quests_completed"`
-	TotalBonusPaid            int64 `json:"total_bonus_paid"`
+	ActiveCampaigns          int   `json:"active_campaigns"`
+	TotalRidersParticipating int   `json:"total_riders_participating"`
+	TotalQuestsCompleted     int   `json:"total_quests_completed"`
+	TotalBonusPaid           int64 `json:"total_bonus_paid"`
 }
 
 type CreateIncentiveRuleRequest struct {

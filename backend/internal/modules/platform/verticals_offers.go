@@ -359,10 +359,10 @@ func serializeOfferRow(r verticalOfferRow, occupied []string) map[string]interfa
 
 func (h *Handler) GetVerticalsSummary(w http.ResponseWriter, r *http.Request) {
 	var rows []struct {
-		Vertical       string `json:"vertical"`
-		ActiveOffers   int64  `json:"active_offers"`
-		MinPricePaisa  int64  `json:"min_price_paisa"`
-		TotalBookings  int64  `json:"total_bookings"`
+		Vertical      string `json:"vertical"`
+		ActiveOffers  int64  `json:"active_offers"`
+		MinPricePaisa int64  `json:"min_price_paisa"`
+		TotalBookings int64  `json:"total_bookings"`
 	}
 	_ = h.db.WithContext(r.Context()).Raw(`
 		SELECT v.vertical,
@@ -713,7 +713,7 @@ func (h *Handler) CreateBooking(w http.ResponseWriter, r *http.Request) {
 			if req.AmountBDT < 0 {
 				return fmt.Errorf("অবৈধ মূল্য")
 			}
-			totalPaisa = int64(math.Round(req.AmountBDT * 100)) * int64(qty)
+			totalPaisa = int64(math.Round(req.AmountBDT*100)) * int64(qty)
 		}
 
 		// Deduct wallet if wallet selected

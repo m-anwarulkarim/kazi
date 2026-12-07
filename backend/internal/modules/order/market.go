@@ -13,13 +13,13 @@ import (
 // market is the country a merchant sells in: it decides currency, VAT, fees and which payment methods are allowed.
 // Orders never mix markets: the whole order is priced and paid in the merchant's currency.
 type market struct {
-	Code                       string
-	Currency                   string
-	TaxInclusive               *bool    // nil => use the global admin setting (legacy BD behaviour)
-	VATPercent                 *float64 // nil => use the global admin setting (legacy BD behaviour)
-	TaxDefaultPct              *float64 // fallback tax rate when TaxInclusive is false and VATPercent is nil
-	Methods                    []string // empty => no per-country restriction
-	LocalPaymentMethods        []string
+	Code                        string
+	Currency                    string
+	TaxInclusive                *bool    // nil => use the global admin setting (legacy BD behaviour)
+	VATPercent                  *float64 // nil => use the global admin setting (legacy BD behaviour)
+	TaxDefaultPct               *float64 // fallback tax rate when TaxInclusive is false and VATPercent is nil
+	Methods                     []string // empty => no per-country restriction
+	LocalPaymentMethods         []string
 	InternationalPaymentMethods []string
 }
 

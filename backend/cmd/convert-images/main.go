@@ -85,7 +85,7 @@ func main() {
 	// 2. For each text column, find rows with our storage prefix and a non-.webp extension.
 	type hit struct {
 		Table, Column, PK string
-		OldURL             string
+		OldURL            string
 	}
 	var hits []hit
 

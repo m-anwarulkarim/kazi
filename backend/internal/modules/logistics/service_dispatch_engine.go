@@ -33,9 +33,9 @@ import (
 //                                     → all exhausted → stays in available pool
 
 const (
-	DispatchOfferTTLSeconds    = 30  // driver has 30s to accept
-	DispatchMaxCandidates      = 5   // try up to 5 drivers before giving up
-	DispatchOfferStatusPending = "pending"
+	DispatchOfferTTLSeconds     = 30 // driver has 30s to accept
+	DispatchMaxCandidates       = 5  // try up to 5 drivers before giving up
+	DispatchOfferStatusPending  = "pending"
 	DispatchOfferStatusAccepted = "accepted"
 	DispatchOfferStatusDeclined = "declined"
 	DispatchOfferStatusExpired  = "expired"

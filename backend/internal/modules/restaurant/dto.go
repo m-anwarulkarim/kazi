@@ -73,31 +73,31 @@ type ProductAddonInput struct {
 }
 
 type CreateProductRequest struct {
-	MerchantID  uuid.UUID  `json:"merchant_id,omitempty"`
-	CategoryID  *uuid.UUID `json:"category_id,omitempty"`
-	Name        string     `json:"name" validate:"required,min=2,max=200"`
-	ShortName   string     `json:"short_name,omitempty" validate:"max=60"`
-	Description string     `json:"description,omitempty"`
-	AIDescription string   `json:"ai_description,omitempty"`
-	SpiceLevel  string     `json:"spice_level,omitempty" validate:"max=20"`
-	Unit        string     `json:"unit,omitempty" validate:"max=20"`
-	UnitID      *uuid.UUID `json:"unit_id,omitempty"`
-	Allergens   []string   `json:"allergens,omitempty"`
-	ImageURL    string     `json:"image_url,omitempty"`
+	MerchantID     uuid.UUID  `json:"merchant_id,omitempty"`
+	CategoryID     *uuid.UUID `json:"category_id,omitempty"`
+	Name           string     `json:"name" validate:"required,min=2,max=200"`
+	ShortName      string     `json:"short_name,omitempty" validate:"max=60"`
+	Description    string     `json:"description,omitempty"`
+	AIDescription  string     `json:"ai_description,omitempty"`
+	SpiceLevel     string     `json:"spice_level,omitempty" validate:"max=20"`
+	Unit           string     `json:"unit,omitempty" validate:"max=20"`
+	UnitID         *uuid.UUID `json:"unit_id,omitempty"`
+	Allergens      []string   `json:"allergens,omitempty"`
+	ImageURL       string     `json:"image_url,omitempty"`
 	Price          float64    `json:"price" validate:"required,min=0"`
 	CompareAt      float64    `json:"compare_at_price,omitempty"`
 	DiscountReason string     `json:"discount_reason,omitempty" validate:"max=120"`
 	CostPrice      float64    `json:"cost_price,omitempty"`
-	SKU         string     `json:"sku,omitempty"`
-	StockQty    int        `json:"stock_quantity,omitempty"`
-	PrepTimeMin int        `json:"prep_time_min,omitempty"`
-	TrackStock  bool       `json:"track_stock,omitempty"`
-	DietaryTags []string              `json:"dietary_tags,omitempty"`
+	SKU            string     `json:"sku,omitempty"`
+	StockQty       int        `json:"stock_quantity,omitempty"`
+	PrepTimeMin    int        `json:"prep_time_min,omitempty"`
+	TrackStock     bool       `json:"track_stock,omitempty"`
+	DietaryTags    []string   `json:"dietary_tags,omitempty"`
 	// optional ISO country code of origin, e.g. "BD"
-	CountryOfOrigin *string `json:"country_of_origin,omitempty"`
-	SortOrder   int                   `json:"sort_order,omitempty"`
-	Variants    []ProductVariantInput `json:"variants,omitempty"`
-	Addons      []ProductAddonInput   `json:"addons,omitempty"`
+	CountryOfOrigin *string               `json:"country_of_origin,omitempty"`
+	SortOrder       int                   `json:"sort_order,omitempty"`
+	Variants        []ProductVariantInput `json:"variants,omitempty"`
+	Addons          []ProductAddonInput   `json:"addons,omitempty"`
 }
 
 type UpdateItemAvailabilityRequest struct {
@@ -105,29 +105,29 @@ type UpdateItemAvailabilityRequest struct {
 }
 
 type UpdateProductRequest struct {
-	CategoryID    *uuid.UUID `json:"category_id,omitempty"`
-	Name          *string    `json:"name,omitempty"`
-	NameBn        *string    `json:"name_bn,omitempty"`
-	ShortName     *string    `json:"short_name,omitempty"`
-	Description   *string    `json:"description,omitempty"`
-	DescriptionBn *string    `json:"description_bn,omitempty"`
-	AIDescription *string    `json:"ai_description,omitempty"`
-	SpiceLevel    *string    `json:"spice_level,omitempty"`
-	Unit          *string    `json:"unit,omitempty"`
-	UnitID        *uuid.UUID `json:"unit_id,omitempty"`
-	Allergens     []string   `json:"allergens,omitempty"`
-	ImageURL      *string    `json:"image_url,omitempty"`
+	CategoryID     *uuid.UUID `json:"category_id,omitempty"`
+	Name           *string    `json:"name,omitempty"`
+	NameBn         *string    `json:"name_bn,omitempty"`
+	ShortName      *string    `json:"short_name,omitempty"`
+	Description    *string    `json:"description,omitempty"`
+	DescriptionBn  *string    `json:"description_bn,omitempty"`
+	AIDescription  *string    `json:"ai_description,omitempty"`
+	SpiceLevel     *string    `json:"spice_level,omitempty"`
+	Unit           *string    `json:"unit,omitempty"`
+	UnitID         *uuid.UUID `json:"unit_id,omitempty"`
+	Allergens      []string   `json:"allergens,omitempty"`
+	ImageURL       *string    `json:"image_url,omitempty"`
 	Price          *float64   `json:"price,omitempty"`
 	CompareAt      *float64   `json:"compare_at_price,omitempty"`
 	DiscountReason *string    `json:"discount_reason,omitempty" validate:"omitempty,max=120"`
 	PrepTimeMin    *int       `json:"prep_time_min,omitempty"`
-	StockQty      *int       `json:"stock_quantity,omitempty"`
-	DietaryTags   []string               `json:"dietary_tags,omitempty"`
+	StockQty       *int       `json:"stock_quantity,omitempty"`
+	DietaryTags    []string   `json:"dietary_tags,omitempty"`
 	// optional ISO country code of origin; an empty string clears it
-	CountryOfOrigin *string `json:"country_of_origin,omitempty"`
-	IsAvailable   *bool                  `json:"is_available,omitempty"`
-	Variants      *[]ProductVariantInput `json:"variants,omitempty"`
-	Addons        *[]ProductAddonInput   `json:"addons,omitempty"`
+	CountryOfOrigin *string                `json:"country_of_origin,omitempty"`
+	IsAvailable     *bool                  `json:"is_available,omitempty"`
+	Variants        *[]ProductVariantInput `json:"variants,omitempty"`
+	Addons          *[]ProductAddonInput   `json:"addons,omitempty"`
 }
 
 type LinkCategoryRequest struct {

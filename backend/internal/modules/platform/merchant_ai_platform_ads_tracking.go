@@ -18,18 +18,18 @@ import (
 // ── Targeting definition ────────────────────────────────────────────
 
 type adTargeting struct {
-	Countries       []string `json:"countries,omitempty"`        // "BD","GB","US","ALL"
-	Cities          []string `json:"cities,omitempty"`
-	Zones           []string `json:"zones,omitempty"`
-	UserSegments    []string `json:"user_segments,omitempty"`
-	TimeSlots       []string `json:"time_slots,omitempty"`       // "breakfast","lunch","afternoon","dinner","late_night"
-	MinOrderValue   int64    `json:"min_order_value,omitempty"`  // poisha
-	DeviceTypes     []string `json:"device_types,omitempty"`     // "android","ios","web"
-	CuisineTypes    []string `json:"cuisine_types,omitempty"`    // "biriyani","pizza" etc.
-	DaysOfWeek      []int    `json:"days_of_week,omitempty"`     // 0=Sun..6=Sat
-	MaxFrequency    int      `json:"max_frequency,omitempty"`    // max impressions per user per day
-	NewUsersOnly    bool     `json:"new_users_only,omitempty"`
-	ReturningOnly   bool     `json:"returning_only,omitempty"`
+	Countries     []string `json:"countries,omitempty"` // "BD","GB","US","ALL"
+	Cities        []string `json:"cities,omitempty"`
+	Zones         []string `json:"zones,omitempty"`
+	UserSegments  []string `json:"user_segments,omitempty"`
+	TimeSlots     []string `json:"time_slots,omitempty"`      // "breakfast","lunch","afternoon","dinner","late_night"
+	MinOrderValue int64    `json:"min_order_value,omitempty"` // poisha
+	DeviceTypes   []string `json:"device_types,omitempty"`    // "android","ios","web"
+	CuisineTypes  []string `json:"cuisine_types,omitempty"`   // "biriyani","pizza" etc.
+	DaysOfWeek    []int    `json:"days_of_week,omitempty"`    // 0=Sun..6=Sat
+	MaxFrequency  int      `json:"max_frequency,omitempty"`   // max impressions per user per day
+	NewUsersOnly  bool     `json:"new_users_only,omitempty"`
+	ReturningOnly bool     `json:"returning_only,omitempty"`
 }
 
 func parseTargeting(raw json.RawMessage) *adTargeting {
@@ -239,28 +239,28 @@ func (h *Handler) ServeActiveAds(w http.ResponseWriter, r *http.Request) {
 	weekday := int(now.Weekday()) // 0=Sun..6=Sat
 
 	type outputAd struct {
-		ID            uuid.UUID  `json:"id"`
-		AdSetID       *uuid.UUID `json:"ad_set_id,omitempty"`
-		AdID          *uuid.UUID `json:"ad_id,omitempty"`
-		MerchantID    *uuid.UUID `json:"merchant_id,omitempty"`
-		MerchantName  string     `json:"merchant_name"`
-		MerchantSlug  string     `json:"merchant_slug"`
-		LogoURL       string     `json:"logo_url"`
-		BannerURL     string     `json:"banner_url"`
-		RatingAvg     float64    `json:"rating_avg"`
-		RatingCount   int64      `json:"rating_count"`
-		Name          string     `json:"name"`
-		Type          string     `json:"type"`
-		BidAmount     int64      `json:"bid_amount"`
-		Format        *string    `json:"format,omitempty"`
-		StylePreset   *string    `json:"style_preset,omitempty"`
-		Placements    []string   `json:"placements,omitempty"`
+		ID            uuid.UUID       `json:"id"`
+		AdSetID       *uuid.UUID      `json:"ad_set_id,omitempty"`
+		AdID          *uuid.UUID      `json:"ad_id,omitempty"`
+		MerchantID    *uuid.UUID      `json:"merchant_id,omitempty"`
+		MerchantName  string          `json:"merchant_name"`
+		MerchantSlug  string          `json:"merchant_slug"`
+		LogoURL       string          `json:"logo_url"`
+		BannerURL     string          `json:"banner_url"`
+		RatingAvg     float64         `json:"rating_avg"`
+		RatingCount   int64           `json:"rating_count"`
+		Name          string          `json:"name"`
+		Type          string          `json:"type"`
+		BidAmount     int64           `json:"bid_amount"`
+		Format        *string         `json:"format,omitempty"`
+		StylePreset   *string         `json:"style_preset,omitempty"`
+		Placements    []string        `json:"placements,omitempty"`
 		CarouselCards json.RawMessage `json:"carousel_cards,omitempty"`
-		Headline      *string    `json:"headline,omitempty"`
-		Body          *string    `json:"body,omitempty"`
-		MediaURL      *string    `json:"media_url,omitempty"`
-		CTAText       *string    `json:"cta_text,omitempty"`
-		CTALink       *string    `json:"cta_link,omitempty"`
+		Headline      *string         `json:"headline,omitempty"`
+		Body          *string         `json:"body,omitempty"`
+		MediaURL      *string         `json:"media_url,omitempty"`
+		CTAText       *string         `json:"cta_text,omitempty"`
+		CTALink       *string         `json:"cta_link,omitempty"`
 	}
 
 	result := make([]outputAd, 0, limit)

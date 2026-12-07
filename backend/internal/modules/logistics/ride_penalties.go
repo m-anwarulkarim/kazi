@@ -13,8 +13,8 @@ import (
 // ── Penalty types ───────────────────────────────────────────────────
 
 const (
-	PenaltyTypeTimeout       = "timeout"
-	PenaltyTypeDecline       = "decline"
+	PenaltyTypeTimeout          = "timeout"
+	PenaltyTypeDecline          = "decline"
 	PenaltyTypePostAcceptCancel = "post_accept_cancel"
 )
 
@@ -173,15 +173,15 @@ func (s *logisticsService) deductFromWallet(ctx context.Context, driverID, rideI
 // ── Get penalty history (for API) ───────────────────────────────────
 
 type PenaltyRecord struct {
-	ID          uuid.UUID  `json:"id"`
-	DriverID    uuid.UUID  `json:"driver_id"`
-	RideID      uuid.UUID  `json:"ride_id"`
-	PenaltyType string     `json:"penalty_type"`
-	Amount      int64      `json:"amount"`
-	Reason      string     `json:"reason"`
-	IsWarning   bool       `json:"is_warning"`
-	Deducted    bool       `json:"deducted"`
-	CreatedAt   time.Time  `json:"created_at"`
+	ID          uuid.UUID `json:"id"`
+	DriverID    uuid.UUID `json:"driver_id"`
+	RideID      uuid.UUID `json:"ride_id"`
+	PenaltyType string    `json:"penalty_type"`
+	Amount      int64     `json:"amount"`
+	Reason      string    `json:"reason"`
+	IsWarning   bool      `json:"is_warning"`
+	Deducted    bool      `json:"deducted"`
+	CreatedAt   time.Time `json:"created_at"`
 }
 
 func (s *logisticsService) GetDriverPenalties(ctx context.Context, driverID uuid.UUID, limit int) ([]PenaltyRecord, error) {

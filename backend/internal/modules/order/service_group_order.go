@@ -60,14 +60,14 @@ func NewGroupOrderService(db *gorm.DB, notifier OrderNotifier) GroupOrderService
 // --- Request/Response types ---
 
 type CreateGroupOrderRequest struct {
-	MerchantID      uuid.UUID `json:"merchant_id" validate:"required"`
-	OrderType       string    `json:"order_type" validate:"oneof=delivery pickup"`
-	BillSplitMode   string    `json:"bill_split_mode" validate:"oneof=single equal per_item"`
+	MerchantID      uuid.UUID  `json:"merchant_id" validate:"required"`
+	OrderType       string     `json:"order_type" validate:"oneof=delivery pickup"`
+	BillSplitMode   string     `json:"bill_split_mode" validate:"oneof=single equal per_item"`
 	AddressID       *uuid.UUID `json:"address_id,omitempty"`
-	DeliveryAddress *string   `json:"delivery_address,omitempty"`
-	DeliveryNote    *string   `json:"delivery_note,omitempty"`
-	Latitude        *float64  `json:"latitude,omitempty"`
-	Longitude       *float64  `json:"longitude,omitempty"`
+	DeliveryAddress *string    `json:"delivery_address,omitempty"`
+	DeliveryNote    *string    `json:"delivery_note,omitempty"`
+	Latitude        *float64   `json:"latitude,omitempty"`
+	Longitude       *float64   `json:"longitude,omitempty"`
 	Deadline        *time.Time `json:"deadline,omitempty"`
 	MaxMembers      *int       `json:"max_members,omitempty"`
 	GuestName       *string    `json:"guest_name,omitempty"`
@@ -75,23 +75,23 @@ type CreateGroupOrderRequest struct {
 }
 
 type JoinGroupOrderRequest struct {
-	UserID           *uuid.UUID `json:"user_id,omitempty"`
-	GuestName        *string    `json:"guest_name,omitempty"`
-	GuestPhone       *string    `json:"guest_phone,omitempty"`
-	DeviceFingerprint *string   `json:"device_fingerprint,omitempty"`
-	DeviceInfo       map[string]interface{} `json:"device_info,omitempty"`
-	ReferralSource   *string    `json:"referral_source,omitempty"`
+	UserID            *uuid.UUID             `json:"user_id,omitempty"`
+	GuestName         *string                `json:"guest_name,omitempty"`
+	GuestPhone        *string                `json:"guest_phone,omitempty"`
+	DeviceFingerprint *string                `json:"device_fingerprint,omitempty"`
+	DeviceInfo        map[string]interface{} `json:"device_info,omitempty"`
+	ReferralSource    *string                `json:"referral_source,omitempty"`
 }
 
 type AddGroupItemRequest struct {
-	ProductID           uuid.UUID  `json:"product_id" validate:"required"`
-	VariantID           *uuid.UUID `json:"variant_id,omitempty"`
-	ProductName         string     `json:"product_name" validate:"required"`
-	ProductNameBn       *string    `json:"product_name_bn,omitempty"`
-	ProductImageURL     *string    `json:"product_image_url,omitempty"`
-	Quantity            int        `json:"quantity" validate:"min=1"`
-	UnitPrice           int64      `json:"unit_price" validate:"min=0"`
-	SpecialInstructions *string    `json:"special_instructions,omitempty"`
+	ProductID           uuid.UUID   `json:"product_id" validate:"required"`
+	VariantID           *uuid.UUID  `json:"variant_id,omitempty"`
+	ProductName         string      `json:"product_name" validate:"required"`
+	ProductNameBn       *string     `json:"product_name_bn,omitempty"`
+	ProductImageURL     *string     `json:"product_image_url,omitempty"`
+	Quantity            int         `json:"quantity" validate:"min=1"`
+	UnitPrice           int64       `json:"unit_price" validate:"min=0"`
+	SpecialInstructions *string     `json:"special_instructions,omitempty"`
 	Addons              interface{} `json:"addons,omitempty"`
 }
 

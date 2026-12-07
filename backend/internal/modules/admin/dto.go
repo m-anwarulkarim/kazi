@@ -551,17 +551,17 @@ type VisitorStatsResponse struct {
 	GeoLocations        []GeoLocationStat   `json:"geo_locations"`
 
 	// Additive fields (older clients ignore them).
-	SessionFunnel SessionFunnel      `json:"session_funnel"`
-	OrdersPlaced  int64              `json:"orders_placed"`
-	Previous      *VisitorPrevious   `json:"previous,omitempty"`
+	SessionFunnel SessionFunnel       `json:"session_funnel"`
+	OrdersPlaced  int64               `json:"orders_placed"`
+	Previous      *VisitorPrevious    `json:"previous,omitempty"`
 	Trend         []VisitorTrendPoint `json:"trend"`
-	Engagement    VisitorEngagement  `json:"engagement"`
-	Browsers      []NameShare        `json:"browsers"`
-	OSList        []NameShare        `json:"os_list"`
-	EntryPages    []EntryPageStat    `json:"entry_pages"`
-	LiveNow       []LiveVisitor      `json:"live_now"`
-	RangeFrom     string             `json:"range_from"`
-	RangeTo       string             `json:"range_to"`
+	Engagement    VisitorEngagement   `json:"engagement"`
+	Browsers      []NameShare         `json:"browsers"`
+	OSList        []NameShare         `json:"os_list"`
+	EntryPages    []EntryPageStat     `json:"entry_pages"`
+	LiveNow       []LiveVisitor       `json:"live_now"`
+	RangeFrom     string              `json:"range_from"`
+	RangeTo       string              `json:"range_to"`
 }
 
 type BotActivityLog struct {
@@ -812,12 +812,12 @@ func ToPaisa(f float64) int64   { return int64(f * 100) }
 func FromPaisa(p int64) float64 { return float64(p) / 100.0 }
 
 type ReleaseDriverResult struct {
-	DriverID         uuid.UUID `json:"driver_id"`
-	DriverName       string    `json:"driver_name"`
-	Status           string    `json:"status"`
-	UnassignedOrders int       `json:"unassigned_orders"`
-	UnassignedParcels int      `json:"unassigned_parcels"`
-	UnassignedRides  int       `json:"unassigned_rides"`
+	DriverID          uuid.UUID `json:"driver_id"`
+	DriverName        string    `json:"driver_name"`
+	Status            string    `json:"status"`
+	UnassignedOrders  int       `json:"unassigned_orders"`
+	UnassignedParcels int       `json:"unassigned_parcels"`
+	UnassignedRides   int       `json:"unassigned_rides"`
 }
 
 type UpdateDriverStatusInput struct {
@@ -828,14 +828,14 @@ type UpdateDriverStatusInput struct {
 
 // LeaderboardEntry represents one admin/moderator in the leaderboard.
 type LeaderboardEntry struct {
-	UserID      string  `json:"user_id"`
-	FullName    string  `json:"full_name"`
-	AvatarURL   *string `json:"avatar_url,omitempty"`
-	Role        string  `json:"role"`
-	Confirmed   int     `json:"confirmed"`
-	Delivered   int     `json:"delivered"`
-	Cancelled   int     `json:"cancelled"`
-	ReturnRate  float64 `json:"return_rate"`
+	UserID     string  `json:"user_id"`
+	FullName   string  `json:"full_name"`
+	AvatarURL  *string `json:"avatar_url,omitempty"`
+	Role       string  `json:"role"`
+	Confirmed  int     `json:"confirmed"`
+	Delivered  int     `json:"delivered"`
+	Cancelled  int     `json:"cancelled"`
+	ReturnRate float64 `json:"return_rate"`
 }
 
 // LeaderboardResponse is the response for GET /admin/leaderboard.

@@ -78,9 +78,9 @@ func (r *adminRepo) visitorTrend(ctx context.Context, start, end time.Time) ([]V
 		n = 1
 	}
 	type row struct {
-		B         int
-		Pv        int64
-		Sessions  int64
+		B        int
+		Pv       int64
+		Sessions int64
 	}
 	var rows []row
 	err := r.db.WithContext(ctx).Model(&VisitorLog{}).

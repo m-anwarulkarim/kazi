@@ -218,18 +218,18 @@ func (h *Handler) CreateAdminGeoEvent(w http.ResponseWriter, r *http.Request) {
 	h.ensureGeoEventsTable(ctx)
 
 	var req struct {
-		Title          string   `json:"title"`
-		Body           string   `json:"body"`
-		ImageURL       *string  `json:"image_url"`
-		Latitude       float64  `json:"latitude"`
-		Longitude      float64  `json:"longitude"`
-		RadiusMeters   float64  `json:"radius_meters"`
-		TargetAudience string   `json:"target_audience"`
-		CouponCode     *string  `json:"coupon_code"`
-		DispatchNow    bool     `json:"dispatch_now"`
-		StartsAt       *string  `json:"starts_at"`
-		EndsAt         *string  `json:"ends_at"`
-		Source         string   `json:"source"`
+		Title          string  `json:"title"`
+		Body           string  `json:"body"`
+		ImageURL       *string `json:"image_url"`
+		Latitude       float64 `json:"latitude"`
+		Longitude      float64 `json:"longitude"`
+		RadiusMeters   float64 `json:"radius_meters"`
+		TargetAudience string  `json:"target_audience"`
+		CouponCode     *string `json:"coupon_code"`
+		DispatchNow    bool    `json:"dispatch_now"`
+		StartsAt       *string `json:"starts_at"`
+		EndsAt         *string `json:"ends_at"`
+		Source         string  `json:"source"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		response.Error(w, http.StatusBadRequest, "Invalid JSON payload")
@@ -338,13 +338,13 @@ func (h *Handler) TriggerCrowdSpikePromo(w http.ResponseWriter, r *http.Request)
 	h.ensureGeoEventsTable(ctx)
 
 	var req struct {
-		ZoneName     string   `json:"zone_name"`
-		Latitude     float64  `json:"latitude"`
-		Longitude    float64  `json:"longitude"`
-		RadiusMeters float64  `json:"radius_meters"`
-		Title        string   `json:"title"`
-		Body         string   `json:"body"`
-		CouponCode   *string  `json:"coupon_code"`
+		ZoneName     string  `json:"zone_name"`
+		Latitude     float64 `json:"latitude"`
+		Longitude    float64 `json:"longitude"`
+		RadiusMeters float64 `json:"radius_meters"`
+		Title        string  `json:"title"`
+		Body         string  `json:"body"`
+		CouponCode   *string `json:"coupon_code"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		response.Error(w, http.StatusBadRequest, "Invalid request payload")
@@ -437,10 +437,10 @@ func (h *Handler) executeGeoEventDispatch(ctx context.Context, eventID uuid.UUID
 	if len(rows) == 0 {
 		now := time.Now()
 		_ = h.db.WithContext(ctx).Model(&evt).Updates(map[string]interface{}{
-			"status":         "completed",
-			"target_count":   0,
-			"sent_count":     0,
-			"dispatched_at":  &now,
+			"status":        "completed",
+			"target_count":  0,
+			"sent_count":    0,
+			"dispatched_at": &now,
 		})
 		return 0, 0, nil
 	}
@@ -462,11 +462,11 @@ func (h *Handler) executeGeoEventDispatch(ctx context.Context, eventID uuid.UUID
 
 	// 2. Multicast FCM push via push.Sender
 	dataPayload := map[string]string{
-		"type":       "geo_event",
-		"event_id":   evt.ID.String(),
-		"link_url":   "/food",
-		"title":      evt.Title,
-		"body":       evt.Body,
+		"type":     "geo_event",
+		"event_id": evt.ID.String(),
+		"link_url": "/food",
+		"title":    evt.Title,
+		"body":     evt.Body,
 	}
 	if evt.CouponCode != nil && *evt.CouponCode != "" {
 		dataPayload["coupon_code"] = *evt.CouponCode

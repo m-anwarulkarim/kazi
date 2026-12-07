@@ -25,15 +25,15 @@ func (h *LogisticsHandler) ListPreferredAreas(w http.ResponseWriter, r *http.Req
 	}
 
 	var areas []struct {
-		ID        uuid.UUID `json:"id"`
+		ID        uuid.UUID  `json:"id"`
 		ZoneID    *uuid.UUID `json:"zone_id"`
-		Label     *string   `json:"label"`
-		CenterLat float64   `json:"center_lat"`
-		CenterLng float64   `json:"center_lng"`
-		RadiusKm  float64   `json:"radius_km"`
-		Priority  int       `json:"priority"`
-		IsActive  bool      `json:"is_active"`
-		CreatedAt time.Time `json:"created_at"`
+		Label     *string    `json:"label"`
+		CenterLat float64    `json:"center_lat"`
+		CenterLng float64    `json:"center_lng"`
+		RadiusKm  float64    `json:"radius_km"`
+		Priority  int        `json:"priority"`
+		IsActive  bool       `json:"is_active"`
+		CreatedAt time.Time  `json:"created_at"`
 	}
 	if err := svc.db.WithContext(r.Context()).Raw(`
 		SELECT id, zone_id, label, center_lat, center_lng, radius_km, priority, is_active, created_at
@@ -138,16 +138,16 @@ func (h *LogisticsHandler) ListReturnPoints(w http.ResponseWriter, r *http.Reque
 	svc := h.service.(*logisticsService)
 
 	var points []struct {
-		ID       uuid.UUID  `json:"id"`
-		ZoneID   uuid.UUID  `json:"zone_id"`
-		ZoneName string     `json:"zone_name"`
-		Name     string     `json:"name"`
-		NameBn   *string    `json:"name_bn"`
-		Lat      float64    `json:"lat"`
-		Lng      float64    `json:"lng"`
-		Capacity int        `json:"capacity"`
-		IsActive bool       `json:"is_active"`
-		CurrentDrivers int  `json:"current_drivers"`
+		ID             uuid.UUID `json:"id"`
+		ZoneID         uuid.UUID `json:"zone_id"`
+		ZoneName       string    `json:"zone_name"`
+		Name           string    `json:"name"`
+		NameBn         *string   `json:"name_bn"`
+		Lat            float64   `json:"lat"`
+		Lng            float64   `json:"lng"`
+		Capacity       int       `json:"capacity"`
+		IsActive       bool      `json:"is_active"`
+		CurrentDrivers int       `json:"current_drivers"`
 	}
 	if err := svc.db.WithContext(r.Context()).Raw(`
 		SELECT rp.id, rp.zone_id, z.name AS zone_name, rp.name, rp.name_bn, rp.lat, rp.lng, rp.capacity, rp.is_active,
@@ -167,12 +167,12 @@ func (h *LogisticsHandler) CreateReturnPoint(w http.ResponseWriter, r *http.Requ
 	svc := h.service.(*logisticsService)
 
 	var req struct {
-		ZoneID   string   `json:"zone_id"`
-		Name     string   `json:"name"`
-		NameBn   *string  `json:"name_bn"`
-		Lat      float64  `json:"lat"`
-		Lng      float64  `json:"lng"`
-		Capacity *int     `json:"capacity"`
+		ZoneID   string  `json:"zone_id"`
+		Name     string  `json:"name"`
+		NameBn   *string `json:"name_bn"`
+		Lat      float64 `json:"lat"`
+		Lng      float64 `json:"lng"`
+		Capacity *int    `json:"capacity"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || strings.TrimSpace(req.Name) == "" {
 		response.Error(w, http.StatusBadRequest, "Name is required")
@@ -312,9 +312,9 @@ func (h *LogisticsHandler) AdminResolveIncident(w http.ResponseWriter, r *http.R
 	}
 
 	var req struct {
-		Resolution    string  `json:"resolution"`
-		Status        string  `json:"status"`
-		ReassignedTo  *string `json:"reassigned_to"`
+		Resolution   string  `json:"resolution"`
+		Status       string  `json:"status"`
+		ReassignedTo *string `json:"reassigned_to"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		response.Error(w, http.StatusBadRequest, "Invalid request body")

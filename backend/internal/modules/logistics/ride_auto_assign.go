@@ -195,18 +195,18 @@ func (s *logisticsService) sendRideRingNotification(ctx context.Context, ride *m
 	body := fmt.Sprintf("%s → %s · ৳%d · %.1f কিমি দূরে", pickup, dropoff, fareBDT, distKm)
 
 	dataMap := map[string]interface{}{
-		"type":           "ride_ring",
-		"entity_type":    "ride",
-		"ride_id":        ride.ID.String(),
-		"vehicle_type":   ride.VehicleType,
-		"total_fare":     ride.TotalFare,
-		"distance_km":    distKm,
-		"timeout_sec":    timeoutSec,
-		"pickup_address": pickup,
+		"type":            "ride_ring",
+		"entity_type":     "ride",
+		"ride_id":         ride.ID.String(),
+		"vehicle_type":    ride.VehicleType,
+		"total_fare":      ride.TotalFare,
+		"distance_km":     distKm,
+		"timeout_sec":     timeoutSec,
+		"pickup_address":  pickup,
 		"dropoff_address": dropoff,
-		"pickup_lat":     ride.PickupLocation.Lat,
-		"pickup_lng":     ride.PickupLocation.Lng,
-		"click_url":      "/rider/rides",
+		"pickup_lat":      ride.PickupLocation.Lat,
+		"pickup_lng":      ride.PickupLocation.Lng,
+		"click_url":       "/rider/rides",
 	}
 	dataJSON, _ := json.Marshal(dataMap)
 
@@ -313,7 +313,7 @@ func (s *logisticsService) handleExpiredOffer(ctx context.Context, rideID, drive
 			VALUES (gen_random_uuid(), ?, 'ride_offer_expired',
 				'রাইড অফার মিস হয়েছে',
 				'সময়মত Accept না করায় রাইডটি অন্য রাইডারকে দেওয়া হচ্ছে।',
-				'{"entity_type":"ride","ride_id":"` + rideID.String() + `"}'::jsonb,
+				'{"entity_type":"ride","ride_id":"`+rideID.String()+`"}'::jsonb,
 				'push', false, now(), now())
 		`, driverUserID)
 	}

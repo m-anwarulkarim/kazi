@@ -254,7 +254,7 @@ type OrderResponse struct {
 	InvoiceNumber string  `json:"invoice_number,omitempty"`
 	CustomerID    string  `json:"customer_id"`
 	RestaurantID  string  `json:"restaurant_id"`
-	RiderID      *string `json:"rider_id,omitempty"`
+	RiderID       *string `json:"rider_id,omitempty"`
 	// Rider is who is delivering this order (filled for single-order views by EnrichOrderRider).
 	Rider            *OrderRider `json:"rider,omitempty"`
 	Status           string      `json:"status"`

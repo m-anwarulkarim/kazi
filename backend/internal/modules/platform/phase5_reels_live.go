@@ -769,4 +769,3 @@ func (h *Handler) AdminUpdateReelStatus(w http.ResponseWriter, r *http.Request) 
 	_ = h.db.Exec(`UPDATE shoppable_reels SET status = ? WHERE id = ?`, req.Status, id).Error
 	response.Success(w, http.StatusOK, "", map[string]interface{}{"id": id, "status": req.Status})
 }
-

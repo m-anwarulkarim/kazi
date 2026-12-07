@@ -666,7 +666,6 @@ func (s *authService) toPublicResponse(user *models.User) *UserPublicResponse {
 		nextOfKinPhone = *user.NextOfKinPhone
 	}
 
-
 	availRoles, pendingRoles := s.resolveUserRoles(user)
 	return &UserPublicResponse{
 		ID:             user.ID,

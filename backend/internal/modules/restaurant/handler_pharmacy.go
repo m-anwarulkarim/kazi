@@ -314,10 +314,10 @@ func (h *RestaurantHandler) UpdateDigitalPrescription(db *gorm.DB) http.HandlerF
 		_ = db.WithContext(r.Context()).Raw(`SELECT COALESCE(NULLIF(full_name, ''), phone, 'Staff') FROM users WHERE id = ?`, userID).Scan(&editorName).Error
 
 		patchBytes, _ := json.Marshal(map[string]interface{}{
-			"prescription_digital":           newText,
-			"prescription_edited_by":         editorName,
-			"prescription_edited_at":         time.Now().UTC().Format(time.RFC3339),
-			"prescription_last_edit_reason":  strings.TrimSpace(req.Reason),
+			"prescription_digital":          newText,
+			"prescription_edited_by":        editorName,
+			"prescription_edited_at":        time.Now().UTC().Format(time.RFC3339),
+			"prescription_last_edit_reason": strings.TrimSpace(req.Reason),
 		})
 		if err := db.WithContext(r.Context()).Exec(`
 			UPDATE orders SET metadata = COALESCE(metadata, '{}'::jsonb) || ?::jsonb, updated_at = now()

@@ -13,13 +13,13 @@ import (
 )
 
 const (
-	workingZoneMinRadiusM  = 500
-	workingZoneMaxRadiusM  = 50000
-	workingZoneDefaultM    = 2000
-	earthLatMin            = -90.0
-	earthLatMax            = 90.0
-	earthLngMin            = -180.0
-	earthLngMax            = 180.0
+	workingZoneMinRadiusM = 500
+	workingZoneMaxRadiusM = 50000
+	workingZoneDefaultM   = 2000
+	earthLatMin           = -90.0
+	earthLatMax           = 90.0
+	earthLngMin           = -180.0
+	earthLngMax           = 180.0
 )
 
 // ── DTOs ──────────────────────────────────────────────────────────────────────

@@ -461,17 +461,17 @@ func (s *AIService) toolApplyCoupon(ctx context.Context, state *AgentState, args
 	}
 
 	var coupon struct {
-		ID              uuid.UUID `gorm:"column:id"`
-		Code            string    `gorm:"column:code"`
-		Title           string    `gorm:"column:title"`
-		Type            string    `gorm:"column:type"`
-		Value           int64     `gorm:"column:value"`
-		MaxDiscount     *int64    `gorm:"column:max_discount"`
-		MinOrderAmount  *int64    `gorm:"column:min_order_amount"`
-		MaxUsesPerUser  int       `gorm:"column:max_uses_per_user"`
-		UsedCount       int       `gorm:"column:used_count"`
-		MaxUsesTotal    *int      `gorm:"column:max_uses_total"`
-		ExpiresAt       time.Time `gorm:"column:expires_at"`
+		ID             uuid.UUID `gorm:"column:id"`
+		Code           string    `gorm:"column:code"`
+		Title          string    `gorm:"column:title"`
+		Type           string    `gorm:"column:type"`
+		Value          int64     `gorm:"column:value"`
+		MaxDiscount    *int64    `gorm:"column:max_discount"`
+		MinOrderAmount *int64    `gorm:"column:min_order_amount"`
+		MaxUsesPerUser int       `gorm:"column:max_uses_per_user"`
+		UsedCount      int       `gorm:"column:used_count"`
+		MaxUsesTotal   *int      `gorm:"column:max_uses_total"`
+		ExpiresAt      time.Time `gorm:"column:expires_at"`
 	}
 
 	if err := s.db.WithContext(ctx).Raw(`

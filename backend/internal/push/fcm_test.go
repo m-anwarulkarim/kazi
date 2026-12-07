@@ -131,4 +131,3 @@ func TestFCMLiveAuthReachability(t *testing.T) {
 	}
 	t.Logf("FCM v1 live OAuth2 + endpoint verified (%s)", msg)
 }
-

@@ -10,13 +10,13 @@ import (
 )
 
 const (
-	maxDailyAIOrders     = 10
-	maxDailySpendBDT     = 15000
-	maxSingleOrderBDT    = 5000
-	cancelWindowMinutes  = 5
-	cooldownBetweenSecs  = 30
-	maxItemsPerOrder     = 20
-	minOrderAmountBDT    = 50
+	maxDailyAIOrders    = 10
+	maxDailySpendBDT    = 15000
+	maxSingleOrderBDT   = 5000
+	cancelWindowMinutes = 5
+	cooldownBetweenSecs = 30
+	maxItemsPerOrder    = 20
+	minOrderAmountBDT   = 50
 )
 
 type SafetyGuard struct {

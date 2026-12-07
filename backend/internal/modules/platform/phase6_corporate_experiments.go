@@ -424,16 +424,16 @@ func (h *Handler) AdminGetExperimentMetrics(w http.ResponseWriter, r *http.Reque
 
 func (h *Handler) AdminDemoLiveOverview(w http.ResponseWriter, r *http.Request) {
 	var stats struct {
-		TotalGMV         int64 `json:"total_gmv"`
-		TotalOrders      int   `json:"total_orders"`
-		DeliveredOrders  int   `json:"delivered_orders"`
-		ActiveMerchants  int   `json:"active_merchants"`
-		TotalUsers       int   `json:"total_users"`
-		ActiveRiders     int   `json:"active_riders"`
-		ActiveReels      int   `json:"active_reels"`
-		ActiveBoxes      int   `json:"active_boxes"`
-		CorporateCount   int   `json:"corporate_count"`
-		SurplusListings  int   `json:"surplus_listings"`
+		TotalGMV        int64 `json:"total_gmv"`
+		TotalOrders     int   `json:"total_orders"`
+		DeliveredOrders int   `json:"delivered_orders"`
+		ActiveMerchants int   `json:"active_merchants"`
+		TotalUsers      int   `json:"total_users"`
+		ActiveRiders    int   `json:"active_riders"`
+		ActiveReels     int   `json:"active_reels"`
+		ActiveBoxes     int   `json:"active_boxes"`
+		CorporateCount  int   `json:"corporate_count"`
+		SurplusListings int   `json:"surplus_listings"`
 	}
 	_ = h.db.Raw(`
 		SELECT

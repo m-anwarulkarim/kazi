@@ -1583,4 +1583,3 @@ func (h *LogisticsHandler) AdminOverrideOrderETA(w http.ResponseWriter, r *http.
 
 	response.Success(w, http.StatusOK, "Delivery ETA overridden by admin", updatedOrder)
 }
-

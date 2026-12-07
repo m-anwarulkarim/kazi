@@ -135,7 +135,7 @@ func (r *adminRepo) activityOrderStats(ctx context.Context, start, end time.Time
 	} else {
 		err := r.db.WithContext(ctx).Model(&models.Order{}).
 			Select(`COUNT(*) AS created,
-				COUNT(*) FILTER (WHERE status IN (` + activityConfirmedSQL + `)) AS confirmed,
+				COUNT(*) FILTER (WHERE status IN (`+activityConfirmedSQL+`)) AS confirmed,
 				COUNT(*) FILTER (WHERE status = 'delivered') AS delivered,
 				COUNT(*) FILTER (WHERE status = 'cancelled') AS cancelled,
 				COUNT(*) FILTER (WHERE status = 'refunded') AS returned,

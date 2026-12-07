@@ -416,7 +416,6 @@ func isPositiveDietTag(t string) bool {
 	return false
 }
 
-
 // toolSetReplenishRule saves "reorder this every N days". auto_order=true only when the user explicitly
 // pre-approved automatic ordering; otherwise the worker only sends a reminder.
 func (s *AIService) toolSetReplenishRule(ctx context.Context, state *AgentState, args map[string]any) (aicore.ToolResult, *ChatAction) {

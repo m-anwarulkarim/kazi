@@ -63,26 +63,26 @@ type AdminTutorialOverviewResponse struct {
 }
 
 type TutorialPayload struct {
-	Title           string            `json:"title"`
-	TitleBn         *string           `json:"title_bn,omitempty"`
-	Description     *string           `json:"description,omitempty"`
-	DescriptionBn   *string           `json:"description_bn,omitempty"`
-	VideoSource     string            `json:"video_source"`
-	VideoURL        string            `json:"video_url"`
-	VideoID         *string           `json:"video_id,omitempty"`
-	ThumbnailURL    *string           `json:"thumbnail_url,omitempty"`
-	DurationSeconds int               `json:"duration_seconds"`
-	Audience        string            `json:"audience"` // merchant, rider, all
-	Category        string            `json:"category"` // onboarding, operations, finance, safety, features
-	Tags            models.StringArr  `json:"tags,omitempty"`
-	ActionLabel     *string           `json:"action_label,omitempty"`
-	ActionLabelBn   *string           `json:"action_label_bn,omitempty"`
-	ActionURL       *string           `json:"action_url,omitempty"`
-	KeyTakeaways    models.StringArr  `json:"key_takeaways,omitempty"`
-	KeyTakeawaysBn  models.StringArr  `json:"key_takeaways_bn,omitempty"`
-	SortOrder       int               `json:"sort_order"`
-	IsFeatured      bool              `json:"is_featured"`
-	IsActive        *bool             `json:"is_active,omitempty"`
+	Title           string           `json:"title"`
+	TitleBn         *string          `json:"title_bn,omitempty"`
+	Description     *string          `json:"description,omitempty"`
+	DescriptionBn   *string          `json:"description_bn,omitempty"`
+	VideoSource     string           `json:"video_source"`
+	VideoURL        string           `json:"video_url"`
+	VideoID         *string          `json:"video_id,omitempty"`
+	ThumbnailURL    *string          `json:"thumbnail_url,omitempty"`
+	DurationSeconds int              `json:"duration_seconds"`
+	Audience        string           `json:"audience"` // merchant, rider, all
+	Category        string           `json:"category"` // onboarding, operations, finance, safety, features
+	Tags            models.StringArr `json:"tags,omitempty"`
+	ActionLabel     *string          `json:"action_label,omitempty"`
+	ActionLabelBn   *string          `json:"action_label_bn,omitempty"`
+	ActionURL       *string          `json:"action_url,omitempty"`
+	KeyTakeaways    models.StringArr `json:"key_takeaways,omitempty"`
+	KeyTakeawaysBn  models.StringArr `json:"key_takeaways_bn,omitempty"`
+	SortOrder       int              `json:"sort_order"`
+	IsFeatured      bool             `json:"is_featured"`
+	IsActive        *bool            `json:"is_active,omitempty"`
 }
 
 // AdminGetTutorials lists tutorials with KPI stats for admin dashboard
@@ -101,7 +101,7 @@ func (h *Handler) AdminGetTutorials(w http.ResponseWriter, r *http.Request) {
 	h.db.WithContext(ctx).Model(&models.Tutorial{}).Where("audience = ? OR audience = 'all'", "merchant").Count(&stats.MerchantVideos)
 	h.db.WithContext(ctx).Model(&models.Tutorial{}).Where("audience = ? OR audience = 'all'", "rider").Count(&stats.RiderVideos)
 	h.db.WithContext(ctx).Model(&models.Tutorial{}).Where("is_active = true").Count(&stats.ActiveVideos)
-	
+
 	type ViewSum struct {
 		TotalViews int64 `gorm:"column:total_views"`
 	}

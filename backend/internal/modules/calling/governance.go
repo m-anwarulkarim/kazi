@@ -16,30 +16,30 @@ import (
 )
 
 type CallSystemSettings struct {
-	ID                                int       `json:"id" gorm:"column:id"`
-	MasterEnabled                     bool      `json:"master_enabled" gorm:"column:master_enabled"`
-	AllowGuestToSupport               bool      `json:"allow_guest_to_support" gorm:"column:allow_guest_to_support"`
-	AllowCustomerToSupport            bool      `json:"allow_customer_to_support" gorm:"column:allow_customer_to_support"`
-	AllowCustomerToMerchantPreorder   bool      `json:"allow_customer_to_merchant_preorder" gorm:"column:allow_customer_to_merchant_preorder"`
-	AllowCustomerToMerchantOrder      bool      `json:"allow_customer_to_merchant_order" gorm:"column:allow_customer_to_merchant_order"`
-	AllowCustomerRiderCalls           bool      `json:"allow_customer_rider_calls" gorm:"column:allow_customer_rider_calls"`
-	AllowMerchantToSupport            bool      `json:"allow_merchant_to_support" gorm:"column:allow_merchant_to_support"`
-	AllowMerchantToCustomer           bool      `json:"allow_merchant_to_customer" gorm:"column:allow_merchant_to_customer"`
-	AllowMerchantToRider              bool      `json:"allow_merchant_to_rider" gorm:"column:allow_merchant_to_rider"`
-	AllowRiderToSupport               bool      `json:"allow_rider_to_support" gorm:"column:allow_rider_to_support"`
-	AllowRiderToMerchant              bool      `json:"allow_rider_to_merchant" gorm:"column:allow_rider_to_merchant"`
-	MaskCustomerRiderPhone            bool      `json:"mask_customer_rider_phone" gorm:"column:mask_customer_rider_phone"`
-	MaskCustomerMerchantPhone         bool      `json:"mask_customer_merchant_phone" gorm:"column:mask_customer_merchant_phone"`
-	RecordingMode                     string    `json:"recording_mode" gorm:"column:recording_mode"` // all_calls | support_only | off
-	RingTimeoutSec                    int       `json:"ring_timeout_sec" gorm:"column:ring_timeout_sec"`
-	MaxCallDurationMin                int       `json:"max_call_duration_min" gorm:"column:max_call_duration_min"`
-	PostDeliveryGraceMin              int       `json:"post_delivery_grace_min" gorm:"column:post_delivery_grace_min"`
-	RateLimitPerMin                   int       `json:"rate_limit_per_min" gorm:"column:rate_limit_per_min"`
-	Support24x7                       bool      `json:"support_24x7" gorm:"column:support_24x7"`
-	SupportOpenHour                   int       `json:"support_open_hour" gorm:"column:support_open_hour"`
-	SupportCloseHour                  int       `json:"support_close_hour" gorm:"column:support_close_hour"`
-	OfflineMessageBn                  string    `json:"offline_message_bn" gorm:"column:offline_message_bn"`
-	UpdatedAt                         time.Time `json:"updated_at" gorm:"column:updated_at"`
+	ID                              int       `json:"id" gorm:"column:id"`
+	MasterEnabled                   bool      `json:"master_enabled" gorm:"column:master_enabled"`
+	AllowGuestToSupport             bool      `json:"allow_guest_to_support" gorm:"column:allow_guest_to_support"`
+	AllowCustomerToSupport          bool      `json:"allow_customer_to_support" gorm:"column:allow_customer_to_support"`
+	AllowCustomerToMerchantPreorder bool      `json:"allow_customer_to_merchant_preorder" gorm:"column:allow_customer_to_merchant_preorder"`
+	AllowCustomerToMerchantOrder    bool      `json:"allow_customer_to_merchant_order" gorm:"column:allow_customer_to_merchant_order"`
+	AllowCustomerRiderCalls         bool      `json:"allow_customer_rider_calls" gorm:"column:allow_customer_rider_calls"`
+	AllowMerchantToSupport          bool      `json:"allow_merchant_to_support" gorm:"column:allow_merchant_to_support"`
+	AllowMerchantToCustomer         bool      `json:"allow_merchant_to_customer" gorm:"column:allow_merchant_to_customer"`
+	AllowMerchantToRider            bool      `json:"allow_merchant_to_rider" gorm:"column:allow_merchant_to_rider"`
+	AllowRiderToSupport             bool      `json:"allow_rider_to_support" gorm:"column:allow_rider_to_support"`
+	AllowRiderToMerchant            bool      `json:"allow_rider_to_merchant" gorm:"column:allow_rider_to_merchant"`
+	MaskCustomerRiderPhone          bool      `json:"mask_customer_rider_phone" gorm:"column:mask_customer_rider_phone"`
+	MaskCustomerMerchantPhone       bool      `json:"mask_customer_merchant_phone" gorm:"column:mask_customer_merchant_phone"`
+	RecordingMode                   string    `json:"recording_mode" gorm:"column:recording_mode"` // all_calls | support_only | off
+	RingTimeoutSec                  int       `json:"ring_timeout_sec" gorm:"column:ring_timeout_sec"`
+	MaxCallDurationMin              int       `json:"max_call_duration_min" gorm:"column:max_call_duration_min"`
+	PostDeliveryGraceMin            int       `json:"post_delivery_grace_min" gorm:"column:post_delivery_grace_min"`
+	RateLimitPerMin                 int       `json:"rate_limit_per_min" gorm:"column:rate_limit_per_min"`
+	Support24x7                     bool      `json:"support_24x7" gorm:"column:support_24x7"`
+	SupportOpenHour                 int       `json:"support_open_hour" gorm:"column:support_open_hour"`
+	SupportCloseHour                int       `json:"support_close_hour" gorm:"column:support_close_hour"`
+	OfflineMessageBn                string    `json:"offline_message_bn" gorm:"column:offline_message_bn"`
+	UpdatedAt                       time.Time `json:"updated_at" gorm:"column:updated_at"`
 }
 
 func defaultCallSettings() CallSystemSettings {
@@ -168,10 +168,10 @@ func (h *Handler) GetPublicCallPolicy(w http.ResponseWriter, r *http.Request) {
 				}
 				canPreorder := cfg.MasterEnabled && storeAccepts && (cfg.AllowCustomerToMerchantPreorder || m.CanReceivePreorderCalls)
 				out["merchant_policy"] = map[string]any{
-					"store_accepts_calls":       storeAccepts,
-					"call_receive_mode":         m.CallReceiveMode,
-					"can_preorder_call":         canPreorder,
-					"can_order_call":            cfg.MasterEnabled && storeAccepts && cfg.AllowCustomerToMerchantOrder,
+					"store_accepts_calls":        storeAccepts,
+					"call_receive_mode":          m.CallReceiveMode,
+					"can_preorder_call":          canPreorder,
+					"can_order_call":             cfg.MasterEnabled && storeAccepts && cfg.AllowCustomerToMerchantOrder,
 					"merchant_can_call_customer": cfg.MasterEnabled && cfg.AllowMerchantToCustomer && m.CanCallCustomers,
 					"merchant_can_call_rider":    cfg.MasterEnabled && cfg.AllowMerchantToRider && m.CanCallRiders,
 				}

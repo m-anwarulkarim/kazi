@@ -57,35 +57,35 @@ type AddAuthorizedGuardianRequest struct {
 }
 
 type CreateRecurringKidsRideRequest struct {
-	ChildID          uuid.UUID `json:"child_id"`
-	DaysOfWeek       []int64   `json:"days_of_week"`
-	PickupTime       string    `json:"pickup_time"`
-	ReturnPickupTime *string   `json:"return_pickup_time,omitempty"`
-	PickupAddress    string    `json:"pickup_address"`
-	PickupLat        float64   `json:"pickup_lat"`
-	PickupLng        float64   `json:"pickup_lng"`
-	DropoffAddress   string    `json:"dropoff_address"`
-	DropoffLat       float64   `json:"dropoff_lat"`
-	DropoffLng       float64   `json:"dropoff_lng"`
+	ChildID           uuid.UUID  `json:"child_id"`
+	DaysOfWeek        []int64    `json:"days_of_week"`
+	PickupTime        string     `json:"pickup_time"`
+	ReturnPickupTime  *string    `json:"return_pickup_time,omitempty"`
+	PickupAddress     string     `json:"pickup_address"`
+	PickupLat         float64    `json:"pickup_lat"`
+	PickupLng         float64    `json:"pickup_lng"`
+	DropoffAddress    string     `json:"dropoff_address"`
+	DropoffLat        float64    `json:"dropoff_lat"`
+	DropoffLng        float64    `json:"dropoff_lng"`
 	PreferredDriverID *uuid.UUID `json:"preferred_driver_id,omitempty"`
-	Currency         string    `json:"currency"`
+	Currency          string     `json:"currency"`
 }
 
 type RequestKidsRideRequest struct {
-	ChildID              uuid.UUID  `json:"child_id"`
-	AuthorizedGuardianID *uuid.UUID `json:"authorized_guardian_id,omitempty"`
-	CustomCodeWord       *string    `json:"custom_code_word,omitempty"`
-	PickupLat            float64    `json:"pickup_lat"`
-	PickupLng            float64    `json:"pickup_lng"`
-	PickupAddress        string     `json:"pickup_address"`
-	DropoffLat           float64    `json:"dropoff_lat"`
-	DropoffLng           float64    `json:"dropoff_lng"`
-	DropoffAddress       string     `json:"dropoff_address"`
-	CarSeatRequired      bool       `json:"car_seat_required"`
-	CarSeatType          string     `json:"car_seat_type"` // infant, booster, convertible, none
-	PreferredFemaleDriver bool      `json:"preferred_female_driver"`
-	PreferredDriverID    *uuid.UUID `json:"preferred_driver_id,omitempty"`
-	Currency             string     `json:"currency"`
+	ChildID               uuid.UUID  `json:"child_id"`
+	AuthorizedGuardianID  *uuid.UUID `json:"authorized_guardian_id,omitempty"`
+	CustomCodeWord        *string    `json:"custom_code_word,omitempty"`
+	PickupLat             float64    `json:"pickup_lat"`
+	PickupLng             float64    `json:"pickup_lng"`
+	PickupAddress         string     `json:"pickup_address"`
+	DropoffLat            float64    `json:"dropoff_lat"`
+	DropoffLng            float64    `json:"dropoff_lng"`
+	DropoffAddress        string     `json:"dropoff_address"`
+	CarSeatRequired       bool       `json:"car_seat_required"`
+	CarSeatType           string     `json:"car_seat_type"` // infant, booster, convertible, none
+	PreferredFemaleDriver bool       `json:"preferred_female_driver"`
+	PreferredDriverID     *uuid.UUID `json:"preferred_driver_id,omitempty"`
+	Currency              string     `json:"currency"`
 }
 
 type VerifyCodeWordRequest struct {
@@ -450,25 +450,25 @@ func (s *logisticsService) DriverUploadDropoffPhoto(ctx context.Context, driverI
 // -----------------------------------------------------------------------------
 
 type KidsRideLiveMonitorItem struct {
-	RideID               uuid.UUID  `json:"ride_id"`
-	Status               string     `json:"status"`
-	CodeWord             string     `json:"code_word"`
-	GeofenceStatus       string     `json:"geofence_status"`
-	ParentName           string     `json:"parent_name"`
-	ParentPhone          string     `json:"parent_phone"`
-	ChildName            string     `json:"child_name"`
-	SchoolName           string     `json:"school_name"`
-	SchoolBranch         string     `json:"school_branch"`
-	DriverName           string     `json:"driver_name"`
-	DriverPhone          string     `json:"driver_phone"`
-	PickupAddress        string     `json:"pickup_address"`
-	DropoffAddress       string     `json:"dropoff_address"`
-	DropoffPhotoURL      *string    `json:"dropoff_photo_url,omitempty"`
-	HandedOverToName     *string    `json:"handed_over_to_name,omitempty"`
-	HandedOverAt         *time.Time `json:"handed_over_at,omitempty"`
-	RequestedAt          time.Time  `json:"requested_at"`
-	PickedUpAt           *time.Time `json:"picked_up_at,omitempty"`
-	CompletedAt          *time.Time `json:"completed_at,omitempty"`
+	RideID           uuid.UUID  `json:"ride_id"`
+	Status           string     `json:"status"`
+	CodeWord         string     `json:"code_word"`
+	GeofenceStatus   string     `json:"geofence_status"`
+	ParentName       string     `json:"parent_name"`
+	ParentPhone      string     `json:"parent_phone"`
+	ChildName        string     `json:"child_name"`
+	SchoolName       string     `json:"school_name"`
+	SchoolBranch     string     `json:"school_branch"`
+	DriverName       string     `json:"driver_name"`
+	DriverPhone      string     `json:"driver_phone"`
+	PickupAddress    string     `json:"pickup_address"`
+	DropoffAddress   string     `json:"dropoff_address"`
+	DropoffPhotoURL  *string    `json:"dropoff_photo_url,omitempty"`
+	HandedOverToName *string    `json:"handed_over_to_name,omitempty"`
+	HandedOverAt     *time.Time `json:"handed_over_at,omitempty"`
+	RequestedAt      time.Time  `json:"requested_at"`
+	PickedUpAt       *time.Time `json:"picked_up_at,omitempty"`
+	CompletedAt      *time.Time `json:"completed_at,omitempty"`
 }
 
 func (s *logisticsService) AdminListKidsRidesLive(ctx context.Context) ([]KidsRideLiveMonitorItem, error) {
@@ -521,8 +521,8 @@ func (s *logisticsService) AdminCertifyDriver(ctx context.Context, adminID, driv
 				ChildcareCertified:      req.ChildcareCertified,
 				FirstAidCertified:       req.FirstAidCertified,
 				IsCareCertified:         req.IsCareCertified,
-				VerifiedByAdminID:        &adminID,
-				VerifiedAt:               &now,
+				VerifiedByAdminID:       &adminID,
+				VerifiedAt:              &now,
 				Notes:                   req.Notes,
 				CreatedAt:               now,
 				UpdatedAt:               now,

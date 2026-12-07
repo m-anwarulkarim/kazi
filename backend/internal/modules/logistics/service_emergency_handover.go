@@ -95,13 +95,13 @@ func (s *logisticsService) InitiateEmergencyHandover(ctx context.Context, driver
 	// Publish real-time event to tracking channel
 	if s.nc != nil {
 		data, _ := json.Marshal(map[string]interface{}{
-			"type":         "emergency_handover_initiated",
-			"order_id":     req.OrderID.String(),
-			"handover_id":  handover.ID.String(),
-			"transfer_pin": pin,
-			"reason":       req.Reason,
+			"type":          "emergency_handover_initiated",
+			"order_id":      req.OrderID.String(),
+			"handover_id":   handover.ID.String(),
+			"transfer_pin":  pin,
+			"reason":        req.Reason,
 			"handover_type": hType,
-			"expires_at":   handover.ExpiresAt,
+			"expires_at":    handover.ExpiresAt,
 		})
 		_ = s.nc.Publish(fmt.Sprintf("tracking.%s", req.OrderID.String()), data)
 		_ = s.nc.Publish("emergency.handover.alerts", data)

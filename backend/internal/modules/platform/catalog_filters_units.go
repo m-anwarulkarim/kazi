@@ -435,8 +435,8 @@ func (h *Handler) AIRefineDishDescription(w http.ResponseWriter, r *http.Request
 	}
 
 	response.Success(w, http.StatusOK, "Description refined", map[string]any{
-		"ai_description":      refined,
-		"suggested_allergens": suggestedAllergens,
+		"ai_description":       refined,
+		"suggested_allergens":  suggestedAllergens,
 		"suggested_short_name": shortName,
 	})
 }

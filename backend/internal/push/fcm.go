@@ -75,7 +75,7 @@ type fcmAndroidNotification struct {
 }
 
 type fcmWebpush struct {
-	Headers      map[string]string        `json:"headers,omitempty"`
+	Headers      map[string]string       `json:"headers,omitempty"`
 	Notification *fcmWebpushNotification `json:"notification,omitempty"`
 	FCMOptions   *fcmWebpushOptions      `json:"fcm_options,omitempty"`
 }

@@ -136,12 +136,12 @@ type UpdateProductCategoriesRequest struct {
 }
 
 type CategoryFilterOptionDTO struct {
-	ID         uuid.UUID  `json:"id"`
-	ParentID   *uuid.UUID `json:"parent_id,omitempty"`
-	Name       string     `json:"name"`
-	NameBn     string     `json:"name_bn"`
-	Slug       string     `json:"slug"`
-	DishCount  int64      `json:"dish_count"`
+	ID        uuid.UUID  `json:"id"`
+	ParentID  *uuid.UUID `json:"parent_id,omitempty"`
+	Name      string     `json:"name"`
+	NameBn    string     `json:"name_bn"`
+	Slug      string     `json:"slug"`
+	DishCount int64      `json:"dish_count"`
 }
 
 type CuisineBreadcrumbDTO struct {

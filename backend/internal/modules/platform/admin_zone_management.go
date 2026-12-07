@@ -249,11 +249,11 @@ func (h *Handler) GrabZonePostcodes(w http.ResponseWriter, r *http.Request) {
 			defer resp.Body.Close()
 			var ukResp struct {
 				Result []struct {
-					Postcode   string  `json:"postcode"`
-					AdminWard  string  `json:"admin_ward"`
-					AdminDist  string  `json:"admin_district"`
-					Latitude   float64 `json:"latitude"`
-					Longitude  float64 `json:"longitude"`
+					Postcode  string  `json:"postcode"`
+					AdminWard string  `json:"admin_ward"`
+					AdminDist string  `json:"admin_district"`
+					Latitude  float64 `json:"latitude"`
+					Longitude float64 `json:"longitude"`
 				} `json:"result"`
 			}
 			if json.NewDecoder(resp.Body).Decode(&ukResp) == nil {
@@ -567,14 +567,14 @@ func (h *Handler) ListZoneDrivers(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	drivers := make([]struct {
-		ID                uuid.UUID  `json:"id"`
-		Name              string     `json:"name"`
-		Phone             string     `json:"phone"`
-		VehicleType       string     `json:"vehicle_type"`
-		IsOnline          bool       `json:"is_online"`
-		InThisZone        bool       `json:"in_this_zone"`
-		ReturnPointID     *uuid.UUID `json:"return_point_id,omitempty"`
-		ReturnPointName   string     `json:"return_point_name,omitempty"`
+		ID              uuid.UUID  `json:"id"`
+		Name            string     `json:"name"`
+		Phone           string     `json:"phone"`
+		VehicleType     string     `json:"vehicle_type"`
+		IsOnline        bool       `json:"is_online"`
+		InThisZone      bool       `json:"in_this_zone"`
+		ReturnPointID   *uuid.UUID `json:"return_point_id,omitempty"`
+		ReturnPointName string     `json:"return_point_name,omitempty"`
 	}, 0)
 
 	if err := h.db.WithContext(r.Context()).Raw(`

@@ -102,7 +102,6 @@ async function initNativePush(): Promise<PushInitStatus> {
 
 			PushNotifications.addListener('registration', async (token) => {
 				clearTimeout(timeout);
-				console.log('[push] Native FCM token:', token.value);
 
 				try {
 					await api.post('/notifications/push-token', {
@@ -307,12 +306,10 @@ export async function initPushNotifications(): Promise<PushInitStatus> {
 
 		// Use native push on Capacitor (Android/iOS APK)
 		if (Capacitor.isNativePlatform()) {
-			console.log('[push] Capacitor native platform detected — using native push');
 			return initNativePush();
 		}
 
 		// Fall back to web push (browser)
-		console.log('[push] Web platform detected — using Firebase web push');
 		return initWebPush();
 	} catch (err: any) {
 		console.warn('[push] initPushNotifications failed', err);

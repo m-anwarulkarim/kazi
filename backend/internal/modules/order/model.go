@@ -35,7 +35,7 @@ const (
 	SubstitutionExpired           = "expired"
 
 	// Dropoff modes — how the customer wants to receive the order
-	DropoffMeetAtDoor = "meet_at_door"
+	DropoffMeetAtDoor  = "meet_at_door"
 	DropoffMeetOutside = "meet_outside"
 	DropoffLeaveAtDoor = "leave_at_door"
 

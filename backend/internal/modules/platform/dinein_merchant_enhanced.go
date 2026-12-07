@@ -60,19 +60,19 @@ func (h *Handler) MerchantReservationStats(w http.ResponseWriter, r *http.Reques
 	dayEnd := dayStart.AddDate(0, 0, 1)
 
 	var stats struct {
-		TotalToday       int `json:"total_today"`
-		Pending          int `json:"pending"`
-		Confirmed        int `json:"confirmed"`
-		Seated           int `json:"seated"`
-		Completed        int `json:"completed"`
-		Cancelled        int `json:"cancelled"`
-		NoShow           int `json:"no_show"`
-		TotalCovers      int `json:"total_covers"`
-		UpcomingCovers   int `json:"upcoming_covers"`
-		PreorderCount    int `json:"preorder_count"`
-		GroupOrderCount  int `json:"group_order_count"`
-		ActiveQRSessions int `json:"active_qr_sessions"`
-		TodayReviews     int `json:"today_reviews"`
+		TotalToday       int     `json:"total_today"`
+		Pending          int     `json:"pending"`
+		Confirmed        int     `json:"confirmed"`
+		Seated           int     `json:"seated"`
+		Completed        int     `json:"completed"`
+		Cancelled        int     `json:"cancelled"`
+		NoShow           int     `json:"no_show"`
+		TotalCovers      int     `json:"total_covers"`
+		UpcomingCovers   int     `json:"upcoming_covers"`
+		PreorderCount    int     `json:"preorder_count"`
+		GroupOrderCount  int     `json:"group_order_count"`
+		ActiveQRSessions int     `json:"active_qr_sessions"`
+		TodayReviews     int     `json:"today_reviews"`
 		AvgRating        float64 `json:"avg_rating"`
 	}
 
@@ -613,18 +613,18 @@ func (h *Handler) MerchantListDineInReviews(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	var rows []struct {
-		ID              string     `json:"id"`
-		ReservationID   string     `json:"reservation_id"`
-		OverallRating   float64    `json:"overall_rating"`
-		FoodRating      float64    `json:"food_rating"`
-		ServiceRating   float64    `json:"service_rating"`
-		AmbienceRating  float64    `json:"ambience_rating"`
-		Comment         *string    `json:"comment"`
-		MerchantReply   *string    `json:"merchant_reply"`
-		GuestName       string     `json:"guest_name"`
-		PartySize       int        `json:"party_size"`
-		ReservationTime time.Time  `json:"reservation_time"`
-		CreatedAt       time.Time  `json:"created_at"`
+		ID              string    `json:"id"`
+		ReservationID   string    `json:"reservation_id"`
+		OverallRating   float64   `json:"overall_rating"`
+		FoodRating      float64   `json:"food_rating"`
+		ServiceRating   float64   `json:"service_rating"`
+		AmbienceRating  float64   `json:"ambience_rating"`
+		Comment         *string   `json:"comment"`
+		MerchantReply   *string   `json:"merchant_reply"`
+		GuestName       string    `json:"guest_name"`
+		PartySize       int       `json:"party_size"`
+		ReservationTime time.Time `json:"reservation_time"`
+		CreatedAt       time.Time `json:"created_at"`
 	}
 	h.db.WithContext(r.Context()).Raw(`
 		SELECT dr.id::text, dr.reservation_id::text,
@@ -640,18 +640,18 @@ func (h *Handler) MerchantListDineInReviews(w http.ResponseWriter, r *http.Reque
 		ORDER BY dr.created_at DESC LIMIT 50`, acc.MerchantID).Scan(&rows)
 	if rows == nil {
 		rows = []struct {
-			ID              string     `json:"id"`
-			ReservationID   string     `json:"reservation_id"`
-			OverallRating   float64    `json:"overall_rating"`
-			FoodRating      float64    `json:"food_rating"`
-			ServiceRating   float64    `json:"service_rating"`
-			AmbienceRating  float64    `json:"ambience_rating"`
-			Comment         *string    `json:"comment"`
-			MerchantReply   *string    `json:"merchant_reply"`
-			GuestName       string     `json:"guest_name"`
-			PartySize       int        `json:"party_size"`
-			ReservationTime time.Time  `json:"reservation_time"`
-			CreatedAt       time.Time  `json:"created_at"`
+			ID              string    `json:"id"`
+			ReservationID   string    `json:"reservation_id"`
+			OverallRating   float64   `json:"overall_rating"`
+			FoodRating      float64   `json:"food_rating"`
+			ServiceRating   float64   `json:"service_rating"`
+			AmbienceRating  float64   `json:"ambience_rating"`
+			Comment         *string   `json:"comment"`
+			MerchantReply   *string   `json:"merchant_reply"`
+			GuestName       string    `json:"guest_name"`
+			PartySize       int       `json:"party_size"`
+			ReservationTime time.Time `json:"reservation_time"`
+			CreatedAt       time.Time `json:"created_at"`
 		}{}
 	}
 	response.Success(w, http.StatusOK, "Dine-in reviews", rows)

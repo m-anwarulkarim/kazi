@@ -792,18 +792,18 @@ func (r *logisticsRepository) ListShiftSlotsForDriver(ctx context.Context, drive
 	tomorrowStr := tomorrowDate.Format("2006-01-02")
 
 	type slotRow struct {
-		ID              uuid.UUID  `gorm:"column:id"`
-		ZoneID          *uuid.UUID `gorm:"column:zone_id"`
-		ZoneName        string     `gorm:"column:zone_name"`
-		ShiftDate       string     `gorm:"column:shift_date"`
-		Title           string     `gorm:"column:title"`
-		TitleBn         string     `gorm:"column:title_bn"`
-		StartTime       string     `gorm:"column:start_time"`
-		EndTime         string     `gorm:"column:end_time"`
-		BonusAmount     int64      `gorm:"column:bonus_amount"`
-		SurgeMultiplier float64    `gorm:"column:surge_multiplier"`
-		IsPeak          bool       `gorm:"column:is_peak"`
-		MaxCapacity     int        `gorm:"column:max_capacity"`
+		ID                 uuid.UUID  `gorm:"column:id"`
+		ZoneID             *uuid.UUID `gorm:"column:zone_id"`
+		ZoneName           string     `gorm:"column:zone_name"`
+		ShiftDate          string     `gorm:"column:shift_date"`
+		Title              string     `gorm:"column:title"`
+		TitleBn            string     `gorm:"column:title_bn"`
+		StartTime          string     `gorm:"column:start_time"`
+		EndTime            string     `gorm:"column:end_time"`
+		BonusAmount        int64      `gorm:"column:bonus_amount"`
+		SurgeMultiplier    float64    `gorm:"column:surge_multiplier"`
+		IsPeak             bool       `gorm:"column:is_peak"`
+		MaxCapacity        int        `gorm:"column:max_capacity"`
 		BookedCount        int        `gorm:"column:booked_count"`
 		BookingID          *uuid.UUID `gorm:"column:booking_id"`
 		BookingStatus      string     `gorm:"column:booking_status"`
@@ -991,13 +991,13 @@ func (r *logisticsRepository) BookShiftSlot(ctx context.Context, driverID, slotI
 			EndTime:         slot.EndTime,
 			BonusAmount:     slot.BonusAmount,
 			SurgeMultiplier: slot.SurgeMultiplier,
-			IsPeak:             slot.IsPeak,
-			MaxCapacity:        slot.MaxCapacity,
-			BookedCount:        newBooked,
-			SpotsLeft:          spotsLeft,
-			IsBooked:           true,
-			BookingID:          &bookingID,
-			BookingStatus:      "booked",
+			IsPeak:          slot.IsPeak,
+			MaxCapacity:     slot.MaxCapacity,
+			BookedCount:     newBooked,
+			SpotsLeft:       spotsLeft,
+			IsBooked:        true,
+			BookingID:       &bookingID,
+			BookingStatus:   "booked",
 		}
 		return nil
 	})

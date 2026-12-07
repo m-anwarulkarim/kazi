@@ -35,9 +35,9 @@ type Client struct {
 	baseURL    string
 	httpClient *http.Client
 
-	mu        sync.Mutex
-	token     string
-	tokenExp  time.Time
+	mu       sync.Mutex
+	token    string
+	tokenExp time.Time
 }
 
 func NewClient(cfg Config) *Client {
@@ -105,19 +105,19 @@ func (c *Client) getAccessToken(ctx context.Context) (string, error) {
 }
 
 type CreateOrderInput struct {
-	OrderID        string  // internal KAZI order ID
-	OrderNumber    string
-	AmountValue    float64 // formatted as string e.g. "25.00"
-	Currency       string  // e.g. "USD", "GBP", "EUR"
-	Description    string
-	ReturnURL      string
-	CancelURL      string
+	OrderID     string // internal KAZI order ID
+	OrderNumber string
+	AmountValue float64 // formatted as string e.g. "25.00"
+	Currency    string  // e.g. "USD", "GBP", "EUR"
+	Description string
+	ReturnURL   string
+	CancelURL   string
 }
 
 type OrderResponse struct {
-	ID            string `json:"id"`
-	Status        string `json:"status"` // CREATED, SAVED, APPROVED, VOIDED, COMPLETED, PAYER_ACTION_REQUIRED
-	ApprovalLink  string `json:"approval_link,omitempty"`
+	ID           string `json:"id"`
+	Status       string `json:"status"` // CREATED, SAVED, APPROVED, VOIDED, COMPLETED, PAYER_ACTION_REQUIRED
+	ApprovalLink string `json:"approval_link,omitempty"`
 }
 
 // CreateOrder initiates a PayPal order and returns the approval URL for the customer
@@ -155,11 +155,11 @@ func (c *Client) CreateOrder(ctx context.Context, in CreateOrderInput) (*OrderRe
 			},
 		},
 		"application_context": map[string]interface{}{
-			"brand_name":          "KAZI",
-			"landing_page":        "BILLING",
-			"user_action":         "PAY_NOW",
-			"return_url":          returnURL,
-			"cancel_url":          cancelURL,
+			"brand_name":   "KAZI",
+			"landing_page": "BILLING",
+			"user_action":  "PAY_NOW",
+			"return_url":   returnURL,
+			"cancel_url":   cancelURL,
 		},
 	}
 

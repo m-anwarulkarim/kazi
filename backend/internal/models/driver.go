@@ -7,42 +7,42 @@ import (
 )
 
 type Driver struct {
-	ID                 uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
-	UserID             uuid.UUID  `gorm:"type:uuid;not null;uniqueIndex" json:"user_id"`
-	VehicleType        *string    `gorm:"size:20" json:"vehicle_type,omitempty"`
-	VehicleNumber      *string    `gorm:"size:50" json:"vehicle_number,omitempty"`
-	LicenseNumber      *string    `gorm:"size:100" json:"license_number,omitempty"`
-	LicenseExpiry      *time.Time `gorm:"type:date" json:"license_expiry,omitempty"`
-	NIDNumber          *string    `gorm:"size:50;column:nid_number" json:"nid_number,omitempty"`
-	NIDVerified        bool       `gorm:"default:false;column:nid_verified" json:"nid_verified"`
-	Documents          JSON       `gorm:"type:jsonb" json:"documents,omitempty"`
-	CityID             *uuid.UUID `gorm:"type:uuid" json:"city_id,omitempty"`
-	ZoneID             *uuid.UUID `gorm:"type:uuid" json:"zone_id,omitempty"`
-	CountryID          *uuid.UUID `gorm:"type:uuid" json:"country_id,omitempty"`
-	CountryCode        string     `gorm:"size:2;default:'BD'" json:"country_code"`
-	Status             string     `gorm:"size:20;default:'offline'" json:"status"`
-	IsVerified         bool       `gorm:"default:false" json:"is_verified"`
-	RatingAvg          float64    `gorm:"type:numeric(3,2);default:0" json:"rating_avg"`
-	RatingCount        int        `gorm:"default:0" json:"rating_count"`
-	TotalDeliveries    int        `gorm:"default:0" json:"total_deliveries"`
-	TotalEarnings      int64      `gorm:"default:0" json:"total_earnings"`
-	CurrentLocation    *GeoPoint  `gorm:"type:geography(Point,4326)" json:"current_location,omitempty"`
-	LastLocationUpdate *time.Time `json:"last_location_update,omitempty"`
-	BaseLat            *float64   `gorm:"column:base_lat" json:"base_lat,omitempty"`
-	BaseLng            *float64   `gorm:"column:base_lng" json:"base_lng,omitempty"`
-	BaseRadiusM        *int       `gorm:"column:base_radius_m" json:"base_radius_m,omitempty"`
-	BaseZoneName       *string    `gorm:"column:base_zone_name" json:"base_zone_name,omitempty"`
-	BaseZoneSetAt      *time.Time `gorm:"column:base_zone_set_at" json:"base_zone_set_at,omitempty"`
-	MaxConcurrentOrders int       `gorm:"default:1" json:"max_concurrent_orders"`
-	CurrentActiveOrders int       `gorm:"default:0" json:"current_active_orders"`
-	LocationMode       string     `gorm:"column:location_mode;default:live_gps" json:"location_mode"`
-	IsPharmacy247      bool       `gorm:"column:is_pharmacy_24_7;default:false" json:"is_pharmacy_24_7"`
-	SOSContactName     *string    `gorm:"size:100;column:sos_contact_name" json:"sos_contact_name,omitempty"`
-	SOSContactPhone    *string    `gorm:"size:20;column:sos_contact_phone" json:"sos_contact_phone,omitempty"`
-	BankAccount        JSON       `gorm:"type:jsonb" json:"bank_account,omitempty"`
-	CreatedAt          time.Time  `gorm:"default:now()" json:"created_at"`
-	UpdatedAt          time.Time  `gorm:"default:now()" json:"updated_at"`
-	DeletedAt          *time.Time `gorm:"index" json:"-"`
+	ID                  uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	UserID              uuid.UUID  `gorm:"type:uuid;not null;uniqueIndex" json:"user_id"`
+	VehicleType         *string    `gorm:"size:20" json:"vehicle_type,omitempty"`
+	VehicleNumber       *string    `gorm:"size:50" json:"vehicle_number,omitempty"`
+	LicenseNumber       *string    `gorm:"size:100" json:"license_number,omitempty"`
+	LicenseExpiry       *time.Time `gorm:"type:date" json:"license_expiry,omitempty"`
+	NIDNumber           *string    `gorm:"size:50;column:nid_number" json:"nid_number,omitempty"`
+	NIDVerified         bool       `gorm:"default:false;column:nid_verified" json:"nid_verified"`
+	Documents           JSON       `gorm:"type:jsonb" json:"documents,omitempty"`
+	CityID              *uuid.UUID `gorm:"type:uuid" json:"city_id,omitempty"`
+	ZoneID              *uuid.UUID `gorm:"type:uuid" json:"zone_id,omitempty"`
+	CountryID           *uuid.UUID `gorm:"type:uuid" json:"country_id,omitempty"`
+	CountryCode         string     `gorm:"size:2;default:'BD'" json:"country_code"`
+	Status              string     `gorm:"size:20;default:'offline'" json:"status"`
+	IsVerified          bool       `gorm:"default:false" json:"is_verified"`
+	RatingAvg           float64    `gorm:"type:numeric(3,2);default:0" json:"rating_avg"`
+	RatingCount         int        `gorm:"default:0" json:"rating_count"`
+	TotalDeliveries     int        `gorm:"default:0" json:"total_deliveries"`
+	TotalEarnings       int64      `gorm:"default:0" json:"total_earnings"`
+	CurrentLocation     *GeoPoint  `gorm:"type:geography(Point,4326)" json:"current_location,omitempty"`
+	LastLocationUpdate  *time.Time `json:"last_location_update,omitempty"`
+	BaseLat             *float64   `gorm:"column:base_lat" json:"base_lat,omitempty"`
+	BaseLng             *float64   `gorm:"column:base_lng" json:"base_lng,omitempty"`
+	BaseRadiusM         *int       `gorm:"column:base_radius_m" json:"base_radius_m,omitempty"`
+	BaseZoneName        *string    `gorm:"column:base_zone_name" json:"base_zone_name,omitempty"`
+	BaseZoneSetAt       *time.Time `gorm:"column:base_zone_set_at" json:"base_zone_set_at,omitempty"`
+	MaxConcurrentOrders int        `gorm:"default:1" json:"max_concurrent_orders"`
+	CurrentActiveOrders int        `gorm:"default:0" json:"current_active_orders"`
+	LocationMode        string     `gorm:"column:location_mode;default:live_gps" json:"location_mode"`
+	IsPharmacy247       bool       `gorm:"column:is_pharmacy_24_7;default:false" json:"is_pharmacy_24_7"`
+	SOSContactName      *string    `gorm:"size:100;column:sos_contact_name" json:"sos_contact_name,omitempty"`
+	SOSContactPhone     *string    `gorm:"size:20;column:sos_contact_phone" json:"sos_contact_phone,omitempty"`
+	BankAccount         JSON       `gorm:"type:jsonb" json:"bank_account,omitempty"`
+	CreatedAt           time.Time  `gorm:"default:now()" json:"created_at"`
+	UpdatedAt           time.Time  `gorm:"default:now()" json:"updated_at"`
+	DeletedAt           *time.Time `gorm:"index" json:"-"`
 
 	User *User `gorm:"foreignKey:UserID" json:"user,omitempty"`
 	City *City `gorm:"foreignKey:CityID" json:"city,omitempty"`

@@ -135,7 +135,7 @@ func (h *Handler) ListMissedCallbackQueue(w http.ResponseWriter, r *http.Request
 	ctx := r.Context()
 	items := make([]CallSessionDTO, 0)
 	_ = h.db.WithContext(ctx).Raw(`
-		SELECT `+callSelectCols+`
+		SELECT ` + callSelectCols + `
 		FROM call_sessions
 		WHERE status IN ('missed', 'rejected')
 		  AND target_type = 'admin'

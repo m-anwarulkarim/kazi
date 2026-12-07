@@ -71,24 +71,24 @@ func (r *logisticsRepository) ListAvailableEmergencyRescues(ctx context.Context,
 	}
 
 	type rawRescueRow struct {
-		HandoverID       uuid.UUID  `gorm:"column:handover_id"`
-		OrderID          uuid.UUID  `gorm:"column:order_id"`
-		OrderNumber      string     `gorm:"column:order_number"`
-		OrderStatus      string     `gorm:"column:order_status"`
-		DeliveryFee      int64      `gorm:"column:delivery_fee"`
-		DeliveryAddress  *string    `gorm:"column:delivery_address"`
-		FromDriverName   *string    `gorm:"column:from_driver_name"`
-		FromDriverPhone  *string    `gorm:"column:from_driver_phone"`
-		MerchantName     *string    `gorm:"column:merchant_name"`
-		MerchantAddress  *string    `gorm:"column:merchant_address"`
-		Reason           string     `gorm:"column:reason"`
-		Notes            *string    `gorm:"column:notes"`
-		RescueBonus      int64      `gorm:"column:rescue_bonus_amount"`
-		HandoverLat      float64    `gorm:"column:latitude"`
-		HandoverLng      float64    `gorm:"column:longitude"`
-		CreatedAt        time.Time  `gorm:"column:created_at"`
-		ExpiresAt        time.Time  `gorm:"column:expires_at"`
-		DistanceKm       float64    `gorm:"column:distance_km"`
+		HandoverID      uuid.UUID `gorm:"column:handover_id"`
+		OrderID         uuid.UUID `gorm:"column:order_id"`
+		OrderNumber     string    `gorm:"column:order_number"`
+		OrderStatus     string    `gorm:"column:order_status"`
+		DeliveryFee     int64     `gorm:"column:delivery_fee"`
+		DeliveryAddress *string   `gorm:"column:delivery_address"`
+		FromDriverName  *string   `gorm:"column:from_driver_name"`
+		FromDriverPhone *string   `gorm:"column:from_driver_phone"`
+		MerchantName    *string   `gorm:"column:merchant_name"`
+		MerchantAddress *string   `gorm:"column:merchant_address"`
+		Reason          string    `gorm:"column:reason"`
+		Notes           *string   `gorm:"column:notes"`
+		RescueBonus     int64     `gorm:"column:rescue_bonus_amount"`
+		HandoverLat     float64   `gorm:"column:latitude"`
+		HandoverLng     float64   `gorm:"column:longitude"`
+		CreatedAt       time.Time `gorm:"column:created_at"`
+		ExpiresAt       time.Time `gorm:"column:expires_at"`
+		DistanceKm      float64   `gorm:"column:distance_km"`
 	}
 
 	var rows []rawRescueRow

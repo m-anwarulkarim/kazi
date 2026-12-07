@@ -254,7 +254,7 @@ func (h *Handler) bookingHeadlineCounts(r *http.Request) (bookingHeadline, error
 		       COUNT(*) FILTER (WHERE awaiting_rider) AS unassigned,
 		       COUNT(*) FILTER (WHERE created_at >= ?) AS today_total,
 		       COALESCE(SUM(amount) FILTER (WHERE created_at >= ? AND unified_status NOT IN ('cancelled', 'refunded')), 0) AS today_revenue
-		FROM (` + bookingsFeedSQL("all") + `) b
+		FROM (`+bookingsFeedSQL("all")+`) b
 		WHERE b.created_at > now() - interval '30 days' AND NOT b.archived`, startOfToday, startOfToday).Scan(&c).Error
 	if err != nil {
 		return c, err

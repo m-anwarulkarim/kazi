@@ -74,13 +74,13 @@ func ensureWalletRowTx(tx *gorm.DB, userID uuid.UUID) (uuid.UUID, int64, error) 
 func (h *Handler) GetAutoTopUpRule(w http.ResponseWriter, r *http.Request) {
 	uid := middleware.GetUserID(r)
 	var row struct {
-		ID           uuid.UUID  `json:"id"`
-		IsEnabled    bool       `json:"is_enabled"`
-		MinBalance   int64      `json:"min_balance"`
-		TopupAmount  int64      `json:"topup_amount"`
-		SourceMethod string     `json:"source_method"`
-		MaxPerDay    int        `json:"max_per_day"`
-		TodayCount   int        `json:"today_count"`
+		ID            uuid.UUID  `json:"id"`
+		IsEnabled     bool       `json:"is_enabled"`
+		MinBalance    int64      `json:"min_balance"`
+		TopupAmount   int64      `json:"topup_amount"`
+		SourceMethod  string     `json:"source_method"`
+		MaxPerDay     int        `json:"max_per_day"`
+		TodayCount    int        `json:"today_count"`
 		LastTriggered *time.Time `json:"last_triggered"`
 	}
 	_ = h.db.WithContext(r.Context()).Raw(`
@@ -92,11 +92,11 @@ func (h *Handler) GetAutoTopUpRule(w http.ResponseWriter, r *http.Request) {
 	).Scan(&row)
 	if row.ID == uuid.Nil {
 		response.Success(w, http.StatusOK, "Auto top-up rule", map[string]interface{}{
-			"is_enabled":      false,
-			"min_balance_bdt": 100,
+			"is_enabled":       false,
+			"min_balance_bdt":  100,
 			"topup_amount_bdt": 500,
-			"source_method":   "bkash",
-			"max_per_day":     3,
+			"source_method":    "bkash",
+			"max_per_day":      3,
 		})
 		return
 	}
@@ -458,10 +458,10 @@ func (h *Handler) TriggerRoundUpSweep(w http.ResponseWriter, r *http.Request) {
 	var sweptBdt float64
 	txErr := h.db.WithContext(r.Context()).Transaction(func(tx *gorm.DB) error {
 		var wRow struct {
-			ID          uuid.UUID
-			Balance     int64
-			PocketID    *uuid.UUID
-			NearestBDT  int
+			ID         uuid.UUID
+			Balance    int64
+			PocketID   *uuid.UUID
+			NearestBDT int
 		}
 		if err := tx.Raw(`SELECT id, balance, round_up_pocket_id AS pocket_id, COALESCE(round_up_nearest_bdt, 10) AS nearest_bdt FROM wallets WHERE user_id = ? FOR UPDATE`, uid).Scan(&wRow).Error; err != nil || wRow.ID == uuid.Nil {
 			return fmt.Errorf("ওয়ালেট পাওয়া যায়নি")

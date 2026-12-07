@@ -105,29 +105,29 @@ func shortToken(prefix string) string {
 func (h *Handler) ListMyReservations(w http.ResponseWriter, r *http.Request) {
 	uid := middleware.GetUserID(r)
 	var rows []struct {
-		ID              uuid.UUID  `json:"id"`
-		MerchantID      uuid.UUID  `json:"merchant_id"`
-		MerchantName    string     `json:"merchant_name"`
-		MerchantAddress string     `json:"merchant_address"`
-		MerchantLogo    *string    `json:"merchant_logo"`
-		GuestName       string     `json:"guest_name"`
-		GuestPhone      string     `json:"guest_phone"`
-		PartySize       int        `json:"party_size"`
-		ReservationTime time.Time  `json:"reservation_time"`
-		DurationMin     *int       `json:"duration_min"`
-		TableCode       *string    `json:"table_code"`
-		AreaName        *string    `json:"area_name"`
-		BookingType     string     `json:"booking_type"`
-		VehicleInfo     *string    `json:"vehicle_info"`
-		Notes           *string    `json:"notes"`
-		SpecialRequests *string    `json:"special_requests"`
-		BillSplitMode   *string    `json:"bill_split_mode"`
-		Status          string     `json:"status"`
-		QRToken         string     `json:"qr_token"`
-		HasPreorder     bool       `json:"has_preorder"`
-		HasGroupOrder   bool       `json:"has_group_order"`
-		ReviewRequested bool       `json:"review_requested"`
-		CreatedAt       time.Time  `json:"created_at"`
+		ID              uuid.UUID `json:"id"`
+		MerchantID      uuid.UUID `json:"merchant_id"`
+		MerchantName    string    `json:"merchant_name"`
+		MerchantAddress string    `json:"merchant_address"`
+		MerchantLogo    *string   `json:"merchant_logo"`
+		GuestName       string    `json:"guest_name"`
+		GuestPhone      string    `json:"guest_phone"`
+		PartySize       int       `json:"party_size"`
+		ReservationTime time.Time `json:"reservation_time"`
+		DurationMin     *int      `json:"duration_min"`
+		TableCode       *string   `json:"table_code"`
+		AreaName        *string   `json:"area_name"`
+		BookingType     string    `json:"booking_type"`
+		VehicleInfo     *string   `json:"vehicle_info"`
+		Notes           *string   `json:"notes"`
+		SpecialRequests *string   `json:"special_requests"`
+		BillSplitMode   *string   `json:"bill_split_mode"`
+		Status          string    `json:"status"`
+		QRToken         string    `json:"qr_token"`
+		HasPreorder     bool      `json:"has_preorder"`
+		HasGroupOrder   bool      `json:"has_group_order"`
+		ReviewRequested bool      `json:"review_requested"`
+		CreatedAt       time.Time `json:"created_at"`
 	}
 	if err := h.db.WithContext(r.Context()).Raw(`
 		SELECT tr.id, tr.merchant_id, COALESCE(m.business_name, 'Restaurant') AS merchant_name,
@@ -164,9 +164,9 @@ func (h *Handler) CreateReservation(w http.ResponseWriter, r *http.Request) {
 		VehicleInfo     string `json:"vehicle_info"`
 		Notes           string `json:"notes"`
 		// floor-plan booking (optional)
-		AreaID          string   `json:"area_id"`
-		Preference      string   `json:"seating_preference"`
-		TableIDs        []string `json:"table_ids"`
+		AreaID     string   `json:"area_id"`
+		Preference string   `json:"seating_preference"`
+		TableIDs   []string `json:"table_ids"`
 		// enhanced booking fields
 		SpecialRequests string `json:"special_requests"`
 		BillSplitMode   string `json:"bill_split_mode"` // single | equal | per_item | custom

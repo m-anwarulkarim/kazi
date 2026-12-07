@@ -208,11 +208,11 @@ func (h *Handler) ListMyWebhooks(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var hooks []struct {
-		ID           uuid.UUID  `json:"id"`
-		URL          string     `json:"url"`
-		EventsJSON   string     `json:"-"`
-		IsActive     bool       `json:"is_active"`
-		FailureCount int        `json:"failure_count"`
+		ID            uuid.UUID  `json:"id"`
+		URL           string     `json:"url"`
+		EventsJSON    string     `json:"-"`
+		IsActive      bool       `json:"is_active"`
+		FailureCount  int        `json:"failure_count"`
 		LastTriggered *time.Time `json:"last_triggered"`
 	}
 	_ = h.db.Raw(`

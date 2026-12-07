@@ -763,7 +763,7 @@ func (h *Handler) ListRingingCalls(w http.ResponseWriter, r *http.Request) {
 
 	ringing := make([]CallSessionDTO, 0)
 	_ = h.db.WithContext(ctx).Raw(`
-		SELECT `+callSelectCols+`
+		SELECT ` + callSelectCols + `
 		FROM call_sessions
 		WHERE status = 'ringing' AND target_type = 'admin'
 		ORDER BY started_at ASC
@@ -772,7 +772,7 @@ func (h *Handler) ListRingingCalls(w http.ResponseWriter, r *http.Request) {
 
 	active := make([]CallSessionDTO, 0)
 	_ = h.db.WithContext(ctx).Raw(`
-		SELECT `+callSelectCols+`
+		SELECT ` + callSelectCols + `
 		FROM call_sessions
 		WHERE status = 'active'
 		ORDER BY answered_at DESC
@@ -1437,7 +1437,7 @@ func (h *Handler) GetCallLogs(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	logs := make([]CallSessionDTO, 0)
 	_ = h.db.WithContext(ctx).Raw(`
-		SELECT `+callSelectCols+`
+		SELECT ` + callSelectCols + `
 		FROM call_sessions
 		ORDER BY started_at DESC
 		LIMIT 50

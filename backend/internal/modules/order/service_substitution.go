@@ -348,9 +348,9 @@ func (s *orderService) CustomizeSubstitution(ctx context.Context, orderID, custo
 
 	subUpdates := map[string]interface{}{
 		"customer_selected_product_id": req.CustomerSelectedProductID,
-		"customer_note":               custNote,
-		"status":                      SubstitutionCustomerCountered,
-		"updated_at":                  now,
+		"customer_note":                custNote,
+		"status":                       SubstitutionCustomerCountered,
+		"updated_at":                   now,
 	}
 
 	if err := s.db.WithContext(ctx).Model(&sub).Updates(subUpdates).Error; err != nil {

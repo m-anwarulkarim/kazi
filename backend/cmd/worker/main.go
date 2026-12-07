@@ -210,7 +210,7 @@ func main() {
 	}()
 
 	// Alert admins to bookings no rider has accepted (orders, rides, parcels).
-	dispatchWatcher :=handlers.NewDispatchWatcher(db, rdb, notifier, zapLog)
+	dispatchWatcher := handlers.NewDispatchWatcher(db, rdb, notifier, zapLog)
 	go func() {
 		ticker := time.NewTicker(1 * time.Minute)
 		defer ticker.Stop()

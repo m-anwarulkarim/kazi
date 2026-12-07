@@ -257,9 +257,9 @@ func (h *Handler) GetMyCreatorDashboard(w http.ResponseWriter, r *http.Request) 
 	}
 
 	var stats struct {
-		Clicks     int `json:"clicks"`
-		CartAdds   int `json:"cart_adds"`
-		Purchases  int `json:"purchases"`
+		Clicks     int   `json:"clicks"`
+		CartAdds   int   `json:"cart_adds"`
+		Purchases  int   `json:"purchases"`
 		Commission int64 `json:"commission"`
 	}
 	_ = h.db.Raw(`
@@ -681,4 +681,3 @@ func (h *Handler) AdminListFreshMarketOrders(w http.ResponseWriter, r *http.Requ
 	`).Scan(&rows).Error
 	response.Success(w, http.StatusOK, "", map[string]interface{}{"orders": hydrateFreshMarketRows(rows)})
 }
-

@@ -32,7 +32,7 @@ type BadgeCounts struct {
 
 // BadgeWSMessage is sent over the existing WebSocket hub for real-time badge updates.
 type BadgeWSMessage struct {
-	Type   string      `json:"type"`   // always "badge_update"
+	Type   string      `json:"type"` // always "badge_update"
 	Counts BadgeCounts `json:"counts"`
 }
 

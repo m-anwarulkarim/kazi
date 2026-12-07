@@ -103,24 +103,24 @@ func (h *Handler) ListSubscriptionCatalog(w http.ResponseWriter, r *http.Request
 func (h *Handler) ListMySubscriptionBoxes(w http.ResponseWriter, r *http.Request) {
 	uid := middleware.GetUserID(r)
 	var boxes []struct {
-		ID                     uuid.UUID  `json:"id"`
-		MerchantID             *uuid.UUID `json:"merchant_id"`
-		MerchantName           string     `json:"merchant_name"`
-		Name                   string     `json:"name"`
-		BoxType                string     `json:"box_type"`
-		Frequency              string     `json:"frequency"`
-		DeliveryAddress        *string    `json:"delivery_address"`
-		DeliverySlot           *string    `json:"delivery_slot"`
-		PricePerDelivery       int64      `json:"-"`
-		PricePerDeliveryBDT    float64    `json:"price_per_delivery_bdt"`
-		PaymentMethod          *string    `json:"payment_method"`
-		IsActive               bool       `json:"is_active"`
-		NextDeliveryAt         *time.Time `json:"next_delivery_at"`
+		ID                     uuid.UUID       `json:"id"`
+		MerchantID             *uuid.UUID      `json:"merchant_id"`
+		MerchantName           string          `json:"merchant_name"`
+		Name                   string          `json:"name"`
+		BoxType                string          `json:"box_type"`
+		Frequency              string          `json:"frequency"`
+		DeliveryAddress        *string         `json:"delivery_address"`
+		DeliverySlot           *string         `json:"delivery_slot"`
+		PricePerDelivery       int64           `json:"-"`
+		PricePerDeliveryBDT    float64         `json:"price_per_delivery_bdt"`
+		PaymentMethod          *string         `json:"payment_method"`
+		IsActive               bool            `json:"is_active"`
+		NextDeliveryAt         *time.Time      `json:"next_delivery_at"`
 		SkippedDates           json.RawMessage `json:"skipped_dates"`
-		AutoReplenishThreshold int        `json:"auto_replenish_threshold"`
-		PausedReason           *string    `json:"paused_reason"`
-		TotalDeliveries        int        `json:"total_deliveries"`
-		CreatedAt              time.Time  `json:"created_at"`
+		AutoReplenishThreshold int             `json:"auto_replenish_threshold"`
+		PausedReason           *string         `json:"paused_reason"`
+		TotalDeliveries        int             `json:"total_deliveries"`
+		CreatedAt              time.Time       `json:"created_at"`
 	}
 	_ = h.db.WithContext(r.Context()).Raw(`
 		SELECT sb.id, sb.merchant_id, COALESCE(m.business_name, 'KAZI Essentials') AS merchant_name,

@@ -79,18 +79,18 @@ type AuthResponse struct {
 }
 
 type UserPublicResponse struct {
-	ID            uuid.UUID            `json:"id"`
-	FullName      string               `json:"full_name"`
-	Phone         string               `json:"phone"`
-	Email         string               `json:"email,omitempty"`
-	Role          string               `json:"role"`
-	CountryCode   string               `json:"country_code"`
-	Currency      string               `json:"currency"`
-	Timezone      string               `json:"timezone"`
-	AvatarURL     string               `json:"avatar_url,omitempty"`
-	Status        string               `json:"status"`
-	PhoneVerified bool                 `json:"phone_verified"`
-	EmailVerified bool                 `json:"email_verified"`
+	ID             uuid.UUID            `json:"id"`
+	FullName       string               `json:"full_name"`
+	Phone          string               `json:"phone"`
+	Email          string               `json:"email,omitempty"`
+	Role           string               `json:"role"`
+	CountryCode    string               `json:"country_code"`
+	Currency       string               `json:"currency"`
+	Timezone       string               `json:"timezone"`
+	AvatarURL      string               `json:"avatar_url,omitempty"`
+	Status         string               `json:"status"`
+	PhoneVerified  bool                 `json:"phone_verified"`
+	EmailVerified  bool                 `json:"email_verified"`
 	Addresses      []models.UserAddress `json:"addresses,omitempty"`
 	AvailableRoles []string             `json:"available_roles,omitempty"`
 	PendingRoles   []string             `json:"pending_roles,omitempty"`

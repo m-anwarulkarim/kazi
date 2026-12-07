@@ -71,19 +71,19 @@ func (h *Handler) DineInDiscoverRestaurants(w http.ResponseWriter, r *http.Reque
 	whereClause := strings.Join(where, " AND ")
 
 	type RestaurantRow struct {
-		ID              uuid.UUID `json:"id"`
-		BusinessName    string    `json:"business_name"`
-		Logo            *string   `json:"logo"`
-		CoverImage      *string   `json:"cover_image"`
-		FullAddress     string    `json:"full_address"`
-		CategoryName    *string   `json:"category_name"`
-		Rating          *float64  `json:"rating"`
-		ReviewCount     int       `json:"review_count"`
-		AllowTableChoice bool    `json:"allow_table_choice"`
-		MaxPartySize    int       `json:"max_party_size"`
-		HasFloorPlan    bool      `json:"has_floor_plan"`
-		AreaCount       int       `json:"area_count"`
-		TableCount      int       `json:"table_count"`
+		ID               uuid.UUID `json:"id"`
+		BusinessName     string    `json:"business_name"`
+		Logo             *string   `json:"logo"`
+		CoverImage       *string   `json:"cover_image"`
+		FullAddress      string    `json:"full_address"`
+		CategoryName     *string   `json:"category_name"`
+		Rating           *float64  `json:"rating"`
+		ReviewCount      int       `json:"review_count"`
+		AllowTableChoice bool      `json:"allow_table_choice"`
+		MaxPartySize     int       `json:"max_party_size"`
+		HasFloorPlan     bool      `json:"has_floor_plan"`
+		AreaCount        int       `json:"area_count"`
+		TableCount       int       `json:"table_count"`
 	}
 
 	var rows []RestaurantRow
@@ -374,14 +374,14 @@ func (h *Handler) DineInJoinGroupOrder(w http.ResponseWriter, r *http.Request) {
 	code := chi.URLParam(r, "code")
 
 	type GroupOrderInfo struct {
-		ID             uuid.UUID `json:"id"`
-		MerchantID     uuid.UUID `json:"merchant_id"`
-		MerchantName   string    `json:"merchant_name"`
-		HostName       string    `json:"host_name"`
-		Status         string    `json:"status"`
-		Deadline       *string   `json:"deadline"`
-		ReservationTime *string  `json:"reservation_time"`
-		PartySize      int       `json:"party_size"`
+		ID              uuid.UUID `json:"id"`
+		MerchantID      uuid.UUID `json:"merchant_id"`
+		MerchantName    string    `json:"merchant_name"`
+		HostName        string    `json:"host_name"`
+		Status          string    `json:"status"`
+		Deadline        *string   `json:"deadline"`
+		ReservationTime *string   `json:"reservation_time"`
+		PartySize       int       `json:"party_size"`
 	}
 	var info GroupOrderInfo
 	err := h.db.WithContext(r.Context()).Raw(`
@@ -414,11 +414,11 @@ func (h *Handler) DineInJoinGroupOrder(w http.ResponseWriter, r *http.Request) {
 
 	// Get all members
 	type Member struct {
-		ID        uuid.UUID       `json:"id"`
-		UserName  string          `json:"user_name"`
-		Items     json.RawMessage `json:"items"`
-		Subtotal  float64         `json:"subtotal"`
-		JoinedAt  time.Time       `json:"joined_at"`
+		ID       uuid.UUID       `json:"id"`
+		UserName string          `json:"user_name"`
+		Items    json.RawMessage `json:"items"`
+		Subtotal float64         `json:"subtotal"`
+		JoinedAt time.Time       `json:"joined_at"`
 	}
 	var members []Member
 	h.db.WithContext(r.Context()).Raw(`

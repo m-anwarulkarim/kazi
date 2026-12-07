@@ -1065,12 +1065,12 @@ func (s *AIService) recordToolAudit(ctx context.Context, state *AgentState, tc a
 	}
 	argsJSON, _ := json.Marshal(tc.Args)
 	s.RecordAuditLog(ctx, AIAuditEntry{
-		UserID:  state.UserID,
-		Feature: "agent_tool_" + tc.Name,
-		Prompt:  string(argsJSON),
+		UserID:   state.UserID,
+		Feature:  "agent_tool_" + tc.Name,
+		Prompt:   string(argsJSON),
 		Response: TruncateRunes(result.Content, 300),
-		Status:  status,
-		Note:    fmt.Sprintf("tool=%s conv=%s", tc.Name, state.ConversationID),
+		Status:   status,
+		Note:     fmt.Sprintf("tool=%s conv=%s", tc.Name, state.ConversationID),
 	})
 }
 

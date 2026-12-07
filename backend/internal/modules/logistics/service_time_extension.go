@@ -78,9 +78,9 @@ func (s *logisticsService) ExtendOrderTime(ctx context.Context, orderID, driverU
 
 		updates := map[string]interface{}{
 			"eta_extended_minutes":    newExtension,
-			"eta_extension_reason":     req.Reason,
+			"eta_extension_reason":    req.Reason,
 			"estimated_delivery_time": newEta,
-			"updated_at":               time.Now().UTC(),
+			"updated_at":              time.Now().UTC(),
 		}
 		return tx.Model(&models.Order{}).Where("id = ?", ord.ID).Updates(updates).Error
 	})

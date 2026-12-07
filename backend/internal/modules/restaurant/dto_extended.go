@@ -24,23 +24,23 @@ type MerchantOnboardingStatusResponse struct {
 }
 
 type SubmitMerchantOnboardingRequest struct {
-	BusinessName  string   `json:"business_name" validate:"required,min=2"`
-	BusinessType  string   `json:"business_type" validate:"required,min=2,max=30"`
-	StorePhone    string   `json:"store_phone"`
-	FullAddress   string   `json:"full_address"`
-	CountryCode   string   `json:"country_code,omitempty"`
-	PostalCode    string   `json:"postal_code,omitempty"`
-	StateCode     string   `json:"state_code,omitempty"`
-	Latitude      *float64 `json:"latitude"`
-	Longitude     *float64 `json:"longitude"`
-	TradeLicense  string   `json:"trade_license,omitempty"`
-	TINNumber     string   `json:"tin_number,omitempty"`
-	NIDNumber     string   `json:"nid_number,omitempty"`
-	BankName      string   `json:"bank_name,omitempty"`
-	BankAccount   string   `json:"bank_account,omitempty"`
-	BankRouting   string   `json:"bank_routing,omitempty"`
-	MFSProvider   string   `json:"mfs_provider,omitempty"`
-	MFSNumber     string   `json:"mfs_number,omitempty"`
+	BusinessName  string                 `json:"business_name" validate:"required,min=2"`
+	BusinessType  string                 `json:"business_type" validate:"required,min=2,max=30"`
+	StorePhone    string                 `json:"store_phone"`
+	FullAddress   string                 `json:"full_address"`
+	CountryCode   string                 `json:"country_code,omitempty"`
+	PostalCode    string                 `json:"postal_code,omitempty"`
+	StateCode     string                 `json:"state_code,omitempty"`
+	Latitude      *float64               `json:"latitude"`
+	Longitude     *float64               `json:"longitude"`
+	TradeLicense  string                 `json:"trade_license,omitempty"`
+	TINNumber     string                 `json:"tin_number,omitempty"`
+	NIDNumber     string                 `json:"nid_number,omitempty"`
+	BankName      string                 `json:"bank_name,omitempty"`
+	BankAccount   string                 `json:"bank_account,omitempty"`
+	BankRouting   string                 `json:"bank_routing,omitempty"`
+	MFSProvider   string                 `json:"mfs_provider,omitempty"`
+	MFSNumber     string                 `json:"mfs_number,omitempty"`
 	LogoURL       string                 `json:"logo_url,omitempty"`
 	StorePhotoURL string                 `json:"store_photo_url,omitempty"`
 	ExtraFields   map[string]interface{} `json:"extra_fields,omitempty"`
