@@ -25,5 +25,5 @@ jobs:
             cd /opt/kazi
             git fetch origin main
             git reset --hard origin/main
-            chmod +x /opt/kazi/scripts/deploy.sh
-            /opt/kazi/scripts/deploy.sh ${{ github.sha }}
+            chmod +x /opt/kazi/scripts/ops/deploy.sh
+            /opt/kazi/scripts/ops/deploy.sh ${{ github.sha }}

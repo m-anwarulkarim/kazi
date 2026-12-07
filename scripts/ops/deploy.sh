@@ -41,9 +41,9 @@ echo "[KAZI] Waiting for backend health..."
 for i in $(seq 1 15); do
   if curl -fsS http://127.0.0.1:8000/api/v1/health | grep -q "System is operational"; then
     echo "[KAZI] Health check PASSED!"
-    echo "[KAZI] Cleaning dangling Docker images & stale build cache (>48h)..."
+    echo "[KAZI] Cleaning dangling Docker images & capping build cache at 5GB..."
     docker image prune -f >/dev/null 2>&1 || true
-    docker builder prune -f --filter "until=48h" >/dev/null 2>&1 || true
+    docker builder prune -f --keep-storage=5GB >/dev/null 2>&1 || true
     exit 0
   fi
   sleep 2
