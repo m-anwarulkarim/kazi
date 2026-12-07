@@ -42,87 +42,29 @@
 		ShieldCheck,
 		Layers
 	} from 'lucide-svelte';
+	import {
+		type DocField,
+		type DocRule,
+		type VisibilityRule,
+		type RxAuditLog,
+		ALL_VISIBILITY_VERTICALS,
+		DOC_VERTICALS,
+		COUNTRY_OPTIONS
+	} from './_lib/constants';
 
 	let isBn = $derived(i18n.isBangla);
 	let activeTab = $state<'offers' | 'bookings' | 'doc_builder'>('offers');
 
 	// Document Requirement Form Builder state
-	interface DocField {
-		id: string;
-		label: string;
-		label_bn: string;
-		type: 'text' | 'number' | 'datetime' | 'file';
-		required: boolean;
-	}
-	interface DocRule {
-		vertical: string;
-		country: string;
-		fields: DocField[];
-	}
 	let docRules = $state<DocRule[]>([]);
 	let docVertical = $state('pharmacy');
 	let docCountry = $state('BD');
 	let savingDocs = $state(false);
 
 	// Country & Vertical Visibility Control
-	interface VisibilityRule {
-		id: string;
-		vertical: string;
-		country: string;
-		enabled: boolean;
-		note?: string;
-	}
 	let visRules = $state<VisibilityRule[]>([]);
 	let savingVis = $state(false);
-	let rxAuditLogs = $state<
-		Array<{
-			id: string;
-			order_id: string;
-			edited_by_name: string;
-			action_type: string;
-			old_text: string;
-			new_text: string;
-			reason: string;
-			created_at: string;
-		}>
-	>([]);
-
-	const ALL_VISIBILITY_VERTICALS: Array<{ value: string; en: string; bn: string }> = [
-		{ value: 'food', en: 'Food Delivery', bn: 'ফুড ডেলিভারি' },
-		{ value: 'grocery', en: 'Grocery / Mart', bn: 'গ্রোসারি / মার্ট' },
-		{ value: 'turbo_mart', en: 'Turbo Mart', bn: 'টার্বো মার্ট' },
-		{ value: 'pharmacy', en: 'Pharmacy', bn: 'ফার্মেসি' },
-		{ value: 'ride', en: 'Ride Sharing', bn: 'রাইড শেয়ারিং' },
-		{ value: 'parcel', en: 'Parcel Courier', bn: 'পার্সেল কুরিয়ার' },
-		...VERTICAL_SLUGS.map((slug) => ({
-			value: slug,
-			en: VERTICALS_CATALOG[slug].title,
-			bn: VERTICALS_CATALOG[slug].titleBn
-		}))
-	];
-
-	const DOC_VERTICALS: Array<{ value: string; label: string }> = [
-		{ value: 'restaurant', label: 'Restaurant / Food' },
-		{ value: 'pharmacy', label: 'Pharmacy' },
-		{ value: 'grocery', label: 'Grocery / Mart' },
-		{ value: 'rider', label: 'Rider / Driver' },
-		...VERTICAL_SLUGS.map((slug) => ({
-			value: slug,
-			label: VERTICALS_CATALOG[slug].title
-		}))
-	];
-
-	const COUNTRY_OPTIONS: Array<{ value: string; label: string }> = [
-		{ value: 'ALL', label: 'ALL (Global Default)' },
-		{ value: 'BD', label: 'BD (Bangladesh)' },
-		{ value: 'GB', label: 'GB (United Kingdom)' },
-		{ value: 'US', label: 'US (United States)' },
-		{ value: 'AE', label: 'AE (UAE)' },
-		{ value: 'SA', label: 'SA (Saudi Arabia)' },
-		{ value: 'MY', label: 'MY (Malaysia)' },
-		{ value: 'SG', label: 'SG (Singapore)' },
-		{ value: 'IN', label: 'IN (India)' }
-	];
+	let rxAuditLogs = $state<RxAuditLog[]>([]);
 
 	function addVisRule() {
 		visRules = [

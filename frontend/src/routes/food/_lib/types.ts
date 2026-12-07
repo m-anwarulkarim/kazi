@@ -161,3 +161,25 @@ export interface ApiCampaign {
   expires_at: string;
   is_active: boolean;
 }
+
+/** Sponsored merchant/search ad creative returned by the ad platform API. */
+export interface SponsoredAd {
+  id: string;
+  merchant_id: string;
+  merchant_name: string;
+  merchant_slug: string;
+  logo_url: string;
+  banner_url: string;
+  rating_avg: number;
+  rating_count: number;
+  name: string;
+  type: string;
+  bid_amount: number;
+  headline?: string;
+  body?: string;
+  media_url?: string;
+  cta_text?: string;
+  cta_link?: string;
+  placements?: string[];
+  style_preset?: string;
+}

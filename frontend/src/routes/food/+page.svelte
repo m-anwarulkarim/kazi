@@ -20,7 +20,7 @@
   import { t, i18n } from "$lib/i18n/index.svelte.js";
   import { toast } from "svelte-sonner";
   import { UtensilsCrossed } from "lucide-svelte";
-  import type { RestaurantNearby, TrendingDish, AIRecommendation, AITrendingItem, ApiCuisineTag, ApiCampaign } from "./_lib/types";
+  import type { RestaurantNearby, TrendingDish, AIRecommendation, AITrendingItem, ApiCuisineTag, ApiCampaign, SponsoredAd } from "./_lib/types";
   import { PLACEHOLDER_IMG } from "$lib/utils/placeholder";
   import FoodHero from "./_components/FoodHero.svelte";
   import StickyCategoryDock from "./_components/StickyCategoryDock.svelte";
@@ -83,27 +83,7 @@
   let aiRecommendations = $state<AIRecommendation[]>([]);
   let aiTrending = $state<AITrendingItem[]>([]);
 
-  // Sponsored ads from ad platform
-  interface SponsoredAd {
-    id: string;
-    merchant_id: string;
-    merchant_name: string;
-    merchant_slug: string;
-    logo_url: string;
-    banner_url: string;
-    rating_avg: number;
-    rating_count: number;
-    name: string;
-    type: string;
-    bid_amount: number;
-    headline?: string;
-    body?: string;
-    media_url?: string;
-    cta_text?: string;
-    cta_link?: string;
-    placements?: string[];
-    style_preset?: string;
-  }
+  // Sponsored ads served from the ad platform.
   let sponsoredAds = $state<SponsoredAd[]>([]);
   let sponsoredSearchAds = $derived(
     sponsoredAds.filter((a) => a.type === 'sponsored_search' || (Array.isArray(a.placements) && a.placements.includes('sponsored_search')))
