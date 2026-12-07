@@ -1,7 +1,7 @@
 @echo off
 rem KAZI frontend (SvelteKit + Vite hot reload) - runs on THIS machine.
 title KAZI - Frontend (local)
-cd /d "%~dp0frontend"
+cd /d "%~dp0..\..\frontend"
 
 if not exist node_modules (
   echo Installing frontend dependencies ^(first run^)...

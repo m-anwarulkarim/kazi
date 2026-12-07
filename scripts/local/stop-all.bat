@@ -1,7 +1,7 @@
 @echo off
 rem Stops the local backend / worker / frontend windows and the Docker infrastructure (data is kept).
 title KAZI - Stop All
-cd /d "%~dp0"
+cd /d "%~dp0..\.."
 
 echo Closing local app windows...
 taskkill /F /T /FI "WINDOWTITLE eq KAZI - Backend API (local)*" >nul 2>&1

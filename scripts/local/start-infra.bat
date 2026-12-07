@@ -6,7 +6,7 @@ rem  You run locally: backend (start-backend.bat), worker (start-worker.bat), fr
 rem  Pass "nopause" as the first argument to skip the final pause (used by start-all.bat).
 rem ============================================================================
 title KAZI - Docker Infrastructure
-cd /d "%~dp0"
+cd /d "%~dp0..\.."
 
 echo ========================================================
 echo Starting KAZI infrastructure in Docker (local-dev mode)...
