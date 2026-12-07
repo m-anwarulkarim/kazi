@@ -1,0 +1,109 @@
+export interface CityRow {
+	id: string;
+	name: string;
+	slug?: string;
+	is_active?: boolean;
+}
+
+export interface ZoneRow {
+	id: string;
+	city_id: string;
+	city_name: string;
+	name: string;
+	type: 'area' | 'district' | 'micro_zone' | 'delivery_hex' | string;
+	is_active: boolean;
+	store_count?: number;
+	driver_count?: number;
+	return_point_count?: number;
+	excluded_count?: number;
+	included_count?: number;
+	lat?: number | null;
+	lng?: number | null;
+	avg_radius_km?: number;
+	boundary_geojson?: string;
+	created_at?: string;
+}
+
+export interface PostcodeRule {
+	id: string;
+	postcode: string;
+	address_label: string;
+	rule_type: 'auto' | 'include' | 'exclude';
+	reason: string;
+	lat?: number;
+	lng?: number;
+}
+
+export interface AssignedDriver {
+	driver_id: string;
+	name: string;
+	phone: string;
+	vehicle_type: string;
+	is_online: boolean;
+	status: string;
+}
+
+export interface ReturnPoint {
+	id: string;
+	zone_id: string;
+	name: string;
+	name_bn: string;
+	lat: number;
+	lng: number;
+	capacity: number;
+	is_active: boolean;
+	assigned_drivers: AssignedDriver[];
+}
+
+export interface ZoneDriver {
+	id: string;
+	name: string;
+	phone: string;
+	vehicle_type: string;
+	is_online: boolean;
+	in_this_zone: boolean;
+	return_point_id?: string | null;
+	return_point_name?: string;
+}
+
+export type DrawTool = 'select' | 'circle' | 'rectangle' | 'polygon' | 'freehand' | 'edit';
+export type MapStyleKey = 'street' | 'satellite' | 'hybrid' | 'dark';
+export type StatusFilter = 'all' | 'active' | 'inactive';
+export type InspectorTab = 'details' | 'postcodes' | 'return_points' | 'drivers';
+
+export interface ZoneDraftShape {
+	/** [lat, lng] ring points (unclosed, >= 3 points) */
+	points: [number, number][];
+	/** Optional circle metadata when drawn with Circle tool */
+	circle?: {
+		center: [number, number];
+		radiusMeters: number;
+	} | null;
+}
+
+export const ZONE_TYPES: {
+	value: string;
+	bn: string;
+	en: string;
+	color: string;
+}[] = [
+	{ value: 'area', bn: 'এলাকা', en: 'Area', color: '#10b981' },
+	{ value: 'district', bn: 'জেলা', en: 'District', color: '#3b82f6' },
+	{ value: 'micro_zone', bn: 'মাইক্রো জোন', en: 'Micro Zone', color: '#8b5cf6' },
+	{ value: 'delivery_hex', bn: 'হেক্স জোন', en: 'Delivery Hex', color: '#f59e0b' }
+];
+
+export const CITY_CENTER_PRESETS: Record<string, [number, number]> = {
+	dhaka: [23.8103, 90.4125],
+	nilphamari: [25.9318, 88.8561],
+	rangpur: [25.7439, 89.2752],
+	chattogram: [22.3569, 91.7832],
+	chittagong: [22.3569, 91.7832],
+	sylhet: [24.8949, 91.8687],
+	rajshahi: [24.3745, 88.6042],
+	khulna: [22.8456, 89.5403],
+	barishal: [22.701, 90.3535],
+	mymensingh: [24.7471, 90.4203],
+	saidpur: [25.7785, 88.8976],
+	domar: [26.0981, 88.8286]
+};

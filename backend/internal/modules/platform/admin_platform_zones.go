@@ -209,7 +209,7 @@ func (h *Handler) CreateZone(w http.ResponseWriter, r *http.Request) {
 	newID := uuid.New()
 	if err := h.db.WithContext(r.Context()).Exec(
 		`INSERT INTO zones (id, city_id, name, type, boundary, is_active, created_at, updated_at)
-		 VALUES (?, ?, ?, ?, ST_GeogFromText(?), ?, now(), now())`,
+		 VALUES (?, ?, ?, ?, ST_CollectionExtract(ST_MakeValid(ST_GeomFromText(?, 4326)), 3)::geography, ?, now(), now())`,
 		newID, cityID, name, zType, wkt, active,
 	).Error; err != nil {
 		response.Error(w, http.StatusInternalServerError, err.Error())
@@ -301,7 +301,7 @@ func (h *Handler) UpdateZone(w http.ResponseWriter, r *http.Request) {
 				response.Error(w, http.StatusBadRequest, wktErr.Error())
 				return
 			}
-			updates["boundary"] = gorm.Expr("ST_GeogFromText(?)", wkt)
+			updates["boundary"] = gorm.Expr("ST_CollectionExtract(ST_MakeValid(ST_GeomFromText(?, 4326)), 3)::geography", wkt)
 			auditUpdates["boundary_type"] = "polygon"
 		case "circle":
 			if req.Lat == nil || req.Lng == nil {
