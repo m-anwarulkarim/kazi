@@ -1,0 +1,211 @@
+<script lang="ts">
+	import { ArrowRight, Globe, PackageCheck } from 'lucide-svelte';
+	import { api } from '$lib/api';
+	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { country } from '$lib/stores/country.svelte';
+	import { userLocation } from '$lib/stores/location.svelte';
+	import { mediaUrl } from '$lib/utils/media-url';
+	import { collageOf, summarizeGlobal, type GatewayProduct } from './gateway';
+
+	/** The two doors beside the local list: Worldwide and Collection, shown with their real products. */
+	const tr = (bn: string, en: string) => (i18n.isBangla ? bn : en);
+
+	// null = still loading, or the list could not be read (the door still opens, without pictures)
+	let worldwide = $state<GatewayProduct[] | null>(null);
+	let collection = $state<{ items: GatewayProduct[]; total: number } | null>(null);
+
+	$effect(() => {
+		const code = country.code;
+		api
+			.get<GatewayProduct[]>(`/restaurants/global-products?limit=24${code ? `&country=${code}` : ''}`)
+			.then((res) => (worldwide = res.success && Array.isArray(res.data) ? res.data : null))
+			.catch(() => (worldwide = null));
+	});
+
+	$effect(() => {
+		const params = new URLSearchParams({ lat: String(userLocation.lat), lng: String(userLocation.lng), limit: '12', offset: '0' });
+		api
+			.get<{ items: GatewayProduct[]; total: number }>(`/restaurants/collection/products?${params}`)
+			.then((res) => (collection = res.success && res.data ? res.data : null))
+			.catch(() => (collection = null));
+	});
+
+	const summary = $derived(summarizeGlobal(worldwide ?? []));
+
+	const doors = $derived(
+		[
+			{
+				key: 'global',
+				href: '/food/global',
+				icon: Globe,
+				title: tr('গ্লোবাল', 'Worldwide'),
+				text: tr('বিদেশের পণ্য, আপনার দরজায়', 'Products from abroad, to your door'),
+				facts: [
+					summary.countries > 0 ? tr(`${i18n.formatNumber(summary.countries)}টি দেশ থেকে`, `From ${summary.countries} ${summary.countries === 1 ? 'country' : 'countries'}`) : '',
+					summary.fastestDays ? tr(`${i18n.formatNumber(summary.fastestDays)} দিন থেকে`, `From ${summary.fastestDays} days`) : ''
+				],
+				images: collageOf(worldwide ?? []),
+				empty: worldwide !== null && worldwide.length === 0
+			},
+			{
+				key: 'collection',
+				href: '/food/collection',
+				icon: PackageCheck,
+				title: tr('কালেকশন', 'Collection'),
+				text: tr('কাছের আর বিদেশের সব পণ্য একসাথে', 'Everything nearby and worldwide in one place'),
+				facts: [collection?.total ? tr(`${i18n.formatNumber(collection.total)}টি পণ্য`, `${collection.total} products`) : ''],
+				images: collageOf(collection?.items ?? []),
+				empty: collection !== null && collection.total === 0
+			}
+		].filter((d) => !d.empty)
+	);
+</script>
+
+{#if doors.length > 0}
+	<nav class="grid gap-3 sm:gap-4 md:grid-cols-2" aria-label={tr('আরও খুঁজুন', 'Explore more')}>
+		{#each doors as door (door.key)}
+			{@const Icon = door.icon}
+			<a href={door.href} class="door door-{door.key} group" data-sveltekit-preload-data="hover">
+				<span class="door-body">
+					<span class="door-icon" aria-hidden="true"><Icon class="size-5" /></span>
+					<span class="block text-xl font-black tracking-tight sm:text-2xl">{door.title}</span>
+					<span class="block text-sm text-muted-foreground">{door.text}</span>
+					<span class="mt-2 flex flex-wrap gap-1.5">
+						{#each door.facts.filter(Boolean) as fact (fact)}<span class="door-pill">{fact}</span>{/each}
+					</span>
+					<span class="door-go">{tr('ঘুরে দেখুন', 'Explore')}<ArrowRight class="size-4 transition-transform group-hover:translate-x-1" aria-hidden="true" /></span>
+				</span>
+				{#if door.images.length > 0}
+					<span class="door-collage" aria-hidden="true">
+						{#each door.images as src, i (src)}
+							<img src={mediaUrl(src)} alt="" loading="lazy" decoding="async" class="shot shot-{i}" />
+						{/each}
+					</span>
+				{/if}
+			</a>
+		{/each}
+	</nav>
+{/if}
+
+<style>
+	.door {
+		--tone: var(--color-primary);
+		position: relative;
+		display: flex;
+		min-height: 12rem;
+		overflow: hidden;
+		border-radius: 1.5rem;
+		border: 1px solid var(--glass-line, color-mix(in oklab, var(--tone) 30%, var(--color-border)));
+		background: var(--glass-fill, linear-gradient(135deg, color-mix(in oklab, var(--tone) 18%, var(--color-card)), var(--color-card) 70%));
+		color: var(--color-card-foreground);
+		box-shadow: var(--glass-sheen, 0 1px 2px rgb(0 0 0 / 0.05));
+		transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+		-webkit-tap-highlight-color: transparent;
+	}
+	.door-global {
+		--tone: #4f7dff;
+	}
+	.door-collection {
+		--tone: #f59e0b;
+	}
+	.door:hover {
+		transform: translateY(-3px);
+		border-color: var(--tone);
+		box-shadow: 0 16px 36px color-mix(in oklab, var(--tone) 22%, transparent);
+	}
+	.door:active {
+		transform: scale(0.98);
+	}
+	.door:focus-visible {
+		outline: 2px solid var(--color-ring);
+		outline-offset: 3px;
+	}
+	.door-body {
+		position: relative;
+		z-index: 4;
+		display: flex;
+		max-width: 62%;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 0.25rem;
+		padding: 1.25rem;
+	}
+	.door-icon {
+		display: grid;
+		width: 2.5rem;
+		height: 2.5rem;
+		place-items: center;
+		margin-bottom: 0.25rem;
+		border-radius: 0.85rem;
+		background: color-mix(in oklab, var(--tone) 18%, transparent);
+		color: var(--tone);
+	}
+	.door-pill {
+		border-radius: 9999px;
+		border: 1px solid color-mix(in oklab, var(--tone) 35%, transparent);
+		padding: 0.125rem 0.625rem;
+		font-size: 0.6875rem;
+		font-weight: 700;
+	}
+	.door-go {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.375rem;
+		margin-top: auto;
+		padding-top: 0.75rem;
+		font-size: 0.8125rem;
+		font-weight: 800;
+		color: var(--tone);
+	}
+	.door-collage {
+		position: absolute;
+		inset: 0 0 0 auto;
+		width: 45%;
+	}
+	.shot {
+		position: absolute;
+		width: 5.75rem;
+		height: 7rem;
+		object-fit: cover;
+		border-radius: 0.9rem;
+		border: 3px solid var(--color-card);
+		box-shadow: 0 10px 24px rgb(0 0 0 / 0.28);
+		transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+	}
+	.shot-0 {
+		right: 1rem;
+		top: 1.25rem;
+		z-index: 3;
+		transform: rotate(5deg);
+	}
+	.shot-1 {
+		right: 3.5rem;
+		top: 3rem;
+		z-index: 2;
+		transform: rotate(-7deg);
+	}
+	.shot-2 {
+		right: -1rem;
+		top: 4.5rem;
+		z-index: 1;
+		transform: rotate(14deg);
+	}
+	.door:hover .shot-0 {
+		transform: rotate(8deg) translate(4px, -6px);
+	}
+	.door:hover .shot-1 {
+		transform: rotate(-12deg) translate(-8px, 0);
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.door,
+		.door:hover,
+		.door:active,
+		.shot {
+			transition: none;
+		}
+		.door:hover,
+		.door:active {
+			transform: none;
+		}
+	}
+</style>

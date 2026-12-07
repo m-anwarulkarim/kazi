@@ -45,6 +45,8 @@ func (h *GroupOrderHandler) RegisterRoutes(r chi.Router, authMiddleware, optiona
 			protected.Use(authMiddleware)
 
 			protected.Get("/", h.GetUserGroupOrders)
+			protected.Get("/{id}/my-share", h.MyShare)
+			protected.Post("/{id}/pay-share", h.PayShare)
 			protected.Post("/{id}/change-master", h.ChangeMaster)
 		})
 	})

@@ -258,7 +258,7 @@ func (s *AIService) HandleSupportChat(ctx context.Context, userID uuid.UUID, mes
 				"my order where?",
 				"দেরি হচ্ছে why?",
 				"refund পলিসি কী?",
-				"সাপোর্ট whatট খুলুন",
+				"সাপোর্ট চ্যাট খুলুন",
 			},
 		}, nil
 	}
@@ -313,7 +313,7 @@ Tone: Respectful, reassuring, and concise. Reply in Bengali if user asks in Beng
 		}(),
 	)
 
-	reply := "your বার্তার for ধন্যবাদ। আমাদের ম সার্বক্ষণিক your সেবায় নিয়োজিত। বিস্তারিত কোনো problem হলে please আমাদের সাপোর্ট whatট তৈরি please।"
+	reply := "your বার্তার for ধন্যবাদ। আমাদের টিম সার্বক্ষণিক your সেবায় নিয়োজিত। বিস্তারিত কোনো problem হলে please আমাদের সাপোর্ট চ্যাট তৈরি please।"
 	if lang == "en" {
 		reply = "Thank you for reaching out. If you are experiencing an order issue, please open a support ticket and our team will resolve it swiftly."
 	}
@@ -360,7 +360,7 @@ Tone: Respectful, reassuring, and concise. Reply in Bengali if user asks in Beng
 		Suggestions: []string{
 			"order ট্র্যাক please",
 			"refund পলিসি",
-			"সাপোর্ট whatট ফর্ম",
+			"সাপোর্ট চ্যাট ফর্ম",
 			"অন্য problem",
 		},
 	}

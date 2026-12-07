@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { Car, Package, X, Star, Search, ChevronDown, MapPin, Check, AlertTriangle, RefreshCw } from 'lucide-svelte';
-	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { i18n, t as translate } from '$lib/i18n/index.svelte.js';
 	import { dhakaPresetsFromAreas } from '../_lib/types';
 	import { AREA_PRESETS, loadAreaPresets } from '$lib/data/service-areas.svelte';
 	import { formatBDT, formatBDTPlain, formatDigits } from '../_lib/helpers';
@@ -43,7 +43,8 @@
 	} = $props();
 
 	let isBn = $derived(i18n.isBangla);
-	const t = (en: string, bn: string) => (isBn ? bn : en);
+	// two strings = inline English/Bangla; one string = a translation key
+	const t = (en: string, bn?: string) => (bn === undefined ? translate(en) : isBn ? bn : en);
 
 	type PlaceKey = 'pickup' | 'dropoff';
 

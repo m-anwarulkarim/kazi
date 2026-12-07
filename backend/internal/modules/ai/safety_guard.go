@@ -54,7 +54,7 @@ func (sg *SafetyGuard) ValidateOrder(ctx context.Context, userID uuid.UUID, amou
 		return SafetyCheck{
 			Allowed:  false,
 			Reason:   fmt.Sprintf("Maximum %d items per order", maxItemsPerOrder),
-			ReasonBn: fmt.Sprintf("প্রতি orderে সর্বোচ্চ %d আইটেম", maxItemsPerOrder),
+			ReasonBn: fmt.Sprintf("প্রতি অর্ডারে সর্বোচ্চ %d আইটেম", maxItemsPerOrder),
 		}
 	}
 

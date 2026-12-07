@@ -150,7 +150,7 @@ func (s *groupOrderService) AdminSendPaymentReminders(ctx context.Context, id, a
 				"group_order_id": group.ID.String(),
 				"member_id":      m.ID.String(),
 				"share_amount":   m.ShareAmount,
-				"payment_url":    fmt.Sprintf("/pay/%s?member=%s", group.OrderID.String(), m.ID.String()),
+				"payment_url":    fmt.Sprintf("/group-orders/%s/pay", group.ID.String()),
 			})
 		sent++
 	}

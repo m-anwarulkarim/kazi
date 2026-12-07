@@ -220,7 +220,7 @@ func buildFallbackAdVariants(req AdOptimizeRequest) []AdStyleVariant {
 				StyleID:     "social_proof",
 				StyleName:   "সোশ্যাল প্রুফ (Bestseller)",
 				StyleTag:    "ট্রাস্ট ব্যাজ",
-				Headline:    fmt.Sprintf("সবার pickের %s (%s)", item, store),
+				Headline:    fmt.Sprintf("সবার পছন্দের %s (%s)", item, store),
 				Body:        "হাজারো সন্তুষ্ট কাস্টমারের প্রথম pick। Todayই ট্রাই করে দেখুন!",
 				CTAText:     "বেস্টসেলার order",
 				BadgeText:   "TOP RATED",

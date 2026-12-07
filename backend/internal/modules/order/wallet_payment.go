@@ -84,6 +84,10 @@ func refundWalletForOrder(tx *gorm.DB, orderID uuid.UUID) error {
 	if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&o, "id = ?", orderID).Error; err != nil {
 		return err
 	}
+	// members' shares of a group order go back whichever way the order itself was paid
+	if err := reverseGroupShares(tx, orderID); err != nil {
+		return err
+	}
 	if !isWalletOrder(&o) || o.PaymentStatus != PaymentStatusPaid || o.TotalAmount <= 0 {
 		return nil
 	}

@@ -200,7 +200,7 @@ func (s *AIService) RunAgentLoop(ctx context.Context, state *AgentState, userMes
 		if state.Lang == "en" {
 			cleanReply = "I'm here to help! You can ask me to suggest delicious food, find nearby restaurants, or order for you."
 		} else {
-			cleanReply = "আমি আপনাকে Help করতে Ready! you আমাকে pickের food খুঁজতে, restaurant সাজেস্ট করতে or order করতে বলতে পারেন।"
+			cleanReply = "আমি আপনাকে Help করতে Ready! you আমাকে পছন্দের food খুঁজতে, restaurant সাজেস্ট করতে or order করতে বলতে পারেন।"
 		}
 	}
 
@@ -708,7 +708,7 @@ func (s *AIService) executePlaceOrder(ctx context.Context, state *AgentState) (*
 	if cart.Total > maxOrderAmountBDT {
 		state.PendingCart = nil
 		state.AwaitingConfirm = false
-		reply := fmt.Sprintf("orderের Total %.0f সর্বোচ্চ সীমা ৳%d এর বেশি। please manually order please।", cart.Total, maxOrderAmountBDT)
+		reply := fmt.Sprintf("অর্ডারের Total %.0f সর্বোচ্চ সীমা ৳%d এর বেশি। please manually order please।", cart.Total, maxOrderAmountBDT)
 		if state.Lang == "en" {
 			reply = fmt.Sprintf("Order total %.0f exceeds the AI limit of ৳%d. Please order manually.", cart.Total, maxOrderAmountBDT)
 		}
@@ -1013,7 +1013,7 @@ func (s *AIService) buildFallbackResponse(state *AgentState, results []aicore.To
 			if state.Lang == "en" {
 				sb.WriteString("Here are top recommended dishes for you. Pick any to order:\n")
 			} else {
-				sb.WriteString("for you top foodগুলোর তালিকা নিচে দেওয়া হলো। যে pick হয় বেছে নিন:\n")
+				sb.WriteString("for you top খাবারগুলোর তালিকা নিচে দেওয়া হলো। যে pick হয় বেছে নিন:\n")
 			}
 		} else if r.Name == "search_restaurants" {
 			if state.Lang == "en" {

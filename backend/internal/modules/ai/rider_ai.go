@@ -115,14 +115,14 @@ func (s *AIService) GetRiderRouteAdvice(ctx context.Context, req RiderRouteAdvic
 		if dest != "" {
 			headline = fmt.Sprintf("%s Destinationে দ্রুত পৌঁছাতে মূল সংযোগ সড়ক ও কম যানজটের রুট নিন।", dest)
 			tips = []string{
-				"Pickupের আগে whatচেন হ্যান্ডওভার পিন Ready রাখুন যাতে অপেক্ষার সময় কমে।",
+				"পিকআপের আগে কিচেন হ্যান্ডওভার পিন Ready রাখুন যাতে অপেক্ষার সময় কমে।",
 				"গ্রাহকের কাছাকাছি পৌঁছালে কল করে Delivery ওপি Confirmed please।",
 			}
 			if req.TrafficLevel == "heavy" {
 				tips = append([]string{"বর্তমানে ট্রাফিক বেশি — প্রধান মোড় এড়িয়ে সংযোগ সড়ক ও বাই-লেন ব্যবহার করুন।"}, tips...)
 			}
 		} else {
-			headline = fmt.Sprintf("এখন %s জোনে orderের চাহিদা সবচেয়ে বেশি — দ্রুত Statusন নিন!", bestZone)
+			headline = fmt.Sprintf("এখন %s জোনে অর্ডারের চাহিদা সবচেয়ে বেশি — দ্রুত অবস্থান নিন!", bestZone)
 			tips = []string{
 				fmt.Sprintf("%s এলাকায় rider কম থাকায় দ্রুত order অ্যাসাইন হওয়ার সম্ভাবনা বেশি।", bestZone),
 				"মূল সড়কের জ্যাম এড়াতে গলির শর্টকাট ও বাই-লেন ব্যবহার please।",

@@ -16,6 +16,8 @@ import (
 )
 
 type GroupOrderService interface {
+	MyShare(ctx context.Context, groupOrderID, userID uuid.UUID) (*ShareInfo, error)
+	PayShare(ctx context.Context, groupOrderID, userID uuid.UUID) error
 	CreateGroupOrder(ctx context.Context, masterUserID uuid.UUID, req *CreateGroupOrderRequest) (*models.GroupOrder, error)
 	GetGroupOrder(ctx context.Context, id uuid.UUID) (*models.GroupOrder, error)
 	GetGroupOrderByCode(ctx context.Context, shareCode string) (*models.GroupOrder, error)
@@ -612,7 +614,7 @@ func (s *groupOrderService) FinalizeGroupOrder(ctx context.Context, groupOrderID
 				_ = s.db.WithContext(ctx).Where("group_order_id = ? AND status != 'removed'", groupOrderID).Find(&updatedMembers).Error
 				for _, m := range updatedMembers {
 					if m.UserID != nil && *m.UserID != uuid.Nil {
-						payURL := fmt.Sprintf("/pay/%s?member=%s", orderID.String(), m.ID.String())
+						payURL := fmt.Sprintf("/group-orders/%s/pay", go_.ID.String())
 						s.notifier.Notify(ctx, *m.UserID, "GROUP_SPLIT_PAYMENT",
 							"Group Order Payment Link",
 							fmt.Sprintf("Order %s submitted! Your share is %d %s. Tap to pay.", orderNumber, m.ShareAmount, currency),

@@ -372,7 +372,7 @@ func buildBIPresentation(q string, s platformBISnapshot) (intent, sqlPreview str
 			{"Open support tickets / avg rating", fmt.Sprintf("%d tickets · %.2f/5", s.OpenSupportTickets, s.AvgReviewRating)},
 		}
 		kpis = []BIKPICard{
-			{Label: fmt.Sprintf("%d dayের revenue", s.WindowDays), Value: fmt.Sprintf("%.0f", s.RevenueWindowBDT), Hint: fmt.Sprintf("Today %.0f", s.RevenueTodayBDT)},
+			{Label: fmt.Sprintf("%d দিনের revenue", s.WindowDays), Value: fmt.Sprintf("%.0f", s.RevenueWindowBDT), Hint: fmt.Sprintf("Today %.0f", s.RevenueTodayBDT)},
 			{Label: "Total order", Value: fmt.Sprintf("%d", s.OrdersWindow), Hint: fmt.Sprintf("%.1f%% cancelled", s.CancelRatePct)},
 			{Label: "Online riders", Value: fmt.Sprintf("%d / %d", s.OnlineDrivers, s.TotalDrivers)},
 			{Label: "ওপেন tickets", Value: fmt.Sprintf("%d", s.OpenSupportTickets), Hint: fmt.Sprintf("%.1f/5 average Rating", s.AvgReviewRating)},
@@ -397,19 +397,19 @@ func buildFallbackBIAnswer(intent string, s platformBISnapshot) string {
 	switch intent {
 	case "top_merchants":
 		if len(s.TopMerchants) == 0 {
-			return fmt.Sprintf("Last %d dayে কোনো merchant order রেকর্ড not found। বর্তValueে platformে Total %d merchant (%d active) রয়েছে।", s.WindowDays, s.TotalMerchants, s.ActiveMerchants)
+			return fmt.Sprintf("Last %d দিনে কোনো merchant order রেকর্ড not found। বর্তমানে প্ল্যাটফর্মে Total %d merchant (%d active) রয়েছে।", s.WindowDays, s.TotalMerchants, s.ActiveMerchants)
 		}
 		top := s.TopMerchants[0]
-		return fmt.Sprintf("Last %d dayে শীর্ষ merchant হলো **%s** (%d order, %.0f sales)। Total %d active merchant থেকে platformের Total revenue %.0f। পরামর্শ: top merchantদের সাথে ফিচার্ড ক্যাম্পেইন চালালে কনভার্সন আরও বাড়বে।",
+		return fmt.Sprintf("Last %d দিনে শীর্ষ merchant হলো **%s** (%d order, %.0f sales)। Total %d active merchant থেকে প্ল্যাটফর্মের Total revenue %.0f। পরামর্শ: top merchantদের সাথে ফিচার্ড ক্যাম্পেইন চালালে কনভার্সন আরও বাড়বে।",
 			s.WindowDays, top.Name, top.Orders, float64(top.RevenueRaw)/100.0, s.ActiveMerchants, s.RevenueWindowBDT)
 	case "rider_fleet":
-		return fmt.Sprintf("বর্তValueে Total %d জন নিবন্ধিত riderের মধ্যে **%d জন online** আছেন and Today %d order এসেছে। পিক আওয়ারে সার্জ ইনসেন্ভ চালু রাখলে Offline ridersদের দ্রুত onlineে আনা সম্ভব।",
+		return fmt.Sprintf("বর্তমানে Total %d জন নিবন্ধিত riderের মধ্যে **%d জন online** আছেন and Today %d order এসেছে। পিক আওয়ারে সার্জ ইনসেন্ভ চালু রাখলে Offline ridersদের দ্রুত onlineে আনা সম্ভব।",
 			s.TotalDrivers, s.OnlineDrivers, s.OrdersToday)
 	case "orders_cancellations":
-		return fmt.Sprintf("Last %d dayে Total **%d order** এসেছে, যার মধ্যে **%d সম্পন্ন** and **%d cancelled** হয়েছে (cancel rate: **%.1f%%**)। Total revenue %.0f। cancelled কমাতে whatচেন Readyির সময় ও rider অ্যাসাইনমেন্ট মনিটর please।",
+		return fmt.Sprintf("Last %d দিনে Total **%d order** এসেছে, যার মধ্যে **%d সম্পন্ন** and **%d cancelled** হয়েছে (cancel rate: **%.1f%%**)। Total revenue %.0f। cancelled কমাতে কিচেন তৈরির সময় ও rider অ্যাসাইনমেন্ট মনিটর please।",
 			s.WindowDays, s.OrdersWindow, s.CompletedWindow, s.CancelledWindow, s.CancelRatePct, s.RevenueWindowBDT)
 	default:
-		return fmt.Sprintf("Last %d dayের এক্সিwhatউভ সারাংশ: Total **%d order** থেকে **%.0f revenue** (average order %.0f, cancel rate %.1f%%)। platformে %d জন ইউজার, %d active merchant, %d জন Online riders and %d ওপেন সাপোর্ট tickets রয়েছে।",
+		return fmt.Sprintf("Last %d দিনের এক্সিকিউটিভ সারাংশ: Total **%d order** থেকে **%.0f revenue** (average order %.0f, cancel rate %.1f%%)। প্ল্যাটফর্মে %d জন ইউজার, %d active merchant, %d জন Online riders and %d ওপেন সাপোর্ট tickets রয়েছে।",
 			s.WindowDays, s.OrdersWindow, s.RevenueWindowBDT, s.AvgOrderValBDT, s.CancelRatePct, s.TotalUsers, s.ActiveMerchants, s.OnlineDrivers, s.OpenSupportTickets)
 	}
 }
@@ -611,7 +611,7 @@ func buildFallbackMarketingVariants(req MarketingGenRequest, offer string) *Mark
 		Variants: []MarketingCopyVariant{
 			{
 				VariantLabel: "ভ্যারিয়েন্ট A — ফ্ল্যাশ আর্জেন্সি",
-				Title:        "ঝড়ো offer! প্রিয় foodে দারুণ discount!",
+				Title:        "ঝড়ো offer! প্রিয় খাবারে দারুণ discount!",
 				Body:         fmt.Sprintf("ক্ষুধা লেগেছে? এখনই KAZI-তে order করে উপভোগ please %s — offer সীমিত সময়ের for!", offer),
 				CTA:          "এখনই order please",
 				PromoCode:    "KAZI30",
@@ -620,7 +620,7 @@ func buildFallbackMarketingVariants(req MarketingGenRequest, offer string) *Mark
 			{
 				VariantLabel: "ভ্যারিয়েন্ট B — আবেগী ও বন্ধুত্বপূর্ণ",
 				Title:        "Today রান্না থাক, গরম food আসছে দরজায়!",
-				Body:         fmt.Sprintf("পরিবার or বন্ধুদের সাথে আড্ডা জমুক pickের foodে। সাথে পাচ্ছেন %s!", offer),
+				Body:         fmt.Sprintf("পরিবার or বন্ধুদের সাথে আড্ডা জমুক পছন্দের খাবারে। সাথে পাচ্ছেন %s!", offer),
 				CTA:          "মেনু দেখুন",
 				PromoCode:    "ADDA25",
 				BestSendTime: "দুপুর ১২:১৫ টা (লাঞ্চ পিক)",
@@ -628,7 +628,7 @@ func buildFallbackMarketingVariants(req MarketingGenRequest, offer string) *Mark
 			{
 				VariantLabel: "ভ্যারিয়েন্ট C — প্রিমিয়াম / VIP offer",
 				Title:        "for you স্পেশাল KAZI রিওয়ার্ড!",
-				Body:         fmt.Sprintf("আমাদের প্রিয় গ্রাহক হিসেবে your পরবর্তী orderে আনলক হয়েছে %s। এখনই ক্লেইম please।", offer),
+				Body:         fmt.Sprintf("আমাদের প্রিয় গ্রাহক হিসেবে your পরবর্তী অর্ডারে আনলক হয়েছে %s। এখনই ক্লেইম please।", offer),
 				CTA:          "offer নিন",
 				PromoCode:    "KAZIVIP",
 				BestSendTime: "বিকাল ৫:০০ টা (ইভিনিং স্ন্যাকস)",

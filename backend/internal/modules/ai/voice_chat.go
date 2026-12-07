@@ -448,7 +448,7 @@ func (s *AIService) handleFoodRecommendation(ctx context.Context, userID uuid.UU
 				"merchant_name": p.MerchantName,
 			})
 		}
-		replyText := "for you top foodের pickগুলো নিচে দেওয়া হলো। যে pick হয় সিলেক্ট please:"
+		replyText := "for you top খাবারের পছন্দগুলো নিচে দেওয়া হলো। যে pick হয় সিলেক্ট please:"
 		if lang == "en" {
 			replyText = "Here are my top food recommendations for you. Select your favorite to order:"
 		}
@@ -893,7 +893,7 @@ func (s *AIService) handleTrackOrder(ctx context.Context, userID uuid.UUID, lang
 		statusBn = latestOrder.Status
 	}
 
-	reply := fmt.Sprintf("your সর্বশেষ orderের status: **%s**।\n\nবিস্তারিত দেখতে order পেজে যান।", statusBn)
+	reply := fmt.Sprintf("your সর্বশেষ অর্ডারের status: **%s**।\n\nবিস্তারিত দেখতে order পেজে যান।", statusBn)
 	if lang == "en" {
 		reply = fmt.Sprintf("Your latest order status: **%s**.\n\nGo to orders page for details.", latestOrder.Status)
 	}
@@ -1012,7 +1012,7 @@ func (s *AIService) handleGeneralWithAI(ctx context.Context, msg, lang string) i
 }
 
 func (s *AIService) handleGeneral(msg, lang string) intentResult {
-	reply := "আমি ঠিক বুঝতে পারিনি। you what food খুঁজছেন, order ট্র্যাক করতে চাইছেন, নাwhat অন্য something? 'Help' বলুন সব অপশন দেখতে।"
+	reply := "আমি ঠিক বুঝতে পারিনি। you what food খুঁজছেন, order ট্র্যাক করতে চাইছেন, নাকি অন্য something? 'Help' বলুন সব অপশন দেখতে।"
 	if lang == "en" {
 		reply = "I didn't quite understand. Are you looking for food, tracking an order, or something else? Say 'help' to see all options."
 	}

@@ -36,9 +36,7 @@
   import SponsoredBannerAds from "$lib/components/ads/sponsored-banner-ads.svelte";
   import SponsoredFeaturedRow from "$lib/components/ads/sponsored-featured-row.svelte";
   import GlobalDeliveryToggle from "./_components/GlobalDeliveryToggle.svelte";
-  import GlobalProductsGrid from "./_components/GlobalProductsGrid.svelte";
-  import CollectionView from "./_components/CollectionView.svelte";
-  import LazyMount from "$lib/components/shared/lazy-mount.svelte";
+  import DiscoveryGateway from "$lib/components/discovery/discovery-gateway.svelte";
   import type { GlobalProductItem } from "./_lib/types";
 
   // State
@@ -78,19 +76,6 @@
   let showAppQrModal = $state(false);
   let aiRecommendations = $state<AIRecommendation[]>([]);
   let aiTrending = $state<AITrendingItem[]>([]);
-
-  // Global Delivery Mode
-  let deliveryMode = $state<'local' | 'global' | 'collection'>('local');
-  /** Local first, then Global, then Collection. The part the visitor asked for (via the toggle) moves to the front. */
-  const partOrder = $derived<Array<'local' | 'global' | 'collection'>>(
-    deliveryMode === 'global' ? ['global', 'local', 'collection'] : deliveryMode === 'collection' ? ['collection', 'local', 'global'] : ['local', 'global', 'collection']
-  );
-  /** the Global part sits below the fold: load its products once it is near the viewport */
-  let globalWanted = $state(false);
-  let globalProducts = $state<GlobalProductItem[]>([]);
-  let loadingGlobal = $state(false);
-  let globalShippingCategory = $state('all');
-  let lastGlobalFetchKey = "";
 
   // Sponsored ads from ad platform
   interface SponsoredAd {
@@ -714,43 +699,9 @@
     }
   }
 
-  async function loadGlobalProducts() {
-    const catParam = globalShippingCategory !== 'all' ? `&shipping_type=${globalShippingCategory}` : '';
-    const searchParam = searchQuery.trim() ? `&q=${encodeURIComponent(searchQuery.trim())}` : '';
-    const countryParam = country.code ? `&country=${country.code}` : '';
-    const fetchKey = `global_${globalShippingCategory}_${searchQuery.trim()}_${countryParam}`;
-    if (fetchKey === lastGlobalFetchKey && globalProducts.length > 0) return;
-    lastGlobalFetchKey = fetchKey;
-
-    try {
-      loadingGlobal = true;
-      const res = await api.get<GlobalProductItem[]>(
-        `/restaurants/global-products?limit=40${catParam}${searchParam}${countryParam}`
-      );
-      if (res?.success && Array.isArray(res.data)) {
-        globalProducts = res.data;
-      } else {
-        globalProducts = [];
-      }
-    } catch (err) {
-      console.warn("loadGlobalProducts error:", err);
-      globalProducts = [];
-    } finally {
-      loadingGlobal = false;
-    }
-  }
-
-  function handleDeliveryModeToggle(mode: 'local' | 'global' | 'collection') {
-    deliveryMode = mode;
-    if (mode === 'global') {
-      loadGlobalProducts();
-    }
-  }
-
-  function handleGlobalCategoryChange(cat: string) {
-    globalShippingCategory = cat;
-    lastGlobalFetchKey = ""; // force refetch
-    loadGlobalProducts();
+  // Worldwide and Collection are pages of their own
+  function openDeliveryMode(mode: 'local' | 'global' | 'collection') {
+    if (mode !== 'local') void goto(`/food/${mode}`);
   }
 
   function handleLocationChanged(_address: string, _lat: number, _lng: number) {
@@ -1000,18 +951,6 @@
     }
   });
 
-  // Reactively refetch global products when search query changes in global mode
-  $effect(() => {
-    if ((deliveryMode === 'global' || globalWanted) && searchQuery !== undefined) {
-      // debounce — trigger after stabilization
-      const timer = setTimeout(() => {
-        lastGlobalFetchKey = ""; // force refetch
-        loadGlobalProducts();
-      }, 500);
-      return () => clearTimeout(timer);
-    }
-  });
-
   // Careem-style Food Hero + Sticky Category + Premium/Trending helpers
   let isBn = $derived(i18n.locale === "bn");
   let personalizationRefreshKey = $state(0);
@@ -1070,13 +1009,11 @@
       searchQuery = initialQ.trim();
       setTimeout(() => scrollToFoodDiscovery("food-discovery"), 250);
     }
-    // Read ?mode=global URL param to initialize delivery mode on load
+    // old ?mode= links go to the page that replaced that section
     const initialMode = page.url.searchParams.get("mode");
-    if (initialMode === 'global') {
-      deliveryMode = 'global';
-      loadGlobalProducts();
-    } else if (initialMode === 'collection') {
-      deliveryMode = 'collection';
+    if (initialMode === 'global' || initialMode === 'collection') {
+      void goto(`/food/${initialMode}`, { replace: true });
+      return;
     }
 
     loadPlatformData();
@@ -1178,29 +1115,11 @@
     <!-- LOCAL / GLOBAL DELIVERY TOGGLE             -->
     <!-- ========================================== -->
     {#if !isMartMode}
-      <GlobalDeliveryToggle {deliveryMode} onToggle={handleDeliveryModeToggle} />
+      <GlobalDeliveryToggle deliveryMode="local" onToggle={openDeliveryMode} />
     {/if}
 
-    <!-- ========================================== -->
-    <!-- GLOBAL MODE: Product Grid                  -->
-    <!-- ========================================== -->
-    {#if isMartMode}
-      {@render localPart()}
-    {:else}
-      {#each partOrder as part, i (part)}
-        <div id="food-part-{part}" class="space-y-8 sm:space-y-10 scroll-mt-36">
-          {#if part === 'local'}
-            {@render localPart()}
-          {:else if part === 'global'}
-            {@render globalPart(i > 0)}
-          {:else}
-            {@render collectionPart(i > 0)}
-          {/if}
-        </div>
-      {/each}
-    {/if}
+    {@render localPart()}
     <HowItWorks />
-    <!-- END: local/global conditional -->
   </div>
 
   <AppQrWidget bind:showAppQrModal />
@@ -1336,6 +1255,11 @@
     <!-- ========================================== -->
     <!-- 7. RAPPI RESTAURANT CARDS GRID             -->
     <!-- ========================================== -->
+    {#if !isMartMode}
+      <div class="flex justify-end">
+        <a href="/food/nearby" class="text-sm font-bold text-primary hover:underline">{i18n.isBangla ? 'কাছের সব দোকান দেখুন' : 'See all stores near you'} →</a>
+      </div>
+    {/if}
     <RestaurantCardsGrid
       restaurants={filteredRestaurants}
       {loading}
@@ -1352,6 +1276,10 @@
       sponsoredListings={sponsoredSearchAds}
     />
 
+    {#if !isMartMode && !searchQuery.trim()}
+      <DiscoveryGateway />
+    {/if}
+
     {#if searchQuery.trim() && filteredRestaurants.length === 0 && filteredDishes.length === 0 && !loading && trendingDishes.length > 0}
       {@const suggestedDishes = [
         ...trendingDishes.filter((d) => d.discountPrice > 0),
@@ -1367,12 +1295,12 @@
           {#each suggestedDishes as dish}
             {@const finalPrice = dish.discountPrice > 0 ? dish.discountPrice : dish.basePrice}
             <div class="rounded-2xl bg-white dark:bg-white/[0.04] border border-emerald-100 dark:border-white/[0.08] p-3 flex items-center gap-3 shadow-xs">
-              <a href="/restaurants/{dish.merchantId}" class="w-16 h-16 rounded-xl overflow-hidden bg-slate-100 dark:bg-white/[0.04] shrink-0 block">
+              <a href="/restaurants/{dish.restaurantId}" class="w-16 h-16 rounded-xl overflow-hidden bg-slate-100 dark:bg-white/[0.04] shrink-0 block">
                 <img src={dish.imageUrl || PLACEHOLDER_IMG} alt={dish.name} class="w-full h-full object-cover" />
               </a>
               <div class="flex-1 min-w-0">
                 <p class="text-[10px] font-bold text-slate-500 dark:text-slate-400 truncate">{dish.restaurantName}</p>
-                <a href="/restaurants/{dish.merchantId}" class="font-bold text-xs text-slate-900 dark:text-white truncate block hover:text-[#00EB79]">{dish.name}</a>
+                <a href="/restaurants/{dish.restaurantId}" class="font-bold text-xs text-slate-900 dark:text-white truncate block hover:text-[#00EB79]">{dish.name}</a>
                 <div class="flex items-center gap-1.5 mt-1">
                   <span class="text-xs font-black text-emerald-700 dark:text-emerald-400">{i18n.formatPrice(finalPrice, dish.currency)}</span>
                   {#if dish.discountPrice > 0}
@@ -1403,37 +1331,4 @@
     <AiRecommendations {aiRecommendations} {restaurants} />
     <AiTrending {aiTrending} {restaurants} />
 
-{/snippet}
-
-{#snippet globalPart(below: boolean)}
-  {#snippet grid()}
-    <GlobalProductsGrid
-      products={globalProducts}
-      loading={loadingGlobal}
-      {searchQuery}
-      selectedCategory={globalShippingCategory}
-      onCategoryChange={handleGlobalCategoryChange}
-    />
-  {/snippet}
-  {#if below}
-    <LazyMount onvisible={() => { globalWanted = true; loadGlobalProducts(); }}>{@render grid()}</LazyMount>
-  {:else}
-    {@render grid()}
-  {/if}
-{/snippet}
-
-{#snippet collectionPart(below: boolean)}
-  {#snippet view()}
-    <CollectionView
-      lat={userLocation.lat}
-      lng={userLocation.lng}
-      {searchQuery}
-      areaName={userLocation.areaName || currentLocationName}
-    />
-  {/snippet}
-  {#if below}
-    <LazyMount>{@render view()}</LazyMount>
-  {:else}
-    {@render view()}
-  {/if}
 {/snippet}

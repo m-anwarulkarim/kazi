@@ -5,6 +5,7 @@ import (
 	"math"
 	"net/http"
 	"regexp"
+	"sort"
 	"strings"
 	"time"
 
@@ -247,21 +248,32 @@ func (f dispatchCoreFeed) query(search string, area dispatchArea) (string, []int
 
 func (f dispatchCoreFeed) sql(searching bool, areaSQL string) string {
 	term := quoteList(dispatchCoreTerminal[f.entityType()])
-	piece := func(where string, limit int) string {
+	piece := func(where, order string, limit int) string {
 		where += areaSQL
 		if searching {
 			// searched in the database, so a job outside the display cap can still be found
 			where += " AND (" + strings.Join(f.search, " ILIKE ? OR ") + " ILIKE ?)"
 		}
-		inner := fmt.Sprintf("%s WHERE %s ORDER BY %s.created_at DESC LIMIT %d", f.base, where, f.alias, limit)
+		inner := fmt.Sprintf("%s WHERE %s ORDER BY %s LIMIT %d", f.base, where, order, limit)
 		if f.extras == "" {
 			return "(" + inner + ")"
 		}
 		return "(SELECT q.*" + f.extras + " FROM (" + inner + ") q)"
 	}
-	active := piece(fmt.Sprintf("%s.status NOT IN (%s)", f.alias, term), dispatchCoreActiveCap+1)
-	done := piece(fmt.Sprintf("%s.status IN (%s) AND %s >= now() - interval '24 hours' AND %s.archived_at IS NULL", f.alias, term, f.doneAt, f.alias), dispatchCoreRecentDone)
-	return "SELECT * FROM (" + active + " UNION ALL " + done + ") x ORDER BY x.created_at DESC"
+	// over the cap, keep the jobs that need a dispatcher: no rider first, longest waiting first
+	urgent := fmt.Sprintf("(%s.driver_id IS NULL) DESC, %s.created_at ASC", f.alias, f.alias)
+	active := piece(fmt.Sprintf("%s.status NOT IN (%s)", f.alias, term), urgent, dispatchCoreActiveCap+1)
+	done := piece(fmt.Sprintf("%s.status IN (%s) AND %s >= now() - interval '24 hours' AND %s.archived_at IS NULL", f.alias, term, f.doneAt, f.alias), f.alias+".created_at DESC", dispatchCoreRecentDone)
+	// not re-sorted here: load() cuts the least urgent row first, then sorts newest first
+	return active + " UNION ALL " + done
+}
+
+func sortNewestFirst(rows []map[string]interface{}) {
+	sort.SliceStable(rows, func(i, j int) bool {
+		a, _ := rows[i]["created_at"].(time.Time)
+		b, _ := rows[j]["created_at"].(time.Time)
+		return a.After(b)
+	})
 }
 
 // load runs the feed, strips secrets and applies the active cap. truncated is true when active items were cut.
@@ -288,6 +300,7 @@ func (f dispatchCoreFeed) load(db *gorm.DB, search string, area dispatchArea) (r
 		}
 		rows = append(rows, row)
 	}
+	sortNewestFirst(rows)
 	return rows, truncated, nil
 }
 

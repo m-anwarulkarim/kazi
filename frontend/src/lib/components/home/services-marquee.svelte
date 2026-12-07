@@ -54,6 +54,13 @@
 		}
 	}
 
+	/** how far each row has been swiped, 0 to 1 */
+	let swiped = $state<number[]>([]);
+	function trackSwipe(row: number, el: HTMLElement) {
+		const room = el.scrollWidth - el.clientWidth;
+		swiped[row] = room > 0 ? Math.min(1, Math.max(0, el.scrollLeft / room)) : 0;
+	}
+
 	const animate = $derived(services.length >= MIN_FOR_MOTION);
 	const rows = $derived([services.filter((_, i) => i % 2 === 0), services.filter((_, i) => i % 2 === 1)].filter((r) => r.length > 0));
 
@@ -121,7 +128,7 @@
 		<div class="svc-rows" data-paused={paused || offscreen ? 'true' : 'false'}>
 			{#each rows as items, r (r)}
 				{@const group = groupOf(items)}
-				<div class="svc-row">
+				<div class="svc-row" onscroll={(e) => trackSwipe(r, e.currentTarget)}>
 					<div class="svc-track" class:reverse={r % 2 === 1} style="--svc-duration: {group.length * (r % 2 === 1 ? 7.5 : 6.5)}s">
 						<div class="svc-group">
 							{#each group as g, i (i)}
@@ -135,6 +142,12 @@
 						</div>
 					</div>
 				</div>
+				<!-- shows where you are in a hand-swiped row; touch screens only -->
+				{#if items.length > 3}
+					<div class="svc-progress" aria-hidden="true">
+						<span style="transform: translateX({(swiped[r] ?? 0) * 150}%)"></span>
+					</div>
+				{/if}
 			{/each}
 		</div>
 		<button type="button" class="svc-pause" onclick={() => (paused = !paused)} aria-pressed={paused}>
@@ -463,6 +476,67 @@
 	@media (min-width: 1024px) {
 		.svc-title {
 			font-size: 1.0625rem;
+		}
+	}
+
+	.svc-progress {
+		display: none;
+	}
+	/* phones and touch screens: nothing moves by itself. Each row is swiped by hand, snaps to a card,
+	   shows part of the next one as a hint, and answers a press. */
+	@media (hover: none), (max-width: 639px) {
+		.svc-rows {
+			gap: 0.375rem;
+			--svc-card-w: calc((100cqw - var(--svc-gap) * 3) / 3.3);
+		}
+		.svc-track {
+			animation: none;
+			will-change: auto;
+		}
+		.svc-row {
+			overflow-x: auto;
+			overscroll-behavior-x: contain;
+			scroll-snap-type: x mandatory;
+			scroll-padding-inline: 0.75rem;
+			padding-inline: 0.75rem;
+			scrollbar-width: none;
+			-webkit-mask-image: none;
+			mask-image: none;
+		}
+		.svc-row::-webkit-scrollbar {
+			display: none;
+		}
+		.svc-cell {
+			scroll-snap-align: start;
+		}
+		.clone,
+		.decoy,
+		.svc-pause {
+			display: none;
+		}
+		.svc-card {
+			-webkit-tap-highlight-color: transparent;
+		}
+		.svc-card:active {
+			transform: scale(0.96);
+			border-color: var(--color-primary);
+			box-shadow: 0 0 0 2px color-mix(in oklab, var(--color-primary) 55%, transparent);
+		}
+		.svc-progress {
+			display: block;
+			width: 3.5rem;
+			height: 0.25rem;
+			margin: 0 auto 0.5rem;
+			overflow: hidden;
+			border-radius: 9999px;
+			background: var(--color-muted);
+		}
+		.svc-progress span {
+			display: block;
+			width: 40%;
+			height: 100%;
+			border-radius: inherit;
+			background: var(--color-primary);
 		}
 	}
 

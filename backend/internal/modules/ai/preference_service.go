@@ -157,7 +157,7 @@ func (s *AIService) GetPreferenceSummary(ctx context.Context, userID uuid.UUID, 
 		if lang == "en" {
 			return "No preference data available yet."
 		}
-		return "এখনো pickের data not found।"
+		return "এখনো পছন্দের data not found।"
 	}
 
 	var items []string
@@ -180,7 +180,7 @@ func (s *AIService) GetPreferenceSummary(ctx context.Context, userID uuid.UUID, 
 		if lang == "en" {
 			parts = append(parts, "Favorite items: "+strings.Join(top, ", "))
 		} else {
-			parts = append(parts, "pickের food: "+strings.Join(top, ", "))
+			parts = append(parts, "পছন্দের food: "+strings.Join(top, ", "))
 		}
 	}
 
@@ -195,7 +195,7 @@ func (s *AIService) GetPreferenceSummary(ctx context.Context, userID uuid.UUID, 
 		if lang == "en" {
 			parts = append(parts, "Favorite restaurants: "+strings.Join(names, ", "))
 		} else {
-			parts = append(parts, "pickের restaurant: "+strings.Join(names, ", "))
+			parts = append(parts, "পছন্দের restaurant: "+strings.Join(names, ", "))
 		}
 	}
 

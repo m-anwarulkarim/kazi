@@ -62,17 +62,17 @@
   let activeMembers = $derived(
     go?.members?.filter((m) => m.status !== 'removed') ?? []
   );
-  let isMaster = $derived(
-    Boolean(
-      (auth.user?.id && go?.master_user_id === auth.user.id) ||
-      (myMember && myMember.role === 'master')
-    )
-  );
   let myMember = $derived(
     activeMembers.find(
       (m) =>
         (groupOrder.savedSession?.memberId && m.id === groupOrder.savedSession.memberId) ||
         (auth.user?.id && m.user_id === auth.user.id)
+    )
+  );
+  let isMaster = $derived(
+    Boolean(
+      (auth.user?.id && go?.master_user_id === auth.user.id) ||
+      (myMember && myMember.role === 'master')
     )
   );
 
@@ -611,6 +611,11 @@
                     {isBn ? 'রেস্টুরেন্ট থেকে কনফার্মেশনের অপেক্ষায়' : 'Waiting for restaurant confirmation'}
                   </p>
                 </div>
+                {#if go.bill_split_mode !== 'single' && myMember && !isMaster}
+                  <Button class="w-full rounded-xl" href="/group-orders/{go.id}/pay">
+                    {isBn ? 'আমার ভাগ দিন' : 'Pay my share'}
+                  </Button>
+                {/if}
                 {#if go.order_id}
                   <Button
                     class="w-full rounded-xl bg-blue-600 text-white hover:bg-blue-700 cursor-pointer"

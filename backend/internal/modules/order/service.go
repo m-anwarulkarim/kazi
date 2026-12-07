@@ -911,14 +911,28 @@ func (s *orderService) GetRefundClaims(ctx context.Context, status *string, limi
 	return s.repo.GetAllRefundClaims(ctx, status, limit, offset)
 }
 
+// checkClaimStatusChange keeps this path from moving money state: approving credits the wallet and
+// must go through the admin review (PUT /admin/refund-claims/{id}/review), which does both together.
+func checkClaimStatusChange(current, next string) error {
+	if next != "rejected" {
+		return errors.New("approve refunds from the admin refund review, which also credits the money")
+	}
+	if current != "pending" {
+		return errors.New("this refund claim has already been processed")
+	}
+	return nil
+}
+
 func (s *orderService) UpdateRefundClaim(ctx context.Context, id uuid.UUID, req *UpdateRefundClaimRequest, approvedByID uuid.UUID) (*RefundClaim, error) {
 	var claim RefundClaim
 	if err := s.db.WithContext(ctx).First(&claim, "id = ?", id).Error; err != nil {
 		return nil, errors.New("refund claim not found")
 	}
+	if err := checkClaimStatusChange(claim.Status, req.Status); err != nil {
+		return nil, err
+	}
 
 	claim.Status = req.Status
-	claim.ApprovedAmount = ToPaisa(req.ApprovedAmount)
 	claim.ApprovedByID = &approvedByID
 
 	if err := s.repo.UpdateRefundClaim(ctx, &claim); err != nil {
