@@ -27,6 +27,15 @@
     Check,
     Eye,
     User,
+    Download,
+    Archive,
+    Pause,
+    Play,
+    CreditCard,
+    Calendar,
+    TrendingUp,
+    AlertTriangle,
+    Sparkles,
   } from "lucide-svelte";
   import { toast } from "svelte-sonner";
   import { DispatchActions } from "../dispatch/_lib/actions.svelte";
@@ -35,7 +44,7 @@
   import ArchiveAction from "$lib/components/admin/ArchiveAction.svelte";
   import ConfirmDialog from "../dispatch/_components/ConfirmDialog.svelte";
 
-  type Kind = "food" | "ride" | "parcel";
+  type Kind = "food" | "ride" | "parcel" | "service";
   type KindFilter = "all" | Kind;
 
   interface Booking {
@@ -45,9 +54,12 @@
     status: string; // raw per-vertical status
     unified_status: string; // placed | confirmed | preparing | ready | assigned | picked_up | in_transit | delivered | cancelled | refunded
     amount: number; // paisa
+    payment_method?: string;
+    payment_status?: string;
     pickup: string;
     dropoff: string;
     order_type: string;
+    provider_name?: string;
     requires_rider: boolean;
     awaiting_rider: boolean;
     created_at: string;
@@ -64,8 +76,16 @@
     total: number;
     limit: number;
     offset: number;
-    counts: { food: number; ride: number; parcel: number; unassigned: number }; // 30-day headline
-    kind_counts: { food: number; ride: number; parcel: number }; // under the active filters
+    counts: {
+      food: number;
+      ride: number;
+      parcel: number;
+      service?: number;
+      unassigned: number;
+      today_total?: number;
+      today_revenue?: number;
+    }; // 30-day + today headline
+    kind_counts: { food: number; ride: number; parcel: number; service?: number }; // under the active filters
   }
 
   const isBn = $derived(i18n.locale === "bn");
@@ -76,11 +96,16 @@
   let loading = $state(true);
   let error = $state("");
   let type = $state<KindFilter>("all");
+  let verticalFilter = $state("");
   let assigned = $state<"" | "no" | "yes">("");
+  let updatingServiceStatus = $state(false);
   let statusFilter = $state("");
   let q = $state("");
   let dateFrom = $state("");
   let dateTo = $state("");
+  let showArchived = $state(false);
+  let autoRefresh = $state(true);
+  let lastSyncedAt = $state<Date | null>(null);
   let sort = $state<"newest" | "oldest" | "amount_desc" | "amount_asc">(
     "newest",
   );
@@ -90,9 +115,28 @@
   let activeRequestId = 0;
 
   // ── labels ────────────────────────────────────────────────────────────
-  const kindLabel = (k: string) => {
+  const SERVICE_VERTICALS: { v: string; bn: string; en: string }[] = [
+    { v: "home", bn: "হোম সার্ভিস", en: "Home" },
+    { v: "beauty", bn: "বিউটি", en: "Beauty" },
+    { v: "laundry", bn: "লন্ড্রি", en: "Laundry" },
+    { v: "telehealth", bn: "টেলিহেলথ", en: "Telehealth" },
+    { v: "travel", bn: "ট্রাভেল", en: "Travel" },
+    { v: "transport", bn: "ট্রান্সপোর্ট", en: "Transport" },
+    { v: "events", bn: "ইভেন্ট", en: "Events" },
+    { v: "charity", bn: "চ্যারিটি", en: "Charity" },
+  ];
+
+  const verticalLabel = (slug?: string) => {
+    const found = SERVICE_VERTICALS.find((x) => x.v === (slug || "").toLowerCase());
+    if (!found) return isBn ? "সার্ভিস" : "Service";
+    return isBn ? found.bn : found.en;
+  };
+
+  const kindLabel = (k: string, orderType?: string) => {
     if (k === "food") return t('foodmart');
     if (k === "ride") return t('ride');
+    if (k === "parcel") return t('parcel');
+    if (k === "service") return orderType ? verticalLabel(orderType) : (isBn ? "সার্ভিস" : "Services");
     return t('parcel');
   };
 
@@ -101,6 +145,8 @@
     ride: "bg-blue-500/10 text-blue-700 dark:text-blue-400 border border-blue-500/20",
     parcel:
       "bg-purple-500/10 text-purple-700 dark:text-purple-400 border border-purple-500/20",
+    service:
+      "bg-teal-500/10 text-teal-700 dark:text-teal-400 border border-teal-500/20",
   };
 
   const STATUS_META: Record<string, { bn: string; en: string; cls: string }> = {
@@ -179,10 +225,12 @@
     return "none";
   }
 
-  const detailHref = (b: Pick<Booking, "kind" | "id">) =>
+  const detailHref = (b: Pick<Booking, "kind" | "id" | "ref">) =>
     b.kind === "food"
       ? `/admin/orders/${b.id}`
-      : `/admin/bookings/${b.kind}/${b.id}`;
+      : b.kind === "service"
+        ? `/admin/verticals?tab=bookings&q=${encodeURIComponent(b.ref || "")}`
+        : `/admin/bookings/${b.kind}/${b.id}`;
 
   const taka = (paisa: number) => {
     const v = (paisa || 0) / 100;
@@ -198,6 +246,20 @@
       day: "2-digit",
       month: "short",
       year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: true,
+    });
+  }
+
+  function formatBookingDateCompact(iso?: string): string {
+    if (!iso) return "—";
+    const d = new Date(iso);
+    if (isNaN(d.getTime())) return "—";
+    return d.toLocaleString(i18n.intlLocale, {
+      timeZone: i18n.timezone,
+      day: "2-digit",
+      month: "short",
       hour: "2-digit",
       minute: "2-digit",
       hour12: true,
@@ -250,22 +312,154 @@
 
   const hasActiveFilters = $derived(
       type !== "all" ||
+      verticalFilter !== "" ||
       assigned !== "" ||
       statusFilter !== "" ||
       q.trim() !== "" ||
       dateFrom !== "" ||
-      dateTo !== "",
+      dateTo !== "" ||
+      showArchived,
   );
+
+  function localDateStr(d: Date): string {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
+  }
+
+  function applyDatePreset(preset: "all" | "today" | "7d" | "30d") {
+    const now = new Date();
+    if (preset === "all") {
+      dateFrom = "";
+      dateTo = "";
+    } else if (preset === "today") {
+      const today = localDateStr(now);
+      dateFrom = today;
+      dateTo = today;
+    } else if (preset === "7d") {
+      const from = new Date(now);
+      from.setDate(now.getDate() - 6);
+      dateFrom = localDateStr(from);
+      dateTo = localDateStr(now);
+    } else {
+      const from = new Date(now);
+      from.setDate(now.getDate() - 29);
+      dateFrom = localDateStr(from);
+      dateTo = localDateStr(now);
+    }
+    reset();
+  }
+
+  const activeDatePreset = $derived.by<"all" | "today" | "7d" | "30d" | "custom">(() => {
+    if (!dateFrom && !dateTo) return "all";
+    const now = new Date();
+    const today = localDateStr(now);
+    if (dateFrom === today && dateTo === today) return "today";
+    const d7 = new Date(now);
+    d7.setDate(now.getDate() - 6);
+    if (dateFrom === localDateStr(d7) && dateTo === today) return "7d";
+    const d30 = new Date(now);
+    d30.setDate(now.getDate() - 29);
+    if (dateFrom === localDateStr(d30) && dateTo === today) return "30d";
+    return "custom";
+  });
+
+  function awaitingMinutes(b: Booking): number {
+    if (!b.awaiting_rider || !b.created_at) return 0;
+    const ts = Date.parse(b.created_at);
+    if (!Number.isFinite(ts)) return 0;
+    return Math.max(0, Math.floor((Date.now() - ts) / 60000));
+  }
+
+  function formatPaymentMethod(pm?: string): string {
+    const v = (pm || "").trim().toLowerCase();
+    if (!v) return "";
+    if (v === "cod" || v === "cash" || v === "cash_on_delivery") return "COD";
+    if (v === "bkash") return "bKash";
+    if (v === "nagad") return "Nagad";
+    if (v === "rocket") return "Rocket";
+    if (v === "wallet") return isBn ? "ওয়ালেট" : "Wallet";
+    if (v === "card" || v === "sslcommerz") return "Online";
+    return v.toUpperCase();
+  }
+
+  function exportCsv() {
+    const rows = data?.items ?? [];
+    if (rows.length === 0) {
+      toast.info(isBn ? "এক্সপোর্ট করার মতো কোনো বুকিং নেই" : "No bookings to export");
+      return;
+    }
+    const headers = [
+      "Type",
+      "Reference",
+      "Status",
+      "Customer",
+      "Customer Phone",
+      "Pickup",
+      "Dropoff",
+      "Rider",
+      "Rider Phone",
+      "Amount (BDT)",
+      "Payment Method",
+      "Payment Status",
+      "Created At",
+    ];
+    const esc = (v: unknown) => {
+      const s = String(v ?? "").replace(/"/g, '""');
+      return `"${s}"`;
+    };
+    const lines = [
+      headers.map(esc).join(","),
+      ...rows.map((b) =>
+        [
+          b.kind,
+          b.ref,
+          b.unified_status,
+          b.customer_name,
+          b.customer_phone,
+          b.pickup,
+          b.dropoff,
+          b.driver_name,
+          b.driver_phone,
+          ((b.amount || 0) / 100).toFixed(2),
+          b.payment_method || "",
+          b.payment_status || "",
+          b.created_at,
+        ]
+          .map(esc)
+          .join(","),
+      ),
+    ];
+    const blob = new Blob(["\uFEFF" + lines.join("\r\n")], {
+      type: "text/csv;charset=utf-8;",
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `kazi-bookings-${localDateStr(new Date())}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    toast.success(
+      isBn
+        ? `${formatNumber(rows.length)}টি বুকিং CSV হিসেবে ডাউনলোড হয়েছে`
+        : `Exported ${rows.length} bookings to CSV`,
+    );
+  }
 
   // ── URL <-> filter state ──────────────────────────────────────────────
   function syncUrl() {
     const p = new URLSearchParams();
     if (type !== "all") p.set("type", type);
+    if (type === "service" && verticalFilter) p.set("vertical", verticalFilter);
     if (assigned) p.set("assigned", assigned);
     if (statusFilter) p.set("status", statusFilter);
     if (q.trim()) p.set("q", q.trim());
     if (dateFrom) p.set("date_from", dateFrom);
     if (dateTo) p.set("date_to", dateTo);
+    if (showArchived) p.set("archived", "1");
     if (sort !== "newest") p.set("sort", sort);
     if (offset > 0) p.set("offset", String(offset));
     if (PAGE !== 30) p.set("limit", String(PAGE));
@@ -280,13 +474,16 @@
   function readFiltersFromUrl() {
     const sp = page.url.searchParams;
     const t = sp.get("type");
-    type = t === "food" || t === "ride" || t === "parcel" ? t : "all";
+    type = t === "food" || t === "ride" || t === "parcel" || t === "service" ? t : "all";
+    const v = sp.get("vertical") || "";
+    verticalFilter = SERVICE_VERTICALS.some((x) => x.v === v) ? v : "";
     const a = sp.get("assigned");
     assigned = a === "no" || a === "yes" ? a : "";
     statusFilter = sp.get("status") || "";
     q = sp.get("q") || "";
     dateFrom = sp.get("date_from") || "";
     dateTo = sp.get("date_to") || "";
+    showArchived = sp.get("archived") === "1" || sp.get("archived") === "true";
     const s = sp.get("sort");
     sort =
       s === "oldest" || s === "amount_desc" || s === "amount_asc"
@@ -305,11 +502,13 @@
       offset: String(pageOffset),
       sort,
     });
+    if (type === "service" && verticalFilter) p.set("vertical", verticalFilter);
     if (assigned) p.set("assigned", assigned);
     if (statusFilter) p.set("status", statusFilter);
     if (q.trim()) p.set("q", q.trim());
     if (dateFrom) p.set("date_from", dateFrom);
     if (dateTo) p.set("date_to", dateTo);
+    if (showArchived) p.set("archived", "1");
     return p;
   }
 
@@ -332,6 +531,7 @@
           return;
         }
         data = d;
+        lastSyncedAt = new Date();
         error = "";
       } else if (!silent || !data) {
         error =
@@ -360,10 +560,35 @@
 
   function setType(k: KindFilter) {
     type = k;
+    if (k !== "service") verticalFilter = "";
     // drop a status that does not exist for the newly selected vertical
     if (statusFilter && !statusOptions.some((o) => o.v === statusFilter))
       statusFilter = "";
     reset();
+  }
+
+  async function updateServiceBookingStatus(b: Booking, nextStatus: string) {
+    if (updatingServiceStatus) return;
+    updatingServiceStatus = true;
+    try {
+      const res = await api.put(`/admin/verticals/bookings/${b.id}/status`, {
+        status: nextStatus,
+      });
+      if (res.success) {
+        toast.success(
+          isBn
+            ? `${b.ref} — স্ট্যাটাস "${nextStatus}" এ আপডেট হয়েছে`
+            : `${b.ref} — status updated to ${nextStatus}`,
+        );
+        await load(true);
+      } else {
+        toast.error(res.error || (isBn ? "স্ট্যাটাস আপডেট করা যায়নি" : "Failed to update status"));
+      }
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Failed to update status");
+    } finally {
+      updatingServiceStatus = false;
+    }
   }
 
   function goTo(newOffset: number) {
@@ -384,11 +609,13 @@
 
   function clearAllFilters() {
     type = "all";
+    verticalFilter = "";
     assigned = "";
     statusFilter = "";
     q = "";
     dateFrom = "";
     dateTo = "";
+    showArchived = false;
     sort = "newest";
     reset();
   }
@@ -426,6 +653,7 @@
     food: "order",
     ride: "ride",
     parcel: "parcel",
+    service: "service",
   } as const;
   const actions = new DispatchActions(() => load(true));
   let pickedDriverId = $state("");
@@ -512,12 +740,12 @@
 
   // ── lifecycle ─────────────────────────────────────────────────────────
   function tick20s() {
-    // don't poll in a background tab or while a manual load is in flight
-    if (document.hidden || loading) return;
+    // don't poll in a background tab, when paused, or while a manual load is in flight
+    if (!autoRefresh || document.hidden || loading) return;
     load(true);
   }
   function onVisibility() {
-    if (!document.hidden) load(true);
+    if (autoRefresh && !document.hidden) load(true);
   }
   function onPopState() {
     readFiltersFromUrl();
@@ -557,7 +785,7 @@
   >
 </svelte:head>
 
-{#snippet kindBadge(k: string, size: "sm" | "md")}
+{#snippet kindBadge(k: string, size: "sm" | "md", orderType?: string)}
   <span
     class="inline-flex items-center gap-1.5 rounded-lg font-bold shrink-0 {size ===
     'sm'
@@ -569,10 +797,12 @@
       <ShoppingBag class="w-3.5 h-3.5 shrink-0" />
     {:else if k === "ride"}
       <Car class="w-3.5 h-3.5 shrink-0" />
+    {:else if k === "service"}
+      <Sparkles class="w-3.5 h-3.5 shrink-0" />
     {:else}
       <Package class="w-3.5 h-3.5 shrink-0" />
     {/if}
-    <span>{kindLabel(k)}</span>
+    <span>{kindLabel(k, orderType)}</span>
   </span>
 {/snippet}
 
@@ -639,9 +869,20 @@
         <span>{t('assign')}</span>
       </button>
     {:else if rs === "not_needed"}
-      <span class="text-[10px] font-semibold text-slate-400 whitespace-nowrap">
-        {t('no_rider_needed')}
-      </span>
+      {#if b.kind === "service" && b.provider_name}
+        <div class="min-w-0">
+          <div class="text-[11px] font-bold text-slate-700 dark:text-slate-200 truncate max-w-[115px]" title={b.provider_name}>
+            {b.provider_name}
+          </div>
+          <div class="text-[9px] font-semibold text-slate-400 whitespace-nowrap">
+            {t('no_rider_needed')}
+          </div>
+        </div>
+      {:else}
+        <span class="text-[10px] font-semibold text-slate-400 whitespace-nowrap">
+          {t('no_rider_needed')}
+        </span>
+      {/if}
     {:else if rs === "merchant"}
       <span class="text-[10px] font-semibold text-slate-400 whitespace-nowrap">
         {t('awaiting_merchant')}
@@ -653,6 +894,243 @@
 {/snippet}
 
 <div class="space-y-4 sm:space-y-5 max-w-7xl mx-auto">
+  <!-- Executive Page Header -->
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div class="min-w-0">
+      <div class="flex items-center gap-2.5 flex-wrap">
+        <div
+          class="w-9 h-9 rounded-xl bg-[#5B4DFF]/10 dark:bg-indigo-500/15 text-[#5B4DFF] dark:text-indigo-400 flex items-center justify-center shrink-0"
+        >
+          <ClipboardList class="w-5 h-5" />
+        </div>
+        <div>
+          <h1
+            class="text-lg sm:text-xl font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-2"
+          >
+            <span>{t('all_bookings_orders')}</span>
+            {#if showArchived}
+              <Badge
+                variant="outline"
+                class="bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 text-[10px] font-bold"
+              >
+                {isBn ? "আর্কাইভড" : "Archived"}
+              </Badge>
+            {/if}
+          </h1>
+          <p class="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400">
+            {isBn
+              ? "ফুড, মার্ট, রাইড, পার্সেল ও ৮টি সার্ভিস ভার্টিক্যাল — একক রিয়েল-টাইম অপারেশন মনিটর"
+              : "Unified real-time operations monitor for Food, Mart, Rides, Parcels & Services"}
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2 flex-wrap">
+      <!-- Live Polling Toggle -->
+      <button
+        type="button"
+        onclick={() => (autoRefresh = !autoRefresh)}
+        title={isBn
+          ? "প্রতি ২০ সেকেন্ডে অটো-রিফ্রেশ চালু/বন্ধ করুন"
+          : "Toggle 20s auto-refresh"}
+        class="h-9 px-3 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors {autoRefresh
+          ? 'border-emerald-200 dark:border-emerald-500/30 bg-emerald-50/70 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+          : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-500 dark:text-slate-400'}"
+      >
+        <span
+          class="w-2 h-2 rounded-full {autoRefresh
+            ? 'bg-emerald-500 animate-pulse'
+            : 'bg-slate-400'}"
+        ></span>
+        <span>{autoRefresh ? (isBn ? "লাইভ • ২০সে." : "Live • 20s") : isBn ? "পজ করা" : "Paused"}</span>
+        {#if autoRefresh}
+          <Pause class="w-3 h-3 opacity-70" />
+        {:else}
+          <Play class="w-3 h-3 opacity-70" />
+        {/if}
+      </button>
+
+      <!-- Active / Archived Toggle -->
+      <button
+        type="button"
+        onclick={() => {
+          showArchived = !showArchived;
+          reset();
+        }}
+        class="h-9 px-3 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors {showArchived
+          ? 'border-[#5B4DFF] bg-[#5B4DFF]/10 text-[#5B4DFF] dark:text-indigo-300'
+          : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'}"
+      >
+        <Archive class="w-3.5 h-3.5" />
+        <span>{showArchived ? (isBn ? "সক্রিয় তালিকা" : "Active List") : isBn ? "আর্কাইভ" : "Archived"}</span>
+      </button>
+
+      <!-- CSV Export -->
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        onclick={exportCsv}
+        disabled={!data || data.items.length === 0}
+        class="h-9 px-3 rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold cursor-pointer gap-1.5"
+      >
+        <Download class="w-3.5 h-3.5 text-slate-500" />
+        <span>CSV</span>
+      </Button>
+
+      <a
+        href="/admin/dispatch"
+        class="h-9 px-3.5 rounded-xl bg-[#5B4DFF] hover:bg-[#4838f5] text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-sm shadow-[#5B4DFF]/25 cursor-pointer whitespace-nowrap"
+      >
+        <Bike class="w-3.5 h-3.5" />
+        <span>{t('dispatch_center')}</span>
+      </a>
+    </div>
+  </div>
+
+  <!-- 4 Interactive KPI Summary Cards -->
+  {#if data?.counts}
+    {@const c = data.counts}
+    {@const total30d = (c.food || 0) + (c.ride || 0) + (c.parcel || 0) + (c.service || 0)}
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <!-- Today's Volume & Revenue -->
+      <button
+        type="button"
+        onclick={() => applyDatePreset(activeDatePreset === "today" ? "all" : "today")}
+        class="text-left p-3.5 sm:p-4 rounded-2xl border bg-white dark:bg-slate-900 shadow-2xs hover:border-[#5B4DFF]/50 transition-all cursor-pointer {activeDatePreset ===
+        'today'
+          ? 'border-[#5B4DFF] ring-1 ring-[#5B4DFF]/30'
+          : 'border-slate-200/80 dark:border-slate-800'}"
+      >
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+            {isBn ? "আজকের বুকিং ও আয়" : "Today's Bookings"}
+          </span>
+          <div class="w-8 h-8 rounded-xl bg-indigo-50 dark:bg-indigo-500/15 text-[#5B4DFF] dark:text-indigo-400 flex items-center justify-center shrink-0">
+            <TrendingUp class="w-4 h-4" />
+          </div>
+        </div>
+        <div class="mt-2 flex items-baseline gap-2 flex-wrap">
+          <span class="text-xl sm:text-2xl font-black text-slate-900 dark:text-white font-mono">
+            {formatNumber(c.today_total ?? 0)}
+          </span>
+          <span class="text-xs font-bold text-emerald-600 dark:text-emerald-400 font-mono">
+            {taka(c.today_revenue ?? 0)}
+          </span>
+        </div>
+        <div class="text-[10px] text-slate-400 mt-1">
+          {isBn ? `গত ৩০ দিনে মোট ${formatNumber(total30d)}টি` : `${formatNumber(total30d)} in last 30 days`}
+        </div>
+      </button>
+
+      <!-- Awaiting Rider (Actionable Queue) -->
+      <button
+        type="button"
+        onclick={() => {
+          assigned = assigned === "no" ? "" : "no";
+          showArchived = false;
+          reset();
+        }}
+        class="text-left p-3.5 sm:p-4 rounded-2xl border bg-white dark:bg-slate-900 shadow-2xs transition-all cursor-pointer {assigned ===
+        'no'
+          ? 'border-rose-500 ring-1 ring-rose-500/30 bg-rose-50/30 dark:bg-rose-950/20'
+          : (c.unassigned || 0) > 0
+            ? 'border-rose-200/90 dark:border-rose-900/50 hover:border-rose-400'
+            : 'border-slate-200/80 dark:border-slate-800 hover:border-slate-300'}"
+      >
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+            {isBn ? "রাইডার অপেক্ষমাণ" : "Awaiting Rider"}
+          </span>
+          <div
+            class="w-8 h-8 rounded-xl flex items-center justify-center shrink-0 {(c.unassigned || 0) >
+            0
+              ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
+              : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'}"
+          >
+            <Bike class="w-4 h-4" />
+          </div>
+        </div>
+        <div class="mt-2 flex items-center gap-2">
+          <span
+            class="text-xl sm:text-2xl font-black font-mono {(c.unassigned || 0) > 0
+              ? 'text-rose-600 dark:text-rose-400'
+              : 'text-emerald-600 dark:text-emerald-400'}"
+          >
+            {formatNumber(c.unassigned || 0)}
+          </span>
+          {#if (c.unassigned || 0) > 0}
+            <span class="w-2 h-2 rounded-full bg-rose-500 animate-pulse"></span>
+          {/if}
+        </div>
+        <div class="text-[10px] text-slate-400 mt-1">
+          {(c.unassigned || 0) > 0
+            ? isBn
+              ? "ক্লিক করে দ্রুত রাইডার অ্যাসাইন করুন"
+              : "Click to filter & assign riders"
+            : isBn
+              ? "সব অ্যাক্টিভ বুকিংয়ে রাইডার যুক্ত"
+              : "All active bookings covered"}
+        </div>
+      </button>
+
+      <!-- Food & Mart (30d) -->
+      <button
+        type="button"
+        onclick={() => setType(type === "food" ? "all" : "food")}
+        class="text-left p-3.5 sm:p-4 rounded-2xl border bg-white dark:bg-slate-900 shadow-2xs hover:border-amber-400/70 transition-all cursor-pointer {type ===
+        'food'
+          ? 'border-amber-500 ring-1 ring-amber-500/30'
+          : 'border-slate-200/80 dark:border-slate-800'}"
+      >
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+            {isBn ? "ফুড ও মার্ট (৩০ দিন)" : "Food & Mart (30d)"}
+          </span>
+          <div class="w-8 h-8 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+            <ShoppingBag class="w-4 h-4" />
+          </div>
+        </div>
+        <div class="mt-2 text-xl sm:text-2xl font-black text-slate-900 dark:text-white font-mono">
+          {formatNumber(c.food || 0)}
+        </div>
+        <div class="text-[10px] text-slate-400 mt-1">
+          {isBn ? "রেস্টুরেন্ট, সুপারশপ ও ফার্মেসি" : "Restaurants, Mart & Pharmacy"}
+        </div>
+      </button>
+
+      <!-- Rides, Parcels & Services (30d) -->
+      <button
+        type="button"
+        onclick={() => setType(type === "ride" ? "parcel" : type === "parcel" ? "service" : type === "service" ? "all" : "ride")}
+        class="text-left p-3.5 sm:p-4 rounded-2xl border bg-white dark:bg-slate-900 shadow-2xs hover:border-blue-400/70 transition-all cursor-pointer {type ===
+          'ride' || type === 'parcel' || type === 'service'
+          ? 'border-blue-500 ring-1 ring-blue-500/30'
+          : 'border-slate-200/80 dark:border-slate-800'}"
+      >
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+            {isBn ? "রাইড, পার্সেল ও সার্ভিস (৩০ দিন)" : "Rides, Parcels & Services (30d)"}
+          </span>
+          <div class="w-8 h-8 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+            <Car class="w-4 h-4" />
+          </div>
+        </div>
+        <div class="mt-2 text-xl sm:text-2xl font-black text-slate-900 dark:text-white font-mono">
+          {formatNumber((c.ride || 0) + (c.parcel || 0) + (c.service || 0))}
+        </div>
+        <div class="text-[10px] text-slate-400 mt-1 flex items-center gap-1.5 flex-wrap font-semibold">
+          <span class="text-blue-600 dark:text-blue-400">{isBn ? "রাইড" : "Ride"}: {formatNumber(c.ride || 0)}</span>
+          <span>•</span>
+          <span class="text-purple-600 dark:text-purple-400">{isBn ? "পার্সেল" : "Parcel"}: {formatNumber(c.parcel || 0)}</span>
+          <span>•</span>
+          <span class="text-teal-600 dark:text-teal-400">{isBn ? "সার্ভিস" : "Services"}: {formatNumber(c.service || 0)}</span>
+        </div>
+      </button>
+    </div>
+  {/if}
+
   <!-- Filters -->
   <Card
     class="rounded-2xl border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs"
@@ -666,7 +1144,7 @@
           role="group"
           aria-label={t('booking_type')}
         >
-          {#each ["all", "food", "ride", "parcel"] as k (k)}
+          {#each ["all", "food", "ride", "parcel", "service"] as k (k)}
             {@const isSelected = type === k}
             <button
               type="button"
@@ -682,6 +1160,8 @@
                 <Car class="w-3.5 h-3.5" />
               {:else if k === "parcel"}
                 <Package class="w-3.5 h-3.5" />
+              {:else if k === "service"}
+                <Sparkles class="w-3.5 h-3.5" />
               {/if}
               <span
                 >{k === "all"
@@ -691,16 +1171,17 @@
               {#if data}
                 {@const n =
                   k === "all"
-                    ? data.kind_counts.food +
-                      data.kind_counts.ride +
-                      data.kind_counts.parcel
-                    : data.kind_counts[k as Kind]}
+                    ? (data.kind_counts.food || 0) +
+                      (data.kind_counts.ride || 0) +
+                      (data.kind_counts.parcel || 0) +
+                      (data.kind_counts.service || 0)
+                    : (data.kind_counts[k as Kind] || 0)}
                 <span
                   class="text-[10px] font-mono px-1.5 rounded-full {isSelected
                     ? 'bg-white/20 text-white'
                     : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-400'}"
                 >
-                  {formatNumber(n || 0)}
+                  {formatNumber(n)}
                 </span>
               {/if}
             </button>
@@ -710,6 +1191,19 @@
         <div
           class="grid grid-cols-2 sm:flex sm:flex-wrap sm:items-center gap-2"
         >
+          {#if type === "service"}
+            <select
+              bind:value={verticalFilter}
+              onchange={reset}
+              aria-label={isBn ? "সার্ভিস ভার্টিক্যাল" : "Service vertical"}
+              class={selectCls}
+            >
+              <option value="">{isBn ? "সব সার্ভিস (৮টি)" : "All Verticals"}</option>
+              {#each SERVICE_VERTICALS as sv (sv.v)}
+                <option value={sv.v}>{isBn ? sv.bn : sv.en}</option>
+              {/each}
+            </select>
+          {/if}
           <select
             bind:value={assigned}
             onchange={reset}
@@ -791,9 +1285,29 @@
           {/if}
         </div>
         <div class="flex items-center gap-2 flex-wrap sm:flex-nowrap">
+          <div class="inline-flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl shrink-0">
+            {#each [
+              { id: "all", bn: "সব", en: "All" },
+              { id: "today", bn: "আজ", en: "Today" },
+              { id: "7d", bn: "৭ দিন", en: "7d" },
+              { id: "30d", bn: "৩০ দিন", en: "30d" },
+            ] as p (p.id)}
+              <button
+                type="button"
+                onclick={() => applyDatePreset(p.id as "all" | "today" | "7d" | "30d")}
+                class="px-2.5 h-7 rounded-lg text-[11px] font-bold transition-all cursor-pointer {activeDatePreset ===
+                p.id
+                  ? 'bg-white dark:bg-slate-900 text-[#5B4DFF] shadow-2xs'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'}"
+              >
+                {isBn ? p.bn : p.en}
+              </button>
+            {/each}
+          </div>
           <label
             class="flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 flex-1 sm:flex-none"
           >
+            <Calendar class="w-3.5 h-3.5 text-slate-400 shrink-0 hidden sm:inline" />
             <span class="shrink-0">{t('from')}</span>
             <input
               type="date"
@@ -821,7 +1335,7 @@
             size="sm"
             onclick={() => load()}
             disabled={loading}
-            class="h-10 px-3.5 rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold cursor-pointer gap-1.5"
+            class="h-9 px-3 rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold cursor-pointer gap-1.5"
           >
             <RefreshCw
               class="w-3.5 h-3.5 {loading
@@ -830,13 +1344,6 @@
             />
             <span>{t('refresh')}</span>
           </Button>
-          <a
-            href="/admin/dispatch"
-            class="h-10 px-3.5 rounded-xl bg-[#5B4DFF] hover:bg-[#4838f5] text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-sm shadow-[#5B4DFF]/25 cursor-pointer whitespace-nowrap"
-          >
-            <Bike class="w-3.5 h-3.5" />
-            <span>{t('dispatch_center')}</span>
-          </a>
         </div>
       </div>
     </CardContent>
@@ -899,11 +1406,16 @@
           <div class="p-3.5 space-y-2.5 text-left">
             <div class="flex items-center justify-between gap-2">
               <div class="flex items-center gap-2 min-w-0">
-                {@render kindBadge(b.kind, "sm")}
+                {@render kindBadge(b.kind, "sm", b.order_type)}
                 <span
                   class="font-mono font-black text-xs text-[#5B4DFF] truncate"
                   >{b.ref}</span
                 >
+                {#if b.kind === "food" && b.ref?.startsWith("GRP-")}
+                  <span class="px-1.5 py-0.5 rounded bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 text-[9px] font-bold shrink-0">
+                    {isBn ? "গ্রুপ" : "Group"}
+                  </span>
+                {/if}
               </div>
               <Badge
                 class="border font-bold text-[10px] px-2 py-0.5 shrink-0 {stBadge.class}"
@@ -1086,37 +1598,46 @@
           {:else}
             {#each data.items as b (b.kind + b.id)}
               {@const stBadge = statusBadgeProps(b)}
+              {@const waitMin = awaitingMinutes(b)}
+              {@const pmLabel = formatPaymentMethod(b.payment_method)}
               <!-- Mouse convenience only: every action is also reachable by keyboard via the Ref / Quick / View controls in this row. -->
               <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
               <tr
                 onclick={() => openDrawer(b)}
                 class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors group cursor-pointer"
               >
-                <td class="py-2.5 sm:py-3 px-2 sm:px-2.5 lg:px-3"
-                  >{@render kindBadge(b.kind, "sm")}</td
+                <td class="py-2.5 sm:py-3 px-2 sm:px-2.5"
+                  >{@render kindBadge(b.kind, "sm", b.order_type)}</td
                 >
 
-                <td class="py-2.5 sm:py-3 px-2 sm:px-2.5 lg:px-3 font-mono">
-                  <button
-                    type="button"
-                    onclick={(e) => copyRef(b.ref, e)}
-                    class="font-black text-[#5B4DFF] hover:underline flex items-center gap-1 cursor-pointer text-xs"
-                    title={t('click_to_copy_reference')}
-                  >
-                    <span class="truncate">{b.ref}</span>
-                    {#if copiedRef === b.ref}
-                      <Check class="w-3 h-3 text-emerald-600 shrink-0" />
-                    {:else}
-                      <Copy
-                        class="w-3 h-3 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity shrink-0"
-                      />
+                <td class="py-2.5 sm:py-3 px-2 sm:px-2.5 font-mono">
+                  <div class="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onclick={(e) => copyRef(b.ref, e)}
+                      class="font-black text-[#5B4DFF] hover:underline flex items-center gap-1 cursor-pointer text-xs"
+                      title={t('click_to_copy_reference')}
+                    >
+                      <span class="truncate max-w-[125px]">{b.ref}</span>
+                      {#if copiedRef === b.ref}
+                        <Check class="w-3 h-3 text-emerald-600 shrink-0" />
+                      {:else}
+                        <Copy
+                          class="w-3 h-3 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity shrink-0"
+                        />
+                      {/if}
+                    </button>
+                    {#if b.kind === "food" && b.ref?.startsWith("GRP-")}
+                      <span class="px-1 py-0.5 rounded bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 text-[9px] font-bold shrink-0">
+                        {isBn ? "গ্রুপ" : "Group"}
+                      </span>
                     {/if}
-                  </button>
+                  </div>
                 </td>
 
-                <td class="py-2.5 sm:py-3 px-2 sm:px-2.5 lg:px-3">
+                <td class="py-2.5 sm:py-3 px-2 sm:px-2.5">
                   <div
-                    class="font-bold text-slate-900 dark:text-white truncate max-w-[110px] lg:max-w-[140px] xl:max-w-[170px]"
+                    class="font-bold text-slate-900 dark:text-white truncate max-w-[105px] lg:max-w-[130px] xl:max-w-[155px]"
                     title={b.customer_name || "Customer"}
                   >
                     {b.customer_name || (t('admin_col_customer'))}
@@ -1129,7 +1650,7 @@
                 </td>
 
                 <td
-                  class="py-2.5 sm:py-3 px-2 sm:px-2.5 lg:px-3 min-w-[140px] max-w-[180px] lg:max-w-[220px] xl:max-w-[260px]"
+                  class="py-2.5 sm:py-3 px-2 sm:px-2.5 min-w-[130px] max-w-[165px] lg:max-w-[200px] xl:max-w-[235px]"
                 >
                   <div
                     class="text-xs text-slate-700 dark:text-slate-300 truncate font-medium flex items-center gap-1"
@@ -1151,29 +1672,52 @@
                 <td
                   class="py-2.5 sm:py-3 px-2 sm:px-2.5 lg:px-3 whitespace-nowrap"
                 >
-                  <Badge
-                    class="border font-bold text-[10px] px-2 py-0.5 {stBadge.class}"
-                    >{stBadge.label}</Badge
-                  >
-                  <div class="mt-1">{@render rowArchive(b)}</div>
+                  <div class="flex flex-col items-start gap-1">
+                    <Badge
+                      class="border font-bold text-[10px] px-2 py-0.5 {stBadge.class}"
+                      >{stBadge.label}</Badge
+                    >
+                    {#if waitMin >= 10}
+                      <span
+                        class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20 text-[9px] font-bold"
+                        title={isBn ? "দীর্ঘক্ষণ রাইডার অপেক্ষমাণ (SLA)" : "Long rider wait (SLA)"}
+                      >
+                        <AlertTriangle class="w-2.5 h-2.5" />
+                        <span>{formatNumber(waitMin)}{isBn ? " মি. অপেক্ষা" : "m wait"}</span>
+                      </span>
+                    {/if}
+                    <div>{@render rowArchive(b)}</div>
+                  </div>
                 </td>
 
                 <td
                   class="py-2.5 sm:py-3 px-2 sm:px-2.5 lg:px-3 text-right whitespace-nowrap"
                 >
                   <span
-                    class="text-xs sm:text-sm font-black text-slate-900 dark:text-white font-mono"
+                    class="text-xs sm:text-sm font-black text-slate-900 dark:text-white font-mono block"
                     >{taka(b.amount)}</span
                   >
+                  {#if pmLabel}
+                    <span
+                      class="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-500 dark:text-slate-400 mt-0.5"
+                    >
+                      <CreditCard class="w-2.5 h-2.5" />
+                      <span>{pmLabel}</span>
+                      {#if b.payment_status === "paid"}
+                        <span class="text-emerald-600 dark:text-emerald-400 font-bold">• {isBn ? "পেইড" : "Paid"}</span>
+                      {/if}
+                    </span>
+                  {/if}
                 </td>
 
                 <td
-                  class="py-2.5 sm:py-3 px-2 sm:px-2.5 lg:px-3 whitespace-nowrap text-slate-500 dark:text-slate-400"
+                  class="py-2.5 sm:py-3 px-2 whitespace-nowrap text-slate-500 dark:text-slate-400"
+                  title={formatBookingDate(b.created_at)}
                 >
                   <div
                     class="text-[11px] font-semibold text-slate-800 dark:text-slate-200"
                   >
-                    {formatBookingDate(b.created_at)}
+                    {formatBookingDateCompact(b.created_at)}
                   </div>
                   <div
                     class="text-[10px] text-slate-400 flex items-center gap-1 mt-0.5"
@@ -1304,7 +1848,7 @@
         class="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3 bg-slate-50/70 dark:bg-slate-800/50"
       >
         <div class="flex items-center gap-2 min-w-0">
-          {@render kindBadge(selectedBooking.kind, "md")}
+          {@render kindBadge(selectedBooking.kind, "md", selectedBooking.order_type)}
           <Badge class="border font-bold text-xs px-2.5 py-1 {st.class}"
             >{st.label}</Badge
           >
@@ -1397,7 +1941,9 @@
                 >
                   {selectedBooking.kind === "food"
                     ? t('merchant_pickup')
-                    : t('pickup_address')}
+                    : selectedBooking.kind === "service"
+                      ? (isBn ? "সার্ভিস" : "Service")
+                      : t('pickup_address')}
                 </span>
                 <div
                   class="text-xs font-bold text-slate-900 dark:text-white mt-0.5 break-words"
@@ -1523,8 +2069,19 @@
               </div>
             </div>
           {:else if riderState(selectedBooking) === "not_needed"}
-            <div class="text-xs text-slate-500 italic">
-              {t('this_order_pickup_dinein_does_not_need_a_rider')}
+            <div class="space-y-1">
+              {#if selectedBooking.kind === "service" && selectedBooking.provider_name}
+                <div class="text-xs font-bold text-slate-900 dark:text-white">
+                  {isBn ? "প্রোভাইডার: " : "Provider: "}{selectedBooking.provider_name}
+                </div>
+              {/if}
+              <div class="text-xs text-slate-500 italic">
+                {selectedBooking.kind === "service"
+                  ? (isBn
+                      ? "এই সার্ভিস ভার্টিক্যালের জন্য ডেলিভারি রাইডার প্রয়োজন নেই।"
+                      : "This service vertical does not require a delivery rider.")
+                  : t('this_order_pickup_dinein_does_not_need_a_rider')}
+              </div>
             </div>
           {:else if riderState(selectedBooking) === "merchant"}
             <div class="text-xs text-slate-500 italic">
@@ -1548,6 +2105,41 @@
             </div>
           {/if}
         </div>
+
+        {#if selectedBooking.kind === "service"}
+          <div
+            class="p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-800/40 space-y-2.5"
+          >
+            <div
+              class="text-[11px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5"
+            >
+              <Sparkles class="w-3.5 h-3.5 text-teal-500" />
+              <span>{isBn ? "কুইক স্ট্যাটাস আপডেট" : "Quick Status Update"}</span>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              {#each [
+                { v: "confirmed", bn: "কনফার্মড", en: "Confirmed" },
+                { v: "in_progress", bn: "চলমান", en: "In Progress" },
+                { v: "completed", bn: "সম্পন্ন", en: "Completed" },
+                { v: "cancelled", bn: "বাতিল", en: "Cancelled" },
+              ] as opt (opt.v)}
+                {@const isCurrent = selectedBooking.status === opt.v}
+                <button
+                  type="button"
+                  disabled={updatingServiceStatus || isCurrent}
+                  onclick={() => updateServiceBookingStatus(selectedBooking!, opt.v)}
+                  class="px-3 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed {isCurrent
+                    ? 'border-[#5B4DFF] bg-[#5B4DFF]/10 text-[#5B4DFF]'
+                    : opt.v === 'cancelled'
+                      ? 'border-rose-200 dark:border-rose-900/50 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30'
+                      : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-[#5B4DFF] hover:text-[#5B4DFF]'}"
+                >
+                  {isBn ? opt.bn : opt.en}
+                </button>
+              {/each}
+            </div>
+          </div>
+        {/if}
       </div>
 
       <div
@@ -1560,7 +2152,9 @@
           <span>
             {selectedBooking.kind === "food"
               ? t('open_order_management')
-              : t('open_full_details')}
+              : selectedBooking.kind === "service"
+                ? (isBn ? "সার্ভিস ভার্টিক্যালে দেখুন" : "Open in Service Verticals")
+                : t('open_full_details')}
           </span>
           <ArrowRight class="w-4 h-4" />
         </a>

@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -22,6 +23,30 @@ import (
 var validVerticalSlugs = map[string]bool{
 	"home": true, "beauty": true, "laundry": true, "telehealth": true,
 	"travel": true, "transport": true, "events": true, "charity": true,
+}
+
+var allowedVerticalDomainTables = map[string]bool{
+	"home_service_bookings": true,
+	"telehealth_sessions":   true,
+	"event_tickets":         true,
+	"transport_tickets":     true,
+	"travel_bookings":       true,
+}
+
+var verticalsSchemaOnce sync.Once
+
+func ensureVerticalsAdminSchema(db *gorm.DB) {
+	if db == nil {
+		return
+	}
+	verticalsSchemaOnce.Do(func() {
+		_ = db.Exec(`ALTER TABLE service_bookings ADD COLUMN IF NOT EXISTS cancel_reason TEXT`).Error
+		_ = db.Exec(`ALTER TABLE service_bookings ADD COLUMN IF NOT EXISTS driver_id UUID REFERENCES drivers(id) ON DELETE SET NULL`).Error
+		_ = db.Exec(`ALTER TABLE service_bookings ADD COLUMN IF NOT EXISTS archived_at TIMESTAMPTZ`).Error
+		_ = db.Exec(`ALTER TABLE service_bookings ADD COLUMN IF NOT EXISTS archived_by UUID REFERENCES users(id) ON DELETE SET NULL`).Error
+		_ = db.Exec(`ALTER TABLE service_bookings ADD COLUMN IF NOT EXISTS archive_reason TEXT`).Error
+		_ = db.Exec(`CREATE INDEX IF NOT EXISTS idx_service_bookings_vertical_status_created ON service_bookings (vertical, status, created_at DESC)`).Error
+	})
 }
 
 func generateShortVerticalCode(prefix string) string {
@@ -848,7 +873,8 @@ func (h *Handler) CreateBooking(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (h *Handler) cancelVerticalBookingTx(tx *gorm.DB, bookingID uuid.UUID, actorID uuid.UUID, isAdmin bool) error {
+func (h *Handler) cancelVerticalBookingTx(tx *gorm.DB, bookingID uuid.UUID, actorID uuid.UUID, isAdmin bool, cancelReason string) error {
+	ensureVerticalsAdminSchema(tx)
 	var sb struct {
 		ID             uuid.UUID
 		UserID         uuid.UUID
@@ -897,10 +923,14 @@ func (h *Handler) cancelVerticalBookingTx(tx *gorm.DB, bookingID uuid.UUID, acto
 		}
 	}
 
-	if err := tx.Exec(`UPDATE service_bookings SET status = 'cancelled', payment_status = ?, updated_at = now() WHERE id = ?`, newPayStatus, sb.ID).Error; err != nil {
+	cleanReason := strings.TrimSpace(cancelReason)
+	if len([]rune(cleanReason)) > 500 {
+		cleanReason = string([]rune(cleanReason)[:500])
+	}
+	if err := tx.Exec(`UPDATE service_bookings SET status = 'cancelled', payment_status = ?, cancel_reason = COALESCE(NULLIF(?, ''), cancel_reason), updated_at = now() WHERE id = ?`, newPayStatus, cleanReason, sb.ID).Error; err != nil {
 		return err
 	}
-	if sb.DomainRecordID != nil && sb.DomainTable != nil && *sb.DomainTable != "" && *sb.DomainTable != "charity_donations" {
+	if sb.DomainRecordID != nil && sb.DomainTable != nil && allowedVerticalDomainTables[*sb.DomainTable] {
 		_ = tx.Exec(fmt.Sprintf(`UPDATE %s SET status = 'cancelled' WHERE id = ?`, *sb.DomainTable), *sb.DomainRecordID).Error
 	}
 	if sb.OfferID != nil {
@@ -917,7 +947,7 @@ func (h *Handler) CancelMyBooking(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.db.WithContext(r.Context()).Transaction(func(tx *gorm.DB) error {
-		return h.cancelVerticalBookingTx(tx, id, uid, false)
+		return h.cancelVerticalBookingTx(tx, id, uid, false, "")
 	}); err != nil {
 		response.Error(w, http.StatusBadRequest, err.Error())
 		return
@@ -988,25 +1018,48 @@ func (h *Handler) RateMyBooking(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) AdminListVerticalOffers(w http.ResponseWriter, r *http.Request) {
 	vertical := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("vertical")))
 	q := strings.TrimSpace(r.URL.Query().Get("q"))
-	sql := `SELECT id, vertical, category, title, title_bn, description, description_bn,
-	               provider_name, provider_name_bn, price_paisa, duration_label, duration_label_bn,
-	               badge, badge_bn, image_url, rating_avg, rating_count, bookings_count, total_capacity,
-	               metadata, is_featured, is_active, sort_order, created_at, updated_at
-	        FROM service_offers WHERE 1=1`
+	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+	if limit <= 0 || limit > 200 {
+		limit = 100
+	}
+	offset, _ := strconv.Atoi(r.URL.Query().Get("offset"))
+	if offset < 0 {
+		offset = 0
+	}
+	includeMeta := r.URL.Query().Get("include_meta") == "1"
+
+	where := `WHERE sb.archived_at IS NULL`
 	args := []interface{}{}
 	if vertical != "" && vertical != "all" {
-		sql += ` AND vertical = ?`
+		where += ` AND vertical = ?`
 		args = append(args, vertical)
 	}
 	if q != "" {
 		like := "%" + q + "%"
-		sql += ` AND (title ILIKE ? OR COALESCE(title_bn,'') ILIKE ? OR provider_name ILIKE ?)`
+		where += ` AND (title ILIKE ? OR COALESCE(title_bn,'') ILIKE ? OR provider_name ILIKE ?)`
 		args = append(args, like, like, like)
 	}
-	sql += ` ORDER BY vertical ASC, is_featured DESC, sort_order DESC, created_at DESC LIMIT 200`
+
+	var stats struct {
+		Total  int64 `gorm:"column:total"`
+		Active int64 `gorm:"column:active"`
+	}
+	if includeMeta {
+		_ = h.db.WithContext(r.Context()).Raw(`
+			SELECT COUNT(*) AS total,
+			       COUNT(*) FILTER (WHERE is_active) AS active
+			FROM service_offers `+where, args...).Scan(&stats).Error
+	}
+
+	listArgs := append(append([]interface{}{}, args...), limit, offset)
+	sql := `SELECT id, vertical, category, title, title_bn, description, description_bn,
+	               provider_name, provider_name_bn, price_paisa, duration_label, duration_label_bn,
+	               badge, badge_bn, image_url, rating_avg, rating_count, bookings_count, total_capacity,
+	               metadata, is_featured, is_active, sort_order, created_at, updated_at
+	        FROM service_offers ` + where + ` ORDER BY vertical ASC, is_featured DESC, sort_order DESC, created_at DESC LIMIT ? OFFSET ?`
 
 	var rows []verticalOfferRow
-	if err := h.db.WithContext(r.Context()).Raw(sql, args...).Scan(&rows).Error; err != nil {
+	if err := h.db.WithContext(r.Context()).Raw(sql, listArgs...).Scan(&rows).Error; err != nil {
 		response.Error(w, http.StatusInternalServerError, err.Error())
 		return
 	}
@@ -1018,6 +1071,16 @@ func (h *Handler) AdminListVerticalOffers(w http.ResponseWriter, r *http.Request
 	out := make([]map[string]interface{}, 0, len(rows))
 	for _, r := range rows {
 		out = append(out, serializeOfferRow(r, occMap[r.ID]))
+	}
+	if includeMeta {
+		response.Success(w, http.StatusOK, "Admin vertical offers", map[string]interface{}{
+			"items":        out,
+			"total":        stats.Total,
+			"active_count": stats.Active,
+			"limit":        limit,
+			"offset":       offset,
+		})
+		return
 	}
 	response.Success(w, http.StatusOK, "Admin vertical offers", out)
 }
@@ -1115,6 +1178,10 @@ func (h *Handler) AdminUpdateVerticalOffer(w http.ResponseWriter, r *http.Reques
 		response.Error(w, http.StatusBadRequest, "Valid vertical, title, and provider name are required")
 		return
 	}
+	if req.PriceBDT < 0 {
+		response.Error(w, http.StatusBadRequest, "Price cannot be negative")
+		return
+	}
 	active := true
 	if req.IsActive != nil {
 		active = *req.IsActive
@@ -1164,7 +1231,16 @@ func (h *Handler) AdminToggleVerticalOfferStatus(w http.ResponseWriter, r *http.
 		response.Error(w, http.StatusBadRequest, "Invalid JSON")
 		return
 	}
-	_ = h.db.WithContext(r.Context()).Exec(`UPDATE service_offers SET is_active = ?, updated_at = now() WHERE id = ?`, req.IsActive, id)
+	res := h.db.WithContext(r.Context()).Exec(`UPDATE service_offers SET is_active = ?, updated_at = now() WHERE id = ?`, req.IsActive, id)
+	if res.Error != nil {
+		response.Error(w, http.StatusInternalServerError, res.Error.Error())
+		return
+	}
+	if res.RowsAffected == 0 {
+		response.Error(w, http.StatusNotFound, "Offer not found")
+		return
+	}
+	h.writeAudit(r, "toggle_vertical_offer_status", "service_offers", id.String(), req)
 	response.Success(w, http.StatusOK, "Offer status updated", nil)
 }
 
@@ -1179,23 +1255,63 @@ func (h *Handler) AdminDeleteVerticalOffer(w http.ResponseWriter, r *http.Reques
 		response.Error(w, http.StatusInternalServerError, res.Error.Error())
 		return
 	}
+	if res.RowsAffected == 0 {
+		response.Error(w, http.StatusNotFound, "Offer not found")
+		return
+	}
 	h.writeAudit(r, "delete_vertical_offer", "service_offers", id.String(), nil)
 	response.Success(w, http.StatusOK, "Service offer deleted", nil)
 }
 
 func (h *Handler) AdminListVerticalBookings(w http.ResponseWriter, r *http.Request) {
+	ensureVerticalsAdminSchema(h.db)
 	vertical := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("vertical")))
 	status := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("status")))
 	q := strings.TrimSpace(r.URL.Query().Get("q"))
 	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
 	if limit <= 0 || limit > 200 {
-		limit = 100
+		limit = 50
+	}
+	offset, _ := strconv.Atoi(r.URL.Query().Get("offset"))
+	if offset < 0 {
+		offset = 0
+	}
+	includeMeta := r.URL.Query().Get("include_meta") == "1"
+
+	where := `WHERE sb.archived_at IS NULL`
+	args := []interface{}{}
+	if vertical != "" && vertical != "all" {
+		where += ` AND sb.vertical = ?`
+		args = append(args, vertical)
+	}
+	if status != "" && status != "all" {
+		where += ` AND sb.status = ?`
+		args = append(args, status)
+	}
+	if q != "" {
+		like := "%" + q + "%"
+		where += ` AND (sb.booking_number ILIKE ? OR sb.service_title ILIKE ? OR COALESCE(u.full_name,'') ILIKE ? OR COALESCE(u.phone,'') ILIKE ? OR COALESCE(sb.ticket_code,'') ILIKE ?)`
+		args = append(args, like, like, like, like, like)
 	}
 
+	var stats struct {
+		Total           int64 `gorm:"column:total"`
+		GrossValuePaisa int64 `gorm:"column:gross_value_paisa"`
+	}
+	if includeMeta {
+		_ = h.db.WithContext(r.Context()).Raw(`
+			SELECT COUNT(*) AS total,
+			       COALESCE(SUM(sb.amount_paisa) FILTER (WHERE sb.status <> 'cancelled'), 0) AS gross_value_paisa
+			FROM service_bookings sb
+			LEFT JOIN users u ON u.id = sb.user_id `+where, args...).Scan(&stats).Error
+	}
+
+	listArgs := append(append([]interface{}{}, args...), limit, offset)
 	sql := `
 		SELECT sb.id, sb.booking_number, sb.user_id, sb.vertical, sb.offer_id, sb.domain_record_id, sb.domain_table,
 		       sb.service_title, sb.provider_name, sb.scheduled_at, sb.address,
 		       sb.amount_paisa, sb.payment_method, sb.payment_status, sb.status,
+		       COALESCE(sb.cancel_reason, '') AS cancel_reason,
 		       COALESCE(sb.ticket_code, '') AS ticket_code,
 		       COALESCE(sb.seat_labels, '[]'::jsonb) AS seat_labels,
 		       sb.quantity, COALESCE(sb.notes, '') AS notes,
@@ -1209,22 +1325,7 @@ func (h *Handler) AdminListVerticalBookings(w http.ResponseWriter, r *http.Reque
 		FROM service_bookings sb
 		LEFT JOIN users u ON u.id = sb.user_id
 		LEFT JOIN telehealth_sessions ts ON sb.domain_table = 'telehealth_sessions' AND ts.id = sb.domain_record_id
-		WHERE 1=1`
-	args := []interface{}{}
-	if vertical != "" && vertical != "all" {
-		sql += ` AND sb.vertical = ?`
-		args = append(args, vertical)
-	}
-	if status != "" && status != "all" {
-		sql += ` AND sb.status = ?`
-		args = append(args, status)
-	}
-	if q != "" {
-		like := "%" + q + "%"
-		sql += ` AND (sb.booking_number ILIKE ? OR sb.service_title ILIKE ? OR COALESCE(u.full_name,'') ILIKE ? OR COALESCE(u.phone,'') ILIKE ? OR COALESCE(sb.ticket_code,'') ILIKE ?)`
-		args = append(args, like, like, like, like, like)
-	}
-	sql += fmt.Sprintf(` ORDER BY sb.created_at DESC LIMIT %d`, limit)
+		` + where + ` ORDER BY sb.created_at DESC LIMIT ? OFFSET ?`
 
 	var rows []struct {
 		ID                uuid.UUID  `json:"id"`
@@ -1242,6 +1343,7 @@ func (h *Handler) AdminListVerticalBookings(w http.ResponseWriter, r *http.Reque
 		PaymentMethod     string     `json:"payment_method"`
 		PaymentStatus     string     `json:"payment_status"`
 		Status            string     `json:"status"`
+		CancelReason      string     `json:"cancel_reason"`
 		TicketCode        string     `json:"ticket_code"`
 		SeatLabelsRaw     []byte     `json:"-" gorm:"column:seat_labels"`
 		Quantity          int        `json:"quantity"`
@@ -1255,7 +1357,7 @@ func (h *Handler) AdminListVerticalBookings(w http.ResponseWriter, r *http.Reque
 		PrescriptionRaw   []byte     `json:"-" gorm:"column:prescription"`
 		PrescriptionNotes string     `json:"prescription_notes"`
 	}
-	if err := h.db.WithContext(r.Context()).Raw(sql, args...).Scan(&rows).Error; err != nil {
+	if err := h.db.WithContext(r.Context()).Raw(sql, listArgs...).Scan(&rows).Error; err != nil {
 		response.Error(w, http.StatusInternalServerError, err.Error())
 		return
 	}
@@ -1282,6 +1384,7 @@ func (h *Handler) AdminListVerticalBookings(w http.ResponseWriter, r *http.Reque
 			"payment_method":     r.PaymentMethod,
 			"payment_status":     r.PaymentStatus,
 			"status":             r.Status,
+			"cancel_reason":      r.CancelReason,
 			"ticket_code":        r.TicketCode,
 			"seat_labels":        parseStringSlice(r.SeatLabelsRaw),
 			"quantity":           r.Quantity,
@@ -1296,10 +1399,21 @@ func (h *Handler) AdminListVerticalBookings(w http.ResponseWriter, r *http.Reque
 			"prescription_notes": r.PrescriptionNotes,
 		})
 	}
+	if includeMeta {
+		response.Success(w, http.StatusOK, "Admin vertical bookings", map[string]interface{}{
+			"items":             out,
+			"total":             stats.Total,
+			"gross_value_paisa": stats.GrossValuePaisa,
+			"limit":             limit,
+			"offset":            offset,
+		})
+		return
+	}
 	response.Success(w, http.StatusOK, "Admin vertical bookings", out)
 }
 
 func (h *Handler) AdminUpdateVerticalBookingStatus(w http.ResponseWriter, r *http.Request) {
+	ensureVerticalsAdminSchema(h.db)
 	adminID := middleware.GetUserID(r)
 	id, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
@@ -1307,7 +1421,8 @@ func (h *Handler) AdminUpdateVerticalBookingStatus(w http.ResponseWriter, r *htt
 		return
 	}
 	var req struct {
-		Status string `json:"status"`
+		Status       string `json:"status"`
+		CancelReason string `json:"cancel_reason"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		response.Error(w, http.StatusBadRequest, "Invalid JSON")
@@ -1323,7 +1438,7 @@ func (h *Handler) AdminUpdateVerticalBookingStatus(w http.ResponseWriter, r *htt
 
 	if target == "cancelled" {
 		if err := h.db.WithContext(r.Context()).Transaction(func(tx *gorm.DB) error {
-			return h.cancelVerticalBookingTx(tx, id, adminID, true)
+			return h.cancelVerticalBookingTx(tx, id, adminID, true, req.CancelReason)
 		}); err != nil {
 			response.Error(w, http.StatusBadRequest, err.Error())
 			return
@@ -1336,11 +1451,15 @@ func (h *Handler) AdminUpdateVerticalBookingStatus(w http.ResponseWriter, r *htt
 	err = h.db.WithContext(r.Context()).Transaction(func(tx *gorm.DB) error {
 		var sb struct {
 			ID             uuid.UUID
+			Status         string
 			DomainRecordID *uuid.UUID
 			DomainTable    *string
 		}
-		if err := tx.Raw(`SELECT id, domain_record_id, domain_table FROM service_bookings WHERE id = ? FOR UPDATE`, id).Scan(&sb).Error; err != nil || sb.ID == uuid.Nil {
+		if err := tx.Raw(`SELECT id, status, domain_record_id, domain_table FROM service_bookings WHERE id = ? FOR UPDATE`, id).Scan(&sb).Error; err != nil || sb.ID == uuid.Nil {
 			return fmt.Errorf("booking not found")
+		}
+		if strings.EqualFold(sb.Status, "cancelled") {
+			return fmt.Errorf("বাতিল হয়ে যাওয়া বুকিংয়ের স্ট্যাটাস আর পরিবর্তন করা যাবে না")
 		}
 		payUpd := ""
 		if target == "completed" {
@@ -1349,14 +1468,14 @@ func (h *Handler) AdminUpdateVerticalBookingStatus(w http.ResponseWriter, r *htt
 		if err := tx.Exec(fmt.Sprintf(`UPDATE service_bookings SET status = ?, updated_at = now()%s WHERE id = ?`, payUpd), target, sb.ID).Error; err != nil {
 			return err
 		}
-		if sb.DomainRecordID != nil && sb.DomainTable != nil && *sb.DomainTable != "" && *sb.DomainTable != "charity_donations" {
+		if sb.DomainRecordID != nil && sb.DomainTable != nil && allowedVerticalDomainTables[*sb.DomainTable] {
 			domSt := mapDomainStatus(*sb.DomainTable, target)
 			_ = tx.Exec(fmt.Sprintf(`UPDATE %s SET status = ? WHERE id = ?`, *sb.DomainTable), domSt, *sb.DomainRecordID).Error
 		}
 		return nil
 	})
 	if err != nil {
-		response.Error(w, http.StatusBadRequest, err.Error())
+		response.Error(w, http.StatusConflict, err.Error())
 		return
 	}
 	h.writeAudit(r, "update_vertical_booking_status", "service_bookings", id.String(), req)

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, onDestroy, untrack } from "svelte";
-  import { goto } from "$app/navigation";
+  import { goto, replaceState } from "$app/navigation";
   import { page } from "$app/state";
   import { api } from "$lib/api";
   import { cart } from "$lib/stores/cart.svelte";
@@ -188,32 +188,184 @@
   );
 
 
-  // Food-mode categories come from the real /restaurants/cuisines API
-  // (merchant_categories table) instead of a hardcoded frontend list, so
-  // they stay admin-editable and in sync with what merchants actually offer.
-  let apiSliderCuisines = $derived(
-    apiCuisines
-      .filter((c) => c.icon_url)
-      .map((c) => ({
-        id: c.slug,
-        title: i18n.locale === "en" ? c.name || c.name_bn : c.name_bn || c.name,
-        subtitle: c.name_bn || c.name,
-        imageUrl: c.icon_url,
-      })),
+  // Multi-level Category Tree drill-down state (unlimited nesting: Root -> Sub -> Sub-Sub -> ...)
+  let categoryPath = $state<ApiCuisineTag[]>([]);
+  let activeLeafCategory = $state<ApiCuisineTag | null>(null);
+
+  let activeCategoryTree = $derived(
+    isMartMode ? martApiCategories : apiCuisines,
   );
-  let martSliderItems = $derived(
-    martApiCategories
-      .filter((c) => c.icon_url)
-      .map((c) => ({
-        id: c.slug,
-        title: i18n.locale === "en" ? c.name || c.name_bn : c.name_bn || c.name,
-        subtitle: c.name_bn || c.name,
-        imageUrl: c.icon_url,
-      })),
+
+  let currentLevelNodes = $derived(
+    categoryPath.length === 0
+      ? activeCategoryTree
+      : (categoryPath[categoryPath.length - 1]?.children ?? []),
   );
+
   let activeSliderItems = $derived(
-    isMartMode ? martSliderItems : apiSliderCuisines,
+    currentLevelNodes.map((c) => ({
+      id: c.slug,
+      title: i18n.locale === "en" ? c.name || c.name_bn : c.name_bn || c.name,
+      subtitle: c.name_bn || c.name,
+      imageUrl: c.icon_url || "",
+      colorHex: c.color_hex,
+      childCount: c.children?.length ?? c.children_count ?? 0,
+      node: c,
+    })),
   );
+
+  let activeCategoryNode = $derived(
+    activeLeafCategory ??
+      (categoryPath.length > 0 ? categoryPath[categoryPath.length - 1] : null),
+  );
+
+  function collectDescendantSlugs(node: ApiCuisineTag): string[] {
+    const out: string[] = [];
+    const walk = (n: ApiCuisineTag) => {
+      if (n.slug) out.push(n.slug);
+      for (const ch of n.children ?? []) walk(ch);
+    };
+    walk(node);
+    return out;
+  }
+
+  function collectDescendantKeywords(node: ApiCuisineTag): string[] {
+    const out: string[] = [];
+    const walk = (n: ApiCuisineTag) => {
+      if (n.name) out.push(n.name.toLowerCase());
+      if (n.name_bn) out.push(n.name_bn.toLowerCase());
+      if (n.slug) out.push(n.slug.replace(/-/g, " ").toLowerCase());
+      for (const ch of n.children ?? []) walk(ch);
+    };
+    walk(node);
+    return Array.from(new Set(out));
+  }
+
+  function findCategoryPathBySlug(
+    nodes: ApiCuisineTag[],
+    targetSlug: string,
+  ): ApiCuisineTag[] | null {
+    for (const n of nodes) {
+      if (n.slug === targetSlug) return [n];
+      if (n.children?.length) {
+        const sub = findCategoryPathBySlug(n.children, targetSlug);
+        if (sub) return [n, ...sub];
+      }
+    }
+    return null;
+  }
+
+  function syncCategoryUrl(slug: string | null) {
+    try {
+      const url = new URL(window.location.href);
+      if (slug) url.searchParams.set("category", slug);
+      else url.searchParams.delete("category");
+      replaceState(url.pathname + url.search, {});
+    } catch {
+      /* ignore navigation race */
+    }
+  }
+
+  function applyCategoryFilterNode(node: ApiCuisineTag | null) {
+    if (!node) {
+      selectedCuisines = [];
+      selectedCuisine = "ALL";
+      selectedDrillCategories = [];
+      drillCategories = [];
+      drillDishes = [];
+      syncCategoryUrl(null);
+      return;
+    }
+    const slugs = collectDescendantSlugs(node);
+    selectedCuisines = slugs;
+    selectedCuisine = node.slug;
+    selectedDrillCategories = [];
+    syncCategoryUrl(node.slug);
+    void fetchCuisineDrillDown();
+  }
+
+  function resetSliderScroll() {
+    if (cuisineSliderRef) {
+      cuisineSliderRef.scrollTo({ left: 0, behavior: "smooth" });
+      setTimeout(checkScrollPosition, 250);
+    }
+  }
+
+  function handleCategoryNodeClick(node: ApiCuisineTag) {
+    if (hasDragged) {
+      hasDragged = false;
+      return;
+    }
+    trackBehavior({
+      event_type: "cuisine_click",
+      cuisine_tag: node.slug,
+      lat: userLocation.lat,
+      lng: userLocation.lng,
+      area_name: userLocation.areaName,
+    });
+
+    if (isMartMode && node.slug === "mart-pharmacy") {
+      goto("/pharmacy");
+      return;
+    }
+
+    const hasChildren = (node.children?.length ?? 0) > 0;
+    if (hasChildren) {
+      categoryPath = [...categoryPath, node];
+      activeLeafCategory = null;
+      applyCategoryFilterNode(node);
+      resetSliderScroll();
+    } else {
+      if (activeLeafCategory?.id === node.id) {
+        activeLeafCategory = null;
+        const parentNode =
+          categoryPath.length > 0 ? categoryPath[categoryPath.length - 1] : null;
+        applyCategoryFilterNode(parentNode);
+      } else {
+        activeLeafCategory = node;
+        applyCategoryFilterNode(node);
+      }
+    }
+  }
+
+  function handleCategoryBack() {
+    if (activeLeafCategory) {
+      activeLeafCategory = null;
+      const parentNode =
+        categoryPath.length > 0 ? categoryPath[categoryPath.length - 1] : null;
+      applyCategoryFilterNode(parentNode);
+      return;
+    }
+    if (categoryPath.length === 0) return;
+    const next = categoryPath.slice(0, -1);
+    categoryPath = next;
+    applyCategoryFilterNode(next.length > 0 ? next[next.length - 1] : null);
+    resetSliderScroll();
+  }
+
+  function handleCategoryBreadcrumbClick(index: number) {
+    activeLeafCategory = null;
+    if (index < 0) {
+      categoryPath = [];
+      applyCategoryFilterNode(null);
+    } else {
+      const next = categoryPath.slice(0, index + 1);
+      categoryPath = next;
+      applyCategoryFilterNode(next[next.length - 1] ?? null);
+    }
+    resetSliderScroll();
+  }
+
+  function handleCategoryReset() {
+    categoryPath = [];
+    activeLeafCategory = null;
+    applyCategoryFilterNode(null);
+    resetSliderScroll();
+  }
+
+  function handleOpenCategoryPage(slug: string) {
+    goto(`/category/${slug}`);
+  }
 
   // Cuisine Auto & Manual Drag Slider State
   let cuisineSliderRef = $state<HTMLDivElement | null>(null);
@@ -455,11 +607,11 @@
             console.warn("nearby restaurants failed", e);
             return null;
           }),
-        api.get<ApiCuisineTag[]>("/restaurants/cuisines").catch(() => null),
+        api.get<ApiCuisineTag[]>("/restaurants/cuisines?vertical=food&tree=1").catch(() => null),
         api.get<ApiCampaign[]>("/orders/campaigns").catch(() => null),
         api.get<SponsoredAd[]>(`/restaurants/ads/active?limit=15&country=${encodeURIComponent(country.code || 'BD')}&city=${encodeURIComponent(userLocation.areaName || '')}&lat=${lat}&lng=${lng}`).catch(() => null),
         isMartMode
-          ? api.get<ApiCuisineTag[]>("/restaurants/cuisines?vertical=grocery_mart").catch(() => null)
+          ? api.get<ApiCuisineTag[]>("/restaurants/cuisines?vertical=grocery_mart&tree=1").catch(() => null)
           : Promise.resolve(null),
       ]);
       if (martCatRes?.success && Array.isArray(martCatRes.data)) {
@@ -472,6 +624,24 @@
         cuisineRes.data.length > 0
       ) {
         apiCuisines = cuisineRes.data;
+      }
+
+      // Restore ?category=<slug> drill-down path from URL on initial load
+      const urlCatSlug = page.url.searchParams.get("category")?.trim();
+      if (urlCatSlug && categoryPath.length === 0 && !activeLeafCategory) {
+        const treeSource = isMartMode ? martApiCategories : apiCuisines;
+        const foundPath = findCategoryPathBySlug(treeSource, urlCatSlug);
+        if (foundPath && foundPath.length > 0) {
+          const targetNode = foundPath[foundPath.length - 1];
+          if ((targetNode.children?.length ?? 0) > 0) {
+            categoryPath = foundPath;
+            activeLeafCategory = null;
+          } else {
+            categoryPath = foundPath.slice(0, -1);
+            activeLeafCategory = targetNode;
+          }
+          applyCategoryFilterNode(targetNode);
+        }
       }
       if (
         campaignRes?.success &&
@@ -682,11 +852,14 @@
   }
 
   function clearCuisineFilters() {
+    categoryPath = [];
+    activeLeafCategory = null;
     selectedCuisines = [];
     selectedDrillCategories = [];
     selectedCuisine = "ALL";
     drillCategories = [];
     drillDishes = [];
+    syncCategoryUrl(null);
   }
 
   // Filtered Restaurants based on search, cuisine, and mart mode
@@ -725,7 +898,15 @@
       );
     }
 
-    if (selectedCuisine !== "ALL") {
+    if (activeCategoryNode) {
+      const keywords = collectDescendantKeywords(activeCategoryNode);
+      if (keywords.length > 0) {
+        list = list.filter((r) => {
+          const hay = `${r.business_name} ${r.description || ""}`.toLowerCase();
+          return keywords.some((kw) => kw.length >= 2 && hay.includes(kw));
+        });
+      }
+    } else if (selectedCuisine !== "ALL") {
       const target = cuisines.find((c) => c.id === selectedCuisine);
       if (target && target.filter) {
         const f = target.filter.toLowerCase();
@@ -753,7 +934,15 @@
   let filteredDishes = $derived.by(() => {
     let list = trendingDishes;
 
-    if (selectedCuisine !== "ALL") {
+    if (activeCategoryNode) {
+      const keywords = collectDescendantKeywords(activeCategoryNode);
+      if (keywords.length > 0) {
+        list = list.filter((d) => {
+          const hay = `${d.name} ${d.description || ""}`.toLowerCase();
+          return keywords.some((kw) => kw.length >= 2 && hay.includes(kw));
+        });
+      }
+    } else if (selectedCuisine !== "ALL") {
       const target = cuisines.find((c) => c.id === selectedCuisine);
       if (target && target.filter) {
         const f = target.filter.toLowerCase();
@@ -945,7 +1134,37 @@
   class="min-h-screen pb-20 bg-[#F8F9FD] dark:bg-[#04110D] text-slate-900 dark:text-[#F0FDF7] transition-colors duration-200 relative overflow-x-clip"
 >
   <FoodHero {currentLocationName} {handleFoodHeroSearch} {isBn} {isMartMode} {restaurants} {scrollToFoodDiscovery} bind:searchQuery {clearSearch} bind:showLocationModal />
-  <StickyCategoryDock {activeSliderItems} {canScrollLeft} {canScrollRight} {checkScrollPosition} bind:cuisineSliderRef {currentLocationName} {handleCuisineItemClick} {handleFoodSearchSubmit} {handleSliderMouseDown} {handleSliderMouseLeave} {handleSliderMouseMove} {handleSliderMouseUp} {isBn} {isDragging} bind:isSliderHovered {loading} {restaurants} {scrollToFoodDiscovery} bind:searchQuery {clearSearch} bind:selectedCuisine bind:showLocationModal {slideCuisines} />
+  <StickyCategoryDock
+    {activeSliderItems}
+    {categoryPath}
+    {activeLeafCategory}
+    {canScrollLeft}
+    {canScrollRight}
+    {checkScrollPosition}
+    bind:cuisineSliderRef
+    {currentLocationName}
+    {handleCategoryNodeClick}
+    onCategoryBack={handleCategoryBack}
+    onCategoryBreadcrumbClick={handleCategoryBreadcrumbClick}
+    onCategoryReset={handleCategoryReset}
+    onOpenCategoryPage={handleOpenCategoryPage}
+    {handleFoodSearchSubmit}
+    {handleSliderMouseDown}
+    {handleSliderMouseLeave}
+    {handleSliderMouseMove}
+    {handleSliderMouseUp}
+    {isBn}
+    {isDragging}
+    bind:isSliderHovered
+    {loading}
+    {restaurants}
+    {scrollToFoodDiscovery}
+    bind:searchQuery
+    {clearSearch}
+    bind:selectedCuisine
+    bind:showLocationModal
+    {slideCuisines}
+  />
   <!-- ========================================================= -->
   <!-- 3. MAIN FOOD DISCOVERY CONTENT BELOW STICKY BAR           -->
   <!-- ========================================================= -->

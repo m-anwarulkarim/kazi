@@ -106,13 +106,17 @@ export interface ApiBanner {
 
 export interface ApiCuisineTag {
   id: string;
+  parent_id?: string | null;
   name: string;
   name_bn: string;
   slug: string;
   icon_url: string;
+  color_hex?: string;
   priority: number;
   is_active: boolean;
   children_count?: number;
+  merchant_count?: number;
+  children?: ApiCuisineTag[];
 }
 
 export interface GlobalProductItem {

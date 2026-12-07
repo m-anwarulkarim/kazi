@@ -6,7 +6,7 @@
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { toast } from 'svelte-sonner';
 	import { i18n } from '$lib/i18n/index.svelte.js';
-	import { Upload, Loader2, CheckCircle2, Sparkles } from 'lucide-svelte';
+	import { Upload, Loader2, CheckCircle2, Sparkles, X } from 'lucide-svelte';
 
 	let {
 		open = $bindable(false),
@@ -61,6 +61,12 @@
 
 	let currentCfg = $derived(VERTICALS_CATALOG[vertical] || VERTICALS_CATALOG['home']);
 
+	const inputCls =
+		'w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/80 text-slate-900 dark:text-slate-100 text-sm focus:border-[#5B4DFF] focus:outline-none';
+	const smallInputCls =
+		'w-full h-9 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 text-sm focus:border-[#5B4DFF] focus:outline-none';
+	const labelCls = 'font-bold block mb-1 text-slate-700 dark:text-slate-300';
+
 	$effect(() => {
 		if (open) {
 			if (editing) {
@@ -105,7 +111,7 @@
 				descriptionBn = '';
 				providerName = '';
 				providerNameBn = '';
-				priceBdt = 500;
+				priceBdt = v === 'charity' ? 0 : 500;
 				durationLabel = v === 'events' || v === 'transport' ? '7:30 PM' : '60 min';
 				durationLabelBn = '';
 				badge = '';
@@ -152,7 +158,7 @@
 			const res = await api.upload<{ url: string }>('/upload?folder=verticals', fd);
 			if (res.success && res.data?.url) {
 				imageUrl = res.data.url;
-				toast.success(isBn ? 'ছবি আপলোড সফল হয়েছে' : 'Image uploaded successfully');
+				toast.success(isBn ? 'ছবি আপলোড সফল হয়েছে' : 'Image uploaded successfully');
 			} else {
 				toast.error(res.error || 'Upload failed');
 			}
@@ -160,11 +166,16 @@
 			toast.error(err?.message || 'Upload failed');
 		} finally {
 			uploadingImg = false;
+			input.value = '';
 		}
 	}
 
 	function handleSubmit(e: SubmitEvent) {
 		e.preventDefault();
+		if (Number(priceBdt) < 0) {
+			toast.error(isBn ? 'মূল্য ০-এর কম হতে পারবে না' : 'Price cannot be negative');
+			return;
+		}
 		const metadata: Record<string, any> = { ...(editing?.metadata || {}) };
 
 		if (vertical === 'events' || vertical === 'transport') {
@@ -175,7 +186,7 @@
 				.map((s) => s.trim().toUpperCase())
 				.filter(Boolean);
 			metadata.vip_rows = parsedVip;
-			metadata.vip_price_bdt = Number(metaVipPriceBdt || 0);
+			metadata.vip_price_bdt = Math.max(0, Number(metaVipPriceBdt || 0));
 			if (vertical === 'events' && metaVenue.trim()) metadata.venue = metaVenue.trim();
 			if (vertical === 'transport') {
 				if (metaFromStation.trim()) metadata.from_station = metaFromStation.trim();
@@ -184,9 +195,9 @@
 		} else if (vertical === 'telehealth') {
 			if (metaBmdcNo.trim()) metadata.bmdc_no = metaBmdcNo.trim();
 		} else if (vertical === 'home' || vertical === 'beauty' || vertical === 'laundry') {
-			metadata.warranty_days = Number(metaWarrantyDays || 0);
+			metadata.warranty_days = Math.max(0, Number(metaWarrantyDays || 0));
 		} else if (vertical === 'charity') {
-			metadata.goal_bdt = Number(metaGoalBdt || 0);
+			metadata.goal_bdt = Math.max(0, Number(metaGoalBdt || 0));
 			metadata.allow_custom_amount = metaAllowCustomAmount;
 		}
 
@@ -200,7 +211,7 @@
 				description_bn: descriptionBn.trim(),
 				provider_name: providerName.trim(),
 				provider_name_bn: providerNameBn.trim(),
-				price_bdt: Number(priceBdt || 0),
+				price_bdt: Math.max(0, Number(priceBdt || 0)),
 				duration_label: durationLabel.trim(),
 				duration_label_bn: durationLabelBn.trim(),
 				badge: badge.trim(),
@@ -218,29 +229,26 @@
 </script>
 
 <Dialog.Root bind:open>
-	<Dialog.Content class="max-w-3xl max-h-[90vh] overflow-y-auto rounded-3xl p-6 bg-white border border-slate-200">
+	<Dialog.Content class="max-w-3xl max-h-[90vh] overflow-y-auto rounded-3xl p-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
 		<Dialog.Header>
-			<Dialog.Title class="text-lg font-black text-slate-900 flex items-center gap-2">
+			<Dialog.Title class="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
 				<Sparkles class="w-5 h-5 text-[#5B4DFF]" />
 				{editing
-					? (isBn ? 'সার্ভিস অফার এডিট করুন' : 'Edit Service Offer')
-					: (isBn ? 'নতুন সার্ভিস অফার তৈরি করুন' : 'Create New Service Offer')}
+					? isBn ? 'সার্ভিস অফার এডিট করুন' : 'Edit Service Offer'
+					: isBn ? 'নতুন সার্ভিস অফার তৈরি করুন' : 'Create New Service Offer'}
 			</Dialog.Title>
-			<Dialog.Description class="text-xs text-slate-500">
-				{isBn ? 'পাবলিক সার্ভিস পেজে রিয়েল-টাইমে প্রদর্শিত হবে এবং এন্ড-টু-এন্ড বুকিং নেওয়া যাবে।' : 'Appears immediately on public SuperApp service pages with real booking & payments.'}
+			<Dialog.Description class="text-xs text-slate-500 dark:text-slate-400">
+				{isBn
+					? 'পাবলিক সার্ভিস পেজে রিয়েল-টাইমে প্রদর্শিত হবে এবং এন্ড-টু-এন্ড বুকিং নেওয়া যাবে।'
+					: 'Appears immediately on public SuperApp service pages with real booking & payments.'}
 			</Dialog.Description>
 		</Dialog.Header>
 
 		<form onsubmit={handleSubmit} class="space-y-4 pt-2 text-xs">
 			<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
 				<div>
-					<label for="of-vert" class="font-bold block mb-1 text-slate-700">{isBn ? 'সার্ভিস ভার্টিক্যাল *' : 'Service Vertical *'}</label>
-					<select
-						id="of-vert"
-						bind:value={vertical}
-						onchange={onVerticalChange}
-						class="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-sm font-semibold"
-					>
+					<label for="of-vert" class={labelCls}>{isBn ? 'সার্ভিস ভার্টিক্যাল *' : 'Service Vertical *'}</label>
+					<select id="of-vert" bind:value={vertical} onchange={onVerticalChange} class="{inputCls} font-semibold">
 						{#each VERTICAL_SLUGS as slug}
 							<option value={slug}>
 								{isBn ? VERTICALS_CATALOG[slug].titleBn : VERTICALS_CATALOG[slug].title}
@@ -249,12 +257,8 @@
 					</select>
 				</div>
 				<div>
-					<label for="of-cat" class="font-bold block mb-1 text-slate-700">{isBn ? 'ক্যাটাগরি' : 'Category'}</label>
-					<select
-						id="of-cat"
-						bind:value={category}
-						class="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-sm font-semibold"
-					>
+					<label for="of-cat" class={labelCls}>{isBn ? 'ক্যাটাগরি' : 'Category'}</label>
+					<select id="of-cat" bind:value={category} class="{inputCls} font-semibold">
 						{#each currentCfg.categories as c}
 							<option value={c.key}>{isBn ? c.bn : c.en}</option>
 						{/each}
@@ -264,64 +268,84 @@
 
 			<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
 				<div>
-					<label for="of-title" class="font-bold block mb-1 text-slate-700">{isBn ? 'শিরোনাম (English) *' : 'Title (English) *'}</label>
-					<input id="of-title" required bind:value={title} placeholder="e.g. AC Master Cleaning" class="w-full h-10 px-3 rounded-xl border border-slate-200 text-sm" />
+					<label for="of-title" class={labelCls}>{isBn ? 'শিরোনাম (English) *' : 'Title (English) *'}</label>
+					<input id="of-title" required bind:value={title} placeholder="e.g. AC Master Cleaning" class={inputCls} />
 				</div>
 				<div>
-					<label for="of-titlebn" class="font-bold block mb-1 text-slate-700">{isBn ? 'শিরোনাম (বাংলা)' : 'Title (Bangla)'}</label>
-					<input id="of-titlebn" bind:value={titleBn} placeholder="যেমন: এসি মাস্টার ক্লিনিং" class="w-full h-10 px-3 rounded-xl border border-slate-200 text-sm" />
+					<label for="of-titlebn" class={labelCls}>{isBn ? 'শিরোনাম (বাংলা)' : 'Title (Bangla)'}</label>
+					<input id="of-titlebn" bind:value={titleBn} placeholder="যেমন: এসি মাস্টার ক্লিনিং" class={inputCls} />
 				</div>
 			</div>
 
 			<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
 				<div>
-					<label for="of-prov" class="font-bold block mb-1 text-slate-700">{isBn ? 'প্রোভাইডার / ডাক্তার / ভেন্যু (EN) *' : 'Provider / Doctor / Venue (EN) *'}</label>
-					<input id="of-prov" required bind:value={providerName} placeholder="e.g. CoolCare BD / Dr. Rahman" class="w-full h-10 px-3 rounded-xl border border-slate-200 text-sm" />
+					<label for="of-prov" class={labelCls}>{isBn ? 'প্রোভাইডার / ডাক্তার / ভেন্যু (EN) *' : 'Provider / Doctor / Venue (EN) *'}</label>
+					<input id="of-prov" required bind:value={providerName} placeholder="e.g. CoolCare BD / Dr. Rahman" class={inputCls} />
 				</div>
 				<div>
-					<label for="of-provbn" class="font-bold block mb-1 text-slate-700">{isBn ? 'প্রোভাইডার (বাংলা)' : 'Provider (Bangla)'}</label>
-					<input id="of-provbn" bind:value={providerNameBn} placeholder="বাংলা নাম (ঐচ্ছিক)" class="w-full h-10 px-3 rounded-xl border border-slate-200 text-sm" />
+					<label for="of-provbn" class={labelCls}>{isBn ? 'প্রোভাইডার (বাংলা)' : 'Provider (Bangla)'}</label>
+					<input id="of-provbn" bind:value={providerNameBn} placeholder="বাংলা নাম (ঐচ্ছিক)" class={inputCls} />
 				</div>
 			</div>
 
 			<div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
 				<div>
-					<label for="of-price" class="font-bold block mb-1 text-slate-700">{isBn ? 'মূল্য (৳ BDT) *' : 'Price (৳ BDT) *'}</label>
-					<input id="of-price" type="number" min="0.01" step="0.01" inputmode="decimal" required bind:value={priceBdt} class="w-full h-10 px-3 rounded-xl border border-slate-200 text-sm font-bold" />
+					<label for="of-price" class={labelCls}>{isBn ? 'মূল্য (৳ BDT) *' : 'Price (৳ BDT) *'}</label>
+					<input id="of-price" type="number" min="0" step="0.01" inputmode="decimal" required bind:value={priceBdt} class="{inputCls} font-mono font-bold" />
 				</div>
 				<div>
-					<label for="of-cap" class="font-bold block mb-1 text-slate-700">{isBn ? 'স্লট / ক্যাপাসিটি' : 'Capacity / Slots'}</label>
-					<input id="of-cap" type="number" min="0" bind:value={totalCapacity} placeholder="Optional" class="w-full h-10 px-3 rounded-xl border border-slate-200 text-sm" />
+					<label for="of-cap" class={labelCls}>{isBn ? 'স্লট / ক্যাপাসিটি' : 'Capacity / Slots'}</label>
+					<input id="of-cap" type="number" min="0" bind:value={totalCapacity} placeholder="Optional" class={inputCls} />
 				</div>
 				<div>
-					<label for="of-dur" class="font-bold block mb-1 text-slate-700">{isBn ? 'সময় / স্লট (EN)' : 'Duration / Slot'}</label>
-					<input id="of-dur" bind:value={durationLabel} placeholder="e.g. 60 min / 7:30 PM" class="w-full h-10 px-3 rounded-xl border border-slate-200 text-sm" />
+					<label for="of-sort" class={labelCls}>{isBn ? 'সাজানোর ক্রম' : 'Sort Priority'}</label>
+					<input id="of-sort" type="number" bind:value={sortOrder} class="{inputCls} font-mono" />
 				</div>
 				<div>
-					<label for="of-badge" class="font-bold block mb-1 text-slate-700">{isBn ? 'ব্যাজ (ঐচ্ছিক)' : 'Badge (Optional)'}</label>
-					<input id="of-badge" bind:value={badge} placeholder="Popular / BMDC" class="w-full h-10 px-3 rounded-xl border border-slate-200 text-sm" />
+					<label for="of-dur" class={labelCls}>{isBn ? 'সময় / স্লট (EN)' : 'Duration / Slot (EN)'}</label>
+					<input id="of-dur" bind:value={durationLabel} placeholder="e.g. 60 min / 7:30 PM" class={inputCls} />
+				</div>
+			</div>
+
+			<div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+				<div>
+					<label for="of-durbn" class={labelCls}>{isBn ? 'সময় / স্লট (বাংলা)' : 'Duration / Slot (BN)'}</label>
+					<input id="of-durbn" bind:value={durationLabelBn} placeholder="যেমন: ৬০ মিনিট" class={inputCls} />
+				</div>
+				<div>
+					<label for="of-badge" class={labelCls}>{isBn ? 'ব্যাজ (EN)' : 'Badge (EN)'}</label>
+					<input id="of-badge" bind:value={badge} placeholder="Popular / BMDC" class={inputCls} />
+				</div>
+				<div>
+					<label for="of-badgebn" class={labelCls}>{isBn ? 'ব্যাজ (বাংলা)' : 'Badge (BN)'}</label>
+					<input id="of-badgebn" bind:value={badgeBn} placeholder="জনপ্রিয় / ভেরিফায়েড" class={inputCls} />
 				</div>
 			</div>
 
 			<!-- Cover Image Upload -->
 			<div class="space-y-1.5">
-				<label for="of-img" class="font-bold block text-slate-700">{isBn ? 'কভার ছবি (URL বা আপলোড)' : 'Cover Image (URL or Upload)'}</label>
+				<label for="of-img" class={labelCls}>{isBn ? 'কভার ছবি (URL বা আপলোড)' : 'Cover Image (URL or Upload)'}</label>
 				<div class="flex gap-2 items-center">
-					<input id="of-img" bind:value={imageUrl} placeholder="https://... or /media/..." class="flex-1 h-10 px-3 rounded-xl border border-slate-200 text-xs font-mono" />
+					<input id="of-img" bind:value={imageUrl} placeholder="https://... or /media/..." class="{inputCls} flex-1 font-mono text-xs" />
 					<input bind:this={fileInput} type="file" accept="image/*" onchange={handleUploadImage} class="hidden" />
-					<Button type="button" variant="outline" size="sm" disabled={uploadingImg} onclick={() => fileInput?.click()} class="h-10 rounded-xl text-xs font-bold cursor-pointer shrink-0">
+					<Button type="button" variant="outline" size="sm" disabled={uploadingImg} onclick={() => fileInput?.click()} class="h-10 rounded-xl text-xs font-bold cursor-pointer shrink-0 border-slate-200 dark:border-slate-700">
 						{#if uploadingImg}<Loader2 class="w-3.5 h-3.5 animate-spin mr-1" />{:else}<Upload class="w-3.5 h-3.5 mr-1" />{/if}
 						{isBn ? 'আপলোড' : 'Upload'}
 					</Button>
+					{#if imageUrl}
+						<Button type="button" variant="ghost" size="icon" onclick={() => (imageUrl = '')} class="h-10 w-10 rounded-xl text-slate-400 hover:text-rose-600 cursor-pointer shrink-0" aria-label="Remove image">
+							<X class="w-4 h-4" />
+						</Button>
+					{/if}
 				</div>
 				{#if imageUrl}
-					<img src={mediaUrl(imageUrl)} alt="Preview" class="h-24 w-40 object-cover rounded-xl border border-slate-200 mt-1" />
+					<img src={mediaUrl(imageUrl)} alt="Preview" class="h-24 w-40 object-cover rounded-xl border border-slate-200 dark:border-slate-700 mt-1" />
 				{/if}
 			</div>
 
 			<!-- Dynamic Vertical Configuration -->
-			<div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 space-y-3">
-				<p class="font-black text-slate-800 text-xs flex items-center gap-1.5">
+			<div class="rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/80 p-4 space-y-3">
+				<p class="font-black text-slate-800 dark:text-slate-200 text-xs flex items-center gap-1.5">
 					<Sparkles class="w-3.5 h-3.5 text-[#5B4DFF] shrink-0" />
 					<span>{isBn ? 'ভার্টিক্যাল-ভিত্তিক স্পেশাল সেটিংস' : 'Vertical-Specific Configuration'}</span>
 				</p>
@@ -329,92 +353,92 @@
 				{#if vertical === 'events' || vertical === 'transport'}
 					<div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
 						<div>
-							<label for="m-rows" class="font-bold block mb-1 text-slate-600">{isBn ? 'সিট সারি (Rows)' : 'Seat Rows'}</label>
-							<input id="m-rows" type="number" min="1" max="12" bind:value={metaRows} class="w-full h-9 px-2.5 rounded-lg border bg-white text-sm" />
+							<label for="m-rows" class={labelCls}>{isBn ? 'সিট সারি (Rows)' : 'Seat Rows'}</label>
+							<input id="m-rows" type="number" min="1" max="12" bind:value={metaRows} class={smallInputCls} />
 						</div>
 						<div>
-							<label for="m-cols" class="font-bold block mb-1 text-slate-600">{isBn ? 'কলাম (Cols)' : 'Seat Cols'}</label>
-							<input id="m-cols" type="number" min="2" max="10" bind:value={metaCols} class="w-full h-9 px-2.5 rounded-lg border bg-white text-sm" />
+							<label for="m-cols" class={labelCls}>{isBn ? 'কলাম (Cols)' : 'Seat Cols'}</label>
+							<input id="m-cols" type="number" min="2" max="10" bind:value={metaCols} class={smallInputCls} />
 						</div>
 						<div>
-							<label for="m-vipr" class="font-bold block mb-1 text-slate-600">{isBn ? 'VIP সারি (যেমন A,B)' : 'VIP Rows (e.g. A,B)'}</label>
-							<input id="m-vipr" bind:value={metaVipRows} class="w-full h-9 px-2.5 rounded-lg border bg-white text-sm uppercase" />
+							<label for="m-vipr" class={labelCls}>{isBn ? 'VIP সারি (যেমন A,B)' : 'VIP Rows (e.g. A,B)'}</label>
+							<input id="m-vipr" bind:value={metaVipRows} class="{smallInputCls} uppercase" />
 						</div>
 						<div>
-							<label for="m-vipp" class="font-bold block mb-1 text-slate-600">{isBn ? 'VIP মূল্য (৳)' : 'VIP Price (৳)'}</label>
-							<input id="m-vipp" type="number" min="0" step="0.01" inputmode="decimal" bind:value={metaVipPriceBdt} class="w-full h-9 px-2.5 rounded-lg border bg-white text-sm" />
+							<label for="m-vipp" class={labelCls}>{isBn ? 'VIP মূল্য (৳)' : 'VIP Price (৳)'}</label>
+							<input id="m-vipp" type="number" min="0" step="0.01" inputmode="decimal" bind:value={metaVipPriceBdt} class={smallInputCls} />
 						</div>
 					</div>
 					{#if vertical === 'events'}
 						<div>
-							<label for="m-ven" class="font-bold block mb-1 text-slate-600">{isBn ? 'ভেন্যু / হল লোকেশন' : 'Venue / Hall Location'}</label>
-							<input id="m-ven" bind:value={metaVenue} placeholder="e.g. Star Cineplex, Bashundhara" class="w-full h-9 px-2.5 rounded-lg border bg-white text-sm" />
+							<label for="m-ven" class={labelCls}>{isBn ? 'ভেন্যু / হল লোকেশন' : 'Venue / Hall Location'}</label>
+							<input id="m-ven" bind:value={metaVenue} placeholder="e.g. Star Cineplex, Bashundhara" class={smallInputCls} />
 						</div>
 					{:else}
 						<div class="grid grid-cols-2 gap-3">
 							<div>
-								<label for="m-from" class="font-bold block mb-1 text-slate-600">{isBn ? 'ছাড়ার স্টেশন (From)' : 'From Station'}</label>
-								<input id="m-from" bind:value={metaFromStation} placeholder="Dhaka" class="w-full h-9 px-2.5 rounded-lg border bg-white text-sm" />
+								<label for="m-from" class={labelCls}>{isBn ? 'ছাড়ার স্টেশন (From)' : 'From Station'}</label>
+								<input id="m-from" bind:value={metaFromStation} placeholder="Dhaka" class={smallInputCls} />
 							</div>
 							<div>
-								<label for="m-to" class="font-bold block mb-1 text-slate-600">{isBn ? 'গন্তব্য (To)' : 'To Station'}</label>
-								<input id="m-to" bind:value={metaToStation} placeholder="Cox's Bazar" class="w-full h-9 px-2.5 rounded-lg border bg-white text-sm" />
+								<label for="m-to" class={labelCls}>{isBn ? 'গন্তব্য (To)' : 'To Station'}</label>
+								<input id="m-to" bind:value={metaToStation} placeholder="Cox's Bazar" class={smallInputCls} />
 							</div>
 						</div>
 					{/if}
 				{:else if vertical === 'telehealth'}
 					<div>
-						<label for="m-bmdc" class="font-bold block mb-1 text-slate-600">{isBn ? 'ডাক্তারের BMDC রেজিস্ট্রেশন নম্বর' : 'Doctor BMDC Registration No'}</label>
-						<input id="m-bmdc" bind:value={metaBmdcNo} placeholder="e.g. BMDC A-48219" class="w-full h-9 px-2.5 rounded-lg border bg-white text-sm" />
+						<label for="m-bmdc" class={labelCls}>{isBn ? 'ডাক্তারের BMDC রেজিস্ট্রেশন নম্বর' : 'Doctor BMDC Registration No'}</label>
+						<input id="m-bmdc" bind:value={metaBmdcNo} placeholder="e.g. BMDC A-48219" class={smallInputCls} />
 					</div>
 				{:else if vertical === 'charity'}
 					<div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
 						<div>
-							<label for="m-goal" class="font-bold block mb-1 text-slate-600">{isBn ? 'ফান্ড লক্ষ্যমাত্রা (৳)' : 'Fundraising Goal (৳)'}</label>
-							<input id="m-goal" type="number" min="0" step="0.01" inputmode="decimal" bind:value={metaGoalBdt} class="w-full h-9 px-2.5 rounded-lg border bg-white text-sm" />
+							<label for="m-goal" class={labelCls}>{isBn ? 'ফান্ড লক্ষ্যমাত্রা (৳)' : 'Fundraising Goal (৳)'}</label>
+							<input id="m-goal" type="number" min="0" step="0.01" inputmode="decimal" bind:value={metaGoalBdt} class={smallInputCls} />
 						</div>
-						<label class="flex items-center gap-2 font-bold text-slate-700 pt-4 cursor-pointer">
-							<input type="checkbox" bind:checked={metaAllowCustomAmount} class="rounded" />
+						<label class="flex items-center gap-2 font-bold text-slate-700 dark:text-slate-300 pt-4 cursor-pointer">
+							<input type="checkbox" bind:checked={metaAllowCustomAmount} class="rounded accent-[#5B4DFF]" />
 							{isBn ? 'দাতারা স্বেচ্ছা অংক লিখতে পারবেন' : 'Allow custom donation amount'}
 						</label>
 					</div>
 				{:else}
 					<div>
-						<label for="m-war" class="font-bold block mb-1 text-slate-600">{isBn ? 'ওয়ারেন্টি (দিন)' : 'Service Warranty (Days)'}</label>
-						<input id="m-war" type="number" min="0" bind:value={metaWarrantyDays} class="w-40 h-9 px-2.5 rounded-lg border bg-white text-sm" />
+						<label for="m-war" class={labelCls}>{isBn ? 'ওয়ারেন্টি (দিন)' : 'Service Warranty (Days)'}</label>
+						<input id="m-war" type="number" min="0" bind:value={metaWarrantyDays} class="w-40 h-9 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 text-sm" />
 					</div>
 				{/if}
 			</div>
 
 			<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
 				<div>
-					<label for="of-desc" class="font-bold block mb-1 text-slate-700">{isBn ? 'বিবরণ (English)' : 'Description (EN)'}</label>
-					<textarea id="of-desc" rows="2" bind:value={description} class="w-full p-2.5 rounded-xl border border-slate-200 text-xs"></textarea>
+					<label for="of-desc" class={labelCls}>{isBn ? 'বিবরণ (English)' : 'Description (EN)'}</label>
+					<textarea id="of-desc" rows="2" bind:value={description} class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/80 text-slate-900 dark:text-slate-100 text-xs focus:border-[#5B4DFF] focus:outline-none"></textarea>
 				</div>
 				<div>
-					<label for="of-descbn" class="font-bold block mb-1 text-slate-700">{isBn ? 'বিবরণ (বাংলা)' : 'Description (BN)'}</label>
-					<textarea id="of-descbn" rows="2" bind:value={descriptionBn} class="w-full p-2.5 rounded-xl border border-slate-200 text-xs"></textarea>
+					<label for="of-descbn" class={labelCls}>{isBn ? 'বিবরণ (বাংলা)' : 'Description (BN)'}</label>
+					<textarea id="of-descbn" rows="2" bind:value={descriptionBn} class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/80 text-slate-900 dark:text-slate-100 text-xs focus:border-[#5B4DFF] focus:outline-none"></textarea>
 				</div>
 			</div>
 
 			<div class="flex flex-wrap items-center gap-6 pt-1">
-				<label class="flex items-center gap-2 font-bold text-slate-700 cursor-pointer">
-					<input type="checkbox" bind:checked={isFeatured} class="rounded" />
+				<label class="flex items-center gap-2 font-bold text-slate-700 dark:text-slate-300 cursor-pointer">
+					<input type="checkbox" bind:checked={isFeatured} class="rounded accent-[#5B4DFF]" />
 					{isBn ? 'ফিচার্ড অফার' : 'Featured Offer'}
 				</label>
-				<label class="flex items-center gap-2 font-bold text-slate-700 cursor-pointer">
-					<input type="checkbox" bind:checked={isActive} class="rounded" />
-					{isBn ? 'পাবলিকে সক্রিয় (Active)' : 'Active for Customers'}
+				<label class="flex items-center gap-2 font-bold text-slate-700 dark:text-slate-300 cursor-pointer">
+					<input type="checkbox" bind:checked={isActive} class="rounded accent-[#5B4DFF]" />
+					{isBn ? 'পাবলিকে সক্রিয় (Active)' : 'Active for Customers'}
 				</label>
 			</div>
 
-			<div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
-				<Button type="button" variant="outline" size="sm" onclick={() => (open = false)} class="rounded-xl text-xs font-bold cursor-pointer">
+			<div class="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+				<Button type="button" variant="outline" size="sm" onclick={() => (open = false)} class="rounded-xl text-xs font-bold cursor-pointer border-slate-200 dark:border-slate-700">
 					{isBn ? 'বাতিল' : 'Cancel'}
 				</Button>
 				<Button type="submit" disabled={saving} class="rounded-xl bg-[#5B4DFF] hover:bg-[#4b3df0] text-white text-xs font-bold cursor-pointer">
 					{#if saving}<Loader2 class="w-3.5 h-3.5 animate-spin mr-1.5" />{:else}<CheckCircle2 class="w-3.5 h-3.5 mr-1.5" />{/if}
-					{editing ? (isBn ? 'আপডেট করুন' : 'Update Offer') : (isBn ? 'তৈরি করুন' : 'Create Offer')}
+					{editing ? (isBn ? 'আপডেট করুন' : 'Update Offer') : isBn ? 'তৈরি করুন' : 'Create Offer'}
 				</Button>
 			</div>
 		</form>

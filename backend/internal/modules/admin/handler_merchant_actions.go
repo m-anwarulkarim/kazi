@@ -6,6 +6,7 @@ import (
 	"math"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -312,13 +313,21 @@ func (h *AdminHandler) GetDocumentRequirements(w http.ResponseWriter, r *http.Re
 	response.Success(w, http.StatusOK, "Document requirements", parsed)
 }
 
+var rxLogsSchemaOnce sync.Once
+
 // SaveDocumentRequirements persists per-vertical / per-country dynamic document requirement rules.
 func (h *AdminHandler) SaveDocumentRequirements(w http.ResponseWriter, r *http.Request) {
-	var body json.RawMessage
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+	var parsed struct {
+		Rules []map[string]any `json:"rules"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&parsed); err != nil {
 		response.Error(w, http.StatusBadRequest, "Invalid JSON payload")
 		return
 	}
+	if parsed.Rules == nil {
+		parsed.Rules = []map[string]any{}
+	}
+	body, _ := json.Marshal(parsed)
 	if err := h.db().WithContext(r.Context()).Exec(`
 		INSERT INTO system_settings (key, value, description, created_at, updated_at)
 		VALUES (?, ?, 'Dynamic vertical/country document requirements builder config', now(), now())
@@ -350,11 +359,17 @@ func (h *AdminHandler) GetVerticalVisibility(w http.ResponseWriter, r *http.Requ
 }
 
 func (h *AdminHandler) SaveVerticalVisibility(w http.ResponseWriter, r *http.Request) {
-	var body json.RawMessage
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+	var parsed struct {
+		Rules []map[string]any `json:"rules"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&parsed); err != nil {
 		response.Error(w, http.StatusBadRequest, "Invalid JSON payload")
 		return
 	}
+	if parsed.Rules == nil {
+		parsed.Rules = []map[string]any{}
+	}
+	body, _ := json.Marshal(parsed)
 	if err := h.db().WithContext(r.Context()).Exec(`
 		INSERT INTO system_settings (key, value, description, created_at, updated_at)
 		VALUES (?, ?, 'Per-country & per-vertical visibility rules managed by Admin', now(), now())
@@ -367,20 +382,23 @@ func (h *AdminHandler) SaveVerticalVisibility(w http.ResponseWriter, r *http.Req
 }
 
 func (h *AdminHandler) ListAllPrescriptionLogs(w http.ResponseWriter, r *http.Request) {
-	_ = h.db().Exec(`
-		CREATE TABLE IF NOT EXISTS prescription_edit_logs (
-			id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-			order_id UUID NOT NULL,
-			merchant_id UUID NOT NULL,
-			edited_by_user_id UUID NOT NULL,
-			edited_by_name TEXT,
-			action_type TEXT NOT NULL DEFAULT 'edit_digital',
-			old_text TEXT,
-			new_text TEXT,
-			reason TEXT,
-			created_at TIMESTAMPTZ NOT NULL DEFAULT now()
-		)
-	`).Error
+	rxLogsSchemaOnce.Do(func() {
+		_ = h.db().Exec(`
+			CREATE TABLE IF NOT EXISTS prescription_edit_logs (
+				id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+				order_id UUID NOT NULL,
+				merchant_id UUID NOT NULL,
+				edited_by_user_id UUID NOT NULL,
+				edited_by_name TEXT,
+				action_type TEXT NOT NULL DEFAULT 'edit_digital',
+				old_text TEXT,
+				new_text TEXT,
+				reason TEXT,
+				created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+			)
+		`).Error
+		_ = h.db().Exec(`CREATE INDEX IF NOT EXISTS idx_prescription_edit_logs_created ON prescription_edit_logs (created_at DESC)`).Error
+	})
 	type row struct {
 		ID           uuid.UUID `json:"id"`
 		OrderID      uuid.UUID `json:"order_id"`
