@@ -47,32 +47,38 @@
 		])
 	);
 
-	// Track which accordion groups have been manually toggled by the user.
-	let manualToggles = $state<Record<string, boolean>>({});
-
 	function hasActiveSubitem(item: AdminNavItem): boolean {
 		if (!item.submenu?.length) return false;
 		return item.submenu.some((sub) => isAdminItemActive(page.url.pathname, sub.href, allNavHrefs));
 	}
 
+	// Sync open submenu automatically when route changes:
+	// keep the matching parent group open if navigating to one of its children,
+	// otherwise close any open submenu.
+	let lastPathname = '';
+	$effect(() => {
+		const currentPath = page.url.pathname;
+		if (currentPath === lastPathname) return;
+		lastPathname = currentPath;
+		const activeGroup = mainNavItems.find(
+			(item) => item.hasSubmenu && item.submenu?.length && hasActiveSubitem(item)
+		);
+		openSubmenu = activeGroup ? activeGroup.href : null;
+	});
+
 	function isGroupExpanded(item: AdminNavItem): boolean {
 		if (collapsed) return false;
 		if (normalizedQuery) return true;
-		if (item.href in manualToggles) return manualToggles[item.href];
-		if (openSubmenu === item.href) return true;
-		return hasActiveSubitem(item);
+		return openSubmenu === item.href;
 	}
 
 	function toggleGroup(item: AdminNavItem) {
 		if (collapsed) {
 			onRequestExpand?.();
-			manualToggles = { ...manualToggles, [item.href]: true };
 			openSubmenu = item.href;
 			return;
 		}
-		const next = !isGroupExpanded(item);
-		manualToggles = { ...manualToggles, [item.href]: next };
-		openSubmenu = next ? item.href : null;
+		openSubmenu = openSubmenu === item.href ? null : item.href;
 	}
 
 	function visibleSubitems(item: AdminNavItem): AdminSubNavItem[] {
@@ -82,7 +88,13 @@
 		return list.filter((s) => s.title.toLowerCase().includes(normalizedQuery));
 	}
 
-	function handleClick() {
+	function handleSubitemClick(parentHref: string) {
+		openSubmenu = parentHref;
+		onNavigate?.();
+	}
+
+	function handleRootLinkClick() {
+		openSubmenu = null;
 		onNavigate?.();
 	}
 </script>
@@ -155,7 +167,7 @@
 							{@const subActive = isAdminItemActive(page.url.pathname, sub.href, allNavHrefs)}
 							<a
 								href={sub.href}
-								onclick={handleClick}
+								onclick={() => handleSubitemClick(item.href)}
 								title={sub.title}
 								class="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-xs transition-all {subActive
 									? 'bg-[#5B4DFF] text-white font-bold shadow-xs shadow-[#5B4DFF]/25'
@@ -193,7 +205,7 @@
 			{@const active = isAdminItemActive(page.url.pathname, item.href, allNavHrefs)}
 			<a
 				href={item.href}
-				onclick={handleClick}
+				onclick={handleRootLinkClick}
 				title={item.title}
 				class="{collapsed
 					? 'w-11 h-11 mx-auto justify-center px-0'
