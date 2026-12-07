@@ -25,6 +25,8 @@
     MapPin,
   } from "lucide-svelte";
 
+  import TableNumberDialog from "./TableNumberDialog.svelte";
+
   interface RestaurantInfo {
     id: string;
     business_name: string;
@@ -38,6 +40,8 @@
     logo_url?: string;
     is_busy?: boolean;
     eta_extra_minutes?: number;
+    /** "active" = taking orders, "closed" = not */
+    status?: string;
   }
 
   let {
@@ -69,6 +73,7 @@
   let isBn = $derived(i18n.isBangla);
   let moreMenuOpen = $state(false);
   let modeMenuOpen = $state(false);
+  let tableDialogOpen = $state(false);
   let activeServiceMode = $state<"delivery" | "pickup" | "dine_in" | "curbside">("delivery");
 
   // Lightweight live booking check (no blocking UI)
@@ -122,18 +127,29 @@
     } else if (m === "pickup") {
       activeServiceMode = "pickup";
       orderMode = "pickup";
+    } else if (!isPharmacy && (cart.orderMode === "dine_in" || cart.orderMode === "curbside")) {
+      // the cart still has an earlier choice: show it rather than claim "Delivery"
+      activeServiceMode = cart.orderMode;
     }
   });
 
+  function useTable(table: string) {
+    activeServiceMode = "dine_in";
+    orderMode = "delivery";
+    cart.setServiceMode("dine_in", table, "");
+    toast.success(isBn ? `টেবিল ${table}-এ অর্ডার হবে` : `Ordering to table ${table}`);
+  }
+
   function selectMode(mode: "delivery" | "pickup" | "dine_in" | "curbside") {
-    activeServiceMode = mode;
     modeMenuOpen = false;
+    if (mode === "dine_in") {
+      tableDialogOpen = true; // dine-in starts only once a table is given
+      return;
+    }
+    activeServiceMode = mode;
     if (mode === "pickup") {
       orderMode = "pickup";
       cart.setServiceMode("delivery", "", "");
-    } else if (mode === "dine_in") {
-      orderMode = "delivery";
-      cart.setServiceMode("dine_in", cart.tableNumber || "T-01", "");
     } else if (mode === "curbside") {
       orderMode = "delivery";
       cart.setServiceMode("curbside", "", cart.curbsideVehicle);
@@ -144,7 +160,6 @@
     const labels: Record<string, string> = {
       delivery: isBn ? "ডেলিভারি মোড নির্বাচিত" : "Delivery mode selected",
       pickup: isBn ? "পিকআপ মোড নির্বাচিত" : "Pickup mode selected",
-      dine_in: isBn ? "ডাইন-ইন টেবিল অর্ডার মোড" : "Dine-In ordering selected",
       curbside: isBn ? "কার্বসাইড পিকআপ মোড" : "Curbside pickup selected",
     };
     toast.success(labels[mode]);
@@ -318,18 +333,20 @@
           </div>
         {/if}
 
-        <div
-          class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-950/70 backdrop-blur-md text-emerald-400 text-[11px] font-bold border border-white/15"
-        >
-          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"
-          ></span>
-          <span>{isBn ? "খোলা" : "Open"}</span>
-          {#if restaurant?.is_busy}
-            <span class="text-amber-300 font-black ml-0.5">
-              · +{restaurant.eta_extra_minutes || 15}m
-            </span>
-          {/if}
-        </div>
+        {#if restaurant?.status === "closed"}
+          <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-950/70 backdrop-blur-md text-rose-400 text-[11px] font-bold border border-white/15">
+            <span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span>
+            <span>{isBn ? "বন্ধ" : "Closed"}</span>
+          </div>
+        {:else if restaurant?.status === "active"}
+          <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-950/70 backdrop-blur-md text-emerald-400 text-[11px] font-bold border border-white/15">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+            <span>{isBn ? "খোলা" : "Open"}</span>
+            {#if restaurant.is_busy}
+              <span class="text-amber-300 font-black ml-0.5">· +{restaurant.eta_extra_minutes || 15}m</span>
+            {/if}
+          </div>
+        {/if}
       </div>
 
       {#if cart.totalCount > 0}
@@ -504,4 +521,14 @@
       {/if}
     </div>
   </div>
+
+  {#if activeServiceMode === "dine_in" && cart.tableNumber}
+    <p class="flex items-center gap-2 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs font-bold">
+      <UtensilsCrossed class="w-3.5 h-3.5 text-amber-500" />
+      <span>{isBn ? `টেবিল ${cart.tableNumber} থেকে অর্ডার করছেন` : `Ordering from table ${cart.tableNumber}`}</span>
+      <button type="button" class="ml-auto underline cursor-pointer" onclick={() => (tableDialogOpen = true)}>{isBn ? "বদলান" : "Change"}</button>
+    </p>
+  {/if}
 </section>
+
+<TableNumberDialog bind:open={tableDialogOpen} current={activeServiceMode === "dine_in" ? cart.tableNumber : ""} onconfirm={useTable} />

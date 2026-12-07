@@ -148,6 +148,7 @@
   }
 
   interface RestaurantInfo {
+    status?: string;
     id: string;
     business_name: string;
     business_type: string;
