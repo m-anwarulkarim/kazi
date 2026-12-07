@@ -6,6 +6,7 @@
 	import { cart } from "$lib/stores/cart.svelte";
 	import { toast } from "svelte-sonner";
 	import { voiceAI } from "$lib/stores/voice-ai.svelte";
+	import CameraOrFilePicker from "$lib/components/shared/CameraOrFilePicker.svelte";
 	import { startSpeech, isSpeechSupported, needsAppUpdateForSpeech, speechErrorMessage, type SpeechSession } from "$lib/utils/speech";
 	import { searchModal } from "$lib/stores/search-modal.svelte";
 	import { userLocation } from "$lib/stores/location.svelte";
@@ -42,6 +43,7 @@
 
 	let inputEl: HTMLInputElement | null = $state(null);
 	let imageFileInput: HTMLInputElement | null = $state(null);
+	let cameraPickerOpen = $state(false);
 
 	// Voice search state
 	let isListening = $state(false);
@@ -357,7 +359,7 @@
 
 	// ── Image Search (Upload, Copy-Paste Ctrl+V, Drag & Drop) ────────────────
 	function triggerImageUpload() {
-		imageFileInput?.click();
+		cameraPickerOpen = true;
 	}
 
 	function clearImagePreview() {
@@ -678,6 +680,12 @@
 </script>
 
 <svelte:window onkeydown={handleKeyDown} onpaste={handlePaste} />
+
+<!-- Live Camera vs Browse Files Picker -->
+<CameraOrFilePicker
+	bind:open={cameraPickerOpen}
+	onSelectFile={(file) => processImageFile(file)}
+/>
 
 <!-- Hidden file input for image search -->
 <input

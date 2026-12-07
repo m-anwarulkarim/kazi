@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { i18n, formatNumber } from '$lib/i18n/index.svelte.js';
+	import { api } from '$lib/api';
+	import { toast } from 'svelte-sonner';
 	import * as Select from '$lib/components/ui/select/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Switch } from '$lib/components/ui/switch/index.js';
@@ -42,6 +44,84 @@
 	let newRuleType = $state<'exclude' | 'include'>('exclude');
 	let newReason = $state('');
 	let savingRule = $state(false);
+
+	// BD Road Names auto-grab & manual list
+	interface ZoneRoadItem {
+		id: string;
+		road_name: string;
+		road_name_bn?: string;
+		highway_type?: string;
+		source?: string;
+	}
+	let zoneRoads = $state<ZoneRoadItem[]>([]);
+	let grabbingRoads = $state(false);
+	let newRoadName = $state('');
+	let lastRoadZoneId = '';
+
+	async function loadZoneRoads(zoneId: string) {
+		if (!zoneId) {
+			zoneRoads = [];
+			return;
+		}
+		try {
+			const res = await api.get<ZoneRoadItem[]>(`/admin/zone-roads/${zoneId}`);
+			if (res.success && Array.isArray(res.data)) zoneRoads = res.data;
+		} catch {
+			// Non-blocking
+		}
+	}
+
+	$effect(() => {
+		const zid = store.selectedZone?.id || '';
+		if (zid && zid !== lastRoadZoneId && store.inspectorTab === 'postcodes') {
+			lastRoadZoneId = zid;
+			loadZoneRoads(zid);
+		}
+	});
+
+	async function handleGrabRoads() {
+		const zid = store.selectedZone?.id;
+		if (!zid) return;
+		grabbingRoads = true;
+		try {
+			const res = await api.post<{ inserted?: number; total?: number; roads?: ZoneRoadItem[] }>(
+				`/admin/zone-roads/${zid}/grab`,
+				{}
+			);
+			if (res.success && res.data) {
+				if (Array.isArray(res.data.roads)) zoneRoads = res.data.roads;
+				toast.success(
+					isBn
+						? `${res.data.inserted || 0}টি নতুন রাস্তার নাম গ্র্যাব হয়েছে (মোট ${res.data.total || zoneRoads.length})`
+						: `Grabbed ${res.data.inserted || 0} new roads (${res.data.total || zoneRoads.length} total)`
+				);
+			} else {
+				toast.error(res.error || 'Failed to grab road names');
+			}
+		} finally {
+			grabbingRoads = false;
+		}
+	}
+
+	async function handleAddRoad() {
+		const zid = store.selectedZone?.id;
+		if (!zid || !newRoadName.trim()) return;
+		const res = await api.post(`/admin/zone-roads/${zid}`, { road_name: newRoadName.trim() });
+		if (res.success) {
+			newRoadName = '';
+			await loadZoneRoads(zid);
+			toast.success(isBn ? 'রাস্তার নাম যোগ হয়েছে' : 'Road name added');
+		}
+	}
+
+	async function handleDeleteRoad(roadId: string) {
+		const zid = store.selectedZone?.id;
+		if (!zid) return;
+		const res = await api.delete(`/admin/zone-roads/${zid}/${roadId}`);
+		if (res.success) {
+			zoneRoads = zoneRoads.filter((r) => r.id !== roadId);
+		}
+	}
 
 	// 360 Return Point generator
 	let genCount = $state(4);
@@ -344,6 +424,63 @@
 						{/each}
 					</div>
 				{/if}
+
+				<!-- BD Road Names Auto-Grab Section -->
+				<div class="mt-4 pt-4 border-t border-slate-200 dark:border-slate-800 space-y-2.5">
+					<div class="flex items-center justify-between">
+						<p class="text-[11px] font-black uppercase tracking-wider text-slate-600 dark:text-slate-300">
+							{isBn ? `রাস্তার নাম (BD) — ${zoneRoads.length}` : `Road Names (BD) — ${zoneRoads.length}`}
+						</p>
+					</div>
+
+					<Button
+						size="sm"
+						variant="outline"
+						class="w-full text-xs"
+						disabled={grabbingRoads}
+						onclick={handleGrabRoads}
+					>
+						{#if grabbingRoads}
+							<Loader2 class="mr-1.5 h-3.5 w-3.5 animate-spin" />
+						{:else}
+							<Sparkles class="mr-1.5 h-3.5 w-3.5 text-sky-500" />
+						{/if}
+						{isBn ? 'জোন থেকে অটো রাস্তার নাম গ্র্যাব করুন' : 'Auto-Grab Road Names Inside Zone'}
+					</Button>
+
+					<div class="flex items-center gap-1.5">
+						<input
+							bind:value={newRoadName}
+							placeholder={isBn ? 'রাস্তার নাম লিখুন (যেমন: Road 27, Dhanmondi)' : 'Add road name manually'}
+							class="flex-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+						/>
+						<Button size="sm" class="h-8 px-2.5 text-xs" disabled={!newRoadName.trim()} onclick={handleAddRoad}>
+							<Plus class="h-3.5 w-3.5" />
+						</Button>
+					</div>
+
+					{#if zoneRoads.length > 0}
+						<div class="max-h-44 overflow-y-auto space-y-1 pr-1">
+							{#each zoneRoads as rd (rd.id)}
+								<div class="flex items-center justify-between gap-2 rounded-lg border border-slate-200/70 px-2.5 py-1.5 dark:border-slate-800">
+									<div class="min-w-0">
+										<p class="truncate text-xs font-semibold text-slate-800 dark:text-slate-200">{rd.road_name}</p>
+										{#if rd.highway_type}
+											<p class="text-[10px] text-slate-400">{rd.highway_type}</p>
+										{/if}
+									</div>
+									<button
+										type="button"
+										onclick={() => handleDeleteRoad(rd.id)}
+										class="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/50 cursor-pointer"
+									>
+										<Trash2 class="h-3 w-3" />
+									</button>
+								</div>
+							{/each}
+						</div>
+					{/if}
+				</div>
 			</div>
 		{:else if store.inspectorTab === 'return_points'}
 			<div class="space-y-3">

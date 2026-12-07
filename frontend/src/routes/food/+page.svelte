@@ -13,6 +13,7 @@
   import DiscoverySectionRow, { type DiscoveryItem } from "$lib/components/food/discovery-section-row.svelte";
   import TrendingRestaurantsRow from "$lib/components/food/trending-restaurants-row.svelte";
   import RestaurantCardsGrid from "$lib/components/food/restaurant-cards-grid.svelte";
+  import AutoSlidingAdRow from "./_components/AutoSlidingAdRow.svelte";
   import { trackBehavior } from "$lib/utils/personalization";
   import { userLocation } from "$lib/stores/location.svelte";
   import { country } from "$lib/stores/country.svelte";
@@ -1277,6 +1278,7 @@
     <!-- 7. RAPPI RESTAURANT CARDS GRID             -->
     <!-- ========================================== -->
     {#if !isMartMode}
+      <AutoSlidingAdRow />
       <div class="flex justify-end">
         <a href="/food/nearby" class="text-sm font-bold text-primary hover:underline">{i18n.isBangla ? 'কাছের সব দোকান দেখুন' : 'See all stores near you'} →</a>
       </div>

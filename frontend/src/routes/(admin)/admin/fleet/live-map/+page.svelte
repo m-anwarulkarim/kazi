@@ -2,7 +2,8 @@
 	import { onMount, onDestroy } from 'svelte';
 	import { api } from '$lib/api';
 	import { i18n, t} from '$lib/i18n/index.svelte.js';
-	import LeafletMap, { type MapMarker } from '$lib/components/map/leaflet-map.svelte';
+	import LeafletMap, { type MapMarker, type MapPolygon } from '$lib/components/map/leaflet-map.svelte';
+	import { callStore } from '$lib/stores/call.svelte';
 	import { Card, CardHeader, CardTitle, CardContent } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -55,6 +56,8 @@
 		delivery_address?: string;
 		delivery_lat?: number | null;
 		delivery_lng?: number | null;
+		pickup_lat?: number | null;
+		pickup_lng?: number | null;
 		rider_lat?: number | null;
 		rider_lng?: number | null;
 		rider_location_updated_at?: string | null;
@@ -74,6 +77,98 @@
 	let statusFilter = $state<'all' | 'online' | 'busy' | 'offline'>('all');
 	let autoRefresh = $state(true);
 	let showMap = $state(false);
+	let zonePolygons = $state<MapPolygon[]>([]);
+	let activeRoutePoints = $state<[number, number][]>([]);
+	let activeRouteDriverName = $state('');
+
+	function pointInPolygon(lat: number, lng: number, pts: [number, number][]): boolean {
+		let inside = false;
+		for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+			const xi = pts[i][0], yi = pts[i][1];
+			const xj = pts[j][0], yj = pts[j][1];
+			const intersect = yi > lng !== yj > lng && lat < ((xj - xi) * (lng - yi)) / (yj - yi + 1e-12) + xi;
+			if (intersect) inside = !inside;
+		}
+		return inside;
+	}
+
+	async function loadZoneOverlays() {
+		try {
+			const res = await api.get<Array<{ id: string; name: string; geojson: { type: string; coordinates: any } }>>('/admin/fleet/zones-overlay');
+			if (res.success && Array.isArray(res.data)) {
+				const polys: MapPolygon[] = [];
+				for (const z of res.data) {
+					const ring = z.geojson?.type === 'Polygon' ? z.geojson.coordinates?.[0] : null;
+					if (Array.isArray(ring) && ring.length >= 3) {
+						polys.push({
+							id: z.id,
+							points: ring.map((pt: [number, number]) => [pt[1], pt[0]] as [number, number]),
+							color: '#3B82F6',
+							fillColor: '#3B82F6',
+							fillOpacity: 0.08,
+							dashArray: '4 4',
+							popup: z.name
+						});
+					}
+				}
+				zonePolygons = polys;
+			}
+		} catch {
+			// Non-blocking
+		}
+	}
+
+	async function handleMarkerDragEnd(driverId: string, lat: number, lng: number) {
+		const target = zonePolygons.find((z) => pointInPolygon(lat, lng, z.points));
+		if (!target) {
+			toast.info(isBn ? 'কোনো সক্রিয় জোনের ভেতরে রাইডারকে ছাড়ুন' : 'Drop the rider inside an active zone boundary to reassign');
+			return;
+		}
+		try {
+			const res = await api.put(`/admin/fleet/drivers/${driverId}/zone`, { zone_id: target.id });
+			if (res.success) {
+				toast.success(
+					isBn
+						? `রাইডারকে "${target.popup}" জোনে অ্যাসাইন করা হয়েছে`
+						: `Rider reassigned to zone "${target.popup}"`
+				);
+				await loadFleet(true);
+			} else {
+				toast.error(res.error || 'Failed to reassign rider zone');
+			}
+		} catch {
+			toast.error('Failed to reassign rider zone');
+		}
+	}
+
+	function showDriverRoute(d: DriverItem) {
+		const pts: [number, number][] = [];
+		if (d.current_location) pts.push([d.current_location.lat, d.current_location.lng]);
+		const driverOrders = activeOrders.filter((o) => o.driver_id === d.id);
+		for (const o of driverOrders) {
+			if (o.pickup_lat && o.pickup_lng) pts.push([o.pickup_lat, o.pickup_lng]);
+			if (o.delivery_lat && o.delivery_lng) pts.push([o.delivery_lat, o.delivery_lng]);
+		}
+		if (pts.length < 2) {
+			toast.info(isBn ? 'এই রাইডারের কোনো অ্যাক্টিভ ডেলিভারি রুট নেই' : 'No active delivery route points for this rider');
+			activeRoutePoints = [];
+			activeRouteDriverName = '';
+			return;
+		}
+		activeRoutePoints = pts;
+		activeRouteDriverName = d.user?.full_name || `Rider #${d.id.slice(0, 6)}`;
+	}
+
+	function callDriver(d: DriverItem) {
+		callStore.startCall({
+			caller_name: 'KAZI Control Tower',
+			caller_role: 'admin',
+			target_type: 'rider',
+			target_user_id: d.user_id,
+			target_name: d.user?.full_name || `Rider #${d.id.slice(0, 6)}`,
+			topic: `Dispatch Call — ${d.user?.full_name || 'Rider'}`
+		});
+	}
 	let timer: ReturnType<typeof setInterval> | null = null;
 	let clockTimer: ReturnType<typeof setInterval> | null = null;
 	let activeRequestId = 0;
@@ -258,14 +353,15 @@
 					: '';
 				const age = gpsAgeSec(d);
 				const stale = d.status !== 'offline' && (age === null || age > STALE_GPS_SEC);
+				const activeCount = activeOrdersByDriver.get(d.id) || 0;
+				const isOccupied = d.status === 'busy' || activeCount > 0;
 				const color =
 					stale || d.status === 'offline'
 						? '#94A3B8'
-						: d.status === 'online'
-							? '#10B981'
-							: '#F59E0B';
+						: isOccupied
+							? '#EF4444'
+							: '#10B981';
 				const st = statusLabel(d.status);
-				const activeCount = activeOrdersByDriver.get(d.id) || 0;
 				const vType = (d.vehicle_type || 'bike').toLowerCase();
 				const maxCap = (vType === 'bicycle' || vType === 'cycle') ? 2 : (vType === 'car' ? 1 : 3);
 				return {
@@ -274,9 +370,13 @@
 					lng,
 					kind: 'rider',
 					color,
-					label: `${name} (${st})${stale ? ' [Stale]' : ''}`,
-					popup: `<div style="font-size:12px;min-width:180px;">
-						<div style="font-weight:700;margin-bottom:4px;color:#0f172a;">${esc(name)}</div>
+					draggable: true,
+					label: `${name} (${activeCount > 0 ? `${activeCount} ord` : st})${stale ? ' [Stale]' : ''}`,
+					popup: `<div style="font-size:12px;min-width:210px;">
+						<div style="font-weight:800;margin-bottom:4px;color:#0f172a;display:flex;align-items:center;justify-content:space-between;gap:6px;">
+							<span>${esc(name)}</span>
+							<span style="font-size:10px;padding:1px 6px;border-radius:999px;background:${isOccupied ? '#FEE2E2' : '#D1FAE5'};color:${isOccupied ? '#B91C1C' : '#047857'};">${isOccupied ? 'Occupied' : 'Free'}</span>
+						</div>
 						<div>${t('admin_col_status')}: <b>${esc(st)}</b></div>
 						<div>${t('vehicle_49')}: ${esc(d.vehicle_type || 'bike')} ${d.vehicle_number ? `(${esc(d.vehicle_number)})` : ''}</div>
 						<div>${t('active_load')}: <b>${activeCount}/${maxCap} ${t('orders_count_badge')}</b></div>
@@ -284,11 +384,17 @@
 						<div>${t('rating')}: <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="#f59e0b" stroke="#f59e0b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-1px;"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg> <b>${esc((d.rating_avg || 5).toFixed(1))}</b> | ${t('trips')}: ${esc(d.total_deliveries || 0)}</div>
 						${etaLine}
 						<div style="margin-top:4px;font-size:10px;color:${stale ? '#d97706' : '#64748b'};">${t('gps_last_seen')}: ${esc(ageLabel(age))}${stale ? (t('location_may_be_outdated')) : ''}</div>
-						<div style="margin-top:8px;padding-top:6px;border-top:1px solid #e2e8f0;display:flex;gap:6px;">
-							<button onclick="window.__adminReleaseDriver('${esc(d.id)}')" style="flex:1;background:#10B981;color:#fff;border:none;border-radius:6px;padding:5px 8px;font-size:11px;font-weight:700;cursor:pointer;">
+						<div style="margin-top:8px;padding-top:6px;border-top:1px solid #e2e8f0;display:grid;grid-template-columns:1fr 1fr;gap:5px;">
+							<button onclick="window.__adminCallDriver('${esc(d.id)}')" style="background:#00EB79;color:#04110D;border:none;border-radius:6px;padding:5px 8px;font-size:11px;font-weight:800;cursor:pointer;">
+								${isBn ? 'কল করুন' : 'Call Rider'}
+							</button>
+							<button onclick="window.__adminShowDriverRoute('${esc(d.id)}')" style="background:#4F46E5;color:#fff;border:none;border-radius:6px;padding:5px 8px;font-size:11px;font-weight:700;cursor:pointer;">
+								${isBn ? 'রুট দেখুন' : 'Show Route'}
+							</button>
+							<button onclick="window.__adminReleaseDriver('${esc(d.id)}')" style="background:#10B981;color:#fff;border:none;border-radius:6px;padding:5px 8px;font-size:11px;font-weight:700;cursor:pointer;">
 								${t('release_52')}
 							</button>
-							<button onclick="window.__adminToggleDriverStatus('${esc(d.id)}')" style="flex:1;background:#f8fafc;color:#334155;border:1px solid #cbd5e1;border-radius:6px;padding:5px 8px;font-size:11px;font-weight:600;cursor:pointer;">
+							<button onclick="window.__adminToggleDriverStatus('${esc(d.id)}')" style="background:#f8fafc;color:#334155;border:1px solid #cbd5e1;border-radius:6px;padding:5px 8px;font-size:11px;font-weight:600;cursor:pointer;">
 								${d.status === 'offline' ? (t('go_online')) : (t('go_offline'))}
 							</button>
 						</div>
@@ -338,6 +444,7 @@
 		clockTimer = setInterval(() => (nowMs = Date.now()), 10000);
 		document.addEventListener('visibilitychange', onVisibility);
 
+		loadZoneOverlays();
 		if (typeof window !== 'undefined') {
 			(window as any).__adminReleaseDriver = (id: string) => {
 				const d = drivers.find((x) => x.id === id);
@@ -346,6 +453,14 @@
 			(window as any).__adminToggleDriverStatus = (id: string) => {
 				const d = drivers.find((x) => x.id === id);
 				if (d) handleToggleStatus(d);
+			};
+			(window as any).__adminCallDriver = (id: string) => {
+				const d = drivers.find((x) => x.id === id);
+				if (d) callDriver(d);
+			};
+			(window as any).__adminShowDriverRoute = (id: string) => {
+				const d = drivers.find((x) => x.id === id);
+				if (d) showDriverRoute(d);
 			};
 		}
 	});
@@ -357,6 +472,8 @@
 		if (typeof window !== 'undefined') {
 			delete (window as any).__adminReleaseDriver;
 			delete (window as any).__adminToggleDriverStatus;
+			delete (window as any).__adminCallDriver;
+			delete (window as any).__adminShowDriverRoute;
 		}
 	});
 
@@ -518,15 +635,30 @@
 						{isBn ? 'ম্যাপ বন্ধ করুন' : 'Turn Off Map'}
 					</Button>
 				</div>
+				{#if activeRoutePoints.length >= 2}
+					<div class="mb-2 flex items-center justify-between rounded-xl bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800 px-3 py-1.5 text-xs">
+						<span class="font-bold text-indigo-800 dark:text-indigo-200">
+							{isBn ? `লাইভ রুট দেখানো হচ্ছে: ${activeRouteDriverName}` : `Showing Multi-Point Route: ${activeRouteDriverName}`}
+						</span>
+						<button type="button" onclick={() => { activeRoutePoints = []; activeRouteDriverName = ''; }} class="text-[11px] font-bold text-indigo-600 hover:underline cursor-pointer">
+							{isBn ? 'রুট মুছুন' : 'Clear Route'}
+						</button>
+					</div>
+				{/if}
 				<LeafletMap
 					center={[23.7771, 90.3994]}
 					zoom={12}
 					markers={mapMarkers}
+					polygons={zonePolygons}
+					polyline={activeRoutePoints}
 					height="h-[460px]"
 					fitBounds={mapMarkers.length > 1}
+					onMarkerDragEnd={handleMarkerDragEnd}
 				/>
 				<p class="text-[10px] text-slate-400 mt-2 px-1">
-					{t('grey_marker_offline_or_gps_older_than_5_minutes')}
+					{isBn
+						? 'লাল = ব্যস্ত (Occupied), সবুজ = ফ্রি (Available), ধূসর = অফলাইন। রাইডার মার্কার টেনে যেকোনো জোনের ভেতরে ছাড়লে নতুন জোনে অ্যাসাইন হবে।'
+						: 'Red = Occupied, Green = Free, Grey = Offline. Drag & drop any rider marker into a zone boundary to reassign their zone.'}
 				</p>
 			</CardContent>
 		{:else}

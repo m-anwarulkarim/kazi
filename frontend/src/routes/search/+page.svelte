@@ -31,6 +31,7 @@
   import { startSpeech, speechErrorMessage, isSpeechSupported, type SpeechSession } from "$lib/utils/speech";
   import { resizeImageFile } from "$lib/utils/image-resize";
   import { voiceAI } from "$lib/stores/voice-ai.svelte";
+  import CameraOrFilePicker from "$lib/components/shared/CameraOrFilePicker.svelte";
 
   interface NLPIntent {
     cuisine?: string;
@@ -245,6 +246,7 @@
   let isImageSearching = $state(false);
   let detectedFoods = $state<string[]>([]);
   let imageFileInput: HTMLInputElement | null = $state(null);
+  let cameraPickerOpen = $state(false);
 
   async function processImageFile(file: File) {
     if (!file.type.startsWith("image/")) {
@@ -435,6 +437,12 @@
       </div>
     </div>
 
+    <!-- Live Camera vs Browse Files Picker -->
+    <CameraOrFilePicker
+      bind:open={cameraPickerOpen}
+      onSelectFile={(file) => processImageFile(file)}
+    />
+
     <!-- Search Bar -->
     <input
       bind:this={imageFileInput}
@@ -522,7 +530,7 @@
           {/if}
           <button
             type="button"
-            onclick={() => imageFileInput?.click()}
+            onclick={() => (cameraPickerOpen = true)}
             disabled={isImageSearching}
             title={t('search_food_by_photo')}
             aria-label="Image search"
