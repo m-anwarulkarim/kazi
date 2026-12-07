@@ -4,7 +4,8 @@
   import { page } from "$app/state";
   import { goto } from "$app/navigation";
   import { api } from "$lib/api";
-  import DineInAndCurbsideCard from "./DineInAndCurbsideCard.svelte";
+  import RestaurantCompactHero from "./_components/RestaurantCompactHero.svelte";
+  import RestaurantInfoDrawer from "./_components/RestaurantInfoDrawer.svelte";
   import AITranslateBox from "$lib/components/ai/AITranslateBox.svelte";
   import SearchField from "$lib/components/shared/search-field.svelte";
   import { auth } from "$lib/stores/auth.svelte";
@@ -58,6 +59,9 @@
 
   let isBn = $derived(i18n.isBangla);
   let canPreorderCall = $state(false);
+  let infoDrawerOpen = $state(false);
+  let bookingEnabled = $state(false);
+  let hasFloorPlan = $state(false);
 
   interface AddonOption {
     id: string;
@@ -639,82 +643,36 @@
   >
 </svelte:head>
 
-<div class="space-y-6 pb-36 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-5">
-  <!-- Top Navigation Header -->
-  <div class="flex items-center justify-between gap-4">
-    <div class="flex items-center gap-3">
-      <a href="/">
-        <Button
-          variant="outline"
-          size="icon"
-          class="rounded-xl border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white h-10 w-10 cursor-pointer shadow-2xs"
-        >
-          <ArrowLeft class="w-4 h-4" />
-        </Button>
-      </a>
-      <div>
-        <h1
-          class="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-2"
-        >
-          <span>{restaurant?.business_name || t("restaurant_menu")}</span>
-        </h1>
-        <p
-          class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1"
-        >
-          <span class="inline-flex items-center gap-1">
-            <MapPin class="w-3.5 h-3.5 text-rose-500" />
-            <span
-              >{restaurant?.full_address ||
-                (i18n.locale === "bn"
-                  ? "ঢাকা, বাংলাদেশ"
-                  : "Dhaka, Bangladesh")}</span
-            >
-          </span>
-          <span
-            class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-cyan-50 dark:bg-cyan-950/40 text-cyan-700 dark:text-cyan-300 font-bold text-[10px]"
-          >
-            <Navigation class="w-3 h-3" />
-            {deliveryEstimate.distanceText}
-            {t("away")}
-          </span>
-          <span
-            class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 font-bold text-[10px]"
-          >
-            <Clock class="w-3 h-3" />
-            {deliveryEstimate.etaText}
-          </span>
-        </p>
-      </div>
-    </div>
-
-    {#if cart.totalCount > 0}
-      <a href="/cart">
-        <Button
-          class="bg-[#00EB79] hover:bg-indigo-600 text-[#04110D] rounded-xl text-xs font-bold h-10 px-4 shadow-sm flex items-center gap-2 cursor-pointer"
-        >
-          <ShoppingBag class="w-4 h-4" />
-          <span>{t("cart")} ({toBengaliNum(cart.totalCount)})</span>
-        </Button>
-      </a>
-    {/if}
-  </div>
+<div class="space-y-4 pb-36 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4">
+  <!-- Food-First Compact Hero (Cover + Identity + Mode & Book a Table) -->
+  <RestaurantCompactHero
+    {restaurant}
+    {restId}
+    {isPharmacy}
+    {isFavorite}
+    {creatingGroupOrder}
+    bind:orderMode
+    {deliveryEstimate}
+    onToggleFavorite={toggleFavorite}
+    onStartGroupOrder={startGroupOrder}
+    onOpenInfo={() => (infoDrawerOpen = true)}
+    onBookingMeta={(meta) => {
+      bookingEnabled = meta.enabled;
+      hasFloorPlan = meta.hasFloorPlan;
+    }}
+  />
 
   {#if groupOrder.isActiveForMerchant(restaurant?.id || restId) && groupOrder.savedSession}
-    <div class="rounded-2xl bg-gradient-to-r from-emerald-500/15 via-teal-500/10 to-emerald-500/15 border border-emerald-500/35 p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-      <div class="flex items-center gap-3">
-        <div class="w-9 h-9 rounded-xl bg-emerald-500 text-slate-950 flex items-center justify-center font-black shrink-0">
+    <div class="rounded-2xl bg-gradient-to-r from-emerald-500/15 via-teal-500/10 to-emerald-500/15 border border-emerald-500/35 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-8 h-8 rounded-xl bg-emerald-500 text-slate-950 flex items-center justify-center font-black shrink-0">
           <Users class="w-4 h-4" />
         </div>
         <div class="min-w-0">
-          <p class="text-xs sm:text-sm font-black text-slate-900 dark:text-white">
+          <p class="text-xs font-black text-slate-900 dark:text-white truncate">
             {i18n.isBangla
-              ? `গ্রুপ অর্ডার অ্যাক্টিভ (#${groupOrder.savedSession.shareCode})`
-              : `Group Order Active (#${groupOrder.savedSession.shareCode})`}
-          </p>
-          <p class="text-[11px] text-slate-600 dark:text-slate-300">
-            {i18n.isBangla
-              ? `আপনি "${groupOrder.savedSession.memberName}" হিসেবে যেকোনো খাবার যোগ করলে সরাসরি গ্রুপে যুক্ত হবে`
-              : `Items you add as "${groupOrder.savedSession.memberName}" go straight into the group cart`}
+              ? `গ্রুপ অর্ডার (#${groupOrder.savedSession.shareCode}) — ${groupOrder.savedSession.memberName}`
+              : `Group Order (#${groupOrder.savedSession.shareCode}) — ${groupOrder.savedSession.memberName}`}
           </p>
         </div>
       </div>
@@ -722,147 +680,33 @@
         <Button
           size="sm"
           onclick={() => goto(`/group-orders/${groupOrder.savedSession?.groupId}`)}
-          class="bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-black text-xs rounded-xl h-9 px-3.5 cursor-pointer"
+          class="bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-black text-xs rounded-xl h-8 px-3 cursor-pointer"
         >
-          {i18n.isBangla ? "গ্রুপ অর্ডারে ফিরুন →" : "Back to Group →"}
+          {i18n.isBangla ? "গ্রুপে ফিরুন" : "Back to Group"}
         </Button>
         <button
           type="button"
           onclick={() => groupOrder.clearSession()}
-          class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold text-slate-500 hover:text-rose-500 cursor-pointer"
+          class="px-2 py-1 rounded-lg text-[11px] font-bold text-slate-500 hover:text-rose-500 cursor-pointer"
         >
-          {i18n.isBangla ? "বন্ধ করুন" : "Exit"}
+          {i18n.isBangla ? "বন্ধ" : "Exit"}
         </button>
       </div>
     </div>
   {/if}
 
-  {#if (restaurant?.id || restId) && !isPharmacy}
-    <DineInAndCurbsideCard
-      merchantId={restaurant?.id || restId}
-      merchantName={restaurant?.business_name || t("restaurant_menu")}
-    />
-  {/if}
-
-  <!-- Compact Store Banner Card -->
-  <div
-    class="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white rounded-2xl sm:rounded-3xl p-4 sm:p-6 shadow-lg border border-slate-800 relative overflow-hidden"
-  >
-    <div
-      class="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4"
-    >
-      <div class="space-y-2 max-w-2xl">
-        <div class="flex flex-wrap items-center gap-2">
-          <div
-            class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/10 text-emerald-400 text-[11px] font-bold border border-white/10"
-          >
-            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-            <span>{t("open_for_orders")}</span>
-          </div>
-          <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#00EB79]/20 text-[#00EB79] text-[10px] font-bold">
-            <ShieldCheck class="w-3 h-3" />
-            {isPharmacy ? (i18n.isBangla ? "১০০% আসল ওষুধ" : "100% Genuine") : t("halal_highlight")}
-          </span>
-          {#if (restaurant?.id || restId) && canPreorderCall}
-            <button
-              type="button"
-              onclick={() =>
-                callStore.startCall({
-                  caller_name: auth.user?.full_name || (i18n.isBangla ? "কাস্টমার" : "KAZI Customer"),
-                  caller_phone: auth.user?.phone || "",
-                  caller_role: "customer",
-                  target_type: "merchant",
-                  target_merchant_id: restaurant?.id || restId,
-                  target_name: restaurant?.business_name || "Store",
-                  topic: `Store Inquiry — ${restaurant?.business_name || "Store"}`
-                })}
-              disabled={callStore.callState !== "idle"}
-              class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#00EB79] hover:bg-[#00d66c] text-[#04110D] text-[11px] font-black shadow-sm cursor-pointer transition-colors disabled:opacity-60"
-            >
-              <Phone class="w-3.5 h-3.5 shrink-0" />
-              <span>{i18n.isBangla ? "স্টোরে ফ্রি কল দিন" : "Call Store (Free)"}</span>
-            </button>
-          {/if}
-        </div>
-
-        <h2 class="text-xl sm:text-2xl font-black text-white leading-tight">
-          {restaurant?.business_name}
-        </h2>
-        {#if restaurant?.description}
-          <p class="text-xs text-slate-300 line-clamp-2 leading-relaxed">
-            {restaurant?.description}
-          </p>
-        {/if}
-
-        <div class="flex flex-wrap items-center gap-2 text-[11px] font-semibold">
-          <span class="inline-flex items-center gap-1 text-amber-400 bg-white/10 px-2.5 py-1 rounded-lg">
-            <Star class="w-3 h-3 fill-amber-400" />
-            {restaurant?.rating_avg ? toBengaliNum(Number(restaurant.rating_avg).toFixed(1)) : "New"}
-          </span>
-          <span class="inline-flex items-center gap-1 text-slate-200 bg-white/10 px-2.5 py-1 rounded-lg">
-            <Clock class="w-3 h-3 text-emerald-400" />
-            {deliveryEstimate.etaText}
-          </span>
-          <span class="inline-flex items-center gap-1 text-cyan-200 bg-white/10 px-2.5 py-1 rounded-lg">
-            <Navigation class="w-3 h-3 text-cyan-400" />
-            {deliveryEstimate.distanceText}
-          </span>
-          {#if restaurant?.is_busy}
-            <span class="inline-flex items-center gap-1 text-amber-950 bg-amber-400 px-2.5 py-1 rounded-lg font-black">
-              +{restaurant.eta_extra_minutes || 15}m
-            </span>
-          {/if}
-        </div>
-      </div>
-
-      <!-- Compact Action Row -->
-      <div class="flex flex-wrap items-center gap-2 shrink-0">
-        <div class="inline-flex rounded-xl bg-white/10 p-1 border border-white/15">
-          <button
-            type="button"
-            onclick={() => (orderMode = "delivery")}
-            class="px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer {orderMode === 'delivery' ? 'bg-white text-slate-900' : 'text-white/80'}"
-          >{i18n.isBangla ? "ডেলিভারি" : "Delivery"}</button>
-          <button
-            type="button"
-            onclick={() => (orderMode = "pickup")}
-            class="px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer {orderMode === 'pickup' ? 'bg-white text-slate-900' : 'text-white/80'}"
-          >{isPharmacy ? (i18n.isBangla ? "পিকআপ" : "Pickup") : (i18n.isBangla ? "পিকআপ" : "Pickup")}</button>
-        </div>
-        <button
-          type="button"
-          onclick={toggleFavorite}
-          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-white text-[11px] font-bold border border-white/20 cursor-pointer"
-        >
-          <Heart class="w-3.5 h-3.5 {isFavorite ? 'fill-rose-500 text-rose-500' : 'text-white'}" />
-          <span>{isFavorite ? (i18n.isBangla ? "সেভড" : "Saved") : (i18n.isBangla ? "ফেভারিট" : "Favorite")}</span>
-        </button>
-        <button
-          type="button"
-          onclick={startGroupOrder}
-          disabled={creatingGroupOrder}
-          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-orange-500 to-amber-500 text-white text-[11px] font-bold cursor-pointer disabled:opacity-50"
-        >
-          {#if creatingGroupOrder}
-            <Loader2 class="w-3.5 h-3.5 animate-spin" />
-          {:else}
-            <Users class="w-3.5 h-3.5" />
-          {/if}
-          <span>{i18n.isBangla ? "গ্রুপ অর্ডার" : "Group Order"}</span>
-        </button>
-      </div>
-    </div>
-
-    {#if aiReviewSummary && aiReviewSummary.total_reviews > 0}
-      <div class="relative z-10 mt-3 p-3 rounded-xl bg-white/10 border border-white/15 text-[11px] text-slate-100 flex items-start gap-2">
-        <Sparkles class="w-3.5 h-3.5 text-amber-300 shrink-0 mt-0.5" />
-        <div>
-          <span class="font-bold text-amber-300">{i18n.isBangla ? `AI রিভিউ (${toBengaliNum(aiReviewSummary.total_reviews)}):` : `AI Summary (${aiReviewSummary.total_reviews}):`}</span>
-          <span class="ml-1 text-slate-200">{aiReviewSummary.summary}</span>
-        </div>
-      </div>
-    {/if}
-  </div>
+  <!-- Store Info, Call & AI Review Drawer -->
+  <RestaurantInfoDrawer
+    bind:open={infoDrawerOpen}
+    {restaurant}
+    {restId}
+    {isPharmacy}
+    {canPreorderCall}
+    {bookingEnabled}
+    {hasFloorPlan}
+    {deliveryEstimate}
+    {aiReviewSummary}
+  />
 
   <!-- Sticky Sub-Categories & In-Shop Search Navigation Bar -->
   {#if categories.length > 0}
