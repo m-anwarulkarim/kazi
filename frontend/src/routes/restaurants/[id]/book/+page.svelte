@@ -753,7 +753,7 @@
                   {isBn ? "নির্বাচিত টেবিল:" : "Selected Table:"}
                 </span>
                 <span class="font-black text-emerald-400">
-                  {selectedTables.map((t) => t.label || t.table_number).join(", ")}
+                  {selectedTables.map((t) => t.code).join(", ")}
                 </span>
               </div>
             {:else if !hasFloorPlan || areas.length === 0}

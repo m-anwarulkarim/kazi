@@ -96,7 +96,7 @@
 													<button
 														type="button"
 														disabled={busy || item.quantity <= 1}
-														onclick={() => onUpdateQty?.(item.id, item.quantity - 1)}
+														onclick={() => onUpdateQty?.(String(item.id), item.quantity - 1)}
 														class="w-5 h-5 rounded flex items-center justify-center text-slate-600 hover:bg-slate-200 disabled:opacity-40 cursor-pointer"
 														title="Decrease quantity"
 													>
@@ -106,7 +106,7 @@
 													<button
 														type="button"
 														disabled={busy}
-														onclick={() => onUpdateQty?.(item.id, item.quantity + 1)}
+														onclick={() => onUpdateQty?.(String(item.id), item.quantity + 1)}
 														class="w-5 h-5 rounded flex items-center justify-center text-slate-600 hover:bg-slate-200 disabled:opacity-40 cursor-pointer"
 														title="Increase quantity"
 													>
@@ -128,7 +128,7 @@
 												<button
 													type="button"
 													disabled={busy || (order.items?.length ?? 0) <= 1}
-													onclick={() => onRemoveItem?.(item.id, item.item_name)}
+													onclick={() => onRemoveItem?.(String(item.id), item.item_name)}
 													class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 disabled:opacity-30 cursor-pointer transition-colors"
 													title={(order.items?.length ?? 0) <= 1 ? 'Cannot remove the last item' : 'Remove item'}
 												>

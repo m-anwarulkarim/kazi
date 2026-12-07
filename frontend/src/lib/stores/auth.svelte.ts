@@ -15,7 +15,7 @@ export interface AuthResponse {
 	expires_in?: number;
 }
 
-type LoginResponse = AuthResponse;
+export type LoginResponse = AuthResponse;
 
 function normalizeRoleName(role: string): string {
 	const r = (role || '').trim().toLowerCase();
