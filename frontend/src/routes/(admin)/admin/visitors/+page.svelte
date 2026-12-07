@@ -23,9 +23,9 @@
 	import { relativeTime } from '$lib/components/admin/activity/activity-format';
 	import type { VisitorEvent } from '$lib/components/admin/visitors/visitors-types';
 
-	const vs = new VisitorsState(filtersFromUrl(page.url.searchParams), (sp) => {
+	const vs = new VisitorsState(filtersFromUrl(new URLSearchParams(page.url.search)), (sp) => {
 		const qs = sp.toString();
-		void goto(qs ? `?${qs}` : page.url.pathname, { replaceState: true, keepFocus: true, noScroll: true });
+		void goto(qs ? `?${qs}` : page.url.pathname, { replace: true, reset: false });
 	});
 
 	onMount(() => vs.start());

@@ -97,7 +97,7 @@
 				toast.error(res.error || (isBn ? 'রিভিউ দেওয়া যায়নি' : 'Could not submit review'));
 			}
 		} catch (e) {
-			if (e instanceof ApiError && e.code === 409) {
+			if (e instanceof ApiError && e.status === 409) {
 				toast.error(isBn ? 'আপনি ইতিমধ্যে রিভিউ দিয়েছেন' : 'You have already reviewed this visit');
 				submitted = true;
 			} else {

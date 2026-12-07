@@ -451,10 +451,10 @@
                     </div>
                     <div>
                       <p class="text-xs font-bold text-slate-900 dark:text-white">
-                        {i18n.isBangla ? r.label : r.labelEn}
+                        {i18n.isBangla ? r.labelBn : r.label}
                       </p>
                       <p class="text-[10px] text-slate-400 mt-0.5 line-clamp-1">
-                        {i18n.isBangla ? r.desc : r.descEn}
+                        {i18n.isBangla ? r.descBn : r.desc}
                       </p>
                     </div>
                   </button>

@@ -1,8 +1,9 @@
 <script lang="ts">
 	import { onMount, onDestroy } from 'svelte';
 	import { api } from '$lib/api';
-	import { browser } from '$app/environment';
 	import { Car, MapPin, Flag, Check, X } from 'lucide-svelte';
+
+	const browser = typeof window !== 'undefined';
 
 	let visible = $state(false);
 	let rideData = $state<any>(null);

@@ -339,7 +339,23 @@
 		}
 	}
 
-	onMount(async () => {
+	/** onMount ignores a cleanup returned by an async function, so run it here when the component goes. */
+	function onMountAsync(setup: () => Promise<(() => void) | void>) {
+		onMount(() => {
+			let gone = false;
+			let dispose: (() => void) | void;
+			void setup().then((fn) => {
+				if (gone) fn?.();
+				else dispose = fn;
+			});
+			return () => {
+				gone = true;
+				dispose?.();
+			};
+		});
+	}
+
+	onMountAsync(async () => {
 		const leafletMod = await import('leaflet');
 		await import('leaflet/dist/leaflet.css');
 		await import('@geoman-io/leaflet-geoman-free');

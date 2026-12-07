@@ -22,9 +22,9 @@
 	import { absoluteTime, typeLabel } from '$lib/components/admin/activity/activity-format';
 	import type { Scope } from '$lib/components/admin/activity/activity-types';
 
-	const activityState = new ActivityState(filtersFromUrl(page.url.searchParams), (sp) => {
+	const activityState = new ActivityState(filtersFromUrl(new URLSearchParams(page.url.search)), (sp) => {
 		const qs = sp.toString();
-		void goto(qs ? `?${qs}` : page.url.pathname, { replaceState: true, keepFocus: true, noScroll: true });
+		void goto(qs ? `?${qs}` : page.url.pathname, { replace: true, reset: false });
 	});
 
 	onMount(() => activityState.start());

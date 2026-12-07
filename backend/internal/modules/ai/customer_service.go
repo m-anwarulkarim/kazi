@@ -538,7 +538,7 @@ func (s *AIService) handleCancelIntent(ctx context.Context, userID uuid.UUID, ms
 		WHERE user_id = ? AND status IN ('pending', 'confirmed')
 		ORDER BY created_at DESC LIMIT 1`, userID,
 	).Row().Scan(&orderID, &orderNumber, &status); err != nil {
-		reply := "your কোনো Cancelledযোগ্য order নেই।"
+		reply := "your কোনো বাতিলযোগ্য order নেই।"
 		if lang == "en" {
 			reply = "You don't have any orders that can be cancelled."
 		}
@@ -560,7 +560,7 @@ func (s *AIService) handleRefundIntent(ctx context.Context, userID uuid.UUID, la
 		WHERE user_id = ? AND status IN ('delivered', 'cancelled')
 		ORDER BY created_at DESC LIMIT 1`, userID,
 	).Row().Scan(&orderNumber, &totalAmount); err != nil {
-		reply := "refundযোগ্য কোনো Order not found।"
+		reply := "রিফান্ডযোগ্য কোনো Order not found।"
 		if lang == "en" {
 			reply = "No refund-eligible orders found."
 		}
@@ -568,7 +568,7 @@ func (s *AIService) handleRefundIntent(ctx context.Context, userID uuid.UUID, la
 	}
 
 	totalBDT := float64(totalAmount) / 100
-	reply := fmt.Sprintf("your order %s (%.0f) এর for refund রিকোয়েস্ট করবেন?\n\nrefundের কারণ বলুন, যেমন: \"food পাইনি\" or \"ভুল আইটেম এসেছে\"।", orderNumber, totalBDT)
+	reply := fmt.Sprintf("your order %s (%.0f) এর for refund রিকোয়েস্ট করবেন?\n\nরিফান্ডের কারণ বলুন, যেমন: \"food পাইনি\" or \"ভুল আইটেম এসেছে\"।", orderNumber, totalBDT)
 	if lang == "en" {
 		reply = fmt.Sprintf("Request a refund for order %s (%.0f)?\n\nPlease tell me the reason, e.g. \"food not received\" or \"wrong items delivered\".", orderNumber, totalBDT)
 	}
@@ -600,7 +600,7 @@ func (s *AIService) handleAddressIntent(ctx context.Context, userID uuid.UUID, l
 	if lang == "en" {
 		sb.WriteString("Your saved addresses:\n\n")
 	} else {
-		sb.WriteString("your সেভ করা addressগুলো:\n\n")
+		sb.WriteString("your সেভ করা ঠিকানাগুলো:\n\n")
 	}
 	for i, a := range addrs {
 		lbl := a.Label

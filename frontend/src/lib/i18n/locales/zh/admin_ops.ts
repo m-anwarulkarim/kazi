@@ -1073,6 +1073,10 @@ const adminOps: Partial<Record<AdminOpsKeys, string>> = {
 	p4_toast_03745256: "店铺名称为必填项",
 	p4_toast_85d03a29: "佣金比例必须在 0% 到 100% 之间",
 	p4_toast_c6f10f5a: "请将备餐时间设置在 1 到 360 分钟之间",
+	leaderboard: "排行榜",
+	no_data_for_this_period: "本期暂无数据",
+	you: "你",
+	return: "返回",
 } as const satisfies Record<AdminOpsKeys, string>;
 
 export default adminOps;

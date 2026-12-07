@@ -181,7 +181,7 @@
           {t("reset_all_filters")}
         </Button>
         <Button
-          onclick={() => userLocation.setManualLocation({ address: 'Domar, Nilphamari', lat: 26.1227, lng: 88.7575, area: 'Domar' })}
+          onclick={() => userLocation.setLocation('Domar, Nilphamari', 26.1227, 88.7575, 'Domar')}
           class="bg-[#00EB79] hover:bg-[#00D16B] text-[#04110D] rounded-xl text-xs font-bold shadow-md shadow-[#00EB79]/20"
         >
           {i18n.isBangla ? 'ডোমার এলাকার রেস্তোরাঁ দেখুন (সক্রিয়)' : 'View Domar Stores (Live)'}

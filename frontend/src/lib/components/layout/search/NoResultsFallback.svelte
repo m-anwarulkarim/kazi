@@ -45,10 +45,10 @@
 
     // Add trending dishes mapped to DishItem
     for (const td of trendingDishes) {
-      if (!seen.has(td.id)) {
-        seen.add(td.id);
+      if (!seen.has(td.product_id)) {
+        seen.add(td.product_id);
         combined.push({
-          id: td.id,
+          id: td.product_id,
           restaurantId: td.merchant_id || '',
           restaurantName: td.merchant_name || t('restaurant'),
           name: td.name,

@@ -90,12 +90,12 @@
 	const summary = (o: MerchantOrder) => o.items.map((it) => `${it.quantity}x ${it.item_name}`).join(', ');
 
 	function printKot(o: MerchantOrder) {
-		printContent(generateKOT(o, i18n.locale), `KOT #${o.order_number}`);
+		printContent(generateKOT(o, i18n.isBangla ? 'bn' : 'en'), `KOT #${o.order_number}`);
 	}
 	function printReceipt(o: MerchantOrder) {
 		const m = merchantStore.profile;
 		printContent(
-			generateReceipt({ ...o, amountsInTaka: true }, m ? { name: m.name, phone: m.phone, address: m.address } : undefined, i18n.locale),
+			generateReceipt({ ...o, amountsInTaka: true }, m ? { name: m.name, phone: m.phone, address: m.address } : undefined, i18n.isBangla ? 'bn' : 'en'),
 			`Receipt #${o.order_number}`
 		);
 	}

@@ -122,7 +122,7 @@
 
 				{#if auth.isLoggedIn}
 					<div class="mt-2.5 flex items-center gap-2 flex-wrap">
-						<RoleSwitcher compact />
+						<RoleSwitcher />
 
 						{#if auth.pendingRoles.length > 0}
 							{#each auth.pendingRoles as pRole (pRole)}

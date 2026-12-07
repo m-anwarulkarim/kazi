@@ -533,7 +533,7 @@
 									<div class="ml-1 mt-1 p-3 rounded-2xl bg-red-500/10 border border-red-500/30 text-xs space-y-1.5 max-w-sm">
 										<p class="font-bold text-red-300">{t('p4_allergen_blocked_title')}</p>
 										<ul class="text-[11px] text-red-200/90">
-											{#each msg.action.payload?.conflicts ?? [] as c}
+											{#each (msg.action.payload?.conflicts ?? []) as { product_name: string; allergens?: string[] }[] as c}
 												<li>{c.product_name}{c.allergens?.length ? ` — ${c.allergens.join(', ')}` : ''}</li>
 											{/each}
 										</ul>

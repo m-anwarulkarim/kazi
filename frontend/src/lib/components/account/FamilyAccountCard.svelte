@@ -515,7 +515,7 @@
 		<Dialog.Header>
 			<Dialog.Title>{t('p4_remove_member')}</Dialog.Title>
 			<Dialog.Description class="text-xs pt-1">
-				{t('p4_remove_p0_from_your_family_account', { p0: removeTarget?.full_name })}
+				{t('p4_remove_p0_from_your_family_account', { p0: removeTarget?.full_name ?? '' })}
 			</Dialog.Description>
 		</Dialog.Header>
 		<Dialog.Footer class="gap-2 pt-2">

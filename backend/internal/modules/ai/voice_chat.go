@@ -879,7 +879,7 @@ func (s *AIService) handleTrackOrder(ctx context.Context, userID uuid.UUID, lang
 
 	statusMap := map[string]string{
 		"pending":    "Pending",
-		"confirmed":  "confirmড",
+		"confirmed":  "কনফার্মড",
 		"preparing":  "তৈরি হচ্ছে",
 		"ready":      "রেডি",
 		"picked_up":  "rider নিয়েছে",
@@ -964,7 +964,7 @@ func (s *AIService) handleOffers(ctx context.Context, lang string) intentResult 
 	if lang == "en" {
 		sb.WriteString("Current offers:\n\n")
 	} else {
-		sb.WriteString("চলValue offerসমূহ:\n\n")
+		sb.WriteString("চলমান অফারসমূহ:\n\n")
 	}
 
 	for i, c := range campaigns {

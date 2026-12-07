@@ -458,7 +458,7 @@
           const file = Array.from(e.dataTransfer?.files ?? []).find((f) => f.type.startsWith("image/"));
           if (!file) return;
           e.preventDefault();
-          runImageSearch(file);
+          void processImageFile(file);
         }}
       >
         <Search

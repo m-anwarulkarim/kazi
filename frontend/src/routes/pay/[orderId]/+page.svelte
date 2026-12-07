@@ -11,11 +11,7 @@
 		elements: (o: { clientSecret: string }) => { create: (t: string) => { mount: (el: HTMLElement) => void; destroy: () => void } };
 		confirmPayment: (o: { elements: unknown; confirmParams: { return_url: string } }) => Promise<{ error?: { message?: string } }>;
 	};
-	declare global {
-		interface Window {
-			Stripe?: (key: string) => StripeInstance;
-		}
-	}
+	const stripeFactory = () => (window as unknown as { Stripe?: (key: string) => StripeInstance }).Stripe;
 
 	const orderId = $derived(page.params.orderId ?? '');
 	let host: HTMLElement | undefined = $state();
@@ -28,7 +24,7 @@
 	let paymentEl: { destroy: () => void } | null = null;
 
 	function loadStripeJs(): Promise<void> {
-		if (window.Stripe) return Promise.resolve();
+		if (stripeFactory()) return Promise.resolve();
 		return new Promise((resolve, reject) => {
 			const s = document.createElement('script');
 			s.src = 'https://js.stripe.com/v3/';
@@ -51,10 +47,11 @@
 				return;
 			}
 			await loadStripeJs();
-			stripe = window.Stripe!(res.data.publishable_key);
+			stripe = stripeFactory()!(res.data.publishable_key);
 			elements = stripe.elements({ clientSecret: res.data.client_secret });
-			paymentEl = elements.create('payment');
-			if (host) paymentEl.mount(host);
+			const element = elements.create('payment');
+			paymentEl = element;
+			if (host) element.mount(host);
 			amountText = new Intl.NumberFormat('en-GB', { style: 'currency', currency: res.data.currency }).format(res.data.amount_minor / 100);
 		} catch {
 			error = t('p4_pay_not_available');

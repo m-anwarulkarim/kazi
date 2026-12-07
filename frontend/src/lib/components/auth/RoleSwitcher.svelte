@@ -5,7 +5,7 @@
 	import { api } from '$lib/api';
 	import { Store, Truck, ShoppingBag, Shield, ChevronDown, Plus } from 'lucide-svelte';
 
-	let { dropUp = false }: { dropUp?: boolean } = $props();
+	let { dropUp = false, onNavigate }: { dropUp?: boolean; onNavigate?: () => void } = $props();
 	let isOpen = $state(false);
 	let loading = $state(false);
 
@@ -34,6 +34,7 @@
 				const cfg = roleConfig[role];
 				toast.success(`Switched to ${cfg?.label ?? role}`);
 				isOpen = false;
+				onNavigate?.();
 				goto(cfg?.path ?? '/');
 			} else {
 				toast.error(res.error || 'Failed to switch role');

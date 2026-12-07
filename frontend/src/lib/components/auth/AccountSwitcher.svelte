@@ -14,7 +14,7 @@
 		label: string;
 	}
 
-	let { dropUp = false }: { dropUp?: boolean } = $props();
+	let { dropUp = false, onSwitched }: { dropUp?: boolean; onSwitched?: () => void } = $props();
 	let isOpen = $state(false);
 	let loading = $state(false);
 	let accounts = $state<LinkedAccount[]>([]);
@@ -41,6 +41,7 @@
 				auth.setSession(res.data);
 				toast.success('Account switched!');
 				isOpen = false;
+				onSwitched?.();
 				goto('/');
 			} else {
 				toast.error(res.error || 'Switch failed');

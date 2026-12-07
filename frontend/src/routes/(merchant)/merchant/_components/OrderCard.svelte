@@ -44,7 +44,7 @@
 	);
 
 	function printKot() {
-		printContent(generateKOT(order, i18n.locale), `KOT #${order.order_number}`);
+		printContent(generateKOT(order, i18n.isBangla ? 'bn' : 'en'), `KOT #${order.order_number}`);
 	}
 </script>
 

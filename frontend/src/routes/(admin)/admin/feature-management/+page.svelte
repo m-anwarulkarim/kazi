@@ -472,7 +472,7 @@
 									? 'bg-[#5B4DFF] text-white shadow-sm shadow-[#5B4DFF]/25'
 									: 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'}"
 							>
-								{isBn && bt.labelBn ? bt.labelBn : bt.label}
+								{isBn && bt.labelBn ? bt.labelBn : bt.labelEn}
 							</button>
 						{/each}
 					</div>

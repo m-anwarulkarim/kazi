@@ -319,7 +319,7 @@ export class MerchantOrderStore {
 
 			try {
 				if (format === 'kot' || format === 'both') {
-					const kotHtml = generateKOT(order, i18n.locale);
+					const kotHtml = generateKOT(order, i18n.isBangla ? 'bn' : 'en');
 					silentAutoPrint(kotHtml, {
 						title: `KOT #${order.order_number}`,
 						copies
@@ -331,7 +331,7 @@ export class MerchantOrderStore {
 						phone: profile.phone,
 						address: profile.address
 					};
-					const receiptHtml = generateReceipt(order, restaurant, i18n.locale);
+					const receiptHtml = generateReceipt(order, restaurant, i18n.isBangla ? 'bn' : 'en');
 					silentAutoPrint(receiptHtml, {
 						title: `Receipt #${order.order_number}`,
 						copies: 1

@@ -605,7 +605,7 @@
                       allowed={true}
                       size="sm"
                       iconOnly
-                      onDone={() => loadProducts()}
+                      onDone={() => loadCatalog()}
                     />
                   </div>
                 </Table.Cell>

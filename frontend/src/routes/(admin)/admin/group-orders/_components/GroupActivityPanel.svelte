@@ -2,7 +2,7 @@
   import { api } from "$lib/api";
   import { i18n } from "$lib/i18n/index.svelte.js";
   import { toast } from "svelte-sonner";
-  import { BellRing, History, Loader2, LockOpen, ReceiptText, ShieldCheck, UserPlus, Users } from "lucide-svelte";
+  import { BellRing, History, Loader2, LockOpen, ReceiptText, ShieldCheck, UserPlus, Users, Wallet } from "lucide-svelte";
   import { Card, CardContent, CardHeader, CardTitle } from "$lib/components/ui/card/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
 
@@ -21,7 +21,7 @@
 
   interface TimelineEvent {
     at: string;
-    kind: "created" | "joined" | "order" | "admin";
+    kind: "created" | "joined" | "order" | "admin" | "payment";
     title: string;
     detail?: string;
   }
@@ -75,12 +75,17 @@
     }
   }
 
-  const ICONS = { created: Users, joined: UserPlus, order: ReceiptText, admin: ShieldCheck };
+  const ICONS = { created: Users, joined: UserPlus, order: ReceiptText, admin: ShieldCheck, payment: Wallet };
 
   function titleOf(e: TimelineEvent): string {
     if (e.kind === "created") return tr("গ্রুপ অর্ডার শুরু হয়েছে", "Group order started");
     if (e.kind === "joined") return tr("সদস্য যোগ দিয়েছে", "Member joined");
     if (e.kind === "order") return `${tr("অর্ডার", "Order")}: ${e.title}`;
+    if (e.kind === "payment") {
+      if (e.title === "refund_due") return tr("রিফান্ড আটকে আছে: হাতে ফেরত দিন", "Refund stuck: return this share by hand");
+      if (e.title === "returned") return tr("ভাগের টাকা ফেরত গেছে", "Share returned");
+      return tr("ভাগের টাকা দিয়েছেন", "Share paid");
+    }
     return e.title;
   }
 </script>
@@ -118,7 +123,7 @@
               <Icon class="size-3.5" />
             </span>
             <div class="min-w-0">
-              <p class="text-sm font-semibold">{titleOf(event)}</p>
+              <p class="text-sm font-semibold {event.title === 'refund_due' ? 'text-destructive' : ''}">{titleOf(event)}</p>
               {#if event.detail}<p class="break-words text-xs text-muted-foreground">{event.detail}</p>{/if}
               <p class="text-[11px] text-muted-foreground">{new Date(event.at).toLocaleString()}</p>
             </div>

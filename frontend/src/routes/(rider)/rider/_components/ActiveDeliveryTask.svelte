@@ -1039,7 +1039,7 @@
                 : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'}"
               onclick={() => (extensionReason = rc.label)}
             >
-              {i18n.isBangla ? rc.label : rc.labelEn}
+              {i18n.isBangla ? rc.labelBn : rc.label}
             </button>
           {/each}
         </div>

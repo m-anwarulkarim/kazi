@@ -44,8 +44,8 @@
 
 	// Open/close drawer via URL (?new=admin) — makes it shareable + back-button friendly
 	$effect(() => { drawerOpen = page.url.searchParams.get('new') === 'admin'; });
-	function openCreate() { const u = new URL(page.url); u.searchParams.set('new', 'admin'); goto(u.pathname + u.search, { replaceState: false, noScroll: true, keepFocus: true }); }
-	function closeCreate() { const u = new URL(page.url); u.searchParams.delete('new'); goto(u.pathname + u.search, { replaceState: true, noScroll: true, keepFocus: true }); }
+	function openCreate() { const u = new URL(page.url.href); u.searchParams.set('new', 'admin'); goto(u.pathname + u.search, { replace: false, reset: false }); }
+	function closeCreate() { const u = new URL(page.url.href); u.searchParams.delete('new'); goto(u.pathname + u.search, { replace: true, reset: false }); }
 
 	async function loadAll() {
 		loading = true;
@@ -206,7 +206,7 @@
 
 	<!-- Tabs -->
 	<div class="flex items-center gap-1 border-b border-slate-200 dark:border-slate-800">
-		{#each [['admins', Users, 'Admins'], ['roles', Shield, 'Roles & permissions'], ['activity', Activity, 'Activity log']] as [k, Icon, label] (k)}
+		{#each [{ k: 'admins', Icon: Users, label: 'Admins' }, { k: 'roles', Icon: Shield, label: 'Roles & permissions' }, { k: 'activity', Icon: Activity, label: 'Activity log' }] as { k, Icon, label } (k)}
 			<button
 				type="button"
 				onclick={() => (tab = k as any)}

@@ -88,10 +88,10 @@
 			fromDate = localDate(new Date(now.getTime() - 6 * DAY));
 			toDate = localDate(now);
 		} else if (p === '30') {
-			fromDate = dhakaDate(new Date(now.getTime() - 29 * DAY));
-			toDate = dhakaDate(now);
+			fromDate = localDate(new Date(now.getTime() - 29 * DAY));
+			toDate = localDate(now);
 		} else if (p === 'month') {
-			const today = dhakaDate(now);
+			const today = localDate(now);
 			fromDate = today.slice(0, 8) + '01';
 			toDate = today;
 		}

@@ -71,7 +71,7 @@
 	async function loadPenalties() {
 		loadingPenalties = true;
 		try {
-			const res = await api.get('/admin/ride-penalty/penalties?limit=100');
+			const res = await api.get<any[]>('/admin/ride-penalty/penalties?limit=100');
 			penalties = res?.data ?? [];
 		} catch {}
 		loadingPenalties = false;
@@ -83,7 +83,7 @@
 			const url = filterRideId
 				? `/admin/ride-penalty/offer-logs?ride_id=${filterRideId}`
 				: '/admin/ride-penalty/offer-logs';
-			const res = await api.get(url);
+			const res = await api.get<any[]>(url);
 			offerLogs = res?.data ?? [];
 		} catch {}
 		loadingLogs = false;

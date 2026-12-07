@@ -4,6 +4,7 @@
   availability, so a shown slot is a slot that can actually be seated.
 -->
 <script lang="ts">
+	import { goto } from '$app/navigation';
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import { api, ApiError } from '$lib/api';

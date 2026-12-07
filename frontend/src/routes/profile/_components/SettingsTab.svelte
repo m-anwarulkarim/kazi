@@ -49,7 +49,7 @@
 			</div>
 
 			<div class="pt-3 border-t border-slate-100 dark:border-slate-800">
-				<AccountSwitcher inline />
+				<AccountSwitcher />
 			</div>
 		</div>
 

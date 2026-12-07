@@ -69,7 +69,7 @@ func (sg *SafetyGuard) ValidateOrder(ctx context.Context, userID uuid.UUID, amou
 		return SafetyCheck{
 			Allowed:  false,
 			Reason:   fmt.Sprintf("Daily AI order limit reached (%d orders)", maxDailyAIOrders),
-			ReasonBn: fmt.Sprintf("Todayকের AI order সীমা পূর্ণ (%d)", maxDailyAIOrders),
+			ReasonBn: fmt.Sprintf("আজকের AI order সীমা পূর্ণ (%d)", maxDailyAIOrders),
 		}
 	}
 
@@ -84,7 +84,7 @@ func (sg *SafetyGuard) ValidateOrder(ctx context.Context, userID uuid.UUID, amou
 		return SafetyCheck{
 			Allowed:  false,
 			Reason:   fmt.Sprintf("Daily AI spending limit would exceed %d BDT", maxDailySpendBDT),
-			ReasonBn: fmt.Sprintf("Todayকের AI খরচের সীমা ৳%d অতিক্রম করবে", maxDailySpendBDT),
+			ReasonBn: fmt.Sprintf("আজকের AI খরচের সীমা ৳%d অতিক্রম করবে", maxDailySpendBDT),
 		}
 	}
 
@@ -98,7 +98,7 @@ func (sg *SafetyGuard) ValidateOrder(ctx context.Context, userID uuid.UUID, amou
 		return SafetyCheck{
 			Allowed:  false,
 			Reason:   "Please wait a moment before placing another order",
-			ReasonBn: "আরেক order দেওয়ার আগে somethingক্ষণ অপেক্ষা please",
+			ReasonBn: "আরেক order দেওয়ার আগে কিছুক্ষণ অপেক্ষা please",
 		}
 	}
 
@@ -126,7 +126,7 @@ func (sg *SafetyGuard) CanCancelAIOrder(ctx context.Context, orderID uuid.UUID) 
 		return SafetyCheck{
 			Allowed:  false,
 			Reason:   fmt.Sprintf("Cancel window expired (%d minutes)", cancelWindowMinutes),
-			ReasonBn: fmt.Sprintf("Cancelledের সময়সীমা শেষ (%d মিনিট)", cancelWindowMinutes),
+			ReasonBn: fmt.Sprintf("বাতিলের সময়সীমা শেষ (%d মিনিট)", cancelWindowMinutes),
 		}
 	}
 

@@ -73,6 +73,8 @@
 	}
 
 	interface OrderData {
+		estimated_delivery_min?: number;
+		estimated_delivery_max?: number;
 		id: string;
 		order_number: string;
 		customer_id: string;
@@ -602,21 +604,23 @@
 				new_total_amount: number;
 				estimated_delivery_min?: number;
 				estimated_delivery_max?: number;
-			}>(`/api/v1/orders/${order.id}/change-address`, {
+			}>(`/orders/${order.id}/change-address`, {
 				new_address: newAddress.trim(),
 				new_lat: newLat,
 				new_lng: newLng,
 				pin_confirmed: true
 			});
+			if (!res.success || !res.data) throw new Error(res.error || res.message);
+			const changed = res.data;
 			order = {
 				...order,
-				delivery_address: res.new_address,
-				delivery_lat: res.new_lat,
-				delivery_lng: res.new_lng,
-				delivery_fee: res.new_delivery_fee,
-				grand_total: res.new_total_amount,
-				estimated_delivery_min: res.estimated_delivery_min ?? order.estimated_delivery_min,
-				estimated_delivery_max: res.estimated_delivery_max ?? order.estimated_delivery_max
+				delivery_address: changed.new_address,
+				delivery_lat: changed.new_lat,
+				delivery_lng: changed.new_lng,
+				delivery_fee: changed.new_delivery_fee,
+				grand_total: changed.new_total_amount,
+				estimated_delivery_min: changed.estimated_delivery_min ?? order.estimated_delivery_min,
+				estimated_delivery_max: changed.estimated_delivery_max ?? order.estimated_delivery_max
 			};
 			showChangeAddressModal = false;
 			toast.success('Delivery address updated! Driver and merchant have been notified.');
@@ -806,11 +810,6 @@
 							<Clock class="w-5 h-5 text-amber-300" />
 							<span>{liveEta ? formatEtaLabel(liveEta.min, liveEta.max, true) : `~${order.prep_time_minutes || 25} ${i18n.isBangla ? 'মিনিট' : 'mins'}`}</span>
 						</p>
-						{#if liveEta?.latestArrival}
-							<p class="text-[11px] font-semibold text-emerald-200 mt-0.5">
-								{i18n.isBangla ? `সর্বোচ্চ: ${liveEta.latestArrival}` : `By ${liveEta.latestArrival}`}
-							</p>
-						{/if}
 						<div class="flex items-center gap-2 mt-2 pt-2 border-t border-white/10 text-[10px] text-emerald-100 font-bold">
 							<span class="w-2 h-2 rounded-full bg-[#00EB79] animate-ping"></span>
 							<span>{i18n.isBangla ? 'লাইভ কিচেন সিঙ্ক সক্রিয়' : 'Live Kitchen Sync Active'}</span>
@@ -1255,7 +1254,7 @@
 									{t('delivery_address')}
 								</p>
 								<p class="text-xs text-slate-600 dark:text-slate-400 mt-0.5">{order.delivery_address}</p>
-								{#if auth.isAuthenticated && order.order_type === 'delivery' && !['delivered', 'cancelled', 'refunded'].includes(normalizeStatus(order.status))}
+								{#if auth.isLoggedIn && order.order_type === 'delivery' && !['delivered', 'cancelled', 'refunded'].includes(normalizeStatus(order.status))}
 									<button
 										type="button"
 										onclick={openChangeAddressModal}

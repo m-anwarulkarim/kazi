@@ -400,10 +400,10 @@ func buildFallbackBIAnswer(intent string, s platformBISnapshot) string {
 			return fmt.Sprintf("Last %d দিনে কোনো merchant order রেকর্ড not found। বর্তমানে প্ল্যাটফর্মে Total %d merchant (%d active) রয়েছে।", s.WindowDays, s.TotalMerchants, s.ActiveMerchants)
 		}
 		top := s.TopMerchants[0]
-		return fmt.Sprintf("Last %d দিনে শীর্ষ merchant হলো **%s** (%d order, %.0f sales)। Total %d active merchant থেকে প্ল্যাটফর্মের Total revenue %.0f। পরামর্শ: top merchantদের সাথে ফিচার্ড ক্যাম্পেইন চালালে কনভার্সন আরও বাড়বে।",
+		return fmt.Sprintf("Last %d দিনে শীর্ষ merchant হলো **%s** (%d order, %.0f sales)। Total %d active merchant থেকে প্ল্যাটফর্মের Total revenue %.0f। পরামর্শ: top মার্চেন্টদের সাথে ফিচার্ড ক্যাম্পেইন চালালে কনভার্সন আরও বাড়বে।",
 			s.WindowDays, top.Name, top.Orders, float64(top.RevenueRaw)/100.0, s.ActiveMerchants, s.RevenueWindowBDT)
 	case "rider_fleet":
-		return fmt.Sprintf("বর্তমানে Total %d জন নিবন্ধিত riderের মধ্যে **%d জন online** আছেন and Today %d order এসেছে। পিক আওয়ারে সার্জ ইনসেন্ভ চালু রাখলে Offline ridersদের দ্রুত onlineে আনা সম্ভব।",
+		return fmt.Sprintf("বর্তমানে Total %d জন নিবন্ধিত রাইডারের মধ্যে **%d জন online** আছেন and Today %d order এসেছে। পিক আওয়ারে সার্জ ইনসেন্ভ চালু রাখলে Offline রাইডারদের দ্রুত অনলাইনে আনা সম্ভব।",
 			s.TotalDrivers, s.OnlineDrivers, s.OrdersToday)
 	case "orders_cancellations":
 		return fmt.Sprintf("Last %d দিনে Total **%d order** এসেছে, যার মধ্যে **%d সম্পন্ন** and **%d cancelled** হয়েছে (cancel rate: **%.1f%%**)। Total revenue %.0f। cancelled কমাতে কিচেন তৈরির সময় ও rider অ্যাসাইনমেন্ট মনিটর please।",

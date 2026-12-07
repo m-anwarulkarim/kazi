@@ -104,6 +104,10 @@
   }
 
   interface MenuItem {
+    name_bn?: string;
+    is_global_shippable?: boolean;
+    shipping_category?: string;
+    global_price?: number;
     id: string;
     merchant_id: string;
     category_id: string;

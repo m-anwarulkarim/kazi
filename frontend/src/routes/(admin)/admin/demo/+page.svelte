@@ -87,7 +87,7 @@
 			iconColor: 'text-white',
 			href: '/admin',
 			stats: [
-				{ label: 'Total Sales (GMV)', value: liveGmvText },
+				{ label: 'Total Sales (GMV)', get value() { return liveGmvText; } },
 				{ label: 'Platform Commission', value: '$638.5' },
 				{ label: 'Successful Deliveries', value: '98.2%' }
 			]
@@ -183,7 +183,7 @@
 			enName: 'Finance & Payouts',
 			desc: 'COD tracking, merchant payout and bank transfer',
 			icon: Wallet,
-			badge: liveGmvText,
+			get badge() { return liveGmvText; },
 			badgeColor: 'bg-emerald-600 text-white',
 			gradient: 'from-teal-600 via-emerald-600 to-emerald-700',
 			iconColor: 'text-white',

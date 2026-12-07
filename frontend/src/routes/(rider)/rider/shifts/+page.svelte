@@ -294,7 +294,7 @@
 								? 'bg-rose-50 text-rose-700 border border-rose-300 font-bold'
 								: 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'}"
 						>
-							{i18n.isBangla ? preset.label : preset.labelEn}
+							{i18n.isBangla ? preset.labelBn : preset.label}
 						</button>
 					{/each}
 				</div>

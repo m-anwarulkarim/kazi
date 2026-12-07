@@ -64,7 +64,7 @@ func (s *AIService) NLPSearch(ctx context.Context, query string, lat, lng float6
 			Intent:      NLPSearchIntent{CleanQuery: ""},
 			Merchants:   []NLPMerchantHit{},
 			Products:    []NLPProductHit{},
-			Explanation: "please কোনো food or restaurantর name লিখুন।",
+			Explanation: "please কোনো food or রেস্টুরেন্টের name লিখুন।",
 		}, nil
 	}
 
@@ -248,7 +248,7 @@ func (s *AIService) HandleSupportChat(ctx context.Context, userID uuid.UUID, mes
 	}
 	cleanMsg := strings.TrimSpace(message)
 	if cleanMsg == "" {
-		reply := "আসসালামু আলাইকুম! KAZI কাস্টমার কেয়ারে আপনাকে স্orLastম। your order or কোনো problem সম্পর্কে বলুন — আমি Help করছি।"
+		reply := "আসসালামু আলাইকুম! KAZI কাস্টমার কেয়ারে আপনাকে স্বাগতম। your order or কোনো problem সম্পর্কে বলুন — আমি Help করছি।"
 		if lang == "en" {
 			reply = "Welcome to KAZI Customer Care! Please describe your order issue or query — I'm here to assist 24/7."
 		}

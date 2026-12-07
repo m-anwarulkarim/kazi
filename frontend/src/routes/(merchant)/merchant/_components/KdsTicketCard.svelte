@@ -96,7 +96,7 @@
 	});
 
 	function printKot() {
-		printContent(generateKOT(ticket, i18n.locale), `KOT #${n}`);
+		printContent(generateKOT(ticket, i18n.isBangla ? 'bn' : 'en'), `KOT #${n}`);
 	}
 </script>
 

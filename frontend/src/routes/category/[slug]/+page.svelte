@@ -207,12 +207,12 @@
 		if (!q) return;
 		// If user presses Enter and wants full AI search across the platform (or 0 local hits), open AI search modal
 		if (filteredDishes.length === 0) {
-			searchModal.openWithQuery(q);
+			searchModal.open(q);
 		}
 	}
 
 	function openAiSearch() {
-		searchModal.openWithQuery(searchQuery.trim() || currentTitle);
+		searchModal.open(searchQuery.trim() || currentTitle);
 	}
 
 	function getCartQty(dishId: string): number {
@@ -482,7 +482,7 @@
 					{@const discountPct = hasDiscount
 						? Math.round(((dish.compare_at_price! - dish.price) / dish.compare_at_price!) * 100)
 						: 0}
-					{@const eta = getDeliveryEstimate(dish.distance_km ?? undefined, dish.prep_time_avg)}
+					{@const eta = getDeliveryEstimate({ distanceKm: dish.distance_km, prepTimeMin: dish.prep_time_avg })}
 					{@const kmText = formatDistance(dish.distance_km)}
 
 					<a
@@ -502,10 +502,10 @@
 										{kmText}
 									</span>
 								{/if}
-								{#if eta?.label}
+								{#if eta?.etaShortText}
 									<span class="inline-flex items-center gap-1 rounded-full bg-black/65 px-2 py-0.5 text-[10px] font-bold text-white backdrop-blur-sm">
 										<Clock class="h-3 w-3 text-primary" />
-										{eta.label}
+										{eta.etaShortText}
 									</span>
 								{/if}
 							</div>
@@ -603,14 +603,14 @@
 	</div>
 
 	<!-- Floating Cart Shortcut -->
-	{#if cart.totalItems > 0}
+	{#if cart.totalCount > 0}
 		<div class="fixed bottom-5 left-1/2 z-40 -translate-x-1/2">
 			<a
 				href="/cart"
 				class="inline-flex items-center gap-3 rounded-full bg-primary px-5 py-3 text-sm font-extrabold text-primary-foreground shadow-xl shadow-primary/30 transition-transform hover:scale-[1.02]"
 			>
 				<ShoppingBag class="h-4 w-4" />
-				<span>{cart.totalItems} {isBn ? 'টি আইটেম' : 'items'}</span>
+				<span>{cart.totalCount} {isBn ? 'টি আইটেম' : 'items'}</span>
 				<span class="opacity-70">•</span>
 				<span>{isBn ? 'কার্ট দেখুন' : 'View Cart'}</span>
 			</a>

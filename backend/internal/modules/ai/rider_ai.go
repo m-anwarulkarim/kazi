@@ -97,7 +97,7 @@ func (s *AIService) GetRiderRouteAdvice(ctx context.Context, req RiderRouteAdvic
 	}
 	if bestZone == "" {
 		if isBn {
-			bestZone = "বর্তValue এলাকা"
+			bestZone = "বর্তমান এলাকা"
 		} else {
 			bestZone = "Current Area"
 		}
@@ -113,7 +113,7 @@ func (s *AIService) GetRiderRouteAdvice(ctx context.Context, req RiderRouteAdvic
 			estGain = fmt.Sprintf("৳৩৫০–৳৫৫০ / ঘণ্টা (%.2fx সার্জ)", topZone.SurgeMultiplier)
 		}
 		if dest != "" {
-			headline = fmt.Sprintf("%s Destinationে দ্রুত পৌঁছাতে মূল সংযোগ সড়ক ও কম যানজটের রুট নিন।", dest)
+			headline = fmt.Sprintf("%s গন্তব্যে দ্রুত পৌঁছাতে মূল সংযোগ সড়ক ও কম যানজটের রুট নিন।", dest)
 			tips = []string{
 				"পিকআপের আগে কিচেন হ্যান্ডওভার পিন Ready রাখুন যাতে অপেক্ষার সময় কমে।",
 				"গ্রাহকের কাছাকাছি পৌঁছালে কল করে Delivery ওপি Confirmed please।",

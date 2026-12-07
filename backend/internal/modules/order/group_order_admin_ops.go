@@ -26,7 +26,7 @@ const (
 // GroupTimelineEvent is one thing that happened to a group order.
 type GroupTimelineEvent struct {
 	At     time.Time `json:"at"`
-	Kind   string    `json:"kind"` // created | joined | order | admin
+	Kind   string    `json:"kind"` // created | joined | order | admin | payment
 	Title  string    `json:"title"`
 	Detail string    `json:"detail,omitempty"`
 }
@@ -41,6 +41,24 @@ func (s *groupOrderService) AdminGroupTimeline(ctx context.Context, id uuid.UUID
 	}
 
 	events := []GroupTimelineEvent{{At: group.CreatedAt, Kind: "created", Title: "created"}}
+	var shares []struct {
+		At     time.Time
+		Name   string
+		Status string
+		Due    bool
+	}
+	if err := db.Raw(`
+		SELECT p.created_at AS at, COALESCE(u.full_name, m.guest_name, '') AS name, p.payment_status AS status,
+		       COALESCE((p.gateway_response->>'refund_due')::boolean, false) AS due
+		FROM group_order_payments p
+		JOIN group_order_members m ON m.id = p.member_id
+		LEFT JOIN users u ON u.id = m.user_id
+		WHERE p.group_order_id = ? ORDER BY p.created_at LIMIT 200`, id).Scan(&shares).Error; err != nil {
+		return nil, fmt.Errorf("load share payments: %w", err)
+	}
+	for _, sh := range shares {
+		events = append(events, GroupTimelineEvent{At: sh.At, Kind: "payment", Title: shareState(sh.Status, sh.Due), Detail: sh.Name})
+	}
 	for _, m := range group.Members {
 		name := ""
 		if m.User != nil {
@@ -245,4 +263,16 @@ func (s *groupOrderService) hostCancel(ctx context.Context, groupID, hostID uuid
 	}
 	s.notifyGroupCancelled(ctx, group, reason, preview)
 	return nil
+}
+
+// shareState names a share payment; refund_due means the money must be returned by hand.
+func shareState(status string, refundDue bool) string {
+	switch {
+	case refundDue:
+		return "refund_due"
+	case status == "refunded":
+		return "returned"
+	default:
+		return "paid"
+	}
 }
