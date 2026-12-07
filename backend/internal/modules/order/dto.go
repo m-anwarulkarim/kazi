@@ -352,6 +352,7 @@ type OrderItemResponse struct {
 	ID         string                   `json:"id"`
 	ProductID  string                   `json:"product_id,omitempty"`
 	ItemName   string                   `json:"item_name"`
+	ShortName  string                   `json:"short_name,omitempty"`
 	ImageURL   string                   `json:"image_url,omitempty"`
 	Quantity   int                      `json:"quantity"`
 	UnitPrice  float64                  `json:"unit_price"`

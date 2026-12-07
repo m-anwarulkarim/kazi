@@ -260,6 +260,9 @@ func ToOrderResponse(o *models.Order) *OrderResponse {
 			UnitPrice:  FromPaisa(item.UnitPrice),
 			TotalPrice: FromPaisa(item.TotalPrice),
 		}
+		if item.ShortName != nil {
+			ir.ShortName = *item.ShortName
+		}
 		if item.SpecialInstructions != nil {
 			ir.Notes = *item.SpecialInstructions
 		}

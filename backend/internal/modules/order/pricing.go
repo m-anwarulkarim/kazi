@@ -93,6 +93,7 @@ func buildPricedItems(items []OrderItemRequest, merchantID uuid.UUID, products m
 		out = append(out, models.OrderItem{
 			ProductID:           p.ID,
 			ProductName:         p.Name,
+			ShortName:           p.ShortName,
 			Quantity:            it.Quantity,
 			UnitPrice:           unit,
 			TotalPrice:          lineTotal,

@@ -278,6 +278,7 @@ export function getAdminMainNavItems(counts?: AdminBadgeCounts | number): AdminN
 				{ title: t('admin_nav_products'), href: '/admin/catalog/products', icon: Package },
 				{ title: t('admin_nav_catalog'), href: '/admin/catalog/categories', icon: Layers },
 				{ title: i18n.isBangla ? 'কুইজিন ম্যানেজমেন্ট' : 'Cuisines', href: '/admin/catalog/cuisines', icon: UtensilsCrossed },
+				{ title: i18n.isBangla ? 'ফিল্টার ও ইউনিট' : 'Filters & Units', href: '/admin/catalog/filters-units', icon: Layers },
 				{ title: i18n.isBangla ? 'ডিসকভারি কন্ট্রোল' : 'Discovery Control', href: '/admin/catalog/discovery', icon: Sparkles }
 			]
 		},
