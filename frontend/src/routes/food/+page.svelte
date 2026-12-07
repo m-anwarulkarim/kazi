@@ -49,6 +49,8 @@
   let restaurants = $state<RestaurantNearby[]>([]);
   let trendingDishes = $state<TrendingDish[]>([]);
   let apiCuisines = $state<ApiCuisineTag[]>([]);
+  /** Food Store Categories tree (from product_categories — NO cuisines in the top category dock) */
+  let foodProductCategories = $state<ApiCuisineTag[]>([]);
   /** Turbo Mart categories: real admin-managed tree roots (vertical = grocery_mart) */
   let martApiCategories = $state<ApiCuisineTag[]>([]);
   let apiCampaigns = $state<ApiCampaign[]>([]);
@@ -181,7 +183,7 @@
   let activeLeafCategory = $state<ApiCuisineTag | null>(null);
 
   let activeCategoryTree = $derived(
-    isMartMode ? martApiCategories : apiCuisines,
+    isMartMode ? martApiCategories : foodProductCategories,
   );
 
   let currentLevelNodes = $derived(
@@ -586,7 +588,7 @@
       const lng = userLocation.lng;
       const martParam = isMartMode ? "&business_type=GROCERY_MART" : "&business_type=food";
 
-      const [restRes, cuisineRes, campaignRes, sponsoredRes, martCatRes] = await Promise.all([
+      const [restRes, foodCatRes, cuisineRes, campaignRes, sponsoredRes, martCatRes] = await Promise.all([
         api
           .get<
             RestaurantNearby[]
@@ -595,15 +597,20 @@
             console.warn("nearby restaurants failed", e);
             return null;
           }),
-        api.get<ApiCuisineTag[]>("/restaurants/cuisines?vertical=food&tree=1").catch(() => null),
+        api.get<ApiCuisineTag[]>("/restaurants/product-categories?business_type=food&tree=1").catch(() => null),
+        api.get<ApiCuisineTag[]>("/restaurants/cuisines?vertical=food").catch(() => null),
         api.get<ApiCampaign[]>("/orders/campaigns").catch(() => null),
         api.get<SponsoredAd[]>(`/restaurants/ads/active?limit=15&country=${encodeURIComponent(country.code || 'BD')}&city=${encodeURIComponent(userLocation.areaName || '')}&lat=${lat}&lng=${lng}`).catch(() => null),
         isMartMode
-          ? api.get<ApiCuisineTag[]>("/restaurants/cuisines?vertical=grocery_mart&tree=1").catch(() => null)
+          ? api.get<ApiCuisineTag[]>("/restaurants/product-categories?business_type=GROCERY_MART&tree=1").catch(() => null)
           : Promise.resolve(null),
       ]);
       if (martCatRes?.success && Array.isArray(martCatRes.data)) {
         martApiCategories = martCatRes.data;
+      }
+
+      if (foodCatRes?.success && Array.isArray(foodCatRes.data)) {
+        foodProductCategories = foodCatRes.data;
       }
 
       if (
@@ -617,7 +624,7 @@
       // Restore ?category=<slug> drill-down path from URL on initial load
       const urlCatSlug = page.url.searchParams.get("category")?.trim();
       if (urlCatSlug && categoryPath.length === 0 && !activeLeafCategory) {
-        const treeSource = isMartMode ? martApiCategories : apiCuisines;
+        const treeSource = isMartMode ? martApiCategories : foodProductCategories;
         const foundPath = findCategoryPathBySlug(treeSource, urlCatSlug);
         if (foundPath && foundPath.length > 0) {
           const targetNode = foundPath[foundPath.length - 1];
