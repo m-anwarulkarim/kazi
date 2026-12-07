@@ -2,13 +2,40 @@
 	import { onMount, onDestroy } from 'svelte';
 	import { callStore } from '$lib/stores/call.svelte';
 	import { i18n } from '$lib/i18n/index.svelte.js';
-	import { Phone, PhoneIncoming, PhoneOff, Mic, MicOff, Headphones } from 'lucide-svelte';
+	import Caller360Drawer from './Caller360Drawer.svelte';
+	import { Phone, PhoneIncoming, PhoneOff, Mic, MicOff, Headphones, UserSearch } from 'lucide-svelte';
 
 	let isBn = $derived(i18n.isBangla);
 
 	let topIncoming = $derived(callStore.incomingCalls[0] ?? null);
 	let queueExtra = $derived(Math.max(0, callStore.incomingCalls.length - 1));
 	let activeCall = $derived(callStore.roleMode === 'agent' ? callStore.activeCall : null);
+
+	let drawerOpen = $state(false);
+	let lookupPhone = $state('');
+	let lookupUserId = $state('');
+	let lastAutoPopCallId = '';
+
+	function openCallerLookup(phoneVal = '', userIdVal = '') {
+		lookupPhone = phoneVal;
+		lookupUserId = userIdVal;
+		drawerOpen = true;
+	}
+
+	async function acceptAndInspect(call: { id: string; caller_phone?: string; caller_id?: string | null }) {
+		await callStore.acceptCall(call.id);
+		openCallerLookup(call.caller_phone || '', call.caller_id || '');
+	}
+
+	// Auto screen-pop caller 360° profile whenever an agent connects to a new call
+	$effect(() => {
+		if (activeCall && callStore.callState === 'connected' && activeCall.id !== lastAutoPopCallId) {
+			lastAutoPopCallId = activeCall.id;
+			if (activeCall.caller_phone || activeCall.caller_id) {
+				openCallerLookup(activeCall.caller_phone || '', activeCall.caller_id || '');
+			}
+		}
+	});
 
 	onMount(() => {
 		callStore.startAdminPolling();
@@ -46,6 +73,15 @@
 			</p>
 		</div>
 		<div class="flex items-center gap-1 shrink-0 ml-1">
+			<button
+				type="button"
+				onclick={() => openCallerLookup(activeCall?.caller_phone || '', activeCall?.caller_id || '')}
+				title={isBn ? 'কলারের ফুল ডিটেইলস দেখুন' : 'View Caller 360° Details'}
+				class="h-7 px-2 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-black flex items-center gap-1 cursor-pointer"
+			>
+				<UserSearch class="w-3 h-3" />
+				<span>360°</span>
+			</button>
 			<a
 				href="/admin/call-center"
 				title={isBn ? '৩-ওয়ে কনফারেন্স / ট্রান্সফার' : '3-Way Conference / Transfer'}
@@ -109,7 +145,16 @@
 		<div class="flex items-center gap-1.5 shrink-0 ml-1">
 			<button
 				type="button"
-				onclick={() => callStore.acceptCall(topIncoming.id)}
+				onclick={() => openCallerLookup(topIncoming.caller_phone || '', topIncoming.caller_id || '')}
+				title={isBn ? 'রিসিভের আগে ডিটেইলস দেখুন' : 'Preview Caller 360°'}
+				class="h-7 px-2 rounded-full bg-white/20 hover:bg-white/30 text-white text-[10px] font-black flex items-center gap-1 cursor-pointer"
+			>
+				<UserSearch class="w-3 h-3" />
+				<span class="hidden md:inline">360°</span>
+			</button>
+			<button
+				type="button"
+				onclick={() => acceptAndInspect(topIncoming)}
 				title={isBn ? 'কল রিসিভ করুন' : 'Accept Call'}
 				class="h-7 px-2.5 rounded-full bg-[#00EB79] hover:bg-emerald-300 text-[#04110D] text-[11px] font-black flex items-center gap-1 shadow-sm cursor-pointer transition-transform active:scale-95"
 			>
@@ -127,13 +172,26 @@
 		</div>
 	</div>
 {:else}
-	<!-- Compact Call Center Shortcut when idle -->
-	<a
-		href="/admin/call-center"
-		title={isBn ? 'লাইভ কল সেন্টার' : 'Live Call Center'}
-		class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 hover:border-emerald-400 text-slate-600 dark:text-slate-300 hover:text-emerald-600 dark:hover:text-[#00EB79] text-xs font-bold transition-colors"
-	>
-		<Headphones class="w-3.5 h-3.5" />
-		<span class="hidden lg:inline">{isBn ? 'কল সেন্টার' : 'Call Center'}</span>
-	</a>
+	<!-- Compact Phone Lookup + Call Center Shortcuts when idle -->
+	<div class="hidden sm:inline-flex items-center gap-1.5">
+		<button
+			type="button"
+			onclick={() => openCallerLookup('', '')}
+			title={isBn ? 'ফোন নাম্বার দিয়ে কাস্টমার/মার্চেন্ট খুঁজুন' : 'Lookup Customer / Merchant by Phone'}
+			class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 hover:border-emerald-400 text-slate-600 dark:text-slate-300 hover:text-emerald-600 dark:hover:text-[#00EB79] text-xs font-bold transition-colors cursor-pointer"
+		>
+			<UserSearch class="w-3.5 h-3.5" />
+			<span class="hidden xl:inline">{isBn ? 'ফোন সার্চ' : 'Phone Lookup'}</span>
+		</button>
+		<a
+			href="/admin/call-center"
+			title={isBn ? 'লাইভ কল সেন্টার' : 'Live Call Center'}
+			class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 hover:border-emerald-400 text-slate-600 dark:text-slate-300 hover:text-emerald-600 dark:hover:text-[#00EB79] text-xs font-bold transition-colors"
+		>
+			<Headphones class="w-3.5 h-3.5" />
+			<span class="hidden lg:inline">{isBn ? 'কল সেন্টার' : 'Call Center'}</span>
+		</a>
+	</div>
 {/if}
+
+<Caller360Drawer bind:open={drawerOpen} initialPhone={lookupPhone} initialUserId={lookupUserId} />
