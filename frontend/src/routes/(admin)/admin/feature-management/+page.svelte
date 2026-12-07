@@ -7,6 +7,7 @@
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Switch } from '$lib/components/ui/switch/index.js';
 	import { toast } from 'svelte-sonner';
+	import ConfirmDialog from '../dispatch/_components/ConfirmDialog.svelte';
 	import {
 		Save,
 		Search,
@@ -21,7 +22,12 @@
 		Sliders,
 		Sparkles,
 		Loader2,
-		RefreshCw
+		RefreshCw,
+		Table2,
+		Copy,
+		History,
+		AlertTriangle,
+		CheckSquare
 	} from 'lucide-svelte';
 	import { getAllBusinessTypes, getBusinessTypeConfig } from '$lib/config/business-types';
 	import { businessTypeRegistry } from '$lib/config/business-types-registry.svelte';
@@ -140,9 +146,17 @@
 		override_count: number;
 	}
 
+	interface AuditItem {
+		id: string;
+		user_name: string;
+		action: string;
+		details: string;
+		created_at: string;
+	}
+
 	// ─── State ───
 
-	type Tab = 'type_defaults' | 'merchant_override';
+	type Tab = 'type_defaults' | 'merchant_override' | 'matrix';
 	let activeTab = $state<Tab>('type_defaults');
 
 	const businessTypes = $derived(getAllBusinessTypes());
@@ -155,6 +169,20 @@
 	let typeFlagsSaving = $state(false);
 	let typeFlagsDirty = $state(false);
 
+	// Summary: per-type merchant counts + audit trail
+	let merchantCountsByType = $state<Record<string, number>>({});
+	let recentChanges = $state<AuditItem[]>([]);
+	let showImpactConfirm = $state(false);
+	let disabledDiffKeys = $state<string[]>([]);
+
+	// Matrix state (all business types x all features)
+	let matrixMap = $state<Record<string, Record<string, boolean>>>({});
+	let matrixLoading = $state(false);
+	let matrixBusyCell = $state<string | null>(null);
+
+	// Copy from type
+	let copyFromTypeId = $state('');
+
 	// Merchant override state
 	let merchantSearch = $state('');
 	let onlyOverridden = $state(false);
@@ -166,6 +194,11 @@
 	let merchantOverridesLoading = $state(false);
 	let busyOverrideKey = $state<string | null>(null);
 	let resettingAll = $state(false);
+
+	// Bulk merchant override selection
+	let checkedMerchantIds = $state<string[]>([]);
+	let bulkFeatureKey = $state('reels');
+	let bulkApplying = $state(false);
 
 	const filteredGroups = $derived.by(() => {
 		const q = featureSearch.trim().toLowerCase();
@@ -263,7 +296,115 @@
 		typeFlagsDirty = false;
 	}
 
+	async function loadSummary() {
+		try {
+			const res = await api.get<{
+				merchant_counts: Record<string, number>;
+				recent_changes: AuditItem[];
+			}>('/admin/feature-flags/summary');
+			if (res.success && res.data) {
+				merchantCountsByType = res.data.merchant_counts || {};
+				recentChanges = res.data.recent_changes || [];
+			}
+		} catch {
+			// non-blocking
+		}
+	}
+
+	async function loadMatrix() {
+		matrixLoading = true;
+		try {
+			const base: Record<string, Record<string, boolean>> = {};
+			for (const bt of businessTypes) {
+				base[bt.id] = computeDefaultFlags(bt.id);
+			}
+			const res = await api.get<Array<{ business_type: string; feature_key: string; enabled: boolean }>>(
+				'/admin/feature-flags/types'
+			);
+			if (res.success && Array.isArray(res.data)) {
+				for (const f of res.data) {
+					if (!base[f.business_type]) base[f.business_type] = computeDefaultFlags(f.business_type);
+					base[f.business_type][f.feature_key] = Boolean(f.enabled);
+				}
+			}
+			matrixMap = base;
+		} catch {
+			toast.error(isBn ? 'ম্যাট্রিক্স লোড করা যায়নি' : 'Failed to load matrix');
+		} finally {
+			matrixLoading = false;
+		}
+	}
+
+	async function toggleMatrixCell(btId: string, key: string) {
+		const cellId = `${btId}:${key}`;
+		if (matrixBusyCell) return;
+		matrixBusyCell = cellId;
+		const next = !(matrixMap[btId]?.[key] !== false);
+		try {
+			const res = await api.put('/admin/feature-flags', {
+				business_type: btId,
+				feature_key: key,
+				enabled: next
+			});
+			if (res.success) {
+				matrixMap = {
+					...matrixMap,
+					[btId]: { ...(matrixMap[btId] || {}), [key]: next }
+				};
+				if (btId === selectedTypeId) {
+					typeFlags = { ...typeFlags, [key]: next };
+					initialTypeFlags = { ...initialTypeFlags, [key]: next };
+				}
+				void loadSummary();
+			}
+		} catch {
+			toast.error(isBn ? 'আপডেট ব্যর্থ হয়েছে' : 'Failed to update flag');
+		} finally {
+			matrixBusyCell = null;
+		}
+	}
+
+	async function copyFlagsFromType() {
+		if (!copyFromTypeId || copyFromTypeId === selectedTypeId) return;
+		const src = await fetchFlagsMapForType(copyFromTypeId);
+		typeFlags = { ...src };
+		typeFlagsDirty = true;
+		toast.info(
+			isBn
+				? `"${copyFromTypeId}" থেকে ফিচার কপি হয়েছে — সেভ করুন`
+				: `Copied defaults from "${copyFromTypeId}" — click Save to apply`
+		);
+		copyFromTypeId = '';
+	}
+
+	function applyPreset(preset: 'minimal' | 'standard' | 'pro') {
+		const minimalKeys = new Set(['orders', 'menu', 'payouts', 'settings', 'support', 'onboarding']);
+		const proOnlyKeys = new Set(['reels', 'ads', 'pricing_ai', 'copilot', 'global_shipping', 'subscriptions']);
+		const next: Record<string, boolean> = {};
+		for (const k of ALL_FEATURE_KEYS) {
+			if (preset === 'minimal') next[k] = minimalKeys.has(k);
+			else if (preset === 'pro') next[k] = true;
+			else next[k] = !proOnlyKeys.has(k);
+		}
+		typeFlags = next;
+		typeFlagsDirty = true;
+	}
+
+	function requestSaveTypeFlags() {
+		const newlyDisabled = ALL_FEATURE_KEYS.filter(
+			(k) => initialTypeFlags[k] !== false && typeFlags[k] === false
+		);
+		const affected = merchantCountsByType[selectedTypeId] || 0;
+		if (newlyDisabled.length > 0 && affected > 0) {
+			disabledDiffKeys = newlyDisabled;
+			showImpactConfirm = true;
+			return;
+		}
+		void saveTypeFlags();
+	}
+
 	async function saveTypeFlags() {
+		showImpactConfirm = false;
 		typeFlagsSaving = true;
 		try {
 			const res = await api.put('/admin/feature-flags/bulk', {
@@ -274,6 +415,7 @@
 				initialTypeFlags = { ...typeFlags };
 				typeFlagsDirty = false;
 				toast.success(isBn ? 'সব ফিচার ফ্ল্যাগ একসাথে সেভ হয়েছে' : 'All feature flags saved');
+				void loadSummary();
 			} else {
 				toast.error(res.error || (isBn ? 'সেভ করতে ব্যর্থ' : 'Failed to save'));
 			}
@@ -281,6 +423,41 @@
 			toast.error(isBn ? 'সেভ করতে ব্যর্থ' : 'Failed to save');
 		} finally {
 			typeFlagsSaving = false;
+		}
+	}
+
+	function toggleCheckMerchant(id: string) {
+		checkedMerchantIds = checkedMerchantIds.includes(id)
+			? checkedMerchantIds.filter((x) => x !== id)
+			: [...checkedMerchantIds, id];
+	}
+
+	async function applyBulkMerchantOverride(mode: 'on' | 'off' | 'default') {
+		if (checkedMerchantIds.length === 0 || !bulkFeatureKey || bulkApplying) return;
+		bulkApplying = true;
+		try {
+			const res = await api.post('/admin/feature-flags/merchants/bulk', {
+				merchant_ids: checkedMerchantIds,
+				feature_key: bulkFeatureKey,
+				mode
+			});
+			if (res.success) {
+				toast.success(
+					isBn
+						? `${checkedMerchantIds.length}টি মার্চেন্টে ${featureLabel(bulkFeatureKey)} আপডেট হয়েছে`
+						: `Updated ${featureLabel(bulkFeatureKey)} for ${checkedMerchantIds.length} merchant(s)`
+				);
+				checkedMerchantIds = [];
+				await loadMerchants();
+				if (selectedMerchant) await selectMerchant(selectedMerchant);
+				void loadSummary();
+			} else {
+				toast.error(res.error || 'Bulk update failed');
+			}
+		} catch {
+			toast.error(isBn ? 'বাল্ক আপডেট ব্যর্থ' : 'Bulk update failed');
+		} finally {
+			bulkApplying = false;
 		}
 	}
 
@@ -397,12 +574,14 @@
 		activeTab = tab;
 		if (tab === 'merchant_override' && merchantResults.length === 0) {
 			void loadMerchants();
+		} else if (tab === 'matrix') {
+			void loadMatrix();
 		}
 	}
 
 	onMount(async () => {
 		await businessTypeRegistry.load?.();
-		await loadTypeFlags(selectedTypeId);
+		await Promise.all([loadTypeFlags(selectedTypeId), loadSummary()]);
 	});
 </script>
 
@@ -451,6 +630,16 @@
 				<Store class="w-3.5 h-3.5" />
 				<span>{isBn ? 'মার্চেন্ট ওভাররাইড' : 'Merchant Override'}</span>
 			</button>
+			<button
+				type="button"
+				onclick={() => switchTab('matrix')}
+				class="px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 {activeTab === 'matrix'
+					? 'bg-white dark:bg-slate-900 text-[#5B4DFF] shadow-xs'
+					: 'text-slate-600 dark:text-slate-300 hover:text-slate-900'}"
+			>
+				<Table2 class="w-3.5 h-3.5" />
+				<span>{isBn ? 'তুলনা ম্যাট্রিক্স' : 'Compare Matrix'}</span>
+			</button>
 		</div>
 	</div>
 
@@ -473,39 +662,77 @@
 									: 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'}"
 							>
 								{isBn && bt.labelBn ? bt.labelBn : bt.labelEn}
+								{#if merchantCountsByType[bt.id]}
+									<span class="ml-1 text-[10px] font-mono opacity-80">({merchantCountsByType[bt.id]})</span>
+								{/if}
 							</button>
 						{/each}
 					</div>
 
-					<div class="flex items-center gap-3 flex-wrap">
-						<div class="flex items-center gap-2 text-xs font-bold">
-							<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
-								<CheckCircle2 class="w-3.5 h-3.5" />
-								{enabledTypeCount} {isBn ? 'চালু' : 'ON'}
-							</span>
-							<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500">
-								<XCircle class="w-3.5 h-3.5" />
-								{disabledTypeCount} {isBn ? 'বন্ধ' : 'OFF'}
-							</span>
+					<div class="flex items-center gap-2 flex-wrap">
+						<!-- Quick Presets -->
+						<div class="inline-flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl">
+							<button type="button" onclick={() => applyPreset('minimal')} class="px-2 py-1 rounded-lg text-[10px] font-bold text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-900 cursor-pointer">
+								{isBn ? 'বেসিক' : 'Basic'}
+							</button>
+							<button type="button" onclick={() => applyPreset('standard')} class="px-2 py-1 rounded-lg text-[10px] font-bold text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-900 cursor-pointer">
+								{isBn ? 'স্ট্যান্ডার্ড' : 'Standard'}
+							</button>
+							<button type="button" onclick={() => applyPreset('pro')} class="px-2 py-1 rounded-lg text-[10px] font-bold text-[#5B4DFF] hover:bg-white dark:hover:bg-slate-900 cursor-pointer">
+								{isBn ? 'ফুল প্রো' : 'Full Pro'}
+							</button>
 						</div>
 
-						<div class="relative w-full sm:w-64">
-							<Search class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-							<input
-								bind:value={featureSearch}
-								placeholder={isBn ? 'ফিচার খুঁজুন (যেমন: KDS, Reels)...' : 'Filter features (e.g. KDS, Reels)...'}
-								class="w-full h-9 pl-8 pr-7 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-white outline-none focus:border-[#5B4DFF]"
-							/>
-							{#if featureSearch}
-								<button
-									type="button"
-									onclick={() => (featureSearch = '')}
-									class="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
-								>
-									<X class="w-3.5 h-3.5" />
-								</button>
-							{/if}
+						<!-- Copy From Another Type -->
+						<div class="inline-flex items-center gap-1">
+							<select
+								bind:value={copyFromTypeId}
+								onchange={copyFlagsFromType}
+								aria-label="Copy defaults from another type"
+								class="h-8 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-[11px] font-semibold text-slate-700 dark:text-slate-200 outline-none focus:border-[#5B4DFF] cursor-pointer"
+							>
+								<option value="">{isBn ? 'অন্য টাইপ থেকে কপি...' : 'Copy from type...'}</option>
+								{#each businessTypes.filter((b) => b.id !== selectedTypeId) as b (b.id)}
+									<option value={b.id}>{isBn && b.labelBn ? b.labelBn : b.labelEn}</option>
+								{/each}
+							</select>
 						</div>
+					</div>
+				</div>
+
+				<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+					<div class="flex items-center gap-2 text-xs font-bold">
+						<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
+							<CheckCircle2 class="w-3.5 h-3.5" />
+							{enabledTypeCount} {isBn ? 'চালু' : 'ON'}
+						</span>
+						<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500">
+							<XCircle class="w-3.5 h-3.5" />
+							{disabledTypeCount} {isBn ? 'বন্ধ' : 'OFF'}
+						</span>
+						{#if merchantCountsByType[selectedTypeId]}
+							<span class="text-[11px] font-semibold text-slate-400">
+								· {merchantCountsByType[selectedTypeId]} {isBn ? 'টি স্টোরে প্রযোজ্য' : 'stores affected'}
+							</span>
+						{/if}
+					</div>
+
+					<div class="relative w-full sm:w-64">
+						<Search class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+						<input
+							bind:value={featureSearch}
+							placeholder={isBn ? 'ফিচার খুঁজুন (যেমন: KDS, Reels)...' : 'Filter features (e.g. KDS, Reels)...'}
+							class="w-full h-9 pl-8 pr-7 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-white outline-none focus:border-[#5B4DFF]"
+						/>
+						{#if featureSearch}
+							<button
+								type="button"
+								onclick={() => (featureSearch = '')}
+								class="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+							>
+								<X class="w-3.5 h-3.5" />
+							</button>
+						{/if}
 					</div>
 				</div>
 			</CardContent>
@@ -592,7 +819,7 @@
 						type="button"
 						size="sm"
 						disabled={typeFlagsSaving}
-						onclick={saveTypeFlags}
+						onclick={requestSaveTypeFlags}
 						class="bg-[#5B4DFF] hover:bg-[#4838F5] text-white text-xs font-bold rounded-xl cursor-pointer"
 					>
 						{#if typeFlagsSaving}
@@ -605,8 +832,42 @@
 				</div>
 			</div>
 		{/if}
-	{:else}
+	{:else if activeTab === 'merchant_override'}
 		<!-- Tab 2: Merchant Override -->
+		{#if checkedMerchantIds.length > 0}
+			<div class="p-3.5 rounded-2xl border border-[#5B4DFF]/30 bg-[#5B4DFF]/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+				<div class="flex items-center gap-2 text-xs font-bold text-[#312E81] dark:text-indigo-200">
+					<CheckSquare class="w-4 h-4 text-[#5B4DFF]" />
+					<span>
+						{isBn
+							? `${checkedMerchantIds.length}টি মার্চেন্ট সিলেক্টেড — একসাথে ওভাররাইড দিন:`
+							: `${checkedMerchantIds.length} merchant(s) selected — bulk override:`}
+					</span>
+				</div>
+				<div class="flex items-center gap-2 flex-wrap">
+					<select
+						bind:value={bulkFeatureKey}
+						class="h-8 px-2.5 rounded-lg border border-indigo-200 bg-white dark:bg-slate-900 text-xs font-bold text-slate-800 dark:text-slate-200"
+					>
+						{#each ALL_FEATURE_KEYS as k (k)}
+							<option value={k}>{featureLabel(k)}</option>
+						{/each}
+					</select>
+					<Button type="button" size="sm" disabled={bulkApplying} onclick={() => applyBulkMerchantOverride('on')} class="h-8 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold cursor-pointer">
+						Force ON
+					</Button>
+					<Button type="button" size="sm" disabled={bulkApplying} onclick={() => applyBulkMerchantOverride('off')} class="h-8 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold cursor-pointer">
+						Force OFF
+					</Button>
+					<Button type="button" variant="outline" size="sm" disabled={bulkApplying} onclick={() => applyBulkMerchantOverride('default')} class="h-8 rounded-lg text-[11px] font-bold cursor-pointer">
+						{isBn ? 'ডিফল্ট' : 'Default'}
+					</Button>
+					<button type="button" onclick={() => (checkedMerchantIds = [])} class="p-1 text-slate-500 hover:text-slate-800 cursor-pointer">
+						<X class="w-4 h-4" />
+					</button>
+				</div>
+			</div>
+		{/if}
 		<div class="p-3.5 rounded-2xl border border-sky-200/80 dark:border-sky-900/50 bg-sky-50/70 dark:bg-sky-950/20 flex items-start gap-3 text-xs text-sky-900 dark:text-sky-200">
 			<Info class="w-4 h-4 text-sky-600 shrink-0 mt-0.5" />
 			<p class="leading-relaxed">
@@ -698,35 +959,48 @@
 					{:else}
 						{#each merchantResults as m (m.id)}
 							{@const isPicked = selectedMerchant?.id === m.id}
-							<button
-								type="button"
-								onclick={() => selectMerchant(m)}
-								class="w-full text-left p-3.5 flex items-center justify-between gap-2.5 transition-colors cursor-pointer {isPicked
+							{@const isChecked = checkedMerchantIds.includes(m.id)}
+							<div
+								class="flex items-center gap-2 pr-3 transition-colors {isPicked
 									? 'bg-[#5B4DFF]/10 border-l-4 border-[#5B4DFF]'
 									: 'hover:bg-slate-50 dark:hover:bg-slate-800/40'}"
 							>
-								<div class="min-w-0">
-									<div class="font-bold text-xs text-slate-900 dark:text-white truncate">
-										{m.business_name}
-									</div>
-									<div class="flex items-center gap-1.5 mt-1 flex-wrap">
-										<span class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[10px] font-semibold text-slate-600 dark:text-slate-300 capitalize">
-											{m.business_type}
-										</span>
-										{#if m.phone}
-											<span class="text-[10px] font-mono text-slate-400 inline-flex items-center gap-0.5">
-												<Phone class="w-2.5 h-2.5" />
-												{m.phone}
+								<label class="pl-3 py-3.5 cursor-pointer flex items-center">
+									<input
+										type="checkbox"
+										checked={isChecked}
+										onchange={() => toggleCheckMerchant(m.id)}
+										class="w-3.5 h-3.5 accent-[#5B4DFF] rounded cursor-pointer"
+									/>
+								</label>
+								<button
+									type="button"
+									onclick={() => selectMerchant(m)}
+									class="flex-1 text-left py-3.5 flex items-center justify-between gap-2.5 min-w-0 cursor-pointer"
+								>
+									<div class="min-w-0">
+										<div class="font-bold text-xs text-slate-900 dark:text-white truncate">
+											{m.business_name}
+										</div>
+										<div class="flex items-center gap-1.5 mt-1 flex-wrap">
+											<span class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[10px] font-semibold text-slate-600 dark:text-slate-300 capitalize">
+												{m.business_type}
 											</span>
-										{/if}
+											{#if m.phone}
+												<span class="text-[10px] font-mono text-slate-400 inline-flex items-center gap-0.5">
+													<Phone class="w-2.5 h-2.5" />
+													{m.phone}
+												</span>
+											{/if}
+										</div>
 									</div>
-								</div>
-								{#if m.override_count > 0}
-									<span class="px-2 py-0.5 rounded-full bg-[#5B4DFF] text-white text-[10px] font-bold shrink-0">
-										{m.override_count}
-									</span>
-								{/if}
-							</button>
+									{#if m.override_count > 0}
+										<span class="px-2 py-0.5 rounded-full bg-[#5B4DFF] text-white text-[10px] font-bold shrink-0">
+											{m.override_count}
+										</span>
+									{/if}
+								</button>
+							</div>
 						{/each}
 					{/if}
 				</div>
@@ -877,5 +1151,141 @@
 				{/if}
 			</div>
 		</div>
+	{:else}
+		<!-- Tab 3: Cross-Type Comparison Matrix -->
+		<Card class="rounded-2xl border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-2xs">
+			<div class="px-5 py-3.5 border-b border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+				<div>
+					<h2 class="text-sm font-black text-slate-900 dark:text-white">
+						{isBn ? 'বিজনেস টাইপ তুলনা ম্যাট্রিক্স' : 'Cross-Type Feature Matrix'}
+					</h2>
+					<p class="text-[11px] text-slate-500">
+						{isBn ? 'যেকোনো সেলে ক্লিক করে সাথে সাথেই চালু/বন্ধ করুন' : 'Click any cell to toggle a feature immediately for that business type'}
+					</p>
+				</div>
+				<div class="relative w-full sm:w-64">
+					<Search class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+					<input
+						bind:value={featureSearch}
+						placeholder={isBn ? 'ফিচার ফিল্টার করুন...' : 'Filter features...'}
+						class="w-full h-9 pl-8 pr-7 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs outline-none focus:border-[#5B4DFF]"
+					/>
+				</div>
+			</div>
+
+			{#if matrixLoading}
+				<div class="py-16 text-center text-xs text-slate-400 flex items-center justify-center gap-2">
+					<Loader2 class="w-4 h-4 animate-spin text-[#5B4DFF]" />
+					<span>{isBn ? 'ম্যাট্রিক্স লোড হচ্ছে...' : 'Loading matrix...'}</span>
+				</div>
+			{:else}
+				<div class="overflow-x-auto">
+					<table class="w-full text-left border-collapse text-xs">
+						<thead>
+							<tr class="bg-slate-50/90 dark:bg-slate-800/80 border-b border-slate-200/80 dark:border-slate-800 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+								<th class="py-3 px-4 sticky left-0 z-10 bg-slate-50 dark:bg-slate-800 min-w-[210px]">
+									{isBn ? 'ফিচার' : 'Feature'}
+								</th>
+								{#each businessTypes as bt (bt.id)}
+									<th class="py-3 px-3 text-center whitespace-nowrap">
+										<div>{isBn && bt.labelBn ? bt.labelBn : bt.labelEn}</div>
+										{#if merchantCountsByType[bt.id]}
+											<div class="text-[9px] font-mono text-slate-400 font-semibold">{merchantCountsByType[bt.id]} stores</div>
+										{/if}
+									</th>
+								{/each}
+							</tr>
+						</thead>
+						<tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+							{#each filteredGroups as group (group.labelEn)}
+								<tr class="bg-slate-50/50 dark:bg-slate-800/30">
+									<td colspan={businessTypes.length + 1} class="py-2 px-4 text-[10px] font-black uppercase tracking-wider text-slate-500">
+										{isBn ? group.labelBn : group.labelEn}
+									</td>
+								</tr>
+								{#each group.keys as key (key)}
+									<tr class="hover:bg-slate-50/60 dark:hover:bg-slate-800/20">
+										<td class="py-2.5 px-4 sticky left-0 bg-white dark:bg-slate-900 border-r border-slate-100 dark:border-slate-800">
+											<div class="font-bold text-slate-900 dark:text-white">{featureLabel(key)}</div>
+											<div class="text-[10px] font-mono text-slate-400">{key}</div>
+										</td>
+										{#each businessTypes as bt (bt.id)}
+											{@const on = matrixMap[bt.id]?.[key] !== false}
+											{@const busy = matrixBusyCell === `${bt.id}:${key}`}
+											<td class="py-2.5 px-3 text-center">
+												<button
+													type="button"
+													disabled={busy}
+													onclick={() => toggleMatrixCell(bt.id, key)}
+													class="w-14 h-7 rounded-full text-[10px] font-black transition-all cursor-pointer disabled:opacity-40 {on
+														? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/25'
+														: 'bg-slate-100 dark:bg-slate-800 text-slate-400 border border-slate-200 dark:border-slate-700 hover:bg-slate-200'}"
+												>
+													{on ? 'ON' : 'OFF'}
+												</button>
+											</td>
+										{/each}
+									</tr>
+								{/each}
+							{/each}
+						</tbody>
+					</table>
+				</div>
+			{/if}
+		</Card>
+	{/if}
+
+	<!-- Recent Changes Audit Trail -->
+	{#if recentChanges.length > 0}
+		<Card class="rounded-2xl border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-2xs">
+			<div class="px-5 py-3.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+				<div class="flex items-center gap-2">
+					<History class="w-4 h-4 text-[#5B4DFF]" />
+					<h2 class="text-xs font-black uppercase tracking-wider text-slate-600 dark:text-slate-300">
+						{isBn ? 'সাম্প্রতিক পরিবর্তন (অডিট লগ)' : 'Recent Feature Changes (Audit Trail)'}
+					</h2>
+				</div>
+				<span class="text-[11px] font-mono text-slate-400">{recentChanges.length}</span>
+			</div>
+			<div class="divide-y divide-slate-100 dark:divide-slate-800 max-h-60 overflow-y-auto">
+				{#each recentChanges as log (log.id)}
+					<div class="px-5 py-2.5 flex items-center justify-between gap-3 text-xs">
+						<div class="min-w-0">
+							<span class="font-bold text-slate-900 dark:text-white">{log.user_name}</span>
+							<span class="text-slate-500 dark:text-slate-400 ml-1.5">{log.details}</span>
+						</div>
+						<span class="text-[10px] font-mono text-slate-400 whitespace-nowrap shrink-0">
+							{new Date(log.created_at).toLocaleString(isBn ? 'bn-BD' : 'en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
+						</span>
+					</div>
+				{/each}
+			</div>
+		</Card>
 	{/if}
 </div>
+
+<!-- Impact Confirmation Dialog when disabling Type Defaults -->
+<ConfirmDialog
+	open={showImpactConfirm}
+	title={isBn ? 'ফিচার বন্ধ করার নিশ্চিতকরণ' : 'Confirm Disabling Features'}
+	tone="warn"
+	confirmLabel={isBn ? 'হ্যাঁ, সেভ করুন' : 'Yes, Save Changes'}
+	busy={typeFlagsSaving}
+	onconfirm={saveTypeFlags}
+	oncancel={() => (showImpactConfirm = false)}
+>
+	<div class="space-y-2 text-xs">
+		<p>
+			{isBn
+				? `আপনি "${selectedTypeId}" টাইপের ${disabledDiffKeys.length}টি ফিচার বন্ধ করছেন। এতে বর্তমানে ${merchantCountsByType[selectedTypeId] || 0}টি সক্রিয় স্টোরের সাইডবার থেকে এই ফিচারগুলো হাইড হয়ে যাবে:`
+				: `You are turning OFF ${disabledDiffKeys.length} feature(s) for "${selectedTypeId}". This will affect ${merchantCountsByType[selectedTypeId] || 0} active store(s):`}
+		</p>
+		<div class="flex flex-wrap gap-1.5 pt-1">
+			{#each disabledDiffKeys as dk (dk)}
+				<span class="px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-800 dark:text-amber-300 font-bold text-[11px]">
+					{featureLabel(dk)}
+				</span>
+			{/each}
+		</div>
+	</div>
+</ConfirmDialog>

@@ -169,11 +169,21 @@
 								href={sub.href}
 								onclick={() => handleSubitemClick(item.href)}
 								title={sub.title}
-								class="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-xs transition-all {subActive
+								class="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs transition-all group/sub {subActive
 									? 'bg-[#5B4DFF] text-white font-bold shadow-xs shadow-[#5B4DFF]/25'
 									: 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80 font-semibold'}"
 							>
-								<span class="truncate">{sub.title}</span>
+								<div class="flex items-center gap-2.5 min-w-0">
+									{#if sub.icon}
+										{@const SubIcon = sub.icon}
+										<SubIcon
+											class="w-3.5 h-3.5 stroke-[2] shrink-0 {subActive
+												? 'text-white'
+												: 'text-slate-400 group-hover/sub:text-slate-700'}"
+										/>
+									{/if}
+									<span class="truncate">{sub.title}</span>
+								</div>
 								{#if sub.isLive}
 									<span
 										class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px] font-bold shrink-0 {subActive

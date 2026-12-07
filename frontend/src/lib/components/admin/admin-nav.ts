@@ -39,6 +39,7 @@ import { t, i18n, formatNumber } from '$lib/i18n/index.svelte.js';
 export interface AdminSubNavItem {
 	title: string;
 	href: string;
+	icon?: any;
 	badge?: string;
 	badgeType?: 'hub' | 'default' | 'count';
 	isLive?: boolean;
@@ -91,14 +92,15 @@ export function getAdminMainNavItems(counts?: AdminBadgeCounts | number): AdminN
 			icon: LayoutDashboard,
 			hasSubmenu: true,
 			submenu: [
-				{ title: t('admin_nav_overview'), href: '/admin' },
-				{ title: t('admin_nav_my_activity'), href: '/admin/my-activity' },
+				{ title: t('admin_nav_overview'), href: '/admin', icon: LayoutDashboard },
+				{ title: t('admin_nav_my_activity'), href: '/admin/my-activity', icon: Activity },
 				{
 					title: t('admin_nav_visitor_analytics'),
 					href: '/admin/visitors',
+					icon: TrendingUp,
 					isLive: true
 				},
-				{ title: t('admin_nav_bot_activity'), href: '/admin/bot-activity' }
+				{ title: t('admin_nav_bot_activity'), href: '/admin/bot-activity', icon: Radio }
 			]
 		},
 
@@ -111,29 +113,32 @@ export function getAdminMainNavItems(counts?: AdminBadgeCounts | number): AdminN
 			badgeType: badge(c.pending_rider_apps) ? 'count' : undefined,
 			hasSubmenu: true,
 			submenu: [
-				{ title: isBn ? 'সব রাইডার' : 'All Riders', href: '/admin/riders' },
+				{ title: isBn ? 'সব রাইডার' : 'All Riders', href: '/admin/riders', icon: Users },
 				{
 					title: t('admin_nav_rider_apps'),
 					href: '/admin/rider-applications',
+					icon: FileCheck2,
 					badge: badge(c.pending_rider_apps),
 					badgeType: badge(c.pending_rider_apps) ? 'count' : undefined
 				},
 				{
 					title: isBn ? 'ফ্লিট লাইভ ম্যাপ' : 'Fleet & Live Map',
 					href: '/admin/fleet/live-map',
+					icon: MapPin,
 					isLive: true
 				},
-				{ title: isBn ? 'জিও ও ওয়ার্কিং জোন' : 'Geo & Working Zones', href: '/admin/zones' },
-				{ title: isBn ? 'ডিসপ্যাচ জোন ম্যাপ' : 'Dispatch Zones Map', href: '/admin/dispatch/zones' },
-				{ title: t('shifts_cancellations'), href: '/admin/shifts' },
+				{ title: isBn ? 'জিও ও ওয়ার্কিং জোন' : 'Geo & Working Zones', href: '/admin/zones', icon: MapPin },
+				{ title: isBn ? 'ডিসপ্যাচ জোন ম্যাপ' : 'Dispatch Zones Map', href: '/admin/dispatch/zones', icon: Radio },
+				{ title: t('shifts_cancellations'), href: '/admin/shifts', icon: Calendar },
 				{
 					title: t('rider_incentives'),
 					href: '/admin/rider-incentives',
+					icon: Trophy,
 					badge: t('bonus'),
 					badgeType: 'hub'
 				},
-				{ title: isBn ? 'রাইড পেনাল্টি' : 'Ride Penalties', href: '/admin/ride-penalties' },
-				{ title: t('rider_cash_deposits'), href: '/admin/finance/cash-deposits' }
+				{ title: isBn ? 'রাইড পেনাল্টি' : 'Ride Penalties', href: '/admin/ride-penalties', icon: ShieldAlert },
+				{ title: t('rider_cash_deposits'), href: '/admin/finance/cash-deposits', icon: BadgeDollarSign }
 			]
 		},
 		{
@@ -144,24 +149,55 @@ export function getAdminMainNavItems(counts?: AdminBadgeCounts | number): AdminN
 			badgeType: badge(c.pending_merchant_apps) ? 'count' : undefined,
 			hasSubmenu: true,
 			submenu: [
-				{ title: t('admin_nav_merchant_stores'), href: '/admin/stores' },
+				{ title: t('admin_nav_merchant_stores'), href: '/admin/stores', icon: Store },
 				{
 					title: t('admin_nav_merchant_apps'),
 					href: '/admin/merchant-applications',
+					icon: FileCheck2,
 					badge: badge(c.pending_merchant_apps),
 					badgeType: badge(c.pending_merchant_apps) ? 'count' : undefined
 				},
 				{
 					title: isBn ? 'পরিবর্তন অনুরোধ' : 'Change Requests',
-					href: '/admin/merchant-changes'
+					href: '/admin/merchant-changes',
+					icon: ShieldCheck
 				},
 				{
 					title: isBn ? 'বিজনেস টাইপ' : 'Business Types',
-					href: '/admin/business-types'
+					href: '/admin/business-types',
+					icon: Layers
 				},
 				{
 					title: t('admin_nav_commission_rules'),
-					href: '/admin/commission-rules'
+					href: '/admin/commission-rules',
+					icon: BadgeDollarSign
+				}
+			]
+		},
+		{
+			title: isBn ? 'প্ল্যাটফর্ম কন্ট্রোল' : 'Platform Setup',
+			href: '/admin/services',
+			icon: LayoutGrid,
+			hasSubmenu: true,
+			submenu: [
+				{
+					title: isBn ? 'সার্ভিস ম্যানেজমেন্ট' : 'Services',
+					href: '/admin/services',
+					icon: LayoutGrid,
+					badge: t('new'),
+					badgeType: 'hub'
+				},
+				{
+					title: isBn ? 'হোমপেজ লেআউট' : 'Homepage Layout',
+					href: '/admin/home-sections',
+					icon: LayoutTemplate,
+					badge: t('new'),
+					badgeType: 'hub'
+				},
+				{
+					title: isBn ? 'ফিচার ম্যানেজমেন্ট' : 'Feature Management',
+					href: '/admin/feature-management',
+					icon: Sliders
 				}
 			]
 		},
@@ -179,11 +215,12 @@ export function getAdminMainNavItems(counts?: AdminBadgeCounts | number): AdminN
 				{
 					title: t('admin_nav_orders'),
 					href: '/admin/orders',
+					icon: ShoppingBag,
 					badge: ordersBadge || undefined,
 					badgeType: ordersBadge ? 'count' : undefined
 				},
-				{ title: isBn ? 'গ্রুপ অর্ডার' : 'Group Orders', href: '/admin/group-orders' },
-				{ title: t('all_bookings'), href: '/admin/bookings' }
+				{ title: isBn ? 'গ্রুপ অর্ডার' : 'Group Orders', href: '/admin/group-orders', icon: Users },
+				{ title: t('all_bookings'), href: '/admin/bookings', icon: Layers }
 			]
 		},
 		{
@@ -236,36 +273,44 @@ export function getAdminMainNavItems(counts?: AdminBadgeCounts | number): AdminN
 			sectionLabel: t('catalog'),
 			hasSubmenu: true,
 			submenu: [
-				{ title: t('admin_nav_products'), href: '/admin/catalog/products' },
-				{ title: t('admin_nav_catalog'), href: '/admin/catalog/categories' },
-				{ title: i18n.isBangla ? 'কুইজিন ম্যানেজমেন্ট' : 'Cuisines', href: '/admin/catalog/cuisines' },
-				{ title: i18n.isBangla ? 'ডিসকভারি কন্ট্রোল' : 'Discovery Control', href: '/admin/catalog/discovery' }
+				{ title: t('admin_nav_products'), href: '/admin/catalog/products', icon: Package },
+				{ title: t('admin_nav_catalog'), href: '/admin/catalog/categories', icon: Layers },
+				{ title: i18n.isBangla ? 'কুইজিন ম্যানেজমেন্ট' : 'Cuisines', href: '/admin/catalog/cuisines', icon: UtensilsCrossed },
+				{ title: i18n.isBangla ? 'ডিসকভারি কন্ট্রোল' : 'Discovery Control', href: '/admin/catalog/discovery', icon: Sparkles }
 			]
 		},
 
-		// Marketing
+		// Marketing (Collapsible Promotions & Growth menu + distinct channels)
 		{
-			title: t('ads_manager'),
+			title: isBn ? 'প্রমোশন ও গ্রোথ' : 'Promotions & Growth',
 			href: '/admin/ads',
 			icon: Megaphone,
-			badge: 'META',
-			badgeType: 'hub',
-			sectionLabel: isBn ? 'মার্কেটিং' : 'Marketing'
-		},
-		{
-			title: t('admin_nav_campaigns'),
-			href: '/admin/campaigns',
-			icon: BadgeDollarSign
-		},
-		{
-			title: isBn ? 'রেফারেল প্রোগ্রাম' : 'Referral Program',
-			href: '/admin/referrals',
-			icon: Gift
-		},
-		{
-			title: isBn ? 'লয়ালটি ও মিশন' : 'Loyalty & Missions',
-			href: '/admin/loyalty',
-			icon: Trophy
+			sectionLabel: isBn ? 'মার্কেটিং' : 'Marketing',
+			hasSubmenu: true,
+			submenu: [
+				{
+					title: t('ads_manager'),
+					href: '/admin/ads',
+					icon: Megaphone,
+					badge: 'META',
+					badgeType: 'hub'
+				},
+				{
+					title: t('admin_nav_campaigns'),
+					href: '/admin/campaigns',
+					icon: BadgeDollarSign
+				},
+				{
+					title: isBn ? 'রেফারেল প্রোগ্রাম' : 'Referral Program',
+					href: '/admin/referrals',
+					icon: Gift
+				},
+				{
+					title: isBn ? 'লয়ালটি ও মিশন' : 'Loyalty & Missions',
+					href: '/admin/loyalty',
+					icon: Trophy
+				}
+			]
 		},
 		{
 			title: isBn ? 'সাবস্ক্রিপশন বক্স MRR' : 'Subscription Boxes',
@@ -395,28 +440,6 @@ export function getAdminMainNavItems(counts?: AdminBadgeCounts | number): AdminN
 		{
 			title: t('ab_experiments'),
 			href: '/admin/analytics/experiments',
-			icon: Sliders
-		},
-
-		// Platform
-		{
-			title: isBn ? 'সার্ভিস ম্যানেজমেন্ট' : 'Services',
-			href: '/admin/services',
-			icon: LayoutGrid,
-			badge: t('new'),
-			badgeType: 'hub' as const,
-			sectionLabel: isBn ? 'প্ল্যাটফর্ম' : 'Platform'
-		},
-		{
-			title: isBn ? 'হোমপেজ লেআউট' : 'Homepage Layout',
-			href: '/admin/home-sections',
-			icon: LayoutTemplate,
-			badge: t('new'),
-			badgeType: 'hub' as const
-		},
-		{
-			title: isBn ? 'ফিচার ম্যানেজমেন্ট' : 'Feature Management',
-			href: '/admin/feature-management',
 			icon: Sliders
 		},
 

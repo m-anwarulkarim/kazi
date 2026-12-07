@@ -2,6 +2,7 @@ package admin
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -9,6 +10,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
+	"github.com/kazi/delivery-platform/internal/middleware"
 	"github.com/kazi/delivery-platform/internal/shared/response"
 	"gorm.io/gorm"
 )
@@ -40,11 +42,136 @@ func (h *AdminHandler) RegisterFeatureFlagRoutes(r chi.Router) {
 	r.Put("/feature-flags", h.SetBusinessTypeFeatureFlag)
 	r.Put("/feature-flags/bulk", h.BulkSetBusinessTypeFeatureFlags)
 	r.Get("/feature-flags/types", h.GetAllBusinessTypeFlags)
+	r.Get("/feature-flags/summary", h.GetFeatureFlagSummary)
 	r.Get("/feature-flags/merchants", h.SearchFeatureFlagMerchants)
+	r.Post("/feature-flags/merchants/bulk", h.BulkSetMerchantFeatureOverrides)
 	r.Get("/merchants/{id}/features", h.GetMerchantFeatureOverrides)
 	r.Put("/merchants/{id}/features", h.SetMerchantFeatureOverride)
 	r.Delete("/merchants/{id}/features", h.ResetAllMerchantFeatureOverrides)
 	r.Delete("/merchants/{id}/features/{featureKey}", h.DeleteMerchantFeatureOverride)
+}
+
+func (h *AdminHandler) logFeatureFlagAudit(r *http.Request, action, details string, entityID *uuid.UUID) {
+	db := h.service.GetDB()
+	if db == nil {
+		return
+	}
+	uid := middleware.GetUserID(r)
+	userName := "Admin"
+	if uid != uuid.Nil {
+		_ = db.WithContext(r.Context()).Raw(`SELECT COALESCE(full_name, 'Admin') FROM users WHERE id = ?`, uid).Scan(&userName).Error
+	}
+	_ = db.WithContext(r.Context()).Exec(`
+		INSERT INTO activity_logs (id, user_id, user_name, user_role, action, details, entity_type, entity_id, badge, badge_color, created_at)
+		VALUES (gen_random_uuid(), ?, ?, 'admin', ?, ?, 'feature_flag', ?, 'FEATURE', 'indigo', now())
+	`, uid, userName, action, details, entityID).Error
+}
+
+func (h *AdminHandler) GetFeatureFlagSummary(w http.ResponseWriter, r *http.Request) {
+	db := h.service.GetDB()
+	ctx := r.Context()
+
+	type countRow struct {
+		BusinessType string `gorm:"column:business_type"`
+		Count        int64  `gorm:"column:cnt"`
+	}
+	var countRows []countRow
+	_ = db.WithContext(ctx).Raw(`
+		SELECT COALESCE(NULLIF(business_type, ''), 'restaurant') AS business_type, COUNT(*) AS cnt
+		FROM merchants
+		WHERE deleted_at IS NULL
+		GROUP BY 1
+	`).Scan(&countRows).Error
+
+	merchantCounts := map[string]int64{}
+	for _, cr := range countRows {
+		merchantCounts[cr.BusinessType] = cr.Count
+	}
+
+	type auditRow struct {
+		ID        uuid.UUID `json:"id" gorm:"column:id"`
+		UserName  string    `json:"user_name" gorm:"column:user_name"`
+		Action    string    `json:"action" gorm:"column:action"`
+		Details   string    `json:"details" gorm:"column:details"`
+		CreatedAt time.Time `json:"created_at" gorm:"column:created_at"`
+	}
+	var recent []auditRow
+	_ = db.WithContext(ctx).Raw(`
+		SELECT id, COALESCE(user_name, 'Admin') AS user_name, action, COALESCE(details, '') AS details, created_at
+		FROM activity_logs
+		WHERE entity_type = 'feature_flag'
+		ORDER BY created_at DESC
+		LIMIT 15
+	`).Scan(&recent).Error
+	if recent == nil {
+		recent = []auditRow{}
+	}
+
+	response.Success(w, http.StatusOK, "Feature flag summary", map[string]interface{}{
+		"merchant_counts": merchantCounts,
+		"recent_changes":  recent,
+	})
+}
+
+func (h *AdminHandler) BulkSetMerchantFeatureOverrides(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		MerchantIDs []string `json:"merchant_ids"`
+		FeatureKey  string   `json:"feature_key"`
+		Mode        string   `json:"mode"` // "on" | "off" | "default"
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid request body")
+		return
+	}
+	fk := strings.TrimSpace(req.FeatureKey)
+	mode := strings.ToLower(strings.TrimSpace(req.Mode))
+	if fk == "" || len(req.MerchantIDs) == 0 || (mode != "on" && mode != "off" && mode != "default") {
+		response.Error(w, http.StatusBadRequest, "merchant_ids, feature_key, and mode (on|off|default) are required")
+		return
+	}
+
+	ids := make([]uuid.UUID, 0, len(req.MerchantIDs))
+	for _, raw := range req.MerchantIDs {
+		if id, err := uuid.Parse(strings.TrimSpace(raw)); err == nil {
+			ids = append(ids, id)
+		}
+	}
+	if len(ids) == 0 {
+		response.Error(w, http.StatusBadRequest, "No valid merchant IDs provided")
+		return
+	}
+
+	db := h.service.GetDB()
+	err := db.WithContext(r.Context()).Transaction(func(tx *gorm.DB) error {
+		if mode == "default" {
+			return tx.Where("merchant_id IN ? AND feature_key = ?", ids, fk).Delete(&merchantFeatureOverride{}).Error
+		}
+		enabled := mode == "on"
+		for _, mid := range ids {
+			if err := tx.Exec(`
+				INSERT INTO merchant_feature_overrides (merchant_id, feature_key, enabled, updated_at)
+				VALUES (?, ?, ?, now())
+				ON CONFLICT (merchant_id, feature_key)
+				DO UPDATE SET enabled = EXCLUDED.enabled, updated_at = now()
+			`, mid, fk, enabled).Error; err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, "Failed to apply bulk merchant overrides")
+		return
+	}
+
+	h.logFeatureFlagAudit(r, "BULK_MERCHANT_OVERRIDE",
+		fmt.Sprintf("Set %s to %s for %d merchant(s)", fk, strings.ToUpper(mode), len(ids)), nil)
+
+	response.Success(w, http.StatusOK, "Bulk merchant overrides applied", map[string]interface{}{
+		"updated":     len(ids),
+		"feature_key": fk,
+		"mode":        mode,
+	})
 }
 
 func (h *AdminHandler) GetBusinessTypeFeatureFlags(w http.ResponseWriter, r *http.Request) {
@@ -98,6 +225,8 @@ func (h *AdminHandler) SetBusinessTypeFeatureFlag(w http.ResponseWriter, r *http
 		response.Error(w, http.StatusInternalServerError, "Failed to set feature flag")
 		return
 	}
+	h.logFeatureFlagAudit(r, "SET_TYPE_FEATURE",
+		fmt.Sprintf("%s.%s -> %v", req.BusinessType, req.FeatureKey, req.Enabled), nil)
 	response.Success(w, http.StatusOK, "Feature flag updated", map[string]interface{}{
 		"business_type": req.BusinessType,
 		"feature_key":   req.FeatureKey,
@@ -142,6 +271,8 @@ func (h *AdminHandler) BulkSetBusinessTypeFeatureFlags(w http.ResponseWriter, r 
 		response.Error(w, http.StatusInternalServerError, "Failed to save feature flags")
 		return
 	}
+	h.logFeatureFlagAudit(r, "BULK_TYPE_FEATURES",
+		fmt.Sprintf("Updated %d feature defaults for %s", len(req.Flags), bt), nil)
 	response.Success(w, http.StatusOK, "Feature flags saved", map[string]interface{}{
 		"business_type": bt,
 		"updated":       len(req.Flags),
@@ -220,6 +351,8 @@ func (h *AdminHandler) ResetAllMerchantFeatureOverrides(w http.ResponseWriter, r
 		response.Error(w, http.StatusInternalServerError, "Failed to reset merchant overrides")
 		return
 	}
+	h.logFeatureFlagAudit(r, "RESET_MERCHANT_OVERRIDES",
+		fmt.Sprintf("Reset all feature overrides for merchant %s", merchantID.String()[:8]), &merchantID)
 	response.Success(w, http.StatusOK, "All merchant overrides reset to business-type defaults", nil)
 }
 
@@ -268,6 +401,8 @@ func (h *AdminHandler) SetMerchantFeatureOverride(w http.ResponseWriter, r *http
 		response.Error(w, http.StatusInternalServerError, "Failed to set merchant override")
 		return
 	}
+	h.logFeatureFlagAudit(r, "SET_MERCHANT_OVERRIDE",
+		fmt.Sprintf("Merchant %s: %s -> %v", merchantID.String()[:8], req.FeatureKey, req.Enabled), &merchantID)
 	response.Success(w, http.StatusOK, "Merchant feature override updated", map[string]interface{}{
 		"merchant_id": merchantID,
 		"feature_key": req.FeatureKey,
@@ -295,5 +430,7 @@ func (h *AdminHandler) DeleteMerchantFeatureOverride(w http.ResponseWriter, r *h
 		response.Error(w, http.StatusInternalServerError, "Failed to delete merchant override")
 		return
 	}
+	h.logFeatureFlagAudit(r, "REMOVE_MERCHANT_OVERRIDE",
+		fmt.Sprintf("Merchant %s: restored %s to default", merchantID.String()[:8], featureKey), &merchantID)
 	response.Success(w, http.StatusOK, "Merchant feature override removed", nil)
 }
