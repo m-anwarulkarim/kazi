@@ -210,10 +210,15 @@ type UpdateCallStatusRequest struct {
 }
 
 // UpdateOrderFieldRequest backs the order-detail inline double-click-to-edit UI.
-// Field must be one of: customer_name, customer_phone, delivery_address, total_amount.
+// Field may be: customer_name, customer_phone, delivery_address, delivery_note,
+// delivery_fee, discount_amount, total_amount, payment_method.
 type UpdateOrderFieldRequest struct {
 	Field string `json:"field" validate:"required"`
-	Value string `json:"value" validate:"required"`
+	Value string `json:"value"`
+}
+
+type UpdateOrderItemRequest struct {
+	Quantity int `json:"quantity" validate:"required,min=1"`
 }
 
 type BookCourierRequest struct {
@@ -224,25 +229,64 @@ type BookCourierRequest struct {
 	DeliveryNotes   string  `json:"delivery_notes"`
 }
 
+type AdminVariantOptionInput struct {
+	Name          string  `json:"name"`
+	NameBn        string  `json:"name_bn"`
+	PriceModifier float64 `json:"price_modifier"` // major currency units
+	IsDefault     bool    `json:"is_default"`
+	IsAvailable   bool    `json:"is_available"`
+}
+
+type AdminVariantInput struct {
+	Name       string                    `json:"name"`
+	NameBn     string                    `json:"name_bn"`
+	IsRequired bool                      `json:"is_required"`
+	MinSelect  int                       `json:"min_select"`
+	MaxSelect  int                       `json:"max_select"`
+	Options    []AdminVariantOptionInput `json:"options"`
+}
+
+type AdminAddonInput struct {
+	Name        string  `json:"name"`
+	NameBn      string  `json:"name_bn"`
+	Price       float64 `json:"price"` // major currency units
+	IsAvailable bool    `json:"is_available"`
+}
+
 type ProductFormInput struct {
-	MerchantID    uuid.UUID  `json:"merchant_id" validate:"required"`
-	CategoryID    *uuid.UUID `json:"category_id"`
-	Name          string     `json:"name" validate:"required,min=2,max=150"`
-	NameBn        string     `json:"name_bn"`
-	Description   string     `json:"description"`
-	DescriptionBn string     `json:"description_bn"`
-	ImageURL      string     `json:"image_url"`
-	BasePrice     float64    `json:"base_price" validate:"required,gt=0"`
-	CompareAt     float64    `json:"compare_at_price"`
-	CostPrice     float64    `json:"cost_price"`
-	SKU           string     `json:"sku"`
-	StockQty      *int       `json:"stock_quantity"`
-	TrackStock    bool       `json:"track_stock"`
-	IsAvailable   bool       `json:"is_available"`
-	IsFeatured    bool       `json:"is_featured"`
-	PrepTimeMin   *int       `json:"prep_time_min"`
-	DietaryTags   []string   `json:"dietary_tags"`
-	SortOrder     int        `json:"sort_order"`
+	MerchantID         uuid.UUID            `json:"merchant_id" validate:"required"`
+	CategoryID         *uuid.UUID           `json:"category_id"`
+	Name               string               `json:"name" validate:"required,min=2,max=150"`
+	NameBn             string               `json:"name_bn"`
+	Description        string               `json:"description"`
+	DescriptionBn      string               `json:"description_bn"`
+	ImageURL           string               `json:"image_url"`
+	ImageURLs          []string             `json:"image_urls"`
+	BasePrice          float64              `json:"base_price" validate:"required,gt=0"`
+	CompareAt          float64              `json:"compare_at_price"`
+	DiscountReason     string               `json:"discount_reason"`
+	CostPrice          float64              `json:"cost_price"`
+	Currency           string               `json:"currency"`
+	SKU                string               `json:"sku"`
+	Unit               string               `json:"unit"`
+	UnitValue          *float64             `json:"unit_value"`
+	StockQty           *int                 `json:"stock_quantity"`
+	TrackStock         bool                 `json:"track_stock"`
+	IsAvailable        bool                 `json:"is_available"`
+	IsFeatured         bool                 `json:"is_featured"`
+	PrepTimeMin        *int                 `json:"prep_time_min"`
+	DietaryTags        []string             `json:"dietary_tags"`
+	Allergens          []string             `json:"allergens"`
+	SortOrder          int                  `json:"sort_order"`
+	IsGlobalShippable  *bool                `json:"is_global_shippable"`
+	ShippingWeightGram *int                 `json:"shipping_weight_gram"`
+	ShippingCategory   string               `json:"shipping_category"`
+	ShelfLifeDays      *int                 `json:"shelf_life_days"`
+	CountryOfOrigin    string               `json:"country_of_origin"`
+	GlobalPrice        *float64             `json:"global_price"`
+	GlobalCurrency     string               `json:"global_currency"`
+	Variants           *[]AdminVariantInput `json:"variants"`
+	Addons             *[]AdminAddonInput   `json:"addons"`
 }
 
 type CategoryFormInput struct {

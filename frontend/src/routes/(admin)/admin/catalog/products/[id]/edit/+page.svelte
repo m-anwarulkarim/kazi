@@ -1,9 +1,12 @@
 <script lang="ts">
-	import { t } from '$lib/i18n/index.svelte.js';
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { api } from '$lib/api';
+	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { mediaUrl } from '$lib/utils/media-url';
+	import { buildTree, pathLabels } from '$lib/utils/category-tree';
+	import * as Select from '$lib/components/ui/select/index.js';
 	import { Card, CardHeader, CardTitle, CardContent } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -14,22 +17,20 @@
 	import {
 		ArrowLeft,
 		Package,
-		DollarSign,
-		Boxes,
-		Tags,
 		Save,
-		RefreshCw,
-		AlertCircle,
-		Sparkles,
 		Upload,
 		ImagePlus,
 		X,
-		Clock,
-		Flame,
-		Store,
-		TrendingUp,
-		Percent,
-		CheckCircle2
+		Plus,
+		Trash2,
+		Star,
+		Globe,
+		Layers,
+		Tags,
+		Loader2,
+		Sparkles,
+		ShieldAlert,
+		SlidersHorizontal
 	} from 'lucide-svelte';
 
 	interface StoreItem {
@@ -39,9 +40,35 @@
 
 	interface CategoryItem {
 		id: string;
+		parent_id?: string | null;
 		name: string;
 		name_bn?: string;
 		merchant_id?: string;
+		sort_order?: number;
+	}
+
+	interface VariantOptionForm {
+		name: string;
+		name_bn: string;
+		price_modifier: number;
+		is_default: boolean;
+		is_available: boolean;
+	}
+
+	interface VariantForm {
+		name: string;
+		name_bn: string;
+		is_required: boolean;
+		min_select: number;
+		max_select: number;
+		options: VariantOptionForm[];
+	}
+
+	interface AddonForm {
+		name: string;
+		name_bn: string;
+		price: number;
+		is_available: boolean;
 	}
 
 	interface ProductData {
@@ -51,10 +78,13 @@
 		name: string;
 		name_bn?: string;
 		description?: string;
+		description_bn?: string;
 		sku?: string;
 		price: number;
 		compare_at_price?: number;
+		discount_reason?: string;
 		cost_price?: number;
+		currency?: string;
 		image_urls?: string[];
 		stock_quantity?: number;
 		track_stock: boolean;
@@ -62,11 +92,46 @@
 		is_featured?: boolean;
 		prep_time_min?: number;
 		dietary_tags?: string[];
+		allergens?: string[];
 		sort_order?: number;
-		merchant?: { id: string; business_name: string };
-		category?: { id: string; name: string; name_bn?: string };
+		is_global_shippable?: boolean;
+		shipping_weight_gram?: number;
+		shipping_category?: string;
+		shelf_life_days?: number;
+		country_of_origin?: string;
+		global_price?: number;
+		global_currency?: string;
+		variants?: Array<{
+			name: string;
+			name_bn?: string;
+			is_required: boolean;
+			min_select: number;
+			max_select: number;
+			options?: Array<{
+				name: string;
+				name_bn?: string;
+				price_modifier: number;
+				is_default: boolean;
+				is_available: boolean;
+			}>;
+		}>;
+		addons?: Array<{
+			name: string;
+			name_bn?: string;
+			price: number;
+			is_available: boolean;
+		}>;
 	}
 
+	const DIETARY_OPTIONS = ['HALAL', 'VEG', 'VEGAN', 'SPICY', 'GLUTEN_FREE', 'ORGANIC', 'SUGAR_FREE'];
+	const ALLERGEN_OPTIONS = ['PEANUTS', 'DAIRY', 'EGGS', 'WHEAT', 'SOY', 'SHELLFISH', 'TREE_NUTS'];
+	const CURRENCIES = ['BDT', 'USD', 'GBP', 'EUR', 'AED', 'SAR'];
+	const SHIPPING_CATS = ['ambient', 'dry', 'frozen', 'fragile'];
+
+	let isBn = $derived(i18n.isBangla);
+	const tr = (bn: string, en: string) => (isBn ? bn : en);
+
+	let productId = $derived(page.params.id);
 	let loading = $state(true);
 	let saving = $state(false);
 	let uploadingImage = $state(false);
@@ -76,54 +141,157 @@
 	let allCuisines = $state<{ id: string; name: string; name_bn?: string }[]>([]);
 	let selectedCuisineIds = $state<string[]>([]);
 
-	let productId = $derived(page.params.id);
-
-	// Form values
+	// Core form fields
 	let name = $state('');
 	let nameBn = $state('');
-	let merchantId = $state<string>('');
-	let categoryId = $state<string>('');
+	let merchantId = $state('');
+	let categoryId = $state('');
 	let description = $state('');
-	let imageUrl = $state('');
+	let descriptionBn = $state('');
+	let imageUrls = $state<string[]>([]);
+	let newImageUrlInput = $state('');
+
+	// Pricing & Stock
+	let currency = $state('BDT');
 	let basePrice = $state<number>(0);
 	let compareAtPrice = $state<number>(0);
+	let discountReason = $state('');
 	let costPrice = $state<number>(0);
 	let sku = $state('');
 	let stockQuantity = $state<number>(50);
 	let trackStock = $state(false);
 	let isAvailable = $state(true);
 	let isFeatured = $state(false);
-	let prepTimeMin = $state<number | ''>(20);
-	let foodType = $state('HALAL');
+	let prepTimeMin = $state<number>(20);
 	let sortOrder = $state<number>(0);
+
+	// Tags & Allergens
+	let dietaryTags = $state<string[]>([]);
+	let allergens = $state<string[]>([]);
+
+	// Global Shipping
+	let isGlobalShippable = $state(false);
+	let globalPrice = $state<number>(0);
+	let globalCurrency = $state('USD');
+	let shippingCategory = $state('ambient');
+	let countryOfOrigin = $state('BD');
+	let shippingWeightGram = $state<number>(0);
+	let shelfLifeDays = $state<number>(0);
+
+	// Variants & Add-ons
+	let variants = $state<VariantForm[]>([]);
+	let addons = $state<AddonForm[]>([]);
 
 	let fileInput = $state<HTMLInputElement | null>(null);
 
-	// Derived metrics
-	let discountPct = $derived.by(() => {
-		if (compareAtPrice > basePrice && compareAtPrice > 0) {
-			return Math.round(((compareAtPrice - basePrice) / compareAtPrice) * 100);
-		}
-		return 0;
+	// Multi-level hierarchical category options for the selected merchant
+	let categoryOptions = $derived.by(() => {
+		const scoped = merchantId
+			? categories.filter((c) => !c.merchant_id || c.merchant_id === merchantId)
+			: categories;
+		const tree = buildTree(scoped as any);
+		const labels = pathLabels(tree, (n: any) => (isBn ? n.name_bn || n.name : n.name));
+		return Array.from(labels.entries()).map(([id, label]) => ({ id, label }));
 	});
 
-	let profitAmount = $derived.by(() => {
-		if (costPrice > 0 && basePrice > costPrice) {
-			return basePrice - costPrice;
-		}
-		return 0;
-	});
+	let discountPct = $derived(
+		compareAtPrice > basePrice && compareAtPrice > 0
+			? Math.round(((compareAtPrice - basePrice) / compareAtPrice) * 100)
+			: 0
+	);
 
-	let profitMarginPct = $derived.by(() => {
-		if (costPrice > 0 && basePrice > 0) {
-			return Math.round(((basePrice - costPrice) / basePrice) * 100);
+	let profitMarginPct = $derived(
+		costPrice > 0 && basePrice > 0 ? Math.round(((basePrice - costPrice) / basePrice) * 100) : 0
+	);
+
+	function toggleTag(list: string[], val: string): string[] {
+		return list.includes(val) ? list.filter((x) => x !== val) : [...list, val];
+	}
+
+	function setPrimaryImage(idx: number) {
+		if (idx <= 0 || idx >= imageUrls.length) return;
+		const copy = [...imageUrls];
+		const [picked] = copy.splice(idx, 1);
+		imageUrls = [picked, ...copy];
+	}
+
+	function removeImage(idx: number) {
+		imageUrls = imageUrls.filter((_, i) => i !== idx);
+	}
+
+	function addImageByUrl() {
+		const u = newImageUrlInput.trim();
+		if (!u) return;
+		if (!imageUrls.includes(u)) {
+			imageUrls = [...imageUrls, u];
 		}
-		return 0;
-	});
+		newImageUrlInput = '';
+	}
+
+	async function handleImageUpload(e: Event) {
+		const target = e.target as HTMLInputElement;
+		const files = target.files;
+		if (!files || files.length === 0) return;
+		uploadingImage = true;
+		try {
+			for (const file of Array.from(files)) {
+				const form = new FormData();
+				form.append('file', file);
+				const res = await api.upload<{ url: string }>('/upload/image?folder=products', form);
+				if (res.success && res.data?.url) {
+					imageUrls = [...imageUrls, res.data.url];
+				}
+			}
+			toast.success(tr('ছবি আপলোড হয়েছে', 'Image(s) uploaded'));
+		} catch {
+			toast.error(tr('ছবি আপলোড ব্যর্থ হয়েছে', 'Image upload failed'));
+		} finally {
+			uploadingImage = false;
+			target.value = '';
+		}
+	}
+
+	function addVariantGroup() {
+		variants = [
+			...variants,
+			{
+				name: '',
+				name_bn: '',
+				is_required: false,
+				min_select: 0,
+				max_select: 1,
+				options: [{ name: '', name_bn: '', price_modifier: 0, is_default: false, is_available: true }]
+			}
+		];
+	}
+
+	function addVariantOption(vIdx: number) {
+		variants = variants.map((v, i) =>
+			i === vIdx
+				? {
+						...v,
+						options: [
+							...v.options,
+							{ name: '', name_bn: '', price_modifier: 0, is_default: false, is_available: true }
+						]
+					}
+				: v
+		);
+	}
+
+	function removeVariantOption(vIdx: number, oIdx: number) {
+		variants = variants.map((v, i) =>
+			i === vIdx ? { ...v, options: v.options.filter((_, j) => j !== oIdx) } : v
+		);
+	}
+
+	function addAddonRow() {
+		addons = [...addons, { name: '', name_bn: '', price: 0, is_available: true }];
+	}
 
 	async function loadProduct() {
+		loading = true;
 		try {
-			loading = true;
 			const [prodRes, storeRes, catRes, cuiRes, prodCuiRes] = await Promise.all([
 				api.get<ProductData>(`/admin/catalog/products/${productId}`),
 				api.get<StoreItem[]>('/admin/stores'),
@@ -132,8 +300,8 @@
 				api.get<{ cuisine_ids: string[] }>(`/admin/catalog/products/${productId}/cuisines`)
 			]);
 
-			if (storeRes.success && storeRes.data) stores = storeRes.data;
-			if (catRes.success && catRes.data) categories = catRes.data;
+			if (storeRes.success && Array.isArray(storeRes.data)) stores = storeRes.data;
+			if (catRes.success && Array.isArray(catRes.data)) categories = catRes.data;
 			if (cuiRes.success && Array.isArray(cuiRes.data)) allCuisines = cuiRes.data;
 			if (prodCuiRes.success && Array.isArray(prodCuiRes.data?.cuisine_ids)) {
 				selectedCuisineIds = prodCuiRes.data.cuisine_ids;
@@ -143,598 +311,691 @@
 				const p = prodRes.data;
 				name = p.name || '';
 				nameBn = p.name_bn || '';
-				merchantId = p.merchant_id || (stores.length > 0 ? stores[0].id : '');
+				merchantId = p.merchant_id || stores[0]?.id || '';
 				categoryId = p.category_id || '';
 				description = p.description || '';
-				imageUrl = p.image_urls && p.image_urls.length > 0 ? p.image_urls[0] : '';
-				// Convert from Paisa to Taka
-				basePrice = Math.round((p.price || 0) / 100);
-				compareAtPrice = p.compare_at_price ? Math.round(p.compare_at_price / 100) : 0;
-				costPrice = p.cost_price ? Math.round(p.cost_price / 100) : 0;
+				descriptionBn = p.description_bn || '';
+				imageUrls = Array.isArray(p.image_urls) ? [...p.image_urls] : [];
+				currency = (p.currency || 'BDT').toUpperCase();
+				basePrice = Number(((p.price || 0) / 100).toFixed(2));
+				compareAtPrice = p.compare_at_price ? Number((p.compare_at_price / 100).toFixed(2)) : 0;
+				discountReason = p.discount_reason || '';
+				costPrice = p.cost_price ? Number((p.cost_price / 100).toFixed(2)) : 0;
 				sku = p.sku || '';
 				stockQuantity = p.stock_quantity ?? 50;
 				trackStock = Boolean(p.track_stock);
 				isAvailable = Boolean(p.is_available);
 				isFeatured = Boolean(p.is_featured);
 				prepTimeMin = p.prep_time_min ?? 20;
-				foodType = p.dietary_tags && p.dietary_tags.length > 0 ? p.dietary_tags[0] : 'HALAL';
-				sortOrder = p.sort_order || 0;
+				sortOrder = p.sort_order ?? 0;
+				dietaryTags = Array.isArray(p.dietary_tags) ? [...p.dietary_tags] : [];
+				allergens = Array.isArray(p.allergens) ? [...p.allergens] : [];
+
+				isGlobalShippable = Boolean(p.is_global_shippable);
+				globalPrice = p.global_price ? Number((p.global_price / 100).toFixed(2)) : 0;
+				globalCurrency = (p.global_currency || 'USD').toUpperCase();
+				shippingCategory = p.shipping_category || 'ambient';
+				countryOfOrigin = (p.country_of_origin || 'BD').toUpperCase();
+				shippingWeightGram = p.shipping_weight_gram ?? 0;
+				shelfLifeDays = p.shelf_life_days ?? 0;
+
+				variants = (p.variants || []).map((v) => ({
+					name: v.name || '',
+					name_bn: v.name_bn || '',
+					is_required: Boolean(v.is_required),
+					min_select: v.min_select ?? 0,
+					max_select: v.max_select ?? 1,
+					options: (v.options || []).map((o) => ({
+						name: o.name || '',
+						name_bn: o.name_bn || '',
+						price_modifier: Number(((o.price_modifier || 0) / 100).toFixed(2)),
+						is_default: Boolean(o.is_default),
+						is_available: o.is_available !== false
+					}))
+				}));
+
+				addons = (p.addons || []).map((a) => ({
+					name: a.name || '',
+					name_bn: a.name_bn || '',
+					price: Number(((a.price || 0) / 100).toFixed(2)),
+					is_available: a.is_available !== false
+				}));
 			} else {
-				toast.error(t('p4_toast_b28de92e'));
+				toast.error(tr('প্রোডাক্ট পাওয়া যায়নি', 'Product not found'));
 			}
 		} catch {
-			toast.error(t('p4_toast_b01d6cb1'));
+			toast.error(tr('প্রোডাক্ট লোড ব্যর্থ হয়েছে', 'Failed to load product'));
 		} finally {
 			loading = false;
 		}
 	}
 
-	let availableCategories = $derived.by(() => {
-		if (!merchantId) return categories;
-		return categories.filter((c) => !c.merchant_id || c.merchant_id === merchantId);
-	});
-
-	async function handleImageUpload(e: Event) {
-		const target = e.target as HTMLInputElement;
-		const file = target.files?.[0];
-		if (!file) return;
-
-		if (file.size > 5 * 1024 * 1024) {
-			toast.error(t('p4_toast_78d8e9a7'));
-			target.value = '';
-			return;
-		}
-
-		try {
-			uploadingImage = true;
-			const fd = new FormData();
-			fd.append('file', file);
-			const res = await api.upload<{ url: string }>('/upload?folder=menu', fd);
-			if (res.success && res.data?.url) {
-				imageUrl = res.data.url;
-				toast.success(t('p4_toast_8386560f'));
-			} else {
-				toast.error(res.error || 'Image upload failed');
-			}
-		} catch {
-			toast.error(t('p4_toast_a8a3c3da'));
-		} finally {
-			uploadingImage = false;
-			target.value = '';
-		}
-	}
-
-	async function handleUpdate(e: Event) {
+	async function handleSave(e: Event) {
 		e.preventDefault();
 		if (!name.trim()) {
-			toast.error(t('p4_toast_a4a85d4e'));
+			toast.error(tr('প্রোডাক্টের নাম আবশ্যক', 'Product name is required'));
 			return;
 		}
 		if (!merchantId) {
-			toast.error(t('p4_toast_66609f64'));
+			toast.error(tr('মার্চেন্ট নির্বাচন করুন', 'Select a merchant'));
 			return;
 		}
-		if (basePrice <= 0) {
-			toast.error(t('p4_toast_6f23542c'));
+		if (!(Number(basePrice) > 0)) {
+			toast.error(tr('সঠিক দাম লিখুন', 'Base price must be greater than 0'));
 			return;
 		}
 
+		saving = true;
 		try {
-			saving = true;
 			const payload = {
 				merchant_id: merchantId,
-				category_id: categoryId ? categoryId : null,
+				category_id: categoryId || null,
 				name: name.trim(),
 				name_bn: nameBn.trim(),
 				description: description.trim(),
-				image_url: imageUrl.trim(),
+				description_bn: descriptionBn.trim(),
+				image_urls: imageUrls,
+				image_url: imageUrls[0] || '',
+				currency,
 				base_price: Number(basePrice),
 				compare_at_price: Number(compareAtPrice) || 0,
+				discount_reason: discountReason.trim(),
 				cost_price: Number(costPrice) || 0,
 				sku: sku.trim(),
-				stock_quantity: trackStock ? Number(stockQuantity) : null,
-				track_stock: Boolean(trackStock),
-				is_available: Boolean(isAvailable),
-				is_featured: Boolean(isFeatured),
-				prep_time_min: prepTimeMin !== '' ? Number(prepTimeMin) : null,
-				dietary_tags: foodType ? [foodType] : ['HALAL'],
-				sort_order: Number(sortOrder) || 0
+				stock_quantity: Number(stockQuantity) || 0,
+				track_stock: trackStock,
+				is_available: isAvailable,
+				is_featured: isFeatured,
+				prep_time_min: Number(prepTimeMin) || 20,
+				sort_order: Number(sortOrder) || 0,
+				dietary_tags: dietaryTags,
+				allergens,
+				is_global_shippable: isGlobalShippable,
+				global_price: isGlobalShippable && Number(globalPrice) > 0 ? Number(globalPrice) : 0,
+				global_currency: globalCurrency,
+				shipping_category: isGlobalShippable ? shippingCategory : '',
+				country_of_origin: countryOfOrigin.trim().toUpperCase().slice(0, 2),
+				shipping_weight_gram: Number(shippingWeightGram) || 0,
+				shelf_life_days: Number(shelfLifeDays) || 0,
+				variants: variants
+					.filter((v) => v.name.trim())
+					.map((v) => ({
+						...v,
+						name: v.name.trim(),
+						name_bn: v.name_bn.trim(),
+						options: v.options
+							.filter((o) => o.name.trim())
+							.map((o) => ({
+								...o,
+								name: o.name.trim(),
+								name_bn: o.name_bn.trim(),
+								price_modifier: Number(o.price_modifier) || 0
+							}))
+					})),
+				addons: addons
+					.filter((a) => a.name.trim())
+					.map((a) => ({
+						...a,
+						name: a.name.trim(),
+						name_bn: a.name_bn.trim(),
+						price: Number(a.price) || 0
+					}))
 			};
 
-			const res = await api.put(`/admin/catalog/products/${productId}`, payload);
-			if (res.success) {
-				await api.put(`/admin/catalog/products/${productId}/cuisines`, { cuisine_ids: selectedCuisineIds }).catch(() => {});
-				toast.success(t('p4_toast_b664528b'));
+			const [saveRes] = await Promise.all([
+				api.put(`/admin/catalog/products/${productId}`, payload),
+				api.put(`/admin/catalog/products/${productId}/cuisines`, { cuisine_ids: selectedCuisineIds })
+			]);
+
+			if (saveRes.success) {
+				toast.success(tr('প্রোডাক্ট সফলভাবে আপডেট হয়েছে', 'Product updated successfully'));
 				goto('/admin/catalog/products');
 			} else {
-				toast.error(res.error || 'Update failed');
+				toast.error(saveRes.message || tr('আপডেট ব্যর্থ হয়েছে', 'Update failed'));
 			}
-		} catch {
-			toast.error(t('p4_toast_27456b22'));
+		} catch (err: any) {
+			toast.error(err?.message || tr('সেভ করতে সমস্যা হয়েছে', 'Save failed'));
 		} finally {
 			saving = false;
 		}
 	}
 
 	onMount(() => {
-		loadProduct();
+		void loadProduct();
 	});
 </script>
 
 <svelte:head>
-	<title>Edit product: {name || `#${(productId || '').slice(0, 8)}`} | KAZI Admin</title>
+	<title>{tr('প্রোডাক্ট এডিট', 'Edit Product')} | KAZI Admin</title>
 </svelte:head>
 
-<div class="space-y-6 max-w-5xl mx-auto pb-12">
-	<!-- Page Header & Breadcrumbs -->
-	<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200">
+<form onsubmit={handleSave} class="mx-auto max-w-6xl space-y-5 pb-12">
+	<!-- Sticky Action Header -->
+	<div class="flex flex-wrap items-center justify-between gap-3">
 		<div class="flex items-center gap-3">
-			<a href="/admin/catalog/products">
-				<Button variant="outline" size="icon" class="rounded-xl border-slate-200 text-slate-700 hover:text-slate-900 h-10 w-10 cursor-pointer shadow-2xs">
-					<ArrowLeft class="w-4 h-4" />
-				</Button>
-			</a>
+			<Button type="button" variant="outline" size="sm" href="/admin/catalog/products">
+				<ArrowLeft class="mr-1.5 h-4 w-4" />
+				{tr('তালিকায় ফিরুন', 'Back')}
+			</Button>
 			<div>
-				<div class="flex items-center gap-2 text-xs text-slate-500 mb-0.5">
-					<a href="/admin/catalog/products" class="hover:text-[#5B4DFF] transition-colors">Catalog / Products</a>
-					<span>/</span>
-					<span class="text-slate-700 font-medium">Edit</span>
-				</div>
-				<h1 class="text-xl lg:text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
-					<Package class="w-6 h-6 text-[#5B4DFF]" />
-					<span>Edit product</span>
-					{#if name}
-						<span class="text-base font-semibold text-slate-500">({name})</span>
-					{/if}
+				<h1 class="flex items-center gap-2 text-xl font-bold text-slate-900 dark:text-white">
+					<Package class="h-5 w-5 text-primary" />
+					{tr('প্রোডাক্ট এডিট করুন', 'Edit Product')}
 				</h1>
+				<p class="text-xs text-slate-500 dark:text-slate-400">
+					{tr('গ্যালারি, সাব-ক্যাটাগরি, ভ্যারিয়েন্ট, অ্যাড-অন ও গ্লোবাল শিপিংসহ পূর্ণ নিয়ন্ত্রণ', 'Full control over gallery, category tree, variants, add-ons & global shipping')}
+				</p>
 			</div>
 		</div>
 
-		<div class="flex items-center gap-2">
-			<span class="text-xs font-mono text-slate-400 bg-slate-100 px-2.5 py-1 rounded-lg">
-				ID: {(productId || '').slice(0, 8)}...
-			</span>
-			<Badge variant="outline" class="border-[#5B4DFF]/30 text-[#5B4DFF] bg-[#5B4DFF]/5 text-xs font-semibold px-3 py-1">
-				Product Editor
-			</Badge>
-		</div>
+		<Button type="submit" disabled={saving || loading} class="bg-emerald-600 text-white hover:bg-emerald-700">
+			{#if saving}
+				<Loader2 class="mr-1.5 h-4 w-4 animate-spin" />
+			{:else}
+				<Save class="mr-1.5 h-4 w-4" />
+			{/if}
+			{saving ? tr('সেভ হচ্ছে...', 'Saving...') : tr('পরিবর্তন সেভ করুন', 'Save Changes')}
+		</Button>
 	</div>
 
 	{#if loading}
-		<div class="py-24 text-center text-slate-400 bg-white rounded-2xl border border-slate-200/80 shadow-xs">
-			<RefreshCw class="w-8 h-8 animate-spin mx-auto text-[#5B4DFF] mb-3" />
-			<p class="text-sm font-medium">প্রোডাক্ট তথ্য লোড হচ্ছে...</p>
-		</div>
-	{:else if !name && basePrice === 0}
-		<div class="py-16 text-center bg-white rounded-2xl border border-slate-200/80 shadow-xs p-8 max-w-md mx-auto my-8 space-y-4">
-			<div class="w-14 h-14 rounded-2xl bg-rose-50 text-rose-500 border border-rose-200 flex items-center justify-center mx-auto shadow-xs">
-				<AlertCircle class="w-7 h-7" />
-			</div>
-			<div>
-				<h2 class="text-base font-bold text-slate-900">প্রোডাক্টটি খুঁজে পাওয়া যায়নি</h2>
-				<p class="text-xs text-slate-500 mt-1">অনুরোধকৃত প্রোডাক্ট আইডি সিস্টেমে বিদ্যমান নেই অথবা মুছে ফেলা হয়েছে।</p>
-			</div>
-			<div class="pt-2 flex items-center justify-center gap-3">
-				<Button variant="outline" size="sm" onclick={loadProduct} class="rounded-xl text-xs gap-1.5 cursor-pointer">
-					<RefreshCw class="w-3.5 h-3.5" />
-					<span>আবার চেষ্টা করুন</span>
-				</Button>
-				<a href="/admin/catalog/products">
-					<Button size="sm" class="bg-[#5B4DFF] hover:bg-[#4838F5] text-white rounded-xl text-xs gap-1.5 cursor-pointer">
-						<ArrowLeft class="w-3.5 h-3.5" />
-						<span>সব প্রোডাক্ট দেখুন</span>
-					</Button>
-				</a>
-			</div>
+		<div class="flex items-center justify-center py-24">
+			<Loader2 class="h-7 w-7 animate-spin text-primary" />
 		</div>
 	{:else}
-		<!-- Form Layout (2 Columns) -->
-		<form onsubmit={handleUpdate} class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-			<!-- Left Column: General Info & Pricing (2 Cols) -->
-			<div class="lg:col-span-2 space-y-6">
-				<!-- General Info Card -->
-				<Card class="rounded-2xl border-slate-200 shadow-xs bg-white">
-					<CardHeader class="p-6 border-b border-slate-100">
-						<CardTitle class="text-sm font-bold text-slate-900 flex items-center gap-2">
-							<Package class="w-4 h-4 text-[#5B4DFF]" />
-							<span>সাধারণ তথ্য (General Information)</span>
-						</CardTitle>
+		<div class="grid gap-5 lg:grid-cols-12">
+			<!-- LEFT COLUMN (8 cols) -->
+			<div class="space-y-5 lg:col-span-8">
+				<!-- 1. Basic Information -->
+				<Card class="border-slate-200/80 dark:border-slate-800">
+					<CardHeader class="pb-3">
+						<CardTitle class="text-sm font-bold">{tr('মূল তথ্য (ইংরেজি ও বাংলা)', 'Basic Details (EN & BN)')}</CardTitle>
 					</CardHeader>
-					<CardContent class="p-6 space-y-4">
-						<!-- Name Fields (English + Bangla) -->
-						<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+					<CardContent class="space-y-3.5">
+						<div class="grid gap-3 sm:grid-cols-2">
 							<div>
-								<label for="edit-name" class="text-xs font-bold text-slate-700 block mb-1.5">
-									প্রোডাক্টের নাম (English) *
+								<label class="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300" for="p-name">
+									{tr('প্রোডাক্টের নাম (ইংরেজি) *', 'Product Name (EN) *')}
 								</label>
-								<Input
-									id="edit-name"
-									placeholder="e.g. Beef Tehari"
-									bind:value={name}
-									class="h-11 rounded-xl bg-slate-50 border-slate-200 text-xs focus-visible:ring-[#5B4DFF]"
-									required
-								/>
+								<Input id="p-name" bind:value={name} required />
 							</div>
-
 							<div>
-								<label for="edit-name-bn" class="text-xs font-bold text-slate-700 block mb-1.5">
-									প্রোডাক্টের নাম (বাংলা)
+								<label class="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300" for="p-name-bn">
+									{tr('প্রোডাক্টের নাম (বাংলা)', 'Product Name (BN)')}
 								</label>
-								<Input
-									id="edit-name-bn"
-									placeholder="যেমন: বিফ তেহারি"
-									bind:value={nameBn}
-									class="h-11 rounded-xl bg-slate-50 border-slate-200 text-xs focus-visible:ring-[#5B4DFF]"
-								/>
+								<Input id="p-name-bn" bind:value={nameBn} />
 							</div>
 						</div>
 
-						<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+						<div class="grid gap-3 sm:grid-cols-2">
 							<div>
-								<label for="edit-store" class="text-xs font-bold text-slate-700 block mb-1.5">
-									রেস্তোরাঁ / স্টোর *
+								<label class="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300" for="p-desc">
+									{tr('বিবরণ (ইংরেজি)', 'Description (EN)')}
 								</label>
-								<select
-									id="edit-store"
-									bind:value={merchantId}
-									class="w-full h-11 px-3 rounded-xl bg-slate-50 border border-slate-200 text-xs font-medium focus:ring-2 focus:ring-[#5B4DFF] focus:outline-none"
-									required
-								>
-									{#each stores as store}
-										<option value={store.id}>{store.business_name || store.id}</option>
-									{/each}
-								</select>
+								<Textarea id="p-desc" rows={3} bind:value={description} />
 							</div>
-
 							<div>
-								<label for="edit-category" class="text-xs font-bold text-slate-700 block mb-1.5">
-									ক্যাটাগরি
+								<label class="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300" for="p-desc-bn">
+									{tr('বিবরণ (বাংলা)', 'Description (BN)')}
 								</label>
-								<select
-									id="edit-category"
-									bind:value={categoryId}
-									class="w-full h-11 px-3 rounded-xl bg-slate-50 border border-slate-200 text-xs font-medium focus:ring-2 focus:ring-[#5B4DFF] focus:outline-none"
-								>
-									<option value="">-- কোনো ক্যাটাগরি নেই --</option>
-									{#each availableCategories as cat}
-										<option value={cat.id}>{cat.name_bn ? `${cat.name_bn} (${cat.name})` : cat.name}</option>
-									{/each}
-								</select>
+								<Textarea id="p-desc-bn" rows={3} bind:value={descriptionBn} />
 							</div>
 						</div>
+					</CardContent>
+				</Card>
 
+				<!-- 2. Multi-Image Gallery -->
+				<Card class="border-slate-200/80 dark:border-slate-800">
+					<CardHeader class="flex flex-row items-center justify-between pb-3">
+						<CardTitle class="flex items-center gap-2 text-sm font-bold">
+							<ImagePlus class="h-4 w-4 text-primary" />
+							{tr(`ছবির গ্যালারি (${imageUrls.length})`, `Image Gallery (${imageUrls.length})`)}
+						</CardTitle>
 						<div>
-							<label for="edit-desc" class="text-xs font-bold text-slate-700 block mb-1.5">
-								বিস্তারিত বর্ণনা (Description)
-							</label>
-							<Textarea
-								id="edit-desc"
-								placeholder="আইটেমের উপাদান, স্বাদ বা পরিবেশন সম্পর্কিত বিবরণ লিখুন..."
-								bind:value={description}
-								rows={3}
-								class="rounded-xl bg-slate-50 border-slate-200 text-xs focus-visible:ring-[#5B4DFF]"
+							<input
+								bind:this={fileInput}
+								type="file"
+								accept="image/*"
+								multiple
+								class="hidden"
+								onchange={handleImageUpload}
 							/>
+							<Button type="button" size="sm" variant="outline" disabled={uploadingImage} onclick={() => fileInput?.click()}>
+								{#if uploadingImage}
+									<Loader2 class="mr-1.5 h-3.5 w-3.5 animate-spin" />
+								{:else}
+									<Upload class="mr-1.5 h-3.5 w-3.5" />
+								{/if}
+								{tr('ছবি আপলোড', 'Upload Images')}
+							</Button>
+						</div>
+					</CardHeader>
+					<CardContent class="space-y-3">
+						{#if imageUrls.length > 0}
+							<div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+								{#each imageUrls as url, idx (url + idx)}
+									<div class="group relative overflow-hidden rounded-xl border border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-800">
+										<img src={mediaUrl(url)} alt={name} class="h-28 w-full object-cover" />
+										{#if idx === 0}
+											<span class="absolute top-1.5 left-1.5 rounded-md bg-emerald-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
+												{tr('প্রধান', 'Cover')}
+											</span>
+										{:else}
+											<button
+												type="button"
+												onclick={() => setPrimaryImage(idx)}
+												class="absolute top-1.5 left-1.5 rounded-md bg-slate-900/75 px-1.5 py-0.5 text-[10px] font-semibold text-white opacity-0 transition group-hover:opacity-100"
+											>
+												{tr('প্রধান করুন', 'Set Cover')}
+											</button>
+										{/if}
+										<button
+											type="button"
+											onclick={() => removeImage(idx)}
+											class="absolute top-1.5 right-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-rose-600 text-white shadow-xs"
+											aria-label="Remove image"
+										>
+											<X class="h-3.5 w-3.5" />
+										</button>
+									</div>
+								{/each}
+							</div>
+						{/if}
+
+						<div class="flex gap-2">
+							<Input
+								bind:value={newImageUrlInput}
+								placeholder={tr('অথবা ছবির URL পেস্ট করুন...', 'Or paste an image URL...')}
+								onkeydown={(e) => {
+									if (e.key === 'Enter') {
+										e.preventDefault();
+										addImageByUrl();
+									}
+								}}
+							/>
+							<Button type="button" variant="outline" size="sm" onclick={addImageByUrl}>
+								<Plus class="mr-1 h-3.5 w-3.5" />{tr('যোগ', 'Add')}
+							</Button>
+						</div>
+					</CardContent>
+				</Card>
+
+				<!-- 3. Pricing & Margin -->
+				<Card class="border-slate-200/80 dark:border-slate-800">
+					<CardHeader class="flex flex-row items-center justify-between pb-3">
+						<CardTitle class="text-sm font-bold">{tr('দাম, ডিসকাউন্ট ও স্টক', 'Pricing, Discount & Stock')}</CardTitle>
+						<div class="flex items-center gap-1.5">
+							{#if discountPct > 0}
+								<Badge class="bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
+									-{discountPct}% OFF
+								</Badge>
+							{/if}
+							{#if profitMarginPct > 0}
+								<Badge variant="outline">{tr('মার্জিন', 'Margin')} {profitMarginPct}%</Badge>
+							{/if}
+						</div>
+					</CardHeader>
+					<CardContent class="space-y-3.5">
+						<div class="grid gap-3 sm:grid-cols-4">
+							<div>
+								<span class="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">{tr('কারেন্সি', 'Currency')}</span>
+								<Select.Root type="single" bind:value={currency}>
+									<Select.Trigger class="w-full">{currency}</Select.Trigger>
+									<Select.Content>
+										{#each CURRENCIES as cur}
+											<Select.Item value={cur} label={cur}>{cur}</Select.Item>
+										{/each}
+									</Select.Content>
+								</Select.Root>
+							</div>
+							<div>
+								<label class="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300" for="p-price">
+									{tr('বিক্রয় মূল্য *', 'Sale Price *')}
+								</label>
+								<Input id="p-price" type="number" step="0.01" min="0.01" bind:value={basePrice} required />
+							</div>
+							<div>
+								<label class="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300" for="p-compare">
+									{tr('আগের দাম (Compare)', 'Compare At')}
+								</label>
+								<Input id="p-compare" type="number" step="0.01" min="0" bind:value={compareAtPrice} />
+							</div>
+							<div>
+								<label class="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300" for="p-cost">
+									{tr('কস্ট প্রাইস', 'Cost Price')}
+								</label>
+								<Input id="p-cost" type="number" step="0.01" min="0" bind:value={costPrice} />
+							</div>
 						</div>
 
-						<!-- Product Image Section with Direct Upload & URL -->
-						<div class="pt-2 border-t border-slate-100">
-							<div class="flex items-center justify-between mb-2">
-								<label for="edit-image" class="text-xs font-bold text-slate-700">
-									প্রোডাক্টের ছবি (Product Image)
+						<div class="grid gap-3 sm:grid-cols-4">
+							<div class="sm:col-span-2">
+								<label class="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300" for="p-disc-reason">
+									{tr('ডিসকাউন্টের কারণ (ঐচ্ছিক)', 'Discount Reason')}
 								</label>
-								<input
-									type="file"
-									accept="image/*"
-									class="hidden"
-									bind:this={fileInput}
-									onchange={handleImageUpload}
-								/>
-								<Button
-									type="button"
-									variant="outline"
-									size="sm"
-									class="rounded-xl border-slate-200 text-xs font-semibold text-[#5B4DFF] hover:bg-[#5B4DFF]/10 h-8 gap-1.5 cursor-pointer"
-									disabled={uploadingImage}
-									onclick={() => fileInput?.click()}
-								>
-									{#if uploadingImage}
-										<RefreshCw class="w-3.5 h-3.5 animate-spin" />
-										<span>আপলোড হচ্ছে...</span>
-									{:else}
-										<Upload class="w-3.5 h-3.5" />
-										<span>কম্পিউটার থেকে আপলোড</span>
-									{/if}
-								</Button>
+								<Input id="p-disc-reason" bind:value={discountReason} placeholder={tr('যেমন: ঈদ অফার', 'e.g. Weekend Offer')} />
 							</div>
+							<div>
+								<label class="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300" for="p-sku">SKU</label>
+								<Input id="p-sku" bind:value={sku} />
+							</div>
+							<div>
+								<label class="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300" for="p-prep">
+									{tr('তৈরির সময় (মি.)', 'Prep (min)')}
+								</label>
+								<Input id="p-prep" type="number" min="1" bind:value={prepTimeMin} />
+							</div>
+						</div>
 
-							<Input
-								id="edit-image"
-								type="url"
-								placeholder="বা সরাসরি ইমেজ লিংক পেস্ট করুন (https://...)"
-								bind:value={imageUrl}
-								class="h-11 rounded-xl bg-slate-50 border-slate-200 text-xs focus-visible:ring-[#5B4DFF]"
-							/>
-
-							{#if imageUrl}
-								<div class="mt-2.5 flex items-center justify-between p-2.5 bg-slate-50 border border-slate-200 rounded-xl">
-									<div class="flex items-center gap-3">
-										<img
-											src={imageUrl}
-											alt="Preview"
-											class="w-14 h-14 object-cover rounded-lg border border-slate-200 shadow-2xs"
-											onerror={(e) => ((e.currentTarget as HTMLImageElement).src = 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=100')}
-										/>
-										<div>
-											<div class="text-xs font-semibold text-slate-800 flex items-center gap-1.5">
-												<CheckCircle2 class="w-3.5 h-3.5 text-emerald-500" />
-												<span>ছবি প্রিভিউ সক্রিয়</span>
-											</div>
-											<div class="text-[10px] text-slate-400 font-mono truncate max-w-xs">{imageUrl}</div>
-										</div>
-									</div>
-									<Button
-										type="button"
-										variant="ghost"
-										size="icon"
-										class="h-8 w-8 text-rose-500 hover:bg-rose-50 rounded-lg cursor-pointer"
-										onclick={() => (imageUrl = '')}
-										title="ছবি সরান"
-									>
-										<X class="w-4 h-4" />
-									</Button>
+						<div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200/80 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-800/40">
+							<div class="flex items-center gap-2.5">
+								<Switch bind:checked={trackStock} />
+								<span class="text-xs font-semibold text-slate-800 dark:text-slate-200">{tr('স্টক ট্র্যাক করুন', 'Track Stock Quantity')}</span>
+							</div>
+							{#if trackStock}
+								<div class="flex items-center gap-2">
+									<label class="text-xs text-slate-500" for="p-stock">{tr('স্টক সংখ্যা:', 'Qty:')}</label>
+									<Input id="p-stock" type="number" min="0" class="w-24" bind:value={stockQuantity} />
 								</div>
 							{/if}
 						</div>
 					</CardContent>
 				</Card>
 
-				<!-- Pricing Card with Real-time Profit Margin -->
-				<Card class="rounded-2xl border-slate-200 shadow-xs bg-white">
-					<CardHeader class="p-6 border-b border-slate-100 flex flex-row items-center justify-between">
-						<CardTitle class="text-sm font-bold text-slate-900 flex items-center gap-2">
-							<DollarSign class="w-4 h-4 text-[#5B4DFF]" />
-							<span>মূল্য ও লাভ মার্জিন (টাকায়)</span>
+				<!-- 4. Variants & Options -->
+				<Card class="border-slate-200/80 dark:border-slate-800">
+					<CardHeader class="flex flex-row items-center justify-between pb-3">
+						<CardTitle class="flex items-center gap-2 text-sm font-bold">
+							<SlidersHorizontal class="h-4 w-4 text-primary" />
+							{tr(`ভ্যারিয়েন্ট ও অপশন (${variants.length})`, `Variants & Options (${variants.length})`)}
 						</CardTitle>
-						<div class="flex items-center gap-2">
-							{#if discountPct > 0}
-								<Badge class="bg-amber-500/10 text-amber-700 border-amber-300 text-[10px] font-bold">
-									{discountPct}% ডিসকাউন্ট
-								</Badge>
-							{/if}
-							{#if profitAmount > 0}
-								<Badge class="bg-emerald-500/10 text-emerald-700 border-emerald-300 text-[10px] font-bold">
-									লাভ: ৳{profitAmount} ({profitMarginPct}%)
-								</Badge>
-							{/if}
-						</div>
+						<Button type="button" size="sm" variant="outline" onclick={addVariantGroup}>
+							<Plus class="mr-1 h-3.5 w-3.5" />{tr('নতুন ভ্যারিয়েন্ট', 'Add Variant')}
+						</Button>
 					</CardHeader>
-					<CardContent class="p-6 grid grid-cols-1 sm:grid-cols-3 gap-4">
-						<div>
-							<label for="edit-base-price" class="text-xs font-bold text-slate-700 block mb-1.5">
-								বিক্রয়মূল্য (Base Price ৳) *
-							</label>
-							<Input
-								id="edit-base-price"
-								type="number"
-								min="0.01"
-								step="0.01"
-								inputmode="decimal"
-								bind:value={basePrice}
-								class="h-11 rounded-xl bg-slate-50 border-slate-200 font-bold text-xs focus-visible:ring-[#5B4DFF]"
-								required
-							/>
-						</div>
+					<CardContent class="space-y-3">
+						{#if variants.length === 0}
+							<p class="text-xs text-slate-400">
+								{tr('কোনো ভ্যারিয়েন্ট নেই (যেমন: Size — Half / Full)।', 'No variant groups configured (e.g. Size: Half / Full).')}
+							</p>
+						{:else}
+							{#each variants as v, vIdx}
+								<div class="space-y-2.5 rounded-xl border border-slate-200 p-3 dark:border-slate-700">
+									<div class="flex flex-wrap items-center gap-2">
+										<Input class="flex-1 min-w-[140px]" bind:value={v.name} placeholder={tr('গ্রুপের নাম (EN, যেমন Size)', 'Group Name (e.g. Size)')} />
+										<Input class="flex-1 min-w-[140px]" bind:value={v.name_bn} placeholder={tr('বাংলা নাম (যেমন সাইজ)', 'Name (BN)')} />
+										<label class="flex items-center gap-1.5 text-xs font-medium">
+											<input type="checkbox" bind:checked={v.is_required} class="h-3.5 w-3.5" />
+											{tr('আবশ্যক', 'Required')}
+										</label>
+										<Button
+											type="button"
+											size="icon"
+											variant="ghost"
+											class="h-8 w-8 text-rose-600"
+											onclick={() => (variants = variants.filter((_, i) => i !== vIdx))}
+										>
+											<Trash2 class="h-4 w-4" />
+										</Button>
+									</div>
 
-						<div>
-							<label for="edit-disc-price" class="text-xs font-bold text-slate-700 block mb-1.5">
-								পূর্বমূল্য / কাটা মূল্য (Compare At ৳)
-							</label>
-							<Input
-								id="edit-disc-price"
-								type="number"
-								min="0"
-								step="0.01"
-								inputmode="decimal"
-								placeholder="0"
-								bind:value={compareAtPrice}
-								class="h-11 rounded-xl bg-slate-50 border-slate-200 text-xs focus-visible:ring-[#5B4DFF]"
-							/>
-							<span class="text-[10px] text-slate-400 mt-1 block">ডিসকাউন্ট দেখাতে দিন</span>
-						</div>
-
-						<div>
-							<label for="edit-cost-price" class="text-xs font-bold text-slate-700 block mb-1.5">
-								ক্রয়মূল্য / খরচ (Cost Price ৳)
-							</label>
-							<Input
-								id="edit-cost-price"
-								type="number"
-								min="0"
-								step="0.01"
-								inputmode="decimal"
-								placeholder="0"
-								bind:value={costPrice}
-								class="h-11 rounded-xl bg-slate-50 border-slate-200 text-xs focus-visible:ring-[#5B4DFF]"
-							/>
-							<span class="text-[10px] text-slate-400 mt-1 block">লাভের হিসাবের জন্য</span>
-						</div>
+									<div class="space-y-1.5 pl-3 border-l-2 border-slate-200 dark:border-slate-700">
+										{#each v.options as opt, oIdx}
+											<div class="flex flex-wrap items-center gap-2">
+												<Input class="flex-1 min-w-[120px] h-8 text-xs" bind:value={opt.name} placeholder={tr('অপশন (যেমন Full)', 'Option (e.g. Full)')} />
+												<Input class="flex-1 min-w-[110px] h-8 text-xs" bind:value={opt.name_bn} placeholder={tr('বাংলা', 'BN')} />
+												<Input class="w-24 h-8 text-xs" type="number" step="0.01" bind:value={opt.price_modifier} placeholder="+0" />
+												<Button
+													type="button"
+													size="icon"
+													variant="ghost"
+													class="h-7 w-7 text-slate-400 hover:text-rose-600"
+													onclick={() => removeVariantOption(vIdx, oIdx)}
+												>
+													<X class="h-3.5 w-3.5" />
+												</Button>
+											</div>
+										{/each}
+										<Button type="button" size="sm" variant="ghost" class="h-7 text-xs" onclick={() => addVariantOption(vIdx)}>
+											<Plus class="mr-1 h-3 w-3" />{tr('অপশন যোগ করুন', 'Add Option')}
+										</Button>
+									</div>
+								</div>
+							{/each}
+						{/if}
 					</CardContent>
 				</Card>
 
-				<!-- Cuisines (Multi-Select) -->
-				<Card class="rounded-2xl border-slate-200 shadow-xs bg-white">
-					<CardHeader class="p-6 border-b border-slate-100">
-						<CardTitle class="text-sm font-black text-slate-900 flex items-center gap-2">
-							<Tags class="w-4 h-4 text-emerald-600" />
-							<span>Cuisines (কুইজিন)</span>
+				<!-- 5. Add-ons / Extras -->
+				<Card class="border-slate-200/80 dark:border-slate-800">
+					<CardHeader class="flex flex-row items-center justify-between pb-3">
+						<CardTitle class="flex items-center gap-2 text-sm font-bold">
+							<Sparkles class="h-4 w-4 text-amber-500" />
+							{tr(`অ্যাড-অন ও এক্সট্রা (${addons.length})`, `Add-ons & Extras (${addons.length})`)}
 						</CardTitle>
+						<Button type="button" size="sm" variant="outline" onclick={addAddonRow}>
+							<Plus class="mr-1 h-3.5 w-3.5" />{tr('অ্যাড-অন যোগ', 'Add Extra')}
+						</Button>
 					</CardHeader>
-					<CardContent class="p-6">
-						{#if allCuisines.length === 0}
-							<p class="text-xs text-slate-400">No cuisines available</p>
+					<CardContent class="space-y-2">
+						{#if addons.length === 0}
+							<p class="text-xs text-slate-400">
+								{tr('কোনো অ্যাড-অন নেই (যেমন: Extra Cheese +40)।', 'No add-ons configured (e.g. Extra Cheese +40).')}
+							</p>
 						{:else}
-							<div class="flex flex-wrap gap-2">
-								{#each allCuisines as c (c.id)}
-									{@const active = selectedCuisineIds.includes(c.id)}
-									<button
+							{#each addons as a, aIdx}
+								<div class="flex flex-wrap items-center gap-2">
+									<Input class="flex-1 min-w-[140px] h-9 text-xs" bind:value={a.name} placeholder={tr('নাম (EN)', 'Add-on Name (EN)')} />
+									<Input class="flex-1 min-w-[120px] h-9 text-xs" bind:value={a.name_bn} placeholder={tr('বাংলা নাম', 'Name (BN)')} />
+									<Input class="w-24 h-9 text-xs" type="number" step="0.01" min="0" bind:value={a.price} placeholder="Price" />
+									<Switch bind:checked={a.is_available} />
+									<Button
 										type="button"
-										onclick={() => {
-											selectedCuisineIds = active
-												? selectedCuisineIds.filter((x) => x !== c.id)
-												: [...selectedCuisineIds, c.id];
-										}}
-										class="px-3 py-1.5 rounded-full text-xs font-bold border transition-colors cursor-pointer {active
-											? 'bg-emerald-600 text-white border-emerald-600'
-											: 'bg-slate-50 text-slate-700 border-slate-200 hover:border-emerald-400'}"
+										size="icon"
+										variant="ghost"
+										class="h-8 w-8 text-rose-600"
+										onclick={() => (addons = addons.filter((_, i) => i !== aIdx))}
 									>
-										{c.name}{c.name_bn ? ` (${c.name_bn})` : ''}
-									</button>
-								{/each}
-							</div>
+										<Trash2 class="h-4 w-4" />
+									</Button>
+								</div>
+							{/each}
 						{/if}
 					</CardContent>
 				</Card>
 			</div>
 
-			<!-- Right Column: Inventory & Attributes (1 Col) -->
-			<div class="space-y-6">
-				<!-- Inventory Card -->
-				<Card class="rounded-2xl border-slate-200 shadow-xs bg-white">
-					<CardHeader class="p-6 border-b border-slate-100">
-						<CardTitle class="text-sm font-bold text-slate-900 flex items-center gap-2">
-							<Boxes class="w-4 h-4 text-[#5B4DFF]" />
-							<span>ইনভেন্টরি ও স্টক নিয়ন্ত্রণ</span>
+			<!-- RIGHT COLUMN (4 cols) -->
+			<div class="space-y-5 lg:col-span-4">
+				<!-- Store & Category Tree -->
+				<Card class="border-slate-200/80 dark:border-slate-800">
+					<CardHeader class="pb-3">
+						<CardTitle class="flex items-center gap-2 text-sm font-bold">
+							<Layers class="h-4 w-4 text-primary" />
+							{tr('স্টোর ও ক্যাটাগরি ট্রি', 'Store & Category Tree')}
 						</CardTitle>
 					</CardHeader>
-					<CardContent class="p-6 space-y-4">
+					<CardContent class="space-y-3">
 						<div>
-							<label for="edit-sku" class="text-xs font-bold text-slate-700 block mb-1.5">
-								বারকোড / SKU কোড
-							</label>
-							<Input
-								id="edit-sku"
-								placeholder="e.g. BF-TEH-01"
-								bind:value={sku}
-								class="h-10 rounded-xl bg-slate-50 border-slate-200 font-mono text-xs focus-visible:ring-[#5B4DFF]"
-							/>
+							<span class="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">{tr('মার্চেন্ট স্টোর *', 'Merchant Store *')}</span>
+							<Select.Root
+								type="single"
+								bind:value={merchantId}
+								onValueChange={() => {
+									if (categoryId && !categoryOptions.some((c) => c.id === categoryId)) {
+										categoryId = '';
+									}
+								}}
+							>
+								<Select.Trigger class="w-full">
+									{stores.find((s) => s.id === merchantId)?.business_name ?? tr('স্টোর বাছুন', 'Select store')}
+								</Select.Trigger>
+								<Select.Content>
+									{#each stores as s}
+										<Select.Item value={s.id} label={s.business_name}>{s.business_name}</Select.Item>
+									{/each}
+								</Select.Content>
+							</Select.Root>
 						</div>
 
-						<div class="pt-2 border-t border-slate-100 space-y-3">
+						<div>
+							<span class="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">{tr('ক্যাটাগরি (সাব-ক্যাটাগরিসহ)', 'Category (with sub-levels)')}</span>
+							<Select.Root type="single" bind:value={categoryId}>
+								<Select.Trigger class="w-full">
+									{categoryOptions.find((c) => c.id === categoryId)?.label ?? tr('ক্যাটাগরি বাছুন', 'Uncategorized')}
+								</Select.Trigger>
+								<Select.Content>
+									<Select.Item value="" label={tr('ক্যাটাগরি নেই', 'Uncategorized')}>{tr('ক্যাটাগরি নেই', 'Uncategorized')}</Select.Item>
+									{#each categoryOptions as c}
+										<Select.Item value={c.id} label={c.label}>{c.label}</Select.Item>
+									{/each}
+								</Select.Content>
+							</Select.Root>
+						</div>
+
+						<div class="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800">
 							<div class="flex items-center justify-between">
-								<div>
-									<div class="text-xs font-bold text-slate-800">স্টক ট্র্যাকিং চালু রাখুন</div>
-									<div class="text-[10px] text-slate-400">প্রতিটি অর্ডারে স্টক কমবে</div>
-								</div>
-								<Switch bind:checked={trackStock} />
-							</div>
-
-							{#if trackStock}
-								<div>
-									<label for="edit-stock-qty" class="text-xs font-semibold text-slate-700 block mb-1">
-										বর্তমান মজুত স্টক সংখ্যা
-									</label>
-									<Input
-										id="edit-stock-qty"
-										type="number"
-										min="0"
-										bind:value={stockQuantity}
-										class="h-10 rounded-xl bg-slate-50 border-slate-200 text-xs font-bold"
-									/>
-								</div>
-							{/if}
-
-							<div class="pt-2 border-t border-slate-100 flex items-center justify-between">
-								<div>
-									<div class="text-xs font-bold text-slate-800">গ্রাহকদের জন্য সক্রিয় রাখুন</div>
-									<div class="text-[10px] text-slate-400">তাত্ক্ষণিক আউট অফ স্টক সুইচ</div>
-								</div>
+								<span class="text-xs font-semibold">{tr('অর্ডারের জন্য উপলব্ধ', 'Available for Order')}</span>
 								<Switch bind:checked={isAvailable} />
 							</div>
-
-							<div class="pt-2 border-t border-slate-100 flex items-center justify-between">
-								<div>
-									<div class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
-										<Sparkles class="w-3.5 h-3.5 text-amber-500" />
-										<span>হোমপেজে ফিচার্ড করুন</span>
-									</div>
-									<div class="text-[10px] text-slate-400">বিশেষ তালিকায় শীর্ষে দেখাবে</div>
-								</div>
+							<div class="flex items-center justify-between">
+								<span class="text-xs font-semibold">{tr('ফিচার্ড প্রোডাক্ট', 'Featured Product')}</span>
 								<Switch bind:checked={isFeatured} />
 							</div>
 						</div>
 					</CardContent>
 				</Card>
 
-				<!-- Attributes Card -->
-				<Card class="rounded-2xl border-slate-200 shadow-xs bg-white">
-					<CardHeader class="p-6 border-b border-slate-100">
-						<CardTitle class="text-sm font-bold text-slate-900 flex items-center gap-2">
-							<Tags class="w-4 h-4 text-[#5B4DFF]" />
-							<span>বৈশিষ্ট্য ও ক্যাটাগরি</span>
+				<!-- Global Shipping Controls -->
+				<Card class="border-slate-200/80 dark:border-slate-800">
+					<CardHeader class="pb-3">
+						<CardTitle class="flex items-center justify-between text-sm font-bold">
+							<span class="flex items-center gap-2">
+								<Globe class="h-4 w-4 text-indigo-500" />
+								{tr('গ্লোবাল শিপিং', 'Global Shipping')}
+							</span>
+							<Switch bind:checked={isGlobalShippable} />
 						</CardTitle>
 					</CardHeader>
-					<CardContent class="p-6 space-y-4">
-						<div>
-							<label for="edit-food-type" class="text-xs font-bold text-slate-700 block mb-1.5">
-								খাদ্য ধরণ (Dietary Tag)
-							</label>
-							<select
-								id="edit-food-type"
-								bind:value={foodType}
-								class="w-full h-10 px-3 rounded-xl bg-slate-50 border border-slate-200 text-xs font-medium focus:ring-2 focus:ring-[#5B4DFF] focus:outline-none"
-							>
-								<option value="HALAL">১০০% হালাল (HALAL)</option>
-								<option value="VEG">নিরামিষ / ভেজিটেরিয়ান (VEG)</option>
-								<option value="NON_VEG">নন-ভেজ (NON-VEG)</option>
-								<option value="FAST_FOOD">ফাস্ট ফুড (FAST FOOD)</option>
-								<option value="BEVERAGE">পানীয় / বেভারেজ</option>
-							</select>
-						</div>
-
-						<div>
-							<label for="edit-prep-time" class="text-xs font-bold text-slate-700 block mb-1.5 flex items-center gap-1.5">
-								<Clock class="w-3.5 h-3.5 text-slate-400" />
-								<span>প্রস্তুতি সময় (মিনিট / Prep Time)</span>
-							</label>
-							<Input
-								id="edit-prep-time"
-								type="number"
-								min="1"
-								placeholder="20"
-								bind:value={prepTimeMin}
-								class="h-10 rounded-xl bg-slate-50 border-slate-200 text-xs"
-							/>
-						</div>
-
-						<div>
-							<label for="edit-sort-order" class="text-xs font-bold text-slate-700 block mb-1.5">
-								সাজানোর ক্রম (Sort Order)
-							</label>
-							<Input
-								id="edit-sort-order"
-								type="number"
-								bind:value={sortOrder}
-								class="h-10 rounded-xl bg-slate-50 border-slate-200 text-xs"
-							/>
-						</div>
-					</CardContent>
+					{#if isGlobalShippable}
+						<CardContent class="space-y-3">
+							<div class="grid grid-cols-2 gap-2.5">
+								<div>
+									<label class="mb-1 block text-xs font-medium" for="g-price">{tr('গ্লোবাল দাম', 'Global Price')}</label>
+									<Input id="g-price" type="number" step="0.01" min="0" bind:value={globalPrice} />
+								</div>
+								<div>
+									<span class="mb-1 block text-xs font-medium">{tr('কারেন্সি', 'Currency')}</span>
+									<Select.Root type="single" bind:value={globalCurrency}>
+										<Select.Trigger class="w-full">{globalCurrency}</Select.Trigger>
+										<Select.Content>
+											{#each CURRENCIES as cur}
+												<Select.Item value={cur} label={cur}>{cur}</Select.Item>
+											{/each}
+										</Select.Content>
+									</Select.Root>
+								</div>
+							</div>
+							<div class="grid grid-cols-2 gap-2.5">
+								<div>
+									<span class="mb-1 block text-xs font-medium">{tr('শিপিং ধরন', 'Category')}</span>
+									<Select.Root type="single" bind:value={shippingCategory}>
+										<Select.Trigger class="w-full capitalize">{shippingCategory}</Select.Trigger>
+										<Select.Content>
+											{#each SHIPPING_CATS as sc}
+												<Select.Item value={sc} label={sc}>{sc}</Select.Item>
+											{/each}
+										</Select.Content>
+									</Select.Root>
+								</div>
+								<div>
+									<label class="mb-1 block text-xs font-medium" for="g-origin">{tr('দেশ (ISO-2)', 'Origin (ISO-2)')}</label>
+									<Input id="g-origin" maxlength={2} bind:value={countryOfOrigin} placeholder="BD" />
+								</div>
+							</div>
+							<div class="grid grid-cols-2 gap-2.5">
+								<div>
+									<label class="mb-1 block text-xs font-medium" for="g-weight">{tr('ওজন (গ্রাম)', 'Weight (g)')}</label>
+									<Input id="g-weight" type="number" min="0" bind:value={shippingWeightGram} />
+								</div>
+								<div>
+									<label class="mb-1 block text-xs font-medium" for="g-shelf">{tr('মেয়াদ (দিন)', 'Shelf Life (d)')}</label>
+									<Input id="g-shelf" type="number" min="0" bind:value={shelfLifeDays} />
+								</div>
+							</div>
+						</CardContent>
+					{/if}
 				</Card>
 
-				<!-- Save Button -->
-				<Button
-					type="submit"
-					class="w-full bg-[#5B4DFF] hover:bg-[#4838F5] text-white rounded-xl h-12 text-sm font-semibold shadow-md shadow-[#5B4DFF]/25 flex items-center justify-center gap-2 cursor-pointer transition-all"
-					disabled={saving}
-				>
-					{#if saving}
-						<RefreshCw class="w-4 h-4 animate-spin" />
-						<span>সংরক্ষণ করা হচ্ছে...</span>
-					{:else}
-						<Save class="w-4 h-4" />
-						<span>পরিবর্তন সংরক্ষণ করুন</span>
-					{/if}
-				</Button>
+				<!-- Dietary Tags, Allergens & Cuisines -->
+				<Card class="border-slate-200/80 dark:border-slate-800">
+					<CardHeader class="pb-3">
+						<CardTitle class="flex items-center gap-2 text-sm font-bold">
+							<Tags class="h-4 w-4 text-emerald-500" />
+							{tr('ট্যাগ, অ্যালার্জেন ও কুইজিন', 'Tags, Allergens & Cuisines')}
+						</CardTitle>
+					</CardHeader>
+					<CardContent class="space-y-4">
+						<div>
+							<p class="mb-1.5 text-[11px] font-semibold text-slate-500 uppercase">{tr('ডায়েটারি ট্যাগ', 'Dietary Tags')}</p>
+							<div class="flex flex-wrap gap-1.5">
+								{#each DIETARY_OPTIONS as tag}
+									{@const active = dietaryTags.includes(tag)}
+									<button
+										type="button"
+										onclick={() => (dietaryTags = toggleTag(dietaryTags, tag))}
+										class="rounded-lg border px-2 py-1 text-[11px] font-semibold transition {active
+											? 'border-emerald-500 bg-emerald-600 text-white'
+											: 'border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300'}"
+									>
+										{tag}
+									</button>
+								{/each}
+							</div>
+						</div>
+
+						<div>
+							<p class="mb-1.5 flex items-center gap-1 text-[11px] font-semibold text-rose-500 uppercase">
+								<ShieldAlert class="h-3 w-3" />{tr('অ্যালার্জেন', 'Allergens')}
+							</p>
+							<div class="flex flex-wrap gap-1.5">
+								{#each ALLERGEN_OPTIONS as al}
+									{@const active = allergens.includes(al)}
+									<button
+										type="button"
+										onclick={() => (allergens = toggleTag(allergens, al))}
+										class="rounded-lg border px-2 py-1 text-[11px] font-semibold transition {active
+											? 'border-rose-500 bg-rose-600 text-white'
+											: 'border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300'}"
+									>
+										{al}
+									</button>
+								{/each}
+							</div>
+						</div>
+
+						{#if allCuisines.length > 0}
+							<div>
+								<p class="mb-1.5 text-[11px] font-semibold text-slate-500 uppercase">{tr('কুইজিন / গ্লোবাল ক্যাটাগরি', 'Cuisines / Global Categories')}</p>
+								<div class="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto">
+									{#each allCuisines as cui (cui.id)}
+										{@const active = selectedCuisineIds.includes(cui.id)}
+										<button
+											type="button"
+											onclick={() => (selectedCuisineIds = toggleTag(selectedCuisineIds, cui.id))}
+											class="rounded-lg border px-2 py-1 text-[11px] font-semibold transition {active
+												? 'border-primary bg-primary text-primary-foreground'
+												: 'border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300'}"
+										>
+											{isBn ? cui.name_bn || cui.name : cui.name}
+										</button>
+									{/each}
+								</div>
+							</div>
+						{/if}
+					</CardContent>
+				</Card>
 			</div>
-		</form>
+		</div>
 	{/if}
-</div>
+</form>

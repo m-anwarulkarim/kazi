@@ -26,6 +26,8 @@ type AdminService interface {
 	UpdatePaymentStatus(ctx context.Context, id uuid.UUID, req *UpdatePaymentStatusRequest) error
 	UpdateCallStatus(ctx context.Context, id uuid.UUID, req *UpdateCallStatusRequest) error
 	UpdateOrderField(ctx context.Context, id uuid.UUID, req *UpdateOrderFieldRequest) error
+	UpdateOrderItemQuantity(ctx context.Context, orderID, itemID uuid.UUID, quantity int) error
+	RemoveOrderItem(ctx context.Context, orderID, itemID uuid.UUID) error
 	ListReviews(ctx context.Context, q ReviewListQuery) (*ReviewListResponse, error)
 	SetReviewFlag(ctx context.Context, id uuid.UUID, flagged bool) error
 	DeleteReview(ctx context.Context, id uuid.UUID) error
@@ -396,6 +398,54 @@ func (s *adminService) UpdateOrderField(ctx context.Context, id uuid.UUID, req *
 	return nil
 }
 
+func (s *adminService) UpdateOrderItemQuantity(ctx context.Context, orderID, itemID uuid.UUID, quantity int) error {
+	actorID := getActorIDFromCtx(ctx)
+	itemName, oldQty, err := s.repo.UpdateOrderItemQuantity(ctx, orderID, itemID, quantity)
+	if err != nil {
+		return err
+	}
+	_ = s.repo.WriteAuditLog(
+		ctx, actorID, "admin.order.edit_item_qty", "order", &orderID,
+		map[string]interface{}{"item_id": itemID.String(), "item": itemName, "quantity": oldQty},
+		map[string]interface{}{"item_id": itemID.String(), "item": itemName, "quantity": quantity},
+		getClientIPFromCtx(ctx), getUserAgentFromCtx(ctx),
+	)
+	s.logAdminAction(
+		ctx,
+		"Order Item Quantity Updated",
+		fmt.Sprintf("%s: %d → %d", itemName, oldQty, quantity),
+		"ORDER",
+		orderID.String(),
+		"ITEM_EDIT",
+		"bg-amber-50 text-amber-700 border-amber-200",
+	)
+	return nil
+}
+
+func (s *adminService) RemoveOrderItem(ctx context.Context, orderID, itemID uuid.UUID) error {
+	actorID := getActorIDFromCtx(ctx)
+	itemName, err := s.repo.RemoveOrderItem(ctx, orderID, itemID)
+	if err != nil {
+		return err
+	}
+	_ = s.repo.WriteAuditLog(
+		ctx, actorID, "admin.order.remove_item", "order", &orderID,
+		map[string]interface{}{"item_id": itemID.String(), "item": itemName},
+		map[string]interface{}{"removed": true},
+		getClientIPFromCtx(ctx), getUserAgentFromCtx(ctx),
+	)
+	s.logAdminAction(
+		ctx,
+		"Order Item Removed",
+		fmt.Sprintf("Removed %q from order", itemName),
+		"ORDER",
+		orderID.String(),
+		"ITEM_REMOVED",
+		"bg-rose-50 text-rose-700 border-rose-200",
+	)
+	return nil
+}
+
 func (s *adminService) ListReviews(ctx context.Context, q ReviewListQuery) (*ReviewListResponse, error) {
 	return s.repo.ListReviews(ctx, q)
 }
@@ -480,15 +530,70 @@ func (s *adminService) CreateProduct(ctx context.Context, req *ProductFormInput)
 		cp := ToPaisa(req.CostPrice)
 		item.CostPrice = &cp
 	}
-	if len(req.DietaryTags) > 0 {
+	if req.DietaryTags != nil {
 		item.DietaryTags = models.StringArr(req.DietaryTags)
 	}
-	if req.ImageURL != "" {
+	if req.Allergens != nil {
+		item.Allergens = models.StringArr(req.Allergens)
+	}
+	if req.Currency != "" {
+		item.Currency = strings.ToUpper(strings.TrimSpace(req.Currency))
+	}
+	if req.DiscountReason != "" {
+		dr := strings.TrimSpace(req.DiscountReason)
+		item.DiscountReason = &dr
+	}
+	if req.Unit != "" {
+		u := strings.TrimSpace(req.Unit)
+		item.Unit = &u
+	}
+	if req.UnitValue != nil {
+		item.UnitValue = req.UnitValue
+	}
+	if req.IsGlobalShippable != nil {
+		item.IsGlobalShippable = *req.IsGlobalShippable
+	}
+	if req.ShippingWeightGram != nil && *req.ShippingWeightGram > 0 {
+		item.ShippingWeightGram = req.ShippingWeightGram
+	}
+	if req.ShippingCategory != "" {
+		sc := strings.TrimSpace(req.ShippingCategory)
+		item.ShippingCategory = &sc
+	}
+	if req.ShelfLifeDays != nil && *req.ShelfLifeDays > 0 {
+		item.ShelfLifeDays = req.ShelfLifeDays
+	}
+	if req.CountryOfOrigin != "" {
+		co := strings.ToUpper(strings.TrimSpace(req.CountryOfOrigin))
+		if len(co) == 2 {
+			item.CountryOfOrigin = &co
+		}
+	}
+	if req.GlobalPrice != nil && *req.GlobalPrice > 0 {
+		gp := ToPaisa(*req.GlobalPrice)
+		item.GlobalPrice = &gp
+	}
+	if req.GlobalCurrency != "" {
+		gc := strings.ToUpper(strings.TrimSpace(req.GlobalCurrency))
+		item.GlobalCurrency = &gc
+	}
+	if len(req.ImageURLs) > 0 {
+		cleaned := make([]string, 0, len(req.ImageURLs))
+		for _, u := range req.ImageURLs {
+			if t := strings.TrimSpace(u); t != "" {
+				cleaned = append(cleaned, t)
+			}
+		}
+		if len(cleaned) > 0 {
+			item.ImageURLs = models.StringArr(cleaned)
+		}
+	} else if req.ImageURL != "" {
 		item.ImageURLs = models.StringArr{req.ImageURL}
 	}
 
 	err := s.repo.CreateProduct(ctx, item)
 	if err == nil {
+		_ = s.syncProductVariantsAndAddons(ctx, item.ID, req.Variants, req.Addons)
 		s.invalidateMerchantMenuCache(ctx, item.MerchantID)
 	}
 	return item, err
@@ -503,11 +608,16 @@ func (s *adminService) UpdateProduct(ctx context.Context, id uuid.UUID, req *Pro
 
 	item.MerchantID = req.MerchantID
 	item.CategoryID = req.CategoryID
-	item.Name = req.Name
-	if req.NameBn != "" {
-		item.NameBn = &req.NameBn
+	item.Name = strings.TrimSpace(req.Name)
+	if trimmed := strings.TrimSpace(req.NameBn); trimmed != "" {
+		item.NameBn = &trimmed
+	} else {
+		item.NameBn = nil
 	}
 	item.Price = ToPaisa(req.BasePrice)
+	if req.Currency != "" {
+		item.Currency = strings.ToUpper(strings.TrimSpace(req.Currency))
+	}
 	item.IsAvailable = req.IsAvailable
 	item.IsFeatured = req.IsFeatured
 	item.TrackStock = req.TrackStock
@@ -518,14 +628,31 @@ func (s *adminService) UpdateProduct(ctx context.Context, id uuid.UUID, req *Pro
 		item.PrepTimeMin = req.PrepTimeMin
 	}
 
-	if req.Description != "" {
-		item.Description = &req.Description
+	if trimmed := strings.TrimSpace(req.Description); trimmed != "" {
+		item.Description = &trimmed
+	} else {
+		item.Description = nil
 	}
-	if req.DescriptionBn != "" {
-		item.DescriptionBn = &req.DescriptionBn
+	if trimmed := strings.TrimSpace(req.DescriptionBn); trimmed != "" {
+		item.DescriptionBn = &trimmed
+	} else {
+		item.DescriptionBn = nil
 	}
-	if req.SKU != "" {
-		item.SKU = &req.SKU
+	if trimmed := strings.TrimSpace(req.SKU); trimmed != "" {
+		item.SKU = &trimmed
+	} else {
+		item.SKU = nil
+	}
+	if trimmed := strings.TrimSpace(req.DiscountReason); trimmed != "" {
+		item.DiscountReason = &trimmed
+	} else {
+		item.DiscountReason = nil
+	}
+	if trimmed := strings.TrimSpace(req.Unit); trimmed != "" {
+		item.Unit = &trimmed
+	}
+	if req.UnitValue != nil {
+		item.UnitValue = req.UnitValue
 	}
 	if req.CompareAt > 0 {
 		cp := ToPaisa(req.CompareAt)
@@ -539,21 +666,180 @@ func (s *adminService) UpdateProduct(ctx context.Context, id uuid.UUID, req *Pro
 	} else {
 		item.CostPrice = nil
 	}
-	if len(req.DietaryTags) > 0 {
+	if req.DietaryTags != nil {
 		item.DietaryTags = models.StringArr(req.DietaryTags)
 	}
-	if req.ImageURL != "" {
+	if req.Allergens != nil {
+		item.Allergens = models.StringArr(req.Allergens)
+	}
+	if req.IsGlobalShippable != nil {
+		item.IsGlobalShippable = *req.IsGlobalShippable
+	}
+	if req.ShippingWeightGram != nil {
+		if *req.ShippingWeightGram > 0 {
+			item.ShippingWeightGram = req.ShippingWeightGram
+		} else {
+			item.ShippingWeightGram = nil
+		}
+	}
+	if req.ShippingCategory != "" {
+		sc := strings.TrimSpace(req.ShippingCategory)
+		item.ShippingCategory = &sc
+	} else if req.IsGlobalShippable != nil && !*req.IsGlobalShippable {
+		item.ShippingCategory = nil
+	}
+	if req.ShelfLifeDays != nil {
+		if *req.ShelfLifeDays > 0 {
+			item.ShelfLifeDays = req.ShelfLifeDays
+		} else {
+			item.ShelfLifeDays = nil
+		}
+	}
+	if trimmed := strings.ToUpper(strings.TrimSpace(req.CountryOfOrigin)); len(trimmed) == 2 {
+		item.CountryOfOrigin = &trimmed
+	} else if req.CountryOfOrigin == "" && req.IsGlobalShippable != nil {
+		item.CountryOfOrigin = nil
+	}
+	if req.GlobalPrice != nil {
+		if *req.GlobalPrice > 0 {
+			gp := ToPaisa(*req.GlobalPrice)
+			item.GlobalPrice = &gp
+		} else {
+			item.GlobalPrice = nil
+		}
+	}
+	if trimmed := strings.ToUpper(strings.TrimSpace(req.GlobalCurrency)); trimmed != "" {
+		item.GlobalCurrency = &trimmed
+	}
+
+	if req.ImageURLs != nil {
+		cleaned := make([]string, 0, len(req.ImageURLs))
+		for _, u := range req.ImageURLs {
+			if t := strings.TrimSpace(u); t != "" {
+				cleaned = append(cleaned, t)
+			}
+		}
+		item.ImageURLs = models.StringArr(cleaned)
+	} else if req.ImageURL != "" {
 		item.ImageURLs = models.StringArr{req.ImageURL}
 	}
 
+	// Clear association slices before Save so GORM doesn't try partial upserts
+	item.Variants = nil
+	item.Addons = nil
+	item.Merchant = nil
+	item.Category = nil
+
 	err = s.repo.UpdateProduct(ctx, item)
 	if err == nil {
+		if syncErr := s.syncProductVariantsAndAddons(ctx, item.ID, req.Variants, req.Addons); syncErr != nil {
+			return nil, syncErr
+		}
 		s.invalidateMerchantMenuCache(ctx, item.MerchantID)
 		if oldMerchantID != item.MerchantID {
 			s.invalidateMerchantMenuCache(ctx, oldMerchantID)
 		}
 	}
 	return item, err
+}
+
+func (s *adminService) syncProductVariantsAndAddons(ctx context.Context, productID uuid.UUID, variants *[]AdminVariantInput, addons *[]AdminAddonInput) error {
+	if variants == nil && addons == nil {
+		return nil
+	}
+	db := s.repo.GetDB()
+	if db == nil {
+		return nil
+	}
+	return db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if variants != nil {
+			if err := tx.Exec(`DELETE FROM product_variant_options WHERE variant_id IN (SELECT id FROM product_variants WHERE product_id = ?)`, productID).Error; err != nil {
+				return err
+			}
+			if err := tx.Exec(`DELETE FROM product_variants WHERE product_id = ?`, productID).Error; err != nil {
+				return err
+			}
+			for i, v := range *variants {
+				vName := strings.TrimSpace(v.Name)
+				if vName == "" {
+					continue
+				}
+				var vNameBn *string
+				if t := strings.TrimSpace(v.NameBn); t != "" {
+					vNameBn = &t
+				}
+				maxSel := v.MaxSelect
+				if maxSel < 1 {
+					maxSel = 1
+				}
+				mv := models.ProductVariant{
+					ID:         uuid.New(),
+					ProductID:  productID,
+					Name:       vName,
+					NameBn:     vNameBn,
+					IsRequired: v.IsRequired,
+					MinSelect:  v.MinSelect,
+					MaxSelect:  maxSel,
+					SortOrder:  i,
+				}
+				if err := tx.Create(&mv).Error; err != nil {
+					return err
+				}
+				for j, opt := range v.Options {
+					oName := strings.TrimSpace(opt.Name)
+					if oName == "" {
+						continue
+					}
+					var oNameBn *string
+					if t := strings.TrimSpace(opt.NameBn); t != "" {
+						oNameBn = &t
+					}
+					mo := models.ProductVariantOption{
+						ID:            uuid.New(),
+						VariantID:     mv.ID,
+						Name:          oName,
+						NameBn:        oNameBn,
+						PriceModifier: ToPaisa(opt.PriceModifier),
+						IsDefault:     opt.IsDefault,
+						IsAvailable:   opt.IsAvailable,
+						SortOrder:     j,
+					}
+					if err := tx.Create(&mo).Error; err != nil {
+						return err
+					}
+				}
+			}
+		}
+
+		if addons != nil {
+			if err := tx.Exec(`DELETE FROM product_addons WHERE product_id = ?`, productID).Error; err != nil {
+				return err
+			}
+			for i, a := range *addons {
+				aName := strings.TrimSpace(a.Name)
+				if aName == "" {
+					continue
+				}
+				var aNameBn *string
+				if t := strings.TrimSpace(a.NameBn); t != "" {
+					aNameBn = &t
+				}
+				ma := models.ProductAddon{
+					ID:          uuid.New(),
+					ProductID:   productID,
+					Name:        aName,
+					NameBn:      aNameBn,
+					Price:       ToPaisa(a.Price),
+					IsAvailable: a.IsAvailable,
+					SortOrder:   i,
+				}
+				if err := tx.Create(&ma).Error; err != nil {
+					return err
+				}
+			}
+		}
+		return nil
+	})
 }
 
 func (s *adminService) ToggleProductAvailability(ctx context.Context, id uuid.UUID) (*models.Product, error) {
