@@ -1028,7 +1028,7 @@ func (h *Handler) AdminListVerticalOffers(w http.ResponseWriter, r *http.Request
 	}
 	includeMeta := r.URL.Query().Get("include_meta") == "1"
 
-	where := `WHERE sb.archived_at IS NULL`
+	where := `WHERE 1=1`
 	args := []interface{}{}
 	if vertical != "" && vertical != "all" {
 		where += ` AND vertical = ?`

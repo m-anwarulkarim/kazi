@@ -84,48 +84,43 @@ export function getAdminMainNavItems(counts?: AdminBadgeCounts | number): AdminN
 	const ordersBadge = badge(c.pending_orders) ?? '';
 
 	return [
-		// Dashboard (no section label — first group)
+		// Dashboard (Collapsible Overview menu)
 		{
 			title: t('admin_nav_overview'),
 			href: '/admin',
-			icon: LayoutDashboard
-		},
-		{
-			title: t('admin_nav_my_activity'),
-			href: '/admin/my-activity',
-			icon: Activity
-		},
-		{
-			title: t('admin_nav_visitor_analytics'),
-			href: '/admin/visitors',
-			icon: TrendingUp,
-			badge: t('live'),
-			badgeType: 'hub',
-			isLive: true
-		},
-		{
-			title: t('admin_nav_bot_activity'),
-			href: '/admin/bot-activity',
-			icon: Radio
+			icon: LayoutDashboard,
+			hasSubmenu: true,
+			submenu: [
+				{ title: t('admin_nav_overview'), href: '/admin' },
+				{ title: t('admin_nav_my_activity'), href: '/admin/my-activity' },
+				{
+					title: t('admin_nav_visitor_analytics'),
+					href: '/admin/visitors',
+					isLive: true
+				},
+				{ title: t('admin_nav_bot_activity'), href: '/admin/bot-activity' }
+			]
 		},
 
-		// Operations
+		// Operations (Collapsible Orders menu + distinct ops tools)
 		{
 			title: t('admin_nav_orders'),
 			href: '/admin/orders',
 			icon: ShoppingBag,
-			badge: ordersBadge,
-			sectionLabel: t('operations')
-		},
-		{
-			title: isBn ? 'গ্রুপ অর্ডার' : 'Group Orders',
-			href: '/admin/group-orders',
-			icon: Users
-		},
-		{
-			title: t('all_bookings'),
-			href: '/admin/bookings',
-			icon: ShoppingBag
+			badge: ordersBadge || undefined,
+			badgeType: ordersBadge ? 'count' : undefined,
+			sectionLabel: t('operations'),
+			hasSubmenu: true,
+			submenu: [
+				{
+					title: t('admin_nav_orders'),
+					href: '/admin/orders',
+					badge: ordersBadge || undefined,
+					badgeType: ordersBadge ? 'count' : undefined
+				},
+				{ title: isBn ? 'গ্রুপ অর্ডার' : 'Group Orders', href: '/admin/group-orders' },
+				{ title: t('all_bookings'), href: '/admin/bookings' }
+			]
 		},
 		{
 			title: isBn ? 'সার্ভিস ভার্টিক্যালস' : 'Service Verticals',
@@ -235,27 +230,19 @@ export function getAdminMainNavItems(counts?: AdminBadgeCounts | number): AdminN
 			]
 		},
 
-		// Catalog
+		// Catalog (Collapsible Products & Catalog menu)
 		{
-			title: t('admin_nav_products'),
+			title: isBn ? 'প্রোডাক্ট ও ক্যাটালগ' : 'Products & Catalog',
 			href: '/admin/catalog/products',
 			icon: Package,
-			sectionLabel: t('catalog')
-		},
-		{
-			title: t('admin_nav_catalog'),
-			href: '/admin/catalog/categories',
-			icon: Layers
-		},
-		{
-			title: i18n.isBangla ? 'কুইজিন ম্যানেজমেন্ট' : 'Cuisines',
-			href: '/admin/catalog/cuisines',
-			icon: UtensilsCrossed
-		},
-		{
-			title: i18n.isBangla ? 'ডিসকভারি কন্ট্রোল' : 'Discovery Control',
-			href: '/admin/catalog/discovery',
-			icon: Sparkles
+			sectionLabel: t('catalog'),
+			hasSubmenu: true,
+			submenu: [
+				{ title: t('admin_nav_products'), href: '/admin/catalog/products' },
+				{ title: t('admin_nav_catalog'), href: '/admin/catalog/categories' },
+				{ title: i18n.isBangla ? 'কুইজিন ম্যানেজমেন্ট' : 'Cuisines', href: '/admin/catalog/cuisines' },
+				{ title: i18n.isBangla ? 'ডিসকভারি কন্ট্রোল' : 'Discovery Control', href: '/admin/catalog/discovery' }
+			]
 		},
 
 		// Marketing

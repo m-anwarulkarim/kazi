@@ -5,8 +5,24 @@
 	import { Card, CardHeader, CardTitle, CardContent } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
+	import { Switch } from '$lib/components/ui/switch/index.js';
 	import { toast } from 'svelte-sonner';
-	import { Save, Search, RotateCcw, ToggleLeft, ToggleRight, Shield, X, Info } from 'lucide-svelte';
+	import {
+		Save,
+		Search,
+		RotateCcw,
+		Shield,
+		X,
+		Info,
+		Store,
+		Phone,
+		CheckCircle2,
+		XCircle,
+		Sliders,
+		Sparkles,
+		Loader2,
+		RefreshCw
+	} from 'lucide-svelte';
 	import { getAllBusinessTypes, getBusinessTypeConfig } from '$lib/config/business-types';
 	import { businessTypeRegistry } from '$lib/config/business-types-registry.svelte';
 
@@ -42,6 +58,8 @@
 		}
 	];
 
+	const ALL_FEATURE_KEYS = FEATURE_GROUPS.flatMap((g) => g.keys);
+
 	const FEATURE_LABELS: Record<string, { en: string; bn: string }> = {
 		live_kds: { en: 'Live KDS', bn: 'লাইভ KDS' },
 		kanban_kds: { en: 'Kanban KDS', bn: 'কানবান KDS' },
@@ -73,126 +91,53 @@
 	};
 
 	const FEATURE_DESCRIPTIONS: Record<string, { en: string; bn: string }> = {
-		live_kds: {
-			en: 'Main merchant dashboard & live incoming orders (/merchant)',
-			bn: 'মূল মার্চেন্ট ড্যাশবোর্ড ও লাইভ ইনকামিং অর্ডার (/merchant)'
-		},
-		kanban_kds: {
-			en: 'Dedicated kitchen/packing Kanban board (/merchant/kds)',
-			bn: 'আলাদা কিচেন / প্যাকিং কানবান বোর্ড (/merchant/kds)'
-		},
-		orders: {
-			en: 'Past & active order list, filters, and receipts (/merchant/orders)',
-			bn: 'চলমান ও পূর্ববর্তী অর্ডার তালিকা ও রিসিপ্ট (/merchant/orders)'
-		},
-		book_rider: {
-			en: 'On-demand courier / delivery partner dispatch (/merchant/deliveries)',
-			bn: 'অর্ডার ও পার্সেলের জন্য কুরিয়ার / ডেলিভারি বয় বুকিং (/merchant/deliveries)'
-		},
-		menu: {
-			en: 'Catalog items, prices, modifiers & stock toggles (/merchant/menu)',
-			bn: 'আইটেম, দাম, অপশন ও স্টক চালু/বন্ধ (/merchant/menu)'
-		},
-		dine_in: {
-			en: 'Table reservations & QR dine-in ordering (/merchant/reservations)',
-			bn: 'টেবিল রিজার্ভেশন ও QR ডাইন-ইন অর্ডার (/merchant/reservations)'
-		},
-		floor_live: {
-			en: 'Real-time table occupancy & dine-in service view (/merchant/floor-live)',
-			bn: 'লাইভ টেবিল স্ট্যাটাস ও ডাইন-ইন সার্ভিস ভিউ (/merchant/floor-live)'
-		},
-		floor_plan: {
-			en: 'Visual floor layout & table designer (/merchant/floor-plan)',
-			bn: 'ফ্লোর লেআউট ও টেবিল ডিজাইনার (/merchant/floor-plan)'
-		},
-		prescription_vault: {
-			en: 'Rx prescription upload & pharmacist verification (/merchant/prescription-vault)',
-			bn: 'প্রেসক্রিপশন আপলোড ও ফার্মাসিস্ট যাচাই (/merchant/prescription-vault)'
-		},
-		returns: {
-			en: 'Return requests, inspection & refund approvals (/merchant/returns)',
-			bn: 'রিটার্ন রিকোয়েস্ট, যাচাই ও রিফান্ড অনুমোদন (/merchant/returns)'
-		},
-		subscriptions: {
-			en: 'Recurring boxes, meal plans & allergen tags (/merchant/subscriptions)',
-			bn: 'সাবস্ক্রিপশন বক্স, মিল প্ল্যান ও অ্যালার্জেন (/merchant/subscriptions)'
-		},
-		reels: {
-			en: 'Short product videos & live shopping streams (/merchant/reels)',
-			bn: 'শর্ট ভিডিও রিলস ও লাইভ শপিং (/merchant/reels)'
-		},
-		ads: {
-			en: 'Sponsored search & feed ad campaigns (/merchant/ads)',
-			bn: 'স্পনসরড অ্যাড ক্যাম্পেইন ও ROAS (/merchant/ads)'
-		},
-		pricing_ai: {
-			en: 'Dynamic AI pricing & surplus waste rescue (/merchant/pricing-ai)',
-			bn: 'AI ডাইনামিক প্রাইসিং ও ওয়েস্ট রেসকিউ (/merchant/pricing-ai)'
-		},
-		copilot: {
-			en: 'AI business assistant for copy, insights & replies (/merchant/ai-copilot)',
-			bn: 'AI অ্যাসিস্ট্যান্ট — ইনসাইট, কপি ও রিভিউ রিপ্লাই (/merchant/ai-copilot)'
-		},
-		promotions: {
-			en: 'Coupons, discounts & flash deals (/merchant/promotions)',
-			bn: 'কুপন, ডিসকাউন্ট ও ফ্ল্যাশ অফার (/merchant/promotions)'
-		},
-		analytics: {
-			en: 'Sales, conversion & revenue reports (/merchant/analytics)',
-			bn: 'সেলস, কনভার্সন ও রেভিনিউ রিপোর্ট (/merchant/analytics)'
-		},
-		tutorials: {
-			en: 'Merchant onboarding & training videos (/merchant/tutorials)',
-			bn: 'মার্চেন্ট ট্রেনিং ও গাইড ভিডিও (/merchant/tutorials)'
-		},
-		payouts: {
-			en: 'Settlement ledger, balance & withdrawal requests (/merchant/payouts)',
-			bn: 'পেআউট ব্যালেন্স, লেজার ও উইথড্র (/merchant/payouts)'
-		},
-		inventory: {
-			en: 'SKU stock levels, alerts & replenishment (/merchant/inventory)',
-			bn: 'স্টক লেভেল, লো-স্টক অ্যালার্ট ও ইনভেন্টরি (/merchant/inventory)'
-		},
-		reviews: {
-			en: 'Customer ratings & merchant replies (/merchant/reviews)',
-			bn: 'কাস্টমার রেটিং ও রিভিউ রিপ্লাই (/merchant/reviews)'
-		},
-		staff: {
-			en: 'Team members & role-based portal access (/merchant/staff)',
-			bn: 'স্টাফ অ্যাকাউন্ট ও রোল-ভিত্তিক অ্যাক্সেস (/merchant/staff)'
-		},
-		import_export: {
-			en: 'Bulk CSV/Excel catalog import & export (/merchant/import-export)',
-			bn: 'বাল্ক CSV/Excel ক্যাটালগ ইমপোর্ট ও এক্সপোর্ট (/merchant/import-export)'
-		},
-		global_shipping: {
-			en: 'Cross-border shipping zones & customs (/merchant/global-shipping)',
-			bn: 'আন্তর্জাতিক শিপিং জোন ও রেট (/merchant/global-shipping)'
-		},
-		settings: {
-			en: 'Store profile, hours, delivery & print settings (/merchant/settings)',
-			bn: 'স্টোর প্রোফাইল, সময়সূচি ও প্রিন্ট সেটিংস (/merchant/settings)'
-		},
-		support: {
-			en: 'Partner helpdesk tickets & helpline (/merchant/support)',
-			bn: 'পার্টনার সাপোর্ট টিকেট ও হেল্পলাইন (/merchant/support)'
-		},
-		onboarding: {
-			en: 'KYC documents & verification checklist (/merchant/onboarding)',
-			bn: 'KYC ডকুমেন্ট ও ভেরিফিকেশন ধাপ (/merchant/onboarding)'
-		}
+		live_kds: { en: 'Real-time kitchen display for incoming orders', bn: 'লাইভ অর্ডার কিচেন ডিসপ্লে স্ক্রিন' },
+		kanban_kds: { en: 'Drag-and-drop kanban board for order prep', bn: 'ড্র্যাগ-অ্যান্ড-ড্রপ কানবান অর্ডার বোর্ড' },
+		orders: { en: 'Order history, receipts & status tracking', bn: 'অর্ডার হিস্ট্রি, রসিদ ও স্ট্যাটাস ট্র্যাকিং' },
+		book_rider: { en: 'Direct courier / rider dispatch booking', bn: 'সরাসরি কুরিয়ার বা রাইডার বুকিং' },
+		menu: { en: 'Products, variants, add-ons & stock control', bn: 'পণ্য, ভ্যারিয়েন্ট, অ্যাড-অন ও স্টক' },
+		dine_in: { en: 'Table reservations & QR table ordering', bn: 'টেবিল রিজার্ভেশন ও QR অর্ডারিং' },
+		floor_live: { en: 'Live table occupancy & waiter monitoring', bn: 'লাইভ ফ্লোর ও টেবিল মনিটরিং' },
+		floor_plan: { en: 'Visual floor map & table layout editor', bn: 'ভিজ্যুয়াল ফ্লোর ম্যাপ ও টেবিল এডিটর' },
+		prescription_vault: { en: 'Rx uploads & pharmacist verification vault', bn: 'প্রেসক্রিপশন আপলোড ও ভেরিফিকেশন' },
+		returns: { en: 'Return requests, claims & refund handling', bn: 'রিটার্ন, ক্লেইম ও রিফান্ড ম্যানেজমেন্ট' },
+		subscriptions: { en: 'Recurring meal boxes & allergen labels', bn: 'সাবস্ক্রিপশন বক্স ও অ্যালার্জেন ট্যাগ' },
+		reels: { en: 'Short video reels & live shopping', bn: 'শর্ট ভিডিও রিলস ও লাইভ শপিং' },
+		ads: { en: 'Sponsored listings & banner ad campaigns', bn: 'স্পনসরড লিস্টিং ও অ্যাড ক্যাম্পেইন' },
+		pricing_ai: { en: 'AI dynamic pricing & surge recommendations', bn: 'AI ডাইনামিক প্রাইসিং সাজেশন' },
+		copilot: { en: 'AI assistant for store growth & operations', bn: 'স্টোর গ্রোথের জন্য AI কোপাইলট' },
+		promotions: { en: 'Store coupons, combos & flash deals', bn: 'স্টোর কুপন, কম্বো ও ফ্ল্যাশ ডিল' },
+		analytics: { en: 'Sales reports, top items & peak hours', bn: 'সেলস রিপোর্ট ও পিক আওয়ার বিশ্লেষণ' },
+		tutorials: { en: 'Training videos & partner guides', bn: 'ট্রেনিং ভিডিও ও পার্টনার গাইড' },
+		payouts: { en: 'Earnings, settlements & withdrawal requests', bn: 'আয়, সেটেলমেন্ট ও উইথড্রয়াল' },
+		inventory: { en: 'Low-stock alerts & batch inventory control', bn: 'লো-স্টক অ্যালার্ট ও ইনভেন্টরি' },
+		reviews: { en: 'Customer ratings & merchant replies', bn: 'কাস্টমার রিভিউ ও রিপ্লাই' },
+		staff: { en: 'Team members & role-based portal access', bn: 'স্টাফ অ্যাকাউন্ট ও রোল অ্যাক্সেস' },
+		import_export: { en: 'Bulk CSV/Excel catalog import & export', bn: 'বাল্ক CSV/Excel ইমপোর্ট ও এক্সপোর্ট' },
+		global_shipping: { en: 'Cross-border shipping zones & customs', bn: 'আন্তর্জাতিক শিপিং জোন ও রেট' },
+		settings: { en: 'Store profile, hours & print settings', bn: 'স্টোর প্রোফাইল, সময়সূচি ও প্রিন্ট' },
+		support: { en: 'Partner helpdesk tickets & helpline', bn: 'পার্টনার সাপোর্ট টিকেট ও হেল্পলাইন' },
+		onboarding: { en: 'KYC documents & verification checklist', bn: 'KYC ডকুমেন্ট ও ভেরিফিকেশন' }
 	};
 
 	function featureLabel(key: string): string {
 		const lbl = FEATURE_LABELS[key];
-		if (!lbl) return key;
-		return isBn ? lbl.bn : lbl.en;
+		return lbl ? (isBn ? lbl.bn : lbl.en) : key;
 	}
 
 	function featureDescription(key: string): string {
 		const desc = FEATURE_DESCRIPTIONS[key];
-		if (!desc) return '';
-		return isBn ? desc.bn : desc.en;
+		return desc ? (isBn ? desc.bn : desc.en) : '';
+	}
+
+	interface MerchantItem {
+		id: string;
+		business_name: string;
+		business_type: string;
+		phone?: string;
+		logo_url?: string;
+		status?: string;
+		override_count: number;
 	}
 
 	// ─── State ───
@@ -202,64 +147,103 @@
 
 	const businessTypes = $derived(getAllBusinessTypes());
 	let selectedTypeId = $state(businessTypes[0]?.id ?? 'restaurant');
+	let featureSearch = $state('');
 
 	let typeFlags = $state<Record<string, boolean>>({});
+	let initialTypeFlags = $state<Record<string, boolean>>({});
 	let typeFlagsLoading = $state(false);
 	let typeFlagsSaving = $state(false);
 	let typeFlagsDirty = $state(false);
 
+	// Merchant override state
 	let merchantSearch = $state('');
-	let merchantResults = $state<Array<{ id: string; business_name: string; business_type: string }>>([]);
+	let onlyOverridden = $state(false);
+	let merchantResults = $state<MerchantItem[]>([]);
 	let merchantSearching = $state(false);
-	let selectedMerchant = $state<{ id: string; business_name: string; business_type: string } | null>(null);
-	let merchantOverrides = $state<Record<string, boolean | null>>({});
+	let selectedMerchant = $state<MerchantItem | null>(null);
+	let merchantTypeDefaults = $state<Record<string, boolean>>({});
+	let merchantOverrides = $state<Record<string, boolean>>({});
 	let merchantOverridesLoading = $state(false);
-	let merchantOverridesSaving = $state(false);
-	let addOverrideKey = $state('');
+	let busyOverrideKey = $state<string | null>(null);
+	let resettingAll = $state(false);
+
+	const filteredGroups = $derived.by(() => {
+		const q = featureSearch.trim().toLowerCase();
+		if (!q) return FEATURE_GROUPS;
+		return FEATURE_GROUPS.map((g) => ({
+			...g,
+			keys: g.keys.filter((k) => {
+				const l = FEATURE_LABELS[k];
+				const d = FEATURE_DESCRIPTIONS[k];
+				return (
+					k.includes(q) ||
+					(l?.en || '').toLowerCase().includes(q) ||
+					(l?.bn || '').toLowerCase().includes(q) ||
+					(d?.en || '').toLowerCase().includes(q) ||
+					(d?.bn || '').toLowerCase().includes(q)
+				);
+			})
+		})).filter((g) => g.keys.length > 0);
+	});
+
+	const enabledTypeCount = $derived(ALL_FEATURE_KEYS.filter((k) => typeFlags[k] !== false).length);
+	const disabledTypeCount = $derived(ALL_FEATURE_KEYS.length - enabledTypeCount);
+	const activeOverrideCount = $derived(Object.keys(merchantOverrides).length);
 
 	// ─── Tab 1: Business Type Defaults ───
+
+	function computeDefaultFlags(typeId: string): Record<string, boolean> {
+		const config = getBusinessTypeConfig(typeId);
+		const hiddenSet = new Set(
+			config.hiddenMenuPaths
+				.map((p) => {
+					const map: Record<string, string> = {
+						'/merchant/reservations': 'dine_in',
+						'/merchant/floor-live': 'floor_live',
+						'/merchant/floor-plan': 'floor_plan',
+						'/merchant/subscriptions': 'subscriptions'
+					};
+					return map[p] ?? '';
+				})
+				.filter(Boolean)
+		);
+		const map: Record<string, boolean> = {};
+		for (const key of ALL_FEATURE_KEYS) {
+			map[key] = !hiddenSet.has(key);
+		}
+		return map;
+	}
+
+	async function fetchFlagsMapForType(typeId: string): Promise<Record<string, boolean>> {
+		const base = computeDefaultFlags(typeId);
+		try {
+			const res = await api.get<any>(`/admin/feature-flags?business_type=${encodeURIComponent(typeId)}`);
+			if (res.success && Array.isArray(res.data)) {
+				for (const f of res.data) {
+					base[f.feature_key] = Boolean(f.enabled);
+				}
+			}
+		} catch {
+			// fall back to computed defaults
+		}
+		return base;
+	}
 
 	async function loadTypeFlags(typeId: string) {
 		typeFlagsLoading = true;
 		typeFlagsDirty = false;
 		try {
-			const res = await api.get<any>(`/admin/feature-flags?business_type=${typeId}`);
-			if (res.success && Array.isArray(res.data)) {
-				const map: Record<string, boolean> = {};
-				for (const f of res.data) {
-					map[f.feature_key] = f.enabled;
-				}
-				typeFlags = map;
-			} else {
-				buildDefaultFlags(typeId);
-			}
+			const loaded = await fetchFlagsMapForType(typeId);
+			typeFlags = loaded;
+			initialTypeFlags = { ...loaded };
 		} catch {
-			buildDefaultFlags(typeId);
+			const fallback = computeDefaultFlags(typeId);
+			typeFlags = fallback;
+			initialTypeFlags = { ...fallback };
 			toast.warning(isBn ? 'ফিচার ফ্ল্যাগ লোড করা যায়নি, ডিফল্ট দেখানো হচ্ছে' : 'Could not load feature flags, showing defaults');
 		} finally {
 			typeFlagsLoading = false;
 		}
-	}
-
-	function buildDefaultFlags(typeId: string) {
-		const config = getBusinessTypeConfig(typeId);
-		const allKeys = FEATURE_GROUPS.flatMap((g) => g.keys);
-		const hiddenSet = new Set(
-			config.hiddenMenuPaths.map((p) => {
-				const map: Record<string, string> = {
-					'/merchant/reservations': 'dine_in',
-					'/merchant/floor-live': 'floor_live',
-					'/merchant/floor-plan': 'floor_plan',
-					'/merchant/subscriptions': 'subscriptions'
-				};
-				return map[p] ?? '';
-			}).filter(Boolean)
-		);
-		const map: Record<string, boolean> = {};
-		for (const key of allKeys) {
-			map[key] = !hiddenSet.has(key);
-		}
-		typeFlags = map;
 	}
 
 	function toggleTypeFlag(key: string) {
@@ -267,18 +251,32 @@
 		typeFlagsDirty = true;
 	}
 
+	function setGroupFlags(keys: string[], value: boolean) {
+		const next = { ...typeFlags };
+		for (const k of keys) next[k] = value;
+		typeFlags = next;
+		typeFlagsDirty = true;
+	}
+
+	function discardTypeChanges() {
+		typeFlags = { ...initialTypeFlags };
+		typeFlagsDirty = false;
+	}
+
 	async function saveTypeFlags() {
 		typeFlagsSaving = true;
 		try {
-			for (const [key, enabled] of Object.entries(typeFlags)) {
-				await api.put('/admin/feature-flags', {
-					business_type: selectedTypeId,
-					feature_key: key,
-					enabled
-				});
+			const res = await api.put('/admin/feature-flags/bulk', {
+				business_type: selectedTypeId,
+				flags: typeFlags
+			});
+			if (res.success) {
+				initialTypeFlags = { ...typeFlags };
+				typeFlagsDirty = false;
+				toast.success(isBn ? 'সব ফিচার ফ্ল্যাগ একসাথে সেভ হয়েছে' : 'All feature flags saved');
+			} else {
+				toast.error(res.error || (isBn ? 'সেভ করতে ব্যর্থ' : 'Failed to save'));
 			}
-			typeFlagsDirty = false;
-			toast.success(isBn ? 'ফিচার ফ্ল্যাগ সেভ হয়েছে' : 'Feature flags saved');
 		} catch {
 			toast.error(isBn ? 'সেভ করতে ব্যর্থ' : 'Failed to save');
 		} finally {
@@ -292,404 +290,592 @@
 
 	function onSearchInput() {
 		clearTimeout(searchTimer);
-		if (merchantSearch.trim().length < 2) {
-			merchantResults = [];
-			return;
-		}
-		searchTimer = setTimeout(() => searchMerchants(), 400);
+		searchTimer = setTimeout(() => void loadMerchants(), 300);
 	}
 
-	async function searchMerchants() {
+	async function loadMerchants() {
 		merchantSearching = true;
 		try {
-			const res = await api.get<any>(`/admin/merchants?search=${encodeURIComponent(merchantSearch.trim())}&limit=10`);
+			const params = new URLSearchParams({ limit: '30' });
+			if (merchantSearch.trim()) params.set('search', merchantSearch.trim());
+			if (onlyOverridden) params.set('overridden', '1');
+			const res = await api.get<MerchantItem[]>(`/admin/feature-flags/merchants?${params.toString()}`);
 			if (res.success && Array.isArray(res.data)) {
-				merchantResults = res.data.map((m: any) => ({
-					id: m.id,
-					business_name: m.business_name ?? m.name ?? 'Unknown',
-					business_type: m.business_type ?? 'restaurant'
-				}));
+				merchantResults = res.data;
+			} else {
+				merchantResults = [];
 			}
 		} catch {
-			toast.warning(isBn ? 'মার্চেন্ট সার্চ ব্যর্থ' : 'Merchant search failed');
+			toast.error(isBn ? 'মার্চেন্ট তালিকা লোড ব্যর্থ' : 'Failed to load merchants');
 		} finally {
 			merchantSearching = false;
 		}
 	}
 
-	async function selectMerchant(m: { id: string; business_name: string; business_type: string }) {
+	async function selectMerchant(m: MerchantItem) {
 		selectedMerchant = m;
-		merchantResults = [];
-		merchantSearch = '';
 		merchantOverridesLoading = true;
 		try {
-			const res = await api.get<any>(`/admin/merchants/${m.id}/features`);
-			if (res.success && Array.isArray(res.data)) {
-				const map: Record<string, boolean | null> = {};
-				for (const f of res.data) {
-					map[f.feature_key] = f.enabled;
+			const [defaults, ovRes] = await Promise.all([
+				fetchFlagsMapForType(m.business_type || 'restaurant'),
+				api.get<Array<{ feature_key: string; enabled: boolean }>>(`/admin/merchants/${m.id}/features`)
+			]);
+			merchantTypeDefaults = defaults;
+			const map: Record<string, boolean> = {};
+			if (ovRes.success && Array.isArray(ovRes.data)) {
+				for (const f of ovRes.data) {
+					map[f.feature_key] = Boolean(f.enabled);
 				}
-				merchantOverrides = map;
-			} else {
-				merchantOverrides = {};
 			}
+			merchantOverrides = map;
 		} catch {
 			merchantOverrides = {};
-			toast.warning(isBn ? 'ওভাররাইড লোড করা যায়নি' : 'Could not load overrides');
+			toast.error(isBn ? 'ওভাররাইড লোড করা যায়নি' : 'Could not load merchant overrides');
 		} finally {
 			merchantOverridesLoading = false;
 		}
 	}
 
-	function clearMerchant() {
-		selectedMerchant = null;
-		merchantOverrides = {};
-	}
-
-	function addOverride() {
-		if (!addOverrideKey || addOverrideKey in merchantOverrides) return;
-		merchantOverrides = { ...merchantOverrides, [addOverrideKey]: true };
-		addOverrideKey = '';
-	}
-
-	function toggleOverride(key: string) {
-		const current = merchantOverrides[key];
-		merchantOverrides = { ...merchantOverrides, [key]: current === true ? false : true };
-	}
-
-	async function removeOverride(key: string) {
-		if (!selectedMerchant) return;
-		try {
-			await api.delete(`/admin/merchants/${selectedMerchant.id}/features/${key}`);
-			const { [key]: _, ...rest } = merchantOverrides;
-			merchantOverrides = rest;
-			toast.success(isBn ? 'ওভাররাইড রিমুভ হয়েছে' : 'Override removed');
-		} catch {
-			toast.error(isBn ? 'রিমুভ ব্যর্থ' : 'Failed to remove');
+	function syncMerchantOverrideCount(merchantId: string, count: number) {
+		merchantResults = merchantResults.map((m) =>
+			m.id === merchantId ? { ...m, override_count: count } : m
+		);
+		if (selectedMerchant?.id === merchantId) {
+			selectedMerchant = { ...selectedMerchant, override_count: count };
 		}
 	}
 
-	async function saveMerchantOverrides() {
-		if (!selectedMerchant) return;
-		merchantOverridesSaving = true;
+	/** 3-state control: 'default' removes override; 'on' forces true; 'off' forces false. */
+	async function setOverrideState(key: string, mode: 'default' | 'on' | 'off') {
+		if (!selectedMerchant || busyOverrideKey) return;
+		const mId = selectedMerchant.id;
+		busyOverrideKey = key;
 		try {
-			for (const [key, enabled] of Object.entries(merchantOverrides)) {
-				if (enabled !== null) {
-					await api.put(`/admin/merchants/${selectedMerchant.id}/features`, {
-						feature_key: key,
-						enabled
-					});
-				}
+			if (mode === 'default') {
+				if (!(key in merchantOverrides)) return;
+				await api.delete(`/admin/merchants/${mId}/features/${encodeURIComponent(key)}`);
+				const { [key]: _, ...rest } = merchantOverrides;
+				merchantOverrides = rest;
+				syncMerchantOverrideCount(mId, Object.keys(rest).length);
+				toast.success(isBn ? `${featureLabel(key)} ডিফল্টে ফিরিয়ে আনা হয়েছে` : `${featureLabel(key)} restored to default`);
+			} else {
+				const enabled = mode === 'on';
+				await api.put(`/admin/merchants/${mId}/features`, { feature_key: key, enabled });
+				const next = { ...merchantOverrides, [key]: enabled };
+				merchantOverrides = next;
+				syncMerchantOverrideCount(mId, Object.keys(next).length);
+				toast.success(
+					isBn
+						? `${featureLabel(key)} — ${enabled ? 'চালু (Override)' : 'বন্ধ (Override)'}`
+						: `${featureLabel(key)} forced ${enabled ? 'ON' : 'OFF'}`
+				);
 			}
-			toast.success(isBn ? 'ওভাররাইড সেভ হয়েছে' : 'Overrides saved');
 		} catch {
-			toast.error(isBn ? 'সেভ করতে ব্যর্থ' : 'Failed to save');
+			toast.error(isBn ? 'আপডেট ব্যর্থ হয়েছে' : 'Failed to update override');
 		} finally {
-			merchantOverridesSaving = false;
+			busyOverrideKey = null;
 		}
 	}
 
-	let availableOverrideKeys = $derived(
-		FEATURE_GROUPS.flatMap((g) => g.keys).filter((k) => !(k in merchantOverrides))
-	);
-
-	// ─── Lifecycle ───
-
-	onMount(() => {
-		businessTypeRegistry.load(true);
-		loadTypeFlags(selectedTypeId);
-	});
-
-	function switchType(typeId: string) {
-		selectedTypeId = typeId;
-		loadTypeFlags(typeId);
+	async function resetAllOverrides() {
+		if (!selectedMerchant || resettingAll) return;
+		const mId = selectedMerchant.id;
+		resettingAll = true;
+		try {
+			await api.delete(`/admin/merchants/${mId}/features`);
+			merchantOverrides = {};
+			syncMerchantOverrideCount(mId, 0);
+			toast.success(isBn ? 'সব ওভাররাইড রিসেট হয়ে ডিফল্টে ফিরেছে' : 'All overrides reset to business-type defaults');
+		} catch {
+			toast.error(isBn ? 'রিসেট ব্যর্থ হয়েছে' : 'Failed to reset overrides');
+		} finally {
+			resettingAll = false;
+		}
 	}
+
+	function switchTab(tab: Tab) {
+		activeTab = tab;
+		if (tab === 'merchant_override' && merchantResults.length === 0) {
+			void loadMerchants();
+		}
+	}
+
+	onMount(async () => {
+		await businessTypeRegistry.load?.();
+		await loadTypeFlags(selectedTypeId);
+	});
 </script>
 
 <svelte:head>
-	<title>{isBn ? 'ফিচার ম্যানেজমেন্ট' : 'Feature Management'} - Admin</title>
+	<title>{isBn ? 'ফিচার ম্যানেজমেন্ট | KAZI Admin' : 'Feature Management | KAZI Admin'}</title>
 </svelte:head>
 
-<div class="mx-auto max-w-6xl space-y-6 p-4 sm:p-6">
-	<!-- Header -->
-	<div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-		<div>
-			<h1 class="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-				<Shield class="mr-2 inline-block h-6 w-6 text-emerald-600" />
-				{isBn ? 'ফিচার ম্যানেজমেন্ট' : 'Feature Management'}
-			</h1>
-			<p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
-				{isBn ? 'বিজনেস টাইপ অনুযায়ী ফিচার কন্ট্রোল করুন' : 'Control features by business type and per merchant'}
-			</p>
+<div class="max-w-7xl mx-auto space-y-6 pb-20">
+	<!-- Executive Header -->
+	<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+		<div class="flex items-start gap-3">
+			<div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white flex items-center justify-center shadow-md shadow-emerald-500/20 shrink-0">
+				<Shield class="w-5 h-5" />
+			</div>
+			<div>
+				<h1 class="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
+					{isBn ? 'মার্চেন্ট ফিচার ম্যানেজমেন্ট' : 'Feature Management'}
+				</h1>
+				<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+					{isBn
+						? 'বিজনেস টাইপ অনুযায়ী ডিফল্ট ফিচার এবং নির্দিষ্ট মার্চেন্টের জন্য কাস্টম ওভাররাইড নিয়ন্ত্রণ করুন'
+						: 'Control merchant portal features by business type defaults and per-merchant overrides'}
+				</p>
+			</div>
+		</div>
+
+		<!-- Segmented Tab Switcher -->
+		<div class="inline-flex p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 self-start sm:self-auto">
+			<button
+				type="button"
+				onclick={() => switchTab('type_defaults')}
+				class="px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 {activeTab === 'type_defaults'
+					? 'bg-white dark:bg-slate-900 text-[#5B4DFF] shadow-xs'
+					: 'text-slate-600 dark:text-slate-300 hover:text-slate-900'}"
+			>
+				<Sliders class="w-3.5 h-3.5" />
+				<span>{isBn ? 'টাইপ ডিফল্টস' : 'Type Defaults'}</span>
+			</button>
+			<button
+				type="button"
+				onclick={() => switchTab('merchant_override')}
+				class="px-4 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 {activeTab === 'merchant_override'
+					? 'bg-white dark:bg-slate-900 text-[#5B4DFF] shadow-xs'
+					: 'text-slate-600 dark:text-slate-300 hover:text-slate-900'}"
+			>
+				<Store class="w-3.5 h-3.5" />
+				<span>{isBn ? 'মার্চেন্ট ওভাররাইড' : 'Merchant Override'}</span>
+			</button>
 		</div>
 	</div>
 
-	<!-- Tabs -->
-	<div class="flex gap-1 rounded-lg border border-slate-200 bg-slate-50 p-1 dark:border-slate-700 dark:bg-slate-800">
-		<button
-			class="flex-1 rounded-md px-4 py-2 text-sm font-medium transition-all {activeTab === 'type_defaults'
-				? 'bg-white text-emerald-700 shadow-sm dark:bg-slate-700 dark:text-emerald-400'
-				: 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'}"
-			onclick={() => (activeTab = 'type_defaults')}
-		>
-			{isBn ? 'টাইপ ডিফল্ট' : 'Type Defaults'}
-		</button>
-		<button
-			class="flex-1 rounded-md px-4 py-2 text-sm font-medium transition-all {activeTab === 'merchant_override'
-				? 'bg-white text-emerald-700 shadow-sm dark:bg-slate-700 dark:text-emerald-400'
-				: 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'}"
-			onclick={() => (activeTab = 'merchant_override')}
-		>
-			{isBn ? 'মার্চেন্ট ওভাররাইড' : 'Merchant Override'}
-		</button>
-	</div>
-
-	<!-- Tab 1: Type Defaults -->
 	{#if activeTab === 'type_defaults'}
-		<Card>
-			<CardHeader>
-				<CardTitle>{isBn ? 'বিজনেস টাইপ সিলেক্ট করুন' : 'Select Business Type'}</CardTitle>
-			</CardHeader>
-			<CardContent>
-				<div class="flex flex-wrap gap-2">
-					{#each businessTypes as bt}
-						<button
-							class="inline-flex items-center gap-2 rounded-lg border px-4 py-2.5 text-sm font-medium transition-all {selectedTypeId === bt.id
-								? 'border-emerald-500 bg-emerald-50 text-emerald-700 shadow-sm dark:border-emerald-600 dark:bg-emerald-950 dark:text-emerald-300'
-								: 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'}"
-							onclick={() => switchType(bt.id)}
-						>
-							<bt.icon class="h-4 w-4" />
-							{isBn ? bt.labelBn : bt.labelEn}
-						</button>
-					{/each}
+		<!-- Business Type Selector + Quick Feature Search -->
+		<Card class="rounded-2xl border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xs">
+			<CardContent class="p-4 space-y-4">
+				<div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+					<div class="flex items-center gap-1.5 flex-wrap">
+						{#each businessTypes as bt (bt.id)}
+							{@const active = selectedTypeId === bt.id}
+							<button
+								type="button"
+								onclick={() => {
+									selectedTypeId = bt.id;
+									void loadTypeFlags(bt.id);
+								}}
+								class="px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer {active
+									? 'bg-[#5B4DFF] text-white shadow-sm shadow-[#5B4DFF]/25'
+									: 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'}"
+							>
+								{isBn && bt.labelBn ? bt.labelBn : bt.label}
+							</button>
+						{/each}
+					</div>
+
+					<div class="flex items-center gap-3 flex-wrap">
+						<div class="flex items-center gap-2 text-xs font-bold">
+							<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
+								<CheckCircle2 class="w-3.5 h-3.5" />
+								{enabledTypeCount} {isBn ? 'চালু' : 'ON'}
+							</span>
+							<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500">
+								<XCircle class="w-3.5 h-3.5" />
+								{disabledTypeCount} {isBn ? 'বন্ধ' : 'OFF'}
+							</span>
+						</div>
+
+						<div class="relative w-full sm:w-64">
+							<Search class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+							<input
+								bind:value={featureSearch}
+								placeholder={isBn ? 'ফিচার খুঁজুন (যেমন: KDS, Reels)...' : 'Filter features (e.g. KDS, Reels)...'}
+								class="w-full h-9 pl-8 pr-7 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-white outline-none focus:border-[#5B4DFF]"
+							/>
+							{#if featureSearch}
+								<button
+									type="button"
+									onclick={() => (featureSearch = '')}
+									class="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+								>
+									<X class="w-3.5 h-3.5" />
+								</button>
+							{/if}
+						</div>
+					</div>
 				</div>
 			</CardContent>
 		</Card>
 
 		{#if typeFlagsLoading}
-			<div class="flex items-center justify-center py-12">
-				<div class="h-8 w-8 animate-spin rounded-full border-4 border-emerald-200 border-t-emerald-600"></div>
+			<div class="py-16 text-center text-xs text-slate-400 flex items-center justify-center gap-2">
+				<Loader2 class="w-4 h-4 animate-spin text-[#5B4DFF]" />
+				<span>{isBn ? 'ফিচার ফ্ল্যাগ লোড হচ্ছে...' : 'Loading feature flags...'}</span>
 			</div>
 		{:else}
 			<div class="space-y-4">
-				{#each FEATURE_GROUPS as group}
-					<Card>
-						<CardHeader class="pb-3">
-							<CardTitle class="text-base">{isBn ? group.labelBn : group.labelEn}</CardTitle>
-						</CardHeader>
-						<CardContent>
-							<div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-								{#each group.keys as key}
-									<button
-										class="flex items-start justify-between gap-3 rounded-lg border px-4 py-3 text-left transition-all {typeFlags[key]
-											? 'border-emerald-200 bg-emerald-50 dark:border-emerald-800 dark:bg-emerald-950'
-											: 'border-rose-200 bg-rose-50 dark:border-rose-800 dark:bg-rose-950'}"
-										onclick={() => toggleTypeFlag(key)}
-									>
-										<div class="min-w-0">
-											<span class="block text-sm font-medium {typeFlags[key] ? 'text-emerald-800 dark:text-emerald-200' : 'text-rose-800 dark:text-rose-200'}">
-												{featureLabel(key)}
-											</span>
-											{#if featureDescription(key)}
-												<span class="mt-0.5 block text-[11px] leading-snug {typeFlags[key] ? 'text-emerald-700/80 dark:text-emerald-300/80' : 'text-rose-700/80 dark:text-rose-300/80'}">
-													{featureDescription(key)}
-												</span>
-											{/if}
-										</div>
-										{#if typeFlags[key]}
-											<ToggleRight class="mt-0.5 h-5 w-5 shrink-0 text-emerald-600 dark:text-emerald-400" />
-										{:else}
-											<ToggleLeft class="mt-0.5 h-5 w-5 shrink-0 text-rose-400 dark:text-rose-500" />
-										{/if}
-									</button>
-								{/each}
+				{#each filteredGroups as group (group.labelEn)}
+					{@const groupEnabled = group.keys.filter((k) => typeFlags[k] !== false).length}
+					<Card class="rounded-2xl border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-2xs">
+						<div class="px-5 py-3.5 border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 flex items-center justify-between gap-2">
+							<div class="flex items-center gap-2">
+								<h2 class="text-sm font-black text-slate-900 dark:text-white">
+									{isBn ? group.labelBn : group.labelEn}
+								</h2>
+								<span class="text-[11px] font-mono font-bold text-slate-500">
+									{groupEnabled}/{group.keys.length}
+								</span>
 							</div>
-						</CardContent>
+							<div class="flex items-center gap-1.5">
+								<button
+									type="button"
+									onclick={() => setGroupFlags(group.keys, true)}
+									class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 cursor-pointer"
+								>
+									{isBn ? 'সব চালু' : 'All ON'}
+								</button>
+								<button
+									type="button"
+									onclick={() => setGroupFlags(group.keys, false)}
+									class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-200/70 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-300/70 cursor-pointer"
+								>
+									{isBn ? 'সব বন্ধ' : 'All OFF'}
+								</button>
+							</div>
+						</div>
+
+						<div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 divide-y md:divide-y-0 md:gap-px bg-slate-100 dark:bg-slate-800">
+							{#each group.keys as key (key)}
+								{@const isOn = typeFlags[key] !== false}
+								<div class="p-4 bg-white dark:bg-slate-900 flex items-start justify-between gap-3 hover:bg-slate-50/60 dark:hover:bg-slate-800/30 transition-colors">
+									<div class="min-w-0">
+										<div class="flex items-center gap-1.5">
+											<p class="text-xs font-bold text-slate-900 dark:text-white">{featureLabel(key)}</p>
+											<span class="text-[10px] font-mono text-slate-400">({key})</span>
+										</div>
+										<p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
+											{featureDescription(key)}
+										</p>
+									</div>
+									<Switch checked={isOn} onCheckedChange={() => toggleTypeFlag(key)} />
+								</div>
+							{/each}
+						</div>
 					</Card>
 				{/each}
 			</div>
+		{/if}
 
-			<div class="flex items-center justify-between rounded-lg border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-800">
-				<div class="flex items-center gap-2">
-					{#if typeFlagsDirty}
-						<Badge class="bg-amber-100 text-amber-700 dark:bg-amber-900 dark:text-amber-300">
-							{isBn ? 'পরিবর্তন আছে' : 'Unsaved changes'}
-						</Badge>
-					{/if}
+		<!-- Sticky Unsaved Changes Bar -->
+		{#if typeFlagsDirty}
+			<div class="fixed bottom-5 left-1/2 -translate-x-1/2 z-40 w-[92%] max-w-xl rounded-2xl bg-slate-900 dark:bg-slate-800 text-white px-5 py-3.5 shadow-2xl border border-slate-700 flex items-center justify-between gap-3">
+				<div class="flex items-center gap-2 text-xs font-bold">
+					<span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+					<span>{isBn ? 'পরিবর্তনগুলো এখনও সেভ করা হয়নি' : 'You have unsaved feature changes'}</span>
 				</div>
-				<div class="flex gap-2">
-					<Button variant="outline" size="sm" onclick={() => loadTypeFlags(selectedTypeId)} disabled={typeFlagsSaving}>
-						<RotateCcw class="mr-1.5 h-4 w-4" />
-						{isBn ? 'রিসেট' : 'Reset'}
+				<div class="flex items-center gap-2">
+					<Button
+						type="button"
+						variant="ghost"
+						size="sm"
+						onclick={discardTypeChanges}
+						class="text-slate-300 hover:text-white hover:bg-white/10 text-xs font-bold rounded-xl cursor-pointer"
+					>
+						<RotateCcw class="w-3.5 h-3.5 mr-1" />
+						{isBn ? 'বাতিল' : 'Discard'}
 					</Button>
-					<Button size="sm" onclick={saveTypeFlags} disabled={typeFlagsSaving || !typeFlagsDirty}>
+					<Button
+						type="button"
+						size="sm"
+						disabled={typeFlagsSaving}
+						onclick={saveTypeFlags}
+						class="bg-[#5B4DFF] hover:bg-[#4838F5] text-white text-xs font-bold rounded-xl cursor-pointer"
+					>
 						{#if typeFlagsSaving}
-							<div class="mr-1.5 h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent"></div>
+							<Loader2 class="w-3.5 h-3.5 mr-1.5 animate-spin" />
 						{:else}
-							<Save class="mr-1.5 h-4 w-4" />
+							<Save class="w-3.5 h-3.5 mr-1.5" />
 						{/if}
-						{isBn ? 'সেভ করুন' : 'Save'}
+						{isBn ? 'সেভ করুন' : 'Save Changes'}
 					</Button>
 				</div>
 			</div>
 		{/if}
-	{/if}
-
-	<!-- Tab 2: Merchant Override -->
-	{#if activeTab === 'merchant_override'}
-		<div class="flex items-start gap-3 rounded-xl border border-sky-200 bg-sky-50/80 p-4 text-sky-900 dark:border-sky-800 dark:bg-sky-950/60 dark:text-sky-100">
-			<Info class="mt-0.5 h-5 w-5 shrink-0 text-sky-600 dark:text-sky-400" />
-			<div class="space-y-1 text-xs leading-relaxed">
-				<p class="font-semibold text-sm">
-					{isBn ? 'মার্চেন্ট ওভাররাইড কীভাবে কাজ করে?' : 'How per-merchant overrides work'}
-				</p>
-				<p class="text-sky-800/90 dark:text-sky-200/90">
-					{isBn
-						? 'মার্চেন্ট ওভাররাইড বিজনেস টাইপের ডিফল্ট সেটিংসকে অতিক্রম করে। কোনো হিডেন ফিচার চালু (ON) করলে সেটি এই মার্চেন্টের সাইডবারে দেখা যাবে ও ব্যবহার করা যাবে; বন্ধ (OFF) করলে সাইডবার থেকে লুকিয়ে যাবে এবং সরাসরি URL অ্যাক্সেসও ব্লক হবে। ওভাররাইড মুছে ফেললে আবার টাইপ ডিফল্ট প্রযোজ্য হবে।'
-						: 'Per-merchant overrides take priority over Business Type Defaults. Turning a feature ON unlocks it in the merchant sidebar even if hidden by their business type; turning it OFF hides it from the sidebar and blocks direct URL access. Removing an override restores the business-type default.'}
-				</p>
-			</div>
+	{:else}
+		<!-- Tab 2: Merchant Override -->
+		<div class="p-3.5 rounded-2xl border border-sky-200/80 dark:border-sky-900/50 bg-sky-50/70 dark:bg-sky-950/20 flex items-start gap-3 text-xs text-sky-900 dark:text-sky-200">
+			<Info class="w-4 h-4 text-sky-600 shrink-0 mt-0.5" />
+			<p class="leading-relaxed">
+				{isBn
+					? 'মার্চেন্ট ওভাররাইড বিজনেস টাইপের ডিফল্টের চেয়ে বেশি অগ্রাধিকার পায়। Force ON করলে ফিচারটি ওই মার্চেন্টের সাইডবারে আনলক হবে; Force OFF করলে হাইড ও ব্লক হবে; Default-এ রাখলে বিজনেস টাইপের ডিফল্ট কাজ করবে।'
+					: 'Per-merchant overrides take priority over Business Type Defaults. Force ON unlocks a feature for this store; Force OFF hides & blocks it; Default restores the business-type setting.'}
+			</p>
 		</div>
 
-		<Card>
-			<CardHeader>
-				<CardTitle>{isBn ? 'মার্চেন্ট সার্চ' : 'Search Merchant'}</CardTitle>
-			</CardHeader>
-			<CardContent>
-				{#if selectedMerchant}
-					<div class="flex items-center justify-between rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 dark:border-emerald-800 dark:bg-emerald-950">
-						<div>
-							<span class="font-medium text-emerald-800 dark:text-emerald-200">{selectedMerchant.business_name}</span>
-							<Badge class="ml-2 bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300">{selectedMerchant.business_type}</Badge>
-						</div>
-						<button onclick={clearMerchant} class="rounded p-1 text-slate-400 hover:text-rose-500">
-							<X class="h-4 w-4" />
+		<div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+			<!-- Left Column: Live Merchant Picker -->
+			<Card class="lg:col-span-4 rounded-2xl border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-2xs">
+				<div class="p-4 border-b border-slate-100 dark:border-slate-800 space-y-3">
+					<div class="flex items-center justify-between">
+						<h2 class="text-xs font-black uppercase tracking-wider text-slate-500">
+							{isBn ? 'মার্চেন্ট নির্বাচন করুন' : 'Select Merchant'}
+						</h2>
+						<button
+							type="button"
+							onclick={loadMerchants}
+							disabled={merchantSearching}
+							class="text-slate-400 hover:text-[#5B4DFF] cursor-pointer"
+							title="Refresh"
+						>
+							<RefreshCw class="w-3.5 h-3.5 {merchantSearching ? 'animate-spin' : ''}" />
 						</button>
 					</div>
-				{:else}
+
 					<div class="relative">
-						<Search class="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+						<Search class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
 						<input
-							type="text"
-							class="w-full rounded-lg border border-slate-200 bg-white py-2.5 pl-10 pr-4 text-sm focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500 dark:border-slate-600 dark:bg-slate-800 dark:text-white"
-							placeholder={isBn ? 'নাম বা ফোন দিয়ে সার্চ করুন...' : 'Search by name or phone...'}
 							bind:value={merchantSearch}
 							oninput={onSearchInput}
+							placeholder={isBn ? 'নাম, ফোন বা টাইপ দিয়ে খুঁজুন...' : 'Search by name, phone or type...'}
+							class="w-full h-10 pl-9 pr-8 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-white outline-none focus:border-[#5B4DFF]"
 						/>
-						{#if merchantSearching}
-							<div class="absolute right-3 top-1/2 -translate-y-1/2">
-								<div class="h-4 w-4 animate-spin rounded-full border-2 border-emerald-300 border-t-emerald-600"></div>
-							</div>
+						{#if merchantSearch}
+							<button
+								type="button"
+								onclick={() => {
+									merchantSearch = '';
+									void loadMerchants();
+								}}
+								class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+							>
+								<X class="w-3.5 h-3.5" />
+							</button>
 						{/if}
 					</div>
 
-					{#if merchantResults.length > 0}
-						<div class="mt-2 max-h-60 overflow-y-auto rounded-lg border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800">
-							{#each merchantResults as m}
-								<button
-									class="flex w-full items-center justify-between border-b border-slate-100 px-4 py-3 text-left text-sm transition-colors last:border-0 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-700"
-									onclick={() => selectMerchant(m)}
-								>
-									<span class="font-medium text-slate-800 dark:text-slate-200">{m.business_name}</span>
-									<Badge class="bg-slate-100 text-slate-500 dark:bg-slate-600 dark:text-slate-300">{m.business_type}</Badge>
-								</button>
+					<div class="flex items-center gap-1.5">
+						<button
+							type="button"
+							onclick={() => {
+								onlyOverridden = false;
+								void loadMerchants();
+							}}
+							class="flex-1 py-1.5 rounded-lg text-[11px] font-bold transition-colors cursor-pointer {!onlyOverridden
+								? 'bg-[#5B4DFF]/10 text-[#5B4DFF]'
+								: 'bg-slate-100 dark:bg-slate-800 text-slate-500'}"
+						>
+							{isBn ? 'সব মার্চেন্ট' : 'All Stores'}
+						</button>
+						<button
+							type="button"
+							onclick={() => {
+								onlyOverridden = true;
+								void loadMerchants();
+							}}
+							class="flex-1 py-1.5 rounded-lg text-[11px] font-bold transition-colors cursor-pointer {onlyOverridden
+								? 'bg-[#5B4DFF]/10 text-[#5B4DFF]'
+								: 'bg-slate-100 dark:bg-slate-800 text-slate-500'}"
+						>
+							{isBn ? 'শুধু ওভাররাইড যুক্ত' : 'With Overrides'}
+						</button>
+					</div>
+				</div>
+
+				<div class="max-h-[540px] overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
+					{#if merchantSearching && merchantResults.length === 0}
+						<div class="p-8 text-center text-xs text-slate-400 flex items-center justify-center gap-2">
+							<Loader2 class="w-4 h-4 animate-spin text-[#5B4DFF]" />
+							<span>{isBn ? 'খোঁজা হচ্ছে...' : 'Loading merchants...'}</span>
+						</div>
+					{:else if merchantResults.length === 0}
+						<div class="p-8 text-center text-xs text-slate-400">
+							{isBn ? 'কোনো মার্চেন্ট পাওয়া যায়নি' : 'No merchants found'}
+						</div>
+					{:else}
+						{#each merchantResults as m (m.id)}
+							{@const isPicked = selectedMerchant?.id === m.id}
+							<button
+								type="button"
+								onclick={() => selectMerchant(m)}
+								class="w-full text-left p-3.5 flex items-center justify-between gap-2.5 transition-colors cursor-pointer {isPicked
+									? 'bg-[#5B4DFF]/10 border-l-4 border-[#5B4DFF]'
+									: 'hover:bg-slate-50 dark:hover:bg-slate-800/40'}"
+							>
+								<div class="min-w-0">
+									<div class="font-bold text-xs text-slate-900 dark:text-white truncate">
+										{m.business_name}
+									</div>
+									<div class="flex items-center gap-1.5 mt-1 flex-wrap">
+										<span class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[10px] font-semibold text-slate-600 dark:text-slate-300 capitalize">
+											{m.business_type}
+										</span>
+										{#if m.phone}
+											<span class="text-[10px] font-mono text-slate-400 inline-flex items-center gap-0.5">
+												<Phone class="w-2.5 h-2.5" />
+												{m.phone}
+											</span>
+										{/if}
+									</div>
+								</div>
+								{#if m.override_count > 0}
+									<span class="px-2 py-0.5 rounded-full bg-[#5B4DFF] text-white text-[10px] font-bold shrink-0">
+										{m.override_count}
+									</span>
+								{/if}
+							</button>
+						{/each}
+					{/if}
+				</div>
+			</Card>
+
+			<!-- Right Column: Selected Merchant 3-State Feature Matrix -->
+			<div class="lg:col-span-8 space-y-4">
+				{#if !selectedMerchant}
+					<Card class="rounded-2xl border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-12 text-center space-y-2 shadow-2xs">
+						<div class="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center mx-auto">
+							<Store class="w-6 h-6" />
+						</div>
+						<p class="text-sm font-bold text-slate-700 dark:text-slate-200">
+							{isBn ? 'বাম পাশ থেকে একজন মার্চেন্ট সিলেক্ট করুন' : 'Select a merchant from the list'}
+						</p>
+						<p class="text-xs text-slate-400 max-w-sm mx-auto">
+							{isBn
+								? 'মার্চেন্ট সিলেক্ট করলে তার সব ফিচারের ডিফল্ট ও কাস্টম ওভাররাইড এক ক্লিকেই কন্ট্রোল করতে পারবেন।'
+								: 'Once selected, you can toggle any feature between Default, Force ON, or Force OFF in a single click.'}
+						</p>
+					</Card>
+				{:else}
+					<!-- Selected Merchant Header -->
+					<Card class="rounded-2xl border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-2xs">
+						<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+							<div class="min-w-0">
+								<div class="flex items-center gap-2 flex-wrap">
+									<h2 class="text-base font-black text-slate-900 dark:text-white truncate">
+										{selectedMerchant.business_name}
+									</h2>
+									<Badge class="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 text-[10px] font-bold capitalize">
+										{selectedMerchant.business_type}
+									</Badge>
+									{#if activeOverrideCount > 0}
+										<Badge class="bg-[#5B4DFF]/10 text-[#5B4DFF] border border-[#5B4DFF]/20 text-[10px] font-bold">
+											<Sparkles class="w-3 h-3 mr-1" />
+											{activeOverrideCount} {isBn ? 'কাস্টম ওভাররাইড' : 'custom overrides'}
+										</Badge>
+									{/if}
+								</div>
+								{#if selectedMerchant.phone}
+									<p class="text-xs font-mono text-slate-500 mt-0.5">{selectedMerchant.phone}</p>
+								{/if}
+							</div>
+
+							<div class="flex items-center gap-2 shrink-0">
+								<div class="relative w-44">
+									<Search class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+									<input
+										bind:value={featureSearch}
+										placeholder={isBn ? 'ফিচার খুঁজুন...' : 'Filter features...'}
+										class="w-full h-9 pl-8 pr-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs outline-none focus:border-[#5B4DFF]"
+									/>
+								</div>
+								{#if activeOverrideCount > 0}
+									<Button
+										type="button"
+										variant="outline"
+										size="sm"
+										disabled={resettingAll}
+										onclick={resetAllOverrides}
+										class="h-9 rounded-xl text-xs font-bold text-rose-600 border-rose-200 hover:bg-rose-50 cursor-pointer"
+									>
+										<RotateCcw class="w-3.5 h-3.5 mr-1" />
+										{isBn ? 'সব রিসেট' : 'Reset All'}
+									</Button>
+								{/if}
+							</div>
+						</div>
+					</Card>
+
+					{#if merchantOverridesLoading}
+						<div class="py-16 text-center text-xs text-slate-400 flex items-center justify-center gap-2">
+							<Loader2 class="w-4 h-4 animate-spin text-[#5B4DFF]" />
+							<span>{isBn ? 'ফিচার ওভাররাইড লোড হচ্ছে...' : 'Loading overrides...'}</span>
+						</div>
+					{:else}
+						<div class="space-y-4">
+							{#each filteredGroups as group (group.labelEn)}
+								<Card class="rounded-2xl border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-2xs">
+									<div class="px-4 py-3 border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40">
+										<h3 class="text-xs font-black uppercase tracking-wider text-slate-600 dark:text-slate-300">
+											{isBn ? group.labelBn : group.labelEn}
+										</h3>
+									</div>
+									<div class="divide-y divide-slate-100 dark:divide-slate-800">
+										{#each group.keys as key (key)}
+											{@const hasOv = key in merchantOverrides}
+											{@const ovVal = merchantOverrides[key]}
+											{@const defVal = merchantTypeDefaults[key] !== false}
+											{@const currentMode = !hasOv ? 'default' : ovVal ? 'on' : 'off'}
+											{@const isBusy = busyOverrideKey === key}
+											<div class="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 {hasOv ? 'bg-[#5B4DFF]/[0.03]' : ''}">
+												<div class="min-w-0">
+													<div class="flex items-center gap-2">
+														<span class="text-xs font-bold text-slate-900 dark:text-white">{featureLabel(key)}</span>
+														{#if hasOv}
+															<span class="px-1.5 py-0.5 rounded text-[9px] font-bold {ovVal ? 'bg-emerald-500/15 text-emerald-700' : 'bg-rose-500/15 text-rose-700'}">
+																{ovVal ? 'Forced ON' : 'Forced OFF'}
+															</span>
+														{/if}
+													</div>
+													<p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+														{featureDescription(key)}
+													</p>
+												</div>
+
+												<!-- 3-State Segmented Control -->
+												<div class="inline-flex items-center p-0.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 shrink-0 self-start sm:self-center">
+													<button
+														type="button"
+														disabled={isBusy}
+														onclick={() => setOverrideState(key, 'default')}
+														class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer disabled:opacity-50 {currentMode === 'default'
+															? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
+															: 'text-slate-500 hover:text-slate-800'}"
+													>
+														{isBn ? 'ডিফল্ট' : 'Default'} ({defVal ? 'ON' : 'OFF'})
+													</button>
+													<button
+														type="button"
+														disabled={isBusy}
+														onclick={() => setOverrideState(key, 'on')}
+														class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer disabled:opacity-50 {currentMode === 'on'
+															? 'bg-emerald-600 text-white shadow-xs'
+															: 'text-slate-500 hover:text-emerald-600'}"
+													>
+														ON
+													</button>
+													<button
+														type="button"
+														disabled={isBusy}
+														onclick={() => setOverrideState(key, 'off')}
+														class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer disabled:opacity-50 {currentMode === 'off'
+															? 'bg-rose-600 text-white shadow-xs'
+															: 'text-slate-500 hover:text-rose-600'}"
+													>
+														OFF
+													</button>
+												</div>
+											</div>
+										{/each}
+									</div>
+								</Card>
 							{/each}
 						</div>
 					{/if}
 				{/if}
-			</CardContent>
-		</Card>
-
-		{#if selectedMerchant}
-			{#if merchantOverridesLoading}
-				<div class="flex items-center justify-center py-12">
-					<div class="h-8 w-8 animate-spin rounded-full border-4 border-emerald-200 border-t-emerald-600"></div>
-				</div>
-			{:else}
-				<Card>
-					<CardHeader class="pb-3">
-						<div class="flex items-center justify-between">
-							<CardTitle class="text-base">
-								{isBn ? 'ফিচার ওভাররাইড' : 'Feature Overrides'}
-								{#if Object.keys(merchantOverrides).length > 0}
-									<Badge class="ml-2 bg-emerald-100 text-emerald-700 dark:bg-emerald-900 dark:text-emerald-300">{Object.keys(merchantOverrides).length}</Badge>
-								{/if}
-							</CardTitle>
-						</div>
-						<p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
-							{isBn ? 'খালি = টাইপ ডিফল্ট ব্যবহার হবে। ওভাররাইড যোগ করলে সেটা প্রাধান্য পাবে।' : 'No override = uses type default. Added overrides take priority.'}
-						</p>
-					</CardHeader>
-					<CardContent>
-						{#if Object.keys(merchantOverrides).length === 0}
-							<p class="py-6 text-center text-sm text-slate-400 dark:text-slate-500">
-								{isBn ? 'কোনো ওভাররাইড নেই। নিচ থেকে যোগ করুন।' : 'No overrides. Add one below.'}
-							</p>
-						{:else}
-							<div class="space-y-2">
-								{#each Object.entries(merchantOverrides) as [key, enabled]}
-									<div class="flex items-center justify-between gap-3 rounded-lg border px-4 py-3 {enabled ? 'border-emerald-200 bg-emerald-50 dark:border-emerald-800 dark:bg-emerald-950' : 'border-rose-200 bg-rose-50 dark:border-rose-800 dark:bg-rose-950'}">
-										<div class="min-w-0">
-											<span class="block text-sm font-medium {enabled ? 'text-emerald-800 dark:text-emerald-200' : 'text-rose-800 dark:text-rose-200'}">
-												{featureLabel(key)}
-											</span>
-											{#if featureDescription(key)}
-												<span class="mt-0.5 block text-[11px] leading-snug {enabled ? 'text-emerald-700/80 dark:text-emerald-300/80' : 'text-rose-700/80 dark:text-rose-300/80'}">
-													{featureDescription(key)}
-												</span>
-											{/if}
-										</div>
-										<div class="flex items-center gap-2">
-											<button onclick={() => toggleOverride(key)} class="rounded p-1 transition-colors hover:bg-white/50 dark:hover:bg-black/20">
-												{#if enabled}
-													<ToggleRight class="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
-												{:else}
-													<ToggleLeft class="h-5 w-5 text-rose-400 dark:text-rose-500" />
-												{/if}
-											</button>
-											<button onclick={() => removeOverride(key)} class="rounded p-1 text-slate-400 transition-colors hover:text-rose-500">
-												<X class="h-4 w-4" />
-											</button>
-										</div>
-									</div>
-								{/each}
-							</div>
-						{/if}
-
-						<div class="mt-4 flex gap-2">
-							<select
-								class="flex-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none dark:border-slate-600 dark:bg-slate-800 dark:text-white"
-								bind:value={addOverrideKey}
-							>
-								<option value="">{isBn ? 'ফিচার সিলেক্ট করুন...' : 'Select feature...'}</option>
-								{#each availableOverrideKeys as key}
-									<option value={key}>{featureLabel(key)}</option>
-								{/each}
-							</select>
-							<Button variant="outline" size="sm" onclick={addOverride} disabled={!addOverrideKey}>
-								{isBn ? '+ যোগ করুন' : '+ Add'}
-							</Button>
-						</div>
-					</CardContent>
-				</Card>
-
-				<div class="flex justify-end">
-					<Button size="sm" onclick={saveMerchantOverrides} disabled={merchantOverridesSaving || Object.keys(merchantOverrides).length === 0}>
-						{#if merchantOverridesSaving}
-							<div class="mr-1.5 h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent"></div>
-						{:else}
-							<Save class="mr-1.5 h-4 w-4" />
-						{/if}
-						{isBn ? 'সেভ করুন' : 'Save Overrides'}
-					</Button>
-				</div>
-			{/if}
-		{:else}
-			<div class="flex flex-col items-center justify-center py-16 text-slate-400 dark:text-slate-500">
-				<Search class="mb-3 h-10 w-10" />
-				<p class="text-sm">{isBn ? 'উপরে সার্চ করে একটি মার্চেন্ট সিলেক্ট করুন' : 'Search and select a merchant above'}</p>
 			</div>
-		{/if}
+		</div>
 	{/if}
 </div>
