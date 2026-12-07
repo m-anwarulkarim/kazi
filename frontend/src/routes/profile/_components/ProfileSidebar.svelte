@@ -2,9 +2,11 @@
 	import { t } from '$lib/i18n/index.svelte.js';
   import { ChevronRight, Gift, Heart, HelpCircle, LogOut, MapPin, Package, Settings, Tag, User, Users, Wallet, Store, Bike, Car } from "lucide-svelte";
   import { walletStore } from "$lib/stores/wallet.svelte";
+  import { auth } from "$lib/stores/auth.svelte";
   import { i18n } from "$lib/i18n/index.svelte.js";
   import { toBengaliNum } from "../_lib/profile-data";
   import type { FoodpandaTab, AddressItem, CustomerOrder, UserProfile, RideTrip } from "../_lib/types";
+  import AdminTestJoinModal from "./AdminTestJoinModal.svelte";
 
   interface Props {
     activeTab: FoodpandaTab;
@@ -27,6 +29,13 @@
   }: Props = $props();
 
   const isBn = $derived(i18n.isBangla);
+  let testJoinOpen = $state(false);
+  let testJoinMode = $state<'merchant' | 'rider'>('merchant');
+
+  function openAdminTestJoin(mode: 'merchant' | 'rider') {
+    testJoinMode = mode;
+    testJoinOpen = true;
+  }
 
   function select(tab: FoodpandaTab) {
     activeTab = tab;
@@ -240,27 +249,57 @@
 			<ChevronRight class="w-4 h-4 text-slate-300 dark:text-slate-600" />
 		</button>
 
-		<a
-			href="/merchant/onboarding"
-			class="w-full flex items-center justify-between p-3 rounded-2xl text-left hover:bg-amber-50 dark:hover:bg-amber-950/20 text-slate-700 dark:text-slate-300 font-semibold transition-all cursor-pointer group min-h-[46px]"
-		>
-			<div class="flex items-center gap-3">
-				<Store class="w-4 h-4 text-amber-500 group-hover:scale-110 transition-transform" />
-				<span class="text-xs sm:text-sm">{t('register_as_merchant')}</span>
-			</div>
-			<ChevronRight class="w-4 h-4 text-slate-300 dark:text-slate-600" />
-		</a>
+		{#if auth.isAdmin}
+			<button
+				type="button"
+				onclick={() => openAdminTestJoin('merchant')}
+				class="w-full flex items-center justify-between p-3 rounded-2xl text-left hover:bg-amber-50 dark:hover:bg-amber-950/20 text-slate-700 dark:text-slate-300 font-semibold transition-all cursor-pointer group min-h-[46px]"
+			>
+				<div class="flex items-center gap-3">
+					<Store class="w-4 h-4 text-amber-500 group-hover:scale-110 transition-transform" />
+					<span class="text-xs sm:text-sm">{isBn ? 'মার্চেন্ট হিসেবে টেস্ট জয়েন' : 'Join as Merchant (Test)'}</span>
+				</div>
+				<span class="px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 text-[10px] font-bold">
+					Admin
+				</span>
+			</button>
 
-		<a
-			href="/rider/onboarding"
-			class="w-full flex items-center justify-between p-3 rounded-2xl text-left hover:bg-emerald-50 dark:hover:bg-emerald-950/20 text-slate-700 dark:text-slate-300 font-semibold transition-all cursor-pointer group min-h-[46px]"
-		>
-			<div class="flex items-center gap-3">
-				<Bike class="w-4 h-4 text-emerald-500 group-hover:scale-110 transition-transform" />
-				<span class="text-xs sm:text-sm">{t('join_as_rider')}</span>
-			</div>
-			<ChevronRight class="w-4 h-4 text-slate-300 dark:text-slate-600" />
-		</a>
+			<button
+				type="button"
+				onclick={() => openAdminTestJoin('rider')}
+				class="w-full flex items-center justify-between p-3 rounded-2xl text-left hover:bg-emerald-50 dark:hover:bg-emerald-950/20 text-slate-700 dark:text-slate-300 font-semibold transition-all cursor-pointer group min-h-[46px]"
+			>
+				<div class="flex items-center gap-3">
+					<Bike class="w-4 h-4 text-emerald-500 group-hover:scale-110 transition-transform" />
+					<span class="text-xs sm:text-sm">{isBn ? 'রাইডার হিসেবে টেস্ট জয়েন' : 'Join as Rider (Test)'}</span>
+				</div>
+				<span class="px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold">
+					Admin
+				</span>
+			</button>
+		{:else}
+			<a
+				href="/merchant/onboarding"
+				class="w-full flex items-center justify-between p-3 rounded-2xl text-left hover:bg-amber-50 dark:hover:bg-amber-950/20 text-slate-700 dark:text-slate-300 font-semibold transition-all cursor-pointer group min-h-[46px]"
+			>
+				<div class="flex items-center gap-3">
+					<Store class="w-4 h-4 text-amber-500 group-hover:scale-110 transition-transform" />
+					<span class="text-xs sm:text-sm">{t('register_as_merchant')}</span>
+				</div>
+				<ChevronRight class="w-4 h-4 text-slate-300 dark:text-slate-600" />
+			</a>
+
+			<a
+				href="/rider/onboarding"
+				class="w-full flex items-center justify-between p-3 rounded-2xl text-left hover:bg-emerald-50 dark:hover:bg-emerald-950/20 text-slate-700 dark:text-slate-300 font-semibold transition-all cursor-pointer group min-h-[46px]"
+			>
+				<div class="flex items-center gap-3">
+					<Bike class="w-4 h-4 text-emerald-500 group-hover:scale-110 transition-transform" />
+					<span class="text-xs sm:text-sm">{t('join_as_rider')}</span>
+				</div>
+				<ChevronRight class="w-4 h-4 text-slate-300 dark:text-slate-600" />
+			</a>
+		{/if}
 
 		<!-- Logout Button -->
 		<div class="pt-2 border-t border-slate-100 dark:border-slate-800 mt-2">
@@ -278,3 +317,7 @@
 		</div>
 	</div>
 </div>
+
+{#if auth.isAdmin}
+	<AdminTestJoinModal bind:open={testJoinOpen} mode={testJoinMode} />
+{/if}

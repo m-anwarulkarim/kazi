@@ -72,6 +72,34 @@
     }
   }
 
+  let hasAdminReturnSession = $state(false);
+  function checkAdminReturnSession() {
+    if (typeof sessionStorage === "undefined") return;
+    hasAdminReturnSession = !auth.isAdmin && Boolean(sessionStorage.getItem("kazi_admin_return_session"));
+  }
+  function returnToAdminSession() {
+    if (typeof sessionStorage === "undefined") return;
+    const raw = sessionStorage.getItem("kazi_admin_return_session");
+    if (!raw) return;
+    try {
+      const saved = JSON.parse(raw);
+      if (saved?.access_token && saved?.user) {
+        sessionStorage.removeItem("kazi_admin_return_session");
+        auth.setSession(saved);
+        hasAdminReturnSession = false;
+        window.location.href = "/admin";
+      }
+    } catch {
+      sessionStorage.removeItem("kazi_admin_return_session");
+      hasAdminReturnSession = false;
+    }
+  }
+  $effect(() => {
+    void auth.user;
+    void page.url.pathname;
+    checkAdminReturnSession();
+  });
+
   let pushInitDone = false;
 
   const PROTECTED_PATHS = [
@@ -355,4 +383,14 @@
 {/if}
 <div class="print:hidden">
   <FloatingCallWidget />
+  {#if hasAdminReturnSession}
+    <button
+      type="button"
+      onclick={returnToAdminSession}
+      class="fixed bottom-4 left-4 z-[90] inline-flex items-center gap-2 rounded-full bg-slate-900 px-3.5 py-2 text-xs font-bold text-white shadow-xl ring-2 ring-emerald-400/80 transition hover:bg-slate-800 cursor-pointer"
+    >
+      <span class="h-2 w-2 rounded-full bg-emerald-400 animate-pulse"></span>
+      {i18n.isBangla ? "টেস্ট সেশন শেষ • অ্যাডমিনে ফিরুন" : "Test Session • Return to Admin"}
+    </button>
+  {/if}
 </div>

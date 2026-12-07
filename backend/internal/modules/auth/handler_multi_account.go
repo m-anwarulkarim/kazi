@@ -140,6 +140,7 @@ func (h *AuthHandler) RegisterMultiAccountRoutes(r chi.Router, authMW func(http.
 		protected.Post("/auth/accounts/switch", h.SwitchAccount)
 		protected.Delete("/auth/accounts/{id}", h.UnlinkAccount)
 	})
+	registerAdminImpersonateRoutes(r, authMW, h)
 }
 
 // ── Helpers ──────────────────────────────────────────────────
