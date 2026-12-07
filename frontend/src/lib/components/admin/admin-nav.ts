@@ -102,77 +102,13 @@ export function getAdminMainNavItems(counts?: AdminBadgeCounts | number): AdminN
 			]
 		},
 
-		// Operations (Collapsible Orders menu + distinct ops tools)
-		{
-			title: t('admin_nav_orders'),
-			href: '/admin/orders',
-			icon: ShoppingBag,
-			badge: ordersBadge || undefined,
-			badgeType: ordersBadge ? 'count' : undefined,
-			sectionLabel: t('operations'),
-			hasSubmenu: true,
-			submenu: [
-				{
-					title: t('admin_nav_orders'),
-					href: '/admin/orders',
-					badge: ordersBadge || undefined,
-					badgeType: ordersBadge ? 'count' : undefined
-				},
-				{ title: isBn ? 'গ্রুপ অর্ডার' : 'Group Orders', href: '/admin/group-orders' },
-				{ title: t('all_bookings'), href: '/admin/bookings' }
-			]
-		},
-		{
-			title: isBn ? 'সার্ভিস ভার্টিক্যালস' : 'Service Verticals',
-			href: '/admin/verticals',
-			icon: Sparkles
-		},
-		{
-			title: t('dispatch_center'),
-			href: '/admin/dispatch',
-			icon: Bike,
-			badge: t('pm_live'),
-			badgeType: 'hub',
-			isLive: true
-		},
-		{
-			title: t('smart_triggers'),
-			href: '/admin/smart-triggers',
-			icon: CloudRain,
-			badge: 'AUTO',
-			badgeType: 'hub'
-		},
-		{
-			title: t('admin_nav_courier_hub'),
-			href: '/admin/courier-hub',
-			icon: Truck,
-			badge: t('hub'),
-			badgeType: 'hub'
-		},
-		{
-			title: isBn ? 'কিডস সেফরাইড™ কন্ট্রোল' : 'Kids SafeRide™ Control',
-			href: '/admin/kids-rides',
-			icon: ShieldCheck,
-			badge: 'SAFE',
-			badgeType: 'hub'
-		},
-
-		{
-			title: isBn ? 'গ্লোবাল শিপিং' : 'Global Shipping',
-			href: '/admin/global-shipping',
-			icon: Package,
-			badge: 'NEW',
-			badgeType: 'hub'
-		},
-
-		// Partners & Fleet (Collapsible Role-Based Menus)
+		// Partners & Fleet (Right below Overview)
 		{
 			title: isBn ? 'রাইডার ম্যানেজমেন্ট' : 'Riders',
 			href: '/admin/riders',
 			icon: Bike,
 			badge: badge(c.pending_rider_apps),
 			badgeType: badge(c.pending_rider_apps) ? 'count' : undefined,
-			sectionLabel: isBn ? 'পার্টনার ও ফ্লিট' : 'Partners & Fleet',
 			hasSubmenu: true,
 			submenu: [
 				{ title: isBn ? 'সব রাইডার' : 'All Riders', href: '/admin/riders' },
@@ -228,6 +164,68 @@ export function getAdminMainNavItems(counts?: AdminBadgeCounts | number): AdminN
 					href: '/admin/commission-rules'
 				}
 			]
+		},
+
+		// Operations (Collapsible Orders menu + distinct ops tools)
+		{
+			title: t('admin_nav_orders'),
+			href: '/admin/orders',
+			icon: ShoppingBag,
+			badge: ordersBadge || undefined,
+			badgeType: ordersBadge ? 'count' : undefined,
+			sectionLabel: t('operations'),
+			hasSubmenu: true,
+			submenu: [
+				{
+					title: t('admin_nav_orders'),
+					href: '/admin/orders',
+					badge: ordersBadge || undefined,
+					badgeType: ordersBadge ? 'count' : undefined
+				},
+				{ title: isBn ? 'গ্রুপ অর্ডার' : 'Group Orders', href: '/admin/group-orders' },
+				{ title: t('all_bookings'), href: '/admin/bookings' }
+			]
+		},
+		{
+			title: isBn ? 'সার্ভিস ভার্টিক্যালস' : 'Service Verticals',
+			href: '/admin/verticals',
+			icon: Sparkles
+		},
+		{
+			title: t('dispatch_center'),
+			href: '/admin/dispatch',
+			icon: Bike,
+			badge: t('pm_live'),
+			badgeType: 'hub',
+			isLive: true
+		},
+		{
+			title: t('smart_triggers'),
+			href: '/admin/smart-triggers',
+			icon: CloudRain,
+			badge: 'AUTO',
+			badgeType: 'hub'
+		},
+		{
+			title: t('admin_nav_courier_hub'),
+			href: '/admin/courier-hub',
+			icon: Truck,
+			badge: t('hub'),
+			badgeType: 'hub'
+		},
+		{
+			title: isBn ? 'কিডস সেফরাইড™ কন্ট্রোল' : 'Kids SafeRide™ Control',
+			href: '/admin/kids-rides',
+			icon: ShieldCheck,
+			badge: 'SAFE',
+			badgeType: 'hub'
+		},
+		{
+			title: isBn ? 'গ্লোবাল শিপিং' : 'Global Shipping',
+			href: '/admin/global-shipping',
+			icon: Package,
+			badge: 'NEW',
+			badgeType: 'hub'
 		},
 
 		// Catalog (Collapsible Products & Catalog menu)
