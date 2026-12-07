@@ -153,8 +153,8 @@
     <NotificationBell />
 
     <a
-      href="/admin/my-activity"
-      title={auth.user?.full_name || t("admin_nav_my_activity")}
+      href="/profile"
+      title={auth.user?.full_name || t("admin")}
       class="flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-xl border border-slate-200/80 bg-slate-50/70 hover:bg-slate-100 transition-colors cursor-pointer"
     >
       <div
