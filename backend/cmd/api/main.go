@@ -28,7 +28,6 @@ import (
 	"github.com/kazi/delivery-platform/internal/modules/calling"
 	"github.com/kazi/delivery-platform/internal/modules/countrycfg"
 	"github.com/kazi/delivery-platform/internal/modules/finance"
-	"github.com/kazi/delivery-platform/internal/modules/group"
 	"github.com/kazi/delivery-platform/internal/modules/importexport"
 	"github.com/kazi/delivery-platform/internal/modules/logistics"
 	"github.com/kazi/delivery-platform/internal/modules/loyalty"
@@ -40,7 +39,6 @@ import (
 	"github.com/kazi/delivery-platform/internal/modules/referral"
 	"github.com/kazi/delivery-platform/internal/modules/restaurant"
 	"github.com/kazi/delivery-platform/internal/modules/review"
-	"github.com/kazi/delivery-platform/internal/modules/scheduled"
 	"github.com/kazi/delivery-platform/internal/modules/smartnotif"
 	"github.com/kazi/delivery-platform/internal/modules/support"
 	"github.com/kazi/delivery-platform/internal/modules/tracking"
@@ -285,13 +283,6 @@ func main() {
 	adminService.SetReferralService(referralService)
 	authService.SetReferralService(referralService)
 
-	scheduledRepo := scheduled.NewScheduledOrderRepository(db)
-	scheduledService := scheduled.NewScheduledOrderService(scheduledRepo, db)
-	scheduledHandler := scheduled.NewScheduledOrderHandler(scheduledService)
-
-	groupRepo := group.NewGroupRepository(db)
-	groupService := group.NewGroupService(groupRepo, db)
-	groupHandler := group.NewGroupHandler(groupService)
 	blogHandler := blog.NewHandler(blog.NewService(blog.NewRepository(db), db))
 
 	// AI Core Engine (Gemini 2.0 Flash + Redis Caching + Rate Limiter)
@@ -561,14 +552,6 @@ func main() {
 
 		api.Route("/tutorials", func(r chi.Router) {
 			platformHandler.RegisterTutorialRoutes(r)
-		})
-
-		api.Route("/scheduled-orders", func(r chi.Router) {
-			scheduledHandler.RegisterRoutes(r, authMiddleware)
-		})
-
-		api.Route("/groups", func(r chi.Router) {
-			groupHandler.RegisterRoutes(r, authMiddleware)
 		})
 
 		api.Route("/ai", func(r chi.Router) {
