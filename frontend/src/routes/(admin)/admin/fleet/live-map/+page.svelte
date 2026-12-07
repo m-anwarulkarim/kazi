@@ -25,7 +25,9 @@
 		Sparkles,
 		Power,
 		PackageCheck,
-		Trash2
+		Trash2,
+		Map as MapIcon,
+		EyeOff
 	} from 'lucide-svelte';
 
 	interface DriverItem {
@@ -71,6 +73,7 @@
 	let nowMs = $state(Date.now());
 	let statusFilter = $state<'all' | 'online' | 'busy' | 'offline'>('all');
 	let autoRefresh = $state(true);
+	let showMap = $state(false);
 	let timer: ReturnType<typeof setInterval> | null = null;
 	let clockTimer: ReturnType<typeof setInterval> | null = null;
 	let activeRequestId = 0;
@@ -390,6 +393,21 @@
 				<span class="text-[11px] text-slate-400" aria-live="polite">{updatedLabel}</span>
 			{/if}
 			<Button
+				variant={showMap ? 'default' : 'outline'}
+				size="sm"
+				class="rounded-xl text-xs"
+				aria-pressed={showMap}
+				onclick={() => (showMap = !showMap)}
+			>
+				{#if showMap}
+					<EyeOff class="w-3.5 h-3.5 mr-1.5" />
+					{isBn ? 'লাইভ ম্যাপ: চালু' : 'Live Map: ON'}
+				{:else}
+					<MapIcon class="w-3.5 h-3.5 mr-1.5" />
+					{isBn ? 'লাইভ ম্যাপ: বন্ধ' : 'Live Map: OFF'}
+				{/if}
+			</Button>
+			<Button
 				variant="outline"
 				size="sm"
 				class="rounded-xl text-xs"
@@ -486,20 +504,54 @@
 		{/each}
 	</div>
 
-	<!-- Real Leaflet Live Fleet Map -->
-	<Card class="rounded-3xl border-slate-200/80 overflow-hidden shadow-xs">
-		<CardContent class="p-3">
-			<LeafletMap
-				center={[23.7771, 90.3994]}
-				zoom={12}
-				markers={mapMarkers}
-				height="h-[460px]"
-				fitBounds={mapMarkers.length > 1}
-			/>
-			<p class="text-[10px] text-slate-400 mt-2 px-1">
-				{t('grey_marker_offline_or_gps_older_than_5_minutes')}
-			</p>
-		</CardContent>
+	<!-- Real Leaflet Live Fleet Map (OFF by default, toggleable by Admin) -->
+	<Card class="rounded-3xl border-slate-200/80 dark:border-slate-800 overflow-hidden shadow-xs">
+		{#if showMap}
+			<CardContent class="p-3">
+				<div class="flex items-center justify-between gap-2 mb-2 px-1">
+					<span class="text-xs font-semibold text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
+						<MapIcon class="w-3.5 h-3.5 text-[#5B4DFF]" />
+						{isBn ? 'লাইভ রাইডার ম্যাপ চালু আছে' : 'Live Fleet Map Active'}
+					</span>
+					<Button variant="outline" size="sm" class="h-7 rounded-lg text-xs" onclick={() => (showMap = false)}>
+						<EyeOff class="w-3.5 h-3.5 mr-1" />
+						{isBn ? 'ম্যাপ বন্ধ করুন' : 'Turn Off Map'}
+					</Button>
+				</div>
+				<LeafletMap
+					center={[23.7771, 90.3994]}
+					zoom={12}
+					markers={mapMarkers}
+					height="h-[460px]"
+					fitBounds={mapMarkers.length > 1}
+				/>
+				<p class="text-[10px] text-slate-400 mt-2 px-1">
+					{t('grey_marker_offline_or_gps_older_than_5_minutes')}
+				</p>
+			</CardContent>
+		{:else}
+			<CardContent class="py-6 px-5 flex flex-col sm:flex-row items-center justify-between gap-4 bg-slate-50/70 dark:bg-slate-900/60">
+				<div class="flex items-center gap-3">
+					<div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-200/70 text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+						<EyeOff class="w-5 h-5" />
+					</div>
+					<div>
+						<p class="text-sm font-bold text-slate-900 dark:text-white">
+							{isBn ? 'লাইভ ম্যাপ বর্তমানে বন্ধ আছে' : 'Live Fleet Map is currently OFF'}
+						</p>
+						<p class="text-xs text-slate-500 dark:text-slate-400">
+							{isBn
+								? 'রাইডারদের লাইভ লোকেশন ম্যাপে দেখতে চাইলে ম্যাপ চালু করুন।'
+								: 'Turn on the map whenever you want to view real-time rider GPS pins.'}
+						</p>
+					</div>
+				</div>
+				<Button size="sm" class="rounded-xl bg-[#5B4DFF] text-white hover:bg-[#4b3df0] text-xs shrink-0" onclick={() => (showMap = true)}>
+					<MapIcon class="w-3.5 h-3.5 mr-1.5" />
+					{isBn ? 'ম্যাপ চালু করুন' : 'Turn On Live Map'}
+				</Button>
+			</CardContent>
+		{/if}
 	</Card>
 
 	<!-- Active Delivery ETAs -->
