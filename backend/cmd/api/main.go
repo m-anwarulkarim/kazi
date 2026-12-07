@@ -417,6 +417,7 @@ func main() {
 		trackingHub.RegisterRoutes(api)
 		platformHandler.RegisterPublicSettingsRoutes(api)
 		platformHandler.RegisterServiceRoutes(api, authMiddleware)
+		platformHandler.RegisterScheduledAndGroupRoutes(api, authMiddleware)
 		countrycfg.NewHandler(db).Register(api)
 		blogHandler.RegisterPublicRoutes(api)
 		logisticsHandler.RegisterKidsRideRoutes(api, authMiddleware)

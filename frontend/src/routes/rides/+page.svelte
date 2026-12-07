@@ -900,9 +900,15 @@
 
 	onMount(async () => {
 		if (typeof window !== 'undefined') {
-			const cat = new URLSearchParams(window.location.search).get('category');
+			const params = new URLSearchParams(window.location.search);
+			const cat = params.get('category');
 			if (cat === 'school' || cat === 'kids') {
 				activeCategory = 'school';
+				setTimeout(() => scrollToElement('ride-booking-studio'), 150);
+			}
+			const veh = (params.get('vehicle') || '').toLowerCase();
+			if (veh && ['bike', 'cng', 'car', 'micro', 'premium', 'shuttle', 'xl'].includes(veh)) {
+				vehicleType = veh;
 				setTimeout(() => scrollToElement('ride-booking-studio'), 150);
 			}
 		}

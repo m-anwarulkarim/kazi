@@ -27,17 +27,20 @@
 	let loading = $state(true);
 	let loadError = $state('');
 	let showLocationModal = $state(false);
+	let showingAllRegions = $state(false);
 	let favoriteStoreIds = $state<Record<string, boolean>>({});
 
 	let currentLocationName = $derived(userLocation.areaName);
 
-	async function loadStores() {
+	async function loadStores(allRegions = false) {
 		loading = true;
 		loadError = '';
+		showingAllRegions = allRegions;
 		try {
-			const near = await api.get<MartStore[]>(
-				`/restaurants/nearby?lat=${userLocation.lat}&lng=${userLocation.lng}&business_type=grocery_mart&limit=20`
-			);
+			const url = allRegions
+				? `/restaurants/nearby?business_type=grocery_mart&limit=20`
+				: `/restaurants/nearby?lat=${userLocation.lat}&lng=${userLocation.lng}&business_type=grocery_mart&limit=20`;
+			const near = await api.get<MartStore[]>(url);
 			stores = Array.isArray(near?.data) ? near.data : [];
 		} catch (e) {
 			console.error('Failed to load grocery stores', e);
@@ -124,6 +127,25 @@
 				{/if}
 			</p>
 		</div>
+
+		{#if !loading && stores.length === 0 && !showingAllRegions}
+			<div class="flex flex-wrap items-center justify-center gap-2.5">
+				<button
+					type="button"
+					onclick={() => (showLocationModal = true)}
+					class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold text-xs transition-colors cursor-pointer"
+				>
+					{i18n.isBangla ? 'এলাকা পরিবর্তন করুন' : 'Change Location'}
+				</button>
+				<button
+					type="button"
+					onclick={() => loadStores(true)}
+					class="px-4 py-2 rounded-xl border border-slate-300 dark:border-emerald-500/30 text-slate-700 dark:text-emerald-300 hover:bg-emerald-500/10 font-bold text-xs transition-colors cursor-pointer"
+				>
+					{i18n.isBangla ? 'সব এলাকার স্টোর দেখুন' : 'Browse All Regions'}
+				</button>
+			</div>
+		{/if}
 
 		<RestaurantCardsGrid
 			restaurants={stores}

@@ -192,7 +192,7 @@
 							</a>
 						</li>
 						<li>
-							<a href="/rides" onclick={onClose} class="flex items-center gap-3 text-sm font-semibold text-slate-800 hover:text-[#5B4DFF] dark:text-white dark:hover:text-[#00EB79] transition-colors group">
+							<a href="/rides?vehicle=bike" onclick={onClose} class="flex items-center gap-3 text-sm font-semibold text-slate-800 hover:text-[#5B4DFF] dark:text-white dark:hover:text-[#00EB79] transition-colors group">
 								<Bike class="w-4 h-4 text-[#5B4DFF] dark:text-[#00EB79] shrink-0 group-hover:scale-110 transition-transform" />
 								<span>{t('bike')}</span>
 							</a>
@@ -220,7 +220,7 @@
 								</a>
 							</li>
 							<li>
-								<a href="/groups" onclick={onClose} class="flex items-center gap-3 text-sm font-semibold text-slate-800 hover:text-[#5B4DFF] dark:text-white dark:hover:text-[#00EB79] transition-colors group">
+								<a href="/group-orders" onclick={onClose} class="flex items-center gap-3 text-sm font-semibold text-slate-800 hover:text-[#5B4DFF] dark:text-white dark:hover:text-[#00EB79] transition-colors group">
 									<Users2 class="w-4 h-4 text-[#5B4DFF] dark:text-[#00EB79] shrink-0 group-hover:scale-110 transition-transform" />
 									<span>{t('group_order')}</span>
 								</a>
@@ -366,6 +366,12 @@
 							<a href="/corporate" onclick={onClose} class="flex items-center gap-3 text-sm font-semibold text-slate-800 hover:text-[#5B4DFF] dark:text-white dark:hover:text-[#00EB79] transition-colors group">
 								<Briefcase class="w-4 h-4 text-[#5B4DFF] dark:text-[#00EB79] shrink-0 group-hover:scale-110 transition-transform" />
 								<span>{t('kazi_for_business')}</span>
+							</a>
+						</li>
+						<li>
+							<a href="/groups" onclick={onClose} class="flex items-center gap-3 text-sm font-semibold text-slate-800 hover:text-[#5B4DFF] dark:text-white dark:hover:text-[#00EB79] transition-colors group">
+								<Users2 class="w-4 h-4 text-[#5B4DFF] dark:text-[#00EB79] shrink-0 group-hover:scale-110 transition-transform" />
+								<span>{isBn ? 'ফ্যামিলি ও টিম গ্রুপ' : 'Family & Team Groups'}</span>
 							</a>
 						</li>
 						<li>
