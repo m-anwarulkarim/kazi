@@ -412,6 +412,7 @@ func main() {
 		platformHandler.RegisterCatalogFiltersAndUnitsRoutes(api, authMiddleware, middleware.RequireRole("admin", "super_admin"))
 		platformHandler.RegisterZoneRoadsAndControlTowerRoutes(api, authMiddleware, middleware.RequireRole("admin", "super_admin"))
 		platformHandler.RegisterCombineOrderRoutes(api, authMiddleware)
+		platformHandler.RegisterUberVerticalRoutes(api, authMiddleware)
 		countrycfg.NewHandler(db).Register(api)
 		blogHandler.RegisterPublicRoutes(api)
 		logisticsHandler.RegisterKidsRideRoutes(api, authMiddleware)
