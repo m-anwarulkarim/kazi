@@ -379,7 +379,7 @@ func (h *Handler) fetchZoneReturnPoints(ctx context.Context, zoneID uuid.UUID) [
 		_ = h.db.WithContext(ctx).Raw(`
 			SELECT
 				dra.driver_id,
-				COALESCE(NULLIF(TRIM(CONCAT(u.first_name, ' ', u.last_name)), ''), u.phone, 'Rider') AS name,
+				COALESCE(NULLIF(TRIM(u.full_name), ''), u.phone, 'Rider') AS name,
 				COALESCE(u.phone, '') AS phone,
 				COALESCE(d.vehicle_type, 'motorcycle') AS vehicle_type,
 				COALESCE(d.is_online, false) AS is_online,
@@ -580,7 +580,7 @@ func (h *Handler) ListZoneDrivers(w http.ResponseWriter, r *http.Request) {
 	if err := h.db.WithContext(r.Context()).Raw(`
 		SELECT
 			d.id,
-			COALESCE(NULLIF(TRIM(CONCAT(u.first_name, ' ', u.last_name)), ''), u.phone, 'Rider') AS name,
+			COALESCE(NULLIF(TRIM(u.full_name), ''), u.phone, 'Rider') AS name,
 			COALESCE(u.phone, '') AS phone,
 			COALESCE(d.vehicle_type, 'motorcycle') AS vehicle_type,
 			COALESCE(d.is_online, false) AS is_online,

@@ -597,7 +597,9 @@
 			</div>
 		{:else}
 			<!-- DRIVERS TAB -->
-			<div class="space-y-2">
+			{@const inZoneDrivers = store.zoneDrivers.filter((d) => d.in_this_zone !== false)}
+			{@const otherZoneDrivers = store.zoneDrivers.filter((d) => d.in_this_zone === false)}
+			<div class="space-y-3">
 				{#if store.opsLoading}
 					<div class="py-6 text-center text-slate-400"><Loader2 class="mx-auto h-4 w-4 animate-spin" /></div>
 				{:else if store.zoneDrivers.length === 0}
@@ -609,84 +611,137 @@
 						<GripVertical class="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
 						<span>
 							{isBn
-								? 'রাইডার টেনে বাম পাশের যেকোনো জোনের ওপর ছেড়ে দিন, অথবা নিচের তালিকা থেকে জোন বদলান।'
+								? 'যেকোনো রাইডার টেনে বাম পাশের অন্য জোনের ওপর ছেড়ে দিন, অথবা ড্রপডাউন থেকে জোন বদলান।'
 								: 'Drag any rider onto a zone in the left sidebar to reassign, or use the quick move menu.'}
 						</span>
 					</div>
 
-					{#each store.zoneDrivers as drv (drv.id)}
-						{@const isDraggingThis = store.draggingDriver?.driver.id === drv.id}
-						{@const isMovingThis = store.movingDriverId === drv.id}
-						<div
-							draggable="true"
-							role="listitem"
-							ondragstart={(e) => {
-								if (!store.selectedZone) return;
-								store.startDragDriver(drv, store.selectedZone.id, store.selectedZone.name);
-								e.dataTransfer?.setData('application/x-kazi-driver', JSON.stringify(drv));
-								e.dataTransfer?.setData('text/plain', drv.id);
-								if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
-							}}
-							ondragend={() => store.endDragDriver()}
-							class="group rounded-xl border p-2.5 transition-all cursor-grab active:cursor-grabbing {isDraggingThis
-								? 'border-emerald-500 bg-emerald-50/60 opacity-50 ring-2 ring-emerald-500/40 dark:bg-emerald-950/40'
-								: 'border-slate-200/80 bg-white hover:border-emerald-400/70 hover:shadow-xs dark:border-slate-800 dark:bg-slate-900/70 dark:hover:border-emerald-500/40'}"
-						>
-							<div class="flex items-center justify-between gap-2">
-								<div class="flex items-center gap-2 min-w-0">
-									<div class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-400 group-hover:bg-emerald-50 group-hover:text-emerald-600 dark:bg-slate-800 dark:group-hover:bg-emerald-950/60 dark:group-hover:text-emerald-400">
-										{#if isMovingThis}
-											<Loader2 class="h-3.5 w-3.5 animate-spin text-emerald-500" />
-										{:else}
-											<GripVertical class="h-3.5 w-3.5" />
-										{/if}
-									</div>
-									<div class="min-w-0">
-										<p class="truncate text-xs font-semibold text-slate-900 dark:text-white">{drv.name}</p>
-										<p class="truncate text-[10px] text-slate-500">
-											{drv.phone} • {drv.vehicle_type}
-										</p>
-									</div>
-								</div>
-								<Badge
-									variant="secondary"
-									class="text-[10px] shrink-0 {drv.is_online
-										? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
-										: 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'}"
+					<!-- Riders currently in this zone -->
+					<div class="space-y-1.5">
+						<p class="text-[10px] font-bold tracking-wide text-slate-500 uppercase dark:text-slate-400">
+							{isBn ? `এই জোনে আছে (${formatNumber(inZoneDrivers.length)})` : `In this zone (${formatNumber(inZoneDrivers.length)})`}
+						</p>
+						{#if inZoneDrivers.length === 0}
+							<p class="rounded-lg border border-dashed border-slate-200 py-3 text-center text-[11px] text-slate-400 dark:border-slate-800">
+								{isBn ? 'এই জোনে এখনো কোনো রাইডার নেই — নিচের তালিকা থেকে যুক্ত করুন' : 'No riders in this zone yet — assign from below'}
+							</p>
+						{:else}
+							{#each inZoneDrivers as drv (drv.id)}
+								{@const isDraggingThis = store.draggingDriver?.driver.id === drv.id}
+								{@const isMovingThis = store.movingDriverId === drv.id}
+								<div
+									draggable="true"
+									role="listitem"
+									ondragstart={(e) => {
+										if (!store.selectedZone) return;
+										store.startDragDriver(drv, store.selectedZone.id, store.selectedZone.name);
+										e.dataTransfer?.setData('application/x-kazi-driver', JSON.stringify(drv));
+										e.dataTransfer?.setData('text/plain', drv.id);
+										if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
+									}}
+									ondragend={() => store.endDragDriver()}
+									class="group rounded-xl border p-2.5 transition-all cursor-grab active:cursor-grabbing {isDraggingThis
+										? 'border-emerald-500 bg-emerald-50/60 opacity-50 ring-2 ring-emerald-500/40 dark:bg-emerald-950/40'
+										: 'border-slate-200/80 bg-white hover:border-emerald-400/70 hover:shadow-xs dark:border-slate-800 dark:bg-slate-900/70 dark:hover:border-emerald-500/40'}"
 								>
-									{drv.is_online ? (t('online')) : t('offline')}
-								</Badge>
-							</div>
+									<div class="flex items-center justify-between gap-2">
+										<div class="flex items-center gap-2 min-w-0">
+											<div class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-400 group-hover:bg-emerald-50 group-hover:text-emerald-600 dark:bg-slate-800 dark:group-hover:bg-emerald-950/60 dark:group-hover:text-emerald-400">
+												{#if isMovingThis}
+													<Loader2 class="h-3.5 w-3.5 animate-spin text-emerald-500" />
+												{:else}
+													<GripVertical class="h-3.5 w-3.5" />
+												{/if}
+											</div>
+											<div class="min-w-0">
+												<p class="truncate text-xs font-semibold text-slate-900 dark:text-white">{drv.name}</p>
+												<p class="truncate text-[10px] text-slate-500">
+													{drv.phone} • {drv.vehicle_type}
+												</p>
+											</div>
+										</div>
+										<Badge
+											variant="secondary"
+											class="text-[10px] shrink-0 {drv.is_online
+												? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+												: 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'}"
+										>
+											{drv.is_online ? (t('online')) : t('offline')}
+										</Badge>
+									</div>
 
-							<!-- Quick Move fallback for touch/mobile/keyboard users -->
-							{#if store.zones.length > 1}
-								<div class="mt-2 flex items-center gap-1.5 border-t border-slate-100 pt-2 dark:border-slate-800/80">
-									<ArrowRightLeft class="h-3 w-3 shrink-0 text-slate-400" />
-									<select
-										aria-label={isBn ? 'অন্য জোনে সরান' : 'Move to zone'}
-										disabled={isMovingThis}
-										value={store.selectedZoneId ?? ''}
-										onchange={(e) => {
-											const targetId = (e.currentTarget as HTMLSelectElement).value;
-											if (targetId && targetId !== store.selectedZoneId) {
-												void store.reassignDriverToZone(drv, targetId, isBn);
-											}
-										}}
-										class="h-7 flex-1 rounded-md border border-slate-200 bg-slate-50 px-2 text-[11px] font-medium text-slate-700 focus:border-emerald-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-									>
-										<option value={store.selectedZoneId ?? ''}>
-											{isBn ? 'অন্য জোনে সরান...' : 'Move to another zone...'}
-										</option>
-										{#each store.zones.filter((z) => z.id !== store.selectedZoneId) as z (z.id)}
-											<option value={z.id}>
-												{z.name}{z.city_name ? ` (${z.city_name})` : ''}
-											</option>
-										{/each}
-									</select>
+									{#if store.zones.length > 1}
+										<div class="mt-2 flex items-center gap-1.5 border-t border-slate-100 pt-2 dark:border-slate-800/80">
+											<ArrowRightLeft class="h-3 w-3 shrink-0 text-slate-400" />
+											<select
+												aria-label={isBn ? 'অন্য জোনে সরান' : 'Move to zone'}
+												disabled={isMovingThis}
+												value={store.selectedZoneId ?? ''}
+												onchange={(e) => {
+													const targetId = (e.currentTarget as HTMLSelectElement).value;
+													if (targetId && targetId !== store.selectedZoneId) {
+														void store.reassignDriverToZone(drv, targetId, isBn);
+													}
+												}}
+												class="h-7 flex-1 rounded-md border border-slate-200 bg-slate-50 px-2 text-[11px] font-medium text-slate-700 focus:border-emerald-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+											>
+												<option value={store.selectedZoneId ?? ''}>
+													{isBn ? 'অন্য জোনে সরান...' : 'Move to another zone...'}
+												</option>
+												{#each store.zones.filter((z) => z.id !== store.selectedZoneId) as z (z.id)}
+													<option value={z.id}>
+														{z.name}{z.city_name ? ` (${z.city_name})` : ''}
+													</option>
+												{/each}
+											</select>
+										</div>
+									{/if}
 								</div>
-							{/if}
+							{/each}
+						{/if}
+					</div>
+
+					<!-- Other / Unassigned riders that can be pulled into this zone or dragged to any zone -->
+					{#if otherZoneDrivers.length > 0}
+						<div class="space-y-1.5 border-t border-slate-100 pt-2.5 dark:border-slate-800">
+							<p class="text-[10px] font-bold tracking-wide text-slate-500 uppercase dark:text-slate-400">
+								{isBn ? `অন্যান্য রাইডার (${formatNumber(otherZoneDrivers.length)})` : `Other Riders (${formatNumber(otherZoneDrivers.length)})`}
+							</p>
+							{#each otherZoneDrivers as drv (drv.id)}
+								{@const isMovingThis = store.movingDriverId === drv.id}
+								<div
+									draggable="true"
+									role="listitem"
+									ondragstart={(e) => {
+										store.startDragDriver(drv, '', '');
+										e.dataTransfer?.setData('application/x-kazi-driver', JSON.stringify(drv));
+										e.dataTransfer?.setData('text/plain', drv.id);
+										if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
+									}}
+									ondragend={() => store.endDragDriver()}
+									class="flex items-center justify-between gap-2 rounded-xl border border-slate-200/70 bg-slate-50/70 p-2 cursor-grab active:cursor-grabbing hover:border-emerald-400/70 dark:border-slate-800 dark:bg-slate-900/40"
+								>
+									<div class="flex items-center gap-2 min-w-0">
+										<GripVertical class="h-3.5 w-3.5 shrink-0 text-slate-400" />
+										<div class="min-w-0">
+											<p class="truncate text-xs font-semibold text-slate-900 dark:text-white">{drv.name}</p>
+											<p class="truncate text-[10px] text-slate-500">{drv.phone} • {drv.vehicle_type}</p>
+										</div>
+									</div>
+									{#if store.selectedZoneId}
+										<button
+											type="button"
+											disabled={isMovingThis}
+											onclick={() => store.selectedZoneId && void store.reassignDriverToZone(drv, store.selectedZoneId, isBn)}
+											class="h-7 shrink-0 rounded-lg bg-emerald-600 px-2.5 text-[10px] font-bold text-white hover:bg-emerald-700 disabled:opacity-50 cursor-pointer"
+										>
+											{isMovingThis ? '...' : isBn ? 'এখানে যুক্ত' : 'Assign Here'}
+										</button>
+									{/if}
+								</div>
+							{/each}
 						</div>
-					{/each}
+					{/if}
 				{/if}
 			</div>
 		{/if}

@@ -142,8 +142,27 @@ export class ZoneStudioStore {
 				rulesRes.status === 'fulfilled' && Array.isArray(rulesRes.value.data) ? rulesRes.value.data : [];
 			this.returnPoints =
 				rpRes.status === 'fulfilled' && Array.isArray(rpRes.value.data) ? rpRes.value.data : [];
-			this.zoneDrivers =
-				drvRes.status === 'fulfilled' && Array.isArray(drvRes.value.data) ? drvRes.value.data : [];
+			if (drvRes.status === 'fulfilled' && Array.isArray(drvRes.value.data)) {
+				this.zoneDrivers = drvRes.value.data;
+			} else {
+				try {
+					const fb = await api.get<any[]>('/admin/fleet/drivers');
+					if (fb.success && Array.isArray(fb.data)) {
+						this.zoneDrivers = fb.data.map((d: any) => ({
+							id: d.id,
+							name: d.name || d.full_name || d.user?.full_name || d.phone || 'Rider',
+							phone: d.phone || d.user?.phone || '',
+							vehicle_type: d.vehicle_type || 'motorcycle',
+							is_online: Boolean(d.is_online),
+							in_this_zone: d.zone_id === zoneId
+						}));
+					} else {
+						this.zoneDrivers = [];
+					}
+				} catch {
+					this.zoneDrivers = [];
+				}
+			}
 		} finally {
 			this.opsLoading = false;
 		}
