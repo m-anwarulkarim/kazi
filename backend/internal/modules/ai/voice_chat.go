@@ -283,59 +283,59 @@ func (s *AIService) processIntent(ctx context.Context, userID uuid.UUID, message
 
 	switch {
 	// 1. Order Cancellation & Refunds (Priority: Handle customer issues first)
-	case containsAny(msg, []string{"বাতিল", "cancel", "ক্যান্সেল", "বাদ দাও", "অর্ডার বাতিল"}):
+	case containsAny(msg, []string{"cancel", "cancel order"}):
 		return s.handleCancelIntent(ctx, userID, msg, lang)
 
-	case containsAny(msg, []string{"রিফান্ড", "refund", "টাকা ফেরত", "ফেরত", "ক্ষতিপূরণ"}):
+	case containsAny(msg, []string{"refund", "money back", "compensation"}):
 		return s.handleRefundIntent(ctx, userID, lang)
 
-	case containsAny(msg, []string{"সমস্যা", "problem", "অভিযোগ", "complaint", "সাপোর্ট", "support", "টিকেট", "ticket", "খারাপ", "পচা", "ঠান্ডা", "দেরি"}):
+	case containsAny(msg, []string{"problem", "complaint", "support", "ticket", "cold", "late", "bad food"}):
 		return s.handleSupportIntent(ctx, userID, lang)
 
-	case containsAny(msg, []string{"ট্র্যাক", "track", "কোথায়", "where", "স্ট্যাটাস", "status", "দেরি হচ্ছে"}):
+	case containsAny(msg, []string{"track", "where", "status"}):
 		return s.handleTrackOrder(ctx, userID, lang)
 
 	// 2. Order Confirmation
-	case containsAny(msg, []string{"হ্যাঁ", "yes", "কনফার্ম", "confirm", "অর্ডার দাও", "place order", "ঠিক আছে", "ok"}):
+	case containsAny(msg, []string{"yes", "confirm", "place order", "ok"}):
 		return s.handleOrderConfirmFromChat(ctx, userID, msg, lang)
 
 	// 3. Address & Profile
-	case containsAny(msg, []string{"ঠিকানা", "address", "অ্যাড্রেস", "লোকেশন চেঞ্জ"}):
+	case containsAny(msg, []string{"address", "location", "change address"}):
 		return s.handleAddressIntent(ctx, userID, lang)
 
-	case containsAny(msg, []string{"আবার অর্ডার", "reorder", "রিঅর্ডার", "আগের অর্ডার", "পুনরায়"}):
+	case containsAny(msg, []string{"reorder", "order again", "previous order"}):
 		return s.handleReorderIntent(ctx, userID, lang)
 
-	case containsAny(msg, []string{"প্রোফাইল", "profile", "নাম চেঞ্জ", "ইমেইল", "আমার তথ্য", "my info"}):
+	case containsAny(msg, []string{"profile", "my info", "change name", "email"}):
 		return s.handleProfileIntent(ctx, userID, lang)
 
 	// 4. Food Search & Discovery
-	case containsAny(msg, []string{"সার্চ", "search", "খুঁজ", "দেখাও", "find", "কোথায় পাবো", "আনো", "দেখান", "বের করো"}):
+	case containsAny(msg, []string{"search", "find", "show me"}):
 		return s.handleSearch(ctx, msg, lang)
 
-	case containsAny(msg, []string{"ক্ষুধা", "খিদে", "hungry", "খাবার", "কিছু খাবো", "কি খাবো", "suggest", "recommend", "সাজেস্ট", "কি খেতে"}):
+	case containsAny(msg, []string{"hungry", "suggest", "recommend", "what to eat"}):
 		return s.handleFoodRecommendation(ctx, userID, msg, lang, lat, lng)
 
-	case containsAny(msg, []string{"অর্ডার", "order", "কার্ট", "cart", "যোগ", "add"}):
+	case containsAny(msg, []string{"order", "cart", "add"}):
 		return s.handleOrderIntent(ctx, userID, msg, lang)
 
-	case containsAny(msg, []string{"ট্রেন্ড", "trend", "জনপ্রিয়", "popular", "বেস্ট", "best", "টপ", "top"}):
+	case containsAny(msg, []string{"trend", "popular", "best", "top"}):
 		return s.handleTrending(ctx, lang)
 
-	case containsAny(msg, []string{"অফার", "offer", "ছাড়", "discount", "কুপন", "coupon", "প্রমো", "promo"}):
+	case containsAny(msg, []string{"offer", "discount", "coupon", "promo"}):
 		return s.handleOffers(ctx, lang)
 
 	// 5. Conversational Basics
-	case containsAny(msg, []string{"হ্যালো", "hello", "হাই", "hi", "হেই", "hey", "আসসালামু", "সালাম"}):
+	case containsAny(msg, []string{"hello", "hi", "hey", "salam"}):
 		return s.handleGreeting(lang)
 
-	case containsAny(msg, []string{"ধন্যবাদ", "thanks", "thank", "শুকরিয়া"}):
+	case containsAny(msg, []string{"thanks", "thank"}):
 		return s.handleThanks(lang)
 
-	case containsAny(msg, []string{"বাই", "bye", "বিদায়", "see you"}):
+	case containsAny(msg, []string{"bye", "see you", "goodbye"}):
 		return s.handleBye(lang)
 
-	case containsAny(msg, []string{"Help", "help", "কি করতে পারো", "কি পারো"}):
+	case containsAny(msg, []string{"help", "what can you do"}):
 		return s.handleHelp(lang)
 
 	default:
@@ -448,10 +448,7 @@ func (s *AIService) handleFoodRecommendation(ctx context.Context, userID uuid.UU
 				"merchant_name": p.MerchantName,
 			})
 		}
-		replyText := "for you top খাবারের পছন্দগুলো নিচে দেওয়া হলো। যে pick হয় সিলেক্ট please:"
-		if lang == "en" {
-			replyText = "Here are my top food recommendations for you. Select your favorite to order:"
-		}
+		replyText := "Here are my top food recommendations for you. Select your favorite to order:"
 		return intentResult{
 			intent: "recommendation",
 			reply:  replyText,
@@ -690,18 +687,16 @@ func (s *AIService) handleOrderIntent(ctx context.Context, userID uuid.UUID, msg
 
 func extractOrderQuery(msg string) string {
 	stopWords := map[string]bool{
-		"অর্ডার": true, "order": true, "কার্ট": true, "cart": true, "যোগ": true, "add": true,
-		"করো": true, "করে": true, "দাও": true, "আনো": true, "আমার": true, "আমাকে": true,
-		"জন্য": true, "একটু": true, "day": true, "প্লিজ": true, "please": true, "get": true,
-		"me": true, "want": true, "চাই": true, "লাগবে": true, "i": true, "to": true,
-		"some": true, "করতে": true,
+		"order": true, "cart": true, "add": true,
+		"day": true, "please": true, "get": true,
+		"me": true, "want": true, "i": true, "to": true,
+		"some": true,
 		"can": true, "you": true, "food": true, "khabar": true, "khana": true,
 		"amar": true, "amake": true, "jonno": true, "ektu": true, "din": true,
 		"karo": true, "kore": true, "dao": true, "ano": true, "chai": true,
 		"lagbe": true, "the": true, "a": true, "an": true, "of": true, "for": true,
 		"my": true, "give": true, "bring": true, "need": true, "like": true,
 		"would": true, "could": true, "do": true, "korte": true,
-		"খাবার": true, "খানা": true,
 	}
 	words := strings.Fields(msg)
 	var kept []string
@@ -734,10 +729,7 @@ func (s *AIService) handleOrderConfirm(ctx context.Context, userID uuid.UUID, la
 	address, _ := cartData["address"].(string)
 
 	if total > 5000 {
-		reply := fmt.Sprintf("AI order limit is 5,000. Your cart is %.0f. Please order manually.", total)
-		if lang == "en" {
-			reply = fmt.Sprintf("AI order limit is ৳5,000. Your cart is %.0f. Please order manually.", total)
-		}
+		reply := fmt.Sprintf("AI order limit is BDT 5,000. Your cart is BDT %.0f. Please order manually.", total)
 		return intentResult{intent: "order_limit_exceeded", reply: reply,
 			action: &ChatAction{Type: "navigate", Payload: map[string]string{"route": "/"}}}
 	}
@@ -879,24 +871,21 @@ func (s *AIService) handleTrackOrder(ctx context.Context, userID uuid.UUID, lang
 
 	statusMap := map[string]string{
 		"pending":    "Pending",
-		"confirmed":  "কনফার্মড",
-		"preparing":  "তৈরি হচ্ছে",
-		"ready":      "রেডি",
-		"picked_up":  "rider নিয়েছে",
-		"on_the_way": "On the way আছে",
-		"delivered":  "Delivery সম্পন্ন",
+		"confirmed":  "Confirmed",
+		"preparing":  "Preparing",
+		"ready":      "Ready",
+		"picked_up":  "Picked up",
+		"on_the_way": "On the way",
+		"delivered":  "Delivered",
 		"cancelled":  "Cancelled",
 	}
 
-	statusBn := statusMap[latestOrder.Status]
-	if statusBn == "" {
-		statusBn = latestOrder.Status
+	statusLabel := statusMap[latestOrder.Status]
+	if statusLabel == "" {
+		statusLabel = latestOrder.Status
 	}
 
-	reply := fmt.Sprintf("your সর্বশেষ অর্ডারের status: **%s**।\n\nবিস্তারিত দেখতে order পেজে যান।", statusBn)
-	if lang == "en" {
-		reply = fmt.Sprintf("Your latest order status: **%s**.\n\nGo to orders page for details.", latestOrder.Status)
-	}
+	reply := fmt.Sprintf("Your latest order status: **%s**.\n\nGo to the orders page for details.", statusLabel)
 
 	return intentResult{
 		intent: "track",
@@ -908,19 +897,11 @@ func (s *AIService) handleTrackOrder(ctx context.Context, userID uuid.UUID, lang
 func (s *AIService) handleTrending(ctx context.Context, lang string) intentResult {
 	items, _ := s.GetTrendingItems(ctx, 5)
 	if len(items) == 0 {
-		reply := "এই মুহূর্তে ট্রেন্ডিং ডাটা পাওয়া যাচ্ছে না।"
-		if lang == "en" {
-			reply = "No trending data available right now."
-		}
-		return intentResult{intent: "trending", reply: reply}
+		return intentResult{intent: "trending", reply: "No trending data available right now."}
 	}
 
 	var sb strings.Builder
-	if lang == "en" {
-		sb.WriteString("Here's what's trending right now:\n\n")
-	} else {
-		sb.WriteString("এখন যা ট্রেন্ডিং:\n\n")
-	}
+	sb.WriteString("Here's what's trending right now:\n\n")
 
 	for i, item := range items {
 		name := fmt.Sprintf("%v", item["name"])
@@ -928,11 +909,7 @@ func (s *AIService) handleTrending(ctx context.Context, lang string) intentResul
 		sb.WriteString(fmt.Sprintf("%d. **%s** — %s\n", i+1, name, rest))
 	}
 
-	if lang == "en" {
-		sb.WriteString("\nWant to try any of these?")
-	} else {
-		sb.WriteString("\nকোনোটা ট্রাই করবেন?")
-	}
+	sb.WriteString("\nWant to try any of these?")
 
 	return intentResult{
 		intent: "trending",
@@ -953,27 +930,19 @@ func (s *AIService) handleOffers(ctx context.Context, lang string) intentResult 
 	).Scan(&campaigns)
 
 	if len(campaigns) == 0 {
-		reply := "এই মুহূর্তে কোনো বিশেষ offer চালু নেই। তবে new offer এলে আমি জানাবো!"
-		if lang == "en" {
-			reply = "No special offers available right now. I'll let you know when new ones arrive!"
-		}
-		return intentResult{intent: "offers_empty", reply: reply}
+		return intentResult{intent: "offers_empty", reply: "No special offers available right now. I'll let you know when new ones arrive!"}
 	}
 
 	var sb strings.Builder
-	if lang == "en" {
-		sb.WriteString("Current offers:\n\n")
-	} else {
-		sb.WriteString("চলমান অফারসমূহ:\n\n")
-	}
+	sb.WriteString("Current offers:\n\n")
 
 	for i, c := range campaigns {
 		if c.Type == "percentage" {
-			sb.WriteString(fmt.Sprintf("%d. **%d%% discount** — কোড: `%s`\n", i+1, c.Value/100, c.Code))
+			sb.WriteString(fmt.Sprintf("%d. **%d%% discount** — Code: `%s`\n", i+1, c.Value/100, c.Code))
 		} else if c.Type == "free_delivery" {
-			sb.WriteString(fmt.Sprintf("%d. **ফ্রি Delivery** — কোড: `%s`\n", i+1, c.Code))
+			sb.WriteString(fmt.Sprintf("%d. **Free Delivery** — Code: `%s`\n", i+1, c.Code))
 		} else {
-			sb.WriteString(fmt.Sprintf("%d. **৳%d discount** — কোড: `%s`\n", i+1, c.Value/100, c.Code))
+			sb.WriteString(fmt.Sprintf("%d. **BDT %d discount** — Code: `%s`\n", i+1, c.Value/100, c.Code))
 		}
 	}
 
@@ -1012,35 +981,20 @@ func (s *AIService) handleGeneralWithAI(ctx context.Context, msg, lang string) i
 }
 
 func (s *AIService) handleGeneral(msg, lang string) intentResult {
-	reply := "আমি ঠিক বুঝতে পারিনি। you what food খুঁজছেন, order ট্র্যাক করতে চাইছেন, নাকি অন্য something? 'Help' বলুন সব অপশন দেখতে।"
-	if lang == "en" {
-		reply = "I didn't quite understand. Are you looking for food, tracking an order, or something else? Say 'help' to see all options."
-	}
+	reply := "I didn't quite understand. Are you looking for food, tracking an order, or something else? Say 'help' to see all options."
 	return intentResult{intent: "unknown", reply: reply}
 }
 
 func (s *AIService) getSuggestions(intent, lang string) []string {
-	if lang == "en" {
-		switch intent {
-		case "greeting", "help":
-			return []string{"Suggest food", "What's trending", "Any offers?", "Track order"}
-		case "recommendation", "search":
-			return []string{"Order from #1", "Show more", "Something else"}
-		case "trending":
-			return []string{"Order now", "Suggest for me", "Any offers?"}
-		default:
-			return []string{"Suggest food", "Search", "Help"}
-		}
-	}
 	switch intent {
 	case "greeting", "help":
-		return []string{"খাবার Suggest something", "কী ট্রেন্ডিং", "কোনো অফার আছে?", "অর্ডার ট্র্যাক"}
+		return []string{"Suggest food", "What's trending", "Any offers?", "Track order"}
 	case "recommendation", "search":
-		return []string{"১ নম্বর থেকে অর্ডার", "আরো দেখাও", "অন্য কিছু"}
+		return []string{"Order from #1", "Show more", "Something else"}
 	case "trending":
-		return []string{"অর্ডার করতে চাই", "আমার জন্য Suggest something", "অফার দেখাও"}
+		return []string{"Order now", "Suggest for me", "Any offers?"}
 	default:
-		return []string{"খাবার Suggest something", "খুঁজে দাও", "Help"}
+		return []string{"Suggest food", "Search", "Help"}
 	}
 }
 
@@ -1077,9 +1031,9 @@ func containsAny(s string, keywords []string) bool {
 
 func extractSearchQuery(msg string) string {
 	removeWords := []string{
-		"search", "search", "খুঁজ", "খুঁজে", "দাও", "show", "find", "where", "পাবো", "করো", "day", "করে",
-		"my", "আমাকে", "আমাদের", "for", "bring", "একটু", "দেন", "প্লিজ", "please",
-		"show", "বের", "something", "একটা", "ভালো", "the", "me", "some", "show", "get",
+		"search", "show", "find", "where", "day",
+		"my", "for", "bring", "please",
+		"something", "the", "me", "some", "get",
 	}
 	result := msg
 	for _, w := range removeWords {

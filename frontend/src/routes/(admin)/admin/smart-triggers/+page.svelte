@@ -542,10 +542,10 @@
 								{/if}
 							</div>
 							<h2 class="text-lg sm:text-xl font-black mt-1.5">
-								{isBn ? (data.live_context.weather?.summary_bn || `${selectedCity.label}-এর লাইভ আবহাওয়া`) : (data.live_context.weather?.summary_en || `Live weather for ${selectedCity.label}`)}
+								{data.live_context.weather?.summary_en || `Live weather for ${selectedCity.label}`}
 							</h2>
 							<p class="text-xs text-emerald-100/80 mt-0.5">
-								{isBn ? (data.live_context.headline_bn || 'স্বয়ংক্রিয় স্মার্ট নোটিফিকেশন ইঞ্জিন প্রস্তুত') : 'Automated smart notification engine ready'}
+								Automated smart notification engine ready
 							</p>
 						</div>
 					</div>

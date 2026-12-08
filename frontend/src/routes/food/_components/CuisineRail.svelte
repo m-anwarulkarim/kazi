@@ -150,7 +150,7 @@
         </span>
         {#if typeof c.merchant_count === "number" && c.merchant_count > 0}
           <span class="text-[10px] text-slate-400 dark:text-slate-500 -mt-1">
-            {c.merchant_count}{isBn ? "টি" : ""}
+            {c.merchant_count}{""}
           </span>
         {/if}
       </button>

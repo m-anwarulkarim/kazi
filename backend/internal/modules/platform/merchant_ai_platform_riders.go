@@ -203,13 +203,13 @@ func (h *Handler) MerchantBookRider(w http.ResponseWriter, r *http.Request) {
 	req.DropoffAddress = strings.TrimSpace(req.DropoffAddress)
 	if req.ReceiverName == "" || req.DropoffAddress == "" {
 		merchantFixFail(w, http.StatusBadRequest, "receiver_required",
-			"Customer name and delivery address are required", "কাস্টমারের নাম ও ডেলিভারি ঠিকানা আবশ্যক")
+			"Customer name and delivery address are required", "")
 		return
 	}
 	receiverPhone, _, ok := dispatchBookNormalizePhone(req.ReceiverPhone)
 	if !ok {
 		merchantFixFail(w, http.StatusBadRequest, "invalid_phone",
-			"Enter a valid 11-digit Bangladeshi mobile number (e.g. 017XXXXXXXX)", "সঠিক ১১-ডিজিটের বাংলাদেশি ফোন নম্বর দিন (যেমন: 017XXXXXXXX)")
+			"Enter a valid 11-digit Bangladeshi mobile number (e.g. 017XXXXXXXX)", "")
 		return
 	}
 	pay := strings.ToLower(strings.TrimSpace(req.PaymentMethod))
@@ -218,11 +218,11 @@ func (h *Handler) MerchantBookRider(w http.ResponseWriter, r *http.Request) {
 	}
 	if !merchantFixParcelPayments[pay] {
 		merchantFixFail(w, http.StatusBadRequest, "invalid_payment_method",
-			"Unsupported payment method", "পেমেন্ট মেথড সমর্থিত নয়")
+			"Unsupported payment method", "")
 		return
 	}
 	if math.IsNaN(req.CODAmountBDT) || math.IsInf(req.CODAmountBDT, 0) || req.CODAmountBDT > 10_000_000 {
-		merchantFixFail(w, http.StatusBadRequest, "invalid_cod", "Invalid cash-on-delivery amount", "ক্যাশ অন ডেলিভারির পরিমাণ সঠিক নয়")
+		merchantFixFail(w, http.StatusBadRequest, "invalid_cod", "Invalid cash-on-delivery amount", "")
 		return
 	}
 
@@ -255,7 +255,7 @@ func (h *Handler) MerchantBookRider(w http.ResponseWriter, r *http.Request) {
 		canon, _, okp := dispatchBookNormalizePhone(senderPhone)
 		if !okp {
 			merchantFixFail(w, http.StatusBadRequest, "invalid_phone",
-				"Enter a valid sender mobile number (e.g. 017XXXXXXXX)", "প্রেরকের সঠিক মোবাইল নম্বর দিন (যেমন: 017XXXXXXXX)")
+				"Enter a valid sender mobile number (e.g. 017XXXXXXXX)", "")
 			return
 		}
 		senderPhone = canon
@@ -266,7 +266,7 @@ func (h *Handler) MerchantBookRider(w http.ResponseWriter, r *http.Request) {
 		}
 		if senderPhone == "" {
 			merchantFixFail(w, http.StatusBadRequest, "invalid_phone",
-				"Enter a sender mobile number", "প্রেরকের মোবাইল নম্বর দিন")
+				"Enter a sender mobile number", "")
 			return
 		}
 	}
@@ -276,7 +276,7 @@ func (h *Handler) MerchantBookRider(w http.ResponseWriter, r *http.Request) {
 	}
 	if pickupAddr == "" {
 		merchantFixFail(w, http.StatusBadRequest, "address_required",
-			"Pickup address is required (or set your store address)", "Pickup ঠিকানা আবশ্যক (অথবা স্টোরের ঠিকানা সেট করুন)")
+			"Pickup address is required (or set your store address)", "")
 		return
 	}
 
@@ -289,12 +289,12 @@ func (h *Handler) MerchantBookRider(w http.ResponseWriter, r *http.Request) {
 		pickupLat, pickupLng = *shop.Lat, *shop.Lng
 	} else {
 		merchantFixFail(w, http.StatusBadRequest, "invalid_coordinates",
-			"Pick the pickup location on the map (your store has no saved location)", "ম্যাপে Pickup লোকেশন বাছাই করুন (আপনার স্টোরের লোকেশন সেভ করা নেই)")
+			"Pick the pickup location on the map (your store has no saved location)", "")
 		return
 	}
 	if !merchantFixHasPoint(req.DropoffLat, req.DropoffLng) {
 		merchantFixFail(w, http.StatusBadRequest, "invalid_coordinates",
-			"Pick the customer's delivery location on the map", "ম্যাপে কাস্টমারের ডেলিভারি লোকেশন বাছাই করুন")
+			"Pick the customer's delivery location on the map", "")
 		return
 	}
 	if req.WeightKg <= 0 {
@@ -320,7 +320,7 @@ func (h *Handler) MerchantBookRider(w http.ResponseWriter, r *http.Request) {
 		if req.ScheduledAt.Before(now.Add(lead)) || req.ScheduledAt.After(now.Add(horizon)) {
 			merchantFixFail(w, http.StatusBadRequest, "invalid_schedule",
 				fmt.Sprintf("Schedule a pickup between %d minutes and %d days from now", int(lead.Minutes()), int(horizon.Hours()/24)),
-				fmt.Sprintf("পিকআপ এখন থেকে %d মিনিট থেকে %d দিনের মধ্যে শিডিউল করুন", int(lead.Minutes()), int(horizon.Hours()/24)))
+				"")
 			return
 		}
 		t := req.ScheduledAt.UTC()
@@ -432,20 +432,20 @@ func (h *Handler) MerchantBookRider(w http.ResponseWriter, r *http.Request) {
 		driverOut = merchantFixDriverPublic(drv.FullName, drv.VehicleType, drv.VehicleNumber)
 		h.syncDriverBusyStatus(ctx, drv.ID)
 		h.sendDispatchNotification(ctx, drv.UserID, "parcel_assigned",
-			dispatchCoreBi("New on-demand pickup", "নতুন অন-ডিমান্ড Pickup"),
+			dispatchCoreBi("New on-demand pickup", ""),
 			dispatchCoreBi(
 				fmt.Sprintf("Parcel from %s to %s. Tracking #%s, pickup PIN %s.", senderName, req.DropoffAddress, code, pickupPin),
-				fmt.Sprintf("স্টোর %s থেকে পার্সেল ডেলিভারি (Destination: %s)। ট্র্যাকিং #%s · Pickup PIN: %s", senderName, req.DropoffAddress, code, pickupPin)),
+				""),
 			map[string]interface{}{
 				"entity_type": "parcel", "entity_id": id.String(), "tracking_code": code, "pickup_pin": pickupPin,
 				"pickup_address": pickupAddr, "dropoff_address": req.DropoffAddress,
 			})
 		// The merchant is told who is coming, never the rider's phone number.
 		h.sendDispatchNotification(ctx, uid, "parcel_update",
-			dispatchCoreBi("Rider confirmed", "রাইডার নিশ্চিত হয়েছে"),
+			dispatchCoreBi("Rider confirmed", ""),
 			dispatchCoreBi(
 				fmt.Sprintf("%s is on the way to pick up #%s.", drv.FullName, code),
-				fmt.Sprintf("আপনার ট্র্যাকিং #%s-এর জন্য %s Pickupে আসছেন।", code, drv.FullName)),
+				""),
 			map[string]interface{}{"entity_type": "parcel", "entity_id": id.String(), "driver_name": drv.FullName})
 	}
 	h.writeAudit(r, "merchant.book_rider", "parcel", id.String(), map[string]interface{}{
@@ -457,14 +457,14 @@ func (h *Handler) MerchantBookRider(w http.ResponseWriter, r *http.Request) {
 	_ = h.db.WithContext(ctx).Raw(fmt.Sprintf(`SELECT COUNT(*) FROM drivers WHERE status IN ('online','busy') AND deleted_at IS NULL AND is_verified = true
 		AND current_location IS NOT NULL AND last_location_update > now() - interval '%d minutes'`, dispatchCoreFreshLocation)).Scan(&onlineCount)
 
-	msg := dispatchCoreBi("Rider request sent. We are finding the nearest rider.", "রাইডার রিকোয়েস্ট পাঠানো হয়েছে। কাছের রাইডার খোঁজা হচ্ছে।")
+	msg := dispatchCoreBi("Rider request sent. We are finding the nearest rider.", "")
 	if scheduledAt != nil {
-		msg = dispatchCoreBi("Delivery scheduled. A rider is assigned shortly before pickup.", "ডেলিভারি শিডিউল হয়েছে। পিকআপের একটু আগে রাইডার নির্ধারিত হবে।")
+		msg = dispatchCoreBi("Delivery scheduled. A rider is assigned shortly before pickup.", "")
 	}
 	if assigned != nil {
 		msg = dispatchCoreBi(
 			fmt.Sprintf("Rider %s is confirmed for pickup!", assigned.Driver.FullName),
-			fmt.Sprintf("রাইডার %s Pickupের জন্য নিশ্চিত হয়েছেন!", assigned.Driver.FullName))
+			"")
 	}
 	response.Success(w, http.StatusCreated, msg, map[string]interface{}{
 		"id":                    id,

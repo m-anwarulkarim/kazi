@@ -26,33 +26,33 @@ type TasteOption struct {
 }
 
 var TasteCatalog = []TasteOption{
-	{Key: "biryani", LabelBn: "কাচ্চি ও বিরিয়ানি", LabelEn: "Biryani & Kacchi", Emoji: ""},
-	{Key: "burger", LabelBn: "বার্গার ও ফ্রাই", LabelEn: "Burgers & Fries", Emoji: ""},
-	{Key: "pizza", LabelBn: "পিৎজা ও পাস্তা", LabelEn: "Pizza & Pasta", Emoji: ""},
-	{Key: "kebab", LabelBn: "কাবাব ও গ্রিল", LabelEn: "Kebab & Grill", Emoji: ""},
-	{Key: "chicken", LabelBn: "ফ্রাইড চিকেন", LabelEn: "Fried Chicken", Emoji: ""},
-	{Key: "deshi", LabelBn: "দেশি ও খিচুড়ি", LabelEn: "Deshi & Khichuri", Emoji: ""},
-	{Key: "asian", LabelBn: "চাইনিজ ও থাই", LabelEn: "Asian & Noodles", Emoji: ""},
-	{Key: "healthy", LabelBn: "হেলদি ও সালাদ", LabelEn: "Healthy & Salads", Emoji: ""},
-	{Key: "sweets", LabelBn: "মিষ্টি ও ডেজার্ট", LabelEn: "Sweets & Desserts", Emoji: ""},
-	{Key: "coffee", LabelBn: "কফি, চা ও জুস", LabelEn: "Coffee & Drinks", Emoji: ""},
-	{Key: "spicy", LabelBn: "ঝাল ও নাগা", LabelEn: "Extra Spicy", Emoji: ""},
-	{Key: "breakfast", LabelBn: "নাস্তা ও পরোটা", LabelEn: "Breakfast", Emoji: ""},
+	{Key: "biryani", LabelBn: "", LabelEn: "Biryani & Kacchi", Emoji: ""},
+	{Key: "burger", LabelBn: "", LabelEn: "Burgers & Fries", Emoji: ""},
+	{Key: "pizza", LabelBn: "", LabelEn: "Pizza & Pasta", Emoji: ""},
+	{Key: "kebab", LabelBn: "", LabelEn: "Kebab & Grill", Emoji: ""},
+	{Key: "chicken", LabelBn: "", LabelEn: "Fried Chicken", Emoji: ""},
+	{Key: "deshi", LabelBn: "", LabelEn: "Deshi & Khichuri", Emoji: ""},
+	{Key: "asian", LabelBn: "", LabelEn: "Asian & Noodles", Emoji: ""},
+	{Key: "healthy", LabelBn: "", LabelEn: "Healthy & Salads", Emoji: ""},
+	{Key: "sweets", LabelBn: "", LabelEn: "Sweets & Desserts", Emoji: ""},
+	{Key: "coffee", LabelBn: "", LabelEn: "Coffee & Drinks", Emoji: ""},
+	{Key: "spicy", LabelBn: "", LabelEn: "Extra Spicy", Emoji: ""},
+	{Key: "breakfast", LabelBn: "", LabelEn: "Breakfast", Emoji: ""},
 }
 
 var cuisineKeywords = map[string][]string{
-	"biryani":   {"biryani", "biriyani", "kacchi", "kachi", "tehari", "polao", "morog", "moghul", "mughlai", "কাচ্চি", "বিরিয়ানি", "বিরিয়ানি", "তেহারি", "পোলাও", "মোরগ", "মোগলাই"},
-	"burger":    {"burger", "smash", "fries", "patty", "cheeseburger", "sandwich", "sub", "বার্গার", "ফ্রাই", "স্যান্ডউইচ"},
-	"pizza":     {"pizza", "pasta", "margherita", "pepperoni", "italian", "lasagna", "পিৎজা", "পিজ্জা", "পাস্তা"},
-	"kebab":     {"kebab", "kabab", "grill", "shawarma", "tikka", "tandoori", "bbq", "reshmi", "sheek", "কাবাব", "গ্রিল", "শাওয়ারমা", "শাওয়ারমা", "টিকা", "তন্দুরি"},
-	"chicken":   {"chicken", "wings", "fried chicken", "broast", "crispy", "nuggets", "চিকেন", "ফ্রাইড", "উইংস"},
-	"deshi":     {"deshi", "desi", "bhorta", "khichuri", "bhuna", "ilish", "dal", "bengali", "bangla", "curry", "rice", "দেশি", "ভর্তা", "খিচুড়ি", "খিচুড়ি", "ভুনা", "ইলিশ", "ভাত", "বাংলা"},
-	"asian":     {"chinese", "thai", "noodles", "chowmein", "ramen", "momo", "dumpling", "sushi", "wonton", "soup", "চাইনিজ", "থাই", "নুডলস", "মোমো", "রামেন", "স্যুপ"},
-	"healthy":   {"healthy", "salad", "diet", "bowl", "keto", "low oil", "protein", "acai", "fit", "হেলদি", "সালাদ", "ডায়েট", "ডায়েট"},
-	"sweets":    {"sweet", "dessert", "cake", "ice cream", "doi", "mishti", "pastry", "brownie", "waffle", "মিষ্টি", "দই", "কেক", "আইসক্রিম", "ডেজার্ট"},
-	"coffee":    {"coffee", "tea", "cha", "juice", "lassi", "shake", "smoothie", "drink", "boba", "কফি", "চা", "জুস", "লাচ্ছি", "শেক"},
-	"spicy":     {"spicy", "jhal", "naga", "hot", "chili", "chilli", "ঝাল", "নাগা", "স্পাইসি"},
-	"breakfast": {"breakfast", "paratha", "nihari", "roti", "egg", "omelette", "halua", "নাস্তা", "পরোটা", "নিহারি", "রুটি", "ডিম"},
+	"biryani":   {"biryani", "biriyani", "kacchi", "kachi", "tehari", "polao", "morog", "moghul", "mughlai"},
+	"burger":    {"burger", "smash", "fries", "patty", "cheeseburger", "sandwich", "sub"},
+	"pizza":     {"pizza", "pasta", "margherita", "pepperoni", "italian", "lasagna"},
+	"kebab":     {"kebab", "kabab", "grill", "shawarma", "tikka", "tandoori", "bbq", "reshmi", "sheek"},
+	"chicken":   {"chicken", "wings", "fried chicken", "broast", "crispy", "nuggets"},
+	"deshi":     {"deshi", "desi", "bhorta", "khichuri", "bhuna", "ilish", "dal", "bengali", "bangla", "curry", "rice"},
+	"asian":     {"chinese", "thai", "noodles", "chowmein", "ramen", "momo", "dumpling", "sushi", "wonton", "soup"},
+	"healthy":   {"healthy", "salad", "diet", "bowl", "keto", "low oil", "protein", "acai", "fit"},
+	"sweets":    {"sweet", "dessert", "cake", "ice cream", "doi", "mishti", "pastry", "brownie", "waffle"},
+	"coffee":    {"coffee", "tea", "cha", "juice", "lassi", "shake", "smoothie", "drink", "boba"},
+	"spicy":     {"spicy", "jhal", "naga", "hot", "chili", "chilli"},
+	"breakfast": {"breakfast", "paratha", "nihari", "roti", "egg", "omelette", "halua"},
 }
 
 var eventWeights = map[string]float64{
@@ -312,7 +312,7 @@ func (h *Handler) SendMyTestSmartNotification(w http.ResponseWriter, r *http.Req
 		response.Error(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	response.Success(w, http.StatusCreated, "স্মার্ট নোটিফিকেশন পাঠানো হয়েছে!", preview)
+	response.Success(w, http.StatusCreated, "Smart notification sent!", preview)
 }
 
 func (h *Handler) GetMySmartNotificationHistory(w http.ResponseWriter, r *http.Request) {
@@ -586,7 +586,7 @@ func (h *Handler) UpdateUserTastePreferences(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	response.Success(w, http.StatusOK, "আপনার খাবারের পছন্দ সংরক্ষিত হয়েছে!", map[string]interface{}{
+	response.Success(w, http.StatusOK, "Your food preferences have been saved!", map[string]interface{}{
 		"preferred_cuisines": clean,
 		"smart_notif_opt_in": optIn,
 	})
@@ -784,7 +784,7 @@ func (h *Handler) GetPersonalizedFeed(w http.ResponseWriter, r *http.Request) {
 		haystack := strings.ToLower(d.Name + " " + d.NameBn + " " + d.Description + " " + d.RestaurantName + " " + strings.Join(d.DietaryTags, " "))
 		dishTags := inferCuisineTags(haystack)
 		score := d.RatingAvg*2.0 + math.Max(0, 6.0-d.DistanceKm)
-		reasonBn := fmt.Sprintf("%s-এর সেরা পছন্দ", labelBn)
+		reasonBn := fmt.Sprintf("Top pick for %s", labelEn)
 		reasonEn := fmt.Sprintf("Top pick for %s", labelEn)
 		badgeBn := labelBn
 		badgeEn := labelEn
@@ -851,24 +851,24 @@ func (h *Handler) GetPersonalizedFeed(w http.ResponseWriter, r *http.Request) {
 		}
 
 		if matchedSearch != "" {
-			reasonBn = fmt.Sprintf("আপনি \"%s\" খুঁজেছিলেন", matchedSearch)
+			reasonBn = fmt.Sprintf("Matched your \"%s\" search", matchedSearch)
 			reasonEn = fmt.Sprintf("Matched your \"%s\" search", matchedSearch)
-			badgeBn = "আপনার সার্চ ম্যাচ"
+			badgeBn = "Search Match"
 			badgeEn = "Search Match"
 		} else if matchedPref != "" {
-			reasonBn = fmt.Sprintf("আপনার পছন্দের %s", tasteLabelBn(matchedPref))
+			reasonBn = fmt.Sprintf("Matches your %s taste", tasteLabelEn(matchedPref))
 			reasonEn = fmt.Sprintf("Matches your %s taste", tasteLabelEn(matchedPref))
-			badgeBn = "আপনার পছন্দ"
+			badgeBn = "Your Taste"
 			badgeEn = "Your Taste"
 		} else if bestLearnedTag != "" {
-			reasonBn = fmt.Sprintf("আপনার আগ্রহ অনুযায়ী (%s)", tasteLabelBn(bestLearnedTag))
+			reasonBn = fmt.Sprintf("Picked for you (%s)", tasteLabelEn(bestLearnedTag))
 			reasonEn = fmt.Sprintf("Picked for you (%s)", tasteLabelEn(bestLearnedTag))
-			badgeBn = "আপনার জন্য"
+			badgeBn = "For You"
 			badgeEn = "For You"
 		} else if orderedMerchantCounts[d.MerchantID] > 0 {
-			reasonBn = "আগেও এখান থেকে অর্ডার করেছেন"
+			reasonBn = "Ordered here before"
 			reasonEn = "Ordered here before"
-			badgeBn = "রি-অর্ডার ফেভারিট"
+			badgeBn = "Order Again"
 			badgeEn = "Order Again"
 		}
 		reason := reasonEn
@@ -981,7 +981,7 @@ func (h *Handler) GetPersonalizedFeed(w http.ResponseWriter, r *http.Request) {
 		reason := merchantDishReason[m.ID]
 		if reason == "" {
 			if isBn {
-				reason = fmt.Sprintf("%s-এ জনপ্রিয়", labelBn)
+				reason = fmt.Sprintf("Popular for %s", labelEn)
 			} else {
 				reason = fmt.Sprintf("Popular for %s", labelEn)
 			}
@@ -991,7 +991,7 @@ func (h *Handler) GetPersonalizedFeed(w http.ResponseWriter, r *http.Request) {
 			if len(tLower) >= 2 && strings.Contains(haystack, tLower) {
 				score += 22.0
 				if isBn {
-					reason = fmt.Sprintf("আপনার সার্চ \"%s\"-এর সেরা রেস্তোরাঁ", term)
+					reason = fmt.Sprintf("Top match for \"%s\"", term)
 				} else {
 					reason = fmt.Sprintf("Top match for \"%s\"", term)
 				}
@@ -1002,7 +1002,7 @@ func (h *Handler) GetPersonalizedFeed(w http.ResponseWriter, r *http.Request) {
 			score += math.Min(float64(cnt)*5.0, 15.0)
 			if merchantDishReason[m.ID] == "" {
 				if isBn {
-					reason = "আপনার নিয়মিত পছন্দের রেস্তোরাঁ"
+					reason = "One of your favorites"
 				} else {
 					reason = "One of your favorites"
 				}

@@ -301,7 +301,7 @@ class NotificationStore {
 				description: normalized.message,
 				duration: 6000,
 				action: {
-					label: 'দেখুন →',
+					label: 'View →',
 					onClick: () => goto(linkUrl)
 				}
 			});

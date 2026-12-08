@@ -117,9 +117,9 @@
 
 		<div class="grid grid-cols-3 gap-1 rounded-lg bg-slate-100 p-0.5 dark:bg-slate-800/80">
 			{#each [
-				{ k: 'all', en: 'All', bn: 'সব' },
-				{ k: 'active', en: 'Active', bn: 'সক্রিয়' },
-				{ k: 'inactive', en: 'Paused', bn: 'বন্ধ' }
+				{ k: 'all', en: 'All', bn: '' },
+				{ k: 'active', en: 'Active', bn: '' },
+				{ k: 'inactive', en: 'Paused', bn: '' }
 			] as st}
 				<button
 					type="button"
@@ -140,9 +140,7 @@
 			<div class="sticky top-0 z-10 mb-1 flex items-center gap-2 rounded-xl border border-emerald-400 bg-emerald-600 px-2.5 py-2 text-[11px] font-bold text-white shadow-md">
 				<ArrowDownToLine class="h-3.5 w-3.5 shrink-0 animate-bounce" />
 				<span class="truncate">
-					{isBn
-						? `"${store.draggingDriver.driver.name}" কে যেকোনো জোনের ওপর ছাড়ুন`
-						: `Drop "${store.draggingDriver.driver.name}" onto any zone`}
+					{`Drop "${store.draggingDriver.driver.name}" onto any zone`}
 				</span>
 			</div>
 		{/if}
@@ -197,7 +195,7 @@
 						{#if isDropHover}
 							<span class="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] font-bold text-white shrink-0">
 								<ArrowDownToLine class="h-3 w-3" />
-								{isBn ? 'এখানে ছাড়ুন' : 'Drop here'}
+								{'Drop here'}
 							</span>
 						{:else}
 							<div
@@ -221,7 +219,7 @@
 						</span>
 						<button
 							type="button"
-							title={isBn ? 'রাইডার দেখুন ও ড্র্যাগ করে জোন বদলান' : 'Open Riders tab to drag & reassign'}
+							title={'Open Riders tab to drag & reassign'}
 							onclick={(e) => {
 								e.stopPropagation();
 								store.selectZone(z, true);

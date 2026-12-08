@@ -89,11 +89,11 @@ func (s *logisticsService) notifyNearbyDriversForRide(ctx context.Context, r *mo
 			`, offlineClause), offlineArgs...).Scan(&nearbyDrivers)
 		}
 
-		pAddress := "Pickup পয়েন্ট"
+		pAddress := "Pickup Point"
 		if ride.PickupAddress != nil && *ride.PickupAddress != "" {
 			pAddress = *ride.PickupAddress
 		}
-		dAddress := "Destination পয়েন্ট"
+		dAddress := "Destination Point"
 		if ride.DropoffAddress != nil && *ride.DropoffAddress != "" {
 			dAddress = *ride.DropoffAddress
 		}
@@ -104,11 +104,11 @@ func (s *logisticsService) notifyNearbyDriversForRide(ctx context.Context, r *mo
 			}
 			notifType := "ride_requested"
 			title := "New Ride Request!"
-			bodyText := fmt.Sprintf("Pickup: %s → Destination: %s · ৳%d | Pickup: %s → Drop: %s · ৳%d", pAddress, dAddress, fareBDT, pAddress, dAddress, fareBDT)
+			bodyText := fmt.Sprintf("Pickup: %s → Drop: %s · BDT %d", pAddress, dAddress, fareBDT)
 			if isFallback {
 				notifType = "ride_opportunity"
 				title = "Passenger Ride Nearby!"
-				bodyText = fmt.Sprintf("Pickup: %s (ভাড়া: ৳%d)। এখনই অনলাইনে গিয়ে রিকোয়েস্টটি দেখুন! | Pickup: %s (Fare: ৳%d). Go online now to view request!", pAddress, fareBDT, pAddress, fareBDT)
+				bodyText = fmt.Sprintf("Pickup: %s (Fare: BDT %d). Go online now to view request!", pAddress, fareBDT)
 			}
 
 			dataMap := map[string]interface{}{
@@ -166,25 +166,25 @@ func (s *logisticsService) RequestRide(ctx context.Context, riderID uuid.UUID, r
 				"cancel_reason": "no_driver_found",
 			})
 		} else {
-			return nil, newRideError(http.StatusConflict, "আপনার ইতিমধ্যে একটি সক্রিয় রাইড চলছে", "You already have an active ride")
+			return nil, newRideError(http.StatusConflict, "", "You already have an active ride")
 		}
 	}
 
 	pickupLat, pickupLng := req.PickupLat, req.PickupLng
 	dropoffLat, dropoffLng := req.DropoffLat, req.DropoffLng
 	if !isValidBangladeshCoord(pickupLat, pickupLng) {
-		return nil, errors.New("Pickup অবস্থানটি বাংলাদেশ সার্ভিস জোনের বাইরে বা অবৈধ স্থানাঙ্ক")
+		return nil, errors.New("pickup location is outside the Bangladesh service zone or has invalid coordinates")
 	}
 	if !isValidBangladeshCoord(dropoffLat, dropoffLng) {
-		return nil, errors.New("Destination অবস্থানটি বাংলাদেশ সার্ভিস জোনের বাইরে বা অবৈধ স্থানাঙ্ক")
+		return nil, errors.New("destination location is outside the Bangladesh service zone or has invalid coordinates")
 	}
 
 	distKm := haversineDistance(pickupLat, pickupLng, dropoffLat, dropoffLng)
 	if distKm < 0.20 {
-		return nil, errors.New("Pickup ও Destination অবস্থান অত্যন্ত কাছাকাছি (কমপক্ষে ২০০ মিটার দূরত্ব হতে হবে)")
+		return nil, errors.New("pickup and destination are too close (minimum distance is 200 meters)")
 	}
 	if distKm > 250.0 {
-		return nil, errors.New("রাইড-হেইলিংয়ের সর্বোচ্চ দূরত্ব ২৫০ কিমি অতিক্রম করেছে")
+		return nil, errors.New("maximum ride-hailing distance of 250 km exceeded")
 	}
 
 	// Approximate realistic road routing distance for Bangladesh cities
@@ -201,8 +201,8 @@ func (s *logisticsService) RequestRide(ctx context.Context, riderID uuid.UUID, r
 	// Price-change protection: if surge kicked in and fare increased significantly since user checked estimate
 	if req.ExpectedFare != nil && *req.ExpectedFare > 0 {
 		diff := fare.TotalFare - *req.ExpectedFare
-		if diff > 500 { // more than ৳5 increase
-			return nil, fmt.Errorf("ভাড়া পরিবর্তিত হয়েছে (পূর্বে ছিল ৳%d, বর্তমানে ৳%d)। নতুন ভাড়ায় নিশ্চিত করতে আবার ক্লিক করুন।", *req.ExpectedFare/100, fare.TotalFare/100)
+		if diff > 500 { // more than BDT 5 increase
+			return nil, fmt.Errorf("fare has changed (previously BDT %d, now BDT %d). Please click again to confirm with the new fare", *req.ExpectedFare/100, fare.TotalFare/100)
 		}
 	}
 
@@ -214,16 +214,16 @@ func (s *logisticsService) RequestRide(ctx context.Context, riderID uuid.UUID, r
 	case "cash", "wallet", "bkash", "nagad", "card", "stripe", "apple_pay", "google_pay":
 		// valid
 	default:
-		return nil, errors.New("অবৈধ পেমেন্ট মেথড (ক্যাশ, কাজী ওয়ালেট বা বিকাশ নির্বাচন করুন)")
+		return nil, errors.New("invalid payment method (select Cash, Kazi Wallet, or bKash)")
 	}
 
 	if payMethod == "wallet" {
 		var w models.Wallet
 		if err := s.db.WithContext(ctx).Where("user_id = ? AND is_active = true", riderID).First(&w).Error; err != nil {
-			return nil, errors.New("আপনার কোনো সক্রিয় ওয়ালেট নেই — ওয়ালেট তৈরি বা টপ-আপ করুন")
+			return nil, errors.New("you do not have an active wallet — please create or top up your wallet")
 		}
 		if w.Balance < fare.TotalFare {
-			return nil, fmt.Errorf("আপনার ওয়ালেটে পর্যাপ্ত ব্যালেন্স নেই (প্রয়োজন ৳%d, বর্তমান ব্যালেন্স ৳%d)। ওয়ালেট টপ-আপ করুন অথবা ক্যাশ বেছে নিন।", fare.TotalFare/100, w.Balance/100)
+			return nil, fmt.Errorf("insufficient wallet balance (required BDT %d, current balance BDT %d). Please top up your wallet or select Cash", fare.TotalFare/100, w.Balance/100)
 		}
 	}
 
@@ -271,10 +271,10 @@ func (s *logisticsService) RequestRide(ctx context.Context, riderID uuid.UUID, r
 
 	if err := s.repo.CreateRideTrip(ctx, ride); err != nil {
 		if isUniqueViolation(err) {
-			return nil, newRideError(http.StatusConflict, "আপনার ইতিমধ্যে একটি সক্রিয় রাইড চলছে", "You already have an active ride")
+			return nil, newRideError(http.StatusConflict, "", "You already have an active ride")
 		}
 		log.Printf("logistics: create ride failed: %v", err)
-		return nil, newRideError(http.StatusInternalServerError, "রাইড তৈরি করা যায়নি, আবার চেষ্টা করুন", "Could not create the ride, please try again")
+		return nil, newRideError(http.StatusInternalServerError, "", "Could not create the ride, please try again")
 	}
 
 	// Auto-assign nearest driver if enabled, otherwise just broadcast
@@ -296,18 +296,18 @@ func (s *logisticsService) GetRideEstimate(ctx context.Context, req *RequestRide
 	pickupLat, pickupLng := req.PickupLat, req.PickupLng
 	dropoffLat, dropoffLng := req.DropoffLat, req.DropoffLng
 	if !isValidBangladeshCoord(pickupLat, pickupLng) {
-		return nil, errors.New("Pickup অবস্থানটি বাংলাদেশ সার্ভিস জোনের বাইরে বা অবৈধ স্থানাঙ্ক")
+		return nil, errors.New("pickup location is outside the Bangladesh service zone or has invalid coordinates")
 	}
 	if !isValidBangladeshCoord(dropoffLat, dropoffLng) {
-		return nil, errors.New("Destination অবস্থানটি বাংলাদেশ সার্ভিস জোনের বাইরে বা অবৈধ স্থানাঙ্ক")
+		return nil, errors.New("destination location is outside the Bangladesh service zone or has invalid coordinates")
 	}
 
 	distKm := haversineDistance(pickupLat, pickupLng, dropoffLat, dropoffLng)
 	if distKm < 0.20 {
-		return nil, errors.New("Pickup ও Destination অবস্থান অত্যন্ত কাছাকাছি (কমপক্ষে ২০০ মিটার দূরত্ব হতে হবে)")
+		return nil, errors.New("pickup and destination are too close (minimum distance is 200 meters)")
 	}
 	if distKm > 250.0 {
-		return nil, errors.New("রাইড-হেইলিংয়ের সর্বোচ্চ দূরত্ব ২৫০ কিমি অতিক্রম করেছে")
+		return nil, errors.New("maximum ride-hailing distance of 250 km exceeded")
 	}
 
 	roadDistKm := math.Round(distKm*1.30*100) / 100
@@ -327,7 +327,7 @@ func (s *logisticsService) GetRideEstimate(ctx context.Context, req *RequestRide
 func (s *logisticsService) GetRideByID(ctx context.Context, rideID, requesterUserID uuid.UUID) (*models.RideTrip, error) {
 	ride, err := s.repo.GetRideTripByID(ctx, rideID)
 	if err != nil || ride == nil {
-		return nil, errors.New("রাইড খুঁজে পাওয়া যায়নি")
+		return nil, errors.New("ride not found")
 	}
 	if ride.RiderID == requesterUserID {
 		return sanitizeRideForPassenger(ride), nil
@@ -336,7 +336,7 @@ func (s *logisticsService) GetRideByID(ctx context.Context, rideID, requesterUse
 	if driver != nil && ride.DriverID != nil && *ride.DriverID == driver.ID {
 		return sanitizeRideForDriver(ride, true), nil
 	}
-	return nil, errors.New("এই রাইড দেখার অনুমতি নেই")
+	return nil, errors.New("not authorized to view this ride")
 }
 
 // driverMatchCoord resolves the coordinate used to match a driver against nearby ride requests.
@@ -418,7 +418,7 @@ func (s *logisticsService) GetDriverActiveRide(ctx context.Context, driverID uui
 func (s *logisticsService) AcceptRide(ctx context.Context, driverID, rideID uuid.UUID) (*models.RideTrip, error) {
 	driver, err := s.repo.FindDriverByID(ctx, driverID)
 	if err != nil || driver == nil {
-		return nil, newRideError(http.StatusNotFound, "ড্রাইভার প্রোফাইল পাওয়া যায়নি", "Driver profile not found")
+		return nil, newRideError(http.StatusNotFound, "", "Driver profile not found")
 	}
 	if err := checkDriverEligibility(driver); err != nil {
 		return nil, err
@@ -426,23 +426,23 @@ func (s *logisticsService) AcceptRide(ctx context.Context, driverID, rideID uuid
 
 	// A driver can only hold one trip at a time (ride or in-progress delivery)
 	if s.driverHasActiveRide(ctx, driverID) {
-		return nil, newRideError(http.StatusConflict, "আপনার ইতিমধ্যে একটি সক্রিয় রাইড চলছে — সেটি সম্পন্ন করে নতুন রাইড নিন", "You already have an active ride — finish it before accepting a new one")
+		return nil, newRideError(http.StatusConflict, "", "You already have an active ride — finish it before accepting a new one")
 	}
 	if s.driverIsCarryingDelivery(ctx, driverID) {
-		return nil, newRideError(http.StatusConflict, "আপনি একটি ডেলিভারি করছেন — সেটি সম্পন্ন করে রাইড নিন", "You are on a delivery — finish it before accepting a ride")
+		return nil, newRideError(http.StatusConflict, "", "You are on a delivery — finish it before accepting a ride")
 	}
 
 	ride, err := s.repo.GetRideTripByID(ctx, rideID)
 	if err != nil || ride == nil {
-		return nil, newRideError(http.StatusNotFound, "রাইড খুঁজে পাওয়া যায়নি", "Ride not found")
+		return nil, newRideError(http.StatusNotFound, "", "Ride not found")
 	}
 
 	// Check if this driver previously cancelled this ride
 	if isDriverInCancelledList(ride.Metadata, driverID) {
-		return nil, newRideError(http.StatusConflict, "আপনি পূর্বে এই রাইডটি বাতিল করেছেন, তাই পুনরায় গ্রহণ করতে পারবেন না", "You cancelled this ride earlier and cannot accept it again")
+		return nil, newRideError(http.StatusConflict, "", "You cancelled this ride earlier and cannot accept it again")
 	}
 	if ride.RiderID == driver.UserID {
-		return nil, newRideError(http.StatusConflict, "নিজের বুক করা রাইড নিজে গ্রহণ করা যাবে না", "You cannot accept your own ride booking")
+		return nil, newRideError(http.StatusConflict, "", "You cannot accept your own ride booking")
 	}
 	// A ride with no explicit payment method is treated as cash (matches finance settlement).
 	if ride.PaymentMethod == nil || strings.TrimSpace(*ride.PaymentMethod) == "" || isCashMethod(ride.PaymentMethod) {
@@ -453,7 +453,7 @@ func (s *logisticsService) AcceptRide(ctx context.Context, driverID, rideID uuid
 
 	// Verify vehicle type compatibility
 	if driver.VehicleType != nil && !rideMatchesDriverVehicle(*driver.VehicleType, ride.VehicleType) {
-		return nil, fmt.Errorf("আপনার নিবন্ধিত বাহনের ধরন (%s) দিয়ে এই %s রাইড গ্রহণ করা যাবে না", *driver.VehicleType, ride.VehicleType)
+		return nil, fmt.Errorf("your registered vehicle type (%s) cannot accept this %s ride", *driver.VehicleType, ride.VehicleType)
 	}
 
 	// Atomic compare-and-swap accept (race-condition safe)
@@ -462,7 +462,7 @@ func (s *logisticsService) AcceptRide(ctx context.Context, driverID, rideID uuid
 		return nil, err
 	}
 	if !accepted {
-		return nil, errors.New("দুঃখিত! রাইডটি ইতিমধ্যে অন্য ড্রাইভার গ্রহণ করেছে বা বাতিল হয়ে গেছে")
+		return nil, errors.New("sorry, this ride has already been accepted by another driver or cancelled")
 	}
 
 	// Mark driver busy
@@ -470,7 +470,7 @@ func (s *logisticsService) AcceptRide(ctx context.Context, driverID, rideID uuid
 
 	// Notify passenger
 	if s.producer != nil {
-		driverName := "আপনার ড্রাইভার"
+		driverName := "Your driver"
 		if driver.User != nil && driver.User.FullName != "" {
 			driverName = driver.User.FullName
 		}
@@ -478,7 +478,7 @@ func (s *logisticsService) AcceptRide(ctx context.Context, driverID, rideID uuid
 			_ = s.producer.Publish(context.Background(), events.TopicNotificationSend, passengerID.String(), events.NotificationPayload{
 				UserID:  passengerID.String(),
 				Title:   "Ride Confirmed!",
-				Message: dName + " আপনার রাইডটি গ্রহণ করেছেন। | " + dName + " has accepted your ride and is on the way.",
+				Message: dName + " has accepted your ride and is on the way.",
 				Type:    "RIDE_ACCEPTED",
 				Channel: "push",
 			})
@@ -487,7 +487,7 @@ func (s *logisticsService) AcceptRide(ctx context.Context, driverID, rideID uuid
 
 	updated, err := s.repo.GetRideTripByID(ctx, rideID)
 	if err != nil || updated == nil {
-		return nil, errors.New("রাইড লোড করা যায়নি")
+		return nil, errors.New("failed to load ride")
 	}
 	return sanitizeRideForDriver(updated, true), nil
 }

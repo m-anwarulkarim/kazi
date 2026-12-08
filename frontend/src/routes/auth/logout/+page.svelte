@@ -25,7 +25,7 @@
 </script>
 
 <svelte:head>
-	<title>লগআউট হচ্ছে... | KAZI SuperApp</title>
+	<title>Logging out... | KAZI SuperApp</title>
 </svelte:head>
 
 <div class="min-h-[60vh] flex flex-col items-center justify-center gap-4 px-4">
@@ -34,6 +34,6 @@
 	</div>
 	<div class="flex items-center gap-2 text-slate-700 dark:text-slate-200 font-bold text-base">
 		<Loader2 class="w-4 h-4 animate-spin text-violet-600" />
-		<span>সেশন নিরাপদে লগআউট হচ্ছে...</span>
+		<span>Signing out securely...</span>
 	</div>
 </div>

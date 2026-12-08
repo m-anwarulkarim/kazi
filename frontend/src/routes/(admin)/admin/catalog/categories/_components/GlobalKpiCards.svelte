@@ -27,7 +27,7 @@
         <p
           class="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500"
         >
-          মোট গ্লোবাল ক্যাটাগরি
+          Total Global Categories
         </p>
         <p
           class="text-2xl font-black text-slate-900 dark:text-slate-100 mt-0.5"
@@ -62,7 +62,7 @@
         <p
           class="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500"
         >
-          সক্রিয় হোমপেজ
+          Active on Homepage
         </p>
         <p
           class="text-2xl font-black text-emerald-600 dark:text-emerald-400 mt-0.5"
@@ -97,7 +97,7 @@
         <p
           class="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500"
         >
-          নিষ্ক্রিয়
+          Inactive
         </p>
         <p
           class="text-2xl font-black text-rose-600 dark:text-rose-400 mt-0.5"
@@ -125,7 +125,7 @@
         <p
           class="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500"
         >
-          সংযুক্ত স্টোর ম্যাপিং
+          Linked Store Mappings
         </p>
         <p
           class="text-2xl font-black text-slate-900 dark:text-slate-100 mt-0.5"

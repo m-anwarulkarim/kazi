@@ -60,7 +60,7 @@
       const up = await api.upload<{ url: string }>("/upload?folder=shopforme", fd);
       if (up.success && up.data?.url) {
         refImageUrl = up.data.url;
-        toast.success(isBn ? "রেফারেন্স ছবি আপলোড হয়েছে" : "Reference photo uploaded");
+        toast.success("Reference photo uploaded");
       }
     } finally {
       uploading = false;
@@ -70,7 +70,7 @@
   async function submitRequest(e: SubmitEvent) {
     e.preventDefault();
     if (!auth.isLoggedIn) {
-      toast.error(isBn ? "অনুরোধ করতে লগইন করুন" : "Please sign in first");
+      toast.error("Please sign in first");
       return;
     }
     submitting = true;
@@ -87,7 +87,7 @@
         delivery_lng: userLocation.lng,
       });
       if (res.success) {
-        toast.success(isBn ? "Shop for Me অনুরোধ তৈরি হয়েছে!" : "Shop for Me request submitted!");
+        toast.success("Shop for Me request submitted!");
         storeName = "";
         storeAddress = "";
         itemDescription = "";
@@ -104,7 +104,7 @@
   async function approveShelfQuote(id: string) {
     const res = await api.post(`/shop-for-me/${id}/approve`, {});
     if (res.success) {
-      toast.success(isBn ? "দাম অ্যাপ্রুভ হয়েছে — শপার এখন কিনে ডেলিভারি দেবে!" : "Price approved — shopper is purchasing now!");
+      toast.success("Price approved — shopper is purchasing now!");
       await loadMyRequests();
     }
   }
@@ -113,7 +113,7 @@
 </script>
 
 <svelte:head>
-  <title>{isBn ? "Shop for Me — পার্সোনাল শপার" : "Shop for Me — Personal Shopper"} | KAZI</title>
+  <title>{"Shop for Me — Personal Shopper"} | KAZI</title>
 </svelte:head>
 
 <CameraOrFilePicker bind:open={pickerOpen} onSelectFile={handleRefPhoto} />
@@ -122,15 +122,13 @@
   <header class="space-y-1">
     <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 text-[11px] font-black">
       <Sparkles class="w-3.5 h-3.5" />
-      {isBn ? "যেকোনো লোকাল দোকান থেকে" : "From Any Local Store"}
+      {"From Any Local Store"}
     </span>
     <h1 class="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight">
       Shop for Me
     </h1>
     <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
-      {isBn
-        ? "যেকোনো আন-লিস্টেড দোকান থেকেও জিনিস আনান — শপার দোকানে গিয়ে সেলফের লাইভ ছবি ও আসল দাম পাঠাবে, আপনি ১ ক্লিকে অ্যাপ্রুভ করলেই কিনে নিয়ে আসবে।"
-        : "Request items from any local store — your personal shopper sends a live shelf photo & exact price for your 1-tap approval before purchase."}
+      {"Request items from any local store — your personal shopper sends a live shelf photo & exact price for your 1-tap approval before purchase."}
     </p>
   </header>
 
@@ -141,19 +139,19 @@
     >
       <h2 class="text-sm font-black text-slate-900 dark:text-white flex items-center gap-2">
         <Store class="w-4 h-4 text-emerald-500" />
-        {isBn ? "নতুন শপিং রিকোয়েস্ট" : "New Personal Shopping Request"}
+        {"New Personal Shopping Request"}
       </h2>
 
       <div class="space-y-1">
         <label for="sfm-store" class="text-[11px] font-bold text-slate-600 dark:text-slate-300">
-          {isBn ? "দোকানের নাম" : "Store Name"}
+          {"Store Name"}
         </label>
         <input id="sfm-store" required bind:value={storeName} placeholder="e.g. Unimart / Local Pharmacy" class="w-full h-10 px-3 rounded-xl text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
       </div>
 
       <div class="space-y-1">
         <label for="sfm-items" class="text-[11px] font-bold text-slate-600 dark:text-slate-300">
-          {isBn ? "কী কী কিনতে হবে (সাইজ, ব্র্যান্ড, পরিমাণ)" : "What do you need? (Brand, size, quantity)"}
+          {"What do you need? (Brand, size, quantity)"}
         </label>
         <textarea id="sfm-items" required rows="3" bind:value={itemDescription} placeholder="e.g. 1x Blue USB-C Charger 20W, 2x AA Batteries" class="w-full p-3 rounded-xl text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"></textarea>
       </div>
@@ -161,24 +159,24 @@
       <div class="grid grid-cols-2 gap-2">
         <div class="space-y-1">
           <label for="sfm-budget" class="text-[11px] font-bold text-slate-600 dark:text-slate-300">
-            {isBn ? "আনুমানিক বাজেট" : "Est. Budget"} ({country.current.currency})
+            {"Est. Budget"} ({country.current.currency})
           </label>
           <input id="sfm-budget" type="number" min="1" bind:value={budgetMajor} class="w-full h-10 px-3 rounded-xl text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
         </div>
         <div class="space-y-1">
           <span class="text-[11px] font-bold text-slate-600 dark:text-slate-300 block">
-            {isBn ? "রেফারেন্স ছবি" : "Ref. Photo"}
+            {"Ref. Photo"}
           </span>
           <button type="button" disabled={uploading} onclick={() => (pickerOpen = true)} class="w-full h-10 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer">
             <Camera class="w-3.5 h-3.5 text-emerald-500" />
-            {refImageUrl ? (isBn ? "ছবি যুক্ত" : "Attached") : (isBn ? "ছবি তুলুন" : "Add Photo")}
+            {refImageUrl ? ("Attached") : ("Add Photo")}
           </button>
         </div>
       </div>
 
       <div class="space-y-1">
         <label for="sfm-addr" class="text-[11px] font-bold text-slate-600 dark:text-slate-300">
-          {isBn ? "ডেলিভারি ঠিকানা" : "Delivery Address"}
+          {"Delivery Address"}
         </label>
         <input id="sfm-addr" required bind:value={deliveryAddress} class="w-full h-10 px-3 rounded-xl text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
       </div>
@@ -189,17 +187,17 @@
         {:else}
           <ShoppingBag class="w-4 h-4" />
         {/if}
-        {isBn ? "শপার পাঠান" : "Dispatch Personal Shopper"}
+        {"Dispatch Personal Shopper"}
       </button>
     </form>
 
     <section class="lg:col-span-7 space-y-3">
       <h2 class="text-sm font-black text-slate-900 dark:text-white">
-        {isBn ? "আমার Shop for Me অনুরোধসমূহ" : "My Shop for Me Requests"}
+        {"My Shop for Me Requests"}
       </h2>
       {#if myRequests.length === 0}
         <div class="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-10 text-center text-xs text-slate-400">
-          {isBn ? "এখনো কোনো অনুরোধ নেই।" : "No requests yet."}
+          {"No requests yet."}
         </div>
       {:else}
         {#each myRequests as r (r.id)}
@@ -220,10 +218,10 @@
                   <img src={r.shelf_photo_url} alt="Shelf item" class="w-16 h-16 rounded-xl object-cover border border-emerald-300" />
                   <div>
                     <p class="text-xs font-black text-slate-900 dark:text-white">
-                      {isBn ? "দোকানের আসল দাম:" : "Exact Store Price:"} {formatMinorPrice(r.actual_price, r.currency)}
+                      {"Exact Store Price:"} {formatMinorPrice(r.actual_price, r.currency)}
                     </p>
                     <p class="text-[11px] text-slate-600 dark:text-slate-300">
-                      {isBn ? "ছবি দেখে নিশ্চিত হলে অ্যাপ্রুভ করুন" : "Verify shelf photo and tap approve"}
+                      {"Verify shelf photo and tap approve"}
                     </p>
                   </div>
                 </div>
@@ -233,7 +231,7 @@
                   class="h-9 px-4 rounded-xl bg-[#00EB79] text-[#04110D] text-xs font-black inline-flex items-center gap-1.5 cursor-pointer shrink-0"
                 >
                   <CheckCircle2 class="w-3.5 h-3.5" />
-                  {isBn ? "দাম অ্যাপ্রুভ করুন" : "Approve & Buy"}
+                  {"Approve & Buy"}
                 </button>
               </div>
             {/if}

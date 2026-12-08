@@ -48,34 +48,34 @@
       case "CONFIRMED":
       case "ACCEPTED_BY_RESTAURANT":
         return {
-          bn: "অর্ডারটি কনফার্ম করা হবে এবং রেস্তোরাঁ ও গ্রাহক প্রস্তুতি ও ট্র্যাকিং আপডেট পাবেন।",
+          bn: '',
           en: "The order will be marked as Confirmed. The restaurant and customer will receive tracking updates."
         };
       case "PREPARING":
         return {
-          bn: "রান্নাঘর বা মার্চেন্ট খাবার প্রস্তুত (Preparing) শুরু করেছে হিসেবে চিহ্নিত হবে।",
+          bn: '',
           en: "The kitchen or merchant will be marked as actively preparing the order items."
         };
       case "READY":
       case "READY_FOR_PICKUP":
         return {
-          bn: "খাবার বা আইটেম প্রস্তুত (Ready for Pickup) হিসেবে চিহ্নিত হবে এবং রাইডারের কাছে পিকআপ নোটিফিকেশন যাবে।",
+          bn: '',
           en: "The order is marked as Ready for Pickup. The rider will be notified to collect it."
         };
       case "PICKED_UP":
       case "ON_THE_WAY":
         return {
-          bn: "রাইডার খাবার বা আইটেম সংগ্রহ করেছেন (Picked Up) এবং গ্রাহকের ঠিকানার পথে রওনা হয়েছেন।",
+          bn: '',
           en: "The rider has picked up the order and is on the way to the delivery address."
         };
       case "DELIVERED":
         return {
-          bn: "অর্ডারটি সফলভাবে গ্রাহকের কাছে ডেলিভারি সম্পন্ন (Delivered) হিসেবে চিহ্নিত হবে।",
+          bn: '',
           en: "The order will be marked as successfully Delivered to the customer."
         };
       default:
         return {
-          bn: "অর্ডারের স্ট্যাটাস পরিবর্তন করা হবে।",
+          bn: '',
           en: "The order status will be updated."
         };
     }

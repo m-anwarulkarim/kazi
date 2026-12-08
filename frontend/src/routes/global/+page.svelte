@@ -59,7 +59,7 @@
 
 	function selectLocale(loc: Locale) {
 		a11y.setLanguageAndSync(loc, auth.isLoggedIn);
-		toast.success(loc === 'ar' ? 'تم تفعيل الوضع العربي (RTL)' : loc === 'bn' ? 'বাংলা ভাষা চালু হয়েছে' : 'Switched to English');
+		toast.success(loc === 'ar' ? 'تم تفعيل الوضع العربي (RTL)' : loc === 'bn' ? 'Switched to Bengali' : 'Switched to English');
 	}
 
 	function queueOfflineTest() {
@@ -180,7 +180,7 @@
 			</h2>
 			<div class="flex flex-wrap gap-2">
 				<Button variant={i18n.locale === 'en' ? 'default' : 'outline'} onclick={() => selectLocale('en')}>English (LTR)</Button>
-				<Button variant={i18n.locale === 'bn' ? 'default' : 'outline'} onclick={() => selectLocale('bn')}>বাংলা (LTR)</Button>
+				<Button variant={i18n.locale === 'bn' ? 'default' : 'outline'} onclick={() => selectLocale('bn')}>Bengali (LTR)</Button>
 				<Button variant={i18n.locale === 'ar' ? 'default' : 'outline'} onclick={() => selectLocale('ar')}>العربية (RTL)</Button>
 				<Button variant={i18n.locale === 'zh' ? 'default' : 'outline'} onclick={() => selectLocale('zh')}>中文 (LTR)</Button>
 			</div>

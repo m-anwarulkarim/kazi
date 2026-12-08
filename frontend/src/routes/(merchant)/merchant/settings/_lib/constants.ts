@@ -51,41 +51,41 @@ export const PAYOUT_METHODS: {
 }[] = [
 	{
 		id: 'bkash',
-		labelBn: 'বিকাশ',
+		labelBn: '',
 		labelEn: 'bKash',
-		hintBn: '১১ ডিজিট নম্বর',
+		hintBn: '',
 		hintEn: '11-digit MFS',
 		accent: 'border-pink-500 bg-pink-50/80 text-pink-700 dark:bg-pink-500/15 dark:text-pink-300 dark:border-pink-500/60'
 	},
 	{
 		id: 'nagad',
-		labelBn: 'নগদ',
+		labelBn: '',
 		labelEn: 'Nagad',
-		hintBn: '১১ ডিজিট নম্বর',
+		hintBn: '',
 		hintEn: '11-digit MFS',
 		accent: 'border-orange-500 bg-orange-50/80 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300 dark:border-orange-500/60'
 	},
 	{
 		id: 'rocket',
-		labelBn: 'রকেট',
+		labelBn: '',
 		labelEn: 'Rocket',
-		hintBn: '১১–১২ ডিজিট',
+		hintBn: '',
 		hintEn: '11–12 digits',
 		accent: 'border-purple-500 bg-purple-50/80 text-purple-700 dark:bg-purple-500/15 dark:text-purple-300 dark:border-purple-500/60'
 	},
 	{
 		id: 'bank',
-		labelBn: 'ব্যাংক ট্রান্সফার',
+		labelBn: '',
 		labelEn: 'Bank Transfer',
-		hintBn: 'সরাসরি ব্যাংক',
+		hintBn: '',
 		hintEn: 'Direct EFT/NPSB',
 		accent: 'border-indigo-500 bg-indigo-50/80 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300 dark:border-indigo-500/60'
 	},
 	{
 		id: 'wallet',
-		labelBn: 'কাজী ওয়ালেট',
+		labelBn: '',
 		labelEn: 'KAZI Wallet',
-		hintBn: 'তাৎক্ষণিক ক্রেডিট',
+		hintBn: '',
 		hintEn: 'Instant balance',
 		accent: 'border-[#5B4DFF] bg-[#5B4DFF]/10 text-[#5B4DFF] dark:bg-violet-500/20 dark:text-violet-300 dark:border-violet-400/60'
 	}
@@ -93,11 +93,11 @@ export const PAYOUT_METHODS: {
 
 /** Ordered days of the week used by the merchant operating-hours scheduler. */
 export const WEEK_DAYS = [
-	{ key: 'Mon', en: 'Mon', bn: 'সোম' },
-	{ key: 'Tue', en: 'Tue', bn: 'মঙ্গল' },
-	{ key: 'Wed', en: 'Wed', bn: 'বুধ' },
-	{ key: 'Thu', en: 'Thu', bn: 'বৃহঃ' },
-	{ key: 'Fri', en: 'Fri', bn: 'শুক্র' },
-	{ key: 'Sat', en: 'Sat', bn: 'শনি' },
-	{ key: 'Sun', en: 'Sun', bn: 'রবি' }
+	{ key: 'Mon', en: 'Mon', bn: '' },
+	{ key: 'Tue', en: 'Tue', bn: '' },
+	{ key: 'Wed', en: 'Wed', bn: '' },
+	{ key: 'Thu', en: 'Thu', bn: '' },
+	{ key: 'Fri', en: 'Fri', bn: '' },
+	{ key: 'Sat', en: 'Sat', bn: '' },
+	{ key: 'Sun', en: 'Sun', bn: '' }
 ];

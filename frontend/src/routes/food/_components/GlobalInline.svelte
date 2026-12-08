@@ -47,14 +47,14 @@
 
 {#if failed}
 	<div class="rounded-2xl border border-dashed py-12 text-center text-sm text-muted-foreground" role="alert">
-		{tr('পণ্য আনা যায়নি।', 'Could not load products.')}
-		<Button variant="link" onclick={() => attempt++}>{tr('আবার চেষ্টা করুন', 'Try again')}</Button>
+		{'Could not load products.'}
+		<Button variant="link" onclick={() => attempt++}>{'Try again'}</Button>
 	</div>
 {:else}
 	<GlobalProductsGrid products={shown} {loading} {searchQuery} selectedCategory={category} onCategoryChange={(c) => (category = c)} />
 	{#if !loading && shown.length < products.length}
 		<div class="flex justify-center">
-			<Button variant="outline" onclick={() => pages++}>{tr('আরও দেখুন', 'See more')} ({products.length - shown.length})</Button>
+			<Button variant="outline" onclick={() => pages++}>{'See more'} ({products.length - shown.length})</Button>
 		</div>
 	{/if}
 {/if}

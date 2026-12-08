@@ -452,7 +452,7 @@ func (h *Handler) GenerateZoneReturnPoints(w http.ResponseWriter, r *http.Reques
 	degLng := 1.0 / (111.32 * math.Cos(z.Lat*math.Pi/180.0))
 
 	cardinalsEn := []string{"North", "NE", "East", "SE", "South", "SW", "West", "NW"}
-	cardinalsBn := []string{"উত্তর", "উত্তর-পূর্ব", "পূর্ব", "দক্ষিণ-পূর্ব", "দক্ষিণ", "দক্ষিণ-পশ্চিম", "পশ্চিম", "উত্তর-পশ্চিম"}
+	cardinalsBn := []string{"North", "NE", "East", "SE", "South", "SW", "West", "NW"}
 
 	for i := 0; i < req.Count; i++ {
 		deg := float64(i) * (360.0 / float64(req.Count))

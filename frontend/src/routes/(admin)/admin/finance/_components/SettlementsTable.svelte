@@ -39,7 +39,7 @@
 						</Badge>
 						{#if (st.required_approvals ?? 1) > 1}
 							<Badge variant="outline" class="text-[11px] font-semibold border-violet-200 text-violet-700 dark:border-violet-500/30 dark:text-violet-300">
-								{i18n.isBangla ? `অনুমোদন ${st.approvals_count ?? 0}/${st.required_approvals}` : `Approvals ${st.approvals_count ?? 0}/${st.required_approvals}`}
+								{`Approvals ${st.approvals_count ?? 0}/${st.required_approvals}`}
 							</Badge>
 						{/if}
 						<Badge variant="outline" class="text-[11px] font-semibold {methodInfo.cls}">

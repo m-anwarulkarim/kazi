@@ -24,16 +24,16 @@
 						<User class="w-7 h-7" />
 					</div>
 					<h1 class="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
-						কাস্টমার একাউন্টে প্রবেশ করুন
+						Sign in to your customer account
 					</h1>
 					<p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
-						আপনার অর্ডার ট্র্যাক, সংরক্ষিত ঠিকানা, ভাউচার ও ওয়ালেট ব্যালেন্স দেখতে লগইন করুন।
+						Log in to track your orders, saved addresses, vouchers, and wallet balance.
 					</p>
 				</div>
 
 				<form onsubmit={(e) => { e.preventDefault(); handleLogin(); }} class="space-y-4">
 					<div>
-						<label for="cust-phone" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">ফোন নম্বর</label>
+						<label for="cust-phone" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Phone Number</label>
 						<div class="relative">
 							<Phone class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
 							<input
@@ -47,14 +47,14 @@
 					</div>
 
 					<div>
-						<label for="cust-pass" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">পাসওয়ার্ড</label>
+						<label for="cust-pass" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Password</label>
 						<div class="relative">
 							<Lock class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
 							<input
 								id="cust-pass"
 								type="password"
 								bind:value={loginPassword}
-								placeholder="আপনার পাসওয়ার্ড দিন"
+								placeholder="Enter your password"
 								class="w-full pl-9 pr-3 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs sm:text-sm text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#00EB79]/20 focus:border-[#00EB79]"
 							/>
 						</div>
@@ -67,9 +67,9 @@
 					>
 						{#if isLoggingIn}
 							<RefreshCw class="w-4 h-4 animate-spin" />
-							<span>লগইন হচ্ছে...</span>
+							<span>Logging in...</span>
 						{:else}
-							<span>একাউন্টে প্রবেশ করুন</span>
+							<span>Sign In</span>
 							<ArrowRight class="w-4 h-4" />
 						{/if}
 					</Button>

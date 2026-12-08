@@ -192,8 +192,8 @@ func (s *logisticsService) AcceptEmergencyHandover(ctx context.Context, claiming
 
 	// 2. Notify Customer (In-App & Push)
 	if s.notifSvc != nil {
-		title := "রাইডার আপডেট / Delivery Rider Updated"
-		body := fmt.Sprintf("আপনার অর্ডার #%s এর দায়িত্ব সহকর্মী রাইডার %s (%s) গ্রহণ করেছেন। খাবার নিরাপদে পথে রয়েছে!", finalOrder.OrderNumber, newDriverName, newDriverPhone)
+		title := "Delivery Rider Updated"
+		body := fmt.Sprintf("Your order #%s has been taken over by fellow rider %s (%s). Your food is safely on the way!", finalOrder.OrderNumber, newDriverName, newDriverPhone)
 		_, _ = s.notifSvc.SendNotification(ctx, &notification.CreateNotificationRequest{
 			UserID: finalOrder.UserID,
 			Type:   "order_rider_reassigned",
@@ -207,8 +207,8 @@ func (s *logisticsService) AcceptEmergencyHandover(ctx context.Context, claiming
 	if s.notifSvc != nil {
 		var oldDriver models.Driver
 		if err := s.db.WithContext(ctx).First(&oldDriver, "id = ?", handover.FromDriverID).Error; err == nil {
-			title := "হ্যান্ডওভার সম্পন্ন / Handover Completed"
-			body := fmt.Sprintf("আপনার অর্ডার #%s সফলভাবে %s গ্রহণ করেছেন। দ্রুত সুস্থতা কামনা করছি!", finalOrder.OrderNumber, newDriverName)
+			title := "Handover Completed"
+			body := fmt.Sprintf("Your order #%s has been successfully taken over by %s. Wishing you a speedy recovery!", finalOrder.OrderNumber, newDriverName)
 			_, _ = s.notifSvc.SendNotification(ctx, &notification.CreateNotificationRequest{
 				UserID: oldDriver.UserID,
 				Type:   "emergency_handover_success",
@@ -223,8 +223,8 @@ func (s *logisticsService) AcceptEmergencyHandover(ctx context.Context, claiming
 	if s.notifSvc != nil && finalOrder.MerchantID != uuid.Nil {
 		var m models.Merchant
 		if err := s.db.WithContext(ctx).First(&m, "id = ?", finalOrder.MerchantID).Error; err == nil && m.UserID != uuid.Nil {
-			title := "জরুরি রাইডার হ্যান্ডওভার"
-			body := fmt.Sprintf("অর্ডার #%s এর দায়িত্ব নতুন রাইডার %s গ্রহণ করেছেন।", finalOrder.OrderNumber, newDriverName)
+			title := "Emergency Rider Handover"
+			body := fmt.Sprintf("Order #%s has been reassigned to new rider %s.", finalOrder.OrderNumber, newDriverName)
 			_, _ = s.notifSvc.SendNotification(ctx, &notification.CreateNotificationRequest{
 				UserID: m.UserID,
 				Type:   "merchant_order_relay",

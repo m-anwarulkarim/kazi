@@ -46,7 +46,7 @@
   <div class="fixed inset-0 z-50 flex items-center justify-center p-4">
     <button
       type="button"
-      aria-label="মডাল বন্ধ করুন"
+      aria-label="Close modal"
       class="fixed inset-0 bg-slate-950/60 backdrop-blur-xs cursor-default"
       onclick={closeGlobalModal}
     ></button>
@@ -73,11 +73,11 @@
               class="text-sm font-black text-slate-900 dark:text-slate-100"
             >
               {globalModalMode === "create"
-                ? "নতুন গ্লোবাল হোমপেজ ক্যাটাগরি"
-                : "গ্লোবাল ক্যাটাগরি এডিট করুন"}
+                ? "New Global Homepage Category"
+                : "Edit Global Category"}
             </h2>
             <p class="text-[11px] text-slate-500 dark:text-slate-400">
-              হোমপেজ ও স্টোর ডিসকভারি ফিল্টারে প্রদর্শিত হবে
+              Shown on homepage and store discovery filters
             </p>
           </div>
         </div>
@@ -85,7 +85,7 @@
         <button
           type="button"
           onclick={closeGlobalModal}
-          aria-label="বন্ধ করুন"
+          aria-label="Close"
           class="w-8 h-8 rounded-xl flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
         >
           <X class="w-4 h-4" />
@@ -97,38 +97,21 @@
         onsubmit={handleSaveGlobalCategory}
         class="p-6 space-y-4 overflow-y-auto"
       >
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label
-              for="g-name"
-              class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5"
-            >
-              ইংরেজি নাম (English) *
-            </label>
-            <Input
-              id="g-name"
-              bind:value={gName}
-              oninput={handleGlobalNameInput}
-              placeholder="e.g. Bengali, Biryani, Pharmacy"
-              class="h-10 rounded-xl bg-slate-50 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-xs font-semibold focus-visible:ring-[#5B4DFF]"
-              required
-            />
-          </div>
-
-          <div>
-            <label
-              for="g-name-bn"
-              class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5"
-            >
-              বাংলা নাম (বাংলা)
-            </label>
-            <Input
-              id="g-name-bn"
-              bind:value={gNameBn}
-              placeholder="যেমন: বাঙালি খাবার, বিরিয়ানি, ফার্মেসি"
-              class="h-10 rounded-xl bg-slate-50 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-xs font-semibold focus-visible:ring-[#5B4DFF]"
-            />
-          </div>
+        <div>
+          <label
+            for="g-name"
+            class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5"
+          >
+            Name *
+          </label>
+          <Input
+            id="g-name"
+            bind:value={gName}
+            oninput={handleGlobalNameInput}
+            placeholder="e.g. Bengali, Biryani, Pharmacy"
+            class="h-10 rounded-xl bg-slate-50 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-xs font-semibold focus-visible:ring-[#5B4DFF]"
+            required
+          />
         </div>
 
         {#if selectableParents.length > 0}
@@ -138,20 +121,20 @@
               class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5"
             >
               <ChevronRight class="w-3.5 h-3.5 inline -mt-0.5 mr-0.5" />
-              প্যারেন্ট ক্যাটাগরি (Parent)
+              Parent Category
             </label>
             <select
               id="g-parent"
               bind:value={gParentId}
               class="w-full h-10 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-xs font-semibold px-3 focus:ring-2 focus:ring-[#5B4DFF] focus:outline-none"
             >
-              <option value="">— রুট লেভেল (কোনো প্যারেন্ট নেই) —</option>
+              <option value="">— Root Level (No Parent) —</option>
               {#each selectableParents as opt (opt.id)}
                 <option value={opt.id}>{opt.label}</option>
               {/each}
             </select>
             <span class="text-[10px] text-slate-400 dark:text-slate-500 mt-1 block">
-              সাব-ক্যাটাগরি হিসেবে নেস্ট করতে প্যারেন্ট সিলেক্ট করুন
+              Select a parent to nest as a sub-category
             </span>
           </div>
         {/if}
@@ -162,7 +145,7 @@
               for="g-slug"
               class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5"
             >
-              স্লাগ (URL Slug)
+              URL Slug
             </label>
             <Input
               id="g-slug"
@@ -172,7 +155,7 @@
               class="h-10 rounded-xl bg-slate-50 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-xs font-mono font-semibold focus-visible:ring-[#5B4DFF]"
             />
             <span class="text-[10px] text-slate-400 dark:text-slate-500 mt-1 block">
-              ইংরেজি নাম থেকে স্বয়ংক্রিয়ভাবে তৈরি হয়, প্রয়োজনে বদলাতে পারেন
+              Auto-generated from name; edit if needed
             </span>
           </div>
 
@@ -181,7 +164,7 @@
               for="g-sort"
               class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5"
             >
-              ক্রম (Sort Order)
+              Sort Order
             </label>
             <Input
               id="g-sort"
@@ -191,7 +174,7 @@
               class="h-10 rounded-xl bg-slate-50 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-xs font-mono font-bold focus-visible:ring-[#5B4DFF]"
             />
             <span class="text-[10px] text-slate-400 dark:text-slate-500 mt-1 block">
-              ছোট সংখ্যা আগে দেখাবে
+              Lower numbers appear first
             </span>
           </div>
         </div>
@@ -201,7 +184,7 @@
             for="g-icon"
             class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5"
           >
-            আইকন URL (Icon URL)
+            Icon URL
           </label>
           <div class="flex items-center gap-3">
             <Input
@@ -233,12 +216,12 @@
         >
           <div>
             <p class="text-xs font-bold text-slate-800 dark:text-slate-200">
-              হোমপেজে সক্রিয় রাখুন
+              Keep Active on Homepage
             </p>
             <p class="text-[11px] text-slate-400 dark:text-slate-500">
               {gIsActive
-                ? "গ্রাহকদের হোমপেজে ক্যাটাগরিটি প্রদর্শিত হবে"
-                : "সাময়িকভাবে হোমপেজ থেকে লুকানো থাকবে"}
+                ? "Visible on customer homepage"
+                : "Temporarily hidden from homepage"}
             </p>
           </div>
           <Switch bind:checked={gIsActive} />
@@ -254,7 +237,7 @@
             disabled={globalSaving}
             class="rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 h-10 px-4 text-xs font-bold cursor-pointer"
           >
-            বাতিল করুন
+            Cancel
           </Button>
           <Button
             type="submit"
@@ -263,13 +246,13 @@
           >
             {#if globalSaving}
               <RefreshCw class="w-3.5 h-3.5 animate-spin" />
-              <span>সংরক্ষণ হচ্ছে...</span>
+              <span>Saving...</span>
             {:else}
               <Save class="w-3.5 h-3.5" />
               <span>
                 {globalModalMode === "create"
-                  ? "ক্যাটাগরি তৈরি করুন"
-                  : "পরিবর্তন সংরক্ষণ করুন"}
+                  ? "Create Category"
+                  : "Save Changes"}
               </span>
             {/if}
           </Button>

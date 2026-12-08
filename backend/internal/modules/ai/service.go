@@ -662,16 +662,12 @@ func (s *AIService) GetPersonalizedRecommendations(ctx context.Context, userID u
 		}
 
 		reasonEn := "Popular restaurant"
-		reasonBn := "জনপ্রিয় রেস্টুরেন্ট"
 		if r.UserOrders > 2 {
 			reasonEn = "Your favorite"
-			reasonBn = "আপনার পছন্দের"
 		} else if r.Distance < 1.5 {
 			reasonEn = "Right nearby"
-			reasonBn = "একদম কাছেই"
 		} else if r.AvgRating >= 4.5 && r.OrderCount > 0 {
 			reasonEn = "Top rated"
-			reasonBn = "সর্বোচ্চ রেটিং"
 		}
 
 		items = append(items, RecommendationItem{
@@ -686,7 +682,7 @@ func (s *AIService) GetPersonalizedRecommendations(ctx context.Context, userID u
 			Score:          math.Round(score*100) / 100,
 			Reason:         reasonEn,
 			ReasonEn:       reasonEn,
-			ReasonBn:       reasonBn,
+			ReasonBn:       "",
 		})
 	}
 

@@ -69,7 +69,7 @@
 				toast.success(t('p4_toast_1c5310a6'));
 				await goto('/merchant/menu');
 			} else {
-				toast.error(res.error || 'আইটেম সংরক্ষণ করা যায়নি');
+				toast.error(res.error || 'Could not save item');
 			}
 		} catch {
 			toast.error(t('p4_toast_9f10adc3'));
@@ -85,10 +85,10 @@
 			href="/merchant/menu"
 			class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-slate-800"
 		>
-			<ArrowLeft class="w-3.5 h-3.5" /> মেনুতে ফিরে যান
+			<ArrowLeft class="w-3.5 h-3.5" /> Back to Menu
 		</a>
 		<h1 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight mt-2">
-			ডিশ এডিট করুন{item ? `: ${item.name}` : ''}
+			Edit Dish{item ? `: ${item.name}` : ''}
 		</h1>
 	</div>
 
@@ -97,12 +97,12 @@
 	{#if loading}
 		<div class="py-24 text-center bg-white rounded-2xl border border-slate-200/80">
 			<div class="w-10 h-10 border-4 border-[#5B4DFF] border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
-			<p class="text-xs font-semibold text-slate-500">লোড হচ্ছে...</p>
+			<p class="text-xs font-semibold text-slate-500">Loading...</p>
 		</div>
 	{:else if !item}
 		<div class="p-14 rounded-2xl border border-slate-200/80 bg-white text-center space-y-3 shadow-xs">
-			<p class="text-sm font-bold text-slate-800">ডিশটি পাওয়া যায়নি (মুছে ফেলা হয়ে থাকতে পারে)</p>
-			<a href="/merchant/menu" class="text-xs font-bold text-[#5B4DFF] hover:underline">মেনুতে ফিরে যান</a>
+			<p class="text-sm font-bold text-slate-800">Dish not found (it may have been deleted)</p>
+			<a href="/merchant/menu" class="text-xs font-bold text-[#5B4DFF] hover:underline">Back to Menu</a>
 		</div>
 	{:else}
 		<ProductForm
@@ -110,7 +110,7 @@
 			initial={productToForm(item)}
 			{initialCuisineIds}
 			{initialCategoryIds}
-			submitLabel="আপডেট করুন"
+			submitLabel="Update"
 			{saving}
 			onsubmit={save}
 			oncancel={() => goto('/merchant/menu')}

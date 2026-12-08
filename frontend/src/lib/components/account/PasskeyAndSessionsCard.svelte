@@ -375,9 +375,7 @@
 		<Dialog.Header>
 			<Dialog.Title>{'Remove Passkey'}</Dialog.Title>
 			<Dialog.Description class="text-xs pt-1">
-				{isBn
-					? `আপনি কি "${deletePasskeyTarget?.device_name}" Passkey-টি মুছে ফেলতে চান? পরে চাইলে আবার যোগ করতে পারবেন।`
-					: `Remove passkey "${deletePasskeyTarget?.device_name}"? You will no longer be able to sign in with it unless re-added.`}
+				{`Remove passkey "${deletePasskeyTarget?.device_name}"? You will no longer be able to sign in with it unless re-added.`}
 			</Dialog.Description>
 		</Dialog.Header>
 		<Dialog.Footer class="gap-2 pt-2">
@@ -397,9 +395,7 @@
 		<Dialog.Header>
 			<Dialog.Title>{'Sign Out Device'}</Dialog.Title>
 			<Dialog.Description class="text-xs pt-1">
-				{isBn
-					? `"${revokeSessionTarget?.device_name}" ডিভাইসটির সক্রিয় সেশন বন্ধ করতে চান?`
-					: `Sign out "${revokeSessionTarget?.device_name}" (${revokeSessionTarget?.ip_address || 'Unknown IP'})?`}
+				{`Sign out "${revokeSessionTarget?.device_name}" (${revokeSessionTarget?.ip_address || 'Unknown IP'})?`}
 			</Dialog.Description>
 		</Dialog.Header>
 		<Dialog.Footer class="gap-2 pt-2">

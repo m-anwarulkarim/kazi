@@ -194,7 +194,7 @@ func (h *Handler) TestSystemSettingsByGroup(w http.ResponseWriter, r *http.Reque
 		_ = h.db.WithContext(r.Context()).Raw(`SELECT COUNT(*) FROM products WHERE deleted_at IS NULL AND is_available = true`).Scan(&prodCount)
 		details["active_products"] = prodCount
 		details["feed_url"] = "/api/v1/catalog/facebook-feed.xml"
-		response.Success(w, http.StatusOK, fmt.Sprintf("ক্যাটালগ ফিড প্রস্তুত! বর্তমানে %dটি অ্যাক্টিভ প্রোডাক্ট XML ফিডে যুক্ত আছে।", prodCount), details)
+		response.Success(w, http.StatusOK, fmt.Sprintf("Catalog feed ready! %d active products are currently included in the XML feed.", prodCount), details)
 		return
 	case "search-console":
 		var merchantCount, prodCount int64
@@ -203,7 +203,7 @@ func (h *Handler) TestSystemSettingsByGroup(w http.ResponseWriter, r *http.Reque
 		details["sitemap_url"] = "/api/v1/sitemap.xml"
 		details["merchants"] = merchantCount
 		details["products"] = prodCount
-		response.Success(w, http.StatusOK, fmt.Sprintf("সাইটম্যাপ সক্রিয়! %dটি রেস্তোরাঁ ও %dটি প্রোডাক্ট ইনডেক্সের জন্য প্রস্তুত।", merchantCount, prodCount), details)
+		response.Success(w, http.StatusOK, fmt.Sprintf("Sitemap active! %d restaurants and %d products are ready for indexing.", merchantCount, prodCount), details)
 		return
 	case "sms":
 		prov, _ := cfg["provider"].(string)
@@ -212,7 +212,7 @@ func (h *Handler) TestSystemSettingsByGroup(w http.ResponseWriter, r *http.Reque
 		}
 		apiKey, _ := cfg["api_key"].(string)
 		if prov != "mock" && strings.TrimSpace(apiKey) == "" {
-			response.Error(w, http.StatusBadRequest, fmt.Sprintf("%s প্রোভাইডারের জন্য API Key সেট করা নেই — আগে API Key দিয়ে সেভ করুন", prov))
+			response.Error(w, http.StatusBadRequest, fmt.Sprintf("API Key is not set for provider %s — please enter and save the API Key first", prov))
 			return
 		}
 		var adminPhone string
@@ -223,17 +223,17 @@ func (h *Handler) TestSystemSettingsByGroup(w http.ResponseWriter, r *http.Reque
 
 		if h.smsProvider != nil && adminPhone != "" {
 			h.applySMSSettings(r.Context())
-			testMsg := "KAZI SuperApp: এটি একটি SMS গেটওয়ে টেস্ট মেসেজ। আপনার সেটিংস সঠিকভাবে কনফিগার করা হয়েছে।"
+			testMsg := "KAZI SuperApp: This is an SMS gateway test message. Your settings are configured properly."
 			if err := h.smsProvider.Send(adminPhone, testMsg); err != nil {
-				response.Error(w, http.StatusBadGateway, "SMS টেস্ট ব্যর্থ: "+err.Error())
+				response.Error(w, http.StatusBadGateway, "SMS test failed: "+err.Error())
 				return
 			}
 			details["test_sent_to"] = adminPhone
-			response.Success(w, http.StatusOK, fmt.Sprintf("টেস্ট SMS আপনার নম্বরে (%s) পাঠানো হয়েছে — গেটওয়ে (%s) সঠিকভাবে কাজ করছে!", adminPhone, prov), details)
+			response.Success(w, http.StatusOK, fmt.Sprintf("Test SMS sent to your number (%s) — gateway (%s) is working properly!", adminPhone, prov), details)
 			return
 		}
 
-		response.Success(w, http.StatusOK, fmt.Sprintf("SMS গেটওয়ে (%s) কনফিগারেশন যাচাই হয়েছে। (টেস্ট SMS পাঠানো যায়নি: আপনার অ্যাডমিন প্রোফাইলে ফোন নম্বর নেই)", prov), details)
+		response.Success(w, http.StatusOK, fmt.Sprintf("SMS gateway (%s) configuration verified. (Test SMS not sent: no phone number on your admin profile)", prov), details)
 		return
 	case "payment-methods":
 		enabledMethods := []string{}
@@ -248,30 +248,30 @@ func (h *Handler) TestSystemSettingsByGroup(w http.ResponseWriter, r *http.Reque
 			enabledMethods = []string{"COD", "bKash", "Nagad"}
 		}
 		details["active_gateways"] = enabledMethods
-		response.Success(w, http.StatusOK, "সক্রিয় পেমেন্ট গেটওয়ে: "+strings.Join(enabledMethods, ", "), details)
+		response.Success(w, http.StatusOK, "Active payment gateways: "+strings.Join(enabledMethods, ", "), details)
 		return
 	case "bizmation":
 		urlStr, _ := cfg["webhook_url"].(string)
 		if strings.TrimSpace(urlStr) == "" {
-			response.Error(w, http.StatusBadRequest, "আগে ERP Webhook URL দিয়ে সেভ করুন")
+			response.Error(w, http.StatusBadRequest, "Please enter and save the ERP Webhook URL first")
 			return
 		}
 		if !strings.HasPrefix(urlStr, "http://") && !strings.HasPrefix(urlStr, "https://") {
-			response.Error(w, http.StatusBadRequest, "Webhook URL অবশ্যই http:// বা https:// দিয়ে শুরু হতে হবে")
+			response.Error(w, http.StatusBadRequest, "Webhook URL must start with http:// or https://")
 			return
 		}
-		response.Success(w, http.StatusOK, fmt.Sprintf("ERP Webhook এন্ডপয়েন্ট (%s) যাচাই সম্পন্ন!", urlStr), details)
+		response.Success(w, http.StatusOK, fmt.Sprintf("ERP Webhook endpoint (%s) verified!", urlStr), details)
 		return
 	case "facebook-pixel":
 		pid := cfgString(cfg, "pixel_id")
 		if pid == "" {
-			response.Error(w, http.StatusBadRequest, "Facebook Pixel ID ফাঁকা — Pixel ID বসিয়ে সেভ করুন")
+			response.Error(w, http.StatusBadRequest, "Facebook Pixel ID is empty — please enter and save the Pixel ID")
 			return
 		}
 		if cfgBool(cfg, "capi_enabled") {
 			tok := cfgString(cfg, "capi_access_token")
 			if tok == "" {
-				response.Error(w, http.StatusBadRequest, "CAPI চালু আছে কিন্তু Access Token ফাঁকা — Token বসিয়ে সেভ করুন")
+				response.Error(w, http.StatusBadRequest, "CAPI is enabled but Access Token is empty — please enter and save the Token")
 				return
 			}
 			testCode := cfgString(cfg, "test_event_code")
@@ -298,7 +298,7 @@ func (h *Handler) TestSystemSettingsByGroup(w http.ResponseWriter, r *http.Reque
 			}
 			capiResp, err := sendMetaCAPIEvent(r.Context(), pid, tok, testCode, testReq, extractClientIP(r), r.UserAgent())
 			if err != nil {
-				response.Error(w, http.StatusBadGateway, "Meta CAPI টেস্ট ব্যর্থ: "+err.Error())
+				response.Error(w, http.StatusBadGateway, "Meta CAPI test failed: "+err.Error())
 				return
 			}
 			details["capi_response"] = capiResp
@@ -308,34 +308,34 @@ func (h *Handler) TestSystemSettingsByGroup(w http.ResponseWriter, r *http.Reque
 				details["test_code"] = testCode
 				details["meta_events_url"] = fmt.Sprintf("https://business.facebook.com/events_manager2/list/pixel/%s/test_events", pid)
 			}
-			response.Success(w, http.StatusOK, fmt.Sprintf("Facebook Pixel (%s) ও CAPI (%s) সফলভাবে Meta সার্ভারে পাঠানো হয়েছে!", pid, eventName), details)
+			response.Success(w, http.StatusOK, fmt.Sprintf("Facebook Pixel (%s) and CAPI (%s) event sent to Meta server successfully!", pid, eventName), details)
 			return
 		}
-		response.Success(w, http.StatusOK, fmt.Sprintf("Facebook Pixel (%s) সক্রিয় ও স্টোরফ্রন্টে ইনজেকশনের জন্য প্রস্তুত!", pid), details)
+		response.Success(w, http.StatusOK, fmt.Sprintf("Facebook Pixel (%s) is active and ready for storefront injection!", pid), details)
 		return
 	case "tiktok-pixel":
 		pid := cfgString(cfg, "pixel_id")
 		if pid == "" {
-			response.Error(w, http.StatusBadRequest, "TikTok Pixel ID ফাঁকা — Pixel ID বসিয়ে সেভ করুন")
+			response.Error(w, http.StatusBadRequest, "TikTok Pixel ID is empty — please enter and save the Pixel ID")
 			return
 		}
-		response.Success(w, http.StatusOK, fmt.Sprintf("TikTok Pixel (%s) সক্রিয় ও স্টোরফ্রন্টে ইনজেকশনের জন্য প্রস্তুত!", pid), details)
+		response.Success(w, http.StatusOK, fmt.Sprintf("TikTok Pixel (%s) is active and ready for storefront injection!", pid), details)
 		return
 	case "tag-manager":
 		gtm, _ := cfg["gtm_container_id"].(string)
 		ga4, _ := cfg["ga4_measurement_id"].(string)
 		if strings.TrimSpace(gtm) == "" && strings.TrimSpace(ga4) == "" {
-			response.Error(w, http.StatusBadRequest, "কমপক্ষে GTM Container ID অথবা GA4 Measurement ID দিয়ে সেভ করুন")
+			response.Error(w, http.StatusBadRequest, "Please enter and save at least a GTM Container ID or GA4 Measurement ID")
 			return
 		}
-		response.Success(w, http.StatusOK, fmt.Sprintf("Tag Manager / GA4 কনফিগারেশন ভেরিফায়েড (GTM: %s, GA4: %s)!", gtm, ga4), details)
+		response.Success(w, http.StatusOK, fmt.Sprintf("Tag Manager / GA4 configuration verified (GTM: %s, GA4: %s)!", gtm, ga4), details)
 		return
 	default:
 		if len(cfg) == 0 {
-			response.Success(w, http.StatusOK, "ডিফল্ট কনফিগারেশন সক্রিয় আছে — কাস্টম মান সংরক্ষণ করতে 'পরিবর্তন সংরক্ষণ করুন' বাটনে ক্লিক করুন।", details)
+			response.Success(w, http.StatusOK, "Default configuration is active — click 'Save Changes' to store custom values.", details)
 			return
 		}
-		response.Success(w, http.StatusOK, fmt.Sprintf("কনফিগারেশন সঠিকভাবে সংরক্ষিত ও সক্রিয় আছে (%dটি প্যারামিটার)।", len(cfg)), details)
+		response.Success(w, http.StatusOK, fmt.Sprintf("Configuration saved and active (%d parameters).", len(cfg)), details)
 	}
 }
 

@@ -106,7 +106,7 @@
 
 	function toggle(key: string, on: boolean) {
 		if (on && Object.values(selected).filter(Boolean).length >= cfg.bulk_max) {
-			toast.error(tr(`You can send up to ${cfg.bulk_max} deliveries at once`, `একসাথে সর্বোচ্চ ${cfg.bulk_max}টি ডেলিভারি পাঠানো যায়`));
+			toast.error(`You can send up to ${cfg.bulk_max} deliveries at once`);
 			return;
 		}
 		selected = { ...selected, [key]: on };
@@ -115,7 +115,7 @@
 	async function sendAll() {
 		if (sending || chosen.length === 0) return;
 		if (!weightOk) {
-			toast.error(tr(`Weight must be ${cfg.min_weight_kg}–${cfg.max_weight_kg} kg`, `ওজন ${cfg.min_weight_kg}–${cfg.max_weight_kg} কেজির মধ্যে হতে হবে`));
+			toast.error(`Weight must be ${cfg.min_weight_kg}–${cfg.max_weight_kg} kg`);
 			return;
 		}
 		sending = true;
@@ -142,14 +142,14 @@
 				selected = { ...selected, [r.key]: false };
 				ok++;
 			} catch (e) {
-				rowState = { ...rowState, [r.key]: { s: 'failed', msg: errorText(e, tr('Could not book', 'বুক করা যায়নি')) } };
+				rowState = { ...rowState, [r.key]: { s: 'failed', msg: errorText(e, 'Could not book') } };
 				bad++;
 			}
 		}
 		sending = false;
 		if (ok > 0) onbooked();
-		if (bad === 0) toast.success(tr(`${ok} deliveries sent`, `${formatNumber(ok)}টি ডেলিভারি পাঠানো হয়েছে`));
-		else toast.error(tr(`${ok} sent, ${bad} failed — retry the failed ones`, `${formatNumber(ok)}টি গেছে, ${formatNumber(bad)}টি ব্যর্থ — ব্যর্থগুলো আবার চেষ্টা করুন`));
+		if (bad === 0) toast.success(`${ok} deliveries sent`);
+		else toast.error(`${ok} sent, ${bad} failed — retry the failed ones`);
 	}
 
 	onMount(load);
@@ -158,22 +158,22 @@
 <div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
 	<div class="space-y-3 lg:col-span-7">
 		<div class="flex items-center justify-between gap-2">
-			<h2 class="flex items-center gap-2 text-sm font-black"><Layers class="h-4 w-4 text-primary" />{tr('Choose what to send', 'কী কী পাঠাবেন বাছুন')}</h2>
+			<h2 class="flex items-center gap-2 text-sm font-black"><Layers class="h-4 w-4 text-primary" />{'Choose what to send'}</h2>
 			<Badge variant="secondary">{formatNumber(chosen.length)} / {formatNumber(cfg.bulk_max)}</Badge>
 		</div>
 
 		{#if loading}
-			<div class="space-y-2" role="status" aria-label={tr('Loading', 'লোড হচ্ছে')}>
+			<div class="space-y-2" role="status" aria-label={'Loading'}>
 				{#each Array(3) as _, i (i)}<div class="h-20 animate-pulse rounded-xl bg-muted"></div>{/each}
 			</div>
 		{:else if failed}
 			<div class="space-y-2 rounded-xl border border-dashed py-10 text-center text-sm text-muted-foreground">
-				{tr('Could not load your orders and addresses.', 'অর্ডার ও ঠিকানা লোড করা যায়নি।')}
-				<div><Button size="sm" variant="outline" onclick={load}>{tr('Try again', 'আবার চেষ্টা করুন')}</Button></div>
+				{'Could not load your orders and addresses.'}
+				<div><Button size="sm" variant="outline" onclick={load}>{'Try again'}</Button></div>
 			</div>
 		{:else if rows.length === 0}
 			<div class="rounded-xl border border-dashed py-12 text-center text-sm text-muted-foreground">
-				{tr('No open orders or saved addresses yet. Save addresses from the “New delivery” tab.', 'এখনো কোনো চলমান অর্ডার বা সেভ করা ঠিকানা নেই। “নতুন ডেলিভারি” ট্যাব থেকে ঠিকানা সেভ করুন।')}
+				{'No open orders or saved addresses yet. Save addresses from the “New delivery” tab.'}
 			</div>
 		{:else}
 			<ul class="space-y-2">
@@ -193,22 +193,22 @@
 								<div class="min-w-0 flex-1 space-y-1">
 									<Label for={`bulk-${r.key}`} class="flex flex-wrap items-center gap-2">
 										<span class="font-bold">{r.title}</span>
-										<Badge variant="outline" class="text-[10px]">{r.source === 'order' ? tr('Order', 'অর্ডার') : tr('Saved', 'সেভ করা')}</Badge>
+										<Badge variant="outline" class="text-[10px]">{r.source === 'order' ? 'Order' : 'Saved'}</Badge>
 									</Label>
 									<p class="truncate text-xs text-muted-foreground">{r.name || '—'} · {r.phone}</p>
 									<p class="line-clamp-2 text-xs text-muted-foreground">{r.address || '—'}</p>
 									{#if !hasPoint(r)}
-										<p class="flex items-center gap-1 text-[11px] font-semibold text-amber-700"><AlertTriangle class="h-3 w-3" />{tr('No map location — send this one from “New delivery”.', 'ম্যাপ লোকেশন নেই — “নতুন ডেলিভারি” থেকে পাঠান।')}</p>
+										<p class="flex items-center gap-1 text-[11px] font-semibold text-amber-700"><AlertTriangle class="h-3 w-3" />{'No map location — send this one from “New delivery”.'}</p>
 									{:else if selected[r.key] && st?.s !== 'done'}
 										<div class="flex items-center gap-2 pt-1">
-											<Label for={`bulk-cod-${r.key}`} class="shrink-0 text-[11px]">{tr('Cash to collect', 'যত টাকা নেবে')}</Label>
+											<Label for={`bulk-cod-${r.key}`} class="shrink-0 text-[11px]">{'Cash to collect'}</Label>
 											<Input id={`bulk-cod-${r.key}`} type="number" min="0" step="0.01" inputmode="decimal" bind:value={cod[r.key]} placeholder="0" class="h-9 max-w-32 font-mono" disabled={sending} />
 										</div>
 									{/if}
 									{#if st?.s === 'sending'}
-										<p class="flex items-center gap-1 text-[11px] text-muted-foreground"><Loader2 class="h-3 w-3 animate-spin" />{tr('Finding a delivery partner…', 'কুরিয়ার / ডেলিভারি বয় খোঁজা হচ্ছে…')}</p>
+										<p class="flex items-center gap-1 text-[11px] text-muted-foreground"><Loader2 class="h-3 w-3 animate-spin" />{'Finding a delivery partner…'}</p>
 									{:else if st?.s === 'done'}
-										<p class="flex items-center gap-1 text-[11px] font-semibold text-emerald-700"><CheckCircle2 class="h-3 w-3" />{tr('Sent', 'পাঠানো হয়েছে')}</p>
+										<p class="flex items-center gap-1 text-[11px] font-semibold text-emerald-700"><CheckCircle2 class="h-3 w-3" />{'Sent'}</p>
 									{:else if st?.s === 'failed'}
 										<p class="flex items-center gap-1 text-[11px] font-semibold text-destructive" role="alert"><XCircle class="h-3 w-3" />{st.msg}</p>
 									{/if}
@@ -224,10 +224,10 @@
 	<aside class="space-y-4 lg:sticky lg:top-4 lg:col-span-5">
 		<Card>
 			<CardContent class="space-y-4 p-5">
-				<p class="text-sm font-black">{tr('Same for every delivery', 'সব ডেলিভারির জন্য একই')}</p>
+				<p class="text-sm font-black">{'Same for every delivery'}</p>
 				<div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
 					<div class="space-y-1.5">
-						<Label for="bulk-cat">{tr('Parcel type', 'পার্সেলের ধরন')}</Label>
+						<Label for="bulk-cat">{'Parcel type'}</Label>
 						<Select.Root type="single" bind:value={category}>
 							<Select.Trigger id="bulk-cat" class="h-11 w-full">{categoryLabel(category)}</Select.Trigger>
 							<Select.Content>
@@ -238,22 +238,22 @@
 						</Select.Root>
 					</div>
 					<div class="space-y-1.5">
-						<Label for="bulk-weight">{tr('Weight (kg)', 'ওজন (কেজি)')}</Label>
+						<Label for="bulk-weight">{'Weight (kg)'}</Label>
 						<Input id="bulk-weight" type="number" step="0.5" min={cfg.min_weight_kg} max={cfg.max_weight_kg} inputmode="decimal" bind:value={weightKg} aria-invalid={weightOk ? undefined : 'true'} class="h-11" />
 					</div>
 				</div>
 				<VehiclePicker vehicles={cfg.vehicles} bind:value={vehicle} {money} />
 				<div class="flex items-center justify-between gap-3 rounded-xl border p-3">
-					<Label for="bulk-fragile" class="cursor-pointer font-bold">{tr('Fragile or liquid', 'ভঙ্গুর বা তরল')}</Label>
+					<Label for="bulk-fragile" class="cursor-pointer font-bold">{'Fragile or liquid'}</Label>
 					<Switch id="bulk-fragile" checked={isFragile} onCheckedChange={(v) => (isFragile = v)} />
 				</div>
 				<Button type="button" class="h-12 w-full gap-1.5 font-black" disabled={sending || chosen.length === 0} onclick={sendAll}>
-					{#if sending}<Loader2 class="h-4 w-4 animate-spin" />{tr('Sending…', 'পাঠানো হচ্ছে…')}{:else}<Send class="h-4 w-4" />{tr(`Send ${chosen.length} deliveries`, `${formatNumber(chosen.length)}টি ডেলিভারি পাঠান`)}{/if}
+					{#if sending}<Loader2 class="h-4 w-4 animate-spin" />{'Sending…'}{:else}<Send class="h-4 w-4" />{`Send ${chosen.length} deliveries`}{/if}
 				</Button>
 				{#if doneCount > 0}
-					<p class="text-center text-[11px] text-muted-foreground">{tr(`${doneCount} sent in this session`, `এই সেশনে ${formatNumber(doneCount)}টি পাঠানো হয়েছে`)}</p>
+					<p class="text-center text-[11px] text-muted-foreground">{`${doneCount} sent in this session`}</p>
 				{/if}
-				<p class="text-[11px] text-muted-foreground">{tr('Each delivery is priced by its own distance. Rows with no cash amount are sent as already paid.', 'প্রতিটি ডেলিভারির ফি তার নিজের দূরত্ব অনুযায়ী। টাকার পরিমাণ না দিলে আগেই পরিশোধিত ধরা হবে।')}</p>
+				<p class="text-[11px] text-muted-foreground">{'Each delivery is priced by its own distance. Rows with no cash amount are sent as already paid.'}</p>
 			</CardContent>
 		</Card>
 	</aside>

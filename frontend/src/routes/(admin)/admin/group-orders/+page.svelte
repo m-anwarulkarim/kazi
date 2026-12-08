@@ -169,7 +169,7 @@
       const res = await api.get<Stats>(`/admin/group-orders/stats?day_start=${encodeURIComponent(start.toISOString())}`);
       if (res.success && res.data) stats = res.data;
     } catch {
-      toast.error(tr('সারাংশ আনা যায়নি', 'Could not load the summary'));
+      toast.error('Could not load the summary');
     }
   }
 
@@ -198,7 +198,7 @@
       link.click();
       URL.revokeObjectURL(url);
     } catch {
-      toast.error(tr('এক্সপোর্ট করা যায়নি', 'Could not export'));
+      toast.error('Could not export');
     } finally {
       exporting = false;
     }
@@ -228,22 +228,22 @@
   });
 
   const STATUS: Record<string, { bn: string; en: string; tone: string }> = {
-    open: { bn: 'চালু', en: 'Open', tone: 'bg-emerald-500/10 text-emerald-700 border-emerald-500/30 dark:text-emerald-400' },
-    locked: { bn: 'লক করা', en: 'Locked', tone: 'bg-amber-500/10 text-amber-700 border-amber-500/30 dark:text-amber-400' },
-    submitted: { bn: 'অর্ডার হয়েছে', en: 'Submitted', tone: 'bg-sky-500/10 text-sky-700 border-sky-500/30 dark:text-sky-400' },
-    completed: { bn: 'সম্পন্ন', en: 'Completed', tone: 'bg-green-500/10 text-green-700 border-green-500/30 dark:text-green-400' },
-    cancelled: { bn: 'বাতিল', en: 'Cancelled', tone: 'bg-rose-500/10 text-rose-700 border-rose-500/30 dark:text-rose-400' },
+    open: { bn: '', en: 'Open', tone: 'bg-emerald-500/10 text-emerald-700 border-emerald-500/30 dark:text-emerald-400' },
+    locked: { bn: '', en: 'Locked', tone: 'bg-amber-500/10 text-amber-700 border-amber-500/30 dark:text-amber-400' },
+    submitted: { bn: '', en: 'Submitted', tone: 'bg-sky-500/10 text-sky-700 border-sky-500/30 dark:text-sky-400' },
+    completed: { bn: '', en: 'Completed', tone: 'bg-green-500/10 text-green-700 border-green-500/30 dark:text-green-400' },
+    cancelled: { bn: '', en: 'Cancelled', tone: 'bg-rose-500/10 text-rose-700 border-rose-500/30 dark:text-rose-400' },
   };
   const statusLabel = (s: string) => (STATUS[s] ? tr(STATUS[s].bn, STATUS[s].en) : s);
 
   const SPLITS = [
-    { value: 'single', bn: 'একজন দেবে', en: 'Single payer' },
-    { value: 'equal', bn: 'সমান ভাগ', en: 'Equal split' },
-    { value: 'per_item', bn: 'আইটেম অনুযায়ী', en: 'Per item' },
+    { value: 'single', bn: '', en: 'Single payer' },
+    { value: 'equal', bn: '', en: 'Equal split' },
+    { value: 'per_item', bn: '', en: 'Per item' },
   ];
   const TYPES = [
-    { value: 'delivery', bn: 'ডেলিভারি', en: 'Delivery' },
-    { value: 'pickup', bn: 'পিকআপ', en: 'Pickup' },
+    { value: 'delivery', bn: '', en: 'Delivery' },
+    { value: 'pickup', bn: '', en: 'Pickup' },
   ];
   const labelOf = (list: { value: string; bn: string; en: string }[], value: string, fallback: string) => {
     const hit = list.find((x) => x.value === value);
@@ -259,12 +259,12 @@
   });
 
   const kpis = $derived<KpiItem[]>([
-    { key: 'active', label: tr('চালু ও লক করা', 'Open and locked'), value: stats?.active ?? '—', tone: 'emerald', icon: Activity },
-    { key: 'today', label: tr('আজকের গ্রুপ অর্ডার', "Today's group orders"), value: stats?.today ?? '—', tone: 'sky', icon: CalendarDays },
-    { key: 'sales', label: tr('আজকের বিক্রি', "Today's sales"), value: stats ? salesText : '—', tone: 'slate', icon: Banknote },
+    { key: 'active', label: 'Open and locked', value: stats?.active ?? '—', tone: 'emerald', icon: Activity },
+    { key: 'today', label: "Today's group orders", value: stats?.today ?? '—', tone: 'sky', icon: CalendarDays },
+    { key: 'sales', label: "Today's sales", value: stats ? salesText : '—', tone: 'slate', icon: Banknote },
     {
       key: 'overdue',
-      label: tr('ডেডলাইন পার হয়ে আটকে', 'Stuck past deadline'),
+      label: 'Stuck past deadline',
       value: stats?.overdue ?? '—',
       tone: 'rose',
       icon: AlarmClock,
@@ -273,7 +273,7 @@
     },
     {
       key: 'at_risk',
-      label: tr('শীঘ্রই ঝুঁকিতে পড়বে', 'About to go at risk'),
+      label: 'About to go at risk',
       value: stats?.at_risk ?? '—',
       tone: 'amber',
       icon: Flame,
@@ -283,7 +283,7 @@
   ]);
 
   const tabs = $derived([
-    { value: '', label: tr('সব', 'All'), count: stats?.total },
+    { value: '', label: 'All', count: stats?.total },
     ...Object.keys(STATUS).map((s) => ({ value: s, label: statusLabel(s), count: stats ? (stats.by_status[s] ?? 0) : undefined })),
   ]);
 
@@ -299,19 +299,19 @@
 
   function timeAgo(value: string): string {
     const mins = Math.floor((now - new Date(value).getTime()) / 60000);
-    if (mins < 1) return tr('এইমাত্র', 'Just now');
-    if (mins < 60) return tr(`${mins} মি. আগে`, `${mins}m ago`);
+    if (mins < 1) return 'Just now';
+    if (mins < 60) return `${mins}m ago`;
     const hours = Math.floor(mins / 60);
-    if (hours < 24) return tr(`${hours} ঘণ্টা আগে`, `${hours}h ago`);
-    return tr(`${Math.floor(hours / 24)} দিন আগে`, `${Math.floor(hours / 24)}d ago`);
+    if (hours < 24) return `${hours}h ago`;
+    return `${Math.floor(hours / 24)}d ago`;
   }
 
   /** only a group that is still collecting items has a live deadline */
   function deadline(row: Row): { text: string; late: boolean } | null {
     if (!row.deadline || (row.status !== 'open' && row.status !== 'locked')) return null;
     const mins = Math.round((new Date(row.deadline).getTime() - now) / 60000);
-    if (mins <= 0) return { text: tr('ডেডলাইন পার', 'Deadline passed'), late: true };
-    const text = mins < 60 ? tr(`${mins} মি. বাকি`, `${mins}m left`) : tr(`${Math.floor(mins / 60)} ঘণ্টা বাকি`, `${Math.floor(mins / 60)}h left`);
+    if (mins <= 0) return { text: 'Deadline passed', late: true };
+    const text = mins < 60 ? `${mins}m left` : `${Math.floor(mins / 60)}h left`;
     return { text, late: false };
   }
 
@@ -326,7 +326,7 @@
       copiedId = row.id;
       setTimeout(() => { if (copiedId === row.id) copiedId = null; }, 1500);
     } catch {
-      toast.error(tr('কপি করা যায়নি', 'Could not copy'));
+      toast.error('Could not copy');
     }
   }
 
@@ -335,13 +335,13 @@
     try {
       const res = await api.post(`/admin/group-orders/${id}/restore`, {});
       if (!res.success) {
-        toast.error(res.error || res.message || tr('ফিরিয়ে আনা যায়নি', 'Could not restore'));
+        toast.error(res.error || res.message || 'Could not restore');
         return;
       }
-      toast.success(tr('গ্রুপ অর্ডার ফিরিয়ে আনা হয়েছে', 'Group order restored'));
+      toast.success('Group order restored');
       refresh();
     } catch (e) {
-      toast.error(e instanceof Error && e.message ? e.message : tr('ফিরিয়ে আনা যায়নি', 'Could not restore'));
+      toast.error(e instanceof Error && e.message ? e.message : 'Could not restore');
     } finally {
       restoringId = null;
     }
@@ -349,7 +349,7 @@
 </script>
 
 <svelte:head>
-  <title>{tr('গ্রুপ অর্ডার', 'Group Orders')} — Admin</title>
+  <title>{'Group Orders'} — Admin</title>
 </svelte:head>
 
 <CancelGroupOrderDialog groupOrderId={cancelId} onclose={() => (cancelId = null)} ondone={refresh} />
@@ -375,7 +375,7 @@
       {#each row.members as m, i (i)}
         <span
           class="flex size-7 items-center justify-center rounded-full border-2 border-card text-[11px] font-black {m.role === 'master' ? 'bg-primary/15 text-primary' : 'bg-muted text-muted-foreground'}"
-          title={m.name || tr('অতিথি', 'Guest')}
+          title={m.name || 'Guest'}
         >
           {initial(m.name)}
         </span>
@@ -400,7 +400,7 @@
           type="button"
           onclick={() => copyCode(row)}
           class="inline-flex items-center gap-1 rounded font-mono hover:text-foreground"
-          title={tr('কোড কপি করুন', 'Copy code')}
+          title={'Copy code'}
         >
           {row.share_code}
           {#if copiedId === row.id}<Check class="size-3 text-emerald-500" aria-hidden="true" />{:else}<Copy class="size-3 opacity-50" aria-hidden="true" />{/if}
@@ -408,7 +408,7 @@
         · {labelOf(TYPES, row.order_type, row.order_type)}
       </p>
       {#if isTrash && row.delete_reason}
-        <p class="mt-0.5 truncate text-[11px] text-destructive" title={row.delete_reason}>{tr('কারণ', 'Reason')}: {row.delete_reason}</p>
+        <p class="mt-0.5 truncate text-[11px] text-destructive" title={row.delete_reason}>{'Reason'}: {row.delete_reason}</p>
       {/if}
     </div>
   </div>
@@ -421,16 +421,16 @@
         <Users class="size-5" aria-hidden="true" />
       </div>
       <div>
-        <h1 class="text-xl font-black text-foreground">{tr('গ্রুপ অর্ডার', 'Group orders')}</h1>
-        <p class="text-xs text-muted-foreground">{tr('একসাথে করা অর্ডার দেখুন, খুঁজুন ও পরিচালনা করুন', 'See, search and manage shared orders')}</p>
+        <h1 class="text-xl font-black text-foreground">{'Group orders'}</h1>
+        <p class="text-xs text-muted-foreground">{'See, search and manage shared orders'}</p>
       </div>
     </div>
     <div class="flex items-center gap-2">
       <Button variant="outline" size="sm" onclick={exportCsv} disabled={exporting || total === 0}>
-        <Download />{tr('CSV নামান', 'Export CSV')}
+        <Download />{'Export CSV'}
       </Button>
       <Button variant="outline" size="sm" onclick={refresh} disabled={loading}>
-        <RefreshCw class={loading ? 'animate-spin' : ''} />{tr('রিফ্রেশ', 'Refresh')}
+        <RefreshCw class={loading ? 'animate-spin' : ''} />{'Refresh'}
       </Button>
     </div>
   </div>
@@ -438,7 +438,7 @@
   <CategoryKpiCards items={kpis} />
 
   <div class="flex flex-wrap items-center gap-2">
-    <div class="flex gap-1 overflow-x-auto rounded-xl bg-muted p-1" role="group" aria-label={tr('স্ট্যাটাস', 'Status')}>
+    <div class="flex gap-1 overflow-x-auto rounded-xl bg-muted p-1" role="group" aria-label={'Status'}>
       {#each tabs as tab (tab.value)}
         <button
           type="button"
@@ -457,7 +457,7 @@
         class="flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-colors {isTrash ? 'bg-background text-destructive shadow-xs' : 'text-muted-foreground hover:text-destructive'}"
       >
         <Trash2 class="size-3.5" aria-hidden="true" />
-        {tr('ট্র্যাশ', 'Trash')}
+        {'Trash'}
         {#if stats?.trash !== undefined}<span class="rounded-full bg-muted-foreground/15 px-1.5 text-[10px]">{stats.trash}</span>{/if}
       </button>
     </div>
@@ -469,7 +469,7 @@
       class="flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold transition-colors {atRisk ? 'border-orange-500/40 bg-orange-500/10 text-orange-600 dark:text-orange-400' : 'border-border text-muted-foreground hover:text-foreground'}"
     >
       <Flame class="size-3.5" aria-hidden="true" />
-      {tr('ঝুঁকিতে আছে', 'At risk')}
+      {'At risk'}
       {#if stats?.at_risk !== undefined}<span class="rounded-full bg-muted-foreground/15 px-1.5 text-[10px]">{stats.at_risk}</span>{/if}
     </button>
   </div>
@@ -478,29 +478,29 @@
   <div class="flex flex-col gap-2 xl:flex-row xl:items-center">
     <div class="relative w-full max-w-md">
       <Search class="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-      <Input bind:value={searchText} oninput={onSearchInput} class="rounded-xl pl-9" aria-label={tr('খুঁজুন', 'Search')} placeholder={tr('রেস্টুরেন্ট, হোস্ট, ফোন বা কোড...', 'Restaurant, host, phone or code...')} />
+      <Input bind:value={searchText} oninput={onSearchInput} class="rounded-xl pl-9" aria-label={'Search'} placeholder={'Restaurant, host, phone or code...'} />
     </div>
 
     <div class="flex flex-wrap items-center gap-2">
       <Select.Root type="single" value={split || 'all'} onValueChange={(v) => setFilters({ split: v === 'all' ? '' : v })}>
-        <Select.Trigger class="w-40" aria-label={tr('বিল ভাগ', 'Bill split')}>{labelOf(SPLITS, split, tr('সব বিল ভাগ', 'Any split'))}</Select.Trigger>
+        <Select.Trigger class="w-40" aria-label={'Bill split'}>{labelOf(SPLITS, split, 'Any split')}</Select.Trigger>
         <Select.Content>
-          <Select.Item value="all" label={tr('সব বিল ভাগ', 'Any split')}>{tr('সব বিল ভাগ', 'Any split')}</Select.Item>
+          <Select.Item value="all" label={'Any split'}>{'Any split'}</Select.Item>
           {#each SPLITS as s (s.value)}<Select.Item value={s.value} label={tr(s.bn, s.en)}>{tr(s.bn, s.en)}</Select.Item>{/each}
         </Select.Content>
       </Select.Root>
       <Select.Root type="single" value={orderType || 'all'} onValueChange={(v) => setFilters({ type: v === 'all' ? '' : v })}>
-        <Select.Trigger class="w-36" aria-label={tr('ধরন', 'Type')}>{labelOf(TYPES, orderType, tr('সব ধরন', 'Any type'))}</Select.Trigger>
+        <Select.Trigger class="w-36" aria-label={'Type'}>{labelOf(TYPES, orderType, 'Any type')}</Select.Trigger>
         <Select.Content>
-          <Select.Item value="all" label={tr('সব ধরন', 'Any type')}>{tr('সব ধরন', 'Any type')}</Select.Item>
+          <Select.Item value="all" label={'Any type'}>{'Any type'}</Select.Item>
           {#each TYPES as s (s.value)}<Select.Item value={s.value} label={tr(s.bn, s.en)}>{tr(s.bn, s.en)}</Select.Item>{/each}
         </Select.Content>
       </Select.Root>
-      <Input type="date" class="w-40" value={fromDate} max={toDate || undefined} onchange={(e) => setFilters({ from: e.currentTarget.value })} aria-label={tr('থেকে', 'From date')} />
+      <Input type="date" class="w-40" value={fromDate} max={toDate || undefined} onchange={(e) => setFilters({ from: e.currentTarget.value })} aria-label={'From date'} />
       <span class="text-xs text-muted-foreground">—</span>
-      <Input type="date" class="w-40" value={toDate} min={fromDate || undefined} onchange={(e) => setFilters({ to: e.currentTarget.value })} aria-label={tr('পর্যন্ত', 'To date')} />
+      <Input type="date" class="w-40" value={toDate} min={fromDate || undefined} onchange={(e) => setFilters({ to: e.currentTarget.value })} aria-label={'To date'} />
       {#if hasFilters}
-        <Button variant="ghost" size="sm" onclick={clearFilters}><X />{tr('ফিল্টার মুছুন', 'Clear')}</Button>
+        <Button variant="ghost" size="sm" onclick={clearFilters}><X />{'Clear'}</Button>
       {/if}
     </div>
   </div>
@@ -513,18 +513,18 @@
       </div>
     {:else if loadError}
       <div class="py-16 text-center">
-        <p class="text-sm text-destructive" role="alert">{tr('তালিকা আনা যায়নি', 'Could not load the list')}</p>
-        <Button variant="outline" size="sm" class="mt-3" onclick={refresh}><RefreshCw />{tr('আবার চেষ্টা', 'Try again')}</Button>
+        <p class="text-sm text-destructive" role="alert">{'Could not load the list'}</p>
+        <Button variant="outline" size="sm" class="mt-3" onclick={refresh}><RefreshCw />{'Try again'}</Button>
       </div>
     {:else if rows.length === 0}
       <div class="flex flex-col items-center gap-2 py-16 text-muted-foreground">
         {#if isTrash}
           <Trash2 class="size-10 opacity-40" aria-hidden="true" />
-          <p class="text-sm">{tr('ট্র্যাশ খালি', 'Trash is empty')}</p>
+          <p class="text-sm">{'Trash is empty'}</p>
         {:else}
           <Users class="size-10 opacity-40" aria-hidden="true" />
-          <p class="text-sm">{hasFilters ? tr('ফিল্টারের সাথে কিছু মেলেনি', 'Nothing matches these filters') : tr('এখনো কোনো গ্রুপ অর্ডার নেই', 'No group orders yet')}</p>
-          {#if hasFilters}<Button variant="outline" size="sm" onclick={clearFilters}>{tr('ফিল্টার মুছুন', 'Clear filters')}</Button>{/if}
+          <p class="text-sm">{hasFilters ? 'Nothing matches these filters' : 'No group orders yet'}</p>
+          {#if hasFilters}<Button variant="outline" size="sm" onclick={clearFilters}>{'Clear filters'}</Button>{/if}
         {/if}
       </div>
     {:else}
@@ -533,10 +533,10 @@
         <Table.Root>
           <Table.Header>
             <Table.Row class="bg-muted/40 hover:bg-muted/40">
-              {#each [tr('রেস্টুরেন্ট', 'Restaurant'), tr('হোস্ট', 'Host'), tr('সদস্য', 'Members'), tr('মোট', 'Total'), tr('স্ট্যাটাস', 'Status'), tr('সময়', 'Created')] as head (head)}
+              {#each ['Restaurant', 'Host', 'Members', 'Total', 'Status', 'Created'] as head (head)}
                 <Table.Head class="text-[11px] font-bold uppercase tracking-wider">{head}</Table.Head>
               {/each}
-              <Table.Head class="text-right text-[11px] font-bold uppercase tracking-wider">{tr('অ্যাকশন', 'Actions')}</Table.Head>
+              <Table.Head class="text-right text-[11px] font-bold uppercase tracking-wider">{'Actions'}</Table.Head>
             </Table.Row>
           </Table.Header>
           <Table.Body>
@@ -557,14 +557,14 @@
                 <Table.Cell class="text-right">
                   <div class="inline-flex items-center gap-1">
                     {#if isTrash}
-                      <Button variant="ghost" size="icon-sm" class="text-emerald-600 hover:bg-emerald-500/10 hover:text-emerald-600" disabled={restoringId === row.id} onclick={() => restore(row.id)} aria-label={tr('ফিরিয়ে আনুন', 'Restore')}><RotateCcw /></Button>
+                      <Button variant="ghost" size="icon-sm" class="text-emerald-600 hover:bg-emerald-500/10 hover:text-emerald-600" disabled={restoringId === row.id} onclick={() => restore(row.id)} aria-label={'Restore'}><RotateCcw /></Button>
                     {:else}
-                      <Button variant="ghost" size="icon-sm" onclick={() => open(row.id)} aria-label={tr('বিস্তারিত', 'View details')}><Eye /></Button>
+                      <Button variant="ghost" size="icon-sm" onclick={() => open(row.id)} aria-label={'View details'}><Eye /></Button>
                       {#if canCancel(row.status)}
-                        <Button variant="ghost" size="icon-sm" class="text-destructive hover:bg-destructive/10 hover:text-destructive" onclick={() => (cancelId = row.id)} aria-label={tr('বাতিল করুন', 'Cancel group order')}><XCircle /></Button>
+                        <Button variant="ghost" size="icon-sm" class="text-destructive hover:bg-destructive/10 hover:text-destructive" onclick={() => (cancelId = row.id)} aria-label={'Cancel group order'}><XCircle /></Button>
                       {/if}
                       {#if canDelete(row.status)}
-                        <Button variant="ghost" size="icon-sm" class="text-destructive hover:bg-destructive/10 hover:text-destructive" onclick={() => (deleteId = row.id)} aria-label={tr('ডিলিট করুন', 'Delete group order')}><Trash2 /></Button>
+                        <Button variant="ghost" size="icon-sm" class="text-destructive hover:bg-destructive/10 hover:text-destructive" onclick={() => (deleteId = row.id)} aria-label={'Delete group order'}><Trash2 /></Button>
                       {/if}
                     {/if}
                   </div>
@@ -591,14 +591,14 @@
               <p class="truncate text-xs text-muted-foreground">{row.host_name || '—'} · {timeAgo(row.created_at)}</p>
               <div class="flex shrink-0 gap-1">
                 {#if isTrash}
-                  <Button variant="outline" size="sm" class="text-emerald-600" disabled={restoringId === row.id} onclick={() => restore(row.id)}><RotateCcw />{tr('ফিরিয়ে আনুন', 'Restore')}</Button>
+                  <Button variant="outline" size="sm" class="text-emerald-600" disabled={restoringId === row.id} onclick={() => restore(row.id)}><RotateCcw />{'Restore'}</Button>
                 {:else}
-                  <Button variant="outline" size="sm" onclick={() => open(row.id)}><Eye />{tr('দেখুন', 'View')}</Button>
+                  <Button variant="outline" size="sm" onclick={() => open(row.id)}><Eye />{'View'}</Button>
                   {#if canCancel(row.status)}
-                    <Button variant="ghost" size="sm" class="text-destructive" onclick={() => (cancelId = row.id)}><XCircle />{tr('বাতিল', 'Cancel')}</Button>
+                    <Button variant="ghost" size="sm" class="text-destructive" onclick={() => (cancelId = row.id)}><XCircle />{'Cancel'}</Button>
                   {/if}
                   {#if canDelete(row.status)}
-                    <Button variant="ghost" size="sm" class="text-destructive" onclick={() => (deleteId = row.id)}><Trash2 />{tr('ডিলিট', 'Delete')}</Button>
+                    <Button variant="ghost" size="sm" class="text-destructive" onclick={() => (deleteId = row.id)}><Trash2 />{'Delete'}</Button>
                   {/if}
                 {/if}
               </div>
@@ -609,12 +609,12 @@
 
       <div class="flex items-center justify-between border-t border-border px-4 py-3">
         <p class="text-xs text-muted-foreground">
-          {tr(`${total}টির মধ্যে ${(currentPage - 1) * PER_PAGE + 1}–${Math.min(currentPage * PER_PAGE, total)}`, `${(currentPage - 1) * PER_PAGE + 1}–${Math.min(currentPage * PER_PAGE, total)} of ${total}`)}
+          {`${(currentPage - 1) * PER_PAGE + 1}–${Math.min(currentPage * PER_PAGE, total)} of ${total}`}
         </p>
         <div class="flex items-center gap-2">
-          <Button variant="outline" size="icon-sm" disabled={currentPage <= 1} onclick={() => setFilters({ page: String(currentPage - 1) })} aria-label={tr('আগের পাতা', 'Previous page')}><ChevronLeft /></Button>
+          <Button variant="outline" size="icon-sm" disabled={currentPage <= 1} onclick={() => setFilters({ page: String(currentPage - 1) })} aria-label={'Previous page'}><ChevronLeft /></Button>
           <span class="text-xs text-muted-foreground">{currentPage} / {totalPages}</span>
-          <Button variant="outline" size="icon-sm" disabled={currentPage >= totalPages} onclick={() => setFilters({ page: String(currentPage + 1) })} aria-label={tr('পরের পাতা', 'Next page')}><ChevronRight /></Button>
+          <Button variant="outline" size="icon-sm" disabled={currentPage >= totalPages} onclick={() => setFilters({ page: String(currentPage + 1) })} aria-label={'Next page'}><ChevronRight /></Button>
         </div>
       </div>
     {/if}

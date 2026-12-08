@@ -39,18 +39,18 @@
 <Dialog.Root bind:open>
   <Dialog.Content class="sm:max-w-sm">
     <Dialog.Header>
-      <Dialog.Title>{tr("আপনার টেবিল নম্বর", "Your table number")}</Dialog.Title>
+      <Dialog.Title>{"Your table number"}</Dialog.Title>
       <Dialog.Description>
-        {tr("টেবিলে লেখা নম্বরটি দিন, খাবার সেখানেই যাবে।", "Enter the number on your table. Your food goes there.")}
+        {"Enter the number on your table. Your food goes there."}
       </Dialog.Description>
     </Dialog.Header>
     <form class="space-y-3" novalidate onsubmit={submit}>
-      <Input bind:value={table} maxlength={20} aria-label={tr("টেবিল নম্বর", "Table number")} aria-invalid={invalid} placeholder={tr("যেমন: ৫", "e.g. 5")} />
+      <Input bind:value={table} maxlength={20} aria-label={"Table number"} aria-invalid={invalid} placeholder={"e.g. 5"} />
       {#if invalid}
-        <p class="text-xs text-destructive">{tr("টেবিল নম্বর দিন", "Enter the table number")}</p>
+        <p class="text-xs text-destructive">{"Enter the table number"}</p>
       {/if}
       <Dialog.Footer>
-        <Button type="submit">{tr("ডাইন-ইন চালু করুন", "Order to this table")}</Button>
+        <Button type="submit">{"Order to this table"}</Button>
       </Dialog.Footer>
     </form>
   </Dialog.Content>

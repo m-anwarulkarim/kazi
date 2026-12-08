@@ -8,23 +8,23 @@ export const requiredText = (label: { en: string; bn: string }, max = 200) =>
 	z
 		.string()
 		.trim()
-		.min(1, m(`${label.en} is required`, `${label.bn} দিতে হবে`))
-		.max(max, m(`${label.en} is too long`, `${label.bn} অনেক বড়`));
+		.min(1, m(`${label.en} is required`, `${label.en} is required`))
+		.max(max, m(`${label.en} is too long`, `${label.en} is too long`));
 
-export const optionalText = (max = 500) => z.string().trim().max(max, m('Too long', 'অনেক বড়')).optional().or(z.literal(''));
+export const optionalText = (max = 500) => z.string().trim().max(max, m('Too long', 'Too long')).optional().or(z.literal(''));
 
 /** International-friendly mobile number: 7-15 digits, optional leading +, spaces and dashes allowed. */
-export const phoneField = (label = { en: 'Mobile number', bn: 'মোবাইল নম্বর' }) =>
+export const phoneField = (label = { en: 'Mobile number', bn: '' }) =>
 	z
 		.string()
 		.trim()
-		.min(1, m(`${label.en} is required`, `${label.bn} দিতে হবে`))
+		.min(1, m(`${label.en} is required`, `${label.en} is required`))
 		.refine((v) => /^\+?[0-9\s-]{7,20}$/.test(v) && v.replace(/\D/g, '').length >= 7 && v.replace(/\D/g, '').length <= 15, {
-			message: m(`Enter a valid ${label.en.toLowerCase()}`, `সঠিক ${label.bn} দিন`)
+			message: m(`Enter a valid ${label.en.toLowerCase()}`, `Enter a valid ${label.en.toLowerCase()}`)
 		});
 
 export const emailField = (required = true) => {
-	const base = z.string().trim().email(m('Enter a valid email address', 'সঠিক ইমেইল ঠিকানা দিন'));
+	const base = z.string().trim().email(m('Enter a valid email address', 'Enter a valid email address'));
 	return required ? base : base.or(z.literal('')).optional();
 };
 

@@ -61,12 +61,12 @@
 	});
 
 	const PLACEMENT_OPTIONS = [
-		{ id: 'sponsored_search', label: 'সার্চের শীর্ষে (Sponsored Search)' },
-		{ id: 'banner', label: 'হোমপেজ ব্যানার (Home Banner)' },
-		{ id: 'featured', label: 'ফিচার্ড স্পট (Featured Listing)' },
-		{ id: 'checkout', label: 'চেকআউট ক্রস-সেল (Checkout Suggestion)' },
-		{ id: 'notification_push', label: 'স্পনসর্ড পুশ নোটিফিকেশন (Push Ad)' },
-		{ id: 'category_takeover', label: 'ক্যাটাগরি টেকওভার (Category Top)' }
+		{ id: 'sponsored_search', label: 'Sponsored Search' },
+		{ id: 'banner', label: 'Home Banner' },
+		{ id: 'featured', label: 'Featured Listing' },
+		{ id: 'checkout', label: 'Checkout Suggestion' },
+		{ id: 'notification_push', label: 'Sponsored Push Ad' },
+		{ id: 'category_takeover', label: 'Category Top' }
 	];
 
 	function parseJsonField<T>(val: unknown, fallback: T): T {

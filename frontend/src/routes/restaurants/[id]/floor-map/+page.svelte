@@ -119,7 +119,7 @@
 </script>
 
 <svelte:head>
-	<title>{merchant?.business_name ? `${merchant.business_name} ফ্লোর ম্যাপ` : 'Floor Map'} — KAZI</title>
+	<title>{merchant?.business_name ? `${merchant.business_name} Floor Map` : 'Floor Map'} — KAZI</title>
 </svelte:head>
 
 <div class="min-h-screen bg-slate-50 dark:bg-slate-950 p-2 sm:p-6 flex flex-col max-w-7xl mx-auto space-y-4">

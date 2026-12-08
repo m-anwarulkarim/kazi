@@ -20,6 +20,12 @@ type rideError struct {
 func (e *rideError) Error() string { return e.msg }
 
 func newRideError(status int, bn, en string) *rideError {
+	if bn == "" || bn == en {
+		return &rideError{status: status, msg: en}
+	}
+	if en == "" {
+		return &rideError{status: status, msg: bn}
+	}
 	return &rideError{status: status, msg: bn + " | " + en}
 }
 
@@ -36,13 +42,13 @@ func statusFromError(err error, def int) int {
 func checkDriverEligibility(drv *models.Driver) error {
 	switch {
 	case drv == nil:
-		return newRideError(http.StatusNotFound, "ড্রাইভার প্রোফাইল পাওয়া যায়নি", "Driver profile not found")
+		return newRideError(http.StatusNotFound, "", "Driver profile not found")
 	case drv.Status == models.DriverStatusSuspended:
-		return newRideError(http.StatusForbidden, "আপনার অ্যাকাউন্ট সাসপেন্ড করা হয়েছে", "Your account is suspended")
+		return newRideError(http.StatusForbidden, "", "Your account is suspended")
 	case !drv.IsVerified:
-		return newRideError(http.StatusForbidden, "আপনার অ্যাকাউন্ট এখনও অনুমোদিত হয়নি", "Your driver account is not approved yet")
+		return newRideError(http.StatusForbidden, "", "Your driver account is not approved yet")
 	case drv.Status == models.DriverStatusOffline:
-		return newRideError(http.StatusForbidden, "কাজ নিতে আগে অনলাইনে আসুন", "Go online first to accept jobs")
+		return newRideError(http.StatusForbidden, "", "Go online first to accept jobs")
 	}
 	return nil
 }

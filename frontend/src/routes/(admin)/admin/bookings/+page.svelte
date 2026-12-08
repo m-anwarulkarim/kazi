@@ -102,27 +102,27 @@
   // ── status filter options adapt to the selected vertical ──────────────
   const statusOptions = $derived.by(() => {
     const opts: { v: string; bn: string; en: string }[] = [
-      { v: "placed", bn: "নতুন", en: "Placed / Requested" },
-      { v: "assigned", bn: "রাইডার নিশ্চিত", en: "Rider Assigned" },
+      { v: "placed", bn: '', en: "Placed / Requested" },
+      { v: "assigned", bn: '', en: "Rider Assigned" },
     ];
     if (type === "all" || type === "food") {
       opts.push(
-        { v: "confirmed", bn: "কনফার্মড", en: "Confirmed" },
-        { v: "preparing", bn: "প্রস্তুতি", en: "Preparing" },
-        { v: "ready", bn: "রেডি (পিকআপের জন্য)", en: "Ready for Pickup" },
+        { v: "confirmed", bn: '', en: "Confirmed" },
+        { v: "preparing", bn: '', en: "Preparing" },
+        { v: "ready", bn: '', en: "Ready for Pickup" },
       );
     }
     if (type !== "ride")
-      opts.push({ v: "picked_up", bn: "পিকআপ হয়েছে", en: "Picked Up" });
+      opts.push({ v: "picked_up", bn: '', en: "Picked Up" });
     opts.push(
-      { v: "in_transit", bn: "চলমান", en: "In Transit / In Progress" },
+      { v: "in_transit", bn: '', en: "In Transit / In Progress" },
       {
         v: "delivered",
-        bn: "ডেলিভার্ড / সম্পন্ন",
+        bn: '',
         en: "Delivered / Completed",
       },
-      { v: "cancelled", bn: "বাতিল", en: "Cancelled" },
-      { v: "refunded", bn: "রিফান্ডেড", en: "Refunded" },
+      { v: "cancelled", bn: '', en: "Cancelled" },
+      { v: "refunded", bn: '', en: "Refunded" },
     );
     return opts;
   });
@@ -899,10 +899,10 @@
         <div class="flex items-center gap-2 flex-wrap sm:flex-nowrap">
           <div class="inline-flex items-center gap-1 bg-muted p-1 rounded-xl shrink-0">
             {#each [
-              { id: "all", bn: "সব", en: "All" },
-              { id: "today", bn: "আজ", en: "Today" },
-              { id: "7d", bn: "৭ দিন", en: "7d" },
-              { id: "30d", bn: "৩০ দিন", en: "30d" },
+              { id: "all", bn: '', en: "All" },
+              { id: "today", bn: '', en: "Today" },
+              { id: "7d", bn: '', en: "7d" },
+              { id: "30d", bn: '', en: "30d" },
             ] as p (p.id)}
               <button
                 type="button"
@@ -934,7 +934,7 @@
               class="relative inline-flex h-9 items-center gap-1.5 rounded-xl border border-border bg-card px-3 text-xs font-bold text-foreground cursor-pointer hover:bg-accent transition-colors {moreFiltersCount > 0 ? 'border-primary/40 text-primary' : ''}"
             >
               <SlidersHorizontal class="w-3.5 h-3.5" />
-              <span>{isBn ? 'ফিল্টার' : 'Filters'}</span>
+              <span>{'Filters'}</span>
               {#if moreFiltersCount > 0}
                 <span class="inline-flex size-4 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-white">{moreFiltersCount}</span>
               {/if}
@@ -996,7 +996,7 @@
                   class="w-full justify-center text-xs font-bold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30"
                 >
                   <X class="w-3.5 h-3.5 mr-1" />
-                  <span>{isBn ? 'এই ফিল্টারগুলো মুছুন' : 'Clear these filters'}</span>
+                  <span>{'Clear these filters'}</span>
                 </Button>
               {/if}
             </Popover.Content>
@@ -1793,10 +1793,10 @@
             </div>
             <div class="grid grid-cols-2 gap-2">
               {#each [
-                { v: "confirmed", bn: "কনফার্মড", en: "Confirmed" },
-                { v: "in_progress", bn: "চলমান", en: "In Progress" },
-                { v: "completed", bn: "সম্পন্ন", en: "Completed" },
-                { v: "cancelled", bn: "বাতিল", en: "Cancelled" },
+                { v: "confirmed", bn: '', en: "Confirmed" },
+                { v: "in_progress", bn: '', en: "In Progress" },
+                { v: "completed", bn: '', en: "Completed" },
+                { v: "cancelled", bn: '', en: "Cancelled" },
               ] as opt (opt.v)}
                 {@const isCurrent = selectedBooking.status === opt.v}
                 <button

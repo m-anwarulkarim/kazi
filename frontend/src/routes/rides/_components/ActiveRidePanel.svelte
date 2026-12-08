@@ -281,7 +281,7 @@
 											</div>
 											<div>
 												<p class="text-sm font-black text-slate-900 dark:text-white">
-													{activeRide.driver.user?.full_name || 'KAZI ক্যাপ্টেন'}
+													{activeRide.driver.user?.full_name || 'KAZI Captain'}
 												</p>
 												<p class="text-[11px] text-slate-500 dark:text-slate-400 flex flex-wrap items-center gap-1.5">
 													<span class="uppercase font-bold">{activeRide.driver.vehicle_type || activeRide.vehicle_type}</span>
@@ -301,7 +301,7 @@
 													{/if}
 													{#if driverDistanceKm !== null}
 														<span class="text-emerald-600 dark:text-[#00EB79] font-semibold text-[10px]">
-															• {driverDistanceKm} কিমি দূরে
+															• {driverDistanceKm} km away
 														</span>
 													{/if}
 												</p>
@@ -381,14 +381,14 @@
 									<span class="w-2.5 h-2.5 rounded-full bg-[#00EB79] mt-1 shrink-0"></span>
 									<div>
 										<p class="text-[10px] text-slate-500 dark:text-slate-400 font-bold">{t('otype_pickup')}</p>
-										<p class="font-semibold text-slate-900 dark:text-white">{activeRide.pickup_address || 'নির্ধারিত পিকআপ'}</p>
+										<p class="font-semibold text-slate-900 dark:text-white">{activeRide.pickup_address || 'Selected pickup'}</p>
 									</div>
 								</div>
 								<div class="flex items-start gap-2">
 									<span class="w-2.5 h-2.5 rounded-full bg-rose-500 mt-1 shrink-0"></span>
 									<div>
 										<p class="text-[10px] text-slate-500 dark:text-slate-400 font-bold">{t('dropoff')}</p>
-										<p class="font-semibold text-slate-900 dark:text-white">{activeRide.dropoff_address || 'নির্ধারিত গন্তব্য'}</p>
+										<p class="font-semibold text-slate-900 dark:text-white">{activeRide.dropoff_address || 'Selected destination'}</p>
 									</div>
 								</div>
 								<div class="pt-2 border-t border-slate-200 dark:border-white/10 flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">

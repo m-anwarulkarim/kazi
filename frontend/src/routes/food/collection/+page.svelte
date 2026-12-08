@@ -24,14 +24,14 @@
 	});
 </script>
 
-<svelte:head><title>{tr('কালেকশন', 'Collection')} | KAZI</title></svelte:head>
+<svelte:head><title>{'Collection'} | KAZI</title></svelte:head>
 
 <div class="mx-auto max-w-7xl space-y-5 px-4 py-6 sm:px-6 lg:px-8">
 	<div class="flex flex-wrap items-center justify-between gap-3">
-		<Button variant="outline" size="sm" href="/food"><ArrowLeft />{tr('ফুডে ফিরুন', 'Back to food')}</Button>
+		<Button variant="outline" size="sm" href="/food"><ArrowLeft />{'Back to food'}</Button>
 		<div class="relative w-full sm:w-80">
 			<Search class="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-			<Input type="search" class="pl-9" bind:value={search} placeholder={tr('সব পণ্যে খুঁজুন', 'Search every product')} aria-label={tr('খুঁজুন', 'Search')} />
+			<Input type="search" class="pl-9" bind:value={search} placeholder={'Search every product'} aria-label={'Search'} />
 		</div>
 	</div>
 

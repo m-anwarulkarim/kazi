@@ -27,11 +27,11 @@ func fieldMessage(tag, param string) string {
 	case "uuid":
 		return "Must be a valid ID"
 	case "oneof":
-		return "অনুমোদিত মান: " + param + " | Allowed values: " + param
+		return "Allowed values: " + param
 	case "min":
-		return "সর্বনিম্ন মান " + param + " | Minimum is " + param
+		return "Minimum is " + param
 	case "max":
-		return "সর্বোচ্চ মান " + param + " | Maximum is " + param
+		return "Maximum is " + param
 	case "email":
 		return "Must be a valid email"
 	}

@@ -299,15 +299,15 @@
 
 				{#if preview.invalid > 0}
 					<div class="rounded-2xl border border-rose-200 bg-rose-50 p-4 dark:border-rose-900/50 dark:bg-rose-950/30">
-						<p class="flex items-center gap-1.5 text-sm font-bold text-rose-700 dark:text-rose-300"><AlertTriangle class="h-4 w-4" aria-hidden="true" />{bn ? `${preview.invalid} টি সারিতে সমস্যা আছে` : `${preview.invalid} row(s) have problems`}</p>
+						<p class="flex items-center gap-1.5 text-sm font-bold text-rose-700 dark:text-rose-300"><AlertTriangle class="h-4 w-4" aria-hidden="true" />{`${preview.invalid} row(s) have problems`}</p>
 						<ul class="mt-2 max-h-52 space-y-1 overflow-auto text-xs text-rose-800 dark:text-rose-200">
-							{#each preview.errors ?? [] as e, i (i)}<li><b>{bn ? 'সারি' : 'Row'} {e.row}</b>{#if e.column} · <span class="font-mono">{e.column}</span>{/if}: {rowErrorText(e)}</li>{/each}
+							{#each preview.errors ?? [] as e, i (i)}<li><b>{'Row'} {e.row}</b>{#if e.column} · <span class="font-mono">{e.column}</span>{/if}: {rowErrorText(e)}</li>{/each}
 						</ul>
-						{#if preview.errors_truncated}<p class="mt-2 text-[11px] text-rose-700">{bn ? 'সব ত্রুটি দেখতে ত্রুটির রিপোর্ট ডাউনলোড করুন।' : 'Download the error report to see every error.'}</p>{/if}
+						{#if preview.errors_truncated}<p class="mt-2 text-[11px] text-rose-700">{'Download the error report to see every error.'}</p>{/if}
 						<div class="mt-3 flex flex-wrap items-center gap-4">
-							<button type="button" onclick={errorReport} class="inline-flex cursor-pointer items-center gap-1.5 text-xs font-bold text-rose-700 underline-offset-2 hover:underline focus:outline-none focus-visible:underline"><Download class="h-3.5 w-3.5" aria-hidden="true" />{bn ? 'ত্রুটির রিপোর্ট (CSV)' : 'Error report (CSV)'}</button>
+							<button type="button" onclick={errorReport} class="inline-flex cursor-pointer items-center gap-1.5 text-xs font-bold text-rose-700 underline-offset-2 hover:underline focus:outline-none focus-visible:underline"><Download class="h-3.5 w-3.5" aria-hidden="true" />{'Error report (CSV)'}</button>
 							{#if preview.valid > 0}
-								<label class="inline-flex cursor-pointer items-center gap-2 text-xs font-bold text-slate-800 dark:text-slate-100"><input type="checkbox" bind:checked={skipInvalid} class="h-4 w-4 rounded border-slate-300 accent-[#5B4DFF]" />{bn ? 'ভুল সারিগুলো বাদ দিয়ে বাকিগুলো ইমপোর্ট করুন' : 'Skip the bad rows and import the rest'}</label>
+								<label class="inline-flex cursor-pointer items-center gap-2 text-xs font-bold text-slate-800 dark:text-slate-100"><input type="checkbox" bind:checked={skipInvalid} class="h-4 w-4 rounded border-slate-300 accent-[#5B4DFF]" />{'Skip the bad rows and import the rest'}</label>
 							{/if}
 						</div>
 					</div>
@@ -315,20 +315,20 @@
 
 				<div>
 					<div class="mb-2 flex items-center justify-between gap-3">
-						<p class="text-xs font-bold text-slate-600 dark:text-slate-300">{bn ? `প্রথম ${preview.sample.length} টি সারি` : `First ${preview.sample.length} rows`}</p>
-						{#if preview.invalid > 0}<label class="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-600"><input type="checkbox" bind:checked={onlyErrors} class="h-4 w-4 rounded border-slate-300 accent-[#5B4DFF]" />{bn ? 'শুধু ত্রুটিগুলো' : 'Errors only'}</label>{/if}
+						<p class="text-xs font-bold text-slate-600 dark:text-slate-300">{`First ${preview.sample.length} rows`}</p>
+						{#if preview.invalid > 0}<label class="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-600"><input type="checkbox" bind:checked={onlyErrors} class="h-4 w-4 rounded border-slate-300 accent-[#5B4DFF]" />{'Errors only'}</label>{/if}
 					</div>
 					<div class="overflow-x-auto rounded-2xl border border-slate-100 dark:border-slate-800">
 						<table class="w-full text-left text-xs">
 							<thead class="bg-slate-50 text-[10px] font-black uppercase tracking-wider text-slate-400 dark:bg-slate-800/60">
-								<tr><th class="px-3 py-2">#</th><th class="px-3 py-2">{bn ? 'ফলাফল' : 'Result'}</th>{#each current.columns as c (c.name)}<th class="whitespace-nowrap px-3 py-2">{c.name}</th>{/each}</tr>
+								<tr><th class="px-3 py-2">#</th><th class="px-3 py-2">{'Result'}</th>{#each current.columns as c (c.name)}<th class="whitespace-nowrap px-3 py-2">{c.name}</th>{/each}</tr>
 							</thead>
 							<tbody>
 								{#each visibleRows as r (r.row)}
 									<tr class="border-t border-slate-100 align-top dark:border-slate-800 {r.ok ? '' : 'bg-rose-50/60 dark:bg-rose-950/20'}">
 										<td class="px-3 py-2 font-mono text-slate-400">{r.row}</td>
 										<td class="px-3 py-2 whitespace-nowrap">
-											{#if r.ok}<span class="rounded-full px-2 py-0.5 text-[10px] font-black {r.action === 'update' ? 'bg-indigo-100 text-indigo-700' : 'bg-emerald-100 text-emerald-700'}">{r.action === 'update' ? (bn ? 'আপডেট' : 'Update') : bn ? 'নতুন' : 'New'}</span>{:else}<span class="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-black text-rose-700">{bn ? 'ত্রুটি' : 'Error'}</span>{/if}
+											{#if r.ok}<span class="rounded-full px-2 py-0.5 text-[10px] font-black {r.action === 'update' ? 'bg-indigo-100 text-indigo-700' : 'bg-emerald-100 text-emerald-700'}">{r.action === 'update' ? ('Update') : 'New'}</span>{:else}<span class="rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-black text-rose-700">{'Error'}</span>{/if}
 										</td>
 										{#each current.columns as c (c.name)}
 											{@const bad = r.errors?.find((e) => e.column === c.name)}
@@ -336,7 +336,7 @@
 										{/each}
 									</tr>
 								{:else}
-									<tr><td colspan={current.columns.length + 2} class="px-3 py-6 text-center text-slate-500">{bn ? 'দেখানোর মতো সারি নেই' : 'No rows to show'}</td></tr>
+									<tr><td colspan={current.columns.length + 2} class="px-3 py-6 text-center text-slate-500">{'No rows to show'}</td></tr>
 								{/each}
 							</tbody>
 						</table>
@@ -345,11 +345,11 @@
 
 				{#if !job}
 					<div class="flex flex-wrap items-center justify-end gap-3">
-						{#if preview.valid === 0}<p class="text-xs font-semibold text-rose-600">{bn ? 'ইমপোর্ট করার মতো কোনো সঠিক সারি নেই। ফাইল ঠিক করে আবার দিন।' : 'There are no valid rows to import. Fix the file and upload it again.'}</p>{/if}
-						<button type="button" onclick={resetFlow} class="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 px-4 text-sm font-bold text-slate-700 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#5B4DFF] dark:border-slate-700 dark:text-slate-200"><RotateCcw class="h-4 w-4" aria-hidden="true" />{bn ? 'বাতিল' : 'Cancel'}</button>
+						{#if preview.valid === 0}<p class="text-xs font-semibold text-rose-600">{'There are no valid rows to import. Fix the file and upload it again.'}</p>{/if}
+						<button type="button" onclick={resetFlow} class="inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 px-4 text-sm font-bold text-slate-700 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#5B4DFF] dark:border-slate-700 dark:text-slate-200"><RotateCcw class="h-4 w-4" aria-hidden="true" />{'Cancel'}</button>
 						<button type="button" onclick={confirm} disabled={!canConfirm} class="inline-flex h-10 cursor-pointer items-center gap-2 rounded-xl bg-[#5B4DFF] px-5 text-sm font-black text-white shadow-sm transition hover:bg-[#4838F5] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#5B4DFF] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50">
 							{#if committing}<Loader2 class="h-4 w-4 animate-spin" aria-hidden="true" />{:else}<CheckCircle2 class="h-4 w-4" aria-hidden="true" />{/if}
-							{bn ? `ইমপোর্ট নিশ্চিত করুন (${preview.valid})` : `Confirm import (${preview.valid})`}
+							{`Confirm import (${preview.valid})`}
 						</button>
 					</div>
 				{/if}
@@ -358,24 +358,24 @@
 
 		{#if job}
 			<div class="rounded-3xl border p-5 {job.status === 'failed' ? 'border-rose-200 bg-rose-50 dark:border-rose-900/50 dark:bg-rose-950/30' : job.status === 'done' ? 'border-emerald-200 bg-emerald-50 dark:border-emerald-900/50 dark:bg-emerald-950/30' : 'border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900'}" aria-live="polite">
-				<h3 class="text-xs font-black uppercase tracking-wider text-slate-400">{bn ? 'ধাপ ৪ · ফলাফল' : 'Step 4 · Result'}</h3>
+				<h3 class="text-xs font-black uppercase tracking-wider text-slate-400">{'Step 4 · Result'}</h3>
 				{#if running}
-					<p class="mt-2 flex items-center gap-2 text-sm font-bold text-slate-800 dark:text-slate-100"><Loader2 class="h-4 w-4 animate-spin text-[#5B4DFF]" aria-hidden="true" />{job.status === 'queued' ? (bn ? 'অপেক্ষমাণ…' : 'Queued…') : bn ? 'ইমপোর্ট চলছে… পেজ খোলা না রাখলেও চলবে' : 'Importing… it keeps running even if you leave this page'}</p>
+					<p class="mt-2 flex items-center gap-2 text-sm font-bold text-slate-800 dark:text-slate-100"><Loader2 class="h-4 w-4 animate-spin text-[#5B4DFF]" aria-hidden="true" />{job.status === 'queued' ? ('Queued…') : 'Importing… it keeps running even if you leave this page'}</p>
 					<div class="mt-3 h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow={progress}><div class="h-full rounded-full bg-[#5B4DFF] transition-all" style="width:{progress}%"></div></div>
 				{:else if job.status === 'done'}
-					<p class="mt-2 flex items-center gap-2 text-sm font-black text-emerald-700 dark:text-emerald-300"><CheckCircle2 class="h-5 w-5" aria-hidden="true" />{bn ? 'ইমপোর্ট সম্পন্ন' : 'Import complete'}</p>
+					<p class="mt-2 flex items-center gap-2 text-sm font-black text-emerald-700 dark:text-emerald-300"><CheckCircle2 class="h-5 w-5" aria-hidden="true" />{'Import complete'}</p>
 				{:else}
-					<p class="mt-2 flex items-center gap-2 text-sm font-black text-rose-700"><AlertTriangle class="h-5 w-5" aria-hidden="true" />{bn ? 'ইমপোর্ট শেষ করা যায়নি' : 'The import could not finish'}</p>
+					<p class="mt-2 flex items-center gap-2 text-sm font-black text-rose-700"><AlertTriangle class="h-5 w-5" aria-hidden="true" />{'The import could not finish'}</p>
 				{/if}
 				<div class="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-4 text-center">
-					{#each [{ l: bn ? 'নতুন' : 'Created', v: job.created }, { l: bn ? 'আপডেট' : 'Updated', v: job.updated }, { l: bn ? 'বাদ' : 'Skipped', v: job.skipped }, { l: bn ? 'ব্যর্থ' : 'Failed', v: job.failed }] as s (s.l)}
+					{#each [{ l: 'Created', v: job.created }, { l: 'Updated', v: job.updated }, { l: 'Skipped', v: job.skipped }, { l: 'Failed', v: job.failed }] as s (s.l)}
 						<div class="rounded-2xl bg-white/70 px-3 py-2 dark:bg-slate-900/60"><p class="text-[11px] font-bold text-slate-500">{s.l}</p><p class="text-lg font-black">{s.v.toLocaleString(bn ? 'bn-BD' : 'en-US')}</p></div>
 					{/each}
 				</div>
 				{#if finished}
 					<div class="mt-4 flex flex-wrap items-center justify-end gap-3">
-						{#if job.error_count > 0 || job.failed > 0}<button type="button" onclick={errorReport} class="inline-flex cursor-pointer items-center gap-1.5 text-xs font-bold text-slate-700 underline-offset-2 hover:underline focus:outline-none focus-visible:underline dark:text-slate-200"><Download class="h-3.5 w-3.5" aria-hidden="true" />{bn ? 'ত্রুটির রিপোর্ট' : 'Error report'}</button>{/if}
-						<button type="button" onclick={resetFlow} class="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl bg-slate-900 px-4 text-xs font-black text-white hover:bg-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#5B4DFF] dark:bg-white dark:text-slate-900"><RotateCcw class="h-3.5 w-3.5" aria-hidden="true" />{bn ? 'আরেকটি ইমপোর্ট' : 'Import another'}</button>
+						{#if job.error_count > 0 || job.failed > 0}<button type="button" onclick={errorReport} class="inline-flex cursor-pointer items-center gap-1.5 text-xs font-bold text-slate-700 underline-offset-2 hover:underline focus:outline-none focus-visible:underline dark:text-slate-200"><Download class="h-3.5 w-3.5" aria-hidden="true" />{'Error report'}</button>{/if}
+						<button type="button" onclick={resetFlow} class="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl bg-slate-900 px-4 text-xs font-black text-white hover:bg-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#5B4DFF] dark:bg-white dark:text-slate-900"><RotateCcw class="h-3.5 w-3.5" aria-hidden="true" />{'Import another'}</button>
 					</div>
 				{/if}
 			</div>

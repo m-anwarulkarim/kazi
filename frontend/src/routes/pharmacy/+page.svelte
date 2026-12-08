@@ -10,20 +10,20 @@
 <StorefrontVertical
 	vertical="pharmacy"
 	title="KAZI Pharmacy — 24/7 Genuine Medicine"
-	titleBn="কাজী ফার্মেসি — ২৪/৭ জেনুইন মেডিসিন"
+	titleBn="KAZI Pharmacy — 24/7 Genuine Medicine"
 	subtitle="Upload your prescription or order genuine medicines directly from verified pharmacies"
-	subtitleBn="প্রেসক্রিপশন আপলোড করে অথবা সরাসরি ভেরিফায়েড ফার্মেসি থেকে আসল ওষুধ অর্ডার করুন"
+	subtitleBn="Upload your prescription or order genuine medicines directly from verified pharmacies"
 	badgeText="100% Genuine Medicine Guarantee"
-	badgeTextBn="১০০% আসল ওষুধ গ্যারান্টি"
+	badgeTextBn="100% Genuine Medicine Guarantee"
 	accent="from-[#072B22] via-[#0C4235] to-[#051F19] border border-[#00EB79]/25"
 	allowPrescription={true}
 	categories={[
-		{ key: 'emergency_injection', en: 'Emergency Injection (Clinic)', bn: 'জরুরি ইনজেকশন (ক্লিনিক)' },
-		{ key: 'fever', en: 'Fever & Pain', bn: 'জ্বর ও ব্যথা' },
-		{ key: 'gastric', en: 'Gastric', bn: 'গ্যাস্ট্রিক' },
-		{ key: 'electrolyte', en: 'Electrolyte', bn: 'ইলেকট্রোলাইট' },
-		{ key: 'hygiene', en: 'Hygiene', bn: 'হাইজিন' },
-		{ key: 'devices', en: 'Devices', bn: 'ডিভাইস' },
-		{ key: 'vitamins', en: 'Vitamins', bn: 'ভিটামিন' }
+		{ key: 'emergency_injection', en: 'Emergency Injection (Clinic)', bn: '' },
+		{ key: 'fever', en: 'Fever & Pain', bn: '' },
+		{ key: 'gastric', en: 'Gastric', bn: '' },
+		{ key: 'electrolyte', en: 'Electrolyte', bn: '' },
+		{ key: 'hygiene', en: 'Hygiene', bn: '' },
+		{ key: 'devices', en: 'Devices', bn: '' },
+		{ key: 'vitamins', en: 'Vitamins', bn: '' }
 	]}
 />

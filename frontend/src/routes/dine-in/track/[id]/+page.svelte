@@ -31,10 +31,10 @@
 	let tickTimer: any = null;
 
 	const steps = [
-		{ key: 'pending', en: 'Requested', bn: 'রিকোয়েস্ট পাঠানো হয়েছে' },
-		{ key: 'confirmed', en: 'Confirmed', bn: 'টেবিল কনফার্ম' },
-		{ key: 'seated', en: 'Arrived / Seated', bn: 'টেবিলে বসেছেন' },
-		{ key: 'completed', en: 'Completed', bn: 'সম্পন্ন' }
+		{ key: 'pending', en: 'Requested', bn: '' },
+		{ key: 'confirmed', en: 'Confirmed', bn: '' },
+		{ key: 'seated', en: 'Arrived / Seated', bn: '' },
+		{ key: 'completed', en: 'Completed', bn: '' }
 	];
 
 	function stepIndex(status: string): number {

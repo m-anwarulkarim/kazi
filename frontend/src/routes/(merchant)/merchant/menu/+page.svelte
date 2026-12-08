@@ -644,7 +644,7 @@
 		</div>
 
 		<p class="text-[11px] text-slate-500">
-			{t('p4_showing_p0_p2_p3', { p0: rows.length, p1: hasActiveFilter ? ` (মোট ${totalDishes} টির মধ্যে)` : '', p2: rows.length === 1 ? 'dish' : 'dishes', p3: hasActiveFilter ? ` (out of ${totalDishes})` : '' })}
+			{t('p4_showing_p0_p2_p3', { p0: rows.length, p1: hasActiveFilter ? ` (out of ${totalDishes})` : '', p2: rows.length === 1 ? 'dish' : 'dishes', p3: hasActiveFilter ? ` (out of ${totalDishes})` : '' })}
 		</p>
 	{/if}
 </div>

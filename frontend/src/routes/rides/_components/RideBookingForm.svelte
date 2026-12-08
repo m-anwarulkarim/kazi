@@ -491,13 +491,13 @@
         >
           <Clock class="w-3 h-3 shrink-0" />
           <span
-            >{estimate.estimated_minutes} মি. · {(
+            >{estimate.estimated_minutes} min · {(
               estimate.distance_km || 0
-            ).toFixed(1)} কিমি</span
+            ).toFixed(1)} km</span
           >
           {#if estimate.surge_multiplier > 1}
             <span class="text-amber-500 font-bold"
-              >· {estimate.surge_multiplier}x পিক</span
+              >· {estimate.surge_multiplier}x peak</span
             >
           {/if}
         </p>

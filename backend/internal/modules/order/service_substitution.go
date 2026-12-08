@@ -108,7 +108,7 @@ func (s *orderService) ProposeSubstitution(ctx context.Context, orderID, callerU
 		}
 
 		// Insert order status history
-		histNote := fmt.Sprintf("মার্চেন্ট বিকল্প পণ্যের অফার দিয়েছেন: %s (৳%.2f)", proposedProduct.Name, req.OfferPrice)
+		histNote := fmt.Sprintf("Merchant offered a substitute product: %s (BDT %.2f)", proposedProduct.Name, req.OfferPrice)
 		history := models.OrderStatusHistory{
 			ID:            uuid.New(),
 			OrderID:       orderID,
@@ -129,8 +129,8 @@ func (s *orderService) ProposeSubstitution(ctx context.Context, orderID, callerU
 
 	// Trigger notifications to customer (in-app + device push)
 	if s.notifier != nil && order.UserID != uuid.Nil {
-		pushTitle := "মার্চেন্ট একটি দারুণ অফার দিয়েছেন!"
-		pushBody := fmt.Sprintf("আপনার অর্ডারের '%s' এর বদলে লোভনীয় অফারে '%s' (৳%.2f) প্রস্তাব করা হয়েছে। ৫ মিনিটের মধ্যে গ্রহণ করুন!", originalItem.ProductName, proposedProduct.Name, req.OfferPrice)
+		pushTitle := "Merchant sent you a great offer!"
+		pushBody := fmt.Sprintf("Instead of '%s' in your order, '%s' (BDT %.2f) has been offered. Accept within 5 minutes!", originalItem.ProductName, proposedProduct.Name, req.OfferPrice)
 		s.notifier.Notify(ctx, order.UserID, "order_deal_offer", pushTitle, pushBody, map[string]interface{}{
 			"order_id":        orderID.String(),
 			"substitution_id": sub.ID.String(),
@@ -177,7 +177,7 @@ func (s *orderService) AcceptSubstitution(ctx context.Context, orderID, customer
 	now := time.Now().UTC()
 	if now.After(sub.ExpiresAt) {
 		_ = s.db.WithContext(ctx).Model(&sub).Update("status", SubstitutionExpired)
-		return nil, errors.New("অফারের মেয়াদ শেষ হয়ে গেছে (Offer has expired)")
+		return nil, errors.New("Offer has expired")
 	}
 
 	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
@@ -200,7 +200,7 @@ func (s *orderService) AcceptSubstitution(ctx context.Context, orderID, customer
 			qty = 1
 		}
 		newTotalPrice := sub.OfferPrice * int64(qty)
-		subNote := fmt.Sprintf("মার্চেন্টের স্পেশাল অফার মূল্যে প্রতিস্থাপিত: %s", sub.ProposedProductName)
+		subNote := fmt.Sprintf("Substituted at merchant's special offer price: %s", sub.ProposedProductName)
 
 		if err := tx.Model(&origItem).Updates(map[string]interface{}{
 			"product_id":        sub.ProposedProductID,
@@ -257,7 +257,7 @@ func (s *orderService) AcceptSubstitution(ctx context.Context, orderID, customer
 				return err
 			}
 
-			desc := fmt.Sprintf("Price difference refund for modified order %s (৳%.2f) credited to KAZI Wallet", order.OrderNumber, FromPaisa(diff))
+			desc := fmt.Sprintf("Price difference refund for modified order %s (BDT %.2f) credited to KAZI Wallet", order.OrderNumber, FromPaisa(diff))
 			if err := tx.Exec(`
 				INSERT INTO wallet_transactions (id, wallet_id, type, amount, balance_after, reference_type, reference_id, description, created_at)
 				VALUES (?, ?, 'refund', ?, ?, 'order', ?, ?, ?)
@@ -270,7 +270,7 @@ func (s *orderService) AcceptSubstitution(ctx context.Context, orderID, customer
 			return err
 		}
 
-		histNote := fmt.Sprintf("কাস্টমার অফার গ্রহণ করেছেন: %s", sub.ProposedProductName)
+		histNote := fmt.Sprintf("Customer accepted the offer: %s", sub.ProposedProductName)
 		history := models.OrderStatusHistory{
 			ID:            uuid.New(),
 			OrderID:       orderID,
@@ -290,8 +290,8 @@ func (s *orderService) AcceptSubstitution(ctx context.Context, orderID, customer
 	if s.notifier != nil {
 		var merchant models.Merchant
 		if err := s.db.WithContext(ctx).Select("user_id").First(&merchant, "id = ?", order.MerchantID).Error; err == nil && merchant.UserID != uuid.Nil {
-			title := "কাস্টমার অফার গ্রহণ করেছেন!"
-			body := fmt.Sprintf("অর্ডার #%s এর বিকল্প অফার '%s' গৃহীত হয়েছে। রান্না শুরু করুন!", order.OrderNumber, sub.ProposedProductName)
+			title := "Customer accepted the offer!"
+			body := fmt.Sprintf("Substitute offer '%s' for order #%s was accepted. Start preparing!", sub.ProposedProductName, order.OrderNumber)
 			s.notifier.Notify(ctx, merchant.UserID, "order_deal_accepted", title, body, map[string]interface{}{
 				"order_id":        orderID.String(),
 				"substitution_id": sub.ID.String(),
@@ -361,8 +361,8 @@ func (s *orderService) CustomizeSubstitution(ctx context.Context, orderID, custo
 	if s.notifier != nil {
 		var merchant models.Merchant
 		if err := s.db.WithContext(ctx).Select("user_id").First(&merchant, "id = ?", order.MerchantID).Error; err == nil && merchant.UserID != uuid.Nil {
-			title := "কাস্টমার ভিন্ন পণ্য পছন্দ করেছেন"
-			body := fmt.Sprintf("অর্ডার #%s এর জন্য কাস্টমার '%s' চেয়েছেন। অনুগ্রহ করে নিশ্চিত করুন!", order.OrderNumber, selectedProduct.Name)
+			title := "Customer selected a different item"
+			body := fmt.Sprintf("Customer requested '%s' for order #%s. Please confirm!", selectedProduct.Name, order.OrderNumber)
 			s.notifier.Notify(ctx, merchant.UserID, "order_deal_countered", title, body, map[string]interface{}{
 				"order_id":        orderID.String(),
 				"substitution_id": sub.ID.String(),
@@ -423,7 +423,7 @@ func (s *orderService) ConfirmCounterSubstitution(ctx context.Context, orderID, 
 			qty = 1
 		}
 		newTotalPrice := product.Price * int64(qty)
-		subNote := fmt.Sprintf("কাস্টমারের পছন্দের বিকল্প পণ্য: %s", product.Name)
+		subNote := fmt.Sprintf("Customer's preferred substitute item: %s", product.Name)
 
 		if err := tx.Model(&origItem).Updates(map[string]interface{}{
 			"product_id":        product.ID,
@@ -470,7 +470,7 @@ func (s *orderService) ConfirmCounterSubstitution(ctx context.Context, orderID, 
 				return err
 			}
 
-			desc := fmt.Sprintf("Refund difference for order %s (৳%.2f) credited to KAZI Wallet", order.OrderNumber, FromPaisa(diff))
+			desc := fmt.Sprintf("Refund difference for order %s (BDT %.2f) credited to KAZI Wallet", order.OrderNumber, FromPaisa(diff))
 			_ = tx.Exec(`
 				INSERT INTO wallet_transactions (id, wallet_id, type, amount, balance_after, reference_type, reference_id, description, created_at)
 				VALUES (?, ?, 'refund', ?, ?, 'order', ?, ?, ?)
@@ -489,7 +489,7 @@ func (s *orderService) ConfirmCounterSubstitution(ctx context.Context, orderID, 
 			return err
 		}
 
-		histNote := fmt.Sprintf("মার্চেন্ট কাস্টমারের কাস্টমাইজেশন নিশ্চিত করেছেন: %s", product.Name)
+		histNote := fmt.Sprintf("Merchant confirmed customer's customization: %s", product.Name)
 		history := models.OrderStatusHistory{
 			ID:            uuid.New(),
 			OrderID:       orderID,
@@ -506,7 +506,7 @@ func (s *orderService) ConfirmCounterSubstitution(ctx context.Context, orderID, 
 	}
 
 	if s.notifier != nil && order.UserID != uuid.Nil {
-		s.notifier.Notify(ctx, order.UserID, "order_status", "অর্ডার কনফার্ম হয়েছে!", fmt.Sprintf("আপনার পছন্দের বিকল্প '%s' গ্রহণ করা হয়েছে এবং অর্ডার প্রস্তুত করা হচ্ছে।", product.Name), map[string]interface{}{
+		s.notifier.Notify(ctx, order.UserID, "order_status", "Order Confirmed!", fmt.Sprintf("Your preferred substitute '%s' has been accepted and your order is being prepared.", product.Name), map[string]interface{}{
 			"order_id": orderID.String(),
 			"status":   StatusConfirmed,
 		})
@@ -558,7 +558,7 @@ func (s *orderService) RemoveItemSubstitution(ctx context.Context, orderID, cust
 
 		if err := tx.Model(&origItem).Updates(map[string]interface{}{
 			"status":            "unavailable",
-			"substitution_note": "কাস্টমার আইটেমটি বাদ দিয়েছেন (Customer skipped item)",
+			"substitution_note": "Customer skipped item",
 		}).Error; err != nil {
 			return err
 		}
@@ -595,14 +595,14 @@ func (s *orderService) RemoveItemSubstitution(ctx context.Context, orderID, cust
 					return err
 				}
 
-				desc := fmt.Sprintf("Full refund for cancelled order %s (৳%.2f) credited to KAZI Wallet", order.OrderNumber, FromPaisa(order.TotalAmount))
+				desc := fmt.Sprintf("Full refund for cancelled order %s (BDT %.2f) credited to KAZI Wallet", order.OrderNumber, FromPaisa(order.TotalAmount))
 				_ = tx.Exec(`
 					INSERT INTO wallet_transactions (id, wallet_id, type, amount, balance_after, reference_type, reference_id, description, created_at)
 					VALUES (?, ?, 'refund', ?, ?, 'order', ?, ?, ?)
 				`, uuid.New(), wRow.ID, order.TotalAmount, wRow.Balance, order.ID, desc, now)
 			}
 
-			cancelReason := "অনুপস্থিত পণ্য বাদ দেওয়ার পর কোনো আইটেম অবশিষ্ট নেই (All items unavailable)"
+			cancelReason := "All items unavailable"
 			return tx.Model(&models.Order{}).Where("id = ?", orderID).Updates(map[string]interface{}{
 				"status":        StatusCancelled,
 				"cancel_reason": cancelReason,
@@ -635,7 +635,7 @@ func (s *orderService) RemoveItemSubstitution(ctx context.Context, orderID, cust
 				return err
 			}
 
-			desc := fmt.Sprintf("Item removal refund for order %s (৳%.2f) credited to KAZI Wallet", order.OrderNumber, FromPaisa(refundPaisa))
+			desc := fmt.Sprintf("Item removal refund for order %s (BDT %.2f) credited to KAZI Wallet", order.OrderNumber, FromPaisa(refundPaisa))
 			_ = tx.Exec(`
 				INSERT INTO wallet_transactions (id, wallet_id, type, amount, balance_after, reference_type, reference_id, description, created_at)
 				VALUES (?, ?, 'refund', ?, ?, 'order', ?, ?, ?)
@@ -654,7 +654,7 @@ func (s *orderService) RemoveItemSubstitution(ctx context.Context, orderID, cust
 			return err
 		}
 
-		histNote := fmt.Sprintf("কাস্টমার আইটেম বাদ দিয়েছেন: %s (টাকা সমন্বয় করা হয়েছে)", origItem.ProductName)
+		histNote := fmt.Sprintf("Customer removed item: %s (amount adjusted)", origItem.ProductName)
 		history := models.OrderStatusHistory{
 			ID:            uuid.New(),
 			OrderID:       orderID,
@@ -674,8 +674,8 @@ func (s *orderService) RemoveItemSubstitution(ctx context.Context, orderID, cust
 	if s.notifier != nil {
 		var merchant models.Merchant
 		if err := s.db.WithContext(ctx).Select("user_id").First(&merchant, "id = ?", order.MerchantID).Error; err == nil && merchant.UserID != uuid.Nil {
-			title := "কাস্টমার আইটেম বাদ দিয়েছেন"
-			body := fmt.Sprintf("অর্ডার #%s থেকে অনুপস্থিত পণ্য বাদ দিয়ে বাকি অর্ডার কনফার্ম করা হয়েছে।", order.OrderNumber)
+			title := "Customer removed an item"
+			body := fmt.Sprintf("Unavailable item was removed from order #%s and the remaining order has been confirmed.", order.OrderNumber)
 			s.notifier.Notify(ctx, merchant.UserID, "order_item_removed", title, body, map[string]interface{}{
 				"order_id": orderID.String(),
 			})

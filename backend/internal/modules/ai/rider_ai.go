@@ -66,21 +66,11 @@ func (s *AIService) GetRiderRouteAdvice(ctx context.Context, req RiderRouteAdvic
 		dest = strings.TrimSpace(req.Destination)
 	}
 
-	var peakWindow string
-	if isBn {
-		peakWindow = "রাত ৭:30 – ১০:30 (ডিনার পিক)"
-		if hour >= 11 && hour < 15 {
-			peakWindow = "দুপুর ১২:০০ – ৩:০০ (লাঞ্চ পিক)"
-		} else if hour >= 15 && hour < 19 {
-			peakWindow = "বিকাল ৪:30 – ৭:30 (ইভিনিং স্ন্যাকস পিক)"
-		}
-	} else {
-		peakWindow = "7:30 PM – 10:30 PM (Dinner Peak)"
-		if hour >= 11 && hour < 15 {
-			peakWindow = "12:00 PM – 3:00 PM (Lunch Peak)"
-		} else if hour >= 15 && hour < 19 {
-			peakWindow = "4:30 PM – 7:30 PM (Evening Snacks Peak)"
-		}
+	peakWindow := "7:30 PM – 10:30 PM (Dinner Peak)"
+	if hour >= 11 && hour < 15 {
+		peakWindow = "12:00 PM – 3:00 PM (Lunch Peak)"
+	} else if hour >= 15 && hour < 19 {
+		peakWindow = "4:30 PM – 7:30 PM (Evening Snacks Peak)"
 	}
 
 	bestZone := dest
@@ -96,60 +86,30 @@ func (s *AIService) GetRiderRouteAdvice(ctx context.Context, req RiderRouteAdvic
 		}
 	}
 	if bestZone == "" {
-		if isBn {
-			bestZone = "বর্তমান এলাকা"
-		} else {
-			bestZone = "Current Area"
-		}
+		bestZone = "Current Area"
 	}
 
 	var headline string
 	var tips []string
-	var estGain string
-
-	if isBn {
-		estGain = "৳২৫০–৳৪০০ / ঘণ্টা"
-		if topZone != nil && topZone.SurgeMultiplier >= 1.4 {
-			estGain = fmt.Sprintf("৳৩৫০–৳৫৫০ / ঘণ্টা (%.2fx সার্জ)", topZone.SurgeMultiplier)
+	estGain := "BDT 250–400 / hr"
+	if topZone != nil && topZone.SurgeMultiplier >= 1.4 {
+		estGain = fmt.Sprintf("BDT 350–550 / hr (%.2fx surge)", topZone.SurgeMultiplier)
+	}
+	if dest != "" {
+		headline = fmt.Sprintf("Take direct connector corridors toward %s to stay ahead of ETA.", dest)
+		tips = []string{
+			"Keep the 4-digit handover PIN ready at pickup to minimize wait time.",
+			"Call the customer 2 minutes before arrival to verify drop-off landmark and OTP.",
 		}
-		if dest != "" {
-			headline = fmt.Sprintf("%s গন্তব্যে দ্রুত পৌঁছাতে মূল সংযোগ সড়ক ও কম যানজটের রুট নিন।", dest)
-			tips = []string{
-				"পিকআপের আগে কিচেন হ্যান্ডওভার পিন Ready রাখুন যাতে অপেক্ষার সময় কমে।",
-				"গ্রাহকের কাছাকাছি পৌঁছালে কল করে Delivery ওপি Confirmed please।",
-			}
-			if req.TrafficLevel == "heavy" {
-				tips = append([]string{"বর্তমানে ট্রাফিক বেশি — প্রধান মোড় এড়িয়ে সংযোগ সড়ক ও বাই-লেন ব্যবহার করুন।"}, tips...)
-			}
-		} else {
-			headline = fmt.Sprintf("এখন %s জোনে অর্ডারের চাহিদা সবচেয়ে বেশি — দ্রুত অবস্থান নিন!", bestZone)
-			tips = []string{
-				fmt.Sprintf("%s এলাকায় rider কম থাকায় দ্রুত order অ্যাসাইন হওয়ার সম্ভাবনা বেশি।", bestZone),
-				"মূল সড়কের জ্যাম এড়াতে গলির শর্টকাট ও বাই-লেন ব্যবহার please।",
-				"পিক আওয়ারে শিফট বুক করে রাখলে অগ্রাধিকার order ও বোনাস পাবেন।",
-			}
+		if req.TrafficLevel == "heavy" {
+			tips = append([]string{"Heavy congestion detected — bypass major junctions using inner connector lanes."}, tips...)
 		}
 	} else {
-		estGain = "৳250–৳400 / hr"
-		if topZone != nil && topZone.SurgeMultiplier >= 1.4 {
-			estGain = fmt.Sprintf("৳350–৳550 / hr (%.2fx surge)", topZone.SurgeMultiplier)
-		}
-		if dest != "" {
-			headline = fmt.Sprintf("Take direct connector corridors toward %s to stay ahead of ETA.", dest)
-			tips = []string{
-				"Keep the 4-digit handover PIN ready at pickup to minimize wait time.",
-				"Call the customer 2 minutes before arrival to verify drop-off landmark and OTP.",
-			}
-			if req.TrafficLevel == "heavy" {
-				tips = append([]string{"Heavy congestion detected — bypass major junctions using inner connector lanes."}, tips...)
-			}
-		} else {
-			headline = fmt.Sprintf("%s currently offers the strongest order demand near you.", bestZone)
-			tips = []string{
-				fmt.Sprintf("Position near %s for faster dispatch and lower idle wait time.", bestZone),
-				"Use parallel connector streets during peak congestion windows.",
-				"Book peak-hour shifts in advance to unlock priority dispatch bonuses.",
-			}
+		headline = fmt.Sprintf("%s currently offers the strongest order demand near you.", bestZone)
+		tips = []string{
+			fmt.Sprintf("Position near %s for faster dispatch and lower idle wait time.", bestZone),
+			"Use parallel connector streets during peak congestion windows.",
+			"Book peak-hour shifts in advance to unlock priority dispatch bonuses.",
 		}
 	}
 

@@ -27,12 +27,12 @@
 		hintBn: string;
 		icon: typeof Hand;
 	}[] = [
-		{ id: 'select', labelEn: 'Pan', labelBn: 'প্যান', hintEn: 'Pan map or click a zone', hintBn: 'ম্যাপ ঘোরান বা জোন সিলেক্ট করুন', icon: Hand },
-		{ id: 'circle', labelEn: 'Circle', labelBn: 'গোল', hintEn: 'Drag to draw a circle zone', hintBn: 'টেনে গোল জোন আঁকুন', icon: Circle },
-		{ id: 'rectangle', labelEn: 'Box', labelBn: 'চারকোনা', hintEn: 'Drag to draw a rectangle', hintBn: 'টেনে চারকোনা জোন আঁকুন', icon: Square },
-		{ id: 'polygon', labelEn: 'Polygon', labelBn: 'পলিগন', hintEn: 'Click points around an area', hintBn: 'পয়েন্ট ক্লিক করে বাউন্ডারি আঁকুন', icon: Pentagon },
-		{ id: 'freehand', labelEn: 'Freehand', labelBn: 'ফ্রি-হ্যান্ড', hintEn: 'Hold & draw freely with mouse or finger', hintBn: 'মাউস বা হাত চেপে ইচ্ছেমতো আঁকুন', icon: PenTool },
-		{ id: 'edit', labelEn: 'Reshape', labelBn: 'এডিট', hintEn: 'Drag vertices to reshape boundary', hintBn: 'পয়েন্ট টেনে বাউন্ডারি বদলান', icon: Move }
+		{ id: 'select', labelEn: 'Pan', labelBn: '', hintEn: 'Pan map or click a zone', hintBn: '', icon: Hand },
+		{ id: 'circle', labelEn: 'Circle', labelBn: '', hintEn: 'Drag to draw a circle zone', hintBn: '', icon: Circle },
+		{ id: 'rectangle', labelEn: 'Box', labelBn: '', hintEn: 'Drag to draw a rectangle', hintBn: '', icon: Square },
+		{ id: 'polygon', labelEn: 'Polygon', labelBn: '', hintEn: 'Click points around an area', hintBn: '', icon: Pentagon },
+		{ id: 'freehand', labelEn: 'Freehand', labelBn: '', hintEn: 'Hold & draw freely with mouse or finger', hintBn: '', icon: PenTool },
+		{ id: 'edit', labelEn: 'Reshape', labelBn: '', hintEn: 'Drag vertices to reshape boundary', hintBn: '', icon: Move }
 	];
 
 	function selectTool(tool: DrawTool) {

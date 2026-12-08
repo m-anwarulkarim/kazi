@@ -65,7 +65,7 @@ func (r *adminRepo) GetOverviewData(ctx context.Context) (*AdminOverviewResponse
 	totalRev := FromPaisa(totalRevPaisa)
 	revChangeText, revPositive := formatPctChange(float64(revLast7), float64(revPrev7))
 	resp.TotalRevenue = MetricStat{
-		Value:      fmt.Sprintf("৳%.0f", totalRev),
+		Value:      fmt.Sprintf("BDT %.0f", totalRev),
 		Label:      "Total Sales (GMV)",
 		ChangeText: revChangeText,
 		IsPositive: revPositive,
@@ -82,7 +82,7 @@ func (r *adminRepo) GetOverviewData(ctx context.Context) (*AdminOverviewResponse
 	commission := FromPaisa(commissionPaisa)
 	commChangeText, commPositive := formatPctChange(float64(commLast7), float64(commPrev7))
 	resp.PlatformCommission = MetricStat{
-		Value:      fmt.Sprintf("৳%.0f", commission),
+		Value:      fmt.Sprintf("BDT %.0f", commission),
 		Label:      "Platform Commission",
 		ChangeText: commChangeText,
 		IsPositive: commPositive,

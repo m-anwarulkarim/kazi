@@ -30,37 +30,37 @@ func NewPromotionService(repo PromotionRepository, db *gorm.DB) PromotionService
 func (s *promotionService) ValidateCoupon(ctx context.Context, userID uuid.UUID, req *ValidateCouponRequest) (*ValidateCouponResponse, error) {
 	coupon, err := s.repo.GetCouponByCode(ctx, req.Code)
 	if err != nil {
-		return nil, errors.New("কুপন পাওয়া যায়নি")
+		return nil, errors.New("Coupon not found")
 	}
 
 	now := time.Now()
 	if now.Before(coupon.StartsAt) {
-		return nil, errors.New("কুপনটি এখনো শুরু হয়নি")
+		return nil, errors.New("This coupon is not active yet")
 	}
 	if now.After(coupon.ExpiresAt) {
-		return nil, errors.New("কুপনের মেয়াদ শেষ হয়ে গেছে")
+		return nil, errors.New("This coupon has expired")
 	}
 
 	if coupon.MaxUsesTotal != nil && coupon.UsedCount >= *coupon.MaxUsesTotal {
-		return nil, errors.New("কুপনের ব্যবহার সীমা শেষ হয়ে গেছে")
+		return nil, errors.New("This coupon has reached its usage limit")
 	}
 
 	usageCount, err := s.repo.GetUserCouponUsageCount(ctx, coupon.ID, userID)
 	if err != nil {
-		return nil, errors.New("কুপন যাচাই করতে সমস্যা হয়েছে")
+		return nil, errors.New("Failed to validate coupon")
 	}
 	if usageCount >= int64(coupon.MaxUsesPerUser) {
-		return nil, errors.New("আপনি এই কুপনটি সর্বোচ্চ বার ব্যবহার করেছেন")
+		return nil, errors.New("You have already used this coupon the maximum number of times")
 	}
 
 	if coupon.MinOrderAmount != nil && req.OrderAmount < *coupon.MinOrderAmount {
-		return nil, errors.New("অর্ডারের পরিমাণ কুপনের ন্যূনতম সীমার কম")
+		return nil, errors.New("Order amount is below the coupon minimum")
 	}
 
 	minVoucherBDT := s.getSettingFloat64(ctx, "min_cart_for_voucher_bdt", 200)
 	minVoucherPaisa := int64(minVoucherBDT * 100)
 	if req.OrderAmount < minVoucherPaisa {
-		return nil, fmt.Errorf("কুপন ব্যবহারের জন্য সর্বনিম্ন কার্ট মূল্য ৳%.0f হতে হবে", minVoucherBDT)
+		return nil, fmt.Errorf("Minimum cart value to use this coupon is BDT %.0f", minVoucherBDT)
 	}
 
 	discountAmount := s.calculateDiscount(ctx, coupon, req.OrderAmount)
@@ -136,7 +136,7 @@ func (s *promotionService) ApplyCoupon(ctx context.Context, userID uuid.UUID, re
 
 	orderID, err := uuid.Parse(req.OrderID)
 	if err != nil {
-		return nil, errors.New("অবৈধ অর্ডার আইডি")
+		return nil, errors.New("Invalid order ID")
 	}
 
 	if !s.getSettingBool(ctx, "allow_coupon_stacking", false) {
@@ -144,7 +144,7 @@ func (s *promotionService) ApplyCoupon(ctx context.Context, userID uuid.UUID, re
 		if err := s.db.WithContext(ctx).Model(&models.CouponUsage{}).
 			Where("order_id = ?", orderID).
 			Count(&existingUsageCount).Error; err == nil && existingUsageCount > 0 {
-			return nil, errors.New("একই অর্ডারে একাধিক কুপন ব্যবহার অনুমোদিত নয়")
+			return nil, errors.New("Multiple coupons cannot be applied to the same order")
 		}
 	}
 
@@ -166,7 +166,7 @@ func (s *promotionService) ApplyCoupon(ctx context.Context, userID uuid.UUID, re
 			UpdateColumn("used_count", gorm.Expr("used_count + 1")).Error
 	})
 	if err != nil {
-		return nil, errors.New("কুপন প্রয়োগ করতে সমস্যা হয়েছে")
+		return nil, errors.New("Failed to apply coupon")
 	}
 
 	return usage, nil

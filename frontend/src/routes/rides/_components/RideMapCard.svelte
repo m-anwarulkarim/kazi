@@ -80,7 +80,7 @@
 							onclick={() => syncActiveRide(false)}
 							class="inline-flex items-center gap-1 text-[11px] font-bold text-[#00EB79] hover:underline cursor-pointer"
 						>
-							<RefreshCw class="w-3 h-3" /> লাইভ আপডেট
+							<RefreshCw class="w-3 h-3" /> Live Update
 						</button>
 					{/if}
 				</CardHeader>
@@ -96,9 +96,7 @@
 					{#if !activeRide}
 						<div class="px-1">
 							<p class="text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1.5">
-								{isBn
-									? `দ্রুত নির্বাচন করুন (${pinMode === 'pickup' ? 'পিকআপ' : 'গন্তব্য'}):`
-									: `Quick pick (${pinMode}):`}
+								{`Quick pick (${pinMode}):`}
 							</p>
 							<div class="flex flex-wrap gap-1.5">
 								{#each presets as preset}

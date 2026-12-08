@@ -59,11 +59,11 @@
 	let showBillDetail = $state(false);
 
 	const roundStatusConfig: Record<string, { en: string; bn: string; color: string; icon: string; animate: boolean }> = {
-		pending: { en: 'Waiting', bn: 'অপেক্ষামাণ', color: 'bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800', icon: 'clock', animate: false },
-		sent: { en: 'Sent to Kitchen', bn: 'কিচেনে পাঠানো হয়েছে', color: 'bg-blue-50 dark:bg-blue-950/30 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800', icon: 'bell', animate: true },
-		preparing: { en: 'Being Prepared', bn: 'রান্না হচ্ছে', color: 'bg-orange-50 dark:bg-orange-950/30 text-orange-700 dark:text-orange-300 border-orange-200 dark:border-orange-800', icon: 'flame', animate: true },
-		served: { en: 'Served', bn: 'সার্ভ হয়েছে', color: 'bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800', icon: 'check', animate: false },
-		locked: { en: 'Completed', bn: 'সম্পন্ন', color: 'bg-slate-50 dark:bg-slate-800/50 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700', icon: 'lock', animate: false }
+		pending: { en: 'Waiting', bn: '', color: 'bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800', icon: 'clock', animate: false },
+		sent: { en: 'Sent to Kitchen', bn: '', color: 'bg-blue-50 dark:bg-blue-950/30 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800', icon: 'bell', animate: true },
+		preparing: { en: 'Being Prepared', bn: '', color: 'bg-orange-50 dark:bg-orange-950/30 text-orange-700 dark:text-orange-300 border-orange-200 dark:border-orange-800', icon: 'flame', animate: true },
+		served: { en: 'Served', bn: '', color: 'bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800', icon: 'check', animate: false },
+		locked: { en: 'Completed', bn: '', color: 'bg-slate-50 dark:bg-slate-800/50 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700', icon: 'lock', animate: false }
 	};
 
 	function parseItems(items: string | any[]): any[] {
@@ -255,7 +255,7 @@
 								</div>
 							</div>
 							<span class="text-xs font-bold text-orange-300">
-								{isBn ? `${preparingCount}টি রাউন্ড তৈরি হচ্ছে...` : `${preparingCount} round${preparingCount > 1 ? 's' : ''} being prepared...`}
+								{`${preparingCount} round${preparingCount > 1 ? 's' : ''} being prepared...`}
 							</span>
 						</div>
 					{/if}
@@ -292,8 +292,8 @@
 							</div>
 							<div class="flex gap-2 mb-3">
 								{#each [
-									{ v: 'single', en: 'One pays', bn: 'একজন দিবে', icon: CreditCard },
-									{ v: 'equal', en: 'Split equally', bn: 'সমান ভাগ', icon: Users }
+									{ v: 'single', en: 'One pays', bn: '', icon: CreditCard },
+									{ v: 'equal', en: 'Split equally', bn: '', icon: Users }
 								] as opt (opt.v)}
 									{@const OptIcon = opt.icon}
 									<button type="button" onclick={() => (splitMode = opt.v as any)}

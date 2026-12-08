@@ -63,9 +63,7 @@
 			<span
 				class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-200/80 dark:border-amber-500/30"
 			>
-				{i18n.isBangla
-					? `${formatNumber(pendingCount)} টি রিকোয়েস্ট`
-					: `${pendingCount} ${pendingCount === 1 ? 'request' : 'requests'}`}
+				{`${pendingCount} ${pendingCount === 1 ? 'request' : 'requests'}`}
 			</span>
 		</div>
 	</div>

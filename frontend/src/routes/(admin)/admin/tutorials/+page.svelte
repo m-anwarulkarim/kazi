@@ -335,7 +335,7 @@
 	}
 
 	async function deleteTutorial(tut: Tutorial) {
-		const confirmMsg = isBn ? `আপনি কি নিশ্চিত যে "${tut.title_bn || tut.title}" টিউটোরিয়ালটি মুছে ফেলতে চান?` : `Are you sure you want to delete "${tut.title}"?`;
+		const confirmMsg = `Are you sure you want to delete "${tut.title}"?`;
 		if (!confirm(confirmMsg)) return;
 
 		try {
@@ -614,7 +614,7 @@
 								<div class="flex items-center gap-1.5 text-[11px] text-primary bg-primary/5 px-2.5 py-1 rounded-lg border border-primary/10">
 									<ExternalLink class="w-3 h-3 shrink-0" />
 									<span class="truncate">
-										{isBn ? item.action_label_bn || item.action_label || 'লিংক' : item.action_label || 'Action'}:
+										{isBn ? item.action_label_bn || item.action_label || 'Action' : item.action_label || 'Action'}:
 										<span class="font-mono text-[10px] opacity-80">{item.action_url}</span>
 									</span>
 								</div>
@@ -786,46 +786,25 @@
 					</div>
 				</div>
 
-				<!-- Titles (EN / BN) -->
-				<div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-					<div>
-						<label class="block text-xs font-medium text-foreground mb-1">
-							{t('title_english')}
-						</label>
-						<Input bind:value={formTitle} placeholder="e.g. How to manage live KDS" class="text-xs rounded-xl" />
-					</div>
-					<div>
-						<label class="block text-xs font-medium text-foreground mb-1">
-							{t('title_bangla')}
-						</label>
-						<Input bind:value={formTitleBn} placeholder="যেমন: লাইভ KDS পরিচালনা গাইড" class="text-xs rounded-xl" />
-					</div>
+				<!-- Title -->
+				<div>
+					<label class="block text-xs font-medium text-foreground mb-1">
+						Title
+					</label>
+					<Input bind:value={formTitle} placeholder="e.g. How to manage live KDS" class="text-xs rounded-xl" />
 				</div>
 
-				<!-- Descriptions (EN / BN) -->
-				<div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-					<div>
-						<label class="block text-xs font-medium text-foreground mb-1">
-							{t('description_english')}
-						</label>
-						<textarea
-							bind:value={formDescription}
-							rows="2"
-							placeholder="Brief overview of the tutorial..."
-							class="w-full text-xs bg-muted/30 border border-border/60 rounded-xl p-2.5 text-foreground focus:ring-1 focus:ring-primary"
-						></textarea>
-					</div>
-					<div>
-						<label class="block text-xs font-medium text-foreground mb-1">
-							{t('description_bangla')}
-						</label>
-						<textarea
-							bind:value={formDescriptionBn}
-							rows="2"
-							placeholder="টিউটোরিয়ালের সংক্ষিপ্ত পরিচিতি..."
-							class="w-full text-xs bg-muted/30 border border-border/60 rounded-xl p-2.5 text-foreground focus:ring-1 focus:ring-primary"
-						></textarea>
-					</div>
+				<!-- Description -->
+				<div>
+					<label class="block text-xs font-medium text-foreground mb-1">
+						Description
+					</label>
+					<textarea
+						bind:value={formDescription}
+						rows="2"
+						placeholder="Brief overview of the tutorial..."
+						class="w-full text-xs bg-muted/30 border border-border/60 rounded-xl p-2.5 text-foreground focus:ring-1 focus:ring-primary"
+					></textarea>
 				</div>
 
 				<!-- Duration & Sort Order -->
@@ -856,18 +835,12 @@
 						<ExternalLink class="w-3.5 h-3.5 text-primary" />
 						<span>{t('inapp_call_to_action_cta')}</span>
 					</div>
-					<div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+					<div class="grid grid-cols-1 md:grid-cols-2 gap-3">
 						<div>
 							<label class="block text-[11px] font-medium text-muted-foreground mb-1">
-								{t('button_label_en')}
+								Button Label
 							</label>
 							<Input bind:value={formActionLabel} placeholder="e.g. Open Live KDS" class="text-xs rounded-xl" />
-						</div>
-						<div>
-							<label class="block text-[11px] font-medium text-muted-foreground mb-1">
-								{t('button_label_bn')}
-							</label>
-							<Input bind:value={formActionLabelBn} placeholder="যেমন: লাইভ কিচেন খুলুন" class="text-xs rounded-xl" />
 						</div>
 						<div>
 							<label class="block text-[11px] font-medium text-muted-foreground mb-1">
@@ -879,29 +852,16 @@
 				</div>
 
 				<!-- Key Takeaways / Cheat Sheet -->
-				<div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-					<div>
-						<label class="block text-xs font-medium text-foreground mb-1">
-							{t('key_takeaways_en_1_per_line')}
-						</label>
-						<textarea
-							bind:value={formKeyTakeawaysInput}
-							rows="3"
-							placeholder="Accept orders in 60s&#10;Adjust kitchen prep time&#10;Alert rider when ready"
-							class="w-full text-xs bg-muted/30 border border-border/60 rounded-xl p-2.5 text-foreground focus:ring-1 focus:ring-primary"
-						></textarea>
-					</div>
-					<div>
-						<label class="block text-xs font-medium text-foreground mb-1">
-							{t('key_takeaways_bn_1_per_line')}
-						</label>
-						<textarea
-							bind:value={formKeyTakeawaysBnInput}
-							rows="3"
-							placeholder="৬০ সেকেন্ডের মধ্যে অর্ডার গ্রহণ করুন&#10;রান্নার সময় প্রয়োজনে বাড়িয়ে নিন&#10;প্রস্তুত বাটনে চাপুন"
-							class="w-full text-xs bg-muted/30 border border-border/60 rounded-xl p-2.5 text-foreground focus:ring-1 focus:ring-primary"
-						></textarea>
-					</div>
+				<div>
+					<label class="block text-xs font-medium text-foreground mb-1">
+						Key Takeaways (1 per line)
+					</label>
+					<textarea
+						bind:value={formKeyTakeawaysInput}
+						rows="3"
+						placeholder="Accept orders in 60s&#10;Adjust kitchen prep time&#10;Alert rider when ready"
+						class="w-full text-xs bg-muted/30 border border-border/60 rounded-xl p-2.5 text-foreground focus:ring-1 focus:ring-primary"
+					></textarea>
 				</div>
 
 				<!-- Featured & Active Switches -->
@@ -1005,7 +965,7 @@
 							class="inline-flex items-center gap-1.5 text-xs font-medium bg-primary text-primary-foreground px-4 py-2 rounded-xl shadow-xs hover:bg-primary/90 transition-all"
 						>
 							<ExternalLink class="w-3.5 h-3.5" />
-							<span>{isBn ? previewTutorial.action_label_bn || previewTutorial.action_label || 'পেজে যান' : previewTutorial.action_label || 'Go to Page'}</span>
+							<span>{isBn ? previewTutorial.action_label_bn || previewTutorial.action_label || 'Go to Page' : previewTutorial.action_label || 'Go to Page'}</span>
 						</a>
 					</div>
 				{/if}

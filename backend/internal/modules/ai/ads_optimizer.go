@@ -155,11 +155,7 @@ func defaultIfEmpty(s, fallback string) string {
 }
 
 func buildFallbackAdVariants(req AdOptimizeRequest) []AdStyleVariant {
-	isBn := strings.EqualFold(strings.TrimSpace(req.Language), "bn")
-	item := defaultIfEmpty(req.ProductName, defaultIfEmpty(req.Headline, "স্পেশাল মেনু"))
-	if !isBn && item == "স্পেশাল মেনু" {
-		item = "Special Menu"
-	}
+	item := defaultIfEmpty(req.ProductName, defaultIfEmpty(req.Headline, "Special Menu"))
 	store := defaultIfEmpty(req.MerchantName, "KAZI Store")
 	offer := defaultIfEmpty(req.OfferText, "")
 	baseBody := defaultIfEmpty(req.Body, "")
@@ -169,90 +165,6 @@ func buildFallbackAdVariants(req AdOptimizeRequest) []AdStyleVariant {
 		aspect = "1:1"
 	} else if req.Placement == "featured" {
 		aspect = "4:3"
-	}
-
-	if isBn {
-		offerPrefix := ""
-		if offer != "" {
-			offerPrefix = offer + " · "
-		}
-		if baseBody == "" {
-			baseBody = store + " থেকে গরম ও তাজা food দ্রুত Delivery।"
-		}
-		return []AdStyleVariant{
-			{
-				StyleID:     "flash_urgency",
-				StyleName:   "ফ্ল্যাশ আর্জেন্সি (Flash Deal)",
-				StyleTag:    "উচ্চ কনভার্সন",
-				Headline:    fmt.Sprintf("%s%s — আজই সীমিত offer!", offerPrefix, item),
-				Body:        baseBody + " সময় শেষ হওয়ার আগেই order please।",
-				CTAText:     "এখনই order please",
-				BadgeText:   defaultIfEmpty(offer, "FLASH DEAL"),
-				ThemeClass:  "from-rose-600 via-orange-500 to-amber-500",
-				AspectRatio: aspect,
-				ImageFilter: "contrast(1.08) saturate(1.18) brightness(1.02)",
-			},
-			{
-				StyleID:     "minimal_premium",
-				StyleName:   "মিনিমাল প্রিমিয়াম (Clean Luxury)",
-				StyleTag:    "এলিগ্যান্ট",
-				Headline:    fmt.Sprintf("%s — %s", item, store),
-				Body:        "বাছাইকৃত top উপাদানে তৈরি। পরিচ্ছন্ন ও নিখুঁত স্বাদ।",
-				CTAText:     "মেনু দেখুন",
-				BadgeText:   "SIGNATURE",
-				ThemeClass:  "from-slate-900 via-slate-800 to-slate-900",
-				AspectRatio: aspect,
-				ImageFilter: "contrast(1.04) saturate(1.02)",
-			},
-			{
-				StyleID:     "craving_story",
-				StyleName:   "ক্রেভিং ও স্টোরি (Appetite)",
-				StyleTag:    "স্বাদ-কেন্দ্রিক",
-				Headline:    fmt.Sprintf("গরম গরম %s — প্রথম কামড়েই জাদু!", item),
-				Body:        baseBody,
-				CTAText:     "স্বাদ নিন",
-				BadgeText:   "FRESHLY MADE",
-				ThemeClass:  "from-amber-900 via-stone-900 to-black",
-				AspectRatio: aspect,
-				ImageFilter: "saturate(1.22) contrast(1.06) sepia(0.06)",
-			},
-			{
-				StyleID:     "social_proof",
-				StyleName:   "সোশ্যাল প্রুফ (Bestseller)",
-				StyleTag:    "ট্রাস্ট ব্যাজ",
-				Headline:    fmt.Sprintf("সবার পছন্দের %s (%s)", item, store),
-				Body:        "হাজারো সন্তুষ্ট কাস্টমারের প্রথম pick। আজই ট্রাই করে দেখুন!",
-				CTAText:     "বেস্টসেলার order",
-				BadgeText:   "TOP RATED",
-				ThemeClass:  "from-emerald-700 via-teal-700 to-slate-900",
-				AspectRatio: aspect,
-				ImageFilter: "brightness(1.04) saturate(1.12)",
-			},
-			{
-				StyleID:     "value_combo",
-				StyleName:   "ভ্যালু ও কম্বো (Smart Saver)",
-				StyleTag:    "সাশ্রয়ী",
-				Headline:    fmt.Sprintf("সাশ্রয়ী দামে %s — %s", item, defaultIfEmpty(offer, "স্পেশাল প্যাক")),
-				Body:        "একই সাথে দারুণ স্বাদ ও সাশ্রয়—দ্রুত Delivery সুবিধা সহ।",
-				CTAText:     "offer নিন",
-				BadgeText:   "BEST VALUE",
-				ThemeClass:  "from-indigo-600 via-violet-600 to-purple-700",
-				AspectRatio: aspect,
-				ImageFilter: "contrast(1.05) saturate(1.15)",
-			},
-			{
-				StyleID:     "bold_spotlight",
-				StyleName:   "বোল্ড স্পটলাইট (Hero Banner)",
-				StyleTag:    "হিরো ভিউ",
-				Headline:    fmt.Sprintf("%s × %s", store, item),
-				Body:        baseBody,
-				CTAText:     "এক্সপ্লোর please",
-				BadgeText:   defaultIfEmpty(offer, "SPONSORED"),
-				ThemeClass:  "from-emerald-500 via-cyan-600 to-blue-700",
-				AspectRatio: aspect,
-				ImageFilter: "contrast(1.1) saturate(1.15) brightness(1.03)",
-			},
-		}
 	}
 
 	offerPrefix := ""

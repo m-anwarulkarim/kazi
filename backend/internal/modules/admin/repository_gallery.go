@@ -167,14 +167,14 @@ func (r *adminRepo) SyncExistingMedia(ctx context.Context) (int, error) {
 	}
 
 	seeds := []SeedMedia{
-		{"স্পেশাল কাচ্চি বিরিয়ানি প্ল্যাটার", "kacchi-biryani-pro.webp", "https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?w=800&auto=format&fit=crop&q=80", "image/webp", "1200 × 800", "PRODUCT", "বাসমতি খাসির কাচ্চি বিরিয়ানি", 348160},
-		{"গোরমেট বিফ চিজ বার্গার", "double-cheese-burger.webp", "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=800&auto=format&fit=crop&q=80", "image/webp", "1080 × 1080", "PRODUCT", "বিফ চিজ ব্লাস্ট বার্গার", 225280},
-		{"মেগা ডিসকাউন্ট প্রমো ব্যানার", "super-offer-banner.webp", "https://images.unsplash.com/photo-1607082348824-0a96f2a4b9da?w=1200&auto=format&fit=crop&q=80", "image/webp", "1600 × 600", "BANNER", "হোমপেজ হিরো ব্যানার", 491520},
-		{"ফার্মের তাজা লাল ডিম", "farm-fresh-eggs.webp", "https://images.unsplash.com/photo-1582722872445-44dc5f7e3c8f?w=800&auto=format&fit=crop&q=80", "image/webp", "900 × 1200", "PRODUCT", "ফার্মের লাল ডিম (১ ডজন)", 286720},
-		{"আড়ং ডেইরি পাস্তুরিত তরল দুধ", "dairy-milk-fresh.webp", "https://images.unsplash.com/photo-1550583724-b2692b85b150?w=800&auto=format&fit=crop&q=80", "image/webp", "1200 × 900", "PRODUCT", "আড়ং ডেইরি দুধ (১ লিটার)", 317440},
-		{"স্পেশাল মোরগ পোলাও", "morog-polao-delight.webp", "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800&auto=format&fit=crop&q=80", "image/webp", "1080 × 1080", "PRODUCT", "স্পেশাল মোরগ পোলাও", 266240},
-		{"কাচ্চি ভাই ধানমন্ডি শপ ফ্রন্ট", "kacchi-bhai-store.webp", "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=800&auto=format&fit=crop&q=80", "image/webp", "1280 × 720", "STORE", "কাচ্চি ভাই - ধানমন্ডি", 412000},
-		{"টার্বো এক্সপ্রেস মার্ট লোগো ব্যানার", "turbo-mart-logo.webp", "https://images.unsplash.com/photo-1542838132-92c53300491e?w=800&auto=format&fit=crop&q=80", "image/webp", "800 × 800", "STORE", "টার্বো এক্সপ্রেস মার্ট", 194560},
+		{"Special Kacchi Biryani Platter", "kacchi-biryani-pro.webp", "https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?w=800&auto=format&fit=crop&q=80", "image/webp", "1200 × 800", "PRODUCT", "Basmati Mutton Kacchi Biryani", 348160},
+		{"Gourmet Beef Cheese Burger", "double-cheese-burger.webp", "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=800&auto=format&fit=crop&q=80", "image/webp", "1080 × 1080", "PRODUCT", "Beef Cheese Blast Burger", 225280},
+		{"Mega Discount Promo Banner", "super-offer-banner.webp", "https://images.unsplash.com/photo-1607082348824-0a96f2a4b9da?w=1200&auto=format&fit=crop&q=80", "image/webp", "1600 × 600", "BANNER", "Homepage Hero Banner", 491520},
+		{"Farm Fresh Brown Eggs", "farm-fresh-eggs.webp", "https://images.unsplash.com/photo-1582722872445-44dc5f7e3c8f?w=800&auto=format&fit=crop&q=80", "image/webp", "900 × 1200", "PRODUCT", "Farm Brown Eggs (1 Dozen)", 286720},
+		{"Aarong Dairy Pasteurized Liquid Milk", "dairy-milk-fresh.webp", "https://images.unsplash.com/photo-1550583724-b2692b85b150?w=800&auto=format&fit=crop&q=80", "image/webp", "1200 × 900", "PRODUCT", "Aarong Dairy Milk (1 Liter)", 317440},
+		{"Special Morog Polao", "morog-polao-delight.webp", "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=800&auto=format&fit=crop&q=80", "image/webp", "1080 × 1080", "PRODUCT", "Special Morog Polao", 266240},
+		{"Kacchi Bhai Dhanmondi Shop Front", "kacchi-bhai-store.webp", "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=800&auto=format&fit=crop&q=80", "image/webp", "1280 × 720", "STORE", "Kacchi Bhai - Dhanmondi", 412000},
+		{"Turbo Express Mart Logo Banner", "turbo-mart-logo.webp", "https://images.unsplash.com/photo-1542838132-92c53300491e?w=800&auto=format&fit=crop&q=80", "image/webp", "800 × 800", "STORE", "Turbo Express Mart", 194560},
 	}
 
 	createdCount := 0
@@ -193,7 +193,7 @@ func (r *adminRepo) SyncExistingMedia(ctx context.Context) (int, error) {
 			Dimensions:        s.Dimensions,
 			SourceType:        s.SourceType,
 			SourceName:        s.SourceName,
-			UploadedByName:    "সুপার অ্যাডমিন",
+			UploadedByName:    "Super Admin",
 			CreatedAt:         time.Now().Add(-time.Duration(createdCount*15) * time.Minute),
 			UpdatedAt:         time.Now(),
 		}
@@ -212,10 +212,10 @@ func (r *adminRepo) SyncExistingMedia(ctx context.Context) (int, error) {
 		burgerURL := "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=800&auto=format&fit=crop&q=80"
 		hash := sha256.Sum256([]byte(burgerURL))
 		dup1 := &GalleryMedia{
-			Title: "ডাবল চিজ বার্গার স্পেশাল (কপি আপলোড)", FileName: "double-cheese-burger-copy2.webp",
+			Title: "Double Cheese Burger Special (Copy Upload)", FileName: "double-cheese-burger-copy2.webp",
 			FileURL: burgerURL, FileSizeBytes: 225280, FileSizeFormatted: "220 KB",
 			FileHash: hex.EncodeToString(hash[:]), MimeType: "image/webp", Dimensions: "1080 × 1080",
-			SourceType: "PRODUCT", SourceName: "বিফ চিজ বার্গার স্পেশাল অফার", UploadedByName: "মার্চেন্ট স্টাফ",
+			SourceType: "PRODUCT", SourceName: "Beef Cheese Burger Special Offer", UploadedByName: "Merchant Staff",
 			CreatedAt: time.Now().Add(-5 * time.Minute), UpdatedAt: time.Now(),
 		}
 		_, _ = r.SaveGalleryMedia(ctx, dup1)
@@ -226,10 +226,10 @@ func (r *adminRepo) SyncExistingMedia(ctx context.Context) (int, error) {
 		kacchiURL := "https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?w=800&auto=format&fit=crop&q=80"
 		hash := sha256.Sum256([]byte(kacchiURL))
 		dup2 := &GalleryMedia{
-			Title: "কাচ্চি বিরিয়ানি ব্যানার (একই ছবি ২য় বার)", FileName: "kacchi-platter-duplicate.webp",
+			Title: "Kacchi Biryani Banner (Duplicate Upload)", FileName: "kacchi-platter-duplicate.webp",
 			FileURL: kacchiURL, FileSizeBytes: 348160, FileSizeFormatted: "340 KB",
 			FileHash: hex.EncodeToString(hash[:]), MimeType: "image/webp", Dimensions: "1200 × 800",
-			SourceType: "BANNER", SourceName: "রেস্তোরাঁ প্রোমো স্লাইডার", UploadedByName: "মার্কেটিং টিম",
+			SourceType: "BANNER", SourceName: "Restaurant Promo Slider", UploadedByName: "Marketing Team",
 			CreatedAt: time.Now().Add(-2 * time.Minute), UpdatedAt: time.Now(),
 		}
 		_, _ = r.SaveGalleryMedia(ctx, dup2)

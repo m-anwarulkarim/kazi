@@ -35,40 +35,36 @@
 			<div class="space-y-3">
 				<div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-emerald-700 dark:text-[#00EB79] text-xs font-bold">
 					<Sparkles class="w-3.5 h-3.5" />
-					<span>{bn ? 'এক অ্যাপেই প্রতিদিনের সব সেবা' : 'Everyday Essentials in One SuperApp'}</span>
+					<span>{'Everyday Essentials in One SuperApp'}</span>
 				</div>
 				<h2 class="text-3xl sm:text-4xl font-black tracking-tight text-slate-900 dark:text-white leading-[1.15]">
-					{bn
-						? 'খাবার, গ্রোসারি, ফার্মেসি ও রাইড — সবকিছু মুহূর্তে'
-						: 'Food, Grocery, Pharmacy & Rides — delivered fast'}
+					{'Food, Grocery, Pharmacy & Rides — delivered fast'}
 				</h2>
 				<p class="text-sm sm:text-base text-slate-600 dark:text-slate-400 leading-relaxed max-w-xl">
-					{bn
-						? 'আপনার এলাকার সেরা রেস্তোরাঁ, টার্বো মার্ট ও ভেরিফায়েড ফার্মেসি থেকে অর্ডার করুন এবং লাইভ ট্র্যাকিংয়ে সবসময় আপডেট থাকুন।'
-						: 'Order from top local restaurants, Turbo Mart & verified pharmacies with live GPS tracking, wallet rewards and instant passkey login.'}
+					{'Order from top local restaurants, Turbo Mart & verified pharmacies with live GPS tracking, wallet rewards and instant passkey login.'}
 				</p>
 			</div>
 
 			<div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
 				<div class="p-4 rounded-2xl border border-slate-200/80 bg-white/80 dark:border-white/10 dark:bg-white/[0.04] space-y-1.5">
 					<UtensilsCrossed class="w-5 h-5 text-amber-500" />
-					<div class="text-xs font-bold text-slate-900 dark:text-white">{bn ? 'ফুড ও ক্লাউড কিচেন' : 'Food & Kitchens'}</div>
+					<div class="text-xs font-bold text-slate-900 dark:text-white">{'Food & Kitchens'}</div>
 					<p class="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
-						{bn ? 'গরম খাবার ও গ্রুপ অর্ডার সরাসরি বাসায়' : 'Fresh meals & group orders at your door'}
+						{'Fresh meals & group orders at your door'}
 					</p>
 				</div>
 				<div class="p-4 rounded-2xl border border-slate-200/80 bg-white/80 dark:border-white/10 dark:bg-white/[0.04] space-y-1.5">
 					<ShoppingBag class="w-5 h-5 text-emerald-500" />
-					<div class="text-xs font-bold text-slate-900 dark:text-white">{bn ? 'গ্রোসারি ও টার্বো মার্ট' : 'Grocery & Turbo'}</div>
+					<div class="text-xs font-bold text-slate-900 dark:text-white">{'Grocery & Turbo'}</div>
 					<p class="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
-						{bn ? 'দৈনন্দিন বাজার দ্রুততম সময়ে ডেলিভারি' : 'Daily essentials delivered in minutes'}
+						{'Daily essentials delivered in minutes'}
 					</p>
 				</div>
 				<div class="p-4 rounded-2xl border border-slate-200/80 bg-white/80 dark:border-white/10 dark:bg-white/[0.04] space-y-1.5">
 					<Pill class="w-5 h-5 text-cyan-500" />
-					<div class="text-xs font-bold text-slate-900 dark:text-white">{bn ? 'ফার্মেসি ও হেলথ' : 'Pharmacy & Care'}</div>
+					<div class="text-xs font-bold text-slate-900 dark:text-white">{'Pharmacy & Care'}</div>
 					<p class="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
-						{bn ? 'প্রেসক্রিপশন আপলোড ও আসল ওষুধ' : 'Upload prescription & genuine meds'}
+						{'Upload prescription & genuine meds'}
 					</p>
 				</div>
 			</div>

@@ -89,10 +89,10 @@
 		if (startsInSeconds === null) return '';
 		if (startsInSeconds <= 0) return t('starts_now');
 		const m = Math.ceil(startsInSeconds / 60);
-		if (m < 60) return tr(`Starts in ${m} min`, `${formatNumber(m)} মিনিটে শুরু`);
+		if (m < 60) return `Starts in ${m} min`;
 		const h = Math.floor(m / 60);
 		const rem = m % 60;
-		return tr(`Starts in ${h}h ${rem}m`, `${formatNumber(h)} ঘণ্টা ${formatNumber(rem)} মিনিটে শুরু`);
+		return `Starts in ${h}h ${rem}m`;
 	});
 
 	function printKot() {
@@ -106,7 +106,7 @@
 		: isPlaced
 			? 'border-amber-300 ring-2 ring-amber-100'
 			: 'border-slate-200'}"
-	aria-label={tr(`Kitchen ticket ${n}`, `কিচেন টিকিট ${n}`)}
+	aria-label={`Kitchen ticket ${n}`}
 >
 	<div class="p-4 sm:p-5 space-y-3.5">
 		<div class="flex items-start justify-between gap-2">
@@ -119,7 +119,7 @@
 				type="button"
 				onclick={printKot}
 				class="w-11 h-11 shrink-0 rounded-xl border border-slate-200 text-slate-500 hover:bg-amber-50 hover:border-amber-300 hover:text-amber-700 flex items-center justify-center cursor-pointer"
-				aria-label={tr(`Print kitchen ticket for order ${n}`, `অর্ডার ${n} এর কেওটি প্রিন্ট করুন`)}
+				aria-label={`Print kitchen ticket for order ${n}`}
 				title={t('ord_detail_btn_kot')}
 			>
 				<Printer class="w-5 h-5" />
@@ -156,7 +156,7 @@
 					title={t('time_since_the_order_was_placed')}
 				>
 					<Clock class="w-3.5 h-3.5" aria-hidden="true" />
-					{tr(`Waiting ${waiting} min`, `${formatNumber(waiting)} মিনিট অপেক্ষা`)}
+					{`Waiting ${waiting} min`}
 				</span>
 			{/if}
 
@@ -169,7 +169,7 @@
 				>
 					<Timer class="w-3.5 h-3.5" aria-hidden="true" />
 					{cancelIn > 0
-						? tr(`Auto-cancels in ${formatMmSs(cancelIn)}`, `${formatMmSs(cancelIn)} পরে স্বয়ংক্রিয় বাতিল`)
+						? `Auto-cancels in ${formatMmSs(cancelIn)}`
 						: t('autocancelling')}
 				</span>
 			{/if}
@@ -187,7 +187,7 @@
 				<div class="flex items-center justify-between text-xs font-bold {overdue ? 'text-rose-700' : progressPercent > 80 ? 'text-amber-700' : 'text-slate-700'}">
 					<span class="flex items-center gap-1.5">
 						<Flame class="w-3.5 h-3.5 {overdue ? 'text-rose-500 animate-pulse' : progressPercent > 80 ? 'text-amber-500' : 'text-[#5B4DFF]'}" aria-hidden="true" />
-						{tr(`Cooking ${cookingMinutes} / ${ticket.prep_time_min} min`, `${formatNumber(cookingMinutes)} / ${formatNumber(ticket.prep_time_min)} মিনিট রান্না চলছে`)}
+						{`Cooking ${cookingMinutes} / ${ticket.prep_time_min} min`}
 					</span>
 					<span class="font-mono">{formatNumber(progressPercent)}%</span>
 				</div>
@@ -273,7 +273,7 @@
 			<div class="flex items-center justify-between gap-2" role="group" aria-label={t('prep_time')}>
 				<span class="text-xs font-bold text-slate-600 flex items-center gap-1.5">
 					<Flame class="w-4 h-4 text-amber-500" aria-hidden="true" />
-					{tr(`Prep time: ${ticket.prep_time_min} min`, `প্রস্তুতির সময়: ${formatNumber(ticket.prep_time_min)} মি.`)}
+					{`Prep time: ${ticket.prep_time_min} min`}
 				</span>
 				<div class="flex items-center gap-2">
 					<button
@@ -281,7 +281,7 @@
 						onclick={() => onprep(-5)}
 						disabled={prepBusy || ticket.prep_time_min <= 5}
 						class="w-12 h-12 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center cursor-pointer disabled:opacity-50"
-						aria-label={tr(`Reduce prep time of order ${n} by 5 minutes`, `অর্ডার ${n} এর প্রস্তুতির সময় ৫ মিনিট কমান`)}
+						aria-label={`Reduce prep time of order ${n} by 5 minutes`}
 					>
 						<Minus class="w-5 h-5" />
 					</button>
@@ -290,7 +290,7 @@
 						onclick={() => onprep(5)}
 						disabled={prepBusy || ticket.prep_time_min >= 120}
 						class="w-12 h-12 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center cursor-pointer disabled:opacity-50"
-						aria-label={tr(`Add 5 minutes to prep time of order ${n}`, `অর্ডার ${n} এর প্রস্তুতির সময় ৫ মিনিট বাড়ান`)}
+						aria-label={`Add 5 minutes to prep time of order ${n}`}
 					>
 						<Plus class="w-5 h-5" />
 					</button>
@@ -321,7 +321,7 @@
 						variant="outline"
 						class="h-11 w-11 shrink-0 rounded-xl border-rose-200 text-rose-600 hover:bg-rose-50 px-0 cursor-pointer"
 						disabled={actions.isBusy(ticket.id)}
-						aria-label={tr(`Reject order ${n}`, `অর্ডার ${n} বাতিল করুন`)}
+						aria-label={`Reject order ${n}`}
 						title={t('reject_order')}
 						onclick={() => actions.askReject(ticket)}
 					>

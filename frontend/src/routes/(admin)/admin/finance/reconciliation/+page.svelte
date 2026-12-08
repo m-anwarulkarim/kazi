@@ -87,46 +87,46 @@
 	// Explanations & Friendly Metadata for all 6 core audits
 	const checkMeta: Record<string, { bnTitle: string; enTitle: string; bnDesc: string; enDesc: string; tip: string }> = {
 		journal_balanced: {
-			bnTitle: 'ডাবল-এন্ট্রি লেজার ব্যালেন্স',
+			bnTitle: 'Double-Entry Journal Balance',
 			enTitle: 'Double-Entry Journal Balance',
-			bnDesc: 'প্রতিটি লেনদেনে মোট ডেবিট ও ক্রেডিট হুবহু সমান কিনা',
+			bnDesc: 'Verifies every journal entry has debits exactly equal to credits',
 			enDesc: 'Verifies every journal entry has debits exactly equal to credits',
-			tip: 'ডেবিট ও ক্রেডিট গরমিল থাকলে লেজার জার্নাল এন্ট্রির হিসাব পুনঃনিরীক্ষা করুন।'
+			tip: 'If debits and credits do not match, re-audit the ledger journal entries.'
 		},
 		merchant_mirror: {
-			bnTitle: 'মার্চেন্ট লেজার বনাম জার্নাল',
+			bnTitle: 'Merchant Ledger vs Journal',
 			enTitle: 'Merchant Ledger vs Journal',
-			bnDesc: 'মার্চেন্টদের নিট পাওনা টাকার সাথে ফাইনান্সিয়াল জার্নালের মিল',
+			bnDesc: 'Matches merchant commission ledger with financial payable records',
 			enDesc: 'Matches merchant commission ledger with financial payable records',
-			tip: 'মার্চেন্টের নিট কমিশন ও অর্ডারের ব্যালেন্স ক্রস-চেক করুন।'
+			tip: 'Cross-check merchant net commission and order balances.'
 		},
 		rider_mirror: {
-			bnTitle: 'রাইডার আর্নিংস বনাম জার্নাল',
+			bnTitle: 'Rider Earnings vs Journal',
 			enTitle: 'Rider Earnings vs Journal',
-			bnDesc: 'রাইডারদের ডেলিভারি ও টিপস ব্যালেন্সের সাথে জার্নালের মিল',
+			bnDesc: 'Matches driver delivery & tips earning with payable journal lines',
 			enDesc: 'Matches driver delivery & tips earning with payable journal lines',
-			tip: 'রাইডারের ট্রিপ ও ডেলিভারি উপার্জনের এন্ট্রি যাচাই করুন।'
+			tip: 'Verify rider trip and delivery earnings entries.'
 		},
 		rider_cash: {
-			bnTitle: 'রাইডার ক্যাশ কালেকশন সীমা',
+			bnTitle: 'Rider Cash Liability',
 			enTitle: 'Rider Cash Liability',
-			bnDesc: 'রাইডারদের হাতের ক্যাশের সাথে সিস্টেমের দায়ের সামঞ্জস্য',
+			bnDesc: 'Ensures journal cash liability does not exceed physical collected cash',
 			enDesc: 'Ensures journal cash liability does not exceed physical collected cash',
-			tip: 'রাইডারের হাতের ক্যাশ ব্যালেন্স ও ক্যাশ ডিপোজিট রসিদ মিলিয়ে দেখুন।'
+			tip: 'Reconcile rider cash-in-hand balances with cash deposit receipts.'
 		},
 		settlement_gaps: {
-			bnTitle: 'পেন্ডিং কাজের আর্থিক সেটেলমেন্ট',
+			bnTitle: 'Delivered Work Settlement',
 			enTitle: 'Delivered Work Settlement',
-			bnDesc: 'ডেলিভারি হওয়া অর্ডার/রাইডের ফাইনান্সিয়াল বুকিং সম্পন্ন হয়েছে কিনা',
+			bnDesc: 'Ensures completed rides and delivered orders have settled journal records',
 			enDesc: 'Ensures completed rides and delivered orders have settled journal records',
-			tip: 'যে অর্ডারগুলোর হিসাব পেন্ডিং রয়েছে, সেগুলো "Settle Now" বাটনে ক্লিক করে সাথে সাথে সেটেল করুন।'
+			tip: 'Click "Settle Now" to immediately settle orders with pending accounting.'
 		},
 		payouts_clearing: {
-			bnTitle: 'পেআউট ও ক্যাশআউট ক্লিয়ারিং',
+			bnTitle: 'Payouts Clearing Account',
 			enTitle: 'Payouts Clearing Account',
-			bnDesc: 'অনুমোদিত পেআউট ও ব্যাংকিং হোল্ডিং ব্যালেন্সের মিল',
+			bnDesc: 'Verifies clearing balance matches pending merchant & rider cashout requests',
 			enDesc: 'Verifies clearing balance matches pending merchant & rider cashout requests',
-			tip: 'হোল্ডিং এসক্রো ব্যালেন্স ও প্রসেসড উইথড্রয়াল রিকোয়েস্ট যাচাই করুন।'
+			tip: 'Verify holding escrow balances and processed withdrawal requests.'
 		}
 	};
 
@@ -424,7 +424,7 @@
 					</div>
 					<div class="mt-2">
 						<div class="text-lg font-black text-slate-900 dark:text-white">
-							{totalDiscrepancyPaisa === 0 ? '৳ ০.০০' : bdt(totalDiscrepancyPaisa)}
+							{totalDiscrepancyPaisa === 0 ? '৳ 0.00' : bdt(totalDiscrepancyPaisa)}
 						</div>
 						<p class="text-[11px] text-slate-500 mt-0.5">
 							{totalDiscrepancyPaisa === 0

@@ -649,9 +649,7 @@
 					{t('ui_trip_completed_fare', { p0: formatBDT(completedToRate.total_fare) })}
 				</p>
 				<p class="text-sm font-bold text-slate-900 dark:text-white mt-0.5">
-					{i18n.isBangla
-						? `প্যাসেঞ্জার ${completedToRate.rider?.full_name || ''}-কে রেটিং দিন`
-						: `Rate passenger ${completedToRate.rider?.full_name || ''}`}
+					{`Rate passenger ${completedToRate.rider?.full_name || ''}`}
 				</p>
 			</div>
 			<div class="flex items-center gap-2">
@@ -1034,7 +1032,7 @@
 							{#if !isVehicleMatch(ride.vehicle_type, driverProfile?.vehicle_type)}
 								<div class="px-3 py-2 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 text-amber-800 dark:text-amber-300 text-[11px] font-medium flex items-center gap-1.5">
 									<AlertTriangle class="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
-									<span>{i18n.isBangla ? `এই রাইডের জন্য ${vehicleLabel(ride.vehicle_type)} প্রয়োজন (আপনার নিবন্ধিত বাহন: ${vehicleLabel(driverProfile?.vehicle_type)})` : `Requires ${vehicleLabel(ride.vehicle_type)} (Your vehicle: ${vehicleLabel(driverProfile?.vehicle_type)})`}</span>
+									<span>{`Requires ${vehicleLabel(ride.vehicle_type)} (Your vehicle: ${vehicleLabel(driverProfile?.vehicle_type)})`}</span>
 								</div>
 								<Button
 									disabled={true}

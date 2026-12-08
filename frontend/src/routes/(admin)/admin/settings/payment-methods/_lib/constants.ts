@@ -4,13 +4,13 @@ import type { GatewayId } from './types';
 export const BASE_PATH = '/admin/system-settings/payment-methods';
 
 export const PROVIDER_OPTIONS = [
-	{ id: 'Bkash', name: 'Bkash', bnName: 'বিকাশ', gateway: 'bkash' as GatewayId, defaultType: 'Payment (Manual)', icon: Smartphone },
-	{ id: 'Nagad', name: 'Nagad', bnName: 'নগদ', gateway: 'nagad' as GatewayId, defaultType: 'Payment (Manual)', icon: Smartphone },
-	{ id: 'Rocket', name: 'Rocket', bnName: 'রকেট', gateway: 'rocket' as GatewayId, defaultType: 'Payment (Manual)', icon: Smartphone },
-	{ id: 'SSL Commerz', name: 'SSL Commerz', bnName: 'এসএসএল কমার্স', gateway: 'sslcommerz' as GatewayId, defaultType: 'Automated Gateway (API)', icon: CreditCard },
-	{ id: 'AamarPay', name: 'AamarPay', bnName: 'আমারপে', gateway: null, defaultType: 'Automated Gateway (API)', icon: CreditCard },
-	{ id: 'Upay', name: 'Upay', bnName: 'উপায়', gateway: null, defaultType: 'Payment (Manual)', icon: Smartphone },
-	{ id: 'Cash On Delivery', name: 'Cash On Delivery', bnName: 'ক্যাশ অন ডেলিভারি', gateway: 'cod' as GatewayId, defaultType: 'Payment (Manual)', icon: Banknote }
+	{ id: 'Bkash', name: 'Bkash', bnName: 'bKash', gateway: 'bkash' as GatewayId, defaultType: 'Payment (Manual)', icon: Smartphone },
+	{ id: 'Nagad', name: 'Nagad', bnName: 'Nagad', gateway: 'nagad' as GatewayId, defaultType: 'Payment (Manual)', icon: Smartphone },
+	{ id: 'Rocket', name: 'Rocket', bnName: 'Rocket', gateway: 'rocket' as GatewayId, defaultType: 'Payment (Manual)', icon: Smartphone },
+	{ id: 'SSL Commerz', name: 'SSL Commerz', bnName: 'SSL Commerz', gateway: 'sslcommerz' as GatewayId, defaultType: 'Automated Gateway (API)', icon: CreditCard },
+	{ id: 'AamarPay', name: 'AamarPay', bnName: 'AamarPay', gateway: null, defaultType: 'Automated Gateway (API)', icon: CreditCard },
+	{ id: 'Upay', name: 'Upay', bnName: 'Upay', gateway: null, defaultType: 'Payment (Manual)', icon: Smartphone },
+	{ id: 'Cash On Delivery', name: 'Cash On Delivery', bnName: 'Cash On Delivery', gateway: 'cod' as GatewayId, defaultType: 'Payment (Manual)', icon: Banknote }
 ] as const;
 
 export const WALLET_PROVIDER = 'KAZI Wallet';
@@ -40,29 +40,29 @@ export const BASE_URL_HINTS: Record<string, { sandbox: string; live: string }> =
 
 // Data templates customers see at checkout (content, not UI chrome); copied verbatim from the previous page.
 export const DEFAULT_INSTRUCTIONS: Record<string, string> = {
-	Bkash: `১. আপনার মোবাইল থেকে *247# ডায়াল করুন অথবা বিকাশ অ্যাপ খুলুন।
-২. মেনু থেকে Make Payment (পেমেন্ট) করুন নির্বাচন করুন।
-৩. আমাদের বিকাশ নাম্বার লিখুন: 01790081623
-৪. পরিমাণ লিখুন: [টাকার পরিমাণ]
-৫. Reference (রেফারেন্স) লিখুন: [অর্ডার আইডি / ইনভয়েস নাম্বার / আপনার নাম]
-৬. আপনার বিকাশ পিন দিয়ে লেনদেনটি নিশ্চিত করুন।
-৭. সফল লেনদেনের পর বিকাশ থেকে একটি কনফার্মেশন SMS পাবেন।
-৮. 6/12 Hours Ar Modee Confrim Hoye Jabe`,
-	Nagad: `১. আপনার মোবাইল থেকে *167# ডায়াল করুন অথবা নগদ অ্যাপ ওপেন করুন।
-২. মেনু থেকে Merchant Pay (পেমেন্ট) নির্বাচন করুন।
-৩. আমাদের নগদ মার্চেন্ট নাম্বার লিখুন: 01XXXXXXXXX
-৪. পরিমাণ লিখুন: [টাকার পরিমাণ]
-৫. রেফারেন্সে আপনার [অর্ডার আইডি] লিখুন।
-৬. নগদ পিন কোড দিয়ে লেনদেন সম্পন্ন করুন এবং প্রাপ্ত TrxID প্রদান করুন।
-৭. সফল পেমেন্টের পর দ্রুত অর্ডার কনফার্ম হবে।`,
-	Rocket: `১. আপনার রকেট অ্যাপ ওপেন করুন অথবা *322# ডায়াল করুন।
-২. মার্চেন্ট পে নির্বাচন করে বিলার কোড দিন বা সেন্ড মানি করুন।
-৩. আমাদের রকেট নম্বর: 01XXXXXXXXX-X
-৪. রেফারেন্সে অর্ডার আইডি দিন এবং পিন দিয়ে লেনদেন সম্পন্ন করুন।
-৫. প্রাপ্ত TrxID সেভ রাখুন এবং ফর্মে ইনপুট করুন।`,
-	'Cash On Delivery': `অর্ডার ডেলিভারির সময় নগদ টাকা ডেলিভারি ম্যানের কাছে পরিশোধ করুন।
-ভাংতি বা বড় নোট থাকলে ডেলিভারি ম্যানকে আগে থেকে অবগত করুন।`,
-	'SSL Commerz': `ভিসা, মাস্টারকার্ড, অ্যামেক্স কার্ড, নেক্সাসপে এবং সকল বাংলাদেশি মোবাইল ব্যাংকিং ও ইন্টারনেট ব্যাংকিংয়ের মাধ্যমে সম্পূর্ণ নিরাপদ ইনস্ট্যান্ট পেমেন্ট।`
+	Bkash: `1. Dial *247# from your mobile or open the bKash app.
+2. Select Make Payment from the menu.
+3. Enter our bKash number: 01790081623
+4. Enter the amount: [Amount]
+5. Enter Reference: [Order ID / Invoice Number / Your Name]
+6. Confirm the transaction with your bKash PIN.
+7. After a successful payment, you will receive a confirmation SMS from bKash.
+8. Your payment will be confirmed within 6-12 hours.`,
+	Nagad: `1. Dial *167# from your mobile or open the Nagad app.
+2. Select Merchant Pay from the menu.
+3. Enter our Nagad merchant number: 01XXXXXXXXX
+4. Enter the amount: [Amount]
+5. Enter your [Order ID] in the reference field.
+6. Complete the transaction with your Nagad PIN and submit the TrxID.
+7. Your order will be confirmed promptly after payment verification.`,
+	Rocket: `1. Open your Rocket app or dial *322#.
+2. Select Merchant Pay and enter the biller code or choose Send Money.
+3. Our Rocket number: 01XXXXXXXXX-X
+4. Enter your Order ID as reference and complete the transaction with your PIN.
+5. Save the TrxID and enter it in the form.`,
+	'Cash On Delivery': `Pay in cash to the delivery rider when your order arrives.
+Please inform the delivery rider in advance if you need change for large notes.`,
+	'SSL Commerz': `Secure instant payment via Visa, Mastercard, Amex, NexusPay, and all Bangladeshi mobile banking and internet banking channels.`
 };
 
-export const INSTRUCTION_TAGS = ['[টাকার পরিমাণ]', '[অর্ডার আইডি]'];
+export const INSTRUCTION_TAGS = ['[Amount]', '[Order ID]'];

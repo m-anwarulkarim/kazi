@@ -16,7 +16,7 @@
 		delay?: number;
 		/** localStorage key to remember user's dismiss */
 		storageKey?: string;
-		/** Role label shown in the prompt body (e.g. "অর্ডার") */
+		/** Role label shown in the prompt body (e.g. "order") */
 		role?: string;
 		/** true: sit inside the shared bottom-right button stack instead of floating on its own */
 		dock?: boolean;
@@ -107,11 +107,7 @@
 					{:else}
 						<div class="font-bold text-sm leading-tight">{t('ui_enable_notifications')}</div>
 						<div class="text-white/80 text-[11px] mt-0.5">
-							{#if isBn}
-								{role ? `${role} আপডেট` : 'অর্ডার ও আপডেট'} মিস করবেন না
-							{:else}
-								{role ? `Never miss ${role} updates` : 'Never miss orders & live updates'}
-							{/if}
+							{role ? `Never miss ${role} updates` : 'Never miss orders & live updates'}
 						</div>
 					{/if}
 				</div>
@@ -122,13 +118,8 @@
 		{#if !result}
 			<div class="px-5 py-4">
 				<p class="text-slate-500 text-[12px] leading-relaxed mb-4">
-					{#if isBn}
-						নতুন অর্ডার, পেমেন্ট ও জরুরি আপডেটের জন্য রিয়েল-টাইম পুশ নোটিফিকেশন পান।
-						যেকোনো সময় বন্ধ করা যাবে।
-					{:else}
-						Receive real-time push alerts for new orders, rides, payments & critical updates.
-						You can turn this off anytime.
-					{/if}
+					Receive real-time push alerts for new orders, rides, payments & critical updates.
+					You can turn this off anytime.
 				</p>
 
 				<div class="flex gap-2.5">

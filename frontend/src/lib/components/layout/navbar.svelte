@@ -55,7 +55,7 @@
 
 	const LANGUAGES: { code: Locale; label: string; short: string }[] = [
 		{ code: 'en', label: 'English', short: 'EN' },
-		{ code: 'bn', label: 'বাংলা', short: 'বাং' },
+		{ code: 'bn', label: 'Bangla', short: 'BN' },
 		{ code: 'ar', label: 'العربية', short: 'عربي' },
 		{ code: 'zh', label: '中文', short: '中文' }
 	];
@@ -85,7 +85,7 @@
 			next === 'en'
 				? 'Language switched to English'
 				: next === 'bn'
-					? 'ভাষা পরিবর্তন করা হয়েছে: বাংলা'
+					? 'Language changed to Bangla'
 					: next === 'ar'
 						? 'تم التبديل إلى العربية (RTL)'
 						: '语言已切换为简体中文';
@@ -451,10 +451,10 @@
 					type="button"
 					onclick={handleLanguageToggle}
 					class="px-2.5 h-8.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/15 text-slate-800 dark:text-[#00EB79] text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors"
-					title={i18n.isBangla ? 'Switch to English' : 'বাংলায় পরিবর্তন করুন'}
+					title={i18n.isBangla ? 'Switch to English' : 'Switch to Bangla'}
 				>
 					<Globe class="w-3.5 h-3.5 text-slate-600 dark:text-slate-300" />
-					<span>{i18n.isBangla ? 'EN' : 'বাং'}</span>
+					<span>{i18n.isBangla ? 'EN' : 'BN'}</span>
 				</button>
 				<!-- Theme row inside drawer: all themes fit, no popover needed -->
 				<PublicThemeSwitcher variant="row" />

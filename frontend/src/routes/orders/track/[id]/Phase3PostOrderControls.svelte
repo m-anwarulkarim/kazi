@@ -139,9 +139,7 @@
 			});
 			if (res.success) {
 				toast.success(
-					isBn
-						? `রিটার্ন পিকআপ রিকোয়েস্ট তৈরি হয়েছে! (${res.data?.tracking_code})`
-						: `Return pickup scheduled (${res.data?.tracking_code})`
+					`Return pickup scheduled (${res.data?.tracking_code})`
 				);
 				returnOpen = false;
 				retReason = '';

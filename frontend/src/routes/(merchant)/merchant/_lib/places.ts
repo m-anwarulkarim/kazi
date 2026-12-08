@@ -15,10 +15,8 @@ export interface PlaceSuggestion {
 	preset?: boolean;
 }
 
-const BN_DIGITS: Record<string, string> = { '০': '0', '১': '1', '২': '2', '৩': '3', '৪': '4', '৫': '5', '৬': '6', '৭': '7', '৮': '8', '৯': '9' };
-
 export function toAsciiDigits(s: string): string {
-	return s.replace(/[০-৯]/g, (d) => BN_DIGITS[d] ?? d);
+	return s.replace(/[\u09E6-\u09EF]/g, (d) => String(d.charCodeAt(0) - 0x09e6));
 }
 
 /**

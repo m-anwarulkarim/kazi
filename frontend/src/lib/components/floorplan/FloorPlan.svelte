@@ -355,7 +355,7 @@
 	}
 
 	function seatsLabel(t: FloorTable): string {
-		const n = (v: number) => (isBn ? String(v).replace(/\d/g, (d) => '০১২৩৪৫৬৭৮৯'[Number(d)]) : String(v));
+		const n = (v: number) => (isBn ? String(v).replace(/\d/g, (d) => '\u09E6\u09E7\u09E8\u09E9\u09EA\u09EB\u09EC\u09ED\u09EE\u09EF'[Number(d)]) : String(v));
 		return t.min_capacity === t.max_capacity ? n(t.max_capacity) : `${n(t.min_capacity)}–${n(t.max_capacity)}`;
 	}
 
@@ -409,7 +409,7 @@
 		class="block select-none {mode === 'edit' && drawTool === 'wall' ? 'cursor-crosshair' : mode === 'edit' && drawTool === 'erase' ? 'cursor-not-allowed' : ''}"
 		style="width:{zoom * 100}%; {fitWidth ? '' : `min-width:${Math.min(W, 520) * zoom}px;`} {mode === 'edit' ? (drawTool !== 'select' ? 'touch-action: none;' : 'touch-action: pan-x pan-y;') : ''}"
 		role="application"
-		aria-label={isBn ? `${area.name_bn || area.name} ফ্লোর প্ল্যান` : `${area.name} floor plan`}
+		aria-label={`${area.name} floor plan`}
 		onpointermove={onPointerMove}
 		onpointerup={onPointerUp}
 		onpointercancel={onPointerUp}

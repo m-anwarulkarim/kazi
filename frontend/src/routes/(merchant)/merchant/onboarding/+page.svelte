@@ -484,9 +484,9 @@
 		{ value: 'US', label: 'US · United States (USD · $)' }
 	];
 	const MFS_OPTIONS = [
-		{ value: 'bkash', label: 'বিকাশ (bKash)' },
-		{ value: 'nagad', label: 'নগদ (Nagad)' },
-		{ value: 'rocket', label: 'রকেট (Rocket)' }
+		{ value: 'bkash', label: 'bKash' },
+		{ value: 'nagad', label: 'Nagad' },
+		{ value: 'rocket', label: 'Rocket' }
 	];
 
 	function getStatusConfig(status: string) {
@@ -520,28 +520,28 @@
 	const isApprovedEdit = $derived(application?.status === 'approved');
 	const hasPendingChange = $derived(changeRequest?.status === 'pending');
 
-	const FIELD_LABELS: Record<string, [string, string]> = {
-		business_name: ['Business name', 'ব্যবসার নাম'],
-		business_type: ['Business type', 'ব্যবসার ধরন'],
-		country_code: ['Country', 'দেশ'],
-		store_phone: ['Store phone', 'স্টোর ফোন'],
-		full_address: ['Address', 'ঠিকানা'],
-		postal_code: ['Postal code', 'পোস্টাল কোড'],
-		state_code: ['State', 'স্টেট'],
-		latitude: ['Latitude', 'অক্ষাংশ'],
-		longitude: ['Longitude', 'দ্রাঘিমাংশ'],
-		logo_url: ['Logo', 'লোগো'],
-		store_photo_url: ['Store photo', 'স্টোরের ছবি'],
-		trade_license: ['Trade license', 'ট্রেড লাইসেন্স'],
-		tin_number: ['TIN', 'TIN'],
-		nid_number: ['NID', 'NID'],
-		bank_name: ['Bank', 'ব্যাংক'],
-		bank_account: ['Bank account', 'ব্যাংক অ্যাকাউন্ট'],
-		bank_routing: ['Routing', 'রাউটিং'],
-		mfs_provider: ['MFS provider', 'MFS প্রোভাইডার'],
-		mfs_number: ['MFS number', 'MFS নম্বর']
+	const FIELD_LABELS: Record<string, string> = {
+		business_name: 'Business name',
+		business_type: 'Business type',
+		country_code: 'Country',
+		store_phone: 'Store phone',
+		full_address: 'Address',
+		postal_code: 'Postal code',
+		state_code: 'State',
+		latitude: 'Latitude',
+		longitude: 'Longitude',
+		logo_url: 'Logo',
+		store_photo_url: 'Store photo',
+		trade_license: 'Trade license',
+		tin_number: 'TIN',
+		nid_number: 'NID',
+		bank_name: 'Bank',
+		bank_account: 'Bank account',
+		bank_routing: 'Routing',
+		mfs_provider: 'MFS provider',
+		mfs_number: 'MFS number'
 	};
-	const fieldLabel = (k: string) => (FIELD_LABELS[k] ? FIELD_LABELS[k][i18n.isBangla ? 1 : 0] : k);
+	const fieldLabel = (k: string) => FIELD_LABELS[k] ?? k;
 	const changeEntries = $derived(
 		Object.entries(changeRequest?.changes ?? {}).filter(([k]) => k !== 'longitude')
 	);

@@ -440,13 +440,13 @@
 			return `${pct}% OFF`;
 		}
 		if (c.type === 'free_delivery') return t('free_delivery');
-		return `৳${Math.round((c.value || 0) / 100)} OFF`;
+		return `BDT ${Math.round((c.value || 0) / 100)} OFF`;
 	}
 
 	function formatCampaignValue(c: AdminCampaign): string {
 		const norm = normalizeDiscountType(c.discount_type);
 		if (norm === 'free_delivery') return t('free_delivery');
-		if (norm === 'fixed') return `৳${formatNumber(c.discount_value || 0)} OFF`;
+		if (norm === 'fixed') return `BDT ${formatNumber(c.discount_value || 0)} OFF`;
 		return `${formatNumber(c.discount_value || 0)}% OFF`;
 	}
 
@@ -567,7 +567,7 @@
 				</div>
 			</div>
 			<div class="mt-2 text-2xl font-black font-mono text-slate-900 dark:text-white">
-				৳{formatNumber(totalBudgetBDT)}
+				BDT {formatNumber(totalBudgetBDT)}
 			</div>
 			<p class="text-[10px] text-slate-400 mt-1">
 				{t('ui_across_campaigns', { p0: adminCampaigns.length })}
@@ -624,10 +624,10 @@
 		<div class="flex items-center gap-2 flex-wrap">
 			<div class="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl">
 				{#each [
-					{ k: 'all', bn: 'সব', en: 'All' },
-					{ k: 'active', bn: 'সক্রিয়', en: 'Active' },
-					{ k: 'paused', bn: 'পজ করা', en: 'Paused' },
-					{ k: 'expired', bn: 'মেয়াদোত্তীর্ণ', en: 'Expired' }
+					{ k: 'all', label: 'All' },
+					{ k: 'active', label: 'Active' },
+					{ k: 'paused', label: 'Paused' },
+					{ k: 'expired', label: 'Expired' }
 				] as tab (tab.k)}
 					<button
 						type="button"
@@ -636,7 +636,7 @@
 							? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
 							: 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'}"
 					>
-						{isBn ? tab.bn : tab.en}
+						{tab.label}
 					</button>
 				{/each}
 			</div>
@@ -744,10 +744,10 @@
 									</div>
 									<div class="text-[10px] text-slate-400 mt-0.5 flex items-center gap-2">
 										{#if camp.min_order > 0}
-											<span>{t('min_26')} ৳{Math.round(camp.min_order / 100)}</span>
+											<span>{t('min_26')} BDT {Math.round(camp.min_order / 100)}</span>
 										{/if}
 										{#if camp.max_discount && camp.max_discount > 0}
-											<span>• {t('max')} ৳{Math.round(camp.max_discount / 100)}</span>
+											<span>• {t('max')} BDT {Math.round(camp.max_discount / 100)}</span>
 										{/if}
 									</div>
 								</Table.Cell>
@@ -769,7 +769,7 @@
 									{/if}
 									{#if camp.budget > 0}
 										<div class="text-[10px] text-slate-400 mt-0.5 font-mono">
-											{t('budget')}: ৳{formatNumber(Math.round(camp.budget / 100))}
+											{t('budget')}: BDT {formatNumber(Math.round(camp.budget / 100))}
 										</div>
 									{/if}
 								</Table.Cell>
@@ -911,10 +911,10 @@
 									</div>
 									<div class="text-[10px] text-slate-400 mt-0.5 flex items-center gap-1.5">
 										{#if coupon.min_order_amount}
-											<span>{t('min_order_30')} ৳{Math.round(coupon.min_order_amount / 100)}</span>
+											<span>{t('min_order_30')} BDT {Math.round(coupon.min_order_amount / 100)}</span>
 										{/if}
 										{#if coupon.max_discount}
-											<span>• {t('max')} ৳{Math.round(coupon.max_discount / 100)}</span>
+											<span>• {t('max')} BDT {Math.round(coupon.max_discount / 100)}</span>
 										{/if}
 									</div>
 								</Table.Cell>
@@ -1017,13 +1017,13 @@
 								{campForm.discount_type === 'free_delivery'
 									? t('free_delivery')
 									: campForm.discount_type === 'fixed'
-										? `৳${campForm.discount_value || 0} OFF`
+										? `BDT ${campForm.discount_value || 0} OFF`
 										: `${campForm.discount_value || 0}% OFF`}
 							</span>
 						</p>
 						<p class="text-[10px] text-slate-500 dark:text-slate-400">
-							{#if campForm.min_order_bdt > 0}{t('ui_min_order')} ৳{campForm.min_order_bdt}{/if}
-							{#if campForm.discount_type === 'percentage' && campForm.max_discount_bdt > 0} · {t('ui_up_to_2')} ৳{campForm.max_discount_bdt}{/if}
+							{#if campForm.min_order_bdt > 0}{t('ui_min_order')} BDT {campForm.min_order_bdt}{/if}
+							{#if campForm.discount_type === 'percentage' && campForm.max_discount_bdt > 0} · {t('ui_up_to_2')} BDT {campForm.max_discount_bdt}{/if}
 						</p>
 					</div>
 					<span class="font-mono font-black text-xs px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 text-[#5B4DFF] border border-[#5B4DFF]/30 shrink-0">
@@ -1031,30 +1031,17 @@
 					</span>
 				</div>
 
-				<div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-					<div>
-						<label for="camp-name" class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-							{t('ui_campaign_name_english')}
-						</label>
-						<input
-							id="camp-name"
-							bind:value={campForm.name}
-							required
-							placeholder="e.g. Eid Mega Feast"
-							class="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-white outline-none focus:border-[#5B4DFF]"
-						/>
-					</div>
-					<div>
-						<label for="camp-bn" class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-							{t('ui_bangla_title_optional')}
-						</label>
-						<input
-							id="camp-bn"
-							bind:value={campForm.title_bn}
-							placeholder="যেমন: ঈদ মেগা অফার"
-							class="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-white outline-none focus:border-[#5B4DFF]"
-						/>
-					</div>
+				<div>
+					<label for="camp-name" class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
+						Campaign Name *
+					</label>
+					<input
+						id="camp-name"
+						bind:value={campForm.name}
+						required
+						placeholder="e.g. Eid Mega Feast"
+						class="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-white outline-none focus:border-[#5B4DFF]"
+					/>
 				</div>
 
 				<div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
@@ -1106,9 +1093,9 @@
 					</span>
 					<div class="grid grid-cols-3 gap-2">
 						{#each [
-							{ k: 'percentage', bn: 'শতাংশ (%)', en: 'Percentage (%)', icon: Percent },
-							{ k: 'fixed', bn: 'ফ্ল্যাট (৳)', en: 'Flat Amount (৳)', icon: Tag },
-							{ k: 'free_delivery', bn: 'ফ্রি ডেলিভারি', en: 'Free Delivery', icon: Truck }
+							{ k: 'percentage', label: 'Percentage (%)', icon: Percent },
+							{ k: 'fixed', label: 'Flat Amount (BDT)', icon: Tag },
+							{ k: 'free_delivery', label: 'Free Delivery', icon: Truck }
 						] as opt (opt.k)}
 							{@const Icon = opt.icon}
 							<button
@@ -1119,7 +1106,7 @@
 									: 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'}"
 							>
 								<Icon class="w-3.5 h-3.5" />
-								<span>{isBn ? opt.bn : opt.en}</span>
+								<span>{opt.label}</span>
 							</button>
 						{/each}
 					</div>
@@ -1273,8 +1260,6 @@
 	oncancel={() => (pending = null)}
 >
 	<p>
-		{isBn
-			? `"${pending?.name}" ক্যাম্পেইনটি ডিলিট করলে এর কুপন কোডটিও পাবলিক চেকআউটে নিষ্ক্রিয় হয়ে যাবে।`
-			: `Deleting "${pending?.name}" will also deactivate its coupon code in public checkout.`}
+		Deleting "{pending?.name}" will also deactivate its coupon code in public checkout.
 	</p>
 </ConfirmDialog>

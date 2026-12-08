@@ -72,13 +72,13 @@
 	let data = $state<OverviewData | null>(null);
 
 	// Event Form State
-	let title = $state('মিরপুর শের-ই-বাংলা স্টেডিয়াম স্পেশাল অফার!');
-	let body = $state('স্টেডিয়ামের আশেপাশে ৩০ মিনিটে গরম খাবার ডেলিভারি নিন! ম্যাচ চলাকালীন স্পেশাল ১৫% ছাড়ে খাবার উপভোগ করুন।');
+	let title = $state('Mirpur Sher-e-Bangla Stadium Special Offer!');
+	let body = $state('Get hot food delivered around the stadium in 30 minutes! Enjoy 15% off during the match.');
 	let couponCode = $state('MATCH15');
 	let currentLat = $state(23.8069);
 	let currentLng = $state(90.3637);
 	let radiusMeters = $state(2500); // 2.5 km
-	let locationName = $state('মিরপুর স্টেডিয়াম (Mirpur Stadium)');
+	let locationName = $state('Mirpur Stadium');
 
 	// Audience Estimation
 	let estimating = $state(false);
@@ -89,20 +89,20 @@
 
 	// Popular Dhaka Venue Presets
 	const VENUE_PRESETS = [
-		{ nameBn: 'মিরপুর স্টেডিয়াম', nameEn: 'Mirpur Stadium', lat: 23.8069, lng: 90.3637 },
-		{ nameBn: 'আইসিসিবি বসুন্ধরা', nameEn: 'ICCB Bashundhara', lat: 23.8223, lng: 90.4497 },
-		{ nameBn: 'রবীন্দ্র সরোবর ধানমন্ডি', nameEn: 'Rabindra Sarobar, Dhanmondi', lat: 23.7486, lng: 90.3758 },
-		{ nameBn: 'টিএসসি ও ঢাকা বিশ্ববিদ্যালয়', nameEn: 'TSC, Dhaka University', lat: 23.7335, lng: 90.3956 },
-		{ nameBn: 'হাতিরঝিল অ্যাম্ফিথিয়েটার', nameEn: 'Hatirjheel', lat: 23.7719, lng: 90.4132 },
-		{ nameBn: 'উত্তরা রবীন্দ্র সরণি', nameEn: 'Uttara Sector 3 & 7', lat: 23.8712, lng: 90.3986 }
+		{ nameBn: '', nameEn: 'Mirpur Stadium', lat: 23.8069, lng: 90.3637 },
+		{ nameBn: '', nameEn: 'ICCB Bashundhara', lat: 23.8223, lng: 90.4497 },
+		{ nameBn: '', nameEn: 'Rabindra Sarobar, Dhanmondi', lat: 23.7486, lng: 90.3758 },
+		{ nameBn: '', nameEn: 'TSC, Dhaka University', lat: 23.7335, lng: 90.3956 },
+		{ nameBn: '', nameEn: 'Hatirjheel', lat: 23.7719, lng: 90.4132 },
+		{ nameBn: '', nameEn: 'Uttara Sector 3 & 7', lat: 23.8712, lng: 90.3986 }
 	];
 
 	function selectPreset(preset: (typeof VENUE_PRESETS)[0]) {
 		currentLat = preset.lat;
 		currentLng = preset.lng;
-		locationName = isBn ? preset.nameBn : preset.nameEn;
-		title = `${preset.nameBn} স্পেশাল লাইভ অফার!`;
-		body = `${preset.nameBn}-এর আশেপাশে দ্রুততম সময়ে আপনার পছন্দের খাবার উপভোগ করুন!`;
+		locationName = preset.nameEn;
+		title = `${preset.nameEn} Special Live Offer!`;
+		body = `Enjoy your favorite food delivered fast around ${preset.nameEn}!`;
 		estimateAudience();
 	}
 
@@ -195,8 +195,8 @@
 				latitude: hotspot.latitude,
 				longitude: hotspot.longitude,
 				radius_meters: 3000,
-				title: `${hotspot.zone_name} এলাকায় হট ডিল!`,
-				body: hotspot.recommended_msg || `${hotspot.zone_name} এলাকায় চমৎকার খাবার দ্রুত ডেলিভারিতে অর্ডার করুন!`
+				title: `Hot Deal in ${hotspot.zone_name}!`,
+				body: hotspot.recommended_msg || `Order great food with fast delivery in ${hotspot.zone_name}!`
 			});
 			if (res.success) {
 				toast.success(res.message || (t('hotspot_push_dispatched')));
@@ -222,7 +222,7 @@
 			label: locationName,
 			kind: 'pin',
 			color: '#5B4DFF',
-			popup: `<b>${locationName}</b><br/>ব্যাসার্ধ: ${(radiusMeters / 1000).toFixed(1)} কিমি`
+			popup: `<b>${locationName}</b><br/>Radius: ${(radiusMeters / 1000).toFixed(1)} km`
 		},
 		...(data?.hotspots ?? []).map((h) => ({
 			id: `hotspot_${h.zone_id}`,
@@ -231,7 +231,7 @@
 			label: `${h.zone_name} (Hotspot)`,
 			kind: 'hot' as const,
 			color: '#EF4444',
-			popup: `<b>${h.zone_name}</b><br/>সক্রিয় অর্ডার: ${h.active_orders} | স্কোর: ${h.demand_score}`
+			popup: `<b>${h.zone_name}</b><br/>Active Orders: ${h.active_orders} | Score: ${h.demand_score}`
 		}))
 	]);
 
@@ -244,7 +244,7 @@
 			color: '#5B4DFF',
 			fillColor: '#818CF8',
 			fillOpacity: 0.22,
-			popup: `টার্গেট জোন: ${(radiusMeters / 1000).toFixed(1)} কিমি রেডিয়াস`
+			popup: `Target Zone: ${(radiusMeters / 1000).toFixed(1)} km radius`
 		}
 	]);
 
@@ -368,7 +368,7 @@
 										currentLat = spot.latitude;
 										currentLng = spot.longitude;
 										locationName = spot.zone_name;
-										title = `${spot.zone_name} স্পেশাল অফার!`;
+										title = `${spot.zone_name} Special Offer!`;
 										body = spot.recommended_msg;
 										estimateAudience();
 									}}

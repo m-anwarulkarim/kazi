@@ -451,7 +451,7 @@
 					{:else if members.length > 0}
 						<div class="text-center py-2">
 							<p class="text-xs text-slate-400">
-								{isBn ? `${members.length - readyCount} জন এখনও বাছাই করেনি` : `Waiting for ${members.length - readyCount} member${members.length - readyCount > 1 ? 's' : ''} to pick`}
+								{`Waiting for ${members.length - readyCount} member${members.length - readyCount > 1 ? 's' : ''} to pick`}
 							</p>
 						</div>
 					{/if}

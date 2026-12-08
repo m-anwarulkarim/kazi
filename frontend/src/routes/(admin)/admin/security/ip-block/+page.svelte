@@ -192,11 +192,11 @@
 		try {
 			const res = await api.delete(`/admin/security/blocked-ips/${id}`);
 			if (res.success) {
-				toast.success(`IP ${ip} আনব্লক করা হয়েছে!`);
+				toast.success(`IP ${ip} unblocked!`);
 				blockedList = blockedList.filter((item) => item.id !== id);
 				await loadSecurityStats();
 			} else {
-				toast.error(res.error || 'আনব্লক করতে সমস্যা হয়েছে');
+				toast.error(res.error || 'Failed to unblock');
 			}
 		} catch {
 			toast.error(t('p4_toast_27456b22'));
@@ -222,7 +222,7 @@
 			if (res.success && res.data) {
 				checkResult = res.data;
 			} else {
-				toast.error(res.error || 'IP স্ট্যাটাস যাচাই ব্যর্থ হয়েছে');
+				toast.error(res.error || 'Failed to verify IP status');
 			}
 		} catch {
 			toast.error(t('p4_toast_7146d794'));
@@ -234,7 +234,7 @@
 	function copyIP(ip: string) {
 		navigator.clipboard.writeText(ip);
 		copiedIP = ip;
-		toast.success(`IP ${ip} ক্লিপবোর্ডে কপি হয়েছে`);
+		toast.success(`IP ${ip} copied to clipboard`);
 		setTimeout(() => {
 			if (copiedIP === ip) copiedIP = null;
 		}, 2000);
@@ -342,7 +342,7 @@
 						</span>
 					</div>
 					<p class="text-xs text-slate-500 mt-1">
-						সন্দেহজনক বট, ফ্রড অর্ডার ও অবাঞ্ছিত ফোন নম্বর ব্লক এবং সেন্টিনেল ট্র্যাকিং
+						Block suspicious bots, fraudulent orders, and unwanted phone numbers with Sentinel tracking
 					</p>
 				</div>
 			</div>
@@ -453,10 +453,10 @@
 				<div>
 					<CardTitle class="text-sm font-bold text-slate-900 flex items-center gap-2">
 						<Lock class="w-4 h-4 text-[#5B4DFF]" />
-						<span>নতুন IP বা ফোন নম্বর ব্লকলিস্টে যুক্ত করুন</span>
+						<span>Add new IP or phone number to blocklist</span>
 					</CardTitle>
 					<p class="text-xs text-slate-400 mt-0.5">
-						যুক্ত করা মাত্রই Redis ইন-মেমোরি WAF ও PostgreSQL ডাটাবেজে সক্রিয় হবে
+						Takes effect immediately in Redis in-memory WAF and PostgreSQL database
 					</p>
 				</div>
 				<Button
@@ -474,7 +474,7 @@
 						<!-- IP Address -->
 						<div>
 							<label for="block-ip" class="text-xs font-bold text-slate-700 block mb-1.5">
-								IP এড্রেস (IP Address) *
+								IP Address *
 							</label>
 							<Input
 								id="block-ip"
@@ -488,7 +488,7 @@
 						<!-- Phone Number -->
 						<div>
 							<label for="block-phone" class="text-xs font-bold text-slate-700 block mb-1.5">
-								ফোন নম্বর (ঐচ্ছিক / Phone Number)
+								Phone Number (Optional)
 							</label>
 							<Input
 								id="block-phone"
@@ -501,16 +501,16 @@
 						<!-- Block Type -->
 						<div>
 							<label for="block-type-select" class="text-xs font-bold text-slate-700 block mb-1.5">
-								ব্লক ধরন (Block Type) *
+								Block Type *
 							</label>
 							<select
 								id="block-type-select"
 								bind:value={blockType}
 								class="w-full h-10 px-3 rounded-xl bg-slate-50 border border-slate-200 text-xs font-medium focus:ring-2 focus:ring-[#5B4DFF] focus:outline-none"
 							>
-								<option value="Permanent">Permanent (স্থায়ী প্রতিরোধ)</option>
-								<option value="Auto Fraud">Auto Fraud (স্বয়ংক্রিয় ফ্রড)</option>
-								<option value="Manual Admin">Manual Admin (স্টাফ ব্লকলিস্ট)</option>
+								<option value="Permanent">Permanent</option>
+								<option value="Auto Fraud">Auto Fraud</option>
+								<option value="Manual Admin">Manual Admin (Staff Blocklist)</option>
 							</select>
 						</div>
 					</div>
@@ -518,12 +518,12 @@
 					<!-- Reason -->
 					<div>
 						<label for="block-reason" class="text-xs font-bold text-slate-700 block mb-1.5">
-							ব্লক করার কারণ ও নোট (Reason & Notes) *
+							Reason & Notes *
 						</label>
 						<Input
 							id="block-reason"
 							bind:value={reason}
-							placeholder="e.g. ভুয়া অর্ডার বা অতিরিক্ত ট্রাফিক স্প্যাম"
+							placeholder="e.g. Fake orders or excessive traffic spam"
 							class="h-10 rounded-xl bg-slate-50 border-slate-200 text-xs focus-visible:ring-[#5B4DFF]"
 							required
 						/>
@@ -531,7 +531,7 @@
 
 					<!-- Quick Reason Chips -->
 					<div>
-						<div class="text-[11px] font-medium text-slate-500 mb-1.5">দ্রুত নির্বাচন করুন:</div>
+						<div class="text-[11px] font-medium text-slate-500 mb-1.5">Quick select:</div>
 						<div class="flex flex-wrap gap-1.5">
 							{#each quickReasons as qr}
 								<button
@@ -552,7 +552,7 @@
 							class="rounded-xl border-slate-200 text-slate-600 text-xs h-10 px-4"
 							onclick={() => (showAddDrawer = false)}
 						>
-							বাতিল
+							Cancel
 						</Button>
 						<Button
 							type="submit"
@@ -560,7 +560,7 @@
 							disabled={submitting}
 						>
 							<Lock class="w-4 h-4" />
-							<span>{submitting ? 'সংরক্ষণ করা হচ্ছে...' : 'IP ব্লকলিস্টে যুক্ত করুন'}</span>
+							<span>{submitting ? 'Saving...' : 'Add IP to Blocklist'}</span>
 						</Button>
 					</div>
 				</form>
@@ -575,9 +575,9 @@
 				<div>
 					<CardTitle class="text-sm font-bold text-slate-900 flex items-center gap-2">
 						<Terminal class="w-4 h-4 text-indigo-600" />
-						<span>লাইভ IP সিকিউরিটি ও রিস্ক ডায়াগনস্টিকস (WAF Realtime Checker)</span>
+						<span>Live IP Security & Risk Diagnostics (WAF Realtime Checker)</span>
 					</CardTitle>
-					<p class="text-xs text-slate-400 mt-0.5">যেকোনো IPর ব্লকিং স্ট্যাটাস, Redis ক্যাশ ও রিস্ক স্কোর তাৎক্ষণিক যাচাই</p>
+					<p class="text-xs text-slate-400 mt-0.5">Instantly check any IP's blocking status, Redis cache, and risk score</p>
 				</div>
 				<Button
 					variant="ghost"
@@ -594,7 +594,7 @@
 						<Search class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
 						<Input
 							bind:value={checkInputIP}
-							placeholder="যাচাই করতে IP লিখুন (যেমন: 103.145.11.23, 198.51.100.99, 1.1.1.1)..."
+							placeholder="Enter IP to check (e.g. 103.145.11.23, 198.51.100.99, 1.1.1.1)..."
 							class="pl-10 h-10 bg-slate-50 border-slate-200/80 rounded-xl font-mono text-xs focus-visible:ring-[#5B4DFF]"
 							onkeydown={(e) => e.key === 'Enter' && runCheckIP()}
 						/>
@@ -605,7 +605,7 @@
 						disabled={checkingIP}
 					>
 						<ShieldCheck class="w-4 h-4 {checkingIP ? 'animate-spin' : ''}" />
-						<span>{checkingIP ? 'যাচাই হচ্ছে...' : 'IP যাচাই করুন'}</span>
+						<span>{checkingIP ? 'Checking...' : 'Check IP'}</span>
 					</Button>
 				</div>
 
@@ -617,31 +617,31 @@
 									<span class="font-mono text-sm font-bold text-slate-900">{checkResult.ip_address}</span>
 									{#if checkResult.is_blocked}
 										<Badge class="bg-rose-100 text-rose-700 border-rose-200 text-xs font-bold px-2 py-0.5">
-											নিষিদ্ধ (BLOCKED 403)
+											BLOCKED (403)
 										</Badge>
 									{:else}
 										<Badge class="bg-emerald-100 text-emerald-700 border-emerald-200 text-xs font-bold px-2 py-0.5">
-											অনুমোদিত (ALLOWED 200)
+											ALLOWED (200)
 										</Badge>
 									{/if}
 
 									{#if checkResult.in_redis_cache}
 										<Badge variant="outline" class="border-emerald-200 text-emerald-700 bg-emerald-50 text-[11px]">
-											Redis Fast-Path এ ক্যাশড
+											Cached in Redis Fast-Path
 										</Badge>
 									{/if}
 								</div>
 
 								<div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
-									<span>লোকেশন: <strong class="text-slate-800">{checkResult.location}</strong></span>
-									<span>ভিজিটর লগ: <strong class="text-slate-800">{checkResult.visitor_hits_count} টি</strong></span>
-									<span>বট লগ: <strong class="text-slate-800">{checkResult.bot_hits_count} টি</strong></span>
+									<span>Location: <strong class="text-slate-800">{checkResult.location}</strong></span>
+									<span>Visitor logs: <strong class="text-slate-800">{checkResult.visitor_hits_count}</strong></span>
+									<span>Bot logs: <strong class="text-slate-800">{checkResult.bot_hits_count}</strong></span>
 								</div>
 							</div>
 
 							<div class="flex items-center gap-3">
 								<div class="text-right">
-									<div class="text-[11px] text-slate-400 font-medium">রিস্ক স্কোর</div>
+									<div class="text-[11px] text-slate-400 font-medium">Risk Score</div>
 									<div class="text-sm font-bold flex items-center justify-end gap-1.5 {checkResult.risk_level === 'CRITICAL' || checkResult.risk_level === 'HIGH' ? 'text-rose-600' : 'text-emerald-600'}">
 										<span>{checkResult.risk_score}/100</span>
 										<span class="text-[10px] px-1.5 py-0.5 rounded-md font-bold {checkResult.risk_level === 'CRITICAL' ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'}">
@@ -656,12 +656,12 @@
 										class="bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs h-9 px-3 font-semibold"
 										onclick={() => {
 											ipAddress = checkResult!.ip_address;
-											reason = 'ডায়াগনস্টিক রিস্ক স্কোর অনুযায়ী ব্লক';
+											reason = 'Blocked based on diagnostic risk score';
 											showAddDrawer = true;
 										}}
 									>
 										<Lock class="w-3.5 h-3.5 mr-1" />
-										<span>ব্লক করুন</span>
+										<span>Block</span>
 									</Button>
 								{/if}
 							</div>
@@ -796,7 +796,7 @@
 						<Table.Row>
 							<Table.Cell colspan={9} class="text-center py-16 text-slate-400 text-xs">
 								<RefreshCw class="w-5 h-5 animate-spin mx-auto mb-2 text-[#5B4DFF]" />
-								<span>ব্লকলিস্ট লোড হচ্ছে...</span>
+								<span>Loading blocklist...</span>
 							</Table.Cell>
 						</Table.Row>
 					{:else if paginatedList.length > 0}
@@ -820,7 +820,7 @@
 										<button
 											class="text-slate-400 hover:text-slate-700 p-1 rounded-md transition-colors"
 											onclick={() => copyIP(item.ip_address)}
-											title="ক্লিপবোর্ডে কপি করুন"
+											title="Copy to clipboard"
 										>
 											{#if copiedIP === item.ip_address}
 												<Check class="w-3.5 h-3.5 text-emerald-600" />
@@ -876,10 +876,10 @@
 										size="sm"
 										class="rounded-xl border-slate-200 hover:border-emerald-500 text-slate-700 hover:text-emerald-600 text-xs h-8 px-2.5 transition-colors"
 										onclick={() => handleUnblock(item.id, item.ip_address)}
-										title="IP আনব্লক করুন"
+										title="Unblock IP"
 									>
 										<Unlock class="w-3.5 h-3.5 mr-1" />
-										<span>আনব্লক</span>
+										<span>Unblock</span>
 									</Button>
 								</Table.Cell>
 							</Table.Row>
@@ -893,9 +893,9 @@
 										<ShieldCheck class="w-6 h-6" />
 									</div>
 									<div>
-										<h4 class="text-sm font-bold text-slate-800">কোনো ব্লক করা IP বা ফোন নম্বর নেই</h4>
+										<h4 class="text-sm font-bold text-slate-800">No blocked IPs or phone numbers</h4>
 										<p class="text-xs text-slate-400 mt-1">
-											আপনার স্টোরগুলো সুরক্ষিত। কোনো ফ্রড বা ক্ষতিকর ট্রাফিক শনাক্ত হলে তা এখানে যুক্ত হবে।
+											Your stores are protected. Any detected fraud or malicious traffic will appear here.
 										</p>
 									</div>
 									<Button
@@ -903,7 +903,7 @@
 										onclick={() => (showAddDrawer = true)}
 									>
 										<Plus class="w-3.5 h-3.5 mr-1" />
-										<span>+ নতুন IP/ফোন ব্লক করুন</span>
+										<span>+ Block New IP/Phone</span>
 									</Button>
 								</div>
 							</Table.Cell>

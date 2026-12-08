@@ -26,18 +26,18 @@
 	let submitting = $state(false);
 
 	const MARKETS = [
-		{ id: 'Karwan Bazar', bn: 'কারওয়ান বাজার (Karwan Bazar)' },
-		{ id: 'Hatirpool Bazar', bn: 'হাতিরপুল বাজার (Hatirpool)' },
-		{ id: 'Shantinagar Bazar', bn: 'শান্তিনগর বাজার (Shantinagar)' },
-		{ id: 'Mohakhali Kacha Bazar', bn: 'মহাখালী কাঁচাবাজার' },
-		{ id: 'Mirpur-1 Bazar', bn: 'মিরপুর-১ কাঁচাবাজার' }
+		{ id: 'Karwan Bazar', bn: '' },
+		{ id: 'Hatirpool Bazar', bn: '' },
+		{ id: 'Shantinagar Bazar', bn: '' },
+		{ id: 'Mohakhali Kacha Bazar', bn: '' },
+		{ id: 'Mirpur-1 Bazar', bn: '' }
 	];
 
 	const STALL_TYPES = [
-		{ key: 'veg', en: 'Vegetable Stall', bn: 'সবজি স্টল' },
-		{ key: 'fish', en: 'Fish Arot', bn: 'মাছের আড়ত' },
-		{ key: 'meat', en: 'Meat & Poultry', bn: 'মাংস ও মুরগি' },
-		{ key: 'spice', en: 'Spices & Oil', bn: 'মসলা ও তেল' }
+		{ key: 'veg', en: 'Vegetable Stall', bn: '' },
+		{ key: 'fish', en: 'Fish Arot', bn: '' },
+		{ key: 'meat', en: 'Meat & Poultry', bn: '' },
+		{ key: 'spice', en: 'Spices & Oil', bn: '' }
 	];
 
 	let marketName = $state('Karwan Bazar');

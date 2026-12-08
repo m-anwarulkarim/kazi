@@ -7,17 +7,17 @@ import (
 	"github.com/google/uuid"
 )
 
-// dispatchCoreNoun returns the English / Bangla noun for an entity type.
+// dispatchCoreNoun returns the English noun for an entity type.
 func dispatchCoreNoun(eType string) (en, bn string) {
 	switch eType {
 	case "ride":
-		return "ride", "রাইড"
+		return "ride", ""
 	case "parcel":
-		return "parcel", "পার্সেল"
+		return "parcel", ""
 	case "service":
-		return "service booking", "সার্ভিস বুকিং"
+		return "service booking", ""
 	}
-	return "order", "অর্ডার"
+	return "order", ""
 }
 
 func dispatchCoreRef(e *dispatchCoreEntity) string {
@@ -42,15 +42,15 @@ func (h *Handler) dispatchCoreNotifyAssigned(ctx context.Context, res *dispatchC
 		return
 	}
 	e, drv := res.Entity, res.Driver
-	en, bn := dispatchCoreNoun(e.Kind)
+	en, _ := dispatchCoreNoun(e.Kind)
 	ref := dispatchCoreRef(e)
 
 	// The rider is told what to do next, not just that something changed.
 	h.sendDispatchNotification(ctx, drv.UserID, e.Kind+"_assigned",
-		dispatchCoreBi("New job for you", "আপনার জন্য নতুন কাজ"),
+		dispatchCoreBi("New job for you", ""),
 		dispatchCoreBi(
 			fmt.Sprintf("Dispatch gave you the %s %s. Open it to see the pickup and drop-off details, then head out.", en, ref),
-			fmt.Sprintf("ডিসপ্যাচ আপনাকে %s %s দিয়েছে। Pickup ও ডেলিভারির ঠিকানা দেখতে খুলুন, তারপর রওনা দিন।", bn, ref)),
+			""),
 		dispatchCoreNotifData(e, nil))
 
 	if res.PrevDriver != nil {
@@ -59,14 +59,12 @@ func (h *Handler) dispatchCoreNotifyAssigned(ctx context.Context, res *dispatchC
 
 	// The customer learns who is coming and where to follow it.
 	custEn := fmt.Sprintf("%s will take care of your %s %s. You can follow it live from the %s page.", drv.FullName, en, ref, en)
-	custBn := fmt.Sprintf("%s আপনার %s %s পৌঁছে দেবেন। %s পেজ থেকে লাইভ ট্র্যাক করতে পারবেন।", drv.FullName, bn, ref, bn)
 	if e.Kind == "ride" {
 		custEn = fmt.Sprintf("%s will pick you up for ride %s. Follow the driver live from the ride page.", drv.FullName, ref)
-		custBn = fmt.Sprintf("%s আপনাকে নিতে আসছেন (রাইড %s)। রাইড পেজ থেকে ড্রাইভারকে লাইভ দেখুন।", drv.FullName, ref)
 	}
 	h.sendDispatchNotification(ctx, e.CustomerID, e.Kind+"_update",
-		dispatchCoreBi("Your rider is on the way", "আপনার রাইডার ঠিক হয়েছে"),
-		dispatchCoreBi(custEn, custBn),
+		dispatchCoreBi("Your rider is on the way", ""),
+		dispatchCoreBi(custEn, ""),
 		dispatchCoreNotifData(e, map[string]interface{}{"driver_name": drv.FullName, "driver_phone": drv.Phone}))
 }
 
@@ -79,13 +77,13 @@ func (h *Handler) dispatchCoreNotifyDriverRemoved(ctx context.Context, driverID 
 		return
 	}
 	userID := row.UserID
-	en, bn := dispatchCoreNoun(e.Kind)
+	en, _ := dispatchCoreNoun(e.Kind)
 	ref := dispatchCoreRef(e)
 	h.sendDispatchNotification(ctx, userID, e.Kind+"_unassigned",
-		dispatchCoreBi("Job removed", "জব সরানো হয়েছে"),
+		dispatchCoreBi("Job removed", ""),
 		dispatchCoreBi(
 			fmt.Sprintf("You were removed from the %s %s by dispatch.", en, ref),
-			fmt.Sprintf("ডিসপ্যাচ আপনাকে %s %s থেকে সরিয়ে দিয়েছে।", bn, ref)),
+			""),
 		dispatchCoreNotifData(e, map[string]interface{}{"reason": why}))
 }
 
@@ -96,12 +94,12 @@ func (h *Handler) dispatchCoreNotifyUnassigned(ctx context.Context, res *dispatc
 	}
 	e := res.Entity
 	h.dispatchCoreNotifyDriverRemoved(ctx, *res.PrevDriver, e, "unassigned")
-	en, bn := dispatchCoreNoun(e.Kind)
+	en, _ := dispatchCoreNoun(e.Kind)
 	ref := dispatchCoreRef(e)
 	h.sendDispatchNotification(ctx, e.CustomerID, e.Kind+"_update",
-		dispatchCoreBi("Finding a new rider", "নতুন রাইডার খোঁজা হচ্ছে"),
+		dispatchCoreBi("Finding a new rider", ""),
 		dispatchCoreBi(
 			fmt.Sprintf("Your rider was changed for the %s %s. We are finding a new rider for you.", en, ref),
-			fmt.Sprintf("আপনার %s %s-এর রাইডার পরিবর্তন হচ্ছে। আমরা নতুন রাইডার খুঁজছি।", bn, ref)),
+			""),
 		dispatchCoreNotifData(e, nil))
 }

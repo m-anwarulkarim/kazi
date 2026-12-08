@@ -56,18 +56,18 @@ func (r *rowReader) text(col string, max int, required bool) string {
 	v := r.get(col)
 	switch {
 	case v == "" && required:
-		r.fail(col, "required", col+" is required", col+" আবশ্যক")
+		r.fail(col, "required", col+" is required", "")
 	case UnsafeInput(v):
-		r.fail(col, "formula", col+" must not start with = + - @", col+" কলামের মান = + - @ দিয়ে শুরু হতে পারবে না")
+		r.fail(col, "formula", col+" must not start with = + - @", "")
 		return ""
 	case utf8.RuneCountInString(v) > max:
-		r.fail(col, "too_long", col+" is longer than "+strconv.Itoa(max)+" characters", col+" "+strconv.Itoa(max)+" অক্ষরের বেশি")
+		r.fail(col, "too_long", col+" is longer than "+strconv.Itoa(max)+" characters", "")
 		return ""
 	}
 	return v
 }
 
-var bnDigits = strings.NewReplacer("০", "0", "১", "1", "২", "2", "৩", "3", "৪", "4", "৫", "5", "৬", "6", "৭", "7", "৮", "8", "৯", "9")
+var bnDigits = strings.NewReplacer("\u09e6", "0", "\u09e7", "1", "\u09e8", "2", "\u09e9", "3", "\u09ea", "4", "\u09eb", "5", "\u09ec", "6", "\u09ed", "7", "\u09ee", "8", "\u09ef", "9")
 
 var takaRe = regexp.MustCompile(`^\d+(\.\d{1,2})?$`)
 
@@ -75,7 +75,7 @@ var takaRe = regexp.MustCompile(`^\d+(\.\d{1,2})?$`)
 // large values are rejected.
 func parseTaka(s string) (int64, bool) {
 	s = bnDigits.Replace(strings.TrimSpace(s))
-	s = strings.TrimPrefix(s, "৳")
+	s = strings.TrimPrefix(s, "\u09f3")
 	s = strings.ReplaceAll(s, ",", "")
 	if !takaRe.MatchString(s) {
 		return 0, false
@@ -91,13 +91,13 @@ func (r *rowReader) money(col string, required bool) (int64, bool) {
 	v := r.get(col)
 	if v == "" {
 		if required {
-			r.fail(col, "required", col+" is required", col+" আবশ্যক")
+			r.fail(col, "required", col+" is required", "")
 		}
 		return 0, false
 	}
 	p, ok := parseTaka(v)
 	if !ok {
-		r.fail(col, "invalid_price", col+" must be a positive amount like 250 or 250.50", col+" একটি সঠিক টাকার অঙ্ক হতে হবে (যেমন ২৫০ বা ২৫০.৫০)")
+		r.fail(col, "invalid_price", col+" must be a positive amount like 250 or 250.50", "")
 		return 0, false
 	}
 	return p, true
@@ -110,8 +110,7 @@ func (r *rowReader) integer(col string, min, max int) (int, bool) {
 	}
 	n, err := strconv.Atoi(v)
 	if err != nil || n < min || n > max {
-		r.fail(col, "invalid_number", col+" must be a whole number between "+strconv.Itoa(min)+" and "+strconv.Itoa(max),
-			col+" "+strconv.Itoa(min)+" থেকে "+strconv.Itoa(max)+" এর মধ্যে পূর্ণসংখ্যা হতে হবে")
+		r.fail(col, "invalid_number", col+" must be a whole number between "+strconv.Itoa(min)+" and "+strconv.Itoa(max), "")
 		return 0, false
 	}
 	return n, true
@@ -121,12 +120,12 @@ func (r *rowReader) boolean(col string, def bool) bool {
 	switch strings.ToLower(r.get(col)) {
 	case "":
 		return def
-	case "true", "yes", "y", "1", "হ্যাঁ", "হাঁ":
+	case "true", "yes", "y", "1", "\u09b9\u09cd\u09af\u09be\u0981", "\u09b9\u09be\u0981":
 		return true
-	case "false", "no", "n", "0", "না":
+	case "false", "no", "n", "0", "\u09a8\u09be":
 		return false
 	}
-	r.fail(col, "invalid_boolean", col+" must be true or false", col+" true বা false হতে হবে")
+	r.fail(col, "invalid_boolean", col+" must be true or false", "")
 	return def
 }
 
@@ -140,7 +139,7 @@ func validateProduct(r *rowReader, cats map[string]uuid.UUID, storageBase string
 	p := productRow{Row: r.row}
 	p.SKU = r.text("sku", 100, true)
 	if p.SKU != "" && !skuRe.MatchString(p.SKU) {
-		r.fail("sku", "invalid_sku", "sku may only contain letters, digits and . _ - /", "sku তে শুধু অক্ষর, সংখ্যা এবং . _ - / থাকতে পারে")
+		r.fail("sku", "invalid_sku", "sku may only contain letters, digits and . _ - /", "")
 	}
 	p.Name = r.text("name", 200, true)
 	p.NameBn = r.text("name_bn", 200, false)
@@ -150,14 +149,14 @@ func validateProduct(r *rowReader, cats map[string]uuid.UUID, storageBase string
 		if id, ok := cats[strings.ToLower(c)]; ok {
 			p.CategoryID = &id
 		} else {
-			r.fail("category", "unknown_category", "Category \""+c+"\" does not exist. Import categories first", "\""+c+"\" নামে কোনো ক্যাটাগরি নেই। আগে ক্যাটাগরি ইমপোর্ট করুন")
+			r.fail("category", "unknown_category", "Category \""+c+"\" does not exist. Import categories first", "")
 		}
 	}
 	price, okPrice := r.money("price", true)
 	p.Price = price
 	if ca, ok := r.money("compare_at_price", false); ok && ca > 0 {
 		if okPrice && ca < price {
-			r.fail("compare_at_price", "compare_below_price", "compare_at_price must not be lower than price", "compare_at_price বিক্রয়মূল্যের কম হতে পারবে না")
+			r.fail("compare_at_price", "compare_below_price", "compare_at_price must not be lower than price", "")
 		} else {
 			p.CompareAt = &ca
 		}
@@ -168,7 +167,7 @@ func validateProduct(r *rowReader, cats map[string]uuid.UUID, storageBase string
 	p.Available = r.boolean("is_available", true)
 	if u := r.get("image_url"); u != "" {
 		if clean, err := storageurl.Validate(u, storageBase); err != nil {
-			r.fail("image_url", "invalid_image_url", "image_url must be an image uploaded to this platform", "image_url অবশ্যই এই প্ল্যাটফর্মে আপলোড করা ছবির লিংক হতে হবে")
+			r.fail("image_url", "invalid_image_url", "image_url must be an image uploaded to this platform", "")
 		} else {
 			p.ImageURL = clean
 		}
@@ -211,7 +210,7 @@ func validateCoupon(r *rowReader) couponRow {
 	c := couponRow{Row: r.row}
 	c.Code = strings.ToUpper(r.text("code", 50, true))
 	if c.Code != "" && !couponRe.MatchString(c.Code) {
-		r.fail("code", "invalid_code", "code may only contain A-Z 0-9 _ - (3-50 characters)", "code তে শুধু A-Z 0-9 _ - থাকতে পারে (৩-৫০ অক্ষর)")
+		r.fail("code", "invalid_code", "code may only contain A-Z 0-9 _ - (3-50 characters)", "")
 	}
 	c.Title = r.text("title", 200, true)
 	c.TitleBn = r.text("title_bn", 200, false)
@@ -219,12 +218,12 @@ func validateCoupon(r *rowReader) couponRow {
 
 	c.Type = strings.ToLower(r.get("type"))
 	if !couponTypes[c.Type] {
-		r.fail("type", "invalid_type", "type must be percentage, fixed, free_delivery, bogo or cashback", "type অবশ্যই percentage, fixed, free_delivery, bogo বা cashback হতে হবে")
+		r.fail("type", "invalid_type", "type must be percentage, fixed, free_delivery, bogo or cashback", "")
 	}
 	if v, ok := r.money("value", c.Type != "free_delivery"); ok {
 		c.Value = v
 		if c.Type == "percentage" && v > 10_000 {
-			r.fail("value", "percent_over_100", "A percentage cannot be above 100", "শতাংশ ১০০ এর বেশি হতে পারবে না")
+			r.fail("value", "percent_over_100", "A percentage cannot be above 100", "")
 		}
 	}
 	if v, ok := r.money("max_discount", false); ok {
@@ -244,21 +243,21 @@ func validateCoupon(r *rowReader) couponRow {
 	if c.ApplicableTo == "" {
 		c.ApplicableTo = "all"
 	} else if !couponScopes[c.ApplicableTo] {
-		r.fail("applicable_to", "invalid_scope", "applicable_to must be all, food, grocery or pharmacy", "applicable_to অবশ্যই all, food, grocery বা pharmacy হতে হবে")
+		r.fail("applicable_to", "invalid_scope", "applicable_to must be all, food, grocery or pharmacy", "")
 	}
 	okStart, okEnd := false, false
 	if s := r.get("starts_at"); s == "" {
-		r.fail("starts_at", "required", "starts_at is required", "starts_at আবশ্যক")
+		r.fail("starts_at", "required", "starts_at is required", "")
 	} else if c.StartsAt, okStart = parseWhen(s, false); !okStart {
-		r.fail("starts_at", "invalid_date", "starts_at must look like 2026-12-01", "starts_at এর ফরম্যাট 2026-12-01 এর মতো হতে হবে")
+		r.fail("starts_at", "invalid_date", "starts_at must look like 2026-12-01", "")
 	}
 	if s := r.get("expires_at"); s == "" {
-		r.fail("expires_at", "required", "expires_at is required", "expires_at আবশ্যক")
+		r.fail("expires_at", "required", "expires_at is required", "")
 	} else if c.ExpiresAt, okEnd = parseWhen(s, true); !okEnd {
-		r.fail("expires_at", "invalid_date", "expires_at must look like 2026-12-31", "expires_at এর ফরম্যাট 2026-12-31 এর মতো হতে হবে")
+		r.fail("expires_at", "invalid_date", "expires_at must look like 2026-12-31", "")
 	}
 	if okStart && okEnd && !c.ExpiresAt.After(c.StartsAt) {
-		r.fail("expires_at", "dates_order", "expires_at must be after starts_at", "expires_at অবশ্যই starts_at এর পরে হতে হবে")
+		r.fail("expires_at", "dates_order", "expires_at must be after starts_at", "")
 	}
 	c.Active = r.boolean("is_active", true)
 	return c

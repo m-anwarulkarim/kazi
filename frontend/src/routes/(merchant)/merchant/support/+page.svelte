@@ -553,11 +553,11 @@
 				<!-- Filter Chips (Steadfast Style) -->
 				<div class="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
 					{#each [
-						{ key: 'all', bn: 'সব', en: 'All' },
-						{ key: 'open', bn: 'খোলা', en: 'Open' },
-						{ key: 'in_progress', bn: 'প্রক্রিয়াধীন', en: 'In Review' },
-						{ key: 'resolved', bn: 'সমাধান', en: 'Solved' },
-						{ key: 'closed', bn: 'বন্ধ', en: 'Closed' }
+						{ key: 'all', bn: '', en: 'All' },
+						{ key: 'open', bn: '', en: 'Open' },
+						{ key: 'in_progress', bn: '', en: 'In Review' },
+						{ key: 'resolved', bn: '', en: 'Solved' },
+						{ key: 'closed', bn: '', en: 'Closed' }
 					] as tab}
 						{@const isAct = activeFilter === tab.key}
 						<button

@@ -145,7 +145,7 @@
 								class="rounded-xl text-xs font-bold h-9 px-3 cursor-pointer"
 							>
 								<MapPin class="w-3.5 h-3.5 mr-1" />
-								{isBn ? 'ম্যাপে দেখুন' : 'Show'}
+								{'Show'}
 							</Button>
 						{/if}
 						<a
@@ -192,7 +192,7 @@
 				<div class="space-y-2">
 					<p class="text-xs font-bold text-muted-foreground flex items-center gap-1.5">
 						<Route class="w-3.5 h-3.5 text-emerald-500" />
-						{isBn ? 'আপনার জোনের প্রধান সড়ক ও এলাকা' : 'Key Roads & Areas in Your Zone'} ({formatNumber(zoneRoads.length)})
+						{'Key Roads & Areas in Your Zone'} ({formatNumber(zoneRoads.length)})
 					</p>
 					<div class="flex flex-wrap gap-1.5">
 						{#each zoneRoads.slice(0, 14) as rd (rd.id)}

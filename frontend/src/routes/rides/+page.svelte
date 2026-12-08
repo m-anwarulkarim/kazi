@@ -179,9 +179,7 @@
 			pillSub: t('ui_school_hub_saferide'),
 			desc: t('ui_complete_school_management_safe_family_rid'),
 			cta: t('ui_open_school_management_hub'),
-			badges: isBn
-				? ['ভেরিফায়েড স্কুল', 'গেট হ্যান্ডওভার পিন', '১-ট্যাপ ছুটি', 'মাসিক পাস']
-				: ['Verified Schools', 'Gate Handover PIN', '1-Tap Absent', 'Monthly Pass'],
+			badges: ['Verified Schools', 'Gate Handover PIN', '1-Tap Absent', 'Monthly Pass'],
 			image: '/images/rides/fleet-kids.jpg',
 			vehicle: 'car' as const,
 			icon: Baby
@@ -240,7 +238,7 @@
 	let estimating = $state(false);
 	let booking = $state(false);
 	let cancelling = $state(false);
-	let cancelReason = $state('পরিকল্পনা পরিবর্তন হয়েছে');
+	let cancelReason = $state('Change of plans');
 	let showCancelBox = $state(false);
 	let selectedRating = $state(5);
 	let submittingRating = $state(false);
@@ -451,12 +449,12 @@
 		const pLat = activeRide?.pickup_location?.lat ?? pickup?.[0];
 		const pLng = activeRide?.pickup_location?.lng ?? pickup?.[1];
 		if (pLat != null && pLng != null) {
-			list.push({ id: 'p', lat: pLat, lng: pLng, kind: 'customer', label: 'পিকআপ' });
+			list.push({ id: 'p', lat: pLat, lng: pLng, kind: 'customer', label: 'Pickup' });
 		}
 		const dLat = activeRide?.dropoff_location?.lat ?? dropoff?.[0];
 		const dLng = activeRide?.dropoff_location?.lng ?? dropoff?.[1];
 		if (dLat != null && dLng != null) {
-			list.push({ id: 'd', lat: dLat, lng: dLng, kind: 'customer', label: 'গন্তব্য' });
+			list.push({ id: 'd', lat: dLat, lng: dLng, kind: 'customer', label: 'Destination' });
 		}
 
 		if (
@@ -468,7 +466,7 @@
 				lat: activeRide.driver.current_location.lat,
 				lng: activeRide.driver.current_location.lng,
 				kind: 'rider',
-				label: activeRide.driver.user?.full_name || 'আপনার ড্রাইভার'
+				label: activeRide.driver.user?.full_name || 'Your Driver'
 			});
 		}
 		return list;
@@ -517,7 +515,7 @@
 		label: string,
 		presetDrop?: RidePreset | null
 	) {
-		if (label.toLowerCase().includes('kids') || label.toLowerCase().includes('child') || label.toLowerCase().includes('school') || label.includes('স্কুল') || label.includes('কিডস')) {
+		if (label.toLowerCase().includes('kids') || label.toLowerCase().includes('child') || label.toLowerCase().includes('school')) {
 			activeCategory = 'school';
 			kidsSubTab = 'school_mgmt';
 			scrollToElement('ride-booking-studio');
@@ -683,7 +681,7 @@
 			}
 		} catch (err: any) {
 			estimate = null;
-			if (!isSilent) toast.error(err.message || 'ভাড়া নির্ধারণ করা যায়নি');
+			if (!isSilent) toast.error(err.message || 'Could not estimate fare');
 		} finally {
 			estimating = false;
 		}
@@ -701,15 +699,15 @@
 						toast.info(label);
 						// Device push notification
 						const notifTitles: Record<string, string> = {
-							accepted:        'ড্রাইভার নিশ্চিত হয়েছে!',
-							driver_arriving: 'ড্রাইভার আসছে!',
-							in_progress:     'যাত্রা শুরু হয়েছে!',
-							completed:       'যাত্রা সম্পন্ন!',
-							cancelled:       'রাইড বাতিল হয়েছে',
+							accepted:        'Driver confirmed!',
+							driver_arriving: 'Driver is arriving!',
+							in_progress:     'Trip started!',
+							completed:       'Trip completed!',
+							cancelled:       'Ride cancelled',
 						};
 						const title = notifTitles[res.data.status] ?? label;
 						showDesktopNotification(title, {
-							body: `রাইড আপডেট: ${label}`,
+							body: `Ride update: ${label}`,
 							tag: `ride-status-${res.data.id}`,
 						});
 					}
@@ -829,7 +827,7 @@
 				toast.error(res.error || (t('could_not_book_ride')));
 			}
 		} catch (err: any) {
-			if (err.message && err.message.includes('ভাড়া পরিবর্তিত')) {
+			if (err.message && err.message.toLowerCase().includes('fare')) {
 				toast.warning(err.message);
 				getEstimate(true);
 			} else {
@@ -845,19 +843,19 @@
 		cancelling = true;
 		try {
 			const res = await api.post(`/logistics/rides/${activeRide.id}/cancel`, {
-				reason: cancelReason.trim() || 'প্যাসেঞ্জার বাতিল করেছেন'
+				reason: cancelReason.trim() || 'Cancelled by passenger'
 			});
 			if (res.success) {
 				toast.success(t('p4_toast_35304e7a'));
 				activeRide = null;
 				showCancelBox = false;
-				cancelReason = 'পরিকল্পনা পরিবর্তন হয়েছে';
+				cancelReason = 'Change of plans';
 				await loadHistory();
 			} else {
-				toast.error(res.error || 'বাতিল করা যায়নি');
+				toast.error(res.error || 'Could not cancel ride');
 			}
 		} catch (err: any) {
-			toast.error(err.message || 'বাতিল করা যায়নি');
+			toast.error(err.message || 'Could not cancel ride');
 		} finally {
 			cancelling = false;
 		}
@@ -868,14 +866,14 @@
 		try {
 			const res = await api.post(`/logistics/rides/${rideId}/rate`, { rating: selectedRating });
 			if (res.success) {
-				toast.success(`ধন্যবাদ! আপনি ${selectedRating} রেটিং দিয়েছেন।`);
+				toast.success(`Thank you! You gave a ${selectedRating}-star rating.`);
 				completedToRate = null;
 				await loadHistory();
 			} else {
-				toast.error(res.error || 'রেটিং দেওয়া যায়নি');
+				toast.error(res.error || 'Could not submit rating');
 			}
 		} catch (err: any) {
-			toast.error(err.message || 'রেটিং দেওয়া যায়নি');
+			toast.error(err.message || 'Could not submit rating');
 		} finally {
 			submittingRating = false;
 		}
@@ -883,7 +881,7 @@
 
 	function copyPIN(pin: string) {
 		navigator.clipboard?.writeText(pin);
-		toast.success(`স্টার্ট পিন কপি হয়েছে: ${pin}`);
+		toast.success(`Start PIN copied: ${pin}`);
 	}
 
 	onMount(async () => {

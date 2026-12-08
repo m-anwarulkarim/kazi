@@ -186,11 +186,11 @@
 
 	function formatDocName(name: string): string {
 		const map: Record<string, { en: string; bn: string }> = {
-			nid_front: { en: 'NID Front', bn: 'জাতীয় পরিচয়পত্র (সামনের অংশ)' },
-			nid_back: { en: 'NID Back', bn: 'জাতীয় পরিচয়পত্র (পেছনের অংশ)' },
-			license: { en: 'Driving License', bn: 'ড্রাইভিং লাইসেন্স' },
-			vehicle_photo: { en: 'Vehicle Photo', bn: 'গাড়ির ছবি' },
-			selfie: { en: 'Selfie Photo', bn: 'ছবি / সেলফি' }
+			nid_front: { en: 'NID Front', bn: '' },
+			nid_back: { en: 'NID Back', bn: '' },
+			license: { en: 'Driving License', bn: '' },
+			vehicle_photo: { en: 'Vehicle Photo', bn: '' },
+			selfie: { en: 'Selfie Photo', bn: '' }
 		};
 		const entry = map[name];
 		if (!entry) return name;

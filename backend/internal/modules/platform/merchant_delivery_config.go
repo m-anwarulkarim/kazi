@@ -18,13 +18,13 @@ type deliveryCategory struct {
 // Defaults used only when the admin has not configured system_settings.delivery.* yet. The frontend no
 // longer carries any of these values; it always asks this endpoint.
 var defaultDeliveryCategories = []deliveryCategory{
-	{"food", "Food", "খাবার"},
-	{"grocery", "Grocery", "মুদি"},
-	{"medicine", "Medicine", "ওষুধ"},
-	{"electronics", "Electronics", "ইলেকট্রনিক্স"},
-	{"document", "Document", "ডকুমেন্ট"},
-	{"clothing", "Clothing", "পোশাক"},
-	{"other", "Other", "অন্যান্য"},
+	{"food", "Food", ""},
+	{"grocery", "Grocery", ""},
+	{"medicine", "Medicine", ""},
+	{"electronics", "Electronics", ""},
+	{"document", "Document", ""},
+	{"clothing", "Clothing", ""},
+	{"other", "Other", ""},
 }
 
 // MerchantDeliveryConfig returns what the "Send a delivery" form may offer: parcel categories,

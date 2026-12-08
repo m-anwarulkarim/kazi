@@ -15,10 +15,10 @@ export const cashoutFailPresets = [
 ];
 
 export const statusChips: { key: StatusFilter; labelEn: string; labelBn: string }[] = [
-	{ key: 'all', labelEn: 'All', labelBn: 'সব' },
-	{ key: 'pending', labelEn: 'Pending', labelBn: 'পেন্ডিং' },
-	{ key: 'processing', labelEn: 'Processing', labelBn: 'প্রসেসিং' },
-	{ key: 'completed', labelEn: 'Completed', labelBn: 'সম্পন্ন' },
-	{ key: 'failed_rejected', labelEn: 'Rejected / Failed', labelBn: 'রিজেক্ট/ব্যর্থ' },
-	{ key: 'cancelled', labelEn: 'Cancelled', labelBn: 'বাতিলকৃত' }
+	{ key: 'all', labelEn: 'All', labelBn: '' },
+	{ key: 'pending', labelEn: 'Pending', labelBn: '' },
+	{ key: 'processing', labelEn: 'Processing', labelBn: '' },
+	{ key: 'completed', labelEn: 'Completed', labelBn: '' },
+	{ key: 'failed_rejected', labelEn: 'Rejected / Failed', labelBn: '' },
+	{ key: 'cancelled', labelEn: 'Cancelled', labelBn: '' }
 ];

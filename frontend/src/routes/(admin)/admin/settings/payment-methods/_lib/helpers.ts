@@ -48,7 +48,7 @@ export function isApiType(paymentType: string): boolean {
 }
 
 export function providerLabel(provider: string): string {
-	if (provider === WALLET_PROVIDER) return i18n.isBangla ? 'KAZI ওয়ালেট' : provider;
+	if (provider === WALLET_PROVIDER) return provider;
 	const opt = PROVIDER_OPTIONS.find((p) => p.name === provider);
 	if (!opt) return provider;
 	return i18n.isBangla ? opt.bnName : opt.name;
@@ -208,7 +208,7 @@ export function buildChecklist(
 	];
 }
 
-// Server messages are "বাংলা | English"; show the half for the active language.
+// Server messages are "Bangla | English"; show the half for the active language.
 export function pickLocale(msg: string): string {
 	if (!msg.includes('|')) return msg;
 	const [bn, en] = msg.split('|').map((s) => s.trim());

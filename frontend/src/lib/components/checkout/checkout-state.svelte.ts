@@ -47,7 +47,7 @@ export function money(paisa: number, currency?: string): string {
 	return formatPrice(Number((paisa / 100).toFixed(2)), currency);
 }
 
-// Server messages are formatted "বাংলা | English"; show the half for the active language.
+// Server messages are formatted "Bangla | English"; show the half for the active language.
 export function pickLocale(msg: string): string {
 	if (!msg.includes('|')) return msg;
 	const [bn, en] = msg.split('|').map((s) => s.trim());

@@ -27,7 +27,7 @@ const (
 
 var (
 	ErrInvalidTopupMethod   = errors.New("Unsupported payment method")
-	ErrTopupAmountRange     = errors.New("টপ-আপের পরিমাণ ৳১০ থেকে ৳৫০,০০০ এর মধ্যে হতে হবে | Top-up amount must be between ৳10 and ৳50,000")
+	ErrTopupAmountRange     = errors.New("Top-up amount must be between BDT 10 and BDT 50,000")
 	ErrTooManyPendingTopups = errors.New("Too many pending top-ups, complete them first")
 	ErrTopupNotFound        = errors.New("Top-up request not found")
 	ErrTopupAmountMismatch  = errors.New("Paid amount does not match the top-up request")

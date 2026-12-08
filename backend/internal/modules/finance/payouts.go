@@ -427,7 +427,7 @@ func RiderWithdrawalBlock(b RiderBalances, requested int64) *PayoutError {
 	if b.CashHeld > 0 && b.DepositNeeded > 0 {
 		return &PayoutError{
 			Code: "cash_deposit_required", HTTP: http.StatusConflict,
-			Message: fmt.Sprintf("আপনার কাছে ক্যাশ জমা আছে, আগে ৳%.2f জমা দিন | You hold platform cash; deposit ৳%.2f before withdrawing", float64(b.DepositNeeded)/100, float64(b.DepositNeeded)/100),
+			Message: fmt.Sprintf("You hold platform cash; deposit BDT %.2f before withdrawing", float64(b.DepositNeeded)/100),
 			Extra:   map[string]any{"cash_held": b.CashHeld, "deposit_required": b.DepositNeeded, "available_balance": b.Available},
 		}
 	}
@@ -462,7 +462,7 @@ func MerchantWithdrawalBlock(b *MerchantBalances, requested int64, instant bool)
 	if b.ClawbackDue > 0 {
 		return &PayoutError{
 			Code: "clawback_due", HTTP: http.StatusConflict, Extra: extra,
-			Message: fmt.Sprintf("রিফান্ডের কারণে ৳%.2f সমন্বয় বাকি, নতুন আয় থেকে আগে তা কাটা হবে | ৳%.2f is owed back from earlier refunds and is netted against new earnings first", float64(b.ClawbackDue)/100, float64(b.ClawbackDue)/100),
+			Message: fmt.Sprintf("BDT %.2f is owed back from earlier refunds and is netted against new earnings first", float64(b.ClawbackDue)/100),
 		}
 	}
 	if !instant && b.Available > avail && requested <= b.Available {

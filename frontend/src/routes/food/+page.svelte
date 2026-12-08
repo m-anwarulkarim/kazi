@@ -530,7 +530,7 @@
       const items = [
         {
           id: "ALL",
-          name: isEn ? "All Foods" : "সকল খাবার",
+          name: "All Foods",
           filter: "",
           icon: UtensilsCrossed,
         },
@@ -724,9 +724,9 @@
         area_name: userLocation.areaName,
       });
       personalizationRefreshKey += 1;
-      toast.success(`"${dish.name}" সফলভাবে কার্টে যোগ করা হয়েছে!`, {
+      toast.success(`"${dish.name}" added to cart!`, {
         action: {
-          label: "কার্ট দেখুন",
+          label: "View Cart",
           onClick: () => {
             window.location.href = "/cart";
           },

@@ -3,7 +3,7 @@ import type { BusinessTypeMeta, StoreStatus } from "./types";
 export const BUSINESS_TYPES: BusinessTypeMeta[] = [
   {
     value: "restaurant",
-    label: "রেস্তোরাঁ",
+    label: "Restaurant",
     badgeClass:
       "bg-orange-50 text-orange-700 border-orange-200 dark:bg-orange-500/15 dark:text-orange-300 dark:border-orange-500/30",
     avatarClass:
@@ -11,7 +11,7 @@ export const BUSINESS_TYPES: BusinessTypeMeta[] = [
   },
   {
     value: "grocery",
-    label: "গ্রোসারি",
+    label: "Grocery",
     badgeClass:
       "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30",
     avatarClass:
@@ -19,7 +19,7 @@ export const BUSINESS_TYPES: BusinessTypeMeta[] = [
   },
   {
     value: "pharmacy",
-    label: "ফার্মেসি",
+    label: "Pharmacy",
     badgeClass:
       "bg-cyan-50 text-cyan-700 border-cyan-200 dark:bg-cyan-500/15 dark:text-cyan-300 dark:border-cyan-500/30",
     avatarClass:
@@ -27,7 +27,7 @@ export const BUSINESS_TYPES: BusinessTypeMeta[] = [
   },
   {
     value: "fashion",
-    label: "ফ্যাশন",
+    label: "Fashion",
     badgeClass:
       "bg-pink-50 text-pink-700 border-pink-200 dark:bg-pink-500/15 dark:text-pink-300 dark:border-pink-500/30",
     avatarClass:
@@ -35,7 +35,7 @@ export const BUSINESS_TYPES: BusinessTypeMeta[] = [
   },
   {
     value: "electronics",
-    label: "ইলেকট্রনিক্স",
+    label: "Electronics",
     badgeClass:
       "bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-500/15 dark:text-blue-300 dark:border-blue-500/30",
     avatarClass:
@@ -43,7 +43,7 @@ export const BUSINESS_TYPES: BusinessTypeMeta[] = [
   },
   {
     value: "retail",
-    label: "রিটেইল শপ",
+    label: "Retail Shop",
     badgeClass:
       "bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-500/15 dark:text-indigo-300 dark:border-indigo-500/30",
     avatarClass:
@@ -51,7 +51,7 @@ export const BUSINESS_TYPES: BusinessTypeMeta[] = [
   },
   {
     value: "cloud_kitchen",
-    label: "ক্লাউড কিচেন",
+    label: "Cloud Kitchen",
     badgeClass:
       "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/30",
     avatarClass:
@@ -59,7 +59,7 @@ export const BUSINESS_TYPES: BusinessTypeMeta[] = [
   },
   {
     value: "dark_store",
-    label: "ডার্ক স্টোর",
+    label: "Dark Store",
     badgeClass:
       "bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-500/15 dark:text-purple-300 dark:border-purple-500/30",
     avatarClass:
@@ -76,25 +76,25 @@ export const STATUS_META: Record<
   { label: string; badgeClass: string; dotClass: string }
 > = {
   active: {
-    label: "সক্রিয়",
+    label: "Active",
     badgeClass:
       "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30",
     dotClass: "bg-emerald-500",
   },
   pending: {
-    label: "পেন্ডিং",
+    label: "Pending",
     badgeClass:
       "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/30",
     dotClass: "bg-amber-500",
   },
   suspended: {
-    label: "স্থগিত",
+    label: "Suspended",
     badgeClass:
       "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-500/15 dark:text-rose-300 dark:border-rose-500/30",
     dotClass: "bg-rose-500",
   },
   closed: {
-    label: "বন্ধ",
+    label: "Closed",
     badgeClass:
       "bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700",
     dotClass: "bg-slate-400",

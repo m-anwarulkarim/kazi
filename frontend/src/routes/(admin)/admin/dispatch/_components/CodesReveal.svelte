@@ -19,10 +19,10 @@
 	let timer: ReturnType<typeof setInterval> | null = null;
 
 	const LABELS: { key: keyof RevealedCodes; en: string; bn: string }[] = [
-		{ key: 'handover_pin', en: 'Handover PIN', bn: 'হ্যান্ডওভার পিন' },
-		{ key: 'delivery_otp', en: 'Delivery OTP', bn: 'ডেলিভারি OTP' },
-		{ key: 'start_pin', en: 'Start PIN', bn: 'স্টার্ট পিন' },
-		{ key: 'pickup_pin', en: 'Pickup PIN', bn: 'পিকআপ পিন' }
+		{ key: 'handover_pin', en: 'Handover PIN', bn: '' },
+		{ key: 'delivery_otp', en: 'Delivery OTP', bn: '' },
+		{ key: 'start_pin', en: 'Start PIN', bn: '' },
+		{ key: 'pickup_pin', en: 'Pickup PIN', bn: '' }
 	];
 
 	function hide() {
@@ -73,7 +73,7 @@
 							type="button"
 							onclick={() => copy(String(codes?.[l.key] ?? ''), isBn ? l.bn : l.en)}
 							class="p-0.5 rounded hover:bg-amber-200/60 dark:hover:bg-amber-900 cursor-pointer"
-							aria-label={isBn ? `${l.bn} কপি করুন` : `Copy ${l.en}`}
+							aria-label={`Copy ${l.en}`}
 							title={t('ord_detail_copy')}
 						>
 							<Copy class="w-3 h-3" />

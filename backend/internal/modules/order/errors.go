@@ -42,8 +42,8 @@ type InsufficientWalletError struct {
 }
 
 func (e *InsufficientWalletError) Error() string {
-	return fmt.Sprintf("ওয়ালেটে পর্যাপ্ত ব্যালেন্স নেই (প্রয়োজন ৳%d, আছে ৳%d) | Insufficient wallet balance (need ৳%d, have ৳%d)",
-		e.Needed/100, e.Balance/100, e.Needed/100, e.Balance/100)
+	return fmt.Sprintf("Insufficient wallet balance (need BDT %d, have BDT %d)",
+		e.Needed/100, e.Balance/100)
 }
 
 // DeliveryRangeError is returned when the drop-off is beyond the merchant's delivery radius.

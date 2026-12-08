@@ -13,7 +13,7 @@
 
 	const LOCALE_MESSAGES: Record<Locale, string> = {
 		en: 'Language switched to English',
-		bn: 'ভাষা পরিবর্তন করা হয়েছে: বাংলা',
+		bn: '',
 		ar: 'تم التبديل إلى العربية (RTL)',
 		zh: '语言已切换为简体中文'
 	};
@@ -23,7 +23,7 @@
 	// future 50-60 language catalog, not just today's 4).
 	const LOCALES: { code: Locale; native: string; short: string }[] = [
 		{ code: 'en', native: 'English', short: 'EN' },
-		{ code: 'bn', native: 'বাংলা', short: 'বাং' },
+		{ code: 'bn', native: 'Bangla', short: 'BN' },
 		{ code: 'ar', native: 'العربية', short: 'AR' },
 		{ code: 'zh', native: '中文', short: '中文' }
 	];
@@ -86,11 +86,11 @@
 	<div class="w-full flex items-center justify-between p-2 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700/80 text-xs font-bold text-slate-700 dark:text-slate-200 shadow-2xs {customClass}">
 		<div class="flex items-center gap-2">
 			<Globe class="w-4 h-4 text-[#00EB79]" />
-			<span>ভাষা / Language / العربية / 中文</span>
+			<span>Language / العربية / 中文</span>
 		</div>
 		<div class="flex items-center p-0.5 rounded-lg bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
 			<button type="button" onclick={() => selectLocale('en')} class="px-2 py-1 rounded-md text-[11px] font-bold cursor-pointer {i18n.isEnglish ? 'bg-white dark:bg-slate-800 text-[#00EB79] shadow-2xs' : 'text-slate-500'}">EN</button>
-			<button type="button" onclick={() => selectLocale('bn')} class="px-2 py-1 rounded-md text-[11px] font-bold cursor-pointer {i18n.isBangla ? 'bg-white dark:bg-slate-800 text-[#00EB79] shadow-2xs' : 'text-slate-500'}">বাংলা</button>
+			<button type="button" onclick={() => selectLocale('bn')} class="px-2 py-1 rounded-md text-[11px] font-bold cursor-pointer {i18n.isBangla ? 'bg-white dark:bg-slate-800 text-[#00EB79] shadow-2xs' : 'text-slate-500'}">Bangla</button>
 			<button type="button" onclick={() => selectLocale('ar')} class="px-2 py-1 rounded-md text-[11px] font-bold cursor-pointer {i18n.isArabic ? 'bg-white dark:bg-slate-800 text-[#00EB79] shadow-2xs' : 'text-slate-500'}">عربي</button>
 			<button type="button" onclick={() => selectLocale('zh')} class="px-2 py-1 rounded-md text-[11px] font-bold cursor-pointer {i18n.isChinese ? 'bg-white dark:bg-slate-800 text-[#00EB79] shadow-2xs' : 'text-slate-500'}">中文</button>
 		</div>

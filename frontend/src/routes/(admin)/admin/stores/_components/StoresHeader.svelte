@@ -35,7 +35,7 @@
         class="rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 h-10 px-3.5 text-xs font-bold flex items-center gap-2 cursor-pointer"
       >
         <FileText class="w-4 h-4 text-[#5B4DFF] dark:text-violet-400" />
-        <span>আবেদনপত্র</span>
+        <span>Applications</span>
       </Button>
     </a>
 
@@ -46,7 +46,7 @@
       disabled={loading}
     >
       <RefreshCw class="w-3.5 h-3.5 {loading ? 'animate-spin' : ''}" />
-      <span>রিফ্রেশ</span>
+      <span>Refresh</span>
     </Button>
 
     <Button
@@ -54,7 +54,7 @@
       class="bg-[#5B4DFF] hover:bg-[#4838F5] text-white rounded-xl h-10 px-4 text-xs font-bold shadow-sm shadow-[#5B4DFF]/30 flex items-center gap-2 cursor-pointer active:scale-[0.98] transition-all"
     >
       <Plus class="w-4 h-4" />
-      <span>+ নতুন স্টোর যোগ করুন</span>
+      <span>+ Add New Store</span>
     </Button>
   </div>
 </div>

@@ -144,7 +144,7 @@
 				items: cat.items.map((i) => (i.id === item.id ? { ...i, is_available: next } : i))
 			}));
 			toast.success(
-				tr(`"${item.name}" marked ${next ? 'available' : 'unavailable'}`, `"${item.name}" ${next ? 'চালু' : 'বন্ধ'} করা হয়েছে`)
+				`"${item.name}" marked ${next ? 'available' : 'unavailable'}`
 			);
 		} catch (e) {
 			toast.error(errorText(e, t('failed_to_update_item')));
@@ -263,7 +263,7 @@
 						</span>
 						{#if restaurant.status !== 'suspended'}
 							<Button href="/merchant/onboarding" size="sm" class="gap-1.5">
-								{tr('Complete verification', 'ভেরিফিকেশন সম্পন্ন করুন')}
+								{'Complete verification'}
 								<ArrowRight class="h-3.5 w-3.5" />
 							</Button>
 						{/if}
@@ -290,16 +290,16 @@
 				<div class="min-w-0">
 					<div class="flex items-center gap-2 flex-wrap">
 						<h2 class="text-sm sm:text-base font-black text-slate-900">
-							{tr('Prescription Vault', 'প্রেসক্রিপশন ভল্ট')}
+							{'Prescription Vault'}
 						</h2>
 						{#if restaurant?.pharmacy_code}
 							<Badge class="bg-white text-emerald-700 border border-emerald-200 font-mono text-[11px] font-bold px-2.5 py-0.5">
-								{tr('CODE', 'কোড')}: {restaurant.pharmacy_code}
+								{'CODE'}: {restaurant.pharmacy_code}
 							</Badge>
 						{/if}
 					</div>
 					<p class="text-xs text-slate-600 mt-0.5">
-						{tr('Review customer prescriptions, verify dosage & dispense medicines', 'গ্রাহকের প্রেসক্রিপশন যাচাই করুন এবং ওষুধ ডিসপেন্স করুন')}
+						{'Review customer prescriptions, verify dosage & dispense medicines'}
 					</p>
 				</div>
 			</div>
@@ -308,7 +308,7 @@
 				class="inline-flex items-center justify-center gap-2 px-5 h-11 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold shadow-sm shadow-emerald-600/20 transition-colors shrink-0"
 			>
 				<ClipboardCheck class="w-4 h-4" />
-				<span>{tr('Open Prescription Vault', 'প্রেসক্রিপশন ভল্ট খুলুন')}</span>
+				<span>{'Open Prescription Vault'}</span>
 				<ArrowRight class="w-4 h-4" />
 			</a>
 		</div>
@@ -340,11 +340,11 @@
 			class="p-5 rounded-2xl bg-white border text-left transition-all cursor-pointer {activeTab === 'COOKING' ? 'border-purple-400 ring-2 ring-purple-100 shadow-md' : 'border-slate-200/80 hover:border-purple-300 shadow-xs'}"
 		>
 			<div class="flex items-center justify-between mb-2">
-				<span class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">{isPharmacy ? tr('VERIFYING & PACKING', 'যাচাই ও প্যাকিং') : t('in_the_kitchen')}</span>
+				<span class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">{isPharmacy ? 'VERIFYING & PACKING' : t('in_the_kitchen')}</span>
 				<div class="w-8 h-8 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center"><UtensilsCrossed class="w-4 h-4" /></div>
 			</div>
 			<div class="text-3xl font-black text-purple-700 font-mono">{formatNumber(store.cooking.length)}</div>
-			<span class="text-[11px] text-slate-400 mt-1 block">{isPharmacy ? tr('Accepted & packing medicines', 'গৃহীত ও ওষুধ প্যাকিং চলছে') : t('accepted_and_cooking')}</span>
+			<span class="text-[11px] text-slate-400 mt-1 block">{isPharmacy ? 'Accepted & packing medicines' : t('accepted_and_cooking')}</span>
 		</button>
 
 		<button
@@ -371,11 +371,11 @@
 					<div class="text-2xl font-black text-[#5B4DFF] font-mono">{formatMoney(today.data.net_earnings_bdt)}</div>
 					<span class="text-[11px] text-slate-500 mt-1 block">
 						{t('net_after_commission')} ·
-						{tr(`Gross ${formatMoney(today.data.gross_sales_bdt)}`, `মোট বিক্রি ${formatMoney(today.data.gross_sales_bdt)}`)}
+						{`Gross ${formatMoney(today.data.gross_sales_bdt)}`}
 					</span>
 					<span class="text-[11px] text-slate-400 block">
-						{tr(`${today.data.delivered_orders} completed`, `${formatNumber(today.data.delivered_orders)}টি সম্পন্ন`)}
-						{#if today.data.cancelled_orders > 0}· {tr(`${today.data.cancelled_orders} cancelled`, `${formatNumber(today.data.cancelled_orders)}টি বাতিল`)}{/if}
+						{`${today.data.delivered_orders} completed`}
+						{#if today.data.cancelled_orders > 0}· {`${today.data.cancelled_orders} cancelled`}{/if}
 					</span>
 					{#if today.poller.failed}
 						<button type="button" onclick={() => today.refresh()} class="text-[11px] text-rose-600 font-bold underline mt-1 cursor-pointer">
@@ -397,7 +397,7 @@
 					<div class="w-8 h-8 rounded-xl bg-cyan-50 text-cyan-600 flex items-center justify-center"><Bike class="w-4 h-4" /></div>
 				</div>
 				<div class="text-3xl font-black text-cyan-700 font-mono">{formatNumber(store.onTheWay.length)}</div>
-				<span class="text-[11px] text-slate-400 mt-1 block">{isPharmacy ? tr('Rider has the medicines', 'রাইডার ওষুধ নিয়ে পথে আছেন') : t('rider_has_the_food')}</span>
+				<span class="text-[11px] text-slate-400 mt-1 block">{isPharmacy ? 'Rider has the medicines' : t('rider_has_the_food')}</span>
 			</div>
 		{/if}
 	</div>
@@ -407,10 +407,10 @@
 		<div class="flex items-center gap-3 flex-wrap">
 			<h2 class="text-base font-black text-slate-900 flex items-center gap-2">
 				<CookingPot class="w-5 h-5 text-[#5B4DFF]" />
-				{isPharmacy ? tr('Pharmacy Order Queue', 'ফার্মেসি অর্ডার কিউ') : t('kitchen_display')}
+				{isPharmacy ? 'Pharmacy Order Queue' : t('kitchen_display')}
 			</h2>
 			<Badge variant="outline" class="border-slate-200/80 text-slate-500 text-xs font-mono">
-				{tr(`${filtered.length} shown`, `${formatNumber(filtered.length)}টি দেখানো হচ্ছে`)}
+				{`${filtered.length} shown`}
 			</Badge>
 			<LiveIndicator
 				failed={poller.failed}
@@ -460,7 +460,7 @@
 			<p class="text-xs text-slate-500">{t('new_orders_appear_here_automatically')}</p>
 			{#if activeTab !== 'ALL' && store.actionable.length > 0}
 				<Button variant="outline" class="mt-2 rounded-xl border-slate-200/80 text-xs h-10 cursor-pointer" onclick={() => (activeTab = 'ALL')}>
-					{tr(`View all active (${store.actionable.length})`, `সব সক্রিয় অর্ডার দেখুন (${formatNumber(store.actionable.length)})`)}
+					{`View all active (${store.actionable.length})`}
 				</Button>
 			{/if}
 		</div>
@@ -476,7 +476,7 @@
 	{#if store.onTheWay.length > 0}
 		<section class="rounded-2xl border border-cyan-200 bg-cyan-50/50 p-4 space-y-2" aria-label={t('orders_on_the_way')}>
 			<h3 class="text-xs font-black text-cyan-800 flex items-center gap-2">
-				<Bike class="w-4 h-4" />{tr(`On the way (${store.onTheWay.length})`, `পথে আছে (${formatNumber(store.onTheWay.length)})`)}
+				<Bike class="w-4 h-4" />{`On the way (${store.onTheWay.length})`}
 			</h3>
 			<ul class="grid grid-cols-1 md:grid-cols-2 gap-2">
 				{#each store.onTheWay as o (o.id)}
@@ -508,17 +508,17 @@
 				<div class="w-9 h-9 rounded-xl bg-[#5B4DFF]/10 text-[#5B4DFF] flex items-center justify-center"><ShoppingBag class="w-4 h-4" /></div>
 				<div class="text-left">
 					<div class="text-sm font-black text-slate-900 flex items-center gap-2">
-						<span>{isPharmacy ? tr('Medicine Stock & Availability', 'ওষুধের স্টক ও প্রাপ্যতা') : t('menu_item_availability_5')}</span>
+						<span>{isPharmacy ? 'Medicine Stock & Availability' : t('menu_item_availability_5')}</span>
 						{#if unavailableCount > 0}
 							<Badge class="bg-rose-50 text-rose-700 border border-rose-200 text-[10px]">
-								{tr(`${unavailableCount} off`, `${formatNumber(unavailableCount)}টি বন্ধ`)}
+								{`${unavailableCount} off`}
 							</Badge>
 						{/if}
 					</div>
 					<div class="text-[11px] text-slate-500">
 						{isPharmacy
-							? tr(`Switch medicines on/off quickly (${allMenuItems.length} items)`, `দ্রুত ওষুধ চালু/বন্ধ করুন (${formatNumber(allMenuItems.length)}টি)`)
-							: tr(`Switch items on/off quickly (${allMenuItems.length} items)`, `দ্রুত আইটেম চালু/বন্ধ করুন (${formatNumber(allMenuItems.length)}টি)`)}
+							? `Switch medicines on/off quickly (${allMenuItems.length} items)`
+							: `Switch items on/off quickly (${allMenuItems.length} items)`}
 					</div>
 				</div>
 			</div>
@@ -530,7 +530,7 @@
 				{#if menuLoading}
 					<p class="text-xs text-slate-500 text-center py-4">{t('loading_1')}</p>
 				{:else if menuCategories.length === 0}
-					<p class="text-xs text-slate-500 text-center py-4">{isPharmacy ? tr('No medicines added yet', 'এখনো কোনো ওষুধ যোগ করা হয়নি') : t('no_menu_items_added_yet')}</p>
+					<p class="text-xs text-slate-500 text-center py-4">{isPharmacy ? 'No medicines added yet' : t('no_menu_items_added_yet')}</p>
 				{:else}
 					{#each menuCategories as cat (cat.category_id)}
 						<div class="space-y-2">
@@ -551,7 +551,7 @@
 											disabled={togglingItemId === item.id}
 											role="switch"
 											aria-checked={item.is_available}
-											aria-label={tr(`${item.is_available ? 'Turn off' : 'Turn on'} ${item.name}`, `${item.name} ${item.is_available ? 'বন্ধ করুন' : 'চালু করুন'}`)}
+											aria-label={`${item.is_available ? 'Turn off' : 'Turn on'} ${item.name}`}
 											class="shrink-0 ml-3 p-1.5 rounded-lg transition-all cursor-pointer disabled:opacity-50"
 										>
 											{#if item.is_available}

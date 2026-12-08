@@ -213,14 +213,14 @@
           class="inline-flex items-center gap-1.5 text-xs font-bold text-[#5B4DFF] hover:underline transition-colors"
         >
           <ArrowLeft class="w-3.5 h-3.5" />
-          <span>সকল সেটিংসে ফিরুন</span>
+          <span>Back to All Settings</span>
         </a>
         <span class="text-slate-300">|</span>
         <a
           href="/admin/courier-hub"
           class="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-[#5B4DFF] transition-colors"
         >
-          <span>কনসাইনমেন্ট হাব</span>
+          <span>Consignment Hub</span>
           <ExternalLink class="w-3 h-3" />
         </a>
       </div>
@@ -228,11 +228,11 @@
         class="text-2xl lg:text-3xl font-bold text-slate-900 dark:text-white tracking-tight flex items-center gap-2.5"
       >
         <Sliders class="w-7 h-7 text-[#5B4DFF]" />
-        <span>৩পিএল কুরিয়ার ইন্টিগ্রেশন সেটিংস</span>
+        <span>3PL Courier Integration Settings</span>
       </h1>
       <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">
-        Steadfast, Pathao ও অন্যান্য ৩পিএল কুরিয়ার পার্সেল বুকিং API
-        ক্রেডেনশিয়াল পরিচালনা
+        Manage Steadfast, Pathao, and other 3PL courier parcel booking API
+        credentials
       </p>
     </div>
 
@@ -244,7 +244,7 @@
         disabled={testing}
       >
         <RefreshCw class="w-3.5 h-3.5 mr-1.5 {testing ? 'animate-spin' : ''}" />
-        <span>API টেস্ট করুন</span>
+        <span>Test API</span>
       </Button>
 
       <Button
@@ -253,7 +253,7 @@
         disabled={saving}
       >
         <Save class="w-3.5 h-3.5" />
-        <span>{saving ? "সংরক্ষণ হচ্ছে..." : "সেটিংস সংরক্ষণ করুন"}</span>
+        <span>{saving ? "Saving..." : "Save Settings"}</span>
       </Button>
     </div>
   </div>
@@ -271,26 +271,26 @@
       <div>
         <div class="flex items-center gap-2">
           <h3 class="font-bold text-slate-900 dark:text-white text-sm">
-            Steadfast / Pathao / RedX ৩পিএল গেটওয়ে
+            Steadfast / Pathao / RedX 3PL Gateway
           </h3>
           {#if apiConnected}
             <Badge class="bg-emerald-50 text-emerald-700 border-emerald-200 text-[10px] font-semibold">
-              Live API সক্রিয়
+              Live API Active
             </Badge>
           {:else if apiMode === "not_configured"}
             <Badge class="bg-rose-50 text-rose-700 border-rose-200 text-[10px] font-semibold">
-              কনফিগার করা নেই
+              Not Configured
             </Badge>
           {:else}
             <Badge class="bg-amber-50 text-amber-700 border-amber-200 text-[10px] font-semibold">
-              Sandbox মোড
+              Sandbox Mode
             </Badge>
           {/if}
         </div>
         <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
           {apiConnected
-            ? "আসল API ক্রেডেনশিয়াল ভেরিফাইড — বুকিং সরাসরি 3PL সার্ভারে যাবে।"
-            : "টেস্ট/স্যান্ডবক্স কী ব্যবহৃত হচ্ছে — প্রোডাকশন বুকিংয়ের জন্য আসল API Key দিন।"}
+            ? "Live API credentials verified — bookings go directly to the 3PL server."
+            : "Using test/sandbox key — enter a live API key for production bookings."}
         </p>
       </div>
     </div>
@@ -299,7 +299,7 @@
       class="flex items-center gap-1.5 text-xs font-semibold {apiConnected ? 'text-emerald-600' : 'text-amber-600'}"
     >
       <span class="w-2 h-2 rounded-full {apiConnected ? 'bg-emerald-500 animate-pulse' : 'bg-amber-500'}"></span>
-      <span>{apiConnected ? "Live ইন্টিগ্রেশন" : "Sandbox নিরাপদ মোড"}</span>
+      <span>{apiConnected ? "Live Integration" : "Sandbox Safe Mode"}</span>
     </div>
   </div>
 
@@ -316,7 +316,7 @@
       {/if}
       <div>
         <div class="font-bold">
-          API টেস্ট ফলাফল ({testResult.mode.toUpperCase()} • {testResult.latency_ms}ms)
+          API Test Result ({testResult.mode.toUpperCase()} • {testResult.latency_ms}ms)
         </div>
         <p class="mt-0.5">{testResult.message}</p>
       </div>
@@ -326,7 +326,7 @@
   {#if loading}
     <div class="py-20 text-center text-slate-400">
       <RefreshCw class="w-7 h-7 animate-spin mx-auto text-[#5B4DFF] mb-2" />
-      <p class="text-xs">কুরিয়ার সেটিংস লোড হচ্ছে...</p>
+      <p class="text-xs">Loading courier settings...</p>
     </div>
   {:else}
     <!-- Main Form Grid -->
@@ -340,11 +340,10 @@
             class="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2"
           >
             <KeyRound class="w-4 h-4 text-[#5B4DFF]" />
-            <span>স্টিডফাস্ট API ক্রেডেনশিয়াল</span>
+            <span>Steadfast API Credentials</span>
           </CardTitle>
           <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            Steadfast Merchant Dashboard হতে প্রাপ্ত API Key এবং Secret Key
-            এখানে যুক্ত করুন
+            Enter your API Key and Secret Key from the Steadfast Merchant Dashboard
           </p>
         </CardHeader>
         <CardContent class="p-6 space-y-5">
@@ -354,7 +353,7 @@
               for="base-url-input"
               class="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1.5"
             >
-              API বেস এন্ডপয়েন্ট (Base URL)
+              API Base URL
             </label>
             <div class="relative">
               <Globe
@@ -368,7 +367,7 @@
               />
             </div>
             <p class="text-[11px] text-slate-400 mt-1">
-              ডিফল্ট: <code>https://api.steadfast.com.bd/v1</code>
+              Default: <code>https://api.steadfast.com.bd/v1</code>
             </p>
           </div>
 
@@ -429,7 +428,7 @@
           <div class="grid grid-cols-1 md:grid-cols-2 gap-5 pt-2 border-t border-slate-100 dark:border-slate-800">
             <div>
               <label for="dhaka-charge-input" class="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1.5">
-                ঢাকার ভেতরে কুরিয়ার চার্জ (৳)
+                Inside Dhaka Courier Charge (৳)
               </label>
               <Input
                 id="dhaka-charge-input"
@@ -444,7 +443,7 @@
 
             <div>
               <label for="outside-dhaka-charge-input" class="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1.5">
-                ঢাকার বাইরে কুরিয়ার চার্জ (৳)
+                Outside Dhaka Courier Charge (৳)
               </label>
               <Input
                 id="outside-dhaka-charge-input"
@@ -463,11 +462,11 @@
             <div class="flex items-center justify-between gap-2">
               <div class="flex items-center gap-2 text-xs font-bold text-slate-800 dark:text-white">
                 <Webhook class="w-4 h-4 text-[#5B4DFF]" />
-                <span>3PL Webhook Callback (অটো স্ট্যাটাস আপডেট)</span>
+                <span>3PL Webhook Callback (Auto Status Update)</span>
               </div>
               <Button type="button" variant="outline" size="sm" class="h-7 text-[11px] rounded-lg" onclick={copyWebhookUrl}>
                 <Copy class="w-3 h-3 mr-1" />
-                <span>URL কপি</span>
+                <span>Copy URL</span>
               </Button>
             </div>
             <div class="text-[11px] font-mono bg-white dark:bg-slate-900 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 break-all">
@@ -478,7 +477,7 @@
                 id="webhook-secret-input"
                 type={showWebhookSecret ? "text" : "password"}
                 bind:value={webhookSecret}
-                placeholder="ঐচ্ছিক Webhook Secret Token (Authorization: Bearer ...)"
+                placeholder="Optional Webhook Secret Token (Authorization: Bearer ...)"
                 class="pr-10 h-10 bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 rounded-xl text-xs font-mono"
               />
               <button
@@ -501,7 +500,7 @@
               for="default-note-input"
               class="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1.5"
             >
-              ডিফল্ট পার্সেল ডেলিভারি নোট
+              Default Parcel Delivery Note
             </label>
             <div class="relative">
               <FileText
@@ -515,8 +514,7 @@
               />
             </div>
             <p class="text-[11px] text-slate-400 mt-1">
-              প্রতিটি বুকিং কনসাইনমেন্টের সাথে কুরিয়ার রাইডারের জন্য এই
-              নির্দেশনা সংযুক্ত থাকবে।
+              This instruction will be attached for the courier rider with every booking consignment.
             </p>
           </div>
         </CardContent>
@@ -531,10 +529,10 @@
             class="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2"
           >
             <Truck class="w-4 h-4 text-[#5B4DFF]" />
-            <span>পাঠাও কুরিয়ার (Pathao) ও রেডএক্স (RedX) ইন্টিগ্রেশন</span>
+            <span>Pathao Courier & RedX Integration</span>
           </CardTitle>
           <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            মাল্টি-কুরিয়ার রাউটিং ও ব্যাকআপ ৩পিএল প্রোভাইডার ক্রেডেনশিয়াল কনফিগার করুন
+            Configure multi-courier routing and backup 3PL provider credentials
           </p>
         </CardHeader>
         <CardContent class="p-6 grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -542,12 +540,12 @@
           <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 space-y-3">
             <div class="flex items-center justify-between">
               <div>
-                <div class="font-bold text-sm text-slate-900 dark:text-white">পাঠাও কুরিয়ার (Pathao)</div>
-                <div class="text-[11px] text-slate-500">অন-ডিমান্ড ও এক্সপ্রেস ৩পিএল API</div>
+                <div class="font-bold text-sm text-slate-900 dark:text-white">Pathao Courier</div>
+                <div class="text-[11px] text-slate-500">On-demand & express 3PL API</div>
               </div>
               <label class="inline-flex items-center gap-2 text-xs font-bold cursor-pointer">
                 <input type="checkbox" bind:checked={pathaoEnabled} class="rounded accent-[#5B4DFF]" />
-                <span class={pathaoEnabled ? "text-emerald-600" : "text-slate-400"}>{pathaoEnabled ? "সক্রিয়" : "বন্ধ"}</span>
+                <span class={pathaoEnabled ? "text-emerald-600" : "text-slate-400"}>{pathaoEnabled ? "Active" : "Off"}</span>
               </label>
             </div>
             <Input bind:value={pathaoClientId} placeholder="Pathao Client ID" class="h-10 bg-white rounded-xl text-xs font-mono" />
@@ -561,18 +559,18 @@
           <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 space-y-3">
             <div class="flex items-center justify-between">
               <div>
-                <div class="font-bold text-sm text-slate-900 dark:text-white">রেডএক্স লজিস্টিকস (RedX)</div>
-                <div class="text-[11px] text-slate-500">সারাদেশে ডোর-টু-ডোর পার্সেল API</div>
+                <div class="font-bold text-sm text-slate-900 dark:text-white">RedX Logistics</div>
+                <div class="text-[11px] text-slate-500">Nationwide door-to-door parcel API</div>
               </div>
               <label class="inline-flex items-center gap-2 text-xs font-bold cursor-pointer">
                 <input type="checkbox" bind:checked={redxEnabled} class="rounded accent-[#5B4DFF]" />
-                <span class={redxEnabled ? "text-emerald-600" : "text-slate-400"}>{redxEnabled ? "সক্রিয়" : "বন্ধ"}</span>
+                <span class={redxEnabled ? "text-emerald-600" : "text-slate-400"}>{redxEnabled ? "Active" : "Off"}</span>
               </label>
             </div>
             <Input type="password" bind:value={redxApiToken} placeholder="RedX API Access Token (Bearer)" class="h-10 bg-white rounded-xl text-xs font-mono" />
             <label class="flex items-center gap-2 text-xs text-slate-600 pt-1 cursor-pointer">
               <input type="checkbox" bind:checked={redxSandbox} class="rounded accent-[#5B4DFF]" />
-              <span>RedX Sandbox / Test Mode ব্যবহার করুন</span>
+              <span>Use RedX Sandbox / Test Mode</span>
             </label>
           </div>
         </CardContent>
@@ -586,7 +584,7 @@
           disabled={saving}
         >
           <Save class="w-4 h-4" />
-          <span>{saving ? "সংরক্ষণ করা হচ্ছে..." : "সেটিংস সেভ করুন"}</span>
+          <span>{saving ? "Saving..." : "Save Settings"}</span>
         </Button>
       </div>
     </form>

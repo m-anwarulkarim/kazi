@@ -86,7 +86,7 @@
 </script>
 
 <svelte:head>
-  <title>KAZI অ্যাডমিন কনসোল | সিকিউর লগইন</title>
+  <title>KAZI Admin Console | Secure Login</title>
 </svelte:head>
 
 <div

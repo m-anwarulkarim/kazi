@@ -45,7 +45,7 @@
 		headline: '',
 		body: '',
 		media_url: '',
-		cta_text: 'অর্ডার করুন (Order Now)',
+		cta_text: 'Order Now',
 		cta_link: '',
 		style_preset: 'flash_urgency',
 		product_name: '',
@@ -55,10 +55,10 @@
 	});
 
 	const PLACEMENT_OPTIONS = [
-		{ id: 'sponsored_search', label: 'সার্চ রেজাল্টের শীর্ষে (Sponsored Search)', desc: 'কাস্টমার যখন অ্যাপে সার্চ করবে আপনার খাবার সবার উপরে দেখাবে।' },
-		{ id: 'banner', label: 'হোমপেজ প্রধান ব্যানার (Home Banner)', desc: 'অ্যাপের হোমস্ক্রিনের টপ স্লাইডারে বড় ব্যানার হিসেবে শো করবে।' },
-		{ id: 'featured', label: 'ফিচার্ড লিস্ট হাইলাইট (Featured Store)', desc: 'রেস্টুরেন্ট তালিকায় আপনার দোকান বিশেষ ব্যাজ সহ উপরে থাকবে।' },
-		{ id: 'checkout', label: 'চেকআউটে সাজেস্টেড আইটেম (Checkout Cross-sell)', desc: 'অন্য অর্ডার দেওয়ার সময় চেকআউটে "এটাও নিন" অফার হিসেবে যাবে।' }
+		{ id: 'sponsored_search', label: 'Sponsored Search (Top of Results)', desc: 'Shows your dishes at the very top when customers search in the app.' },
+		{ id: 'banner', label: 'Home Banner', desc: 'Displays as a large featured banner in the top slider on the app home screen.' },
+		{ id: 'featured', label: 'Featured Store', desc: 'Highlights your store at the top of the restaurant list with a special badge.' },
+		{ id: 'checkout', label: 'Checkout Cross-sell', desc: 'Appears as a suggested add-on item while customers are checking out.' }
 	];
 
 	async function handleSubmit(e: SubmitEvent) {
@@ -235,9 +235,9 @@
 								class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-800 focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#5B4DFF]"
 							/>
 							<datalist id="merchant-cta-presets">
-								<option value="অর্ডার করুন (Order Now)"></option>
-								<option value="মেনু দেখুন (View Menu)"></option>
-								<option value="অফার নিন (Claim Offer)"></option>
+								<option value="Order Now"></option>
+								<option value="View Menu"></option>
+								<option value="Claim Offer"></option>
 							</datalist>
 						</div>
 
@@ -246,7 +246,7 @@
 							<input
 								type="text"
 								bind:value={form.cta_link}
-								placeholder="/food বা /stores/your-store"
+								placeholder="/food or /stores/your-store"
 								class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-mono font-medium text-slate-800 focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#5B4DFF]"
 							/>
 						</div>

@@ -29,7 +29,7 @@
 			<div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
 				<div class="flex items-center gap-2">
 					<Wallet class="w-5 h-5 text-[#00EB79]" />
-					<h3 class="font-black text-slate-900 dark:text-white text-base">কাদিপে ওয়ালেট টপ-আপ</h3>
+					<h3 class="font-black text-slate-900 dark:text-white text-base">KaziPay Wallet Top-Up</h3>
 				</div>
 				<button
 					type="button"
@@ -42,7 +42,7 @@
 
 			<!-- Amount Selection -->
 			<div>
-				<span class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-2">টাকার পরিমাণ বেছে নিন</span>
+				<span class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-2">Choose Amount</span>
 				<div class="grid grid-cols-3 gap-2 mb-2">
 					{#each [100, 500, 1000] as amt}
 						<button
@@ -60,14 +60,14 @@
 					type="number"
 					bind:value={topupAmount}
 					min="10"
-					placeholder="অথবা অন্য পরিমাণ লিখুন"
+					placeholder="Or enter another amount"
 					class="w-full px-3.5 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-bold text-slate-900 dark:text-white focus:outline-none focus:border-[#00EB79]"
 				/>
 			</div>
 
 			<!-- Method Selection -->
 			<div>
-				<span class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-2">পেমেন্ট গেটওয়ে</span>
+				<span class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-2">Payment Gateway</span>
 				<div class="grid grid-cols-2 gap-2">
 					<button
 						type="button"
@@ -77,7 +77,7 @@
 							: 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-600'}"
 					>
 						<div class="text-xs font-bold">bKash</div>
-						<div class="text-[10px] text-slate-400 mt-0.5">সরাসরি বিকাশ</div>
+						<div class="text-[10px] text-slate-400 mt-0.5">Direct bKash</div>
 					</button>
 					<button
 						type="button"
@@ -86,8 +86,8 @@
 							? 'border-emerald-500 bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40'
 							: 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-600'}"
 					>
-						<div class="text-xs font-bold">কার্ড / মোবাইল ব্যাংকিং</div>
-						<div class="text-[10px] text-slate-400 mt-0.5">SSLCommerz (নগদ, কার্ড)</div>
+						<div class="text-xs font-bold">Card / Mobile Banking</div>
+						<div class="text-[10px] text-slate-400 mt-0.5">SSLCommerz (Nagad, Card)</div>
 					</button>
 				</div>
 			</div>
@@ -99,9 +99,9 @@
 			>
 				{#if isTopupLoading}
 					<RefreshCw class="w-4 h-4 animate-spin" />
-					<span>টপ-আপ সম্পন্ন হচ্ছে...</span>
+					<span>Completing top-up...</span>
 				{:else}
-					<span>৳{toBengaliNum(topupAmount)} টপ-আপ নিশ্চিত করুন</span>
+					<span>Confirm ৳{toBengaliNum(topupAmount)} Top-Up</span>
 					<ArrowRight class="w-4 h-4" />
 				{/if}
 			</Button>

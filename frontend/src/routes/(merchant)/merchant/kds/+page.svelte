@@ -459,7 +459,7 @@
 				<h3 class="font-bold text-slate-800 text-sm">{t('no_kitchen_tickets_here')}</h3>
 				<p class="text-xs text-slate-400 max-w-sm mx-auto">
 					{query
-						? tr(`No tickets match "${query}"`, `"${query}" এর সাথে মিলে এমন কোনো টিকিট নেই`)
+						? `No tickets match "${query}"`
 						: t('new_orders_appear_here_automatically')}
 				</p>
 			</div>

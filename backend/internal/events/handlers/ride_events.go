@@ -53,7 +53,7 @@ func (h *RideEventHandler) HandleRideRequested(ctx context.Context, event events
 	}
 
 	pickup := ride.PickupAddress
-	pickupText := "নতুন লোকেশন"
+	pickupText := "New location"
 	if pickup != nil && *pickup != "" {
 		pickupText = *pickup
 	}

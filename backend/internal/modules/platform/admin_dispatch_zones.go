@@ -53,7 +53,7 @@ func (h *Handler) GetDriverZones(w http.ResponseWriter, r *http.Request) {
 	driverID, err := uuid.Parse(chi.URLParam(r, "driverId"))
 	if err != nil {
 		dispatchCoreFail(w, "driver zones", dispatchCoreErr(http.StatusBadRequest, "invalid_request",
-			"Invalid driver ID", "সঠিক রাইডার আইডি দিন"))
+			"Invalid driver ID", ""))
 		return
 	}
 	var zones []struct {
@@ -88,7 +88,7 @@ func (h *Handler) SetDriverZones(w http.ResponseWriter, r *http.Request) {
 	driverID, err := uuid.Parse(chi.URLParam(r, "driverId"))
 	if err != nil {
 		dispatchCoreFail(w, "set driver zones", dispatchCoreErr(http.StatusBadRequest, "invalid_request",
-			"Invalid driver ID", "সঠিক রাইডার আইডি দিন"))
+			"Invalid driver ID", ""))
 		return
 	}
 	var req struct {
@@ -145,7 +145,7 @@ func (h *Handler) GetDriverZoneOverrides(w http.ResponseWriter, r *http.Request)
 	driverID, err := uuid.Parse(chi.URLParam(r, "driverId"))
 	if err != nil {
 		dispatchCoreFail(w, "driver zone overrides", dispatchCoreErr(http.StatusBadRequest, "invalid_request",
-			"Invalid driver ID", "সঠিক রাইডার আইডি দিন"))
+			"Invalid driver ID", ""))
 		return
 	}
 	var rows []struct {
@@ -172,7 +172,7 @@ func (h *Handler) CreateDriverZoneOverride(w http.ResponseWriter, r *http.Reques
 	driverID, err := uuid.Parse(chi.URLParam(r, "driverId"))
 	if err != nil {
 		dispatchCoreFail(w, "create zone override", dispatchCoreErr(http.StatusBadRequest, "invalid_request",
-			"Invalid driver ID", "সঠিক রাইডার আইডি দিন"))
+			"Invalid driver ID", ""))
 		return
 	}
 	var req struct {
@@ -211,7 +211,7 @@ func (h *Handler) RevokeDriverZoneOverride(w http.ResponseWriter, r *http.Reques
 	overrideID, err2 := uuid.Parse(chi.URLParam(r, "overrideId"))
 	if err1 != nil || err2 != nil {
 		dispatchCoreFail(w, "revoke zone override", dispatchCoreErr(http.StatusBadRequest, "invalid_request",
-			"Invalid ID", "সঠিক আইডি দিন"))
+			"Invalid ID", ""))
 		return
 	}
 	res := h.db.WithContext(r.Context()).Exec(`
@@ -231,7 +231,7 @@ func (h *Handler) SetZoneSurge(w http.ResponseWriter, r *http.Request) {
 	zoneID, err := uuid.Parse(chi.URLParam(r, "zoneId"))
 	if err != nil {
 		dispatchCoreFail(w, "set zone surge", dispatchCoreErr(http.StatusBadRequest, "invalid_request",
-			"Invalid zone ID", "সঠিক জোন আইডি দিন"))
+			"Invalid zone ID", ""))
 		return
 	}
 	var req struct {
@@ -299,7 +299,7 @@ func (h *Handler) GetDriverZoneViolations(w http.ResponseWriter, r *http.Request
 	driverID, err := uuid.Parse(chi.URLParam(r, "driverId"))
 	if err != nil {
 		dispatchCoreFail(w, "driver zone violations", dispatchCoreErr(http.StatusBadRequest, "invalid_request",
-			"Invalid driver ID", "সঠিক রাইডার আইডি দিন"))
+			"Invalid driver ID", ""))
 		return
 	}
 	limit, offset := dispatchCorePageParams(r)
@@ -371,8 +371,8 @@ func (h *Handler) notifyDriverZoneReassignment(_ context.Context, driverID uuid.
 		return
 	}
 
-	title := "জোন পরিবর্তন"
-	body := fmt.Sprintf("আপনাকে %s এ মুভ করা হয়েছে", zoneInfo.Name)
+	title := "Zone Reassigned"
+	body := fmt.Sprintf("You have been moved to %s", zoneInfo.Name)
 
 	dataMap := map[string]interface{}{
 		"action":    "navigate",

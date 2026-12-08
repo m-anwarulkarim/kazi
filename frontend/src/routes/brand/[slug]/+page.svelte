@@ -105,11 +105,7 @@
 	});
 
 	function toBengaliNum(num: number): string {
-		const bengaliDigits = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
-		return String(num)
-			.split('')
-			.map((d) => bengaliDigits[Number(d)] ?? d)
-			.join('');
+		return String(num);
 	}
 
 	function matchesBrand(o: BrandOutlet): boolean {
@@ -239,7 +235,7 @@
 		);
 
 		if (added) {
-			toast.success(`"${dish.name}" সফলভাবে কার্টে যোগ করা হয়েছে!`);
+			toast.success(`"${dish.name}" added to cart!`);
 		}
 	}
 
@@ -295,7 +291,7 @@
 				</div>
 				<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 flex items-center gap-1.5">
 					<MapPin class="w-3.5 h-3.5 text-rose-500" />
-					<span>ডেলিভারি লোকেশন: {userLocation.areaName || 'আপনার এলাকা'}</span>
+					<span>Delivery location: {userLocation.areaName || 'Your area'}</span>
 				</p>
 			</div>
 		</div>
@@ -305,7 +301,7 @@
 			<a href="/cart">
 				<Button class="bg-[#00EB79] hover:bg-indigo-600 text-[#04110D] rounded-xl text-xs font-bold h-10 px-4 shadow-sm flex items-center gap-2 cursor-pointer">
 					<ShoppingBag class="w-4 h-4" />
-					<span>কার্ট ({toBengaliNum(cart.totalCount)})</span>
+					<span>Cart ({toBengaliNum(cart.totalCount)})</span>
 				</Button>
 			</a>
 		{/if}
@@ -348,11 +344,11 @@
 					<div class="flex flex-wrap items-center gap-2.5 pt-1 text-xs">
 						<div class="px-3 py-1.5 rounded-xl bg-white/10 font-bold text-slate-200 border border-white/10 flex items-center gap-1.5">
 							<MapPin class="w-3.5 h-3.5 text-rose-400" />
-							<span>{i18n.isBangla ? `${toBengaliNum(meta.outlets)} টি আউটলেট` : `${meta.outlets} outlet${meta.outlets === 1 ? '' : 's'}`}</span>
+							<span>{`${meta.outlets} outlet${meta.outlets === 1 ? '' : 's'}`}</span>
 						</div>
 						<div class="px-3 py-1.5 rounded-xl bg-white/10 font-bold text-slate-200 border border-white/10 flex items-center gap-1.5">
 							<UtensilsCrossed class="w-3.5 h-3.5 text-amber-400" />
-							<span>{i18n.isBangla ? `মোট ${toBengaliNum(processedDishes.length)} টি আইটেম` : `${processedDishes.length} items`}</span>
+							<span>{`${processedDishes.length} items`}</span>
 						</div>
 						<div class="px-3 py-1.5 rounded-xl bg-white/10 font-bold text-slate-200 border border-white/10 flex items-center gap-1.5">
 							<Star class="w-3.5 h-3.5 text-amber-400 fill-amber-400" />
@@ -378,14 +374,14 @@
 		<div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
 			<!-- In-Brand Search -->
 			<div class="flex-1 max-w-md">
-				<SearchField bind:value={searchQuery} placeholder="{meta.title}-এর খাবার বা আইটেম খুঁজুন..." />
+				<SearchField bind:value={searchQuery} placeholder="Search food or items from {meta.title}..." />
 			</div>
 
 			<!-- Sorting Tabs -->
 			<div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
 				<span class="text-[11px] font-bold text-slate-400 dark:text-slate-500 shrink-0 mr-1 flex items-center gap-1">
 					<SlidersHorizontal class="w-3 h-3" />
-					<span>সর্টিং:</span>
+					<span>Sort:</span>
 				</span>
 
 				<button
@@ -394,7 +390,7 @@
 						? 'bg-[#00EB79] text-[#04110D] border-[#00EB79] shadow-xs'
 						: 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'}"
 				>
-					সিরিয়াল অনুযায়ী
+					Default order
 				</button>
 
 				<button
@@ -403,7 +399,7 @@
 						? 'bg-[#00EB79] text-[#04110D] border-[#00EB79] shadow-xs'
 						: 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'}"
 				>
-					দাম: কম থেকে বেশি
+					Price: Low to High
 				</button>
 
 				<button
@@ -412,7 +408,7 @@
 						? 'bg-[#00EB79] text-[#04110D] border-[#00EB79] shadow-xs'
 						: 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'}"
 				>
-					দাম: বেশি থেকে কম
+					Price: High to Low
 				</button>
 
 				<button
@@ -421,21 +417,21 @@
 						? 'bg-[#00EB79] text-[#04110D] border-[#00EB79] shadow-xs'
 						: 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'}"
 				>
-					সেরা রেটিং
+					Top Rated
 				</button>
 			</div>
 		</div>
 
 		<!-- Secondary Category Filter Badges -->
 		<div class="flex items-center gap-2 pt-1 border-t border-slate-100 dark:border-slate-800 overflow-x-auto no-scrollbar">
-			<span class="text-[11px] font-bold text-slate-400 dark:text-slate-500 shrink-0">ফিল্টার:</span>
+			<span class="text-[11px] font-bold text-slate-400 dark:text-slate-500 shrink-0">Filter:</span>
 			<button
 				onclick={() => (filterFoodType = 'ALL')}
 				class="px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer transition-all {filterFoodType === 'ALL'
 					? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
 					: 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200'}"
 			>
-				সকল আইটেম
+				All Items
 			</button>
 			<button
 				onclick={() => (filterFoodType = 'SPECIAL')}
@@ -443,7 +439,7 @@
 					? 'bg-amber-500 text-white'
 					: 'bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-800 hover:bg-amber-100'}"
 			>
-				স্পেশাল অফার
+				Special Offers
 			</button>
 			<button
 				onclick={() => (filterFoodType = 'HALAL')}
@@ -451,7 +447,7 @@
 					? 'bg-emerald-600 text-white'
 					: 'bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100'}"
 			>
-				১০০% হালাল
+				100% Halal
 			</button>
 			<button
 				onclick={() => (filterFoodType = 'VEG')}
@@ -459,7 +455,7 @@
 					? 'bg-emerald-600 text-white'
 					: 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200'}"
 			>
-				ভেজ ও সাইডস
+				Veg & Sides
 			</button>
 		</div>
 	</div>
@@ -468,7 +464,7 @@
 	{#if loading}
 		<div class="py-24 text-center space-y-3">
 			<div class="w-8 h-8 border-3 border-[#00EB79] border-t-transparent rounded-full animate-spin mx-auto"></div>
-			<p class="text-xs text-slate-500 dark:text-slate-400 font-medium">{meta.title}-এর প্রোডাক্টসমূহ লোড হচ্ছে...</p>
+			<p class="text-xs text-slate-500 dark:text-slate-400 font-medium">Loading products from {meta.title}...</p>
 		</div>
 	{:else if processedDishes.length > 0}
 		<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
@@ -495,7 +491,7 @@
 							/>
 							<div class="absolute inset-0 bg-gradient-to-t from-slate-950/65 via-transparent to-transparent"></div>
 
-							<!-- Serial Badge (#১, #২, ...) -->
+							<!-- Serial Badge (#1, #2, ...) -->
 							<div class="absolute top-2.5 left-2.5 z-10">
 								<div class="px-2.5 py-1 rounded-xl bg-slate-950/85 backdrop-blur-md text-amber-400 border border-amber-400/40 text-xs font-black tracking-wide shadow-md flex items-center gap-1">
 									<span class="text-[10px] text-amber-300/80">#</span>
@@ -507,7 +503,7 @@
 							<div class="absolute top-2.5 right-2.5 z-10 flex items-center gap-1.5">
 								{#if dish.discountPrice > 0}
 									<div class="px-2 py-0.5 rounded-lg bg-rose-600 text-white text-[10px] font-bold shadow-xs">
-										ছাড়
+										OFF
 									</div>
 								{/if}
 								<div class="px-2 py-0.5 rounded-lg bg-slate-950/80 backdrop-blur-md text-cyan-300 text-[10px] font-bold border border-cyan-400/30 flex items-center gap-1">
@@ -570,7 +566,7 @@
 									<span class="text-xs text-slate-400 dark:text-slate-500 line-through">{i18n.formatPrice(dish.basePrice, dish.currency)}</span>
 								{/if}
 							</div>
-							<span class="text-[10px] text-emerald-600 font-semibold block">তাজা ডেলিভারি</span>
+							<span class="text-[10px] text-emerald-600 font-semibold block">Fresh Delivery</span>
 						</div>
 
 						<!-- Quick Add Button or Quantity Stepper -->
@@ -581,7 +577,7 @@
 										type="button"
 										onclick={() => updateCartQuantity(dish.id, -1)}
 										class="w-6 h-6 rounded-lg bg-white dark:bg-slate-800 flex items-center justify-center text-[#00EB79] hover:bg-violet-100 transition-colors shadow-2xs font-bold cursor-pointer"
-										title="কমান"
+										title="Decrease"
 									>
 										<Minus class="w-3 h-3" />
 									</button>
@@ -592,7 +588,7 @@
 										type="button"
 										onclick={() => updateCartQuantity(dish.id, 1)}
 										class="w-6 h-6 rounded-lg bg-[#00EB79] flex items-center justify-center text-[#04110D] hover:bg-indigo-600 transition-colors shadow-2xs font-bold cursor-pointer"
-										title="বাড়ান"
+										title="Increase"
 									>
 										<Plus class="w-3 h-3" />
 									</button>
@@ -603,7 +599,7 @@
 									class="bg-[#00EB79] hover:bg-indigo-600 text-[#04110D] rounded-xl text-xs font-bold h-8 px-3.5 shadow-xs flex items-center gap-1.5 cursor-pointer active:scale-95 transition-all"
 								>
 									<Plus class="w-3.5 h-3.5" />
-									<span>কার্টে যোগ</span>
+									<span>Add to Cart</span>
 								</Button>
 							{/if}
 						</div>
@@ -615,8 +611,8 @@
 		<div class="py-20 text-center bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 p-8 space-y-4">
 			<UtensilsCrossed class="w-12 h-12 text-slate-300 dark:text-slate-600 mx-auto" />
 			<div class="space-y-1">
-				<h3 class="text-base font-bold text-slate-800 dark:text-slate-200">কোনো খাবার পাওয়া যায়নি</h3>
-				<p class="text-xs text-slate-500 dark:text-slate-400">আপনার সার্চ বা ফিল্টার পরিবর্তন করে পুনরায় চেষ্টা করুন।</p>
+				<h3 class="text-base font-bold text-slate-800 dark:text-slate-200">No items found</h3>
+				<p class="text-xs text-slate-500 dark:text-slate-400">Try adjusting your search or filters and try again.</p>
 			</div>
 			<Button
 				variant="outline"
@@ -627,7 +623,7 @@
 				}}
 				class="text-xs rounded-xl cursor-pointer"
 			>
-				সকল ফিল্টার ক্লিয়ার করুন
+				Clear all filters
 			</Button>
 		</div>
 	{/if}

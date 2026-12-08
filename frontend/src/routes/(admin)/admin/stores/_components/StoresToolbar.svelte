@@ -22,14 +22,14 @@
         />
         <Input
           bind:value={searchQuery}
-          placeholder="স্টোরের নাম, ঠিকানা, ফোন, ইমেইল বা জোন খুঁজুন..."
+          placeholder="Search by store name, address, phone, email, or zone..."
           class="pl-10 pr-9 h-10 bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 rounded-xl text-xs font-medium focus-visible:ring-[#5B4DFF]"
         />
         {#if searchQuery}
           <button
             type="button"
             onclick={() => (searchQuery = "")}
-            aria-label="খোঁজা মুছুন"
+            aria-label="Clear search"
             class="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-md text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-slate-800 cursor-pointer"
           >
             <X class="w-3.5 h-3.5" />
@@ -41,10 +41,10 @@
       <div class="md:col-span-2">
         <select
           bind:value={selectedType}
-          aria-label="ব্যবসার ধরন ফিল্টার"
+          aria-label="Filter by business type"
           class="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]"
         >
-          <option value="ALL">সব ধরন</option>
+          <option value="ALL">All Types</option>
           {#each BUSINESS_TYPES as bt}
             <option value={bt.value}>{bt.label}</option>
           {/each}
@@ -55,10 +55,10 @@
       <div class="md:col-span-2">
         <select
           bind:value={selectedZone}
-          aria-label="জোন ফিল্টার"
+          aria-label="Filter by zone"
           class="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]"
         >
-          <option value="ALL">সব জোন</option>
+          <option value="ALL">All Zones</option>
           {#each zoneFilterOptions as z}
             <option value={z.value}>{z.label}</option>
           {/each}
@@ -69,15 +69,15 @@
       <div class="md:col-span-3 flex items-center gap-2">
         <select
           bind:value={selectedStatus}
-          aria-label="স্ট্যাটাস ফিল্টার"
+          aria-label="Filter by status"
           class="flex-1 h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]"
         >
-          <option value="ALL">সব স্ট্যাটাস</option>
-          <option value="active">সক্রিয় (active)</option>
-          <option value="pending">পেন্ডিং (pending)</option>
-          <option value="suspended">স্থগিত (suspended)</option>
-          <option value="closed">বন্ধ (closed)</option>
-          <option value="PENDING_SUSPENDED">স্থগিত ও পেন্ডিং</option>
+          <option value="ALL">All Statuses</option>
+          <option value="active">Active</option>
+          <option value="pending">Pending</option>
+          <option value="suspended">Suspended</option>
+          <option value="closed">Closed</option>
+          <option value="PENDING_SUSPENDED">Suspended & Pending</option>
         </select>
 
         {#if hasActiveFilters}
@@ -85,7 +85,7 @@
             variant="outline"
             size="sm"
             onclick={resetAllFilters}
-            title="সব ফিল্টার রিসেট করুন"
+            title="Reset all filters"
             class="h-10 px-3 rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-bold shrink-0 cursor-pointer"
           >
             <RotateCcw class="w-3.5 h-3.5" />
@@ -100,7 +100,7 @@
         class="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100 dark:border-slate-800 text-[11px]"
       >
         <span class="text-slate-500 dark:text-slate-400 font-semibold">
-          ফলাফল: {formatNumber(filteredStores.length)}টি স্টোর
+          Results: {formatNumber(filteredStores.length)} stores
         </span>
         {#if featuredOnly}
           <button
@@ -109,7 +109,7 @@
             class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30 font-semibold cursor-pointer"
           >
             <Sparkles class="w-3 h-3" />
-            <span>শুধুমাত্র ফিচার্ড</span>
+            <span>Featured Only</span>
             <X class="w-3 h-3 ml-0.5" />
           </button>
         {/if}
@@ -118,7 +118,7 @@
           onclick={resetAllFilters}
           class="ml-auto text-[#5B4DFF] dark:text-violet-400 hover:underline font-bold cursor-pointer"
         >
-          সব ফিল্টার মুছুন
+          Clear All Filters
         </button>
       </div>
     {/if}

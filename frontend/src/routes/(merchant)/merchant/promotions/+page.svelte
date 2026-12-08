@@ -312,11 +312,11 @@
 		<!-- Status Filter Tabs -->
 		<div class="flex items-center gap-1 p-1 bg-slate-100 rounded-2xl border border-slate-200/60 overflow-x-auto text-xs font-bold">
 			{#each [
-				{ key: 'all', labelBn: 'সকল', labelEn: 'All', count: stats.total },
-				{ key: 'active', labelBn: 'সক্রিয়', labelEn: 'Active', count: stats.active },
-				{ key: 'scheduled', labelBn: 'আসন্ন', labelEn: 'Scheduled', count: stats.scheduled },
-				{ key: 'expired', labelBn: 'মেয়াদোত্তীর্ণ', labelEn: 'Expired', count: stats.expired },
-				{ key: 'inactive', labelBn: 'নিষ্ক্রিয়', labelEn: 'Inactive', count: stats.inactive }
+				{ key: 'all', labelBn: '', labelEn: 'All', count: stats.total },
+				{ key: 'active', labelBn: '', labelEn: 'Active', count: stats.active },
+				{ key: 'scheduled', labelBn: '', labelEn: 'Scheduled', count: stats.scheduled },
+				{ key: 'expired', labelBn: '', labelEn: 'Expired', count: stats.expired },
+				{ key: 'inactive', labelBn: '', labelEn: 'Inactive', count: stats.inactive }
 			] as tab}
 				<button
 					type="button"

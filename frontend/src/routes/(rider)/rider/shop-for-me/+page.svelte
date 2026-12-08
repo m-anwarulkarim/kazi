@@ -39,14 +39,14 @@
   async function acceptJob(id: string) {
     const res = await api.post(`/rider/shop-for-me/${id}/accept`, {});
     if (res.success) {
-      toast.success(isBn ? "শপিং জব অ্যাক্সেপ্ট হয়েছে!" : "Shopper job accepted!");
+      toast.success("Shopper job accepted!");
       await loadJobs();
     }
   }
 
   function triggerPhoto(jobId: string, action: "shelf" | "receipt") {
     if (action === "shelf" && !(Number(priceInputs[jobId]) > 0)) {
-      toast.error(isBn ? "আগে দোকানের আসল দাম লিখুন" : "Enter exact store price first");
+      toast.error("Enter exact store price first");
       return;
     }
     activeJobId = jobId;
@@ -69,7 +69,7 @@
         actual_price: Math.round(Number(priceInputs[activeJobId]) * 100),
       });
       if (res.success) {
-        toast.success(isBn ? "সেলফের ছবি ও দাম কাস্টমারের কাছে পাঠানো হয়েছে!" : "Shelf photo & price sent for customer approval!");
+        toast.success("Shelf photo & price sent for customer approval!");
         await loadJobs();
       }
     } else {
@@ -77,7 +77,7 @@
         receipt_image_url: up.data.url,
       });
       if (res.success) {
-        toast.success(isBn ? "রিসিটসহ ডেলিভারি সম্পন্ন!" : "Delivered with receipt!");
+        toast.success("Delivered with receipt!");
         await loadJobs();
       }
     }
@@ -95,14 +95,14 @@
 <div class="max-w-4xl mx-auto px-4 py-6 space-y-5 pb-24">
   <h1 class="text-xl font-black text-slate-900 dark:text-white flex items-center gap-2">
     <ShoppingBag class="w-5 h-5 text-emerald-500" />
-    {isBn ? "রাইডার পার্সোনাল শপার (Shop for Me)" : "Rider Personal Shopper (Shop for Me)"}
+    {"Rider Personal Shopper (Shop for Me)"}
   </h1>
 
   {#if loading}
     <div class="py-10 flex justify-center text-slate-400"><Loader2 class="w-5 h-5 animate-spin" /></div>
   {:else if jobs.length === 0}
     <div class="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-10 text-center text-xs text-slate-500">
-      {isBn ? "কোনো Shop for Me জব নেই।" : "No active Shop for Me jobs."}
+      {"No active Shop for Me jobs."}
     </div>
   {:else}
     <div class="space-y-3">
@@ -121,20 +121,20 @@
 
           {#if job.status === "requested"}
             <button type="button" onclick={() => acceptJob(job.id)} class="h-9 px-4 rounded-xl bg-[#00EB79] text-[#04110D] text-xs font-black cursor-pointer">
-              {isBn ? "জব অ্যাক্সেপ্ট করুন" : "Accept Shopper Job"}
+              {"Accept Shopper Job"}
             </button>
           {:else if job.status === "shopper_assigned"}
             <div class="flex items-center gap-2">
-              <input type="number" step="0.01" placeholder={isBn ? "আসল দাম" : "Exact price"} bind:value={priceInputs[job.id]} class="w-32 h-9 px-3 rounded-xl text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
+              <input type="number" step="0.01" placeholder={"Exact price"} bind:value={priceInputs[job.id]} class="w-32 h-9 px-3 rounded-xl text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
               <button type="button" onclick={() => triggerPhoto(job.id, "shelf")} class="h-9 px-4 rounded-xl bg-indigo-600 text-white text-xs font-black inline-flex items-center gap-1.5 cursor-pointer">
                 <Camera class="w-3.5 h-3.5" />
-                {isBn ? "সেলফের ছবি ও দাম পাঠান" : "Send Shelf Photo & Price"}
+                {"Send Shelf Photo & Price"}
               </button>
             </div>
           {:else if job.status === "approved"}
             <button type="button" onclick={() => triggerPhoto(job.id, "receipt")} class="h-9 px-4 rounded-xl bg-emerald-600 text-white text-xs font-black inline-flex items-center gap-1.5 cursor-pointer">
               <CheckCircle2 class="w-3.5 h-3.5" />
-              {isBn ? "রিসিট ছবি তুলে ডেলিভারি সম্পন্ন করুন" : "Snap Receipt & Complete Delivery"}
+              {"Snap Receipt & Complete Delivery"}
             </button>
           {/if}
         </div>

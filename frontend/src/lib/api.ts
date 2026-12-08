@@ -320,7 +320,7 @@ export const api = new ApiClient(PUBLIC_API_URL);
 
 /**
  * Formats API errors and responses into localized user-friendly strings.
- * Respects backend bilingual format "English | বাংলা".
+ * Respects backend bilingual format "English | Bangla".
  */
 export function formatApiError(err: unknown, fallback?: string): string {
 	let msg = '';

@@ -90,7 +90,7 @@
 	<title>{t('sign_in_with_otp')} | KAZI SuperApp</title>
 </svelte:head>
 
-<AuthShell active="otp" title={t('sign_in_with_an_otp_code')} subtitle={sentTo ? (bn ? `${sentTo} নম্বরে পাঠানো কোডটি দিন` : `Enter the code sent to ${sentTo}`) : t('no_password_needed_just_the_code_we_text_you')}>
+<AuthShell active="otp" title={t('sign_in_with_an_otp_code')} subtitle={sentTo ? (`Enter the code sent to ${sentTo}`) : t('no_password_needed_just_the_code_we_text_you')}>
 	<AuthAlert {feedback} variant="light" onDismiss={() => (feedback = null)} />
 
 	{#if !sentTo}
@@ -149,7 +149,7 @@
 					{t('change_number')}
 				</button>
 				{#if auth.otpCountdown > 0}
-					<span class="text-slate-500 dark:text-slate-400" aria-live="polite">{bn ? `${auth.otpCountdown} সেকেন্ড পরে আবার পাঠানো যাবে` : `Resend in ${auth.otpCountdown}s`}</span>
+					<span class="text-slate-500 dark:text-slate-400" aria-live="polite">{`Resend in ${auth.otpCountdown}s`}</span>
 				{:else}
 					<button type="button" onclick={() => sendCode()} disabled={auth.loading} class="inline-flex cursor-pointer items-center gap-1 font-bold text-violet-600 hover:underline disabled:opacity-50 dark:text-violet-400">
 						<RefreshCw class="h-3 w-3" aria-hidden="true" />{t('resend_code')}

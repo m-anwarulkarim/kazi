@@ -349,9 +349,7 @@
 
 		<div class="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
 			<p class="text-[11px] text-slate-500 dark:text-slate-400">
-				{i18n.isBangla
-					? `আনুমানিক সময়: ${activeMethodConfig.etaBn}`
-					: `Estimated time: ${activeMethodConfig.etaEn}`}
+				{`Estimated time: ${activeMethodConfig.etaEn}`}
 			</p>
 			<Button
 				type="submit"

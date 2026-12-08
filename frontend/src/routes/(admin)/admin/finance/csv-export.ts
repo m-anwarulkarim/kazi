@@ -117,5 +117,5 @@ export function exportTabCsv(activeTab: TabKey, settlements: MerchantSettlement[
 	a.click();
 	a.remove();
 	URL.revokeObjectURL(url);
-	toast.success(`CSV ফাইল ডাউনলোড হয়েছে (${rows.length} সারি)`);
+	toast.success(`CSV file downloaded (${rows.length} rows)`);
 }

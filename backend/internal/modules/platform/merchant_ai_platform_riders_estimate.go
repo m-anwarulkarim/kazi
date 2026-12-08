@@ -51,12 +51,12 @@ func (h *Handler) MerchantEstimateRider(w http.ResponseWriter, r *http.Request) 
 		pickupLat, pickupLng = *shop.Lat, *shop.Lng
 	} else {
 		merchantFixFail(w, http.StatusBadRequest, "invalid_coordinates",
-			"Pick the pickup location on the map (your store has no saved location)", "ম্যাপে Pickup লোকেশন বাছাই করুন (আপনার স্টোরের লোকেশন সেভ করা নেই)")
+			"Pick the pickup location on the map (your store has no saved location)", "")
 		return
 	}
 	if !merchantFixHasPoint(req.DropoffLat, req.DropoffLng) {
 		merchantFixFail(w, http.StatusBadRequest, "invalid_coordinates",
-			"Pick the customer's delivery location on the map", "ম্যাপে কাস্টমারের ডেলিভারি লোকেশন বাছাই করুন")
+			"Pick the customer's delivery location on the map", "")
 		return
 	}
 	if req.WeightKg <= 0 {

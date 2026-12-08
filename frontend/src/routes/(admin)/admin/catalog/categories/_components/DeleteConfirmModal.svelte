@@ -25,7 +25,7 @@
   <div class="fixed inset-0 z-50 flex items-center justify-center p-4">
     <button
       type="button"
-      aria-label="মডাল বন্ধ করুন"
+      aria-label="Close modal"
       class="fixed inset-0 bg-slate-950/60 backdrop-blur-xs cursor-default"
       onclick={closeDeleteModal}
     ></button>
@@ -49,17 +49,16 @@
               class="text-base font-black text-slate-900 dark:text-slate-100"
             >
               {deleteTarget.kind === "store"
-                ? "স্টোর ক্যাটাগরি মুছে ফেলবেন?"
-                : "গ্লোবাল ক্যাটাগরি মুছে ফেলবেন?"}
+                ? "Delete store category?"
+                : "Delete global category?"}
             </h2>
             <p
               class="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed"
             >
-              আপনি কি নিশ্চিতভাবে
+              Are you sure you want to delete
               <span class="font-bold text-slate-900 dark:text-slate-100">
-                "{deleteTarget.item.name_bn || deleteTarget.item.name}"
-              </span>
-              মুছে ফেলতে চান? এই কাজটি আর ফিরিয়ে আনা যাবে না।
+                "{deleteTarget.item.name || deleteTarget.item.name_bn}"
+              </span>? This action cannot be undone.
             </p>
           </div>
         </div>
@@ -68,19 +67,17 @@
           <div
             class="rounded-xl bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30 p-3 text-xs text-amber-800 dark:text-amber-300 font-medium"
           >
-            এই ক্যাটাগরিতে <strong
-              >{formatNumber(deleteTarget.item.products.length)}টি প্রোডাক্ট</strong
-            > যুক্ত আছে। ক্যাটাগরি মুছে ফেললে প্রোডাক্টগুলো নিরাপদে ক্যাটাগরি-মুক্ত
-            (Uncategorized) হয়ে থাকবে, কোনো প্রোডাক্ট মুছে যাবে না।
+            This category has <strong
+              >{formatNumber(deleteTarget.item.products.length)} products</strong
+            > linked to it. Deleting the category will safely move the products to Uncategorized without deleting any products.
           </div>
         {:else if deleteTarget.kind === "global" && deleteTarget.item.store_count > 0}
           <div
             class="rounded-xl bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30 p-3 text-xs text-amber-800 dark:text-amber-300 font-medium"
           >
-            বর্তমানে <strong
-              >{formatNumber(deleteTarget.item.store_count)}টি স্টোর</strong
-            > এই গ্লোবাল ক্যাটাগরির সাথে সংযুক্ত রয়েছে। মুছে ফেললে হোমপেজ ফিল্টারে
-            এটি আর দেখাবে না।
+            Currently <strong
+              >{formatNumber(deleteTarget.item.store_count)} stores</strong
+            > are linked to this global category. Deleting it will remove it from the homepage filter.
           </div>
         {/if}
 
@@ -92,7 +89,7 @@
             disabled={Boolean(deletingId)}
             class="rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 h-10 px-4 text-xs font-bold cursor-pointer"
           >
-            বাতিল করুন
+            Cancel
           </Button>
           <Button
             type="button"
@@ -102,10 +99,10 @@
           >
             {#if deletingId}
               <RefreshCw class="w-3.5 h-3.5 animate-spin" />
-              <span>মুছে ফেলা হচ্ছে...</span>
+              <span>Deleting...</span>
             {:else}
               <Trash2 class="w-3.5 h-3.5" />
-              <span>হ্যাঁ, মুছে ফেলুন</span>
+              <span>Yes, Delete</span>
             {/if}
           </Button>
         </div>

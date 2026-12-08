@@ -73,7 +73,7 @@
 							<span class="font-semibold">{r.pickup_address}</span><span class="text-muted-foreground mx-1">→</span><span class="text-muted-foreground">{r.dropoff_address}</span>
 						</div>
 						{#if km(r.distance_meters)}
-							<div class="text-[10px] text-muted-foreground font-mono mt-0.5">{isBn ? `${formatDigits(km(r.distance_meters))} কিমি` : `${km(r.distance_meters)} km`}</div>
+							<div class="text-[10px] text-muted-foreground font-mono mt-0.5">{`${km(r.distance_meters)} km`}</div>
 						{/if}
 					</td>
 

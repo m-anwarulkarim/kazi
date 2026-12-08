@@ -323,9 +323,7 @@
 			suspendingUserId = targetUserId;
 			const res = await api.post(`/admin/fraud/suspend-user/${targetUserId}`, { status, reason });
 			if (res.success) {
-				toast.success(isBn 
-					? `গ্রাহক সফলভাবে "${status === 'banned' ? 'স্থায়ীভাবে নিষিদ্ধ' : 'স্থগিত'}" করা হয়েছে এবং খোলা অ্যালার্টগুলো রেজলভড হয়েছে` 
-					: `User ${status} successfully and active alerts resolved`);
+				toast.success(`User ${status} successfully and active alerts resolved`);
 				showSuspendModal = false;
 				await loadAlerts(false);
 			} else {

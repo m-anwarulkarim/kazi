@@ -19,7 +19,7 @@ import (
 func (s *logisticsService) UpdateRideStatus(ctx context.Context, rideID uuid.UUID, req *RideStatusUpdate, updaterUserID uuid.UUID) (*models.RideTrip, error) {
 	ride, err := s.repo.GetRideTripByID(ctx, rideID)
 	if err != nil || ride == nil {
-		return nil, errors.New("রাইড খুঁজে পাওয়া যায়নি")
+		return nil, errors.New("ride not found")
 	}
 
 	isPassenger := ride.RiderID == updaterUserID
@@ -52,7 +52,7 @@ func (s *logisticsService) UpdateRideStatus(ctx context.Context, rideID uuid.UUI
 
 	// Cannot mutate terminal states
 	if ride.Status == models.RideStatusCompleted || ride.Status == models.RideStatusCancelled {
-		return nil, errors.New("এই রাইডটি ইতিমধ্যে সম্পন্ন বা বাতিল হয়ে গেছে")
+		return nil, errors.New("this ride is already completed or cancelled")
 	}
 
 	target := req.Status
@@ -62,37 +62,37 @@ func (s *logisticsService) UpdateRideStatus(ctx context.Context, rideID uuid.UUI
 	switch target {
 	case models.RideStatusDriverArriving:
 		if !isAssignedDriver {
-			return nil, errors.New("শুধুমাত্র অ্যাসাইনড ড্রাইভার Arriving স্ট্যাটাস দিতে পারবে")
+			return nil, errors.New("only the assigned driver can mark arriving")
 		}
 		if ride.Status != models.RideStatusAccepted {
-			return nil, errors.New("শুধুমাত্র Accepted রাইডেই Arriving দেওয়া যাবে")
+			return nil, errors.New("can only mark arriving for an accepted ride")
 		}
 
 	case models.RideStatusInProgress:
 		if !isAssignedDriver {
-			return nil, errors.New("শুধুমাত্র অ্যাসাইনড ড্রাইভার যাত্রা শুরু করতে পারবে")
+			return nil, errors.New("only the assigned driver can start the trip")
 		}
 		if ride.Status != models.RideStatusAccepted && ride.Status != models.RideStatusDriverArriving {
-			return nil, errors.New("রাইডটি যাত্রা শুরুর অবস্থায় নেই")
+			return nil, errors.New("ride is not in a valid state to start")
 		}
 		// Enforce 4-digit Start-Trip Safety PIN verification
 		if expectedPin := extractRideStartPIN(ride.Metadata); expectedPin != "" {
 			providedPin := strings.TrimSpace(req.PIN)
 			if providedPin == "" {
-				return nil, errors.New("যাত্রা শুরু করতে প্যাসেঞ্জারের ৪-ডিজিট স্টার্ট পিন দিন")
+				return nil, errors.New("enter the passenger's 4-digit start PIN to begin the trip")
 			}
 			if providedPin != expectedPin {
-				return nil, errors.New("স্টার্ট পিন সঠিক নয়! প্যাসেঞ্জারের কাছ থেকে সঠিক ৪-ডিজিট পিন জেনে নিন")
+				return nil, errors.New("incorrect start PIN — please get the correct 4-digit PIN from the passenger")
 			}
 		}
 		updates["picked_up_at"] = now
 
 	case models.RideStatusCompleted:
 		if !isAssignedDriver {
-			return nil, errors.New("শুধুমাত্র অ্যাসাইনড ড্রাইভার ট্রিপ সম্পন্ন করতে পারবে")
+			return nil, errors.New("only the assigned driver can complete the trip")
 		}
 		if ride.Status != models.RideStatusInProgress {
-			return nil, errors.New("ট্রিপ শুরু হওয়ার আগে সম্পন্ন করা যাবে না")
+			return nil, errors.New("cannot complete trip before it has started")
 		}
 		updates["completed_at"] = now
 
@@ -110,7 +110,7 @@ func (s *logisticsService) UpdateRideStatus(ctx context.Context, rideID uuid.UUI
 			updates["driver_id"] = nil
 			updates["accepted_at"] = nil
 			updates["cancelled_by"] = "driver"
-			reason := "ড্রাইভার রাইড বাতিল করেছেন"
+			reason := "Driver cancelled the ride"
 			if strings.TrimSpace(req.Reason) != "" {
 				reason = strings.TrimSpace(req.Reason)
 			}
@@ -174,12 +174,12 @@ func (s *logisticsService) UpdateRideStatus(ctx context.Context, rideID uuid.UUI
 		}
 
 	default:
-		return nil, errors.New("অবৈধ রাইড স্ট্যাটাস")
+		return nil, errors.New("invalid ride status")
 	}
 
 	if target == models.RideStatusCompleted {
 		if s.db == nil {
-			return nil, errors.New("ডাটাবেস কানেকশন অনুপলব্ধ")
+			return nil, errors.New("database connection unavailable")
 		}
 
 		payMethod := "cash"
@@ -193,7 +193,7 @@ func (s *logisticsService) UpdateRideStatus(ctx context.Context, rideID uuid.UUI
 				return err
 			}
 			if locked.Status == models.RideStatusCompleted {
-				return errors.New("এই রাইডটি ইতিমধ্যে সম্পন্ন হয়ে গেছে")
+				return errors.New("this ride has already been completed")
 			}
 
 			var paymentID *uuid.UUID
@@ -204,14 +204,14 @@ func (s *logisticsService) UpdateRideStatus(ctx context.Context, rideID uuid.UUI
 					var w models.Wallet
 					if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
 						Where("user_id = ? AND is_active = true", locked.RiderID).First(&w).Error; err != nil {
-						return errors.New("প্যাসেঞ্জারের সক্রিয় ওয়ালেট পাওয়া যায়নি")
+						return errors.New("passenger's active wallet not found")
 					}
 					if w.Balance < locked.TotalFare {
-						return fmt.Errorf("ওয়ালেটে পর্যাপ্ত ব্যালেন্স নেই (প্রয়োজন ৳%d, বর্তমান ব্যালেন্স ৳%d)। ব্যালেন্স টপ-আপ করুন।", locked.TotalFare/100, w.Balance/100)
+						return fmt.Errorf("insufficient wallet balance (required BDT %d, current balance BDT %d). Please top up your balance", locked.TotalFare/100, w.Balance/100)
 					}
 					balanceAfter := w.Balance - locked.TotalFare
 					if err := tx.Model(&w).Update("balance", balanceAfter).Error; err != nil {
-						return fmt.Errorf("ওয়ালেট ব্যালেন্স আপডেট ব্যর্থ: %w", err)
+						return fmt.Errorf("failed to update wallet balance: %w", err)
 					}
 					txID := uuid.New()
 					paymentID = &txID
@@ -229,7 +229,7 @@ func (s *logisticsService) UpdateRideStatus(ctx context.Context, rideID uuid.UUI
 						CreatedAt:     now,
 					}
 					if err := tx.Create(&txLog).Error; err != nil {
-						return fmt.Errorf("ওয়ালেট ট্রানজ্যাকশন ব্যর্থ: %w", err)
+						return fmt.Errorf("wallet transaction failed: %w", err)
 					}
 				}
 
@@ -249,7 +249,7 @@ func (s *logisticsService) UpdateRideStatus(ctx context.Context, rideID uuid.UUI
 						CreatedAt: now,
 					}
 					if err := tx.Create(&gatewayLog).Error; err != nil {
-						return fmt.Errorf("ডিজিটাল পেমেন্ট লগ সংরক্ষণ ব্যর্থ: %w", err)
+						return fmt.Errorf("failed to save digital payment log: %w", err)
 					}
 				}
 
@@ -301,7 +301,7 @@ func (s *logisticsService) UpdateRideStatus(ctx context.Context, rideID uuid.UUI
 				_ = s.producer.Publish(context.Background(), events.TopicNotificationSend, pID.String(), events.NotificationPayload{
 					UserID:  pID.String(),
 					Title:   "Payment Successful",
-					Message: fmt.Sprintf("রাইডের ভাড়া ৳%d (%s) পরিশোধ হয়েছে। ধন্যবাদ! | Ride fare ৳%d (%s) paid successfully. Thank you!", fare/100, strings.ToUpper(method), fare/100, strings.ToUpper(method)),
+					Message: fmt.Sprintf("Ride fare BDT %d (%s) paid successfully. Thank you!", fare/100, strings.ToUpper(method)),
 					Type:    "PAYMENT_SUCCESS",
 					Channel: "push",
 				})
@@ -377,14 +377,14 @@ func (s *logisticsService) GetRiderTrips(ctx context.Context, riderID uuid.UUID,
 
 func (s *logisticsService) RateRide(ctx context.Context, rideID uuid.UUID, rating int16, comment string, raterUserID uuid.UUID) error {
 	if rating < 1 || rating > 5 {
-		return errors.New("রেটিং ১ থেকে ৫-এর মধ্যে হতে হবে")
+		return errors.New("rating must be between 1 and 5")
 	}
 	ride, err := s.repo.GetRideTripByID(ctx, rideID)
 	if err != nil || ride == nil {
-		return errors.New("রাইড খুঁজে পাওয়া যায়নি")
+		return errors.New("ride not found")
 	}
 	if ride.Status != models.RideStatusCompleted {
-		return errors.New("শুধুমাত্র সম্পন্ন রাইডেই রেটিং দেওয়া যাবে")
+		return errors.New("only completed rides can be rated")
 	}
 
 	field := ""
@@ -393,19 +393,19 @@ func (s *logisticsService) RateRide(ctx context.Context, rideID uuid.UUID, ratin
 		field = "rating_by_rider"
 		isPassengerRatingDriver = true
 		if ride.RatingByRider != nil {
-			return errors.New("আপনি ইতিমধ্যে এই রাইডে রেটিং দিয়েছেন")
+			return errors.New("you have already rated this ride")
 		}
 	} else {
 		driver, _ := s.repo.FindDriverByUserID(ctx, raterUserID)
 		if driver != nil && ride.DriverID != nil && *ride.DriverID == driver.ID {
 			field = "rating_by_driver"
 			if ride.RatingByDriver != nil {
-				return errors.New("আপনি ইতিমধ্যে এই প্যাসেঞ্জারকে রেটিং দিয়েছেন")
+				return errors.New("you have already rated this passenger")
 			}
 		}
 	}
 	if field == "" {
-		return errors.New("এই রাইডে রেটিং দেওয়ার অনুমতি আপনার নেই")
+		return errors.New("you do not have permission to rate this ride")
 	}
 
 	if err := s.repo.UpdateRideTrip(ctx, rideID, map[string]interface{}{field: rating}); err != nil {
@@ -478,7 +478,7 @@ func (s *logisticsService) notifyRideTransition(ctx context.Context, ride *model
 		body = "Your trip has started. Have a safe journey!"
 	case models.RideStatusCompleted:
 		title = "Ride Completed!"
-		body = fmt.Sprintf("রাইড শেষ হয়েছে। মোট ভাড়া ৳%d। ড্রাইভারকে রেটিং দিন। | Ride complete. Total fare: ৳%d. Please rate your driver.", ride.TotalFare/100, ride.TotalFare/100)
+		body = fmt.Sprintf("Ride complete. Total fare: BDT %d. Please rate your driver.", ride.TotalFare/100)
 		toPassenger = true
 	case models.RideStatusCancelled:
 		title = "Ride Cancelled"

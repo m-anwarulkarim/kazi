@@ -2306,7 +2306,7 @@ const uiStrings = {
 	ui_basic_details: "Basic Details",
 	ui_dish_name_english: "Dish Name (English) *",
 	ui_dish_name_bengali: "Dish Name (Bengali)",
-	ui_e_g: "e.g. স্পেশাল কাচ্চি বিরিয়ানি",
+	ui_e_g: "e.g. Special Kacchi Biryani",
 	ui_uncategorized: "Uncategorized",
 	ui_dietary_type: "Dietary Type",
 	ui_non_veg_halal: "Non-Veg / Halal",

@@ -433,7 +433,7 @@
       <CardHeader>
         <CardTitle class="text-base flex items-center gap-2">
           <Users class="h-4 w-4 text-violet-600" />
-          {isBn ? `অংশগ্রহণকারী ও অর্ডারকৃত আইটেম (${groupOrder.members?.length ?? 0})` : `Participants & Items (${groupOrder.members?.length ?? 0})`}
+          {`Participants & Items (${groupOrder.members?.length ?? 0})`}
         </CardTitle>
       </CardHeader>
       <CardContent class="space-y-4">

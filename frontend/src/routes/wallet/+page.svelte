@@ -132,7 +132,7 @@
 	}
 
 	function txTypeLabel(type: string): string {
-		const mapEn: Record<string, string> = {
+		const map: Record<string, string> = {
 			credit: 'Credit',
 			debit: 'Debit',
 			topup: 'Top-up',
@@ -140,15 +140,6 @@
 			payment: 'Payment',
 			cashback: 'Cashback'
 		};
-		const mapBn: Record<string, string> = {
-			credit: 'জমা',
-			debit: 'খরচ',
-			topup: 'টপ-আপ',
-			refund: 'রিফান্ড',
-			payment: 'পেমেন্ট',
-			cashback: 'ক্যাশব্যাক'
-		};
-		const map = isBn ? mapBn : mapEn;
 		return map[type?.toLowerCase()] || type || (t('transaction'));
 	}
 
@@ -168,9 +159,7 @@
 
 			if (status === 'success') {
 				toast.success(
-					isBn
-						? `${methodLabel}পেমেন্ট সফল হয়েছে! ${amount ? `৳${amount}` : ''} ওয়ালেটে যোগ হয়েছে (TrxID: ${trxID || ''})`
-						: `${methodLabel}payment successful! ${amount ? `৳${amount}` : ''} credited to your wallet (TrxID: ${trxID || ''})`
+					`${methodLabel}payment successful! ${amount ? `৳${amount}` : ''} credited to your wallet (TrxID: ${trxID || ''})`
 				);
 				await Promise.all([walletStore.fetch(), walletStore.fetchTransactions()]);
 				window.history.replaceState({}, '', window.location.pathname);
@@ -180,9 +169,7 @@
 			} else if (status === 'failed') {
 				const errMsg = urlParams.get('error') || '';
 				toast.error(
-					isBn
-						? `${methodLabel}পেমেন্ট সম্পন্ন করা যায়নি ${errMsg ? `(${errMsg})` : ''}`
-						: `${methodLabel}payment failed ${errMsg ? `(${errMsg})` : ''}`
+					`${methodLabel}payment failed ${errMsg ? `(${errMsg})` : ''}`
 				);
 				window.history.replaceState({}, '', window.location.pathname);
 			}
@@ -211,11 +198,11 @@
 			{#if auth.isLoggedIn}
 				<div class="flex items-center gap-1.5 overflow-x-auto pb-1 max-w-full">
 					{#each [
-						{ id: 'overview', en: 'Overview & Top-Up', bn: 'ব্যালেন্স ও টপ-আপ', icon: Wallet },
-						{ id: 'savings', en: 'Savings & Round-Up', bn: 'সেভিংস ও রাউন্ড-আপ', icon: PiggyBank },
-						{ id: 'autopay', en: 'Auto Top-Up & PayLater', bn: 'অটো টপ-আপ ও BNPL', icon: Zap },
-						{ id: 'splits', en: 'Bill Splitting', bn: 'বিল স্প্লিট', icon: Users },
-						{ id: 'coach', en: 'AI Coach & Bundles', bn: 'AI কোচ ও বান্ডেল', icon: Sparkles }
+						{ id: 'overview', en: 'Overview & Top-Up', bn: '', icon: Wallet },
+						{ id: 'savings', en: 'Savings & Round-Up', bn: '', icon: PiggyBank },
+						{ id: 'autopay', en: 'Auto Top-Up & PayLater', bn: '', icon: Zap },
+						{ id: 'splits', en: 'Bill Splitting', bn: '', icon: Users },
+						{ id: 'coach', en: 'AI Coach & Bundles', bn: '', icon: Sparkles }
 					] as tb}
 						{@const TbIcon = tb.icon}
 						<button

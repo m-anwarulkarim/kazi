@@ -188,7 +188,7 @@
 			const ok = targets.length - fail;
 			if (ok > 0) toast.success(`${okText} (${formatNumber(ok)})`);
 			if (fail > 0)
-				toast.error(tr(`${fail} item(s) failed`, `${formatNumber(fail)}টি আইটেম ব্যর্থ হয়েছে`));
+				toast.error(`${fail} item(s) failed`);
 			if (fail > 0) void poller.refresh(true);
 		} finally {
 			targets.forEach((t) => (busy[t.id] = false));
@@ -199,7 +199,7 @@
 	function bulkRestock(n: number) {
 		void runBulk(
 			(it) => ({ product_id: it.id, change_qty: n, reason: 'restock', notes: `Bulk +${n} restock` }),
-			tr(`+${n} added`, `+${formatNumber(n)} যুক্ত হয়েছে`)
+			`+${n} added`
 		);
 	}
 
@@ -462,10 +462,7 @@
 					</table>
 				</div>
 				<p class="px-4 py-2 border-t border-slate-100 text-[11px] text-slate-400">
-					{tr(
-						`Showing ${visible.length} of ${items.length} • ${summary.units} units in stock`,
-						`${formatNumber(items.length)}টির মধ্যে ${formatNumber(visible.length)}টি দেখাচ্ছে • মোট ${formatNumber(summary.units)} ইউনিট স্টকে`
-					)}
+					{`Showing ${visible.length} of ${items.length} • ${summary.units} units in stock`}
 				</p>
 			{/if}
 		</div>
@@ -491,9 +488,6 @@
 	oncancel={() => (confirmOosOpen = false)}
 >
 	<p class="text-sm text-slate-600">
-		{tr(
-			`Stock of ${selectedTracked} tracked item(s) will be set to 0 and customers will not be able to order them.`,
-			`${formatNumber(selectedTracked)}টি ট্র্যাকড আইটেমের স্টক ০ হবে এবং কাস্টমার অর্ডার করতে পারবে না।`
-		)}
+		{`Stock of ${selectedTracked} tracked item(s) will be set to 0 and customers will not be able to order them.`}
 	</p>
 </ConfirmDialog>

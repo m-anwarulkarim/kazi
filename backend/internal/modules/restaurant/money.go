@@ -10,7 +10,7 @@ func restoFixToPaisa(bdt float64) int64 {
 }
 
 // restoFixValidBDT reports whether v is a finite, non-negative amount below a sane ceiling
-// (৳10 crore) so it cannot overflow int64 paisa or sneak in NaN/Inf.
+// (BDT 100,000,000) so it cannot overflow int64 paisa or sneak in NaN/Inf.
 func restoFixValidBDT(v float64) bool {
 	return !math.IsNaN(v) && !math.IsInf(v, 0) && v >= 0 && v <= 100_000_000
 }

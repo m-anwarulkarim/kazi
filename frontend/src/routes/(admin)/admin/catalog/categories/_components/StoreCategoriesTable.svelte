@@ -169,8 +169,8 @@
                     type="button"
                     onclick={() => handleQuickSortStore(cat, -1)}
                     disabled={cat.sort_order <= 0 || sortingId === cat.id}
-                    aria-label="ক্রম কমান"
-                    title="আগে দেখান (-1)"
+                    aria-label="Move up"
+                    title="Show earlier (-1)"
                     class="w-6 h-6 rounded-lg flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 hover:text-[#5B4DFF] disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer"
                   >
                     <Minus class="w-3 h-3" />
@@ -192,8 +192,8 @@
                     type="button"
                     onclick={() => handleQuickSortStore(cat, 1)}
                     disabled={sortingId === cat.id}
-                    aria-label="ক্রম বাড়ান"
-                    title="পরে দেখান (+1)"
+                    aria-label="Move down"
+                    title="Show later (+1)"
                     class="w-6 h-6 rounded-lg flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 hover:text-[#5B4DFF] disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer"
                   >
                     <Plus class="w-3 h-3" />

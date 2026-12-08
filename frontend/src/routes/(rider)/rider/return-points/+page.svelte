@@ -28,7 +28,7 @@
 	function openInMaps(lat: number, lng: number, name: string) {
 		const url = `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}&travelmode=driving`;
 		window.open(url, '_blank');
-		toast.info(bn ? `${name} এর দিকনির্দেশনা খোলা হচ্ছে` : `Opening directions to ${name}`);
+		toast.info(`Opening directions to ${name}`);
 	}
 
 	onMount(loadPoints);
@@ -37,10 +37,10 @@
 <div class="space-y-5 max-w-3xl">
 	<div>
 		<h1 class="text-lg font-black text-slate-900 tracking-tight">
-			{bn ? 'রিটার্ন পয়েন্টসমূহ' : 'Return Points'}
+			{'Return Points'}
 		</h1>
 		<p class="text-xs text-slate-500 mt-0.5">
-			{bn ? 'ডেলিভারি শেষে এখানে ফিরে আসুন' : 'Return here after completing deliveries'}
+			{'Return here after completing deliveries'}
 		</p>
 	</div>
 
@@ -53,9 +53,9 @@
 			<div class="w-14 h-14 rounded-2xl bg-slate-100 flex items-center justify-center mb-3">
 				<MapPinned class="w-6 h-6 text-slate-400" />
 			</div>
-			<p class="text-sm font-bold text-slate-700">{bn ? 'কোনো রিটার্ন পয়েন্ট নেই' : 'No return points available'}</p>
+			<p class="text-sm font-bold text-slate-700">{'No return points available'}</p>
 			<p class="text-xs text-slate-500 mt-1 max-w-xs">
-				{bn ? 'আপনার জোনে এখনো কোনো রিটার্ন পয়েন্ট সেট করা হয়নি' : 'No return points configured for your zone yet'}
+				{'No return points configured for your zone yet'}
 			</p>
 		</div>
 	{:else}
@@ -81,16 +81,16 @@
 									{point.current_drivers >= point.capacity ? 'text-rose-600' : 'text-emerald-600'}">
 									<Users class="w-3 h-3" />
 									{point.current_drivers}/{point.capacity}
-									{bn ? ' জন ড্রাইভার' : ' drivers'}
+									{' drivers'}
 								</span>
 
 								{#if point.current_drivers >= point.capacity}
 									<span class="text-[10px] font-bold text-rose-500 bg-rose-50 px-2 py-0.5 rounded-full">
-										{bn ? 'পূর্ণ' : 'FULL'}
+										{'FULL'}
 									</span>
 								{:else}
 									<span class="text-[10px] font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">
-										{bn ? 'খালি আছে' : 'OPEN'}
+										{'OPEN'}
 									</span>
 								{/if}
 							</div>

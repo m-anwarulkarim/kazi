@@ -89,22 +89,22 @@
   let aiExplanation = $state<string>("");
 
   const quickSuggestions = [
-    { bn: "কম তেলের কাচ্চি", en: "Low-oil Kacchi" },
-    { bn: "বাজেট বিরিয়ানি", en: "Budget Biryani" },
-    { bn: "স্বাস্থ্যকর সালাদ", en: "Healthy Salad" },
-    { bn: "গরমে ঠাণ্ডা শরবত", en: "Cold Drinks & Juice" },
-    { bn: "স্পাইসি চিকেন বার্গার", en: "Spicy Chicken Burger" },
+    { bn: '', en: "Low-oil Kacchi" },
+    { bn: '', en: "Budget Biryani" },
+    { bn: '', en: "Healthy Salad" },
+    { bn: '', en: "Cold Drinks & Juice" },
+    { bn: '', en: "Spicy Chicken Burger" },
   ];
 
   const initialSuggestions = [
-    { bn: "বিরিয়ানি", en: "Biryani" },
-    { bn: "বার্গার", en: "Burger" },
-    { bn: "পিজ্জা", en: "Pizza" },
-    { bn: "চিকেন", en: "Chicken" },
-    { bn: "কাচ্চি", en: "Kacchi" },
-    { bn: "ফ্রাইড রাইস", en: "Fried Rice" },
-    { bn: "শর্মা", en: "Shawarma" },
-    { bn: "কফি", en: "Coffee" },
+    { bn: '', en: "Biryani" },
+    { bn: '', en: "Burger" },
+    { bn: '', en: "Pizza" },
+    { bn: '', en: "Chicken" },
+    { bn: '', en: "Kacchi" },
+    { bn: '', en: "Fried Rice" },
+    { bn: '', en: "Shawarma" },
+    { bn: '', en: "Coffee" },
   ];
 
   let displayExplanation = $derived.by(() => {
@@ -283,9 +283,7 @@
       query = q;
       searched = true;
       aiIntent = null;
-      aiExplanation = i18n.isBangla
-        ? `ছবি থেকে AI শনাক্ত করেছে: ${foods.slice(0, 4).join(", ")}`
-        : `AI detected from photo: ${foods.slice(0, 4).join(", ")}`;
+      aiExplanation = `AI detected from photo: ${foods.slice(0, 4).join(", ")}`;
 
       const prodHits = Array.isArray(result?.products?.hits) ? result.products.hits : [];
       const merchHits = Array.isArray(result?.merchants?.hits) ? result.merchants.hits : [];
@@ -300,9 +298,7 @@
       }
 
       toast.success(
-        i18n.isBangla
-          ? `AI শনাক্ত করেছে: ${foods.slice(0, 3).join(", ")}`
-          : `AI detected: ${foods.slice(0, 3).join(", ")}`
+        `AI detected: ${foods.slice(0, 3).join(", ")}`
       );
     } catch {
       toast.error(t('ai_analysis_failed'));
@@ -578,7 +574,7 @@
         <Sparkles
           class="w-3.5 h-3.5 {isAIMode ? 'text-violet-600 animate-pulse' : ''}"
         />
-        <span>{i18n.isBangla ? `AI স্মার্ট সার্চ: ${isAIMode ? "চালু" : "বন্ধ"}` : `AI Smart Search: ${isAIMode ? "ON" : "OFF"}`}</span>
+        <span>{`AI Smart Search: ${isAIMode ? "ON" : "OFF"}`}</span>
       </button>
     </div>
 

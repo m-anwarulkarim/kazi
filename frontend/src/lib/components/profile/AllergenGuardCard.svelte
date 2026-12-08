@@ -9,29 +9,29 @@
 	let isBn = $derived(i18n.isBangla);
 
 	const COMMON_ALLERGENS = [
-		{ id: 'peanuts', en: 'Peanuts', bn: 'চিনাবাদাম' },
-		{ id: 'tree_nuts', en: 'Tree Nuts', bn: 'কাঠবাদাম/কাজু' },
-		{ id: 'dairy', en: 'Dairy / Milk', bn: 'দুধ ও দুগ্ধজাত' },
-		{ id: 'shellfish', en: 'Shellfish / Prawn', bn: 'চিংড়ি / শেলফিশ' },
-		{ id: 'gluten', en: 'Gluten / Wheat', bn: 'গ্লুটেন / গম' },
-		{ id: 'egg', en: 'Eggs', bn: 'ডিম' },
-		{ id: 'soy', en: 'Soy', bn: 'সয়া' },
-		{ id: 'fish', en: 'Fish', bn: 'মাছ' },
-		{ id: 'sesame', en: 'Sesame', bn: 'তিল' },
-		{ id: 'celery', en: 'Celery', bn: 'সেলারি' },
-		{ id: 'mustard', en: 'Mustard', bn: 'সরিষা' },
-		{ id: 'lupin', en: 'Lupin', bn: 'লুপিন' },
-		{ id: 'molluscs', en: 'Molluscs', bn: 'ঝিনুক / শামুকজাত' },
-		{ id: 'crustaceans', en: 'Crustaceans', bn: 'চিংড়ি / কাঁকড়া' },
-		{ id: 'sulphites', en: 'Sulphites', bn: 'সালফাইট' }
+		{ id: 'peanuts', en: 'Peanuts', bn: '' },
+		{ id: 'tree_nuts', en: 'Tree Nuts', bn: '' },
+		{ id: 'dairy', en: 'Dairy / Milk', bn: '' },
+		{ id: 'shellfish', en: 'Shellfish / Prawn', bn: '' },
+		{ id: 'gluten', en: 'Gluten / Wheat', bn: '' },
+		{ id: 'egg', en: 'Eggs', bn: '' },
+		{ id: 'soy', en: 'Soy', bn: '' },
+		{ id: 'fish', en: 'Fish', bn: '' },
+		{ id: 'sesame', en: 'Sesame', bn: '' },
+		{ id: 'celery', en: 'Celery', bn: '' },
+		{ id: 'mustard', en: 'Mustard', bn: '' },
+		{ id: 'lupin', en: 'Lupin', bn: '' },
+		{ id: 'molluscs', en: 'Molluscs', bn: '' },
+		{ id: 'crustaceans', en: 'Crustaceans', bn: '' },
+		{ id: 'sulphites', en: 'Sulphites', bn: '' }
 	];
 
 	const DIETARY_OPTS = [
-		{ id: 'halal', en: 'Halal Only', bn: 'হালাল' },
-		{ id: 'vegetarian', en: 'Vegetarian', bn: 'নিরামিষ' },
-		{ id: 'vegan', en: 'Vegan', bn: 'ভিগান' },
-		{ id: 'low_sugar', en: 'Low Sugar', bn: 'কম চিনি' },
-		{ id: 'keto', en: 'Keto Friendly', bn: 'কিটো' }
+		{ id: 'halal', en: 'Halal Only', bn: '' },
+		{ id: 'vegetarian', en: 'Vegetarian', bn: '' },
+		{ id: 'vegan', en: 'Vegan', bn: '' },
+		{ id: 'low_sugar', en: 'Low Sugar', bn: '' },
+		{ id: 'keto', en: 'Keto Friendly', bn: '' }
 	];
 
 	let loading = $state(true);

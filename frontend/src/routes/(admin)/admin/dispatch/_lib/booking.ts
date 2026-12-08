@@ -97,15 +97,11 @@ export interface ApiResult<T> {
 /* Text / number helpers                                               */
 /* ------------------------------------------------------------------ */
 
-const BN_TO_ASCII: Record<string, string> = {
-	'০': '0', '১': '1', '২': '2', '৩': '3', '৪': '4', '৫': '5', '৬': '6', '৭': '7', '৮': '8', '৯': '9'
-};
-
 export function toAsciiDigits(s: string): string {
-	return s.replace(/[০-৯]/g, (d) => BN_TO_ASCII[d] ?? d);
+	return s.replace(/[\u09E6-\u09EF]/g, (d) => String(d.charCodeAt(0) - 0x09e6));
 }
 
-/** "English | বাংলা" -> the half for the active locale. */
+/** "English | Bangla" -> the half for the active locale. */
 export function localizeMessage(msg: unknown, isBn: boolean): string {
 	const s = typeof msg === 'string' ? msg : '';
 	const idx = s.indexOf(' | ');
@@ -148,14 +144,13 @@ export function placeHasCoords(p: Place): boolean {
 
 export function formatAge(sec: number | null | undefined, isBn: boolean): string {
 	if (sec === null || sec === undefined || !Number.isFinite(sec)) return t('unknown');
-	const toBn = (n: number) => (isBn ? String(n).replace(/\d/g, (d) => '০১২৩৪৫৬৭৮৯'[Number(d)]) : String(n));
 	if (sec < 60) return t('just_now');
 	const m = Math.floor(sec / 60);
-	if (m < 60) return isBn ? `${toBn(m)} মি. আগে` : `${m} min ago`;
+	if (m < 60) return `${m} min ago`;
 	const h = Math.floor(m / 60);
-	if (h < 24) return isBn ? `${toBn(h)} ঘণ্টা আগে` : `${h} h ago`;
+	if (h < 24) return `${h} h ago`;
 	const d = Math.floor(h / 24);
-	return isBn ? `${toBn(d)} দিন আগে` : `${d} d ago`;
+	return `${d} d ago`;
 }
 
 /* ------------------------------------------------------------------ */
@@ -258,28 +253,17 @@ export function savePrefs(p: BookPrefs) {
 /* Customer message                                                    */
 /* ------------------------------------------------------------------ */
 
-export function buildCustomerMessage(s: BookingSuccess, isBn: boolean): string {
+export function buildCustomerMessage(s: BookingSuccess, _isBn: boolean): string {
 	const fare = s.fareBdt !== null ? `৳${Math.round(s.fareBdt)}` : '';
 	const lines: string[] = [];
-	if (isBn) {
-		lines.push(`আপনার ${s.kind === 'ride' ? 'রাইড' : 'পার্সেল'} বুক হয়েছে।`);
-		if (s.ref) lines.push(`রেফারেন্স: ${s.ref}`);
-		if (s.pickup) lines.push(`পিকআপ: ${s.pickup}`);
-		if (s.dropoff) lines.push(`গন্তব্য: ${s.dropoff}`);
-		if (fare) lines.push(`ভাড়া: ${fare}`);
-		for (const c of s.codes) lines.push(`${c.labelBn}: ${c.value}`);
-		if (s.codes.length) lines.push('এই কোড রাইডার ছাড়া কাউকে দেবেন না।');
-		lines.push('ধন্যবাদ, KAZI');
-	} else {
-		lines.push(`Your ${s.kind === 'ride' ? 'ride' : 'parcel'} is booked.`);
-		if (s.ref) lines.push(`Ref: ${s.ref}`);
-		if (s.pickup) lines.push(`Pickup: ${s.pickup}`);
-		if (s.dropoff) lines.push(`Drop-off: ${s.dropoff}`);
-		if (fare) lines.push(`Fare: ${fare}`);
-		for (const c of s.codes) lines.push(`${c.labelEn}: ${c.value}`);
-		if (s.codes.length) lines.push('Share these codes only with your rider.');
-		lines.push('Thank you, KAZI');
-	}
+	lines.push(`Your ${s.kind === 'ride' ? 'ride' : 'parcel'} is booked.`);
+	if (s.ref) lines.push(`Ref: ${s.ref}`);
+	if (s.pickup) lines.push(`Pickup: ${s.pickup}`);
+	if (s.dropoff) lines.push(`Drop-off: ${s.dropoff}`);
+	if (fare) lines.push(`Fare: ${fare}`);
+	for (const c of s.codes) lines.push(`${c.labelEn}: ${c.value}`);
+	if (s.codes.length) lines.push('Share these codes only with your rider.');
+	lines.push('Thank you, KAZI');
 	return lines.join('\n');
 }
 
@@ -294,10 +278,10 @@ export function buildSuccess(
 		if (v !== undefined && v !== null && String(v) !== '') codes.push({ key, labelEn, labelBn, value: String(v) });
 	};
 	if (kind === 'ride') {
-		add('start_pin', 'Start PIN', 'স্টার্ট পিন', data?.start_pin);
+		add('start_pin', 'Start PIN', 'Start PIN', data?.start_pin);
 	} else {
-		add('pickup_pin', 'Pickup PIN', 'পিকআপ পিন', data?.pickup_pin);
-		add('delivery_otp', 'Delivery OTP', 'ডেলিভারি ওটিপি', data?.delivery_otp);
+		add('pickup_pin', 'Pickup PIN', 'Pickup PIN', data?.pickup_pin);
+		add('delivery_otp', 'Delivery OTP', 'Delivery OTP', data?.delivery_otp);
 	}
 	const fareFromApi = Number(data?.fare_bdt);
 	const customer = data?.customer ?? {};

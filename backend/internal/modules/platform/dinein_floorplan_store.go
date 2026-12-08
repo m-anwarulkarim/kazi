@@ -145,7 +145,7 @@ func (e *fpError) write(w http.ResponseWriter) {
 	for k, v := range e.Extra {
 		detail[k] = v
 	}
-	response.Error(w, e.Status, merchantFixBi(e.En, e.Bn), detail)
+	response.Error(w, e.Status, e.En, detail)
 }
 
 func fpBad(code, en, bn string) *fpError {
@@ -211,33 +211,33 @@ func (s fpSettings) location() *time.Location {
 
 func fpValidateSettings(s *fpSettings) *fpError {
 	if _, err := time.LoadLocation(strings.TrimSpace(s.Timezone)); err != nil || strings.TrimSpace(s.Timezone) == "" {
-		return fpBad("invalid_timezone", "Unknown timezone", "অজানা টাইমজোন")
+		return fpBad("invalid_timezone", "Unknown timezone", "")
 	}
 	s.Timezone = strings.TrimSpace(s.Timezone)
 	switch s.SlotIntervalMin {
 	case 10, 15, 20, 30, 60:
 	default:
-		return fpBad("invalid_interval", "Slot interval must be 10, 15, 20, 30 or 60 minutes", "স্লটের ব্যবধান ১০, ১৫, ২০, ৩০ বা ৬০ মিনিট হতে হবে")
+		return fpBad("invalid_interval", "Slot interval must be 10, 15, 20, 30 or 60 minutes", "")
 	}
 	if s.BufferMin < 0 || s.BufferMin > 60 {
-		return fpBad("invalid_buffer", "Cleaning buffer must be 0–60 minutes", "পরিষ্কারের সময় ০–৬০ মিনিট হতে হবে")
+		return fpBad("invalid_buffer", "Cleaning buffer must be 0–60 minutes", "")
 	}
 	if s.MaxCoversPerSlot != nil && *s.MaxCoversPerSlot <= 0 {
 		s.MaxCoversPerSlot = nil
 	}
 	if s.MinLeadMin < 0 || s.MinLeadMin > 1440 || s.MaxAdvanceDays < 1 || s.MaxAdvanceDays > 365 ||
 		s.HoldNoShowMin < 0 || s.HoldNoShowMin > 120 || s.MaxPartySize < 1 || s.MaxPartySize > 80 {
-		return fpBad("invalid_limits", "One of the booking limits is out of range", "বুকিংয়ের কোনো একটি সীমা সঠিক নয়")
+		return fpBad("invalid_limits", "One of the booking limits is out of range", "")
 	}
 	if len(s.TurnTimes) == 0 {
 		s.TurnTimes = fpDefaultSettings().TurnTimes
 	}
 	for k, v := range s.TurnTimes {
 		if _, err := strconv.Atoi(k); err != nil && k != "default" {
-			return fpBad("invalid_turn", "Turn-time keys must be party sizes or \"default\"", "টার্ন-টাইমের কী অবশ্যই অতিথির সংখ্যা বা \"default\" হতে হবে")
+			return fpBad("invalid_turn", "Turn-time keys must be party sizes or \"default\"", "")
 		}
 		if v < 15 || v > 480 {
-			return fpBad("invalid_turn", "Turn times must be 15–480 minutes", "টার্ন-টাইম ১৫–৪৮০ মিনিট হতে হবে")
+			return fpBad("invalid_turn", "Turn times must be 15–480 minutes", "")
 		}
 	}
 	if s.ServiceHours == nil {
@@ -251,11 +251,11 @@ func fpValidateSettings(s *fpSettings) *fpError {
 			}
 		}
 		if !valid || len(wins) > 4 {
-			return fpBad("invalid_hours", "Service hours must use mon…sun with at most 4 periods per day", "সার্ভিস সময় mon…sun দিয়ে এবং দিনে সর্বোচ্চ ৪টি ভাগে দিতে হবে")
+			return fpBad("invalid_hours", "Service hours must use mon…sun with at most 4 periods per day", "")
 		}
 		for _, win := range wins {
 			if !fpValidHM(win.Open) || !fpValidHM(win.Close) || win.Open == win.Close {
-				return fpBad("invalid_hours", "Opening and closing times must be HH:MM and different", "খোলা ও বন্ধের সময় HH:MM আকারে এবং আলাদা হতে হবে")
+				return fpBad("invalid_hours", "Opening and closing times must be HH:MM and different", "")
 			}
 		}
 	}
@@ -278,7 +278,7 @@ func fpValidHM(s string) bool {
 // existingAreas/existingTables are this merchant's current IDs.
 func fpNormalizeLayout(in *fpLayout, existingAreas, existingTables map[string]bool) *fpError {
 	if len(in.Areas) > fpMaxAreas {
-		return fpBad("too_many_areas", fmt.Sprintf("At most %d areas", fpMaxAreas), fmt.Sprintf("সর্বোচ্চ %dটি এলাকা রাখা যাবে", fpMaxAreas))
+		return fpBad("too_many_areas", fmt.Sprintf("At most %d areas", fpMaxAreas), "")
 	}
 	tableIDMap := map[string]string{}
 	codes := map[string]bool{}
@@ -289,7 +289,7 @@ func fpNormalizeLayout(in *fpLayout, existingAreas, existingTables map[string]bo
 		a.Name = strings.TrimSpace(a.Name)
 		a.NameBn = strings.TrimSpace(a.NameBn)
 		if a.Name == "" || len([]rune(a.Name)) > 60 || len([]rune(a.NameBn)) > 60 {
-			return fpBad("invalid_area_name", "Every area needs a name (max 60 characters)", "প্রতিটি এলাকার একটি নাম দিন (সর্বোচ্চ ৬০ অক্ষর)")
+			return fpBad("invalid_area_name", "Every area needs a name (max 60 characters)", "")
 		}
 		if a.GridCols == 0 {
 			a.GridCols = 24
@@ -298,7 +298,7 @@ func fpNormalizeLayout(in *fpLayout, existingAreas, existingTables map[string]bo
 			a.GridRows = 16
 		}
 		if a.GridCols < 6 || a.GridCols > 80 || a.GridRows < 6 || a.GridRows > 80 {
-			return fpBad("invalid_grid", "Area grid must be between 6 and 80 cells each way", "এলাকার গ্রিড প্রতিদিকে ৬ থেকে ৮০ ঘরের মধ্যে হতে হবে")
+			return fpBad("invalid_grid", "Area grid must be between 6 and 80 cells each way", "")
 		}
 		a.SortOrder = ai
 		if !existingAreas[a.ID] {
@@ -312,11 +312,11 @@ func fpNormalizeLayout(in *fpLayout, existingAreas, existingTables map[string]bo
 			t.Code = strings.TrimSpace(t.Code)
 			if !fpCodeRe.MatchString(t.Code) {
 				return fpBad("invalid_code", fmt.Sprintf("Table code %q is invalid (letters, numbers, - or _; max 20)", t.Code),
-					fmt.Sprintf("টেবিল কোড %q সঠিক নয় (অক্ষর, সংখ্যা, - বা _; সর্বোচ্চ ২০)", t.Code))
+					"")
 			}
 			key := strings.ToLower(t.Code)
 			if codes[key] {
-				return fpBad("duplicate_code", fmt.Sprintf("Table code %s is used twice", t.Code), fmt.Sprintf("টেবিল কোড %s দুইবার ব্যবহার হয়েছে", t.Code))
+				return fpBad("duplicate_code", fmt.Sprintf("Table code %s is used twice", t.Code), "")
 			}
 			codes[key] = true
 			t.Shape = strings.ToLower(strings.TrimSpace(t.Shape))
@@ -324,30 +324,30 @@ func fpNormalizeLayout(in *fpLayout, existingAreas, existingTables map[string]bo
 				t.Shape = "square"
 			}
 			if !fpShapes[t.Shape] {
-				return fpBad("invalid_shape", "Unknown table shape", "অজানা টেবিলের আকৃতি")
+				return fpBad("invalid_shape", "Unknown table shape", "")
 			}
 			if t.MinCapacity < 1 {
 				t.MinCapacity = 1
 			}
 			if t.MaxCapacity < t.MinCapacity || t.MaxCapacity > 40 {
 				return fpBad("invalid_capacity", fmt.Sprintf("Table %s: seats must be 1–40 and max ≥ min", t.Code),
-					fmt.Sprintf("টেবিল %s: আসন ১–৪০ এবং সর্বোচ্চ ≥ সর্বনিম্ন হতে হবে", t.Code))
+					"")
 			}
 			if !fpRotations[t.Rotation] {
-				return fpBad("invalid_rotation", "Rotation must be 0, 90, 180 or 270", "ঘোরানো ০, ৯০, ১৮০ বা ২৭০ হতে হবে")
+				return fpBad("invalid_rotation", "Rotation must be 0, 90, 180 or 270", "")
 			}
 			if t.W < 1 || t.W > 20 || t.H < 1 || t.H > 20 || t.X < 0 || t.Y < 0 {
-				return fpBad("invalid_size", fmt.Sprintf("Table %s has an invalid size or position", t.Code), fmt.Sprintf("টেবিল %s-এর মাপ বা অবস্থান সঠিক নয়", t.Code))
+				return fpBad("invalid_size", fmt.Sprintf("Table %s has an invalid size or position", t.Code), "")
 			}
 			x, y, w, h := fpFootprint(t.X, t.Y, t.W, t.H, t.Rotation)
 			if x+w > a.GridCols || y+h > a.GridRows {
 				return fpBad("out_of_bounds", fmt.Sprintf("Table %s is outside the %s floor", t.Code, a.Name),
-					fmt.Sprintf("টেবিল %s, %s-এর ফ্লোরের বাইরে চলে গেছে", t.Code, a.Name))
+					"")
 			}
 			r := [4]int{x, y, w, h}
 			for _, o := range rects {
 				if fpRectsOverlap(r, o) {
-					return fpBad("tables_overlap", fmt.Sprintf("Table %s overlaps another table", t.Code), fmt.Sprintf("টেবিল %s অন্য টেবিলের উপর পড়েছে", t.Code))
+					return fpBad("tables_overlap", fmt.Sprintf("Table %s overlaps another table", t.Code), "")
 				}
 			}
 			rects = append(rects, r)
@@ -378,14 +378,14 @@ func fpNormalizeLayout(in *fpLayout, existingAreas, existingTables map[string]bo
 			o.Kind = strings.ToLower(strings.TrimSpace(o.Kind))
 			o.Label = strings.TrimSpace(o.Label)
 			if !fpObjectKinds[o.Kind] || len([]rune(o.Label)) > 40 || !fpRotations[o.Rotation] {
-				return fpBad("invalid_object", "A floor object is invalid", "একটি ফ্লোর অবজেক্ট সঠিক নয়")
+				return fpBad("invalid_object", "A floor object is invalid", "")
 			}
 			if o.W < 1 || o.H < 1 || o.X < 0 || o.Y < 0 {
-				return fpBad("invalid_object", "A floor object has an invalid size", "একটি ফ্লোর অবজেক্টের মাপ সঠিক নয়")
+				return fpBad("invalid_object", "A floor object has an invalid size", "")
 			}
 			x, y, w, h := fpFootprint(o.X, o.Y, o.W, o.H, o.Rotation)
 			if x+w > a.GridCols || y+h > a.GridRows {
-				return fpBad("out_of_bounds", fmt.Sprintf("An object is outside the %s floor", a.Name), fmt.Sprintf("একটি অবজেক্ট %s-এর ফ্লোরের বাইরে", a.Name))
+				return fpBad("out_of_bounds", fmt.Sprintf("An object is outside the %s floor", a.Name), "")
 			}
 			o.ID = uuid.New().String()
 			o.AreaID = a.ID
@@ -393,11 +393,11 @@ func fpNormalizeLayout(in *fpLayout, existingAreas, existingTables map[string]bo
 	}
 	if nTables > fpMaxTables || nObjects > fpMaxObjects {
 		return fpBad("too_many_items", fmt.Sprintf("At most %d tables and %d objects", fpMaxTables, fpMaxObjects),
-			fmt.Sprintf("সর্বোচ্চ %dটি টেবিল ও %dটি অবজেক্ট রাখা যাবে", fpMaxTables, fpMaxObjects))
+			"")
 	}
 
 	if len(in.Combinations) > fpMaxCombos {
-		return fpBad("too_many_combos", fmt.Sprintf("At most %d table combinations", fpMaxCombos), fmt.Sprintf("সর্বোচ্চ %dটি টেবিল জোড়া রাখা যাবে", fpMaxCombos))
+		return fpBad("too_many_combos", fmt.Sprintf("At most %d table combinations", fpMaxCombos), "")
 	}
 	areaOf := map[string]string{}
 	capOf := map[string]int{}
@@ -425,11 +425,11 @@ func fpNormalizeLayout(in *fpLayout, existingAreas, existingTables map[string]bo
 			continue // a table in this combo was removed — drop the combo quietly
 		}
 		if len(ids) > 6 {
-			return fpBad("invalid_combo", "A combination can join at most 6 tables", "একটি জোড়ায় সর্বোচ্চ ৬টি টেবিল থাকতে পারে")
+			return fpBad("invalid_combo", "A combination can join at most 6 tables", "")
 		}
 		for _, id := range ids[1:] {
 			if areaOf[id] != areaOf[ids[0]] {
-				return fpBad("invalid_combo", "Joined tables must be in the same area", "জোড়া দেওয়া টেবিলগুলো একই এলাকায় থাকতে হবে")
+				return fpBad("invalid_combo", "Joined tables must be in the same area", "")
 			}
 		}
 		sort.Strings(ids)
@@ -440,7 +440,7 @@ func fpNormalizeLayout(in *fpLayout, existingAreas, existingTables map[string]bo
 			c.MinCapacity = 1
 		}
 		if c.MaxCapacity < c.MinCapacity || c.MaxCapacity > 80 {
-			return fpBad("invalid_combo", "Combination seats must be valid (max ≥ min, ≤ 80)", "জোড়ার আসন সংখ্যা সঠিক নয় (সর্বোচ্চ ≥ সর্বনিম্ন, ≤ ৮০)")
+			return fpBad("invalid_combo", "Combination seats must be valid (max ≥ min, ≤ 80)", "")
 		}
 		c.TableIDs = ids
 		c.ID = uuid.New().String()
@@ -720,7 +720,7 @@ func (h *Handler) fpSaveLayout(ctx context.Context, mid uuid.UUID, in fpLayout, 
 				}
 				ferr = &fpError{Status: http.StatusConflict, Code: "tables_in_use",
 					En:    "Some removed tables still have upcoming reservations",
-					Bn:    "মুছে ফেলা কিছু টেবিলে এখনো আসন্ন রিজার্ভেশন আছে",
+					Bn:    "",
 					Extra: map[string]interface{}{"reservations": list}}
 				return ferr
 			}
@@ -813,7 +813,7 @@ func (h *Handler) fpSaveLayout(ctx context.Context, mid uuid.UUID, in fpLayout, 
 	if err != nil {
 		merchantFixLog("floorplan.save", err)
 		return &fpError{Status: http.StatusInternalServerError, Code: "internal",
-			En: "Could not save the floor plan. Please try again.", Bn: "ফ্লোর প্ল্যান সেভ করা যায়নি। আবার চেষ্টা করুন।"}
+			En: "Could not save the floor plan. Please try again.", Bn: ""}
 	}
 	return nil
 }

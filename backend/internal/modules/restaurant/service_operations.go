@@ -215,15 +215,15 @@ func (s *restaurantService) RespondToReview(ctx context.Context, merchantID, rev
 func (s *restaurantService) CreateMerchantCategory(ctx context.Context, merchantID uuid.UUID, req *CreateCategoryRequest) (*models.ProductCategory, error) {
 	pol := resolveEffectiveMerchantCategoryPolicy(ctx, s.db, merchantID)
 	if pol.EffectiveMode == "read_only" {
-		return nil, restoFixUserErrCode(http.StatusForbidden, "category_read_only", "অ্যাডমিন পলিসি অনুযায়ী এই স্টোরে নতুন ক্যাটাগরি তৈরি করা বন্ধ রয়েছে। বিদ্যমান ক্যাটাগরিতে ডিশ যোগ করুন।")
+		return nil, restoFixUserErrCode(http.StatusForbidden, "category_read_only", "Creating new categories is disabled for this store by admin policy. Please add dishes to an existing category.")
 	}
 	isRoot := req.ParentID == nil || *req.ParentID == uuid.Nil
 	if isRoot && !pol.CanCreateRoot {
-		return nil, restoFixUserErrCode(http.StatusForbidden, "root_category_restricted", "রুট ক্যাটাগরি শুধুমাত্র অ্যাডমিন তৈরি করতে পারবেন। অনুগ্রহ করে একটি প্যারেন্ট রুট ক্যাটাগরি সিলেক্ট করে তার আন্ডারে সাব-ক্যাটাগরি তৈরি করুন।")
+		return nil, restoFixUserErrCode(http.StatusForbidden, "root_category_restricted", "Only admins can create root categories. Please select a parent root category to create a subcategory under it.")
 	}
 	if !isRoot {
 		if err := s.repo.ValidateCategoryOwnership(ctx, merchantID, *req.ParentID); err != nil {
-			return nil, restoFixUserErrCode(http.StatusBadRequest, "invalid_parent", "নির্বাচিত প্যারেন্ট ক্যাটাগরিটি সঠিক নয়")
+			return nil, restoFixUserErrCode(http.StatusBadRequest, "invalid_parent", "The selected parent category is invalid.")
 		}
 	}
 	slugBase := strings.TrimSpace(req.Slug)
@@ -261,15 +261,15 @@ func (s *restaurantService) CreateMerchantCategory(ctx context.Context, merchant
 func (s *restaurantService) UpdateMerchantCategory(ctx context.Context, merchantID, catID uuid.UUID, req *UpdateCategoryRequest) error {
 	pol := resolveEffectiveMerchantCategoryPolicy(ctx, s.db, merchantID)
 	if pol.EffectiveMode == "read_only" {
-		return restoFixUserErrCode(http.StatusForbidden, "category_read_only", "অ্যাডমিন পলিসি অনুযায়ী ক্যাটাগরি এডিট করা বর্তমানে বন্ধ রয়েছে।")
+		return restoFixUserErrCode(http.StatusForbidden, "category_read_only", "Editing categories is currently disabled by admin policy.")
 	}
 
 	var existing models.ProductCategory
 	if err := s.db.WithContext(ctx).Where("id = ? AND merchant_id = ?", catID, merchantID).First(&existing).Error; err != nil {
-		return restoFixUserErrCode(http.StatusNotFound, "category_not_found", "ক্যাটাগরিটি পাওয়া যায়নি")
+		return restoFixUserErrCode(http.StatusNotFound, "category_not_found", "Category not found.")
 	}
 	if isCategoryProtectedFromMerchant(&existing, pol) {
-		return restoFixUserErrCode(http.StatusForbidden, "category_locked", "এই রুট ক্যাটাগরিটি অ্যাডমিন দ্বারা সুরক্ষিত — এটি এডিট করা যাবে না। তবে এর আন্ডারে আপনি সাব-ক্যাটাগরি যোগ করতে পারবেন।")
+		return restoFixUserErrCode(http.StatusForbidden, "category_locked", "This root category is protected by admin and cannot be edited. You can still add subcategories under it.")
 	}
 
 	updates := make(map[string]interface{})
@@ -293,15 +293,15 @@ func (s *restaurantService) UpdateMerchantCategory(ctx context.Context, merchant
 	if req.ParentID != nil {
 		if *req.ParentID == uuid.Nil {
 			if !pol.CanCreateRoot {
-				return restoFixUserErrCode(http.StatusForbidden, "root_category_restricted", "সাব-ক্যাটাগরিকে রুট লেভেলে নেওয়া যাবে না — একটি প্যারেন্ট ক্যাটাগরি নির্বাচন করুন।")
+				return restoFixUserErrCode(http.StatusForbidden, "root_category_restricted", "A subcategory cannot be moved to root level — please select a parent category.")
 			}
 			updates["parent_id"] = nil
 		} else {
 			if err := s.repo.ValidateCategoryOwnership(ctx, merchantID, *req.ParentID); err != nil {
-				return restoFixUserErrCode(http.StatusBadRequest, "invalid_parent", "নির্বাচিত প্যারেন্ট ক্যাটাগরিটি সঠিক নয়")
+				return restoFixUserErrCode(http.StatusBadRequest, "invalid_parent", "The selected parent category is invalid.")
 			}
 			if err := s.repo.CheckCircularRef(ctx, catID, *req.ParentID); err != nil {
-				return restoFixUserErrCode(http.StatusBadRequest, "circular_parent", "একটি ক্যাটাগরিকে তার নিজের সাব-ক্যাটাগরির নিচে রাখা যাবে না")
+				return restoFixUserErrCode(http.StatusBadRequest, "circular_parent", "A category cannot be placed under its own subcategory.")
 			}
 			updates["parent_id"] = *req.ParentID
 		}
@@ -325,14 +325,14 @@ func (s *restaurantService) UpdateMerchantCategory(ctx context.Context, merchant
 func (s *restaurantService) DeleteMerchantCategory(ctx context.Context, merchantID, catID uuid.UUID) error {
 	pol := resolveEffectiveMerchantCategoryPolicy(ctx, s.db, merchantID)
 	if pol.EffectiveMode == "read_only" {
-		return restoFixUserErrCode(http.StatusForbidden, "category_read_only", "অ্যাডমিন পলিসি অনুযায়ী ক্যাটাগরি মুছে ফেলা বন্ধ রয়েছে।")
+		return restoFixUserErrCode(http.StatusForbidden, "category_read_only", "Deleting categories is disabled by admin policy.")
 	}
 	var existing models.ProductCategory
 	if err := s.db.WithContext(ctx).Where("id = ? AND merchant_id = ?", catID, merchantID).First(&existing).Error; err != nil {
-		return restoFixUserErrCode(http.StatusNotFound, "category_not_found", "ক্যাটাগরিটি পাওয়া যায়নি")
+		return restoFixUserErrCode(http.StatusNotFound, "category_not_found", "Category not found.")
 	}
 	if isCategoryProtectedFromMerchant(&existing, pol) {
-		return restoFixUserErrCode(http.StatusForbidden, "category_locked", "অ্যাডমিন দ্বারা নির্ধারিত বা লক করা রুট ক্যাটাগরি মুছে ফেলা যাবে না।")
+		return restoFixUserErrCode(http.StatusForbidden, "category_locked", "Admin-assigned or locked root categories cannot be deleted.")
 	}
 	if err := s.repo.DeleteCategoryTree(ctx, merchantID, catID); err != nil {
 		return err

@@ -142,20 +142,19 @@ export function normalizeOrderType(v: unknown): OrderType {
 
 /** Human label for a status in the active language (never shows raw codes). */
 export function statusLabel(s: OrderStatus | string): string {
-	const m: Record<string, [string, string]> = {
-		PLACED: ['New order', 'নতুন অর্ডার'],
-		NEGOTIATING: ['Negotiating Deal', 'বিকল্প অফার চলছে'],
-		ACCEPTED_BY_RESTAURANT: ['Accepted', 'গৃহীত'],
-		PREPARING: ['Preparing', 'রান্না চলছে'],
-		READY_FOR_PICKUP: ['Ready', 'প্রস্তুত'],
-		PICKED_UP: ['Picked up', 'রাইডার নিয়েছে'],
-		ON_THE_WAY: ['On the way', 'পথে আছে'],
-		DELIVERED: ['Delivered', 'ডেলিভারি সম্পন্ন'],
-		CANCELLED: ['Cancelled', 'বাতিল'],
-		REFUNDED: ['Refunded', 'রিফান্ড']
+	const m: Record<string, string> = {
+		PLACED: 'New order',
+		NEGOTIATING: 'Negotiating Deal',
+		ACCEPTED_BY_RESTAURANT: 'Accepted',
+		PREPARING: 'Preparing',
+		READY_FOR_PICKUP: 'Ready',
+		PICKED_UP: 'Picked up',
+		ON_THE_WAY: 'On the way',
+		DELIVERED: 'Delivered',
+		CANCELLED: 'Cancelled',
+		REFUNDED: 'Refunded'
 	};
-	const pair = m[s];
-	return pair ? tr(pair[0], pair[1]) : String(s);
+	return m[s] ?? String(s);
 }
 
 export function orderTypeLabel(orderType: OrderType): string {
@@ -338,10 +337,7 @@ export class MerchantOrderStore {
 					});
 				}
 				toast.success(
-					tr(
-						`Auto-printed ticket for order #${order.order_number}`,
-						`অর্ডার #${order.order_number} এর টিকিট স্বয়ংক্রিয় প্রিন্ট করা হয়েছে`
-					)
+					`Auto-printed ticket for order #${order.order_number}`
 				);
 			} catch (err) {
 				console.warn('[AutoPrint] Failed to auto-print order:', order.id, err);
@@ -369,8 +365,8 @@ export class MerchantOrderStore {
 		sound.chime();
 		toast.info(
 			fresh.length > 1
-				? tr(`${fresh.length} new orders received!`, `${i18n.formatNumber(fresh.length)}টি নতুন অর্ডার এসেছে!`)
-				: tr(`New order #${fresh[0].order_number}`, `নতুন অর্ডার #${fresh[0].order_number}`)
+				? `${fresh.length} new orders received!`
+				: `New order #${fresh[0].order_number}`
 		);
 	}
 
@@ -525,10 +521,7 @@ export class OrderActions {
 				});
 				this.store.patch(order.id, { raw_status: 'negotiating', status: 'NEGOTIATING' });
 				toast.success(
-					tr(
-						`Special substitute deal proposed for order #${order.order_number}!`,
-						`অর্ডার #${order.order_number} এর জন্য বিকল্প অফার কাস্টমারকে পাঠানো হয়েছে!`
-					)
+					`Special substitute deal proposed for order #${order.order_number}!`
 				);
 				this.substituteTarget = null;
 				void this.store.refresh(false);
@@ -551,10 +544,7 @@ export class OrderActions {
 				});
 				this.store.patch(order.id, { raw_status: 'confirmed', status: 'ACCEPTED_BY_RESTAURANT' });
 				toast.success(
-					tr(
-						`Customer choice confirmed for order #${order.order_number}!`,
-						`কাস্টমারের পছন্দের বিকল্প নিশ্চিত করা হয়েছে!`
-					)
+					`Customer choice confirmed for order #${order.order_number}!`
 				);
 				void this.store.refresh(false);
 				return { ok: true };
@@ -575,7 +565,7 @@ export class OrderActions {
 		return this.setStatus(
 			order,
 			'confirmed',
-			tr(`Order #${order.order_number} accepted`, `অর্ডার #${order.order_number} গ্রহণ করা হয়েছে`)
+			`Order #${order.order_number} accepted`
 		);
 	}
 
@@ -585,8 +575,8 @@ export class OrderActions {
 			order,
 			'preparing',
 			fromPending
-				? tr(`Order #${order.order_number} accepted — cooking started`, `অর্ডার #${order.order_number} গ্রহণ — রান্না শুরু`)
-				: tr(`Cooking started for #${order.order_number}`, `#${order.order_number} এর রান্না শুরু`)
+				? `Order #${order.order_number} accepted — cooking started`
+				: `Cooking started for #${order.order_number}`
 		);
 	}
 
@@ -596,8 +586,8 @@ export class OrderActions {
 			order,
 			'ready',
 			order.requires_rider
-				? tr(`Order #${order.order_number} is ready for the rider`, `অর্ডার #${order.order_number} রাইডারের জন্য প্রস্তুত`)
-				: tr(`Order #${order.order_number} is ready for the customer`, `অর্ডার #${order.order_number} গ্রাহকের জন্য প্রস্তুত`)
+				? `Order #${order.order_number} is ready for the rider`
+				: `Order #${order.order_number} is ready for the customer`
 		);
 	}
 
@@ -607,8 +597,8 @@ export class OrderActions {
 			order,
 			'delivered',
 			order.order_type === 'dine_in'
-				? tr(`Order #${order.order_number} served`, `অর্ডার #${order.order_number} পরিবেশন সম্পন্ন`)
-				: tr(`Order #${order.order_number} collected`, `অর্ডার #${order.order_number} বুঝিয়ে দেওয়া হয়েছে`)
+				? `Order #${order.order_number} served`
+				: `Order #${order.order_number} collected`
 		);
 	}
 
@@ -617,7 +607,7 @@ export class OrderActions {
 		return this.setStatus(
 			order,
 			'cancelled',
-			tr(`Order #${order.order_number} cancelled`, `অর্ডার #${order.order_number} বাতিল করা হয়েছে`),
+			`Order #${order.order_number} cancelled`,
 			reason.trim() || 'Rejected by merchant'
 		);
 	}
@@ -633,7 +623,7 @@ export class OrderActions {
 				const driver = r.data?.driver;
 				const who = driver?.full_name ? ` — ${driver.full_name}${driver.vehicle_number ? ` (${driver.vehicle_number})` : ''}` : '';
 				toast.success(
-					tr(`Rider assigned for #${order.order_number}${who}`, `#${order.order_number} এর জন্য রাইডার নির্ধারিত${who}`)
+					`Rider assigned for #${order.order_number}${who}`
 				);
 				void this.store.refresh(false);
 				return { ok: true as const, assigned: true as const, driver };
@@ -705,7 +695,7 @@ export class TodaySummaryStore {
 			onData: (d) => {
 				if (d) this.data = d;
 			},
-			toMessage: (e) => errorText(e, tr('Could not load today\'s numbers', 'আজকের হিসাব লোড করা যায়নি'))
+			toMessage: (e) => errorText(e, 'Could not load today\'s numbers')
 		});
 	}
 

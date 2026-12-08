@@ -45,9 +45,9 @@ export const PROMO_TYPES: {
 }[] = [
 	{
 		key: 'percentage',
-		titleBn: 'শতাংশ ছাড় (%)',
+		titleBn: '',
 		titleEn: 'Percentage Discount',
-		descBn: 'অর্ডারের মোট মূল্যের ওপর নির্ধারিত শতাংশ ছাড় (যেমন ১৫% বা ২০%)',
+		descBn: '',
 		descEn: 'Discount a percentage off the order total',
 		icon: Percent,
 		accent: '#5B4DFF',
@@ -56,9 +56,9 @@ export const PROMO_TYPES: {
 	},
 	{
 		key: 'flat',
-		titleBn: 'ফ্ল্যাট ছাড় (৳)',
+		titleBn: '',
 		titleEn: 'Flat Amount Off',
-		descBn: 'একটি নির্দিষ্ট পরিমাণ টাকার সরাসরি ছাড় (যেমন ৳৫০ বা ৳১০০ ছাড়)',
+		descBn: '',
 		descEn: 'Fixed cash discount off the total bill',
 		icon: Tag,
 		accent: '#059669',
@@ -67,9 +67,9 @@ export const PROMO_TYPES: {
 	},
 	{
 		key: 'bogo',
-		titleBn: 'BOGO (১টি কিনলে ১টি ফ্রি)',
+		titleBn: '',
 		titleEn: 'BOGO (Buy 1 Get 1)',
-		descBn: 'গ্রাহক ১টি আইটেম কিনলে আরেকটি সমমূল্যের আইটেম ফ্রি পাবে',
+		descBn: '',
 		descEn: 'Customer buys one item and gets another one free',
 		icon: Gift,
 		accent: '#D97706',
@@ -78,9 +78,9 @@ export const PROMO_TYPES: {
 	},
 	{
 		key: 'free_delivery',
-		titleBn: 'ফ্রি হোম ডেলিভারি',
+		titleBn: '',
 		titleEn: 'Free Delivery',
-		descBn: 'গ্রাহকদের সম্পূর্ণ বিনামূল্যে হোম ডেলিভারি অফার করুন',
+		descBn: '',
 		descEn: 'Zero delivery fee for customer orders',
 		icon: Truck,
 		accent: '#0284C7',

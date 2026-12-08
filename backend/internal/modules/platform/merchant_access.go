@@ -152,18 +152,18 @@ func merchantFixFail(w http.ResponseWriter, status int, code, en, bn string) {
 func merchantFixInternal(w http.ResponseWriter, op string, err error) {
 	merchantFixLog(op, err)
 	merchantFixFail(w, http.StatusInternalServerError, "internal",
-		"Something went wrong. Please try again.", "কিছু একটা সমস্যা হয়েছে। আবার চেষ্টা করুন।")
+		"Something went wrong. Please try again.", "")
 }
 
 // merchantFixDeny writes the 400/403 for a caller with no resolvable merchant.
 func merchantFixDeny(w http.ResponseWriter, isAdmin bool) {
 	if isAdmin {
 		merchantFixFail(w, http.StatusBadRequest, "merchant_required",
-			"Admins must name an existing merchant (merchant_id)", "অ্যাডমিনকে একটি বিদ্যমান মার্চেন্ট (merchant_id) উল্লেখ করতে হবে")
+			"Admins must name an existing merchant (merchant_id)", "")
 		return
 	}
 	merchantFixFail(w, http.StatusForbidden, "no_merchant",
-		"No restaurant is linked to this account", "এই অ্যাকাউন্টের সাথে কোনো রেস্টুরেন্ট যুক্ত নেই")
+		"No restaurant is linked to this account", "")
 }
 
 // merchantFixGate returns true when acc resolved to a merchant and its role is allowed; otherwise it
@@ -179,6 +179,6 @@ func merchantFixGate(w http.ResponseWriter, acc merchantFixAccess, allowed ...st
 		}
 	}
 	merchantFixFail(w, http.StatusForbidden, "staff_forbidden",
-		"Your role does not have access to this action", "আপনার ভূমিকার এই কাজের অনুমতি নেই")
+		"Your role does not have access to this action", "")
 	return false
 }

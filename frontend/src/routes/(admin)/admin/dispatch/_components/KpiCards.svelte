@@ -53,7 +53,7 @@
 		</p>
 		<p class="text-2xl font-black text-emerald-700 dark:text-emerald-300 font-mono mt-1">{formatDigits(stats.online_drivers)}</p>
 		<p class="text-[10px] text-muted-foreground">
-			{isBn ? `মোট: ${formatDigits(stats.total_drivers)} · অফলাইন: ${formatDigits(offlineDriverCount)}` : `Total: ${stats.total_drivers} · Offline: ${offlineDriverCount}`}
+			{`Total: ${stats.total_drivers} · Offline: ${offlineDriverCount}`}
 		</p>
 	</button>
 
@@ -85,7 +85,7 @@
 	>
 		<p class="text-[11px] font-bold text-muted-foreground">{t('unassigned_orders')}</p>
 		<p class="text-2xl font-black text-primary font-mono mt-1">{formatDigits(stats.unassigned_orders)}</p>
-		<p class="text-[10px] text-muted-foreground">{isBn ? `চলমান: ${formatDigits(activeOrders)}` : `In flight: ${activeOrders}`}</p>
+		<p class="text-[10px] text-muted-foreground">{`In flight: ${activeOrders}`}</p>
 	</button>
 
 	<button
@@ -101,7 +101,7 @@
 	>
 		<p class="text-[11px] font-bold text-muted-foreground">{t('unassigned_rides')}</p>
 		<p class="text-2xl font-black text-indigo-600 dark:text-indigo-400 font-mono mt-1">{formatDigits(stats.unassigned_rides)}</p>
-		<p class="text-[10px] text-muted-foreground">{isBn ? `চলমান: ${formatDigits(activeRides)}` : `In flight: ${activeRides}`}</p>
+		<p class="text-[10px] text-muted-foreground">{`In flight: ${activeRides}`}</p>
 	</button>
 
 	<button
@@ -117,6 +117,6 @@
 	>
 		<p class="text-[11px] font-bold text-muted-foreground">{t('unassigned_parcels')}</p>
 		<p class="text-2xl font-black text-rose-600 dark:text-rose-400 font-mono mt-1">{formatDigits(stats.unassigned_parcels)}</p>
-		<p class="text-[10px] text-muted-foreground">{isBn ? `চলমান: ${formatDigits(activeParcels)}` : `In flight: ${activeParcels}`}</p>
+		<p class="text-[10px] text-muted-foreground">{`In flight: ${activeParcels}`}</p>
 	</button>
 </div>

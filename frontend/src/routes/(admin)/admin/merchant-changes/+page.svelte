@@ -25,25 +25,25 @@
 	}
 
 	const FIELD_LABELS: Record<string, [string, string]> = {
-		business_name: ['Business name', 'ব্যবসার নাম'],
-		business_type: ['Business type', 'ব্যবসার ধরন'],
-		country_code: ['Country', 'দেশ'],
-		store_phone: ['Store phone', 'স্টোর ফোন'],
-		full_address: ['Address', 'ঠিকানা'],
-		postal_code: ['Postal code', 'পোস্টাল কোড'],
-		state_code: ['State', 'স্টেট'],
-		latitude: ['Latitude', 'অক্ষাংশ'],
-		longitude: ['Longitude', 'দ্রাঘিমাংশ'],
-		logo_url: ['Logo', 'লোগো'],
-		store_photo_url: ['Store photo', 'স্টোরের ছবি'],
-		trade_license: ['Trade license', 'ট্রেড লাইসেন্স'],
+		business_name: ['Business name', 'Business name'],
+		business_type: ['Business type', 'Business type'],
+		country_code: ['Country', 'Country'],
+		store_phone: ['Store phone', 'Store phone'],
+		full_address: ['Address', 'Address'],
+		postal_code: ['Postal code', 'Postal code'],
+		state_code: ['State', 'State'],
+		latitude: ['Latitude', 'Latitude'],
+		longitude: ['Longitude', 'Longitude'],
+		logo_url: ['Logo', 'Logo'],
+		store_photo_url: ['Store photo', 'Store photo'],
+		trade_license: ['Trade license', 'Trade license'],
 		tin_number: ['TIN', 'TIN'],
 		nid_number: ['NID', 'NID'],
-		bank_name: ['Bank', 'ব্যাংক'],
-		bank_account: ['Bank account', 'ব্যাংক অ্যাকাউন্ট'],
-		bank_routing: ['Routing', 'রাউটিং'],
-		mfs_provider: ['MFS provider', 'MFS প্রোভাইডার'],
-		mfs_number: ['MFS number', 'MFS নম্বর']
+		bank_name: ['Bank', 'Bank'],
+		bank_account: ['Bank account', 'Bank account'],
+		bank_routing: ['Routing', 'Routing'],
+		mfs_provider: ['MFS provider', 'MFS provider'],
+		mfs_number: ['MFS number', 'MFS number']
 	};
 	// Sensitive fields get a heads-up so the admin double-checks them.
 	const SENSITIVE = new Set(['bank_name', 'bank_account', 'bank_routing', 'mfs_provider', 'mfs_number', 'nid_number', 'trade_license', 'store_phone']);

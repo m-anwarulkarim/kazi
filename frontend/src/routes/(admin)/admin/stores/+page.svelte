@@ -81,13 +81,13 @@
             "data",
           ]);
         } else {
-          toast.error(res.error || "স্টোর তালিকা লোড করতে সমস্যা হয়েছে");
+          toast.error(res.error || "Failed to load store list");
         }
       } else {
         toast.error(
           getErrorMessage(
             storesResult.reason,
-            "স্টোর তালিকা লোড করতে সমস্যা হয়েছে",
+            "Failed to load store list",
           ),
         );
       }
@@ -110,7 +110,7 @@
         );
       }
     } catch (err) {
-      toast.error(getErrorMessage(err, "তথ্য লোড করতে সমস্যা হয়েছে"));
+      toast.error(getErrorMessage(err, "Failed to load data"));
     } finally {
       loading = false;
     }
@@ -128,7 +128,7 @@
         ]);
       }
     } catch (err) {
-      toast.error(getErrorMessage(err, "স্টোর তালিকা রিফ্রেশ ব্যর্থ হয়েছে"));
+      toast.error(getErrorMessage(err, "Failed to refresh store list"));
     }
   }
 
@@ -335,13 +335,13 @@
       if (res.success) {
         st.status = nextStatus;
         toast.success(
-          `"${st.business_name}" এখন ${nextStatus === "active" ? "সক্রিয়" : "স্থগিত"} করা হয়েছে`,
+          `"${st.business_name}" is now ${nextStatus === "active" ? "active" : "suspended"}`,
         );
       } else {
-        toast.error(res.error || "স্ট্যাটাস পরিবর্তন ব্যর্থ হয়েছে");
+        toast.error(res.error || "Failed to update status");
       }
     } catch (err) {
-      toast.error(getErrorMessage(err, "স্ট্যাটাস পরিবর্তন করা যায়নি"));
+      toast.error(getErrorMessage(err, "Could not update status"));
     } finally {
       togglingId = null;
     }
@@ -469,11 +469,11 @@
       if (modalMode === "create") {
         const res = await api.post<AdminStoreItem>("/admin/stores", payload);
         if (res.success) {
-          toast.success(`"${trimmedName}" সফলভাবে নতুন স্টোর হিসেবে যুক্ত হয়েছে`);
+          toast.success(`"${trimmedName}" added successfully as a new store`);
           modalOpen = false;
           await loadStoresOnly();
         } else {
-          toast.error(res.error || "নতুন স্টোর তৈরি করা যায়নি");
+          toast.error(res.error || "Could not create new store");
         }
       } else if (editingStoreId) {
         const res = await api.put<AdminStoreItem>(
@@ -481,11 +481,11 @@
           payload,
         );
         if (res.success) {
-          toast.success(`"${trimmedName}" এর তথ্য সফলভাবে আপডেট হয়েছে`);
+          toast.success(`"${trimmedName}" updated successfully`);
           modalOpen = false;
           await loadStoresOnly();
         } else {
-          toast.error(res.error || "স্টোর আপডেট করা যায়নি");
+          toast.error(res.error || "Could not update store");
         }
       }
     } catch (err) {
@@ -493,8 +493,8 @@
         getErrorMessage(
           err,
           modalMode === "create"
-            ? "নতুন স্টোর তৈরি করতে ত্রুটি হয়েছে"
-            : "স্টোর আপডেট করতে ত্রুটি হয়েছে",
+            ? "Error creating new store"
+            : "Error updating store",
         ),
       );
     } finally {
@@ -519,14 +519,14 @@
     try {
       const res = await api.delete(`/admin/stores/${target.id}`);
       if (res.success) {
-        toast.success(`"${target.business_name}" সফলভাবে বন্ধ/ডিলিট করা হয়েছে`);
+        toast.success(`"${target.business_name}" closed/deleted successfully`);
         deleteTarget = null;
         await loadStoresOnly();
       } else {
-        toast.error(res.error || "স্টোর ডিলিট করা যায়নি");
+        toast.error(res.error || "Could not delete store");
       }
     } catch (err) {
-      toast.error(getErrorMessage(err, "স্টোর ডিলিট করার সময় ত্রুটি হয়েছে"));
+      toast.error(getErrorMessage(err, "Error deleting store"));
     } finally {
       deletingStore = false;
     }

@@ -110,7 +110,7 @@ const DEFAULT_CALL_POLICY: CallPolicySettings = {
 	support_24x7: true,
 	support_open_hour: 8,
 	support_close_hour: 23,
-	offline_message_bn: 'সাপোর্ট লাইন এখন বন্ধ আছে — অনুগ্রহ করে একটু পর আবার কল দিন।'
+	offline_message_bn: 'Support line is currently closed — please call back shortly.'
 };
 
 class CallStore {
@@ -376,7 +376,7 @@ class CallStore {
 			this.elapsedSec += 1;
 			const maxSec = Math.max(60, (this.policy.max_call_duration_min || 15) * 60);
 			if (this.elapsedSec >= maxSec && this.callState === 'connected') {
-				toast.info('সর্বোচ্চ কল সময়সীমা পূর্ণ হওয়ায় কলটি শেষ হয়েছে');
+				toast.info('Call ended because maximum call duration was reached');
 				void this.endCall();
 			}
 		}, 1000);
@@ -443,7 +443,7 @@ class CallStore {
 			await room.localParticipant.setMicrophoneEnabled(true);
 		} catch (micErr) {
 			console.warn('[call] Microphone permission warning:', micErr);
-			toast.error('মাইক্রোফোন পারমিশন Allow করুন / Microphone permission required');
+			toast.error('Microphone permission required');
 		}
 		if (this.sessionSeq !== expectedSeq) {
 			try {
@@ -578,7 +578,7 @@ class CallStore {
 			}
 
 			if (!res.success || !res.data) {
-				this.showUnavailable(res.message || 'কল সংযুক্ত করা যায়নি');
+				this.showUnavailable(res.message || 'Could not connect call');
 				return;
 			}
 
@@ -623,7 +623,7 @@ class CallStore {
 								}
 							} else if (Date.now() - callStartedAt > 14_000) {
 								this.showUnavailable(
-									`${targetLabel} এখন অফলাইনে আছেন — একটু পর আবার চেষ্টা করুন।`,
+									`${targetLabel} is currently offline — please try again shortly.`,
 									callId
 								);
 								return;
@@ -636,7 +636,7 @@ class CallStore {
 								if (opts.caller_role === 'admin') {
 									this.startMixedRecording(callId);
 								}
-								toast.success(`সংযুক্ত হয়েছে: ${st.data.answered_by_name || targetLabel}`);
+								toast.success(`Connected: ${st.data.answered_by_name || targetLabel}`);
 							}
 							if (st.data.is_on_hold && !this.onHold) {
 								this.onHold = true;
@@ -646,11 +646,11 @@ class CallStore {
 								callRingtone.stop();
 							}
 						} else if (st.data.status === 'rejected') {
-							this.showUnavailable(`${targetLabel} এখন ব্যস্ত আছেন — একটু পর আবার কল দিন।`);
+							this.showUnavailable(`${targetLabel} is currently busy — please call back shortly.`);
 						} else if (st.data.status === 'missed') {
-							this.showUnavailable(`${targetLabel} কলটি রিসিভ করেননি।`);
+							this.showUnavailable(`${targetLabel} did not answer the call.`);
 						} else if (['ended', 'cancelled'].includes(st.data.status)) {
-							toast.info('কল শেষ হয়েছে');
+							toast.info('Call ended');
 							this.cleanupLocalState();
 						}
 					}
@@ -660,7 +660,7 @@ class CallStore {
 			}, 1500);
 		} catch (e: any) {
 			if (this.sessionSeq === mySeq) {
-				this.showUnavailable(e?.message || 'নেটওয়ার্ক সমস্যার কারণে কল সংযুক্ত করা যায়নি।');
+				this.showUnavailable(e?.message || 'Could not connect call due to a network issue.');
 			}
 		}
 	}
@@ -686,14 +686,14 @@ class CallStore {
 				};
 				this.broadcastSync({ type: 'CALL_STARTED', callId: this.activeCall.id });
 				toast.success(
-					`৩-ওয়ে কনফারেন্সে ইনভাইট পাঠানো হয়েছে: ${res.data.participant?.display_name || target.target_type}`
+					`3-way conference invite sent to: ${res.data.participant?.display_name || target.target_type}`
 				);
 				return true;
 			}
-			toast.error(res.message || 'কনফারেন্স ইনভাইট পাঠানো যায়নি');
+			toast.error(res.message || 'Failed to send conference invite');
 			return false;
 		} catch (e: any) {
-			toast.error(e?.message || 'কনফারেন্স ইনভাইট পাঠানো যায়নি');
+			toast.error(e?.message || 'Failed to send conference invite');
 			return false;
 		}
 	}
@@ -714,16 +714,16 @@ class CallStore {
 			if (res.success && res.data) {
 				this.broadcastSync({ type: 'CALL_STARTED', callId: this.activeCall.id });
 				toast.success(
-					`কল ট্রান্সফার করা হয়েছে → ${res.data.participant?.display_name || target.target_type}`
+					`Call transferred -> ${res.data.participant?.display_name || target.target_type}`
 				);
 				// Leave LiveKit room locally without ending call_sessions so customer & target stay connected!
 				this.cleanupLocalState();
 				return true;
 			}
-			toast.error(res.message || 'কল ট্রান্সফার করা যায়নি');
+			toast.error(res.message || 'Failed to transfer call');
 			return false;
 		} catch (e: any) {
-			toast.error(e?.message || 'কল ট্রান্সফার করা যায়নি');
+			toast.error(e?.message || 'Failed to transfer call');
 			return false;
 		}
 	}
@@ -751,7 +751,7 @@ class CallStore {
 					if (matchActive) {
 						this.activeCall = matchActive;
 					} else if (this.callState === 'connected') {
-						toast.info('কল শেষ হয়েছে');
+						toast.info('Call ended');
 						this.cleanupLocalState();
 					}
 				}
@@ -797,7 +797,7 @@ class CallStore {
 				if (this.roleMode === 'callee' && this.activeCall) {
 					const stillActive = (res.data.active || []).some((c) => c.id === this.activeCall?.id);
 					if (!stillActive && this.callState === 'connected') {
-						toast.info('কল শেষ হয়েছে');
+						toast.info('Call ended');
 						this.cleanupLocalState();
 					}
 				}
@@ -839,7 +839,7 @@ class CallStore {
 			if (this.sessionSeq !== mySeq) return;
 
 			if (!res.success || !res.data) {
-				toast.error(res.message || 'কল রিসিভ করা যায়নি');
+				toast.error(res.message || 'Failed to answer call');
 				this.cleanupLocalState();
 				return;
 			}
@@ -853,11 +853,11 @@ class CallStore {
 			this.startElapsedTimer();
 			// Start automatic mixed WebRTC recording for QA & dispute audit (Module 4)
 			this.startMixedRecording(callId);
-			toast.success(`সংযুক্ত হয়েছে: ${res.data.call.caller_name}`);
+			toast.success(`Connected: ${res.data.call.caller_name}`);
 		} catch (err) {
 			console.warn('[call] Accept failed:', err);
 			if (this.sessionSeq === mySeq) {
-				toast.error('অডিও কানেক্ট করতে সমস্যা হয়েছে');
+				toast.error('Failed to connect audio');
 				this.cleanupLocalState();
 			}
 		}
@@ -876,7 +876,7 @@ class CallStore {
 		} catch {
 			// ignore
 		}
-		toast.info('কল ক্যানসেল করা হয়েছে');
+		toast.info('Call cancelled');
 	}
 
 	async toggleMute() {
@@ -903,10 +903,10 @@ class CallStore {
 					await this.room.localParticipant.setMicrophoneEnabled(!this.onHold);
 					this.muted = this.onHold;
 				}
-				toast.info(this.onHold ? 'কল হোল্ডে রাখা হয়েছে (Hold Music চালু)' : 'কল পুনরায় সচল হয়েছে');
+				toast.info(this.onHold ? 'Call placed on hold (Hold Music active)' : 'Call resumed');
 			}
 		} catch {
-			toast.error('কল হোল্ড পরিবর্তন করা যায়নি');
+			toast.error('Could not toggle call hold');
 		}
 	}
 
@@ -914,7 +914,7 @@ class CallStore {
 		this.ratingPromptCall = null;
 		try {
 			await api.post(`/calls/${callId}/rating`, { rating });
-			toast.success('ধন্যবাদ! আপনার মূল্যবান রেটিং যুক্ত হয়েছে');
+			toast.success('Thank you! Your rating has been submitted');
 		} catch {
 			// ignore
 		}
@@ -938,7 +938,7 @@ class CallStore {
 			}>(`/calls/${callId}/join-supervisor`, {});
 			if (this.sessionSeq !== mySeq) return;
 			if (!res.success || !res.data) {
-				toast.error(res.message || 'সুপারভাইজার হিসেবে যুক্ত হওয়া যায়নি');
+				toast.error(res.message || 'Could not join as supervisor');
 				this.cleanupLocalState();
 				return;
 			}
@@ -947,10 +947,10 @@ class CallStore {
 			if (this.sessionSeq !== mySeq) return;
 			this.callState = 'connected';
 			this.startElapsedTimer();
-			toast.success(`সুপারভাইজার মোডে কলে যুক্ত হয়েছেন: ${res.data.call.caller_name}`);
+			toast.success(`Joined call in supervisor mode: ${res.data.call.caller_name}`);
 		} catch (e: any) {
 			if (this.sessionSeq === mySeq) {
-				toast.error(e?.message || 'সুপারভাইজার জয়েন ব্যর্থ হয়েছে');
+				toast.error(e?.message || 'Supervisor join failed');
 				this.cleanupLocalState();
 			}
 		}

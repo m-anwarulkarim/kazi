@@ -98,24 +98,24 @@ export interface HomeProduct {
 /** The layout used until the server answers (or if it cannot be reached). Mirrors the server default. */
 export const DEFAULT_HOME_SECTIONS: HomeSection[] = [
 	// Local part: stores near the visitor
-	sec('recommended', 'recommended', 10, ['Recommended for you', 'আপনার জন্য সাজেস্টেড'], { limit: 12 }, ['Stores picked from what you like and what is near you', 'আপনার পছন্দ ও কাছের স্টোর থেকে বাছাই']),
+	sec('recommended', 'recommended', 10, ['Recommended for you', 'Recommended for you'], { limit: 12 }, ['Stores picked from what you like and what is near you', 'Stores picked from what you like and what is near you']),
 	sec('services', 'services', 20),
 	sec('ad-home-1', 'ad_slot', 30, ['', ''], { placement: 'banner', limit: 3 }),
-	sec('food-near-you', 'category_stores', 40, ['Food near you', 'আপনার কাছের খাবার'], { business_type: 'restaurant', limit: 12, href: '/food' }),
-	sec('trending', 'trending', 50, ['Trending this week', 'এই সপ্তাহের ট্রেন্ডিং'], { limit: 12 }),
-	sec('popular', 'popular', 60, ['All-time popular', 'সর্বকালের জনপ্রিয়'], { limit: 12 }),
+	sec('food-near-you', 'category_stores', 40, ['Food near you', 'Food near you'], { business_type: 'restaurant', limit: 12, href: '/food' }),
+	sec('trending', 'trending', 50, ['Trending this week', 'Trending this week'], { limit: 12 }),
+	sec('popular', 'popular', 60, ['All-time popular', 'All-time popular'], { limit: 12 }),
 	// Global part: worldwide products (stores already shown above are not repeated)
 	sec('global-services', 'global_services', 70),
-	sec('global-recommended', 'recommended', 80, ['Recommended worldwide', 'বিশ্বব্যাপী সাজেস্টেড'], { scope: 'global', limit: 12 }, ['Products that ship to you from beyond your area', 'আপনার এলাকার বাইরে থেকে যে প্রোডাক্ট আসে']),
-	sec('global-food', 'category_stores', 90, ['Food from around the world', 'বিশ্বের খাবার'], { scope: 'global', business_type: 'restaurant', limit: 12, href: '/food?mode=global' }),
-	sec('global-trending', 'trending', 100, ['Trending worldwide', 'বিশ্বব্যাপী ট্রেন্ডিং'], { scope: 'global', limit: 12 }),
-	sec('global-popular', 'popular', 110, ['Worldwide favourites', 'বিশ্বব্যাপী জনপ্রিয়'], { scope: 'global', limit: 12 }),
+	sec('global-recommended', 'recommended', 80, ['Recommended worldwide', 'Recommended worldwide'], { scope: 'global', limit: 12 }, ['Products that ship to you from beyond your area', 'Products that ship to you from beyond your area']),
+	sec('global-food', 'category_stores', 90, ['Food from around the world', 'Food from around the world'], { scope: 'global', business_type: 'restaurant', limit: 12, href: '/food?mode=global' }),
+	sec('global-trending', 'trending', 100, ['Trending worldwide', 'Trending worldwide'], { scope: 'global', limit: 12 }),
+	sec('global-popular', 'popular', 110, ['Worldwide favourites', 'Worldwide favourites'], { scope: 'global', limit: 12 }),
 	// Collection part: everything mixed
-	sec('collection', 'collection_teaser', 120, ['Collection — every product in one place', 'কালেকশন — সব প্রোডাক্ট এক জায়গায়'], { href: '/food?mode=collection' }, ['Local stores and worldwide shipping together', 'লোকাল স্টোর ও গ্লোবাল শিপিং একসাথে']),
-	sec('collection-recommended', 'recommended', 130, ['Picked for you', 'আপনার জন্য বাছাই'], { scope: 'collection', limit: 12 }),
-	sec('collection-food', 'category_stores', 140, ['Food, everywhere', 'সব জায়গার খাবার'], { scope: 'collection', business_type: 'restaurant', limit: 12, href: '/food?mode=collection' }),
-	sec('collection-trending', 'trending', 150, ['Trending in the collection', 'কালেকশনে ট্রেন্ডিং'], { scope: 'collection', limit: 12 }),
-	sec('collection-popular', 'popular', 160, ['Collection favourites', 'কালেকশনের জনপ্রিয়'], { scope: 'collection', limit: 12 }),
+	sec('collection', 'collection_teaser', 120, ['Collection — every product in one place', 'Collection — every product in one place'], { href: '/food?mode=collection' }, ['Local stores and worldwide shipping together', 'Local stores and worldwide shipping together']),
+	sec('collection-recommended', 'recommended', 130, ['Picked for you', 'Picked for you'], { scope: 'collection', limit: 12 }),
+	sec('collection-food', 'category_stores', 140, ['Food, everywhere', 'Food, everywhere'], { scope: 'collection', business_type: 'restaurant', limit: 12, href: '/food?mode=collection' }),
+	sec('collection-trending', 'trending', 150, ['Trending in the collection', 'Trending in the collection'], { scope: 'collection', limit: 12 }),
+	sec('collection-popular', 'popular', 160, ['Collection favourites', 'Collection favourites'], { scope: 'collection', limit: 12 }),
 	sec('ad-home-2', 'ad_slot', 170, ['', ''], { placement: 'featured', limit: 3 }),
 	sec('trust', 'trust', 180)
 ];

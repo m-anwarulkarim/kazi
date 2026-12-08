@@ -796,12 +796,12 @@
 	});
 
 	const OBJECT_KINDS: ObjectKind[] = ['door', 'window', 'wall', 'toilet', 'kitchen', 'counter', 'cashier', 'bar', 'pillar', 'plant', 'stairs', 'label'];
-	const SHAPES: { key: TableShape; en: string; bn: string }[] = [
-		{ key: 'round', en: 'Round', bn: 'গোল' },
-		{ key: 'square', en: 'Square', bn: 'চারকোনা' },
-		{ key: 'rect', en: 'Long', bn: 'লম্বা' },
-		{ key: 'booth', en: 'Booth', bn: 'বুথ' },
-		{ key: 'bar', en: 'Bar', bn: 'বার' }
+	const SHAPES: { key: TableShape; label: string }[] = [
+		{ key: 'round', label: 'Round' },
+		{ key: 'square', label: 'Square' },
+		{ key: 'rect', label: 'Long' },
+		{ key: 'booth', label: 'Booth' },
+		{ key: 'bar', label: 'Bar' }
 	];
 	const inputCls =
 		'h-9 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-sm text-slate-800 dark:text-slate-100 focus:border-[#00B860] focus:outline-none';
@@ -834,7 +834,7 @@
 
 	<!-- tabs -->
 	<div class="inline-flex rounded-2xl bg-slate-100 dark:bg-slate-900 p-1">
-		{#each [{ k: 'layout', en: 'Layout', bn: 'লেআউট', icon: Layers }, { k: 'settings', en: 'Booking rules', bn: 'বুকিংয়ের নিয়ম', icon: Settings }] as tb (tb.k)}
+		{#each [{ k: 'layout', label: 'Layout', icon: Layers }, { k: 'settings', label: 'Booking rules', icon: Settings }] as tb (tb.k)}
 			<button
 				type="button"
 				onclick={() => (tab = tb.k as 'layout' | 'settings')}
@@ -842,7 +842,7 @@
 					? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm'
 					: 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'}"
 			>
-				<tb.icon class="w-4 h-4" />{isBn ? tb.bn : tb.en}
+				<tb.icon class="w-4 h-4" />{tb.label}
 			</button>
 		{/each}
 	</div>
@@ -1086,7 +1086,7 @@
 										onclick={() => setShape(tbl, sh.key)}
 										class="rounded-lg px-2.5 py-1 text-xs font-bold border cursor-pointer {tbl.shape === sh.key
 											? 'border-[#00B860] bg-emerald-50 dark:bg-emerald-950/40 text-[#047857] dark:text-[#00EB79]'
-											: 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'}">{isBn ? sh.bn : sh.en}</button
+											: 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'}">{sh.label}</button
 									>
 								{/each}
 							</div>
@@ -1217,35 +1217,19 @@
 							<h3 class="font-extrabold text-slate-900 dark:text-white">{t('ui_area_2')}</h3>
 							<button type="button" class="{chipBtn} hover:border-rose-400! hover:text-rose-600!" onclick={deleteArea}><Trash2 class="w-3.5 h-3.5" /></button>
 						</div>
-						<div class="grid grid-cols-2 gap-2">
-							<div class="space-y-1">
-								<label class="text-xs font-bold text-slate-600 dark:text-slate-300" for="ai-name">{t('ui_name')}</label>
-								<input
-									id="ai-name"
-									class={inputCls}
-									maxlength="60"
-									value={area.name}
-									onchange={(e) => {
-										const v = e.currentTarget.value.trim();
-										const i = areaIdx;
-										if (v) mutate((l) => (l.areas[i].name = v));
-									}}
-								/>
-							</div>
-							<div class="space-y-1">
-								<label class="text-xs font-bold text-slate-600 dark:text-slate-300" for="ai-name-bn">{t('ui_name_bangla')}</label>
-								<input
-									id="ai-name-bn"
-									class={inputCls}
-									maxlength="60"
-									value={area.name_bn}
-									onchange={(e) => {
-										const v = e.currentTarget.value.trim();
-										const i = areaIdx;
-										mutate((l) => (l.areas[i].name_bn = v));
-									}}
-								/>
-							</div>
+						<div class="space-y-1">
+							<label class="text-xs font-bold text-slate-600 dark:text-slate-300" for="ai-name">{t('ui_name')}</label>
+							<input
+								id="ai-name"
+								class={inputCls}
+								maxlength="60"
+								value={area.name}
+								onchange={(e) => {
+									const v = e.currentTarget.value.trim();
+									const i = areaIdx;
+									if (v) mutate((l) => (l.areas[i].name = v));
+								}}
+							/>
 						</div>
 						<div class="flex items-center justify-between text-xs">
 							<span class="font-bold text-slate-600 dark:text-slate-300">{t('ui_floor_size')} {area.grid_cols}×{area.grid_rows}</span>
@@ -1318,7 +1302,7 @@
 							{#each [1, 2, 3, 4, 5, 6, 8, 10, 12] as n}<option value={n}>{n} {t('ui_seats_4')}</option>{/each}
 						</select>
 						<select bind:value={g.shape} class="{inputCls} flex-1" aria-label={t('ui_shape_2')}>
-							{#each SHAPES as sh (sh.key)}<option value={sh.key}>{isBn ? sh.bn : sh.en}</option>{/each}
+							{#each SHAPES as sh (sh.key)}<option value={sh.key}>{sh.label}</option>{/each}
 						</select>
 						<button type="button" class="p-1.5 text-slate-400 hover:text-rose-500 cursor-pointer" onclick={() => quickGroups.splice(i, 1)} aria-label={t('remove')}>
 							<Trash2 class="w-4 h-4" />

@@ -18,32 +18,32 @@
         <Table.Head
           class="font-bold text-slate-700 dark:text-slate-300 text-xs py-3.5 min-w-[260px]"
         >
-          স্টোর ও ঠিকানা
+          Store & Address
         </Table.Head>
         <Table.Head
           class="font-bold text-slate-700 dark:text-slate-300 text-xs py-3.5 min-w-[140px]"
         >
-          ধরন ও জোন
+          Type & Zone
         </Table.Head>
         <Table.Head
           class="font-bold text-slate-700 dark:text-slate-300 text-xs py-3.5 min-w-[175px]"
         >
-          ক্যাটালগ ও অর্ডার
+          Catalog & Orders
         </Table.Head>
         <Table.Head
           class="font-bold text-slate-700 dark:text-slate-300 text-xs py-3.5 min-w-[115px]"
         >
-          কমিশন ও প্রস্তুতি
+          Commission & Prep
         </Table.Head>
         <Table.Head
           class="font-bold text-slate-700 dark:text-slate-300 text-xs py-3.5 min-w-[95px]"
         >
-          রেটিং
+          Rating
         </Table.Head>
         <Table.Head
           class="font-bold text-slate-700 dark:text-slate-300 text-xs py-3.5 text-right min-w-[230px]"
         >
-          স্ট্যাটাস ও অ্যাকশন
+          Status & Actions
         </Table.Head>
       </Table.Row>
     </Table.Header>
@@ -58,7 +58,7 @@
             <RefreshCw
               class="w-6 h-6 animate-spin mx-auto mb-2.5 text-[#5B4DFF]"
             />
-            <span class="font-medium">স্টোর তালিকা লোড হচ্ছে...</span>
+            <span class="font-medium">Loading stores...</span>
           </Table.Cell>
         </Table.Row>
       {:else if paginatedStores.length > 0}
@@ -100,7 +100,7 @@
 
                     {#if st.is_verified}
                       <span
-                        title="ভেরিফায়েড স্টোর"
+                        title="Verified Store"
                         class="inline-flex items-center text-sky-500 dark:text-sky-400"
                       >
                         <BadgeCheck class="w-4 h-4" />
@@ -109,23 +109,23 @@
 
                     {#if st.is_featured}
                       <span
-                        title="হোমপেজ ফিচার্ড"
+                        title="Homepage Featured"
                         class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/30"
                       >
                         <Star
                           class="w-2.5 h-2.5 fill-amber-500 text-amber-500"
                         />
-                        <span>ফিচার্ড</span>
+                        <span>Featured</span>
                       </span>
                     {/if}
 
                     {#if st.is_busy}
                       <span
-                        title="স্টোর বর্তমানে ব্যস্ত মোডে আছে"
+                        title="Store is currently in busy mode"
                         class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300/80 dark:bg-amber-500/20 dark:text-amber-200 dark:border-amber-500/40"
                       >
                         <Flame class="w-2.5 h-2.5" />
-                        <span>ব্যস্ত</span>
+                        <span>Busy</span>
                       </span>
                     {/if}
                   </div>
@@ -135,7 +135,7 @@
                   >
                     <MapPin class="w-3 h-3 mt-0.5 shrink-0 text-slate-400" />
                     <span class="line-clamp-1">
-                      {st.full_address || "ঠিকানা উল্লেখ নেই"}
+                      {st.full_address || "No address provided"}
                     </span>
                   </div>
 
@@ -194,27 +194,27 @@
               <div class="flex flex-wrap gap-1.5">
                 <a
                   href="/admin/catalog/categories"
-                  title="ক্যাটাগরি ম্যানেজ করুন"
+                  title="Manage categories"
                   class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold bg-violet-50/80 dark:bg-violet-500/10 text-[#5B4DFF] dark:text-violet-300 border border-violet-200/70 dark:border-violet-500/25 hover:bg-violet-100 dark:hover:bg-violet-500/20 transition-colors"
                 >
                   <Layers class="w-3 h-3" />
-                  <span>ক্যাটাগরি: {formatNumber(st.category_count ?? 0)}</span>
+                  <span>Categories: {formatNumber(st.category_count ?? 0)}</span>
                 </a>
 
                 <a
                   href="/admin/catalog/products"
-                  title="পণ্য দেখুন"
+                  title="View products"
                   class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-700 hover:bg-slate-200/70 dark:hover:bg-slate-700 transition-colors"
                 >
                   <Package class="w-3 h-3" />
-                  <span>পণ্য: {formatNumber(st.product_count ?? 0)}</span>
+                  <span>Products: {formatNumber(st.product_count ?? 0)}</span>
                 </a>
 
                 <span
                   class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold bg-emerald-50/80 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-500/25"
                 >
                   <ShoppingBag class="w-3 h-3" />
-                  <span>অর্ডার: {formatNumber(st.order_count ?? 0)}</span>
+                  <span>Orders: {formatNumber(st.order_count ?? 0)}</span>
                 </span>
               </div>
             </Table.Cell>
@@ -231,7 +231,7 @@
                   class="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 dark:text-slate-400"
                 >
                   <Clock class="w-3 h-3" />
-                  <span>{formatNumber(st.prep_time_avg ?? 0)} মি.</span>
+                  <span>{formatNumber(st.prep_time_avg ?? 0)} min</span>
                 </div>
               </div>
             </Table.Cell>
@@ -245,7 +245,7 @@
                 <span>{formatRating(st.rating_avg)}</span>
               </div>
               <div class="text-[11px] text-slate-400 dark:text-slate-500">
-                ({formatNumber(st.rating_count ?? 0)} রিভিউ)
+                ({formatNumber(st.rating_count ?? 0)} reviews)
               </div>
             </Table.Cell>
 
@@ -277,7 +277,7 @@
                       <RefreshCw class="w-3 h-3 animate-spin" />
                     {:else}
                       <Power class="w-3 h-3 mr-1" />
-                      <span>{st.status === "active" ? "স্থগিত" : "চালু"}</span>
+                      <span>{st.status === "active" ? "Suspend" : "Activate"}</span>
                     {/if}
                   </Button>
 
@@ -286,11 +286,11 @@
                     variant="outline"
                     size="sm"
                     onclick={() => openEditModal(st)}
-                    title="স্টোর এডিট করুন"
+                    title="Edit store"
                     class="h-7 px-2.5 rounded-lg text-[11px] font-bold cursor-pointer border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-violet-50 dark:hover:bg-violet-500/15 hover:text-[#5B4DFF] dark:hover:text-violet-300"
                   >
                     <Pencil class="w-3 h-3 mr-1" />
-                    <span>এডিট</span>
+                    <span>Edit</span>
                   </Button>
 
                   <!-- View Store External Link -->
@@ -298,8 +298,8 @@
                     href="/restaurants/{st.id}"
                     target="_blank"
                     rel="noopener noreferrer"
-                    title="স্টোর দেখুন"
-                    aria-label="স্টোর দেখুন"
+                    title="View store"
+                    aria-label="View store"
                     class="inline-flex items-center justify-center w-7 h-7 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-[#5B4DFF] dark:hover:text-violet-300 transition-colors"
                   >
                     <ExternalLink class="w-3.5 h-3.5" />
@@ -309,8 +309,8 @@
                   <button
                     type="button"
                     onclick={() => openDeleteModal(st)}
-                    title="স্টোর ডিলিট/বন্ধ করুন"
-                    aria-label="স্টোর ডিলিট করুন"
+                    title="Delete/close store"
+                    aria-label="Delete store"
                     class="inline-flex items-center justify-center w-7 h-7 rounded-lg border border-rose-200/80 dark:border-rose-500/30 bg-rose-50/60 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-500/20 transition-colors cursor-pointer"
                   >
                     <Trash2 class="w-3.5 h-3.5" />
@@ -332,13 +332,13 @@
                 <Store class="w-6 h-6" />
               </div>
               <p class="text-sm font-bold text-slate-700 dark:text-slate-200">
-                কোনো স্টোর পাওয়া যায়নি
+                No stores found
               </p>
               <p class="text-xs text-slate-500 dark:text-slate-400">
                 {#if hasActiveFilters}
-                  বর্তমান ফিল্টারের সাথে মিলছে এমন কোনো স্টোর নেই। ফিল্টার পরিবর্তন করুন।
+                  No stores match the current filters. Try adjusting your filters.
                 {:else}
-                  নতুন স্টোর যোগ করে আপনার মার্কেটপ্লেস শুরু করুন।
+                  Get started on your marketplace by adding a new store.
                 {/if}
               </p>
               {#if hasActiveFilters}
@@ -349,7 +349,7 @@
                   class="rounded-xl text-xs font-bold mt-1 cursor-pointer"
                 >
                   <RotateCcw class="w-3.5 h-3.5 mr-1.5" />
-                  ফিল্টার রিসেট করুন
+                  Reset Filters
                 </Button>
               {:else}
                 <Button
@@ -358,7 +358,7 @@
                   class="rounded-xl bg-[#5B4DFF] hover:bg-[#4838F5] text-white text-xs font-bold mt-1 cursor-pointer"
                 >
                   <Plus class="w-3.5 h-3.5 mr-1" />
-                  নতুন স্টোর যোগ করুন
+                  Add New Store
                 </Button>
               {/if}
             </div>

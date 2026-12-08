@@ -414,14 +414,14 @@ func (h *LogisticsHandler) UpsertSchoolTransportPass(w http.ResponseWriter, r *h
 	var days int
 	switch plan {
 	case "weekly":
-		fee = 125000 // ৳1,250
+		fee = 125000 // BDT 1,250
 		days = 7
 	case "term":
-		fee = 1200000 // ৳12,000
+		fee = 1200000 // BDT 12,000
 		days = 90
 	default:
 		plan = "monthly"
-		fee = 450000 // ৳4,500
+		fee = 450000 // BDT 4,500
 		days = 30
 	}
 	cur := strings.ToUpper(strings.TrimSpace(req.Currency))

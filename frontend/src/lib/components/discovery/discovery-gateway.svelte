@@ -44,11 +44,11 @@
 				key: 'global' as const,
 				href: '/food/global',
 				icon: Globe,
-				title: tr('গ্লোবাল', 'Worldwide'),
-				text: tr('বিদেশের পণ্য, আপনার দরজায়', 'Products from abroad, to your door'),
+				title: 'Worldwide',
+				text: 'Products from abroad, to your door',
 				facts: [
-					summary.countries > 0 ? tr(`${i18n.formatNumber(summary.countries)}টি দেশ থেকে`, `From ${summary.countries} ${summary.countries === 1 ? 'country' : 'countries'}`) : '',
-					summary.fastestDays ? tr(`${i18n.formatNumber(summary.fastestDays)} দিন থেকে`, `From ${summary.fastestDays} days`) : ''
+					summary.countries > 0 ? `From ${summary.countries} ${summary.countries === 1 ? 'country' : 'countries'}` : '',
+					summary.fastestDays ? `From ${summary.fastestDays} days` : ''
 				],
 				images: collageOf(worldwide ?? []),
 				empty: worldwide !== null && worldwide.length === 0
@@ -57,9 +57,9 @@
 				key: 'collection' as const,
 				href: '/food/collection',
 				icon: PackageCheck,
-				title: tr('কালেকশন', 'Collection'),
-				text: tr('কাছের আর বিদেশের সব পণ্য একসাথে', 'Everything nearby and worldwide in one place'),
-				facts: [collection?.total ? tr(`${i18n.formatNumber(collection.total)}টি পণ্য`, `${collection.total} products`) : ''],
+				title: 'Collection',
+				text: 'Everything nearby and worldwide in one place',
+				facts: [collection?.total ? `${collection.total} products` : ''],
 				images: collageOf(collection?.items ?? []),
 				empty: collection !== null && collection.total === 0
 			}
@@ -68,7 +68,7 @@
 </script>
 
 {#if doors.length > 0}
-	<nav class="grid gap-2 sm:gap-4 {doors.length > 1 ? 'grid-cols-2' : ''}" aria-label={tr('আরও খুঁজুন', 'Explore more')}>
+	<nav class="grid gap-2 sm:gap-4 {doors.length > 1 ? 'grid-cols-2' : ''}" aria-label={'Explore more'}>
 		{#each doors as door (door.key)}
 			{@const Icon = door.icon}
 			<svelte:element
@@ -89,7 +89,7 @@
 					<span class="mt-2 flex flex-wrap gap-1.5">
 						{#each door.facts.filter(Boolean) as fact (fact)}<span class="door-pill">{fact}</span>{/each}
 					</span>
-					<span class="door-go">{selected === door.key ? tr('বন্ধ করুন', 'Hide') : tr('ঘুরে দেখুন', 'Explore')}<ArrowRight class="size-4 transition-transform group-hover:translate-x-1" aria-hidden="true" /></span>
+					<span class="door-go">{selected === door.key ? 'Hide' : 'Explore'}<ArrowRight class="size-4 transition-transform group-hover:translate-x-1" aria-hidden="true" /></span>
 				</span>
 				{#if door.images.length > 0}
 					<span class="door-collage" aria-hidden="true">

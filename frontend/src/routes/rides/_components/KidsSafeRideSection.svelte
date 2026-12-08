@@ -780,13 +780,13 @@
 						</Label>
 						<div class="flex items-center gap-1.5 flex-wrap">
 							{#each [
-								{ d: 1, en: 'Mon', bn: 'সোম' },
-								{ d: 2, en: 'Tue', bn: 'মঙ্গল' },
-								{ d: 3, en: 'Wed', bn: 'বুধ' },
-								{ d: 4, en: 'Thu', bn: 'বৃহঃ' },
-								{ d: 5, en: 'Fri', bn: 'শুক্র' },
-								{ d: 6, en: 'Sat', bn: 'শনি' },
-								{ d: 7, en: 'Sun', bn: 'রবি' }
+								{ d: 1, en: 'Mon', bn: '' },
+								{ d: 2, en: 'Tue', bn: '' },
+								{ d: 3, en: 'Wed', bn: '' },
+								{ d: 4, en: 'Thu', bn: '' },
+								{ d: 5, en: 'Fri', bn: '' },
+								{ d: 6, en: 'Sat', bn: '' },
+								{ d: 7, en: 'Sun', bn: '' }
 							] as day}
 								<button
 									type="button"

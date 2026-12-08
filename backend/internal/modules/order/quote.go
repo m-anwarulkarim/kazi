@@ -177,7 +177,7 @@ func (s *orderService) checkPaymentMethod(ctx context.Context, payMethod string,
 		}
 		if payMethod == PaymentMethodCOD {
 			if maxCodBdt := s.getSettingInt64(ctx, "order-settings", "max_cod_limit_bdt", 10000); maxCodBdt > 0 && totalPaisa > maxCodBdt*100 {
-				return fmt.Errorf("ক্যাশ অন ডেলিভারি প্রতি অর্ডারে সর্বোচ্চ ৳%d, অন্য পেমেন্ট মেথড বেছে নিন | Cash on delivery is limited to ৳%d per order, please choose another payment method", maxCodBdt, maxCodBdt)
+				return fmt.Errorf("Cash on delivery is limited to BDT %d per order, please choose another payment method", maxCodBdt)
 			}
 		}
 	}
@@ -212,10 +212,10 @@ func (s *orderService) checkMerchantOrderable(ctx context.Context, merchantID uu
 		return false, fmt.Errorf("failed to check restaurant: %w", res.Error)
 	}
 	if res.RowsAffected == 0 {
-		return false, pricingErr("রেস্টুরেন্ট খুঁজে পাওয়া যায়নি", "Restaurant not found")
+		return false, pricingErr("Restaurant not found")
 	}
 	if m.Status != "active" || m.PauseOrders {
-		return false, pricingErr("রেস্টুরেন্টটি এখন অর্ডার নিচ্ছে না", "This restaurant is not accepting orders right now")
+		return false, pricingErr("This restaurant is not accepting orders right now")
 	}
 	return m.IsBusy, nil
 }
@@ -234,7 +234,7 @@ func problemText(err error) string {
 func (s *orderService) priceOrder(ctx context.Context, customerID uuid.UUID, req *CreateOrderRequest, soft bool) (*orderPricing, error) {
 	isPrescriptionOnly := len(req.Items) == 0 && strings.TrimSpace(req.PrescriptionURL) != ""
 	if len(req.Items) == 0 && !isPrescriptionOnly {
-		return nil, pricingErr("কার্ট খালি", "Cannot create an order with zero items")
+		return nil, pricingErr("Cannot create an order with zero items")
 	}
 	out := &orderPricing{PayMethod: normalizePayMethod(req.PaymentMethod)}
 	out.Market = s.merchantMarket(ctx, req.MerchantID)
@@ -309,7 +309,7 @@ func (s *orderService) priceOrder(ctx context.Context, customerID uuid.UUID, req
 	}
 	if minOrderMinor > 0 && subtotal < minOrderMinor && len(out.ItemErrors) == 0 && !isPrescriptionOnly {
 		disp := out.Market.formatDisplayMinor(minOrderMinor)
-		err := pricingErr(fmt.Sprintf("ন্যূনতম অর্ডার %s", disp), fmt.Sprintf("Minimum order amount is %s", disp))
+		err := pricingErr(fmt.Sprintf("Minimum order amount is %s", disp))
 		if e := fail(err, &out.Reason); e != nil {
 			return nil, e
 		}
@@ -392,7 +392,7 @@ func (s *orderService) priceOrder(ctx context.Context, customerID uuid.UUID, req
 // no coupon usage. It goes through exactly the same priceOrder path as CreateOrder.
 func (s *orderService) QuoteOrder(ctx context.Context, customerID uuid.UUID, req *CreateOrderRequest) (*QuoteResponse, error) {
 	if len(req.Items) > maxQuoteItems {
-		return nil, pricingErr("কার্টে অনেক বেশি আইটেম", "Too many items in the cart")
+		return nil, pricingErr("Too many items in the cart")
 	}
 	p, err := s.priceOrder(ctx, customerID, req, true)
 	if err != nil {

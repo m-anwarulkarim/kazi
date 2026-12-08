@@ -218,9 +218,7 @@
         {isMartMode ? t("no_marts_found") : t("no_restaurants_found")}
       </h3>
       <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-        {i18n.isBangla
-          ? `${currentLocationName || "এই এলাকা"}-এ এখনো কোনো ${isMartMode ? "স্টোর" : "রেস্তোরাঁ"} ডেলিভারি দিচ্ছে না, অথবা আপনার সার্চ/ফিল্টারের সাথে মেলেনি।`
-          : `No ${isMartMode ? "stores" : "restaurants"} deliver to ${currentLocationName || "this area"} yet, or none match your search/filter.`}
+        {`No ${isMartMode ? "stores" : "restaurants"} deliver to ${currentLocationName || "this area"} yet, or none match your search/filter.`}
       </p>
       <div class="flex flex-wrap items-center justify-center gap-2 pt-1">
         <Button
@@ -248,15 +246,14 @@
         />
         <div class="text-xs leading-relaxed space-y-0.5">
           <p class="font-bold text-slate-900 dark:text-white">
-            বর্তমান লাইভ অবস্থান: <span
+            Current live location: <span
               class="text-rose-600 dark:text-rose-400"
               >{userLocation.address || currentLocationName}</span
             >
           </p>
           <p class="text-slate-600 dark:text-slate-400">
-            {currentLocationName} এলাকায় এখনো সরাসরি স্থানীয় মার্চেন্ট অনবোর্ডিং
-            চলছে। তবে আপনি প্ল্যাটফর্মের সকল রেস্তোরাঁ ও মেনু সরাসরি এক্সপ্লোর
-            ও প্রিভিউ করতে পারছেন।
+            Local merchant onboarding is still underway in {currentLocationName}.
+            You can still explore and preview all restaurants and menus across the platform.
           </p>
         </div>
       </div>
@@ -363,8 +360,8 @@
               href="{linkBase}/{r.slug || r.id}"
               class="block relative h-44 w-full bg-white/[0.02] overflow-hidden cursor-pointer group/img"
               title="{r.business_name} - {isMartMode
-                ? 'পণ্য ও অর্ডার'
-                : 'মেনু ও অর্ডার'}"
+                ? 'Products & Order'
+                : 'Menu & Order'}"
             >
               <ProductImage fill src={r.cover_image_url || r.banner_url || r.logo_url} alt={r.business_name} class="transition-transform duration-500 group-hover/img:scale-105 pointer-events-none" />
               <div

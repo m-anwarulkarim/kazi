@@ -55,7 +55,7 @@
 		headline: '',
 		body: '',
 		media_url: '',
-		cta_text: 'অর্ডার করুন (Order Now)',
+		cta_text: 'Order Now',
 		cta_link: '',
 		style_preset: 'flash_urgency',
 		product_name: '',
@@ -253,9 +253,9 @@
 					</label>
 					<div class="grid grid-cols-3 gap-2.5">
 						{#each [
-							{ id: 'single_image', label: 'সিঙ্গেল ইমেজ (Banner)' },
-							{ id: 'carousel', label: 'ক্যারোসেল (Carousel)' },
-							{ id: 'text_banner', label: 'টেক্সট ব্যানার (Text)' }
+							{ id: 'single_image', label: 'Single Image (Banner)' },
+							{ id: 'carousel', label: 'Carousel' },
+							{ id: 'text_banner', label: 'Text Banner' }
 						] as fmt}
 							<button
 								type="button"
@@ -379,10 +379,10 @@
 							class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-800 focus:bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500"
 						/>
 						<datalist id="admin-cta-presets">
-							<option value="অর্ডার করুন (Order Now)"></option>
-							<option value="মেনু দেখুন (View Menu)"></option>
-							<option value="অফার নিন (Claim Offer)"></option>
-							<option value="রেস্টুরেন্ট দেখুন (Visit Store)"></option>
+							<option value="Order Now"></option>
+							<option value="View Menu"></option>
+							<option value="Claim Offer"></option>
+							<option value="Visit Store"></option>
 						</datalist>
 					</div>
 
@@ -393,7 +393,7 @@
 						<input
 							type="text"
 							bind:value={form.cta_link}
-							placeholder="/food বা /stores/slug"
+							placeholder="/food or /stores/slug"
 							class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-mono font-medium text-slate-800 focus:bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500"
 						/>
 					</div>

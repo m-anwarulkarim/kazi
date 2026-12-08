@@ -91,7 +91,7 @@
 			}
 
 			if (errors.length > 0) {
-				loadError = i18n.isBangla ? `কিছু তথ্য লোড করা যায়নি (${errors.join(', ')})। আবার চেষ্টা করুন।` : `Failed to load some data (${errors.join(', ')}). Please retry.`;
+				loadError = `Failed to load some data (${errors.join(', ')}). Please retry.`;
 				toast.error(loadError);
 			}
 		} catch (err) {

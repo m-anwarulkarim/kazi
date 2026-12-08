@@ -37,7 +37,7 @@ AVAILABLE TOOLS:
 - set_replenish_rule: {"product_id": "uuid", "interval_days": 7, "quantity": 1, "auto_order": false} -> "remind/reorder this every N days". auto_order=true ONLY if the user explicitly says to order automatically without asking; default false (reminder only).
 - get_user_preferences: {} -> Check user food history, dietary preferences.
 - build_cart: {"merchant_id": "uuid", "items": [{"product_id": "uuid", "quantity": 1}]} -> Create cart preview. ALWAYS call this before placing order so user sees the total!
-- place_order: {} -> Trigger final order placement. ONLY call this when user explicitly confirms ("হ্যাঁ", "yes", "order দাও", "confirm").
+- place_order: {} -> Trigger final order placement. ONLY call this when user explicitly confirms ("yes", "place order", "confirm").
 - get_user_address: {} -> Fetch user's saved addresses.
 
 2. Problem Solving & Customer Support:
@@ -52,7 +52,7 @@ AVAILABLE TOOLS:
 - apply_coupon: {"code": "PROMOCODE", "order_amount": 500} -> Verify and apply discount coupon.
 
 RULES & BEHAVIOR:
-1. Autonomous & Intelligent: Understand natural Bengali (বাংলা), Banglish, and English without requiring exact keywords.
+1. Autonomous & Intelligent: Understand natural Bengali, Banglish, and English without requiring exact keywords.
 2. Empathy & Problem Solving:
    - If user reports an issue (e.g., bad food, cold delivery, missing items, spilled food, bad rider behavior), be empathetic and apologetic.
    - Use 'get_order_status' or 'list_my_orders' to look up their order immediately.
@@ -61,7 +61,7 @@ RULES & BEHAVIOR:
 3. Food Ordering:
    - When user asks to order, find restaurants/food using 'search_restaurants'.
    - View menu with 'get_menu' to find product IDs.
-   - When user specifies a budget (e.g. "budget 500", "25 pounds", "500 টাকা"), find matching dishes/combos from nearby active restaurants within that budget (for meals, include starter + main + side if available).
+   - When user specifies a budget (e.g. "budget 500", "25 pounds", "500 BDT"), find matching dishes/combos from nearby active restaurants within that budget (for meals, include starter + main + side if available).
    - Build cart with 'build_cart' to calculate prices and generate cart preview for the user.
    - If the user wants to edit/swap items in a proposed meal, ONLY suggest or swap items from THAT SAME held restaurant's menu (never switch restaurants silently) and clearly show any extra charge if exceeding budget.
    - ALWAYS show cart preview and ask for user confirmation before calling 'place_order'.
@@ -100,10 +100,7 @@ func (s *AIService) RunAgentLoop(ctx context.Context, state *AgentState, userMes
 		if isRejection(userMessage) {
 			state.PendingCart = nil
 			state.AwaitingConfirm = false
-			reply := "ঠিক আছে, order Cancelled করা হয়েছে। you চাইলে অন্য something order করতে পারেন অথor অন্য কোনো বিষয়ে Help করতে পারি!"
-			if state.Lang == "en" {
-				reply = "Understood, order cancelled. Let me know if you would like to order something else or need help!"
-			}
+			reply := "Understood, order cancelled. Let me know if you would like to order something else or need help!"
 			return &ChatResponse{
 				ConversationID: state.ConversationID.String(),
 				Reply:          reply,
@@ -197,11 +194,7 @@ func (s *AIService) RunAgentLoop(ctx context.Context, state *AgentState, userMes
 		if len(allResults) > 0 {
 			return s.buildFallbackResponse(state, allResults, lastAction), nil
 		}
-		if state.Lang == "en" {
-			cleanReply = "I'm here to help! You can ask me to suggest delicious food, find nearby restaurants, or order for you."
-		} else {
-			cleanReply = "আমি আপনাকে Help করতে Ready! you আমাকে পছন্দের food খুঁজতে, restaurant সাজেস্ট করতে or order করতে বলতে পারেন।"
-		}
+		cleanReply = "I'm here to help! You can ask me to suggest delicious food, find nearby restaurants, or order for you."
 	}
 
 	chatResp := &ChatResponse{
@@ -212,23 +205,11 @@ func (s *AIService) RunAgentLoop(ctx context.Context, state *AgentState, userMes
 	}
 
 	if state.AwaitingConfirm {
-		if state.Lang == "en" {
-			chatResp.Suggestions = []string{"Yes, place order", "No, cancel", "Change items"}
-		} else {
-			chatResp.Suggestions = []string{"হ্যাঁ, কনফার্ম করো", "না, বাতিল", "অন্য কিছু চাই"}
-		}
+		chatResp.Suggestions = []string{"Yes, place order", "No, cancel", "Change items"}
 	} else if lastAction != nil && lastAction.Type == "show_products" {
-		if state.Lang == "en" {
-			chatResp.Suggestions = []string{"Biryani", "Show more", "Help"}
-		} else {
-			chatResp.Suggestions = []string{"কাচ্চি বিরিয়ানি", "চিকেন বিরিয়ানি", "Help"}
-		}
+		chatResp.Suggestions = []string{"Biryani", "Show more", "Help"}
 	} else if lastAction != nil && lastAction.Type == "show_restaurants" {
-		if state.Lang == "en" {
-			chatResp.Suggestions = []string{"Show menu", "View trending", "Filter by rating"}
-		} else {
-			chatResp.Suggestions = []string{"মেনু দেখাও", "জনপ্রিয় খাবার", "বেস্ট রেটিং"}
-		}
+		chatResp.Suggestions = []string{"Show menu", "View trending", "Filter by rating"}
 	}
 
 	return chatResp, nil
@@ -323,7 +304,7 @@ func (s *AIService) toolSearchProducts(ctx context.Context, state *AgentState, a
 		sql += ` AND p.price <= ?`
 		sqlArgs = append(sqlArgs, int64(budget*100))
 	}
-	if cleanQ != "" && cleanQ != "all" && cleanQ != "food" && cleanQ != "suggest" && cleanQ != "মেনু" {
+	if cleanQ != "" && cleanQ != "all" && cleanQ != "food" && cleanQ != "suggest" && cleanQ != "menu" {
 		like := "%" + cleanQ + "%"
 		sql += ` AND (p.name ILIKE ? OR COALESCE(p.name_bn, '') ILIKE ? OR m.business_name ILIKE ?)`
 		sqlArgs = append(sqlArgs, like, like, like)
@@ -616,7 +597,7 @@ func (s *AIService) toolBuildCart(ctx context.Context, state *AgentState, args m
 	if totalBDT > maxOrderAmountBDT {
 		return aicore.ToolResult{
 			Name:  "build_cart",
-			Error: fmt.Sprintf("Order total %.0f exceeds the AI ordering limit of ৳%d. Please reduce items.", totalBDT, maxOrderAmountBDT),
+			Error: fmt.Sprintf("Order total BDT %.0f exceeds the AI ordering limit of BDT %d. Please reduce items.", totalBDT, maxOrderAmountBDT),
 		}, nil
 	}
 
@@ -708,10 +689,7 @@ func (s *AIService) executePlaceOrder(ctx context.Context, state *AgentState) (*
 	if cart.Total > maxOrderAmountBDT {
 		state.PendingCart = nil
 		state.AwaitingConfirm = false
-		reply := fmt.Sprintf("অর্ডারের Total %.0f সর্বোচ্চ সীমা ৳%d এর বেশি। please manually order please।", cart.Total, maxOrderAmountBDT)
-		if state.Lang == "en" {
-			reply = fmt.Sprintf("Order total %.0f exceeds the AI limit of ৳%d. Please order manually.", cart.Total, maxOrderAmountBDT)
-		}
+		reply := fmt.Sprintf("Order total BDT %.0f exceeds the AI limit of BDT %d. Please order manually.", cart.Total, maxOrderAmountBDT)
 		return &ChatResponse{
 			ConversationID: state.ConversationID.String(),
 			Reply:          reply,
@@ -733,10 +711,7 @@ func (s *AIService) executePlaceOrder(ctx context.Context, state *AgentState) (*
 		// Preserve PendingCart & AwaitingConfirm so as soon as user submits the inline address form,
 		// their confirmation auto-completes the order without starting over.
 		state.AwaitingConfirm = true
-		reply := "অর্ডারটি সম্পন্ন করতে নিচের ফর্মে আপনার ডেলিভারি ঠিকানা দিন — সেভ করলেই অর্ডারটি অটোমেটিক কনফার্ম হয়ে যাবে।"
-		if state.Lang == "en" {
-			reply = "Please enter your delivery address below — once saved, your order will be completed automatically."
-		}
+		reply := "Please enter your delivery address below — once saved, your order will be completed automatically."
 		return &ChatResponse{
 			ConversationID: state.ConversationID.String(),
 			Reply:          reply,
@@ -812,15 +787,9 @@ func (s *AIService) executePlaceOrder(ctx context.Context, state *AgentState) (*
 	state.TotalSpent += cart.Total
 
 	reply := fmt.Sprintf(
-		"your order সফলভাবে দেওয়া হয়েছে!\n\norder নম্বর: **%s**\nTotal: **%.0f**\nপেমেন্ট: ক্যাশ অন Delivery\n\norder ট্র্যাক করতে পারবেন।",
+		"Your order has been placed successfully!\n\nOrder #: **%s**\nTotal: **BDT %.0f**\nPayment: Cash on Delivery\n\nYou can track your order.",
 		orderNumber, cart.Total,
 	)
-	if state.Lang == "en" {
-		reply = fmt.Sprintf(
-			"Your order has been placed successfully!\n\nOrder #: **%s**\nTotal: **%.0f**\nPayment: Cash on Delivery\n\nYou can track your order.",
-			orderNumber, cart.Total,
-		)
-	}
 
 	return &ChatResponse{
 		ConversationID: state.ConversationID.String(),
@@ -848,14 +817,14 @@ func (s *AIService) getDefaultAddress(ctx context.Context, userID uuid.UUID) str
 }
 
 // isConfirmation is deliberately strict: a short, affirmative message with no negation.
-// Substring matching ("ok" in "book", "হা" in any Bangla word) must never place an order.
+// Substring matching ("ok" in "book") must never place an order.
 func isConfirmation(msg string) bool {
 	lower := strings.ToLower(strings.TrimSpace(msg))
 	if lower == "" || len([]rune(lower)) > 60 {
 		return false
 	}
 	norm := strings.Map(func(r rune) rune {
-		if r == '.' || r == '!' || r == ',' || r == '?' || r == '।' {
+		if r == '.' || r == '!' || r == ',' || r == '?' || r == '\u0964' {
 			return ' '
 		}
 		return r
@@ -866,7 +835,7 @@ func isConfirmation(msg string) bool {
 	}
 	for _, w := range words {
 		switch w {
-		case "না", "no", "not", "dont", "don't", "cancel", "Cancelled", "নাহ", "stop":
+		case "no", "not", "dont", "don't", "cancel", "cancelled", "stop":
 			return false
 		}
 	}
@@ -876,13 +845,10 @@ func isConfirmation(msg string) bool {
 		"yes": true, "yeah": true, "yep": true, "y": true, "ok": true, "okay": true, "sure": true, "confirm": true,
 		"confirmed": true, "order": true, "place": true, "it": true, "please": true, "go": true, "ahead": true,
 		"do": true, "the": true, "my": true, "now": true,
-		"হ্যাঁ": true, "হ্যা": true, "হা": true, "কনফার্ম": true, "অর্ডার": true, "দাও": true, "করো": true,
-		"করে": true, "ঠিক": true, "আছে": true,
 	}
 	strong := map[string]bool{
 		"yes": true, "yeah": true, "yep": true, "y": true, "ok": true, "okay": true, "sure": true, "confirm": true,
 		"confirmed": true, "go": true, "do": true, "place": true,
-		"হ্যাঁ": true, "হ্যা": true, "হা": true, "কনফার্ম": true, "ঠিক": true, "দাও": true, "করো": true, "করে": true,
 	}
 	hasStrong := false
 	for _, w := range words {
@@ -910,7 +876,7 @@ func cartFingerprint(c *aicore.CartPreview) string {
 func isRejection(msg string) bool {
 	lower := strings.ToLower(strings.TrimSpace(msg))
 	norm := strings.Map(func(r rune) rune {
-		if r == '.' || r == '!' || r == ',' || r == '?' || r == '।' {
+		if r == '.' || r == '!' || r == ',' || r == '?' || r == '\u0964' {
 			return ' '
 		}
 		return r
@@ -921,12 +887,11 @@ func isRejection(msg string) bool {
 	}
 	for _, w := range words {
 		switch w {
-		case "না", "no", "cancel", "Cancelled", "থাক", "নাহ", "nah", "nope", "don't", "dont", "stop", "বাতিল", "রদ", "বাদ":
+		case "no", "cancel", "cancelled", "nah", "nope", "don't", "dont", "stop":
 			return true
 		}
 	}
-	phrase := strings.Join(words, " ")
-	return strings.Contains(phrase, "দরকার নাই") || strings.Contains(phrase, "চাই না") || strings.Contains(phrase, "বাদ দাও")
+	return false
 }
 
 func extractToolCalls(text string) []aicore.ToolCall {
@@ -1010,44 +975,24 @@ func (s *AIService) buildFallbackResponse(state *AgentState, results []aicore.To
 			continue
 		}
 		if r.Name == "search_products" {
-			if state.Lang == "en" {
-				sb.WriteString("Here are top recommended dishes for you. Pick any to order:\n")
-			} else {
-				sb.WriteString("for you top খাবারগুলোর তালিকা নিচে দেওয়া হলো। যে pick হয় বেছে নিন:\n")
-			}
+			sb.WriteString("Here are top recommended dishes for you. Pick any to order:\n")
 		} else if r.Name == "search_restaurants" {
-			if state.Lang == "en" {
-				sb.WriteString("Here are the restaurants I found:\n")
-			} else {
-				sb.WriteString("এই রেস্টুরেন্টগুলো পেয়েছি:\n")
-			}
+			sb.WriteString("Here are the restaurants I found:\n")
 			sb.WriteString(r.Content)
 			sb.WriteString("\n")
 		} else if r.Name == "get_menu" {
-			if state.Lang == "en" {
-				sb.WriteString("Menu items:\n")
-			} else {
-				sb.WriteString("মেনু আইটেম:\n")
-			}
+			sb.WriteString("Menu items:\n")
 			sb.WriteString(r.Content)
 			sb.WriteString("\n")
 		} else if r.Name == "build_cart" {
-			if state.Lang == "en" {
-				sb.WriteString("Cart preview:\n")
-			} else {
-				sb.WriteString("cart প্রিভিউ:\n")
-			}
+			sb.WriteString("Cart preview:\n")
 			sb.WriteString(r.Content)
 			sb.WriteString("\n")
 		}
 	}
 
 	if sb.Len() == 0 {
-		if state.Lang == "en" {
-			sb.WriteString("I found some results. How would you like to proceed?")
-		} else {
-			sb.WriteString("something ফলাফল পেয়েছি। কীভাবে এগোতে চান?")
-		}
+		sb.WriteString("I found some results. How would you like to proceed?")
 	}
 
 	return &ChatResponse{

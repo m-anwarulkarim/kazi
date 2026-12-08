@@ -379,9 +379,7 @@
 		<Dialog.Header>
 			<Dialog.Title class="text-base font-black">{'Close Savings Pocket?'}</Dialog.Title>
 			<Dialog.Description class="text-xs text-slate-500 pt-1">
-				{isBn
-					? `"${deleteTarget?.name}" বন্ধ করলে পকেটে থাকা ৳${deleteTarget?.balance_bdt || 0} আপনার মেইন KAZI ওয়ালেটে ফেরত যোগ হবে।`
-					: `Closing "${deleteTarget?.name}" will refund its balance of ৳${deleteTarget?.balance_bdt || 0} back to your main Wallet.`}
+				{`Closing "${deleteTarget?.name}" will refund its balance of ৳${deleteTarget?.balance_bdt || 0} back to your main Wallet.`}
 			</Dialog.Description>
 		</Dialog.Header>
 		<Dialog.Footer class="flex justify-end gap-2 pt-3">

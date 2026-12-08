@@ -99,63 +99,63 @@
 	const FEATURE_META: Record<string, { en: string; bn: string; descEn: string; descBn: string }> = {
 		customer_chat: {
 			en: 'Customer AI Chatbot',
-			bn: 'গ্রাহক AI চ্যাটবট',
+			bn: '',
 			descEn: 'Conversational ordering & menu recommendations for customers',
-			descBn: 'গ্রাহকদের জন্য চ্যাটভিত্তিক অর্ডার ও মেনু সাজেশন'
+			descBn: ''
 		},
 		support_chat: {
 			en: '24/7 AI Support',
-			bn: '২৪/৭ AI সাপোর্ট',
+			bn: '',
 			descEn: 'Automated customer support triage & instant issue resolution',
-			descBn: 'স্বয়ংক্রিয় কাস্টমার সাপোর্ট ও তাৎক্ষণিক সমস্যা সমাধান'
+			descBn: ''
 		},
 		nlp_search: {
 			en: 'NLP Food Search',
-			bn: 'NLP ফুড সার্চ',
+			bn: '',
 			descEn: 'Natural language intent parsing for food & grocery search',
-			descBn: 'স্বাভাবিক ভাষায় খাবার ও গ্রোসারি সার্চ বিশ্লেষণ'
+			descBn: ''
 		},
 		translate: {
 			en: 'Auto Translation',
-			bn: 'অটো ট্রান্সলেশন',
+			bn: '',
 			descEn: 'Automatic Bangla ↔ English menu and catalog translation',
-			descBn: 'মেনু ও ক্যাটালগের বাংলা ↔ ইংরেজি স্বয়ংক্রিয় অনুবাদ'
+			descBn: ''
 		},
 		merchant_menu_gen: {
 			en: 'Menu Description Generator',
-			bn: 'মেনু বিবরণ জেনারেটর',
+			bn: '',
 			descEn: 'AI-generated dish descriptions & tag suggestions for merchants',
-			descBn: 'মার্চেন্টদের জন্য খাবারের বিবরণ ও ট্যাগ তৈরি'
+			descBn: ''
 		},
 		merchant_copilot: {
 			en: 'Merchant AI Co-Pilot',
-			bn: 'মার্চেন্ট AI কো-পাইলট',
+			bn: '',
 			descEn: 'Sales insights, pricing hints, and operational advice for stores',
-			descBn: 'স্টোরের বিক্রি বিশ্লেষণ, প্রাইসিং ও অপারেশন পরামর্শ'
+			descBn: ''
 		},
 		review_reply: {
 			en: 'Review Auto-Reply',
-			bn: 'রিভিউ অটো-রিপ্লাই',
+			bn: '',
 			descEn: 'Polite, contextual draft replies to customer reviews',
-			descBn: 'গ্রাহকদের রিভিউতে প্রাসঙ্গিক ও ভদ্র উত্তর তৈরি'
+			descBn: ''
 		},
 		rider_coach: {
 			en: 'Rider AI Route Coach',
-			bn: 'রাইডার AI রুট কোচ',
+			bn: '',
 			descEn: 'Smart zone demand tips & delivery efficiency guidance for riders',
-			descBn: 'রাইডারদের জন্য স্মার্ট জোন চাহিদা ও ডেলিভারি গাইডেন্স'
+			descBn: ''
 		},
 		admin_nl_bi: {
 			en: 'Admin NL BI Query',
-			bn: 'অ্যাডমিন NL BI কোয়েরি',
+			bn: '',
 			descEn: 'Natural language business intelligence analytics for admins',
-			descBn: 'অ্যাডমিনদের জন্য স্বাভাবিক ভাষায় বিজনেস অ্যানালিটিক্স'
+			descBn: ''
 		},
 		marketing_gen: {
 			en: 'Marketing Copy Generator',
-			bn: 'মার্কেটিং কপি জেনারেটর',
+			bn: '',
 			descEn: 'Promo banners, push notification & campaign copywriting',
-			descBn: 'প্রোমো ব্যানার, পুশ নোটিফিকেশন ও ক্যাম্পেইন কপি তৈরি'
+			descBn: ''
 		}
 	};
 
@@ -1077,19 +1077,19 @@
 									mode: 'strict',
 									label: t('aigov_filter_strict'),
 									descEn: 'Maximum safety filtering; blocks borderline prompts immediately',
-									descBn: 'সর্বোচ্চ সেফটি ফিল্টার; সন্দেহজনক প্রম্পট সাথে সাথে ব্লক করে'
+									descBn: ''
 								},
 								{
 									mode: 'balanced',
 									label: t('aigov_filter_balanced'),
 									descEn: 'Recommended default balancing safety guardrails and helpfulness',
-									descBn: 'সেফটি গার্ডরেইল ও ব্যবহারযোগ্যতার ভারসাম্যপূর্ণ ডিফল্ট মোড'
+									descBn: ''
 								},
 								{
 									mode: 'relaxed',
 									label: t('aigov_filter_relaxed'),
 									descEn: 'Minimal filtering; blocks only severe policy violations',
-									descBn: 'ন্যূনতম ফিল্টার; কেবল গুরুতর নীতিমালা লঙ্ঘন ব্লক করে'
+									descBn: ''
 								}
 							] as opt (opt.mode)}
 								{@const selected = policyForm.content_filter_mode === opt.mode}

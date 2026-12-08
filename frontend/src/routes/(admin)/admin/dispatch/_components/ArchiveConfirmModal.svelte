@@ -13,10 +13,10 @@
 	}: { request: ArchiveRequest | null; submitting?: boolean; onconfirm: () => void; onclose: () => void } = $props();
 
 	const REASONS = [
-		{ en: 'Test order', bn: 'টেস্ট অর্ডার' },
-		{ en: 'Duplicate entry', bn: 'ডুপ্লিকেট এন্ট্রি' },
-		{ en: 'Error / wrong record', bn: 'ভুল রেকর্ড' },
-		{ en: 'Old / no longer relevant', bn: 'পুরনো / অপ্রাসঙ্গিক' }
+		{ en: 'Test order', bn: '' },
+		{ en: 'Duplicate entry', bn: '' },
+		{ en: 'Error / wrong record', bn: '' },
+		{ en: 'Old / no longer relevant', bn: '' }
 	];
 </script>
 
@@ -32,11 +32,7 @@
 >
 	{#if request}
 		<p>
-			{#if isBn}
-				<b class="text-foreground">{request.label}</b> আর্কাইভ করলে এটি ডিসপ্যাচ বোর্ড থেকে সরে যাবে। রেকর্ড ও ইতিহাস নিরাপদে সংরক্ষিত থাকবে এবং আর্কাইভ পেজ থেকে পুনরুদ্ধার করা যাবে।
-			{:else}
-				Archive <b class="text-foreground">{request.label}</b>? It will be hidden from the dispatch board. The record and its history are kept safely and can be restored from the Archive page.
-			{/if}
+			Archive <b class="text-foreground">{request.label}</b>? It will be hidden from the dispatch board. The record and its history are kept safely and can be restored from the Archive page.
 		</p>
 		<div>
 			<label for="archive-reason-input" class="text-[11px] font-bold text-muted-foreground block mb-1">

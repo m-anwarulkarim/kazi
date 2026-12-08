@@ -94,7 +94,7 @@
 				{:else}
 					<VolumeX class="w-3.5 h-3.5 text-slate-400" />
 				{/if}
-				<span class="ml-1.5 hidden sm:inline">{isBn ? (audioEnabled ? 'শব্দ সক্রিয়' : 'শব্দ নিঃশব্দ') : (audioEnabled ? 'Audio On' : 'Muted')}</span>
+				<span class="ml-1.5 hidden sm:inline">{audioEnabled ? 'Audio On' : 'Muted'}</span>
 			</Button>
 
 			<Button

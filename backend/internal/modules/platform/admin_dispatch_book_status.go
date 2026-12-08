@@ -520,7 +520,7 @@ func (h *Handler) dispatchBookNotifyStatus(ctx context.Context, eType string, id
 	if ref == "" {
 		ref = "#" + id.String()[:8]
 	}
-	noun := map[string][2]string{"order": {"অর্ডার", "order"}, "ride": {"রাইড", "ride"}, "parcel": {"পার্সেল", "parcel"}}[eType]
+	noun := map[string][2]string{"order": {"order", "order"}, "ride": {"ride", "ride"}, "parcel": {"parcel", "parcel"}}[eType]
 	title := map[string]string{
 		"order":  "Order Status Update",
 		"ride":   "Ride Status Update",

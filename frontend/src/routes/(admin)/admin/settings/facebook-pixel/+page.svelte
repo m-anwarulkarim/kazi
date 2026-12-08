@@ -201,7 +201,7 @@
 </script>
 
 <svelte:head>
-	<title>Meta Pixel ও CAPI সেটিংস | KAZI Admin</title>
+	<title>Meta Pixel & CAPI Settings | KAZI Admin</title>
 </svelte:head>
 
 <div class="space-y-6 pb-16 max-w-6xl mx-auto">
@@ -225,7 +225,7 @@
 					</Badge>
 				</div>
 				<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-					ব্রাউজার পিক্সেল, সার্ভার-সাইড ট্র্যাকিং, ই-কমার্স কনভার্শন অপ্টিমাইজেশন ও টেস্ট স্যান্ডবক্স।
+					Browser pixel, server-side tracking, e-commerce conversion optimization, and test sandbox.
 				</p>
 			</div>
 		</div>
@@ -245,7 +245,7 @@
 				href="/admin/settings/facebook-domain"
 				class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 shadow-sm dark:bg-slate-900 dark:border-slate-800 dark:text-slate-300 transition-colors"
 			>
-				<span>ডোমেইন ভেরিফিকেশন</span>
+				<span>Domain Verification</span>
 			</a>
 
 			<a
@@ -253,7 +253,7 @@
 				target="_blank"
 				class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 shadow-sm dark:bg-slate-900 dark:border-slate-800 dark:text-slate-300 transition-colors"
 			>
-				<span>ক্যাটালগ ফিড (XML)</span>
+				<span>Catalog Feed (XML)</span>
 				<ExternalLink class="h-3 w-3 text-slate-400" />
 			</a>
 
@@ -264,10 +264,10 @@
 			>
 				{#if saving}
 					<RefreshCw class="h-3.5 w-3.5 mr-1.5 animate-spin" />
-					সংরক্ষণ হচ্ছে...
+					Saving...
 				{:else}
 					<Save class="h-3.5 w-3.5 mr-1.5" />
-					{isDirty ? 'পরিবর্তন সংরক্ষণ করুন' : 'সংরক্ষিত আছে'}
+					{isDirty ? 'Save Changes' : 'Saved'}
 				{/if}
 			</Button>
 		</div>
@@ -276,7 +276,7 @@
 	{#if loading}
 		<div class="p-12 text-center text-slate-500">
 			<RefreshCw class="h-6 w-6 animate-spin mx-auto mb-2 text-blue-600" />
-			<p class="text-sm">Facebook Pixel সেটিংস লোড করা হচ্ছে...</p>
+			<p class="text-sm">Loading Facebook Pixel settings...</p>
 		</div>
 	{:else}
 		<!-- KPI & Health Cards -->
@@ -284,27 +284,27 @@
 			<!-- Browser Pixel Status -->
 			<div class="p-4 rounded-xl border border-slate-200/80 bg-white dark:bg-slate-900 dark:border-slate-800 shadow-sm">
 				<div class="flex items-center justify-between mb-2">
-					<span class="text-xs font-medium text-slate-500 dark:text-slate-400">ব্রাউজার পিক্সেল</span>
+					<span class="text-xs font-medium text-slate-500 dark:text-slate-400">Browser Pixel</span>
 					<span
 						class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold {settings.enabled && isValidPixelId
 							? 'bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-400 dark:border-emerald-800'
 							: 'bg-slate-100 text-slate-600 border border-slate-200 dark:bg-slate-800 dark:text-slate-400'}"
 					>
-						{settings.enabled && isValidPixelId ? 'সক্রিয় (Active)' : 'নিষ্ক্রিয় (Inactive)'}
+						{settings.enabled && isValidPixelId ? 'Active' : 'Inactive'}
 					</span>
 				</div>
 				<div class="text-lg font-bold text-slate-900 dark:text-slate-100 truncate">
-					{pixelIdClean || 'Pixel ID ফাঁকা'}
+					{pixelIdClean || 'Pixel ID empty'}
 				</div>
 				<div class="text-[11px] text-slate-500 mt-1 flex items-center gap-1">
 					{#if isValidPixelId}
 						<CheckCircle2 class="h-3.5 w-3.5 text-emerald-600" />
-						<span>সঠিক ফরম্যাট (১৫-১৬ ডিজিট)</span>
+						<span>Valid format (15-16 digits)</span>
 					{:else if pixelIdClean}
 						<AlertCircle class="h-3.5 w-3.5 text-rose-500" />
-						<span class="text-rose-500">অকার্যকর পিক্সেল আইডি</span>
+						<span class="text-rose-500">Invalid Pixel ID</span>
 					{:else}
-						<span>Meta Pixel ID কনফিগার করুন</span>
+						<span>Configure Meta Pixel ID</span>
 					{/if}
 				</div>
 			</div>
@@ -312,53 +312,53 @@
 			<!-- Conversions API (CAPI) Status -->
 			<div class="p-4 rounded-xl border border-slate-200/80 bg-white dark:bg-slate-900 dark:border-slate-800 shadow-sm">
 				<div class="flex items-center justify-between mb-2">
-					<span class="text-xs font-medium text-slate-500 dark:text-slate-400">সার্ভার CAPI</span>
+					<span class="text-xs font-medium text-slate-500 dark:text-slate-400">Server CAPI</span>
 					<span
 						class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold {settings.capi_enabled && hasAccessToken
 							? 'bg-blue-50 text-blue-700 border border-blue-200 dark:bg-blue-950/40 dark:text-blue-400 dark:border-blue-800'
 							: 'bg-slate-100 text-slate-600 border border-slate-200 dark:bg-slate-800 dark:text-slate-400'}"
 					>
-						{settings.capi_enabled && hasAccessToken ? 'লাইভ কানেক্টেড' : 'বন্ধ আছে'}
+						{settings.capi_enabled && hasAccessToken ? 'Live Connected' : 'Disabled'}
 					</span>
 				</div>
 				<div class="text-lg font-bold text-slate-900 dark:text-slate-100">
-					{settings.capi_enabled ? 'Server-Side CAPI' : 'CAPI বন্ধ'}
+					{settings.capi_enabled ? 'Server-Side CAPI' : 'CAPI Off'}
 				</div>
 				<div class="text-[11px] text-slate-500 mt-1 flex items-center gap-1">
 					<ShieldCheck class="h-3.5 w-3.5 text-blue-600" />
-					<span>iOS 14.5+ ও AdBlock বাইপাস</span>
+					<span>Bypasses iOS 14.5+ & AdBlock</span>
 				</div>
 			</div>
 
 			<!-- Advanced Matching -->
 			<div class="p-4 rounded-xl border border-slate-200/80 bg-white dark:bg-slate-900 dark:border-slate-800 shadow-sm">
 				<div class="flex items-center justify-between mb-2">
-					<span class="text-xs font-medium text-slate-500 dark:text-slate-400">অ্যাডভান্সড ম্যাচিং</span>
+					<span class="text-xs font-medium text-slate-500 dark:text-slate-400">Advanced Matching</span>
 					<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-400 dark:border-emerald-800">
-						স্বয়ংক্রিয় সক্রিয়
+						Auto-Enabled
 					</span>
 				</div>
 				<div class="text-lg font-bold text-slate-900 dark:text-slate-100">
 					SHA-256 Hashing
 				</div>
 				<div class="text-[11px] text-slate-500 mt-1">
-					ফোন, ইমেইল, নাম ও আইডি হ্যাশ হয়ে মেটাতে যায়
+					Phone, email, name, and ID are hashed before sending to Meta
 				</div>
 			</div>
 
 			<!-- Deduplication -->
 			<div class="p-4 rounded-xl border border-slate-200/80 bg-white dark:bg-slate-900 dark:border-slate-800 shadow-sm">
 				<div class="flex items-center justify-between mb-2">
-					<span class="text-xs font-medium text-slate-500 dark:text-slate-400">ডিডুপ্লিকেশন (Deduplication)</span>
+					<span class="text-xs font-medium text-slate-500 dark:text-slate-400">Deduplication</span>
 					<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 dark:bg-indigo-950/40 dark:text-indigo-400 dark:border-indigo-800">
 						Synced eventID
 					</span>
 				</div>
 				<div class="text-lg font-bold text-slate-900 dark:text-slate-100">
-					100% সুরক্ষিত
+					100% Protected
 				</div>
 				<div class="text-[11px] text-slate-500 mt-1">
-					ব্রাউজার ও সার্ভার ইভেন্ট একই ID দিয়ে মেলানো হয়
+					Browser and server events are matched using the same ID
 				</div>
 			</div>
 		</div>
@@ -377,10 +377,10 @@
 								</div>
 								<div>
 									<CardTitle class="text-base font-semibold text-slate-900 dark:text-slate-100">
-										Meta Pixel (ব্রাউজার স্ক্রিপ্ট)
+										Meta Pixel (Browser Script)
 									</CardTitle>
 									<p class="text-xs text-slate-500 dark:text-slate-400">
-										স্টোরফ্রন্ট ভিজিট এবং ইউজার অ্যাকশন ট্র্যাক করতে ক্লায়েন্ট-সাইড পিক্সেল।
+										Client-side pixel to track storefront visits and user actions.
 									</p>
 								</div>
 							</div>
@@ -404,18 +404,18 @@
 									<div class="absolute right-3 top-2.5">
 										{#if isValidPixelId}
 											<span class="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-												<Check class="h-3 w-3" /> সঠিক
+												<Check class="h-3 w-3" /> Valid
 											</span>
 										{:else}
 											<span class="inline-flex items-center gap-1 text-[11px] font-medium text-rose-600 bg-rose-50 px-2 py-0.5 rounded border border-rose-200">
-												১৫-১৬ ডিজিট দিন
+												Enter 15-16 digits
 											</span>
 										{/if}
 									</div>
 								{/if}
 							</div>
 							<p class="text-[11px] text-slate-500 leading-relaxed">
-								Meta Business Suite &rarr; Events Manager &rarr; Data Sources থেকে আপনার পিক্সেল আইডি সংগ্রহ করুন।
+								Get your Pixel ID from Meta Business Suite &rarr; Events Manager &rarr; Data Sources.
 							</p>
 						</div>
 
@@ -424,10 +424,10 @@
 						<div class="flex items-center justify-between pt-1">
 							<div>
 								<div class="text-sm font-medium text-slate-800 dark:text-slate-200">
-									ই-কমার্স ইভেন্ট ট্র্যাকিং (AddToCart, Checkout, Purchase)
+									E-commerce Event Tracking (AddToCart, Checkout, Purchase)
 								</div>
 								<p class="text-xs text-slate-500 dark:text-slate-400">
-									কার্টে খাবার/পণ্য যুক্ত করা, চেকআউট শুরু ও সফল অর্ডারের সম্পূর্ণ ডেটা মেটাতে পাঠাবে।
+									Sends full data to Meta when items are added to cart, checkout starts, and orders are placed.
 								</p>
 							</div>
 							<Switch bind:checked={settings.track_purchase} />
@@ -445,11 +445,11 @@
 								</div>
 								<div>
 									<CardTitle class="text-base font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-										<span>Conversions API (CAPI) — সার্ভার সাইড</span>
-										<Badge variant="outline" class="text-[10px] border-emerald-500/40 text-emerald-600 bg-emerald-50/50">সুপারিশকৃত</Badge>
+										<span>Conversions API (CAPI) — Server Side</span>
+										<Badge variant="outline" class="text-[10px] border-emerald-500/40 text-emerald-600 bg-emerald-50/50">Recommended</Badge>
 									</CardTitle>
 									<p class="text-xs text-slate-500 dark:text-slate-400">
-										বিজ্ঞাপন ব্লকার এবং Safari iOS 14.5+ প্রাইভেসি বাধার কারণে মিস হওয়া কনভার্শন পুনরুদ্ধার করে।
+										Recovers conversions missed due to ad blockers and Safari iOS 14.5+ privacy restrictions.
 									</p>
 								</div>
 							</div>
@@ -460,9 +460,9 @@
 						<div class="p-3 rounded-lg bg-blue-50/50 border border-blue-100 text-xs text-blue-900 dark:bg-blue-950/20 dark:border-blue-900/40 dark:text-blue-200 flex items-start gap-2.5">
 							<ShieldCheck class="h-4 w-4 text-blue-600 shrink-0 mt-0.5" />
 							<div class="space-y-1">
-								<span class="font-semibold">কেন CAPI অত্যন্ত গুরুত্বপূর্ণ?</span>
+								<span class="font-semibold">Why is CAPI so important?</span>
 								<p class="text-[11px] text-blue-800 dark:text-blue-300 leading-relaxed">
-									কাস্টমারের ডিভাইসে AdBlocker সক্রিয় থাকলে সাধারণ ব্রাউজার পিক্সেল ব্লক হয়ে যায় (গড়ে ২৫-৩৫% ডেটা লস)। CAPI সরাসরি আমাদের Go ব্যাকএন্ড সার্ভার থেকে Meta Graph API-তে ইভেন্ট পাঠায়, যার ফলে প্রতি ১০০টি অর্ডারের শতভাগ মেটা বিজ্ঞাপনে ট্র্যাক হয়।
+									When an AdBlocker is active on a customer's device, standard browser pixels get blocked (25-35% average data loss). CAPI sends events directly from our Go backend server to the Meta Graph API so 100% of orders are tracked for Meta ads.
 								</p>
 							</div>
 						</div>
@@ -478,9 +478,9 @@
 									class="text-[11px] text-blue-600 hover:text-blue-700 font-medium flex items-center gap-1"
 								>
 									{#if showToken}
-										<EyeOff class="h-3 w-3" /> লুকান
+										<EyeOff class="h-3 w-3" /> Hide
 									{:else}
-										<Eye class="h-3 w-3" /> প্রদর্শন করুন
+										<Eye class="h-3 w-3" /> Show
 									{/if}
 								</button>
 							</div>
@@ -500,22 +500,22 @@
 									>
 										{#if copiedToken}
 											<Check class="h-3 w-3 text-emerald-600" />
-											<span class="text-emerald-600">কপি!</span>
+											<span class="text-emerald-600">Copied!</span>
 										{:else}
 											<Copy class="h-3 w-3" />
-											<span>কপি</span>
+											<span>Copy</span>
 										{/if}
 									</button>
 								{/if}
 							</div>
 							<p class="text-[11px] text-slate-500 leading-relaxed">
-								Events Manager &rarr; Settings &rarr; Conversions API &rarr; "Set up directly" &rarr; <strong>"Generate access token"</strong> লিঙ্কে ক্লিক করে এই টোকেনটি তৈরি করুন।
+								Generate this token in Events Manager &rarr; Settings &rarr; Conversions API &rarr; "Set up directly" &rarr; <strong>"Generate access token"</strong>.
 							</p>
 						</div>
 
 						<div class="space-y-1.5 pt-2">
 							<label for="test-code-input" class="text-xs font-semibold text-slate-700 dark:text-slate-300">
-								Test Event Code (ঐচ্ছিক — লাইভ ভেরিফিকেশন কোড)
+								Test Event Code (Optional — Live Verification Code)
 							</label>
 							<input
 								id="test-code-input"
@@ -525,7 +525,7 @@
 								class="w-full h-10 px-3.5 rounded-lg border border-slate-200 bg-white text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 dark:bg-slate-950 dark:border-slate-800 dark:text-slate-100 font-mono"
 							/>
 							<p class="text-[11px] text-slate-500 leading-relaxed">
-								Meta Events Manager-এর <strong>"Test Events"</strong> ট্যাবে একটি টেস্ট কোড দেওয়া থাকে। এখানে সেটি বসালে সব টেস্ট ইভেন্ট মেটার সেই ট্যাবে লাইভ দেখা যাবে। প্রোডাকশনের জন্য এটি ফাঁকা রাখুন।
+								Meta Events Manager provides a test code in the <strong>"Test Events"</strong> tab. Paste it here to view test events live in Meta. Leave blank for production.
 							</p>
 						</div>
 					</CardContent>
@@ -539,15 +539,15 @@
 					<CardHeader class="pb-3 border-b border-blue-100/60 dark:border-slate-800">
 						<CardTitle class="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
 							<Radio class="h-4 w-4 text-blue-600 animate-pulse" />
-							<span>Meta CAPI লাইভ টেস্ট স্যান্ডবক্স</span>
+							<span>Meta CAPI Live Test Sandbox</span>
 						</CardTitle>
 						<p class="text-xs text-slate-500 dark:text-slate-400">
-							সরাসরি Meta Graph API-তে একটি রিয়েল-টাইম টেস্ট ইভেন্ট পাঠিয়ে যাচাই করুন।
+							Verify your setup by sending a real-time test event directly to the Meta Graph API.
 						</p>
 					</CardHeader>
 					<CardContent class="p-5 space-y-4">
 						<div class="space-y-1.5">
-							<span class="text-xs font-semibold text-slate-700 dark:text-slate-300">টেস্ট ইভেন্ট নির্বাচন করুন:</span>
+							<span class="text-xs font-semibold text-slate-700 dark:text-slate-300">Select test event:</span>
 							<div class="grid grid-cols-3 gap-2">
 								{#each ['PageView', 'AddToCart', 'Purchase'] as const as ev}
 									<button
@@ -583,10 +583,10 @@
 						>
 							{#if testing}
 								<RefreshCw class="h-3.5 w-3.5 mr-1.5 animate-spin" />
-								Meta সার্ভারে পাঠানো হচ্ছে...
+								Sending to Meta server...
 							{:else}
 								<Send class="h-3.5 w-3.5 mr-1.5" />
-								{testEventName} টেস্ট ইভেন্ট পাঠান
+								Send {testEventName} Test Event
 							{/if}
 						</Button>
 
@@ -618,7 +618,7 @@
 								{/if}
 
 								<div class="pt-1 flex items-center justify-between text-[10px] opacity-75">
-									<span>সময়: {testResponse.timestamp}</span>
+									<span>Time: {testResponse.timestamp}</span>
 									{#if testResponse.meta_events_url}
 										<a
 											href={testResponse.meta_events_url}
@@ -626,7 +626,7 @@
 											rel="noreferrer"
 											class="underline font-medium hover:opacity-100 flex items-center gap-0.5"
 										>
-											Meta লগ দেখুন &rarr;
+											View Meta Logs &rarr;
 										</a>
 									{/if}
 								</div>
@@ -640,20 +640,20 @@
 					<CardHeader class="pb-3 border-b border-slate-100 dark:border-slate-800">
 						<CardTitle class="text-sm font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
 							<Layers class="h-4 w-4 text-indigo-600" />
-							<span>ইভেন্ট কভারেজ চেক-লিস্ট</span>
+							<span>Event Coverage Checklist</span>
 						</CardTitle>
 					</CardHeader>
 					<CardContent class="p-4 space-y-2 text-xs">
 						{#each [
-							{ name: 'PageView', desc: 'সব পেজ ভিজিট (হোম, রেস্তোরাঁ, মার্ট)', status: 'সক্রিয়' },
-							{ name: 'ViewContent', desc: 'রেস্তোরাঁ ও ফুড/গ্রোসারি মেনু আইটেম ভিউ', status: 'সক্রিয়' },
-							{ name: 'AddToCart', desc: 'কার্টে খাবার বা গ্রোসারি পণ্য যোগ', status: 'সক্রিয়' },
-							{ name: 'InitiateCheckout', desc: 'কার্ট চেকআউট পেজে প্রবেশ', status: 'সক্রিয়' },
-							{ name: 'Purchase', desc: 'সফল ডেলিভারি অর্ডার প্লেসমেন্ট (COD/Online)', status: 'সক্রিয়' },
-							{ name: 'Search', desc: 'খাবার ও রেস্তোরাঁ সার্চ কিওয়ার্ড ট্র্যাকিং', status: 'সক্রিয়' },
-							{ name: 'CompleteRegistration', desc: 'নতুন অ্যাকাউন্ট সাইনআপ ও ওটিপি', status: 'সক্রিয়' },
-							{ name: 'AddToWishlist', desc: 'ফেভারিট রেস্তোরাঁ সংরক্ষণ', status: 'সক্রিয়' },
-							{ name: 'Contact', desc: 'WhatsApp ও সাপোর্ট হেল্পলাইন যোগাযোগ', status: 'সক্রিয়' }
+							{ name: 'PageView', desc: 'All page visits (Home, Restaurants, Mart)', status: 'Active' },
+							{ name: 'ViewContent', desc: 'Restaurant and food/grocery menu item views', status: 'Active' },
+							{ name: 'AddToCart', desc: 'Adding food or grocery items to cart', status: 'Active' },
+							{ name: 'InitiateCheckout', desc: 'Entering the cart checkout page', status: 'Active' },
+							{ name: 'Purchase', desc: 'Successful delivery order placement (COD/Online)', status: 'Active' },
+							{ name: 'Search', desc: 'Food and restaurant search keyword tracking', status: 'Active' },
+							{ name: 'CompleteRegistration', desc: 'New account signup and OTP verification', status: 'Active' },
+							{ name: 'AddToWishlist', desc: 'Saving favorite restaurants', status: 'Active' },
+							{ name: 'Contact', desc: 'WhatsApp and support helpline contact', status: 'Active' }
 						] as ev}
 							<div class="flex items-center justify-between py-1.5 border-b border-slate-100 last:border-none dark:border-slate-800/60">
 								<div>

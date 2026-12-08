@@ -58,7 +58,7 @@
 		try {
 			await api.put(`/admin/ads/ad-sets/${setId}/status`, { status: next });
 			adSet.status = next;
-			toast.success(isBn ? `অ্যাড সেট ${next === 'active' ? 'সক্রিয়' : 'পজ'} করা হয়েছে` : `Ad Set ${next}`);
+			toast.success(`Ad Set ${next}`);
 		} catch (err: any) {
 			toast.error(err.message || 'Error updating status');
 		}
@@ -69,7 +69,7 @@
 		try {
 			await api.put(`/admin/ads/creatives/${a.id}/status`, { status: next });
 			a.status = next;
-			toast.success(isBn ? `বিজ্ঞাপন ${next === 'active' ? 'সক্রিয়' : 'পজ'} করা হয়েছে` : `Creative ${next}`);
+			toast.success(`Creative ${next}`);
 		} catch (err: any) {
 			toast.error(err.message || 'Error updating status');
 		}

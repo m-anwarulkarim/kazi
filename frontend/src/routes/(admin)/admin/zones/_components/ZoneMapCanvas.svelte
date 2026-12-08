@@ -635,9 +635,7 @@
 			<div class="pointer-events-auto flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50/95 px-3 py-1.5 text-xs font-semibold text-amber-800 shadow-md backdrop-blur-md dark:border-amber-800 dark:bg-amber-950/90 dark:text-amber-200">
 				<AlertTriangle class="h-3.5 w-3.5 shrink-0" />
 				<span>
-					{isBn
-						? `ওভারল্যাপ: ${store.overlappingZones.map((z) => z.name).slice(0, 2).join(', ')}`
-						: `Overlaps: ${store.overlappingZones.map((z) => z.name).slice(0, 2).join(', ')}`}
+					{`Overlaps: ${store.overlappingZones.map((z) => z.name).slice(0, 2).join(', ')}`}
 				</span>
 			</div>
 		{/if}
@@ -645,10 +643,10 @@
 		<!-- Always-Visible 1-Click HD Map Style Switcher (Street | Hybrid | Satellite | Dark) -->
 		<div class="pointer-events-auto flex items-center gap-0.5 rounded-xl border border-slate-200/90 bg-white/95 p-1 shadow-md backdrop-blur-md dark:border-slate-700/90 dark:bg-slate-900/95">
 			{#each [
-				{ key: 'street', en: 'Map', bn: 'ম্যাপ' },
-				{ key: 'hybrid', en: 'Hybrid', bn: 'হাইব্রিড' },
-				{ key: 'satellite', en: 'Satellite', bn: 'স্যাটেলাইট' },
-				{ key: 'dark', en: 'Dark', bn: 'ডার্ক' }
+				{ key: 'street', en: 'Map', bn: '' },
+				{ key: 'hybrid', en: 'Hybrid', bn: '' },
+				{ key: 'satellite', en: 'Satellite', bn: '' },
+				{ key: 'dark', en: 'Dark', bn: '' }
 			] as st}
 				<button
 					type="button"
@@ -668,10 +666,10 @@
 		{#if styleMenuOpen}
 			<div class="flex items-center gap-1 rounded-xl border border-slate-200 bg-white/95 p-1 shadow-lg backdrop-blur-md dark:border-slate-700 dark:bg-slate-900/95">
 				{#each [
-					{ key: 'street', en: 'Street', bn: 'স্ট্রিট' },
-					{ key: 'satellite', en: 'Satellite', bn: 'স্যাটেলাইট' },
-					{ key: 'hybrid', en: 'Hybrid', bn: 'হাইব্রিড' },
-					{ key: 'dark', en: 'Dark', bn: 'ডার্ক' }
+					{ key: 'street', en: 'Street', bn: '' },
+					{ key: 'satellite', en: 'Satellite', bn: '' },
+					{ key: 'hybrid', en: 'Hybrid', bn: '' },
+					{ key: 'dark', en: 'Dark', bn: '' }
 				] as st}
 					<button
 						type="button"

@@ -60,9 +60,9 @@
 		savingSettings = true;
 		try {
 			await api.put('/admin/ride-penalty/settings', settings);
-			toast.success('সেটিংস সেভ হয়েছে');
+			toast.success('Settings saved');
 		} catch {
-			toast.error('সেভ করতে ব্যর্থ');
+			toast.error('Failed to save');
 		} finally {
 			savingSettings = false;
 		}
@@ -125,16 +125,16 @@
 <div class="max-w-6xl mx-auto p-6">
 	<h1 class="text-2xl font-bold mb-1 flex items-center gap-2">
 		<Car class="w-6 h-6 text-indigo-600 shrink-0" />
-		<span>রাইড পেনাল্টি ম্যানেজমেন্ট</span>
+		<span>Ride Penalty Management</span>
 	</h1>
-	<p class="text-sm text-gray-500 mb-6">Auto-assign সেটিংস, জরিমানা কনফিগারেশন এবং লগ</p>
+	<p class="text-sm text-gray-500 mb-6">Auto-assign settings, penalty configuration, and logs</p>
 
 	<!-- Tabs -->
 	<div class="flex gap-1 mb-6 border-b">
 		{#each [
-			{ key: 'settings', label: 'সেটিংস', icon: Settings },
-			{ key: 'penalties', label: 'জরিমানা তালিকা', icon: Siren },
-			{ key: 'logs', label: 'অফার লগ', icon: ClipboardList }
+			{ key: 'settings', label: 'Settings', icon: Settings },
+			{ key: 'penalties', label: 'Penalties', icon: Siren },
+			{ key: 'logs', label: 'Offer Logs', icon: ClipboardList }
 		] as tab}
 			<button
 				class="px-4 py-2 text-sm font-medium border-b-2 transition-colors inline-flex items-center gap-1.5 {activeTab === tab.key
@@ -157,9 +157,9 @@
 					<div>
 						<h2 class="text-lg font-bold flex items-center gap-2 {settings.auto_assign_enabled ? 'text-green-800' : 'text-red-800'}">
 							<span class="w-2.5 h-2.5 rounded-full shrink-0 {settings.auto_assign_enabled ? 'bg-emerald-500' : 'bg-rose-500'}"></span>
-							<span>{settings.auto_assign_enabled ? 'Auto-Assign চালু আছে' : 'Auto-Assign বন্ধ আছে'}</span>
+							<span>{settings.auto_assign_enabled ? 'Auto-Assign is ON' : 'Auto-Assign is OFF'}</span>
 						</h2>
-						<p class="text-sm {settings.auto_assign_enabled ? 'text-green-600' : 'text-red-600'} mt-1">চালু থাকলে রাইডারদের কাছে অটোমেটিক অ্যাসাইন হবে</p>
+						<p class="text-sm {settings.auto_assign_enabled ? 'text-green-600' : 'text-red-600'} mt-1">When enabled, rides/orders are automatically assigned to riders</p>
 					</div>
 					<button
 						onclick={() => (settings.auto_assign_enabled = !settings.auto_assign_enabled)}
@@ -175,28 +175,28 @@
 							<input type="checkbox" bind:checked={settings.rides_auto_assign} class="w-4 h-4 text-green-600 rounded" />
 							<span class="text-sm font-medium text-gray-700 inline-flex items-center gap-1.5">
 								<Car class="w-4 h-4 text-indigo-600 shrink-0" />
-								<span>রাইড বুকিং</span>
+								<span>Ride Bookings</span>
 							</span>
-							<span class="text-xs text-gray-400">(সাথে সাথে)</span>
+							<span class="text-xs text-gray-400">(immediately)</span>
 						</label>
 						<label class="flex items-center gap-2 cursor-pointer">
 							<input type="checkbox" bind:checked={settings.food_auto_assign} class="w-4 h-4 text-green-600 rounded" />
 							<span class="text-sm font-medium text-gray-700 inline-flex items-center gap-1.5">
 								<UtensilsCrossed class="w-4 h-4 text-orange-600 shrink-0" />
-								<span>খাবার অর্ডার</span>
+								<span>Food Orders</span>
 							</span>
-							<span class="text-xs text-gray-400">(merchant accept করলে)</span>
+							<span class="text-xs text-gray-400">(when merchant accepts)</span>
 						</label>
 					</div>
 				{/if}
 			</div>
 
-			<h2 class="text-lg font-semibold">Auto-Assign কনফিগারেশন</h2>
+			<h2 class="text-lg font-semibold">Auto-Assign Configuration</h2>
 
 			<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
 				<div>
 					<label class="block text-sm font-medium text-gray-700 mb-1">
-						অফার টাইমআউট (সেকেন্ড)
+						Offer Timeout (seconds)
 					</label>
 					<input
 						type="number"
@@ -205,12 +205,12 @@
 						max="300"
 						class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
 					/>
-					<p class="text-xs text-gray-400 mt-1">ড্রাইভার কত সেকেন্ড পাবে Accept করতে</p>
+					<p class="text-xs text-gray-400 mt-1">Seconds a driver has to accept an offer</p>
 				</div>
 
 				<div>
 					<label class="block text-sm font-medium text-gray-700 mb-1">
-						সর্বোচ্চ চেষ্টা সংখ্যা
+						Max Offer Attempts
 					</label>
 					<input
 						type="number"
@@ -219,17 +219,17 @@
 						max="20"
 						class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
 					/>
-					<p class="text-xs text-gray-400 mt-1">কতজন ড্রাইভারকে চেষ্টা করবে</p>
+					<p class="text-xs text-gray-400 mt-1">Maximum number of drivers to try</p>
 				</div>
 			</div>
 
 			<hr />
-			<h2 class="text-lg font-semibold">জরিমানা কনফিগারেশন</h2>
+			<h2 class="text-lg font-semibold">Penalty Configuration</h2>
 
 			<div class="grid grid-cols-1 md:grid-cols-3 gap-4">
 				<div>
 					<label class="block text-sm font-medium text-gray-700 mb-1">
-						Timeout জরিমানা (৳)
+						Timeout Fine (৳)
 					</label>
 					<input
 						type="number"
@@ -239,12 +239,12 @@
 						inputmode="decimal"
 						class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
 					/>
-					<p class="text-xs text-gray-400 mt-1">Warning সীমা পার হলে প্রতি timeout-এ</p>
+					<p class="text-xs text-gray-400 mt-1">Charged per timeout after exceeding the warning limit</p>
 				</div>
 
 				<div>
 					<label class="block text-sm font-medium text-gray-700 mb-1">
-						Cancel জরিমানা (৳)
+						Cancel Fine (৳)
 					</label>
 					<input
 						type="number"
@@ -254,12 +254,12 @@
 						inputmode="decimal"
 						class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
 					/>
-					<p class="text-xs text-gray-400 mt-1">Accept করে Cancel করলে</p>
+					<p class="text-xs text-gray-400 mt-1">Charged when cancelling after accepting</p>
 				</div>
 
 				<div>
 					<label class="block text-sm font-medium text-gray-700 mb-1">
-						Decline জরিমানা (৳)
+						Decline Fine (৳)
 					</label>
 					<input
 						type="number"
@@ -269,14 +269,14 @@
 						inputmode="decimal"
 						class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
 					/>
-					<p class="text-xs text-gray-400 mt-1">0 = কোনো জরিমানা নেই</p>
+					<p class="text-xs text-gray-400 mt-1">0 = no fine</p>
 				</div>
 			</div>
 
 			<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
 				<div>
 					<label class="block text-sm font-medium text-gray-700 mb-1">
-						Warning সীমা (Timeout)
+						Warning Limit (Timeout)
 					</label>
 					<input
 						type="number"
@@ -285,7 +285,7 @@
 						max="10"
 						class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
 					/>
-					<p class="text-xs text-gray-400 mt-1">প্রথম কতবার শুধু warning দেবে</p>
+					<p class="text-xs text-gray-400 mt-1">Number of initial timeouts that only issue a warning</p>
 				</div>
 
 				<div class="flex items-center gap-3 pt-6">
@@ -296,7 +296,7 @@
 						class="w-4 h-4 text-indigo-600 rounded"
 					/>
 					<label for="dailyReset" class="text-sm text-gray-700">
-						প্রতিদিন Warning কাউন্টার রিসেট
+						Reset warning counter daily
 					</label>
 				</div>
 			</div>
@@ -308,7 +308,7 @@
 					class="px-6 py-2.5 bg-indigo-600 text-white rounded-lg font-medium hover:bg-indigo-700 disabled:opacity-50 transition-colors inline-flex items-center gap-2"
 				>
 					<Save class="w-4 h-4 shrink-0" />
-					<span>{savingSettings ? 'সেভ হচ্ছে...' : 'সেটিংস সেভ করুন'}</span>
+					<span>{savingSettings ? 'Saving...' : 'Save Settings'}</span>
 				</button>
 			</div>
 		</div>
@@ -318,31 +318,31 @@
 	{#if activeTab === 'penalties'}
 		<div class="bg-white rounded-xl shadow-sm border overflow-hidden">
 			<div class="p-4 border-b flex items-center justify-between">
-				<h2 class="text-lg font-semibold">জরিমানা তালিকা</h2>
+				<h2 class="text-lg font-semibold">Penalties</h2>
 				<button
 					onclick={loadPenalties}
 					class="text-sm text-indigo-600 hover:text-indigo-800 inline-flex items-center gap-1.5"
 				>
 					<RefreshCw class="w-3.5 h-3.5 shrink-0" />
-					<span>রিফ্রেশ</span>
+					<span>Refresh</span>
 				</button>
 			</div>
 
 			{#if loadingPenalties}
-				<div class="p-8 text-center text-gray-400">লোড হচ্ছে...</div>
+				<div class="p-8 text-center text-gray-400">Loading...</div>
 			{:else if penalties.length === 0}
-				<div class="p-8 text-center text-gray-400">কোনো জরিমানা নেই</div>
+				<div class="p-8 text-center text-gray-400">No penalties found</div>
 			{:else}
 				<div class="overflow-x-auto">
 					<table class="w-full text-sm">
 						<thead class="bg-gray-50">
 							<tr>
-								<th class="px-4 py-3 text-left font-medium text-gray-600">ড্রাইভার</th>
-								<th class="px-4 py-3 text-left font-medium text-gray-600">ধরন</th>
-								<th class="px-4 py-3 text-left font-medium text-gray-600">পরিমাণ</th>
-								<th class="px-4 py-3 text-left font-medium text-gray-600">কারণ</th>
-								<th class="px-4 py-3 text-left font-medium text-gray-600">কাটা হয়েছে</th>
-								<th class="px-4 py-3 text-left font-medium text-gray-600">তারিখ</th>
+								<th class="px-4 py-3 text-left font-medium text-gray-600">Driver</th>
+								<th class="px-4 py-3 text-left font-medium text-gray-600">Type</th>
+								<th class="px-4 py-3 text-left font-medium text-gray-600">Amount</th>
+								<th class="px-4 py-3 text-left font-medium text-gray-600">Reason</th>
+								<th class="px-4 py-3 text-left font-medium text-gray-600">Deducted</th>
+								<th class="px-4 py-3 text-left font-medium text-gray-600">Date</th>
 							</tr>
 						</thead>
 						<tbody class="divide-y">
@@ -384,12 +384,12 @@
 										{:else if p.deducted}
 											<span class="text-green-600 inline-flex items-center gap-1">
 												<CheckCircle2 class="w-3.5 h-3.5 shrink-0" />
-												<span>হ্যাঁ</span>
+												<span>Yes</span>
 											</span>
 										{:else}
 											<span class="text-red-500 inline-flex items-center gap-1">
 												<XCircle class="w-3.5 h-3.5 shrink-0" />
-												<span>বাকি</span>
+												<span>Pending</span>
 											</span>
 										{/if}
 									</td>
@@ -409,10 +409,10 @@
 	{#if activeTab === 'logs'}
 		<div class="bg-white rounded-xl shadow-sm border overflow-hidden">
 			<div class="p-4 border-b flex items-center gap-3">
-				<h2 class="text-lg font-semibold">অফার লগ</h2>
+				<h2 class="text-lg font-semibold">Offer Logs</h2>
 				<input
 					type="text"
-					placeholder="Ride ID দিয়ে ফিল্টার..."
+					placeholder="Filter by Ride ID..."
 					bind:value={filterRideId}
 					class="ml-auto px-3 py-1.5 border rounded-lg text-sm w-80 focus:ring-2 focus:ring-indigo-500"
 				/>
@@ -421,26 +421,26 @@
 					class="text-sm bg-indigo-50 text-indigo-600 px-3 py-1.5 rounded-lg hover:bg-indigo-100 inline-flex items-center gap-1.5"
 				>
 					<Search class="w-3.5 h-3.5 shrink-0" />
-					<span>ফিল্টার</span>
+					<span>Filter</span>
 				</button>
 			</div>
 
 			{#if loadingLogs}
-				<div class="p-8 text-center text-gray-400">লোড হচ্ছে...</div>
+				<div class="p-8 text-center text-gray-400">Loading...</div>
 			{:else if offerLogs.length === 0}
-				<div class="p-8 text-center text-gray-400">কোনো লগ নেই</div>
+				<div class="p-8 text-center text-gray-400">No logs found</div>
 			{:else}
 				<div class="overflow-x-auto">
 					<table class="w-full text-sm">
 						<thead class="bg-gray-50">
 							<tr>
-								<th class="px-4 py-3 text-left font-medium text-gray-600">ড্রাইভার</th>
+								<th class="px-4 py-3 text-left font-medium text-gray-600">Driver</th>
 								<th class="px-4 py-3 text-left font-medium text-gray-600">Ride</th>
-								<th class="px-4 py-3 text-left font-medium text-gray-600">দূরত্ব</th>
-								<th class="px-4 py-3 text-left font-medium text-gray-600">চেষ্টা</th>
-								<th class="px-4 py-3 text-left font-medium text-gray-600">স্ট্যাটাস</th>
-								<th class="px-4 py-3 text-left font-medium text-gray-600">কারণ</th>
-								<th class="px-4 py-3 text-left font-medium text-gray-600">সময়</th>
+								<th class="px-4 py-3 text-left font-medium text-gray-600">Distance</th>
+								<th class="px-4 py-3 text-left font-medium text-gray-600">Attempt</th>
+								<th class="px-4 py-3 text-left font-medium text-gray-600">Status</th>
+								<th class="px-4 py-3 text-left font-medium text-gray-600">Reason</th>
+								<th class="px-4 py-3 text-left font-medium text-gray-600">Time</th>
 							</tr>
 						</thead>
 						<tbody class="divide-y">
@@ -450,7 +450,7 @@
 									<td class="px-4 py-3 text-xs text-gray-500 font-mono">
 										{(log.ride_id || '').substring(0, 8)}...
 									</td>
-									<td class="px-4 py-3">{log.distance_km ?? '?'} কিমি</td>
+									<td class="px-4 py-3">{log.distance_km ?? '?'} km</td>
 									<td class="px-4 py-3">#{log.attempt}</td>
 									<td class="px-4 py-3">
 										<span class="px-2 py-0.5 rounded-full text-xs font-medium {statusBadge(log.status)}">

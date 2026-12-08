@@ -107,7 +107,7 @@
 
 	function handleSelectOffer(offer: VerticalOffer) {
 		if (!auth.isLoggedIn) {
-			toast.error(isBn ? 'বুকিং সম্পন্ন করতে অনুগ্রহ করে লগইন করুন' : t('please_sign_in_to_complete_your_booking'));
+			toast.error(t('please_sign_in_to_complete_your_booking'));
 			goto(`/auth/login?redirect=/services/${config.slug}`);
 			return;
 		}
@@ -132,7 +132,7 @@
 					openDetailModal(created, config.slug === 'telehealth' ? 'rx' : 'ticket');
 				}
 			} else {
-				toast.error(res.error || (isBn ? 'বুকিং ব্যর্থ হয়েছে' : t('booking_failed')));
+				toast.error(res.error || t('booking_failed'));
 			}
 		} catch (e: any) {
 			toast.error(e?.message || (t('ui_booking_failed')));
@@ -201,7 +201,7 @@
 	<div class="flex flex-wrap items-center justify-between gap-2">
 		<a href="/services" class="inline-flex items-center gap-1.5 text-xs font-bold text-[#00EB79] hover:underline">
 			<ArrowLeft class="w-3.5 h-3.5" />
-			{isBn ? 'সব সার্ভিসে ফিরে যান' : t('back_to_all_services')}
+			{t('back_to_all_services')}
 		</a>
 		{#if auth.isAdmin}
 			<a
@@ -289,12 +289,10 @@
 			<h2 class="text-base font-black text-slate-900 dark:text-white">
 				{searchQuery || activeCategory !== 'all'
 					? (t('ui_no_matching_offers_found'))
-					: (isBn ? 'এই সার্ভিসে এখনো কোনো ভেরিফায়েড অফার যুক্ত হয়নি' : t('no_providers_have_joined_this_service_yet'))}
+					: t('no_providers_have_joined_this_service_yet')}
 			</h2>
 			<p class="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
-				{isBn
-					? 'ভেরিফায়েড প্রোভাইডার ও প্যাকেজ যুক্ত হলেই সরাসরি এখান থেকে লাইভ বুকিং ও পেমেন্ট করা যাবে।'
-					: t('verified_providers_and_their_prices_will_appear_he')}
+				{t('verified_providers_and_their_prices_will_appear_he')}
 			</p>
 			{#if auth.isAdmin}
 				<div class="pt-2">
@@ -454,12 +452,8 @@
 			</Dialog.Title>
 			<Dialog.Description class="text-xs text-slate-500 pt-1">
 				{cancelTarget?.payment_method === 'wallet' && cancelTarget?.payment_status === 'paid'
-					? (isBn
-							? `#${cancelTarget?.booking_number} বাতিল করলে পরিশোধিত ৳${((cancelTarget?.amount_paisa || 0) / 100).toLocaleString()} স্বয়ংক্রিয়ভাবে আপনার KAZI ওয়ালেটে ফেরত দেওয়া হবে।`
-							: `Cancelling #${cancelTarget?.booking_number} will automatically refund ৳${((cancelTarget?.amount_paisa || 0) / 100).toLocaleString()} to your KAZI Wallet.`)
-					: (isBn
-							? `আপনি কি নিশ্চিতভাবে বুকিং #${cancelTarget?.booking_number} বাতিল করতে চান?`
-							: `Are you sure you want to cancel booking #${cancelTarget?.booking_number}?`)}
+					? (`Cancelling #${cancelTarget?.booking_number} will automatically refund ৳${((cancelTarget?.amount_paisa || 0) / 100).toLocaleString()} to your KAZI Wallet.`)
+					: (`Are you sure you want to cancel booking #${cancelTarget?.booking_number}?`)}
 			</Dialog.Description>
 		</Dialog.Header>
 		<Dialog.Footer class="flex justify-end gap-2 pt-4">

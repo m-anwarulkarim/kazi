@@ -208,50 +208,50 @@ export function printContent(html: string, title = 'KAZI SuperApp') {
 /**
  * Generates a clean sample KOT ticket for thermal printer calibration.
  */
-export function generateTestKOT(storeName = 'KAZI ডেমো রেস্তোরাঁ'): string {
+export function generateTestKOT(storeName = 'KAZI Demo Restaurant'): string {
 	const now = new Date();
-	const timeStr = now.toLocaleTimeString('bn-BD', { hour: '2-digit', minute: '2-digit' });
-	const dateStr = now.toLocaleDateString('bn-BD', { day: 'numeric', month: 'short', year: 'numeric' });
+	const timeStr = now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+	const dateStr = now.toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' });
 
 	return `
 		<div class="center">
-			<div class="big bold">*** কিচেন টিকিট (KOT) ***</div>
+			<div class="big bold">*** KITCHEN ORDER TICKET (KOT) ***</div>
 			<div class="bold" style="font-size: 13px; margin-top: 2px;">${storeName}</div>
-			<div class="small">থার্মাল প্রিন্টার টেস্ট সফল</div>
+			<div class="small">Thermal Printer Test Successful</div>
 		</div>
 		<hr class="divider" />
 		<div class="row small">
-			<span class="left">অর্ডার নং: <strong>#TEST-99</strong></span>
+			<span class="left">Order No: <strong>#TEST-99</strong></span>
 			<span class="right">${timeStr}</span>
 		</div>
 		<div class="row small">
-			<span class="left">তারিখ: ${dateStr}</span>
-			<span class="right"><span class="badge">অটো-প্রিন্ট সক্রিয়</span></span>
+			<span class="left">Date: ${dateStr}</span>
+			<span class="right"><span class="badge">Auto-Print Active</span></span>
 		</div>
 		<hr class="divider" />
-		<div class="bold" style="margin-bottom: 4px; font-size: 11px;">আইটেম বিবরণ:</div>
+		<div class="bold" style="margin-bottom: 4px; font-size: 11px;">Item Details:</div>
 		<div class="item-row">
-			<span class="item-qty">১×</span>
-			<span class="item-name">চিকেন বিরিয়ানি (স্পেশাল)</span>
-			<span class="item-price">৳২৮০</span>
+			<span class="item-qty">1x</span>
+			<span class="item-name">Chicken Biryani (Special)</span>
+			<span class="item-price">৳280</span>
 		</div>
-		<div class="notes">নোট: ঝাল কম, সালাদ বেশি</div>
+		<div class="notes">Note: Less spicy, extra salad</div>
 		<div class="item-row">
-			<span class="item-qty">২×</span>
-			<span class="item-name">বোরহানি (২৫০ মি.লি.)</span>
-			<span class="item-price">৳১০০</span>
+			<span class="item-qty">2x</span>
+			<span class="item-name">Borhani (250 ml)</span>
+			<span class="item-price">৳100</span>
 		</div>
 		<hr class="divider" />
 		<div class="row total-row">
-			<span class="left">মোট আইটেম:</span>
-			<span class="right">৩টি</span>
+			<span class="left">Total Items:</span>
+			<span class="right">3</span>
 		</div>
 		<div class="center" style="margin-top: 8px;">
 			<div class="pin-box">8 8 2 1</div>
-			<div class="small" style="margin-top: 2px;">পিকআপ পিন কোড</div>
+			<div class="small" style="margin-top: 2px;">Pickup PIN Code</div>
 		</div>
 		<div class="footer">
-			<div><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-1px;margin-right:3px;"><polyline points="20 6 9 17 4 12"/></svg>থার্মাল পেপার সাইজ: ৮০মিমি / ৫৪মিমি সঠিক</div>
+			<div><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-1px;margin-right:3px;"><polyline points="20 6 9 17 4 12"/></svg>Thermal Paper Size: 80mm / 54mm OK</div>
 			<div style="margin-top: 2px;">KAZI Cloud POS & KDS Systems</div>
 		</div>
 	`;

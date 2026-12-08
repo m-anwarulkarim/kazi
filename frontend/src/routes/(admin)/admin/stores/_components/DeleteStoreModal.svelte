@@ -14,7 +14,7 @@
   >
     <button
       type="button"
-      aria-label="মোডাল বন্ধ করুন"
+      aria-label="Close modal"
       onclick={closeDeleteModal}
       class="fixed inset-0 bg-slate-950/60 backdrop-blur-xs cursor-default"
     ></button>
@@ -33,14 +33,14 @@
             id="delete-modal-title"
             class="text-base font-black text-slate-900 dark:text-white"
           >
-            স্টোর বন্ধ / ডিলিট করবেন?
+            Close / Delete store?
           </h3>
           <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-            আপনি কি নিশ্চিতভাবে
+            Are you sure you want to close/delete
             <strong class="text-slate-900 dark:text-white"
               >"{deleteTarget.business_name}"</strong
-            > স্টোরটি বন্ধ/ডিলিট করতে চান? এটি সফট-ডিলিট হবে এবং স্টোরটি আর সক্রিয়
-            তালিকায় অর্ডার গ্রহণ করবে না।
+            >? This is a soft-delete and the store will no longer accept orders
+            in the active list.
           </p>
         </div>
       </div>
@@ -53,7 +53,7 @@
           disabled={deletingStore}
           class="rounded-xl h-9 px-4 text-xs font-bold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 cursor-pointer"
         >
-          বাতিল
+          Cancel
         </Button>
         <Button
           type="button"
@@ -63,10 +63,10 @@
         >
           {#if deletingStore}
             <RefreshCw class="w-3.5 h-3.5 animate-spin" />
-            <span>প্রসেস হচ্ছে...</span>
+            <span>Processing...</span>
           {:else}
             <Trash2 class="w-3.5 h-3.5" />
-            <span>হ্যাঁ, ডিলিট করুন</span>
+            <span>Yes, Delete</span>
           {/if}
         </Button>
       </div>

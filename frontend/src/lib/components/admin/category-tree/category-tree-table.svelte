@@ -67,7 +67,7 @@
 		<Table.Root>
 			<Table.Header>
 				<Table.Row class="bg-muted/40 hover:bg-muted/40">
-					<Table.Head class="w-32 text-[11px] font-bold uppercase tracking-wider">{isBn ? 'অবস্থান' : 'Position'}</Table.Head>
+					<Table.Head class="w-32 text-[11px] font-bold uppercase tracking-wider">{'Position'}</Table.Head>
 					<Table.Head class="text-[11px] font-bold uppercase tracking-wider">{t('p4_category')}</Table.Head>
 					{#if meta}<Table.Head class="text-[11px] font-bold uppercase tracking-wider">{metaHeader}</Table.Head>{/if}
 					<Table.Head class="w-24 text-[11px] font-bold uppercase tracking-wider">{t('comm_col_status')}</Table.Head>
@@ -106,7 +106,7 @@
 										class="inline-flex min-w-[2.25rem] items-center justify-center rounded-md px-1.5 py-0.5 font-mono text-[11px] font-bold {row.depth === 0
 											? 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200'
 											: 'bg-[#5B4DFF]/10 text-[#5B4DFF] dark:bg-indigo-500/20 dark:text-indigo-300'}"
-										title={isBn ? `ডিসপ্লে সিরিয়াল #${row.positionPath}` : `Display position #${row.positionPath}`}
+										title={`Display position #${row.positionPath}`}
 									>
 										#{row.positionPath}
 									</span>
@@ -174,7 +174,7 @@
 												>
 													<span>
 														{row.childCount}
-														{isBn ? 'টি সাব-ক্যাটাগরি' : row.childCount === 1 ? 'sub-category' : 'sub-categories'}
+														{row.childCount === 1 ? 'sub-category' : 'sub-categories'}
 													</span>
 													<ChevronRight class="size-3 transition-transform duration-200 {row.isOpen ? 'rotate-90' : ''}" />
 												</button>

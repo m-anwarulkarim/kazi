@@ -362,7 +362,7 @@ func (s *authService) SendOTP(ctx context.Context, phone string) (string, error)
 	_, _ = pipe.Exec(ctx)
 
 	if s.smsProvider != nil {
-		msg := fmt.Sprintf("KAZI: আপনার ওটিপি কোড হলো %s। ২ মিনিটের মধ্যে ব্যবহার করুন।", code)
+		msg := fmt.Sprintf("KAZI: Your OTP code is %s. Valid for 2 minutes.", code)
 		if err := s.smsProvider.Send(phone, msg); err != nil {
 			return code, fmt.Errorf("%w: %v", ErrOTPSendFailed, err)
 		}

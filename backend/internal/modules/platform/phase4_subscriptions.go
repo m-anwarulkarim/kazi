@@ -195,7 +195,7 @@ func (h *Handler) CreateSubscriptionBox(w http.ResponseWriter, r *http.Request) 
 		} `json:"items"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || strings.TrimSpace(req.Name) == "" || len(req.Items) == 0 {
-		response.Error(w, http.StatusBadRequest, "বক্সের নাম ও অন্তত ১টি প্রোডাক্ট নির্বাচন করুন")
+		response.Error(w, http.StatusBadRequest, "Please enter a box name and select at least 1 product")
 		return
 	}
 	freq := strings.ToLower(strings.TrimSpace(req.Frequency))
@@ -227,7 +227,7 @@ func (h *Handler) CreateSubscriptionBox(w http.ResponseWriter, r *http.Request) 
 		for _, it := range req.Items {
 			pid, err := uuid.Parse(strings.TrimSpace(it.ProductID))
 			if err != nil || it.Quantity <= 0 {
-				return fmt.Errorf("অবৈধ প্রোডাক্ট বা পরিমাণ")
+				return fmt.Errorf("Invalid product or quantity")
 			}
 			var prod struct {
 				ID         uuid.UUID
@@ -236,7 +236,7 @@ func (h *Handler) CreateSubscriptionBox(w http.ResponseWriter, r *http.Request) 
 				Price      int64
 			}
 			if err := tx.Raw(`SELECT id, merchant_id, name, price FROM products WHERE id = ? LIMIT 1`, pid).Scan(&prod).Error; err != nil || prod.ID == uuid.Nil {
-				return fmt.Errorf("প্রোডাক্ট পাওয়া যায়নি")
+				return fmt.Errorf("Product not found")
 			}
 			if merchantID == nil {
 				m := prod.MerchantID
@@ -451,7 +451,7 @@ func (h *Handler) TriggerSubscriptionBoxNow(w http.ResponseWriter, r *http.Reque
 			SELECT id, merchant_id, name, frequency, delivery_address, price_per_delivery, payment_method
 			FROM subscription_boxes WHERE id = ? AND user_id = ? FOR UPDATE`, boxID, uid,
 		).Scan(&box).Error; err != nil || box.ID == uuid.Nil || box.MerchantID == nil {
-			return fmt.Errorf("সাবস্ক্রিপশন বক্স পাওয়া যায়নি")
+			return fmt.Errorf("Subscription box not found")
 		}
 		var items []struct {
 			ProductID   uuid.UUID
@@ -464,7 +464,7 @@ func (h *Handler) TriggerSubscriptionBoxNow(w http.ResponseWriter, r *http.Reque
 			FROM subscription_box_items WHERE subscription_box_id = ? AND product_id IS NOT NULL`, box.ID,
 		).Scan(&items)
 		if len(items) == 0 {
-			return fmt.Errorf("বক্সে কোনো ভ্যালিড প্রোডাক্ট নেই")
+			return fmt.Errorf("No valid products in this box")
 		}
 
 		var totalPaisa int64
@@ -482,7 +482,7 @@ func (h *Handler) TriggerSubscriptionBoxNow(w http.ResponseWriter, r *http.Reque
 				return err
 			}
 			if walBal < totalPaisa {
-				return fmt.Errorf("অটো-রিপ্লেনিশের জন্য ওয়ালেটে পর্যাপ্ত ব্যালেন্স নেই (প্রয়োজন ৳%.2f)", float64(totalPaisa)/100.0)
+				return fmt.Errorf("Insufficient wallet balance for auto-replenish (required: BDT %.2f)", float64(totalPaisa)/100.0)
 			}
 			newBal := walBal - totalPaisa
 			if err := tx.Exec(`UPDATE wallets SET balance = ?, updated_at = now() WHERE id = ?`, newBal, walID).Error; err != nil {
@@ -534,7 +534,7 @@ func (h *Handler) TriggerSubscriptionBoxNow(w http.ResponseWriter, r *http.Reque
 		response.Error(w, http.StatusBadRequest, txErr.Error())
 		return
 	}
-	response.Success(w, http.StatusCreated, fmt.Sprintf("অটো-রিপ্লেনিশ অর্ডার #%s পাঠানো হয়েছে!", orderNumber), map[string]interface{}{
+	response.Success(w, http.StatusCreated, fmt.Sprintf("Auto-replenish order #%s placed!", orderNumber), map[string]interface{}{
 		"order_id":     createdOrderID,
 		"order_number": orderNumber,
 	})

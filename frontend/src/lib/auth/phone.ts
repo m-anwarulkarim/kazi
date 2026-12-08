@@ -1,12 +1,12 @@
-const BN_DIGITS = '০১২৩৪৫৬৭৮৯';
+const BN_DIGITS = '\u09E6\u09E7\u09E8\u09E9\u09EA\u09EB\u09EC\u09ED\u09EE\u09EF';
 
 /** Converts Bengali digits to ASCII. */
 export function toAsciiDigits(value: string): string {
-	return value.replace(/[০-৯]/g, (d) => String(BN_DIGITS.indexOf(d)));
+	return value.replace(/[\u09E6-\u09EF]/g, (d) => String(BN_DIGITS.indexOf(d)));
 }
 
 /**
- * Turns what a person types (`০১৭১২৩৪৫৬৭৮`, `+8801712345678`, `01712-345 678`, `1712345678`) into the
+ * Turns what a person types (e.g. Bengali digits, `+8801712345678`, `01712-345 678`, `1712345678`) into the
  * 11-digit local form `01XXXXXXXXX`, or returns null when it is not a Bangladeshi mobile number.
  */
 export function normalizeBdPhone(raw: string): string | null {

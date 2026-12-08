@@ -45,13 +45,13 @@
 			});
 			if (verRes.success && verRes.data) {
 				auth.setSession(verRes.data);
-				toast.success(bn ? 'Passkey দিয়ে সফলভাবে লগইন হয়েছে!' : 'Signed in securely with Passkey!');
+				toast.success('Signed in securely with Passkey!');
 				afterLogin(redirect);
 			} else {
 				toast.error(verRes.error || 'Passkey verification failed');
 			}
 		} catch (e: any) {
-			toast.error(e?.message || (bn ? 'Passkey লগইন বাতিল বা ব্যর্থ হয়েছে' : 'Passkey sign-in failed'));
+			toast.error(e?.message || ('Passkey sign-in failed'));
 		} finally {
 			passkeyLoading = false;
 		}
@@ -154,7 +154,7 @@
 				{:else}
 					<Fingerprint class="w-4 h-4 text-[#00EB79]" />
 				{/if}
-				<span>{bn ? 'Passkey / বায়োমেট্রিক দিয়ে লগইন করুন' : 'Sign in with Passkey / Biometrics'}</span>
+				<span>{'Sign in with Passkey / Biometrics'}</span>
 			</Button>
 		</div>
 	{/if}

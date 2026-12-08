@@ -1051,7 +1051,7 @@ const common: Partial<Record<CommonKeys, string>> = {
 	good_morning: "صباح الخير",
 	light_mode: "الوضع الفاتح",
 	light_mode_active: "الوضع الفاتح نشط",
-	switch_language: "تبديل اللغة (বাংলা / English)",
+	switch_language: "تبديل اللغة (Bengali / English)",
 	switch_theme: "تبديل السمة",
 	switch_to_dark: "التبديل إلى الوضع الداكن",
 	switch_to_light: "التبديل إلى الوضع الفاتح",

@@ -36,12 +36,12 @@
   const roleBadge = $derived.by(() => {
     const bn = isBn;
     if (auth.user?.role === "super_admin" || auth.user?.role === "admin")
-      return { label: bn ? "অ্যাডমিন" : "Admin", cls: "bg-violet-50 dark:bg-violet-950/40 border-violet-200 dark:border-violet-800 text-violet-700 dark:text-violet-300" };
+      return { label: "Admin", cls: "bg-violet-50 dark:bg-violet-950/40 border-violet-200 dark:border-violet-800 text-violet-700 dark:text-violet-300" };
     if (auth.isMerchant)
-      return { label: bn ? "মার্চেন্ট" : "Merchant", cls: "bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300" };
+      return { label: "Merchant", cls: "bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300" };
     if (auth.isRider)
-      return { label: bn ? "রাইডার" : "Rider", cls: "bg-sky-50 dark:bg-sky-950/40 border-sky-200 dark:border-sky-800 text-sky-700 dark:text-sky-300" };
-    return { label: bn ? "কাস্টমার" : "Customer", cls: "bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300" };
+      return { label: "Rider", cls: "bg-sky-50 dark:bg-sky-950/40 border-sky-200 dark:border-sky-800 text-sky-700 dark:text-sky-300" };
+    return { label: "Customer", cls: "bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300" };
   });
 
   const formattedId = $derived.by(() => {

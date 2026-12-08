@@ -49,7 +49,6 @@ const COUNTRY_CENTERS: Record<string, { lat: number; lng: number; name: string; 
 };
 const BARE_COUNTRY_NAMES = new Set([
 	'bangladesh',
-	'বাংলাদেশ',
 	'united kingdom',
 	'uk',
 	'great britain',
@@ -111,7 +110,7 @@ function uniqueParts(parts: Array<string | undefined | null>): string[] {
 		let p = String(raw).trim();
 		if (p.includes('|')) p = p.split('|')[0].trim();
 		// Drop "Division", "District", "Upazila" suffixes for a cleaner line.
-		p = p.replace(/\s+(Division|District|Upazila|Sadar Upazila|City Corporation|বিভাগ|জেলা|উপজেলা)$/i, '').trim();
+		p = p.replace(/\s+(Division|District|Upazila|Sadar Upazila|City Corporation)$/i, '').trim();
 		// Skip bare 4-digit BD postcodes and bare country names, while preserving UK/US postcodes (e.g. E1 6AN, SW1A 1AA, 10001).
 		if (!p || /^\d{4}$/.test(p) || isBareCountryName(p)) continue;
 		const key = p.toLowerCase();

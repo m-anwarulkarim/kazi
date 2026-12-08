@@ -67,7 +67,7 @@ type outcome struct {
 func (s *Service) Preview(ctx context.Context, a Actor, key string, merchantID uuid.UUID, fileName string, data []byte) (*PreviewResult, error) {
 	ds, ok := findImportDataset(key, a.Admin)
 	if !ok {
-		return nil, fileErr("unknown_dataset", "This dataset cannot be imported", "এই ডেটাসেট ইমপোর্ট করা যায় না")
+		return nil, fileErr("unknown_dataset", "This dataset cannot be imported", "")
 	}
 	target := uuid.Nil
 	if ds.NeedsMerchant {
@@ -89,7 +89,7 @@ func (s *Service) Preview(ctx context.Context, a Actor, key string, merchantID u
 	}
 	for _, c := range ds.Columns {
 		if c.Required && !have[c.Name] {
-			return nil, fileErr("missing_column", "Missing column: "+c.Name, "কলাম নেই: "+c.Name)
+			return nil, fileErr("missing_column", "Missing column: "+c.Name, "")
 		}
 	}
 
@@ -135,11 +135,11 @@ func truncate(s string, n int) string {
 
 func (s *Service) requireMerchant(ctx context.Context, id uuid.UUID) *importError {
 	if id == uuid.Nil {
-		return fileErr("merchant_required", "Choose the store to import into", "কোন স্টোরে ইমপোর্ট হবে তা বেছে নিন")
+		return fileErr("merchant_required", "Choose the store to import into", "")
 	}
 	var ok bool
 	if err := s.db.WithContext(ctx).Raw(`SELECT EXISTS(SELECT 1 FROM merchants WHERE id = ? AND deleted_at IS NULL)`, id).Scan(&ok).Error; err != nil || !ok {
-		return fileErr("merchant_not_found", "That store was not found", "স্টোরটি পাওয়া যায়নি")
+		return fileErr("merchant_not_found", "That store was not found", "")
 	}
 	return nil
 }
@@ -171,7 +171,7 @@ func (s *Service) validateAll(ctx context.Context, ds *ImportDataset, target uui
 		}
 		if o.key != "" {
 			if first, dup := firstSeen[o.key]; dup {
-				rr.fail(ds.Columns[0].Name, "duplicate_in_file", fmt.Sprintf("Duplicate of row %d in this file", first), fmt.Sprintf("এই ফাইলের %d নম্বর সারির সাথে ডুপ্লিকেট", first))
+				rr.fail(ds.Columns[0].Name, "duplicate_in_file", fmt.Sprintf("Duplicate of row %d in this file", first), "")
 			} else {
 				firstSeen[o.key] = o.row
 			}

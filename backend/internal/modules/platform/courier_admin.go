@@ -436,7 +436,7 @@ func (h *Handler) TestCourierProvider(w http.ResponseWriter, r *http.Request) {
 		var activeCount int64
 		_ = h.db.WithContext(ctx).Raw("SELECT COUNT(*) FROM delivery_drivers WHERE is_active = true AND status = 'online'").Scan(&activeCount)
 		res.OK = true
-		res.Message = fmt.Sprintf("KAZI ইন-হাউস ফ্লিট প্রস্তুত। বর্তমানে অনলাইনে সক্রিয় রাইডার: %d জন", activeCount)
+		res.Message = fmt.Sprintf("KAZI in-house fleet is ready. Active online riders: %d", activeCount)
 	case "steadfast":
 		res = h.testSteadfast(ctx, providerData, mode)
 	case "pathao":
@@ -445,7 +445,7 @@ func (h *Handler) TestCourierProvider(w http.ResponseWriter, r *http.Request) {
 		res = h.testRedX(ctx, providerData, mode)
 	default:
 		res.OK = true
-		res.Message = fmt.Sprintf("%s কানেকশন টেস্ট সফল (স্যান্ডবক্স মোড সিমুলেশন)", strings.ToUpper(p))
+		res.Message = fmt.Sprintf("%s connection test succeeded (sandbox mode simulation)", strings.ToUpper(p))
 	}
 
 	res.LatencyMs = time.Since(started).Milliseconds()
@@ -482,7 +482,7 @@ func (h *Handler) testSteadfast(ctx context.Context, p map[string]interface{}, m
 
 	if apiKey == "" || secretKey == "" {
 		res.OK = false
-		res.Message = "Steadfast API Key এবং Secret Key কনফিগার করা নেই"
+		res.Message = "Steadfast API Key and Secret Key are not configured"
 		return res
 	}
 
@@ -502,7 +502,7 @@ func (h *Handler) testSteadfast(ctx context.Context, p map[string]interface{}, m
 	resp, err := client.Do(req)
 	if err != nil {
 		res.OK = false
-		res.Message = fmt.Sprintf("Steadfast API সংযোগ ব্যর্থ: %v", err)
+		res.Message = fmt.Sprintf("Steadfast API connection failed: %v", err)
 		return res
 	}
 	defer resp.Body.Close()
@@ -517,16 +517,16 @@ func (h *Handler) testSteadfast(ctx context.Context, p map[string]interface{}, m
 		if json.Unmarshal(bodyBytes, &balResp) == nil && balResp.Status == 200 {
 			res.OK = true
 			res.Balance = &balResp.CurrentBal
-			res.Message = fmt.Sprintf("Steadfast API সফলভাবে কানেক্টেড। বর্তমান ব্যালেন্স: ৳%.2f", balResp.CurrentBal)
+			res.Message = fmt.Sprintf("Steadfast API connected successfully. Current balance: BDT %.2f", balResp.CurrentBal)
 			return res
 		}
 		res.OK = true
-		res.Message = "Steadfast API সংযোগ সফল (HTTP 200)"
+		res.Message = "Steadfast API connection succeeded (HTTP 200)"
 		return res
 	}
 
 	res.OK = false
-	res.Message = fmt.Sprintf("Steadfast API ত্রুটি (HTTP %d): %s", resp.StatusCode, string(bodyBytes))
+	res.Message = fmt.Sprintf("Steadfast API error (HTTP %d): %s", resp.StatusCode, string(bodyBytes))
 	return res
 }
 
@@ -543,7 +543,7 @@ func (h *Handler) testPathao(ctx context.Context, p map[string]interface{}, mode
 
 	if clientID == "" || clientSecret == "" || username == "" || password == "" {
 		res.OK = false
-		res.Message = "Pathao Client ID, Secret, Username এবং Password সব ফিল্ড প্রয়োজন"
+		res.Message = "Pathao Client ID, Secret, Username, and Password are all required"
 		return res
 	}
 
@@ -570,7 +570,7 @@ func (h *Handler) testPathao(ctx context.Context, p map[string]interface{}, mode
 	resp, err := client.Do(req)
 	if err != nil {
 		res.OK = false
-		res.Message = fmt.Sprintf("Pathao API সংযোগ ব্যর্থ: %v", err)
+		res.Message = fmt.Sprintf("Pathao API connection failed: %v", err)
 		return res
 	}
 	defer resp.Body.Close()
@@ -584,16 +584,16 @@ func (h *Handler) testPathao(ctx context.Context, p map[string]interface{}, mode
 		}
 		if json.Unmarshal(respBody, &tokResp) == nil && tokResp.AccessToken != "" {
 			res.OK = true
-			res.Message = "Pathao OAuth2 টোকেন যাচাই সফল — লাইভ সংযোগ সক্রিয়!"
+			res.Message = "Pathao OAuth2 token verified — live connection active!"
 			return res
 		}
 		res.OK = true
-		res.Message = "Pathao API সংযোগ সফল"
+		res.Message = "Pathao API connection succeeded"
 		return res
 	}
 
 	res.OK = false
-	res.Message = fmt.Sprintf("Pathao অথেনটিকেশন ব্যর্থ (HTTP %d): %s", resp.StatusCode, string(respBody))
+	res.Message = fmt.Sprintf("Pathao authentication failed (HTTP %d): %s", resp.StatusCode, string(respBody))
 	return res
 }
 
@@ -607,7 +607,7 @@ func (h *Handler) testRedX(ctx context.Context, p map[string]interface{}, mode s
 
 	if token == "" {
 		res.OK = false
-		res.Message = "RedX API Token প্রদান করা হয়নি"
+		res.Message = "RedX API Token is not provided"
 		return res
 	}
 
@@ -625,20 +625,20 @@ func (h *Handler) testRedX(ctx context.Context, p map[string]interface{}, mode s
 	resp, err := client.Do(req)
 	if err != nil {
 		res.OK = false
-		res.Message = fmt.Sprintf("RedX API সংযোগ ব্যর্থ: %v", err)
+		res.Message = fmt.Sprintf("RedX API connection failed: %v", err)
 		return res
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode == 200 || resp.StatusCode == 201 {
 		res.OK = true
-		res.Message = "RedX API টোকেন যাচাই সফল — সংযোগ সক্রিয়!"
+		res.Message = "RedX API token verified — connection active!"
 		return res
 	}
 
 	respBody, _ := io.ReadAll(resp.Body)
 	res.OK = false
-	res.Message = fmt.Sprintf("RedX টোকেন অবৈধ (HTTP %d): %s", resp.StatusCode, string(respBody))
+	res.Message = fmt.Sprintf("Invalid RedX token (HTTP %d): %s", resp.StatusCode, string(respBody))
 	return res
 }
 

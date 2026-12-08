@@ -117,57 +117,57 @@ export const PATH_TO_FEATURE_KEY: Record<string, string> = Object.fromEntries(
 // ─── Registry ───
 
 const CUISINE_OPTIONS: RegistrationFieldOption[] = [
-	{ id: 'bangladeshi', labelEn: 'Bangladeshi', labelBn: 'বাংলাদেশি' },
-	{ id: 'chinese', labelEn: 'Chinese', labelBn: 'চাইনিজ' },
-	{ id: 'indian', labelEn: 'Indian', labelBn: 'ইন্ডিয়ান' },
-	{ id: 'fast_food', labelEn: 'Fast Food', labelBn: 'ফাস্টফুড' },
-	{ id: 'thai', labelEn: 'Thai', labelBn: 'থাই' },
-	{ id: 'italian', labelEn: 'Italian', labelBn: 'ইতালিয়ান' },
-	{ id: 'arabic', labelEn: 'Arabic', labelBn: 'আরবীয়' },
-	{ id: 'korean', labelEn: 'Korean', labelBn: 'কোরিয়ান' },
-	{ id: 'desserts', labelEn: 'Desserts & Sweets', labelBn: 'ডেজার্ট ও মিষ্টি' },
-	{ id: 'beverages', labelEn: 'Beverages & Juice', labelBn: 'পানীয় ও জুস' }
+	{ id: 'bangladeshi', labelEn: 'Bangladeshi', labelBn: '' },
+	{ id: 'chinese', labelEn: 'Chinese', labelBn: '' },
+	{ id: 'indian', labelEn: 'Indian', labelBn: '' },
+	{ id: 'fast_food', labelEn: 'Fast Food', labelBn: '' },
+	{ id: 'thai', labelEn: 'Thai', labelBn: '' },
+	{ id: 'italian', labelEn: 'Italian', labelBn: '' },
+	{ id: 'arabic', labelEn: 'Arabic', labelBn: '' },
+	{ id: 'korean', labelEn: 'Korean', labelBn: '' },
+	{ id: 'desserts', labelEn: 'Desserts & Sweets', labelBn: '' },
+	{ id: 'beverages', labelEn: 'Beverages & Juice', labelBn: '' }
 ];
 
 const SERVICE_MODE_OPTIONS: RegistrationFieldOption[] = [
-	{ id: 'delivery', labelEn: 'Delivery', labelBn: 'ডেলিভারি' },
-	{ id: 'pickup', labelEn: 'Pickup', labelBn: 'পিকআপ' },
-	{ id: 'dine_in', labelEn: 'Dine-in', labelBn: 'ডাইন-ইন' }
+	{ id: 'delivery', labelEn: 'Delivery', labelBn: '' },
+	{ id: 'pickup', labelEn: 'Pickup', labelBn: '' },
+	{ id: 'dine_in', labelEn: 'Dine-in', labelBn: '' }
 ];
 
 const STORE_TYPE_OPTIONS: RegistrationFieldOption[] = [
-	{ id: 'superstore', labelEn: 'Superstore', labelBn: 'সুপারস্টোর' },
-	{ id: 'mini_mart', labelEn: 'Mini Mart', labelBn: 'মিনি মার্ট' },
-	{ id: 'fresh_produce', labelEn: 'Fresh Produce', labelBn: 'ফ্রেশ প্রোডিউস' },
-	{ id: 'dark_store', labelEn: 'Dark Store', labelBn: 'ডার্ক স্টোর' }
+	{ id: 'superstore', labelEn: 'Superstore', labelBn: '' },
+	{ id: 'mini_mart', labelEn: 'Mini Mart', labelBn: '' },
+	{ id: 'fresh_produce', labelEn: 'Fresh Produce', labelBn: '' },
+	{ id: 'dark_store', labelEn: 'Dark Store', labelBn: '' }
 ];
 
 const GROCERY_CATEGORY_OPTIONS: RegistrationFieldOption[] = [
-	{ id: 'dairy', labelEn: 'Dairy & Eggs', labelBn: 'দুগ্ধ ও ডিম' },
-	{ id: 'vegetables', labelEn: 'Vegetables', labelBn: 'শাকসবজি' },
-	{ id: 'fruits', labelEn: 'Fruits', labelBn: 'ফলমূল' },
-	{ id: 'staples', labelEn: 'Rice & Staples', labelBn: 'চাল ও মুদি' },
-	{ id: 'beverages', labelEn: 'Beverages', labelBn: 'পানীয়' },
-	{ id: 'snacks', labelEn: 'Snacks & Biscuits', labelBn: 'স্ন্যাকস ও বিস্কুট' },
-	{ id: 'frozen', labelEn: 'Frozen Foods', labelBn: 'ফ্রোজেন ফুড' },
-	{ id: 'personal_care', labelEn: 'Personal Care', labelBn: 'ব্যক্তিগত যত্ন' },
-	{ id: 'household', labelEn: 'Household', labelBn: 'গৃহস্থালি' }
+	{ id: 'dairy', labelEn: 'Dairy & Eggs', labelBn: '' },
+	{ id: 'vegetables', labelEn: 'Vegetables', labelBn: '' },
+	{ id: 'fruits', labelEn: 'Fruits', labelBn: '' },
+	{ id: 'staples', labelEn: 'Rice & Staples', labelBn: '' },
+	{ id: 'beverages', labelEn: 'Beverages', labelBn: '' },
+	{ id: 'snacks', labelEn: 'Snacks & Biscuits', labelBn: '' },
+	{ id: 'frozen', labelEn: 'Frozen Foods', labelBn: '' },
+	{ id: 'personal_care', labelEn: 'Personal Care', labelBn: '' },
+	{ id: 'household', labelEn: 'Household', labelBn: '' }
 ];
 
 const BUSINESS_TYPES: BusinessTypeConfig[] = [
 	{
 		id: 'restaurant',
 		labelEn: 'Restaurant & Cafe',
-		labelBn: 'রেস্তোরাঁ ও ক্যাফে',
+		labelBn: '',
 		icon: UtensilsCrossed,
 		descEn: 'Dine-in, takeaway & delivery',
-		descBn: 'খাবার ও ফাস্টফুড',
+		descBn: '',
 		registrationFields: [
 			{
 				key: 'cuisines',
 				type: 'multi-select',
 				labelEn: 'Cuisine Types',
-				labelBn: 'কুইজিন ধরন',
+				labelBn: '',
 				required: false,
 				options: CUISINE_OPTIONS
 			},
@@ -175,16 +175,16 @@ const BUSINESS_TYPES: BusinessTypeConfig[] = [
 				key: 'avg_prep_time',
 				type: 'number',
 				labelEn: 'Average Prep Time (minutes)',
-				labelBn: 'গড় রান্নার সময় (মিনিট)',
+				labelBn: '',
 				placeholderEn: '25',
-				placeholderBn: '২৫',
+				placeholderBn: '',
 				required: false
 			},
 			{
 				key: 'service_modes',
 				type: 'multi-select',
 				labelEn: 'Service Mode',
-				labelBn: 'সার্ভিস মোড',
+				labelBn: '',
 				required: false,
 				options: SERVICE_MODE_OPTIONS
 			},
@@ -192,9 +192,9 @@ const BUSINESS_TYPES: BusinessTypeConfig[] = [
 				key: 'trade_license',
 				type: 'text',
 				labelEn: 'Trade / Food Safety License',
-				labelBn: 'ট্রেড / ফুড সেফটি লাইসেন্স',
+				labelBn: '',
 				placeholderEn: 'Optional',
-				placeholderBn: 'ঐচ্ছিক',
+				placeholderBn: '',
 				required: false
 			}
 		],
@@ -205,32 +205,32 @@ const BUSINESS_TYPES: BusinessTypeConfig[] = [
 	{
 		id: 'pharmacy',
 		labelEn: 'Pharmacy',
-		labelBn: 'ফার্মেসি',
+		labelBn: '',
 		icon: Pill,
 		descEn: 'Medicine & Health',
-		descBn: 'ওষুধ ও হেলথকেয়ার',
+		descBn: '',
 		registrationFields: [
 			{
 				key: 'drug_license_number',
 				type: 'text',
 				labelEn: 'Drug License Number',
-				labelBn: 'ড্রাগ লাইসেন্স নম্বর',
+				labelBn: '',
 				placeholderEn: 'e.g. DL-12345',
-				placeholderBn: 'যেমন: DL-12345',
+				placeholderBn: '',
 				required: true
 			},
 			{
 				key: 'pharmacist_name',
 				type: 'text',
 				labelEn: 'Pharmacist Name / Reg. No.',
-				labelBn: 'ফার্মাসিস্টের নাম / রেজি. নং',
+				labelBn: '',
 				required: false
 			},
 			{
 				key: 'is_24x7',
 				type: 'toggle',
 				labelEn: '24/7 Express Pharmacy',
-				labelBn: '২৪/৭ এক্সপ্রেস ফার্মেসি',
+				labelBn: '',
 				required: false
 			}
 		],
@@ -243,7 +243,7 @@ const BUSINESS_TYPES: BusinessTypeConfig[] = [
 		extraMenuItems: [
 			{
 				titleEn: 'Prescription Vault',
-				titleBn: 'প্রেসক্রিপশন ভল্ট',
+				titleBn: '',
 				href: '/merchant/prescription-vault',
 				icon: ClipboardCheck,
 				badge: 'PHM',
@@ -252,24 +252,24 @@ const BUSINESS_TYPES: BusinessTypeConfig[] = [
 			}
 		],
 		menuOverrides: {
-			'/merchant': { title: 'Live Orders', titleBn: 'লাইভ অর্ডার' },
-			'/merchant/kds': { title: 'Order Board', titleBn: 'অর্ডার বোর্ড', badge: 'QUEUE' },
-			'/merchant/menu': { title: 'Medicines & Stock', titleBn: 'ওষুধ ও স্টক' }
+			'/merchant': { title: 'Live Orders', titleBn: '' },
+			'/merchant/kds': { title: 'Order Board', titleBn: '', badge: 'QUEUE' },
+			'/merchant/menu': { title: 'Medicines & Stock', titleBn: '' }
 		}
 	},
 	{
 		id: 'grocery_mart',
 		labelEn: 'Grocery & Mart',
-		labelBn: 'গ্রোসারি ও মার্ট',
+		labelBn: '',
 		icon: ShoppingBag,
 		descEn: 'Groceries & FMCG',
-		descBn: 'মুদি ও নিত্যপ্রয়োজনীয়',
+		descBn: '',
 		registrationFields: [
 			{
 				key: 'store_type',
 				type: 'select',
 				labelEn: 'Store Type',
-				labelBn: 'স্টোরের ধরন',
+				labelBn: '',
 				required: false,
 				options: STORE_TYPE_OPTIONS
 			},
@@ -277,16 +277,16 @@ const BUSINESS_TYPES: BusinessTypeConfig[] = [
 				key: 'express_packing_time',
 				type: 'number',
 				labelEn: 'Express Packing Time (minutes)',
-				labelBn: 'এক্সপ্রেস প্যাকিং সময় (মিনিট)',
+				labelBn: '',
 				placeholderEn: '10',
-				placeholderBn: '১০',
+				placeholderBn: '',
 				required: false
 			},
 			{
 				key: 'primary_categories',
 				type: 'multi-select',
 				labelEn: 'Primary Categories',
-				labelBn: 'প্রধান ক্যাটাগরি',
+				labelBn: '',
 				required: false,
 				options: GROCERY_CATEGORY_OPTIONS
 			},
@@ -294,7 +294,7 @@ const BUSINESS_TYPES: BusinessTypeConfig[] = [
 				key: 'trade_license',
 				type: 'text',
 				labelEn: 'Trade License Number',
-				labelBn: 'ট্রেড লাইসেন্স নম্বর',
+				labelBn: '',
 				required: false
 			}
 		],
@@ -306,24 +306,24 @@ const BUSINESS_TYPES: BusinessTypeConfig[] = [
 		],
 		extraMenuItems: [],
 		menuOverrides: {
-			'/merchant': { title: 'Live Orders', titleBn: 'লাইভ অর্ডার' },
-			'/merchant/kds': { title: 'Packing Queue', titleBn: 'প্যাকিং কিউ', badge: 'EXPRESS' },
-			'/merchant/menu': { title: 'Products & Stock', titleBn: 'পণ্য ও স্টক' }
+			'/merchant': { title: 'Live Orders', titleBn: '' },
+			'/merchant/kds': { title: 'Packing Queue', titleBn: '', badge: 'EXPRESS' },
+			'/merchant/menu': { title: 'Products & Stock', titleBn: '' }
 		}
 	},
 	{
 		id: 'cloud_kitchen',
 		labelEn: 'Cloud Kitchen',
-		labelBn: 'ক্লাউড কিচেন',
+		labelBn: '',
 		icon: CookingPot,
 		descEn: 'Delivery-only food',
-		descBn: 'হোমমেড ও ডেলিভারি অনলি',
+		descBn: '',
 		registrationFields: [
 			{
 				key: 'cuisines',
 				type: 'multi-select',
 				labelEn: 'Cuisine Types',
-				labelBn: 'কুইজিন ধরন',
+				labelBn: '',
 				required: false,
 				options: CUISINE_OPTIONS
 			},
@@ -331,9 +331,9 @@ const BUSINESS_TYPES: BusinessTypeConfig[] = [
 				key: 'avg_prep_time',
 				type: 'number',
 				labelEn: 'Average Prep Time (minutes)',
-				labelBn: 'গড় রান্নার সময় (মিনিট)',
+				labelBn: '',
 				placeholderEn: '20',
-				placeholderBn: '২০',
+				placeholderBn: '',
 				required: false
 			}
 		],
@@ -344,7 +344,7 @@ const BUSINESS_TYPES: BusinessTypeConfig[] = [
 		],
 		extraMenuItems: [],
 		menuOverrides: {
-			'/merchant/menu': { title: 'Menu & Prep', titleBn: 'মেনু ও প্রিপারেশন' }
+			'/merchant/menu': { title: 'Menu & Prep', titleBn: '' }
 		}
 	}
 ];

@@ -387,9 +387,7 @@
 					localStorage.removeItem('kazi_uploaded_rx');
 				}
 				toast.success(
-					isBn
-						? `প্রেসক্রিপশন অর্ডার #${res.data.order_number || ''} পাঠানো হয়েছে! ফার্মাসিস্ট যাচাই করে কনফার্ম করবেন।`
-						: `Prescription order #${res.data.order_number || ''} placed! A pharmacist will review and confirm.`
+					`Prescription order #${res.data.order_number || ''} placed! A pharmacist will review and confirm.`
 				);
 				await goto(`/orders/${res.data.id}`);
 			} else {

@@ -124,8 +124,8 @@ func isDriverInCancelledList(metadata models.JSON, driverID uuid.UUID) bool {
 }
 
 // canonicalizePlaceWord normalizes the common English-transliteration suffix
-// variants of Bengali place-name endings (e.g. "-gonj"/"-gunj" for গঞ্জ,
-// "-pore"/"-poor" for পুর) to the single spelling Nominatim actually indexes.
+// variants of Bengali place-name endings (e.g. "-gonj"/"-gunj" for ganj,
+// "-pore"/"-poor" for pur) to the single spelling Nominatim actually indexes.
 // Without this, every new spelling anyone types (debigonj, debigunj,
 // debiganj, ...) needs its own one-off fix in the list below — this covers
 // the whole family of spellings at once instead of patching one word at a time.
@@ -218,7 +218,7 @@ func firstNonEmptyStr(vals ...string) string {
 
 func isBareCountryStr(s string) bool {
 	switch strings.ToLower(strings.TrimSpace(s)) {
-	case "bangladesh", "বাংলাদেশ", "united kingdom", "uk", "great britain", "united states", "united states of america", "usa":
+	case "bangladesh", "united kingdom", "uk", "great britain", "united states", "united states of america", "usa":
 		return true
 	default:
 		return false

@@ -28,25 +28,25 @@
 	<MapPin class="size-4 text-muted-foreground" aria-hidden="true" />
 	<!-- rendered once the options exist, so a value from the URL stays selected -->
 	{#key rows.length}
-		<NativeSelect bind:value aria-label={tr('এলাকা অনুযায়ী দেখুন', 'Filter by area')} class="max-w-full">
-			<NativeSelectOption value="">{tr('সব এলাকা', 'All areas')}</NativeSelectOption>
+		<NativeSelect bind:value aria-label={'Filter by area'} class="max-w-full">
+			<NativeSelectOption value="">{'All areas'}</NativeSelectOption>
 			{#if rows.length > 0}
-				<NativeSelectOptGroup label={tr('দেশ', 'Country')}>
+				<NativeSelectOptGroup label={'Country'}>
 					{#each groups.countries as c (c.id)}<NativeSelectOption value="country:{c.id}">{c.name}</NativeSelectOption>{/each}
 				</NativeSelectOptGroup>
-				<NativeSelectOptGroup label={tr('শহর', 'City')}>
+				<NativeSelectOptGroup label={'City'}>
 					{#each groups.cities as c (c.id)}<NativeSelectOption value="city:{c.id}">{c.name}</NativeSelectOption>{/each}
 				</NativeSelectOptGroup>
-				<NativeSelectOptGroup label={tr('জোন', 'Zone')}>
+				<NativeSelectOptGroup label={'Zone'}>
 					{#each groups.zones as z (z.id)}<NativeSelectOption value="zone:{z.id}">{z.name}</NativeSelectOption>{/each}
 				</NativeSelectOptGroup>
-				<NativeSelectOption value="unknown">{tr('কোনো জোনে পড়েনি', 'Outside every zone')}</NativeSelectOption>
+				<NativeSelectOption value="unknown">{'Outside every zone'}</NativeSelectOption>
 			{/if}
 		</NativeSelect>
 	{/key}
 	{#if failed}
-		<span class="text-xs text-destructive">{tr('এলাকার তালিকা আনা যায়নি', 'Could not load areas')}</span>
+		<span class="text-xs text-destructive">{'Could not load areas'}</span>
 	{:else if value}
-		<span class="text-xs text-muted-foreground">{tr('রাইডারের সংখ্যা সব এলাকার', 'Rider counts cover all areas')}</span>
+		<span class="text-xs text-muted-foreground">{'Rider counts cover all areas'}</span>
 	{/if}
 </div>

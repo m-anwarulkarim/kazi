@@ -230,7 +230,7 @@
 	{:else}
 		<div class="rounded-2xl border border-slate-200/80 bg-white shadow-xs overflow-hidden">
 			<div class="px-4 py-3 bg-slate-50/60 border-b border-slate-100 flex items-center justify-between text-xs text-slate-500">
-				<span>{tr(`Showing ${filtered.length} orders`, `মোট ${formatNumber(filtered.length)}টি অর্ডার`)}</span>
+				<span>{`Showing ${filtered.length} orders`}</span>
 				<span class="text-[11px] text-slate-400">{t('use_the_arrow_to_see_items_print')}</span>
 			</div>
 
@@ -258,7 +258,7 @@
 											type="button"
 											onclick={() => toggleExpand(ord.id)}
 											aria-expanded={isExpanded}
-											aria-label={tr(`Toggle details of order ${ord.order_number}`, `অর্ডার ${ord.order_number} এর বিস্তারিত`)}
+											aria-label={`Toggle details of order ${ord.order_number}`}
 											class="w-8 h-8 flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
 										>
 											{#if isExpanded}<ChevronUp class="w-3.5 h-3.5 text-[#5B4DFF]" />{:else}<ChevronDown class="w-3.5 h-3.5" />{/if}
@@ -299,7 +299,7 @@
 											<div class="text-slate-800 font-medium truncate" title={summary(ord)}>
 												{summary(ord) || t('order_items_23')}
 											</div>
-											<div class="text-[10px] text-slate-400 mt-0.5">{tr(`${ord.items.length} items`, `${formatNumber(ord.items.length)} ধরনের পদ`)}</div>
+											<div class="text-[10px] text-slate-400 mt-0.5">{`${ord.items.length} items`}</div>
 										</div>
 									</div>
 								</td>
@@ -323,7 +323,7 @@
 										<DropdownMenu.Root>
 											<DropdownMenu.Trigger
 												class="w-9 h-9 flex items-center justify-center rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-600 cursor-pointer shrink-0"
-												aria-label={tr(`More actions for order ${ord.order_number}`, `অর্ডার ${ord.order_number} এর আরও অপশন`)}
+												aria-label={`More actions for order ${ord.order_number}`}
 											>
 												<MoreVertical class="w-3.5 h-3.5" />
 											</DropdownMenu.Trigger>
@@ -377,9 +377,9 @@
 						</div>
 						<div class="flex items-center justify-between pt-1 gap-2 flex-wrap">
 							<div class="flex items-center gap-1.5">
-								<button type="button" onclick={() => printKot(ord)} class="w-10 h-10 flex items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 cursor-pointer" aria-label={tr(`Print kitchen ticket ${ord.order_number}`, `কেওটি প্রিন্ট ${ord.order_number}`)}><Printer class="w-4 h-4" /></button>
-								<button type="button" onclick={() => printReceipt(ord)} class="w-10 h-10 flex items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 cursor-pointer" aria-label={tr(`Print receipt ${ord.order_number}`, `রিসিট প্রিন্ট ${ord.order_number}`)}><Receipt class="w-4 h-4" /></button>
-								<a href={`/orders/${ord.id}/invoice`} target="_blank" rel="noopener noreferrer" class="w-10 h-10 flex items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 hover:text-emerald-600 cursor-pointer" aria-label={tr(`View invoice ${ord.order_number}`, `ইনভয়েস দেখুন ${ord.order_number}`)} title={t('view_invoice')}><FileText class="w-4 h-4" /></a>
+								<button type="button" onclick={() => printKot(ord)} class="w-10 h-10 flex items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 cursor-pointer" aria-label={`Print kitchen ticket ${ord.order_number}`}><Printer class="w-4 h-4" /></button>
+								<button type="button" onclick={() => printReceipt(ord)} class="w-10 h-10 flex items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 cursor-pointer" aria-label={`Print receipt ${ord.order_number}`}><Receipt class="w-4 h-4" /></button>
+								<a href={`/orders/${ord.id}/invoice`} target="_blank" rel="noopener noreferrer" class="w-10 h-10 flex items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 hover:text-emerald-600 cursor-pointer" aria-label={`View invoice ${ord.order_number}`} title={t('view_invoice')}><FileText class="w-4 h-4" /></a>
 								<button type="button" onclick={() => toggleExpand(ord.id)} aria-expanded={isExpanded} class="px-3 min-h-10 text-[11px] font-bold text-slate-500 hover:text-slate-900 cursor-pointer">
 									{isExpanded ? t('less') : t('details')}
 								</button>

@@ -111,15 +111,15 @@
         <Table.Row class="hover:bg-transparent">
           <Table.Head
             class="font-bold text-slate-700 dark:text-slate-300 text-xs py-3.5 pl-4"
-            >আইকন ও নাম</Table.Head
+            >Icon & Name</Table.Head
           >
           <Table.Head
             class="font-bold text-slate-700 dark:text-slate-300 text-xs"
-            >স্লাগ (Slug)</Table.Head
+            >Slug</Table.Head
           >
           <Table.Head
             class="font-bold text-slate-700 dark:text-slate-300 text-xs"
-            >সংযুক্ত স্টোর</Table.Head
+            >Linked Stores</Table.Head
           >
           <Table.Head
             class="font-bold text-slate-700 dark:text-slate-300 text-xs text-center"
@@ -166,7 +166,7 @@
                       type="button"
                       onclick={() => toggleExpand(item.id)}
                       class="w-6 h-6 rounded-lg flex items-center justify-center text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-[#5B4DFF] dark:hover:text-indigo-300 transition-colors cursor-pointer shrink-0"
-                      aria-label={row.isExpanded ? "সংকুচিত করুন" : "প্রসারিত করুন"}
+                      aria-label={row.isExpanded ? "Collapse" : "Expand"}
                     >
                       {#if row.isExpanded}
                         <ChevronDown class="w-4 h-4" />
@@ -214,7 +214,7 @@
                           variant="outline"
                           class="text-[9px] font-bold px-1.5 py-0 h-4 bg-slate-50 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700"
                         >
-                          লেভেল {row.depth + 1}
+                          Level {row.depth + 1}
                         </Badge>
                       {/if}
                     </div>
@@ -251,12 +251,12 @@
                     variant="outline"
                     class="bg-blue-50/80 dark:bg-blue-500/15 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-500/30 text-[11px] font-bold"
                   >
-                    {formatNumber(item.store_count)}টি স্টোর
+                    {formatNumber(item.store_count)} stores
                   </Badge>
                 {:else}
                   <span
                     class="text-slate-400 dark:text-slate-500 text-[11px] font-medium"
-                    >০টি স্টোর</span
+                    >0 stores</span
                   >
                 {/if}
               </Table.Cell>
@@ -270,8 +270,8 @@
                     type="button"
                     onclick={() => handleQuickSortGlobal(item, -1)}
                     disabled={item.sort_order <= 0 || sortingId === item.id}
-                    aria-label="ক্রম কমান"
-                    title="আগে দেখান (-1)"
+                    aria-label="Move up"
+                    title="Show earlier (-1)"
                     class="w-6 h-6 rounded-lg flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 hover:text-[#5B4DFF] disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer"
                   >
                     <Minus class="w-3 h-3" />
@@ -293,8 +293,8 @@
                     type="button"
                     onclick={() => handleQuickSortGlobal(item, 1)}
                     disabled={sortingId === item.id}
-                    aria-label="ক্রম বাড়ান"
-                    title="পরে দেখান (+1)"
+                    aria-label="Move down"
+                    title="Show later (+1)"
                     class="w-6 h-6 rounded-lg flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700 hover:text-[#5B4DFF] disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer"
                   >
                     <Plus class="w-3 h-3" />
@@ -339,7 +339,7 @@
                     type="button"
                     onclick={() => openCreateSubGlobalModal(item)}
                     class="inline-flex items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 hover:border-violet-300 dark:hover:border-violet-500/50 bg-white dark:bg-slate-800 text-slate-500 dark:text-slate-400 hover:text-violet-600 dark:hover:text-violet-300 h-8 w-8 transition-colors shadow-2xs cursor-pointer"
-                    title="সাব-ক্যাটাগরি যোগ করুন"
+                    title="Add sub-category"
                   >
                     <FolderPlus class="w-3.5 h-3.5" />
                   </button>
@@ -383,7 +383,7 @@
                 class="w-8 h-8 text-slate-300 dark:text-slate-600 mx-auto mb-2"
               />
               <p class="font-bold text-slate-600 dark:text-slate-300 text-sm">
-                কোনো গ্লোবাল ক্যাটাগরি পাওয়া যায়নি
+                No global categories found
               </p>
               {#if globalSearchQuery || globalStatusFilter !== "ALL"}
                 <button
@@ -391,7 +391,7 @@
                   onclick={resetGlobalFilters}
                   class="mt-3 text-xs font-bold text-[#5B4DFF] dark:text-indigo-400 hover:underline cursor-pointer"
                 >
-                  ফিল্টার রিসেট করুন
+                  Reset Filters
                 </button>
               {/if}
             </Table.Cell>

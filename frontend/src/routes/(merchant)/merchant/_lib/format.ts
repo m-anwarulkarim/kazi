@@ -3,7 +3,7 @@
  *
  * - Money helpers NEVER hide paisa: decimals appear only when the value is not a whole taka.
  * - Time helpers use the Asia/Dhaka calendar so "today" is the same for every device.
- * - `tr`, `splitBilingual` and `errorText` implement the "<English> | <বাংলা>" message convention
+ * - `tr`, `splitBilingual` and `errorText` implement the "<English> | <Bengali>" message convention
  *   that the backend uses for every merchant-facing string.
  */
 import { ApiError } from '$lib/api';
@@ -24,7 +24,7 @@ export function toNum(v: unknown, fallback = 0): number {
 	return Number.isFinite(n) ? n : fallback;
 }
 
-/** Pick the matching half of a "English | বাংলা" message. Messages without ` | ` are returned as-is. */
+/** Pick the matching half of an "English | Bengali" message. Messages without ` | ` are returned as-is. */
 export function splitBilingual(message: string | undefined | null, bn = i18n.isBangla): string {
 	if (!message) return '';
 	const idx = message.indexOf(' | ');
@@ -127,12 +127,12 @@ export function formatMmSs(totalSeconds: number): string {
 	return formatNumber(`${m}:${String(r).padStart(2, '0')}`);
 }
 
-/** "5 min" / "৫ মিনিট". */
+/** "5 min". */
 export function formatMinutes(min: number): string {
 	return t('ui_min', { p0: min });
 }
 
-/** Relative age text for the live indicator: "5s ago" / "২ মিনিট আগে". */
+/** Relative age text for the live indicator: "5s ago" / "2m ago". */
 export function formatAge(seconds: number): string {
 	if (seconds < 60) return t('ui_s_ago', { p0: seconds });
 	const m = Math.floor(seconds / 60);

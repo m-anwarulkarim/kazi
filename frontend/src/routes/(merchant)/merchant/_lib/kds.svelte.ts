@@ -246,7 +246,7 @@ export class KdsBoard {
 		try {
 			await api.put(`/restaurants/my/kds/orders/${ticket.id}/prep-time`, { prep_time_min: next });
 			this.raw = this.raw.map((r) => (String(r.order_id) === ticket.id ? { ...r, prep_time_min: next } : r));
-			toast.success(tr(`Prep time set to ${next} min`, `প্রস্তুতির সময় ${next} মিনিট করা হয়েছে`));
+			toast.success(`Prep time set to ${next} min`);
 		} catch (e) {
 			toast.error(errorText(e, t('could_not_update_prep_time')));
 		} finally {

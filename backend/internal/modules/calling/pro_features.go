@@ -91,7 +91,7 @@ func (h *Handler) SubmitCallRating(w http.ResponseWriter, r *http.Request) {
 		UPDATE call_sessions SET customer_rating = ? WHERE id = ?
 	`, req.Rating, callID).Error
 
-	response.Success(w, http.StatusOK, "ধন্যবাদ! আপনার রেটিং সংরক্ষিত হয়েছে", map[string]any{
+	response.Success(w, http.StatusOK, "Thank you! Your rating has been saved", map[string]any{
 		"rating": req.Rating,
 	})
 }
@@ -124,7 +124,7 @@ func (h *Handler) UpdateCallQANotes(w http.ResponseWriter, r *http.Request) {
 		UPDATE call_sessions SET qa_tag = ?, qa_notes = ? WHERE id = ?
 	`, tag, notes, callID).Error
 
-	response.Success(w, http.StatusOK, "কল নোট সংরক্ষিত হয়েছে", map[string]any{
+	response.Success(w, http.StatusOK, "Call notes saved", map[string]any{
 		"qa_tag":   tag,
 		"qa_notes": notes,
 	})
@@ -160,7 +160,7 @@ func (h *Handler) ResolveMissedCall(w http.ResponseWriter, r *http.Request) {
 	_ = h.db.WithContext(r.Context()).Exec(`
 		UPDATE call_sessions SET callback_resolved = true WHERE id = ?
 	`, callID).Error
-	response.Success(w, http.StatusOK, "কলব্যাক রিজলভ করা হয়েছে", nil)
+	response.Success(w, http.StatusOK, "Callback resolved", nil)
 }
 
 type OrderSLAAlertDTO struct {

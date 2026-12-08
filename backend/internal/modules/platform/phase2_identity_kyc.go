@@ -169,7 +169,7 @@ func (h *Handler) AddFamilyMember(w http.ResponseWriter, r *http.Request) {
 			ID uuid.UUID
 		}
 		if err := tx.Raw(`SELECT id FROM family_accounts WHERE owner_id = ? LIMIT 1`, uid).Scan(&fam).Error; err != nil || fam.ID == uuid.Nil {
-			return fmt.Errorf("আগে একটি ফ্যামিলি অ্যাকাউন্ট তৈরি করুন")
+			return fmt.Errorf("Please create a family account first")
 		}
 		famID := fam.ID
 		var target struct {
@@ -177,15 +177,15 @@ func (h *Handler) AddFamilyMember(w http.ResponseWriter, r *http.Request) {
 			FullName string
 		}
 		if err := tx.Raw(`SELECT id, full_name FROM users WHERE phone = ? OR LOWER(email) = LOWER(?) LIMIT 1`, ident, ident).Scan(&target).Error; err != nil || target.ID == uuid.Nil {
-			return fmt.Errorf("এই ফোন/ইমেইলে কোনো KAZI অ্যাকাউন্ট পাওয়া যায়নি")
+			return fmt.Errorf("No KAZI account found for this phone/email")
 		}
 		if target.ID == uid {
-			return fmt.Errorf("নিজেকে আলাদা মেম্বার হিসেবে যোগ করার প্রয়োজন নেই")
+			return fmt.Errorf("You do not need to add yourself as a separate member")
 		}
 		var dup int64
 		_ = tx.Raw(`SELECT COUNT(*) FROM family_members WHERE family_id = ? AND user_id = ?`, famID, target.ID).Scan(&dup)
 		if dup > 0 {
-			return fmt.Errorf("এই সদস্য ইতিমধ্যে ফ্যামিলিতে যুক্ত আছেন")
+			return fmt.Errorf("This member is already in the family")
 		}
 		autoApproved := role == "adult"
 		return tx.Exec(`
@@ -303,7 +303,7 @@ func (h *Handler) SubmitKYC(w http.ResponseWriter, r *http.Request) {
 	var existingPending int64
 	_ = h.db.WithContext(r.Context()).Raw(`SELECT COUNT(*) FROM kyc_verifications WHERE user_id = ? AND document_type = ? AND status IN ('pending','verified')`, uid, docType).Scan(&existingPending)
 	if existingPending > 0 {
-		response.Error(w, http.StatusConflict, "এই ডকুমেন্ট ইতিমধ্যে ভেরিফায়েড অথবা রিভিউয়ের অপেক্ষায় রয়েছে")
+		response.Error(w, http.StatusConflict, "This document is already verified or pending review")
 		return
 	}
 

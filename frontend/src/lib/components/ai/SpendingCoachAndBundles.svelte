@@ -70,10 +70,10 @@
 	let generating = $state(false);
 
 	const OCCASIONS = [
-		{ id: 'Family Dinner & Hangout', bn: 'ফ্যামিলি ডিনার ও আড্ডা' },
-		{ id: 'Office Party Snacks', bn: 'অফিস পার্টি স্ন্যাকস' },
-		{ id: 'Weekly Healthy Grocery', bn: 'সাপ্তাহিক হেলদি গ্রোসারি' },
-		{ id: 'Birthday Gift Basket', bn: 'জন্মদিনের গিফট বাস্কেট' }
+		{ id: 'Family Dinner & Hangout', bn: '' },
+		{ id: 'Office Party Snacks', bn: '' },
+		{ id: 'Weekly Healthy Grocery', bn: '' },
+		{ id: 'Birthday Gift Basket', bn: '' }
 	];
 
 	async function loadAll() {

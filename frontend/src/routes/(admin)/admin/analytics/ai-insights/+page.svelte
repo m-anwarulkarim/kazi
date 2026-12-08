@@ -12,9 +12,9 @@
 	let result = $state<any>(null);
 
 	const SAMPLES_BN = [
-		'মোট অর্ডার ও ডেলিভার্ড GMV কত এবং কীভাবে আরও বাড়ানো যাবে?',
-		'আমাদের সক্রিয় মার্চেন্ট ও রাইডার রেশিও কেমন আছে?',
-		'ব্যবসার বর্তমান অবস্থার একটি এক্সিকিউটিভ সামারি দাও'
+		'What are total orders and delivered GMV, and how can we grow them further?',
+		'How is our active merchant to rider ratio looking?',
+		'Give me an executive summary of the current business state'
 	];
 
 	const SAMPLES_EN = [

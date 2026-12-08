@@ -81,18 +81,18 @@ func EnsureBusinessTypesSchema(db *gorm.DB) {
 		`ALTER TABLE business_types ADD COLUMN IF NOT EXISTS allowed_cities JSONB NOT NULL DEFAULT '[]'::jsonb`,
 		`CREATE INDEX IF NOT EXISTS idx_business_types_parent_id ON business_types(parent_id)`,
 		`INSERT INTO business_types (slug, label_en, label_bn, description_en, description_bn, icon, base_type, sort_order, is_system) VALUES
-			('restaurant', 'Restaurant & Cafe', 'রেস্তোরাঁ ও ক্যাফে', 'Dine-in, takeaway & delivery', 'খাবার ও ফাস্টফুড', 'utensils', 'restaurant', 10, true),
-			('pharmacy', 'Pharmacy', 'ফার্মেসি', 'Medicine & Health', 'ওষুধ ও হেলথকেয়ার', 'pill', 'pharmacy', 20, true),
-			('grocery_mart', 'Grocery & Mart', 'গ্রোসারি ও মার্ট', 'Groceries & FMCG', 'মুদি ও নিত্যপ্রয়োজনীয়', 'shopping-bag', 'grocery_mart', 30, true),
-			('retail', 'Retail', 'রিটেইল', 'Super stores, pound stores & corner shops', 'সুপার স্টোর, পাউন্ড স্টোর ও কর্নার শপ', 'store', 'grocery_mart', 35, true),
-			('cloud_kitchen', 'Cloud Kitchen', 'ক্লাউড কিচেন', 'Delivery-only food', 'হোমমেড ও ডেলিভারি অনলি', 'cooking-pot', 'cloud_kitchen', 40, true)
+			('restaurant', 'Restaurant & Cafe', '', 'Dine-in, takeaway & delivery', '', 'utensils', 'restaurant', 10, true),
+			('pharmacy', 'Pharmacy', '', 'Medicine & Health', '', 'pill', 'pharmacy', 20, true),
+			('grocery_mart', 'Grocery & Mart', '', 'Groceries & FMCG', '', 'shopping-bag', 'grocery_mart', 30, true),
+			('retail', 'Retail', '', 'Super stores, pound stores & corner shops', '', 'store', 'grocery_mart', 35, true),
+			('cloud_kitchen', 'Cloud Kitchen', '', 'Delivery-only food', '', 'cooking-pot', 'cloud_kitchen', 40, true)
 		ON CONFLICT (slug) DO NOTHING`,
 		`INSERT INTO business_types (slug, label_en, label_bn, description_en, description_bn, icon, base_type, sort_order, is_system, parent_id)
 		SELECT v.slug, v.label_en, v.label_bn, v.description_en, v.description_bn, v.icon, 'grocery_mart', v.sort_order, false, p.id
 		FROM (VALUES
-			('super_store', 'Super Store', 'সুপার স্টোর', 'Large supermarkets & hypermarkets', 'বড় সুপারমার্কেট ও হাইপারমার্কেট', 'shopping-bag', 36),
-			('pound_store', 'Pound Store', 'পাউন্ড স্টোর', 'Value & discount everyday stores', 'সাশ্রয়ী ও ডিসকাউন্ট নিত্যপণ্য স্টোর', 'tag', 37),
-			('corner_shop', 'Corner Shop', 'কর্নার শপ', 'Local neighbourhood convenience shops', 'স্থানীয় পাড়ার কনভিনিয়েন্স শপ', 'store', 38)
+			('super_store', 'Super Store', '', 'Large supermarkets & hypermarkets', '', 'shopping-bag', 36),
+			('pound_store', 'Pound Store', '', 'Value & discount everyday stores', '', 'tag', 37),
+			('corner_shop', 'Corner Shop', '', 'Local neighbourhood convenience shops', '', 'store', 38)
 		) AS v(slug, label_en, label_bn, description_en, description_bn, icon, sort_order)
 		CROSS JOIN (SELECT id FROM business_types WHERE slug = 'retail' LIMIT 1) AS p
 		ON CONFLICT (slug) DO NOTHING`,

@@ -82,9 +82,7 @@
 		if (res.success) {
 			e.status = next;
 			toast.success(
-				isBn
-					? `এক্সপেরিমেন্ট ${next === 'running' ? 'চালু' : 'পজ'} হয়েছে`
-					: `Experiment is now ${next}`
+				`Experiment is now ${next}`
 			);
 		}
 	}

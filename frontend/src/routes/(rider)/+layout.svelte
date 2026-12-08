@@ -212,20 +212,20 @@
     const bn = i18n.isBangla;
     switch ((v || "").toLowerCase()) {
       case "bicycle":
-        return bn ? "সাইকেল" : "Bicycle";
+        return "Bicycle";
       case "scooter":
-        return bn ? "স্কুটার" : "Scooter";
+        return "Scooter";
       case "ev_bike":
-        return bn ? "ইভি বাইক" : "EV Bike";
+        return "EV Bike";
       case "car":
       case "ev_car":
-        return bn ? "কার" : "Car";
+        return "Car";
       case "van":
-        return bn ? "ভ্যান" : "Van";
+        return "Van";
       case "truck":
-        return bn ? "ট্রাক" : "Truck";
+        return "Truck";
       default:
-        return bn ? "মোটরসাইকেল" : "Motorcycle";
+        return "Motorcycle";
     }
   }
 
@@ -427,7 +427,7 @@
       }
       if (type === 'zone_reassignment') {
         const d = detail?.data ?? {};
-        const zoneName = d.zone_name ?? 'নতুন জোন';
+        const zoneName = d.zone_name ?? 'New Zone';
         const lat = d.lat;
         const lng = d.lng;
         zoneReassignment = { zoneName, lat, lng };
@@ -1098,7 +1098,7 @@
             <div class="flex items-center gap-2 text-amber-800 dark:text-amber-200 flex-1 min-w-0">
               <MapPin class="w-5 h-5 shrink-0" />
               <p class="text-sm font-semibold truncate">
-                আপনাকে <span class="font-black">{zoneReassignment.zoneName}</span> এ মুভ করা হয়েছে
+                You have been moved to <span class="font-black">{zoneReassignment.zoneName}</span>
               </p>
             </div>
             <div class="flex items-center gap-2 shrink-0">
@@ -1110,7 +1110,7 @@
                   class="px-3.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shadow-xs transition-all active:scale-95 flex items-center gap-1.5"
                 >
                   <Navigation class="w-3.5 h-3.5" />
-                  নেভিগেট করুন
+                  Navigate
                 </a>
               {/if}
               <button
@@ -1128,7 +1128,7 @@
       </main>
 
       <!-- Push notification soft-prompt -->
-      <PushPermissionPrompt role="রাইডার" storageKey="kazi_rider_push_dismissed" />
+      <PushPermissionPrompt role="Rider" storageKey="kazi_rider_push_dismissed" />
 
       <!-- Mobile Sticky Bottom Navigation Bar -->
       <nav
@@ -1167,7 +1167,7 @@
                 : 'stroke-[1.75]'}"
             />
             <span class="text-[10px] font-bold mt-1 tracking-tight truncate max-w-[68px] text-center"
-              >{i18n.isBangla ? 'উপার্জন' : t('earnings')}</span
+              >{t('earnings')}</span
             >
           </a>
 

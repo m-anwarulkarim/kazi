@@ -29,42 +29,42 @@
   const CONFIG: Record<SpiceLevel, SpiceConfig> = {
     mild: {
       labelEn: "Mild",
-      labelBn: "হালকা ঝাল",
+      labelBn: '',
       chilies: ["#16a34a"],
       badgeClass:
         "bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border-emerald-200/80 dark:border-emerald-800/70",
     },
     mild_medium: {
       labelEn: "Mild-Med",
-      labelBn: "হালকা-মাঝারি",
+      labelBn: '',
       chilies: ["#16a34a", "#eab308"],
       badgeClass:
         "bg-lime-50 dark:bg-lime-950/50 text-lime-700 dark:text-lime-300 border-lime-200/80 dark:border-lime-800/70",
     },
     medium: {
       labelEn: "Medium",
-      labelBn: "মাঝারি",
+      labelBn: '',
       chilies: ["#f59e0b", "#f59e0b"],
       badgeClass:
         "bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border-amber-200/80 dark:border-amber-800/70",
     },
     medium_hot: {
       labelEn: "Med-Hot",
-      labelBn: "মাঝারি-ঝাল",
+      labelBn: '',
       chilies: ["#f97316", "#ef4444"],
       badgeClass:
         "bg-orange-50 dark:bg-orange-950/50 text-orange-700 dark:text-orange-300 border-orange-200/80 dark:border-orange-800/70",
     },
     hot: {
       labelEn: "Hot",
-      labelBn: "ঝাল",
+      labelBn: '',
       chilies: ["#dc2626", "#dc2626", "#dc2626"],
       badgeClass:
         "bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border-rose-200/80 dark:border-rose-800/70",
     },
     extra_hot: {
       labelEn: "Extra Hot",
-      labelBn: "অতিরিক্ত ঝাল",
+      labelBn: '',
       chilies: ["#b91c1c", "#dc2626", "#ef4444", "#b91c1c"],
       badgeClass:
         "bg-red-100 dark:bg-red-950/70 text-red-800 dark:text-red-300 border-red-300/80 dark:border-red-800",

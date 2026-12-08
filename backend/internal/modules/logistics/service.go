@@ -531,17 +531,17 @@ const maxRestaurantArrivalRadiusMeters = 200.0
 func (s *logisticsService) ArrivedAtRestaurant(ctx context.Context, callerUserID uuid.UUID, callerRole string, orderID uuid.UUID, lat, lng *float64) (*ArrivedAtRestaurantResponse, error) {
 	var o models.Order
 	if err := s.db.WithContext(ctx).First(&o, "id = ?", orderID).Error; err != nil {
-		return nil, newRideError(http.StatusNotFound, "অর্ডার পাওয়া যায়নি", "Order not found")
+		return nil, newRideError(http.StatusNotFound, "", "Order not found")
 	}
 	if err := s.verifyOrderDriverAccess(ctx, callerUserID, callerRole, &o); err != nil {
-		return nil, newRideError(http.StatusForbidden, "আপনি এই অর্ডারে অ্যাসাইন করা রাইডার নন", err.Error())
+		return nil, newRideError(http.StatusForbidden, "", err.Error())
 	}
 	switch o.Status {
 	case order.StatusConfirmed, order.StatusPreparing, order.StatusReady:
 	case order.StatusPickedUp, order.StatusOnTheWay, order.StatusDelivered:
-		return nil, newRideError(http.StatusConflict, "অর্ডার ইতিমধ্যে পিকআপ বা ডেলিভারি হয়ে গেছে", "Order is already picked up or delivered")
+		return nil, newRideError(http.StatusConflict, "", "Order is already picked up or delivered")
 	default:
-		return nil, newRideError(http.StatusBadRequest, "এই স্ট্যাটাসে রেস্টুরেন্টে পৌঁছানোর তথ্য আপডেট করা যাবে না", "Cannot mark arrived at restaurant in current status")
+		return nil, newRideError(http.StatusBadRequest, "", "Cannot mark arrived at restaurant in current status")
 	}
 
 	var locRow struct {
@@ -574,7 +574,7 @@ func (s *logisticsService) ArrivedAtRestaurant(ctx context.Context, callerUserID
 		if distKm*1000 > maxRestaurantArrivalRadiusMeters {
 			return nil, newRideError(
 				http.StatusUnprocessableEntity,
-				fmt.Sprintf("আপনি রেস্টুরেন্ট থেকে %d মিটার দূরে আছেন। ২০০ মিটারের মধ্যে পৌঁছে আবার চেষ্টা করুন", distMeters),
+				"",
 				fmt.Sprintf("You are %dm away from the restaurant; must be within 200m to confirm arrival", distMeters),
 			)
 		}
@@ -623,10 +623,10 @@ func (s *logisticsService) ArrivedAtRestaurant(ctx context.Context, callerUserID
 		})
 	}
 	if s.notifSvc != nil {
-		title := "রাইডার রেস্টুরেন্টে পৌঁছেছেন"
-		body := "আপনার রাইডার রেস্টুরেন্টে পৌঁছে পিকআপের জন্য অপেক্ষা করছেন।"
+		title := "Rider Arrived at Restaurant"
+		body := "Your rider has arrived at the restaurant and is waiting for pickup."
 		if foodReady {
-			body = "আপনার রাইডার রেস্টুরেন্টে পৌঁছেছেন এবং অর্ডার পিকআপ করতে যাচ্ছেন।"
+			body = "Your rider has arrived at the restaurant and is about to pick up your order."
 		}
 		_, _ = s.notifSvc.SendNotification(ctx, &notification.CreateNotificationRequest{
 			UserID: o.UserID,
@@ -830,13 +830,13 @@ func (s *logisticsService) GetDriverOrders(ctx context.Context, driverID uuid.UU
 func (s *logisticsService) AcceptDeliveryJob(ctx context.Context, driverID uuid.UUID, orderID uuid.UUID) error {
 	drv, err := s.repo.FindDriverByID(ctx, driverID)
 	if err != nil || drv == nil {
-		return newRideError(http.StatusNotFound, "ড্রাইভার প্রোফাইল পাওয়া যায়নি", "Driver profile not found")
+		return newRideError(http.StatusNotFound, "", "Driver profile not found")
 	}
 	if err := checkDriverEligibility(drv); err != nil {
 		return err
 	}
 	if s.driverHasActiveRide(ctx, driverID) {
-		return newRideError(http.StatusConflict, "আপনার একটি সক্রিয় রাইড চলছে — সেটি সম্পন্ন করে ডেলিভারি নিন", "You have an active ride — finish it before accepting a delivery")
+		return newRideError(http.StatusConflict, "", "You have an active ride — finish it before accepting a delivery")
 	}
 
 	var orderPayment *string

@@ -39,11 +39,11 @@
 	}
 
 	const QUICK_PROMPTS = [
-		'গত ৭ দিনের বিক্রি কেমন?',
-		'বিক্রি বাড়াতে কী অফার দেব?',
-		'কোন আইটেমগুলো সবচেয়ে জনপ্রিয়?',
-		'মেনু অপটিমাইজেশন পরামর্শ দাও',
-		'গ্রাহকদের রেটিং কীভাবে ৪.৮+ করব?'
+		'How were my sales over the last 7 days?',
+		'What offers should I run to boost sales?',
+		'Which menu items are the most popular?',
+		'Give me menu optimization recommendations',
+		'How can I raise my customer rating to 4.8+?'
 	];
 
 	let merchantId = $state<string>('');
@@ -53,9 +53,9 @@
 			id: 'welcome',
 			role: 'assistant',
 			content:
-				'আসসালামু আলাইকুম! আমি **KAZI Merchant AI Copilot**। আপনার রেস্তোরাঁর লাইভ অর্ডার, বিক্রি, জনপ্রিয় মেনু ও প্রমোশন স্ট্র্যাটেজি নিয়ে যেকোনো প্রশ্ন বাংলায় করুন।',
+				'Welcome! I am **KAZI Merchant AI Copilot**. Ask me anything about your store\'s live orders, sales, popular menu items, or promotion strategy.',
 			suggestions: QUICK_PROMPTS.slice(0, 4),
-			timestamp: new Date().toLocaleTimeString('bn-BD', { hour: '2-digit', minute: '2-digit' })
+			timestamp: new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })
 		}
 	]);
 	let inputMsg = $state('');
@@ -122,7 +122,7 @@
 					}
 				];
 			} else {
-				toast.error(res.error || 'AI কো-পাইলট উত্তর দিতে পারেনি');
+				toast.error(res.error || 'AI Copilot could not respond');
 			}
 		} catch {
 			toast.error(t('p4_toast_06debc04'));
@@ -154,10 +154,10 @@
 				</div>
 				<div>
 					<h1 class="text-xl font-black text-slate-900 tracking-tight flex items-center gap-2">
-						<span>মার্চেন্ট AI কো-পাইলট</span>
+						<span>Merchant AI Copilot</span>
 						<Badge class="bg-violet-100 text-[#5B4DFF] border border-violet-200 text-[10px] font-bold">Gemini 2.0</Badge>
 					</h1>
-					<p class="text-xs text-slate-500">আপনার লাইভ সেলস ডেটা বিশ্লেষণ করে বিক্রি বাড়ানোর স্মার্ট বিজনেস পরামর্শ</p>
+					<p class="text-xs text-slate-500">Smart business insights from your live sales data to help grow revenue</p>
 				</div>
 			</div>
 		</div>
@@ -168,28 +168,28 @@
 		<div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
 			<div class="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-xs">
 				<div class="flex items-center justify-between text-[11px] font-bold text-slate-400">
-					<span>আজকের অর্ডার</span>
+					<span>Today's Orders</span>
 					<ShoppingBag class="w-3.5 h-3.5 text-[#5B4DFF]" />
 				</div>
-				<div class="text-xl font-black text-slate-900 font-mono mt-1">{metrics.orders_today}টি</div>
+				<div class="text-xl font-black text-slate-900 font-mono mt-1">{metrics.orders_today}</div>
 			</div>
 			<div class="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-xs">
 				<div class="flex items-center justify-between text-[11px] font-bold text-slate-400">
-					<span>৭ দিনের বিক্রি</span>
+					<span>7-Day Sales</span>
 					<TrendingUp class="w-3.5 h-3.5 text-emerald-600" />
 				</div>
 				<div class="text-xl font-black text-emerald-600 font-mono mt-1">৳{Math.round(metrics.revenue_7_days_bdt)}</div>
 			</div>
 			<div class="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-xs">
 				<div class="flex items-center justify-between text-[11px] font-bold text-slate-400">
-					<span>গড় অর্ডার ভ্যালু</span>
+					<span>Avg Order Value</span>
 					<BarChart3 class="w-3.5 h-3.5 text-amber-600" />
 				</div>
 				<div class="text-xl font-black text-slate-900 font-mono mt-1">৳{Math.round(metrics.avg_order_value_bdt)}</div>
 			</div>
 			<div class="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-xs">
 				<div class="flex items-center justify-between text-[11px] font-bold text-slate-400">
-					<span>স্টোর রেটিং</span>
+					<span>Store Rating</span>
 					<Star class="w-3.5 h-3.5 text-amber-500 fill-amber-400" />
 				</div>
 				<div class="text-xl font-black text-amber-600 font-mono mt-1 inline-flex items-center gap-1">
@@ -239,7 +239,7 @@
 							<div class="rounded-2xl bg-amber-50/80 border border-amber-200/70 p-3 space-y-1.5">
 								<div class="flex items-center gap-1.5 text-[11px] font-bold text-amber-800">
 									<Lightbulb class="w-3.5 h-3.5 text-amber-600" />
-									<span>দ্রুত ডেটা ইনসাইট</span>
+									<span>Quick Data Insights</span>
 								</div>
 								{#each msg.insights as ins}
 									<p class="text-xs text-amber-900">• {ins}</p>
@@ -281,7 +281,7 @@
 						<Loader2 class="w-4 h-4 animate-spin" />
 					</div>
 					<div class="px-4 py-2.5 rounded-2xl bg-white border border-slate-200 text-xs font-semibold text-slate-500">
-						আপনার রেস্তোরাঁর ডেটা বিশ্লেষণ করা হচ্ছে...
+						Analyzing your restaurant data...
 					</div>
 				</div>
 			{/if}
@@ -293,7 +293,7 @@
 				type="text"
 				bind:value={inputMsg}
 				onkeydown={handleKeydown}
-				placeholder="আপনার ব্যবসা, বিক্রি বা মেনু নিয়ে প্রশ্ন লিখুন..."
+				placeholder="Ask a question about your business, sales, or menu..."
 				class="flex-1 h-11 px-4 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900 outline-none focus:border-[#5B4DFF] focus:bg-white transition-all"
 			/>
 			<Button
@@ -306,7 +306,7 @@
 				{:else}
 					<Send class="w-4 h-4" />
 				{/if}
-				<span class="hidden sm:inline">জিজ্ঞাসা করুন</span>
+				<span class="hidden sm:inline">Ask</span>
 			</Button>
 		</div>
 	</div>

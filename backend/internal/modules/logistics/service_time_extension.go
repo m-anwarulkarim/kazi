@@ -20,31 +20,31 @@ import (
 // It auto-applies without blocking for admin approval while notifying customer and updating ETA.
 func (s *logisticsService) ExtendOrderTime(ctx context.Context, orderID, driverUserID uuid.UUID, req *ExtendOrderTimeRequest) (*models.Order, error) {
 	if req == nil || req.ExtraMinutes <= 0 || req.ExtraMinutes > 60 {
-		return nil, newRideError(http.StatusBadRequest, "অতিরিক্ত সময় ১ থেকে ৬০ মিনিটের মধ্যে হতে হবে", "Extra minutes must be between 1 and 60")
+		return nil, newRideError(http.StatusBadRequest, "", "Extra minutes must be between 1 and 60")
 	}
 	if len(req.Reason) < 5 {
-		return nil, newRideError(http.StatusBadRequest, "সময় বৃদ্ধির কারণ কমপক্ষে ৫ অক্ষরের হতে হবে", "Reason must be at least 5 characters long")
+		return nil, newRideError(http.StatusBadRequest, "", "Reason must be at least 5 characters long")
 	}
 
 	driver, err := s.repo.FindDriverByUserID(ctx, driverUserID)
 	if err != nil || driver == nil {
-		return nil, newRideError(http.StatusNotFound, "রাইডার প্রোফাইল পাওয়া যায়নি", "Driver profile not found")
+		return nil, newRideError(http.StatusNotFound, "", "Driver profile not found")
 	}
 
 	var ord models.Order
 	if err := s.db.WithContext(ctx).Preload("Merchant").Preload("Items").First(&ord, "id = ?", orderID).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, newRideError(http.StatusNotFound, "অর্ডার পাওয়া যায়নি", "Order not found")
+			return nil, newRideError(http.StatusNotFound, "", "Order not found")
 		}
 		return nil, err
 	}
 
 	if ord.DriverID == nil || *ord.DriverID != driver.ID {
-		return nil, newRideError(http.StatusForbidden, "আপনি এই অর্ডারে অ্যাসাইন করা রাইডার নন", "You are not assigned to this order")
+		return nil, newRideError(http.StatusForbidden, "", "You are not assigned to this order")
 	}
 
 	if ord.Status == "delivered" || ord.Status == "cancelled" || ord.Status == "refunded" {
-		return nil, newRideError(http.StatusBadRequest, "সম্পন্ন বা বাতিল অর্ডারের সময় বাড়ানো যাবে না", "Cannot extend time for delivered or cancelled order")
+		return nil, newRideError(http.StatusBadRequest, "", "Cannot extend time for delivered or cancelled order")
 	}
 
 	// Compute previous and new ETA minutes
@@ -132,8 +132,8 @@ func (s *logisticsService) ExtendOrderTime(ctx context.Context, orderID, driverU
 
 	// Customer In-App & Device Notification
 	if s.notifSvc != nil {
-		title := "ডেলিভারি সময় আপডেট / Delivery Time Updated"
-		body := fmt.Sprintf("আপনার অর্ডারে অতিরিক্ত %d মিনিট সময় প্রয়োজন। কারণ: %s", req.ExtraMinutes, req.Reason)
+		title := "Delivery Time Updated"
+		body := fmt.Sprintf("Your order requires an additional %d minutes. Reason: %s", req.ExtraMinutes, req.Reason)
 		notifData := fmt.Sprintf(`{"order_id":"%s","extra_minutes":%d,"reason":"%s"}`, ord.ID.String(), req.ExtraMinutes, req.Reason)
 		_, _ = s.notifSvc.SendNotification(ctx, &notification.CreateNotificationRequest{
 			UserID: ord.UserID,
@@ -150,12 +150,12 @@ func (s *logisticsService) ExtendOrderTime(ctx context.Context, orderID, driverU
 // SetArrivalAlertMinutes configures how many minutes before arrival to alert the customer.
 func (s *logisticsService) SetArrivalAlertMinutes(ctx context.Context, orderID, driverUserID uuid.UUID, minutes int) error {
 	if minutes < 1 || minutes > 30 {
-		return newRideError(http.StatusBadRequest, "নোটিফিকেশন সময় ১ থেকে ৩০ মিনিটের মধ্যে হতে হবে", "Minutes must be between 1 and 30")
+		return newRideError(http.StatusBadRequest, "", "Minutes must be between 1 and 30")
 	}
 
 	driver, err := s.repo.FindDriverByUserID(ctx, driverUserID)
 	if err != nil || driver == nil {
-		return newRideError(http.StatusNotFound, "রাইডার প্রোফাইল পাওয়া যায়নি", "Driver profile not found")
+		return newRideError(http.StatusNotFound, "", "Driver profile not found")
 	}
 
 	res := s.db.WithContext(ctx).Model(&models.Order{}).
@@ -165,7 +165,7 @@ func (s *logisticsService) SetArrivalAlertMinutes(ctx context.Context, orderID, 
 		return res.Error
 	}
 	if res.RowsAffected == 0 {
-		return newRideError(http.StatusNotFound, "সক্রিয় অর্ডার পাওয়া যায়নি বা আপনি অনুমোদিত নন", "Active order not found or not assigned")
+		return newRideError(http.StatusNotFound, "", "Active order not found or not assigned")
 	}
 	return nil
 }
@@ -174,13 +174,13 @@ func (s *logisticsService) SetArrivalAlertMinutes(ctx context.Context, orderID, 
 func (s *logisticsService) TriggerArrivalAlert(ctx context.Context, orderID, driverUserID uuid.UUID) error {
 	driver, err := s.repo.FindDriverByUserID(ctx, driverUserID)
 	if err != nil || driver == nil {
-		return newRideError(http.StatusNotFound, "রাইডার প্রোফাইল পাওয়া যায়নি", "Driver profile not found")
+		return newRideError(http.StatusNotFound, "", "Driver profile not found")
 	}
 
 	var ord models.Order
 	if err := s.db.WithContext(ctx).First(&ord, "id = ? AND driver_id = ?", orderID, driver.ID).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return newRideError(http.StatusNotFound, "অর্ডার পাওয়া যায়নি", "Order not found")
+			return newRideError(http.StatusNotFound, "", "Order not found")
 		}
 		return err
 	}
@@ -223,8 +223,8 @@ func (s *logisticsService) TriggerArrivalAlert(ctx context.Context, orderID, dri
 
 	// Customer Notification
 	if s.notifSvc != nil {
-		title := "রাইডার প্রায় পৌঁছে গেছেন!"
-		body := fmt.Sprintf("রাইডার আপনার ঠিকানার কাছাকাছি আছেন (প্রায় %d মিনিটের মধ্যে উপস্থিত হবেন)। অনুগ্রহ করে প্রস্তুত থাকুন!", mins)
+		title := "Rider Almost There!"
+		body := fmt.Sprintf("Your rider is near your address (arriving in about %d minutes). Please get ready!", mins)
 		notifData := fmt.Sprintf(`{"order_id":"%s","minutes":%d}`, ord.ID.String(), mins)
 		_, _ = s.notifSvc.SendNotification(ctx, &notification.CreateNotificationRequest{
 			UserID: ord.UserID,
@@ -357,13 +357,13 @@ func (s *logisticsService) AdminListTimeExtensions(ctx context.Context, limit, o
 // AdminOverrideOrderETA provides admin oversight to adjust or revert rider time extensions.
 func (s *logisticsService) AdminOverrideOrderETA(ctx context.Context, orderID, adminUserID uuid.UUID, req *AdminOverrideOrderETARequest) (*models.Order, error) {
 	if req == nil {
-		return nil, newRideError(http.StatusBadRequest, "অনুরোধ সঠিক নয়", "Invalid request body")
+		return nil, newRideError(http.StatusBadRequest, "", "Invalid request body")
 	}
 
 	var ord models.Order
 	if err := s.db.WithContext(ctx).Preload("Merchant").Preload("Items").First(&ord, "id = ?", orderID).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, newRideError(http.StatusNotFound, "অর্ডার পাওয়া যায়নি", "Order not found")
+			return nil, newRideError(http.StatusNotFound, "", "Order not found")
 		}
 		return nil, err
 	}
@@ -377,12 +377,12 @@ func (s *logisticsService) AdminOverrideOrderETA(ctx context.Context, orderID, a
 		newStatus = "admin_reverted"
 	} else if req.Action == "adjust" {
 		if req.NewEtaMinutes < 0 || req.NewEtaMinutes > 120 {
-			return nil, newRideError(http.StatusBadRequest, "সমন্বয়কৃত মিনিট ০ থেকে ১২০ এর মধ্যে হতে হবে", "Adjusted minutes must be between 0 and 120")
+			return nil, newRideError(http.StatusBadRequest, "", "Adjusted minutes must be between 0 and 120")
 		}
 		newExtension = req.NewEtaMinutes
 		newStatus = "admin_adjusted"
 	} else {
-		return nil, newRideError(http.StatusBadRequest, "অকার্যকর অ্যাকশন", "Invalid action")
+		return nil, newRideError(http.StatusBadRequest, "", "Invalid action")
 	}
 
 	txErr := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
@@ -451,10 +451,10 @@ func (s *logisticsService) AdminOverrideOrderETA(ctx context.Context, orderID, a
 
 	// Notify customer
 	if s.notifSvc != nil {
-		title := "ডেলিভারি সময় আপডেট (অ্যাডমিন)"
-		body := "আপনার অর্ডারের ডেলিভারি সময় প্ল্যাটফর্ম অ্যাডমিন দ্বারা সমন্বয় করা হয়েছে।"
+		title := "Delivery Time Updated (Admin)"
+		body := "Your order delivery time has been adjusted by a platform admin."
 		if req.Action == "revert" {
-			body = "অতিরিক্ত ডেলিভারি সময় বাতিল করা হয়েছে।"
+			body = "Additional delivery time has been reverted."
 		}
 		_, _ = s.notifSvc.SendNotification(ctx, &notification.CreateNotificationRequest{
 			UserID: ord.UserID,
@@ -541,8 +541,8 @@ func (s *logisticsService) checkAndSendArrivalAlertByProximity(ctx context.Conte
 
 		// Send In-App & Device Notification
 		if s.notifSvc != nil {
-			title := "রাইডার খুব কাছাকাছি চলে এসেছেন!"
-			body := fmt.Sprintf("রাইডার আপনার ঠিকানার কাছাকাছি আছেন (প্রায় %d মিনিটের মধ্যে পৌঁছাবেন)। অনুগ্রহ করে প্রস্তুত থাকুন!", etaMinutes)
+			title := "Rider Is Very Close!"
+			body := fmt.Sprintf("Your rider is near your address (arriving in about %d minutes). Please get ready!", etaMinutes)
 			notifData := fmt.Sprintf(`{"order_id":"%s","minutes":%d}`, ol.ID.String(), etaMinutes)
 			_, _ = s.notifSvc.SendNotification(ctx, &notification.CreateNotificationRequest{
 				UserID: ol.UserID,

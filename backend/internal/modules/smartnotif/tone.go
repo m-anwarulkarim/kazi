@@ -82,8 +82,8 @@ func (t *ToneAdapter) Adapt(ctx context.Context, userID uuid.UUID, title, body s
 	rewriteCtx, cancel := context.WithTimeout(ctx, 4*time.Second)
 	defer cancel()
 
-	systemPrompt := "তুমি একটি বাংলা নোটিফিকেশন বার্তা পুনর্লিখন করছ যাতে এটি নির্দিষ্ট একটি কাস্টমারের যোগাযোগের ধরনের সাথে মিলে যায়, কিন্তু অর্থ, ইমোজি এবং মোটামুটি দৈর্ঘ্য অপরিবর্তিত রাখতে হবে। কঠোরভাবে এই JSON ফরম্যাটে উত্তর দাও এবং অন্য কোনো টেক্সট লিখবে না: {\"title\": \"...\", \"body\": \"...\"}"
-	userPrompt := "যোগাযোগের ধরন: " + *row.ToneStyle + "\n\nমূল title: " + title + "\nমূল body: " + body
+	systemPrompt := "You are rewriting a notification message to match a specific customer's communication style, while keeping the meaning, emojis, and approximate length unchanged. Reply strictly in this JSON format with no other text: {\"title\": \"...\", \"body\": \"...\"}"
+	userPrompt := "Communication style: " + *row.ToneStyle + "\n\nOriginal title: " + title + "\nOriginal body: " + body
 
 	raw, err := t.llm.Complete(rewriteCtx, systemPrompt, userPrompt, 300)
 	if err != nil {
@@ -154,7 +154,7 @@ func (t *ToneAdapter) refreshToneAsync(ctx context.Context, userID uuid.UUID) {
 		return
 	}
 
-	systemPrompt := "তুমি একজন কাস্টমারের লেখার স্টাইল বিশ্লেষণ করছ। নিচের বার্তাগুলো পড়ে তার যোগাযোগের ধরন একটি ছোট ট্যাগে চিহ্নিত কর। অনুমোদিত ট্যাগ: casual_playful, formal_brief, warm_expressive, direct_concise, enthusiastic_emoji। কঠোরভাবে এই JSON ফরম্যাটে উত্তর দাও এবং অন্য কিছু লিখবে না: {\"tone\": \"<ট্যাগ>\", \"note\": \"<এক লাইনে বাংলায় কারণ>\"}"
+	systemPrompt := "You are analyzing a customer's writing style. Read the messages below and classify their communication style into a single short tag. Allowed tags: casual_playful, formal_brief, warm_expressive, direct_concise, enthusiastic_emoji. Reply strictly in this JSON format with no other text: {\"tone\": \"<tag>\", \"note\": \"<one-line reason in English>\"}"
 
 	llmCtx, cancel := context.WithTimeout(ctx, 8*time.Second)
 	defer cancel()

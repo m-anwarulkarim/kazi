@@ -422,7 +422,7 @@ func (s *logisticsService) RecordRatingIncentive(ctx context.Context, driverID u
 func (s *logisticsService) ClaimIncentiveBonus(ctx context.Context, driverID, ruleID uuid.UUID) (*ClaimIncentiveResponse, error) {
 	var rule models.DriverIncentiveRule
 	if err := s.db.WithContext(ctx).First(&rule, "id = ?", ruleID).Error; err != nil {
-		return nil, errors.New("ইনসেন্টিভ রুল খুঁজে পাওয়া যায়নি")
+		return nil, errors.New("incentive rule not found")
 	}
 
 	pDate := bstDateForPeriod(rule.Period)
@@ -439,13 +439,13 @@ func (s *logisticsService) ClaimIncentiveBonus(ctx context.Context, driverID, ru
 			return err
 		}
 		if prog.ID == uuid.Nil {
-			return errors.New("এই ইনসেন্টিভের কোনো প্রগ্রেস এখনো তৈরি হয়নি")
+			return errors.New("no progress has been recorded for this incentive yet")
 		}
 		if !prog.IsCompleted && prog.CurrentValue < rule.TargetValue {
-			return errors.New("টার্গেট এখনো পূরণ হয়নি")
+			return errors.New("target has not been reached yet")
 		}
 		if prog.BonusPaid {
-			return errors.New("এই বোনাস ইতিমধ্যে আপনার ব্যালেন্সে যোগ করা হয়েছে")
+			return errors.New("this bonus has already been added to your balance")
 		}
 
 		// Mark bonus_paid = true
@@ -464,7 +464,7 @@ func (s *logisticsService) ClaimIncentiveBonus(ctx context.Context, driverID, ru
 		if rule.IncentiveType == models.IncentivePeakHour {
 			eType = "peak_bonus"
 		}
-		desc := fmt.Sprintf("ইনসেন্টিভ বোনাস — %s", rule.Name)
+		desc := fmt.Sprintf("Incentive bonus — %s", rule.Name)
 		earning := models.DriverEarning{
 			ID:          uuid.New(),
 			DriverID:    driverID,
@@ -509,7 +509,7 @@ func (s *logisticsService) ClaimIncentiveBonus(ctx context.Context, driverID, ru
 		RuleID:      rule.ID,
 		BonusAmount: rule.BonusAmount,
 		NewBalance:  newBalance,
-		Message:     fmt.Sprintf("অভিনন্দন! ৳%d বোনাস আপনার উত্তোলনযোগ্য ব্যালেন্সে যোগ হয়েছে।", rule.BonusAmount/100),
+		Message:     fmt.Sprintf("Congratulations! BDT %d bonus has been added to your withdrawable balance.", rule.BonusAmount/100),
 	}, nil
 }
 
@@ -517,14 +517,14 @@ func (s *logisticsService) ClaimIncentiveBonus(ctx context.Context, driverID, ru
 // supports per-method BD account validation, daily limits, instant KAZI Wallet payouts, and saving payout accounts.
 func (s *logisticsService) RequestCashout(ctx context.Context, driverID uuid.UUID, req *RequestCashoutRequest) (*models.DriverCashoutRequest, error) {
 	if req.Amount < minCashoutAmount {
-		return nil, errors.New("সর্বনিম্ন ক্যাশআউট ৳৫০")
+		return nil, errors.New("minimum cashout is BDT 50")
 	}
 
 	method := strings.ToLower(strings.TrimSpace(req.Method))
 	switch method {
 	case models.CashoutBkash, models.CashoutNagad, models.CashoutRocket, models.CashoutBank, models.CashoutWallet:
 	default:
-		return nil, errors.New("অবৈধ পেআউট মেথড")
+		return nil, errors.New("invalid payout method")
 	}
 
 	var cashout *models.DriverCashoutRequest
@@ -549,7 +549,7 @@ func (s *logisticsService) RequestCashout(ctx context.Context, driverID uuid.UUI
 			return err
 		}
 		if driver.ID == uuid.Nil {
-			return errors.New("ড্রাইভার প্রোফাইল পাওয়া যায়নি")
+			return errors.New("driver profile not found")
 		}
 		driverUserID = driver.UserID
 
@@ -569,7 +569,7 @@ func (s *logisticsService) RequestCashout(ctx context.Context, driverID uuid.UUI
 
 		// 2. Reject suspended drivers
 		if driver.Status == models.DriverStatusSuspended {
-			return errors.New("আপনার অ্যাকাউন্ট সাময়িকভাবে স্থগিত থাকায় ক্যাশআউট করা যাবে না")
+			return errors.New("cannot cash out while your account is temporarily suspended")
 		}
 
 		// 3. Per-method account validation
@@ -582,24 +582,24 @@ func (s *logisticsService) RequestCashout(ctx context.Context, driverID uuid.UUI
 		case models.CashoutBkash, models.CashoutNagad:
 			acctNum = normalizeBDPhone(req.AccountNumber)
 			if !isValidBDMobile(acctNum) {
-				return errors.New("সঠিক ১১ ডিজিটের বাংলাদেশি মোবাইল নম্বর দিন (যেমন: 017XXXXXXXX)")
+				return errors.New("enter a valid 11-digit Bangladeshi mobile number (e.g. 017XXXXXXXX)")
 			}
 			acctName = rawAcctName
 
 		case models.CashoutRocket:
 			acctNum = normalizeBDPhone(req.AccountNumber)
 			if !isValidRocket(acctNum) {
-				return errors.New("সঠিক ১১ বা ১২ ডিজিটের রকেট নম্বর দিন")
+				return errors.New("enter a valid 11 or 12-digit Rocket number")
 			}
 			acctName = rawAcctName
 
 		case models.CashoutBank:
 			acctNum = strings.TrimSpace(req.AccountNumber)
 			if len(acctNum) < 6 {
-				return errors.New("সঠিক ব্যাংক অ্যাকাউন্ট নম্বর দিন (কমপক্ষে ৬ অক্ষর)")
+				return errors.New("enter a valid bank account number (at least 6 characters)")
 			}
 			if rawAcctName == "" {
-				return errors.New("ব্যাংক ক্যাশআউটের জন্য অ্যাকাউন্ট হোল্ডারের নাম আবশ্যক")
+				return errors.New("account holder name is required for bank cashout")
 			}
 			acctName = rawAcctName
 			if rawBankName != "" && !strings.Contains(strings.ToLower(acctName), strings.ToLower(rawBankName)) {
@@ -666,10 +666,10 @@ func (s *logisticsService) RequestCashout(ctx context.Context, driverID uuid.UUI
 			return block
 		}
 		if method != models.CashoutWallet && pendingStats.Count >= maxPendingCashouts {
-			return errors.New("একসাথে সর্বোচ্চ ৫টি পেন্ডিং ক্যাশআউট রিকোয়েস্ট থাকতে পারবে")
+			return errors.New("maximum of 5 pending cashout requests allowed at a time")
 		}
 		if todaySum+req.Amount > maxDailyCashoutAmount {
-			return errors.New("দৈনিক সর্বোচ্চ ৳২৫,০০০ ক্যাশআউট সীমা অতিক্রম করেছে")
+			return errors.New("daily maximum cashout limit of BDT 25,000 exceeded")
 		}
 
 		// 5. Instant KAZI Wallet credit OR pending MFS/Bank request
@@ -725,7 +725,7 @@ func (s *logisticsService) RequestCashout(ctx context.Context, driverID uuid.UUI
 			}
 
 			refType := "driver_cashout"
-			txDesc := "রাইডার আয় থেকে কাজী ওয়ালেটে ইনস্ট্যান্ট ট্রান্সফার"
+			txDesc := "Instant transfer from rider earnings to Kazi Wallet"
 			wtx := models.WalletTransaction{
 				ID:            uuid.New(),
 				WalletID:      w.ID,
@@ -811,8 +811,8 @@ func (s *logisticsService) RequestCashout(ctx context.Context, driverID uuid.UUI
 	// Best-effort rider notification after commit
 	if driverUserID != uuid.Nil && cashout != nil && s.db != nil && !replay {
 		notifType := "cashout_requested"
-		title := "ক্যাশআউট রিকোয়েস্ট গৃহীত হয়েছে"
-		body := fmt.Sprintf("আপনার ৳%.2f (%s) ক্যাশআউট রিকোয়েস্ট জমা হয়েছে। অনুমোদনের পর আপনার অ্যাকাউন্টে পাঠানো হবে।",
+		title := "Cashout Request Received"
+		body := fmt.Sprintf("Your cashout request of BDT %.2f (%s) has been submitted. It will be sent to your account after approval.",
 			float64(cashout.Amount)/100.0, strings.ToUpper(cashout.Method))
 		refStr := ""
 		if cashout.ReferenceID != nil {
@@ -820,8 +820,8 @@ func (s *logisticsService) RequestCashout(ctx context.Context, driverID uuid.UUI
 		}
 		if cashout.Status == models.CashoutCompleted {
 			notifType = "cashout_completed"
-			title = "ওয়ালেটে টাকা জমা হয়েছে"
-			body = fmt.Sprintf("আপনার ৳%.2f রাইডার আয় কাজী ওয়ালেটে তাৎক্ষণিকভাবে জমা হয়েছে। রেফারেন্স: %s",
+			title = "Wallet Credited"
+			body = fmt.Sprintf("Your rider earnings of BDT %.2f have been instantly credited to your Kazi Wallet. Reference: %s",
 				float64(cashout.Amount)/100.0, refStr)
 		}
 		dataBytes, _ := json.Marshal(map[string]interface{}{
@@ -873,17 +873,17 @@ func (s *logisticsService) CancelCashout(ctx context.Context, driverID, cashoutI
 			return err
 		}
 		if row.ID == uuid.Nil {
-			return errors.New("ক্যাশআউট রিকোয়েস্ট পাওয়া যায়নি")
+			return errors.New("cashout request not found")
 		}
 		if row.Status != models.CashoutPending {
-			return errors.New("শুধুমাত্র পেন্ডিং রিকোয়েস্ট বাতিল করা যাবে")
+			return errors.New("only pending requests can be cancelled")
 		}
 		now := time.Now().UTC()
 		if err := tx.Exec(`
 			UPDATE driver_cashout_requests
 			SET status = ?, failure_reason = ?, processed_at = ?
 			WHERE id = ? AND driver_id = ? AND status = ?`,
-			models.CashoutCancelled, "রাইডার নিজে বাতিল করেছেন", now, cashoutID, driverID, models.CashoutPending,
+			models.CashoutCancelled, "Cancelled by rider", now, cashoutID, driverID, models.CashoutPending,
 		).Error; err != nil {
 			return err
 		}
@@ -921,14 +921,14 @@ func (s *logisticsService) UpdatePayoutAccounts(ctx context.Context, driverID uu
 		switch cleaned.DefaultMethod {
 		case models.CashoutBkash, models.CashoutNagad, models.CashoutRocket, models.CashoutBank, models.CashoutWallet:
 		default:
-			return nil, errors.New("অবৈধ ডিফল্ট পেআউট মেথড")
+			return nil, errors.New("invalid default payout method")
 		}
 	}
 
 	if strings.TrimSpace(req.BkashNumber) != "" {
 		n := normalizeBDPhone(req.BkashNumber)
 		if !isValidBDMobile(n) {
-			return nil, errors.New("সঠিক ১১ ডিজিটের বিকাশ নম্বর দিন (যেমন: 017XXXXXXXX)")
+			return nil, errors.New("enter a valid 11-digit bKash number (e.g. 017XXXXXXXX)")
 		}
 		cleaned.BkashNumber = n
 	}
@@ -936,7 +936,7 @@ func (s *logisticsService) UpdatePayoutAccounts(ctx context.Context, driverID uu
 	if strings.TrimSpace(req.NagadNumber) != "" {
 		n := normalizeBDPhone(req.NagadNumber)
 		if !isValidBDMobile(n) {
-			return nil, errors.New("সঠিক ১১ ডিজিটের নগদ নম্বর দিন (যেমন: 017XXXXXXXX)")
+			return nil, errors.New("enter a valid 11-digit Nagad number (e.g. 017XXXXXXXX)")
 		}
 		cleaned.NagadNumber = n
 	}
@@ -944,13 +944,13 @@ func (s *logisticsService) UpdatePayoutAccounts(ctx context.Context, driverID uu
 	if strings.TrimSpace(req.RocketNumber) != "" {
 		n := normalizeBDPhone(req.RocketNumber)
 		if !isValidRocket(n) {
-			return nil, errors.New("সঠিক ১১ বা ১২ ডিজিটের রকেট নম্বর দিন")
+			return nil, errors.New("enter a valid 11 or 12-digit Rocket number")
 		}
 		cleaned.RocketNumber = n
 	}
 
 	if cleaned.BankAccountNumber != "" && len(cleaned.BankAccountNumber) < 6 {
-		return nil, errors.New("সঠিক ব্যাংক অ্যাকাউন্ট নম্বর দিন (কমপক্ষে ৬ অক্ষর)")
+		return nil, errors.New("enter a valid bank account number (at least 6 characters)")
 	}
 
 	b, err := json.Marshal(cleaned)

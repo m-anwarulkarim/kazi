@@ -115,14 +115,7 @@
 						: type === 'datetime'
 							? 'Expiry Date'
 							: 'Document Title',
-			label_bn:
-				type === 'file'
-					? 'ডকুমেন্ট আপলোড'
-					: type === 'number'
-						? 'রেজিস্ট্রেশন নাম্বার'
-						: type === 'datetime'
-							? 'মেয়াদের তারিখ'
-							: 'ডকুমেন্টের নাম',
+			label_bn: '',
 			type,
 			required: true
 		};
@@ -363,16 +356,16 @@
 	);
 
 	const STATUS_FILTER_OPTIONS = [
-		{ value: 'all', en: 'All Statuses', bn: 'সব স্ট্যাটাস', dot: 'bg-slate-400' },
-		{ value: 'confirmed', en: 'Confirmed', bn: 'কনফার্মড', dot: 'bg-indigo-500' },
-		{ value: 'in_progress', en: 'In Progress', bn: 'চলমান', dot: 'bg-blue-500' },
-		{ value: 'completed', en: 'Completed', bn: 'সম্পন্ন', dot: 'bg-emerald-500' },
-		{ value: 'cancelled', en: 'Cancelled', bn: 'বাতিল', dot: 'bg-rose-500' }
+		{ value: 'all', label: 'All Statuses', dot: 'bg-slate-400' },
+		{ value: 'confirmed', label: 'Confirmed', dot: 'bg-indigo-500' },
+		{ value: 'in_progress', label: 'In Progress', dot: 'bg-blue-500' },
+		{ value: 'completed', label: 'Completed', dot: 'bg-emerald-500' },
+		{ value: 'cancelled', label: 'Cancelled', dot: 'bg-rose-500' }
 	];
 
 	const selectedStatusLabel = $derived.by(() => {
 		const found = STATUS_FILTER_OPTIONS.find((s) => s.value === filterStatus);
-		return found ? (isBn ? found.bn : found.en) : filterStatus;
+		return found ? found.label : filterStatus;
 	});
 
 	function onFilterReset() {
@@ -578,22 +571,20 @@
 	<!-- Quick Cross-Links for Core Store Verticals (prevents confusion with Food/Mart/Pharmacy) -->
 	<div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/60 px-3.5 py-2 text-xs">
 		<span class="text-slate-600 dark:text-slate-400 font-medium">
-			{isBn
-				? 'ফুড, টার্বো মার্ট বা ফার্মেসি স্টোরের ধরন ও মূল সার্ভিস ম্যানেজ করতে চান?'
-				: 'Looking for Food, Turbo Mart or Pharmacy store types & core services?'}
+			Looking for Food, Turbo Mart or Pharmacy store types & core services?
 		</span>
 		<div class="flex items-center gap-2">
 			<a
 				href="/admin/business-types"
 				class="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1 font-bold text-slate-700 dark:text-slate-200 hover:border-[#5B4DFF] hover:text-[#5B4DFF] transition-colors"
 			>
-				{isBn ? 'বিজনেস টাইপস' : 'Business Types'}
+				Business Types
 			</a>
 			<a
 				href="/admin/services"
 				class="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1 font-bold text-slate-700 dark:text-slate-200 hover:border-[#5B4DFF] hover:text-[#5B4DFF] transition-colors"
 			>
-				{isBn ? 'প্ল্যাটফর্ম সার্ভিসেস' : 'Platform Services'}
+				Platform Services
 			</a>
 		</div>
 	</div>
@@ -742,12 +733,12 @@
 							{#each STATUS_FILTER_OPTIONS as stOpt (stOpt.value)}
 								<Select.Item
 									value={stOpt.value}
-									label={isBn ? stOpt.bn : stOpt.en}
+									label={stOpt.label}
 									class="rounded-xl px-2.5 py-2 text-xs font-semibold cursor-pointer data-[highlighted]:bg-[#5B4DFF]/10 data-[highlighted]:text-[#5B4DFF] dark:data-[highlighted]:text-indigo-300"
 								>
 									<span class="inline-flex items-center gap-2">
 										<span class="w-2 h-2 rounded-full {stOpt.dot}"></span>
-										<span>{isBn ? stOpt.bn : stOpt.en}</span>
+										<span>{stOpt.label}</span>
 									</span>
 								</Select.Item>
 							{/each}
@@ -845,9 +836,7 @@
 								<span>{t('ui_bookings', { p0: offer.bookings_count })}</span>
 								{#if offer.total_capacity}
 									<span>
-										{isBn
-											? `সিট/স্লট: ${formatNumber(offer.remaining_capacity ?? offer.total_capacity)}/${formatNumber(offer.total_capacity)}`
-											: `Slots: ${offer.remaining_capacity ?? offer.total_capacity}/${offer.total_capacity}`}
+										Slots: {offer.remaining_capacity ?? offer.total_capacity}/{offer.total_capacity}
 									</span>
 								{/if}
 								<span class="inline-flex items-center gap-1">
@@ -1139,9 +1128,8 @@
 				{:else}
 					<div class="space-y-2.5">
 						{#each activeDocFields as fld (fld.id)}
-							<div class="grid grid-cols-1 sm:grid-cols-5 gap-2 items-center p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
-								<input bind:value={fld.label} placeholder="Field Label (EN)" class="h-9 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs font-semibold" />
-								<input bind:value={fld.label_bn} placeholder="Field Label (BN)" class="h-9 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs" />
+							<div class="grid grid-cols-1 sm:grid-cols-4 gap-2 items-center p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+								<input bind:value={fld.label} placeholder="Field Label" class="h-9 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs font-semibold" />
 								<select bind:value={fld.type} class="h-9 px-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs font-bold">
 									<option value="text">Text</option>
 									<option value="number">Numeric</option>
@@ -1275,9 +1263,7 @@
 				{t('ui_delete_service_offer')}
 			</Dialog.Title>
 			<Dialog.Description class="text-xs text-slate-500 dark:text-slate-400 pt-1">
-				{isBn
-					? `"${deleteTarget?.title}" ডিলিট করলে এটি আর পাবলিক সার্ভিস পেজে দেখাবে না। তবে পুরোনো বুকিং ইতিহাস সুরক্ষিত থাকবে।`
-					: `Deleting "${deleteTarget?.title}" will remove it from public listings while preserving past booking records.`}
+				Deleting "{deleteTarget?.title}" will remove it from public listings while preserving past booking records.
 			</Dialog.Description>
 		</Dialog.Header>
 		<Dialog.Footer class="flex justify-end gap-2 pt-4">
@@ -1302,9 +1288,7 @@
 			</Dialog.Title>
 			<Dialog.Description class="text-xs text-slate-500 dark:text-slate-400 pt-1 space-y-2">
 				<p>
-					{isBn
-						? `আপনি কি নিশ্চিতভাবে #${cancelTarget?.booking_number} (${cancelTarget?.service_title}) বাতিল করতে চান?`
-						: `Are you sure you want to cancel #${cancelTarget?.booking_number} (${cancelTarget?.service_title})?`}
+					Are you sure you want to cancel #{cancelTarget?.booking_number} ({cancelTarget?.service_title})?
 				</p>
 				{#if cancelTarget?.payment_method === 'wallet' && cancelTarget?.payment_status === 'paid'}
 					<div class="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-500/30 text-amber-800 dark:text-amber-300 font-semibold">

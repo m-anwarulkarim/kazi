@@ -66,7 +66,7 @@ func defaultCallSettings() CallSystemSettings {
 		Support24x7:                     true,
 		SupportOpenHour:                 8,
 		SupportCloseHour:                23,
-		OfflineMessageBn:                "সাপোর্ট লাইন এখন বন্ধ আছে — অনুগ্রহ করে একটু পর আবার কল দিন।",
+		OfflineMessageBn:                "Support line is currently closed — please call back later.",
 	}
 }
 
@@ -98,7 +98,7 @@ func EnsureCallGovernanceSchema(db *gorm.DB) {
 			support_24x7 BOOLEAN NOT NULL DEFAULT true,
 			support_open_hour INT NOT NULL DEFAULT 8,
 			support_close_hour INT NOT NULL DEFAULT 23,
-			offline_message_bn VARCHAR(255) NOT NULL DEFAULT 'সাপোর্ট লাইন এখন বন্ধ আছে — অনুগ্রহ করে একটু পর আবার কল দিন।',
+			offline_message_bn VARCHAR(255) NOT NULL DEFAULT 'Support line is currently closed — please call back later.',
 			updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 		)`,
 		`INSERT INTO call_system_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING`,
@@ -304,7 +304,7 @@ func (h *Handler) AdminUpdateCallSettings(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	response.Success(w, http.StatusOK, "কলিং পলিসি আপডেট হয়েছে", h.loadCallSettings(ctx))
+	response.Success(w, http.StatusOK, "Calling policy updated", h.loadCallSettings(ctx))
 }
 
 // AdminUpdateMerchantCallPermissions lets Admin override call receive/outbound permissions for any specific store.
@@ -348,7 +348,7 @@ func (h *Handler) AdminUpdateMerchantCallPermissions(w http.ResponseWriter, r *h
 	if len(updates) > 0 {
 		_ = h.db.WithContext(r.Context()).Table("merchants").Where("id = ?", mid).Updates(updates).Error
 	}
-	response.Success(w, http.StatusOK, "মার্চেন্ট কল পারমিশন আপডেট হয়েছে", updates)
+	response.Success(w, http.StatusOK, "Merchant call permissions updated", updates)
 }
 
 // AdminToggleUserCallBlock blocks or unblocks a user (Customer, Rider, or Merchant owner) from placing calls.
@@ -366,9 +366,9 @@ func (h *Handler) AdminToggleUserCallBlock(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	_ = h.db.WithContext(r.Context()).Exec(`UPDATE users SET is_call_blocked = ? WHERE id = ?`, req.Blocked, uid).Error
-	msg := "ইউজার কল আনব্লক করা হয়েছে"
+	msg := "User calls unblocked"
 	if req.Blocked {
-		msg = "ইউজার কল ব্লক করা হয়েছে"
+		msg = "User calls blocked"
 	}
 	response.Success(w, http.StatusOK, msg, map[string]any{"user_id": uid, "is_call_blocked": req.Blocked})
 }
@@ -385,7 +385,7 @@ func (h *Handler) AdminSupervisorJoin(w http.ResponseWriter, r *http.Request) {
 
 	var call CallSessionDTO
 	if res := h.db.WithContext(ctx).Raw(`SELECT `+callSelectCols+` FROM call_sessions WHERE id = ? AND status = 'active' LIMIT 1`, callID).Scan(&call); res.Error != nil || res.RowsAffected == 0 {
-		response.Error(w, http.StatusConflict, "কলটি আর চলমান নেই")
+		response.Error(w, http.StatusConflict, "This call is no longer active")
 		return
 	}
 	hydrateCallDTO(&call, true)
@@ -494,7 +494,7 @@ func (h *Handler) validateCallGovernance(
 	}
 
 	if !cfg.MasterEnabled {
-		return http.StatusServiceUnavailable, "ইন-অ্যাপ কলিং সেবা সাময়িকভাবে বন্ধ আছে"
+		return http.StatusServiceUnavailable, "In-app calling service is temporarily unavailable"
 	}
 
 	// Check user block & rate limit if logged in
@@ -502,7 +502,7 @@ func (h *Handler) validateCallGovernance(
 		var blocked bool
 		_ = h.db.WithContext(ctx).Raw(`SELECT COALESCE(is_call_blocked, false) FROM users WHERE id = ? LIMIT 1`, *callerID).Scan(&blocked).Error
 		if blocked {
-			return http.StatusForbidden, "আপনার অ্যাকাউন্ট থেকে কল করার অনুমতি স্থগিত করা হয়েছে"
+			return http.StatusForbidden, "Calling permissions have been suspended for your account"
 		}
 
 		var recentCount int64
@@ -511,7 +511,7 @@ func (h *Handler) validateCallGovernance(
 			WHERE caller_id = ? AND started_at >= NOW() - INTERVAL '1 minute'
 		`, *callerID).Scan(&recentCount).Error
 		if int(recentCount) >= cfg.RateLimitPerMin {
-			return http.StatusTooManyRequests, "অনুগ্রহ করে ১ মিনিট অপেক্ষা করে আবার কল দিন"
+			return http.StatusTooManyRequests, "Please wait 1 minute before calling again"
 		}
 	}
 
@@ -520,28 +520,28 @@ func (h *Handler) validateCallGovernance(
 		if !isWithinSupportHours(cfg) {
 			msg := strings.TrimSpace(cfg.OfflineMessageBn)
 			if msg == "" {
-				msg = "সাপোর্ট লাইন এখন বন্ধ আছে"
+				msg = "Support line is currently closed"
 			}
 			return http.StatusConflict, msg
 		}
 		if callerID == nil {
 			if !cfg.AllowGuestToSupport {
-				return http.StatusUnauthorized, "সাপোর্টে কল দিতে অনুগ্রহ করে লগইন করুন"
+				return http.StatusUnauthorized, "Please log in to call support"
 			}
 			return http.StatusOK, ""
 		}
 		switch callerRole {
 		case "merchant":
 			if !cfg.AllowMerchantToSupport {
-				return http.StatusForbidden, "মার্চেন্ট থেকে সাপোর্ট কল বর্তমানে বন্ধ আছে"
+				return http.StatusForbidden, "Support calls from merchants are currently disabled"
 			}
 		case "rider":
 			if !cfg.AllowRiderToSupport {
-				return http.StatusForbidden, "রাইডার থেকে সাপোর্ট কল বর্তমানে বন্ধ আছে"
+				return http.StatusForbidden, "Support calls from riders are currently disabled"
 			}
 		default:
 			if !cfg.AllowCustomerToSupport {
-				return http.StatusForbidden, "কাস্টমার সাপোর্ট কল বর্তমানে বন্ধ আছে"
+				return http.StatusForbidden, "Customer support calls are currently disabled"
 			}
 		}
 		return http.StatusOK, ""
@@ -568,15 +568,15 @@ func (h *Handler) validateCallGovernance(
 			effectiveAccept = false
 		}
 		if !effectiveAccept {
-			return http.StatusConflict, "এই স্টোরটি এখন কল রিসিভ করছে না"
+			return http.StatusConflict, "This store is not receiving calls right now"
 		}
 
 		if callerRole == "rider" {
 			if !cfg.AllowRiderToMerchant {
-				return http.StatusForbidden, "রাইডার থেকে স্টোর কল বর্তমানে বন্ধ আছে"
+				return http.StatusForbidden, "Rider-to-store calls are currently disabled"
 			}
 			if callerID == nil {
-				return http.StatusUnauthorized, "স্টোরে কল দিতে লগইন করুন"
+				return http.StatusUnauthorized, "Please log in to call the store"
 			}
 			var hasActive bool
 			_ = h.db.WithContext(ctx).Raw(`
@@ -588,7 +588,7 @@ func (h *Handler) validateCallGovernance(
 				)
 			`, *callerID, *targetMerchantID).Scan(&hasActive).Error
 			if !hasActive {
-				return http.StatusForbidden, "শুধুমাত্র চলমান পিকআপ অর্ডারের স্টোরেই রাইডার কল দিতে পারবেন"
+				return http.StatusForbidden, "Riders can only call stores with an active pickup order"
 			}
 			return http.StatusOK, ""
 		}
@@ -616,14 +616,14 @@ func (h *Handler) validateCallGovernance(
 
 		if hasActiveStoreOrder {
 			if !cfg.AllowCustomerToMerchantOrder {
-				return http.StatusForbidden, "স্টোরে সরাসরি কল দেওয়া বর্তমানে বন্ধ আছে — অনুগ্রহ করে সাপোর্টে কল দিন"
+				return http.StatusForbidden, "Direct calls to the store are currently disabled — please call support"
 			}
 			return http.StatusOK, ""
 		}
 
 		// Pre-order store inquiry call
 		if !cfg.AllowCustomerToMerchantPreorder && !mp.CanReceivePreorderCalls {
-			return http.StatusForbidden, "অর্ডার দেওয়ার আগে এই স্টোরে কল দেওয়া বন্ধ আছে — অর্ডার করার পর ট্র্যাকিং পেজ থেকে কল দিতে পারবেন"
+			return http.StatusForbidden, "Pre-order calls to this store are disabled — you can call from the tracking page after placing an order"
 		}
 		return http.StatusOK, ""
 	}
@@ -631,11 +631,11 @@ func (h *Handler) validateCallGovernance(
 	// Calls to Rider
 	if targetType == "rider" && targetDriverID != nil {
 		if callerID == nil {
-			return http.StatusUnauthorized, "রাইডারকে কল দিতে লগইন করুন"
+			return http.StatusUnauthorized, "Please log in to call the rider"
 		}
 		if callerRole == "merchant" {
 			if !cfg.AllowMerchantToRider {
-				return http.StatusForbidden, "মার্চেন্ট থেকে রাইডার কল বর্তমানে বন্ধ আছে"
+				return http.StatusForbidden, "Merchant-to-rider calls are currently disabled"
 			}
 			var merchantAllowed bool
 			_ = h.db.WithContext(ctx).Raw(`
@@ -649,17 +649,17 @@ func (h *Handler) validateCallGovernance(
 				)
 			`, *callerID, *targetDriverID).Scan(&merchantAllowed).Error
 			if !merchantAllowed {
-				return http.StatusForbidden, "শুধুমাত্র চলমান অর্ডারের অ্যাসাইনড রাইডারকেই স্টোর থেকে কল দেওয়া যাবে"
+				return http.StatusForbidden, "Stores can only call the assigned rider of an active order"
 			}
 			return http.StatusOK, ""
 		}
 
 		// Customer -> Rider
 		if !cfg.AllowCustomerRiderCalls {
-			return http.StatusForbidden, "কাস্টমার-রাইডার সরাসরি কল বর্তমানে বন্ধ আছে"
+			return http.StatusForbidden, "Direct customer-to-rider calls are currently disabled"
 		}
 		if !h.hasActiveOrderOrRideBetween(ctx, *callerID, *targetDriverID, cfg.PostDeliveryGraceMin) {
-			return http.StatusForbidden, "শুধুমাত্র চলমান ডেলিভারি বা রাইডের ক্ষেত্রেই রাইডারকে কল দেওয়া যাবে"
+			return http.StatusForbidden, "Riders can only be called during an active delivery or ride"
 		}
 		return http.StatusOK, ""
 	}
@@ -667,11 +667,11 @@ func (h *Handler) validateCallGovernance(
 	// Calls to Customer
 	if targetType == "customer" && targetUserID != nil {
 		if callerID == nil {
-			return http.StatusUnauthorized, "কাস্টমারকে কল দিতে লগইন করুন"
+			return http.StatusUnauthorized, "Please log in to call the customer"
 		}
 		if callerRole == "merchant" {
 			if !cfg.AllowMerchantToCustomer {
-				return http.StatusForbidden, "মার্চেন্ট থেকে কাস্টমার কল বর্তমানে বন্ধ আছে"
+				return http.StatusForbidden, "Merchant-to-customer calls are currently disabled"
 			}
 			var merchantAllowed bool
 			_ = h.db.WithContext(ctx).Raw(`
@@ -685,24 +685,24 @@ func (h *Handler) validateCallGovernance(
 				)
 			`, *callerID, *targetUserID).Scan(&merchantAllowed).Error
 			if !merchantAllowed {
-				return http.StatusForbidden, "শুধুমাত্র চলমান অর্ডারের কাস্টমারকেই স্টোর থেকে কল দেওয়া যাবে"
+				return http.StatusForbidden, "Stores can only call customers with an active order"
 			}
 			return http.StatusOK, ""
 		}
 
 		if callerRole == "rider" {
 			if !cfg.AllowCustomerRiderCalls {
-				return http.StatusForbidden, "রাইডার-কাস্টমার সরাসরি কল বর্তমানে বন্ধ আছে"
+				return http.StatusForbidden, "Direct rider-to-customer calls are currently disabled"
 			}
 			var drvID uuid.UUID
 			_ = h.db.WithContext(ctx).Raw(`SELECT id FROM drivers WHERE user_id = ? LIMIT 1`, *callerID).Scan(&drvID).Error
 			if drvID == uuid.Nil || !h.hasActiveOrderOrRideBetween(ctx, *targetUserID, drvID, cfg.PostDeliveryGraceMin) {
-				return http.StatusForbidden, "ডেলিভারি বা রাইড সম্পন্ন হওয়ার পর কাস্টমারকে কল দেওয়া যাবে না"
+				return http.StatusForbidden, "Customers cannot be called after the delivery or ride is completed"
 			}
 			return http.StatusOK, ""
 		}
 
-		return http.StatusForbidden, "আপনার কাস্টমারকে কল দেওয়ার অনুমতি নেই"
+		return http.StatusForbidden, "You do not have permission to call this customer"
 	}
 
 	return http.StatusOK, ""

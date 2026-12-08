@@ -47,7 +47,7 @@ export function toBackendStatus(status: string): string {
 // Converts ASCII numbers to Bengali numbers if isBn is true (or defaults to true)
 export function toBengaliNum(num: number | string, isBn = true): string {
 	if (!isBn) return String(num);
-	const bengaliDigits = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
+	const bengaliDigits = ['\u09E6', '\u09E7', '\u09E8', '\u09E9', '\u09EA', '\u09EB', '\u09EC', '\u09ED', '\u09EE', '\u09EF'];
 	return String(num)
 		.split('')
 		.map((d) => bengaliDigits[Number(d)] ?? d)

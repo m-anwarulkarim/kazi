@@ -50,37 +50,37 @@
 			id: 0,
 			key: 'open',
 			titleEn: 'Pending',
-			titleBn: 'জমা হয়েছে',
+			titleBn: '',
 			icon: Clock,
 			descEn: 'Ticket received by system',
-			descBn: 'টিকেট সিস্টেমে গৃহীত হয়েছে'
+			descBn: ''
 		},
 		{
 			id: 1,
 			key: 'waiting',
 			titleEn: 'Assigned',
-			titleBn: 'এজেন্ট নিযুক্ত',
+			titleBn: '',
 			icon: UserCheck,
 			descEn: 'Assigned to support executive',
-			descBn: 'সাপোর্ট এক্সিকিউটিভকে দায়িত্ব দেওয়া হয়েছে'
+			descBn: ''
 		},
 		{
 			id: 2,
 			key: 'in_progress',
 			titleEn: 'In Review',
-			titleBn: 'তদন্তাধীন',
+			titleBn: '',
 			icon: Search,
 			descEn: 'Investigating & resolving issue',
-			descBn: 'সমস্যা তদন্ত ও সমাধানের কাজ চলছে'
+			descBn: ''
 		},
 		{
 			id: 3,
 			key: 'resolved',
 			titleEn: 'Solved',
-			titleBn: 'সমাধান সম্পন্ন',
+			titleBn: '',
 			icon: CheckCircle2,
 			descEn: 'Issue resolved & verified',
-			descBn: 'টিকেট সমাধান ও সম্পন্ন হয়েছে'
+			descBn: ''
 		}
 	];
 </script>

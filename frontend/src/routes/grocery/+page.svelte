@@ -11,17 +11,17 @@
 <StorefrontVertical
 	vertical="grocery"
 	title="Fresh Market & Groceries"
-	titleBn="তাজা কাঁচাবাজার ও গ্রোসারি"
+	titleBn="Fresh Market & Groceries"
 	subtitle="Handpicked fresh vegetables, fish, meat, seasonal fruits, and authentic spices delivered straight from the market"
-	subtitleBn="সরাসরি বাজার থেকে বাছাইকৃত তাজা সবজি, মাছ, মাংস, ফলমূল ও খাঁটি মসলা"
+	subtitleBn="Handpicked fresh vegetables, fish, meat, seasonal fruits, and authentic spices delivered straight from the market"
 	badgeText="Morning Fresh Collection"
-	badgeTextBn="সকালের ফ্রেশ কালেকশন"
+	badgeTextBn="Morning Fresh Collection"
 	accent="from-[#062A20] via-[#0B4030] to-[#052018] border border-[#00EB79]/25"
 	categories={[
-		{ key: 'vegetables', en: 'Vegetables', bn: 'সবজি' },
-		{ key: 'fish_meat', en: 'Fish & Meat', bn: 'মাছ ও মাংস' },
-		{ key: 'fruits', en: 'Fruits', bn: 'ফলমূল' },
-		{ key: 'oil_spices', en: 'Oil & Spices', bn: 'তেল ও মসলা' }
+		{ key: 'vegetables', en: 'Vegetables', bn: '' },
+		{ key: 'fish_meat', en: 'Fish & Meat', bn: '' },
+		{ key: 'fruits', en: 'Fruits', bn: '' },
+		{ key: 'oil_spices', en: 'Oil & Spices', bn: '' }
 	]}
 />
 

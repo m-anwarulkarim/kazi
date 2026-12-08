@@ -123,35 +123,35 @@
 	};
 
 	const STATUS_LABEL: Record<string, [string, string]> = {
-		placed: ['নতুন', 'Placed'],
-		assigned: ['রাইডার নিশ্চিত', 'Rider Assigned'],
-		picked_up: ['পিকআপ হয়েছে', 'Picked Up'],
-		in_transit: ['চলমান', 'In Transit'],
-		delivered: ['সম্পন্ন', 'Delivered'],
-		cancelled: ['বাতিল', 'Cancelled'],
-		refunded: ['রিফান্ডেড', 'Refunded']
+		placed: ['Placed', 'Placed'],
+		assigned: ['Rider Assigned', 'Rider Assigned'],
+		picked_up: ['Picked Up', 'Picked Up'],
+		in_transit: ['In Transit', 'In Transit'],
+		delivered: ['Delivered', 'Delivered'],
+		cancelled: ['Cancelled', 'Cancelled'],
+		refunded: ['Refunded', 'Refunded']
 	};
 
 	const RAW_ACTION_LABEL: Record<string, [string, string]> = {
-		accepted: ['রাইডার কনফার্ম করুন', 'Mark Accepted'],
-		driver_arriving: ['রাইডার পৌঁছাচ্ছেন', 'Driver Arriving'],
-		in_progress: ['ট্রিপ শুরু করুন', 'Start Trip'],
-		completed: ['ট্রিপ সম্পন্ন করুন', 'Complete Trip'],
-		rider_assigned: ['রাইডার অ্যাসাইনড', 'Mark Rider Assigned'],
-		picked_up: ['পিকআপ সম্পন্ন', 'Mark Picked Up'],
-		in_transit: ['পথে আছে (In Transit)', 'Mark In Transit'],
-		delivered: ['ডেলিভার্ড করুন', 'Mark Delivered'],
-		cancelled: ['বুকিং বাতিল করুন', 'Cancel Booking']
+		accepted: ['Mark Accepted', 'Mark Accepted'],
+		driver_arriving: ['Driver Arriving', 'Driver Arriving'],
+		in_progress: ['Start Trip', 'Start Trip'],
+		completed: ['Complete Trip', 'Complete Trip'],
+		rider_assigned: ['Mark Rider Assigned', 'Mark Rider Assigned'],
+		picked_up: ['Mark Picked Up', 'Mark Picked Up'],
+		in_transit: ['Mark In Transit', 'Mark In Transit'],
+		delivered: ['Mark Delivered', 'Mark Delivered'],
+		cancelled: ['Cancel Booking', 'Cancel Booking']
 	};
 
 	const TIMELINE_LABEL: Record<string, [string, string]> = {
-		requested: ['অনুরোধ করা হয়েছে', 'Requested'],
-		placed: ['অর্ডার তৈরি হয়েছে', 'Placed'],
-		accepted: ['রাইডার গ্রহণ করেছেন', 'Accepted by Rider'],
-		picked_up: ['পিকআপ সম্পন্ন', 'Picked Up'],
-		completed: ['ট্রিপ সম্পন্ন হয়েছে', 'Trip Completed'],
-		delivered: ['ডেলিভারি সম্পন্ন', 'Delivered'],
-		cancelled: ['বাতিল করা হয়েছে', 'Cancelled']
+		requested: ['Requested', 'Requested'],
+		placed: ['Placed', 'Placed'],
+		accepted: ['Accepted by Rider', 'Accepted by Rider'],
+		picked_up: ['Picked Up', 'Picked Up'],
+		completed: ['Trip Completed', 'Trip Completed'],
+		delivered: ['Delivered', 'Delivered'],
+		cancelled: ['Cancelled', 'Cancelled']
 	};
 
 	const isTerminal = $derived(Boolean(booking && TERMINAL.includes(booking.unified_status)));
@@ -479,31 +479,31 @@
 		if (!booking) return [] as { label: string; value: string; phone?: string }[];
 		const x = booking.extra || {};
 		const rows: { label: string; value: string; phone?: string }[] = [];
-		const add = (bn: string, en: string, v: unknown, phone?: string) => {
+		const add = (label: string, v: unknown, phone?: string) => {
 			if (v === null || v === undefined || v === '') return;
-			rows.push({ label: isBn ? bn : en, value: String(v), phone });
+			rows.push({ label, value: String(v), phone });
 		};
 
 		if (booking.kind === 'ride') {
-			add('যানবাহনের ধরন', 'Vehicle Type', x.vehicle_type);
+			add('Vehicle Type', x.vehicle_type);
 			if (x.distance_meters != null) {
-				add('মোট দূরত্ব', 'Distance', `${(Number(x.distance_meters) / 1000).toFixed(1)} km`);
+				add('Distance', `${(Number(x.distance_meters) / 1000).toFixed(1)} km`);
 			}
 			if (x.duration_seconds != null) {
-				add('আনুমানিক সময়', 'Duration', `${Math.round(Number(x.duration_seconds) / 60)} min`);
+				add('Duration', `${Math.round(Number(x.duration_seconds) / 60)} min`);
 			}
-			add('বাতিল করেছেন', 'Cancelled By', x.cancelled_by);
-			add('অ্যাডমিন নোট', 'Admin Notes', x.admin_notes);
+			add('Cancelled By', x.cancelled_by);
+			add('Admin Notes', x.admin_notes);
 		} else {
-			add('প্রাপকের নাম', 'Receiver Name', x.receiver_name);
-			add('প্রাপকের ফোন', 'Receiver Phone', x.receiver_phone, x.receiver_phone || undefined);
-			add('পার্সেল ক্যাটাগরি', 'Parcel Category', x.parcel_category);
-			add('যানবাহন', 'Vehicle Type', x.vehicle_type);
-			if (x.weight_kg) add('ওজন', 'Weight', `${x.weight_kg} kg`);
-			if (x.is_fragile) add('হ্যান্ডলিং', 'Handling', t('fragile'));
-			add('বুক করেছেন', 'Booked By', x.booked_by_role);
-			if (x.scheduled_at) add('শিডিউল সময়', 'Scheduled At', fmt(x.scheduled_at));
-			add('নোটস', 'Notes', x.notes);
+			add('Receiver Name', x.receiver_name);
+			add('Receiver Phone', x.receiver_phone, x.receiver_phone || undefined);
+			add('Parcel Category', x.parcel_category);
+			add('Vehicle Type', x.vehicle_type);
+			if (x.weight_kg) add('Weight', `${x.weight_kg} kg`);
+			if (x.is_fragile) add('Handling', t('fragile'));
+			add('Booked By', x.booked_by_role);
+			if (x.scheduled_at) add('Scheduled At', fmt(x.scheduled_at));
+			add('Notes', x.notes);
 		}
 		return rows;
 	});
@@ -1126,9 +1126,7 @@
 >
 	<div class="space-y-3">
 		<p class="text-xs text-slate-600 dark:text-slate-300">
-			{isBn
-				? `আপনি কি নিশ্চিতভাবে ${booking?.ref ?? ''} বাতিল করতে চান? এই কাজটি অডিট লগে সংরক্ষিত হবে।`
-				: `Are you sure you want to cancel ${booking?.ref ?? ''}? This action will be recorded in the audit log.`}
+			{`Are you sure you want to cancel ${booking?.ref ?? ''}? This action will be recorded in the audit log.`}
 		</p>
 		<div>
 			<label for="cancel-reason-input" class="text-[11px] font-bold text-slate-700 dark:text-slate-300 block mb-1">

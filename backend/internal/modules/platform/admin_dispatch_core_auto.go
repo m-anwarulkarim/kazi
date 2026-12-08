@@ -157,17 +157,16 @@ func dispatchCoreNoDriverError(tx *gorm.DB, vehicles []string) error {
 	if err != nil {
 		return err
 	}
-	en, bn := "All suitable riders are at full capacity or busy with another assignment", "উপযুক্ত সব রাইডার পূর্ণ লোডে আছেন বা অন্য অ্যাসাইনমেন্টে ব্যস্ত"
+	en := "All suitable riders are at full capacity or busy with another assignment"
 	switch {
 	case c.Active == 0:
-		en, bn = "No rider is online right now", "এই মুহূর্তে কোনো রাইডার অনলাইনে নেই"
+		en = "No rider is online right now"
 	case c.Fresh == 0:
 		en = fmt.Sprintf("No online rider has a recent location (updated within %d minutes)", dispatchCoreFreshLocation)
-		bn = fmt.Sprintf("কোনো অনলাইন রাইডারের সাম্প্রতিক লোকেশন নেই (গত %d মিনিটে আপডেট হয়নি)", dispatchCoreFreshLocation)
 	case c.Fit == 0:
-		en, bn = "No online rider has a suitable vehicle for this job", "এই কাজের জন্য উপযুক্ত যানবাহনের কোনো অনলাইন রাইডার নেই"
+		en = "No online rider has a suitable vehicle for this job"
 	}
-	return dispatchCoreErr(http.StatusConflict, "no_driver_available", en, bn)
+	return dispatchCoreErr(http.StatusConflict, "no_driver_available", en, "")
 }
 
 type dispatchCoreAutoResult struct {
@@ -184,7 +183,7 @@ func dispatchCoreAutoAssignTx(tx *gorm.DB, eType string, id uuid.UUID) (*dispatc
 	if e.DriverID != nil {
 		return nil, dispatchCoreErr(http.StatusConflict, "assignment_conflict",
 			"A rider is already assigned. Remove them first or choose a rider manually.",
-			"ইতিমধ্যে একজন রাইডার অ্যাসাইন করা আছে। আগে তাকে সরান অথবা নিজে রাইডার বাছাই করুন।").
+			"").
 			with("current_driver_id", e.DriverID.String())
 	}
 	if e.noRiderNeeded() {

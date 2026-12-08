@@ -27,9 +27,9 @@
 	const doors = $derived(scopes.filter((s): s is Part => s !== 'local'));
 
 	const META: Record<HomeScope, { en: string; bn: string; hintEn: string; hintBn: string }> = {
-		local: { en: 'Near you', bn: 'আপনার কাছে', hintEn: 'From stores that deliver to your area', hintBn: 'আপনার এলাকায় ডেলিভারি দেয় এমন স্টোর থেকে' },
-		global: { en: 'Global', bn: 'গ্লোবাল', hintEn: 'Ships to you from beyond your area', hintBn: 'আপনার এলাকার বাইরে থেকে আসে' },
-		collection: { en: 'Collection', bn: 'কালেকশন', hintEn: 'Local and global together', hintBn: 'লোকাল ও গ্লোবাল একসাথে' }
+		local: { en: 'Near you', bn: '', hintEn: 'From stores that deliver to your area', hintBn: '' },
+		global: { en: 'Global', bn: '', hintEn: 'Ships to you from beyond your area', hintBn: '' },
+		collection: { en: 'Collection', bn: '', hintEn: 'Local and global together', hintBn: '' }
 	};
 </script>
 

@@ -1060,7 +1060,7 @@
 						</div>
 						<p class="text-[11px] font-mono text-slate-400 truncate mt-0.5">{itemToDelete.file_name}</p>
 						<div class="flex items-center gap-2 mt-1 text-[11px] text-slate-500">
-							<span>সাইজ: itemToDelete.file_size_formatted || (t('admin_regular_customer'))</span>
+							<span>Size: {itemToDelete.file_size_formatted || t('admin_regular_customer')}</span>
 							<span>•</span>
 							<span>{itemToDelete.source_name}</span>
 						</div>
@@ -1072,7 +1072,7 @@
 					<div class="mt-3 p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-[11px] flex items-start gap-2">
 						<AlertTriangle class="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
 						<span>
-							<strong>সতর্কতা:</strong> এটি একটি মূল ছবি যার <strong>{itemToDelete.duplicate_count}টি {t('duplicate')} কপি</strong> ক্যাটালগে রয়েছে।
+							<strong>Warning:</strong> This is an original image with <strong>{itemToDelete.duplicate_count} {t('duplicate')} copies</strong> in the catalog.
 						</span>
 					</div>
 				{/if}

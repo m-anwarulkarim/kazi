@@ -24,7 +24,7 @@
 			<div class="text-[10px] font-bold uppercase text-muted-foreground">{label}</div>
 			<div class="break-all font-mono font-black {big ? 'text-xl tracking-widest' : 'text-sm text-primary'}">{value}</div>
 		</div>
-		<Button type="button" variant="outline" size="icon" class="h-11 w-11 shrink-0" onclick={() => copy(value, copyLabel)} aria-label={tr('Copy', 'কপি') + ' ' + copyLabel}>
+		<Button type="button" variant="outline" size="icon" class="h-11 w-11 shrink-0" onclick={() => copy(value, copyLabel)} aria-label={'Copy' + ' ' + copyLabel}>
 			<Copy class="h-4 w-4" />
 		</Button>
 	</div>
@@ -33,7 +33,7 @@
 <ConfirmDialog
 	open={result !== null}
 	tone="info"
-	title={scheduled ? tr('Delivery scheduled', 'ডেলিভারি শিডিউল হয়েছে') : result?.assigned ? t('rider_confirmed') : t('rider_request_created')}
+	title={scheduled ? 'Delivery scheduled' : result?.assigned ? t('rider_confirmed') : t('rider_request_created')}
 	confirmLabel={t('ref_done')}
 	cancelLabel={t('pm_close')}
 	onconfirm={onclose}
@@ -43,14 +43,11 @@
 		{@const r = result}
 		<p class="text-xs text-muted-foreground">
 			{#if scheduled && r.scheduled_at}
-				{tr(`Pickup is set for ${fmtWhen(r.scheduled_at)}. A delivery partner is assigned shortly before then.`, `${fmtWhen(r.scheduled_at)}-এ পিকআপ নির্ধারিত। তার একটু আগে কুরিয়ার / ডেলিভারি বয় নির্ধারিত হবে।`)}
+				{`Pickup is set for ${fmtWhen(r.scheduled_at)}. A delivery partner is assigned shortly before then.`}
 			{:else if r.assigned && r.driver}
-				{tr(
-					`${r.driver.full_name ?? 'A delivery partner'}${r.driver.vehicle_number ? ` (${r.driver.vehicle_type ?? ''} ${r.driver.vehicle_number})` : ''} is heading to your store.`,
-					`${r.driver.full_name ?? 'একজন কুরিয়ার / ডেলিভারি বয়'}${r.driver.vehicle_number ? ` (${r.driver.vehicle_type ?? ''} ${r.driver.vehicle_number})` : ''} আপনার স্টোরে আসছেন।`
-				)}
+				{`${r.driver.full_name ?? 'A delivery partner'}${r.driver.vehicle_number ? ` (${r.driver.vehicle_type ?? ''} ${r.driver.vehicle_number})` : ''} is heading to your store.`}
 			{:else}
-				{tr('No delivery partner accepted yet — nearby delivery partners are being notified. You will see them here once assigned.', 'এখনো কোনো ডেলিভারি বয় নেননি — কাছের কুরিয়ার / ডেলিভারি বয়দের জানানো হচ্ছে। নির্ধারিত হলে এখানে দেখতে পাবেন।')}
+				{'No delivery partner accepted yet — nearby delivery partners are being notified. You will see them here once assigned.'}
 			{/if}
 		</p>
 
@@ -58,13 +55,13 @@
 			{@render codeRow(t('tracking_code'), r.tracking_code, t('tracking_code'), 'plain', false)}
 			{#if r.pickup_pin}{@render codeRow(t('pickup_pin_tell_the_rider'), r.pickup_pin, t('pickup_pin_160'), 'amber', true)}{/if}
 			{#if r.delivery_otp}
-				{@render codeRow(tr('Customer OTP — give to the customer', 'কাস্টমার ওটিপি — কাস্টমারকে দিন'), r.delivery_otp, t('delivery_otp'), 'green', true)}
+				{@render codeRow('Customer OTP — give to the customer', r.delivery_otp, t('delivery_otp'), 'green', true)}
 				<div class="flex gap-2 bg-emerald-500/10 px-3 pb-3">
 					<a href={whatsappLink(r.receiver_phone, otpText(r))} target="_blank" rel="noopener noreferrer" class="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border bg-card text-[11px] font-bold hover:bg-accent">
-						<MessageCircle class="h-4 w-4" aria-hidden="true" />{tr('Send on WhatsApp', 'WhatsApp-এ পাঠান')}
+						<MessageCircle class="h-4 w-4" aria-hidden="true" />{'Send on WhatsApp'}
 					</a>
 					<a href={smsLink(r.receiver_phone, otpText(r))} class="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border bg-card text-[11px] font-bold hover:bg-accent">
-						<MessageSquare class="h-4 w-4" aria-hidden="true" />{tr('Send SMS', 'SMS পাঠান')}
+						<MessageSquare class="h-4 w-4" aria-hidden="true" />{'Send SMS'}
 					</a>
 				</div>
 			{/if}
@@ -77,6 +74,6 @@
 			</div>
 			<div class="p-3 text-muted-foreground"><b class="text-foreground">{r.receiver}</b> · {r.dropoff}</div>
 		</div>
-		<p class="text-[11px] text-muted-foreground">{tr('Share the OTP only with the customer. The delivery partner asks for it at delivery.', 'ওটিপি শুধু কাস্টমারকে দিন। ডেলিভারির সময় ডেলিভারি বয় এটি চাইবেন।')}</p>
+		<p class="text-[11px] text-muted-foreground">{'Share the OTP only with the customer. The delivery partner asks for it at delivery.'}</p>
 	{/if}
 </ConfirmDialog>

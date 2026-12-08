@@ -319,7 +319,7 @@
 			<button
 				type="button"
 				onclick={toggleSatellite}
-				title={isSatellite ? (isBn ? 'স্ট্রিট ভিউ দেখুন' : 'Switch to street view') : (isBn ? 'স্যাটেলাইট ভিউ দেখুন' : 'Switch to satellite view')}
+				title={isSatellite ? ('Switch to street view') : ('Switch to satellite view')}
 				aria-pressed={isSatellite}
 				class="w-8 h-8 rounded-lg bg-card/95 backdrop-blur border border-border shadow-sm flex items-center justify-center text-foreground hover:bg-accent cursor-pointer transition-colors {isSatellite ? 'ring-2 ring-primary' : ''}"
 			>
@@ -328,7 +328,7 @@
 			<button
 				type="button"
 				onclick={toggleFullscreen}
-				title={isFullscreen ? (isBn ? 'ফুলস্ক্রিন থেকে বের হন' : 'Exit fullscreen') : (isBn ? 'ফুলস্ক্রিন করুন' : 'View fullscreen')}
+				title={isFullscreen ? ('Exit fullscreen') : ('View fullscreen')}
 				aria-pressed={isFullscreen}
 				class="w-8 h-8 rounded-lg bg-card/95 backdrop-blur border border-border shadow-sm flex items-center justify-center text-foreground hover:bg-accent cursor-pointer transition-colors"
 			>
@@ -344,7 +344,7 @@
 			<div class="absolute bottom-2.5 right-2.5 z-[1000] pointer-events-none">
 				<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-card/95 backdrop-blur border border-border shadow-sm text-[10px] font-semibold text-muted-foreground">
 					<MousePointerClick class="w-3 h-3" />
-					{isBn ? 'স্ক্রল-জুম চালু করতে ম্যাপে ক্লিক করুন' : 'Click map to enable scroll-zoom'}
+					{'Click map to enable scroll-zoom'}
 				</span>
 			</div>
 		{/if}

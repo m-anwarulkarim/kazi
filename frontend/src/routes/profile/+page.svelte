@@ -314,7 +314,7 @@
 		}
 
 		const restId = 'b0000000-0000-0000-0000-000000000001';
-		const restName = 'কাচ্চি ভাই - প্রধান আউটলেট';
+		const restName = 'Kacchi Bhai - Main Outlet';
 		let added = 0;
 
 		order.items.forEach((itm) => {
@@ -332,7 +332,7 @@
 			if (ok) added++;
 		});
 
-		toast.success(isBn ? `${toBengaliNum(added, isBn)} টি খাবার পুনরায় কার্টে যোগ করা হয়েছে!` : `${added} item(s) added back to cart!`);
+		toast.success(`${added} item(s) added back to cart!`);
 		goto('/cart');
 	}
 
@@ -354,8 +354,8 @@
 					return;
 				}
 				toast.success(res.pending
-					? (isBn ? `৳${toBengaliNum(topupAmount, isBn)} টপ-আপ অনুরোধ জমা হয়েছে — পেমেন্ট নিশ্চিত হলে ব্যালেন্সে যোগ হবে` : `৳${topupAmount} top-up initiated — will reflect once payment is confirmed`)
-					: (isBn ? `৳${toBengaliNum(topupAmount, isBn)} সফলভাবে কাজিপে ওয়ালেটে জমা হয়েছে!` : `৳${topupAmount} added to your KaziPay wallet successfully!`));
+					? (`৳${topupAmount} top-up initiated — will reflect once payment is confirmed`)
+					: (`৳${topupAmount} added to your KaziPay wallet successfully!`));
 				showTopupModal = false;
 			} else {
 				toast.error(res.error || (t('topup_failed')));

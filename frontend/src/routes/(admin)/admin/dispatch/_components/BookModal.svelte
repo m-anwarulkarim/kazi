@@ -824,7 +824,7 @@
 
 			<div class="px-4 sm:px-6 py-4 space-y-4 overflow-y-auto flex-1">
 				<div class="grid grid-cols-2 gap-2" role="tablist" aria-label={t('p4_booking_type')}>
-					{#each [{ k: 'ride', en: 'Passenger ride', bn: 'প্যাসেঞ্জার রাইড' }, { k: 'parcel', en: 'Parcel delivery', bn: 'পার্সেল ডেলিভারি' }] as tab (tab.k)}
+					{#each [{ k: 'ride', en: 'Passenger ride', bn: '' }, { k: 'parcel', en: 'Parcel delivery', bn: '' }] as tab (tab.k)}
 						<button
 							type="button"
 							role="tab"
@@ -1070,7 +1070,7 @@
 			{#if confirm.kind === 'offline'}
 				<h3 id="book-confirm-title" class="text-sm font-black text-foreground">{t('p4_rider_is_offline')}</h3>
 				<p id="book-confirm-desc" class="text-muted-foreground">
-					{t(`${confirm.name} is offline and may not see this job. Assign anyway?`, `${confirm.name} অফলাইন, কাজটি নাও দেখতে পারেন। তবুও অ্যাসাইন করবেন?`)}
+					{`${confirm.name} is offline and may not see this job. Assign anyway?`}
 				</p>
 			{:else}
 				<h3 id="book-confirm-title" class="text-sm font-black text-foreground">{t('p4_discard_this_booking')}</h3>

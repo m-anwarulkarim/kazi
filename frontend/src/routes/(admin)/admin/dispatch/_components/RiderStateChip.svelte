@@ -20,7 +20,7 @@
 			<span class="truncate {compact ? 'max-w-[100px]' : 'max-w-[180px]'}">{item.driver_name || (t('assigned'))}</span>
 			{#if item.driver_vehicle_number}<span class="text-[9px] font-mono opacity-75">({item.driver_vehicle_number})</span>{/if}
 			{#if item.driver_phone}
-				<a href="tel:{item.driver_phone}" class="p-0.5 rounded hover:bg-emerald-200/60 dark:hover:bg-emerald-900" aria-label={isBn ? `${item.driver_name || 'রাইডার'}-কে কল করুন` : `Call ${item.driver_name || 'rider'}`}>
+				<a href="tel:{item.driver_phone}" class="p-0.5 rounded hover:bg-emerald-200/60 dark:hover:bg-emerald-900" aria-label={`Call ${item.driver_name || 'rider'}`}>
 					<Phone class="w-3 h-3" />
 				</a>
 			{/if}

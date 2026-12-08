@@ -42,11 +42,11 @@
 	let ambienceHover = $state(0);
 
 	const ratingLabels: Record<number, { en: string; bn: string }> = {
-		1: { en: 'Poor', bn: 'খারাপ' },
-		2: { en: 'Below Average', bn: 'গড়ের নিচে' },
-		3: { en: 'Average', bn: 'মোটামুটি' },
-		4: { en: 'Good', bn: 'ভালো' },
-		5: { en: 'Excellent', bn: 'চমৎকার' }
+		1: { en: 'Poor', bn: '' },
+		2: { en: 'Below Average', bn: '' },
+		3: { en: 'Average', bn: '' },
+		4: { en: 'Good', bn: '' },
+		5: { en: 'Excellent', bn: '' }
 	};
 
 	const ratingIcons: Record<number, any> = {

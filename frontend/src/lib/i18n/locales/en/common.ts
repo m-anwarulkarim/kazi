@@ -1049,7 +1049,7 @@ const common = {
 	good_morning: "Good Morning",
 	light_mode: "Light Mode",
 	light_mode_active: "Light Mode Active",
-	switch_language: "Switch Language (বাংলা / English)",
+	switch_language: "Switch Language (Bangla / English)",
 	switch_theme: "Switch Theme",
 	switch_to_dark: "Switch to Dark Mode",
 	switch_to_light: "Switch to Light Mode",
@@ -1103,7 +1103,7 @@ const common = {
 	p4_confirm: "Confirm",
 	p4_search_roles: "Search roles...",
 	p4_search_users: "Search users...",
-	p4_toast_d910c26b: "সার্ভারে যোগাযোগ করা যায়নি",
+	p4_toast_d910c26b: "Could not connect to the server",
 	p4_total_roles: "Total Roles",
 } as const satisfies Record<string, string>;
 

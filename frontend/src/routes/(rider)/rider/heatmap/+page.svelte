@@ -107,7 +107,6 @@
 	// ── Helpers ───────────────────────────────────────────────────────────────
 
 	function zoneAction(z: HeatmapPoint): string {
-		if (i18n.isBangla) return z.recommended_action_bn || z.recommended_action || 'জোন পর্যবেক্ষণ করুন';
 		return z.recommended_action || 'Monitor zone demand';
 	}
 

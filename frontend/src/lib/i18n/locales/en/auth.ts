@@ -198,7 +198,7 @@ const auth = {
 	nothing_is_wrong_with_your_details: "Nothing is wrong with your details.",
 	otp: "OTP",
 	otp_code_4: "OTP code",
-	p4_toast_0c1510eb: "সফলভাবে লগআউট সম্পন্ন হয়েছে",
+	p4_toast_0c1510eb: "Logged out successfully",
 	partner_or_admin_signin: "Partner or admin sign-in?",
 	phone_number_or_email: "Phone number or email",
 	please_contact_support_and_we_will_help_you_get_ba: "Please contact support and we will help you get back in.",

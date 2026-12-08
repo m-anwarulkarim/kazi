@@ -75,7 +75,7 @@
 							type="button"
 							onclick={() => copy(req.pickup_pin as string, t('pickup_pin_160'))}
 							class="w-11 h-11 shrink-0 rounded-xl border border-amber-200 dark:border-amber-800 bg-card hover:bg-amber-100 dark:hover:bg-amber-900/50 flex items-center justify-center cursor-pointer"
-							aria-label={tr(`Copy pickup PIN ${req.pickup_pin}`, `পিকআপ পিন ${req.pickup_pin} কপি করুন`)}
+							aria-label={`Copy pickup PIN ${req.pickup_pin}`}
 						>
 							<Copy class="w-4 h-4" aria-hidden="true" />
 						</button>
@@ -93,7 +93,7 @@
 							type="button"
 							onclick={() => copy(req.delivery_otp as string, t('delivery_otp'))}
 							class="w-11 h-11 shrink-0 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-card hover:bg-emerald-100 dark:hover:bg-emerald-900/50 flex items-center justify-center cursor-pointer"
-							aria-label={tr(`Copy delivery OTP ${req.delivery_otp}`, `ডেলিভারি ওটিপি ${req.delivery_otp} কপি করুন`)}
+							aria-label={`Copy delivery OTP ${req.delivery_otp}`}
 						>
 							<Copy class="w-4 h-4" aria-hidden="true" />
 						</button>
@@ -131,7 +131,7 @@
 		{:else}
 			<span class="text-[11px] text-muted-foreground inline-flex items-center gap-1"><Clock class="w-3 h-3" aria-hidden="true" />{new Date(req.created_at).toLocaleString(i18n.intlLocale, { timeZone: i18n.timezone })}</span>
 			{#if req.scheduled_at && new Date(req.scheduled_at).getTime() > Date.now()}
-				<span class="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-bold text-primary"><CalendarClock class="w-3 h-3" aria-hidden="true" />{tr('Scheduled', 'শিডিউল্ড')} · {new Date(req.scheduled_at).toLocaleString(i18n.intlLocale, { timeZone: i18n.timezone, dateStyle: 'medium', timeStyle: 'short' })}</span>
+				<span class="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-bold text-primary"><CalendarClock class="w-3 h-3" aria-hidden="true" />{'Scheduled'} · {new Date(req.scheduled_at).toLocaleString(i18n.intlLocale, { timeZone: i18n.timezone, dateStyle: 'medium', timeStyle: 'short' })}</span>
 			{/if}
 		{/if}
 
@@ -140,7 +140,7 @@
 				type="button"
 				onclick={() => oncancel(req)}
 				class="inline-flex items-center gap-1 px-3 min-h-10 text-[11px] font-bold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg cursor-pointer"
-				aria-label={tr(`Cancel delivery request ${req.tracking_code}`, `ডেলিভারি রিকোয়েস্ট ${req.tracking_code} বাতিল করুন`)}
+				aria-label={`Cancel delivery request ${req.tracking_code}`}
 			>
 				<XCircle class="w-4 h-4" aria-hidden="true" />{t('pm_cancel')}
 			</button>

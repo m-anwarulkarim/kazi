@@ -73,11 +73,11 @@
   let products = $state<CatalogOption[]>([]);
 
   const SECTIONS = [
-    { key: "premium_picks", labelEn: "Premium Picks (Admin-Only)", labelBn: "প্রিমিয়াম পিকস (শুধু অ্যাডমিন)" },
-    { key: "recommended_for_you", labelEn: "Recommended for You (#1 Pin)", labelBn: "রেকমেন্ডেড ফর ইউ (#১ পিন)" },
-    { key: "top_trending", labelEn: "Top Trending (48h + Pin)", labelBn: "টপ ট্রেন্ডিং (৪৮ ঘণ্টা + পিন)" },
-    { key: "popular_restaurants", labelEn: "Popular Restaurants (All-Time + Pin)", labelBn: "পপুলার রেস্টুরেন্ট (সর্বকালের + পিন)" },
-    { key: "favourite_brands", labelEn: "Favourite Brands (#1 Pin)", labelBn: "ফেভারিট ব্র্যান্ডস (#১ পিন)" },
+    { key: "premium_picks", labelEn: "Premium Picks (Admin-Only)", labelBn: '' },
+    { key: "recommended_for_you", labelEn: "Recommended for You (#1 Pin)", labelBn: '' },
+    { key: "top_trending", labelEn: "Top Trending (48h + Pin)", labelBn: '' },
+    { key: "popular_restaurants", labelEn: "Popular Restaurants (All-Time + Pin)", labelBn: '' },
+    { key: "favourite_brands", labelEn: "Favourite Brands (#1 Pin)", labelBn: '' },
   ];
 
   let activeSection = $state("premium_picks");

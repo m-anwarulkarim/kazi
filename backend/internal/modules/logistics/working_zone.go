@@ -129,7 +129,7 @@ func (s *workingZoneService) SetWorkingZone(ctx context.Context, driverID uuid.U
 	if req.Lat < earthLatMin || req.Lat > earthLatMax ||
 		req.Lng < earthLngMin || req.Lng > earthLngMax {
 		return nil, newRideError(http.StatusUnprocessableEntity,
-			"লোকেশন সঠিক নয় — অনুগ্রহ করে সঠিক স্থান বেছে নিন",
+			"",
 			"Location is invalid — please choose a valid location")
 	}
 	// radius disabled per business decision — zone-only dispatch active.
@@ -189,7 +189,7 @@ func (s *workingZoneService) SetLocationMode(ctx context.Context, driverID uuid.
 	mode := req.Mode
 	if mode != models.DriverLocationModeLiveGPS && mode != models.DriverLocationModeWorkingZone {
 		return nil, newRideError(http.StatusUnprocessableEntity,
-			"অবৈধ লোকেশন মোড — 'live_gps' অথবা 'working_zone' নির্বাচন করুন",
+			"",
 			"Invalid location mode — choose 'live_gps' or 'working_zone'")
 	}
 
@@ -202,7 +202,7 @@ func (s *workingZoneService) SetLocationMode(ctx context.Context, driverID uuid.
 	}
 	if mode == models.DriverLocationModeWorkingZone && row.BaseLat == nil {
 		return nil, newRideError(http.StatusUnprocessableEntity,
-			"প্রথমে আপনার ওয়ার্কিং জোন সেভ করুন, তারপর এই মোড চালু করুন",
+			"",
 			"Save a working zone first before switching to this mode")
 	}
 

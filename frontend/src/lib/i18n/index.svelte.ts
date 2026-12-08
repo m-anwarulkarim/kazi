@@ -11,7 +11,7 @@ const LOCALE_LOADERS: Partial<Record<Locale, () => Promise<{ default: LocaleDict
 	zh: () => import('./locales/zh/index.js')
 };
 
-const BANGLA_DIGITS = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
+const BANGLA_DIGITS = ['\u09E6', '\u09E7', '\u09E8', '\u09E9', '\u09EA', '\u09EB', '\u09EC', '\u09ED', '\u09EE', '\u09EF'];
 
 class I18nEngine {
 	currentLocale = $state<Locale>('en');
@@ -188,7 +188,7 @@ class I18nEngine {
 		return text;
 	}
 
-	// Converts English 0-9 digits to Bengali ০-৯ digits when locale is 'bn'
+	// Converts English 0-9 digits to Bengali numerals when locale is 'bn'
 	formatNumber(num: number | string): string {
 		const str = String(num);
 		if (this.currentLocale !== 'bn') return str;

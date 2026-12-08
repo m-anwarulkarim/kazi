@@ -338,8 +338,8 @@ func (s *paymentService) ExecuteBKashPayment(ctx context.Context, paymentID, trx
 			})
 
 			go func() {
-				title := "রাইড বিকাশ পেমেন্ট সম্পন্ন"
-				bodyText := fmt.Sprintf("৳%d বিকাশ পেমেন্ট সফলভাবে সম্পন্ন হয়েছে (TrxID: %s)", gatewayLog.Amount/100, trxID)
+				title := "Ride bKash Payment Completed"
+				bodyText := fmt.Sprintf("BDT %d bKash payment completed successfully (TrxID: %s)", gatewayLog.Amount/100, trxID)
 				_ = s.db.Exec(`
 					INSERT INTO notifications (id, user_id, type, title, body, channel, is_read, sent_at, created_at)
 					VALUES (gen_random_uuid(), ?, 'payment_success', ?, ?, 'push', false, now(), now())
@@ -720,8 +720,8 @@ func (s *paymentService) ExecuteSSLPayment(ctx context.Context, tranID, valID, b
 				"payment_method": &payMethod,
 			})
 			go func() {
-				title := "কার্ড / SSL পেমেন্ট সম্পন্ন"
-				bodyText := fmt.Sprintf("৳%d কার্ড পেমেন্ট সফল হয়েছে (TrxID: %s)", gatewayLog.Amount/100, finalTrxID)
+				title := "Card / SSL Payment Completed"
+				bodyText := fmt.Sprintf("BDT %d card payment completed successfully (TrxID: %s)", gatewayLog.Amount/100, finalTrxID)
 				_ = s.db.Exec(`
 					INSERT INTO notifications (id, user_id, type, title, body, channel, is_read, sent_at, created_at)
 					VALUES (gen_random_uuid(), ?, 'payment_success', ?, ?, 'push', false, now(), now())

@@ -338,20 +338,12 @@
 					<input bind:value={newForm.slug} placeholder="e.g. food" class={inputCls} />
 				</div>
 				<div>
-					<label class={labelCls}>Title (EN) *</label>
+					<label class={labelCls}>Title *</label>
 					<input bind:value={newForm.title} placeholder="Food" class={inputCls} />
 				</div>
 				<div>
-					<label class={labelCls}>Title (BN)</label>
-					<input bind:value={newForm.title_bn} placeholder="খাবার" class={inputCls} />
-				</div>
-				<div>
-					<label class={labelCls}>Subtitle (EN)</label>
+					<label class={labelCls}>Subtitle</label>
 					<input bind:value={newForm.subtitle} placeholder="Top restaurants..." class={inputCls} />
-				</div>
-				<div>
-					<label class={labelCls}>Subtitle (BN)</label>
-					<input bind:value={newForm.subtitle_bn} placeholder="৩০ মিনিটে..." class={inputCls} />
 				</div>
 				<div>
 					<label class={labelCls}>Icon</label>
@@ -507,12 +499,8 @@
 								<input bind:value={editForm.slug} class={inputCls} />
 							</div>
 							<div>
-								<label class={labelCls}>Title (EN)</label>
+								<label class={labelCls}>Title</label>
 								<input bind:value={editForm.title} class={inputCls} />
-							</div>
-							<div>
-								<label class={labelCls}>Title (BN)</label>
-								<input bind:value={editForm.title_bn} class={inputCls} />
 							</div>
 							<div>
 								<label class={labelCls}>Icon</label>
@@ -523,12 +511,8 @@
 								</select>
 							</div>
 							<div>
-								<label class={labelCls}>Subtitle (EN)</label>
+								<label class={labelCls}>Subtitle</label>
 								<input bind:value={editForm.subtitle} class={inputCls} />
-							</div>
-							<div>
-								<label class={labelCls}>Subtitle (BN)</label>
-								<input bind:value={editForm.subtitle_bn} class={inputCls} />
 							</div>
 							<div>
 								<label class={labelCls}>Route</label>
@@ -543,10 +527,6 @@
 								<input bind:value={editForm.badge} class={inputCls} />
 							</div>
 							<div>
-								<label class={labelCls}>Badge (BN)</label>
-								<input bind:value={editForm.badge_bn} class={inputCls} />
-							</div>
-							<div>
 								<label class={labelCls}>Section</label>
 								<select bind:value={editForm.section} class={inputCls}>
 									<option value="local">Local Only</option>
@@ -555,12 +535,8 @@
 								</select>
 							</div>
 							<div>
-								<label class={labelCls}>Global Desc (EN)</label>
+								<label class={labelCls}>Global Desc</label>
 								<input bind:value={editForm.global_desc} class={inputCls} />
-							</div>
-							<div>
-								<label class={labelCls}>Global Desc (BN)</label>
-								<input bind:value={editForm.global_desc_bn} class={inputCls} />
 							</div>
 							<div>
 								<label class={labelCls}>Accent Classes</label>

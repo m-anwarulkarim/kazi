@@ -27,7 +27,7 @@
 	let selectedRating = $state(5);
 	let reviewComment = $state('');
 	let submittingRating = $state(false);
-	let cancelReason = $state('প্ল্যান পরিবর্তন হয়েছে');
+	let cancelReason = $state('Change of plans');
 	let cancelling = $state(false);
 	let showCancelBox = $state(false);
 	let showMap = $state(false);

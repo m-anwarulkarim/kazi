@@ -60,9 +60,9 @@
   }
 
   const VERTICALS = [
-    { key: "food", en: "Food & Cuisines", bn: "খাবার ও কুইজিন" },
-    { key: "grocery_mart", en: "Turbo Mart", bn: "টার্বো মার্ট" },
-    { key: "pharmacy", en: "Pharmacy", bn: "ফার্মেসি" },
+    { key: "food", label: "Food & Cuisines" },
+    { key: "grocery_mart", label: "Turbo Mart" },
+    { key: "pharmacy", label: "Pharmacy" },
   ];
   let vertical = $state("food");
   let fParentId = $state<string>("");
@@ -96,7 +96,6 @@
   let fIsFeatured = $state(false);
   let fSuggestions = $state<SuggestionItem[]>([]);
   let newSugEn = $state("");
-  let newSugBn = $state("");
 
   // Manage Cuisine Products modal state
   let prodModalOpen = $state(false);
@@ -292,7 +291,6 @@
     fIsFeatured = false;
     fSuggestions = [];
     newSugEn = "";
-    newSugBn = "";
     modalOpen = true;
   }
 
@@ -313,7 +311,6 @@
     fIsFeatured = c.is_featured;
     fSuggestions = c.suggested_categories ? c.suggested_categories.map((s) => ({ ...s })) : [];
     newSugEn = "";
-    newSugBn = "";
     modalOpen = true;
   }
 
@@ -328,12 +325,11 @@
       ...fSuggestions,
       {
         category_name: en,
-        category_name_bn: newSugBn.trim(),
+        category_name_bn: "",
         sort_order: fSuggestions.length + 1,
       },
     ];
     newSugEn = "";
-    newSugBn = "";
   }
 
   function removeSuggestion(idx: number) {
@@ -524,9 +520,7 @@
           {#if nestedCuisinesEnabled}
             {t('ui_multi_level_sub_cuisines_are_visible_in_bo')}
           {:else}
-            {isBn
-              ? `শুধুমাত্র রুট কুইজিন দেখানো হচ্ছে। ${subCuisinesCount}টি সাব-কুইজিন অ্যাডমিন ও কাস্টমার পেজে হাইড আছে (ডেটা নিরাপদ আছে)।`
-              : `Only root cuisines are shown. ${subCuisinesCount} sub-cuisine${subCuisinesCount === 1 ? '' : 's'} hidden in Admin & Public storefront (data is preserved).`}
+            {`Only root cuisines are shown. ${subCuisinesCount} sub-cuisine${subCuisinesCount === 1 ? '' : 's'} hidden in Admin & Public storefront (data is preserved).`}
           {/if}
         </p>
       </div>
@@ -548,7 +542,7 @@
   <Tabs.Root value={vertical} onValueChange={(v) => (vertical = v)}>
     <Tabs.List>
       {#each VERTICALS as v (v.key)}
-        <Tabs.Trigger value={v.key}>{isBn ? v.bn : v.en}</Tabs.Trigger>
+        <Tabs.Trigger value={v.key}>{v.label}</Tabs.Trigger>
       {/each}
     </Tabs.List>
   </Tabs.Root>
@@ -626,9 +620,7 @@
       >
         <ChevronsUpDown class="w-3.5 h-3.5" />
         <span>
-          {expanded.size > 0
-            ? (isBn ? "সব বন্ধ করুন" : "Collapse All")
-            : (isBn ? "সব খুলুন" : "Expand All")}
+          {expanded.size > 0 ? "Collapse All" : "Expand All"}
         </span>
       </Button>
     {/if}
@@ -640,7 +632,7 @@
       <table class="w-full text-left border-collapse">
         <thead>
           <tr class="border-b border-slate-100 dark:border-slate-800 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 bg-slate-50/70 dark:bg-slate-800/40">
-            <th class="py-3 px-4">{isBn ? "অবস্থান" : "Position"}</th>
+            <th class="py-3 px-4">Position</th>
             <th class="py-3 px-4">{t('ui_cuisine')}</th>
             <th class="py-3 px-4">{t('ui_color')}</th>
             <th class="py-3 px-4">{t('ui_suggested_categories')}</th>
@@ -672,7 +664,7 @@
                       class="inline-flex min-w-[2.25rem] items-center justify-center rounded-md px-1.5 py-0.5 font-mono text-[11px] font-bold {row.depth === 0
                         ? 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200'
                         : 'bg-[#5B4DFF]/10 text-[#5B4DFF] dark:bg-indigo-500/20 dark:text-indigo-300'}"
-                      title={isBn ? `ডিসপ্লে সিরিয়াল #${row.positionPath}` : `Display position #${row.positionPath}`}
+                      title={`Display position #${row.positionPath}`}
                     >
                       #{row.positionPath}
                     </span>
@@ -746,7 +738,7 @@
                           >
                             <span>
                               {row.childCount}
-                              {isBn ? "টি সাব-কুইজিন" : row.childCount === 1 ? "sub-cuisine" : "sub-cuisines"}
+                              {row.childCount === 1 ? "sub-cuisine" : "sub-cuisines"}
                             </span>
                             <ChevronRight class="w-3 h-3 transition-transform duration-200 {row.isOpen ? 'rotate-90' : ''}" />
                           </button>
@@ -879,19 +871,11 @@
       </div>
 
       <form onsubmit={saveCuisine} class="p-6 space-y-4 overflow-y-auto">
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label for="c-name" class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-              Name (English) *
-            </label>
-            <Input id="c-name" bind:value={fName} placeholder="e.g. Bangladeshi" required />
-          </div>
-          <div>
-            <label for="c-name-bn" class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-              Name (বাংলা)
-            </label>
-            <Input id="c-name-bn" bind:value={fNameBn} placeholder="যেমন: বাংলাদেশী" />
-          </div>
+        <div>
+          <label for="c-name" class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
+            Name *
+          </label>
+          <Input id="c-name" bind:value={fName} placeholder="e.g. Bangladeshi" required />
         </div>
 
         {#if nestedCuisinesEnabled}
@@ -942,19 +926,11 @@
           {/each}
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label for="c-desc" class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-              Description (English)
-            </label>
-            <Input id="c-desc" bind:value={fDescription} placeholder="Authentic traditional flavors..." />
-          </div>
-          <div>
-            <label for="c-desc-bn" class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-              Description (বাংলা)
-            </label>
-            <Input id="c-desc-bn" bind:value={fDescriptionBn} placeholder="ঐতিহ্যবাহী স্বাদ ও রান্না..." />
-          </div>
+        <div>
+          <label for="c-desc" class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
+            Description
+          </label>
+          <Input id="c-desc" bind:value={fDescription} placeholder="Authentic traditional flavors..." />
         </div>
 
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 items-end">
@@ -999,8 +975,7 @@
             {/each}
           </div>
           <div class="flex flex-col sm:flex-row gap-2">
-            <Input bind:value={newSugEn} placeholder="Category EN (e.g. Biryani)" class="flex-1" />
-            <Input bind:value={newSugBn} placeholder="বাংলা (যেমন: বিরিয়ানি)" class="flex-1" />
+            <Input bind:value={newSugEn} placeholder="Category name (e.g. Biryani)" class="flex-1" />
             <Button type="button" variant="outline" size="sm" onclick={addSuggestion}>
               <Plus class="w-4 h-4 mr-1" /> {t('ui_add_2')}
             </Button>

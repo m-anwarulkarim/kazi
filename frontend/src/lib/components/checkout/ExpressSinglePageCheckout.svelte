@@ -44,10 +44,10 @@
 			</span>
 			<div>
 				<p class="text-xs font-black text-slate-900 dark:text-white flex items-center gap-1.5">
-					১-পেজ এক্সপ্রেস অর্ডার (1-Page Fast Checkout)
+					1-Page Express Checkout
 				</p>
 				<p class="text-[11px] text-slate-500 dark:text-slate-400">
-					একই পেজে সব তথ্য পূরণ করে সরাসরি অর্ডার নিশ্চিত করুন।
+					Fill in all details on one page and confirm your order directly.
 				</p>
 			</div>
 		</div>
@@ -62,7 +62,7 @@
 			<span class="w-6 h-6 rounded-full bg-[#00EB79] text-[#04110D] font-black text-xs flex items-center justify-center">1</span>
 			<h2 class="text-sm font-extrabold text-slate-900 dark:text-white flex items-center gap-1.5">
 				<ShoppingBag class="w-4 h-4 text-[#00EB79]" />
-				আপনার খাবার / আইটেমসমূহ (Items)
+				Your Items
 			</h2>
 		</div>
 		<CartItems {co} {quote} />
@@ -74,7 +74,7 @@
 			<span class="w-6 h-6 rounded-full bg-[#00EB79] text-[#04110D] font-black text-xs flex items-center justify-center">2</span>
 			<h2 class="text-sm font-extrabold text-slate-900 dark:text-white flex items-center gap-1.5">
 				<MapPin class="w-4 h-4 text-[#00EB79]" />
-				ডেলিভারি ঠিকানা ও প্রাপকের তথ্য (Delivery & Contact)
+				Delivery & Contact Details
 			</h2>
 		</div>
 		<DeliveryStep
@@ -92,7 +92,7 @@
 			<span class="w-6 h-6 rounded-full bg-[#00EB79] text-[#04110D] font-black text-xs flex items-center justify-center">3</span>
 			<h2 class="text-sm font-extrabold text-slate-900 dark:text-white flex items-center gap-1.5">
 				<CreditCard class="w-4 h-4 text-[#00EB79]" />
-				পেমেন্ট পদ্ধতি নির্বাচন (Select Payment Method)
+				Select Payment Method
 			</h2>
 		</div>
 

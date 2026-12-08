@@ -281,7 +281,7 @@
 				<CardHeader class="pb-3">
 					<CardTitle class="text-base font-bold flex items-center gap-2">
 						<Users2 class="w-4 h-4 text-violet-500" />
-						{i18n.isBangla ? `সদস্যবৃন্দ (${dashboard.members?.length || 0})` : `Members (${dashboard.members?.length || 0})`}
+						{`Members (${dashboard.members?.length || 0})`}
 					</CardTitle>
 				</CardHeader>
 				<CardContent class="space-y-2">
@@ -348,7 +348,7 @@
 							{#if confirmRemoveId === member.user_id}
 								<div class="ml-13 flex items-center gap-2 mt-1 mb-2 p-2.5 rounded-xl bg-red-50 dark:bg-red-900/20">
 									<p class="text-xs text-red-700 dark:text-red-300 flex-1">
-										{i18n.isBangla ? `${member.full_name || member.phone || 'সদস্য'}-কে সরাতে চান?` : `Remove ${member.full_name || member.phone || 'member'}?`}
+										{`Remove ${member.full_name || member.phone || 'member'}?`}
 									</p>
 									<Button onclick={() => removeMember(member.user_id)} size="sm" class="rounded-xl bg-red-600 hover:bg-red-700 h-8 text-xs">
 										{t('confirm')}

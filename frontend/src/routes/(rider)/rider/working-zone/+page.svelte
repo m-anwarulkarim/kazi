@@ -164,9 +164,7 @@
 					color: rp.is_assigned ? '#F59E0B' : '#6366F1',
 					label: bn && rp.name_bn ? rp.name_bn : rp.name,
 					popup: rp.is_assigned
-						? bn
-							? `আপনার রিটার্ন পয়েন্ট: ${rp.name_bn || rp.name}`
-							: `Your Return Point: ${rp.name}`
+						? `Your Return Point: ${rp.name}`
 						: rp.name
 				});
 			}
@@ -180,7 +178,7 @@
 				kind: 'pin',
 				color: '#10B981',
 				draggable: true,
-				label: draftName || (bn ? 'ওয়ার্কিং জোন' : 'Working Zone')
+				label: draftName || ('Working Zone')
 			});
 		} else if (savedZone?.has_zone && savedZone.lat) {
 			out.push({
@@ -190,7 +188,7 @@
 				kind: 'pin',
 				color: '#10B981',
 				draggable: true,
-				label: savedZone.zone_name || (bn ? 'সেভ করা জোন' : 'Saved Zone')
+				label: savedZone.zone_name || ('Saved Zone')
 			});
 		}
 		return out;
@@ -257,7 +255,7 @@
 	// ── Use GPS ────────────────────────────────────────────────────────
 	function useGPS() {
 		if (!navigator.geolocation) {
-			toast.error(bn ? 'এই ডিভাইসে GPS পাওয়া যাচ্ছে না' : 'GPS not available on this device');
+			toast.error('GPS not available on this device');
 			return;
 		}
 		gpsLoading = true;
@@ -266,7 +264,7 @@
 				const lat = pos.coords.latitude;
 				const lng = pos.coords.longitude;
 				if (!isValidCoordinate(lat, lng)) {
-					toast.error(bn ? 'সঠিক লোকেশন সিলেক্ট করুন' : 'Please select valid map coordinates');
+					toast.error('Please select valid map coordinates');
 					gpsLoading = false;
 					return;
 				}
@@ -276,18 +274,14 @@
 				pickMode = false;
 				reverseGeocode(lat, lng);
 				gpsLoading = false;
-				toast.success(bn ? 'বর্তমান GPS লোকেশন সেট হয়েছে' : 'Current GPS location set');
+				toast.success('Current GPS location set');
 			},
 			(err) => {
 				gpsLoading = false;
 				toast.error(
 					err.code === 1
-						? bn
-							? 'লোকেশন পারমিশন দেওয়া হয়নি'
-							: 'Location permission denied'
-						: bn
-							? 'GPS লোকেশন পাওয়া যায়নি'
-							: 'Could not get GPS location'
+						? 'Location permission denied'
+						: 'Could not get GPS location'
 				);
 			},
 			{ enableHighAccuracy: true, timeout: 10000 }
@@ -321,7 +315,7 @@
 	function handleMapClick(lat: number, lng: number) {
 		if (!pickMode) return;
 		if (!isValidCoordinate(lat, lng)) {
-			toast.error(bn ? 'সঠিক লোকেশন সিলেক্ট করুন' : 'Please select valid map coordinates');
+			toast.error('Please select valid map coordinates');
 			return;
 		}
 		manualFocus = null;
@@ -343,7 +337,7 @@
 	async function saveZone() {
 		if (!hasDraft) return;
 		if (!isValidCoordinate(draftLat!, draftLng!)) {
-			toast.error(bn ? 'সঠিক লোকেশন সিলেক্ট করুন' : 'Please select valid map coordinates');
+			toast.error('Please select valid map coordinates');
 			return;
 		}
 		saving = true;
@@ -356,14 +350,14 @@
 				is_pharmacy_24_7: isPharmacy247
 			});
 			if (res.success) {
-				toast.success(bn ? 'ওয়ার্কিং জোন সেভ হয়েছে' : 'Working Zone saved');
+				toast.success('Working Zone saved');
 				await loadZone();
 				pickMode = false;
 			} else {
-				toast.error(res.error || res.message || (bn ? 'সেভ করা যায়নি' : 'Save failed'));
+				toast.error(res.error || res.message || ('Save failed'));
 			}
 		} catch {
-			toast.error(bn ? 'সার্ভার ত্রুটি হয়েছে' : 'Server error');
+			toast.error('Server error');
 		} finally {
 			saving = false;
 		}
@@ -385,18 +379,16 @@
 				if (wasWorkingZoneMode) {
 					await setLocationMode(
 						'live_gps',
-						bn
-							? 'ওয়ার্কিং জোন মুছে ফেলা হয়েছে — লাইভ GPS চালু হয়েছে'
-							: 'Working Zone deleted — switched back to Live GPS'
+						'Working Zone deleted — switched back to Live GPS'
 					);
 				} else {
-					toast.success(bn ? 'ওয়ার্কিং জোন মুছে ফেলা হয়েছে' : 'Working Zone cleared');
+					toast.success('Working Zone cleared');
 				}
 			} else {
-				toast.error(res.error || (bn ? 'মুছে ফেলা যায়নি' : 'Delete failed'));
+				toast.error(res.error || ('Delete failed'));
 			}
 		} catch {
-			toast.error(bn ? 'সার্ভার ত্রুটি হয়েছে' : 'Server error');
+			toast.error('Server error');
 		} finally {
 			deleting = false;
 		}
@@ -406,7 +398,7 @@
 	async function setLocationMode(mode: 'live_gps' | 'working_zone', customSuccessMsg?: string) {
 		if (mode === locationMode) return;
 		if (mode === 'working_zone' && !savedZone?.has_zone) {
-			toast.error(bn ? 'আগে একটি ওয়ার্কিং জোন সেভ করুন' : 'Save a Working Zone first');
+			toast.error('Save a Working Zone first');
 			return;
 		}
 		modeSwitching = true;
@@ -425,18 +417,14 @@
 				toast.success(
 					customSuccessMsg ||
 						(mode === 'working_zone'
-							? bn
-								? 'এখন সেভ করা লোকেশন অনুযায়ী অর্ডার পাবেন'
-								: 'Orders will now match your saved location'
-							: bn
-								? 'লাইভ GPS চালু হয়েছে'
-								: 'Live GPS enabled')
+							? 'Orders will now match your saved location'
+							: 'Live GPS enabled')
 				);
 			} else {
-				toast.error(res.error || res.message || (bn ? 'মোড বদলানো যায়নি' : 'Failed to switch mode'));
+				toast.error(res.error || res.message || ('Failed to switch mode'));
 			}
 		} catch {
-			toast.error(bn ? 'সার্ভার ত্রুটি হয়েছে' : 'Server error');
+			toast.error('Server error');
 		} finally {
 			modeSwitching = false;
 		}
@@ -458,18 +446,14 @@
 				}
 				toast.success(
 					isPharmacy247
-						? bn
-							? '২৪/৭ ফার্মেসি ডেলিভারি জোন চালু হয়েছে'
-							: '24/7 Pharmacy Delivery Zone enabled'
-						: bn
-							? '২৪/৭ ফার্মেসি ডেলিভারি জোন বন্ধ হয়েছে'
-							: '24/7 Pharmacy Delivery Zone disabled'
+						? '24/7 Pharmacy Delivery Zone enabled'
+						: '24/7 Pharmacy Delivery Zone disabled'
 				);
 			} else {
 				toast.error(res.error || res.message || 'Failed to update Pharmacy 24/7 mode');
 			}
 		} catch {
-			toast.error(bn ? 'সার্ভার ত্রুটি হয়েছে' : 'Server error');
+			toast.error('Server error');
 		} finally {
 			pharmacy247Saving = false;
 		}
@@ -507,7 +491,7 @@
 		const lat = parseFloat(result.lat);
 		const lng = parseFloat(result.lon);
 		if (!isValidCoordinate(lat, lng)) {
-			toast.error(bn ? 'সঠিক লোকেশন সিলেক্ট করুন' : 'Please select valid map coordinates');
+			toast.error('Please select valid map coordinates');
 			return;
 		}
 		manualFocus = null;
@@ -542,7 +526,7 @@
 </script>
 
 <svelte:head>
-	<title>{bn ? 'ওয়ার্কিং জোন' : 'Working Zone'} | KAZI Rider</title>
+	<title>{'Working Zone'} | KAZI Rider</title>
 </svelte:head>
 
 <div class="max-w-6xl mx-auto space-y-5 pb-12">
@@ -555,30 +539,28 @@
 			<div class="min-w-0">
 				<div class="flex items-center gap-2 flex-wrap">
 					<h1 class="text-lg sm:text-xl font-black text-foreground tracking-tight">
-						{bn ? 'ওয়ার্কিং জোন ও ডিসপ্যাচ এরিয়া' : 'Working Zone & Dispatch Area'}
+						{'Working Zone & Dispatch Area'}
 					</h1>
 					{#if !loading}
 						{#if locationMode === 'working_zone' && savedZone?.has_zone}
 							<Badge class="bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 border-indigo-500/30 font-bold text-[11px]">
 								<MapPin class="w-3 h-3 mr-1" />
-								{bn ? 'সেভ করা জোন চালু' : 'Saved Zone Active'}
+								{'Saved Zone Active'}
 							</Badge>
 						{:else if savedZone?.has_zone}
 							<Badge class="bg-emerald-500/15 text-emerald-700 dark:text-[#00EB79] border-emerald-500/30 font-bold text-[11px]">
 								<CheckCircle2 class="w-3 h-3 mr-1" />
-								{bn ? 'লাইভ GPS + ব্যাকআপ জোন' : 'Live GPS + Backup Zone'}
+								{'Live GPS + Backup Zone'}
 							</Badge>
 						{:else}
 							<Badge variant="outline" class="text-muted-foreground font-bold text-[11px]">
-								{bn ? 'জোন সেট করা হয়নি' : 'No Backup Zone'}
+								{'No Backup Zone'}
 							</Badge>
 						{/if}
 					{/if}
 				</div>
 				<p class="text-xs sm:text-sm text-muted-foreground mt-0.5">
-					{bn
-						? 'ম্যাপে পিন ড্র্যাগ বা ট্যাপ করে আপনার কাজের এলাকা ও ডিসপ্যাচ মোড সেট করুন'
-						: 'Pin or drag your preferred dispatch area on the HD map and control how orders match you'}
+					{'Pin or drag your preferred dispatch area on the HD map and control how orders match you'}
 				</p>
 			</div>
 		</div>
@@ -587,7 +569,7 @@
 		<div class="flex items-center gap-2 flex-wrap shrink-0">
 			{#if assignedZone}
 				<div class="px-3 py-1.5 rounded-xl bg-muted/60 border border-border/80 text-xs">
-					<span class="text-muted-foreground">{bn ? 'অ্যাসাইন্ড জোন:' : 'Zone:'}</span>
+					<span class="text-muted-foreground">{'Zone:'}</span>
 					<strong class="ml-1 text-foreground">{assignedZone.name}</strong>
 				</div>
 			{/if}
@@ -595,12 +577,12 @@
 				<div class="px-3 py-1.5 rounded-xl bg-muted/60 border border-border/80 text-xs inline-flex items-center gap-1.5">
 					<Store class="w-3.5 h-3.5 text-indigo-500" />
 					<strong class="text-foreground">{formatNumber(zoneStats.stores_count)}</strong>
-					<span class="text-muted-foreground hidden sm:inline">{bn ? 'স্টোর' : 'stores'}</span>
+					<span class="text-muted-foreground hidden sm:inline">{'stores'}</span>
 				</div>
 				<div class="px-3 py-1.5 rounded-xl bg-muted/60 border border-border/80 text-xs inline-flex items-center gap-1.5">
 					<Bike class="w-3.5 h-3.5 text-emerald-500" />
 					<strong class="text-foreground">{formatNumber(zoneStats.online_riders_count)}</strong>
-					<span class="text-muted-foreground hidden sm:inline">{bn ? 'অনলাইন' : 'online'}</span>
+					<span class="text-muted-foreground hidden sm:inline">{'online'}</span>
 				</div>
 			{/if}
 		</div>
@@ -617,12 +599,10 @@
 			</div>
 			<div class="flex-1 min-w-0">
 				<p class="text-sm font-bold text-foreground">
-					{bn
-						? `${formatNumber(pendingCancellationCount)}টি শিফট বাতিলের অনুরোধ অপেক্ষমাণ`
-						: `${pendingCancellationCount} shift cancellation request${pendingCancellationCount > 1 ? 's' : ''} pending`}
+					{`${pendingCancellationCount} shift cancellation request${pendingCancellationCount > 1 ? 's' : ''} pending`}
 				</p>
 				<p class="text-xs text-muted-foreground mt-0.5">
-					{bn ? 'অ্যাডমিন রিভিউ করছে — শিফটস পেজে দেখতে ক্লিক করুন' : 'Admin is reviewing — tap to view in Shifts'}
+					{'Admin is reviewing — tap to view in Shifts'}
 				</p>
 			</div>
 			<span class="text-amber-600 dark:text-amber-400 text-xs font-bold shrink-0">→</span>
@@ -654,7 +634,7 @@
 								bind:value={searchQuery}
 								oninput={onSearchInput}
 								onblur={() => setTimeout(() => { showDropdown = false; }, 200)}
-								placeholder={bn ? 'এলাকা বা বাজার খুঁজুন (যেমন: দেবীগঞ্জ, ডোমার)...' : 'Search area, bazaar or road...'}
+								placeholder={'Search area, bazaar or road...'}
 								class="w-full h-9 pl-9 pr-8 rounded-xl border border-border bg-background text-xs sm:text-sm font-medium text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-emerald-500/35 focus:border-emerald-500"
 							/>
 							{#if searchLoading}
@@ -701,7 +681,7 @@
 								{:else}
 									<Crosshair class="w-3.5 h-3.5 text-emerald-600 dark:text-[#00EB79]" />
 								{/if}
-								<span>{bn ? 'আমার GPS' : 'My GPS'}</span>
+								<span>{'My GPS'}</span>
 							</Button>
 
 							<button
@@ -712,7 +692,7 @@
 									: 'bg-background border-border text-muted-foreground hover:text-foreground'}"
 							>
 								<MapPin class="w-3.5 h-3.5" />
-								<span>{pickMode ? (bn ? 'ম্যাপে ট্যাপ করুন' : 'Tap Map') : (bn ? 'পিন সেট' : 'Pick Pin')}</span>
+								<span>{pickMode ? ('Tap Map') : ('Pick Pin')}</span>
 							</button>
 						</div>
 					</div>
@@ -732,7 +712,7 @@
 						/>
 						{#if pickMode}
 							<div class="pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 z-[450] px-3 py-1 rounded-full bg-slate-900/85 text-white text-[11px] font-bold shadow-md backdrop-blur-sm whitespace-nowrap">
-								{bn ? 'ম্যাপে ক্লিক করুন বা সবুজ পিন টেনে সরান' : 'Tap anywhere on map or drag the green pin'}
+								{'Tap anywhere on map or drag the green pin'}
 							</div>
 						{/if}
 					</div>
@@ -742,18 +722,18 @@
 						<div class="flex items-center gap-3 flex-wrap">
 							<span class="inline-flex items-center gap-1.5">
 								<span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
-								{bn ? 'আপনার ওয়ার্কিং জোন' : 'Working Zone Pin'}
+								{'Working Zone Pin'}
 							</span>
 							{#if zoneReturnPoints.length > 0}
 								<span class="inline-flex items-center gap-1.5">
 									<span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
-									{bn ? 'রিটার্ন হাব পয়েন্ট' : 'Return Hub Points'}
+									{'Return Hub Points'}
 								</span>
 							{/if}
 							{#if mapPolygons.length > 0}
 								<span class="inline-flex items-center gap-1.5">
 									<span class="w-2.5 h-2.5 rounded-sm border border-emerald-500 bg-emerald-500/20"></span>
-									{bn ? 'অ্যাসাইন্ড বাউন্ডারি' : 'Assigned Boundary'}
+									{'Assigned Boundary'}
 								</span>
 							{/if}
 						</div>
@@ -786,12 +766,12 @@
 				<div class="rounded-2xl border border-border bg-card shadow-sm p-4 space-y-3">
 					<div class="flex items-center justify-between gap-2">
 						<p class="text-xs font-bold text-muted-foreground uppercase tracking-wider">
-							{bn ? 'অর্ডার ম্যাচিং মোড' : 'Order Matching Mode'}
+							{'Order Matching Mode'}
 						</p>
 						{#if modeSwitching}
 							<span class="inline-flex items-center gap-1 text-[11px] text-emerald-600 dark:text-[#00EB79] font-semibold">
 								<Loader2 class="w-3 h-3 animate-spin" />
-								{bn ? 'পরিবর্তন হচ্ছে...' : 'Switching...'}
+								{'Switching...'}
 							</span>
 						{/if}
 					</div>
@@ -812,9 +792,9 @@
 								: 'text-muted-foreground hover:text-foreground'}"
 						>
 							<Crosshair class="w-5 h-5" />
-							<span class="text-xs sm:text-sm font-bold">{bn ? 'লাইভ GPS' : 'Live GPS'}</span>
+							<span class="text-xs sm:text-sm font-bold">{'Live GPS'}</span>
 							<span class="text-[10px] opacity-75 text-center leading-tight">
-								{bn ? 'ফোনের বর্তমান অবস্থান' : "Phone's live location"}
+								{"Phone's live location"}
 							</span>
 						</button>
 
@@ -835,9 +815,9 @@
 									: 'text-muted-foreground hover:text-foreground'}"
 						>
 							<MapPin class="w-5 h-5" />
-							<span class="text-xs sm:text-sm font-bold">{bn ? 'সেভ করা জোন' : 'Saved Zone'}</span>
+							<span class="text-xs sm:text-sm font-bold">{'Saved Zone'}</span>
 							<span class="text-[10px] opacity-75 text-center leading-tight">
-								{bn ? 'পিন করা এলাকা থেকে' : 'From pinned zone'}
+								{'From pinned zone'}
 							</span>
 						</button>
 					</div>
@@ -847,27 +827,21 @@
 						<div class="rounded-xl bg-indigo-500/10 border border-indigo-500/20 px-3 py-2 flex items-start gap-2 text-xs text-indigo-700 dark:text-indigo-300 font-medium">
 							<MapPin class="w-3.5 h-3.5 shrink-0 mt-0.5" />
 							<span>
-								{bn
-									? `বর্তমানে '${activeZoneName}' থেকে অর্ডার আসছে (লাইভ GPS উপেক্ষিত)।`
-									: `Matching orders from '${activeZoneName}' (live GPS ignored).`}
+								{`Matching orders from '${activeZoneName}' (live GPS ignored).`}
 							</span>
 						</div>
 					{:else if !savedZone?.has_zone}
 						<div class="rounded-xl bg-amber-500/10 border border-amber-500/25 px-3 py-2 flex items-start gap-2 text-xs text-amber-700 dark:text-amber-300 font-medium">
 							<AlertTriangle class="w-3.5 h-3.5 shrink-0 mt-0.5" />
 							<span>
-								{bn
-									? 'নিচে একটি ওয়ার্কিং জোন সেভ করলে GPS দুর্বল থাকলেও অর্ডার মিস হবে না।'
-									: 'Save a Working Zone below so you never miss orders when GPS drops.'}
+								{'Save a Working Zone below so you never miss orders when GPS drops.'}
 							</span>
 						</div>
 					{:else}
 						<div class="rounded-xl bg-emerald-500/10 border border-emerald-500/20 px-3 py-2 flex items-start gap-2 text-xs text-emerald-700 dark:text-emerald-300 font-medium">
 							<CheckCircle2 class="w-3.5 h-3.5 shrink-0 mt-0.5" />
 							<span>
-								{bn
-									? `লাইভ GPS চালু আছে — সিগন্যাল দুর্বল হলে '${activeZoneName}' ব্যাকআপ হিসেবে কাজ করবে।`
-									: `Live GPS active — '${activeZoneName}' acts as automatic backup.`}
+								{`Live GPS active — '${activeZoneName}' acts as automatic backup.`}
 							</span>
 						</div>
 					{/if}
@@ -882,18 +856,16 @@
 						<div class="min-w-0">
 							<div class="flex items-center gap-2 flex-wrap">
 								<p class="text-sm font-bold text-foreground">
-									{bn ? '২৪/৭ ফার্মেসি ডেলিভারি' : '24/7 Pharmacy Delivery'}
+									{'24/7 Pharmacy Delivery'}
 								</p>
 								{#if isPharmacy247}
 									<Badge class="bg-emerald-500/15 text-emerald-700 dark:text-[#00EB79] border-emerald-500/30 text-[10px] font-bold px-2 py-0">
-										{bn ? 'চালু' : 'Active'}
+										{'Active'}
 									</Badge>
 								{/if}
 							</div>
 							<p class="text-xs text-muted-foreground mt-0.5 leading-relaxed">
-								{bn
-									? 'চালু করলে রাত-দিন ২৪ ঘণ্টা জরুরি ওষুধের ডেলিভারি রিকোয়েস্ট পাবেন'
-									: 'Receive urgent 24/7 medicine & pharmacy delivery requests in your zone'}
+								{'Receive urgent 24/7 medicine & pharmacy delivery requests in your zone'}
 							</p>
 						</div>
 					</div>
@@ -916,24 +888,24 @@
 				<div class="rounded-2xl border border-border bg-card shadow-sm p-4 space-y-3.5">
 					<div class="flex items-center justify-between gap-2">
 						<p class="text-xs font-bold text-muted-foreground uppercase tracking-wider">
-							{bn ? 'জোনের তথ্য ও সেভ' : 'Working Zone Details'}
+							{'Working Zone Details'}
 						</p>
 						{#if savedZone?.set_at}
 							<span class="text-[11px] text-muted-foreground">
-								{bn ? 'আপডেট:' : 'Updated:'} {formatDate(savedZone.set_at)}
+								{'Updated:'} {formatDate(savedZone.set_at)}
 							</span>
 						{/if}
 					</div>
 
 					<div>
 						<label class="text-xs font-semibold text-foreground block mb-1.5" for="zone-name">
-							{bn ? 'জোনের নাম (সার্চ বা ম্যাপ ট্যাপে অটো পূরণ হবে)' : 'Zone Name (auto-filled from search or map)'}
+							{'Zone Name (auto-filled from search or map)'}
 						</label>
 						<input
 							id="zone-name"
 							type="text"
 							bind:value={draftName}
-							placeholder={bn ? 'যেমন: দেবীগঞ্জ বাজার, পঞ্চগড়...' : 'e.g. Debiganj Bazar, Dhaka...'}
+							placeholder={'e.g. Debiganj Bazar, Dhaka...'}
 							maxlength="80"
 							class="w-full h-10 px-3.5 rounded-xl border border-border bg-background text-sm font-medium text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-emerald-500/35 focus:border-emerald-500"
 						/>
@@ -954,7 +926,7 @@
 								class="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-600 dark:text-[#00EB79] hover:underline shrink-0"
 							>
 								<Navigation class="w-3 h-3" />
-								{bn ? 'গুগল ম্যাপ' : 'Maps'}
+								{'Maps'}
 							</a>
 						</div>
 					{/if}
@@ -973,7 +945,7 @@
 							{:else}
 								<Save class="w-4 h-4 mr-2" />
 							{/if}
-							{bn ? 'ওয়ার্কিং জোন সেভ করুন' : 'Save Working Zone'}
+							{'Save Working Zone'}
 						</Button>
 
 						{#if savedZone?.has_zone}
@@ -982,7 +954,7 @@
 								class="h-10 border-rose-500/40 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 font-bold rounded-xl px-3.5 cursor-pointer"
 								onclick={clearZone}
 								disabled={deleting}
-								title={bn ? 'জোন মুছুন' : 'Clear Zone'}
+								title={'Clear Zone'}
 							>
 								{#if deleting}
 									<Loader2 class="w-4 h-4 animate-spin" />
@@ -998,31 +970,25 @@
 				<div class="rounded-2xl border border-border/80 bg-muted/35 p-4 space-y-2.5">
 					<p class="text-xs font-bold text-foreground flex items-center gap-1.5">
 						<Info class="w-3.5 h-3.5 text-emerald-500" />
-						{bn ? 'ডিসপ্যাচ কীভাবে কাজ করে?' : 'How dispatch matching works'}
+						{'How dispatch matching works'}
 					</p>
 					<ul class="space-y-2 text-xs text-muted-foreground">
 						<li class="flex items-start gap-2.5">
 							<span class="w-5 h-5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-[#00EB79] font-bold text-[10px] flex items-center justify-center shrink-0 mt-0.5">1</span>
 							<span>
-								{bn
-									? 'GPS সিগন্যাল ভালো থাকলে আপনার লাইভ অবস্থান থেকেই সবচেয়ে কাছের অর্ডার আসবে।'
-									: 'When GPS is strong, your real-time location is used for nearest order dispatch.'}
+								{'When GPS is strong, your real-time location is used for nearest order dispatch.'}
 							</span>
 						</li>
 						<li class="flex items-start gap-2.5">
 							<span class="w-5 h-5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400 font-bold text-[10px] flex items-center justify-center shrink-0 mt-0.5">2</span>
 							<span>
-								{bn
-									? 'GPS দুর্বল হলে (>৫ মিনিট) সিস্টেম অটোমেটিক আপনার সেভ করা ওয়ার্কিং জোন ব্যবহার করবে।'
-									: 'If GPS is stale (>5 min), dispatch automatically falls back to your saved Working Zone.'}
+								{'If GPS is stale (>5 min), dispatch automatically falls back to your saved Working Zone.'}
 							</span>
 						</li>
 						<li class="flex items-start gap-2.5">
 							<span class="w-5 h-5 rounded-full bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 font-bold text-[10px] flex items-center justify-center shrink-0 mt-0.5">3</span>
 							<span>
-								{bn
-									? 'ম্যাপে সবুজ পিন টেনে বা এলাকা সার্চ করে যেকোনো সময় আপনার জোন আপডেট করতে পারবেন।'
-									: 'Drag the green pin or search any area to update your zone anytime.'}
+								{'Drag the green pin or search any area to update your zone anytime.'}
 							</span>
 						</li>
 					</ul>
@@ -1037,23 +1003,19 @@
 	<AlertDialog.Content>
 		<AlertDialog.Header>
 			<AlertDialog.Title>
-				{bn ? 'ওয়ার্কিং জোন সেভ করবেন?' : 'Save Working Zone?'}
+				{'Save Working Zone?'}
 			</AlertDialog.Title>
 			<AlertDialog.Description>
 				{#if savedZone?.has_zone}
-					{bn
-						? 'আগের ওয়ার্কিং জোন বদলে নতুন লোকেশন সেভ হবে এবং সেখান থেকে অর্ডার ম্যাচ হবে।'
-						: 'Your previous Working Zone will be replaced. Orders will dispatch from the new location.'}
+					{'Your previous Working Zone will be replaced. Orders will dispatch from the new location.'}
 				{:else}
-					{bn
-						? 'এই লোকেশনটি আপনার ওয়ার্কিং জোন হিসেবে সেভ করা হবে।'
-						: 'This location will be saved as your Working Zone.'}
+					{'This location will be saved as your Working Zone.'}
 				{/if}
 			</AlertDialog.Description>
 		</AlertDialog.Header>
 		<AlertDialog.Footer>
 			<AlertDialog.Cancel onclick={() => (showSaveConfirm = false)}>
-				{bn ? 'বাতিল' : 'Cancel'}
+				{'Cancel'}
 			</AlertDialog.Cancel>
 			<AlertDialog.Action
 				onclick={() => {
@@ -1061,7 +1023,7 @@
 					saveZone();
 				}}
 			>
-				{bn ? 'হ্যাঁ, সেভ করুন' : 'Yes, save'}
+				{'Yes, save'}
 			</AlertDialog.Action>
 		</AlertDialog.Footer>
 	</AlertDialog.Content>
@@ -1073,26 +1035,22 @@
 		<AlertDialog.Header>
 			<AlertDialog.Title>
 				{#if pendingModeTarget === 'working_zone'}
-					{bn ? 'সেভ করা জোনে সুইচ করবেন?' : 'Switch to Saved Zone?'}
+					{'Switch to Saved Zone?'}
 				{:else}
-					{bn ? 'লাইভ GPS-এ সুইচ করবেন?' : 'Switch to Live GPS?'}
+					{'Switch to Live GPS?'}
 				{/if}
 			</AlertDialog.Title>
 			<AlertDialog.Description>
 				{#if pendingModeTarget === 'working_zone'}
-					{bn
-						? `আপনার লাইভ GPS উপেক্ষা করা হবে এবং সেভ করা '${activeZoneName}' থেকে অর্ডার আসবে।`
-						: `Your live GPS will be ignored. Orders will match from your saved '${activeZoneName}'.`}
+					{`Your live GPS will be ignored. Orders will match from your saved '${activeZoneName}'.`}
 				{:else}
-					{bn
-						? 'আপনার ফোনের বর্তমান লাইভ GPS অবস্থান অনুযায়ী অর্ডার ডিসপ্যাচ হবে।'
-						: "Orders will dispatch based on your phone's current GPS location."}
+					{"Orders will dispatch based on your phone's current GPS location."}
 				{/if}
 			</AlertDialog.Description>
 		</AlertDialog.Header>
 		<AlertDialog.Footer>
 			<AlertDialog.Cancel onclick={() => (showModeConfirm = false)}>
-				{bn ? 'বাতিল' : 'Cancel'}
+				{'Cancel'}
 			</AlertDialog.Cancel>
 			<AlertDialog.Action
 				onclick={() => {
@@ -1101,7 +1059,7 @@
 					pendingModeTarget = null;
 				}}
 			>
-				{bn ? 'হ্যাঁ, সুইচ করুন' : 'Yes, switch'}
+				{'Yes, switch'}
 			</AlertDialog.Action>
 		</AlertDialog.Footer>
 	</AlertDialog.Content>

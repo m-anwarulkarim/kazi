@@ -48,7 +48,7 @@
 		try {
 			await api.put(`/admin/ads/creatives/${creativeId}/status`, { status: next });
 			ad.status = next;
-			toast.success(isBn ? `বিজ্ঞাপন ${next === 'active' ? 'সক্রিয়' : 'পজ'} করা হয়েছে` : `Creative ${next}`);
+			toast.success(`Creative ${next}`);
 		} catch (err: any) {
 			toast.error(err.message || 'Error updating status');
 		}

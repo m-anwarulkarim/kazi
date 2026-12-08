@@ -59,9 +59,9 @@ class WalletStore {
 				if (!pending) await this.fetch();
 				return { success: true, pending, gateway_url: res.data.gateway_url };
 			}
-			return { success: false, error: res.error || 'টপ-আপ ব্যর্থ' };
+			return { success: false, error: res.error || 'Top-up failed' };
 		} catch (err) {
-			return { success: false, error: err instanceof ApiError ? err.message : 'সার্ভার যোগাযোগে ত্রুটি' };
+			return { success: false, error: err instanceof ApiError ? err.message : 'Server connection error' };
 		} finally {
 			this.loading = false;
 		}

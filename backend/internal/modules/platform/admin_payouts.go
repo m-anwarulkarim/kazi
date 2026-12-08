@@ -263,7 +263,7 @@ func (h *Handler) updatePayoutStatus(w http.ResponseWriter, r *http.Request, sp 
 	}
 
 	if info.UserID != uuid.Nil && !outcome.AwaitingSecondApproval {
-		body := fmt.Sprintf("আপনার ৳%.2f অনুরোধের স্ট্যাটাস '%s' হয়েছে। | Your ৳%.2f request is now '%s'.", float64(info.Amount)/100.0, outcome.Status, float64(info.Amount)/100.0, outcome.Status)
+		body := fmt.Sprintf("Your BDT %.2f request is now '%s'.", float64(info.Amount)/100.0, outcome.Status)
 		if ref != "" {
 			body += fmt.Sprintf("Ref: %s", ref)
 		}

@@ -114,13 +114,13 @@ type DriverCareCertRequest struct {
 
 func (s *logisticsService) CreateChildProfile(ctx context.Context, parentID uuid.UUID, req CreateChildProfileRequest) (*models.ChildProfile, error) {
 	if strings.TrimSpace(req.FullName) == "" {
-		return nil, newRideError(http.StatusBadRequest, "Child full name is required", "শিশুর পুরো নাম আবশ্যক")
+		return nil, newRideError(http.StatusBadRequest, "", "Child full name is required")
 	}
 	if strings.TrimSpace(req.SchoolOrInstitutionName) == "" {
-		return nil, newRideError(http.StatusBadRequest, "School or institution name is required", "স্কুল বা প্রতিষ্ঠানের নাম আবশ্যক")
+		return nil, newRideError(http.StatusBadRequest, "", "School or institution name is required")
 	}
 	if strings.TrimSpace(req.EmergencyContactPhone) == "" {
-		return nil, newRideError(http.StatusBadRequest, "Emergency contact phone is required", "জরুরি যোগাযোগ নম্বর আবশ্যক")
+		return nil, newRideError(http.StatusBadRequest, "", "Emergency contact phone is required")
 	}
 
 	country := strings.ToUpper(strings.TrimSpace(req.CountryCode))
@@ -170,7 +170,7 @@ func (s *logisticsService) GetChildProfile(ctx context.Context, parentID, childI
 		First(&profile).Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return nil, newRideError(http.StatusNotFound, "Child profile not found", "শিশুর প্রোফাইল খুঁজে পাওয়া যায়নি")
+			return nil, newRideError(http.StatusNotFound, "", "Child profile not found")
 		}
 		return nil, err
 	}
@@ -183,7 +183,7 @@ func (s *logisticsService) DeleteChildProfile(ctx context.Context, parentID, chi
 		return res.Error
 	}
 	if res.RowsAffected == 0 {
-		return newRideError(http.StatusNotFound, "Child profile not found", "শিশুর প্রোফাইল খুঁজে পাওয়া যায়নি")
+		return newRideError(http.StatusNotFound, "", "Child profile not found")
 	}
 	return nil
 }
@@ -196,14 +196,14 @@ func (s *logisticsService) AddAuthorizedGuardian(ctx context.Context, parentID, 
 	// Verify child belongs to parent
 	var child models.ChildProfile
 	if err := s.db.WithContext(ctx).Where("id = ? AND parent_id = ?", childID, parentID).First(&child).Error; err != nil {
-		return nil, newRideError(http.StatusNotFound, "Child profile not found", "শিশুর প্রোফাইল খুঁজে পাওয়া যায়নি")
+		return nil, newRideError(http.StatusNotFound, "", "Child profile not found")
 	}
 
 	if strings.TrimSpace(req.FullName) == "" {
-		return nil, newRideError(http.StatusBadRequest, "Guardian name is required", "অনুমোদিত ব্যক্তির নাম আবশ্যক")
+		return nil, newRideError(http.StatusBadRequest, "", "Guardian name is required")
 	}
 	if strings.TrimSpace(req.Phone) == "" {
-		return nil, newRideError(http.StatusBadRequest, "Guardian phone number is required", "অনুমোদিত ব্যক্তির ফোন নম্বর আবশ্যক")
+		return nil, newRideError(http.StatusBadRequest, "", "Guardian phone number is required")
 	}
 
 	g := models.AuthorizedGuardian{
@@ -231,7 +231,7 @@ func (s *logisticsService) DeleteAuthorizedGuardian(ctx context.Context, parentI
 		Joins("JOIN child_profiles ON child_profiles.id = authorized_guardians.child_id").
 		Where("authorized_guardians.id = ? AND child_profiles.parent_id = ?", guardianID, parentID).
 		First(&g).Error; err != nil {
-		return newRideError(http.StatusNotFound, "Guardian not found", "অনুমোদিত ব্যক্তি খুঁজে পাওয়া যায়নি")
+		return newRideError(http.StatusNotFound, "", "Guardian not found")
 	}
 
 	return s.db.WithContext(ctx).Delete(&g).Error
@@ -245,14 +245,14 @@ func (s *logisticsService) CreateRecurringKidsRide(ctx context.Context, parentID
 	// Verify child belongs to parent
 	var child models.ChildProfile
 	if err := s.db.WithContext(ctx).Where("id = ? AND parent_id = ?", req.ChildID, parentID).First(&child).Error; err != nil {
-		return nil, newRideError(http.StatusNotFound, "Child profile not found", "শিশুর প্রোফাইল খুঁজে পাওয়া যায়নি")
+		return nil, newRideError(http.StatusNotFound, "", "Child profile not found")
 	}
 
 	if len(req.DaysOfWeek) == 0 {
-		return nil, newRideError(http.StatusBadRequest, "At least one day of week is required", "সপ্তাহের অন্তত একটি দিন নির্বাচন করুন")
+		return nil, newRideError(http.StatusBadRequest, "", "At least one day of week is required")
 	}
 	if strings.TrimSpace(req.PickupTime) == "" {
-		return nil, newRideError(http.StatusBadRequest, "Pickup time is required", "পিকআপের সময় আবশ্যক")
+		return nil, newRideError(http.StatusBadRequest, "", "Pickup time is required")
 	}
 
 	rec := models.RecurringKidsRide{
@@ -304,7 +304,7 @@ func (s *logisticsService) ToggleRecurringKidsRide(ctx context.Context, parentID
 		return res.Error
 	}
 	if res.RowsAffected == 0 {
-		return newRideError(http.StatusNotFound, "Schedule not found", "শিডিউল খুঁজে পাওয়া যায়নি")
+		return newRideError(http.StatusNotFound, "", "Schedule not found")
 	}
 	return nil
 }
@@ -317,14 +317,14 @@ func (s *logisticsService) RequestKidsRide(ctx context.Context, parentID uuid.UU
 	// Verify child
 	var child models.ChildProfile
 	if err := s.db.WithContext(ctx).Where("id = ? AND parent_id = ?", req.ChildID, parentID).First(&child).Error; err != nil {
-		return nil, newRideError(http.StatusNotFound, "Child profile not found", "শিশুর প্রোফাইল খুঁজে পাওয়া যায়নি")
+		return nil, newRideError(http.StatusNotFound, "", "Child profile not found")
 	}
 
 	// Verify authorized guardian if supplied
 	if req.AuthorizedGuardianID != nil {
 		var g models.AuthorizedGuardian
 		if err := s.db.WithContext(ctx).Where("id = ? AND child_id = ?", *req.AuthorizedGuardianID, child.ID).First(&g).Error; err != nil {
-			return nil, newRideError(http.StatusNotFound, "Authorized guardian not found", "অনুমোদিত ব্যক্তি খুঁজে পাওয়া যায়নি")
+			return nil, newRideError(http.StatusNotFound, "", "Authorized guardian not found")
 		}
 	}
 
@@ -386,15 +386,15 @@ func (s *logisticsService) RequestKidsRide(ctx context.Context, parentID uuid.UU
 func (s *logisticsService) DriverVerifyCodeWord(ctx context.Context, driverID, rideID uuid.UUID, codeWord, startOTP string) error {
 	var trip models.RideTrip
 	if err := s.db.WithContext(ctx).Where("id = ? AND driver_id = ?", rideID, driverID).First(&trip).Error; err != nil {
-		return newRideError(http.StatusNotFound, "Ride not found or not assigned to you", "রাইডটি পাওয়া যায়নি বা আপনার নামে এসাইন করা নেই")
+		return newRideError(http.StatusNotFound, "", "Ride not found or not assigned to you")
 	}
 
 	if trip.IsKidsRide == nil || !*trip.IsKidsRide {
-		return newRideError(http.StatusBadRequest, "This is not a Kids SafeRide", "এটি কিডস সেফরাইড নয়")
+		return newRideError(http.StatusBadRequest, "", "This is not a Kids SafeRide")
 	}
 
 	if trip.CodeWord == nil || !strings.EqualFold(strings.TrimSpace(*trip.CodeWord), strings.TrimSpace(codeWord)) {
-		return newRideError(http.StatusBadRequest, "Code-word does not match! Do not board child.", "সিক্রেট কোড-ওয়ার্ড মিলেনি! বাচ্চাকে গাড়িতে তুলবেন না।")
+		return newRideError(http.StatusBadRequest, "", "Code-word does not match! Do not board child.")
 	}
 
 	// Update ride to in_progress
@@ -407,15 +407,15 @@ func (s *logisticsService) DriverVerifyCodeWord(ctx context.Context, driverID, r
 
 func (s *logisticsService) DriverUploadDropoffPhoto(ctx context.Context, driverID, rideID uuid.UUID, req DropoffPhotoRequest) (*models.RideTrip, error) {
 	if strings.TrimSpace(req.PhotoURL) == "" {
-		return nil, newRideError(http.StatusBadRequest, "Drop-off photo proof is required", "স্কুল গেটের ড্রপ-অফ ফটো প্রমাণ আবশ্যক")
+		return nil, newRideError(http.StatusBadRequest, "", "Drop-off photo proof is required")
 	}
 	if strings.TrimSpace(req.HandedOverToName) == "" {
-		return nil, newRideError(http.StatusBadRequest, "Name of authorized receiver is required", "হস্তান্তর গ্রহণকারীর নাম আবশ্যক")
+		return nil, newRideError(http.StatusBadRequest, "", "Name of authorized receiver is required")
 	}
 
 	var trip models.RideTrip
 	if err := s.db.WithContext(ctx).Where("id = ? AND driver_id = ?", rideID, driverID).First(&trip).Error; err != nil {
-		return nil, newRideError(http.StatusNotFound, "Ride not found or not assigned to you", "রাইডটি পাওয়া যায়নি")
+		return nil, newRideError(http.StatusNotFound, "", "Ride not found or not assigned to you")
 	}
 
 	now := time.Now()

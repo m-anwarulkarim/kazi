@@ -78,8 +78,8 @@ type deliveryVehicle struct {
 // Keys must match the rider vehicle families the dispatcher understands (bike / car). Admins may
 // relabel them or change the multiplier through system_settings key delivery.vehicles.
 var defaultDeliveryVehicles = []deliveryVehicle{
-	{"bike", "Bike", "বাইক", 1},
-	{"car", "Car", "গাড়ি", 2.2},
+	{"bike", "Bike", "", 1},
+	{"car", "Car", "", 2.2},
 }
 
 func (h *Handler) deliverySetting(ctx context.Context, key string) string {
@@ -182,18 +182,18 @@ func (h *Handler) SaveDeliveryAddress(w http.ResponseWriter, r *http.Request) {
 	label := truncateRunes(strings.TrimSpace(req.Label), 60)
 	if name == "" || addr == "" {
 		merchantFixFail(w, http.StatusBadRequest, "receiver_required",
-			"Customer name and address are required", "কাস্টমারের নাম ও ঠিকানা আবশ্যক")
+			"Customer name and address are required", "")
 		return
 	}
 	phone, _, ok := dispatchBookNormalizePhone(req.ReceiverPhone)
 	if !ok {
 		merchantFixFail(w, http.StatusBadRequest, "invalid_phone",
-			"Enter a valid mobile number", "সঠিক মোবাইল নম্বর দিন")
+			"Enter a valid mobile number", "")
 		return
 	}
 	if !dispatchBookValidCoords(req.Lat, req.Lng) {
 		merchantFixFail(w, http.StatusBadRequest, "invalid_coordinates",
-			"Pick the exact location on the map", "ম্যাপে সঠিক লোকেশন বাছাই করুন")
+			"Pick the exact location on the map", "")
 		return
 	}
 
@@ -206,7 +206,7 @@ func (h *Handler) SaveDeliveryAddress(w http.ResponseWriter, r *http.Request) {
 	if exists == 0 && total >= deliveryAddressCap {
 		merchantFixFail(w, http.StatusConflict, "address_limit",
 			fmt.Sprintf("You can save up to %d addresses. Remove an old one first.", deliveryAddressCap),
-			fmt.Sprintf("সর্বোচ্চ %dটি ঠিকানা সেভ করা যায়। আগে পুরোনো একটি সরান।", deliveryAddressCap))
+			"")
 		return
 	}
 
@@ -232,7 +232,7 @@ func (h *Handler) RemoveDeliveryAddress(w http.ResponseWriter, r *http.Request) 
 	}
 	id, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
-		merchantFixFail(w, http.StatusBadRequest, "invalid_id", "Invalid address", "ঠিকানা সঠিক নয়")
+		merchantFixFail(w, http.StatusBadRequest, "invalid_id", "Invalid address", "")
 		return
 	}
 	res := h.db.WithContext(r.Context()).Exec(`DELETE FROM merchant_delivery_addresses WHERE id = ? AND merchant_id = ?`, id, acc.MerchantID)
@@ -241,7 +241,7 @@ func (h *Handler) RemoveDeliveryAddress(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	if res.RowsAffected == 0 {
-		merchantFixFail(w, http.StatusNotFound, "not_found", "Address not found", "ঠিকানা পাওয়া যায়নি")
+		merchantFixFail(w, http.StatusNotFound, "not_found", "Address not found", "")
 		return
 	}
 	response.Success(w, http.StatusOK, "Address removed", map[string]interface{}{"id": id})
@@ -356,17 +356,17 @@ func (h *Handler) ReleaseDueScheduledParcels(ctx context.Context) (int, error) {
 		drv := assigned.Driver
 		h.syncDriverBusyStatus(ctx, drv.ID)
 		h.sendDispatchNotification(ctx, drv.UserID, "parcel_assigned",
-			dispatchCoreBi("New scheduled pickup", "নতুন শিডিউল্ড পিকআপ"),
+			dispatchCoreBi("New scheduled pickup", ""),
 			dispatchCoreBi(
 				fmt.Sprintf("Parcel from %s to %s. Tracking #%s, pickup PIN %s.", p.SenderName, p.Dropoff, p.Code, p.PickupPin),
-				fmt.Sprintf("স্টোর %s থেকে পার্সেল (গন্তব্য: %s)। ট্র্যাকিং #%s · Pickup PIN: %s", p.SenderName, p.Dropoff, p.Code, p.PickupPin)),
+				""),
 			map[string]interface{}{"entity_type": "parcel", "entity_id": p.ID.String(), "tracking_code": p.Code,
 				"pickup_pin": p.PickupPin, "pickup_address": p.PickupAddress, "dropoff_address": p.Dropoff})
 		h.sendDispatchNotification(ctx, p.UserID, "parcel_update",
-			dispatchCoreBi("Rider confirmed", "রাইডার নিশ্চিত হয়েছে"),
+			dispatchCoreBi("Rider confirmed", ""),
 			dispatchCoreBi(
 				fmt.Sprintf("%s is on the way to pick up #%s.", drv.FullName, p.Code),
-				fmt.Sprintf("আপনার ট্র্যাকিং #%s-এর জন্য %s Pickupে আসছেন।", p.Code, drv.FullName)),
+				""),
 			map[string]interface{}{"entity_type": "parcel", "entity_id": p.ID.String(), "driver_name": drv.FullName})
 	}
 	return released, nil

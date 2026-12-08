@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { api } from "$lib/api";
-  import { i18n, formatNumber, t } from "$lib/i18n/index.svelte.js";
+  import { formatNumber, t } from "$lib/i18n/index.svelte.js";
   import { toast } from "svelte-sonner";
   import {
     ShieldCheck,
@@ -40,8 +40,6 @@
     onRootsPushed?: () => Promise<void> | void;
   } = $props();
 
-  const isBn = $derived(i18n.isBangla);
-
   let loading = $state(true);
   let savingPolicy = $state(false);
   let savingMerchantId = $state<string | null>(null);
@@ -68,50 +66,46 @@
 
   interface SeedChip {
     name: string;
-    name_bn: string;
+    name_bn?: string;
   }
 
-  const PRESET_TEMPLATES: Record<string, { labelBn: string; labelEn: string; items: SeedChip[] }> = {
+  const PRESET_TEMPLATES: Record<string, { label: string; items: SeedChip[] }> = {
     food: {
-      labelBn: "ফুড ও রেস্তোরাঁ সেট (৬টি রুট)",
-      labelEn: "Restaurant & Food Set (6 Roots)",
+      label: "Restaurant & Food Set (6 Roots)",
       items: [
-        { name: "Popular & Bestsellers", name_bn: "জনপ্রিয় ও বেস্টসেলার" },
-        { name: "Main Course & Rice", name_bn: "মেইন কোর্স ও বিরিয়ানি" },
-        { name: "Starters & Snacks", name_bn: "স্টার্টার ও স্ন্যাকস" },
-        { name: "Combos & Family Deals", name_bn: "কম্বো ও ফ্যামিলি ডিল" },
-        { name: "Desserts & Sweets", name_bn: "ডেজার্ট ও মিষ্টি" },
-        { name: "Drinks & Beverages", name_bn: "পানীয় ও জুস" },
+        { name: "Popular & Bestsellers" },
+        { name: "Main Course & Rice" },
+        { name: "Starters & Snacks" },
+        { name: "Combos & Family Deals" },
+        { name: "Desserts & Sweets" },
+        { name: "Drinks & Beverages" },
       ],
     },
     grocery_mart: {
-      labelBn: "টার্বো মার্ট ও গ্রোসারি সেট (৬টি রুট)",
-      labelEn: "Grocery & Mart Set (6 Roots)",
+      label: "Grocery & Mart Set (6 Roots)",
       items: [
-        { name: "Fresh Produce", name_bn: "তাজা শাকসবজি ও ফল" },
-        { name: "Dairy, Bread & Eggs", name_bn: "ডেইরি, ব্রেড ও ডিম" },
-        { name: "Rice, Oil & Staples", name_bn: "চাল, তেল ও নিত্যপণ্য" },
-        { name: "Snacks & Beverages", name_bn: "স্ন্যাকস ও পানীয়" },
-        { name: "Personal Care", name_bn: "ব্যক্তিগত যত্ন" },
-        { name: "Home & Cleaning", name_bn: "হোম ও ক্লিনিং" },
+        { name: "Fresh Produce" },
+        { name: "Dairy, Bread & Eggs" },
+        { name: "Rice, Oil & Staples" },
+        { name: "Snacks & Beverages" },
+        { name: "Personal Care" },
+        { name: "Home & Cleaning" },
       ],
     },
     pharmacy: {
-      labelBn: "ফার্মেসি ও হেলথ সেট (৫টি রুট)",
-      labelEn: "Pharmacy & Health Set (5 Roots)",
+      label: "Pharmacy & Health Set (5 Roots)",
       items: [
-        { name: "OTC & Fever Care", name_bn: "সাধারণ ওষুধ ও জ্বর-সর্দি" },
-        { name: "Prescription Medicines", name_bn: "প্রেসক্রিপশন ওষুধ" },
-        { name: "Vitamins & Supplements", name_bn: "ভিটামিন ও সাপ্লিমেন্ট" },
-        { name: "Baby & Mother Care", name_bn: "মা ও শিশু যত্ন" },
-        { name: "Medical Devices & First Aid", name_bn: "মেডিকেল ডিভাইস ও ফার্স্ট এইড" },
+        { name: "OTC & Fever Care" },
+        { name: "Prescription Medicines" },
+        { name: "Vitamins & Supplements" },
+        { name: "Baby & Mother Care" },
+        { name: "Medical Devices & First Aid" },
       ],
     },
   };
 
   let seedList = $state<SeedChip[]>([...PRESET_TEMPLATES.food.items]);
   let customRootEn = $state("");
-  let customRootBn = $state("");
 
   async function loadGovernance() {
     loading = true;
@@ -217,7 +211,6 @@
 
   function addCustomSeed() {
     const en = customRootEn.trim();
-    const bn = customRootBn.trim();
     if (en.length < 2) {
       toast.error(
         t('ui_enter_at_least_2_characters_for_the_catego'),
@@ -228,9 +221,8 @@
       toast.error(t('ui_already_in_list'));
       return;
     }
-    seedList = [...seedList, { name: en, name_bn: bn || en }];
+    seedList = [...seedList, { name: en }];
     customRootEn = "";
-    customRootBn = "";
   }
 
   function removeSeed(idx: number) {
@@ -312,51 +304,36 @@
 
   const MODE_CARDS: Array<{
     mode: MerchantCategoryMode;
-    titleBn: string;
-    titleEn: string;
-    descBn: string;
-    descEn: string;
-    tagBn: string;
-    tagEn: string;
+    title: string;
+    desc: string;
+    tag: string;
     icon: any;
     accent: string;
   }> = [
     {
       mode: "full_access",
-      titleBn: "ফুল পারমিশন (রুট + সাব-ক্যাটাগরি)",
-      titleEn: "Full Access (Root + Sub-Categories)",
-      descBn:
-        "মার্চেন্ট নিজের স্টোরে রুট ক্যাটাগরি এবং সাব-ক্যাটাগরি দুটোই তৈরি, এডিট ও ডিলিট করতে পারবে (অ্যাডমিন লকড ক্যাটাগরি ব্যতীত)।",
-      descEn:
+      title: "Full Access (Root + Sub-Categories)",
+      desc:
         "Merchants can freely create, edit, and delete both root and sub-categories in their store (except admin-locked categories).",
-      tagBn: "স্বাধীন মোড",
-      tagEn: "Self-Service",
+      tag: "Self-Service",
       icon: Unlock,
       accent: "emerald",
     },
     {
       mode: "subcategories_only",
-      titleBn: "রুট অ্যাডমিন · সাব-ক্যাটাগরি মার্চেন্ট",
-      titleEn: "Admin Roots Only · Merchant Sub-Categories",
-      descBn:
-        "শুধুমাত্র অ্যাডমিন রুট ক্যাটাগরি বানাবে। মার্চেন্ট রুট ক্যাটাগরি বানাতে বা মুছতে পারবে না — শুধু রুটের আন্ডারে সাব-ক্যাটাগরি বানাতে পারবে!",
-      descEn:
+      title: "Admin Roots Only · Merchant Sub-Categories",
+      desc:
         "Only Admins create root categories. Merchants cannot create, edit, or delete roots, but can freely create sub-categories under them!",
-      tagBn: "স্মার্ট হাইব্রিড (রেকমেন্ডেড)",
-      tagEn: "Smart Hybrid",
+      tag: "Smart Hybrid",
       icon: GitBranch,
       accent: "indigo",
     },
     {
       mode: "read_only",
-      titleBn: "ক্যাটাগরি তৈরি বন্ধ (শুধু অ্যাডমিন)",
-      titleEn: "Admin Controlled (Merchant Read-Only)",
-      descBn:
-        "মার্চেন্ট কোনো ক্যাটাগরি বা সাব-ক্যাটাগরি তৈরি/পরিবর্তন করতে পারবে না। শুধুমাত্র অ্যাডমিনের দেওয়া ক্যাটাগরিতে ডিশ যোগ করতে পারবে।",
-      descEn:
+      title: "Admin Controlled (Merchant Read-Only)",
+      desc:
         "Merchants cannot create or modify any category. They can only assign dishes/products to categories created by Admin.",
-      tagBn: "স্ট্রিক্ট লকড",
-      tagEn: "Strict Lock",
+      tag: "Strict Lock",
       icon: Lock,
       accent: "amber",
     },
@@ -428,16 +405,16 @@
                     ? 'border-[#5B4DFF]/40 bg-[#5B4DFF]/10 text-[#5B4DFF] dark:text-indigo-300'
                     : 'text-slate-500'}"
                 >
-                  {isBn ? card.tagBn : card.tagEn}
+                  {card.tag}
                 </Badge>
               </div>
 
               <div>
                 <h3 class="text-sm font-black text-slate-900 dark:text-white">
-                  {isBn ? card.titleBn : card.titleEn}
+                  {card.title}
                 </h3>
                 <p class="text-xs text-slate-500 dark:text-slate-400 mt-1.5 leading-relaxed">
-                  {isBn ? card.descBn : card.descEn}
+                  {card.desc}
                 </p>
               </div>
             </div>
@@ -548,7 +525,7 @@
               onclick={() => applyPreset(key)}
               class="px-3 py-1.5 rounded-xl text-[11px] font-bold border border-indigo-200 dark:border-indigo-500/30 bg-white dark:bg-slate-800 text-[#5B4DFF] dark:text-indigo-300 hover:bg-[#5B4DFF]/10 transition-colors cursor-pointer"
             >
-              {isBn ? tpl.labelBn : tpl.labelEn}
+              {tpl.label}
             </button>
           {/each}
         </div>
@@ -564,7 +541,7 @@
               class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-violet-50 dark:bg-violet-500/15 border border-violet-200 dark:border-violet-500/30 text-xs font-bold text-slate-800 dark:text-slate-100"
             >
               <Layers class="w-3.5 h-3.5 text-[#5B4DFF]" />
-              <span>{item.name_bn ? `${item.name_bn} (${item.name})` : item.name}</span>
+              <span>{item.name}</span>
               <button
                 type="button"
                 onclick={() => removeSeed(idx)}
@@ -579,17 +556,10 @@
 
         <!-- Add Custom Root Chip -->
         <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-          <div class="sm:col-span-5">
+          <div class="sm:col-span-10">
             <Input
               bind:value={customRootEn}
-              placeholder={t('ui_root_name_english')}
-              class="h-9 text-xs rounded-xl"
-            />
-          </div>
-          <div class="sm:col-span-5">
-            <Input
-              bind:value={customRootBn}
-              placeholder={t('ui_bangla_name_optional')}
+              placeholder="Root category name"
               class="h-9 text-xs rounded-xl"
             />
           </div>
@@ -829,10 +799,10 @@
                   class="inline-flex flex-wrap items-center gap-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 p-1"
                 >
                   {#each [
-                    { k: "inherit", bn: "ডিফল্ট", en: "Default" },
-                    { k: "full_access", bn: "ফুল", en: "Full" },
-                    { k: "subcategories_only", bn: "শুধু সাব", en: "Sub Only" },
-                    { k: "read_only", bn: "বন্ধ", en: "Locked" },
+                    { k: "inherit", label: "Default" },
+                    { k: "full_access", label: "Full" },
+                    { k: "subcategories_only", label: "Sub Only" },
+                    { k: "read_only", label: "Locked" },
                   ] as opt (opt.k)}
                     <button
                       type="button"
@@ -844,7 +814,7 @@
                         ? 'bg-[#5B4DFF] text-white shadow-2xs'
                         : 'text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-700'}"
                     >
-                      {isBn ? opt.bn : opt.en}
+                      {opt.label}
                     </button>
                   {/each}
                 </div>

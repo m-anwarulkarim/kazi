@@ -181,9 +181,9 @@
 							</p>
 							<div class="grid grid-cols-3 gap-2">
 								{#each [
-									{ id: 'video', en: 'Video Call', bn: 'ভিডিও কল', icon: Video },
-									{ id: 'audio', en: 'Audio Call', bn: 'অডিও কল', icon: Phone },
-									{ id: 'chat', en: 'Live Chat', bn: 'লাইভ চ্যাট', icon: MessageSquare }
+									{ id: 'video', en: 'Video Call', bn: '', icon: Video },
+									{ id: 'audio', en: 'Audio Call', bn: '', icon: Phone },
+									{ id: 'chat', en: 'Live Chat', bn: '', icon: MessageSquare }
 								] as m}
 									{@const Icon = m.icon}
 									<button
@@ -218,7 +218,7 @@
 					<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
 						<div>
 							<label for="bk-amt" class="font-bold block mb-1 text-slate-700 dark:text-slate-200">
-								{isBn ? `অনুদানের পরিমাণ (${i18n.fxRates[country.current.currency]?.symbol ?? country.current.currency})` : `Donation Amount (${i18n.fxRates[country.current.currency]?.symbol ?? country.current.currency})`}
+								{`Donation Amount (${i18n.fxRates[country.current.currency]?.symbol ?? country.current.currency})`}
 							</label>
 							<input
 								id="bk-amt"

@@ -48,7 +48,6 @@
 
 	// Form values
 	let name = $state('');
-	let nameBn = $state('');
 	let merchantId = $state<string>('');
 	let parentId = $state<string>('');
 	let iconUrl = $state<string>('');
@@ -133,7 +132,6 @@
 				merchant_id: merchantId,
 				parent_id: parentId || null,
 				name: name.trim(),
-				name_bn: nameBn.trim() || undefined,
 				icon_url: iconUrl.trim() || undefined,
 				sort_order: Math.max(0, Number(sortOrder) || 0),
 				is_active: Boolean(isActive),
@@ -145,12 +143,11 @@
 				if (addAnother) {
 					createdCount += 1;
 					toast.success(
-						`"${nameBn.trim() || name.trim()}" তৈরি হয়েছে! এখন পরবর্তী ক্যাটাগরি যোগ করুন।`
+						`"${name.trim()}" created! Now add the next category.`
 					);
 					const catRes = await api.get<CategoryRecord[]>('/admin/catalog/categories');
 					if (catRes.success && catRes.data) allCategories = catRes.data;
 					name = '';
-					nameBn = '';
 					iconUrl = '';
 					sortOrder = Math.max(0, (Number(sortOrder) || 0) + 1);
 					const nameEl = document.getElementById('category-name');
@@ -160,7 +157,7 @@
 					goto('/admin/catalog/categories');
 				}
 			} else {
-				toast.error(res.error || 'ক্যাটাগরি তৈরি ব্যর্থ হয়েছে');
+				toast.error(res.error || 'Failed to create category');
 			}
 		} catch {
 			toast.error(t('p4_toast_27456b22'));
@@ -181,7 +178,7 @@
 </script>
 
 <svelte:head>
-	<title>নতুন ক্যাটাগরি তৈরি করুন | KAZI SuperApp Admin</title>
+	<title>Create Category | KAZI SuperApp Admin</title>
 </svelte:head>
 
 <div class="space-y-6 max-w-4xl mx-auto pb-12">
@@ -204,10 +201,10 @@
 					class="text-xl lg:text-2xl font-black text-slate-900 dark:text-slate-100 tracking-tight flex items-center gap-2"
 				>
 					<Layers class="w-6 h-6 text-[#5B4DFF]" />
-					<span>নতুন ক্যাটাগরি তৈরি করুন (Create Category)</span>
+					<span>Create Category</span>
 				</h1>
 				<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-					রুট বা যেকোনো লেভেলের সাব-ক্যাটাগরি তৈরি ও অ্যাডমিন সুরক্ষা নিয়ন্ত্রণ করুন
+					Create root or sub-categories at any level and manage admin protection
 				</p>
 			</div>
 		</div>
@@ -218,7 +215,7 @@
 					variant="outline"
 					class="border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-500/15 text-xs font-bold px-3 py-1"
 				>
-					এই সেশনে তৈরি: {formatNumber(createdCount)}টি
+					Created this session: {formatNumber(createdCount)}
 				</Badge>
 			{/if}
 			<Badge
@@ -242,7 +239,7 @@
 						class="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2"
 					>
 						<Layers class="w-4 h-4 text-[#5B4DFF]" />
-						<span>ক্যাটাগরির তথ্য ও ট্রি পজিশন</span>
+						<span>Category Details & Tree Position</span>
 					</CardTitle>
 				</CardHeader>
 				<CardContent class="p-6 space-y-4">
@@ -253,18 +250,18 @@
 								class="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5"
 							>
 								<Store class="w-3.5 h-3.5 text-[#5B4DFF]" />
-								<span>সংশ্লিষ্ট রেস্তোরাঁ / স্টোর *</span>
+								<span>Restaurant / Store *</span>
 							</label>
 							<Badge
 								variant="outline"
 								class="bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 text-[11px] font-bold"
 							>
 								{#if loading}
-									লোড হচ্ছে...
+									Loading...
 								{:else if storeSearch.trim()}
-									{formatNumber(filteredStores.length)} / {formatNumber(stores.length)}টি স্টোর
+									{formatNumber(filteredStores.length)} / {formatNumber(stores.length)} stores
 								{:else}
-									মোট {formatNumber(stores.length)}টি স্টোর
+									Total {formatNumber(stores.length)} stores
 								{/if}
 							</Badge>
 						</div>
@@ -275,7 +272,7 @@
 							/>
 							<Input
 								bind:value={storeSearch}
-								placeholder="স্টোরের নাম দিয়ে দ্রুত খুঁজুন..."
+								placeholder="Search stores by name..."
 								disabled={loading}
 								class="pl-9 pr-8 h-9 rounded-xl bg-slate-50/70 dark:bg-slate-800/50 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-xs focus-visible:ring-[#5B4DFF]"
 							/>
@@ -283,7 +280,7 @@
 								<button
 									type="button"
 									onclick={() => (storeSearch = '')}
-									aria-label="স্টোর সার্চ মুছুন"
+									aria-label="Clear store search"
 									class="absolute right-2 top-1/2 -translate-y-1/2 w-5 h-5 rounded-md flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
 								>
 									<X class="w-3.5 h-3.5" />
@@ -300,9 +297,9 @@
 							required
 						>
 							{#if loading}
-								<option value="">স্টোর তালিকা লোড হচ্ছে...</option>
+								<option value="">Loading store list...</option>
 							{:else if filteredStores.length === 0}
-								<option value="">কোনো স্টোর পাওয়া যায়নি</option>
+								<option value="">No stores found</option>
 							{:else}
 								{#each filteredStores as store (store.id)}
 									<option value={store.id}>{store.business_name}</option>
@@ -317,7 +314,7 @@
 							class="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5 mb-1.5"
 						>
 							<GitBranch class="w-3.5 h-3.5 text-[#5B4DFF]" />
-							<span>প্যারেন্ট ক্যাটাগরি (ঐচ্ছিক)</span>
+							<span>Parent Category (Optional)</span>
 						</label>
 						<select
 							id="parent-select"
@@ -325,53 +322,36 @@
 							disabled={loading || !merchantId}
 							class="w-full h-11 px-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-[#5B4DFF] focus:outline-none disabled:opacity-60"
 						>
-							<option value="">— রুট ক্যাটাগরি (শীর্ষ স্তর) —</option>
+							<option value="">— Root Category (Top Level) —</option>
 							{#each storeParentOptions as opt (opt.id)}
 								<option value={opt.id}>{opt.label}</option>
 							{/each}
 						</select>
 						<span class="text-[11px] text-slate-400 dark:text-slate-500 mt-1 block">
-							সাব-ক্যাটাগরি বানাতে এই স্টোরের যেকোনো ক্যাটাগরি সিলেক্ট করুন
+							Select any category in this store to create a sub-category
 						</span>
 					</div>
 
-					<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-						<div>
-							<label
-								for="category-name"
-								class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5"
-							>
-								ক্যাটাগরির নাম (English) *
-							</label>
-							<Input
-								id="category-name"
-								bind:value={name}
-								placeholder="e.g. Traditional Biryani, Dairy & Eggs"
-								class="h-11 rounded-xl bg-slate-50 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-xs font-semibold focus-visible:ring-[#5B4DFF]"
-								required
-							/>
-						</div>
-
-						<div>
-							<label
-								for="category-name-bn"
-								class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5"
-							>
-								ক্যাটাগরির নাম (বাংলা)
-							</label>
-							<Input
-								id="category-name-bn"
-								bind:value={nameBn}
-								placeholder="যেমন: ট্র্যাডিশনাল বিরিয়ানি, ডেইরি ও ডিম"
-								class="h-11 rounded-xl bg-slate-50 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-xs font-semibold focus-visible:ring-[#5B4DFF]"
-							/>
-						</div>
+					<div>
+						<label
+							for="category-name"
+							class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5"
+						>
+							Category Name *
+						</label>
+						<Input
+							id="category-name"
+							bind:value={name}
+							placeholder="e.g. Traditional Biryani, Dairy & Eggs"
+							class="h-11 rounded-xl bg-slate-50 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-xs font-semibold focus-visible:ring-[#5B4DFF]"
+							required
+						/>
 					</div>
 
 					<div class="pt-1">
 						<ImageUploadField
 							id="category-icon"
-							label="ক্যাটাগরি আইকন বা ছবি (ঐচ্ছিক)"
+							label="Category Icon or Image (Optional)"
 							bind:value={iconUrl}
 							folder="categories"
 							isBn={i18n.isBangla}
@@ -391,7 +371,7 @@
 						class="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2"
 					>
 						<SlidersHorizontal class="w-4 h-4 text-[#5B4DFF]" />
-						<span>প্রদর্শন ও সুরক্ষা</span>
+						<span>Display & Protection</span>
 					</CardTitle>
 				</CardHeader>
 				<CardContent class="p-6 space-y-4">
@@ -400,7 +380,7 @@
 							for="sort-order"
 							class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5"
 						>
-							সাজানোর অগ্রাধিকার (Sort Order)
+							Sort Order
 						</label>
 						<Input
 							id="sort-order"
@@ -411,7 +391,7 @@
 							class="h-10 rounded-xl bg-slate-50 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-xs font-mono font-bold focus-visible:ring-[#5B4DFF]"
 						/>
 						<span class="text-[11px] text-slate-400 dark:text-slate-500 mt-1 block">
-							ছোট সংখ্যা আগে প্রদর্শিত হবে (যেমন: 0, 1, 2...)
+							Lower numbers appear first (e.g. 0, 1, 2...)
 						</span>
 					</div>
 
@@ -420,10 +400,10 @@
 					>
 						<div>
 							<div class="text-xs font-bold text-slate-800 dark:text-slate-200">
-								ক্যাটাগরি সক্রিয় রাখুন
+								Keep Category Active
 							</div>
 							<div class="text-[11px] text-slate-400 dark:text-slate-500">
-								অ্যাপে মেনুতে প্রদর্শন করবে
+								Visible on app menu
 							</div>
 						</div>
 						<Switch bind:checked={isActive} />
@@ -435,10 +415,10 @@
 						<div>
 							<div class="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
 								<Lock class="w-3.5 h-3.5 text-amber-500" />
-								<span>অ্যাডমিন লক</span>
+								<span>Admin Lock</span>
 							</div>
 							<div class="text-[11px] text-slate-400 dark:text-slate-500">
-								মার্চেন্ট এটি এডিট বা মুছতে পারবে না
+								Merchants cannot edit or delete this
 							</div>
 						</div>
 						<Switch bind:checked={isLockedByAdmin} />
@@ -455,10 +435,10 @@
 				>
 					{#if saving && savingMode === 'exit'}
 						<RefreshCw class="w-4 h-4 animate-spin" />
-						<span>সংরক্ষণ করা হচ্ছে...</span>
+						<span>Saving...</span>
 					{:else}
 						<Save class="w-4 h-4" />
-						<span>ক্যাটাগরি সংরক্ষণ করুন</span>
+						<span>Save Category</span>
 					{/if}
 				</Button>
 
@@ -471,10 +451,10 @@
 				>
 					{#if saving && savingMode === 'another'}
 						<RefreshCw class="w-4 h-4 animate-spin" />
-						<span>সংরক্ষণ করা হচ্ছে...</span>
+						<span>Saving...</span>
 					{:else}
 						<PlusCircle class="w-4 h-4" />
-						<span>সেভ করে আরেকটি তৈরি করুন</span>
+						<span>Save & Create Another</span>
 					{/if}
 				</Button>
 			</div>

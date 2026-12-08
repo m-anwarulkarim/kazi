@@ -163,11 +163,10 @@
 
 	// Cycling vertical word
 	const WORDS_EN = ['rides', 'food', 'kids school rides', 'groceries', 'parcels', 'medicine'];
-	const WORDS_BN = ['রাইডস', 'খাবার', 'বাচ্চাদের স্কুল রাইড', 'গ্রোসারি', 'পার্সেল', 'ওষুধ'];
 	let wordIndex = $state(0);
 	let timer: ReturnType<typeof setInterval> | null = null;
 
-	let activeWord = $derived(isBn ? WORDS_BN[wordIndex] : WORDS_EN[wordIndex]);
+	let activeWord = $derived(WORDS_EN[wordIndex]);
 
 
 	function toggleMute() {

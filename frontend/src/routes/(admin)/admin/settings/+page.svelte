@@ -95,7 +95,7 @@
 			cardBg: 'bg-[#F0F7FF]',
 			borderColor: 'border-[#DCEBFF]',
 			category: 'logistics',
-			desc_bn: 'ডেলিভারি চার্জ স্ল্যাব, প্রতি কিমি রেট ও এরিয়া নির্ধারণ',
+			desc_bn: 'Delivery charge slabs, per-km rates, and area configuration',
 			desc_en: 'Delivery charge slabs, per-km rates, and coverage area setup'
 		},
 		{
@@ -107,7 +107,7 @@
 			cardBg: 'bg-[#F0FDF4]',
 			borderColor: 'border-[#DCFCE7]',
 			category: 'payment',
-			desc_bn: 'আংশিক বা সম্পূর্ণ অগ্রিম পেমেন্ট রুলস ও কনফিগারেশন',
+			desc_bn: 'Partial or full advance payment rules and configuration',
 			desc_en: 'Partial or full advance payment rules and configuration'
 		},
 		{
@@ -119,7 +119,7 @@
 			cardBg: 'bg-[#FFF7ED]',
 			borderColor: 'border-[#FFEDD5]',
 			category: 'notification',
-			desc_bn: 'এসএমএস গেটওয়ে ইন্টিগ্রেশন, ওটিপি ও নোটিফিকেশন টেমপ্লেট',
+			desc_bn: 'SMS gateway integration, OTP, and notification templates',
 			desc_en: 'SMS gateway integration, OTP, and notification templates'
 		},
 
@@ -133,7 +133,7 @@
 			cardBg: 'bg-[#FAF5FF]',
 			borderColor: 'border-[#F3E8FF]',
 			category: 'logistics',
-			desc_bn: 'Steadfast, Pathao, RedX কুরিয়ার API ও ট্র্যাকিং',
+			desc_bn: 'Steadfast, Pathao, and RedX courier API and tracking',
 			desc_en: 'Steadfast, Pathao, RedX courier API and tracking'
 		},
 		{
@@ -145,7 +145,7 @@
 			cardBg: 'bg-[#F0F9FF]',
 			borderColor: 'border-[#E0F2FE]',
 			category: 'security',
-			desc_bn: 'ফেক কাস্টমার ও রিটার্ন রিস্ক ডিটেকশন অ্যালগরিদম',
+			desc_bn: 'Fake customer and return risk detection algorithm',
 			desc_en: 'Fake customer and high return risk detection algorithm'
 		},
 		{
@@ -157,7 +157,7 @@
 			cardBg: 'bg-[#F0FDF4]',
 			borderColor: 'border-[#DCFCE7]',
 			category: 'payment',
-			desc_bn: 'বিকাশ, নগদ, রকেট, কার্ড ও ক্যাশ অন ডেলিভারি গেটওয়ে',
+			desc_bn: 'bKash, Nagad, Rocket, card, and cash on delivery gateways',
 			desc_en: 'bKash, Nagad, Rocket, card, and Cash on Delivery gateways'
 		},
 		{
@@ -169,7 +169,7 @@
 			cardBg: 'bg-[#ECFDF5]',
 			borderColor: 'border-[#A7F3D0]',
 			category: 'payment',
-			desc_bn: 'উইথড্রয়াল সেফটি হোল্ড, সেটেলমেন্ট চক্র, প্রসেসিং ফি ও রিজার্ভ',
+			desc_bn: 'Withdrawal safety hold, settlement cycle, processing fee, and reserve',
 			desc_en: 'Payout safety hold, settlement cycles, fees, and dispute reserves'
 		},
 
@@ -183,7 +183,7 @@
 			cardBg: 'bg-[#F0F9FF]',
 			borderColor: 'border-[#E0F2FE]',
 			category: 'notification',
-			desc_bn: 'SMTP সার্ভার, সেন্ডার নাম ও স্বয়ংক্রিয় ইনভয়েস মেইলিং',
+			desc_bn: 'SMTP server, sender name, and automated invoice emails',
 			desc_en: 'SMTP server, sender identity, and automated invoice emails'
 		},
 		{
@@ -195,7 +195,7 @@
 			cardBg: 'bg-[#FEF2F2]',
 			borderColor: 'border-[#FEE2E2]',
 			category: 'auth',
-			desc_bn: 'Google ও Facebook ১-ক্লিক সোশাল লগইন ইন্টিগ্রেশন',
+			desc_bn: 'Google and Facebook 1-click social login integration',
 			desc_en: 'Google and Facebook 1-click social login integration'
 		},
 		{
@@ -207,7 +207,7 @@
 			cardBg: 'bg-[#EFF6FF]',
 			borderColor: 'border-[#DBEAFE]',
 			category: 'marketing',
-			desc_bn: 'মেটা পিক্সেল আইডি ও Conversions API (CAPI) ট্র্যাকিং',
+			desc_bn: 'Meta Pixel ID and Conversions API (CAPI) tracking',
 			desc_en: 'Meta Pixel ID and Conversions API (CAPI) tracking'
 		},
 
@@ -221,7 +221,7 @@
 			cardBg: 'bg-[#EFF6FF]',
 			borderColor: 'border-[#DBEAFE]',
 			category: 'marketing',
-			desc_bn: 'মেটা বিজনেস ম্যানেজার ডিএনএস ও মেটা ট্যাগ ভেরিফিকেশন',
+			desc_bn: 'Meta Business Manager DNS and meta tag verification',
 			desc_en: 'Meta Business Manager DNS and meta-tag domain verification'
 		},
 		{
@@ -233,7 +233,7 @@
 			cardBg: 'bg-[#F8FAFC]',
 			borderColor: 'border-[#F1F5F9]',
 			category: 'marketing',
-			desc_bn: 'টিকটক ইভেন্টস ম্যানেজার পিক্সেল ট্র্যাকিং ও অ্যানালিটিক্স',
+			desc_bn: 'TikTok Events Manager pixel tracking and analytics',
 			desc_en: 'TikTok Events Manager pixel tracking and analytics'
 		},
 		{
@@ -245,7 +245,7 @@
 			cardBg: 'bg-[#EFF6FF]',
 			borderColor: 'border-[#DBEAFE]',
 			category: 'marketing',
-			desc_bn: 'Google Tag Manager (GTM), GA4 ও ই-কমার্স ডেটা লেয়ার',
+			desc_bn: 'Google Tag Manager (GTM), GA4, and e-commerce data layer',
 			desc_en: 'Google Tag Manager (GTM), GA4, and eCommerce data layers'
 		},
 
@@ -259,7 +259,7 @@
 			cardBg: 'bg-[#EFF6FF]',
 			borderColor: 'border-[#DBEAFE]',
 			category: 'marketing',
-			desc_bn: 'ডায়নামিক প্রোডাক্ট ক্যাটালগ এক্সএমএল ও ফেসবুক শপ সিঙ্ক',
+			desc_bn: 'Dynamic product catalog XML and Facebook Shop sync',
 			desc_en: 'Dynamic product catalog XML feed and Facebook Shop sync'
 		},
 		{
@@ -271,7 +271,7 @@
 			cardBg: 'bg-[#FFF7ED]',
 			borderColor: 'border-[#FFEDD5]',
 			category: 'marketing',
-			desc_bn: 'প্রোমো কোড, ফ্ল্যাশ ডিল ও কার্ট ভাউচার ডিসকাউন্ট',
+			desc_bn: 'Promo codes, flash deals, and cart voucher discounts',
 			desc_en: 'Promo codes, flash deals, and cart voucher discounts'
 		},
 		{
@@ -283,7 +283,7 @@
 			cardBg: 'bg-[#F0F9FF]',
 			borderColor: 'border-[#E0F2FE]',
 			category: 'support',
-			desc_bn: 'হোয়াটসঅ্যাপ ফ্লোটিং উইজেট ও মেসেঞ্জার চ্যাট প্লাগইন',
+			desc_bn: 'WhatsApp floating widget and Messenger chat plugin',
 			desc_en: 'WhatsApp floating widget and Messenger live chat plugin'
 		},
 
@@ -297,7 +297,7 @@
 			cardBg: 'bg-[#FFF7ED]',
 			borderColor: 'border-[#FFEDD5]',
 			category: 'general',
-			desc_bn: 'ডিফল্ট কারেন্সি (BDT ৳), ফরম্যাটিং ও আন্তর্জাতিক রেট',
+			desc_bn: 'Default currency (BDT ৳), formatting, and international rates',
 			desc_en: 'Default currency (BDT ৳), formatting, and international rates'
 		},
 		{
@@ -309,7 +309,7 @@
 			cardBg: 'bg-[#FFFBEB]',
 			borderColor: 'border-[#FEF3C7]',
 			category: 'general',
-			desc_bn: 'কাস্টম ডোমেইন সিএনএএম ও ক্লাউডফ্লেয়ার এজ এসএসএল',
+			desc_bn: 'Custom domain CNAME and Cloudflare Edge SSL',
 			desc_en: 'Custom domain CNAME mapping and Cloudflare Edge SSL'
 		},
 		{
@@ -321,7 +321,7 @@
 			cardBg: 'bg-[#F0FDF4]',
 			borderColor: 'border-[#DCFCE7]',
 			category: 'store',
-			desc_bn: 'অটো অর্ডার কনফার্মেশন, মিনিমাম অর্ডার ভ্যালু ও স্টক পলিসি',
+			desc_bn: 'Auto order confirmation, minimum order value, and stock policy',
 			desc_en: 'Auto order confirmation, minimum order value, and stock policy'
 		},
 
@@ -335,7 +335,7 @@
 			cardBg: 'bg-[#F0FDF4]',
 			borderColor: 'border-[#DCFCE7]',
 			category: 'store',
-			desc_bn: 'লো-স্টক অ্যালার্ট, প্রোডাক্ট ভ্যারিয়েন্ট ও রিভিউ পলিসি',
+			desc_bn: 'Low-stock alerts, product variants, and review policy',
 			desc_en: 'Low-stock alerts, product variants, and customer review policy'
 		},
 		{
@@ -347,7 +347,7 @@
 			cardBg: 'bg-[#EFF6FF]',
 			borderColor: 'border-[#DBEAFE]',
 			category: 'seo',
-			desc_bn: 'গুগল সাইট ভেরিফিকেশন ও এক্সএমএল সাইটম্যাপ ইনডেক্সিং',
+			desc_bn: 'Google site verification and XML sitemap indexing',
 			desc_en: 'Google site verification and XML sitemap auto-indexing'
 		},
 		{
@@ -359,7 +359,7 @@
 			cardBg: 'bg-[#EFF6FF]',
 			borderColor: 'border-[#DBEAFE]',
 			category: 'cms',
-			desc_bn: 'ব্লগ ও আর্টিকেল পোস্ট, ক্যাটাগরি ও এসইও মেটাডাটা',
+			desc_bn: 'Blog and article posts, categories, and SEO metadata',
 			desc_en: 'Blog & editorial articles, categories, and SEO metadata'
 		},
 
@@ -373,7 +373,7 @@
 			cardBg: 'bg-[#EFF6FF]',
 			borderColor: 'border-[#DBEAFE]',
 			category: 'general',
-			desc_bn: 'ইনভয়েস টেমপ্লেট, থার্মাল প্রিন্টার (80mm) ও ভ্যাট চালান',
+			desc_bn: 'Invoice templates, thermal printer (80mm), and VAT challan',
 			desc_en: 'Invoice layout, thermal printer (80mm), and VAT receipts'
 		},
 		{
@@ -385,7 +385,7 @@
 			cardBg: 'bg-[#FFF1F2]',
 			borderColor: 'border-[#FFE4E6]',
 			category: 'marketing',
-			desc_bn: 'কাস্টমার লয়্যালটি রিওয়ার্ড পয়েন্ট আর্ন ও রিডিম রুলস',
+			desc_bn: 'Customer loyalty reward points earn and redeem rules',
 			desc_en: 'Customer loyalty reward points earning and redemption rules'
 		},
 		{
@@ -397,7 +397,7 @@
 			cardBg: 'bg-[#EFF6FF]',
 			borderColor: 'border-[#DBEAFE]',
 			category: 'support',
-			desc_bn: 'অটোমেটিক আইভিআর ভয়েস কল, ড্রপ কল অ্যালার্ট ও ভিওআইপি',
+			desc_bn: 'Automated IVR voice calls, drop call alerts, and VoIP',
 			desc_en: 'Automated IVR voice calls, missed-call alerts, and VoIP'
 		},
 
@@ -411,7 +411,7 @@
 			cardBg: 'bg-[#F0FDFA]',
 			borderColor: 'border-[#CCFBF1]',
 			category: 'integration',
-			desc_bn: 'বিজনেস অটোমেশন ERP, ক্লাউড অ্যাকাউন্টিং ও ইনভেন্টরি সিঙ্ক',
+			desc_bn: 'Business automation ERP, cloud accounting, and inventory sync',
 			desc_en: 'Business automation ERP, cloud accounting, and inventory sync'
 		}
 	];

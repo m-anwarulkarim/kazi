@@ -41,10 +41,10 @@ var zipMagic = []byte("PK\x03\x04")
 // parseUpload validates the bytes (type by content, not just extension) and returns the rows.
 func parseUpload(fileName string, data []byte) (*parsedFile, *importError) {
 	if len(data) == 0 {
-		return nil, fileErr("empty_file", "The file is empty", "ফাইলটি খালি")
+		return nil, fileErr("empty_file", "The file is empty", "")
 	}
 	if len(data) > MaxFileBytes {
-		return nil, fileErr("file_too_large", "The file is larger than 5 MB", "ফাইলটি ৫ MB এর বেশি বড়")
+		return nil, fileErr("file_too_large", "The file is larger than 5 MB", "")
 	}
 	ext := strings.ToLower(filepath.Ext(fileName))
 	isZip := bytes.HasPrefix(data, zipMagic)
@@ -57,8 +57,7 @@ func parseUpload(fileName string, data []byte) (*parsedFile, *importError) {
 	case ext == ".csv" && !isZip:
 		grid, rowNums, perr = readCSV(data)
 	default:
-		return nil, fileErr("bad_file_type", "Only .csv or .xlsx files are accepted",
-			"শুধু .csv বা .xlsx ফাইল দেওয়া যাবে (নাম ও ভেতরের ধরন মিলতে হবে)")
+		return nil, fileErr("bad_file_type", "Only .csv or .xlsx files are accepted", "")
 	}
 	if perr != nil {
 		return nil, perr
@@ -83,15 +82,14 @@ func buildParsed(grid [][]string, nums []int) (*parsedFile, *importError) {
 		}
 	}
 	if headerIdx < 0 {
-		return nil, fileErr("empty_file", "The file has no data", "ফাইলে কোনো তথ্য নেই")
+		return nil, fileErr("empty_file", "The file has no data", "")
 	}
 	headers := make([]string, len(grid[headerIdx]))
 	seen := map[string]bool{}
 	for i, h := range grid[headerIdx] {
 		headers[i] = normalizeHeader(h)
 		if headers[i] != "" && seen[headers[i]] {
-			return nil, fileErr("duplicate_column", "Column \""+headers[i]+"\" appears twice",
-				"\""+headers[i]+"\" কলামটি দুইবার আছে")
+			return nil, fileErr("duplicate_column", "Column \""+headers[i]+"\" appears twice", "")
 		}
 		seen[headers[i]] = true
 	}
@@ -101,8 +99,7 @@ func buildParsed(grid [][]string, nums []int) (*parsedFile, *importError) {
 			continue
 		}
 		if len(pf.Rows) >= MaxImportRows {
-			return nil, fileErr("too_many_rows", "More than 10,000 rows. Split the file and import in parts",
-				"১০,০০০ সারির বেশি। ফাইলটি ভাগ করে আলাদাভাবে ইমপোর্ট করুন")
+			return nil, fileErr("too_many_rows", "More than 10,000 rows. Split the file and import in parts", "")
 		}
 		row := make([]string, len(headers))
 		for c := range headers {
@@ -114,7 +111,7 @@ func buildParsed(grid [][]string, nums []int) (*parsedFile, *importError) {
 		pf.RowNums = append(pf.RowNums, lineOf(i))
 	}
 	if len(pf.Rows) == 0 {
-		return nil, fileErr("empty_file", "The file has a header but no data rows", "ফাইলে শুধু হেডার আছে, কোনো সারি নেই")
+		return nil, fileErr("empty_file", "The file has a header but no data rows", "")
 	}
 	return pf, nil
 }
@@ -130,8 +127,7 @@ func blankRow(r []string) bool {
 
 func readCSV(data []byte) ([][]string, []int, *importError) {
 	if bytes.IndexByte(data, 0) >= 0 || !utf8.Valid(data) {
-		return nil, nil, fileErr("unreadable_file", "The file is not valid UTF-8 text. Save it as CSV UTF-8",
-			"ফাইলটি UTF-8 টেক্সট নয়। \"CSV UTF-8\" হিসেবে সেভ করে আবার দিন")
+		return nil, nil, fileErr("unreadable_file", "The file is not valid UTF-8 text. Save it as CSV UTF-8", "")
 	}
 	data = bytes.TrimPrefix(data, []byte("ï»¿"))
 	r := csv.NewReader(bytes.NewReader(data))
@@ -146,7 +142,7 @@ func readCSV(data []byte) ([][]string, []int, *importError) {
 			break
 		}
 		if err != nil {
-			return nil, nil, fileErr("unreadable_file", "The CSV could not be read: "+err.Error(), "CSV ফাইলটি পড়া যায়নি")
+			return nil, nil, fileErr("unreadable_file", "The CSV could not be read: "+err.Error(), "")
 		}
 		line, _ := r.FieldPos(0) // encoding/csv skips blank lines, so keep the real line number
 		grid = append(grid, rec)
@@ -171,23 +167,22 @@ func detectDelimiter(data []byte) rune {
 
 func readXLSX(data []byte) ([][]string, *importError) {
 	if hasFormulas(data) {
-		return nil, fileErr("formulas_not_allowed", "Formulas are not allowed. Paste values only and save again",
-			"ফাইলে ফর্মুলা আছে, যা অনুমোদিত নয়। শুধু মান (values) রেখে আবার সেভ করুন")
+		return nil, fileErr("formulas_not_allowed", "Formulas are not allowed. Paste values only and save again", "")
 	}
 	f, err := excelize.OpenReader(bytes.NewReader(data), excelize.Options{
 		UnzipSizeLimit: 64 << 20, UnzipXMLSizeLimit: 32 << 20,
 	})
 	if err != nil {
-		return nil, fileErr("unreadable_file", "The Excel file could not be read", "Excel ফাইলটি পড়া যায়নি")
+		return nil, fileErr("unreadable_file", "The Excel file could not be read", "")
 	}
 	defer f.Close()
 	sheets := f.GetSheetList()
 	if len(sheets) == 0 {
-		return nil, fileErr("empty_file", "The workbook has no sheet", "ওয়ার্কবুকে কোনো শিট নেই")
+		return nil, fileErr("empty_file", "The workbook has no sheet", "")
 	}
 	grid, err := f.GetRows(sheets[0])
 	if err != nil {
-		return nil, fileErr("unreadable_file", "The first sheet could not be read", "প্রথম শিটটি পড়া যায়নি")
+		return nil, fileErr("unreadable_file", "The first sheet could not be read", "")
 	}
 	return grid, nil
 }

@@ -116,7 +116,7 @@
 			other: { icon: ShoppingBag, color: 'bg-slate-500/10 text-slate-600' }
 		};
 		const cats: LiveCategory[] = [
-			{ key: 'all', name: 'All Products', nameBn: 'সব পণ্য', icon: Zap, color: 'bg-emerald-500/10 text-emerald-600', count: liveProducts.length }
+			{ key: 'all', name: 'All Products', nameBn: '', icon: Zap, color: 'bg-emerald-500/10 text-emerald-600', count: liveProducts.length }
 		];
 		for (const [key, val] of catMap) {
 			const meta = fallbackMeta[key] || { icon: Tag, color: 'bg-slate-500/10 text-slate-600' };
@@ -128,9 +128,7 @@
 	let dynamicAiSuggestions = $derived.by(() => {
 		if (!liveProducts || liveProducts.length === 0) return [];
 		return liveProducts.slice(0, 4).map((p) => ({
-			promptText: i18n.isBangla
-				? `১টি ${p.nameBn || p.name} অর্ডার করতে চাই`
-				: `I want to order 1x ${p.name || p.nameBn}`,
+			promptText: `I want to order 1x ${p.name || p.nameBn}`,
 			label: i18n.isBangla ? p.nameBn || p.name : p.name || p.nameBn,
 			item: p
 		}));
@@ -138,14 +136,14 @@
 
 	function categoryKeyFor(name: string): string {
 		const c = (name || '').toLowerCase();
-		if (/(milk|dairy|egg|দুধ|ডিম|ডেইরি)/.test(c)) return 'dairy';
-		if (/(veg|fruit|produce|fresh|সবজি|ফল)/.test(c)) return 'produce';
-		if (/(bake|bread|bakery|বেকারি|রুটি)/.test(c)) return 'bakery';
-		if (/(drink|beverage|juice|water|পানীয়|জুস)/.test(c)) return 'drinks';
-		if (/(snack|chips|biscuit|chocolate|স্ন্যাকস|বিস্কুট)/.test(c)) return 'snacks';
-		if (/(rice|oil|dal|lentil|spice|flour|cook|চাল|তেল|ডাল|মসলা|আটা)/.test(c)) return 'cooking';
-		if (/(personal|care|soap|shampoo|tooth|সাবান|শ্যাম্পু)/.test(c)) return 'personal';
-		if (/(clean|detergent|home|ডিটারজেন্ট|ক্লিন)/.test(c)) return 'cleaning';
+		if (/(milk|dairy|egg)/.test(c)) return 'dairy';
+		if (/(veg|fruit|produce|fresh)/.test(c)) return 'produce';
+		if (/(bake|bread|bakery)/.test(c)) return 'bakery';
+		if (/(drink|beverage|juice|water)/.test(c)) return 'drinks';
+		if (/(snack|chips|biscuit|chocolate)/.test(c)) return 'snacks';
+		if (/(rice|oil|dal|lentil|spice|flour|cook)/.test(c)) return 'cooking';
+		if (/(personal|care|soap|shampoo|tooth)/.test(c)) return 'personal';
+		if (/(clean|detergent|home)/.test(c)) return 'cleaning';
 		return 'other';
 	}
 
@@ -518,7 +516,7 @@
 
 						<!-- AI Order Trigger Pill -->
 						<button
-							onclick={() => triggerAiOrder(searchQuery || 'অর্ডার করতে চাই')}
+							onclick={() => triggerAiOrder(searchQuery || 'I want to order')}
 							title={t('kazi_ai_autoorder')}
 							class="px-2.5 py-1 rounded-lg bg-gradient-to-r from-purple-600 via-indigo-600 to-emerald-600 hover:from-purple-500 hover:to-emerald-500 text-white font-bold text-[11px] flex items-center gap-1 shadow-sm transition active:scale-95"
 						>
@@ -955,14 +953,14 @@
 											<h4 class="text-xs font-bold text-slate-800 dark:text-slate-100">
 												{i18n.isBangla ? it.product.nameBn : it.product.name}
 											</h4>
-											<p class="text-[10px] text-slate-400">{it.product.unit || '১ প্যাকেট'}</p>
+											<p class="text-[10px] text-slate-400">{it.product.unit || '1 pack'}</p>
 										</div>
 									</div>
 									<div class="text-right">
 										<span class="text-xs font-black text-emerald-600 dark:text-emerald-400">
 											{it.quantity}x • {money(it.product.price * it.quantity)}
 										</span>
-										<span class="text-[9px] text-slate-400 block">{money(it.product.price)}/টি</span>
+										<span class="text-[9px] text-slate-400 block">{money(it.product.price)}/pc</span>
 									</div>
 								</div>
 							{/each}

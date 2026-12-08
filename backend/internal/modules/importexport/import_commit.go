@@ -52,19 +52,19 @@ func (s *Service) Commit(ctx context.Context, a Actor, jobID uuid.UUID, skipInva
 		       jsonb_array_length(rows) AS valid_rows, jsonb_array_length(errors) AS error_count
 		FROM import_jobs WHERE id = ? AND user_id = ?`, jobID, a.UserID).Scan(&job).Error
 	if err != nil || job.ID == uuid.Nil {
-		return nil, fileErr("job_not_found", "Import not found", "ইমপোর্টটি পাওয়া যায়নি")
+		return nil, fileErr("job_not_found", "Import not found", "")
 	}
 	if job.Status != "previewed" {
-		return nil, fileErr("already_processed", "This import was already applied", "এই ইমপোর্ট আগেই প্রয়োগ করা হয়েছে")
+		return nil, fileErr("already_processed", "This import was already applied", "")
 	}
 	if time.Since(job.CreatedAt) > previewTTL {
-		return nil, fileErr("preview_expired", "This preview expired. Upload the file again", "প্রিভিউয়ের সময় শেষ। ফাইলটি আবার আপলোড করুন")
+		return nil, fileErr("preview_expired", "This preview expired. Upload the file again", "")
 	}
 	if job.ErrorCount > 0 && !skipInvalid {
-		return nil, fileErr("has_errors", "Fix the errors or choose to skip invalid rows", "ত্রুটিগুলো ঠিক করুন, অথবা ভুল সারিগুলো বাদ দিয়ে এগোন")
+		return nil, fileErr("has_errors", "Fix the errors or choose to skip invalid rows", "")
 	}
 	if job.ValidRows == 0 {
-		return nil, fileErr("nothing_to_import", "There are no valid rows to import", "ইমপোর্ট করার মতো কোনো সঠিক সারি নেই")
+		return nil, fileErr("nothing_to_import", "There are no valid rows to import", "")
 	}
 
 	async := job.ValidRows > asyncMinRows
@@ -79,7 +79,7 @@ func (s *Service) Commit(ctx context.Context, a Actor, jobID uuid.UUID, skipInva
 		return nil, fmt.Errorf("claim import job: %w", res.Error)
 	}
 	if res.RowsAffected != 1 {
-		return nil, fileErr("already_processed", "This import was already applied", "এই ইমপোর্ট আগেই প্রয়োগ করা হয়েছে")
+		return nil, fileErr("already_processed", "This import was already applied", "")
 	}
 
 	run := func() {
@@ -181,7 +181,7 @@ func runRows[T any](ctx context.Context, s *Service, job jobRecord, upsert func(
 				if rerr != nil {
 					log.Printf("[importexport] job %s row %d: %v", job.ID, rowNo(r), rerr)
 					bt.failed++
-					bt.errs = append(bt.errs, RowError{Row: rowNo(r), Code: "save_failed", En: "This row could not be saved", Bn: "এই সারিটি সেভ করা যায়নি"})
+					bt.errs = append(bt.errs, RowError{Row: rowNo(r), Code: "save_failed", En: "This row could not be saved", Bn: ""})
 					continue
 				}
 				bt.created += one.created

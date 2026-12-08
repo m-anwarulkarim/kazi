@@ -58,14 +58,14 @@ export interface BookingsResponse {
 
 /** Supported SuperApp service vertical slugs and localized labels. */
 export const SERVICE_VERTICALS: { v: string; bn: string; en: string }[] = [
-	{ v: 'home', bn: 'হোম সার্ভিস', en: 'Home' },
-	{ v: 'beauty', bn: 'বিউটি', en: 'Beauty' },
-	{ v: 'laundry', bn: 'লন্ড্রি', en: 'Laundry' },
-	{ v: 'telehealth', bn: 'টেলিহেলথ', en: 'Telehealth' },
-	{ v: 'travel', bn: 'ট্রাভেল', en: 'Travel' },
-	{ v: 'transport', bn: 'ট্রান্সপোর্ট', en: 'Transport' },
-	{ v: 'events', bn: 'ইভেন্ট', en: 'Events' },
-	{ v: 'charity', bn: 'চ্যারিটি', en: 'Charity' }
+	{ v: 'home', bn: '', en: 'Home' },
+	{ v: 'beauty', bn: '', en: 'Beauty' },
+	{ v: 'laundry', bn: '', en: 'Laundry' },
+	{ v: 'telehealth', bn: '', en: 'Telehealth' },
+	{ v: 'travel', bn: '', en: 'Travel' },
+	{ v: 'transport', bn: '', en: 'Transport' },
+	{ v: 'events', bn: '', en: 'Events' },
+	{ v: 'charity', bn: '', en: 'Charity' }
 ];
 
 /** Tailwind badge classes keyed by booking kind. */
@@ -79,52 +79,52 @@ export const kindBadgeClass: Record<string, string> = {
 /** Display labels and badge classes for each unified booking status. */
 export const STATUS_META: Record<string, { bn: string; en: string; cls: string }> = {
 	placed: {
-		bn: 'নতুন',
+		bn: '',
 		en: 'Placed',
 		cls: 'bg-slate-500/10 text-slate-700 dark:text-slate-300 border-slate-500/20'
 	},
 	confirmed: {
-		bn: 'কনফার্মড',
+		bn: '',
 		en: 'Confirmed',
 		cls: 'bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 border-indigo-500/20'
 	},
 	preparing: {
-		bn: 'প্রস্তুতি',
+		bn: '',
 		en: 'Preparing',
 		cls: 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/20'
 	},
 	ready: {
-		bn: 'রেডি',
+		bn: '',
 		en: 'Ready',
 		cls: 'bg-violet-500/10 text-violet-700 dark:text-violet-400 border-violet-500/20'
 	},
 	assigned: {
-		bn: 'রাইডার নিশ্চিত',
+		bn: '',
 		en: 'Rider Assigned',
 		cls: 'bg-cyan-500/10 text-cyan-700 dark:text-cyan-400 border-cyan-500/20'
 	},
 	picked_up: {
-		bn: 'পিকআপ হয়েছে',
+		bn: '',
 		en: 'Picked Up',
 		cls: 'bg-sky-500/10 text-sky-700 dark:text-sky-400 border-sky-500/20'
 	},
 	in_transit: {
-		bn: 'চলমান',
+		bn: '',
 		en: 'In Transit',
 		cls: 'bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-500/20'
 	},
 	delivered: {
-		bn: 'সম্পন্ন',
+		bn: '',
 		en: 'Delivered',
 		cls: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20'
 	},
 	cancelled: {
-		bn: 'বাতিল',
+		bn: '',
 		en: 'Cancelled',
 		cls: 'bg-rose-500/10 text-rose-700 dark:text-rose-400 border-rose-500/20'
 	},
 	refunded: {
-		bn: 'রিফান্ডেড',
+		bn: '',
 		en: 'Refunded',
 		cls: 'bg-orange-500/10 text-orange-700 dark:text-orange-400 border-orange-500/20'
 	}

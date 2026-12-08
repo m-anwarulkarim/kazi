@@ -358,10 +358,10 @@
 				<!-- Status Filter Pills -->
 				<div class="flex items-center gap-1.5 flex-wrap">
 					{#each [
-						{ key: 'pending', bn: 'অপেক্ষমাণ', en: 'Pending' },
-						{ key: 'approved', bn: 'অনুমোদিত', en: 'Approved' },
-						{ key: 'rejected', bn: 'প্রত্যাখ্যাত', en: 'Rejected' },
-						{ key: 'all', bn: 'সবগুলো', en: 'All' }
+						{ key: 'pending', bn: '', en: 'Pending' },
+						{ key: 'approved', bn: '', en: 'Approved' },
+						{ key: 'rejected', bn: '', en: 'Rejected' },
+						{ key: 'all', bn: '', en: 'All' }
 					] as tab}
 						<button
 							type="button"

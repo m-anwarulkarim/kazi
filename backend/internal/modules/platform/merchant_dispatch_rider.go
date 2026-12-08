@@ -20,7 +20,7 @@ import (
 func (h *Handler) MerchantDispatchOrderRider(w http.ResponseWriter, r *http.Request) {
 	orderID, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
-		merchantFixFail(w, http.StatusBadRequest, "invalid_order", "Invalid order ID", "অর্ডার আইডি সঠিক নয়")
+		merchantFixFail(w, http.StatusBadRequest, "invalid_order", "Invalid order ID", "")
 		return
 	}
 	ctx := r.Context()
@@ -34,11 +34,11 @@ func (h *Handler) MerchantDispatchOrderRider(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	if ord.MerchantID == uuid.Nil {
-		merchantFixFail(w, http.StatusNotFound, "not_found", "Order not found", "অর্ডার খুঁজে পাওয়া যায়নি")
+		merchantFixFail(w, http.StatusNotFound, "not_found", "Order not found", "")
 		return
 	}
 	if _, ok := h.merchantFixRoleFor(r, ord.MerchantID); !ok {
-		merchantFixFail(w, http.StatusForbidden, "not_your_order", "This order does not belong to your store", "এই অর্ডারটি আপনার স্টোরের নয়")
+		merchantFixFail(w, http.StatusForbidden, "not_your_order", "This order does not belong to your store", "")
 		return
 	}
 
@@ -83,7 +83,7 @@ func (h *Handler) MerchantDispatchOrderRider(w http.ResponseWriter, r *http.Requ
 	}
 
 	if already != nil {
-		response.Success(w, http.StatusOK, dispatchCoreBi("A rider is already assigned to this order", "এই অর্ডারে ইতিমধ্যে একজন রাইডার অ্যাসাইন করা আছে"),
+		response.Success(w, http.StatusOK, dispatchCoreBi("A rider is already assigned to this order", ""),
 			map[string]interface{}{
 				"assigned": true,
 				"driver":   merchantFixDriverPublic(already.FullName, already.VehicleType, already.VehicleNumber),
@@ -101,7 +101,7 @@ func (h *Handler) MerchantDispatchOrderRider(w http.ResponseWriter, r *http.Requ
 	d := auto.Driver
 	response.Success(w, http.StatusOK, dispatchCoreBi(
 		fmt.Sprintf("Rider %s assigned to order %s", d.FullName, auto.Entity.Label),
-		fmt.Sprintf("রাইডার %s অর্ডার %s-এর জন্য নির্ধারিত হয়েছেন", d.FullName, auto.Entity.Label)),
+		""),
 		map[string]interface{}{
 			"assigned":    true,
 			"driver":      merchantFixDriverPublic(d.FullName, d.VehicleType, d.VehicleNumber),

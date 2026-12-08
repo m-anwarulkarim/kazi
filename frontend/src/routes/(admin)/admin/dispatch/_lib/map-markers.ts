@@ -36,33 +36,32 @@ export function formatLocationAge(ageSec: number | null): string {
 	if (ageSec === null) return t('unknown');
 	if (ageSec < 60) return t('just_now');
 	const m = Math.floor(ageSec / 60);
-	if (m < 60) return bn ? `${formatDigits(m)} মিনিট আগে` : `${m} min ago`;
+	if (m < 60) return `${m} min ago`;
 	const h = Math.floor(m / 60);
-	if (h < 24) return bn ? `${formatDigits(h)} ঘণ্টা আগে` : `${h} h ago`;
+	if (h < 24) return `${h} h ago`;
 	const d = Math.floor(h / 24);
-	return bn ? `${formatDigits(d)} দিন আগে` : `${d} d ago`;
+	return `${d} d ago`;
 }
 
 function statusLabel(status?: string): string {
-	const bn = i18n.isBangla;
-	const map: Record<string, [string, string]> = {
-		pending: ['Pending', 'পেন্ডিং'],
-		confirmed: ['Confirmed', 'কনফার্মড'],
-		preparing: ['Preparing', 'প্রস্তুত হচ্ছে'],
-		ready: ['Ready', 'প্রস্তুত'],
-		picked_up: ['Picked up', 'পিকআপ হয়েছে'],
-		on_the_way: ['On the way', 'পথে'],
-		delivered: ['Delivered', 'ডেলিভারড'],
-		requested: ['Requested', 'অনুরোধ'],
-		accepted: ['Accepted', 'গৃহীত'],
-		driver_arriving: ['Rider arriving', 'রাইডার আসছে'],
-		in_progress: ['In progress', 'চলমান'],
-		placed: ['Placed', 'প্লেসড'],
-		rider_assigned: ['Rider assigned', 'রাইডার অ্যাসাইনড'],
-		in_transit: ['In transit', 'ট্রানজিটে']
+	const map: Record<string, string> = {
+		pending: 'Pending',
+		confirmed: 'Confirmed',
+		preparing: 'Preparing',
+		ready: 'Ready',
+		picked_up: 'Picked up',
+		on_the_way: 'On the way',
+		delivered: 'Delivered',
+		requested: 'Requested',
+		accepted: 'Accepted',
+		driver_arriving: 'Rider arriving',
+		in_progress: 'In progress',
+		placed: 'Placed',
+		rider_assigned: 'Rider assigned',
+		in_transit: 'In transit'
 	};
 	const e = map[(status || '').toLowerCase()];
-	return e ? (bn ? e[1] : e[0]) : escapeHtml(status ?? '');
+	return e ?? escapeHtml(status ?? '');
 }
 
 const AWAITING = '#EF4444';

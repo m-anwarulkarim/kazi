@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { api } from "$lib/api";
-  import { i18n, t } from "$lib/i18n/index.svelte.js";
+  import { t } from "$lib/i18n/index.svelte.js";
   import { toast } from "svelte-sonner";
   import {
     SlidersHorizontal,
@@ -45,7 +45,6 @@
     units: UnitItem[];
   }
 
-  let isBn = $derived(i18n.isBangla);
   let activeTab = $state<"filters" | "units">("filters");
   let loading = $state(true);
 
@@ -54,20 +53,17 @@
 
   // New filter form
   let fLabel = $state("");
-  let fLabelBn = $state("");
   let fType = $state<"dietary" | "attribute" | "sort">("dietary");
   let fTagValue = $state("");
   let fSaving = $state(false);
 
   // New unit group / unit forms
   let gName = $state("");
-  let gNameBn = $state("");
   let gSaving = $state(false);
 
   let uGroupId = $state("");
   let uCode = $state("");
   let uLabel = $state("");
-  let uLabelBn = $state("");
   let uSaving = $state(false);
 
   async function loadAll() {
@@ -94,7 +90,7 @@
     try {
       const res = await api.post<CatalogFilter>("/admin/catalog-meta/filters", {
         label: fLabel.trim(),
-        label_bn: fLabelBn.trim(),
+        label_bn: "",
         filter_type: fType,
         tag_value: fTagValue.trim(),
         sort_order: (filters.length + 1) * 10,
@@ -102,7 +98,6 @@
       if (res.success) {
         toast.success(t('ui_filter_added'));
         fLabel = "";
-        fLabelBn = "";
         fTagValue = "";
         await loadAll();
       } else {
@@ -138,13 +133,12 @@
     try {
       const res = await api.post("/admin/catalog-meta/unit-groups", {
         name: gName.trim(),
-        name_bn: gNameBn.trim(),
+        name_bn: "",
         sort_order: (unitGroups.length + 1) * 10,
       });
       if (res.success) {
         toast.success(t('ui_unit_group_created'));
         gName = "";
-        gNameBn = "";
         await loadAll();
       } else {
         toast.error(res.error || "Failed");
@@ -163,13 +157,12 @@
         group_id: uGroupId,
         code: uCode.trim(),
         label: uLabel.trim(),
-        label_bn: uLabelBn.trim(),
+        label_bn: "",
       });
       if (res.success) {
         toast.success(t('ui_unit_added'));
         uCode = "";
         uLabel = "";
-        uLabelBn = "";
         await loadAll();
       } else {
         toast.error(res.error || "Failed");
@@ -247,23 +240,13 @@
           {t('ui_add_new_filter')}
         </h2>
         <div class="space-y-1">
-          <label for="f-label" class="text-[11px] font-bold text-slate-600">Label (English)</label>
+          <label for="f-label" class="text-[11px] font-bold text-slate-600">Label</label>
           <input
             id="f-label"
             type="text"
             required
             bind:value={fLabel}
             placeholder="e.g. Halal, Kosher, Gluten-Free"
-            class="w-full h-9 px-3 rounded-xl text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
-          />
-        </div>
-        <div class="space-y-1">
-          <label for="f-label-bn" class="text-[11px] font-bold text-slate-600">Label (Bangla)</label>
-          <input
-            id="f-label-bn"
-            type="text"
-            bind:value={fLabelBn}
-            placeholder="যেমন: হালাল"
             class="w-full h-9 px-3 rounded-xl text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
           />
         </div>
@@ -364,12 +347,6 @@
             placeholder="Group Name (e.g. Weight, Meal & Set)"
             class="w-full h-9 px-3 rounded-xl text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
           />
-          <input
-            type="text"
-            bind:value={gNameBn}
-            placeholder="বাংলা নাম (যেমন: ওজন)"
-            class="w-full h-9 px-3 rounded-xl text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
-          />
           <button
             type="submit"
             disabled={gSaving}
@@ -411,12 +388,6 @@
               class="w-full h-9 px-3 rounded-xl text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
             />
           </div>
-          <input
-            type="text"
-            bind:value={uLabelBn}
-            placeholder="বাংলা লেবেল (যেমন: গ্রাম)"
-            class="w-full h-9 px-3 rounded-xl text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
-          />
           <button
             type="submit"
             disabled={uSaving}

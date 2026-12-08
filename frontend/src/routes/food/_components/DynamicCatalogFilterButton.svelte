@@ -154,17 +154,17 @@
         {@const sections = [
           {
             key: "dietary",
-            title: isBn ? "ডায়েটারি ও হালাল অপশন" : "Dietary & Halal Options",
+            title: "Dietary & Halal Options",
             items: filters.filter((f) => f.filter_type === "dietary"),
           },
           {
             key: "attribute",
-            title: isBn ? "অ্যালার্জেন ও প্রেফারেন্স" : "Allergens & Preferences",
+            title: "Allergens & Preferences",
             items: filters.filter((f) => f.filter_type === "attribute"),
           },
           {
             key: "sort",
-            title: isBn ? "সর্ট ও হাইলাইটস" : "Sort & Highlights",
+            title: "Sort & Highlights",
             items: filters.filter((f) => f.filter_type === "sort"),
           },
         ].filter((s) => s.items.length > 0)}

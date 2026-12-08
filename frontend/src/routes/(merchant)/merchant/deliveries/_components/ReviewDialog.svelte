@@ -27,10 +27,10 @@
 	const rows = $derived<Array<[string, string, string?]>>([
 		[t('otype_pickup'), summary.store],
 		[t('ref_col_customer'), `${summary.receiver} · ${summary.phone}`],
-		[t('dropoff_155'), summary.address, summary.pinMayNotMatch ? tr('Check that the pin matches this address.', 'পিন এই ঠিকানার সঙ্গে মিলছে কি না দেখে নিন।') : undefined],
-		[t('co_step_payment'), summary.cashToCollect === null ? tr('Already paid — no cash', 'আগেই পরিশোধ — নগদ নেই') : `${t('rider_collects')} ${money(summary.cashToCollect)}`],
+		[t('dropoff_155'), summary.address, summary.pinMayNotMatch ? 'Check that the pin matches this address.' : undefined],
+		[t('co_step_payment'), summary.cashToCollect === null ? 'Already paid — no cash' : `${t('rider_collects')} ${money(summary.cashToCollect)}`],
 		[t('parcel'), `${summary.parcel} · ${summary.vehicle}`],
-		...(summary.scheduledLabel ? ([[tr('Pickup time', 'পিকআপের সময়'), summary.scheduledLabel]] as Array<[string, string]>) : []),
+		...(summary.scheduledLabel ? ([['Pickup time', summary.scheduledLabel]] as Array<[string, string]>) : []),
 		...(summary.notes ? ([[t('note_33'), summary.notes]] as Array<[string, string]>) : []),
 		[t('assigned_rider'), summary.rider]
 	]);
@@ -41,7 +41,7 @@
 	tone="info"
 	{busy}
 	title={t('review_and_book')}
-	confirmLabel={summary.scheduledLabel ? tr('Schedule delivery', 'ডেলিভারি শিডিউল করুন') : tr('Send delivery', 'ডেলিভারি পাঠান')}
+	confirmLabel={summary.scheduledLabel ? 'Schedule delivery' : 'Send delivery'}
 	cancelLabel={t('co_edit')}
 	{onconfirm}
 	{oncancel}
@@ -71,7 +71,7 @@
 	</dl>
 	<p class="text-[11px] text-muted-foreground">
 		{summary.scheduledLabel
-			? tr('A delivery partner is assigned shortly before the pickup time.', 'পিকআপের সময়ের একটু আগে কুরিয়ার / ডেলিভারি বয় নির্ধারিত হবে।')
-			: tr('The nearest online delivery partner is assigned right away after you confirm.', 'কনফার্ম করলেই কাছের অনলাইন কুরিয়ার / ডেলিভারি বয়কে সঙ্গে সঙ্গে নির্ধারণ করা হবে।')}
+			? 'A delivery partner is assigned shortly before the pickup time.'
+			: 'The nearest online delivery partner is assigned right away after you confirm.'}
 	</p>
 </ConfirmDialog>

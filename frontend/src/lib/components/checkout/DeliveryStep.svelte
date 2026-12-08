@@ -348,25 +348,25 @@
 							{
 								value: 'meet_at_door',
 								titleEn: 'Meet at Door',
-								titleBn: 'দরজায় দেখা করুন',
+								titleBn: '',
 								descEn: 'OTP code verification',
-								descBn: 'OTP কোড দিয়ে গ্রহণ',
+								descBn: '',
 								Icon: DoorOpen
 							},
 							{
 								value: 'meet_outside',
 								titleEn: 'Meet Outside',
-								titleBn: 'বাইরে দেখা করুন',
+								titleBn: '',
 								descEn: 'Meet rider at gate/curb',
-								descBn: 'গেট/রাস্তায় OTP দিয়ে গ্রহণ',
+								descBn: '',
 								Icon: User
 							},
 							{
 								value: 'leave_at_door',
 								titleEn: 'Leave at Door',
-								titleBn: 'দরজায় রেখে যান',
+								titleBn: '',
 								descEn: 'Photo proof · No OTP',
-								descBn: 'ছবি প্রমাণ · OTP লাগবে না',
+								descBn: '',
 								Icon: Package
 							}
 						] as const as opt}

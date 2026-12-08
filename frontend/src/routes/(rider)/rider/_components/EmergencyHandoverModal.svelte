@@ -50,36 +50,36 @@
   const INCIDENT_REASONS = [
     {
       id: "sudden_illness",
-      label: "Sudden Illness", labelBn: "আকস্মিক অসুস্থতা",
-      desc: "Fever, dizziness, acute pain", descBn: "জ্বর, মাথা ঘোরা, পেটের সমস্যা ইত্যাদি",
+      label: "Sudden Illness", labelBn: '',
+      desc: "Fever, dizziness, acute pain", descBn: '',
       icon: HeartPulse,
       color: "text-rose-500 bg-rose-50 border-rose-200"
     },
     {
       id: "accident",
-      label: "Road Accident", labelBn: "সড়ক দুর্ঘটনা",
-      desc: "Bike crash or road incident", descBn: "বাইক ক্র্যাশ বা রাস্তায় অপ্রত্যাশিত দুর্ঘটনা",
+      label: "Road Accident", labelBn: '',
+      desc: "Bike crash or road incident", descBn: '',
       icon: AlertTriangle,
       color: "text-amber-600 bg-amber-50 border-amber-200"
     },
     {
       id: "vehicle_breakdown",
-      label: "Vehicle Breakdown", labelBn: "যানবাহন বিকল",
-      desc: "Flat tire, engine or chain failure", descBn: "চাকা পাংচার, ইঞ্জিন বা চেইন সমস্যা",
+      label: "Vehicle Breakdown", labelBn: '',
+      desc: "Flat tire, engine or chain failure", descBn: '',
       icon: Wrench,
       color: "text-orange-500 bg-orange-50 border-orange-200"
     },
     {
       id: "physical_injury",
-      label: "Physical Injury", labelBn: "শারীরিক আঘাত",
-      desc: "Unable to ride, needs medical care", descBn: "চলাচলে অক্ষমতা বা চিকিৎসা প্রয়োজন",
+      label: "Physical Injury", labelBn: '',
+      desc: "Unable to ride, needs medical care", descBn: '',
       icon: ShieldAlert,
       color: "text-red-600 bg-red-50 border-red-200"
     },
     {
       id: "other",
-      label: "Other Emergency", labelBn: "অন্যান্য জরুরি কারণ",
-      desc: "Family or critical personal matter", descBn: "পারিবারিক বা বিশেষ জরুরি পরিস্থিতি",
+      label: "Other Emergency", labelBn: '',
+      desc: "Family or critical personal matter", descBn: '',
       icon: HelpCircle,
       color: "text-slate-600 bg-slate-50 border-slate-200"
     }

@@ -52,7 +52,7 @@
         ? 'bg-[#5B4DFF]/10 text-[#5B4DFF] dark:bg-indigo-500/20 dark:text-indigo-300'
         : 'bg-slate-200/80 dark:bg-slate-800 text-slate-600 dark:text-slate-400'}"
     >
-      {formatNumber(totalCount)}{isBn ? "টি" : ""}
+      {formatNumber(totalCount)}{""}
     </span>
   </button>
 
@@ -74,7 +74,7 @@
         ? 'bg-[#5B4DFF]/10 text-[#5B4DFF] dark:bg-indigo-500/20 dark:text-indigo-300'
         : 'bg-slate-200/80 dark:bg-slate-800 text-slate-600 dark:text-slate-400'}"
     >
-      {formatNumber(globalTotalCount)}{isBn ? "টি" : ""}
+      {formatNumber(globalTotalCount)}{""}
     </span>
   </button>
 

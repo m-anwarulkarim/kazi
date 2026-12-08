@@ -125,7 +125,7 @@ func (h *Handler) AdminAssignRider(w http.ResponseWriter, r *http.Request) {
 	driverID, perr := uuid.Parse(strings.TrimSpace(req.DriverID))
 	if perr != nil {
 		dispatchCoreFail(w, "assign", dispatchCoreErr(http.StatusBadRequest, "invalid_driver_id",
-			"Select a valid rider", "সঠিক রাইডার নির্বাচন করুন"))
+			"Select a valid rider", ""))
 		return
 	}
 	provided, expected, err := dispatchCoreExpected(req.ExpectedDriverID)
@@ -149,7 +149,7 @@ func (h *Handler) AdminAssignRider(w http.ResponseWriter, r *http.Request) {
 
 	response.Success(w, http.StatusOK, dispatchCoreBi(
 		fmt.Sprintf("Rider %s assigned", res.Driver.FullName),
-		fmt.Sprintf("রাইডার %s অ্যাসাইন হয়েছেন", res.Driver.FullName)), map[string]interface{}{
+		""), map[string]interface{}{
 		"entity_type":        eType,
 		"entity_id":          entityID,
 		"driver":             dispatchCoreDriverPayload(res.Driver),
@@ -213,7 +213,7 @@ func (h *Handler) AdminAutoAssignRider(w http.ResponseWriter, r *http.Request) {
 
 	response.Success(w, http.StatusOK, dispatchCoreBi(
 		fmt.Sprintf("Rider %s auto-assigned", res.Driver.FullName),
-		fmt.Sprintf("রাইডার %s অটো-অ্যাসাইন হয়েছেন", res.Driver.FullName)), map[string]interface{}{
+		""), map[string]interface{}{
 		"entity_type":        eType,
 		"entity_id":          entityID,
 		"driver":             dispatchCoreDriverPayload(res.Driver),
@@ -266,7 +266,7 @@ func (h *Handler) AdminUnassignRider(w http.ResponseWriter, r *http.Request) {
 			"forced":             res.ForcedBack,
 		})
 	}
-	response.Success(w, http.StatusOK, dispatchCoreBi("Rider removed", "রাইডার সরানো হয়েছে"), map[string]interface{}{
+	response.Success(w, http.StatusOK, dispatchCoreBi("Rider removed", ""), map[string]interface{}{
 		"entity_type":        eType,
 		"entity_id":          entityID,
 		"previous_driver_id": res.PrevDriver,

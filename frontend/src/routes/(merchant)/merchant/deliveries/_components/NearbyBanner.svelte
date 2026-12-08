@@ -56,18 +56,18 @@
 				<Radio class="w-4 h-4 shrink-0 {hasOnline ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}" aria-hidden="true" />
 				<span class="flex-1 text-xs sm:text-sm font-bold {hasOnline ? 'text-emerald-900 dark:text-emerald-200' : 'text-amber-900 dark:text-amber-200'}">
 					{#if hasOnline}
-						{tr(`${nearby.online_count} delivery partners online`, `${formatNumber(nearby.online_count)} জন কুরিয়ার / ডেলিভারি বয় অনলাইন`)}
+						{`${nearby.online_count} delivery partners online`}
 						{#if nearby.nearest_distance_km !== null}
 							<span class="font-semibold"> · {t('nearest')} {km(nearby.nearest_distance_km)}</span>
 						{/if}
 						{#if nearby.eta_minutes !== null}
-							<span class="font-semibold"> · {tr(`pickup in ~${nearby.eta_minutes} min`, `পিকআপে ~${formatNumber(nearby.eta_minutes)} মি.`)}</span>
+							<span class="font-semibold"> · {`pickup in ~${nearby.eta_minutes} min`}</span>
 						{/if}
 						{#if selectedRiderId}
 							{@const sel = onlineRiders.find((r) => r.id === selectedRiderId)}
 							<span class="ml-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-primary text-primary-foreground text-[11px] font-bold">
 								<Check class="w-3 h-3" />
-								{tr(`Assigned to ${sel?.name || 'Delivery Partner'}`, `${sel?.name || 'ডেলিভারি বয়'} নির্বাচিত`)}
+								{`Assigned to ${sel?.name || 'Delivery Partner'}`}
 							</span>
 						{/if}
 					{:else}
@@ -96,7 +96,7 @@
 						<div class="p-3 rounded-xl bg-card border border-violet-200 dark:border-violet-800">
 							<div class="text-[11px] font-bold text-violet-800 dark:text-violet-300">{t('pickup_in_about')}</div>
 							<div class="text-xl font-black text-violet-950 dark:text-violet-200">
-								{nearby.eta_minutes !== null ? tr(`${nearby.eta_minutes} min`, `${formatNumber(nearby.eta_minutes)} মি.`) : '—'}
+								{nearby.eta_minutes !== null ? `${nearby.eta_minutes} min` : '—'}
 							</div>
 						</div>
 					</div>

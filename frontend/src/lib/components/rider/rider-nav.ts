@@ -55,17 +55,17 @@ export function getRiderMainNavItems(pendingCashout?: number): RiderNavItem[] {
 			isLive: true
 		},
 		{
-			title: isBn ? 'কম্বাইন মাল্টি-স্টপ' : 'Combine Runs',
+			title: 'Combine Runs',
 			href: '/rider/combine-orders',
 			icon: ShoppingBasket,
-			badge: isBn ? 'মাল্টি' : 'Multi',
+			badge: 'Multi',
 			badgeType: 'bonus'
 		},
 		{
 			title: 'Shop for Me',
 			href: '/rider/shop-for-me',
 			icon: ClipboardCheck,
-			badge: isBn ? 'শপার' : 'Shop',
+			badge: 'Shop',
 			badgeType: 'ai'
 		},
 		{

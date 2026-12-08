@@ -81,7 +81,7 @@
 		port = preset.port;
 		encryption = preset.encryption;
 		enabled = true;
-		toast.info(`${preset.name} প্রিসেট সেট করা হয়েছে`);
+		toast.info(`${preset.name} preset applied`);
 	}
 
 	async function loadSettings() {
@@ -158,14 +158,14 @@
 			lastTestResult = null;
 			const res = await api.post('/admin/email/test', { to: testEmailTo.trim() });
 			if (res.success) {
-				lastTestResult = { ok: true, msg: `${testEmailTo.trim()} ঠিকানায় টেস্ট ইমেইল সফলভাবে পাঠানো হয়েছে!` };
+				lastTestResult = { ok: true, msg: `Test email sent successfully to ${testEmailTo.trim()}!` };
 				toast.success(t('p4_toast_7dbebf0c'));
 			} else {
-				lastTestResult = { ok: false, msg: res.message || 'টেস্ট ইমেইল পাঠানো যায়নি' };
-				toast.error(res.message || 'টেস্ট ইমেইল ব্যর্থ');
+				lastTestResult = { ok: false, msg: res.message || 'Could not send test email' };
+				toast.error(res.message || 'Test email failed');
 			}
 		} catch (err: any) {
-			const msg = err?.message || 'SMTP সার্ভারের সাথে সংযোগ করা যায়নি';
+			const msg = err?.message || 'Could not connect to SMTP server';
 			lastTestResult = { ok: false, msg };
 			toast.error(msg);
 		} finally {
@@ -177,7 +177,7 @@
 </script>
 
 <svelte:head>
-	<title>SMTP ইমেইল সেটিংস | KAZI Admin</title>
+	<title>SMTP Email Settings | KAZI Admin</title>
 </svelte:head>
 
 <div class="space-y-6 max-w-5xl mx-auto pb-16">
@@ -192,20 +192,20 @@
 			<div>
 				<div class="flex items-center gap-2">
 					<h1 class="text-xl font-black text-slate-900 dark:text-white tracking-tight">
-						SMTP ইমেইল কনফিগারেশন
+						SMTP Email Configuration
 					</h1>
 					{#if isConfigured}
 						<Badge class="bg-emerald-50 text-emerald-700 border-emerald-200 text-[10px] font-bold">
-							<CheckCircle2 class="w-3 h-3 mr-1" /> সক্রিয়
+							<CheckCircle2 class="w-3 h-3 mr-1" /> Active
 						</Badge>
 					{:else}
 						<Badge class="bg-amber-50 text-amber-700 border-amber-200 text-[10px] font-bold">
-							<AlertCircle class="w-3 h-3 mr-1" /> কনফিগার বাকি
+							<AlertCircle class="w-3 h-3 mr-1" /> Not Configured
 						</Badge>
 					{/if}
 				</div>
 				<p class="text-xs text-slate-500 mt-0.5">
-					Gmail, cPanel, Zoho বা যেকোনো SMTP সার্ভার দিয়ে ওয়েলকাম মেইল ও অর্ডার কনফার্মেশন পাঠান
+					Send welcome emails and order confirmations via Gmail, cPanel, Zoho, or any SMTP server
 				</p>
 			</div>
 		</div>
@@ -214,7 +214,7 @@
 	{#if loading}
 		<div class="py-20 text-center space-y-3">
 			<Loader2 class="w-8 h-8 text-[#5B4DFF] animate-spin mx-auto" />
-			<p class="text-xs text-slate-500">SMTP সেটিংস লোড হচ্ছে...</p>
+			<p class="text-xs text-slate-500">Loading SMTP settings...</p>
 		</div>
 	{:else}
 		<!-- Quick Provider Presets -->
@@ -222,7 +222,7 @@
 			<CardContent class="p-4 space-y-2.5">
 				<div class="flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-slate-300">
 					<Sparkles class="w-3.5 h-3.5 text-[#5B4DFF]" />
-					<span>কুইক SMTP প্রিসেট (১ ক্লিকে Host ও Port সেট করুন)</span>
+					<span>Quick SMTP Presets (Set Host & Port in 1 click)</span>
 				</div>
 				<div class="flex flex-wrap gap-2">
 					{#each PRESETS as preset}
@@ -248,11 +248,11 @@
 						<div class="flex items-center justify-between">
 							<CardTitle class="text-sm font-black flex items-center gap-2">
 								<Server class="w-4 h-4 text-[#5B4DFF]" />
-								<span>SMTP সার্ভার বিবরণ</span>
+								<span>SMTP Server Details</span>
 							</CardTitle>
 							<div class="flex items-center gap-2">
 								<span class="text-xs font-bold {enabled ? 'text-emerald-600' : 'text-slate-400'}">
-									{enabled ? 'ইমেইল চালু' : 'ইমেইল বন্ধ'}
+									{enabled ? 'Email Enabled' : 'Email Disabled'}
 								</span>
 								<Switch bind:checked={enabled} />
 							</div>
@@ -304,7 +304,7 @@
 							<div class="sm:col-span-2 space-y-1.5">
 								<label for="smtp_user" class="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1">
 									<User class="w-3.5 h-3.5 text-slate-400" />
-									<span>SMTP Username (ইমেইল)</span>
+									<span>SMTP Username (Email)</span>
 								</label>
 								<Input
 									id="smtp_user"
@@ -322,7 +322,7 @@
 									<span>SMTP Password / App Password</span>
 								</span>
 								{#if hasSavedPassword}
-									<span class="text-[10px] text-emerald-600 font-bold">পাসওয়ার্ড সংরক্ষিত আছে (না বদলালে খালি রাখুন)</span>
+									<span class="text-[10px] text-emerald-600 font-bold">Password saved (leave blank to keep unchanged)</span>
 								{/if}
 							</label>
 							<div class="relative">
@@ -330,7 +330,7 @@
 									id="smtp_pass"
 									type={showPassword ? 'text' : 'password'}
 									bind:value={password}
-									placeholder={hasSavedPassword ? '••••••••••••••••' : '১৬ অক্ষরের App Password বা SMTP পাসওয়ার্ড'}
+									placeholder={hasSavedPassword ? '••••••••••••••••' : '16-character App Password or SMTP password'}
 									class="rounded-xl text-sm pr-10"
 								/>
 								<button
@@ -350,7 +350,7 @@
 						<div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-slate-100 dark:border-slate-800">
 							<div class="space-y-1.5">
 								<label for="from_name" class="text-xs font-bold text-slate-700 dark:text-slate-300">
-									প্রেরকের নাম (From Name)
+									From Name
 								</label>
 								<Input
 									id="from_name"
@@ -361,7 +361,7 @@
 							</div>
 							<div class="space-y-1.5">
 								<label for="from_email" class="text-xs font-bold text-slate-700 dark:text-slate-300">
-									প্রেরকের ইমেইল (From Email)
+									From Email
 								</label>
 								<Input
 									id="from_email"
@@ -380,28 +380,28 @@
 					<CardHeader class="pb-3 border-b border-slate-100 dark:border-slate-800">
 						<CardTitle class="text-sm font-black flex items-center gap-2">
 							<Bell class="w-4 h-4 text-[#5B4DFF]" />
-							<span>স্বয়ংক্রিয় ইমেইল ট্রিগার</span>
+							<span>Automated Email Triggers</span>
 						</CardTitle>
 					</CardHeader>
 					<CardContent class="p-5 space-y-4">
 						<div class="flex items-center justify-between gap-4">
 							<div>
-								<p class="text-xs font-bold text-slate-900 dark:text-white">নতুন ইউজার ওয়েলকাম মেইল</p>
-								<p class="text-[11px] text-slate-500">কাস্টমার ইমেইল দিয়ে রেজিস্টার করলে স্বয়ংক্রিয় স্বাগতম মেইল যাবে</p>
+								<p class="text-xs font-bold text-slate-900 dark:text-white">New User Welcome Email</p>
+								<p class="text-[11px] text-slate-500">Automatically send a welcome email when a customer registers with email</p>
 							</div>
 							<Switch bind:checked={sendWelcome} />
 						</div>
 						<div class="flex items-center justify-between gap-4 pt-3 border-t border-slate-100 dark:border-slate-800">
 							<div>
-								<p class="text-xs font-bold text-slate-900 dark:text-white">অর্ডার কনফার্মেশন ও ইনভয়েস</p>
-								<p class="text-[11px] text-slate-500">অর্ডার প্লেস হলে আইটেম তালিকা ও মোট বিলসহ ইমেইল রসিদ যাবে</p>
+								<p class="text-xs font-bold text-slate-900 dark:text-white">Order Confirmation & Invoice</p>
+								<p class="text-[11px] text-slate-500">Send an email receipt with itemized list and total bill when an order is placed</p>
 							</div>
 							<Switch bind:checked={sendOrderConfirmation} />
 						</div>
 						<div class="flex items-center justify-between gap-4 pt-3 border-t border-slate-100 dark:border-slate-800">
 							<div>
-								<p class="text-xs font-bold text-slate-900 dark:text-white">অর্ডার স্ট্যাটাস আপডেট</p>
-								<p class="text-[11px] text-slate-500">ডেলিভারি সম্পন্ন হলে স্ট্যাটাস নোটিফিকেশন ইমেইল</p>
+								<p class="text-xs font-bold text-slate-900 dark:text-white">Order Status Updates</p>
+								<p class="text-[11px] text-slate-500">Send status notification email when delivery is completed</p>
 							</div>
 							<Switch bind:checked={sendStatusUpdates} />
 						</div>
@@ -416,10 +416,10 @@
 					>
 						{#if saving}
 							<Loader2 class="w-4 h-4 mr-2 animate-spin" />
-							সংরক্ষণ হচ্ছে...
+							Saving...
 						{:else}
 							<Save class="w-4 h-4 mr-2" />
-							SMTP সেটিংস সেভ করুন
+							Save SMTP Settings
 						{/if}
 					</Button>
 				</div>
@@ -431,16 +431,16 @@
 					<CardHeader class="pb-3 border-b border-slate-100 dark:border-slate-800">
 						<CardTitle class="text-sm font-black flex items-center gap-2">
 							<Send class="w-4 h-4 text-emerald-600" />
-							<span>লাইভ টেস্ট ইমেইল পাঠান</span>
+							<span>Send Live Test Email</span>
 						</CardTitle>
 					</CardHeader>
 					<CardContent class="p-5 space-y-3">
 						<p class="text-xs text-slate-500 leading-relaxed">
-							আগে বাম দিকের ফর্ম থেকে SMTP তথ্য সেভ করুন, তারপর নিচে একটি ইমেইল দিয়ে সংযোগ যাচাই করুন।
+							Save your SMTP settings on the left first, then enter an email below to verify the connection.
 						</p>
 						<div class="space-y-1.5">
 							<label for="test_to" class="text-xs font-bold text-slate-700 dark:text-slate-300">
-								প্রাপকের ইমেইল
+								Recipient Email
 							</label>
 							<Input
 								id="test_to"
@@ -458,10 +458,10 @@
 						>
 							{#if testing}
 								<Loader2 class="w-4 h-4 mr-1.5 animate-spin" />
-								পাঠানো হচ্ছে...
+								Sending...
 							{:else}
 								<Mail class="w-4 h-4 mr-1.5" />
-								টেস্ট ইমেইল পাঠান
+								Send Test Email
 							{/if}
 						</Button>
 
@@ -480,13 +480,13 @@
 					<CardContent class="p-5 space-y-3">
 						<div class="flex items-center gap-2 text-xs font-black text-indigo-900 dark:text-indigo-200">
 							<ShieldCheck class="w-4 h-4 text-[#5B4DFF]" />
-							<span>Gmail SMTP সেটআপ গাইড</span>
+							<span>Gmail SMTP Setup Guide</span>
 						</div>
 						<ol class="text-[11px] text-slate-600 dark:text-slate-300 space-y-1.5 list-decimal list-inside leading-relaxed">
-							<li>আপনার Google Account-এ <strong>2-Step Verification</strong> চালু করুন।</li>
-							<li><strong>Security → App Passwords</strong> থেকে একটি নতুন ১৬-অক্ষরের পাসওয়ার্ড তৈরি করুন।</li>
-							<li>Host: <code>smtp.gmail.com</code>, Port: <code>587</code>, Encryption: <code>STARTTLS</code> দিন।</li>
-							<li>Username-এ আপনার Gmail এবং Password-এ ১৬-অক্ষরের App Password বসিয়ে সেভ করুন।</li>
+							<li>Enable <strong>2-Step Verification</strong> on your Google Account.</li>
+							<li>Go to <strong>Security → App Passwords</strong> and generate a new 16-character password.</li>
+							<li>Set Host: <code>smtp.gmail.com</code>, Port: <code>587</code>, Encryption: <code>STARTTLS</code>.</li>
+							<li>Enter your Gmail as Username and the 16-character App Password as Password, then save.</li>
 						</ol>
 					</CardContent>
 				</Card>

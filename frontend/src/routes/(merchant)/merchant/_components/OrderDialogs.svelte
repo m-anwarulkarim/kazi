@@ -21,7 +21,7 @@
 	open={a !== null}
 	tone="info"
 	busy={a ? actions.isBusy(a.id) : false}
-	title={tr(`Accept order #${a?.order_number ?? ''}?`, `অর্ডার #${a?.order_number ?? ''} গ্রহণ করবেন?`)}
+	title={`Accept order #${a?.order_number ?? ''}?`}
 	confirmLabel={t('accept_order')}
 	onconfirm={() => actions.confirmAccept()}
 	oncancel={() => actions.cancelAccept()}

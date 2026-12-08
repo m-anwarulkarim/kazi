@@ -245,11 +245,7 @@
 							{/each}
 						</div>
 						<p class="text-center text-xs text-slate-500">
-							{#if i18n.isBangla}
-								{#if rating === 1}খুব খারাপ{:else if rating === 2}খারাপ{:else if rating === 3}ঠিক আছে{:else if rating === 4}ভালো{:else if rating === 5}অসাধারণ!{:else}রেটিং দিন{/if}
-							{:else}
-								{#if rating === 1}Very Bad{:else if rating === 2}Poor{:else if rating === 3}Okay{:else if rating === 4}Good{:else if rating === 5}Excellent!{:else}Tap a star to rate{/if}
-							{/if}
+							{#if rating === 1}Very Bad{:else if rating === 2}Poor{:else if rating === 3}Okay{:else if rating === 4}Good{:else if rating === 5}Excellent!{:else}Tap a star to rate{/if}
 						</p>
 
 						<textarea

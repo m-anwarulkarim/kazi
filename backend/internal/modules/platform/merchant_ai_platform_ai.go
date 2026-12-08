@@ -160,9 +160,9 @@ func (h *Handler) MealPlan(w http.ResponseWriter, r *http.Request) {
 
 	planText := ""
 	auditStatus := "fallback"
-	prompt := fmt.Sprintf("Create a concise Bengali %d-day meal plan for goal=%s, dietary=%s, budget=৳%.0f using popular Bangladeshi dishes.", req.Days, req.Goal, req.Dietary, req.BudgetBDT)
+	prompt := fmt.Sprintf("Create a concise %d-day meal plan for goal=%s, dietary=%s, budget=BDT %.0f using popular local dishes.", req.Days, req.Goal, req.Dietary, req.BudgetBDT)
 	if h.ai != nil {
-		gen, err := h.ai.GenerateContent(aimod.WithSkipAudit(r.Context()), prompt, "You are KAZI SuperApp AI Nutrition & Meal Planner in Bengali. Be practical, concise, and helpful.")
+		gen, err := h.ai.GenerateContent(aimod.WithSkipAudit(r.Context()), prompt, "You are KAZI SuperApp AI Nutrition & Meal Planner. Be practical, concise, and helpful.")
 		if err == nil && gen != "" {
 			planText = gen
 			auditStatus = "success"
@@ -171,7 +171,7 @@ func (h *Handler) MealPlan(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if planText == "" {
-		planText = fmt.Sprintf("আপনার %d দিনের (%s) মিল প্ল্যান তৈরি হয়েছে — দৈনিক আনুমানিক বাজেট ৳%.0f। নিচের রেডি-টু-কার্ট আইটেমগুলো সরাসরি অর্ডার করতে পারবেন।", req.Days, req.Goal, req.BudgetBDT/float64(req.Days))
+		planText = fmt.Sprintf("Your %d-day (%s) meal plan is ready with an estimated daily budget of BDT %.0f. You can order the ready-to-cart items below directly.", req.Days, req.Goal, req.BudgetBDT/float64(req.Days))
 	}
 
 	h.recordAIAuditFull(r, aiAuditMeta{
@@ -230,10 +230,10 @@ func (h *Handler) ReviewSummary(w http.ResponseWriter, r *http.Request) {
 	if len(revs) > 0 {
 		avg = sum / float64(len(revs))
 	}
-	summary := "গ্রাহকদের রিভিউ অনুযায়ী খাবারের মান ও প্যাকেজিং সন্তোষজনক এবং ডেলিভারি সময়মতো সম্পন্ন হয়েছে।"
+	summary := "Based on customer reviews, food quality and packaging are satisfactory and deliveries arrive on time."
 	auditStatus := "fallback"
 	if len(revs) == 0 {
-		summary = "এই রেস্তোরাঁয় এখনো কোনো রিভিউ যুক্ত হয়নি — প্রথম রিভিউ দিয়ে অন্যদের Help করুন!"
+		summary = "This restaurant has no reviews yet — be the first to leave a review and help others!"
 	} else if h.ai != nil && len(comments) > 0 {
 		joined := strings.Join(comments, " | ")
 		gen, err := h.ai.Summarize(aimod.WithSkipAudit(r.Context()), "Summarize these restaurant customer reviews in 2 concise Bengali sentences: "+joined, 180)
@@ -285,11 +285,11 @@ func (h *Handler) AdminNLQuery(w http.ResponseWriter, r *http.Request) {
 
 	gmvBDT := float64(kpis.TotalGMVPaisa) / 100.0
 	contextStr := fmt.Sprintf(
-		"Live KAZI SuperApp DB Metrics: TotalOrders=%d, DeliveredOrders=%d, DeliveredGMV=৳%.2f, Merchants=%d, Users=%d, ActiveDrivers=%d.",
+		"Live KAZI SuperApp DB Metrics: TotalOrders=%d, DeliveredOrders=%d, DeliveredGMV=BDT %.2f, Merchants=%d, Users=%d, ActiveDrivers=%d.",
 		kpis.TotalOrders, kpis.DeliveredCount, gmvBDT, kpis.TotalMerchants, kpis.TotalUsers, kpis.ActiveDrivers,
 	)
 
-	answer := fmt.Sprintf("লাইভ ডাটাবেজ বিশ্লেষণ: মোট অর্ডার %dটি (সম্পন্ন %dটি), মোট GMV ৳%.2f, মার্চেন্ট %dটি, ইউজার %d জন এবং সক্রিয় রাইডার %d জন।",
+	answer := fmt.Sprintf("Live database summary: %d total orders (%d delivered), total GMV BDT %.2f, %d merchants, %d users, and %d active riders.",
 		kpis.TotalOrders, kpis.DeliveredCount, gmvBDT, kpis.TotalMerchants, kpis.TotalUsers, kpis.ActiveDrivers)
 	auditStatus := "fallback"
 	if h.ai != nil {
@@ -328,7 +328,7 @@ func (h *Handler) StreamChat(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	reply := "আসসালামু আলাইকুম! আমি কাজী সুপারঅ্যাপ AI অ্যাসিস্ট্যান্ট। খাবার অর্ডার, টার্বো মার্ট, পার্সেল বা যেকোনো সেবায় কীভাবে Help করতে পারি?"
+	reply := "Hello! I'm the KAZI SuperApp AI Assistant. How can I help you with food orders, Turbo Mart, parcels, or any other service?"
 	auditStatus := "fallback"
 	if h.ai != nil {
 		gen, err := h.ai.GenerateContent(aimod.WithSkipAudit(r.Context()), req.Message, "You are KAZI SuperApp AI Shopping Assistant in Bangladesh. Respond concisely and warmly in Bengali unless asked in English.")

@@ -82,7 +82,7 @@ async function send<T>(method: string, path: string, body: unknown, signal: Abor
 		if (err instanceof DOMException && err.name === 'AbortError') {
 			throw new DispatchHttpError(0, 'aborted', 'aborted', {}, true);
 		}
-		throw new DispatchHttpError(0, 'Network error — could not reach server | নেটওয়ার্ক ত্রুটি — সার্ভারে পৌঁছানো যায়নি', 'network');
+		throw new DispatchHttpError(0, 'Network error — could not reach server', 'network');
 	}
 
 	if (res.status === 401 && retry) {
@@ -107,7 +107,7 @@ async function send<T>(method: string, path: string, body: unknown, signal: Abor
 		const message =
 			(typeof json?.message === 'string' && json.message) ||
 			(typeof err === 'string' && err) ||
-			`Request failed (${res.status}) | অনুরোধ ব্যর্থ হয়েছে (${res.status})`;
+			`Request failed (${res.status})`;
 		throw new DispatchHttpError(res.status, message, code, details);
 	}
 	return (json ?? { success: true }) as DispatchResponse<T>;

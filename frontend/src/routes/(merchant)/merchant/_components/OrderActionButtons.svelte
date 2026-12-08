@@ -41,7 +41,7 @@
 			onclick={() => actions.confirmCounter(order, counterSub.id)}
 		>
 			<CheckCircle2 class={iconSize} />
-			{tr(`Accept Customer Choice: ${counterSub.customer_selected_name || 'Item'}`, `কাস্টমারের পছন্দ কনফার্ম করুন: ${counterSub.customer_selected_name || 'আইটেম'}`)}
+			{`Accept Customer Choice: ${counterSub.customer_selected_name || 'Item'}`}
 		</Button>
 	{/if}
 
@@ -50,7 +50,7 @@
 			<Button
 				class="{grow} {h} bg-amber-500 hover:bg-amber-600 text-slate-950 font-black rounded-xl gap-1.5 px-4 cursor-pointer"
 				disabled={busy}
-				aria-label={tr(`Accept order ${n}`, `অর্ডার ${n} গ্রহণ করুন`)}
+				aria-label={`Accept order ${n}`}
 				onclick={() => actions.askAccept(order)}
 			>
 				<CookingPot class={iconSize} />
@@ -86,7 +86,7 @@
 			<Button
 				class="{grow} {h} bg-purple-600 hover:bg-purple-700 text-white font-black rounded-xl gap-1.5 px-4 cursor-pointer"
 				disabled={busy}
-				aria-label={tr(`Start cooking order ${n}`, `অর্ডার ${n} রান্না শুরু করুন`)}
+				aria-label={`Start cooking order ${n}`}
 				onclick={() => actions.startCooking(order)}
 			>
 				<CookingPot class={iconSize} />
@@ -96,7 +96,7 @@
 			<Button
 				class="{grow} {h} bg-emerald-600 hover:bg-emerald-700 text-white font-black rounded-xl gap-1.5 px-4 cursor-pointer"
 				disabled={busy}
-				aria-label={tr(`Mark order ${n} ready`, `অর্ডার ${n} প্রস্তুত চিহ্নিত করুন`)}
+				aria-label={`Mark order ${n} ready`}
 				onclick={() => actions.markReady(order)}
 			>
 				<CheckCircle2 class={iconSize} />
@@ -106,7 +106,7 @@
 			<Button
 				class="{grow} {h} bg-emerald-600 hover:bg-emerald-700 text-white font-black rounded-xl gap-1.5 px-4 cursor-pointer"
 				disabled={busy}
-				aria-label={tr(`Mark order ${n} collected`, `অর্ডার ${n} বুঝিয়ে দেওয়া হয়েছে`)}
+				aria-label={`Mark order ${n} collected`}
 				onclick={() => actions.markCollected(order)}
 			>
 				<PackageCheck class={iconSize} />
@@ -123,7 +123,7 @@
 				variant="outline"
 				class="{h} w-11 shrink-0 rounded-xl border-rose-200 text-rose-600 hover:bg-rose-50 px-0 cursor-pointer"
 				disabled={busy}
-				aria-label={tr(`Reject order ${n}`, `অর্ডার ${n} বাতিল করুন`)}
+				aria-label={`Reject order ${n}`}
 				title={t('reject_order')}
 				onclick={() => actions.askReject(order)}
 			>
@@ -137,7 +137,7 @@
 			variant="outline"
 			class="{size === 'lg' || size === 'xl' ? 'w-full' : ''} {h} rounded-xl border-[#5B4DFF]/30 text-[#5B4DFF] hover:bg-[#5B4DFF]/5 font-bold gap-1.5 cursor-pointer"
 			disabled={busy || f.dispatchDisabled}
-			aria-label={tr(`Book delivery partner for order ${n}`, `অর্ডার ${n} এর জন্য কুরিয়ার / ডেলিভারি বয় ডাকুন`)}
+			aria-label={`Book delivery partner for order ${n}`}
 			onclick={() => actions.dispatchRider(order)}
 		>
 			<Bike class={iconSize} />
@@ -171,7 +171,7 @@
 					class="inline-flex h-9 items-center gap-1 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 px-3 text-xs font-bold cursor-pointer disabled:opacity-50 transition-colors"
 				>
 					<Phone class="w-3.5 h-3.5 text-emerald-600" />
-					<span>{tr('Call Customer', 'কাস্টমার কল')}</span>
+					<span>{'Call Customer'}</span>
 				</button>
 			{/if}
 
@@ -193,7 +193,7 @@
 					class="inline-flex h-9 items-center gap-1 rounded-xl border border-violet-200 bg-violet-50 hover:bg-violet-100 text-violet-800 px-3 text-xs font-bold cursor-pointer disabled:opacity-50 transition-colors"
 				>
 					<Bike class="w-3.5 h-3.5 text-violet-600" />
-					<span>{tr('Call Rider', 'রাইডার কল')}</span>
+					<span>{'Call Rider'}</span>
 				</button>
 			{/if}
 		</div>

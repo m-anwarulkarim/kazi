@@ -61,17 +61,17 @@ type exportDataset struct {
 }
 
 var exportDatasets = []exportDataset{
-	{"orders", "Orders", "অর্ডার", true, true},
-	{"customers", "Customers", "কাস্টমার", true, true},
-	{"products", "Products", "পণ্য", true, true},
-	{"categories", "Categories", "ক্যাটাগরি", true, true},
-	{"payouts", "Payouts", "পেআউট", true, true},
-	{"merchants", "Merchants", "মার্চেন্ট", true, false},
-	{"riders", "Riders", "রাইডার", true, false},
-	{"coupons", "Coupons", "কুপন", true, false},
-	{"wallet", "Wallet transactions", "ওয়ালেট লেনদেন", true, false},
-	{"rides", "Ride trips", "রাইড ট্রিপ", true, false},
-	{"parcels", "Parcel orders", "পার্সেল অর্ডার", true, false},
+	{"orders", "Orders", "", true, true},
+	{"customers", "Customers", "", true, true},
+	{"products", "Products", "", true, true},
+	{"categories", "Categories", "", true, true},
+	{"payouts", "Payouts", "", true, true},
+	{"merchants", "Merchants", "", true, false},
+	{"riders", "Riders", "", true, false},
+	{"coupons", "Coupons", "", true, false},
+	{"wallet", "Wallet transactions", "", true, false},
+	{"rides", "Ride trips", "", true, false},
+	{"parcels", "Parcel orders", "", true, false},
 }
 
 func findExportDataset(key string, admin bool) (exportDataset, bool) {

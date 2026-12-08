@@ -235,8 +235,8 @@ func (s *logisticsService) notifyDriverOfRebalance(ctx context.Context, driverID
 		pointName = target.PointName
 	}
 
-	title := "রিটার্ন পয়েন্ট পরিবর্তন"
-	body := fmt.Sprintf("ব্যস্ত পয়েন্ট %s এ যান — অর্ডার বেশি", pointName)
+	title := "Return Point Changed"
+	body := fmt.Sprintf("Head to busy point %s — higher order demand", pointName)
 
 	dataMap := map[string]interface{}{
 		"entity_type": "return_point_rebalance",

@@ -72,12 +72,12 @@
 	});
 
 	const PLACEMENT_OPTIONS = [
-		{ id: 'sponsored_search', label: 'সার্চের শীর্ষে (Sponsored Search)', desc: 'ইউজার যখন খাবার বা স্টোর সার্চ করবে তখন সবার উপরে আসবে।' },
-		{ id: 'banner', label: 'হোমপেজ ব্যানার (Home Banner)', desc: 'অ্যাপের হোমস্ক্রিনের প্রধান ব্যানার স্লাইডারে শো করবে।' },
-		{ id: 'featured', label: 'ফিচার্ড স্পট (Featured Listing)', desc: 'রেস্টুরেন্ট বা মার্থ লিস্টের শুরুর দিকে হাইলাইট ব্যাজ সহ।' },
-		{ id: 'checkout', label: 'চেকআউট ক্রস-সেল (Checkout Suggestion)', desc: 'অর্ডার কনফার্ম করার সময় "এটাও নিন" সাজেশনে আসবে।' },
-		{ id: 'notification_push', label: 'স্পনসর্ড পুশ নোটিফিকেশন (Push Ad)', desc: 'টার্গেটেড কাস্টমারের ফোনে সরাসরি নোটিফিকেশন যাবে।' },
-		{ id: 'category_takeover', label: 'ক্যাটাগরি টেকওভার (Category Top)', desc: 'নির্দিষ্ট ক্যাটাগরি ব্রাউজ করার সময় সবার উপরে ব্যানার হিসেবে।' }
+		{ id: 'sponsored_search', label: 'Sponsored Search', desc: 'Appears at the top when users search for food or stores.' },
+		{ id: 'banner', label: 'Home Banner', desc: 'Displays in the main banner slider on the app home screen.' },
+		{ id: 'featured', label: 'Featured Listing', desc: 'Highlighted with a badge near the top of restaurant or mart lists.' },
+		{ id: 'checkout', label: 'Checkout Suggestion', desc: 'Shown as a cross-sell suggestion when confirming an order.' },
+		{ id: 'notification_push', label: 'Sponsored Push Ad', desc: 'Sent directly as a push notification to targeted customers.' },
+		{ id: 'category_takeover', label: 'Category Top', desc: 'Displays as a top banner when browsing a specific category.' }
 	];
 
 	onMount(async () => {
@@ -289,10 +289,10 @@
 
 					<div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
 						{#each [
-							{ id: 'core', label: 'কোর অডিয়েন্স', sub: 'এলাকা ও ডিভাইস' },
-							{ id: 'behavioral', label: 'আচরণভিত্তিক', sub: 'পূর্ববর্তী অর্ডার' },
-							{ id: 'retargeting', label: 'রিটার্গেটিং', sub: 'ভিজিট কিন্তু অর্ডার নেই' },
-							{ id: 'lookalike', label: 'লুকঅ্যালাইক', sub: 'অনুরূপ ক্রেতা' }
+							{ id: 'core', label: 'Core Audience', sub: 'Area & Device' },
+							{ id: 'behavioral', label: 'Behavioral', sub: 'Past Orders' },
+							{ id: 'retargeting', label: 'Retargeting', sub: 'Visited, No Order' },
+							{ id: 'lookalike', label: 'Lookalike', sub: 'Similar Buyers' }
 						] as aud}
 							<button
 								type="button"
@@ -315,10 +315,10 @@
 								<div class="flex items-center justify-between">
 									<div class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
 										<Globe class="w-4 h-4 text-indigo-600" />
-										<span>দেশভিত্তিক টার্গেটিং (Target Countries)</span>
+										<span>Target Countries</span>
 									</div>
 									<span class="text-[11px] font-semibold text-slate-500">
-										{form.target_country_mode === 'all' ? 'সারা বিশ্বে (Worldwide)' : `${form.selected_countries.length} টি দেশ সিলেক্টেড`}
+										{form.target_country_mode === 'all' ? 'Worldwide' : `${form.selected_countries.length} countries selected`}
 									</span>
 								</div>
 
@@ -332,9 +332,9 @@
 									>
 										<div class="text-xs font-bold flex items-center gap-1.5">
 											<Globe class="w-3.5 h-3.5 text-indigo-600 shrink-0" />
-											<span>সব দেশ (Global / Worldwide)</span>
+											<span>Global / Worldwide</span>
 										</div>
-										<div class="text-[10px] text-slate-500 mt-0.5">সব দেশের অ্যাপ ব্যবহারকারীদের দেখানো হবে</div>
+										<div class="text-[10px] text-slate-500 mt-0.5">Shown to app users in all countries</div>
 									</button>
 									<button
 										type="button"
@@ -345,9 +345,9 @@
 									>
 										<div class="text-xs font-bold flex items-center gap-1.5">
 											<MapPin class="w-3.5 h-3.5 text-indigo-600 shrink-0" />
-											<span>নির্দিষ্ট দেশসমূহ (Specific Countries)</span>
+											<span>Specific Countries</span>
 										</div>
-										<div class="text-[10px] text-slate-500 mt-0.5">শুধু বাছাইকৃত দেশের ব্যবহারকারীদের দেখানো হবে</div>
+										<div class="text-[10px] text-slate-500 mt-0.5">Shown only to users in selected countries</div>
 									</button>
 								</div>
 
@@ -362,7 +362,7 @@
 														if (form.selected_countries.length > 1) {
 															form.selected_countries = form.selected_countries.filter((code) => code !== c.code);
 														} else {
-															toast.warning('অন্তত একটি দেশ সিলেক্ট রাখতে হবে');
+															toast.warning('At least one country must remain selected');
 														}
 													} else {
 														form.selected_countries = [...form.selected_countries, c.code];
@@ -389,7 +389,7 @@
 										<span>{t('target_service_zones')}</span>
 									</div>
 									<span class="text-[11px] text-slate-500">
-										{form.selected_zones.length > 0 ? `${form.selected_zones.length} জোন সিলেক্টেড` : 'সব জোনে সক্রিয় (All Zones)'}
+										{form.selected_zones.length > 0 ? `${form.selected_zones.length} zones selected` : 'Active in All Zones'}
 									</span>
 								</div>
 								<div class="flex flex-wrap gap-2">

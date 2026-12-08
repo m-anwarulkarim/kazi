@@ -750,7 +750,7 @@ func (h *LogisticsHandler) CancelCashout(w http.ResponseWriter, r *http.Request)
 		response.Error(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	response.Success(w, http.StatusOK, "ক্যাশআউট রিকোয়েস্ট বাতিল করা হয়েছে", nil)
+	response.Success(w, http.StatusOK, "Cashout request cancelled", nil)
 }
 
 func (h *LogisticsHandler) GetPayoutAccounts(w http.ResponseWriter, r *http.Request) {
@@ -793,7 +793,7 @@ func (h *LogisticsHandler) UpdatePayoutAccounts(w http.ResponseWriter, r *http.R
 		response.Error(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	response.Success(w, http.StatusOK, "পেআউট অ্যাকাউন্ট সংরক্ষণ করা হয়েছে", updated)
+	response.Success(w, http.StatusOK, "Payout accounts saved", updated)
 }
 
 func (h *LogisticsHandler) GetEarningsLedger(w http.ResponseWriter, r *http.Request) {

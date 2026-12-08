@@ -28,10 +28,10 @@
   const isBn = $derived(i18n.isBangla);
 
   const VERTICALS = [
-    { key: "all", en: "All", bn: "সব" },
-    { key: "food", en: "Food & Cuisines", bn: "খাবার ও কুইজিন" },
-    { key: "grocery_mart", en: "Turbo Mart", bn: "টার্বো মার্ট" },
-    { key: "pharmacy", en: "Pharmacy", bn: "ফার্মেসি" },
+    { key: "all", en: "All", bn: '' },
+    { key: "food", en: "Food & Cuisines", bn: '' },
+    { key: "grocery_mart", en: "Turbo Mart", bn: '' },
+    { key: "pharmacy", en: "Pharmacy", bn: '' },
   ];
   const VERTICAL_CHOICES = VERTICALS.filter((v) => v.key !== "all");
 
@@ -375,7 +375,7 @@
           {t('ui_its_sub_categories_are_not_deleted_they_mo', { p0: deleteChildren })}
         {/if}
         {#if (deleteTarget?.store_count ?? 0) > 0}
-          {isBn ? ` ${deleteTarget?.store_count}টি স্টোরের সাথে এর লিংক খুলে যাবে।` : ` ${deleteTarget?.store_count} stores will be unlinked from it.`}
+          {` ${deleteTarget?.store_count} stores will be unlinked from it.`}
         {/if}
       </AlertDialog.Description>
     </AlertDialog.Header>

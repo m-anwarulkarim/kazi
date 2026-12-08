@@ -548,13 +548,11 @@ export class ZoneStudioStore {
 			});
 			if (res.success) {
 				toast.success(
-					isBn
-						? `"${driver.name}" কে "${targetZone.name}" জোনে অ্যাসাইন করা হয়েছে`
-						: `Reassigned "${driver.name}" to "${targetZone.name}"`,
+					`Reassigned "${driver.name}" to "${targetZone.name}"`,
 					fromZoneId
 						? {
 								action: {
-									label: isBn ? 'ফিরিয়ে আনুন' : 'Undo',
+									label: 'Undo',
 									onClick: () => {
 										void this.revertDriverZone(driver, fromZoneId, fromZoneName, targetZoneId, isBn);
 									}
@@ -571,13 +569,13 @@ export class ZoneStudioStore {
 				this.zones = prevZones;
 				toast.error(
 					res.message ||
-						(isBn ? 'রাইডারের জোন পরিবর্তন করা যায়নি' : 'Failed to reassign rider zone')
+						('Failed to reassign rider zone')
 				);
 			}
 		} catch {
 			this.zoneDrivers = prevDrivers;
 			this.zones = prevZones;
-			toast.error(isBn ? 'রাইডারের জোন পরিবর্তন করা যায়নি' : 'Failed to reassign rider zone');
+			toast.error('Failed to reassign rider zone');
 		} finally {
 			this.movingDriverId = null;
 		}
@@ -597,9 +595,7 @@ export class ZoneStudioStore {
 			});
 			if (res.success) {
 				toast.success(
-					isBn
-						? `"${driver.name}" কে আবার "${originalZoneName}" জোনে ফিরিয়ে আনা হয়েছে`
-						: `Restored "${driver.name}" back to "${originalZoneName}"`
+					`Restored "${driver.name}" back to "${originalZoneName}"`
 				);
 				await this.loadAll(true);
 				if (this.selectedZoneId === originalZoneId || this.selectedZoneId === currentZoneId) {

@@ -149,7 +149,7 @@
     {#if shown.length < filteredDishes.length}
       <div class="flex justify-center">
         <Button variant="outline" class="rounded-full px-6 font-bold" onclick={() => pages++}>
-          {i18n.isBangla ? "আরও দেখুন" : "See more"} ({filteredDishes.length - shown.length})
+          {"See more"} ({filteredDishes.length - shown.length})
         </Button>
       </div>
     {/if}

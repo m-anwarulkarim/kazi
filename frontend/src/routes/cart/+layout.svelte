@@ -326,7 +326,7 @@
 					}
 					isNavigatingToOrder = true;
 					toast.success(
-						`${multiRes.data.orders?.length || cart.basketsList.length}টি দোকানে অর্ডার সফলভাবে পাঠানো হয়েছে!`
+						`Orders placed successfully across ${multiRes.data.orders?.length || cart.basketsList.length} stores!`
 					);
 					co.resetIdempotency();
 					co.clearPersisted();
@@ -346,9 +346,9 @@
 			if (!targetMerchant) return void fail(t('co_err_generic'));
 
 			const notes = [
-				co.restaurantNote.trim() && `Restaurant note / রেস্টুরেন্ট নোট: ${co.restaurantNote.trim()}`,
-				co.noCutlery && 'No cutlery / ছুরি-কাঁটা লাগবে না',
-				co.deliveryNotes.trim() && `Delivery note / ডেলিভারি নোট: ${co.deliveryNotes.trim()}`
+				co.restaurantNote.trim() && `Restaurant note: ${co.restaurantNote.trim()}`,
+				co.noCutlery && 'No cutlery',
+				co.deliveryNotes.trim() && `Delivery note: ${co.deliveryNotes.trim()}`
 			]
 				.filter(Boolean)
 				.join(' | ');
@@ -645,8 +645,8 @@
 					<div class="space-y-1 text-xs">
 						<p class="font-black text-rose-800 dark:text-rose-200">
 							{allergenHardBlock
-								? 'অ্যালার্জেন AI গার্ড চেকআউট ব্লক করেছে | Allergen AI Guard Blocked Checkout'
-								: 'অ্যালার্জেন সতর্কতা | Allergen Warning'}
+								? 'Allergen AI Guard Blocked Checkout'
+								: 'Allergen Warning'}
 						</p>
 						<ul class="text-rose-700 dark:text-rose-300 space-y-0.5">
 							{#each allergenConflicts as c}

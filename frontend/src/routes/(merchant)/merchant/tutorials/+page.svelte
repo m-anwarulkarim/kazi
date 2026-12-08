@@ -296,7 +296,7 @@
 								href={featuredVideo.action_url}
 								class="inline-flex items-center gap-1.5 text-xs font-medium px-4 py-2.5 rounded-2xl bg-card border border-border/60 hover:bg-muted/50 text-foreground transition-colors"
 							>
-								<span>{isBn ? featuredVideo.action_label_bn || featuredVideo.action_label || 'কাজের পেজে যান' : featuredVideo.action_label || 'Go to Page'}</span>
+								<span>{featuredVideo.action_label || 'Go to Page'}</span>
 								<ArrowRight class="w-3.5 h-3.5" />
 							</a>
 						{/if}
@@ -396,7 +396,7 @@
 										<!-- Action CTA snippet if available -->
 										{#if tut.action_url}
 											<div class="pt-2 border-t border-border/40 flex items-center justify-between text-xs text-primary font-medium">
-												<span>{isBn ? tut.action_label_bn || tut.action_label || 'কাজ করুন' : tut.action_label || 'Action'}</span>
+												<span>{tut.action_label || 'Action'}</span>
 												<ArrowRight class="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
 											</div>
 										{/if}
@@ -490,7 +490,7 @@
 							href={activeVideo.action_url}
 							class="inline-flex items-center gap-2 text-xs font-semibold bg-primary text-primary-foreground px-5 py-2.5 rounded-2xl shadow-sm hover:bg-primary/90 transition-all"
 						>
-							<span>{isBn ? activeVideo.action_label_bn || activeVideo.action_label || 'কাজের পেজে যান' : activeVideo.action_label || 'Go to Feature'}</span>
+							<span>{activeVideo.action_label || 'Go to Feature'}</span>
 							<ArrowRight class="w-4 h-4" />
 						</a>
 					{/if}

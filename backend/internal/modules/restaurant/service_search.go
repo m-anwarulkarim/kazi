@@ -180,16 +180,16 @@ func (s *restaurantService) searchProductsTerm(ctx context.Context, query string
 }
 
 // searchStopWords are filler words people say in voice search ("I want a burger",
-// "আমি বিরিয়ানি খাব") that never match a product or store name.
+// or equivalent Bengali phrases) that never match a product or store name.
 var searchStopWords = map[string]bool{
 	"i": true, "want": true, "a": true, "an": true, "the": true, "some": true, "me": true,
 	"show": true, "find": true, "search": true, "for": true, "order": true, "please": true,
 	"get": true, "give": true, "need": true, "to": true, "eat": true, "buy": true, "near": true,
-	"আমি": true, "আমার": true, "চাই": true, "খাব": true, "খাবো": true, "দাও": true, "দেখাও": true,
-	"অর্ডার": true, "করো": true, "করুন": true, "একটা": true, "একটি": true, "কিছু": true, "প্লিজ": true,
+	"\u0986\u09ae\u09bf": true, "\u0986\u09ae\u09be\u09b0": true, "\u099a\u09be\u0987": true, "\u0996\u09be\u09ac": true, "\u0996\u09be\u09ac\u09cb": true, "\u09a6\u09be\u0993": true, "\u09a6\u09c7\u0996\u09be\u0993": true,
+	"\u0985\u09b0\u09cd\u09a1\u09be\u09b0": true, "\u0995\u09b0\u09cb": true, "\u0995\u09b0\u09c1\u09a8": true, "\u098f\u0995\u099f\u09be": true, "\u098f\u0995\u099f\u09bf": true, "\u0995\u09bf\u099b\u09c1": true, "\u09aa\u09cd\u09b2\u09bf\u099c": true,
 }
 
-// cleanSearchQuery trims the punctuation speech recognition adds ("Burger.", "বিরিয়ানি।").
+// cleanSearchQuery trims the punctuation speech recognition adds (e.g. "Burger.").
 func cleanSearchQuery(q string) string {
 	q = strings.TrimSpace(q)
 	q = strings.Trim(q, " .,!?;:।\"'`")
@@ -220,27 +220,27 @@ func searchFallbackTerms(q string) []string {
 
 // dishSynonyms maps a normalized (lowercase, trimmed) Bangla/English dish-name alias to the
 // other known spellings/scripts for the same dish. Bangla voice search transcribes dish names
-// with spelling variants (e.g. "বিরানি" vs "বিরিয়ানি") that Meilisearch's typo tolerance doesn't
+// with spelling variants that Meilisearch's typo tolerance doesn't
 // reliably catch. This is a small, hand-picked starting set for common Bangladeshi food-delivery
 // dishes, not an exhaustive dictionary - extend it as real-world misses are reported.
 var dishSynonyms = map[string][]string{
-	"biryani": {"biriyani", "বিরিয়ানি", "বিরানি"}, "biriyani": {"biryani", "বিরিয়ানি", "বিরানি"},
-	"বিরিয়ানি": {"biryani", "biriyani", "বিরানি"}, "বিরানি": {"biryani", "biriyani", "বিরিয়ানি"},
-	"kacchi": {"কাচ্চি", "কাচ্ছি"}, "কাচ্চি": {"kacchi", "কাচ্ছি"}, "কাচ্ছি": {"kacchi", "কাচ্চি"},
-	"porota": {"parata", "পরোটা", "পরাটা"}, "parata": {"porota", "পরোটা", "পরাটা"},
-	"পরোটা": {"porota", "parata", "পরাটা"}, "পরাটা": {"porota", "parata", "পরোটা"},
-	"chicken": {"murgi", "মুরগি"}, "murgi": {"chicken", "মুরগি"}, "মুরগি": {"chicken", "murgi"},
-	"egg": {"dim", "ডিম", "আন্ডা"}, "dim": {"egg", "ডিম", "আন্ডা"},
-	"ডিম": {"egg", "dim", "আন্ডা"}, "আন্ডা": {"egg", "dim", "ডিম"},
-	"mutton": {"khasi", "খাসি"}, "khasi": {"mutton", "খাসি"}, "খাসি": {"mutton", "khasi"},
-	"fish": {"mach", "মাছ"}, "mach": {"fish", "মাছ"}, "মাছ": {"fish", "mach"},
-	"rice": {"bhat", "ভাত"}, "bhat": {"rice", "ভাত"}, "ভাত": {"rice", "bhat"},
-	"tea": {"cha", "চা"}, "cha": {"tea", "চা"}, "চা": {"tea", "cha"},
-	"roll": {"রোল"}, "রোল": {"roll"},
-	"burger": {"বার্গার"}, "বার্গার": {"burger"},
-	"pizza": {"pija", "পিজা", "পিৎজা"}, "পিজা": {"pizza", "পিৎজা"}, "পিৎজা": {"pizza", "পিজা"},
-	"shawarma": {"শর্মা"}, "শর্মা": {"shawarma"},
-	"juice": {"জুস"}, "জুস": {"juice"},
+	"biryani": {"biriyani", "\u09ac\u09bf\u09b0\u09bf\u09af\u09bc\u09be\u09a8\u09bf", "\u09ac\u09bf\u09b0\u09be\u09a8\u09bf"}, "biriyani": {"biryani", "\u09ac\u09bf\u09b0\u09bf\u09af\u09bc\u09be\u09a8\u09bf", "\u09ac\u09bf\u09b0\u09be\u09a8\u09bf"},
+	"\u09ac\u09bf\u09b0\u09bf\u09af\u09bc\u09be\u09a8\u09bf": {"biryani", "biriyani", "\u09ac\u09bf\u09b0\u09be\u09a8\u09bf"}, "\u09ac\u09bf\u09b0\u09be\u09a8\u09bf": {"biryani", "biriyani", "\u09ac\u09bf\u09b0\u09bf\u09af\u09bc\u09be\u09a8\u09bf"},
+	"kacchi": {"\u0995\u09be\u099a\u09cd\u099a\u09bf", "\u0995\u09be\u099a\u09cd\u099b\u09bf"}, "\u0995\u09be\u099a\u09cd\u099a\u09bf": {"kacchi", "\u0995\u09be\u099a\u09cd\u099b\u09bf"}, "\u0995\u09be\u099a\u09cd\u099b\u09bf": {"kacchi", "\u0995\u09be\u099a\u09cd\u099a\u09bf"},
+	"porota": {"parata", "\u09aa\u09b0\u09cb\u099f\u09be", "\u09aa\u09b0\u09be\u099f\u09be"}, "parata": {"porota", "\u09aa\u09b0\u09cb\u099f\u09be", "\u09aa\u09b0\u09be\u099f\u09be"},
+	"\u09aa\u09b0\u09cb\u099f\u09be": {"porota", "parata", "\u09aa\u09b0\u09be\u099f\u09be"}, "\u09aa\u09b0\u09be\u099f\u09be": {"porota", "parata", "\u09aa\u09b0\u09cb\u099f\u09be"},
+	"chicken": {"murgi", "\u09ae\u09c1\u09b0\u0997\u09bf"}, "murgi": {"chicken", "\u09ae\u09c1\u09b0\u0997\u09bf"}, "\u09ae\u09c1\u09b0\u0997\u09bf": {"chicken", "murgi"},
+	"egg": {"dim", "\u09a1\u09bf\u09ae", "\u0986\u09a8\u09cd\u09a1\u09be"}, "dim": {"egg", "\u09a1\u09bf\u09ae", "\u0986\u09a8\u09cd\u09a1\u09be"},
+	"\u09a1\u09bf\u09ae": {"egg", "dim", "\u0986\u09a8\u09cd\u09a1\u09be"}, "\u0986\u09a8\u09cd\u09a1\u09be": {"egg", "dim", "\u09a1\u09bf\u09ae"},
+	"mutton": {"khasi", "\u0996\u09be\u09b8\u09bf"}, "khasi": {"mutton", "\u0996\u09be\u09b8\u09bf"}, "\u0996\u09be\u09b8\u09bf": {"mutton", "khasi"},
+	"fish": {"mach", "\u09ae\u09be\u099b"}, "mach": {"fish", "\u09ae\u09be\u099b"}, "\u09ae\u09be\u099b": {"fish", "mach"},
+	"rice": {"bhat", "\u09ad\u09be\u09a4"}, "bhat": {"rice", "\u09ad\u09be\u09a4"}, "\u09ad\u09be\u09a4": {"rice", "bhat"},
+	"tea": {"cha", "\u099a\u09be"}, "cha": {"tea", "\u099a\u09be"}, "\u099a\u09be": {"tea", "cha"},
+	"roll": {"\u09b0\u09cb\u09b2"}, "\u09b0\u09cb\u09b2": {"roll"},
+	"burger": {"\u09ac\u09be\u09b0\u09cd\u0997\u09be\u09b0"}, "\u09ac\u09be\u09b0\u09cd\u0997\u09be\u09b0": {"burger"},
+	"pizza": {"pija", "\u09aa\u09bf\u099c\u09be", "\u09aa\u09bf\u09ce\u099c\u09be"}, "\u09aa\u09bf\u099c\u09be": {"pizza", "\u09aa\u09bf\u09ce\u099c\u09be"}, "\u09aa\u09bf\u09ce\u099c\u09be": {"pizza", "\u09aa\u09bf\u099c\u09be"},
+	"shawarma": {"\u09b6\u09b0\u09cd\u09ae\u09be"}, "\u09b6\u09b0\u09cd\u09ae\u09be": {"shawarma"},
+	"juice": {"\u099c\u09c1\u09b8"}, "\u099c\u09c1\u09b8": {"juice"},
 }
 
 // synonymFallbackTerms checks every word of the cleaned query against dishSynonyms and returns
@@ -695,7 +695,7 @@ func (s *restaurantService) TranscribeVoice(ctx context.Context, audioBase64, mi
 
 	prompt := fmt.Sprintf(
 		"Transcribe the exact words spoken in this audio clip (likely a food, grocery, dish, or restaurant search in %s). "+
-			"Return ONLY the clean spoken search words (e.g. chicken biryani or কাচ্চি বিরিয়ানি) with no quotes, punctuation wrapper, markdown, or explanation. "+
+			"Return ONLY the clean spoken search words (e.g. chicken biryani or kacchi biryani) with no quotes, punctuation wrapper, markdown, or explanation. "+
 			"If only silence or unintelligible background noise is heard, return exact token: NONE",
 		langHint,
 	)
@@ -812,7 +812,7 @@ func identifyFoodWithGemini(ctx context.Context, apiKey, imageBase64, mimeType s
 						},
 					},
 					{
-						Text: `Identify the food dish(es), drinks, snacks, or grocery item(s) in this photo. Return a JSON array of up to 6 search keywords: the specific dish or product names actually visible, in both English and Bengali (e.g., ["kacchi", "কাচ্চি", "biryani", "বিরিয়ানি", "mutton"]). Do NOT include generic words such as food, dish, meal, cuisine, comfort, snack or a nationality; if you cannot name a specific item return []. Return ONLY the JSON array, no markdown fences or explanation.`,
+						Text: `Identify the food dish(es), drinks, snacks, or grocery item(s) in this photo. Return a JSON array of up to 6 search keywords: the specific dish or product names actually visible in English (e.g., ["kacchi", "biryani", "mutton"]). Do NOT include generic words such as food, dish, meal, cuisine, comfort, snack or a nationality; if you cannot name a specific item return []. Return ONLY the JSON array, no markdown fences or explanation.`,
 					},
 				},
 			},

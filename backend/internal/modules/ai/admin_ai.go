@@ -129,7 +129,7 @@ func (s *AIService) HandleAdminNLBI(ctx context.Context, req AdminNLBIRequest) (
 	days := req.Days
 	if days <= 0 || days > 90 {
 		days = 7
-		if strings.Contains(q, "৩০") || strings.Contains(strings.ToLower(q), "30") || strings.Contains(q, "মাস") {
+		if strings.Contains(strings.ToLower(q), "30") || strings.Contains(strings.ToLower(q), "month") {
 			days = 30
 		} else if strings.Contains(q, "Today") || strings.Contains(strings.ToLower(q), "today") {
 			days = 1
@@ -308,10 +308,10 @@ func buildBIPresentation(q string, s platformBISnapshot) (intent, sqlPreview str
 	lower := strings.ToLower(q)
 
 	switch {
-	case strings.Contains(lower, "মার্চেন্ট") || strings.Contains(lower, "restaurant") || strings.Contains(lower, "merchant") || strings.Contains(lower, "টপ"):
+	case strings.Contains(lower, "restaurant") || strings.Contains(lower, "merchant") || strings.Contains(lower, "top"):
 		intent = "top_merchants"
 		sqlPreview = fmt.Sprintf("SELECT m.business_name, COUNT(o.id) AS orders, SUM(o.total_amount)/100.0 AS revenue_bdt, m.rating_avg\nFROM orders o JOIN merchants m ON m.id = o.merchant_id\nWHERE o.created_at >= NOW() - INTERVAL '%d days' AND o.status != 'cancelled'\nGROUP BY m.id ORDER BY revenue_bdt DESC LIMIT 5;", s.WindowDays)
-		cols = []string{"মার্চেন্ট নাম", "অর্ডার সংখ্যা", "Total বিক্রি (BDT)", "রেটিং"}
+		cols = []string{"Merchant Name", "Orders", "Total Sales (BDT)", "Rating"}
 		for _, m := range s.TopMerchants {
 			rows = append(rows, []string{m.Name, fmt.Sprintf("%d", m.Orders), fmt.Sprintf("%.0f", float64(m.RevenueRaw)/100.0), fmt.Sprintf("%.1f/5", m.Rating)})
 		}
@@ -321,10 +321,10 @@ func buildBIPresentation(q string, s platformBISnapshot) (intent, sqlPreview str
 			{Label: "Average order value", Value: fmt.Sprintf("%.0f", s.AvgOrderValBDT)},
 		}
 
-	case strings.Contains(lower, "rider") || strings.Contains(lower, "ড্রাইভার") || strings.Contains(lower, "rider") || strings.Contains(lower, "fleet"):
+	case strings.Contains(lower, "rider") || strings.Contains(lower, "driver") || strings.Contains(lower, "fleet"):
 		intent = "rider_fleet"
 		sqlPreview = "SELECT status, COUNT(*) AS driver_count FROM drivers GROUP BY status;"
-		cols = []string{"মেট্রিক", "মান", "অবস্থা"}
+		cols = []string{"Metric", "Value", "Status"}
 		offline := s.TotalDrivers - s.OnlineDrivers
 		if offline < 0 {
 			offline = 0
@@ -340,10 +340,10 @@ func buildBIPresentation(q string, s platformBISnapshot) (intent, sqlPreview str
 			{Label: "Today's orders", Value: fmt.Sprintf("%d", s.OrdersToday)},
 		}
 
-	case strings.Contains(lower, "ক্যানসেল") || strings.Contains(lower, "cancel") || strings.Contains(lower, "order") || strings.Contains(lower, "order"):
+	case strings.Contains(lower, "cancel") || strings.Contains(lower, "order"):
 		intent = "orders_cancellations"
 		sqlPreview = fmt.Sprintf("SELECT status, COUNT(*) AS order_count\nFROM orders\nWHERE created_at >= NOW() - INTERVAL '%d days'\nGROUP BY status ORDER BY order_count DESC;", s.WindowDays)
-		cols = []string{"অর্ডার স্ট্যাটাস", "অর্ডার সংখ্যা"}
+		cols = []string{"Order Status", "Order Count"}
 		for _, st := range s.StatusBreakdown {
 			rows = append(rows, []string{st.Status, fmt.Sprintf("%d", st.Count)})
 		}
@@ -363,19 +363,19 @@ func buildBIPresentation(q string, s platformBISnapshot) (intent, sqlPreview str
 	default:
 		intent = "executive_overview"
 		sqlPreview = fmt.Sprintf("-- Read-Only Executive Snapshot (%d Days)\nSELECT COUNT(*) AS orders, SUM(total_amount)/100.0 AS revenue_bdt FROM orders WHERE created_at >= NOW() - INTERVAL '%d days';", s.WindowDays, s.WindowDays)
-		cols = []string{"প্ল্যাটফর্ম মেট্রিক", "বর্তমান মান"}
+		cols = []string{"Platform Metric", "Current Value"}
 		rows = [][]string{
 			{fmt.Sprintf("Last %d day total orders", s.WindowDays), fmt.Sprintf("%d (cancelled: %d)", s.OrdersWindow, s.CancelledWindow)},
-			{fmt.Sprintf("Last %d day total revenue", s.WindowDays), fmt.Sprintf("%.0f", s.RevenueWindowBDT)},
+			{fmt.Sprintf("Last %d day total revenue", s.WindowDays), fmt.Sprintf("BDT %.0f", s.RevenueWindowBDT)},
 			{"Total users / new users", fmt.Sprintf("%d (+%d new)", s.TotalUsers, s.NewUsersWindow)},
 			{"Active merchants / online riders", fmt.Sprintf("%d merchant · %d rider", s.ActiveMerchants, s.OnlineDrivers)},
 			{"Open support tickets / avg rating", fmt.Sprintf("%d tickets · %.2f/5", s.OpenSupportTickets, s.AvgReviewRating)},
 		}
 		kpis = []BIKPICard{
-			{Label: fmt.Sprintf("%d দিনের revenue", s.WindowDays), Value: fmt.Sprintf("%.0f", s.RevenueWindowBDT), Hint: fmt.Sprintf("Today %.0f", s.RevenueTodayBDT)},
-			{Label: "Total order", Value: fmt.Sprintf("%d", s.OrdersWindow), Hint: fmt.Sprintf("%.1f%% cancelled", s.CancelRatePct)},
+			{Label: fmt.Sprintf("%d-day revenue", s.WindowDays), Value: fmt.Sprintf("BDT %.0f", s.RevenueWindowBDT), Hint: fmt.Sprintf("Today BDT %.0f", s.RevenueTodayBDT)},
+			{Label: "Total orders", Value: fmt.Sprintf("%d", s.OrdersWindow), Hint: fmt.Sprintf("%.1f%% cancelled", s.CancelRatePct)},
 			{Label: "Online riders", Value: fmt.Sprintf("%d / %d", s.OnlineDrivers, s.TotalDrivers)},
-			{Label: "ওপেন tickets", Value: fmt.Sprintf("%d", s.OpenSupportTickets), Hint: fmt.Sprintf("%.1f/5 average Rating", s.AvgReviewRating)},
+			{Label: "Open tickets", Value: fmt.Sprintf("%d", s.OpenSupportTickets), Hint: fmt.Sprintf("%.1f/5 average rating", s.AvgReviewRating)},
 		}
 	}
 
@@ -397,19 +397,19 @@ func buildFallbackBIAnswer(intent string, s platformBISnapshot) string {
 	switch intent {
 	case "top_merchants":
 		if len(s.TopMerchants) == 0 {
-			return fmt.Sprintf("Last %d দিনে কোনো merchant order রেকর্ড not found। বর্তমানে প্ল্যাটফর্মে Total %d merchant (%d active) রয়েছে।", s.WindowDays, s.TotalMerchants, s.ActiveMerchants)
+			return fmt.Sprintf("No merchant order records found in the last %d days. Currently there are %d total merchants (%d active) on the platform.", s.WindowDays, s.TotalMerchants, s.ActiveMerchants)
 		}
 		top := s.TopMerchants[0]
-		return fmt.Sprintf("Last %d দিনে শীর্ষ merchant হলো **%s** (%d order, %.0f sales)। Total %d active merchant থেকে প্ল্যাটফর্মের Total revenue %.0f। পরামর্শ: top মার্চেন্টদের সাথে ফিচার্ড ক্যাম্পেইন চালালে কনভার্সন আরও বাড়বে।",
+		return fmt.Sprintf("In the last %d days, the top merchant is **%s** (%d orders, BDT %.0f sales). Total platform revenue across %d active merchants is BDT %.0f. Recommendation: run featured campaigns with top merchants to further boost conversion.",
 			s.WindowDays, top.Name, top.Orders, float64(top.RevenueRaw)/100.0, s.ActiveMerchants, s.RevenueWindowBDT)
 	case "rider_fleet":
-		return fmt.Sprintf("বর্তমানে Total %d জন নিবন্ধিত রাইডারের মধ্যে **%d জন online** আছেন and Today %d order এসেছে। পিক আওয়ারে সার্জ ইনসেন্ভ চালু রাখলে Offline রাইডারদের দ্রুত অনলাইনে আনা সম্ভব।",
-			s.TotalDrivers, s.OnlineDrivers, s.OrdersToday)
+		return fmt.Sprintf("Currently **%d of %d registered riders are online**, with %d orders today. Enabling peak-hour surge incentives can help bring offline riders online faster.",
+			s.OnlineDrivers, s.TotalDrivers, s.OrdersToday)
 	case "orders_cancellations":
-		return fmt.Sprintf("Last %d দিনে Total **%d order** এসেছে, যার মধ্যে **%d সম্পন্ন** and **%d cancelled** হয়েছে (cancel rate: **%.1f%%**)। Total revenue %.0f। cancelled কমাতে কিচেন তৈরির সময় ও rider অ্যাসাইনমেন্ট মনিটর please।",
+		return fmt.Sprintf("In the last %d days, there were **%d total orders**, with **%d completed** and **%d cancelled** (cancel rate: **%.1f%%**). Total revenue is BDT %.0f. Monitor kitchen prep times and rider assignment to reduce cancellations.",
 			s.WindowDays, s.OrdersWindow, s.CompletedWindow, s.CancelledWindow, s.CancelRatePct, s.RevenueWindowBDT)
 	default:
-		return fmt.Sprintf("Last %d দিনের এক্সিকিউটিভ সারাংশ: Total **%d order** থেকে **%.0f revenue** (average order %.0f, cancel rate %.1f%%)। প্ল্যাটফর্মে %d জন ইউজার, %d active merchant, %d জন Online riders and %d ওপেন সাপোর্ট tickets রয়েছে।",
+		return fmt.Sprintf("Executive summary for the last %d days: **%d total orders** generating **BDT %.0f revenue** (avg order BDT %.0f, cancel rate %.1f%%). Platform status: %d users, %d active merchants, %d online riders, and %d open support tickets.",
 			s.WindowDays, s.OrdersWindow, s.RevenueWindowBDT, s.AvgOrderValBDT, s.CancelRatePct, s.TotalUsers, s.ActiveMerchants, s.OnlineDrivers, s.OpenSupportTickets)
 	}
 }
@@ -464,7 +464,7 @@ func (s *AIService) GenerateMarketingContent(ctx context.Context, req MarketingG
 	}
 	offer := strings.TrimSpace(req.OfferDetails)
 	if offer == "" {
-		offer = "30% discount + ফ্রি Delivery"
+		offer = "30% discount + Free Delivery"
 	}
 
 	userPrompt := fmt.Sprintf("Channel: %s\nGoal: %s\nTarget Audience: %s\nTone: %s\nOffer Details: %s",
@@ -508,12 +508,12 @@ Return ONLY raw valid JSON (no markdown fences) matching this exact schema:
 {
   "variants": [
     {
-      "variant_label": "Variant A (আকর্ষণীয়)",
+      "variant_label": "Variant A (Engaging)",
       "title": "catchy headline max 50 chars",
       "body": "persuasive copy max 140 chars",
       "cta": "short action button text",
       "promo_code": "UPPERCASE_CODE",
-      "best_send_time": "e.g. সন্ধ্যা ৭:০০ টা (BST)"
+      "best_send_time": "e.g. 7:00 PM BST"
     }
   ]
 }`, langDesc)
@@ -572,66 +572,33 @@ Return ONLY raw valid JSON (no markdown fences) matching this exact schema:
 }
 
 func buildFallbackMarketingVariants(req MarketingGenRequest, offer string) *MarketingGenResponse {
-	if req.Language == "en" {
-		return &MarketingGenResponse{
-			Channel:   req.Channel,
-			ModelUsed: "mock",
-			Variants: []MarketingCopyVariant{
-				{
-					VariantLabel: "Variant A — High Urgency",
-					Title:        "Flash Deal: Grab Your Favorite Meal Now!",
-					Body:         fmt.Sprintf("Craving something delicious? Enjoy %s on KAZI today. Limited slots available!", offer),
-					CTA:          "Order Now",
-					PromoCode:    "KAZIFLASH",
-					BestSendTime: "7:15 PM BST (Dinner Peak)",
-				},
-				{
-					VariantLabel: "Variant B — Friendly Warmth",
-					Title:        "Dinner Sorted in 25 Minutes!",
-					Body:         fmt.Sprintf("Skip the cooking tonight — get %s delivered hot straight to your doorstep.", offer),
-					CTA:          "Explore Menu",
-					PromoCode:    "KAZILOVE",
-					BestSendTime: "12:15 PM BST (Lunch Peak)",
-				},
-				{
-					VariantLabel: "Variant C — VIP Exclusive",
-					Title:        "Exclusive Reward Unlocked for You",
-					Body:         fmt.Sprintf("As a valued KAZI member, unlock %s on your next restaurant order.", offer),
-					CTA:          "Claim Offer",
-					PromoCode:    "KAZIVIP",
-					BestSendTime: "5:00 PM BST (Evening Snack)",
-				},
-			},
-		}
-	}
-
 	return &MarketingGenResponse{
 		Channel:   req.Channel,
 		ModelUsed: "mock",
 		Variants: []MarketingCopyVariant{
 			{
-				VariantLabel: "ভ্যারিয়েন্ট A — ফ্ল্যাশ আর্জেন্সি",
-				Title:        "ঝড়ো offer! প্রিয় খাবারে দারুণ discount!",
-				Body:         fmt.Sprintf("ক্ষুধা লেগেছে? এখনই KAZI-তে order করে উপভোগ please %s — offer সীমিত সময়ের for!", offer),
-				CTA:          "এখনই order please",
-				PromoCode:    "KAZI30",
-				BestSendTime: "সন্ধ্যা ৭:১৫ টা (ডিনার পিক)",
+				VariantLabel: "Variant A — High Urgency",
+				Title:        "Flash Deal: Grab Your Favorite Meal Now!",
+				Body:         fmt.Sprintf("Craving something delicious? Enjoy %s on KAZI today. Limited slots available!", offer),
+				CTA:          "Order Now",
+				PromoCode:    "KAZIFLASH",
+				BestSendTime: "7:15 PM BST (Dinner Peak)",
 			},
 			{
-				VariantLabel: "ভ্যারিয়েন্ট B — আবেগী ও বন্ধুত্বপূর্ণ",
-				Title:        "Today রান্না থাক, গরম food আসছে দরজায়!",
-				Body:         fmt.Sprintf("পরিবার or বন্ধুদের সাথে আড্ডা জমুক পছন্দের খাবারে। সাথে পাচ্ছেন %s!", offer),
-				CTA:          "মেনু দেখুন",
-				PromoCode:    "ADDA25",
-				BestSendTime: "দুপুর ১২:১৫ টা (লাঞ্চ পিক)",
+				VariantLabel: "Variant B — Friendly Warmth",
+				Title:        "Dinner Sorted in 25 Minutes!",
+				Body:         fmt.Sprintf("Skip the cooking tonight — get %s delivered hot straight to your doorstep.", offer),
+				CTA:          "Explore Menu",
+				PromoCode:    "KAZILOVE",
+				BestSendTime: "12:15 PM BST (Lunch Peak)",
 			},
 			{
-				VariantLabel: "ভ্যারিয়েন্ট C — প্রিমিয়াম / VIP offer",
-				Title:        "for you স্পেশাল KAZI রিওয়ার্ড!",
-				Body:         fmt.Sprintf("আমাদের প্রিয় গ্রাহক হিসেবে your পরবর্তী অর্ডারে আনলক হয়েছে %s। এখনই ক্লেইম please।", offer),
-				CTA:          "offer নিন",
+				VariantLabel: "Variant C — VIP Exclusive",
+				Title:        "Exclusive Reward Unlocked for You",
+				Body:         fmt.Sprintf("As a valued KAZI member, unlock %s on your next restaurant order.", offer),
+				CTA:          "Claim Offer",
 				PromoCode:    "KAZIVIP",
-				BestSendTime: "বিকাল ৫:০০ টা (ইভিনিং স্ন্যাকস)",
+				BestSendTime: "5:00 PM BST (Evening Snack)",
 			},
 		},
 	}

@@ -367,9 +367,7 @@
 			toast.info(t('p4_no_data_available_to_export'));
 			return;
 		}
-		const headers = isBn
-			? ['তারিখ ও সময়', 'রাইডারের নাম', 'ফোন নম্বর', 'পেমেন্ট মাধ্যম', 'রেফারেন্স / TrxID', 'অনুরোধকৃত টাকা (৳)', 'গৃহীত টাকা (৳)', 'স্ট্যাটাস', 'অ্যাডমিন নোট', 'অনুমোদনকারী']
-			: ['Date & Time', 'Rider Name', 'Phone Number', 'Method', 'Reference / TrxID', 'Requested Amount (৳)', 'Received Amount (৳)', 'Status', 'Admin Note', 'Confirmed By'];
+		const headers = ['Date & Time', 'Rider Name', 'Phone Number', 'Method', 'Reference / TrxID', 'Requested Amount (৳)', 'Received Amount (৳)', 'Status', 'Admin Note', 'Confirmed By'];
 
 		const rows = items.map((d) => [
 			new Date(d.created_at).toLocaleString(isBn ? 'bn-BD' : 'en-US'),

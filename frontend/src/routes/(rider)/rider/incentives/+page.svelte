@@ -73,19 +73,6 @@
   };
 
   function getTypeLabel(type: string): string {
-    if (i18n.isBangla) {
-      const map: Record<string, string> = {
-        delivery_count: "ডেলিভারি টার্গেট",
-        earnings_target: "আর্নিং টার্গেট",
-        streak: "স্ট্রিক বোনাস",
-        peak_hour: "পিক আওয়ার",
-        rating: "রেটিং বোনাস",
-        rating_bonus: "রেটিং বোনাস",
-        referral: "রেফারেল বোনাস",
-        zone_bonus: "জোন বোনাস",
-      };
-      return map[type] || type;
-    }
     const map: Record<string, string> = {
       delivery_count: "Delivery Target",
       earnings_target: "Earnings Target",
@@ -100,12 +87,6 @@
   }
 
   function getPeriodLabel(period: string): string {
-    if (i18n.isBangla) {
-      if (period === "daily") return "দৈনিক";
-      if (period === "weekly") return "সাপ্তাহিক";
-      if (period === "monthly") return "মাসিক";
-      return period;
-    }
     if (period === "daily") return "Daily";
     if (period === "weekly") return "Weekly";
     if (period === "monthly") return "Monthly";

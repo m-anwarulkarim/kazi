@@ -1051,7 +1051,7 @@ const common: Partial<Record<CommonKeys, string>> = {
 	good_morning: "早上好",
 	light_mode: "浅色模式",
 	light_mode_active: "浅色模式已启用",
-	switch_language: "切换语言 (বাংলা / English)",
+	switch_language: "切换语言 (Bengali / English)",
 	switch_theme: "切换主题",
 	switch_to_dark: "切换至深色模式",
 	switch_to_light: "切换至浅色模式",

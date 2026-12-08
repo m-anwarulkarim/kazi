@@ -266,7 +266,7 @@ type ETAResponse struct {
 	TrafficFactor      float64 `json:"traffic_factor"`
 	TrafficLevel       string  `json:"traffic_level"`         // low, moderate, heavy
 	TrafficLabel       string  `json:"traffic_label"`         // Smooth Traffic, Moderate Traffic, Heavy Traffic
-	TrafficLabelBn     string  `json:"traffic_label_bn"`      // স্বাভাবিক ট্রাফিক, মাঝারি যানজট, তীব্র যানজট
+	TrafficLabelBn     string  `json:"traffic_label_bn"`      // Localized traffic label
 	ArrivalTime        string  `json:"arrival_time"`          // e.g. "09:42 PM"
 	OptimalRouteHint   string  `json:"optimal_route_hint"`    // English hint
 	OptimalRouteHintBn string  `json:"optimal_route_hint_bn"` // Bengali hint

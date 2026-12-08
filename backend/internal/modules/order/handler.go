@@ -178,7 +178,7 @@ func (h *OrderHandler) CreateOrder(w http.ResponseWriter, r *http.Request) {
 			}
 			user, aResp, err := h.authService.GetOrCreateGuestUser(r.Context(), cleanPhone, cleanName, r.UserAgent(), visitorIP)
 			if err != nil {
-				response.Error(w, http.StatusInternalServerError, "গেস্ট অ্যাকাউন্ট তৈরি করা যায়নি: "+err.Error())
+				response.Error(w, http.StatusInternalServerError, "Failed to create guest account: "+err.Error())
 				return
 			}
 			userID = user.ID
@@ -241,7 +241,7 @@ func (h *OrderHandler) CreateOrder(w http.ResponseWriter, r *http.Request) {
 					}
 				}
 				if len(blocked) > 0 {
-					response.Error(w, http.StatusConflict, "অ্যালার্জেন সতর্কতা! অ্যালার্জেন গার্ড দ্বারা ব্লক করা হয়েছে: "+strings.Join(blocked, "; "))
+					response.Error(w, http.StatusConflict, "Allergen alert! Blocked by Allergen Guard: "+strings.Join(blocked, "; "))
 					return
 				}
 			}
@@ -951,7 +951,7 @@ func (h *OrderHandler) ProposeSubstitution(w http.ResponseWriter, r *http.Reques
 
 	// Broadcast real-time event to order subscribers (including customer)
 	if h.hub != nil {
-		h.hub.BroadcastOrderEvent(orderID, "SUBSTITUTION_PROPOSED", "বিকল্প পণ্যের অফার পাঠানো হয়েছে", sub)
+		h.hub.BroadcastOrderEvent(orderID, "SUBSTITUTION_PROPOSED", "Substitute product offer sent", sub)
 		h.hub.BroadcastStatusChange(orderID, StatusNegotiating, StatusPending)
 	}
 
@@ -980,7 +980,7 @@ func (h *OrderHandler) AcceptSubstitution(w http.ResponseWriter, r *http.Request
 
 	orderResp := ToOrderResponse(order)
 	if h.hub != nil {
-		h.hub.BroadcastOrderEvent(orderID, "SUBSTITUTION_ACCEPTED", "কাস্টমার অফার গ্রহণ করেছেন", orderResp)
+		h.hub.BroadcastOrderEvent(orderID, "SUBSTITUTION_ACCEPTED", "Customer accepted the offer", orderResp)
 		h.hub.BroadcastStatusChange(orderID, StatusConfirmed, StatusNegotiating)
 	}
 
@@ -1008,7 +1008,7 @@ func (h *OrderHandler) CustomizeSubstitution(w http.ResponseWriter, r *http.Requ
 	}
 
 	if h.hub != nil {
-		h.hub.BroadcastOrderEvent(orderID, "SUBSTITUTION_COUNTERED", "কাস্টমার পছন্দের আইটেম বেছে নিয়েছেন", sub)
+		h.hub.BroadcastOrderEvent(orderID, "SUBSTITUTION_COUNTERED", "Customer selected a preferred item", sub)
 	}
 
 	response.Success(w, http.StatusOK, "Custom substitution proposed to merchant", sub)
@@ -1043,7 +1043,7 @@ func (h *OrderHandler) ConfirmCounterSubstitution(w http.ResponseWriter, r *http
 
 	orderResp := ToOrderResponse(order)
 	if h.hub != nil {
-		h.hub.BroadcastOrderEvent(orderID, "SUBSTITUTION_COUNTER_CONFIRMED", "মার্চেন্ট কাস্টমার বিকল্প নিশ্চিত করেছেন", orderResp)
+		h.hub.BroadcastOrderEvent(orderID, "SUBSTITUTION_COUNTER_CONFIRMED", "Merchant confirmed customer substitute", orderResp)
 		h.hub.BroadcastStatusChange(orderID, StatusConfirmed, StatusNegotiating)
 	}
 
@@ -1072,7 +1072,7 @@ func (h *OrderHandler) RemoveItemSubstitution(w http.ResponseWriter, r *http.Req
 
 	orderResp := ToOrderResponse(order)
 	if h.hub != nil {
-		h.hub.BroadcastOrderEvent(orderID, "SUBSTITUTION_ITEM_REMOVED", "অনুপস্থিত আইটেম বাদ দেওয়া হয়েছে", orderResp)
+		h.hub.BroadcastOrderEvent(orderID, "SUBSTITUTION_ITEM_REMOVED", "Unavailable item removed", orderResp)
 		h.hub.BroadcastStatusChange(orderID, order.Status, StatusNegotiating)
 	}
 

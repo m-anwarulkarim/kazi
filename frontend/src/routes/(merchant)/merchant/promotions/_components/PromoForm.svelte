@@ -282,28 +282,28 @@
 							onclick={() => setDuration(3)}
 							class="text-[10px] font-bold px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 cursor-pointer"
 						>
-							৩ দিন
+							3 days
 						</button>
 						<button
 							type="button"
 							onclick={() => setDuration(7)}
 							class="text-[10px] font-bold px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 cursor-pointer"
 						>
-							৭ দিন
+							7 days
 						</button>
 						<button
 							type="button"
 							onclick={() => setDuration(15)}
 							class="text-[10px] font-bold px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 cursor-pointer"
 						>
-							১৫ দিন
+							15 days
 						</button>
 						<button
 							type="button"
 							onclick={() => setDuration(30)}
 							class="text-[10px] font-bold px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 cursor-pointer"
 						>
-							১ মাস
+							1 month
 						</button>
 					</div>
 				</div>

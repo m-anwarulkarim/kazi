@@ -88,9 +88,9 @@ func (h *OrderEventHandler) notifyRidersOfOpenOrder(ctx context.Context, orderID
 	}
 	riders := h.notifier.NearbyDriverUsers(ctx, o.MLat, o.MLng, 8, uuid.Nil)
 	if len(riders) > 0 {
-		body := fmt.Sprintf("নতুন ডেলিভারি জব: অর্ডার #%s প্রস্তুত হচ্ছে | New delivery job: order #%s is being prepared", o.Number, o.Number)
+		body := fmt.Sprintf("New delivery job: order #%s is being prepared", o.Number)
 		if o.Status == "ready" {
-			body = fmt.Sprintf("নতুন ডেলিভারি জব: অর্ডার #%s পিকআপের জন্য প্রস্তুত | New delivery job: order #%s is ready for pickup", o.Number, o.Number)
+			body = fmt.Sprintf("New delivery job: order #%s is ready for pickup", o.Number)
 		}
 		h.notifier.NotifyMany(ctx, riders, "delivery_available", "New Delivery Job!",
 			body,
@@ -102,9 +102,9 @@ func (h *OrderEventHandler) notifyRidersOfOpenOrder(ctx context.Context, orderID
 	offlineRiders := h.notifier.NearbyOfflineDriverUsers(ctx, o.MLat, o.MLng, 5, uuid.Nil)
 	if len(offlineRiders) > 0 {
 		fallbackTitle := "New Delivery Opportunity Nearby!"
-		fallbackBody := fmt.Sprintf("কাছাকাছি অর্ডার #%s পাওয়া গেছে। অনলাইন হয়ে গ্রহণ করুন! | Order #%s is available nearby. Go online now to accept!", o.Number, o.Number)
+		fallbackBody := fmt.Sprintf("Order #%s is available nearby. Go online now to accept!", o.Number)
 		if o.Status == "ready" {
-			fallbackBody = fmt.Sprintf("কাছাকাছি অর্ডার #%s পিকআপের জন্য তৈরি। অনলাইন হয়ে গ্রহণ করুন! | Order #%s is ready for pickup. Go online now to accept!", o.Number, o.Number)
+			fallbackBody = fmt.Sprintf("Order #%s is ready for pickup. Go online now to accept!", o.Number)
 		}
 		h.notifier.NotifyMany(ctx, offlineRiders, "job_opportunity", fallbackTitle,
 			fallbackBody,
@@ -147,7 +147,7 @@ func (h *OrderEventHandler) HandleOrderPlaced(ctx context.Context, event events.
 	if o, err := h.loadOrder(ctx, payload.OrderID); err == nil {
 		h.notifier.NotifyMany(ctx, h.notifier.AdminRecipients(ctx),
 			"ORDER", "New Order Placed",
-			fmt.Sprintf("অর্ডার #%s (মোট: ৳%.2f) | Order #%s placed (Total: ৳%.2f)", o.Number, float64(payload.Total)/100.0, o.Number, float64(payload.Total)/100.0), data)
+			fmt.Sprintf("Order #%s placed (Total: BDT %.2f)", o.Number, float64(payload.Total)/100.0), data)
 
 		// Orders that skip the confirmation step (auto-confirm) are immediately rider-visible.
 		if orderNeedsRider(o.OrderType) && orderEligibleForRiders(o.Status) {
@@ -265,37 +265,37 @@ func statusNotificationText(status, orderType string, hasRider bool, orderNumber
 	normType := strings.ToLower(strings.TrimSpace(orderType))
 	switch status {
 	case "confirmed":
-		return "অর্ডার কনফার্মড! | Order Confirmed", "রেস্তোরাঁ আপনার অর্ডার গ্রহণ করেছে। | The restaurant has accepted your order."
+		return "Order Confirmed", "The restaurant has accepted your order."
 	case "preparing":
-		return "খাবার তৈরি হচ্ছে! | Preparing", "আপনার খাবার প্রস্তুত হচ্ছে। | Your order is being prepared."
+		return "Preparing", "Your order is being prepared."
 	case "ready":
 		switch normType {
 		case "pickup":
-			return "খাবার প্রস্তুত! | Your food is ready!",
-				fmt.Sprintf("কাউন্টারে এসে অর্ডার #%s সংগ্রহ করুন। | Please collect order #%s at the counter.", orderNumber, orderNumber)
+			return "Your food is ready!",
+				fmt.Sprintf("Please collect order #%s at the counter.", orderNumber)
 		case "dine_in":
-			return "খাবার প্রস্তুত! | Your food is ready!",
-				fmt.Sprintf("অর্ডার #%s আপনার টেবিলে পরিবেশন করা হচ্ছে। | Order #%s is being served at your table.", orderNumber, orderNumber)
+			return "Your food is ready!",
+				fmt.Sprintf("Order #%s is being served at your table.", orderNumber)
 		default:
 			if hasRider {
-				return "খাবার তৈরি! | Food is ready!",
-					fmt.Sprintf("রাইডার রেস্তোরাঁয় যাচ্ছেন — অর্ডার #%s | Rider is heading to the restaurant — order #%s", orderNumber, orderNumber)
+				return "Food is ready!",
+					fmt.Sprintf("Rider is heading to the restaurant — order #%s", orderNumber)
 			}
-			return "খাবার তৈরি! | Food is ready!",
-				fmt.Sprintf("নিকটস্থ রাইডার খুঁজছি — অর্ডার #%s | Looking for a nearby rider — order #%s", orderNumber, orderNumber)
+			return "Food is ready!",
+				fmt.Sprintf("Looking for a nearby rider — order #%s", orderNumber)
 		}
 	case "picked_up":
-		return "পিকআপ হয়েছে! | Picked Up", "রাইডার আপনার খাবার সংগ্রহ করে রওনা দিয়েছেন। | Your order is with the rider and on the way."
+		return "Picked Up", "Your order is with the rider and on the way."
 	case "on_the_way":
-		return "রাইডার আসছেন! | On the Way!", "রাইডার আপনার ঠিকানায় রওনা হয়েছেন। | The rider is heading to your address."
+		return "On the Way!", "The rider is heading to your address."
 	case "delivered":
 		switch normType {
 		case "pickup", "dine_in":
-			return "সম্পন্ন! | Completed!",
-				fmt.Sprintf("অর্ডার #%s সম্পন্ন হয়েছে। KAZI ব্যবহারের জন্য ধন্যবাদ! | Order #%s is completed. Thank you for using KAZI!", orderNumber, orderNumber)
+			return "Completed!",
+				fmt.Sprintf("Order #%s is completed. Thank you for using KAZI!", orderNumber)
 		default:
-			return "ডেলিভারি সম্পন্ন! | Delivered!",
-				fmt.Sprintf("অর্ডার #%s সফলভাবে ডেলিভারি হয়েছে। KAZI ব্যবহারের জন্য ধন্যবাদ! | Order #%s has been delivered successfully. Thank you for choosing KAZI!", orderNumber, orderNumber)
+			return "Delivered!",
+				fmt.Sprintf("Order #%s has been delivered successfully. Thank you for choosing KAZI!", orderNumber)
 		}
 	default:
 		return "", ""

@@ -63,7 +63,7 @@
     <!-- Backdrop button -->
     <button
       type="button"
-      aria-label="মোডাল বন্ধ করুন"
+      aria-label="Close modal"
       onclick={closeFormModal}
       class="fixed inset-0 bg-slate-950/60 backdrop-blur-xs cursor-default"
     ></button>
@@ -88,13 +88,13 @@
               class="text-base font-black text-slate-900 dark:text-white"
             >
               {modalMode === "create"
-                ? "নতুন স্টোর যোগ করুন"
-                : "স্টোর তথ্য সম্পাদনা করুন"}
+                ? "Add New Store"
+                : "Edit Store Details"}
             </h2>
             <p class="text-xs text-slate-500 dark:text-slate-400">
               {modalMode === "create"
-                ? "মার্কেটপ্লেসে নতুন মার্চেন্ট বা স্টোর নিবন্ধন করুন"
-                : "স্টোরের প্রোফাইল, কমিশন, জোন ও গ্লোবাল ক্যাটাগরি আপডেট করুন"}
+                ? "Register a new merchant or store on the marketplace"
+                : "Update store profile, commission, zone, and global categories"}
             </p>
           </div>
         </div>
@@ -103,7 +103,7 @@
           type="button"
           onclick={closeFormModal}
           disabled={savingStore}
-          aria-label="বন্ধ করুন"
+          aria-label="Close"
           class="p-2 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-200/60 dark:hover:bg-slate-800 transition-colors cursor-pointer"
         >
           <X class="w-4 h-4" />
@@ -123,14 +123,14 @@
                 for="store-business-name"
                 class="block text-xs font-bold text-slate-700 dark:text-slate-300"
               >
-                স্টোরের নাম <span class="text-rose-500">*</span>
+                Store Name <span class="text-rose-500">*</span>
               </label>
               <input
                 id="store-business-name"
                 type="text"
                 required
                 bind:value={formBusinessName}
-                placeholder="যেমন: কাজী বিরিয়ানি হাউজ"
+                placeholder="e.g. Kazi Biryani House"
                 class="w-full h-10 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white placeholder:text-slate-400 text-sm focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]"
               />
             </div>
@@ -140,7 +140,7 @@
                 for="store-business-type"
                 class="block text-xs font-bold text-slate-700 dark:text-slate-300"
               >
-                ব্যবসার ধরন <span class="text-rose-500">*</span>
+                Business Type <span class="text-rose-500">*</span>
               </label>
               <select
                 id="store-business-type"
@@ -159,14 +159,14 @@
                 for="store-zone-id"
                 class="block text-xs font-bold text-slate-700 dark:text-slate-300"
               >
-                সার্ভিস জোন
+                Service Zone
               </label>
               <select
                 id="store-zone-id"
                 bind:value={formZoneId}
                 class="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]"
               >
-                <option value="">জোন নির্বাচন করুন</option>
+                <option value="">Select Zone</option>
                 {#each zones as z}
                   <option value={z.id}>
                     {z.name}{z.city_name ? ` (${z.city_name})` : ""}
@@ -180,7 +180,7 @@
                 for="store-phone"
                 class="block text-xs font-bold text-slate-700 dark:text-slate-300"
               >
-                ফোন নম্বর
+                Phone Number
               </label>
               <input
                 id="store-phone"
@@ -196,7 +196,7 @@
                 for="store-email"
                 class="block text-xs font-bold text-slate-700 dark:text-slate-300"
               >
-                ইমেইল
+                Email
               </label>
               <input
                 id="store-email"
@@ -213,7 +213,7 @@
                   for="store-address"
                   class="block text-xs font-bold text-slate-700 dark:text-slate-300"
                 >
-                  পূর্ণ ঠিকানা (সাজেশন থেকে নির্বাচন করলে লোকেশন ম্যাপেও আপডেট হবে)
+                  Full Address (selecting a suggestion also updates the map location)
                 </label>
                 {#if formLatitude != null && formLongitude != null}
                   <span class="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 inline-flex items-center gap-1">
@@ -229,12 +229,12 @@
                   value={formFullAddress}
                   oninput={(e) => handleAddressInput((e.currentTarget as HTMLInputElement).value)}
                   onblur={() => setTimeout(() => (showAddrDropdown = false), 180)}
-                  placeholder="ঠিকানা লিখুন (যেমন: College Road, Debiganj)..."
+                  placeholder="Enter address (e.g. College Road, Debiganj)..."
                   autocomplete="off"
                   class="w-full h-10 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white placeholder:text-slate-400 text-sm focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]"
                 />
                 {#if searchingAddr}
-                  <span class="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] text-slate-400">খুঁজছে...</span>
+                  <span class="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] text-slate-400">Searching...</span>
                 {/if}
                 {#if showAddrDropdown && addrSuggestions.length > 0}
                   <div class="absolute left-0 right-0 top-full mt-1 z-30 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xl max-h-56 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
@@ -263,13 +263,13 @@
                 for="store-description"
                 class="block text-xs font-bold text-slate-700 dark:text-slate-300"
               >
-                বিবরণ
+                Description
               </label>
               <textarea
                 id="store-description"
                 rows={2}
                 bind:value={formDescription}
-                placeholder="স্টোরের সংক্ষিপ্ত পরিচিতি বা বিশেষত্ব লিখুন..."
+                placeholder="Enter a short description or specialty of the store..."
                 class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white placeholder:text-slate-400 text-sm focus:outline-none focus:ring-2 focus:ring-[#5B4DFF] resize-none"
               ></textarea>
             </div>
@@ -284,7 +284,7 @@
                 for="store-commission"
                 class="block text-xs font-bold text-slate-700 dark:text-slate-300"
               >
-                কমিশন হার (%)
+                Commission Rate (%)
               </label>
               <input
                 id="store-commission"
@@ -302,7 +302,7 @@
                 for="store-prep-time"
                 class="block text-xs font-bold text-slate-700 dark:text-slate-300"
               >
-                গড় প্রস্তুতি সময় (মিনিট)
+                Avg Prep Time (min)
               </label>
               <input
                 id="store-prep-time"
@@ -320,17 +320,17 @@
                 for="store-status"
                 class="block text-xs font-bold text-slate-700 dark:text-slate-300"
               >
-                স্ট্যাটাস
+                Status
               </label>
               <select
                 id="store-status"
                 bind:value={formStatus}
                 class="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]"
               >
-                <option value="active">সক্রিয় (active)</option>
-                <option value="pending">পেন্ডিং (pending)</option>
-                <option value="suspended">স্থগিত (suspended)</option>
-                <option value="closed">বন্ধ (closed)</option>
+                <option value="active">Active</option>
+                <option value="pending">Pending</option>
+                <option value="suspended">Suspended</option>
+                <option value="closed">Closed</option>
               </select>
             </div>
           </div>
@@ -350,12 +350,12 @@
                   class="flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-100"
                 >
                   <BadgeCheck class="w-3.5 h-3.5 text-sky-500" />
-                  <span>ভেরিফায়েড</span>
+                  <span>Verified</span>
                 </span>
                 <span
                   class="block text-[10px] text-slate-500 dark:text-slate-400"
                 >
-                  নীল ব্যাজ প্রদর্শন
+                  Show blue badge
                 </span>
               </label>
               <Switch id="switch-verified" bind:checked={formIsVerified} />
@@ -372,12 +372,12 @@
                   class="flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-100"
                 >
                   <Sparkles class="w-3.5 h-3.5 text-amber-500" />
-                  <span>হোমপেজ ফিচার্ড</span>
+                  <span>Homepage Featured</span>
                 </span>
                 <span
                   class="block text-[10px] text-slate-500 dark:text-slate-400"
                 >
-                  শীর্ষ তালিকায় দেখান
+                  Show in top listings
                 </span>
               </label>
               <Switch id="switch-featured" bind:checked={formIsFeatured} />
@@ -394,12 +394,12 @@
                   class="flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-100"
                 >
                   <Flame class="w-3.5 h-3.5 text-amber-600" />
-                  <span>ব্যস্ত মোড</span>
+                  <span>Busy Mode</span>
                 </span>
                 <span
                   class="block text-[10px] text-slate-500 dark:text-slate-400"
                 >
-                  অর্ডার চাপ বেশি
+                  High order volume
                 </span>
               </label>
               <Switch id="switch-busy" bind:checked={formIsBusy} />
@@ -414,13 +414,13 @@
                 <span
                   class="text-xs font-bold text-slate-800 dark:text-slate-200"
                 >
-                  হোমপেজ গ্লোবাল ক্যাটাগরি ম্যাপিং
+                  Homepage Global Category Mapping
                 </span>
                 {#if formGlobalCategoryIds.length > 0}
                   <Badge
                     class="text-[10px] bg-violet-50 dark:bg-violet-500/20 text-[#5B4DFF] dark:text-violet-300 border border-violet-200 dark:border-violet-500/30"
                   >
-                    {formatNumber(formGlobalCategoryIds.length)} নির্বাচিত
+                    {formatNumber(formGlobalCategoryIds.length)} selected
                   </Badge>
                 {/if}
               </div>
@@ -431,7 +431,7 @@
                   onclick={() => (formGlobalCategoryIds = [])}
                   class="text-[11px] font-semibold text-rose-500 hover:underline cursor-pointer"
                 >
-                  সব মুছুন
+                  Clear All
                 </button>
               {/if}
             </div>
@@ -459,7 +459,7 @@
               <p
                 class="text-xs text-slate-400 dark:text-slate-500 italic bg-slate-50 dark:bg-slate-950 rounded-xl px-3 py-2.5 border border-dashed border-slate-200 dark:border-slate-800"
               >
-                কোনো গ্লোবাল ক্যাটাগরি পাওয়া যায়নি।
+                No global categories found.
               </p>
             {/if}
           </div>
@@ -476,7 +476,7 @@
             disabled={savingStore}
             class="rounded-xl h-10 px-4 text-xs font-bold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 cursor-pointer"
           >
-            বাতিল করুন
+            Cancel
           </Button>
           <Button
             type="submit"
@@ -485,13 +485,13 @@
           >
             {#if savingStore}
               <RefreshCw class="w-3.5 h-3.5 animate-spin" />
-              <span>সংরক্ষণ হচ্ছে...</span>
+              <span>Saving...</span>
             {:else}
               <Check class="w-4 h-4" />
               <span>
                 {modalMode === "create"
-                  ? "স্টোর তৈরি করুন"
-                  : "পরিবর্তন সংরক্ষণ করুন"}
+                  ? "Create Store"
+                  : "Save Changes"}
               </span>
             {/if}
           </Button>

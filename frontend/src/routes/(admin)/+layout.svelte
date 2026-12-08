@@ -293,7 +293,7 @@
       </main>
 
       <!-- Push notification soft-prompt -->
-      <PushPermissionPrompt role="অ্যাডমিন" storageKey="kazi_admin_push_dismissed" />
+      <PushPermissionPrompt role="Admin" storageKey="kazi_admin_push_dismissed" />
 
       <!-- Mobile Sticky Bottom Navigation -->
       <AdminBottomNav

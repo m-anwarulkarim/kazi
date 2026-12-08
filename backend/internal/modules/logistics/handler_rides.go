@@ -43,7 +43,7 @@ func (h *LogisticsHandler) RequestRide(w http.ResponseWriter, r *http.Request) {
 			}
 			user, aResp, err := h.authService.GetOrCreateGuestUser(r.Context(), cleanPhone, cleanName, r.UserAgent(), visitorIP)
 			if err != nil {
-				response.Error(w, http.StatusInternalServerError, "গেস্ট অ্যাকাউন্ট তৈরি করা যায়নি: "+err.Error())
+				response.Error(w, http.StatusInternalServerError, "Failed to create guest account: "+err.Error())
 				return
 			}
 			userID = user.ID

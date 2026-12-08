@@ -176,7 +176,7 @@
 		}
 		untrack(() =>
 			dispatchAlerts.announce(found, (fresh) => ({
-				title: isBn ? `ডিসপ্যাচ: ${formatDigits(fresh.length)}টি নতুন দেরি` : `Dispatch: ${fresh.length} new delay(s)`,
+				title: `Dispatch: ${fresh.length} new delay(s)`,
 				body: fresh
 					.slice(0, 3)
 					.map((d) => entityRef(d.kind, d.item))
@@ -356,9 +356,7 @@
 				{#if store.loadedSearch}
 					{t('ui_many_matches_only_the_newest_are_shown_typ')}
 				{:else}
-					{isBn
-						? `${truncatedLists.join(', ')} তালিকা সীমা ছাড়িয়েছে, শুধু সর্বশেষগুলো দেখানো হচ্ছে। পুরোনো কাজ পেতে সার্চ করুন; দেরির তালিকায়ও পুরোনোগুলো বাদ পড়তে পারে।`
-						: `The ${truncatedLists.join(', ')} list exceeds the display limit and only the newest are shown. Search to find older jobs; the delay list can miss them too.`}
+					{`The ${truncatedLists.join(', ')} list exceeds the display limit and only the newest are shown. Search to find older jobs; the delay list can miss them too.`}
 				{/if}
 			</span>
 		</div>
@@ -383,15 +381,13 @@
 		{@const shown = activeTab === 'orders' ? filteredOrders : activeTab === 'rides' ? filteredRides : filteredParcels}
 		<div class="-mt-2 flex flex-wrap items-center justify-between gap-2">
 			<div class="text-[11px] text-muted-foreground" aria-live="polite">
-				{isBn ? `${formatDigits(shown.length)}টি দেখানো হচ্ছে` : `Showing ${shown.length}`}
+				{`Showing ${shown.length}`}
 				{#if statusFilter === 'unassigned' && shown.length > 1}<span> · {t('longest_waiting_first')}</span>{/if}
 			</div>
 			{#if waiting.items.length > 1 && dispatchAccess.write}
 				<Button size="sm" variant="outline" disabled={actions.bulkRunning} onclick={() => actions.autoAssignMany(waiting.kind, waiting.items)}>
 					{#if actions.bulkRunning}<Loader2 class="animate-spin" />{:else}<Zap />{/if}
-					{isBn
-						? `অটো-অ্যাসাইন (${formatDigits(Math.min(waiting.items.length, BULK_LIMIT))})`
-						: `Auto-assign waiting (${Math.min(waiting.items.length, BULK_LIMIT)})`}
+					{`Auto-assign waiting (${Math.min(waiting.items.length, BULK_LIMIT)})`}
 				</Button>
 			{/if}
 		</div>

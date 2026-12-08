@@ -159,8 +159,8 @@ func (s *logisticsService) notifyZoneViolation(ctx context.Context, driverID uui
 	}
 
 	title := "Zone Violation Alert"
-	body := fmt.Sprintf("আপনি আপনার নির্ধারিত জোনের বাইরে আছেন (%s দূরে)। অনুগ্রহ করে ফিরে আসুন। | You are outside your assigned zone (%s away). Please return.",
-		distText, distText)
+	body := fmt.Sprintf("You are outside your assigned zone (%s away). Please return.",
+		distText)
 
 	dataMap := map[string]interface{}{
 		"entity_type": "zone_violation",

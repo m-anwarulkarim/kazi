@@ -171,9 +171,7 @@
 			if (res.success) {
 				const unassigned = (res.data?.unassigned_orders ?? 0) + (res.data?.unassigned_parcels ?? 0) + (res.data?.unassigned_rides ?? 0);
 				toast.success(
-					isBn
-						? `রাইডার "${name}" খালি করা হয়েছে এবং অনলাইন সেট করা হয়েছে! ${unassigned > 0 ? `(${unassigned}টি কাজ আন-অ্যাসাইন হয়েছে)` : ''}`
-						: `Rider "${name}" released & set online! ${unassigned > 0 ? `(${unassigned} tasks unassigned)` : ''}`
+					`Rider "${name}" released & set online! ${unassigned > 0 ? `(${unassigned} tasks unassigned)` : ''}`
 				);
 				await loadFleet(true);
 			} else {
@@ -194,9 +192,7 @@
 			const res = await api.put(`/admin/fleet/drivers/${d.id}/status`, { status: newStatus });
 			if (res.success) {
 				toast.success(
-					isBn
-						? `রাইডার "${name}" এখন ${newStatus === 'online' ? 'অনলাইন' : 'অফলাইন'}`
-						: `Rider "${name}" status updated to ${newStatus}`
+					`Rider "${name}" status updated to ${newStatus}`
 				);
 				await loadFleet(true);
 			} else {
@@ -264,7 +260,7 @@
 	const updatedLabel = $derived.by(() => {
 		if (!lastUpdatedMs) return '';
 		const s = Math.max(0, Math.floor((nowMs - lastUpdatedMs) / 1000));
-		return isBn ? `আপডেট: ${s < 5 ? 'এইমাত্র' : `${s} সেকেন্ড আগে`}` : `Updated ${s < 5 ? 'just now' : `${s}s ago`}`;
+		return `Updated ${s < 5 ? 'just now' : `${s}s ago`}`;
 	});
 </script>
 
@@ -281,7 +277,7 @@
 				<span>{t('ui_all_riders')}</span>
 			</h1>
 			<p class="text-sm text-muted-foreground mt-1">
-				{isBn ? 'সব রাইডার সার্চ, ফিল্টার ও পরিচালনা করুন' : 'Search, filter and manage every rider'}
+				{'Search, filter and manage every rider'}
 			</p>
 		</div>
 
@@ -376,14 +372,14 @@
 			<Input
 				bind:value={search}
 				class="pl-9 pr-8 h-9 rounded-xl text-xs"
-				placeholder={isBn ? 'নাম, ফোন বা প্লেট দিয়ে খুঁজুন...' : 'Search name, phone or plate...'}
-				aria-label={isBn ? 'রাইডার খুঁজুন' : 'Search riders'}
+				placeholder={'Search name, phone or plate...'}
+				aria-label={'Search riders'}
 			/>
 			{#if search.trim()}
 				<button
 					type="button"
 					onclick={() => (search = '')}
-					aria-label={isBn ? 'খোঁজ মুছুন' : 'Clear search'}
+					aria-label={'Clear search'}
 					class="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
 				>
 					<X class="w-3.5 h-3.5" />
@@ -445,7 +441,7 @@
 						<Table.TableRow>
 							<Table.TableCell colspan={8} class="text-center py-8 text-sm text-muted-foreground">
 								{search.trim()
-									? (isBn ? 'খোঁজের সাথে কোনো রাইডার মেলেনি' : 'No riders match your search')
+									? ('No riders match your search')
 									: t('no_riders_found_55')}
 							</Table.TableCell>
 						</Table.TableRow>

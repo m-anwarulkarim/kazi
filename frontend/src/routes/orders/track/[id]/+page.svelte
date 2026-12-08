@@ -355,25 +355,14 @@
 		}
 	}
 
-	const STATUS_STEPS = $derived(
-		i18n.isBangla
-			? [
-					{ key: 'PLACED', title: 'অর্ডার প্লেসড', desc: 'অর্ডার সফলভাবে সিস্টেমে রেকর্ড হয়েছে', icon: Clock },
-					{ key: 'ACCEPTED_BY_RESTAURANT', title: 'অর্ডার গৃহীত', desc: 'রেস্তোরাঁ কিচেন অর্ডার গ্রহণ করেছে', icon: CookingPot },
-					{ key: 'PREPARING', title: 'রান্না চলছে', desc: 'খাবার রান্না ও প্যাকেজিং হচ্ছে', icon: UtensilsCrossed },
-					{ key: 'RIDER_ASSIGNED', title: 'রাইডার প্রস্তুত', desc: 'ডেলিভারি পার্টনার প্রস্তুত', icon: Bike },
-					{ key: 'PICKED_UP', title: 'অন দ্য ওয়ে', desc: 'রাইডার আপনার ঠিকানার পথে', icon: Bike },
-					{ key: 'DELIVERED', title: 'ডেলিভারি সম্পন্ন', desc: 'অর্ডার সফলভাবে পৌঁছে দেওয়া হয়েছে', icon: CheckCircle2 }
-				]
-			: [
-					{ key: 'PLACED', title: 'Order Placed', desc: 'Your order has been received', icon: Clock },
-					{ key: 'ACCEPTED_BY_RESTAURANT', title: 'Accepted', desc: 'Restaurant kitchen confirmed', icon: CookingPot },
-					{ key: 'PREPARING', title: 'Preparing', desc: 'Cooking & packing your meal', icon: UtensilsCrossed },
-					{ key: 'RIDER_ASSIGNED', title: 'Rider Ready', desc: 'Delivery partner assigned', icon: Bike },
-					{ key: 'PICKED_UP', title: 'On the Way', desc: 'Rider is heading to you', icon: Bike },
-					{ key: 'DELIVERED', title: 'Delivered', desc: 'Order delivered safely', icon: CheckCircle2 }
-				]
-	);
+	const STATUS_STEPS = $derived([
+		{ key: 'PLACED', title: 'Order Placed', desc: 'Your order has been received', icon: Clock },
+		{ key: 'ACCEPTED_BY_RESTAURANT', title: 'Accepted', desc: 'Restaurant kitchen confirmed', icon: CookingPot },
+		{ key: 'PREPARING', title: 'Preparing', desc: 'Cooking & packing your meal', icon: UtensilsCrossed },
+		{ key: 'RIDER_ASSIGNED', title: 'Rider Ready', desc: 'Delivery partner assigned', icon: Bike },
+		{ key: 'PICKED_UP', title: 'On the Way', desc: 'Rider is heading to you', icon: Bike },
+		{ key: 'DELIVERED', title: 'Delivered', desc: 'Order delivered safely', icon: CheckCircle2 }
+	]);
 
 	function getStepStatus(stepKey: string, currentStatus: string) {
 		const orderFlow = ['PLACED', 'ACCEPTED_BY_RESTAURANT', 'PREPARING', 'RIDER_ASSIGNED', 'PICKED_UP', 'DELIVERED'];
@@ -761,9 +750,7 @@
 								</span>
 							</div>
 							<p class="text-xs text-purple-100 mt-0.5">
-								{i18n.isBangla
-									? `অনুপস্থিত '${originalMissingItem?.item_name || 'আইটেম'}' এর বদলে আকর্ষণীয় ছাড়ে '${pendingSubstitution.proposed_product_name}' অফার করা হয়েছে।`
-									: `Special discount deal proposed for '${originalMissingItem?.item_name || 'missing item'}'.`}
+								{`Special discount deal proposed for '${originalMissingItem?.item_name || 'missing item'}'.`}
 							</p>
 						</div>
 					</div>

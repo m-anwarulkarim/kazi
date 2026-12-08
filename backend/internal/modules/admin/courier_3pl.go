@@ -846,7 +846,7 @@ func (s *adminService) BookSteadfastCourier(ctx context.Context, orderID uuid.UU
 	s.logAdminAction(
 		ctx,
 		fmt.Sprintf("%s 3PL Booked (%s)", strings.ToUpper(provider), strings.ToUpper(mode)),
-		fmt.Sprintf("Booked %s consignment for %s (Tracking: %s, COD: ৳%.0f, Charge: ৳%.0f)", strings.ToUpper(provider), ordDetail.OrderNumber, trackingCode, FromPaisa(codAmountPaisa), chargeTaka),
+		fmt.Sprintf("Booked %s consignment for %s (Tracking: %s, COD: BDT %.0f, Charge: BDT %.0f)", strings.ToUpper(provider), ordDetail.OrderNumber, trackingCode, FromPaisa(codAmountPaisa), chargeTaka),
 		"COURIER",
 		orderID.String(),
 		strings.ToUpper(provider),
@@ -910,7 +910,7 @@ func (s *adminService) TestCourierConnection(ctx context.Context) (*CourierTestR
 				Connected: false,
 				Mode:      "live",
 				Provider:  "steadfast",
-				Message:   fmt.Sprintf("Steadfast Live API কানেকশন ব্যর্থ হয়েছে: %v", err),
+				Message:   fmt.Sprintf("Steadfast Live API connection failed: %v", err),
 				LatencyMs: latency,
 				Providers: providers,
 			}, nil
@@ -919,7 +919,7 @@ func (s *adminService) TestCourierConnection(ctx context.Context) (*CourierTestR
 			Connected: true,
 			Mode:      "live",
 			Provider:  "steadfast",
-			Message:   fmt.Sprintf("Steadfast Live API কানেক্টেড! বর্তমান ব্যালেন্স: ৳%.2f", bal),
+			Message:   fmt.Sprintf("Steadfast Live API connected! Current balance: BDT %.2f", bal),
 			Balance:   &bal,
 			LatencyMs: latency,
 			Providers: providers,
@@ -934,7 +934,7 @@ func (s *adminService) TestCourierConnection(ctx context.Context) (*CourierTestR
 				Connected: false,
 				Mode:      "live",
 				Provider:  "pathao",
-				Message:   fmt.Sprintf("Pathao Live API কানেকশন ব্যর্থ হয়েছে: %v", tokErr),
+				Message:   fmt.Sprintf("Pathao Live API connection failed: %v", tokErr),
 				LatencyMs: latency,
 				Providers: providers,
 			}, nil
@@ -943,16 +943,16 @@ func (s *adminService) TestCourierConnection(ctx context.Context) (*CourierTestR
 			Connected: true,
 			Mode:      "live",
 			Provider:  "pathao",
-			Message:   "Pathao Live API কানেক্টেড! OAuth টোকেন সফলভাবে ইস্যু হয়েছে।",
+			Message:   "Pathao Live API connected! OAuth token issued successfully.",
 			LatencyMs: latency,
 			Providers: providers,
 		}, nil
 	}
 
 	latency := time.Since(start).Milliseconds()
-	msg := "বর্তমানে Sandbox Mode চালু আছে (টেস্ট কী ব্যবহৃত হচ্ছে)। লাইভ Steadfast পার্সেল বুকিংয়ের জন্য আসল API Key ও Secret Key সংরক্ষণ করুন। এই টেস্টে কোনো কনসাইনমেন্ট পরিবর্তন করা হয়নি।"
+	msg := "Currently running in Sandbox Mode (using test keys). Save live API Key and Secret Key for live Steadfast parcel bookings. No consignments were modified during this test."
 	if overallMode == "not_configured" {
-		msg = "কোনো 3PL কুরিয়ার API Key কনফিগার করা হয়নি। নিচে Steadfast, Pathao বা RedX ক্রেডেনশিয়াল দিন।"
+		msg = "No 3PL courier API key configured. Please enter Steadfast, Pathao, or RedX credentials below."
 	}
 	return &CourierTestResponse{
 		Connected: false,
@@ -1062,11 +1062,11 @@ func (s *adminService) SyncConsignmentsDetailed(ctx context.Context, simulateAdv
 		mode = "live"
 	}
 
-	msg := fmt.Sprintf("লাইভ API থেকে %d টি কনসাইনমেন্ট চেক করা হয়েছে, %d টি আপডেট হয়েছে।", liveChecked, updatedCount)
+	msg := fmt.Sprintf("Checked %d consignments from live API, %d updated.", liveChecked, updatedCount)
 	if !sfLive && !simulateAdvance {
-		msg = fmt.Sprintf("Sandbox Mode-এ %d টি পেন্ডিং কনসাইনমেন্ট পাওয়া গেছে। দুর্ঘটনাবশত ডেটা পরিবর্তন এড়াতে স্ট্যাটাস অটো-চেঞ্জ করা হয়নি — ম্যানুয়ালি স্ট্যাটাস বদলাতে টেবিলের ড্রপডাউন ব্যবহার করুন।", sandboxCount)
+		msg = fmt.Sprintf("Found %d pending consignments in Sandbox Mode. Statuses were not auto-changed to avoid accidental data modification — use the table dropdown to update status manually.", sandboxCount)
 	} else if !sfLive && simulateAdvance {
-		msg = fmt.Sprintf("Sandbox সিমুলেশনে %d টি কনসাইনমেন্ট আপডেট হয়েছে।", updatedCount)
+		msg = fmt.Sprintf("Updated %d consignments in Sandbox simulation.", updatedCount)
 	}
 
 	s.logAdminAction(

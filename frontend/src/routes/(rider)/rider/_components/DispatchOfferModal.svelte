@@ -35,10 +35,10 @@
 	const progressPct = $derived(Math.min(100, Math.round((remainingSec / 30) * 100)));
 
 	const DECLINE_REASONS = [
-		{ id: 'too_far', en: 'Too Far', bn: 'অনেক দূরে' },
-		{ id: 'busy', en: 'Busy / On Break', bn: 'ব্যস্ত আছি' },
-		{ id: 'vehicle_issue', en: 'Vehicle Issue', bn: 'গাড়ির সমস্যা' },
-		{ id: 'other', en: 'Other', bn: 'অন্য কারণ' }
+		{ id: 'too_far', en: 'Too Far', bn: '' },
+		{ id: 'busy', en: 'Busy / On Break', bn: '' },
+		{ id: 'vehicle_issue', en: 'Vehicle Issue', bn: '' },
+		{ id: 'other', en: 'Other', bn: '' }
 	];
 </script>
 

@@ -104,7 +104,7 @@
 			return;
 		}
 		if (!canCreateRoot && !form.parent_id) {
-			toast.error('রুট ক্যাটাগরি শুধুমাত্র অ্যাডমিন তৈরি করতে পারেন। অনুগ্রহ করে একটি প্যারেন্ট ক্যাটাগরি নির্বাচন করুন।');
+			toast.error('Only admins can create root categories. Please select a parent category.');
 			return;
 		}
 		const sort = Number(form.sort_order);
@@ -129,17 +129,17 @@
 			{#if blockedByMissingRoot}
 				<AlertTriangle class="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
 				<div class="text-xs leading-relaxed">
-					<p class="font-bold">এখনো কোনো রুট ক্যাটাগরি নির্ধারিত হয়নি</p>
+					<p class="font-bold">No root categories available yet</p>
 					<p class="mt-0.5 text-amber-800/90 dark:text-amber-300/90">
-						এই স্টোরে শুধুমাত্র সাব-ক্যাটাগরি তৈরির অনুমতি চালু আছে, কিন্তু এখনো কোনো রুট ক্যাটাগরি নেই। অ্যাডমিন রুট ক্যাটাগরি যুক্ত করলে তার অধীনে সাব-ক্যাটাগরি তৈরি করতে পারবেন।
+						This store is restricted to sub-categories only, but no root categories exist yet. Once an admin adds root categories, you can create sub-categories under them.
 					</p>
 				</div>
 			{:else}
 				<ShieldCheck class="w-5 h-5 text-[#5B4DFF] dark:text-indigo-400 shrink-0 mt-0.5" />
 				<div class="text-xs leading-relaxed">
-					<p class="font-bold">সাব-ক্যাটাগরি মোড সক্রিয়</p>
+					<p class="font-bold">Sub-Category Mode Active</p>
 					<p class="mt-0.5 text-indigo-900/80 dark:text-indigo-300/90">
-						রুট ক্যাটাগরি অ্যাডমিন নির্ধারণ করেন। নিচের তালিকা থেকে যেকোনো প্যারেন্ট ক্যাটাগরি বেছে নিয়ে তার অধীনে সাব-ক্যাটাগরি তৈরি করুন।
+						Root categories are managed by admins. Select a parent category below to create a sub-category under it.
 					</p>
 				</div>
 			{/if}
@@ -154,7 +154,7 @@
 			<div>
 				<label for="cf-parent" class="{labelCls} flex items-center gap-1.5">
 					<GitBranch class="w-3.5 h-3.5 text-[#5B4DFF]" />
-					<span>প্যারেন্ট ক্যাটাগরি {!canCreateRoot ? '*' : '(ঐচ্ছিক)'}</span>
+					<span>Parent Category {!canCreateRoot ? '*' : '(Optional)'}</span>
 				</label>
 				<select
 					id="cf-parent"
@@ -164,9 +164,9 @@
 					class="{inputCls} font-semibold disabled:opacity-60"
 				>
 					{#if canCreateRoot}
-						<option value="">— রুট ক্যাটাগরি (কোনো প্যারেন্ট নেই) —</option>
+						<option value="">— Root Category (No Parent) —</option>
 					{:else if selectableParents.length === 0}
-						<option value="">কোনো প্যারেন্ট রুট ক্যাটাগরি পাওয়া যায়নি</option>
+						<option value="">No parent root categories found</option>
 					{/if}
 					{#each selectableParents as opt (opt.id)}
 						<option value={opt.id}>{opt.label}</option>
@@ -175,37 +175,26 @@
 				{#if selectedParentLabel}
 					<p class="text-[11px] font-semibold text-[#5B4DFF] dark:text-indigo-400 mt-1.5 flex items-center gap-1">
 						<Layers class="w-3 h-3" />
-						<span>নেস্টিং পাথ: {selectedParentLabel} › {form.name_bn.trim() || form.name.trim() || 'নতুন সাব-ক্যাটাগরি'}</span>
+						<span>Nesting path: {selectedParentLabel} › {form.name.trim() || 'New Sub-Category'}</span>
 					</p>
 				{:else if canCreateRoot}
 					<span class="text-[11px] text-slate-400 dark:text-slate-500 mt-1 block">
-						রুট হিসেবে রাখতে ফাঁকা রাখুন, অথবা সাব-ক্যাটাগরি বানাতে প্যারেন্ট বেছে নিন
+						Leave blank to create a root category, or choose a parent to create a sub-category
 					</span>
 				{/if}
 			</div>
 		{/if}
 
-		<!-- Names -->
-		<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-			<div>
-				<label for="cf-name" class={labelCls}>ক্যাটাগরির নাম (English) *</label>
-				<input
-					id="cf-name"
-					bind:value={form.name}
-					placeholder="e.g. Traditional Biryani, Cold Drinks"
-					class={inputCls}
-					required
-				/>
-			</div>
-			<div>
-				<label for="cf-name-bn" class={labelCls}>ক্যাটাগরির নাম (বাংলা)</label>
-				<input
-					id="cf-name-bn"
-					bind:value={form.name_bn}
-					placeholder="যেমন: ট্র্যাডিশনাল বিরিয়ানি, কোল্ড ড্রিংকস"
-					class={inputCls}
-				/>
-			</div>
+		<!-- Name -->
+		<div>
+			<label for="cf-name" class={labelCls}>Category Name *</label>
+			<input
+				id="cf-name"
+				bind:value={form.name}
+				placeholder="e.g. Traditional Biryani, Cold Drinks"
+				class={inputCls}
+				required
+			/>
 		</div>
 
 		<!-- Icon Upload -->
@@ -213,7 +202,7 @@
 			<div class="pt-1">
 				<ImageUploadField
 					id="cf-icon"
-					label="ক্যাটাগরি আইকন বা থাম্বনেইল (ঐচ্ছিক)"
+					label="Category Icon or Thumbnail (Optional)"
 					bind:value={form.icon_url}
 					folder="categories"
 					isBn={i18n.isBangla}
@@ -224,7 +213,7 @@
 		<!-- Sort Order & Active Status -->
 		<div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-slate-100 dark:border-slate-800">
 			<div>
-				<label for="cf-sort" class={labelCls}>সাজানোর ক্রম (ছোট সংখ্যা আগে দেখাবে)</label>
+				<label for="cf-sort" class={labelCls}>Sort Order (lower numbers appear first)</label>
 				<input
 					id="cf-sort"
 					type="number"
@@ -236,9 +225,9 @@
 
 			<div class="flex items-center justify-between rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 px-4 py-3">
 				<div>
-					<p class="text-xs font-bold text-slate-800 dark:text-slate-200">ক্যাটাগরি সক্রিয় রাখুন</p>
+					<p class="text-xs font-bold text-slate-800 dark:text-slate-200">Keep Category Active</p>
 					<p class="text-[11px] text-slate-500 dark:text-slate-400">
-						{form.is_active ? 'গ্রাহকদের মেনুতে প্রদর্শিত হবে' : 'মেনু থেকে সাময়িকভাবে লুকানো'}
+						{form.is_active ? 'Visible on customer menu' : 'Temporarily hidden from menu'}
 					</p>
 				</div>
 				<Switch bind:checked={form.is_active} />
@@ -254,7 +243,7 @@
 			onclick={oncancel}
 			class="rounded-xl h-10 px-4 text-xs font-bold cursor-pointer"
 		>
-			বাতিল
+			Cancel
 		</Button>
 		<Button
 			type="submit"
@@ -263,7 +252,7 @@
 			class="rounded-xl bg-[#5B4DFF] hover:bg-[#4838F5] text-white h-10 px-5 text-xs font-bold gap-1.5 cursor-pointer shadow-sm shadow-[#5B4DFF]/25"
 		>
 			<Save class="w-3.5 h-3.5" />
-			<span>{saving ? 'সংরক্ষণ হচ্ছে...' : submitLabel}</span>
+			<span>{saving ? 'Saving...' : submitLabel}</span>
 		</Button>
 	</div>
 </form>

@@ -121,29 +121,29 @@
 	});
 </script>
 
-<svelte:head><title>{tr('গ্লোবাল পণ্য', 'Worldwide products')} | KAZI</title></svelte:head>
+<svelte:head><title>{'Worldwide products'} | KAZI</title></svelte:head>
 
 <div class="mx-auto max-w-7xl space-y-5 px-4 py-6 sm:px-6 lg:px-8">
 	<div class="flex flex-wrap items-center justify-between gap-3">
-		<Button variant="outline" size="sm" href="/food"><ArrowLeft />{tr('ফুডে ফিরুন', 'Back to food')}</Button>
+		<Button variant="outline" size="sm" href="/food"><ArrowLeft />{'Back to food'}</Button>
 		<div class="relative w-full sm:w-80">
 			<Search class="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-			<Input type="search" class="pl-9" bind:value={search} placeholder={tr('গ্লোবাল পণ্য খুঁজুন', 'Search worldwide products')} aria-label={tr('খুঁজুন', 'Search')} />
+			<Input type="search" class="pl-9" bind:value={search} placeholder={'Search worldwide products'} aria-label={'Search'} />
 		</div>
 	</div>
 
 	<div class="flex flex-wrap items-center gap-2">
-		<NativeSelect bind:value={origin} aria-label={tr('কোন দেশের', 'Origin country')}>
-			<NativeSelectOption value="">{tr('সব দেশ', 'All countries')}</NativeSelectOption>
+		<NativeSelect bind:value={origin} aria-label={'Origin country'}>
+			<NativeSelectOption value="">{'All countries'}</NativeSelectOption>
 			{#each origins as code (code)}<NativeSelectOption value={code}>{countryName(code)}</NativeSelectOption>{/each}
 			{#if origin && !origins.includes(origin)}<NativeSelectOption value={origin}>{countryName(origin)}</NativeSelectOption>{/if}
 		</NativeSelect>
 
-		<NativeSelect bind:value={sort} aria-label={tr('সাজান', 'Sort')}>
-			<NativeSelectOption value="default">{tr('সাধারণ ক্রম', 'Default order')}</NativeSelectOption>
-			<NativeSelectOption value="fastest">{tr('দ্রুত পৌঁছায় আগে', 'Fastest delivery first')}</NativeSelectOption>
-			<NativeSelectOption value="price_asc">{tr('কম দাম আগে', 'Price: Low to High')}</NativeSelectOption>
-			<NativeSelectOption value="price_desc">{tr('বেশি দাম আগে', 'Price: High to Low')}</NativeSelectOption>
+		<NativeSelect bind:value={sort} aria-label={'Sort'}>
+			<NativeSelectOption value="default">{'Default order'}</NativeSelectOption>
+			<NativeSelectOption value="fastest">{'Fastest delivery first'}</NativeSelectOption>
+			<NativeSelectOption value="price_asc">{'Price: Low to High'}</NativeSelectOption>
+			<NativeSelectOption value="price_desc">{'Price: High to Low'}</NativeSelectOption>
 		</NativeSelect>
 
 		<!-- Currency-normalized Min / Max Price Range Filter -->
@@ -154,8 +154,8 @@
 				min="0"
 				value={minPrice}
 				oninput={(e) => (minPrice = e.currentTarget.value)}
-				placeholder={tr('সর্বনিম্ন', 'Min')}
-				aria-label={tr('সর্বনিম্ন দাম', 'Minimum price')}
+				placeholder={'Min'}
+				aria-label={'Minimum price'}
 				class="w-20 bg-transparent text-xs font-medium text-foreground placeholder:text-muted-foreground focus:outline-none"
 			/>
 			<span class="text-xs text-muted-foreground">–</span>
@@ -164,8 +164,8 @@
 				min="0"
 				value={maxPrice}
 				oninput={(e) => (maxPrice = e.currentTarget.value)}
-				placeholder={tr('সর্বোচ্চ', 'Max')}
-				aria-label={tr('সর্বোচ্চ দাম', 'Maximum price')}
+				placeholder={'Max'}
+				aria-label={'Maximum price'}
 				class="w-20 bg-transparent text-xs font-medium text-foreground placeholder:text-muted-foreground focus:outline-none"
 			/>
 			{#if hasActivePriceFilter}
@@ -176,7 +176,7 @@
 						maxPrice = '';
 					}}
 					class="rounded p-0.5 text-muted-foreground hover:text-foreground"
-					aria-label={tr('দাম ফিল্টার মুছুন', 'Clear price filter')}
+					aria-label={'Clear price filter'}
 				>
 					<X class="size-3.5" />
 				</button>
@@ -186,8 +186,8 @@
 
 	{#if failed}
 		<div class="rounded-2xl border border-dashed py-14 text-center text-sm text-muted-foreground" role="alert">
-			{tr('পণ্য আনা যায়নি।', 'Could not load products.')}
-			<Button variant="link" onclick={() => attempt++}>{tr('আবার চেষ্টা করুন', 'Try again')}</Button>
+			{'Could not load products.'}
+			<Button variant="link" onclick={() => attempt++}>{'Try again'}</Button>
 		</div>
 	{:else}
 		<GlobalProductsGrid products={shown} {loading} searchQuery={search} selectedCategory={category} onCategoryChange={(c) => (category = c)} />

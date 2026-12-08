@@ -211,7 +211,7 @@
             <h3 class="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
               <span>{t('ui_accept_emergency_handover')}</span>
               <span class="inline-flex px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300">
-                +৳২০ বোনাস
+                +৳20 Bonus
               </span>
             </h3>
             <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">

@@ -4,9 +4,9 @@ import type { MethodConfig } from './types';
 export const METHODS: MethodConfig[] = [
 	{
 		value: 'bkash',
-		labelBn: 'বিকাশ',
+		labelBn: '',
 		labelEn: 'bKash',
-		etaBn: '১–৬ ঘণ্টা',
+		etaBn: '1–6 hrs',
 		etaEn: '1–6 hrs',
 		isMfs: true,
 		icon: Smartphone,
@@ -17,9 +17,9 @@ export const METHODS: MethodConfig[] = [
 	},
 	{
 		value: 'nagad',
-		labelBn: 'নগদ',
+		labelBn: '',
 		labelEn: 'Nagad',
-		etaBn: '১–৬ ঘণ্টা',
+		etaBn: '1–6 hrs',
 		etaEn: '1–6 hrs',
 		isMfs: true,
 		icon: Smartphone,
@@ -30,9 +30,9 @@ export const METHODS: MethodConfig[] = [
 	},
 	{
 		value: 'rocket',
-		labelBn: 'রকেট',
+		labelBn: '',
 		labelEn: 'Rocket',
-		etaBn: '১–৬ ঘণ্টা',
+		etaBn: '1–6 hrs',
 		etaEn: '1–6 hrs',
 		isMfs: true,
 		icon: Smartphone,
@@ -43,9 +43,9 @@ export const METHODS: MethodConfig[] = [
 	},
 	{
 		value: 'bank',
-		labelBn: 'ব্যাংক ট্রান্সফার',
+		labelBn: '',
 		labelEn: 'Bank Transfer',
-		etaBn: '২৪ ঘণ্টা',
+		etaBn: '24 hrs',
 		etaEn: '24 hrs',
 		isMfs: false,
 		icon: Building2,
@@ -56,9 +56,9 @@ export const METHODS: MethodConfig[] = [
 	},
 	{
 		value: 'wallet',
-		labelBn: 'কাজী ওয়ালেট',
+		labelBn: '',
 		labelEn: 'KAZI Wallet',
-		etaBn: 'তাৎক্ষণিক',
+		etaBn: 'Instant',
 		etaEn: 'Instant',
 		isMfs: false,
 		icon: Wallet,
@@ -73,14 +73,14 @@ export const PRESET_AMOUNTS = [500, 1000, 2000, 5000];
 export const BANK_SUGGESTIONS = ['Barclays', 'HSBC UK', 'Lloyds Bank', 'NatWest', 'Monzo', 'Revolut', 'BRAC Bank', 'Dutch-Bangla Bank', 'City Bank', 'Islami Bank'];
 
 export const bnToEnMap: Record<string, string> = {
-	'০': '0',
-	'১': '1',
-	'২': '2',
-	'৩': '3',
-	'৪': '4',
-	'৫': '5',
-	'৬': '6',
-	'৭': '7',
-	'৮': '8',
-	'৯': '9'
+	'\u09E6': '0',
+	'\u09E7': '1',
+	'\u09E8': '2',
+	'\u09E9': '3',
+	'\u09EA': '4',
+	'\u09EB': '5',
+	'\u09EC': '6',
+	'\u09ED': '7',
+	'\u09EE': '8',
+	'\u09EF': '9'
 };

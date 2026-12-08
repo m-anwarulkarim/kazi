@@ -27,14 +27,14 @@
       />
       <Input
         bind:value={globalSearchQuery}
-        placeholder="গ্লোবাল ক্যাটাগরি নাম, বাংলা নাম বা স্লাগ দিয়ে খুঁজুন..."
+        placeholder="Search by global category name or slug..."
         class="pl-10 pr-9 h-10 bg-slate-50 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-xl text-xs font-medium focus-visible:ring-[#5B4DFF]"
       />
       {#if globalSearchQuery}
         <button
           type="button"
           onclick={() => (globalSearchQuery = "")}
-          aria-label="সার্চ মুছুন"
+          aria-label="Clear search"
           class="absolute right-2.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-slate-700 transition-colors cursor-pointer"
         >
           <X class="w-3.5 h-3.5" />
@@ -75,7 +75,7 @@
         class="bg-[#5B4DFF] hover:bg-[#4838F5] text-white rounded-xl h-10 px-4 text-xs font-bold shadow-sm shadow-[#5B4DFF]/25 flex items-center gap-1.5 cursor-pointer"
       >
         <Plus class="w-4 h-4" />
-        <span>নতুন গ্লোবাল ক্যাটাগরি</span>
+        <span>New Global Category</span>
       </Button>
     </div>
   </CardContent>

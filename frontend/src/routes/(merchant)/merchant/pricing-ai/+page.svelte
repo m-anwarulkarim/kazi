@@ -63,9 +63,7 @@
 			const res = await api.post<{ generated: number }>('/restaurants/my/pricing-intel/generate', { weather });
 			if (res.success) {
 				toast.success(
-					isBn
-						? `${res.data?.generated ?? 0}টি নতুন ডাইনামিক প্রাইস পরামর্শ তৈরি হয়েছে`
-						: `Generated ${res.data?.generated ?? 0} AI dynamic pricing suggestions`
+					`Generated ${res.data?.generated ?? 0} AI dynamic pricing suggestions`
 				);
 				await loadIntel();
 			}

@@ -118,10 +118,10 @@ func (h *Handler) GetAdminGeoEventsOverview(w http.ResponseWriter, r *http.Reque
 			score = 99.0
 		}
 		surgeLevel := "Normal"
-		recMsg := fmt.Sprintf("%s এলাকায় গরম গরম খাবারের বিশেষ অফার! অর্ডার করুন ৩০ মিনিটে।", rh.ZoneName)
+		recMsg := fmt.Sprintf("Special hot food deals in %s! Order now for 30-minute delivery.", rh.ZoneName)
 		if rh.ActiveOrders >= 4 || score >= 50 {
 			surgeLevel = "High Surge"
-			recMsg = fmt.Sprintf("%s এলাকায় জমজমাট ভিড়! ক্ষুধা পেলে আপনার পছন্দের খাবার এখনই অর্ডার করুন।", rh.ZoneName)
+			recMsg = fmt.Sprintf("Busy crowd in %s! Order your favorite food now.", rh.ZoneName)
 		} else if rh.ActiveOrders >= 2 {
 			surgeLevel = "Moderate"
 		}
@@ -325,7 +325,7 @@ func (h *Handler) DispatchAdminGeoEvent(w http.ResponseWriter, r *http.Request) 
 		"target_count": targetCount,
 	})
 
-	response.Success(w, http.StatusOK, fmt.Sprintf("নোটিফিকেশন পাঠানো সম্পন্ন! টার্গেটেড: %d, পাঠানো হয়েছে: %d", targetCount, sentCount), map[string]interface{}{
+	response.Success(w, http.StatusOK, fmt.Sprintf("Notification dispatch complete! Targeted: %d, Sent: %d", targetCount, sentCount), map[string]interface{}{
 		"event_id":     eventID,
 		"target_count": targetCount,
 		"sent_count":   sentCount,
@@ -352,10 +352,10 @@ func (h *Handler) TriggerCrowdSpikePromo(w http.ResponseWriter, r *http.Request)
 	}
 
 	if req.Title == "" {
-		req.Title = fmt.Sprintf("%s এলাকায় স্পেশাল ক্রাউড ডিল!", req.ZoneName)
+		req.Title = fmt.Sprintf("Special crowd deal in %s!", req.ZoneName)
 	}
 	if req.Body == "" {
-		req.Body = "আপনার আশেপাশে এখন চমৎকার খাবারের অফার চলছে। দ্রুততম ডেলিভারিতে এখনই অর্ডার করুন!"
+		req.Body = "Great food deals are available near you right now. Order now for the fastest delivery!"
 	}
 	if req.RadiusMeters <= 0 {
 		req.RadiusMeters = 3000
@@ -394,7 +394,7 @@ func (h *Handler) TriggerCrowdSpikePromo(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	response.Success(w, http.StatusOK, fmt.Sprintf("হটস্পট ইভেন্ট ব্রডকাস্ট সম্পন্ন! %d জনকে পুশ নোটিফিকেশন পৌঁছেছে।", sent), map[string]interface{}{
+	response.Success(w, http.StatusOK, fmt.Sprintf("Hotspot event broadcast complete! Push notifications sent to %d users.", sent), map[string]interface{}{
 		"event_id":     evt.ID,
 		"sent_count":   sent,
 		"target_count": targeted,
@@ -419,7 +419,7 @@ func (h *Handler) executeGeoEventDispatch(ctx context.Context, eventID uuid.UUID
 	_ = h.db.WithContext(ctx).Raw(`
 		SELECT DISTINCT
 			u.id AS user_id,
-			COALESCE(u.full_name, 'গ্রাহক') AS full_name,
+			COALESCE(u.full_name, 'Customer') AS full_name,
 			pt.token AS push_token
 		FROM users u
 		LEFT JOIN push_tokens pt ON pt.user_id = u.id AND pt.is_active = true

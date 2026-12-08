@@ -121,10 +121,7 @@
           r.status === "rider_assigned"
         ) {
           toast.success(
-            tr(
-              `Delivery partner confirmed for delivery #${r.tracking_code}`,
-              `#${r.tracking_code} ডেলিভারির জন্য কুরিয়ার / ডেলিভারি বয় নিশ্চিত হয়েছে`,
-            ),
+            `Delivery partner confirmed for delivery #${r.tracking_code}`,
           );
           sound.chime();
         }
@@ -266,7 +263,7 @@
     ["Hot food", "Hot food"],
     ["Handle with care", "Handle with care"],
     ["Call before arriving", "Call before arriving"],
-    ["Wait at the gate", "গেটে অপেক্ষা করুন"],
+    ["Wait at the gate", "Wait at the gate"],
   ];
 
   // ------------------------------------------------------------------ derived
@@ -356,9 +353,9 @@
     rider: preferredDriverId
       ? (() => {
           const sel = nearby?.riders?.find((r) => r.id === preferredDriverId);
-          return `${sel?.name || tr("Delivery Partner", "ডেলিভারি বয়")} (${vehicleLabel(sel?.vehicle_type || "bike")})`;
+          return `${sel?.name || "Delivery Partner"} (${vehicleLabel(sel?.vehicle_type || "bike")})`;
         })()
-      : tr("Nearest online delivery partner (Auto)", "নিকটস্থ অনলাইন কুরিয়ার / ডেলিভারি বয় (স্বয়ংক্রিয়)"),
+      : "Nearest online delivery partner (Auto)",
     scheduledLabel,
   });
 
@@ -424,10 +421,7 @@
     addressEdited = false;
     if (text !== undefined) addressText = text;
     else if (!addressText.trim())
-      addressText = tr(
-        `Dropped pin (${lat.toFixed(4)}, ${lng.toFixed(4)})`,
-        `ম্যাপ পিন (${lat.toFixed(4)}, ${lng.toFixed(4)})`,
-      );
+      addressText = `Dropped pin (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
     errors = { ...errors, dropoff: undefined };
   }
 
@@ -439,12 +433,7 @@
 
   function onMapClick(lat: number, lng: number) {
     if (!isInsideBangladesh(lat, lng)) {
-      toast.error(
-        tr(
-          "Please pick a valid drop-off point on the map",
-          "ম্যাপে একটি সঠিক ড্রপ-অফ পয়েন্ট বাছাই করুন",
-        ),
-      );
+      toast.error("Please pick a valid drop-off point on the map");
       return;
     }
     setDrop(lat, lng);
@@ -471,12 +460,7 @@
       clearPin();
       addressText = r.dropoff_address;
       focusField("br-dropoff");
-      toast.info(
-        tr(
-          "Pick the exact drop-off point for this address.",
-          "এই ঠিকানার সঠিক ড্রপ-অফ পয়েন্ট বাছাই করুন।",
-        ),
-      );
+      toast.info("Pick the exact drop-off point for this address.");
     }
   }
 
@@ -507,10 +491,10 @@
     } else {
       clearPin();
       addressText = o.address;
-      toast.info(tr("Pick the exact drop-off point for this address.", "এই ঠিকানার সঠিক ড্রপ-অফ পয়েন্ট বাছাই করুন।"));
+      toast.info("Pick the exact drop-off point for this address.");
       focusField("br-dropoff");
     }
-    toast.success(tr(`Order #${o.order_number} loaded`, `অর্ডার #${o.order_number} লোড হয়েছে`));
+    toast.success(`Order #${o.order_number} loaded`);
   }
 
   async function saveAddress() {
@@ -526,9 +510,9 @@
         lng: dropLng,
       });
       addressSaved = true;
-      toast.success(tr("Address saved", "ঠিকানা সেভ হয়েছে"));
+      toast.success("Address saved");
     } catch (e) {
-      toast.error(errorText(e, tr("Could not save the address", "ঠিকানা সেভ করা যায়নি")));
+      toast.error(errorText(e, "Could not save the address"));
     } finally {
       savingAddress = false;
     }
@@ -594,10 +578,7 @@
     if (!receiverName.trim())
       e.name = t('enter_the_customer_name');
     if (!(normalizePhoneForCountry(receiverPhone, country.code) ?? normalizePhone(receiverPhone) ?? normalizeBdPhone(receiverPhone)))
-      e.phone = tr(
-        `Enter a valid mobile number (e.g. ${country.current.config.phone_example ?? '017XXXXXXXX'})`,
-        `সঠিক মোবাইল নম্বর দিন (যেমন: ${country.current.config.phone_example ?? '017XXXXXXXX'})`,
-      );
+      e.phone = `Enter a valid mobile number (e.g. ${country.current.config.phone_example ?? '017XXXXXXXX'})`;
     if (!addressText.trim())
       e.dropoff = t('enter_the_delivery_address');
     else if (
@@ -605,34 +586,25 @@
       dropLng === null ||
       !isInsideBangladesh(dropLat, dropLng)
     )
-      e.dropoff = tr(
-        "Choose a suggestion or tap the map to set the exact drop-off point",
-        "এক সাজেশন বাছুন অথবা ম্যাপে ট্যাপ করে সঠিক ড্রপ-অফ পয়েন্ট দিন",
-      );
+      e.dropoff = "Choose a suggestion or tap the map to set the exact drop-off point";
     const cod = toNum(codAmount, 0);
     if (paymentMethod === "cod") {
       if (cod <= 0)
-        e.cod = tr(
-          "Enter the amount to collect, or choose Prepaid",
-          "সংগ্রহের পরিমাণ দিন, অথবা প্রিপেইড বাছুন",
-        );
+        e.cod = "Enter the amount to collect, or choose Prepaid";
       else if (cod > (cfg?.max_cod ?? 10_000_000))
         e.cod = t('enter_a_valid_amount');
     }
     const w = toNum(weightKg, 0);
     if (!weightOk(w)) {
-      e.weight = tr(
-        `Weight must be ${minWeight}–${maxWeight} kg`,
-        `ওজন ${formatNumber(minWeight)}–${formatNumber(maxWeight)} কেজির মধ্যে হতে হবে`,
-      );
+      e.weight = `Weight must be ${minWeight}–${maxWeight} kg`;
     }
-    if (!category) e.weight = e.weight ?? tr("Choose a parcel type", "পার্সেলের ধরন বাছুন");
+    if (!category) e.weight = e.weight ?? "Choose a parcel type";
     if (scheduleAt && cfg) {
       const at = new Date(scheduleAt).getTime();
       const lo = Date.now() + cfg.schedule.min_lead_minutes * 60_000;
       const hi = Date.now() + cfg.schedule.max_days_ahead * 86_400_000;
       if (Number.isNaN(at) || at < lo || at > hi)
-        e.schedule = tr("Choose a pickup time inside the allowed window", "অনুমোদিত সময়সীমার মধ্যে পিকআপের সময় বাছুন");
+        e.schedule = "Choose a pickup time inside the allowed window";
     }
     errors = e;
     const first = (
@@ -648,96 +620,75 @@
   function applyApiError(err: unknown) {
     const code = errorCode(err);
     const msg = errorText(err, "");
-    const by = (en: string, bn: string) => msg || tr(en, bn);
+    const by = (en: string) => msg || en;
     formError = "";
     switch (code) {
       case "invalid_coordinates":
         errors = {
           ...errors,
-          dropoff: by(
-            "Pick the customer location on the map",
-            "ম্যাপে কাস্টমারের লোকেশন বাছাই করুন",
-          ),
+          dropoff: by("Pick the customer location on the map"),
         };
         focusField("br-dropoff");
         break;
       case "invalid_phone":
         errors = {
           ...errors,
-          phone: by(
-            "Enter a valid mobile number (e.g. 017XXXXXXXX)",
-            "সঠিক মোবাইল নম্বর দিন (যেমন: 017XXXXXXXX)",
-          ),
+          phone: by("Enter a valid mobile number (e.g. 017XXXXXXXX)"),
         };
         focusField("br-phone");
         break;
       case "receiver_required":
         errors = {
           ...errors,
-          name: by(
-            "Customer name and delivery address are required",
-            "কাস্টমারের নাম ও ডেলিভারি ঠিকানা আবশ্যক",
-          ),
+          name: by("Customer name and delivery address are required"),
         };
         focusField("br-name");
         break;
       case "invalid_cod":
         errors = {
           ...errors,
-          cod: by(
-            "Invalid cash-on-delivery amount",
-            "ক্যাশ অন ডেলিভারির পরিমাণ সঠিক নয়",
-          ),
+          cod: by("Invalid cash-on-delivery amount"),
         };
         focusField("br-cod");
         break;
       case "invalid_schedule":
-        errors = { ...errors, schedule: by("Choose a pickup time inside the allowed window", "অনুমোদিত সময়সীমার মধ্যে পিকআপের সময় বাছুন") };
+        errors = { ...errors, schedule: by("Choose a pickup time inside the allowed window") };
         focusField("br-schedule");
         break;
       case "invalid_vehicle_type":
-        formError = by("This vehicle is not available. Choose another.", "এই যানবাহন পাওয়া যাচ্ছে না। অন্যটি বাছুন।");
+        formError = by("This vehicle is not available. Choose another.");
         break;
       case "invalid_weight":
         errors = {
           ...errors,
-          weight: by("Invalid parcel weight", "পার্সেলের ওজন সঠিক নয়"),
+          weight: by("Invalid parcel weight"),
         };
         focusField("br-weight");
         break;
       case "address_required":
         formError = by(
           "Your store has no saved address. Add it in Settings or contact support.",
-          "আপনার স্টোরের ঠিকানা সেভ করা নেই। সেংসে ঠিকানা দিন অথবা সাপোর্টে যোগাযোগ করুন।",
         );
         break;
       case "invalid_payment_method":
         formError = by(
           "This payment method is not supported. Choose cash on delivery or prepaid.",
-          "এই পেমেন্ট পদ্ধতি সমর্থিত নয়। ক্যাশ অন ডেলিভারি বা প্রিপেইড বাছুন।",
         );
         break;
       case "staff_forbidden":
         formError = by(
           "Your staff role cannot send deliveries. Ask the owner or a manager.",
-          "আপনার স্টাফ ভূমিকায় কুরিয়ার / ডেলিভারি বুক করা যাবে না। মালিক বা ম্যানেজারকে বলুন।",
         );
         break;
       case "merchant_required":
       case "no_merchant":
-        formError = by(
-          "No store is linked to this account.",
-          "এই অ্যাকাউন্টে কোনো স্টোর যুক্ত নেই।",
-        );
+        formError = by("No store is linked to this account.");
         break;
       default:
         formError =
           err instanceof ApiError && err.status === 0
             ? errorText(err, "")
-            : by(
-                "Could not send the delivery right now. Please try again.",
-                "এখন কুরিয়ার / ডেলিভারি বুক করা যায়নি। আবার চেষ্টা করুন।",
-              );
+            : by("Could not send the delivery right now. Please try again.");
     }
     if (formError) toast.error(formError);
   }
@@ -823,7 +774,7 @@
         reason: "Cancelled by merchant",
       });
       toast.success(
-        tr('Delivery cancelled', 'ডেলিভারি বাতিল হয়েছে'),
+        'Delivery cancelled',
       );
       cancelTarget = null;
       void poller.refresh(true);
@@ -858,7 +809,7 @@
 </script>
 
 <svelte:head>
-  <title>{tr("Deliveries | KAZI Merchant", "ডেলিভারি | KAZI Merchant")}</title>
+  <title>{"Deliveries | KAZI Merchant"}</title>
 </svelte:head>
 
 <div class="mx-auto max-w-7xl space-y-5 pb-10">
@@ -869,12 +820,9 @@
         <Truck class="h-6 w-6" aria-hidden="true" />
       </div>
       <div>
-        <h1 class="text-2xl font-black tracking-tight">{tr("Deliveries", "ডেলিভারি")}</h1>
+        <h1 class="text-2xl font-black tracking-tight">{"Deliveries"}</h1>
         <p class="text-sm text-muted-foreground">
-          {tr(
-            "Send a customer order, a parcel or a cash collection with a KAZI courier / delivery partner — straight from your store.",
-            "কাস্টমারের অর্ডার, পার্সেল বা টাকা সংগ্রহ KAZI কুরিয়ার / ডেলিভারি বয়ের মাধ্যমে সরাসরি আপনার স্টোর থেকে পাঠান।",
-          )}
+          Send a customer order, a parcel or a cash collection with a KAZI courier / delivery partner — straight from your store.
         </p>
       </div>
     </div>
@@ -896,17 +844,17 @@
   {#if !allowed}
     <Alert.Root class="border-amber-300 bg-amber-50 text-amber-900">
       <AlertTriangle class="h-4 w-4" />
-      <Alert.Title>{tr("Your role cannot send deliveries", "আপনার ভূমিকায় ডেলিভারি পাঠানো যায় না")}</Alert.Title>
-      <Alert.Description>{tr("Ask the store owner or a manager.", "স্টোরের মালিক বা ম্যানেজারকে বলুন।")}</Alert.Description>
+      <Alert.Title>{"Your role cannot send deliveries"}</Alert.Title>
+      <Alert.Description>{"Ask the store owner or a manager."}</Alert.Description>
     </Alert.Root>
   {:else}
     <!-- Overview -->
     <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
       {#each [
-        { label: tr("Active now", "এখন চলমান"), value: counts.active, icon: Truck, tone: "text-primary bg-primary/10" },
-        { label: tr("Waiting for delivery partner", "কুরিয়ার / ডেলিভারি বয়ের অপেক্ষায়"), value: waitingCount, icon: Clock3, tone: "text-amber-600 bg-amber-500/10" },
-        { label: tr("Delivered today", "আজ পৌঁছেছে"), value: deliveredToday, icon: CheckCircle2, tone: "text-emerald-600 bg-emerald-500/10" },
-        { label: tr("Delivery fees today", "আজকের ডেলিভারি ফি"), value: feesToday, icon: Banknote, tone: "text-violet-600 bg-violet-500/10", money: true }
+        { label: "Active now", value: counts.active, icon: Truck, tone: "text-primary bg-primary/10" },
+        { label: "Waiting for delivery partner", value: waitingCount, icon: Clock3, tone: "text-amber-600 bg-amber-500/10" },
+        { label: "Delivered today", value: deliveredToday, icon: CheckCircle2, tone: "text-emerald-600 bg-emerald-500/10" },
+        { label: "Delivery fees today", value: feesToday, icon: Banknote, tone: "text-violet-600 bg-violet-500/10", money: true }
       ] as s (s.label)}
         {@const SIcon = s.icon}
         <Card>
@@ -923,13 +871,13 @@
 
     <Tabs.Root value={tab} onValueChange={(v) => (tab = v as typeof tab)}>
       <Tabs.List>
-        <Tabs.Trigger value="new" class="gap-1.5"><Send class="h-4 w-4" />{tr("New delivery", "নতুন ডেলিভারি")}</Tabs.Trigger>
+        <Tabs.Trigger value="new" class="gap-1.5"><Send class="h-4 w-4" />{"New delivery"}</Tabs.Trigger>
         <Tabs.Trigger value="active" class="gap-1.5">
-          <Package class="h-4 w-4" />{tr("Active", "চলমান")}
+          <Package class="h-4 w-4" />{"Active"}
           {#if counts.active > 0}<Badge class="ml-1 h-5 px-1.5">{formatNumber(counts.active)}</Badge>{/if}
         </Tabs.Trigger>
-        <Tabs.Trigger value="bulk" class="gap-1.5"><Layers class="h-4 w-4" />{tr("Bulk send", "একসাথে অনেক")}</Tabs.Trigger>
-        <Tabs.Trigger value="history" class="gap-1.5"><History class="h-4 w-4" />{tr("History", "ইতিহাস")}</Tabs.Trigger>
+        <Tabs.Trigger value="bulk" class="gap-1.5"><Layers class="h-4 w-4" />{"Bulk send"}</Tabs.Trigger>
+        <Tabs.Trigger value="history" class="gap-1.5"><History class="h-4 w-4" />{"History"}</Tabs.Trigger>
       </Tabs.List>
     </Tabs.Root>
 
@@ -956,22 +904,22 @@
             <CardContent class="space-y-4 p-5">
               <div class="flex items-center gap-2">
                 <span class="flex h-6 w-6 items-center justify-center rounded-full bg-primary text-xs font-black text-primary-foreground">1</span>
-                <h2 class="text-sm font-black">{tr("Who is receiving it?", "কে গ্রহণ করবে?")}</h2>
+                <h2 class="text-sm font-black">{"Who is receiving it?"}</h2>
               </div>
 
               <div class="flex flex-wrap gap-2">
                 <Button type="button" variant="outline" size="sm" class="gap-1.5" onclick={() => (addressBookOpen = true)}>
-                  <BookUser class="h-4 w-4" />{tr("Saved addresses", "সেভ করা ঠিকানা")}
+                  <BookUser class="h-4 w-4" />{"Saved addresses"}
                 </Button>
                 <Button type="button" variant="outline" size="sm" class="gap-1.5" onclick={() => (orderPickerOpen = true)}>
-                  <ReceiptText class="h-4 w-4" />{tr("From an order", "অর্ডার থেকে")}
+                  <ReceiptText class="h-4 w-4" />{"From an order"}
                 </Button>
               </div>
 
               {#if recentCustomers.length > 0}
                 <div>
                   <p class="mb-1.5 flex items-center gap-1 text-[11px] font-bold text-muted-foreground">
-                    <History class="h-3.5 w-3.5" aria-hidden="true" />{tr("Send to a previous customer", "আগের কাস্টমারকে পাঠান")}
+                    <History class="h-3.5 w-3.5" aria-hidden="true" />{"Send to a previous customer"}
                   </p>
                   <div class="flex flex-wrap gap-1.5">
                     {#each recentCustomers as c (c.id)}
@@ -1024,7 +972,7 @@
               <div class="flex items-center justify-between gap-2">
                 <div class="flex items-center gap-2">
                   <span class="flex h-6 w-6 items-center justify-center rounded-full bg-primary text-xs font-black text-primary-foreground">2</span>
-                  <h2 class="text-sm font-black">{tr("Where should it go?", "কোথায় পৌঁছাবে?")}</h2>
+                  <h2 class="text-sm font-black">{"Where should it go?"}</h2>
                 </div>
                 <p class="flex min-w-0 items-center gap-1.5 text-[11px] text-muted-foreground" title={profile?.address || ""}>
                   <Store class="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
@@ -1051,7 +999,7 @@
                     onkeydown={onAddressKey}
                     onblur={() => setTimeout(() => (suggOpen = false), 150)}
                     autocomplete="off"
-                    placeholder={tr("Type the area / road, then pick a suggestion", "এলাকা / রোড লিখে সাজেশন বাছুন")}
+                    placeholder={"Type the area / road, then pick a suggestion"}
                     class="h-11 pl-9 pr-9"
                   />
                   {#if searching}<Loader2 class="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-muted-foreground" aria-hidden="true" />{/if}
@@ -1092,27 +1040,24 @@
 
               <div id="br-dropoff-hint" class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] {dropSet ? 'font-semibold text-emerald-700' : 'text-muted-foreground'}">
                 {#if dropSet}
-                  <span class="inline-flex items-center gap-1"><CheckCircle2 class="h-3.5 w-3.5" aria-hidden="true" />{tr("Drop-off pin set", "ড্রপ-অফ পিন সেট হয়েছে")}</span>
+                  <span class="inline-flex items-center gap-1"><CheckCircle2 class="h-3.5 w-3.5" aria-hidden="true" />{"Drop-off pin set"}</span>
                   <button type="button" onclick={clearPin} class="inline-flex min-h-8 cursor-pointer items-center gap-1 font-semibold text-muted-foreground hover:text-destructive">
-                    <X class="h-3 w-3" aria-hidden="true" />{tr("Remove pin", "পিন সরান")}
+                    <X class="h-3 w-3" aria-hidden="true" />{"Remove pin"}
                   </button>
                 {:else}
-                  {tr("Pick a suggestion or tap the map to set the exact point.", "সাজেশন বাছুন বা ম্যাপে ট্যাপ করে সঠিক পয়েন্ট দিন।")}
+                  {"Pick a suggestion or tap the map to set the exact point."}
                 {/if}
               </div>
               {#if dropSet && receiverName.trim() && receiverPhone.trim() && !addressSaved}
                 <Button type="button" variant="ghost" size="sm" class="h-8 gap-1.5 px-2 text-[11px]" disabled={savingAddress} onclick={saveAddress}>
                   {#if savingAddress}<Loader2 class="h-3.5 w-3.5 animate-spin" />{:else}<BookmarkPlus class="h-3.5 w-3.5" />{/if}
-                  {tr("Save this address", "এই ঠিকানা সেভ করুন")}
+                  {"Save this address"}
                 </Button>
               {/if}
               {#if addressEdited}
                 <p class="flex items-start gap-1.5 text-[11px] font-semibold text-amber-700" role="status">
                   <AlertTriangle class="mt-px h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  {tr(
-                    "You changed the address, but the pin is still at the old spot. Pick a new suggestion or move the pin if needed.",
-                    "ঠিকানা বদলেছে, কিন্তু পিন আগের জায়গাতেই আছে। দরকার হলে নতুন সাজেশন বাছুন বা ম্যাপে পিন সরান।",
-                  )}
+                  You changed the address, but the pin is still at the old spot. Pick a new suggestion or move the pin if needed.
                 </p>
               {/if}
               {#if errors.dropoff}<p class="text-[11px] font-semibold text-destructive" role="alert">{errors.dropoff}</p>{/if}
@@ -1124,7 +1069,7 @@
             <CardContent class="space-y-4 p-5">
               <div class="flex items-center gap-2">
                 <span class="flex h-6 w-6 items-center justify-center rounded-full bg-primary text-xs font-black text-primary-foreground">3</span>
-                <h2 class="text-sm font-black">{tr("What are you sending?", "কী পাঠাচ্ছেন?")}</h2>
+                <h2 class="text-sm font-black">{"What are you sending?"}</h2>
               </div>
 
               {#if !cfg && !cfgFailed}
@@ -1133,8 +1078,8 @@
                 <Alert.Root variant="destructive">
                   <AlertTriangle class="h-4 w-4" />
                   <Alert.Description class="flex flex-wrap items-center justify-between gap-2">
-                    {tr("Parcel options could not be loaded.", "পার্সেলের অপশন লোড করা যায়নি।")}
-                    <Button type="button" size="sm" variant="outline" onclick={loadConfig}>{tr("Try again", "আবার চেষ্টা করুন")}</Button>
+                    {"Parcel options could not be loaded."}
+                    <Button type="button" size="sm" variant="outline" onclick={loadConfig}>{"Try again"}</Button>
                   </Alert.Description>
                 </Alert.Root>
               {:else}
@@ -1173,14 +1118,14 @@
 
               <div class="flex items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3">
                 <Label for="br-fragile" class="flex cursor-pointer items-center gap-2 font-bold text-amber-900">
-                  <AlertTriangle class="h-4 w-4 text-amber-600" aria-hidden="true" />{tr("Fragile or liquid — extra care", "ভঙ্গুর বা তরল — বিশেষ সুরক্ষা")}
+                  <AlertTriangle class="h-4 w-4 text-amber-600" aria-hidden="true" />{"Fragile or liquid — extra care"}
                 </Label>
                 <Switch id="br-fragile" checked={isFragile} onCheckedChange={(v) => (isFragile = v)} />
               </div>
 
               <div class="space-y-1.5">
-                <Label for="br-notes">{tr("Note for the delivery partner (optional)", "কুরিয়ার / ডেলিভারি বয়ের জন্য নির্দেশনা (ঐচ্ছিক)")}</Label>
-                <Textarea id="br-notes" bind:value={notes} maxlength={500} rows={2} placeholder={tr("e.g. hot food, handle carefully", "যেমন: গরম খাবার, সাবধানে নেবেন")} />
+                <Label for="br-notes">{"Note for the delivery partner (optional)"}</Label>
+                <Textarea id="br-notes" bind:value={notes} maxlength={500} rows={2} placeholder={"e.g. hot food, handle carefully"} />
                 <div class="flex flex-wrap gap-1.5">
                   {#each NOTE_CHIPS as [en, bn] (en)}
                     <Button type="button" variant="secondary" size="sm" onclick={() => addNote(tr(en, bn))} class="h-8 rounded-full text-[11px]">+ {tr(en, bn)}</Button>
@@ -1208,7 +1153,7 @@
                   }}
                   class="h-11 gap-1.5"
                 >
-                  <Banknote class="h-4 w-4" aria-hidden="true" />{tr("Collect cash", "টাকা সংগ্রহ করুন")}
+                  <Banknote class="h-4 w-4" aria-hidden="true" />{"Collect cash"}
                 </Button>
                 <Button
                   type="button"
@@ -1221,13 +1166,13 @@
                   }}
                   class="h-11 gap-1.5"
                 >
-                  <CreditCard class="h-4 w-4" aria-hidden="true" />{tr("Already paid", "আগেই পরিশোধ")}
+                  <CreditCard class="h-4 w-4" aria-hidden="true" />{"Already paid"}
                 </Button>
               </div>
               {#if paymentMethod === "cod"}
                 <div class="space-y-1.5">
                   <Label for="br-cod">
-                    {tr("Cash the delivery partner collects from the customer", "ডেলিভারি বয় কাস্টমারের কাছ থেকে যত টাকা নেবে")} ({currencySymbol})
+                    {"Cash the delivery partner collects from the customer"} ({currencySymbol})
                     <span class="text-destructive" aria-hidden="true">*</span>
                   </Label>
                   <Input
@@ -1246,7 +1191,7 @@
                 </div>
               {:else}
                 <p class="text-[11px] font-semibold text-emerald-700">
-                  {tr("The customer has already paid — the delivery partner will not collect any cash.", "কাস্টমার আগেই পরিশোধ করেছেন — ডেলিভারি বয় কোনো টাকা নেবে না।")}
+                  {"The customer has already paid — the delivery partner will not collect any cash."}
                 </p>
               {/if}
             </CardContent>
@@ -1258,7 +1203,7 @@
               <CardContent class="space-y-3 p-5">
                 <div class="flex items-center gap-2">
                   <span class="flex h-6 w-6 items-center justify-center rounded-full bg-primary text-xs font-black text-primary-foreground">5</span>
-                  <h2 class="text-sm font-black">{tr("When should the delivery partner come?", "কুরিয়ার / ডেলিভারি বয় কখন আসবে?")}</h2>
+                  <h2 class="text-sm font-black">{"When should the delivery partner come?"}</h2>
                 </div>
                 <SchedulePicker bind:value={scheduleAt} minLeadMinutes={cfg.schedule.min_lead_minutes} maxDaysAhead={cfg.schedule.max_days_ahead} error={errors.schedule ?? ""} />
               </CardContent>
@@ -1272,37 +1217,37 @@
 
           <Card>
             <CardContent class="space-y-3 p-5" aria-live="polite">
-              <p class="flex items-center gap-2 text-sm font-black"><Navigation class="h-4 w-4 text-primary" aria-hidden="true" />{tr("Delivery summary", "ডেলিভারির সারাংশ")}</p>
+              <p class="flex items-center gap-2 text-sm font-black"><Navigation class="h-4 w-4 text-primary" aria-hidden="true" />{"Delivery summary"}</p>
               <dl class="space-y-2 text-xs">
-                <div class="flex justify-between gap-3"><dt class="text-muted-foreground">{tr("To", "প্রাপক")}</dt><dd class="truncate text-right font-semibold">{receiverName.trim() || "—"}</dd></div>
-                <div class="flex justify-between gap-3"><dt class="shrink-0 text-muted-foreground">{tr("Drop-off", "ড্রপ-অফ")}</dt><dd class="line-clamp-2 text-right font-semibold">{addressText.trim() || "—"}</dd></div>
-                <div class="flex justify-between gap-3"><dt class="text-muted-foreground">{tr("Parcel", "পার্সেল")}</dt><dd class="text-right font-semibold">{category ? categoryLabel(category) : "—"}{#if toNum(weightKg, 0) > 0} · {toNum(weightKg, 0)} {t('kg')}{/if}{#if isFragile} · {t('fragile')}{/if}{#if vehicle} · {vehicleLabelOf(vehicle)}{/if}</dd></div>
-                {#if scheduledLabel}<div class="flex justify-between gap-3"><dt class="text-muted-foreground">{tr("Pickup", "পিকআপ")}</dt><dd class="flex items-center gap-1 text-right font-semibold"><CalendarClock class="h-3.5 w-3.5 text-primary" />{scheduledLabel}</dd></div>{/if}
-                <div class="flex justify-between gap-3"><dt class="text-muted-foreground">{t('co_step_payment')}</dt><dd class="text-right font-semibold">{paymentMethod === "cod" ? (toNum(codAmount, 0) > 0 ? `${tr("Collect", "সংগ্রহ")} ${money(toNum(codAmount, 0))}` : tr("Collect cash", "টাকা সংগ্রহ")) : tr("Already paid", "আগেই পরিশোধ")}</dd></div>
+                <div class="flex justify-between gap-3"><dt class="text-muted-foreground">{"To"}</dt><dd class="truncate text-right font-semibold">{receiverName.trim() || "—"}</dd></div>
+                <div class="flex justify-between gap-3"><dt class="shrink-0 text-muted-foreground">{"Drop-off"}</dt><dd class="line-clamp-2 text-right font-semibold">{addressText.trim() || "—"}</dd></div>
+                <div class="flex justify-between gap-3"><dt class="text-muted-foreground">{"Parcel"}</dt><dd class="text-right font-semibold">{category ? categoryLabel(category) : "—"}{#if toNum(weightKg, 0) > 0} · {toNum(weightKg, 0)} {t('kg')}{/if}{#if isFragile} · {t('fragile')}{/if}{#if vehicle} · {vehicleLabelOf(vehicle)}{/if}</dd></div>
+                {#if scheduledLabel}<div class="flex justify-between gap-3"><dt class="text-muted-foreground">{"Pickup"}</dt><dd class="flex items-center gap-1 text-right font-semibold"><CalendarClock class="h-3.5 w-3.5 text-primary" />{scheduledLabel}</dd></div>{/if}
+                <div class="flex justify-between gap-3"><dt class="text-muted-foreground">{t('co_step_payment')}</dt><dd class="text-right font-semibold">{paymentMethod === "cod" ? (toNum(codAmount, 0) > 0 ? `${"Collect"} ${money(toNum(codAmount, 0))}` : "Collect cash") : "Already paid"}</dd></div>
               </dl>
 
               <div class="rounded-xl border bg-muted/40 p-3">
                 {#if !dropSet}
-                  <p class="text-[11px] text-muted-foreground">{tr("Set the drop-off to see the delivery fee before you book.", "বুক করার আগে ডেলিভারি ফি দেখতে ড্রপ-অফ পয়েন্ট দিন।")}</p>
+                  <p class="text-[11px] text-muted-foreground">{"Set the drop-off to see the delivery fee before you book."}</p>
                 {:else if estimating}
-                  <p class="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground"><Loader2 class="h-3.5 w-3.5 animate-spin" aria-hidden="true" />{tr("Calculating the delivery fee…", "ডেলিভারি ফি হিসাব হচ্ছে…")}</p>
+                  <p class="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground"><Loader2 class="h-3.5 w-3.5 animate-spin" aria-hidden="true" />{"Calculating the delivery fee…"}</p>
                 {:else if estimate}
                   <p class="text-[11px] font-bold text-muted-foreground">{t('delivery_fee_7')}</p>
                   <p class="font-mono text-2xl font-black">{money(estimate.delivery_fee_bdt)}</p>
                   <p class="text-[11px] text-muted-foreground">
-                    {km(toNum(estimate.distance_km))}{#if toNum(estimate.duration_min) > 0} · ~{tr(`${estimate.duration_min} min`, `${formatNumber(estimate.duration_min)} মি.`)}{/if}
-                    · {tr("calculated from the real distance", "আসল দূরত্ব ধরে হিসাব")}
+                    {km(toNum(estimate.distance_km))}{#if toNum(estimate.duration_min) > 0} · ~{`${estimate.duration_min} min`}{/if}
+                    · {"calculated from the real distance"}
                   </p>
                 {:else if estimateFailed}
-                  <p class="text-[11px] text-muted-foreground">{tr("The fee could not be previewed right now — it will be shown right after you book.", "এখন ফি আগে দেখানো যাচ্ছে না — বুক করার পরপরই দেখানো হবে।")}</p>
+                  <p class="text-[11px] text-muted-foreground">{"The fee could not be previewed right now — it will be shown right after you book."}</p>
                 {/if}
               </div>
 
               <Button type="button" onclick={review} disabled={submitting || !cfg} class="h-12 w-full gap-1.5 text-sm font-black">
                 {#if submitting}
-                  <Loader2 class="h-4 w-4 animate-spin" />{tr("Finding a delivery partner…", "কুরিয়ার / ডেলিভারি বয় খোঁজা হচ্ছে…")}
+                  <Loader2 class="h-4 w-4 animate-spin" />{"Finding a delivery partner…"}
                 {:else}
-                  <Truck class="h-4 w-4" />{scheduleAt ? tr("Review & schedule delivery", "রিভিউ করে ডেলিভারি শিডিউল করুন") : tr("Review & send delivery", "রিভিউ করে ডেলিভারি পাঠান")}
+                  <Truck class="h-4 w-4" />{scheduleAt ? "Review & schedule delivery" : "Review & send delivery"}
                 {/if}
               </Button>
             </CardContent>
@@ -1316,8 +1261,8 @@
         <Alert.Root variant="destructive">
           <AlertTriangle class="h-4 w-4" />
           <Alert.Description class="flex flex-wrap items-center justify-between gap-2">
-            {tr("Delivery options could not be loaded.", "ডেলিভারির অপশন লোড করা যায়নি।")}
-            <Button type="button" size="sm" variant="outline" onclick={loadConfig}>{tr("Try again", "আবার চেষ্টা করুন")}</Button>
+            {"Delivery options could not be loaded."}
+            <Button type="button" size="sm" variant="outline" onclick={loadConfig}>{"Try again"}</Button>
           </Alert.Description>
         </Alert.Root>
       {:else}
@@ -1329,15 +1274,15 @@
         <CardContent class="p-0">
           {#if tab === "history"}
             <div class="flex flex-wrap items-center gap-1.5 border-b p-4" role="group" aria-label={t('filter_requests')}>
-              {#each [["all", "All", "সব"], ["delivered", "Delivered", "সম্পন্ন"], ["cancelled", "Cancelled", "বাতিল"]] as [k, en, bn] (k)}
+              {#each [["all", "All"], ["delivered", "Delivered"], ["cancelled", "Cancelled"]] as [k, label] (k)}
                 <Button type="button" size="sm" variant={statusFilter === k ? "default" : "secondary"} aria-pressed={statusFilter === k} onclick={() => (statusFilter = k as Filter)} class="h-9">
-                  {tr(en, bn)} ({formatNumber(counts[k as Filter] - (k === "all" ? counts.active : 0))})
+                  {label} ({formatNumber(counts[k as Filter] - (k === "all" ? counts.active : 0))})
                 </Button>
               {/each}
             </div>
           {/if}
           {#if tab === "active"}
-            <div class="p-4 pb-0"><ActiveMap requests={tabList} storeLabel={tr("Where your active deliveries are going", "চলমান ডেলিভারিগুলো কোথায় যাচ্ছে")} /></div>
+            <div class="p-4 pb-0"><ActiveMap requests={tabList} storeLabel={"Where your active deliveries are going"} /></div>
           {/if}
           <div class="p-4">
             {#if poller.loading}
@@ -1349,10 +1294,10 @@
               <div class="space-y-2 py-12 text-center">
                 <Truck class="mx-auto h-9 w-9 text-muted-foreground/50" />
                 <p class="text-sm font-bold">
-                  {tab === "active" ? tr("No active deliveries", "কোনো চলমান ডেলিভারি নেই") : tr("Nothing in your history yet", "ইতিহাসে এখনো কিছু নেই")}
+                  {tab === "active" ? "No active deliveries" : "Nothing in your history yet"}
                 </p>
-                <p class="text-xs text-muted-foreground">{tr("Send your first delivery from the “New delivery” tab.", "“নতুন ডেলিভারি” ট্যাব থেকে প্রথম ডেলিভারি পাঠান।")}</p>
-                <Button size="sm" onclick={() => (tab = "new")} class="gap-1.5"><Send class="h-4 w-4" />{tr("New delivery", "নতুন ডেলিভারি")}</Button>
+                <p class="text-xs text-muted-foreground">{"Send your first delivery from the “New delivery” tab."}</p>
+                <Button size="sm" onclick={() => (tab = "new")} class="gap-1.5"><Send class="h-4 w-4" />{"New delivery"}</Button>
               </div>
             {:else}
               <ul class="space-y-3">
@@ -1389,7 +1334,7 @@
   open={cancelTarget !== null}
   tone="danger"
   busy={cancelling}
-  title={tr('Cancel this delivery?', 'এই ডেলিভারি বাতিল করবেন?')}
+  title={'Cancel this delivery?'}
   confirmLabel={t('yes_cancel_request')}
   cancelLabel={t('keep_it')}
   onconfirm={confirmCancel}
@@ -1397,10 +1342,7 @@
 >
   {#if cancelTarget}
     <p>
-      {tr(
-        `Tracking #${cancelTarget.tracking_code} for ${cancelTarget.receiver_name} will be cancelled.`,
-        `${cancelTarget.receiver_name} এর ট্র্যাকিং #${cancelTarget.tracking_code} বাতিল হবে।`,
-      )}
+      {`Tracking #${cancelTarget.tracking_code} for ${cancelTarget.receiver_name} will be cancelled.`}
     </p>
   {/if}
 </ConfirmDialog>

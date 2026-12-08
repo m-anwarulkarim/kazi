@@ -135,7 +135,6 @@
 	const SHIPPING_CATS = ['ambient', 'dry', 'frozen', 'fragile'];
 
 	let isBn = $derived(i18n.isBangla);
-	const tr = (bn: string, en: string) => (isBn ? bn : en);
 
 	let productId = $derived(page.params.id);
 	let loading = $state(true);
@@ -255,9 +254,9 @@
 					imageUrls = [...imageUrls, res.data.url];
 				}
 			}
-			toast.success(tr('ছবি আপলোড হয়েছে', 'Image(s) uploaded'));
+			toast.success('Image(s) uploaded');
 		} catch {
-			toast.error(tr('ছবি আপলোড ব্যর্থ হয়েছে', 'Image upload failed'));
+			toast.error('Image upload failed');
 		} finally {
 			uploadingImage = false;
 			target.value = '';
@@ -382,10 +381,10 @@
 					is_available: a.is_available !== false
 				}));
 			} else {
-				toast.error(tr('প্রোডাক্ট পাওয়া যায়নি', 'Product not found'));
+				toast.error('Product not found');
 			}
 		} catch {
-			toast.error(tr('প্রোডাক্ট লোড ব্যর্থ হয়েছে', 'Failed to load product'));
+			toast.error('Failed to load product');
 		} finally {
 			loading = false;
 		}
@@ -393,7 +392,7 @@
 
 	async function handleAIRefine() {
 		if (!name.trim()) {
-			toast.error(tr('আগে প্রোডাক্টের নাম লিখুন', 'Enter product name first'));
+			toast.error('Enter product name first');
 			return;
 		}
 		refiningAI = true;
@@ -417,7 +416,7 @@
 				if (allergens.length === 0 && Array.isArray(res.data.suggested_allergens) && res.data.suggested_allergens.length > 0) {
 					allergens = res.data.suggested_allergens.map((a) => a.toUpperCase());
 				}
-				toast.success(tr('AI ডেসক্রিপশন তৈরি হয়েছে (ক্যালোরি ছাড়া)', 'AI description refined (no calories)'));
+				toast.success('AI description refined (no calories)');
 			}
 		} finally {
 			refiningAI = false;
@@ -427,15 +426,15 @@
 	async function handleSave(e: Event) {
 		e.preventDefault();
 		if (!name.trim()) {
-			toast.error(tr('প্রোডাক্টের নাম আবশ্যক', 'Product name is required'));
+			toast.error('Product name is required');
 			return;
 		}
 		if (!merchantId) {
-			toast.error(tr('মার্চেন্ট নির্বাচন করুন', 'Select a merchant'));
+			toast.error('Select a merchant');
 			return;
 		}
 		if (!(Number(basePrice) > 0)) {
-			toast.error(tr('সঠিক দাম লিখুন', 'Base price must be greater than 0'));
+			toast.error('Base price must be greater than 0');
 			return;
 		}
 
@@ -507,13 +506,13 @@
 			]);
 
 			if (saveRes.success) {
-				toast.success(tr('প্রোডাক্ট সফলভাবে আপডেট হয়েছে', 'Product updated successfully'));
+				toast.success('Product updated successfully');
 				goto('/admin/catalog/products');
 			} else {
-				toast.error(saveRes.message || tr('আপডেট ব্যর্থ হয়েছে', 'Update failed'));
+				toast.error(saveRes.message || 'Update failed');
 			}
 		} catch (err: any) {
-			toast.error(err?.message || tr('সেভ করতে সমস্যা হয়েছে', 'Save failed'));
+			toast.error(err?.message || 'Save failed');
 		} finally {
 			saving = false;
 		}
@@ -525,7 +524,7 @@
 </script>
 
 <svelte:head>
-	<title>{tr('প্রোডাক্ট এডিট', 'Edit Product')} | KAZI Admin</title>
+	<title>Edit Product | KAZI Admin</title>
 </svelte:head>
 
 <form onsubmit={handleSave} class="mx-auto max-w-6xl space-y-5 pb-12">
@@ -534,15 +533,15 @@
 		<div class="flex items-center gap-3">
 			<Button type="button" variant="outline" size="sm" href="/admin/catalog/products">
 				<ArrowLeft class="mr-1.5 h-4 w-4" />
-				{tr('তালিকায় ফিরুন', 'Back')}
+				Back
 			</Button>
 			<div>
 				<h1 class="flex items-center gap-2 text-xl font-bold text-slate-900 dark:text-white">
 					<Package class="h-5 w-5 text-primary" />
-					{tr('প্রোডাক্ট এডিট করুন', 'Edit Product')}
+					Edit Product
 				</h1>
 				<p class="text-xs text-slate-500 dark:text-slate-400">
-					{tr('গ্যালারি, সাব-ক্যাটাগরি, ভ্যারিয়েন্ট, অ্যাড-অন ও গ্লোবাল শিপিংসহ পূর্ণ নিয়ন্ত্রণ', 'Full control over gallery, category tree, variants, add-ons & global shipping')}
+					Full control over gallery, category tree, variants, add-ons & global shipping
 				</p>
 			</div>
 		</div>
@@ -553,7 +552,7 @@
 			{:else}
 				<Save class="mr-1.5 h-4 w-4" />
 			{/if}
-			{saving ? tr('সেভ হচ্ছে...', 'Saving...') : tr('পরিবর্তন সেভ করুন', 'Save Changes')}
+			{saving ? 'Saving...' : 'Save Changes'}
 		</Button>
 	</div>
 
@@ -568,34 +567,26 @@
 				<!-- 1. Basic Information -->
 				<Card class="border-slate-200/80 dark:border-slate-800">
 					<CardHeader class="pb-3">
-						<CardTitle class="text-sm font-bold">{tr('মূল তথ্য (ইংরেজি ও বাংলা)', 'Basic Details (EN & BN)')}</CardTitle>
+						<CardTitle class="text-sm font-bold">Basic Details</CardTitle>
 					</CardHeader>
 					<CardContent class="space-y-3.5">
-						<div class="grid gap-3 sm:grid-cols-2">
-							<div>
-								<label class="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300" for="p-name">
-									{tr('প্রোডাক্টের নাম (ইংরেজি) *', 'Product Name (EN) *')}
-								</label>
-								<Input id="p-name" bind:value={name} required />
-							</div>
-							<div>
-								<label class="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300" for="p-name-bn">
-									{tr('প্রোডাক্টের নাম (বাংলা)', 'Product Name (BN)')}
-								</label>
-								<Input id="p-name-bn" bind:value={nameBn} />
-							</div>
+						<div>
+							<label class="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300" for="p-name">
+								Product Name *
+							</label>
+							<Input id="p-name" bind:value={name} required />
 						</div>
 
 						<div class="grid gap-3 sm:grid-cols-3">
 							<div>
 								<label class="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300" for="p-short-name">
-									{tr('কিচেন শর্ট নেম (KOT প্রিন্ট)', 'Kitchen Short Name (KOT)')}
+									Kitchen Short Name (KOT)
 								</label>
 								<Input id="p-short-name" bind:value={shortName} placeholder="e.g. CHK TK MOS" />
 							</div>
 							<div>
 								<label class="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300" for="p-spice">
-									{tr('ঝালের মাত্রা (Spice Level)', 'Spice Level')}
+									Spice Level
 								</label>
 								<div class="flex items-center gap-2">
 									<select
@@ -603,7 +594,7 @@
 										bind:value={spiceLevel}
 										class="h-9 flex-1 rounded-md border border-slate-200 bg-white px-2.5 text-xs dark:border-slate-700 dark:bg-slate-900"
 									>
-										<option value="">{tr('নির্বাচিত নয়', 'None')}</option>
+										<option value="">None</option>
 										<option value="mild">Mild</option>
 										<option value="mild_medium">Mild-Medium</option>
 										<option value="medium">Medium</option>
@@ -618,7 +609,7 @@
 							</div>
 							<div>
 								<label class="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300" for="p-unit">
-									{tr('ইউনিট (Unit Group)', 'Unit (Grouped)')}
+									Unit (Grouped)
 								</label>
 								<div class="flex items-center gap-1.5">
 									<Input id="p-unit-val" type="number" step="any" bind:value={unitValue} placeholder="250" class="w-20" />
@@ -627,7 +618,7 @@
 										bind:value={unit}
 										class="h-9 flex-1 rounded-md border border-slate-200 bg-white px-2 text-xs dark:border-slate-700 dark:bg-slate-900"
 									>
-										<option value="">{tr('ইউনিট বাছুন', 'Select Unit')}</option>
+										<option value="">Select Unit</option>
 										{#each unitGroups as g}
 											<optgroup label={isBn && g.name_bn ? g.name_bn : g.name}>
 												{#each g.units || [] as u}
@@ -640,39 +631,31 @@
 							</div>
 						</div>
 
-						<div class="grid gap-3 sm:grid-cols-2">
-							<div>
-								<label class="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300" for="p-desc">
-									{tr('বিবরণ (ইংরেজি — ১০ লাইন পর্যন্ত লিখতে পারবেন)', 'Description (EN — full merchant notes)')}
-								</label>
-								<Textarea id="p-desc" rows={3} bind:value={description} />
-							</div>
-							<div>
-								<label class="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300" for="p-desc-bn">
-									{tr('বিবরণ (বাংলা)', 'Description (BN)')}
-								</label>
-								<Textarea id="p-desc-bn" rows={3} bind:value={descriptionBn} />
-							</div>
+						<div>
+							<label class="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300" for="p-desc">
+								Description
+							</label>
+							<Textarea id="p-desc" rows={3} bind:value={description} />
 						</div>
 
 						<!-- AI Refined 2-3 Line Customer Description (No Calories) -->
 						<div class="rounded-xl border border-emerald-200/70 bg-emerald-50/40 p-3 dark:border-emerald-900/60 dark:bg-emerald-950/20 space-y-2">
 							<div class="flex items-center justify-between gap-2">
 								<label class="text-xs font-bold text-emerald-900 dark:text-emerald-300" for="p-ai-desc">
-									{tr('AI রিফাইন্ড কার্ড ডেসক্রিপশন (২-৩ লাইন, ক্যালোরি ছাড়া)', 'AI Refined Card Description (2-3 lines, No Calories)')}
+									AI Refined Card Description (2-3 lines, No Calories)
 								</label>
 								<Button type="button" size="sm" variant="outline" disabled={refiningAI} onclick={handleAIRefine}>
 									{#if refiningAI}
 										<Loader2 class="mr-1.5 h-3.5 w-3.5 animate-spin" />
 									{/if}
-									{tr('AI রিফাইন করুন', 'AI Refine')}
+									AI Refine
 								</Button>
 							</div>
 							<Textarea
 								id="p-ai-desc"
 								rows={2}
 								bind:value={aiDescription}
-								placeholder={tr('উপাদান, ডিশের ইতিহাস ও ডায়েটারি তথ্য (২-৩ লাইন)...', 'Ingredients, dish heritage & dietary summary (2-3 lines)...')}
+								placeholder="Ingredients, dish heritage & dietary summary (2-3 lines)..."
 							/>
 						</div>
 					</CardContent>
@@ -683,7 +666,7 @@
 					<CardHeader class="flex flex-row items-center justify-between pb-3">
 						<CardTitle class="flex items-center gap-2 text-sm font-bold">
 							<ImagePlus class="h-4 w-4 text-primary" />
-							{tr(`ছবির গ্যালারি (${imageUrls.length})`, `Image Gallery (${imageUrls.length})`)}
+							{`Image Gallery (${imageUrls.length})`}
 						</CardTitle>
 						<div>
 							<input
@@ -700,7 +683,7 @@
 								{:else}
 									<Upload class="mr-1.5 h-3.5 w-3.5" />
 								{/if}
-								{tr('ছবি আপলোড', 'Upload Images')}
+								Upload Images
 							</Button>
 						</div>
 					</CardHeader>
@@ -712,7 +695,7 @@
 										<img src={mediaUrl(url)} alt={name} class="h-28 w-full object-cover" />
 										{#if idx === 0}
 											<span class="absolute top-1.5 left-1.5 rounded-md bg-emerald-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
-												{tr('প্রধান', 'Cover')}
+												Cover
 											</span>
 										{:else}
 											<button
@@ -720,7 +703,7 @@
 												onclick={() => setPrimaryImage(idx)}
 												class="absolute top-1.5 left-1.5 rounded-md bg-slate-900/75 px-1.5 py-0.5 text-[10px] font-semibold text-white opacity-0 transition group-hover:opacity-100"
 											>
-												{tr('প্রধান করুন', 'Set Cover')}
+												Set Cover
 											</button>
 										{/if}
 										<button
@@ -739,7 +722,7 @@
 						<div class="flex gap-2">
 							<Input
 								bind:value={newImageUrlInput}
-								placeholder={tr('অথবা ছবির URL পেস্ট করুন...', 'Or paste an image URL...')}
+								placeholder="Or paste an image URL..."
 								onkeydown={(e) => {
 									if (e.key === 'Enter') {
 										e.preventDefault();
@@ -748,7 +731,7 @@
 								}}
 							/>
 							<Button type="button" variant="outline" size="sm" onclick={addImageByUrl}>
-								<Plus class="mr-1 h-3.5 w-3.5" />{tr('যোগ', 'Add')}
+								<Plus class="mr-1 h-3.5 w-3.5" />Add
 							</Button>
 						</div>
 					</CardContent>
@@ -757,7 +740,7 @@
 				<!-- 3. Pricing & Margin -->
 				<Card class="border-slate-200/80 dark:border-slate-800">
 					<CardHeader class="flex flex-row items-center justify-between pb-3">
-						<CardTitle class="text-sm font-bold">{tr('দাম, ডিসকাউন্ট ও স্টক', 'Pricing, Discount & Stock')}</CardTitle>
+						<CardTitle class="text-sm font-bold">Pricing, Discount & Stock</CardTitle>
 						<div class="flex items-center gap-1.5">
 							{#if discountPct > 0}
 								<Badge class="bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
@@ -765,14 +748,14 @@
 								</Badge>
 							{/if}
 							{#if profitMarginPct > 0}
-								<Badge variant="outline">{tr('মার্জিন', 'Margin')} {profitMarginPct}%</Badge>
+								<Badge variant="outline">Margin {profitMarginPct}%</Badge>
 							{/if}
 						</div>
 					</CardHeader>
 					<CardContent class="space-y-3.5">
 						<div class="grid gap-3 sm:grid-cols-4">
 							<div>
-								<span class="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">{tr('কারেন্সি', 'Currency')}</span>
+								<span class="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">Currency</span>
 								<Select.Root type="single" bind:value={currency}>
 									<Select.Trigger class="w-full">{currency}</Select.Trigger>
 									<Select.Content>
@@ -784,19 +767,19 @@
 							</div>
 							<div>
 								<label class="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300" for="p-price">
-									{tr('বিক্রয় মূল্য *', 'Sale Price *')}
+									Sale Price *
 								</label>
 								<Input id="p-price" type="number" step="0.01" min="0.01" bind:value={basePrice} required />
 							</div>
 							<div>
 								<label class="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300" for="p-compare">
-									{tr('আগের দাম (Compare)', 'Compare At')}
+									Compare At
 								</label>
 								<Input id="p-compare" type="number" step="0.01" min="0" bind:value={compareAtPrice} />
 							</div>
 							<div>
 								<label class="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300" for="p-cost">
-									{tr('কস্ট প্রাইস', 'Cost Price')}
+									Cost Price
 								</label>
 								<Input id="p-cost" type="number" step="0.01" min="0" bind:value={costPrice} />
 							</div>
@@ -805,9 +788,9 @@
 						<div class="grid gap-3 sm:grid-cols-4">
 							<div class="sm:col-span-2">
 								<label class="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300" for="p-disc-reason">
-									{tr('ডিসকাউন্টের কারণ (ঐচ্ছিক)', 'Discount Reason')}
+									Discount Reason
 								</label>
-								<Input id="p-disc-reason" bind:value={discountReason} placeholder={tr('যেমন: ঈদ অফার', 'e.g. Weekend Offer')} />
+								<Input id="p-disc-reason" bind:value={discountReason} placeholder="e.g. Weekend Offer" />
 							</div>
 							<div>
 								<label class="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300" for="p-sku">SKU</label>
@@ -815,7 +798,7 @@
 							</div>
 							<div>
 								<label class="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300" for="p-prep">
-									{tr('তৈরির সময় (মি.)', 'Prep (min)')}
+									Prep (min)
 								</label>
 								<Input id="p-prep" type="number" min="1" bind:value={prepTimeMin} />
 							</div>
@@ -824,11 +807,11 @@
 						<div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200/80 bg-slate-50/70 p-3 dark:border-slate-800 dark:bg-slate-800/40">
 							<div class="flex items-center gap-2.5">
 								<Switch bind:checked={trackStock} />
-								<span class="text-xs font-semibold text-slate-800 dark:text-slate-200">{tr('স্টক ট্র্যাক করুন', 'Track Stock Quantity')}</span>
+								<span class="text-xs font-semibold text-slate-800 dark:text-slate-200">Track Stock Quantity</span>
 							</div>
 							{#if trackStock}
 								<div class="flex items-center gap-2">
-									<label class="text-xs text-slate-500" for="p-stock">{tr('স্টক সংখ্যা:', 'Qty:')}</label>
+									<label class="text-xs text-slate-500" for="p-stock">Qty:</label>
 									<Input id="p-stock" type="number" min="0" class="w-24" bind:value={stockQuantity} />
 								</div>
 							{/if}
@@ -841,26 +824,25 @@
 					<CardHeader class="flex flex-row items-center justify-between pb-3">
 						<CardTitle class="flex items-center gap-2 text-sm font-bold">
 							<SlidersHorizontal class="h-4 w-4 text-primary" />
-							{tr(`ভ্যারিয়েন্ট ও অপশন (${variants.length})`, `Variants & Options (${variants.length})`)}
+							{`Variants & Options (${variants.length})`}
 						</CardTitle>
 						<Button type="button" size="sm" variant="outline" onclick={addVariantGroup}>
-							<Plus class="mr-1 h-3.5 w-3.5" />{tr('নতুন ভ্যারিয়েন্ট', 'Add Variant')}
+							<Plus class="mr-1 h-3.5 w-3.5" />Add Variant
 						</Button>
 					</CardHeader>
 					<CardContent class="space-y-3">
 						{#if variants.length === 0}
 							<p class="text-xs text-slate-400">
-								{tr('কোনো ভ্যারিয়েন্ট নেই (যেমন: Size — Half / Full)।', 'No variant groups configured (e.g. Size: Half / Full).')}
+								No variant groups configured (e.g. Size: Half / Full).
 							</p>
 						{:else}
 							{#each variants as v, vIdx}
 								<div class="space-y-2.5 rounded-xl border border-slate-200 p-3 dark:border-slate-700">
 									<div class="flex flex-wrap items-center gap-2">
-										<Input class="flex-1 min-w-[140px]" bind:value={v.name} placeholder={tr('গ্রুপের নাম (EN, যেমন Size)', 'Group Name (e.g. Size)')} />
-										<Input class="flex-1 min-w-[140px]" bind:value={v.name_bn} placeholder={tr('বাংলা নাম (যেমন সাইজ)', 'Name (BN)')} />
+										<Input class="flex-1 min-w-[140px]" bind:value={v.name} placeholder="Group Name (e.g. Size)" />
 										<label class="flex items-center gap-1.5 text-xs font-medium">
 											<input type="checkbox" bind:checked={v.is_required} class="h-3.5 w-3.5" />
-											{tr('আবশ্যক', 'Required')}
+											Required
 										</label>
 										<Button
 											type="button"
@@ -876,8 +858,7 @@
 									<div class="space-y-1.5 pl-3 border-l-2 border-slate-200 dark:border-slate-700">
 										{#each v.options as opt, oIdx}
 											<div class="flex flex-wrap items-center gap-2">
-												<Input class="flex-1 min-w-[120px] h-8 text-xs" bind:value={opt.name} placeholder={tr('অপশন (যেমন Full)', 'Option (e.g. Full)')} />
-												<Input class="flex-1 min-w-[110px] h-8 text-xs" bind:value={opt.name_bn} placeholder={tr('বাংলা', 'BN')} />
+												<Input class="flex-1 min-w-[120px] h-8 text-xs" bind:value={opt.name} placeholder="Option (e.g. Full)" />
 												<Input class="w-24 h-8 text-xs" type="number" step="0.01" bind:value={opt.price_modifier} placeholder="+0" />
 												<Button
 													type="button"
@@ -891,7 +872,7 @@
 											</div>
 										{/each}
 										<Button type="button" size="sm" variant="ghost" class="h-7 text-xs" onclick={() => addVariantOption(vIdx)}>
-											<Plus class="mr-1 h-3 w-3" />{tr('অপশন যোগ করুন', 'Add Option')}
+											<Plus class="mr-1 h-3 w-3" />Add Option
 										</Button>
 									</div>
 								</div>
@@ -905,22 +886,21 @@
 					<CardHeader class="flex flex-row items-center justify-between pb-3">
 						<CardTitle class="flex items-center gap-2 text-sm font-bold">
 							<Sparkles class="h-4 w-4 text-amber-500" />
-							{tr(`অ্যাড-অন ও এক্সট্রা (${addons.length})`, `Add-ons & Extras (${addons.length})`)}
+							{`Add-ons & Extras (${addons.length})`}
 						</CardTitle>
 						<Button type="button" size="sm" variant="outline" onclick={addAddonRow}>
-							<Plus class="mr-1 h-3.5 w-3.5" />{tr('অ্যাড-অন যোগ', 'Add Extra')}
+							<Plus class="mr-1 h-3.5 w-3.5" />Add Extra
 						</Button>
 					</CardHeader>
 					<CardContent class="space-y-2">
 						{#if addons.length === 0}
 							<p class="text-xs text-slate-400">
-								{tr('কোনো অ্যাড-অন নেই (যেমন: Extra Cheese +40)।', 'No add-ons configured (e.g. Extra Cheese +40).')}
+								No add-ons configured (e.g. Extra Cheese +40).
 							</p>
 						{:else}
 							{#each addons as a, aIdx}
 								<div class="flex flex-wrap items-center gap-2">
-									<Input class="flex-1 min-w-[140px] h-9 text-xs" bind:value={a.name} placeholder={tr('নাম (EN)', 'Add-on Name (EN)')} />
-									<Input class="flex-1 min-w-[120px] h-9 text-xs" bind:value={a.name_bn} placeholder={tr('বাংলা নাম', 'Name (BN)')} />
+									<Input class="flex-1 min-w-[140px] h-9 text-xs" bind:value={a.name} placeholder="Add-on Name" />
 									<Input class="w-24 h-9 text-xs" type="number" step="0.01" min="0" bind:value={a.price} placeholder="Price" />
 									<Switch bind:checked={a.is_available} />
 									<Button
@@ -946,12 +926,12 @@
 					<CardHeader class="pb-3">
 						<CardTitle class="flex items-center gap-2 text-sm font-bold">
 							<Layers class="h-4 w-4 text-primary" />
-							{tr('স্টোর ও ক্যাটাগরি ট্রি', 'Store & Category Tree')}
+							Store & Category Tree
 						</CardTitle>
 					</CardHeader>
 					<CardContent class="space-y-3">
 						<div>
-							<span class="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">{tr('মার্চেন্ট স্টোর *', 'Merchant Store *')}</span>
+							<span class="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">Merchant Store *</span>
 							<Select.Root
 								type="single"
 								bind:value={merchantId}
@@ -962,7 +942,7 @@
 								}}
 							>
 								<Select.Trigger class="w-full">
-									{stores.find((s) => s.id === merchantId)?.business_name ?? tr('স্টোর বাছুন', 'Select store')}
+									{stores.find((s) => s.id === merchantId)?.business_name ?? 'Select store'}
 								</Select.Trigger>
 								<Select.Content>
 									{#each stores as s}
@@ -973,13 +953,13 @@
 						</div>
 
 						<div>
-							<span class="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">{tr('ক্যাটাগরি (সাব-ক্যাটাগরিসহ)', 'Category (with sub-levels)')}</span>
+							<span class="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">Category (with sub-levels)</span>
 							<Select.Root type="single" bind:value={categoryId}>
 								<Select.Trigger class="w-full">
-									{categoryOptions.find((c) => c.id === categoryId)?.label ?? tr('ক্যাটাগরি বাছুন', 'Uncategorized')}
+									{categoryOptions.find((c) => c.id === categoryId)?.label ?? 'Uncategorized'}
 								</Select.Trigger>
 								<Select.Content>
-									<Select.Item value="" label={tr('ক্যাটাগরি নেই', 'Uncategorized')}>{tr('ক্যাটাগরি নেই', 'Uncategorized')}</Select.Item>
+									<Select.Item value="" label="Uncategorized">Uncategorized</Select.Item>
 									{#each categoryOptions as c}
 										<Select.Item value={c.id} label={c.label}>{c.label}</Select.Item>
 									{/each}
@@ -989,11 +969,11 @@
 
 						<div class="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800">
 							<div class="flex items-center justify-between">
-								<span class="text-xs font-semibold">{tr('অর্ডারের জন্য উপলব্ধ', 'Available for Order')}</span>
+								<span class="text-xs font-semibold">Available for Order</span>
 								<Switch bind:checked={isAvailable} />
 							</div>
 							<div class="flex items-center justify-between">
-								<span class="text-xs font-semibold">{tr('ফিচার্ড প্রোডাক্ট', 'Featured Product')}</span>
+								<span class="text-xs font-semibold">Featured Product</span>
 								<Switch bind:checked={isFeatured} />
 							</div>
 						</div>
@@ -1006,7 +986,7 @@
 						<CardTitle class="flex items-center justify-between text-sm font-bold">
 							<span class="flex items-center gap-2">
 								<Globe class="h-4 w-4 text-indigo-500" />
-								{tr('গ্লোবাল শিপিং', 'Global Shipping')}
+								Global Shipping
 							</span>
 							<Switch bind:checked={isGlobalShippable} />
 						</CardTitle>
@@ -1015,11 +995,11 @@
 						<CardContent class="space-y-3">
 							<div class="grid grid-cols-2 gap-2.5">
 								<div>
-									<label class="mb-1 block text-xs font-medium" for="g-price">{tr('গ্লোবাল দাম', 'Global Price')}</label>
+									<label class="mb-1 block text-xs font-medium" for="g-price">Global Price</label>
 									<Input id="g-price" type="number" step="0.01" min="0" bind:value={globalPrice} />
 								</div>
 								<div>
-									<span class="mb-1 block text-xs font-medium">{tr('কারেন্সি', 'Currency')}</span>
+									<span class="mb-1 block text-xs font-medium">Currency</span>
 									<Select.Root type="single" bind:value={globalCurrency}>
 										<Select.Trigger class="w-full">{globalCurrency}</Select.Trigger>
 										<Select.Content>
@@ -1032,7 +1012,7 @@
 							</div>
 							<div class="grid grid-cols-2 gap-2.5">
 								<div>
-									<span class="mb-1 block text-xs font-medium">{tr('শিপিং ধরন', 'Category')}</span>
+									<span class="mb-1 block text-xs font-medium">Category</span>
 									<Select.Root type="single" bind:value={shippingCategory}>
 										<Select.Trigger class="w-full capitalize">{shippingCategory}</Select.Trigger>
 										<Select.Content>
@@ -1043,17 +1023,17 @@
 									</Select.Root>
 								</div>
 								<div>
-									<label class="mb-1 block text-xs font-medium" for="g-origin">{tr('দেশ (ISO-2)', 'Origin (ISO-2)')}</label>
+									<label class="mb-1 block text-xs font-medium" for="g-origin">Origin (ISO-2)</label>
 									<Input id="g-origin" maxlength={2} bind:value={countryOfOrigin} placeholder="BD" />
 								</div>
 							</div>
 							<div class="grid grid-cols-2 gap-2.5">
 								<div>
-									<label class="mb-1 block text-xs font-medium" for="g-weight">{tr('ওজন (গ্রাম)', 'Weight (g)')}</label>
+									<label class="mb-1 block text-xs font-medium" for="g-weight">Weight (g)</label>
 									<Input id="g-weight" type="number" min="0" bind:value={shippingWeightGram} />
 								</div>
 								<div>
-									<label class="mb-1 block text-xs font-medium" for="g-shelf">{tr('মেয়াদ (দিন)', 'Shelf Life (d)')}</label>
+									<label class="mb-1 block text-xs font-medium" for="g-shelf">Shelf Life (d)</label>
 									<Input id="g-shelf" type="number" min="0" bind:value={shelfLifeDays} />
 								</div>
 							</div>
@@ -1066,12 +1046,12 @@
 					<CardHeader class="pb-3">
 						<CardTitle class="flex items-center gap-2 text-sm font-bold">
 							<Tags class="h-4 w-4 text-emerald-500" />
-							{tr('ট্যাগ, অ্যালার্জেন ও কুইজিন', 'Tags, Allergens & Cuisines')}
+							Tags, Allergens & Cuisines
 						</CardTitle>
 					</CardHeader>
 					<CardContent class="space-y-4">
 						<div>
-							<p class="mb-1.5 text-[11px] font-semibold text-slate-500 uppercase">{tr('ডায়েটারি ট্যাগ', 'Dietary Tags')}</p>
+							<p class="mb-1.5 text-[11px] font-semibold text-slate-500 uppercase">Dietary Tags</p>
 							<div class="flex flex-wrap gap-1.5">
 								{#each DIETARY_OPTIONS as tag}
 									{@const active = dietaryTags.includes(tag)}
@@ -1090,7 +1070,7 @@
 
 						<div>
 							<p class="mb-1.5 flex items-center gap-1 text-[11px] font-semibold text-rose-500 uppercase">
-								<ShieldAlert class="h-3 w-3" />{tr('অ্যালার্জেন', 'Allergens')}
+								<ShieldAlert class="h-3 w-3" />Allergens
 							</p>
 							<div class="flex flex-wrap gap-1.5">
 								{#each ALLERGEN_OPTIONS as al}
@@ -1110,7 +1090,7 @@
 
 						{#if allCuisines.length > 0}
 							<div>
-								<p class="mb-1.5 text-[11px] font-semibold text-slate-500 uppercase">{tr('কুইজিন / গ্লোবাল ক্যাটাগরি', 'Cuisines / Global Categories')}</p>
+								<p class="mb-1.5 text-[11px] font-semibold text-slate-500 uppercase">Cuisines / Global Categories</p>
 								<div class="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto">
 									{#each allCuisines as cui (cui.id)}
 										{@const active = selectedCuisineIds.includes(cui.id)}

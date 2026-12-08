@@ -24,9 +24,9 @@
 	let ageSec = $derived(lastUpdated ? Math.max(0, Math.floor((now - lastUpdated) / 1000)) : null);
 	let ageText = $derived.by(() => {
 		if (ageSec === null) return '';
-		if (ageSec < 60) return isBn ? `${formatDigits(ageSec)} সেকেন্ড আগে` : `${ageSec}s ago`;
+		if (ageSec < 60) return `${ageSec}s ago`;
 		const m = Math.floor(ageSec / 60);
-		return isBn ? `${formatDigits(m)} মিনিট আগে` : `${m}m ago`;
+		return `${m}m ago`;
 	});
 </script>
 

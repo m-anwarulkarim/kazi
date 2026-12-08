@@ -11,7 +11,7 @@ import { dispatchAlerts } from './alerts.svelte';
 // Entity lifecycle helpers live in entity.ts; re-exported so existing imports keep working.
 export * from './entity';
 
-export const BN_DIGITS = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'];
+export const BN_DIGITS = Array.from({ length: 10 }, (_, i) => String.fromCharCode(0x09e6 + i));
 
 export function formatDigits(val: number | string): string {
 	if (!i18n.isBangla) return String(val);
@@ -29,7 +29,7 @@ export function escapeHtml(str: unknown): string {
 }
 
 /**
- * API messages are bilingual: "<English> | <বাংলা>". Return the half for the active locale.
+ * API messages are bilingual: "<English> | <Bangla>". Return the half for the active locale.
  * Messages without a separator are translated via global i18n dictionary.
  */
 export function localizedMessage(msg: string | null | undefined, _isBn?: boolean): string {
@@ -85,14 +85,12 @@ export function driverCapacityLabel(d: { active_total?: number; active_orders?: 
 	const maxCap = d.max_capacity ?? 3;
 	const avail = typeof d.available_capacity === 'number' ? d.available_capacity : Math.max(0, maxCap - load);
 	if (avail <= 0) {
-		return i18n.isBangla ? `ফুল (${formatDigits(load)}/${formatDigits(maxCap)})` : `Full (${load}/${maxCap})`;
+		return `Full (${load}/${maxCap})`;
 	}
 	if (load === 0) {
-		return i18n.isBangla ? `ফাঁকা (০/${formatDigits(maxCap)})` : `Free (0/${maxCap})`;
+		return `Free (0/${maxCap})`;
 	}
-	return i18n.isBangla
-		? `${formatDigits(load)}/${formatDigits(maxCap)} (${formatDigits(avail)}টি খালি)`
-		: `${load}/${maxCap} (${avail} free)`;
+	return `${load}/${maxCap} (${avail} free)`;
 }
 
 export function driverOptionLabel(d: DispatchDriver): string {
@@ -113,11 +111,11 @@ export function timeAgo(iso?: string, referenceMs = clock.now): string {
 	const diffSec = Math.max(0, Math.floor((referenceMs - ts) / 1000));
 	if (diffSec < 60) return t('admin_courier_just_now');
 	const diffMin = Math.floor(diffSec / 60);
-	if (diffMin < 60) return i18n.isBangla ? `${formatDigits(diffMin)} মি. আগে` : `${diffMin}m ago`;
+	if (diffMin < 60) return `${diffMin}m ago`;
 	const diffHr = Math.floor(diffMin / 60);
-	if (diffHr < 24) return i18n.isBangla ? `${formatDigits(diffHr)} ঘণ্টা আগে` : `${diffHr}h ago`;
+	if (diffHr < 24) return `${diffHr}h ago`;
 	const diffDay = Math.floor(diffHr / 24);
-	return i18n.isBangla ? `${formatDigits(diffDay)} দিন আগে` : `${diffDay}d ago`;
+	return `${diffDay}d ago`;
 }
 export const timeAgoBn = timeAgo;
 
@@ -142,7 +140,7 @@ export function toValidCoord(lat: unknown, lng: unknown): [number, number] | nul
 export function matchDhakaPreset(input: string): DhakaPreset | null {
 	const normalized = input.trim().toLowerCase();
 	if (!normalized) return null;
-	// Check specific aliases first (e.g., গুলশান ২ before গুলশান ১)
+	// Check specific aliases first (e.g., Gulshan 2 before Gulshan 1)
 	for (const p of dhakaPresetsFromAreas(AREA_PRESETS)) {
 		if (normalized.includes(p.nameBn.toLowerCase()) || normalized.includes(p.nameEn.toLowerCase())) return p;
 		for (const alias of p.aliases) {
@@ -163,18 +161,16 @@ export function locationAgeLabel(sec?: number | null): string {
 	if (sec === null || sec === undefined || !Number.isFinite(sec)) return t('no_location_45');
 	if (sec < 60) return t('just_now');
 	const min = Math.floor(sec / 60);
-	if (min < 60) return isBn ? `${formatDigits(min)} মি. আগে` : `${min}m ago`;
+	if (min < 60) return `${min}m ago`;
 	const hr = Math.floor(min / 60);
-	if (hr < 24) return isBn ? `${formatDigits(hr)} ঘণ্টা আগে` : `${hr}h ago`;
-	return isBn ? `${formatDigits(Math.floor(hr / 24))} দিন আগে` : `${Math.floor(hr / 24)}d ago`;
+	if (hr < 24) return `${hr}h ago`;
+	return `${Math.floor(hr / 24)}d ago`;
 }
 
 export function formatWaiting(min: number): string {
 	const isBn = i18n.isBangla;
 	const text = min >= 60 ? `${Math.floor(min / 60)}h ${min % 60}m` : `${min} ${t('min')}`;
-	return isBn
-		? `${formatDigits(min >= 60 ? `${Math.floor(min / 60)} ঘণ্টা ${min % 60} মি.` : `${min} মিনিট`)} ধরে অপেক্ষায়`
-		: `waiting ${text}`;
+	return `waiting ${text}`;
 }
 
 export function driverStatusLabel(status?: string): string {

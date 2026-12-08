@@ -29,7 +29,7 @@
 	let prescriptionNotes = $state('');
 	let meetingUrl = $state('');
 	let markCompleted = $state(true);
-	let meds = $state<MedRow[]>([{ medicine: '', dosage: '1+0+1', duration: '7 Days', note: 'ভরা পেটে' }]);
+	let meds = $state<MedRow[]>([{ medicine: '', dosage: '1+0+1', duration: '7 Days', note: 'After meal' }]);
 
 	$effect(() => {
 		if (open && booking) {
@@ -45,7 +45,7 @@
 					note: m.note || ''
 				}));
 			} else {
-				meds = [{ medicine: '', dosage: '1+0+1', duration: '7 Days', note: 'ভরা পেটে' }];
+				meds = [{ medicine: '', dosage: '1+0+1', duration: '7 Days', note: 'After meal' }];
 			}
 		}
 	});

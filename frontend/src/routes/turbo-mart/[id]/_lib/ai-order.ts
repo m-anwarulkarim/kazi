@@ -17,22 +17,6 @@ export interface AiOrderResult {
 }
 
 // Order intent indicator phrases
-const INTENT_TERMS_BN = [
-	'অর্ডার',
-	'অর্ডার করতে চাই',
-	'অর্ডার করো',
-	'অর্ডার দাও',
-	'কিনে দাও',
-	'কিনবো',
-	'নিতে চাই',
-	'পাঠাও',
-	'পাঠিয়ে দাও',
-	'দাও',
-	'কার্টে নাও',
-	'কার্টে দাও',
-	'প্যাক করো'
-];
-
 const INTENT_TERMS_EN = [
 	'order',
 	'i want to order',
@@ -47,32 +31,19 @@ const INTENT_TERMS_EN = [
 ];
 
 // Quantity parser helpers
-const NUM_MAP_BN: Record<string, number> = {
-	'১': 1,
-	'২': 2,
-	'৩': 3,
-	'৪': 4,
-	'৫': 5,
-	'৬': 6,
-	'৭': 7,
-	'৮': 8,
-	'৯': 9,
-	'১০': 10,
-	এক: 1,
-	দুই: 2,
-	তিন: 3,
-	চার: 4,
-	পাঁচ: 5,
-	ডজন: 1, // 1 dozen pack
-	'১ ডজন': 1
+const NUM_MAP_EN: Record<string, number> = {
+	one: 1,
+	two: 2,
+	three: 3,
+	four: 4,
+	five: 5,
+	dozen: 1
 };
 
 export function hasOrderIntent(query: string): boolean {
 	const q = query.toLowerCase().trim();
 	if (!q) return false;
-	const matchBn = INTENT_TERMS_BN.some((term) => q.includes(term));
-	const matchEn = INTENT_TERMS_EN.some((term) => q.includes(term));
-	return matchBn || matchEn;
+	return INTENT_TERMS_EN.some((term) => q.includes(term));
 }
 
 export function parseAiOrder(query: string, catalog: TurboProduct[]): AiOrderResult {
@@ -82,26 +53,26 @@ export function parseAiOrder(query: string, catalog: TurboProduct[]): AiOrderRes
 
 	// Remove general order phrases to leave product and quantity keywords
 	let cleanText = qLower;
-	for (const phrase of [...INTENT_TERMS_BN, ...INTENT_TERMS_EN]) {
+	for (const phrase of INTENT_TERMS_EN) {
 		cleanText = cleanText.replaceAll(phrase, ' ');
 	}
 	cleanText = cleanText.replace(/\s+/g, ' ').trim();
 
-	// If empty after stripping (e.g. user just said "অর্ডার করতে চাই")
+	// If empty after stripping (e.g. user just said "I want to order")
 	if (!cleanText || cleanText.length < 2) {
 		return {
 			isOrderIntent: true,
 			items: [],
 			unmatchedTerms: [],
-			summaryBn: 'আপনি এই স্টোর থেকে কোন পণ্যটি অর্ডার করতে চান? নাম বা বিবরণ বলুন বা লিখুন।',
+			summaryBn: 'What would you like to order from this store? Please speak or type the item name.',
 			summaryEn: 'What would you like to order from this store? Please speak or type the item name.',
 			totalAmount: 0,
 			requiresClarification: true
 		};
 	}
 
-	// Split by multi-item delimiters: "আর", "এবং", "ও", "with", "and", ",", "+"
-	const segments = cleanText.split(/\s+(?:আর|এবং|ও|with|and|\+)\s+|,\s*/);
+	// Split by multi-item delimiters: "with", "and", ",", "+"
+	const segments = cleanText.split(/\s+(?:with|and|\+)\s+|,\s*/);
 	const matchedItems: AiParsedItem[] = [];
 	const unmatched: string[] = [];
 
@@ -112,21 +83,15 @@ export function parseAiOrder(query: string, catalog: TurboProduct[]): AiOrderRes
 		// Extract quantity
 		let qty = 1;
 
-		// Check for Bengali/English digits or words
-		const qtyMatch = seg.match(/(\d+|[১২৩৪৫৬৭৮৯১০]+)\s*(?:টা|টি|পিস|প্যাকেট|কেজি|লিটার|ডজন|pcs|packs?|kg|ltr?|litres?)?/i);
+		// Check for digits or number words
+		const qtyMatch = seg.match(/(\d+)\s*(?:pcs|packs?|kg|ltr?|litres?|dozen)?/i);
 		if (qtyMatch) {
-			const rawNum = qtyMatch[1];
-			if (NUM_MAP_BN[rawNum]) {
-				qty = NUM_MAP_BN[rawNum];
-			} else {
-				const parsed = parseInt(rawNum, 10);
-				if (!isNaN(parsed) && parsed > 0 && parsed <= 50) {
-					qty = parsed;
-				}
+			const parsed = parseInt(qtyMatch[1], 10);
+			if (!isNaN(parsed) && parsed > 0 && parsed <= 50) {
+				qty = parsed;
 			}
 		} else {
-			// Word matches: এক, দুই, তিন
-			for (const [w, n] of Object.entries(NUM_MAP_BN)) {
+			for (const [w, n] of Object.entries(NUM_MAP_EN)) {
 				if (seg.includes(w)) {
 					qty = n;
 					break;
@@ -150,7 +115,7 @@ export function parseAiOrder(query: string, catalog: TurboProduct[]): AiOrderRes
 			const tokens = seg.split(/\s+/);
 			for (const tok of tokens) {
 				if (tok.length <= 1) continue;
-				if (['টা', 'টি', 'পিস', 'কেজি', 'লিটার', 'এর', 'প্যাকেট', 'pack', 'pcs'].includes(tok)) continue;
+				if (['pack', 'packs', 'pcs', 'kg', 'ltr', 'litre', 'litres'].includes(tok)) continue;
 
 				if (pNameBn.includes(tok)) score += 5;
 				if (pName.includes(tok)) score += 5;
@@ -158,15 +123,15 @@ export function parseAiOrder(query: string, catalog: TurboProduct[]): AiOrderRes
 				if (pCatBn.includes(tok) || pCat.includes(tok)) score += 2;
 			}
 
-			// Common Bangladeshi grocery terms
-			if ((seg.includes('দুধ') || seg.includes('milk')) && (pNameBn.includes('দুধ') || pName.includes('milk'))) score += 10;
-			if ((seg.includes('ডিম') || seg.includes('egg')) && (pNameBn.includes('ডিম') || pName.includes('egg'))) score += 10;
-			if ((seg.includes('তেল') || seg.includes('oil')) && (pNameBn.includes('তেল') || pName.includes('oil'))) score += 10;
-			if ((seg.includes('ব্রেড') || seg.includes('পাউরুটি') || seg.includes('bread')) && (pNameBn.includes('ব্রেড') || pName.includes('bread'))) score += 10;
-			if ((seg.includes('টমেটো') || seg.includes('tomato')) && (pNameBn.includes('টমেটো') || pName.includes('tomato'))) score += 10;
-			if ((seg.includes('চাল') || seg.includes('rice')) && (pNameBn.includes('চাল') || pName.includes('rice'))) score += 10;
-			if ((seg.includes('ডাল') || seg.includes('lentil')) && (pNameBn.includes('ডাল') || pName.includes('lentil'))) score += 10;
-			if ((seg.includes('আলু') || seg.includes('potato')) && (pNameBn.includes('আলু') || pName.includes('potato'))) score += 10;
+			// Common grocery terms
+			if (seg.includes('milk') && pName.includes('milk')) score += 10;
+			if (seg.includes('egg') && pName.includes('egg')) score += 10;
+			if (seg.includes('oil') && pName.includes('oil')) score += 10;
+			if (seg.includes('bread') && pName.includes('bread')) score += 10;
+			if (seg.includes('tomato') && pName.includes('tomato')) score += 10;
+			if (seg.includes('rice') && pName.includes('rice')) score += 10;
+			if (seg.includes('lentil') && pName.includes('lentil')) score += 10;
+			if (seg.includes('potato') && pName.includes('potato')) score += 10;
 
 			if (score > highestScore && score >= 4) {
 				highestScore = score;

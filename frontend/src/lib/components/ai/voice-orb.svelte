@@ -69,20 +69,12 @@
 
   const stateLabel = $derived(
     voiceAI.isListening
-      ? voiceAI.language === "bn"
-        ? "শুনছি"
-        : "Listening"
+      ? "Listening"
       : voiceAI.isProcessing
-        ? voiceAI.language === "bn"
-          ? "ভাবছি"
-          : "Thinking"
+        ? "Thinking"
         : voiceAI.isSpeaking
-          ? voiceAI.language === "bn"
-            ? "বলছি"
-            : "Speaking"
-          : voiceAI.language === "bn"
-            ? "প্রস্তুত"
-            : "Ready",
+          ? "Speaking"
+          : "Ready",
   );
 
   const ringScale = $derived(1 + voiceAI.audioLevel * 0.45);
@@ -110,7 +102,7 @@
           voiceAI.expand();
         }}
         class="w-6 h-6 rounded-full bg-[#0c241c] border border-white/10 flex items-center justify-center text-slate-300 hover:text-white hover:bg-[#133327] transition-all cursor-pointer shadow"
-        title={voiceAI.language === "bn" ? "চ্যাট খুলুন" : "Open chat"}
+        title="Open chat"
         aria-label="Expand to chat"
       >
         <Maximize2 class="w-3 h-3" />
@@ -121,7 +113,7 @@
           voiceAI.close();
         }}
         class="w-6 h-6 rounded-full bg-[#0c241c] border border-white/10 flex items-center justify-center text-slate-300 hover:text-red-400 hover:bg-red-500/10 transition-all cursor-pointer shadow"
-        title={voiceAI.language === "bn" ? "বন্ধ করুন" : "Close"}
+        title="Close"
         aria-label="Close assistant"
       >
         <X class="w-3 h-3" />

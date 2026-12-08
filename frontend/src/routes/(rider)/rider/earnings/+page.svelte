@@ -50,7 +50,7 @@
     try {
       const res = await api.post('/verticals/drivers/ewa/advance', { amount_bdt: Number(ewaAmount) });
       if (res.success) {
-        toast.success(res.message || (bn ? 'EWA অ্যাডভান্স আপনার ওয়ালেটে যোগ হয়েছে!' : 'EWA credited to wallet!'));
+        toast.success(res.message || ('EWA credited to wallet!'));
         await load();
       } else {
         toast.error(res.error || 'EWA failed');
@@ -97,7 +97,7 @@
     <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
       <div class="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-xs">
         <div class="flex items-center justify-between mb-2">
-          <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">{bn ? 'আজকের আয়' : "Today's Revenue"}</span>
+          <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">{"Today's Revenue"}</span>
           <div class="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
             <Wallet class="w-3.5 h-3.5" />
           </div>
@@ -111,7 +111,7 @@
 
       <div class="p-5 rounded-2xl bg-white border border-slate-200/80 shadow-xs">
         <div class="flex items-center justify-between mb-2">
-          <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">{bn ? 'আজকের টিপস' : "Today's Tips"}</span>
+          <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">{"Today's Tips"}</span>
           <div class="w-7 h-7 rounded-lg bg-violet-50 text-[#5B4DFF] flex items-center justify-center">
             <TrendingUp class="w-3.5 h-3.5" />
           </div>
@@ -154,23 +154,21 @@
           <div>
             <h2 class="text-base font-black text-slate-900 flex items-center gap-2">
               <Zap class="w-4 h-4 text-emerald-600" />
-              {bn ? 'আর্নড ওয়েজ অ্যাক্সেস (Instant EWA Advance)' : 'Earned Wage Access (EWA)'}
+              {'Earned Wage Access (EWA)'}
             </h2>
             <p class="text-xs text-slate-500 mt-0.5">
-              {bn
-                ? 'পেআউট চক্রের আগেই আপনার অর্জিত আয়ের ৭০% পর্যন্ত সরাসরি ওয়ালেটে তুলে নিন (সার্ভিস ফি ১.৫%)।'
-                : 'Access up to 70% of your recent unlocked earnings instantly into your KAZI Wallet (1.5% fee).'}
+              {'Access up to 70% of your recent unlocked earnings instantly into your KAZI Wallet (1.5% fee).'}
             </p>
           </div>
           <div class="rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-2 text-right">
-            <p class="text-[10px] font-bold uppercase text-emerald-700">{bn ? 'উত্তোলনযোগ্য EWA সীমা' : 'Eligible Now'}</p>
+            <p class="text-[10px] font-bold uppercase text-emerald-700">{'Eligible Now'}</p>
             <p class="text-xl font-black font-mono text-emerald-700">{formatPrice(Number(ewa.eligible_bdt || 0), country.current.currency)}</p>
           </div>
         </div>
 
         <form onsubmit={requestEwaAdvance} class="flex flex-col sm:flex-row gap-3 items-end text-xs">
           <div class="w-full sm:w-56">
-            <label for="ewa-amt" class="font-bold text-slate-700 block mb-1">{bn ? `অ্যাডভান্স পরিমাণ (${country.current.currency})` : `Advance Amount (${country.current.currency})`}</label>
+            <label for="ewa-amt" class="font-bold text-slate-700 block mb-1">{`Advance Amount (${country.current.currency})`}</label>
             <input
               id="ewa-amt"
               type="number"
@@ -186,13 +184,13 @@
             class="h-10 px-5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-black text-xs inline-flex items-center gap-1.5 cursor-pointer"
           >
             {#if requestingEwa}<Loader2 class="w-3.5 h-3.5 animate-spin" />{:else}<Zap class="w-3.5 h-3.5" />{/if}
-            {bn ? 'ওয়ালেটে অ্যাডভান্স নিন' : 'Instant EWA to Wallet'}
+            {'Instant EWA to Wallet'}
           </button>
         </form>
 
         {#if ewa.advances?.length > 0}
           <div class="pt-3 border-t border-slate-100 space-y-2">
-            <p class="text-[11px] font-bold text-slate-500">{bn ? 'সাম্প্রতিক EWA ইতিহাস' : 'Recent EWA History'}</p>
+            <p class="text-[11px] font-bold text-slate-500">{'Recent EWA History'}</p>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
               {#each ewa.advances.slice(0, 4) as adv}
                 <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/70 flex items-center justify-between text-xs">

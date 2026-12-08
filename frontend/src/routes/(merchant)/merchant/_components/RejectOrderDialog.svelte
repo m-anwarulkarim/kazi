@@ -52,7 +52,7 @@
 	{open}
 	{busy}
 	tone="danger"
-	title={tr(`Reject order #${orderNumber}?`, `অর্ডার #${orderNumber} বাতিল করবেন?`)}
+	title={`Reject order #${orderNumber}?`}
 	confirmLabel={t('reject_order')}
 	cancelLabel={t('keep_order')}
 	confirmDisabled={reason.length === 0}

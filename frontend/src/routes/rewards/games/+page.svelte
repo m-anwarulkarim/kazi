@@ -36,7 +36,7 @@
       });
       if (res.success) {
         lastReward = res.data;
-        toast.success((res.data as any)?.reward_label || "পুরস্কার জিতেছেন!");
+        toast.success((res.data as any)?.reward_label || "You won a reward!");
         await loadStatus();
       } else
         toast.error(
@@ -94,7 +94,7 @@
       </p>
       {#if lastReward.coupon_code}
         <p class="text-xs font-mono font-bold text-[#00EB79]">
-          কুপন কোড: {lastReward.coupon_code}
+          Coupon code: {lastReward.coupon_code}
         </p>
       {/if}
     </div>

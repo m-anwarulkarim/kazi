@@ -106,9 +106,7 @@
 			);
 		} else {
 			toast.info(
-				isBn
-					? `অনুমতি দেওয়া হয়নি (${res.error || 'Pending'})`
-					: `Permission not granted (${res.error || 'Pending'})`
+				`Permission not granted (${res.error || 'Pending'})`
 			);
 		}
 	}
@@ -145,9 +143,7 @@
 				);
 			} else {
 				toast.error(
-					isBn
-						? `নোটিফিকেশন সমস্যা: ${res.error || 'অজানা ত্রুটি'}`
-						: `Push notification error: ${res.error || 'Unknown error'}`
+					`Push notification error: ${res.error || 'Unknown error'}`
 				);
 			}
 			await notifications.fetch();

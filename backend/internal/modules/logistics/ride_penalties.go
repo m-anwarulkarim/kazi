@@ -25,11 +25,11 @@ func (s *logisticsService) penaltyDeclineFine() int64 {
 }
 
 func (s *logisticsService) penaltyPostAcceptCancelFine() int64 {
-	return s.ridePenaltySetting("post_accept_cancel_fine", 5000) // ৳50 in paisa
+	return s.ridePenaltySetting("post_accept_cancel_fine", 5000) // BDT 50 in paisa
 }
 
 func (s *logisticsService) penaltyTimeoutFine() int64 {
-	return s.ridePenaltySetting("timeout_fine_amount", 2000) // ৳20 in paisa
+	return s.ridePenaltySetting("timeout_fine_amount", 2000) // BDT 20 in paisa
 }
 
 func (s *logisticsService) penaltyTimeoutWarningLimit() int64 {
@@ -53,13 +53,13 @@ func (s *logisticsService) recordTimeoutPenalty(ctx context.Context, driverID, r
 		amount = s.penaltyTimeoutFine()
 	}
 
-	reason := "সময়মত রাইড Accept করা হয়নি"
+	reason := "Ride was not accepted in time"
 	s.insertPenalty(ctx, driverID, rideID, PenaltyTypeTimeout, amount, reason, isWarning)
 
 	if isWarning {
 		log.Printf("[RidePenalty] Warning #%d for driver %s (timeout)", timeoutCount+1, driverID)
 	} else {
-		log.Printf("[RidePenalty] Fine ৳%d for driver %s (timeout #%d)", amount/100, driverID, timeoutCount+1)
+		log.Printf("[RidePenalty] Fine BDT %d for driver %s (timeout #%d)", amount/100, driverID, timeoutCount+1)
 		s.deductFromWallet(ctx, driverID, rideID, amount, "Ride timeout penalty")
 	}
 }
@@ -81,14 +81,14 @@ func (s *logisticsService) recordDeclinePenalty(ctx context.Context, driverID, r
 
 func (s *logisticsService) RecordPostAcceptCancelPenalty(ctx context.Context, driverID, rideID uuid.UUID, reason string) {
 	if reason == "" {
-		reason = "Accept করার পর Cancel করা হয়েছে"
+		reason = "Cancelled after accepting"
 	}
 	amount := s.penaltyPostAcceptCancelFine()
 
 	s.insertPenalty(ctx, driverID, rideID, PenaltyTypePostAcceptCancel, amount, reason, false)
 	s.deductFromWallet(ctx, driverID, rideID, amount, "Post-accept cancel penalty")
 
-	log.Printf("[RidePenalty] Post-accept cancel fine ৳%d for driver %s, ride %s", amount/100, driverID, rideID)
+	log.Printf("[RidePenalty] Post-accept cancel fine BDT %d for driver %s, ride %s", amount/100, driverID, rideID)
 }
 
 // ── Helpers ─────────────────────────────────────────────────────────
@@ -106,11 +106,11 @@ func (s *logisticsService) insertPenalty(ctx context.Context, driverID, rideID u
 		return
 	}
 
-	title := "সতর্কতা"
+	title := "Warning"
 	body := reason
 	if !isWarning && amount > 0 {
-		title = "জরিমানা"
-		body = fmt.Sprintf("%s — ৳%d জরিমানা করা হয়েছে", reason, amount/100)
+		title = "Penalty"
+		body = fmt.Sprintf("%s — BDT %d fine applied", reason, amount/100)
 	}
 
 	dataMap := map[string]interface{}{
@@ -166,7 +166,7 @@ func (s *logisticsService) deductFromWallet(ctx context.Context, driverID, rideI
 			)
 		`, driverID, rideID, driverID, rideID)
 
-		log.Printf("[RidePenalty] Insufficient wallet balance for driver %s, penalty ৳%d pending", driverID, amount/100)
+		log.Printf("[RidePenalty] Insufficient wallet balance for driver %s, penalty BDT %d pending", driverID, amount/100)
 	}
 }
 

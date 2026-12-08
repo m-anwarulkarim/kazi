@@ -24,8 +24,8 @@
 	{title}
 	titleBn={title}
 	subtitle={`Explore verified ${title.toLowerCase()} stores near you with fast doorstep delivery`}
-	subtitleBn={`আপনার এলাকার ভেরিফায়েড ${title} স্টোর থেকে দ্রুত ডেলিভারি`}
+	subtitleBn={`Explore verified ${title.toLowerCase()} stores near you with fast doorstep delivery`}
 	badgeText={t('ui_verified_stores')}
-	badgeTextBn="ভেরিফায়েড স্টোর"
+	badgeTextBn={t('ui_verified_stores')}
 	accent="from-[#072B1F] via-[#0B3D2C] to-[#062218] border border-[#00EB79]/25"
 />

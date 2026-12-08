@@ -49,7 +49,7 @@ func (s *Service) GetJob(ctx context.Context, a Actor, id uuid.UUID) (*JobView, 
 		return nil, fmt.Errorf("load import job: %w", err)
 	}
 	if v.ID == uuid.Nil {
-		return nil, fileErr("job_not_found", "Import not found", "ইমপোর্টটি পাওয়া যায়নি")
+		return nil, fileErr("job_not_found", "Import not found", "")
 	}
 	return &v, nil
 }
@@ -61,7 +61,7 @@ func (s *Service) WriteErrorReport(ctx context.Context, a Actor, id uuid.UUID, w
 		return fmt.Errorf("load import errors: %w", err)
 	}
 	if raw == "" {
-		return fileErr("job_not_found", "Import not found", "ইমপোর্টটি পাওয়া যায়নি")
+		return fileErr("job_not_found", "Import not found", "")
 	}
 	var errs []RowError
 	_ = json.Unmarshal([]byte(raw), &errs)
@@ -82,7 +82,7 @@ func (s *Service) WriteErrorReport(ctx context.Context, a Actor, id uuid.UUID, w
 func WriteTemplate(w http.ResponseWriter, key string, admin bool, format string) error {
 	ds, ok := findImportDataset(key, admin)
 	if !ok {
-		return fileErr("unknown_dataset", "This dataset cannot be imported", "এই ডেটাসেট ইমপোর্ট করা যায় না")
+		return fileErr("unknown_dataset", "This dataset cannot be imported", "")
 	}
 	name := fmt.Sprintf("kazi-%s-template.%s", key, format)
 	w.Header().Set("Content-Disposition", `attachment; filename="`+name+`"`)

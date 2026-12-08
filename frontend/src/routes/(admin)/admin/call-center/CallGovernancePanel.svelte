@@ -2,94 +2,71 @@
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
 	import { callStore, type CallPolicySettings } from '$lib/stores/call.svelte';
-	import { i18n, t } from '$lib/i18n/index.svelte.js';
+	import { t } from '$lib/i18n/index.svelte.js';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { toast } from 'svelte-sonner';
 	import { ShieldCheck, Save, Power, Lock, Clock, Volume2, Loader2 } from 'lucide-svelte';
 
-	let isBn = $derived(i18n.isBangla);
 	let loading = $state(true);
 	let saving = $state(false);
 	let cfg = $state<CallPolicySettings>({ ...callStore.policy });
 
 	const ROLE_SWITCHES: Array<{
 		key: keyof CallPolicySettings;
-		titleBn: string;
-		titleEn: string;
-		descBn: string;
-		descEn: string;
+		title: string;
+		desc: string;
 	}> = [
 		{
 			key: 'allow_guest_to_support',
-			titleBn: '১. Guest (লগইন ছাড়া ভিজিটর) → Support',
-			titleEn: '1. Guest Visitor → Support',
-			descBn: 'লগইন ছাড়া ওয়েবসাইট ভিজিটররা সাপোর্টে ফ্রি কল দিতে পারবে কিনা',
-			descEn: 'Allow unauthenticated website visitors to call Support'
+			title: '1. Guest Visitor → Support',
+			desc: 'Allow unauthenticated website visitors to call Support'
 		},
 		{
 			key: 'allow_customer_to_support',
-			titleBn: '২. Customer → Support',
-			titleEn: '2. Customer → Support',
-			descBn: 'লগইন করা কাস্টমাররা সাপোর্ট ও অর্ডার পেজ থেকে হেল্পলাইনে কল দিতে পারবে',
-			descEn: 'Allow logged-in customers to call Support'
+			title: '2. Customer → Support',
+			desc: 'Allow logged-in customers to call Support'
 		},
 		{
 			key: 'allow_customer_to_merchant_preorder',
-			titleBn: '৩. Customer → Merchant (অর্ডারের আগে স্টোর পেজ থেকে)',
-			titleEn: '3. Customer → Merchant (Pre-Order Store Inquiry)',
-			descBn: 'অর্ডার দেওয়ার আগেই স্টোর পেজ থেকে কাস্টমার স্টোরে কল দিতে পারবে কিনা (বা নির্দিষ্ট স্টোর থেকে অন করা যাবে)',
-			descEn: 'Global toggle for pre-order store inquiry calls on store pages'
+			title: '3. Customer → Merchant (Pre-Order Store Inquiry)',
+			desc: 'Global toggle for pre-order store inquiry calls on store pages'
 		},
 		{
 			key: 'allow_customer_to_merchant_order',
-			titleBn: '৪. Customer → Merchant (চলমান অর্ডারে)',
-			titleEn: '4. Customer → Merchant (Active Order)',
-			descBn: 'অর্ডার দেওয়ার পর ট্র্যাকিং পেজ থেকে কাস্টমার স্টোরে কল দিতে পারবে কিনা',
-			descEn: 'Allow customers with an active order to call the store'
+			title: '4. Customer → Merchant (Active Order)',
+			desc: 'Allow customers with an active order to call the store'
 		},
 		{
 			key: 'allow_customer_rider_calls',
-			titleBn: '৫. Customer ↔ Rider (চলমান ডেলিভারি ও রাইডে)',
-			titleEn: '5. Customer ↔ Rider (Active Delivery & Ride)',
-			descBn: 'চলমান ফুড, পার্সেল ও রাইডে কাস্টমার এবং রাইডার নম্বর-মাস্কড কল দিতে পারবে',
-			descEn: 'Allow number-masked calls between customer and rider during active delivery/ride'
+			title: '5. Customer ↔ Rider (Active Delivery & Ride)',
+			desc: 'Allow number-masked calls between customer and rider during active delivery/ride'
 		},
 		{
 			key: 'allow_merchant_to_support',
-			titleBn: '৬. Merchant → Support',
-			titleEn: '6. Merchant → Support',
-			descBn: 'স্টোর মালিক মার্চেন্ট প্যানেল থেকে সাপোর্টে কল দিতে পারবে',
-			descEn: 'Allow merchants to call Admin Support'
+			title: '6. Merchant → Support',
+			desc: 'Allow merchants to call Admin Support'
 		},
 		{
 			key: 'allow_merchant_to_customer',
-			titleBn: '৭. Merchant → Customer (চলমান অর্ডারে)',
-			titleEn: '7. Merchant → Customer (Active Order)',
-			descBn: 'স্টক আউট বা কাস্টমাইজেশনের জন্য মার্চেন্ট চলমান অর্ডারের কাস্টমারকে কল দিতে পারবে',
-			descEn: 'Allow merchants to call the customer of an active order'
+			title: '7. Merchant → Customer (Active Order)',
+			desc: 'Allow merchants to call the customer of an active order'
 		},
 		{
 			key: 'allow_merchant_to_rider',
-			titleBn: '৮. Merchant → Rider (চলমান অর্ডারে)',
-			titleEn: '8. Merchant → Rider (Active Order)',
-			descBn: 'পিকআপ সমন্বয়ের জন্য মার্চেন্ট চলমান অর্ডারের অ্যাসাইনড রাইডারকে কল দিতে পারবে',
-			descEn: 'Allow merchants to call the assigned rider of an active order'
+			title: '8. Merchant → Rider (Active Order)',
+			desc: 'Allow merchants to call the assigned rider of an active order'
 		},
 		{
 			key: 'allow_rider_to_support',
-			titleBn: '৯. Rider → Support',
-			titleEn: '9. Rider → Support',
-			descBn: 'রাইডার অ্যাপ ও টপবার থেকে সাপোর্ট হেল্পলাইনে ফ্রি কল দিতে পারবে',
-			descEn: 'Allow riders to call Admin Support'
+			title: '9. Rider → Support',
+			desc: 'Allow riders to call Admin Support'
 		},
 		{
 			key: 'allow_rider_to_merchant',
-			titleBn: '১০. Rider → Merchant (পিকআপের সময়)',
-			titleEn: '10. Rider → Merchant (Active Pickup)',
-			descBn: 'পিকআপের সময় রাইডার সরাসরি ওই অর্ডারের রেস্টুরেন্ট/স্টোরে ফ্রি কল দিতে পারবে',
-			descEn: 'Allow riders to call the store during active order pickup'
+			title: '10. Rider → Merchant (Active Pickup)',
+			desc: 'Allow riders to call the store during active order pickup'
 		}
 	];
 
@@ -219,10 +196,10 @@
 						>
 							<div class="min-w-0">
 								<p class="text-xs font-extrabold text-foreground">
-									{isBn ? item.titleBn : item.titleEn}
+									{item.title}
 								</p>
 								<p class="text-[11px] text-muted-foreground mt-0.5 leading-snug">
-									{isBn ? item.descBn : item.descEn}
+									{item.desc}
 								</p>
 							</div>
 							<button
@@ -231,7 +208,7 @@
 								class="shrink-0 w-14 h-7 rounded-full p-1 transition-colors cursor-pointer flex items-center {enabled
 									? 'bg-[#00EB79] justify-end'
 									: 'bg-slate-300 dark:bg-slate-700 justify-start'}"
-								aria-label={isBn ? item.titleBn : item.titleEn}
+								aria-label={item.title}
 							>
 								<span class="w-5 h-5 rounded-full bg-white shadow-sm block"></span>
 							</button>
@@ -348,13 +325,6 @@
 								</div>
 							</div>
 						{/if}
-
-						<input
-							type="text"
-							bind:value={cfg.offline_message_bn}
-							placeholder={t('ui_offline_message')}
-							class="w-full h-8 px-2.5 rounded-lg border border-border bg-background text-xs"
-						/>
 					</div>
 
 					<Button

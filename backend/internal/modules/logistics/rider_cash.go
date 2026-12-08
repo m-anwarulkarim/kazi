@@ -23,7 +23,7 @@ import (
 )
 
 const (
-	defaultRiderCashLimit int64 = 300000 // ৳3,000 in paisa
+	defaultRiderCashLimit int64 = 300000 // BDT 3,000 in paisa
 	// rider_cash_limits.max_cash_limit defaults to this when no admin override was ever set.
 	legacyDefaultCashLimit int64 = 500000
 	cashWarnPercent              = 80
@@ -57,7 +57,7 @@ type RiderCashStatus struct {
 }
 
 // cashLimitSQL is the SQL twin of effectiveCashLimit for the rider_cash_limits row aliased `rcl`:
-// a real per-rider override wins, then the finance.rider_cash_limit setting, then ৳3,000.
+// a real per-rider override wins, then the finance.rider_cash_limit setting, then BDT 3,000.
 func cashLimitSQL(ctx context.Context, db *gorm.DB) string {
 	fallback := defaultRiderCashLimit
 	if n, ok := readSettingInt(ctx, db, "finance.rider_cash_limit"); ok {
@@ -107,7 +107,7 @@ func readSettingInt(ctx context.Context, db *gorm.DB, key string) (int64, bool) 
 }
 
 // effectiveCashLimit: a per-rider override (rider_cash_limits.max_cash_limit differing from the
-// legacy default) wins, then finance.rider_cash_limit, then ৳3,000.
+// legacy default) wins, then finance.rider_cash_limit, then BDT 3,000.
 func effectiveCashLimit(ctx context.Context, db *gorm.DB, driverID uuid.UUID) int64 {
 	var override int64
 	_ = db.WithContext(ctx).Raw(`SELECT COALESCE(max_cash_limit, 0)::bigint FROM rider_cash_limits WHERE rider_id = ?`, driverID).Scan(&override).Error
@@ -152,7 +152,7 @@ func GetRiderCashStatus(ctx context.Context, db *gorm.DB, driverID uuid.UUID) Ri
 
 func cashBlockedError() error {
 	return newRideError(http.StatusForbidden,
-		"আপনার হাতে প্ল্যাটফর্মের নগদ টাকা সীমা ছাড়িয়েছে — নতুন ক্যাশ অর্ডার নিতে আগে টাকা জমা দিন",
+		"",
 		"Your cash in hand has reached the limit — deposit it before accepting new cash jobs")
 }
 
@@ -277,7 +277,7 @@ func (s *logisticsService) CreateCashDeposit(ctx context.Context, driverID uuid.
 	ref := strings.TrimSpace(req.Reference)
 	if req.Method != "agent_hub" {
 		if len(ref) < 3 {
-			return nil, newRideError(http.StatusUnprocessableEntity, "রেফারেন্স বা TrxID নম্বর দেওয়া আবশ্যক", "Transaction reference or TrxID is required (min 3 characters)")
+			return nil, newRideError(http.StatusUnprocessableEntity, "", "Transaction reference or TrxID is required (min 3 characters)")
 		}
 	} else if ref == "" {
 		ref = fmt.Sprintf("HUB-%d-%s", time.Now().Unix()%1000000, strings.ToUpper(uuid.New().String()[:6]))
@@ -285,10 +285,10 @@ func (s *logisticsService) CreateCashDeposit(ctx context.Context, driverID uuid.
 
 	held := finance.RiderCashHeld(ctx, s.db, driverID)
 	if held <= 0 {
-		return nil, newRideError(http.StatusConflict, "আপনার হাতে জমা দেওয়ার মতো নগদ টাকা নেই", "You have no cash in hand to deposit")
+		return nil, newRideError(http.StatusConflict, "", "You have no cash in hand to deposit")
 	}
 	if req.Amount > held {
-		return nil, newRideError(http.StatusUnprocessableEntity, "জমার পরিমাণ আপনার হাতের নগদ টাকার বেশি হতে পারে না", "Deposit amount cannot exceed your cash in hand")
+		return nil, newRideError(http.StatusUnprocessableEntity, "", "Deposit amount cannot exceed your cash in hand")
 	}
 	var out CashDepositRequest
 	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
@@ -301,7 +301,7 @@ func (s *logisticsService) CreateCashDeposit(ctx context.Context, driverID uuid.
 			return err
 		}
 		if pending >= maxPendingDepositReqs {
-			return newRideError(http.StatusConflict, "আপনার একাধিক জমার অনুরোধ অনুমোদনের অপেক্ষায় আছে", "You already have several deposit requests awaiting confirmation")
+			return newRideError(http.StatusConflict, "", "You already have several deposit requests awaiting confirmation")
 		}
 		return tx.Raw(`
 			INSERT INTO rider_cash_deposit_requests (driver_id, amount, method, reference)
@@ -311,7 +311,7 @@ func (s *logisticsService) CreateCashDeposit(ctx context.Context, driverID uuid.
 	})
 	if err != nil {
 		if isUniqueViolation(err) {
-			return nil, newRideError(http.StatusConflict, "এই রেফারেন্স দিয়ে আগেই জমার অনুরোধ করা হয়েছে", "A deposit request with this reference already exists")
+			return nil, newRideError(http.StatusConflict, "", "A deposit request with this reference already exists")
 		}
 		var re *rideError
 		if errors.As(err, &re) {
@@ -330,7 +330,7 @@ func (s *logisticsService) CancelCashDeposit(ctx context.Context, driverID, id u
 		return res.Error
 	}
 	if res.RowsAffected == 0 {
-		return newRideError(http.StatusConflict, "এই অনুরোধ আর বাতিল করা যাবে না", "This request can no longer be cancelled")
+		return newRideError(http.StatusConflict, "", "This request can no longer be cancelled")
 	}
 	return nil
 }
@@ -459,7 +459,7 @@ func (s *logisticsService) AdminCreateManualCashDeposit(ctx context.Context, adm
 			return err
 		}
 		if driver.ID == uuid.Nil {
-			return newRideError(http.StatusNotFound, "রাইডার পাওয়া যায়নি", "Driver not found")
+			return newRideError(http.StatusNotFound, "", "Driver not found")
 		}
 
 		amt := req.Amount
@@ -468,12 +468,12 @@ func (s *logisticsService) AdminCreateManualCashDeposit(ctx context.Context, adm
 			return err
 		}
 		if held <= 0 {
-			return newRideError(http.StatusConflict, "এই রাইডারের হাতে জমা দেওয়ার মতো কোনো নগদ টাকা নেই", "This rider holds no platform cash to deposit")
+			return newRideError(http.StatusConflict, "", "This rider holds no platform cash to deposit")
 		}
 		if amt > held {
 			return newRideError(http.StatusConflict,
-				fmt.Sprintf("জমার পরিমাণ রাইডারের হাতের নগদ টাকার (৳%.2f) বেশি", float64(held)/100),
-				fmt.Sprintf("Amount is more than the rider's cash in hand (৳%.2f)", float64(held)/100))
+				"",
+				fmt.Sprintf("Amount is more than the rider's cash in hand (BDT %.2f)", float64(held)/100))
 		}
 		method := req.Method
 		if method == "" {
@@ -488,7 +488,7 @@ func (s *logisticsService) AdminCreateManualCashDeposit(ctx context.Context, adm
 		now := time.Now().UTC()
 		note := strings.TrimSpace(req.Note)
 		if note == "" {
-			note = "অফিস ক্যাশ কাউন্টারে সরাসরি জমা"
+			note = "Direct deposit at office cash counter"
 		}
 
 		if err := tx.Exec(`
@@ -562,10 +562,10 @@ func (s *logisticsService) AdminConfirmCashDeposit(ctx context.Context, adminID,
 			return err
 		}
 		if req.ID == uuid.Nil {
-			return newRideError(http.StatusNotFound, "অনুরোধ পাওয়া যায়নি", "Deposit request not found")
+			return newRideError(http.StatusNotFound, "", "Deposit request not found")
 		}
 		if req.Status != "pending" {
-			return newRideError(http.StatusConflict, "এই অনুরোধ ইতিমধ্যে প্রক্রিয়া করা হয়েছে", "This request has already been processed")
+			return newRideError(http.StatusConflict, "", "This request has already been processed")
 		}
 		amt := received
 		if amt <= 0 {
@@ -577,7 +577,7 @@ func (s *logisticsService) AdminConfirmCashDeposit(ctx context.Context, adminID,
 			return err
 		}
 		if amt > held {
-			return newRideError(http.StatusConflict, "গ্রহণ করা পরিমাণ রাইডারের হাতের নগদ টাকার বেশি", "Received amount exceeds the rider's cash in hand")
+			return newRideError(http.StatusConflict, "", "Received amount exceeds the rider's cash in hand")
 		}
 		if _, err := finance.RecordRiderCashDeposit(ctx, tx, req.DriverID, amt, "req:"+req.ID.String()); err != nil {
 			return err
@@ -616,7 +616,7 @@ func (s *logisticsService) AdminRejectCashDeposit(ctx context.Context, adminID, 
 		return res.Error
 	}
 	if res.RowsAffected == 0 {
-		return newRideError(http.StatusConflict, "এই অনুরোধ ইতিমধ্যে প্রক্রিয়া করা হয়েছে বা পাওয়া যায়নি", "Request already processed or not found")
+		return newRideError(http.StatusConflict, "", "Request already processed or not found")
 	}
 	return nil
 }
@@ -632,14 +632,14 @@ func (s *logisticsService) InitiateCashDepositPayment(ctx context.Context, drive
 		return nil, ErrInvalidCashDepositMethod
 	}
 	if amount <= 0 {
-		return nil, newRideError(http.StatusUnprocessableEntity, "জমার পরিমাণ সঠিক নয়", "Invalid deposit amount")
+		return nil, newRideError(http.StatusUnprocessableEntity, "", "Invalid deposit amount")
 	}
 	held := finance.RiderCashHeld(ctx, s.db, driverID)
 	if held <= 0 {
-		return nil, newRideError(http.StatusConflict, "আপনার হাতে জমা দেওয়ার মতো নগদ টাকা নেই", "You have no cash in hand to deposit")
+		return nil, newRideError(http.StatusConflict, "", "You have no cash in hand to deposit")
 	}
 	if amount > held {
-		return nil, newRideError(http.StatusUnprocessableEntity, "জমার পরিমাণ আপনার হাতের নগদ টাকার বেশি হতে পারে না", "Deposit amount cannot exceed your cash in hand")
+		return nil, newRideError(http.StatusUnprocessableEntity, "", "Deposit amount cannot exceed your cash in hand")
 	}
 
 	var pending int64

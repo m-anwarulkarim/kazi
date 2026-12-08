@@ -15,9 +15,7 @@
 			</h2>
 			{#if summary.settlement_cycle}
 				<span class="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
-					{i18n.isBangla
-						? `সেটেলমেন্ট চক্র: ${summary.settlement_cycle === 'daily' ? 'দৈনিক' : 'সাপ্তাহিক'}`
-						: `Settlement cycle: ${summary.settlement_cycle}`}
+					{`Settlement cycle: ${summary.settlement_cycle}`}
 				</span>
 			{/if}
 		</div>
@@ -49,16 +47,12 @@
 		</div>
 		{#if (summary.clawback_due ?? 0) > 0}
 			<p class="text-[11px] font-semibold text-rose-700 dark:text-rose-300">
-				{i18n.isBangla
-					? `রিফান্ডের কারণে ${formatMoney(summary.clawback_due ?? 0)} সমন্বয় বাকি — নতুন আয় থেকে আগে তা কাটা হবে।`
-					: `${formatMoney(summary.clawback_due ?? 0)} is owed back from refunds and will be netted from new earnings first.`}
+				{`${formatMoney(summary.clawback_due ?? 0)} is owed back from refunds and will be netted from new earnings first.`}
 			</p>
 		{/if}
 		{#if (summary.unsettled_legacy_orders ?? 0) > 0}
 			<p class="text-[11px] text-slate-500 dark:text-slate-400">
-				{i18n.isBangla
-					? `${formatNumber(summary.unsettled_legacy_orders ?? 0)}টি পুরনো অর্ডার এখনও হিসাবে আসেনি।`
-					: `${summary.unsettled_legacy_orders} older orders are not yet included in the ledger.`}
+				{`${summary.unsettled_legacy_orders} older orders are not yet included in the ledger.`}
 			</p>
 		{/if}
 		<p class="text-[10px] text-slate-500 dark:text-slate-400">

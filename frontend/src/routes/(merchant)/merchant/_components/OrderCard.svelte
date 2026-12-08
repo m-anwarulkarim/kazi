@@ -54,7 +54,7 @@
 		: order.status === 'READY_FOR_PICKUP'
 			? 'border-emerald-200'
 			: 'border-purple-200'}"
-	aria-label={tr(`Order ${order.order_number}`, `অর্ডার ${order.order_number}`)}
+	aria-label={`Order ${order.order_number}`}
 >
 	<div class="p-4 border-b border-slate-100 bg-slate-50/60 space-y-2.5">
 		<div class="flex items-start justify-between gap-2">
@@ -67,7 +67,7 @@
 				type="button"
 				onclick={printKot}
 				class="w-10 h-10 shrink-0 rounded-xl border border-slate-200/80 bg-white hover:bg-amber-50 hover:border-amber-200 text-slate-500 hover:text-amber-700 transition-colors cursor-pointer flex items-center justify-center"
-				aria-label={tr(`Print kitchen ticket for order ${order.order_number}`, `অর্ডার ${order.order_number} এর কেওটি প্রিন্ট করুন`)}
+				aria-label={`Print kitchen ticket for order ${order.order_number}`}
 				title={t('ord_detail_btn_kot')}
 			>
 				<Printer class="w-4 h-4" />
@@ -80,7 +80,7 @@
 			</span>
 			<span class="inline-flex items-center gap-1 font-bold px-2 py-0.5 rounded-full border {waitCls}" title={t('time_since_the_order_was_placed')}>
 				<Timer class="w-3 h-3" aria-hidden="true" />
-				{tr(`Waiting ${waiting} min`, `${formatNumber(waiting)} মিনিট অপেক্ষা`)}
+				{`Waiting ${waiting} min`}
 			</span>
 			{#if cancelIn !== null}
 				<span
@@ -90,7 +90,7 @@
 					role="timer"
 				>
 					{cancelIn > 0
-						? tr(`Auto-cancels in ${formatMmSs(cancelIn)}`, `${formatMmSs(cancelIn)} পরে স্বয়ংক্রিয় বাতিল`)
+						? `Auto-cancels in ${formatMmSs(cancelIn)}`
 						: t('autocancelling')}
 				</span>
 			{/if}

@@ -58,34 +58,34 @@
 		default_menus: string[];
 	}
 
-	const ALL_MERCHANT_MENUS: { key: string; en: string; bn: string }[] = [
-		{ key: 'live_kds', en: 'Live Dashboard', bn: 'লাইভ ড্যাশবোর্ড' },
-		{ key: 'kanban_kds', en: 'Kitchen / Order Board', bn: 'কিচেন / অর্ডার বোর্ড' },
-		{ key: 'orders', en: 'Order History', bn: 'অর্ডার হিস্ট্রি' },
-		{ key: 'book_rider', en: 'Deliveries / Rider', bn: 'ডেলিভারি / রাইডার' },
-		{ key: 'menu', en: 'Menu / Products', bn: 'মেনু / প্রোডাক্ট' },
-		{ key: 'prescription_vault', en: 'Prescription / Report Vault', bn: 'প্রেসক্রিপশন / রিপোর্ট ভল্ট' },
-		{ key: 'dine_in', en: 'Dine-In / Bookings', bn: 'ডাইন-ইন / বুকিং' },
-		{ key: 'floor_live', en: 'Live Floor', bn: 'লাইভ ফ্লোর' },
-		{ key: 'floor_plan', en: 'Floor Plan & Tables', bn: 'ফ্লোর প্ল্যান ও টেবিল' },
-		{ key: 'returns', en: 'Returns & Refunds', bn: 'রিটার্ন ও রিফান্ড' },
-		{ key: 'subscriptions', en: 'Subscriptions / Boxes', bn: 'সাবস্ক্রিপশন ও বক্স' },
-		{ key: 'inventory', en: 'Inventory & Stock', bn: 'ইনভেন্টরি ও স্টক' },
-		{ key: 'import_export', en: 'Bulk Import / Export', bn: 'বাল্ক ইমপোর্ট / এক্সপোর্ট' },
-		{ key: 'global_shipping', en: 'Global Shipping', bn: 'গ্লোবাল শিপিং' },
-		{ key: 'reels', en: 'Reels & Live', bn: 'রিলস ও লাইভ' },
-		{ key: 'ads', en: 'Sponsored Ads', bn: 'স্পন্সরড অ্যাডস' },
-		{ key: 'pricing_ai', en: 'AI Pricing', bn: 'AI প্রাইসিং' },
-		{ key: 'copilot', en: 'AI Copilot', bn: 'AI কোপাইলট' },
-		{ key: 'promotions', en: 'Promotions & Offers', bn: 'প্রমোশন ও অফার' },
-		{ key: 'analytics', en: 'Analytics', bn: 'অ্যানালিটিক্স' },
-		{ key: 'payouts', en: 'Payouts & Balance', bn: 'পেআউট ও ব্যালেন্স' },
-		{ key: 'reviews', en: 'Customer Reviews', bn: 'কাস্টমার রিভিউ' },
-		{ key: 'staff', en: 'Staff Management', bn: 'স্টাফ ম্যানেজমেন্ট' },
-		{ key: 'tutorials', en: 'Video Academy', bn: 'ভিডিও একাডেমি' },
-		{ key: 'settings', en: 'Store Settings', bn: 'স্টোর সেটিংস' },
-		{ key: 'support', en: 'Partner Support', bn: 'পার্টনার সাপোর্ট' },
-		{ key: 'onboarding', en: 'Onboarding Profile', bn: 'অনবোর্ডিং প্রোফাইল' }
+	const ALL_MERCHANT_MENUS: { key: string; label: string }[] = [
+		{ key: 'live_kds', label: 'Live Dashboard' },
+		{ key: 'kanban_kds', label: 'Kitchen / Order Board' },
+		{ key: 'orders', label: 'Order History' },
+		{ key: 'book_rider', label: 'Deliveries / Rider' },
+		{ key: 'menu', label: 'Menu / Products' },
+		{ key: 'prescription_vault', label: 'Prescription / Report Vault' },
+		{ key: 'dine_in', label: 'Dine-In / Bookings' },
+		{ key: 'floor_live', label: 'Live Floor' },
+		{ key: 'floor_plan', label: 'Floor Plan & Tables' },
+		{ key: 'returns', label: 'Returns & Refunds' },
+		{ key: 'subscriptions', label: 'Subscriptions / Boxes' },
+		{ key: 'inventory', label: 'Inventory & Stock' },
+		{ key: 'import_export', label: 'Bulk Import / Export' },
+		{ key: 'global_shipping', label: 'Global Shipping' },
+		{ key: 'reels', label: 'Reels & Live' },
+		{ key: 'ads', label: 'Sponsored Ads' },
+		{ key: 'pricing_ai', label: 'AI Pricing' },
+		{ key: 'copilot', label: 'AI Copilot' },
+		{ key: 'promotions', label: 'Promotions & Offers' },
+		{ key: 'analytics', label: 'Analytics' },
+		{ key: 'payouts', label: 'Payouts & Balance' },
+		{ key: 'reviews', label: 'Customer Reviews' },
+		{ key: 'staff', label: 'Staff Management' },
+		{ key: 'tutorials', label: 'Video Academy' },
+		{ key: 'settings', label: 'Store Settings' },
+		{ key: 'support', label: 'Partner Support' },
+		{ key: 'onboarding', label: 'Onboarding Profile' }
 	];
 
 	function toggleDefaultMenu(f: TypeForm, key: string) {
@@ -97,10 +97,10 @@
 	}
 
 	const BASE_TYPES = [
-		{ id: 'restaurant', en: 'Restaurant-style (KDS, dine-in, menu)', bn: 'রেস্তোরাঁ ধরন (KDS, ডাইন-ইন, মেনু)' },
-		{ id: 'cloud_kitchen', en: 'Cloud kitchen (delivery only)', bn: 'ক্লাউড কিচেন (শুধু ডেলিভারি)' },
-		{ id: 'grocery_mart', en: 'Grocery / retail (products & stock)', bn: 'গ্রোসারি / রিটেইল (পণ্য ও স্টক)' },
-		{ id: 'pharmacy', en: 'Pharmacy (prescriptions)', bn: 'ফার্মেসি (প্রেসক্রিপশন)' }
+		{ id: 'restaurant', label: 'Restaurant-style (KDS, dine-in, menu)' },
+		{ id: 'cloud_kitchen', label: 'Cloud kitchen (delivery only)' },
+		{ id: 'grocery_mart', label: 'Grocery / retail (products & stock)' },
+		{ id: 'pharmacy', label: 'Pharmacy (prescriptions)' }
 	];
 	const emptyForm = (): TypeForm => ({
 		label_en: '', label_bn: '', description_en: '', description_bn: '',
@@ -272,26 +272,18 @@
 
 {#snippet typeFields(f: TypeForm)}
 	<div class="grid gap-3 sm:grid-cols-2">
-		<div class="space-y-1.5">
-			<Label class="text-xs font-semibold">{t('ui_name_english_2')} *</Label>
+		<div class="space-y-1.5 sm:col-span-2">
+			<Label class="text-xs font-semibold">Name *</Label>
 			<Input bind:value={f.label_en} maxlength={80} placeholder="Bakery" />
 		</div>
-		<div class="space-y-1.5">
-			<Label class="text-xs font-semibold">{t('ui_name_bangla')}</Label>
-			<Input bind:value={f.label_bn} maxlength={80} placeholder="বেকারি" />
-		</div>
-		<div class="space-y-1.5">
-			<Label class="text-xs font-semibold">{t('description_english')}</Label>
+		<div class="space-y-1.5 sm:col-span-2">
+			<Label class="text-xs font-semibold">Description</Label>
 			<Input bind:value={f.description_en} maxlength={160} />
-		</div>
-		<div class="space-y-1.5">
-			<Label class="text-xs font-semibold">{t('description_bangla')}</Label>
-			<Input bind:value={f.description_bn} maxlength={160} />
 		</div>
 		<div class="space-y-1.5 sm:col-span-2">
 			<Label class="text-xs font-semibold">{t('ui_panel_behaviour_menu_features_are_copied_f')}</Label>
 			<select class={selectClass} bind:value={f.base_type}>
-				{#each BASE_TYPES as b}<option value={b.id}>{isBn ? b.bn : b.en}</option>{/each}
+				{#each BASE_TYPES as b}<option value={b.id}>{b.label}</option>{/each}
 			</select>
 		</div>
 		<div class="space-y-1.5 sm:col-span-2">
@@ -364,7 +356,7 @@
 							onchange={() => toggleDefaultMenu(f, m.key)}
 							class="accent-[#5B4DFF] shrink-0"
 						/>
-						<span class="truncate">{isBn ? m.bn : m.en}</span>
+						<span class="truncate">{m.label}</span>
 					</label>
 				{/each}
 			</div>

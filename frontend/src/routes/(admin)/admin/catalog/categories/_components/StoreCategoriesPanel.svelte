@@ -382,12 +382,8 @@
         const lockedNow = res.data?.is_locked_by_admin ?? !node.is_locked_by_admin;
         toast.success(
           lockedNow
-            ? isBn
-              ? `"${node.name_bn || node.name}" লক করা হয়েছে — মার্চেন্ট ডিলিট/এডিট করতে পারবে না`
-              : `"${node.name}" locked from merchant edits`
-            : isBn
-              ? `"${node.name_bn || node.name}" আনলক করা হয়েছে`
-              : `"${node.name}" unlocked`,
+            ? `"${node.name}" locked from merchant edits`
+            : `"${node.name}" unlocked`,
         );
         await onReload();
       } else {
@@ -521,9 +517,9 @@
           class="inline-flex rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 p-0.5 text-[11px] font-bold"
         >
           {#each [
-            { k: "all", bn: "সব", en: "All" },
-            { k: "active", bn: "সক্রিয়", en: "Active" },
-            { k: "inactive", bn: "নিষ্ক্রিয়", en: "Inactive" },
+            { k: "all", bn: '', en: "All" },
+            { k: "active", bn: '', en: "Active" },
+            { k: "inactive", bn: '', en: "Inactive" },
           ] as st (st.k)}
             <button
               type="button"
@@ -670,7 +666,7 @@
                       class="inline-flex min-w-[2.25rem] items-center justify-center rounded-md px-1.5 py-0.5 font-mono text-[11px] font-bold {row.depth === 0
                         ? 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200'
                         : 'bg-[#5B4DFF]/10 text-[#5B4DFF] dark:bg-indigo-500/20 dark:text-indigo-300'}"
-                      title={isBn ? `ডিসপ্লে সিরিয়াল #${row.positionPath}` : `Display position #${row.positionPath}`}
+                      title={`Display position #${row.positionPath}`}
                     >
                       #{row.positionPath}
                     </span>
@@ -767,7 +763,7 @@
                           >
                             <span>
                               {formatNumber(row.childCount)}
-                              {isBn ? 'টি সাব-ক্যাটাগরি' : row.childCount === 1 ? 'sub-category' : 'sub-categories'}
+                              {row.childCount === 1 ? 'sub-category' : 'sub-categories'}
                             </span>
                             <ChevronRight class="size-3 transition-transform duration-200 {row.isOpen ? 'rotate-90' : ''}" />
                           </button>

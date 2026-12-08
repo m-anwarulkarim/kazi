@@ -17,12 +17,12 @@ var genericImageTerms = map[string]bool{
 	"homemade": true, "style": true, "special": true, "popular": true, "lunch": true,
 	"dinner": true, "breakfast": true, "grocery": true, "product": true, "products": true,
 	"bengali": true, "bangladeshi": true, "indian": true, "asian": true, "south": true,
-	"খাবার": true, "খাদ্য": true, "পদ": true, "আইটেম": true,
+	"\u0996\u09be\u09ac\u09be\u09b0": true, "\u0996\u09be\u09a6\u09cd\u09af": true, "\u09aa\u09a6": true, "\u0986\u0987\u099f\u09c7\u09ae": true,
 }
 
 // imageSpecificTerms turns the model's keywords into the terms a product must actually contain:
 // generic words are dropped, multi-word keywords are split, and known spelling variants
-// (biryani / বিরিয়ানি / biriyani) are added so a Bangla-named product still matches.
+// (biryani / biriyani and Bangla script equivalents) are added so a Bangla-named product still matches.
 func imageSpecificTerms(detected []string) []string {
 	seen := map[string]bool{}
 	var out []string

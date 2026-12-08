@@ -52,50 +52,50 @@
 		{
 			key: 'order_issue',
 			en: 'Order & Delivery',
-			bn: 'অর্ডার ও ডেলিভারি',
+			bn: '',
 			icon: ShoppingBag,
 			hintEn: 'Delay, customer unreachable, cancellation',
-			hintBn: 'খাবার প্রস্তুত কিন্তু রাইডার নেই, কাস্টমার ফোন ধরছে না'
+			hintBn: ''
 		},
 		{
 			key: 'payment',
 			en: 'Payout & Billing',
-			bn: 'পে-আউট ও বিলিং',
+			bn: '',
 			icon: CreditCard,
 			hintEn: 'Bank/bKash withdrawal, commissions, statement',
-			hintBn: 'উইথড্রয়াল দেরি, কমিশন বিতর্ক, স্টেটমেন্ট সমস্যা'
+			hintBn: ''
 		},
 		{
 			key: 'driver',
 			en: 'Rider Behavior',
-			bn: 'রাইডার আচরণ',
+			bn: '',
 			icon: Bike,
 			hintEn: 'Rude conduct, bag mishandling, refuse pickup',
-			hintBn: 'রাইডার দুর্ব্যবহার, ফুড ব্যাগে ত্রুটি, ডেলিভারি রিফিউজ'
+			hintBn: ''
 		},
 		{
 			key: 'merchant',
 			en: 'Menu & Catalog',
-			bn: 'মেনু ও ক্যাটালগ',
+			bn: '',
 			icon: UtensilsCrossed,
 			hintEn: 'Item approval, pricing change, stock pause',
-			hintBn: 'নতুন আইটেম অনুমোদন, দাম আপডেট, স্টক বন্ধ'
+			hintBn: ''
 		},
 		{
 			key: 'account',
 			en: 'Account & KYB',
-			bn: 'অ্যাকাউন্ট ও KYB',
+			bn: '',
 			icon: Settings,
 			hintEn: 'Trade license, bank update, login issue',
-			hintBn: 'ট্রেড লাইসেন্স, ব্যাংক তথ্য বদল, শপ সেটিংস'
+			hintBn: ''
 		},
 		{
 			key: 'other',
 			en: 'Other Support',
-			bn: 'অন্যান্য জিজ্ঞাসা',
+			bn: '',
 			icon: HelpCircle,
 			hintEn: 'General inquiries, platform feedback',
-			hintBn: 'সাধারণ তথ্য ও প্ল্যাটফর্ম সংক্রান্ত পরামর্শ'
+			hintBn: ''
 		}
 	];
 
@@ -346,9 +346,9 @@
 					</label>
 					<div class="grid grid-cols-3 gap-2">
 						{#each [
-							{ key: 'normal', bn: 'স্বাভাবিক (Normal)', en: 'Normal', descBn: '২৪ ঘণ্টার মধ্যে জবাব', descEn: 'Response within 24h' },
-							{ key: 'high', bn: 'উচ্চ (High)', en: 'High', descBn: '৪-৬ ঘণ্টার মধ্যে জবাব', descEn: 'Response within 4-6h' },
-							{ key: 'urgent', bn: 'জরুরি (Urgent)', en: 'Urgent', descBn: 'লাইভ অর্ডার বা জরুরি সমস্যা', descEn: 'For live order issues' }
+							{ key: 'normal', bn: '', en: 'Normal', descBn: '', descEn: 'Response within 24h' },
+							{ key: 'high', bn: '', en: 'High', descBn: '', descEn: 'Response within 4-6h' },
+							{ key: 'urgent', bn: '', en: 'Urgent', descBn: '', descEn: 'For live order issues' }
 						] as pri}
 							{@const isSel = priority === pri.key}
 							<button

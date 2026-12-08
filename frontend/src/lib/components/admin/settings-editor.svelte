@@ -88,12 +88,12 @@
 				values = { ...payload };
 				initialSnapshot = JSON.stringify(values);
 				lastSaved = true;
-				toast.success(`${schema.title} সফলভাবে সংরক্ষিত হয়েছে!`);
+				toast.success(`${schema.title} saved successfully!`);
 			} else {
-				toast.error(res.error || res.message || 'সংরক্ষণ ব্যর্থ হয়েছে');
+				toast.error(res.error || res.message || 'Failed to save');
 			}
 		} catch (e: any) {
-			toast.error(e?.message || 'সার্ভারে যোগাযোগ করা যায়নি');
+			toast.error(e?.message || 'Could not connect to server');
 		} finally {
 			saving = false;
 		}
@@ -105,14 +105,14 @@
 		try {
 			const res = await api.post<any>(`/admin/system-settings/${schema.group}/test`, {});
 			if (res.success) {
-				testResult = { ok: true, msg: res.message || 'কনফিগারেশন সক্রিয় ও সঠিক আছে!' };
+				testResult = { ok: true, msg: res.message || 'Configuration is active and valid!' };
 				toast.success(testResult.msg);
 			} else {
-				testResult = { ok: false, msg: res.error || res.message || 'টেস্ট ব্যর্থ হয়েছে' };
+				testResult = { ok: false, msg: res.error || res.message || 'Test failed' };
 				toast.error(testResult.msg);
 			}
 		} catch (e: any) {
-			testResult = { ok: false, msg: e?.message || 'টেস্ট ব্যর্থ হয়েছে' };
+			testResult = { ok: false, msg: e?.message || 'Test failed' };
 			toast.error(testResult.msg);
 		} finally {
 			testing = false;
@@ -120,9 +120,9 @@
 	}
 
 	function resetToDefaults() {
-		if (!confirm('সব ফিল্ড ডিফল্ট মানে রিসেট করতে চান? (সংরক্ষণ করতে এরপর সেভ বাটনে ক্লিক করুন)')) return;
+		if (!confirm('Reset all fields to default values? (Click Save afterwards to apply)')) return;
 		values = buildDefaults();
-		toast.info('ডিফল্ট মান লোড করা হয়েছে — পরিবর্তন সংরক্ষণ করতে সেভ করুন');
+		toast.info('Default values loaded — click Save to keep changes');
 	}
 
 	function copySnippet(text: string) {
@@ -130,7 +130,7 @@
 			? `${window.location.origin}${text}`
 			: text;
 		navigator.clipboard?.writeText(finalVal);
-		toast.success('ক্লিপবোর্ডে কপি করা হয়েছে!');
+		toast.success('Copied to clipboard!');
 	}
 
 	onMount(loadSettings);
@@ -144,7 +144,7 @@
 	<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-200/80">
 		<div>
 			<a href="/admin/settings" class="inline-flex items-center gap-1.5 text-xs font-bold text-[#5B4DFF] hover:underline mb-2">
-				<ArrowLeft class="w-3.5 h-3.5" /> সকল সেটিংসে ফিরুন
+				<ArrowLeft class="w-3.5 h-3.5" /> Back to all settings
 			</a>
 			<h1 class="text-2xl font-black text-slate-900 dark:text-white flex items-center gap-2">
 				<Settings class="w-6 h-6 text-[#5B4DFF]" />
@@ -154,15 +154,15 @@
 		</div>
 		<div class="flex items-center flex-wrap gap-2">
 			<Button variant="outline" size="sm" onclick={resetToDefaults} disabled={loading || saving} class="rounded-xl text-xs cursor-pointer">
-				<RotateCcw class="w-3.5 h-3.5 mr-1" /> ডিফল্ট
+				<RotateCcw class="w-3.5 h-3.5 mr-1" /> Reset Defaults
 			</Button>
 			{#if schema.testLabel}
 				<Button variant="outline" size="sm" onclick={runDiagnosticTest} disabled={testing || loading} class="rounded-xl text-xs border-violet-200 text-[#5B4DFF] hover:bg-violet-50 cursor-pointer">
-					<Zap class="w-3.5 h-3.5 mr-1 {testing ? 'animate-pulse' : ''}" /> {testing ? 'যাচাই হচ্ছে...' : schema.testLabel}
+					<Zap class="w-3.5 h-3.5 mr-1 {testing ? 'animate-pulse' : ''}" /> {testing ? 'Testing...' : schema.testLabel}
 				</Button>
 			{/if}
 			<Button size="sm" onclick={saveSettings} disabled={saving || loading} class="rounded-xl bg-[#5B4DFF] hover:bg-[#4838F5] text-white text-xs font-bold cursor-pointer">
-				<Save class="w-3.5 h-3.5 mr-1.5" /> {saving ? 'সংরক্ষণ হচ্ছে...' : 'পরিবর্তন সংরক্ষণ করুন'}
+				<Save class="w-3.5 h-3.5 mr-1.5" /> {saving ? 'Saving...' : 'Save Changes'}
 			</Button>
 		</div>
 	</div>
@@ -189,7 +189,7 @@
 								{snip.value.startsWith('/') && typeof window !== 'undefined' ? `${window.location.origin}${snip.value}` : snip.value}
 							</code>
 							<Button variant="outline" size="sm" onclick={() => copySnippet(snip.value)} class="rounded-xl text-xs shrink-0 cursor-pointer">
-								<Copy class="w-3.5 h-3.5 mr-1" /> কপি
+								<Copy class="w-3.5 h-3.5 mr-1" /> Copy
 							</Button>
 						</div>
 						{#if snip.hint}<p class="text-[10px] text-slate-500 mt-1">{snip.hint}</p>{/if}
@@ -205,10 +205,10 @@
 				<span>{schema.englishTitle}</span>
 				<div class="flex items-center gap-2">
 					{#if isDirty}
-						<Badge class="bg-amber-100 text-amber-700 text-[10px] font-bold">অসংরক্ষিত পরিবর্তন</Badge>
+						<Badge class="bg-amber-100 text-amber-700 text-[10px] font-bold">Unsaved changes</Badge>
 					{:else if lastSaved}
 						<span class="text-xs text-emerald-600 inline-flex items-center gap-1 font-semibold">
-							<CheckCircle2 class="w-3.5 h-3.5" /> ডাটাবেজে সংরক্ষিত
+							<CheckCircle2 class="w-3.5 h-3.5" /> Saved to database
 						</span>
 					{/if}
 					{#if schema.relatedLink}
@@ -223,7 +223,7 @@
 			{#if loading}
 				<div class="py-12 text-center text-xs text-slate-400">
 					<RefreshCw class="w-5 h-5 animate-spin mx-auto mb-2 text-[#5B4DFF]" />
-					কনফিগারেশন লোড হচ্ছে...
+					Loading configuration...
 				</div>
 			{:else}
 				{#each schema.fields as field}
@@ -311,7 +311,7 @@
 		<Card class="rounded-3xl border-slate-200/80 bg-slate-50/70">
 			<CardHeader class="pb-2">
 				<CardTitle class="text-xs font-bold text-slate-600 flex items-center gap-1.5">
-					<Receipt class="w-4 h-4 text-[#5B4DFF]" /> লাইভ থার্মাল রিসিপ্ট প্রিভিউ ({values.printer_width || '80mm'})
+					<Receipt class="w-4 h-4 text-[#5B4DFF]" /> Live Thermal Receipt Preview ({values.printer_width || '80mm'})
 				</CardTitle>
 			</CardHeader>
 			<CardContent class="p-5 flex justify-center">
@@ -339,7 +339,7 @@
 						<div class="text-center pt-1 text-[9px] text-slate-400">[ ■ QR: Track Order ]</div>
 					{/if}
 					<div class="text-center text-[10px] text-slate-500 pt-1 border-t border-dashed border-slate-300">
-						{values.footer_note || 'ধন্যবাদ!'}
+						{values.footer_note || 'Thank you!'}
 					</div>
 				</div>
 			</CardContent>

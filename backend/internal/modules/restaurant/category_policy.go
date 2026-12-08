@@ -154,7 +154,7 @@ func (h *RestaurantHandler) ReorderMerchantCategories(w http.ResponseWriter, r *
 	db := h.service.GetDB()
 	pol := resolveEffectiveMerchantCategoryPolicy(r.Context(), db, mid)
 	if pol.EffectiveMode == "read_only" || !pol.AllowReorder {
-		response.Error(w, http.StatusForbidden, "অ্যাডমিন পলিসি অনুযায়ী ক্যাটাগরির ক্রম পরিবর্তন বর্তমানে বন্ধ রয়েছে।")
+		response.Error(w, http.StatusForbidden, "Category reordering is currently disabled by admin policy.")
 		return
 	}
 

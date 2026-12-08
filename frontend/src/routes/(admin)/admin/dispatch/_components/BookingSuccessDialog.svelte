@@ -88,14 +88,11 @@
             class="text-base font-black text-foreground"
           >
             {result.kind === "ride"
-              ? t("Ride booked", "রাইড বুক হয়েছে")
-              : t("Parcel booked", "পার্সেল বুক হয়েছে")}
+              ? "Ride booked"
+              : "Parcel booked"}
           </h2>
           <p class="text-muted-foreground">
-            {t(
-              "Share the codes below with the customer.",
-              "নিচের কোডগুলো কাস্টমারকে জানান।",
-            )}
+            {"Share the codes below with the customer."}
           </p>
         </div>
       </div>
@@ -106,8 +103,8 @@
         {#if result.ref}
           <dt class="font-bold text-muted-foreground">
             {result.kind === "parcel"
-              ? t("Tracking code", "ট্র্যাকিং কোড")
-              : t("Booking ref", "বুকিং রেফ")}
+              ? "Tracking code"
+              : "Booking ref"}
           </dt>
           <dd
             class="font-mono font-black text-foreground break-all"
@@ -116,7 +113,7 @@
             <button
               type="button"
               class="ml-1 inline-flex align-middle text-muted-foreground hover:text-primary cursor-pointer"
-              aria-label={t("Copy reference", "রেফারেন্স কপি করুন")}
+              aria-label={"Copy reference"}
               onclick={() => copy("ref", result.ref)}
             >
               {#if copiedKey === "ref"}<Check
@@ -126,7 +123,7 @@
           </dd>
         {/if}
         <dt class="font-bold text-muted-foreground">
-          {t("Customer", "কাস্টমার")}
+          {"Customer"}
         </dt>
         <dd class="font-bold text-foreground">
           {result.customerName || "—"}
@@ -138,15 +135,15 @@
           {#if result.registered === false}
             <span
               class="ml-1 px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 text-[10px] font-bold"
-              >{t("New guest", "নতুন গেস্ট")}</span
+              >{"New guest"}</span
             >
           {/if}
         </dd>
         {#if result.fareBdt !== null}
           <dt class="font-bold text-muted-foreground">
             {result.kind === "ride"
-              ? t("Fare", "ভাড়া")
-              : t("Delivery fee", "ডেলিভারি ফি")}
+              ? "Fare"
+              : "Delivery fee"}
           </dt>
           <dd
             class="font-black font-mono text-emerald-700 dark:text-emerald-300"
@@ -155,16 +152,16 @@
           </dd>
         {/if}
         <dt class="font-bold text-muted-foreground">
-          {t("Rider", "রাইডার")}
+          {"Rider"}
         </dt>
         <dd class="font-bold text-foreground">
           {result.driverName ||
-            t("Not assigned yet (auto queue)", "এখনো অ্যাসাইন হয়নি (অটো কিউ)")}
+            "Not assigned yet (auto queue)"}
         </dd>
       </dl>
 
       {#if result.codes.length > 0}
-        <ul class="space-y-2" aria-label={t("Codes", "কোড")}>
+        <ul class="space-y-2" aria-label={"Codes"}>
           {#each result.codes as c (c.key)}
             <li
               class="flex items-center justify-between gap-3 rounded-2xl border border-indigo-200 dark:border-indigo-900 bg-indigo-50/60 dark:bg-indigo-950/40 px-3 py-2"
@@ -185,13 +182,13 @@
                 type="button"
                 onclick={() => copy(c.key, c.value)}
                 class="inline-flex items-center gap-1 h-9 px-3 rounded-xl bg-card border border-border font-bold text-foreground hover:bg-accent cursor-pointer"
-                aria-label={t(`Copy ${c.labelEn}`, `${c.labelBn} কপি করুন`)}
+                aria-label={`Copy ${c.labelEn}`}
               >
                 {#if copiedKey === c.key}<Check
                     class="w-4 h-4 text-emerald-500"
                   />
-                  {t("Copied", "কপি হয়েছে")}{:else}<Copy class="w-4 h-4" />
-                  {t("Copy", "কপি")}{/if}
+                  {"Copied"}{:else}<Copy class="w-4 h-4" />
+                  {"Copy"}{/if}
               </button>
             </li>
           {/each}
@@ -200,7 +197,7 @@
 
       <div class="space-y-1.5">
         <p class="font-bold text-muted-foreground">
-          {t("Message for customer", "কাস্টমারের জন্য বার্তা")}
+          {"Message for customer"}
         </p>
         <pre
           class="whitespace-pre-wrap rounded-xl bg-muted border border-border p-3 font-sans text-foreground select-all">{message}</pre>
@@ -210,25 +207,19 @@
           class="w-full h-10 rounded-xl border border-primary text-primary font-black hover:bg-primary/10 cursor-pointer inline-flex items-center justify-center gap-1.5"
         >
           {#if copiedKey === "all"}<Check class="w-4 h-4" />
-            {t("Copied", "কপি হয়েছে")}{:else}<Copy class="w-4 h-4" />
-            {t(
-              "Copy all message for customer",
-              "কাস্টমারের জন্য পুরো বার্তা কপি করুন",
-            )}{/if}
+            {"Copied"}{:else}<Copy class="w-4 h-4" />
+            {"Copy all message for customer"}{/if}
         </button>
       </div>
 
       <p class="min-h-4 text-[11px]" role="status" aria-live="polite">
         {#if copyFailed}
           <span class="text-rose-600 dark:text-rose-400"
-            >{t(
-              "Copy is blocked in this browser; select the text and copy manually.",
-              "এই ব্রাউজারে কপি বন্ধ; লেখাটি সিলেক্ট করে নিজে কপি করুন।",
-            )}</span
+            >{"Copy is blocked in this browser; select the text and copy manually."}</span
           >
         {:else if copiedKey}
           <span class="text-emerald-600 dark:text-emerald-400"
-            >{t("Copied to clipboard", "ক্লিপবোর্ডে কপি হয়েছে")}</span
+            >{"Copied to clipboard"}</span
           >
         {/if}
       </p>
@@ -239,7 +230,7 @@
           onclick={another}
           class="flex-1 h-10 rounded-xl border border-border font-bold text-foreground hover:bg-accent cursor-pointer"
         >
-          {t("Book another", "আরেকটি বুক করুন")}
+          {"Book another"}
         </button>
         <button
           type="button"
@@ -247,7 +238,7 @@
           onclick={close}
           class="flex-1 h-10 rounded-xl bg-primary hover:bg-primary/90 text-white font-black cursor-pointer"
         >
-          {t("Close", "বন্ধ করুন")}
+          {"Close"}
         </button>
       </div>
     </div>

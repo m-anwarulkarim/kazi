@@ -71,24 +71,21 @@
   let settingsOpen = $state(false);
   let savingMode = $state<VaultMode | "">("");
 
-  const MODES: { key: VaultMode; icon: typeof Lock; en: [string, string]; bn: [string, string] }[] = [
+  const MODES: { key: VaultMode; icon: typeof Lock; label: [string, string] }[] = [
     {
       key: "session",
       icon: Clock3,
-      en: ["Unlock once, stay unlocked", "Enter the code once; the vault stays open for 30 minutes on your account. Recommended."],
-      bn: ["একবার আনলক, ৩০ মিনিট খোলা", "একবার কোড দিলে আপনার অ্যাকাউন্টে ৩০ মিনিট ভল্ট খোলা থাকবে। সুপারিশকৃত।"]
+      label: ["Unlock once, stay unlocked", "Enter the code once; the vault stays open for 30 minutes on your account. Recommended."]
     },
     {
       key: "code",
       icon: KeyRound,
-      en: ["Code for every prescription", "Strictest. Best for shared counter devices."],
-      bn: ["প্রতিটি প্রেসক্রিপশনে কোড", "সবচেয়ে কড়া। শেয়ার্ড কাউন্টার ডিভাইসের জন্য ভালো।"]
+      label: ["Code for every prescription", "Strictest. Best for shared counter devices."]
     },
     {
       key: "open",
       icon: Unlock,
-      en: ["No code", "Signed-in staff open prescriptions directly. Every access is still logged."],
-      bn: ["কোড ছাড়া", "লগইন করা স্টাফ সরাসরি খুলতে পারবেন। প্রতিটি অ্যাক্সেস তবুও লগ হয়।"]
+      label: ["No code", "Signed-in staff open prescriptions directly. Every access is still logged."]
     }
   ];
 
@@ -604,10 +601,10 @@
           </span>
           <span class="min-w-0 flex-1">
             <span class="flex items-center gap-2 text-sm font-bold">
-              {isBn ? m.bn[0] : m.en[0]}
+              {m.label[0]}
               {#if active}<Badge variant="secondary">{t('p4_active_2')}</Badge>{/if}
             </span>
-            <span class="block text-xs text-muted-foreground">{isBn ? m.bn[1] : m.en[1]}</span>
+            <span class="block text-xs text-muted-foreground">{m.label[1]}</span>
           </span>
         </button>
       {/each}

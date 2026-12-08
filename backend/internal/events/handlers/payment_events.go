@@ -38,8 +38,8 @@ func (h *PaymentEventHandler) HandlePaymentCompleted(ctx context.Context, event 
 	if h.notifier == nil {
 		return nil
 	}
-	h.notifier.Notify(ctx, uuidParse(payload.UserID), "PAYMENT", "পেমেন্ট সফল!",
-		fmt.Sprintf("৳%.2f পেমেন্ট সফলভাবে সম্পন্ন হয়েছে (%s)।", float64(payload.Amount)/100.0, payload.Method),
+	h.notifier.Notify(ctx, uuidParse(payload.UserID), "PAYMENT", "Payment Successful!",
+		fmt.Sprintf("Payment of BDT %.2f completed successfully (%s).", float64(payload.Amount)/100.0, payload.Method),
 		map[string]interface{}{"entity_type": "order", "order_id": payload.OrderID, "amount": payload.Amount, "method": payload.Method})
 	return nil
 }
@@ -58,8 +58,8 @@ func (h *PaymentEventHandler) HandlePaymentFailed(ctx context.Context, event eve
 	if h.notifier == nil {
 		return nil
 	}
-	h.notifier.Notify(ctx, uuidParse(payload.UserID), "PAYMENT", "পেমেন্ট ব্যর্থ",
-		"আপনার পেমেন্ট প্রক্রিয়া সম্পন্ন হয়নি। পুনরায় চেষ্টা করুন।",
+	h.notifier.Notify(ctx, uuidParse(payload.UserID), "PAYMENT", "Payment Failed",
+		"Your payment could not be processed. Please try again.",
 		map[string]interface{}{"entity_type": "order", "order_id": payload.OrderID})
 	return nil
 }

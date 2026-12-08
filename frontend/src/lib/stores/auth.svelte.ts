@@ -369,9 +369,9 @@ class AuthStore {
 				this.startOtpCountdown(res.data.expires_in || 120);
 				return { success: true, otpId: res.data.otp_id };
 			}
-			return { success: false, error: res.error || 'OTP পাঠানো যায়নি' };
+			return { success: false, error: res.error || 'Failed to send OTP' };
 		} catch (err) {
-			return authFailure(err, 'সার্ভার যোগাযোগে ত্রুটি');
+			return authFailure(err, 'Server connection error');
 		} finally {
 			this.loading = false;
 		}
@@ -389,9 +389,9 @@ class AuthStore {
 				this.stopOtpCountdown();
 				return { success: true };
 			}
-			return { success: false, error: res.error || 'ভুল OTP কোড' };
+			return { success: false, error: res.error || 'Invalid OTP code' };
 		} catch (err) {
-			return authFailure(err, 'সার্ভার যোগাযোগে ত্রুটি');
+			return authFailure(err, 'Server connection error');
 		} finally {
 			this.loading = false;
 		}
@@ -408,9 +408,9 @@ class AuthStore {
 				this.persist(res.data);
 				return { success: true };
 			}
-			return { success: false, error: res.error || 'Google লগইন ব্যর্থ' };
+			return { success: false, error: res.error || 'Google sign-in failed' };
 		} catch (err) {
-			return authFailure(err, 'সার্ভার যোগাযোগে ত্রুটি');
+			return authFailure(err, 'Server connection error');
 		} finally {
 			this.loading = false;
 		}
@@ -466,9 +466,9 @@ class AuthStore {
 				}
 				return { success: true };
 			}
-			return { success: false, error: res.error || 'আপডেট ব্যর্থ' };
+			return { success: false, error: res.error || 'Update failed' };
 		} catch (err) {
-			return { success: false, error: err instanceof ApiError ? err.message : 'সার্ভার যোগাযোগে ত্রুটি' };
+			return { success: false, error: err instanceof ApiError ? err.message : 'Server connection error' };
 		}
 	}
 

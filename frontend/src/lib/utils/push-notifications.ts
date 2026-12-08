@@ -57,7 +57,7 @@ function attachForegroundListener(msg: Messaging) {
 		if (isDuplicateNotification(contentKey)) return;
 		toast.success(title, {
 			description: body || undefined,
-			action: linkUrl && linkUrl !== '/' ? { label: 'দেখুন →', onClick: () => { window.location.href = linkUrl; } } : undefined
+			action: linkUrl && linkUrl !== '/' ? { label: 'View →', onClick: () => { window.location.href = linkUrl; } } : undefined
 		});
 		showDesktopNotification(title, { body, image, linkUrl, tag });
 	});

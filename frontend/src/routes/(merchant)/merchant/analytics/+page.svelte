@@ -492,7 +492,7 @@
 								></div>
 							</div>
 							<span class="text-[9px] text-slate-500 font-mono">{point.date.slice(5)}</span>
-							<span class="text-[8px] text-slate-400">{formatNumber(point.orders)}{i18n.isBangla ? 'টি' : ''}</span>
+							<span class="text-[8px] text-slate-400">{formatNumber(point.orders)}{''}</span>
 						</div>
 					{/each}
 				</div>

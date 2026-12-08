@@ -307,9 +307,7 @@
 								{#if v.driver_phone}<span class="text-muted-foreground"> · {v.driver_phone}</span>{/if}
 								<p class="text-muted-foreground">
 									{v.nearest_zone_name
-										? isBn
-											? `নিকটতম জোন: ${v.nearest_zone_name} (${(v.distance_km_outside ?? 0).toFixed(1)} কিমি বাইরে)`
-											: `Nearest zone: ${v.nearest_zone_name} (${(v.distance_km_outside ?? 0).toFixed(1)} km outside)`
+										? `Nearest zone: ${v.nearest_zone_name} (${(v.distance_km_outside ?? 0).toFixed(1)} km outside)`
 										: t('ui_no_assigned_zone')}
 								</p>
 							</div>

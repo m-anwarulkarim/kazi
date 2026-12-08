@@ -157,7 +157,7 @@
 		</Dialog.Header>
 		<p class="text-sm text-slate-600 dark:text-slate-300">
 			{#if isBn}
-				আপনি কি নিশ্চিত যে <strong>{store.selectedZone?.name}</strong> স্থায়ীভাবে মুছে ফেলতে চান?
+				Are you sure you want to permanently delete <strong>{store.selectedZone?.name}</strong>?
 			{:else}
 				Are you sure you want to permanently delete <strong>{store.selectedZone?.name}</strong>?
 			{/if}

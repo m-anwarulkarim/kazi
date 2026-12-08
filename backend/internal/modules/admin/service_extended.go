@@ -591,7 +591,7 @@ func (s *adminService) CreatePricingConfig(ctx context.Context, req *CreatePrici
 	s.logAdminAction(
 		ctx,
 		"Pricing Config Created",
-		fmt.Sprintf("Created %s pricing config '%s' (base ৳%.0f)", cfg.ConfigType, cfg.Name, FromPaisa(cfg.BaseFare)),
+		fmt.Sprintf("Created %s pricing config '%s' (base BDT %.0f)", cfg.ConfigType, cfg.Name, FromPaisa(cfg.BaseFare)),
 		"PRICING",
 		cfg.ID.String(),
 		strings.ToUpper(cfg.ConfigType),
@@ -697,7 +697,7 @@ func (s *adminService) ReviewRefund(ctx context.Context, id uuid.UUID, req *Revi
 
 	badge := strings.ToUpper(res.Status)
 	badgeColor := "bg-emerald-50 text-emerald-700 border-emerald-200"
-	details := fmt.Sprintf("Approved %s %s for ৳%.2f", res.Source, id.String()[:8], FromPaisa(res.ApprovedAmount))
+	details := fmt.Sprintf("Approved %s %s for BDT %.2f", res.Source, id.String()[:8], FromPaisa(res.ApprovedAmount))
 	if res.WalletCredited {
 		details += " (credited to wallet)"
 	}

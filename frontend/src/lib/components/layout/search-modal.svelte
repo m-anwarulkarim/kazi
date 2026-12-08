@@ -440,9 +440,7 @@
 				}
 
 				toast.success(
-					i18n.isBangla
-						? `AI ছবি শনাক্ত করেছে: ${detectedFoods.slice(0, 3).join(', ')}`
-						: `AI detected: ${detectedFoods.slice(0, 3).join(', ')}`
+					`AI detected: ${detectedFoods.slice(0, 3).join(', ')}`
 				);
 			} else {
 				imageSearchError = t('ai_could_not_identify_the_food_try_a_clearer_photo');
@@ -795,7 +793,7 @@
 			<div class="px-4 py-2.5 bg-[#04110D] text-white border-t border-emerald-500/30 flex items-center justify-between gap-3 shrink-0 shadow-lg">
 				<div class="min-w-0">
 					<div class="text-xs font-bold text-white truncate">
-						{selectedItemsList.length} {i18n.isBangla ? 'টি আইটেম নির্বাচিত' : `item${selectedItemsList.length > 1 ? 's' : ''} selected`}
+						{selectedItemsList.length} {`item${selectedItemsList.length > 1 ? 's' : ''} selected`}
 						<span class="text-[#00EB79] font-black ml-1">— ৳{selectedTotal.toLocaleString()}</span>
 					</div>
 				</div>

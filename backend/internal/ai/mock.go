@@ -32,7 +32,7 @@ func (m *MockProvider) Chat(ctx context.Context, req ChatRequest) (*ChatResponse
 		}
 	}
 
-	reply := fmt.Sprintf("কাজী AI (Mock Mode): আপনার বার্তা পেয়েছি — \"%s\"। আমি Help করার জন্য প্রস্তুত।", userMsg)
+	reply := fmt.Sprintf("KAZI AI (Mock Mode): Received your message — \"%s\". I am ready to help.", userMsg)
 	if strings.Contains(strings.ToLower(userMsg), "hello") || strings.Contains(strings.ToLower(userMsg), "hi") {
 		reply = "Hello! I am KAZI AI Assistant. How can I help you today?"
 	}
@@ -61,5 +61,5 @@ func (m *MockProvider) Summarize(ctx context.Context, text string, maxTokens int
 }
 
 func (m *MockProvider) GenerateContent(ctx context.Context, prompt string, systemInstruction string) (string, error) {
-	return fmt.Sprintf("খাঁটি ঐতিহ্যবাহী স্বাদের সুস্বাদু খাবার। প্রিমিয়াম উপকরণে তৈরি যা যেকোনো আড্ডায় আনবে নতুন তৃপ্তি। (%s)", prompt), nil
+	return fmt.Sprintf("Authentic traditional flavors prepared with premium ingredients for a delicious experience. (%s)", prompt), nil
 }

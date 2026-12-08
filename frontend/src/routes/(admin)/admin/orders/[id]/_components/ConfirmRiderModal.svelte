@@ -126,7 +126,7 @@
               <span class={(rider.available_capacity ?? (3 - (rider.active_total ?? 0))) <= 0 ? "text-purple-600 font-bold" : "text-emerald-700 font-bold"}>
                 {formatNumber(rider.active_total ?? 0)}/{formatNumber(rider.max_capacity ?? 3)}
                 {(rider.available_capacity ?? (3 - (rider.active_total ?? 0))) > 0
-                  ? ` (${formatNumber(rider.available_capacity ?? (3 - (rider.active_total ?? 0)))}টি স্লট বাকি)`
+                  ? ` (${formatNumber(rider.available_capacity ?? (3 - (rider.active_total ?? 0)))} slots left)`
                   : ` (${t('full')})`}
               </span>
             </span>

@@ -27,39 +27,37 @@ export const REGISTER_FIELD_IDS: Record<string, string> = {
 	confirmPassword: 'ms-confirm-password'
 };
 
-const m = (en: string, bn: string) => (i18n.isBangla ? bn : en);
-
-/** The merchant sign-up form. Build it when submitting (it reads the current language and live state). */
+/** The merchant sign-up form. Build it when submitting (it reads the live state). */
 export function registerSchema(ctx: RegisterContext) {
 	return z
 		.object({
-			businessName: z.string().trim().min(2, m('Please enter your business name.', 'আপনার ব্যবসার নাম দিন।')),
+			businessName: z.string().trim().min(2, 'Please enter your business name.'),
 			customType: z.string().trim(),
-			fullName: z.string().trim().min(2, m('Please enter your full name.', 'আপনার পুরো নাম দিন।')),
+			fullName: z.string().trim().min(2, 'Please enter your full name.'),
 			phone: z.string().trim(),
-			email: z.string().trim().email(m('Please enter a valid email address.', 'সঠিক ইমেইল ঠিকানা দিন।')),
-			pickupAddress: z.string().trim().min(4, m('Please enter your exact store / pickup address.', 'আপনার স্টোরের সঠিক ঠিকানা দিন।')),
-			password: z.string().min(6, m('Password must be at least 6 characters.', 'পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।')),
+			email: z.string().trim().email('Please enter a valid email address.'),
+			pickupAddress: z.string().trim().min(4, 'Please enter your exact store / pickup address.'),
+			password: z.string().min(6, 'Password must be at least 6 characters.'),
 			confirmPassword: z.string()
 		})
 		.superRefine((v, c) => {
 			if (ctx.isOtherType && v.customType.length < 2) {
-				c.addIssue({ code: 'custom', path: ['customType'], message: m('Please tell us your business type.', 'আপনার ব্যবসার ধরন লিখুন।') });
+				c.addIssue({ code: 'custom', path: ['customType'], message: 'Please tell us your business type.' });
 			}
 			if (!ctx.normalizePhone(v.phone)) {
 				c.addIssue({
 					code: 'custom',
 					path: ['phone'],
-					message: m(`Please enter a valid ${ctx.countryCode} mobile number (e.g. ${ctx.phoneExample}).`, `সঠিক ${ctx.countryCode} মোবাইল নম্বর দিন (যেমন: ${ctx.phoneExample})।`)
+					message: `Please enter a valid ${ctx.countryCode} mobile number (e.g. ${ctx.phoneExample}).`
 				});
 			} else if (ctx.phoneTaken) {
-				c.addIssue({ code: 'custom', path: ['phone'], message: m('This mobile number is already registered. Please sign in or use another number.', 'এই মোবাইল নম্বর আগেই নিবন্ধিত। সাইন ইন করুন বা অন্য নম্বর দিন।') });
+				c.addIssue({ code: 'custom', path: ['phone'], message: 'This mobile number is already registered. Please sign in or use another number.' });
 			}
 			if (ctx.emailTaken && z.string().email().safeParse(v.email).success) {
-				c.addIssue({ code: 'custom', path: ['email'], message: m('This email address is already registered. Please sign in or use another email.', 'এই ইমেইল আগেই নিবন্ধিত। সাইন ইন করুন বা অন্য ইমেইল দিন।') });
+				c.addIssue({ code: 'custom', path: ['email'], message: 'This email address is already registered. Please sign in or use another email.' });
 			}
 			if (v.password !== v.confirmPassword) {
-				c.addIssue({ code: 'custom', path: ['confirmPassword'], message: m('Passwords do not match.', 'পাসওয়ার্ড মিলছে না।') });
+				c.addIssue({ code: 'custom', path: ['confirmPassword'], message: 'Passwords do not match.' });
 			}
 		});
 }

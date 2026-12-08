@@ -264,26 +264,14 @@
 				</div>
 			</div>
 
-			<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-				<div>
-					<label for="of-title" class={labelCls}>{t('ui_title_english')}</label>
-					<input id="of-title" required bind:value={title} placeholder="e.g. AC Master Cleaning" class={inputCls} />
-				</div>
-				<div>
-					<label for="of-titlebn" class={labelCls}>{t('ui_title_bangla')}</label>
-					<input id="of-titlebn" bind:value={titleBn} placeholder="যেমন: এসি মাস্টার ক্লিনিং" class={inputCls} />
-				</div>
+			<div>
+				<label for="of-title" class={labelCls}>Title *</label>
+				<input id="of-title" required bind:value={title} placeholder="e.g. AC Master Cleaning" class={inputCls} />
 			</div>
 
-			<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-				<div>
-					<label for="of-prov" class={labelCls}>{t('ui_provider_doctor_venue_en')}</label>
-					<input id="of-prov" required bind:value={providerName} placeholder="e.g. CoolCare BD / Dr. Rahman" class={inputCls} />
-				</div>
-				<div>
-					<label for="of-provbn" class={labelCls}>{t('ui_provider_bangla')}</label>
-					<input id="of-provbn" bind:value={providerNameBn} placeholder="বাংলা নাম (ঐচ্ছিক)" class={inputCls} />
-				</div>
+			<div>
+				<label for="of-prov" class={labelCls}>Provider / Doctor / Venue *</label>
+				<input id="of-prov" required bind:value={providerName} placeholder="e.g. CoolCare BD / Dr. Rahman" class={inputCls} />
 			</div>
 
 			<div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -300,24 +288,14 @@
 					<input id="of-sort" type="number" bind:value={sortOrder} class="{inputCls} font-mono" />
 				</div>
 				<div>
-					<label for="of-dur" class={labelCls}>{t('ui_duration_slot_en')}</label>
+					<label for="of-dur" class={labelCls}>Duration / Slot</label>
 					<input id="of-dur" bind:value={durationLabel} placeholder="e.g. 60 min / 7:30 PM" class={inputCls} />
 				</div>
 			</div>
 
-			<div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-				<div>
-					<label for="of-durbn" class={labelCls}>{t('ui_duration_slot_bn')}</label>
-					<input id="of-durbn" bind:value={durationLabelBn} placeholder="যেমন: ৬০ মিনিট" class={inputCls} />
-				</div>
-				<div>
-					<label for="of-badge" class={labelCls}>{t('ui_badge_en')}</label>
-					<input id="of-badge" bind:value={badge} placeholder="Popular / BMDC" class={inputCls} />
-				</div>
-				<div>
-					<label for="of-badgebn" class={labelCls}>{t('ui_badge_bn')}</label>
-					<input id="of-badgebn" bind:value={badgeBn} placeholder="জনপ্রিয় / ভেরিফায়েড" class={inputCls} />
-				</div>
+			<div>
+				<label for="of-badge" class={labelCls}>Badge</label>
+				<input id="of-badge" bind:value={badge} placeholder="Popular / BMDC" class={inputCls} />
 			</div>
 
 			<!-- Cover Image Upload -->
@@ -408,15 +386,9 @@
 				{/if}
 			</div>
 
-			<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-				<div>
-					<label for="of-desc" class={labelCls}>{t('ui_description_en')}</label>
-					<textarea id="of-desc" rows="2" bind:value={description} class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/80 text-slate-900 dark:text-slate-100 text-xs focus:border-[#5B4DFF] focus:outline-none"></textarea>
-				</div>
-				<div>
-					<label for="of-descbn" class={labelCls}>{t('ui_description_bn')}</label>
-					<textarea id="of-descbn" rows="2" bind:value={descriptionBn} class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/80 text-slate-900 dark:text-slate-100 text-xs focus:border-[#5B4DFF] focus:outline-none"></textarea>
-				</div>
+			<div>
+				<label for="of-desc" class={labelCls}>Description</label>
+				<textarea id="of-desc" rows="2" bind:value={description} class="w-full p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/80 text-slate-900 dark:text-slate-100 text-xs focus:border-[#5B4DFF] focus:outline-none"></textarea>
 			</div>
 
 			<div class="flex flex-wrap items-center gap-6 pt-1">

@@ -24,7 +24,7 @@
 </script>
 
 <!-- ========================================== -->
-<!-- AI RECOMMENDATIONS (আপনার জন্য)            -->
+<!-- AI RECOMMENDATIONS (For You)              -->
 <!-- ========================================== -->
 {#if aiRecommendations.length > 0}
   <section class="space-y-4">

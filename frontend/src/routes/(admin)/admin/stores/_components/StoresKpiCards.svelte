@@ -21,13 +21,13 @@
         <p
           class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400"
         >
-          মোট স্টোর
+          Total Stores
         </p>
         <p class="text-2xl font-black text-slate-900 dark:text-white mt-1">
           {formatNumber(totalCount)}
         </p>
         <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-          সব স্টোর দেখুন
+          View all stores
         </p>
       </div>
       <div
@@ -52,7 +52,7 @@
         <p
           class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400"
         >
-          সক্রিয় স্টোর
+          Active Stores
         </p>
         <p
           class="text-2xl font-black text-emerald-600 dark:text-emerald-400 mt-1"
@@ -60,7 +60,7 @@
           {formatNumber(activeCount)}
         </p>
         <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-          অর্ডার গ্রহণে চালু
+          Accepting orders
         </p>
       </div>
       <div
@@ -84,7 +84,7 @@
         <p
           class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400"
         >
-          ফিচার্ড / ভেরিফায়েড
+          Featured / Verified
         </p>
         <p
           class="text-2xl font-black text-amber-600 dark:text-amber-400 mt-1"
@@ -95,7 +95,7 @@
           class="text-[11px] text-slate-500 dark:text-slate-400 mt-1 flex items-center gap-1"
         >
           <BadgeCheck class="w-3.5 h-3.5 text-sky-500 shrink-0" />
-          <span>ভেরিফায়েড: {formatNumber(verifiedCount)}</span>
+          <span>Verified: {formatNumber(verifiedCount)}</span>
         </p>
       </div>
       <div
@@ -122,13 +122,13 @@
         <p
           class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400"
         >
-          স্থগিত / পেন্ডিং
+          Suspended / Pending
         </p>
         <p class="text-2xl font-black text-rose-600 dark:text-rose-400 mt-1">
           {formatNumber(attentionCount)}
         </p>
         <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-          পেন্ডিং {formatNumber(pendingCount)} · স্থগিত {formatNumber(
+          Pending {formatNumber(pendingCount)} · Suspended {formatNumber(
             suspendedCount,
           )}
         </p>

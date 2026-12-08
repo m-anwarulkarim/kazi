@@ -44,12 +44,12 @@ export interface RxAuditLog {
 
 /** All core + service verticals eligible for country-level visibility rules. */
 export const ALL_VISIBILITY_VERTICALS: Array<{ value: string; en: string; bn: string }> = [
-	{ value: 'food', en: 'Food Delivery', bn: 'ফুড ডেলিভারি' },
-	{ value: 'grocery', en: 'Grocery / Mart', bn: 'গ্রোসারি / মার্ট' },
-	{ value: 'turbo_mart', en: 'Turbo Mart', bn: 'টার্বো মার্ট' },
-	{ value: 'pharmacy', en: 'Pharmacy', bn: 'ফার্মেসি' },
-	{ value: 'ride', en: 'Ride Sharing', bn: 'রাইড শেয়ারিং' },
-	{ value: 'parcel', en: 'Parcel Courier', bn: 'পার্সেল কুরিয়ার' },
+	{ value: 'food', en: 'Food Delivery', bn: '' },
+	{ value: 'grocery', en: 'Grocery / Mart', bn: '' },
+	{ value: 'turbo_mart', en: 'Turbo Mart', bn: '' },
+	{ value: 'pharmacy', en: 'Pharmacy', bn: '' },
+	{ value: 'ride', en: 'Ride Sharing', bn: '' },
+	{ value: 'parcel', en: 'Parcel Courier', bn: '' },
 	...VERTICAL_SLUGS.map((slug) => ({
 		value: slug,
 		en: VERTICALS_CATALOG[slug].title,

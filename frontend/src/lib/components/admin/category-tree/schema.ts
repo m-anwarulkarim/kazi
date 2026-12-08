@@ -11,24 +11,24 @@ export function categoryFormSchema(isBn: boolean) {
 		name: z
 			.string()
 			.trim()
-			.min(2, m('নাম কমপক্ষে ২ অক্ষরের হতে হবে', 'Name must be at least 2 characters'))
-			.max(100, m('নাম ১০০ অক্ষরের বেশি হবে না', 'Name must be 100 characters or fewer')),
-		name_bn: z.string().trim().max(100, m('বাংলা নাম ১০০ অক্ষরের বেশি হবে না', 'Bangla name must be 100 characters or fewer')),
+			.min(2, m('Name must be at least 2 characters', 'Name must be at least 2 characters'))
+			.max(100, m('Name must be 100 characters or fewer', 'Name must be 100 characters or fewer')),
+		name_bn: z.string().trim().max(100, m('Bangla name must be 100 characters or fewer', 'Bangla name must be 100 characters or fewer')),
 		slug: z
 			.string()
 			.trim()
-			.max(100, m('স্লাগ ১০০ অক্ষরের বেশি হবে না', 'Slug must be 100 characters or fewer'))
-			.regex(/^$|^[a-z0-9]+(?:-[a-z0-9]+)*$/, m('স্লাগে শুধু ছোট ইংরেজি অক্ষর, সংখ্যা ও হাইফেন চলবে', 'Slug can only use lowercase letters, numbers and hyphens')),
+			.max(100, m('Slug must be 100 characters or fewer', 'Slug must be 100 characters or fewer'))
+			.regex(/^$|^[a-z0-9]+(?:-[a-z0-9]+)*$/, m('Slug can only use lowercase letters, numbers and hyphens', 'Slug can only use lowercase letters, numbers and hyphens')),
 		icon_url: z
 			.string()
 			.trim()
-			.max(500, m('ছবির লিংক অনেক লম্বা', 'Image link is too long'))
-			.refine((v) => v === '' || v.startsWith('/') || /^https?:\/\//i.test(v), m('ছবির লিংক / বা http(s) দিয়ে শুরু হতে হবে', 'Image link must start with / or http(s)')),
+			.max(500, m('Image link is too long', 'Image link is too long'))
+			.refine((v) => v === '' || v.startsWith('/') || /^https?:\/\//i.test(v), m('Image link must start with / or http(s)', 'Image link must start with / or http(s)')),
 		parent_id: z.string(),
 		sort_order: z
-			.number(m('ক্রম একটি সংখ্যা হতে হবে', 'Order must be a number'))
-			.int(m('ক্রম পূর্ণ সংখ্যা হতে হবে', 'Order must be a whole number'))
-			.min(0, m('ক্রম ০ বা তার বেশি হতে হবে', 'Order must be 0 or more')),
+			.number(m('Order must be a number', 'Order must be a number'))
+			.int(m('Order must be a whole number', 'Order must be a whole number'))
+			.min(0, m('Order must be 0 or more', 'Order must be 0 or more')),
 		is_active: z.boolean()
 	});
 }

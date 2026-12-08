@@ -25,9 +25,7 @@
 					{t('cashout_history')}
 				</h2>
 				<p class="text-[11px] text-slate-500 dark:text-slate-400">
-					{i18n.isBangla
-						? `মোট ${formatNumber(history.length)}টি লেনদেন`
-						: `${history.length} total request${history.length === 1 ? '' : 's'}`}
+					{`${history.length} total request${history.length === 1 ? '' : 's'}`}
 				</p>
 			</div>
 		</div>

@@ -27,26 +27,26 @@ func enrichHeatmapPoint(p *HeatmapPoint) {
 		p.EstimatedWaitMin = 2
 		if p.IsSurgeActive {
 			p.RecommendedAction = fmt.Sprintf("Head here now — %.2fx live surge active!", p.SurgeMultiplier)
-			p.RecommendedActionBn = fmt.Sprintf("এখনই যান — %.2fx লাইভ সার্জ বোনাস চালু!", p.SurgeMultiplier)
+			p.RecommendedActionBn = p.RecommendedAction
 		} else {
 			p.RecommendedAction = fmt.Sprintf("High demand — %d live orders waiting", p.ActiveOrders)
-			p.RecommendedActionBn = fmt.Sprintf("উচ্চ চাহিদা — %dটি সক্রিয় অর্ডার রয়েছে", p.ActiveOrders)
+			p.RecommendedActionBn = p.RecommendedAction
 		}
 	} else if p.SurgeMultiplier >= 1.1 || p.DemandScore >= 25 || p.ActiveOrders >= 2 {
 		p.DemandLevel = "medium"
 		p.EstimatedWaitMin = 5
 		p.RecommendedAction = "Steady demand — fast order assignment likely"
-		p.RecommendedActionBn = "ভালো চাহিদা — দ্রুত অর্ডার পাওয়ার সম্ভাবনা বেশি"
+		p.RecommendedActionBn = p.RecommendedAction
 	} else {
 		p.DemandLevel = "low"
 		if p.ActiveOrders > 0 {
 			p.EstimatedWaitMin = 8
 			p.RecommendedAction = "Normal activity — moderate order flow"
-			p.RecommendedActionBn = "স্বাভাবিক চাহিদা — মাঝারি অর্ডার প্রবাহ"
+			p.RecommendedActionBn = p.RecommendedAction
 		} else {
 			p.EstimatedWaitMin = 12
 			p.RecommendedAction = "Quiet zone — check nearby high-demand zones"
-			p.RecommendedActionBn = "কম চাহিদা — কাছাকাছি ব্যস্ত জোনে যেতে পারেন"
+			p.RecommendedActionBn = p.RecommendedAction
 		}
 	}
 }
@@ -132,13 +132,13 @@ func (s *logisticsService) AdminReviewShiftCancellation(ctx context.Context, boo
 	}
 	if reviewed != nil {
 		go func() {
-			notifTitle := "শিফট বাতিলের অনুরোধ অনুমোদিত"
-			notifBody := fmt.Sprintf("আপনার %s শিফটটি বাতিল হিসেবে অনুমোদন করা হয়েছে।", reviewed.ShiftTitleBn)
+			notifTitle := "Shift Cancellation Approved"
+			notifBody := fmt.Sprintf("Your %s shift cancellation has been approved.", reviewed.ShiftTitle)
 			if !approve {
-				notifTitle = "শিফট বাতিলের অনুরোধ প্রত্যাখ্যাত"
-				notifBody = fmt.Sprintf("আপনার %s শিফট বাতিলের অনুরোধ অনুমোদন করা সম্ভব হয়নি। শিফটে যথাসময়ে উপস্থিত থাকুন।", reviewed.ShiftTitleBn)
+				notifTitle = "Shift Cancellation Rejected"
+				notifBody = fmt.Sprintf("Your cancellation request for the %s shift could not be approved. Please attend your shift on time.", reviewed.ShiftTitle)
 				if notes != "" {
-					notifBody += fmt.Sprintf(" কারণ: %s", notes)
+					notifBody += fmt.Sprintf(" Reason: %s", notes)
 				}
 			}
 			_ = s.db.Exec(`
@@ -184,39 +184,39 @@ func (s *logisticsService) CalculateETA(ctx context.Context, fromLat, fromLng, t
 	trafficFactor := 1.05
 	trafficLevel := "low"
 	trafficLabel := "Smooth Traffic"
-	trafficLabelBn := "স্বাভাবিক ট্রাফিক"
+	trafficLabelBn := trafficLabel
 	routeHint := "Main roads are clear — take the direct route"
-	routeHintBn := "মূল সড়ক ফাঁকা আছে — সরাসরি রুট ব্যবহার করুন"
+	routeHintBn := routeHint
 
 	switch {
 	case hour >= 8 && hour <= 10:
 		trafficFactor = 1.6
 		trafficLevel = "heavy"
 		trafficLabel = "Morning Office Traffic"
-		trafficLabelBn = "সকালের অফিস যানজট"
+		trafficLabelBn = trafficLabel
 		routeHint = "Morning rush hour — avoid major intersections and use connector roads"
-		routeHintBn = "সকালের ব্যস্ত সময় — প্রধান মোড় এড়িয়ে সংযোগ সড়ক নিন"
+		routeHintBn = routeHint
 	case hour >= 12 && hour <= 14:
 		trafficFactor = 1.3
 		trafficLevel = "moderate"
 		trafficLabel = "Midday Moderate Traffic"
-		trafficLabelBn = "দুপুরের মাঝারি ট্রাফিক"
+		trafficLabelBn = trafficLabel
 		routeHint = "Lunch rush active — depart promptly after kitchen handover"
-		routeHintBn = "লাঞ্চ আওয়ার চলছে — Pickupের পর দ্রুত রওনা দিন"
+		routeHintBn = routeHint
 	case hour >= 17 && hour <= 20:
 		trafficFactor = 1.8
 		trafficLevel = "heavy"
 		trafficLabel = "Evening Peak Congestion"
-		trafficLabelBn = "সন্ধ্যার তীব্র যানজট"
+		trafficLabelBn = trafficLabel
 		routeHint = "Heavy evening traffic — using by-lanes can save 5–8 minutes"
-		routeHintBn = "তীব্র যানজট — বাই-লেন ও শর্টকাট রুট অনুসরণ করলে ৫-৮ মিনিট সাশ্রয় হবে"
+		routeHintBn = routeHint
 	case hour >= 21 && hour <= 22:
 		trafficFactor = 1.25
 		trafficLevel = "moderate"
 		trafficLabel = "Evening Moderate Traffic"
-		trafficLabelBn = "রাতের মাঝারি ট্রাফিক"
+		trafficLabelBn = trafficLabel
 		routeHint = "Dinner peak — smooth pace possible on main corridors"
-		routeHintBn = "ডিনার পিক — স্বাভাবিক গতিতে ডেলিভারি সম্ভব"
+		routeHintBn = routeHint
 	}
 
 	avgSpeedKmH := 24.0

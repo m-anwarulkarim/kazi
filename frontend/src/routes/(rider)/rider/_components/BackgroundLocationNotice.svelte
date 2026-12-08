@@ -19,8 +19,6 @@
 				{t('background_location_needed')}
 			</AlertDialog.Title>
 			<AlertDialog.Description>
-				ডিউটিতে থাকাকালীন ব্যাকগ্রাউন্ডে লোকেশন ট্র্যাক করা হবে যাতে নতুন অর্ডার/রাইড রিকোয়েস্ট দ্রুত পাওয়া যায়।
-				<br /><br />
 				We track your location in the background while you're on-duty so you receive new delivery/ride requests quickly, even when your phone is locked or in your pocket.
 			</AlertDialog.Description>
 		</AlertDialog.Header>

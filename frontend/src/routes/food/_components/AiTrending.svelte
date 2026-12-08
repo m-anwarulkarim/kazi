@@ -18,7 +18,7 @@
 </script>
 
 <!-- ========================================== -->
-<!-- AI TRENDING (ট্রেন্ডিং এখন)                 -->
+<!-- AI TRENDING (Trending Now)                -->
 <!-- ========================================== -->
 {#if aiTrending.length > 0}
   <section class="space-y-4">

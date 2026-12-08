@@ -157,8 +157,7 @@
 		<div class="grid grid-cols-1 gap-6 lg:grid-cols-5">
 			<div class="space-y-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs lg:col-span-2">
 				<h2 class="text-sm font-extrabold text-slate-900">{t('ui_publish_shoppable_reel_story')}</h2>
-				<Input bind:value={rTitle} placeholder="Title (English)" />
-				<Input bind:value={rTitleBn} placeholder="শিরোনাম (বাংলা - ঐচ্ছিক)" />
+				<Input bind:value={rTitle} placeholder="Title" />
 				<Input bind:value={rVideoUrl} placeholder="Video URL (https://.../video.mp4)" />
 				<Input bind:value={rThumbUrl} placeholder="Thumbnail Image URL (optional)" />
 				<Input bind:value={rCaption} placeholder="Caption" />
@@ -217,8 +216,7 @@
 		<div class="grid grid-cols-1 gap-6 lg:grid-cols-5">
 			<div class="space-y-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs lg:col-span-2">
 				<h2 class="text-sm font-extrabold text-slate-900">{t('ui_create_live_shopping_stream')}</h2>
-				<Input bind:value={lTitle} placeholder="Live Show Title (English)" />
-				<Input bind:value={lTitleBn} placeholder="শো-এর শিরোনাম (বাংলা)" />
+				<Input bind:value={lTitle} placeholder="Live Show Title" />
 				<Input bind:value={lStreamUrl} placeholder="Stream / Video URL (https://...)" />
 				<Input bind:value={lDesc} placeholder="Show description" />
 				<label class="flex items-center gap-2 text-xs font-semibold text-slate-700">

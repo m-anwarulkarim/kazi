@@ -36,7 +36,7 @@ export type AuthAudience = 'customer' | 'admin' | 'merchant' | 'rider';
 
 const pick = (isBangla: boolean, en: string, bn: string) => (isBangla ? bn : en);
 
-/** The server sends "English | বাংলা"; keep only the half that matches the language. */
+/** The server sends "English | Bangla"; keep only the half that matches the language. */
 export function localizeServerMessage(message: string | undefined, isBangla: boolean): string {
 	if (!message) return '';
 	if (message.includes('|')) {
@@ -284,11 +284,11 @@ export function wrongPortalFeedback(audience: 'merchant' | 'rider', role: string
 	return {
 		tone: 'warning',
 		code: 'wrong_portal',
-		title: pick(isBangla, `This is the ${here} portal`, `এটি ${here} পোর্টাল`),
+		title: pick(isBangla, `This is the ${here} portal`, `This is the ${here} portal`),
 		message: pick(
 			isBangla,
 			`This account is registered as ${own}, so it cannot sign in here. You have been signed out.`,
-			`এই অ্যাকাউন্টটি ${own} অ্যাকাউন্ট, তাই এখানে লগইন সম্ভব নয়। আপনাকে লগআউট করা হয়েছে।`
+			`This account is a ${own} account, so you cannot sign in here. You have been signed out.`
 		),
 		hint: t('please_use_the_portal_matching_your_account_type_o'),
 		actionLabel,

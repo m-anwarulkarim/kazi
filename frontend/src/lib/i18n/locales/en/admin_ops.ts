@@ -1068,9 +1068,9 @@ const adminOps = {
 	// ---------------------------------------------------------------------------
 	admin_stores_subtitle: "Onboarded restaurants & grocery marts, zone commission rates & ratings",
 	admin_stores_title: "Merchant Stores",
-	p4_toast_03745256: "স্টোরের নাম আবশ্যক",
-	p4_toast_85d03a29: "কমিশন হার ০% থেকে ১০০% এর মধ্যে হতে হবে",
-	p4_toast_c6f10f5a: "প্রস্তুতির সময় ১ থেকে ৩৬০ মিনিটের মধ্যে দিন",
+	p4_toast_03745256: "Store name is required",
+	p4_toast_85d03a29: "Commission rate must be between 0% and 100%",
+	p4_toast_c6f10f5a: "Preparation time must be between 1 and 360 minutes",
 
 	// Leaderboard
 	leaderboard: "Leaderboard",

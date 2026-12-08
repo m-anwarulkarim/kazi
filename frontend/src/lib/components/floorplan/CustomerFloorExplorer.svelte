@@ -90,18 +90,18 @@
 
 	function shapeLabel(shape: FloorTable['shape']): string {
 		const map: Record<FloorTable['shape'], { en: string; bn: string }> = {
-			round: { en: 'Round Table', bn: 'গোল টেবিল' },
-			square: { en: 'Square Table', bn: 'চারকোনা টেবিল' },
-			rect: { en: 'Long Table', bn: 'লম্বা টেবিল' },
-			booth: { en: 'Cozy Booth', bn: 'সোফা বুথ' },
-			bar: { en: 'Bar Counter', bn: 'বার কাউন্টার' }
+			round: { en: 'Round Table', bn: '' },
+			square: { en: 'Square Table', bn: '' },
+			rect: { en: 'Long Table', bn: '' },
+			booth: { en: 'Cozy Booth', bn: '' },
+			bar: { en: 'Bar Counter', bn: '' }
 		};
 		const item = map[shape] || map.square;
 		return isBn ? item.bn : item.en;
 	}
 
 	function bnNum(v: number | string): string {
-		return isBn ? String(v).replace(/\d/g, (d) => '০১২৩৪৫৬৭৮৯'[Number(d)]) : String(v);
+		return isBn ? String(v).replace(/\d/g, (d) => '\u09E6\u09E7\u09E8\u09E9\u09EA\u09EB\u09EC\u09ED\u09EE\u09EF'[Number(d)]) : String(v);
 	}
 
 	function handleTableClick(t: FloorTable) {
@@ -234,9 +234,7 @@
 					class="absolute top-3 left-1/2 -translate-x-1/2 z-10 inline-flex items-center gap-1.5 rounded-2xl bg-[#00EB79]/95 backdrop-blur text-[#04110D] px-3.5 py-1.5 text-xs font-extrabold shadow-lg animate-bounce-once group-badge-pulse"
 				>
 					<Armchair class="w-4 h-4 shrink-0" />
-					{isBn
-						? `${bnNum(selectedTables.length)}টি টেবিল একসাথে`
-						: `${selectedTables.length} tables joined`}
+					{`${selectedTables.length} tables joined`}
 				</div>
 			{/if}
 
@@ -329,9 +327,7 @@
 					>
 						<CheckCircle2 class="w-4 h-4" />
 						{selectedTables.length > 1
-							? isBn
-								? `${bnNum(selectedTables.length)}টা টেবিল নিশ্চিত করুন`
-								: `Confirm ${selectedTables.length} Tables`
+							? `Confirm ${selectedTables.length} Tables`
 							: t('ui_confirm_table', { p0: selectedTables[0].code })}
 					</Button>
 				</div>

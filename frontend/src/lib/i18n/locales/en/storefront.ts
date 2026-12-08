@@ -40,9 +40,9 @@ const storefront = {
 	no_restaurants_found: "No restaurants found",
 	offer_tag: "OFFER",
 	open_for_orders: "Open for Live Orders",
-	p4_toast_47bd2d90: "রেস্তোরাঁ ও মেনু লোড করতে সমস্যা হয়েছে",
-	p4_toast_acd3ec61: "সব খাবার প্রদর্শিত হচ্ছে",
-	p4_toast_feecb6d9: "পছন্দের রেস্তোরাঁ তালিকায় যুক্ত হয়েছে!",
+	p4_toast_47bd2d90: "Failed to load restaurant and menu",
+	p4_toast_acd3ec61: "Showing all food items",
+	p4_toast_feecb6d9: "Added to favorite restaurants!",
 	pick_your_favourite_food_styles_to_personalize_you: "Pick your favourite food styles to personalize your feed & alerts:",
 	picked_for_your_taste_searches: "Picked for your taste & searches",
 	popular_brands_title: "Top 10 Favorite Brands!",
@@ -251,7 +251,7 @@ const storefront = {
 	could_not_load_this_brand_check_the_server_or_your: "Could not load this brand. Check the server or your internet connection.",
 	could_not_reach_the_search_server_check_your_conne: "Could not reach the search server. Check your connection and try again.",
 	no_reviews_yet: "No reviews yet",
-	p4_toast_d294fbe8: "ক্যাটাগরি ডাটা লোড করতে সমস্যা হয়েছে",
+	p4_toast_d294fbe8: "Failed to load category data",
 	search_failed_please_try_again: "Search failed. Please try again.",
 	search_instead: "Search instead →",
 	sweets: "Sweets",
@@ -287,9 +287,9 @@ const storefront = {
 	// ---------------------------------------------------------------------------
 	// Reels, Deals & Favorites
 	// ---------------------------------------------------------------------------
-	p4_toast_6220d0c1: "সরাতে ব্যর্থ",
-	p4_toast_b73aee79: "ফেভারিট থেকে সরানো হয়েছে",
-	p4_toast_c74c2cb4: "ফেভারিট লোড করতে সমস্যা হয়েছে",
+	p4_toast_6220d0c1: "Failed to remove",
+	p4_toast_b73aee79: "Removed from favorites",
+	p4_toast_c74c2cb4: "Failed to load favorites",
 } as const satisfies Record<string, string>;
 
 export type StorefrontKeys = keyof typeof storefront;

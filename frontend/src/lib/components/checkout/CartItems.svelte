@@ -85,9 +85,7 @@
 				if (res.data.best_coupon) {
 					cart.applyCoupon(res.data.best_coupon.code, res.data.best_coupon.savings_bdt);
 					toast.success(
-						isBn
-							? `সেরা কুপন "${res.data.best_coupon.code}" অ্যাপ্লাই হয়েছে (সাশ্রয় ${formatPrice(res.data.best_coupon.savings_bdt, quote?.currency || country.current.currency)})!`
-							: `Applied best coupon "${res.data.best_coupon.code}" (saves ${formatPrice(res.data.best_coupon.savings_bdt, quote?.currency || country.current.currency)})!`
+						`Applied best coupon "${res.data.best_coupon.code}" (saves ${formatPrice(res.data.best_coupon.savings_bdt, quote?.currency || country.current.currency)})!`
 					);
 				} else {
 					toast.info(t('ui_no_eligible_coupons_found_for_this_cart_to'));
@@ -120,8 +118,8 @@
 					<div>
 						<p class="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white">
 							{cart.orderMode === 'dine_in'
-								? (isBn ? `ডাইন-ইন QR টেবিল অর্ডার (${cart.tableNumber || 'Table'})` : `Dine-In QR Table Order (${cart.tableNumber || 'Table'})`)
-								: (isBn ? `কার্বসাইড এক্সপ্রেস পিকআপ (${formatPrice(0, quote?.currency || country.current.currency)} ডেলিভারি ফি)` : 'Curbside Express Pickup (Zero Delivery Fee)')}
+								? (`Dine-In QR Table Order (${cart.tableNumber || 'Table'})`)
+								: ('Curbside Express Pickup (Zero Delivery Fee)')}
 						</p>
 						<p class="text-[11px] text-slate-600 dark:text-slate-400">
 							{cart.orderMode === 'dine_in'

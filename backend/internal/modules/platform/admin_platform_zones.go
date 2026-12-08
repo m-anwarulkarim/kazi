@@ -354,7 +354,7 @@ func (h *Handler) DeleteZone(w http.ResponseWriter, r *http.Request) {
 	_ = h.db.WithContext(r.Context()).Raw(`SELECT COUNT(*) FROM merchants WHERE zone_id = ? AND deleted_at IS NULL`, id).Scan(&stores)
 	_ = h.db.WithContext(r.Context()).Raw(`SELECT COUNT(*) FROM drivers WHERE zone_id = ? AND deleted_at IS NULL`, id).Scan(&drivers)
 	if stores > 0 || drivers > 0 {
-		response.Error(w, http.StatusBadRequest, fmt.Sprintf("এই জোনে %dটি স্টোর ও %dটি রাইডার যুক্ত আছে — আগে তাদের জোন পরিবর্তন করুন", stores, drivers))
+		response.Error(w, http.StatusBadRequest, fmt.Sprintf("This zone has %d stores and %d riders assigned — reassign them first", stores, drivers))
 		return
 	}
 	res := h.db.WithContext(r.Context()).Exec(`DELETE FROM zones WHERE id = ?`, id)

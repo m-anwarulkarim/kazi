@@ -128,9 +128,9 @@
 	const maxDate = $derived(localISO(new Date(Date.now() + (avail?.max_advance_days ?? 30) * 86400000)));
 	const groups = $derived.by(() => {
 		const g: { key: string; en: string; bn: string; slots: Slot[] }[] = [
-			{ key: 'm', en: 'Morning', bn: 'সকাল', slots: [] },
-			{ key: 'a', en: 'Afternoon', bn: 'দুপুর', slots: [] },
-			{ key: 'e', en: 'Evening', bn: 'সন্ধ্যা ও রাত', slots: [] }
+			{ key: 'm', en: 'Morning', bn: '', slots: [] },
+			{ key: 'a', en: 'Afternoon', bn: '', slots: [] },
+			{ key: 'e', en: 'Evening', bn: '', slots: [] }
 		];
 		for (const s of avail?.slots ?? []) {
 			const h = Number(s.label.slice(0, 2));
@@ -627,9 +627,9 @@
 				<Label class="text-xs font-bold">{t('ui_how_to_split_the_bill')}</Label>
 				<div class="flex flex-wrap gap-1.5">
 					{#each [
-						{ val: 'single', en: 'One bill', bn: 'একটাই বিল' },
-						{ val: 'equal', en: 'Split equally', bn: 'সমান ভাগ' },
-						{ val: 'per_item', en: 'Per item', bn: 'আইটেম অনুযায়ী' }
+						{ val: 'single', en: 'One bill', bn: '' },
+						{ val: 'equal', en: 'Split equally', bn: '' },
+						{ val: 'per_item', en: 'Per item', bn: '' }
 					] as opt (opt.val)}
 						<button
 							type="button"

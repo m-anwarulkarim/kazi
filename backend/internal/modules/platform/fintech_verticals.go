@@ -181,7 +181,7 @@ func (h *Handler) TransferP2P(w http.ResponseWriter, r *http.Request) {
 		response.Error(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	response.Success(w, http.StatusOK, fmt.Sprintf("৳%.2f successfully sent to %s", req.AmountBDT, receiver.FullName), map[string]interface{}{
+	response.Success(w, http.StatusOK, fmt.Sprintf("BDT %.2f successfully sent to %s", req.AmountBDT, receiver.FullName), map[string]interface{}{
 		"recipient_name": receiver.FullName,
 		"amount_bdt":     req.AmountBDT,
 	})
@@ -196,7 +196,7 @@ func (h *Handler) PayUtilityBill(w http.ResponseWriter, r *http.Request) {
 		AmountBDT     float64 `json:"amount_bdt"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.AmountBDT < 10 || strings.TrimSpace(req.AccountNumber) == "" {
-		response.Error(w, http.StatusBadRequest, "Provider, account number, and amount >= ৳10 required")
+		response.Error(w, http.StatusBadRequest, "Provider, account number, and amount >= BDT 10 required")
 		return
 	}
 	if math.IsNaN(req.AmountBDT) || math.IsInf(req.AmountBDT, 0) || req.AmountBDT > maxWalletMovementBDT {
@@ -376,18 +376,18 @@ func (h *Handler) CreateParcel(w http.ResponseWriter, r *http.Request) {
 		Notes          string  `json:"notes"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || strings.TrimSpace(req.PickupAddress) == "" || strings.TrimSpace(req.DropoffAddress) == "" {
-		response.Error(w, http.StatusBadRequest, "Pickup এবং ড্রপ-অফ ঠিকানা আবশ্যক")
+		response.Error(w, http.StatusBadRequest, "Pickup and drop-off addresses are required")
 		return
 	}
 	if strings.TrimSpace(req.ReceiverName) == "" || strings.TrimSpace(req.ReceiverPhone) == "" {
-		response.Error(w, http.StatusBadRequest, "প্রাপকের নাম ও ফোন নম্বর আবশ্যক")
+		response.Error(w, http.StatusBadRequest, "Receiver name and phone number are required")
 		return
 	}
 
 	if uid == uuid.Nil {
 		cleanPhone := strings.NewReplacer(" ", "", "-", "", "(", "", ")", "").Replace(strings.TrimSpace(req.SenderPhone))
 		if cleanPhone == "" {
-			response.Error(w, http.StatusBadRequest, "প্রেরকের মোবাইল নম্বর আবশ্যক")
+			response.Error(w, http.StatusBadRequest, "Sender mobile number is required")
 			return
 		}
 		cleanName := strings.TrimSpace(req.SenderName)
@@ -482,7 +482,7 @@ func (h *Handler) CreateParcel(w http.ResponseWriter, r *http.Request) {
 
 	h.notifyParcelRiders(id, code, req.PickupAddress, req.PickupLat, req.PickupLng, uid)
 
-	response.Success(w, http.StatusCreated, "পার্সেল বুকিং সফল হয়েছে! নিকটস্থ রাইডারদের কাছে Pickup রিকোয়েস্ট পাঠানো হয়েছে।", map[string]interface{}{
+	response.Success(w, http.StatusCreated, "Parcel booking successful! Pickup request sent to nearby riders.", map[string]interface{}{
 		"id":            id,
 		"tracking_code": code,
 		"delivery_fee":  feeBDT,
@@ -507,7 +507,7 @@ func (h *Handler) GetParcel(w http.ResponseWriter, r *http.Request) {
 		err = h.db.WithContext(r.Context()).Raw(parcelSelectWithDriverSQL+` WHERE p.tracking_code = ? LIMIT 1`, key).Scan(&row).Error
 	}
 	if err != nil || len(row) == 0 {
-		response.Error(w, http.StatusNotFound, "পার্সেল খুঁজে পাওয়া যায়নি")
+		response.Error(w, http.StatusNotFound, "Parcel not found")
 		return
 	}
 
@@ -540,7 +540,7 @@ func (h *Handler) CancelParcel(w http.ResponseWriter, r *http.Request) {
 		Status   string     `gorm:"column:status"`
 	}
 	if err := h.db.WithContext(r.Context()).Table("parcel_orders").Select("user_id, driver_id, status").Where("id = ?", id).Take(&p).Error; err != nil {
-		response.Error(w, http.StatusNotFound, "পার্সেল পাওয়া যায়নি")
+		response.Error(w, http.StatusNotFound, "Parcel not found")
 		return
 	}
 	drvID, isDrv := h.lookupDriverID(r.Context(), uid)
@@ -549,16 +549,16 @@ func (h *Handler) CancelParcel(w http.ResponseWriter, r *http.Request) {
 	isAdmin := role == "admin" || role == "super_admin"
 
 	if p.UserID != uid && !isAssignedDriver && !isAdmin {
-		response.Error(w, http.StatusForbidden, "এই পার্সেল বাতিল করার অনুমতি আপনার নেই")
+		response.Error(w, http.StatusForbidden, "You do not have permission to cancel this parcel")
 		return
 	}
 	if p.Status != "placed" && p.Status != "rider_assigned" {
-		response.Error(w, http.StatusBadRequest, "Pickup হওয়ার পর পার্সেল বাতিল করা যাবে না")
+		response.Error(w, http.StatusBadRequest, "Parcel cannot be cancelled after pickup")
 		return
 	}
 	reason := strings.TrimSpace(body.Reason)
 	if reason == "" {
-		reason = "ব্যবহারকারী বাতিল করেছেন"
+		reason = "Cancelled by user"
 	}
 	if err := h.db.WithContext(r.Context()).Exec(
 		`UPDATE parcel_orders SET status = 'cancelled', cancelled_at = now(), cancel_reason = ?, updated_at = now() WHERE id = ?`,
@@ -569,13 +569,13 @@ func (h *Handler) CancelParcel(w http.ResponseWriter, r *http.Request) {
 	}
 	t, b := parcelStatusText("cancelled")
 	h.notifyParcelParties(id, t, b, true)
-	response.Success(w, http.StatusOK, "পার্সেল বাতিল করা হয়েছে", map[string]string{"status": "cancelled"})
+	response.Success(w, http.StatusOK, "Parcel cancelled", map[string]string{"status": "cancelled"})
 }
 
 func (h *Handler) ListAvailableParcelsForDriver(w http.ResponseWriter, r *http.Request) {
 	uid := middleware.GetUserID(r)
 	if _, ok := h.lookupDriverID(r.Context(), uid); !ok {
-		response.Error(w, http.StatusForbidden, "ড্রাইভার প্রোফাইল পাওয়া যায়নি")
+		response.Error(w, http.StatusForbidden, "Driver profile not found")
 		return
 	}
 	var rows []map[string]interface{}
@@ -595,7 +595,7 @@ func (h *Handler) ListActiveParcelsForDriver(w http.ResponseWriter, r *http.Requ
 	uid := middleware.GetUserID(r)
 	drvID, ok := h.lookupDriverID(r.Context(), uid)
 	if !ok {
-		response.Error(w, http.StatusForbidden, "ড্রাইভার প্রোফাইল পাওয়া যায়নি")
+		response.Error(w, http.StatusForbidden, "Driver profile not found")
 		return
 	}
 	var rows []map[string]interface{}
@@ -615,7 +615,7 @@ func (h *Handler) AcceptParcelByDriver(w http.ResponseWriter, r *http.Request) {
 	uid := middleware.GetUserID(r)
 	drvID, ok := h.lookupDriverID(r.Context(), uid)
 	if !ok {
-		response.Error(w, http.StatusForbidden, "ড্রাইভার প্রোফাইল পাওয়া যায়নি")
+		response.Error(w, http.StatusForbidden, "Driver profile not found")
 		return
 	}
 	id, err := uuid.Parse(chi.URLParam(r, "id"))
@@ -628,11 +628,11 @@ func (h *Handler) AcceptParcelByDriver(w http.ResponseWriter, r *http.Request) {
 		UserID uuid.UUID `gorm:"column:user_id"`
 	}
 	if err := h.db.WithContext(r.Context()).Table("parcel_orders").Select("user_id").Where("id = ?", id).Take(&existing).Error; err != nil {
-		response.Error(w, http.StatusNotFound, "পার্সেল পাওয়া যায়নি")
+		response.Error(w, http.StatusNotFound, "Parcel not found")
 		return
 	}
 	if existing.UserID == uid {
-		response.Error(w, http.StatusBadRequest, "নিজের বুক করা পার্সেল নিজে গ্রহণ করা যাবে না")
+		response.Error(w, http.StatusBadRequest, "You cannot accept a parcel you booked yourself")
 		return
 	}
 
@@ -646,7 +646,7 @@ func (h *Handler) AcceptParcelByDriver(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if res.RowsAffected == 0 {
-		response.Error(w, http.StatusConflict, "দুঃখিত! পার্সেলটি ইতিমধ্যে অন্য রাইডার গ্রহণ করেছে বা বাতিল হয়ে গেছে")
+		response.Error(w, http.StatusConflict, "Sorry, this parcel has already been accepted by another rider or cancelled")
 		return
 	}
 
@@ -656,14 +656,14 @@ func (h *Handler) AcceptParcelByDriver(w http.ResponseWriter, r *http.Request) {
 	var row map[string]interface{}
 	_ = h.db.WithContext(r.Context()).Raw(parcelSelectWithDriverSQL+` WHERE p.id = ? LIMIT 1`, id).Scan(&row)
 	stripParcelSecrets(row)
-	response.Success(w, http.StatusOK, "পার্সেল Pickup সফলভাবে গ্রহণ করেছেন!", row)
+	response.Success(w, http.StatusOK, "Parcel pickup accepted successfully!", row)
 }
 
 func (h *Handler) ListDriverParcelHistory(w http.ResponseWriter, r *http.Request) {
 	uid := middleware.GetUserID(r)
 	drvID, ok := h.lookupDriverID(r.Context(), uid)
 	if !ok {
-		response.Error(w, http.StatusForbidden, "ড্রাইভার প্রোফাইল পাওয়া যায়নি")
+		response.Error(w, http.StatusForbidden, "Driver profile not found")
 		return
 	}
 	var rows []map[string]interface{}
@@ -713,14 +713,14 @@ func (h *Handler) UpdateParcelStatus(w http.ResponseWriter, r *http.Request) {
 	if err := h.db.WithContext(r.Context()).Table("parcel_orders").
 		Select("id, tracking_code, user_id, driver_id, status, delivery_fee, COALESCE(pickup_pin,'') AS pickup_pin, COALESCE(delivery_otp,'') AS delivery_otp").
 		Where("id = ?", id).Take(&p).Error; err != nil {
-		response.Error(w, http.StatusNotFound, "পার্সেল পাওয়া যায়নি")
+		response.Error(w, http.StatusNotFound, "Parcel not found")
 		return
 	}
 
 	drvID, isDrv := h.lookupDriverID(r.Context(), uid)
 	isAssignedDriver := isDrv && p.DriverID != nil && *p.DriverID == drvID
 	if !isAssignedDriver && !isAdmin {
-		response.Error(w, http.StatusForbidden, "শুধুমাত্র অ্যাসাইনড রাইডার বা অ্যাডমিন পার্সেল স্ট্যাটাস আপডেট করতে পারবে")
+		response.Error(w, http.StatusForbidden, "Only the assigned rider or an admin can update parcel status")
 		return
 	}
 
@@ -730,12 +730,12 @@ func (h *Handler) UpdateParcelStatus(w http.ResponseWriter, r *http.Request) {
 	switch target {
 	case "picked_up":
 		if p.Status != "rider_assigned" {
-			response.Error(w, http.StatusBadRequest, "শুধুমাত্র রাইডার অ্যাসাইনড পার্সেলই Pickup করা যাবে")
+			response.Error(w, http.StatusBadRequest, "Only rider-assigned parcels can be picked up")
 			return
 		}
 		if (isAssignedDriver || !isAdmin) && p.PickupPIN != "" {
 			if strings.TrimSpace(req.PIN) != p.PickupPIN {
-				response.Error(w, http.StatusBadRequest, "Pickup পিন সঠিক নয়! প্রেরকের কাছ থেকে সঠিক ৪-ডিজিট পিন জেনে নিন")
+				response.Error(w, http.StatusBadRequest, "Incorrect pickup PIN. Please get the 4-digit PIN from the sender")
 				return
 			}
 		}
@@ -745,7 +745,7 @@ func (h *Handler) UpdateParcelStatus(w http.ResponseWriter, r *http.Request) {
 
 	case "in_transit":
 		if p.Status != "picked_up" {
-			response.Error(w, http.StatusBadRequest, "Pickup সম্পন্ন হওয়ার পর ইন-ট্রানজিট দেওয়া যাবে")
+			response.Error(w, http.StatusBadRequest, "Parcel can only be marked in-transit after pickup")
 			return
 		}
 		_ = h.db.WithContext(r.Context()).Exec(
@@ -754,7 +754,7 @@ func (h *Handler) UpdateParcelStatus(w http.ResponseWriter, r *http.Request) {
 
 	case "delivered":
 		if p.Status != "picked_up" && p.Status != "in_transit" {
-			response.Error(w, http.StatusBadRequest, "Pickup হওয়ার আগে ডেলিভারি সম্পন্ন করা যাবে না")
+			response.Error(w, http.StatusBadRequest, "Delivery cannot be completed before pickup")
 			return
 		}
 		if (isAssignedDriver || !isAdmin) && p.DeliveryOTP != "" {
@@ -763,7 +763,7 @@ func (h *Handler) UpdateParcelStatus(w http.ResponseWriter, r *http.Request) {
 				provided = strings.TrimSpace(req.PIN)
 			}
 			if provided != p.DeliveryOTP {
-				response.Error(w, http.StatusBadRequest, "ডেলিভারি OTP সঠিক নয়! প্রাপকের কাছ থেকে সঠিক ৪-ডিজিট OTP নিন")
+				response.Error(w, http.StatusBadRequest, "Incorrect delivery OTP. Please get the 4-digit OTP from the receiver")
 				return
 			}
 		}
@@ -785,7 +785,7 @@ func (h *Handler) UpdateParcelStatus(w http.ResponseWriter, r *http.Request) {
 			}
 			return nil
 		}); txErr != nil {
-			response.Error(w, http.StatusInternalServerError, "ডেলিভারি সম্পন্ন করা যায়নি, আবার চেষ্টা করুন")
+			response.Error(w, http.StatusInternalServerError, "Failed to complete delivery, please try again")
 			return
 		}
 		// Shift counters and incentive progress, once per parcel (the first settlement only).
@@ -854,7 +854,7 @@ func (h *Handler) UpdateParcelStatus(w http.ResponseWriter, r *http.Request) {
 
 	case "cancelled":
 		if p.Status != "placed" && p.Status != "rider_assigned" && !isAdmin {
-			response.Error(w, http.StatusBadRequest, "Pickupের পর বাতিল করা যাবে না")
+			response.Error(w, http.StatusBadRequest, "Cannot cancel after pickup")
 			return
 		}
 		if txErr := h.db.WithContext(r.Context()).Transaction(func(tx *gorm.DB) error {
@@ -868,12 +868,12 @@ func (h *Handler) UpdateParcelStatus(w http.ResponseWriter, r *http.Request) {
 			_, err := finance.ReverseParcelSettlement(r.Context(), tx, id, "parcel cancelled")
 			return err
 		}); txErr != nil {
-			response.Error(w, http.StatusInternalServerError, "পার্সেল বাতিল করা যায়নি, আবার চেষ্টা করুন")
+			response.Error(w, http.StatusInternalServerError, "Failed to cancel parcel, please try again")
 			return
 		}
 
 	default:
-		response.Error(w, http.StatusBadRequest, "অবৈধ পার্সেল স্ট্যাটাস")
+		response.Error(w, http.StatusBadRequest, "Invalid parcel status")
 		return
 	}
 
@@ -885,7 +885,7 @@ func (h *Handler) UpdateParcelStatus(w http.ResponseWriter, r *http.Request) {
 	if !isAdmin {
 		stripParcelSecrets(updated)
 	}
-	response.Success(w, http.StatusOK, "পার্সেল স্ট্যাটাস আপডেট হয়েছে", updated)
+	response.Success(w, http.StatusOK, "Parcel status updated", updated)
 }
 
 // ── Super-App Verticals Bookings (moved to verticals_offers.go) ──────

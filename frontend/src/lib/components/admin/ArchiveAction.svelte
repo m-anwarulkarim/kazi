@@ -36,9 +36,7 @@
 	let trigger = $state<HTMLButtonElement>();
 
 	const quickReasons = $derived(
-		bn
-			? ['টেস্ট ডেটা', 'পুরোনো রেকর্ড', 'ভুল এন্ট্রি', 'ডুপ্লিকেট']
-			: ['Test data', 'Old record', 'Entered by mistake', 'Duplicate']
+		['Test data', 'Old record', 'Entered by mistake', 'Duplicate']
 	);
 
 	async function openDialog() {
@@ -58,11 +56,11 @@
 	function friendly(err: unknown): string {
 		const code = err instanceof ApiError ? err.code : undefined;
 		const msg: Record<string, [string, string]> = {
-			not_archivable: ['This is in progress (a rider took it or it is paid). Cancel or finish it first.', 'এটি চলমান (রাইডার নিয়েছেন বা পেমেন্ট হয়েছে)। আগে বাতিল বা সম্পন্ন করুন।'],
-			already_archived: ['It is already archived.', 'এটি ইতিমধ্যে আর্কাইভ করা আছে।'],
-			not_archived: ['It is not in the archive.', 'এটি আর্কাইভে নেই।'],
-			reason_required: ['Please write a short reason.', 'একটি সংক্ষিপ্ত কারণ লিখুন।'],
-			not_found: ['This record no longer exists.', 'রেকর্ডটি আর পাওয়া যাচ্ছে না।']
+			not_archivable: ['This is in progress (a rider took it or it is paid). Cancel or finish it first.', 'This is in progress (a rider took it or it is paid). Cancel or finish it first.'],
+			already_archived: ['It is already archived.', 'It is already archived.'],
+			not_archived: ['It is not in the archive.', 'It is not in the archive.'],
+			reason_required: ['Please write a short reason.', 'Please write a short reason.'],
+			not_found: ['This record no longer exists.', 'This record no longer exists.']
 		};
 		if (code && msg[code]) return bn ? msg[code][1] : msg[code][0];
 		return t('that_did_not_work_please_try_again');
@@ -83,7 +81,7 @@
 				id,
 				reason: reason.trim()
 			});
-			toast.success(archived ? (bn ? `${label} ফিরিয়ে আনা হয়েছে` : `${label} restored`) : bn ? `${label} মুছে ফেলা হয়েছে` : `${label} deleted`);
+			toast.success(archived ? (`${label} restored`) : `${label} deleted`);
 			open = false;
 			onDone();
 		} catch (err) {

@@ -159,7 +159,7 @@
           ><input
             id="c-name"
             bind:value={form.company_name}
-            placeholder="যেমন: Grameen Tech Ltd."
+            placeholder="e.g. Grameen Tech Ltd."
             class="w-full h-11 px-3 rounded-xl border bg-slate-50 text-sm"
           />
         </div>

@@ -121,14 +121,14 @@ export const CELL = 40;
 export const WEEKDAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const;
 
 export const FEATURES: { key: string; en: string; bn: string }[] = [
-	{ key: 'window', en: 'Window', bn: 'জানালার পাশে' },
-	{ key: 'outdoor', en: 'Outdoor', bn: 'বাইরে' },
-	{ key: 'quiet', en: 'Quiet', bn: 'নিরিবিলি' },
-	{ key: 'sofa', en: 'Sofa', bn: 'সোফা' },
-	{ key: 'view', en: 'View', bn: 'ভিউ' },
-	{ key: 'private', en: 'Private', bn: 'প্রাইভেট' },
-	{ key: 'wheelchair', en: 'Wheelchair', bn: 'হুইলচেয়ার' },
-	{ key: 'kids', en: 'Kid-friendly', bn: 'শিশু-বান্ধব' }
+	{ key: 'window', en: 'Window', bn: '' },
+	{ key: 'outdoor', en: 'Outdoor', bn: '' },
+	{ key: 'quiet', en: 'Quiet', bn: '' },
+	{ key: 'sofa', en: 'Sofa', bn: '' },
+	{ key: 'view', en: 'View', bn: '' },
+	{ key: 'private', en: 'Private', bn: '' },
+	{ key: 'wheelchair', en: 'Wheelchair', bn: '' },
+	{ key: 'kids', en: 'Kid-friendly', bn: '' }
 ];
 
 export function featureLabel(key: string, isBn: boolean): string {
@@ -137,18 +137,18 @@ export function featureLabel(key: string, isBn: boolean): string {
 }
 
 export const OBJECT_META: Record<ObjectKind, { en: string; bn: string; w: number; h: number }> = {
-	door: { en: 'Door', bn: 'দরজা', w: 2, h: 1 },
-	window: { en: 'Window', bn: 'জানালা', w: 3, h: 1 },
-	wall: { en: 'Wall', bn: 'দেয়াল', w: 6, h: 1 },
-	toilet: { en: 'Toilet', bn: 'টয়লেট', w: 2, h: 2 },
-	kitchen: { en: 'Kitchen', bn: 'কিচেন', w: 4, h: 2 },
-	counter: { en: 'Counter', bn: 'কাউন্টার', w: 4, h: 1 },
-	cashier: { en: 'Cashier', bn: 'ক্যাশ', w: 2, h: 2 },
-	bar: { en: 'Bar', bn: 'বার', w: 6, h: 1 },
-	pillar: { en: 'Pillar', bn: 'পিলার', w: 1, h: 1 },
-	plant: { en: 'Plant', bn: 'গাছ', w: 1, h: 1 },
-	stairs: { en: 'Stairs', bn: 'সিঁড়ি', w: 2, h: 2 },
-	label: { en: 'Label', bn: 'লেবেল', w: 3, h: 1 }
+	door: { en: 'Door', bn: '', w: 2, h: 1 },
+	window: { en: 'Window', bn: '', w: 3, h: 1 },
+	wall: { en: 'Wall', bn: '', w: 6, h: 1 },
+	toilet: { en: 'Toilet', bn: '', w: 2, h: 2 },
+	kitchen: { en: 'Kitchen', bn: '', w: 4, h: 2 },
+	counter: { en: 'Counter', bn: '', w: 4, h: 1 },
+	cashier: { en: 'Cashier', bn: '', w: 2, h: 2 },
+	bar: { en: 'Bar', bn: '', w: 6, h: 1 },
+	pillar: { en: 'Pillar', bn: '', w: 1, h: 1 },
+	plant: { en: 'Plant', bn: '', w: 1, h: 1 },
+	stairs: { en: 'Stairs', bn: '', w: 2, h: 2 },
+	label: { en: 'Label', bn: '', w: 3, h: 1 }
 };
 
 export type WallStyle = 'solid' | 'round' | 'arch' | 'glass' | 'wood' | 'railing';
@@ -163,22 +163,22 @@ export interface WallPreset {
 }
 
 export const WALL_PRESETS: WallPreset[] = [
-	{ key: 'w_straight', en: 'Wall (6×1)', bn: 'দেয়াল (৬×১)', style: 'solid', w: 6, h: 1 },
-	{ key: 'w_short', en: 'Short (2×1)', bn: 'ছোট দেয়াল (২×১)', style: 'solid', w: 2, h: 1 },
-	{ key: 'w_round', en: 'Round Cabana (4×4)', bn: 'বৃত্তাকার দেয়াল (৪×৪)', style: 'round', w: 4, h: 4 },
-	{ key: 'w_arch', en: 'Curved Arch (5×2)', bn: 'বাঁকানো আর্চ (৫×২)', style: 'arch', w: 5, h: 2 },
-	{ key: 'w_glass', en: 'Glass Partition', bn: 'গ্লাস পার্টিশন', style: 'glass', w: 4, h: 1 },
-	{ key: 'w_wood', en: 'Wood Screen', bn: 'উডেন ডিভাইডার', style: 'wood', w: 4, h: 1 },
-	{ key: 'w_railing', en: 'Low Railing', bn: 'রেইলিং', style: 'railing', w: 4, h: 1 }
+	{ key: 'w_straight', en: 'Wall (6×1)', bn: '', style: 'solid', w: 6, h: 1 },
+	{ key: 'w_short', en: 'Short (2×1)', bn: '', style: 'solid', w: 2, h: 1 },
+	{ key: 'w_round', en: 'Round Cabana (4×4)', bn: '', style: 'round', w: 4, h: 4 },
+	{ key: 'w_arch', en: 'Curved Arch (5×2)', bn: '', style: 'arch', w: 5, h: 2 },
+	{ key: 'w_glass', en: 'Glass Partition', bn: '', style: 'glass', w: 4, h: 1 },
+	{ key: 'w_wood', en: 'Wood Screen', bn: '', style: 'wood', w: 4, h: 1 },
+	{ key: 'w_railing', en: 'Low Railing', bn: '', style: 'railing', w: 4, h: 1 }
 ];
 
 export const WALL_STYLES: { key: WallStyle; tag: string; en: string; bn: string }[] = [
-	{ key: 'solid', tag: '', en: 'Solid Wall', bn: 'সলিড দেয়াল' },
-	{ key: 'round', tag: '#round', en: 'Round / Circle', bn: 'গোল দেয়াল' },
-	{ key: 'arch', tag: '#arch', en: 'Curved / Arch', bn: 'বাঁকানো / আর্চ' },
-	{ key: 'glass', tag: '#glass', en: 'Glass Partition', bn: 'গ্লাস পার্টিশন' },
-	{ key: 'wood', tag: '#wood', en: 'Wood Divider', bn: 'কাঠের পার্টিশন' },
-	{ key: 'railing', tag: '#rail', en: 'Half Railing', bn: 'রেলিং / হাফ-ওয়াল' }
+	{ key: 'solid', tag: '', en: 'Solid Wall', bn: '' },
+	{ key: 'round', tag: '#round', en: 'Round / Circle', bn: '' },
+	{ key: 'arch', tag: '#arch', en: 'Curved / Arch', bn: '' },
+	{ key: 'glass', tag: '#glass', en: 'Glass Partition', bn: '' },
+	{ key: 'wood', tag: '#wood', en: 'Wood Divider', bn: '' },
+	{ key: 'railing', tag: '#rail', en: 'Half Railing', bn: '' }
 ];
 
 const WALL_TAG_RE = /\s*#(round|arch|glass|wood|rail)\b/gi;
@@ -186,11 +186,11 @@ const WALL_TAG_RE = /\s*#(round|arch|glass|wood|rail)\b/gi;
 export function getWallStyle(o: Pick<FloorObject, 'kind' | 'label'>): WallStyle {
 	if (o.kind !== 'wall' || !o.label) return 'solid';
 	const low = o.label.toLowerCase();
-	if (low.includes('#round') || low.includes('style:round') || low.includes('গোল') || low.includes('বৃত্ত')) return 'round';
-	if (low.includes('#arch') || low.includes('style:arch') || low.includes('আর্চ') || low.includes('বাঁকা')) return 'arch';
-	if (low.includes('#glass') || low.includes('style:glass') || low.includes('কাচ') || low.includes('গ্লাস')) return 'glass';
-	if (low.includes('#wood') || low.includes('style:wood') || low.includes('কাঠ') || low.includes('উডেন')) return 'wood';
-	if (low.includes('#rail') || low.includes('style:railing') || low.includes('রেইলিং')) return 'railing';
+	if (low.includes('#round') || low.includes('style:round')) return 'round';
+	if (low.includes('#arch') || low.includes('style:arch')) return 'arch';
+	if (low.includes('#glass') || low.includes('style:glass')) return 'glass';
+	if (low.includes('#wood') || low.includes('style:wood')) return 'wood';
+	if (low.includes('#rail') || low.includes('style:railing')) return 'railing';
 	return 'solid';
 }
 
@@ -227,12 +227,12 @@ export function cleanObjectDisplayLabel(o: FloorObject, isBn: boolean): string {
 }
 
 export const STATUS_META: Record<DisplayStatus, { en: string; bn: string; fill: string; stroke: string; text: string }> = {
-	free: { en: 'Free', bn: 'খালি', fill: '#dcfce7', stroke: '#16a34a', text: '#14532d' },
-	reserved: { en: 'Reserved soon', bn: 'রিজার্ভ আছে', fill: '#fef3c7', stroke: '#d97706', text: '#78350f' },
-	seated: { en: 'Seated', bn: 'বসেছে', fill: '#dbeafe', stroke: '#2563eb', text: '#1e3a8a' },
-	ordered: { en: 'Ordered', bn: 'অর্ডার দিয়েছে', fill: '#ede9fe', stroke: '#7c3aed', text: '#4c1d95' },
-	bill: { en: 'Bill requested', bn: 'বিল চেয়েছে', fill: '#ffedd5', stroke: '#ea580c', text: '#7c2d12' },
-	cleaning: { en: 'Needs cleaning', bn: 'পরিষ্কার করতে হবে', fill: '#e2e8f0', stroke: '#64748b', text: '#334155' }
+	free: { en: 'Free', bn: '', fill: '#dcfce7', stroke: '#16a34a', text: '#14532d' },
+	reserved: { en: 'Reserved soon', bn: '', fill: '#fef3c7', stroke: '#d97706', text: '#78350f' },
+	seated: { en: 'Seated', bn: '', fill: '#dbeafe', stroke: '#2563eb', text: '#1e3a8a' },
+	ordered: { en: 'Ordered', bn: '', fill: '#ede9fe', stroke: '#7c3aed', text: '#4c1d95' },
+	bill: { en: 'Bill requested', bn: '', fill: '#ffedd5', stroke: '#ea580c', text: '#7c2d12' },
+	cleaning: { en: 'Needs cleaning', bn: '', fill: '#e2e8f0', stroke: '#64748b', text: '#334155' }
 };
 
 export interface TablePreset {
@@ -244,17 +244,17 @@ export interface TablePreset {
 }
 
 export const TABLE_PRESETS: TablePreset[] = [
-	{ key: 'r2', en: '2 · Round', bn: '২ · গোল', shape: 'round', capacity: 2 },
-	{ key: 's2', en: '2 · Square', bn: '২ · চারকোনা', shape: 'square', capacity: 2 },
-	{ key: 's4', en: '4 · Square', bn: '৪ · চারকোনা', shape: 'square', capacity: 4 },
-	{ key: 'r4', en: '4 · Round', bn: '৪ · গোল', shape: 'round', capacity: 4 },
-	{ key: 'r6', en: '6 · Round', bn: '৬ · গোল', shape: 'round', capacity: 6 },
-	{ key: 'x6', en: '6 · Long', bn: '৬ · লম্বা', shape: 'rect', capacity: 6 },
-	{ key: 'x8', en: '8 · Long', bn: '৮ · লম্বা', shape: 'rect', capacity: 8 },
-	{ key: 'x10', en: '10 · Long', bn: '১০ · লম্বা', shape: 'rect', capacity: 10 },
-	{ key: 'b4', en: '4 · Booth', bn: '৪ · বুথ', shape: 'booth', capacity: 4 },
-	{ key: 'b6', en: '6 · Booth', bn: '৬ · বুথ', shape: 'booth', capacity: 6 },
-	{ key: 'bar', en: 'Bar stool', bn: 'বার স্টুল', shape: 'bar', capacity: 1 }
+	{ key: 'r2', en: '2 · Round', bn: '', shape: 'round', capacity: 2 },
+	{ key: 's2', en: '2 · Square', bn: '', shape: 'square', capacity: 2 },
+	{ key: 's4', en: '4 · Square', bn: '', shape: 'square', capacity: 4 },
+	{ key: 'r4', en: '4 · Round', bn: '', shape: 'round', capacity: 4 },
+	{ key: 'r6', en: '6 · Round', bn: '', shape: 'round', capacity: 6 },
+	{ key: 'x6', en: '6 · Long', bn: '', shape: 'rect', capacity: 6 },
+	{ key: 'x8', en: '8 · Long', bn: '', shape: 'rect', capacity: 8 },
+	{ key: 'x10', en: '10 · Long', bn: '', shape: 'rect', capacity: 10 },
+	{ key: 'b4', en: '4 · Booth', bn: '', shape: 'booth', capacity: 4 },
+	{ key: 'b6', en: '6 · Booth', bn: '', shape: 'booth', capacity: 6 },
+	{ key: 'bar', en: 'Bar stool', bn: '', shape: 'bar', capacity: 1 }
 ];
 
 /** Mirrors the server's fpSizeFor so new tables look the same as quick-setup ones. */
@@ -332,7 +332,7 @@ export function nextCode(areas: FloorArea[]): string {
 	return `T-${String(max + 1).padStart(2, '0')}`;
 }
 
-/** Server messages are "English | বাংলা"; show the half matching the UI language. */
+/** Server messages are "English | Bangla"; show the half matching the UI language. */
 export function pickLang(message: string | undefined, isBn: boolean): string {
 	if (!message) return '';
 	const parts = message.split(' | ');

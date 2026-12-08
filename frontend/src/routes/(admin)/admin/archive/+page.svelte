@@ -33,8 +33,8 @@
 		{ id: 'order' as ArchiveEntity, label: t('admin_nav_orders'), icon: ShoppingBag },
 		{ id: 'ride' as ArchiveEntity, label: t('rides'), icon: Car },
 		{ id: 'parcel' as ArchiveEntity, label: t('parcels_38'), icon: Package },
-		{ id: 'service' as ArchiveEntity, label: bn ? 'সার্ভিস বুকিং' : 'Services', icon: Sparkles },
-		{ id: 'product' as ArchiveEntity, label: bn ? 'প্রোডাক্ট' : 'Products', icon: Utensils },
+		{ id: 'service' as ArchiveEntity, label: 'Services', icon: Sparkles },
+		{ id: 'product' as ArchiveEntity, label: 'Products', icon: Utensils },
 		{ id: 'merchant_application' as ArchiveEntity, label: t('merchant_applications'), icon: Store },
 		{ id: 'rider_application' as ArchiveEntity, label: t('rider_applications'), icon: Bike }
 	]);
@@ -98,17 +98,17 @@
 		eraseBusy = true;
 		try {
 			await api.delete('/admin/archive', { entity_type: type, id: row.id });
-			toast.success(bn ? `${row.ref} স্থায়ীভাবে মুছে ফেলা হয়েছে` : `${row.ref} deleted for good`);
+			toast.success(`${row.ref} deleted for good`);
 			erasing = null;
 			await load();
 		} catch (err) {
 			const code = err instanceof ApiError ? err.code : undefined;
 			toast.error(
 				code === 'delete_blocked'
-					? bn ? 'এতে পেমেন্ট, হিসাব বা রিভিউয়ের ইতিহাস আছে, তাই স্থায়ীভাবে মুছা যায় না। এটি আর্কাইভেই থাকবে।' : 'It has payment, accounting or review history, so it cannot be erased. It stays in the archive.'
+					? 'It has payment, accounting or review history, so it cannot be erased. It stays in the archive.'
 					: code === 'super_admin_only'
-						? bn ? 'শুধু সুপার অ্যাডমিন স্থায়ীভাবে মুছতে পারেন।' : 'Only a super admin can delete for good.'
-						: bn ? 'মুছা যায়নি। আবার চেষ্টা করুন।' : 'Could not delete. Please try again.'
+						? 'Only a super admin can delete for good.'
+						: 'Could not delete. Please try again.'
 			);
 			erasing = null;
 		} finally {
@@ -125,23 +125,21 @@
 </script>
 
 <svelte:head>
-	<title>{bn ? 'আর্কাইভ' : 'Archive'} | KAZI Admin</title>
+	<title>{'Archive'} | KAZI Admin</title>
 </svelte:head>
 
 <div class="mx-auto max-w-6xl space-y-5">
 	<div>
 		<h1 class="flex items-center gap-2 text-2xl font-black tracking-tight text-slate-900 dark:text-white">
-			<Archive class="h-6 w-6 text-[#5B4DFF]" aria-hidden="true" />{bn ? 'আর্কাইভ' : 'Archive'}
+			<Archive class="h-6 w-6 text-[#5B4DFF]" aria-hidden="true" />{'Archive'}
 		</h1>
 		<p class="mt-1 text-xs text-slate-500">
-			{bn
-				? 'আর্কাইভ করা সব রেকর্ড এখানে থাকে। কিছুই মুছে যায়নি। ফিরিয়ে আনা যায় শুধু এখান থেকেই।'
-				: 'Everything you archived lives here. Nothing was deleted. This is the only place to restore from.'}
-			{#if grandTotal > 0}<span class="font-bold text-slate-700 dark:text-slate-300"> · {bn ? `মোট ${grandTotal}টি` : `${grandTotal} in total`}</span>{/if}
+			{'Everything you archived lives here. Nothing was deleted. This is the only place to restore from.'}
+			{#if grandTotal > 0}<span class="font-bold text-slate-700 dark:text-slate-300"> · {`${grandTotal} in total`}</span>{/if}
 		</p>
 	</div>
 
-	<div class="flex flex-wrap gap-2" role="tablist" aria-label={bn ? 'রেকর্ডের ধরন' : 'Record type'}>
+	<div class="flex flex-wrap gap-2" role="tablist" aria-label={'Record type'}>
 		{#each tabs as tab (tab.id)}
 			{@const Icon = tab.icon}
 			<button
@@ -169,36 +167,36 @@
 						type="search"
 						bind:value={q}
 						oninput={onSearch}
-						placeholder={bn ? 'নাম বা রেফারেন্স দিয়ে খুঁজুন…' : 'Search by name or reference…'}
-						aria-label={bn ? 'আর্কাইভে খুঁজুন' : 'Search the archive'}
+						placeholder={'Search by name or reference…'}
+						aria-label={'Search the archive'}
 						class="h-9 w-full rounded-xl border border-slate-200 bg-slate-50 pl-9 pr-3 text-xs focus:border-[#5B4DFF] focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/20 dark:border-slate-700 dark:bg-slate-800"
 					/>
 				</div>
 			</div>
 
 			{#if loading && rows.length === 0}
-				<div class="flex items-center justify-center gap-2 py-16 text-sm text-slate-400" role="status"><Loader2 class="h-4 w-4 animate-spin" aria-hidden="true" />{bn ? 'লোড হচ্ছে…' : 'Loading…'}</div>
+				<div class="flex items-center justify-center gap-2 py-16 text-sm text-slate-400" role="status"><Loader2 class="h-4 w-4 animate-spin" aria-hidden="true" />{'Loading…'}</div>
 			{:else if failed}
 				<div class="py-14 text-center text-sm text-rose-600" role="alert">
-					{bn ? 'আর্কাইভ লোড করা যায়নি।' : 'Could not load the archive.'}
-					<button type="button" onclick={load} class="ml-1 cursor-pointer font-bold underline">{bn ? 'আবার চেষ্টা করুন' : 'Try again'}</button>
+					{'Could not load the archive.'}
+					<button type="button" onclick={load} class="ml-1 cursor-pointer font-bold underline">{'Try again'}</button>
 				</div>
 			{:else if rows.length === 0}
 				<div class="py-16 text-center">
 					<Archive class="mx-auto mb-2 h-8 w-8 text-slate-300" aria-hidden="true" />
-					<p class="text-sm font-bold text-slate-600 dark:text-slate-300">{q ? (bn ? 'কিছু পাওয়া যায়নি' : 'Nothing found') : bn ? 'এই ধরনে কিছু আর্কাইভ করা নেই' : 'Nothing archived here'}</p>
-					<p class="mt-1 text-xs text-slate-400">{bn ? 'অর্ডার, বুকিংস বা আবেদনের তালিকা থেকে "আর্কাইভ" চাপলে এখানে আসবে।' : 'Records you archive from the order, booking or application lists show up here.'}</p>
+					<p class="text-sm font-bold text-slate-600 dark:text-slate-300">{q ? ('Nothing found') : 'Nothing archived here'}</p>
+					<p class="mt-1 text-xs text-slate-400">{'Records you archive from the order, booking or application lists show up here.'}</p>
 				</div>
 			{:else}
 				<div class="overflow-x-auto">
 					<table class="w-full min-w-[720px] text-left text-xs">
 						<thead class="bg-slate-50/80 text-[11px] uppercase tracking-wider text-slate-500 dark:bg-slate-800/50">
 							<tr>
-								<th class="px-4 py-2.5 font-bold">{bn ? 'রেকর্ড' : 'Record'}</th>
-								<th class="px-4 py-2.5 font-bold">{bn ? 'অবস্থা' : 'Status'}</th>
-								<th class="px-4 py-2.5 font-bold">{bn ? 'আর্কাইভ করেছেন' : 'Archived by'}</th>
-								<th class="px-4 py-2.5 font-bold">{bn ? 'কারণ' : 'Reason'}</th>
-								<th class="px-4 py-2.5 text-right font-bold"><span class="sr-only">{bn ? 'কাজ' : 'Action'}</span></th>
+								<th class="px-4 py-2.5 font-bold">{'Record'}</th>
+								<th class="px-4 py-2.5 font-bold">{'Status'}</th>
+								<th class="px-4 py-2.5 font-bold">{'Archived by'}</th>
+								<th class="px-4 py-2.5 font-bold">{'Reason'}</th>
+								<th class="px-4 py-2.5 text-right font-bold"><span class="sr-only">{'Action'}</span></th>
 							</tr>
 						</thead>
 						<tbody class="divide-y divide-slate-100 dark:divide-slate-800">
@@ -222,9 +220,9 @@
 													type="button"
 													onclick={() => (erasing = row)}
 													class="inline-flex h-7 cursor-pointer items-center rounded-xl border border-rose-200 px-2 text-[11px] font-bold text-rose-600 hover:bg-rose-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400"
-													aria-label={(bn ? 'স্থায়ীভাবে মুছুন: ' : 'Delete for good: ') + row.ref}
+													aria-label={('Delete for good: ') + row.ref}
 												>
-													{bn ? 'স্থায়ীভাবে মুছুন' : 'Delete for good'}
+													{'Delete for good'}
 												</button>
 											{/if}
 										</div>
@@ -237,10 +235,10 @@
 
 				{#if total > PAGE}
 					<div class="flex items-center justify-between border-t border-slate-100 p-3 text-xs dark:border-slate-800">
-						<span class="text-slate-500">{bn ? `${offset + 1}–${Math.min(offset + PAGE, total)} / মোট ${total}` : `${offset + 1}–${Math.min(offset + PAGE, total)} of ${total}`}</span>
+						<span class="text-slate-500">{`${offset + 1}–${Math.min(offset + PAGE, total)} of ${total}`}</span>
 						<div class="flex gap-2">
-							<button type="button" disabled={offset === 0} onclick={() => { offset = Math.max(0, offset - PAGE); void load(); }} class="h-8 cursor-pointer rounded-lg border border-slate-200 px-3 font-bold disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700">{bn ? 'আগের' : 'Previous'}</button>
-							<button type="button" disabled={offset + PAGE >= total} onclick={() => { offset += PAGE; void load(); }} class="h-8 cursor-pointer rounded-lg border border-slate-200 px-3 font-bold disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700">{bn ? 'পরের' : 'Next'}</button>
+							<button type="button" disabled={offset === 0} onclick={() => { offset = Math.max(0, offset - PAGE); void load(); }} class="h-8 cursor-pointer rounded-lg border border-slate-200 px-3 font-bold disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700">{'Previous'}</button>
+							<button type="button" disabled={offset + PAGE >= total} onclick={() => { offset += PAGE; void load(); }} class="h-8 cursor-pointer rounded-lg border border-slate-200 px-3 font-bold disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700">{'Next'}</button>
 						</div>
 					</div>
 				{/if}
@@ -251,17 +249,15 @@
 
 <ConfirmDialog
 	open={erasing !== null}
-	title={bn ? 'স্থায়ীভাবে মুছবেন?' : 'Delete for good?'}
+	title={'Delete for good?'}
 	tone="danger"
-	confirmLabel={bn ? 'হ্যাঁ, চিরতরে মুছুন' : 'Yes, delete forever'}
+	confirmLabel={'Yes, delete forever'}
 	busy={eraseBusy}
 	onconfirm={erase}
 	oncancel={() => (erasing = null)}
 >
 	<p>
 		<b>{erasing?.ref}</b>
-		{bn
-			? 'চিরতরে মুছে যাবে, এর আইটেম ও স্ট্যাটাস-ইতিহাসসহ। এটি আর ফেরানো যাবে না। যে রেকর্ডে পেমেন্ট, হিসাব বা রিভিউয়ের ইতিহাস আছে তা সিস্টেম নিজেই মুছতে দেবে না।'
-			: 'will be erased forever, with its items and status history. This cannot be undone. Records that have payment, accounting or review history are refused by the system.'}
+		{'will be erased forever, with its items and status history. This cannot be undone. Records that have payment, accounting or review history are refused by the system.'}
 	</p>
 </ConfirmDialog>

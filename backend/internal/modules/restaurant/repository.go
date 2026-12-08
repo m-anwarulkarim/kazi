@@ -298,7 +298,7 @@ func (r *restaurantRepository) withUncategorized(ctx context.Context, merchantID
 	if len(uncategorized) == 0 {
 		return categories, nil
 	}
-	nameBn := "অন্যান্য"
+	nameBn := ""
 	return append(categories, models.ProductCategory{
 		ID:         uuid.Nil,
 		MerchantID: merchantID,

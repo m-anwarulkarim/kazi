@@ -40,30 +40,30 @@
 	// issue, not worth an extra authenticated round trip on every widget mount across every panel.
 	const REWARD_COPY: Record<Props['role'], { bn: string; en: string }> = {
 		customer: {
-			bn: 'বন্ধু জয়েন করে প্রথম অর্ডার সম্পন্ন করলে আপনি ৫০ পয়েন্ট পাবেন',
+			bn: '',
 			en: 'Get 50 points once your friend completes their first order'
 		},
 		rider: {
-			bn: 'বন্ধু রাইডার হিসেবে জয়েন করলে আপনি ৳৩০০ বোনাস পাবেন',
+			bn: '',
 			en: 'Get ৳300 bonus once your friend joins as a rider'
 		},
 		merchant: {
-			bn: 'বন্ধুর দোকান জয়েন করলে আপনি বোনাস পাবেন (অ্যাডমিন থেকে পরিশোধিত)',
+			bn: '',
 			en: "Get a bonus once your friend's shop joins (paid out by admin)"
 		}
 	};
 
 	const SHARE_TEXT: Record<Props['role'], { bn: string; en: string }> = {
 		customer: {
-			bn: 'আমার সাথে KAZI-তে জয়েন করো, খাবার-পার্সেল-রাইড সব একই অ্যাপে!',
+			bn: '',
 			en: 'Join me on KAZI — food, parcels, rides, all in one app!'
 		},
 		rider: {
-			bn: 'KAZI-তে রাইডার হিসেবে জয়েন করো, আমার রেফারেল লিংক দিয়ে!',
+			bn: '',
 			en: 'Join KAZI as a rider with my invite link!'
 		},
 		merchant: {
-			bn: 'তোমার দোকান KAZI-তে অনলাইনে নিয়ে এসো — আমার রেফারেল লিংক দিয়ে জয়েন করো!',
+			bn: '',
 			en: "Bring your shop online on KAZI — join with my invite link!"
 		}
 	};

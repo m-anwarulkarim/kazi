@@ -1,5 +1,5 @@
 // Package money provides currency-aware formatting shared across admin/finance
-// handlers that used to hardcode the Bangladeshi Taka symbol (৳) directly.
+// handlers that used to hardcode the BDT / Taka symbol directly.
 // ToPaisa/FromPaisa-style subunit conversion is intentionally left alone in
 // admin/order/payment (triplicated but harmless: paisa and pence are both
 // 1/100 subunits, so the existing int64(f*100) logic is correct for GBP too).
@@ -8,7 +8,7 @@ package money
 import "fmt"
 
 var currencySymbols = map[string]string{
-	"BDT": "৳",
+	"BDT": "\u09f3",
 	"GBP": "£",
 	"USD": "$",
 	"EUR": "€",

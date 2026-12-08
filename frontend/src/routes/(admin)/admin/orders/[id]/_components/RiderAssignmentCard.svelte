@@ -47,7 +47,7 @@
     }
   }
 
-  /** API messages are "English | বাংলা" — show the half matching the UI language. */
+  /** API messages are "English | Bangla" — show the half matching the UI language. */
   function pickLang(msg?: string | null): string {
     if (!msg) return "";
     const parts = msg.split(" | ");
@@ -167,9 +167,7 @@
           {@const load = drv.active_total ?? 0}
           {@const maxCap = drv.max_capacity ?? 3}
           {@const avail = drv.available_capacity ?? Math.max(0, maxCap - load)}
-          {@const capText = i18n.isBangla
-            ? `[ক্যাপাসিটি: ${formatNumber(load)}/${formatNumber(maxCap)}${avail > 0 ? ` · ${formatNumber(avail)}টি খালি` : " · ফুল"}]`
-            : `[Cap: ${load}/${maxCap}${avail > 0 ? ` · ${avail} free` : " · full"}]`}
+          {@const capText = `[Cap: ${load}/${maxCap}${avail > 0 ? ` · ${avail} free` : " · full"}]`}
           <option value={drv.id} disabled={drv.assignable === false}>
             {drv.status === "online"
               ? "● [Online]"

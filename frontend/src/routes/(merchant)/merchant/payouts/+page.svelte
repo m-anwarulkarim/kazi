@@ -142,9 +142,7 @@
 			}
 			return {
 				tone: 'ok',
-				text: i18n.isBangla
-					? `প্রসেসিং ফি: ${estimatedFeePaisa > 0 ? formatMoney(estimatedFeePaisa) : '৳০'} • নেট প্রাপ্য: ${formatMoney(estimatedNetPaisa)}`
-					: `Processing fee: ${estimatedFeePaisa > 0 ? formatMoney(estimatedFeePaisa) : '৳0'} • Net receivable: ${formatMoney(estimatedNetPaisa)}`
+				text: `Processing fee: ${estimatedFeePaisa > 0 ? formatMoney(estimatedFeePaisa) : '৳0'} • Net receivable: ${formatMoney(estimatedNetPaisa)}`
 			};
 		}
 	);

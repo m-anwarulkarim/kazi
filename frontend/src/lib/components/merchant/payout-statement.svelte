@@ -169,7 +169,7 @@
 
 <div class="p-4 sm:p-5 space-y-4">
 	<div class="flex flex-wrap items-center gap-2">
-		{#each [{ k: '7', bn: '৭ দিন', en: 'Last 7 days' }, { k: '30', bn: '৩০ দিন', en: 'Last 30 days' }, { k: 'month', bn: 'এই মাস', en: 'This month' }, { k: 'custom', bn: 'কাস্টম', en: 'Custom' }] as p (p.k)}
+		{#each [{ k: '7', bn: '', en: 'Last 7 days' }, { k: '30', bn: '', en: 'Last 30 days' }, { k: 'month', bn: '', en: 'This month' }, { k: 'custom', bn: '', en: 'Custom' }] as p (p.k)}
 			<button
 				type="button"
 				onclick={() => setPreset(p.k as typeof preset)}

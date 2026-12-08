@@ -16,10 +16,10 @@
 	let audioEl: HTMLAudioElement | null = null;
 
 	const DECLINE_REASONS = [
-		{ value: 'busy', label: 'ব্যস্ত আছি / Busy' },
-		{ value: 'vehicle_issue', label: 'গাড়িতে সমস্যা / Vehicle issue' },
-		{ value: 'too_far', label: 'অনেক দূরে / Too far' },
-		{ value: 'personal', label: 'ব্যক্তিগত কারণ / Personal reason' }
+		{ value: 'busy', label: 'Busy' },
+		{ value: 'vehicle_issue', label: 'Vehicle issue' },
+		{ value: 'too_far', label: 'Too far' },
+		{ value: 'personal', label: 'Personal reason' }
 	];
 
 	function handleWsMessage(e: CustomEvent) {
@@ -156,30 +156,30 @@
 
 			<h2 class="ring-title inline-flex items-center justify-center gap-2">
 				<Car class="w-5 h-5" />
-				<span>নতুন রাইড!</span>
+				<span>New Ride!</span>
 			</h2>
 
 			<div class="ride-info">
 				<div class="info-row">
-					<span class="label inline-flex items-center gap-1"><MapPin class="w-3.5 h-3.5" /> পিকআপ</span>
+					<span class="label inline-flex items-center gap-1"><MapPin class="w-3.5 h-3.5" /> Pickup</span>
 					<span class="value">{rideData.pickup_address || 'Pickup'}</span>
 				</div>
 				<div class="info-row">
-					<span class="label inline-flex items-center gap-1"><Flag class="w-3.5 h-3.5" /> ড্রপঅফ</span>
+					<span class="label inline-flex items-center gap-1"><Flag class="w-3.5 h-3.5" /> Dropoff</span>
 					<span class="value">{rideData.dropoff_address || 'Destination'}</span>
 				</div>
 				<div class="info-stats">
 					<div class="stat">
 						<span class="stat-value">৳{Math.round((parseInt(rideData.total_fare ?? '0') || 0) / 100)}</span>
-						<span class="stat-label">ভাড়া</span>
+						<span class="stat-label">Fare</span>
 					</div>
 					<div class="stat">
-						<span class="stat-value">{rideData.distance_km ?? '?'} কিমি</span>
-						<span class="stat-label">দূরত্ব</span>
+						<span class="stat-value">{rideData.distance_km ?? '?'} km</span>
+						<span class="stat-label">Distance</span>
 					</div>
 					<div class="stat">
 						<span class="stat-value">{rideData.vehicle_type || '—'}</span>
-						<span class="stat-label">গাড়ির ধরন</span>
+						<span class="stat-label">Vehicle Type</span>
 					</div>
 				</div>
 			</div>
@@ -204,7 +204,7 @@
 		{#if showDeclineModal}
 			<div class="decline-modal">
 				<div class="decline-card">
-					<h3>কেন Decline করছেন?</h3>
+					<h3>Why are you declining?</h3>
 					<div class="reason-options">
 						{#each DECLINE_REASONS as reason}
 							<button
@@ -217,13 +217,13 @@
 						{/each}
 					</div>
 					<div class="decline-actions">
-						<button class="btn-cancel" onclick={() => (showDeclineModal = false)}>বাতিল</button>
+						<button class="btn-cancel" onclick={() => (showDeclineModal = false)}>Cancel</button>
 						<button
 							class="btn-submit"
 							onclick={submitDecline}
 							disabled={!declineReason || submitting}
 						>
-							{submitting ? '...' : 'জমা দিন'}
+							{submitting ? '...' : 'Submit'}
 						</button>
 					</div>
 				</div>

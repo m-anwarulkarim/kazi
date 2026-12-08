@@ -83,7 +83,7 @@ func (h *Handler) UpdateAdminReferralRule(w http.ResponseWriter, r *http.Request
 	id, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
 		dispatchCoreFail(w, "update referral rule", dispatchCoreErr(http.StatusBadRequest, "invalid_request",
-			"Invalid rule ID", "সঠিক রুল আইডি দিন"))
+			"Invalid rule ID", ""))
 		return
 	}
 	var req struct {
@@ -108,7 +108,7 @@ func (h *Handler) MarkAdminReferralPaid(w http.ResponseWriter, r *http.Request) 
 	id, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
 		dispatchCoreFail(w, "mark referral paid", dispatchCoreErr(http.StatusBadRequest, "invalid_request",
-			"Invalid referral ID", "সঠিক রেফারেল আইডি দিন"))
+			"Invalid referral ID", ""))
 		return
 	}
 

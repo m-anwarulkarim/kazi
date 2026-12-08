@@ -68,11 +68,11 @@ export interface FeeEstimate {
 
 /** Progress steps of an active request, in order. */
 export const STEPS: Array<{ key: string; en: string; bn: string }> = [
-	{ key: 'placed', en: 'Finding', bn: 'খোঁজা' },
-	{ key: 'rider_assigned', en: 'Confirmed', bn: 'নিশ্চিত' },
-	{ key: 'picked_up', en: 'Picked up', bn: 'পিকআপ' },
-	{ key: 'in_transit', en: 'On the way', bn: 'পথে' },
-	{ key: 'delivered', en: 'Delivered', bn: 'ডেলিভারি' }
+	{ key: 'placed', en: 'Finding', bn: '' },
+	{ key: 'rider_assigned', en: 'Confirmed', bn: '' },
+	{ key: 'picked_up', en: 'Picked up', bn: '' },
+	{ key: 'in_transit', en: 'On the way', bn: '' },
+	{ key: 'delivered', en: 'Delivered', bn: '' }
 ];
 
 export function stepIndex(status: string): number {
@@ -99,7 +99,7 @@ export function vehicleLabel(vehicleType: string): string {
 }
 
 export function km(n: number): string {
-	return i18n.isBangla ? `${formatNumber(n.toFixed(1))} কিমি` : `${n.toFixed(1)} km`;
+	return `${n.toFixed(1)} km`;
 }
 
 export function statusBadge(s: string): { label: string; cls: string } {
@@ -124,7 +124,7 @@ export function statusBadge(s: string): { label: string; cls: string } {
 export async function copy(value: string, label: string) {
 	try {
 		await navigator.clipboard.writeText(value);
-		toast.success(tr(`${label} copied`, `${label} কপি হয়েছে`));
+		toast.success(`${label} copied`);
 	} catch {
 		toast.error(t('could_not_copy_select_and_copy_it_manually'));
 	}
@@ -149,10 +149,7 @@ export function smsLink(phone: string, text: string): string {
 /** Message the merchant sends to the customer so they have the delivery OTP ready. */
 export function otpMessage(storeName: string, otp: string, tracking: string): string {
 	const store = storeName || 'KAZI';
-	return tr(
-		`Your delivery OTP from ${store}: ${otp}. Tell it to the KAZI rider only when you receive the parcel. Tracking #${tracking}`,
-		`${store} থেকে আপনার ডেলিভারি ওটিপি: ${otp}। পার্সেল হাতে পেলে শুধু KAZI রাইডারকে এটি বলুন। ট্র্যাকিং #${tracking}`
-	);
+	return `Your delivery OTP from ${store}: ${otp}. Tell it to the KAZI rider only when you receive the parcel. Tracking #${tracking}`;
 }
 
 // ---------------------------------------------------------------- config & saved data

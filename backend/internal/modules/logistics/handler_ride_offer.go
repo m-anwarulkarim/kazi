@@ -60,7 +60,7 @@ func (h *LogisticsHandler) DeclineRideOffer(w http.ResponseWriter, r *http.Reque
 		Reason string `json:"reason"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Reason == "" {
-		response.Error(w, http.StatusBadRequest, "কারণ উল্লেখ করুন | Reason is required")
+		response.Error(w, http.StatusBadRequest, "Reason is required")
 		return
 	}
 
@@ -97,7 +97,7 @@ func (h *LogisticsHandler) CancelRideWithPenalty(w http.ResponseWriter, r *http.
 		Reason string `json:"reason"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Reason == "" {
-		response.Error(w, http.StatusBadRequest, "বাতিলের কারণ উল্লেখ করুন | Cancellation reason is required")
+		response.Error(w, http.StatusBadRequest, "Cancellation reason is required")
 		return
 	}
 

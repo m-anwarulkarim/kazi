@@ -156,10 +156,10 @@ func (h *Handler) ToggleAdminSmartTriggers(w http.ResponseWriter, r *http.Reques
 	}
 
 	val := "false"
-	msg := "স্মার্ট আবহাওয়া ও সময় নোটিফিকেশন বন্ধ করা হয়েছে"
+	msg := "Smart weather and time notifications disabled"
 	if req.Enabled {
 		val = "true"
-		msg = "স্মার্ট আবহাওয়া ও সময় নোটিফিকেশন চালু করা হয়েছে!"
+		msg = "Smart weather and time notifications enabled!"
 	}
 
 	if err := h.db.WithContext(r.Context()).Exec(`
@@ -191,7 +191,7 @@ func (h *Handler) SaveAdminSmartTriggersConfig(w http.ResponseWriter, r *http.Re
 		RainThresholdMM *float64 `json:"rain_threshold_mm"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		response.Error(w, http.StatusBadRequest, "অবৈধ কনফিগারেশন ডেটা")
+		response.Error(w, http.StatusBadRequest, "Invalid configuration data")
 		return
 	}
 
@@ -203,56 +203,56 @@ func (h *Handler) SaveAdminSmartTriggersConfig(w http.ResponseWriter, r *http.Re
 	updates := []kv{}
 	if req.MaxPerDay != nil {
 		if *req.MaxPerDay < 1 || *req.MaxPerDay > 20 {
-			response.Error(w, http.StatusBadRequest, "দৈনিক সর্বোচ্চ নোটিফিকেশন ১ থেকে ২০-এর মধ্যে হতে হবে")
+			response.Error(w, http.StatusBadRequest, "Max notifications per day must be between 1 and 20")
 			return
 		}
 		updates = append(updates, kv{"smart_notif.max_per_day", strconv.Itoa(*req.MaxPerDay), "Max smart notifications per user per day"})
 	}
 	if req.CooldownHours != nil {
 		if *req.CooldownHours < 1 || *req.CooldownHours > 24 {
-			response.Error(w, http.StatusBadRequest, "কুলডাউন ১ থেকে ২৪ ঘণ্টার মধ্যে হতে হবে")
+			response.Error(w, http.StatusBadRequest, "Cooldown must be between 1 and 24 hours")
 			return
 		}
 		updates = append(updates, kv{"smart_notif.cooldown_hours", strconv.Itoa(*req.CooldownHours), "Minimum cooldown hours between smart notifications"})
 	}
 	if req.QuietStartHour != nil {
 		if *req.QuietStartHour < 0 || *req.QuietStartHour > 23 {
-			response.Error(w, http.StatusBadRequest, "Quiet Start ঘণ্টা ০ থেকে ২৩-এর মধ্যে হতে হবে")
+			response.Error(w, http.StatusBadRequest, "Quiet Start hour must be between 0 and 23")
 			return
 		}
 		updates = append(updates, kv{"smart_notif.quiet_start_hour", strconv.Itoa(*req.QuietStartHour), "Quiet hours start (0-23 BST)"})
 	}
 	if req.QuietEndHour != nil {
 		if *req.QuietEndHour < 0 || *req.QuietEndHour > 23 {
-			response.Error(w, http.StatusBadRequest, "Quiet End ঘণ্টা ০ থেকে ২৩-এর মধ্যে হতে হবে")
+			response.Error(w, http.StatusBadRequest, "Quiet End hour must be between 0 and 23")
 			return
 		}
 		updates = append(updates, kv{"smart_notif.quiet_end_hour", strconv.Itoa(*req.QuietEndHour), "Quiet hours end (0-23 BST)"})
 	}
 	if req.HotTempC != nil {
 		if *req.HotTempC < 20 || *req.HotTempC > 50 {
-			response.Error(w, http.StatusBadRequest, "গরম তাপমাত্রা ২০°C থেকে ৫০°C-এর মধ্যে হতে হবে")
+			response.Error(w, http.StatusBadRequest, "Hot temperature must be between 20°C and 50°C")
 			return
 		}
 		updates = append(updates, kv{"smart_notif.hot_temp_c", fmt.Sprintf("%.1f", *req.HotTempC), "Hot weather trigger threshold in Celsius"})
 	}
 	if req.ColdTempC != nil {
 		if *req.ColdTempC < 0 || *req.ColdTempC > 28 {
-			response.Error(w, http.StatusBadRequest, "শীতল তাপমাত্রা ০°C থেকে ২৮°C-এর মধ্যে হতে হবে")
+			response.Error(w, http.StatusBadRequest, "Cold temperature must be between 0°C and 28°C")
 			return
 		}
 		updates = append(updates, kv{"smart_notif.cold_temp_c", fmt.Sprintf("%.1f", *req.ColdTempC), "Cold weather trigger threshold in Celsius"})
 	}
 	if req.RainThresholdMM != nil {
 		if *req.RainThresholdMM < 0.1 || *req.RainThresholdMM > 50 {
-			response.Error(w, http.StatusBadRequest, "বৃষ্টির থ্রেশহোল্ড ০.১ থেকে ৫০ mm-এর মধ্যে হতে হবে")
+			response.Error(w, http.StatusBadRequest, "Rain threshold must be between 0.1 and 50 mm")
 			return
 		}
 		updates = append(updates, kv{"smart_notif.rain_threshold_mm", fmt.Sprintf("%.1f", *req.RainThresholdMM), "Rain trigger threshold in mm"})
 	}
 
 	if len(updates) == 0 {
-		response.Error(w, http.StatusBadRequest, "কোনো পরিবর্তন পাওয়া যায়নি")
+		response.Error(w, http.StatusBadRequest, "No changes detected")
 		return
 	}
 
@@ -273,7 +273,7 @@ func (h *Handler) SaveAdminSmartTriggersConfig(w http.ResponseWriter, r *http.Re
 		eff = h.smartNotif.GetEffectiveConfig(ctx)
 	}
 	h.writeAudit(r, "admin.smart_triggers.update_config", "system_setting", "smart_triggers", eff)
-	response.Success(w, http.StatusOK, "স্মার্ট ট্রিগার কনফিগারেশন সফলভাবে সংরক্ষিত হয়েছে!", eff)
+	response.Success(w, http.StatusOK, "Smart trigger configuration saved successfully!", eff)
 }
 
 func (h *Handler) SimulateAdminSmartTrigger(w http.ResponseWriter, r *http.Request) {
@@ -310,7 +310,7 @@ func (h *Handler) SimulateAdminSmartTrigger(w http.ResponseWriter, r *http.Reque
 			"users_evaluated": res.UsersEvaluated,
 			"sent_count":      res.SentCount,
 		})
-		response.Success(w, http.StatusOK, "সব রিচেবল অপ্ট-ইন ইউজারের কাছে স্মার্ট নোটিফিকেশন পাঠানো হয়েছে!", res)
+		response.Success(w, http.StatusOK, "Smart notifications sent to all reachable opt-in users!", res)
 		return
 	}
 
@@ -324,5 +324,5 @@ func (h *Handler) SimulateAdminSmartTrigger(w http.ResponseWriter, r *http.Reque
 		"trigger":      trigger,
 		"matched_food": preview.MatchedFood,
 	})
-	response.Success(w, http.StatusCreated, "আপনার অ্যাকাউন্টে লাইভ টেস্ট স্মার্ট নোটিফিকেশন পাঠানো হয়েছে!", preview)
+	response.Success(w, http.StatusCreated, "Live test smart notification sent to your account!", preview)
 }

@@ -211,10 +211,10 @@
 	{#if !store.isCreating && store.selectedZoneId}
 		<div class="grid grid-cols-4 gap-0.5 border-b border-slate-100 bg-slate-50/70 p-1 dark:border-slate-800 dark:bg-slate-950/40">
 			{#each [
-				{ id: 'details', en: 'Details', bn: 'তথ্য', icon: SlidersHorizontal },
-				{ id: 'postcodes', en: 'Codes', bn: 'পোস্টকোড', icon: MapPin },
-				{ id: 'return_points', en: 'Hubs', bn: 'হাব', icon: RotateCcw },
-				{ id: 'drivers', en: 'Riders', bn: 'রাইডার', icon: Bike }
+				{ id: 'details', en: 'Details', bn: '', icon: SlidersHorizontal },
+				{ id: 'postcodes', en: 'Codes', bn: '', icon: MapPin },
+				{ id: 'return_points', en: 'Hubs', bn: '', icon: RotateCcw },
+				{ id: 'drivers', en: 'Riders', bn: '', icon: Bike }
 			] as tab}
 				{@const Icon = tab.icon}
 				<button
@@ -243,9 +243,7 @@
 					<span class="flex items-center gap-2 min-w-0">
 						<Bike class="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
 						<span class="truncate">
-							{isBn
-								? `এই জোনে ${formatNumber(store.zoneDrivers.length)} জন রাইডার আছে — ড্র্যাগ করে জোন বদলান`
-								: `${formatNumber(store.zoneDrivers.length)} rider(s) here — open Riders to drag & reassign`}
+							{`${formatNumber(store.zoneDrivers.length)} rider(s) here — open Riders to drag & reassign`}
 						</span>
 					</span>
 					<ArrowRightLeft class="h-3.5 w-3.5 shrink-0" />
@@ -259,10 +257,10 @@
 				</p>
 				<div class="grid grid-cols-4 gap-1.5">
 					{#each [
-						{ id: 'circle', en: 'Circle', bn: 'গোল', icon: Circle },
-						{ id: 'rectangle', en: 'Box', bn: 'চারকোনা', icon: Square },
-						{ id: 'polygon', en: 'Polygon', bn: 'পলিগন', icon: Pentagon },
-						{ id: 'freehand', en: 'Sketch', bn: 'হাতে আঁকা', icon: PenTool }
+						{ id: 'circle', en: 'Circle', bn: '', icon: Circle },
+						{ id: 'rectangle', en: 'Box', bn: '', icon: Square },
+						{ id: 'polygon', en: 'Polygon', bn: '', icon: Pentagon },
+						{ id: 'freehand', en: 'Sketch', bn: '', icon: PenTool }
 					] as dt}
 						{@const Icon = dt.icon}
 						<button
@@ -610,20 +608,18 @@
 					<div class="flex items-center gap-2 rounded-lg border border-emerald-200/70 bg-emerald-50/70 px-2.5 py-2 text-[11px] font-medium text-emerald-800 dark:border-emerald-500/20 dark:bg-emerald-950/30 dark:text-emerald-200">
 						<GripVertical class="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
 						<span>
-							{isBn
-								? 'যেকোনো রাইডার টেনে বাম পাশের অন্য জোনের ওপর ছেড়ে দিন, অথবা ড্রপডাউন থেকে জোন বদলান।'
-								: 'Drag any rider onto a zone in the left sidebar to reassign, or use the quick move menu.'}
+							{'Drag any rider onto a zone in the left sidebar to reassign, or use the quick move menu.'}
 						</span>
 					</div>
 
 					<!-- Riders currently in this zone -->
 					<div class="space-y-1.5">
 						<p class="text-[10px] font-bold tracking-wide text-slate-500 uppercase dark:text-slate-400">
-							{isBn ? `এই জোনে আছে (${formatNumber(inZoneDrivers.length)})` : `In this zone (${formatNumber(inZoneDrivers.length)})`}
+							{`In this zone (${formatNumber(inZoneDrivers.length)})`}
 						</p>
 						{#if inZoneDrivers.length === 0}
 							<p class="rounded-lg border border-dashed border-slate-200 py-3 text-center text-[11px] text-slate-400 dark:border-slate-800">
-								{isBn ? 'এই জোনে এখনো কোনো রাইডার নেই — নিচের তালিকা থেকে যুক্ত করুন' : 'No riders in this zone yet — assign from below'}
+								{'No riders in this zone yet — assign from below'}
 							</p>
 						{:else}
 							{#each inZoneDrivers as drv (drv.id)}
@@ -674,7 +670,7 @@
 										<div class="mt-2 flex items-center gap-1.5 border-t border-slate-100 pt-2 dark:border-slate-800/80">
 											<ArrowRightLeft class="h-3 w-3 shrink-0 text-slate-400" />
 											<select
-												aria-label={isBn ? 'অন্য জোনে সরান' : 'Move to zone'}
+												aria-label={'Move to zone'}
 												disabled={isMovingThis}
 												value={store.selectedZoneId ?? ''}
 												onchange={(e) => {
@@ -686,7 +682,7 @@
 												class="h-7 flex-1 rounded-md border border-slate-200 bg-slate-50 px-2 text-[11px] font-medium text-slate-700 focus:border-emerald-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
 											>
 												<option value={store.selectedZoneId ?? ''}>
-													{isBn ? 'অন্য জোনে সরান...' : 'Move to another zone...'}
+													{'Move to another zone...'}
 												</option>
 												{#each store.zones.filter((z) => z.id !== store.selectedZoneId) as z (z.id)}
 													<option value={z.id}>
@@ -705,7 +701,7 @@
 					{#if otherZoneDrivers.length > 0}
 						<div class="space-y-1.5 border-t border-slate-100 pt-2.5 dark:border-slate-800">
 							<p class="text-[10px] font-bold tracking-wide text-slate-500 uppercase dark:text-slate-400">
-								{isBn ? `অন্যান্য রাইডার (${formatNumber(otherZoneDrivers.length)})` : `Other Riders (${formatNumber(otherZoneDrivers.length)})`}
+								{`Other Riders (${formatNumber(otherZoneDrivers.length)})`}
 							</p>
 							{#each otherZoneDrivers as drv (drv.id)}
 								{@const isMovingThis = store.movingDriverId === drv.id}
@@ -735,7 +731,7 @@
 											onclick={() => store.selectedZoneId && void store.reassignDriverToZone(drv, store.selectedZoneId, isBn)}
 											class="h-7 shrink-0 rounded-lg bg-emerald-600 px-2.5 text-[10px] font-bold text-white hover:bg-emerald-700 disabled:opacity-50 cursor-pointer"
 										>
-											{isMovingThis ? '...' : isBn ? 'এখানে যুক্ত' : 'Assign Here'}
+											{isMovingThis ? '...' : 'Assign Here'}
 										</button>
 									{/if}
 								</div>

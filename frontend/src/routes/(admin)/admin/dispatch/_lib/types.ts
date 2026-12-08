@@ -147,18 +147,18 @@ export function dhakaPresetsFromAreas(areas: readonly AreaPreset[]): DhakaPreset
 }
 
 export const STATUS_CHIPS: { key: StatusFilter; labelBn: string; labelEn: string }[] = [
-	{ key: 'all', labelBn: 'সব', labelEn: 'All' },
-	{ key: 'unassigned', labelBn: 'অ্যাসাইন বাকি', labelEn: 'Unassigned' },
-	{ key: 'active', labelBn: 'অ্যাক্টিভ', labelEn: 'Active' },
-	{ key: 'done', labelBn: 'সম্পন্ন', labelEn: 'Done' },
-	{ key: 'cancelled', labelBn: 'বাতিল', labelEn: 'Cancelled' }
+	{ key: 'all', labelBn: '', labelEn: 'All' },
+	{ key: 'unassigned', labelBn: '', labelEn: 'Unassigned' },
+	{ key: 'active', labelBn: '', labelEn: 'Active' },
+	{ key: 'done', labelBn: '', labelEn: 'Done' },
+	{ key: 'cancelled', labelBn: '', labelEn: 'Cancelled' }
 ];
 
 export const PARCEL_CATEGORIES: Record<string, { bn: string; en: string }> = {
-	document: { bn: 'ডকুমেন্ট', en: 'Document' },
-	food: { bn: 'খাবার', en: 'Food' },
-	electronics: { bn: 'ইলেকট্রনিক্স', en: 'Electronics' },
-	medicine: { bn: 'ওষুধ', en: 'Medicine' },
-	clothing: { bn: 'পোশাক', en: 'Clothing' },
-	other: { bn: 'অন্যান্য', en: 'Other' }
+	document: { bn: '', en: 'Document' },
+	food: { bn: '', en: 'Food' },
+	electronics: { bn: '', en: 'Electronics' },
+	medicine: { bn: '', en: 'Medicine' },
+	clothing: { bn: '', en: 'Clothing' },
+	other: { bn: '', en: 'Other' }
 };

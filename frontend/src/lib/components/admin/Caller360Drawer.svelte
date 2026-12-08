@@ -322,10 +322,10 @@
 					<!-- Navigation Tabs -->
 					<div class="mt-3 grid grid-cols-4 gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-800/80">
 						{#each [
-							{ id: 'overview', en: 'Overview', bn: 'সংক্ষিপ্ত' },
-							{ id: 'orders', en: 'Orders', bn: 'অর্ডার' },
-							{ id: 'stores', en: 'Store/Rider', bn: 'স্টোর/রাইডার' },
-							{ id: 'calls', en: 'Calls', bn: 'কল' }
+							{ id: 'overview', en: 'Overview', bn: '' },
+							{ id: 'orders', en: 'Orders', bn: '' },
+							{ id: 'stores', en: 'Store/Rider', bn: '' },
+							{ id: 'calls', en: 'Calls', bn: '' }
 						] as tItem}
 							<button
 								type="button"

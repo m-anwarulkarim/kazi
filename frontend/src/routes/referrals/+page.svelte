@@ -72,7 +72,7 @@
 				toast.success(t('p4_toast_68323af2'));
 				applyCode = '';
 			} else {
-				toast.error(res.error || 'কোড ব্যবহার করা যায়নি');
+				toast.error(res.error || 'Could not apply code');
 			}
 		} catch {
 			toast.error(t('p4_toast_e2b56036'));
@@ -92,7 +92,7 @@
 </script>
 
 <svelte:head>
-	<title>রেফারেল | KAZI SuperApp</title>
+	<title>Referrals | KAZI SuperApp</title>
 </svelte:head>
 
 <div class="min-h-screen bg-[#04110D] dark:bg-slate-950 py-6 px-4 sm:px-6 lg:px-8">
@@ -105,7 +105,7 @@
 			</a>
 			<h1 class="text-xl font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
 				<Users class="w-5 h-5 text-indigo-500" />
-				রেফারেল প্রোগ্রাম
+				Referral Program
 			</h1>
 		</div>
 
@@ -115,7 +115,7 @@
 			<Card class="rounded-2xl border-0 shadow-lg">
 				<CardContent class="py-12 text-center">
 					<Users class="w-12 h-12 mx-auto text-slate-300 mb-4" />
-					<p class="text-slate-500">রেফারেল দেখতে লগইন করুন</p>
+					<p class="text-slate-500">Log in to view your referrals</p>
 				</CardContent>
 			</Card>
 		{:else}
@@ -127,15 +127,15 @@
 				<div class="grid grid-cols-3 gap-3">
 					<Card class="rounded-xl border-0 shadow-sm dark:bg-slate-900 text-center p-4">
 						<p class="text-2xl font-bold text-indigo-600">{stats.total_referrals}</p>
-						<p class="text-xs text-slate-500 mt-1">মোট রেফারেল</p>
+						<p class="text-xs text-slate-500 mt-1">Total Referrals</p>
 					</Card>
 					<Card class="rounded-xl border-0 shadow-sm dark:bg-slate-900 text-center p-4">
 						<p class="text-2xl font-bold text-emerald-600">{stats.completed_referrals}</p>
-						<p class="text-xs text-slate-500 mt-1">সম্পন্ন</p>
+						<p class="text-xs text-slate-500 mt-1">Completed</p>
 					</Card>
 					<Card class="rounded-xl border-0 shadow-sm dark:bg-slate-900 text-center p-4">
 						<p class="text-2xl font-bold text-amber-600">{stats.total_points_earned}</p>
-						<p class="text-xs text-slate-500 mt-1">অর্জিত পয়েন্ট</p>
+						<p class="text-xs text-slate-500 mt-1">Points Earned</p>
 					</Card>
 				</div>
 			{/if}
@@ -145,14 +145,14 @@
 				<CardHeader class="pb-3">
 					<CardTitle class="text-base font-bold flex items-center gap-2">
 						<Gift class="w-4 h-4 text-pink-500" />
-						রেফারেল কোড ব্যবহার করুন
+						Apply Referral Code
 					</CardTitle>
 				</CardHeader>
 				<CardContent>
 					<div class="flex gap-2">
-						<Input placeholder="কোড লিখুন..." bind:value={applyCode} class="rounded-xl" />
+						<Input placeholder="Enter code..." bind:value={applyCode} class="rounded-xl" />
 						<Button onclick={handleApply} disabled={applying} class="rounded-xl bg-indigo-600 hover:bg-indigo-700 shrink-0">
-							{#if applying}<Loader2 class="w-4 h-4 animate-spin" />{:else}ব্যবহার{/if}
+							{#if applying}<Loader2 class="w-4 h-4 animate-spin" />{:else}Apply{/if}
 						</Button>
 					</div>
 				</CardContent>
@@ -162,7 +162,7 @@
 			{#if referrals.length > 0}
 				<Card class="rounded-2xl border-0 shadow-lg dark:bg-slate-900">
 					<CardHeader class="pb-3">
-						<CardTitle class="text-base font-bold">রেফারেল ইতিহাস</CardTitle>
+						<CardTitle class="text-base font-bold">Referral History</CardTitle>
 					</CardHeader>
 					<CardContent class="space-y-2">
 						{#each referrals as ref}
@@ -176,7 +176,7 @@
 									<p class="text-xs text-slate-400">{formatDate(ref.created_at)}</p>
 								</div>
 								<Badge class="{ref.status === 'completed' ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-600'} text-xs">
-									{ref.status === 'completed' ? 'সম্পন্ন' : 'অপেক্ষমাণ'}
+									{ref.status === 'completed' ? 'Completed' : 'Pending'}
 								</Badge>
 								{#if ref.reward_points > 0}
 									<span class="text-xs font-bold text-amber-600 flex items-center gap-0.5">

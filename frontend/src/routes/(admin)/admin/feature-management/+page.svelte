@@ -39,27 +39,27 @@
 	const FEATURE_GROUPS = [
 		{
 			labelEn: 'Kitchen & Orders',
-			labelBn: 'কিচেন ও অর্ডার',
+			labelBn: '',
 			keys: ['live_kds', 'kanban_kds', 'orders', 'book_rider', 'menu']
 		},
 		{
 			labelEn: 'Dine-In & Floor',
-			labelBn: 'ডাইন-ইন ও ফ্লোর',
+			labelBn: '',
 			keys: ['dine_in', 'floor_live', 'floor_plan']
 		},
 		{
 			labelEn: 'Special',
-			labelBn: 'বিশেষ',
+			labelBn: '',
 			keys: ['prescription_vault', 'returns', 'subscriptions']
 		},
 		{
 			labelEn: 'Marketing & Growth',
-			labelBn: 'মার্কেটিং ও গ্রোথ',
+			labelBn: '',
 			keys: ['reels', 'ads', 'pricing_ai', 'copilot', 'promotions', 'analytics', 'tutorials']
 		},
 		{
 			labelEn: 'Finance & Operations',
-			labelBn: 'ফাইন্যান্স ও অপারেশন',
+			labelBn: '',
 			keys: ['payouts', 'inventory', 'reviews', 'staff', 'import_export', 'global_shipping', 'settings', 'support', 'onboarding']
 		}
 	];
@@ -67,63 +67,63 @@
 	const ALL_FEATURE_KEYS = FEATURE_GROUPS.flatMap((g) => g.keys);
 
 	const FEATURE_LABELS: Record<string, { en: string; bn: string }> = {
-		live_kds: { en: 'Live KDS', bn: 'লাইভ KDS' },
-		kanban_kds: { en: 'Kanban KDS', bn: 'কানবান KDS' },
-		orders: { en: 'Order History', bn: 'অর্ডার হিস্ট্রি' },
-		book_rider: { en: 'Book Courier / Delivery', bn: 'কুরিয়ার / ডেলিভারি বুক' },
-		menu: { en: 'Menu & Stock', bn: 'মেনু ও স্টক' },
-		dine_in: { en: 'Dine-In & QR', bn: 'ডাইন-ইন ও QR' },
-		floor_live: { en: 'Live Floor', bn: 'লাইভ ফ্লোর' },
-		floor_plan: { en: 'Floor Plan', bn: 'ফ্লোর প্ল্যান' },
-		prescription_vault: { en: 'Prescription Vault', bn: 'প্রেসক্রিপশন ভল্ট' },
-		returns: { en: 'Returns & Refunds', bn: 'রিটার্ন ও রিফান্ড' },
-		subscriptions: { en: 'Boxes & Allergens', bn: 'সাবস্ক্রিপশন' },
-		reels: { en: 'Reels & Live', bn: 'রিলস ও লাইভ' },
-		ads: { en: 'Sponsored Ads', bn: 'স্পনসরড অ্যাড' },
-		pricing_ai: { en: 'AI Pricing', bn: 'AI প্রাইসিং' },
-		copilot: { en: 'AI Copilot', bn: 'AI কোপাইলট' },
-		promotions: { en: 'Promotions', bn: 'প্রমোশন' },
-		analytics: { en: 'Analytics', bn: 'অ্যানালিটিক্স' },
-		tutorials: { en: 'Video Academy', bn: 'ভিডিও একাডেমি' },
-		payouts: { en: 'Payouts', bn: 'পেআউট' },
-		inventory: { en: 'Inventory', bn: 'ইনভেন্টরি' },
-		reviews: { en: 'Reviews', bn: 'রিভিউ' },
-		staff: { en: 'Staff', bn: 'স্টাফ' },
-		import_export: { en: 'Import/Export', bn: 'ইমপোর্ট/এক্সপোর্ট' },
-		global_shipping: { en: 'Global Shipping', bn: 'গ্লোবাল শিপিং' },
-		settings: { en: 'Settings', bn: 'সেটিংস' },
-		support: { en: 'Support', bn: 'সাপোর্ট' },
-		onboarding: { en: 'Onboarding', bn: 'অনবোর্ডিং' }
+		live_kds: { en: 'Live KDS', bn: '' },
+		kanban_kds: { en: 'Kanban KDS', bn: '' },
+		orders: { en: 'Order History', bn: '' },
+		book_rider: { en: 'Book Courier / Delivery', bn: '' },
+		menu: { en: 'Menu & Stock', bn: '' },
+		dine_in: { en: 'Dine-In & QR', bn: '' },
+		floor_live: { en: 'Live Floor', bn: '' },
+		floor_plan: { en: 'Floor Plan', bn: '' },
+		prescription_vault: { en: 'Prescription Vault', bn: '' },
+		returns: { en: 'Returns & Refunds', bn: '' },
+		subscriptions: { en: 'Boxes & Allergens', bn: '' },
+		reels: { en: 'Reels & Live', bn: '' },
+		ads: { en: 'Sponsored Ads', bn: '' },
+		pricing_ai: { en: 'AI Pricing', bn: '' },
+		copilot: { en: 'AI Copilot', bn: '' },
+		promotions: { en: 'Promotions', bn: '' },
+		analytics: { en: 'Analytics', bn: '' },
+		tutorials: { en: 'Video Academy', bn: '' },
+		payouts: { en: 'Payouts', bn: '' },
+		inventory: { en: 'Inventory', bn: '' },
+		reviews: { en: 'Reviews', bn: '' },
+		staff: { en: 'Staff', bn: '' },
+		import_export: { en: 'Import/Export', bn: '' },
+		global_shipping: { en: 'Global Shipping', bn: '' },
+		settings: { en: 'Settings', bn: '' },
+		support: { en: 'Support', bn: '' },
+		onboarding: { en: 'Onboarding', bn: '' }
 	};
 
 	const FEATURE_DESCRIPTIONS: Record<string, { en: string; bn: string }> = {
-		live_kds: { en: 'Real-time kitchen display for incoming orders', bn: 'লাইভ অর্ডার কিচেন ডিসপ্লে স্ক্রিন' },
-		kanban_kds: { en: 'Drag-and-drop kanban board for order prep', bn: 'ড্র্যাগ-অ্যান্ড-ড্রপ কানবান অর্ডার বোর্ড' },
-		orders: { en: 'Order history, receipts & status tracking', bn: 'অর্ডার হিস্ট্রি, রসিদ ও স্ট্যাটাস ট্র্যাকিং' },
-		book_rider: { en: 'Direct courier / rider dispatch booking', bn: 'সরাসরি কুরিয়ার বা রাইডার বুকিং' },
-		menu: { en: 'Products, variants, add-ons & stock control', bn: 'পণ্য, ভ্যারিয়েন্ট, অ্যাড-অন ও স্টক' },
-		dine_in: { en: 'Table reservations & QR table ordering', bn: 'টেবিল রিজার্ভেশন ও QR অর্ডারিং' },
-		floor_live: { en: 'Live table occupancy & waiter monitoring', bn: 'লাইভ ফ্লোর ও টেবিল মনিটরিং' },
-		floor_plan: { en: 'Visual floor map & table layout editor', bn: 'ভিজ্যুয়াল ফ্লোর ম্যাপ ও টেবিল এডিটর' },
-		prescription_vault: { en: 'Rx uploads & pharmacist verification vault', bn: 'প্রেসক্রিপশন আপলোড ও ভেরিফিকেশন' },
-		returns: { en: 'Return requests, claims & refund handling', bn: 'রিটার্ন, ক্লেইম ও রিফান্ড ম্যানেজমেন্ট' },
-		subscriptions: { en: 'Recurring meal boxes & allergen labels', bn: 'সাবস্ক্রিপশন বক্স ও অ্যালার্জেন ট্যাগ' },
-		reels: { en: 'Short video reels & live shopping', bn: 'শর্ট ভিডিও রিলস ও লাইভ শপিং' },
-		ads: { en: 'Sponsored listings & banner ad campaigns', bn: 'স্পনসরড লিস্টিং ও অ্যাড ক্যাম্পেইন' },
-		pricing_ai: { en: 'AI dynamic pricing & surge recommendations', bn: 'AI ডাইনামিক প্রাইসিং সাজেশন' },
-		copilot: { en: 'AI assistant for store growth & operations', bn: 'স্টোর গ্রোথের জন্য AI কোপাইলট' },
-		promotions: { en: 'Store coupons, combos & flash deals', bn: 'স্টোর কুপন, কম্বো ও ফ্ল্যাশ ডিল' },
-		analytics: { en: 'Sales reports, top items & peak hours', bn: 'সেলস রিপোর্ট ও পিক আওয়ার বিশ্লেষণ' },
-		tutorials: { en: 'Training videos & partner guides', bn: 'ট্রেনিং ভিডিও ও পার্টনার গাইড' },
-		payouts: { en: 'Earnings, settlements & withdrawal requests', bn: 'আয়, সেটেলমেন্ট ও উইথড্রয়াল' },
-		inventory: { en: 'Low-stock alerts & batch inventory control', bn: 'লো-স্টক অ্যালার্ট ও ইনভেন্টরি' },
-		reviews: { en: 'Customer ratings & merchant replies', bn: 'কাস্টমার রিভিউ ও রিপ্লাই' },
-		staff: { en: 'Team members & role-based portal access', bn: 'স্টাফ অ্যাকাউন্ট ও রোল অ্যাক্সেস' },
-		import_export: { en: 'Bulk CSV/Excel catalog import & export', bn: 'বাল্ক CSV/Excel ইমপোর্ট ও এক্সপোর্ট' },
-		global_shipping: { en: 'Cross-border shipping zones & customs', bn: 'আন্তর্জাতিক শিপিং জোন ও রেট' },
-		settings: { en: 'Store profile, hours & print settings', bn: 'স্টোর প্রোফাইল, সময়সূচি ও প্রিন্ট' },
-		support: { en: 'Partner helpdesk tickets & helpline', bn: 'পার্টনার সাপোর্ট টিকেট ও হেল্পলাইন' },
-		onboarding: { en: 'KYC documents & verification checklist', bn: 'KYC ডকুমেন্ট ও ভেরিফিকেশন' }
+		live_kds: { en: 'Real-time kitchen display for incoming orders', bn: '' },
+		kanban_kds: { en: 'Drag-and-drop kanban board for order prep', bn: '' },
+		orders: { en: 'Order history, receipts & status tracking', bn: '' },
+		book_rider: { en: 'Direct courier / rider dispatch booking', bn: '' },
+		menu: { en: 'Products, variants, add-ons & stock control', bn: '' },
+		dine_in: { en: 'Table reservations & QR table ordering', bn: '' },
+		floor_live: { en: 'Live table occupancy & waiter monitoring', bn: '' },
+		floor_plan: { en: 'Visual floor map & table layout editor', bn: '' },
+		prescription_vault: { en: 'Rx uploads & pharmacist verification vault', bn: '' },
+		returns: { en: 'Return requests, claims & refund handling', bn: '' },
+		subscriptions: { en: 'Recurring meal boxes & allergen labels', bn: '' },
+		reels: { en: 'Short video reels & live shopping', bn: '' },
+		ads: { en: 'Sponsored listings & banner ad campaigns', bn: '' },
+		pricing_ai: { en: 'AI dynamic pricing & surge recommendations', bn: '' },
+		copilot: { en: 'AI assistant for store growth & operations', bn: '' },
+		promotions: { en: 'Store coupons, combos & flash deals', bn: '' },
+		analytics: { en: 'Sales reports, top items & peak hours', bn: '' },
+		tutorials: { en: 'Training videos & partner guides', bn: '' },
+		payouts: { en: 'Earnings, settlements & withdrawal requests', bn: '' },
+		inventory: { en: 'Low-stock alerts & batch inventory control', bn: '' },
+		reviews: { en: 'Customer ratings & merchant replies', bn: '' },
+		staff: { en: 'Team members & role-based portal access', bn: '' },
+		import_export: { en: 'Bulk CSV/Excel catalog import & export', bn: '' },
+		global_shipping: { en: 'Cross-border shipping zones & customs', bn: '' },
+		settings: { en: 'Store profile, hours & print settings', bn: '' },
+		support: { en: 'Partner helpdesk tickets & helpline', bn: '' },
+		onboarding: { en: 'KYC documents & verification checklist', bn: '' }
 	};
 
 	function featureLabel(key: string): string {
@@ -565,9 +565,7 @@
 				merchantOverrides = next;
 				syncMerchantOverrideCount(mId, Object.keys(next).length);
 				toast.success(
-					isBn
-						? `${featureLabel(key)} — ${enabled ? 'চালু (Override)' : 'বন্ধ (Override)'}`
-						: `${featureLabel(key)} forced ${enabled ? 'ON' : 'OFF'}`
+					`${featureLabel(key)} forced ${enabled ? 'ON' : 'OFF'}`
 				);
 			}
 		} catch {

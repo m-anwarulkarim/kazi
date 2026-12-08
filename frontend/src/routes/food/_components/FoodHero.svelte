@@ -78,18 +78,11 @@
       <h1
         class="text-4xl sm:text-6xl md:text-[64px] font-black tracking-tight leading-[1.08] mb-3.5 drop-shadow-[0_6px_24px_rgba(0,0,0,0.55)]"
       >
-        {#if isBn}
-          <span class="text-white">সময়মতো পাবেন</span>
-          <span class="text-[#00EB79]"> পছন্দের খাবার</span><span class="text-white">,</span>
-          <br />
-          <span class="text-white">যেকোনো সময়</span>
-        {:else}
-          <span class="text-white">Get your </span>
-          <span class="text-[#00EB79]">food</span>
-          <span class="text-white"> on time,</span>
-          <br />
-          <span class="text-white">anytime</span>
-        {/if}
+        <span class="text-white">Get your </span>
+        <span class="text-[#00EB79]">food</span>
+        <span class="text-white"> on time,</span>
+        <br />
+        <span class="text-white">anytime</span>
       </h1>
 
       <p

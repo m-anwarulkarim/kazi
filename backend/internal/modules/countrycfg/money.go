@@ -7,7 +7,7 @@ import (
 )
 
 // symbols for supported currencies; unknown currencies fall back to their ISO code.
-var symbols = map[string]string{"BDT": "৳", "GBP": "£", "USD": "$", "EUR": "€"}
+var symbols = map[string]string{"BDT": "\u09f3", "GBP": "£", "USD": "$", "EUR": "€"}
 
 // Symbol returns the display symbol for an ISO 4217 code.
 func Symbol(currency string) string {
@@ -18,7 +18,7 @@ func Symbol(currency string) string {
 	return c
 }
 
-// FormatMinor renders an amount stored in minor units (paisa / pence) as "£12.50" or "৳120.00".
+// FormatMinor renders an amount stored in minor units (paisa / pence) as "£12.50" or with the BDT / Taka symbol.
 // Integer arithmetic only, so there is no float rounding on money.
 func FormatMinor(minor int64, currency string) string {
 	sign := ""

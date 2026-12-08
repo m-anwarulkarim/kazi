@@ -53,15 +53,15 @@ type AllergenConflict struct {
 }
 
 var allergenKeywords = map[string][]string{
-	"peanuts":   {"peanut", "peanuts", "groundnut", "badam", "বাদাম", "চিনাবাদাম", "satay"},
-	"tree_nuts": {"almond", "cashew", "walnut", "pistachio", "hazelnut", "pecan", "kaju", "pesta", "কাজু", "পেস্তা"},
-	"dairy":     {"dairy", "milk", "cheese", "butter", "ghee", "cream", "yogurt", "curd", "paneer", "doi", "lassi", "dudh", "ঘি", "দই", "পনির", "দুধ"},
-	"shellfish": {"shellfish", "shrimp", "prawn", "crab", "lobster", "chingri", "চিংড়ি", "চিংড়ি", "কাঁকড়া"},
-	"gluten":    {"gluten", "wheat", "flour", "bread", "naan", "paratha", "roti", "pasta", "pizza", "burger", "bun", "sandwich", "noodle", "নান", "পরোটা", "রুটি"},
-	"egg":       {"egg", "eggs", "omelette", "mayo", "mayonnaise", "dim", "ডিম"},
-	"soy":       {"soy", "soya", "tofu", "soybean", "teriyaki", "সয়া"},
-	"fish":      {"fish", "hilsa", "ilish", "rui", "katla", "salmon", "tuna", "mach", "মাছ", "ইলিশ"},
-	"sesame":    {"sesame", "tahini", "til", "তিল"},
+	"peanuts":   {"peanut", "peanuts", "groundnut", "badam", "satay"},
+	"tree_nuts": {"almond", "cashew", "walnut", "pistachio", "hazelnut", "pecan", "kaju", "pesta"},
+	"dairy":     {"dairy", "milk", "cheese", "butter", "ghee", "cream", "yogurt", "curd", "paneer", "doi", "lassi", "dudh"},
+	"shellfish": {"shellfish", "shrimp", "prawn", "crab", "lobster", "chingri"},
+	"gluten":    {"gluten", "wheat", "flour", "bread", "naan", "paratha", "roti", "pasta", "pizza", "burger", "bun", "sandwich", "noodle"},
+	"egg":       {"egg", "eggs", "omelette", "mayo", "mayonnaise", "dim"},
+	"soy":       {"soy", "soya", "tofu", "soybean", "teriyaki"},
+	"fish":      {"fish", "hilsa", "ilish", "rui", "katla", "salmon", "tuna", "mach"},
+	"sesame":    {"sesame", "tahini", "til"},
 }
 
 var allergenTagSanitizer = regexp.MustCompile(`[^a-z0-9_-]+`)
@@ -366,14 +366,14 @@ func (h *Handler) MerchantUpdateProductAllergens(w http.ResponseWriter, r *http.
 	}
 	pid, err := uuid.Parse(chi.URLParam(r, "productId"))
 	if err != nil {
-		merchantFixFail(w, http.StatusBadRequest, "invalid_product", "Invalid product ID", "পণ্যের আইডি সঠিক নয়")
+		merchantFixFail(w, http.StatusBadRequest, "invalid_product", "Invalid product ID", "")
 		return
 	}
 	var req struct {
 		Allergens []string `json:"allergens"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		merchantFixFail(w, http.StatusBadRequest, "invalid_request", "Invalid request", "অবৈধ রিকোয়েস্ট")
+		merchantFixFail(w, http.StatusBadRequest, "invalid_request", "Invalid request", "")
 		return
 	}
 	clean := sanitizeStringTags(req.Allergens)
@@ -494,14 +494,14 @@ func (h *Handler) AIPhotoToOrder(w http.ResponseWriter, r *http.Request) {
 		hint := strings.TrimSpace(req.Hint)
 		if hint != "" {
 			parsed.DetectedDish = hint
-			parsed.DetectedDishBn = hint + " (স্মার্ট শনাক্ত)"
+			parsed.DetectedDishBn = ""
 			parsed.Keywords = sanitizeStringTags(strings.Fields(strings.ToLower(hint)))
 			if len(parsed.Keywords) == 0 {
 				parsed.Keywords = []string{strings.ToLower(hint)}
 			}
 		} else {
 			parsed.DetectedDish = "Popular Signature Dish"
-			parsed.DetectedDishBn = "জনপ্রিয় খাবার ও গ্রোসারি ম্যাচ"
+			parsed.DetectedDishBn = ""
 			parsed.Keywords = []string{"biryani", "burger", "chicken", "pizza", "rice"}
 		}
 		parsed.Category = "food"
@@ -708,24 +708,24 @@ func (h *Handler) GetAISpendingCoach(w http.ResponseWriter, r *http.Request) {
 
 	tips := make([]string, 0, 3)
 	if budgetUsedPct > 90 {
-		tips = append(tips, fmt.Sprintf("আপনার মাসিক বাজেটের %.1f%% ব্যবহৃত হয়েছে — সাবস্ক্রিপশন বক্স বা Pickup মোডে ২০%% পর্যন্ত সাশ্রয় করতে পারেন।", budgetUsedPct))
+		tips = append(tips, fmt.Sprintf("You have used %.1f%% of your monthly budget — save up to 20%% with subscription boxes or pickup mode.", budgetUsedPct))
 	} else {
-		tips = append(tips, fmt.Sprintf("চমৎকার! আপনি নির্ধারিত ৳%.0f বাজেটের মধ্যে (%.1f%% ব্যবহার) সুশৃঙ্খলভাবে খরচ করছেন।", budgetBDT, budgetUsedPct))
+		tips = append(tips, fmt.Sprintf("Great job! You are staying within your BDT %.0f budget (%.1f%% used).", budgetBDT, budgetUsedPct))
 	}
 	if delFeeBDT > 200 {
-		tips = append(tips, fmt.Sprintf("গত ৩০ দিনে ডেলিভারি ফি বাবদ ৳%.0f খরচ হয়েছে — KAZI Plus বা সাপ্তাহিক সাবস্ক্রিপশন বক্স নিলে ডেলিভারি চার্জ বাঁচবে।", delFeeBDT))
+		tips = append(tips, fmt.Sprintf("You spent BDT %.0f on delivery fees in the last 30 days — KAZI Plus or a weekly subscription box can cut delivery charges.", delFeeBDT))
 	}
 	if savedBDT > 0 {
-		tips = append(tips, fmt.Sprintf("কুপন ও অফার ব্যবহার করে আপনি ইতোমধ্যে ৳%.0f সাশ্রয় করেছেন!", savedBDT))
+		tips = append(tips, fmt.Sprintf("You have already saved BDT %.0f using coupons and offers!", savedBDT))
 	} else {
-		tips = append(tips, "চেকআউটে 'Smart Best Coupon' ফিচার ব্যবহার করলে প্রতিটি অর্ডারে সর্বোচ্চ ছাড় অটো-অ্যাপ্লাই হবে।")
+		tips = append(tips, "Use the 'Smart Best Coupon' feature at checkout to automatically apply the best discount on every order.")
 	}
 
 	coachNote := strings.Join(tips, " ")
 	if h.ai != nil && h.ai.Provider() != nil && h.ai.Provider().IsAvailable() && curStats.OrderCount > 0 {
-		prompt := fmt.Sprintf("30-day user spending: spent=৳%.0f, budget=৳%.0f (%.1f%%), orders=%d, saved=৳%.0f, deliveryFees=৳%.0f, previous30d=৳%.0f. Give 2 ultra-concise practical Bengali spending tips.",
+		prompt := fmt.Sprintf("30-day user spending: spent=BDT %.0f, budget=BDT %.0f (%.1f%%), orders=%d, saved=BDT %.0f, deliveryFees=BDT %.0f, previous30d=BDT %.0f. Give 2 ultra-concise practical spending tips.",
 			spentBDT, budgetBDT, budgetUsedPct, curStats.OrderCount, savedBDT, delFeeBDT, prevBDT)
-		if gen, err := h.ai.GenerateContent(aimod.WithSkipAudit(r.Context()), prompt, "You are KAZI SuperApp AI Financial & Spending Coach. Reply concisely in Bengali."); err == nil && strings.TrimSpace(gen) != "" {
+		if gen, err := h.ai.GenerateContent(aimod.WithSkipAudit(r.Context()), prompt, "You are KAZI SuperApp AI Financial & Spending Coach. Reply concisely in English."); err == nil && strings.TrimSpace(gen) != "" {
 			coachNote = gen
 		}
 	}
@@ -893,20 +893,20 @@ func (h *Handler) GenerateAICustomBundle(w http.ResponseWriter, r *http.Request)
 	}
 
 	if len(selected) == 0 {
-		response.Error(w, http.StatusBadRequest, "আপনার বাজেট ও অ্যালার্জেন ফিল্টারে উপযুক্ত কোনো পণ্য পাওয়া যায়নি")
+		response.Error(w, http.StatusBadRequest, "No matching products found for your budget and allergen filters")
 		return
 	}
 
 	title := fmt.Sprintf("KAZI %s Combo", occ)
-	summary := fmt.Sprintf("%s উপলক্ষে আপনার ৳%.0f বাজেটের মধ্যে %dটি নিরাপদ আইটেম দিয়ে সাজানো স্পেশাল বান্ডেল (মোট ৳%.0f)।", occ, budgetBDT, len(selected), float64(totalPaisa)/100.0)
+	summary := fmt.Sprintf("Special bundle for %s within your BDT %.0f budget featuring %d safe items (total BDT %.0f).", occ, budgetBDT, len(selected), float64(totalPaisa)/100.0)
 	auditStatus := "fallback"
 	if h.ai != nil && h.ai.Provider() != nil && h.ai.Provider().IsAvailable() {
 		itemNames := make([]string, 0, len(selected))
 		for _, it := range selected {
 			itemNames = append(itemNames, it.Name)
 		}
-		prompt := fmt.Sprintf("Occasion: %s, Budget: ৳%.0f, Items: %s. Write 1 appetizing 2-sentence Bengali bundle description.", occ, float64(totalPaisa)/100.0, strings.Join(itemNames, ", "))
-		if gen, err := h.ai.GenerateContent(aimod.WithSkipAudit(r.Context()), prompt, "You are KAZI SuperApp AI Gift & Bundle Curator in Bengali."); err == nil && strings.TrimSpace(gen) != "" {
+		prompt := fmt.Sprintf("Occasion: %s, Budget: BDT %.0f, Items: %s. Write 1 appetizing 2-sentence bundle description.", occ, float64(totalPaisa)/100.0, strings.Join(itemNames, ", "))
+		if gen, err := h.ai.GenerateContent(aimod.WithSkipAudit(r.Context()), prompt, "You are KAZI SuperApp AI Gift & Bundle Curator."); err == nil && strings.TrimSpace(gen) != "" {
 			summary = gen
 			auditStatus = "success"
 		}

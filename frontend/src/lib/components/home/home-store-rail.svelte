@@ -157,7 +157,7 @@
 				<div class="flex items-start gap-3">
 					<span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><MapPinOff class="h-5 w-5" aria-hidden="true" /></span>
 					<div>
-						<p class="font-bold text-foreground">{isBn ? `${userLocation.areaName || 'এই এলাকায়'} এ এখনো কোনো স্টোর নেই` : `No stores near ${userLocation.areaName || 'this area'} yet`}</p>
+						<p class="font-bold text-foreground">{`No stores near ${userLocation.areaName || 'this area'} yet`}</p>
 						<p class="text-sm text-muted-foreground">{t('ui_pick_another_area_to_see_what_is_available')}</p>
 					</div>
 				</div>

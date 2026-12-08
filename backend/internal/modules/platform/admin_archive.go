@@ -47,24 +47,24 @@ type archiveRequest struct {
 	Reason     string `json:"reason"`
 }
 
-func archiveFail(w http.ResponseWriter, status int, code, en, bn string) {
-	response.Error(w, status, en+" | "+bn, map[string]interface{}{"code": code})
+func archiveFail(w http.ResponseWriter, status int, code, en, _ string) {
+	response.Error(w, status, en, map[string]interface{}{"code": code})
 }
 
 func (h *Handler) decodeArchiveRequest(w http.ResponseWriter, r *http.Request) (*archiveRequest, *archiveTarget, uuid.UUID, bool) {
 	var req archiveRequest
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8<<10)).Decode(&req); err != nil {
-		archiveFail(w, http.StatusBadRequest, "invalid_request", "Invalid request", "অনুরোধটি সঠিক নয়")
+		archiveFail(w, http.StatusBadRequest, "invalid_request", "Invalid request", "")
 		return nil, nil, uuid.Nil, false
 	}
 	t, ok := archiveTargets[strings.TrimSpace(req.EntityType)]
 	if !ok {
-		archiveFail(w, http.StatusBadRequest, "invalid_entity_type", "Unknown record type", "রেকর্ডের ধরন চেনা যায়নি")
+		archiveFail(w, http.StatusBadRequest, "invalid_entity_type", "Unknown record type", "")
 		return nil, nil, uuid.Nil, false
 	}
 	id, err := uuid.Parse(strings.TrimSpace(req.ID))
 	if err != nil {
-		archiveFail(w, http.StatusBadRequest, "invalid_id", "Invalid ID", "আইডি সঠিক নয়")
+		archiveFail(w, http.StatusBadRequest, "invalid_id", "Invalid ID", "")
 		return nil, nil, uuid.Nil, false
 	}
 	return &req, &t, id, true
@@ -78,7 +78,7 @@ func (h *Handler) ArchiveRecord(w http.ResponseWriter, r *http.Request) {
 	}
 	reason := strings.TrimSpace(req.Reason)
 	if len(reason) < 3 {
-		archiveFail(w, http.StatusBadRequest, "reason_required", "Please give a short reason", "একটি সংক্ষিপ্ত কারণ লিখুন")
+		archiveFail(w, http.StatusBadRequest, "reason_required", "Please give a short reason", "")
 		return
 	}
 	if len(reason) > 300 {
@@ -91,7 +91,7 @@ func (h *Handler) ArchiveRecord(w http.ResponseWriter, r *http.Request) {
 		 WHERE id = ? AND archived_at IS NULL AND %s`, t.table, t.onArchive, t.finished), actor, reason, id)
 	if res.Error != nil {
 		log.Printf("[admin] archive %s %s: %v", req.EntityType, id, res.Error)
-		archiveFail(w, http.StatusInternalServerError, "archive_failed", "Could not archive this record", "রেকর্ডটি আর্কাইভ করা যায়নি")
+		archiveFail(w, http.StatusInternalServerError, "archive_failed", "Could not archive this record", "")
 		return
 	}
 	if res.RowsAffected == 0 {
@@ -114,7 +114,7 @@ func (h *Handler) UnarchiveRecord(w http.ResponseWriter, r *http.Request) {
 		 WHERE id = ? AND archived_at IS NOT NULL`, t.table), id)
 	if res.Error != nil {
 		log.Printf("[admin] unarchive %s %s: %v", req.EntityType, id, res.Error)
-		archiveFail(w, http.StatusInternalServerError, "unarchive_failed", "Could not restore this record", "রেকর্ডটি ফিরিয়ে আনা যায়নি")
+		archiveFail(w, http.StatusInternalServerError, "unarchive_failed", "Could not restore this record", "")
 		return
 	}
 	if res.RowsAffected == 0 {
@@ -134,18 +134,18 @@ func (h *Handler) archiveExplain(w http.ResponseWriter, r *http.Request, t *arch
 	err := h.db.WithContext(r.Context()).Raw(fmt.Sprintf(
 		`SELECT TRUE AS exists, (archived_at IS NOT NULL) AS archived FROM %s WHERE id = ?`, t.table), id).Scan(&row).Error
 	if err != nil {
-		archiveFail(w, http.StatusInternalServerError, "archive_failed", "Could not check this record", "রেকর্ডটি যাচাই করা যায়নি")
+		archiveFail(w, http.StatusInternalServerError, "archive_failed", "Could not check this record", "")
 		return
 	}
 	switch {
 	case !row.Exists:
-		archiveFail(w, http.StatusNotFound, "not_found", "Record not found", "রেকর্ডটি পাওয়া যায়নি")
+		archiveFail(w, http.StatusNotFound, "not_found", "Record not found", "")
 	case restoring:
-		archiveFail(w, http.StatusConflict, "not_archived", "This record is not archived", "রেকর্ডটি আর্কাইভে নেই")
+		archiveFail(w, http.StatusConflict, "not_archived", "This record is not archived", "")
 	case row.Archived:
-		archiveFail(w, http.StatusConflict, "already_archived", "Already archived", "ইতিমধ্যে আর্কাইভ করা আছে")
+		archiveFail(w, http.StatusConflict, "already_archived", "Already archived", "")
 	default:
-		archiveFail(w, http.StatusConflict, "not_archivable", t.label+" is in progress (a rider took it or it is paid). Cancel or finish it first.", "এটি চলমান (রাইডার নিয়েছেন বা পেমেন্ট হয়েছে)। আগে বাতিল বা সম্পন্ন করুন।")
+		archiveFail(w, http.StatusConflict, "not_archivable", t.label+" is in progress (a rider took it or it is paid). Cancel or finish it first.", "")
 	}
 }
 
@@ -169,24 +169,24 @@ func (h *Handler) archiveAudit(r *http.Request, actor uuid.UUID, action string, 
 func (h *Handler) SetCouponActive(w http.ResponseWriter, r *http.Request) {
 	id, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
-		archiveFail(w, http.StatusBadRequest, "invalid_id", "Invalid ID", "আইডি সঠিক নয়")
+		archiveFail(w, http.StatusBadRequest, "invalid_id", "Invalid ID", "")
 		return
 	}
 	var body struct {
 		Active *bool `json:"active"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<10)).Decode(&body); err != nil || body.Active == nil {
-		archiveFail(w, http.StatusBadRequest, "invalid_request", "Send {\"active\": true|false}", "active (true/false) পাঠান")
+		archiveFail(w, http.StatusBadRequest, "invalid_request", "Send {\"active\": true|false}", "")
 		return
 	}
 	res := h.db.WithContext(r.Context()).Exec(`UPDATE coupons SET is_active = ? WHERE id = ?`, *body.Active, id)
 	if res.Error != nil {
 		log.Printf("[admin] set coupon active %s: %v", id, res.Error)
-		archiveFail(w, http.StatusInternalServerError, "coupon_update_failed", "Could not update the coupon", "কুপন বদলানো যায়নি")
+		archiveFail(w, http.StatusInternalServerError, "coupon_update_failed", "Could not update the coupon", "")
 		return
 	}
 	if res.RowsAffected == 0 {
-		archiveFail(w, http.StatusNotFound, "not_found", "Coupon not found", "কুপন পাওয়া যায়নি")
+		archiveFail(w, http.StatusNotFound, "not_found", "Coupon not found", "")
 		return
 	}
 	h.archiveAudit(r, middleware.GetUserID(r), map[bool]string{true: "ACTIVATE_COUPON", false: "DEACTIVATE_COUPON"}[*body.Active], id, "coupon")
@@ -260,7 +260,7 @@ func (h *Handler) ListArchived(w http.ResponseWriter, r *http.Request) {
 	}
 	spec, ok := archiveListSQL[typ]
 	if !ok {
-		archiveFail(w, http.StatusBadRequest, "invalid_entity_type", "Unknown record type", "রেকর্ডের ধরন চেনা যায়নি")
+		archiveFail(w, http.StatusBadRequest, "invalid_entity_type", "Unknown record type", "")
 		return
 	}
 	limit, _ := strconv.Atoi(q.Get("limit"))
@@ -291,7 +291,7 @@ func (h *Handler) ListArchived(w http.ResponseWriter, r *http.Request) {
 		spec.ref, spec.title, spec.subtitle, spec.from, where), listArgs...).Scan(&rows).Error
 	if err != nil {
 		log.Printf("[admin] list archived %s: %v", typ, err)
-		archiveFail(w, http.StatusInternalServerError, "archive_failed", "Could not load the archive", "আর্কাইভ লোড করা যায়নি")
+		archiveFail(w, http.StatusInternalServerError, "archive_failed", "Could not load the archive", "")
 		return
 	}
 
@@ -335,7 +335,7 @@ var permanentChildren = map[string][]struct{ table, col string }{
 // DELETE /admin/archive {entity_type, id}
 func (h *Handler) DeleteArchived(w http.ResponseWriter, r *http.Request) {
 	if role := middleware.GetUserRole(r); role != "super_admin" {
-		archiveFail(w, http.StatusForbidden, "super_admin_only", "Only a super admin can delete permanently", "শুধু সুপার অ্যাডমিন স্থায়ীভাবে মুছতে পারেন")
+		archiveFail(w, http.StatusForbidden, "super_admin_only", "Only a super admin can delete permanently", "")
 		return
 	}
 	req, t, id, ok := h.decodeArchiveRequest(w, r)
@@ -347,24 +347,24 @@ func (h *Handler) DeleteArchived(w http.ResponseWriter, r *http.Request) {
 	var archived bool
 	if err := h.db.WithContext(r.Context()).Raw(fmt.Sprintf(`SELECT COALESCE(bool_or(archived_at IS NOT NULL), FALSE) FROM %s WHERE id = ?`, t.table), id).Scan(&archived).Error; err != nil {
 		log.Printf("[admin] permanent delete check %s %s: %v", req.EntityType, id, err)
-		archiveFail(w, http.StatusInternalServerError, "delete_failed", "Could not check this record", "রেকর্ডটি যাচাই করা যায়নি")
+		archiveFail(w, http.StatusInternalServerError, "delete_failed", "Could not check this record", "")
 		return
 	}
 	if !archived {
-		archiveFail(w, http.StatusConflict, "not_archived", "Only archived records can be deleted permanently", "শুধু আর্কাইভ করা রেকর্ড স্থায়ীভাবে মুছা যায়")
+		archiveFail(w, http.StatusConflict, "not_archived", "Only archived records can be deleted permanently", "")
 		return
 	}
 	for _, b := range permanentBlockers[req.EntityType] {
 		var has bool
 		if err := h.db.WithContext(r.Context()).Raw(fmt.Sprintf(`SELECT EXISTS(SELECT 1 FROM %s WHERE %s = ?)`, b.table, b.col), id).Scan(&has).Error; err != nil {
 			log.Printf("[admin] permanent delete blocker %s: %v", b.table, err)
-			archiveFail(w, http.StatusInternalServerError, "delete_failed", "Could not check this record", "রেকর্ডটি যাচাই করা যায়নি")
+			archiveFail(w, http.StatusInternalServerError, "delete_failed", "Could not check this record", "")
 			return
 		}
 		if has {
 			archiveFail(w, http.StatusConflict, "delete_blocked",
 				"This record has payment, accounting or review history, so it must be kept. It stays safely in the archive.",
-				"এই রেকর্ডে পেমেন্ট, হিসাব বা রিভিউয়ের ইতিহাস আছে, তাই এটি রেখে দিতে হবে। এটি আর্কাইভেই নিরাপদে থাকবে।")
+				"")
 			return
 		}
 	}
@@ -380,7 +380,7 @@ func (h *Handler) DeleteArchived(w http.ResponseWriter, r *http.Request) {
 	})
 	if err != nil {
 		log.Printf("[admin] permanent delete %s %s: %v", req.EntityType, id, err)
-		archiveFail(w, http.StatusConflict, "delete_blocked", "This record could not be deleted because other data still depends on it. It stays in the archive.", "অন্য তথ্য এর ওপর নির্ভর করায় মুছা যায়নি। এটি আর্কাইভেই থাকবে।")
+		archiveFail(w, http.StatusConflict, "delete_blocked", "This record could not be deleted because other data still depends on it. It stays in the archive.", "")
 		return
 	}
 	response.Success(w, http.StatusOK, "Deleted permanently", map[string]interface{}{"id": id, "deleted": true})

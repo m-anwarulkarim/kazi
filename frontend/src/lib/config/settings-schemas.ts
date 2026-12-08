@@ -411,13 +411,13 @@ export const SETTINGS_SCHEMAS: Record<string, SettingGroupSchema> = {
 		fields: [
 			{
 				key: 'checkout_flow_mode',
-				label: 'চেকআউট ফ্লো স্টাইল / Checkout Flow Mode',
+				label: 'Checkout Flow Mode',
 				type: 'select',
 				defaultValue: 'multi_step',
-				hint: 'মাল্টি-স্টেপ উইজার্ড (৩টি আলাদা পেজ) অথবা ১-পেজ এক্সপ্রেস চেকআউট (এক পেজে নাম, ঠিকানা ও পেমেন্ট সিলেক্ট করে এক ক্লিকে অর্ডার)',
+				hint: 'Multi-step wizard (3 separate pages) or 1-page express checkout (fill name, address & payment on one page for 1-click ordering)',
 				options: [
-					{ value: 'multi_step', label: 'Multi-Step Wizard (কার্ট → ডেলিভারি → পেমেন্ট ৩টি পেজে — রিলোড প্রুফ)' },
-					{ value: 'single_page', label: '1-Page Express Checkout (এক পেজে নাম, ঠিকানা ও পেমেন্ট সিলেক্ট করে এক ক্লিকে অর্ডার)' }
+					{ value: 'multi_step', label: 'Multi-Step Wizard (Cart -> Delivery -> Payment across 3 pages — reload proof)' },
+					{ value: 'single_page', label: '1-Page Express Checkout (Name, address & payment on one page for 1-click order)' }
 				]
 			},
 			{ key: 'max_capacity_bike', label: 'Max concurrent orders on motorbike (capacity)', type: 'number', defaultValue: 3 },

@@ -70,11 +70,11 @@
 	let submittingCancellation = $state(false);
 
 	const reasonPresets = [
-		{ label: 'Sudden Illness', labelBn: 'অসুস্থতা', value: 'হঠাৎ অসুস্থ বোধ করছি, ডিউটি করতে পারছি না' },
-		{ label: 'Family Emergency', labelBn: 'পারিবারিক জরুরি', value: 'পারিবারিক জরুরি সমস্যার কারণে যেতে পারব না' },
-		{ label: 'Vehicle Issue', labelBn: 'যানবাহন সমস্যা', value: 'বাইক বা সাইকেলে যান্ত্রিক ত্রুটি দেখা দিয়েছে' },
-		{ label: 'Severe Weather', labelBn: 'প্রতিকূল আবহাওয়া', value: 'প্রতিকূল আবহাওয়ার কারণে ডিউটি করা সম্ভব নয়' },
-		{ label: 'Other Reason', labelBn: 'অন্যান্য', value: '' }
+		{ label: 'Sudden Illness', labelBn: '', value: 'Feeling suddenly unwell, unable to perform duty' },
+		{ label: 'Family Emergency', labelBn: '', value: 'Unable to attend due to a family emergency' },
+		{ label: 'Vehicle Issue', labelBn: '', value: 'Mechanical issue with bike or bicycle' },
+		{ label: 'Severe Weather', labelBn: '', value: 'Unable to perform duty due to severe weather' },
+		{ label: 'Other Reason', labelBn: '', value: '' }
 	];
 
 	// Default to 'today' as requested by user
@@ -96,9 +96,6 @@
 	let bookedCount = $derived(slots.filter((s) => s.is_booked).length);
 
 	function dayLabel(key: 'all' | 'today' | 'tomorrow'): string {
-		if (i18n.isBangla) {
-			return key === 'all' ? 'সব' : key === 'today' ? 'আজ' : 'আগামীকাল';
-		}
 		return key === 'all' ? 'All' : key === 'today' ? 'Today' : 'Tomorrow';
 	}
 

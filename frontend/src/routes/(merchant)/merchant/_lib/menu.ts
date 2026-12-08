@@ -288,7 +288,7 @@ export type PayloadResult =
 export function buildProductPayload(form: ProductFormState): PayloadResult {
 	const priceVal = Number(form.price);
 	if (!form.name.trim() || form.price === '' || !Number.isFinite(priceVal) || priceVal <= 0) {
-		return { ok: false, error: 'ডিশের নাম ও সঠিক মূল্য দিন' };
+		return { ok: false, error: 'Please enter a dish name and a valid price' };
 	}
 
 	const payload: Record<string, unknown> = {
@@ -415,7 +415,7 @@ export async function fetchMenu(merchantId: string | null = null): Promise<MenuC
 			const catName =
 				cat.name ||
 				cat.name_bn ||
-				(catId === UNCATEGORIZED_ID ? 'ক্যাটাগরিবিহীন আইটেম' : 'মেনু ক্যাটাগরি');
+				(catId === UNCATEGORIZED_ID ? 'Uncategorized Items' : 'Menu Category');
 			const rawProducts = cat.products || cat.items || [];
 
 			return {

@@ -241,13 +241,13 @@
 				items: nextOrder
 			});
 			if (res.success) {
-				toast.success('ক্যাটাগরির ক্রম আপডেট হয়েছে');
+				toast.success('Category order updated');
 				await loadCategories();
 			} else {
-				toast.error(res.error || 'ক্রম পরিবর্তন করা যায়নি');
+				toast.error(res.error || 'Could not update order');
 			}
 		} catch {
-			toast.error('নেটওয়ার্ক ত্রুটি — আবার চেষ্টা করুন');
+			toast.error('Network error — please try again');
 		} finally {
 			reorderingId = null;
 		}
@@ -261,10 +261,10 @@
 				is_active: nextActive
 			});
 			if (res.success) {
-				toast.success(nextActive ? 'ক্যাটাগরি সক্রিয় করা হয়েছে' : 'ক্যাটাগরি নিষ্ক্রিয় করা হয়েছে');
+				toast.success(nextActive ? 'Category activated' : 'Category deactivated');
 				await loadCategories();
 			} else {
-				toast.error(res.error || 'স্ট্যাটাস পরিবর্তন ব্যর্থ হয়েছে');
+				toast.error(res.error || 'Failed to update status');
 			}
 		} catch {
 			toast.error(t('p4_toast_9f10adc3'));
@@ -278,11 +278,11 @@
 		try {
 			const res = await api.delete(`/restaurants/my/categories/${cat.id}`);
 			if (res.success) {
-				toast.success(`"${cat.name_bn || cat.name}" মুছে ফেলা হয়েছে`);
+				toast.success(`"${cat.name}" deleted`);
 				deleteTarget = null;
 				await loadCategories();
 			} else {
-				toast.error(res.error || 'ক্যাটাগরি মুছে ফেলা যায়নি');
+				toast.error(res.error || 'Could not delete category');
 			}
 		} catch {
 			toast.error(t('p4_toast_9f10adc3'));
@@ -307,10 +307,10 @@
 				class="text-xl sm:text-2xl font-black text-slate-900 dark:text-slate-100 tracking-tight flex items-center gap-2"
 			>
 				<FolderTree class="w-6 h-6 text-[#5B4DFF]" />
-				<span>মেনু ক্যাটাগরি ও সাব-ক্যাটাগরি</span>
+				<span>Menu Categories & Subcategories</span>
 			</h1>
 			<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-				রুট ও সাব-ক্যাটাগরি ট্রি সাজিয়ে আপনার স্টোরের মেনু আরও পরিপাটি রাখুন
+				Organize your store menu neatly with a root and subcategory tree
 			</p>
 		</div>
 
@@ -327,7 +327,7 @@
 					class="rounded-xl bg-[#5B4DFF] hover:bg-[#4838F5] text-white h-9 gap-1.5 text-xs font-bold cursor-pointer shadow-xs shadow-[#5B4DFF]/25"
 				>
 					<Plus class="w-4 h-4" />
-					<span>{policy.can_create_root ? 'নতুন ক্যাটাগরি' : 'নতুন সাব-ক্যাটাগরি'}</span>
+					<span>{policy.can_create_root ? 'New Category' : 'New Subcategory'}</span>
 				</Button>
 			{/if}
 			<Button
@@ -338,7 +338,7 @@
 				disabled={loading}
 			>
 				<RotateCw class="w-3.5 h-3.5 {loading ? 'animate-spin text-[#5B4DFF]' : ''}" />
-				<span class="text-xs">রিফ্রেশ</span>
+				<span class="text-xs">Refresh</span>
 			</Button>
 		</div>
 	</div>
@@ -359,20 +359,20 @@
 				<div class="text-xs leading-relaxed">
 					<div class="flex items-center gap-2 flex-wrap">
 						<span class="font-extrabold text-slate-900 dark:text-slate-100 text-sm">
-							রুট ক্যাটাগরি অ্যাডমিন নির্ধারিত • সাব-ক্যাটাগরি উন্মুক্ত
+							Root Categories Admin-Managed • Subcategories Open
 						</span>
 						<Badge
 							variant="outline"
 							class="border-indigo-300 dark:border-indigo-500/40 bg-white/80 dark:bg-slate-900/60 text-[#5B4DFF] dark:text-indigo-300 text-[10px] font-bold"
 						>
-							সাব-ক্যাটাগরি মোড
+							Subcategory Mode
 						</Badge>
 					</div>
 					<p class="text-slate-600 dark:text-slate-300 mt-0.5">
 						{#if rootCount > 0}
-							যেকোনো রুট ক্যাটাগরির পাশে থাকা <strong>"+ সাব"</strong> বাটনে ক্লিক করে নিজের মতো সাব-ক্যাটাগরি তৈরি, এডিট ও ক্রম পরিবর্তন করতে পারবেন।
+							Click the <strong>"+ Sub"</strong> button next to any root category to create, edit, and reorder your own subcategories.
 						{:else}
-							অ্যাডমিন এখনো এই স্টোরের জন্য রুট ক্যাটাগরি যুক্ত করেননি। অ্যাডমিন রুট ক্যাটাগরি পুশ করলেই আপনি সাব-ক্যাটাগরি যোগ করতে পারবেন।
+							The admin has not added root categories for this store yet. Once root categories are pushed, you can add subcategories under them.
 						{/if}
 					</p>
 				</div>
@@ -389,10 +389,10 @@
 			</div>
 			<div class="text-xs leading-relaxed">
 				<p class="font-extrabold text-amber-950 dark:text-amber-100 text-sm">
-					ক্যাটাগরি স্ট্রাকচার অ্যাডমিন কর্তৃক নিয়ন্ত্রিত (শুধু দেখার মোড)
+					Category structure is admin-controlled (View-only mode)
 				</p>
 				<p class="text-amber-800/90 dark:text-amber-200/90 mt-0.5">
-					নতুন ক্যাটাগরি তৈরি বা পরিবর্তন বর্তমানে বন্ধ রয়েছে, তবে প্রতিটি ক্যাটাগরির পাশে <strong>"+ ডিশ"</strong> বাটনে ক্লিক করে সরাসরি নতুন আইটেম যোগ করতে পারবেন।
+					Creating or editing categories is currently disabled, but you can still add new items directly using the <strong>"+ Dish"</strong> button next to any category.
 				</p>
 			</div>
 		</div>
@@ -408,7 +408,7 @@
 					<Layers class="w-4 h-4" />
 				</div>
 				<div>
-					<p class="text-[11px] font-bold text-slate-500 dark:text-slate-400">মোট ক্যাটাগরি</p>
+					<p class="text-[11px] font-bold text-slate-500 dark:text-slate-400">Total Categories</p>
 					<p class="text-lg font-black text-slate-900 dark:text-slate-100">{formatNumber(totalCount)}</p>
 				</div>
 			</div>
@@ -420,7 +420,7 @@
 					<FolderTree class="w-4 h-4" />
 				</div>
 				<div>
-					<p class="text-[11px] font-bold text-slate-500 dark:text-slate-400">রুট ক্যাটাগরি</p>
+					<p class="text-[11px] font-bold text-slate-500 dark:text-slate-400">Root Categories</p>
 					<p class="text-lg font-black text-slate-900 dark:text-slate-100">{formatNumber(rootCount)}</p>
 				</div>
 			</div>
@@ -432,7 +432,7 @@
 					<GitBranch class="w-4 h-4" />
 				</div>
 				<div>
-					<p class="text-[11px] font-bold text-slate-500 dark:text-slate-400">সাব-ক্যাটাগরি</p>
+					<p class="text-[11px] font-bold text-slate-500 dark:text-slate-400">Subcategories</p>
 					<p class="text-lg font-black text-slate-900 dark:text-slate-100">{formatNumber(subCount)}</p>
 				</div>
 			</div>
@@ -444,7 +444,7 @@
 					<UtensilsCrossed class="w-4 h-4" />
 				</div>
 				<div>
-					<p class="text-[11px] font-bold text-slate-500 dark:text-slate-400">মোট সংযুক্ত ডিশ</p>
+					<p class="text-[11px] font-bold text-slate-500 dark:text-slate-400">Total Linked Dishes</p>
 					<p class="text-lg font-black text-slate-900 dark:text-slate-100">{formatNumber(totalDishes)}</p>
 				</div>
 			</div>
@@ -460,7 +460,7 @@
 			<input
 				type="text"
 				bind:value={searchQuery}
-				placeholder="ক্যাটাগরি বা সাব-ক্যাটাগরি খুঁজুন..."
+				placeholder="Search categories or subcategories..."
 				class="w-full h-9 pl-9 pr-8 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 focus:border-[#5B4DFF] focus:outline-none text-xs"
 			/>
 			{#if searchQuery}
@@ -468,7 +468,7 @@
 					type="button"
 					onclick={() => (searchQuery = '')}
 					class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
-					aria-label="সার্চ মুছুন"
+					aria-label="Clear search"
 				>
 					<X class="w-3.5 h-3.5" />
 				</button>
@@ -485,7 +485,7 @@
 					class="h-8 rounded-xl text-xs gap-1 border-slate-200 dark:border-slate-700 cursor-pointer"
 				>
 					<ChevronsUpDown class="w-3.5 h-3.5" />
-					<span>সব খুলুন</span>
+					<span>Expand All</span>
 				</Button>
 				<Button
 					type="button"
@@ -495,7 +495,7 @@
 					class="h-8 rounded-xl text-xs gap-1 border-slate-200 dark:border-slate-700 cursor-pointer"
 				>
 					<ChevronsDownUp class="w-3.5 h-3.5" />
-					<span>সব সংকুচিত</span>
+					<span>Collapse All</span>
 				</Button>
 			</div>
 		{/if}
@@ -507,7 +507,7 @@
 			<div
 				class="w-10 h-10 border-4 border-[#5B4DFF] border-t-transparent rounded-full animate-spin mx-auto mb-3"
 			></div>
-			<p class="text-xs font-semibold text-slate-500 dark:text-slate-400">ক্যাটাগরি ট্রি লোড হচ্ছে...</p>
+			<p class="text-xs font-semibold text-slate-500 dark:text-slate-400">Loading category tree...</p>
 		</div>
 	{:else if totalCount === 0 && !uncategorized}
 		<div
@@ -515,12 +515,12 @@
 		>
 			<FolderTree class="w-12 h-12 text-slate-300 dark:text-slate-600 mx-auto" />
 			<div class="space-y-1">
-				<p class="text-base font-bold text-slate-800 dark:text-slate-100">এখনো কোনো ক্যাটাগরি তৈরি হয়নি</p>
+				<p class="text-base font-bold text-slate-800 dark:text-slate-100">No categories created yet</p>
 				<p class="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
 					{#if policy.can_create_root}
-						প্রথম রুট ক্যাটাগরি তৈরি করে আপনার মেনু সাজানো শুরু করুন। এরপর যেকোনো রুট ক্যাটাগরির অধীনে সাব-ক্যাটাগরি যোগ করতে পারবেন।
+						Create your first root category to start organizing your menu. You can then add subcategories under any root category.
 					{:else}
-						এই স্টোরে রুট ক্যাটাগরি অ্যাডমিন নির্ধারণ করেন। অ্যাডমিন রুট ক্যাটাগরি যুক্ত করলেই সেগুলোর অধীনে সাব-ক্যাটাগরি বানাতে পারবেন।
+						Root categories for this store are managed by the admin. Once added, you can create subcategories under them.
 					{/if}
 				</p>
 			</div>
@@ -530,7 +530,7 @@
 					onclick={() => goto('/merchant/menu/categories/new')}
 					class="rounded-xl bg-[#5B4DFF] hover:bg-[#4838F5] text-white text-xs font-bold gap-1.5 cursor-pointer"
 				>
-					<Plus class="w-4 h-4" /> প্রথম ক্যাটাগরি বানান
+					<Plus class="w-4 h-4" /> Create First Category
 				</Button>
 			{/if}
 		</div>
@@ -538,9 +538,9 @@
 		<div
 			class="p-14 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 text-center shadow-xs space-y-2"
 		>
-			<p class="text-sm font-bold text-slate-800 dark:text-slate-100">সার্চের সাথে মিলে এমন কোনো ক্যাটাগরি পাওয়া যায়নি</p>
+			<p class="text-sm font-bold text-slate-800 dark:text-slate-100">No categories match your search</p>
 			<Button variant="outline" size="sm" onclick={() => (searchQuery = '')} class="rounded-xl text-xs cursor-pointer">
-				সার্চ রিসেট করুন
+				Reset Search
 			</Button>
 		</div>
 	{:else}
@@ -548,11 +548,11 @@
 			<table class="w-full min-w-[760px] border-separate border-spacing-y-2 text-sm">
 				<thead>
 					<tr>
-						<th class="{th} w-28">ক্রম</th>
-						<th class={th}>ক্যাটাগরি ট্রি</th>
-						<th class="{th} w-32">স্ট্যাটাস</th>
-						<th class="{th} w-36">ডিশ</th>
-						<th class="{th} text-right w-56">কুইক অ্যাকশন</th>
+						<th class="{th} w-28">Order</th>
+						<th class={th}>Category Tree</th>
+						<th class="{th} w-32">Status</th>
+						<th class="{th} w-36">Dishes</th>
+						<th class="{th} text-right w-56">Quick Actions</th>
 					</tr>
 				</thead>
 				<tbody>
@@ -566,7 +566,7 @@
 									</div>
 									<div>
 										<p class="font-bold text-slate-900 dark:text-slate-100">{uncategorized.name}</p>
-										<p class="text-[11px] text-slate-400">যেসব ডিশে এখনো ক্যাটাগরি দেওয়া হয়নি</p>
+										<p class="text-[11px] text-slate-400">Dishes not yet assigned to a category</p>
 									</div>
 								</div>
 							</td>
@@ -579,7 +579,7 @@
 									class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-violet-100 dark:border-violet-500/30 bg-violet-50 dark:bg-violet-500/15 text-[#5B4DFF] dark:text-indigo-300 text-xs font-bold font-mono hover:bg-violet-100"
 								>
 									<UtensilsCrossed class="w-3 h-3" />
-									{formatNumber(uncategorized.items.length)} টি ডিশ
+									{formatNumber(uncategorized.items.length)} dishes
 								</a>
 							</td>
 							<td class="{td} text-right">
@@ -613,7 +613,7 @@
 												type="button"
 												disabled={!canMoveUp || reorderingId === cat.id}
 												onclick={() => moveRow(row, -1)}
-												title="উপরে তুলুন"
+												title="Move up"
 												class="w-5 h-4 rounded flex items-center justify-center text-slate-400 hover:text-[#5B4DFF] hover:bg-violet-50 dark:hover:bg-slate-800 disabled:opacity-30 disabled:pointer-events-none cursor-pointer"
 											>
 												<ArrowUp class="w-3 h-3" />
@@ -622,7 +622,7 @@
 												type="button"
 												disabled={!canMoveDown || reorderingId === cat.id}
 												onclick={() => moveRow(row, 1)}
-												title="নিচে নামান"
+												title="Move down"
 												class="w-5 h-4 rounded flex items-center justify-center text-slate-400 hover:text-[#5B4DFF] hover:bg-violet-50 dark:hover:bg-slate-800 disabled:opacity-30 disabled:pointer-events-none cursor-pointer"
 											>
 												<ArrowDown class="w-3 h-3" />
@@ -640,7 +640,7 @@
 											type="button"
 											onclick={() => toggleExpand(cat.id)}
 											class="w-7 h-7 rounded-lg flex items-center justify-center text-slate-500 hover:bg-violet-50 dark:hover:bg-slate-800 hover:text-[#5B4DFF] transition-colors cursor-pointer shrink-0"
-											aria-label={row.isExpanded ? 'সংকুচিত করুন' : 'প্রসারিত করুন'}
+											aria-label={row.isExpanded ? 'Collapse' : 'Expand'}
 										>
 											{#if row.isExpanded}
 												<ChevronDown class="w-4 h-4" />
@@ -683,13 +683,13 @@
 												<span
 													class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-500/15 text-[#5B4DFF] dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-500/30"
 												>
-													রুট
+													Root
 												</span>
 											{:else}
 												<span
 													class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-500/30"
 												>
-													লেভেল {row.depth + 1}
+													Level {row.depth + 1}
 												</span>
 											{/if}
 
@@ -697,17 +697,17 @@
 												<span
 													class="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"
 												>
-													{formatNumber(row.childCount)} সাব
+													{formatNumber(row.childCount)} sub
 												</span>
 											{/if}
 
 											{#if row.isProtected}
 												<span
 													class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-200/80 dark:border-amber-500/30"
-													title="অ্যাডমিন দ্বারা সুরক্ষিত ক্যাটাগরি"
+													title="Category protected by admin"
 												>
 													<Lock class="w-2.5 h-2.5" />
-													<span>অ্যাডমিন সুরক্ষিত</span>
+													<span>Admin Protected</span>
 												</span>
 											{/if}
 										</div>
@@ -726,8 +726,8 @@
 									disabled={row.isProtected}
 									onclick={() => toggleActive(row)}
 									title={row.isProtected
-										? 'অ্যাডমিন সুরক্ষিত ক্যাটাগরির স্ট্যাটাস পরিবর্তনযোগ্য নয়'
-										: 'ক্লিক করে সক্রিয়/নিষ্ক্রিয় করুন'}
+										? 'Admin-protected category status cannot be changed'
+										: 'Click to activate/deactivate'}
 									class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border transition-colors {cat.is_active !==
 									false
 										? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/30'
@@ -740,7 +740,7 @@
 											? 'bg-emerald-500'
 											: 'bg-slate-400'}"
 									></span>
-									<span>{cat.is_active !== false ? 'সক্রিয়' : 'নিষ্ক্রিয়'}</span>
+									<span>{cat.is_active !== false ? 'Active' : 'Inactive'}</span>
 								</button>
 							</td>
 
@@ -749,10 +749,10 @@
 								<a
 									href="/merchant/menu?category={cat.id}"
 									class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-violet-100 dark:border-violet-500/30 bg-violet-50 dark:bg-violet-500/15 text-[#5B4DFF] dark:text-indigo-300 text-xs font-bold font-mono hover:bg-violet-100 transition-colors"
-									title="এই ক্যাটাগরির ডিশগুলো দেখুন"
+									title="View dishes in this category"
 								>
 									<UtensilsCrossed class="w-3 h-3" />
-									{formatNumber(row.itemCount)} টি ডিশ
+									{formatNumber(row.itemCount)} dishes
 								</a>
 							</td>
 
@@ -764,10 +764,10 @@
 											type="button"
 											onclick={() => goto(`/merchant/menu/categories/new?parent=${cat.id}`)}
 											class="inline-flex items-center gap-1 px-2.5 h-8 rounded-lg border border-indigo-200/80 dark:border-indigo-500/30 bg-indigo-50/70 dark:bg-indigo-500/15 text-[#5B4DFF] dark:text-indigo-300 hover:bg-indigo-100 text-[11px] font-bold cursor-pointer transition-colors"
-											title="এই ক্যাটাগরির অধীনে সাব-ক্যাটাগরি যোগ করুন"
+											title="Add a subcategory under this category"
 										>
 											<FolderPlus class="w-3.5 h-3.5" />
-											<span>+ সাব</span>
+											<span>+ Sub</span>
 										</button>
 									{/if}
 
@@ -775,17 +775,17 @@
 										type="button"
 										onclick={() => goto(`/merchant/menu/new?category=${cat.id}`)}
 										class="inline-flex items-center gap-1 px-2.5 h-8 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 text-[11px] font-bold cursor-pointer transition-colors"
-										title="এই ক্যাটাগরিতে নতুন ডিশ যোগ করুন"
+										title="Add a new dish to this category"
 									>
 										<Plus class="w-3.5 h-3.5" />
-										<span>ডিশ</span>
+										<span>Dish</span>
 									</button>
 
 									{#if !row.isProtected}
 										<DropdownMenu.Root>
 											<DropdownMenu.Trigger
 												class="inline-flex items-center justify-center w-8 h-8 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer disabled:opacity-50"
-												aria-label="অ্যাকশন"
+												aria-label="Actions"
 												disabled={deletingId === cat.id}
 											>
 												<MoreVertical class="w-4 h-4" />
@@ -794,26 +794,26 @@
 												<DropdownMenu.Item
 													onSelect={() => goto(`/merchant/menu/categories/${cat.id}/edit`)}
 												>
-													<Pencil class="w-3.5 h-3.5" /> এডিট করুন
+													<Pencil class="w-3.5 h-3.5" /> Edit
 												</DropdownMenu.Item>
 												{#if policy.can_create_subcategory}
 													<DropdownMenu.Item
 														onSelect={() => goto(`/merchant/menu/categories/new?parent=${cat.id}`)}
 													>
-														<FolderPlus class="w-3.5 h-3.5" /> সাব-ক্যাটাগরি তৈরি করুন
+														<FolderPlus class="w-3.5 h-3.5" /> Create Subcategory
 													</DropdownMenu.Item>
 												{/if}
 												<DropdownMenu.Item
 													onSelect={() => goto(`/merchant/menu/new?category=${cat.id}`)}
 												>
-													<Plus class="w-3.5 h-3.5" /> ডিশ যোগ করুন
+													<Plus class="w-3.5 h-3.5" /> Add Dish
 												</DropdownMenu.Item>
 												<DropdownMenu.Separator />
 												<DropdownMenu.Item
 													variant="destructive"
 													onSelect={() => (deleteTarget = row)}
 												>
-													<Trash2 class="w-3.5 h-3.5" /> মুছে ফেলুন
+													<Trash2 class="w-3.5 h-3.5" /> Delete
 												</DropdownMenu.Item>
 											</DropdownMenu.Content>
 										</DropdownMenu.Root>
@@ -839,21 +839,21 @@
 		<AlertDialog.Header>
 			<AlertDialog.Title class="flex items-center gap-2 text-base font-black">
 				<AlertTriangle class="w-5 h-5 text-rose-600" />
-				<span>ক্যাটাগরি মুছে ফেলতে চান?</span>
+				<span>Delete Category?</span>
 			</AlertDialog.Title>
 			<AlertDialog.Description class="text-xs leading-relaxed space-y-2 pt-1">
 				{#if deleteTarget}
 					<p>
-						আপনি কি নিশ্চিতভাবে <strong>"{deleteTarget.cat.name_bn || deleteTarget.cat.name}"</strong> ক্যাটাগরিটি মুছে ফেলতে চান?
+						Are you sure you want to delete the category <strong>"{deleteTarget.cat.name}"</strong>?
 					</p>
 					{#if deleteTarget.childCount > 0}
 						<p class="rounded-xl bg-rose-50 dark:bg-rose-500/15 border border-rose-200 dark:border-rose-500/30 p-2.5 text-rose-800 dark:text-rose-200 font-semibold">
-							এর অধীনে থাকা {formatNumber(deleteTarget.childCount)}টি সাব-ক্যাটাগরিও একসাথে মুছে যাবে।
+							{formatNumber(deleteTarget.childCount)} subcategories under it will also be deleted.
 						</p>
 					{/if}
 					{#if deleteTarget.itemCount > 0}
 						<p class="rounded-xl bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30 p-2.5 text-amber-800 dark:text-amber-200 font-semibold">
-							এই ক্যাটাগরির {formatNumber(deleteTarget.itemCount)}টি ডিশ মুছে যাবে না — সেগুলো নিরাপদে "ক্যাটাগরিবিহীন আইটেম" হিসেবে থাকবে।
+							The {formatNumber(deleteTarget.itemCount)} dishes in this category will not be deleted — they will safely remain under "Uncategorized Items".
 						</p>
 					{/if}
 				{/if}
@@ -861,7 +861,7 @@
 		</AlertDialog.Header>
 		<AlertDialog.Footer>
 			<AlertDialog.Cancel disabled={Boolean(deletingId)} class="rounded-xl text-xs font-bold cursor-pointer">
-				বাতিল
+				Cancel
 			</AlertDialog.Cancel>
 			<Button
 				type="button"
@@ -871,7 +871,7 @@
 				class="rounded-xl text-xs font-bold gap-1.5 cursor-pointer"
 			>
 				<Trash2 class="w-3.5 h-3.5" />
-				<span>{deletingId ? 'মুছে ফেলা হচ্ছে...' : 'হ্যাঁ, মুছে ফেলুন'}</span>
+				<span>{deletingId ? 'Deleting...' : 'Yes, Delete'}</span>
 			</Button>
 		</AlertDialog.Footer>
 	</AlertDialog.Content>

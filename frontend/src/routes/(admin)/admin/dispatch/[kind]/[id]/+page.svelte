@@ -32,7 +32,7 @@
 	const backHref = $derived(cameFrom || `${dispatchBase()}${kind === 'ride' ? '?tab=rides' : kind === 'parcel' ? '?tab=parcels' : ''}`);
 
 	// the board feed, narrowed to this job by its id
-	const store = new OverviewStore({ errorFallback: () => tr('তথ্য আনা যায়নি', 'Could not load the job') });
+	const store = new OverviewStore({ errorFallback: () => 'Could not load the job' });
 	const actions = new DispatchActions(() => store.load(false));
 	let selectedDriverMap = $state<Record<string, string>>({});
 
@@ -62,16 +62,16 @@
 	}
 
 	const LABELS: Record<string, [string, string]> = {
-		requested: ['অনুরোধ করা হয়েছে', 'Requested'],
-		placed: ['বুকিং হয়েছে', 'Placed'],
-		confirmed: ['কনফার্ম হয়েছে', 'Confirmed'],
-		preparing: ['প্রস্তুত হচ্ছে', 'Preparing'],
-		ready: ['প্রস্তুত', 'Ready'],
-		accepted: ['রাইডার গ্রহণ করেছেন', 'Accepted by rider'],
-		picked_up: ['পিকআপ হয়েছে', 'Picked up'],
-		completed: ['ট্রিপ শেষ', 'Trip completed'],
-		delivered: ['ডেলিভারি হয়েছে', 'Delivered'],
-		cancelled: ['বাতিল', 'Cancelled']
+		requested: ['Requested', 'Requested'],
+		placed: ['Placed', 'Placed'],
+		confirmed: ['Confirmed', 'Confirmed'],
+		preparing: ['Preparing', 'Preparing'],
+		ready: ['Ready', 'Ready'],
+		accepted: ['Accepted by rider', 'Accepted by rider'],
+		picked_up: ['Picked up', 'Picked up'],
+		completed: ['Trip completed', 'Trip completed'],
+		delivered: ['Delivered', 'Delivered'],
+		cancelled: ['Cancelled', 'Cancelled']
 	};
 	const label = (key: string) => {
 		const hit = LABELS[key];
@@ -129,12 +129,12 @@
 </script>
 
 <svelte:head>
-	<title>{kind && item ? entityRef(kind, item) : tr('ডিসপ্যাচ', 'Dispatch')} | KAZI Admin</title>
+	<title>{kind && item ? entityRef(kind, item) : 'Dispatch'} | KAZI Admin</title>
 </svelte:head>
 
 <div class="mx-auto max-w-6xl space-y-4">
 	<div class="flex flex-wrap items-center gap-3">
-		<Button variant="outline" size="sm" href={backHref}><ArrowLeft />{tr('ডিসপ্যাচে ফিরুন', 'Back to dispatch')}</Button>
+		<Button variant="outline" size="sm" href={backHref}><ArrowLeft />{'Back to dispatch'}</Button>
 		{#if kind && item}<h1 class="text-lg font-black">{entityRef(kind, item)}</h1>{/if}
 	</div>
 
@@ -149,10 +149,10 @@
 				{/if}
 			</div>
 
-			<section aria-label={tr('টাইমলাইন', 'Timeline')} class="rounded-2xl border border-border bg-card p-4">
-				<h2 class="mb-3 text-sm font-bold">{tr('টাইমলাইন', 'Timeline')}</h2>
+			<section aria-label={'Timeline'} class="rounded-2xl border border-border bg-card p-4">
+				<h2 class="mb-3 text-sm font-bold">{'Timeline'}</h2>
 				{#if timelineFailed}
-					<p class="text-xs text-destructive">{tr('টাইমলাইন আনা যায়নি', 'Could not load the timeline')}</p>
+					<p class="text-xs text-destructive">{'Could not load the timeline'}</p>
 				{:else}
 					<ol class="space-y-3">
 						{#each steps as step (step.key)}
@@ -171,19 +171,19 @@
 	{:else if !store.hasLoadedOnce && store.failed}
 		<div class="space-y-3 rounded-2xl border border-destructive/40 bg-card p-8 text-center" role="alert">
 			<p class="text-sm font-bold">{store.errorMessage}</p>
-			<Button size="sm" onclick={() => store.load(true)}>{tr('আবার চেষ্টা করুন', 'Try again')}</Button>
+			<Button size="sm" onclick={() => store.load(true)}>{'Try again'}</Button>
 		</div>
 	{:else if !store.hasLoadedOnce || store.loadedSearch !== id}
 		<div class="py-16 text-center" role="status"><Loader2 class="mx-auto size-7 animate-spin text-primary" /></div>
 	{:else}
 		<div class="space-y-3 rounded-2xl border border-border bg-card p-8 text-center">
-			<p class="text-sm font-bold">{tr('এই কাজটি ডিসপ্যাচ বোর্ডে নেই', 'This job is not on the dispatch board')}</p>
+			<p class="text-sm font-bold">{'This job is not on the dispatch board'}</p>
 			<p class="text-xs text-muted-foreground">
-				{tr('শেষ হওয়ার ২৪ ঘণ্টা পর কাজ বোর্ড থেকে সরে যায়।', 'Finished jobs leave the board after 24 hours.')}
+				{'Finished jobs leave the board after 24 hours.'}
 			</p>
 			{#if kind && dispatchAccess.admin}
 				<Button size="sm" variant="outline" href={kind === 'order' ? `/admin/orders/${id}` : `/admin/bookings/${kind}/${id}`}>
-					{tr('পুরো রেকর্ড দেখুন', 'Open the full record')}
+					{'Open the full record'}
 				</Button>
 			{/if}
 		</div>

@@ -62,14 +62,14 @@
     try {
       const res = await api.delete(`/admin/group-orders/${groupOrderId}`, { reason: parsed.data.reason });
       if (!res.success) {
-        toast.error(res.error || res.message || tr("ডিলিট করা যায়নি", "Could not delete"));
+        toast.error(res.error || res.message || "Could not delete");
         return;
       }
-      toast.success(tr("গ্রুপ অর্ডার ট্র্যাশে পাঠানো হয়েছে", "Group order moved to trash"));
+      toast.success("Group order moved to trash");
       onclose();
       ondone();
     } catch (e) {
-      toast.error(e instanceof Error && e.message ? e.message : tr("ডিলিট করা যায়নি", "Could not delete"));
+      toast.error(e instanceof Error && e.message ? e.message : "Could not delete");
     } finally {
       saving = false;
     }
@@ -81,10 +81,10 @@
     <Dialog.Header>
       <Dialog.Title class="flex items-center gap-2">
         <Trash2 class="size-5 text-destructive" aria-hidden="true" />
-        {tr("গ্রুপ অর্ডার ডিলিট করুন", "Delete this group order")}
+        {"Delete this group order"}
       </Dialog.Title>
       <Dialog.Description>
-        {tr("এটি ট্র্যাশে যাবে — পরে ৩০ দিনের মধ্যে ফিরিয়ে আনা যাবে।", "It moves to Trash — you can restore it within 30 days.")}
+        {"It moves to Trash — you can restore it within 30 days."}
       </Dialog.Description>
     </Dialog.Header>
 
@@ -94,35 +94,32 @@
       </li>
       <li class="flex items-center gap-2 text-muted-foreground">
         <Users class="size-4 shrink-0" aria-hidden="true" />
-        {tr(`${memberCount} জন সদস্য ছিল`, `${memberCount} member${memberCount === 1 ? "" : "s"} were in this group`)}
+        {`${memberCount} member${memberCount === 1 ? "" : "s"} were in this group`}
       </li>
       <li class="flex items-start gap-2 rounded-lg bg-amber-500/10 p-3 text-amber-700 dark:text-amber-400">
         <ShieldAlert class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-        {tr(
-          "এই অ্যাকশন লগ হবে এবং অন্য সুপার-অ্যাডমিনরা ট্র্যাশে এটি দেখতে পাবেন।",
-          "This action is logged and other super-admins will see it in Trash.",
-        )}
+        {"This action is logged and other super-admins will see it in Trash."}
       </li>
     </ul>
 
     <Field.Field data-invalid={reasonError ? "true" : undefined}>
-      <Field.Label for="delete-reason">{tr("ডিলিট করার কারণ", "Reason for deleting")} <span class="text-destructive">*</span></Field.Label>
+      <Field.Label for="delete-reason">{"Reason for deleting"} <span class="text-destructive">*</span></Field.Label>
       <Textarea
         id="delete-reason"
         bind:value={reason}
         rows={3}
         maxlength={500}
         aria-invalid={reasonError ? "true" : undefined}
-        placeholder={tr("যেমনঃ ডুপ্লিকেট এন্ট্রি, টেস্ট ডেটা...", "e.g. duplicate entry, test data...")}
+        placeholder={"e.g. duplicate entry, test data..."}
       />
       {#if reasonError}<Field.Error id="delete-reason-err" errors={[{ message: reasonError }]} />{/if}
     </Field.Field>
 
     <Dialog.Footer>
-      <Button variant="outline" onclick={onclose} disabled={saving}>{tr("বাতিল", "Cancel")}</Button>
+      <Button variant="outline" onclick={onclose} disabled={saving}>{"Cancel"}</Button>
       <Button variant="destructive" onclick={confirm} disabled={saving}>
         {#if saving}<Loader2 class="animate-spin" />{:else}<Trash2 />{/if}
-        <span>{tr("ট্র্যাশে পাঠান", "Move to trash")}</span>
+        <span>{"Move to trash"}</span>
       </Button>
     </Dialog.Footer>
   </Dialog.Content>

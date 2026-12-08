@@ -33,8 +33,8 @@
 	let productSearch = $state('');
 
 	const QUICK_NOTES = [
-		'অনুপস্থিত আইটেমটির বদলে আকর্ষণীয় ছাড়ে এই সুস্বাদু বিকল্পটি অফার করছি!',
-		'ভাইয়া, এই আইটেমটি শেষ, তবে দারুণ ছাড়ে বিকল্প পণ্যটি নিতে পারেন!',
+		'Offering this delicious alternative at a special discount for the out-of-stock item!',
+		'Sorry, the ordered item just ran out — grab this great substitute at a discount!',
 		'Special discount on this premium alternative just for you!'
 	];
 
@@ -138,7 +138,7 @@
 							{t('propose_tempting_substitute_deal')}
 						</h3>
 						<p class="text-xs text-slate-500 font-medium">
-							{tr(`Order #${order.order_number}`, `অর্ডার #${order.order_number}`)} • {t('live_device_alert_will_be_sent_to_customer')}
+							{`Order #${order.order_number}`} • {t('live_device_alert_will_be_sent_to_customer')}
 						</p>
 					</div>
 				</div>
@@ -157,7 +157,7 @@
 				<!-- Step 1: Select Missing Item -->
 				<div>
 					<label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5 uppercase tracking-wider">
-						১. {t('which_ordered_item_is_out_of_stock')}
+						1. {t('which_ordered_item_is_out_of_stock')}
 					</label>
 					<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
 						{#each order.items as it}
@@ -191,7 +191,7 @@
 				<div>
 					<div class="flex items-center justify-between mb-1.5">
 						<label class="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
-							২. {t('select_substitute_product_from_menu')}
+							2. {t('select_substitute_product_from_menu')}
 						</label>
 						{#if menuItems.length > 5}
 							<input
@@ -247,11 +247,11 @@
 						<div class="flex items-center justify-between">
 							<span class="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
 								<Tag class="w-4 h-4 text-purple-600" />
-								৩. {t('set_tempting_deal_price_bdt')}
+								3. {t('set_tempting_deal_price_bdt')}
 							</span>
 							{#if savingsAmount > 0}
 								<span class="px-2 py-0.5 rounded-full text-[11px] font-black bg-emerald-500 text-white animate-pulse">
-									{tr(`Save ৳${savingsAmount} (${savingsPercent}% OFF)`, `৳${savingsAmount} ছাড় (${savingsPercent}% সেভ)`)}
+									{`Save ৳${savingsAmount} (${savingsPercent}% OFF)`}
 								</span>
 							{/if}
 						</div>
@@ -287,7 +287,7 @@
 				<!-- Step 4: Sweet Merchant Note -->
 				<div>
 					<label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5 uppercase tracking-wider">
-						৪. {t('friendly_message_for_the_customer')}
+						4. {t('friendly_message_for_the_customer')}
 					</label>
 					<Textarea
 						rows={2}

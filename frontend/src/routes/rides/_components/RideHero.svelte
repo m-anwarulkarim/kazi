@@ -254,7 +254,7 @@
 					class="mt-5 inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#00EB79] text-[#04110D] text-xs font-black shadow-lg hover:bg-[#00d16b] transition-colors cursor-pointer"
 				>
 					<span class="w-2 h-2 rounded-full bg-[#04110D] animate-ping"></span>
-					<span>চলমান রাইড দেখুন ({statusBadgeText(activeRide.status)}) →</span>
+					<span>View active ride ({statusBadgeText(activeRide.status)}) →</span>
 				</button>
 			{/if}
 		</div>

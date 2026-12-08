@@ -357,7 +357,7 @@ func (h *Handler) MerchantUpdateReservationStatus(w http.ResponseWriter, r *http
 	if st == "seated" && !req.Force {
 		if busy := h.fpOccupiedBy(r.Context(), acc.MerchantID, id); busy != "" {
 			(&fpError{Status: http.StatusConflict, Code: "table_busy",
-				En: fmt.Sprintf("Table %s still has guests seated", busy), Bn: fmt.Sprintf("টেবিল %s-এ এখনো অতিথি বসে আছেন", busy)}).write(w)
+				En: fmt.Sprintf("Table %s still has guests seated", busy), Bn: ""}).write(w)
 			return
 		}
 	}
@@ -513,14 +513,14 @@ func (h *Handler) CreateReturnShipment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if ord.Status != "delivered" {
-		response.Error(w, http.StatusBadRequest, "শুধুমাত্র ডেলিভারড অর্ডারের জন্য রিটার্ন রিকোয়েস্ট করা যাবে")
+		response.Error(w, http.StatusBadRequest, "Return requests can only be submitted for delivered orders")
 		return
 	}
 
 	var dupCnt int64
 	_ = h.db.WithContext(r.Context()).Raw(`SELECT COUNT(*) FROM return_shipments WHERE order_id = ? AND status NOT IN ('rejected', 'cancelled')`, oid).Scan(&dupCnt)
 	if dupCnt > 0 {
-		response.Error(w, http.StatusConflict, "এই অর্ডারের জন্য ইতিমধ্যে একটি রিটার্ন Pickup রিকোয়েস্ট রয়েছে")
+		response.Error(w, http.StatusConflict, "A return pickup request already exists for this order")
 		return
 	}
 
@@ -715,7 +715,7 @@ func (h *Handler) MerchantInspectReturn(w http.ResponseWriter, r *http.Request) 
 			return fmt.Errorf("return shipment not found")
 		}
 		if rs.Status == "completed" || rs.Status == "rejected" {
-			return fmt.Errorf("এই রিটার্নটি ইতিমধ্যে চূড়ান্তভাবে প্রক্রিয়াকরণ করা হয়েছে")
+			return fmt.Errorf("This return has already been finalized")
 		}
 
 		finalPaisa := rs.RefundAmount
@@ -769,7 +769,7 @@ func (h *Handler) MerchantInspectReturn(w http.ResponseWriter, r *http.Request) 
 		response.Error(w, http.StatusBadRequest, txErr.Error())
 		return
 	}
-	response.Success(w, http.StatusOK, fmt.Sprintf("Return inspection saved (Refund ৳%.2f)", refundedBDT), map[string]interface{}{
+	response.Success(w, http.StatusOK, fmt.Sprintf("Return inspection saved (Refund BDT %.2f)", refundedBDT), map[string]interface{}{
 		"refunded_bdt": refundedBDT,
 		"result":       resType,
 	})

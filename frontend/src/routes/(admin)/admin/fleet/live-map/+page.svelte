@@ -298,9 +298,7 @@
 			if (res.success) {
 				const unassigned = (res.data?.unassigned_orders ?? 0) + (res.data?.unassigned_parcels ?? 0) + (res.data?.unassigned_rides ?? 0);
 				toast.success(
-					isBn
-						? `রাইডার "${name}" খালি করা হয়েছে এবং অনলাইন সেট করা হয়েছে! ${unassigned > 0 ? `(${unassigned}টি কাজ আন-অ্যাসাইন হয়েছে)` : ''}`
-						: `Rider "${name}" released & set online! ${unassigned > 0 ? `(${unassigned} tasks unassigned)` : ''}`
+					`Rider "${name}" released & set online! ${unassigned > 0 ? `(${unassigned} tasks unassigned)` : ''}`
 				);
 				await loadFleet(true);
 			} else {
@@ -321,9 +319,7 @@
 			const res = await api.put(`/admin/fleet/drivers/${d.id}/status`, { status: newStatus });
 			if (res.success) {
 				toast.success(
-					isBn
-						? `রাইডার "${name}" এখন ${newStatus === 'online' ? 'অনলাইন' : 'অফলাইন'}`
-						: `Rider "${name}" status updated to ${newStatus}`
+					`Rider "${name}" status updated to ${newStatus}`
 				);
 				await loadFleet(true);
 			} else {
@@ -476,7 +472,7 @@
 	const updatedLabel = $derived.by(() => {
 		if (!lastUpdatedMs) return '';
 		const s = Math.max(0, Math.floor((nowMs - lastUpdatedMs) / 1000));
-		return isBn ? `আপডেট: ${s < 5 ? 'এইমাত্র' : `${s} সেকেন্ড আগে`}` : `Updated ${s < 5 ? 'just now' : `${s}s ago`}`;
+		return `Updated ${s < 5 ? 'just now' : `${s}s ago`}`;
 	});
 </script>
 

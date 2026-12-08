@@ -102,14 +102,12 @@
 		{#if pendingReferral}
 			<div class="flex items-center gap-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 px-3 py-2 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
 				<Gift class="h-4 w-4 shrink-0" aria-hidden="true" />
-				{bn
-					? `${pendingReferral.referrerName || 'একজন বন্ধু'} আপনাকে ইনভাইট করেছেন`
-					: `Invited by ${pendingReferral.referrerName || 'a friend'}`}
+				{`Invited by ${pendingReferral.referrerName || 'a friend'}`}
 			</div>
 		{:else if showManualReferralInput}
 			<AuthInput
 				id="reg-referral"
-				label={bn ? 'রেফারেল কোড' : 'Referral code'}
+				label={'Referral code'}
 				bind:value={manualReferralCode}
 				icon={Gift}
 				placeholder="KAZIXXXXXXXX"
@@ -120,7 +118,7 @@
 				onclick={() => (showManualReferralInput = true)}
 				class="text-xs font-semibold text-violet-600 dark:text-violet-400 hover:underline"
 			>
-				{bn ? 'রেফারেল কোড আছে?' : 'Have a referral code?'}
+				{'Have a referral code?'}
 			</button>
 		{/if}
 		<div>

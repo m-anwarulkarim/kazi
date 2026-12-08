@@ -146,9 +146,7 @@
 										<span class="truncate">{rescue.customer_address}</span>
 									</div>
 									<div class="text-[10px] text-amber-700 dark:text-amber-400 font-medium">
-										{i18n.isBangla
-											? `দূরত্ব: প্রায় ${rescue.distance_km} কিমি | কারণ: ${rescue.reason === 'sudden_illness' ? 'অসুস্থতা' : rescue.reason === 'accident' ? 'দুর্ঘটনা' : rescue.reason === 'vehicle_breakdown' ? 'যানবাহন বিকল' : rescue.reason}`
-											: `Distance: ~${rescue.distance_km} km | Reason: ${rescue.reason === 'sudden_illness' ? 'Sudden Illness' : rescue.reason === 'accident' ? 'Accident' : rescue.reason === 'vehicle_breakdown' ? 'Vehicle Breakdown' : rescue.reason}`}
+										{`Distance: ~${rescue.distance_km} km | Reason: ${rescue.reason === 'sudden_illness' ? 'Sudden Illness' : rescue.reason === 'accident' ? 'Accident' : rescue.reason === 'vehicle_breakdown' ? 'Vehicle Breakdown' : rescue.reason}`}
 									</div>
 								</div>
 								<Button
@@ -323,7 +321,7 @@
 													type="button"
 													onclick={() => (expandedNearbyId = isExpanded ? null : job.id)}
 													class="text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"
-													title={isExpanded ? 'সংক্ষেপ করুন' : 'বিস্তারিত দেখুন'}
+													title={isExpanded ? 'Collapse' : 'View details'}
 												>
 													{#if isExpanded}
 														<ChevronUp class="w-3.5 h-3.5" />
@@ -339,7 +337,7 @@
 										<td class="py-3 px-3 min-w-[150px] max-w-[200px]">
 											<div class="font-bold text-slate-800 dark:text-slate-200 truncate flex items-center gap-1">
 												<UtensilsCrossed class="w-3 h-3 text-[#5B4DFF] shrink-0" />
-												<span class="truncate">{job.merchant?.business_name || 'স্টোর'}</span>
+												<span class="truncate">{job.merchant?.business_name || 'Store'}</span>
 											</div>
 											{#if job.merchant?.full_address || job.merchant?.address}
 												<div class="text-[11px] text-slate-400 truncate mt-0.5">
@@ -427,7 +425,7 @@
 														</p>
 														<p class="text-slate-700 dark:text-slate-200">{job.delivery_address}</p>
 														<p class="text-[10px] text-slate-400 mt-1">
-															পেমেন্ট: <b class="text-slate-700 dark:text-white uppercase">{job.payment_method || 'Online'}</b> · সর্বমোট বিল: {formatPrice(Math.round(jobTotal / 100))}
+															Payment: <b class="text-slate-700 dark:text-white uppercase">{job.payment_method || 'Online'}</b> · Total Bill: {formatPrice(Math.round(jobTotal / 100))}
 														</p>
 													</div>
 												</div>
@@ -466,9 +464,9 @@
 									</p>
 
 									<div class="flex items-center gap-3 text-[11px] text-slate-500 dark:text-slate-400 pt-0.5">
-										<span>বিল: {formatPrice(Math.round(jobTotal / 100))} {#if job.payment_method === 'cod'}<b class="text-orange-600">({t('cod_tag')})</b>{/if}</span>
+										<span>Bill: {formatPrice(Math.round(jobTotal / 100))} {#if job.payment_method === 'cod'}<b class="text-orange-600">({t('cod_tag')})</b>{/if}</span>
 										<span>•</span>
-										<span>আয়: <b class="text-emerald-600 dark:text-[#00EB79] font-mono text-xs">{formatPrice(Math.round(jobFee / 100))}</b></span>
+										<span>Earnings: <b class="text-emerald-600 dark:text-[#00EB79] font-mono text-xs">{formatPrice(Math.round(jobFee / 100))}</b></span>
 									</div>
 								</div>
 

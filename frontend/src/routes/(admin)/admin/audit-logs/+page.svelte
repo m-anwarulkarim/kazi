@@ -22,21 +22,21 @@
 	onMount(loadLogs);
 </script>
 
-<svelte:head><title>অডিট লগস | KAZI Admin</title></svelte:head>
+<svelte:head><title>Audit Logs | KAZI Admin</title></svelte:head>
 
 <div class="max-w-6xl mx-auto space-y-6">
 	<div class="flex items-center justify-between">
 		<div>
-			<h1 class="text-2xl font-black text-slate-900 flex items-center gap-2"><ShieldCheck class="w-6 h-6 text-[#5B4DFF]" /> অপরিবর্তনীয় অডিট লগস (Immutable Audit Trail)</h1>
-			<p class="text-xs text-slate-500 mt-1">সিস্টেমের সকল অ্যাডমিন অ্যাকশন, সেটিংস পরিবর্তন ও সেটেলমেন্ট ইতিহাস</p>
+			<h1 class="text-2xl font-black text-slate-900 flex items-center gap-2"><ShieldCheck class="w-6 h-6 text-[#5B4DFF]" /> Immutable Audit Trail</h1>
+			<p class="text-xs text-slate-500 mt-1">All admin actions, settings changes, and settlement history across the system</p>
 		</div>
-		<Button variant="outline" size="sm" onclick={loadLogs} class="rounded-xl text-xs cursor-pointer"><RefreshCw class="w-3.5 h-3.5 mr-1 {loading ? 'animate-spin' : ''}" /> রিফ্রেশ</Button>
+		<Button variant="outline" size="sm" onclick={loadLogs} class="rounded-xl text-xs cursor-pointer"><RefreshCw class="w-3.5 h-3.5 mr-1 {loading ? 'animate-spin' : ''}" /> Refresh</Button>
 	</div>
 
 	<Card class="rounded-3xl border-slate-200/80 overflow-hidden">
 		<CardContent class="p-0 divide-y divide-slate-100">
 			{#if logs.length === 0}
-				<p class="p-10 text-center text-xs text-slate-400">কোনো অডিট লগ এখনো রেকর্ড হয়নি — সেটিংস বা সেটেলমেন্ট আপডেট করলে এখানে দেখা যাবে।</p>
+				<p class="p-10 text-center text-xs text-slate-400">No audit logs recorded yet — updates to settings or settlements will appear here.</p>
 			{:else}
 				{#each logs as row}
 					<div class="p-4 flex flex-wrap items-center justify-between gap-2 text-xs">

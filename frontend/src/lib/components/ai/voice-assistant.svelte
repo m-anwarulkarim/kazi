@@ -79,11 +79,7 @@
 
 	function handleConfirmSavedAddress() {
 		if (!savedAddress) return;
-		voiceAI.sendMessage(
-			voiceAI.language === 'bn'
-				? `হ্যাঁ, এই ঠিকানায় অর্ডার কনফার্ম করো: ${savedAddress}`
-				: `Yes, confirm order to this address: ${savedAddress}`
-		);
+		voiceAI.sendMessage(`Yes, confirm order to this address: ${savedAddress}`);
 	}
 
 	let detectingGps = $state(false);
@@ -143,7 +139,7 @@
 				});
 			}
 			// Send deterministic confirmation so backend immediately auto-completes the pending order
-			voiceAI.sendMessage(voiceAI.language === 'bn' ? 'হ্যাঁ, কনফার্ম করো' : 'Yes, confirm order');
+			voiceAI.sendMessage('Yes, confirm order');
 			showAddressForm = false;
 			addressSuggestions = [];
 		} finally {
@@ -262,9 +258,9 @@
 		<!-- Label -->
 		<div class="absolute -top-8 right-0 px-2.5 py-1 rounded-lg bg-[#071913]/95 backdrop-blur-sm text-[#00EB79] text-[10px] font-bold whitespace-nowrap border border-[#00EB79]/25 opacity-0 group-hover:opacity-100 transition-opacity">
 			{#if voiceAI.isWakeListening}
-				{voiceAI.language === 'bn' ? '"হেই কাজী" বলুন' : 'Say "Hey KAZI"'}
+				Say "Hey KAZI"
 			{:else}
-				{voiceAI.language === 'bn' ? 'ক্লিক করে শুরু করুন' : 'Click to start'}
+				Click to start
 			{/if}
 		</div>
 	</button>
@@ -302,12 +298,12 @@
 					<h3 class="text-sm font-black text-white">KAZI AI</h3>
 					<p class="text-[10px] text-slate-500">
 						{voiceAI.isListening
-							? (voiceAI.language === 'bn' ? 'শুনছি...' : 'Listening...')
+							? 'Listening...'
 							: voiceAI.isProcessing
-								? (voiceAI.language === 'bn' ? 'ভাবছি...' : 'Thinking...')
+								? 'Thinking...'
 								: voiceAI.isSpeaking
-									? (voiceAI.language === 'bn' ? 'বলছি...' : 'Speaking...')
-									: (voiceAI.language === 'bn' ? 'অনলাইন' : 'Online')}
+									? 'Speaking...'
+									: 'Online'}
 					</p>
 				</div>
 			</div>
@@ -316,21 +312,21 @@
 				<button
 					onclick={() => voiceAI.minimize()}
 					class="w-8 h-8 rounded-xl bg-white/[0.06] hover:bg-white/[0.1] flex items-center justify-center text-slate-400 hover:text-white transition-all border border-white/[0.06] cursor-pointer"
-					title={voiceAI.language === 'bn' ? 'ছোট করুন' : 'Minimize'}
+					title="Minimize"
 				>
 					<Minimize2 class="w-3.5 h-3.5" />
 				</button>
 				<button
 					onclick={() => voiceAI.toggleLanguage()}
 					class="w-8 h-8 rounded-xl bg-white/[0.06] hover:bg-white/[0.1] flex items-center justify-center text-slate-400 hover:text-white transition-all border border-white/[0.06] cursor-pointer"
-					title={voiceAI.language === 'bn' ? 'Switch to English' : 'বাংলায় যান'}
+					title={voiceAI.language === 'bn' ? 'Switch to English' : 'Switch to Bangla'}
 				>
 					<Globe class="w-3.5 h-3.5" />
 				</button>
 				<button
 					onclick={() => voiceAI.newConversation()}
 					class="w-8 h-8 rounded-xl bg-white/[0.06] hover:bg-white/[0.1] flex items-center justify-center text-slate-400 hover:text-white transition-all border border-white/[0.06] cursor-pointer"
-					title={voiceAI.language === 'bn' ? 'নতুন কথোপকথন' : 'New conversation'}
+					title="New conversation"
 				>
 					<RotateCcw class="w-3.5 h-3.5" />
 				</button>
@@ -347,30 +343,30 @@
 		<div class="px-5 py-1.5 bg-white/[0.02] border-b border-white/[0.04] flex items-center justify-between">
 			<div class="flex items-center gap-2">
 				<span class="text-[10px] text-slate-500 font-medium">
-					{voiceAI.language === 'bn' ? 'বাংলা' : 'English'}
+					{voiceAI.language === 'bn' ? 'Bangla' : 'English'}
 				</span>
 				{#if voiceAI.isSpeaking}
 					<button
 						onclick={() => voiceAI.stopSpeaking()}
 						class="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[10px] font-bold flex items-center gap-1 hover:bg-amber-500/30 transition animate-pulse cursor-pointer shadow-sm"
-						title="কথা থামান"
+						title="Stop Speaking"
 					>
 						<VolumeX class="w-3 h-3" />
-						<span>{voiceAI.language === 'bn' ? 'কথা থামান' : 'Stop Speaking'}</span>
+						<span>Stop Speaking</span>
 					</button>
 				{/if}
 			</div>
 			{#if voiceAI.isWakeListening}
 				<span class="text-[10px] text-cyan-400 font-bold flex items-center gap-1">
 					<span class="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse"></span>
-					{voiceAI.language === 'bn' ? '"হেই কাজী" শুনছি' : 'Listening for "Hey KAZI"'}
+					Listening for "Hey KAZI"
 				</span>
 			{:else if voiceAI.micPermission !== 'granted'}
 				<button
 					onclick={() => voiceAI.enableWakeWord()}
 					class="text-[10px] text-violet-400 font-bold hover:text-violet-300 cursor-pointer"
 				>
-					{voiceAI.language === 'bn' ? 'Wake word চালু করুন' : 'Enable wake word'}
+					Enable wake word
 				</button>
 			{/if}
 		</div>
@@ -383,9 +379,7 @@
 			<!-- Mic permission banner -->
 			{#if voiceAI.micPermission === 'denied'}
 				<div class="px-4 py-3 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-300 leading-relaxed">
-					{voiceAI.language === 'bn'
-						? 'মাইক্রোফোন ব্লক করা আছে। ব্রাউজার address bar-এ লক আইকনে ক্লিক করে মাইক্রোফোন অনুমতি দিন, তারপর পেজ রিলোড করুন।'
-						: 'Microphone is blocked. Click the lock icon in browser address bar to allow microphone, then reload the page.'}
+					Microphone is blocked. Click the lock icon in browser address bar to allow microphone, then reload the page.
 				</div>
 			{/if}
 
@@ -412,7 +406,7 @@
 										onclick={() => msg.action && handleActionClick(msg.action)}
 										class="ml-1 px-3 py-1.5 rounded-xl bg-[#00EB79]/15 text-[#00EB79] text-[11px] font-bold border border-[#00EB79]/25 hover:bg-[#00EB79]/25 transition-all cursor-pointer"
 									>
-										{voiceAI.language === 'bn' ? 'পেজে যান →' : 'Go to page →'}
+										Go to page →
 									</button>
 								{:else if msg.action.type === 'show_products' && msg.action.payload?.products}
 									{@const products = msg.action.payload.products as Array<{
@@ -425,7 +419,7 @@
 									<div class="ml-1 mt-1 space-y-1.5 max-w-full">
 										<p class="text-[11px] font-semibold text-emerald-200/80 flex items-center gap-1.5">
 											<Sparkles class="h-3.5 w-3.5" strokeWidth={2.2} aria-hidden="true" />
-											<span>{voiceAI.language === 'bn' ? 'পছন্দের খাবারটি বেছে নিন:' : 'Suggested items (tap to select):'}</span>
+											<span>Suggested items (tap to select):</span>
 										</p>
 										<div class="flex gap-2.5 overflow-x-auto pb-2 pt-1 scrollbar-thin scrollbar-thumb-white/10 max-w-full">
 											{#each products as product}
@@ -446,12 +440,12 @@
 													</div>
 													<button
 														onclick={() => {
-															voiceAI.sendMessage(voiceAI.language === 'bn' ? `১টি ${product.name} অর্ডার করতে চাই` : `I want to order 1 ${product.name}`);
+															voiceAI.sendMessage(`I want to order 1 ${product.name}`);
 														}}
 														class="mt-2 w-full py-1.5 rounded-xl bg-[#00EB79]/15 hover:bg-[#00EB79] text-[#00EB79] hover:text-[#04110D] font-bold text-[10px] border border-[#00EB79]/30 hover:border-transparent transition-all cursor-pointer flex items-center justify-center gap-1 shadow-sm"
 													>
 														<ShoppingCart class="h-3.5 w-3.5" strokeWidth={2.2} aria-hidden="true" />
-														<span>{voiceAI.language === 'bn' ? 'সিলেক্ট করুন' : 'Select'}</span>
+														<span>Select</span>
 													</button>
 												</div>
 											{/each}
@@ -462,14 +456,14 @@
 										onclick={() => msg.action && handleActionClick(msg.action)}
 										class="ml-1 px-3 py-1.5 rounded-xl bg-teal-500/15 text-teal-300 text-[11px] font-bold border border-teal-400/25 hover:bg-teal-500/25 transition-all cursor-pointer"
 									>
-										{voiceAI.language === 'bn' ? 'রেস্তোরাঁ দেখুন →' : 'View restaurants →'}
+										View restaurants →
 									</button>
 								{:else if msg.action.type === 'search_results'}
 									<button
 										onclick={() => msg.action && handleActionClick(msg.action)}
 										class="ml-1 px-3 py-1.5 rounded-xl bg-emerald-500/15 text-emerald-300 text-[11px] font-bold border border-emerald-500/25 hover:bg-emerald-500/25 transition-all cursor-pointer"
 									>
-										{voiceAI.language === 'bn' ? 'সার্চ রেজাল্ট দেখুন →' : 'View search results →'}
+										View search results →
 									</button>
 								{:else if msg.action.type === 'order_confirmed'}
 									{@const trackRoute = (msg.action.payload?.track_url as string) || (msg.action.payload?.order_id ? `/orders/track/${msg.action.payload.order_id}?new=1` : '/orders')}
@@ -477,7 +471,7 @@
 										<div class="flex items-center justify-between">
 											<span class="flex items-center gap-1.5 font-black text-[#00EB79]">
 												<Check class="h-4 w-4" strokeWidth={2.5} aria-hidden="true" />
-												{voiceAI.language === 'bn' ? 'অর্ডার সফলভাবে সম্পন্ন হয়েছে!' : 'Order Placed Successfully!'}
+												Order Placed Successfully!
 											</span>
 											{#if msg.action.payload?.total}
 												<span class="font-mono font-bold text-white">৳{msg.action.payload.total}</span>
@@ -485,7 +479,7 @@
 										</div>
 										{#if msg.action.payload?.order_number}
 											<p class="text-[11px] text-emerald-100/80 font-mono">
-												#{msg.action.payload.order_number} · {voiceAI.language === 'bn' ? 'রেস্টুরেন্ট ও রাইডার আপডেট লাইভ দেখুন' : 'View live restaurant & rider updates'}
+												#{msg.action.payload.order_number} · View live restaurant & rider updates
 											</p>
 										{/if}
 										<button
@@ -496,33 +490,33 @@
 											}}
 											class="w-full py-2 px-3 rounded-xl bg-[#00EB79] text-[#04110D] font-black text-xs hover:bg-[#00EB79]/90 transition shadow-[0_0_16px_rgba(0,235,121,0.3)] cursor-pointer flex items-center justify-center gap-1.5"
 										>
-											<span>{voiceAI.language === 'bn' ? 'অর্ডার ট্র্যাকিং ও বিস্তারিত দেখুন →' : 'View Order & Live Tracking →'}</span>
+											<span>View Order & Live Tracking →</span>
 										</button>
 									</div>
 								{:else if msg.action.type === 'cart_preview'}
 									<div class="ml-1 mt-1 p-3 rounded-2xl bg-gradient-to-br from-[#00EB79]/10 to-emerald-950/40 border border-[#00EB79]/30 text-xs space-y-2 backdrop-blur-sm max-w-sm">
 										<div class="flex items-center justify-between font-bold text-white">
-											<span class="flex items-center gap-1.5"><ShoppingCart class="h-3.5 w-3.5" strokeWidth={2.2} aria-hidden="true" /> {voiceAI.language === 'bn' ? 'অর্ডার প্রিভিউ' : 'Order Preview'}</span>
+											<span class="flex items-center gap-1.5"><ShoppingCart class="h-3.5 w-3.5" strokeWidth={2.2} aria-hidden="true" /> Order Preview</span>
 											<span class="text-[#00EB79] font-mono text-sm">৳{msg.action.payload?.total || ''}</span>
 										</div>
 										<p class="text-[11px] text-emerald-100/70">
-											{voiceAI.language === 'bn' ? 'অর্ডারটি চূড়ান্ত করতে কনফার্ম করুন অথবা ওই রেস্টুরেন্টের মেনু থেকে আইটেম বদলান:' : 'Confirm order, or swap items from this restaurant menu:'}
+											Confirm order, or swap items from this restaurant menu:
 										</p>
 										<div class="flex gap-2 pt-1">
 											<button
-												onclick={() => voiceAI.sendMessage(voiceAI.language === 'bn' ? 'হ্যাঁ, কনফার্ম করো' : 'Yes, confirm order')}
+												onclick={() => voiceAI.sendMessage('Yes, confirm order')}
 												class="flex-1 py-1.5 rounded-xl bg-[#00EB79] text-[#04110D] font-bold text-[11px] hover:bg-[#00EB79]/90 transition shadow-[0_0_12px_rgba(0,235,121,0.25)] cursor-pointer flex items-center justify-center gap-1"
 											>
-												<Check class="h-3.5 w-3.5" strokeWidth={2.4} aria-hidden="true" /> {voiceAI.language === 'bn' ? 'কনফার্ম অর্ডার' : 'Confirm Order'}
+												<Check class="h-3.5 w-3.5" strokeWidth={2.4} aria-hidden="true" /> Confirm Order
 											</button>
 											<button
-												onclick={() => voiceAI.sendMessage(voiceAI.language === 'bn' ? 'এই রেস্টুরেন্টের মেনু দেখাও, আমি আইটেম বদলাবো' : 'Show this restaurant menu so I can swap items')}
+												onclick={() => voiceAI.sendMessage('Show this restaurant menu so I can swap items')}
 												class="px-2.5 py-1.5 rounded-xl bg-white/[0.08] text-emerald-100 border border-white/15 font-semibold text-[11px] hover:bg-white/[0.15] transition cursor-pointer"
 											>
-												{voiceAI.language === 'bn' ? 'এডিট' : 'Edit'}
+												Edit
 											</button>
 											<button
-												onclick={() => voiceAI.sendMessage(voiceAI.language === 'bn' ? 'না, বাতিল' : 'Cancel')}
+												onclick={() => voiceAI.sendMessage('Cancel')}
 												class="px-2.5 py-1.5 rounded-xl bg-red-500/15 text-red-300 border border-red-500/25 font-semibold text-[11px] hover:bg-red-500/25 transition cursor-pointer"
 											>
 												<X class="h-3.5 w-3.5" strokeWidth={2.4} aria-hidden="true" />
@@ -543,7 +537,7 @@
 									<div class="ml-1 mt-1 p-3 rounded-2xl bg-gradient-to-br from-[#00EB79]/10 to-emerald-950/40 border border-[#00EB79]/30 text-xs space-y-2.5 backdrop-blur-sm max-w-sm">
 										<div class="flex items-center gap-1.5 font-bold text-white">
 											<MapPin class="h-3.5 w-3.5 text-[#00EB79]" strokeWidth={2.2} aria-hidden="true" />
-											<span>{voiceAI.language === 'bn' ? 'ডেলিভারি ঠিকানা' : 'Delivery Address'}</span>
+											<span>Delivery Address</span>
 										</div>
 
 										{#if savedAddress && !showAddressForm}
@@ -557,7 +551,7 @@
 													class="flex-1 py-1.5 px-2.5 rounded-xl bg-[#00EB79] text-[#04110D] font-bold text-[11px] hover:bg-[#00EB79]/90 transition shadow-[0_0_12px_rgba(0,235,121,0.25)] cursor-pointer flex items-center justify-center gap-1"
 												>
 													<Check class="h-3.5 w-3.5" strokeWidth={2.4} aria-hidden="true" />
-													{voiceAI.language === 'bn' ? 'কনফার্ম ও অর্ডার' : 'Confirm & Order'}
+													Confirm & Order
 												</button>
 												<button
 													type="button"
@@ -567,7 +561,7 @@
 													}}
 													class="px-3 py-1.5 rounded-xl bg-white/[0.08] text-emerald-100 border border-white/15 font-semibold text-[11px] hover:bg-white/[0.14] transition cursor-pointer"
 												>
-													{voiceAI.language === 'bn' ? 'ঠিকানা পরিবর্তন' : 'Change Address'}
+													Change Address
 												</button>
 											</div>
 										{:else}
@@ -578,7 +572,7 @@
 															type="text"
 															value={addressQuery}
 															oninput={(e) => onAddressInput(e.currentTarget.value)}
-															placeholder={voiceAI.language === 'bn' ? 'এলাকা, রোড বা বাসার নম্বর লিখুন...' : 'Type area, road, or house...'}
+															placeholder="Type area, road, or house..."
 															class="w-full px-3 py-2 rounded-xl bg-[#04110D]/80 border border-white/15 text-white placeholder-emerald-100/40 text-[11px] focus:outline-none focus:border-[#00EB79]/60"
 														/>
 														{#if addressSearching}
@@ -590,7 +584,7 @@
 														onclick={handleUseGpsForAddress}
 														disabled={detectingGps}
 														class="px-2.5 py-2 rounded-xl bg-white/[0.08] text-[#00EB79] border border-white/15 text-[11px] font-bold hover:bg-white/[0.14] transition cursor-pointer shrink-0 flex items-center gap-1"
-														title={voiceAI.language === 'bn' ? 'বর্তমান GPS লোকেশন নিন' : 'Use current GPS location'}
+														title="Use current GPS location"
 													>
 														{#if detectingGps}
 															<Loader2 class="h-3.5 w-3.5 animate-spin" />
@@ -628,7 +622,7 @@
 														{:else}
 															<Check class="h-3.5 w-3.5" strokeWidth={2.4} aria-hidden="true" />
 														{/if}
-														{voiceAI.language === 'bn' ? 'সেভ ও অর্ডার' : 'Save & Order'}
+														Save & Order
 													</button>
 													{#if savedAddress}
 														<button
@@ -639,7 +633,7 @@
 															}}
 															class="px-3 py-1.5 rounded-xl bg-white/[0.08] text-emerald-100/80 border border-white/15 font-semibold text-[11px] hover:bg-white/[0.14] transition cursor-pointer"
 														>
-															{voiceAI.language === 'bn' ? 'বাতিল' : 'Cancel'}
+															Cancel
 														</button>
 													{/if}
 												</div>
@@ -656,7 +650,7 @@
 										}}
 										class="ml-1 px-4 py-2 rounded-xl bg-[#00EB79] text-[#04110D] text-[11px] font-bold hover:bg-[#00EB79]/90 transition-all cursor-pointer shadow-[0_0_15px_rgba(0,235,121,0.3)] flex items-center gap-1.5"
 									>
-										<Bike class="h-3.5 w-3.5" strokeWidth={2.2} aria-hidden="true" /> {voiceAI.language === 'bn' ? 'অর্ডার ট্র্যাক করুন →' : 'Track Order →'}
+										<Bike class="h-3.5 w-3.5" strokeWidth={2.2} aria-hidden="true" /> Track Order →
 									</button>
 								{/if}
 							{/if}
@@ -688,7 +682,7 @@
 							<span class="w-2 h-2 rounded-full bg-emerald-400 animate-bounce" style="animation-delay: 150ms"></span>
 							<span class="w-2 h-2 rounded-full bg-teal-400 animate-bounce" style="animation-delay: 300ms"></span>
 						</div>
-						<span class="text-[11px] text-white/60">{voiceAI.language === 'bn' ? 'ভাবছি...' : 'Thinking...'}</span>
+						<span class="text-[11px] text-white/60">Thinking...</span>
 					</div>
 				</div>
 			{/if}
@@ -729,7 +723,7 @@
 					>
 						<MicOff class="w-5 h-5" />
 					</button>
-					<span class="text-xs text-slate-500">{voiceAI.language === 'bn' ? 'ট্যাপ করে থামান' : 'Tap to stop'}</span>
+					<span class="text-xs text-slate-500">Tap to stop</span>
 				</div>
 			{:else}
 				<div class="flex items-center gap-2">
@@ -738,7 +732,7 @@
 						onclick={handleMicClick}
 						disabled={voiceAI.isProcessing}
 						class="w-10 h-10 rounded-xl flex items-center justify-center transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed {voiceAI.isSpeaking ? 'bg-amber-500/15 text-amber-400 border border-amber-500/20' : 'bg-white/[0.06] text-slate-400 hover:text-cyan-400 hover:bg-cyan-500/10 border border-white/[0.08] hover:border-cyan-400/30'}"
-						title={voiceAI.language === 'bn' ? 'কথা বলুন' : 'Speak'}
+						title="Speak"
 					>
 						{#if voiceAI.isSpeaking}
 							<Volume2 class="w-4.5 h-4.5" />
@@ -754,7 +748,7 @@
 							bind:value={inputText}
 							onkeydown={handleKeyDown}
 							disabled={voiceAI.isProcessing}
-							placeholder={voiceAI.language === 'bn' ? 'মেসেজ লিখুন...' : 'Type a message...'}
+							placeholder="Type a message..."
 							class="w-full px-4 py-2.5 rounded-xl bg-white/[0.06] text-white text-xs placeholder:text-slate-600 border border-white/[0.08] focus:border-violet-400/30 focus:outline-none focus:shadow-[0_0_15px_rgba(139,92,246,0.1)] transition-all disabled:opacity-50"
 						/>
 					</div>
@@ -776,7 +770,7 @@
 						class="mt-2 w-full py-1.5 rounded-lg bg-amber-500/10 text-amber-400 text-[11px] font-bold border border-amber-500/20 hover:bg-amber-500/20 transition-all cursor-pointer flex items-center justify-center gap-1.5"
 					>
 						<VolumeX class="w-3.5 h-3.5" />
-						{voiceAI.language === 'bn' ? 'কথা থামান' : 'Stop speaking'}
+						Stop speaking
 					</button>
 				{/if}
 			{/if}

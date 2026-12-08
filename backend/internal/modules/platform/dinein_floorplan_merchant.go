@@ -88,7 +88,7 @@ func (h *Handler) FloorSaveLayout(w http.ResponseWriter, r *http.Request) {
 	var in fpLayout
 	r.Body = http.MaxBytesReader(w, r.Body, 2<<20)
 	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
-		fpBad("invalid_json", "Invalid floor plan data", "ফ্লোর প্ল্যানের তথ্য সঠিক নয়").write(w)
+		fpBad("invalid_json", "Invalid floor plan data", "").write(w)
 		return
 	}
 	if ferr := h.fpSaveLayout(r.Context(), acc.MerchantID, in, r.URL.Query().Get("force") == "true"); ferr != nil {
@@ -176,14 +176,14 @@ func fpAppendGroups(area *fpArea, groups []fpGroup, next int) (int, *fpError) {
 			continue
 		}
 		if g.Count > 100 || g.Capacity < 1 || g.Capacity > 40 {
-			return next, fpBad("invalid_group", "Each group needs 1–100 tables of 1–40 seats", "প্রতিটি গ্রুপে ১–১০০টি টেবিল ও ১–৪০ আসন দিন")
+			return next, fpBad("invalid_group", "Each group needs 1–100 tables of 1–40 seats", "")
 		}
 		shape := strings.ToLower(strings.TrimSpace(g.Shape))
 		if shape == "" {
 			shape = fpDefaultShape(g.Capacity)
 		}
 		if !fpShapes[shape] {
-			return next, fpBad("invalid_shape", "Unknown table shape", "অজানা টেবিলের আকৃতি")
+			return next, fpBad("invalid_shape", "Unknown table shape", "")
 		}
 		capacity := g.Capacity
 		if shape == "bar" {
@@ -199,7 +199,7 @@ func fpAppendGroups(area *fpArea, groups []fpGroup, next int) (int, *fpError) {
 		}
 	}
 	if len(specs) == 0 {
-		return next, fpBad("empty_setup", "Add at least one table", "অন্তত একটি টেবিল যোগ করুন")
+		return next, fpBad("empty_setup", "Add at least one table", "")
 	}
 	offsetY := 0
 	for _, t := range area.Tables {
@@ -216,7 +216,7 @@ func fpAppendGroups(area *fpArea, groups []fpGroup, next int) (int, *fpError) {
 	pos, rows := tablebooking.AutoArrange(sizes, area.GridCols)
 	need := offsetY + rows
 	if need > 80 {
-		return next, fpBad("floor_full", "This area is full — add a new area for more tables", "এই এলাকায় আর জায়গা নেই — আরও টেবিলের জন্য নতুন এলাকা যোগ করুন")
+		return next, fpBad("floor_full", "This area is full — add a new area for more tables", "")
 	}
 	if need > area.GridRows {
 		area.GridRows = need
@@ -243,7 +243,7 @@ func (h *Handler) FloorQuickSetup(w http.ResponseWriter, r *http.Request) {
 		Groups     []fpGroup `json:"groups"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		fpBad("invalid_json", "Invalid request", "অনুরোধ সঠিক নয়").write(w)
+		fpBad("invalid_json", "Invalid request", "").write(w)
 		return
 	}
 	layout := fpLayout{Areas: []fpArea{}, Combinations: []fpCombo{}}
@@ -310,28 +310,28 @@ func fpStandardObjects(rows, cols int) []fpObject {
 }
 
 var fpTemplates = []fpTemplateDef{
-	{Key: "cafe_small", Name: "Small café", NameBn: "ছোট ক্যাফে", Description: "8 tables for 2–4 guests", DescBn: "২–৪ জনের ৮টি টেবিল",
-		areas: []fpTemplateArea{{name: "Indoor", nameBn: "ভিতরে", cols: 20, groups: []fpGroup{
+	{Key: "cafe_small", Name: "Small café", NameBn: "", Description: "8 tables for 2–4 guests", DescBn: "",
+		areas: []fpTemplateArea{{name: "Indoor", nameBn: "", cols: 20, groups: []fpGroup{
 			{Count: 4, Capacity: 2, Shape: "round"}, {Count: 4, Capacity: 4, Shape: "square"},
 		}, objects: fpStandardObjects}}},
-	{Key: "family", Name: "Family restaurant", NameBn: "ফ্যামিলি রেস্টুরেন্ট", Description: "15 tables incl. 6- and 8-seaters", DescBn: "৬ ও ৮ জনের টেবিলসহ ১৫টি টেবিল",
-		areas: []fpTemplateArea{{name: "Main hall", nameBn: "মূল হল", cols: 26, groups: []fpGroup{
+	{Key: "family", Name: "Family restaurant", NameBn: "", Description: "15 tables incl. 6- and 8-seaters", DescBn: "",
+		areas: []fpTemplateArea{{name: "Main hall", nameBn: "", cols: 26, groups: []fpGroup{
 			{Count: 4, Capacity: 2, Shape: "square"}, {Count: 6, Capacity: 4, Shape: "square", Features: []string{}},
 			{Count: 3, Capacity: 6, Shape: "rect"}, {Count: 2, Capacity: 8, Shape: "rect", Features: []string{"quiet"}},
 		}, objects: fpStandardObjects}}},
-	{Key: "bar_booth", Name: "Bar & booths", NameBn: "বার ও বুথ", Description: "Bar stools, booths and a few tables", DescBn: "বার স্টুল, বুথ ও কিছু টেবিল",
+	{Key: "bar_booth", Name: "Bar & booths", NameBn: "", Description: "Bar stools, booths and a few tables", DescBn: "",
 		areas: []fpTemplateArea{
-			{name: "Bar", nameBn: "বার", cols: 20, groups: []fpGroup{{Count: 8, Capacity: 1, Shape: "bar"}}, objects: func(rows, cols int) []fpObject {
+			{name: "Bar", nameBn: "", cols: 20, groups: []fpGroup{{Count: 8, Capacity: 1, Shape: "bar"}}, objects: func(rows, cols int) []fpObject {
 				return []fpObject{{Kind: "bar", Label: "Bar counter", X: 1, Y: 0, W: 15, H: 1}}
 			}},
-			{name: "Lounge", nameBn: "লাউঞ্জ", cols: 22, groups: []fpGroup{
+			{name: "Lounge", nameBn: "", cols: 22, groups: []fpGroup{
 				{Count: 4, Capacity: 4, Shape: "booth", Features: []string{"sofa"}}, {Count: 4, Capacity: 4, Shape: "square"},
 			}, objects: fpStandardObjects},
 		}},
-	{Key: "rooftop", Name: "Indoor + rooftop", NameBn: "ভিতরে + ছাদ", Description: "Indoor hall and an outdoor rooftop", DescBn: "ভিতরের হল ও খোলা ছাদ",
+	{Key: "rooftop", Name: "Indoor + rooftop", NameBn: "", Description: "Indoor hall and an outdoor rooftop", DescBn: "",
 		areas: []fpTemplateArea{
-			{name: "Indoor", nameBn: "ভিতরে", cols: 22, groups: []fpGroup{{Count: 6, Capacity: 4, Shape: "square"}, {Count: 2, Capacity: 6, Shape: "rect"}}, objects: fpStandardObjects},
-			{name: "Rooftop", nameBn: "ছাদ", cols: 22, groups: []fpGroup{{Count: 6, Capacity: 4, Shape: "round", Features: []string{"outdoor", "view"}}}, objects: func(rows, cols int) []fpObject {
+			{name: "Indoor", nameBn: "", cols: 22, groups: []fpGroup{{Count: 6, Capacity: 4, Shape: "square"}, {Count: 2, Capacity: 6, Shape: "rect"}}, objects: fpStandardObjects},
+			{name: "Rooftop", nameBn: "", cols: 22, groups: []fpGroup{{Count: 6, Capacity: 4, Shape: "round", Features: []string{"outdoor", "view"}}}, objects: func(rows, cols int) []fpObject {
 				return []fpObject{
 					{Kind: "stairs", Label: "Stairs", X: 0, Y: rows - 2, W: 2, H: 2},
 					{Kind: "plant", X: cols - 2, Y: 0, W: 1, H: 1}, {Kind: "plant", X: cols - 2, Y: rows - 2, W: 1, H: 1},
@@ -399,7 +399,7 @@ func (h *Handler) FloorApplyTemplate(w http.ResponseWriter, r *http.Request) {
 		Force bool   `json:"force"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		fpBad("invalid_json", "Invalid request", "অনুরোধ সঠিক নয়").write(w)
+		fpBad("invalid_json", "Invalid request", "").write(w)
 		return
 	}
 	for _, t := range fpTemplates {
@@ -416,7 +416,7 @@ func (h *Handler) FloorApplyTemplate(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	fpBad("unknown_template", "Unknown template", "অজানা টেমপ্লেট").write(w)
+	fpBad("unknown_template", "Unknown template", "").write(w)
 }
 
 // ── Settings ──
@@ -441,7 +441,7 @@ func (h *Handler) FloorSaveSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	s := fpDefaultSettings()
 	if err := json.NewDecoder(r.Body).Decode(&s); err != nil {
-		fpBad("invalid_json", "Invalid settings", "সেটিংস সঠিক নয়").write(w)
+		fpBad("invalid_json", "Invalid settings", "").write(w)
 		return
 	}
 	if ferr := fpValidateSettings(&s); ferr != nil {
@@ -559,7 +559,7 @@ func (h *Handler) FloorSetTableLive(w http.ResponseWriter, r *http.Request) {
 	}
 	tid := chi.URLParam(r, "id")
 	if !fpIsUUID(tid) {
-		fpBad("invalid_table", "Invalid table", "টেবিল সঠিক নয়").write(w)
+		fpBad("invalid_table", "Invalid table", "").write(w)
 		return
 	}
 	var req struct {
@@ -567,12 +567,12 @@ func (h *Handler) FloorSetTableLive(w http.ResponseWriter, r *http.Request) {
 		PartySize int    `json:"party_size"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		fpBad("invalid_json", "Invalid request", "অনুরোধ সঠিক নয়").write(w)
+		fpBad("invalid_json", "Invalid request", "").write(w)
 		return
 	}
 	st := strings.ToLower(strings.TrimSpace(req.Status))
 	if !fpLiveStatuses[st] {
-		fpBad("invalid_status", "Invalid table status", "টেবিলের অবস্থা সঠিক নয়").write(w)
+		fpBad("invalid_status", "Invalid table status", "").write(w)
 		return
 	}
 	ctx := r.Context()
@@ -586,7 +586,7 @@ func (h *Handler) FloorSetTableLive(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		if len(cur) == 0 {
-			return &fpError{Status: http.StatusNotFound, Code: "not_found", En: "Table not found", Bn: "টেবিল পাওয়া যায়নি"}
+			return &fpError{Status: http.StatusNotFound, Code: "not_found", En: "Table not found", Bn: ""}
 		}
 		switch st {
 		case "free", "cleaning":
@@ -604,16 +604,16 @@ func (h *Handler) FloorSetTableLive(w http.ResponseWriter, r *http.Request) {
 				live_party_size = NULL, live_reservation_id = NULL, updated_at = now() WHERE id = ?::uuid`, st, st, tid).Error
 		case "seated":
 			if cur[0].LiveStatus != "free" && cur[0].LiveStatus != "cleaning" {
-				return &fpError{Status: http.StatusConflict, Code: "table_busy", En: "This table is already occupied", Bn: "এই টেবিলে এখন অতিথি আছেন"}
+				return &fpError{Status: http.StatusConflict, Code: "table_busy", En: "This table is already occupied", Bn: ""}
 			}
 			if req.PartySize < 1 || req.PartySize > 80 {
-				return fpBad("invalid_party", "How many guests?", "কতজন অতিথি?")
+				return fpBad("invalid_party", "How many guests?", "")
 			}
 			return tx.Exec(`UPDATE dining_tables SET live_status = 'seated', live_since = now(), live_party_size = ?,
 				live_reservation_id = NULL, updated_at = now() WHERE id = ?::uuid`, req.PartySize, tid).Error
 		default: // ordered, bill
 			if cur[0].LiveStatus == "free" || cur[0].LiveStatus == "cleaning" {
-				return &fpError{Status: http.StatusConflict, Code: "table_empty", En: "Seat guests at this table first", Bn: "আগে এই টেবিলে অতিথি বসান"}
+				return &fpError{Status: http.StatusConflict, Code: "table_empty", En: "Seat guests at this table first", Bn: ""}
 			}
 			return tx.Exec(`UPDATE dining_tables SET live_status = ?, updated_at = now() WHERE merchant_id = ?
 				AND (id = ?::uuid OR (live_reservation_id IS NOT NULL AND live_reservation_id =
@@ -669,7 +669,7 @@ func (h *Handler) FloorWalkIn(w http.ResponseWriter, r *http.Request) {
 		TableIDs  []string `json:"table_ids"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.PartySize < 1 || req.PartySize > 80 {
-		fpBad("invalid_party", "How many guests?", "কতজন অতিথি?").write(w)
+		fpBad("invalid_party", "How many guests?", "").write(w)
 		return
 	}
 	ctx := r.Context()
@@ -706,10 +706,10 @@ func (h *Handler) FloorWalkIn(w http.ResponseWriter, r *http.Request) {
 			for _, id := range only {
 				t, found := byID[id]
 				if !found {
-					return &fpError{Status: http.StatusNotFound, Code: "not_found", En: "Table not found", Bn: "টেবিল পাওয়া যায়নি"}
+					return &fpError{Status: http.StatusNotFound, Code: "not_found", En: "Table not found", Bn: ""}
 				}
 				if t.LiveStatus != "free" && t.LiveStatus != "cleaning" {
-					return &fpError{Status: http.StatusConflict, Code: "table_busy", En: fmt.Sprintf("Table %s is occupied", t.Code), Bn: fmt.Sprintf("টেবিল %s-এ এখন অতিথি আছেন", t.Code)}
+					return &fpError{Status: http.StatusConflict, Code: "table_busy", En: fmt.Sprintf("Table %s is occupied", t.Code), Bn: ""}
 				}
 			}
 			a, ok = tablebooking.Assignment{TableIDs: only}, true
@@ -720,7 +720,7 @@ func (h *Handler) FloorWalkIn(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		if !ok {
-			return &fpError{Status: http.StatusConflict, Code: "no_table", En: "No free table fits this party right now", Bn: "এই মুহূর্তে এতজনের জন্য কোনো খালি টেবিল নেই"}
+			return &fpError{Status: http.StatusConflict, Code: "no_table", En: "No free table fits this party right now", Bn: ""}
 		}
 		if err := tx.Exec(`UPDATE dining_tables SET live_status = 'seated', live_since = now(), live_party_size = ?,
 			live_reservation_id = NULL, updated_at = now() WHERE merchant_id = ? AND id = ANY(?::uuid[])`,
@@ -748,7 +748,7 @@ func (h *Handler) FloorAssignReservation(w http.ResponseWriter, r *http.Request)
 	}
 	rid := chi.URLParam(r, "id")
 	if !fpIsUUID(rid) {
-		fpBad("invalid_reservation", "Invalid reservation", "রিজার্ভেশন সঠিক নয়").write(w)
+		fpBad("invalid_reservation", "Invalid reservation", "").write(w)
 		return
 	}
 	var req struct {
@@ -756,7 +756,7 @@ func (h *Handler) FloorAssignReservation(w http.ResponseWriter, r *http.Request)
 		Force    bool     `json:"force"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		fpBad("invalid_json", "Invalid request", "অনুরোধ সঠিক নয়").write(w)
+		fpBad("invalid_json", "Invalid request", "").write(w)
 		return
 	}
 	ids := []string{}
@@ -790,11 +790,11 @@ func (h *Handler) FloorAssignReservation(w http.ResponseWriter, r *http.Request)
 			return err
 		}
 		if len(rows) == 0 {
-			return &fpError{Status: http.StatusNotFound, Code: "not_found", En: "Reservation not found", Bn: "রিজার্ভেশন পাওয়া যায়নি"}
+			return &fpError{Status: http.StatusNotFound, Code: "not_found", En: "Reservation not found", Bn: ""}
 		}
 		rv := rows[0]
 		if rv.Status == "completed" || rv.Status == "cancelled" || rv.Status == "no_show" {
-			return fpBad("closed_reservation", "This reservation is already closed", "এই রিজার্ভেশন ইতিমধ্যে বন্ধ")
+			return fpBad("closed_reservation", "This reservation is already closed", "")
 		}
 		layout, err := h.fpLoadLayout(ctx, tx, acc.MerchantID, true)
 		if err != nil {
@@ -805,7 +805,7 @@ func (h *Handler) FloorAssignReservation(w http.ResponseWriter, r *http.Request)
 		for i, id := range ids {
 			t, ok := byID[id]
 			if !ok {
-				return &fpError{Status: http.StatusNotFound, Code: "not_found", En: "Table not found", Bn: "টেবিল পাওয়া যায়নি"}
+				return &fpError{Status: http.StatusNotFound, Code: "not_found", En: "Table not found", Bn: ""}
 			}
 			if i == 0 {
 				area = t.AreaID
@@ -816,7 +816,7 @@ func (h *Handler) FloorAssignReservation(w http.ResponseWriter, r *http.Request)
 			if capSum < rv.PartySize {
 				return &fpError{Status: http.StatusConflict, Code: "too_small",
 					En: fmt.Sprintf("These tables seat %d but the party is %d", capSum, rv.PartySize),
-					Bn: fmt.Sprintf("এই টেবিলগুলোতে %d জন বসতে পারে, কিন্তু অতিথি %d জন", capSum, rv.PartySize)}
+					Bn: ""}
 			}
 			bookings, err := fpLoadBookings(ctx, tx, acc.MerchantID, rv.ReservationTime.Add(-12*time.Hour), rv.ReservationTime.Add(12*time.Hour), rid)
 			if err != nil {
@@ -828,7 +828,7 @@ func (h *Handler) FloorAssignReservation(w http.ResponseWriter, r *http.Request)
 				if busy[id] {
 					return &fpError{Status: http.StatusConflict, Code: "table_conflict",
 						En: fmt.Sprintf("Table %s is booked by someone else at that time", byID[id].Code),
-						Bn: fmt.Sprintf("ওই সময়ে টেবিল %s অন্য কেউ বুক করেছেন", byID[id].Code)}
+						Bn: ""}
 				}
 			}
 		}

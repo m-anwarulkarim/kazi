@@ -71,12 +71,12 @@ func (h *Handler) wrap(admin bool, fn handlerFunc) http.HandlerFunc {
 		if !admin {
 			id, err := h.svc.MerchantForUser(r.Context(), a.UserID)
 			if errors.Is(err, errNoMerchant) {
-				fail(w, http.StatusForbidden, "no_merchant", "You do not have a store yet", "আপনার কোনো স্টোর নেই")
+				fail(w, http.StatusForbidden, "no_merchant", "You do not have a store yet", "")
 				return
 			}
 			if err != nil {
 				log.Printf("[importexport] merchant lookup: %v", err)
-				fail(w, http.StatusInternalServerError, "server_error", "Something went wrong", "কিছু ভুল হয়েছে")
+				fail(w, http.StatusInternalServerError, "server_error", "Something went wrong", "")
 				return
 			}
 			a.MerchantID = id
@@ -85,8 +85,8 @@ func (h *Handler) wrap(admin bool, fn handlerFunc) http.HandlerFunc {
 	}
 }
 
-func fail(w http.ResponseWriter, status int, code, en, bn string) {
-	response.Error(w, status, en+" | "+bn, map[string]any{"code": code})
+func fail(w http.ResponseWriter, status int, code, en, _ string) {
+	response.Error(w, status, en, map[string]any{"code": code})
 }
 
 var failStatus = map[string]int{
@@ -107,7 +107,7 @@ func failErr(w http.ResponseWriter, err error) {
 		return
 	}
 	log.Printf("[importexport] %v", err)
-	fail(w, http.StatusInternalServerError, "server_error", "Something went wrong. Please try again", "কিছু ভুল হয়েছে। আবার চেষ্টা করুন")
+	fail(w, http.StatusInternalServerError, "server_error", "Something went wrong. Please try again", "")
 }
 
 // limited enforces a per-user, per-minute cap. A Redis outage never blocks the user.
@@ -124,7 +124,7 @@ func (h *Handler) limited(w http.ResponseWriter, r *http.Request, kind string, u
 		_ = h.svc.rdb.Expire(r.Context(), key, time.Minute).Err()
 	}
 	if n > max {
-		fail(w, http.StatusTooManyRequests, "rate_limited", "Too many requests. Wait a minute and try again", "অনেক বেশি অনুরোধ। এক মিনিট পরে আবার চেষ্টা করুন")
+		fail(w, http.StatusTooManyRequests, "rate_limited", "Too many requests. Wait a minute and try again", "")
 		return true
 	}
 	return false
@@ -147,7 +147,7 @@ func parseFilter(r *http.Request, a Actor) (exportFilter, *importError) {
 		}
 		t, err := time.ParseInLocation("2006-01-02", v, dhaka)
 		if err != nil {
-			return time.Time{}, false, fileErr("invalid_date", key+" must look like 2026-01-31", key+" এর ফরম্যাট 2026-01-31 এর মতো হতে হবে")
+			return time.Time{}, false, fileErr("invalid_date", key+" must look like 2026-01-31", "")
 		}
 		return t, true, nil
 	}
@@ -171,15 +171,15 @@ func parseFilter(r *http.Request, a Actor) (exportFilter, *importError) {
 		from = to.AddDate(0, 0, -30)
 	}
 	if !to.After(from) {
-		return exportFilter{}, fileErr("invalid_range", "The end date must be after the start date", "শেষ তারিখ শুরুর তারিখের পরে হতে হবে")
+		return exportFilter{}, fileErr("invalid_range", "The end date must be after the start date", "")
 	}
 	if to.Sub(from) > maxRangeDays*24*time.Hour {
-		return exportFilter{}, fileErr("range_too_large", "Choose a range of at most 2 years", "সর্বোচ্চ ২ বছরের সময়সীমা বেছে নিন")
+		return exportFilter{}, fileErr("range_too_large", "Choose a range of at most 2 years", "")
 	}
 	f := exportFilter{From: from, To: to}
 	if s := q.Get("status"); s != "" {
 		if !statusRe.MatchString(s) {
-			return exportFilter{}, fileErr("invalid_status", "Unknown status filter", "স্ট্যাটাস ফিল্টারটি সঠিক নয়")
+			return exportFilter{}, fileErr("invalid_status", "Unknown status filter", "")
 		}
 		f.Status = s
 	}
@@ -187,7 +187,7 @@ func parseFilter(r *http.Request, a Actor) (exportFilter, *importError) {
 		if m := q.Get("merchant_id"); m != "" {
 			id, perr := uuid.Parse(m)
 			if perr != nil {
-				return exportFilter{}, fileErr("invalid_merchant", "Invalid store", "স্টোরটি সঠিক নয়")
+				return exportFilter{}, fileErr("invalid_merchant", "Invalid store", "")
 			}
 			f.MerchantID = id
 		}
@@ -209,7 +209,7 @@ func exportFormat(r *http.Request) (string, bool) {
 func (h *Handler) exportCount(w http.ResponseWriter, r *http.Request, a Actor) {
 	key := chi.URLParam(r, "dataset")
 	if _, ok := findExportDataset(key, a.Admin); !ok {
-		fail(w, http.StatusNotFound, "unknown_dataset", "Unknown dataset", "ডেটাসেটটি চেনা যায়নি")
+		fail(w, http.StatusNotFound, "unknown_dataset", "Unknown dataset", "")
 		return
 	}
 	f, ferr := parseFilter(r, a)
@@ -218,7 +218,7 @@ func (h *Handler) exportCount(w http.ResponseWriter, r *http.Request, a Actor) {
 		if ferr != nil {
 			failErr(w, ferr)
 		} else {
-			fail(w, http.StatusBadRequest, "invalid_format", "Format must be csv or xlsx", "ফরম্যাট csv বা xlsx হতে হবে")
+			fail(w, http.StatusBadRequest, "invalid_format", "Format must be csv or xlsx", "")
 		}
 		return
 	}
@@ -233,7 +233,7 @@ func (h *Handler) exportCount(w http.ResponseWriter, r *http.Request, a Actor) {
 func (h *Handler) export(w http.ResponseWriter, r *http.Request, a Actor) {
 	key := chi.URLParam(r, "dataset")
 	if _, ok := findExportDataset(key, a.Admin); !ok {
-		fail(w, http.StatusNotFound, "unknown_dataset", "Unknown dataset", "ডেটাসেটটি চেনা যায়নি")
+		fail(w, http.StatusNotFound, "unknown_dataset", "Unknown dataset", "")
 		return
 	}
 	f, ferr := parseFilter(r, a)
@@ -243,7 +243,7 @@ func (h *Handler) export(w http.ResponseWriter, r *http.Request, a Actor) {
 	}
 	format, okFmt := exportFormat(r)
 	if !okFmt {
-		fail(w, http.StatusBadRequest, "invalid_format", "Format must be csv or xlsx", "ফরম্যাট csv বা xlsx হতে হবে")
+		fail(w, http.StatusBadRequest, "invalid_format", "Format must be csv or xlsx", "")
 		return
 	}
 	if h.limited(w, r, "export", a.UserID, exportsPerMinute) {
@@ -252,7 +252,7 @@ func (h *Handler) export(w http.ResponseWriter, r *http.Request, a Actor) {
 	n, err := h.svc.StreamExport(r.Context(), w, key, scope{Admin: a.Admin, MerchantID: a.MerchantID}, f, format)
 	switch {
 	case errors.Is(err, ErrTooManyRows):
-		fail(w, http.StatusUnprocessableEntity, "export_too_large", "Too many rows. Narrow the date range or filters", "সারির সংখ্যা অনেক বেশি। তারিখের সীমা বা ফিল্টার ছোট করুন")
+		fail(w, http.StatusUnprocessableEntity, "export_too_large", "Too many rows. Narrow the date range or filters", "")
 	case err != nil && n == 0:
 		failErr(w, err)
 	case err != nil:
@@ -265,7 +265,7 @@ func (h *Handler) export(w http.ResponseWriter, r *http.Request, a Actor) {
 func (h *Handler) template(w http.ResponseWriter, r *http.Request, a Actor) {
 	format, ok := exportFormat(r)
 	if !ok {
-		fail(w, http.StatusBadRequest, "invalid_format", "Format must be csv or xlsx", "ফরম্যাট csv বা xlsx হতে হবে")
+		fail(w, http.StatusBadRequest, "invalid_format", "Format must be csv or xlsx", "")
 		return
 	}
 	if err := WriteTemplate(w, chi.URLParam(r, "dataset"), a.Admin, format); err != nil {
@@ -279,18 +279,18 @@ func (h *Handler) preview(w http.ResponseWriter, r *http.Request, a Actor) {
 	}
 	r.Body = http.MaxBytesReader(w, r.Body, MaxFileBytes+(1<<20))
 	if err := r.ParseMultipartForm(8 << 20); err != nil {
-		fail(w, http.StatusRequestEntityTooLarge, "file_too_large", "The file is larger than 5 MB", "ফাইলটি ৫ MB এর বেশি বড়")
+		fail(w, http.StatusRequestEntityTooLarge, "file_too_large", "The file is larger than 5 MB", "")
 		return
 	}
 	file, hdr, err := r.FormFile("file")
 	if err != nil {
-		fail(w, http.StatusBadRequest, "file_required", "Choose a file to upload", "আপলোডের জন্য একটি ফাইল বেছে নিন")
+		fail(w, http.StatusBadRequest, "file_required", "Choose a file to upload", "")
 		return
 	}
 	defer file.Close()
 	data, err := io.ReadAll(io.LimitReader(file, MaxFileBytes+1))
 	if err != nil {
-		fail(w, http.StatusBadRequest, "unreadable_file", "The file could not be read", "ফাইলটি পড়া যায়নি")
+		fail(w, http.StatusBadRequest, "unreadable_file", "The file could not be read", "")
 		return
 	}
 	merchantID := uuid.Nil
@@ -311,16 +311,16 @@ func (h *Handler) commit(w http.ResponseWriter, r *http.Request, a Actor) {
 		SkipInvalid bool   `json:"skip_invalid"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&body); err != nil {
-		fail(w, http.StatusBadRequest, "invalid_request", "Invalid request", "অনুরোধটি সঠিক নয়")
+		fail(w, http.StatusBadRequest, "invalid_request", "Invalid request", "")
 		return
 	}
 	id, err := uuid.Parse(body.JobID)
 	if err != nil {
-		fail(w, http.StatusBadRequest, "invalid_request", "Invalid request", "অনুরোধটি সঠিক নয়")
+		fail(w, http.StatusBadRequest, "invalid_request", "Invalid request", "")
 		return
 	}
 	if v, gerr := h.svc.GetJob(r.Context(), a, id); gerr == nil && v.Dataset != chi.URLParam(r, "dataset") {
-		fail(w, http.StatusBadRequest, "dataset_mismatch", "This preview is for a different dataset", "এই প্রিভিউ অন্য ডেটাসেটের")
+		fail(w, http.StatusBadRequest, "dataset_mismatch", "This preview is for a different dataset", "")
 		return
 	}
 	res, cerr := h.svc.Commit(r.Context(), a, id, body.SkipInvalid)
@@ -343,7 +343,7 @@ func (h *Handler) listJobs(w http.ResponseWriter, r *http.Request, a Actor) {
 func (h *Handler) getJob(w http.ResponseWriter, r *http.Request, a Actor) {
 	id, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
-		fail(w, http.StatusBadRequest, "invalid_request", "Invalid request", "অনুরোধটি সঠিক নয়")
+		fail(w, http.StatusBadRequest, "invalid_request", "Invalid request", "")
 		return
 	}
 	v, gerr := h.svc.GetJob(r.Context(), a, id)
@@ -357,7 +357,7 @@ func (h *Handler) getJob(w http.ResponseWriter, r *http.Request, a Actor) {
 func (h *Handler) jobErrors(w http.ResponseWriter, r *http.Request, a Actor) {
 	id, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
-		fail(w, http.StatusBadRequest, "invalid_request", "Invalid request", "অনুরোধটি সঠিক নয়")
+		fail(w, http.StatusBadRequest, "invalid_request", "Invalid request", "")
 		return
 	}
 	if werr := h.svc.WriteErrorReport(r.Context(), a, id, w); werr != nil {

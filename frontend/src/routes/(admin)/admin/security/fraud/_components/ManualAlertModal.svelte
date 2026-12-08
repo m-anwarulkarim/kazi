@@ -164,7 +164,7 @@
 						disabled={creatingManual}
 						class="h-9 px-4 rounded-xl border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-xs font-semibold cursor-pointer"
 					>
-						বাতিল
+						Cancel
 					</Button>
 					<Button
 						type="submit"

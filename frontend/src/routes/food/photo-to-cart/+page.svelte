@@ -48,9 +48,7 @@
       const up = await api.upload<{ url: string }>("/upload?folder=lists", fd);
       if (up.success && up.data?.url) {
         toast.success(
-          isBn
-            ? "লিস্টের ছবি আপলোড হয়েছে — নিচে আইটেমগুলো মিলিয়ে 'Match Products' চাপুন"
-            : "List photo uploaded — review items below and click 'Match Products'",
+          "List photo uploaded — review items below and click 'Match Products'",
         );
       }
     } finally {
@@ -60,7 +58,7 @@
 
   async function matchItems() {
     if (!itemsText.trim()) {
-      toast.error(isBn ? "অন্তত একটি আইটেম লিখুন" : "Enter at least one item");
+      toast.error("Enter at least one item");
       return;
     }
     matching = true;
@@ -72,9 +70,7 @@
         matches = res.data.items || [];
         const foundCount = matches.filter((m) => m.matched).length;
         toast.success(
-          isBn
-            ? `${matches.length}টির মধ্যে ${foundCount}টি লাইভ প্রোডাক্ট মিলেছে!`
-            : `Matched ${foundCount} of ${matches.length} items from live stores!`,
+          `Matched ${foundCount} of ${matches.length} items from live stores!`,
         );
       } else {
         toast.error(res.error || "Could not match items");
@@ -110,15 +106,13 @@
       added++;
     }
     toast.success(
-      isBn
-        ? `${added}টি আইটেম এক ক্লিকে কার্টে যোগ হয়েছে!`
-        : `Added ${added} matched items to your cart!`,
+      `Added ${added} matched items to your cart!`,
     );
   }
 </script>
 
 <svelte:head>
-  <title>{isBn ? "ফটো-টু-কার্ট বাজার লিস্ট" : "Photo-to-Cart Grocery"} | KAZI</title>
+  <title>{"Photo-to-Cart Grocery"} | KAZI</title>
 </svelte:head>
 
 <CameraOrFilePicker bind:open={pickerOpen} onSelectFile={handleListPhoto} />
@@ -127,15 +121,13 @@
   <header class="space-y-1">
     <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[11px] font-black">
       <Sparkles class="w-3.5 h-3.5" />
-      {isBn ? "AI ফটো-টু-কার্ট" : "AI Photo-to-Cart"}
+      {"AI Photo-to-Cart"}
     </span>
     <h1 class="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight">
-      {isBn ? "বাজারের লিস্টের ছবি তুলুন, এক ক্লিকে কার্ট বানান" : "Snap Your Shopping List, Fill Cart in 1 Tap"}
+      {"Snap Your Shopping List, Fill Cart in 1 Tap"}
     </h1>
     <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
-      {isBn
-        ? "হাতে লেখা বাজারের লিস্ট বা রেসিপির ছবি তুলুন অথবা আইটেম লিখুন — লাইভ স্টোর থেকে সেরা ম্যাচ খুঁজে কার্ট তৈরি করে দেবে।"
-        : "Take a photo of a handwritten list or recipe, or type items — KAZI matches live store inventory automatically."}
+      {"Take a photo of a handwritten list or recipe, or type items — KAZI matches live store inventory automatically."}
     </p>
   </header>
 
@@ -152,7 +144,7 @@
         {:else}
           <Camera class="w-4 h-4" />
         {/if}
-        {isBn ? "লিস্টের লাইভ ছবি তুলুন / আপলোড" : "Snap List Photo / Upload"}
+        {"Snap List Photo / Upload"}
       </button>
 
       {#if previewUrl}
@@ -165,7 +157,7 @@
 
       <div class="space-y-1.5">
         <label for="ptc-list" class="text-xs font-bold text-slate-700 dark:text-slate-200">
-          {isBn ? "আইটেম লিস্ট (প্রতি লাইনে ১টি)" : "Items List (1 per line, e.g. 2x Milk)"}
+          {"Items List (1 per line, e.g. 2x Milk)"}
         </label>
         <textarea
           id="ptc-list"
@@ -186,7 +178,7 @@
         {:else}
           <ArrowRight class="w-4 h-4" />
         {/if}
-        {isBn ? "লাইভ স্টোরে ম্যাচ করুন" : "Match Live Products"}
+        {"Match Live Products"}
       </button>
     </section>
 
@@ -194,7 +186,7 @@
       <div class="flex items-center justify-between gap-2">
         <h2 class="text-sm font-black text-slate-900 dark:text-white flex items-center gap-2">
           <ShoppingBag class="w-4 h-4 text-emerald-500" />
-          {isBn ? "ম্যাচ হওয়া প্রোডাক্ট" : "Matched Store Items"}
+          {"Matched Store Items"}
         </h2>
         {#if matches.some((m) => m.matched)}
           <button
@@ -202,16 +194,14 @@
             onclick={addAllMatchedToCart}
             class="h-9 px-3.5 rounded-xl bg-[#00EB79] hover:bg-[#00d66c] text-[#04110D] text-xs font-black cursor-pointer"
           >
-            {isBn ? "সবগুলো কার্টে যোগ করুন" : "Add All to Cart"}
+            {"Add All to Cart"}
           </button>
         {/if}
       </div>
 
       {#if matches.length === 0}
         <p class="py-12 text-center text-xs text-slate-400">
-          {isBn
-            ? "বামে লিস্ট দিয়ে 'লাইভ স্টোরে ম্যাচ করুন' ক্লিক করুন।"
-            : "Enter or snap a shopping list on the left and click 'Match Live Products'."}
+          {"Enter or snap a shopping list on the left and click 'Match Live Products'."}
         </p>
       {:else}
         <div class="space-y-2.5">
@@ -239,7 +229,7 @@
                       {row.quantity}× {row.query}
                     </p>
                     <p class="text-[11px] text-amber-600 dark:text-amber-400">
-                      {isBn ? "সরাসরি মেলেনি — Shop for Me ব্যবহার করতে পারেন" : "No direct catalog match — try Shop for Me"}
+                      {"No direct catalog match — try Shop for Me"}
                     </p>
                   </div>
                 {/if}

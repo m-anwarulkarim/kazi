@@ -14,7 +14,7 @@
   >
     <button
       type="button"
-      aria-label="মোডাল বন্ধ করুন"
+      aria-label="Close modal"
       onclick={closeDeleteModal}
       class="fixed inset-0 bg-slate-950/60 backdrop-blur-xs cursor-default"
     ></button>
@@ -33,15 +33,13 @@
             id="delete-rider-modal-title"
             class="text-base font-black text-slate-900 dark:text-white"
           >
-            রাইডার ডিলিট করবেন?
+            Delete rider?
           </h3>
           <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-            আপনি কি নিশ্চিতভাবে
+            Are you sure you want to delete
             <strong class="text-slate-900 dark:text-white"
-              >"{deleteTarget.user?.full_name || `রাইডার #${deleteTarget.id.slice(0, 6)}`}"</strong
-            > রাইডারকে ডিলিট করতে চান? এটি সফট-ডিলিট হবে — রাইডার আর অ্যাপে লগইন করে
-            কাজ করতে পারবে না, আর তার চলমান সব ডেলিভারি/রাইড অন্য রাইডারের জন্য খালি
-            করে দেওয়া হবে।
+              >"{deleteTarget.user?.full_name || `Rider #${deleteTarget.id.slice(0, 6)}`}"</strong
+            >? This is a soft-delete — the rider will no longer be able to log in or work in the app, and all active deliveries/rides will be released for other riders.
           </p>
         </div>
       </div>
@@ -54,7 +52,7 @@
           disabled={deletingRider}
           class="rounded-xl h-9 px-4 text-xs font-bold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 cursor-pointer"
         >
-          বাতিল
+          Cancel
         </Button>
         <Button
           type="button"
@@ -64,10 +62,10 @@
         >
           {#if deletingRider}
             <RefreshCw class="w-3.5 h-3.5 animate-spin" />
-            <span>প্রসেস হচ্ছে...</span>
+            <span>Processing...</span>
           {:else}
             <Trash2 class="w-3.5 h-3.5" />
-            <span>হ্যাঁ, ডিলিট করুন</span>
+            <span>Yes, Delete</span>
           {/if}
         </Button>
       </div>

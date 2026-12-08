@@ -136,7 +136,7 @@
 		}
 	}
 
-	/** API messages are "English | বাংলা" — show the half that matches the UI language. */
+	/** API messages are "English | Bangla" — show the half that matches the UI language. */
 	function pickLang(msg?: string | null): string {
 		if (!msg) return '';
 		const parts = msg.split(' | ');

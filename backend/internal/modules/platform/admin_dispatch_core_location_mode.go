@@ -16,7 +16,7 @@ func (h *Handler) AdminSetRiderLocationMode(w http.ResponseWriter, r *http.Reque
 	driverID, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
 		dispatchCoreFail(w, "rider location-mode", dispatchCoreErr(http.StatusBadRequest, "invalid_request",
-			"Invalid rider ID", "সঠিক রাইডার আইডি দিন"))
+			"Invalid rider ID", ""))
 		return
 	}
 	var req struct {
@@ -28,7 +28,7 @@ func (h *Handler) AdminSetRiderLocationMode(w http.ResponseWriter, r *http.Reque
 	mode := req.Mode
 	if mode != models.DriverLocationModeLiveGPS && mode != models.DriverLocationModeWorkingZone {
 		dispatchCoreFail(w, "rider location-mode", dispatchCoreErr(http.StatusBadRequest, "invalid_request",
-			"mode must be 'live_gps' or 'working_zone'", "mode অবশ্যই 'live_gps' অথবা 'working_zone' হতে হবে"))
+			"mode must be 'live_gps' or 'working_zone'", ""))
 		return
 	}
 
@@ -43,7 +43,7 @@ func (h *Handler) AdminSetRiderLocationMode(w http.ResponseWriter, r *http.Reque
 	}
 	if mode == models.DriverLocationModeWorkingZone && !row.BaseLatSet {
 		dispatchCoreFail(w, "rider location-mode", dispatchCoreErr(http.StatusUnprocessableEntity, "no_working_zone",
-			"This rider has no saved working zone yet", "এই রাইডারের কোনো সেভ করা ওয়ার্কিং জোন নেই"))
+			"This rider has no saved working zone yet", ""))
 		return
 	}
 

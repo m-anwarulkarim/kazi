@@ -544,9 +544,7 @@
 						<Star class="w-4 h-4 fill-amber-400 text-amber-400" />
 						<span>
 							{formatNumber((driver.rating_avg ?? 0).toFixed(1))}
-							{i18n.isBangla
-								? `রেটিং (${formatNumber(driver.rating_count ?? 0)} রিভিউ)`
-								: `Rating (${driver.rating_count ?? 0} reviews)`}
+							{`Rating (${driver.rating_count ?? 0} reviews)`}
 						</span>
 					</div>
 					<div class="flex items-center gap-1.5 text-xs text-slate-700 dark:text-slate-300 font-semibold">

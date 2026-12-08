@@ -201,10 +201,10 @@ func (h *AdminHandler) SendTestEmail(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 
 	if err := h.mailer.SendTestEmail(ctx, req.To); err != nil {
-		response.Error(w, http.StatusBadGateway, "SMTP টেস্ট ইমেইল পাঠানো যায়নি: "+err.Error())
+		response.Error(w, http.StatusBadGateway, "Failed to send SMTP test email: "+err.Error())
 		return
 	}
-	response.Success(w, http.StatusOK, "টেস্ট ইমেইল সফলভাবে পাঠানো হয়েছে!", map[string]string{
+	response.Success(w, http.StatusOK, "Test email sent successfully!", map[string]string{
 		"to": req.To,
 	})
 }

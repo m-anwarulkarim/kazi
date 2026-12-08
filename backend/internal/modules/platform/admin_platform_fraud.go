@@ -206,10 +206,10 @@ func (h *Handler) ScoreFraudRisk(w http.ResponseWriter, r *http.Request) {
 	rules := []fraudRule{
 		{
 			Rule:      "high_value_cod",
-			Label:     "High-value Cash on Delivery (>= ৳5,000)",
+			Label:     "High-value Cash on Delivery (>= BDT 5,000)",
 			Points:    30,
 			Triggered: req.AmountBDT >= 5000 && strings.ToLower(strings.TrimSpace(req.PaymentMethod)) == "cod",
-			Reason:    fmt.Sprintf("High-value Cash on Delivery (৳%.0f >= ৳5,000)", req.AmountBDT),
+			Reason:    fmt.Sprintf("High-value Cash on Delivery (BDT %.0f >= BDT 5,000)", req.AmountBDT),
 		},
 		{
 			Rule:      "velocity",

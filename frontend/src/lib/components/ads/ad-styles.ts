@@ -102,7 +102,7 @@ export function resolveAdCtaText(ctaText: string | undefined | null, isBn: boole
 	if (!trimmed) {
 		return t('ui_order_now');
 	}
-	if (trimmed === 'অর্ডার করুন (Order Now)') {
+	if (trimmed === 'Order Now' || trimmed.endsWith('(Order Now)')) {
 		return t('ui_order_now');
 	}
 	return trimmed;

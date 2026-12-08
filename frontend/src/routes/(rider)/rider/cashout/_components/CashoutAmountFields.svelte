@@ -46,9 +46,7 @@
 				inputmode="decimal"
 				autocomplete="off"
 				bind:value={amountInput}
-				placeholder={i18n.isBangla
-					? `যেমন: ${formatNumber(Math.round(minCashoutPaisa / 100))}`
-					: `e.g. ${Math.round(minCashoutPaisa / 100)}`}
+				placeholder={`e.g. ${Math.round(minCashoutPaisa / 100)}`}
 				class="w-full h-12 pl-9 pr-10 rounded-xl border bg-slate-50 dark:bg-slate-950 text-base font-black font-mono text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-600 focus:outline-none focus:ring-2 transition-colors {amountFeedback.tone ===
 				'error'
 					? 'border-rose-400 dark:border-rose-500/70 focus:ring-rose-500/20'

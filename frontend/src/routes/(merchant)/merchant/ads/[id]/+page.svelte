@@ -52,7 +52,7 @@
 		try {
 			await api.put(`/restaurants/my/ads/${adId}`, { status: next });
 			ad.status = next;
-			toast.success(isBn ? `বিজ্ঞাপন ${next === 'active' ? 'সক্রিয়' : 'পজ'} করা হয়েছে` : `Ad ${next}`);
+			toast.success(`Ad ${next}`);
 		} catch (err: any) {
 			toast.error(err.message || 'Failed to toggle status');
 		}

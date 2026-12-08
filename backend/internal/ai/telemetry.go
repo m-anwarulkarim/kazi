@@ -69,16 +69,16 @@ type featureSpec struct {
 }
 
 var defaultFeatureSpecs = []featureSpec{
-	{Key: "customer_chat", Label: "গ্রাহক AI চ্যাটবট", Budget: 350},
-	{Key: "support_chat", Label: "২৪/৭ AI সাপোর্ট", Budget: 150},
-	{Key: "nlp_search", Label: "NLP ফুড সার্চ", Budget: 200},
-	{Key: "translate", Label: "অটো ট্রান্সলেশন", Budget: 150},
-	{Key: "merchant_menu_gen", Label: "মেনু বিবরণ জেনারেটর", Budget: 100},
-	{Key: "merchant_copilot", Label: "মার্চেন্ট AI কো-পাইলট", Budget: 100},
-	{Key: "review_reply", Label: "রিভিউ অটো-রিপ্লাই", Budget: 100},
-	{Key: "rider_coach", Label: "রাইডার AI রুট কোচ", Budget: 150},
-	{Key: "admin_nl_bi", Label: "অ্যাডমিন NL BI কোয়েরি", Budget: 100},
-	{Key: "marketing_gen", Label: "মার্কেটিং কপি জেনারেটর", Budget: 100},
+	{Key: "customer_chat", Label: "Customer AI Chatbot", Budget: 350},
+	{Key: "support_chat", Label: "24/7 AI Support", Budget: 150},
+	{Key: "nlp_search", Label: "NLP Food Search", Budget: 200},
+	{Key: "translate", Label: "Auto Translation", Budget: 150},
+	{Key: "merchant_menu_gen", Label: "Menu Description Generator", Budget: 100},
+	{Key: "merchant_copilot", Label: "Merchant AI Copilot", Budget: 100},
+	{Key: "review_reply", Label: "Review Auto-Reply", Budget: 100},
+	{Key: "rider_coach", Label: "Rider AI Route Coach", Budget: 150},
+	{Key: "admin_nl_bi", Label: "Admin NL BI Query", Budget: 100},
+	{Key: "marketing_gen", Label: "Marketing Copy Generator", Budget: 100},
 }
 
 // TruncateRunes truncates s to at most max Unicode runes without splitting multi-byte UTF-8 characters (e.g. Bengali).

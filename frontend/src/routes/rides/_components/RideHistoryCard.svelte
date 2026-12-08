@@ -66,10 +66,10 @@
 											</span>
 										</div>
 										<p class="text-xs font-bold text-slate-900 dark:text-white truncate">
-											{trip.pickup_address || 'পিকআপ'} → {trip.dropoff_address || 'গন্তব্য'}
+											{trip.pickup_address || 'Pickup'} → {trip.dropoff_address || 'Destination'}
 										</p>
 										<p class="text-[11px] text-slate-500 dark:text-slate-400">
-											{trip.driver?.user?.full_name ? `ড্রাইভার: ${trip.driver.user.full_name} · ` : ''}
+											{trip.driver?.user?.full_name ? `Driver: ${trip.driver.user.full_name} · ` : ''}
 											{new Date(trip.created_at).toLocaleString(i18n.intlLocale)}
 										</p>
 									</div>

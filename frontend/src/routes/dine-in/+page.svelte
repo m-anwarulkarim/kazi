@@ -145,12 +145,12 @@
 		no_show: 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-400'
 	};
 	const statusLabel: Record<string, { en: string; bn: string }> = {
-		pending: { en: 'Pending', bn: 'অপেক্ষমান' },
-		confirmed: { en: 'Confirmed', bn: 'কনফার্মড' },
-		seated: { en: 'Seated', bn: 'বসানো হয়েছে' },
-		completed: { en: 'Completed', bn: 'সম্পন্ন' },
-		cancelled: { en: 'Cancelled', bn: 'বাতিল' },
-		no_show: { en: 'No Show', bn: 'আসেননি' }
+		pending: { en: 'Pending', bn: '' },
+		confirmed: { en: 'Confirmed', bn: '' },
+		seated: { en: 'Seated', bn: '' },
+		completed: { en: 'Completed', bn: '' },
+		cancelled: { en: 'Cancelled', bn: '' },
+		no_show: { en: 'No Show', bn: '' }
 	};
 
 	// Upcoming / Past split

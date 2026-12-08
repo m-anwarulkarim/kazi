@@ -47,26 +47,26 @@
 	let lastServiceKey = '';
 
 	const HUB_ITEMS = [
-		{ href: '/turbo-mart', title: 'Turbo Mart (20 min)', titleBn: 'টার্বো মার্ট (২০ মি.)', desc: 'Dark store express grocery delivery', descBn: 'ডার্ক স্টোর এক্সপ্রেস গ্রোসারি', icon: Zap, tag: '20 min', tagBn: '২০ মি.' },
-		{ href: '/grocery', title: 'Fresh Grocery', titleBn: 'কাঁচাবাজার ও গ্রোসারি', desc: 'Fresh vegetables, fish & meat', descBn: 'তাজা সবজি, মাছ ও মাংস', icon: ShoppingBasket, tag: 'Fresh', tagBn: 'ফ্রেশ' },
-		{ href: '/pharmacy', title: 'KAZI Pharmacy', titleBn: 'কাজী ফার্মেসি', desc: 'Prescriptions & genuine medicine', descBn: 'প্রেসক্রিপশন ও আসল ওষুধ', icon: Pill, tag: '24/7', tagBn: '২৪/৭' },
-		{ href: '/parcel', title: 'KAZI Parcel', titleBn: 'কাজী পার্সেল', desc: 'Same-day pickup & delivery', descBn: 'সেম-ডে পিকআপ ও ডেলিভারি', icon: Package, tag: '60 min', tagBn: '৬০ মি.' },
-		{ href: '/rides', title: 'KAZI Rides', titleBn: 'কাজী রাইডস', desc: 'Bike, car & premium rides', descBn: 'বাইক, কার ও প্রিমিয়াম', icon: Car, tag: 'Live', tagBn: 'লাইভ' },
-		{ slug: 'home', href: '/services/home', title: 'Home Services', titleBn: 'হোম সার্ভিস', desc: 'AC repair, electrician & cleaning', descBn: 'এসি, ইলেকট্রিশিয়ান ও ক্লিনিং', icon: Wrench, tag: 'Warranty', tagBn: 'ওয়ারেন্টি' },
-		{ slug: 'beauty', href: '/services/beauty', title: 'Beauty & Wellness', titleBn: 'বিউটি ও ওয়েলনেস', desc: 'Salon & spa at your home', descBn: 'সেলুন ও স্পা এখন বাসায়', icon: Scissors, tag: 'Home', tagBn: 'হোম' },
-		{ slug: 'laundry', href: '/services/laundry', title: 'Laundry & Dry Clean', titleBn: 'লন্ড্রি ও ড্রাই ক্লিন', desc: 'Free pickup, 24-hour delivery', descBn: 'ফ্রি পিকআপ, ২৪ ঘণ্টায় ডেলিভারি', icon: Shirt, tag: 'Express', tagBn: 'এক্সপ্রেস' },
-		{ slug: 'telehealth', href: '/services/telehealth', title: 'Telehealth & Lab', titleBn: 'টেলিহেলথ ও ল্যাব', desc: 'Video doctor & home lab tests', descBn: 'ভিডিও ডাক্তার ও হোম টেস্ট', icon: Stethoscope, tag: 'BMDC', tagBn: 'BMDC' },
-		{ slug: 'travel', href: '/services/travel', title: 'Travel & Hotels', titleBn: 'ট্রাভেল ও হোটেল', desc: 'Resorts, flights & tour deals', descBn: 'রিসোর্ট, ফ্লাইট ও ট্যুর', icon: Plane, tag: 'Deals', tagBn: 'ডিল' },
-		{ slug: 'transport', href: '/services/transport', title: 'Bus & Metro Tickets', titleBn: 'বাস ও মেট্রো টিকেট', desc: 'Intercity bus & MRT passes', descBn: 'ইন্টারসিটি বাস ও MRT পাস', icon: Bus, tag: 'E-Ticket', tagBn: 'ই-টিকিট' },
-		{ slug: 'events', href: '/services/events', title: 'Movies & Events', titleBn: 'মুভি ও ইভেন্ট', desc: 'Cineplex & concert passes', descBn: 'সিনেপ্লেক্স ও কনসার্ট পাস', icon: Film, tag: 'QR Pass', tagBn: 'QR পাস' },
-		{ slug: 'charity', href: '/services/charity', title: 'Charity & Food Bank', titleBn: 'চ্যারিটি ও ফুড ব্যাংক', desc: 'Transparent micro-donations', descBn: 'স্বচ্ছ মাইক্রো-ডোনেশন', icon: HeartHandshake, tag: 'Impact', tagBn: 'ইমপ্যাক্ট' },
-		{ href: '/ai/assistant', title: 'AI Shopping Assistant', titleBn: 'AI শপিং অ্যাসিস্ট্যান্ট', desc: 'Live streaming KAZI AI chat', descBn: 'লাইভ স্ট্রিমিং বাংলা AI', icon: Bot, tag: 'AI', tagBn: 'AI' },
-		{ href: '/ai/meal-planner', title: 'AI Meal Planner', titleBn: 'AI মিল প্ল্যানার', desc: 'Budget-friendly recipe-to-cart', descBn: 'বাজেট অনুযায়ী রেসিপি-টু-কার্ট', icon: ChefHat, tag: 'AI', tagBn: 'AI' },
-		{ href: '/wallet/transfer', title: 'P2P Send Money', titleBn: 'P2P সেন্ড মানি', desc: 'Zero-fee instant transfers', descBn: 'জিরো ফি ইনস্ট্যান্ট ট্রান্সফার', icon: Send, tag: 'Fintech', tagBn: 'ফিনটেক' },
-		{ href: '/wallet/bills', title: 'Utility Bill Pay', titleBn: 'ইউটিলিটি বিল পে', desc: 'Electricity, gas, water & recharge', descBn: 'বিদ্যুৎ, গ্যাস, পানি ও রিচার্জ', icon: Receipt, tag: 'Fintech', tagBn: 'ফিনটেক' },
-		{ href: '/corporate', title: 'KAZI Corporate (B2B)', titleBn: 'কাজী কর্পোরেট (B2B)', desc: 'Office lunches & bulk catering', descBn: 'অফিস লাঞ্চ ও বাল্ক ক্যাটারিং', icon: Building2, tag: 'B2B', tagBn: 'B2B' },
-		{ href: '/sustainability', title: 'Food Rescue & Green', titleBn: 'ফুড রেসকিউ ও গ্রিন', desc: 'Up to 60% off surplus food rescue', descBn: '৬০% ছাড়ে সারপ্লাস ফুড রেসকিউ', icon: Leaf, tag: 'Eco', tagBn: 'ইকো' },
-		{ href: '/rewards/games', title: 'Reward Games', titleBn: 'রিওয়ার্ড গেমস', desc: 'Spin wheel & daily streaks', descBn: 'স্পিন হুইল ও ডেইলি স্ট্রিক', icon: Gift, tag: 'Win', tagBn: 'জিতুন' }
+		{ href: '/turbo-mart', title: 'Turbo Mart (20 min)', titleBn: 'Turbo Mart (20 min)', desc: 'Dark store express grocery delivery', descBn: 'Dark store express grocery delivery', icon: Zap, tag: '20 min', tagBn: '20 min' },
+		{ href: '/grocery', title: 'Fresh Grocery', titleBn: 'Fresh Grocery', desc: 'Fresh vegetables, fish & meat', descBn: 'Fresh vegetables, fish & meat', icon: ShoppingBasket, tag: 'Fresh', tagBn: 'Fresh' },
+		{ href: '/pharmacy', title: 'KAZI Pharmacy', titleBn: 'KAZI Pharmacy', desc: 'Prescriptions & genuine medicine', descBn: 'Prescriptions & genuine medicine', icon: Pill, tag: '24/7', tagBn: '24/7' },
+		{ href: '/parcel', title: 'KAZI Parcel', titleBn: 'KAZI Parcel', desc: 'Same-day pickup & delivery', descBn: 'Same-day pickup & delivery', icon: Package, tag: '60 min', tagBn: '60 min' },
+		{ href: '/rides', title: 'KAZI Rides', titleBn: 'KAZI Rides', desc: 'Bike, car & premium rides', descBn: 'Bike, car & premium rides', icon: Car, tag: 'Live', tagBn: 'Live' },
+		{ slug: 'home', href: '/services/home', title: 'Home Services', titleBn: 'Home Services', desc: 'AC repair, electrician & cleaning', descBn: 'AC repair, electrician & cleaning', icon: Wrench, tag: 'Warranty', tagBn: 'Warranty' },
+		{ slug: 'beauty', href: '/services/beauty', title: 'Beauty & Wellness', titleBn: 'Beauty & Wellness', desc: 'Salon & spa at your home', descBn: 'Salon & spa at your home', icon: Scissors, tag: 'Home', tagBn: 'Home' },
+		{ slug: 'laundry', href: '/services/laundry', title: 'Laundry & Dry Clean', titleBn: 'Laundry & Dry Clean', desc: 'Free pickup, 24-hour delivery', descBn: 'Free pickup, 24-hour delivery', icon: Shirt, tag: 'Express', tagBn: 'Express' },
+		{ slug: 'telehealth', href: '/services/telehealth', title: 'Telehealth & Lab', titleBn: 'Telehealth & Lab', desc: 'Video doctor & home lab tests', descBn: 'Video doctor & home lab tests', icon: Stethoscope, tag: 'BMDC', tagBn: 'BMDC' },
+		{ slug: 'travel', href: '/services/travel', title: 'Travel & Hotels', titleBn: 'Travel & Hotels', desc: 'Resorts, flights & tour deals', descBn: 'Resorts, flights & tour deals', icon: Plane, tag: 'Deals', tagBn: 'Deals' },
+		{ slug: 'transport', href: '/services/transport', title: 'Bus & Metro Tickets', titleBn: 'Bus & Metro Tickets', desc: 'Intercity bus & MRT passes', descBn: 'Intercity bus & MRT passes', icon: Bus, tag: 'E-Ticket', tagBn: 'E-Ticket' },
+		{ slug: 'events', href: '/services/events', title: 'Movies & Events', titleBn: 'Movies & Events', desc: 'Cineplex & concert passes', descBn: 'Cineplex & concert passes', icon: Film, tag: 'QR Pass', tagBn: 'QR Pass' },
+		{ slug: 'charity', href: '/services/charity', title: 'Charity & Food Bank', titleBn: 'Charity & Food Bank', desc: 'Transparent micro-donations', descBn: 'Transparent micro-donations', icon: HeartHandshake, tag: 'Impact', tagBn: 'Impact' },
+		{ href: '/ai/assistant', title: 'AI Shopping Assistant', titleBn: 'AI Shopping Assistant', desc: 'Live streaming KAZI AI chat', descBn: 'Live streaming KAZI AI chat', icon: Bot, tag: 'AI', tagBn: 'AI' },
+		{ href: '/ai/meal-planner', title: 'AI Meal Planner', titleBn: 'AI Meal Planner', desc: 'Budget-friendly recipe-to-cart', descBn: 'Budget-friendly recipe-to-cart', icon: ChefHat, tag: 'AI', tagBn: 'AI' },
+		{ href: '/wallet/transfer', title: 'P2P Send Money', titleBn: 'P2P Send Money', desc: 'Zero-fee instant transfers', descBn: 'Zero-fee instant transfers', icon: Send, tag: 'Fintech', tagBn: 'Fintech' },
+		{ href: '/wallet/bills', title: 'Utility Bill Pay', titleBn: 'Utility Bill Pay', desc: 'Electricity, gas, water & recharge', descBn: 'Electricity, gas, water & recharge', icon: Receipt, tag: 'Fintech', tagBn: 'Fintech' },
+		{ href: '/corporate', title: 'KAZI Corporate (B2B)', titleBn: 'KAZI Corporate (B2B)', desc: 'Office lunches & bulk catering', descBn: 'Office lunches & bulk catering', icon: Building2, tag: 'B2B', tagBn: 'B2B' },
+		{ href: '/sustainability', title: 'Food Rescue & Green', titleBn: 'Food Rescue & Green', desc: 'Up to 60% off surplus food rescue', descBn: 'Up to 60% off surplus food rescue', icon: Leaf, tag: 'Eco', tagBn: 'Eco' },
+		{ href: '/rewards/games', title: 'Reward Games', titleBn: 'Reward Games', desc: 'Spin wheel & daily streaks', descBn: 'Spin wheel & daily streaks', icon: Gift, tag: 'Win', tagBn: 'Win' }
 	];
 
 	let displayItems = $derived.by(() => {
@@ -91,7 +91,7 @@
 					descBn: s.subtitle_bn || s.subtitle || '',
 					icon: ICON_MAP[s.icon] || Store,
 					tag: s.badge || 'Live',
-					tagBn: s.badge_bn || s.badge || 'লাইভ',
+					tagBn: s.badge || 'Live',
 					imageUrl: resolveServiceImage(s.slug, s.image_url)
 				}));
 			} else {

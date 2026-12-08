@@ -40,7 +40,7 @@
 	{#if view === 'ready'}
 		{#if !dispatchAccess.write}
 			<p class="mx-auto mb-3 max-w-7xl text-xs text-muted-foreground">
-				{tr('আপনি শুধু দেখতে পারবেন, কিছু বদলাতে পারবেন না।', 'You can view the board but not change anything.')}
+				{'You can view the board but not change anything.'}
 			</p>
 		{/if}
 		{@render children()}
@@ -48,8 +48,8 @@
 		<div class="py-24 text-center" role="status"><Loader2 class="mx-auto size-7 animate-spin text-primary" /></div>
 	{:else}
 		<div class="mx-auto max-w-md space-y-3 rounded-2xl border border-border bg-card p-8 text-center" role="alert">
-			<p class="text-sm font-bold">{tr('আপনার ডিসপ্যাচ ব্যবহারের অনুমতি নেই', 'You do not have dispatch access')}</p>
-			<Button size="sm" variant="outline" href="/">{tr('হোমে ফিরুন', 'Go home')}</Button>
+			<p class="text-sm font-bold">{'You do not have dispatch access'}</p>
+			<Button size="sm" variant="outline" href="/">{'Go home'}</Button>
 		</div>
 	{/if}
 </div>

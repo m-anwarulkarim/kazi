@@ -27,7 +27,7 @@ export function getBusinessTypeMeta(type?: string): BusinessTypeMeta {
   return (
     BUSINESS_TYPE_MAP.get(key) ?? {
       value: key,
-      label: type || "অন্যান্য",
+      label: type || "Other",
       badgeClass:
         "bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700",
       avatarClass:
@@ -42,7 +42,7 @@ export function getStatusMeta(status?: string) {
 }
 
 export function getStoreZoneLabel(st: AdminStoreItem): string {
-  return st.zone?.name || st.zone_name || st.city_name || "নির্ধারিত নয়";
+  return st.zone?.name || st.zone_name || st.city_name || "Unassigned";
 }
 
 export function formatRating(val?: number): string {

@@ -255,7 +255,7 @@ func (h *Handler) handleParticipantAdd(w http.ResponseWriter, r *http.Request, i
 	case "merchant":
 		mid, err := uuid.Parse(strings.TrimSpace(req.TargetMerchantID))
 		if err != nil {
-			response.Error(w, http.StatusBadRequest, "স্টোর আইডি পাওয়া যায়নি")
+			response.Error(w, http.StatusBadRequest, "Store ID not found")
 			return
 		}
 		var m struct {
@@ -281,7 +281,7 @@ func (h *Handler) handleParticipantAdd(w http.ResponseWriter, r *http.Request, i
 		}
 		did, err := uuid.Parse(rawDID)
 		if err != nil {
-			response.Error(w, http.StatusBadRequest, "রাইডার আইডি পাওয়া যায়নি")
+			response.Error(w, http.StatusBadRequest, "Rider ID not found")
 			return
 		}
 		var drv struct {
@@ -474,7 +474,7 @@ func (h *Handler) SetMerchantCallAvailability(w http.ResponseWriter, r *http.Req
 		SELECT COALESCE(call_receive_mode, 'inherit') FROM merchants WHERE owner_id = ? AND deleted_at IS NULL ORDER BY created_at ASC LIMIT 1
 	`, uid).Scan(&mode).Error
 	if mode == "force_on" || mode == "force_off" {
-		response.Error(w, http.StatusForbidden, "অ্যাডমিন থেকে আপনার স্টোরের কল স্ট্যাটাস নির্ধারণ করা আছে")
+		response.Error(w, http.StatusForbidden, "Your store's call status is managed by admin")
 		return
 	}
 	_ = h.db.WithContext(r.Context()).Exec(`

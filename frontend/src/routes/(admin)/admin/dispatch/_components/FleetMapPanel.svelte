@@ -74,7 +74,7 @@
 					<input type="checkbox" bind:checked={hideOffline} class="rounded" />
 					{t('hide_offline_riders')}
 					{#if offlineHidden > 0}
-						<span class="font-normal text-muted-foreground">({isBn ? `${formatDigits(offlineHidden)} জন লুকানো` : `${offlineHidden} hidden`})</span>
+						<span class="font-normal text-muted-foreground">({`${offlineHidden} hidden`})</span>
 					{/if}
 				</label>
 				<ul class="flex flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground" aria-label={t('map_legend')}>
@@ -176,14 +176,10 @@
 									{driverStatusLabel(d.status)}
 								</span>
 								<span class="px-2 py-0.5 rounded-md bg-card border border-border text-foreground">
-									{isBn
-										? `অর্ডার ${formatDigits(d.active_orders ?? 0)} · রাইড ${formatDigits(d.active_rides ?? 0)} · পার্সেল ${formatDigits(d.active_parcels ?? 0)}`
-										: `Orders ${d.active_orders ?? 0} · Rides ${d.active_rides ?? 0} · Parcels ${d.active_parcels ?? 0}`}
+									{`Orders ${d.active_orders ?? 0} · Rides ${d.active_rides ?? 0} · Parcels ${d.active_parcels ?? 0}`}
 								</span>
 								<span class="px-2 py-0.5 rounded-md font-semibold border {d.available_capacity === 0 ? 'bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-950/60 dark:text-purple-300' : (d.active_total ?? 0) === 0 ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300' : 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300'}">
-									{isBn
-										? `ক্যাপাসিটি ${formatDigits(d.active_total ?? 0)}/${formatDigits(d.max_capacity ?? 3)}`
-										: `Cap ${d.active_total ?? 0}/${d.max_capacity ?? 3}`}
+									{`Cap ${d.active_total ?? 0}/${d.max_capacity ?? 3}`}
 								</span>
 								{#if toValidCoord(d.lat, d.lng)}
 									<span

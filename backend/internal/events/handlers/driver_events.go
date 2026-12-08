@@ -59,7 +59,7 @@ func (h *DriverEventHandler) HandleDriverAssigned(ctx context.Context, event eve
 	data := map[string]interface{}{"entity_type": "order", "order_id": payload.OrderID, "driver_id": payload.DriverID, "link_url": "/orders/track/" + payload.OrderID}
 	body := "A rider has been assigned to your order."
 	if order.DriverName != "" {
-		body = order.DriverName + " আপনার অর্ডারের জন্য রাইডার হিসেবে নিযুক্ত হয়েছেন। | " + order.DriverName + " has been assigned as your rider."
+		body = order.DriverName + " has been assigned as your rider."
 	}
 	h.notifier.Notify(ctx, order.UserID, "ORDER", "Rider Assigned", body, data)
 

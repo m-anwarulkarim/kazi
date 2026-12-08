@@ -89,7 +89,7 @@ func (h *OrderHandler) loadInvoiceSettings(r *http.Request) (InvoiceSettings, fl
 		PrinterWidth:     "80mm",
 		ShowQRCode:       true,
 		ShowVATBreakdown: true,
-		FooterNote:       "KAZI SuperApp-এর সাথে থাকার জন্য ধন্যবাদ!",
+		FooterNote:       "Thank you for choosing KAZI SuperApp!",
 	}
 	vatPercent := 5.0
 

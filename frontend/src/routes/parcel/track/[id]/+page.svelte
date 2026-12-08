@@ -24,23 +24,13 @@ import { showDesktopNotification } from '$lib/utils/desktop-notification';
 		Loader2
 	} from 'lucide-svelte';
 
-	const STEPS = $derived(
-		i18n.isBangla
-			? [
-					{ key: 'placed', label: 'বুকিং হয়েছে' },
-					{ key: 'rider_assigned', label: 'রাইডার নিশ্চিত' },
-					{ key: 'picked_up', label: 'পিকআপ সম্পন্ন' },
-					{ key: 'in_transit', label: 'পথে আছে' },
-					{ key: 'delivered', label: 'ডেলিভারি সম্পন্ন' }
-				]
-			: [
-					{ key: 'placed', label: 'Booked' },
-					{ key: 'rider_assigned', label: 'Rider Assigned' },
-					{ key: 'picked_up', label: 'Picked Up' },
-					{ key: 'in_transit', label: 'In Transit' },
-					{ key: 'delivered', label: 'Delivered' }
-				]
-	);
+	const STEPS = $derived([
+		{ key: 'placed', label: 'Booked' },
+		{ key: 'rider_assigned', label: 'Rider Assigned' },
+		{ key: 'picked_up', label: 'Picked Up' },
+		{ key: 'in_transit', label: 'In Transit' },
+		{ key: 'delivered', label: 'Delivered' }
+	]);
 
 	let id = $derived(page.params.id);
 	let parcel = $state<any>(null);
@@ -203,9 +193,7 @@ import { showDesktopNotification } from '$lib/utils/desktop-notification';
 					</div>
 				{:else}
 					<div class="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-xs font-bold text-rose-600">
-						{i18n.isBangla
-							? `এই পার্সেলটি বাতিল করা হয়েছে ${parcel.cancel_reason ? `(${parcel.cancel_reason})` : ''}।`
-							: `This parcel was cancelled ${parcel.cancel_reason ? `(${parcel.cancel_reason})` : ''}.`}
+						{`This parcel was cancelled ${parcel.cancel_reason ? `(${parcel.cancel_reason})` : ''}.`}
 					</div>
 				{/if}
 

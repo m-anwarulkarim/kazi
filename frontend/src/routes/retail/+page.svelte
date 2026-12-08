@@ -12,15 +12,15 @@
 <StorefrontVertical
 	vertical="retail"
 	title="Retail & Trolley Stores"
-	titleBn="রিটেইল ও ট্রলি স্টোর"
+	titleBn="Retail & Trolley Stores"
 	subtitle="Shop super stores, pound stores, and local corner shops delivered fast to your door"
-	subtitleBn="সুপার স্টোর, পাউন্ড স্টোর এবং পাড়ার কর্নার শপ থেকে দ্রুত ডেলিভারি"
+	subtitleBn="Shop super stores, pound stores, and local corner shops delivered fast to your door"
 	badgeText="Retail · Trolley"
-	badgeTextBn="রিটেইল · ট্রলি"
+	badgeTextBn="Retail · Trolley"
 	accent="from-[#072B1F] via-[#0B3D2C] to-[#062218] border border-[#00EB79]/25"
 	categories={[
-		{ key: 'super_store', en: 'Super Store', bn: 'সুপার স্টোর' },
-		{ key: 'pound_store', en: 'Pound Store', bn: 'পাউন্ড স্টোর' },
-		{ key: 'corner_shop', en: 'Corner Shop', bn: 'কর্নার শপ' }
+		{ key: 'super_store', en: 'Super Store', bn: '' },
+		{ key: 'pound_store', en: 'Pound Store', bn: '' },
+		{ key: 'corner_shop', en: 'Corner Shop', bn: '' }
 	]}
 />

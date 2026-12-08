@@ -128,7 +128,7 @@
   // Dynamic store name lookup helper
   function getStoreName(merchantId: string): string {
     const s = stores.find((item) => item.id === merchantId);
-    return s?.business_name || "স্টোর পাওয়া যায়নি";
+    return s?.business_name || "Store not found";
   }
 
   // Filtered list
@@ -186,7 +186,7 @@
       );
       if (res.success) {
         toast.success(
-          `"${prod.name}" এখন ${prod.is_available ? "সক্রিয় (ইন-স্টক)" : "বন্ধ (আউট-অব-স্টক)"}!`,
+          `"${prod.name}" is now ${prod.is_available ? "active (in stock)" : "unavailable (out of stock)"}!`,
         );
       } else {
         prod.is_available = oldState; // Rollback
@@ -202,7 +202,7 @@
 
   // Delete product
   async function handleDeleteProduct(prod: ProductItem) {
-    if (!confirm(`আপনি কি নিশ্চিতভাবে "${prod.name}" মুছে ফেলতে চান?`)) {
+    if (!confirm(`Are you sure you want to delete "${prod.name}"?`)) {
       return;
     }
 
@@ -211,9 +211,9 @@
       const res = await api.delete(`/admin/catalog/products/${prod.id}`);
       if (res.success) {
         products = products.filter((p) => p.id !== prod.id);
-        toast.success(`"${prod.name}" সফলভাবে ডিলিট করা হয়েছে`);
+        toast.success(`"${prod.name}" deleted successfully`);
       } else {
-        toast.error(res.error || "ডিলিট করা সম্ভব হয়নি");
+        toast.error(res.error || "Failed to delete");
       }
     } catch (err) {
       toast.error(t('p4_toast_e8c0b774'));

@@ -42,7 +42,7 @@
           <button
             type="button"
             onclick={() => (searchQuery = "")}
-            aria-label="সার্চ মুছুন"
+            aria-label="Clear search"
             class="absolute right-2.5 top-1/2 -translate-y-1/2 w-6 h-6 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-slate-700 transition-colors cursor-pointer"
           >
             <X class="w-3.5 h-3.5" />
@@ -107,7 +107,7 @@
             : 'bg-slate-50 dark:bg-slate-800/70 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-amber-300 dark:hover:border-amber-500/40'}"
         >
           <FolderOpen class="w-3.5 h-3.5" />
-          <span>শুধু খালি ক্যাটাগরি (০ পণ্য)</span>
+          <span>Empty categories only (0 products)</span>
           <span
             class="px-1.5 py-0.2 rounded-full text-[10px] font-extrabold {emptyFilter
               ? 'bg-amber-200/70 dark:bg-amber-500/30 text-amber-800 dark:text-amber-200'
@@ -124,7 +124,7 @@
             class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/10 transition-colors cursor-pointer"
           >
             <X class="w-3.5 h-3.5" />
-            <span>ফিল্টার রিসেট</span>
+            <span>Reset Filters</span>
           </button>
         {/if}
       </div>
@@ -132,7 +132,7 @@
       <div
         class="text-[11px] font-semibold text-slate-500 dark:text-slate-400"
       >
-        মোট {formatNumber(filteredCategories.length)}টি ক্যাটাগরি পাওয়া গেছে
+        Total {formatNumber(filteredCategories.length)} categories found
       </div>
     </div>
   </CardContent>

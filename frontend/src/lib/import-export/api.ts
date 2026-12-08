@@ -96,7 +96,7 @@ export interface MerchantOption {
 
 export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
 
-/** The language part of a bilingual "English | বাংলা" server message. */
+/** The language part of a bilingual "English | Bangla" server message. */
 export function pickLang(message: string): string {
 	const [en, bn] = message.split(' | ');
 	return i18n.isBangla && bn ? bn.trim() : en.trim();

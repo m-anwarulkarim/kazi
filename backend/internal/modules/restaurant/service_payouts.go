@@ -50,7 +50,7 @@ func (s *restaurantService) GetMerchantPeakHours(ctx context.Context, merchantID
 
 const (
 	minMerchantPayoutAmount      int64   = 5000     // 50 BDT equivalent in minor units
-	maxDailyMerchantPayoutAmount int64   = 10000000 // ৳1,00,000 daily limit in paisa
+	maxDailyMerchantPayoutAmount int64   = 10000000 // BDT 100,000 daily limit in paisa
 	maxPendingMerchantPayouts    int64   = 5
 	merchantMFSFeePercent        float64 = 1.5
 )
@@ -64,8 +64,8 @@ func bstMonthAndDayBounds(nowUTC time.Time) (time.Time, time.Time) {
 }
 
 var bnDigits = map[rune]rune{
-	'০': '0', '১': '1', '২': '2', '৩': '3', '৪': '4',
-	'৫': '5', '৬': '6', '৭': '7', '৮': '8', '৯': '9',
+	'\u09e6': '0', '\u09e7': '1', '\u09e8': '2', '\u09e9': '3', '\u09ea': '4',
+	'\u09eb': '5', '\u09ec': '6', '\u09ed': '7', '\u09ee': '8', '\u09ef': '9',
 }
 
 func normalizeBDPhone(raw string) string {
@@ -275,7 +275,7 @@ func (s *restaurantService) RequestPayout(ctx context.Context, merchantID uuid.U
 
 		// 3. Minimum payout check
 		if req.Amount < minMerchantPayoutAmount {
-			return restoFixUserErr("Minimum payout is ৳50 | সর্বনিম্ন পেআউট ৳৫০")
+			return restoFixUserErr("Minimum payout is BDT 50")
 		}
 
 		// 4. Method & per-method account validation
@@ -379,7 +379,7 @@ func (s *restaurantService) RequestPayout(ctx context.Context, merchantID uuid.U
 			return restoFixUserErr("You can have at most 5 pending payout requests at a time")
 		}
 		if todayAmount+req.Amount > maxDailyMerchantPayoutAmount {
-			return restoFixUserErr("The daily payout limit of ৳1,00,000 would be exceeded | দৈনিক সর্বোচ্চ ৳১,০০,০০০ পেআউট সীমা অতিক্রম করেছে")
+			return restoFixUserErr("The daily payout limit of BDT 100,000 would be exceeded")
 		}
 
 		// 7. Fee calculation: 0 for bank & wallet, 1.5% rounded for MFS (bKash, Nagad, Rocket)
@@ -443,7 +443,7 @@ func (s *restaurantService) RequestPayout(ctx context.Context, merchantID uuid.U
 			}
 
 			refType := "merchant_payout"
-			txDesc := "মার্চেন্ট পেআউট থেকে কাজী ওয়ালেটে ইনস্ট্যান্ট ট্রান্সফার"
+			txDesc := "Instant transfer from merchant payout to Kazi Wallet"
 			wtx := models.WalletTransaction{
 				ID:            uuid.New(),
 				WalletID:      w.ID,
@@ -528,8 +528,8 @@ func (s *restaurantService) RequestPayout(ctx context.Context, merchantID uuid.U
 	// Best-effort post-commit merchant notification
 	if merchantUserID != uuid.Nil && payout != nil && s.db != nil && !replay {
 		notifType := "payout_requested"
-		title := "পেআউট অনুরোধ গৃহীত হয়েছে"
-		body := fmt.Sprintf("আপনার ৳%.2f (%s) পেআউট অনুরোধ জমা হয়েছে। অনুমোদনের পর আপনার অ্যাকাউন্টে পাঠানো হবে।",
+		title := "Payout request received"
+		body := fmt.Sprintf("Your payout request of BDT %.2f (%s) has been submitted. It will be sent to your account after approval.",
 			float64(payout.Amount)/100.0, strings.ToUpper(payout.Method))
 		refStr := ""
 		if payout.ReferenceID != nil {
@@ -537,8 +537,8 @@ func (s *restaurantService) RequestPayout(ctx context.Context, merchantID uuid.U
 		}
 		if payout.Status == models.PayoutStatusCompleted {
 			notifType = "payout_completed"
-			title = "ওয়ালেটে টাকা জমা হয়েছে"
-			body = fmt.Sprintf("আপনার ৳%.2f মার্চেন্ট আয় কাজী ওয়ালেটে তাৎক্ষণিকভাবে জমা হয়েছে। রেফারেন্স: %s",
+			title = "Wallet credited"
+			body = fmt.Sprintf("Your merchant earnings of BDT %.2f have been credited instantly to your Kazi Wallet. Reference: %s",
 				float64(payout.Amount)/100.0, refStr)
 		}
 		dataBytes, _ := json.Marshal(map[string]interface{}{
@@ -585,7 +585,7 @@ func (s *restaurantService) CancelPayout(ctx context.Context, merchantID, payout
 			UPDATE merchant_payouts
 			SET status = ?, failure_reason = ?, settled_at = ?
 			WHERE id = ? AND merchant_id = ? AND status = ?`,
-			models.PayoutStatusCancelled, "মার্চেন্ট নিজে বাতিল করেছেন", now, payoutID, merchantID, models.PayoutStatusPending,
+			models.PayoutStatusCancelled, "Cancelled by merchant", now, payoutID, merchantID, models.PayoutStatusPending,
 		).Error; err != nil {
 			return err
 		}

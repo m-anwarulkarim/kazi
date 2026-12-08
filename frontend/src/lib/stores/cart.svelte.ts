@@ -90,7 +90,7 @@ class CartStore {
 		}
 		const first = this.baskets[keys[0]];
 		this.restaurantId = first.restaurantId;
-		this.restaurantName = keys.length === 1 ? first.restaurantName : `${first.restaurantName} + ${keys.length - 1}টি শপ`;
+		this.restaurantName = keys.length === 1 ? first.restaurantName : `${first.restaurantName} + ${keys.length - 1} more`;
 		this.items = keys.flatMap((k) => this.baskets[k].items);
 	}
 

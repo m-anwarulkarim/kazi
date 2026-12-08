@@ -733,10 +733,10 @@ type shiftTemplate struct {
 }
 
 var defaultShiftTemplates = []shiftTemplate{
-	{Title: "Morning Shift", TitleBn: "সকালের শিফট", StartTime: "08:00:00", EndTime: "12:00:00", BonusAmount: 15000, Surge: 1.00, IsPeak: false, Capacity: 8},
-	{Title: "Lunch Peak", TitleBn: "দুপুরের পিক আওয়ার", StartTime: "12:00:00", EndTime: "16:00:00", BonusAmount: 30000, Surge: 1.25, IsPeak: true, Capacity: 10},
-	{Title: "Evening Rush", TitleBn: "বিকালের শিফট", StartTime: "16:00:00", EndTime: "19:00:00", BonusAmount: 20000, Surge: 1.10, IsPeak: false, Capacity: 8},
-	{Title: "Dinner Super Peak", TitleBn: "রাতের সুপার পিক", StartTime: "19:00:00", EndTime: "23:00:00", BonusAmount: 45000, Surge: 1.40, IsPeak: true, Capacity: 12},
+	{Title: "Morning Shift", TitleBn: "", StartTime: "08:00:00", EndTime: "12:00:00", BonusAmount: 15000, Surge: 1.00, IsPeak: false, Capacity: 8},
+	{Title: "Lunch Peak", TitleBn: "", StartTime: "12:00:00", EndTime: "16:00:00", BonusAmount: 30000, Surge: 1.25, IsPeak: true, Capacity: 10},
+	{Title: "Evening Rush", TitleBn: "", StartTime: "16:00:00", EndTime: "19:00:00", BonusAmount: 20000, Surge: 1.10, IsPeak: false, Capacity: 8},
+	{Title: "Dinner Super Peak", TitleBn: "", StartTime: "19:00:00", EndTime: "23:00:00", BonusAmount: 45000, Surge: 1.40, IsPeak: true, Capacity: 12},
 }
 
 // EnsureUpcomingShiftSlots idempotently ensures real zone-linked shift slots exist in

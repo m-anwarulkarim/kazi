@@ -69,21 +69,21 @@
 	};
 
 	const statusLabels: Record<string, { en: string; bn: string }> = {
-		pending: { en: 'Pending', bn: 'অপেক্ষমাণ' },
-		confirmed: { en: 'Confirmed', bn: 'নিশ্চিত' },
-		seated: { en: 'Seated', bn: 'বসানো' },
-		completed: { en: 'Completed', bn: 'সম্পন্ন' },
-		cancelled: { en: 'Cancelled', bn: 'বাতিল' },
-		no_show: { en: 'No Show', bn: 'আসেনি' }
+		pending: { en: 'Pending', bn: '' },
+		confirmed: { en: 'Confirmed', bn: '' },
+		seated: { en: 'Seated', bn: '' },
+		completed: { en: 'Completed', bn: '' },
+		cancelled: { en: 'Cancelled', bn: '' },
+		no_show: { en: 'No Show', bn: '' }
 	};
 
 	const tabs = [
-		{ key: 'reservations', icon: CalendarDays, en: 'Reservations', bn: 'রিজার্ভেশন' },
-		{ key: 'preorders', icon: Package, en: 'Pre-orders', bn: 'প্রি-অর্ডার' },
-		{ key: 'groups', icon: Users, en: 'Groups', bn: 'গ্রুপ অর্ডার' },
-		{ key: 'qr', icon: QrCode, en: 'QR Sessions', bn: 'QR সেশন' },
-		{ key: 'pins', icon: Shield, en: 'Staff PINs', bn: 'স্টাফ PIN' },
-		{ key: 'reviews', icon: Star, en: 'Reviews', bn: 'রিভিউ' }
+		{ key: 'reservations', icon: CalendarDays, en: 'Reservations', bn: '' },
+		{ key: 'preorders', icon: Package, en: 'Pre-orders', bn: '' },
+		{ key: 'groups', icon: Users, en: 'Groups', bn: '' },
+		{ key: 'qr', icon: QrCode, en: 'QR Sessions', bn: '' },
+		{ key: 'pins', icon: Shield, en: 'Staff PINs', bn: '' },
+		{ key: 'reviews', icon: Star, en: 'Reviews', bn: '' }
 	] as const;
 
 	async function loadAll() {
@@ -133,7 +133,7 @@
 			...(reservationTime ? { reservation_time: new Date(reservationTime).toISOString() } : {})
 		});
 		if (res.success) {
-			toast.success(isBn ? `রিজার্ভেশন ${statusLabels[status]?.bn || status} হয়েছে` : `Reservation marked ${status}`);
+			toast.success(`Reservation marked ${status}`);
 			await loadAll();
 		} else {
 			toast.error(res.error || 'Update failed');

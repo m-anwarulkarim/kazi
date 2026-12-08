@@ -524,10 +524,7 @@ func (s *AIService) toolApplyCoupon(ctx context.Context, state *AgentState, args
 
 func (s *AIService) handleCancelIntent(ctx context.Context, userID uuid.UUID, msg, lang string) intentResult {
 	if s.hasPendingCartPreview(ctx, userID) {
-		reply := "ঠিক আছে, order Cancelled করলাম। অন্য something order করতে চাইলে বলুন!"
-		if lang == "en" {
-			reply = "OK, cancelled the order. Tell me if you want to order something else!"
-		}
+		reply := "OK, cancelled the order. Tell me if you want to order something else!"
 		return intentResult{intent: "order_cancelled", reply: reply}
 	}
 
@@ -538,17 +535,11 @@ func (s *AIService) handleCancelIntent(ctx context.Context, userID uuid.UUID, ms
 		WHERE user_id = ? AND status IN ('pending', 'confirmed')
 		ORDER BY created_at DESC LIMIT 1`, userID,
 	).Row().Scan(&orderID, &orderNumber, &status); err != nil {
-		reply := "your কোনো বাতিলযোগ্য order নেই।"
-		if lang == "en" {
-			reply = "You don't have any orders that can be cancelled."
-		}
+		reply := "You don't have any orders that can be cancelled."
 		return intentResult{intent: "cancel", reply: reply}
 	}
 
-	reply := fmt.Sprintf("your সর্বশেষ order %s (status: %s) Cancelled করবো?\n\n\"হ্যাঁ Cancelled করো\" বলুন confirm করতে।", orderNumber, status)
-	if lang == "en" {
-		reply = fmt.Sprintf("Cancel your latest order %s (status: %s)?\n\nSay \"yes cancel it\" to confirm.", orderNumber, status)
-	}
+	reply := fmt.Sprintf("Cancel your latest order %s (status: %s)?\n\nSay \"yes cancel it\" to confirm.", orderNumber, status)
 	return intentResult{intent: "cancel", reply: reply}
 }
 
@@ -560,18 +551,12 @@ func (s *AIService) handleRefundIntent(ctx context.Context, userID uuid.UUID, la
 		WHERE user_id = ? AND status IN ('delivered', 'cancelled')
 		ORDER BY created_at DESC LIMIT 1`, userID,
 	).Row().Scan(&orderNumber, &totalAmount); err != nil {
-		reply := "রিফান্ডযোগ্য কোনো Order not found।"
-		if lang == "en" {
-			reply = "No refund-eligible orders found."
-		}
+		reply := "No refund-eligible orders found."
 		return intentResult{intent: "refund", reply: reply}
 	}
 
 	totalBDT := float64(totalAmount) / 100
-	reply := fmt.Sprintf("your order %s (%.0f) এর for refund রিকোয়েস্ট করবেন?\n\nরিফান্ডের কারণ বলুন, যেমন: \"food পাইনি\" or \"ভুল আইটেম এসেছে\"।", orderNumber, totalBDT)
-	if lang == "en" {
-		reply = fmt.Sprintf("Request a refund for order %s (%.0f)?\n\nPlease tell me the reason, e.g. \"food not received\" or \"wrong items delivered\".", orderNumber, totalBDT)
-	}
+	reply := fmt.Sprintf("Request a refund for order %s (BDT %.0f)?\n\nPlease tell me the reason, e.g. \"food not received\" or \"wrong items delivered\".", orderNumber, totalBDT)
 	return intentResult{intent: "refund", reply: reply}
 }
 
@@ -589,19 +574,12 @@ func (s *AIService) handleAddressIntent(ctx context.Context, userID uuid.UUID, l
 	).Scan(&addrs)
 
 	if len(addrs) == 0 {
-		reply := "your কোনো সেভ করা address নেই। new address যোগ করতে চাইলে বলুন — যেমন: \"address যোগ করো: বাসা ১২, রোড ৫, ধানমন্ডি\"।"
-		if lang == "en" {
-			reply = "You don't have any saved addresses. To add one, say something like: \"Add address: House 12, Road 5, Dhanmondi\"."
-		}
+		reply := "You don't have any saved addresses. To add one, say something like: \"Add address: House 12, Road 5, Dhanmondi\"."
 		return intentResult{intent: "address", reply: reply}
 	}
 
 	var sb strings.Builder
-	if lang == "en" {
-		sb.WriteString("Your saved addresses:\n\n")
-	} else {
-		sb.WriteString("your সেভ করা ঠিকানাগুলো:\n\n")
-	}
+	sb.WriteString("Your saved addresses:\n\n")
 	for i, a := range addrs {
 		lbl := a.Label
 		if lbl == "" {
@@ -609,21 +587,13 @@ func (s *AIService) handleAddressIntent(ctx context.Context, userID uuid.UUID, l
 		}
 		sb.WriteString(fmt.Sprintf("%d. **%s** — %s\n", i+1, lbl, a.Address))
 	}
-	if lang == "en" {
-		sb.WriteString("\nSay \"change address\" or \"add new address\" to update.")
-	} else {
-		sb.WriteString("\n\"address চেঞ্জ করো\" or \"new address যোগ করো\" বলুন পরিবর্তন করতে।")
-	}
+	sb.WriteString("\nSay \"change address\" or \"add new address\" to update.")
 	return intentResult{intent: "address", reply: sb.String()}
 }
 
 func (s *AIService) handleSupportIntent(ctx context.Context, userID uuid.UUID, lang string) intentResult {
-	reply := "your problem সংক্ষেপে বলুন — আমি সাপোর্ট tickets তৈরি করে দেবো।\n\n" +
-		"যেমন: \"পেমেন্টে problem হচ্ছে\" or \"rider আসেনি\"।"
-	if lang == "en" {
-		reply = "Please briefly describe your issue — I'll create a support ticket for you.\n\n" +
-			"For example: \"Payment issue\" or \"Driver didn't arrive\"."
-	}
+	reply := "Please briefly describe your issue — I'll create a support ticket for you.\n\n" +
+		"For example: \"Payment issue\" or \"Driver didn't arrive\"."
 	return intentResult{intent: "support", reply: reply}
 }
 
@@ -643,28 +613,17 @@ func (s *AIService) handleReorderIntent(ctx context.Context, userID uuid.UUID, l
 	).Scan(&orders)
 
 	if len(orders) == 0 {
-		reply := "আগের কোনো ডেলিভার হওয়া Order not found।"
-		if lang == "en" {
-			reply = "No previous delivered orders found to reorder."
-		}
+		reply := "No previous delivered orders found to reorder."
 		return intentResult{intent: "reorder", reply: reply}
 	}
 
 	var sb strings.Builder
-	if lang == "en" {
-		sb.WriteString("Your recent delivered orders:\n\n")
-	} else {
-		sb.WriteString("your recent ডেলিভার হওয়া order:\n\n")
-	}
+	sb.WriteString("Your recent delivered orders:\n\n")
 	for i, o := range orders {
 		totalBDT := float64(o.TotalAmount) / 100
-		sb.WriteString(fmt.Sprintf("%d. **%s** — %s (%.0f)\n", i+1, o.OrderNumber, o.MerchantName, totalBDT))
+		sb.WriteString(fmt.Sprintf("%d. **%s** — %s (BDT %.0f)\n", i+1, o.OrderNumber, o.MerchantName, totalBDT))
 	}
-	if lang == "en" {
-		sb.WriteString("\nTell me which one to reorder!")
-	} else {
-		sb.WriteString("\nকোনটা আবার order করবেন বলুন!")
-	}
+	sb.WriteString("\nTell me which one to reorder!")
 	return intentResult{intent: "reorder", reply: sb.String()}
 }
 
@@ -673,25 +632,15 @@ func (s *AIService) handleProfileIntent(ctx context.Context, userID uuid.UUID, l
 	if err := s.db.WithContext(ctx).Raw(
 		"SELECT full_name, COALESCE(email, '') as email, COALESCE(locale, 'bn') as locale FROM users WHERE id = ?", userID,
 	).Row().Scan(&fullName, &email, &locale); err != nil {
-		reply := "profile data not found।"
-		if lang == "en" {
-			reply = "Could not fetch profile information."
-		}
+		reply := "Could not fetch profile information."
 		return intentResult{intent: "profile", reply: reply}
 	}
 
 	emailDisplay := email
 	if emailDisplay == "" {
-		if lang == "en" {
-			emailDisplay = "Not set"
-		} else {
-			emailDisplay = "সেট করা হয়নি"
-		}
+		emailDisplay = "Not set"
 	}
 
-	reply := fmt.Sprintf("your profile:\n\n• name: %s\n• ইমেইল: %s\n• ভাষা: %s\n\nকী পরিবর্তন করতে চান বলুন — যেমন: \"name চেঞ্জ করো\" or \"ইমেইল update করো\"।", fullName, emailDisplay, locale)
-	if lang == "en" {
-		reply = fmt.Sprintf("Your profile:\n\n• Name: %s\n• Email: %s\n• Language: %s\n\nTell me what to change — e.g. \"Change name\" or \"Update email\".", fullName, emailDisplay, locale)
-	}
+	reply := fmt.Sprintf("Your profile:\n\n• Name: %s\n• Email: %s\n• Language: %s\n\nTell me what to change — e.g. \"Change name\" or \"Update email\".", fullName, emailDisplay, locale)
 	return intentResult{intent: "profile", reply: reply}
 }

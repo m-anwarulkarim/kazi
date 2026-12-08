@@ -126,9 +126,7 @@
         {t('ui_collection_every_product_in_one_place')}
       </h2>
       <p class="text-sm text-muted-foreground">
-        {isBn
-          ? `${areaName || "আপনার এলাকা"}-র সব স্টোর ও গ্লোবাল শিপিংয়ের সব প্রোডাক্ট। যেখান থেকে সুবিধা, সেখান থেকে নিন।`
-          : `All products from stores around ${areaName || "you"} plus everything that ships worldwide. Collect from wherever suits you.`}
+        {`All products from stores around ${areaName || "you"} plus everything that ships worldwide. Collect from wherever suits you.`}
       </p>
     </div>
     <div class="flex flex-wrap items-center gap-2">

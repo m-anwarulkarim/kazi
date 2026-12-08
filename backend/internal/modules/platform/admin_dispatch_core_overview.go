@@ -108,15 +108,15 @@ func dispatchCoreDecorate(rows []dispatchCoreDriverRow, cfg dispatchCapacityConf
 
 		switch {
 		case d.Status == "suspended":
-			s := dispatchCoreBi("Rider is suspended", "রাইডার সাসপেন্ড করা আছে")
+			s := dispatchCoreBi("Rider is suspended", "")
 			d.Assignable, d.UnassignableReason = false, &s
 		case !d.IsVerified:
-			s := dispatchCoreBi("Rider is not verified", "রাইডার যাচাই করা হয়নি")
+			s := dispatchCoreBi("Rider is not verified", "")
 			d.Assignable, d.UnassignableReason = false, &s
 		case d.ActiveTotal >= limit:
 			s := dispatchCoreBi(
 				fmt.Sprintf("Rider is at full capacity (%d/%d jobs)", d.ActiveTotal, limit),
-				fmt.Sprintf("রাইডারের ধারণক্ষমতা পূর্ণ (%d/%d কাজ)", d.ActiveTotal, limit),
+				"",
 			)
 			d.Assignable, d.UnassignableReason = false, &s
 		}
@@ -176,7 +176,7 @@ const dispatchCoreRidesBase = `
 			WHEN rt.metadata->>'booked_by_admin' = 'true'
 			 AND NULLIF(rt.metadata->>'customer_phone', '') IS NOT NULL
 			 AND COALESCE(ru.phone, '') <> rt.metadata->>'customer_phone'
-			THEN 'ফোন বুকিং (' || (rt.metadata->>'customer_phone') || ')'
+			THEN 'Phone Booking (' || (rt.metadata->>'customer_phone') || ')'
 			ELSE COALESCE(ru.full_name, 'Passenger')
 		END AS passenger_name,
 		COALESCE(NULLIF(rt.metadata->>'customer_phone', ''), ru.phone, '') AS passenger_phone,

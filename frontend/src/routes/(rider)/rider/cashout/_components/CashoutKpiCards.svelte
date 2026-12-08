@@ -81,9 +81,7 @@
 				variant="outline"
 				class="text-[10px] font-bold bg-amber-100/80 text-amber-800 border-amber-300/80 dark:bg-amber-500/20 dark:text-amber-200 dark:border-amber-500/30"
 			>
-				{i18n.isBangla
-					? `${formatNumber(pendingCount)}টি রিকোয়েস্ট প্রক্রিয়াধীন`
-					: `${pendingCount} request${pendingCount === 1 ? '' : 's'} in queue`}
+				{`${pendingCount} request${pendingCount === 1 ? '' : 's'} in queue`}
 			</Badge>
 		</div>
 	</div>

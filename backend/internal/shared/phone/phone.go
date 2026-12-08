@@ -13,8 +13,8 @@ var (
 )
 
 var bnToASCIIDigits = map[rune]rune{
-	'০': '0', '১': '1', '২': '2', '৩': '3', '৪': '4',
-	'৫': '5', '৬': '6', '৭': '7', '৮': '8', '৯': '9',
+	'\u09e6': '0', '\u09e7': '1', '\u09e8': '2', '\u09e9': '3', '\u09ea': '4',
+	'\u09eb': '5', '\u09ec': '6', '\u09ed': '7', '\u09ee': '8', '\u09ef': '9',
 }
 
 // ToASCIIDigits converts Bengali numerals into ASCII digits.

@@ -791,7 +791,7 @@
               </Badge>
             </div>
 
-            <!-- Grid of Items in Serial Order (#১, #২, #৩...) -->
+            <!-- Grid of Items in Serial Order (#1, #2, #3...) -->
             <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
               {#each filteredItems as item, idx}
                 {@const finalPrice = priceTaka(item.price)}
@@ -1283,9 +1283,7 @@
               </span>
             </div>
             <p class="text-[10px] text-slate-400 dark:text-slate-500">
-              {i18n.isBangla
-                ? `প্রস্তুতি ~${toBengaliNum(deliveryEstimate.prepTimeMin)} মি. + ডেলিভারি যাতায়াত ~${toBengaliNum(deliveryEstimate.travelTimeMin)} মি.`
-                : `Prep ~${deliveryEstimate.prepTimeMin} min + Transit ~${deliveryEstimate.travelTimeMin} min`}
+              {`Prep ~${deliveryEstimate.prepTimeMin} min + Transit ~${deliveryEstimate.travelTimeMin} min`}
             </p>
           </div>
 

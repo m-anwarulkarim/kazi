@@ -34,13 +34,13 @@
 	let coversText = $state(s.max_covers_per_slot ? String(s.max_covers_per_slot) : '');
 
 	const DAY_LABEL: Record<string, [string, string]> = {
-		mon: ['Mon', 'সোম'],
-		tue: ['Tue', 'মঙ্গল'],
-		wed: ['Wed', 'বুধ'],
-		thu: ['Thu', 'বৃহঃ'],
-		fri: ['Fri', 'শুক্র'],
-		sat: ['Sat', 'শনি'],
-		sun: ['Sun', 'রবি']
+		mon: ['Mon', 'Mon'],
+		tue: ['Tue', 'Tue'],
+		wed: ['Wed', 'Wed'],
+		thu: ['Thu', 'Thu'],
+		fri: ['Fri', 'Fri'],
+		sat: ['Sat', 'Sat'],
+		sun: ['Sun', 'Sun']
 	};
 	const ZONES = [
 		'Asia/Dhaka',
@@ -90,7 +90,7 @@
 
 <form onsubmit={submit} class="space-y-6">
 	<section class="grid gap-3 sm:grid-cols-3">
-		{#each [{ key: 'enabled', en: 'Accept online table bookings', bn: 'অনলাইনে টেবিল বুকিং নিন', hintEn: 'Turn off to pause all new bookings', hintBn: 'বন্ধ করলে নতুন বুকিং বন্ধ থাকবে' }, { key: 'auto_confirm', en: 'Confirm automatically', bn: 'স্বয়ংক্রিয়ভাবে কনফার্ম', hintEn: 'Guests get a confirmed table straight away', hintBn: 'অতিথি সাথে সাথে কনফার্ম টেবিল পাবেন' }, { key: 'allow_table_choice', en: 'Let guests pick a table', bn: 'অতিথি নিজে টেবিল বাছবেন', hintEn: 'Shows your floor plan while booking', hintBn: 'বুকিংয়ের সময় ফ্লোর প্ল্যান দেখাবে' }] as opt (opt.key)}
+		{#each [{ key: 'enabled', en: 'Accept online table bookings', bn: '', hintEn: 'Turn off to pause all new bookings', hintBn: '' }, { key: 'auto_confirm', en: 'Confirm automatically', bn: '', hintEn: 'Guests get a confirmed table straight away', hintBn: '' }, { key: 'allow_table_choice', en: 'Let guests pick a table', bn: '', hintEn: 'Shows your floor plan while booking', hintBn: '' }] as opt (opt.key)}
 			<label class="flex items-start justify-between gap-3 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 cursor-pointer">
 				<span>
 					<span class="block text-sm font-bold text-slate-900 dark:text-white">{isBn ? opt.bn : opt.en}</span>

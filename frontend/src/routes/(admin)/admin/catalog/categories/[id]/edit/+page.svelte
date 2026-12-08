@@ -62,7 +62,6 @@
 
 	// Form values
 	let name = $state('');
-	let nameBn = $state('');
 	let merchantId = $state<string>('');
 	let parentId = $state<string>('');
 	let iconUrl = $state<string>('');
@@ -128,7 +127,6 @@
 			if (catRes.success && catRes.data) {
 				category = catRes.data;
 				name = category.name || '';
-				nameBn = category.name_bn || '';
 				merchantId = category.merchant_id || '';
 				parentId = category.parent_id || '';
 				iconUrl = category.icon_url || '';
@@ -162,7 +160,7 @@
 				merchant_id: merchantId,
 				parent_id: parentId || null,
 				name: name.trim(),
-				name_bn: nameBn.trim() || undefined,
+				name_bn: category?.name_bn || undefined,
 				icon_url: iconUrl.trim(),
 				sort_order: Math.max(0, Number(sortOrder) || 0),
 				is_active: Boolean(isActive),
@@ -227,7 +225,7 @@
 <svelte:window onkeydown={handleWindowKeydown} />
 
 <svelte:head>
-	<title>{name ? `${name} এডিট করুন` : 'ক্যাটাগরি এডিট'} | KAZI SuperApp Admin</title>
+	<title>{name ? `Edit ${name}` : 'Edit Category'} | KAZI SuperApp Admin</title>
 </svelte:head>
 
 <div class="space-y-6 max-w-4xl mx-auto pb-12">
@@ -250,10 +248,10 @@
 					class="text-xl lg:text-2xl font-black text-slate-900 dark:text-slate-100 tracking-tight flex items-center gap-2"
 				>
 					<Layers class="w-6 h-6 text-[#5B4DFF]" />
-					<span>ক্যাটাগরি এডিট করুন (Edit Category)</span>
+					<span>Edit Category</span>
 				</h1>
 				<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-					নাম, প্যারেন্ট ট্রি, আইকন, স্টোর ম্যাপিং ও অ্যাডমিন সুরক্ষা পরিবর্তন করুন
+					Update name, parent tree, icon, store mapping, and admin protection
 				</p>
 			</div>
 		</div>
@@ -264,7 +262,7 @@
 					variant="outline"
 					class="bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-500/30 text-xs font-bold gap-1"
 				>
-					<Lock class="w-3 h-3" /> অ্যাডমিন লকড
+					<Lock class="w-3 h-3" /> Admin Locked
 				</Badge>
 			{/if}
 			{#if category}
@@ -274,7 +272,7 @@
 						? 'bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/30 text-xs font-bold'
 						: 'bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-500/30 text-xs font-bold'}
 				>
-					{category.is_active ? 'সক্রিয় (Active)' : 'নিষ্ক্রিয় (Inactive)'}
+					{category.is_active ? 'Active' : 'Inactive'}
 				</Badge>
 			{/if}
 		</div>
@@ -284,10 +282,10 @@
 		<div class="text-center py-24 text-slate-400 dark:text-slate-500">
 			<RefreshCw class="w-8 h-8 animate-spin mx-auto mb-3 text-[#5B4DFF]" />
 			<p class="font-bold text-slate-600 dark:text-slate-300 text-sm">
-				ক্যাটাগরি ডাটা লোড হচ্ছে...
+				Loading category data...
 			</p>
 			<p class="text-xs text-slate-400 dark:text-slate-500 mt-1">
-				অনুগ্রহ করে কয়েক সেকেন্ড অপেক্ষা করুন
+				Please wait a few seconds
 			</p>
 		</div>
 	{:else if !category}
@@ -296,16 +294,16 @@
 		>
 			<XCircle class="w-10 h-10 text-rose-500 mx-auto mb-2" />
 			<h2 class="text-base font-bold text-slate-900 dark:text-slate-100">
-				ক্যাটাগরি পাওয়া যায়নি
+				Category Not Found
 			</h2>
 			<p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
-				অনুরোধকৃত ক্যাটাগরি আইডি পাওয়া যায়নি বা ইতিমধ্যে মুছে ফেলা হয়েছে।
+				The requested category ID was not found or has already been deleted.
 			</p>
 			<a href="/admin/catalog/categories" class="mt-4 inline-block">
 				<Button
 					class="bg-[#5B4DFF] hover:bg-[#4838F5] text-white rounded-xl text-xs cursor-pointer"
 				>
-					ক্যাটাগরি তালিকায় ফিরে যান
+					Back to Categories
 				</Button>
 			</a>
 		</Card>
@@ -322,7 +320,7 @@
 							class="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2"
 						>
 							<Layers class="w-4 h-4 text-[#5B4DFF]" />
-							<span>ক্যাটাগরির বিবরণ ও ট্রি স্ট্রাকচার</span>
+							<span>Category Details & Tree Structure</span>
 						</CardTitle>
 					</CardHeader>
 					<CardContent class="p-6 space-y-4">
@@ -331,7 +329,7 @@
 								for="category-store"
 								class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5"
 							>
-								সংযুক্ত রেস্তোরাঁ / স্টোর (Store Mapping) *
+								Restaurant / Store (Store Mapping) *
 							</label>
 							<select
 								id="category-store"
@@ -340,7 +338,7 @@
 								class="w-full h-11 px-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-[#5B4DFF] focus:outline-none"
 								required
 							>
-								<option value="" disabled>স্টোর নির্বাচন করুন</option>
+								<option value="" disabled>Select a store</option>
 								{#each stores as store (store.id)}
 									<option value={store.id}>{store.business_name}</option>
 								{/each}
@@ -355,10 +353,10 @@
 									/>
 									<div class="leading-relaxed">
 										<span class="font-bold">
-											সতর্কতা: স্টোর পরিবর্তন করলে সাব-ক্যাটাগরি ও সংযুক্ত প্রোডাক্টগুলোও নতুন স্টোরে স্থানান্তর হবে
+											Warning: Changing the store will also move sub-categories and attached products to the new store
 										</span>
 										<span class="block text-[11px] text-amber-700/90 dark:text-amber-300/90 mt-0.5">
-											প্রোডাক্ট: {formatNumber(productCount)}টি • সাব-ক্যাটাগরি: {formatNumber(directChildCount)}টি
+											Products: {formatNumber(productCount)} · Sub-categories: {formatNumber(directChildCount)}
 										</span>
 									</div>
 								</div>
@@ -371,60 +369,43 @@
 								class="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5 mb-1.5"
 							>
 								<GitBranch class="w-3.5 h-3.5 text-[#5B4DFF]" />
-								<span>প্যারেন্ট ক্যাটাগরি</span>
+								<span>Parent Category</span>
 							</label>
 							<select
 								id="parent-select"
 								bind:value={parentId}
 								class="w-full h-11 px-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-[#5B4DFF] focus:outline-none"
 							>
-								<option value="">— রুট ক্যাটাগরি (শীর্ষ স্তর) —</option>
+								<option value="">— Root Category (Top Level) —</option>
 								{#each storeParentOptions as opt (opt.id)}
 									<option value={opt.id}>{opt.label}</option>
 								{/each}
 							</select>
 							<p class="text-[11px] text-slate-400 dark:text-slate-500 mt-1">
-								নিজের বা নিজের সাব-ক্যাটাগরির ভেতরে নেস্ট করা স্বয়ংক্রিয়ভাবে ব্লক করা হয়েছে
+								Nesting inside itself or its own sub-categories is automatically prevented
 							</p>
 						</div>
 
-						<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-							<div>
-								<label
-									for="category-name"
-									class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5"
-								>
-									ক্যাটাগরির নাম (English) *
-								</label>
-								<Input
-									id="category-name"
-									bind:value={name}
-									placeholder="e.g. Traditional Biryani, Fast Food"
-									class="h-11 rounded-xl bg-slate-50 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-xs font-semibold focus-visible:ring-[#5B4DFF]"
-									required
-								/>
-							</div>
-
-							<div>
-								<label
-									for="category-name-bn"
-									class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5"
-								>
-									ক্যাটাগরির নাম (বাংলা)
-								</label>
-								<Input
-									id="category-name-bn"
-									bind:value={nameBn}
-									placeholder="যেমন: ঐতিহ্যবাহী বিরিয়ানি, ফাস্ট ফুড"
-									class="h-11 rounded-xl bg-slate-50 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-xs font-semibold focus-visible:ring-[#5B4DFF]"
-								/>
-							</div>
+						<div>
+							<label
+								for="category-name"
+								class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5"
+							>
+								Category Name *
+							</label>
+							<Input
+								id="category-name"
+								bind:value={name}
+								placeholder="e.g. Traditional Biryani, Fast Food"
+								class="h-11 rounded-xl bg-slate-50 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-xs font-semibold focus-visible:ring-[#5B4DFF]"
+								required
+							/>
 						</div>
 
 						<div class="pt-1">
 							<ImageUploadField
 								id="category-icon"
-								label="ক্যাটাগরি আইকন বা ছবি (ঐচ্ছিক)"
+								label="Category Icon or Image (Optional)"
 								bind:value={iconUrl}
 								folder="categories"
 								isBn={i18n.isBangla}
@@ -444,14 +425,14 @@
 							class="text-xs font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2"
 						>
 							<Package class="w-4 h-4 text-slate-600 dark:text-slate-400" />
-							<span>সংযুক্ত প্রোডাক্ট ({formatNumber(productCount)} টি)</span>
+							<span>Attached Products ({formatNumber(productCount)})</span>
 						</CardTitle>
 
 						<a
 							href="/admin/catalog/products"
 							class="text-[11px] font-bold text-[#5B4DFF] dark:text-indigo-400 hover:underline flex items-center gap-1"
 						>
-							<span>প্রোডাক্ট ক্যাটালগে দেখুন</span>
+							<span>View in Product Catalog</span>
 							<ExternalLink class="w-3 h-3" />
 						</a>
 					</CardHeader>
@@ -473,7 +454,7 @@
 											href="/admin/catalog/products/{prod.id}/edit"
 											class="text-[10px] font-semibold text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-300 shrink-0"
 										>
-											এডিট
+											Edit
 										</a>
 									</div>
 								{/each}
@@ -484,7 +465,7 @@
 									class="w-7 h-7 mx-auto mb-1.5 text-slate-300 dark:text-slate-600"
 								/>
 								<p class="font-medium">
-									বর্তমানে এই ক্যাটাগরিতে কোনো প্রোডাক্ট যুক্ত নেই
+									No products are currently attached to this category
 								</p>
 							</div>
 						{/if}
@@ -499,7 +480,7 @@
 				>
 					<CardHeader class="p-5 border-b border-slate-100 dark:border-slate-800">
 						<CardTitle class="text-xs font-bold text-slate-900 dark:text-slate-100">
-							ডিসপ্লে ও সুরক্ষা সেটিংস
+							Display & Protection Settings
 						</CardTitle>
 					</CardHeader>
 					<CardContent class="p-5 space-y-4">
@@ -508,7 +489,7 @@
 								for="sort-order"
 								class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1"
 							>
-								সাজানোর ক্রম (Sort Order)
+								Sort Order
 							</label>
 							<Input
 								id="sort-order"
@@ -518,7 +499,7 @@
 								class="h-10 rounded-xl bg-slate-50 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-xs font-mono font-bold focus-visible:ring-[#5B4DFF]"
 							/>
 							<p class="text-[11px] text-slate-400 dark:text-slate-500 mt-1">
-								ছোট সংখ্যা আগে প্রদর্শিত হবে (যেমন: 0, 1, 2...)
+								Lower numbers appear first (e.g. 0, 1, 2...)
 							</p>
 						</div>
 
@@ -526,10 +507,10 @@
 							<div class="flex items-center justify-between gap-3">
 								<div>
 									<p class="text-xs font-bold text-slate-800 dark:text-slate-200">
-										ক্যাটাগরি স্ট্যাটাস
+										Category Status
 									</p>
 									<p class="text-[11px] text-slate-500 dark:text-slate-400">
-										{isActive ? 'গ্রাহকদের কাছে দৃশ্যমান' : 'সাময়িকভাবে লুকানো'}
+										{isActive ? 'Visible to customers' : 'Temporarily hidden'}
 									</p>
 								</div>
 								<Switch bind:checked={isActive} />
@@ -541,10 +522,10 @@
 								<div>
 									<p class="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
 										<Lock class="w-3.5 h-3.5 text-amber-500" />
-										<span>অ্যাডমিন লক</span>
+										<span>Admin Lock</span>
 									</p>
 									<p class="text-[11px] text-slate-500 dark:text-slate-400">
-										মার্চেন্ট এটি এডিট/ডিলিট করতে পারবে না
+										Merchants cannot edit or delete this
 									</p>
 								</div>
 								<Switch bind:checked={isLockedByAdmin} />
@@ -564,10 +545,10 @@
 					>
 						{#if saving}
 							<RefreshCw class="w-4 h-4 animate-spin" />
-							<span>সংরক্ষণ করা হচ্ছে...</span>
+							<span>Saving...</span>
 						{:else}
 							<Save class="w-4 h-4" />
-							<span>পরিবর্তন সংরক্ষণ করুন</span>
+							<span>Save Changes</span>
 						{/if}
 					</Button>
 
@@ -577,7 +558,7 @@
 							variant="outline"
 							class="w-full rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white h-10 text-xs font-bold cursor-pointer"
 						>
-							বাতিল করুন
+							Cancel
 						</Button>
 					</a>
 
@@ -590,7 +571,7 @@
 							class="w-full rounded-xl border-rose-200 dark:border-rose-500/30 bg-rose-50/50 dark:bg-rose-500/10 hover:bg-rose-50 dark:hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 hover:text-rose-700 dark:hover:text-rose-300 h-10 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
 						>
 							<Trash2 class="w-3.5 h-3.5 {deleting ? 'animate-spin' : ''}" />
-							<span>ক্যাটাগরি মুছে ফেলুন</span>
+							<span>Delete Category</span>
 						</Button>
 					</div>
 				</Card>
@@ -604,7 +585,7 @@
 	<div class="fixed inset-0 z-50 flex items-center justify-center p-4">
 		<button
 			type="button"
-			aria-label="মডাল বন্ধ করুন"
+			aria-label="Close modal"
 			class="fixed inset-0 bg-slate-950/60 backdrop-blur-xs cursor-default"
 			onclick={closeDeleteModal}
 		></button>
@@ -627,14 +608,14 @@
 							id="edit-delete-modal-title"
 							class="text-base font-black text-slate-900 dark:text-slate-100"
 						>
-							ক্যাটাগরি মুছে ফেলবেন?
+							Delete Category?
 						</h2>
 						<p class="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
-							আপনি কি নিশ্চিতভাবে
+							Are you sure you want to delete
 							<span class="font-bold text-slate-900 dark:text-slate-100">
-								"{category.name_bn || category.name}"
+								"{category.name}"
 							</span>
-							মুছে ফেলতে চান? এই কাজটি আর ফিরিয়ে আনা যাবে না।
+							? This action cannot be undone.
 						</p>
 					</div>
 				</div>
@@ -645,12 +626,12 @@
 					>
 						{#if directChildCount > 0}
 							<p>
-								এই ক্যাটাগরির অধীনে <strong>{formatNumber(directChildCount)}টি সাব-ক্যাটাগরি</strong> আছে — সেগুলো নিরাপদে এক ধাপ উপরে প্রমোট হয়ে যাবে।
+								This category has <strong>{formatNumber(directChildCount)} sub-categories</strong> — they will be safely promoted one level up.
 							</p>
 						{/if}
 						{#if productCount > 0}
 							<p>
-								সংযুক্ত <strong>{formatNumber(productCount)}টি প্রোডাক্ট</strong> নিরাপদে আনক্যাটাগরাইজড হয়ে থাকবে, কোনো প্রোডাক্ট মুছে যাবে না।
+								Attached <strong>{formatNumber(productCount)} products</strong> will safely become uncategorized without being deleted.
 							</p>
 						{/if}
 					</div>
@@ -664,7 +645,7 @@
 						disabled={deleting}
 						class="rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 h-10 px-4 text-xs font-bold cursor-pointer"
 					>
-						বাতিল করুন
+						Cancel
 					</Button>
 					<Button
 						type="button"
@@ -674,10 +655,10 @@
 					>
 						{#if deleting}
 							<RefreshCw class="w-3.5 h-3.5 animate-spin" />
-							<span>মুছে ফেলা হচ্ছে...</span>
+							<span>Deleting...</span>
 						{:else}
 							<Trash2 class="w-3.5 h-3.5" />
-							<span>হ্যাঁ, মুছে ফেলুন</span>
+							<span>Yes, Delete</span>
 						{/if}
 					</Button>
 				</div>

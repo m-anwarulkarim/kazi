@@ -181,7 +181,7 @@ func (s *logisticsService) findNearestAvailableDriver(ctx context.Context, ride 
 // ── Ring notification (1 minute persistent ring) ────────────────────
 
 func (s *logisticsService) sendRideRingNotification(ctx context.Context, ride *models.RideTrip, driverUserID uuid.UUID, distKm float64, timeoutSec int) {
-	pickup := "Pickup পয়েন্ট"
+	pickup := "Pickup Point"
 	if ride.PickupAddress != nil && *ride.PickupAddress != "" {
 		pickup = *ride.PickupAddress
 	}
@@ -191,8 +191,8 @@ func (s *logisticsService) sendRideRingNotification(ctx context.Context, ride *m
 	}
 	fareBDT := ride.TotalFare / 100
 
-	title := "নতুন রাইড! এখনই Accept করুন"
-	body := fmt.Sprintf("%s → %s · ৳%d · %.1f কিমি দূরে", pickup, dropoff, fareBDT, distKm)
+	title := "New Ride! Accept Now"
+	body := fmt.Sprintf("%s → %s · BDT %d · %.1f km away", pickup, dropoff, fareBDT, distKm)
 
 	dataMap := map[string]interface{}{
 		"type":            "ride_ring",
@@ -311,8 +311,8 @@ func (s *logisticsService) handleExpiredOffer(ctx context.Context, rideID, drive
 		_ = s.db.WithContext(ctx).Exec(`
 			INSERT INTO notifications (id, user_id, type, title, body, data, channel, is_read, sent_at, created_at)
 			VALUES (gen_random_uuid(), ?, 'ride_offer_expired',
-				'রাইড অফার মিস হয়েছে',
-				'সময়মত Accept না করায় রাইডটি অন্য রাইডারকে দেওয়া হচ্ছে।',
+				'Ride Offer Missed',
+				'Offer was not accepted in time and is being reassigned to another rider.',
 				'{"entity_type":"ride","ride_id":"`+rideID.String()+`"}'::jsonb,
 				'push', false, now(), now())
 		`, driverUserID)
@@ -368,7 +368,7 @@ func (s *logisticsService) AcceptRideOffer(ctx context.Context, driverID, rideID
 func (s *logisticsService) DeclineRideOffer(ctx context.Context, driverID, rideID uuid.UUID, reason string) error {
 	reason = strings.TrimSpace(reason)
 	if reason == "" {
-		return fmt.Errorf("কারণ উল্লেখ করা আবশ্যক | Decline reason is required")
+		return fmt.Errorf("Decline reason is required")
 	}
 
 	// Mark offer as declined
@@ -377,7 +377,7 @@ func (s *logisticsService) DeclineRideOffer(ctx context.Context, driverID, rideI
 		WHERE ride_id = ? AND driver_id = ? AND status = 'pending'
 	`, reason, rideID, driverID)
 	if res.RowsAffected == 0 {
-		return fmt.Errorf("কোনো pending অফার পাওয়া যায়নি | No pending offer found")
+		return fmt.Errorf("No pending offer found")
 	}
 
 	// Clear offer from ride

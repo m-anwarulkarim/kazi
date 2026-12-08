@@ -126,7 +126,7 @@ func (h *Handler) SaveAutoTopUpRule(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if req.MinBalanceBDT < 20 || req.TopupAmountBDT < 50 || req.TopupAmountBDT > 50000 {
-		response.Error(w, http.StatusBadRequest, "ন্যূনতম ব্যালেন্স সীমা ≥ ৳20 এবং টপ-আপ অংক ৳50–৳50,000 হতে হবে")
+		response.Error(w, http.StatusBadRequest, "Minimum balance threshold must be >= BDT 20 and top-up amount must be between BDT 50 and BDT 50,000")
 		return
 	}
 	if req.MaxPerDay <= 0 || req.MaxPerDay > 10 {
@@ -279,7 +279,7 @@ func (h *Handler) TransferSavingsPocket(w http.ResponseWriter, r *http.Request) 
 		AmountBDT float64 `json:"amount_bdt"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.AmountBDT < 10 || req.AmountBDT > 500000 {
-		response.Error(w, http.StatusBadRequest, "Valid amount between ৳10 and ৳5,00,000 required")
+		response.Error(w, http.StatusBadRequest, "Valid amount between BDT 10 and BDT 500,000 required")
 		return
 	}
 	dir := strings.ToLower(strings.TrimSpace(req.Direction))
@@ -303,7 +303,7 @@ func (h *Handler) TransferSavingsPocket(w http.ResponseWriter, r *http.Request) 
 			JOIN wallets wa ON wa.id = sp.wallet_id
 			WHERE sp.id = ? AND wa.user_id = ? FOR UPDATE`, pocketID, uid,
 		).Scan(&sp).Error; err != nil || sp.ID == uuid.Nil {
-			return fmt.Errorf("সেভিংস পকেট খুঁজে পাওয়া যায়নি")
+			return fmt.Errorf("Savings pocket not found")
 		}
 		var walBal int64
 		if err := tx.Raw(`SELECT balance FROM wallets WHERE id = ? FOR UPDATE`, sp.WalletID).Scan(&walBal).Error; err != nil {
@@ -312,7 +312,7 @@ func (h *Handler) TransferSavingsPocket(w http.ResponseWriter, r *http.Request) 
 
 		if dir == "deposit" {
 			if walBal < paisa {
-				return fmt.Errorf("ওয়ালেটে পর্যাপ্ত ব্যালেন্স নেই (বর্তমান: ৳%.2f)", float64(walBal)/100.0)
+				return fmt.Errorf("Insufficient wallet balance (current: BDT %.2f)", float64(walBal)/100.0)
 			}
 			newWal := walBal - paisa
 			newPock := sp.Balance + paisa
@@ -329,10 +329,10 @@ func (h *Handler) TransferSavingsPocket(w http.ResponseWriter, r *http.Request) 
 			).Error
 		} else {
 			if sp.IsLocked {
-				return fmt.Errorf("এই সেভিংস পকেটটি লক করা আছে — তোলার আগে আনলক করুন")
+				return fmt.Errorf("This savings pocket is locked — unlock it before withdrawing")
 			}
 			if sp.Balance < paisa {
-				return fmt.Errorf("পকেটে পর্যাপ্ত ব্যালেন্স নেই (বর্তমান: ৳%.2f)", float64(sp.Balance)/100.0)
+				return fmt.Errorf("Insufficient balance in pocket (current: BDT %.2f)", float64(sp.Balance)/100.0)
 			}
 			newWal := walBal + paisa
 			newPock := sp.Balance - paisa
@@ -464,15 +464,15 @@ func (h *Handler) TriggerRoundUpSweep(w http.ResponseWriter, r *http.Request) {
 			NearestBDT int
 		}
 		if err := tx.Raw(`SELECT id, balance, round_up_pocket_id AS pocket_id, COALESCE(round_up_nearest_bdt, 10) AS nearest_bdt FROM wallets WHERE user_id = ? FOR UPDATE`, uid).Scan(&wRow).Error; err != nil || wRow.ID == uuid.Nil {
-			return fmt.Errorf("ওয়ালেট পাওয়া যায়নি")
+			return fmt.Errorf("Wallet not found")
 		}
 		if wRow.PocketID == nil {
-			return fmt.Errorf("আগে একটি সেভিংস পকেট নির্বাচন করুন")
+			return fmt.Errorf("Please select a savings pocket first")
 		}
 		unitPaisa := int64(maxInt(10, wRow.NearestBDT)) * 100
 		rem := wRow.Balance % unitPaisa
 		if rem == 0 {
-			return fmt.Errorf("এই মুহূর্তে রাউন্ড-আপ করার মতো ভাঙতি ব্যালেন্স নেই")
+			return fmt.Errorf("No spare change available to round up right now")
 		}
 		if rem < 100 {
 			rem = minInt64(wRow.Balance, unitPaisa)
@@ -492,7 +492,7 @@ func (h *Handler) TriggerRoundUpSweep(w http.ResponseWriter, r *http.Request) {
 		response.Error(w, http.StatusBadRequest, txErr.Error())
 		return
 	}
-	response.Success(w, http.StatusOK, fmt.Sprintf("৳%.2f রাউন্ড-আপ সেভিংস পকেটে জমা হয়েছে!", sweptBdt), map[string]interface{}{"swept_bdt": sweptBdt})
+	response.Success(w, http.StatusOK, fmt.Sprintf("BDT %.2f round-up added to your savings pocket!", sweptBdt), map[string]interface{}{"swept_bdt": sweptBdt})
 }
 
 func minInt64(a, b int64) int64 {
@@ -594,7 +594,7 @@ func (h *Handler) CreateBillSplit(w http.ResponseWriter, r *http.Request) {
 		} `json:"custom_shares"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || strings.TrimSpace(req.Title) == "" || req.TotalBDT < 10 {
-		response.Error(w, http.StatusBadRequest, "Title and total amount >= ৳10 required")
+		response.Error(w, http.StatusBadRequest, "Title and total amount >= BDT 10 required")
 		return
 	}
 	totalPaisa := int64(math.Round(req.TotalBDT * 100))
@@ -622,7 +622,7 @@ func (h *Handler) CreateBillSplit(w http.ResponseWriter, r *http.Request) {
 				Phone    string
 			}
 			if err := tx.Raw(`SELECT id, full_name, phone FROM users WHERE phone = ? OR LOWER(email) = LOWER(?) LIMIT 1`, s, s).Scan(&u).Error; err != nil || u.ID == uuid.Nil {
-				return uuid.Nil, "", "", fmt.Errorf("ইউজার '%s' খুঁজে পাওয়া যায়নি", s)
+				return uuid.Nil, "", "", fmt.Errorf("User '%s' not found", s)
 			}
 			return u.ID, u.FullName, u.Phone, nil
 		}
@@ -655,7 +655,7 @@ func (h *Handler) CreateBillSplit(w http.ResponseWriter, r *http.Request) {
 				members = append(members, resolvedMember{ID: id, Name: nm, Phone: ph})
 			}
 			if len(members) == 0 {
-				return fmt.Errorf("কমপক্ষে ১ জন নিবন্ধিত মেম্বার (ফোন/ইমেইল) যোগ করুন")
+				return fmt.Errorf("Add at least 1 registered member (phone/email)")
 			}
 			// Split equally across (creator + members)
 			perHead := totalPaisa / int64(len(members)+1)
@@ -665,7 +665,7 @@ func (h *Handler) CreateBillSplit(w http.ResponseWriter, r *http.Request) {
 		}
 
 		if len(members) == 0 {
-			return fmt.Errorf("কমপক্ষে ১ জন মেম্বার প্রয়োজন")
+			return fmt.Errorf("At least 1 member is required")
 		}
 
 		splitID = uuid.New()
@@ -709,7 +709,7 @@ func (h *Handler) PayBillSplitShare(w http.ResponseWriter, r *http.Request) {
 			Status    string
 		}
 		if err := tx.Raw(`SELECT id, creator_id, title, status FROM group_expenses WHERE id = ? FOR UPDATE`, splitID).Scan(&ge).Error; err != nil || ge.ID == uuid.Nil {
-			return fmt.Errorf("বিল স্প্লিট খুঁজে পাওয়া যায়নি")
+			return fmt.Errorf("Bill split not found")
 		}
 		var mem struct {
 			ID          uuid.UUID
@@ -717,17 +717,17 @@ func (h *Handler) PayBillSplitShare(w http.ResponseWriter, r *http.Request) {
 			Status      string
 		}
 		if err := tx.Raw(`SELECT id, share_amount, status FROM group_expense_members WHERE group_expense_id = ? AND user_id = ? FOR UPDATE`, splitID, uid).Scan(&mem).Error; err != nil || mem.ID == uuid.Nil {
-			return fmt.Errorf("এই বিল স্প্লিটে আপনার কোনো শেয়ার নেই")
+			return fmt.Errorf("You do not have a share in this bill split")
 		}
 		if mem.Status == "paid" {
-			return fmt.Errorf("আপনি ইতিমধ্যে আপনার অংশ পরিশোধ করেছেন")
+			return fmt.Errorf("You have already paid your share")
 		}
 		payerWalID, payerBal, err := ensureWalletRowTx(tx, uid)
 		if err != nil {
 			return err
 		}
 		if payerBal < mem.ShareAmount {
-			return fmt.Errorf("ওয়ালেটে পর্যাপ্ত ব্যালেন্স নেই (প্রয়োজন ৳%.2f)", float64(mem.ShareAmount)/100.0)
+			return fmt.Errorf("Insufficient wallet balance (required: BDT %.2f)", float64(mem.ShareAmount)/100.0)
 		}
 		creatorWalID, creatorBal, err := ensureWalletRowTx(tx, ge.CreatorID)
 		if err != nil {
@@ -828,7 +828,7 @@ func (h *Handler) DrawBNPLCredit(w http.ResponseWriter, r *http.Request) {
 		ReferenceLabel   string  `json:"reference_label"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.AmountBDT < 100 || req.AmountBDT > 50000 {
-		response.Error(w, http.StatusBadRequest, "Amount between ৳100 and ৳50,000 is required")
+		response.Error(w, http.StatusBadRequest, "Amount between BDT 100 and BDT 50,000 is required")
 		return
 	}
 	if req.InstallmentCount <= 0 || req.InstallmentCount > 6 {
@@ -851,11 +851,11 @@ func (h *Handler) DrawBNPLCredit(w http.ResponseWriter, r *http.Request) {
 			return fmt.Errorf("BNPL account not found")
 		}
 		if acct.Status != "active" {
-			return fmt.Errorf("আপনার PayLater অ্যাকাউন্টটি বর্তমানে %s অবস্থায় আছে", acct.Status)
+			return fmt.Errorf("Your PayLater account is currently %s", acct.Status)
 		}
 		avail := acct.CreditLimitPaisa - acct.UsedPaisa
 		if avail < paisa {
-			return fmt.Errorf("পর্যাপ্ত PayLater ক্রেডিট লিমিট নেই (বাকি: ৳%.2f)", float64(avail)/100.0)
+			return fmt.Errorf("Insufficient PayLater credit limit (available: BDT %.2f)", float64(avail)/100.0)
 		}
 		walID, walBal, err := ensureWalletRowTx(tx, uid)
 		if err != nil {
@@ -909,10 +909,10 @@ func (h *Handler) RepayBNPLInstallment(w http.ResponseWriter, r *http.Request) {
 			SELECT id, reference_label, principal_paisa, paid_paisa, installment_count, paid_installments, status
 			FROM bnpl_installments WHERE id = ? AND user_id = ? FOR UPDATE`, planID, uid,
 		).Scan(&plan).Error; err != nil || plan.ID == uuid.Nil {
-			return fmt.Errorf("কিস্তি প্ল্যান খুঁজে পাওয়া যায়নি")
+			return fmt.Errorf("Installment plan not found")
 		}
 		if plan.Status == "paid" || plan.PaidPaisa >= plan.PrincipalPaisa {
-			return fmt.Errorf("এই প্ল্যানটি ইতিমধ্যে সম্পূর্ণ পরিশোধিত")
+			return fmt.Errorf("This plan is already fully paid")
 		}
 		rem := plan.PrincipalPaisa - plan.PaidPaisa
 		remCount := maxInt(1, plan.InstallmentCount-plan.PaidInstallments)
@@ -926,7 +926,7 @@ func (h *Handler) RepayBNPLInstallment(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		if walBal < dueNow {
-			return fmt.Errorf("ওয়ালেটে পর্যাপ্ত ব্যালেন্স নেই (কিস্তির পরিমাণ ৳%.2f)", float64(dueNow)/100.0)
+			return fmt.Errorf("Insufficient wallet balance (installment due: BDT %.2f)", float64(dueNow)/100.0)
 		}
 		newWalBal := walBal - dueNow
 		newPaid := plan.PaidPaisa + dueNow
@@ -967,7 +967,7 @@ func (h *Handler) computeDriverEWAPools(tx *gorm.DB, userID uuid.UUID) (driverID
 		ID uuid.UUID
 	}
 	if err = tx.Raw(`SELECT id FROM drivers WHERE user_id = ? LIMIT 1`, userID).Scan(&drv).Error; err != nil || drv.ID == uuid.Nil {
-		return uuid.Nil, 0, 0, 0, fmt.Errorf("রাইডার প্রোফাইল পাওয়া যায়নি")
+		return uuid.Nil, 0, 0, 0, fmt.Errorf("Rider profile not found")
 	}
 	driverID = drv.ID
 	if err = tx.Raw(`
@@ -1046,7 +1046,7 @@ func (h *Handler) RequestDriverEWAAdvance(w http.ResponseWriter, r *http.Request
 		AmountBDT float64 `json:"amount_bdt"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.AmountBDT < 50 {
-		response.Error(w, http.StatusBadRequest, "Minimum EWA advance is ৳50")
+		response.Error(w, http.StatusBadRequest, "Minimum EWA advance is BDT 50")
 		return
 	}
 	grossPaisa := int64(math.Round(req.AmountBDT * 100))
@@ -1058,9 +1058,9 @@ func (h *Handler) RequestDriverEWAAdvance(w http.ResponseWriter, r *http.Request
 			return err
 		}
 		if eligiblePaisa < grossPaisa {
-			return fmt.Errorf("সর্বোচ্চ অনুমোদিত আর্নড ওয়েজ (EWA) সীমা: ৳%.2f", float64(eligiblePaisa)/100.0)
+			return fmt.Errorf("Maximum eligible Earned Wage Access (EWA) limit: BDT %.2f", float64(eligiblePaisa)/100.0)
 		}
-		feePaisa := maxInt64(500, (grossPaisa*15)/1000) // 1.5% or min ৳5
+		feePaisa := maxInt64(500, (grossPaisa*15)/1000) // 1.5% or min BDT 5
 		if feePaisa >= grossPaisa {
 			feePaisa = 0
 		}
@@ -1083,7 +1083,7 @@ func (h *Handler) RequestDriverEWAAdvance(w http.ResponseWriter, r *http.Request
 		_ = tx.Exec(`
 			INSERT INTO wallet_transactions (id, wallet_id, type, amount, balance_after, reference_type, reference_id, description, created_at)
 			VALUES (gen_random_uuid(), ?, 'credit', ?, ?, 'rider_ewa', ?, ?, now())`,
-			walID, netPaisa, newWalBal, advID, fmt.Sprintf("Earned Wage Access (EWA) Advance ৳%.0f", req.AmountBDT),
+			walID, netPaisa, newWalBal, advID, fmt.Sprintf("Earned Wage Access (EWA) Advance BDT %.0f", req.AmountBDT),
 		).Error
 		netBDT = float64(netPaisa) / 100.0
 		return nil
@@ -1092,5 +1092,5 @@ func (h *Handler) RequestDriverEWAAdvance(w http.ResponseWriter, r *http.Request
 		response.Error(w, http.StatusBadRequest, txErr.Error())
 		return
 	}
-	response.Success(w, http.StatusCreated, fmt.Sprintf("৳%.2f EWA আপনার ওয়ালেটে যোগ হয়েছে!", netBDT), map[string]interface{}{"net_bdt": netBDT})
+	response.Success(w, http.StatusCreated, fmt.Sprintf("BDT %.2f EWA added to your wallet!", netBDT), map[string]interface{}{"net_bdt": netBDT})
 }

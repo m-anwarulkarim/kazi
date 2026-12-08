@@ -292,7 +292,7 @@
 						<!-- In-App Action Target Link -->
 						{#if tut.action_url}
 							<div class="pt-2 border-t border-border/40 flex items-center justify-between text-xs text-emerald-600 dark:text-emerald-400 font-semibold">
-								<span>{isBn ? tut.action_label_bn || tut.action_label || 'কাজ করুন' : tut.action_label || 'Go to Feature'}</span>
+								<span>{tut.action_label || 'Go to Feature'}</span>
 								<ArrowRight class="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
 							</div>
 						{/if}
@@ -382,7 +382,7 @@
 							href={activeVideo.action_url}
 							class="inline-flex items-center gap-2 text-xs font-semibold bg-emerald-600 text-white px-5 py-2.5 rounded-2xl shadow-sm hover:bg-emerald-700 transition-all"
 						>
-							<span>{isBn ? activeVideo.action_label_bn || activeVideo.action_label || 'কাজের পেজে যান' : activeVideo.action_label || 'Go to Feature'}</span>
+							<span>{activeVideo.action_label || 'Go to Feature'}</span>
 							<ArrowRight class="w-4 h-4" />
 						</a>
 					{/if}

@@ -39,21 +39,12 @@
 	let streaming = $state(false);
 	let activeController: AbortController | null = null;
 
-	const suggestionsList = $derived(
-		i18n.isBangla
-			? [
-					'বিরিয়ানি অর্ডার করো',
-					'আমার পছন্দের খাবার দিয়ে অর্ডার দাও',
-					'আজকের ট্রেন্ডিং কী?',
-					'কোনো অফার আছে?'
-				]
-			: [
-					'Order Biryani',
-					'Order my favorite food',
-					"What's trending today?",
-					'Any special offers?'
-				]
-	);
+	const suggestionsList = $derived([
+		'Order Biryani',
+		'Order my favorite food',
+		"What's trending today?",
+		'Any special offers?'
+	]);
 
 	onDestroy(() => {
 		activeController?.abort();

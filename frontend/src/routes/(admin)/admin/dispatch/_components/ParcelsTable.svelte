@@ -59,7 +59,7 @@
 							{/if}
 							{#if delayed}<span class="w-2 h-2 rounded-full bg-rose-500 animate-pulse" role="img" aria-label={t('delayed')} title={t('delayed')}></span>{/if}
 						</div>
-						<div class="text-[10px] text-muted-foreground mt-0.5">{category(p)} · {isBn ? `${formatDigits(p.weight_kg ?? 1)} কেজি` : `${p.weight_kg ?? 1} kg`}</div>
+						<div class="text-[10px] text-muted-foreground mt-0.5">{category(p)} · {`${p.weight_kg ?? 1} kg`}</div>
 						<div class="text-[10px] text-muted-foreground mt-0.5 flex items-center gap-1"><Clock class="w-3 h-3" /><span>{timeAgo(p.created_at)}</span></div>
 					</td>
 
@@ -136,7 +136,7 @@
 									<div class="font-bold text-foreground">{t('parcel_details')}</div>
 									<div class="text-muted-foreground">
 										<div><b>{t('category')}</b> {category(p)}</div>
-										<div><b>{t('weight')}</b> {isBn ? `${formatDigits(p.weight_kg ?? 1)} কেজি` : `${p.weight_kg ?? 1} kg`}</div>
+										<div><b>{t('weight')}</b> {`${p.weight_kg ?? 1} kg`}</div>
 										{#if p.notes}<div><b>{t('notes')}</b> {p.notes}</div>{/if}
 									</div>
 								</div>

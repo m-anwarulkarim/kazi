@@ -85,9 +85,9 @@ func (h *AdminHandler) UploadGalleryMedia(w http.ResponseWriter, r *http.Request
 		if convErr != nil {
 			msg := convErr.Error()
 			if errors.Is(convErr, imageproc.ErrNotImage) {
-				msg = "সমর্থিত ইমেজ নয় — JPG, PNG, GIF বা WebP ব্যবহার করুন"
+				msg = "Not a supported image — use JPG, PNG, GIF, or WebP"
 			} else if errors.Is(convErr, imageproc.ErrHEIC) {
-				msg = "HEIC সমর্থিত নয় — JPG বা PNG আপলোড করুন"
+				msg = "HEIC is not supported — please upload JPG or PNG"
 			}
 			response.Error(w, http.StatusBadRequest, msg)
 			return
@@ -126,7 +126,7 @@ func (h *AdminHandler) UploadGalleryMedia(w http.ResponseWriter, r *http.Request
 		}
 		sourceName := r.FormValue("source_name")
 		if sourceName == "" {
-			sourceName = "অ্যাডমিন গ্যালারি আপলোড"
+			sourceName = "Admin Gallery Upload"
 		}
 
 		dimensions := fmt.Sprintf("%d × %d", result.Width, result.Height)
@@ -142,7 +142,7 @@ func (h *AdminHandler) UploadGalleryMedia(w http.ResponseWriter, r *http.Request
 			Dimensions:        dimensions,
 			SourceType:        srcType,
 			SourceName:        sourceName,
-			UploadedByName:    "সুপার অ্যাডমিন",
+			UploadedByName:    "Super Admin",
 			CreatedAt:         time.Now(),
 			UpdatedAt:         time.Now(),
 		}
@@ -153,9 +153,9 @@ func (h *AdminHandler) UploadGalleryMedia(w http.ResponseWriter, r *http.Request
 			return
 		}
 
-		msg := "ইমেজ সফলভাবে আপলোড সম্পন্ন হয়েছে"
+		msg := "Image uploaded successfully"
 		if saved.IsDuplicate {
-			msg = "সতর্কতা: একই ছবি পূর্বেও আপলোড করা হয়েছিল (ডুপ্লিকেট শনাক্ত)"
+			msg = "Warning: This image was previously uploaded (duplicate detected)"
 		}
 		response.Success(w, http.StatusCreated, msg, saved)
 		return
@@ -188,7 +188,7 @@ func (h *AdminHandler) UploadGalleryMedia(w http.ResponseWriter, r *http.Request
 	}
 	sourceName := input.SourceName
 	if sourceName == "" {
-		sourceName = "ওয়েবসাইট আপলোড"
+		sourceName = "Website Upload"
 	}
 
 	fileSize := input.FileSizeBytes
@@ -232,7 +232,7 @@ func (h *AdminHandler) UploadGalleryMedia(w http.ResponseWriter, r *http.Request
 		SourceType:        srcType,
 		SourceName:        sourceName,
 		SourceID:          input.SourceID,
-		UploadedByName:    "সুপার অ্যাডমিন",
+		UploadedByName:    "Super Admin",
 		CreatedAt:         time.Now(),
 		UpdatedAt:         time.Now(),
 	}
@@ -243,9 +243,9 @@ func (h *AdminHandler) UploadGalleryMedia(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	msg := "ইমেজ সফলভাবে গ্যালারিতে সংরক্ষিত হয়েছে"
+	msg := "Image saved to gallery successfully"
 	if saved.IsDuplicate {
-		msg = "সতর্কতা: এই ছবিটি পূর্বেও আপলোড করা হয়েছিল (ডুপ্লিকেট ছবি)"
+		msg = "Warning: This image was previously uploaded (duplicate image)"
 	}
 	response.Success(w, http.StatusCreated, msg, saved)
 }

@@ -261,12 +261,12 @@
 
 	function formatDocName(name: string): string {
 		const map: Record<string, { en: string; bn: string }> = {
-			trade_license: { en: 'Trade License', bn: 'ট্রেড লাইসেন্স' },
-			nid_front: { en: 'NID Front', bn: 'NID সামনের দিক' },
-			nid_back: { en: 'NID Back', bn: 'NID পেছনের দিক' },
-			store_photo: { en: 'Store Photo', bn: 'দোকানের ছবি' },
-			tin_cert: { en: 'TIN Certificate', bn: 'টিআইএন সার্টিফিকেট' },
-			bank_cheque: { en: 'Bank Cheque Leaf', bn: 'ব্যাংক চেক পাতা' }
+			trade_license: { en: 'Trade License', bn: '' },
+			nid_front: { en: 'NID Front', bn: '' },
+			nid_back: { en: 'NID Back', bn: '' },
+			store_photo: { en: 'Store Photo', bn: '' },
+			tin_cert: { en: 'TIN Certificate', bn: '' },
+			bank_cheque: { en: 'Bank Cheque Leaf', bn: '' }
 		};
 		const entry = map[name];
 		if (!entry) return name;
@@ -399,12 +399,12 @@
 	}
 
 	const statusConfig: Record<string, { bg: string; en: string; bn: string }> = {
-		pending: { bg: 'bg-amber-50 text-amber-700 border-amber-200', en: 'Pending', bn: 'পেন্ডিং' },
-		documents_uploaded: { bg: 'bg-blue-50 text-blue-700 border-blue-200', en: 'Docs Uploaded', bn: 'ডকুমেন্ট আপলোড' },
-		under_review: { bg: 'bg-violet-50 text-[#5B4DFF] border-violet-200', en: 'Under Review', bn: 'রিভিউতে' },
-		changes_requested: { bg: 'bg-amber-100 text-amber-800 border-amber-300', en: 'Changes Requested', bn: 'সংশোধন প্রয়োজন' },
-		approved: { bg: 'bg-emerald-50 text-emerald-700 border-emerald-200', en: 'Approved', bn: 'অনুমোদিত' },
-		rejected: { bg: 'bg-rose-50 text-rose-700 border-rose-200', en: 'Rejected', bn: 'প্রত্যাখ্যাত' }
+		pending: { bg: 'bg-amber-50 text-amber-700 border-amber-200', en: 'Pending', bn: '' },
+		documents_uploaded: { bg: 'bg-blue-50 text-blue-700 border-blue-200', en: 'Docs Uploaded', bn: '' },
+		under_review: { bg: 'bg-violet-50 text-[#5B4DFF] border-violet-200', en: 'Under Review', bn: '' },
+		changes_requested: { bg: 'bg-amber-100 text-amber-800 border-amber-300', en: 'Changes Requested', bn: '' },
+		approved: { bg: 'bg-emerald-50 text-emerald-700 border-emerald-200', en: 'Approved', bn: '' },
+		rejected: { bg: 'bg-rose-50 text-rose-700 border-rose-200', en: 'Rejected', bn: '' }
 	};
 
 	function getStatusLabel(status: string): string {

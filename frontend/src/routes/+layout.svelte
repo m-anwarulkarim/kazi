@@ -57,9 +57,7 @@
         const referrerName = res.data.referrer_name || "";
         savePendingReferral(code, referrerName);
         toast.success(
-          i18n.isBangla
-            ? `আপনাকে ইনভাইট করেছেন ${referrerName || "একজন বন্ধু"}! সাইনআপ করলে বোনাস পাবেন।`
-            : `Invited by ${referrerName || "a friend"}! Sign up to get a bonus.`,
+          `Invited by ${referrerName || "a friend"}! Sign up to get a bonus.`,
         );
       }
     } catch {

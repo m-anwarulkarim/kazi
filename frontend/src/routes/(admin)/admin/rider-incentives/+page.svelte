@@ -134,11 +134,11 @@
 	let ruleToDelete = $state<IncentiveRule | null>(null);
 
 	const INCENTIVE_TYPES = [
-		{ value: 'delivery_count', labelBn: 'ডেলিভারি টার্গেট', labelEn: 'Delivery Target', icon: Target },
-		{ value: 'peak_hour', labelBn: 'পিক আওয়ার বুস্ট', labelEn: 'Peak Hour Boost', icon: Clock },
-		{ value: 'earnings_target', labelBn: 'আর্নিংস টার্গেট', labelEn: 'Earnings Goal', icon: TrendingUp },
-		{ value: 'streak', labelBn: 'স্ট্রিক বোনাস', labelEn: 'Streak Bonus', icon: Flame },
-		{ value: 'rating_bonus', labelBn: 'হাই রেটিং বোনাস', labelEn: 'Rating Streak', icon: Trophy }
+		{ value: 'delivery_count', labelBn: '', labelEn: 'Delivery Target', icon: Target },
+		{ value: 'peak_hour', labelBn: '', labelEn: 'Peak Hour Boost', icon: Clock },
+		{ value: 'earnings_target', labelBn: '', labelEn: 'Earnings Goal', icon: TrendingUp },
+		{ value: 'streak', labelBn: '', labelEn: 'Streak Bonus', icon: Flame },
+		{ value: 'rating_bonus', labelBn: '', labelEn: 'Rating Streak', icon: Trophy }
 	];
 
 	function getTypeConfig(type: string) {
@@ -223,10 +223,7 @@
 					kpis.active_campaigns = Math.max(0, kpis.active_campaigns - 1);
 				}
 				toast.success(
-					res.message ||
-						(i18n.isBangla
-							? rule.is_active ? 'ইনসেন্টিভ সক্রিয় করা হয়েছে' : 'ইনসেন্টিভ স্থগিত করা হয়েছে'
-							: rule.is_active ? 'Incentive activated' : 'Incentive paused')
+					res.message || (rule.is_active ? 'Incentive activated' : 'Incentive paused')
 				);
 			} else {
 				toast.error(res.message || 'Action failed');
@@ -524,12 +521,12 @@
 		<!-- Tabs -->
 		<div class="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 scrollbar-none">
 			{#each [
-				{ id: 'all', labelBn: 'সব', labelEn: 'All', count: rules.length },
-				{ id: 'daily', labelBn: 'দৈনিক', labelEn: 'Daily', count: rules.filter((r) => r.period === 'daily').length },
-				{ id: 'weekly', labelBn: 'সাপ্তাহিক', labelEn: 'Weekly', count: rules.filter((r) => r.period === 'weekly').length },
-				{ id: 'monthly', labelBn: 'মাসিক', labelEn: 'Monthly', count: rules.filter((r) => r.period === 'monthly').length },
-				{ id: 'active', labelBn: 'সক্রিয়', labelEn: 'Active', count: rules.filter((r) => r.is_active).length },
-				{ id: 'paused', labelBn: 'স্থগিত', labelEn: 'Paused', count: rules.filter((r) => !r.is_active).length }
+				{ id: 'all', labelBn: '', labelEn: 'All', count: rules.length },
+				{ id: 'daily', labelBn: '', labelEn: 'Daily', count: rules.filter((r) => r.period === 'daily').length },
+				{ id: 'weekly', labelBn: '', labelEn: 'Weekly', count: rules.filter((r) => r.period === 'weekly').length },
+				{ id: 'monthly', labelBn: '', labelEn: 'Monthly', count: rules.filter((r) => r.period === 'monthly').length },
+				{ id: 'active', labelBn: '', labelEn: 'Active', count: rules.filter((r) => r.is_active).length },
+				{ id: 'paused', labelBn: '', labelEn: 'Paused', count: rules.filter((r) => !r.is_active).length }
 			] as tab}
 				<button
 					type="button"
@@ -601,9 +598,7 @@
 											{rule.is_active ? (t('active')) : (t('mads_status_paused'))}
 										</Badge>
 										<Badge variant="outline" class="text-[10px] font-medium text-slate-600 bg-slate-50">
-											{i18n.isBangla
-												? rule.period === 'daily' ? 'দৈনিক' : rule.period === 'weekly' ? 'সাপ্তাহিক' : 'মাসিক'
-												: rule.period.toUpperCase()}
+											{rule.period.toUpperCase()}
 										</Badge>
 									</div>
 									{#if rule.description}

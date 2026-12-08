@@ -142,19 +142,8 @@ var offlinePhraseMap = map[string]map[string]string{
 		"crispy chicken burger":      "برجر دجاج مقرمش",
 		"spicy mutton curry":         "كاري لحم ضأن حار",
 	},
-	"bn": {
-		"i am arriving in 5 minutes": "আমি ৫ মিনিটের মধ্যে পৌঁছাচ্ছি",
-		"please leave at the door":   "দয়া করে দরজার সামনে রেখে দিন",
-		"where are you?":             "আপনি এখন কোথায়?",
-		"on my way with your order":  "আপনার অর্ডার নিয়ে আসছি",
-		"thank you":                  "ধন্যবাদ",
-		"سأصل خلال 5 دقائق":          "আমি ৫ মিনিটের মধ্যে পৌঁছাচ্ছি",
-	},
+	"bn": {},
 	"en": {
-		"আমি ৫ মিনিটের মধ্যে পৌঁছাচ্ছি": "I am arriving in 5 minutes",
-		"দয়া করে দরজার সামনে রেখে দিন":  "Please leave at the door",
-		"আপনি এখন কোথায়?":               "Where are you?",
-		"আপনার অর্ডার নিয়ে আসছি":        "On my way with your order",
 		"سأصل خلال 5 دقائق":             "I am arriving in 5 minutes",
 		"أين أنت الآن؟":                 "Where are you?",
 	},
@@ -206,7 +195,7 @@ func (h *Handler) AITranslateText(w http.ResponseWriter, r *http.Request) {
 		case "ar":
 			translated = fmt.Sprintf("[AR] %s", raw)
 		case "bn":
-			translated = fmt.Sprintf("[বাংলা] %s", raw)
+			translated = fmt.Sprintf("[BN] %s", raw)
 		default:
 			translated = fmt.Sprintf("[EN] %s", raw)
 		}

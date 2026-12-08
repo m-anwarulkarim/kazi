@@ -124,8 +124,8 @@ func dispatchCoreIsTerminal(eType, status string) bool {
 	return false
 }
 
-// dispatchCoreBi joins an English and a Bangla half into the "<en> | <bn>" API format.
-func dispatchCoreBi(en, bn string) string { return en + " | " + bn }
+// dispatchCoreBi returns the English message for the API format.
+func dispatchCoreBi(en, _ string) string { return en }
 
 // dispatchCoreError is a typed, client-safe failure carrying HTTP status, machine code and bilingual text.
 type dispatchCoreError struct {
@@ -150,7 +150,7 @@ func (e *dispatchCoreError) with(k string, v interface{}) *dispatchCoreError {
 }
 
 var errDispatchCoreInternal = dispatchCoreErr(http.StatusInternalServerError, "internal",
-	"Something went wrong. Please try again.", "কিছু একটা সমস্যা হয়েছে। আবার চেষ্টা করুন।")
+	"Something went wrong. Please try again.", "")
 
 // dispatchCoreFail writes err to w. Unknown errors are logged and replaced by a generic bilingual 500.
 func dispatchCoreFail(w http.ResponseWriter, op string, err error) {
@@ -171,7 +171,7 @@ func dispatchCoreDecode(w http.ResponseWriter, r *http.Request, dst interface{})
 	r.Body = http.MaxBytesReader(w, r.Body, dispatchCoreMaxBody)
 	if err := json.NewDecoder(r.Body).Decode(dst); err != nil {
 		dispatchCoreFail(w, "decode", dispatchCoreErr(http.StatusBadRequest, "invalid_request",
-			"Invalid request", "অবৈধ রিকোয়েস্ট"))
+			"Invalid request", ""))
 		return false
 	}
 	return true
@@ -182,12 +182,12 @@ func dispatchCoreParseEntity(rawType, rawID string) (string, uuid.UUID, error) {
 	eType := strings.ToLower(strings.TrimSpace(rawType))
 	if _, ok := dispatchCoreTable[eType]; !ok {
 		return "", uuid.Nil, dispatchCoreErr(http.StatusBadRequest, "invalid_entity_type",
-			"entity_type must be order, ride, parcel or service", "entity_type অবশ্যই order, ride, parcel বা service হতে হবে")
+			"entity_type must be order, ride, parcel or service", "")
 	}
 	id, err := uuid.Parse(strings.TrimSpace(rawID))
 	if err != nil {
 		return "", uuid.Nil, dispatchCoreErr(http.StatusBadRequest, "invalid_entity_id",
-			"Invalid entity ID", "সঠিক Entity ID দিন")
+			"Invalid entity ID", "")
 	}
 	return eType, id, nil
 }
@@ -218,7 +218,7 @@ var dispatchCoreLockSQL = map[string]string{
 }
 
 func dispatchCoreErrNotFound() *dispatchCoreError {
-	return dispatchCoreErr(http.StatusNotFound, "not_found", "Booking not found", "বুকিং খুঁজে পাওয়া যায়নি")
+	return dispatchCoreErr(http.StatusNotFound, "not_found", "Booking not found", "")
 }
 
 // dispatchCoreLockEntity row-locks the entity inside tx and refuses finished ones.
@@ -234,7 +234,7 @@ func dispatchCoreLockEntity(tx *gorm.DB, eType string, id uuid.UUID) (*dispatchC
 	if dispatchCoreIsTerminal(eType, e.Status) {
 		return nil, dispatchCoreErr(http.StatusBadRequest, "entity_terminal",
 			"This booking is already finished (completed, cancelled or refunded) and cannot be changed",
-			"এই বুকিং ইতিমধ্যে সম্পন্ন/বাতিল/রিফান্ড হয়েছে, পরিবর্তন করা যাবে না")
+			"")
 	}
 	return &e, nil
 }
@@ -258,13 +258,13 @@ func (e *dispatchCoreEntity) noRiderNeeded() bool {
 func dispatchCoreErrRiderNotNeeded() *dispatchCoreError {
 	return dispatchCoreErr(http.StatusBadRequest, "rider_not_needed",
 		"This is a pickup / dine-in order, so no rider is needed",
-		"এটি Pickup/ডাইন-ইন অর্ডার, তাই রাইডার লাগবে না")
+		"")
 }
 
 func dispatchCoreErrNotConfirmed() *dispatchCoreError {
 	return dispatchCoreErr(http.StatusConflict, "order_not_confirmed",
 		"The order is not confirmed yet. Confirm it first, then assign a rider.",
-		"অর্ডারটি এখনও কনফার্ম হয়নি। আগে কনফার্ম করুন, তারপর রাইডার অ্যাসাইন করুন।")
+		"")
 }
 
 // ── Driver row ──────────────────────────────────────────────────────────────
@@ -289,7 +289,7 @@ const dispatchCoreDriverCols = `d.id, d.user_id, d.status, COALESCE(d.is_verifie
 func dispatchCoreErrDriverUnavailable() *dispatchCoreError {
 	return dispatchCoreErr(http.StatusBadRequest, "driver_unavailable",
 		"This rider is not available (not found, suspended or not verified)",
-		"এই রাইডার উপলব্ধ নয় (খুঁজে পাওয়া যায়নি, সাসপেন্ড বা যাচাই করা হয়নি)")
+		"")
 }
 
 // dispatchCoreLoadDriver locks and validates the driver inside tx.
@@ -340,7 +340,7 @@ func dispatchCoreCheckExpected(tx *gorm.DB, e *dispatchCoreEntity, o dispatchCor
 	}
 	ce := dispatchCoreErr(http.StatusConflict, "assignment_conflict",
 		"Someone else changed this assignment. Refresh and try again.",
-		"অন্য কেউ এই অ্যাসাইনমেন্ট পরিবর্তন করেছে। রিFresh করে আবার চেষ্টা করুন।")
+		"")
 	ce.with("current_driver_id", cur)
 	name := ""
 	if e.DriverID != nil {
@@ -388,7 +388,7 @@ func dispatchCoreAssignTx(tx *gorm.DB, eType string, id, driverID uuid.UUID, o d
 	if !o.SkipChecks {
 		if drv.Status == "offline" && !o.ForceOffline {
 			return nil, dispatchCoreErr(http.StatusConflict, "driver_offline",
-				"This rider is offline. Assign anyway?", "এই রাইডার অফলাইনে আছেন। তবুও অ্যাসাইন করবেন?").
+				"This rider is offline. Assign anyway?", "").
 				with("driver_name", drv.FullName)
 		}
 		if e.noRiderNeeded() {
@@ -424,12 +424,12 @@ func dispatchCoreExpected(raw json.RawMessage) (provided bool, val *string, err 
 	}
 	if err := json.Unmarshal(raw, &val); err != nil {
 		return false, nil, dispatchCoreErr(http.StatusBadRequest, "invalid_request",
-			"Invalid expected_driver_id", "expected_driver_id সঠিক নয়")
+			"Invalid expected_driver_id", "")
 	}
 	if val != nil && strings.TrimSpace(*val) != "" {
 		if _, perr := uuid.Parse(strings.TrimSpace(*val)); perr != nil {
 			return false, nil, dispatchCoreErr(http.StatusBadRequest, "invalid_request",
-				"Invalid expected_driver_id", "expected_driver_id সঠিক নয়")
+				"Invalid expected_driver_id", "")
 		}
 	}
 	return true, val, nil
@@ -465,7 +465,7 @@ func dispatchCoreUnassignTx(tx *gorm.DB, eType string, id uuid.UUID, force bool,
 		if inProgress && !force {
 			return nil, dispatchCoreErr(http.StatusConflict, "entity_in_progress",
 				"The rider has already picked up this order. Remove the rider anyway? The order goes back to \"Ready\".",
-				"রাইডার অর্ডারটি ইতিমধ্যে সংগ্রহ করেছেন। তবুও সরাবেন? অর্ডারটি \"প্রস্তুত\" অবস্থায় ফিরে যাবে।")
+				"")
 		}
 		newStatus := e.Status
 		if inProgress {
@@ -493,7 +493,7 @@ func dispatchCoreUnassignTx(tx *gorm.DB, eType string, id uuid.UUID, force bool,
 		if e.Status == "in_progress" {
 			return nil, dispatchCoreErr(http.StatusBadRequest, "ride_in_progress",
 				"The trip is in progress. Complete or cancel it instead of removing the rider.",
-				"ট্রিপ চলমান। রাইডার সরানোর বদলে ট্রিপ সম্পন্ন বা বাতিল করুন।")
+				"")
 		}
 		if err := tx.Exec(`UPDATE ride_trips SET driver_id = NULL, status = 'requested', accepted_at = NULL WHERE id = ?`, id).Error; err != nil {
 			return nil, err
@@ -502,7 +502,7 @@ func dispatchCoreUnassignTx(tx *gorm.DB, eType string, id uuid.UUID, force bool,
 		if e.Status == "in_progress" && !force {
 			return nil, dispatchCoreErr(http.StatusConflict, "entity_in_progress",
 				"This service is already in progress. Remove the rider anyway?",
-				"এই সার্ভিসটি ইতিমধ্যে চলমান। তবুও রাইডার সরাবেন?")
+				"")
 		}
 		if err := tx.Exec(`UPDATE service_bookings SET driver_id = NULL, updated_at = now() WHERE id = ?`, id).Error; err != nil {
 			return nil, err
@@ -511,7 +511,7 @@ func dispatchCoreUnassignTx(tx *gorm.DB, eType string, id uuid.UUID, force bool,
 		if e.Status == "picked_up" || e.Status == "in_transit" {
 			return nil, dispatchCoreErr(http.StatusBadRequest, "parcel_in_transit",
 				"The parcel is already on its way. Complete or cancel it instead of removing the rider.",
-				"পার্সেল ইতিমধ্যে পথে আছে। রাইডার সরানোর বদলে ডেলিভারি সম্পন্ন বা বাতিল করুন।")
+				"")
 		}
 		if err := tx.Exec(`UPDATE parcel_orders SET driver_id = NULL, status = 'placed', accepted_at = NULL, updated_at = now() WHERE id = ?`, id).Error; err != nil {
 			return nil, err

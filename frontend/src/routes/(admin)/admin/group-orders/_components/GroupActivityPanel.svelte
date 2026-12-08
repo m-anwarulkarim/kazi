@@ -58,18 +58,18 @@
     try {
       const res = await api.post<{ sent?: number }>(`/admin/group-orders/${groupOrderId}/${action}`, {});
       if (!res.success) {
-        toast.error(res.error || res.message || tr("কাজটি করা যায়নি", "That did not work"));
+        toast.error(res.error || res.message || "That did not work");
         return;
       }
       toast.success(
         action === "unlock"
-          ? tr("গ্রুপ অর্ডার আনলক হয়েছে", "Group order unlocked")
-          : tr(`${res.data?.sent ?? 0} জনকে রিমাইন্ডার গেছে`, `Reminder sent to ${res.data?.sent ?? 0} members`),
+          ? "Group order unlocked"
+          : `Reminder sent to ${res.data?.sent ?? 0} members`,
       );
       if (action === "unlock") onchanged();
       else await load(groupOrderId);
     } catch (e) {
-      toast.error(e instanceof Error && e.message ? e.message : tr("কাজটি করা যায়নি", "That did not work"));
+      toast.error(e instanceof Error && e.message ? e.message : "That did not work");
     } finally {
       busy = "";
     }
@@ -78,13 +78,13 @@
   const ICONS = { created: Users, joined: UserPlus, order: ReceiptText, admin: ShieldCheck, payment: Wallet };
 
   function titleOf(e: TimelineEvent): string {
-    if (e.kind === "created") return tr("গ্রুপ অর্ডার শুরু হয়েছে", "Group order started");
-    if (e.kind === "joined") return tr("সদস্য যোগ দিয়েছে", "Member joined");
-    if (e.kind === "order") return `${tr("অর্ডার", "Order")}: ${e.title}`;
+    if (e.kind === "created") return "Group order started";
+    if (e.kind === "joined") return "Member joined";
+    if (e.kind === "order") return `${"Order"}: ${e.title}`;
     if (e.kind === "payment") {
-      if (e.title === "refund_due") return tr("রিফান্ড আটকে আছে: হাতে ফেরত দিন", "Refund stuck: return this share by hand");
-      if (e.title === "returned") return tr("ভাগের টাকা ফেরত গেছে", "Share returned");
-      return tr("ভাগের টাকা দিয়েছেন", "Share paid");
+      if (e.title === "refund_due") return "Refund stuck: return this share by hand";
+      if (e.title === "returned") return "Share returned";
+      return "Share paid";
     }
     return e.title;
   }
@@ -93,17 +93,17 @@
 <Card>
   <CardHeader class="flex flex-row flex-wrap items-center justify-between gap-2">
     <CardTitle class="flex items-center gap-2 text-base">
-      <History class="size-4 text-primary" aria-hidden="true" />{tr("কার্যক্রমের ইতিহাস", "Activity")}
+      <History class="size-4 text-primary" aria-hidden="true" />{"Activity"}
     </CardTitle>
     <div class="flex flex-wrap gap-2">
       {#if canUnlock}
         <Button variant="outline" size="sm" onclick={() => run("unlock")} disabled={busy !== ""}>
-          {#if busy === "unlock"}<Loader2 class="animate-spin" />{:else}<LockOpen />{/if}{tr("আনলক করুন", "Unlock")}
+          {#if busy === "unlock"}<Loader2 class="animate-spin" />{:else}<LockOpen />{/if}{"Unlock"}
         </Button>
       {/if}
       {#if canRemind}
         <Button variant="outline" size="sm" onclick={() => run("remind")} disabled={busy !== ""}>
-          {#if busy === "remind"}<Loader2 class="animate-spin" />{:else}<BellRing />{/if}{tr("পেমেন্ট রিমাইন্ডার", "Payment reminder")}
+          {#if busy === "remind"}<Loader2 class="animate-spin" />{:else}<BellRing />{/if}{"Payment reminder"}
         </Button>
       {/if}
     </div>
@@ -112,7 +112,7 @@
     {#if loading}
       <div class="flex justify-center py-6"><Loader2 class="size-5 animate-spin text-muted-foreground" /></div>
     {:else if events.length === 0}
-      <p class="py-4 text-center text-sm text-muted-foreground">{tr("কোনো ইতিহাস নেই", "No history")}</p>
+      <p class="py-4 text-center text-sm text-muted-foreground">{"No history"}</p>
     {:else}
       <ol>
         {#each events as event, i (i)}

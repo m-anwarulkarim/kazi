@@ -35,15 +35,11 @@ func paymentLimitError(method string, total, minAmount, maxAmount int64, currenc
 	}
 	if minAmount > 0 && total < minAmount {
 		amt := formatMajorOrMinor(minAmount, cur)
-		return pricingErr(
-			fmt.Sprintf("%s দিয়ে পেমেন্টে সর্বনিম্ন অর্ডার %s, অন্য মেথড বেছে নিন", method, amt),
-			fmt.Sprintf("Minimum order for %s is %s, please choose another payment method", method, amt))
+		return pricingErr(fmt.Sprintf("Minimum order for %s is %s, please choose another payment method", method, amt))
 	}
 	if maxAmount > 0 && total > maxAmount {
 		amt := formatMajorOrMinor(maxAmount, cur)
-		return pricingErr(
-			fmt.Sprintf("%s দিয়ে পেমেন্টে সর্বোচ্চ অর্ডার %s, অন্য মেথড বেছে নিন", method, amt),
-			fmt.Sprintf("Maximum order for %s is %s, please choose another payment method", method, amt))
+		return pricingErr(fmt.Sprintf("Maximum order for %s is %s, please choose another payment method", method, amt))
 	}
 	return nil
 }

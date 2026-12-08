@@ -363,7 +363,7 @@
           {t('rate_your_ride')}
         </h3>
         <p class="text-xs text-slate-400">
-          {ratingModalTrip.driver?.user?.full_name ? `${ratingModalTrip.driver.user.full_name}-এর সেবা কেমন ছিল?` : (t('how_was_your_trip_experience'))}
+          {ratingModalTrip.driver?.user?.full_name ? `How was ${ratingModalTrip.driver.user.full_name}'s service?` : (t('how_was_your_trip_experience'))}
         </p>
       </div>
 

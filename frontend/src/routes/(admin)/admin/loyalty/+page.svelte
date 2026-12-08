@@ -191,40 +191,37 @@
 	}
 
 	function cadenceLabel(type: string): string {
-		const map: Record<string, { en: string; bn: string }> = {
-			daily: { en: 'Daily', bn: 'দৈনিক' },
-			weekly: { en: 'Weekly', bn: 'সাপ্তাহিক' },
-			monthly: { en: 'Monthly', bn: 'মাসিক' },
-			milestone: { en: 'Milestone', bn: 'মাইলস্টোন' },
-			streak: { en: 'Streak', bn: 'স্ট্রিক' }
+		const map: Record<string, string> = {
+			daily: 'Daily',
+			weekly: 'Weekly',
+			monthly: 'Monthly',
+			milestone: 'Milestone',
+			streak: 'Streak'
 		};
-		const item = map[type] ?? { en: type, bn: type };
-		return isBn ? item.bn : item.en;
+		return map[type] ?? type;
 	}
 
 	function actionLabel(action: string): string {
-		const map: Record<string, { en: string; bn: string }> = {
-			orders: { en: 'Orders Completed', bn: 'অর্ডার সম্পন্ন' },
-			daily_checkin: { en: 'Daily Check-In', bn: 'দৈনিক চেক-ইন' },
-			referral: { en: 'Successful Referrals', bn: 'রেফারেল' },
-			review: { en: 'Verified Reviews', bn: 'রিভিউ' }
+		const map: Record<string, string> = {
+			orders: 'Orders Completed',
+			daily_checkin: 'Daily Check-In',
+			referral: 'Successful Referrals',
+			review: 'Verified Reviews'
 		};
-		const item = map[action] ?? { en: action, bn: action };
-		return isBn ? item.bn : item.en;
+		return map[action] ?? action;
 	}
 
 	function txTypeLabel(type: string): string {
-		const map: Record<string, { en: string; bn: string }> = {
-			earn: { en: 'Earn', bn: 'অর্জন' },
-			redeem: { en: 'Redeem', bn: 'রিডিম' },
-			bonus: { en: 'Bonus', bn: 'বোনাস' },
-			adjustment: { en: 'Admin Adjust', bn: 'অ্যাডমিন অ্যাডজাস্ট' },
-			referral: { en: 'Referral', bn: 'রেফারেল' },
-			game: { en: 'Game', bn: 'গেম' },
-			expire: { en: 'Expired', bn: 'মেয়াদোত্তীর্ণ' }
+		const map: Record<string, string> = {
+			earn: 'Earn',
+			redeem: 'Redeem',
+			bonus: 'Bonus',
+			adjustment: 'Admin Adjust',
+			referral: 'Referral',
+			game: 'Game',
+			expire: 'Expired'
 		};
-		const item = map[type] ?? { en: type, bn: type };
-		return isBn ? item.bn : item.en;
+		return map[type] ?? type;
 	}
 
 	let filteredChallenges = $derived.by(() => {
@@ -1083,9 +1080,7 @@
 			{#if membersTotal > MEMBERS_LIMIT}
 				<div class="flex items-center justify-between border-t border-slate-100 px-4 py-3 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
 					<span>
-						{isBn
-							? `মোট ${formatNumber(membersTotal)} জন মেম্বার`
-							: `Showing ${membersPage * MEMBERS_LIMIT + 1}–${Math.min((membersPage + 1) * MEMBERS_LIMIT, membersTotal)} of ${membersTotal}`}
+						Showing {membersPage * MEMBERS_LIMIT + 1}–{Math.min((membersPage + 1) * MEMBERS_LIMIT, membersTotal)} of {membersTotal}
 					</span>
 					<div class="flex items-center gap-1.5">
 						<Button
@@ -1220,9 +1215,7 @@
 			{#if ledgerTotal > LEDGER_LIMIT}
 				<div class="flex items-center justify-between border-t border-slate-100 px-4 py-3 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
 					<span>
-						{isBn
-							? `মোট ${formatNumber(ledgerTotal)} টি ট্রানজ্যাকশন`
-							: `Showing ${ledgerPage * LEDGER_LIMIT + 1}–${Math.min((ledgerPage + 1) * LEDGER_LIMIT, ledgerTotal)} of ${ledgerTotal}`}
+						Showing {ledgerPage * LEDGER_LIMIT + 1}–{Math.min((ledgerPage + 1) * LEDGER_LIMIT, ledgerTotal)} of {ledgerTotal}
 					</span>
 					<div class="flex items-center gap-1.5">
 						<Button
@@ -1266,29 +1259,16 @@
 			</Dialog.Title>
 		</Dialog.Header>
 		<div class="space-y-4 py-2">
-			<div class="grid grid-cols-2 gap-3">
-				<div>
-					<label class="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300" for="tier-name">
-						{t('ui_tier_name_en')}
-					</label>
-					<input
-						id="tier-name"
-						bind:value={tName}
-						placeholder="e.g. Gold"
-						class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-primary focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
-					/>
-				</div>
-				<div>
-					<label class="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300" for="tier-name-bn">
-						{t('ui_tier_name_bn')}
-					</label>
-					<input
-						id="tier-name-bn"
-						bind:value={tNameBn}
-						placeholder="যেমন: গোল্ড"
-						class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-primary focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
-					/>
-				</div>
+			<div>
+				<label class="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300" for="tier-name">
+					Tier Name
+				</label>
+				<input
+					id="tier-name"
+					bind:value={tName}
+					placeholder="e.g. Gold"
+					class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-primary focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+				/>
 			</div>
 			<div class="grid grid-cols-3 gap-3">
 				<div>
@@ -1369,29 +1349,16 @@
 			</Dialog.Title>
 		</Dialog.Header>
 		<div class="space-y-4 py-2">
-			<div class="grid grid-cols-2 gap-3">
-				<div>
-					<label class="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300" for="ch-title">
-						{t('ui_title_en')}
-					</label>
-					<input
-						id="ch-title"
-						bind:value={cTitle}
-						placeholder="Weekly 3 Orders Sprint"
-						class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-primary focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
-					/>
-				</div>
-				<div>
-					<label class="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300" for="ch-title-bn">
-						{t('ui_title_bn')}
-					</label>
-					<input
-						id="ch-title-bn"
-						bind:value={cTitleBn}
-						placeholder="সাপ্তাহিক ৩ অর্ডার মিশন"
-						class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-primary focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
-					/>
-				</div>
+			<div>
+				<label class="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300" for="ch-title">
+					Title
+				</label>
+				<input
+					id="ch-title"
+					bind:value={cTitle}
+					placeholder="Weekly 3 Orders Sprint"
+					class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-primary focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+				/>
 			</div>
 			<div>
 				<label class="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300" for="ch-desc">
@@ -1602,11 +1569,7 @@
 			</Dialog.Title>
 		</Dialog.Header>
 		<p class="text-sm text-slate-600 dark:text-slate-300">
-			{#if isBn}
-				আপনি কি নিশ্চিত যে <strong>{deleteTarget?.label}</strong> স্থায়ীভাবে মুছে ফেলতে চান?
-			{:else}
-				Are you sure you want to permanently delete <strong>{deleteTarget?.label}</strong>?
-			{/if}
+			Are you sure you want to permanently delete <strong>{deleteTarget?.label}</strong>?
 		</p>
 		<Dialog.Footer>
 			<Button variant="outline" onclick={() => (deleteTarget = null)}>

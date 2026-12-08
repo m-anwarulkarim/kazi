@@ -86,35 +86,35 @@
   const strengthColor = ["bg-slate-300", "bg-rose-500", "bg-amber-500", "bg-teal-500", "bg-emerald-400"];
 
   const VEHICLES = [
-    { id: "motorcycle", labelBn: "মোটরবাইক", labelEn: "Motorcycle", icon: Bike, descBn: "দ্রুততম ডেলিভারি", descEn: "Fast delivery" },
-    { id: "bicycle", labelBn: "সাইকেল", labelEn: "Bicycle", icon: Bike, descBn: "পরিবেশবান্ধব ও সাশ্রয়ী", descEn: "Eco-friendly" },
-    { id: "ev_bike", labelBn: "ই-বাইক", labelEn: "EV Bike", icon: Zap, descBn: "কম খরচে বিদ্যুৎচালিত", descEn: "Low operating cost" },
-    { id: "car", labelBn: "কার / সিএনজি", labelEn: "Car / CNG", icon: Car, descBn: "বড় পার্সেল ডেলিভারি", descEn: "Heavy parcels" }
+    { id: "motorcycle", labelBn: '', labelEn: "Motorcycle", icon: Bike, descBn: '', descEn: "Fast delivery" },
+    { id: "bicycle", labelBn: '', labelEn: "Bicycle", icon: Bike, descBn: '', descEn: "Eco-friendly" },
+    { id: "ev_bike", labelBn: '', labelEn: "EV Bike", icon: Zap, descBn: '', descEn: "Low operating cost" },
+    { id: "car", labelBn: '', labelEn: "Car / CNG", icon: Car, descBn: '', descEn: "Heavy parcels" }
   ];
 
   const CITIES = [
-    { id: "Nilphamari", nameBn: "নীলফামারী", nameEn: "Nilphamari" },
-    { id: "Domar", nameBn: "ডোমার", nameEn: "Domar" },
-    { id: "Saidpur", nameBn: "সৈয়দপুর", nameEn: "Saidpur" },
-    { id: "Rangpur", nameBn: "রংপুর", nameEn: "Rangpur" },
-    { id: "Dinajpur", nameBn: "দিনাজপুর", nameEn: "Dinajpur" },
-    { id: "Dhaka", nameBn: "ঢাকা", nameEn: "Dhaka" },
-    { id: "Chattogram", nameBn: "চট্টগ্রাম", nameEn: "Chattogram" },
-    { id: "Sylhet", nameBn: "সিলেট", nameEn: "Sylhet" },
-    { id: "Rajshahi", nameBn: "রাজশাহী", nameEn: "Rajshahi" },
-    { id: "Khulna", nameBn: "খুলনা", nameEn: "Khulna" },
-    { id: "Barishal", nameBn: "বরিশাল", nameEn: "Barishal" },
-    { id: "Mymensingh", nameBn: "ময়মনসিংহ", nameEn: "Mymensingh" },
-    { id: "Bogura", nameBn: "বগুড়া", nameEn: "Bogura" },
-    { id: "Cumilla", nameBn: "কুমিল্লা", nameEn: "Cumilla" },
-    { id: "Cox's Bazar", nameBn: "কক্সবাজার", nameEn: "Cox's Bazar" },
-    { id: "London", nameBn: "লন্ডন", nameEn: "London" },
-    { id: "Manchester", nameBn: "ম্যানচেস্টার", nameEn: "Manchester" },
-    { id: "Birmingham", nameBn: "বার্মিংহাম", nameEn: "Birmingham" },
-    { id: "Leeds", nameBn: "লিডস", nameEn: "Leeds" },
-    { id: "Edinburgh", nameBn: "এডিনবরা", nameEn: "Edinburgh" },
-    { id: "Dubai", nameBn: "দুবাই", nameEn: "Dubai" },
-    { id: "New York", nameBn: "নিউ ইয়র্ক", nameEn: "New York" }
+    { id: "Nilphamari", nameBn: '', nameEn: "Nilphamari" },
+    { id: "Domar", nameBn: '', nameEn: "Domar" },
+    { id: "Saidpur", nameBn: '', nameEn: "Saidpur" },
+    { id: "Rangpur", nameBn: '', nameEn: "Rangpur" },
+    { id: "Dinajpur", nameBn: '', nameEn: "Dinajpur" },
+    { id: "Dhaka", nameBn: '', nameEn: "Dhaka" },
+    { id: "Chattogram", nameBn: '', nameEn: "Chattogram" },
+    { id: "Sylhet", nameBn: '', nameEn: "Sylhet" },
+    { id: "Rajshahi", nameBn: '', nameEn: "Rajshahi" },
+    { id: "Khulna", nameBn: '', nameEn: "Khulna" },
+    { id: "Barishal", nameBn: '', nameEn: "Barishal" },
+    { id: "Mymensingh", nameBn: '', nameEn: "Mymensingh" },
+    { id: "Bogura", nameBn: '', nameEn: "Bogura" },
+    { id: "Cumilla", nameBn: '', nameEn: "Cumilla" },
+    { id: "Cox's Bazar", nameBn: '', nameEn: "Cox's Bazar" },
+    { id: "London", nameBn: '', nameEn: "London" },
+    { id: "Manchester", nameBn: '', nameEn: "Manchester" },
+    { id: "Birmingham", nameBn: '', nameEn: "Birmingham" },
+    { id: "Leeds", nameBn: '', nameEn: "Leeds" },
+    { id: "Edinburgh", nameBn: '', nameEn: "Edinburgh" },
+    { id: "Dubai", nameBn: '', nameEn: "Dubai" },
+    { id: "New York", nameBn: '', nameEn: "New York" }
   ];
 
   const DEFAULT_CITY_ID = "c1000000-0000-0000-0000-000000000001"; // Fallback if API unreachable
@@ -255,7 +255,7 @@
       if (regResult.success && pendingRef) clearPendingReferral();
       if (!regResult.success) {
         // If phone already registered, try signing in with the entered password
-        if (regResult.code === "phone_taken" || (regResult.error && regResult.error.includes("নিবন্ধিত"))) {
+        if (regResult.code === "phone_taken" || (regResult.error && /already registered/i.test(regResult.error))) {
           const loginRes = await auth.login(normalizedPhone!, password);
           if (loginRes.success) {
             await createRiderDraft();
@@ -388,7 +388,7 @@
               <div class="space-y-1">
                 <div class="font-bold text-emerald-300 flex items-center gap-1.5">
                   <CheckCircle2 class="w-4 h-4 text-emerald-400 shrink-0" />
-                  <span>{isBn ? `আপনি ${auth.user?.full_name || 'ইউজার'} (${auth.user?.phone || ''}) হিসেবে লগইন আছেন` : `Logged in as ${auth.user?.full_name || 'User'} (${auth.user?.phone || ''})`}</span>
+                  <span>{`Logged in as ${auth.user?.full_name || 'User'} (${auth.user?.phone || ''})`}</span>
                 </div>
                 <p class="text-slate-300 text-[11px] leading-relaxed">
                   {t('ui_apply_on_your_current_account_multi_role_o')}

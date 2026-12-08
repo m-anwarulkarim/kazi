@@ -27,7 +27,7 @@ type relevanceRule struct {
 
 const (
 	signalReadyMeal = `COALESCE(p.prep_time_min, 0) > 0`
-	signalMedicine  = `EXISTS (SELECT 1 FROM product_categories pc WHERE pc.id = p.category_id AND pc.name ~* '(medic|pharma|tablet|capsule|syrup|ointment|ওষুধ|ঔষধ)')`
+	signalMedicine  = `EXISTS (SELECT 1 FROM product_categories pc WHERE pc.id = p.category_id AND pc.name ~* '(medic|pharma|tablet|capsule|syrup|ointment)')`
 	// the SQL expression for a store's base type; stores with no type are treated as restaurants (as the rest of the app does)
 	baseTypeExpr = `COALESCE(NULLIF(bt.base_type, ''), m.business_type, 'restaurant')`
 )

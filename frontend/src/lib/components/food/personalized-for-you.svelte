@@ -117,7 +117,7 @@
 	let topSearchTerms = $state<string[]>([]);
 	let mealContext = $state<{ slot: string; label_bn: string; label_en: string }>({
 		slot: 'lunch',
-		label_bn: 'আপনার জন্য',
+		label_bn: '',
 		label_en: 'For You'
 	});
 	let isPersonalized = $state(false);
@@ -271,7 +271,7 @@
 				lng,
 				area_name: areaName
 			});
-			toast.success(`"${d.name}" কার্টে যোগ হয়েছে!`);
+			toast.success(`"${d.name}" added to cart!`);
 		}
 	}
 
@@ -386,7 +386,7 @@
 					</p>
 					{#if savingPrefs}
 						<span class="inline-flex items-center gap-1 text-[11px] font-bold text-[#00EB79]">
-							<Loader2 class="w-3 h-3 animate-spin" /> সেভ হচ্ছে...
+							<Loader2 class="w-3 h-3 animate-spin" /> Saving...
 						</span>
 					{/if}
 				</div>

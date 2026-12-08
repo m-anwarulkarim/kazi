@@ -155,12 +155,12 @@
   let showEmergencyHandoverModal = $state(false);
 
   const reasonChips = [
-    { label: "Heavy Traffic", labelBn: "তীব্র ট্র্যাফিক জ্যাম" },
-    { label: "Rain / Bad Weather", labelBn: "প্রতিকূল আবহাওয়া / বৃষ্টি" },
-    { label: "Restaurant Delay", labelBn: "রেস্তোরাঁয় খাবার তৈরিতে বিলম্ব" },
-    { label: "Vehicle Issue", labelBn: "যানবাহনে যান্ত্রিক ত্রুটি" },
-    { label: "Finding Address", labelBn: "ঠিকানা খুঁজে পেতে বিলম্ব" },
-    { label: "Other Reason", labelBn: "অন্যান্য জরুরি কারণ" },
+    { label: "Heavy Traffic", labelBn: '' },
+    { label: "Rain / Bad Weather", labelBn: '' },
+    { label: "Restaurant Delay", labelBn: '' },
+    { label: "Vehicle Issue", labelBn: '' },
+    { label: "Finding Address", labelBn: '' },
+    { label: "Other Reason", labelBn: '' },
   ];
 
   async function handleExtendSubmit() {

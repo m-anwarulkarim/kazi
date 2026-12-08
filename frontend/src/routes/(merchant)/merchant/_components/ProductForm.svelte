@@ -292,7 +292,7 @@
 
 	async function handleAIRefine() {
 		if (!form.name.trim()) {
-			toast.error(i18n.isBangla ? 'আগে ডিশের নাম লিখুন' : 'Enter dish name first');
+			toast.error('Enter dish name first');
 			return;
 		}
 		refiningAI = true;
@@ -316,7 +316,7 @@
 				if ((!form.allergens || form.allergens.length === 0) && Array.isArray(res.data.suggested_allergens) && res.data.suggested_allergens.length > 0) {
 					form.allergens = res.data.suggested_allergens;
 				}
-				toast.success(i18n.isBangla ? 'AI ডেসক্রিপশন তৈরি হয়েছে (ক্যালোরি ছাড়া)' : 'AI description refined (no calories)');
+				toast.success('AI description refined (no calories)');
 			}
 		} finally {
 			refiningAI = false;
@@ -326,7 +326,7 @@
 	const inputCls = 'w-full h-10 px-3 rounded-xl border border-slate-200 text-sm bg-white focus:border-[#5B4DFF] focus:outline-none';
 	const labelCls = 'text-xs font-bold text-slate-700 block mb-1';
 	const currCode = $derived(country.current.currency || 'BDT');
-	const currSymbol = $derived(currCode === 'GBP' ? '£' : currCode === 'USD' ? '$' : '৳');
+	const currSymbol = $derived(i18n.fxRates[currCode]?.symbol ?? currCode);
 	const discountPercent = $derived.by(() => {
 		const p = Number(form.price);
 		const c = Number(form.compare_at_price);
@@ -488,15 +488,9 @@
 					{t('ui_step_2_select_categories_multi_select')}
 				</h2>
 				<p class="text-xs text-slate-500 mt-0.5 inline-flex items-center gap-1 flex-wrap">
-					{#if i18n.isBangla}
-						<span>একাধিক ক্যাটাগরি সিলেক্ট করতে পারবেন এবং</span>
-						<Star class="w-3.5 h-3.5 text-amber-500 fill-amber-400 inline shrink-0" />
-						<span>দিয়ে প্রধান ক্যাটাগরি ঠিক করুন</span>
-					{:else}
-						<span>Select one or more categories and mark</span>
-						<Star class="w-3.5 h-3.5 text-amber-500 fill-amber-400 inline shrink-0" />
-						<span>as primary</span>
-					{/if}
+					<span>Select one or more categories and mark</span>
+					<Star class="w-3.5 h-3.5 text-amber-500 fill-amber-400 inline shrink-0" />
+					<span>as primary</span>
 				</p>
 			</div>
 			{#if categoryPolicy.effective_mode !== 'read_only'}
@@ -588,13 +582,9 @@
 		<section class="bg-white rounded-2xl border border-slate-200/80 p-5 space-y-4 shadow-xs">
 			<h2 class="text-sm font-black text-slate-900">{t('ui_basic_details')}</h2>
 			<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-				<div>
-					<label for="pf-name" class={labelCls}>{t('ui_dish_name_english')}</label>
+				<div class="md:col-span-2">
+					<label for="pf-name" class={labelCls}>Dish Name *</label>
 					<input id="pf-name" bind:value={form.name} placeholder="e.g. Special Kacchi Biryani" class={inputCls} />
-				</div>
-				<div>
-					<label for="pf-name-bn" class={labelCls}>{t('ui_dish_name_bengali')}</label>
-					<input id="pf-name-bn" bind:value={form.name_bn} placeholder={t('ui_e_g')} class={inputCls} />
 				</div>
 				<div>
 					<label for="pf-cat" class={labelCls}>{t('p4_category')}</label>
@@ -615,17 +605,17 @@
 				</div>
 				<div>
 					<label for="pf-short-name" class={labelCls}>
-						{i18n.isBangla ? 'কিচেন শর্ট নেম (KOT প্রিন্ট)' : 'Kitchen Short Name (KOT Print)'}
+						Kitchen Short Name (KOT Print)
 					</label>
 					<input id="pf-short-name" maxlength="60" bind:value={form.short_name} placeholder="e.g. CHK TK MOS" class={inputCls} />
 				</div>
 				<div>
 					<label for="pf-spice" class={labelCls}>
-						{i18n.isBangla ? 'ঝালের মাত্রা (Spice Level)' : 'Spice Level'}
+						Spice Level
 					</label>
 					<div class="flex items-center gap-2">
 						<select id="pf-spice" bind:value={form.spice_level} class="{inputCls} flex-1">
-							<option value="">{i18n.isBangla ? 'নির্বাচিত নয়' : 'None'}</option>
+							<option value="">None</option>
 							<option value="mild">Mild</option>
 							<option value="mild_medium">Mild-Medium</option>
 							<option value="medium">Medium</option>
@@ -640,10 +630,10 @@
 				</div>
 				<div class="md:col-span-2">
 					<label for="pf-unit" class={labelCls}>
-						{i18n.isBangla ? 'ইউনিট (Unit Group)' : 'Unit (Grouped)'}
+						Unit (Grouped)
 					</label>
 					<select id="pf-unit" bind:value={form.unit} class={inputCls}>
-						<option value="">{i18n.isBangla ? 'ইউনিট বাছুন (ঐচ্ছিক)' : 'Select Unit (Optional)'}</option>
+						<option value="">Select Unit (Optional)</option>
 						{#each unitGroups as g}
 							<optgroup label={i18n.isBangla && g.name_bn ? g.name_bn : g.name}>
 								{#each g.units || [] as u}
@@ -658,7 +648,7 @@
 			<!-- Allergen Notes Chips -->
 			<div class="space-y-1.5">
 				<span class={labelCls}>
-					{i18n.isBangla ? 'অ্যালার্জেন নোট (Allergen Notes)' : 'Allergen Notes'}
+					Allergen Notes
 				</span>
 				<div class="flex flex-wrap gap-1.5">
 					{#each ALLERGEN_CHOICES as al}
@@ -691,24 +681,18 @@
 			<div class="rounded-xl border border-emerald-200 bg-emerald-50/50 p-3 space-y-2">
 				<div class="flex items-center justify-between gap-2">
 					<label for="pf-ai-desc" class="text-xs font-bold text-emerald-900">
-						{i18n.isBangla
-							? 'AI রিফাইন্ড কার্ড ডেসক্রিপশন (২-৩ লাইন, ক্যালোরি ছাড়া)'
-							: 'AI Refined Card Description (2-3 lines, No Calories)'}
+						AI Refined Card Description (2-3 lines, No Calories)
 					</label>
 					<Button type="button" size="sm" variant="outline" disabled={refiningAI} onclick={handleAIRefine}>
 						<Sparkles class="w-3.5 h-3.5 mr-1 text-emerald-600" />
-						{refiningAI
-							? (i18n.isBangla ? 'তৈরি হচ্ছে...' : 'Refining...')
-							: (i18n.isBangla ? 'AI রিফাইন' : 'AI Refine')}
+						{refiningAI ? 'Refining...' : 'AI Refine'}
 					</Button>
 				</div>
 				<textarea
 					id="pf-ai-desc"
 					bind:value={form.ai_description}
 					rows="2"
-					placeholder={i18n.isBangla
-						? 'উপাদান, ডিশের ইতিহাস ও ডায়েটারি তথ্য (২-৩ লাইন)...'
-						: 'Ingredients, dish heritage & dietary summary (2-3 lines)...'}
+					placeholder="Ingredients, dish heritage & dietary summary (2-3 lines)..."
 					class="w-full p-2.5 rounded-xl border border-emerald-200/80 bg-white text-xs focus:border-emerald-500 focus:outline-none"
 				></textarea>
 			</div>

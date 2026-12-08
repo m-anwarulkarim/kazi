@@ -30,7 +30,7 @@
 		try {
 			const res = await api.post(`/logistics/admin/orders/${order.id}/override-eta`, {
 				action: "revert",
-				notes: "অ্যাডমিন কর্তৃক পূর্বের টাইম এক্সটেনশন বাতিল করা হয়েছে",
+				notes: "Previous time extension cancelled by admin",
 			});
 			if (res.success) {
 				toast.success(
@@ -129,9 +129,7 @@
 				</p>
 			{:else}
 				<p class="font-bold text-slate-700 text-xs">
-					{i18n.isBangla
-						? `পৌঁছানোর ${order.arrival_alert_minutes ?? 5} মিনিট আগে অটো পাঠানো হবে`
-						: `Will trigger ${order.arrival_alert_minutes ?? 5}m before arrival`}
+					{`Will trigger ${order.arrival_alert_minutes ?? 5}m before arrival`}
 				</p>
 			{/if}
 		</div>

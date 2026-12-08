@@ -36,7 +36,7 @@
 				{formatTaka(summary?.total_gmv)}
 			</p>
 			<p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-				{i18n.isBangla ? `${(summary?.completed_orders || 0).toLocaleString()}টি সম্পন্ন অর্ডার` : `${(summary?.completed_orders || 0).toLocaleString()} completed orders`}
+				{`${(summary?.completed_orders || 0).toLocaleString()} completed orders`}
 			</p>
 		</button>
 
@@ -125,7 +125,7 @@
 				{formatTaka(totalPaidOutCombined)}
 			</p>
 			<p class="text-[10px] text-sky-700/80 dark:text-sky-400/80 mt-1 truncate">
-				{i18n.isBangla ? `মার্চেন্ট ${formatTaka(summary?.total_paid_out)} · রাইডার ${formatTaka(summary?.total_driver_paid_out)}` : `Merchants ${formatTaka(summary?.total_paid_out)} · Riders ${formatTaka(summary?.total_driver_paid_out)}`}
+				{`Merchants ${formatTaka(summary?.total_paid_out)} · Riders ${formatTaka(summary?.total_driver_paid_out)}`}
 			</p>
 		</button>
 

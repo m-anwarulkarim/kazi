@@ -16,12 +16,12 @@ const (
 )
 
 // PricingError is a checkout validation failure (unavailable item, bad addon, wrong merchant...).
-// It maps to HTTP 422 with a bilingual, client-safe message.
+// It maps to HTTP 422 with a client-safe message.
 type PricingError struct{ Msg string }
 
 func (e *PricingError) Error() string { return e.Msg }
 
-func pricingErr(bn, en string) error { return &PricingError{Msg: bn + " | " + en} }
+func pricingErr(msg string) error { return &PricingError{Msg: msg} }
 
 // addonPrice is an add-on (or variant option) price resolved from the database, in paisa.
 type addonPrice struct {
@@ -40,23 +40,23 @@ func buildPricedItems(items []OrderItemRequest, merchantID uuid.UUID, products m
 
 	for _, it := range items {
 		if it.Quantity < 1 || it.Quantity > maxItemQuantity {
-			return nil, 0, pricingErr("পরিমাণ ১ থেকে ৯৯ এর মধ্যে হতে হবে", "Quantity must be between 1 and 99")
+			return nil, 0, pricingErr("Quantity must be between 1 and 99")
 		}
 		p, ok := products[it.ProductID]
 		if !ok || p.DeletedAt.Valid {
-			return nil, 0, pricingErr("একটি আইটেম আর পাওয়া যায় না", "An item in your cart no longer exists")
+			return nil, 0, pricingErr("An item in your cart no longer exists")
 		}
 		if p.MerchantID != merchantID {
-			return nil, 0, pricingErr("আইটেমটি এই রেস্টুরেন্টের নয়", fmt.Sprintf("Item %q does not belong to this restaurant", p.Name))
+			return nil, 0, pricingErr(fmt.Sprintf("Item %q does not belong to this restaurant", p.Name))
 		}
 		if !p.IsAvailable || (p.Status != "" && p.Status != "active") {
-			return nil, 0, pricingErr(fmt.Sprintf("%s এখন পাওয়া যাচ্ছে না", p.Name), fmt.Sprintf("%s is currently unavailable", p.Name))
+			return nil, 0, pricingErr(fmt.Sprintf("%s is currently unavailable", p.Name))
 		}
 		if p.TrackStock && p.StockQuantity != nil && *p.StockQuantity < it.Quantity {
-			return nil, 0, pricingErr(fmt.Sprintf("%s এর স্টক যথেষ্ট নয়", p.Name), fmt.Sprintf("Not enough stock for %s", p.Name))
+			return nil, 0, pricingErr(fmt.Sprintf("Not enough stock for %s", p.Name))
 		}
 		if p.Price < 0 {
-			return nil, 0, pricingErr("আইটেমের দাম সঠিক নয়", "Item price is invalid")
+			return nil, 0, pricingErr("Item price is invalid")
 		}
 
 		unit := p.Price
@@ -66,21 +66,21 @@ func buildPricedItems(items []OrderItemRequest, merchantID uuid.UUID, products m
 		seen := map[uuid.UUID]bool{}
 		for _, a := range it.Addons {
 			if seen[a.AddonID] {
-				return nil, 0, pricingErr("একই অ্যাড-অন দুইবার দেওয়া হয়েছে", "Duplicate add-on in item")
+				return nil, 0, pricingErr("Duplicate add-on in item")
 			}
 			seen[a.AddonID] = true
 			ap, ok := addons[a.AddonID]
 			if !ok || ap.ProductID != p.ID {
-				return nil, 0, pricingErr("অ্যাড-অন পাওয়া যায়নি", fmt.Sprintf("Add-on is not valid for %s", p.Name))
+				return nil, 0, pricingErr(fmt.Sprintf("Add-on is not valid for %s", p.Name))
 			}
 			if !ap.Available {
-				return nil, 0, pricingErr(fmt.Sprintf("%s এখন পাওয়া যাচ্ছে না", ap.Name), fmt.Sprintf("Add-on %s is currently unavailable", ap.Name))
+				return nil, 0, pricingErr(fmt.Sprintf("Add-on %s is currently unavailable", ap.Name))
 			}
 			lineTotal += ap.Price * int64(it.Quantity)
 			selected = append(selected, SelectedOption{AddonID: ap.ID, AddonName: ap.Name, Price: ap.Price})
 		}
 		if lineTotal < 0 {
-			return nil, 0, pricingErr("আইটেমের দাম সঠিক নয়", "Item price is invalid")
+			return nil, 0, pricingErr("Item price is invalid")
 		}
 
 		var optsJSON models.JSON
@@ -179,7 +179,7 @@ func (s *orderService) priceOrderItems(ctx context.Context, req *CreateOrderRequ
 
 func validateTip(tipBDT float64) error {
 	if tipBDT < 0 || tipBDT > maxTipBDT {
-		return pricingErr("টিপের পরিমাণ সঠিক নয়", "Tip amount is invalid")
+		return pricingErr("Tip amount is invalid")
 	}
 	return nil
 }

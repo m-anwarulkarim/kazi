@@ -282,7 +282,7 @@ func buildMIMEMessage(fromName, fromEmail, to, subject, htmlBody string) string 
 func (m *SMTPMailer) SendTestEmail(ctx context.Context, to string) error {
 	cfg := m.GetConfig()
 	html := RenderTestEmail(cfg.Host, cfg.Port, cfg.Encryption)
-	return m.SendHTML(ctx, to, "KAZI SuperApp — SMTP টেস্ট ইমেইল সফল!", html)
+	return m.SendHTML(ctx, to, "KAZI SuperApp — SMTP Test Email Successful!", html)
 }
 
 func (m *SMTPMailer) SendWelcomeEmail(ctx context.Context, to, fullName string) error {
@@ -291,7 +291,7 @@ func (m *SMTPMailer) SendWelcomeEmail(ctx context.Context, to, fullName string) 
 		return nil
 	}
 	html := RenderWelcomeEmail(fullName)
-	return m.SendHTML(ctx, to, "KAZI SuperApp-এ স্বাগতম!", html)
+	return m.SendHTML(ctx, to, "Welcome to KAZI SuperApp!", html)
 }
 
 func (m *SMTPMailer) SendOrderConfirmation(ctx context.Context, to string, data OrderEmailData) error {
@@ -300,7 +300,7 @@ func (m *SMTPMailer) SendOrderConfirmation(ctx context.Context, to string, data 
 		return nil
 	}
 	html := RenderOrderConfirmationEmail(data)
-	subject := fmt.Sprintf("অর্ডার কনফার্মেশন #%s — KAZI SuperApp", data.OrderNumber)
+	subject := fmt.Sprintf("Order Confirmation #%s — KAZI SuperApp", data.OrderNumber)
 	return m.SendHTML(ctx, to, subject, html)
 }
 
@@ -310,5 +310,5 @@ func (m *SMTPMailer) SendOTPEmail(ctx context.Context, to, code string) error {
 		return nil
 	}
 	html := RenderOTPEmail(code)
-	return m.SendHTML(ctx, to, fmt.Sprintf("আপনার ভেরিফিকেশন কোড: %s — KAZI SuperApp", code), html)
+	return m.SendHTML(ctx, to, fmt.Sprintf("Your Verification Code: %s — KAZI SuperApp", code), html)
 }

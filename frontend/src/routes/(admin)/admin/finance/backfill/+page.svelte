@@ -555,7 +555,7 @@
 										<tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors">
 											<td class="py-2.5 px-3">
 												<div class="font-bold text-slate-900 dark:text-slate-100">
-													{m.label || isBn ? 'মার্চেন্ট #' + m.id.slice(0, 8) : 'Merchant #' + m.id.slice(0, 8)}
+													{m.label || 'Merchant #' + m.id.slice(0, 8)}
 												</div>
 												<div class="flex items-center gap-1.5 mt-0.5">
 													<span class="font-mono text-[10px] text-slate-400">{m.id.slice(0, 8)}</span>
@@ -615,7 +615,7 @@
 										<tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors">
 											<td class="py-2.5 px-3">
 												<div class="font-bold text-slate-900 dark:text-slate-100">
-													{r.label || (isBn ? 'রাইডার #' + r.id.slice(0, 8) : 'Rider #' + r.id.slice(0, 8))}
+													{r.label || 'Rider #' + r.id.slice(0, 8)}
 												</div>
 												<div class="flex items-center gap-1.5 mt-0.5">
 													<span class="font-mono text-[10px] text-slate-400">{r.id.slice(0, 8)}</span>

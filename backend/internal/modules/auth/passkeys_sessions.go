@@ -369,7 +369,7 @@ func (c *AuthSecurityController) VerifyRegister(w http.ResponseWriter, r *http.R
 		VALUES (?, ?, ?, ?, 0, ?, ?::jsonb)`,
 		pkID, uid, credBytes, pkNorm, devName, string(transJSON),
 	).Error; err != nil {
-		response.Error(w, http.StatusBadRequest, "এই পাসকি ইতিমধ্যে নিবন্ধিত আছে অথবা সংরক্ষণ করা যায়নি")
+		response.Error(w, http.StatusBadRequest, "This passkey is already registered or could not be saved")
 		return
 	}
 	response.Success(w, http.StatusCreated, "Passkey registered", map[string]interface{}{

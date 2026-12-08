@@ -194,9 +194,9 @@
 					{#if estimating}
 						<span class="inline-flex items-center gap-1.5"><Loader2 class="h-3.5 w-3.5 animate-spin" aria-hidden="true" />{t('counting')}</span>
 					{:else if estimate?.over}
-						<span class="inline-flex items-center gap-1.5 text-rose-600"><AlertTriangle class="h-3.5 w-3.5" aria-hidden="true" />{bn ? `সারি ${estimate.limit.toLocaleString('bn-BD')} এর বেশি। ফিল্টার ছোট করুন` : `More than ${estimate.limit.toLocaleString()} rows. Narrow the filters`}</span>
+						<span class="inline-flex items-center gap-1.5 text-rose-600"><AlertTriangle class="h-3.5 w-3.5" aria-hidden="true" />{`More than ${estimate.limit.toLocaleString()} rows. Narrow the filters`}</span>
 					{:else if estimate}
-						{bn ? `আনুমানিক ${estimate.count.toLocaleString('bn-BD')} টি সারি` : `About ${estimate.count.toLocaleString()} rows`}
+						{`About ${estimate.count.toLocaleString()} rows`}
 					{:else if estimateFailed}
 						{t('could_not_count_the_rows')}
 					{/if}

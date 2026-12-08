@@ -174,8 +174,8 @@ func (s *orderService) notifyCustomerSOSContacts(ctx context.Context, userID uui
 			if err := s.db.WithContext(ctx).Table("drivers").Where("id = ?", *order.DriverID).Select("user_id").First(&driver).Error; err == nil {
 				if s.notifier != nil {
 					s.notifier.Notify(ctx, driver.UserID, "CUSTOMER_SOS",
-						"কাস্টমার SOS",
-						"আপনার কাস্টমার জরুরি সাহায্য চেয়েছেন",
+						"Customer SOS",
+						"Your customer has requested emergency help",
 						map[string]interface{}{
 							"sos_id":   sos.ID.String(),
 							"order_id": sos.OrderID.String(),

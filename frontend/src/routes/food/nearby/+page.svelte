@@ -60,7 +60,7 @@
 				stores = res.success && Array.isArray(res.data) ? res.data : [];
 			})
 			.catch(() => {
-				if (mine === seq) loadError = tr('দোকানের তালিকা আনা যায়নি', 'Could not load nearby stores');
+				if (mine === seq) loadError = 'Could not load nearby stores';
 			})
 			.finally(() => {
 				if (mine === seq) loading = false;
@@ -88,8 +88,8 @@
 				lat: userLocation.lat,
 				lng: userLocation.lng,
 				kind: 'customer',
-				label: tr('আপনি', 'You'),
-				popup: `<strong>${escapeHtml(userLocation.areaName || tr('আপনার লোকেশন', 'Your location'))}</strong>`
+				label: 'You',
+				popup: `<strong>${escapeHtml(userLocation.areaName || 'Your location')}</strong>`
 			});
 		}
 		for (const s of shown) {
@@ -101,8 +101,8 @@
 			const open = isStoreOpen(s);
 			const href = `/restaurants/${encodeURIComponent(s.slug || s.id)}`;
 			const statusBadge = open
-				? `<span style="color:#059669;font-weight:700;">${tr('খোলা', 'Open')}</span>`
-				: `<span style="color:#dc2626;font-weight:700;">${tr('বন্ধ', 'Closed')}</span>`;
+				? `<span style="color:#059669;font-weight:700;">${'Open'}</span>`
+				: `<span style="color:#dc2626;font-weight:700;">${'Closed'}</span>`;
 			markers.push({
 				id: s.id,
 				lat,
@@ -113,10 +113,10 @@
 				popup: `<div style="min-width:170px;font-family:inherit;">
 					<div style="font-weight:700;font-size:13px;margin-bottom:2px;">${escapeHtml(s.business_name)}</div>
 					<div style="font-size:11px;color:#475569;margin-bottom:6px;">
-						${statusBadge} • ${s.distance_km.toFixed(1)} km • ${tr('রেটিং', 'Rating')} ${Number(s.rating_avg || 0).toFixed(1)}
+						${statusBadge} • ${s.distance_km.toFixed(1)} km • ${'Rating'} ${Number(s.rating_avg || 0).toFixed(1)}
 					</div>
 					<a href="${href}" style="display:inline-block;background:#059669;color:#fff;font-size:11px;font-weight:700;padding:4px 10px;border-radius:8px;text-decoration:none;">
-						${tr('মেনু দেখুন', 'View menu')}
+						${'View menu'}
 					</a>
 				</div>`
 			});
@@ -135,18 +135,18 @@
 	});
 </script>
 
-<svelte:head><title>{tr('কাছের দোকান', 'Stores near you')} | KAZI</title></svelte:head>
+<svelte:head><title>{'Stores near you'} | KAZI</title></svelte:head>
 
 <div class="mx-auto max-w-7xl space-y-5 px-4 py-6 sm:px-6 lg:px-8">
 	<div class="flex flex-wrap items-center gap-2.5">
-		<Button variant="outline" size="sm" href="/food"><ArrowLeft />{tr('ফুডে ফিরুন', 'Back to food')}</Button>
+		<Button variant="outline" size="sm" href="/food"><ArrowLeft />{'Back to food'}</Button>
 		<Button variant="ghost" size="sm" onclick={() => (showLocation = true)}>
-			<MapPin />{userLocation.areaName || tr('লোকেশন দিন', 'Set location')}
+			<MapPin />{userLocation.areaName || 'Set location'}
 		</Button>
 
 		<div class="relative ml-auto w-full sm:w-64">
 			<Search class="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-			<Input type="search" class="pl-9" bind:value={search} placeholder={tr('দোকান খুঁজুন', 'Search stores')} aria-label={tr('খুঁজুন', 'Search')} />
+			<Input type="search" class="pl-9" bind:value={search} placeholder={'Search stores'} aria-label={'Search'} />
 		</div>
 
 		<Button
@@ -156,13 +156,13 @@
 			onclick={() => (openOnly = !openOnly)}
 		>
 			<Clock class="size-3.5" />
-			{tr('এখন খোলা', 'Open now')}
+			{'Open now'}
 		</Button>
 
-		<NativeSelect bind:value={sort} aria-label={tr('সাজান', 'Sort')}>
-			<NativeSelectOption value="distance">{tr('কাছের আগে', 'Nearest first')}</NativeSelectOption>
-			<NativeSelectOption value="rating">{tr('সেরা রেটিং', 'Top rated')}</NativeSelectOption>
-			<NativeSelectOption value="time">{tr('দ্রুত তৈরি হয়', 'Fastest to prepare')}</NativeSelectOption>
+		<NativeSelect bind:value={sort} aria-label={'Sort'}>
+			<NativeSelectOption value="distance">{'Nearest first'}</NativeSelectOption>
+			<NativeSelectOption value="rating">{'Top rated'}</NativeSelectOption>
+			<NativeSelectOption value="time">{'Fastest to prepare'}</NativeSelectOption>
 		</NativeSelect>
 
 		<!-- List / Map View Switcher -->
@@ -175,7 +175,7 @@
 					: 'text-muted-foreground hover:text-foreground'}"
 			>
 				<LayoutGrid class="size-3.5" />
-				{tr('তালিকা', 'List')}
+				{'List'}
 			</button>
 			<button
 				type="button"
@@ -185,7 +185,7 @@
 					: 'text-muted-foreground hover:text-foreground'}"
 			>
 				<MapIcon class="size-3.5" />
-				{tr('ম্যাপ', 'Map')}
+				{'Map'}
 			</button>
 		</div>
 	</div>
@@ -203,12 +203,12 @@
 			</div>
 			<div class="flex max-h-[520px] flex-col overflow-hidden rounded-2xl border border-border bg-card lg:col-span-4">
 				<div class="border-b border-border px-4 py-3 text-xs font-bold text-muted-foreground">
-					{tr(`ম্যাপে ${shown.length}টি দোকান`, `${shown.length} nearby stores`)}
+					{`${shown.length} nearby stores`}
 				</div>
 				<div class="flex-1 divide-y divide-border overflow-y-auto">
 					{#if shown.length === 0}
 						<p class="p-6 text-center text-xs text-muted-foreground">
-							{tr('কোনো দোকান পাওয়া যায়নি', 'No matching stores found')}
+							{'No matching stores found'}
 						</p>
 					{:else}
 						{#each shown as s (s.id)}
@@ -221,7 +221,7 @@
 									<p class="truncate text-sm font-semibold text-foreground">{s.business_name}</p>
 									<p class="mt-0.5 flex items-center gap-2 text-xs text-muted-foreground">
 										<span class={open ? 'font-semibold text-emerald-600 dark:text-emerald-400' : 'font-semibold text-rose-600 dark:text-rose-400'}>
-											{open ? tr('খোলা', 'Open') : tr('বন্ধ', 'Closed')}
+											{open ? 'Open' : 'Closed'}
 										</span>
 										<span>• {s.distance_km.toFixed(1)} km</span>
 										<span class="inline-flex items-center gap-0.5">
@@ -231,7 +231,7 @@
 									</p>
 								</div>
 								<span class="shrink-0 text-xs font-semibold text-primary">
-									{tr('দেখুন', 'Open')}
+									{'Open'}
 								</span>
 							</a>
 						{/each}

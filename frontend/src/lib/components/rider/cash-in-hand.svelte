@@ -41,11 +41,11 @@
 	let reference = $state('');
 
 	const METHODS: { value: typeof method; bn: string; en: string }[] = [
-		{ value: 'bkash', bn: 'বিকাশ', en: 'bKash' },
-		{ value: 'nagad', bn: 'নগদ', en: 'Nagad' },
-		{ value: 'rocket', bn: 'রকেট', en: 'Rocket' },
-		{ value: 'bank', bn: 'ব্যাংক', en: 'Bank' },
-		{ value: 'agent_hub', bn: 'হাবে সরাসরি', en: 'At hub' }
+		{ value: 'bkash', bn: '', en: 'bKash' },
+		{ value: 'nagad', bn: '', en: 'Nagad' },
+		{ value: 'rocket', bn: '', en: 'Rocket' },
+		{ value: 'bank', bn: '', en: 'Bank' },
+		{ value: 'agent_hub', bn: '', en: 'At hub' }
 	];
 
 	const held = $derived(status?.cash_held ?? 0);
@@ -56,7 +56,7 @@
 	const pendingCount = $derived(deposits.filter((d) => d.status === 'pending').length);
 	const parsedPaisa = $derived.by(() => {
 		const cleaned = amountInput
-			.replace(/[০-৯]/g, (c) => String('০১২৩৪৫৬৭৮৯'.indexOf(c)))
+			.replace(/[\u09E6-\u09EF]/g, (c) => String('\u09E6\u09E7\u09E8\u09E9\u09EA\u09EB\u09EC\u09ED\u09EE\u09EF'.indexOf(c)))
 			.replace(/,/g, '')
 			.trim();
 		const n = Number(cleaned);
@@ -194,7 +194,7 @@
 				onchange?.();
 			}
 		} catch (err) {
-			toast.error(errMessage(err, 'জমার অনুরোধ পাঠানো যায়নি', 'Could not submit deposit request'));
+			toast.error(errMessage(err, 'Could not submit deposit request', 'Could not submit deposit request'));
 		} finally {
 			submitting = false;
 		}
@@ -207,7 +207,7 @@
 			toast.success(t('request_cancelled'));
 			await load();
 		} catch (err) {
-			toast.error(errMessage(err, 'বাতিল করা যায়নি', 'Could not cancel request'));
+			toast.error(errMessage(err, 'Could not cancel request', 'Could not cancel request'));
 		} finally {
 			cancellingId = null;
 		}
@@ -374,7 +374,7 @@
 
 				<div class="space-y-1.5">
 					<label class="text-[11px] font-bold text-slate-700 dark:text-slate-300" for="dep-amount">
-						{i18n.isBangla ? 'পরিমাণ (টাকা)' : `Amount (${i18n.currency})`}
+						{`Amount (${i18n.currency})`}
 					</label>
 					<input
 						id="dep-amount"

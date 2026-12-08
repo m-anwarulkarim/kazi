@@ -45,7 +45,6 @@
 
 	// Form values
 	let name = $state('');
-	let nameBn = $state('');
 	let merchantId = $state<string>('');
 	let categoryId = $state<string>('');
 	let description = $state('');
@@ -126,7 +125,6 @@
 				merchant_id: merchantId,
 				category_id: categoryId ? categoryId : undefined,
 				name: name.trim(),
-				name_bn: nameBn.trim() || undefined,
 				description: description.trim() || undefined,
 				image_url: imageUrl.trim() || undefined,
 				base_price: Number(basePrice),
@@ -147,7 +145,7 @@
 				toast.success(t('p4_toast_895c49b5'));
 				goto('/admin/catalog/products');
 			} else {
-				toast.error(res.error || 'প্রোডাক্ট সংরক্ষণ ব্যর্থ হয়েছে');
+				toast.error(res.error || 'Failed to save product');
 			}
 		} catch (err) {
 			toast.error(t('p4_toast_76fee99d'));
@@ -162,7 +160,7 @@
 </script>
 
 <svelte:head>
-	<title>নতুন প্রোডাক্ট যোগ করুন | KAZI SuperApp Admin</title>
+	<title>Add Product | KAZI SuperApp Admin</title>
 </svelte:head>
 
 <div class="space-y-6 max-w-5xl mx-auto pb-12">
@@ -177,16 +175,16 @@
 			<div>
 				<h1 class="text-xl lg:text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
 					<Package class="w-6 h-6 text-[#5B4DFF]" />
-					<span>নতুন প্রোডাক্ট যুক্ত করুন (Add Product)</span>
+					<span>Add Product</span>
 				</h1>
 				<p class="text-xs text-slate-400 mt-0.5 font-medium">
-					খাবার বা গ্রোসারি পণ্যের সঠিক বিবরণ, মূল্য (টাকায়) ও ইনভেন্টরি কনফিগারেশন
+					Configure food or grocery item details, pricing, and inventory
 				</p>
 			</div>
 		</div>
 
 		<Badge variant="outline" class="border-[#5B4DFF]/30 text-[#5B4DFF] bg-[#5B4DFF]/5 text-xs font-bold px-3 py-1">
-			ক্যাটালগ ক্রিয়েটর
+			Catalog Creator
 		</Badge>
 	</div>
 
@@ -199,41 +197,27 @@
 				<CardHeader class="p-5 sm:p-6 border-b border-slate-100">
 					<CardTitle class="text-sm font-bold text-slate-900 flex items-center gap-2">
 						<Package class="w-4 h-4 text-[#5B4DFF]" />
-						<span>সাধারণ তথ্য (General Details)</span>
+						<span>General Details</span>
 					</CardTitle>
 				</CardHeader>
 				<CardContent class="p-5 sm:p-6 space-y-4">
-					<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-						<div>
-							<label for="product-name" class="text-xs font-bold text-slate-700 block mb-1.5">
-								প্রোডাক্টের নাম (ইংরেজি) *
-							</label>
-							<Input
-								id="product-name"
-								bind:value={name}
-								placeholder="e.g. Basmati Mutton Kacchi Biryani"
-								class="h-10 rounded-xl bg-slate-50 border-slate-200 text-xs font-semibold focus-visible:ring-[#5B4DFF]"
-								required
-							/>
-						</div>
-
-						<div>
-							<label for="product-name-bn" class="text-xs font-bold text-slate-700 block mb-1.5">
-								প্রোডাক্টের নাম (বাংলা)
-							</label>
-							<Input
-								id="product-name-bn"
-								bind:value={nameBn}
-								placeholder="e.g. বাসমতী খাসির কাচ্চি বিরিয়ানি"
-								class="h-10 rounded-xl bg-slate-50 border-slate-200 text-xs font-semibold focus-visible:ring-[#5B4DFF]"
-							/>
-						</div>
+					<div>
+						<label for="product-name" class="text-xs font-bold text-slate-700 block mb-1.5">
+							Product Name *
+						</label>
+						<Input
+							id="product-name"
+							bind:value={name}
+							placeholder="e.g. Basmati Mutton Kacchi Biryani"
+							class="h-10 rounded-xl bg-slate-50 border-slate-200 text-xs font-semibold focus-visible:ring-[#5B4DFF]"
+							required
+						/>
 					</div>
 
 					<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
 						<div>
 							<label for="restaurant-select" class="text-xs font-bold text-slate-700 block mb-1.5">
-								রেস্তোরাঁ / স্টোর নির্বাচন করুন *
+								Restaurant / Store *
 							</label>
 							<select
 								id="restaurant-select"
@@ -249,16 +233,16 @@
 
 						<div>
 							<label for="category-select" class="text-xs font-bold text-slate-700 block mb-1.5">
-								ক্যাটাগরি নির্বাচন করুন
+								Category
 							</label>
 							<select
 								id="category-select"
 								bind:value={categoryId}
 								class="w-full h-10 px-3 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-800 focus:ring-2 focus:ring-[#5B4DFF] focus:outline-none"
 							>
-								<option value="">জেনারেল / ক্যাটাগরি ছাড়া</option>
+								<option value="">General / Uncategorized</option>
 								{#each availableCategories as cat}
-									<option value={cat.id}>{cat.name_bn || cat.name}</option>
+									<option value={cat.id}>{cat.name}</option>
 								{/each}
 							</select>
 						</div>
@@ -266,13 +250,13 @@
 
 					<div>
 						<label for="product-description" class="text-xs font-bold text-slate-700 block mb-1.5">
-							বিস্তারিত বর্ণনা (Description)
+							Description
 						</label>
 						<Textarea
 							id="product-description"
 							bind:value={description}
 							rows={3}
-							placeholder="উপকরণ, রান্নার ধরণ, পরিমাণ ও বিশেষত্ব লিখুন..."
+							placeholder="Enter ingredients, preparation style, portion size, and highlights..."
 							class="rounded-xl bg-slate-50 border-slate-200 text-xs focus-visible:ring-[#5B4DFF]"
 						/>
 					</div>
@@ -280,7 +264,7 @@
 					<div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
 						<div class="sm:col-span-2">
 							<label for="product-image" class="text-xs font-bold text-slate-700 block mb-1.5">
-								প্রোডাক্ট ইমেজ URL (Image URL)
+								Product Image URL
 							</label>
 							<Input
 								id="product-image"
@@ -293,12 +277,12 @@
 
 						<div>
 							<label for="product-unit" class="text-xs font-bold text-slate-700 block mb-1.5">
-								পরিমাপ একক (Unit)
+								Unit
 							</label>
 							<Input
 								id="product-unit"
 								bind:value={unit}
-								placeholder="e.g. ১ প্যাক / ১ কেজি"
+								placeholder="e.g. 1 pack / 1 kg"
 								class="h-10 rounded-xl bg-slate-50 border-slate-200 text-xs focus-visible:ring-[#5B4DFF]"
 							/>
 						</div>
@@ -311,13 +295,13 @@
 				<CardHeader class="p-5 sm:p-6 border-b border-slate-100">
 					<CardTitle class="text-sm font-bold text-slate-900 flex items-center gap-2">
 						<DollarSign class="w-4 h-4 text-[#5B4DFF]" />
-						<span>মূল্য নির্ধারণ ({selectedStoreCurrency})</span>
+						<span>Pricing ({selectedStoreCurrency})</span>
 					</CardTitle>
 				</CardHeader>
 				<CardContent class="p-5 sm:p-6 grid grid-cols-1 sm:grid-cols-3 gap-4">
 					<div>
 						<label for="base-price" class="text-xs font-bold text-slate-700 block mb-1.5">
-							বিক্রয়মূল্য (Selling Price {selectedCurrencySymbol}) *
+							Selling Price ({selectedCurrencySymbol}) *
 						</label>
 						<Input
 							id="base-price"
@@ -334,7 +318,7 @@
 
 					<div>
 						<label for="compare-price" class="text-xs font-bold text-slate-700 block mb-1.5">
-							পূর্বের / আসল মূল্য (Compare Price {selectedCurrencySymbol})
+							Compare Price ({selectedCurrencySymbol})
 						</label>
 						<Input
 							id="compare-price"
@@ -346,12 +330,12 @@
 							placeholder="340"
 							class="h-10 rounded-xl bg-slate-50 border-slate-200 text-xs font-semibold focus-visible:ring-[#5B4DFF]"
 						/>
-						<span class="text-[10px] text-slate-400 mt-1 block">ডিসকাউন্ট দেখাতে আসল দাম লিখুন</span>
+						<span class="text-[10px] text-slate-400 mt-1 block">Enter original price to show a discount</span>
 					</div>
 
 					<div>
 						<label for="cost-price" class="text-xs font-bold text-slate-700 block mb-1.5">
-							ক্রয়মূল্য / খরচ (Cost Price {selectedCurrencySymbol})
+							Cost Price ({selectedCurrencySymbol})
 						</label>
 						<Input
 							id="cost-price"
@@ -363,7 +347,7 @@
 							placeholder="190"
 							class="h-10 rounded-xl bg-slate-50 border-slate-200 text-xs font-semibold focus-visible:ring-[#5B4DFF]"
 						/>
-						<span class="text-[10px] text-slate-400 mt-1 block">লাভ হিসাবের জন্য ঐচ্ছিক</span>
+						<span class="text-[10px] text-slate-400 mt-1 block">Optional for profit calculation</span>
 					</div>
 				</CardContent>
 			</Card>
@@ -376,13 +360,13 @@
 				<CardHeader class="p-5 sm:p-6 border-b border-slate-100">
 					<CardTitle class="text-sm font-bold text-slate-900 flex items-center gap-2">
 						<Boxes class="w-4 h-4 text-[#5B4DFF]" />
-						<span>ইনভেন্টরি ও স্টক নিয়ন্ত্রণ</span>
+						<span>Inventory & Stock Control</span>
 					</CardTitle>
 				</CardHeader>
 				<CardContent class="p-5 sm:p-6 space-y-4">
 					<div>
 						<label for="product-sku" class="text-xs font-bold text-slate-700 block mb-1.5">
-							বারকোড / SKU কোড
+							Barcode / SKU Code
 						</label>
 						<Input
 							id="product-sku"
@@ -395,8 +379,8 @@
 					<div class="pt-2 border-t border-slate-100 space-y-3">
 						<div class="flex items-center justify-between">
 							<div>
-								<div class="text-xs font-bold text-slate-800">স্টক ট্র্যাকিং চালু করুন</div>
-								<div class="text-[10px] text-slate-400">প্রতিটি অর্ডারে স্টক স্বয়ংক্রিয় কমবে</div>
+								<div class="text-xs font-bold text-slate-800">Enable Stock Tracking</div>
+								<div class="text-[10px] text-slate-400">Automatically deduct stock on each order</div>
 							</div>
 							<Switch bind:checked={trackStock} />
 						</div>
@@ -404,7 +388,7 @@
 						{#if trackStock}
 							<div>
 								<label for="stock-qty" class="text-xs font-bold text-slate-700 block mb-1">
-									বর্তমান মজুত স্টক সংখ্যা
+									Current Stock Quantity
 								</label>
 								<Input
 									id="stock-qty"
@@ -417,16 +401,16 @@
 
 						<div class="pt-2 border-t border-slate-100 flex items-center justify-between">
 							<div>
-								<div class="text-xs font-bold text-slate-800">গ্রাহকদের জন্য সক্রিয় রাখুন</div>
-								<div class="text-[10px] text-slate-400">ইন-স্টক লাইভ স্ট্যাটাস</div>
+								<div class="text-xs font-bold text-slate-800">Active for Customers</div>
+								<div class="text-[10px] text-slate-400">In-stock live status</div>
 							</div>
 							<Switch bind:checked={isAvailable} />
 						</div>
 
 						<div class="pt-2 border-t border-slate-100 flex items-center justify-between">
 							<div>
-								<div class="text-xs font-bold text-slate-800">ফিচার্ড প্রোডাক্ট হিসেবে চিহ্নিত করুন</div>
-								<div class="text-[10px] text-slate-400">হোমপেজের টপে দেখাবে</div>
+								<div class="text-xs font-bold text-slate-800">Mark as Featured Product</div>
+								<div class="text-[10px] text-slate-400">Highlighted at the top of the homepage</div>
 							</div>
 							<Switch bind:checked={isFeatured} />
 						</div>
@@ -439,29 +423,29 @@
 				<CardHeader class="p-5 sm:p-6 border-b border-slate-100">
 					<CardTitle class="text-sm font-bold text-slate-900 flex items-center gap-2">
 						<Tags class="w-4 h-4 text-[#5B4DFF]" />
-						<span>বৈশিষ্ট্য ও প্রেফারেন্স</span>
+						<span>Attributes & Preferences</span>
 					</CardTitle>
 				</CardHeader>
 				<CardContent class="p-5 sm:p-6 space-y-4">
 					<div>
 						<label for="food-type-select" class="text-xs font-bold text-slate-700 block mb-1.5">
-							খাদ্য টাইপ (Dietary Tag)
+							Dietary Tag
 						</label>
 						<select
 							id="food-type-select"
 							bind:value={foodType}
 							class="w-full h-10 px-3 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold focus:ring-2 focus:ring-[#5B4DFF] focus:outline-none"
 						>
-							<option value="HALAL">১০০% হালাল (HALAL)</option>
-							<option value="VEG">নিরামিষ / ভেজিটেরিয়ান (VEG)</option>
-							<option value="NON_VEG">নন-ভেজ (NON-VEG)</option>
-							<option value="ORGANIC">অর্গানিক / তাজা (ORGANIC)</option>
+							<option value="HALAL">100% Halal (HALAL)</option>
+							<option value="VEG">Vegetarian (VEG)</option>
+							<option value="NON_VEG">Non-Veg (NON-VEG)</option>
+							<option value="ORGANIC">Organic / Fresh (ORGANIC)</option>
 						</select>
 					</div>
 
 					<div>
 						<label for="sort-order" class="text-xs font-bold text-slate-700 block mb-1.5">
-							প্রদর্শন অগ্রাধিকার (Sort Order)
+							Sort Order
 						</label>
 						<Input
 							id="sort-order"
@@ -481,7 +465,7 @@
 				disabled={saving}
 			>
 				<Save class="w-4 h-4" />
-				<span>{saving ? 'প্রোডাক্ট সংরক্ষণ করা হচ্ছে...' : 'প্রোডাক্ট সংরক্ষণ করুন'}</span>
+				<span>{saving ? 'Saving product...' : 'Save Product'}</span>
 			</Button>
 		</div>
 	</form>

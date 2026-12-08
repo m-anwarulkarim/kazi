@@ -101,7 +101,7 @@
 			},
 			1
 		);
-		toast.success(isBn ? `${prod.name_bn || prod.name} কার্টে যোগ হয়েছে` : `Added ${prod.name} to cart`);
+		toast.success(`Added ${prod.name} to cart`);
 	}
 </script>
 

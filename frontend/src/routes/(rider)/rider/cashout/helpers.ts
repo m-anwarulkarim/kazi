@@ -3,7 +3,7 @@ import type { MethodConfig, MethodKey } from './types';
 import { METHODS, bnToEnMap } from './constants';
 
 export function normalizeDigits(raw: string): string {
-	return raw.replace(/[০-৯]/g, (ch) => bnToEnMap[ch] ?? ch);
+	return raw.replace(/[\u09E6-\u09EF]/g, (ch) => bnToEnMap[ch] ?? ch);
 }
 
 export function formatMoney(paisa: number | null | undefined): string {

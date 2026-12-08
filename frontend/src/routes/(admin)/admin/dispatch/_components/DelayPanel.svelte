@@ -15,11 +15,11 @@
 	const tr = (bn: string, en: string) => (i18n.isBangla ? bn : en);
 
 	const STAGES: { key: DelayStage; bn: string; en: string }[] = [
-		{ key: 'merchant', bn: 'মার্চেন্ট গ্রহণ করেনি', en: 'Merchant not accepted' },
-		{ key: 'unassigned', bn: 'রাইডার নেই', en: 'No rider' },
-		{ key: 'pickup', bn: 'পিকআপে দেরি', en: 'Late pickup' },
-		{ key: 'delivery', bn: 'ডেলিভারিতে দেরি', en: 'Late delivery' },
-		{ key: 'gps', bn: 'রাইডারের GPS বন্ধ', en: 'Rider GPS silent' }
+		{ key: 'merchant', bn: '', en: 'Merchant not accepted' },
+		{ key: 'unassigned', bn: '', en: 'No rider' },
+		{ key: 'pickup', bn: '', en: 'Late pickup' },
+		{ key: 'delivery', bn: '', en: 'Late delivery' },
+		{ key: 'gps', bn: '', en: 'Rider GPS silent' }
 	];
 	const stageLabel = (key: DelayStage) => {
 		const s = STAGES.find((x) => x.key === key)!;
@@ -53,38 +53,38 @@
 		}
 		const saved = await dispatchAlerts.setThresholds(result.data);
 		if (saved) {
-			toast.success(tr('সব অ্যাডমিনের জন্য সময়সীমা সেভ হয়েছে', 'Delay limits saved for all admins'));
+			toast.success('Delay limits saved for all admins');
 		} else {
-			toast.warning(tr('শুধু এই ব্রাউজারে সেভ হয়েছে (অ্যাডমিন অনুমতি প্রয়োজন)', 'Saved locally only (admin permission required to sync)'));
+			toast.warning('Saved locally only (admin permission required to sync)');
 		}
 		settingsOpen = false;
 	}
 
 	async function toggleNotify() {
 		const ok = await dispatchAlerts.setNotify(!dispatchAlerts.notify);
-		if (!ok) toast.error(tr('ব্রাউজার নোটিফিকেশনের অনুমতি দেয়নি', 'The browser did not allow notifications'));
+		if (!ok) toast.error('The browser did not allow notifications');
 	}
 </script>
 
 <section
 	class="rounded-2xl border p-3 {delays.length > 0 ? 'border-destructive/40 bg-destructive/5' : 'border-border bg-card'}"
-	aria-label={tr('দেরি হওয়া কাজ', 'Delayed jobs')}
+	aria-label={'Delayed jobs'}
 >
 	<div class="flex flex-wrap items-center justify-between gap-2">
 		<h2 class="flex items-center gap-2 text-sm font-bold">
 			<AlertTriangle class="size-4 {delays.length > 0 ? 'text-destructive' : 'text-muted-foreground'}" aria-hidden="true" />
 			{delays.length > 0
-				? tr(`${formatDigits(delays.length)}টি কাজে নজর দিতে হবে`, `${delays.length} ${delays.length === 1 ? 'job needs' : 'jobs need'} attention`)
-				: tr('কোনো কাজ দেরিতে নেই', 'Nothing is running late')}
+				? `${delays.length} ${delays.length === 1 ? 'job needs' : 'jobs need'} attention`
+				: 'Nothing is running late'}
 		</h2>
 		<div class="flex items-center gap-1">
-			<Button variant="ghost" size="icon-sm" onclick={() => dispatchAlerts.setSound(!dispatchAlerts.sound)} aria-pressed={dispatchAlerts.sound} aria-label={tr('সতর্কতার শব্দ', 'Alert sound')} title={tr('সতর্কতার শব্দ', 'Alert sound')}>
+			<Button variant="ghost" size="icon-sm" onclick={() => dispatchAlerts.setSound(!dispatchAlerts.sound)} aria-pressed={dispatchAlerts.sound} aria-label={'Alert sound'} title={'Alert sound'}>
 				{#if dispatchAlerts.sound}<Volume2 />{:else}<VolumeX class="text-muted-foreground" />{/if}
 			</Button>
-			<Button variant="ghost" size="icon-sm" onclick={toggleNotify} aria-pressed={dispatchAlerts.notify} aria-label={tr('ব্রাউজার নোটিফিকেশন', 'Browser notifications')} title={tr('ব্রাউজার নোটিফিকেশন', 'Browser notifications')}>
+			<Button variant="ghost" size="icon-sm" onclick={toggleNotify} aria-pressed={dispatchAlerts.notify} aria-label={'Browser notifications'} title={'Browser notifications'}>
 				{#if dispatchAlerts.notify}<Bell />{:else}<BellOff class="text-muted-foreground" />{/if}
 			</Button>
-			<Button variant="ghost" size="icon-sm" onclick={openSettings} aria-label={tr('সময়সীমা ঠিক করুন', 'Set time limits')} title={tr('সময়সীমা ঠিক করুন', 'Set time limits')}>
+			<Button variant="ghost" size="icon-sm" onclick={openSettings} aria-label={'Set time limits'} title={'Set time limits'}>
 				<Settings2 />
 			</Button>
 		</div>
@@ -105,7 +105,7 @@
 						</span>
 						{#if delay.minutes !== null}
 							<span class="shrink-0 rounded-md bg-destructive/10 px-2 py-0.5 font-mono font-bold text-destructive">
-								{formatDigits(delay.minutes)} {tr('মি.', 'm')}
+								{formatDigits(delay.minutes)} {'m'}
 							</span>
 						{/if}
 					</button>
@@ -114,7 +114,7 @@
 		</ul>
 		{#if delays.length > 4}
 			<Button variant="link" size="sm" class="mt-1 px-0" onclick={() => (expanded = !expanded)}>
-				{expanded ? tr('কম দেখুন', 'Show fewer') : tr(`সব ${formatDigits(delays.length)}টি দেখুন`, `Show all ${delays.length}`)}
+				{expanded ? 'Show fewer' : `Show all ${delays.length}`}
 			</Button>
 		{/if}
 	{/if}
@@ -123,9 +123,9 @@
 <Dialog.Root bind:open={settingsOpen}>
 	<Dialog.Content class="sm:max-w-md">
 		<Dialog.Header>
-			<Dialog.Title>{tr('দেরির সময়সীমা (মিনিট)', 'Delay limits (minutes)')}</Dialog.Title>
+			<Dialog.Title>{'Delay limits (minutes)'}</Dialog.Title>
 			<Dialog.Description>
-				{tr('বুকিংয়ের সময় থেকে গোনা হয়। সেভ করলে সব অ্যাডমিন ও ডিসপ্যাচারের জন্য একসাথে আপডেট হবে।', 'Counted from the booking time. Saved in the database and shared across all admins & dispatchers.')}
+				{'Counted from the booking time. Saved in the database and shared across all admins & dispatchers.'}
 			</Dialog.Description>
 		</Dialog.Header>
 		<form class="space-y-3" novalidate onsubmit={saveSettings}>
@@ -134,12 +134,12 @@
 					<label class="text-sm font-medium" for="delay-{stage.key}">{tr(stage.bn, stage.en)}</label>
 					<Input id="delay-{stage.key}" type="number" min="1" max="1440" bind:value={form[stage.key]} aria-invalid={!!errors[stage.key]} />
 					{#if errors[stage.key]}
-						<p class="text-xs text-destructive">{tr('১ থেকে ১৪৪০ এর মধ্যে পূর্ণ সংখ্যা দিন', 'Enter a whole number from 1 to 1440')}</p>
+						<p class="text-xs text-destructive">{'Enter a whole number from 1 to 1440'}</p>
 					{/if}
 				</div>
 			{/each}
 			<Dialog.Footer>
-				<Button type="submit">{tr('সংরক্ষণ করুন', 'Save')}</Button>
+				<Button type="submit">{'Save'}</Button>
 			</Dialog.Footer>
 		</form>
 	</Dialog.Content>

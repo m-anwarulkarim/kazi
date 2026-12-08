@@ -65,7 +65,7 @@
     try {
       const res = await api.post(`/rider/combine-orders/${id}/accept`, {});
       if (res.success) {
-        toast.success(isBn ? "কম্বাইন রান অ্যাক্সেপ্ট হয়েছে!" : "Combine run accepted!");
+        toast.success("Combine run accepted!");
         await loadOrders();
       } else {
         toast.error(res.error || "Failed to accept");
@@ -101,7 +101,7 @@
         },
       );
       if (res.success) {
-        toast.success(isBn ? "রিসিট আপলোড ও স্টপ সম্পন্ন!" : "Receipt uploaded & stop completed!");
+        toast.success("Receipt uploaded & stop completed!");
         await loadOrders();
       } else {
         toast.error(res.error || "Failed to complete stop");
@@ -116,7 +116,7 @@
     try {
       const res = await api.post(`/rider/combine-orders/${id}/deliver`, {});
       if (res.success) {
-        toast.success(isBn ? "কম্বাইন অর্ডার ডেলিভার্ড!" : "Combine order delivered!");
+        toast.success("Combine order delivered!");
         await loadOrders();
       }
     } finally {
@@ -128,7 +128,7 @@
 </script>
 
 <svelte:head>
-  <title>{isBn ? "রাইডার মাল্টি-স্টপ রান" : "Rider Multi-Stop Runs"} | KAZI</title>
+  <title>{"Rider Multi-Stop Runs"} | KAZI</title>
 </svelte:head>
 
 <CameraOrFilePicker bind:open={pickerOpen} onSelectFile={handleReceiptFile} />
@@ -137,12 +137,10 @@
   <div>
     <h1 class="text-xl font-black text-slate-900 dark:text-white flex items-center gap-2">
       <Layers class="w-5 h-5 text-emerald-500" />
-      {isBn ? "মাল্টি-স্টপ কম্বাইন অর্ডার" : "Multi-Stop Combine Orders"}
+      {"Multi-Stop Combine Orders"}
     </h1>
     <p class="text-xs text-slate-500 mt-0.5">
-      {isBn
-        ? "প্রতিটি স্টপে রিসিটের ছবি তুলে পিকআপ কনফার্ম করুন (গরম খাবার সবার শেষে)।"
-        : "Snap a receipt photo at every stop to verify pickup (hot food is always the final stop)."}
+      {"Snap a receipt photo at every stop to verify pickup (hot food is always the final stop)."}
     </p>
   </div>
 
@@ -152,7 +150,7 @@
     </div>
   {:else if orders.length === 0}
     <div class="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-10 text-center text-xs text-slate-500">
-      {isBn ? "এই মুহূর্তে কোনো অ্যাক্টিভ কম্বাইন অর্ডার নেই।" : "No active combine orders right now."}
+      {"No active combine orders right now."}
     </div>
   {:else}
     <div class="space-y-4">
@@ -173,7 +171,7 @@
                 onclick={() => acceptOrder(ord.id)}
                 class="h-9 px-4 rounded-xl bg-[#00EB79] text-[#04110D] text-xs font-black cursor-pointer"
               >
-                {isBn ? "রান অ্যাক্সেপ্ট করুন" : "Accept Combine Run"}
+                {"Accept Combine Run"}
               </button>
             {:else if ord.status === "on_the_way"}
               <button
@@ -183,7 +181,7 @@
                 class="h-9 px-4 rounded-xl bg-emerald-600 text-white text-xs font-black inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <Truck class="w-3.5 h-3.5" />
-                {isBn ? "ডেলিভার্ড মার্ক করুন" : "Mark Delivered"}
+                {"Mark Delivered"}
               </button>
             {:else}
               <span class="px-2.5 py-1 rounded-full bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 text-[11px] font-black uppercase">
@@ -219,14 +217,14 @@
                 {#if stop.status === "picked_up"}
                   <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-xs font-black">
                     <CheckCircle2 class="w-3.5 h-3.5" />
-                    {isBn ? "রিসিটসহ পিকআপ সম্পন্ন" : "Picked Up + Receipt"}
+                    {"Picked Up + Receipt"}
                   </span>
                 {:else if ord.status === "picking"}
                   <div class="flex items-center gap-2">
                     <input
                       type="number"
                       step="0.01"
-                      placeholder={isBn ? "আসল বিল (ঐচ্ছিক)" : "Actual total"}
+                      placeholder={"Actual total"}
                       bind:value={actualTotals[stop.id]}
                       class="w-28 h-9 px-2.5 rounded-xl text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
                     />
@@ -241,7 +239,7 @@
                       {:else}
                         <Camera class="w-3.5 h-3.5" />
                       {/if}
-                      {isBn ? "রিসিট ছবি তুলুন" : "Snap Receipt"}
+                      {"Snap Receipt"}
                     </button>
                   </div>
                 {/if}

@@ -109,8 +109,8 @@ const walletFinance = {
 	p4_subscription_boxes_kazi: "Subscription Boxes | KAZI",
 	p4_swap_box_item: "Swap Box Item",
 	p4_swap_item: "Swap Item",
-	p4_toast_2e1f4ffc: "কাজী প্রাইম সাবস্ক্রিপশন Activated successfully!",
-	p4_toast_ad96e9e5: "সাবস্ক্রিপশন সফলভাবে বাতিল হয়েছে",
+	p4_toast_2e1f4ffc: "Kazi Prime subscription activated successfully!",
+	p4_toast_ad96e9e5: "Subscription cancelled successfully",
 	p4_weekly: "Weekly",
 	prime: "Kazi Prime",
 	prime_subscription: "Prime Subscription",
@@ -138,9 +138,9 @@ const walletFinance = {
 	// ---------------------------------------------------------------------------
 	// Referral Program
 	// ---------------------------------------------------------------------------
-	p4_toast_58acd10e: "রেফারেল কোড লিখুন",
-	p4_toast_68323af2: "রেফারেল কোড সফলভাবে ব্যবহার হয়েছে!",
-	p4_toast_e2b56036: "সার্ভারে যোগাযোগে ত্রুটি",
+	p4_toast_58acd10e: "Enter a referral code",
+	p4_toast_68323af2: "Referral code applied successfully!",
+	p4_toast_e2b56036: "Error connecting to the server",
 } as const satisfies Record<string, string>;
 
 export type WalletFinanceKeys = keyof typeof walletFinance;

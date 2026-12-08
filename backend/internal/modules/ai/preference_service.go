@@ -154,10 +154,7 @@ func (s *AIService) AnalyzeOrderHistory(ctx context.Context, userID uuid.UUID) (
 func (s *AIService) GetPreferenceSummary(ctx context.Context, userID uuid.UUID, lang string) string {
 	pref, err := s.GetUserPreferences(ctx, userID)
 	if err != nil || pref == nil {
-		if lang == "en" {
-			return "No preference data available yet."
-		}
-		return "এখনো পছন্দের data not found।"
+		return "No preference data available yet."
 	}
 
 	var items []string
@@ -177,11 +174,7 @@ func (s *AIService) GetPreferenceSummary(ctx context.Context, userID uuid.UUID, 
 		if len(top) > 5 {
 			top = top[:5]
 		}
-		if lang == "en" {
-			parts = append(parts, "Favorite items: "+strings.Join(top, ", "))
-		} else {
-			parts = append(parts, "পছন্দের food: "+strings.Join(top, ", "))
-		}
+		parts = append(parts, "Favorite items: "+strings.Join(top, ", "))
 	}
 
 	if len(merchants) > 0 {
@@ -192,28 +185,17 @@ func (s *AIService) GetPreferenceSummary(ctx context.Context, userID uuid.UUID, 
 		if len(names) > 3 {
 			names = names[:3]
 		}
-		if lang == "en" {
-			parts = append(parts, "Favorite restaurants: "+strings.Join(names, ", "))
-		} else {
-			parts = append(parts, "পছন্দের restaurant: "+strings.Join(names, ", "))
-		}
+		parts = append(parts, "Favorite restaurants: "+strings.Join(names, ", "))
 	}
 
 	if pref.PriceRangeMin > 0 || pref.PriceRangeMax < 100000 {
 		minBDT := pref.PriceRangeMin / 100
 		maxBDT := pref.PriceRangeMax / 100
-		if lang == "en" {
-			parts = append(parts, fmt.Sprintf("Typical order range: ৳%d–৳%d", minBDT, maxBDT))
-		} else {
-			parts = append(parts, fmt.Sprintf("সাধারণ order রেঞ্জ: ৳%d–৳%d", minBDT, maxBDT))
-		}
+		parts = append(parts, fmt.Sprintf("Typical order range: BDT %d-BDT %d", minBDT, maxBDT))
 	}
 
 	if len(parts) == 0 {
-		if lang == "en" {
-			return "New user — no order history to analyze yet."
-		}
-		return "new ইউজার — এখনো order হিস্টোরি নেই।"
+		return "New user — no order history to analyze yet."
 	}
 
 	return strings.Join(parts, ". ") + "."

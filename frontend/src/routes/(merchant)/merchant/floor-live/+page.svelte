@@ -125,9 +125,7 @@
 					const fresh = pending.filter((r) => !seenPending!.has(r.id));
 					if (fresh.length)
 						toast.info(
-							isBn
-								? `নতুন বুকিং অনুরোধ: ${fresh.map((r) => `${r.guest_name} (${r.party_size} জন)`).join(', ')}`
-								: `New booking request: ${fresh.map((r) => `${r.guest_name} (${r.party_size})`).join(', ')}`,
+							`New booking request: ${fresh.map((r) => `${r.guest_name} (${r.party_size})`).join(', ')}`,
 							{ duration: 8000 }
 						);
 				}
@@ -217,14 +215,14 @@
 	}
 
 	function statusToast(st: string, name: string): string {
-		const m: Record<string, [string, string]> = {
-			confirmed: ['confirmed', 'কনফার্ম হয়েছে'],
-			seated: ['seated', 'বসানো হয়েছে'],
-			completed: ['finished', 'শেষ হয়েছে'],
-			cancelled: ['cancelled', 'বাতিল হয়েছে'],
-			no_show: ['marked no-show', 'আসেননি হিসেবে চিহ্নিত']
+		const m: Record<string, string> = {
+			confirmed: 'confirmed',
+			seated: 'seated',
+			completed: 'finished',
+			cancelled: 'cancelled',
+			no_show: 'marked no-show'
 		};
-		return isBn ? `${name} ${m[st]?.[1] ?? st}` : `${name} ${m[st]?.[0] ?? st}`;
+		return `${name} ${m[st] ?? st}`;
 	}
 
 	async function seatReservation(r: LiveReservation, tableId?: string) {
@@ -254,7 +252,7 @@
 				party_size: party,
 				table_ids: tableId ? [tableId] : []
 			});
-			toast.success(isBn ? `ওয়াক-ইন বসানো হয়েছে: ${res.data?.table_code}` : `Walk-in seated at ${res.data?.table_code}`);
+			toast.success(`Walk-in seated at ${res.data?.table_code}`);
 			walkInOpen = false;
 			tableOpen = null;
 			await load(false);
@@ -295,13 +293,13 @@
 		cancelled: 'bg-rose-100 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300',
 		no_show: 'bg-rose-100 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300'
 	};
-	const STATUS_WORD: Record<string, [string, string]> = {
-		pending: ['Pending', 'অপেক্ষমাণ'],
-		confirmed: ['Confirmed', 'কনফার্মড'],
-		seated: ['Seated', 'বসেছে'],
-		completed: ['Done', 'শেষ'],
-		cancelled: ['Cancelled', 'বাতিল'],
-		no_show: ['No-show', 'আসেননি']
+	const STATUS_WORD: Record<string, string> = {
+		pending: 'Pending',
+		confirmed: 'Confirmed',
+		seated: 'Seated',
+		completed: 'Done',
+		cancelled: 'Cancelled',
+		no_show: 'No-show'
 	};
 	const LEGEND: DisplayStatus[] = ['free', 'reserved', 'seated', 'ordered', 'bill', 'cleaning'];
 	const chipBtn =
@@ -332,9 +330,7 @@
 				{t('ui_live_floor_2')}
 			</h1>
 			<p class="text-xs sm:text-sm text-slate-500 mt-1">
-				{isBn
-					? `${reservations.length}টি রিজার্ভেশন · ${covers} জন অতিথি${unassigned ? ` · ${unassigned}টিতে টেবিল দেওয়া বাকি` : ''}`
-					: `${reservations.length} reservations · ${covers} guests${unassigned ? ` · ${unassigned} need a table` : ''}`}
+				{`${reservations.length} reservations · ${covers} guests${unassigned ? ` · ${unassigned} need a table` : ''}`}
 			</p>
 		</div>
 		<div class="flex flex-wrap items-center gap-2">
@@ -417,7 +413,7 @@
 				<div class="flex items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 px-4 py-3">
 					<h2 class="text-sm font-extrabold text-slate-900 dark:text-white">{fmtDate(date)}</h2>
 					<div class="inline-flex rounded-lg bg-slate-100 dark:bg-slate-900 p-0.5">
-						{#each [{ k: 'upcoming', en: 'Upcoming', bn: 'আসছে' }, { k: 'seated', en: 'Seated', bn: 'বসেছে' }, { k: 'all', en: 'All', bn: 'সব' }] as f (f.k)}
+						{#each [{ k: 'upcoming', en: 'Upcoming', bn: '' }, { k: 'seated', en: 'Seated', bn: '' }, { k: 'all', en: 'All', bn: '' }] as f (f.k)}
 							<button
 								type="button"
 								onclick={() => (filter = f.k as typeof filter)}
@@ -450,7 +446,7 @@
 								<div class="min-w-0">
 									<div class="flex items-center gap-2">
 										<span class="font-mono font-black text-sm text-slate-900 dark:text-white">{fmtTime(r.reservation_time)}</span>
-										<span class="rounded-full px-2 py-0.5 text-[10px] font-bold {STATUS_BADGE[r.status] || STATUS_BADGE.completed}">{isBn ? STATUS_WORD[r.status]?.[1] : STATUS_WORD[r.status]?.[0]}</span>
+										<span class="rounded-full px-2 py-0.5 text-[10px] font-bold {STATUS_BADGE[r.status] || STATUS_BADGE.completed}">{STATUS_WORD[r.status] ?? r.status}</span>
 										{#if canSeat && late !== null && late > 0}
 											<span class="text-[10px] font-bold {late > holdMin ? 'text-rose-600' : 'text-amber-600'} flex items-center gap-0.5"><Clock class="w-3 h-3" />{t('ui_m_late', { p0: late })}</span>
 										{/if}
@@ -516,7 +512,7 @@
 						<div class="font-bold text-slate-800 dark:text-slate-100">
 							{seatedRes ? seatedRes.guest_name : i18n.t('ui_walk_in')} · {t.live_party_size ?? '?'} {i18n.t('ui_guests_3')}
 						</div>
-						<div class="text-xs text-slate-500">{isBn ? `${minutesSince(t.live_since, now) ?? 0} মিনিট ধরে বসে আছেন` : `Seated ${minutesSince(t.live_since, now) ?? 0} min ago`}</div>
+						<div class="text-xs text-slate-500">{`Seated ${minutesSince(t.live_since, now) ?? 0} min ago`}</div>
 					</div>
 				{/if}
 				{#if t.next_reservation}

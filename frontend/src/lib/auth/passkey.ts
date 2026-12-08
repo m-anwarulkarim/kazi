@@ -25,7 +25,7 @@ function bufToB64u(buf: ArrayBuffer | Uint8Array): string {
 
 export async function createBrowserPasskey(opts: any) {
 	if (!isPasskeySupported()) {
-		throw new Error('আপনার ব্রাউজার বা ডিভাইস Passkey সাপোর্ট করে না');
+		throw new Error('Your browser or device does not support Passkey');
 	}
 	const publicKey: PublicKeyCredentialCreationOptions = {
 		...opts,
@@ -59,7 +59,7 @@ export async function createBrowserPasskey(opts: any) {
 
 export async function getBrowserPasskeyAssertion(opts: any) {
 	if (!isPasskeySupported()) {
-		throw new Error('আপনার ব্রাউজার বা ডিভাইস Passkey সাপোর্ট করে না');
+		throw new Error('Your browser or device does not support Passkey');
 	}
 	const publicKey: PublicKeyCredentialRequestOptions = {
 		...opts,

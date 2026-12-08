@@ -938,7 +938,7 @@
       </main>
 
       <!-- Push notification soft-prompt -->
-      <PushPermissionPrompt role="মার্চেন্ট" storageKey="kazi_merchant_push_dismissed" />
+      <PushPermissionPrompt role="Merchant" storageKey="kazi_merchant_push_dismissed" />
 
       <!-- Mobile Sticky Bottom Navigation Bar -->
       <nav

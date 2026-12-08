@@ -27,16 +27,11 @@ var allowedDocTypes = map[string]bool{
 	"nid_front": true, "nid_back": true, "license": true, "vehicle_photo": true, "selfie": true,
 }
 
-var bnToASCIIDigits = map[rune]rune{
-	'০': '0', '১': '1', '২': '2', '৩': '3', '৪': '4',
-	'৫': '5', '৬': '6', '৭': '7', '৮': '8', '৯': '9',
-}
-
 func asciiDigits(raw string) string {
 	var sb strings.Builder
 	for _, r := range raw {
-		if d, ok := bnToASCIIDigits[r]; ok {
-			r = d
+		if r >= 0x09E6 && r <= 0x09EF {
+			r = '0' + (r - 0x09E6)
 		}
 		sb.WriteRune(r)
 	}

@@ -202,14 +202,14 @@
   }
 
   function statusLabel(status: string): string {
-    const labels: Record<string, [string, string]> = {
-      open: ['চালু', 'Open'],
-      locked: ['লক', 'Locked'],
-      submitted: ['সাবমিট', 'Submitted'],
-      completed: ['সম্পন্ন', 'Completed'],
-      cancelled: ['বাতিল', 'Cancelled'],
+    const labels: Record<string, string> = {
+      open: 'Open',
+      locked: 'Locked',
+      submitted: 'Submitted',
+      completed: 'Completed',
+      cancelled: 'Cancelled',
     };
-    return (labels[status] ?? ['—', '—'])[isBn ? 0 : 1];
+    return labels[status] ?? '—';
   }
 </script>
 

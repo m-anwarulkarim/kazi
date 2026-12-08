@@ -53,9 +53,9 @@
 			await api.delete(`/restaurants/my/delivery-addresses/${a.id}`);
 			items = items.filter((x) => x.id !== a.id);
 			onchange?.(items);
-			toast.success(tr('Address removed', 'ঠিকানা সরানো হয়েছে'));
+			toast.success('Address removed');
 		} catch (e) {
-			toast.error(errorText(e, tr('Could not remove the address', 'ঠিকানা সরানো যায়নি')));
+			toast.error(errorText(e, 'Could not remove the address'));
 		} finally {
 			busyId = '';
 		}
@@ -69,33 +69,33 @@
 <Sheet.Root bind:open>
 	<Sheet.Content side="right" class="flex w-full flex-col gap-0 sm:max-w-md">
 		<Sheet.Header class="border-b">
-			<Sheet.Title class="flex items-center gap-2"><BookUser class="h-5 w-5 text-primary" />{tr('Saved addresses', 'সেভ করা ঠিকানা')}</Sheet.Title>
-			<Sheet.Description>{tr('Tap an address to fill the delivery form.', 'ঠিকানায় ট্যাপ করে ফর্ম পূরণ করুন।')}</Sheet.Description>
+			<Sheet.Title class="flex items-center gap-2"><BookUser class="h-5 w-5 text-primary" />{'Saved addresses'}</Sheet.Title>
+			<Sheet.Description>{'Tap an address to fill the delivery form.'}</Sheet.Description>
 		</Sheet.Header>
 
 		<div class="border-b p-3">
 			<div class="relative">
 				<Search class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-				<Input bind:value={query} placeholder={tr('Search name, phone or address', 'নাম, ফোন বা ঠিকানা খুঁজুন')} class="h-10 pl-9" aria-label={tr('Search saved addresses', 'সেভ করা ঠিকানা খুঁজুন')} />
+				<Input bind:value={query} placeholder={'Search name, phone or address'} class="h-10 pl-9" aria-label={'Search saved addresses'} />
 			</div>
 		</div>
 
 		<div class="flex-1 overflow-y-auto p-3">
 			{#if loading}
-				<div class="space-y-2" role="status" aria-label={tr('Loading', 'লোড হচ্ছে')}>
+				<div class="space-y-2" role="status" aria-label={'Loading'}>
 					{#each Array(4) as _, i (i)}<div class="h-16 animate-pulse rounded-xl bg-muted"></div>{/each}
 				</div>
 			{:else if failed}
 				<div class="space-y-2 py-10 text-center text-sm text-muted-foreground">
-					{tr('Could not load your addresses.', 'ঠিকানাগুলো লোড করা যায়নি।')}
-					<div><Button size="sm" variant="outline" onclick={load}>{tr('Try again', 'আবার চেষ্টা করুন')}</Button></div>
+					{'Could not load your addresses.'}
+					<div><Button size="sm" variant="outline" onclick={load}>{'Try again'}</Button></div>
 				</div>
 			{:else if shown.length === 0}
 				<div class="space-y-1 py-12 text-center">
 					<MapPin class="mx-auto h-8 w-8 text-muted-foreground/50" aria-hidden="true" />
-					<p class="text-sm font-semibold">{items.length === 0 ? tr('No saved addresses yet', 'এখনো কোনো ঠিকানা সেভ করা নেই') : tr('No match', 'কিছু পাওয়া যায়নি')}</p>
+					<p class="text-sm font-semibold">{items.length === 0 ? 'No saved addresses yet' : 'No match'}</p>
 					{#if items.length === 0}
-						<p class="text-xs text-muted-foreground">{tr('Use “Save this address” on the delivery form.', 'ডেলিভারি ফর্মে “এই ঠিকানা সেভ করুন” ব্যবহার করুন।')}</p>
+						<p class="text-xs text-muted-foreground">{'Use “Save this address” on the delivery form.'}</p>
 					{/if}
 				</div>
 			{:else}
@@ -121,7 +121,7 @@
 								class="h-auto w-10 shrink-0 text-muted-foreground hover:text-destructive"
 								disabled={busyId === a.id}
 								onclick={() => remove(a)}
-								aria-label={tr('Remove address', 'ঠিকানা সরান') + ': ' + (a.label || a.receiver_name)}
+								aria-label={'Remove address' + ': ' + (a.label || a.receiver_name)}
 							>
 								{#if busyId === a.id}<Loader2 class="h-4 w-4 animate-spin" />{:else}<Trash2 class="h-4 w-4" />{/if}
 							</Button>

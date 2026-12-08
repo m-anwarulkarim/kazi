@@ -247,7 +247,7 @@
 	const tr = (en: string, bn: string) => (i18n.isBangla ? bn : en);
 
 	function toAsciiDigits(v: string): string {
-		return v.replace(/[০-৯]/g, (d) => String('০১২৩৪৫৬৭৮৯'.indexOf(d)));
+		return v.replace(/[\u09E6-\u09EF]/g, (d) => String(d.charCodeAt(0) - 0x09e6));
 	}
 
 	function localIsoDate(): string {

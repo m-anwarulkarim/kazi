@@ -99,7 +99,7 @@ func (h *Handler) MerchantCreateProduct(w http.ResponseWriter, r *http.Request) 
 		DietaryTags   []string `json:"dietary_tags"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || strings.TrimSpace(req.Name) == "" || req.PriceBDT <= 0 {
-		merchantFixFail(w, http.StatusBadRequest, "invalid_product", "Product name and positive price are required", "পণ্যের নাম ও ধনাত্মক দাম আবশ্যক")
+		merchantFixFail(w, http.StatusBadRequest, "invalid_product", "Product name and positive price are required", "")
 		return
 	}
 	var catID *uuid.UUID
@@ -152,7 +152,7 @@ func (h *Handler) MerchantUpdateProduct(w http.ResponseWriter, r *http.Request) 
 	mid := acc.MerchantID
 	pid, err := uuid.Parse(chi.URLParam(r, "productId"))
 	if err != nil {
-		merchantFixFail(w, http.StatusBadRequest, "invalid_product", "Invalid product ID", "পণ্যের আইডি সঠিক নয়")
+		merchantFixFail(w, http.StatusBadRequest, "invalid_product", "Invalid product ID", "")
 		return
 	}
 	var req struct {
@@ -168,7 +168,7 @@ func (h *Handler) MerchantUpdateProduct(w http.ResponseWriter, r *http.Request) 
 		Allergens     []string `json:"allergens"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		merchantFixFail(w, http.StatusBadRequest, "invalid_request", "Invalid request", "অবৈধ রিকোয়েস্ট")
+		merchantFixFail(w, http.StatusBadRequest, "invalid_request", "Invalid request", "")
 		return
 	}
 	updates := map[string]interface{}{"updated_at": time.Now().UTC()}
@@ -221,7 +221,7 @@ func (h *Handler) MerchantDeleteProduct(w http.ResponseWriter, r *http.Request) 
 	mid := acc.MerchantID
 	pid, err := uuid.Parse(chi.URLParam(r, "productId"))
 	if err != nil {
-		merchantFixFail(w, http.StatusBadRequest, "invalid_product", "Invalid product ID", "পণ্যের আইডি সঠিক নয়")
+		merchantFixFail(w, http.StatusBadRequest, "invalid_product", "Invalid product ID", "")
 		return
 	}
 	if err := h.db.WithContext(r.Context()).Exec(

@@ -62,7 +62,7 @@ func (h *UploadHandler) Upload(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, maxUploadSize+512)
 
 	if err := r.ParseMultipartForm(maxUploadSize); err != nil {
-		response.Error(w, http.StatusBadRequest, "ফাইল অনেক বড় (সর্বোচ্চ 15MB) / File too large (max 15MB)")
+		response.Error(w, http.StatusBadRequest, "File too large (max 15MB)")
 		return
 	}
 
@@ -74,7 +74,7 @@ func (h *UploadHandler) Upload(w http.ResponseWriter, r *http.Request) {
 	defer file.Close()
 
 	if header.Size > maxUploadSize {
-		response.Error(w, http.StatusBadRequest, "ফাইল 15MB-এর বেশি / File exceeds 15MB limit")
+		response.Error(w, http.StatusBadRequest, "File exceeds 15MB limit")
 		return
 	}
 
@@ -101,13 +101,13 @@ func (h *UploadHandler) Upload(w http.ResponseWriter, r *http.Request) {
 		code := http.StatusBadRequest
 		switch {
 		case errors.Is(convErr, imageproc.ErrNotImage):
-			msg = "এটি একটি সমর্থিত ইমেজ নয় — JPG, PNG, GIF বা WebP ব্যবহার করুন / Not a supported image — use JPG, PNG, GIF or WebP"
+			msg = "Not a supported image — use JPG, PNG, GIF or WebP"
 		case errors.Is(convErr, imageproc.ErrHEIC):
-			msg = "HEIC/HEIF সমর্থিত নয় — JPG বা PNG আপলোড করুন / HEIC not supported — please upload JPG or PNG"
+			msg = "HEIC not supported — please upload JPG or PNG"
 		case errors.Is(convErr, imageproc.ErrTooLarge):
-			msg = "ইমেজের রেজোলিউশন অনেক বড় / Image resolution is too large"
+			msg = "Image resolution is too large"
 		case errors.Is(convErr, imageproc.ErrCorrupt):
-			msg = "ফাইলটি ক্ষতিগ্রস্ত বা অসম্পূর্ণ / The image file is damaged or incomplete"
+			msg = "The image file is damaged or incomplete"
 			code = http.StatusUnprocessableEntity
 		}
 		response.Error(w, code, msg)

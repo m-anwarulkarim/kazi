@@ -24,11 +24,11 @@
 	});
 
 	const roleLabels: Record<string, { labelBn: string; labelEn: string; color: string }> = {
-		owner: { labelBn: 'মালিক', labelEn: 'Owner', color: 'bg-purple-100 text-purple-700' },
-		manager: { labelBn: 'ম্যানেজার', labelEn: 'Manager', color: 'bg-blue-100 text-blue-700' },
-		cashier: { labelBn: 'ক্যাশিয়ার', labelEn: 'Cashier', color: 'bg-emerald-100 text-emerald-700' },
-		staff: { labelBn: 'স্টাফ', labelEn: 'Staff', color: 'bg-slate-100 text-slate-700' },
-		kitchen: { labelBn: 'কিচেন', labelEn: 'Kitchen', color: 'bg-amber-100 text-amber-700' }
+		owner: { labelBn: '', labelEn: 'Owner', color: 'bg-purple-100 text-purple-700' },
+		manager: { labelBn: '', labelEn: 'Manager', color: 'bg-blue-100 text-blue-700' },
+		cashier: { labelBn: '', labelEn: 'Cashier', color: 'bg-emerald-100 text-emerald-700' },
+		staff: { labelBn: '', labelEn: 'Staff', color: 'bg-slate-100 text-slate-700' },
+		kitchen: { labelBn: '', labelEn: 'Kitchen', color: 'bg-amber-100 text-amber-700' }
 	};
 
 	async function loadStaff() {

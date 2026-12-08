@@ -66,7 +66,7 @@
 </script>
 
 <svelte:head>
-	<title>আমার ফেভারিট রেস্তোরাঁ | KAZI SuperApp</title>
+	<title>My Favorite Restaurants | KAZI SuperApp</title>
 </svelte:head>
 
 <div class="min-h-screen bg-[#04110D] dark:bg-slate-950 py-6 px-4 sm:px-6 lg:px-8">
@@ -81,9 +81,9 @@
 			<div>
 				<h1 class="text-xl font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
 					<Heart class="w-5 h-5 text-rose-500 fill-rose-500" />
-					আমার ফেভারিট
+					My Favorites
 				</h1>
-				<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">আপনার পছন্দের রেস্তোরাঁগুলো</p>
+				<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Your favorite restaurants</p>
 			</div>
 		</div>
 
@@ -91,35 +91,34 @@
 			<!-- Not logged in -->
 			<div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-12 text-center space-y-4">
 				<LogIn class="w-12 h-12 text-slate-300 dark:text-slate-600 mx-auto" />
-				<h3 class="font-bold text-slate-700 dark:text-slate-300">ফেভারিট দেখতে লগইন করুন</h3>
-				<p class="text-xs text-slate-400">আপনার প্রিয় রেস্তোরাঁ সেভ ও দ্রুত অ্যাক্সেস করুন</p>
+				<h3 class="font-bold text-slate-700 dark:text-slate-300">Log in to view favorites</h3>
+				<p class="text-xs text-slate-400">Save and quickly access your favorite restaurants</p>
 				<a href="/profile">
 					<Button class="bg-[#00EB79] hover:bg-indigo-700 text-[#04110D] rounded-xl px-6 text-sm font-bold mt-2">
-						লগইন করুন
+						Log In
 					</Button>
 				</a>
 			</div>
 		{:else if loading}
 			<div class="py-20 text-center">
 				<Loader2 class="w-8 h-8 text-[#00EB79] animate-spin mx-auto" />
-				<p class="text-sm text-slate-500 mt-3">ফেভারিট লোড হচ্ছে...</p>
+				<p class="text-sm text-slate-500 mt-3">Loading favorites...</p>
 			</div>
 		{:else if favorites.length === 0}
 			<div class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-12 text-center space-y-4">
 				<Heart class="w-14 h-14 text-slate-200 dark:text-slate-700 mx-auto" />
-				<h3 class="font-bold text-slate-700 dark:text-slate-300 text-lg">এখনো কোনো ফেভারিট নেই</h3>
+				<h3 class="font-bold text-slate-700 dark:text-slate-300 text-lg">No favorites yet</h3>
 				<p class="text-xs text-slate-400 max-w-sm mx-auto">
-					রেস্তোরাঁ পেজে গিয়ে হার্ট আইকনে ট্যাপ করে ফেভারিটে যোগ করুন।
-					পরবর্তীতে দ্রুত অর্ডার দিতে পারবেন!
+					Tap the heart icon on a restaurant page to add it to your favorites for faster ordering later.
 				</p>
 				<a href="/">
 					<Button class="bg-[#00EB79] hover:bg-indigo-700 text-[#04110D] rounded-xl px-6 text-sm font-bold mt-2">
-						রেস্তোরাঁ খুঁজুন
+						Explore Restaurants
 					</Button>
 				</a>
 			</div>
 		{:else}
-			<p class="text-sm text-slate-500 dark:text-slate-400">{favorites.length}টি ফেভারিট রেস্তোরাঁ</p>
+			<p class="text-sm text-slate-500 dark:text-slate-400">{favorites.length} favorite {favorites.length === 1 ? 'restaurant' : 'restaurants'}</p>
 			<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
 				{#each favorites as fav}
 					{@const m = fav.merchant as any}
@@ -136,7 +135,7 @@
 							<div class="relative h-36 bg-slate-100 dark:bg-slate-800 overflow-hidden">
 								<img
 									src={m?.cover_image_url || PLACEHOLDER_IMG}
-									alt={m?.business_name || 'রেস্তোরাঁ'}
+									alt={m?.business_name || 'Restaurant'}
 									class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
 								/>
 								<div class="absolute bottom-2 left-2 flex items-center gap-1.5">
@@ -153,7 +152,7 @@
 							<div class="p-4 space-y-2">
 								<div class="flex items-start justify-between gap-2">
 									<h3 class="font-bold text-sm text-slate-900 dark:text-white group-hover:text-[#00EB79] transition-colors">
-										{m?.business_name || 'রেস্তোরাঁ'}
+										{m?.business_name || 'Restaurant'}
 									</h3>
 									{#if m?.rating_avg}
 										<div class="flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-700 text-xs font-bold shrink-0">

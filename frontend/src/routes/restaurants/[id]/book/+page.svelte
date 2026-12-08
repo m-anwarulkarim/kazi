@@ -96,43 +96,43 @@
     {
       id: "window",
       labelEn: "Window Seat",
-      labelBn: "জানালার পাশে",
+      labelBn: '',
       descEn: "Natural light & street view",
-      descBn: "আলো-বাতাস ও বাইরের ভিউ",
+      descBn: '',
       icon: Sun,
     },
     {
       id: "main_hall",
       labelEn: "Main Dining",
-      labelBn: "মেইন ডাইনিং",
+      labelBn: '',
       descEn: "Lively central ambiance",
-      descBn: "প্রাণবন্ত মূল হলরুম",
+      descBn: '',
       icon: UtensilsCrossed,
     },
     {
       id: "booth",
       labelEn: "Family Booth",
-      labelBn: "ফ্যামিলি বুথ",
+      labelBn: '',
       descEn: "Cozy seating for groups",
-      descBn: "পরিবার ও বন্ধুদের জন্য আরামদায়ক",
+      descBn: '',
       icon: Armchair,
     },
     {
       id: "quiet",
       labelEn: "Quiet Corner",
-      labelBn: "নিরিবিলি কোণা",
+      labelBn: '',
       descEn: "Private & peaceful spot",
-      descBn: "শান্ত ও প্রাইভেট পরিবেশ",
+      descBn: '',
       icon: VolumeX,
     },
   ];
 
   const occasionChips = [
-    { id: "Birthday", en: "Birthday", bn: "জন্মদিন" },
-    { id: "Anniversary", en: "Anniversary", bn: "বার্ষিকী" },
-    { id: "Business", en: "Business Meal", bn: "বিজনেস মিটিং" },
-    { id: "High Chair", en: "Baby High Chair", bn: "বেবি চেয়ার" },
-    { id: "Window View", en: "Window View", bn: "জানালার ভিউ" },
+    { id: "Birthday", en: "Birthday", bn: '' },
+    { id: "Anniversary", en: "Anniversary", bn: '' },
+    { id: "Business", en: "Business Meal", bn: '' },
+    { id: "High Chair", en: "Baby High Chair", bn: '' },
+    { id: "Window View", en: "Window View", bn: '' },
   ];
 
   let allTables = $derived(areas.flatMap((a) => a.tables || []));
@@ -475,7 +475,7 @@
                     : 'bg-slate-50 dark:bg-slate-800/70 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-emerald-500/50'}"
                 >
                   {formatNumber(n)}
-                  {isBn ? "জন" : ""}
+                  {""}
                 </button>
               {/each}
             </div>

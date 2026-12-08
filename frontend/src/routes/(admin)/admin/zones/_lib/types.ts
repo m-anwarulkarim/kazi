@@ -87,10 +87,10 @@ export const ZONE_TYPES: {
 	en: string;
 	color: string;
 }[] = [
-	{ value: 'area', bn: 'এলাকা', en: 'Area', color: '#10b981' },
-	{ value: 'district', bn: 'জেলা', en: 'District', color: '#3b82f6' },
-	{ value: 'micro_zone', bn: 'মাইক্রো জোন', en: 'Micro Zone', color: '#8b5cf6' },
-	{ value: 'delivery_hex', bn: 'হেক্স জোন', en: 'Delivery Hex', color: '#f59e0b' }
+	{ value: 'area', bn: '', en: 'Area', color: '#10b981' },
+	{ value: 'district', bn: '', en: 'District', color: '#3b82f6' },
+	{ value: 'micro_zone', bn: '', en: 'Micro Zone', color: '#8b5cf6' },
+	{ value: 'delivery_hex', bn: '', en: 'Delivery Hex', color: '#f59e0b' }
 ];
 
 export const CITY_CENTER_PRESETS: Record<string, [number, number]> = {

@@ -179,21 +179,12 @@
 						<div class="bg-violet-50 rounded-2xl p-3 flex items-start gap-2.5">
 							<Sparkles class="w-4 h-4 text-[#00EB79] mt-0.5 shrink-0" />
 							<div class="text-xs text-slate-600">
-								{#if i18n.isBangla}
-									<span class="font-bold text-[#00EB79]">AI টিপস:</span>
-									খাবারের ছবি তুলে
-									<button type="button" onclick={triggerImageUpload} class="font-bold text-[#00EB79] underline underline-offset-2">
-										ক্যামেরা আইকনে
-									</button>
-									দিন অথবা মাইক চেপে মুখে বলুন — AI খুঁজে দেবে!
-								{:else}
-									<span class="font-bold text-[#00EB79]">AI Tip:</span>
-									Tap the
-									<button type="button" onclick={triggerImageUpload} class="font-bold text-[#00EB79] underline underline-offset-2">
-										camera icon
-									</button>
-									to upload a dish photo or use the mic to search by voice!
-								{/if}
+								<span class="font-bold text-[#00EB79]">AI Tip:</span>
+								Tap the
+								<button type="button" onclick={triggerImageUpload} class="font-bold text-[#00EB79] underline underline-offset-2">
+									camera icon
+								</button>
+								to upload a dish photo or use the mic to search by voice!
 							</div>
 						</div>
 					</div>

@@ -84,23 +84,23 @@ export function riderStateLabel(state: RiderState, kind: EntityType, item: Dispa
 }
 
 const STATUS_LABELS: Record<string, { en: string; bn: string }> = {
-	pending: { en: 'Pending', bn: 'অপেক্ষমাণ' },
-	confirmed: { en: 'Confirmed', bn: 'কনফার্মড' },
-	preparing: { en: 'Preparing', bn: 'প্রস্তুত হচ্ছে' },
-	ready: { en: 'Ready', bn: 'প্রস্তুত' },
-	picked_up: { en: 'Picked up', bn: 'পিকআপ হয়েছে' },
-	on_the_way: { en: 'On the way', bn: 'পথে আছে' },
-	delivered: { en: 'Delivered', bn: 'ডেলিভারড' },
-	cancelled: { en: 'Cancelled', bn: 'বাতিল' },
-	refunded: { en: 'Refunded', bn: 'রিফান্ডেড' },
-	requested: { en: 'Requested', bn: 'অনুরোধ করা হয়েছে' },
-	accepted: { en: 'Accepted', bn: 'গৃহীত' },
-	driver_arriving: { en: 'Driver arriving', bn: 'ড্রাইভার আসছেন' },
-	in_progress: { en: 'In progress', bn: 'চলমান' },
-	completed: { en: 'Completed', bn: 'সম্পন্ন' },
-	placed: { en: 'Placed', bn: 'প্লেসড' },
-	rider_assigned: { en: 'Rider assigned', bn: 'রাইডার নির্ধারিত' },
-	in_transit: { en: 'In transit', bn: 'পথে আছে' }
+	pending: { en: 'Pending', bn: '' },
+	confirmed: { en: 'Confirmed', bn: '' },
+	preparing: { en: 'Preparing', bn: '' },
+	ready: { en: 'Ready', bn: '' },
+	picked_up: { en: 'Picked up', bn: '' },
+	on_the_way: { en: 'On the way', bn: '' },
+	delivered: { en: 'Delivered', bn: '' },
+	cancelled: { en: 'Cancelled', bn: '' },
+	refunded: { en: 'Refunded', bn: '' },
+	requested: { en: 'Requested', bn: '' },
+	accepted: { en: 'Accepted', bn: '' },
+	driver_arriving: { en: 'Driver arriving', bn: '' },
+	in_progress: { en: 'In progress', bn: '' },
+	completed: { en: 'Completed', bn: '' },
+	placed: { en: 'Placed', bn: '' },
+	rider_assigned: { en: 'Rider assigned', bn: '' },
+	in_transit: { en: 'In transit', bn: '' }
 };
 
 export function statusLabel(status?: string | null): string {

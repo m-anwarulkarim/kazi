@@ -70,8 +70,8 @@ func (w *DispatchWatcher) RunCashCheck(ctx context.Context) {
 		}
 		w.notifier.NotifyMany(ctx, admins, "ADMIN_CASH_ALERT",
 			"Rider holding cash",
-			fmt.Sprintf("%s — ৳%.2f প্রায় %d ঘণ্টা ধরে জমা দেননি। | has held ৳%.2f for about %d hours without depositing.",
-				r.Name, float64(r.Cash)/100, r.Hours, float64(r.Cash)/100, r.Hours),
+			fmt.Sprintf("%s has held BDT %.2f for about %d hours without depositing.",
+				r.Name, float64(r.Cash)/100, r.Hours),
 			map[string]interface{}{
 				"entity_type": "rider_cash", "entity_id": r.RiderID.String(),
 				"hours": r.Hours, "cash": r.Cash, "link": "/admin/finance",

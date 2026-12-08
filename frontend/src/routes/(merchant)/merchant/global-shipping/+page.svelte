@@ -62,10 +62,10 @@
 	const isBn = $derived(i18n.isBangla);
 
 	const shippingCategories = [
-		{ value: 'dry', label: 'Dry Goods', labelBn: 'শুকনো খাবার', icon: 'leaf' },
-		{ value: 'frozen', label: 'Frozen', labelBn: 'ফ্রোজেন', icon: 'snowflake' },
-		{ value: 'ambient', label: 'Ambient', labelBn: 'সাধারণ তাপমাত্রা', icon: 'flame' },
-		{ value: 'fragile', label: 'Fragile', labelBn: 'ভঙ্গুর', icon: 'shield' }
+		{ value: 'dry', label: 'Dry Goods', labelBn: '', icon: 'leaf' },
+		{ value: 'frozen', label: 'Frozen', labelBn: '', icon: 'snowflake' },
+		{ value: 'ambient', label: 'Ambient', labelBn: '', icon: 'flame' },
+		{ value: 'fragile', label: 'Fragile', labelBn: '', icon: 'shield' }
 	];
 
 	let filteredProducts = $derived(

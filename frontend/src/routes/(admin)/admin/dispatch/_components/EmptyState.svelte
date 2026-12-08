@@ -23,14 +23,14 @@
 	} = $props();
 
 	const NOUN: Record<VerticalTab, { en: string; bn: string }> = {
-		orders: { en: 'food orders', bn: 'ফুড অর্ডার' },
-		rides: { en: 'passenger rides', bn: 'প্যাসেঞ্জার রাইড' },
-		parcels: { en: 'parcels', bn: 'পার্সেল' }
+		orders: { en: 'food orders', bn: '' },
+		rides: { en: 'passenger rides', bn: '' },
+		parcels: { en: 'parcels', bn: '' }
 	};
 	const TAB_LABEL: Record<VerticalTab, { en: string; bn: string }> = {
-		orders: { en: 'Food Orders', bn: 'ফুড অর্ডার' },
-		rides: { en: 'Passenger Rides', bn: 'প্যাসেঞ্জার রাইডস' },
-		parcels: { en: 'Parcels', bn: 'পার্সেল' }
+		orders: { en: 'Food Orders', bn: '' },
+		rides: { en: 'Passenger Rides', bn: '' },
+		parcels: { en: 'Parcels', bn: '' }
 	};
 
 	let filterLabel = $derived.by(() => {
@@ -47,13 +47,13 @@
 	</div>
 	<p class="text-sm font-bold text-foreground">
 		{#if searchQuery.trim()}
-			{isBn ? `"${searchQuery}" এর জন্য কোনো ${NOUN[kind].bn} পাওয়া যায়নি` : `No ${NOUN[kind].en} found matching "${searchQuery}"`}
+			{`No ${NOUN[kind].en} found matching "${searchQuery}"`}
 		{:else if statusFilter === 'unassigned'}
 			{t('all_clear_nothing_is_waiting_for_a_rider')}
 		{:else if statusFilter !== 'all'}
-			{isBn ? `"${filterLabel}" ফিল্টারে কোনো ${NOUN[kind].bn} নেই` : `No ${NOUN[kind].en} under "${filterLabel}"`}
+			{`No ${NOUN[kind].en} under "${filterLabel}"`}
 		{:else}
-			{isBn ? `এখন কোনো ${NOUN[kind].bn} নেই।` : `No ${NOUN[kind].en} right now.`}
+			{`No ${NOUN[kind].en} right now.`}
 		{/if}
 	</p>
 	{#if searchQuery.trim() && others.length > 0}

@@ -10,9 +10,9 @@
   import { Leaf, Recycle, Clock, Sparkles } from "lucide-svelte";
 
   let isBn = $derived(i18n.isBangla);
-  const rescueBtnLabel = "রেসকিউ ব্যাগ রিজার্ভ করুন";
-  const rescueCatchErrorLabel = "রিজার্ভ করতে অনুগ্রহ করে লগইন করুন";
-  const co2SavedLabel = "সাশ্রয়";
+  const rescueBtnLabel = "Reserve Rescue Bag";
+  const rescueCatchErrorLabel = "Please log in to reserve";
+  const co2SavedLabel = "saved";
   let profile = $state<any>(null);
   let offers = $state<any[]>([]);
 

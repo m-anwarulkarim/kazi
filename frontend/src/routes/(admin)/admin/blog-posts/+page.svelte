@@ -128,7 +128,7 @@
 				toast.success(t('p4_toast_d1ee16a6'));
 				await loadPosts();
 			} else {
-				toast.error(res.error || res.message || 'মুছে ফেলা ব্যর্থ');
+				toast.error(res.error || res.message || 'Failed to delete');
 			}
 		} catch {
 			toast.error(t('p4_toast_8318fe76'));
@@ -140,10 +140,10 @@
 		try {
 			const res = await api.put(`/admin/blog/posts/${p.id}`, { status: next });
 			if (res.success) {
-				toast.success(next === 'published' ? 'পোস্ট পাবলিশ হয়েছে' : 'পোস্ট ড্রাফটে নেওয়া হয়েছে');
+				toast.success(next === 'published' ? 'Post published' : 'Post moved to draft');
 				await loadPosts();
 			} else {
-				toast.error(res.error || res.message || 'স্ট্যাটাস পরিবর্তন ব্যর্থ');
+				toast.error(res.error || res.message || 'Failed to update status');
 			}
 		} catch {
 			toast.error(t('p4_toast_9dc9acc6'));
@@ -157,7 +157,7 @@
 	onMount(loadPosts);
 </script>
 
-<svelte:head><title>ব্লগ পোস্ট | KAZI Admin</title></svelte:head>
+<svelte:head><title>Blog Posts | KAZI Admin</title></svelte:head>
 
 <div class="space-y-6">
 	<div class="flex items-center justify-between">
@@ -166,15 +166,15 @@
 				<BookOpen class="w-5 h-5" />
 			</div>
 			<div>
-				<h1 class="text-xl font-extrabold text-slate-900 tracking-tight">ব্লগ পোস্ট ম্যানেজমেন্ট</h1>
-				<p class="text-xs text-slate-500">আর্টিকেল তৈরি, সম্পাদনা ও পাবলিশ করুন</p>
+				<h1 class="text-xl font-extrabold text-slate-900 tracking-tight">Blog Post Management</h1>
+				<p class="text-xs text-slate-500">Create, edit, and publish articles</p>
 			</div>
 		</div>
 		<div class="flex items-center gap-2">
 			<a href="/admin/settings/blog">
 				<Button variant="outline" class="rounded-xl text-xs font-bold gap-1.5">
 					<ArrowLeft class="w-4 h-4" />
-					ব্লগ সেটিংস
+					Blog Settings
 				</Button>
 			</a>
 			<Button
@@ -182,7 +182,7 @@
 				class="bg-[#5B4DFF] hover:bg-[#4838F5] text-white rounded-xl text-xs font-bold gap-1.5 shadow-sm"
 			>
 				<Plus class="w-4 h-4" />
-				নতুন পোস্ট
+				New Post
 			</Button>
 		</div>
 	</div>
@@ -191,8 +191,8 @@
 		<Card class="rounded-2xl border-[#5B4DFF]/20 shadow-md">
 			<CardHeader class="pb-3">
 				<CardTitle class="text-sm font-bold text-slate-900 flex items-center justify-between">
-					<span>{editingId ? 'পোস্ট সম্পাদনা' : 'নতুন পোস্ট তৈরি করুন'}</span>
-					<button onclick={resetForm} class="text-slate-400 hover:text-slate-600" aria-label="বন্ধ করুন">
+					<span>{editingId ? 'Edit Post' : 'Create New Post'}</span>
+					<button onclick={resetForm} class="text-slate-400 hover:text-slate-600" aria-label="Close">
 						<X class="w-4 h-4" />
 					</button>
 				</CardTitle>
@@ -200,35 +200,35 @@
 			<CardContent class="space-y-4">
 				<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
 					<div class="space-y-1.5">
-						<label for="bp-title" class="text-xs font-bold text-slate-700">শিরোনাম *</label>
-						<Input id="bp-title" bind:value={form.title} placeholder="পোস্টের শিরোনাম" class="rounded-xl text-sm" />
+						<label for="bp-title" class="text-xs font-bold text-slate-700">Title *</label>
+						<Input id="bp-title" bind:value={form.title} placeholder="Post title" class="rounded-xl text-sm" />
 					</div>
 					<div class="space-y-1.5">
-						<label for="bp-slug" class="text-xs font-bold text-slate-700">স্লাগ (ফাঁকা রাখলে অটো তৈরি হবে)</label>
+						<label for="bp-slug" class="text-xs font-bold text-slate-700">Slug (auto-generated if left blank)</label>
 						<Input id="bp-slug" bind:value={form.slug} placeholder="my-first-post" class="rounded-xl text-sm" />
 					</div>
 					<div class="space-y-1.5">
-						<label for="bp-cover" class="text-xs font-bold text-slate-700">কভার ইমেজ URL</label>
+						<label for="bp-cover" class="text-xs font-bold text-slate-700">Cover Image URL</label>
 						<Input id="bp-cover" bind:value={form.cover_image_url} placeholder="https://..." class="rounded-xl text-sm" />
 					</div>
 					<div class="space-y-1.5">
-						<label for="bp-author" class="text-xs font-bold text-slate-700">লেখকের নাম (ফাঁকা রাখলে ডিফল্ট)</label>
+						<label for="bp-author" class="text-xs font-bold text-slate-700">Author Name (defaults if left blank)</label>
 						<Input id="bp-author" bind:value={form.author_name} placeholder="KAZI Editorial Team" class="rounded-xl text-sm" />
 					</div>
 					<div class="space-y-1.5 md:col-span-2">
-						<label for="bp-excerpt" class="text-xs font-bold text-slate-700">সারসংক্ষেপ</label>
-						<textarea id="bp-excerpt" bind:value={form.excerpt} rows="2" placeholder="তালিকায় দেখানো ছোট বিবরণ" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30"></textarea>
+						<label for="bp-excerpt" class="text-xs font-bold text-slate-700">Excerpt</label>
+						<textarea id="bp-excerpt" bind:value={form.excerpt} rows="2" placeholder="Short summary shown in listings" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30"></textarea>
 					</div>
 					<div class="space-y-1.5 md:col-span-2">
-						<label for="bp-content" class="text-xs font-bold text-slate-700">কনটেন্ট * (সাধারণ HTML ব্যবহার করা যাবে)</label>
-						<textarea id="bp-content" bind:value={form.content} rows="12" placeholder="<p>আপনার আর্টিকেল...</p>" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30"></textarea>
+						<label for="bp-content" class="text-xs font-bold text-slate-700">Content * (basic HTML supported)</label>
+						<textarea id="bp-content" bind:value={form.content} rows="12" placeholder="<p>Your article...</p>" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30"></textarea>
 					</div>
 					<div class="space-y-1.5">
-						<label for="bp-mt" class="text-xs font-bold text-slate-700">SEO মেটা টাইটেল</label>
+						<label for="bp-mt" class="text-xs font-bold text-slate-700">SEO Meta Title</label>
 						<Input id="bp-mt" bind:value={form.meta_title} class="rounded-xl text-sm" />
 					</div>
 					<div class="space-y-1.5">
-						<label for="bp-md" class="text-xs font-bold text-slate-700">SEO মেটা বিবরণ</label>
+						<label for="bp-md" class="text-xs font-bold text-slate-700">SEO Meta Description</label>
 						<Input id="bp-md" bind:value={form.meta_description} class="rounded-xl text-sm" />
 					</div>
 				</div>
@@ -236,26 +236,26 @@
 				<div class="flex flex-wrap items-center gap-5">
 					<label class="flex items-center gap-2 cursor-pointer">
 						<input type="checkbox" checked={form.status === 'published'} onchange={(e) => (form.status = e.currentTarget.checked ? 'published' : 'draft')} class="w-4 h-4 rounded border-slate-300 text-[#5B4DFF]" />
-						<span class="text-xs font-bold text-slate-700">পাবলিশ করুন</span>
+						<span class="text-xs font-bold text-slate-700">Publish</span>
 					</label>
 					<label class="flex items-center gap-2 cursor-pointer">
 						<input type="checkbox" bind:checked={form.is_featured} class="w-4 h-4 rounded border-slate-300 text-[#5B4DFF]" />
-						<span class="text-xs font-bold text-slate-700">ফিচার্ড</span>
+						<span class="text-xs font-bold text-slate-700">Featured</span>
 					</label>
 				</div>
 
 				{#if form.cover_image_url}
 					<div class="rounded-xl overflow-hidden border border-slate-200 max-w-xs">
-						<img src={form.cover_image_url} alt="প্রিভিউ" class="w-full h-32 object-cover" />
+						<img src={form.cover_image_url} alt="Preview" class="w-full h-32 object-cover" />
 					</div>
 				{/if}
 
 				<div class="flex items-center gap-3 pt-2">
 					<Button onclick={savePost} disabled={saving} class="bg-[#5B4DFF] hover:bg-[#4838F5] text-white rounded-xl text-xs font-bold gap-1.5">
 						<Save class="w-3.5 h-3.5" />
-						{saving ? 'সংরক্ষণ হচ্ছে...' : editingId ? 'আপডেট করুন' : 'তৈরি করুন'}
+						{saving ? 'Saving...' : editingId ? 'Update' : 'Create'}
 					</Button>
-					<Button variant="outline" onclick={resetForm} class="rounded-xl text-xs font-bold">বাতিল</Button>
+					<Button variant="outline" onclick={resetForm} class="rounded-xl text-xs font-bold">Cancel</Button>
 				</div>
 			</CardContent>
 		</Card>
@@ -266,24 +266,24 @@
 			{#if loading}
 				<div class="p-12 text-center">
 					<div class="w-8 h-8 border-3 border-[#5B4DFF] border-t-transparent rounded-full animate-spin mx-auto"></div>
-					<p class="text-xs text-slate-500 mt-3">পোস্ট লোড হচ্ছে...</p>
+					<p class="text-xs text-slate-500 mt-3">Loading posts...</p>
 				</div>
 			{:else if posts.length === 0}
 				<div class="p-12 text-center space-y-3">
 					<BookOpen class="w-12 h-12 text-slate-300 mx-auto" />
-					<h3 class="font-bold text-slate-700 text-sm">কোনো পোস্ট নেই</h3>
-					<p class="text-xs text-slate-400">প্রথম ব্লগ আর্টিকেল তৈরি করুন</p>
+					<h3 class="font-bold text-slate-700 text-sm">No posts yet</h3>
+					<p class="text-xs text-slate-400">Create your first blog article</p>
 				</div>
 			{:else}
 				<Table.Root>
 					<Table.Header>
 						<Table.Row class="bg-slate-50/80">
-							<Table.Head class="text-xs font-bold text-slate-600">কভার</Table.Head>
-							<Table.Head class="text-xs font-bold text-slate-600">শিরোনাম</Table.Head>
-							<Table.Head class="text-xs font-bold text-slate-600">লেখক</Table.Head>
-							<Table.Head class="text-xs font-bold text-slate-600 text-center">স্ট্যাটাস</Table.Head>
-							<Table.Head class="text-xs font-bold text-slate-600">পাবলিশ তারিখ</Table.Head>
-							<Table.Head class="text-xs font-bold text-slate-600 text-right">অ্যাকশন</Table.Head>
+							<Table.Head class="text-xs font-bold text-slate-600">Cover</Table.Head>
+							<Table.Head class="text-xs font-bold text-slate-600">Title</Table.Head>
+							<Table.Head class="text-xs font-bold text-slate-600">Author</Table.Head>
+							<Table.Head class="text-xs font-bold text-slate-600 text-center">Status</Table.Head>
+							<Table.Head class="text-xs font-bold text-slate-600">Published Date</Table.Head>
+							<Table.Head class="text-xs font-bold text-slate-600 text-right">Actions</Table.Head>
 						</Table.Row>
 					</Table.Header>
 					<Table.Body>
@@ -309,9 +309,9 @@
 								</Table.Cell>
 								<Table.Cell class="text-xs text-slate-600">{p.author_name || '—'}</Table.Cell>
 								<Table.Cell class="text-center">
-									<button onclick={() => toggleStatus(p)} class="cursor-pointer" title="স্ট্যাটাস পরিবর্তন করুন">
+									<button onclick={() => toggleStatus(p)} class="cursor-pointer" title="Toggle status">
 										<Badge class="{p.status === 'published' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-100 text-slate-500 border-slate-200'} text-[10px] font-bold">
-											{p.status === 'published' ? 'পাবলিশড' : 'ড্রাফট'}
+											{p.status === 'published' ? 'Published' : 'Draft'}
 										</Badge>
 									</button>
 								</Table.Cell>
@@ -319,14 +319,14 @@
 								<Table.Cell class="text-right">
 									<div class="flex items-center justify-end gap-1.5">
 										{#if p.status === 'published'}
-											<a href="/blog/{p.slug}" target="_blank" rel="noopener" class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-[#5B4DFF] hover:text-white text-slate-600 flex items-center justify-center transition-colors" title="দেখুন">
+											<a href="/blog/{p.slug}" target="_blank" rel="noopener" class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-[#5B4DFF] hover:text-white text-slate-600 flex items-center justify-center transition-colors" title="View">
 												<ExternalLink class="w-3.5 h-3.5" />
 											</a>
 										{/if}
-										<button onclick={() => startEdit(p)} class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-[#5B4DFF] hover:text-white text-slate-600 flex items-center justify-center transition-colors" title="সম্পাদনা">
+										<button onclick={() => startEdit(p)} class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-[#5B4DFF] hover:text-white text-slate-600 flex items-center justify-center transition-colors" title="Edit">
 											<Pencil class="w-3.5 h-3.5" />
 										</button>
-										<button onclick={() => deletePost(p.id)} class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-rose-500 hover:text-white text-slate-600 flex items-center justify-center transition-colors" title="মুছে ফেলুন">
+										<button onclick={() => deletePost(p.id)} class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-rose-500 hover:text-white text-slate-600 flex items-center justify-center transition-colors" title="Delete">
 											<Trash2 class="w-3.5 h-3.5" />
 										</button>
 									</div>

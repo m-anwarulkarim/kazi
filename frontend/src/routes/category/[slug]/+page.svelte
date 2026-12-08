@@ -71,16 +71,10 @@
   );
   let backLabel = $derived(
     vertical === "mart"
-      ? isBn
-        ? "টার্বো মার্ট"
-        : "Turbo Mart"
+      ? "Turbo Mart"
       : vertical === "pharmacy"
-        ? isBn
-          ? "ফার্মেসি"
-          : "Pharmacy"
-        : isBn
-          ? "ফুড"
-          : "Food",
+        ? "Pharmacy"
+        : "Food",
   );
 
   let loading = $state(true);
@@ -345,9 +339,7 @@
       1,
     );
     toast.success(
-      isBn
-        ? `${labelOf(p)} কার্টে যোগ হয়েছে`
-        : `${labelOf(p)} added to cart`,
+      `${labelOf(p)} added to cart`,
     );
   }
 </script>
@@ -463,7 +455,7 @@
           {labelOf(category) || slug}
         </h1>
         <p class="text-xs text-slate-500 dark:text-slate-400">
-          {formatNumber(visibleProducts.length)} {isBn ? "টি প্রোডাক্ট পাওয়া গেছে" : "products available"}
+          {formatNumber(visibleProducts.length)} {"products available"}
         </p>
       </div>
 
@@ -471,7 +463,7 @@
         <div class="w-full sm:w-72 md:w-80">
           <SearchField
             bind:value={searchQuery}
-            placeholder={isBn ? "প্রোডাক্ট বা রেস্টুরেন্ট খুঁজুন..." : "Search products or restaurants..."}
+            placeholder={"Search products or restaurants..."}
             onclear={() => (searchQuery = "")}
           />
         </div>
@@ -480,10 +472,10 @@
           bind:value={sortBy}
           class="h-10 px-3 rounded-xl text-xs font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200"
         >
-          <option value="recommended">{isBn ? "প্রস্তাবিত" : "Recommended"}</option>
-          <option value="price_asc">{isBn ? "দাম: কম থেকে বেশি" : "Price: Low to High"}</option>
-          <option value="price_desc">{isBn ? "দাম: বেশি থেকে কম" : "Price: High to Low"}</option>
-          <option value="rating">{isBn ? "সর্বোচ্চ রেটিং" : "Highest Rated"}</option>
+          <option value="recommended">{"Recommended"}</option>
+          <option value="price_asc">{"Price: Low to High"}</option>
+          <option value="price_desc">{"Price: High to Low"}</option>
+          <option value="rating">{"Highest Rated"}</option>
         </select>
 
         <DynamicCatalogFilterButton
@@ -509,13 +501,9 @@
           <PackageOpen class="w-4 h-4 text-emerald-600 dark:text-[#00EB79] shrink-0" />
           <p class="text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-200">
             {#if hasActiveSearchOrFilter}
-              {isBn
-                ? "আপনার ফিল্টার অনুযায়ী এই ক্যাটাগরিতে কোনো প্রোডাক্ট পাওয়া যায়নি।"
-                : "No products match your current filter in this category."}
+              {"No products match your current filter in this category."}
             {:else}
-              {isBn
-                ? `"${labelOf(category) || slug}" ক্যাটাগরিতে এখনো কোনো প্রোডাক্ট যুক্ত হয়নি — নিচে আমাদের অন্যান্য জনপ্রিয় প্রোডাক্টগুলো দেখুন।`
-                : `No products in "${labelOf(category) || slug}" yet — explore our other popular products below.`}
+              {`No products in "${labelOf(category) || slug}" yet — explore our other popular products below.`}
             {/if}
           </p>
         </div>
@@ -530,7 +518,7 @@
             }}
             class="h-7 px-3 rounded-lg bg-[#00EB79] text-[#04110D] text-[11px] font-black cursor-pointer shrink-0"
           >
-            {isBn ? "ফিল্টার রিসেট" : "Reset"}
+            {"Reset"}
           </button>
         {/if}
       </div>
@@ -552,7 +540,7 @@
               {/if}
               {#if p.offers_delivery === false}
                 <span class="absolute bottom-2 left-2 px-2 py-0.5 rounded-md bg-amber-500 text-slate-950 text-[10px] font-black">
-                  {isBn ? "শুধু কালেকশন" : "Collection Only"}
+                  {"Collection Only"}
                 </span>
               {/if}
             </a>
@@ -572,7 +560,7 @@
                 {/if}
                 {#if p.allergens && p.allergens.length > 0}
                   <p class="text-[10px] text-amber-700 dark:text-amber-300">
-                    <strong class="font-extrabold">{isBn ? "অ্যালার্জেন নোট:" : "Allergen Note:"}</strong>
+                    <strong class="font-extrabold">{"Allergen Note:"}</strong>
                     {p.allergens.join(", ")}
                   </p>
                 {/if}
@@ -608,7 +596,7 @@
                   class="h-8 px-3 rounded-xl bg-[#00EB79] hover:bg-[#00d66c] text-[#04110D] text-xs font-black inline-flex items-center gap-1 cursor-pointer transition-colors"
                 >
                   <Plus class="w-3.5 h-3.5" />
-                  <span>{isBn ? "কার্ট" : "Add"}</span>
+                  <span>{"Add"}</span>
                 </button>
               </div>
             </div>
@@ -624,10 +612,10 @@
           <div>
             <h2 class="text-base sm:text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
               <Sparkles class="w-4 h-4 text-emerald-500" />
-              {isBn ? "অন্যান্য জনপ্রিয় প্রোডাক্ট দেখুন" : "More Products to Explore"}
+              {"More Products to Explore"}
             </h2>
             <p class="text-xs text-slate-500 dark:text-slate-400">
-              {isBn ? "অন্যান্য ক্যাটাগরি থেকে আরও পছন্দের আইটেম" : "Discover more popular items across other categories"}
+              {"Discover more popular items across other categories"}
             </p>
           </div>
         </div>
@@ -676,7 +664,7 @@
                     class="h-8 px-3 rounded-xl bg-slate-900 dark:bg-[#00EB79] text-white dark:text-[#04110D] text-xs font-black inline-flex items-center gap-1 cursor-pointer"
                   >
                     <Plus class="w-3.5 h-3.5" />
-                    <span>{isBn ? "কার্ট" : "Add"}</span>
+                    <span>{"Add"}</span>
                   </button>
                 </div>
               </div>

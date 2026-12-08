@@ -600,8 +600,7 @@ func (s *logisticsService) notifyDriverOfOffer(ctx context.Context, offer *Dispa
 	}
 
 	title := "New Delivery Offer!"
-	body := fmt.Sprintf("%s থেকে ডেলিভারি (৳%d) | দূরত্ব: %s | %d সেকেন্ডে গ্রহণ করুন! | Delivery from %s (৳%d) | Distance: %s | Accept within %ds!",
-		merchantName, amountBDT, distText, DispatchOfferTTLSeconds,
+	body := fmt.Sprintf("Delivery from %s (BDT %d) | Distance: %s | Accept within %ds!",
 		merchantName, amountBDT, distText, DispatchOfferTTLSeconds)
 
 	// Get driver's user_id
@@ -693,7 +692,7 @@ type CompositeETA struct {
 	HandoverBuffer       int    `json:"handover_buffer_minutes"`
 	TotalMinutes         int    `json:"total_minutes"`
 	ETARange             string `json:"eta_range"`    // e.g. "25-35 min"
-	ETARangeBn           string `json:"eta_range_bn"` // e.g. "২৫-৩৫ মিনিট"
+	ETARangeBn           string `json:"eta_range_bn"` // localized ETA range
 }
 
 // CalculateCompositeETA computes the full delivery ETA from all legs.
@@ -752,7 +751,7 @@ func (s *logisticsService) CalculateCompositeETA(
 	upper := totalMinutes + 5
 
 	etaRange := fmt.Sprintf("%d-%d min", lower, upper)
-	etaRangeBn := fmt.Sprintf("%s-%s মিনিট", toBengaliDigits(lower), toBengaliDigits(upper))
+	etaRangeBn := ""
 
 	return &CompositeETA{
 		PrepMinutes:          prepMinutes,
@@ -763,21 +762,6 @@ func (s *logisticsService) CalculateCompositeETA(
 		ETARange:             etaRange,
 		ETARangeBn:           etaRangeBn,
 	}, nil
-}
-
-// toBengaliDigits converts an integer to Bengali numeral string.
-func toBengaliDigits(n int) string {
-	bengaliDigits := []rune{'০', '১', '২', '৩', '৪', '৫', '৬', '৭', '৮', '৯'}
-	s := fmt.Sprintf("%d", n)
-	var result strings.Builder
-	for _, c := range s {
-		if c >= '0' && c <= '9' {
-			result.WriteRune(bengaliDigits[c-'0'])
-		} else {
-			result.WriteRune(c)
-		}
-	}
-	return result.String()
 }
 
 // ── GetPendingDispatchOffer returns any active offer for a driver ────

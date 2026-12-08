@@ -88,12 +88,12 @@
 	let busyPass = $state(false);
 
 	const STATUS_LABELS: Record<string, { en: string; bn: string; cls: string }> = {
-		scheduled: { en: 'Scheduled Today', bn: 'আজ শিডিউল আছে', cls: 'bg-sky-500/15 text-sky-500 border-sky-500/30' },
-		picked_up: { en: 'Picked Up (In Cab)', bn: 'পিকআপ সম্পন্ন (গাড়িতে)', cls: 'bg-amber-500/15 text-amber-500 border-amber-500/30' },
-		arrived_school: { en: 'Safe at School Gate', bn: 'স্কুল গেটে নিরাপদে পৌঁছেছে', cls: 'bg-emerald-500/15 text-emerald-500 border-emerald-500/30' },
-		departed_school: { en: 'Leaving School', bn: 'স্কুল থেকে রওনা হয়েছে', cls: 'bg-indigo-500/15 text-indigo-500 border-indigo-500/30' },
-		dropped_home: { en: 'Dropped Safely Home', bn: 'বাসায় নিরাপদে পৌঁছেছে', cls: 'bg-emerald-500/15 text-emerald-500 border-emerald-500/30' },
-		absent: { en: 'Marked Absent Today', bn: 'আজ অনুপস্থিত (ছুটি)', cls: 'bg-rose-500/15 text-rose-500 border-rose-500/30' }
+		scheduled: { en: 'Scheduled Today', bn: '', cls: 'bg-sky-500/15 text-sky-500 border-sky-500/30' },
+		picked_up: { en: 'Picked Up (In Cab)', bn: '', cls: 'bg-amber-500/15 text-amber-500 border-amber-500/30' },
+		arrived_school: { en: 'Safe at School Gate', bn: '', cls: 'bg-emerald-500/15 text-emerald-500 border-emerald-500/30' },
+		departed_school: { en: 'Leaving School', bn: '', cls: 'bg-indigo-500/15 text-indigo-500 border-indigo-500/30' },
+		dropped_home: { en: 'Dropped Safely Home', bn: '', cls: 'bg-emerald-500/15 text-emerald-500 border-emerald-500/30' },
+		absent: { en: 'Marked Absent Today', bn: '', cls: 'bg-rose-500/15 text-rose-500 border-rose-500/30' }
 	};
 
 	let filteredSchools = $derived.by(() => {
@@ -429,9 +429,9 @@
 					{#if todayLog.status !== 'absent'}
 						<div class="flex flex-wrap gap-1.5 pt-1">
 							{#each [
-								{ key: 'picked_up', bn: 'ভ্যানে উঠেছে', en: 'Picked Up' },
-								{ key: 'arrived_school', bn: 'স্কুল গেটে পৌঁছেছে', en: 'At School Gate' },
-								{ key: 'dropped_home', bn: 'বাসায় ফিরেছে', en: 'Dropped Home' }
+								{ key: 'picked_up', bn: '', en: 'Picked Up' },
+								{ key: 'arrived_school', bn: '', en: 'At School Gate' },
+								{ key: 'dropped_home', bn: '', en: 'Dropped Home' }
 							] as step (step.key)}
 								<button
 									type="button"
@@ -466,9 +466,9 @@
 
 					<div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
 						{#each [
-							{ id: 'weekly', titleEn: 'Weekly Pass', titleBn: 'সাপ্তাহিক পাস', minor: 125000, subEn: '7 days · Round trip', subBn: '৭ দিন · যাওয়া-আসা' },
-							{ id: 'monthly', titleEn: 'Monthly Pass', titleBn: 'মাসিক পাস (জনপ্রিয়)', minor: 450000, subEn: '30 days · Priority driver', subBn: '৩০ দিন · নির্ধারিত ড্রাইভার' },
-							{ id: 'term', titleEn: 'Term Pass (3m)', titleBn: 'টার্ম পাস (৩ মাস)', minor: 1200000, subEn: '90 days · Best savings', subBn: '৯০ দিন · সর্বোচ্চ সাশ্রয়' }
+							{ id: 'weekly', titleEn: 'Weekly Pass', titleBn: 'Weekly Pass', minor: 125000, subEn: '7 days · Round trip', subBn: '7 days · Round trip' },
+							{ id: 'monthly', titleEn: 'Monthly Pass', titleBn: 'Monthly Pass', minor: 450000, subEn: '30 days · Priority driver', subBn: '30 days · Priority driver' },
+							{ id: 'term', titleEn: 'Term Pass (3m)', titleBn: 'Term Pass (3m)', minor: 1200000, subEn: '90 days · Best savings', subBn: '90 days · Best savings' }
 						] as plan (plan.id)}
 							{@const isActive = transportPass?.plan_type === plan.id && transportPass?.status === 'active'}
 							<button

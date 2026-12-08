@@ -20,24 +20,24 @@
 								<div>
 									<h2 class="text-base sm:text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
 										<Gift class="w-5 h-5 text-amber-500" />
-										<span>পয়েন্ট ও রিওয়ার্ড</span>
+										<span>Points & Rewards</span>
 									</h2>
-									<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">প্রতিটি অর্ডারে পয়েন্ট অর্জন করুন এবং খাবার অর্ডারে ডিসকাউন্ট নিন।</p>
+									<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Earn points on every order and redeem them for food discounts.</p>
 								</div>
 
 								<div class="text-right">
-									<div class="text-2xl font-black text-amber-500">৪৫০ পয়েন্ট</div>
-									<span class="text-[10px] text-slate-400 font-bold">ব্যালেন্স সমমূল্য ৳৪৫</span>
+									<div class="text-2xl font-black text-amber-500">450 Points</div>
+									<span class="text-[10px] text-slate-400 font-bold">Equivalent value ৳45</span>
 								</div>
 							</div>
 
 							<div class="p-4 rounded-2xl bg-amber-50/60 dark:bg-amber-950/20 border border-amber-300/30 text-xs text-slate-700 dark:text-slate-300 space-y-2">
 								<div class="font-bold text-amber-800 dark:text-amber-400 flex items-center gap-1.5">
 									<Sparkles class="w-4 h-4" />
-									<span>পয়েন্ট অর্জনের নিয়ম:</span>
+									<span>How to earn points:</span>
 								</div>
 								<p class="text-slate-600 dark:text-slate-400 leading-relaxed">
-									প্রতি ৳১০০ অর্ডারে আপনি পাবেন ১০ পয়েন্ট। ৫০০ পয়েন্ট জমা হলে পরবর্তী অর্ডারে সরাসরি ৳৫০ ফ্ল্যাট ডিসকাউন্ট ভাউচারে কনভার্ট করতে পারবেন।
+									Earn 10 points for every ৳100 spent. Once you collect 500 points, convert them into a ৳50 flat discount voucher for your next order.
 								</p>
 							</div>
 						</div>

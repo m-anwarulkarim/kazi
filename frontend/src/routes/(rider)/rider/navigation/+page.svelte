@@ -204,12 +204,6 @@
 	);
 
 	function trafficText(res: ETARes): string {
-		if (i18n.isBangla) {
-			if (res.traffic_label_bn) return res.traffic_label_bn;
-			if (res.traffic_level === 'heavy') return 'তীব্র যানজট';
-			if (res.traffic_level === 'moderate') return 'মাঝারি ট্রাফিক';
-			return 'স্বাভাবিক ট্রাফিক';
-		}
 		if (res.traffic_label) return res.traffic_label;
 		if (res.traffic_level === 'heavy') return 'Heavy Traffic';
 		if (res.traffic_level === 'moderate') return 'Moderate Traffic';

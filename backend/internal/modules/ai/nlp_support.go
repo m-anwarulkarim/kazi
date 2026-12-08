@@ -64,7 +64,7 @@ func (s *AIService) NLPSearch(ctx context.Context, query string, lat, lng float6
 			Intent:      NLPSearchIntent{CleanQuery: ""},
 			Merchants:   []NLPMerchantHit{},
 			Products:    []NLPProductHit{},
-			Explanation: "please কোনো food or রেস্টুরেন্টের name লিখুন।",
+			Explanation: "Please enter a food item or restaurant name.",
 		}, nil
 	}
 
@@ -98,7 +98,7 @@ func (s *AIService) NLPSearch(ctx context.Context, query string, lat, lng float6
 	// 2. Extract semantic intent via AI
 	intent := NLPSearchIntent{
 		CleanQuery:  cleanQuery,
-		Explanation: fmt.Sprintf("'%s' এর for top ফলাফলসমূহ", cleanQuery),
+		Explanation: fmt.Sprintf("Top results for '%s'", cleanQuery),
 	}
 
 	modelName := "fallback"
@@ -248,17 +248,14 @@ func (s *AIService) HandleSupportChat(ctx context.Context, userID uuid.UUID, mes
 	}
 	cleanMsg := strings.TrimSpace(message)
 	if cleanMsg == "" {
-		reply := "আসসালামু আলাইকুম! KAZI কাস্টমার কেয়ারে আপনাকে স্বাগতম। your order or কোনো problem সম্পর্কে বলুন — আমি Help করছি।"
-		if lang == "en" {
-			reply = "Welcome to KAZI Customer Care! Please describe your order issue or query — I'm here to assist 24/7."
-		}
+		reply := "Welcome to KAZI Customer Care! Please describe your order issue or query — I'm here to assist 24/7."
 		return &SupportChatResponse{
 			Reply: reply,
 			Suggestions: []string{
-				"my order where?",
-				"দেরি হচ্ছে why?",
-				"refund পলিসি কী?",
-				"সাপোর্ট চ্যাট খুলুন",
+				"Where is my order?",
+				"Why is it delayed?",
+				"What is the refund policy?",
+				"Open support chat",
 			},
 		}, nil
 	}
@@ -283,7 +280,7 @@ func (s *AIService) HandleSupportChat(ctx context.Context, userID uuid.UUID, mes
 		if len(recentOrders) > 0 {
 			var sb strings.Builder
 			for _, o := range recentOrders {
-				sb.WriteString(fmt.Sprintf("order #%s (status: %s, পরিমাণ: ৳%d); ", o.OrderNumber, o.Status, o.TotalAmount/100))
+				sb.WriteString(fmt.Sprintf("Order #%s (status: %s, amount: BDT %d); ", o.OrderNumber, o.Status, o.TotalAmount/100))
 			}
 			orderContextStr = sb.String()
 		}
@@ -291,7 +288,7 @@ func (s *AIService) HandleSupportChat(ctx context.Context, userID uuid.UUID, mes
 
 	// Determine if user wants human escalation or ticket
 	lowerMsg := strings.ToLower(cleanMsg)
-	isTicketIntent := containsAny(lowerMsg, []string{"টিকেট", "টিকিট", "অভিযোগ", "complaint", "ticket", "মানুষের সাথে কথা", "কথা বলতে চাই", "agent", "human"})
+	isTicketIntent := containsAny(lowerMsg, []string{"complaint", "ticket", "agent", "human", "support"})
 
 	// System prompt for Support AI
 	sysPrompt := fmt.Sprintf(`You are KAZI Care, the 24/7 empathetic Customer Support AI Assistant for KAZI SuperApp delivery platform in Bangladesh.
@@ -313,10 +310,7 @@ Tone: Respectful, reassuring, and concise. Reply in Bengali if user asks in Beng
 		}(),
 	)
 
-	reply := "your বার্তার for ধন্যবাদ। আমাদের টিম সার্বক্ষণিক your সেবায় নিয়োজিত। বিস্তারিত কোনো problem হলে please আমাদের সাপোর্ট চ্যাট তৈরি please।"
-	if lang == "en" {
-		reply = "Thank you for reaching out. If you are experiencing an order issue, please open a support ticket and our team will resolve it swiftly."
-	}
+	reply := "Thank you for reaching out. If you are experiencing an order issue, please open a support ticket and our team will resolve it swiftly."
 
 	supportStart := time.Now()
 	modelName := "fallback"
@@ -358,10 +352,10 @@ Tone: Respectful, reassuring, and concise. Reply in Bengali if user asks in Beng
 		Reply:        reply,
 		OrderContext: orderContextStr,
 		Suggestions: []string{
-			"order ট্র্যাক please",
-			"refund পলিসি",
-			"সাপোর্ট চ্যাট ফর্ম",
-			"অন্য problem",
+			"Track order",
+			"Refund policy",
+			"Support chat form",
+			"Other issue",
 		},
 	}
 

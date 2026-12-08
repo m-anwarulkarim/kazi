@@ -30,7 +30,7 @@ type fpSlot struct {
 func (h *Handler) fpMerchantParam(w http.ResponseWriter, r *http.Request) (uuid.UUID, bool) {
 	raw := strings.TrimSpace(chi.URLParam(r, "id"))
 	if raw == "" {
-		fpBad("invalid_merchant", "Restaurant is required", "রেস্টুরেন্ট আইডি দিন").write(w)
+		fpBad("invalid_merchant", "Restaurant is required", "").write(w)
 		return uuid.Nil, false
 	}
 	mid, err := uuid.Parse(raw)
@@ -44,7 +44,7 @@ func (h *Handler) fpMerchantParam(w http.ResponseWriter, r *http.Request) (uuid.
 			return parsed, true
 		}
 	}
-	fpBad("invalid_merchant", "Invalid restaurant", "রেস্টুরেন্ট সঠিক নয়").write(w)
+	fpBad("invalid_merchant", "Invalid restaurant", "").write(w)
 	return uuid.Nil, false
 }
 
@@ -92,7 +92,7 @@ func (h *Handler) DineInAvailability(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	var exists int64
 	if err := h.db.WithContext(ctx).Raw(`SELECT COUNT(*) FROM merchants WHERE id = ?`, mid).Scan(&exists).Error; err != nil || exists == 0 {
-		(&fpError{Status: http.StatusNotFound, Code: "not_found", En: "Restaurant not found", Bn: "রেস্টুরেন্ট পাওয়া যায়নি"}).write(w)
+		(&fpError{Status: http.StatusNotFound, Code: "not_found", En: "Restaurant not found", Bn: ""}).write(w)
 		return
 	}
 	s, err := h.fpLoadSettings(ctx, mid)
@@ -107,7 +107,7 @@ func (h *Handler) DineInAvailability(w http.ResponseWriter, r *http.Request) {
 	if d := strings.TrimSpace(r.URL.Query().Get("date")); d != "" {
 		parsed, err := time.ParseInLocation("2006-01-02", d, loc)
 		if err != nil {
-			fpBad("invalid_date", "Date must be YYYY-MM-DD", "তারিখ YYYY-MM-DD আকারে দিন").write(w)
+			fpBad("invalid_date", "Date must be YYYY-MM-DD", "").write(w)
 			return
 		}
 		day = parsed
@@ -197,7 +197,7 @@ func (h *Handler) DineInPublicFloor(w http.ResponseWriter, r *http.Request) {
 	}
 	if !s.Enabled || !s.AllowTableChoice {
 		(&fpError{Status: http.StatusForbidden, Code: "table_choice_off", En: "This restaurant assigns tables for you",
-			Bn: "এই রেস্টুরেন্ট নিজেই আপনার টেবিল ঠিক করে দেয়"}).write(w)
+			Bn: ""}).write(w)
 		return
 	}
 	timeStr := strings.TrimSpace(r.URL.Query().Get("time"))
@@ -262,7 +262,7 @@ func (h *Handler) DineInTableByCode(w http.ResponseWriter, r *http.Request) {
 	}
 	code := strings.TrimSpace(r.URL.Query().Get("code"))
 	if code == "" {
-		fpBad("invalid_code", "Table code is required", "টেবিল কোড দিতে হবে").write(w)
+		fpBad("invalid_code", "Table code is required", "").write(w)
 		return
 	}
 
@@ -283,7 +283,7 @@ func (h *Handler) DineInTableByCode(w http.ResponseWriter, r *http.Request) {
 		LEFT JOIN merchant_booking_settings mbs ON mbs.merchant_id = dt.merchant_id
 		WHERE dt.merchant_id = ? AND dt.code = ? AND dt.is_active`, mid, code).Scan(&out).Error
 	if err != nil || out.TableID == uuid.Nil {
-		fpBad("table_not_found", "Table not found", "টেবিল পাওয়া যায়নি").write(w)
+		fpBad("table_not_found", "Table not found", "").write(w)
 		return
 	}
 	response.Success(w, http.StatusOK, "Table found", out)
@@ -319,30 +319,30 @@ func (h *Handler) fpReserve(ctx context.Context, mid uuid.UUID, in fpReserveInpu
 	s, err := h.fpLoadSettings(ctx, mid)
 	if err != nil {
 		merchantFixLog("dinein.reserve.settings", err)
-		return res, true, &fpError{Status: http.StatusInternalServerError, Code: "internal", En: "Please try again", Bn: "আবার চেষ্টা করুন"}
+		return res, true, &fpError{Status: http.StatusInternalServerError, Code: "internal", En: "Please try again", Bn: ""}
 	}
 	layout, err := h.fpLoadLayout(ctx, h.db, mid, true)
 	if err != nil {
 		merchantFixLog("dinein.reserve.layout", err)
-		return res, true, &fpError{Status: http.StatusInternalServerError, Code: "internal", En: "Please try again", Bn: "আবার চেষ্টা করুন"}
+		return res, true, &fpError{Status: http.StatusInternalServerError, Code: "internal", En: "Please try again", Bn: ""}
 	}
 	if !fpHasTables(layout) {
 		return res, false, nil
 	}
 	if !s.Enabled {
 		return res, true, &fpError{Status: http.StatusForbidden, Code: "bookings_closed", En: "This restaurant is not taking table bookings right now",
-			Bn: "এই রেস্টুরেন্ট এখন টেবিল বুকিং নিচ্ছে না"}
+			Bn: ""}
 	}
 	if in.PartySize > s.MaxPartySize {
-		return res, true, fpBad("party_too_large", "Please call the restaurant for a group this large", "এত বড় দলের জন্য রেস্টুরেন্টে ফোন করুন")
+		return res, true, fpBad("party_too_large", "Please call the restaurant for a group this large", "")
 	}
 	loc := s.location()
 	now := time.Now()
 	if in.Time.Before(now.Add(time.Duration(s.MinLeadMin-1) * time.Minute)) {
-		return res, true, fpBad("too_soon", "That time is too soon — please pick a later slot", "সময়টা খুব কাছাকাছি — পরের কোনো স্লট বাছুন")
+		return res, true, fpBad("too_soon", "That time is too soon — please pick a later slot", "")
 	}
 	if in.Time.After(now.AddDate(0, 0, s.MaxAdvanceDays+1)) {
-		return res, true, fpBad("too_far", "That date is too far ahead", "তারিখটা অনেক দূরে")
+		return res, true, fpBad("too_far", "That date is too far ahead", "")
 	}
 	dur := time.Duration(tablebooking.TurnMinutes(s.TurnTimes, in.PartySize)) * time.Minute
 	interval := time.Duration(s.SlotIntervalMin) * time.Minute
@@ -355,7 +355,7 @@ func (h *Handler) fpReserve(ctx context.Context, mid uuid.UUID, in fpReserveInpu
 		}
 	}
 	if !inHours {
-		return res, true, fpBad("outside_hours", "The restaurant isn't seating at that time", "ওই সময়ে রেস্টুরেন্টে বসার ব্যবস্থা নেই")
+		return res, true, fpBad("outside_hours", "The restaurant isn't seating at that time", "")
 	}
 	if in.AreaID != "" && !fpIsUUID(in.AreaID) {
 		in.AreaID = ""
@@ -392,7 +392,7 @@ func (h *Handler) fpReserve(ctx context.Context, mid uuid.UUID, in fpReserveInpu
 		if dup > 0 {
 			ferr = &fpError{Status: http.StatusConflict, Code: "already_booked",
 				En: "You already have a table here around that time — see My reservations",
-				Bn: "ওই সময়ের কাছাকাছি এখানে আপনার একটি বুকিং আগেই আছে — 'আমার রিজার্ভেশন' দেখুন"}
+				Bn: ""}
 			return ferr
 		}
 		tables, combos, reservable, byID := fpEngineTables(layout, true)
@@ -442,7 +442,7 @@ func (h *Handler) fpReserve(ctx context.Context, mid uuid.UUID, in fpReserveInpu
 	if err != nil {
 		merchantFixLog("dinein.reserve", err)
 		return res, true, &fpError{Status: http.StatusInternalServerError, Code: "internal", En: "Could not book the table. Please try again.",
-			Bn: "টেবিল বুক করা যায়নি। আবার চেষ্টা করুন।"}
+			Bn: ""}
 	}
 	return res, true, nil
 }
@@ -474,6 +474,6 @@ func (h *Handler) fpNoTable(s fpSettings, l fpLayout, bookings []tablebooking.Bo
 	sort.Slice(free, func(i, j int) bool { return free[i].Time.Before(free[j].Time) })
 	return &fpError{Status: http.StatusConflict, Code: code,
 		En:    "No table is free for your party at that time",
-		Bn:    "ওই সময়ে আপনার দলের জন্য কোনো টেবিল খালি নেই",
+		Bn:    "",
 		Extra: map[string]interface{}{"alternatives": free}}
 }

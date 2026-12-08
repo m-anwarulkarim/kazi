@@ -161,7 +161,7 @@ func (r *adminRepo) CheckIPStatus(ctx context.Context, ip string, inRedis bool) 
 	}
 
 	if loc == "" {
-		loc = "অজানা লোকেশন"
+		loc = "Unknown location"
 	}
 
 	return &IPCheckResponse{
@@ -223,11 +223,11 @@ func (r *adminRepo) GetSuspiciousIPCandidates(ctx context.Context, limit int) ([
 		}
 		seen[item.IPAddress] = true
 
-		hint := "স্বাভাবিক ট্রাফিক"
+		hint := "Normal traffic"
 		if item.IsBot {
-			hint = "স্বয়ংক্রিয় বট স্ক্র্যাপার"
+			hint = "Automated bot scraper"
 		} else if item.HitsCount > 3 {
-			hint = "ঘন ঘন রিকোয়েস্ট প্যাটার্ন"
+			hint = "Frequent request pattern"
 		}
 
 		results = append(results, SuspiciousIPCandidate{

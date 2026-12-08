@@ -137,9 +137,9 @@
 			}
 			const res = await api.put('/restaurants/my/store-hours', { hours: hoursPayload });
 			if (res.success) {
-				toast.success(tr('Store schedule saved successfully', 'স্টোরের সময়সূচী সফলভাবে সংরক্ষিত হয়েছে'));
+				toast.success('Store schedule saved successfully');
 			} else {
-				toast.error(res.error || tr('Failed to save schedule', 'সময়সূচী সংরক্ষণ করা যায়নি'));
+				toast.error(res.error || 'Failed to save schedule');
 			}
 		} catch {
 			toast.error(t('unable_to_connect_to_the_server'));
@@ -303,7 +303,7 @@
 		const min = minOrder ?? 0;
 		if (!Number.isFinite(min) || min < 0 || min > 10_000_000)
 			e.min = t('enter_a_valid_amount_or_leave_empty_for_no_minimum');
-		if (description.length > DESC_MAX) e.desc = tr(`Maximum ${DESC_MAX} characters`, `সর্বোচ্চ ${DESC_MAX} অক্ষর`);
+		if (description.length > DESC_MAX) e.desc = `Maximum ${DESC_MAX} characters`;
 		formErrors = e;
 		return !e.prep && !e.min && !e.desc;
 	}
@@ -311,7 +311,7 @@
 	async function geocodeStoreAddress(showToast = true) {
 		const q = fullAddress.trim();
 		if (q.length < 2) {
-			if (showToast) toast.error(tr('Enter an address first', 'আগে একটি ঠিকানা লিখুন'));
+			if (showToast) toast.error('Enter an address first');
 			return false;
 		}
 		geocodingAddress = true;
@@ -321,13 +321,13 @@
 				latitude = res[0].lat.toFixed(6);
 				longitude = res[0].lng.toFixed(6);
 				if (showToast) {
-					toast.success(tr(`Coordinates found (${latitude}, ${longitude})`, `লোকেশন পাওয়া গেছে (${latitude}, ${longitude})`));
+					toast.success(`Coordinates found (${latitude}, ${longitude})`);
 				}
 				return true;
 			}
-			if (showToast) toast.error(tr('Could not find coordinates for this address', 'এই ঠিকানার কোঅর্ডিনেট খুঁজে পাওয়া যায়নি'));
+			if (showToast) toast.error('Could not find coordinates for this address');
 		} catch {
-			if (showToast) toast.error(tr('Location lookup failed', 'লোকেশন খোঁজা ব্যর্থ হয়েছে'));
+			if (showToast) toast.error('Location lookup failed');
 		} finally {
 			geocodingAddress = false;
 		}
@@ -345,7 +345,7 @@
 				latitude = pos.coords.latitude.toFixed(6);
 				longitude = pos.coords.longitude.toFixed(6);
 				geocodingAddress = false;
-				toast.success(tr(`GPS coordinates captured (${latitude}, ${longitude})`, `জিপিএস লোকেশন নেওয়া হয়েছে (${latitude}, ${longitude})`));
+				toast.success(`GPS coordinates captured (${latitude}, ${longitude})`);
 			},
 			() => {
 				geocodingAddress = false;
@@ -380,7 +380,7 @@
 			const latNum = Number(latitude);
 			const lngNum = Number(longitude);
 			if (!isValidCoordinate(latNum, lngNum)) {
-				toast.error(tr('Please enter valid Latitude and Longitude coordinates', 'সঠিক Latitude ও Longitude দিন'));
+				toast.error('Please enter valid Latitude and Longitude coordinates');
 				return;
 			}
 			body.latitude = latNum;
@@ -545,11 +545,11 @@
 				if (hasBank && hasMfs) {
 					toast.success(t('payout_bank_accounts_saved_successfully'));
 				} else if (hasBank) {
-					toast.success(tr('Bank account details saved successfully', 'ব্যাংক অ্যাকাউন্টের তথ্য সফলভাবে সংরক্ষিত হয়েছে'));
+					toast.success('Bank account details saved successfully');
 				} else if (hasMfs) {
-					toast.success(tr('Mobile banking (MFS) payout saved successfully', 'মোবাইল ব্যাংকিং (MFS) পেআউট সফলভাবে সংরক্ষিত হয়েছে'));
+					toast.success('Mobile banking (MFS) payout saved successfully');
 				} else {
-					toast.success(tr('Default payout method saved (no bank or MFS details entered)', 'ডিফল্ট পেআউট মেথড সংরক্ষিত হয়েছে (কোনো ব্যাংক বা MFS তথ্য দেওয়া হয়নি)'));
+					toast.success('Default payout method saved (no bank or MFS details entered)');
 				}
 			} else {
 				toast.error(
@@ -809,7 +809,7 @@
 				</div>
 				<div class="text-[11px] text-slate-400 dark:text-slate-500 space-y-0.5">
 					<p>{t('logo_on_the_left_11_ratio_cover_banner_on_the_righ')}</p>
-					<p class="font-medium">{tr('Max 5 MB · JPG, PNG, WebP, GIF · Logo: 200×200px recommended · Banner: 1200×400px recommended', 'সর্বোচ্চ ৫ MB · JPG, PNG, WebP, GIF · লোগো: ২০০×২০০px প্রস্তাবিত · ব্যানার: ১২০০×৪০০px প্রস্তাবিত')}</p>
+					<p class="font-medium">{'Max 5 MB · JPG, PNG, WebP, GIF · Logo: 200×200px recommended · Banner: 1200×400px recommended'}</p>
 				</div>
 				{#if restaurant.logo_url || restaurant.banner_url}
 					<div class="flex flex-wrap gap-2">
@@ -863,7 +863,7 @@
 								class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-500/15 dark:text-indigo-300 cursor-pointer disabled:opacity-50"
 							>
 								<Search class="w-3 h-3" />
-								<span>{tr('Find Coordinates', 'লোকেশন খুঁজুন')}</span>
+								<span>{'Find Coordinates'}</span>
 							</button>
 							<button
 								type="button"
@@ -872,14 +872,14 @@
 								class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-500/15 dark:text-emerald-300 cursor-pointer disabled:opacity-50"
 							>
 								<Crosshair class="w-3 h-3" />
-								<span>{tr('Use GPS', 'GPS নিন')}</span>
+								<span>{'Use GPS'}</span>
 							</button>
 						</div>
 					</div>
 					<Input
 						type="text"
 						bind:value={fullAddress}
-						placeholder={tr('Full store address (e.g. street, city, postcode)', 'দোকানের পূর্ণ ঠিকানা লিখুন')}
+						placeholder={'Full store address (e.g. street, city, postcode)'}
 						class="h-10 text-xs rounded-xl bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800"
 					/>
 					<div class="grid grid-cols-2 gap-2">
@@ -926,7 +926,7 @@
 
 				<div>
 					<label for="prep-time-input" class="text-xs text-slate-700 dark:text-slate-300 font-bold block mb-1.5">
-						{tr('Kitchen Prep Time (Internal — Rider Dispatch)', 'রান্নার প্রস্তুতির সময় (ইন্টারনাল — রাইডার ডাকার হিসাব)')}
+						{'Kitchen Prep Time (Internal — Rider Dispatch)'}
 					</label>
 					<input
 						id="prep-time-input"
@@ -944,14 +944,14 @@
 					/>
 					<p id="prep-time-help" class="text-[11px] mt-1.5 {formErrors.prep ? 'text-rose-600 font-semibold' : 'text-slate-400 dark:text-slate-500'}">
 						{formErrors.prep ??
-							tr('Internal kitchen time used to decide when to dispatch a delivery rider.', 'এটি ইন্টারনাল সময় — খাবার তৈরি হওয়ার ঠিক আগে রাইডারকে ডাকার জন্য ব্যবহৃত হয়।')}
+							'Internal kitchen time used to decide when to dispatch a delivery rider.'}
 					</p>
 				</div>
 
 				<!-- Manual Delivery Time Range -->
 				<div class="sm:col-span-2">
 					<label class="text-xs text-slate-700 dark:text-slate-300 font-bold block mb-1.5">
-						{tr('Customer Delivery Time Range (Total Minutes Shown to Customer)', 'ডেলিভারি সময়সীমা (কাস্টমারের কাছে দেখানো মোট সময়)')}
+						{'Customer Delivery Time Range (Total Minutes Shown to Customer)'}
 					</label>
 					<div class="flex items-center gap-3">
 						<div class="flex-1">
@@ -1150,7 +1150,7 @@
 												? 'bg-emerald-600 text-white shadow-xs'
 												: 'text-slate-600 dark:text-slate-400 hover:text-slate-900'}"
 										>
-											১টি
+											1
 										</button>
 										<button
 											type="button"
@@ -1159,7 +1159,7 @@
 												? 'bg-emerald-600 text-white shadow-xs'
 												: 'text-slate-600 dark:text-slate-400 hover:text-slate-900'}"
 										>
-											২টি
+											2
 										</button>
 									</div>
 								</div>
@@ -1220,7 +1220,7 @@
 			<div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3">
 				<div class="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
 					<Clock class="w-4 h-4 text-[#5B4DFF]" />
-					<span>{tr('Store Schedule & Time Slots', 'স্টোর শিডিউল ও টাইম স্লট')}</span>
+					<span>{'Store Schedule & Time Slots'}</span>
 				</div>
 				<div class="flex flex-wrap items-center gap-2">
 					<button
@@ -1230,19 +1230,19 @@
 							? 'bg-emerald-600 text-white border-emerald-600'
 							: 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'}"
 					>
-						{is247 ? tr('24/7 Active', '২৪/৭ চালু') : tr('Enable 24/7', '২৪/৭ চালু করুন')}
+						{is247 ? '24/7 Active' : 'Enable 24/7'}
 					</button>
 					<button type="button" onclick={() => applySlotPreset(2)} class="px-2.5 py-1.5 rounded-xl text-[11px] font-semibold border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">
-						{tr('2 Slots', '২ স্লট')}
+						{'2 Slots'}
 					</button>
 					<button type="button" onclick={() => applySlotPreset(3)} class="px-2.5 py-1.5 rounded-xl text-[11px] font-semibold border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">
-						{tr('3 Slots', '৩ স্লট')}
+						{'3 Slots'}
 					</button>
 					<button type="button" onclick={() => applySlotPreset(4)} class="px-2.5 py-1.5 rounded-xl text-[11px] font-semibold border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">
-						{tr('4 Slots', '৪ স্লট')}
+						{'4 Slots'}
 					</button>
 					<button type="button" onclick={addCustomSlot} class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 cursor-pointer">
-						+ {tr('Custom Slot', 'কাস্টম স্লট')}
+						+ {'Custom Slot'}
 					</button>
 				</div>
 			</div>
@@ -1250,7 +1250,7 @@
 			<!-- Weekly Open Days -->
 			<div class="space-y-2">
 				<span class="text-xs font-bold text-slate-700 dark:text-slate-300 block">
-					{tr('Weekly Open Days', 'সপ্তাহের যে দিনগুলো খোলা থাকবে')}
+					{'Weekly Open Days'}
 				</span>
 				<div class="flex flex-wrap gap-2">
 					{#each WEEK_DAYS as d (d.key)}
@@ -1274,7 +1274,7 @@
 							<Input
 								type="text"
 								bind:value={sl.slot}
-								placeholder={tr('Slot name (e.g. Lunch)', 'স্লটের নাম')}
+								placeholder={'Slot name (e.g. Lunch)'}
 								class="h-9 text-xs bg-white dark:bg-slate-900"
 							/>
 							<Input type="time" bind:value={sl.open} class="h-9 text-xs bg-white dark:bg-slate-900 font-mono" />
@@ -1286,7 +1286,7 @@
 										onclick={() => (scheduleSlots = scheduleSlots.filter((_, i) => i !== idx))}
 										class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-rose-600 hover:bg-rose-50 cursor-pointer"
 									>
-										{tr('Remove', 'সরান')}
+										{'Remove'}
 									</button>
 								{/if}
 							</div>
@@ -1295,7 +1295,7 @@
 				</div>
 			{:else}
 				<div class="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 text-xs text-emerald-800 dark:text-emerald-300 font-semibold">
-					{tr('Store is configured to stay open 24/7 on all selected days.', 'নির্বাচিত দিনগুলোতে স্টোর ২৪ ঘণ্টা খোলা থাকবে।')}
+					{'Store is configured to stay open 24/7 on all selected days.'}
 				</div>
 			{/if}
 
@@ -1306,7 +1306,7 @@
 					disabled={savingSchedule}
 					class="rounded-xl bg-[#5B4DFF] hover:bg-[#4838F5] text-white text-xs font-bold h-9 px-4 cursor-pointer"
 				>
-					{savingSchedule ? tr('Saving...', 'সংরক্ষণ হচ্ছে...') : tr('Save Schedule', 'শিডিউল সেভ করুন')}
+					{savingSchedule ? 'Saving...' : 'Save Schedule'}
 				</Button>
 			</div>
 		</section>

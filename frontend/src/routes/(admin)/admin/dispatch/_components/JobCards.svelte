@@ -66,7 +66,7 @@
 							{/if}
 							{#if p.parcel_category || p.weight_kg}
 								<span class="text-[10px] bg-muted text-foreground px-2 py-0.5 rounded-md font-bold">
-									{(isBn ? PARCEL_CATEGORIES[p.parcel_category ?? '']?.bn : PARCEL_CATEGORIES[p.parcel_category ?? '']?.en) || p.parcel_category || (t('parcel'))} · {isBn ? `${formatDigits(p.weight_kg ?? 1)} কেজি` : `${p.weight_kg ?? 1} kg`}
+									{(isBn ? PARCEL_CATEGORIES[p.parcel_category ?? '']?.bn : PARCEL_CATEGORIES[p.parcel_category ?? '']?.en) || p.parcel_category || (t('parcel'))} · {`${p.weight_kg ?? 1} kg`}
 								</span>
 							{/if}
 							{#if p.is_fragile}

@@ -39,8 +39,8 @@
 
 {#if vehicles.length > 1}
 	<div class="space-y-1.5">
-		<Label>{tr('Vehicle', 'যানবাহন')}</Label>
-		<div class="grid grid-cols-2 gap-2" role="group" aria-label={tr('Vehicle', 'যানবাহন')}>
+		<Label>{'Vehicle'}</Label>
+		<div class="grid grid-cols-2 gap-2" role="group" aria-label={'Vehicle'}>
 			{#each vehicles as v (v.key)}
 				{@const Icon = iconFor(v.key)}
 				<Button

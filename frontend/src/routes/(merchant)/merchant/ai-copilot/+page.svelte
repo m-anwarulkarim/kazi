@@ -102,19 +102,11 @@
 	let replyResult = $state<ReviewReplyResult | null>(null);
 	let replyLoading = $state(false);
 
-	let quickPrompts = $derived.by(() =>
-		i18n.isBangla
-			? [
-					'গত সপ্তাহে আমার বিক্রয় বাড়াতে কোন ৩টি পদক্ষেপ নেওয়া উচিত?',
-					'লাঞ্চ আওয়ারে কম্বো অফার কীভাবে সাজালে অর্ডার ভ্যালু বাড়বে?',
-					'রাইডার ওয়েটিং টাইম কমানোর জন্য কিচেন প্রিপ টিপস দাও'
-				]
-			: [
-					'What 3 actions should I take to boost my 7-day sales?',
-					'How can I bundle lunch combos to increase average order value?',
-					'Give kitchen prep tips to reduce rider waiting time during peak hours'
-				]
-	);
+	let quickPrompts = $derived([
+		'What 3 actions should I take to boost my 7-day sales?',
+		'How can I bundle lunch combos to increase average order value?',
+		'Give kitchen prep tips to reduce rider waiting time during peak hours'
+	]);
 
 	let displayStoreName = $derived(
 		copilotMetrics?.business_name || merchantProfile?.business_name || ''

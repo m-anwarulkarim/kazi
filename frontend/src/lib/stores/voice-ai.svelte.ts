@@ -28,9 +28,8 @@ interface ChatApiResponse {
 }
 
 const WAKE_WORDS = [
-	'হেই কাজী', 'হেই কাজি', 'হে কাজী', 'হে কাজি',
 	'hey kazi', 'hey kaji', 'he kazi', 'hey kaaji',
-	'কাজী', 'কাজি', 'kazi', 'kaji'
+	'kazi', 'kaji'
 ];
 
 const MIC_GRANTED_KEY = 'kazi-mic-granted';
@@ -137,14 +136,10 @@ class VoiceAIStore {
 		this.orbActive = false;
 		if (this.messages.length === 0) {
 			this.addAssistantMessage(
-				this.language === 'bn'
-					? 'আসসালামু আলাইকুম! আমি কাজী AI। আপনাকে কীভাবে সাহায্য করতে পারি? কথা বলুন বা টাইপ করুন!'
-					: "Hello! I'm KAZI AI. How can I help you? Speak or type!",
+				"Hello! I'm KAZI AI. How can I help you? Speak or type!",
 				'greeting',
 				undefined,
-				this.language === 'bn'
-					? ['খাবার সাজেস্ট করো', 'কী ট্রেন্ডিং', 'অফার দেখাও', 'সাহায্য']
-					: ['Suggest food', "What's trending", 'Show offers', 'Help']
+				['Suggest food', "What's trending", 'Show offers', 'Help']
 			);
 		}
 	}
@@ -277,7 +272,7 @@ class VoiceAIStore {
 
 		if (!isSpeechSupported() && !needsAppUpdateForSpeech()) {
 			this.error = this.language === 'bn'
-				? 'আপনার ব্রাউজার ভয়েস সাপোর্ট করে না'
+				? 'Your browser does not support voice'
 				: 'Your browser does not support voice input';
 			return;
 		}
@@ -447,11 +442,11 @@ class VoiceAIStore {
 		} catch (err: any) {
 			const errorMsg = err?.data?.message || err?.message || '';
 			let userFriendly = this.language === 'bn'
-				? 'দুঃখিত, সমস্যা হয়েছে। আবার চেষ্টা করুন।'
+				? 'Sorry, something went wrong. Please try again.'
 				: 'Sorry, something went wrong. Please try again.';
 			if (typeof errorMsg === 'string' && (errorMsg.includes('quota') || errorMsg.includes('limit'))) {
 				userFriendly = this.language === 'bn'
-					? 'আজকের AI রিকোয়েস্ট লিমিট শেষ হয়েছে।'
+					? "Today's AI request limit has been reached."
 					: 'Daily AI request limit reached. Please try again tomorrow.';
 			}
 			this.addAssistantMessage(userFriendly, 'error');

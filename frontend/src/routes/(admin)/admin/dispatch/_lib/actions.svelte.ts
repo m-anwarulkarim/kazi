@@ -94,19 +94,16 @@ export class DispatchActions {
 	// ---------- assign ----------
 	async assign(kind: EntityType, item: DispatchItem, driverId: string, driverName?: string) {
 		if (!driverId) {
-			toast.error(t('Please select a rider first', 'আগে একজন রাইডার নির্বাচন করুন'));
+			toast.error('Please select a rider first');
 			return;
 		}
 		if (item.driver_id && item.driver_id !== driverId) {
-			const prevName = item.driver_name || t('the current rider', 'বর্তমান রাইডার');
-			const newName = driverName || t('the new rider', 'নতুন রাইডার');
+			const prevName = item.driver_name || 'the current rider';
+			const newName = driverName || 'the new rider';
 			const ok = await this.ask({
-				title: t('Reassign Rider?', 'রাইডার পরিবর্তন নিশ্চিতকরণ'),
-				message: t(
-					`This job is currently assigned to ${prevName}. Are you sure you want to reassign it to ${newName}?`,
-					`এই কাজটি বর্তমানে ${prevName}-এর কাছে অ্যাসাইন করা আছে। আপনি কি পরিবর্তন করে ${newName}-কে অ্যাসাইন করতে চান?`
-				),
-				confirmLabel: t('Confirm Reassign', 'পরিবর্তন নিশ্চিত করুন'),
+				title: 'Reassign Rider?',
+				message: `This job is currently assigned to ${prevName}. Are you sure you want to reassign it to ${newName}?`,
+				confirmLabel: 'Confirm Reassign',
 				tone: 'warn'
 			});
 			if (!ok) return;
@@ -125,18 +122,15 @@ export class DispatchActions {
 				// concurrent admins: fail instead of silently overwriting a newer assignment
 				expected_driver_id: item.driver_id ?? null
 			});
-			this.success(label, res.message, t('Rider assigned', 'রাইডার অ্যাসাইন হয়েছে'));
+			this.success(label, res.message, 'Rider assigned');
 			await this.refresh();
 		} catch (err) {
 			if (err instanceof DispatchHttpError) {
 				if (err.code === 'driver_offline' && !forceOffline) {
 					const ok = await this.ask({
-						title: t('Rider is offline', 'রাইডার অফলাইন'),
-						message: t(
-							`${driverName || 'This rider'} is currently offline and may not see the job. Assign anyway? Their status will stay offline.`,
-							`${driverName || 'এই রাইডার'} এখন অফলাইন, তাই কাজটি নাও দেখতে পারেন। তবুও অ্যাসাইন করবেন? তাঁর স্ট্যাটাস অফলাইনই থাকবে।`
-						),
-						confirmLabel: t('Assign anyway', 'তবুও অ্যাসাইন করুন'),
+						title: 'Rider is offline',
+						message: `${driverName || 'This rider'} is currently offline and may not see the job. Assign anyway? Their status will stay offline.`,
+						confirmLabel: 'Assign anyway',
 						tone: 'warn'
 					});
 					if (ok) await this.doAssign(kind, item, driverId, driverName, true);
@@ -144,19 +138,16 @@ export class DispatchActions {
 				}
 				if (err.code === 'order_not_confirmed') {
 					const ok = await this.ask({
-						title: t('Order not confirmed yet', 'অর্ডার এখনো কনফার্ম হয়নি'),
-						message: t(
-							`${label} is still waiting for the merchant. Confirm the order and assign the rider now?`,
-							`${label} এখনো মার্চেন্টের অপেক্ষায় আছে। অর্ডারটি কনফার্ম করে এখনই রাইডার অ্যাসাইন করবেন?`
-						),
-						confirmLabel: t('Confirm order & assign', 'অর্ডার কনফার্ম করে অ্যাসাইন করুন'),
+						title: 'Order not confirmed yet',
+						message: `${label} is still waiting for the merchant. Confirm the order and assign the rider now?`,
+						confirmLabel: 'Confirm order & assign',
 						tone: 'info'
 					});
 					if (!ok) return;
 					try {
 						await dispatchApi.put('/admin/dispatch/status', { entity_type: 'order', entity_id: item.id, status: 'confirmed' });
 					} catch (e2) {
-						this.fail(label, e2, t('Could not confirm the order', 'অর্ডার কনফার্ম করা যায়নি'));
+						this.fail(label, e2, 'Could not confirm the order');
 						await this.refresh();
 						return;
 					}
@@ -168,14 +159,14 @@ export class DispatchActions {
 					toast.error(
 						`${label} — ` +
 							(who
-								? t(`${who} was assigned just now by someone else. The list has been refreshed.`, `${who}-কে এইমাত্র অন্য কেউ অ্যাসাইন করেছেন। তালিকা রিফ্রেশ করা হয়েছে।`)
-								: t('Someone else changed this assignment. The list has been refreshed.', 'অন্য কেউ এই অ্যাসাইনমেন্ট বদলেছেন। তালিকা রিফ্রেশ করা হয়েছে।'))
+								? `${who} was assigned just now by someone else. The list has been refreshed.`
+								: 'Someone else changed this assignment. The list has been refreshed.')
 					);
 					await this.refresh();
 					return;
 				}
 			}
-			this.fail(label, err, t('Failed to assign rider', 'রাইডার অ্যাসাইন করা যায়নি'));
+			this.fail(label, err, 'Failed to assign rider');
 			await this.refresh();
 		}
 	}
@@ -191,15 +182,12 @@ export class DispatchActions {
 				});
 				const name = res.data?.driver?.full_name;
 				const dist = typeof res.data?.distance_km === 'number' ? ` (${res.data.distance_km.toFixed(1)} km)` : '';
-				this.success(label, res.message, name ? `${t('Assigned to', 'অ্যাসাইন হয়েছে')} ${name}${dist}` : t('Rider assigned automatically', 'অটো রাইডার অ্যাসাইন হয়েছে'));
+				this.success(label, res.message, name ? `${'Assigned to'} ${name}${dist}` : 'Rider assigned automatically');
 				await this.refresh();
 			} catch (err) {
-				let fallback = t('Auto-assign failed', 'অটো অ্যাসাইন করা যায়নি');
+				let fallback = 'Auto-assign failed';
 				if (err instanceof DispatchHttpError && err.code === 'no_driver_available') {
-					fallback = t(
-						'No eligible rider found nearby or all online riders are busy',
-						'কাছে কোনো উপযুক্ত রাইডার পাওয়া যায়নি বা সবাই বর্তমানে ব্যস্ত আছেন'
-					);
+					fallback = 'No eligible rider found nearby or all online riders are busy';
 				}
 				this.fail(label, err, fallback);
 				if (err instanceof DispatchHttpError && err.code !== 'no_driver_available') await this.refresh();
@@ -212,12 +200,9 @@ export class DispatchActions {
 		const batch = items.slice(0, BULK_LIMIT);
 		if (this.bulkRunning || batch.length === 0) return;
 		const ok = await this.ask({
-			title: t('Auto-assign all waiting jobs?', 'অপেক্ষমাণ সব কাজে অটো-অ্যাসাইন করবেন?'),
-			message: t(
-				`Riders will be picked automatically for ${batch.length} job(s), longest waiting first.`,
-				`${batch.length}টি কাজে রাইডার নিজে থেকে বাছাই হবে, সবচেয়ে বেশি অপেক্ষারটা আগে।`
-			),
-			confirmLabel: t('Assign riders', 'রাইডার দিন'),
+			title: 'Auto-assign all waiting jobs?',
+			message: `Riders will be picked automatically for ${batch.length} job(s), longest waiting first.`,
+			confirmLabel: 'Assign riders',
 			tone: 'info'
 		});
 		if (!ok) return;
@@ -241,10 +226,7 @@ export class DispatchActions {
 		} finally {
 			this.bulkRunning = false;
 		}
-		const summary = t(
-			`Assigned ${done} · no rider ${noRider} · failed ${failed}`,
-			`অ্যাসাইন ${done} · রাইডার নেই ${noRider} · ব্যর্থ ${failed}`
-		);
+		const summary = `Assigned ${done} · no rider ${noRider} · failed ${failed}`;
 		if (failed || noRider) toast.warning(summary);
 		else toast.success(summary);
 	}
@@ -262,12 +244,9 @@ export class DispatchActions {
 				} catch (err) {
 					if (err instanceof DispatchHttpError && err.code === 'entity_in_progress') {
 						const ok = await this.ask({
-							title: t('Delivery already in progress', 'ডেলিভারি ইতিমধ্যে চলছে'),
-							message: t(
-								`${label} has already been picked up. Unassigning will send it back to "Ready" and the rider will be notified. Continue?`,
-								`${label} ইতিমধ্যে পিকআপ হয়েছে। আন-অ্যাসাইন করলে এটি "প্রস্তুত" অবস্থায় ফিরে যাবে এবং রাইডারকে জানানো হবে। চালিয়ে যাবেন?`
-							),
-							confirmLabel: t('Unassign anyway', 'তবুও আন-অ্যাসাইন করুন'),
+							title: 'Delivery already in progress',
+							message: `${label} has already been picked up. Unassigning will send it back to "Ready" and the rider will be notified. Continue?`,
+							confirmLabel: 'Unassign anyway',
 							tone: 'danger'
 						});
 						if (!ok) return;
@@ -276,10 +255,10 @@ export class DispatchActions {
 						throw err;
 					}
 				}
-				this.success(label, res.message, t('Rider unassigned', 'রাইডার আন-অ্যাসাইন হয়েছে'));
+				this.success(label, res.message, 'Rider unassigned');
 				await this.refresh();
 			} catch (err) {
-				this.fail(label, err, t('Failed to unassign rider', 'আন-অ্যাসাইন করা যায়নি'));
+				this.fail(label, err, 'Failed to unassign rider');
 				await this.refresh();
 			}
 		});
@@ -297,15 +276,15 @@ export class DispatchActions {
 					status,
 					cancel_reason: reason || undefined
 				});
-				this.success(label, res.message, `${t('Status', 'স্ট্যাটাস')}: ${statusLabel(status)}`);
+				this.success(label, res.message, `${'Status'}: ${statusLabel(status)}`);
 				await this.refresh();
 			} catch (err) {
-				let text = this.msg(err, t('Failed to update status', 'স্ট্যাটাস আপডেট করা যায়নি'));
+				let text = this.msg(err, 'Failed to update status');
 				if (err instanceof DispatchHttpError && err.code === 'transition_not_allowed' && Array.isArray(err.details.allowed) && err.details.allowed.length > 0) {
-					text += ` ${t('Allowed next', 'অনুমোদিত পরবর্তী')}: ${(err.details.allowed as string[]).map(statusLabel).join(', ')}`;
+					text += ` ${'Allowed next'}: ${(err.details.allowed as string[]).map(statusLabel).join(', ')}`;
 				}
 				if (err instanceof DispatchHttpError && err.code === 'transition_not_allowed' && err.details.needs_rider === true) {
-					text += ` ${t('Assign a rider first (use the rider picker on this row).', 'আগে একজন রাইডার অ্যাসাইন করুন (এই সারির রাইডার পিকার ব্যবহার করুন)।')}`;
+					text += ` ${'Assign a rider first (use the rider picker on this row).'}`;
 					this.onNeedsRider?.(item.id);
 				}
 				toast.error(`${label} — ${text}`);
@@ -350,23 +329,23 @@ export class DispatchActions {
 		this.archiveSubmitting = true;
 		const label = req.label;
 		try {
-			const reason = req.reason.trim() || (bn() ? 'অ্যাডমিন কর্তৃক আর্কাইভ' : 'Archived by admin');
+			const reason = req.reason.trim() || 'Archived by admin';
 			const res = await dispatchApi.post('/admin/archive', { entity_type: req.kind, id: req.item.id, reason });
-			toast.success(`${label} — ${localizedMessage(res.message, bn()) || t('Archived', 'আর্কাইভ করা হয়েছে')}`);
+			toast.success(`${label} — ${localizedMessage(res.message, bn()) || 'Archived'}`);
 			await this.refresh();
 		} catch (err) {
 			if (err instanceof DispatchHttpError) {
 				if (err.code === 'not_archivable') {
-					toast.error(`${label} — ${t('This record is in progress and cannot be archived yet. Cancel or finish it first.', 'এটি চলমান, এখনই আর্কাইভ করা যাবে না। আগে বাতিল বা সম্পন্ন করুন।')}`);
+					toast.error(`${label} — ${'This record is in progress and cannot be archived yet. Cancel or finish it first.'}`);
 					return;
 				}
 				if (err.code === 'already_archived') {
-					toast.error(`${label} — ${t('Already archived', 'ইতিমধ্যে আর্কাইভ করা আছে')}`);
+					toast.error(`${label} — ${'Already archived'}`);
 					await this.refresh();
 					return;
 				}
 			}
-			this.fail(label, err, t('Failed to archive', 'আর্কাইভ করা যায়নি'));
+			this.fail(label, err, 'Failed to archive');
 		} finally {
 			this.archiveSubmitting = false;
 			this.archiveRequest = null;
@@ -376,23 +355,23 @@ export class DispatchActions {
 	// ---------- rider location-mode override (support/abuse-prevention) ----------
 	forceRiderLocationMode(driverId: string, mode: 'live_gps' | 'working_zone', driverName?: string) {
 		return this.run(driverId, 'location-mode', async () => {
-			const label = driverName || t('Rider', 'রাইডার');
+			const label = driverName || 'Rider';
 			try {
 				await dispatchApi.put(`/admin/dispatch/riders/${driverId}/location-mode`, { mode });
 				this.success(
 					label,
 					undefined,
 					mode === 'live_gps'
-						? t('Switched back to live GPS', 'লাইভ GPS-এ ফিরিয়ে আনা হয়েছে')
-						: t('Switched to saved Working Zone', 'সেভ করা Working Zone-এ পরিবর্তন করা হয়েছে')
+						? 'Switched back to live GPS'
+						: 'Switched to saved Working Zone'
 				);
 				await this.refresh();
 			} catch (err) {
 				if (err instanceof DispatchHttpError && err.code === 'no_working_zone') {
-					toast.error(`${label} — ${t('This rider has no saved Working Zone yet', 'এই রাইডারের কোনো সেভ করা Working Zone নেই')}`);
+					toast.error(`${label} — ${'This rider has no saved Working Zone yet'}`);
 					return;
 				}
-				this.fail(label, err, t('Failed to change location mode', 'লোকেশন মোড পরিবর্তন করা যায়নি'));
+				this.fail(label, err, 'Failed to change location mode');
 			}
 		});
 	}
