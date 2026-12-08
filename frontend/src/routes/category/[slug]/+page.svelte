@@ -155,47 +155,49 @@
         // Primary endpoint unavailable (e.g. backend not restarted); recover dynamically below
       }
 
-      // Dynamic Category Tree Recovery: if primary endpoint didn't resolve the real category/subcategories,
-      // fetch the live tree from /restaurants/cuisines so real name, breadcrumb, and circular subcategories show up.
+      // Dynamic Category Tree Recovery: fetch the real product-categories tree (and cuisines as secondary)
+      // so the real name (e.g. "Burgers & Fast Food"), full breadcrumb, and circular subcategories ALWAYS appear.
       if (!primaryOk || breadcrumb.length === 0) {
         try {
+          const bType = vertical === "mart" ? "GROCERY_MART" : vertical === "pharmacy" ? "pharmacy" : "food";
           const vParam = vertical === "mart" ? "mart" : "food";
-          const treeRes = await api.get<TreeCategoryNode[]>(
-            `/restaurants/cuisines?vertical=${vParam}`,
-          );
-          if (treeRes.success && Array.isArray(treeRes.data)) {
-            const path = findPathInTree(treeRes.data, targetSlug);
-            if (path && path.length > 0) {
-              const curr = path[path.length - 1];
-              category = {
-                id: curr.id,
-                parent_id: curr.parent_id,
-                name: curr.name,
-                name_bn: curr.name_bn,
-                slug: curr.slug,
-                icon_url: curr.icon_url,
-                children_count: curr.children?.length ?? curr.children_count ?? 0,
-              };
-              breadcrumb = path.map((n) => ({
-                id: n.id,
-                parent_id: n.parent_id,
-                name: n.name,
-                name_bn: n.name_bn,
-                slug: n.slug,
-                icon_url: n.icon_url,
-                children_count: n.children?.length ?? n.children_count ?? 0,
+          const [prodTreeRes, cuisineTreeRes] = await Promise.all([
+            api.get<TreeCategoryNode[]>(`/restaurants/product-categories?business_type=${bType}&tree=1`).catch(() => null),
+            api.get<TreeCategoryNode[]>(`/restaurants/cuisines?vertical=${vParam}`).catch(() => null),
+          ]);
+          const path =
+            (prodTreeRes?.success && Array.isArray(prodTreeRes.data) ? findPathInTree(prodTreeRes.data, targetSlug) : null) ||
+            (cuisineTreeRes?.success && Array.isArray(cuisineTreeRes.data) ? findPathInTree(cuisineTreeRes.data, targetSlug) : null);
+          if (path && path.length > 0) {
+            const curr = path[path.length - 1];
+            category = {
+              id: curr.id,
+              parent_id: curr.parent_id,
+              name: curr.name,
+              name_bn: curr.name_bn,
+              slug: curr.slug,
+              icon_url: curr.icon_url,
+              children_count: curr.children?.length ?? curr.children_count ?? 0,
+            };
+            breadcrumb = path.map((n) => ({
+              id: n.id,
+              parent_id: n.parent_id,
+              name: n.name,
+              name_bn: n.name_bn,
+              slug: n.slug,
+              icon_url: n.icon_url,
+              children_count: n.children?.length ?? n.children_count ?? 0,
+            }));
+            if (subcategories.length === 0 && curr.children && curr.children.length > 0) {
+              subcategories = curr.children.map((ch) => ({
+                id: ch.id,
+                parent_id: ch.parent_id,
+                name: ch.name,
+                name_bn: ch.name_bn,
+                slug: ch.slug,
+                icon_url: ch.icon_url,
+                children_count: ch.children?.length ?? ch.children_count ?? 0,
               }));
-              if (subcategories.length === 0 && curr.children && curr.children.length > 0) {
-                subcategories = curr.children.map((ch) => ({
-                  id: ch.id,
-                  parent_id: ch.parent_id,
-                  name: ch.name,
-                  name_bn: ch.name_bn,
-                  slug: ch.slug,
-                  icon_url: ch.icon_url,
-                  children_count: ch.children?.length ?? ch.children_count ?? 0,
-                }));
-              }
             }
           }
         } catch {
@@ -238,7 +240,7 @@
               distance_km?: number | null;
             }>
           >(
-            `/home/products?scope=collection&lat=${userLocation.lat}&lng=${userLocation.lng}&limit=24`,
+            `/home/products?scope=collection&mode=popular&lat=${userLocation.lat}&lng=${userLocation.lng}&limit=24`,
           );
           const existingIds = new Set(products.map((p) => p.id));
           if (homeRes.success && Array.isArray(homeRes.data) && homeRes.data.length > 0) {
