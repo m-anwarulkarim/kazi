@@ -622,15 +622,15 @@
 		const codes = new Set<string>();
 		for (const a of layout.areas) {
 			if (!a.name.trim()) return t('ui_every_area_needs_a_name');
-			for (const t of a.tables) {
-				const key = t.code.trim().toLowerCase();
-				if (!/^[A-Za-z0-9][A-Za-z0-9 _-]{0,19}$/.test(t.code.trim()))
-					return t('ui_table_code_is_invalid', { p0: t.code });
-				if (codes.has(key)) return t('ui_table_code_is_used_twice', { p0: t.code });
+			for (const tbl of a.tables) {
+				const key = tbl.code.trim().toLowerCase();
+				if (!/^[A-Za-z0-9][A-Za-z0-9 _-]{0,19}$/.test(tbl.code.trim()))
+					return t('ui_table_code_is_invalid', { p0: tbl.code });
+				if (codes.has(key)) return t('ui_table_code_is_used_twice', { p0: tbl.code });
 				codes.add(key);
-				if (!inBounds(footprint(t), a)) return t('ui_is_outside_the_floor', { p0: t.code });
-				const clash = a.tables.find((o) => o.id !== t.id && overlaps(footprint(t), footprint(o)));
-				if (clash) return t('ui_overlaps', { p0: t.code, p1: clash.code });
+				if (!inBounds(footprint(tbl), a)) return t('ui_is_outside_the_floor', { p0: tbl.code });
+				const clash = a.tables.find((o) => o.id !== tbl.id && overlaps(footprint(tbl), footprint(o)));
+				if (clash) return t('ui_overlaps', { p0: tbl.code, p1: clash.code });
 			}
 		}
 		return null;
@@ -1053,10 +1053,10 @@
 				</label>
 
 				{#if selTables.length === 1}
-					{@const t = selTables[0]}
+					{@const tbl = selTables[0]}
 					<div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 p-4 space-y-4">
 						<div class="flex items-center justify-between">
-							<h3 class="font-extrabold text-slate-900 dark:text-white">{t('table')} {t.code}</h3>
+							<h3 class="font-extrabold text-slate-900 dark:text-white">{t('table')} {tbl.code}</h3>
 							<div class="flex gap-1">
 								<button type="button" class={chipBtn} onclick={rotateSelected} title="R"><RotateCw class="w-3.5 h-3.5" /></button>
 								<button type="button" class={chipBtn} onclick={duplicateSelected} title="Ctrl+D"><Copy class="w-3.5 h-3.5" /></button>
@@ -1065,16 +1065,16 @@
 						</div>
 						<div class="space-y-1">
 							<label class="text-xs font-bold text-slate-600 dark:text-slate-300" for="ti-code">{t('ui_table_code')}</label>
-							<input id="ti-code" class={inputCls} value={t.code} maxlength="20" onchange={(e) => updateTable(t.id, { code: e.currentTarget.value.trim() })} />
+							<input id="ti-code" class={inputCls} value={tbl.code} maxlength="20" onchange={(e) => updateTable(tbl.id, { code: e.currentTarget.value.trim() })} />
 						</div>
 						<div class="grid grid-cols-2 gap-2">
 							<div class="space-y-1">
 								<label class="text-xs font-bold text-slate-600 dark:text-slate-300" for="ti-min">{t('ui_min_guests')}</label>
-								<input id="ti-min" type="number" min="1" max="40" class={inputCls} value={t.min_capacity} onchange={(e) => setCapacity(t, Number(e.currentTarget.value), t.max_capacity)} />
+								<input id="ti-min" type="number" min="1" max="40" class={inputCls} value={tbl.min_capacity} onchange={(e) => setCapacity(tbl, Number(e.currentTarget.value), tbl.max_capacity)} />
 							</div>
 							<div class="space-y-1">
 								<label class="text-xs font-bold text-slate-600 dark:text-slate-300" for="ti-max">{t('ui_max_guests')}</label>
-								<input id="ti-max" type="number" min="1" max="40" class={inputCls} value={t.max_capacity} onchange={(e) => setCapacity(t, t.min_capacity, Number(e.currentTarget.value))} />
+								<input id="ti-max" type="number" min="1" max="40" class={inputCls} value={tbl.max_capacity} onchange={(e) => setCapacity(tbl, tbl.min_capacity, Number(e.currentTarget.value))} />
 							</div>
 						</div>
 						<div class="space-y-1.5">
@@ -1083,8 +1083,8 @@
 								{#each SHAPES as sh (sh.key)}
 									<button
 										type="button"
-										onclick={() => setShape(t, sh.key)}
-										class="rounded-lg px-2.5 py-1 text-xs font-bold border cursor-pointer {t.shape === sh.key
+										onclick={() => setShape(tbl, sh.key)}
+										class="rounded-lg px-2.5 py-1 text-xs font-bold border cursor-pointer {tbl.shape === sh.key
 											? 'border-[#00B860] bg-emerald-50 dark:bg-emerald-950/40 text-[#047857] dark:text-[#00EB79]'
 											: 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'}">{isBn ? sh.bn : sh.en}</button
 									>
@@ -1092,7 +1092,7 @@
 							</div>
 						</div>
 						<div class="flex items-center justify-between text-xs">
-							<span class="font-bold text-slate-600 dark:text-slate-300">{t('ui_size')} {t.w}×{t.h}</span>
+							<span class="font-bold text-slate-600 dark:text-slate-300">{t('ui_size')} {tbl.w}×{tbl.h}</span>
 							<div class="flex gap-1">
 								<button type="button" class={chipBtn} onclick={() => resizeSelected(-1, 0)}>W−</button>
 								<button type="button" class={chipBtn} onclick={() => resizeSelected(1, 0)}>W+</button>
@@ -1106,8 +1106,8 @@
 								{#each FEATURES as f (f.key)}
 									<button
 										type="button"
-										onclick={() => toggleFeature(t, f.key)}
-										class="rounded-full px-2.5 py-1 text-[11px] font-bold border cursor-pointer {t.features.includes(f.key)
+										onclick={() => toggleFeature(tbl, f.key)}
+										class="rounded-full px-2.5 py-1 text-[11px] font-bold border cursor-pointer {tbl.features.includes(f.key)
 											? 'border-indigo-400 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300'
 											: 'border-slate-200 dark:border-slate-700 text-slate-500'}">{isBn ? f.bn : f.en}</button
 									>
@@ -1116,11 +1116,11 @@
 						</div>
 						<label class="flex items-center justify-between gap-2 text-sm">
 							<span class="font-semibold text-slate-700 dark:text-slate-200">{t('ui_bookable_online')}</span>
-							<Switch checked={t.is_reservable} onCheckedChange={(v) => updateTable(t.id, { is_reservable: v })} size="sm" />
+							<Switch checked={tbl.is_reservable} onCheckedChange={(v) => updateTable(tbl.id, { is_reservable: v })} size="sm" />
 						</label>
 						<label class="flex items-center justify-between gap-2 text-sm">
 							<span class="font-semibold text-slate-700 dark:text-slate-200">{t('ui_in_use')}</span>
-							<Switch checked={t.is_active} onCheckedChange={(v) => updateTable(t.id, { is_active: v })} size="sm" />
+							<Switch checked={tbl.is_active} onCheckedChange={(v) => updateTable(tbl.id, { is_active: v })} size="sm" />
 						</label>
 					</div>
 				{:else if selTables.length > 1}

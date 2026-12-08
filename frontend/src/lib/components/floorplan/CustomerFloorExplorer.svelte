@@ -284,15 +284,15 @@
 			<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
 				<div class="flex-1 min-w-0">
 					<div class="flex flex-wrap items-center gap-1.5">
-						{#each selectedTables as t, idx (t.id)}
+						{#each selectedTables as tbl, idx (tbl.id)}
 							<span
 								transition:scale={{ duration: 180, start: 0.85 }}
 								class="inline-flex items-center gap-1 rounded-xl bg-[#00EB79]/15 border border-[#00EB79]/40 px-2 py-1 text-xs font-bold text-[#047857] dark:text-[#00EB79] {selectedTables.length >= 2 ? 'group-chip-active' : ''}"
 							>
 								<Armchair class="w-3 h-3" />
-								{t.code}
+								{tbl.code}
 								{#if multiSelect}
-									<button type="button" onclick={() => removeTable(t.id)} class="cursor-pointer hover:text-red-600" aria-label={t('ui_remove')}>
+									<button type="button" onclick={() => removeTable(tbl.id)} class="cursor-pointer hover:text-red-600" aria-label={t('ui_remove')}>
 										<X class="w-3 h-3" />
 									</button>
 								{/if}

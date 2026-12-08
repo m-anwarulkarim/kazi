@@ -6,7 +6,7 @@
   Coordinates are grid cells; the SVG viewBox scales to any screen (phone → kitchen TV).
 -->
 <script lang="ts">
-	import { t } from '$lib/i18n/index.svelte.js';
+	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import {
 		CELL,
 		OBJECT_META,
@@ -677,7 +677,7 @@
 				style="{mode === 'edit' ? 'touch-action:none;' : ''} transform: translate({mergeTx}px, {mergeTy}px); transition: transform 500ms cubic-bezier(0.16, 1, 0.3, 1);"
 				role={clickable ? 'button' : 'presentation'}
 				tabindex={clickable ? 0 : undefined}
-				aria-label="{t.code}, {t.max_capacity} {t('ui_seats')}"
+				aria-label="{t.code}, {t.max_capacity} {i18n.t('ui_seats')}"
 				onpointerdown={(e) => onItemDown(e, 'table', t)}
 				onclick={() => activate(t)}
 				onkeydown={(e) => keyActivate(e, t)}
@@ -697,7 +697,7 @@
 					if (rid) ondropreservation?.(t.id, rid);
 				}}
 			>
-				<title>{t.code} · {seatsLabel(t)} {t('ui_guests_3')}{t.features.length ? ' · ' + t.features.join(', ') : ''}</title>
+				<title>{t.code} · {seatsLabel(t)} {i18n.t('ui_guests_3')}{t.features.length ? ' · ' + t.features.join(', ') : ''}</title>
 				{#if highlightSet?.has(t.id)}
 					<rect x={fp.x * CELL - 5} y={fp.y * CELL - 5} width={fp.w * CELL + 10} height={fp.h * CELL + 10} rx="12" fill="none" stroke="#6366f1" stroke-width="3" stroke-dasharray="7 5" />
 				{/if}

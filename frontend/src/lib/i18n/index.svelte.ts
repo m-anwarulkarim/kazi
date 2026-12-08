@@ -169,7 +169,7 @@ class I18nEngine {
 	}
 
 	// Reactive universal translation function
-	t(key: string, params?: Record<string, string | number>): string {
+	t(key: string, params?: Record<string, unknown>): string {
 		let text =
 			this.translations[this.currentLocale]?.[key] ??
 			this.translations.en?.[key] ??
@@ -177,10 +177,11 @@ class I18nEngine {
 
 		if (params) {
 			for (const [k, v] of Object.entries(params)) {
+				const safeVal = v ?? '';
 				const formattedVal =
-					this.currentLocale === 'bn' && typeof v === 'number'
-						? this.formatNumber(v)
-						: String(v);
+					this.currentLocale === 'bn' && typeof safeVal === 'number'
+						? this.formatNumber(safeVal)
+						: String(safeVal);
 				text = text.replaceAll(`{${k}}`, formattedVal);
 			}
 		}
@@ -260,7 +261,7 @@ class I18nEngine {
 }
 
 export const i18n = new I18nEngine();
-export const t = (key: string, params?: Record<string, string | number>) =>
+export const t = (key: string, params?: Record<string, unknown>) =>
 	i18n.t(key, params);
 export const formatNumber = (num: number | string) => i18n.formatNumber(num);
 export const formatPrice = (amount: number | string, sourceCurrency?: string) =>

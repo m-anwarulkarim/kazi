@@ -227,13 +227,13 @@
 		if (ok) formOpen = false;
 	}
 
-	const toggleActive = (t: AdminBusinessType) =>
-		run(() => api.put(`/admin/business-types/${t.id}`, { is_active: !t.is_active }),
-			t.is_active ? (t('ui_deactivated')) : (t('ui_activated')));
+	const toggleActive = (bt: AdminBusinessType) =>
+		run(() => api.put(`/admin/business-types/${bt.id}`, { is_active: !bt.is_active }),
+			bt.is_active ? (t('ui_deactivated')) : (t('ui_activated')));
 
-	async function removeType(t: AdminBusinessType) {
-		if (!confirm(t('ui_delete_this_cannot_be_undone', { p0: t.label_en }))) return;
-		await run(() => api.delete(`/admin/business-types/${t.id}`), t('ui_deleted'));
+	async function removeType(bt: AdminBusinessType) {
+		if (!confirm(t('ui_delete_this_cannot_be_undone', { p0: bt.label_en }))) return;
+		await run(() => api.delete(`/admin/business-types/${bt.id}`), t('ui_deleted'));
 	}
 
 	function startReview(r: TypeRequest) {
@@ -422,8 +422,8 @@
 						<div class="min-w-0 flex-1">
 							<div class="flex flex-wrap items-center gap-1.5">
 								<span class="font-bold">{isBn && t.label_bn ? t.label_bn : t.label_en}</span>
-								{#if t.is_system}<Badge variant="secondary">{t('ui_built_in')}</Badge>{/if}
-								{#if !t.is_active}<Badge variant="outline">{t('inactive')}</Badge>{/if}
+								{#if t.is_system}<Badge variant="secondary">{i18n.t('ui_built_in')}</Badge>{/if}
+								{#if !t.is_active}<Badge variant="outline">{i18n.t('inactive')}</Badge>{/if}
 								{#if t.parent_id && parentLabelOf(t.parent_id)}
 									<Badge variant="outline" class="border-violet-300 text-violet-700">↳ {parentLabelOf(t.parent_id)}</Badge>
 								{/if}
@@ -434,14 +434,14 @@
 									<Badge variant="outline" class="border-amber-300 text-amber-700">{t.allowed_cities.join(', ')}</Badge>
 								{/if}
 								{#if t.default_menus && t.default_menus.length > 0}
-									<Badge variant="outline" class="border-emerald-300 text-emerald-700">{t.default_menus.length} {t('ui_menus')}</Badge>
+									<Badge variant="outline" class="border-emerald-300 text-emerald-700">{t.default_menus.length} {i18n.t('ui_menus')}</Badge>
 								{/if}
 							</div>
-							<p class="truncate text-xs text-slate-500">{t.slug} · {t.base_type} · {t.merchant_count} {t('ui_merchants_2')}</p>
+							<p class="truncate text-xs text-slate-500">{t.slug} · {t.base_type} · {t.merchant_count} {i18n.t('ui_merchants_2')}</p>
 						</div>
 						<div class="flex shrink-0 gap-1">
 							<Button size="sm" variant="ghost" onclick={() => openEdit(t)} title="Edit"><Pencil class="h-4 w-4" /></Button>
-							<Button size="sm" variant="ghost" onclick={() => toggleActive(t)} disabled={saving}>{t.is_active ? (t('ui_hide')) : (t('ui_show'))}</Button>
+							<Button size="sm" variant="ghost" onclick={() => toggleActive(t)} disabled={saving}>{t.is_active ? (i18n.t('ui_hide')) : (i18n.t('ui_show'))}</Button>
 							{#if !t.is_system && t.merchant_count === 0}
 								<Button size="sm" variant="ghost" class="text-red-600" onclick={() => removeType(t)} title="Delete"><Trash2 class="h-4 w-4" /></Button>
 							{/if}

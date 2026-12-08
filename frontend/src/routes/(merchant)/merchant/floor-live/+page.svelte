@@ -502,11 +502,11 @@
 			{@const nextRes = t.next_reservation ? reservations.find((r) => r.id === t.next_reservation?.id) : undefined}
 			<Dialog.Header>
 				<Dialog.Title class="flex items-center gap-2">
-					{t('table')} {t.code}
+					{i18n.t('table')} {t.code}
 					<span class="rounded-full border px-2 py-0.5 text-[11px] font-bold" style="background:{STATUS_META[st].fill};border-color:{STATUS_META[st].stroke};color:{STATUS_META[st].text}">{isBn ? STATUS_META[st].bn : STATUS_META[st].en}</span>
 				</Dialog.Title>
 				<Dialog.Description class="text-xs">
-					{t.min_capacity}–{t.max_capacity} {t('ui_guests_3')}{t.features.length ? ' · ' + t.features.map((f) => featureLabel(f, isBn)).join(', ') : ''}
+					{t.min_capacity}–{t.max_capacity} {i18n.t('ui_guests_3')}{t.features.length ? ' · ' + t.features.map((f) => featureLabel(f, isBn)).join(', ') : ''}
 				</Dialog.Description>
 			</Dialog.Header>
 
@@ -514,50 +514,50 @@
 				{#if t.live_status !== 'free' && t.live_status !== 'cleaning'}
 					<div class="rounded-xl bg-blue-50 dark:bg-blue-950/30 px-3 py-2">
 						<div class="font-bold text-slate-800 dark:text-slate-100">
-							{seatedRes ? seatedRes.guest_name : t('ui_walk_in')} · {t.live_party_size ?? '?'} {t('ui_guests_3')}
+							{seatedRes ? seatedRes.guest_name : i18n.t('ui_walk_in')} · {t.live_party_size ?? '?'} {i18n.t('ui_guests_3')}
 						</div>
 						<div class="text-xs text-slate-500">{isBn ? `${minutesSince(t.live_since, now) ?? 0} মিনিট ধরে বসে আছেন` : `Seated ${minutesSince(t.live_since, now) ?? 0} min ago`}</div>
 					</div>
 				{/if}
 				{#if t.next_reservation}
 					<div class="rounded-xl bg-amber-50 dark:bg-amber-950/30 px-3 py-2">
-						<div class="text-xs font-bold text-amber-800 dark:text-amber-300">{t('ui_next_booking')}</div>
-						<div class="font-bold text-slate-800 dark:text-slate-100">{fmtTime(t.next_reservation.time)} · {t.next_reservation.guest_name} · {t.next_reservation.party_size} {t('ui_guests_3')}</div>
+						<div class="text-xs font-bold text-amber-800 dark:text-amber-300">{i18n.t('ui_next_booking')}</div>
+						<div class="font-bold text-slate-800 dark:text-slate-100">{fmtTime(t.next_reservation.time)} · {t.next_reservation.guest_name} · {t.next_reservation.party_size} {i18n.t('ui_guests_3')}</div>
 					</div>
 				{/if}
 
 				{#if t.live_status === 'free' || t.live_status === 'cleaning'}
 					{#if nextRes && (nextRes.status === 'pending' || nextRes.status === 'confirmed')}
 						<Button disabled={busy} onclick={() => seatReservation(nextRes, t.id)} class="w-full rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold gap-1.5 cursor-pointer">
-							<Armchair class="w-4 h-4" />{t('ui_seat_3', { p0: nextRes.guest_name })}
+							<Armchair class="w-4 h-4" />{i18n.t('ui_seat_3', { p0: nextRes.guest_name })}
 						</Button>
 					{/if}
 					<div class="rounded-xl border border-slate-200 dark:border-slate-800 p-3 space-y-2">
-						<div class="text-xs font-bold text-slate-600 dark:text-slate-300">{t('ui_walk_in_how_many')}</div>
+						<div class="text-xs font-bold text-slate-600 dark:text-slate-300">{i18n.t('ui_walk_in_how_many')}</div>
 						<div class="flex flex-wrap gap-1">
 							{#each Array.from({ length: Math.min(t.max_capacity, 10) }, (_, i) => i + 1) as n}
 								<button type="button" onclick={() => (tableParty = n)} class="w-9 h-9 rounded-lg text-sm font-bold border cursor-pointer {tableParty === n ? 'border-[#00B860] bg-emerald-50 dark:bg-emerald-950/40 text-[#047857]' : 'border-slate-200 dark:border-slate-700'}">{n}</button>
 							{/each}
 						</div>
 						<Button disabled={busy} onclick={() => walkIn(t.id, tableParty)} class="w-full rounded-xl bg-[#00EB79] text-[#04110D] hover:bg-[#00c766] font-bold cursor-pointer gap-1.5">
-							<UserPlus class="w-4 h-4" />{t('ui_seat_here')}
+							<UserPlus class="w-4 h-4" />{i18n.t('ui_seat_here')}
 						</Button>
 					</div>
 					{#if t.live_status === 'cleaning'}
-						<Button variant="outline" disabled={busy} onclick={() => setTable(t, 'free')} class="w-full rounded-xl font-bold cursor-pointer">{t('ui_cleaned_mark_free')}</Button>
+						<Button variant="outline" disabled={busy} onclick={() => setTable(t, 'free')} class="w-full rounded-xl font-bold cursor-pointer">{i18n.t('ui_cleaned_mark_free')}</Button>
 					{:else}
-						<Button variant="outline" disabled={busy} onclick={() => setTable(t, 'cleaning')} class="w-full rounded-xl font-bold cursor-pointer">{t('ui_needs_cleaning')}</Button>
+						<Button variant="outline" disabled={busy} onclick={() => setTable(t, 'cleaning')} class="w-full rounded-xl font-bold cursor-pointer">{i18n.t('ui_needs_cleaning')}</Button>
 					{/if}
 				{:else}
 					<div class="grid grid-cols-2 gap-2">
 						{#if t.live_status === 'seated'}
-							<Button variant="outline" disabled={busy} onclick={() => setTable(t, 'ordered')} class="rounded-xl font-bold cursor-pointer">{t('ui_ordered')}</Button>
+							<Button variant="outline" disabled={busy} onclick={() => setTable(t, 'ordered')} class="rounded-xl font-bold cursor-pointer">{i18n.t('ui_ordered')}</Button>
 						{/if}
 						{#if t.live_status !== 'bill'}
-							<Button variant="outline" disabled={busy} onclick={() => setTable(t, 'bill')} class="rounded-xl font-bold cursor-pointer">{t('ui_bill_requested')}</Button>
+							<Button variant="outline" disabled={busy} onclick={() => setTable(t, 'bill')} class="rounded-xl font-bold cursor-pointer">{i18n.t('ui_bill_requested')}</Button>
 						{/if}
 						<Button disabled={busy} onclick={() => setTable(t, 'cleaning')} class="rounded-xl bg-[#04110D] text-white hover:bg-black dark:bg-[#00EB79] dark:text-[#04110D] font-bold cursor-pointer col-span-2">
-							{t('ui_guests_left_clear_table')}
+							{i18n.t('ui_guests_left_clear_table')}
 						</Button>
 					</div>
 				{/if}
