@@ -196,7 +196,7 @@
           {#if product.rating_avg && product.rating_avg > 0}
             <div class="flex items-center gap-1 pt-0.5">
               <Star class="w-3.5 h-3.5 text-amber-400 fill-amber-400" />
-              <span class="text-xs font-medium text-gray-700 dark:text-gray-300">{product.rating_avg.toFixed(1)}</span>
+              <span class="text-xs font-medium text-gray-700 dark:text-gray-300">{Number(product.rating_avg || 0).toFixed(1)}</span>
               {#if product.rating_count}
                 <span class="text-[11px] text-gray-400">({product.rating_count})</span>
               {/if}

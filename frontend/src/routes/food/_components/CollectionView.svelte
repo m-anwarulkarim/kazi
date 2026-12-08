@@ -194,7 +194,7 @@
               <div class="flex items-center justify-between gap-2">
                 <span class="text-sm font-black">{showGlobalPrice ? price(p.global_price as number, p.global_currency) : price(p.price, p.currency)}</span>
                 {#if p.rating_avg}
-                  <span class="inline-flex items-center gap-1 text-xs text-muted-foreground"><Star class="h-3 w-3 fill-amber-400 text-amber-400" />{p.rating_avg.toFixed(1)}</span>
+                  <span class="inline-flex items-center gap-1 text-xs text-muted-foreground"><Star class="h-3 w-3 fill-amber-400 text-amber-400" />{Number(p.rating_avg || 0).toFixed(1)}</span>
                 {/if}
               </div>
             </CardContent>

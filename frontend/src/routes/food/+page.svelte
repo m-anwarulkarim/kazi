@@ -903,8 +903,8 @@
 
   // Reactively re-load whenever GPS location or mart mode changes
   $effect(() => {
-    const lat = userLocation.lat;
-    const lng = userLocation.lng;
+    const lat = Number.isFinite(userLocation.lat) ? userLocation.lat : 23.8103;
+    const lng = Number.isFinite(userLocation.lng) ? userLocation.lng : 90.4125;
     const martFlag = isMartMode ? "_mart" : "";
     const coordKey = `${lat.toFixed(4)},${lng.toFixed(4)}${martFlag}`;
     if (coordKey !== lastFetchedCoords) {
