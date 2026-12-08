@@ -1,6 +1,7 @@
 package platform
 
 import (
+	"context"
 	"net/http"
 	"strconv"
 	"strings"
@@ -74,7 +75,7 @@ func (h *Handler) GetCategoryDrilldown(w http.ResponseWriter, r *http.Request) {
 	`, slug, slug).Scan(&current).Error
 
 	if err != nil || current.ID == uuid.Nil {
-		// Graceful fallback: check merchant_categories (cuisines) so legacy /category/chinese links still work
+		// Check merchant_categories (cuisines & vertical categories)
 		var mc categoryNodeDTO
 		mcErr := h.db.WithContext(ctx).Raw(`
 			SELECT id, parent_id, name, COALESCE(name_bn, '') AS name_bn, slug, COALESCE(icon_url, '') AS icon_url,
@@ -83,11 +84,27 @@ func (h *Handler) GetCategoryDrilldown(w http.ResponseWriter, r *http.Request) {
 			WHERE (LOWER(slug) = LOWER(?) OR id::text = ?) AND is_active = true
 			LIMIT 1
 		`, slug, slug).Scan(&mc).Error
-		if mcErr != nil || mc.ID == uuid.Nil {
-			response.Error(w, http.StatusNotFound, "Category not found")
+		if mcErr == nil && mc.ID != uuid.Nil {
+			h.serveCuisineFallback(w, r, mc, lat, lng)
 			return
 		}
-		h.serveCuisineFallback(w, r, mc, lat, lng)
+
+		// Graceful dynamic fallback: even if slug has no matching category row yet,
+		// return 200 with empty category products + all other available products so page is NEVER blank.
+		prettyName := humanizeSlug(slug)
+		synthetic := categoryNodeDTO{
+			ID:   uuid.New(),
+			Name: prettyName,
+			Slug: slug,
+		}
+		otherProducts := h.fetchOtherProducts(ctx, lat, lng, nil, 24)
+		response.Success(w, http.StatusOK, "Category drill-down retrieved", map[string]any{
+			"category":       synthetic,
+			"breadcrumb":     []categoryNodeDTO{synthetic},
+			"subcategories":  []categoryNodeDTO{},
+			"products":       []categoryProductDTO{},
+			"other_products": otherProducts,
+		})
 		return
 	}
 
@@ -123,15 +140,16 @@ func (h *Handler) GetCategoryDrilldown(w http.ResponseWriter, r *http.Request) {
 		ORDER BY c.sort_order ASC, c.name ASC
 	`, current.ID).Scan(&subcategories)
 
-	// 4. Products belonging to this category OR any descendant category (also matching same slug across stores)
-	var products []categoryProductDTO
+	// 4. Products belonging to this category OR any descendant category (direct or via product_category_links)
+	products := []categoryProductDTO{}
 	h.db.WithContext(ctx).Raw(`
 		WITH RECURSIVE sub AS (
 			SELECT id FROM product_categories WHERE LOWER(slug) = LOWER(?) AND is_active = true
 			UNION ALL
 			SELECT c.id FROM product_categories c JOIN sub ON c.parent_id = sub.id WHERE c.is_active = true
 		)
-		SELECT p.id, p.merchant_id, COALESCE(m.business_name, '') AS merchant_name,
+		SELECT DISTINCT ON (p.id)
+		       p.id, p.merchant_id, COALESCE(m.business_name, '') AS merchant_name,
 		       COALESCE(NULLIF(m.slug, ''), m.id::text) AS merchant_slug,
 		       p.name, COALESCE(p.name_bn, '') AS name_bn,
 		       COALESCE(NULLIF(p.ai_description, ''), p.description, '') AS description,
@@ -151,47 +169,29 @@ func (h *Handler) GetCategoryDrilldown(w http.ResponseWriter, r *http.Request) {
 		JOIN merchants m ON m.id = p.merchant_id AND m.status = 'active' AND m.deleted_at IS NULL
 		LEFT JOIN countries ct ON ct.id = m.country_id
 		WHERE p.is_available = true AND p.deleted_at IS NULL AND p.archived_at IS NULL
-		  AND p.category_id IN (SELECT id FROM sub)
-		ORDER BY p.is_featured DESC, distance_km ASC, p.sort_order ASC
+		  AND (
+		      p.category_id IN (SELECT id FROM sub)
+		      OR EXISTS (SELECT 1 FROM product_category_links pcl WHERE pcl.product_id = p.id AND pcl.category_id IN (SELECT id FROM sub))
+		  )
+		ORDER BY p.id, p.is_featured DESC, distance_km ASC, p.sort_order ASC
 		LIMIT 60
 	`, current.Slug, lng, lat).Scan(&products)
 
 	parseAllergens(products)
 
-	// 5. Other products outside this category so browsing seamlessly continues below
+	// 5. Other products outside this category so browsing seamlessly continues below (even when category is empty)
 	excludeIDs := make([]uuid.UUID, 0, len(products))
 	for _, p := range products {
 		excludeIDs = append(excludeIDs, p.ID)
 	}
-	var otherProducts []categoryProductDTO
-	otherQuery := `
-		SELECT p.id, p.merchant_id, COALESCE(m.business_name, '') AS merchant_name,
-		       COALESCE(NULLIF(m.slug, ''), m.id::text) AS merchant_slug,
-		       p.name, COALESCE(p.name_bn, '') AS name_bn,
-		       COALESCE(NULLIF(p.ai_description, ''), p.description, '') AS description,
-		       COALESCE(p.spice_level, '') AS spice_level,
-		       COALESCE(array_to_json(p.allergens)::text, '[]') AS allergens_json,
-		       COALESCE(p.unit, '') AS unit,
-		       p.price, p.compare_at_price,
-		       COALESCE(NULLIF(p.currency, ''), NULLIF(ct.currency, ''), 'BDT') AS currency,
-		       COALESCE(p.image_urls[1], '') AS image_url,
-		       COALESCE(m.rating_avg, 4.5) AS rating_avg,
-		       COALESCE(m.prep_time_avg, 25) AS prep_time_avg,
-		       CASE WHEN m.location IS NOT NULL THEN
-		           ROUND((ST_Distance(m.location::geography, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography) / 1000.0)::numeric, 1)
-		       ELSE 1.5 END AS distance_km,
-		       COALESCE(m.offers_delivery, true) AS offers_delivery
-		FROM products p
-		JOIN merchants m ON m.id = p.merchant_id AND m.status = 'active' AND m.deleted_at IS NULL
-		LEFT JOIN countries ct ON ct.id = m.country_id
-		WHERE p.is_available = true AND p.deleted_at IS NULL AND p.archived_at IS NULL
-	`
-	if len(excludeIDs) > 0 {
-		h.db.WithContext(ctx).Raw(otherQuery+` AND p.id NOT IN ? ORDER BY p.is_featured DESC, distance_km ASC LIMIT 16`, lng, lat, excludeIDs).Scan(&otherProducts)
-	} else {
-		h.db.WithContext(ctx).Raw(otherQuery+` ORDER BY p.is_featured DESC, distance_km ASC LIMIT 16`, lng, lat).Scan(&otherProducts)
+	otherProducts := h.fetchOtherProducts(ctx, lat, lng, excludeIDs, 24)
+
+	if breadcrumb == nil {
+		breadcrumb = []categoryNodeDTO{current}
 	}
-	parseAllergens(otherProducts)
+	if subcategories == nil {
+		subcategories = []categoryNodeDTO{}
+	}
 
 	response.Success(w, http.StatusOK, "Category drill-down retrieved", map[string]any{
 		"category":       current,
@@ -225,7 +225,7 @@ func (h *Handler) serveCuisineFallback(w http.ResponseWriter, r *http.Request, m
 		breadcrumb = []categoryNodeDTO{mc}
 	}
 
-	var subcategories []categoryNodeDTO
+	subcategories := []categoryNodeDTO{}
 	h.db.WithContext(ctx).Raw(`
 		SELECT id, parent_id, name, COALESCE(name_bn, '') AS name_bn, slug, COALESCE(icon_url, '') AS icon_url,
 		       (SELECT COUNT(*) FROM merchant_categories c2 WHERE c2.parent_id = merchant_categories.id AND c2.is_active = true) AS children_count
@@ -234,12 +234,12 @@ func (h *Handler) serveCuisineFallback(w http.ResponseWriter, r *http.Request, m
 		ORDER BY sort_order ASC, name ASC
 	`, mc.ID).Scan(&subcategories)
 
-	var products []categoryProductDTO
+	products := []categoryProductDTO{}
 	h.db.WithContext(ctx).Raw(`
 		WITH RECURSIVE sub AS (
-			SELECT id, slug, name FROM merchant_categories WHERE id = ? AND is_active = true
+			SELECT id FROM merchant_categories WHERE id = ? AND is_active = true
 			UNION ALL
-			SELECT c.id, c.slug, c.name FROM merchant_categories c JOIN sub ON c.parent_id = sub.id WHERE c.is_active = true
+			SELECT c.id FROM merchant_categories c JOIN sub ON c.parent_id = sub.id WHERE c.is_active = true
 		)
 		SELECT DISTINCT ON (p.id)
 		       p.id, p.merchant_id, COALESCE(m.business_name, '') AS merchant_name,
@@ -275,9 +275,23 @@ func (h *Handler) serveCuisineFallback(w http.ResponseWriter, r *http.Request, m
 	for _, p := range products {
 		excludeIDs = append(excludeIDs, p.ID)
 	}
+	otherProducts := h.fetchOtherProducts(ctx, lat, lng, excludeIDs, 24)
 
-	var otherProducts []categoryProductDTO
-	otherQuery := `
+	response.Success(w, http.StatusOK, "Category drill-down retrieved", map[string]any{
+		"category":       mc,
+		"breadcrumb":     breadcrumb,
+		"subcategories":  subcategories,
+		"products":       products,
+		"other_products": otherProducts,
+	})
+}
+
+func (h *Handler) fetchOtherProducts(ctx context.Context, lat, lng float64, excludeIDs []uuid.UUID, limit int) []categoryProductDTO {
+	if limit <= 0 {
+		limit = 24
+	}
+	out := []categoryProductDTO{}
+	baseSQL := `
 		SELECT p.id, p.merchant_id, COALESCE(m.business_name, '') AS merchant_name,
 		       COALESCE(NULLIF(m.slug, ''), m.id::text) AS merchant_slug,
 		       p.name, COALESCE(p.name_bn, '') AS name_bn,
@@ -300,19 +314,25 @@ func (h *Handler) serveCuisineFallback(w http.ResponseWriter, r *http.Request, m
 		WHERE p.is_available = true AND p.deleted_at IS NULL AND p.archived_at IS NULL
 	`
 	if len(excludeIDs) > 0 {
-		h.db.WithContext(ctx).Raw(otherQuery+` AND p.id NOT IN ? ORDER BY p.is_featured DESC, distance_km ASC LIMIT 16`, lng, lat, excludeIDs).Scan(&otherProducts)
+		h.db.WithContext(ctx).Raw(baseSQL+` AND p.id NOT IN ? ORDER BY p.is_featured DESC, distance_km ASC LIMIT ?`, lng, lat, excludeIDs, limit).Scan(&out)
 	} else {
-		h.db.WithContext(ctx).Raw(otherQuery+` ORDER BY p.is_featured DESC, distance_km ASC LIMIT 16`, lng, lat).Scan(&otherProducts)
+		h.db.WithContext(ctx).Raw(baseSQL+` ORDER BY p.is_featured DESC, distance_km ASC LIMIT ?`, lng, lat, limit).Scan(&out)
 	}
-	parseAllergens(otherProducts)
+	parseAllergens(out)
+	return out
+}
 
-	response.Success(w, http.StatusOK, "Category drill-down retrieved", map[string]any{
-		"category":       mc,
-		"breadcrumb":     breadcrumb,
-		"subcategories":  subcategories,
-		"products":       products,
-		"other_products": otherProducts,
-	})
+func humanizeSlug(slug string) string {
+	parts := strings.FieldsFunc(slug, func(r rune) bool { return r == '-' || r == '_' })
+	for i, p := range parts {
+		if len(p) > 0 {
+			parts[i] = strings.ToUpper(p[:1]) + p[1:]
+		}
+	}
+	if len(parts) == 0 {
+		return slug
+	}
+	return strings.Join(parts, " ")
 }
 
 func parseAllergens(items []categoryProductDTO) {

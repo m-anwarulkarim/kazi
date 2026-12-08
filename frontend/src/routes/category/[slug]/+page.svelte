@@ -23,6 +23,7 @@
     ShoppingBag,
     Star,
     Layers,
+    PackageOpen,
     Sparkles,
     X,
   } from "lucide-svelte";
@@ -105,28 +106,104 @@
   async function loadCategory(targetSlug: string) {
     if (!targetSlug) return;
     loading = true;
+    category = null;
+    breadcrumb = [];
+    subcategories = [];
+    products = [];
+    otherProducts = [];
     try {
-      const res = await api.get<{
-        category: CategoryNode;
-        breadcrumb: CategoryNode[];
-        subcategories: CategoryNode[];
-        products: CategoryProduct[];
-        other_products: CategoryProduct[];
-      }>(
-        `/catalog/category/${encodeURIComponent(targetSlug)}?lat=${userLocation.lat}&lng=${userLocation.lng}`,
-      );
-      if (res.success && res.data) {
-        category = res.data.category || null;
-        breadcrumb = res.data.breadcrumb || [];
-        subcategories = res.data.subcategories || [];
-        products = res.data.products || [];
-        otherProducts = res.data.other_products || [];
-      } else {
-        category = null;
-        breadcrumb = [];
-        subcategories = [];
-        products = [];
-        otherProducts = [];
+      try {
+        const res = await api.get<{
+          category: CategoryNode;
+          breadcrumb: CategoryNode[];
+          subcategories: CategoryNode[];
+          products: CategoryProduct[];
+          other_products: CategoryProduct[];
+        }>(
+          `/catalog/category/${encodeURIComponent(targetSlug)}?lat=${userLocation.lat}&lng=${userLocation.lng}`,
+        );
+        if (res.success && res.data) {
+          category = res.data.category || null;
+          breadcrumb = res.data.breadcrumb || [];
+          subcategories = res.data.subcategories || [];
+          products = res.data.products || [];
+          otherProducts = res.data.other_products || [];
+        }
+      } catch {
+        // Primary endpoint failed (e.g. backend restarting); fall through to dynamic fallback
+      }
+
+      // Ensure breadcrumb always shows the current category pill even on fallback
+      if (breadcrumb.length === 0) {
+        const pretty = targetSlug
+          .split(/[-_]+/)
+          .filter(Boolean)
+          .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+          .join(" ");
+        const fallbackNode: CategoryNode = category || {
+          id: targetSlug,
+          name: pretty || targetSlug,
+          slug: targetSlug,
+        };
+        category = fallbackNode;
+        breadcrumb = [fallbackNode];
+      }
+
+      // Safety net: if backend returned 0 other_products (e.g. legacy backend or transient error),
+      // dynamically fetch popular platform products so the page NEVER renders blank.
+      if (otherProducts.length === 0) {
+        try {
+          const fb = await api.get<{
+            products?: Array<{
+              id: string;
+              merchant_id: string;
+              merchant_name?: string;
+              merchant_slug?: string;
+              name: string;
+              name_bn?: string;
+              description?: string;
+              spice_level?: string;
+              allergens?: string[];
+              unit?: string;
+              price: number;
+              compare_at_price?: number | null;
+              currency?: string;
+              image_url?: string;
+              image_urls?: string[];
+              rating_avg?: number;
+              prep_time_avg?: number;
+              distance_km?: number;
+              offers_delivery?: boolean;
+            }>;
+          }>(`/search?q=&type=products&limit=20&lat=${userLocation.lat}&lng=${userLocation.lng}`);
+          const existingIds = new Set(products.map((p) => p.id));
+          if (fb.success && fb.data?.products && fb.data.products.length > 0) {
+            otherProducts = fb.data.products
+              .filter((p) => !existingIds.has(p.id))
+              .map((p) => ({
+                id: p.id,
+                merchant_id: p.merchant_id,
+                merchant_name: p.merchant_name || "KAZI Store",
+                merchant_slug: p.merchant_slug || p.merchant_id,
+                name: p.name,
+                name_bn: p.name_bn,
+                description: p.description,
+                spice_level: p.spice_level,
+                allergens: p.allergens,
+                unit: p.unit,
+                price: p.price,
+                compare_at_price: p.compare_at_price,
+                currency: p.currency || "BDT",
+                image_url: p.image_url || p.image_urls?.[0] || "",
+                rating_avg: p.rating_avg || 4.5,
+                prep_time_avg: p.prep_time_avg || 25,
+                distance_km: p.distance_km || 1.5,
+                offers_delivery: p.offers_delivery ?? true,
+              }));
+          }
+        } catch {
+          // ignore fallback error
+        }
       }
     } finally {
       loading = false;
@@ -182,8 +259,16 @@
     return out;
   }
 
+  let hasActiveSearchOrFilter = $derived(
+    searchQuery.trim().length > 0 || activeFilterItems.length > 0,
+  );
   let visibleProducts = $derived(applyFiltersAndSort(products));
-  let visibleOtherProducts = $derived(applyFiltersAndSort(otherProducts));
+  // Keep "More Products to Explore" always visible dynamically; if search/filter narrows it to 0, still show otherProducts sorted
+  let visibleOtherProducts = $derived.by(() => {
+    const filtered = applyFiltersAndSort(otherProducts);
+    if (filtered.length > 0) return filtered;
+    return [...otherProducts];
+  });
 
   function addToCart(p: CategoryProduct) {
     cart.addItem(
@@ -369,13 +454,53 @@
         {/each}
       </div>
     {:else if visibleProducts.length === 0}
-      <div class="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-10 text-center space-y-2">
-        <p class="text-sm font-black text-slate-800 dark:text-white">
-          {isBn ? "এই ক্যাটাগরিতে কোনো প্রোডাক্ট পাওয়া যায়নি" : "No products found in this category"}
-        </p>
-        <p class="text-xs text-slate-500">
-          {isBn ? "নিচের অন্যান্য জনপ্রিয় প্রোডাক্টগুলো দেখতে পারেন।" : "Explore other popular products below."}
-        </p>
+      <div class="rounded-2xl bg-white dark:bg-[#091d16] border border-dashed border-slate-300 dark:border-emerald-500/30 px-6 py-7 flex flex-col sm:flex-row items-center justify-between gap-4">
+        <div class="flex items-center gap-4 text-center sm:text-left">
+          <div class="w-12 h-12 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center shrink-0">
+            <PackageOpen class="w-6 h-6 text-emerald-600 dark:text-[#00EB79]" />
+          </div>
+          <div class="space-y-1">
+            <p class="text-sm sm:text-base font-black text-slate-900 dark:text-white">
+              {#if hasActiveSearchOrFilter}
+                {isBn
+                  ? "আপনার ফিল্টার অনুযায়ী এই ক্যাটাগরিতে কোনো প্রোডাক্ট পাওয়া যায়নি"
+                  : "No matching products found with current filters"}
+              {:else}
+                {isBn
+                  ? `"${labelOf(category) || slug}" ক্যাটাগরিতে এখনো কোনো প্রোডাক্ট যুক্ত হয়নি`
+                  : `No products added to "${labelOf(category) || slug}" yet`}
+              {/if}
+            </p>
+            <p class="text-xs text-slate-500 dark:text-slate-400">
+              {isBn
+                ? "কোনো সমস্যা নেই — নিচে আমাদের অন্যান্য জনপ্রিয় প্রোডাক্টগুলো দেখতে ও অর্ডার করতে পারেন।"
+                : "No worries — explore and order from our other popular products right below."}
+            </p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 shrink-0">
+          {#if hasActiveSearchOrFilter}
+            <button
+              type="button"
+              onclick={() => {
+                searchQuery = "";
+                activeFilterSlugs = [];
+                activeFilterItems = [];
+              }}
+              class="h-9 px-4 rounded-xl bg-[#00EB79] text-[#04110D] text-xs font-black cursor-pointer"
+            >
+              {isBn ? "ফিল্টার রিসেট করুন" : "Reset Filters"}
+            </button>
+          {/if}
+          <a
+            href={backHref}
+            class="h-9 px-4 rounded-xl bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/15 text-slate-800 dark:text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors"
+          >
+            <ArrowLeft class="w-3.5 h-3.5" />
+            <span>{isBn ? `${backLabel}-এ ফিরুন` : `Back to ${backLabel}`}</span>
+          </a>
+        </div>
       </div>
     {:else}
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
