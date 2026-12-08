@@ -575,6 +575,29 @@
 		</div>
 	</div>
 
+	<!-- Quick Cross-Links for Core Store Verticals (prevents confusion with Food/Mart/Pharmacy) -->
+	<div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/60 px-3.5 py-2 text-xs">
+		<span class="text-slate-600 dark:text-slate-400 font-medium">
+			{isBn
+				? 'ফুড, টার্বো মার্ট বা ফার্মেসি স্টোরের ধরন ও মূল সার্ভিস ম্যানেজ করতে চান?'
+				: 'Looking for Food, Turbo Mart or Pharmacy store types & core services?'}
+		</span>
+		<div class="flex items-center gap-2">
+			<a
+				href="/admin/business-types"
+				class="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1 font-bold text-slate-700 dark:text-slate-200 hover:border-[#5B4DFF] hover:text-[#5B4DFF] transition-colors"
+			>
+				{isBn ? 'বিজনেস টাইপস' : 'Business Types'}
+			</a>
+			<a
+				href="/admin/services"
+				class="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1 font-bold text-slate-700 dark:text-slate-200 hover:border-[#5B4DFF] hover:text-[#5B4DFF] transition-colors"
+			>
+				{isBn ? 'প্ল্যাটফর্ম সার্ভিসেস' : 'Platform Services'}
+			</a>
+		</div>
+	</div>
+
 	<!-- Top KPI Summary Strip (Server-Accurate Totals) -->
 	<div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
 		<Card class="rounded-2xl border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xs">
