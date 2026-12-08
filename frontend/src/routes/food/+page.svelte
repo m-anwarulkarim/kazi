@@ -280,23 +280,10 @@
       return;
     }
 
-    const hasChildren = (node.children?.length ?? 0) > 0;
-    if (hasChildren) {
-      categoryPath = [...categoryPath, node];
-      activeLeafCategory = null;
-      applyCategoryFilterNode(node);
-      resetSliderScroll();
-    } else {
-      if (activeLeafCategory?.id === node.id) {
-        activeLeafCategory = null;
-        const parentNode =
-          categoryPath.length > 0 ? categoryPath[categoryPath.length - 1] : null;
-        applyCategoryFilterNode(parentNode);
-      } else {
-        activeLeafCategory = node;
-        applyCategoryFilterNode(node);
-      }
-    }
+    // Navigate directly to the dedicated hero-free multi-level category drill-down page
+    const targetSlug = encodeURIComponent(node.slug || node.id);
+    const verticalParam = isMartMode ? "mart" : "food";
+    goto(`/category/${targetSlug}?vertical=${verticalParam}`);
   }
 
   function handleCategoryBack() {

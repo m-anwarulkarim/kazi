@@ -1,637 +1,532 @@
 <script lang="ts">
-	import { page } from '$app/state';
-	import { goto } from '$app/navigation';
-	import { api } from '$lib/api';
-	import { cart } from '$lib/stores/cart.svelte';
-	import { userLocation } from '$lib/stores/location.svelte';
-	import { searchModal } from '$lib/stores/search-modal.svelte';
-	import { getDeliveryEstimate } from '$lib/utils/delivery-eta';
-	import { PLACEHOLDER_IMG } from '$lib/utils/placeholder';
-	import { i18n, t } from '$lib/i18n/index.svelte.js';
-	import { countryFlag, countryName } from '$lib/data/countries';
-	import ProductImage from '$lib/components/food/product-image.svelte';
-	import SearchField from '$lib/components/shared/search-field.svelte';
-	import { Button } from '$lib/components/ui/button/index.js';
-	import { toast } from 'svelte-sonner';
-	import {
-		ArrowLeft,
-		ChevronLeft,
-		ChevronRight,
-		Clock,
-		MapPin,
-		Minus,
-		Plus,
-		ShoppingBag,
-		Sparkles,
-		Star,
-		Store,
-		UtensilsCrossed
-	} from 'lucide-svelte';
+  import { page } from "$app/state";
+  import { goto } from "$app/navigation";
+  import { api } from "$lib/api";
+  import { cart } from "$lib/stores/cart.svelte";
+  import { userLocation } from "$lib/stores/location.svelte";
+  import { getDeliveryEstimate } from "$lib/utils/delivery-eta";
+  import { mediaUrl } from "$lib/utils/media-url";
+  import { PLACEHOLDER_IMG } from "$lib/utils/placeholder";
+  import { i18n, formatMinorPrice, formatNumber } from "$lib/i18n/index.svelte.js";
+  import SpiceLevelBadge from "$lib/components/shared/SpiceLevelBadge.svelte";
+  import DynamicCatalogFilterButton, {
+    type CatalogFilterItem,
+  } from "../../food/_components/DynamicCatalogFilterButton.svelte";
+  import { toast } from "svelte-sonner";
+  import {
+    ArrowLeft,
+    ChevronRight,
+    Clock,
+    MapPin,
+    Plus,
+    Search,
+    ShoppingBag,
+    Star,
+    Layers,
+    Sparkles,
+    X,
+  } from "lucide-svelte";
 
-	interface CuisineBreadcrumb {
-		id: string;
-		name: string;
-		name_bn?: string;
-		slug: string;
-	}
+  interface CategoryNode {
+    id: string;
+    parent_id?: string | null;
+    name: string;
+    name_bn?: string;
+    slug: string;
+    icon_url?: string;
+    children_count?: number;
+  }
 
-	interface ChildCuisine {
-		id: string;
-		parent_id?: string | null;
-		name: string;
-		name_bn?: string;
-		slug: string;
-		icon_url?: string;
-		cover_url?: string;
-		merchant_count?: number;
-		children_count?: number;
-	}
+  interface CategoryProduct {
+    id: string;
+    merchant_id: string;
+    merchant_name: string;
+    merchant_slug: string;
+    name: string;
+    name_bn?: string;
+    description?: string;
+    spice_level?: string;
+    allergens?: string[];
+    unit?: string;
+    price: number; // minor units
+    compare_at_price?: number | null;
+    currency: string;
+    image_url?: string;
+    rating_avg: number;
+    prep_time_avg: number;
+    distance_km: number;
+    offers_delivery: boolean;
+  }
 
-	interface CuisineDetailPayload {
-		cuisine: ChildCuisine;
-		ancestors: CuisineBreadcrumb[];
-		children: ChildCuisine[];
-		restaurants: any[];
-		dishes: CategoryDish[];
-	}
+  let slug = $derived(page.params.slug || "");
+  let vertical = $derived(page.url.searchParams.get("vertical") || "food");
+  let isBn = $derived(i18n.isBangla);
 
-	interface CategoryDish {
-		id: string;
-		merchant_id: string;
-		merchant_name: string;
-		merchant_slug: string;
-		name: string;
-		name_bn?: string;
-		description?: string;
-		price: number; // minor units (paisa/cents)
-		compare_at_price?: number | null;
-		currency: string;
-		country_of_origin?: string | null;
-		image_url: string;
-		rating_avg: number;
-		rating_count: number;
-		prep_time_avg: number;
-		distance_km?: number | null;
-	}
+  let backHref = $derived(
+    vertical === "mart"
+      ? "/turbo-mart"
+      : vertical === "pharmacy"
+        ? "/pharmacy"
+        : "/food",
+  );
+  let backLabel = $derived(
+    vertical === "mart"
+      ? isBn
+        ? "টার্বো মার্ট"
+        : "Turbo Mart"
+      : vertical === "pharmacy"
+        ? isBn
+          ? "ফার্মেসি"
+          : "Pharmacy"
+        : isBn
+          ? "ফুড"
+          : "Food",
+  );
 
-	let slug = $derived(page.params.slug || 'chinese');
-	let isBn = $derived(i18n.isBangla);
+  let loading = $state(true);
+  let category = $state<CategoryNode | null>(null);
+  let breadcrumb = $state<CategoryNode[]>([]);
+  let subcategories = $state<CategoryNode[]>([]);
+  let products = $state<CategoryProduct[]>([]);
+  let otherProducts = $state<CategoryProduct[]>([]);
 
-	let loading = $state(true);
-	let cuisine = $state<ChildCuisine | null>(null);
-	let ancestors = $state<CuisineBreadcrumb[]>([]);
-	let children = $state<ChildCuisine[]>([]);
-	let dishes = $state<CategoryDish[]>([]);
-	let searchQuery = $state('');
-	let sortBy = $state<'recommended' | 'price_asc' | 'price_desc' | 'rating'>('recommended');
-	let subStripEl = $state<HTMLDivElement | null>(null);
+  let searchQuery = $state("");
+  let sortBy = $state<"recommended" | "price_asc" | "price_desc" | "rating">("recommended");
+  let activeFilterSlugs = $state<string[]>([]);
+  let activeFilterItems = $state<CatalogFilterItem[]>([]);
 
-	function labelOf(item?: { name?: string; name_bn?: string } | null, fallback = ''): string {
-		if (!item) return fallback;
-		if (isBn && item.name_bn && item.name_bn.trim()) return item.name_bn.trim();
-		return item.name?.trim() || fallback;
-	}
+  function labelOf(node?: { name?: string; name_bn?: string } | null): string {
+    if (!node) return "";
+    return isBn && node.name_bn ? node.name_bn : node.name || "";
+  }
 
-	let fallbackTitle = $derived(
-		slug
-			.split('-')
-			.map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-			.join(' ')
-	);
+  let lastLoadedKey = "";
 
-	let currentTitle = $derived(labelOf(cuisine, fallbackTitle));
+  async function loadCategory(targetSlug: string) {
+    if (!targetSlug) return;
+    loading = true;
+    try {
+      const res = await api.get<{
+        category: CategoryNode;
+        breadcrumb: CategoryNode[];
+        subcategories: CategoryNode[];
+        products: CategoryProduct[];
+        other_products: CategoryProduct[];
+      }>(
+        `/catalog/category/${encodeURIComponent(targetSlug)}?lat=${userLocation.lat}&lng=${userLocation.lng}`,
+      );
+      if (res.success && res.data) {
+        category = res.data.category || null;
+        breadcrumb = res.data.breadcrumb || [];
+        subcategories = res.data.subcategories || [];
+        products = res.data.products || [];
+        otherProducts = res.data.other_products || [];
+      } else {
+        category = null;
+        breadcrumb = [];
+        subcategories = [];
+        products = [];
+        otherProducts = [];
+      }
+    } finally {
+      loading = false;
+    }
+  }
 
-	let parentHref = $derived.by(() => {
-		if (ancestors.length >= 2) {
-			return `/category/${ancestors[ancestors.length - 2].slug}`;
-		}
-		return '/food';
-	});
+  $effect(() => {
+    const key = `${slug}_${userLocation.lat.toFixed(2)}_${userLocation.lng.toFixed(2)}`;
+    if (slug && key !== lastLoadedKey) {
+      lastLoadedKey = key;
+      loadCategory(slug);
+    }
+  });
 
-	let filteredDishes = $derived.by(() => {
-		let list = [...dishes];
-		const q = searchQuery.trim().toLowerCase();
-		if (q) {
-			list = list.filter(
-				(d) =>
-					d.name.toLowerCase().includes(q) ||
-					(d.name_bn || '').toLowerCase().includes(q) ||
-					(d.description || '').toLowerCase().includes(q) ||
-					d.merchant_name.toLowerCase().includes(q)
-			);
-		}
-		if (sortBy === 'price_asc') {
-			list.sort((a, b) => a.price - b.price);
-		} else if (sortBy === 'price_desc') {
-			list.sort((a, b) => b.price - a.price);
-		} else if (sortBy === 'rating') {
-			list.sort((a, b) => (b.rating_avg || 0) - (a.rating_avg || 0));
-		}
-		return list;
-	});
+  function goToCategory(targetSlug: string) {
+    goto(`/category/${encodeURIComponent(targetSlug)}?vertical=${encodeURIComponent(vertical)}`);
+  }
 
-	let activeLocationLabel = $derived.by(() => {
-		const addr = userLocation.address?.trim();
-		if (!addr) return t('ui_your_area');
-		return addr.split(',')[0].trim() || addr;
-	});
+  function applyFiltersAndSort(list: CategoryProduct[]): CategoryProduct[] {
+    let out = [...list];
+    const q = searchQuery.trim().toLowerCase();
+    if (q) {
+      out = out.filter(
+        (p) =>
+          p.name.toLowerCase().includes(q) ||
+          (p.name_bn && p.name_bn.toLowerCase().includes(q)) ||
+          p.merchant_name.toLowerCase().includes(q) ||
+          (p.description && p.description.toLowerCase().includes(q)),
+      );
+    }
+    if (activeFilterItems.length > 0) {
+      const tags = activeFilterItems
+        .filter((f) => f.filter_type === "dietary" || f.filter_type === "attribute")
+        .map((f) => f.tag_value.toLowerCase());
+      if (tags.length > 0) {
+        out = out.filter((p) => {
+          const hay = `${p.name} ${p.description || ""} ${p.merchant_name}`.toLowerCase();
+          return tags.some((tg) => hay.includes(tg.replace(/_/g, " ")) || hay.includes(tg));
+        });
+      }
+      const sortTags = activeFilterItems.filter((f) => f.filter_type === "sort").map((f) => f.tag_value);
+      if (sortTags.includes("rating")) {
+        out.sort((a, b) => (b.rating_avg || 0) - (a.rating_avg || 0));
+      }
+    }
+    if (sortBy === "price_asc") {
+      out.sort((a, b) => a.price - b.price);
+    } else if (sortBy === "price_desc") {
+      out.sort((a, b) => b.price - a.price);
+    } else if (sortBy === "rating") {
+      out.sort((a, b) => (b.rating_avg || 0) - (a.rating_avg || 0));
+    }
+    return out;
+  }
 
-	async function loadCuisine(targetSlug: string, lat: number, lng: number) {
-		loading = true;
-		searchQuery = '';
-		try {
-			const qs = lat && lng ? `?lat=${encodeURIComponent(lat)}&lng=${encodeURIComponent(lng)}` : '';
-			const res = await api.get<CuisineDetailPayload>(
-				`/restaurants/cuisines/${encodeURIComponent(targetSlug)}${qs}`
-			);
+  let visibleProducts = $derived(applyFiltersAndSort(products));
+  let visibleOtherProducts = $derived(applyFiltersAndSort(otherProducts));
 
-			if (res.success && res.data && res.data.cuisine) {
-				cuisine = res.data.cuisine;
-				ancestors =
-					res.data.ancestors && res.data.ancestors.length > 0
-						? res.data.ancestors
-						: [
-								{
-									id: res.data.cuisine.id,
-									name: res.data.cuisine.name,
-									name_bn: res.data.cuisine.name_bn,
-									slug: res.data.cuisine.slug
-								}
-							];
-				children = res.data.children || [];
-				dishes = (res.data.dishes || []).map((d) => ({
-					...d,
-					currency: d.currency || 'BDT',
-					image_url: d.image_url || PLACEHOLDER_IMG,
-					prep_time_avg: d.prep_time_avg || 25
-				}));
-				return;
-			}
-
-			// Graceful fallback for legacy non-cuisine category slugs
-			cuisine = {
-				id: targetSlug,
-				name: fallbackTitle,
-				slug: targetSlug
-			};
-			ancestors = [{ id: targetSlug, name: fallbackTitle, slug: targetSlug }];
-			children = [];
-			dishes = [];
-		} catch {
-			cuisine = {
-				id: targetSlug,
-				name: fallbackTitle,
-				slug: targetSlug
-			};
-			ancestors = [{ id: targetSlug, name: fallbackTitle, slug: targetSlug }];
-			children = [];
-			dishes = [];
-		} finally {
-			loading = false;
-		}
-	}
-
-	$effect(() => {
-		const targetSlug = slug;
-		const lat = userLocation.lat;
-		const lng = userLocation.lng;
-		loadCuisine(targetSlug, lat, lng);
-	});
-
-	function scrollSubStrip(dir: -1 | 1) {
-		if (!subStripEl) return;
-		subStripEl.scrollBy({ left: dir * 280, behavior: 'smooth' });
-	}
-
-	function handleSearchSubmit(q: string) {
-		if (!q) return;
-		// If user presses Enter and wants full AI search across the platform (or 0 local hits), open AI search modal
-		if (filteredDishes.length === 0) {
-			searchModal.open(q);
-		}
-	}
-
-	function openAiSearch() {
-		searchModal.open(searchQuery.trim() || currentTitle);
-	}
-
-	function getCartQty(dishId: string): number {
-		const item = cart.items.find((i) => i.menuItemId === dishId);
-		return item ? item.quantity : 0;
-	}
-
-	function handleAddToCart(e: MouseEvent, dish: CategoryDish) {
-		e.preventDefault();
-		e.stopPropagation();
-		const displayName = labelOf(dish, dish.name);
-		const majorPrice = (dish.price || 0) / 100;
-		const added = cart.addItem(
-			dish.merchant_id,
-			dish.merchant_name,
-			{
-				id: dish.id,
-				name: displayName,
-				price: majorPrice,
-				image: dish.image_url,
-				currency: dish.currency
-			},
-			1,
-			[]
-		);
-		if (added) {
-			toast.success(
-				t('ui_added_to_cart_3', { p0: displayName })
-			);
-		}
-	}
-
-	function handleUpdateQty(e: MouseEvent, dishId: string, delta: number) {
-		e.preventDefault();
-		e.stopPropagation();
-		const item = cart.items.find((i) => i.menuItemId === dishId);
-		if (item) {
-			cart.updateQuantity(item.id, delta);
-		}
-	}
-
-	function formatDistance(km?: number | null): string {
-		if (km == null || !Number.isFinite(km)) return '';
-		return km < 1 ? `${Math.round(km * 1000)} m` : `${km.toFixed(1)} km`;
-	}
+  function addToCart(p: CategoryProduct) {
+    cart.addItem(
+      p.merchant_id,
+      p.merchant_name,
+      {
+        id: p.id,
+        name: labelOf(p),
+        price: Math.round(p.price) / 100,
+        image: p.image_url ? mediaUrl(p.image_url) : PLACEHOLDER_IMG,
+        currency: p.currency || "BDT",
+      },
+      1,
+    );
+    toast.success(
+      isBn
+        ? `${labelOf(p)} কার্টে যোগ হয়েছে`
+        : `${labelOf(p)} added to cart`,
+    );
+  }
 </script>
 
 <svelte:head>
-	<title>{currentTitle} | KAZI Food</title>
+  <title>{labelOf(category) || slug} | KAZI</title>
 </svelte:head>
 
-<div class="min-h-screen bg-background pb-24">
-	<!-- 1. Compact Nested Breadcrumb Bar directly below Navbar -->
-	<div class="border-b border-border/60 bg-background/95 backdrop-blur-md">
-		<div class="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
-			<div class="flex min-w-0 items-center gap-2.5">
-				<button
-					type="button"
-					onclick={() => goto(parentHref)}
-					class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-border bg-card text-foreground transition-colors hover:border-primary/50 hover:bg-primary/10 hover:text-primary"
-					aria-label={t('ui_go_back_2')}
-				>
-					<ArrowLeft class="h-4 w-4" />
-				</button>
+<div class="min-h-screen bg-slate-50 dark:bg-[#04110D] pb-28">
+  <!-- 1. Hero-Free Compact Sticky Breadcrumb Trail Bar (Level 1 -> Level 2 -> Level 3) -->
+  <div class="sticky top-14 sm:top-16 z-30 bg-white/95 dark:bg-[#071913]/95 backdrop-blur-md border-b border-slate-200/80 dark:border-white/10">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 space-y-2.5">
+      <!-- Top Row: Back + Stacked Category Trail Pills + Cart -->
+      <div class="flex items-center justify-between gap-3">
+        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar min-w-0">
+          <a
+            href={backHref}
+            class="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-full bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/15 text-slate-700 dark:text-white text-xs font-bold shrink-0 transition-colors"
+          >
+            <ArrowLeft class="w-3.5 h-3.5" />
+            <span>{backLabel}</span>
+          </a>
 
-				<nav aria-label="Breadcrumb" class="flex min-w-0 items-center overflow-x-auto scrollbar-none">
-					<ol class="flex items-center gap-1 text-sm sm:text-[15px] whitespace-nowrap">
-						<li>
-							<a
-								href="/food"
-								class="font-medium text-muted-foreground transition-colors hover:text-primary"
-							>
-								{t('food_18')}
-							</a>
-						</li>
-						{#each ancestors as anc, idx (anc.id || anc.slug)}
-							{@const isLast = idx === ancestors.length - 1}
-							<li class="flex items-center gap-1">
-								<ChevronRight class="h-4 w-4 shrink-0 text-muted-foreground/60" aria-hidden="true" />
-								{#if isLast}
-									<span class="font-bold text-primary" aria-current="page">
-										{labelOf(anc, anc.name)}
-									</span>
-								{:else}
-									<a
-										href={`/category/${anc.slug}`}
-										class="font-medium text-muted-foreground transition-colors hover:text-primary"
-									>
-										{labelOf(anc, anc.name)}
-									</a>
-								{/if}
-							</li>
-						{/each}
-					</ol>
-				</nav>
-			</div>
+          {#each breadcrumb as crumb, idx (crumb.id)}
+            {@const isLast = idx === breadcrumb.length - 1}
+            <ChevronRight class="w-3.5 h-3.5 text-slate-400 shrink-0" />
+            {#if isLast}
+              <span
+                class="inline-flex items-center gap-1.5 h-8 px-3 rounded-full bg-slate-900 dark:bg-[#00EB79] text-white dark:text-[#04110D] text-xs font-black shrink-0"
+              >
+                {#if crumb.icon_url}
+                  <img
+                    src={mediaUrl(crumb.icon_url)}
+                    alt={labelOf(crumb)}
+                    class="w-4 h-4 rounded-full object-cover"
+                  />
+                {/if}
+                <span>{labelOf(crumb)}</span>
+              </span>
+            {:else}
+              <button
+                type="button"
+                onclick={() => goToCategory(crumb.slug)}
+                class="inline-flex items-center gap-1.5 h-8 px-3 rounded-full bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/25 text-emerald-800 dark:text-emerald-300 text-xs font-bold shrink-0 cursor-pointer transition-colors"
+              >
+                {#if crumb.icon_url}
+                  <img
+                    src={mediaUrl(crumb.icon_url)}
+                    alt={labelOf(crumb)}
+                    class="w-4 h-4 rounded-full object-cover"
+                  />
+                {/if}
+                <span>{labelOf(crumb)}</span>
+              </button>
+            {/if}
+          {/each}
+        </div>
 
-			<div class="hidden shrink-0 items-center gap-3 text-xs text-muted-foreground sm:flex">
-				<span class="inline-flex items-center gap-1 rounded-full border border-border/70 bg-card/60 px-2.5 py-1">
-					<MapPin class="h-3.5 w-3.5 text-primary" />
-					<span class="max-w-[140px] truncate font-medium text-foreground/80">{activeLocationLabel}</span>
-				</span>
-				{#if !loading}
-					<span class="rounded-full bg-primary/10 px-2.5 py-1 font-semibold text-primary">
-						{filteredDishes.length} {isBn ? 'টি আইটেম' : filteredDishes.length === 1 ? 'item' : 'items'}
-					</span>
-				{/if}
-			</div>
-		</div>
-	</div>
+        {#if cart.totalCount > 0}
+          <a
+            href="/cart"
+            class="inline-flex items-center gap-1.5 h-8 px-3 rounded-full bg-[#00EB79] text-[#04110D] text-xs font-black shrink-0 shadow-xs"
+          >
+            <ShoppingBag class="w-3.5 h-3.5" />
+            <span>{formatNumber(cart.totalCount)}</span>
+          </a>
+        {/if}
+      </div>
 
-	<div class="mx-auto max-w-7xl space-y-6 px-4 pt-5 sm:px-6">
-		<!-- 2. Circular Sub-Cuisine / Sub-Category Row (auto-hides on leaf nodes) -->
-		{#if !loading && children.length > 0}
-			<section aria-label={t('ui_sub_categories_2')} class="relative">
-				<div class="relative flex items-center">
-					<button
-						type="button"
-						onclick={() => scrollSubStrip(-1)}
-						class="hidden md:flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border bg-card/90 text-muted-foreground shadow-sm transition-colors hover:border-primary/50 hover:text-primary mr-2"
-						aria-label={t('ui_scroll_left')}
-					>
-						<ChevronLeft class="h-4 w-4" />
-					</button>
+      <!-- 2. Sub-Categories Circular Image Row (Shown ONLY if current category has child categories) -->
+      {#if !loading && subcategories.length > 0}
+        <div class="flex items-start gap-3 sm:gap-4 overflow-x-auto no-scrollbar pt-1 pb-1">
+          {#each subcategories as sub (sub.id)}
+            <button
+              type="button"
+              onclick={() => goToCategory(sub.slug)}
+              class="group flex flex-col items-center gap-1.5 w-20 shrink-0 cursor-pointer text-center"
+            >
+              <div class="relative w-14 h-14 sm:w-16 sm:h-16 rounded-full p-0.5 bg-gradient-to-tr from-emerald-500/50 to-teal-400/50 group-hover:from-[#00EB79] group-hover:to-emerald-400 transition-all shadow-xs">
+                <div class="w-full h-full rounded-full overflow-hidden bg-slate-100 dark:bg-[#0B2A20] flex items-center justify-center">
+                  {#if sub.icon_url}
+                    <img
+                      src={mediaUrl(sub.icon_url)}
+                      alt={labelOf(sub)}
+                      class="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                    />
+                  {:else}
+                    <Layers class="w-5 h-5 text-emerald-500" />
+                  {/if}
+                </div>
+                {#if (sub.children_count || 0) > 0}
+                  <span class="absolute -bottom-0.5 -right-0.5 px-1.5 py-0.5 rounded-full bg-emerald-500 text-[#04110D] text-[9px] font-black shadow-xs">
+                    +{sub.children_count}
+                  </span>
+                {/if}
+              </div>
+              <span class="text-[11px] font-bold text-slate-700 dark:text-slate-200 group-hover:text-emerald-600 dark:group-hover:text-[#00EB79] line-clamp-2 leading-tight">
+                {labelOf(sub)}
+              </span>
+            </button>
+          {/each}
+        </div>
+      {/if}
+    </div>
+  </div>
 
-					<div
-						bind:this={subStripEl}
-						class="flex flex-1 items-start gap-4 overflow-x-auto py-1.5 scrollbar-none sm:gap-6"
-					>
-						{#each children as child (child.id)}
-							<a
-								href={`/category/${child.slug}`}
-								data-sveltekit-preload-data="hover"
-								class="group flex w-[76px] shrink-0 flex-col items-center gap-2 text-center sm:w-[86px]"
-							>
-								<div
-									class="relative h-[66px] w-[66px] overflow-hidden rounded-full border-2 border-border/80 bg-card shadow-sm transition-all duration-200 group-hover:scale-105 group-hover:border-primary group-hover:shadow-md group-hover:shadow-primary/20 sm:h-[74px] sm:w-[74px]"
-								>
-									<img
-										src={child.icon_url || child.cover_url || PLACEHOLDER_IMG}
-										alt={labelOf(child, child.name)}
-										loading="lazy"
-										class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-110"
-									/>
-									{#if (child.children_count || 0) > 0}
-										<span
-											class="absolute bottom-0.5 right-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-primary px-1 text-[9px] font-black text-primary-foreground shadow"
-											title={t('ui_has_sub_categories')}
-										>
-											+{child.children_count}
-										</span>
-									{/if}
-								</div>
-								<span
-									class="line-clamp-2 text-xs font-semibold leading-tight text-foreground/90 transition-colors group-hover:text-primary"
-								>
-									{labelOf(child, child.name)}
-								</span>
-							</a>
-						{/each}
-					</div>
+  <!-- Main Content -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-5 space-y-8">
+    <!-- Toolbar: Count + Search + Sort + Dynamic Filter -->
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div>
+        <h1 class="text-lg sm:text-xl font-black text-slate-900 dark:text-white tracking-tight">
+          {labelOf(category) || slug}
+        </h1>
+        <p class="text-xs text-slate-500 dark:text-slate-400">
+          {formatNumber(visibleProducts.length)} {isBn ? "টি প্রোডাক্ট পাওয়া গেছে" : "products available"}
+        </p>
+      </div>
 
-					<button
-						type="button"
-						onclick={() => scrollSubStrip(1)}
-						class="hidden md:flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border bg-card/90 text-muted-foreground shadow-sm transition-colors hover:border-primary/50 hover:text-primary ml-2"
-						aria-label={t('ui_scroll_right')}
-					>
-						<ChevronRight class="h-4 w-4" />
-					</button>
-				</div>
-			</section>
-		{/if}
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="relative flex-1 sm:w-56">
+          <Search class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            bind:value={searchQuery}
+            placeholder={isBn ? "এই ক্যাটাগরিতে খুঁজুন..." : "Search in category..."}
+            class="w-full h-9 pl-8 pr-7 rounded-xl text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
+          />
+          {#if searchQuery}
+            <button
+              type="button"
+              onclick={() => (searchQuery = "")}
+              class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+              aria-label="Clear search"
+            >
+              <X class="w-3.5 h-3.5" />
+            </button>
+          {/if}
+        </div>
 
-		<!-- 3. Full AI Search Bar (Text + Voice + Camera + Paste + Drag & Drop) + Sort Pills -->
-		<section class="flex flex-col gap-3 rounded-2xl border border-border/70 bg-card/60 p-3 backdrop-blur-md lg:flex-row lg:items-center lg:justify-between">
-			<div class="flex flex-1 items-center gap-2">
-				<SearchField
-					bind:value={searchQuery}
-					placeholder={t('ui_search_in_drop_an_image_or_use_voice', { p0: currentTitle })}
-					onsubmit={handleSearchSubmit}
-					class="flex-1"
-					inputClass="bg-background/80 border-border/80 focus-visible:ring-primary/40"
-				/>
-				<Button
-					type="button"
-					variant="outline"
-					size="sm"
-					onclick={openAiSearch}
-					class="hidden shrink-0 gap-1.5 rounded-xl border-primary/40 bg-primary/10 px-3 text-xs font-bold text-primary hover:bg-primary/20 sm:inline-flex"
-				>
-					<Sparkles class="h-3.5 w-3.5" />
-					{t('ui_ai_search')}
-				</Button>
-			</div>
+        <select
+          bind:value={sortBy}
+          class="h-9 px-3 rounded-xl text-xs font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200"
+        >
+          <option value="recommended">{isBn ? "প্রস্তাবিত" : "Recommended"}</option>
+          <option value="price_asc">{isBn ? "দাম: কম থেকে বেশি" : "Price: Low to High"}</option>
+          <option value="price_desc">{isBn ? "দাম: বেশি থেকে কম" : "Price: High to Low"}</option>
+          <option value="rating">{isBn ? "সর্বোচ্চ রেটিং" : "Highest Rated"}</option>
+        </select>
 
-			<div class="flex items-center gap-1.5 overflow-x-auto scrollbar-none pb-0.5 lg:pb-0">
-				{#each [
-					{ id: 'recommended', en: 'Recommended', bn: 'জনপ্রিয়' },
-					{ id: 'price_asc', en: 'Price: Low–High', bn: 'দাম: কম → বেশি' },
-					{ id: 'price_desc', en: 'Price: High–Low', bn: 'দাম: বেশি → কম' },
-					{ id: 'rating', en: 'Top Rated', bn: 'সেরা রেটিং' }
-				] as opt (opt.id)}
-					<button
-						type="button"
-						onclick={() => (sortBy = opt.id as typeof sortBy)}
-						class="shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all {sortBy === opt.id
-							? 'bg-primary text-primary-foreground shadow-sm'
-							: 'border border-border/70 bg-background/70 text-muted-foreground hover:border-primary/40 hover:text-foreground'}"
-					>
-						{isBn ? opt.bn : opt.en}
-					</button>
-				{/each}
-			</div>
-		</section>
+        <DynamicCatalogFilterButton
+          bind:selectedSlugs={activeFilterSlugs}
+          onchange={(_slugs, items) => {
+            activeFilterItems = items;
+          }}
+        />
+      </div>
+    </div>
 
-		<!-- 4. Homepage-Style Responsive Product Grid -->
-		{#if loading}
-			<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-				{#each Array(8) as _}
-					<div class="overflow-hidden rounded-[1.25rem] border border-border/60 bg-card/60 animate-pulse">
-						<div class="aspect-[4/3] w-full bg-muted/60"></div>
-						<div class="space-y-2.5 p-3.5">
-							<div class="h-4 w-3/4 rounded bg-muted/60"></div>
-							<div class="h-3 w-1/2 rounded bg-muted/50"></div>
-							<div class="flex items-center justify-between pt-2">
-								<div class="h-5 w-16 rounded bg-muted/60"></div>
-								<div class="h-8 w-20 rounded-full bg-muted/60"></div>
-							</div>
-						</div>
-					</div>
-				{/each}
-			</div>
-		{:else if filteredDishes.length === 0}
-			<div class="flex flex-col items-center justify-center rounded-3xl border border-dashed border-border bg-card/40 px-6 py-16 text-center">
-				<div class="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 text-primary">
-					<UtensilsCrossed class="h-7 w-7" />
-				</div>
-				<h2 class="text-lg font-bold text-foreground">
-					{isBn ? 'এই ক্যাটাগরিতে কোনো খাবার পাওয়া যায়নি' : `No dishes found in ${currentTitle}`}
-				</h2>
-				<p class="mt-1 max-w-md text-sm text-muted-foreground">
-					{t('ui_try_another_sub_category_above_or_let_kazi')}
-				</p>
-				<div class="mt-5 flex flex-wrap items-center justify-center gap-2.5">
-					{#if searchQuery.trim()}
-						<Button variant="outline" size="sm" class="rounded-full" onclick={() => (searchQuery = '')}>
-							{t('ui_clear_filter')}
-						</Button>
-					{/if}
-					<Button size="sm" class="rounded-full gap-1.5" onclick={openAiSearch}>
-						<Sparkles class="h-4 w-4" />
-						{t('ui_search_with_kazi_ai')}
-					</Button>
-				</div>
-			</div>
-		{:else}
-			<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-				{#each filteredDishes as dish (dish.id)}
-					{@const displayName = labelOf(dish, dish.name)}
-					{@const qty = getCartQty(dish.id)}
-					{@const hasDiscount = dish.compare_at_price != null && dish.compare_at_price > dish.price}
-					{@const discountPct = hasDiscount
-						? Math.round(((dish.compare_at_price! - dish.price) / dish.compare_at_price!) * 100)
-						: 0}
-					{@const eta = getDeliveryEstimate({ distanceKm: dish.distance_km, prepTimeMin: dish.prep_time_avg })}
-					{@const kmText = formatDistance(dish.distance_km)}
+    <!-- 3. Primary Category Products Grid -->
+    {#if loading}
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+        {#each [1, 2, 3, 4, 5, 6, 7, 8] as _}
+          <div class="h-64 rounded-2xl bg-slate-200/70 dark:bg-white/5 animate-pulse"></div>
+        {/each}
+      </div>
+    {:else if visibleProducts.length === 0}
+      <div class="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-10 text-center space-y-2">
+        <p class="text-sm font-black text-slate-800 dark:text-white">
+          {isBn ? "এই ক্যাটাগরিতে কোনো প্রোডাক্ট পাওয়া যায়নি" : "No products found in this category"}
+        </p>
+        <p class="text-xs text-slate-500">
+          {isBn ? "নিচের অন্যান্য জনপ্রিয় প্রোডাক্টগুলো দেখতে পারেন।" : "Explore other popular products below."}
+        </p>
+      </div>
+    {:else}
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+        {#each visibleProducts as p (p.id)}
+          {@const eta = getDeliveryEstimate({ distanceKm: p.distance_km, prepTimeMin: p.prep_time_avg || 25 })}
+          <div class="rounded-2xl bg-white dark:bg-[#091d16] border border-slate-200/80 dark:border-white/10 overflow-hidden shadow-2xs hover:shadow-md hover:border-emerald-500/40 transition-all flex flex-col">
+            <a href="/restaurants/{p.merchant_slug || p.merchant_id}" class="relative h-40 bg-slate-100 dark:bg-slate-800 block overflow-hidden">
+              <img
+                src={p.image_url ? mediaUrl(p.image_url) : PLACEHOLDER_IMG}
+                alt={labelOf(p)}
+                class="w-full h-full object-cover hover:scale-105 transition-transform duration-300"
+              />
+              {#if p.spice_level}
+                <div class="absolute top-2 right-2">
+                  <SpiceLevelBadge level={p.spice_level} compact />
+                </div>
+              {/if}
+              {#if p.offers_delivery === false}
+                <span class="absolute bottom-2 left-2 px-2 py-0.5 rounded-md bg-amber-500 text-slate-950 text-[10px] font-black">
+                  {isBn ? "শুধু কালেকশন" : "Collection Only"}
+                </span>
+              {/if}
+            </a>
 
-					<a
-						href={`/restaurants/${dish.merchant_slug || dish.merchant_id}?product=${dish.id}`}
-						data-sveltekit-preload-data="hover"
-						class="category-product-card group flex flex-col overflow-hidden rounded-[1.25rem]"
-					>
-						<!-- Product Image -->
-						<div class="relative overflow-hidden">
-							<ProductImage src={dish.image_url} alt={displayName} ratio="4 / 3" />
+            <div class="p-3.5 flex-1 flex flex-col justify-between gap-2.5">
+              <div class="space-y-1.5">
+                <a href="/restaurants/{p.merchant_slug || p.merchant_id}" class="text-[11px] font-bold text-emerald-600 dark:text-[#00EB79] hover:underline truncate block">
+                  {p.merchant_name}
+                </a>
+                <h3 class="text-sm font-black text-slate-900 dark:text-white leading-snug line-clamp-1">
+                  {labelOf(p)}
+                </h3>
+                {#if p.description}
+                  <p class="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-2 leading-relaxed">
+                    {p.description}
+                  </p>
+                {/if}
+                {#if p.allergens && p.allergens.length > 0}
+                  <p class="text-[10px] text-amber-700 dark:text-amber-300">
+                    <strong class="font-extrabold">{isBn ? "অ্যালার্জেন নোট:" : "Allergen Note:"}</strong>
+                    {p.allergens.join(", ")}
+                  </p>
+                {/if}
 
-							<!-- Top-left ETA / Distance badges -->
-							<div class="absolute left-2.5 top-2.5 flex flex-wrap items-center gap-1.5">
-								{#if kmText}
-									<span class="inline-flex items-center gap-1 rounded-full bg-black/65 px-2 py-0.5 text-[10px] font-bold text-white backdrop-blur-sm">
-										<MapPin class="h-3 w-3 text-primary" />
-										{kmText}
-									</span>
-								{/if}
-								{#if eta?.etaShortText}
-									<span class="inline-flex items-center gap-1 rounded-full bg-black/65 px-2 py-0.5 text-[10px] font-bold text-white backdrop-blur-sm">
-										<Clock class="h-3 w-3 text-primary" />
-										{eta.etaShortText}
-									</span>
-								{/if}
-							</div>
+                <!-- ETA FIRST, Distance SECOND -->
+                <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
+                  <span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold">
+                    <Clock class="w-2.5 h-2.5" /> {eta.etaShortText}
+                  </span>
+                  <span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-cyan-50 dark:bg-cyan-950/50 text-cyan-700 dark:text-cyan-300 text-[10px] font-bold">
+                    <MapPin class="w-2.5 h-2.5" /> {eta.distanceText}
+                  </span>
+                  <span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-300 text-[10px] font-bold">
+                    <Star class="w-2.5 h-2.5 fill-amber-400" /> {Number(p.rating_avg || 4.5).toFixed(1)}
+                  </span>
+                </div>
+              </div>
 
-							<!-- Top-right Discount badge -->
-							{#if hasDiscount && discountPct > 0}
-								<span class="absolute right-2.5 top-2.5 rounded-full bg-primary px-2 py-0.5 text-[10px] font-extrabold text-primary-foreground shadow">
-									-{discountPct}%
-								</span>
-							{/if}
-						</div>
+              <div class="pt-2 border-t border-slate-100 dark:border-white/10 flex items-center justify-between gap-2">
+                <div>
+                  <span class="text-sm font-black text-slate-900 dark:text-white">
+                    {formatMinorPrice(p.price, p.currency)}
+                  </span>
+                  {#if p.compare_at_price && p.compare_at_price > p.price}
+                    <span class="ml-1 text-[11px] text-slate-400 line-through">
+                      {formatMinorPrice(p.compare_at_price, p.currency)}
+                    </span>
+                  {/if}
+                </div>
+                <button
+                  type="button"
+                  onclick={() => addToCart(p)}
+                  class="h-8 px-3 rounded-xl bg-[#00EB79] hover:bg-[#00d66c] text-[#04110D] text-xs font-black inline-flex items-center gap-1 cursor-pointer transition-colors"
+                >
+                  <Plus class="w-3.5 h-3.5" />
+                  <span>{isBn ? "কার্ট" : "Add"}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        {/each}
+      </div>
+    {/if}
 
-						<!-- Card Body -->
-						<div class="flex flex-1 flex-col justify-between gap-2.5 p-3.5">
-							<div class="space-y-1">
-								<div class="flex items-start justify-between gap-2">
-									<h3 class="line-clamp-1 text-sm font-extrabold text-foreground transition-colors group-hover:text-primary">
-										{displayName}
-									</h3>
-									{#if dish.rating_avg > 0}
-										<span class="inline-flex shrink-0 items-center gap-0.5 text-xs font-bold text-foreground">
-											<Star class="h-3 w-3 fill-amber-400 text-amber-400" />
-											{dish.rating_avg.toFixed(1)}
-										</span>
-									{/if}
-								</div>
+    <!-- 4. Other Products Continuation Section (After Selected Category Products Finish) -->
+    {#if !loading && visibleOtherProducts.length > 0}
+      <section class="pt-6 border-t border-slate-200 dark:border-white/10 space-y-4">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-base sm:text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
+              <Sparkles class="w-4 h-4 text-emerald-500" />
+              {isBn ? "অন্যান্য জনপ্রিয় প্রোডাক্ট দেখুন" : "More Products to Explore"}
+            </h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">
+              {isBn ? "অন্যান্য ক্যাটাগরি থেকে আরও পছন্দের আইটেম" : "Discover more popular items across other categories"}
+            </p>
+          </div>
+        </div>
 
-								<p class="flex items-center gap-1.5 text-xs text-muted-foreground">
-									<Store class="h-3 w-3 shrink-0" />
-									<span class="line-clamp-1">{dish.merchant_name}</span>
-								</p>
-
-								{#if dish.country_of_origin}
-									<p class="text-[11px] text-muted-foreground">
-										{countryFlag(dish.country_of_origin)} {t('ui_made_in')} {countryName(dish.country_of_origin, isBn ? 'bn' : 'en')}
-									</p>
-								{/if}
-							</div>
-
-							<!-- Price + Add to Cart -->
-							<div class="flex items-center justify-between gap-2 pt-1">
-								<div class="flex items-baseline gap-1.5">
-									<span class="text-base font-black text-foreground">
-										{i18n.formatMinorPrice(dish.price, dish.currency)}
-									</span>
-									{#if hasDiscount}
-										<span class="text-xs text-muted-foreground line-through">
-											{i18n.formatMinorPrice(dish.compare_at_price!, dish.currency)}
-										</span>
-									{/if}
-								</div>
-
-								{#if qty > 0}
-									<div
-										class="inline-flex items-center gap-1.5 rounded-full border border-primary/40 bg-primary/15 px-1.5 py-1"
-										role="group"
-										aria-label={t('ui_change_quantity')}
-									>
-										<button
-											type="button"
-											onclick={(e) => handleUpdateQty(e, dish.id, -1)}
-											class="flex h-6 w-6 items-center justify-center rounded-full bg-background/80 text-foreground transition-colors hover:bg-primary hover:text-primary-foreground"
-											aria-label={t('decrease')}
-										>
-											<Minus class="h-3.5 w-3.5" />
-										</button>
-										<span class="min-w-[18px] text-center text-xs font-extrabold text-foreground">
-											{qty}
-										</span>
-										<button
-											type="button"
-											onclick={(e) => handleUpdateQty(e, dish.id, 1)}
-											class="flex h-6 w-6 items-center justify-center rounded-full bg-primary text-primary-foreground transition-transform hover:scale-105"
-											aria-label={t('increase')}
-										>
-											<Plus class="h-3.5 w-3.5" />
-										</button>
-									</div>
-								{:else}
-									<button
-										type="button"
-										onclick={(e) => handleAddToCart(e, dish)}
-										class="inline-flex items-center gap-1 rounded-full bg-primary px-3 py-1.5 text-xs font-extrabold text-primary-foreground shadow-sm transition-all hover:brightness-110 active:scale-95"
-									>
-										<Plus class="h-3.5 w-3.5" />
-										{t('ui_add_2')}
-									</button>
-								{/if}
-							</div>
-						</div>
-					</a>
-				{/each}
-			</div>
-		{/if}
-	</div>
-
-	<!-- Floating Cart Shortcut -->
-	{#if cart.totalCount > 0}
-		<div class="fixed bottom-5 left-1/2 z-40 -translate-x-1/2">
-			<a
-				href="/cart"
-				class="inline-flex items-center gap-3 rounded-full bg-primary px-5 py-3 text-sm font-extrabold text-primary-foreground shadow-xl shadow-primary/30 transition-transform hover:scale-[1.02]"
-			>
-				<ShoppingBag class="h-4 w-4" />
-				<span>{cart.totalCount} {t('ui_items')}</span>
-				<span class="opacity-70">•</span>
-				<span>{t('ui_view_cart')}</span>
-			</a>
-		</div>
-	{/if}
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+          {#each visibleOtherProducts as p (p.id)}
+            {@const eta = getDeliveryEstimate({ distanceKm: p.distance_km, prepTimeMin: p.prep_time_avg || 25 })}
+            <div class="rounded-2xl bg-white dark:bg-[#091d16] border border-slate-200/80 dark:border-white/10 overflow-hidden shadow-2xs hover:shadow-md hover:border-emerald-500/40 transition-all flex flex-col">
+              <a href="/restaurants/{p.merchant_slug || p.merchant_id}" class="relative h-36 bg-slate-100 dark:bg-slate-800 block overflow-hidden">
+                <img
+                  src={p.image_url ? mediaUrl(p.image_url) : PLACEHOLDER_IMG}
+                  alt={labelOf(p)}
+                  class="w-full h-full object-cover hover:scale-105 transition-transform duration-300"
+                />
+                {#if p.spice_level}
+                  <div class="absolute top-2 right-2">
+                    <SpiceLevelBadge level={p.spice_level} compact />
+                  </div>
+                {/if}
+              </a>
+              <div class="p-3.5 flex-1 flex flex-col justify-between gap-2">
+                <div class="space-y-1">
+                  <a href="/restaurants/{p.merchant_slug || p.merchant_id}" class="text-[11px] font-bold text-emerald-600 dark:text-[#00EB79] hover:underline truncate block">
+                    {p.merchant_name}
+                  </a>
+                  <h3 class="text-sm font-black text-slate-900 dark:text-white line-clamp-1">
+                    {labelOf(p)}
+                  </h3>
+                  <div class="flex items-center gap-1.5">
+                    <span class="inline-flex items-center gap-0.5 text-[10px] font-bold text-emerald-600 dark:text-emerald-300">
+                      <Clock class="w-2.5 h-2.5" /> {eta.etaShortText}
+                    </span>
+                    <span class="text-slate-300">·</span>
+                    <span class="inline-flex items-center gap-0.5 text-[10px] font-bold text-cyan-600 dark:text-cyan-300">
+                      <MapPin class="w-2.5 h-2.5" /> {eta.distanceText}
+                    </span>
+                  </div>
+                </div>
+                <div class="pt-2 border-t border-slate-100 dark:border-white/10 flex items-center justify-between">
+                  <span class="text-sm font-black text-slate-900 dark:text-white">
+                    {formatMinorPrice(p.price, p.currency)}
+                  </span>
+                  <button
+                    type="button"
+                    onclick={() => addToCart(p)}
+                    class="h-8 px-3 rounded-xl bg-slate-900 dark:bg-[#00EB79] text-white dark:text-[#04110D] text-xs font-black inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <Plus class="w-3.5 h-3.5" />
+                    <span>{isBn ? "কার্ট" : "Add"}</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          {/each}
+        </div>
+      </section>
+    {/if}
+  </main>
 </div>
-
-<style>
-	.category-product-card {
-		color: var(--color-card-foreground);
-		background: var(--glass-fill, var(--color-card));
-		border: 1px solid var(--glass-line, var(--color-border));
-		box-shadow: var(--glass-sheen, 0 1px 2px rgb(0 0 0 / 0.04));
-		transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
-	}
-	.category-product-card:hover {
-		transform: translate3d(0, -3px, 0);
-		border-color: color-mix(in oklab, var(--color-primary) 50%, transparent);
-		box-shadow: 0 12px 28px color-mix(in oklab, var(--color-primary) 18%, transparent);
-	}
-	.scrollbar-none {
-		-ms-overflow-style: none;
-		scrollbar-width: none;
-	}
-	.scrollbar-none::-webkit-scrollbar {
-		display: none;
-	}
-</style>
