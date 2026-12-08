@@ -3,6 +3,7 @@
 	import { api } from '$lib/api';
 	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import { country } from '$lib/stores/country.svelte';
+	import SpiceLevelBadge from '$lib/components/shared/SpiceLevelBadge.svelte';
 	import { toast } from 'svelte-sonner';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import CountrySelect from '$lib/components/shared/country-select.svelte';
@@ -274,6 +275,53 @@
 		form.addons = [...(form.addons || []), { name: '', price: '' }];
 	}
 	let uploading = $state(false);
+	let refiningAI = $state(false);
+	let unitGroups = $state<Array<{ id: string; name: string; name_bn?: string; units: Array<{ id: string; code: string; label: string; label_bn?: string }> }>>([]);
+	const ALLERGEN_CHOICES = ['Nuts', 'Peanuts', 'Dairy', 'Gluten', 'Eggs', 'Soy', 'Shellfish', 'Sesame'];
+
+	onMount(() => {
+		api.get<any[]>('/catalog/unit-groups').then((res) => {
+			if (res.success && Array.isArray(res.data)) unitGroups = res.data;
+		}).catch(() => {});
+	});
+
+	function toggleAllergen(tag: string) {
+		const curr = form.allergens || [];
+		form.allergens = curr.includes(tag) ? curr.filter((x) => x !== tag) : [...curr, tag];
+	}
+
+	async function handleAIRefine() {
+		if (!form.name.trim()) {
+			toast.error(i18n.isBangla ? 'আগে ডিশের নাম লিখুন' : 'Enter dish name first');
+			return;
+		}
+		refiningAI = true;
+		try {
+			const res = await api.post<{
+				ai_description?: string;
+				suggested_allergens?: string[];
+				suggested_short_name?: string;
+			}>('/catalog/ai-refine-description', {
+				name: form.name.trim(),
+				raw_description: form.description.trim(),
+				dietary_tags: [form.dietary_type],
+				allergens: form.allergens || [],
+				spice_level: form.spice_level || ''
+			});
+			if (res.success && res.data) {
+				if (res.data.ai_description) form.ai_description = res.data.ai_description;
+				if (!(form.short_name || '').trim() && res.data.suggested_short_name) {
+					form.short_name = res.data.suggested_short_name;
+				}
+				if ((!form.allergens || form.allergens.length === 0) && Array.isArray(res.data.suggested_allergens) && res.data.suggested_allergens.length > 0) {
+					form.allergens = res.data.suggested_allergens;
+				}
+				toast.success(i18n.isBangla ? 'AI ডেসক্রিপশন তৈরি হয়েছে (ক্যালোরি ছাড়া)' : 'AI description refined (no calories)');
+			}
+		} finally {
+			refiningAI = false;
+		}
+	}
 
 	const inputCls = 'w-full h-10 px-3 rounded-xl border border-slate-200 text-sm bg-white focus:border-[#5B4DFF] focus:outline-none';
 	const labelCls = 'text-xs font-bold text-slate-700 block mb-1';
@@ -565,7 +613,69 @@
 						<option value="SPICY">{t('ui_spicy')}</option>
 					</select>
 				</div>
+				<div>
+					<label for="pf-short-name" class={labelCls}>
+						{i18n.isBangla ? 'কিচেন শর্ট নেম (KOT প্রিন্ট)' : 'Kitchen Short Name (KOT Print)'}
+					</label>
+					<input id="pf-short-name" maxlength="60" bind:value={form.short_name} placeholder="e.g. CHK TK MOS" class={inputCls} />
+				</div>
+				<div>
+					<label for="pf-spice" class={labelCls}>
+						{i18n.isBangla ? 'ঝালের মাত্রা (Spice Level)' : 'Spice Level'}
+					</label>
+					<div class="flex items-center gap-2">
+						<select id="pf-spice" bind:value={form.spice_level} class="{inputCls} flex-1">
+							<option value="">{i18n.isBangla ? 'নির্বাচিত নয়' : 'None'}</option>
+							<option value="mild">Mild</option>
+							<option value="mild_medium">Mild-Medium</option>
+							<option value="medium">Medium</option>
+							<option value="medium_hot">Medium-Hot</option>
+							<option value="hot">Hot</option>
+							<option value="extra_hot">Extra Hot</option>
+						</select>
+						{#if form.spice_level}
+							<SpiceLevelBadge level={form.spice_level} compact />
+						{/if}
+					</div>
+				</div>
+				<div class="md:col-span-2">
+					<label for="pf-unit" class={labelCls}>
+						{i18n.isBangla ? 'ইউনিট (Unit Group)' : 'Unit (Grouped)'}
+					</label>
+					<select id="pf-unit" bind:value={form.unit} class={inputCls}>
+						<option value="">{i18n.isBangla ? 'ইউনিট বাছুন (ঐচ্ছিক)' : 'Select Unit (Optional)'}</option>
+						{#each unitGroups as g}
+							<optgroup label={i18n.isBangla && g.name_bn ? g.name_bn : g.name}>
+								{#each g.units || [] as u}
+									<option value={u.code}>{i18n.isBangla && u.label_bn ? u.label_bn : u.label}</option>
+								{/each}
+							</optgroup>
+						{/each}
+					</select>
+				</div>
 			</div>
+
+			<!-- Allergen Notes Chips -->
+			<div class="space-y-1.5">
+				<span class={labelCls}>
+					{i18n.isBangla ? 'অ্যালার্জেন নোট (Allergen Notes)' : 'Allergen Notes'}
+				</span>
+				<div class="flex flex-wrap gap-1.5">
+					{#each ALLERGEN_CHOICES as al}
+						{@const active = (form.allergens || []).includes(al)}
+						<button
+							type="button"
+							onclick={() => toggleAllergen(al)}
+							class="px-2.5 py-1 rounded-full text-xs font-bold border cursor-pointer transition-colors {active
+								? 'bg-amber-100 text-amber-800 border-amber-400'
+								: 'bg-slate-50 text-slate-600 border-slate-200 hover:border-amber-300'}"
+						>
+							{al}
+						</button>
+					{/each}
+				</div>
+			</div>
+
 			<div>
 				<label for="pf-desc" class={labelCls}>{t('p4_description')}</label>
 				<textarea
@@ -574,6 +684,32 @@
 					rows="3"
 					placeholder={t('ui_description_of_ingredients_and_flavor_prof')}
 					class="w-full p-3 rounded-xl border border-slate-200 text-sm focus:border-[#5B4DFF] focus:outline-none"
+				></textarea>
+			</div>
+
+			<!-- AI Refined 2-3 Line Card Description (No Calories) -->
+			<div class="rounded-xl border border-emerald-200 bg-emerald-50/50 p-3 space-y-2">
+				<div class="flex items-center justify-between gap-2">
+					<label for="pf-ai-desc" class="text-xs font-bold text-emerald-900">
+						{i18n.isBangla
+							? 'AI রিফাইন্ড কার্ড ডেসক্রিপশন (২-৩ লাইন, ক্যালোরি ছাড়া)'
+							: 'AI Refined Card Description (2-3 lines, No Calories)'}
+					</label>
+					<Button type="button" size="sm" variant="outline" disabled={refiningAI} onclick={handleAIRefine}>
+						<Sparkles class="w-3.5 h-3.5 mr-1 text-emerald-600" />
+						{refiningAI
+							? (i18n.isBangla ? 'তৈরি হচ্ছে...' : 'Refining...')
+							: (i18n.isBangla ? 'AI রিফাইন' : 'AI Refine')}
+					</Button>
+				</div>
+				<textarea
+					id="pf-ai-desc"
+					bind:value={form.ai_description}
+					rows="2"
+					placeholder={i18n.isBangla
+						? 'উপাদান, ডিশের ইতিহাস ও ডায়েটারি তথ্য (২-৩ লাইন)...'
+						: 'Ingredients, dish heritage & dietary summary (2-3 lines)...'}
+					class="w-full p-2.5 rounded-xl border border-emerald-200/80 bg-white text-xs focus:border-emerald-500 focus:outline-none"
 				></textarea>
 			</div>
 		</section>

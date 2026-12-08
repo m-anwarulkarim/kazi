@@ -82,7 +82,12 @@ export interface MenuItem {
 	category_name: string;
 	name: string;
 	name_bn: string;
+	short_name?: string;
 	description: string;
+	ai_description?: string;
+	spice_level?: string;
+	unit?: string;
+	allergens?: string[];
 	image_url: string;
 	base_price: number; // BDT
 	compare_at_price: number | null; // BDT or null
@@ -178,7 +183,12 @@ export interface ProductAddonState {
 export interface ProductFormState {
 	name: string;
 	name_bn: string;
+	short_name?: string;
 	description: string;
+	ai_description?: string;
+	spice_level?: string;
+	unit?: string;
+	allergens?: string[];
 	price: number | '';
 	compare_at_price: number | '';
 	discount_reason: string;
@@ -218,7 +228,12 @@ export function emptyProductForm(categoryId = ''): ProductFormState {
 	return {
 		name: '',
 		name_bn: '',
+		short_name: '',
 		description: '',
+		ai_description: '',
+		spice_level: '',
+		unit: '',
+		allergens: [],
 		price: 250,
 		compare_at_price: '',
 		discount_reason: '',
@@ -241,7 +256,12 @@ export function productToForm(item: MenuItem): ProductFormState {
 	return {
 		name: item.name,
 		name_bn: item.name_bn || '',
+		short_name: (item as any).short_name || '',
 		description: item.description || '',
+		ai_description: (item as any).ai_description || '',
+		spice_level: (item as any).spice_level || '',
+		unit: (item as any).unit || '',
+		allergens: Array.isArray((item as any).allergens) ? [...(item as any).allergens] : [],
 		price: item.base_price,
 		compare_at_price: item.compare_at_price ?? '',
 		discount_reason: item.discount_reason || '',
@@ -274,7 +294,12 @@ export function buildProductPayload(form: ProductFormState): PayloadResult {
 	const payload: Record<string, unknown> = {
 		name: form.name.trim(),
 		name_bn: form.name_bn.trim() || form.name.trim(),
+		short_name: (form.short_name || '').trim(),
 		description: form.description.trim(),
+		ai_description: (form.ai_description || '').trim(),
+		spice_level: (form.spice_level || '').trim(),
+		unit: (form.unit || '').trim(),
+		allergens: Array.isArray(form.allergens) ? form.allergens : [],
 		price: priceVal,
 		image_url: form.image_url.trim(),
 		dietary_tags: dietaryTypeToTags(form.dietary_type)

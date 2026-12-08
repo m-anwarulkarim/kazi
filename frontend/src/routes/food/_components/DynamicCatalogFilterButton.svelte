@@ -151,25 +151,49 @@
           {t('ui_no_filters_configured')}
         </p>
       {:else}
-        <div class="space-y-1 max-h-64 overflow-y-auto">
-          {#each filters as f}
-            {@const Icon = iconFor(f.icon_name)}
-            {@const active = selectedSlugs.includes(f.slug)}
-            <button
-              type="button"
-              onclick={() => toggleSlug(f.slug)}
-              class="w-full px-2.5 py-2 rounded-xl text-left text-xs font-bold flex items-center justify-between gap-2 cursor-pointer transition-colors {active
-                ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'}"
-            >
-              <span class="flex items-center gap-2 min-w-0">
-                <Icon class="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                <span class="truncate">{isBn && f.label_bn ? f.label_bn : f.label}</span>
-              </span>
-              {#if active}
-                <Check class="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-              {/if}
-            </button>
+        {@const sections = [
+          {
+            key: "dietary",
+            title: isBn ? "ডায়েটারি ও হালাল অপশন" : "Dietary & Halal Options",
+            items: filters.filter((f) => f.filter_type === "dietary"),
+          },
+          {
+            key: "attribute",
+            title: isBn ? "অ্যালার্জেন ও প্রেফারেন্স" : "Allergens & Preferences",
+            items: filters.filter((f) => f.filter_type === "attribute"),
+          },
+          {
+            key: "sort",
+            title: isBn ? "সর্ট ও হাইলাইটস" : "Sort & Highlights",
+            items: filters.filter((f) => f.filter_type === "sort"),
+          },
+        ].filter((s) => s.items.length > 0)}
+        <div class="space-y-2.5 max-h-72 overflow-y-auto">
+          {#each sections as sec}
+            <div class="space-y-1">
+              <p class="px-2 text-[10px] font-black uppercase tracking-wider text-slate-400">
+                {sec.title}
+              </p>
+              {#each sec.items as f}
+                {@const Icon = iconFor(f.icon_name)}
+                {@const active = selectedSlugs.includes(f.slug)}
+                <button
+                  type="button"
+                  onclick={() => toggleSlug(f.slug)}
+                  class="w-full px-2.5 py-2 rounded-xl text-left text-xs font-bold flex items-center justify-between gap-2 cursor-pointer transition-colors {active
+                    ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                    : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'}"
+                >
+                  <span class="flex items-center gap-2 min-w-0">
+                    <Icon class="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                    <span class="truncate">{isBn && f.label_bn ? f.label_bn : f.label}</span>
+                  </span>
+                  {#if active}
+                    <Check class="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                  {/if}
+                </button>
+              {/each}
+            </div>
           {/each}
         </div>
       {/if}
