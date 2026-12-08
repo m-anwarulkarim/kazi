@@ -225,6 +225,24 @@
 									<span>{t('group_order')}</span>
 								</a>
 							</li>
+							<li>
+								<a href="/combine-order" onclick={onClose} class="flex items-center gap-3 text-sm font-semibold text-slate-800 hover:text-[#5B4DFF] dark:text-white dark:hover:text-[#00EB79] transition-colors group">
+									<Store class="w-4 h-4 text-[#5B4DFF] dark:text-[#00EB79] shrink-0 group-hover:scale-110 transition-transform" />
+									<span>{isBn ? 'কম্বাইন অর্ডার (২-৫ স্টোর)' : 'Combine Order'}</span>
+								</a>
+							</li>
+							<li>
+								<a href="/food/photo-to-cart" onclick={onClose} class="flex items-center gap-3 text-sm font-semibold text-slate-800 hover:text-[#5B4DFF] dark:text-white dark:hover:text-[#00EB79] transition-colors group">
+									<Sparkles class="w-4 h-4 text-[#5B4DFF] dark:text-[#00EB79] shrink-0 group-hover:scale-110 transition-transform" />
+									<span>{isBn ? 'ফটো-টু-কার্ট লিস্ট' : 'Photo-to-Cart'}</span>
+								</a>
+							</li>
+							<li>
+								<a href="/shop-for-me" onclick={onClose} class="flex items-center gap-3 text-sm font-semibold text-slate-800 hover:text-[#5B4DFF] dark:text-white dark:hover:text-[#00EB79] transition-colors group">
+									<ShoppingBasket class="w-4 h-4 text-[#5B4DFF] dark:text-[#00EB79] shrink-0 group-hover:scale-110 transition-transform" />
+									<span>{isBn ? 'Shop for Me' : 'Shop for Me'}</span>
+								</a>
+							</li>
 						</ul>
 					</div>
 
