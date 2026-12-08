@@ -9,6 +9,7 @@
   import { PLACEHOLDER_IMG } from "$lib/utils/placeholder";
   import { i18n, formatMinorPrice, formatNumber } from "$lib/i18n/index.svelte.js";
   import SpiceLevelBadge from "$lib/components/shared/SpiceLevelBadge.svelte";
+  import SearchField from "$lib/components/shared/search-field.svelte";
   import DynamicCatalogFilterButton, {
     type CatalogFilterItem,
   } from "../../food/_components/DynamicCatalogFilterButton.svelte";
@@ -19,13 +20,11 @@
     Clock,
     MapPin,
     Plus,
-    Search,
     ShoppingBag,
     Star,
     Layers,
     PackageOpen,
     Sparkles,
-    X,
   } from "lucide-svelte";
 
   interface CategoryNode {
@@ -103,6 +102,27 @@
 
   let lastLoadedKey = "";
 
+  interface TreeCategoryNode extends CategoryNode {
+    children?: TreeCategoryNode[];
+  }
+
+  function findPathInTree(
+    nodes: TreeCategoryNode[],
+    targetSlug: string,
+  ): TreeCategoryNode[] | null {
+    const low = targetSlug.toLowerCase();
+    for (const n of nodes) {
+      if ((n.slug || "").toLowerCase() === low || n.id === targetSlug) {
+        return [n];
+      }
+      if (n.children && n.children.length > 0) {
+        const sub = findPathInTree(n.children, targetSlug);
+        if (sub) return [n, ...sub];
+      }
+    }
+    return null;
+  }
+
   async function loadCategory(targetSlug: string) {
     if (!targetSlug) return;
     loading = true;
@@ -112,6 +132,7 @@
     products = [];
     otherProducts = [];
     try {
+      let primaryOk = false;
       try {
         const res = await api.get<{
           category: CategoryNode;
@@ -123,6 +144,7 @@
           `/catalog/category/${encodeURIComponent(targetSlug)}?lat=${userLocation.lat}&lng=${userLocation.lng}`,
         );
         if (res.success && res.data) {
+          primaryOk = true;
           category = res.data.category || null;
           breadcrumb = res.data.breadcrumb || [];
           subcategories = res.data.subcategories || [];
@@ -130,10 +152,58 @@
           otherProducts = res.data.other_products || [];
         }
       } catch {
-        // Primary endpoint failed (e.g. backend restarting); fall through to dynamic fallback
+        // Primary endpoint unavailable (e.g. backend not restarted); recover dynamically below
       }
 
-      // Ensure breadcrumb always shows the current category pill even on fallback
+      // Dynamic Category Tree Recovery: if primary endpoint didn't resolve the real category/subcategories,
+      // fetch the live tree from /restaurants/cuisines so real name, breadcrumb, and circular subcategories show up.
+      if (!primaryOk || breadcrumb.length === 0) {
+        try {
+          const vParam = vertical === "mart" ? "mart" : "food";
+          const treeRes = await api.get<TreeCategoryNode[]>(
+            `/restaurants/cuisines?vertical=${vParam}`,
+          );
+          if (treeRes.success && Array.isArray(treeRes.data)) {
+            const path = findPathInTree(treeRes.data, targetSlug);
+            if (path && path.length > 0) {
+              const curr = path[path.length - 1];
+              category = {
+                id: curr.id,
+                parent_id: curr.parent_id,
+                name: curr.name,
+                name_bn: curr.name_bn,
+                slug: curr.slug,
+                icon_url: curr.icon_url,
+                children_count: curr.children?.length ?? curr.children_count ?? 0,
+              };
+              breadcrumb = path.map((n) => ({
+                id: n.id,
+                parent_id: n.parent_id,
+                name: n.name,
+                name_bn: n.name_bn,
+                slug: n.slug,
+                icon_url: n.icon_url,
+                children_count: n.children?.length ?? n.children_count ?? 0,
+              }));
+              if (subcategories.length === 0 && curr.children && curr.children.length > 0) {
+                subcategories = curr.children.map((ch) => ({
+                  id: ch.id,
+                  parent_id: ch.parent_id,
+                  name: ch.name,
+                  name_bn: ch.name_bn,
+                  slug: ch.slug,
+                  icon_url: ch.icon_url,
+                  children_count: ch.children?.length ?? ch.children_count ?? 0,
+                }));
+              }
+            }
+          }
+        } catch {
+          // ignore tree fallback error
+        }
+      }
+
+      // Ensure breadcrumb always shows the current category pill
       if (breadcrumb.length === 0) {
         const pretty = targetSlug
           .split(/[-_]+/)
@@ -149,36 +219,30 @@
         breadcrumb = [fallbackNode];
       }
 
-      // Safety net: if backend returned 0 other_products (e.g. legacy backend or transient error),
-      // dynamically fetch popular platform products so the page NEVER renders blank.
+      // Dynamic Other Products Feed: ALWAYS populate otherProducts via /home/products?scope=collection
+      // when empty so the page is NEVER blank even if this category has 0 products.
       if (otherProducts.length === 0) {
         try {
-          const fb = await api.get<{
-            products?: Array<{
+          const homeRes = await api.get<
+            Array<{
               id: string;
               merchant_id: string;
               merchant_name?: string;
               merchant_slug?: string;
               name: string;
               name_bn?: string;
-              description?: string;
-              spice_level?: string;
-              allergens?: string[];
-              unit?: string;
               price: number;
-              compare_at_price?: number | null;
               currency?: string;
-              image_url?: string;
               image_urls?: string[];
               rating_avg?: number;
-              prep_time_avg?: number;
-              distance_km?: number;
-              offers_delivery?: boolean;
-            }>;
-          }>(`/search?q=&type=products&limit=20&lat=${userLocation.lat}&lng=${userLocation.lng}`);
+              distance_km?: number | null;
+            }>
+          >(
+            `/home/products?scope=collection&lat=${userLocation.lat}&lng=${userLocation.lng}&limit=24`,
+          );
           const existingIds = new Set(products.map((p) => p.id));
-          if (fb.success && fb.data?.products && fb.data.products.length > 0) {
-            otherProducts = fb.data.products
+          if (homeRes.success && Array.isArray(homeRes.data) && homeRes.data.length > 0) {
+            otherProducts = homeRes.data
               .filter((p) => !existingIds.has(p.id))
               .map((p) => ({
                 id: p.id,
@@ -187,18 +251,13 @@
                 merchant_slug: p.merchant_slug || p.merchant_id,
                 name: p.name,
                 name_bn: p.name_bn,
-                description: p.description,
-                spice_level: p.spice_level,
-                allergens: p.allergens,
-                unit: p.unit,
                 price: p.price,
-                compare_at_price: p.compare_at_price,
                 currency: p.currency || "BDT",
-                image_url: p.image_url || p.image_urls?.[0] || "",
+                image_url: p.image_urls?.[0] || "",
                 rating_avg: p.rating_avg || 4.5,
-                prep_time_avg: p.prep_time_avg || 25,
-                distance_km: p.distance_km || 1.5,
-                offers_delivery: p.offers_delivery ?? true,
+                prep_time_avg: 25,
+                distance_km: typeof p.distance_km === "number" ? p.distance_km : 1.5,
+                offers_delivery: true,
               }));
           }
         } catch {
@@ -407,29 +466,17 @@
       </div>
 
       <div class="flex flex-wrap items-center gap-2">
-        <div class="relative flex-1 sm:w-56">
-          <Search class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
+        <div class="w-full sm:w-72 md:w-80">
+          <SearchField
             bind:value={searchQuery}
-            placeholder={isBn ? "এই ক্যাটাগরিতে খুঁজুন..." : "Search in category..."}
-            class="w-full h-9 pl-8 pr-7 rounded-xl text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
+            placeholder={isBn ? "প্রোডাক্ট বা রেস্টুরেন্ট খুঁজুন..." : "Search products or restaurants..."}
+            onclear={() => (searchQuery = "")}
           />
-          {#if searchQuery}
-            <button
-              type="button"
-              onclick={() => (searchQuery = "")}
-              class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
-              aria-label="Clear search"
-            >
-              <X class="w-3.5 h-3.5" />
-            </button>
-          {/if}
         </div>
 
         <select
           bind:value={sortBy}
-          class="h-9 px-3 rounded-xl text-xs font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200"
+          class="h-10 px-3 rounded-xl text-xs font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200"
         >
           <option value="recommended">{isBn ? "প্রস্তাবিত" : "Recommended"}</option>
           <option value="price_asc">{isBn ? "দাম: কম থেকে বেশি" : "Price: Low to High"}</option>
@@ -454,53 +501,36 @@
         {/each}
       </div>
     {:else if visibleProducts.length === 0}
-      <div class="rounded-2xl bg-white dark:bg-[#091d16] border border-dashed border-slate-300 dark:border-emerald-500/30 px-6 py-7 flex flex-col sm:flex-row items-center justify-between gap-4">
-        <div class="flex items-center gap-4 text-center sm:text-left">
-          <div class="w-12 h-12 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center shrink-0">
-            <PackageOpen class="w-6 h-6 text-emerald-600 dark:text-[#00EB79]" />
-          </div>
-          <div class="space-y-1">
-            <p class="text-sm sm:text-base font-black text-slate-900 dark:text-white">
-              {#if hasActiveSearchOrFilter}
-                {isBn
-                  ? "আপনার ফিল্টার অনুযায়ী এই ক্যাটাগরিতে কোনো প্রোডাক্ট পাওয়া যায়নি"
-                  : "No matching products found with current filters"}
-              {:else}
-                {isBn
-                  ? `"${labelOf(category) || slug}" ক্যাটাগরিতে এখনো কোনো প্রোডাক্ট যুক্ত হয়নি`
-                  : `No products added to "${labelOf(category) || slug}" yet`}
-              {/if}
-            </p>
-            <p class="text-xs text-slate-500 dark:text-slate-400">
+      <!-- Slim 1-line empty notice strip (never leaves a big empty gap) -->
+      <div class="rounded-xl bg-white/80 dark:bg-[#091d16] border border-slate-200/80 dark:border-emerald-500/20 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <PackageOpen class="w-4 h-4 text-emerald-600 dark:text-[#00EB79] shrink-0" />
+          <p class="text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-200">
+            {#if hasActiveSearchOrFilter}
               {isBn
-                ? "কোনো সমস্যা নেই — নিচে আমাদের অন্যান্য জনপ্রিয় প্রোডাক্টগুলো দেখতে ও অর্ডার করতে পারেন।"
-                : "No worries — explore and order from our other popular products right below."}
-            </p>
-          </div>
+                ? "আপনার ফিল্টার অনুযায়ী এই ক্যাটাগরিতে কোনো প্রোডাক্ট পাওয়া যায়নি।"
+                : "No products match your current filter in this category."}
+            {:else}
+              {isBn
+                ? `"${labelOf(category) || slug}" ক্যাটাগরিতে এখনো কোনো প্রোডাক্ট যুক্ত হয়নি — নিচে আমাদের অন্যান্য জনপ্রিয় প্রোডাক্টগুলো দেখুন।`
+                : `No products in "${labelOf(category) || slug}" yet — explore our other popular products below.`}
+            {/if}
+          </p>
         </div>
 
-        <div class="flex items-center gap-2 shrink-0">
-          {#if hasActiveSearchOrFilter}
-            <button
-              type="button"
-              onclick={() => {
-                searchQuery = "";
-                activeFilterSlugs = [];
-                activeFilterItems = [];
-              }}
-              class="h-9 px-4 rounded-xl bg-[#00EB79] text-[#04110D] text-xs font-black cursor-pointer"
-            >
-              {isBn ? "ফিল্টার রিসেট করুন" : "Reset Filters"}
-            </button>
-          {/if}
-          <a
-            href={backHref}
-            class="h-9 px-4 rounded-xl bg-slate-100 dark:bg-white/10 hover:bg-slate-200 dark:hover:bg-white/15 text-slate-800 dark:text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors"
+        {#if hasActiveSearchOrFilter}
+          <button
+            type="button"
+            onclick={() => {
+              searchQuery = "";
+              activeFilterSlugs = [];
+              activeFilterItems = [];
+            }}
+            class="h-7 px-3 rounded-lg bg-[#00EB79] text-[#04110D] text-[11px] font-black cursor-pointer shrink-0"
           >
-            <ArrowLeft class="w-3.5 h-3.5" />
-            <span>{isBn ? `${backLabel}-এ ফিরুন` : `Back to ${backLabel}`}</span>
-          </a>
-        </div>
+            {isBn ? "ফিল্টার রিসেট" : "Reset"}
+          </button>
+        {/if}
       </div>
     {:else}
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
