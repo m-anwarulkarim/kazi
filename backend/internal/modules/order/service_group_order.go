@@ -45,6 +45,8 @@ type GroupOrderService interface {
 	AdminSendPaymentReminders(ctx context.Context, groupOrderID, actorID uuid.UUID) (int, error)
 	AdminExportGroupOrders(ctx context.Context, f GroupListFilter, w io.Writer) error
 	ResolveMasterUserID(ctx context.Context, groupOrderID, memberID uuid.UUID) (uuid.UUID, error)
+	AdminDeleteGroupOrder(ctx context.Context, groupOrderID, actorID uuid.UUID, reason string) error
+	AdminRestoreGroupOrder(ctx context.Context, groupOrderID, actorID uuid.UUID) error
 }
 
 type groupOrderService struct {

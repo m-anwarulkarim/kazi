@@ -67,7 +67,7 @@
 		<Table.Root>
 			<Table.Header>
 				<Table.Row class="bg-muted/40 hover:bg-muted/40">
-					<Table.Head class="w-28 text-[11px] font-bold uppercase tracking-wider">{t('ui_order')}</Table.Head>
+					<Table.Head class="w-32 text-[11px] font-bold uppercase tracking-wider">{isBn ? 'অবস্থান' : 'Position'}</Table.Head>
 					<Table.Head class="text-[11px] font-bold uppercase tracking-wider">{t('p4_category')}</Table.Head>
 					{#if meta}<Table.Head class="text-[11px] font-bold uppercase tracking-wider">{metaHeader}</Table.Head>{/if}
 					<Table.Head class="w-24 text-[11px] font-bold uppercase tracking-wider">{t('comm_col_status')}</Table.Head>
@@ -93,10 +93,23 @@
 				{:else}
 					{#each rows as row (row.node.id)}
 						{@const node = row.node}
-						<Table.Row class="group {row.depth > 0 ? 'bg-muted/10' : ''}">
-							<Table.Cell>
+						<Table.Row
+							class="group transition-colors {row.depth > 0
+								? 'bg-indigo-50/30 dark:bg-indigo-950/15'
+								: row.hasChildren
+									? 'hover:bg-muted/40'
+									: ''}"
+						>
+							<Table.Cell class={row.depth > 0 ? 'border-l-2 border-[#5B4DFF]/40' : ''}>
 								<div class="flex items-center gap-1">
-									<span class="w-7 font-mono text-xs text-muted-foreground">#{node.sort_order}</span>
+									<span
+										class="inline-flex min-w-[2.25rem] items-center justify-center rounded-md px-1.5 py-0.5 font-mono text-[11px] font-bold {row.depth === 0
+											? 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200'
+											: 'bg-[#5B4DFF]/10 text-[#5B4DFF] dark:bg-indigo-500/20 dark:text-indigo-300'}"
+										title={isBn ? `ডিসপ্লে সিরিয়াল #${row.positionPath}` : `Display position #${row.positionPath}`}
+									>
+										#{row.positionPath}
+									</span>
 									{#if canReorder}
 										<Button type="button" variant="ghost" size="icon-xs" disabled={busyId === node.id} onclick={() => onmove(node, -1)} aria-label={t('ui_move_up')}>
 											<ArrowUp />
@@ -115,16 +128,16 @@
 											type="button"
 											variant="ghost"
 											size="icon-xs"
-											class="shrink-0"
+											class="shrink-0 {row.isOpen ? 'bg-[#5B4DFF]/10 text-[#5B4DFF]' : ''}"
 											onclick={() => toggleOpen(node.id)}
 											aria-expanded={row.isOpen}
 											aria-label={row.isOpen ? (t('ui_collapse')) : t('ui_expand')}
 										>
-											<ChevronRight class="transition-transform {row.isOpen ? 'rotate-90' : ''}" />
+											<ChevronRight class="transition-transform duration-200 {row.isOpen ? 'rotate-90 text-[#5B4DFF]' : ''}" />
 										</Button>
 									{:else}
 										<span class="flex size-6 shrink-0 items-center justify-center text-muted-foreground/50">
-											{#if row.depth > 0}<CornerDownRight class="size-4" aria-hidden="true" />{/if}
+											{#if row.depth > 0}<CornerDownRight class="size-4 text-[#5B4DFF]/50" aria-hidden="true" />{/if}
 										</span>
 									{/if}
 
@@ -142,7 +155,33 @@
 									</div>
 
 									<div class="min-w-0">
-										<p class="truncate font-bold text-foreground {row.depth === 0 ? 'text-sm' : 'text-[13px]'}">{node.name}</p>
+										<div class="flex flex-wrap items-center gap-2">
+											{#if row.hasChildren}
+												<button
+													type="button"
+													onclick={() => toggleOpen(node.id)}
+													class="truncate text-left font-bold text-foreground hover:text-[#5B4DFF] transition-colors cursor-pointer {row.depth === 0 ? 'text-sm' : 'text-[13px]'}"
+												>
+													{node.name}
+												</button>
+												<button
+													type="button"
+													onclick={() => toggleOpen(node.id)}
+													class="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold transition-all cursor-pointer {row.isOpen
+														? 'border-[#5B4DFF]/40 bg-[#5B4DFF]/10 text-[#5B4DFF] dark:bg-indigo-500/20 dark:text-indigo-300'
+														: 'border-slate-200 bg-slate-50 text-slate-600 hover:border-[#5B4DFF]/40 hover:text-[#5B4DFF] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'}"
+													aria-expanded={row.isOpen}
+												>
+													<span>
+														{row.childCount}
+														{isBn ? 'টি সাব-ক্যাটাগরি' : row.childCount === 1 ? 'sub-category' : 'sub-categories'}
+													</span>
+													<ChevronRight class="size-3 transition-transform duration-200 {row.isOpen ? 'rotate-90' : ''}" />
+												</button>
+											{:else}
+												<p class="truncate font-bold text-foreground {row.depth === 0 ? 'text-sm' : 'text-[13px]'}">{node.name}</p>
+											{/if}
+										</div>
 										<p class="truncate text-xs text-muted-foreground">
 											{node.name_bn || '—'}{#if node.slug} · <span class="font-mono text-[11px]">{node.slug}</span>{/if}
 										</p>

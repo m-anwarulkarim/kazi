@@ -16,7 +16,11 @@ export interface TreeRow<T> {
 	node: T;
 	depth: number;
 	hasChildren: boolean;
+	/** Direct child count for showing a clear "N sub-categories" dropdown pill. */
+	childCount: number;
 	isOpen: boolean;
+	/** Hierarchical 1-based display position (e.g. "1", "1.1", "1.2", "2"). */
+	positionPath: string;
 }
 
 type Nested<T> = T & { children?: Nested<T>[] };
@@ -75,14 +79,20 @@ export function flattenVisible<T extends { id: string; children?: T[] }>(
 	nodes: T[],
 	expanded: ReadonlySet<string>,
 	forceOpen = false,
-	depth = 0
+	depth = 0,
+	prefix = ''
 ): TreeRow<T>[] {
 	const rows: TreeRow<T>[] = [];
-	for (const node of nodes) {
-		const hasChildren = (node.children?.length ?? 0) > 0;
+	for (let i = 0; i < nodes.length; i++) {
+		const node = nodes[i];
+		const childCount = node.children?.length ?? 0;
+		const hasChildren = childCount > 0;
 		const isOpen = hasChildren && (forceOpen || expanded.has(node.id));
-		rows.push({ node, depth, hasChildren, isOpen });
-		if (isOpen) rows.push(...flattenVisible(node.children!, expanded, forceOpen, depth + 1));
+		const positionPath = prefix ? `${prefix}.${i + 1}` : `${i + 1}`;
+		rows.push({ node, depth, hasChildren, childCount, isOpen, positionPath });
+		if (isOpen) {
+			rows.push(...flattenVisible(node.children!, expanded, forceOpen, depth + 1, positionPath));
+		}
 	}
 	return rows;
 }

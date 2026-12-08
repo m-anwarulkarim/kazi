@@ -343,6 +343,74 @@ func (s *groupOrderService) hostCancel(ctx context.Context, groupID, hostID uuid
 	return nil
 }
 
+// deletableGroupStatuses: only a settled group order can be sent to trash. A live one
+// (open/locked/submitted) must be cancelled first, so an admin can't make an active
+// order, its members or its linked payment vanish from the list by accident.
+var deletableGroupStatuses = map[string]bool{"cancelled": true, "completed": true}
+
+func cleanDeleteReason(reason string) (string, error) {
+	reason = strings.TrimSpace(reason)
+	if len(reason) < 3 || len(reason) > 500 {
+		return "", errors.New("a delete reason of 3–500 characters is required")
+	}
+	return reason, nil
+}
+
+// AdminDeleteGroupOrder soft-deletes a settled (cancelled/completed) group order: it
+// disappears from the normal admin list but stays in the database, recoverable from
+// Trash, with who/why/when recorded for audit.
+func (s *groupOrderService) AdminDeleteGroupOrder(ctx context.Context, id, actorID uuid.UUID, reason string) error {
+	clean, err := cleanDeleteReason(reason)
+	if err != nil {
+		return err
+	}
+	db := s.db.WithContext(ctx)
+	var group models.GroupOrder
+	if err := db.First(&group, "id = ?", id).Error; err != nil {
+		return errors.New("group order not found")
+	}
+	if group.DeletedAt != nil {
+		return errors.New("group order is already in trash")
+	}
+	if !deletableGroupStatuses[group.Status] {
+		return fmt.Errorf("only a cancelled or completed group order can be deleted (currently %s)", group.Status)
+	}
+	now := time.Now()
+	res := db.Model(&models.GroupOrder{}).Where("id = ? AND deleted_at IS NULL", id).Updates(map[string]interface{}{
+		"deleted_at":    now,
+		"deleted_by":    actorID,
+		"delete_reason": clean,
+		"updated_at":    now,
+	})
+	if res.Error != nil {
+		return res.Error
+	}
+	if res.RowsAffected == 0 {
+		return errors.New("group order is already in trash")
+	}
+	s.logGroupAction(ctx, actorID, id, "Group Order Deleted", clean)
+	return nil
+}
+
+// AdminRestoreGroupOrder brings a soft-deleted group order back onto the normal admin list.
+func (s *groupOrderService) AdminRestoreGroupOrder(ctx context.Context, id, actorID uuid.UUID) error {
+	db := s.db.WithContext(ctx)
+	res := db.Model(&models.GroupOrder{}).Where("id = ? AND deleted_at IS NOT NULL", id).Updates(map[string]interface{}{
+		"deleted_at":    nil,
+		"deleted_by":    nil,
+		"delete_reason": nil,
+		"updated_at":    time.Now(),
+	})
+	if res.Error != nil {
+		return res.Error
+	}
+	if res.RowsAffected == 0 {
+		return errors.New("group order is not in trash")
+	}
+	s.logGroupAction(ctx, actorID, id, "Group Order Restored", "Restored from trash")
+	return nil
+}
+
 // shareState names a share payment; refund_due means the money must be returned by hand.
 func shareState(status string, refundDue bool) string {
 	switch {

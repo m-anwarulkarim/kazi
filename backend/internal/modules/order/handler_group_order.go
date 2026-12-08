@@ -412,7 +412,42 @@ func (h *GroupOrderHandler) RegisterAdminRoutes(r chi.Router, authMiddleware fun
 		sub.Put("/{id}", h.AdminUpdateGroupOrder)
 		sub.Get("/{id}/cancel-preview", h.AdminCancelPreview)
 		sub.Post("/{id}/cancel", h.AdminCancelGroupOrder)
+		sub.With(middleware.RequireRole("super_admin")).Delete("/{id}", h.AdminDeleteGroupOrder)
+		sub.With(middleware.RequireRole("super_admin")).Post("/{id}/restore", h.AdminRestoreGroupOrder)
 	})
+}
+
+func (h *GroupOrderHandler) AdminDeleteGroupOrder(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "invalid group order ID")
+		return
+	}
+	var body struct {
+		Reason string `json:"reason"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&body); err != nil {
+		response.Error(w, http.StatusBadRequest, "a delete reason is required")
+		return
+	}
+	if err := h.service.AdminDeleteGroupOrder(r.Context(), id, middleware.GetUserID(r), body.Reason); err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Group order moved to trash", nil)
+}
+
+func (h *GroupOrderHandler) AdminRestoreGroupOrder(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "invalid group order ID")
+		return
+	}
+	if err := h.service.AdminRestoreGroupOrder(r.Context(), id, middleware.GetUserID(r)); err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Group order restored", nil)
 }
 
 func (h *GroupOrderHandler) AdminExport(w http.ResponseWriter, r *http.Request) {

@@ -222,6 +222,36 @@ export function getAdminMainNavItems(counts?: AdminBadgeCounts | number): AdminN
 				}
 			]
 		},
+		{
+			title: t('ui_promotions_growth'),
+			href: '/admin/ads',
+			icon: Megaphone,
+			hasSubmenu: true,
+			submenu: [
+				{
+					title: t('ads_manager'),
+					href: '/admin/ads',
+					icon: Megaphone,
+					badge: 'META',
+					badgeType: 'hub'
+				},
+				{
+					title: t('admin_nav_campaigns'),
+					href: '/admin/campaigns',
+					icon: BadgeDollarSign
+				},
+				{
+					title: t('ui_referral_program'),
+					href: '/admin/referrals',
+					icon: Gift
+				},
+				{
+					title: t('ui_loyalty_missions'),
+					href: '/admin/loyalty',
+					icon: Trophy
+				}
+			]
+		},
 
 		// Operations (distinct ops tools)
 		{
@@ -283,42 +313,12 @@ export function getAdminMainNavItems(counts?: AdminBadgeCounts | number): AdminN
 			]
 		},
 
-		// Marketing (Collapsible Promotions & Growth menu + distinct channels)
-		{
-			title: t('ui_promotions_growth'),
-			href: '/admin/ads',
-			icon: Megaphone,
-			sectionLabel: t('marketing'),
-			hasSubmenu: true,
-			submenu: [
-				{
-					title: t('ads_manager'),
-					href: '/admin/ads',
-					icon: Megaphone,
-					badge: 'META',
-					badgeType: 'hub'
-				},
-				{
-					title: t('admin_nav_campaigns'),
-					href: '/admin/campaigns',
-					icon: BadgeDollarSign
-				},
-				{
-					title: t('ui_referral_program'),
-					href: '/admin/referrals',
-					icon: Gift
-				},
-				{
-					title: t('ui_loyalty_missions'),
-					href: '/admin/loyalty',
-					icon: Trophy
-				}
-			]
-		},
+		// Marketing channels
 		{
 			title: t('ui_subscription_boxes'),
 			href: '/admin/subscriptions',
 			icon: Package,
+			sectionLabel: t('marketing'),
 			badge: 'MRR',
 			badgeType: 'hub'
 		},

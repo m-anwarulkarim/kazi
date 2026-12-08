@@ -36,33 +36,33 @@
 	);
 </script>
 
-<div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+<div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
 	<!-- Today's Volume & Revenue -->
 	<button
 		type="button"
 		onclick={onToggleToday}
-		class="text-left p-3.5 sm:p-4 rounded-2xl border bg-white dark:bg-slate-900 shadow-2xs hover:border-[#5B4DFF]/50 transition-all cursor-pointer {activeDatePreset ===
+		class="text-left p-4 rounded-2xl border bg-card shadow-2xs hover:border-primary/50 transition-all cursor-pointer {activeDatePreset ===
 		'today'
-			? 'border-[#5B4DFF] ring-1 ring-[#5B4DFF]/30'
-			: 'border-slate-200/80 dark:border-slate-800'}"
+			? 'border-primary ring-1 ring-primary/30'
+			: 'border-border'}"
 	>
 		<div class="flex items-center justify-between gap-2">
-			<span class="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+			<span class="text-[11px] font-bold text-muted-foreground">
 				{t('ui_today_s_bookings')}
 			</span>
-			<div class="w-8 h-8 rounded-xl bg-indigo-50 dark:bg-indigo-500/15 text-[#5B4DFF] dark:text-indigo-400 flex items-center justify-center shrink-0">
-				<TrendingUp class="w-4 h-4" />
+			<div class="size-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+				<TrendingUp class="size-5" />
 			</div>
 		</div>
 		<div class="mt-2 flex items-baseline gap-2 flex-wrap">
-			<span class="text-xl sm:text-2xl font-black text-slate-900 dark:text-white font-mono">
+			<span class="text-xl sm:text-2xl font-black text-foreground font-mono">
 				{formatNumber(counts.today_total ?? 0)}
 			</span>
 			<span class="text-xs font-bold text-emerald-600 dark:text-emerald-400 font-mono">
 				{taka(counts.today_revenue ?? 0)}
 			</span>
 		</div>
-		<div class="text-[10px] text-slate-400 mt-1">
+		<div class="text-[10px] text-muted-foreground mt-1">
 			{t('ui_in_last_30_days', { p0: total30d })}
 		</div>
 	</button>
@@ -71,23 +71,23 @@
 	<button
 		type="button"
 		onclick={onToggleUnassigned}
-		class="text-left p-3.5 sm:p-4 rounded-2xl border bg-white dark:bg-slate-900 shadow-2xs transition-all cursor-pointer {assigned ===
+		class="text-left p-4 rounded-2xl border bg-card shadow-2xs transition-all cursor-pointer {assigned ===
 		'no'
 			? 'border-rose-500 ring-1 ring-rose-500/30 bg-rose-50/30 dark:bg-rose-950/20'
 			: (counts.unassigned || 0) > 0
 				? 'border-rose-200/90 dark:border-rose-900/50 hover:border-rose-400'
-				: 'border-slate-200/80 dark:border-slate-800 hover:border-slate-300'}"
+				: 'border-border hover:border-muted-foreground/40'}"
 	>
 		<div class="flex items-center justify-between gap-2">
-			<span class="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+			<span class="text-[11px] font-bold text-muted-foreground">
 				{t('ui_awaiting_rider')}
 			</span>
 			<div
-				class="w-8 h-8 rounded-xl flex items-center justify-center shrink-0 {(counts.unassigned || 0) > 0
+				class="size-10 rounded-xl flex items-center justify-center shrink-0 {(counts.unassigned || 0) > 0
 					? 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
 					: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'}"
 			>
-				<Bike class="w-4 h-4" />
+				<Bike class="size-5" />
 			</div>
 		</div>
 		<div class="mt-2 flex items-center gap-2">
@@ -102,7 +102,7 @@
 				<span class="w-2 h-2 rounded-full bg-rose-500 animate-pulse"></span>
 			{/if}
 		</div>
-		<div class="text-[10px] text-slate-400 mt-1">
+		<div class="text-[10px] text-muted-foreground mt-1">
 			{(counts.unassigned || 0) > 0
 				? t('ui_click_to_filter_assign_riders')
 				: t('ui_all_active_bookings_covered')}
@@ -113,23 +113,23 @@
 	<button
 		type="button"
 		onclick={() => onSetType(type === 'food' ? 'all' : 'food')}
-		class="text-left p-3.5 sm:p-4 rounded-2xl border bg-white dark:bg-slate-900 shadow-2xs hover:border-amber-400/70 transition-all cursor-pointer {type ===
+		class="text-left p-4 rounded-2xl border bg-card shadow-2xs hover:border-amber-400/70 transition-all cursor-pointer {type ===
 		'food'
 			? 'border-amber-500 ring-1 ring-amber-500/30'
-			: 'border-slate-200/80 dark:border-slate-800'}"
+			: 'border-border'}"
 	>
 		<div class="flex items-center justify-between gap-2">
-			<span class="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+			<span class="text-[11px] font-bold text-muted-foreground">
 				{t('ui_food_mart_30d')}
 			</span>
-			<div class="w-8 h-8 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
-				<ShoppingBag class="w-4 h-4" />
+			<div class="size-10 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+				<ShoppingBag class="size-5" />
 			</div>
 		</div>
-		<div class="mt-2 text-xl sm:text-2xl font-black text-slate-900 dark:text-white font-mono">
+		<div class="mt-2 text-xl sm:text-2xl font-black text-foreground font-mono">
 			{formatNumber(counts.food || 0)}
 		</div>
-		<div class="text-[10px] text-slate-400 mt-1">
+		<div class="text-[10px] text-muted-foreground mt-1">
 			{t('ui_restaurants_mart_pharmacy')}
 		</div>
 	</button>
@@ -141,23 +141,23 @@
 			onSetType(
 				type === 'ride' ? 'parcel' : type === 'parcel' ? 'service' : type === 'service' ? 'all' : 'ride'
 			)}
-		class="text-left p-3.5 sm:p-4 rounded-2xl border bg-white dark:bg-slate-900 shadow-2xs hover:border-blue-400/70 transition-all cursor-pointer {type ===
+		class="text-left p-4 rounded-2xl border bg-card shadow-2xs hover:border-blue-400/70 transition-all cursor-pointer {type ===
 			'ride' || type === 'parcel' || type === 'service'
 			? 'border-blue-500 ring-1 ring-blue-500/30'
-			: 'border-slate-200/80 dark:border-slate-800'}"
+			: 'border-border'}"
 	>
 		<div class="flex items-center justify-between gap-2">
-			<span class="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+			<span class="text-[11px] font-bold text-muted-foreground">
 				{t('ui_rides_parcels_services_30d')}
 			</span>
-			<div class="w-8 h-8 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
-				<Car class="w-4 h-4" />
+			<div class="size-10 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+				<Car class="size-5" />
 			</div>
 		</div>
-		<div class="mt-2 text-xl sm:text-2xl font-black text-slate-900 dark:text-white font-mono">
+		<div class="mt-2 text-xl sm:text-2xl font-black text-foreground font-mono">
 			{formatNumber((counts.ride || 0) + (counts.parcel || 0) + (counts.service || 0))}
 		</div>
-		<div class="text-[10px] text-slate-400 mt-1 flex items-center gap-1.5 flex-wrap font-semibold">
+		<div class="text-[10px] text-muted-foreground mt-1 flex items-center gap-1.5 flex-wrap font-semibold">
 			<span class="text-blue-600 dark:text-blue-400">{t('ride')}: {formatNumber(counts.ride || 0)}</span>
 			<span>•</span>
 			<span class="text-purple-600 dark:text-purple-400">{t('parcel_20')}: {formatNumber(counts.parcel || 0)}</span>

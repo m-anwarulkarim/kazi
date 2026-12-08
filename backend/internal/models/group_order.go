@@ -33,6 +33,13 @@ type GroupOrder struct {
 	CreatedAt        time.Time  `gorm:"default:now()" json:"created_at"`
 	UpdatedAt        time.Time  `gorm:"default:now()" json:"updated_at"`
 
+	// Soft delete: a deleted group order is hidden from the normal admin list but kept
+	// (who/why/when) so it can be restored from Trash. Plain field, not gorm.DeletedAt,
+	// so existing queries that don't filter on it are unaffected and filtering stays explicit.
+	DeletedAt    *time.Time `json:"deleted_at,omitempty"`
+	DeletedBy    *uuid.UUID `gorm:"type:uuid" json:"deleted_by,omitempty"`
+	DeleteReason *string    `json:"delete_reason,omitempty"`
+
 	Members  []GroupOrderMember `gorm:"foreignKey:GroupOrderID" json:"members,omitempty"`
 	Merchant *Merchant          `gorm:"foreignKey:MerchantID" json:"merchant,omitempty"`
 	Master   *User              `gorm:"foreignKey:MasterUserID" json:"master,omitempty"`

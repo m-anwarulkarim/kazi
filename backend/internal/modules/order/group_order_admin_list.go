@@ -34,6 +34,8 @@ type GroupListFilter struct {
 	From      *time.Time // inclusive
 	To        *time.Time // exclusive
 	Overdue   bool       // still open or locked although the deadline has passed
+	AtRisk    bool       // deadline within 15 minutes, or at/near capacity, and not yet submitted
+	Trash     bool       // show only soft-deleted rows (ignores Status)
 	Page      int
 	Limit     int
 }
@@ -58,6 +60,9 @@ type AdminGroupRow struct {
 	HostPhone     string             `json:"host_phone"`
 	MemberCount   int                `json:"member_count" gorm:"-"`
 	Members       []AdminGroupMember `json:"members" gorm:"-"`
+	DeletedAt     *time.Time         `json:"deleted_at,omitempty"`
+	DeletedBy     string             `json:"deleted_by_name,omitempty"`
+	DeleteReason  string             `json:"delete_reason,omitempty"`
 }
 
 type AdminGroupMember struct {
@@ -76,8 +81,10 @@ type AdminGroupStats struct {
 	Total      int64            `json:"total"`
 	Active     int64            `json:"active"` // open or locked
 	Overdue    int64            `json:"overdue"`
+	AtRisk     int64            `json:"at_risk"`
 	Today      int64            `json:"today"`
 	TodaySales []CurrencyTotal  `json:"today_sales"` // submitted or completed, per currency (never mixed)
+	Trash      int64            `json:"trash"`
 }
 
 func parseGroupListFilter(q url.Values) GroupListFilter {
@@ -92,6 +99,8 @@ func parseGroupListFilter(q url.Values) GroupListFilter {
 		f.OrderType = v
 	}
 	f.Overdue = q.Get("overdue") == "1"
+	f.AtRisk = q.Get("at_risk") == "1"
+	f.Trash = q.Get("status") == "trash"
 	if v, err := strconv.Atoi(q.Get("page")); err == nil && v > 0 {
 		f.Page = v
 	}
@@ -120,7 +129,8 @@ func escapeLike(s string) string {
 const groupListFrom = `group_orders g
 	LEFT JOIN merchants m ON m.id = g.merchant_id
 	LEFT JOIN countries c ON c.id = m.country_id
-	LEFT JOIN users u ON u.id = g.master_user_id`
+	LEFT JOIN users u ON u.id = g.master_user_id
+	LEFT JOIN users du ON du.id = g.deleted_by`
 
 const groupCurrencyExpr = `COALESCE(NULLIF(c.currency, ''), 'BDT')`
 
@@ -136,6 +146,16 @@ func applyGroupFilter(q *gorm.DB, f GroupListFilter) *gorm.DB {
 	}
 	if f.Overdue {
 		q = q.Where("g.status IN ('open','locked') AND g.deadline IS NOT NULL AND g.deadline < now()")
+	}
+	if f.AtRisk {
+		q = q.Where(`g.status IN ('open','locked')
+			AND ((g.deadline IS NOT NULL AND g.deadline < now() + interval '15 minutes')
+				OR (SELECT COUNT(*) FROM group_order_members gm WHERE gm.group_order_id = g.id AND gm.status <> 'removed') >= g.max_members)`)
+	}
+	if f.Trash {
+		q = q.Where("g.deleted_at IS NOT NULL")
+	} else {
+		q = q.Where("g.deleted_at IS NULL")
 	}
 	if f.From != nil {
 		q = q.Where("g.created_at >= ?", *f.From)
@@ -167,7 +187,8 @@ func (s *groupOrderService) AdminListGroupOrders(ctx context.Context, f GroupLis
 		Select(`g.id, g.share_code, g.status, g.order_type, g.bill_split_mode, g.total_amount, ` + groupCurrencyExpr + ` AS currency,
 			g.max_members, g.deadline, g.created_at, g.order_id,
 			COALESCE(m.business_name, '') AS merchant_name, COALESCE(m.logo_url, '') AS merchant_logo,
-			COALESCE(u.full_name, '') AS host_name, COALESCE(u.phone, '') AS host_phone`).
+			COALESCE(u.full_name, '') AS host_name, COALESCE(u.phone, '') AS host_phone,
+			g.deleted_at, COALESCE(du.full_name, '') AS deleted_by, COALESCE(g.delete_reason, '') AS delete_reason`).
 		Order("g.created_at DESC, g.id").
 		Limit(f.Limit).Offset((f.Page - 1) * f.Limit).
 		Scan(&rows).Error
@@ -218,7 +239,7 @@ func (s *groupOrderService) AdminGroupStats(ctx context.Context, dayStart time.T
 		Status string
 		N      int64
 	}
-	if err := db.Raw(`SELECT status, COUNT(*) AS n FROM group_orders GROUP BY status`).Scan(&byStatus).Error; err != nil {
+	if err := db.Raw(`SELECT status, COUNT(*) AS n FROM group_orders WHERE deleted_at IS NULL GROUP BY status`).Scan(&byStatus).Error; err != nil {
 		return nil, fmt.Errorf("group status counts: %w", err)
 	}
 	for _, r := range byStatus {
@@ -227,19 +248,28 @@ func (s *groupOrderService) AdminGroupStats(ctx context.Context, dayStart time.T
 	}
 	stats.Active = stats.ByStatus["open"] + stats.ByStatus["locked"]
 
-	if err := db.Raw(`SELECT COUNT(*) FROM group_orders WHERE status IN ('open','locked') AND deadline IS NOT NULL AND deadline < now()`).
+	if err := db.Raw(`SELECT COUNT(*) FROM group_orders WHERE deleted_at IS NULL AND status IN ('open','locked') AND deadline IS NOT NULL AND deadline < now()`).
 		Scan(&stats.Overdue).Error; err != nil {
 		return nil, fmt.Errorf("overdue group count: %w", err)
 	}
-	if err := db.Raw(`SELECT COUNT(*) FROM group_orders WHERE created_at >= ?`, dayStart).Scan(&stats.Today).Error; err != nil {
+	if err := db.Raw(`SELECT COUNT(*) FROM group_orders g WHERE g.deleted_at IS NULL AND g.status IN ('open','locked')
+			AND ((g.deadline IS NOT NULL AND g.deadline < now() + interval '15 minutes')
+				OR (SELECT COUNT(*) FROM group_order_members gm WHERE gm.group_order_id = g.id AND gm.status <> 'removed') >= g.max_members)`).
+		Scan(&stats.AtRisk).Error; err != nil {
+		return nil, fmt.Errorf("at-risk group count: %w", err)
+	}
+	if err := db.Raw(`SELECT COUNT(*) FROM group_orders WHERE deleted_at IS NULL AND created_at >= ?`, dayStart).Scan(&stats.Today).Error; err != nil {
 		return nil, fmt.Errorf("today group count: %w", err)
+	}
+	if err := db.Raw(`SELECT COUNT(*) FROM group_orders WHERE deleted_at IS NOT NULL`).Scan(&stats.Trash).Error; err != nil {
+		return nil, fmt.Errorf("trash group count: %w", err)
 	}
 	if err := db.Raw(`
 		SELECT `+groupCurrencyExpr+` AS currency, COALESCE(SUM(g.total_amount), 0) AS amount
 		FROM group_orders g
 		LEFT JOIN merchants m ON m.id = g.merchant_id
 		LEFT JOIN countries c ON c.id = m.country_id
-		WHERE g.created_at >= ? AND g.status IN ('submitted','completed')
+		WHERE g.deleted_at IS NULL AND g.created_at >= ? AND g.status IN ('submitted','completed')
 		GROUP BY 1 ORDER BY 2 DESC`, dayStart).Scan(&stats.TodaySales).Error; err != nil {
 		return nil, fmt.Errorf("today group sales: %w", err)
 	}

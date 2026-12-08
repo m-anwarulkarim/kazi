@@ -663,11 +663,16 @@
                   ? 'bg-slate-50/45 dark:bg-slate-800/25'
                   : 'hover:bg-slate-50/70 dark:hover:bg-slate-800/40'}"
               >
-                <!-- 1. Order + Up/Down -->
-                <Table.Cell>
+                <!-- 1. Position + Up/Down -->
+                <Table.Cell class={row.depth > 0 ? 'border-l-2 border-[#5B4DFF]/40' : ''}>
                   <div class="flex items-center gap-1">
-                    <span class="w-7 font-mono text-xs font-bold text-slate-500">
-                      #{formatNumber(node.sort_order ?? 0)}
+                    <span
+                      class="inline-flex min-w-[2.25rem] items-center justify-center rounded-md px-1.5 py-0.5 font-mono text-[11px] font-bold {row.depth === 0
+                        ? 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200'
+                        : 'bg-[#5B4DFF]/10 text-[#5B4DFF] dark:bg-indigo-500/20 dark:text-indigo-300'}"
+                      title={isBn ? `ডিসপ্লে সিরিয়াল #${row.positionPath}` : `Display position #${row.positionPath}`}
+                    >
+                      #{row.positionPath}
                     </span>
                     {#if canReorder}
                       <Button
@@ -742,13 +747,39 @@
 
                     <div class="min-w-0">
                       <div class="flex items-center gap-1.5 flex-wrap">
-                        <p
-                          class="truncate font-bold text-slate-900 dark:text-slate-100 {row.depth === 0
-                            ? 'text-sm'
-                            : 'text-xs'}"
-                        >
-                          {isBn && node.name_bn ? node.name_bn : node.name}
-                        </p>
+                        {#if row.hasChildren}
+                          <button
+                            type="button"
+                            onclick={() => toggleRowExpand(node.id)}
+                            class="truncate text-left font-bold text-slate-900 dark:text-slate-100 hover:text-[#5B4DFF] transition-colors cursor-pointer {row.depth === 0
+                              ? 'text-sm'
+                              : 'text-xs'}"
+                          >
+                            {isBn && node.name_bn ? node.name_bn : node.name}
+                          </button>
+                          <button
+                            type="button"
+                            onclick={() => toggleRowExpand(node.id)}
+                            class="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold transition-all cursor-pointer {row.isOpen
+                              ? 'border-[#5B4DFF]/40 bg-[#5B4DFF]/10 text-[#5B4DFF] dark:bg-indigo-500/20 dark:text-indigo-300'
+                              : 'border-slate-200 bg-slate-50 text-slate-600 hover:border-[#5B4DFF]/40 hover:text-[#5B4DFF] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'}"
+                            aria-expanded={row.isOpen}
+                          >
+                            <span>
+                              {formatNumber(row.childCount)}
+                              {isBn ? 'টি সাব-ক্যাটাগরি' : row.childCount === 1 ? 'sub-category' : 'sub-categories'}
+                            </span>
+                            <ChevronRight class="size-3 transition-transform duration-200 {row.isOpen ? 'rotate-90' : ''}" />
+                          </button>
+                        {:else}
+                          <p
+                            class="truncate font-bold text-slate-900 dark:text-slate-100 {row.depth === 0
+                              ? 'text-sm'
+                              : 'text-xs'}"
+                          >
+                            {isBn && node.name_bn ? node.name_bn : node.name}
+                          </p>
+                        {/if}
                         {#if row.depth === 0}
                           <Badge
                             variant="outline"

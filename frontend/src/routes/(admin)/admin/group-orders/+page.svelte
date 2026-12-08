@@ -9,13 +9,18 @@
     AlarmClock,
     Banknote,
     CalendarDays,
+    Check,
     ChevronLeft,
     ChevronRight,
+    Copy,
     Download,
     Eye,
+    Flame,
     RefreshCw,
+    RotateCcw,
     Search,
     Store,
+    Trash2,
     Users,
     X,
     XCircle,
@@ -29,6 +34,7 @@
   import CategoryKpiCards from '$lib/components/admin/category-tree/category-kpi-cards.svelte';
   import type { KpiItem } from '$lib/components/admin/category-tree/types';
   import CancelGroupOrderDialog from './_components/CancelGroupOrderDialog.svelte';
+  import DeleteGroupOrderDialog from './_components/DeleteGroupOrderDialog.svelte';
 
   interface Row {
     id: string;
@@ -47,6 +53,9 @@
     host_phone: string;
     member_count: number;
     members: { name: string; role: string }[];
+    deleted_at?: string;
+    deleted_by_name?: string;
+    delete_reason?: string;
   }
 
   interface Stats {
@@ -54,8 +63,10 @@
     total: number;
     active: number;
     overdue: number;
+    at_risk: number;
     today: number;
     today_sales: { currency: string; amount: number }[];
+    trash: number;
   }
 
   const PER_PAGE = 20;
@@ -71,8 +82,10 @@
   const fromDate = $derived(params.get('from') ?? '');
   const toDate = $derived(params.get('to') ?? '');
   const overdue = $derived(params.get('overdue') === '1');
+  const atRisk = $derived(params.get('at_risk') === '1');
+  const isTrash = $derived(status === 'trash');
   const currentPage = $derived(Math.max(1, Number(params.get('page')) || 1));
-  const hasFilters = $derived(!!(status || split || orderType || query || fromDate || toDate || overdue));
+  const hasFilters = $derived(!!(status || split || orderType || query || fromDate || toDate || overdue || atRisk));
 
   let rows = $state<Row[]>([]);
   let total = $state(0);
@@ -80,6 +93,9 @@
   let loading = $state(true);
   let loadError = $state(false);
   let cancelId = $state<string | null>(null);
+  let deleteId = $state<string | null>(null);
+  let restoringId = $state<string | null>(null);
+  let copiedId = $state<string | null>(null);
   let searchText = $state(page.url.searchParams.get('q') ?? '');
   let now = $state(Date.now());
 
@@ -121,6 +137,7 @@
     if (orderType) q.set('order_type', orderType);
     if (query) q.set('search', query);
     if (overdue) q.set('overdue', '1');
+    if (atRisk) q.set('at_risk', '1');
     if (fromDate) q.set('from', dayBoundary(fromDate));
     if (toDate) q.set('to', dayBoundary(toDate, true));
 
@@ -171,6 +188,7 @@
       if (orderType) q.set('order_type', orderType);
       if (query) q.set('search', query);
       if (overdue) q.set('overdue', '1');
+      if (atRisk) q.set('at_risk', '1');
       if (fromDate) q.set('from', dayBoundary(fromDate));
       if (toDate) q.set('to', dayBoundary(toDate, true));
       const url = URL.createObjectURL(await api.download(`/admin/group-orders/export?${q}`));
@@ -188,7 +206,7 @@
 
   /** keeps live groups current without blanking the table; only while this tab is looked at */
   async function quietRefresh() {
-    if (document.visibilityState !== 'visible' || loading || cancelId) return;
+    if (document.visibilityState !== 'visible' || loading || cancelId || deleteId || restoringId) return;
     await Promise.all([loadList(true), loadStats()]);
   }
 
@@ -251,7 +269,16 @@
       tone: 'rose',
       icon: AlarmClock,
       active: overdue,
-      onclick: () => setFilters({ overdue: overdue ? '' : '1', status: '' }),
+      onclick: () => setFilters({ overdue: overdue ? '' : '1', status: '', at_risk: '' }),
+    },
+    {
+      key: 'at_risk',
+      label: tr('শীঘ্রই ঝুঁকিতে পড়বে', 'About to go at risk'),
+      value: stats?.at_risk ?? '—',
+      tone: 'amber',
+      icon: Flame,
+      active: atRisk,
+      onclick: () => setFilters({ at_risk: atRisk ? '' : '1', status: '', overdue: '' }),
     },
   ]);
 
@@ -259,6 +286,16 @@
     { value: '', label: tr('সব', 'All'), count: stats?.total },
     ...Object.keys(STATUS).map((s) => ({ value: s, label: statusLabel(s), count: stats ? (stats.by_status[s] ?? 0) : undefined })),
   ]);
+
+  // a left accent bar on each row, same colors as the status badge, so the list scans at a glance
+  const ACCENT: Record<string, string> = {
+    open: 'border-l-emerald-500',
+    locked: 'border-l-amber-500',
+    submitted: 'border-l-sky-500',
+    completed: 'border-l-green-500',
+    cancelled: 'border-l-rose-500',
+  };
+  const accentOf = (s: string) => ACCENT[s] ?? 'border-l-transparent';
 
   function timeAgo(value: string): string {
     const mins = Math.floor((now - new Date(value).getTime()) / 60000);
@@ -280,7 +317,35 @@
 
   const initial = (name: string) => (name.trim()[0] ?? '?').toUpperCase();
   const canCancel = (s: string) => s !== 'cancelled' && s !== 'completed';
+  const canDelete = (s: string) => s === 'cancelled' || s === 'completed';
   const open = (id: string) => void goto(`/admin/group-orders/${id}`);
+
+  async function copyCode(row: Row) {
+    try {
+      await navigator.clipboard.writeText(row.share_code);
+      copiedId = row.id;
+      setTimeout(() => { if (copiedId === row.id) copiedId = null; }, 1500);
+    } catch {
+      toast.error(tr('কপি করা যায়নি', 'Could not copy'));
+    }
+  }
+
+  async function restore(id: string) {
+    restoringId = id;
+    try {
+      const res = await api.post(`/admin/group-orders/${id}/restore`, {});
+      if (!res.success) {
+        toast.error(res.error || res.message || tr('ফিরিয়ে আনা যায়নি', 'Could not restore'));
+        return;
+      }
+      toast.success(tr('গ্রুপ অর্ডার ফিরিয়ে আনা হয়েছে', 'Group order restored'));
+      refresh();
+    } catch (e) {
+      toast.error(e instanceof Error && e.message ? e.message : tr('ফিরিয়ে আনা যায়নি', 'Could not restore'));
+    } finally {
+      restoringId = null;
+    }
+  }
 </script>
 
 <svelte:head>
@@ -288,6 +353,13 @@
 </svelte:head>
 
 <CancelGroupOrderDialog groupOrderId={cancelId} onclose={() => (cancelId = null)} ondone={refresh} />
+<DeleteGroupOrderDialog
+  groupOrderId={deleteId}
+  shareCode={rows.find((r) => r.id === deleteId)?.share_code ?? ''}
+  memberCount={rows.find((r) => r.id === deleteId)?.member_count ?? 0}
+  onclose={() => (deleteId = null)}
+  ondone={refresh}
+/>
 
 {#snippet statusBadge(row: Row)}
   {@const dl = deadline(row)}
@@ -323,9 +395,21 @@
     </div>
     <div class="min-w-0">
       <p class="truncate text-sm font-bold text-foreground">{row.merchant_name || '—'}</p>
-      <p class="truncate text-xs text-muted-foreground">
-        <span class="font-mono">{row.share_code}</span> · {labelOf(TYPES, row.order_type, row.order_type)}
+      <p class="flex items-center gap-1 truncate text-xs text-muted-foreground">
+        <button
+          type="button"
+          onclick={() => copyCode(row)}
+          class="inline-flex items-center gap-1 rounded font-mono hover:text-foreground"
+          title={tr('কোড কপি করুন', 'Copy code')}
+        >
+          {row.share_code}
+          {#if copiedId === row.id}<Check class="size-3 text-emerald-500" aria-hidden="true" />{:else}<Copy class="size-3 opacity-50" aria-hidden="true" />{/if}
+        </button>
+        · {labelOf(TYPES, row.order_type, row.order_type)}
       </p>
+      {#if isTrash && row.delete_reason}
+        <p class="mt-0.5 truncate text-[11px] text-destructive" title={row.delete_reason}>{tr('কারণ', 'Reason')}: {row.delete_reason}</p>
+      {/if}
     </div>
   </div>
 {/snippet}
@@ -353,20 +437,44 @@
 
   <CategoryKpiCards items={kpis} />
 
-  <div class="flex gap-1 overflow-x-auto rounded-xl bg-muted p-1" role="group" aria-label={tr('স্ট্যাটাস', 'Status')}>
-    {#each tabs as tab (tab.value)}
+  <div class="flex flex-wrap items-center gap-2">
+    <div class="flex gap-1 overflow-x-auto rounded-xl bg-muted p-1" role="group" aria-label={tr('স্ট্যাটাস', 'Status')}>
+      {#each tabs as tab (tab.value)}
+        <button
+          type="button"
+          aria-pressed={status === tab.value && !overdue}
+          onclick={() => setFilters({ status: tab.value, overdue: '', at_risk: '' })}
+          class="flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-colors {status === tab.value && !overdue ? 'bg-background text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground'}"
+        >
+          {tab.label}
+          {#if tab.count !== undefined}<span class="rounded-full bg-muted-foreground/15 px-1.5 text-[10px]">{tab.count}</span>{/if}
+        </button>
+      {/each}
       <button
         type="button"
-        aria-pressed={status === tab.value && !overdue}
-        onclick={() => setFilters({ status: tab.value, overdue: '' })}
-        class="flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-colors {status === tab.value && !overdue ? 'bg-background text-foreground shadow-xs' : 'text-muted-foreground hover:text-foreground'}"
+        aria-pressed={isTrash}
+        onclick={() => setFilters({ status: isTrash ? '' : 'trash', overdue: '', at_risk: '' })}
+        class="flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-colors {isTrash ? 'bg-background text-destructive shadow-xs' : 'text-muted-foreground hover:text-destructive'}"
       >
-        {tab.label}
-        {#if tab.count !== undefined}<span class="rounded-full bg-muted-foreground/15 px-1.5 text-[10px]">{tab.count}</span>{/if}
+        <Trash2 class="size-3.5" aria-hidden="true" />
+        {tr('ট্র্যাশ', 'Trash')}
+        {#if stats?.trash !== undefined}<span class="rounded-full bg-muted-foreground/15 px-1.5 text-[10px]">{stats.trash}</span>{/if}
       </button>
-    {/each}
+    </div>
+
+    <button
+      type="button"
+      aria-pressed={atRisk}
+      onclick={() => setFilters({ at_risk: atRisk ? '' : '1', status: '', overdue: '' })}
+      class="flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold transition-colors {atRisk ? 'border-orange-500/40 bg-orange-500/10 text-orange-600 dark:text-orange-400' : 'border-border text-muted-foreground hover:text-foreground'}"
+    >
+      <Flame class="size-3.5" aria-hidden="true" />
+      {tr('ঝুঁকিতে আছে', 'At risk')}
+      {#if stats?.at_risk !== undefined}<span class="rounded-full bg-muted-foreground/15 px-1.5 text-[10px]">{stats.at_risk}</span>{/if}
+    </button>
   </div>
 
+  {#if !isTrash}
   <div class="flex flex-col gap-2 xl:flex-row xl:items-center">
     <div class="relative w-full max-w-md">
       <Search class="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
@@ -396,6 +504,7 @@
       {/if}
     </div>
   </div>
+  {/if}
 
   <div class="overflow-hidden rounded-2xl border border-border bg-card shadow-xs">
     {#if loading}
@@ -409,9 +518,14 @@
       </div>
     {:else if rows.length === 0}
       <div class="flex flex-col items-center gap-2 py-16 text-muted-foreground">
-        <Users class="size-10 opacity-40" aria-hidden="true" />
-        <p class="text-sm">{hasFilters ? tr('ফিল্টারের সাথে কিছু মেলেনি', 'Nothing matches these filters') : tr('এখনো কোনো গ্রুপ অর্ডার নেই', 'No group orders yet')}</p>
-        {#if hasFilters}<Button variant="outline" size="sm" onclick={clearFilters}>{tr('ফিল্টার মুছুন', 'Clear filters')}</Button>{/if}
+        {#if isTrash}
+          <Trash2 class="size-10 opacity-40" aria-hidden="true" />
+          <p class="text-sm">{tr('ট্র্যাশ খালি', 'Trash is empty')}</p>
+        {:else}
+          <Users class="size-10 opacity-40" aria-hidden="true" />
+          <p class="text-sm">{hasFilters ? tr('ফিল্টারের সাথে কিছু মেলেনি', 'Nothing matches these filters') : tr('এখনো কোনো গ্রুপ অর্ডার নেই', 'No group orders yet')}</p>
+          {#if hasFilters}<Button variant="outline" size="sm" onclick={clearFilters}>{tr('ফিল্টার মুছুন', 'Clear filters')}</Button>{/if}
+        {/if}
       </div>
     {:else}
       <!-- desktop and tablet -->
@@ -427,7 +541,7 @@
           </Table.Header>
           <Table.Body>
             {#each rows as row (row.id)}
-              <Table.Row>
+              <Table.Row class="border-l-4 {accentOf(row.status)} {isTrash ? 'opacity-70' : ''}">
                 <Table.Cell class="max-w-[260px]">{@render store(row)}</Table.Cell>
                 <Table.Cell>
                   <p class="text-sm font-semibold">{row.host_name || '—'}</p>
@@ -442,9 +556,16 @@
                 <Table.Cell class="whitespace-nowrap text-xs text-muted-foreground" title={new Date(row.created_at).toLocaleString()}>{timeAgo(row.created_at)}</Table.Cell>
                 <Table.Cell class="text-right">
                   <div class="inline-flex items-center gap-1">
-                    <Button variant="ghost" size="icon-sm" onclick={() => open(row.id)} aria-label={tr('বিস্তারিত', 'View details')}><Eye /></Button>
-                    {#if canCancel(row.status)}
-                      <Button variant="ghost" size="icon-sm" class="text-destructive hover:bg-destructive/10 hover:text-destructive" onclick={() => (cancelId = row.id)} aria-label={tr('বাতিল করুন', 'Cancel group order')}><XCircle /></Button>
+                    {#if isTrash}
+                      <Button variant="ghost" size="icon-sm" class="text-emerald-600 hover:bg-emerald-500/10 hover:text-emerald-600" disabled={restoringId === row.id} onclick={() => restore(row.id)} aria-label={tr('ফিরিয়ে আনুন', 'Restore')}><RotateCcw /></Button>
+                    {:else}
+                      <Button variant="ghost" size="icon-sm" onclick={() => open(row.id)} aria-label={tr('বিস্তারিত', 'View details')}><Eye /></Button>
+                      {#if canCancel(row.status)}
+                        <Button variant="ghost" size="icon-sm" class="text-destructive hover:bg-destructive/10 hover:text-destructive" onclick={() => (cancelId = row.id)} aria-label={tr('বাতিল করুন', 'Cancel group order')}><XCircle /></Button>
+                      {/if}
+                      {#if canDelete(row.status)}
+                        <Button variant="ghost" size="icon-sm" class="text-destructive hover:bg-destructive/10 hover:text-destructive" onclick={() => (deleteId = row.id)} aria-label={tr('ডিলিট করুন', 'Delete group order')}><Trash2 /></Button>
+                      {/if}
                     {/if}
                   </div>
                 </Table.Cell>
@@ -457,7 +578,7 @@
       <!-- phones: one card per order -->
       <ul class="divide-y divide-border md:hidden">
         {#each rows as row (row.id)}
-          <li class="space-y-3 p-4">
+          <li class="space-y-3 border-l-4 p-4 {accentOf(row.status)} {isTrash ? 'opacity-70' : ''}">
             <div class="flex items-start justify-between gap-3">
               {@render store(row)}
               <div class="shrink-0 text-right">{@render statusBadge(row)}</div>
@@ -469,9 +590,16 @@
             <div class="flex items-center justify-between gap-2">
               <p class="truncate text-xs text-muted-foreground">{row.host_name || '—'} · {timeAgo(row.created_at)}</p>
               <div class="flex shrink-0 gap-1">
-                <Button variant="outline" size="sm" onclick={() => open(row.id)}><Eye />{tr('দেখুন', 'View')}</Button>
-                {#if canCancel(row.status)}
-                  <Button variant="ghost" size="sm" class="text-destructive" onclick={() => (cancelId = row.id)}><XCircle />{tr('বাতিল', 'Cancel')}</Button>
+                {#if isTrash}
+                  <Button variant="outline" size="sm" class="text-emerald-600" disabled={restoringId === row.id} onclick={() => restore(row.id)}><RotateCcw />{tr('ফিরিয়ে আনুন', 'Restore')}</Button>
+                {:else}
+                  <Button variant="outline" size="sm" onclick={() => open(row.id)}><Eye />{tr('দেখুন', 'View')}</Button>
+                  {#if canCancel(row.status)}
+                    <Button variant="ghost" size="sm" class="text-destructive" onclick={() => (cancelId = row.id)}><XCircle />{tr('বাতিল', 'Cancel')}</Button>
+                  {/if}
+                  {#if canDelete(row.status)}
+                    <Button variant="ghost" size="sm" class="text-destructive" onclick={() => (deleteId = row.id)}><Trash2 />{tr('ডিলিট', 'Delete')}</Button>
+                  {/if}
                 {/if}
               </div>
             </div>

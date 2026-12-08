@@ -36,6 +36,7 @@
     TrendingUp,
     AlertTriangle,
     Sparkles,
+    SlidersHorizontal,
   } from "lucide-svelte";
   import { toast } from "svelte-sonner";
   import { DispatchActions } from "../dispatch/_lib/actions.svelte";
@@ -44,6 +45,8 @@
   import ArchiveAction from "$lib/components/admin/ArchiveAction.svelte";
   import ConfirmDialog from "../dispatch/_components/ConfirmDialog.svelte";
   import BookingKpiStrip from "./_components/BookingKpiStrip.svelte";
+  import * as NativeSelect from "$lib/components/ui/native-select/index.js";
+  import * as Popover from "$lib/components/ui/popover/index.js";
   import {
     type Kind,
     type KindFilter,
@@ -134,6 +137,12 @@
       dateTo !== "" ||
       showArchived,
   );
+
+  /** how many of the "More filters" popover's own controls are set away from their default */
+  const moreFiltersCount = $derived(
+    [verticalFilter !== "", assigned !== "", statusFilter !== "", sort !== "newest"].filter(Boolean).length,
+  );
+  let filtersOpen = $state(false);
 
   function localDateStr(d: Date): string {
     const y = d.getFullYear();
@@ -580,9 +589,9 @@
   });
 
   const selectCls =
-    "w-full sm:w-auto h-9 px-2 sm:px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold text-slate-800 dark:text-slate-200 outline-none focus:border-[#5B4DFF] cursor-pointer";
+    "w-full sm:w-auto h-9 px-2 sm:px-2.5 rounded-xl border border-border bg-muted text-xs font-semibold text-foreground outline-none focus:border-primary cursor-pointer";
   const dateCls =
-    "h-9 px-2 sm:px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold text-slate-800 dark:text-slate-200 outline-none focus:border-[#5B4DFF] w-full sm:w-auto";
+    "h-9 px-2 sm:px-2.5 rounded-xl border border-border bg-muted text-xs font-semibold text-foreground outline-none focus:border-primary w-full sm:w-auto";
 </script>
 
 <svelte:window onkeydown={handleWindowKeydown} />
@@ -599,7 +608,7 @@
     'sm'
       ? 'px-2 py-0.5 text-[10px]'
       : 'px-2.5 py-1 text-[11px]'} {kindBadgeClass[k] ||
-      'bg-slate-100 text-slate-700'}"
+      'bg-muted text-foreground'}"
   >
     {#if k === "food"}
       <ShoppingBag class="w-3.5 h-3.5 shrink-0" />
@@ -638,7 +647,7 @@
       />
       <div class="min-w-0">
         <div
-          class="font-bold text-slate-900 dark:text-white truncate {compact
+          class="font-bold text-foreground truncate {compact
             ? ''
             : 'max-w-[100px] lg:max-w-[125px]'} text-xs"
         >
@@ -646,7 +655,7 @@
         </div>
         {#if b.driver_phone}
           <div
-            class="text-[10px] text-slate-500 dark:text-slate-400 font-mono truncate"
+            class="text-[10px] text-muted-foreground font-mono truncate"
           >
             {b.driver_phone}
           </div>
@@ -668,7 +677,7 @@
           e.stopPropagation();
           void openDrawer(b);
         }}
-        class="ml-1.5 inline-flex items-center gap-1 rounded-full bg-[#5B4DFF] px-2 py-0.5 text-[10px] font-bold text-white hover:bg-[#4838F5] cursor-pointer whitespace-nowrap"
+        class="ml-1.5 inline-flex items-center gap-1 rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold text-white hover:bg-primary/90 cursor-pointer whitespace-nowrap"
         aria-label={t('ui_assign_a_rider', { p0: b.ref })}
       >
         <Bike class="w-3 h-3" aria-hidden="true" />
@@ -677,24 +686,24 @@
     {:else if rs === "not_needed"}
       {#if b.kind === "service" && b.provider_name}
         <div class="min-w-0">
-          <div class="text-[11px] font-bold text-slate-700 dark:text-slate-200 truncate max-w-[115px]" title={b.provider_name}>
+          <div class="text-[11px] font-bold text-foreground truncate max-w-[115px]" title={b.provider_name}>
             {b.provider_name}
           </div>
-          <div class="text-[9px] font-semibold text-slate-400 whitespace-nowrap">
+          <div class="text-[9px] font-semibold text-muted-foreground whitespace-nowrap">
             {t('no_rider_needed')}
           </div>
         </div>
       {:else}
-        <span class="text-[10px] font-semibold text-slate-400 whitespace-nowrap">
+        <span class="text-[10px] font-semibold text-muted-foreground whitespace-nowrap">
           {t('no_rider_needed')}
         </span>
       {/if}
     {:else if rs === "merchant"}
-      <span class="text-[10px] font-semibold text-slate-400 whitespace-nowrap">
+      <span class="text-[10px] font-semibold text-muted-foreground whitespace-nowrap">
         {t('awaiting_merchant')}
       </span>
     {:else}
-      <span class="text-slate-400 text-xs">—</span>
+      <span class="text-muted-foreground text-xs">—</span>
     {/if}
   {/if}
 {/snippet}
@@ -705,25 +714,25 @@
     <div class="min-w-0">
       <div class="flex items-center gap-2.5 flex-wrap">
         <div
-          class="w-9 h-9 rounded-xl bg-[#5B4DFF]/10 dark:bg-indigo-500/15 text-[#5B4DFF] dark:text-indigo-400 flex items-center justify-center shrink-0"
+          class="w-9 h-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0"
         >
           <ClipboardList class="w-5 h-5" />
         </div>
         <div>
           <h1
-            class="text-lg sm:text-xl font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-2"
+            class="text-lg sm:text-xl font-black text-foreground tracking-tight flex items-center gap-2"
           >
             <span>{t('all_bookings_orders')}</span>
             {#if showArchived}
               <Badge
                 variant="outline"
-                class="bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 text-[10px] font-bold"
+                class="bg-muted text-foreground border-border text-[10px] font-bold"
               >
                 {t('ui_archived')}
               </Badge>
             {/if}
           </h1>
-          <p class="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400">
+          <p class="text-[11px] sm:text-xs text-muted-foreground">
             {t('ui_unified_real_time_operations_monitor_for_f')}
           </p>
         </div>
@@ -738,12 +747,12 @@
         title={t('ui_toggle_20s_auto_refresh')}
         class="h-9 px-3 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors {autoRefresh
           ? 'border-emerald-200 dark:border-emerald-500/30 bg-emerald-50/70 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-          : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-500 dark:text-slate-400'}"
+          : 'border-border bg-card text-muted-foreground'}"
       >
         <span
           class="w-2 h-2 rounded-full {autoRefresh
             ? 'bg-emerald-500 animate-pulse'
-            : 'bg-slate-400'}"
+            : 'bg-muted-foreground'}"
         ></span>
         <span>{autoRefresh ? (t('ui_live_20s')) : t('ui_paused_2')}</span>
         {#if autoRefresh}
@@ -761,8 +770,8 @@
           reset();
         }}
         class="h-9 px-3 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors {showArchived
-          ? 'border-[#5B4DFF] bg-[#5B4DFF]/10 text-[#5B4DFF] dark:text-indigo-300'
-          : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'}"
+          ? 'border-primary bg-primary/10 text-primary'
+          : 'border-border bg-card text-foreground hover:bg-accent'}"
       >
         <Archive class="w-3.5 h-3.5" />
         <span>{showArchived ? (t('ui_active_list')) : t('ui_archived_2')}</span>
@@ -775,15 +784,15 @@
         size="sm"
         onclick={exportCsv}
         disabled={!data || data.items.length === 0}
-        class="h-9 px-3 rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold cursor-pointer gap-1.5"
+        class="h-9 px-3 rounded-xl border-border bg-card text-xs font-bold cursor-pointer gap-1.5"
       >
-        <Download class="w-3.5 h-3.5 text-slate-500" />
+        <Download class="w-3.5 h-3.5 text-muted-foreground" />
         <span>CSV</span>
       </Button>
 
       <a
         href="/admin/dispatch"
-        class="h-9 px-3.5 rounded-xl bg-[#5B4DFF] hover:bg-[#4838f5] text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-sm shadow-[#5B4DFF]/25 cursor-pointer whitespace-nowrap"
+        class="h-9 px-3.5 rounded-xl bg-primary hover:bg-primary/90 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-sm shadow-primary/25 cursor-pointer whitespace-nowrap"
       >
         <Bike class="w-3.5 h-3.5" />
         <span>{t('dispatch_center')}</span>
@@ -810,13 +819,10 @@
   {/if}
 
   <!-- Filters -->
-  <Card
-    class="rounded-2xl border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs"
-  >
+  <Card class="rounded-2xl border-border bg-card shadow-xs">
     <CardContent class="p-3 sm:p-4 space-y-3">
-      <div
-        class="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-2.5 sm:gap-3"
-      >
+      <!-- Row 1: the two controls used on every visit — type and search -->
+      <div class="flex flex-col lg:flex-row items-stretch lg:items-center gap-2.5 sm:gap-3">
         <div
           class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 lg:pb-0 -mx-1 px-1"
           role="group"
@@ -829,8 +835,8 @@
               onclick={() => setType(k as KindFilter)}
               aria-pressed={isSelected}
               class="px-3 sm:px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer flex items-center gap-1.5 {isSelected
-                ? 'bg-[#5B4DFF] text-white shadow-sm shadow-[#5B4DFF]/25'
-                : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'}"
+                ? 'bg-primary text-white shadow-sm shadow-primary/25'
+                : 'bg-muted text-foreground hover:bg-accent'}"
             >
               {#if k === "food"}
                 <ShoppingBag class="w-3.5 h-3.5" />
@@ -857,7 +863,7 @@
                 <span
                   class="text-[10px] font-mono px-1.5 rounded-full {isSelected
                     ? 'bg-white/20 text-white'
-                    : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-400'}"
+                    : 'bg-muted-foreground/15 text-muted-foreground'}"
                 >
                   {formatNumber(n)}
                 </span>
@@ -866,104 +872,32 @@
           {/each}
         </div>
 
-        <div
-          class="grid grid-cols-2 sm:flex sm:flex-wrap sm:items-center gap-2"
-        >
-          {#if type === "service"}
-            <select
-              bind:value={verticalFilter}
-              onchange={reset}
-              aria-label={t('ui_service_vertical')}
-              class={selectCls}
-            >
-              <option value="">{t('ui_all_verticals')}</option>
-              {#each SERVICE_VERTICALS as sv (sv.v)}
-                <option value={sv.v}>{isBn ? sv.bn : sv.en}</option>
-              {/each}
-            </select>
-          {/if}
-          <select
-            bind:value={assigned}
-            onchange={reset}
-            aria-label={t('rider_filter')}
-            class={selectCls}
-          >
-            <option value="">{t('rider_any')}</option>
-            <option value="no"
-              >{t('awaiting_rider')}</option
-            >
-            <option value="yes">{t('assigned')}</option
-            >
-          </select>
-
-          <select
-            bind:value={statusFilter}
-            onchange={reset}
-            aria-label={t('status_filter')}
-            class={selectCls}
-          >
-            <option value="">{t('status_all')}</option>
-            {#each statusOptions as o (o.v)}
-              <option value={o.v}>{isBn ? o.bn : o.en}</option>
-            {/each}
-          </select>
-
-          <select
-            bind:value={sort}
-            onchange={reset}
-            aria-label={t('sort_order')}
-            class={selectCls}
-          >
-            <option value="newest">{t('newest_first')}</option>
-            <option value="oldest">{t('oldest_first')}</option
-            >
-            <option value="amount_desc"
-              >{t('amount_high_low')}</option
-            >
-            <option value="amount_asc"
-              >{t('amount_low_high')}</option
-            >
-          </select>
-
-          {#if hasActiveFilters}
-            <Button
-              variant="ghost"
-              size="sm"
-              onclick={clearAllFilters}
-              class="col-span-2 sm:col-span-1 h-9 px-2.5 rounded-xl text-xs font-bold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 cursor-pointer justify-center"
-            >
-              <X class="w-3.5 h-3.5 mr-1" />
-              <span>{t('reset')}</span>
-            </Button>
-          {/if}
-        </div>
-      </div>
-
-      <div class="flex flex-col sm:flex-row gap-2.5">
-        <div class="relative flex-1">
-          <Search
-            class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"
-          />
+        <div class="relative flex-1 lg:max-w-sm">
+          <Search class="w-4 h-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             bind:value={q}
             oninput={onSearch}
             aria-label={t('search_bookings')}
             placeholder={t('search_by_reference_id_customer_name_phone_or_addr')}
-            class="w-full h-10 pl-10 pr-9 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-800/50 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-[#5B4DFF] focus:ring-1 focus:ring-[#5B4DFF] transition-all"
+            class="w-full h-9 pl-10 pr-9 rounded-xl border border-border bg-muted text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all"
           />
           {#if q.trim()}
             <button
               type="button"
               onclick={clearSearch}
               aria-label={t('clear_search')}
-              class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer p-0.5"
+              class="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer p-0.5"
             >
               <X class="w-3.5 h-3.5" />
             </button>
           {/if}
         </div>
+      </div>
+
+      <!-- Row 2: date range (common) + the rest tucked behind a "Filters" popover -->
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
         <div class="flex items-center gap-2 flex-wrap sm:flex-nowrap">
-          <div class="inline-flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl shrink-0">
+          <div class="inline-flex items-center gap-1 bg-muted p-1 rounded-xl shrink-0">
             {#each [
               { id: "all", bn: "সব", en: "All" },
               { id: "today", bn: "আজ", en: "Today" },
@@ -975,53 +909,122 @@
                 onclick={() => applyDatePreset(p.id as "all" | "today" | "7d" | "30d")}
                 class="px-2.5 h-7 rounded-lg text-[11px] font-bold transition-all cursor-pointer {activeDatePreset ===
                 p.id
-                  ? 'bg-white dark:bg-slate-900 text-[#5B4DFF] shadow-2xs'
-                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'}"
+                  ? 'bg-card text-primary shadow-2xs'
+                  : 'text-muted-foreground hover:text-foreground'}"
               >
                 {isBn ? p.bn : p.en}
               </button>
             {/each}
           </div>
-          <label
-            class="flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 flex-1 sm:flex-none"
-          >
-            <Calendar class="w-3.5 h-3.5 text-slate-400 shrink-0 hidden sm:inline" />
+          <label class="hidden items-center gap-1.5 text-[11px] font-semibold text-muted-foreground sm:flex">
+            <Calendar class="w-3.5 h-3.5 text-muted-foreground shrink-0" />
             <span class="shrink-0">{t('from')}</span>
-            <input
-              type="date"
-              bind:value={dateFrom}
-              max={dateTo || undefined}
-              onchange={onDateChange}
-              class={dateCls}
-            />
+            <input type="date" bind:value={dateFrom} max={dateTo || undefined} onchange={onDateChange} class={dateCls} />
           </label>
-          <label
-            class="flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 flex-1 sm:flex-none"
-          >
+          <label class="hidden items-center gap-1.5 text-[11px] font-semibold text-muted-foreground sm:flex">
             <span class="shrink-0">{t('to')}</span>
-            <input
-              type="date"
-              bind:value={dateTo}
-              min={dateFrom || undefined}
-              onchange={onDateChange}
-              class={dateCls}
-            />
+            <input type="date" bind:value={dateTo} min={dateFrom || undefined} onchange={onDateChange} class={dateCls} />
           </label>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <Popover.Root bind:open={filtersOpen}>
+            <Popover.Trigger
+              type="button"
+              class="relative inline-flex h-9 items-center gap-1.5 rounded-xl border border-border bg-card px-3 text-xs font-bold text-foreground cursor-pointer hover:bg-accent transition-colors {moreFiltersCount > 0 ? 'border-primary/40 text-primary' : ''}"
+            >
+              <SlidersHorizontal class="w-3.5 h-3.5" />
+              <span>{isBn ? 'ফিল্টার' : 'Filters'}</span>
+              {#if moreFiltersCount > 0}
+                <span class="inline-flex size-4 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-white">{moreFiltersCount}</span>
+              {/if}
+            </Popover.Trigger>
+            <Popover.Content align="end" sideOffset={6} class="w-72 space-y-3 p-3 z-50">
+              <!-- date range, repeated here for narrow screens where the inline inputs are hidden -->
+              <div class="flex items-center gap-2 sm:hidden">
+                <input type="date" bind:value={dateFrom} max={dateTo || undefined} onchange={onDateChange} class="{dateCls} flex-1" aria-label={t('from')} />
+                <span class="text-xs text-muted-foreground">—</span>
+                <input type="date" bind:value={dateTo} min={dateFrom || undefined} onchange={onDateChange} class="{dateCls} flex-1" aria-label={t('to')} />
+              </div>
+
+              {#if type === "service"}
+                <div class="space-y-1">
+                  <span class="text-[11px] font-bold text-muted-foreground">{t('ui_service_vertical')}</span>
+                  <NativeSelect.Root bind:value={verticalFilter} onchange={reset} aria-label={t('ui_service_vertical')} class="w-full">
+                    <option value="">{t('ui_all_verticals')}</option>
+                    {#each SERVICE_VERTICALS as sv (sv.v)}
+                      <option value={sv.v}>{isBn ? sv.bn : sv.en}</option>
+                    {/each}
+                  </NativeSelect.Root>
+                </div>
+              {/if}
+
+              <div class="space-y-1">
+                <span class="text-[11px] font-bold text-muted-foreground">{t('rider_filter')}</span>
+                <NativeSelect.Root bind:value={assigned} onchange={reset} aria-label={t('rider_filter')} class="w-full">
+                  <option value="">{t('rider_any')}</option>
+                  <option value="no">{t('awaiting_rider')}</option>
+                  <option value="yes">{t('assigned')}</option>
+                </NativeSelect.Root>
+              </div>
+
+              <div class="space-y-1">
+                <span class="text-[11px] font-bold text-muted-foreground">{t('status_filter')}</span>
+                <NativeSelect.Root bind:value={statusFilter} onchange={reset} aria-label={t('status_filter')} class="w-full">
+                  <option value="">{t('status_all')}</option>
+                  {#each statusOptions as o (o.v)}
+                    <option value={o.v}>{isBn ? o.bn : o.en}</option>
+                  {/each}
+                </NativeSelect.Root>
+              </div>
+
+              <div class="space-y-1">
+                <span class="text-[11px] font-bold text-muted-foreground">{t('sort_order')}</span>
+                <NativeSelect.Root bind:value={sort} onchange={reset} aria-label={t('sort_order')} class="w-full">
+                  <option value="newest">{t('newest_first')}</option>
+                  <option value="oldest">{t('oldest_first')}</option>
+                  <option value="amount_desc">{t('amount_high_low')}</option>
+                  <option value="amount_asc">{t('amount_low_high')}</option>
+                </NativeSelect.Root>
+              </div>
+
+              {#if moreFiltersCount > 0}
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onclick={() => { verticalFilter = ''; assigned = ''; statusFilter = ''; sort = 'newest'; reset(); }}
+                  class="w-full justify-center text-xs font-bold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30"
+                >
+                  <X class="w-3.5 h-3.5 mr-1" />
+                  <span>{isBn ? 'এই ফিল্টারগুলো মুছুন' : 'Clear these filters'}</span>
+                </Button>
+              {/if}
+            </Popover.Content>
+          </Popover.Root>
+
           <Button
             type="button"
             variant="outline"
             size="sm"
             onclick={() => load()}
             disabled={loading}
-            class="h-9 px-3 rounded-xl border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold cursor-pointer gap-1.5"
+            class="h-9 px-3 rounded-xl border-border bg-card text-xs font-bold cursor-pointer gap-1.5"
           >
-            <RefreshCw
-              class="w-3.5 h-3.5 {loading
-                ? 'animate-spin text-[#5B4DFF]'
-                : 'text-slate-500'}"
-            />
+            <RefreshCw class="w-3.5 h-3.5 {loading ? 'animate-spin text-primary' : 'text-muted-foreground'}" />
             <span>{t('refresh')}</span>
           </Button>
+
+          {#if hasActiveFilters}
+            <Button
+              variant="ghost"
+              size="sm"
+              onclick={clearAllFilters}
+              class="h-9 px-2.5 rounded-xl text-xs font-bold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 cursor-pointer justify-center"
+            >
+              <X class="w-3.5 h-3.5 mr-1" />
+              <span>{t('reset')}</span>
+            </Button>
+          {/if}
         </div>
       </div>
     </CardContent>
@@ -1039,42 +1042,42 @@
 
   <!-- List -->
   <Card
-    class="rounded-2xl border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-xs {loading &&
+    class="rounded-2xl border-border bg-card overflow-hidden shadow-xs {loading &&
     data
       ? 'opacity-70 transition-opacity'
       : ''}"
     aria-busy={loading}
   >
     <!-- Mobile cards -->
-    <div class="md:hidden divide-y divide-slate-100 dark:divide-slate-800">
+    <div class="md:hidden divide-y divide-border">
       {#if loading && !data}
         {#each [1, 2, 3, 4] as n (n)}
           <div class="p-3.5 space-y-3 animate-pulse">
             <div class="flex items-center justify-between">
               <div
-                class="h-5 w-20 bg-slate-200 dark:bg-slate-800 rounded-lg"
+                class="h-5 w-20 bg-muted-foreground/15 rounded-lg"
               ></div>
               <div
-                class="h-5 w-16 bg-slate-200 dark:bg-slate-800 rounded-full"
+                class="h-5 w-16 bg-muted-foreground/15 rounded-full"
               ></div>
             </div>
-            <div class="h-4 w-3/4 bg-slate-200 dark:bg-slate-800 rounded"></div>
+            <div class="h-4 w-3/4 bg-muted-foreground/15 rounded"></div>
             <div
-              class="h-4 w-1/2 bg-slate-100 dark:bg-slate-800/60 rounded"
+              class="h-4 w-1/2 bg-muted rounded"
             ></div>
           </div>
         {/each}
       {:else if !data || data.items.length === 0}
         <div class="py-12 px-4 text-center space-y-2">
           <div
-            class="w-12 h-12 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center mx-auto"
+            class="w-12 h-12 rounded-full bg-muted text-muted-foreground flex items-center justify-center mx-auto"
           >
             <ClipboardList class="w-6 h-6" />
           </div>
-          <p class="text-sm font-bold text-slate-700 dark:text-slate-300">
+          <p class="text-sm font-bold text-foreground">
             {t('no_bookings_or_orders_found')}
           </p>
-          <p class="text-xs text-slate-400">
+          <p class="text-xs text-muted-foreground">
             {t('try_adjusting_your_filters_or_search_keywords')}
           </p>
         </div>
@@ -1086,7 +1089,7 @@
               <div class="flex items-center gap-2 min-w-0">
                 {@render kindBadge(b.kind, "sm", b.order_type)}
                 <span
-                  class="font-mono font-black text-xs text-[#5B4DFF] truncate"
+                  class="font-mono font-black text-xs text-primary truncate"
                   >{b.ref}</span
                 >
                 {#if b.kind === "food" && b.ref?.startsWith("GRP-")}
@@ -1103,13 +1106,13 @@
             </div>
 
             <div
-              class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 text-xs space-y-1.5 border border-slate-100 dark:border-slate-800/80"
+              class="p-2.5 rounded-xl bg-muted text-xs space-y-1.5 border border-border"
             >
               <div class="flex items-start gap-2 min-w-0">
                 <span class="w-2 h-2 rounded-full bg-emerald-500 mt-1 shrink-0"
                 ></span>
                 <span
-                  class="text-slate-600 dark:text-slate-300 truncate font-medium text-[11px]"
+                  class="text-foreground truncate font-medium text-[11px]"
                   title={b.pickup || "—"}>{b.pickup || "—"}</span
                 >
               </div>
@@ -1117,7 +1120,7 @@
                 <span class="w-2 h-2 rounded-full bg-rose-500 mt-1 shrink-0"
                 ></span>
                 <span
-                  class="text-slate-900 dark:text-white truncate font-bold text-[11px]"
+                  class="text-foreground truncate font-bold text-[11px]"
                   title={b.dropoff || "—"}>{b.dropoff || "—"}</span
                 >
               </div>
@@ -1126,23 +1129,23 @@
             <div class="grid grid-cols-2 gap-2 text-xs">
               <div class="min-w-0">
                 <span
-                  class="text-[10px] font-semibold text-slate-400 block uppercase tracking-wider"
+                  class="text-[10px] font-semibold text-muted-foreground block uppercase tracking-wider"
                   >{t('admin_col_customer')}</span
                 >
                 <div
-                  class="font-bold text-slate-800 dark:text-slate-200 truncate text-xs"
+                  class="font-bold text-foreground truncate text-xs"
                 >
                   {b.customer_name || (t('admin_col_customer'))}
                 </div>
                 {#if b.customer_phone}
-                  <div class="text-[10px] text-slate-500 font-mono truncate">
+                  <div class="text-[10px] text-muted-foreground font-mono truncate">
                     {b.customer_phone}
                   </div>
                 {/if}
               </div>
               <div class="min-w-0">
                 <span
-                  class="text-[10px] font-semibold text-slate-400 block uppercase tracking-wider"
+                  class="text-[10px] font-semibold text-muted-foreground block uppercase tracking-wider"
                   >{t('ord_rider_assigned_label')}</span
                 >
                 {@render riderCell(b, true)}
@@ -1151,16 +1154,16 @@
             <div class="flex justify-end">{@render rowArchive(b)}</div>
 
             <div
-              class="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2"
+              class="pt-2 border-t border-border flex items-center justify-between gap-2"
             >
               <div>
                 <div
-                  class="text-base font-black text-slate-900 dark:text-white font-mono leading-none"
+                  class="text-base font-black text-foreground font-mono leading-none"
                 >
                   {taka(b.amount)}
                 </div>
                 <div
-                  class="text-[10px] text-slate-400 flex items-center gap-1 mt-1 font-medium"
+                  class="text-[10px] text-muted-foreground flex items-center gap-1 mt-1 font-medium"
                 >
                   <Clock class="w-3 h-3" />
                   <span>{timeAgo(b.created_at)}</span>
@@ -1170,14 +1173,14 @@
                 <button
                   type="button"
                   onclick={() => openDrawer(b)}
-                  class="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-[#5B4DFF] hover:text-white text-slate-700 dark:text-slate-200 text-xs font-bold transition-all cursor-pointer"
+                  class="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-xl bg-muted hover:bg-primary hover:text-white text-foreground text-xs font-bold transition-all cursor-pointer"
                 >
                   <Eye class="w-3 h-3" />
                   <span>{t('quick')}</span>
                 </button>
                 <a
                   href={detailHref(b)}
-                  class="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#5B4DFF]/10 text-[#5B4DFF] hover:bg-[#5B4DFF] hover:text-white text-xs font-bold transition-all cursor-pointer"
+                  class="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-xl bg-primary/10 text-primary hover:bg-primary hover:text-white text-xs font-bold transition-all cursor-pointer"
                 >
                   <span>{t('full')}</span>
                   <ArrowRight class="w-3 h-3" />
@@ -1193,7 +1196,7 @@
     <div class="hidden md:block overflow-x-auto relative overscroll-x-contain">
       <table class="w-full min-w-[780px] text-left border-collapse text-xs">
         <thead
-          class="bg-slate-50/90 dark:bg-slate-800/80 border-b border-slate-200/80 dark:border-slate-800 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider"
+          class="bg-muted/70 border-b border-border text-[11px] font-bold text-muted-foreground uppercase tracking-wider"
         >
           <tr>
             <th
@@ -1234,23 +1237,23 @@
             >
             <th
               scope="col"
-              class="py-2.5 sm:py-3 px-2 sm:px-3 text-center sticky right-0 z-20 bg-slate-50 dark:bg-slate-800 border-l border-slate-200/80 dark:border-slate-800 shadow-[-6px_0_12px_-4px_rgba(0,0,0,0.08)] dark:shadow-[-6px_0_12px_-4px_rgba(0,0,0,0.3)] whitespace-nowrap"
+              class="py-2.5 sm:py-3 px-2 sm:px-3 text-center sticky right-0 z-20 bg-muted border-l border-border shadow-[-6px_0_12px_-4px_rgba(0,0,0,0.08)] dark:shadow-[-6px_0_12px_-4px_rgba(0,0,0,0.3)] whitespace-nowrap"
               >{t('admin_col_action')}</th
             >
           </tr>
         </thead>
-        <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+        <tbody class="divide-y divide-border">
           {#if loading && !data}
             {#each [1, 2, 3, 4, 5, 6] as n (n)}
               <tr class="animate-pulse">
                 {#each [16, 24, 28, 40, 20, 16, 14, 24, 16] as w, i (i)}
                   <td
                     class="py-2.5 sm:py-3 px-2 sm:px-2.5 lg:px-3 {i === 8
-                      ? 'sticky right-0 bg-white dark:bg-slate-900 border-l border-slate-100 dark:border-slate-800 shadow-[-6px_0_12px_-4px_rgba(0,0,0,0.08)] dark:shadow-[-6px_0_12px_-4px_rgba(0,0,0,0.3)]'
+                      ? 'sticky right-0 bg-card border-l border-border shadow-[-6px_0_12px_-4px_rgba(0,0,0,0.08)] dark:shadow-[-6px_0_12px_-4px_rgba(0,0,0,0.3)]'
                       : ''}"
                   >
                     <div
-                      class="h-4 bg-slate-200 dark:bg-slate-800 rounded mx-auto"
+                      class="h-4 bg-muted-foreground/15 rounded mx-auto"
                       style="width:{Math.min(w * 4, 80)}px"
                     ></div>
                   </td>
@@ -1261,14 +1264,14 @@
             <tr>
               <td colspan="9" class="py-12 text-center space-y-2">
                 <div
-                  class="w-12 h-12 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center mx-auto"
+                  class="w-12 h-12 rounded-full bg-muted text-muted-foreground flex items-center justify-center mx-auto"
                 >
                   <ClipboardList class="w-6 h-6" />
                 </div>
-                <p class="text-sm font-bold text-slate-700 dark:text-slate-300">
+                <p class="text-sm font-bold text-foreground">
                   {t('no_bookings_or_orders_found')}
                 </p>
-                <p class="text-xs text-slate-400">
+                <p class="text-xs text-muted-foreground">
                   {t('try_adjusting_your_filters_or_search_keywords')}
                 </p>
               </td>
@@ -1282,7 +1285,7 @@
               <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
               <tr
                 onclick={() => openDrawer(b)}
-                class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors group cursor-pointer"
+                class="hover:bg-accent/60 transition-colors group cursor-pointer"
               >
                 <td class="py-2.5 sm:py-3 px-2 sm:px-2.5"
                   >{@render kindBadge(b.kind, "sm", b.order_type)}</td
@@ -1293,7 +1296,7 @@
                     <button
                       type="button"
                       onclick={(e) => copyRef(b.ref, e)}
-                      class="font-black text-[#5B4DFF] hover:underline flex items-center gap-1 cursor-pointer text-xs"
+                      class="font-black text-primary hover:underline flex items-center gap-1 cursor-pointer text-xs"
                       title={t('click_to_copy_reference')}
                     >
                       <span class="truncate max-w-[125px]">{b.ref}</span>
@@ -1315,13 +1318,13 @@
 
                 <td class="py-2.5 sm:py-3 px-2 sm:px-2.5">
                   <div
-                    class="font-bold text-slate-900 dark:text-white truncate max-w-[105px] lg:max-w-[130px] xl:max-w-[155px]"
+                    class="font-bold text-foreground truncate max-w-[105px] lg:max-w-[130px] xl:max-w-[155px]"
                     title={b.customer_name || "Customer"}
                   >
                     {b.customer_name || (t('admin_col_customer'))}
                   </div>
                   <div
-                    class="text-[10px] text-slate-500 dark:text-slate-400 font-mono truncate"
+                    class="text-[10px] text-muted-foreground font-mono truncate"
                   >
                     {b.customer_phone || "—"}
                   </div>
@@ -1331,13 +1334,13 @@
                   class="py-2.5 sm:py-3 px-2 sm:px-2.5 min-w-[130px] max-w-[165px] lg:max-w-[200px] xl:max-w-[235px]"
                 >
                   <div
-                    class="text-xs text-slate-700 dark:text-slate-300 truncate font-medium flex items-center gap-1"
+                    class="text-xs text-foreground truncate font-medium flex items-center gap-1"
                     title="{b.pickup || '—'} → {b.dropoff || '—'}"
                   >
                     <span class="truncate">{b.pickup || "—"}</span>
-                    <ArrowRight class="w-3 h-3 text-slate-400 shrink-0" />
+                    <ArrowRight class="w-3 h-3 text-muted-foreground shrink-0" />
                     <span
-                      class="truncate font-semibold text-slate-900 dark:text-white"
+                      class="truncate font-semibold text-foreground"
                       >{b.dropoff || "—"}</span
                     >
                   </div>
@@ -1372,12 +1375,12 @@
                   class="py-2.5 sm:py-3 px-2 sm:px-2.5 lg:px-3 text-right whitespace-nowrap"
                 >
                   <span
-                    class="text-xs sm:text-sm font-black text-slate-900 dark:text-white font-mono block"
+                    class="text-xs sm:text-sm font-black text-foreground font-mono block"
                     >{taka(b.amount)}</span
                   >
                   {#if pmLabel}
                     <span
-                      class="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-500 dark:text-slate-400 mt-0.5"
+                      class="inline-flex items-center gap-1 text-[10px] font-semibold text-muted-foreground mt-0.5"
                     >
                       <CreditCard class="w-2.5 h-2.5" />
                       <span>{pmLabel}</span>
@@ -1389,16 +1392,16 @@
                 </td>
 
                 <td
-                  class="py-2.5 sm:py-3 px-2 whitespace-nowrap text-slate-500 dark:text-slate-400"
+                  class="py-2.5 sm:py-3 px-2 whitespace-nowrap text-muted-foreground"
                   title={formatBookingDate(b.created_at)}
                 >
                   <div
-                    class="text-[11px] font-semibold text-slate-800 dark:text-slate-200"
+                    class="text-[11px] font-semibold text-foreground"
                   >
                     {formatBookingDateCompact(b.created_at)}
                   </div>
                   <div
-                    class="text-[10px] text-slate-400 flex items-center gap-1 mt-0.5"
+                    class="text-[10px] text-muted-foreground flex items-center gap-1 mt-0.5"
                   >
                     <Clock class="w-2.5 h-2.5 shrink-0" />
                     <span>{timeAgo(b.created_at)}</span>
@@ -1406,7 +1409,7 @@
                 </td>
 
                 <td
-                  class="py-2.5 sm:py-3 px-2 sm:px-3 text-center sticky right-0 z-10 bg-white group-hover:bg-slate-50 dark:bg-slate-900 dark:group-hover:bg-slate-800 transition-colors border-l border-slate-100 dark:border-slate-800 shadow-[-6px_0_12px_-4px_rgba(0,0,0,0.08)] dark:shadow-[-6px_0_12px_-4px_rgba(0,0,0,0.3)] whitespace-nowrap"
+                  class="py-2.5 sm:py-3 px-2 sm:px-3 text-center sticky right-0 z-10 bg-card group-hover:bg-accent/60 transition-colors border-l border-border shadow-[-6px_0_12px_-4px_rgba(0,0,0,0.08)] dark:shadow-[-6px_0_12px_-4px_rgba(0,0,0,0.3)] whitespace-nowrap"
                 >
                   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
                   <div
@@ -1416,7 +1419,7 @@
                     <button
                       type="button"
                       onclick={() => openDrawer(b)}
-                      class="inline-flex items-center justify-center gap-1 px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-[#5B4DFF] hover:bg-[#5B4DFF]/10 text-slate-700 dark:text-slate-300 hover:text-[#5B4DFF] text-xs font-bold transition-all cursor-pointer"
+                      class="inline-flex items-center justify-center gap-1 px-2 py-1 rounded-lg border border-border hover:border-primary hover:bg-primary/10 text-foreground hover:text-primary text-xs font-bold transition-all cursor-pointer"
                       title={t('quick_view_drawer')}
                     >
                       <Eye class="w-3.5 h-3.5" />
@@ -1426,7 +1429,7 @@
                     </button>
                     <a
                       href={detailHref(b)}
-                      class="inline-flex items-center justify-center gap-1 px-2 sm:px-2.5 py-1 rounded-lg bg-[#5B4DFF]/10 hover:bg-[#5B4DFF] text-[#5B4DFF] hover:text-white text-xs font-bold transition-all cursor-pointer"
+                      class="inline-flex items-center justify-center gap-1 px-2 sm:px-2.5 py-1 rounded-lg bg-primary/10 hover:bg-primary text-primary hover:text-white text-xs font-bold transition-all cursor-pointer"
                       title={t('view_full_details')}
                     >
                       <span class="text-[11px]">{t('view')}</span>
@@ -1444,20 +1447,20 @@
     <!-- Pagination -->
     {#if data && data.total > 0}
       <div
-        class="p-3.5 sm:p-4 border-t border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs"
+        class="p-3.5 sm:p-4 border-t border-border flex flex-col sm:flex-row items-center justify-between gap-3 text-xs"
       >
         <div
-          class="w-full sm:w-auto text-slate-500 dark:text-slate-400 flex items-center justify-between sm:justify-start gap-2 flex-wrap"
+          class="w-full sm:w-auto text-muted-foreground flex items-center justify-between sm:justify-start gap-2 flex-wrap"
         >
           <span>
             {t('showing')}
-            <strong class="text-slate-800 dark:text-white font-mono"
+            <strong class="text-foreground font-mono"
               >{formatNumber(offset + 1)}</strong
-            >–<strong class="text-slate-800 dark:text-white font-mono"
+            >–<strong class="text-foreground font-mono"
               >{formatNumber(Math.min(offset + PAGE, data.total))}</strong
             >
             {t('of')}
-            <strong class="text-slate-800 dark:text-white font-mono"
+            <strong class="text-foreground font-mono"
               >{formatNumber(data.total)}</strong
             >
             {t('bookings')}
@@ -1465,16 +1468,12 @@
           <span class="hidden sm:inline">•</span>
           <label class="flex items-center gap-1">
             <span>{t('per_page')}</span>
-            <select
-              bind:value={PAGE}
-              onchange={reset}
-              class="h-7 px-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold text-slate-800 dark:text-slate-200 cursor-pointer"
-            >
+            <NativeSelect.Root bind:value={PAGE} onchange={reset} size="sm" aria-label={t('per_page')}>
               <option value={20}>20</option>
               <option value={30}>30</option>
               <option value={50}>50</option>
               <option value={100}>100</option>
-            </select>
+            </NativeSelect.Root>
           </label>
         </div>
 
@@ -1484,7 +1483,7 @@
             size="sm"
             disabled={offset === 0 || loading}
             onclick={() => goTo(offset - PAGE)}
-            class="flex-1 sm:flex-none justify-center rounded-xl border-slate-200 dark:border-slate-700 text-xs font-bold cursor-pointer gap-1"
+            class="flex-1 sm:flex-none justify-center rounded-xl border-border text-xs font-bold cursor-pointer gap-1"
           >
             <ChevronLeft class="w-3.5 h-3.5" />
             <span>{t('prev')}</span>
@@ -1494,7 +1493,7 @@
             size="sm"
             disabled={offset + PAGE >= data.total || loading}
             onclick={() => goTo(offset + PAGE)}
-            class="flex-1 sm:flex-none justify-center rounded-xl border-slate-200 dark:border-slate-700 text-xs font-bold cursor-pointer gap-1"
+            class="flex-1 sm:flex-none justify-center rounded-xl border-border text-xs font-bold cursor-pointer gap-1"
           >
             <span>{t('next')}</span>
             <ChevronRight class="w-3.5 h-3.5" />
@@ -1510,7 +1509,7 @@
     <!-- Backdrop: pointer convenience; keyboard users close with Escape or the Close button. -->
     <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
     <div
-      class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 transition-opacity animate-in fade-in duration-200"
+      class="fixed inset-0 bg-black/50 backdrop-blur-xs z-50 transition-opacity animate-in fade-in duration-200"
       onclick={closeDrawer}
       aria-hidden="true"
     ></div>
@@ -1520,10 +1519,10 @@
       role="dialog"
       aria-modal="true"
       aria-labelledby="booking-drawer-title"
-      class="fixed inset-y-0 right-0 w-full sm:max-w-md bg-white dark:bg-slate-900 shadow-2xl z-50 flex flex-col border-l border-slate-200/80 dark:border-slate-800 animate-in slide-in-from-right duration-200"
+      class="fixed inset-y-0 right-0 w-full sm:max-w-md bg-card shadow-2xl z-50 flex flex-col border-l border-border animate-in slide-in-from-right duration-200"
     >
       <div
-        class="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3 bg-slate-50/70 dark:bg-slate-800/50"
+        class="p-4 sm:p-5 border-b border-border flex items-center justify-between gap-3 bg-muted"
       >
         <div class="flex items-center gap-2 min-w-0">
           {@render kindBadge(selectedBooking.kind, "md", selectedBooking.order_type)}
@@ -1536,7 +1535,7 @@
           type="button"
           onclick={closeDrawer}
           aria-label={t('close_details')}
-          class="w-8 h-8 rounded-xl bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 text-slate-500 hover:text-slate-800 dark:hover:text-white flex items-center justify-center transition-colors cursor-pointer"
+          class="w-8 h-8 rounded-xl bg-card border border-border text-muted-foreground hover:text-foreground flex items-center justify-center transition-colors cursor-pointer"
         >
           <X class="w-4 h-4" />
         </button>
@@ -1544,18 +1543,18 @@
 
       <div class="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
         <div
-          class="p-4 rounded-2xl bg-gradient-to-br from-slate-50 to-slate-100/60 dark:from-slate-800/60 dark:to-slate-800/30 border border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-3"
+          class="p-4 rounded-2xl bg-gradient-to-br from-muted to-muted/60 border border-border flex items-center justify-between gap-3"
         >
           <div>
             <div
-              class="text-[11px] font-bold text-slate-400 uppercase tracking-wider"
+              class="text-[11px] font-bold text-muted-foreground uppercase tracking-wider"
             >
               {t('reference_id')}
             </div>
             <div class="flex items-center gap-2 mt-0.5">
               <h2
                 id="booking-drawer-title"
-                class="font-mono text-base sm:text-lg font-black text-slate-900 dark:text-white"
+                class="font-mono text-base sm:text-lg font-black text-foreground"
               >
                 {selectedBooking.ref}
               </h2>
@@ -1563,7 +1562,7 @@
                 type="button"
                 onclick={(e) => copyRef(selectedBooking!.ref, e)}
                 aria-label={t('copy_reference')}
-                class="p-1 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-500 hover:text-slate-800 dark:hover:text-white transition-colors cursor-pointer"
+                class="p-1 rounded-lg hover:bg-accent text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
               >
                 {#if copiedRef === selectedBooking.ref}
                   <Check class="w-3.5 h-3.5 text-emerald-600" />
@@ -1573,7 +1572,7 @@
               </button>
             </div>
             <div
-              class="text-[11px] text-slate-400 flex items-center gap-1 mt-1"
+              class="text-[11px] text-muted-foreground flex items-center gap-1 mt-1"
             >
               <Clock class="w-3 h-3" />
               <span
@@ -1585,7 +1584,7 @@
           </div>
           <div class="text-right">
             <div
-              class="text-[11px] font-bold text-slate-400 uppercase tracking-wider"
+              class="text-[11px] font-bold text-muted-foreground uppercase tracking-wider"
             >
               {t('total_amount')}
             </div>
@@ -1598,12 +1597,12 @@
         </div>
 
         <div
-          class="p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-800/40 space-y-3"
+          class="p-4 rounded-2xl border border-border bg-muted/40 space-y-3"
         >
           <div
-            class="text-[11px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5"
+            class="text-[11px] font-bold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5"
           >
-            <MapPin class="w-3.5 h-3.5 text-[#5B4DFF]" />
+            <MapPin class="w-3.5 h-3.5 text-primary" />
             <span>{t('route_location')}</span>
           </div>
           <div class="space-y-2.5">
@@ -1615,7 +1614,7 @@
               </div>
               <div class="min-w-0 flex-1">
                 <span
-                  class="text-[10px] font-bold text-slate-400 block uppercase"
+                  class="text-[10px] font-bold text-muted-foreground block uppercase"
                 >
                   {selectedBooking.kind === "food"
                     ? t('merchant_pickup')
@@ -1624,14 +1623,14 @@
                       : t('pickup_address')}
                 </span>
                 <div
-                  class="text-xs font-bold text-slate-900 dark:text-white mt-0.5 break-words"
+                  class="text-xs font-bold text-foreground mt-0.5 break-words"
                 >
                   {selectedBooking.pickup || "—"}
                 </div>
               </div>
             </div>
             <div
-              class="border-l-2 border-dashed border-slate-200 dark:border-slate-700 ml-2.5 h-3"
+              class="border-l-2 border-dashed border-border ml-2.5 h-3"
             ></div>
             <div class="flex items-start gap-2.5">
               <div
@@ -1641,11 +1640,11 @@
               </div>
               <div class="min-w-0 flex-1">
                 <span
-                  class="text-[10px] font-bold text-slate-400 block uppercase"
+                  class="text-[10px] font-bold text-muted-foreground block uppercase"
                   >{t('dropoff_delivery_address')}</span
                 >
                 <div
-                  class="text-xs font-bold text-slate-900 dark:text-white mt-0.5 break-words"
+                  class="text-xs font-bold text-foreground mt-0.5 break-words"
                 >
                   {selectedBooking.dropoff || "—"}
                 </div>
@@ -1655,10 +1654,10 @@
         </div>
 
         <div
-          class="p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-800/40 space-y-2.5"
+          class="p-4 rounded-2xl border border-border bg-muted/40 space-y-2.5"
         >
           <div
-            class="text-[11px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5"
+            class="text-[11px] font-bold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5"
           >
             <User class="w-3.5 h-3.5 text-blue-500" />
             <span>{t('customer_details')}</span>
@@ -1666,14 +1665,14 @@
           <div class="flex items-center justify-between gap-3">
             <div class="min-w-0">
               <div
-                class="text-xs font-bold text-slate-900 dark:text-white truncate"
+                class="text-xs font-bold text-foreground truncate"
               >
                 {selectedBooking.customer_name ||
                   (t('admin_col_customer'))}
               </div>
               {#if selectedBooking.customer_phone}
                 <div
-                  class="text-[11px] font-mono font-semibold text-slate-500 dark:text-slate-400 mt-0.5"
+                  class="text-[11px] font-mono font-semibold text-muted-foreground mt-0.5"
                 >
                   {selectedBooking.customer_phone}
                 </div>
@@ -1692,10 +1691,10 @@
         </div>
 
         <div
-          class="p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-800/40 space-y-2.5"
+          class="p-4 rounded-2xl border border-border bg-muted/40 space-y-2.5"
         >
           <div
-            class="text-[11px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5"
+            class="text-[11px] font-bold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5"
           >
             <Bike class="w-3.5 h-3.5 text-emerald-500" />
             <span
@@ -1706,13 +1705,13 @@
             <div class="flex items-center justify-between gap-3">
               <div class="min-w-0">
                 <div
-                  class="text-xs font-bold text-slate-900 dark:text-white truncate"
+                  class="text-xs font-bold text-foreground truncate"
                 >
                   {selectedBooking.driver_name || "—"}
                 </div>
                 {#if selectedBooking.driver_phone}
                   <div
-                    class="text-[11px] font-mono font-semibold text-slate-500 dark:text-slate-400 mt-0.5"
+                    class="text-[11px] font-mono font-semibold text-muted-foreground mt-0.5"
                   >
                     {selectedBooking.driver_phone}
                   </div>
@@ -1749,22 +1748,22 @@
           {:else if riderState(selectedBooking) === "not_needed"}
             <div class="space-y-1">
               {#if selectedBooking.kind === "service" && selectedBooking.provider_name}
-                <div class="text-xs font-bold text-slate-900 dark:text-white">
+                <div class="text-xs font-bold text-foreground">
                   {t('ui_provider')}{selectedBooking.provider_name}
                 </div>
               {/if}
-              <div class="text-xs text-slate-500 italic">
+              <div class="text-xs text-muted-foreground italic">
                 {selectedBooking.kind === "service"
                   ? (t('ui_this_service_vertical_does_not_require_a_d'))
                   : t('this_order_pickup_dinein_does_not_need_a_rider')}
               </div>
             </div>
           {:else if riderState(selectedBooking) === "merchant"}
-            <div class="text-xs text-slate-500 italic">
+            <div class="text-xs text-muted-foreground italic">
               {t('a_rider_can_be_assigned_once_the_merchant_confirms')}
             </div>
           {:else}
-            <div class="text-xs text-slate-400 italic">
+            <div class="text-xs text-muted-foreground italic">
               {t('no_rider_was_assigned_to_this_booking')}
             </div>
           {/if}
@@ -1784,10 +1783,10 @@
 
         {#if selectedBooking.kind === "service"}
           <div
-            class="p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-800/40 space-y-2.5"
+            class="p-4 rounded-2xl border border-border bg-muted/40 space-y-2.5"
           >
             <div
-              class="text-[11px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5"
+              class="text-[11px] font-bold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5"
             >
               <Sparkles class="w-3.5 h-3.5 text-teal-500" />
               <span>{t('ui_quick_status_update')}</span>
@@ -1805,10 +1804,10 @@
                   disabled={updatingServiceStatus || isCurrent}
                   onclick={() => updateServiceBookingStatus(selectedBooking!, opt.v)}
                   class="px-3 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed {isCurrent
-                    ? 'border-[#5B4DFF] bg-[#5B4DFF]/10 text-[#5B4DFF]'
+                    ? 'border-primary bg-primary/10 text-primary'
                     : opt.v === 'cancelled'
                       ? 'border-rose-200 dark:border-rose-900/50 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30'
-                      : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-[#5B4DFF] hover:text-[#5B4DFF]'}"
+                      : 'border-border text-foreground hover:border-primary hover:text-primary'}"
                 >
                   {isBn ? opt.bn : opt.en}
                 </button>
@@ -1819,11 +1818,11 @@
       </div>
 
       <div
-        class="p-4 sm:p-5 border-t border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50 flex flex-col sm:flex-row items-center gap-2"
+        class="p-4 sm:p-5 border-t border-border bg-muted flex flex-col sm:flex-row items-center gap-2"
       >
         <a
           href={detailHref(selectedBooking)}
-          class="w-full sm:flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#5B4DFF] hover:bg-[#4838f5] text-white text-xs font-bold transition-all shadow-sm shadow-[#5B4DFF]/25 cursor-pointer text-center"
+          class="w-full sm:flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-primary hover:bg-primary/90 text-white text-xs font-bold transition-all shadow-sm shadow-primary/25 cursor-pointer text-center"
         >
           <span>
             {selectedBooking.kind === "food"
@@ -1866,7 +1865,7 @@
           variant="outline"
           size="sm"
           onclick={closeDrawer}
-          class="w-full sm:w-auto rounded-xl border-slate-200 dark:border-slate-700 text-xs font-bold cursor-pointer"
+          class="w-full sm:w-auto rounded-xl border-border text-xs font-bold cursor-pointer"
         >
           {t('close')}
         </Button>
