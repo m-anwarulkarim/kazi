@@ -65,6 +65,11 @@ export class ZoneStudioStore {
 	grabbingPostcodes = $state(false);
 	generatingPoints = $state(false);
 
+	// Rider Drag-and-Drop Zone Reassignment state
+	draggingDriver = $state<{ driver: ZoneDriver; fromZoneId: string; fromZoneName: string } | null>(null);
+	dropTargetZoneId = $state<string | null>(null);
+	movingDriverId = $state<string | null>(null);
+
 	// Map focus trigger
 	focusTarget = $state<{ lat: number; lng: number; zoom?: number; ts: number } | null>(null);
 	fitAllTrigger = $state(0);
@@ -475,6 +480,115 @@ export class ZoneStudioStore {
 			this.returnPoints = res.data;
 			toast.success(t('ui_drivers_assigned'));
 			await this.loadAll(true);
+		}
+	}
+
+	startDragDriver(driver: ZoneDriver, fromZoneId: string, fromZoneName: string) {
+		this.draggingDriver = { driver, fromZoneId, fromZoneName };
+		this.dropTargetZoneId = null;
+	}
+
+	endDragDriver() {
+		this.draggingDriver = null;
+		this.dropTargetZoneId = null;
+	}
+
+	async reassignDriverToZone(driver: ZoneDriver, targetZoneId: string, isBn: boolean) {
+		const fromZoneId = this.draggingDriver?.fromZoneId ?? this.selectedZoneId ?? '';
+		const fromZoneName =
+			this.draggingDriver?.fromZoneName ??
+			this.zones.find((z) => z.id === fromZoneId)?.name ??
+			'';
+		this.endDragDriver();
+
+		if (!targetZoneId || targetZoneId === fromZoneId) return;
+		const targetZone = this.zones.find((z) => z.id === targetZoneId);
+		if (!targetZone) return;
+
+		const prevDrivers = [...this.zoneDrivers];
+		const prevZones = this.zones.map((z) => ({ ...z }));
+
+		// Optimistic UI update for instant zero-lag feedback
+		this.movingDriverId = driver.id;
+		if (this.selectedZoneId === fromZoneId) {
+			this.zoneDrivers = this.zoneDrivers.filter((d) => d.id !== driver.id);
+		}
+		this.zones = this.zones.map((z) => {
+			if (z.id === fromZoneId) {
+				return { ...z, driver_count: Math.max(0, (z.driver_count ?? 0) - 1) };
+			}
+			if (z.id === targetZoneId) {
+				return { ...z, driver_count: (z.driver_count ?? 0) + 1 };
+			}
+			return z;
+		});
+
+		try {
+			const res = await api.put(`/admin/fleet/drivers/${driver.id}/zone`, {
+				zone_id: targetZoneId
+			});
+			if (res.success) {
+				toast.success(
+					isBn
+						? `"${driver.name}" কে "${targetZone.name}" জোনে অ্যাসাইন করা হয়েছে`
+						: `Reassigned "${driver.name}" to "${targetZone.name}"`,
+					fromZoneId
+						? {
+								action: {
+									label: isBn ? 'ফিরিয়ে আনুন' : 'Undo',
+									onClick: () => {
+										void this.revertDriverZone(driver, fromZoneId, fromZoneName, targetZoneId, isBn);
+									}
+								}
+							}
+						: undefined
+				);
+				await this.loadAll(true);
+				if (this.selectedZoneId) {
+					await this.loadZoneOps(this.selectedZoneId);
+				}
+			} else {
+				this.zoneDrivers = prevDrivers;
+				this.zones = prevZones;
+				toast.error(
+					res.message ||
+						(isBn ? 'রাইডারের জোন পরিবর্তন করা যায়নি' : 'Failed to reassign rider zone')
+				);
+			}
+		} catch {
+			this.zoneDrivers = prevDrivers;
+			this.zones = prevZones;
+			toast.error(isBn ? 'রাইডারের জোন পরিবর্তন করা যায়নি' : 'Failed to reassign rider zone');
+		} finally {
+			this.movingDriverId = null;
+		}
+	}
+
+	private async revertDriverZone(
+		driver: ZoneDriver,
+		originalZoneId: string,
+		originalZoneName: string,
+		currentZoneId: string,
+		isBn: boolean
+	) {
+		this.movingDriverId = driver.id;
+		try {
+			const res = await api.put(`/admin/fleet/drivers/${driver.id}/zone`, {
+				zone_id: originalZoneId
+			});
+			if (res.success) {
+				toast.success(
+					isBn
+						? `"${driver.name}" কে আবার "${originalZoneName}" জোনে ফিরিয়ে আনা হয়েছে`
+						: `Restored "${driver.name}" back to "${originalZoneName}"`
+				);
+				await this.loadAll(true);
+				if (this.selectedZoneId === originalZoneId || this.selectedZoneId === currentZoneId) {
+					await this.loadZoneOps(this.selectedZoneId);
+				}
+			}
+		} finally {
+			this.movingDriverId = null;
 		}
 	}
 }

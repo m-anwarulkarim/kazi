@@ -4,7 +4,7 @@
 	import { Switch } from '$lib/components/ui/switch/index.js';
 	import type { ZoneStudioStore } from '../_lib/zones-store.svelte';
 	import { ZONE_TYPES, type StatusFilter, type ZoneRow } from '../_lib/types';
-	import { Search, Store, Bike, MapPin, Plus, Loader2, X } from 'lucide-svelte';
+	import { Search, Store, Bike, MapPin, Plus, Loader2, X, ArrowDownToLine } from 'lucide-svelte';
 
 	let {
 		store,
@@ -23,6 +23,33 @@
 	function handlePick(z: ZoneRow) {
 		store.selectZone(z, true);
 		onSelectMobileClose?.();
+	}
+
+	function handleZoneDragOver(e: DragEvent, z: ZoneRow) {
+		if (!store.draggingDriver || store.draggingDriver.fromZoneId === z.id) return;
+		e.preventDefault();
+		if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+		if (store.dropTargetZoneId !== z.id) {
+			store.dropTargetZoneId = z.id;
+		}
+	}
+
+	function handleZoneDragLeave(e: DragEvent, z: ZoneRow) {
+		const related = e.relatedTarget as Node | null;
+		if (related && (e.currentTarget as HTMLElement).contains(related)) return;
+		if (store.dropTargetZoneId === z.id) {
+			store.dropTargetZoneId = null;
+		}
+	}
+
+	function handleZoneDrop(e: DragEvent, z: ZoneRow) {
+		e.preventDefault();
+		const dragging = store.draggingDriver;
+		if (!dragging || dragging.fromZoneId === z.id) {
+			store.endDragDriver();
+			return;
+		}
+		void store.reassignDriverToZone(dragging.driver, z.id, isBn);
 	}
 </script>
 
@@ -109,6 +136,17 @@
 
 	<!-- Scrollable Compact Zone Cards -->
 	<div class="flex-1 space-y-1.5 overflow-y-auto p-2.5">
+		{#if store.draggingDriver}
+			<div class="sticky top-0 z-10 mb-1 flex items-center gap-2 rounded-xl border border-emerald-400 bg-emerald-600 px-2.5 py-2 text-[11px] font-bold text-white shadow-md">
+				<ArrowDownToLine class="h-3.5 w-3.5 shrink-0 animate-bounce" />
+				<span class="truncate">
+					{isBn
+						? `"${store.draggingDriver.driver.name}" কে যেকোনো জোনের ওপর ছাড়ুন`
+						: `Drop "${store.draggingDriver.driver.name}" onto any zone`}
+				</span>
+			</div>
+		{/if}
+
 		{#if store.loading}
 			<div class="flex items-center justify-center py-12 text-slate-400">
 				<Loader2 class="h-5 w-5 animate-spin" />
@@ -124,14 +162,24 @@
 			{#each store.filteredZones as z (z.id)}
 				{@const meta = getTypeInfo(z.type)}
 				{@const selected = store.selectedZoneId === z.id}
+				{@const isValidDrop = Boolean(store.draggingDriver && store.draggingDriver.fromZoneId !== z.id)}
+				{@const isDropHover = store.dropTargetZoneId === z.id}
 				<div
 					role="button"
 					tabindex="0"
 					onclick={() => handlePick(z)}
 					onkeydown={(e) => e.key === 'Enter' && handlePick(z)}
-					class="group cursor-pointer rounded-xl border p-2.5 transition-all {selected
-						? 'border-emerald-500 bg-emerald-50/60 shadow-xs dark:border-emerald-500/80 dark:bg-emerald-950/30'
-						: 'border-slate-200/70 bg-white hover:border-slate-300 hover:bg-slate-50/70 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700 dark:hover:bg-slate-800/50'}"
+					ondragover={(e) => handleZoneDragOver(e, z)}
+					ondragenter={(e) => handleZoneDragOver(e, z)}
+					ondragleave={(e) => handleZoneDragLeave(e, z)}
+					ondrop={(e) => handleZoneDrop(e, z)}
+					class="group cursor-pointer rounded-xl border p-2.5 transition-all {isDropHover
+						? 'scale-[1.01] border-emerald-500 bg-emerald-50 shadow-md ring-2 ring-emerald-500/60 dark:border-emerald-400 dark:bg-emerald-950/60'
+						: isValidDrop
+							? 'border-dashed border-emerald-400/70 bg-emerald-50/20 hover:border-emerald-500 dark:border-emerald-500/40 dark:bg-emerald-950/15'
+							: selected
+								? 'border-emerald-500 bg-emerald-50/60 shadow-xs dark:border-emerald-500/80 dark:bg-emerald-950/30'
+								: 'border-slate-200/70 bg-white hover:border-slate-300 hover:bg-slate-50/70 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700 dark:hover:bg-slate-800/50'}"
 				>
 					<div class="flex items-start justify-between gap-2">
 						<div class="min-w-0 flex-1">
@@ -146,26 +194,33 @@
 								{z.city_name} • {isBn ? meta.bn : meta.en}
 							</p>
 						</div>
-						<div
-							role="presentation"
-							onclick={(e) => e.stopPropagation()}
-							onkeydown={(e) => e.stopPropagation()}
-						>
-							<Switch
-								checked={z.is_active}
-								disabled={store.togglingId === z.id}
-								onCheckedChange={() => store.toggleZoneActive(z, isBn)}
-								class="scale-75"
-							/>
-						</div>
+						{#if isDropHover}
+							<span class="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] font-bold text-white shrink-0">
+								<ArrowDownToLine class="h-3 w-3" />
+								{isBn ? 'এখানে ছাড়ুন' : 'Drop here'}
+							</span>
+						{:else}
+							<div
+								role="presentation"
+								onclick={(e) => e.stopPropagation()}
+								onkeydown={(e) => e.stopPropagation()}
+							>
+								<Switch
+									checked={z.is_active}
+									disabled={store.togglingId === z.id}
+									onCheckedChange={() => store.toggleZoneActive(z, isBn)}
+									class="scale-75"
+								/>
+							</div>
+						{/if}
 					</div>
 
 					<div class="mt-2 flex items-center gap-3 text-[11px] text-slate-500 dark:text-slate-400">
 						<span class="inline-flex items-center gap-1">
 							<Store class="h-3 w-3" />{formatNumber(z.store_count ?? 0)}
 						</span>
-						<span class="inline-flex items-center gap-1">
-							<Bike class="h-3 w-3" />{formatNumber(z.driver_count ?? 0)}
+						<span class="inline-flex items-center gap-1 {isDropHover ? 'font-bold text-emerald-700 dark:text-emerald-300' : ''}">
+							<Bike class="h-3 w-3" />{formatNumber(z.driver_count ?? 0)}{isDropHover ? ' +1' : ''}
 						</span>
 						<span class="inline-flex items-center gap-1">
 							<MapPin class="h-3 w-3" />{formatNumber(z.return_point_count ?? 0)}

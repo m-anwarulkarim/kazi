@@ -282,11 +282,14 @@ func (h *Handler) AdminReassignDriverZone(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	// Best-effort sync into driver_zones junction if present
+	// Best-effort sync into driver_zones junction if present: clear old primary zone before setting new one
+	_ = h.db.WithContext(r.Context()).Exec(`
+		DELETE FROM driver_zones WHERE driver_id = ? AND is_primary = true AND zone_id <> ?
+	`, driverID, req.ZoneID)
 	_ = h.db.WithContext(r.Context()).Exec(`
 		INSERT INTO driver_zones (driver_id, zone_id, is_primary)
 		VALUES (?, ?, true)
-		ON CONFLICT DO NOTHING
+		ON CONFLICT (driver_id, zone_id) DO UPDATE SET is_primary = true
 	`, driverID, req.ZoneID)
 
 	response.Success(w, http.StatusOK, "Rider reassigned to zone", map[string]any{
