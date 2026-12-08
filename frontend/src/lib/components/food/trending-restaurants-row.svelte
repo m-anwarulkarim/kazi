@@ -86,9 +86,7 @@
                 class="absolute top-2 right-2 px-2 py-0.5 rounded-full bg-amber-500/90 backdrop-blur-md text-slate-950 text-[10px] font-black pointer-events-none"
                 title={t('this_store_is_busy_delivery_may_take_a_little_long')}
               >
-                {i18n.isBangla
-                  ? `ব্যস্ত +${formatNumber(rest.eta_extra_minutes || 15)} মিনিট`
-                  : `Busy +${rest.eta_extra_minutes || 15} min`}
+                {t('ui_busy_min', { p0: rest.eta_extra_minutes || 15 })}
               </span>
             {/if}
           </div>

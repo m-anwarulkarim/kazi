@@ -26,7 +26,7 @@
 						</div>
 						<div class="min-w-0">
 							<div class="text-xs sm:text-sm font-black text-slate-900 dark:text-white truncate flex items-center gap-1.5">
-								<span>{i18n.isBangla ? `"${searchQuery}" এর সম্পূর্ণ ফলাফল দেখুন` : `View all results for "${searchQuery}"`}</span>
+								<span>{t('ui_view_all_results_for_2', { p0: searchQuery })}</span>
 							</div>
 							<p class="text-[10px] text-slate-500 dark:text-slate-400">
 								{t('click_to_open_full_results_page')}

@@ -179,7 +179,7 @@
 						</div>
 						<div>
 							<p class="text-xs font-black text-amber-950">
-								{i18n.isBangla ? `কাছেই ${formatNumber(parcelCounts.available)}টি অন-ডিমান্ড পার্সেল পিকআপ রিকোয়েস্ট অপেক্ষা করছে!` : `${parcelCounts.available} nearby on-demand parcel pickups available!`}
+								{t('ui_nearby_on_demand_parcel_pickups_available', { p0: parcelCounts.available })}
 							</p>
 							<p class="text-[11px] text-amber-700 mt-0.5">
 								{t('pick_up_and_deliver_parcels_to_increase_your_daily')}

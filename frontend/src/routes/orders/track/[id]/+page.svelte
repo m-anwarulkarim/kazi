@@ -342,9 +342,7 @@
 			if (res.success) {
 				const tipFmt = formatPrice(amount, order.currency || 'BDT');
 				toast.success(
-					i18n.isBangla
-						? `রাইডারকে ${tipFmt} টিপস যুক্ত করা হয়েছে! ধন্যবাদ`
-						: `Added ${tipFmt} tip for your rider! Thank you`
+					t('ui_added_tip_for_your_rider_thank_you', { p0: tipFmt })
 				);
 				fetchOrderDetails(true);
 			} else {
@@ -524,9 +522,9 @@
 			if (order && newStatus) order.status = newStatus;
 			fetchOrderDetails(true);
 			if (newStatus) {
-				toast.info(i18n.isBangla ? `অর্ডার স্ট্যাটাস আপডেট: ${newStatus}` : `Order status updated: ${newStatus}`);
+				toast.info(t('ui_order_status_updated', { p0: newStatus }));
 		showDesktopNotification(
-			i18n.isBangla ? `অর্ডার আপডেট: ${newStatus}` : `Order update: ${newStatus}`,
+			t('ui_order_update', { p0: newStatus }),
 			{ body: t('your_order_status_has_been_updated'), tag: `order-status-${order?.id ?? 'unknown'}` }
 		);
 			}
@@ -699,7 +697,7 @@
 								{t('ui_thank_you_your_order_is_placed')}
 							</h2>
 							<p class="text-xs font-semibold text-emerald-950/80">
-								{i18n.isBangla ? `অর্ডার #${order.order_number} সফলভাবে সিস্টেমে জমা হয়েছে। লাইভ স্ট্যাটাস নিচে দেখুন।` : `Order #${order.order_number} is confirmed. Track live kitchen preparation and delivery below.`}
+								{t('ui_order_is_confirmed_track_live_kitchen_prep', { p0: order.order_number })}
 							</p>
 						</div>
 					</div>
@@ -795,9 +793,7 @@
 							{t('ui_thank_you_your_meal_is_being_prepared')}
 						</h2>
 						<p class="text-xs sm:text-sm text-emerald-50 max-w-xl leading-relaxed">
-							{i18n.isBangla
-								? `রেস্টুরেন্ট কিচেনে অর্ডার পাঠানো হয়েছে। নিচে প্রতি ধাপে লাইভ আপডেট লক্ষ্য করুন — খাবার তৈরি, রান্না ও ডেলিভারি অগ্রগতি সরাসরি দৃশ্যমান।`
-								: `Your order has been transmitted to the kitchen. Watch live progress below with real-time updates.`}
+							{t('ui_your_order_has_been_transmitted_to_the_kit')}
 						</p>
 					</div>
 
@@ -871,15 +867,13 @@
 							{/if}
 							{#if Number(order.eta_extra_minutes) > 0}
 								<p class="text-[11px] font-bold text-amber-300 mt-1">
-									{i18n.isBangla ? `দোকান ব্যস্ত — প্রায় +${order.eta_extra_minutes} মিনিট বেশি` : `Store is busy — about +${order.eta_extra_minutes} min`}
+									{t('ui_store_is_busy_about_min', { p0: order.eta_extra_minutes })}
 								</p>
 							{/if}
 							{#if Number(order.eta_extended_minutes) > 0}
 								<p class="text-[11px] font-bold text-sky-300 mt-1 inline-flex items-center justify-end gap-1">
 									<Clock class="w-3.5 h-3.5 shrink-0" />
-									<span>{i18n.isBangla
-										? `ডেলিভারি সময় +${order.eta_extended_minutes} মিনিট বর্ধিত করা হয়েছে`
-										: `Delivery time extended by +${order.eta_extended_minutes} min`}</span>
+									<span>{t('ui_delivery_time_extended_by_min', { p0: order.eta_extended_minutes })}</span>
 								</p>
 								{#if order.eta_extension_reason}
 									<p class="text-[10px] text-sky-200/70 mt-0.5">
@@ -888,9 +882,7 @@
 								{/if}
 							{/if}
 							<p class="text-xs text-white/80 mt-2">
-								{i18n.isBangla
-									? `আনুমানিক প্রস্তুতি: ~${order.prep_time_minutes || 25} মিনিট`
-									: `Est. prep time: ~${order.prep_time_minutes || 25} min`}
+								{t('ui_est_prep_time_min', { p0: order.prep_time_minutes || 25 })}
 							</p>
 						</div>
 					</div>
@@ -1275,7 +1267,7 @@
 								</p>
 								<p class="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
 									{order.rider_id
-										? (i18n.isBangla ? `কাজী এক্সপ্রেস রাইডার (#${order.rider_id.slice(0, 6)})` : `KAZI Express Rider (#${order.rider_id.slice(0, 6)})`)
+										? (t('ui_kazi_express_rider', { p0: order.rider_id.slice(0, 6) }))
 										: (t('searching_for_nearby_rider'))}
 								</p>
 								{#if riderLocation}
@@ -1429,7 +1421,7 @@
 						</div>
 						{#if order.discount_amount > 0}
 							<div class="flex justify-between text-xs text-emerald-600 font-bold">
-								<span>{i18n.isBangla ? `কুপন ডিসকাউন্ট (${order.coupon_code}):` : `Coupon Discount (${order.coupon_code}):`}</span>
+								<span>{t('ui_coupon_discount', { p0: order.coupon_code })}</span>
 								<span class="font-mono">-{formatPrice(order.discount_amount, order.currency || 'BDT')}</span>
 							</div>
 						{/if}

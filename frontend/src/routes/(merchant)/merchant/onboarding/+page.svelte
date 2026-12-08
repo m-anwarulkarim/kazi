@@ -400,9 +400,7 @@
 				fieldErrors = { ...fieldErrors, full_address: undefined, location: undefined };
 				detectingLocation = false;
 				toast.success(
-					i18n.isBangla
-						? `জিপিএস স্থানাঙ্ক লক করা হয়েছে (${lat.toFixed(4)}, ${lng.toFixed(4)})`
-						: `GPS locked (${lat.toFixed(4)}, ${lng.toFixed(4)})`
+					t('ui_gps_locked_2', { p0: lat.toFixed(4), p1: lng.toFixed(4) })
 				);
 			},
 			(err) => {

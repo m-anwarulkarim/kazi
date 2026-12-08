@@ -113,7 +113,7 @@
 		try {
 			const res = await api.post(`/orders/${orderId}/tip`, { tip: amt });
 			if (res.success) {
-				toast.success(isBn ? `রাইডারকে ৳${amt} টিপ পাঠানো হয়েছে!` : `Sent ৳${amt} tip to your rider!`);
+				toast.success(t('ui_sent_tip_to_your_rider', { p0: amt }));
 				customTip = '';
 				if (onUpdated) await onUpdated();
 			} else {

@@ -401,9 +401,7 @@
                     class="bg-amber-500/90 backdrop-blur-md text-slate-950 border-0 text-[10px] font-black"
                     title={t('this_store_is_busy_delivery_may_take_a_little_long')}
                   >
-                    {i18n.isBangla
-                      ? `ব্যস্ত — প্রায় +${formatNumber(r.eta_extra_minutes || 15)} মিনিট`
-                      : `Busy — about +${r.eta_extra_minutes || 15} min`}
+                    {t('ui_busy_about_min', { p0: r.eta_extra_minutes || 15 })}
                   </Badge>
                 {/if}
                 {#if restEta.distanceKm > 0 && restEta.distanceKm < 1.0}

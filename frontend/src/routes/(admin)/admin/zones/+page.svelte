@@ -80,9 +80,7 @@
 					{t('ui_visual_zone_studio')}
 				</h1>
 				<p class="hidden text-[11px] text-slate-500 sm:block dark:text-slate-400">
-					{isBn
-						? `মোট ${formatNumber(store.zones.length)} জোন • সক্রিয় ${formatNumber(activeCount)} • ম্যাপে সরাসরি আঁকুন ও এডিট করুন`
-						: `${store.zones.length} Zones • ${activeCount} Active • Draw & reshape boundaries visually`}
+					{t('ui_zones_active_draw_reshape_boundaries_visua', { p0: store.zones.length, p1: activeCount })}
 				</p>
 			</div>
 		</div>

@@ -145,7 +145,7 @@
 						{t('set_new_password')}
 					</h1>
 					<p class="text-xs text-slate-500 dark:text-slate-400">
-						{i18n.isBangla ? `${phone} নম্বরে পাঠানো ৬ সংখ্যার কোড দিন।` : `Enter the 6-digit code sent to ${phone}`}
+						{t('ui_enter_the_6_digit_code_sent_to', { p0: phone })}
 					</p>
 				</div>
 

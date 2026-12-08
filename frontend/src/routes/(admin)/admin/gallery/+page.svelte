@@ -106,7 +106,7 @@
 			deleting = true;
 			const res = await api.delete(`/admin/gallery/${itemToDelete.id}`);
 			if (res.success) {
-				toast.success(isBn ? `"${itemToDelete.title}" গ্যালারি থেকে সফলভাবে মুছে ফেলা হয়েছে` : `"${itemToDelete.title}" removed from gallery successfully`);
+				toast.success(t('ui_removed_from_gallery_successfully', { p0: itemToDelete.title }));
 				mediaList = mediaList.filter((m) => m.id !== itemToDelete!.id);
 				if (selectedImage && selectedImage.id === itemToDelete.id) {
 					selectedImage = null;
@@ -243,7 +243,7 @@
 					const item: GalleryMedia = result.data;
 					if (item.is_duplicate) {
 						toast.warning(
-							isBn ? `সতর্কতা: এই ছবিটি পূর্বেও আপলোড করা হয়েছিল! {t('ui_duplicate')} হিসেবে হাইলাইট করা হয়েছে (মূল ছবি ID: #${item.duplicate_of_id})` : `Warning: Duplicate image detected! Original image ID: #${item.duplicate_of_id}`,
+							t('ui_warning_duplicate_image_detected_original_', { p0: item.duplicate_of_id }),
 							{ duration: 6000 }
 						);
 					} else {
@@ -286,7 +286,7 @@
 					const item = res.data;
 					if (item.is_duplicate) {
 						toast.warning(
-							isBn ? `সতর্কতা: এই ছবিটি পূর্বেও আপলোড ছিল! {t('ui_duplicate')} হিসেবে হাইলাইট করা হয়েছে (মূল ID: #${item.duplicate_of_id})` : `Warning: Duplicate image detected! Original ID: #${item.duplicate_of_id}`,
+							t('ui_warning_duplicate_image_detected_original__2', { p0: item.duplicate_of_id }),
 							{ duration: 6000 }
 						);
 					} else {
@@ -795,7 +795,7 @@
 							{#if item.is_duplicate}
 								<div class="mt-2 p-1.5 rounded-lg bg-amber-100/70 border border-amber-300 text-[10px] text-amber-900 font-semibold flex items-center gap-1.5">
 									<AlertTriangle class="w-3 h-3 text-amber-700 shrink-0" />
-									<span>{isBn ? `একই ছবি ২য় বার আপলোড (মূল ছবি #${item.duplicate_of_id})` : `Duplicate upload of original #${item.duplicate_of_id}`}</span>
+									<span>{t('ui_duplicate_upload_of_original', { p0: item.duplicate_of_id })}</span>
 								</div>
 							{/if}
 						</div>

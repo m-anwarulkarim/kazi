@@ -28,15 +28,11 @@
 			</p>
 			{#if cashHeldPaisa > 0}
 				<p class="text-[10px] font-semibold text-amber-700 dark:text-amber-300 mt-1">
-					{i18n.isBangla
-						? `হাতের নগদ ${formatMoney(cashHeldPaisa)} — এর মধ্যে ${formatMoney(cashNettedPaisa)} আপনার আয় থেকে আটকে আছে`
-						: `Cash in hand ${formatMoney(cashHeldPaisa)} — ${formatMoney(cashNettedPaisa)} of it is netted from your earnings`}
+					{t('ui_cash_in_hand_of_it_is_netted_from_your_ear', { p0: formatMoney(cashHeldPaisa), p1: formatMoney(cashNettedPaisa) })}
 				</p>
 				{#if depositRequiredPaisa > 0}
 					<p class="text-[10px] font-bold text-rose-600 dark:text-rose-300 mt-0.5">
-						{i18n.isBangla
-							? `ক্যাশআউটের আগে ${formatMoney(depositRequiredPaisa)} নগদ জমা দিতে হবে`
-							: `Deposit ${formatMoney(depositRequiredPaisa)} cash before you can cash out`}
+						{t('ui_deposit_cash_before_you_can_cash_out', { p0: formatMoney(depositRequiredPaisa) })}
 					</p>
 				{/if}
 			{/if}
@@ -45,9 +41,7 @@
 		<div class="space-y-1">
 			<div class="flex items-center justify-between text-[10px] font-semibold text-emerald-700/80 dark:text-emerald-300/80">
 				<span>
-					{i18n.isBangla
-						? `আজ উত্তোলন: ${formatMoney(todayCashedOutPaisa)} / ${formatMoney(maxDailyCashoutPaisa)}`
-						: `Today: ${formatMoney(todayCashedOutPaisa)} / ${formatMoney(maxDailyCashoutPaisa)}`}
+					{t('ui_today_2', { p0: formatMoney(todayCashedOutPaisa), p1: formatMoney(maxDailyCashoutPaisa) })}
 				</span>
 				<span>{formatNumber(dailyProgressPct)}%</span>
 			</div>
@@ -116,9 +110,7 @@
 
 		<p class="text-[11px] font-medium text-indigo-700/80 dark:text-indigo-300/80 truncate">
 			{#if typeof summary?.total_earnings === 'number'}
-				{i18n.isBangla
-					? `মোট আয়: ${formatMoney(summary.total_earnings)}`
-					: `Total earnings: ${formatMoney(summary.total_earnings)}`}
+				{t('ui_total_earnings', { p0: formatMoney(summary.total_earnings) })}
 			{:else}
 				{t('lifetime_completed_payouts')}
 			{/if}

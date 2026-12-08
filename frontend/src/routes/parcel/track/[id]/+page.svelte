@@ -95,7 +95,7 @@ import { showDesktopNotification } from '$lib/utils/desktop-notification';
 					};
 					showDesktopNotification(
 						statusTitles[parcel.status] ?? (t('parcel_update')),
-						{ body: i18n.isBangla ? `স্ট্যাটাস: ${parcel.status}` : `Status: ${parcel.status}`, tag: `parcel-${parcel.id}` }
+						{ body: t('ui_status', { p0: parcel.status }), tag: `parcel-${parcel.id}` }
 					);
 				}
 			}
@@ -126,7 +126,7 @@ import { showDesktopNotification } from '$lib/utils/desktop-notification';
 
 	function copyCode(val: string, label: string) {
 		navigator.clipboard?.writeText(val);
-		toast.success(i18n.isBangla ? `${label} কপি হয়েছে: ${val}` : `${label} copied: ${val}`);
+		toast.success(t('ui_copied_6', { p0: label, p1: val }));
 	}
 
 	onMount(async () => {
@@ -166,7 +166,7 @@ import { showDesktopNotification } from '$lib/utils/desktop-notification';
 		</div>
 	{:else if !parcel}
 		<Card class="rounded-3xl p-10 text-center text-sm text-slate-500">
-			{i18n.isBangla ? `পার্সেল #${id} পাওয়া যায়নি` : `Parcel #${id} not found`}
+			{t('ui_parcel_not_found', { p0: id })}
 		</Card>
 	{:else}
 		<Card class="rounded-3xl border-slate-200/80">

@@ -502,9 +502,9 @@
   let campaignBadge = $derived.by(() => {
     const c = activeCampaign;
     if (!c) return "";
-    if (c.type === "percentage") return i18n.isBangla ? `${c.value / 100}% ছাড়` : `${c.value / 100}% OFF`;
+    if (c.type === "percentage") return t('ui_off_2', { p0: c.value / 100 });
     if (c.type === "free_delivery") return t("free_delivery");
-    return i18n.isBangla ? `${i18n.formatPrice(c.value / 100)} ছাড়` : `${i18n.formatPrice(c.value / 100)} OFF`;
+    return t('ui_off_3', { p0: i18n.formatPrice(c.value / 100) });
   });
   let campaignDealRestaurants = $derived(
     activeCampaign && (!activeCampaign.applicable_to || activeCampaign.applicable_to === "all")
@@ -1177,7 +1177,7 @@
       {#if discoveryLoaded && discoveryTopTrending.length > 0}
         <DiscoverySectionRow
           title={t('top_trending_restaurants')}
-          subtitle={isBn ? `গত ${discoverySettings.trending_window_hours} ঘণ্টায় সবচেয়ে বেশি বিক্রি ও ভিজিট` : `Most ordered & visited in the last ${discoverySettings.trending_window_hours}h`}
+          subtitle={t('ui_most_ordered_visited_in_the_last_h', { p0: discoverySettings.trending_window_hours })}
           items={discoveryTopTrending}
           showRank={true}
           useRecentCounts={true}

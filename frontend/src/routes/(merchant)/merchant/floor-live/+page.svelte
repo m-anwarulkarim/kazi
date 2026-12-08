@@ -379,9 +379,7 @@
 			<div class="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-indigo-600 text-white px-4 py-3">
 				<span class="text-sm font-bold flex items-center gap-2">
 					<Hand class="w-4 h-4" />
-					{isBn
-						? `${pickingRes.guest_name} (${pickingRes.party_size} জন) — যে টেবিলে বসাবেন সেটায় ট্যাপ করুন`
-						: `${pickingRes.guest_name} (${pickingRes.party_size}) — tap the table to put them on`}
+					{t('ui_tap_the_table_to_put_them_on', { p0: pickingRes.guest_name, p1: pickingRes.party_size })}
 				</span>
 				<button type="button" class="rounded-lg bg-white/15 hover:bg-white/25 px-3 py-1 text-xs font-bold cursor-pointer" onclick={() => ((pickingRes = null), (pickingSeat = false))}>{t('p4_cancel')}</button>
 			</div>
@@ -454,7 +452,7 @@
 										<span class="font-mono font-black text-sm text-slate-900 dark:text-white">{fmtTime(r.reservation_time)}</span>
 										<span class="rounded-full px-2 py-0.5 text-[10px] font-bold {STATUS_BADGE[r.status] || STATUS_BADGE.completed}">{isBn ? STATUS_WORD[r.status]?.[1] : STATUS_WORD[r.status]?.[0]}</span>
 										{#if canSeat && late !== null && late > 0}
-											<span class="text-[10px] font-bold {late > holdMin ? 'text-rose-600' : 'text-amber-600'} flex items-center gap-0.5"><Clock class="w-3 h-3" />{isBn ? `${late} মিনিট দেরি` : `${late}m late`}</span>
+											<span class="text-[10px] font-bold {late > holdMin ? 'text-rose-600' : 'text-amber-600'} flex items-center gap-0.5"><Clock class="w-3 h-3" />{t('ui_m_late', { p0: late })}</span>
 										{/if}
 									</div>
 									<div class="text-sm font-bold text-slate-800 dark:text-slate-100 truncate">{r.guest_name} · {r.party_size} {t('ui_guests_3')}</div>
@@ -531,7 +529,7 @@
 				{#if t.live_status === 'free' || t.live_status === 'cleaning'}
 					{#if nextRes && (nextRes.status === 'pending' || nextRes.status === 'confirmed')}
 						<Button disabled={busy} onclick={() => seatReservation(nextRes, t.id)} class="w-full rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold gap-1.5 cursor-pointer">
-							<Armchair class="w-4 h-4" />{isBn ? `${nextRes.guest_name}-কে বসান` : `Seat ${nextRes.guest_name}`}
+							<Armchair class="w-4 h-4" />{t('ui_seat_3', { p0: nextRes.guest_name })}
 						</Button>
 					{/if}
 					<div class="rounded-xl border border-slate-200 dark:border-slate-800 p-3 space-y-2">
@@ -585,7 +583,7 @@
 		<Dialog.Footer class="pt-2">
 			<Button disabled={busy} onclick={() => walkIn()} class="w-full rounded-xl bg-[#00EB79] text-[#04110D] hover:bg-[#00c766] font-bold cursor-pointer gap-1.5">
 				{#if busy}<Loader2 class="w-4 h-4 animate-spin" />{:else}<UserPlus class="w-4 h-4" />{/if}
-				{isBn ? `${walkInParty} জনকে বসান` : `Seat ${walkInParty} now`}
+				{t('ui_seat_now', { p0: walkInParty })}
 			</Button>
 		</Dialog.Footer>
 	</Dialog.Content>

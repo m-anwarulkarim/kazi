@@ -422,7 +422,7 @@
 										{#if z.auto_trigger}
 											<Badge class="bg-blue-50 text-blue-700 border-blue-200 text-[10px]">
 												<Activity class="w-3 h-3 mr-1" />
-												{i18n.isBangla ? `অটো (${formatNumber(z.trigger_threshold || 20)}+)` : `Auto (${z.trigger_threshold || 20}+)`}
+												{t('ui_auto_2', { p0: z.trigger_threshold || 20 })}
 											</Badge>
 										{:else}
 											<Badge variant="outline" class="border-slate-200 text-slate-600 text-[10px]">

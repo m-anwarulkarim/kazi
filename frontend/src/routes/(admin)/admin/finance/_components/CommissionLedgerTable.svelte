@@ -86,7 +86,7 @@
 					class="border-t-2 border-slate-200 dark:border-slate-700 bg-slate-50/90 dark:bg-slate-950/70 text-xs font-black"
 				>
 					<td colspan="2" class="px-4 py-3 text-slate-700 dark:text-slate-300">
-						{i18n.isBangla ? `মোট (${filteredLedger.length}টি এন্ট্রি)` : `Total (${filteredLedger.length} entries)`}
+						{t('ui_total_entries', { p0: filteredLedger.length })}
 					</td>
 					<td class="px-4 py-3 text-right font-mono text-slate-900 dark:text-white">
 						{formatTaka(ledgerTotals.orderTotal)}

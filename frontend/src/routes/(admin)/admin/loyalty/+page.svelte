@@ -577,9 +577,7 @@
 					{formatNumber(stats.total_members)}
 				</p>
 				<p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
-					{isBn
-						? `সক্রিয়: ${formatNumber(stats.active_members)} • ফ্যামিলি পুল: ${formatNumber(stats.family_pooled_members)}`
-						: `Active: ${formatNumber(stats.active_members)} • Family Pool: ${formatNumber(stats.family_pooled_members)}`}
+					{t('ui_active_family_pool', { p0: stats.active_members, p1: stats.family_pooled_members })}
 				</p>
 			</CardContent>
 		</Card>
@@ -598,9 +596,7 @@
 					{formatNumber(stats.available_points_sum)}
 				</p>
 				<p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
-					{isBn
-						? `৩০ দিনে ইস্যু: +${formatNumber(stats.points_issued_30d)} • রিডিম: -${formatNumber(stats.points_redeemed_30d)}`
-						: `30d Issued: +${formatNumber(stats.points_issued_30d)} • Redeemed: -${formatNumber(stats.points_redeemed_30d)}`}
+					{t('ui_lbl_30d_issued_redeemed', { p0: stats.points_issued_30d, p1: stats.points_redeemed_30d })}
 				</p>
 			</CardContent>
 		</Card>
@@ -620,9 +616,7 @@
 					<span class="text-sm font-normal text-slate-400">/ {formatNumber(stats.total_challenges)}</span>
 				</p>
 				<p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
-					{isBn
-						? `মোট টিয়ার: ${formatNumber(stats.total_tiers)}`
-						: `Total Tiers Configured: ${formatNumber(stats.total_tiers)}`}
+					{t('ui_total_tiers_configured', { p0: stats.total_tiers })}
 				</p>
 			</CardContent>
 		</Card>
@@ -641,9 +635,7 @@
 					{formatNumber(stats.total_rewards_claimed)}
 				</p>
 				<p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
-					{isBn
-						? `মিশন সম্পন্ন: ${formatNumber(stats.total_completions)}`
-						: `Total Completions: ${formatNumber(stats.total_completions)}`}
+					{t('ui_total_completions', { p0: stats.total_completions })}
 				</p>
 			</CardContent>
 		</Card>
@@ -659,7 +651,7 @@
 				: 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'}"
 		>
 			<Crown class="h-4 w-4" />
-			{isBn ? `লয়ালটি টিয়ার (${formatNumber(tiers.length)})` : `Loyalty Tiers (${tiers.length})`}
+			{t('ui_loyalty_tiers', { p0: tiers.length })}
 		</button>
 		<button
 			type="button"
@@ -669,7 +661,7 @@
 				: 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'}"
 		>
 			<Trophy class="h-4 w-4" />
-			{isBn ? `চ্যালেঞ্জ ও মিশন (${formatNumber(challenges.length)})` : `Challenges (${challenges.length})`}
+			{t('ui_challenges', { p0: challenges.length })}
 		</button>
 		<button
 			type="button"

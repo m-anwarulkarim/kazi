@@ -98,7 +98,7 @@
 
   {#if totalSelected > 0}
     <button class="add-btn" on:click={addToCart}>
-      <ShoppingCart class="h-4 w-4" strokeWidth={2} aria-hidden="true" /> {i18n.isBangla ? `${totalSelected}টি আইটেম কার্টে যোগ করো` : `Add ${totalSelected} item(s) to Cart`}
+      <ShoppingCart class="h-4 w-4" strokeWidth={2} aria-hidden="true" /> {t('ui_add_item_s_to_cart', { p0: totalSelected })}
     </button>
   {/if}
 </div>

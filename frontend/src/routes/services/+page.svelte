@@ -195,7 +195,7 @@
 						</div>
 						{#if live && (live.min_price_bdt || 0) > 0}
 							<p class="text-[10px] font-bold text-emerald-700 dark:text-[#00EB79] pt-1">
-								{isBn ? `শুরু ৳${live.min_price_bdt} থেকে` : `From ৳${live.min_price_bdt}`}
+								{t('ui_from', { p0: live.min_price_bdt })}
 							</p>
 						{/if}
 					</CardContent>

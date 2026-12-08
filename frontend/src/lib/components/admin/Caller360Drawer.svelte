@@ -265,9 +265,7 @@
 							{t('ui_no_registered_account_found')}
 						</p>
 						<p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
-							{isBn
-								? `"${data.query}" নাম্বারে কোনো কাস্টমার, মার্চেন্ট বা কল হিস্ট্রি নেই।`
-								: `No customer, merchant, rider, or call history matched "${data.query}".`}
+							{t('ui_no_customer_merchant_rider_or_call_history', { p0: data.query })}
 						</p>
 					</div>
 				{:else}
@@ -288,7 +286,7 @@
 										</Badge>
 										{#if data.merchants.length > 0}
 											<Badge class="bg-indigo-100 text-indigo-700 text-[10px] dark:bg-indigo-950 dark:text-indigo-300">
-												{isBn ? `মার্চেন্ট (${data.merchants.length})` : `Merchant (${data.merchants.length})`}
+												{t('ui_merchant', { p0: data.merchants.length })}
 											</Badge>
 										{/if}
 										{#if data.driver}
@@ -384,7 +382,7 @@
 								{#if data.customer.active_orders.length > 0}
 									<div class="space-y-1.5">
 										<p class="text-xs font-bold text-amber-600 dark:text-amber-400">
-											{isBn ? `চলমান অর্ডার (${data.customer.active_orders.length})` : `Active Orders (${data.customer.active_orders.length})`}
+											{t('ui_active_orders', { p0: data.customer.active_orders.length })}
 										</p>
 										{#each data.customer.active_orders as o (o.id)}
 											<a

@@ -34,7 +34,7 @@
 			{ id: p.id, name: isBn && p.name_bn ? p.name_bn : p.name, price: Math.round((p.price || 0) / 100) },
 			1
 		);
-		toast.success(isBn ? `${p.name} কার্টে যোগ হয়েছে` : `Added ${p.name} to cart`);
+		toast.success(t('ui_added_to_cart_4', { p0: p.name }));
 	}
 </script>
 

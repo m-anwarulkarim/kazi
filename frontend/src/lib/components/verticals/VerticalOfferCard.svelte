@@ -153,7 +153,7 @@
 						<Users class="w-3 h-3" />
 						{isSoldOut
 							? (t('ui_sold_out'))
-							: (isBn ? `বাকি: ${offer.remaining_capacity} টি` : `${offer.remaining_capacity} left`)}
+							: (t('ui_left_2', { p0: offer.remaining_capacity }))}
 					</span>
 				{/if}
 			</div>

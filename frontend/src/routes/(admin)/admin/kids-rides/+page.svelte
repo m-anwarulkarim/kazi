@@ -245,7 +245,7 @@
 					/>
 				</div>
 				<span class="text-xs text-slate-500 font-medium">
-					{isBn ? `মোট রেকর্ড: ${filteredRides.length}` : `Total Records: ${filteredRides.length}`}
+					{t('ui_total_records', { p0: filteredRides.length })}
 				</span>
 			</div>
 

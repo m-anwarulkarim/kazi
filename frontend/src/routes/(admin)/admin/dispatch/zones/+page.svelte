@@ -142,11 +142,11 @@
 		const diff = Date.now() - new Date(iso).getTime();
 		const mins = Math.floor(diff / 60000);
 		if (mins < 1) return t('just_now');
-		if (mins < 60) return isBn ? `${mins} মিনিট আগে` : `${mins}m ago`;
+		if (mins < 60) return t('ui_m_ago', { p0: mins });
 		const hrs = Math.floor(mins / 60);
-		if (hrs < 24) return isBn ? `${hrs} ঘন্টা আগে` : `${hrs}h ago`;
+		if (hrs < 24) return t('ui_h_ago', { p0: hrs });
 		const days = Math.floor(hrs / 24);
-		return isBn ? `${days} দিন আগে` : `${days}d ago`;
+		return t('ui_d_ago', { p0: days });
 	}
 
 	function refreshAll() {
@@ -232,7 +232,7 @@
 								<div class="flex items-center gap-2 flex-wrap">
 									<span class="text-xs font-black text-slate-900 dark:text-white">{z.name}</span>
 									<span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300">
-										{isBn ? `${z.assigned_drivers} জন রাইডার` : `${z.assigned_drivers} riders`}
+										{t('ui_riders_3', { p0: z.assigned_drivers })}
 									</span>
 									{#if surging}
 										<span class="text-[10px] font-black px-2 py-0.5 rounded-md bg-amber-100 text-amber-800 border border-amber-300 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800">

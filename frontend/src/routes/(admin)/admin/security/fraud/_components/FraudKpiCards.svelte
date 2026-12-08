@@ -136,12 +136,12 @@
 				class="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 inline-flex items-center gap-1"
 			>
 				<ShieldCheck class="w-3.5 h-3.5" />
-				{isBn ? `সমাধানকৃত: ${resolvedCount}` : `Resolved: ${resolvedCount}`}
+				{t('ui_resolved_2', { p0: resolvedCount })}
 			</span>
 		</div>
 		{#if lossPrevented > 0}
 			<div class="mt-2 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 rounded-lg px-2 py-0.5 inline-block">
-				{isBn ? `৳${lossPrevented.toLocaleString()} ক্ষতি প্রতিরোধ` : `৳${lossPrevented.toLocaleString()} saved`}
+				{t('ui_saved_3', { p0: lossPrevented.toLocaleString() })}
 			</div>
 		{/if}
 	</button>

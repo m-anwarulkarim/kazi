@@ -258,7 +258,7 @@
 					class="inline-flex items-center gap-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold rounded-xl shadow-xs transition-colors"
 				>
 					<Layers class="w-3.5 h-3.5" />
-					{isBn ? `ক্রিয়েটিভ এডিট (${childCreatives.length})` : `Edit Creative (${childCreatives.length})`}
+					{t('ui_edit_creative', { p0: childCreatives.length })}
 				</a>
 			{/if}
 			<a
@@ -505,7 +505,7 @@
 					<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
 						<div>
 							<label class="block text-xs font-semibold text-slate-700 mb-1">
-								{isBn ? `বিড রেট (${form.bid_model.toUpperCase()} BDT)` : `Bid Rate (${form.bid_model.toUpperCase()})`}
+								{t('ui_bid_rate', { p0: form.bid_model.toUpperCase() })}
 							</label>
 							<input
 								type="number"

@@ -1,4 +1,4 @@
-import { formatNumber, i18n } from '$lib/i18n/index.svelte.js';
+import { formatNumber, i18n, t } from '$lib/i18n/index.svelte.js';
 import { calculateDistanceKm, formatDistanceLabel, getDeliveryEstimate } from './delivery-eta';
 
 export interface RiderEta {
@@ -38,7 +38,7 @@ export function getRiderEta(
 		distanceKm,
 		minutes,
 		distanceText: formatDistanceLabel(distanceKm),
-		minutesText: i18n.isBangla ? `${formatNumber(minutes)} মি.` : `${minutes} min`,
+		minutesText: t('ui_min_3', { p0: minutes }),
 		stale
 	};
 }

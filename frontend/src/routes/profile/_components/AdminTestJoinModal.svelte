@@ -105,7 +105,7 @@
 				auth.setSession(res.data);
 				open = false;
 				toast.success(
-					isBn ? `${label} হিসেবে সেশন চালু হয়েছে` : `Switched into ${label} test session`
+					t('ui_switched_into_test_session', { p0: label })
 				);
 				window.location.href = mode === 'merchant' ? '/merchant' : '/rider';
 			} else {

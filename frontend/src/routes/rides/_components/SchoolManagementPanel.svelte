@@ -377,7 +377,7 @@
 						<div class="flex items-center gap-2">
 							<CalendarCheck2 class="w-4 h-4 text-[#00EB79]" />
 							<span class="text-xs font-extrabold text-slate-900 dark:text-white">
-								{isBn ? `আজকের স্কুল স্ট্যাটাস (${todayLog.log_date})` : `Today's Commute Status (${todayLog.log_date})`}
+								{t('ui_today_s_commute_status', { p0: todayLog.log_date })}
 							</span>
 						</div>
 						<Badge class="border text-[10px] font-bold {st.cls}">
@@ -521,7 +521,7 @@
 			<div class="flex items-center justify-between gap-2 flex-wrap">
 				<h3 class="text-xs font-extrabold text-slate-900 dark:text-white flex items-center gap-1.5">
 					<ShieldCheck class="w-4 h-4 text-[#00EB79]" />
-					{isBn ? `ভেরিফায়েড স্কুল ও মাদ্রাসা (${schools.length}টি)` : `Verified Schools & Campuses (${schools.length})`}
+					{t('ui_verified_schools_campuses', { p0: schools.length })}
 				</h3>
 				<input
 					type="text"

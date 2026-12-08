@@ -371,7 +371,7 @@
       } else {
         const groupSelectedCount = current.filter((a) => groupOptionIds.has(a.id)).length;
         if (groupSelectedCount >= group.max_select) {
-          toast.info(i18n.isBangla ? `সর্বোচ্চ ${group.max_select}টি সিলেক্ট করা যাবে` : `Select up to ${group.max_select}`);
+          toast.info(t('ui_select_up_to', { p0: group.max_select }));
           return;
         }
         next = [...current, { id: opt.id, name: `${group.name}: ${opt.name}`, price: priceTaka(opt.price_modifier || 0) }];
@@ -459,9 +459,7 @@
           ...(combinedInstructions ? { specialInstructions: combinedInstructions } : {}),
         });
         toast.success(
-          i18n.isBangla
-            ? `গ্রুপ অর্ডারে যোগ হয়েছে: ${item.name}`
-            : `Added to Group Order: ${item.name}`,
+          t('ui_added_to_group_order', { p0: item.name }),
           {
             action: {
               label: t('ui_view_group'),
@@ -670,9 +668,7 @@
         </div>
         <div class="min-w-0">
           <p class="text-xs font-black text-slate-900 dark:text-white truncate">
-            {i18n.isBangla
-              ? `গ্রুপ অর্ডার (#${groupOrder.savedSession.shareCode}) — ${groupOrder.savedSession.memberName}`
-              : `Group Order (#${groupOrder.savedSession.shareCode}) — ${groupOrder.savedSession.memberName}`}
+            {t('ui_group_order', { p0: groupOrder.savedSession.shareCode, p1: groupOrder.savedSession.memberName })}
           </p>
         </div>
       </div>

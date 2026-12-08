@@ -18,14 +18,14 @@
 
   function fmtCount(n: number): string {
     const s = n >= 1000 ? `${(n / 1000).toFixed(1).replace(/\.0$/, "")}k` : String(n);
-    return i18n.isBangla ? `${s} বার অর্ডার` : `${s} ordered`;
+    return t('ui_ordered_2', { p0: s });
   }
 </script>
 
 <div class="p-4 space-y-2.5">
   <div class="text-xs font-bold text-slate-900 dark:text-white tracking-tight flex items-center gap-1.5 pb-1">
     <TrendingUp class="w-4 h-4 text-rose-500" />
-    <span>{i18n.isBangla ? `গত ${days} দিনে সবচেয়ে বেশি অর্ডার` : `Most ordered in the last ${days} days`}</span>
+    <span>{t('ui_most_ordered_in_the_last_days', { p0: days })}</span>
   </div>
 
   {#if loading}

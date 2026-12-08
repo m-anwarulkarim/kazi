@@ -80,9 +80,7 @@
 
 					<div class="flex items-center justify-between gap-2">
 						<span class="text-slate-500 dark:text-slate-400 font-semibold">
-							{i18n.isBangla
-								? `প্রসেসিং ফি (${formatNumber(activeFeePercent)}%)`
-								: `Processing Fee (${activeFeePercent}%)`}
+							{t('ui_processing_fee_2', { p0: activeFeePercent })}
 						</span>
 						<span
 							class="font-mono font-bold {estimatedFeePaisa > 0

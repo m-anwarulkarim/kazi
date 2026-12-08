@@ -179,7 +179,7 @@
 			}
 			const res = await api.post(`/logistics/rides/${rideIdToRate}/rate`, payload);
 			if (res.success) {
-				toast.success(isBn ? `ধন্যবাদ! আপনার রেটিং ও রিভিউ গ্রহণ করা হয়েছে।` : `Thanks! Your rating and feedback were submitted.`);
+				toast.success(t('ui_thanks_your_rating_and_feedback_were_submi'));
 				completedToRate = null;
 			} else {
 				toast.error(res.error || (t('ui_could_not_submit_rating')));
@@ -193,7 +193,7 @@
 
 	function copyPIN(pin: string) {
 		navigator.clipboard?.writeText(pin);
-		toast.success(isBn ? `স্টার্ট পিন কপি হয়েছে: ${pin}` : `Start PIN copied: ${pin}`);
+		toast.success(t('ui_start_pin_copied', { p0: pin }));
 	}
 
 	const noop = () => {};

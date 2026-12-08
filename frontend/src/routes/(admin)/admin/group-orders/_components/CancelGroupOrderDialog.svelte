@@ -121,7 +121,7 @@
       <ul class="space-y-2 text-sm">
         <li class="flex items-center gap-2">
           <Users class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-          {isBn ? `${preview.member_count} জন সদস্য নোটিফিকেশন পাবে` : `${preview.member_count} members will be notified`}
+          {t('ui_members_will_be_notified', { p0: preview.member_count })}
         </li>
         {#if preview.linked_order}
           <li class="flex items-start gap-2">

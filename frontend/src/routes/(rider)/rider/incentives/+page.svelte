@@ -183,9 +183,7 @@
       if (res.success) {
         const msg =
           res.data?.message ||
-          (i18n.isBangla
-            ? `${formatMoney(inc.bonus_amount)} বোনাস আপনার ব্যালেন্সে যোগ হয়েছে!`
-            : `${formatMoney(inc.bonus_amount)} bonus credited to your balance!`);
+          (t('ui_bonus_credited_to_your_balance', { p0: formatMoney(inc.bonus_amount) }));
         toast.success(msg);
         await loadIncentives(true);
       } else {
@@ -401,7 +399,7 @@
                         <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-100 text-slate-600 text-[11px] font-medium">
                           <Calendar class="w-3 h-3" />
                           <span>
-                            {i18n.isBangla ? `শেষ তারিখ: ${endDateLabel}` : `Ends: ${endDateLabel}`}
+                            {t('ui_ends', { p0: endDateLabel })}
                           </span>
                         </span>
                       {/if}
@@ -451,9 +449,7 @@
 
             <div class="flex items-center justify-between gap-3 flex-wrap">
               <span class="text-xs text-slate-500 font-medium">
-                {i18n.isBangla
-                  ? `${formatNumber(progress)}% সম্পন্ন`
-                  : `${progress}% completed`}
+                {t('ui_completed_4', { p0: progress })}
               </span>
               <span
                 class="text-sm font-black font-mono {inc.is_completed
@@ -478,9 +474,7 @@
                   {:else}
                     <Gift class="w-4 h-4" />
                     <span>
-                      {i18n.isBangla
-                        ? `বোনাস সংগ্রহ করুন (${formatMoney(inc.bonus_amount)})`
-                        : `Claim Bonus (${formatMoney(inc.bonus_amount)})`}
+                      {t('ui_claim_bonus', { p0: formatMoney(inc.bonus_amount) })}
                     </span>
                   {/if}
                 </Button>

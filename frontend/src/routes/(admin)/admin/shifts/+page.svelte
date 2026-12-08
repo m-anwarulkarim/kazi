@@ -153,9 +153,7 @@
 			const res = await api.post(`/admin/rider-shifts/cancellations/${item.booking_id}/approve`, {});
 			if (res.success) {
 				toast.success(
-					i18n.isBangla
-						? `${item.driver_name}-এর শিফট বাতিলের অনুরোধ অনুমোদন করা হয়েছে। স্লট পুনরায় উন্মুক্ত করা হয়েছে।`
-						: `Approved cancellation for ${item.driver_name}. Spot released.`
+					t('ui_approved_cancellation_for_spot_released', { p0: item.driver_name })
 				);
 				await loadData(true);
 			} else {
@@ -183,9 +181,7 @@
 			);
 			if (res.success) {
 				toast.success(
-					i18n.isBangla
-						? `${rejectTargetItem.driver_name}-এর শিফট বাতিলের অনুরোধ প্রত্যাখ্যান করা হয়েছে।`
-						: `Rejected cancellation request for ${rejectTargetItem.driver_name}.`
+					t('ui_rejected_cancellation_request_for', { p0: rejectTargetItem.driver_name })
 				);
 				rejectTargetItem = null;
 				rejectNotes = '';

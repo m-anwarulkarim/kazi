@@ -144,10 +144,10 @@
 			<p class="text-xs opacity-90">{isBn ? REWARD_COPY[role].bn : REWARD_COPY[role].en}</p>
 			{#if stats && !compact}
 				<div class="flex items-center gap-4 text-xs pt-1 opacity-90">
-					<span>{isBn ? `মোট ইনভাইট: ${stats.total_referrals}` : `Total invites: ${stats.total_referrals}`}</span>
+					<span>{t('ui_total_invites', { p0: stats.total_referrals })}</span>
 					<span class="flex items-center gap-1">
 						<Sparkles class="w-3 h-3" />
-						{isBn ? `সম্পন্ন: ${stats.completed_referrals}` : `Completed: ${stats.completed_referrals}`}
+						{t('ui_completed_3', { p0: stats.completed_referrals })}
 					</span>
 				</div>
 			{/if}

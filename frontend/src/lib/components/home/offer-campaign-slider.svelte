@@ -155,7 +155,7 @@
 		<!-- Right: Countdown Timer Badge -->
 		<div class="shrink-0 flex items-center">
 			<div class="bg-[#96124C] hover:bg-[#850f42] text-white dark:bg-[#00EB79] dark:hover:bg-[#00D16B] dark:text-[#04110D] transition-colors font-mono font-extrabold text-xs sm:text-sm px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-lg shadow-sm flex items-center gap-1 tracking-wider select-none">
-				<span>{showCountdown ? formattedTime : validTill ? (i18n.isBangla ? `${validTill} পর্যন্ত` : `Till ${validTill}`) : ''}</span>
+				<span>{showCountdown ? formattedTime : validTill ? (t('ui_till', { p0: validTill })) : ''}</span>
 			</div>
 		</div>
 	</div>

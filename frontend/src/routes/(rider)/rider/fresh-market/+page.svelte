@@ -66,7 +66,7 @@
 	async function updateStatus(id: string, status: 'delivering' | 'delivered') {
 		const res = await api.put(`/drivers/fresh-market/${id}/status`, { status });
 		if (res.success) {
-			toast.success(isBn ? `স্ট্যাটাস আপডেট: ${status}` : `Updated to ${status}`);
+			toast.success(t('ui_updated_to', { p0: status }));
 			await loadOrders();
 		}
 	}

@@ -157,13 +157,13 @@
 
 	function handleRestaurantSelect(e: CustomEvent) {
 		const r = e.detail;
-		sendMessage(i18n.isBangla ? `${r.name} এর মেনু দেখাও` : `Show menu for ${r.name}`);
+		sendMessage(t('ui_show_menu_for', { p0: r.name }));
 	}
 
 	function handleAddToCart(e: CustomEvent) {
 		const items = e.detail;
 		const names = items.map((i: any) => i.product_name).join(', ');
-		sendMessage(i18n.isBangla ? `${names} অর্ডার করো` : `Order ${names}`);
+		sendMessage(t('ui_order_6', { p0: names }));
 	}
 </script>
 

@@ -234,9 +234,7 @@
     );
     if (added) {
       toast.success(
-        i18n.isBangla
-          ? `"${product.name}" কার্টে যোগ করা হয়েছে!`
-          : `Added "${product.name}" to cart!`
+        t('ui_added_to_cart', { p0: product.name })
       );
     }
   }
@@ -377,7 +375,7 @@
         const url = new URL(window.location.href);
         url.searchParams.set("q", text);
         window.history.replaceState({}, "", url.toString());
-        toast.success(i18n.isBangla ? `"${text}" খোঁজা হচ্ছে!` : `Searching "${text}"!`);
+        toast.success(t('ui_searching', { p0: text }));
         performSearch();
       },
       onError: (code, detail) => {
@@ -405,7 +403,7 @@
 <svelte:head>
   <title
     >{query
-      ? (i18n.isBangla ? `"${query}" সার্চ ফলাফল` : `"${query}" Search Results`)
+      ? (t('ui_search_results', { p0: query }))
       : (t('ui_find_food_restaurants'))} | KAZI SuperApp</title
   >
 </svelte:head>
@@ -698,9 +696,7 @@
           >
             <Store class="w-12 h-12 text-slate-300 mx-auto" />
             <h3 class="font-bold text-slate-700 dark:text-slate-300">
-              {i18n.isBangla
-                ? `"${query}" দিয়ে কোনো রেস্তোরাঁ পাওয়া যায়নি`
-                : `No restaurants found for "${query}"`}
+              {t('ui_no_restaurants_found_for', { p0: query })}
             </h3>
             <p class="text-xs text-slate-400 dark:text-slate-500">
               {t('ui_try_searching_with_different_keywords')}
@@ -788,9 +784,7 @@
           >
             <ShoppingBag class="w-12 h-12 text-slate-300 mx-auto" />
             <h3 class="font-bold text-slate-700 dark:text-slate-300">
-              {i18n.isBangla
-                ? `"${query}" দিয়ে কোনো খাবার পাওয়া যায়নি`
-                : `No food items found for "${query}"`}
+              {t('ui_no_food_items_found_for', { p0: query })}
             </h3>
             <p class="text-xs text-slate-400 dark:text-slate-500">
               {t('ui_try_searching_with_different_keywords')}

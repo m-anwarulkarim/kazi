@@ -298,14 +298,12 @@
 		const b = Date.parse(currIso);
 		if (!Number.isFinite(a) || !Number.isFinite(b) || b <= a) return '';
 		const sec = Math.round((b - a) / 1000);
-		if (sec < 60) return isBn ? `+${formatNumber(sec)} সে.` : `+${sec}s`;
+		if (sec < 60) return t('ui_s', { p0: sec });
 		const min = Math.round(sec / 60);
-		if (min < 60) return isBn ? `+${formatNumber(min)} মি.` : `+${min}m`;
+		if (min < 60) return t('ui_m_2', { p0: min });
 		const hr = Math.floor(min / 60);
 		const rem = min % 60;
-		return isBn
-			? `+${formatNumber(hr)} ঘ. ${formatNumber(rem)} মি.`
-			: `+${hr}h ${rem}m`;
+		return t('ui_h_m_2', { p0: hr, p1: rem });
 	}
 
 	function googleMapsRouteUrl(b: BookingDetail): string | null {
@@ -425,7 +423,7 @@
 		try {
 			await navigator.clipboard.writeText(val);
 			copiedField = key;
-			toast.success(isBn ? `"${val}" কপি করা হয়েছে` : `Copied "${val}"`);
+			toast.success(t('ui_copied_3', { p0: val }));
 			setTimeout(() => {
 				if (copiedField === key) copiedField = '';
 			}, 2000);

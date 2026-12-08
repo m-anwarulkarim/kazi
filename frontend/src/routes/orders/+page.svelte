@@ -427,7 +427,7 @@
 					<div class="text-right">
 						<span class="text-[11px] text-slate-400">{t('ord_detail_total_orders')}</span>
 						<p class="text-sm font-black text-[#00EB79]">
-							{i18n.isBangla ? `${orders.length}টি অর্ডার` : `${orders.length} orders`}
+							{t('ui_orders', { p0: orders.length })}
 						</p>
 					</div>
 				</div>
@@ -439,28 +439,28 @@
 					onclick={() => (selectedTab = 'ALL')}
 					class="px-4 py-2 rounded-xl transition-all cursor-pointer shrink-0 {selectedTab === 'ALL' ? 'bg-[#00EB79] text-[#04110D] shadow-xs font-bold' : 'bg-white dark:bg-slate-900 border border-slate-200/80 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:bg-slate-800'}"
 				>
-					{i18n.isBangla ? `সকল অর্ডার (${orders.length})` : `All Orders (${orders.length})`}
+					{t('ui_all_orders_2', { p0: orders.length })}
 				</button>
 				<button
 					type="button"
 					onclick={() => (selectedTab = 'ACTIVE')}
 					class="px-4 py-2 rounded-xl transition-all cursor-pointer shrink-0 {selectedTab === 'ACTIVE' ? 'bg-[#00EB79] text-[#04110D] shadow-xs font-bold' : 'bg-white dark:bg-slate-900 border border-slate-200/80 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:bg-slate-800'}"
 				>
-					{i18n.isBangla ? `চলমান অর্ডার (${activeCount})` : `Active (${activeCount})`}
+					{t('ui_active_3', { p0: activeCount })}
 				</button>
 				<button
 					type="button"
 					onclick={() => (selectedTab = 'DELIVERED')}
 					class="px-4 py-2 rounded-xl transition-all cursor-pointer shrink-0 {selectedTab === 'DELIVERED' ? 'bg-[#00EB79] text-[#04110D] shadow-xs font-bold' : 'bg-white dark:bg-slate-900 border border-slate-200/80 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:bg-slate-800'}"
 				>
-					{i18n.isBangla ? `ডেলিভারি সম্পন্ন (${deliveredCount})` : `Delivered (${deliveredCount})`}
+					{t('ui_delivered', { p0: deliveredCount })}
 				</button>
 				<button
 					type="button"
 					onclick={() => (selectedTab = 'CANCELLED')}
 					class="px-4 py-2 rounded-xl transition-all cursor-pointer shrink-0 {selectedTab === 'CANCELLED' ? 'bg-[#00EB79] text-[#04110D] shadow-xs font-bold' : 'bg-white dark:bg-slate-900 border border-slate-200/80 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:bg-slate-800'}"
 				>
-					{i18n.isBangla ? `বাতিলকৃত (${cancelledCount})` : `Cancelled (${cancelledCount})`}
+					{t('ui_cancelled_2', { p0: cancelledCount })}
 				</button>
 			</div>
 
@@ -540,7 +540,7 @@
 											{/each}
 											{#if ord.items.length > 2}
 												<p class="text-[11px] text-slate-400 italic">
-													{i18n.isBangla ? `আরও ${ord.items.length - 2}টি আইটেম...` : `+${ord.items.length - 2} more items...`}
+													{t('ui_more_items', { p0: ord.items.length - 2 })}
 												</p>
 											{/if}
 										{:else}

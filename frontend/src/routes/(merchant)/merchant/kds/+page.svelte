@@ -212,7 +212,7 @@
 		if (count > prevNewTCount) {
 			showDesktopNotification(
 				t('new_order_arrived'),
-				{ body: i18n.isBangla ? `${count}টি অর্ডার অপেক্ষা করছে` : `${count} order(s) waiting`, tag: 'kds-new-order' }
+				{ body: t('ui_order_s_waiting', { p0: count }), tag: 'kds-new-order' }
 			);
 		}
 		prevNewTCount = count;

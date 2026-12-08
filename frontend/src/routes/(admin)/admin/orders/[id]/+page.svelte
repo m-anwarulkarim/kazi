@@ -218,9 +218,7 @@
 			} else if (code === 'assignment_conflict') {
 				const who = err?.extra?.current_driver_name ? `: ${err.extra.current_driver_name}` : '';
 				toast.error(
-					i18n.isBangla
-						? `অন্য একজন অ্যাডমিন ইতিমধ্যে রাইডার অ্যাসাইন করেছেন${who}। পেজ রিফ্রেশ হচ্ছে।`
-						: `Another admin already assigned a rider${who}. Refreshing.`
+					t('ui_another_admin_already_assigned_a_rider_ref', { p0: who })
 				);
 				await loadOrderDetail({ silent: true });
 			} else {
@@ -280,9 +278,7 @@
 			if (res.success) {
 				const label = getStatusLabel(newStatus);
 				toast.success(
-					i18n.isBangla
-						? `অর্ডার স্ট্যাটাস পরিবর্তিত হয়েছে: ${label}`
-						: `Order status updated to: ${label}`
+					t('ui_order_status_updated_to', { p0: label })
 				);
 				showCancelModal = false;
 				showStatusModal = false;
@@ -361,9 +357,7 @@
 			});
 			if (res.success) {
 				toast.success(
-					i18n.isBangla
-						? `${pendingFieldEdit.label} সফলভাবে পরিবর্তন করা হয়েছে`
-						: `${pendingFieldEdit.label} updated successfully`
+					t('ui_updated_successfully', { p0: pendingFieldEdit.label })
 				);
 				showFieldEditModal = false;
 				pendingFieldEdit = null;
@@ -402,7 +396,7 @@
 	async function handleRemoveItem(itemId: string, itemName: string) {
 		if (!orderId || updatingItemId) return;
 		const confirmed = typeof window !== 'undefined' && window.confirm(
-			i18n.isBangla ? `"${itemName}" অর্ডার থেকে বাদ দিতে চান?` : `Remove "${itemName}" from this order?`
+			t('ui_remove_from_this_order', { p0: itemName })
 		);
 		if (!confirmed) return;
 		updatingItemId = itemId;
@@ -460,9 +454,7 @@
 			});
 			if (res.success) {
 				toast.success(
-					i18n.isBangla
-						? `${courierProvider.toUpperCase()} 3PL কুরিয়ার সফলভাবে বুক করা হয়েছে!`
-						: `${courierProvider.toUpperCase()} 3PL courier booked successfully!`
+					t('ui_lbl_3pl_courier_booked_successfully', { p0: courierProvider.toUpperCase() })
 				);
 				await loadOrderDetail({ silent: true });
 			} else {
@@ -508,11 +500,11 @@
 		try {
 			await navigator.clipboard.writeText(text);
 			toast.success(
-				i18n.isBangla ? `${label} কপি করা হয়েছে` : `${label} copied to clipboard`
+				t('ui_copied_to_clipboard_2', { p0: label })
 			);
 		} catch {
 			toast.error(
-				i18n.isBangla ? `${label} কপি করা যায়নি` : `Failed to copy ${label}`
+				t('ui_failed_to_copy', { p0: label })
 			);
 		}
 	}

@@ -536,9 +536,7 @@
 				<p class="text-xs text-slate-500 dark:text-slate-400">
 					{t('joined')}
 					{new Date(driver.created_at).toLocaleDateString(i18n.isBangla ? 'bn-BD' : 'en-US')} •
-					{i18n.isBangla
-						? `মোট ডেলিভারি: ${formatNumber(driver.total_deliveries)}টি`
-						: `Total Deliveries: ${driver.total_deliveries}`}
+					{t('ui_total_deliveries', { p0: driver.total_deliveries })}
 				</p>
 
 				<div class="flex flex-wrap items-center justify-center sm:justify-start gap-4 pt-1">

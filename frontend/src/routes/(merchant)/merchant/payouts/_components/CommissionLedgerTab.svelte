@@ -60,9 +60,7 @@
 						</span>
 						<span class="text-slate-300 dark:text-slate-700">|</span>
 						<span class="text-rose-600 dark:text-rose-400">
-							{i18n.isBangla
-								? `কমিশন (${formatNumber(c.commission_rate)}%):`
-								: `Commission (${c.commission_rate}%):`}
+							{t('ui_commission_2', { p0: c.commission_rate })}
 							<strong class="font-mono">-{formatMoney(c.commission_amt)}</strong>
 						</span>
 						{#if c.tax_on_commission && c.tax_on_commission > 0}
@@ -98,9 +96,7 @@
 	>
 		<div>
 			<p class="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-				{i18n.isBangla
-					? `মোট অর্ডার মূল্য (${formatNumber(commissions.length)} টি)`
-					: `Total Gross (${commissions.length} orders)`}
+				{t('ui_total_gross_orders', { p0: commissions.length })}
 			</p>
 			<p class="text-sm font-black font-mono text-slate-900 dark:text-white mt-0.5">
 				{formatMoney(commissionTotals.gross)}

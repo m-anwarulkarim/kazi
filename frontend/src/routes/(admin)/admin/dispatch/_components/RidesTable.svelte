@@ -62,7 +62,7 @@
 					<td class="py-3 px-3 align-top whitespace-nowrap">
 						<div class="font-bold text-slate-900 dark:text-white">{r.passenger_name}</div>
 						{#if r.passenger_phone}
-							<a href="tel:{r.passenger_phone}" class="text-[11px] font-mono font-bold text-[#5B4DFF] dark:text-indigo-400 hover:underline inline-flex items-center gap-1 mt-0.5" aria-label={isBn ? `${r.passenger_name}-কে কল করুন` : `Call ${r.passenger_name}`}>
+							<a href="tel:{r.passenger_phone}" class="text-[11px] font-mono font-bold text-[#5B4DFF] dark:text-indigo-400 hover:underline inline-flex items-center gap-1 mt-0.5" aria-label={t('ui_call_3', { p0: r.passenger_name })}>
 								<Phone class="w-2.5 h-2.5" />{r.passenger_phone}
 							</a>
 						{/if}

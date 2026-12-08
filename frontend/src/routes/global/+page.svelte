@@ -69,7 +69,7 @@
 
 	async function syncQueueNow() {
 		const count = await a11y.flushOfflineQueue();
-		toast.success(isBn ? `${count}টি অফলাইন কাজ সিঙ্ক হয়েছে` : `Synced ${count} queued offline actions`);
+		toast.success(t('ui_synced_queued_offline_actions', { p0: count }));
 	}
 
 	async function sendTestSms() {

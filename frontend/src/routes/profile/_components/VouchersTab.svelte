@@ -89,7 +89,7 @@
 
 					<button
 						type="button"
-						onclick={() => copyToClipboard(v.code, isBn ? `ভাউচার কোড "${v.code}" কপি করা হয়েছে!` : `Voucher code "${v.code}" copied!`)}
+						onclick={() => copyToClipboard(v.code, t('ui_voucher_code_copied', { p0: v.code }))}
 						class="self-end sm:self-auto px-3.5 py-1.5 rounded-xl bg-white dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-[#00EB79] font-bold text-xs border border-[#00EB79]/30 flex items-center gap-1.5 cursor-pointer shadow-2xs transition-all active:scale-95"
 					>
 						<Copy class="w-3.5 h-3.5" />

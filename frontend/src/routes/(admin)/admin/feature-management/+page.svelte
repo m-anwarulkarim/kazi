@@ -370,9 +370,7 @@
 		typeFlags = { ...src };
 		typeFlagsDirty = true;
 		toast.info(
-			isBn
-				? `"${copyFromTypeId}" থেকে ফিচার কপি হয়েছে — সেভ করুন`
-				: `Copied defaults from "${copyFromTypeId}" — click Save to apply`
+			t('ui_copied_defaults_from_click_save_to_apply', { p0: copyFromTypeId })
 		);
 		copyFromTypeId = '';
 	}
@@ -443,9 +441,7 @@
 			});
 			if (res.success) {
 				toast.success(
-					isBn
-						? `${checkedMerchantIds.length}টি মার্চেন্টে ${featureLabel(bulkFeatureKey)} আপডেট হয়েছে`
-						: `Updated ${featureLabel(bulkFeatureKey)} for ${checkedMerchantIds.length} merchant(s)`
+					t('ui_updated_for_merchant_s', { p0: checkedMerchantIds.length, p1: featureLabel(bulkFeatureKey) })
 				);
 				checkedMerchantIds = [];
 				await loadMerchants();
@@ -534,7 +530,7 @@
 				const { [key]: _, ...rest } = merchantOverrides;
 				merchantOverrides = rest;
 				syncMerchantOverrideCount(mId, Object.keys(rest).length);
-				toast.success(isBn ? `${featureLabel(key)} ডিফল্টে ফিরিয়ে আনা হয়েছে` : `${featureLabel(key)} restored to default`);
+				toast.success(t('ui_restored_to_default', { p0: featureLabel(key) }));
 			} else {
 				const enabled = mode === 'on';
 				await api.put(`/admin/merchants/${mId}/features`, { feature_key: key, enabled });
@@ -837,9 +833,7 @@
 				<div class="flex items-center gap-2 text-xs font-bold text-[#312E81] dark:text-indigo-200">
 					<CheckSquare class="w-4 h-4 text-[#5B4DFF]" />
 					<span>
-						{isBn
-							? `${checkedMerchantIds.length}টি মার্চেন্ট সিলেক্টেড — একসাথে ওভাররাইড দিন:`
-							: `${checkedMerchantIds.length} merchant(s) selected — bulk override:`}
+						{t('ui_merchant_s_selected_bulk_override', { p0: checkedMerchantIds.length })}
 					</span>
 				</div>
 				<div class="flex items-center gap-2 flex-wrap">
@@ -1270,9 +1264,7 @@
 >
 	<div class="space-y-2 text-xs">
 		<p>
-			{isBn
-				? `আপনি "${selectedTypeId}" টাইপের ${disabledDiffKeys.length}টি ফিচার বন্ধ করছেন। এতে বর্তমানে ${merchantCountsByType[selectedTypeId] || 0}টি সক্রিয় স্টোরের সাইডবার থেকে এই ফিচারগুলো হাইড হয়ে যাবে:`
-				: `You are turning OFF ${disabledDiffKeys.length} feature(s) for "${selectedTypeId}". This will affect ${merchantCountsByType[selectedTypeId] || 0} active store(s):`}
+			{t('ui_you_are_turning_off_feature_s_for_this_wil', { p0: selectedTypeId, p1: disabledDiffKeys.length, p2: merchantCountsByType[selectedTypeId] || 0 })}
 		</p>
 		<div class="flex flex-wrap gap-1.5 pt-1">
 			{#each disabledDiffKeys as dk (dk)}

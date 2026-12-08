@@ -128,7 +128,7 @@
 
 	async function setStreamStatus(id: string, status: 'live' | 'ended') {
 		await api.patch(`/merchants/my/live-streams/${id}/status`, { status });
-		toast.success(isBn ? `স্ট্রিম ${status}` : `Stream marked ${status}`);
+		toast.success(t('ui_stream_marked', { p0: status }));
 		await loadStreams();
 	}
 </script>

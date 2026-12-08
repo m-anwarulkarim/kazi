@@ -274,7 +274,7 @@
 		try {
 			await navigator.clipboard.writeText(val);
 			copiedCode = val;
-			toast.success(isBn ? `"${val}" কপি করা হয়েছে` : `Copied "${val}"`);
+			toast.success(t('ui_copied_3', { p0: val }));
 			setTimeout(() => {
 				if (copiedCode === val) copiedCode = '';
 			}, 2000);
@@ -471,7 +471,7 @@
 			const res = await api.put(`/admin/verticals/bookings/${b.id}/status`, { status: nextStatus });
 			if (res.success) {
 				toast.success(
-					isBn ? `স্ট্যাটাস "${nextStatus}" এ আপডেট হয়েছে` : `Status updated to ${nextStatus}`
+					t('ui_status_updated_to_2', { p0: nextStatus })
 				);
 				await loadAll();
 			} else {
@@ -615,7 +615,7 @@
 					? 'bg-[#5B4DFF] text-white shadow-xs'
 					: 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'}"
 			>
-				{isBn ? `অফার ক্যাটালগ (${formatNumber(offersTotal)})` : `Offers Catalog (${offersTotal})`}
+				{t('ui_offers_catalog', { p0: offersTotal })}
 			</button>
 			<button
 				type="button"
@@ -624,7 +624,7 @@
 					? 'bg-[#5B4DFF] text-white shadow-xs'
 					: 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'}"
 			>
-				{isBn ? `কাস্টমার বুকিং ও Rx (${formatNumber(bookingsTotal)})` : `Customer Bookings & Rx (${bookingsTotal})`}
+				{t('ui_customer_bookings_rx', { p0: bookingsTotal })}
 			</button>
 			<button
 				type="button"
@@ -819,7 +819,7 @@
 							</div>
 
 							<div class="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 pt-2 border-t border-slate-100 dark:border-slate-800">
-								<span>{isBn ? `বুকিং: ${formatNumber(offer.bookings_count)}` : `Bookings: ${offer.bookings_count}`}</span>
+								<span>{t('ui_bookings', { p0: offer.bookings_count })}</span>
 								{#if offer.total_capacity}
 									<span>
 										{isBn
@@ -1285,9 +1285,7 @@
 				</p>
 				{#if cancelTarget?.payment_method === 'wallet' && cancelTarget?.payment_status === 'paid'}
 					<div class="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-500/30 text-amber-800 dark:text-amber-300 font-semibold">
-						{isBn
-							? `এই বুকিংয়ের ${formatPrice((cancelTarget.amount_paisa || 0) / 100)} কাস্টমারের ওয়ালেটে স্বয়ংক্রিয়ভাবে রিফান্ড হয়ে যাবে এবং পরে আর আন-ক্যান্সেল করা যাবে না।`
-							: `${formatPrice((cancelTarget.amount_paisa || 0) / 100)} will be automatically refunded to the customer's wallet. This cannot be undone.`}
+						{t('ui_will_be_automatically_refunded_to_the_cust', { p0: formatPrice((cancelTarget.amount_paisa || 0) / 100) })}
 					</div>
 				{/if}
 			</Dialog.Description>

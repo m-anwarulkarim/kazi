@@ -95,9 +95,7 @@
 		if (!amountInput.trim()) {
 			return {
 				tone: 'idle',
-				text: i18n.isBangla
-					? `সর্বনিম্ন ${formatMoney(minCashoutPaisa)} • দৈনিক বাকি ${formatMoney(dailyRemainingPaisa)}`
-					: `Min ${formatMoney(minCashoutPaisa)} • Daily left ${formatMoney(dailyRemainingPaisa)}`
+				text: t('ui_min_daily_left', { p0: formatMoney(minCashoutPaisa), p1: formatMoney(dailyRemainingPaisa) })
 			};
 		}
 		if (!Number.isFinite(parsedAmountTaka) || parsedAmountPaisa <= 0) {
@@ -109,32 +107,24 @@
 		if (parsedAmountPaisa < minCashoutPaisa) {
 			return {
 				tone: 'error',
-				text: i18n.isBangla
-					? `সর্বনিম্ন ক্যাশআউট পরিমাণ ${formatMoney(minCashoutPaisa)}`
-					: `Minimum cashout amount is ${formatMoney(minCashoutPaisa)}`
+				text: t('ui_minimum_cashout_amount_is', { p0: formatMoney(minCashoutPaisa) })
 			};
 		}
 		if (parsedAmountPaisa > availableBalancePaisa) {
 			return {
 				tone: 'error',
-				text: i18n.isBangla
-					? `উপলব্ধ ব্যালেন্স (${formatMoney(availableBalancePaisa)}) অতিক্রম করেছে`
-					: `Exceeds available balance (${formatMoney(availableBalancePaisa)})`
+				text: t('ui_exceeds_available_balance_2', { p0: formatMoney(availableBalancePaisa) })
 			};
 		}
 		if (parsedAmountPaisa > dailyRemainingPaisa) {
 			return {
 				tone: 'warn',
-				text: i18n.isBangla
-					? `আজকের উত্তোলন সীমা অতিক্রম করেছে (বাকি: ${formatMoney(dailyRemainingPaisa)})`
-					: `Exceeds today's remaining limit (${formatMoney(dailyRemainingPaisa)})`
+				text: t('ui_exceeds_today_s_remaining_limit', { p0: formatMoney(dailyRemainingPaisa) })
 			};
 		}
 		return {
 			tone: 'ok',
-			text: i18n.isBangla
-				? `ফি: ৳০ • আপনি পাবেন: ${formatMoney(parsedAmountPaisa)}`
-				: `Fee: ৳0 • You will receive: ${formatMoney(parsedAmountPaisa)}`
+			text: t('ui_fee_0_you_will_receive', { p0: formatMoney(parsedAmountPaisa) })
 		};
 	});
 
@@ -291,27 +281,21 @@
 
 		if (!Number.isFinite(parsedAmountTaka) || parsedAmountPaisa < minCashoutPaisa) {
 			toast.error(
-				i18n.isBangla
-					? `সর্বনিম্ন ক্যাশআউট ${formatMoney(minCashoutPaisa)}`
-					: `Minimum cashout is ${formatMoney(minCashoutPaisa)}`
+				t('ui_minimum_cashout_is', { p0: formatMoney(minCashoutPaisa) })
 			);
 			return;
 		}
 
 		if (parsedAmountPaisa > availableBalancePaisa) {
 			toast.error(
-				i18n.isBangla
-					? `উপলব্ধ ব্যালেন্সের চেয়ে বেশি তোলা যাবে না (সর্বোচ্চ: ${formatMoney(availableBalancePaisa)})`
-					: `Cannot exceed available balance (Max: ${formatMoney(availableBalancePaisa)})`
+				t('ui_cannot_exceed_available_balance_max', { p0: formatMoney(availableBalancePaisa) })
 			);
 			return;
 		}
 
 		if (parsedAmountPaisa > dailyRemainingPaisa) {
 			toast.error(
-				i18n.isBangla
-					? `আজকের দৈনিক সীমা অতিক্রম করেছে (বাকি: ${formatMoney(dailyRemainingPaisa)})`
-					: `Exceeds daily withdrawal limit (Remaining: ${formatMoney(dailyRemainingPaisa)})`
+				t('ui_exceeds_daily_withdrawal_limit_remaining', { p0: formatMoney(dailyRemainingPaisa) })
 			);
 			return;
 		}
@@ -387,15 +371,11 @@
 				amountInput = '';
 				if (wasWallet) {
 					toast.success(
-						i18n.isBangla
-							? `${amtLabel} তাৎক্ষণিকভাবে আপনার কাজী ওয়ালেটে যুক্ত হয়েছে!`
-							: `${amtLabel} has been instantly credited to your KAZI Wallet!`
+						t('ui_has_been_instantly_credited_to_your_kazi_w', { p0: amtLabel })
 					);
 				} else {
 					toast.success(
-						i18n.isBangla
-							? `${amtLabel} ক্যাশআউট রিকোয়েস্ট সফলভাবে জমা হয়েছে!`
-							: `${amtLabel} cashout request submitted successfully!`
+						t('ui_cashout_request_submitted_successfully', { p0: amtLabel })
 					);
 				}
 				await loadData(true);
@@ -426,9 +406,7 @@
 				const refundedAmt = formatMoney(cancelTarget.amount);
 				cancelTarget = null;
 				toast.success(
-					i18n.isBangla
-						? `রিকোয়েস্ট বাতিল হয়েছে — ${refundedAmt} ব্যালেন্সে ফেরত এসেছে`
-						: `Request cancelled — ${refundedAmt} refunded to your available balance`
+					t('ui_request_cancelled_refunded_to_your_availab', { p0: refundedAmt })
 				);
 				await loadData(true);
 			} else {
@@ -452,7 +430,7 @@
 			await navigator.clipboard.writeText(refId);
 			copiedId = reqId;
 			toast.success(
-				i18n.isBangla ? `TrxID কপি হয়েছে: ${refId}` : `Copied TrxID: ${refId}`
+				t('ui_copied_trxid', { p0: refId })
 			);
 			setTimeout(() => {
 				if (copiedId === reqId) copiedId = null;
@@ -575,9 +553,7 @@
 							{t('cash_deposit_required_first')}
 						</p>
 						<p class="text-xs text-amber-600 dark:text-amber-400 mt-0.5">
-							{i18n.isBangla
-								? `আপনার কাছে প্ল্যাটফর্মের ৳${Math.round(depositRequiredPaisa / 100)} টাকা আছে। ক্যাশআউটের আগে এই টাকা হাবে জমা দিন।`
-								: `You are holding ৳${Math.round(depositRequiredPaisa / 100)} of platform cash. Deposit it at a hub before cashout.`}
+							{t('ui_you_are_holding_of_platform_cash_deposit_i', { p0: Math.round(depositRequiredPaisa / 100) })}
 						</p>
 					</div>
 				</div>
@@ -585,9 +561,7 @@
 				<div class="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-4 py-3 flex items-start gap-3">
 					<svg class="w-5 h-5 text-slate-400 shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path stroke-linecap="round" stroke-linejoin="round" d="M12 16v-4m0-4h.01"/></svg>
 					<p class="text-xs text-slate-600 dark:text-slate-400">
-						{i18n.isBangla
-							? `সর্বনিম্ন ক্যাশআউট পরিমাণ ৳${Math.round(minCashoutPaisa / 100)}। আরো ডেলিভারি করুন এবং ব্যালেন্স বাড়লে ক্যাশআউট করা যাবে।`
-							: `Minimum cashout is ৳${Math.round(minCashoutPaisa / 100)}. Complete more deliveries to reach the minimum.`}
+						{t('ui_minimum_cashout_is_complete_more_deliverie', { p0: Math.round(minCashoutPaisa / 100) })}
 					</p>
 				</div>
 			{/if}

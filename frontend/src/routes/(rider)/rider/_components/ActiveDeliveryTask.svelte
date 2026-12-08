@@ -181,9 +181,7 @@
       );
       if (res.success) {
         toast.success(
-          i18n.isBangla
-            ? `ডেলিভারি সময় +${extraMinutes} মিনিট বৃদ্ধি করা হয়েছে!`
-            : `Delivery time extended by +${extraMinutes} minutes!`,
+          t('ui_delivery_time_extended_by_minutes', { p0: extraMinutes }),
         );
         activeOrder.eta_extended_minutes =
           (activeOrder.eta_extended_minutes || 0) + Number(extraMinutes);
@@ -234,9 +232,7 @@
       );
       if (res.success) {
         toast.success(
-          i18n.isBangla
-            ? `অ্যালার্ট সময় ${mins} মিনিট নির্ধারণ করা হয়েছে`
-            : `Alert threshold set to ${mins} minutes before arrival`,
+          t('ui_alert_threshold_set_to_minutes_before_arri', { p0: mins }),
         );
         activeOrder.arrival_alert_minutes = mins;
       }
@@ -356,9 +352,7 @@
   function handleScannedOtp(otp: string) {
     currentOtp = otp;
     toast.success(
-      i18n.isBangla
-        ? `QR কোড স্ক্যান সফল! ওটিপি: ${otp}`
-        : `QR scanned successfully! OTP: ${otp}`,
+      t('ui_qr_scanned_successfully_otp', { p0: otp }),
     );
     closeQrScanner();
     setTimeout(() => {
@@ -791,9 +785,7 @@
               {#if activeOrder.arrival_alert_sent_at}
                 {t("customer_notified_to_be_ready_for_arrival")}
               {:else}
-                {i18n.isBangla
-                  ? `স্বয়ংক্রিয়ভাবে ${activeOrder.arrival_alert_minutes || 5} মিনিট আগে যাবে, অথবা এখনই জানান:`
-                  : `Auto-triggers ${activeOrder.arrival_alert_minutes || 5}m before arrival, or notify now:`}
+                {t('ui_auto_triggers_m_before_arrival_or_notify_n', { p0: activeOrder.arrival_alert_minutes || 5 })}
               {/if}
             </p>
           </div>

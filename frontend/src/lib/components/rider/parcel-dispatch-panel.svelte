@@ -161,9 +161,7 @@
 					toast.success(t('parcel_marked_as_in_transit'));
 				} else if (status === 'delivered') {
 					toast.success(
-						i18n.isBangla
-							? `পার্সেল ডেলিভারি সম্পন্ন! ${formatBDT(parcel.delivery_fee)} আপনার আয়ে যুক্ত হয়েছে।`
-							: `Parcel delivered! ${formatBDT(parcel.delivery_fee)} added to your earnings.`
+						t('ui_parcel_delivered_added_to_your_earnings', { p0: formatBDT(parcel.delivery_fee) })
 					);
 					otpInputs[parcel.id] = '';
 				} else {

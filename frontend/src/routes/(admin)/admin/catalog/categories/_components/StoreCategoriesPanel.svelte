@@ -485,9 +485,7 @@
           class="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]"
         >
           <option value="ALL">
-            {isBn
-              ? `সব স্টোর একসাথে (${formatNumber(stores.length)}টি স্টোর)`
-              : `All Stores (${stores.length})`}
+            {t('ui_all_stores_2', { p0: stores.length })}
           </option>
           {#each stores as st (st.id)}
             <option value={st.id}>{st.business_name}</option>
@@ -580,9 +578,7 @@
     {#if emptyCount > 0}
       <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
         <span class="text-slate-500 dark:text-slate-400">
-          {isBn
-            ? `${formatNumber(emptyCount)}টি ক্যাটাগরিতে এখনো কোনো পণ্য যুক্ত নেই`
-            : `${emptyCount} categories currently have 0 products`}
+          {t('ui_categories_currently_have_0_products', { p0: emptyCount })}
         </span>
         <button
           type="button"
@@ -765,7 +761,7 @@
                             variant="outline"
                             class="text-[10px] px-1.5 py-0 font-semibold text-slate-500"
                           >
-                            {isBn ? `লেভেল ${row.depth + 1}` : `L${row.depth + 1}`}
+                            {t('ui_l', { p0: row.depth + 1 })}
                           </Badge>
                         {/if}
                         {#if row.hasChildren && !row.isOpen}
@@ -999,16 +995,12 @@
         </p>
         {#if deleteChildrenCount > 0}
           <p class="text-sky-700 dark:text-sky-300 font-semibold">
-            {isBn
-              ? `এর অধীনে থাকা ${formatNumber(deleteChildrenCount)}টি সাব-ক্যাটাগরি মুছবে না — সেগুলো স্বয়ংক্রিয়ভাবে এক ধাপ উপরে উঠে যাবে।`
-              : `Its ${deleteChildrenCount} sub-categories will safely move up one level without being deleted.`}
+            {t('ui_its_sub_categories_will_safely_move_up_one', { p0: deleteChildrenCount })}
           </p>
         {/if}
         {#if deleteProductsCount > 0}
           <p class="text-amber-700 dark:text-amber-300 font-semibold">
-            {isBn
-              ? `সংযুক্ত ${formatNumber(deleteProductsCount)}টি পণ্য নিরাপদে আনক্যাটাগরাইজড অবস্থায় থাকবে।`
-              : `${deleteProductsCount} linked products will remain safe as uncategorized items.`}
+            {t('ui_linked_products_will_remain_safe_as_uncate', { p0: deleteProductsCount })}
           </p>
         {/if}
       </AlertDialog.Description>

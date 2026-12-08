@@ -318,11 +318,11 @@
 		const diff = Date.now() - new Date(timestamp).getTime();
 		const mins = Math.floor(diff / 60000);
 		if (mins < 1) return t('admin_courier_just_now');
-		if (mins < 60) return i18n.isBangla ? `${formatNumber(mins)} মিনিট আগে` : `${mins}m ago`;
+		if (mins < 60) return t('ui_m_ago', { p0: mins });
 		const hours = Math.floor(mins / 60);
-		if (hours < 24) return i18n.isBangla ? `${formatNumber(hours)} ঘণ্টা আগে` : `${hours}h ago`;
+		if (hours < 24) return t('ui_h_ago_2', { p0: hours });
 		const days = Math.floor(hours / 24);
-		return i18n.isBangla ? `${formatNumber(days)} দিন আগে` : `${days}d ago`;
+		return t('ui_d_ago', { p0: days });
 	}
 
 	onMount(() => {

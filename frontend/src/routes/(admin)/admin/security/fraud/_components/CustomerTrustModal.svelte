@@ -148,9 +148,7 @@
 							{/if}
 						</div>
 						<p class="text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
-							{isBn
-								? `এই গ্রাহকের বিরুদ্ধে পূর্বে ${profile.fraud_alerts}টি ফ্রড অ্যালার্ট রেকর্ড হয়েছে। মেম্বারশিপ তারিখ: ${fmtDate(profile.member_since)}`
-								: `Recorded ${profile.fraud_alerts} previous fraud alert(s). Member since ${fmtDate(profile.member_since)}.`}
+							{t('ui_recorded_previous_fraud_alert_s_member_sin', { p0: profile.fraud_alerts, p1: fmtDate(profile.member_since) })}
 						</p>
 					</div>
 				{:else}

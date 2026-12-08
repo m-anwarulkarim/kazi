@@ -212,8 +212,8 @@
 				policy.is_allowed = nextAllowed;
 				toast.success(
 					nextAllowed
-						? (i18n.isBangla ? `${policy.bot_name} এখন অনুমোদিত` : `${policy.bot_name} is now allowed`)
-						: (i18n.isBangla ? `${policy.bot_name} এজ ফায়ারওয়ালে ব্লক করা হয়েছে` : `${policy.bot_name} is now blocked at edge`)
+						? (t('ui_is_now_allowed', { p0: policy.bot_name }))
+						: (t('ui_is_now_blocked_at_edge', { p0: policy.bot_name }))
 				);
 			} else {
 				toast.error(res.message || (t('failed_to_update_policy')));
@@ -233,9 +233,7 @@
 				const res = await api.delete(`/admin/security/blocked-ips/by-ip?ip=${encodeURIComponent(bot.ip_address)}`);
 				if (res.success) {
 					toast.success(
-						i18n.isBangla
-							? `বট আইপি (${bot.ip_address}) আনব্লক করা হয়েছে`
-							: `Bot IP (${bot.ip_address}) unblocked successfully`
+						t('ui_bot_ip_unblocked_successfully', { p0: bot.ip_address })
 					);
 					await loadData();
 				} else {
@@ -249,9 +247,7 @@
 				});
 				if (res.success) {
 					toast.success(
-						i18n.isBangla
-							? `বট আইপি (${bot.ip_address}) ব্লক করা হয়েছে`
-							: `Bot IP (${bot.ip_address}) blocked successfully`
+						t('ui_bot_ip_blocked_successfully', { p0: bot.ip_address })
 					);
 					await loadData();
 				} else {
@@ -294,9 +290,9 @@
 		const now = new Date();
 		const diffMins = Math.floor((now.getTime() - d.getTime()) / 60000);
 		if (diffMins < 1) return t('admin_courier_just_now');
-		if (diffMins < 60) return i18n.isBangla ? `${formatNumber(diffMins)} মিনিট আগে` : `${diffMins}m ago`;
+		if (diffMins < 60) return t('ui_m_ago', { p0: diffMins });
 		const diffHrs = Math.floor(diffMins / 60);
-		if (diffHrs < 24) return i18n.isBangla ? `${formatNumber(diffHrs)} ঘণ্টা আগে` : `${diffHrs}h ago`;
+		if (diffHrs < 24) return t('ui_h_ago_2', { p0: diffHrs });
 		return d.toLocaleDateString(i18n.isBangla ? 'bn-BD' : 'en-US', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 	}
 
@@ -388,9 +384,7 @@
 			</div>
 			<div class="text-3xl font-black text-slate-900 mt-3 font-mono">{formatNumber(metrics.total_visits)}</div>
 			<div class="text-[11px] text-slate-400 mt-1">
-				{i18n.isBangla
-					? `${formatNumber(metrics.allowed_visits)} অনুমোদিত • ${formatNumber(metrics.blocked_visits)} ব্লকড`
-					: `${formatNumber(metrics.allowed_visits)} allowed • ${formatNumber(metrics.blocked_visits)} blocked`}
+				{t('ui_allowed_blocked', { p0: metrics.allowed_visits, p1: metrics.blocked_visits })}
 			</div>
 		</div>
 

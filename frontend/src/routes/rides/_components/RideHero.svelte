@@ -62,7 +62,7 @@
         heroSearchQuery = text;
         showHeroSuggestions = true;
         handleHeroSearchInput(text);
-        toast.success(isBn ? `"${text}" পেয়েছি!` : `Heard "${text}"!`);
+        toast.success(t('ui_heard', { p0: text }));
       },
       onError: (code, detail) => {
         isListeningHero = false;
@@ -219,7 +219,7 @@
 						{:else}
 							<div class="px-3 py-2 border-b border-slate-100 mb-2.5">
 								<span class="suggestion-header-text text-[11px] font-extrabold uppercase tracking-wider text-slate-600">
-									{isBn ? `${country.current.name}-এর জনপ্রিয় গন্তব্য` : `Popular destinations in ${country.current.name}`}
+									{t('ui_popular_destinations_in', { p0: country.current.name })}
 								</span>
 							</div>
 							<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">

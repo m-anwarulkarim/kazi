@@ -63,7 +63,7 @@
 			</span>
 		</div>
 		<div class="text-[10px] text-slate-400 mt-1">
-			{isBn ? `গত ৩০ দিনে মোট ${formatNumber(total30d)}টি` : `${formatNumber(total30d)} in last 30 days`}
+			{t('ui_in_last_30_days', { p0: total30d })}
 		</div>
 	</button>
 

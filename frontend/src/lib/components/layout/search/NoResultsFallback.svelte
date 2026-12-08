@@ -81,7 +81,7 @@
 								<Search class="h-6 w-6" strokeWidth={1.8} aria-hidden="true" />
 							</div>
 							<h3 class="text-sm font-bold text-slate-800 dark:text-white">
-								{i18n.isBangla ? `"${searchQuery}" এর জন্য কিছু পাওয়া যায়নি` : `No results found for "${searchQuery}"`}
+								{t('ui_no_results_found_for', { p0: searchQuery })}
 							</h3>
 							<p class="text-xs text-slate-400">
 								{t('it_may_not_be_available_in_your_area_view_all_matc')}
@@ -95,7 +95,7 @@
 									class="w-full py-2.5 px-4 rounded-xl bg-[#00EB79] hover:bg-[#00d66c] text-[#081C15] font-black text-xs sm:text-sm flex items-center justify-center gap-2 shadow-md shadow-[#00EB79]/20 transition-all cursor-pointer"
 								>
 									<Search class="w-4 h-4" />
-									<span>{i18n.isBangla ? `"${searchQuery}" এর সম্পূর্ণ সার্চ পেজে যান` : `View all results for "${searchQuery}"`}</span>
+									<span>{t('ui_view_all_results_for', { p0: searchQuery })}</span>
 									<ArrowRight class="w-4 h-4" />
 								</button>
 							</div>

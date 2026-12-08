@@ -34,7 +34,7 @@
     </div>
     <div class="detail-row">
       <Clock class="h-4 w-4" strokeWidth={2} aria-hidden="true" />
-      <span>{i18n.isBangla ? `আনুমানিক সময়: ${estimatedTime} মিনিট` : `Estimated Time: ${estimatedTime} mins`}</span>
+      <span>{t('ui_estimated_time_mins', { p0: estimatedTime })}</span>
     </div>
   </div>
   <a href="/orders" class="track-btn"><MapPin class="h-4 w-4" strokeWidth={2} aria-hidden="true" /> {t('ui_track_order')}</a>

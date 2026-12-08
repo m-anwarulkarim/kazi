@@ -255,7 +255,7 @@
 			[]
 		);
 		if (ok) {
-			toast.success(isBn ? `"${p.name}" কার্টে যোগ হয়েছে!` : `"${p.name}" added to cart!`);
+			toast.success(t('ui_added_to_cart_2', { p0: p.name }));
 		}
 	}
 
@@ -716,7 +716,7 @@
 								<div class="absolute top-3 left-3 flex items-center gap-1.5 pointer-events-none">
 									<Badge class="bg-black/65 backdrop-blur-md text-white border-0 text-[10px] font-bold">
 										<Clock class="w-3 h-3 text-emerald-400 mr-1" />
-										{isBn ? `${st.prep_time_avg || 20} মিনিট` : `${st.prep_time_avg || 20} min`}
+										{t('ui_min', { p0: st.prep_time_avg || 20 })}
 									</Badge>
 									{#if st.distance_km != null && Number.isFinite(Number(st.distance_km))}
 										<Badge class="bg-black/55 backdrop-blur-md text-white border-0 text-[10px] font-bold">
@@ -764,7 +764,7 @@
 								<div class="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-white/10 text-[11px]">
 									<span class="text-emerald-600 dark:text-emerald-400 font-semibold flex items-center gap-1">
 										<Clock class="w-3 h-3" />
-										{isBn ? `${st.prep_time_avg || 20} মিনিটে ডেলিভারি` : `${st.prep_time_avg || 20} min delivery`}
+										{t('ui_min_delivery', { p0: st.prep_time_avg || 20 })}
 									</span>
 									<span class="font-bold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1 group-hover:text-[#00EB79] transition-colors">
 										{t('ui_visit_store')}

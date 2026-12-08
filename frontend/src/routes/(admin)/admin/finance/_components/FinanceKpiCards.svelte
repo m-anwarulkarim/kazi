@@ -82,7 +82,7 @@
 				{formatTaka(summary?.pending_settlements)}
 			</p>
 			<p class="text-[11px] font-semibold text-amber-700/90 dark:text-amber-400/80 mt-1">
-				{i18n.isBangla ? `${pendingSettlementCount}টি রিকোয়েস্ট অপেক্ষমাণ` : `${pendingSettlementCount} request(s) awaiting`}
+				{t('ui_request_s_awaiting', { p0: pendingSettlementCount })}
 			</p>
 		</button>
 
@@ -105,7 +105,7 @@
 				{formatTaka(summary?.pending_driver_cashouts)}
 			</p>
 			<p class="text-[11px] font-semibold text-orange-700/90 dark:text-orange-400/80 mt-1">
-				{i18n.isBangla ? `${pendingCashoutCount}টি ক্যাশআউট অপেক্ষমাণ` : `${pendingCashoutCount} cashout(s) awaiting`}
+				{t('ui_cashout_s_awaiting', { p0: pendingCashoutCount })}
 			</p>
 		</button>
 

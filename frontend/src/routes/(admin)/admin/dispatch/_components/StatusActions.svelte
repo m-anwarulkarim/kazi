@@ -32,7 +32,7 @@
 			variant="outline"
 			href="{dispatchBase()}/{kind}/{item.id}"
 			class="{btn} font-bold cursor-pointer"
-			aria-label={isBn ? `${ref} — বিস্তারিত` : `${ref} — details`}
+			aria-label={t('ui_details', { p0: ref })}
 		>
 			<PanelRight class={icon} />
 			<span class="ml-1">{t('ref_btn_view')}</span>
@@ -59,7 +59,7 @@
 			onclick={() => actions.requestCancel(kind, item)}
 			disabled={busy}
 			class="{btn} border-rose-200 text-rose-600 hover:bg-rose-50 dark:border-rose-900 dark:text-rose-400 dark:hover:bg-rose-950/60 font-bold cursor-pointer"
-			aria-label={isBn ? `${ref} — বাতিল করুন` : `${ref} — cancel`}
+			aria-label={t('ui_cancel_3', { p0: ref })}
 			title={t('cancel')}
 		>
 			<XCircle class={icon} />

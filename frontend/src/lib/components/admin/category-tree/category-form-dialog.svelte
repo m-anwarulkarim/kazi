@@ -54,10 +54,10 @@
 	);
 	const title = $derived(
 		mode === 'edit'
-			? isBn ? `${entityLabel} এডিট` : `Edit ${entityLabel}`
+			? t('ui_edit', { p0: entityLabel })
 			: values.parent_id
 				? t('ui_new_sub_category')
-				: isBn ? `নতুন ${entityLabel}` : `New ${entityLabel}`
+				: t('ui_new_3', { p0: entityLabel })
 	);
 </script>
 
@@ -67,7 +67,7 @@
 			<Dialog.Title>{title}</Dialog.Title>
 			<Dialog.Description>
 				{values.parent_id
-					? isBn ? `"${parentLabel}"-এর নিচে যোগ হবে।` : `Will be added under "${parentLabel}".`
+					? t('ui_will_be_added_under', { p0: parentLabel })
 					: t('ui_added_at_the_top_level_pick_a_parent_to_ma')}
 			</Dialog.Description>
 		</Dialog.Header>

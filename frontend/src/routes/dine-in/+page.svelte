@@ -324,7 +324,7 @@
 								<div class="flex items-center justify-between pt-1">
 									<div class="flex items-center gap-3 text-[11px] text-slate-400">
 										{#if r.table_count}<span class="flex items-center gap-0.5"><UtensilsCrossed class="w-3 h-3" />{r.table_count} tables</span>{/if}
-										{#if r.max_party_size}<span class="flex items-center gap-0.5"><Users class="w-3 h-3" />{isBn ? `${r.max_party_size} জন` : `Up to ${r.max_party_size}`}</span>{/if}
+										{#if r.max_party_size}<span class="flex items-center gap-0.5"><Users class="w-3 h-3" />{t('ui_up_to_3', { p0: r.max_party_size })}</span>{/if}
 									</div>
 									{#if r.available_slots === 0 && r.has_floor_plan}
 										<button

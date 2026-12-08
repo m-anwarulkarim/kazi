@@ -118,7 +118,7 @@
     {:else if dishes.length > 0}
       <div class="space-y-2">
         <p class="text-xs font-bold text-slate-700 dark:text-slate-300">
-          {isBn ? `ম্যাচিং ডিশ (${dishes.length}টি):` : `Matching Dishes (${dishes.length}):`}
+          {t('ui_matching_dishes', { p0: dishes.length })}
         </p>
         <div class="flex gap-3 overflow-x-auto no-scrollbar pb-1">
           {#each dishes.slice(0, 16) as dish (dish.id)}
@@ -224,7 +224,7 @@
           onclick={() => (mobileSheetOpen = false)}
           class="flex-1 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-bold"
         >
-          {isBn ? `দেখুন (${dishes.length})` : `Show (${dishes.length})`}
+          {t('ui_show_2', { p0: dishes.length })}
         </button>
       </div>
     </div>

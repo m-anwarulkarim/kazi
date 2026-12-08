@@ -345,9 +345,7 @@
 
 			if (succeededList.length > 0 && failedList.length === 0) {
 				toast.success(
-					i18n.isBangla
-						? `${formatNumber(succeededList.length)}টি অর্ডার সফলভাবে কনফার্ম হয়েছে`
-						: `${succeededList.length} order(s) confirmed successfully`
+					t('ui_order_s_confirmed_successfully', { p0: succeededList.length })
 				);
 			} else if (succeededList.length > 0 && failedList.length > 0) {
 				const failedDetails = failedList
@@ -355,9 +353,7 @@
 					.map((f) => `#${f.num}: ${f.reason}`)
 					.join('; ');
 				toast.warning(
-					i18n.isBangla
-						? `${formatNumber(succeededList.length)}টি কনফার্ম হয়েছে, ${formatNumber(failedList.length)}টি ব্যর্থ (${failedDetails})`
-						: `${succeededList.length} confirmed, ${failedList.length} failed (${failedDetails})`
+					t('ui_confirmed_failed', { p0: succeededList.length, p1: failedList.length, p2: failedDetails })
 				);
 			} else {
 				const failedDetails = failedList
@@ -365,9 +361,7 @@
 					.map((f) => `#${f.num}: ${f.reason}`)
 					.join('; ');
 				toast.error(
-					i18n.isBangla
-						? `সবগুলো অর্ডার কনফার্ম ব্যর্থ হয়েছে (${failedDetails})`
-						: `All orders failed to confirm (${failedDetails})`
+					t('ui_all_orders_failed_to_confirm', { p0: failedDetails })
 				);
 			}
 			selectedIds = [];

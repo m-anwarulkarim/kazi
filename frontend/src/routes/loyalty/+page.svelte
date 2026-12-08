@@ -121,7 +121,7 @@
 		try {
 			const res = await api.post('/loyalty/redeem', { points: pts });
 			if (res.success) {
-				toast.success(isBn ? `${pts} পয়েন্ট রিডিম হয়েছে!` : `${pts} points redeemed!`);
+				toast.success(t('ui_points_redeemed', { p0: pts }));
 				redeemAmount = '';
 				await loadData();
 			} else {
@@ -271,9 +271,7 @@
 							<div class="flex justify-between text-xs font-semibold">
 								<span>
 									{#if overview.next_tier_name}
-										{isBn
-											? `পরবর্তী টায়ার: ${overview.next_tier_name} (${overview.next_tier_min_points.toLocaleString()} pts)`
-											: `Next Tier: ${overview.next_tier_name} (${overview.next_tier_min_points.toLocaleString()} pts)`}
+										{t('ui_next_tier_pts', { p0: overview.next_tier_name, p1: overview.next_tier_min_points.toLocaleString() })}
 									{:else}
 										{t('ui_top_tier_unlocked')}
 									{/if}

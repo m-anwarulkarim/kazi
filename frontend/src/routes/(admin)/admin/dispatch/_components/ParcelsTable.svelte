@@ -66,7 +66,7 @@
 					<td class="py-3 px-3 align-top max-w-[200px]">
 						<div class="font-bold text-slate-900 dark:text-white truncate">{p.sender_name}</div>
 						{#if p.sender_phone}
-							<a href="tel:{p.sender_phone}" class="text-[10px] font-mono text-[#5B4DFF] dark:text-indigo-400 hover:underline inline-flex items-center gap-0.5" aria-label={isBn ? `প্রেরক ${p.sender_name}-কে কল করুন` : `Call sender ${p.sender_name}`}>
+							<a href="tel:{p.sender_phone}" class="text-[10px] font-mono text-[#5B4DFF] dark:text-indigo-400 hover:underline inline-flex items-center gap-0.5" aria-label={t('ui_call_sender', { p0: p.sender_name })}>
 								<Phone class="w-2.5 h-2.5" />{p.sender_phone}
 							</a>
 						{/if}
@@ -76,7 +76,7 @@
 					<td class="py-3 px-3 align-top max-w-[200px]">
 						<div class="font-bold text-slate-900 dark:text-white truncate">{p.receiver_name}</div>
 						{#if p.receiver_phone}
-							<a href="tel:{p.receiver_phone}" class="text-[10px] font-mono text-[#5B4DFF] dark:text-indigo-400 hover:underline inline-flex items-center gap-0.5" aria-label={isBn ? `প্রাপক ${p.receiver_name}-কে কল করুন` : `Call receiver ${p.receiver_name}`}>
+							<a href="tel:{p.receiver_phone}" class="text-[10px] font-mono text-[#5B4DFF] dark:text-indigo-400 hover:underline inline-flex items-center gap-0.5" aria-label={t('ui_call_receiver', { p0: p.receiver_name })}>
 								<Phone class="w-2.5 h-2.5" />{p.receiver_phone}
 							</a>
 						{/if}

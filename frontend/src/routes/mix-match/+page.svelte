@@ -218,7 +218,7 @@
 				<CardContent class="p-5 space-y-3">
 					<div class="flex items-center justify-between">
 						<span class="text-xs font-black uppercase tracking-wider text-[#5B4DFF]">
-							{isBn ? `স্টপ #${idx + 1}` : `Stop #${idx + 1}`} · {stop.kind === 'registered' ? (t('ui_registered_store')) : (t('ui_local_stop_google_maps'))}
+							{t('ui_stop', { p0: idx + 1 })} · {stop.kind === 'registered' ? (t('ui_registered_store')) : (t('ui_local_stop_google_maps'))}
 						</span>
 						{#if stops.length > 1}
 							<button type="button" onclick={() => removeStop(stop.id)} class="text-rose-600 hover:bg-rose-50 p-1.5 rounded-lg cursor-pointer">

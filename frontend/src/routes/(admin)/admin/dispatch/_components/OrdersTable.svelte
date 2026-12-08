@@ -62,7 +62,7 @@
 						<div class="text-[10px] text-slate-600 dark:text-slate-400 mt-0.5 flex items-center gap-1">
 							<span class="font-medium text-slate-800 dark:text-slate-200">{o.customer_name}</span>
 							{#if o.customer_phone}
-								<a href="tel:{o.customer_phone}" class="text-[#5B4DFF] dark:text-indigo-400 hover:underline font-mono inline-flex items-center gap-0.5" aria-label={isBn ? `${o.customer_name}-কে কল করুন` : `Call ${o.customer_name}`}>
+								<a href="tel:{o.customer_phone}" class="text-[#5B4DFF] dark:text-indigo-400 hover:underline font-mono inline-flex items-center gap-0.5" aria-label={t('ui_call_3', { p0: o.customer_name })}>
 									<Phone class="w-2.5 h-2.5" />{o.customer_phone}
 								</a>
 							{/if}

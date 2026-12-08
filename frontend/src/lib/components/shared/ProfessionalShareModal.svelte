@@ -47,7 +47,7 @@
 		try {
 			await navigator.clipboard.writeText(referralCode);
 			copiedCode = true;
-			toast.success(isBn ? `রেফারেল কোড কপি হয়েছে: ${referralCode}` : `Referral code copied: ${referralCode}`);
+			toast.success(t('ui_referral_code_copied', { p0: referralCode }));
 			setTimeout(() => {
 				copiedCode = false;
 			}, 2500);

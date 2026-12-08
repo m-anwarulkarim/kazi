@@ -372,9 +372,7 @@
         <span class="font-bold">{deleteTarget?.name}</span>
         {t('ui_will_be_removed_for_good')}
         {#if deleteChildren > 0}
-          {isBn
-            ? ` এর ${deleteChildren}টি সাব-ক্যাটাগরি মুছবে না; সেগুলো এক ধাপ উপরে উঠে যাবে।`
-            : ` Its ${deleteChildren} sub-categories are not deleted; they move up one level.`}
+          {t('ui_its_sub_categories_are_not_deleted_they_mo', { p0: deleteChildren })}
         {/if}
         {#if (deleteTarget?.store_count ?? 0) > 0}
           {isBn ? ` ${deleteTarget?.store_count}টি স্টোরের সাথে এর লিংক খুলে যাবে।` : ` ${deleteTarget?.store_count} stores will be unlinked from it.`}

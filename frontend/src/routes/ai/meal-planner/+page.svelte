@@ -34,7 +34,7 @@
 
 	function addSuggested(p: any) {
 		cart.addItem(p.merchant_id, p.merchant_name || 'Kazi Kitchen', { id: p.id, name: p.name, price: p.price_bdt }, 1, []);
-		toast.success(i18n.isBangla ? `"${p.name}" কার্টে যোগ হয়েছে!` : `"${p.name}" added to cart!`);
+		toast.success(t('ui_added_to_cart_2', { p0: p.name }));
 	}
 </script>
 
@@ -110,7 +110,7 @@
 	{#if plan}
 		<Card class="rounded-3xl border-slate-200/80 dark:border-slate-800">
 			<CardContent class="p-6 space-y-3">
-				<Badge class="bg-violet-100 text-[#00EB79] font-bold"><Sparkles class="w-3 h-3 mr-1" /> {i18n.isBangla ? `${plan.days} দিনের কাস্টমাইজড প্ল্যান` : `${plan.days}-Day Customized Plan`}</Badge>
+				<Badge class="bg-violet-100 text-[#00EB79] font-bold"><Sparkles class="w-3 h-3 mr-1" /> {t('ui_day_customized_plan', { p0: plan.days })}</Badge>
 				<p class="text-sm text-slate-800 dark:text-slate-200 whitespace-pre-line leading-relaxed">{plan.summary}</p>
 			</CardContent>
 		</Card>

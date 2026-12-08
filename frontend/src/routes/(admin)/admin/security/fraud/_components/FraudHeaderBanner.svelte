@@ -54,7 +54,7 @@
 							class="bg-emerald-100 text-emerald-800 border border-emerald-200 dark:bg-emerald-950/70 dark:text-emerald-300 dark:border-emerald-800/80 text-[11px] font-bold inline-flex items-center gap-1"
 						>
 							<TrendingUp class="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
-							<span>{isBn ? `৳${lossPrevented.toLocaleString()} ক্ষতি প্রতিরোধ` : `৳${lossPrevented.toLocaleString()} Saved`}</span>
+							<span>{t('ui_saved_2', { p0: lossPrevented.toLocaleString() })}</span>
 						</Badge>
 					{/if}
 				</div>

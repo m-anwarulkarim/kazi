@@ -497,7 +497,7 @@
 									<p class="text-xs font-bold text-slate-900 truncate">{c.pathLabel}</p>
 									{#if c.depth > 0}
 										<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200/80">
-											{i18n.isBangla ? `সাব • L${c.depth + 1}` : `Sub • L${c.depth + 1}`}
+											{t('ui_sub_l', { p0: c.depth + 1 })}
 										</span>
 									{/if}
 								</div>
@@ -582,12 +582,12 @@
 			<h2 class="text-sm font-black text-slate-900">{t('ui_pricing_stock_preparation')}</h2>
 			<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
 				<div>
-					<label for="pf-price" class={labelCls}>{i18n.isBangla ? `বিক্রয় মূল্য (${currSymbol} ${currCode}) *` : `Selling Price (${currSymbol} ${currCode}) *`}</label>
+					<label for="pf-price" class={labelCls}>{t('ui_selling_price', { p0: currSymbol, p1: currCode })}</label>
 					<input id="pf-price" type="number" min="0.01" step="0.01" bind:value={form.price} class="{inputCls} font-mono" />
 				</div>
 				<div>
 					<div class="flex items-center justify-between gap-2 mb-1">
-						<label for="pf-compare" class="text-xs font-bold text-slate-700">{i18n.isBangla ? `পূর্বের / কম্পেয়ার মূল্য (${currSymbol}, ঐচ্ছিক)` : `Original / Compare-at Price (${currSymbol}, optional)`}</label>
+						<label for="pf-compare" class="text-xs font-bold text-slate-700">{t('ui_original_compare_at_price_optional', { p0: currSymbol })}</label>
 						{#if discountPercent > 0}
 							<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-black tracking-wide">
 								{discountPercent}% OFF

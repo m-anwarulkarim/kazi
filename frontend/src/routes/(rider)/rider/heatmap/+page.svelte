@@ -100,9 +100,7 @@
 
 	let lastUpdatedLabel = $derived(
 		lastUpdated
-			? i18n.isBangla
-				? `${Math.floor((Date.now() - lastUpdated.getTime()) / 1000)} সেকেন্ড আগে`
-				: `${Math.floor((Date.now() - lastUpdated.getTime()) / 1000)}s ago`
+			? t('ui_s_ago', { p0: Math.floor((Date.now() - lastUpdated.getTime()) / 1000) })
 			: ''
 	);
 

@@ -228,7 +228,7 @@
 				data = res.data;
 				syncConfigForm(res.data.config);
 				if (forceRefresh) {
-					toast.success(isBn ? `${selectedCity.label}-এর লাইভ আবহাওয়া আপডেট হয়েছে` : `Live weather updated for ${selectedCity.label}`);
+					toast.success(t('ui_live_weather_updated_for', { p0: selectedCity.label }));
 				}
 			} else {
 				toast.error(res.error || (t('failed_to_load_smart_trigger_data')));
@@ -582,7 +582,7 @@
 						<p class="text-xs font-bold text-slate-500">{t('reachable_users_eligible')}</p>
 						<p class="text-2xl font-black text-slate-900 mt-1">{eligibleUsersCount}</p>
 						<p class="text-[11px] text-emerald-600 font-semibold mt-0.5">
-							{t('profiles')}{data.stats.profiles_count} · {isBn ? `অপ্ট-ইন: ${data.stats.opted_in_count} জন` : `Opted In: ${data.stats.opted_in_count}`}
+							{t('profiles')}{data.stats.profiles_count} · {t('ui_opted_in', { p0: data.stats.opted_in_count })}
 						</p>
 					</div>
 					<div class="w-11 h-11 rounded-2xl bg-violet-50 text-[#5B4DFF] flex items-center justify-center">
@@ -596,7 +596,7 @@
 					<div>
 						<p class="text-xs font-bold text-slate-500">{t('7day_food_searches')}</p>
 						<p class="text-2xl font-black text-slate-900 mt-1">{data.stats.searches_7d}</p>
-						<p class="text-[11px] text-slate-500 mt-0.5">{isBn ? `মোট সিগন্যাল: ${data.stats.events_7d}` : `Total Signals: ${data.stats.events_7d}`}</p>
+						<p class="text-[11px] text-slate-500 mt-0.5">{t('ui_total_signals', { p0: data.stats.events_7d })}</p>
 					</div>
 					<div class="w-11 h-11 rounded-2xl bg-sky-50 text-sky-600 flex items-center justify-center">
 						<Search class="w-5 h-5" />
@@ -609,7 +609,7 @@
 					<div>
 						<p class="text-xs font-bold text-slate-500">{t('todays_smart_alerts')}</p>
 						<p class="text-2xl font-black text-emerald-600 mt-1">{data.stats.smart_notifs_today}</p>
-						<p class="text-[11px] text-slate-500 mt-0.5">{isBn ? `সর্বমোট: ${data.stats.smart_notifs_total}` : `Total Sent: ${data.stats.smart_notifs_total}`}</p>
+						<p class="text-[11px] text-slate-500 mt-0.5">{t('ui_total_sent', { p0: data.stats.smart_notifs_total })}</p>
 					</div>
 					<div class="w-11 h-11 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
 						<Bell class="w-5 h-5" />
@@ -700,7 +700,7 @@
 								: 'bg-white border-slate-200 text-slate-600'}"
 						>
 							<Megaphone class="w-3.5 h-3.5 shrink-0" />
-							<span>{isBn ? `সব রিচেবল ইউজারে পাঠান (${eligibleUsersCount} জন)` : `Broadcast to all reachable users (${eligibleUsersCount})`}</span>
+							<span>{t('ui_broadcast_to_all_reachable_users', { p0: eligibleUsersCount })}</span>
 						</button>
 					</div>
 
@@ -726,10 +726,10 @@
 								<CheckCircle2 class="w-4 h-4" />
 								{#if typeof lastPreview.sent_count === 'number'}
 									<span>
-										{isBn ? `ব্রডকাস্ট সম্পন্ন! মূল্যায়ন: ${lastPreview.users_evaluated} জন · পাঠানো হয়েছে: ${lastPreview.sent_count} জন` : `Broadcast completed! Evaluated: ${lastPreview.users_evaluated} · Sent: ${lastPreview.sent_count}`}
+										{t('ui_broadcast_completed_evaluated_sent', { p0: lastPreview.users_evaluated, p1: lastPreview.sent_count })}
 									</span>
 								{:else}
-									<span>{isBn ? `লাইভ নোটিফিকেশন ডেলিভার্ড! (ম্যাচড খাবার: ${lastPreview.matched_food})` : `Live notification delivered! (Matched: ${lastPreview.matched_food})`}</span>
+									<span>{t('ui_live_notification_delivered_matched', { p0: lastPreview.matched_food })}</span>
 								{/if}
 							</div>
 							{#if lastPreview.title}

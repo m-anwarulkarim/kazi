@@ -222,9 +222,9 @@ export function timeAgo(iso: string | undefined, isBn: boolean): string {
 	const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
 	if (diffSec < 60) return t('admin_courier_just_now');
 	const diffMin = Math.floor(diffSec / 60);
-	if (diffMin < 60) return isBn ? `${formatNumber(diffMin)} মি. আগে` : `${diffMin}m ago`;
+	if (diffMin < 60) return t('ui_m_ago_2', { p0: diffMin });
 	const diffHr = Math.floor(diffMin / 60);
-	if (diffHr < 24) return isBn ? `${formatNumber(diffHr)} ঘণ্টা আগে` : `${diffHr}h ago`;
+	if (diffHr < 24) return t('ui_h_ago_2', { p0: diffHr });
 	const diffDay = Math.floor(diffHr / 24);
-	return isBn ? `${formatNumber(diffDay)} দিন আগে` : `${diffDay}d ago`;
+	return t('ui_d_ago', { p0: diffDay });
 }

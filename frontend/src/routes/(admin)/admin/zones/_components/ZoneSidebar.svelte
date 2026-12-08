@@ -31,7 +31,7 @@
 	<div class="space-y-2 border-b border-slate-100 p-3 dark:border-slate-800">
 		<div class="flex items-center justify-between gap-2">
 			<span class="text-xs font-bold tracking-wide text-slate-500 uppercase dark:text-slate-400">
-				{isBn ? `জোনসমূহ (${formatNumber(store.filteredZones.length)})` : `Zones (${store.filteredZones.length})`}
+				{t('ui_zones_2', { p0: store.filteredZones.length })}
 			</span>
 			<div class="flex items-center gap-1">
 				<button

@@ -65,9 +65,7 @@
 	const amountError = $derived.by(() => {
 		if (!amountInput.trim()) return '';
 		if (parsedPaisa < 100)
-			return i18n.isBangla
-			? `সর্বনিম্ন ${i18n.formatPrice(1)} জমা দিন`
-			: `Minimum deposit is ${i18n.formatPrice(1)}`;
+			return t('ui_minimum_deposit_is', { p0: i18n.formatPrice(1) });
 		if (parsedPaisa > held)
 			return t('cannot_deposit_more_than_your_cash_in_hand');
 		return '';
@@ -252,9 +250,7 @@
 		<div class="space-y-1">
 			<div class="flex items-center justify-between text-[10px] font-semibold {tone.text}">
 				<span>
-					{i18n.isBangla
-						? `সীমা ${formatMoney(status.cash_limit)} • বাকি ${formatMoney(status.cash_remaining)}`
-						: `Limit ${formatMoney(status.cash_limit)} • ${formatMoney(status.cash_remaining)} left`}
+					{t('ui_limit_left', { p0: formatMoney(status.cash_limit), p1: formatMoney(status.cash_remaining) })}
 				</span>
 				<span>{formatNumber(status.cash_used_pct)}%</span>
 			</div>
@@ -304,7 +300,7 @@
 					onclick={() => (showHistory = !showHistory)}
 				>
 					{#if pendingCount > 0}
-						{i18n.isBangla ? `${formatNumber(pendingCount)}টি অপেক্ষায়` : `${pendingCount} pending`} •
+						{t('ui_pending_4', { p0: pendingCount })} •
 					{/if}
 					{showHistory ? (t('pm_hide')) : t('deposit_history')}
 				</button>
@@ -370,9 +366,7 @@
 				</div>
 
 				<div class="rounded-xl bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/30 p-2.5 text-[11px] text-blue-800 dark:text-blue-200">
-					{i18n.isBangla
-						? `আপনার হাতে ${formatMoney(held)} আছে। সাধারণত cashout-এ এটা স্বয়ংক্রিয়ভাবে কেটে নেওয়া হয় — শুধু সীমা পার হলে এখানে জমা দিন।`
-						: `You hold ${formatMoney(held)}. This is usually auto-deducted at cashout — only deposit here when nearing the limit.`}
+					{t('ui_you_hold_this_is_usually_auto_deducted_at_', { p0: formatMoney(held) })}
 				</div>
 				<p class="text-[12px] text-slate-500 dark:text-slate-400">
 					{t('send_the_money_via_one_of_the_methods_below_and_en')}

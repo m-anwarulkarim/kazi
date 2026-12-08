@@ -20,7 +20,7 @@
 					<!-- ── View all results banner ── -->
 					<div class="p-3 bg-slate-50 dark:bg-slate-800/60 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3">
 						<span class="text-xs text-slate-500 dark:text-slate-400 truncate">
-							{i18n.isBangla ? `"${searchQuery}" এর সম্পূর্ণ মেনু ও ফলাফল` : `View full menu & results for "${searchQuery}"`}
+							{t('ui_view_full_menu_results_for', { p0: searchQuery })}
 						</span>
 						<button
 							type="button"

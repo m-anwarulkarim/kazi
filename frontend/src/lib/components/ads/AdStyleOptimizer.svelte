@@ -143,9 +143,7 @@
 				const selected = variants.find((v) => v.style_id === stylePreset) || variants[0];
 				applyVariant(selected, false);
 				toast.success(
-					isBn
-						? `${variants.length}টি অপটিমাইজড অ্যাড স্টাইল তৈরি হয়েছে!`
-						: `${variants.length} optimized ad styles generated!`
+					t('ui_optimized_ad_styles_generated', { p0: variants.length })
 				);
 			}
 		} catch (err: any) {
@@ -161,7 +159,7 @@
 		body = v.body;
 		ctaText = v.cta_text;
 		if (notify) {
-			toast.success(isBn ? `"${v.style_name}" স্টাইল সিলেক্ট করা হয়েছে` : `Selected "${v.style_name}" style`);
+			toast.success(t('ui_selected_style', { p0: v.style_name }));
 		}
 	}
 </script>

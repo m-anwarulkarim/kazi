@@ -257,9 +257,7 @@
     a.remove();
     URL.revokeObjectURL(url);
     toast.success(
-      isBn
-        ? `${formatNumber(rows.length)}টি বুকিং CSV হিসেবে ডাউনলোড হয়েছে`
-        : `Exported ${rows.length} bookings to CSV`,
+      t('ui_exported_bookings_to_csv', { p0: rows.length }),
     );
   }
 
@@ -390,9 +388,7 @@
       });
       if (res.success) {
         toast.success(
-          isBn
-            ? `${b.ref} — স্ট্যাটাস "${nextStatus}" এ আপডেট হয়েছে`
-            : `${b.ref} — status updated to ${nextStatus}`,
+          t('ui_status_updated_to', { p0: b.ref, p1: nextStatus }),
         );
         await load(true);
       } else {
@@ -540,9 +536,7 @@
       await navigator.clipboard.writeText(ref);
       copiedRef = ref;
       toast.success(
-        isBn
-          ? `রেফারেন্স "${ref}" কপি করা হয়েছে`
-          : `Copied "${ref}" to clipboard`,
+        t('ui_copied_to_clipboard', { p0: ref }),
       );
       setTimeout(() => {
         if (copiedRef === ref) copiedRef = "";
@@ -675,9 +669,7 @@
           void openDrawer(b);
         }}
         class="ml-1.5 inline-flex items-center gap-1 rounded-full bg-[#5B4DFF] px-2 py-0.5 text-[10px] font-bold text-white hover:bg-[#4838F5] cursor-pointer whitespace-nowrap"
-        aria-label={isBn
-          ? `${b.ref} — রাইডার অ্যাসাইন করুন`
-          : `${b.ref} — assign a rider`}
+        aria-label={t('ui_assign_a_rider', { p0: b.ref })}
       >
         <Bike class="w-3 h-3" aria-hidden="true" />
         <span>{t('assign')}</span>

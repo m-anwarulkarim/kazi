@@ -71,15 +71,11 @@
 
 	<p class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
 		{#if activeTab === 'history'}
-			{i18n.isBangla
-				? `সর্বশেষ ${formatNumber(payouts.length)} টি পেআউট রেকর্ড`
-				: `Showing latest ${payouts.length} payout records`}
+			{t('ui_showing_latest_payout_records', { p0: payouts.length })}
 		{:else if activeTab === 'statement'}
 			{t('settlement_statement_bangladesh_time')}
 		{:else}
-			{i18n.isBangla
-				? `সর্বশেষ ${formatNumber(commissions.length)} টি অর্ডার কমিশন`
-				: `Showing latest ${commissions.length} order commissions`}
+			{t('ui_showing_latest_order_commissions', { p0: commissions.length })}
 		{/if}
 	</p>
 </div>

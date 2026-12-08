@@ -83,7 +83,7 @@
 	async function handleTopUp(amount: number) {
 		if (amount < 10) {
 			const minStr = formatPrice(10, wCur);
-			toast.error(isBn ? `সর্বনিম্ন ${minStr} টপ-আপ করতে হবে` : `Minimum top-up amount is ${minStr}`);
+			toast.error(t('ui_minimum_top_up_amount_is', { p0: minStr }));
 			return;
 		}
 		toppingUp = true;
@@ -91,19 +91,17 @@
 		if (result.success) {
 			if (result.gateway_url) {
 				const gatewayName = selectedMethod === 'bkash' ? (t('pm_bkash')) : 'Payment Gateway';
-				toast.info(isBn ? `${gatewayName} পেমেন্ট পেজে নিয়ে যাওয়া হচ্ছে...` : `Redirecting to ${gatewayName}...`);
+				toast.info(t('ui_redirecting_to_2', { p0: gatewayName }));
 				window.location.href = result.gateway_url;
 				return;
 			}
 			const amtStr = formatPrice(amount, wCur);
 			if (result.pending) {
 				toast.success(
-					isBn
-						? `${amtStr} টপ-আপ অনুরোধ জমা হয়েছে — পেমেন্ট নিশ্চিত হলে ব্যালেন্সে যোগ হবে`
-						: `${amtStr} top-up request submitted — your balance updates once confirmed`
+					t('ui_top_up_request_submitted_your_balance_upda', { p0: amtStr })
 				);
 			} else {
-				toast.success(isBn ? `${amtStr} সফলভাবে টপ-আপ হয়েছে!` : `${amtStr} topped up successfully!`);
+				toast.success(t('ui_topped_up_successfully', { p0: amtStr }));
 			}
 			customAmount = '';
 			await walletStore.fetchTransactions();
@@ -117,7 +115,7 @@
 		const amount = parseFloat(customAmount);
 		if (isNaN(amount) || amount < 10) {
 			const minStr = formatPrice(10, wCur);
-			toast.error(isBn ? `সঠিক পরিমাণ লিখুন (সর্বনিম্ন ${minStr})` : `Enter a valid amount (min ${minStr})`);
+			toast.error(t('ui_enter_a_valid_amount_min', { p0: minStr }));
 			return;
 		}
 		handleTopUp(amount);
@@ -177,7 +175,7 @@
 				await Promise.all([walletStore.fetch(), walletStore.fetchTransactions()]);
 				window.history.replaceState({}, '', window.location.pathname);
 			} else if (status === 'cancelled') {
-				toast.info(isBn ? `${methodLabel}পেমেন্ট বাতিল করা হয়েছে` : `${methodLabel}payment was cancelled`);
+				toast.info(t('ui_payment_was_cancelled', { p0: methodLabel }));
 				window.history.replaceState({}, '', window.location.pathname);
 			} else if (status === 'failed') {
 				const errMsg = urlParams.get('error') || '';

@@ -69,11 +69,11 @@
     const diff = Date.now() - new Date(dateStr).getTime();
     const mins = Math.floor(diff / 60000);
     if (mins < 1) return t('ui_just_now');
-    if (mins < 60) return isBn ? `${mins} মিনিট আগে` : `${mins}m ago`;
+    if (mins < 60) return t('ui_m_ago', { p0: mins });
     const hrs = Math.floor(mins / 60);
-    if (hrs < 24) return isBn ? `${hrs} ঘণ্টা আগে` : `${hrs}h ago`;
+    if (hrs < 24) return t('ui_h_ago_2', { p0: hrs });
     const days = Math.floor(hrs / 24);
-    return isBn ? `${days} দিন আগে` : `${days}d ago`;
+    return t('ui_d_ago', { p0: days });
   }
 </script>
 
@@ -124,7 +124,7 @@
                 {t('ui_active_guest_group_order')}
               </p>
               <p class="text-sm font-bold text-slate-900 dark:text-white mt-0.5 truncate">
-                {isBn ? `কোড: ${groupOrder.savedSession.shareCode}` : `Code: ${groupOrder.savedSession.shareCode}`}
+                {t('ui_code_2', { p0: groupOrder.savedSession.shareCode })}
               </p>
               <p class="text-xs text-slate-500 mt-0.5">
                 {groupOrder.savedSession.itemCount ?? 0} {t('ui_items')}

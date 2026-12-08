@@ -58,9 +58,7 @@
 						<span>{t('rate_support_experience')}</span>
 					</h3>
 					<p class="text-xs text-slate-500 mt-0.5">
-						{i18n.isBangla
-							? `টিকেট #${ticketNumber} এর সেবার মান কেমন ছিল?`
-							: `How satisfied are you with ticket #${ticketNumber}?`}
+						{t('ui_how_satisfied_are_you_with_ticket', { p0: ticketNumber })}
 					</p>
 				</div>
 				<button

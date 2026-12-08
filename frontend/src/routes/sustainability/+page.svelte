@@ -149,9 +149,7 @@
                 ><Clock class="w-3.5 h-3.5" /> {off.pickup_window}</span
               >
               <span class="font-bold text-rose-600"
-                >{isBn
-                  ? `বাকি ${off.quantity_left} টি`
-                  : `${off.quantity_left} left`}</span
+                >{t('ui_left_3', { p0: off.quantity_left })}</span
               >
             </div>
             <Button

@@ -72,7 +72,7 @@ export function riderStateLabel(state: RiderState, kind: EntityType, item: Dispa
 		case 'not_needed': {
 			const type = norm((item as DispatchOrder).order_type);
 			const what = type === 'dine_in' ? (t('dinein')) : t('pickup_41');
-			return isBn ? `রাইডার লাগবে না (${what})` : `No rider needed (${what})`;
+			return t('ui_no_rider_needed', { p0: what });
 		}
 		case 'awaiting_merchant':
 			return t('awaiting_merchant');

@@ -72,11 +72,11 @@
 		const diff = now.getTime() - d.getTime();
 		const mins = Math.floor(diff / 60000);
 		if (mins < 1) return t('admin_courier_just_now');
-		if (mins < 60) return isBn ? `${mins} মিনিট আগে` : `${mins}m ago`;
+		if (mins < 60) return t('ui_m_ago', { p0: mins });
 		const hrs = Math.floor(mins / 60);
-		if (hrs < 24) return isBn ? `${hrs} ঘন্টা আগে` : `${hrs}h ago`;
+		if (hrs < 24) return t('ui_h_ago', { p0: hrs });
 		const days = Math.floor(hrs / 24);
-		if (days < 7) return isBn ? `${days} দিন আগে` : `${days}d ago`;
+		if (days < 7) return t('ui_d_ago', { p0: days });
 		return d.toLocaleDateString(isBn ? 'bn-BD' : 'en-US', { month: 'short', day: 'numeric' });
 	}
 
@@ -188,7 +188,7 @@
 					</h1>
 					{#if notifications.unreadCount > 0}
 						<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-							{isBn ? `${notifications.unreadCount}টি অপঠিত` : `${notifications.unreadCount} unread`}
+							{t('ui_unread', { p0: notifications.unreadCount })}
 						</p>
 					{/if}
 				</div>

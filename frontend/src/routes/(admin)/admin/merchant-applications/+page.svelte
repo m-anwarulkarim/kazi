@@ -200,9 +200,7 @@
 			});
 			if (res.success) {
 				toast.success(
-					i18n.isBangla
-						? `"${app.business_name}"-এর পাসওয়ার্ড রিসেট হয়েছে`
-						: `Password reset for "${app.business_name}"`
+					t('ui_password_reset_for', { p0: app.business_name })
 				);
 				resetPasswordModal.open = false;
 			} else {
@@ -243,9 +241,7 @@
 			});
 			if (res.success) {
 				toast.success(
-					i18n.isBangla
-						? `"${app.business_name}"-এর লোকেশন আপডেট হয়েছে`
-						: `Store location updated for "${app.business_name}"`
+					t('ui_store_location_updated_for', { p0: app.business_name })
 				);
 				locationOpen = false;
 				await loadApps();
@@ -1257,16 +1253,12 @@
 					</h3>
 					<p class="text-xs text-slate-500 mt-1 leading-relaxed">
 						{#if cType === 'approve'}
-							{i18n.isBangla
-								? `"${cApp.business_name}"-এর জন্য একটি নতুন স্টোর তৈরি হবে এবং মার্চেন্ট সক্রিয় হবে।`
-								: `A new store will be created for "${cApp.business_name}" and the merchant will be activated.`}
+							{t('ui_a_new_store_will_be_created_for_and_the_me', { p0: cApp.business_name })}
 						{:else if cType === 'reject'}
 							<span class="text-slate-700 font-medium">{t('reason')}</span>
 							{' '}{rejectReason}
 						{:else}
-							{i18n.isBangla
-								? `"${cApp.business_name}"-এর আবেদনটি "রিভিউতে" হিসেবে চিহ্নিত হবে।`
-								: `"${cApp.business_name}"'s application will be marked as "Under Review".`}
+							{t('ui_s_application_will_be_marked_as_under_revi', { p0: cApp.business_name })}
 						{/if}
 					</p>
 				</div>

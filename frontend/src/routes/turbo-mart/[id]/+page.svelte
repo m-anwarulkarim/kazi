@@ -251,9 +251,7 @@
 				);
 			}
 			showToast(
-				i18n.isBangla
-					? `কাজী AI ${parsed.items.length}টি পণ্য কার্টে যোগ করেছে!`
-					: `KAZI AI added ${parsed.items.length} items to cart!`
+				t('ui_kazi_ai_added_items_to_cart', { p0: parsed.items.length })
 			);
 		}
 	}
@@ -383,9 +381,7 @@
 
 		if (ok) {
 			showToast(
-				i18n.isBangla
-					? `"${itemName}" কার্টে যোগ হয়েছে!`
-					: `Added "${itemName}" to cart!`
+				t('ui_added_to_cart_5', { p0: itemName })
 			);
 		}
 	}
@@ -832,7 +828,7 @@
 									</div>
 									{#if discount > 0}
 										<span class="text-[9px] text-emerald-600 dark:text-emerald-400 font-bold block">
-											{i18n.isBangla ? `সাশ্রয় ${money(discount)}` : `Save ${money(discount)}`}
+											{t('ui_save', { p0: money(discount) })}
 										</span>
 									{/if}
 								</div>
@@ -894,7 +890,7 @@
 							</span>
 						</div>
 						<p class="text-[11px] text-emerald-200/90 flex items-center gap-1 font-medium">
-							{#if storeEta}<Zap class="h-3 w-3 shrink-0" strokeWidth={2.4} aria-hidden="true" /><span>{i18n.isBangla ? `আনুমানিক ডেলিভারি ${storeEta.etaShortText}` : `Estimated delivery ${storeEta.etaShortText}`}</span>{/if}
+							{#if storeEta}<Zap class="h-3 w-3 shrink-0" strokeWidth={2.4} aria-hidden="true" /><span>{t('ui_estimated_delivery', { p0: storeEta.etaShortText })}</span>{/if}
 						</p>
 					</div>
 				</div>

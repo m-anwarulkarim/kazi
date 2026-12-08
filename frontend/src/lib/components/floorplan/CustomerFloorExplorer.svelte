@@ -308,9 +308,7 @@
 						<span class="inline-flex items-center gap-1">
 							<Users class="w-3 h-3" />
 							{selectedTables.length > 1
-								? isBn
-									? `মোট আসন ${bnNum(totalMinCapacity)}–${bnNum(totalCapacity)} জন (${bnNum(selectedTables.length)}টা টেবিল)`
-									: `Seats ${bnNum(totalMinCapacity)}–${bnNum(totalCapacity)} total (${bnNum(selectedTables.length)} tables)`
+								? t('ui_seats_total_tables', { p0: bnNum(totalMinCapacity), p1: bnNum(totalCapacity), p2: bnNum(selectedTables.length) })
 								: `${shapeLabel(selectedTables[0].shape)} · ${bnNum(selectedTables[0].min_capacity)}–${bnNum(selectedTables[0].max_capacity)} ${t('ui_guests_3')}`}
 						</span>
 					</div>
@@ -334,9 +332,7 @@
 							? isBn
 								? `${bnNum(selectedTables.length)}টা টেবিল নিশ্চিত করুন`
 								: `Confirm ${selectedTables.length} Tables`
-							: isBn
-								? `টেবিল ${selectedTables[0].code} নিশ্চিত করুন`
-								: `Confirm Table ${selectedTables[0].code}`}
+							: t('ui_confirm_table', { p0: selectedTables[0].code })}
 					</Button>
 				</div>
 			</div>

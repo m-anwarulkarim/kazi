@@ -188,7 +188,7 @@
 		mutate((l) => {
 			l.areas.push({
 				id: newId(),
-				name: name || (isBn ? `এলাকা ${l.areas.length + 1}` : `Area ${l.areas.length + 1}`),
+				name: name || (t('ui_area_3', { p0: l.areas.length + 1 })),
 				name_bn: '',
 				sort_order: l.areas.length,
 				grid_cols: 24,
@@ -204,9 +204,7 @@
 	}
 	function deleteArea() {
 		if (!area) return;
-		const msgText = isBn
-			? `"${area.name}" এলাকা ও এর ${area.tables.length}টি টেবিল মুছবেন?`
-			: `Delete "${area.name}" and its ${area.tables.length} tables?`;
+		const msgText = t('ui_delete_and_its_tables', { p0: area.name, p1: area.tables.length });
 		if (!confirm(msgText)) return;
 		const id = area.id;
 		const ids = new Set(area.tables.map((t) => t.id));
@@ -605,7 +603,7 @@
 		mutate((l) => {
 			l.combinations.push({ id: newId(), table_ids: ids, min_capacity: Math.min(min, max), max_capacity: max, is_active: true });
 		});
-		toast.success(isBn ? `টেবিল জোড়া হয়েছে — ${max} জন পর্যন্ত` : `Tables joined — seats up to ${max}`);
+		toast.success(t('ui_tables_joined_seats_up_to', { p0: max }));
 	}
 	function removeCombo(id: string) {
 		mutate((l) => {
@@ -627,12 +625,12 @@
 			for (const t of a.tables) {
 				const key = t.code.trim().toLowerCase();
 				if (!/^[A-Za-z0-9][A-Za-z0-9 _-]{0,19}$/.test(t.code.trim()))
-					return isBn ? `টেবিল কোড "${t.code}" সঠিক নয়` : `Table code "${t.code}" is invalid`;
-				if (codes.has(key)) return isBn ? `টেবিল কোড ${t.code} দুইবার আছে` : `Table code ${t.code} is used twice`;
+					return t('ui_table_code_is_invalid', { p0: t.code });
+				if (codes.has(key)) return t('ui_table_code_is_used_twice', { p0: t.code });
 				codes.add(key);
-				if (!inBounds(footprint(t), a)) return isBn ? `${t.code} ফ্লোরের বাইরে` : `${t.code} is outside the floor`;
+				if (!inBounds(footprint(t), a)) return t('ui_is_outside_the_floor', { p0: t.code });
 				const clash = a.tables.find((o) => o.id !== t.id && overlaps(footprint(t), footprint(o)));
-				if (clash) return isBn ? `${t.code} ও ${clash.code} একটার উপর আরেকটা` : `${t.code} overlaps ${clash.code}`;
+				if (clash) return t('ui_overlaps', { p0: t.code, p1: clash.code });
 			}
 		}
 		return null;
@@ -825,9 +823,7 @@
 				{t('ui_floor_plan_tables_2')}
 			</h1>
 			<p class="text-xs sm:text-sm text-slate-500 mt-1">
-				{isBn
-					? `${totals.tables}টি টেবিল · ${totals.seats} আসন — বুকিং এই টেবিলগুলোতেই স্বয়ংক্রিয়ভাবে বসবে`
-					: `${totals.tables} tables · ${totals.seats} seats — bookings are seated on these tables automatically`}
+				{t('ui_tables_seats_bookings_are_seated_on_these_', { p0: totals.tables, p1: totals.seats })}
 			</p>
 		</div>
 		<div class="flex flex-wrap items-center gap-2">
@@ -1130,12 +1126,10 @@
 				{:else if selTables.length > 1}
 					<div class="rounded-2xl border border-indigo-200 dark:border-indigo-900 bg-indigo-50/60 dark:bg-indigo-950/30 p-4 space-y-3">
 						<h3 class="font-extrabold text-slate-900 dark:text-white">
-							{isBn ? `${selTables.length}টি টেবিল বাছাই` : `${selTables.length} tables selected`}
+							{t('ui_tables_selected', { p0: selTables.length })}
 						</h3>
 						<p class="text-xs text-slate-600 dark:text-slate-300">
-							{isBn
-								? `জোড়া দিলে বড় দলকে একসাথে বসানো যাবে (${selTables.reduce((s, t) => s + t.max_capacity, 0)} জন পর্যন্ত)।`
-								: `Join them so a big party can sit together (up to ${selTables.reduce((s, t) => s + t.max_capacity, 0)} guests).`}
+							{t('ui_join_them_so_a_big_party_can_sit_together_', { p0: selTables.reduce((s, t) => s + t.max_capacity, 0) })}
 						</p>
 						<div class="flex gap-2">
 							<Button onclick={joinSelected} size="sm" class="rounded-xl gap-1.5 bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer">
@@ -1346,7 +1340,7 @@
 			<Button variant="outline" onclick={() => (quickOpen = false)} class="rounded-xl cursor-pointer">{t('p4_cancel')}</Button>
 			<Button onclick={() => runQuick()} disabled={quickBusy || quickGroups.every((g) => !g.count)} class="rounded-xl bg-[#00EB79] text-[#04110D] hover:bg-[#00c766] font-bold cursor-pointer gap-1.5">
 				{#if quickBusy}<Loader2 class="w-4 h-4 animate-spin" />{/if}
-				{isBn ? `${quickGroups.reduce((s, g) => s + Number(g.count || 0), 0)}টি টেবিল যোগ করুন` : `Add ${quickGroups.reduce((s, g) => s + Number(g.count || 0), 0)} tables`}
+				{t('ui_add_tables', { p0: quickGroups.reduce((s, g) => s + Number(g.count || 0), 0) })}
 			</Button>
 		</Dialog.Footer>
 	</Dialog.Content>
@@ -1385,7 +1379,7 @@
 								<div class="font-extrabold text-slate-900 dark:text-white">{isBn ? tp.name_bn : tp.name}</div>
 								<div class="text-xs text-slate-500">{isBn ? tp.description_bn : tp.description}</div>
 								<div class="text-[11px] text-slate-400 mt-0.5">
-									{isBn ? `${tp.tables}টি টেবিল · ${tp.seats} আসন · ${tp.preview.length}টি এলাকা` : `${tp.tables} tables · ${tp.seats} seats · ${tp.preview.length} area(s)`}
+									{t('ui_tables_seats_area_s', { p0: tp.tables, p1: tp.seats, p2: tp.preview.length })}
 								</div>
 							</div>
 							<Button size="sm" disabled={quickBusy} onclick={() => applyTemplate(tp.key)} class="rounded-xl bg-[#04110D] text-white hover:bg-black dark:bg-[#00EB79] dark:text-[#04110D] font-bold cursor-pointer shrink-0">

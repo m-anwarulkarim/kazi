@@ -40,7 +40,7 @@
             <Pencil class="w-4 h-4" />
           </div>
           <h2 id="field-edit-modal-title" class="text-sm font-bold text-slate-900">
-            {i18n.isBangla ? `${label} পরিবর্তন নিশ্চিত করুন` : `Confirm ${label} change`}
+            {t('ui_confirm_change', { p0: label })}
           </h2>
         </div>
         <button

@@ -467,7 +467,7 @@
 		<div class="flex items-center gap-2 text-xs text-slate-600 bg-white px-3.5 py-2 rounded-2xl border border-slate-200/80 self-start shadow-2xs">
 			<CheckCircle2 class="w-4 h-4 text-emerald-500" />
 			<span>
-				{isBn ? `মোট ${settingsList.length}টি সেটিংস মডিউল · ` : `Total ${settingsList.length} settings modules · `}
+				{t('ui_total_settings_modules', { p0: settingsList.length })}
 				<b class="text-emerald-600">{configuredGroups.size}</b>
 				{t('custom_configured')}
 			</span>

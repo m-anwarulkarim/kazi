@@ -51,7 +51,7 @@
 				{t('ui_new_app_update_available')}
 			</p>
 			<p class="text-[11px] text-slate-300 truncate">
-				{i18n.isBangla ? `বিল্ড #${latestBuild} ডাউনলোড করুন` : `Download build #${latestBuild}`}
+				{t('ui_download_build', { p0: latestBuild })}
 			</p>
 		</div>
 		<div class="flex items-center gap-1.5 shrink-0">

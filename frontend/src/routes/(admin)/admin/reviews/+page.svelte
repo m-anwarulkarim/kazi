@@ -106,7 +106,7 @@
 		<div>
 			<h1 class="text-lg font-black text-slate-900">{t('ui_customer_reviews_ratings')}</h1>
 			<p class="text-xs text-slate-500 mt-0.5">
-				{isBn ? `মোট ${total}টি রিভিউ` : `${total} total reviews`} — {t('ui_moderate_restaurant_and_rider_ratings_here')}
+				{t('ui_total_reviews', { p0: total })} — {t('ui_moderate_restaurant_and_rider_ratings_here')}
 			</p>
 		</div>
 		<Button variant="outline" size="sm" class="rounded-xl text-xs gap-1.5" onclick={load} disabled={loading}>

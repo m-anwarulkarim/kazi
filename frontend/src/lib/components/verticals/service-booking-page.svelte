@@ -121,9 +121,7 @@
 			const res = await api.post<any>('/verticals/bookings', payload);
 			if (res.success && res.data) {
 				toast.success(
-					isBn
-						? `বুকিং কনফার্মড! নম্বর: #${res.data.booking_number}`
-						: `Booking confirmed! Ref: #${res.data.booking_number}`
+					t('ui_booking_confirmed_ref', { p0: res.data.booking_number })
 				);
 				checkoutOpen = false;
 				selectedOffer = null;
@@ -323,7 +321,7 @@
 			<CardContent class="p-5 sm:p-6 space-y-4">
 				<div class="flex items-center justify-between">
 					<h3 class="text-base font-black text-slate-900 dark:text-white">
-						{isBn ? `আপনার বুকিং ইতিহাস (${myBookings.length})` : `Your Booking History (${myBookings.length})`}
+						{t('ui_your_booking_history', { p0: myBookings.length })}
 					</h3>
 				</div>
 

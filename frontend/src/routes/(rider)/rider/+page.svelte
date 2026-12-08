@@ -199,7 +199,7 @@
 				if (newAssigned.length > 0 && silent) {
 					showDesktopNotification(
 						t('new_delivery_order'),
-						{ body: i18n.isBangla ? `${newAssigned.length}টি নতুন অর্ডার এসেছে` : `${newAssigned.length} new order(s) assigned`, tag: 'rider-new-order' }
+						{ body: t('ui_new_order_s_assigned', { p0: newAssigned.length }), tag: 'rider-new-order' }
 					);
 				}
 			}
@@ -235,7 +235,7 @@
 				if (availableOrders.length > prevAvailCount) {
 					showDesktopNotification(
 						t('new_nearby_order'),
-						{ body: i18n.isBangla ? `${availableOrders.length}টি অর্ডার কাছাকাছি আছে` : `${availableOrders.length} order(s) nearby`, tag: 'rider-nearby-order' }
+						{ body: t('ui_order_s_nearby', { p0: availableOrders.length }), tag: 'rider-nearby-order' }
 					);
 				}
 			}

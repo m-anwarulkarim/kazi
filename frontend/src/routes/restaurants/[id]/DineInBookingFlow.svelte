@@ -366,7 +366,7 @@
 			{#if preorderSaved !== null}
 				<div class="flex items-center gap-2 text-sm font-bold text-emerald-600">
 					<Check class="w-4 h-4" />
-					{isBn ? `প্রি-অর্ডার যোগ হয়েছে — ${formatPrice(preorderSaved)}` : `Pre-order added — ${formatPrice(preorderSaved)}`}
+					{t('ui_pre_order_added', { p0: formatPrice(preorderSaved) })}
 				</div>
 			{:else if postPanel === 'preorder'}
 				<div class="flex items-center justify-between">
@@ -485,7 +485,7 @@
 				<p class="rounded-xl bg-slate-50 dark:bg-slate-900 p-3 text-sm text-slate-600">{t('ui_this_restaurant_is_not_taking_online_table')}</p>
 			{:else if avail?.reason === 'party_too_large'}
 				<p class="rounded-xl bg-amber-50 dark:bg-amber-950/30 p-3 text-sm text-amber-800 dark:text-amber-300">
-					{isBn ? `${avail.max_party_size} জনের বেশি হলে রেস্টুরেন্টে সরাসরি ফোন করুন।` : `For more than ${avail.max_party_size} guests, please call the restaurant.`}
+					{t('ui_for_more_than_guests_please_call_the_resta', { p0: avail.max_party_size })}
 				</p>
 			{:else if avail?.reason === 'date_out_of_range'}
 				<p class="rounded-xl bg-slate-50 dark:bg-slate-900 p-3 text-sm text-slate-600">{t('ui_bookings_are_not_open_for_this_date')}</p>
@@ -657,7 +657,7 @@
 		<Button type="submit" disabled={submitting || !slot} class="w-full h-11 rounded-xl bg-[#00EB79] text-[#04110D] hover:bg-[#00c766] font-extrabold gap-2 cursor-pointer">
 			{#if submitting}<Loader2 class="w-4 h-4 animate-spin" />{:else}<Sparkles class="w-4 h-4" />{/if}
 			{#if slot}
-				{isBn ? `${fmtSlot(slot)} — ${party} জনের টেবিল বুক করুন` : `Book for ${party} · ${fmtSlot(slot)}`}
+				{t('ui_book_for', { p0: fmtSlot(slot), p1: party })}
 			{:else}
 				{t('ui_pick_a_time')}
 			{/if}
@@ -665,7 +665,7 @@
 		{/if}
 		{#if avail?.has_floor_plan}
 			<p class="text-[11px] text-center text-slate-400 flex items-center justify-center gap-1">
-				<MapPin class="w-3 h-3" />{isBn ? `টেবিল প্রায় ${avail.duration_min} মিনিটের জন্য রাখা হবে` : `Your table is held for about ${avail.duration_min} minutes`}
+				<MapPin class="w-3 h-3" />{t('ui_your_table_is_held_for_about_minutes', { p0: avail.duration_min })}
 			</p>
 		{/if}
 	</form>

@@ -229,9 +229,7 @@
 			const amt = Number(approvedAmountBDT);
 			if (!Number.isFinite(amt) || amt < 1 || amt > requestedBDT) {
 				toast.error(
-					i18n.isBangla
-						? `অনুমোদিত পরিমাণ ৳১ থেকে ৳${formatNumber(requestedBDT)} এর মধ্যে হতে হবে`
-						: `Approved amount must be between ৳1 and ৳${requestedBDT}`
+					t('ui_approved_amount_must_be_between_1_and', { p0: requestedBDT })
 				);
 				return;
 			}

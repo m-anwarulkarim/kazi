@@ -129,12 +129,12 @@ export function formatMmSs(totalSeconds: number): string {
 
 /** "5 min" / "৫ মিনিট". */
 export function formatMinutes(min: number): string {
-	return i18n.isBangla ? `${formatNumber(min)} মিনিট` : `${min} min`;
+	return t('ui_min', { p0: min });
 }
 
 /** Relative age text for the live indicator: "5s ago" / "২ মিনিট আগে". */
 export function formatAge(seconds: number): string {
-	if (seconds < 60) return i18n.isBangla ? `${formatNumber(seconds)} সেকেন্ড আগে` : `${seconds}s ago`;
+	if (seconds < 60) return t('ui_s_ago', { p0: seconds });
 	const m = Math.floor(seconds / 60);
-	return i18n.isBangla ? `${formatNumber(m)} মিনিট আগে` : `${m}m ago`;
+	return t('ui_m_ago', { p0: m });
 }

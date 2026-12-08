@@ -535,11 +535,11 @@
 		}
 		if (pickup && dropoff && isInsideBangladesh(pickup[0], pickup[1]) && isInsideBangladesh(dropoff[0], dropoff[1])) {
 			getEstimate();
-			toast.info(isBn ? `${label} নির্বাচিত হয়েছে — ভাড়া দেখে কনফার্ম করুন` : `${label} selected — check fare`);
+			toast.info(t('ui_selected_check_fare', { p0: label }));
 		} else if (!pickup) {
-			toast.info(isBn ? `${label} নির্বাচিত হয়েছে — কোথা থেকে উঠবেন (পিকআপ) নির্বাচন করুন` : `${label} selected — enter pickup location`);
+			toast.info(t('ui_selected_enter_pickup_location', { p0: label }));
 		} else {
-			toast.info(isBn ? `${label} নির্বাচিত হয়েছে — গন্তব্য নির্বাচন করুন` : `${label} selected — enter destination`);
+			toast.info(t('ui_selected_enter_destination', { p0: label }));
 		}
 		scrollToElement('ride-booking-studio');
 	}
@@ -600,10 +600,10 @@
 		}
 		if (pinMode === 'pickup') {
 			pickup = [lat, lng];
-			pickupAddress = isBn ? `ম্যাপ পিকআপ পিন (${lat.toFixed(4)}, ${lng.toFixed(4)})` : `Map Pickup Pin (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
+			pickupAddress = t('ui_map_pickup_pin', { p0: lat.toFixed(4), p1: lng.toFixed(4) });
 		} else {
 			dropoff = [lat, lng];
-			dropoffAddress = isBn ? `ম্যাপ গন্তব্য পিন (${lat.toFixed(4)}, ${lng.toFixed(4)})` : `Map Destination Pin (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
+			dropoffAddress = t('ui_map_destination_pin', { p0: lat.toFixed(4), p1: lng.toFixed(4) });
 		}
 		if (pickup && dropoff && isInsideBangladesh(pickup[0], pickup[1]) && isInsideBangladesh(dropoff[0], dropoff[1])) {
 			getEstimate();
@@ -980,7 +980,7 @@
 						class="rounded-xl text-xs font-bold cursor-pointer gap-1.5"
 					>
 						<History class="w-3.5 h-3.5" />
-						<span>{isBn ? `ট্রিপ হিস্ট্রি (${rideHistory.length})` : `Trip History (${rideHistory.length})`}</span>
+						<span>{t('ui_trip_history', { p0: rideHistory.length })}</span>
 					</Button>
 				{/if}
 			</div>

@@ -85,7 +85,7 @@
 	}
 
 	async function deletePromo(id: string, title: string) {
-		if (!confirm(isBn ? `"${title}" প্রমোশনটি মুছে ফেলতে চান?` : `Are you sure you want to delete "${title}"?`)) {
+		if (!confirm(t('ui_are_you_sure_you_want_to_delete', { p0: title }))) {
 			return;
 		}
 		deletingId = id;

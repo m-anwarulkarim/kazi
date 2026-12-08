@@ -142,7 +142,7 @@
 							<div class="pt-2 border-t border-slate-100 dark:border-white/10 flex justify-end">
 								<Button size="sm" disabled={payingId === sp.id} onclick={() => payMyShare(sp.id)} class="rounded-xl bg-[#00EB79] text-[#04110D] font-black text-xs cursor-pointer">
 									{#if payingId === sp.id}<Loader2 class="w-3.5 h-3.5 animate-spin mr-1" />{/if}
-									{isBn ? `আমার অংশ ৳${myPending.share_bdt} পরিশোধ করুন` : `Pay My Share (৳${myPending.share_bdt})`}
+									{t('ui_pay_my_share_2', { p0: myPending.share_bdt })}
 								</Button>
 							</div>
 						{/if}

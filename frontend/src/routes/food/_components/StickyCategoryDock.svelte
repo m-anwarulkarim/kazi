@@ -272,9 +272,7 @@
 
 								{#if cat.childCount > 0}
 									<span
-										title={isBn
-											? `${formatNumber(cat.childCount)}টি সাব-ক্যাটাগরি আছে`
-											: `${cat.childCount} sub-categories`}
+										title={t('ui_sub_categories_4', { p0: cat.childCount })}
 										class="absolute -bottom-0.5 -right-0.5 min-w-5 h-5 px-1 rounded-full bg-emerald-600 dark:bg-[#00EB79] text-white dark:text-[#04110D] text-[9px] font-black flex items-center justify-center border-2 border-white dark:border-[#071913] shadow-xs"
 									>
 										+{formatNumber(cat.childCount)}

@@ -116,9 +116,7 @@
 						? 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300'
 						: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'}"
 				>
-					{i18n.isBangla
-						? `${formatNumber(activeFeePercent)}% প্রসেসিং ফি`
-						: `${activeFeePercent}% Processing Fee`}
+					{t('ui_processing_fee', { p0: activeFeePercent })}
 				</span>
 			</div>
 
@@ -133,9 +131,7 @@
 				</div>
 				<div>
 					<p class="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
-						{i18n.isBangla
-							? `− ফি (${formatNumber(activeFeePercent)}%)`
-							: `− Fee (${activeFeePercent}%)`}
+						{t('ui_fee_3', { p0: activeFeePercent })}
 					</p>
 					<p
 						class="text-sm font-black font-mono mt-0.5 {estimatedFeePaisa > 0
@@ -304,9 +300,7 @@
 						{#if selectedMethod === 'rocket'}
 							{t('rocket_number_1112_digits')}
 						{:else}
-							{i18n.isBangla
-								? `${getMethodLabel(activeMethodConfig)} নম্বর (১১ ডিজিট) *`
-								: `${getMethodLabel(activeMethodConfig)} Number (11 digits) *`}
+							{t('ui_number_11_digits', { p0: getMethodLabel(activeMethodConfig) })}
 						{/if}
 					</label>
 					<input

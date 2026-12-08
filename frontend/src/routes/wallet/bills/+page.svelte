@@ -143,7 +143,7 @@
 					<input id="b-amt" type="number" min="10" bind:value={amountBdt} class="w-full h-11 px-3.5 rounded-xl border bg-slate-50 text-sm font-bold" />
 				</div>
 				<Button onclick={reviewPayment} disabled={paying} class="w-full h-11 rounded-2xl bg-[#00EB79] text-[#04110D] font-bold text-sm cursor-pointer">
-					{isBn ? `৳${amountBdt} বিল পরিশোধ করুন` : `Pay ৳${amountBdt} bill`}
+					{t('ui_pay_bill', { p0: amountBdt })}
 				</Button>
 				{#if receipt}
 					<div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 flex items-center gap-2 font-bold">

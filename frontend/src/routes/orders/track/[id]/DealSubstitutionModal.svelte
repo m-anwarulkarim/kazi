@@ -422,7 +422,7 @@
 					<CheckCircle2 class="w-5 h-5" />
 					{busy && actionKind === 'accept'
 						? (t('accepting_deal'))
-						: (i18n.isBangla ? `অফারটি গ্রহণ করুন (৳${formatNumber(substitution.offer_price)})` : `Accept Deal (৳${formatNumber(substitution.offer_price)})`)}
+						: (t('ui_accept_deal', { p0: substitution.offer_price }))}
 				</Button>
 
 				<!-- Secondary Action Row -->

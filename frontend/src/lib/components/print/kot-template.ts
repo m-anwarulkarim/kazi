@@ -105,7 +105,7 @@ export function generateKOT(order: KOTOrder, locale: 'en' | 'bn' = 'en'): string
 		}
 
 		<hr class="divider">
-		<div class="center small">${isBn ? `মোট ${items.length} আইটেম · ${totalPieces} পিস` : `Total ${items.length} items · ${totalPieces} pcs`}</div>
+		<div class="center small">${t('ui_total_items_pcs', { p0: items.length, p1: totalPieces })}</div>
 		<div class="footer">${t('kazi_superapp_kitchen_copy')}</div>
 	`;
 }

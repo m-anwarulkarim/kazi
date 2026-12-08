@@ -49,7 +49,7 @@
 		<div>
 			<h1 class="text-lg font-black text-slate-900">{t('ui_customer_reviews')}</h1>
 			<p class="text-xs text-slate-500 mt-0.5 inline-flex items-center gap-1 flex-wrap">
-				<span>{isBn ? `মোট ${total}টি রিভিউ` : `${total} total reviews`}</span>
+				<span>{t('ui_total_reviews', { p0: total })}</span>
 				{#if reviews.length > 0}
 					<span class="inline-flex items-center gap-0.5">
 						<span>• {t('ui_avg')} {avg.toFixed(1)}</span>

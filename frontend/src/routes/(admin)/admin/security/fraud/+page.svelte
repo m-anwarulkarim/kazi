@@ -217,7 +217,7 @@
 			if (res.success) {
 				const sMeta = STATUS_META[status];
 				const label = sMeta ? (isBn ? sMeta.labelBn : sMeta.labelEn) : status;
-				toast.success(isBn ? `অ্যালার্ট স্ট্যাটাস "${label}" হিসেবে আপডেট হয়েছে` : `Alert status updated to "${label}"`);
+				toast.success(t('ui_alert_status_updated_to', { p0: label }));
 				await loadAlerts(false);
 			} else {
 				toast.error(res.error || (t('failed_to_update_alert')));
@@ -239,9 +239,7 @@
 			if (res.success) {
 				const sMeta = STATUS_META[status];
 				const label = sMeta ? (isBn ? sMeta.labelBn : sMeta.labelEn) : status;
-				toast.success(isBn 
-					? `${selectedAlertIds.size}টি অ্যালার্ট "${label}" করা হয়েছে` 
-					: `${selectedAlertIds.size} alerts updated to ${label}`);
+				toast.success(t('ui_alerts_updated_to', { p0: selectedAlertIds.size, p1: label }));
 				selectedAlertIds = new Set();
 				await loadAlerts(false);
 			} else {
@@ -259,13 +257,13 @@
 			const res = await api.post('/admin/security/blocked-ips', {
 				ip_address: ip,
 				block_type: 'Permanent',
-				reason: isBn ? `ফ্রড অ্যালার্ট (${typeLabel}, রিস্ক ${al.risk_score}/100) থেকে ১-ক্লিক ব্লক` : `1-click block from fraud alert (${typeLabel}, risk ${al.risk_score}/100)`
+				reason: t('ui_lbl_1_click_block_from_fraud_alert_risk_100', { p0: typeLabel, p1: al.risk_score })
 			});
 			if (res.success) {
 				blockedIPs = { ...blockedIPs, [ip]: true };
-				toast.success(isBn ? `IP ${ip} স্থায়ীভাবে ব্লকলিস্টে যুক্ত হয়েছে` : `IP ${ip} added to permanent blocklist`);
+				toast.success(t('ui_ip_added_to_permanent_blocklist', { p0: ip }));
 			} else {
-				toast.error(res.error || (isBn ? `IP ${ip} ব্লক করতে ব্যর্থ হয়েছে` : `Failed to block IP ${ip}`));
+				toast.error(res.error || (t('ui_failed_to_block_ip', { p0: ip })));
 			}
 		} catch {
 			toast.error(t('failed_to_reach_server_while_blocking_ip'));

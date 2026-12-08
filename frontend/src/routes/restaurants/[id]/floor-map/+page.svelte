@@ -214,7 +214,7 @@
 					{:else if !hasFloorPlan}
 						{t('ui_no_digital_floor_plan_published_for_this_r')}
 					{:else}
-						{isBn ? `এই দিনে ${party} জনের জন্য আর কোনো সময় খালি নেই — অন্য দিন বেছে দেখুন।` : `No available time today for ${party} guests — try another date.`}
+						{t('ui_no_available_time_today_for_guests_try_ano', { p0: party })}
 					{/if}
 				</p>
 				{#if bookingEnabled && hasFloorPlan}

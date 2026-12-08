@@ -147,9 +147,7 @@
 				<div class="flex items-center gap-1.5 text-xs font-bold text-rose-600 dark:text-rose-400">
 					<ShieldAlert class="w-4 h-4 shrink-0" />
 					<span>
-						{isBn
-							? `এই জোনে নিষিদ্ধ / এড়িয়ে চলার এলাকা (${excludedAreas.length}টি)`
-							: `Restricted / Excluded Areas in This Zone (${excludedAreas.length})`}
+						{t('ui_restricted_excluded_areas_in_this_zone', { p0: excludedAreas.length })}
 					</span>
 				</div>
 				<div class="flex flex-wrap gap-1.5">

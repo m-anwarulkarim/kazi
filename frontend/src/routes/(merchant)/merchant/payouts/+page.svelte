@@ -113,9 +113,7 @@
 			if (!amountInput.trim()) {
 				return {
 					tone: 'idle',
-					text: i18n.isBangla
-						? `সর্বনিম্ন ${formatMoney(minPayoutPaisa)} • দৈনিক বাকি ${formatMoney(dailyRemainingPaisa)}`
-						: `Min ${formatMoney(minPayoutPaisa)} • Daily remaining ${formatMoney(dailyRemainingPaisa)}`
+					text: t('ui_min_daily_remaining', { p0: formatMoney(minPayoutPaisa), p1: formatMoney(dailyRemainingPaisa) })
 				};
 			}
 			if (!Number.isFinite(parsedAmountTaka) || parsedAmountPaisa <= 0) {
@@ -127,25 +125,19 @@
 			if (parsedAmountPaisa < minPayoutPaisa) {
 				return {
 					tone: 'error',
-					text: i18n.isBangla
-						? `সর্বনিম্ন উত্তোলনের পরিমাণ ${formatMoney(minPayoutPaisa)}`
-						: `Minimum payout amount is ${formatMoney(minPayoutPaisa)}`
+					text: t('ui_minimum_payout_amount_is', { p0: formatMoney(minPayoutPaisa) })
 				};
 			}
 			if (parsedAmountPaisa > availableBalancePaisa) {
 				return {
 					tone: 'error',
-					text: i18n.isBangla
-						? `উত্তোলনযোগ্য ব্যালেন্স (${formatMoney(availableBalancePaisa)}) অতিক্রম করেছে`
-						: `Exceeds available balance (${formatMoney(availableBalancePaisa)})`
+					text: t('ui_exceeds_available_balance', { p0: formatMoney(availableBalancePaisa) })
 				};
 			}
 			if (parsedAmountPaisa > dailyRemainingPaisa) {
 				return {
 					tone: 'warn',
-					text: i18n.isBangla
-						? `আজকের দৈনিক সীমা অতিক্রম করেছে (বাকি: ${formatMoney(dailyRemainingPaisa)})`
-						: `Exceeds today's daily limit (Remaining: ${formatMoney(dailyRemainingPaisa)})`
+					text: t('ui_exceeds_today_s_daily_limit_remaining', { p0: formatMoney(dailyRemainingPaisa) })
 				};
 			}
 			return {
@@ -410,27 +402,21 @@
 
 		if (!Number.isFinite(parsedAmountTaka) || parsedAmountPaisa < minPayoutPaisa) {
 			toast.error(
-				i18n.isBangla
-					? `সর্বনিম্ন উত্তোলনের পরিমাণ ${formatMoney(minPayoutPaisa)}`
-					: `Minimum payout amount is ${formatMoney(minPayoutPaisa)}`
+				t('ui_minimum_payout_amount_is', { p0: formatMoney(minPayoutPaisa) })
 			);
 			return;
 		}
 
 		if (parsedAmountPaisa > availableBalancePaisa) {
 			toast.error(
-				i18n.isBangla
-					? `অপর্যাপ্ত ব্যালেন্স! সর্বোচ্চ উত্তোলনযোগ্য: ${formatMoney(availableBalancePaisa)}`
-					: `Insufficient balance! Maximum available: ${formatMoney(availableBalancePaisa)}`
+				t('ui_insufficient_balance_maximum_available', { p0: formatMoney(availableBalancePaisa) })
 			);
 			return;
 		}
 
 		if (parsedAmountPaisa > dailyRemainingPaisa) {
 			toast.error(
-				i18n.isBangla
-					? `আজকের দৈনিক সীমা অতিক্রম করেছে (বাকি: ${formatMoney(dailyRemainingPaisa)})`
-					: `Exceeds daily payout limit (Remaining: ${formatMoney(dailyRemainingPaisa)})`
+				t('ui_exceeds_daily_payout_limit_remaining', { p0: formatMoney(dailyRemainingPaisa) })
 			);
 			return;
 		}
@@ -499,15 +485,11 @@
 				amountInput = '';
 				if (wasWallet) {
 					toast.success(
-						i18n.isBangla
-							? `${netLabel} তাৎক্ষণিকভাবে আপনার কাজী ওয়ালেটে যুক্ত হয়েছে!`
-							: `${netLabel} has been instantly credited to your KAZI Wallet!`
+						t('ui_has_been_instantly_credited_to_your_kazi_w', { p0: netLabel })
 					);
 				} else {
 					toast.success(
-						i18n.isBangla
-							? `${netLabel} পেআউট অনুরোধ সফলভাবে জমা হয়েছে!`
-							: `${netLabel} payout request submitted successfully!`
+						t('ui_payout_request_submitted_successfully', { p0: netLabel })
 					);
 				}
 				await loadAll(true);
@@ -538,9 +520,7 @@
 				const refundedAmt = formatMoney(cancelTarget.amount);
 				cancelTarget = null;
 				toast.success(
-					i18n.isBangla
-						? `পেআউট বাতিল হয়েছে — ${refundedAmt} উত্তোলনযোগ্য ব্যালেন্সে ফেরত এসেছে`
-						: `Payout cancelled — ${refundedAmt} restored to your available balance`
+					t('ui_payout_cancelled_restored_to_your_availabl', { p0: refundedAmt })
 				);
 				await loadAll(true);
 			} else {
@@ -566,7 +546,7 @@
 			await navigator.clipboard.writeText(refId);
 			copiedId = rowId;
 			toast.success(
-				i18n.isBangla ? `TrxID কপি হয়েছে: ${refId}` : `Copied TrxID: ${refId}`
+				t('ui_copied_trxid', { p0: refId })
 			);
 			setTimeout(() => {
 				if (copiedId === rowId) copiedId = null;
@@ -700,9 +680,7 @@
 				>
 					<ShieldCheck class="w-3.5 h-3.5 text-emerald-500" />
 					<span>
-						{i18n.isBangla
-							? `সর্বনিম্ন ${formatMoney(minPayoutPaisa)}`
-							: `Min ${formatMoney(minPayoutPaisa)}`}
+						{t('ui_min_4', { p0: formatMoney(minPayoutPaisa) })}
 					</span>
 				</span>
 			</div>

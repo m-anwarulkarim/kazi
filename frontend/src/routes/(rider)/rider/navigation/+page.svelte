@@ -646,8 +646,8 @@
 						<div class="flex items-center gap-2 flex-wrap">
 							<Badge class="bg-emerald-100 text-emerald-700 border-emerald-200 font-bold">
 								{activeJob.kind === 'parcel'
-									? i18n.isBangla ? `পার্সেল #${activeJob.code}` : `Parcel #${activeJob.code}`
-									: i18n.isBangla ? `অর্ডার #${activeJob.code}` : `Order #${activeJob.code}`}
+									? t('ui_parcel', { p0: activeJob.code })
+									: t('ui_order_5', { p0: activeJob.code })}
 							</Badge>
 							<Badge class={activeJob.isPickedUp ? 'bg-indigo-50 text-indigo-700 border-indigo-200 font-bold' : 'bg-amber-50 text-amber-700 border-amber-200 font-bold'}>
 								{activeJob.isPickedUp

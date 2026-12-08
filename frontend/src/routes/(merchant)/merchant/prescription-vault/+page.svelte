@@ -120,11 +120,11 @@
     if (!iso) return "";
     const min = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
     if (min < 1) return t('just_now');
-    if (min < 60) return isBn ? `${min} মি. আগে` : `${min} min ago`;
+    if (min < 60) return t('ui_min_ago', { p0: min });
     const h = Math.round(min / 60);
-    if (h < 24) return isBn ? `${h} ঘণ্টা আগে` : `${h} h ago`;
+    if (h < 24) return t('ui_h_ago_3', { p0: h });
     const d = Math.round(h / 24);
-    return isBn ? `${d} দিন আগে` : `${d} d ago`;
+    return t('ui_d_ago_2', { p0: d });
   }
 
   async function loadSettings() {
@@ -382,7 +382,7 @@
             <p class="text-xs text-muted-foreground">{t('ui_vault_status')}</p>
             <p class="text-sm font-bold">
               {#if mode === "open"}{t('ui_open_no_code')}
-              {:else if sessionActive}{isBn ? `আনলকড · ${sessionMinutes} মি.` : `Unlocked · ${sessionMinutes} min`}
+              {:else if sessionActive}{t('ui_unlocked_min', { p0: sessionMinutes })}
               {:else}{t('ui_locked')}{/if}
             </p>
           </div>
@@ -558,7 +558,7 @@
           <Input id="vault-code" bind:value={vaultCodeInput} placeholder="PHM-XXXX" autocomplete="off" class="h-11 font-mono uppercase tracking-wider" />
           {#if mode === "session"}
             <p class="text-xs text-muted-foreground">
-              {isBn ? `একবার দিলে ${sessionMinutes} মিনিট আর কোড লাগবে না।` : `Enter it once — no code needed again for ${sessionMinutes} minutes.`}
+              {t('ui_enter_it_once_no_code_needed_again_for_min', { p0: sessionMinutes })}
             </p>
           {/if}
         </div>

@@ -210,7 +210,7 @@
 			<div class="rounded-xl border border-slate-200 dark:border-slate-800 p-3">
 				<p class="text-[10px] font-bold uppercase tracking-wide text-slate-500">{t('sales_food_subtotal')}</p>
 				<p class="text-lg font-black font-mono mt-1 text-slate-900 dark:text-white">{formatMoney(statement.total_sales)}</p>
-				<p class="text-[10px] text-slate-500 mt-0.5">{i18n.isBangla ? `${formatNumber(statement.orders)}টি অর্ডার` : `${statement.orders} orders`}</p>
+				<p class="text-[10px] text-slate-500 mt-0.5">{t('ui_orders', { p0: statement.orders })}</p>
 			</div>
 			<div class="rounded-xl border border-rose-200/70 dark:border-rose-500/25 bg-rose-50/40 dark:bg-rose-500/10 p-3">
 				<p class="text-[10px] font-bold uppercase tracking-wide text-rose-700 dark:text-rose-300">{t('commission')}</p>

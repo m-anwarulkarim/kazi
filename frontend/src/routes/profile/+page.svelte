@@ -349,7 +349,7 @@
 			if (res.success) {
 				if (res.gateway_url) {
 					const gatewayName = topupMethod === 'bkash' ? (t('pm_bkash')) : (t('card_net_banking_sslcommerz'));
-					toast.info(isBn ? `${gatewayName} পেমেন্ট গেটওয়েতে নিয়ে যাওয়া হচ্ছে...` : `Redirecting to ${gatewayName}...`);
+					toast.info(t('ui_redirecting_to', { p0: gatewayName }));
 					window.location.href = res.gateway_url;
 					return;
 				}
@@ -374,9 +374,7 @@
 		applyingPromo = true;
 		setTimeout(() => {
 			applyingPromo = false;
-			toast.success(isBn
-				? `ভাউচার কোড "${promoCodeInput.toUpperCase()}" সক্রিয় হয়েছে! চেকআউটে স্বয়ংক্রিয়ভাবে ছাড় মিলবে।`
-				: `Voucher code "${promoCodeInput.toUpperCase()}" applied! Discount will appear at checkout.`);
+			toast.success(t('ui_voucher_code_applied_discount_will_appear_', { p0: promoCodeInput.toUpperCase() }));
 			promoCodeInput = '';
 		}, 600);
 	}

@@ -78,10 +78,10 @@
 	function elapsed(startIso: string): string {
 		const mins = Math.floor((Date.now() - new Date(startIso).getTime()) / 60000);
 		if (mins < 1) return t('just_now');
-		if (mins < 60) return isBn ? `${mins} মিনিট` : `${mins}m`;
+		if (mins < 60) return t('ui_m_3', { p0: mins });
 		const h = Math.floor(mins / 60);
 		const m = mins % 60;
-		return isBn ? `${h}ঘ ${m}মি` : `${h}h ${m}m`;
+		return t('ui_h_m_3', { p0: h, p1: m });
 	}
 
 	let elapsedStr = $state('');

@@ -90,7 +90,7 @@
 							<p class="text-xs text-slate-700 dark:text-slate-300 flex items-center gap-1.5 flex-wrap">
 								<b class="text-slate-900 dark:text-white">{o.merchant_name}</b><span aria-hidden="true">→</span><b class="text-slate-900 dark:text-white">{o.customer_name}</b>
 								{#if o.customer_phone}
-									<a href="tel:{o.customer_phone}" class="inline-flex items-center gap-1 text-[11px] font-mono font-bold text-[#5B4DFF] dark:text-indigo-400 hover:underline" aria-label={isBn ? `${o.customer_name}-কে কল করুন` : `Call ${o.customer_name}`}>
+									<a href="tel:{o.customer_phone}" class="inline-flex items-center gap-1 text-[11px] font-mono font-bold text-[#5B4DFF] dark:text-indigo-400 hover:underline" aria-label={t('ui_call_3', { p0: o.customer_name })}>
 										<Phone class="w-3 h-3" /> {o.customer_phone}
 									</a>
 								{/if}
@@ -101,7 +101,7 @@
 							<p class="text-xs text-slate-700 dark:text-slate-300 flex items-center gap-1.5 flex-wrap">
 								<span>{t('passenger')}: <b class="text-slate-900 dark:text-white">{r.passenger_name}</b></span>
 								{#if r.passenger_phone}
-									<a href="tel:{r.passenger_phone}" class="inline-flex items-center gap-1 text-[11px] font-mono font-bold text-[#5B4DFF] dark:text-indigo-400 hover:underline" aria-label={isBn ? `${r.passenger_name}-কে কল করুন` : `Call ${r.passenger_name}`}>
+									<a href="tel:{r.passenger_phone}" class="inline-flex items-center gap-1 text-[11px] font-mono font-bold text-[#5B4DFF] dark:text-indigo-400 hover:underline" aria-label={t('ui_call_3', { p0: r.passenger_name })}>
 										<Phone class="w-3 h-3" /> {r.passenger_phone}
 									</a>
 								{/if}
@@ -112,12 +112,12 @@
 							<p class="text-xs text-slate-700 dark:text-slate-300 flex items-center gap-1.5 flex-wrap">
 								<b class="text-slate-900 dark:text-white">{p.sender_name}</b>
 								{#if p.sender_phone}
-									<a href="tel:{p.sender_phone}" class="inline-flex items-center gap-0.5 text-[11px] font-mono font-bold text-[#5B4DFF] dark:text-indigo-400 hover:underline" aria-label={isBn ? `প্রেরক ${p.sender_name}-কে কল করুন` : `Call sender ${p.sender_name}`}><Phone class="w-3 h-3" /> {p.sender_phone}</a>
+									<a href="tel:{p.sender_phone}" class="inline-flex items-center gap-0.5 text-[11px] font-mono font-bold text-[#5B4DFF] dark:text-indigo-400 hover:underline" aria-label={t('ui_call_sender', { p0: p.sender_name })}><Phone class="w-3 h-3" /> {p.sender_phone}</a>
 								{/if}
 								<span aria-hidden="true">→</span>
 								<b class="text-slate-900 dark:text-white">{p.receiver_name}</b>
 								{#if p.receiver_phone}
-									<a href="tel:{p.receiver_phone}" class="inline-flex items-center gap-0.5 text-[11px] font-mono font-bold text-[#5B4DFF] dark:text-indigo-400 hover:underline" aria-label={isBn ? `প্রাপক ${p.receiver_name}-কে কল করুন` : `Call receiver ${p.receiver_name}`}><Phone class="w-3 h-3" /> {p.receiver_phone}</a>
+									<a href="tel:{p.receiver_phone}" class="inline-flex items-center gap-0.5 text-[11px] font-mono font-bold text-[#5B4DFF] dark:text-indigo-400 hover:underline" aria-label={t('ui_call_receiver', { p0: p.receiver_name })}><Phone class="w-3 h-3" /> {p.receiver_phone}</a>
 								{/if}
 							</p>
 							<p class="text-[11px] text-slate-500 dark:text-slate-400 flex items-start gap-1"><MapPin class="w-3 h-3 text-slate-400 shrink-0 mt-0.5" /> {p.pickup_address} → {p.dropoff_address}</p>

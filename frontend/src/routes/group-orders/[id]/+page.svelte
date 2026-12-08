@@ -95,9 +95,7 @@
   function sendDirectInvite() {
     const cleaned = invitePhone.trim().replace(/[^\d+]/g, '');
     const msg = encodeURIComponent(
-      isBn
-        ? `আমাদের KAZI গ্রুপ অর্ডারে যোগ দিন! আপনার পছন্দের খাবার যোগ করতে এই লিংকে ক্লিক করুন: ${shareUrl}`
-        : `Join our KAZI Group Order! Pick your items here: ${shareUrl}`
+      t('ui_join_our_kazi_group_order_pick_your_items_', { p0: shareUrl })
     );
     if (cleaned.length >= 6) {
       const waDigits = cleaned.replace(/^\+/, '');

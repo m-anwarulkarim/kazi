@@ -416,9 +416,7 @@
 
       <div class="p-5 space-y-4">
         <p class="text-xs text-emerald-200/80">
-          {isBn
-            ? `অর্ডার #${selectedOrder.order_number || selectedOrder.id.slice(0, 8)} এর প্রেসক্রিপশন দেখতে আপনার PHM-XXXX কোড দিন।`
-            : `Enter your PHM-XXXX pharmacy code to unlock the prescription for Order #${selectedOrder.order_number || selectedOrder.id.slice(0, 8)}.`}
+          {t('ui_enter_your_phm_xxxx_pharmacy_code_to_unloc', { p0: selectedOrder.order_number || selectedOrder.id.slice(0, 8) })}
         </p>
 
         {#if unlockedPrescriptionUrl || unlockedPrescriptionNotes || selectedOrder.prescription_unlocked}

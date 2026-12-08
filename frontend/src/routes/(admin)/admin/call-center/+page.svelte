@@ -389,9 +389,7 @@
 				<div class="flex items-center justify-between gap-2 flex-wrap">
 					<h3 class="text-sm font-black text-orange-900 dark:text-orange-200 flex items-center gap-2">
 						<AlertTriangle class="w-4 h-4 text-orange-600 animate-pulse" />
-						{isBn
-							? `লাইভ অর্ডার SLA অ্যালার্ট (${slaAlerts.length}টি অর্ডারে দেরি হচ্ছে — ১ ক্লিকে কল দিন)`
-							: `Live Order SLA Delay Radar (${slaAlerts.length} delayed orders — 1-click call)`}
+						{t('ui_live_order_sla_delay_radar_delayed_orders_', { p0: slaAlerts.length })}
 					</h3>
 				</div>
 				<div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
@@ -771,7 +769,7 @@
 						<div class="flex items-center justify-between">
 							<h3 class="text-sm font-black text-rose-600 dark:text-rose-400 flex items-center gap-2">
 								<PhoneMissed class="w-4 h-4" />
-								{isBn ? `মিসড কল — কলব্যাক বাকি (${missedQueue.length})` : `Missed Call Queue (${missedQueue.length})`}
+								{t('ui_missed_call_queue', { p0: missedQueue.length })}
 							</h3>
 						</div>
 						<div class="space-y-2 max-h-60 overflow-y-auto pr-1">

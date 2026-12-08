@@ -222,7 +222,7 @@
 				} else {
 					openMapView(loc.lat, loc.lng, loc.address);
 				}
-				toast.success(i18n.isBangla ? `বর্তমান অবস্থান পাওয়া গেছে: ${loc.area}` : `Current location detected: ${loc.area}`);
+				toast.success(t('ui_current_location_detected', { p0: loc.area }));
 			},
 			(err) => {
 				isLocating = false;
@@ -330,7 +330,7 @@
 			onLocationChange(finalAddress, currentCenterLat, currentCenterLng);
 		}
 
-		toast.success(i18n.isBangla ? `লোকেশন "${area}" সফলভাবে নির্ধারণ করা হয়েছে!` : `Location set to "${area}"!`);
+		toast.success(t('ui_location_set_to', { p0: area }));
 		handleClose();
 	}
 
@@ -340,7 +340,7 @@
 		if (onLocationChange) {
 			onLocationChange(addr.address, addr.lat, addr.lng);
 		}
-		toast.success(i18n.isBangla ? `ডেলিভারি লোকেশন "${addr.areaName}" সেট করা হয়েছে!` : `Delivery location set to "${addr.areaName}"!`);
+		toast.success(t('ui_delivery_location_set_to', { p0: addr.areaName }));
 		handleClose();
 	}
 
@@ -350,7 +350,7 @@
 		if (onLocationChange) {
 			onLocationChange(addr.address, addr.lat, addr.lng);
 		}
-		toast.success(i18n.isBangla ? `ডেলিভারি লোকেশন "${addr.areaName}" সেট করা হয়েছে!` : `Delivery location set to "${addr.areaName}"!`);
+		toast.success(t('ui_delivery_location_set_to', { p0: addr.areaName }));
 		handleClose();
 	}
 
@@ -646,9 +646,7 @@
 					</div>
 				{:else if searchedOnce && !isSearching && searchAddressQuery.trim().length >= 2}
 					<div class="absolute left-3 right-3 top-14 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 rounded-2xl border border-slate-200 dark:border-slate-700 px-3.5 py-2.5 text-xs z-30">
-						{i18n.isBangla
-							? `"${searchAddressQuery.trim()}" নামে কোনো জায়গা পাওয়া যায়নি। কাছের বাজার বা উপজেলার নাম লিখুন, অথবা ম্যাপে পিন সরান।`
-							: `No place found for "${searchAddressQuery.trim()}". Try a nearby market or upazila name, or move the map pin.`}
+						{t('ui_no_place_found_for_try_a_nearby_market_or_', { p0: searchAddressQuery.trim() })}
 					</div>
 				{/if}
 				<!-- Quick-pick Saved & Recent Address Chips (1-click access from map view) -->

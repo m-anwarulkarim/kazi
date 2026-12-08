@@ -214,9 +214,7 @@
 	function handleScannedPin(pin: string) {
 		startPinInput = pin;
 		toast.success(
-			i18n.isBangla
-				? `QR কোড স্ক্যান সফল! পিন: ${pin}`
-				: `QR scanned successfully! PIN: ${pin}`
+			t('ui_qr_scanned_successfully_pin', { p0: pin })
 		);
 		closeQrScanner();
 		// Auto-submit after a short delay
@@ -425,12 +423,12 @@
 				if (activeRide?.status && activeRide.status !== prevRideStatus) {
 					showDesktopNotification(
 						titles[activeRide.status] ?? (t('ride_update')),
-						{ body: i18n.isBangla ? `স্ট্যাটাস: ${activeRide.status}` : `Status: ${activeRide.status}`, tag: `ride-${activeRide.id}` }
+						{ body: t('ui_status', { p0: activeRide.status }), tag: `ride-${activeRide.id}` }
 					);
 				} else if (availableRides.length > prevAvailCount) {
 					showDesktopNotification(
 						t('new_ride_request'),
-						{ body: i18n.isBangla ? `${availableRides.length}টি রাইড পাওয়া যাচ্ছে` : `${availableRides.length} ride(s) available`, tag: 'rider-new-ride' }
+						{ body: t('ui_ride_s_available', { p0: availableRides.length }), tag: 'rider-new-ride' }
 					);
 				}
 			}
@@ -497,9 +495,7 @@
 					completedToRate = res.data || activeRide;
 					activeRide = null;
 					toast.success(
-						i18n.isBangla
-							? `ট্রিপ সম্পন্ন! ${formatBDT(completedToRate.total_fare)} আপনার আয়ে যুক্ত হয়েছে।`
-							: `Trip completed! ${formatBDT(completedToRate.total_fare)} added to your earnings.`
+						t('ui_trip_completed_added_to_your_earnings', { p0: formatBDT(completedToRate.total_fare) })
 					);
 					await Promise.all([loadProfile(), loadRideData(true)]);
 				} else if (nextStatus === 'cancelled') {
@@ -650,9 +646,7 @@
 			<div>
 				<p class="text-xs font-black text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5">
 					<CheckCircle2 class="w-4 h-4" />
-					{i18n.isBangla
-						? `ট্রিপ সম্পন্ন! ভাড়া: ${formatBDT(completedToRate.total_fare)}`
-						: `Trip Completed! Fare: ${formatBDT(completedToRate.total_fare)}`}
+					{t('ui_trip_completed_fare', { p0: formatBDT(completedToRate.total_fare) })}
 				</p>
 				<p class="text-sm font-bold text-slate-900 dark:text-white mt-0.5">
 					{i18n.isBangla
@@ -876,9 +870,7 @@
 						<div class="p-3 rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 text-[11px] font-bold text-emerald-700 dark:text-emerald-300 flex items-center gap-2">
 							<ShieldCheck class="w-4 h-4 shrink-0" />
 							<span>
-								{i18n.isBangla
-									? `গন্তব্যে পৌঁছে ভাড়া (${formatBDT(activeRide.total_fare)}) বুঝে নিয়ে নিচের বাটনে চাপুন।`
-									: `Collect fare (${formatBDT(activeRide.total_fare)}) at destination and tap the button below.`}
+								{t('ui_collect_fare_at_destination_and_tap_the_bu', { p0: formatBDT(activeRide.total_fare) })}
 							</span>
 						</div>
 						<Button
@@ -889,7 +881,7 @@
 							<CheckCircle2 class="w-5 h-5 mr-2" />
 							{updatingStatus
 								? (t('completing'))
-								: (i18n.isBangla ? `ট্রিপ সম্পন্ন করুন (${formatBDT(activeRide.total_fare)})` : `Complete Trip (${formatBDT(activeRide.total_fare)})`)}
+								: (t('ui_complete_trip', { p0: formatBDT(activeRide.total_fare) }))}
 						</Button>
 					{/if}
 				</div>

@@ -214,7 +214,7 @@
 			<div class="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between shrink-0">
 				<h2 class="text-sm font-black flex items-center gap-2 text-slate-900 dark:text-white">
 					<ShieldCheck class="w-4 h-4 text-[#5B4DFF]" />
-					{isBn ? `${driverName} — জোন ও অ্যাক্সেস` : `${driverName} — Zone & Access`}
+					{t('ui_zone_access_2', { p0: driverName })}
 				</h2>
 				<button
 					type="button"

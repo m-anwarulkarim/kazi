@@ -317,9 +317,7 @@
 			<UtensilsCrossed class="w-12 h-12 text-slate-300 dark:text-slate-600 mx-auto" />
 			<h2 class="text-base font-bold text-slate-800 dark:text-slate-200">
 				{loadError ||
-					(i18n.isBangla
-						? `"${meta.title}" নামে কোনো রেস্তোরাঁ প্ল্যাটফর্মে নেই`
-						: `No restaurant named "${meta.title}" is on the platform`)}
+					(t('ui_no_restaurant_named_is_on_the_platform', { p0: meta.title }))}
 			</h2>
 			{#if !loadError}
 				<p class="text-xs text-slate-500 dark:text-slate-400">

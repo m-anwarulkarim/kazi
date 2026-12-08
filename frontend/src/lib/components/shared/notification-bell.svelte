@@ -44,11 +44,11 @@
 		const diff = Date.now() - new Date(iso).getTime();
 		const mins = Math.floor(diff / 60000);
 		if (mins < 1) return t('admin_courier_just_now');
-		if (mins < 60) return i18n.isBangla ? `${mins} মিনিট আগে` : `${mins}m ago`;
+		if (mins < 60) return t('ui_m_ago', { p0: mins });
 		const hrs = Math.floor(mins / 60);
-		if (hrs < 24) return i18n.isBangla ? `${hrs} ঘন্টা আগে` : `${hrs}h ago`;
+		if (hrs < 24) return t('ui_h_ago', { p0: hrs });
 		const days = Math.floor(hrs / 24);
-		return i18n.isBangla ? `${days} দিন আগে` : `${days}d ago`;
+		return t('ui_d_ago', { p0: days });
 	}
 
 	function getLinkUrl(notif: Notification): string {

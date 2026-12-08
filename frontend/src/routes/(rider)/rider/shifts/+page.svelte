@@ -162,9 +162,7 @@
 			const res = await api.post<ShiftSlot>(`/logistics/drivers/shifts/${slot.id}/book`, {});
 			if (res.success) {
 				toast.success(
-					i18n.isBangla
-						? `${title} (${slot.zone_name}) শিফট সফলভাবে বুক করা হয়েছে!`
-						: `Booked ${title} (${slot.zone_name}) shift!`
+					t('ui_booked_shift', { p0: title, p1: slot.zone_name })
 				);
 				await loadShifts(true);
 			} else {
@@ -195,9 +193,7 @@
 			});
 			if (res.success) {
 				toast.success(
-					i18n.isBangla
-						? `${slotTitle} শিফট বাতিলের অনুরোধ পাঠানো হয়েছে। অ্যাডমিন অনুমোদন করলে বাতিল হবে।`
-						: `Cancellation request submitted for ${slotTitle}. Pending admin review.`
+					t('ui_cancellation_request_submitted_for_pending', { p0: slotTitle })
 				);
 				requestCancelSlot = null;
 				cancellationReason = '';
@@ -375,9 +371,7 @@
 		<div class="flex items-center gap-2">
 			<Badge class="bg-emerald-100 text-emerald-800 border-emerald-200 px-3 py-1.5 text-xs font-bold">
 				<ShieldCheck class="w-4 h-4 mr-1.5" />
-				{i18n.isBangla
-					? `বুকড শিফট: ${formatNumber(bookedCount)} টি`
-					: `Booked Shifts: ${bookedCount}`}
+				{t('ui_booked_shifts', { p0: bookedCount })}
 			</Badge>
 			<Button
 				variant="outline"
@@ -535,9 +529,7 @@
 									{#if isFull}
 										{t('slot_full')}
 									{:else}
-										{i18n.isBangla
-											? `বাকি: ${formatNumber(shift.spots_left)} / ${formatNumber(shift.max_capacity)}`
-											: `${shift.spots_left} of ${shift.max_capacity} left`}
+										{t('ui_of_left', { p0: shift.spots_left, p1: shift.max_capacity })}
 									{/if}
 								</span>
 							</div>

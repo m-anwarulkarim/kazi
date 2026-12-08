@@ -137,7 +137,7 @@
     activeServiceMode = "dine_in";
     orderMode = "delivery";
     cart.setServiceMode("dine_in", table, "");
-    toast.success(isBn ? `টেবিল ${table}-এ অর্ডার হবে` : `Ordering to table ${table}`);
+    toast.success(t('ui_ordering_to_table', { p0: table }));
   }
 
   function selectMode(mode: "delivery" | "pickup" | "dine_in" | "curbside") {
@@ -515,7 +515,7 @@
   {#if activeServiceMode === "dine_in" && cart.tableNumber}
     <p class="flex items-center gap-2 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs font-bold">
       <UtensilsCrossed class="w-3.5 h-3.5 text-amber-500" />
-      <span>{isBn ? `টেবিল ${cart.tableNumber} থেকে অর্ডার করছেন` : `Ordering from table ${cart.tableNumber}`}</span>
+      <span>{t('ui_ordering_from_table', { p0: cart.tableNumber })}</span>
       <button type="button" class="ml-auto underline cursor-pointer" onclick={() => (tableDialogOpen = true)}>{t('ui_change')}</button>
     </p>
   {/if}

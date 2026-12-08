@@ -57,7 +57,7 @@ export function getMethodLabel(m: MethodConfig): string {
 
 export function getMethodSubtitle(m: MethodConfig, mfsFeePercent: number): string {
 	const feePct = m.isMfs ? mfsFeePercent : 0;
-	const feeText = i18n.isBangla ? `${formatNumber(feePct)}% ফি` : `${feePct}% Fee`;
+	const feeText = t('ui_fee_2', { p0: feePct });
 	const eta = i18n.isBangla ? m.etaBn : m.etaEn;
 	return `${feeText} • ${eta}`;
 }

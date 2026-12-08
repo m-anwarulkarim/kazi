@@ -89,7 +89,7 @@ export function formatDetailBadges(al: FraudAlert): FormattedDetailBadge[] {
 		} else if (lk === 'rule') {
 			badges.push({ key: k, label: t('rule'), value: String(v), mono: true });
 		} else if (lk === 'attempts' || lk === 'coupon_attempts_24h') {
-			badges.push({ key: k, label: t('attempts'), value: i18n.isBangla ? `${v} বার` : `${v} times` });
+			badges.push({ key: k, label: t('attempts'), value: t('ui_times', { p0: v }) });
 		} else if (lk === 'amount_bdt' || lk === 'amount' || lk === 'order_amount') {
 			const num = Number(v);
 			badges.push({
@@ -98,9 +98,9 @@ export function formatDetailBadges(al: FraudAlert): FormattedDetailBadge[] {
 				value: Number.isFinite(num) ? `৳${num.toLocaleString('en-BD')}` : `৳${v}`
 			});
 		} else if (lk === 'orders_last_10m' || lk === 'orders_count') {
-			badges.push({ key: k, label: t('10m_orders'), value: i18n.isBangla ? `${v}টি` : `${v}` });
+			badges.push({ key: k, label: t('10m_orders'), value: t('ui_lbl_', { p0: v }) });
 		} else if (lk === 'geo_distance_km' || lk === 'distance_km') {
-			badges.push({ key: k, label: t('geo_distance'), value: i18n.isBangla ? `${v} কিমি` : `${v} km` });
+			badges.push({ key: k, label: t('geo_distance'), value: t('ui_km', { p0: v }) });
 		} else if (lk === 'payment_method') {
 			badges.push({ key: k, label: t('admin_col_payment'), value: String(v).toUpperCase() });
 		} else if (lk === 'new_device') {
@@ -136,11 +136,11 @@ export function formatRelativeTime(iso?: string): string {
 	const diffSec = Math.floor((Date.now() - date.getTime()) / 1000);
 	if (diffSec < 60) return t('admin_courier_just_now');
 	const diffMin = Math.floor(diffSec / 60);
-	if (diffMin < 60) return i18n.isBangla ? `${diffMin} মিনিট আগে` : `${diffMin}m ago`;
+	if (diffMin < 60) return t('ui_m_ago', { p0: diffMin });
 	const diffHr = Math.floor(diffMin / 60);
-	if (diffHr < 24) return i18n.isBangla ? `${diffHr} ঘণ্টা আগে` : `${diffHr}h ago`;
+	if (diffHr < 24) return t('ui_h_ago_2', { p0: diffHr });
 	const diffDay = Math.floor(diffHr / 24);
-	if (diffDay < 7) return i18n.isBangla ? `${diffDay} দিন আগে` : `${diffDay}d ago`;
+	if (diffDay < 7) return t('ui_d_ago', { p0: diffDay });
 	return date.toLocaleDateString('bn-BD', {
 		day: 'numeric',
 		month: 'short',

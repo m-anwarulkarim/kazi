@@ -381,9 +381,7 @@ export class ZoneStudioStore {
 			if (res.success && res.data) {
 				this.postcodeRules = res.data.rules || [];
 				toast.success(
-					isBn
-						? `${res.data.inserted}টি নতুন পোস্টকোড পাওয়া গেছে`
-						: `Found ${res.data.inserted} new postcodes`
+					t('ui_found_new_postcodes', { p0: res.data.inserted })
 				);
 				await this.loadAll(true);
 			}
@@ -437,7 +435,7 @@ export class ZoneStudioStore {
 			if (res.success && res.data) {
 				this.returnPoints = res.data.return_points || [];
 				toast.success(
-					isBn ? `${count}টি রিটার্ন পয়েন্ট তৈরি হয়েছে` : `Generated ${count} return points`
+					t('ui_generated_return_points', { p0: count })
 				);
 				await this.loadAll(true);
 			}

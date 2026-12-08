@@ -138,9 +138,9 @@
 	function timeAgo(iso: string): string {
 		const mins = Math.floor((Date.now() - new Date(iso).getTime()) / 60000);
 		if (mins < 1) return t('just_now');
-		if (mins < 60) return isBn ? `${mins} মিনিট আগে` : `${mins}m ago`;
+		if (mins < 60) return t('ui_m_ago', { p0: mins });
 		const h = Math.floor(mins / 60);
-		return isBn ? `${h} ঘণ্টা আগে` : `${h}h ago`;
+		return t('ui_h_ago_2', { p0: h });
 	}
 
 	// Generate avatar colors from name
@@ -225,7 +225,7 @@
 								<div class="flex items-center gap-2 mt-1">
 									<span class="flex items-center gap-1 text-xs text-white/60">
 										<Crown class="w-3 h-3 text-amber-400" />
-										{isBn ? `হোস্ট: ${groupOrder.host_name}` : `Host: ${groupOrder.host_name}`}
+										{t('ui_host_2', { p0: groupOrder.host_name })}
 									</span>
 								</div>
 							</div>

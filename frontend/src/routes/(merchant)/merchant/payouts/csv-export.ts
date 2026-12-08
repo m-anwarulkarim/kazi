@@ -97,6 +97,6 @@ export function exportPayoutsCsv(activeTab: string, filteredPayouts: MerchantPay
 	URL.revokeObjectURL(url);
 
 	toast.success(
-		i18n.isBangla ? `CSV এক্সপোর্ট সম্পন্ন: ${filename}` : `Exported CSV: ${filename}`
+		t('ui_exported_csv', { p0: filename })
 	);
 }

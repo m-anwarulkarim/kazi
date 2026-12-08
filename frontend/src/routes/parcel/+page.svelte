@@ -54,11 +54,11 @@
 		if (pinMode === 'pickup') {
 			form.pickup_lat = lat;
 			form.pickup_lng = lng;
-			toast.info(isBn ? `পিকআপ পিন সেট হয়েছে (${lat.toFixed(4)}, ${lng.toFixed(4)})` : `Pickup pin set (${lat.toFixed(4)}, ${lng.toFixed(4)})`);
+			toast.info(t('ui_pickup_pin_set', { p0: lat.toFixed(4), p1: lng.toFixed(4) }));
 		} else {
 			form.dropoff_lat = lat;
 			form.dropoff_lng = lng;
-			toast.info(isBn ? `ড্রপ-অফ পিন সেট হয়েছে (${lat.toFixed(4)}, ${lng.toFixed(4)})` : `Drop-off pin set (${lat.toFixed(4)}, ${lng.toFixed(4)})`);
+			toast.info(t('ui_drop_off_pin_set', { p0: lat.toFixed(4), p1: lng.toFixed(4) }));
 		}
 	}
 
@@ -85,7 +85,7 @@
 		try {
 			const res = await api.post<{ id: string; tracking_code: string }>('/verticals/parcels', form);
 			if (res.success && res.data) {
-				toast.success(isBn ? `পার্সেল বুকিং সফল! ট্র্যাকিং কোড: ${res.data.tracking_code}` : `Parcel booked! Tracking code: ${res.data.tracking_code}`);
+				toast.success(t('ui_parcel_booked_tracking_code', { p0: res.data.tracking_code }));
 				goto(`/parcel/track/${res.data.tracking_code}`);
 			} else {
 				toast.error(res.error || (t('booking_failed')));

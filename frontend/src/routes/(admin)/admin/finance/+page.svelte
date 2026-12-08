@@ -198,7 +198,7 @@
 		try {
 			await navigator.clipboard.writeText(text);
 			copiedKey = key;
-			toast.success(i18n.isBangla ? `${label} কপি করা হয়েছে: ${text}` : `${label} copied: ${text}`);
+			toast.success(t('ui_copied_5', { p0: label, p1: text }));
 			setTimeout(() => {
 				if (copiedKey === key) copiedKey = null;
 			}, 1800);
@@ -312,9 +312,9 @@
 					return;
 				}
 				if ((res.data as any)?.awaiting_second_approval) {
-					toast.info(i18n.isBangla ? `${payoutModal.recipientName} — প্রথম অনুমোদন হয়েছে। দ্বিতীয় একজন admin-কে অনুমোদন করতে হবে` : `${payoutModal.recipientName} — First approval recorded. Requires secondary admin approval.`);
+					toast.info(t('ui_first_approval_recorded_requires_secondary', { p0: payoutModal.recipientName }));
 				} else {
-					toast.success(i18n.isBangla ? `${payoutModal.recipientName} — পে-আউট সম্পন্ন (TrxID: ${ref})` : `${payoutModal.recipientName} — Payout marked completed (TrxID: ${ref})`);
+					toast.success(t('ui_payout_marked_completed_trxid', { p0: payoutModal.recipientName, p1: ref }));
 				}
 			} else {
 				const res = await api.put(`/admin/finance/driver-cashouts/${payoutModal.id}`, {
@@ -326,9 +326,9 @@
 					return;
 				}
 				if ((res.data as any)?.awaiting_second_approval) {
-					toast.info(i18n.isBangla ? `${payoutModal.recipientName} — প্রথম অনুমোদন হয়েছে। দ্বিতীয় একজন admin-কে অনুমোদন করতে হবে` : `${payoutModal.recipientName} — First approval recorded. Requires secondary admin approval.`);
+					toast.info(t('ui_first_approval_recorded_requires_secondary', { p0: payoutModal.recipientName }));
 				} else {
-					toast.success(i18n.isBangla ? `${payoutModal.recipientName} — ক্যাশআউট সম্পন্ন (TrxID: ${ref})` : `${payoutModal.recipientName} — Cashout marked completed (TrxID: ${ref})`);
+					toast.success(t('ui_cashout_marked_completed_trxid', { p0: payoutModal.recipientName, p1: ref }));
 				}
 			}
 			payoutModal = null;
@@ -360,7 +360,7 @@
 					toast.error(res.error || res.message || (t('ui_failed_to_reject_settlement')));
 					return;
 				}
-				toast.success(i18n.isBangla ? `${rejectModal.recipientName} — সেটেলমেন্ট রিজেক্ট করা হয়েছে` : `${rejectModal.recipientName} — Settlement rejected`);
+				toast.success(t('ui_settlement_rejected', { p0: rejectModal.recipientName }));
 			} else {
 				const res = await api.put(`/admin/finance/driver-cashouts/${rejectModal.id}`, {
 					status: 'failed',
@@ -370,7 +370,7 @@
 					toast.error(res.error || res.message || (t('ui_failed_to_mark_cashout_as_failed')));
 					return;
 				}
-				toast.success(i18n.isBangla ? `${rejectModal.recipientName} — ক্যাশআউট ব্যর্থ হিসেবে মার্ক হয়েছে` : `${rejectModal.recipientName} — Cashout marked as failed`);
+				toast.success(t('ui_cashout_marked_as_failed', { p0: rejectModal.recipientName }));
 			}
 			rejectModal = null;
 			failureReasonInput = '';

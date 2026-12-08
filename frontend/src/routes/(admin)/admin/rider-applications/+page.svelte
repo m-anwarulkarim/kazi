@@ -305,9 +305,7 @@
 			type: 'approve',
 			app,
 			title: t('confirm_rider_approval'),
-			message: i18n.isBangla
-				? `"${app.full_name}" কে ফ্লিটে সক্রিয় করা হবে।`
-				: `"${app.full_name}" will be activated in the fleet.`,
+			message: t('ui_will_be_activated_in_the_fleet', { p0: app.full_name }),
 			confirmLabel: t('yes_approve'),
 			confirmClass: 'bg-emerald-600 hover:bg-emerald-700 text-white'
 		};
@@ -323,7 +321,7 @@
 			type: 'reject',
 			app,
 			title: t('confirm_application_rejection'),
-			message: i18n.isBangla ? `কারণ: ${rejectReason.trim()}` : `Reason: ${rejectReason.trim()}`,
+			message: t('ui_reason', { p0: rejectReason.trim() }),
 			confirmLabel: t('yes_reject'),
 			confirmClass: 'bg-rose-600 hover:bg-rose-700 text-white'
 		};
@@ -335,9 +333,7 @@
 			type: 'archive',
 			app,
 			title: t('warning_application_not_yet_reviewed'),
-			message: i18n.isBangla
-				? `"${app.full_name}"-এর আবেদন রিভিউ ছাড়াই আর্কাইভ করা হবে।`
-				: `"${app.full_name}"'s application will be archived without review.`,
+			message: t('ui_s_application_will_be_archived_without_rev', { p0: app.full_name }),
 			confirmLabel: t('archive_anyway'),
 			confirmClass: 'bg-amber-600 hover:bg-amber-700 text-white'
 		};
@@ -368,7 +364,7 @@
 				reason: t('archived_by_admin_without_review')
 			});
 			if (res.success) {
-				toast.success(i18n.isBangla ? `${app.full_name} আর্কাইভ করা হয়েছে` : `${app.full_name} archived`);
+				toast.success(t('ui_archived_3', { p0: app.full_name }));
 				if (selectedApp?.id === app.id) selectedApp = null;
 				await loadApps();
 			} else {
@@ -954,7 +950,7 @@
 									{t('kyc_verification_documents')}
 								</h4>
 								<span class="text-xs text-slate-500">
-									{i18n.isBangla ? `মোট ${formatNumber(riderUploadedDocs.length)} টি ডকুমেন্ট আপলোড হয়েছে` : `${riderUploadedDocs.length} uploaded`}
+									{t('ui_uploaded', { p0: riderUploadedDocs.length })}
 								</span>
 							</div>
 

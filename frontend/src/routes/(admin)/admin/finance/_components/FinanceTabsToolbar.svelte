@@ -147,12 +147,12 @@
 			<span
 				class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-semibold"
 			>
-				{i18n.isBangla ? `অর্ডার: ${filteredLedger.length}টি` : `Orders: ${filteredLedger.length}`}
+				{t('ui_orders_2', { p0: filteredLedger.length })}
 			</span>
 			<span
 				class="px-3 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-bold"
 			>
-				{i18n.isBangla ? `মোট কমিশন: ${formatTaka(ledgerTotals.commissionTotal)}` : `Total Commission: ${formatTaka(ledgerTotals.commissionTotal)}`}
+				{t('ui_total_commission_2', { p0: formatTaka(ledgerTotals.commissionTotal) })}
 			</span>
 		</div>
 	{/if}

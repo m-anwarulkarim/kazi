@@ -128,9 +128,7 @@
 			const res = await api.put(`/admin/fleet/drivers/${driverId}/zone`, { zone_id: target.id });
 			if (res.success) {
 				toast.success(
-					isBn
-						? `রাইডারকে "${target.popup}" জোনে অ্যাসাইন করা হয়েছে`
-						: `Rider reassigned to zone "${target.popup}"`
+					t('ui_rider_reassigned_to_zone', { p0: target.popup })
 				);
 				await loadFleet(true);
 			} else {
@@ -194,11 +192,11 @@
 		if (sec === null) return t('unknown');
 		if (sec < 60) return t('just_now');
 		const m = Math.floor(sec / 60);
-		if (m < 60) return isBn ? `${m} মি. আগে` : `${m} min ago`;
+		if (m < 60) return t('ui_min_ago', { p0: m });
 		const h = Math.floor(m / 60);
-		if (h < 24) return isBn ? `${h} ঘণ্টা আগে` : `${h}h ago`;
+		if (h < 24) return t('ui_h_ago_2', { p0: h });
 		const days = Math.floor(h / 24);
-		return isBn ? `${days} দিন আগে` : `${days}d ago`;
+		return t('ui_d_ago', { p0: days });
 	}
 
 	const statusLabel = (s: string) =>
@@ -272,7 +270,7 @@
 		try {
 			const res = await api.delete(`/admin/fleet/drivers/${target.id}`);
 			if (res.success) {
-				toast.success(isBn ? `"${name}" সফলভাবে ডিলিট করা হয়েছে` : `"${name}" deleted successfully`);
+				toast.success(t('ui_deleted_successfully_2', { p0: name }));
 				deleteTarget = null;
 				await loadFleet(true);
 			} else {
@@ -286,11 +284,9 @@
 	}
 
 	async function handleReleaseDriver(d: DriverItem) {
-		const name = d.user?.full_name || (isBn ? `রাইডার #${d.id.slice(0, 6)}` : `Rider #${d.id.slice(0, 6)}`);
+		const name = d.user?.full_name || (t('ui_rider', { p0: d.id.slice(0, 6) }));
 		const confirmed = window.confirm(
-			isBn
-				? `আপনি কি নিশ্চিত যে "${name}"-কে খালি (Release) করবেন?\nতার সাথে যুক্ত চলমান সব কাজ আন-অ্যাসাইন করে তাকে অবিলম্বে অনলাইনে সেট করা হবে যেন যে কেউ তাকে বুক করতে পারে।`
-				: `Are you sure you want to release "${name}"?\nAll active deliveries will be unassigned and the rider will be set online for new bookings.`
+			t('ui_are_you_sure_you_want_to_release_nall_acti', { p0: name })
 		);
 		if (!confirmed) return;
 
@@ -319,7 +315,7 @@
 
 	async function handleToggleStatus(d: DriverItem) {
 		const newStatus = d.status === 'offline' ? 'online' : 'offline';
-		const name = d.user?.full_name || (isBn ? `রাইডার #${d.id.slice(0, 6)}` : `Rider #${d.id.slice(0, 6)}`);
+		const name = d.user?.full_name || (t('ui_rider', { p0: d.id.slice(0, 6) }));
 		actionInProgress = d.id;
 		try {
 			const res = await api.put(`/admin/fleet/drivers/${d.id}/status`, { status: newStatus });
@@ -346,7 +342,7 @@
 			.map((d) => {
 				const lat = d.current_location!.lat;
 				const lng = d.current_location!.lng;
-				const name = d.user?.full_name || (isBn ? `রাইডার #${d.id.slice(0, 6)}` : `Rider #${d.id.slice(0, 6)}`);
+				const name = d.user?.full_name || (t('ui_rider', { p0: d.id.slice(0, 6) }));
 				const etaInfo = etaByDriver.get(d.id);
 				const etaLine = etaInfo?.eta
 					? `<div style="margin-top:4px;color:#5B4DFF;font-weight:600;">${t('ref_col_order')} #${esc(etaInfo.order.order_number)}: ${t('customer_50')} ${esc(etaInfo.eta.distanceText)} · ~${esc(etaInfo.eta.minutesText)}</div>`
@@ -591,7 +587,7 @@
 					{#if staleCount > 0}
 						<p class="text-[10px] text-amber-600 font-semibold mt-0.5 inline-flex items-center gap-1">
 							<AlertTriangle class="w-3 h-3 shrink-0" />
-							<span>{isBn ? `${staleCount}জনের GPS পুরনো` : `${staleCount} with outdated GPS`}</span>
+							<span>{t('ui_with_outdated_gps', { p0: staleCount })}</span>
 						</p>
 					{/if}
 				</div>
@@ -603,10 +599,10 @@
 	<!-- Filter Pills -->
 	<div class="flex items-center gap-2 flex-wrap" role="group" aria-label={t('rider_filter')}>
 		{#each [
-			{ id: 'all', label: isBn ? `সব (${drivers.length})` : `All (${drivers.length})` },
-			{ id: 'online', label: isBn ? `অনলাইন (${onlineCount})` : `Online (${onlineCount})` },
-			{ id: 'busy', label: isBn ? `ব্যস্ত (${busyCount})` : `Busy (${busyCount})` },
-			{ id: 'offline', label: isBn ? `অফলাইন (${offlineCount})` : `Offline (${offlineCount})` }
+			{ id: 'all', label: t('ui_all_2', { p0: drivers.length }) },
+			{ id: 'online', label: t('ui_online', { p0: onlineCount }) },
+			{ id: 'busy', label: t('ui_busy_2', { p0: busyCount }) },
+			{ id: 'offline', label: t('ui_offline', { p0: offlineCount }) }
 		] as tab (tab.id)}
 			<button
 				type="button"
@@ -638,7 +634,7 @@
 				{#if activeRoutePoints.length >= 2}
 					<div class="mb-2 flex items-center justify-between rounded-xl bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800 px-3 py-1.5 text-xs">
 						<span class="font-bold text-indigo-800 dark:text-indigo-200">
-							{isBn ? `লাইভ রুট দেখানো হচ্ছে: ${activeRouteDriverName}` : `Showing Multi-Point Route: ${activeRouteDriverName}`}
+							{t('ui_showing_multi_point_route', { p0: activeRouteDriverName })}
 						</span>
 						<button type="button" onclick={() => { activeRoutePoints = []; activeRouteDriverName = ''; }} class="text-[11px] font-bold text-indigo-600 hover:underline cursor-pointer">
 							{t('ui_clear_route')}
@@ -748,7 +744,7 @@
 							{@const maxCap = (vType === 'bicycle' || vType === 'cycle') ? 2 : (vType === 'car' ? 1 : 3)}
 							<Table.TableRow>
 								<Table.TableCell>
-									<div class="font-bold text-xs text-slate-900 dark:text-white">{d.user?.full_name || (isBn ? `রাইডার #${d.id.slice(0, 6)}` : `Rider #${d.id.slice(0, 6)}`)}</div>
+									<div class="font-bold text-xs text-slate-900 dark:text-white">{d.user?.full_name || (t('ui_rider', { p0: d.id.slice(0, 6) }))}</div>
 									<div class="text-[11px] text-slate-500">
 										{#if d.user?.phone}
 											<a href="tel:{d.user.phone}" class="hover:underline">{d.user.phone}</a>

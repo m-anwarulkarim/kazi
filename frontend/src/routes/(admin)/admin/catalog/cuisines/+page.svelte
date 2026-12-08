@@ -382,7 +382,7 @@
   }
 
   async function deleteCuisine(c: CuisineItem) {
-    if (!confirm(isBn ? `"${c.name}" কুইজিনটি ডিলিট করতে চান?` : `Delete cuisine "${c.name}"?`)) return;
+    if (!confirm(t('ui_delete_cuisine', { p0: c.name }))) return;
     try {
       await api.delete(`/admin/cuisines/${c.id}`);
       toast.success(t('ui_cuisine_deleted'));
@@ -950,7 +950,7 @@
       <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
         <div>
           <h2 class="text-base font-black text-slate-900 dark:text-white">
-            {isBn ? `"${prodCuisine.name}" কুইজিনে প্রোডাক্ট যোগ করুন` : `Assign Products to "${prodCuisine.name}"`}
+            {t('ui_assign_products_to', { p0: prodCuisine.name })}
           </h2>
           <p class="text-xs text-slate-500">{selectedProdIds.length} {t('ui_selected_2')}</p>
         </div>

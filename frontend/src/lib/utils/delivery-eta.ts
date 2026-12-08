@@ -45,17 +45,17 @@ export function formatDistanceLabel(distanceKm: number): string {
 		const miles = distanceKm * 0.621371;
 		if (miles < 0.1) {
 			const yards = Math.max(50, Math.round((miles * 1760) / 10) * 10);
-			return isBn ? `${formatNumber(yards)} গজ` : `${yards} yd`;
+			return t('ui_yd', { p0: yards });
 		}
 		const roundedMi = miles >= 10 ? Math.round(miles) : Math.round(miles * 10) / 10;
-		return isBn ? `${formatNumber(roundedMi)} মাইল` : `${roundedMi} mi`;
+		return t('ui_mi', { p0: roundedMi });
 	}
 	if (distanceKm < 1) {
 		const meters = Math.max(100, Math.round((distanceKm * 1000) / 50) * 50);
-		return isBn ? `${formatNumber(meters)} মি.` : `${meters} m`;
+		return t('ui_m', { p0: meters });
 	}
 	const rounded = distanceKm >= 10 ? Math.round(distanceKm) : Math.round(distanceKm * 10) / 10;
-	return isBn ? `${formatNumber(rounded)} কিমি` : `${rounded} km`;
+	return t('ui_km', { p0: rounded });
 }
 
 export function formatEtaLabel(minMinutes: number, maxMinutes: number, short = false): string {
@@ -64,20 +64,14 @@ export function formatEtaLabel(minMinutes: number, maxMinutes: number, short = f
 		const hours = Math.floor(minMinutes / 60);
 		const remMins = minMinutes % 60;
 		if (remMins === 0) {
-			return isBn ? `${formatNumber(hours)} ঘণ্টা` : `${hours} hr`;
+			return t('ui_hr', { p0: hours });
 		}
-		return isBn
-			? `${formatNumber(hours)} ঘ. ${formatNumber(remMins)} মি.`
-			: `${hours}h ${remMins}m`;
+		return t('ui_h_m', { p0: hours, p1: remMins });
 	}
 	if (short) {
-		return isBn
-			? `${formatNumber(minMinutes)}-${formatNumber(maxMinutes)} মি.`
-			: `${minMinutes}-${maxMinutes} min`;
+		return t('ui_min_2', { p0: minMinutes, p1: maxMinutes });
 	}
-	return isBn
-		? `${formatNumber(minMinutes)}-${formatNumber(maxMinutes)} মিনিট`
-		: `${minMinutes}-${maxMinutes} mins`;
+	return t('ui_mins', { p0: minMinutes, p1: maxMinutes });
 }
 
 export function getDeliveryEstimate(params: {

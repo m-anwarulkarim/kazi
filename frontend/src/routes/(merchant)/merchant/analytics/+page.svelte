@@ -289,7 +289,7 @@
 				<p class="text-2xl font-black text-slate-900 font-mono">{paisa(summary.period_revenue)}</p>
 				<div class="flex items-center justify-between text-[11px]">
 					<Badge class="bg-violet-50 text-[#5B4DFF] border-violet-200 text-[10px] font-bold">
-						{i18n.isBangla ? `গত ${formatNumber(chartDays)} দিন` : `Last ${chartDays} Days`}
+						{t('ui_last_days', { p0: chartDays })}
 					</Badge>
 					<span class="text-slate-600 font-bold">
 						{formatNumber(summary.period_orders)} {t('orders_count_badge')}
@@ -350,9 +350,7 @@
 					</p>
 					<p class="text-xl font-black text-slate-900 font-mono mt-0.5">{paisa(avgOrderVal)}</p>
 					<p class="text-[11px] text-slate-400 mt-0.5">
-						{i18n.isBangla
-							? `গত ${formatNumber(chartDays)} দিন গড়:`
-							: `Last ${chartDays} days avg:`} {paisa(summary.period_avg_order)}
+						{t('ui_last_days_avg', { p0: chartDays })} {paisa(summary.period_avg_order)}
 					</p>
 				</div>
 				<div class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
@@ -441,9 +439,7 @@
 						{fmtPct(summary.cancellation_rate)}
 					</p>
 					<p class="text-[11px] text-slate-500 mt-0.5">
-						{i18n.isBangla
-							? `গত ${formatNumber(chartDays)} দিনে ${formatNumber(summary.period_cancelled)} টি বাতিল`
-							: `${summary.period_cancelled} cancelled in last ${chartDays} days`}
+						{t('ui_cancelled_in_last_days', { p0: chartDays, p1: summary.period_cancelled })}
 					</p>
 				</div>
 				<div class="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
@@ -460,9 +456,7 @@
 						{t('daily_revenue_chart')}
 					</h3>
 					<p class="text-[11px] text-slate-400">
-						{i18n.isBangla
-							? `গত ${formatNumber(chartDays)} দিনের ডেলিভার্ড অর্ডার ও আয়`
-							: `Delivered orders & earnings for last ${chartDays} days`}
+						{t('ui_delivered_orders_earnings_for_last_days', { p0: chartDays })}
 					</p>
 				</div>
 				<Badge class="bg-slate-100 text-slate-600 border-slate-200 text-[10px] font-mono">
@@ -474,9 +468,7 @@
 				<div class="py-12 px-4 rounded-xl border border-dashed border-slate-200 bg-slate-50/50 text-center space-y-2">
 					<BarChart3 class="w-9 h-9 text-slate-300 mx-auto" />
 					<p class="text-xs font-bold text-slate-600">
-						{i18n.isBangla
-							? `গত ${formatNumber(chartDays)} দিনে কোনো ডেলিভার্ড রেভিনিউ রেকর্ড নেই`
-							: `No delivered revenue recorded in the last ${chartDays} days`}
+						{t('ui_no_delivered_revenue_recorded_in_the_last_', { p0: chartDays })}
 					</p>
 					<p class="text-[11px] text-slate-400">
 						{t('daily_trends_will_appear_here_once_orders_are_deli')}
@@ -517,7 +509,7 @@
 						<span>{t('top_selling_items')}</span>
 					</h3>
 					<span class="text-[11px] text-slate-400">
-						{i18n.isBangla ? `গত ${formatNumber(chartDays)} দিন` : `Last ${chartDays} days`}
+						{t('ui_last_days_2', { p0: chartDays })}
 					</span>
 				</div>
 
@@ -561,7 +553,7 @@
 						<span>{t('peak_hours')}</span>
 					</h3>
 					<span class="text-[11px] text-slate-400">
-						{i18n.isBangla ? `গত ${formatNumber(chartDays)} দিন` : `Last ${chartDays} days`}
+						{t('ui_last_days_2', { p0: chartDays })}
 					</span>
 				</div>
 

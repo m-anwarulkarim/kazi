@@ -283,9 +283,7 @@
 						for="cashout-mfs-number"
 						class="text-xs font-bold text-slate-700 dark:text-slate-300 block"
 					>
-						{i18n.isBangla
-							? `${getMethodLabel(activeMethodConfig)} অ্যাকাউন্ট নম্বর`
-							: `${getMethodLabel(activeMethodConfig)} Account Number`}
+						{t('ui_account_number_2', { p0: getMethodLabel(activeMethodConfig) })}
 						<span class="text-rose-500">*</span>
 					</label>
 					<input

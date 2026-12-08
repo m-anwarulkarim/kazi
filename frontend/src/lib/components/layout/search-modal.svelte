@@ -316,7 +316,7 @@
 				if (onSelectKeyword) onSelectKeyword(spokenText);
 				runApiSearch(spokenText);
 				toast.success(
-					i18n.isBangla ? `"${spokenText}" শুনলাম! ফলাফল দেখানো হচ্ছে...` : `Heard "${spokenText}"! Showing results...`
+					t('ui_heard_showing_results', { p0: spokenText })
 				);
 			},
 			onError: (code, detail) => {
@@ -577,7 +577,7 @@
 			1,
 			[]
 		);
-		if (added) toast.success(i18n.isBangla ? `"${dish.name}" কার্টে যোগ করা হয়েছে!` : `Added "${dish.name}" to cart!`);
+		if (added) toast.success(t('ui_added_to_cart', { p0: dish.name }));
 	}
 
 	let selectedSearchItems = $state<Record<string, DishItem>>({});
@@ -618,9 +618,7 @@
 		}
 		if (addedCount > 0) {
 			toast.success(
-				i18n.isBangla
-					? `${addedCount}টি আইটেম কার্টে যোগ করা হয়েছে!`
-					: `Added ${addedCount} items to cart!`
+				t('ui_added_items_to_cart', { p0: addedCount })
 			);
 		}
 		selectedSearchItems = {};

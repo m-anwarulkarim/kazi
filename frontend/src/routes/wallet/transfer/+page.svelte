@@ -138,7 +138,7 @@
 					<ShieldCheck class="w-4 h-4 shrink-0" /> {t('zero_fee_instant_atomic_wallet_transfer')}
 				</div>
 				<Button onclick={reviewTransfer} disabled={sending} class="w-full h-11 rounded-2xl bg-[#00EB79] text-[#04110D] font-bold text-sm cursor-pointer">
-					<Send class="w-4 h-4 mr-1.5" /> {isBn ? `৳${amountBdt} পাঠান` : `Send ৳${amountBdt}`}
+					<Send class="w-4 h-4 mr-1.5" /> {t('ui_send_2', { p0: amountBdt })}
 				</Button>
 			</CardContent>
 		</Card>

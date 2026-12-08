@@ -77,7 +77,7 @@
 				<span class="w-3 h-3 rounded-full bg-amber-500 animate-ping shrink-0"></span>
 				<div>
 					<p class="text-xs font-black text-amber-950">
-						{i18n.isBangla ? `কাছেই ${formatNumber(availableRidesCount)}টি নতুন প্যাসেঞ্জার রাইড রিকোয়েস্ট এসেছে!` : `You have ${availableRidesCount} new passenger ride request nearby!`}
+						{t('ui_you_have_new_passenger_ride_request_nearby', { p0: availableRidesCount })}
 					</p>
 					<p class="text-[11px] text-amber-800 mt-0.5">
 						{t('ui_open_the_ride_hailing_panel_to_view_and_ac')}
@@ -100,7 +100,7 @@
 				<span class="w-3 h-3 rounded-full bg-emerald-500 animate-ping shrink-0"></span>
 				<div>
 					<p class="text-xs font-black text-emerald-950">
-						{i18n.isBangla ? `আপনার ${formatNumber(parcelCounts.active)}টি সক্রিয় পার্সেল ডেলিভারি চলছে!` : `You have ${parcelCounts.active} active parcel delivery!`}
+						{t('ui_you_have_active_parcel_delivery', { p0: parcelCounts.active })}
 					</p>
 					<p class="text-[11px] text-emerald-700 mt-0.5">
 						{t('open_the_parcel_panel_to_verify_pickup_pin_or_deli')}

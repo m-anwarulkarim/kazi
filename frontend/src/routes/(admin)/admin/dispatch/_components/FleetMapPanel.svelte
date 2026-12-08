@@ -158,7 +158,7 @@
 									<a
 										href="tel:{d.phone}"
 										class="shrink-0 inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-950/70 dark:text-emerald-300 dark:hover:bg-emerald-900/70 text-[10px] font-bold border border-emerald-200/80 dark:border-emerald-800"
-										aria-label={isBn ? `${d.full_name} কে কল করুন` : `Call ${d.full_name}`}
+										aria-label={t('ui_call_2', { p0: d.full_name })}
 									>
 										<Phone class="w-3 h-3" /> {t('call')}
 									</a>

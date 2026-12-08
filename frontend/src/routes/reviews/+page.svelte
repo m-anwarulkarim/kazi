@@ -86,11 +86,11 @@
 				break;
 			}
 			if (f.size > 5 * 1024 * 1024) {
-				toast.error(i18n.isBangla ? `${f.name} — ৫MB এর বেশি` : `${f.name} exceeds 5MB`);
+				toast.error(t('ui_exceeds_5mb', { p0: f.name }));
 				continue;
 			}
 			if (!['image/jpeg', 'image/png', 'image/webp'].includes(f.type)) {
-				toast.error(i18n.isBangla ? `${f.name} — শুধু JPEG/PNG/WebP` : `${f.name} — JPEG/PNG/WebP only`);
+				toast.error(t('ui_jpeg_png_webp_only', { p0: f.name }));
 				continue;
 			}
 			reviewPhotos = [...reviewPhotos, f];
@@ -205,13 +205,13 @@
 					onclick={() => (activeTab = 'pending')}
 					class="px-4 py-2 rounded-xl transition-all cursor-pointer {activeTab === 'pending' ? 'bg-[#00EB79] text-[#04110D] shadow-xs' : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800'}"
 				>
-					{i18n.isBangla ? `রিভিউ দিন (${pendingOrders.length})` : `To Review (${pendingOrders.length})`}
+					{t('ui_to_review', { p0: pendingOrders.length })}
 				</button>
 				<button
 					onclick={() => (activeTab = 'done')}
 					class="px-4 py-2 rounded-xl transition-all cursor-pointer {activeTab === 'done' ? 'bg-[#00EB79] text-[#04110D] shadow-xs' : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800'}"
 				>
-					{i18n.isBangla ? `দেওয়া হয়েছে (${myReviews.length})` : `Submitted (${myReviews.length})`}
+					{t('ui_submitted', { p0: myReviews.length })}
 				</button>
 			</div>
 

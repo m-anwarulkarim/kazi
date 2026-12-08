@@ -464,9 +464,7 @@
                   class="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800"
                 >
                   <p class="text-xs text-slate-400 mb-1">
-                    {isBn
-                      ? `${order.items.length}টি আইটেম`
-                      : `${order.items.length} items`}
+                    {t('ui_items_5', { p0: order.items.length })}
                   </p>
                   <div class="flex flex-wrap gap-1">
                     {#each order.items.slice(0, 3) as item}

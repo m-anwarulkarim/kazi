@@ -61,7 +61,7 @@
 			onclick={assign}
 			disabled={busy || !selectedDriverId || sameAsCurrent}
 			class="{btn} bg-[#5B4DFF] hover:bg-[#4838F5] text-white font-bold cursor-pointer"
-			aria-label={isBn ? `${ref} — রাইডার অ্যাসাইন করুন` : `${ref} — assign rider`}
+			aria-label={t('ui_assign_rider', { p0: ref })}
 			title={!selectedDriverId ? (t('choose_a_rider_first')) : undefined}
 		>
 			{#if busyKind === 'assign'}<Loader2 class="{icon} animate-spin" />{:else}<UserCheck class={icon} />{/if}
@@ -74,7 +74,7 @@
 				onclick={() => actions.autoAssign(kind, item)}
 				disabled={busy}
 				class="{btn} border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300 font-black cursor-pointer"
-				aria-label={isBn ? `${ref} — স্বয়ংক্রিয় অ্যাসাইন` : `${ref} — auto assign`}
+				aria-label={t('ui_auto_assign', { p0: ref })}
 				title={t('autoassign_the_nearest_available_rider')}
 			>
 				{#if busyKind === 'auto'}<Loader2 class="{icon} animate-spin" />{:else}<Zap class={icon} />{/if}
@@ -88,7 +88,7 @@
 				onclick={() => actions.unassign(kind, item)}
 				disabled={busy}
 				class="{btn} border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-bold cursor-pointer"
-				aria-label={isBn ? `${ref} — রাইডার আন-অ্যাসাইন` : `${ref} — unassign rider`}
+				aria-label={t('ui_unassign_rider', { p0: ref })}
 			>
 				{#if busyKind === 'unassign'}<Loader2 class="{icon} animate-spin" />{:else}<UserMinus class={icon} />{/if}
 				<span class="ml-1">{t('unassign')}</span>

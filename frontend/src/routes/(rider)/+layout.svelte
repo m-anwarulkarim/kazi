@@ -1075,7 +1075,7 @@
               <div>
                 <p class="text-xs sm:text-sm font-black text-amber-950 flex items-center gap-1.5">
                   <Car class="w-4 h-4 text-amber-600" />
-                  {i18n.isBangla ? `কাছেই ${formatNumber(pendingRidesCount)}টি নতুন প্যাসেঞ্জার রাইড রিকোয়েস্ট এসেছে!` : `${pendingRidesCount} new passenger ride request nearby!`}
+                  {t('ui_new_passenger_ride_request_nearby', { p0: pendingRidesCount })}
                 </p>
                 <p class="text-[11px] sm:text-xs text-amber-800 mt-0.5">
                   {t('ui_open_ride_hailing_console_to_view_and_acce')}

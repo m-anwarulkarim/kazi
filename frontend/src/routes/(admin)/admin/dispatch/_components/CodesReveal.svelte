@@ -53,7 +53,7 @@
 	async function copy(value: string, label: string) {
 		try {
 			await navigator.clipboard.writeText(value);
-			toast.success(isBn ? `${label} কপি হয়েছে` : `${label} copied`);
+			toast.success(t('ui_copied_4', { p0: label }));
 		} catch {
 			toast.error(t('copy_failed'));
 		}

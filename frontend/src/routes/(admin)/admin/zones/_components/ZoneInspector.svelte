@@ -91,9 +91,7 @@
 			if (res.success && res.data) {
 				if (Array.isArray(res.data.roads)) zoneRoads = res.data.roads;
 				toast.success(
-					isBn
-						? `${res.data.inserted || 0}টি নতুন রাস্তার নাম গ্র্যাব হয়েছে (মোট ${res.data.total || zoneRoads.length})`
-						: `Grabbed ${res.data.inserted || 0} new roads (${res.data.total || zoneRoads.length} total)`
+					t('ui_grabbed_new_roads_total', { p0: res.data.inserted || 0, p1: res.data.total || zoneRoads.length })
 				);
 			} else {
 				toast.error(res.error || 'Failed to grab road names');
@@ -429,7 +427,7 @@
 				<div class="mt-4 pt-4 border-t border-slate-200 dark:border-slate-800 space-y-2.5">
 					<div class="flex items-center justify-between">
 						<p class="text-[11px] font-black uppercase tracking-wider text-slate-600 dark:text-slate-300">
-							{isBn ? `রাস্তার নাম (BD) — ${zoneRoads.length}` : `Road Names (BD) — ${zoneRoads.length}`}
+							{t('ui_road_names_bd', { p0: zoneRoads.length })}
 						</p>
 					</div>
 

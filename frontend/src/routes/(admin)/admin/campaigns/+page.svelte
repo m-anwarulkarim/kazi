@@ -268,12 +268,8 @@
 				coupons = [...coupons];
 				toast.success(
 					next
-						? isBn
-							? `কুপন ${coupon.code} সক্রিয় করা হয়েছে`
-							: `Coupon ${coupon.code} activated`
-						: isBn
-							? `কুপন ${coupon.code} নিষ্ক্রিয় করা হয়েছে`
-							: `Coupon ${coupon.code} deactivated`
+						? t('ui_coupon_activated', { p0: coupon.code })
+						: t('ui_coupon_deactivated', { p0: coupon.code })
 				);
 			}
 		} catch {
@@ -456,7 +452,7 @@
 
 	function copyCode(code: string) {
 		navigator.clipboard.writeText(code).then(() => {
-			toast.success(isBn ? `কোড "${code}" কপি করা হয়েছে` : `Code "${code}" copied`);
+			toast.success(t('ui_code_copied', { p0: code }));
 		});
 	}
 
@@ -574,9 +570,7 @@
 				৳{formatNumber(totalBudgetBDT)}
 			</div>
 			<p class="text-[10px] text-slate-400 mt-1">
-				{isBn
-					? `${formatNumber(adminCampaigns.length)}টি ক্যাম্পেইনে বরাদ্দ`
-					: `Across ${adminCampaigns.length} campaigns`}
+				{t('ui_across_campaigns', { p0: adminCampaigns.length })}
 			</p>
 		</div>
 

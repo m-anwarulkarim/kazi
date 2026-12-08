@@ -195,7 +195,7 @@
 
   async function deleteZone(zone: ShippingZone) {
     const name = `${zone.from_country?.name || '?'} → ${zone.to_country?.name || '?'}`;
-    if (!confirm(isBn ? `"${name}" মুছে ফেলতে চান?` : `Delete shipping zone "${name}"?`)) return;
+    if (!confirm(t('ui_delete_shipping_zone', { p0: name }))) return;
 
     try {
       const res = await api.delete(`/admin/shipping-zones/${zone.id}`);

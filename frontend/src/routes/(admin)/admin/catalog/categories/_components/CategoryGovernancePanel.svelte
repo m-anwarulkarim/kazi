@@ -189,9 +189,7 @@
       );
       if (res.success) {
         toast.success(
-          isBn
-            ? `"${m.business_name}"-এর ক্যাটাগরি পারমিশন আপডেট হয়েছে`
-            : `Updated category permission for "${m.business_name}"`,
+          t('ui_updated_category_permission_for', { p0: m.business_name }),
         );
       } else {
         m.override_mode = prevOverride;
@@ -269,9 +267,7 @@
 
       if (res.success && res.data) {
         toast.success(
-          isBn
-            ? `${formatNumber(res.data.stores_targeted)}টি স্টোরে ${formatNumber(res.data.created_count)}টি নতুন রুট ক্যাটাগরি তৈরি হয়েছে!`
-            : `Pushed ${res.data.created_count} root categories across ${res.data.stores_targeted} stores!`,
+          t('ui_pushed_root_categories_across_stores', { p0: res.data.stores_targeted, p1: res.data.created_count }),
         );
         await loadGovernance();
         await onRootsPushed?.();
@@ -651,9 +647,7 @@
             </select>
           {:else}
             <div class="h-10 px-3 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 flex items-center text-xs font-semibold text-slate-500">
-              {isBn
-                ? `মোট ${formatNumber(merchants.length)}টি স্টোরে ডুপ্লিকেট ছাড়া পুশ হবে`
-                : `Will push idempotently to all ${merchants.length} stores`}
+              {t('ui_will_push_idempotently_to_all_stores', { p0: merchants.length })}
             </div>
           {/if}
         </div>
@@ -729,7 +723,7 @@
               ? 'bg-white dark:bg-slate-900 text-[#5B4DFF] shadow-2xs'
               : 'text-slate-500'}"
           >
-            {isBn ? `সব (${formatNumber(merchants.length)})` : `All (${merchants.length})`}
+            {t('ui_all_2', { p0: merchants.length })}
           </button>
           <button
             type="button"
@@ -738,9 +732,7 @@
               ? 'bg-white dark:bg-slate-900 text-[#5B4DFF] shadow-2xs'
               : 'text-slate-500'}"
           >
-            {isBn
-              ? `ওভাররাইড (${formatNumber(overriddenCount)})`
-              : `Custom (${overriddenCount})`}
+            {t('ui_custom', { p0: overriddenCount })}
           </button>
           {#if missingRootsStoresCount > 0}
             <button
@@ -751,9 +743,7 @@
                 ? 'bg-white dark:bg-slate-900 shadow-2xs'
                 : ''}"
             >
-              {isBn
-                ? `রুট নেই (${formatNumber(missingRootsStoresCount)})`
-                : `0 Roots (${missingRootsStoresCount})`}
+              {t('ui_lbl_0_roots', { p0: missingRootsStoresCount })}
             </button>
           {/if}
         </div>

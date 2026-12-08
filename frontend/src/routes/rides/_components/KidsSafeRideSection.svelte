@@ -263,14 +263,10 @@
 
 		// Auto-populate address from map coordinates if pin was placed
 		if (!pickupAddress?.trim() && pickup) {
-			pickupAddress = isBn
-				? `ম্যাপ পিকআপ পিন (${pickup[0].toFixed(4)}, ${pickup[1].toFixed(4)})`
-				: `Map Pickup Pin (${pickup[0].toFixed(4)}, ${pickup[1].toFixed(4)})`;
+			pickupAddress = t('ui_map_pickup_pin', { p0: pickup[0].toFixed(4), p1: pickup[1].toFixed(4) });
 		}
 		if (!dropoffAddress?.trim() && dropoff) {
-			dropoffAddress = isBn
-				? `ম্যাপ গন্তব্য পিন (${dropoff[0].toFixed(4)}, ${dropoff[1].toFixed(4)})`
-				: `Map Destination Pin (${dropoff[0].toFixed(4)}, ${dropoff[1].toFixed(4)})`;
+			dropoffAddress = t('ui_map_destination_pin', { p0: dropoff[0].toFixed(4), p1: dropoff[1].toFixed(4) });
 		}
 
 		if (!pickupAddress?.trim() || !dropoffAddress?.trim()) {
@@ -338,7 +334,7 @@
 					currency: 'USD'
 				});
 				if (res.success && res.data) {
-					toast.success(isBn ? `কিডস সেফরাইড রিকোয়েস্ট সফল! সিক্রেট কোড: ${activeCodeWord}` : `Kids SafeRide requested! Secret Code: ${activeCodeWord}`);
+					toast.success(t('ui_kids_saferide_requested_secret_code', { p0: activeCodeWord }));
 					if (onBookSuccess) onBookSuccess(res.data);
 				} else {
 					toast.error(res.error || (t('booking_failed')));

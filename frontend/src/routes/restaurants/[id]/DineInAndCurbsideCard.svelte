@@ -78,7 +78,7 @@
 			});
 			if (res.success && res.data) {
 				lastQrToken = res.data.qr_token;
-				toast.success(isBn ? `রিজার্ভেশন সম্পন্ন! কোড: ${res.data.qr_token}` : `Reserved! QR Pass: ${res.data.qr_token}`);
+				toast.success(t('ui_reserved_qr_pass', { p0: res.data.qr_token }));
 				reserveOpen = false;
 				notes = '';
 			} else {
@@ -356,7 +356,7 @@
 <Dialog.Root open={reserveOpen} onOpenChange={(o) => (reserveOpen = o)}>
 	<Dialog.Content class="max-w-lg sm:max-w-2xl rounded-3xl max-h-[92vh] overflow-y-auto">
 		<Dialog.Header>
-			<Dialog.Title>{isBn ? `${merchantName} — টেবিল / কার্বসাইড রিজার্ভেশন` : `Reserve at ${merchantName}`}</Dialog.Title>
+			<Dialog.Title>{t('ui_reserve_at', { p0: merchantName })}</Dialog.Title>
 			<Dialog.Description class="text-xs">
 				{t('ui_book_a_dine_in_table_or_schedule_a_curbsid')}
 			</Dialog.Description>

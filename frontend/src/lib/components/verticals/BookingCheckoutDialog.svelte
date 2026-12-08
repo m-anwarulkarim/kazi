@@ -382,9 +382,7 @@
 						<div class="rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-500/30 p-3 flex items-center justify-between gap-2 text-rose-700 dark:text-rose-300">
 							<span class="flex items-center gap-1.5 font-semibold text-[11px]">
 								<AlertCircle class="w-4 h-4 shrink-0" />
-								{isBn
-									? `ওয়ালেটে পর্যাপ্ত ব্যালেন্স নেই (প্রয়োজন ${formatPrice(totalBdt)})। টপ-আপ করুন অথবা Cash বেছে নিন।`
-									: `Insufficient wallet balance (need ${formatPrice(totalBdt)}). Top up or switch to Cash.`}
+								{t('ui_insufficient_wallet_balance_need_top_up_or', { p0: formatPrice(totalBdt) })}
 							</span>
 							<a href="/wallet" class="font-black underline shrink-0 text-[11px]">
 								{t('ui_top_up')}
@@ -415,7 +413,7 @@
 								{t('ui_processing')}
 							{:else}
 								<CheckCircle2 class="w-4 h-4 mr-1.5" />
-								{isBn ? `${formatPrice(totalBdt)} — কনফার্ম করুন` : `${formatPrice(totalBdt)} — Confirm`}
+								{t('ui_confirm_3', { p0: formatPrice(totalBdt) })}
 							{/if}
 						</Button>
 					</div>

@@ -240,7 +240,7 @@
 		);
 		if (added) {
 			toast.success(
-				isBn ? `"${displayName}" কার্টে যোগ করা হয়েছে` : `Added "${displayName}" to cart`
+				t('ui_added_to_cart_3', { p0: displayName })
 			);
 		}
 	}
@@ -392,9 +392,7 @@
 			<div class="flex flex-1 items-center gap-2">
 				<SearchField
 					bind:value={searchQuery}
-					placeholder={isBn
-						? `${currentTitle}-এ খুঁজুন, ছবি দিন বা ভয়েসে বলুন...`
-						: `Search in ${currentTitle}, drop an image, or use voice...`}
+					placeholder={t('ui_search_in_drop_an_image_or_use_voice', { p0: currentTitle })}
 					onsubmit={handleSearchSubmit}
 					class="flex-1"
 					inputClass="bg-background/80 border-border/80 focus-visible:ring-primary/40"

@@ -232,7 +232,7 @@
 			t.is_active ? (t('ui_deactivated')) : (t('ui_activated')));
 
 	async function removeType(t: AdminBusinessType) {
-		if (!confirm(isBn ? `"${t.label_en}" মুছে ফেলবেন?` : `Delete "${t.label_en}"? This cannot be undone.`)) return;
+		if (!confirm(t('ui_delete_this_cannot_be_undone', { p0: t.label_en }))) return;
 		await run(() => api.delete(`/admin/business-types/${t.id}`), t('ui_deleted'));
 	}
 
@@ -330,9 +330,7 @@
 		<div class="space-y-2 sm:col-span-2 pt-2 border-t border-slate-200 dark:border-slate-800">
 			<div class="flex items-center justify-between gap-2 flex-wrap">
 				<Label class="text-xs font-bold">
-					{isBn
-						? `বাই-ডিফল্ট মার্চেন্ট মেনু (${f.default_menus.length}টি সিলেক্টেড — অ্যাডমিন চাইলে যেকোনো সময় বদলাতে পারবেন)`
-						: `Default Merchant Menus (${f.default_menus.length} selected — auto-applied to all merchants of this type)`}
+					{t('ui_default_merchant_menus_selected_auto_appli', { p0: f.default_menus.length })}
 				</Label>
 				<div class="flex gap-1.5">
 					<button

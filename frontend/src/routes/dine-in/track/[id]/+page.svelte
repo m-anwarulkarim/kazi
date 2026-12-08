@@ -71,7 +71,7 @@
 						notifyUser(
 							`status_${found.status}`,
 							t('ui_booking_status_updated'),
-							isBn ? `বর্তমান অবস্থা: ${found.status}` : `Current status: ${found.status}`
+							t('ui_current_status', { p0: found.status })
 						);
 					}
 				} else {
@@ -98,15 +98,15 @@
 			return { pct: 100, label: t('ui_it_is_time_for_your_reservation') };
 		}
 		if (diffMin <= 15) {
-			return { pct, label: isBn ? `মাত্র ${diffMin} মিনিট বাকি` : `Only ${diffMin} min remaining` };
+			return { pct, label: t('ui_only_min_remaining', { p0: diffMin }) };
 		}
 		const hrs = Math.floor(diffMin / 60);
 		const mins = diffMin % 60;
 		return {
 			pct,
 			label: hrs > 0
-				? isBn ? `${hrs} ঘণ্টা ${mins} মিনিট বাকি` : `${hrs}h ${mins}m remaining`
-				: isBn ? `${mins} মিনিট বাকি` : `${mins}m remaining`
+				? t('ui_h_m_remaining', { p0: hrs, p1: mins })
+				: t('ui_m_remaining', { p0: mins })
 		};
 	});
 
@@ -118,7 +118,7 @@
 		} else if (diffMin <= 10 && diffMin > 0) {
 			notifyUser('t_10', t('ui_lbl_10_minutes_left'), t('ui_get_ready_to_arrive_at_the_restaurant'));
 		} else if (diffMin <= 0) {
-			notifyUser('t_0', t('ui_reservation_time'), isBn ? `আপনার পাস কোড ${reservation.qr_token} দেখান।` : `Show pass code ${reservation.qr_token} at the restaurant.`);
+			notifyUser('t_0', t('ui_reservation_time'), t('ui_show_pass_code_at_the_restaurant', { p0: reservation.qr_token }));
 		}
 	});
 
@@ -222,12 +222,12 @@
 			<div class="grid grid-cols-2 gap-3 text-xs pt-2 border-t border-slate-100 dark:border-slate-800">
 				<div class="flex items-center gap-2 text-slate-600 dark:text-slate-300">
 					<Users class="w-4 h-4 text-slate-400" />
-					<span>{isBn ? `অতিথি: ${reservation.party_size} জন` : `Guests: ${reservation.party_size}`}</span>
+					<span>{t('ui_guests_9', { p0: reservation.party_size })}</span>
 				</div>
 				{#if reservation.table_code}
 					<div class="flex items-center gap-2 text-slate-600 dark:text-slate-300">
 						<UtensilsCrossed class="w-4 h-4 text-slate-400" />
-						<span>{isBn ? `টেবিল: ${reservation.table_code}` : `Table: ${reservation.table_code}`}</span>
+						<span>{t('ui_table_2', { p0: reservation.table_code })}</span>
 					</div>
 				{/if}
 			</div>
