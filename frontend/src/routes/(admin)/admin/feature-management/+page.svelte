@@ -475,10 +475,37 @@
 			const res = await api.get<MerchantItem[]>(`/admin/feature-flags/merchants?${params.toString()}`);
 			if (res.success && Array.isArray(res.data)) {
 				merchantResults = res.data;
-			} else {
-				merchantResults = [];
+				return;
 			}
+			merchantResults = [];
 		} catch {
+			// Graceful fallback to /admin/merchants so list works even if local backend hasn't restarted yet
+			try {
+				const fbParams = new URLSearchParams({ limit: '30' });
+				if (merchantSearch.trim()) fbParams.set('search', merchantSearch.trim());
+				const fb = await api.get<any>(`/admin/merchants?${fbParams.toString()}`);
+				const rawList: any[] = Array.isArray(fb.data)
+					? fb.data
+					: Array.isArray(fb.data?.merchants)
+						? fb.data.merchants
+						: Array.isArray(fb.data?.items)
+							? fb.data.items
+							: [];
+				if (fb.success && rawList.length > 0) {
+					merchantResults = rawList.map((m: any) => ({
+						id: m.id,
+						business_name: m.business_name || 'Unnamed Store',
+						business_type: m.business_type || 'restaurant',
+						phone: m.phone || m.user?.phone || '',
+						logo_url: m.logo_url || '',
+						status: m.status || 'active',
+						override_count: Number(m.override_count || 0)
+					}));
+					return;
+				}
+			} catch {
+				// fall through to toast
+			}
 			toast.error(t('ui_failed_to_load_merchants'));
 		} finally {
 			merchantSearching = false;

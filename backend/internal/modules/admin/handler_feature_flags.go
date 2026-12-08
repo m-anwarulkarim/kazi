@@ -319,7 +319,7 @@ func (h *AdminHandler) SearchFeatureFlagMerchants(w http.ResponseWriter, r *http
 		       COALESCE(m.status, 'active') AS status,
 		       COALESCE(ov.override_count, 0) AS override_count
 		FROM merchants m
-		LEFT JOIN users u ON u.id = m.owner_id
+		LEFT JOIN users u ON u.id = m.user_id
 		LEFT JOIN (
 			SELECT merchant_id, COUNT(*) AS override_count
 			FROM merchant_feature_overrides
