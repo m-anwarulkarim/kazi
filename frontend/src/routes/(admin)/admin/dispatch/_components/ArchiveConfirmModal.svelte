@@ -33,13 +33,13 @@
 	{#if request}
 		<p>
 			{#if isBn}
-				<b class="text-slate-900 dark:text-white">{request.label}</b> আর্কাইভ করলে এটি ডিসপ্যাচ বোর্ড থেকে সরে যাবে। রেকর্ড ও ইতিহাস নিরাপদে সংরক্ষিত থাকবে এবং আর্কাইভ পেজ থেকে পুনরুদ্ধার করা যাবে।
+				<b class="text-foreground">{request.label}</b> আর্কাইভ করলে এটি ডিসপ্যাচ বোর্ড থেকে সরে যাবে। রেকর্ড ও ইতিহাস নিরাপদে সংরক্ষিত থাকবে এবং আর্কাইভ পেজ থেকে পুনরুদ্ধার করা যাবে।
 			{:else}
-				Archive <b class="text-slate-900 dark:text-white">{request.label}</b>? It will be hidden from the dispatch board. The record and its history are kept safely and can be restored from the Archive page.
+				Archive <b class="text-foreground">{request.label}</b>? It will be hidden from the dispatch board. The record and its history are kept safely and can be restored from the Archive page.
 			{/if}
 		</p>
 		<div>
-			<label for="archive-reason-input" class="text-[11px] font-bold text-slate-600 dark:text-slate-400 block mb-1">
+			<label for="archive-reason-input" class="text-[11px] font-bold text-muted-foreground block mb-1">
 				{t('reason_for_archiving')}
 			</label>
 			<input
@@ -48,14 +48,14 @@
 				bind:value={request.reason}
 				maxlength="200"
 				placeholder={t('eg_test_order_duplicate_entry')}
-				class="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-amber-400"
+				class="w-full h-10 px-3 rounded-xl border border-border bg-muted text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-amber-400"
 			/>
 			<div class="flex flex-wrap gap-1.5 mt-2" role="group" aria-label={t('quick_reasons')}>
 				{#each REASONS as r (r.en)}
 					<button
 						type="button"
 						onclick={() => request && (request.reason = isBn ? r.bn : r.en)}
-						class="px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-[10px] font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer transition-colors"
+						class="px-2 py-1 rounded-lg border border-border text-[10px] font-bold text-muted-foreground hover:bg-accent cursor-pointer transition-colors"
 					>
 						{isBn ? r.bn : r.en}
 					</button>

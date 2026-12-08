@@ -82,12 +82,12 @@
 				{/if}
 			{/each}
 			{#if !LABELS.some((l) => codes?.[l.key])}
-				<span class="text-[10px] text-slate-500">{t('no_codes')}</span>
+				<span class="text-[10px] text-muted-foreground">{t('no_codes')}</span>
 			{/if}
 			<button
 				type="button"
 				onclick={hide}
-				class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border border-slate-200 dark:border-slate-700 text-[10px] font-bold text-slate-600 dark:text-slate-300 cursor-pointer"
+				class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border border-border text-[10px] font-bold text-muted-foreground cursor-pointer"
 				aria-label={t('hide_codes')}
 			>
 				<EyeOff class="w-3 h-3" />

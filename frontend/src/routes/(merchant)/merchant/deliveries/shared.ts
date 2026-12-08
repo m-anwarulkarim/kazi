@@ -105,19 +105,19 @@ export function km(n: number): string {
 export function statusBadge(s: string): { label: string; cls: string } {
 	switch (s) {
 		case 'placed':
-			return { label: t('finding_a_rider'), cls: 'bg-amber-50 text-amber-700 border-amber-200' };
+			return { label: t('finding_a_rider'), cls: 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800' };
 		case 'rider_assigned':
-			return { label: t('rider_confirmed_12'), cls: 'bg-blue-50 text-blue-700 border-blue-200' };
+			return { label: t('rider_confirmed_12'), cls: 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800' };
 		case 'picked_up':
-			return { label: t('picked_up_13'), cls: 'bg-indigo-50 text-indigo-700 border-indigo-200' };
+			return { label: t('picked_up_13'), cls: 'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-300 dark:border-indigo-800' };
 		case 'in_transit':
-			return { label: t('on_the_way_3'), cls: 'bg-violet-50 text-violet-700 border-violet-200' };
+			return { label: t('on_the_way_3'), cls: 'bg-violet-50 text-violet-700 border-violet-200 dark:bg-violet-950/60 dark:text-violet-300 dark:border-violet-800' };
 		case 'delivered':
-			return { label: t('status_delivered'), cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' };
+			return { label: t('status_delivered'), cls: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800' };
 		case 'cancelled':
-			return { label: t('status_cancelled'), cls: 'bg-rose-50 text-rose-700 border-rose-200' };
+			return { label: t('status_cancelled'), cls: 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800' };
 		default:
-			return { label: t('in_progress_14'), cls: 'bg-slate-100 text-slate-600 border-slate-200' };
+			return { label: t('in_progress_14'), cls: 'bg-muted text-muted-foreground border-border' };
 	}
 }
 

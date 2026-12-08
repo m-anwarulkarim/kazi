@@ -45,14 +45,14 @@
 			if (showMapPanel) fleetStatusFilter = 'online';
 		}}
 		class="text-left rounded-2xl border p-4 transition-all cursor-pointer border-emerald-200/80 bg-emerald-50/50 hover:bg-emerald-50 dark:border-emerald-900/70 dark:bg-emerald-950/30 dark:hover:bg-emerald-950/50 {showMapPanel && fleetStatusFilter !== 'busy'
-			? 'ring-2 ring-emerald-500 ring-offset-2 dark:ring-offset-slate-950 shadow-sm'
+			? 'ring-2 ring-emerald-500 ring-offset-2 dark:ring-offset-background shadow-sm'
 			: ''}"
 	>
 		<p class="text-[11px] font-bold text-emerald-700 dark:text-emerald-400 flex items-center gap-1">
 			<Radio class="w-3.5 h-3.5 animate-pulse" /> {t('admin_kpi_online_riders')}
 		</p>
 		<p class="text-2xl font-black text-emerald-700 dark:text-emerald-300 font-mono mt-1">{formatDigits(stats.online_drivers)}</p>
-		<p class="text-[10px] text-slate-500 dark:text-slate-400">
+		<p class="text-[10px] text-muted-foreground">
 			{isBn ? `মোট: ${formatDigits(stats.total_drivers)} · অফলাইন: ${formatDigits(offlineDriverCount)}` : `Total: ${stats.total_drivers} · Offline: ${offlineDriverCount}`}
 		</p>
 	</button>
@@ -64,12 +64,12 @@
 			if (showMapPanel) fleetStatusFilter = 'busy';
 		}}
 		class="text-left rounded-2xl border p-4 transition-all cursor-pointer border-amber-200/80 bg-amber-50/50 hover:bg-amber-50 dark:border-amber-900/70 dark:bg-amber-950/30 dark:hover:bg-amber-950/50 {showMapPanel && fleetStatusFilter === 'busy'
-			? 'ring-2 ring-amber-500 ring-offset-2 dark:ring-offset-slate-950 shadow-sm'
+			? 'ring-2 ring-amber-500 ring-offset-2 dark:ring-offset-background shadow-sm'
 			: ''}"
 	>
 		<p class="text-[11px] font-bold text-amber-700 dark:text-amber-400">{t('busy_riders')}</p>
 		<p class="text-2xl font-black text-amber-700 dark:text-amber-300 font-mono mt-1">{formatDigits(stats.busy_drivers)}</p>
-		<p class="text-[10px] text-slate-500 dark:text-slate-400">{t('on_trip_delivery')}</p>
+		<p class="text-[10px] text-muted-foreground">{t('on_trip_delivery')}</p>
 	</button>
 
 	<button
@@ -79,13 +79,13 @@
 			statusFilter = 'unassigned';
 			searchQuery = '';
 		}}
-		class="text-left rounded-2xl border p-4 transition-all cursor-pointer border-slate-200 bg-white hover:border-[#5B4DFF]/50 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-[#5B4DFF]/60 {activeTab === 'orders' && statusFilter === 'unassigned' && !searchQuery
-			? 'ring-2 ring-[#5B4DFF] ring-offset-2 dark:ring-offset-slate-950 shadow-sm'
+		class="text-left rounded-2xl border p-4 transition-all cursor-pointer border-border bg-card hover:border-primary/50 {activeTab === 'orders' && statusFilter === 'unassigned' && !searchQuery
+			? 'ring-2 ring-primary ring-offset-2 dark:ring-offset-background shadow-sm'
 			: ''}"
 	>
-		<p class="text-[11px] font-bold text-slate-600 dark:text-slate-300">{t('unassigned_orders')}</p>
-		<p class="text-2xl font-black text-[#5B4DFF] dark:text-indigo-400 font-mono mt-1">{formatDigits(stats.unassigned_orders)}</p>
-		<p class="text-[10px] text-slate-500 dark:text-slate-400">{isBn ? `চলমান: ${formatDigits(activeOrders)}` : `In flight: ${activeOrders}`}</p>
+		<p class="text-[11px] font-bold text-muted-foreground">{t('unassigned_orders')}</p>
+		<p class="text-2xl font-black text-primary font-mono mt-1">{formatDigits(stats.unassigned_orders)}</p>
+		<p class="text-[10px] text-muted-foreground">{isBn ? `চলমান: ${formatDigits(activeOrders)}` : `In flight: ${activeOrders}`}</p>
 	</button>
 
 	<button
@@ -95,13 +95,13 @@
 			statusFilter = 'unassigned';
 			searchQuery = '';
 		}}
-		class="text-left rounded-2xl border p-4 transition-all cursor-pointer border-slate-200 bg-white hover:border-indigo-400 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-indigo-500 {activeTab === 'rides' && statusFilter === 'unassigned' && !searchQuery
-			? 'ring-2 ring-indigo-500 ring-offset-2 dark:ring-offset-slate-950 shadow-sm'
+		class="text-left rounded-2xl border p-4 transition-all cursor-pointer border-border bg-card hover:border-indigo-400 dark:hover:border-indigo-500 {activeTab === 'rides' && statusFilter === 'unassigned' && !searchQuery
+			? 'ring-2 ring-indigo-500 ring-offset-2 dark:ring-offset-background shadow-sm'
 			: ''}"
 	>
-		<p class="text-[11px] font-bold text-slate-600 dark:text-slate-300">{t('unassigned_rides')}</p>
+		<p class="text-[11px] font-bold text-muted-foreground">{t('unassigned_rides')}</p>
 		<p class="text-2xl font-black text-indigo-600 dark:text-indigo-400 font-mono mt-1">{formatDigits(stats.unassigned_rides)}</p>
-		<p class="text-[10px] text-slate-500 dark:text-slate-400">{isBn ? `চলমান: ${formatDigits(activeRides)}` : `In flight: ${activeRides}`}</p>
+		<p class="text-[10px] text-muted-foreground">{isBn ? `চলমান: ${formatDigits(activeRides)}` : `In flight: ${activeRides}`}</p>
 	</button>
 
 	<button
@@ -111,12 +111,12 @@
 			statusFilter = 'unassigned';
 			searchQuery = '';
 		}}
-		class="text-left rounded-2xl border p-4 transition-all cursor-pointer border-slate-200 bg-white hover:border-rose-400 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-rose-500 {activeTab === 'parcels' && statusFilter === 'unassigned' && !searchQuery
-			? 'ring-2 ring-rose-500 ring-offset-2 dark:ring-offset-slate-950 shadow-sm'
+		class="text-left rounded-2xl border p-4 transition-all cursor-pointer border-border bg-card hover:border-rose-400 dark:hover:border-rose-500 {activeTab === 'parcels' && statusFilter === 'unassigned' && !searchQuery
+			? 'ring-2 ring-rose-500 ring-offset-2 dark:ring-offset-background shadow-sm'
 			: ''}"
 	>
-		<p class="text-[11px] font-bold text-slate-600 dark:text-slate-300">{t('unassigned_parcels')}</p>
+		<p class="text-[11px] font-bold text-muted-foreground">{t('unassigned_parcels')}</p>
 		<p class="text-2xl font-black text-rose-600 dark:text-rose-400 font-mono mt-1">{formatDigits(stats.unassigned_parcels)}</p>
-		<p class="text-[10px] text-slate-500 dark:text-slate-400">{isBn ? `চলমান: ${formatDigits(activeParcels)}` : `In flight: ${activeParcels}`}</p>
+		<p class="text-[10px] text-muted-foreground">{isBn ? `চলমান: ${formatDigits(activeParcels)}` : `In flight: ${activeParcels}`}</p>
 	</button>
 </div>

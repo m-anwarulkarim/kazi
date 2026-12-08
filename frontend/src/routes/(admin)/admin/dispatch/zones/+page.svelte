@@ -165,49 +165,49 @@
 </svelte:head>
 
 <div class="max-w-5xl mx-auto space-y-6">
-	<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200/80 dark:border-slate-800">
+	<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-border">
 		<div>
 			<button
 				type="button"
 				onclick={() => goto('/admin/dispatch')}
-				class="inline-flex items-center gap-1 text-[11px] font-bold text-slate-500 dark:text-slate-400 hover:text-[#5B4DFF] dark:hover:text-indigo-300 cursor-pointer mb-1"
+				class="inline-flex items-center gap-1 text-[11px] font-bold text-muted-foreground hover:text-primary dark:hover:text-indigo-300 cursor-pointer mb-1"
 			>
 				<ArrowLeft class="w-3.5 h-3.5" /> {t('ui_back_to_dispatch_center')}
 			</button>
-			<h1 class="text-2xl font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-2.5">
-				<ShieldAlert class="w-7 h-7 text-[#5B4DFF]" />
+			<h1 class="text-2xl font-black text-foreground tracking-tight flex items-center gap-2.5">
+				<ShieldAlert class="w-7 h-7 text-primary" />
 				{t('ui_zone_surge_assist_control')}
 			</h1>
-			<p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
+			<p class="text-xs sm:text-sm text-muted-foreground mt-1">
 				{t('ui_control_riders_working_areas_access_overri')}
 			</p>
 		</div>
-		<Button variant="outline" size="sm" onclick={refreshAll} class="rounded-xl text-xs font-bold h-9 cursor-pointer dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 w-fit">
+		<Button variant="outline" size="sm" onclick={refreshAll} class="rounded-xl text-xs font-bold h-9 cursor-pointer w-fit">
 			<RefreshCw class="w-3.5 h-3.5 mr-1.5" /> {t('refresh')}
 		</Button>
 	</div>
 
 	<!-- Automation toggle -->
-	<Card class="rounded-2xl border-slate-200/80 dark:border-slate-800 dark:bg-slate-900">
+	<Card class="rounded-2xl border-border bg-card">
 		<CardContent class="p-4">
 			<div class="flex items-center justify-between gap-4">
 				<div class="flex items-center gap-3">
 					{#if automationEnabled}
 						<Zap class="w-5 h-5 text-emerald-500 shrink-0" />
 					{:else}
-						<ZapOff class="w-5 h-5 text-slate-400 shrink-0" />
+						<ZapOff class="w-5 h-5 text-muted-foreground shrink-0" />
 					{/if}
 					<div>
-						<h2 class="text-sm font-black text-slate-900 dark:text-white">
+						<h2 class="text-sm font-black text-foreground">
 							{t('ui_zone_surge_automation')}
 						</h2>
-						<p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+						<p class="text-[11px] text-muted-foreground mt-0.5">
 							{t('ui_on_an_overloaded_zone_s_restriction_relaxe')}
 						</p>
 					</div>
 				</div>
 				{#if automationLoading}
-					<Loader2 class="w-5 h-5 animate-spin text-slate-400 shrink-0" />
+					<Loader2 class="w-5 h-5 animate-spin text-muted-foreground shrink-0" />
 				{:else}
 					<Switch checked={automationEnabled} disabled={automationSaving} onCheckedChange={(v: boolean) => toggleAutomation(v)} />
 				{/if}
@@ -216,22 +216,22 @@
 	</Card>
 
 	<!-- Zone list + surge status -->
-	<Card class="rounded-2xl border-slate-200/80 dark:border-slate-800 dark:bg-slate-900">
+	<Card class="rounded-2xl border-border bg-card">
 		<CardContent class="p-4 space-y-3">
-			<h2 class="text-sm font-black text-slate-900 dark:text-white">{t('ui_zones')}</h2>
+			<h2 class="text-sm font-black text-foreground">{t('ui_zones')}</h2>
 			{#if zonesLoading}
-				<div class="py-10 text-center"><Loader2 class="w-6 h-6 animate-spin text-[#5B4DFF] mx-auto" /></div>
+				<div class="py-10 text-center"><Loader2 class="w-6 h-6 animate-spin text-primary mx-auto" /></div>
 			{:else if mergedZones.length === 0}
-				<p class="text-xs text-slate-500 dark:text-slate-400 py-6 text-center">{t('ui_no_zones_found')}</p>
+				<p class="text-xs text-muted-foreground py-6 text-center">{t('ui_no_zones_found')}</p>
 			{:else}
 				<div class="space-y-2">
 					{#each mergedZones as z (z.id)}
 						{@const surging = z.surgeInfo?.is_active}
-						<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60">
+						<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-xl border border-border bg-muted/40">
 							<div class="min-w-0">
 								<div class="flex items-center gap-2 flex-wrap">
-									<span class="text-xs font-black text-slate-900 dark:text-white">{z.name}</span>
-									<span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300">
+									<span class="text-xs font-black text-foreground">{z.name}</span>
+									<span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-card border border-border text-muted-foreground">
 										{t('ui_riders_3', { p0: z.assigned_drivers })}
 									</span>
 									{#if surging}
@@ -242,7 +242,7 @@
 									{/if}
 								</div>
 								{#if surging}
-									<p class="text-[10px] text-slate-500 dark:text-slate-400 mt-1">
+									<p class="text-[10px] text-muted-foreground mt-1">
 										{z.surgeInfo?.reason ?? ''}
 										{z.surgeInfo?.expires_at
 											? ` · ${t('ui_expires')} ${new Date(z.surgeInfo.expires_at).toLocaleTimeString(isBn ? 'bn-BD' : 'en-US', { hour: '2-digit', minute: '2-digit' })}`
@@ -267,13 +267,13 @@
 										min="1"
 										placeholder={t('ui_minutes')}
 										bind:value={surgeDurationInput[z.id]}
-										class="h-8 w-20 px-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-[11px]"
+										class="h-8 w-20 px-2 rounded-lg border border-border bg-card text-[11px]"
 									/>
 									<button
 										type="button"
 										onclick={() => declareSurge(z.id)}
 										disabled={zoneActionBusy === z.id}
-										class="h-8 px-3 rounded-lg text-[11px] font-black bg-[#5B4DFF] hover:bg-[#4838F5] text-white cursor-pointer disabled:opacity-60 inline-flex items-center gap-1"
+										class="h-8 px-3 rounded-lg text-[11px] font-black bg-primary hover:bg-primary/90 text-white cursor-pointer disabled:opacity-60 inline-flex items-center gap-1"
 									>
 										{#if zoneActionBusy === z.id}<Loader2 class="w-3 h-3 animate-spin" />{/if}
 										{t('ui_declare_surge')}
@@ -288,24 +288,24 @@
 	</Card>
 
 	<!-- Violations review -->
-	<Card class="rounded-2xl border-slate-200/80 dark:border-slate-800 dark:bg-slate-900">
+	<Card class="rounded-2xl border-border bg-card">
 		<CardContent class="p-4 space-y-3">
-			<h2 class="text-sm font-black text-slate-900 dark:text-white flex items-center gap-1.5">
+			<h2 class="text-sm font-black text-foreground flex items-center gap-1.5">
 				<AlertTriangle class="w-4 h-4 text-amber-500" />
 				{t('ui_zone_violations_review')}
 			</h2>
 			{#if violationsLoading && violations.length === 0}
-				<div class="py-10 text-center"><Loader2 class="w-6 h-6 animate-spin text-[#5B4DFF] mx-auto" /></div>
+				<div class="py-10 text-center"><Loader2 class="w-6 h-6 animate-spin text-primary mx-auto" /></div>
 			{:else if violations.length === 0}
-				<p class="text-xs text-slate-500 dark:text-slate-400 py-6 text-center">{t('ui_no_violations_found')}</p>
+				<p class="text-xs text-muted-foreground py-6 text-center">{t('ui_no_violations_found')}</p>
 			{:else}
 				<div class="space-y-1.5 max-h-96 overflow-y-auto pr-1">
 					{#each violations as v (v.id)}
-						<div class="flex items-center justify-between gap-2 p-2.5 rounded-lg border border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 text-[11px]">
+						<div class="flex items-center justify-between gap-2 p-2.5 rounded-lg border border-border bg-muted/40 text-[11px]">
 							<div class="min-w-0">
-								<span class="font-bold text-slate-800 dark:text-slate-200">{v.driver_name}</span>
-								{#if v.driver_phone}<span class="text-slate-400"> · {v.driver_phone}</span>{/if}
-								<p class="text-slate-500 dark:text-slate-400">
+								<span class="font-bold text-foreground">{v.driver_name}</span>
+								{#if v.driver_phone}<span class="text-muted-foreground"> · {v.driver_phone}</span>{/if}
+								<p class="text-muted-foreground">
 									{v.nearest_zone_name
 										? isBn
 											? `নিকটতম জোন: ${v.nearest_zone_name} (${(v.distance_km_outside ?? 0).toFixed(1)} কিমি বাইরে)`
@@ -314,7 +314,7 @@
 								</p>
 							</div>
 							<div class="text-right shrink-0">
-								<p class="text-slate-400">{relativeTime(v.detected_at)}</p>
+								<p class="text-muted-foreground">{relativeTime(v.detected_at)}</p>
 								{#if v.reviewed}
 									<span class="text-[10px] font-bold text-emerald-600 dark:text-emerald-400">{t('ui_reviewed')}</span>
 								{/if}
@@ -328,7 +328,7 @@
 						size="sm"
 						onclick={() => loadViolations(false)}
 						disabled={violationsLoading}
-						class="w-full rounded-xl text-xs font-bold h-9 cursor-pointer dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+						class="w-full rounded-xl text-xs font-bold h-9 cursor-pointer "
 					>
 						{#if violationsLoading}<Loader2 class="w-3.5 h-3.5 mr-1.5 animate-spin" />{/if}
 						{t('act_load_more')}

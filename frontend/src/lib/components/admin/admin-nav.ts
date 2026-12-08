@@ -196,6 +196,19 @@ export function getAdminMainNavItems(counts?: AdminBadgeCounts | number): AdminN
 			]
 		},
 		{
+			title: t('ui_products_catalog'),
+			href: '/admin/catalog/products',
+			icon: Package,
+			hasSubmenu: true,
+			submenu: [
+				{ title: t('admin_nav_products'), href: '/admin/catalog/products', icon: Package },
+				{ title: t('admin_nav_catalog'), href: '/admin/catalog/categories', icon: Layers },
+				{ title: t('ui_cuisines'), href: '/admin/catalog/cuisines', icon: UtensilsCrossed },
+				{ title: t('ui_filters_units'), href: '/admin/catalog/filters-units', icon: Layers },
+				{ title: t('ui_discovery_control'), href: '/admin/catalog/discovery', icon: Sparkles }
+			]
+		},
+		{
 			title: t('ui_platform_setup'),
 			href: '/admin/services',
 			icon: LayoutGrid,
@@ -295,22 +308,6 @@ export function getAdminMainNavItems(counts?: AdminBadgeCounts | number): AdminN
 			icon: Package,
 			badge: 'NEW',
 			badgeType: 'hub'
-		},
-
-		// Catalog (Collapsible Products & Catalog menu)
-		{
-			title: t('ui_products_catalog'),
-			href: '/admin/catalog/products',
-			icon: Package,
-			sectionLabel: t('catalog'),
-			hasSubmenu: true,
-			submenu: [
-				{ title: t('admin_nav_products'), href: '/admin/catalog/products', icon: Package },
-				{ title: t('admin_nav_catalog'), href: '/admin/catalog/categories', icon: Layers },
-				{ title: t('ui_cuisines'), href: '/admin/catalog/cuisines', icon: UtensilsCrossed },
-				{ title: t('ui_filters_units'), href: '/admin/catalog/filters-units', icon: Layers },
-				{ title: t('ui_discovery_control'), href: '/admin/catalog/discovery', icon: Sparkles }
-			]
 		},
 
 		// Marketing channels

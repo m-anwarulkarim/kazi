@@ -170,7 +170,7 @@
 	aria-haspopup="listbox"
 	aria-expanded={open}
 	aria-label={t('choose_a_rider')}
-	class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed max-w-full text-left {compact
+	class="inline-flex items-center gap-1.5 rounded-xl border border-border bg-muted text-foreground cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed max-w-full text-left {compact
 		? 'h-7 px-2 text-[10px] min-w-[120px]'
 		: 'h-9 px-3 text-xs min-w-[200px]'}"
 >
@@ -178,12 +178,12 @@
 		<span class="w-2 h-2 rounded-full shrink-0 {driverStatusColor(selected.status)}"></span>
 		<span class="truncate flex-1 font-semibold">{selected.full_name}</span>
 		{#if typeof selected.distance_km === 'number'}
-			<span class="text-[10px] text-[#5B4DFF] dark:text-indigo-400 font-bold shrink-0">{formatDigits(selected.distance_km.toFixed(1))} km</span>
+			<span class="text-[10px] text-primary dark:text-indigo-400 font-bold shrink-0">{formatDigits(selected.distance_km.toFixed(1))} km</span>
 		{/if}
 	{:else}
-		<span class="truncate flex-1 text-slate-500 dark:text-slate-400">{placeholder ?? (t('choose_rider'))}</span>
+		<span class="truncate flex-1 text-muted-foreground">{placeholder ?? (t('choose_rider'))}</span>
 	{/if}
-	<ChevronDown class="w-3 h-3 shrink-0 text-slate-400" />
+	<ChevronDown class="w-3 h-3 shrink-0 text-muted-foreground" />
 </button>
 
 {#if open}
@@ -196,13 +196,13 @@
 		tabindex="-1"
 		onkeydown={onKey}
 		style={panelStyle}
-		class="fixed z-[56] flex flex-col bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl overflow-hidden {sheet
+		class="fixed z-[56] flex flex-col bg-card border border-border shadow-2xl overflow-hidden {sheet
 			? 'inset-x-0 bottom-0 max-h-[80vh] rounded-t-3xl'
 			: 'rounded-2xl'}"
 	>
-		<div class="p-2.5 border-b border-slate-100 dark:border-slate-800 space-y-2">
+		<div class="p-2.5 border-b border-border space-y-2">
 			<div class="relative">
-				<Search class="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+				<Search class="w-3.5 h-3.5 text-muted-foreground absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
 				<input
 					bind:this={searchInput}
 					bind:value={query}
@@ -213,14 +213,14 @@
 					aria-activedescendant="{uid}-opt-{activeIndex}"
 					aria-label={t('search_riders')}
 					placeholder={t('name_phone_or_plate')}
-					class="h-9 w-full pl-8 pr-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/40"
+					class="h-9 w-full pl-8 pr-2 rounded-xl border border-border bg-muted text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
 				/>
 			</div>
 			<button
 				type="button"
 				disabled={!bestMatch}
 				onclick={() => bestMatch && choose(bestMatch)}
-				class="w-full h-8 rounded-xl bg-[#5B4DFF]/10 hover:bg-[#5B4DFF]/20 text-[#5B4DFF] dark:text-indigo-300 text-[11px] font-black inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+				class="w-full h-8 rounded-xl bg-primary/10 hover:bg-primary/20 text-primary dark:text-indigo-300 text-[11px] font-black inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
 			>
 				<Sparkles class="w-3.5 h-3.5" />
 				{#if bestMatch}
@@ -241,9 +241,9 @@
 
 		<div id="{uid}-list" role="listbox" aria-label={t('riders')} class="overflow-y-auto flex-1 min-h-[80px]">
 			{#if loading && list.length === 0}
-				<div class="py-8 text-center text-xs text-slate-500"><Loader2 class="w-5 h-5 animate-spin mx-auto text-[#5B4DFF]" /></div>
+				<div class="py-8 text-center text-xs text-muted-foreground"><Loader2 class="w-5 h-5 animate-spin mx-auto text-primary" /></div>
 			{:else if visible.length === 0}
-				<div class="py-8 px-4 text-center text-xs text-slate-500 dark:text-slate-400">
+				<div class="py-8 px-4 text-center text-xs text-muted-foreground">
 					{query ? (t('no_rider_matches_your_search')) : t('no_riders_available')}
 				</div>
 			{:else}
@@ -257,18 +257,18 @@
 						aria-disabled={disabledRow}
 						onclick={() => choose(d)}
 						onmousemove={() => (activeIndex = i)}
-						class="w-full text-left px-3 py-2 border-b border-slate-100 dark:border-slate-800 last:border-0 flex items-start gap-2 {disabledRow
+						class="w-full text-left px-3 py-2 border-b border-border last:border-0 flex items-start gap-2 {disabledRow
 							? 'opacity-55 cursor-not-allowed'
-							: 'cursor-pointer'} {i === activeIndex ? 'bg-[#5B4DFF]/8 dark:bg-indigo-950/40' : ''} {d.id === value ? 'bg-emerald-50/60 dark:bg-emerald-950/30' : ''}"
+							: 'cursor-pointer'} {i === activeIndex ? 'bg-primary/8 dark:bg-indigo-950/40' : ''} {d.id === value ? 'bg-emerald-50/60 dark:bg-emerald-950/30' : ''}"
 					>
 						<span class="mt-1 w-2.5 h-2.5 rounded-full shrink-0 {driverStatusColor(d.status)}" title={driverStatusLabel(d.status)}></span>
 						<span class="min-w-0 flex-1">
 							<span class="flex items-center gap-1.5 flex-wrap">
-								<span class="text-xs font-bold text-slate-900 dark:text-white truncate">{d.full_name}</span>
-								<span class="text-[10px] text-slate-500 dark:text-slate-400">{driverStatusLabel(d.status)}</span>
+								<span class="text-xs font-bold text-foreground truncate">{d.full_name}</span>
+								<span class="text-[10px] text-muted-foreground">{driverStatusLabel(d.status)}</span>
 								{#if d.id === value}<Check class="w-3 h-3 text-emerald-600" />{/if}
 							</span>
-							<span class="flex items-center gap-x-2.5 gap-y-0.5 flex-wrap text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">
+							<span class="flex items-center gap-x-2.5 gap-y-0.5 flex-wrap text-[10px] text-muted-foreground mt-0.5">
 								<span>{d.vehicle_type}{d.vehicle_number ? ` · ${d.vehicle_number}` : ''}</span>
 								<span class="inline-flex items-center gap-0.5"><Star class="w-2.5 h-2.5 text-amber-500 fill-amber-400" />{Number(d.rating_avg || 0).toFixed(1)}</span>
 								<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-semibold {d.available_capacity === 0 ? 'bg-purple-50 text-purple-700 border border-purple-200 dark:bg-purple-950/40 dark:text-purple-300' : (d.active_total ?? 0) === 0 ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300' : 'bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-950/40 dark:text-amber-300'}">
@@ -276,7 +276,7 @@
 									<b>{driverCapacityLabel(d)}</b>
 								</span>
 								{#if typeof d.distance_km === 'number'}
-									<span class="inline-flex items-center gap-0.5 font-bold text-[#5B4DFF] dark:text-indigo-300"><MapPin class="w-2.5 h-2.5" />{formatDigits(d.distance_km.toFixed(1))} {t('km')}</span>
+									<span class="inline-flex items-center gap-0.5 font-bold text-primary dark:text-indigo-300"><MapPin class="w-2.5 h-2.5" />{formatDigits(d.distance_km.toFixed(1))} {t('km')}</span>
 								{/if}
 								<span>{t('location')}: {locationAgeLabel(d.location_age_sec)}</span>
 							</span>

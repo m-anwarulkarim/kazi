@@ -26,7 +26,7 @@
 			{/if}
 		</div>
 	{:else if state === 'not_needed'}
-		<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+		<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold bg-muted text-muted-foreground">
 			<Info class="w-3 h-3" />{riderStateLabel(state, kind, item)}
 		</span>
 	{:else if state === 'awaiting_merchant'}
@@ -43,6 +43,6 @@
 			</span>
 		{/if}
 	{:else}
-		<span class="text-[10px] text-slate-400">—</span>
+		<span class="text-[10px] text-muted-foreground">—</span>
 	{/if}
 </div>

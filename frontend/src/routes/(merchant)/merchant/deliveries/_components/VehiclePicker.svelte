@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Bike, Car } from 'lucide-svelte';
+	import { Bike, Car, Motorbike, Truck } from 'lucide-svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Label } from '$lib/components/ui/label/index.js';
 	import { i18n } from '$lib/i18n/index.svelte.js';
@@ -20,7 +20,20 @@
 		baseFee?: number | null;
 	} = $props();
 
-	const iconFor = (key: string) => (key === 'bike' ? Bike : Car);
+	const iconFor = (key: string) => {
+		switch (key.toLowerCase()) {
+			case 'bike':
+			case 'motorcycle':
+				return Motorbike;
+			case 'cycle':
+			case 'bicycle':
+				return Bike;
+			case 'van':
+				return Truck;
+			default:
+				return Car;
+		}
+	};
 	const label = (v: DeliveryVehicle) => (i18n.isBangla ? v.bn : v.en);
 </script>
 

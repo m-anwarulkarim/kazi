@@ -42,8 +42,8 @@
 					onclick={() => (activeTab = tab.key)}
 					title="{tab.label} ({tab.hint})"
 					class="px-4 py-2 rounded-xl text-xs font-black flex items-center gap-1.5 cursor-pointer transition-all {activeTab === tab.key
-						? 'bg-[#5B4DFF] text-white shadow-sm'
-						: 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 dark:bg-slate-900 dark:text-slate-200 dark:border-slate-800 dark:hover:bg-slate-800'}"
+						? 'bg-primary text-white shadow-sm'
+						: 'bg-card text-foreground border border-border hover:bg-accent'}"
 				>
 					<Icon class="w-3.5 h-3.5" />
 					{tab.label} ({formatDigits(crossMatches[tab.key])})
@@ -52,20 +52,20 @@
 		</div>
 
 		<div class="relative w-full md:w-72">
-			<Search class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+			<Search class="w-3.5 h-3.5 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
 			<input
 				id="dispatch-search"
 				type="search"
 				bind:value={searchQuery}
 				aria-label={t('search_dispatch')}
 				placeholder={t('search_number_phone_name_address')}
-				class="h-9 pl-8 pr-8 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white placeholder:text-slate-400 text-xs w-full focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/40 [&::-webkit-search-cancel-button]:hidden"
+				class="h-9 pl-8 pr-8 rounded-xl border border-border bg-card text-foreground placeholder:text-muted-foreground text-xs w-full focus:outline-none focus:ring-2 focus:ring-primary/40 [&::-webkit-search-cancel-button]:hidden"
 			/>
 			{#if searchQuery}
 				<button
 					type="button"
 					onclick={() => (searchQuery = '')}
-					class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+					class="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
 					aria-label={t('clear_search')}
 				>
 					<X class="w-3.5 h-3.5" />
@@ -74,12 +74,12 @@
 		</div>
 
 		<!-- Table/cards switch: small screens always use cards, so the control is desktop-only -->
-		<div class="hidden lg:flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl" role="group" aria-label={t('view_mode')}>
+		<div class="hidden lg:flex items-center gap-1 bg-muted p-1 rounded-xl" role="group" aria-label={t('view_mode')}>
 			<button
 				type="button"
 				onclick={() => (viewMode = 'table')}
 				aria-pressed={viewMode === 'table'}
-				class="p-1.5 px-2.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer {viewMode === 'table' ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-2xs' : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'}"
+				class="p-1.5 px-2.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer {viewMode === 'table' ? 'bg-card text-foreground shadow-2xs' : 'text-muted-foreground hover:text-foreground'}"
 				title={t('table_view')}
 			>
 				<LayoutList class="w-3.5 h-3.5" /><span class="text-[11px]">{t('table')}</span>
@@ -88,7 +88,7 @@
 				type="button"
 				onclick={() => (viewMode = 'cards')}
 				aria-pressed={viewMode === 'cards'}
-				class="p-1.5 px-2.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer {viewMode === 'cards' ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-2xs' : 'text-slate-500 hover:text-slate-900 dark:hover:text-white'}"
+				class="p-1.5 px-2.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer {viewMode === 'cards' ? 'bg-card text-foreground shadow-2xs' : 'text-muted-foreground hover:text-foreground'}"
 				title={t('card_view')}
 			>
 				<LayoutGrid class="w-3.5 h-3.5" /><span class="text-[11px]">{t('cards')}</span>
@@ -97,33 +97,33 @@
 	</div>
 
 	<!-- Sticky status filter chips with live counts -->
-	<div class="sticky top-0 z-20 -mx-1 px-1 py-2 bg-[#F8F9FD]/90 dark:bg-slate-950/90 backdrop-blur-sm flex items-center gap-2 flex-wrap" role="group" aria-label={t('status_filter')}>
+	<div class="sticky top-0 z-20 -mx-1 px-1 py-2 bg-background/90 backdrop-blur-sm flex items-center gap-2 flex-wrap" role="group" aria-label={t('status_filter')}>
 		{#each STATUS_CHIPS as chip (chip.key)}
 			<button
 				type="button"
 				onclick={() => (statusFilter = chip.key)}
 				aria-pressed={statusFilter === chip.key}
 				class="px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer transition-all flex items-center gap-1.5 {statusFilter === chip.key
-					? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-xs'
-					: 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50 dark:bg-slate-900 dark:text-slate-300 dark:border-slate-800 dark:hover:bg-slate-800'}"
+					? 'bg-foreground text-background shadow-xs'
+					: 'bg-card text-muted-foreground border border-border hover:bg-accent'}"
 			>
 				<span>{isBn ? chip.labelBn : chip.labelEn}</span>
 				<span
 					class="px-1.5 py-0.5 rounded-md text-[10px] font-mono {statusFilter === chip.key
-						? 'bg-white/20 text-white dark:bg-slate-900/15 dark:text-slate-900'
+						? 'bg-background/20 text-background'
 						: chip.key === 'unassigned' && activeTabStatusCounts[chip.key] > 0
 							? 'bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300'
-							: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'}"
+							: 'bg-muted text-muted-foreground'}"
 				>
 					{formatDigits(activeTabStatusCounts[chip.key])}
 				</span>
 			</button>
 		{/each}
-		<span class="hidden xl:inline-flex items-center gap-1.5 ml-auto text-[10px] text-slate-400 dark:text-slate-500" aria-hidden="true">
-			<kbd class="px-1.5 py-0.5 rounded border border-slate-200 dark:border-slate-700 font-mono">/</kbd>{t('search_39')}
-			<kbd class="px-1.5 py-0.5 rounded border border-slate-200 dark:border-slate-700 font-mono">1 2 3</kbd>{t('tabs')}
-			<kbd class="px-1.5 py-0.5 rounded border border-slate-200 dark:border-slate-700 font-mono">R</kbd>{t('refresh_40')}
-			<kbd class="px-1.5 py-0.5 rounded border border-slate-200 dark:border-slate-700 font-mono">B</kbd>/<kbd class="px-1.5 py-0.5 rounded border border-slate-200 dark:border-slate-700 font-mono">P</kbd>{t('book')}
+		<span class="hidden xl:inline-flex items-center gap-1.5 ml-auto text-[10px] text-muted-foreground" aria-hidden="true">
+			<kbd class="px-1.5 py-0.5 rounded border border-border font-mono">/</kbd>{t('search_39')}
+			<kbd class="px-1.5 py-0.5 rounded border border-border font-mono">1 2 3</kbd>{t('tabs')}
+			<kbd class="px-1.5 py-0.5 rounded border border-border font-mono">R</kbd>{t('refresh_40')}
+			<kbd class="px-1.5 py-0.5 rounded border border-border font-mono">B</kbd>/<kbd class="px-1.5 py-0.5 rounded border border-border font-mono">P</kbd>{t('book')}
 		</span>
 	</div>
 </div>

@@ -29,13 +29,13 @@
 	{#if request}
 		<p>
 			{#if isBn}
-				আপনি কি <b class="text-slate-900 dark:text-white">{request.label}</b> বাতিল করতে চান? অ্যাসাইন করা রাইডার মুক্ত হয়ে যাবেন; রেকর্ড ও ইতিহাস সংরক্ষিত থাকবে এবং গ্রাহককে জানানো হবে।
+				আপনি কি <b class="text-foreground">{request.label}</b> বাতিল করতে চান? অ্যাসাইন করা রাইডার মুক্ত হয়ে যাবেন; রেকর্ড ও ইতিহাস সংরক্ষিত থাকবে এবং গ্রাহককে জানানো হবে।
 			{:else}
-				Cancel <b class="text-slate-900 dark:text-white">{request.label}</b>? The assigned rider (if any) will be freed. The record and its history are kept and the customer is notified.
+				Cancel <b class="text-foreground">{request.label}</b>? The assigned rider (if any) will be freed. The record and its history are kept and the customer is notified.
 			{/if}
 		</p>
 		<div>
-			<label for="cancel-reason-input" class="text-[11px] font-bold text-slate-600 dark:text-slate-400 block mb-1">
+			<label for="cancel-reason-input" class="text-[11px] font-bold text-muted-foreground block mb-1">
 				{t('cancellation_reason_optional')}
 			</label>
 			<input
@@ -44,14 +44,14 @@
 				bind:value={request.reason}
 				maxlength="200"
 				placeholder={t('eg_customer_request_rider_unavailable')}
-				class="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
+				class="w-full h-10 px-3 rounded-xl border border-border bg-muted text-foreground"
 			/>
 			<div class="flex flex-wrap gap-1.5 mt-2" role="group" aria-label={t('quick_reasons')}>
 				{#each REASONS as r (r.en)}
 					<button
 						type="button"
 						onclick={() => request && (request.reason = isBn ? r.bn : r.en)}
-						class="px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-[10px] font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+						class="px-2 py-1 rounded-lg border border-border text-[10px] font-bold text-muted-foreground hover:bg-accent cursor-pointer"
 					>
 						{isBn ? r.bn : r.en}
 					</button>

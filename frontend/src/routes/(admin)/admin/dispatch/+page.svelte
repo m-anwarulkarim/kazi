@@ -35,7 +35,9 @@
 
 	let isBn = $derived(i18n.isBangla);
 
-	let showMapPanel = $state(true);
+	// Off by default — the "Map Fleet" button in the header (or any fleet KPI card) opens it on demand.
+	let showMapPanel = $state(false);
+	let hideOfflineOnMap = $state(true);
 	let fleetStatusFilter = $state<'all' | 'online' | 'busy' | 'offline'>('all');
 	let activeTab = $state<VerticalTab>('orders');
 	let statusFilter = $state<StatusFilter>('all');
@@ -338,7 +340,7 @@
 	<AreaFilter bind:value={area} />
 
 	{#if showMapPanel}
-		<FleetMapPanel bind:fleetStatusFilter {actions} drivers={store.drivers} {filteredFleetDrivers} {mapCounts} {mapMarkers} onopenzoneaccess={openZoneAccess} />
+		<FleetMapPanel bind:fleetStatusFilter bind:hideOffline={hideOfflineOnMap} {actions} drivers={store.drivers} {filteredFleetDrivers} {mapCounts} {mapMarkers} onopenzoneaccess={openZoneAccess} />
 	{/if}
 
 	{#if store.hasLoadedOnce}
@@ -348,7 +350,7 @@
 	<ToolbarTabs bind:activeTab bind:statusFilter bind:searchQuery bind:viewMode {crossMatches} {activeTabStatusCounts} />
 
 	{#if truncatedLists.length > 0}
-		<div class="flex items-start gap-2 p-3 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-xs text-amber-800 dark:text-amber-200" role="alert">
+		<div class="flex items-start gap-2 p-3 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-xs text-amber-900 dark:text-amber-200" role="alert">
 			<AlertTriangle class="w-4 h-4 shrink-0 mt-0.5" />
 			<span>
 				{#if store.loadedSearch}
@@ -364,15 +366,15 @@
 
 	<!-- Operations lists -->
 	{#if store.loading && !store.hasLoadedOnce}
-		<div class="py-16 text-center bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800" role="status">
-			<Loader2 class="w-8 h-8 animate-spin text-[#5B4DFF] mx-auto" />
-			<p class="text-xs text-slate-500 dark:text-slate-400 mt-2">{t('loading_dispatch_board')}</p>
+		<div class="py-16 text-center bg-card rounded-3xl border border-border" role="status">
+			<Loader2 class="w-8 h-8 animate-spin text-primary mx-auto" />
+			<p class="text-xs text-muted-foreground mt-2">{t('loading_dispatch_board')}</p>
 		</div>
 	{:else if !store.hasLoadedOnce && store.failed}
-		<div class="py-14 px-4 text-center bg-white dark:bg-slate-900 rounded-3xl border border-rose-200 dark:border-rose-900 space-y-3" role="alert">
+		<div class="py-14 px-4 text-center bg-card rounded-3xl border border-rose-200 dark:border-rose-900 space-y-3" role="alert">
 			<WifiOff class="w-8 h-8 text-rose-500 mx-auto" />
-			<p class="text-sm font-bold text-slate-800 dark:text-slate-200">{store.errorMessage}</p>
-			<Button onclick={() => store.load(true)} class="rounded-xl bg-[#5B4DFF] hover:bg-[#4838F5] text-white text-xs font-bold cursor-pointer">
+			<p class="text-sm font-bold text-foreground">{store.errorMessage}</p>
+			<Button onclick={() => store.load(true)} class="rounded-xl bg-primary hover:bg-primary/90 text-white text-xs font-bold cursor-pointer">
 				<RefreshCw class="w-3.5 h-3.5 mr-1.5" />{t('try_again')}
 			</Button>
 		</div>
@@ -380,7 +382,7 @@
 		{@const kind = activeTab === 'orders' ? 'order' : activeTab === 'rides' ? 'ride' : 'parcel'}
 		{@const shown = activeTab === 'orders' ? filteredOrders : activeTab === 'rides' ? filteredRides : filteredParcels}
 		<div class="-mt-2 flex flex-wrap items-center justify-between gap-2">
-			<div class="text-[11px] text-slate-500 dark:text-slate-400" aria-live="polite">
+			<div class="text-[11px] text-muted-foreground" aria-live="polite">
 				{isBn ? `${formatDigits(shown.length)}টি দেখানো হচ্ছে` : `Showing ${shown.length}`}
 				{#if statusFilter === 'unassigned' && shown.length > 1}<span> · {t('longest_waiting_first')}</span>{/if}
 			</div>

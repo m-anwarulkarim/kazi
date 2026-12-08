@@ -41,11 +41,11 @@
 	const icons = { orders: ShoppingBag, rides: Car, parcels: Package };
 </script>
 
-<div class="py-12 px-4 text-center bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400 space-y-3" role="status">
-	<div class="w-12 h-12 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center mx-auto text-slate-400">
+<div class="py-12 px-4 text-center bg-card rounded-3xl border border-border text-xs text-muted-foreground space-y-3" role="status">
+	<div class="w-12 h-12 rounded-full bg-muted flex items-center justify-center mx-auto text-muted-foreground">
 		<Search class="w-6 h-6" />
 	</div>
-	<p class="text-sm font-bold text-slate-800 dark:text-slate-200">
+	<p class="text-sm font-bold text-foreground">
 		{#if searchQuery.trim()}
 			{isBn ? `"${searchQuery}" এর জন্য কোনো ${NOUN[kind].bn} পাওয়া যায়নি` : `No ${NOUN[kind].en} found matching "${searchQuery}"`}
 		{:else if statusFilter === 'unassigned'}
@@ -57,13 +57,13 @@
 		{/if}
 	</p>
 	{#if searchQuery.trim() && others.length > 0}
-		<div class="inline-flex flex-wrap items-center justify-center gap-2 p-3 rounded-2xl bg-[#5B4DFF]/10 border border-[#5B4DFF]/30 text-[#5B4DFF] dark:text-indigo-400 text-xs">
+		<div class="inline-flex flex-wrap items-center justify-center gap-2 p-3 rounded-2xl bg-primary/10 border border-primary/30 text-primary text-xs">
 			<span>{t('matches_found_in_other_sections')}</span>
 			{#each others as k (k)}
 				{@const Icon = icons[k]}
 				<button
 					type="button"
-					class="h-7 px-3 rounded-xl bg-[#5B4DFF] hover:bg-[#4838f5] text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+					class="h-7 px-3 rounded-xl bg-primary hover:bg-primary/90 text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
 					onclick={() => {
 						activeTab = k;
 						statusFilter = 'all';

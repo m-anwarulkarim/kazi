@@ -210,43 +210,43 @@
 			onclick={close}
 			class="absolute inset-0 w-full h-full bg-black/50 backdrop-blur-xs cursor-default"
 		></button>
-		<div bind:this={panel} class="relative z-10 bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden">
-			<div class="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between shrink-0">
-				<h2 class="text-sm font-black flex items-center gap-2 text-slate-900 dark:text-white">
-					<ShieldCheck class="w-4 h-4 text-[#5B4DFF]" />
+		<div bind:this={panel} class="relative z-10 bg-card rounded-t-3xl sm:rounded-3xl border border-border shadow-2xl w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden">
+			<div class="px-5 py-4 border-b border-border flex items-center justify-between shrink-0">
+				<h2 class="text-sm font-black flex items-center gap-2 text-foreground">
+					<ShieldCheck class="w-4 h-4 text-primary" />
 					{t('ui_zone_access_2', { p0: driverName })}
 				</h2>
 				<button
 					type="button"
 					onclick={close}
-					class="w-8 h-8 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center cursor-pointer text-slate-500 dark:text-slate-400"
+					class="w-8 h-8 rounded-xl hover:bg-accent flex items-center justify-center cursor-pointer text-muted-foreground"
 					aria-label={t('close_dialog')}
 				>
 					<X class="w-4 h-4" />
 				</button>
 			</div>
 
-			<div class="p-5 space-y-5 text-xs text-slate-700 dark:text-slate-300 overflow-y-auto">
+			<div class="p-5 space-y-5 text-xs text-foreground overflow-y-auto">
 				{#if loading}
-					<div class="py-10 text-center"><Loader2 class="w-6 h-6 animate-spin text-[#5B4DFF] mx-auto" /></div>
+					<div class="py-10 text-center"><Loader2 class="w-6 h-6 animate-spin text-primary mx-auto" /></div>
 				{:else}
 					<!-- Assigned zones -->
 					<section class="space-y-2">
-						<h3 class="text-[11px] font-black text-slate-900 dark:text-white uppercase tracking-wide">
+						<h3 class="text-[11px] font-black text-foreground uppercase tracking-wide">
 							{t('ui_working_zones')}
 						</h3>
-						<p class="text-[11px] text-slate-500 dark:text-slate-400">
+						<p class="text-[11px] text-muted-foreground">
 							{t('ui_select_none_to_leave_this_rider_fully_unre')}
 						</p>
 						{#if allZones.length === 0}
-							<p class="text-slate-400 dark:text-slate-500 italic">{t('ui_no_zones_found')}</p>
+							<p class="text-muted-foreground italic">{t('ui_no_zones_found')}</p>
 						{:else}
 							<div class="space-y-1.5 max-h-40 overflow-y-auto pr-1">
 								{#each allZones as z (z.id)}
 									{@const checked = selectedZoneIds.includes(z.id)}
-									<label class="flex items-center gap-2 p-2 rounded-lg border border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 cursor-pointer">
+									<label class="flex items-center gap-2 p-2 rounded-lg border border-border bg-muted/40 cursor-pointer">
 										<input type="checkbox" class="rounded" {checked} onchange={() => toggleZone(z.id)} />
-										<span class="flex-1 font-bold text-slate-800 dark:text-slate-200">{z.name}</span>
+										<span class="flex-1 font-bold text-foreground">{z.name}</span>
 										{#if checked}
 											<button
 												type="button"
@@ -254,7 +254,7 @@
 												title={t('ui_set_as_primary_zone')}
 												class="shrink-0 cursor-pointer"
 											>
-												<Star class="w-4 h-4 {primaryZoneId === z.id ? 'fill-amber-400 text-amber-500' : 'text-slate-300 dark:text-slate-600'}" />
+												<Star class="w-4 h-4 {primaryZoneId === z.id ? 'fill-amber-400 text-amber-500' : 'text-muted-foreground/40'}" />
 											</button>
 										{/if}
 									</label>
@@ -266,27 +266,27 @@
 							<button
 								type="button"
 								onclick={() => (showAddressSearch = true)}
-								class="w-full h-8 rounded-lg border border-dashed border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-400 text-[11px] font-bold cursor-pointer inline-flex items-center justify-center gap-1 hover:bg-slate-50 dark:hover:bg-slate-800"
+								class="w-full h-8 rounded-lg border border-dashed border-border text-muted-foreground text-[11px] font-bold cursor-pointer inline-flex items-center justify-center gap-1 hover:bg-accent"
 							>
 								<Plus class="w-3.5 h-3.5" />
 								{t('ui_search_an_address_to_create_a_new_zone')}
 							</button>
 						{:else}
-							<div class="space-y-1.5 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950/40">
+							<div class="space-y-1.5 p-2.5 rounded-xl border border-border bg-muted/40">
 								<AddressSearch bind:value={addressQuery} onselect={onAddressPicked} />
 								{#if pickedPlace}
 									<input
 										bind:value={newZoneName}
 										maxlength="120"
 										placeholder={t('ui_zone_name')}
-										class="w-full h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white text-xs"
+										class="w-full h-9 px-3 rounded-xl border border-border bg-card text-foreground text-xs"
 									/>
 									<div class="flex items-center gap-1.5">
 										<button
 											type="button"
 											onclick={createZoneFromAddress}
 											disabled={creatingZone || !newZoneName.trim()}
-											class="flex-1 h-8 rounded-lg bg-[#5B4DFF] hover:bg-[#4838F5] text-white text-[11px] font-black cursor-pointer disabled:opacity-60 inline-flex items-center justify-center gap-1.5"
+											class="flex-1 h-8 rounded-lg bg-primary hover:bg-primary/90 text-white text-[11px] font-black cursor-pointer disabled:opacity-60 inline-flex items-center justify-center gap-1.5"
 										>
 											{#if creatingZone}<Loader2 class="w-3.5 h-3.5 animate-spin" />{/if}
 											{t('ui_create_assign')}
@@ -299,7 +299,7 @@
 												pickedPlace = null;
 												newZoneName = '';
 											}}
-											class="h-8 px-3 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 text-[11px] font-bold cursor-pointer"
+											class="h-8 px-3 rounded-lg border border-border text-muted-foreground text-[11px] font-bold cursor-pointer"
 										>
 											{t('p4_cancel')}
 										</button>
@@ -312,7 +312,7 @@
 							type="button"
 							onclick={saveZones}
 							disabled={saving}
-							class="w-full h-9 rounded-xl bg-[#5B4DFF] hover:bg-[#4838F5] text-white text-xs font-black cursor-pointer disabled:opacity-60 inline-flex items-center justify-center gap-1.5"
+							class="w-full h-9 rounded-xl bg-primary hover:bg-primary/90 text-white text-xs font-black cursor-pointer disabled:opacity-60 inline-flex items-center justify-center gap-1.5"
 						>
 							{#if saving}<Loader2 class="w-3.5 h-3.5 animate-spin" />{/if}
 							{t('ui_save_zones')}
@@ -320,23 +320,23 @@
 					</section>
 
 					<!-- Overrides -->
-					<section class="space-y-2 pt-3 border-t border-slate-100 dark:border-slate-800">
-						<h3 class="text-[11px] font-black text-slate-900 dark:text-white uppercase tracking-wide">
+					<section class="space-y-2 pt-3 border-t border-border">
+						<h3 class="text-[11px] font-black text-foreground uppercase tracking-wide">
 							{t('ui_zone_overrides')}
 						</h3>
 						{#if overrides.length === 0}
-							<p class="text-slate-400 dark:text-slate-500 italic">{t('ui_no_overrides')}</p>
+							<p class="text-muted-foreground italic">{t('ui_no_overrides')}</p>
 						{:else}
 							<div class="space-y-1.5">
 								{#each overrides as o (o.id)}
 									{@const active = !o.revoked_at}
-									<div class="flex items-start justify-between gap-2 p-2 rounded-lg border border-slate-100 dark:border-slate-800 {active ? 'bg-emerald-50/60 dark:bg-emerald-950/30' : 'bg-slate-50 dark:bg-slate-950/40 opacity-60'}">
+									<div class="flex items-start justify-between gap-2 p-2 rounded-lg border border-border {active ? 'bg-emerald-50/60 dark:bg-emerald-950/30' : 'bg-muted/40 opacity-60'}">
 										<div class="min-w-0">
-											<p class="font-bold text-slate-800 dark:text-slate-200">
+											<p class="font-bold text-foreground">
 												{o.zone_id ? (o.zone_name ?? '—') : t('ui_all_zones_unrestricted')}
 											</p>
-											{#if o.reason}<p class="text-[11px] text-slate-500 dark:text-slate-400 truncate">{o.reason}</p>{/if}
-											<p class="text-[10px] text-slate-400 dark:text-slate-500">
+											{#if o.reason}<p class="text-[11px] text-muted-foreground truncate">{o.reason}</p>{/if}
+											<p class="text-[10px] text-muted-foreground">
 												{o.valid_until
 													? `${t('ui_until')}: ${formatDate(o.valid_until)}`
 													: t('ui_permanent')}
@@ -364,7 +364,7 @@
 						<div class="space-y-1.5 pt-1">
 							<select
 								bind:value={newOverrideZoneId}
-								class="w-full h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-xs"
+								class="w-full h-9 px-3 rounded-xl border border-border bg-muted text-foreground text-xs"
 							>
 								<option value="">{t('ui_all_zones_unrestricted_2')}</option>
 								{#each allZones as z (z.id)}
@@ -375,19 +375,19 @@
 								bind:value={newOverrideReason}
 								maxlength="200"
 								placeholder={t('reason_required')}
-								class="w-full h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-xs"
+								class="w-full h-9 px-3 rounded-xl border border-border bg-muted text-foreground text-xs"
 							/>
 							<input
 								type="datetime-local"
 								bind:value={newOverrideValidUntil}
-								class="w-full h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-xs"
+								class="w-full h-9 px-3 rounded-xl border border-border bg-muted text-foreground text-xs"
 							/>
-							<p class="text-[10px] text-slate-400 dark:text-slate-500">{t('ui_leave_empty_for_a_permanent_override')}</p>
+							<p class="text-[10px] text-muted-foreground">{t('ui_leave_empty_for_a_permanent_override')}</p>
 							<button
 								type="button"
 								onclick={grantOverride}
 								disabled={grantingOverride}
-								class="w-full h-9 rounded-xl border border-[#5B4DFF]/50 text-[#5B4DFF] dark:text-indigo-300 dark:border-[#5B4DFF]/60 text-xs font-black cursor-pointer disabled:opacity-60 inline-flex items-center justify-center gap-1.5"
+								class="w-full h-9 rounded-xl border border-primary/50 text-primary dark:text-indigo-300 dark:border-primary/60 text-xs font-black cursor-pointer disabled:opacity-60 inline-flex items-center justify-center gap-1.5"
 							>
 								{#if grantingOverride}<Loader2 class="w-3.5 h-3.5 animate-spin" />{/if}
 								{t('ui_grant_override')}

@@ -28,7 +28,10 @@
     Loader2,
     CornerDownRight,
     Layers,
+    ChevronRight,
+    ChevronsUpDown,
   } from "lucide-svelte";
+  import { collectParentIds, filterTree, flattenVisible } from "$lib/utils/category-tree";
 
   interface SuggestionItem {
     category_name: string;
@@ -196,9 +199,23 @@
   const activeCount = $derived(inVertical.filter((c) => c.is_active).length);
   const featuredCount = $derived(inVertical.filter((c) => c.is_featured).length);
 
-  const filteredCuisines = $derived.by(() => {
+  // Accordion expand/collapse state (starts collapsed so root cuisines #1, #2, #3 stay clean).
+  let expanded = $state<Set<string>>(new Set());
+  function toggleExpand(id: string) {
+    const next = new Set(expanded);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    expanded = next;
+  }
+
+  const verticalRoots = $derived(cuisines.filter((c) => (c.vertical || "food") === vertical));
+  const hasAnySubCuisines = $derived(verticalRoots.some((c) => (c.children?.length ?? 0) > 0));
+  const forceOpenCuisines = $derived(Boolean(searchQuery.trim() || filterMode !== "all"));
+
+  const visibleCuisineTree = $derived.by(() => {
     const q = searchQuery.trim().toLowerCase();
-    return inVertical.filter((c) => {
+    if (!q && filterMode === "all") return verticalRoots;
+    return filterTree(verticalRoots, (c) => {
       if (filterMode === "active" && !c.is_active) return false;
       if (filterMode === "featured" && !c.is_featured) return false;
       if (!q) return true;
@@ -209,6 +226,8 @@
       );
     });
   });
+
+  const cuisineRows = $derived(flattenVisible(visibleCuisineTree, expanded, forceOpenCuisines));
 
   async function fetchCuisines() {
     loading = true;
@@ -594,6 +613,25 @@
         </button>
       {/each}
     </div>
+    {#if hasAnySubCuisines}
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        onclick={() => {
+          const allParents = collectParentIds(verticalRoots);
+          expanded = expanded.size >= allParents.size ? new Set() : allParents;
+        }}
+        class="rounded-xl text-xs font-bold gap-1.5 cursor-pointer"
+      >
+        <ChevronsUpDown class="w-3.5 h-3.5" />
+        <span>
+          {expanded.size > 0
+            ? (isBn ? "সব বন্ধ করুন" : "Collapse All")
+            : (isBn ? "সব খুলুন" : "Expand All")}
+        </span>
+      </Button>
+    {/if}
   </div>
 
   <!-- Table -->
@@ -602,7 +640,7 @@
       <table class="w-full text-left border-collapse">
         <thead>
           <tr class="border-b border-slate-100 dark:border-slate-800 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 bg-slate-50/70 dark:bg-slate-800/40">
-            <th class="py-3 px-4">{t('ui_order')}</th>
+            <th class="py-3 px-4">{isBn ? "অবস্থান" : "Position"}</th>
             <th class="py-3 px-4">{t('ui_cuisine')}</th>
             <th class="py-3 px-4">{t('ui_color')}</th>
             <th class="py-3 px-4">{t('ui_suggested_categories')}</th>
@@ -618,18 +656,26 @@
                 {t('ui_loading_cuisines')}
               </td>
             </tr>
-          {:else if filteredCuisines.length === 0}
+          {:else if cuisineRows.length === 0}
             <tr>
               <td colspan="7" class="py-12 text-center text-slate-400 text-xs">
                 {t('ui_no_cuisines_found')}
               </td>
             </tr>
           {:else}
-            {#each filteredCuisines as c, idx (c.id)}
-              <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/30 transition-colors">
-                <td class="py-3 px-4">
+            {#each cuisineRows as row (row.node.id)}
+              {@const c = row.node}
+              <tr class="transition-colors {row.depth > 0 ? 'bg-indigo-50/30 dark:bg-indigo-950/15' : 'hover:bg-slate-50/70 dark:hover:bg-slate-800/30'}">
+                <td class="py-3 px-4 {row.depth > 0 ? 'border-l-2 border-[#5B4DFF]/40' : ''}">
                   <div class="flex items-center gap-1">
-                    <span class="font-mono text-xs text-slate-500 w-6">#{c.sort_order}</span>
+                    <span
+                      class="inline-flex min-w-[2.25rem] items-center justify-center rounded-md px-1.5 py-0.5 font-mono text-[11px] font-bold {row.depth === 0
+                        ? 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200'
+                        : 'bg-[#5B4DFF]/10 text-[#5B4DFF] dark:bg-indigo-500/20 dark:text-indigo-300'}"
+                      title={isBn ? `ডিসপ্লে সিরিয়াল #${row.positionPath}` : `Display position #${row.positionPath}`}
+                    >
+                      #{row.positionPath}
+                    </span>
                     {#if filterMode === "all" && !searchQuery.trim()}
                       <button
                         type="button"
@@ -653,9 +699,22 @@
                   </div>
                 </td>
                 <td class="py-3 px-4">
-                  <div class="flex items-center gap-3" style="padding-left: {(depthById.get(c.id) ?? 0) * 22}px">
-                    {#if (depthById.get(c.id) ?? 0) > 0}
-                      <CornerDownRight class="w-4 h-4 text-slate-300 shrink-0" />
+                  <div class="flex items-center gap-2.5" style="padding-left: {row.depth * 22}px">
+                    {#if row.hasChildren}
+                      <button
+                        type="button"
+                        onclick={() => toggleExpand(c.id)}
+                        aria-expanded={row.isOpen}
+                        class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 transition-colors cursor-pointer {row.isOpen
+                          ? 'bg-[#5B4DFF]/10 text-[#5B4DFF]'
+                          : 'text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800'}"
+                      >
+                        <ChevronRight class="w-4 h-4 transition-transform duration-200 {row.isOpen ? 'rotate-90' : ''}" />
+                      </button>
+                    {:else if row.depth > 0}
+                      <CornerDownRight class="w-4 h-4 text-[#5B4DFF]/50 shrink-0" />
+                    {:else}
+                      <span class="w-6 shrink-0"></span>
                     {/if}
                     <div
                       class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 overflow-hidden border border-slate-200 dark:border-slate-700"
@@ -668,7 +727,33 @@
                       {/if}
                     </div>
                     <div class="min-w-0">
-                      <p class="font-bold text-slate-900 dark:text-white truncate">{c.name}</p>
+                      <div class="flex flex-wrap items-center gap-2">
+                        {#if row.hasChildren}
+                          <button
+                            type="button"
+                            onclick={() => toggleExpand(c.id)}
+                            class="font-bold text-slate-900 dark:text-white hover:text-[#5B4DFF] truncate text-left transition-colors cursor-pointer"
+                          >
+                            {c.name}
+                          </button>
+                          <button
+                            type="button"
+                            onclick={() => toggleExpand(c.id)}
+                            aria-expanded={row.isOpen}
+                            class="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold transition-all cursor-pointer {row.isOpen
+                              ? 'border-[#5B4DFF]/40 bg-[#5B4DFF]/10 text-[#5B4DFF] dark:bg-indigo-500/20 dark:text-indigo-300'
+                              : 'border-slate-200 bg-slate-50 text-slate-600 hover:border-[#5B4DFF]/40 hover:text-[#5B4DFF] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'}"
+                          >
+                            <span>
+                              {row.childCount}
+                              {isBn ? "টি সাব-কুইজিন" : row.childCount === 1 ? "sub-cuisine" : "sub-cuisines"}
+                            </span>
+                            <ChevronRight class="w-3 h-3 transition-transform duration-200 {row.isOpen ? 'rotate-90' : ''}" />
+                          </button>
+                        {:else}
+                          <p class="font-bold text-slate-900 dark:text-white truncate">{c.name}</p>
+                        {/if}
+                      </div>
                       <p class="text-xs text-slate-500 dark:text-slate-400 truncate">
                         {c.name_bn || "—"} · <span class="font-mono text-[11px]">{c.slug}</span>
                       </p>

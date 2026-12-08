@@ -387,7 +387,7 @@
 
 	function statusDot(st: string) {
 		const s = (st || '').toLowerCase();
-		return s === 'online' ? 'bg-emerald-500' : s === 'busy' ? 'bg-amber-500' : 'bg-slate-400';
+		return s === 'online' ? 'bg-emerald-500' : s === 'busy' ? 'bg-amber-500' : 'bg-muted-foreground/50';
 	}
 
 	/* ---------------- closing ---------------- */
@@ -556,10 +556,10 @@
 
 	/* ---------------- styles ---------------- */
 	const inputBase =
-		'w-full h-11 sm:h-10 px-3 rounded-xl border bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/50';
-	const okBorder = 'border-slate-200 dark:border-slate-700';
+		'w-full h-11 sm:h-10 px-3 rounded-xl border bg-muted text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50';
+	const okBorder = 'border-border';
 	const badBorder = 'border-rose-500 dark:border-rose-500';
-	const labelCls = 'text-[11px] font-bold text-slate-600 dark:text-slate-400 block mb-1';
+	const labelCls = 'text-[11px] font-bold text-muted-foreground block mb-1';
 
 	function presetActive(key: PlaceKey, lat: number, lng: number) {
 		const p = places[key];
@@ -619,24 +619,24 @@
 			class="{inputBase} {fieldErr(key) ? badBorder : okBorder}"
 		/>
 		{#if suggOpen === key && (suggItems.length > 0 || suggLoading)}
-			<ul id={listId} role="listbox" class="absolute z-20 left-0 right-0 mt-1 max-h-56 overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-lg">
+			<ul id={listId} role="listbox" class="absolute z-20 left-0 right-0 mt-1 max-h-56 overflow-y-auto rounded-xl border border-border bg-card shadow-lg">
 				{#each suggItems as s, i (s.display_name + i)}
 					<li
 						id="bk-{key}-opt-{i}"
 						role="option"
 						aria-selected={suggActive === i}
-						class="px-3 py-2 cursor-pointer flex items-start gap-2 {suggActive === i ? 'bg-indigo-50 dark:bg-indigo-950/50' : 'hover:bg-slate-50 dark:hover:bg-slate-800'}"
+						class="px-3 py-2 cursor-pointer flex items-start gap-2 {suggActive === i ? 'bg-indigo-50 dark:bg-indigo-950/50' : 'hover:bg-accent'}"
 						onmousedown={(e) => {
 							e.preventDefault();
 							selectSuggestion(key, s);
 						}}
 					>
-						<MapPin class="w-3.5 h-3.5 mt-0.5 shrink-0 text-slate-400" />
-						<span class="text-slate-800 dark:text-slate-200">{s.display_name}</span>
+						<MapPin class="w-3.5 h-3.5 mt-0.5 shrink-0 text-muted-foreground" />
+						<span class="text-foreground">{s.display_name}</span>
 					</li>
 				{/each}
 				{#if suggLoading}
-					<li class="px-3 py-2 text-slate-500 dark:text-slate-400" role="presentation">{t('p4_searching')}</li>
+					<li class="px-3 py-2 text-muted-foreground" role="presentation">{t('p4_searching')}</li>
 				{/if}
 			</ul>
 		{/if}
@@ -660,9 +660,9 @@
 					aria-pressed={presetActive(key, preset.lat, preset.lng)}
 					class="px-2 py-1 rounded-lg text-[10px] font-bold cursor-pointer border transition-colors {presetActive(key, preset.lat, preset.lng)
 						? key === 'pickup'
-							? 'bg-[#5B4DFF] text-white border-[#5B4DFF]'
+							? 'bg-primary text-white border-primary'
 							: 'bg-emerald-600 text-white border-emerald-600'
-						: 'bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700 dark:hover:bg-slate-700'}"
+						: 'bg-muted text-muted-foreground border-border hover:bg-accent'}"
 				>
 					{isBn ? preset.nameBn : preset.nameEn}
 				</button>
@@ -715,7 +715,7 @@
 					{t('p4_unassigned_auto_queue_visible_to_online')}
 				{/if}
 			</span>
-			<ChevronDown class="w-4 h-4 shrink-0 text-slate-400" />
+			<ChevronDown class="w-4 h-4 shrink-0 text-muted-foreground" />
 		</button>
 		{#if serverErr.driver}<p class="mt-1 text-[11px] font-semibold text-rose-600" role="alert">{serverErr.driver}</p>{/if}
 		{#if selectedDriver && currentDriverId && selectedDriver.status === 'offline'}
@@ -723,9 +723,9 @@
 		{/if}
 
 		{#if pickerOpen}
-			<div class="absolute z-20 left-0 right-0 mt-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-lg">
-				<div class="p-2 border-b border-slate-100 dark:border-slate-800 relative">
-					<Search class="w-3.5 h-3.5 absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
+			<div class="absolute z-20 left-0 right-0 mt-1 rounded-xl border border-border bg-card shadow-lg">
+				<div class="p-2 border-b border-border relative">
+					<Search class="w-3.5 h-3.5 absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground" />
 					<input
 						type="search"
 						bind:value={driverQuery}
@@ -734,17 +734,17 @@
 						}}
 						aria-label={t('p4_search_riders')}
 						placeholder={t('p4_search_name_phone_plate')}
-						class="w-full h-9 pl-8 pr-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white"
+						class="w-full h-9 pl-8 pr-2 rounded-lg border border-border bg-muted text-foreground"
 					/>
 				</div>
 				<ul role="listbox" aria-label={t('p4_riders_3')} class="max-h-64 overflow-y-auto p-1">
 					<li role="option" aria-selected={!currentDriverId}>
-						<button type="button" onclick={() => chooseDriver(null)} class="w-full text-left px-3 py-2 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer font-bold text-slate-700 dark:text-slate-200">
+						<button type="button" onclick={() => chooseDriver(null)} class="w-full text-left px-3 py-2 rounded-lg hover:bg-accent cursor-pointer font-bold text-foreground">
 							{t('p4_unassigned_auto_queue')}
 						</button>
 					</li>
 					{#if driversLoading && !driverList}
-						<li class="px-3 py-3 text-slate-500" role="presentation">{t('p4_loading_riders')}</li>
+						<li class="px-3 py-3 text-muted-foreground" role="presentation">{t('p4_loading_riders')}</li>
 					{/if}
 					{#if driversError}
 						<li class="px-3 py-2 text-amber-700 dark:text-amber-400 flex items-center gap-2" role="presentation">
@@ -759,14 +759,14 @@
 								type="button"
 								disabled={blocked}
 								onclick={() => chooseDriver(d)}
-								class="w-full text-left px-3 py-2 rounded-lg flex flex-col gap-0.5 {blocked ? 'opacity-50 cursor-not-allowed' : 'hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer'} {currentDriverId === d.id ? 'bg-indigo-50 dark:bg-indigo-950/40' : ''}"
+								class="w-full text-left px-3 py-2 rounded-lg flex flex-col gap-0.5 {blocked ? 'opacity-50 cursor-not-allowed' : 'hover:bg-accent cursor-pointer'} {currentDriverId === d.id ? 'bg-indigo-50 dark:bg-indigo-950/40' : ''}"
 							>
-								<span class="flex items-center gap-1.5 font-bold text-slate-900 dark:text-white">
+								<span class="flex items-center gap-1.5 font-bold text-foreground">
 									<span class="w-2 h-2 rounded-full shrink-0 {statusDot(d.status)}"></span>
 									<span class="truncate">{d.full_name}</span>
-									<span class="text-[10px] font-semibold text-slate-500">{driverStatusText(d.status, isBn)}</span>
+									<span class="text-[10px] font-semibold text-muted-foreground">{driverStatusText(d.status, isBn)}</span>
 								</span>
-								<span class="text-[11px] text-slate-500 dark:text-slate-400 flex flex-wrap items-center gap-x-2">
+								<span class="text-[11px] text-muted-foreground flex flex-wrap items-center gap-x-2">
 									<span>{d.vehicle_type ?? ''}{d.vehicle_number ? ` · ${d.vehicle_number}` : ''}</span>
 									<span class="inline-flex items-center gap-0.5"><Star class="w-3 h-3 text-amber-500" />{Number(d.rating_avg || 5).toFixed(1)}</span>
 									<span>{t('p4_active_3')}: {formatDigits(d.active_total ?? 0)}</span>
@@ -780,7 +780,7 @@
 						</li>
 					{/each}
 					{#if !driversLoading && shownDrivers.length === 0}
-						<li class="px-3 py-3 text-slate-500" role="presentation">{t('p4_no_riders_match')}</li>
+						<li class="px-3 py-3 text-muted-foreground" role="presentation">{t('p4_no_riders_match')}</li>
 					{/if}
 				</ul>
 			</div>
@@ -799,7 +799,7 @@
 			tabindex="-1"
 			inert={!!confirm}
 			use:dialogTrap={{ onEscape }}
-			class="relative z-10 bg-white dark:bg-slate-900 sm:rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl w-full sm:max-w-xl h-full sm:h-auto sm:max-h-[92vh] flex flex-col overflow-hidden text-xs"
+			class="relative z-10 bg-card sm:rounded-3xl border border-border shadow-2xl w-full sm:max-w-xl h-full sm:h-auto sm:max-h-[92vh] flex flex-col overflow-hidden text-xs"
 		>
 		<form
 			novalidate
@@ -809,13 +809,13 @@
 			}}
 			class="flex flex-col flex-1 min-h-0"
 		>
-			<div class="px-4 sm:px-6 py-3 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between shrink-0">
-				<h2 id="book-modal-title" class="text-base font-black text-slate-900 dark:text-white">{t('p4_manual_booking')}</h2>
+			<div class="px-4 sm:px-6 py-3 border-b border-border flex items-center justify-between shrink-0">
+				<h2 id="book-modal-title" class="text-base font-black text-foreground">{t('p4_manual_booking')}</h2>
 				<button
 					type="button"
 					onclick={requestClose}
 					disabled={submitting}
-					class="w-9 h-9 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center cursor-pointer text-slate-500 dark:text-slate-400 disabled:opacity-40"
+					class="w-9 h-9 rounded-xl hover:bg-accent flex items-center justify-center cursor-pointer text-muted-foreground disabled:opacity-40"
 					aria-label={t('p4_close')}
 				>
 					<X class="w-4 h-4" />
@@ -835,8 +835,8 @@
 								banner = '';
 							}}
 							class="py-2.5 rounded-xl font-black cursor-pointer transition-colors inline-flex items-center justify-center gap-1.5 {mode === tab.k
-								? 'bg-[#5B4DFF] text-white shadow-xs'
-								: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'}"
+								? 'bg-primary text-white shadow-xs'
+								: 'bg-muted text-foreground'}"
 						>
 							{#if tab.k === 'ride'}<Car class="w-4 h-4" />{:else}<Package class="w-4 h-4" />{/if}
 							{isBn ? tab.bn : tab.en}
@@ -844,7 +844,7 @@
 					{/each}
 				</div>
 
-				<p class="text-[11px] text-slate-500 dark:text-slate-400"><span class="text-rose-500">*</span> {t('p4_required')}</p>
+				<p class="text-[11px] text-muted-foreground"><span class="text-rose-500">*</span> {t('p4_required')}</p>
 
 				{#if mode === 'ride'}
 					<div class="space-y-3">
@@ -957,7 +957,7 @@
 						</div>
 
 						<div class="grid grid-cols-1 sm:grid-cols-2 gap-2 items-start">
-							<label class="inline-flex items-center gap-2 h-11 sm:h-10 px-3 rounded-xl border {okBorder} bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold cursor-pointer">
+							<label class="inline-flex items-center gap-2 h-11 sm:h-10 px-3 rounded-xl border {okBorder} bg-muted text-foreground font-bold cursor-pointer">
 								<input type="checkbox" bind:checked={parcel.fragile} class="rounded" />
 								<span>{t('p4_fragile_item')}</span>
 							</label>
@@ -980,7 +980,7 @@
 				<!-- Fare estimate from the backend -->
 				<div class="rounded-2xl border border-indigo-200 dark:border-indigo-900/80 bg-indigo-50/70 dark:bg-indigo-950/40 p-3" aria-live="polite" aria-busy={estState === 'loading'}>
 					{#if estState === 'idle'}
-						<p class="text-slate-600 dark:text-slate-400">{t('p4_choose_pickup_and_destination_suggestion_or')}</p>
+						<p class="text-muted-foreground">{t('p4_choose_pickup_and_destination_suggestion_or')}</p>
 					{:else if estState === 'loading'}
 						<div class="flex items-center justify-between gap-3 animate-pulse" role="status" aria-label={t('p4_calculating_fare_2')}>
 							<div class="space-y-1.5">
@@ -1000,7 +1000,7 @@
 						<div class="flex items-center justify-between gap-3">
 							<div class="space-y-0.5">
 								<p class="text-[10px] font-bold text-indigo-700 dark:text-indigo-300 uppercase">{t('p4_distance_time')}</p>
-								<p class="text-xs font-black text-slate-900 dark:text-white font-mono">
+								<p class="text-xs font-black text-foreground font-mono">
 									{formatDigits(Number(est.distance_km).toFixed(1))} {t('p4_km')}{#if mode === 'ride' || est.duration_min} · ~{formatDigits(Math.round(Number(est.duration_min)))} {t('p4_min_2')}{/if}
 								</p>
 							</div>
@@ -1010,13 +1010,13 @@
 							</div>
 						</div>
 						{#if breakdownRows.length > 0 || est.breakdown?.min_fare_applied}
-							<ul class="mt-2 pt-2 border-t border-indigo-200/70 dark:border-indigo-900 grid grid-cols-2 gap-x-4 gap-y-0.5 text-[11px] text-slate-600 dark:text-slate-300">
+							<ul class="mt-2 pt-2 border-t border-indigo-200/70 dark:border-indigo-900 grid grid-cols-2 gap-x-4 gap-y-0.5 text-[11px] text-muted-foreground">
 								{#each breakdownRows as r (r.l)}
 									<li class="flex justify-between"><span>{r.l}</span><span class="font-mono">{r.v}</span></li>
 								{/each}
 							</ul>
 							{#if est.breakdown?.min_fare_applied}
-								<p class="mt-1 text-[11px] text-slate-500 dark:text-slate-400">{t('p4_minimum_fare_applied')}</p>
+								<p class="mt-1 text-[11px] text-muted-foreground">{t('p4_minimum_fare_applied')}</p>
 							{/if}
 						{/if}
 					{/if}
@@ -1025,26 +1025,26 @@
 				{@render driverPicker()}
 			</div>
 
-			<div class="px-4 sm:px-6 py-3 border-t border-slate-100 dark:border-slate-800 shrink-0 space-y-2 bg-white dark:bg-slate-900">
+			<div class="px-4 sm:px-6 py-3 border-t border-border shrink-0 space-y-2 bg-card">
 				{#if banner}
 					<p class="rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300 px-3 py-2 font-semibold" role="alert">{banner}</p>
 				{/if}
 				{#if submitHint}
-					<p class="text-[11px] text-slate-500 dark:text-slate-400">{submitHint}</p>
+					<p class="text-[11px] text-muted-foreground">{submitHint}</p>
 				{/if}
 				<div class="flex gap-2">
 					<button
 						type="button"
 						onclick={requestClose}
 						disabled={submitting}
-						class="flex-1 h-11 sm:h-10 rounded-xl border border-slate-200 dark:border-slate-700 font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer disabled:opacity-50"
+						class="flex-1 h-11 sm:h-10 rounded-xl border border-border font-bold text-foreground hover:bg-accent cursor-pointer disabled:opacity-50"
 					>
 						{t('p4_cancel')}
 					</button>
 					<button
 						type="submit"
 						disabled={submitting || estState !== 'ok'}
-						class="flex-1 h-11 sm:h-10 rounded-xl bg-[#5B4DFF] hover:bg-[#4838F5] text-white font-black cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+						class="flex-1 h-11 sm:h-10 rounded-xl bg-primary hover:bg-primary/90 text-white font-black cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
 					>
 						{submitting ? t('p4_booking_2') : t('p4_confirm_booking_2')}
 					</button>
@@ -1065,22 +1065,22 @@
 			aria-describedby="book-confirm-desc"
 			tabindex="-1"
 			use:dialogTrap={{ onEscape: () => (confirm = null) }}
-			class="relative bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl w-full max-w-sm p-5 space-y-3 text-xs"
+			class="relative bg-card rounded-2xl border border-border shadow-2xl w-full max-w-sm p-5 space-y-3 text-xs"
 		>
 			{#if confirm.kind === 'offline'}
-				<h3 id="book-confirm-title" class="text-sm font-black text-slate-900 dark:text-white">{t('p4_rider_is_offline')}</h3>
-				<p id="book-confirm-desc" class="text-slate-600 dark:text-slate-300">
+				<h3 id="book-confirm-title" class="text-sm font-black text-foreground">{t('p4_rider_is_offline')}</h3>
+				<p id="book-confirm-desc" class="text-muted-foreground">
 					{t(`${confirm.name} is offline and may not see this job. Assign anyway?`, `${confirm.name} অফলাইন, কাজটি নাও দেখতে পারেন। তবুও অ্যাসাইন করবেন?`)}
 				</p>
 			{:else}
-				<h3 id="book-confirm-title" class="text-sm font-black text-slate-900 dark:text-white">{t('p4_discard_this_booking')}</h3>
-				<p id="book-confirm-desc" class="text-slate-600 dark:text-slate-300">{t('p4_the_details_you_entered_will_be')}</p>
+				<h3 id="book-confirm-title" class="text-sm font-black text-foreground">{t('p4_discard_this_booking')}</h3>
+				<p id="book-confirm-desc" class="text-muted-foreground">{t('p4_the_details_you_entered_will_be')}</p>
 			{/if}
 			<div class="flex gap-2 pt-1">
-				<button type="button" data-autofocus onclick={() => (confirm = null)} class="flex-1 h-10 rounded-xl border border-slate-200 dark:border-slate-700 font-bold text-slate-700 dark:text-slate-200 cursor-pointer">
+				<button type="button" data-autofocus onclick={() => (confirm = null)} class="flex-1 h-10 rounded-xl border border-border font-bold text-foreground cursor-pointer">
 					{confirm.kind === 'offline' ? t('p4_go_back') : t('p4_keep_editing')}
 				</button>
-				<button type="button" onclick={onConfirmYes} class="flex-1 h-10 rounded-xl bg-[#5B4DFF] text-white font-black cursor-pointer">
+				<button type="button" onclick={onConfirmYes} class="flex-1 h-10 rounded-xl bg-primary text-white font-black cursor-pointer">
 					{confirm.kind === 'offline' ? t('p4_assign_anyway') : t('p4_discard')}
 				</button>
 			</div>

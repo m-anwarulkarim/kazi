@@ -60,7 +60,7 @@
 			size="sm"
 			onclick={assign}
 			disabled={busy || !selectedDriverId || sameAsCurrent}
-			class="{btn} bg-[#5B4DFF] hover:bg-[#4838F5] text-white font-bold cursor-pointer"
+			class="{btn} bg-primary hover:bg-primary/90 text-white font-bold cursor-pointer"
 			aria-label={t('ui_assign_rider', { p0: ref })}
 			title={!selectedDriverId ? (t('choose_a_rider_first')) : undefined}
 		>
@@ -87,7 +87,7 @@
 				variant="outline"
 				onclick={() => actions.unassign(kind, item)}
 				disabled={busy}
-				class="{btn} border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-bold cursor-pointer"
+				class="{btn} border-border text-foreground font-bold cursor-pointer"
 				aria-label={t('ui_unassign_rider', { p0: ref })}
 			>
 				{#if busyKind === 'unassign'}<Loader2 class="{icon} animate-spin" />{:else}<UserMinus class={icon} />{/if}
