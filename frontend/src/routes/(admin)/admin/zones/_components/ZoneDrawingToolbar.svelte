@@ -48,7 +48,7 @@
 </script>
 
 <div
-	class="pointer-events-auto flex max-w-[calc(100vw-2rem)] flex-wrap items-center gap-0.5 rounded-2xl border border-slate-200/90 bg-white/95 p-1 shadow-lg backdrop-blur-md dark:border-slate-700/90 dark:bg-slate-900/95"
+	class="pointer-events-auto flex max-w-full flex-nowrap items-center gap-0.5 overflow-x-auto no-scrollbar rounded-xl border border-slate-200/90 bg-white/95 p-1 shadow-md backdrop-blur-md dark:border-slate-700/90 dark:bg-slate-900/95"
 >
 	{#each tools as tool}
 		{@const Icon = tool.icon}
@@ -59,14 +59,14 @@
 			{disabled}
 			title={isBn ? tool.hintBn : tool.hintEn}
 			onclick={() => selectTool(tool.id)}
-			class="flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-semibold transition-all {active
+			class="flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold transition-all {active
 				? 'bg-emerald-600 text-white shadow-xs'
 				: disabled
 					? 'cursor-not-allowed text-slate-300 dark:text-slate-600'
 					: 'text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800'}"
 		>
 			<Icon class="h-3.5 w-3.5 shrink-0" />
-			<span class="hidden sm:inline">{isBn ? tool.labelBn : tool.labelEn}</span>
+			<span class="hidden md:inline">{isBn ? tool.labelBn : tool.labelEn}</span>
 		</button>
 	{/each}
 

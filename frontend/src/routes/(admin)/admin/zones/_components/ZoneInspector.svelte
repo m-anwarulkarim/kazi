@@ -234,6 +234,24 @@
 	<!-- Scrollable Inspector Body -->
 	<div class="flex-1 space-y-3.5 overflow-y-auto p-3.5">
 		{#if store.inspectorTab === 'details' || store.isCreating}
+			{#if !store.isCreating && store.zoneDrivers.length > 0}
+				<button
+					type="button"
+					onclick={() => (store.inspectorTab = 'drivers')}
+					class="w-full flex items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50/80 px-3 py-2 text-left text-xs font-bold text-emerald-800 hover:bg-emerald-100/80 dark:border-emerald-500/30 dark:bg-emerald-950/40 dark:text-emerald-200 cursor-pointer transition-colors"
+				>
+					<span class="flex items-center gap-2 min-w-0">
+						<Bike class="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+						<span class="truncate">
+							{isBn
+								? `এই জোনে ${formatNumber(store.zoneDrivers.length)} জন রাইডার আছে — ড্র্যাগ করে জোন বদলান`
+								: `${formatNumber(store.zoneDrivers.length)} rider(s) here — open Riders to drag & reassign`}
+						</span>
+					</span>
+					<ArrowRightLeft class="h-3.5 w-3.5 shrink-0" />
+				</button>
+			{/if}
+
 			<!-- Quick Visual Draw Launchers -->
 			<div class="rounded-xl border border-slate-200/80 bg-slate-50/70 p-2.5 dark:border-slate-800 dark:bg-slate-800/40">
 				<p class="mb-2 text-[11px] font-semibold text-slate-600 dark:text-slate-300">

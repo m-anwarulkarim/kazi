@@ -63,28 +63,33 @@
 	// Style picker popover
 	let styleMenuOpen = $state(false);
 
-	const TILE_URLS: Record<MapStyleKey, { url: string; attr: string; labels?: string; maxNativeZoom?: number; className?: string }> = {
+	const TILE_URLS: Record<
+		MapStyleKey,
+		{ url: string; attr: string; subdomains?: string | string[]; labels?: string; maxNativeZoom?: number; className?: string }
+	> = {
 		street: {
-			url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-			attr: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-			maxNativeZoom: 19
-		},
-		satellite: {
-			url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-			attr: '&copy; Esri World Imagery',
-			maxNativeZoom: 19
+			url: 'https://mt{s}.google.com/vt/lyrs=m&hl=en&scale=2&x={x}&y={y}&z={z}',
+			subdomains: ['0', '1', '2', '3'],
+			attr: '&copy; Google Maps',
+			maxNativeZoom: 20
 		},
 		hybrid: {
-			url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-			attr: '&copy; Esri World Imagery',
-			labels: 'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
-			maxNativeZoom: 19
+			url: 'https://mt{s}.google.com/vt/lyrs=y&hl=en&scale=2&x={x}&y={y}&z={z}',
+			subdomains: ['0', '1', '2', '3'],
+			attr: '&copy; Google Maps',
+			maxNativeZoom: 20
+		},
+		satellite: {
+			url: 'https://mt{s}.google.com/vt/lyrs=s&scale=2&x={x}&y={y}&z={z}',
+			subdomains: ['0', '1', '2', '3'],
+			attr: '&copy; Google Maps',
+			maxNativeZoom: 20
 		},
 		dark: {
-			url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-			attr: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-			maxNativeZoom: 19,
-			className: 'kazi-dark-tiles'
+			url: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png',
+			subdomains: 'abcd',
+			attr: '&copy; OpenStreetMap &copy; CARTO',
+			maxNativeZoom: 20
 		}
 	};
 
@@ -102,15 +107,16 @@
 		}
 		const cfg = TILE_URLS[style] || TILE_URLS.street;
 		baseLayer = L.tileLayer(cfg.url, {
-			maxZoom: 20,
-			maxNativeZoom: cfg.maxNativeZoom ?? 19,
+			maxZoom: 21,
+			maxNativeZoom: cfg.maxNativeZoom ?? 20,
+			subdomains: cfg.subdomains ?? 'abc',
 			attribution: cfg.attr,
 			className: cfg.className ?? ''
 		}).addTo(map);
 		if (cfg.labels) {
 			labelsOverlay = L.tileLayer(cfg.labels, {
-				maxZoom: 20,
-				maxNativeZoom: cfg.maxNativeZoom ?? 19,
+				maxZoom: 21,
+				maxNativeZoom: cfg.maxNativeZoom ?? 20,
 				pane: 'overlayPane'
 			}).addTo(map);
 		}
@@ -635,6 +641,26 @@
 				</span>
 			</div>
 		{/if}
+
+		<!-- Always-Visible 1-Click HD Map Style Switcher (Street | Hybrid | Satellite | Dark) -->
+		<div class="pointer-events-auto flex items-center gap-0.5 rounded-xl border border-slate-200/90 bg-white/95 p-1 shadow-md backdrop-blur-md dark:border-slate-700/90 dark:bg-slate-900/95">
+			{#each [
+				{ key: 'street', en: 'Map', bn: 'ম্যাপ' },
+				{ key: 'hybrid', en: 'Hybrid', bn: 'হাইব্রিড' },
+				{ key: 'satellite', en: 'Satellite', bn: 'স্যাটেলাইট' },
+				{ key: 'dark', en: 'Dark', bn: 'ডার্ক' }
+			] as st}
+				<button
+					type="button"
+					onclick={() => (store.mapStyle = st.key as MapStyleKey)}
+					class="rounded-lg px-2.5 py-1 text-[11px] font-bold transition cursor-pointer {store.mapStyle === st.key
+						? 'bg-emerald-600 text-white shadow-2xs'
+						: 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'}"
+				>
+					{isBn ? st.bn : st.en}
+				</button>
+			{/each}
+		</div>
 	</div>
 
 	<!-- Bottom-Right: Google-Maps-Style Zoom, Locate, Fullscreen & Layer Switcher -->

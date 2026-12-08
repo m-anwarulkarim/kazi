@@ -215,13 +215,25 @@
 						{/if}
 					</div>
 
-					<div class="mt-2 flex items-center gap-3 text-[11px] text-slate-500 dark:text-slate-400">
+					<div class="mt-2 flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
 						<span class="inline-flex items-center gap-1">
 							<Store class="h-3 w-3" />{formatNumber(z.store_count ?? 0)}
 						</span>
-						<span class="inline-flex items-center gap-1 {isDropHover ? 'font-bold text-emerald-700 dark:text-emerald-300' : ''}">
+						<button
+							type="button"
+							title={isBn ? 'রাইডার দেখুন ও ড্র্যাগ করে জোন বদলান' : 'Open Riders tab to drag & reassign'}
+							onclick={(e) => {
+								e.stopPropagation();
+								store.selectZone(z, true);
+								store.inspectorTab = 'drivers';
+								onSelectMobileClose?.();
+							}}
+							class="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 transition-colors cursor-pointer {(z.driver_count ?? 0) > 0
+								? 'bg-emerald-50 font-bold text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:text-emerald-300 dark:hover:bg-emerald-900/60'
+								: 'hover:bg-slate-100 dark:hover:bg-slate-800'} {isDropHover ? 'bg-emerald-600! text-white!' : ''}"
+						>
 							<Bike class="h-3 w-3" />{formatNumber(z.driver_count ?? 0)}{isDropHover ? ' +1' : ''}
-						</span>
+						</button>
 						<span class="inline-flex items-center gap-1">
 							<MapPin class="h-3 w-3" />{formatNumber(z.return_point_count ?? 0)}
 						</span>
