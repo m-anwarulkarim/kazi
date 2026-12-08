@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { userLocation } from '$lib/stores/location.svelte';
 	import { onMount, onDestroy } from 'svelte';
-	import { i18n, t} from '$lib/i18n/index.svelte.js';
+	import { i18n, t } from '$lib/i18n/index.svelte.js';
+	import { Maximize2, Minimize2, Layers, MousePointerClick } from 'lucide-svelte';
 
 	export interface MapMarker {
 		id: string;
@@ -59,12 +60,54 @@
 		onMarkerDragEnd?: (id: string, lat: number, lng: number) => void;
 	} = $props();
 
+	let isBn = $derived(i18n.isBangla);
+
+	let wrapperEl: HTMLDivElement;
 	let mapEl: HTMLDivElement;
 	let L: any = null;
 	let map: any = null;
 	let markerLayer: any = null;
 	let overlayLayer: any = null;
+	let streetLayer: any = null;
+	let satelliteLayer: any = null;
 	let mapReady = $state(false);
+
+	// ── Google-Maps-like niceties ────────────────────────────────────────────
+	let scrollZoomEnabled = $state(false);
+	let isSatellite = $state(false);
+	let isFullscreen = $state(false);
+
+	function enableScrollZoomOnce() {
+		if (scrollZoomEnabled || !map) return;
+		map.scrollWheelZoom.enable();
+		scrollZoomEnabled = true;
+	}
+
+	function toggleSatellite() {
+		if (!map || !streetLayer || !satelliteLayer) return;
+		isSatellite = !isSatellite;
+		if (isSatellite) {
+			map.removeLayer(streetLayer);
+			map.addLayer(satelliteLayer);
+		} else {
+			map.removeLayer(satelliteLayer);
+			map.addLayer(streetLayer);
+		}
+	}
+
+	function onFullscreenChange() {
+		isFullscreen = document.fullscreenElement === wrapperEl;
+		setTimeout(() => map?.invalidateSize(), 200);
+	}
+
+	function toggleFullscreen() {
+		if (!wrapperEl) return;
+		if (!document.fullscreenElement) {
+			wrapperEl.requestFullscreen?.().catch(() => {});
+		} else {
+			document.exitFullscreen?.().catch(() => {});
+		}
+	}
 
 	function buildIcon(m: MapMarker) {
 		if (!L) return undefined;
@@ -195,13 +238,29 @@
 			center,
 			zoom,
 			zoomControl: true,
+			// Scroll-to-zoom starts off so scrolling the page over the map doesn't hijack
+			// the scroll; the first click/tap/drag on the map enables it (see enableScrollZoomOnce).
 			scrollWheelZoom: false
 		});
 
-		L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-			maxZoom: 19,
-			attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+		streetLayer = L.tileLayer('https://mt{s}.google.com/vt/lyrs=m&hl=en&scale=2&x={x}&y={y}&z={z}', {
+			maxZoom: 21,
+			maxNativeZoom: 20,
+			subdomains: ['0', '1', '2', '3'],
+			attribution: '&copy; Google Maps'
 		}).addTo(map);
+
+		satelliteLayer = L.tileLayer(
+			'https://mt{s}.google.com/vt/lyrs=y&hl=en&scale=2&x={x}&y={y}&z={z}',
+			{
+				maxZoom: 21,
+				maxNativeZoom: 20,
+				subdomains: ['0', '1', '2', '3'],
+				attribution: '&copy; Google Maps'
+			}
+		);
+
+		L.control.scale({ position: 'bottomleft', imperial: false, maxWidth: 120 }).addTo(map);
 
 		overlayLayer = L.layerGroup().addTo(map);
 		markerLayer = L.layerGroup().addTo(map);
@@ -211,6 +270,12 @@
 				onMapClick(e.latlng.lat, e.latlng.lng);
 			});
 		}
+
+		// Any first interaction with the map (click, drag, pinch/zoom) turns on scroll-to-zoom.
+		map.on('click dragstart zoomstart', enableScrollZoomOnce);
+		mapEl.addEventListener('pointerdown', enableScrollZoomOnce, { once: true });
+
+		document.addEventListener('fullscreenchange', onFullscreenChange);
 
 		mapReady = true;
 		renderLayers();
@@ -234,6 +299,7 @@
 	});
 
 	onDestroy(() => {
+		document.removeEventListener('fullscreenchange', onFullscreenChange);
 		if (map) {
 			map.remove();
 			map = null;
@@ -241,10 +307,51 @@
 	});
 </script>
 
-<div class="relative w-full {height} rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900 z-0">
+<div
+	bind:this={wrapperEl}
+	class="relative w-full {isFullscreen ? 'h-screen' : height} rounded-2xl overflow-hidden border border-border bg-muted z-0 [&:fullscreen]:rounded-none [&:fullscreen]:border-0"
+>
 	<div bind:this={mapEl} class="w-full h-full z-0"></div>
+
+	{#if mapReady}
+		<!-- Map toolbar: satellite/street toggle + fullscreen -->
+		<div class="absolute top-2.5 right-2.5 z-[1000] flex flex-col gap-1.5">
+			<button
+				type="button"
+				onclick={toggleSatellite}
+				title={isSatellite ? (isBn ? 'স্ট্রিট ভিউ দেখুন' : 'Switch to street view') : (isBn ? 'স্যাটেলাইট ভিউ দেখুন' : 'Switch to satellite view')}
+				aria-pressed={isSatellite}
+				class="w-8 h-8 rounded-lg bg-card/95 backdrop-blur border border-border shadow-sm flex items-center justify-center text-foreground hover:bg-accent cursor-pointer transition-colors {isSatellite ? 'ring-2 ring-primary' : ''}"
+			>
+				<Layers class="w-4 h-4" />
+			</button>
+			<button
+				type="button"
+				onclick={toggleFullscreen}
+				title={isFullscreen ? (isBn ? 'ফুলস্ক্রিন থেকে বের হন' : 'Exit fullscreen') : (isBn ? 'ফুলস্ক্রিন করুন' : 'View fullscreen')}
+				aria-pressed={isFullscreen}
+				class="w-8 h-8 rounded-lg bg-card/95 backdrop-blur border border-border shadow-sm flex items-center justify-center text-foreground hover:bg-accent cursor-pointer transition-colors"
+			>
+				{#if isFullscreen}
+					<Minimize2 class="w-4 h-4" />
+				{:else}
+					<Maximize2 class="w-4 h-4" />
+				{/if}
+			</button>
+		</div>
+
+		{#if !scrollZoomEnabled}
+			<div class="absolute bottom-2.5 right-2.5 z-[1000] pointer-events-none">
+				<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-card/95 backdrop-blur border border-border shadow-sm text-[10px] font-semibold text-muted-foreground">
+					<MousePointerClick class="w-3 h-3" />
+					{isBn ? 'স্ক্রল-জুম চালু করতে ম্যাপে ক্লিক করুন' : 'Click map to enable scroll-zoom'}
+				</span>
+			</div>
+		{/if}
+	{/if}
+
 	{#if !mapReady}
-		<div class="absolute inset-0 flex items-center justify-center bg-slate-100/80 dark:bg-slate-900/80 text-xs font-semibold text-slate-500">
+		<div class="absolute inset-0 flex items-center justify-center bg-muted/80 text-xs font-semibold text-muted-foreground">
 			{t('loading_map')}
 		</div>
 	{/if}
