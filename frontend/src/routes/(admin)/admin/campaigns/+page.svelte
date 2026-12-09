@@ -4,6 +4,7 @@
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Switch } from '$lib/components/ui/switch/index.js';
+	import ClaimableOffersTab from './_components/ClaimableOffersTab.svelte';
 	import * as Table from '$lib/components/ui/table/index.js';
 	import { toast } from 'svelte-sonner';
 	import ConfirmDialog from '../dispatch/_components/ConfirmDialog.svelte';
@@ -33,6 +34,7 @@
 	} from 'lucide-svelte';
 
 	let isBn = $derived(i18n.isBangla);
+	let view = $state<'campaigns' | 'offers'>('campaigns');
 
 	interface Coupon {
 		id: string;
@@ -475,6 +477,28 @@
 	<title>{t('campaign_management')} | KAZI Admin</title>
 </svelte:head>
 
+<div class="flex items-center gap-2 max-w-7xl mx-auto mb-1">
+	<button
+		type="button"
+		onclick={() => (view = 'campaigns')}
+		class="px-4 py-2 rounded-xl text-xs font-bold cursor-pointer transition-colors {view === 'campaigns'
+			? 'bg-[#5B4DFF] text-white shadow-sm shadow-[#5B4DFF]/25'
+			: 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'}"
+	>
+		{t('campaigns_and_coupons')}
+	</button>
+	<button
+		type="button"
+		onclick={() => (view = 'offers')}
+		class="px-4 py-2 rounded-xl text-xs font-bold cursor-pointer transition-colors {view === 'offers'
+			? 'bg-[#5B4DFF] text-white shadow-sm shadow-[#5B4DFF]/25'
+			: 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'}"
+	>
+		Claimable Offers & Mystery Banners
+	</button>
+</div>
+
+{#if view === 'campaigns'}
 <div class="space-y-6 max-w-7xl mx-auto">
 	<!-- Executive Header -->
 	<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -973,6 +997,11 @@
 		{/if}
 	</div>
 </div>
+{:else}
+<div class="max-w-7xl mx-auto">
+	<ClaimableOffersTab />
+</div>
+{/if}
 
 <!-- Create / Edit Campaign Modal -->
 {#if showModal}

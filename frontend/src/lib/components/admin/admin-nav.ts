@@ -221,6 +221,11 @@ export function getAdminMainNavItems(counts?: AdminBadgeCounts | number): AdminN
 					icon: Globe2
 				},
 				{
+					title: 'Verticals & Services',
+					href: '/admin/verticals-tree',
+					icon: Layers
+				},
+				{
 					title: t('ui_services'),
 					href: '/admin/services',
 					icon: LayoutGrid,
@@ -274,7 +279,7 @@ export function getAdminMainNavItems(counts?: AdminBadgeCounts | number): AdminN
 
 		// Operations (distinct ops tools)
 		{
-			title: t('ui_service_verticals'),
+			title: 'On-Demand Services',
 			href: '/admin/verticals',
 			icon: Sparkles,
 			sectionLabel: t('operations')
@@ -588,7 +593,8 @@ export function getAdminPageTitle(pathname: string): string {
 	if (pathname.includes('/stores')) return t('admin_title_stores');
 	if (pathname.includes('/customers')) return t('admin_title_customers');
 	if (pathname.includes('/admin/ads')) return t('ads_manager');
-	if (pathname.includes('/admin/verticals')) return t('ui_superapp_service_verticals');
+	if (pathname.startsWith('/admin/verticals-tree')) return 'Verticals & Services';
+	if (pathname.includes('/admin/verticals')) return 'On-Demand Services';
 	if (pathname.includes('/campaigns')) return t('admin_nav_campaigns');
 	if (pathname.includes('/admin/loyalty')) return t('ui_loyalty_tiers_missions');
 	if (pathname.includes('/admin/subscriptions')) return t('ui_subscription_boxes_mrr');
