@@ -60,7 +60,7 @@
   import { portalTheme } from "$lib/stores/portal-theme.svelte";
   import { isPortalPath } from "$lib/utils/portal-paths";
   import MerchantSidebar from "$lib/components/merchant/merchant-sidebar.svelte";
-  import { getMerchantMainNavItems } from "$lib/components/merchant/merchant-nav";
+  import { getMerchantMainNavItems, isMerchantPathAllowedForServices } from "$lib/components/merchant/merchant-nav";
   import { badgeCounts } from "$lib/stores/badge-counts.svelte";
   import PushPermissionPrompt from "$lib/components/shared/PushPermissionPrompt.svelte";
 
@@ -234,7 +234,7 @@
   }
 
   const isBn = $derived(i18n.locale === 'bn' || i18n.isBangla);
-  const isPharmacy = $derived(merchantStore.merchant?.business_type === 'pharmacy');
+  const isPharmacy = $derived(merchantStore.isPharmacy);
 
   const NAV_ITEMS = $derived(
     getMerchantMainNavItems(
@@ -259,7 +259,8 @@
     await merchantStore.load();
   }
 
-  // Staff role & admin feature-flag guard: block unauthorized or admin-disabled pages.
+  // Staff role, vertical service-scope & admin feature-flag guard: block unauthorized,
+  // wrong-vertical (e.g. Grocery accessing /merchant/kds or /merchant/floor-plan), or admin-disabled pages.
   $effect(() => {
     if (!authChecked || isLoginPage || isOnboardingPage || !merchantStore.loaded) return;
     const path = page.url.pathname;
@@ -272,8 +273,14 @@
       Boolean(featureKey) &&
       disabledFeatures.includes(featureKey!) &&
       !enabledFeatures.includes(featureKey!);
+    const isServiceAllowed = isMerchantPathAllowedForServices(
+      path,
+      merchantStore.serviceSlugs,
+      enabledFeatures,
+      disabledFeatures,
+    );
     untrack(() => {
-      if (path !== "/merchant" && ((feature && !merchantStore.canAccess(feature)) || isAdminDisabled)) {
+      if (path !== "/merchant" && ((feature && !merchantStore.canAccess(feature)) || isAdminDisabled || !isServiceAllowed)) {
         toast.error(
           isAdminDisabled
             ? (t('ui_this_feature_is_currently_disabled_for_you'))

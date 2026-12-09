@@ -96,7 +96,9 @@ type MyRestaurant struct {
 	// ServiceSlugs lists every service this store offers (merchant_services), e.g. a Superstore
 	// offering both "grocery" and "pharmacy"; BusinessType stays the single primary one and is
 	// always included here too (see admin's identical convention in catalog_stores.go).
-	ServiceSlugs []string `json:"service_ids,omitempty"`
+	// Exposed as both service_ids (legacy consumer key) and service_slugs (explicit slug key).
+	ServiceIDs   []string `json:"service_ids,omitempty"`
+	ServiceSlugs []string `json:"service_slugs,omitempty"`
 }
 
 func (h *RestaurantHandler) GetMyRestaurant(w http.ResponseWriter, r *http.Request) {
@@ -140,6 +142,7 @@ func (h *RestaurantHandler) GetMyRestaurant(w http.ResponseWriter, r *http.Reque
 		EnabledFeatures:  enabled,
 		DisabledFeatures: disabled,
 		CountryCode:      countryCode,
+		ServiceIDs:       serviceSlugs,
 		ServiceSlugs:     serviceSlugs,
 	})
 }

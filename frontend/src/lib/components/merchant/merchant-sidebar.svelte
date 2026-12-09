@@ -33,7 +33,8 @@
 		getMerchantMainNavItems(
 			badgeCounts.counts.merchant_orders,
 			badgeCounts.counts.merchant_withdrawal,
-			merchantStore.merchant?.business_type
+			merchantStore.merchant?.business_type,
+			merchantStore.serviceSlugs
 		)
 	);
 	const merchantName = $derived(merchantStore.profile?.name ?? '');

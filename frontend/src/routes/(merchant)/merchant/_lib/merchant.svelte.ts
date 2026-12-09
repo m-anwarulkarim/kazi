@@ -58,6 +58,7 @@ export interface MerchantProfile {
 	service_id?: string;
 	/** every service this store offers (merchant_services); business_type's slug always included */
 	service_ids?: string[];
+	service_slugs?: string[];
 }
 
 /** Portal sections that can be hidden per staff role. */
@@ -154,6 +155,7 @@ class MerchantStore {
 	/** Every service this store offers, falling back to the single business_type for stores the
 	 * backend hasn't attached merchant_services to yet. */
 	get serviceSlugs(): string[] {
+		if (this.profile?.service_slugs?.length) return this.profile.service_slugs;
 		if (this.profile?.service_ids?.length) return this.profile.service_ids;
 		return this.profile?.business_type ? [this.profile.business_type] : [];
 	}
@@ -218,7 +220,12 @@ class MerchantStore {
 						delivery_radius_km: typeof d.delivery_radius_km === 'number' ? d.delivery_radius_km : undefined,
 						vertical_id: d.vertical_id ? String(d.vertical_id) : undefined,
 						service_id: d.service_id ? String(d.service_id) : undefined,
-						service_ids: Array.isArray(d.service_ids) ? d.service_ids.map(String) : undefined
+						service_ids: Array.isArray(d.service_ids) ? d.service_ids.map(String) : undefined,
+						service_slugs: Array.isArray(d.service_slugs)
+							? d.service_slugs.map(String)
+							: Array.isArray(d.service_ids)
+								? d.service_ids.map(String)
+								: undefined
 					};
 					this.error = '';
 					// Lock the active country context so currency, tax labels, distance units and
