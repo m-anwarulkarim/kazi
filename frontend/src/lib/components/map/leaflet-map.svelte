@@ -299,7 +299,9 @@
 	});
 
 	onDestroy(() => {
-		document.removeEventListener('fullscreenchange', onFullscreenChange);
+		if (typeof document !== 'undefined') {
+			document.removeEventListener('fullscreenchange', onFullscreenChange);
+		}
 		if (map) {
 			map.remove();
 			map = null;
