@@ -66,6 +66,41 @@ export interface ZoneDriver {
 	return_point_name?: string;
 }
 
+export interface LiveFleetRider {
+	id: string;
+	name: string;
+	phone: string;
+	vehicle_type: string;
+	is_online: boolean;
+	status: string;
+	zone_id?: string | null;
+	zone_name?: string;
+	lat?: number | null;
+	lng?: number | null;
+	order_id?: string | null;
+	order_number?: string;
+	order_status?: string;
+	pickup_name?: string;
+	pickup_lat?: number | null;
+	pickup_lng?: number | null;
+	dropoff_address?: string;
+	dropoff_lat?: number | null;
+	dropoff_lng?: number | null;
+}
+
+export interface ZoneAddressEntry {
+	id: string;
+	zone_id: string;
+	road_name: string;
+	road_name_bn?: string;
+	highway_type?: string;
+	entry_type?: 'road' | 'area' | 'building' | 'postcode' | string;
+	postcode?: string;
+	lat?: number | null;
+	lng?: number | null;
+	source?: string;
+}
+
 export type DrawTool = 'select' | 'circle' | 'rectangle' | 'polygon' | 'freehand' | 'edit';
 export type MapStyleKey = 'street' | 'satellite' | 'hybrid' | 'dark';
 export type StatusFilter = 'all' | 'active' | 'inactive';

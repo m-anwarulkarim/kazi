@@ -11,6 +11,8 @@ import type {
 	StatusFilter,
 	ZoneDraftShape,
 	ZoneDriver,
+	LiveFleetRider,
+	ZoneAddressEntry,
 	ZoneRow
 } from './types';
 import {
@@ -69,6 +71,16 @@ export class ZoneStudioStore {
 	draggingDriver = $state<{ driver: ZoneDriver; fromZoneId: string; fromZoneName: string } | null>(null);
 	dropTargetZoneId = $state<string | null>(null);
 	movingDriverId = $state<string | null>(null);
+
+	// Live Fleet Riders, Routes & Zoom>=16 Deep Address Layer state
+	liveRiders = $state<LiveFleetRider[]>([]);
+	showLiveRiders = $state(true);
+	showActiveRoutes = $state(true);
+	showAddresses = $state(true);
+	inspectAddressMode = $state(false);
+	selectedRiderId = $state<string | null>(null);
+	zoneAddresses = $state<ZoneAddressEntry[]>([]);
+	grabbingAddresses = $state(false);
 
 	// Map focus trigger
 	focusTarget = $state<{ lat: number; lng: number; zoom?: number; ts: number } | null>(null);
@@ -133,15 +145,18 @@ export class ZoneStudioStore {
 	async loadZoneOps(zoneId: string) {
 		this.opsLoading = true;
 		try {
-			const [rulesRes, rpRes, drvRes] = await Promise.allSettled([
+			const [rulesRes, rpRes, drvRes, addrRes] = await Promise.allSettled([
 				api.get<PostcodeRule[]>(`/admin/zones/${zoneId}/postcode-rules`),
 				api.get<ReturnPoint[]>(`/admin/zones/${zoneId}/return-points`),
-				api.get<ZoneDriver[]>(`/admin/zones/${zoneId}/drivers`)
+				api.get<ZoneDriver[]>(`/admin/zones/${zoneId}/drivers`),
+				api.get<ZoneAddressEntry[]>(`/admin/zone-roads/${zoneId}`)
 			]);
 			this.postcodeRules =
 				rulesRes.status === 'fulfilled' && Array.isArray(rulesRes.value.data) ? rulesRes.value.data : [];
 			this.returnPoints =
 				rpRes.status === 'fulfilled' && Array.isArray(rpRes.value.data) ? rpRes.value.data : [];
+			this.zoneAddresses =
+				addrRes.status === 'fulfilled' && Array.isArray(addrRes.value.data) ? addrRes.value.data : [];
 			if (drvRes.status === 'fulfilled' && Array.isArray(drvRes.value.data)) {
 				this.zoneDrivers = drvRes.value.data;
 			} else {
@@ -604,6 +619,71 @@ export class ZoneStudioStore {
 			}
 		} finally {
 			this.movingDriverId = null;
+		}
+	}
+
+	async loadLiveRiders() {
+		try {
+			const res = await api.get<LiveFleetRider[]>('/admin/fleet/live-riders-with-routes');
+			if (res.success && Array.isArray(res.data)) {
+				this.liveRiders = res.data;
+				return;
+			}
+		} catch {
+			try {
+				const fb = await api.get<any[]>('/admin/fleet/drivers');
+				if (fb.success && Array.isArray(fb.data)) {
+					this.liveRiders = fb.data.map((d: any) => ({
+						id: d.id,
+						name: d.name || d.full_name || d.phone || 'Rider',
+						phone: d.phone || '',
+						vehicle_type: d.vehicle_type || 'motorcycle',
+						is_online: Boolean(d.is_online),
+						status: d.status || (d.is_online ? 'online' : 'offline'),
+						zone_id: d.zone_id,
+						zone_name: d.zone_name || '',
+						lat: typeof d.lat === 'number' ? d.lat : (typeof d.current_lat === 'number' ? d.current_lat : null),
+						lng: typeof d.lng === 'number' ? d.lng : (typeof d.current_lng === 'number' ? d.current_lng : null)
+					}));
+				}
+			} catch {}
+		}
+	}
+
+	async grabZoneAddresses() {
+		if (!this.selectedZoneId) return;
+		this.grabbingAddresses = true;
+		try {
+			const res = await api.post<{ inserted: number; total: number; roads: ZoneAddressEntry[] }>(`/admin/zone-roads/${this.selectedZoneId}/grab`, {});
+			if (res.success && res.data) {
+				this.zoneAddresses = Array.isArray(res.data.roads) ? res.data.roads : this.zoneAddresses;
+				toast.success(res.message || `Indexed ${res.data.inserted} addresses & roads`);
+			} else {
+				toast.error(res.error || res.message || 'Failed to grab roads & addresses');
+			}
+		} catch {
+			toast.error('Overpass timed out or unreachable — try a smaller zone or add manually');
+		} finally {
+			this.grabbingAddresses = false;
+		}
+	}
+
+	async addZoneAddress(payload: { road_name: string; entry_type?: string; postcode?: string; lat?: number; lng?: number }) {
+		if (!this.selectedZoneId || !payload.road_name.trim()) return;
+		const res = await api.post<ZoneAddressEntry>(`/admin/zone-roads/${this.selectedZoneId}`, payload);
+		if (res.success) {
+			toast.success(`Added "${payload.road_name}" to zone`);
+			await this.loadZoneOps(this.selectedZoneId);
+		} else {
+			toast.error(res.error || 'Failed to save address');
+		}
+	}
+
+	async deleteZoneAddress(roadId: string) {
+		if (!this.selectedZoneId) return;
+		const res = await api.delete(`/admin/zone-roads/${this.selectedZoneId}/${roadId}`);
+		if (res.success) {
+			this.zoneAddresses = this.zoneAddresses.filter((a) => a.id !== roadId);
 		}
 	}
 }

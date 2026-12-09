@@ -1,7 +1,5 @@
 <script lang="ts">
 	import { i18n, formatNumber, t } from '$lib/i18n/index.svelte.js';
-	import { api } from '$lib/api';
-	import { toast } from 'svelte-sonner';
 	import * as Select from '$lib/components/ui/select/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Switch } from '$lib/components/ui/switch/index.js';
@@ -27,7 +25,9 @@
 		RotateCcw,
 		SlidersHorizontal,
 		GripVertical,
-		ArrowRightLeft
+		ArrowRightLeft,
+		Navigation,
+		Home
 	} from 'lucide-svelte';
 
 	let {
@@ -47,80 +47,35 @@
 	let newReason = $state('');
 	let savingRule = $state(false);
 
-	// BD Road Names auto-grab & manual list
-	interface ZoneRoadItem {
-		id: string;
-		road_name: string;
-		road_name_bn?: string;
-		highway_type?: string;
-		source?: string;
-	}
-	let zoneRoads = $state<ZoneRoadItem[]>([]);
-	let grabbingRoads = $state(false);
+	// Deep Roads, Areas, Houses & Postcodes manual entry + filter (synced with store.zoneAddresses)
 	let newRoadName = $state('');
-	let lastRoadZoneId = '';
+	let newEntryType = $state<'road' | 'area' | 'building' | 'postcode'>('road');
+	let newEntryPostcode = $state('');
+	let addressFilter = $state<'all' | 'road' | 'area' | 'building' | 'postcode'>('all');
 
-	async function loadZoneRoads(zoneId: string) {
-		if (!zoneId) {
-			zoneRoads = [];
+	let filteredAddresses = $derived(
+		addressFilter === 'all'
+			? store.zoneAddresses
+			: store.zoneAddresses.filter((a) => (a.entry_type || 'road') === addressFilter)
+	);
+
+	async function handleAddAddress() {
+		if (!newRoadName.trim()) return;
+		await store.addZoneAddress({
+			road_name: newRoadName.trim(),
+			entry_type: newEntryType,
+			postcode: newEntryPostcode.trim() || undefined
+		});
+		newRoadName = '';
+		newEntryPostcode = '';
+	}
+
+	function flyToAddress(lat?: number | null, lng?: number | null) {
+		if (typeof lat !== 'number' || typeof lng !== 'number' || !Number.isFinite(lat) || !Number.isFinite(lng)) {
 			return;
 		}
-		try {
-			const res = await api.get<ZoneRoadItem[]>(`/admin/zone-roads/${zoneId}`);
-			if (res.success && Array.isArray(res.data)) zoneRoads = res.data;
-		} catch {
-			// Non-blocking
-		}
-	}
-
-	$effect(() => {
-		const zid = store.selectedZone?.id || '';
-		if (zid && zid !== lastRoadZoneId && store.inspectorTab === 'postcodes') {
-			lastRoadZoneId = zid;
-			loadZoneRoads(zid);
-		}
-	});
-
-	async function handleGrabRoads() {
-		const zid = store.selectedZone?.id;
-		if (!zid) return;
-		grabbingRoads = true;
-		try {
-			const res = await api.post<{ inserted?: number; total?: number; roads?: ZoneRoadItem[] }>(
-				`/admin/zone-roads/${zid}/grab`,
-				{}
-			);
-			if (res.success && res.data) {
-				if (Array.isArray(res.data.roads)) zoneRoads = res.data.roads;
-				toast.success(
-					t('ui_grabbed_new_roads_total', { p0: res.data.inserted || 0, p1: res.data.total || zoneRoads.length })
-				);
-			} else {
-				toast.error(res.error || 'Failed to grab road names');
-			}
-		} finally {
-			grabbingRoads = false;
-		}
-	}
-
-	async function handleAddRoad() {
-		const zid = store.selectedZone?.id;
-		if (!zid || !newRoadName.trim()) return;
-		const res = await api.post(`/admin/zone-roads/${zid}`, { road_name: newRoadName.trim() });
-		if (res.success) {
-			newRoadName = '';
-			await loadZoneRoads(zid);
-			toast.success(t('ui_road_name_added'));
-		}
-	}
-
-	async function handleDeleteRoad(roadId: string) {
-		const zid = store.selectedZone?.id;
-		if (!zid) return;
-		const res = await api.delete(`/admin/zone-roads/${zid}/${roadId}`);
-		if (res.success) {
-			zoneRoads = zoneRoads.filter((r) => r.id !== roadId);
-		}
+		store.showAddresses = true;
+		store.focusTarget = { lat, lng, zoom: 18, ts: Date.now() };
 	}
 
 	// 360 Return Point generator
@@ -441,11 +396,12 @@
 					</div>
 				{/if}
 
-				<!-- BD Road Names Auto-Grab Section -->
+				<!-- Deep Roads, Areas, Houses & Postcodes Auto-Grab Section -->
 				<div class="mt-4 pt-4 border-t border-slate-200 dark:border-slate-800 space-y-2.5">
-					<div class="flex items-center justify-between">
-						<p class="text-[11px] font-black uppercase tracking-wider text-slate-600 dark:text-slate-300">
-							{t('ui_road_names_bd', { p0: zoneRoads.length })}
+					<div class="flex items-center justify-between gap-2">
+						<p class="flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-slate-600 dark:text-slate-300">
+							<Home class="h-3.5 w-3.5 text-indigo-500" />
+							<span>Roads, Houses & Addresses ({formatNumber(store.zoneAddresses.length)})</span>
 						</p>
 					</div>
 
@@ -453,45 +409,106 @@
 						size="sm"
 						variant="outline"
 						class="w-full text-xs"
-						disabled={grabbingRoads}
-						onclick={handleGrabRoads}
+						disabled={store.grabbingAddresses}
+						onclick={() => store.grabZoneAddresses()}
 					>
-						{#if grabbingRoads}
+						{#if store.grabbingAddresses}
 							<Loader2 class="mr-1.5 h-3.5 w-3.5 animate-spin" />
 						{:else}
-							<Sparkles class="mr-1.5 h-3.5 w-3.5 text-sky-500" />
+							<Sparkles class="mr-1.5 h-3.5 w-3.5 text-indigo-500" />
 						{/if}
-						{t('ui_auto_grab_road_names_inside_zone')}
+						Auto-Grab Roads, Houses & Postcodes
 					</Button>
 
-					<div class="flex items-center gap-1.5">
-						<input
-							bind:value={newRoadName}
-							placeholder={t('ui_add_road_name_manually')}
-							class="flex-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900 dark:text-white"
-						/>
-						<Button size="sm" class="h-8 px-2.5 text-xs" disabled={!newRoadName.trim()} onclick={handleAddRoad}>
-							<Plus class="h-3.5 w-3.5" />
-						</Button>
+					<div class="space-y-1.5 rounded-xl border border-slate-200/80 bg-slate-50/60 p-2 dark:border-slate-800 dark:bg-slate-800/40">
+						<div class="flex items-center gap-1.5">
+							<input
+								bind:value={newRoadName}
+								placeholder="House, road, lane or area name..."
+								class="flex-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+							/>
+							<Button size="sm" class="h-8 px-2.5 text-xs" disabled={!newRoadName.trim()} onclick={handleAddAddress}>
+								<Plus class="h-3.5 w-3.5" />
+							</Button>
+						</div>
+						<div class="grid grid-cols-2 gap-1.5">
+							<select
+								bind:value={newEntryType}
+								class="h-7 rounded-lg border border-slate-200 bg-white px-2 text-[11px] font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+							>
+								<option value="road">Road / Lane</option>
+								<option value="building">House / Building</option>
+								<option value="area">Area / Bazaar</option>
+								<option value="postcode">Postcode</option>
+							</select>
+							<input
+								bind:value={newEntryPostcode}
+								placeholder="Postcode (optional)"
+								class="h-7 rounded-lg border border-slate-200 bg-white px-2 text-[11px] dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+							/>
+						</div>
 					</div>
 
-					{#if zoneRoads.length > 0}
-						<div class="max-h-44 overflow-y-auto space-y-1 pr-1">
-							{#each zoneRoads as rd (rd.id)}
+					{#if store.zoneAddresses.length > 0}
+						<div class="flex flex-wrap items-center gap-1">
+							{#each [
+								{ id: 'all', label: 'All' },
+								{ id: 'road', label: 'Roads' },
+								{ id: 'building', label: 'Houses' },
+								{ id: 'area', label: 'Areas' },
+								{ id: 'postcode', label: 'Codes' }
+							] as f}
+								<button
+									type="button"
+									onclick={() => (addressFilter = f.id as any)}
+									class="rounded-md px-2 py-0.5 text-[10px] font-bold transition cursor-pointer {addressFilter === f.id
+										? 'bg-indigo-600 text-white'
+										: 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300'}"
+								>
+									{f.label}
+								</button>
+							{/each}
+						</div>
+
+						<div class="max-h-52 overflow-y-auto space-y-1 pr-1">
+							{#each filteredAddresses as rd (rd.id)}
+								{@const hasCoords = typeof rd.lat === 'number' && typeof rd.lng === 'number' && Number.isFinite(rd.lat) && Number.isFinite(rd.lng)}
 								<div class="flex items-center justify-between gap-2 rounded-lg border border-slate-200/70 px-2.5 py-1.5 dark:border-slate-800">
-									<div class="min-w-0">
+									<div class="min-w-0 flex-1">
 										<p class="truncate text-xs font-semibold text-slate-800 dark:text-slate-200">{rd.road_name}</p>
-										{#if rd.highway_type}
-											<p class="text-[10px] text-slate-400">{rd.highway_type}</p>
-										{/if}
+										<div class="mt-0.5 flex flex-wrap items-center gap-1 text-[10px] text-slate-400">
+											<span class="rounded bg-slate-100 px-1.5 py-0.2 font-semibold uppercase text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+												{rd.entry_type || 'road'}
+											</span>
+											{#if rd.postcode}
+												<span class="rounded bg-emerald-50 px-1.5 py-0.2 font-bold text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">
+													{rd.postcode}
+												</span>
+											{/if}
+											{#if rd.highway_type}
+												<span>{rd.highway_type}</span>
+											{/if}
+										</div>
 									</div>
-									<button
-										type="button"
-										onclick={() => handleDeleteRoad(rd.id)}
-										class="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/50 cursor-pointer"
-									>
-										<Trash2 class="h-3 w-3" />
-									</button>
+									<div class="flex shrink-0 items-center gap-0.5">
+										{#if hasCoords}
+											<button
+												type="button"
+												onclick={() => flyToAddress(rd.lat, rd.lng)}
+												title="Zoom to exact location (Z18)"
+												class="rounded p-1 text-indigo-500 hover:bg-indigo-50 dark:hover:bg-indigo-950/50 cursor-pointer"
+											>
+												<Navigation class="h-3 w-3" />
+											</button>
+										{/if}
+										<button
+											type="button"
+											onclick={() => store.deleteZoneAddress(rd.id)}
+											class="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/50 cursor-pointer"
+										>
+											<Trash2 class="h-3 w-3" />
+										</button>
+									</div>
 								</div>
 							{/each}
 						</div>

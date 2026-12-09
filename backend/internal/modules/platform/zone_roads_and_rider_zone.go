@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"math"
 	"net/http"
 	"net/url"
 	"sort"
@@ -21,6 +22,10 @@ type ZoneRoadRule struct {
 	RoadName    string    `gorm:"size:200;not null" json:"road_name"`
 	RoadNameBn  string    `gorm:"size:200" json:"road_name_bn,omitempty"`
 	HighwayType string    `gorm:"size:50" json:"highway_type,omitempty"`
+	EntryType   string    `gorm:"size:24;default:'road'" json:"entry_type"`
+	Postcode    string    `gorm:"size:32" json:"postcode,omitempty"`
+	Lat         *float64  `gorm:"column:lat" json:"lat,omitempty"`
+	Lng         *float64  `gorm:"column:lng" json:"lng,omitempty"`
 	Source      string    `gorm:"size:30;default:'overpass'" json:"source"`
 	IsActive    bool      `gorm:"default:true" json:"is_active"`
 	CreatedAt   time.Time `json:"created_at"`
@@ -29,8 +34,9 @@ type ZoneRoadRule struct {
 func (ZoneRoadRule) TableName() string { return "zone_road_rules" }
 
 // RegisterZoneRoadsAndControlTowerRoutes mounts:
-//   - /admin/zone-roads/{zoneId} (+ /grab) for BD/global road name indexing inside a geo-zone
+//   - /admin/zone-roads/{zoneId} (+ /grab) for deep road, area, building/house & postcode indexing
 //   - /admin/fleet/zones-overlay for Control Tower polygon rendering
+//   - /admin/fleet/live-riders-with-routes for live rider markers + Pickup->Rider->Dropoff polylines
 //   - /admin/fleet/drivers/{id}/zone for Drag-and-Drop rider-to-zone reassignment
 func (h *Handler) RegisterZoneRoadsAndControlTowerRoutes(
 	api chi.Router,
@@ -47,6 +53,7 @@ func (h *Handler) RegisterZoneRoadsAndControlTowerRoutes(
 		r.Delete("/admin/zone-roads/{zoneId}/{roadId}", h.AdminDeleteZoneRoad)
 
 		r.Get("/admin/fleet/zones-overlay", h.AdminListZonesOverlay)
+		r.Get("/admin/fleet/live-riders-with-routes", h.AdminListLiveRidersWithRoutes)
 		r.Put("/admin/fleet/drivers/{id}/zone", h.AdminReassignDriverZone)
 	})
 }
@@ -57,15 +64,16 @@ func (h *Handler) AdminListZoneRoads(w http.ResponseWriter, r *http.Request) {
 		response.Error(w, http.StatusBadRequest, "Invalid zone ID")
 		return
 	}
-	var roads []ZoneRoadRule
+	roads := make([]ZoneRoadRule, 0)
 	if err := h.db.WithContext(r.Context()).
-		Where("zone_id = ?", zoneID).
-		Order("road_name ASC").
+		Where("zone_id = ? AND is_active = true", zoneID).
+		Order("entry_type ASC, road_name ASC").
+		Limit(500).
 		Find(&roads).Error; err != nil {
-		response.Error(w, http.StatusInternalServerError, "Failed to load zone roads")
+		response.Error(w, http.StatusInternalServerError, "Failed to load zone roads and addresses")
 		return
 	}
-	response.Success(w, http.StatusOK, "Zone roads retrieved", roads)
+	response.Success(w, http.StatusOK, "Zone roads and addresses retrieved", roads)
 }
 
 func (h *Handler) AdminAddZoneRoad(w http.ResponseWriter, r *http.Request) {
@@ -75,9 +83,13 @@ func (h *Handler) AdminAddZoneRoad(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var req struct {
-		RoadName    string `json:"road_name"`
-		RoadNameBn  string `json:"road_name_bn"`
-		HighwayType string `json:"highway_type"`
+		RoadName    string   `json:"road_name"`
+		RoadNameBn  string   `json:"road_name_bn"`
+		HighwayType string   `json:"highway_type"`
+		EntryType   string   `json:"entry_type"`
+		Postcode    string   `json:"postcode"`
+		Lat         *float64 `json:"lat"`
+		Lng         *float64 `json:"lng"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		response.Error(w, http.StatusBadRequest, "Invalid request body")
@@ -88,23 +100,39 @@ func (h *Handler) AdminAddZoneRoad(w http.ResponseWriter, r *http.Request) {
 		response.Error(w, http.StatusBadRequest, "road_name is required")
 		return
 	}
+	entryType := strings.TrimSpace(strings.ToLower(req.EntryType))
+	switch entryType {
+	case "road", "area", "building", "postcode":
+	default:
+		entryType = "road"
+	}
 	item := ZoneRoadRule{
 		ZoneID:      zoneID,
 		RoadName:    req.RoadName,
 		RoadNameBn:  strings.TrimSpace(req.RoadNameBn),
 		HighwayType: strings.TrimSpace(req.HighwayType),
+		EntryType:   entryType,
+		Postcode:    strings.TrimSpace(req.Postcode),
+		Lat:         req.Lat,
+		Lng:         req.Lng,
 		Source:      "manual",
 		IsActive:    true,
 	}
 	if err := h.db.WithContext(r.Context()).
-		Exec(`INSERT INTO zone_road_rules (zone_id, road_name, road_name_bn, highway_type, source, is_active)
-		      VALUES (?, ?, ?, ?, 'manual', true)
-		      ON CONFLICT (zone_id, road_name) DO UPDATE SET road_name_bn = EXCLUDED.road_name_bn, is_active = true`,
-			item.ZoneID, item.RoadName, item.RoadNameBn, item.HighwayType).Error; err != nil {
-		response.Error(w, http.StatusInternalServerError, "Failed to save road")
+		Exec(`INSERT INTO zone_road_rules (zone_id, road_name, road_name_bn, highway_type, entry_type, postcode, lat, lng, source, is_active)
+		      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'manual', true)
+		      ON CONFLICT (zone_id, road_name) DO UPDATE SET
+		        road_name_bn = EXCLUDED.road_name_bn,
+		        entry_type = EXCLUDED.entry_type,
+		        postcode = COALESCE(NULLIF(EXCLUDED.postcode, ''), zone_road_rules.postcode),
+		        lat = COALESCE(EXCLUDED.lat, zone_road_rules.lat),
+		        lng = COALESCE(EXCLUDED.lng, zone_road_rules.lng),
+		        is_active = true`,
+			item.ZoneID, item.RoadName, item.RoadNameBn, item.HighwayType, item.EntryType, item.Postcode, item.Lat, item.Lng).Error; err != nil {
+		response.Error(w, http.StatusInternalServerError, "Failed to save address entry")
 		return
 	}
-	response.Success(w, http.StatusCreated, "Road saved", item)
+	response.Success(w, http.StatusCreated, "Address saved", item)
 }
 
 func (h *Handler) AdminDeleteZoneRoad(w http.ResponseWriter, r *http.Request) {
@@ -114,14 +142,71 @@ func (h *Handler) AdminDeleteZoneRoad(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.db.WithContext(r.Context()).Delete(&ZoneRoadRule{}, "id = ?", roadID).Error; err != nil {
-		response.Error(w, http.StatusInternalServerError, "Failed to delete road")
+		response.Error(w, http.StatusInternalServerError, "Failed to delete entry")
 		return
 	}
-	response.Success(w, http.StatusOK, "Road removed", nil)
+	response.Success(w, http.StatusOK, "Entry removed", nil)
 }
 
-// AdminGrabZoneRoads queries OpenStreetMap Overpass API for named roads inside the zone's PostGIS bbox
-// and stores deduplicated road names in zone_road_rules.
+type overpassResp struct {
+	Elements []struct {
+		Lat    *float64 `json:"lat"`
+		Lon    *float64 `json:"lon"`
+		Center *struct {
+			Lat float64 `json:"lat"`
+			Lon float64 `json:"lon"`
+		} `json:"center"`
+		Tags map[string]string `json:"tags"`
+	} `json:"elements"`
+}
+
+func queryOverpassWithFallback(parentCtx context.Context, overpassQuery string) (*overpassResp, error) {
+	endpoints := []string{
+		"https://overpass-api.de/api/interpreter",
+		"https://overpass.kumi.systems/api/interpreter",
+	}
+	var lastErr error
+	for _, ep := range endpoints {
+		ctx, cancel := context.WithTimeout(parentCtx, 12*time.Second)
+		form := url.Values{}
+		form.Set("data", overpassQuery)
+		req, err := http.NewRequestWithContext(ctx, http.MethodPost, ep, strings.NewReader(form.Encode()))
+		if err != nil {
+			cancel()
+			lastErr = err
+			continue
+		}
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		req.Header.Set("User-Agent", "KAZI-SuperApp-ZoneStudio/2.0")
+
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			cancel()
+			lastErr = err
+			continue
+		}
+		if resp.StatusCode != http.StatusOK {
+			resp.Body.Close()
+			cancel()
+			lastErr = fmt.Errorf("overpass %s returned HTTP %d", ep, resp.StatusCode)
+			continue
+		}
+		var parsed overpassResp
+		decErr := json.NewDecoder(resp.Body).Decode(&parsed)
+		resp.Body.Close()
+		cancel()
+		if decErr != nil {
+			lastErr = decErr
+			continue
+		}
+		return &parsed, nil
+	}
+	return nil, lastErr
+}
+
+// AdminGrabZoneRoads queries OpenStreetMap Overpass API safely (with bbox clamping,
+// strict timeouts, and mirror fallback) for named roads, areas/bazaars, buildings/houses,
+// and postcodes inside the zone boundary, storing exact lat/lng for zoom >= 16 rendering.
 func (h *Handler) AdminGrabZoneRoads(w http.ResponseWriter, r *http.Request) {
 	zoneID, err := uuid.Parse(chi.URLParam(r, "zoneId"))
 	if err != nil {
@@ -143,62 +228,112 @@ func (h *Handler) AdminGrabZoneRoads(w http.ResponseWriter, r *http.Request) {
 			ST_XMax(boundary::geometry) AS east
 		FROM zones WHERE id = ? LIMIT 1
 	`, zoneID).Scan(&bbox).Error; err != nil || (bbox.South == 0 && bbox.North == 0) {
-		response.Error(w, http.StatusNotFound, "Zone boundary not found")
+		response.Error(w, http.StatusNotFound, "Zone boundary not found — draw and save a zone boundary first")
 		return
 	}
 
+	// Safety guard: clamp huge district-sized zones around centroid so Overpass never times out.
+	clamped := false
+	const maxSpan = 0.22 // ~24km max span
+	const clampHalf = 0.06
+	if (bbox.North - bbox.South) > maxSpan {
+		midLat := (bbox.North + bbox.South) / 2.0
+		bbox.South = midLat - clampHalf
+		bbox.North = midLat + clampHalf
+		clamped = true
+	}
+	if (bbox.East - bbox.West) > maxSpan {
+		midLng := (bbox.East + bbox.West) / 2.0
+		bbox.West = midLng - clampHalf
+		bbox.East = midLng + clampHalf
+		clamped = true
+	}
+
+	b := fmt.Sprintf("%.6f,%.6f,%.6f,%.6f", bbox.South, bbox.West, bbox.North, bbox.East)
 	overpassQuery := fmt.Sprintf(
-		`[out:json][timeout:12];way["highway"]["name"](%.6f,%.6f,%.6f,%.6f);out tags 250;`,
-		bbox.South, bbox.West, bbox.North, bbox.East,
+		`[out:json][timeout:10];(way["highway"]["name"](%s);node["place"]["name"](%s);nwr["addr:housenumber"](%s);way["building"]["name"](%s););out center tags 350;`,
+		b, b, b, b,
 	)
 
-	ctx, cancel := context.WithTimeout(r.Context(), 14*time.Second)
-	defer cancel()
-
-	form := url.Values{}
-	form.Set("data", overpassQuery)
-	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, "https://overpass-api.de/api/interpreter", strings.NewReader(form.Encode()))
+	parsed, err := queryOverpassWithFallback(r.Context(), overpassQuery)
 	if err != nil {
-		response.Error(w, http.StatusInternalServerError, "Failed to build Overpass request")
-		return
-	}
-	httpReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	httpReq.Header.Set("User-Agent", "KAZI-SuperApp-ZoneStudio/1.0")
-
-	resp, err := http.DefaultClient.Do(httpReq)
-	if err != nil {
-		response.Error(w, http.StatusBadGateway, "OpenStreetMap Overpass API unreachable; you can still add road names manually")
-		return
-	}
-	defer resp.Body.Close()
-
-	var parsed struct {
-		Elements []struct {
-			Tags map[string]string `json:"tags"`
-		} `json:"elements"`
-	}
-	if err := json.NewDecoder(resp.Body).Decode(&parsed); err != nil {
-		response.Error(w, http.StatusBadGateway, "Invalid response from Overpass API")
+		response.Error(w, http.StatusBadGateway, "OpenStreetMap Overpass timed out or unreachable; try a smaller zone or add entries manually")
 		return
 	}
 
-	type roadEntry struct {
-		Name    string
-		NameBn  string
-		Highway string
+	type deepEntry struct {
+		Name      string
+		NameBn    string
+		Highway   string
+		EntryType string
+		Postcode  string
+		Lat       *float64
+		Lng       *float64
 	}
-	seen := make(map[string]roadEntry)
+	seen := make(map[string]deepEntry)
 	for _, el := range parsed.Elements {
-		name := strings.TrimSpace(el.Tags["name"])
+		tags := el.Tags
+		var latPtr, lngPtr *float64
+		if el.Lat != nil && el.Lon != nil && !math.IsNaN(*el.Lat) && !math.IsNaN(*el.Lon) {
+			la, lo := *el.Lat, *el.Lon
+			latPtr, lngPtr = &la, &lo
+		} else if el.Center != nil && !math.IsNaN(el.Center.Lat) && !math.IsNaN(el.Center.Lon) {
+			la, lo := el.Center.Lat, el.Center.Lon
+			latPtr, lngPtr = &la, &lo
+		}
+
+		postcode := strings.TrimSpace(tags["addr:postcode"])
+		name := ""
+		entryType := "road"
+		hw := strings.TrimSpace(tags["highway"])
+
+		if houseNum := strings.TrimSpace(tags["addr:housenumber"]); houseNum != "" {
+			street := strings.TrimSpace(tags["addr:street"])
+			bName := strings.TrimSpace(tags["name"])
+			if bName != "" && street != "" {
+				name = fmt.Sprintf("%s (%s, %s)", bName, houseNum, street)
+			} else if street != "" {
+				name = fmt.Sprintf("%s, %s", houseNum, street)
+			} else if bName != "" {
+				name = fmt.Sprintf("%s #%s", bName, houseNum)
+			} else {
+				name = "House " + houseNum
+			}
+			entryType = "building"
+			hw = "house"
+		} else if place := strings.TrimSpace(tags["place"]); place != "" && strings.TrimSpace(tags["name"]) != "" {
+			name = strings.TrimSpace(tags["name"])
+			entryType = "area"
+			hw = place
+		} else if hw != "" && strings.TrimSpace(tags["name"]) != "" {
+			name = strings.TrimSpace(tags["name"])
+			entryType = "road"
+		} else if strings.TrimSpace(tags["building"]) != "" && strings.TrimSpace(tags["name"]) != "" {
+			name = strings.TrimSpace(tags["name"])
+			entryType = "building"
+			hw = strings.TrimSpace(tags["building"])
+		} else if postcode != "" {
+			name = postcode
+			entryType = "postcode"
+			hw = "postcode"
+		}
+
 		if name == "" {
 			continue
 		}
+		if len(name) > 195 {
+			name = name[:195]
+		}
 		key := strings.ToLower(name)
 		if _, ok := seen[key]; !ok {
-			seen[key] = roadEntry{
-				Name:    name,
-				NameBn:  strings.TrimSpace(el.Tags["name:bn"]),
-				Highway: strings.TrimSpace(el.Tags["highway"]),
+			seen[key] = deepEntry{
+				Name:      name,
+				NameBn:    strings.TrimSpace(tags["name:bn"]),
+				Highway:   hw,
+				EntryType: entryType,
+				Postcode:  postcode,
+				Lat:       latPtr,
+				Lng:       lngPtr,
 			}
 		}
 	}
@@ -213,26 +348,120 @@ func (h *Handler) AdminGrabZoneRoads(w http.ResponseWriter, r *http.Request) {
 	for _, k := range keys {
 		entry := seen[k]
 		res := h.db.WithContext(r.Context()).Exec(`
-			INSERT INTO zone_road_rules (zone_id, road_name, road_name_bn, highway_type, source, is_active)
-			VALUES (?, ?, ?, ?, 'overpass', true)
-			ON CONFLICT (zone_id, road_name) DO NOTHING
-		`, zoneID, entry.Name, entry.NameBn, entry.Highway)
+			INSERT INTO zone_road_rules (zone_id, road_name, road_name_bn, highway_type, entry_type, postcode, lat, lng, source, is_active)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'overpass', true)
+			ON CONFLICT (zone_id, road_name) DO UPDATE SET
+				lat = COALESCE(EXCLUDED.lat, zone_road_rules.lat),
+				lng = COALESCE(EXCLUDED.lng, zone_road_rules.lng),
+				entry_type = EXCLUDED.entry_type,
+				postcode = COALESCE(NULLIF(EXCLUDED.postcode, ''), zone_road_rules.postcode)
+		`, zoneID, entry.Name, entry.NameBn, entry.Highway, entry.EntryType, entry.Postcode, entry.Lat, entry.Lng)
 		if res.Error == nil && res.RowsAffected > 0 {
 			inserted++
 		}
 	}
 
 	var allRoads []ZoneRoadRule
-	_ = h.db.WithContext(r.Context()).Where("zone_id = ?", zoneID).Order("road_name ASC").Find(&allRoads).Error
+	_ = h.db.WithContext(r.Context()).Where("zone_id = ? AND is_active = true", zoneID).Order("entry_type ASC, road_name ASC").Limit(500).Find(&allRoads).Error
 
-	response.Success(w, http.StatusOK, fmt.Sprintf("Grabbed %d road names", inserted), map[string]any{
+	msg := fmt.Sprintf("Indexed %d roads, areas & house addresses", inserted)
+	if clamped {
+		msg += " (sampled around zone center for speed)"
+	}
+	response.Success(w, http.StatusOK, msg, map[string]any{
 		"inserted": inserted,
 		"total":    len(allRoads),
+		"clamped":  clamped,
 		"roads":    allRoads,
 	})
 }
 
-// ── Control Tower Live Map: Zone Overlays & Drag-and-Drop Rider Zone Assign ─
+// ── Control Tower & Visual Zone Studio Live Map: Riders + Active Routes ─────
+
+func (h *Handler) AdminListLiveRidersWithRoutes(w http.ResponseWriter, r *http.Request) {
+	type liveRiderRow struct {
+		ID             uuid.UUID  `gorm:"column:id" json:"id"`
+		Name           string     `gorm:"column:name" json:"name"`
+		Phone          string     `gorm:"column:phone" json:"phone"`
+		VehicleType    string     `gorm:"column:vehicle_type" json:"vehicle_type"`
+		IsOnline       bool       `gorm:"column:is_online" json:"is_online"`
+		Status         string     `gorm:"column:status" json:"status"`
+		ZoneID         *uuid.UUID `gorm:"column:zone_id" json:"zone_id,omitempty"`
+		ZoneName       string     `gorm:"column:zone_name" json:"zone_name,omitempty"`
+		Lat            *float64   `gorm:"column:lat" json:"lat,omitempty"`
+		Lng            *float64   `gorm:"column:lng" json:"lng,omitempty"`
+		OrderID        *uuid.UUID `gorm:"column:order_id" json:"order_id,omitempty"`
+		OrderNumber    string     `gorm:"column:order_number" json:"order_number,omitempty"`
+		OrderStatus    string     `gorm:"column:order_status" json:"order_status,omitempty"`
+		PickupName     string     `gorm:"column:pickup_name" json:"pickup_name,omitempty"`
+		PickupLat      *float64   `gorm:"column:pickup_lat" json:"pickup_lat,omitempty"`
+		PickupLng      *float64   `gorm:"column:pickup_lng" json:"pickup_lng,omitempty"`
+		DropoffAddress string     `gorm:"column:dropoff_address" json:"dropoff_address,omitempty"`
+		DropoffLat     *float64   `gorm:"column:dropoff_lat" json:"dropoff_lat,omitempty"`
+		DropoffLng     *float64   `gorm:"column:dropoff_lng" json:"dropoff_lng,omitempty"`
+	}
+
+	rows := make([]liveRiderRow, 0)
+	if err := h.db.WithContext(r.Context()).Raw(`
+		SELECT
+			d.id,
+			COALESCE(NULLIF(TRIM(u.full_name), ''), u.phone, 'Rider') AS name,
+			COALESCE(u.phone, '') AS phone,
+			COALESCE(d.vehicle_type, 'motorcycle') AS vehicle_type,
+			COALESCE(d.is_online, false) AS is_online,
+			COALESCE(d.status, 'offline') AS status,
+			d.zone_id,
+			COALESCE(z.name, '') AS zone_name,
+			COALESCE(
+				CASE WHEN d.current_location IS NOT NULL THEN ST_Y(d.current_location::geometry) END,
+				d.working_zone_lat,
+				CASE WHEN z.boundary IS NOT NULL THEN ST_Y(ST_Centroid(z.boundary::geometry)) END
+			) AS lat,
+			COALESCE(
+				CASE WHEN d.current_location IS NOT NULL THEN ST_X(d.current_location::geometry) END,
+				d.working_zone_lng,
+				CASE WHEN z.boundary IS NOT NULL THEN ST_X(ST_Centroid(z.boundary::geometry)) END
+			) AS lng,
+			ao.id AS order_id,
+			COALESCE(ao.order_number, '') AS order_number,
+			COALESCE(ao.status, '') AS order_status,
+			COALESCE(ao.pickup_name, '') AS pickup_name,
+			ao.pickup_lat,
+			ao.pickup_lng,
+			COALESCE(ao.dropoff_address, '') AS dropoff_address,
+			ao.dropoff_lat,
+			ao.dropoff_lng
+		FROM drivers d
+		LEFT JOIN users u ON u.id = d.user_id
+		LEFT JOIN zones z ON z.id = d.zone_id
+		LEFT JOIN LATERAL (
+			SELECT
+				o.id,
+				o.order_number,
+				o.status,
+				COALESCE(m.business_name, '') AS pickup_name,
+				CASE WHEN m.location IS NOT NULL THEN ST_Y(m.location::geometry) END AS pickup_lat,
+				CASE WHEN m.location IS NOT NULL THEN ST_X(m.location::geometry) END AS pickup_lng,
+				COALESCE(o.delivery_address, '') AS dropoff_address,
+				CASE WHEN o.delivery_location IS NOT NULL THEN ST_Y(o.delivery_location::geometry) END AS dropoff_lat,
+				CASE WHEN o.delivery_location IS NOT NULL THEN ST_X(o.delivery_location::geometry) END AS dropoff_lng
+			FROM orders o
+			LEFT JOIN merchants m ON m.id = o.merchant_id
+			WHERE o.driver_id = d.id
+			  AND o.status IN ('driver_assigned', 'accepted', 'preparing', 'ready_for_pickup', 'picked_up', 'on_the_way')
+			ORDER BY o.updated_at DESC
+			LIMIT 1
+		) ao ON true
+		WHERE d.deleted_at IS NULL
+		ORDER BY (ao.id IS NOT NULL) DESC, d.is_online DESC, d.updated_at DESC
+		LIMIT 200
+	`).Scan(&rows).Error; err != nil {
+		response.Error(w, http.StatusInternalServerError, "Failed to load live riders")
+		return
+	}
+
+	response.Success(w, http.StatusOK, "Live riders retrieved", rows)
+}
 
 func (h *Handler) AdminListZonesOverlay(w http.ResponseWriter, r *http.Request) {
 	type zoneOverlay struct {

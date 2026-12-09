@@ -24,7 +24,11 @@
 		AlertTriangle,
 		X,
 		Loader2,
-		MapPin
+		MapPin,
+		Bike,
+		Route,
+		Home,
+		MousePointerClick
 	} from 'lucide-svelte';
 
 	let {
@@ -48,7 +52,32 @@
 	let draftLayer: any = null;
 	let activeEditPoly: any = null;
 	let pinsLayer: any = null;
+	let ridersLayer: any = null;
+	let routesLayer: any = null;
+	let addressesLayer: any = null;
+	let inspectMarker: any = null;
 	let mapReady = $state(false);
+	let currentZoom = $state(12);
+
+	// Click-any-house reverse geocode inspector state
+	let inspectedHouse = $state<{
+		lat: number;
+		lng: number;
+		label: string;
+		postcode: string;
+		entryType: 'building' | 'road' | 'area' | 'postcode';
+		loading: boolean;
+	} | null>(null);
+	let addingInspected = $state(false);
+
+	let onlineRiderCount = $derived(store.liveRiders.filter((r) => r.is_online).length);
+	let busyRiderCount = $derived(
+		store.liveRiders.filter((r) => Boolean(r.order_id) || r.status === 'busy').length
+	);
+	let totalIndexedAddresses = $derived(
+		store.zoneAddresses.filter((a) => typeof a.lat === 'number' && typeof a.lng === 'number').length +
+			store.postcodeRules.filter((p) => typeof p.lat === 'number' && typeof p.lng === 'number').length
+	);
 
 	// Freehand drawing state
 	let freehandActive = false;
@@ -217,6 +246,306 @@
 		}
 	}
 
+	function escapeHtml(raw: string): string {
+		return String(raw || '')
+			.replace(/&/g, '&amp;')
+			.replace(/</g, '&lt;')
+			.replace(/>/g, '&gt;')
+			.replace(/"/g, '&quot;');
+	}
+
+	function renderLiveRidersAndRoutes() {
+		if (!L || !map || !ridersLayer || !routesLayer) return;
+		ridersLayer.clearLayers();
+		routesLayer.clearLayers();
+
+		if (!store.showLiveRiders) return;
+
+		for (const r of store.liveRiders) {
+			const hasCoords =
+				typeof r.lat === 'number' &&
+				typeof r.lng === 'number' &&
+				Number.isFinite(r.lat) &&
+				Number.isFinite(r.lng) &&
+				(r.lat !== 0 || r.lng !== 0);
+			if (!hasCoords) continue;
+
+			const isBusy = Boolean(r.order_id) || r.status === 'busy';
+			const isOnline = Boolean(r.is_online);
+			const isSelected = store.selectedRiderId === r.id;
+			const bg = isBusy ? '#ef4444' : isOnline ? '#10b981' : '#64748b';
+			const ring = isBusy
+				? 'rgba(239,68,68,0.28)'
+				: isOnline
+					? 'rgba(16,185,129,0.28)'
+					: 'rgba(100,116,139,0.2)';
+			const statusLabel = isBusy ? 'On Delivery' : isOnline ? 'Online' : 'Offline';
+
+			const icon = L.divIcon({
+				className: 'kazi-live-rider-pin',
+				html: `<div style="position:relative;display:flex;flex-direction:column;align-items:center;transform:translate(-50%,-50%);">
+					<div style="width:${isSelected ? 34 : 28}px;height:${isSelected ? 34 : 28}px;border-radius:9999px;background:${bg};border:2.5px solid #ffffff;box-shadow:0 0 0 ${isOnline || isBusy ? 5 : 2}px ${ring}, 0 3px 10px rgba(0,0,0,0.3);display:flex;align-items:center;justify-content:center;color:#fff;font-size:10px;font-weight:800;">
+						<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="18.5" cy="17.5" r="3.5"/><circle cx="5.5" cy="17.5" r="3.5"/><circle cx="15" cy="5" r="1"/><path d="M12 17.5V14l-3-3 4-3 2 3h2"/></svg>
+					</div>
+					<div style="margin-top:2px;background:rgba(15,23,42,0.9);color:#fff;font-size:9.5px;font-weight:700;padding:1px 6px;border-radius:999px;white-space:nowrap;border:1px solid ${bg};">${escapeHtml(r.name)}</div>
+				</div>`,
+				iconSize: [28, 28],
+				iconAnchor: [14, 14]
+			});
+
+			const popupHtml = `<div style="min-width:190px;font-family:system-ui,sans-serif;">
+				<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px;">
+					<strong style="font-size:12px;color:#0f172a;">${escapeHtml(r.name)}</strong>
+					<span style="font-size:10px;font-weight:700;padding:1px 6px;border-radius:999px;background:${bg};color:#fff;">${statusLabel}</span>
+				</div>
+				<div style="font-size:11px;color:#475569;">${escapeHtml(r.phone || '')}${r.vehicle_type ? ` • ${escapeHtml(r.vehicle_type)}` : ''}</div>
+				${r.zone_name ? `<div style="font-size:10.5px;color:#64748b;margin-top:2px;">Zone: <strong>${escapeHtml(r.zone_name)}</strong></div>` : ''}
+				${
+					r.order_id
+						? `<div style="margin-top:6px;padding-top:6px;border-top:1px solid #e2e8f0;font-size:10.5px;color:#0f172a;">
+							<div style="font-weight:700;color:#ef4444;">Active Order ${r.order_number ? `#${escapeHtml(r.order_number)} ` : ''}(${escapeHtml(r.order_status || 'in_progress')})</div>
+							${r.pickup_name ? `<div style="color:#2563eb;margin-top:2px;">Pickup: ${escapeHtml(r.pickup_name)}</div>` : ''}
+							${r.dropoff_address ? `<div style="color:#e11d48;margin-top:2px;">Dropoff: ${escapeHtml(r.dropoff_address)}</div>` : ''}
+						</div>`
+						: ''
+				}
+			</div>`;
+
+			const marker = L.marker([r.lat, r.lng], { icon, zIndexOffset: isBusy ? 500 : 300 }).addTo(ridersLayer);
+			marker.bindPopup(popupHtml);
+			marker.on('click', () => {
+				store.selectedRiderId = store.selectedRiderId === r.id ? null : r.id;
+			});
+
+			// Render active route polylines (Pickup -> Rider -> Dropoff)
+			if (r.order_id && (store.showActiveRoutes || isSelected)) {
+				if (
+					typeof r.pickup_lat === 'number' &&
+					typeof r.pickup_lng === 'number' &&
+					Number.isFinite(r.pickup_lat) &&
+					Number.isFinite(r.pickup_lng)
+				) {
+					L.polyline(
+						[
+							[r.pickup_lat, r.pickup_lng],
+							[r.lat, r.lng]
+						],
+						{ color: '#3b82f6', weight: 3, dashArray: '6, 6', opacity: 0.9 }
+					).addTo(routesLayer);
+
+					L.circleMarker([r.pickup_lat, r.pickup_lng], {
+						radius: 6,
+						color: '#ffffff',
+						weight: 2,
+						fillColor: '#2563eb',
+						fillOpacity: 1
+					})
+						.bindTooltip(`Pickup: ${escapeHtml(r.pickup_name || 'Merchant')}`, { direction: 'top' })
+						.addTo(routesLayer);
+				}
+
+				if (
+					typeof r.dropoff_lat === 'number' &&
+					typeof r.dropoff_lng === 'number' &&
+					Number.isFinite(r.dropoff_lat) &&
+					Number.isFinite(r.dropoff_lng)
+				) {
+					L.polyline(
+						[
+							[r.lat, r.lng],
+							[r.dropoff_lat, r.dropoff_lng]
+						],
+						{ color: '#f43f5e', weight: 3, dashArray: '6, 6', opacity: 0.9 }
+					).addTo(routesLayer);
+
+					L.circleMarker([r.dropoff_lat, r.dropoff_lng], {
+						radius: 6,
+						color: '#ffffff',
+						weight: 2,
+						fillColor: '#e11d48',
+						fillOpacity: 1
+					})
+						.bindTooltip(`Dropoff: ${escapeHtml(r.dropoff_address || 'Customer')}`, { direction: 'top' })
+						.addTo(routesLayer);
+				}
+			}
+		}
+	}
+
+	function renderAddressPins() {
+		if (!L || !map || !addressesLayer) return;
+		addressesLayer.clearLayers();
+
+		// Strict performance guard: house & address pins ONLY render at zoom >= 16 and inside viewport bounds
+		if (!store.showAddresses || currentZoom < 16) return;
+
+		const bounds = map.getBounds();
+		const MAX_PINS = 250;
+		let count = 0;
+
+		const typeColors: Record<string, string> = {
+			building: '#6366f1',
+			road: '#0ea5e9',
+			area: '#f59e0b',
+			postcode: '#10b981'
+		};
+
+		for (const item of store.zoneAddresses) {
+			if (count >= MAX_PINS) break;
+			if (
+				typeof item.lat !== 'number' ||
+				typeof item.lng !== 'number' ||
+				!Number.isFinite(item.lat) ||
+				!Number.isFinite(item.lng)
+			) {
+				continue;
+			}
+			if (!bounds.contains([item.lat, item.lng])) continue;
+
+			const color = typeColors[item.entry_type || 'road'] || '#0ea5e9';
+			const tip = `<div style="font-weight:700;font-size:11px;">${escapeHtml(item.road_name)}</div><div style="font-size:10px;opacity:0.8;">${escapeHtml(item.entry_type || 'road')}${item.postcode ? ` • ${escapeHtml(item.postcode)}` : ''}</div>`;
+
+			L.circleMarker([item.lat, item.lng], {
+				radius: item.entry_type === 'building' ? 5 : 6,
+				color: '#ffffff',
+				weight: 1.5,
+				fillColor: color,
+				fillOpacity: 0.92
+			})
+				.bindTooltip(tip, { direction: 'top' })
+				.addTo(addressesLayer);
+			count++;
+		}
+
+		for (const rule of store.postcodeRules) {
+			if (count >= MAX_PINS) break;
+			if (
+				typeof rule.lat !== 'number' ||
+				typeof rule.lng !== 'number' ||
+				!Number.isFinite(rule.lat) ||
+				!Number.isFinite(rule.lng)
+			) {
+				continue;
+			}
+			if (!bounds.contains([rule.lat, rule.lng])) continue;
+
+			const fill = rule.rule_type === 'exclude' ? '#ef4444' : '#10b981';
+			const tip = `<div style="font-weight:700;font-size:11px;">${escapeHtml(rule.postcode)}</div><div style="font-size:10px;opacity:0.8;">${escapeHtml(rule.address_label || rule.rule_type)}</div>`;
+
+			L.circleMarker([rule.lat, rule.lng], {
+				radius: 6,
+				color: '#ffffff',
+				weight: 1.5,
+				fillColor: fill,
+				fillOpacity: 0.92
+			})
+				.bindTooltip(tip, { direction: 'top' })
+				.addTo(addressesLayer);
+			count++;
+		}
+	}
+
+	async function inspectHouseAt(lat: number, lng: number) {
+		if (!L || !map) return;
+		if (inspectMarker) {
+			map.removeLayer(inspectMarker);
+			inspectMarker = null;
+		}
+		inspectMarker = L.circleMarker([lat, lng], {
+			radius: 8,
+			color: '#ffffff',
+			weight: 2.5,
+			fillColor: '#6366f1',
+			fillOpacity: 1
+		}).addTo(map);
+
+		inspectedHouse = {
+			lat,
+			lng,
+			label: 'Looking up address...',
+			postcode: '',
+			entryType: 'building',
+			loading: true
+		};
+
+		try {
+			const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&addressdetails=1&lat=${lat}&lon=${lng}`;
+			const resp = await fetch(url, {
+				headers: { 'Accept-Language': 'en' },
+				signal: AbortSignal.timeout(8000)
+			});
+			if (!resp.ok) throw new Error('Reverse geocode failed');
+			const data = await resp.json();
+			const addr = data?.address || {};
+			const parts: string[] = [];
+			if (addr.house_number) parts.push(`House ${addr.house_number}`);
+			if (data?.name && !parts.includes(data.name)) parts.push(String(data.name));
+			if (addr.road && !parts.includes(addr.road)) parts.push(String(addr.road));
+			if (addr.neighbourhood && parts.length < 3) parts.push(String(addr.neighbourhood));
+			else if (addr.suburb && parts.length < 3) parts.push(String(addr.suburb));
+
+			const label =
+				parts.join(', ') ||
+				String(data?.display_name || '')
+					.split(',')
+					.slice(0, 3)
+					.join(',')
+					.trim() ||
+				`${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+			const postcode = String(addr.postcode || '').trim();
+			const entryType: 'building' | 'road' | 'area' | 'postcode' = addr.house_number || data?.name
+				? 'building'
+				: addr.road
+					? 'road'
+					: postcode
+						? 'postcode'
+						: 'area';
+
+			inspectedHouse = {
+				lat,
+				lng,
+				label,
+				postcode,
+				entryType,
+				loading: false
+			};
+		} catch {
+			inspectedHouse = {
+				lat,
+				lng,
+				label: `${lat.toFixed(5)}, ${lng.toFixed(5)}`,
+				postcode: '',
+				entryType: 'building',
+				loading: false
+			};
+		}
+	}
+
+	function closeInspectedHouse() {
+		inspectedHouse = null;
+		if (inspectMarker && map) {
+			map.removeLayer(inspectMarker);
+			inspectMarker = null;
+		}
+	}
+
+	async function saveInspectedHouseToZone() {
+		if (!inspectedHouse || !store.selectedZoneId) return;
+		addingInspected = true;
+		try {
+			await store.addZoneAddress({
+				road_name: inspectedHouse.label,
+				entry_type: inspectedHouse.entryType,
+				postcode: inspectedHouse.postcode,
+				lat: inspectedHouse.lat,
+				lng: inspectedHouse.lng
+			});
+			closeInspectedHouse();
+		} finally {
+			addingInspected = false;
+		}
+	}
+
 	function renderReturnPointPins() {
 		if (!L || !map || !pinsLayer) return;
 		pinsLayer.clearLayers();
@@ -261,7 +590,7 @@
 		// Reset map dragging & cursor
 		map.dragging.enable();
 		const container = map.getContainer();
-		container.style.cursor = '';
+		container.style.cursor = store.inspectAddressMode && store.activeTool === 'select' ? 'crosshair' : '';
 
 		const tool = store.activeTool;
 		if (tool === 'circle') {
@@ -334,7 +663,8 @@
 		searchTimer = setTimeout(async () => {
 			searchingPlace = true;
 			try {
-				const url = `https://nominatim.openstreetmap.org/search?format=json&countrycodes=bd&limit=5&q=${encodeURIComponent(q)}`;
+				const cc = (country.current?.code || 'bd').toLowerCase();
+				const url = `https://nominatim.openstreetmap.org/search?format=json&countrycodes=${encodeURIComponent(cc)}&limit=5&q=${encodeURIComponent(q)}`;
 				const resp = await fetch(url, { headers: { 'Accept-Language': isBn ? 'bn,en' : 'en' } });
 				if (resp.ok) {
 					const data = await resp.json();
@@ -396,7 +726,25 @@
 
 		zonesLayer = L.layerGroup().addTo(map);
 		draftLayer = L.layerGroup().addTo(map);
+		addressesLayer = L.layerGroup().addTo(map);
+		routesLayer = L.layerGroup().addTo(map);
 		pinsLayer = L.layerGroup().addTo(map);
+		ridersLayer = L.layerGroup().addTo(map);
+
+		currentZoom = Math.round(map.getZoom());
+
+		map.on('zoomend moveend', () => {
+			if (!map) return;
+			currentZoom = Math.round(map.getZoom());
+			renderAddressPins();
+		});
+
+		map.on('click', (e: any) => {
+			if (!store.inspectAddressMode || store.activeTool !== 'select') return;
+			if (e?.latlng) {
+				void inspectHouseAt(e.latlng.lat, e.latlng.lng);
+			}
+		});
 
 		applyTileLayer(store.mapStyle);
 
@@ -484,6 +832,8 @@
 		renderAllZones();
 		renderDraftLayer();
 		renderReturnPointPins();
+		renderLiveRidersAndRoutes();
+		renderAddressPins();
 		setTimeout(() => {
 			map?.invalidateSize();
 			fitAllZones();
@@ -539,6 +889,50 @@
 			void _rps;
 			void _sel;
 			renderReturnPointPins();
+		}
+	});
+
+	$effect(() => {
+		const _riders = store.liveRiders;
+		const _show = store.showLiveRiders;
+		const _routes = store.showActiveRoutes;
+		const _selRider = store.selectedRiderId;
+		if (mapReady) {
+			void _riders;
+			void _show;
+			void _routes;
+			void _selRider;
+			renderLiveRidersAndRoutes();
+		}
+	});
+
+	$effect(() => {
+		const _addrs = store.zoneAddresses;
+		const _rules = store.postcodeRules;
+		const _showAddr = store.showAddresses;
+		const _z = currentZoom;
+		if (mapReady) {
+			void _addrs;
+			void _rules;
+			void _showAddr;
+			void _z;
+			renderAddressPins();
+		}
+	});
+
+	$effect(() => {
+		const _inspect = store.inspectAddressMode;
+		const _tool = store.activeTool;
+		if (mapReady && map) {
+			void _inspect;
+			void _tool;
+			const container = map.getContainer();
+			if (store.activeTool === 'select') {
+				container.style.cursor = store.inspectAddressMode ? 'crosshair' : '';
+			}
+			if (!store.inspectAddressMode && inspectedHouse) {
+				closeInspectedHouse();
+			}
 		}
 	});
 
@@ -619,31 +1013,173 @@
 		<ZoneDrawingToolbar {store} />
 	</div>
 
-	<!-- Bottom-Left: Live Area, Active Tool Hint & Overlap Warning -->
-	<div class="pointer-events-none absolute bottom-3 left-3 z-[440] flex flex-wrap items-center gap-2">
-		{#if store.activeTool === 'freehand'}
-			<div class="pointer-events-auto flex items-center gap-1.5 rounded-xl bg-emerald-600/95 px-3 py-1.5 text-xs font-semibold text-white shadow-md backdrop-blur-md">
-				<Compass class="h-3.5 w-3.5" />
-				{t('ui_hold_drag_with_mouse_or_finger_to_sketch_z')}
+	<!-- Click-Any-House Reverse Geocode Floating Card -->
+	{#if inspectedHouse}
+		<div class="pointer-events-auto absolute top-16 left-1/2 z-[460] w-[92%] max-w-sm -translate-x-1/2 rounded-2xl border border-indigo-200/90 bg-white/98 p-3 shadow-2xl backdrop-blur-md dark:border-indigo-500/40 dark:bg-slate-900/98">
+			<div class="flex items-start justify-between gap-2">
+				<div class="flex items-center gap-2 min-w-0">
+					<div class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-indigo-100 text-indigo-600 dark:bg-indigo-950/70 dark:text-indigo-400">
+						{#if inspectedHouse.loading}
+							<Loader2 class="h-3.5 w-3.5 animate-spin" />
+						{:else}
+							<Home class="h-3.5 w-3.5" />
+						{/if}
+					</div>
+					<div class="min-w-0">
+						<p class="text-[10px] font-bold tracking-wide text-indigo-600 uppercase dark:text-indigo-400">
+							House / Address Inspector
+						</p>
+						<p class="truncate text-xs font-bold text-slate-900 dark:text-white">
+							{inspectedHouse.label}
+						</p>
+					</div>
+				</div>
+				<button
+					type="button"
+					onclick={closeInspectedHouse}
+					class="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800"
+				>
+					<X class="h-3.5 w-3.5" />
+				</button>
 			</div>
-		{/if}
 
-		{#if store.draftShape && store.draftShape.points.length >= 3}
-			<div class="pointer-events-auto flex items-center gap-2 rounded-xl border border-slate-200/90 bg-white/95 px-3 py-1.5 text-xs font-semibold text-slate-800 shadow-md backdrop-blur-md dark:border-slate-700 dark:bg-slate-900/95 dark:text-slate-100">
-				<span>{t('ui_area')} <strong>{store.draftAreaKm2.toFixed(2)} km²</strong></span>
-				<span class="text-slate-300 dark:text-slate-600">|</span>
-				<span>{store.draftShape.points.length} {t('ui_pts')}</span>
-			</div>
-		{/if}
+			{#if !inspectedHouse.loading}
+				<div class="mt-2 flex flex-wrap items-center gap-1.5 text-[10px] text-slate-500 dark:text-slate-400">
+					<span class="rounded bg-slate-100 px-1.5 py-0.5 font-mono dark:bg-slate-800">
+						{inspectedHouse.lat.toFixed(5)}, {inspectedHouse.lng.toFixed(5)}
+					</span>
+					{#if inspectedHouse.postcode}
+						<span class="rounded bg-emerald-100 px-1.5 py-0.5 font-bold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
+							{inspectedHouse.postcode}
+						</span>
+					{/if}
+					<select
+						bind:value={inspectedHouse.entryType}
+						class="rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+					>
+						<option value="building">Building / House</option>
+						<option value="road">Road / Lane</option>
+						<option value="area">Area / Block</option>
+						<option value="postcode">Postcode</option>
+					</select>
+				</div>
 
-		{#if store.overlappingZones.length > 0}
-			<div class="pointer-events-auto flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50/95 px-3 py-1.5 text-xs font-semibold text-amber-800 shadow-md backdrop-blur-md dark:border-amber-800 dark:bg-amber-950/90 dark:text-amber-200">
-				<AlertTriangle class="h-3.5 w-3.5 shrink-0" />
-				<span>
-					{`Overlaps: ${store.overlappingZones.map((z) => z.name).slice(0, 2).join(', ')}`}
-				</span>
-			</div>
-		{/if}
+				<div class="mt-2.5 flex items-center justify-end gap-2">
+					{#if store.selectedZoneId}
+						<button
+							type="button"
+							disabled={addingInspected}
+							onclick={saveInspectedHouseToZone}
+							class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-[11px] font-bold text-white shadow-xs hover:bg-emerald-700 disabled:opacity-50 cursor-pointer"
+						>
+							{#if addingInspected}
+								<Loader2 class="h-3 w-3 animate-spin" />
+							{:else}
+								<Plus class="h-3 w-3" />
+							{/if}
+							Add to "{store.selectedZone?.name || 'Zone'}"
+						</button>
+					{:else}
+						<span class="text-[10px] font-medium text-amber-600 dark:text-amber-400">
+							Select a zone on the left to save this address
+						</span>
+					{/if}
+				</div>
+			{/if}
+		</div>
+	{/if}
+
+	<!-- Bottom-Left: Layer Controls, Live Area, Active Tool Hint & Map Style Switcher -->
+	<div class="pointer-events-none absolute bottom-3 left-3 z-[440] flex max-w-[78%] flex-col items-start gap-1.5">
+		<div class="flex flex-wrap items-center gap-1.5">
+			{#if store.activeTool === 'freehand'}
+				<div class="pointer-events-auto flex items-center gap-1.5 rounded-xl bg-emerald-600/95 px-3 py-1.5 text-xs font-semibold text-white shadow-md backdrop-blur-md">
+					<Compass class="h-3.5 w-3.5" />
+					{t('ui_hold_drag_with_mouse_or_finger_to_sketch_z')}
+				</div>
+			{/if}
+
+			{#if store.showAddresses && currentZoom < 16}
+				<div class="pointer-events-auto flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50/95 px-2.5 py-1 text-[11px] font-semibold text-indigo-800 shadow-sm backdrop-blur-md dark:border-indigo-800 dark:bg-indigo-950/90 dark:text-indigo-200">
+					<Home class="h-3 w-3 shrink-0" />
+					<span>Zoom in to Z16+ to view house & address pins (now Z{currentZoom})</span>
+				</div>
+			{/if}
+
+			{#if store.draftShape && store.draftShape.points.length >= 3}
+				<div class="pointer-events-auto flex items-center gap-2 rounded-xl border border-slate-200/90 bg-white/95 px-3 py-1.5 text-xs font-semibold text-slate-800 shadow-md backdrop-blur-md dark:border-slate-700 dark:bg-slate-900/95 dark:text-slate-100">
+					<span>{t('ui_area')} <strong>{store.draftAreaKm2.toFixed(2)} km²</strong></span>
+					<span class="text-slate-300 dark:text-slate-600">|</span>
+					<span>{store.draftShape.points.length} {t('ui_pts')}</span>
+				</div>
+			{/if}
+
+			{#if store.overlappingZones.length > 0}
+				<div class="pointer-events-auto flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50/95 px-3 py-1.5 text-xs font-semibold text-amber-800 shadow-md backdrop-blur-md dark:border-amber-800 dark:bg-amber-950/90 dark:text-amber-200">
+					<AlertTriangle class="h-3.5 w-3.5 shrink-0" />
+					<span>
+						{`Overlaps: ${store.overlappingZones.map((z) => z.name).slice(0, 2).join(', ')}`}
+					</span>
+				</div>
+			{/if}
+		</div>
+
+		<!-- Live Fleet & Address Layer Chips -->
+		<div class="pointer-events-auto flex flex-wrap items-center gap-1 rounded-xl border border-slate-200/90 bg-white/95 p-1 shadow-md backdrop-blur-md dark:border-slate-700/90 dark:bg-slate-900/95">
+			<button
+				type="button"
+				onclick={() => {
+					store.showLiveRiders = !store.showLiveRiders;
+					if (store.showLiveRiders) void store.loadLiveRiders();
+				}}
+				class="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-[11px] font-bold transition cursor-pointer {store.showLiveRiders
+					? 'bg-emerald-600 text-white shadow-2xs'
+					: 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'}"
+				title="Toggle live riders on map"
+			>
+				<Bike class="h-3 w-3" />
+				<span>Riders ({onlineRiderCount}/{store.liveRiders.length})</span>
+			</button>
+
+			<button
+				type="button"
+				onclick={() => (store.showActiveRoutes = !store.showActiveRoutes)}
+				class="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-[11px] font-bold transition cursor-pointer {store.showActiveRoutes
+					? 'bg-rose-600 text-white shadow-2xs'
+					: 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'}"
+				title="Toggle active delivery routes (Pickup -> Rider -> Dropoff)"
+			>
+				<Route class="h-3 w-3" />
+				<span>Routes{busyRiderCount > 0 ? ` (${busyRiderCount})` : ''}</span>
+			</button>
+
+			<button
+				type="button"
+				onclick={() => (store.showAddresses = !store.showAddresses)}
+				class="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-[11px] font-bold transition cursor-pointer {store.showAddresses
+					? 'bg-indigo-600 text-white shadow-2xs'
+					: 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'}"
+				title="Show indexed houses, roads & postcodes (renders at zoom 16+)"
+			>
+				<Home class="h-3 w-3" />
+				<span>Addresses Z16+{totalIndexedAddresses > 0 ? ` (${totalIndexedAddresses})` : ''}</span>
+			</button>
+
+			<button
+				type="button"
+				onclick={() => {
+					store.inspectAddressMode = !store.inspectAddressMode;
+					if (store.inspectAddressMode) store.activeTool = 'select';
+				}}
+				class="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-[11px] font-bold transition cursor-pointer {store.inspectAddressMode
+					? 'bg-amber-500 text-white shadow-2xs'
+					: 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'}"
+				title="Click any building or road on the map to inspect & add to zone"
+			>
+				<MousePointerClick class="h-3 w-3" />
+				<span>Inspect House</span>
+			</button>
+		</div>
 
 		<!-- Always-Visible 1-Click HD Map Style Switcher (Street | Hybrid | Satellite | Dark) -->
 		<div class="pointer-events-auto flex items-center gap-0.5 rounded-xl border border-slate-200/90 bg-white/95 p-1 shadow-md backdrop-blur-md dark:border-slate-700/90 dark:bg-slate-900/95">

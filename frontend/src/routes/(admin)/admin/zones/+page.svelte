@@ -52,8 +52,15 @@
 
 	onMount(() => {
 		void store.loadAll();
+		void store.loadLiveRiders();
+		const poll = setInterval(() => {
+			if (store.showLiveRiders) void store.loadLiveRiders();
+		}, 10000);
 		window.addEventListener('keydown', handleKeydown);
-		return () => window.removeEventListener('keydown', handleKeydown);
+		return () => {
+			clearInterval(poll);
+			window.removeEventListener('keydown', handleKeydown);
+		};
 	});
 </script>
 
