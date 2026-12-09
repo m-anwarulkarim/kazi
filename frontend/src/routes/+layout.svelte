@@ -241,6 +241,11 @@
     customization.init();
     a11y.init();
     void country.init();
+    // Location-first resolution: check serviceability for whatever coordinate is already
+    // known (GPS/saved address from a previous visit, or the country's default centre on a
+    // first visit) as soon as the app boots, so isServiceable never stays null longer than
+    // the single round trip needed.
+    void userLocation.resolveServiceability(userLocation.lat, userLocation.lng);
     publicTheme.init();
     portalTheme.init();
     publicTheme.applyToDocument(isStandalonePortal);

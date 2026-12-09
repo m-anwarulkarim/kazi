@@ -3,6 +3,8 @@
 	import type { Part } from '$lib/components/discovery/part-chain';
 	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import HomeStoreRail from './home-store-rail.svelte';
+	import OutOfZoneState from '$lib/components/shared/OutOfZoneState.svelte';
+	import { userLocation } from '$lib/stores/location.svelte';
 	import type { HomeScope } from './home-types';
 
 	/**
@@ -35,11 +37,17 @@
 
 {#snippet part(s: HomeScope)}
 	{@const M = META[s]}
-	<div class="catalogue-part">
-		<HomeStoreRail mode="recommended" scope={s} cards="products" {businessType} {service} eyebrow={isBn ? M.bn : M.en} title={t('ui_picked_for_you')} subtitle={isBn ? M.hintBn : M.hintEn} />
-		<HomeStoreRail mode="trending" scope={s} cards="products" {businessType} {service} title={t('ui_trending')} />
-		<HomeStoreRail mode="popular" scope={s} cards="products" {businessType} {service} title={t('ui_popular')} />
-	</div>
+	{#if s === 'local' && userLocation.isServiceable === false}
+		<div class="catalogue-part">
+			<OutOfZoneState />
+		</div>
+	{:else}
+		<div class="catalogue-part">
+			<HomeStoreRail mode="recommended" scope={s} cards="products" {businessType} {service} showOutOfZoneFallback={false} eyebrow={isBn ? M.bn : M.en} title={t('ui_picked_for_you')} subtitle={isBn ? M.hintBn : M.hintEn} />
+			<HomeStoreRail mode="trending" scope={s} cards="products" {businessType} {service} showOutOfZoneFallback={false} title={t('ui_trending')} />
+			<HomeStoreRail mode="popular" scope={s} cards="products" {businessType} {service} showOutOfZoneFallback={false} title={t('ui_popular')} />
+		</div>
+	{/if}
 {/snippet}
 
 <div class="space-y-2">

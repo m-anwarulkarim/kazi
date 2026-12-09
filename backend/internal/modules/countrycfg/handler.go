@@ -21,6 +21,8 @@ func (h *Handler) Register(r chi.Router) {
 	r.Get("/config/countries", h.ListCountries)
 	r.Get("/config/country-detect", h.DetectCountry)
 	r.Get("/config/allergens", h.ListAllergens)
+	r.Get("/geo/resolve", h.GetGeoResolve)
+	r.Get("/services/tree", h.GetServicesTree)
 }
 
 // countryOut is the public shape of a country row. Clients should use these

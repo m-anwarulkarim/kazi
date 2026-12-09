@@ -191,8 +191,19 @@ class LocationStore {
 	countryName = $state<string>(this.bootCenter.countryName);
 	/** Zone the current lat/lng resolved to server-side (via `GeoContextMiddleware`), if any. */
 	zoneId = $state<string | null>(null);
+	/** Display name of the resolved zone (e.g. "Gulshan", "Camden"), from GET /geo/resolve. */
+	zoneName = $state<string>('');
+	/**
+	 * Whether the current lat/lng is inside an active, serviceable zone. `null` means "not yet
+	 * checked" (initial load, before the first GET /geo/resolve call returns) -- callers must
+	 * treat `null` as "unknown", never as `false`, so the Home screen never flashes the
+	 * out-of-zone empty state before a real check has happened.
+	 */
+	isServiceable = $state<boolean | null>(null);
 	/** The active country's backend id (derives from the country store; empty until it's loaded). */
 	countryId = $derived(country.countryId);
+	/** Bumped on every resolve call so a stale in-flight response can never overwrite a newer one. */
+	private resolveGeneration = 0;
 	isLocating = $state<boolean>(false);
 	/** True once a real place is known (GPS or chosen by the customer). */
 	locationDetected = $state<boolean>(false);
@@ -358,6 +369,47 @@ class LocationStore {
 			});
 		}
 		this.persist();
+		this.resolveServiceability(lat, lng);
+	}
+
+	/**
+	 * Calls GET /geo/resolve for the given coordinate and updates `isServiceable`, `zoneId`,
+	 * `zoneName` from the result -- and, when serviceable, trusts the resolved country over
+	 * whatever a reverse-geocoded address string guessed, since this is the one source that
+	 * actually checked against a real drawn zone boundary. Never falls back to showing another
+	 * country's stores: `serviceable: false` clears `zoneId` and leaves `isServiceable` false,
+	 * full stop.
+	 */
+	async resolveServiceability(lat: number, lng: number): Promise<void> {
+		if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+		const gen = ++this.resolveGeneration;
+		try {
+			const res = await api.get<{
+				serviceable: boolean;
+				country?: { code: string; name: string };
+				zone?: { id: string; name: string };
+			}>(`/geo/resolve?lat=${lat}&lng=${lng}`);
+			if (gen !== this.resolveGeneration) return; // a newer coordinate superseded this call
+			if (!res?.success || !res.data) return;
+			if (res.data.serviceable && res.data.zone) {
+				this.isServiceable = true;
+				this.zoneId = res.data.zone.id;
+				this.zoneName = res.data.zone.name;
+				if (res.data.country?.code && res.data.country.code !== this.countryCode) {
+					this.countryCode = res.data.country.code;
+					this.countryName = res.data.country.name || this.countryName;
+					country.syncFromLocation(res.data.country.code);
+				}
+			} else {
+				this.isServiceable = false;
+				this.zoneId = null;
+				this.zoneName = '';
+			}
+			this.persist();
+		} catch {
+			// Network hiccup: leave isServiceable as it was (null on first load, or the last known
+			// value) rather than flipping to false on a transient error.
+		}
 	}
 
 	private persistRecent() {

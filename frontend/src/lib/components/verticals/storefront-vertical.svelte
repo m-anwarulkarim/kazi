@@ -6,6 +6,7 @@
 	import { cart } from '$lib/stores/cart.svelte';
 	import { userLocation } from '$lib/stores/location.svelte';
 	import { country } from '$lib/stores/country.svelte';
+	import { formatDistanceLabel } from '$lib/utils/delivery-eta';
 	import { mediaUrl } from '$lib/utils/media-url';
 	import { i18n, formatPrice, t } from '$lib/i18n/index.svelte.js';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
@@ -13,6 +14,7 @@
 	import { Button } from '$lib/components/ui/button/index.js';
 	import SmartProductImage from '$lib/components/shared/SmartProductImage.svelte';
 	import ScopedCatalogue from '$lib/components/home/scoped-catalogue.svelte';
+	import OutOfZoneState from '$lib/components/shared/OutOfZoneState.svelte';
 	import { toast } from 'svelte-sonner';
 	import {
 		Zap,
@@ -211,6 +213,12 @@
 	}
 
 	async function loadStores() {
+		if (userLocation.isServiceable === false) {
+			// Known out-of-zone: don't call the API at all, let the OutOfZoneState markup handle it.
+			stores = [];
+			loading = false;
+			return;
+		}
 		loading = true;
 		try {
 			const lat = userLocation.lat;
@@ -476,7 +484,9 @@
 		{/if}
 	</div>
 
-	{#if verticalPausedInCountry}
+	{#if userLocation.isServiceable === false}
+		<OutOfZoneState />
+	{:else if verticalPausedInCountry}
 		<div class="p-6 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-center space-y-1">
 			<p class="text-sm font-black">{t('ui_this_service_is_currently_paused_in_your_r')}</p>
 			<p class="text-xs opacity-80">{t('ui_please_check_back_later_or_switch_region')}</p>
@@ -718,7 +728,7 @@
 									</Badge>
 									{#if st.distance_km != null && Number.isFinite(Number(st.distance_km))}
 										<Badge class="bg-black/55 backdrop-blur-md text-white border-0 text-[10px] font-bold">
-											{Number(st.distance_km).toFixed(1)} km
+											{formatDistanceLabel(Number(st.distance_km))}
 										</Badge>
 									{/if}
 								</div>
@@ -754,7 +764,7 @@
 										</h3>
 										<p class="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1 mt-0.5 truncate">
 											<MapPin class="w-3 h-3 shrink-0 text-emerald-500" />
-											<span class="truncate">{st.full_address || st.city || 'Dhaka, Bangladesh'}</span>
+											<span class="truncate">{st.full_address || st.city || country.current.name}</span>
 										</p>
 									</div>
 								</div>

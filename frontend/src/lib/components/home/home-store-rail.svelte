@@ -6,6 +6,7 @@
 	import { auth } from '$lib/stores/auth.svelte';
 	import { userLocation } from '$lib/stores/location.svelte';
 	import LocationModal from '$lib/components/layout/location-modal.svelte';
+	import OutOfZoneState from '$lib/components/shared/OutOfZoneState.svelte';
 	import HomeStoreCard from './home-store-card.svelte';
 	import HomeProductCard from './home-product-card.svelte';
 	import SectionHeading from './section-heading.svelte';
@@ -28,7 +29,8 @@
 		eager = false,
 		scope = 'local',
 		cards,
-		service = ''
+		service = '',
+		showOutOfZoneFallback = true
 	}: {
 		mode: 'recommended' | 'trending' | 'popular' | 'category';
 		businessType?: string;
@@ -47,6 +49,12 @@
 		cards?: 'stores' | 'products';
 		/** food | pharmacy: only stores that really serve that service (see the server's relevance rules) */
 		service?: string;
+		/**
+		 * Whether this rail should show its own OutOfZoneState when out of zone. Set to false by
+		 * a page that already shows one shared OutOfZoneState above all its rails (the Home page),
+		 * so the customer doesn't see the same message repeated once per rail.
+		 */
+		showOutOfZoneFallback?: boolean;
 	} = $props();
 
 	const kind = $derived(cards ?? (scope === 'local' ? 'stores' : 'products'));
@@ -128,6 +136,12 @@
 	// Reload when the visitor, the place or the rail's own settings change.
 	$effect(() => {
 		if (!visible) return;
+		if (userLocation.isServiceable === false) {
+			// Known out-of-zone: skip the fetch entirely and let the markup show OutOfZoneState.
+			stores = [];
+			status = 'ready';
+			return;
+		}
 		void auth.user?.id;
 		void userLocation.lat;
 		void userLocation.lng;
@@ -148,11 +162,20 @@
 	const isBn = $derived(i18n.isBangla);
 </script>
 
-<section bind:this={root} class="py-8 sm:py-10" class:hidden={empty && !explainEmpty} aria-label={title}>
+<section
+	bind:this={root}
+	class="py-8 sm:py-10"
+	class:hidden={userLocation.isServiceable === false ? !showOutOfZoneFallback : empty && !explainEmpty}
+	aria-label={title}
+>
 	<SectionHeading {eyebrow} {title} {subtitle} {href} {linkLabel} />
 
 	<div class="relative mx-auto mt-5 max-w-7xl px-4 sm:px-6 lg:px-8">
-		{#if explainEmpty}
+		{#if userLocation.isServiceable === false}
+			{#if showOutOfZoneFallback}
+				<OutOfZoneState compact />
+			{/if}
+		{:else if explainEmpty}
 			<div class="flex flex-col items-start gap-3 rounded-2xl border border-dashed p-6 sm:flex-row sm:items-center sm:justify-between">
 				<div class="flex items-start gap-3">
 					<span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><MapPinOff class="h-5 w-5" aria-hidden="true" /></span>

@@ -11,7 +11,8 @@
   import SearchField from "$lib/components/shared/search-field.svelte";
   import { auth } from "$lib/stores/auth.svelte";
   import { callStore } from "$lib/stores/call.svelte";
-  import { cart, type CartAddon } from "$lib/stores/cart.svelte";
+  import { cart, type CartAddon, type CartItemModifier } from "$lib/stores/cart.svelte";
+  import ItemModifierModal, { type ModifierGroup } from "$lib/components/checkout/ItemModifierModal.svelte";
   import { groupOrder } from "$lib/stores/group-order.svelte";
   import { country } from "$lib/stores/country.svelte";
   import { userLocation } from "$lib/stores/location.svelte";
@@ -135,6 +136,8 @@
     addon_groups?: AddonGroup[];
     variants?: ProductVariantGroup[];
     addons?: ProductAddonItem[];
+    /** Unified modifier shape (replaces the three legacy ones above where a store has migrated). */
+    modifier_groups?: ModifierGroup[];
   }
 
   interface CategoryWithItems {
@@ -164,6 +167,7 @@
     is_busy?: boolean;
     eta_extra_minutes?: number;
     currency?: string;
+    country_id?: string;
     country?: { currency?: string; currency_code?: string; code?: string };
   }
 
@@ -178,6 +182,21 @@
   let selectedAddons = $state<Record<string, CartAddon[]>>({});
   let itemQuantities = $state<Record<string, number>>({});
   let specialNotes = $state<Record<string, string>>({});
+
+  // Unified modifier-modal state -- scoped to whichever item's modal is currently open
+  // (only one can be open at a time), reset whenever `detailItem` changes.
+  let modalModifierSelections = $state<Record<string, string[]>>({});
+  let modalModifierValid = $state(true);
+  let modalModifierExtraPrice = $state(0);
+  let modifierSeededForItem = $state<string | null>(null);
+  $effect(() => {
+    if (detailItem?.id !== modifierSeededForItem) {
+      modifierSeededForItem = detailItem?.id ?? null;
+      modalModifierSelections = {};
+      modalModifierValid = true;
+      modalModifierExtraPrice = 0;
+    }
+  });
 
   let restId = $derived(page.params.id ?? "");
 
@@ -423,10 +442,30 @@
   }
 
   function addonsExtraPrice(itemId: string): number {
-    return (selectedAddons[itemId] || []).reduce(
+    const addonSum = (selectedAddons[itemId] || []).reduce(
       (sum, a) => sum + (Number(a.price) || 0) * (a.quantity ?? 1),
       0
     );
+    // The unified modifier modal's own running total only applies to whichever item's modal
+    // is currently open (there's only ever one at a time).
+    const modSum = detailItem?.id === itemId ? modalModifierExtraPrice : 0;
+    return addonSum + modSum;
+  }
+
+  /** Builds the structured CartItemModifier[] from the modifier modal's current selections. */
+  function buildCartModifiers(item: MenuItem): CartItemModifier[] {
+    if (!item.modifier_groups?.length) return [];
+    const out: CartItemModifier[] = [];
+    for (const g of item.modifier_groups) {
+      const optionIds = modalModifierSelections[g.id] ?? [];
+      if (optionIds.length === 0) continue;
+      const options = optionIds
+        .map((id) => g.options.find((o) => o.id === id))
+        .filter((o): o is NonNullable<typeof o> => Boolean(o))
+        .map((o) => ({ id: o.id, name: o.name, price: o.price || 0 }));
+      out.push({ group_id: g.id, group_name: g.name, option_ids: optionIds, options });
+    }
+    return out;
   }
 
   async function handleAddToCart(item: MenuItem) {
@@ -434,10 +473,15 @@
       toast.error(t("this_item_is_currently_out_of_stock"));
       return;
     }
+    if (item.modifier_groups?.length && detailItem?.id === item.id && !modalModifierValid) {
+      toast.error(t("ui_please_select_the_required_options"));
+      return;
+    }
     const pricePaisa = item.price;
     const price = priceTaka(pricePaisa);
     const qty = itemQuantities[item.id] || 1;
     const addons = selectedAddons[item.id] || [];
+    const modifiers = detailItem?.id === item.id ? buildCartModifiers(item) : [];
 
     const activeMerchantId = restaurant?.id || restId;
     const extraPaisa = Math.round(addonsExtraPrice(item.id) * 100);
@@ -445,7 +489,10 @@
     const addonSummary = addons
       .map((a) => ((a.quantity ?? 1) > 1 ? `${a.name} ×${a.quantity}` : a.name))
       .join(', ');
-    const combinedInstructions = [addonSummary, noteText].filter(Boolean).join(' | ');
+    const modifierSummary = modifiers
+      .flatMap((m) => m.options.map((o) => o.name))
+      .join(', ');
+    const combinedInstructions = [addonSummary, modifierSummary, noteText].filter(Boolean).join(' | ');
 
     if (groupOrder.isActiveForMerchant(activeMerchantId) && groupOrder.savedSession?.memberId) {
       try {
@@ -476,12 +523,30 @@
       return;
     }
 
+    const itemCountryId = restaurant?.country_id ?? country.countryId;
+    if (cart.isCrossCountryAddition(itemCountryId)) {
+      toast.error(t('ui_your_cart_has_items_from_another_country'), {
+        action: {
+          label: t('ui_clear_cart'),
+          onClick: () => {
+            cart.clearForNewCountry(itemCountryId!, country.code, userLocation.zoneId);
+            void handleAddToCart(item);
+          },
+        },
+      });
+      return;
+    }
+
     const ok = cart.addItem(
       activeMerchantId,
       restaurant?.business_name || "Restaurant",
       { id: item.id, name: item.name, price, image: item.image_urls?.[0], currency: itemCurrency(item) },
       qty,
       addons,
+      modifiers,
+      itemCountryId,
+      country.code,
+      userLocation.zoneId,
     );
 
     if (ok) {
@@ -489,6 +554,7 @@
       itemQuantities = { ...itemQuantities, [item.id]: 1 };
       selectedAddons = { ...selectedAddons, [item.id]: [] };
       specialNotes = { ...specialNotes, [item.id]: '' };
+      modalModifierSelections = {};
     }
   }
 
@@ -1116,7 +1182,32 @@
             </div>
           </div>
 
-          {#if (modalItem.variants?.length ?? 0) > 0 || (modalItem.addons?.length ?? 0) > 0}
+          {#if (modalItem.modifier_groups?.length ?? 0) > 0}
+            <ItemModifierModal
+              groups={modalItem.modifier_groups ?? []}
+              bind:selections={modalModifierSelections}
+              bind:isValid={modalModifierValid}
+              bind:extraPrice={modalModifierExtraPrice}
+            />
+
+            <!-- Optional Special Instructions -->
+            <div class="rounded-2xl border border-slate-200/80 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/50 p-3.5">
+              <label for="modal-special-note-unified" class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5">
+                {t('ui_special_instructions_optional')}
+              </label>
+              <input
+                id="modal-special-note-unified"
+                type="text"
+                maxlength="160"
+                value={specialNotes[modalItem.id] || ''}
+                oninput={(e) => {
+                  specialNotes = { ...specialNotes, [modalItem.id]: (e.target as HTMLInputElement).value };
+                }}
+                placeholder={t('ui_e_g_less_spicy_extra_sauce_on_side')}
+                class="w-full h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#00EB79]/40"
+              />
+            </div>
+          {:else if (modalItem.variants?.length ?? 0) > 0 || (modalItem.addons?.length ?? 0) > 0}
             <div class="space-y-4 rounded-2xl border border-slate-200/80 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/50 p-3.5">
               {#each modalItem.variants ?? [] as vg (vg.id)}
                 <div class="space-y-2">
@@ -1319,12 +1410,17 @@
                 handleAddToCart(modalItem);
                 detailItem = null;
               }}
-              disabled={modalItem.is_available === false}
+              disabled={modalItem.is_available === false || ((modalItem.modifier_groups?.length ?? 0) > 0 && !modalModifierValid)}
             >
               <Plus class="w-4 h-4 mr-1" />
               {t("add_to_cart")} • {formatPrice((modalPrice + addonsExtraPrice(modalItem.id)) * modalQty, itemCurrency(modalItem))}
             </Button>
           </div>
+          {#if (modalItem.modifier_groups?.length ?? 0) > 0 && !modalModifierValid}
+            <p class="pt-2 text-center text-[11px] font-semibold text-rose-600 dark:text-rose-400">
+              {t('ui_please_select_the_required_options')}
+            </p>
+          {/if}
         </div>
       </div>
     </div>

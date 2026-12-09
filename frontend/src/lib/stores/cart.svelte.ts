@@ -7,6 +7,19 @@ export interface CartAddon {
 	quantity?: number;
 }
 
+/**
+ * One selected unified modifier group (the new `modifier_groups` shape from the item modal),
+ * kept alongside the flattened `addons` list so legacy price math (which sums `addons`) keeps
+ * working unchanged while order submission can also send the richer, structured selection the
+ * backend's quote/order APIs validate against.
+ */
+export interface CartItemModifier {
+	group_id: string;
+	group_name: string;
+	option_ids: string[];
+	options: { id: string; name: string; price: number }[];
+}
+
 export interface CartItem {
 	id: string; // hash of menuItemId + addons
 	menuItemId: string;
@@ -14,6 +27,8 @@ export interface CartItem {
 	price: number;
 	quantity: number;
 	addons: CartAddon[];
+	/** Structured selections from the unified modifier modal, when the item used it. */
+	modifiers?: CartItemModifier[];
 	restaurantId?: string;
 	restaurantName?: string;
 	image?: string;
@@ -34,10 +49,21 @@ class CartStore {
 	restaurantName = $state<string>('');
 	items = $state<CartItem[]>([]);
 	baskets = $state<Record<string, StoreBasket>>({});
-	deliveryFee = $state<number>(30);
-	platformFee = $state<number>(5);
+	/**
+	 * Server-quoted fees only -- no hardcoded flat fee. Both start at 0 and are populated by
+	 * `POST /orders/quote` (see checkout-state.svelte.ts); a cart that hasn't been quoted yet
+	 * shows 0 rather than a guessed BD-flavored flat rate that would be wrong for every other
+	 * country's actual pricing.
+	 */
+	deliveryFee = $state<number>(0);
+	platformFee = $state<number>(0);
 	discountAmount = $state<number>(0);
 	couponCode = $state<string>('');
+
+	/** The country/zone the cart's items belong to -- set from the first item added. */
+	countryId = $state<string | null>(null);
+	countryCode = $state<string | null>(null);
+	zoneId = $state<string | null>(null);
 
 	// Dine-in QR & Curbside pickup metadata
 	orderMode = $state<OrderMode>('delivery');
@@ -64,8 +90,11 @@ class CartStore {
 							}
 						};
 					}
-					this.deliveryFee = data.deliveryFee ?? 30;
-					this.platformFee = data.platformFee ?? 5;
+					this.deliveryFee = data.deliveryFee ?? 0;
+					this.platformFee = data.platformFee ?? 0;
+					this.countryId = data.countryId ?? null;
+					this.countryCode = data.countryCode ?? null;
+					this.zoneId = data.zoneId ?? null;
 					this.discountAmount = data.discountAmount ?? 0;
 					this.couponCode = data.couponCode || '';
 					this.orderMode = data.orderMode || 'delivery';
@@ -105,6 +134,9 @@ class CartStore {
 					baskets: this.baskets,
 					deliveryFee: this.deliveryFee,
 					platformFee: this.platformFee,
+					countryId: this.countryId,
+					countryCode: this.countryCode,
+					zoneId: this.zoneId,
 					discountAmount: this.discountAmount,
 					couponCode: this.couponCode,
 					orderMode: this.orderMode,
@@ -145,6 +177,31 @@ class CartStore {
 		return this.items.reduce((sum, item) => sum + item.quantity, 0);
 	}
 
+	/**
+	 * True when the cart already holds items from a different country than the one the customer
+	 * is about to add from. Call this BEFORE `addItem` so the caller can confirm with the
+	 * customer first -- the cart never silently mixes two countries' items (different currency,
+	 * tax rules, and delivery zone), and it never auto-clears without that confirmation.
+	 */
+	isCrossCountryAddition(countryId: string | null | undefined): boolean {
+		if (!countryId || !this.countryId || this.items.length === 0) return false;
+		return this.countryId !== countryId;
+	}
+
+	/** Empties the cart and adopts a new country/zone context -- call after the customer confirms. */
+	clearForNewCountry(countryId: string, countryCode: string, zoneId: string | null) {
+		this.baskets = {};
+		this.syncLegacyFromBaskets();
+		this.countryId = countryId;
+		this.countryCode = countryCode;
+		this.zoneId = zoneId;
+		this.deliveryFee = 0;
+		this.platformFee = 0;
+		this.discountAmount = 0;
+		this.couponCode = '';
+		this.persist();
+	}
+
 	setServiceMode(mode: OrderMode, table = '', vehicle = '') {
 		this.orderMode = mode;
 		if (table) this.tableNumber = table;
@@ -157,7 +214,11 @@ class CartStore {
 		restName: string,
 		item: { id: string; name: string; price: number; image?: string; currency?: string },
 		quantity: number = 1,
-		addons: CartAddon[] = []
+		addons: CartAddon[] = [],
+		modifiers: CartItemModifier[] = [],
+		countryId?: string | null,
+		countryCode?: string | null,
+		zoneId?: string | null
 	): boolean {
 		if (!this.baskets[restId]) {
 			this.baskets[restId] = {
@@ -169,12 +230,25 @@ class CartStore {
 		} else if (item.currency && !this.baskets[restId].currency) {
 			this.baskets[restId].currency = item.currency;
 		}
+		// Stamp the cart with whichever country/zone this item belongs to the first time it goes
+		// from empty to non-empty. Cross-country mixing itself is prevented upstream by
+		// `isCrossCountryAddition`, which the caller checks (and resolves via `clearForNewCountry`)
+		// before ever reaching this point.
+		if (this.items.length === 0 && (countryId || countryCode)) {
+			this.countryId = countryId ?? this.countryId;
+			this.countryCode = countryCode ?? this.countryCode;
+			this.zoneId = zoneId ?? this.zoneId;
+		}
 
 		const addonKey = addons
 			.map((a) => `${a.id}x${a.quantity ?? 1}`)
 			.sort()
 			.join('-');
-		const cartItemId = `${restId}::${item.id}_${addonKey}`;
+		const modifierKey = modifiers
+			.map((m) => `${m.group_id}:${[...m.option_ids].sort().join(',')}`)
+			.sort()
+			.join('|');
+		const cartItemId = `${restId}::${item.id}_${addonKey}_${modifierKey}`;
 
 		const basket = this.baskets[restId];
 		const existing = basket.items.find((i) => i.id === cartItemId);
@@ -188,6 +262,7 @@ class CartStore {
 				price: item.price,
 				quantity,
 				addons,
+				...(modifiers.length > 0 ? { modifiers } : {}),
 				restaurantId: restId,
 				restaurantName: restName,
 				...(item.image ? { image: item.image } : {}),

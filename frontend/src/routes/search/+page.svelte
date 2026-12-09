@@ -5,6 +5,7 @@
   import { page } from "$app/state";
   import { api } from "$lib/api";
   import { cart } from "$lib/stores/cart.svelte";
+  import { country } from "$lib/stores/country.svelte";
   import { userLocation } from "$lib/stores/location.svelte";
   import { getDeliveryEstimate } from "$lib/utils/delivery-eta";
   import { pixel } from "$lib/utils/pixel";
@@ -88,24 +89,50 @@
   let aiIntent = $state<NLPIntent | null>(null);
   let aiExplanation = $state<string>("");
 
-  const quickSuggestions = [
-    { bn: '', en: "Low-oil Kacchi" },
-    { bn: '', en: "Budget Biryani" },
+  // Search-suggestion chips are intentionally country-aware: a Bangladesh customer's "Kacchi"
+  // and "Biryani" cravings don't mean anything to a customer in the UK or US. Falls back to a
+  // cuisine-neutral set for any country without its own curated list, rather than defaulting
+  // to Bangladeshi dishes everywhere.
+  const QUICK_SUGGESTIONS_BY_COUNTRY: Record<string, { bn: string; en: string }[]> = {
+    BD: [
+      { bn: '', en: "Low-oil Kacchi" },
+      { bn: '', en: "Budget Biryani" },
+      { bn: '', en: "Healthy Salad" },
+      { bn: '', en: "Cold Drinks & Juice" },
+      { bn: '', en: "Spicy Chicken Burger" },
+    ],
+  };
+  const QUICK_SUGGESTIONS_FALLBACK = [
+    { bn: '', en: "Pizza" },
     { bn: '', en: "Healthy Salad" },
     { bn: '', en: "Cold Drinks & Juice" },
     { bn: '', en: "Spicy Chicken Burger" },
+    { bn: '', en: "Sushi" },
   ];
-
-  const initialSuggestions = [
-    { bn: '', en: "Biryani" },
-    { bn: '', en: "Burger" },
+  const INITIAL_SUGGESTIONS_BY_COUNTRY: Record<string, { bn: string; en: string }[]> = {
+    BD: [
+      { bn: '', en: "Biryani" },
+      { bn: '', en: "Burger" },
+      { bn: '', en: "Pizza" },
+      { bn: '', en: "Chicken" },
+      { bn: '', en: "Kacchi" },
+      { bn: '', en: "Fried Rice" },
+      { bn: '', en: "Shawarma" },
+      { bn: '', en: "Coffee" },
+    ],
+  };
+  const INITIAL_SUGGESTIONS_FALLBACK = [
     { bn: '', en: "Pizza" },
+    { bn: '', en: "Burger" },
+    { bn: '', en: "Sushi" },
     { bn: '', en: "Chicken" },
-    { bn: '', en: "Kacchi" },
+    { bn: '', en: "Pasta" },
     { bn: '', en: "Fried Rice" },
-    { bn: '', en: "Shawarma" },
+    { bn: '', en: "Sandwich" },
     { bn: '', en: "Coffee" },
   ];
+  const quickSuggestions = $derived(QUICK_SUGGESTIONS_BY_COUNTRY[country.code] ?? QUICK_SUGGESTIONS_FALLBACK);
+  const initialSuggestions = $derived(INITIAL_SUGGESTIONS_BY_COUNTRY[country.code] ?? INITIAL_SUGGESTIONS_FALLBACK);
 
   let displayExplanation = $derived.by(() => {
     if (!aiExplanation) return "";

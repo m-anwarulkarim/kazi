@@ -4,6 +4,7 @@
 	import { api } from '$lib/api';
 	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import { userLocation } from '$lib/stores/location.svelte';
+	import { formatDistanceLabel } from '$lib/utils/delivery-eta';
 	import { auth } from '$lib/stores/auth.svelte';
 	import { toast } from 'svelte-sonner';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -237,7 +238,7 @@
 							>
 								<option value="">{loadingStores ? 'Loading nearby stores...' : (t('ui_select_a_store_2'))}</option>
 								{#each nearbyStores as m (m.id)}
-									<option value={m.id}>{m.business_name} ({m.business_type}) {m.distance_km ? `· ${m.distance_km.toFixed(1)} km` : ''}</option>
+									<option value={m.id}>{m.business_name} ({m.business_type}) {m.distance_km ? `· ${formatDistanceLabel(m.distance_km)}` : ''}</option>
 								{/each}
 							</select>
 						</div>

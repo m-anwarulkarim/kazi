@@ -159,7 +159,7 @@
 
 			if (status === 'success') {
 				toast.success(
-					`${methodLabel}payment successful! ${amount ? `৳${amount}` : ''} credited to your wallet (TrxID: ${trxID || ''})`
+					`${methodLabel}payment successful! ${amount ? formatPrice(Number(amount), wCur) : ''} credited to your wallet (TrxID: ${trxID || ''})`
 				);
 				await Promise.all([walletStore.fetch(), walletStore.fetchTransactions()]);
 				window.history.replaceState({}, '', window.location.pathname);

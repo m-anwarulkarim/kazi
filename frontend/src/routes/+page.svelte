@@ -10,6 +10,7 @@
 	import ServicesMarquee from '$lib/components/home/services-marquee.svelte';
 	import HomeStoreRail from '$lib/components/home/home-store-rail.svelte';
 	import HomeAdSlot from '$lib/components/home/home-ad-slot.svelte';
+	import OutOfZoneState from '$lib/components/shared/OutOfZoneState.svelte';
 	import PartChain from '$lib/components/discovery/part-chain.svelte';
 	import { parseOpened, type Part } from '$lib/components/discovery/part-chain';
 	import { splitHome } from '$lib/components/home/home-parts';
@@ -364,6 +365,15 @@
 	</section>
 
 	<!-- ========================================================= -->
+	<!-- 1b. OUT-OF-ZONE GUARD (Location-First resolution)         -->
+	<!-- ========================================================= -->
+	{#if userLocation.isServiceable === false}
+		<section class="mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
+			<OutOfZoneState />
+		</section>
+	{/if}
+
+	<!-- ========================================================= -->
 	<!-- 2. CLEAN EVERYTHING-APP SERVICES GRID                     -->
 	<!-- ========================================================= -->
 	<!-- ========================================================= -->
@@ -584,6 +594,7 @@
 		{mode}
 		{scope}
 		{eager}
+		showOutOfZoneFallback={false}
 		businessType={sec.config.business_type ?? ''}
 		limit={sec.config.limit ?? 12}
 		eyebrow={scope === 'global' ? (t('global_delivery')) : scope === 'collection' ? (t('ui_collection')) : mode === 'recommended' ? (t('ui_for_you')) : ''}
