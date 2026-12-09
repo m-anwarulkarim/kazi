@@ -3,11 +3,16 @@
   import { Badge } from "$lib/components/ui/badge/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
   import { Switch } from "$lib/components/ui/switch/index.js";
-  import { Store, RefreshCw, X, Sparkles, BadgeCheck, Check, Tag, Flame, MapPin } from "lucide-svelte";
+  import { Store, RefreshCw, X, Sparkles, BadgeCheck, Check, Tag, Flame, MapPin, Pill } from "lucide-svelte";
   import { BUSINESS_TYPES } from "../_lib/constants";
   import { userLocation, type PlaceSuggestion } from "$lib/stores/location.svelte";
+  import { country } from "$lib/stores/country.svelte";
+  import { getStoreFormSchema } from "$lib/config/vertical-form-schemas";
 
-  let { zones, globalCategories, modalOpen, modalMode, savingStore, formBusinessName = $bindable(), formBusinessType = $bindable(), formPhone = $bindable(), formEmail = $bindable(), formFullAddress = $bindable(), formLatitude = $bindable(), formLongitude = $bindable(), formDescription = $bindable(), formZoneId = $bindable(), formCommissionRate = $bindable(), formPrepTimeAvg = $bindable(), formStatus = $bindable(), formIsVerified = $bindable(), formIsFeatured = $bindable(), formIsBusy = $bindable(), formGlobalCategoryIds = $bindable(), closeFormModal, toggleGlobalCategory, handleSaveStore }: { zones: any; globalCategories: any; modalOpen: any; modalMode: any; savingStore: any; formBusinessName: any; formBusinessType: any; formPhone: any; formEmail: any; formFullAddress: any; formLatitude: any; formLongitude: any; formDescription: any; formZoneId: any; formCommissionRate: any; formPrepTimeAvg: any; formStatus: any; formIsVerified: any; formIsFeatured: any; formIsBusy: any; formGlobalCategoryIds: any; closeFormModal: any; toggleGlobalCategory: any; handleSaveStore: any } = $props();
+  let { zones, globalCategories, modalOpen, modalMode, savingStore, formBusinessName = $bindable(), formBusinessType = $bindable(), formServiceIds = $bindable(), formPhone = $bindable(), formEmail = $bindable(), formFullAddress = $bindable(), formLatitude = $bindable(), formLongitude = $bindable(), formDescription = $bindable(), formZoneId = $bindable(), formCommissionRate = $bindable(), formPrepTimeAvg = $bindable(), formStatus = $bindable(), formIsVerified = $bindable(), formIsFeatured = $bindable(), formIsBusy = $bindable(), formGlobalCategoryIds = $bindable(), formDrugLicenseNumber = $bindable(""), closeFormModal, toggleGlobalCategory, toggleServiceId, handleSaveStore }: { zones: any; globalCategories: any; modalOpen: any; modalMode: any; savingStore: any; formBusinessName: any; formBusinessType: any; formServiceIds: string[]; formPhone: any; formEmail: any; formFullAddress: any; formLatitude: any; formLongitude: any; formDescription: any; formZoneId: any; formCommissionRate: any; formPrepTimeAvg: any; formStatus: any; formIsVerified: any; formIsFeatured: any; formIsBusy: any; formGlobalCategoryIds: any; formDrugLicenseNumber?: string; closeFormModal: any; toggleGlobalCategory: any; toggleServiceId: (slug: string) => void; handleSaveStore: any } = $props();
+
+  const storeSchema = $derived(getStoreFormSchema(formServiceIds, country.current));
+  const pharmacyField = $derived(storeSchema.find((f) => f.key === "drug_license_number" && f.visible));
 
   let addrSuggestions = $state<PlaceSuggestion[]>([]);
   let searchingAddr = $state(false);
@@ -135,24 +140,56 @@
               />
             </div>
 
-            <div class="space-y-1.5">
-              <label
-                for="store-business-type"
-                class="block text-xs font-bold text-slate-700 dark:text-slate-300"
-              >
-                Business Type <span class="text-rose-500">*</span>
-              </label>
-              <select
-                id="store-business-type"
-                bind:value={formBusinessType}
-                required
-                class="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]"
-              >
-                {#each BUSINESS_TYPES as bt}
-                  <option value={bt.value}>{bt.label} ({bt.value})</option>
+            <div class="space-y-1.5 sm:col-span-2">
+              <div class="flex items-center justify-between gap-2">
+                <span class="block text-xs font-bold text-slate-700 dark:text-slate-300">
+                  Services Offered <span class="text-rose-500">*</span>
+                </span>
+                <span class="text-[10px] text-slate-400 dark:text-slate-500">
+                  Primary: <span class="font-bold">{formBusinessType}</span>
+                </span>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                {#each BUSINESS_TYPES as bt (bt.value)}
+                  {@const selected = formServiceIds.includes(bt.value)}
+                  <button
+                    type="button"
+                    onclick={() => toggleServiceId(bt.value)}
+                    aria-pressed={selected}
+                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer {selected
+                      ? 'bg-[#5B4DFF] text-white border-[#5B4DFF] shadow-xs'
+                      : 'bg-slate-50 dark:bg-slate-950 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-[#5B4DFF]/50'}"
+                  >
+                    {#if selected}<Check class="w-3.5 h-3.5" />{/if}
+                    <span>{bt.label}</span>
+                  </button>
                 {/each}
-              </select>
+              </div>
+              <p class="text-[10px] text-slate-400 dark:text-slate-500">
+                A Superstore can offer more than one — e.g. Grocery + Pharmacy. The first selected becomes the primary business type.
+              </p>
             </div>
+
+            {#if pharmacyField}
+              <div class="space-y-1.5 sm:col-span-2">
+                <label
+                  for="store-drug-license"
+                  class="flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-slate-300"
+                >
+                  <Pill class="w-3.5 h-3.5 text-emerald-600" />
+                  {pharmacyField.labelEn}
+                  {#if pharmacyField.required}<span class="text-rose-500">*</span>{/if}
+                </label>
+                <input
+                  id="store-drug-license"
+                  type="text"
+                  required={pharmacyField.required}
+                  bind:value={formDrugLicenseNumber}
+                  placeholder="e.g. DL-2024-000123"
+                  class="w-full h-10 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white placeholder:text-slate-400 text-sm focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]"
+                />
+              </div>
+            {/if}
 
             <div class="space-y-1.5">
               <label

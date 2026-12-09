@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { i18n, formatNumber, t } from '$lib/i18n/index.svelte.js';
+	import { country } from '$lib/stores/country.svelte';
 	import * as Dialog from '$lib/components/ui/dialog/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { ZoneStudioStore } from './_lib/zones-store.svelte';
@@ -76,9 +77,16 @@
 				<MapPin class="h-4 w-4" />
 			</span>
 			<div>
-				<h1 class="text-sm font-bold leading-tight text-slate-900 sm:text-base dark:text-white">
-					{t('ui_visual_zone_studio')}
-				</h1>
+				<div class="flex items-center gap-1.5">
+					<h1 class="text-sm font-bold leading-tight text-slate-900 sm:text-base dark:text-white">
+						{t('ui_visual_zone_studio')}
+					</h1>
+					{#if country.code}
+						<span class="rounded-md bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400">
+							{country.code}
+						</span>
+					{/if}
+				</div>
 				<p class="hidden text-[11px] text-slate-500 sm:block dark:text-slate-400">
 					{t('ui_zones_active_draw_reshape_boundaries_visua', { p0: store.zones.length, p1: activeCount })}
 				</p>

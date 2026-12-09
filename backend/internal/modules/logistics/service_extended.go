@@ -529,8 +529,8 @@ func (s *logisticsService) ListOnboardingApplications(ctx context.Context, statu
 	return s.repo.ListOnboardingApplications(ctx, statusFilter, limit, offset)
 }
 
-func (s *logisticsService) ListActiveCities(ctx context.Context) ([]models.City, error) {
-	return s.repo.ListActiveCities(ctx)
+func (s *logisticsService) ListActiveCities(ctx context.Context, countryID *uuid.UUID) ([]models.City, error) {
+	return s.repo.ListActiveCities(ctx, countryID)
 }
 
 func (s *logisticsService) ReviewOnboarding(ctx context.Context, reviewerID uuid.UUID, req *ReviewOnboardingRequest) error {

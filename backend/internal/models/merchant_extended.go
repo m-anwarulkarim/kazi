@@ -51,6 +51,16 @@ type MerchantPromotion struct {
 	EndsAt        time.Time `gorm:"not null" json:"ends_at"`
 	IsActive      bool      `gorm:"default:true" json:"is_active"`
 	CreatedAt     time.Time `gorm:"default:now()" json:"created_at"`
+
+	// Geo/catalog scoping (migration 000141), backfilled from the owning merchant.
+	CountryID  *uuid.UUID `gorm:"type:uuid" json:"country_id,omitempty"`
+	ZoneID     *uuid.UUID `gorm:"type:uuid" json:"zone_id,omitempty"`
+	VerticalID *uuid.UUID `gorm:"type:uuid" json:"vertical_id,omitempty"`
+
+	Merchant *Merchant `gorm:"foreignKey:MerchantID" json:"merchant,omitempty"`
+	Country  *Country  `gorm:"foreignKey:CountryID" json:"country,omitempty"`
+	Zone     *Zone     `gorm:"foreignKey:ZoneID" json:"zone,omitempty"`
+	Vertical *Vertical `gorm:"foreignKey:VerticalID" json:"vertical,omitempty"`
 }
 
 func (MerchantPromotion) TableName() string { return "merchant_promotions" }

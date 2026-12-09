@@ -65,6 +65,13 @@
 
 	// Summary
 	let isPharmacy = $derived(merchantStore.merchant?.business_type === 'pharmacy');
+	// Grocery/Retail/Fashion/Electronics stores aren't Food or Pharmacy, so the "Dish"/"Medicine"
+	// wording is wrong for them too — fall back to the shared vertical terminology (e.g.
+	// "Product"/"Add Product") rather than leaving every non-food, non-pharmacy store seeing
+	// food-forward copy. Bangla strings for this generalized case aren't translated yet (tracked
+	// as a follow-up); Food and Pharmacy keep their existing, fully-localized strings unchanged.
+	let isGenericRetail = $derived(merchantStore.isRetailOrGrocery && !isPharmacy);
+	let terms = $derived(merchantStore.terminology);
 	let realCategories = $derived(categories.filter((c) => c.id !== UNCATEGORIZED_ID));
 	let totalDishes = $derived(items.length);
 	let inStockCount = $derived(items.filter((i) => i.is_available).length);
@@ -307,7 +314,7 @@
 				onclick={() => goto('/merchant/menu/new')}
 				class="rounded-xl bg-[#5B4DFF] hover:bg-[#4838F5] text-white h-9 gap-1.5 text-xs font-bold cursor-pointer"
 			>
-				<Plus class="w-4 h-4" /> {isPharmacy ? (t('ui_add_new_medicine')) : t('p4_add_new_dish')}
+				<Plus class="w-4 h-4" /> {isPharmacy ? t('ui_add_new_medicine') : isGenericRetail ? terms.addItemLabel : t('p4_add_new_dish')}
 			</Button>
 			<Button
 				variant="outline"
@@ -328,7 +335,7 @@
 	<div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
 		<div class="bg-white rounded-2xl border border-slate-200/80 p-4 flex items-center justify-between shadow-xs">
 			<div>
-				<p class="text-[11px] font-bold text-slate-500">{isPharmacy ? (t('ui_total_medicines')) : t('p4_total_dishes')}</p>
+				<p class="text-[11px] font-bold text-slate-500">{isPharmacy ? t('ui_total_medicines') : isGenericRetail ? `Total ${terms.itemPlural}` : t('p4_total_dishes')}</p>
 				<p class="text-2xl font-black text-slate-900 font-mono mt-0.5">{totalDishes}</p>
 			</div>
 			<div class="w-10 h-10 rounded-xl bg-violet-50 text-[#5B4DFF] flex items-center justify-center">
@@ -438,7 +445,7 @@
 	{:else if items.length === 0}
 		<div class="p-16 rounded-2xl border border-slate-200/80 bg-white text-center space-y-4 shadow-xs">
 			<UtensilsCrossed class="w-12 h-12 text-slate-300 mx-auto" />
-			<p class="text-base font-bold text-slate-800">{t('p4_no_dishes_found')}</p>
+			<p class="text-base font-bold text-slate-800">{isGenericRetail ? `No ${terms.itemPlural.toLowerCase()} found` : t('p4_no_dishes_found')}</p>
 			<p class="text-xs text-slate-500">{t('p4_create_a_category_first_then_add')}</p>
 			<div class="flex justify-center gap-2">
 				<Button
@@ -454,7 +461,7 @@
 					onclick={() => goto('/merchant/menu/new')}
 					class="rounded-xl bg-[#5B4DFF] hover:bg-[#4838F5] text-white text-xs font-bold cursor-pointer"
 				>
-					{t('p4_new_dish')}
+					{isGenericRetail ? terms.addItemLabel : t('p4_new_dish')}
 				</Button>
 			</div>
 		</div>

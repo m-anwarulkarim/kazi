@@ -239,7 +239,7 @@ func (s *logisticsService) AcceptEmergencyHandover(ctx context.Context, claiming
 }
 
 // ListAvailableEmergencyRescues lists active broadcast handovers nearby for on-duty riders.
-func (s *logisticsService) ListAvailableEmergencyRescues(ctx context.Context, driverID uuid.UUID, lat, lng float64) ([]EmergencyRescueDTO, error) {
+func (s *logisticsService) ListAvailableEmergencyRescues(ctx context.Context, driverID uuid.UUID, countryID *uuid.UUID, lat, lng float64) ([]EmergencyRescueDTO, error) {
 	if lat == 0 && lng == 0 {
 		var drv models.Driver
 		if err := s.db.WithContext(ctx).First(&drv, "id = ?", driverID).Error; err == nil {
@@ -250,7 +250,7 @@ func (s *logisticsService) ListAvailableEmergencyRescues(ctx context.Context, dr
 		}
 	}
 
-	return s.repo.ListAvailableEmergencyRescues(ctx, lat, lng, 12.0, 20)
+	return s.repo.ListAvailableEmergencyRescues(ctx, countryID, lat, lng, 12.0, 20)
 }
 
 // CancelEmergencyHandover allows the original driver to cancel an active handover request.

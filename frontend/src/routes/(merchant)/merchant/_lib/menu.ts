@@ -209,6 +209,9 @@ export interface ProductFormState {
 	shelf_life_days: number | '';
 	global_price: number | '';
 	global_currency: string;
+	/** Which service (by slug, e.g. "grocery"/"pharmacy") this product belongs to, for a
+	 * multi-service Superstore. Empty/undefined = inherit the store's primary service. */
+	service_slug?: string;
 }
 
 export function detectDietaryType(tags: string[]): DietaryType {
@@ -276,7 +279,10 @@ export function productToForm(item: MenuItem): ProductFormState {
 		shipping_category: (item as any).shipping_category || 'dry',
 		shelf_life_days: (item as any).shelf_life_days ?? '',
 		global_price: (item as any).global_price ? Math.round(Number((item as any).global_price) / 100) : '',
-		global_currency: (item as any).global_currency || 'USD'
+		global_currency: (item as any).global_currency || 'USD',
+		// Left unset on edit (rather than guessed) so an untouched selector never overwrites
+		// whatever service this product is already assigned to server-side.
+		service_slug: ''
 	};
 }
 
@@ -307,6 +313,10 @@ export function buildProductPayload(form: ProductFormState): PayloadResult {
 
 	if (form.category_id && form.category_id !== UNCATEGORIZED_ID) {
 		payload.category_id = form.category_id;
+	}
+
+	if (form.service_slug) {
+		payload.service_slug = form.service_slug;
 	}
 
 	if (form.compare_at_price !== '' && form.compare_at_price !== null) {

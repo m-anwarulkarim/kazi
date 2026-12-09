@@ -10,6 +10,14 @@
  */
 import { api } from '$lib/api';
 import { toNum } from './format';
+import { country } from '$lib/stores/country.svelte';
+import {
+	FOOD_SERVICE_SLUGS,
+	PHARMACY_SERVICE_SLUGS,
+	GROCERY_RETAIL_SERVICE_SLUGS,
+	getVerticalTerminology,
+	type VerticalTerminology
+} from '$lib/config/vertical-form-schemas';
 
 export type StaffRole = 'owner' | 'manager' | 'cashier' | 'kitchen' | 'staff';
 
@@ -37,6 +45,19 @@ export interface MerchantProfile {
 	enabled_features?: string[];
 	disabled_features?: string[];
 	staff_role: StaffRole;
+
+	// Multi-country & multi-service fields (Phase 4). All optional: an older backend response
+	// that omits them just means these derived getters fall back to single-business_type logic.
+	country_id?: string;
+	country_code?: string;
+	zone_id?: string;
+	lat?: number;
+	lng?: number;
+	delivery_radius_km?: number;
+	vertical_id?: string;
+	service_id?: string;
+	/** every service this store offers (merchant_services); business_type's slug always included */
+	service_ids?: string[];
 }
 
 /** Portal sections that can be hidden per staff role. */
@@ -130,6 +151,29 @@ class MerchantStore {
 		return this.profile?.status === 'pending';
 	}
 
+	/** Every service this store offers, falling back to the single business_type for stores the
+	 * backend hasn't attached merchant_services to yet. */
+	get serviceSlugs(): string[] {
+		if (this.profile?.service_ids?.length) return this.profile.service_ids;
+		return this.profile?.business_type ? [this.profile.business_type] : [];
+	}
+
+	get isFoodStore(): boolean {
+		return this.serviceSlugs.some((s) => FOOD_SERVICE_SLUGS.has(s));
+	}
+
+	get isPharmacy(): boolean {
+		return this.serviceSlugs.some((s) => PHARMACY_SERVICE_SLUGS.has(s));
+	}
+
+	get isRetailOrGrocery(): boolean {
+		return this.serviceSlugs.some((s) => GROCERY_RETAIL_SERVICE_SLUGS.has(s));
+	}
+
+	get terminology(): VerticalTerminology {
+		return getVerticalTerminology(this.serviceSlugs);
+	}
+
 	canAccess(feature: Feature): boolean {
 		return ROLE_FEATURES[this.role].includes(feature);
 	}
@@ -165,9 +209,27 @@ class MerchantStore {
 						pharmacy_code: d.pharmacy_code ? String(d.pharmacy_code) : undefined,
 						enabled_features: Array.isArray(d.enabled_features) ? d.enabled_features : undefined,
 						disabled_features: Array.isArray(d.disabled_features) ? d.disabled_features : undefined,
-						staff_role: normalizeStaffRole(d.access_role ?? d.staff_role ?? d.my_role)
+						staff_role: normalizeStaffRole(d.access_role ?? d.staff_role ?? d.my_role),
+						country_id: d.country_id ? String(d.country_id) : undefined,
+						country_code: d.country_code ? String(d.country_code).toUpperCase() : undefined,
+						zone_id: d.zone_id ? String(d.zone_id) : undefined,
+						lat: typeof d.lat === 'number' ? d.lat : undefined,
+						lng: typeof d.lng === 'number' ? d.lng : undefined,
+						delivery_radius_km: typeof d.delivery_radius_km === 'number' ? d.delivery_radius_km : undefined,
+						vertical_id: d.vertical_id ? String(d.vertical_id) : undefined,
+						service_id: d.service_id ? String(d.service_id) : undefined,
+						service_ids: Array.isArray(d.service_ids) ? d.service_ids.map(String) : undefined
 					};
 					this.error = '';
+					// Lock the active country context so currency, tax labels, distance units and
+					// phone prefixes everywhere in the Merchant Panel reflect THIS store's country,
+					// not whatever the browser guessed - zero hardcoded BDT/৳/+880 from here on.
+					if (this.profile.country_code) {
+						const code = this.profile.country_code;
+						// init() is safe to call again (it just re-populates country.countries);
+						// select() alone can silently no-op if the catalog has not loaded yet.
+						void country.init().then(() => country.select(code));
+					}
 				}
 				this.loaded = true;
 				return this.profile;

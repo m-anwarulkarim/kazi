@@ -1,6 +1,8 @@
 import { Banknote, Bike, Bus, Car, CreditCard, Crown, Smartphone, Wallet, Radio, ShieldCheck, MapPin, CheckCircle2, Baby, Sparkles, Plane, Clock } from "lucide-svelte";
 import { isValidCoordinate } from "$lib/utils/geo";
-import { i18n, formatPrice, t } from "$lib/i18n/index.svelte";
+import { t } from "$lib/i18n/index.svelte";
+import { country } from "$lib/stores/country.svelte";
+import { formatCurrency } from "$lib/utils/formatters";
 
 export interface RidePreset {
 	label: string;
@@ -165,9 +167,10 @@ export function isInsideBangladesh(lat?: number | null, lng?: number | null): bo
 }
 
 
+/** @deprecated name is legacy; actually formats minor units in the active country's own currency (never hardcoded BDT). */
 export function formatBDT(paisa?: number): string {
 	const val = Number.isFinite(paisa) ? (paisa as number) : 0;
-	return formatPrice(Math.round(val / 100).toLocaleString(i18n.intlLocale));
+	return formatCurrency(val, country.current, { isMinorUnits: true });
 }
 
 export function stepIndex(status?: string): number {

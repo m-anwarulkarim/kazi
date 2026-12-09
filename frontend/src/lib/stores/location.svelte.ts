@@ -1,6 +1,8 @@
+import { browser } from '$app/env';
 import { api } from '$lib/api';
 import { t } from '$lib/i18n/index.svelte.js';
 import { country } from '$lib/stores/country.svelte';
+import { getMapDefaults } from '$lib/utils/formatters';
 
 export interface SavedAddress {
 	id: string;
@@ -40,13 +42,13 @@ export interface PlaceSuggestion {
 	countryCode?: string;
 }
 
-// Map centre used only until the customer picks a place or allows GPS.
-const DEFAULT_CENTER = { lat: 23.8103, lng: 90.4125, name: 'Dhaka', code: 'BD', countryName: 'Bangladesh' };
-const COUNTRY_CENTERS: Record<string, { lat: number; lng: number; name: string; code: string; countryName: string }> = {
-	BD: DEFAULT_CENTER,
-	GB: { lat: 51.5074, lng: -0.1278, name: 'London', code: 'GB', countryName: 'United Kingdom' },
-	US: { lat: 40.7128, lng: -74.006, name: 'New York', code: 'US', countryName: 'United States' }
-};
+/** Map centre used only until the customer picks a place or allows GPS: the active country's own default_lat/default_lng, never a hardcoded city. */
+function centerForCountry(code?: string): { lat: number; lng: number; name: string; code: string; countryName: string } {
+	const cfg = code ? country.countries.find((c) => c.code === code) : undefined;
+	const active = cfg ?? country.current;
+	const { lat, lng } = getMapDefaults(active);
+	return { lat, lng, name: active.name, code: active.code, countryName: active.name };
+}
 const BARE_COUNTRY_NAMES = new Set([
 	'bangladesh',
 	'united kingdom',
@@ -59,22 +61,20 @@ const BARE_COUNTRY_NAMES = new Set([
 function isBareCountryName(name: string | undefined | null): boolean {
 	return !!name && BARE_COUNTRY_NAMES.has(name.trim().toLowerCase());
 }
+/**
+ * Initial map centre before any real place or GPS fix is known. Country/locale/timezone
+ * guessing itself lives only in `country.svelte.ts` (`guessCountryCode`); here we just read
+ * whichever country that guess (or a saved `kazi_country` choice) already resolved to and
+ * take its `default_lat`/`default_lng` — never a separately duplicated city list.
+ */
 function initialCenter(): { lat: number; lng: number; name: string; code: string; countryName: string } {
 	try {
-		if (typeof localStorage !== 'undefined') {
-			const c = localStorage.getItem('kazi_country');
-			if (c && COUNTRY_CENTERS[c]) return COUNTRY_CENTERS[c];
+		if (browser) {
+			const saved = localStorage.getItem('kazi_country');
+			if (saved) return centerForCountry(saved);
 		}
-		const lang = typeof navigator !== 'undefined' ? navigator.language : '';
-		const regionMatch = lang.match(/-([A-Z]{2})$/);
-		if (regionMatch && COUNTRY_CENTERS[regionMatch[1]]) {
-			return COUNTRY_CENTERS[regionMatch[1]];
-		}
-		const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-		if (tz === 'Europe/London') return COUNTRY_CENTERS.GB;
-		if (tz?.startsWith('America/')) return COUNTRY_CENTERS.US;
 	} catch {}
-	return DEFAULT_CENTER;
+	return centerForCountry();
 }
 
 const STORAGE_KEY = 'kazi_user_location';
@@ -189,6 +189,10 @@ class LocationStore {
 	countryCode = $state<string>(this.bootCenter.code);
 	/** Country name detected from the delivery location. */
 	countryName = $state<string>(this.bootCenter.countryName);
+	/** Zone the current lat/lng resolved to server-side (via `GeoContextMiddleware`), if any. */
+	zoneId = $state<string | null>(null);
+	/** The active country's backend id (derives from the country store; empty until it's loaded). */
+	countryId = $derived(country.countryId);
 	isLocating = $state<boolean>(false);
 	/** True once a real place is known (GPS or chosen by the customer). */
 	locationDetected = $state<boolean>(false);
@@ -201,7 +205,7 @@ class LocationStore {
 	private locateGeneration = 0;
 
 	constructor() {
-		if (typeof window === 'undefined') return;
+		if (!browser) return;
 		country.onChange((code, explicit) => this.syncFromCountry(code, explicit));
 		try {
 			const rawRecent = localStorage.getItem(RECENT_STORAGE_KEY);
@@ -229,9 +233,10 @@ class LocationStore {
 				this.countryCode = String(data.countryCode).toUpperCase();
 			}
 			if (data.countryName) this.countryName = data.countryName;
+			if (typeof data.zoneId === 'string') this.zoneId = data.zoneId;
 			this.manuallySelected = data.manual === true;
 			if (isBareCountryName(this.areaName)) {
-				const fallbackCenter = COUNTRY_CENTERS[this.countryCode] || this.bootCenter;
+				const fallbackCenter = this.countryCode ? centerForCountry(this.countryCode) : this.bootCenter;
 				this.areaName = fallbackCenter.name;
 				if (isBareCountryName(this.address)) this.address = fallbackCenter.name;
 			}
@@ -248,10 +253,15 @@ class LocationStore {
 		}
 	}
 
-	/** Keeps the delivery location aligned when the active country changes via IP detection or the country switcher. */
+	/**
+	 * Keeps the delivery location aligned when the active country changes via IP detection or
+	 * the country switcher. Always resets `lat`/`lng` (to the new country's own default centre)
+	 * and `zoneId` on a genuine switch, so a stale old-country coordinate or zone is never sent
+	 * as the new country's `X-Lat`/`X-Lng`/`X-Zone-ID`.
+	 */
 	syncFromCountry(code: string, explicit = false) {
-		const center = COUNTRY_CENTERS[code];
-		if (!center) return;
+		if (!country.countries.some((c) => c.code === code)) return;
+		const center = centerForCountry(code);
 		if (explicit) {
 			if (this.countryCode === code && this.locationDetected && !isBareCountryName(this.areaName)) return;
 		} else {
@@ -274,13 +284,14 @@ class LocationStore {
 		this.areaName = center.name;
 		this.countryCode = center.code;
 		this.countryName = center.countryName;
+		this.zoneId = null;
 		this.locationDetected = false;
 		this.manuallySelected = false;
 		this.persist();
 	}
 
 	private persist() {
-		if (typeof window === 'undefined') return;
+		if (!browser) return;
 		try {
 			localStorage.setItem(
 				STORAGE_KEY,
@@ -291,6 +302,7 @@ class LocationStore {
 					areaName: this.areaName,
 					countryCode: this.countryCode,
 					countryName: this.countryName,
+					zoneId: this.zoneId,
 					manual: this.manuallySelected,
 					savedAddresses: this.savedAddresses.filter((a) => !a.id.startsWith('srv_'))
 				})
@@ -316,7 +328,10 @@ class LocationStore {
 		const normalizedCc = countryCode ? countryCode.toUpperCase() : undefined;
 		let nextArea = (areaName || this.extractAreaFromAddress(this.address)).trim();
 		if (isBareCountryName(nextArea)) {
-			nextArea = this.extractAreaFromAddress(this.address) || (normalizedCc && COUNTRY_CENTERS[normalizedCc]?.name) || nextArea;
+			nextArea =
+				this.extractAreaFromAddress(this.address) ||
+				(normalizedCc && country.countries.some((c) => c.code === normalizedCc) ? centerForCountry(normalizedCc).name : '') ||
+				nextArea;
 		}
 		this.areaName = nextArea;
 		if (normalizedCc) {
@@ -346,7 +361,7 @@ class LocationStore {
 	}
 
 	private persistRecent() {
-		if (typeof window === 'undefined') return;
+		if (!browser) return;
 		try {
 			localStorage.setItem(RECENT_STORAGE_KEY, JSON.stringify(this.recentAddresses.slice(0, MAX_RECENT_ADDRESSES)));
 		} catch (e) {
@@ -630,9 +645,46 @@ class LocationStore {
 		}
 		return unique.slice(0, 8);
 	}
+
+	/**
+	 * Geo headers the `ApiClient` attaches to every request (see `$lib/api`'s
+	 * `setGeoHeaderProvider`), mirroring the backend's `GeoContextMiddleware` priority:
+	 * country id/code first, then zone, then raw coordinates. Empty/unknown values are
+	 * omitted entirely rather than sent as blank headers.
+	 */
+	getGeoHeaders(): Record<string, string> {
+		const headers: Record<string, string> = {};
+		// Super-admin-only "All Countries" view (AdminCountrySwitcher): skip the
+		// normal country headers entirely and send the sentinel GeoContextMiddleware
+		// treats as a cross-country request. Harmless for any other role — the
+		// backend silently falls back to normal resolution for non-super_admin.
+		if (country.isGlobalView) {
+			headers['X-Country-ID'] = 'all';
+			return headers;
+		}
+		if (this.countryId) headers['X-Country-ID'] = this.countryId;
+		if (country.code) headers['X-Country-Code'] = country.code;
+		if (this.zoneId) headers['X-Zone-ID'] = this.zoneId;
+		if (Number.isFinite(this.lat) && Number.isFinite(this.lng)) {
+			headers['X-Lat'] = String(this.lat);
+			headers['X-Lng'] = String(this.lng);
+		}
+		return headers;
+	}
 }
 
 export const userLocation = new LocationStore();
+
+/** Lightweight standalone export, per the shared geo-header contract; delegates to the store. */
+export function getGeoHeaders(): Record<string, string> {
+	return userLocation.getGeoHeaders();
+}
+
+// Registered once, here (not in api.ts), so api.ts never has to import the stores directly —
+// avoids a circular import between api.ts <-> country.svelte.ts <-> location.svelte.ts.
+if (browser) {
+	api.setGeoHeaderProvider(() => userLocation.getGeoHeaders());
+}
 
 /** @deprecated Service areas are no longer hardcoded; kept so older imports still compile. */
 export interface HubLocation {

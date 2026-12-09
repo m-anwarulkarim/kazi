@@ -231,6 +231,20 @@ type Campaign struct {
 	CreatedBy      *uuid.UUID  `gorm:"type:uuid" json:"created_by,omitempty"`
 	CreatedAt      time.Time   `gorm:"default:now()" json:"created_at"`
 	UpdatedAt      time.Time   `gorm:"default:now()" json:"updated_at"`
+
+	// Geo/catalog scoping (migration 000141). Distinct from the pre-existing
+	// ZoneIDs JSONB array above, which targets multiple zones; these are the
+	// campaign's single primary country/zone/vertical/service, used for indexed
+	// filtering and reporting.
+	CountryID  *uuid.UUID `gorm:"type:uuid" json:"country_id,omitempty"`
+	ZoneID     *uuid.UUID `gorm:"type:uuid" json:"zone_id,omitempty"`
+	VerticalID *uuid.UUID `gorm:"type:uuid" json:"vertical_id,omitempty"`
+	ServiceID  *uuid.UUID `gorm:"type:uuid" json:"service_id,omitempty"`
+
+	Country  *models.Country  `gorm:"foreignKey:CountryID" json:"country,omitempty"`
+	Zone     *models.Zone     `gorm:"foreignKey:ZoneID" json:"zone,omitempty"`
+	Vertical *models.Vertical `gorm:"foreignKey:VerticalID" json:"vertical,omitempty"`
+	Service  *models.Service  `gorm:"foreignKey:ServiceID" json:"service,omitempty"`
 }
 
 func (Campaign) TableName() string { return "campaigns" }

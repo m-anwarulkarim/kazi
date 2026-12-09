@@ -73,8 +73,13 @@ type ProductAddonInput struct {
 }
 
 type CreateProductRequest struct {
-	MerchantID     uuid.UUID  `json:"merchant_id,omitempty"`
-	CategoryID     *uuid.UUID `json:"category_id,omitempty"`
+	MerchantID uuid.UUID  `json:"merchant_id,omitempty"`
+	CategoryID *uuid.UUID `json:"category_id,omitempty"`
+	// ServiceSlug: for a multi-service Superstore, which of its services (by slug, e.g.
+	// "grocery"/"pharmacy" - the same slugs the frontend already works with everywhere else) this
+	// product belongs to. Empty means "inherit the store's primary service" (resolved in the
+	// service layer), so single-service stores never need to send this.
+	ServiceSlug    string     `json:"service_slug,omitempty"`
 	Name           string     `json:"name" validate:"required,min=2,max=200"`
 	ShortName      string     `json:"short_name,omitempty" validate:"max=60"`
 	Description    string     `json:"description,omitempty"`
@@ -106,6 +111,7 @@ type UpdateItemAvailabilityRequest struct {
 
 type UpdateProductRequest struct {
 	CategoryID     *uuid.UUID `json:"category_id,omitempty"`
+	ServiceSlug    *string    `json:"service_slug,omitempty"`
 	Name           *string    `json:"name,omitempty"`
 	NameBn         *string    `json:"name_bn,omitempty"`
 	ShortName      *string    `json:"short_name,omitempty"`

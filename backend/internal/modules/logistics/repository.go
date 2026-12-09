@@ -53,7 +53,7 @@ type LogisticsRepository interface {
 	ListPendingOnboardings(ctx context.Context, limit, offset int) ([]models.DriverOnboardingApplication, int64, error)
 	ListOnboardingApplications(ctx context.Context, statusFilter string, limit, offset int) ([]models.DriverOnboardingApplication, int64, error)
 	ApproveOnboarding(ctx context.Context, appID, reviewerID uuid.UUID, force bool, reason string, nidVerified bool) error
-	ListActiveCities(ctx context.Context) ([]models.City, error)
+	ListActiveCities(ctx context.Context, countryID *uuid.UUID) ([]models.City, error)
 
 	// SOS
 	CreateSOSEvent(ctx context.Context, sos *models.DriverSOSEvent) error
@@ -68,7 +68,7 @@ type LogisticsRepository interface {
 	GetEmergencyHandoverByID(ctx context.Context, id uuid.UUID) (*models.EmergencyOrderHandover, error)
 	GetActiveHandoverByOrderID(ctx context.Context, orderID uuid.UUID) (*models.EmergencyOrderHandover, error)
 	GetActiveHandoverByPIN(ctx context.Context, pin string) (*models.EmergencyOrderHandover, error)
-	ListAvailableEmergencyRescues(ctx context.Context, lat, lng float64, radiusKm float64, limit int) ([]EmergencyRescueDTO, error)
+	ListAvailableEmergencyRescues(ctx context.Context, countryID *uuid.UUID, lat, lng float64, radiusKm float64, limit int) ([]EmergencyRescueDTO, error)
 	ExecuteEmergencyHandover(ctx context.Context, handoverID, newDriverID uuid.UUID) (*models.Order, error)
 	CancelEmergencyHandover(ctx context.Context, handoverID, driverID uuid.UUID) error
 

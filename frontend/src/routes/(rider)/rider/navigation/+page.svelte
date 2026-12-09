@@ -573,7 +573,7 @@
 					<CardContent class="p-3.5">
 						<p class="text-[11px] text-slate-500 font-semibold">{t('route_distance_136')}</p>
 						<p class="text-xl font-black text-slate-900 font-mono">
-							{liveEta ? liveEta.distanceText : `${formatNumber((eta.road_distance_km ?? 0).toFixed(1))} ${t('km')}`}
+							{liveEta ? liveEta.distanceText : formatDistanceLabel(eta.road_distance_km ?? 0)}
 						</p>
 					</CardContent>
 				</Card>

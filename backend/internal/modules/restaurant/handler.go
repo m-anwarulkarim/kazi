@@ -18,6 +18,7 @@ import (
 	"github.com/kazi/delivery-platform/internal/shared/response"
 	"github.com/kazi/delivery-platform/internal/shared/validator"
 	"github.com/redis/go-redis/v9"
+	"gorm.io/gorm"
 )
 
 type RestaurantHandler struct {
@@ -89,6 +90,13 @@ type MyRestaurant struct {
 	AccessRole       string   `json:"access_role"` // owner | manager | cashier | kitchen | staff
 	EnabledFeatures  []string `json:"enabled_features,omitempty"`
 	DisabledFeatures []string `json:"disabled_features,omitempty"`
+	// CountryCode is resolved from Merchant.CountryID so the frontend can lock the active
+	// country context (country.select) without a second round trip.
+	CountryCode string `json:"country_code,omitempty"`
+	// ServiceSlugs lists every service this store offers (merchant_services), e.g. a Superstore
+	// offering both "grocery" and "pharmacy"; BusinessType stays the single primary one and is
+	// always included here too (see admin's identical convention in catalog_stores.go).
+	ServiceSlugs []string `json:"service_ids,omitempty"`
 }
 
 func (h *RestaurantHandler) GetMyRestaurant(w http.ResponseWriter, r *http.Request) {
@@ -125,12 +133,50 @@ func (h *RestaurantHandler) GetMyRestaurant(w http.ResponseWriter, r *http.Reque
 	ensurePharmacyCode(r.Context(), h.service.GetDB(), merchant)
 
 	enabled, disabled := resolveFeatureFlags(h.service.GetDB(), r.Context(), merchant.ID, merchant.BusinessType)
+	countryCode, serviceSlugs := resolveMerchantCountryAndServices(r.Context(), h.service.GetDB(), merchant)
 	response.Success(w, http.StatusOK, "My restaurant", MyRestaurant{
 		Merchant:         *merchant,
 		AccessRole:       access.Role,
 		EnabledFeatures:  enabled,
 		DisabledFeatures: disabled,
+		CountryCode:      countryCode,
+		ServiceSlugs:     serviceSlugs,
 	})
+}
+
+// resolveMerchantCountryAndServices looks up the merchant's country code (from Merchant.CountryID)
+// and every service it offers (merchant_services, primary business_type always included first).
+// Best-effort: a lookup failure just omits that field rather than failing the whole response.
+func resolveMerchantCountryAndServices(ctx context.Context, db *gorm.DB, merchant *models.Merchant) (string, []string) {
+	if db == nil || merchant == nil {
+		return "", nil
+	}
+	var countryCode string
+	if merchant.CountryID != nil && *merchant.CountryID != uuid.Nil {
+		_ = db.WithContext(ctx).Raw(`SELECT code FROM countries WHERE id = ?`, *merchant.CountryID).Scan(&countryCode).Error
+	}
+
+	var slugs []string
+	_ = db.WithContext(ctx).Raw(`
+		SELECT s.slug FROM merchant_services ms
+		JOIN services s ON s.id = ms.service_id
+		WHERE ms.merchant_id = ?
+		ORDER BY ms.is_primary DESC, s.sort_order ASC
+	`, merchant.ID).Scan(&slugs).Error
+
+	if merchant.BusinessType != nil && *merchant.BusinessType != "" {
+		found := false
+		for _, s := range slugs {
+			if s == *merchant.BusinessType {
+				found = true
+				break
+			}
+		}
+		if !found {
+			slugs = append([]string{*merchant.BusinessType}, slugs...)
+		}
+	}
+	return countryCode, slugs
 }
 
 func (h *RestaurantHandler) GetRestaurants(w http.ResponseWriter, r *http.Request) {
@@ -737,7 +783,7 @@ func (h *RestaurantHandler) SearchMerchants(w http.ResponseWriter, r *http.Reque
 	lat, _ := strconv.ParseFloat(r.URL.Query().Get("lat"), 64)
 	lng, _ := strconv.ParseFloat(r.URL.Query().Get("lng"), 64)
 
-	result, err := h.service.SearchMerchants(r.Context(), q, limit, offset, lat, lng)
+	result, err := h.service.SearchMerchants(withSearchGeo(r.Context(), r), q, limit, offset, lat, lng)
 	if err != nil {
 		restoFixFail(w, "SearchMerchants", err, http.StatusInternalServerError)
 		return
@@ -765,7 +811,7 @@ func (h *RestaurantHandler) SearchProducts(w http.ResponseWriter, r *http.Reques
 	lat, _ := strconv.ParseFloat(r.URL.Query().Get("lat"), 64)
 	lng, _ := strconv.ParseFloat(r.URL.Query().Get("lng"), 64)
 
-	result, err := h.service.SearchProducts(r.Context(), q, merchantID, limit, offset, lat, lng)
+	result, err := h.service.SearchProducts(withSearchGeo(r.Context(), r), q, merchantID, limit, offset, lat, lng)
 	if err != nil {
 		restoFixFail(w, "SearchProducts", err, http.StatusInternalServerError)
 		return
@@ -793,7 +839,7 @@ func (h *RestaurantHandler) GetTrending(w http.ResponseWriter, r *http.Request) 
 		response.Error(w, http.StatusNotImplemented, "Trending is not available")
 		return
 	}
-	result, err := svc.Trending(r.Context(), lat, lng, radiusKm, days, limit)
+	result, err := svc.Trending(withSearchGeo(r.Context(), r), lat, lng, radiusKm, days, limit)
 	if err != nil {
 		restoFixFail(w, "GetTrending", err, http.StatusInternalServerError)
 		return
@@ -849,7 +895,7 @@ func (h *RestaurantHandler) SearchByImage(w http.ResponseWriter, r *http.Request
 	}
 
 	imageBase64 := base64.StdEncoding.EncodeToString(imgBytes)
-	result, err := h.service.SearchByImage(r.Context(), imageBase64, mimeType, apiKey, lat, lng)
+	result, err := h.service.SearchByImage(withSearchGeo(r.Context(), r), imageBase64, mimeType, apiKey, lat, lng)
 	if err != nil {
 		restoFixFail(w, "SearchByImage", err, http.StatusInternalServerError)
 		return

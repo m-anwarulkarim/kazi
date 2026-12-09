@@ -9,12 +9,31 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
+	"github.com/kazi/delivery-platform/internal/middleware"
 	"github.com/kazi/delivery-platform/internal/models"
 	"github.com/kazi/delivery-platform/internal/shared/catalogcfg"
 	"github.com/kazi/delivery-platform/internal/shared/response"
 	"github.com/kazi/delivery-platform/internal/shared/validator"
 	"gorm.io/gorm"
 )
+
+// RequiresCuisines reports whether any of the given services belongs to the
+// "food_delivery" vertical — the only vertical where cuisine_ids/cuisines/
+// spice_level are meaningful. Callers (merchant signup, admin store creation)
+// should require cuisine_ids when this is true, and reject or silently drop
+// it otherwise, so a Grocery/Pharmacy/Retail store is never asked for or
+// shown a cuisine picker.
+func RequiresCuisines(ctx context.Context, db *gorm.DB, serviceIDs []uuid.UUID) bool {
+	if db == nil || len(serviceIDs) == 0 {
+		return false
+	}
+	var count int64
+	_ = db.WithContext(ctx).Table("services s").
+		Joins("JOIN verticals v ON v.id = s.vertical_id").
+		Where("s.id IN ? AND v.slug = ?", serviceIDs, "food_delivery").
+		Count(&count).Error
+	return count > 0
+}
 
 // EnsureCatalogTreeAndCuisineSchema guarantees runtime columns and tables from
 // migrations 000115 and 000116 exist even if SQL migrations have not been run manually.
@@ -192,8 +211,15 @@ func (h *RestaurantHandler) GetCuisinesEnhanced(w http.ResponseWriter, r *http.R
 		return
 	}
 
-	where := "COALESCE(mc.is_active, true) = true AND mc.vertical = ?"
-	args := []interface{}{vertical}
+	// Scope by country: a global cuisine (country_id IS NULL, e.g. "Pizza")
+	// is visible everywhere; a country-specific one only in its own market —
+	// see merchant_categories.country_id, migration 000140.
+	geoCountryID := uuid.Nil
+	if gc := middleware.GetGeoContext(r); gc != nil {
+		geoCountryID = gc.CountryID
+	}
+	where := "COALESCE(mc.is_active, true) = true AND mc.vertical = ? AND (mc.country_id IS NULL OR ?::uuid IS NULL OR mc.country_id = ?)"
+	args := []interface{}{vertical, nullableUUID(geoCountryID), nullableUUID(geoCountryID)}
 	childrenCountSQL := `0::bigint AS children_count,`
 	if nestedEnabled {
 		childrenCountSQL = `(SELECT COUNT(*) FROM merchant_categories ch

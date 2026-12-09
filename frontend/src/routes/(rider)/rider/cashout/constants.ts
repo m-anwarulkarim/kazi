@@ -1,5 +1,6 @@
 import { Wallet, Smartphone, Building2 } from 'lucide-svelte';
-import type { MethodConfig } from './types';
+import type { CountryConfig } from '$lib/stores/country.svelte';
+import type { MethodConfig, MethodKey } from './types';
 
 export const METHODS: MethodConfig[] = [
 	{
@@ -79,8 +80,38 @@ export const METHODS: MethodConfig[] = [
 	}
 ];
 
+// Legacy, BD-only fallbacks — kept so any call site that hasn't been updated to the
+// country-aware getters below still compiles, but new code should prefer those.
 export const PRESET_AMOUNTS = [100, 500, 1000, 2000];
 export const BANK_SUGGESTIONS = ['BRAC Bank', 'Dutch-Bangla Bank', 'Islami Bank', 'City Bank', 'EBL'];
+
+const BD_BANK_SUGGESTIONS = BANK_SUGGESTIONS;
+const INTERNATIONAL_BANK_SUGGESTIONS: string[] = [];
+
+/**
+ * Rider payout methods valid for a country: bKash/Nagad/Rocket only exist in BD, so a GB or US
+ * rider must never see them. Falls back to bank + in-app wallet (the one method set every
+ * country supports) when the country config hasn't seeded `rider_payout_methods` yet.
+ */
+export function getPayoutMethodsForCountry(country: CountryConfig | null | undefined): MethodConfig[] {
+	const allowed = country?.config?.rider_payout_methods as MethodKey[] | undefined;
+	if (!allowed || allowed.length === 0) {
+		return METHODS.filter((m) => m.value === 'bank' || m.value === 'wallet');
+	}
+	return METHODS.filter((m) => allowed.includes(m.value));
+}
+
+/** Cashout preset amounts in the country's own major currency unit (taka, pounds, dollars...). */
+export function getCashoutPresetsForCountry(country: CountryConfig | null | undefined): number[] {
+	return country?.config?.cashout_presets && country.config.cashout_presets.length > 0
+		? country.config.cashout_presets
+		: [10, 25, 50, 100];
+}
+
+/** Bank-name autocomplete suggestions: BD has well-known MFS-era banks, elsewhere no default list. */
+export function getBankSuggestionsForCountry(country: CountryConfig | null | undefined): string[] {
+	return (country?.code ?? '') === 'BD' ? BD_BANK_SUGGESTIONS : INTERNATIONAL_BANK_SUGGESTIONS;
+}
 
 export const bnToEnMap: Record<string, string> = {
 	'\u09E6': '0',

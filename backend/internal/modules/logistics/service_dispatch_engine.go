@@ -15,6 +15,7 @@ import (
 	"github.com/kazi/delivery-platform/internal/models"
 	"github.com/kazi/delivery-platform/internal/modules/notification"
 	"github.com/kazi/delivery-platform/internal/modules/order"
+	"github.com/kazi/delivery-platform/internal/money"
 )
 
 // ── Dispatch Offer (Accept / Decline / Timeout) ─────────────────────
@@ -147,8 +148,19 @@ func (s *logisticsService) CalculateDispatchRingTime(
 // waits for accept/decline/timeout. The timeout/reassign loop is driven by
 // a Redis key expiry + a periodic checker (or a goroutine per offer).
 func (s *logisticsService) SmartDispatchWithOffer(ctx context.Context, orderID uuid.UUID, merchantLat, merchantLng float64) (*DispatchOffer, error) {
+	// Resolve the order's own country so candidate search never considers a driver from a
+	// different country (nil when the order predates multi-country tagging or lookup fails --
+	// candidate search then falls back to unscoped, same behavior as before this check existed).
+	var orderCountryID *uuid.UUID
+	if s.db != nil {
+		var cid uuid.UUID
+		if err := s.db.WithContext(ctx).Raw(`SELECT country_id FROM orders WHERE id = ?`, orderID).Scan(&cid).Error; err == nil && cid != uuid.Nil {
+			orderCountryID = &cid
+		}
+	}
+
 	// 1. Find scored candidates (improved scoring)
-	candidates, err := s.FindScoredDispatchCandidates(ctx, merchantLat, merchantLng, 8.0, DispatchMaxCandidates)
+	candidates, err := s.FindScoredDispatchCandidates(ctx, orderCountryID, merchantLat, merchantLng, 8.0, DispatchMaxCandidates)
 	if err != nil || len(candidates) == 0 {
 		// Fallback: try basic nearest-driver
 		return nil, fmt.Errorf("no eligible drivers found within range")
@@ -467,7 +479,7 @@ type ScoredDispatchCandidate struct {
 //   - Acceptance rate: 20% (higher = more reliable)
 //   - Experience (deliveries): 10% (more = better, capped at 500)
 //   - Current load: 10% (fewer active orders = better)
-func (s *logisticsService) FindScoredDispatchCandidates(ctx context.Context, lat, lng, radiusKm float64, limit int) ([]ScoredDispatchCandidate, error) {
+func (s *logisticsService) FindScoredDispatchCandidates(ctx context.Context, countryID *uuid.UUID, lat, lng, radiusKm float64, limit int) ([]ScoredDispatchCandidate, error) {
 	if limit <= 0 {
 		limit = 5
 	}
@@ -522,6 +534,9 @@ func (s *logisticsService) FindScoredDispatchCandidates(ctx context.Context, lat
 		  AND d.is_verified = true
 		  AND d.deleted_at IS NULL
 		  AND d.current_location IS NOT NULL
+		  -- Never offer a rider an order from a different country: a dispatch candidate pool is
+		  -- always scoped to the order's own country first, zone matching (below) second.
+		  AND ($5::uuid IS NULL OR d.country_id = $5)
 		  -- radius disabled per business decision — zone-only dispatch active.
 		  -- Drivers are matched by zone membership (driver_zones) instead of ST_DWithin radius.
 		  -- To re-enable radius filtering, restore:
@@ -540,8 +555,13 @@ func (s *logisticsService) FindScoredDispatchCandidates(ctx context.Context, lat
 		ORDER BY score DESC
 		LIMIT $4`, radiusKm)
 
+	var countryFilter interface{}
+	if countryID != nil {
+		countryFilter = *countryID
+	}
+
 	var candidates []ScoredDispatchCandidate
-	err := s.db.WithContext(ctx).Raw(query, lng, lat, radiusKm*1000, limit).Scan(&candidates).Error
+	err := s.db.WithContext(ctx).Raw(query, lng, lat, radiusKm*1000, limit, countryFilter).Scan(&candidates).Error
 	if err != nil {
 		return nil, fmt.Errorf("scored dispatch query failed: %w", err)
 	}
@@ -551,12 +571,12 @@ func (s *logisticsService) FindScoredDispatchCandidates(ctx context.Context, lat
 
 // FindScoredDispatchCandidatesForVehicle is like FindScoredDispatchCandidates but
 // filters to a specific vehicle type. Falls back to all types if none match.
-func (s *logisticsService) FindScoredDispatchCandidatesForVehicle(ctx context.Context, lat, lng, radiusKm float64, limit int, vehicleType string) ([]ScoredDispatchCandidate, error) {
+func (s *logisticsService) FindScoredDispatchCandidatesForVehicle(ctx context.Context, countryID *uuid.UUID, lat, lng, radiusKm float64, limit int, vehicleType string) ([]ScoredDispatchCandidate, error) {
 	if vehicleType == "" {
-		return s.FindScoredDispatchCandidates(ctx, lat, lng, radiusKm, limit)
+		return s.FindScoredDispatchCandidates(ctx, countryID, lat, lng, radiusKm, limit)
 	}
 
-	all, err := s.FindScoredDispatchCandidates(ctx, lat, lng, radiusKm, limit*2)
+	all, err := s.FindScoredDispatchCandidates(ctx, countryID, lat, lng, radiusKm, limit*2)
 	if err != nil {
 		return nil, err
 	}
@@ -592,16 +612,36 @@ func (s *logisticsService) notifyDriverOfOffer(ctx context.Context, offer *Dispa
 		s.populateOfferOrderInfo(ctx, offer)
 	}
 
+	// Currency and distance unit come from the order's own country -- not a hardcoded "BDT"/"km"
+	// -- so a GB or US rider's push notification reads in pounds/miles like the rest of their app.
+	currencyCode, currencySymbol, distanceUnit := "BDT", "", "km"
+	if s.db != nil {
+		var row struct {
+			CurrencyCode   string `gorm:"column:currency_code"`
+			CurrencySymbol string `gorm:"column:currency_symbol"`
+			DistanceUnit   string `gorm:"column:distance_unit"`
+		}
+		if err := s.db.WithContext(ctx).Raw(`
+			SELECT c.currency_code, c.currency_symbol, c.distance_unit
+			FROM orders o
+			JOIN countries c ON c.id = o.country_id
+			WHERE o.id = ?`, offer.OrderID).Scan(&row).Error; err == nil && row.CurrencyCode != "" {
+			currencyCode, currencySymbol, distanceUnit = row.CurrencyCode, row.CurrencySymbol, row.DistanceUnit
+		}
+	}
+
 	distText := fmt.Sprintf("%.1f km", offer.DistanceKm)
-	amountBDT := offer.TotalAmount / 100
+	if distanceUnit == "miles" {
+		distText = fmt.Sprintf("%.1f mi", offer.DistanceKm*0.621371)
+	}
 	merchantName := offer.MerchantName
 	if merchantName == "" {
 		merchantName = "Restaurant"
 	}
 
 	title := "New Delivery Offer!"
-	body := fmt.Sprintf("Delivery from %s (BDT %d) | Distance: %s | Accept within %ds!",
-		merchantName, amountBDT, distText, DispatchOfferTTLSeconds)
+	body := fmt.Sprintf("Delivery from %s (%s) | Distance: %s | Accept within %ds!",
+		merchantName, money.FormatWithCountry(offer.TotalAmount, currencyCode, currencySymbol), distText, DispatchOfferTTLSeconds)
 
 	// Get driver's user_id
 	var driverUserID uuid.UUID

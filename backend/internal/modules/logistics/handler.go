@@ -48,6 +48,11 @@ func (h *LogisticsHandler) RegisterRoutes(r chi.Router, authMiddleware func(http
 		protected.Post("/orders/verify-handover", h.VerifyHandover)
 		protected.Post("/orders/verify-delivery", h.VerifyDelivery)
 		protected.Post("/orders/{id}/arrived-at-restaurant", h.ArrivedAtRestaurant)
+		// Clean alias for non-food verticals (grocery/pharmacy/retail/parcel pickup points
+		// aren't "restaurants"): same handler, same behavior, just a name that isn't
+		// food-specific. The original route stays registered too -- zero 404 risk for any
+		// client still calling it.
+		protected.Post("/orders/{id}/arrived-at-pickup", h.ArrivedAtRestaurant)
 
 		protected.Get("/drivers/me/working-zone", h.GetWorkingZone)
 		protected.Get("/drivers/me/zone-overview", h.GetRiderZoneOverview)
@@ -103,12 +108,21 @@ func (h *LogisticsHandler) UpdateLocation(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	if err := h.service.UpdateDriverLocation(r.Context(), driver.ID, req.Latitude, req.Longitude); err != nil {
+	insideAssignedZone, resolvedZoneID, err := h.service.UpdateDriverLocation(r.Context(), driver.ID, driver.ZoneID, req.Latitude, req.Longitude)
+	if err != nil {
 		response.Error(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 
-	response.Success(w, http.StatusOK, "Location updated successfully", nil)
+	resp := map[string]interface{}{
+		"inside_assigned_zone": insideAssignedZone,
+		// Deprecated alias kept for any older client still reading this name.
+		"outside_assigned_zone": !insideAssignedZone,
+	}
+	if resolvedZoneID != nil {
+		resp["resolved_zone_id"] = resolvedZoneID.String()
+	}
+	response.Success(w, http.StatusOK, "Location updated successfully", resp)
 }
 
 func (h *LogisticsHandler) ToggleDuty(w http.ResponseWriter, r *http.Request) {
@@ -291,6 +305,20 @@ func (h *LogisticsHandler) AcceptDeliveryJob(w http.ResponseWriter, r *http.Requ
 }
 
 func (h *LogisticsHandler) GetAvailableOrders(w http.ResponseWriter, r *http.Request) {
+	userID := middleware.GetUserID(r)
+	if userID == uuid.Nil {
+		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		return
+	}
+	// Country/zone bound to the requesting driver's own profile, never a client-supplied
+	// header: a rider must never be offered -- let alone able to pull up, by hand-crafting
+	// this request -- orders placed in a country or zone they aren't assigned to.
+	driver, err := h.service.GetDriverByUserID(r.Context(), userID)
+	if err != nil || driver == nil {
+		response.Error(w, http.StatusNotFound, "Driver profile not found")
+		return
+	}
+
 	lat, err1 := strconv.ParseFloat(r.URL.Query().Get("lat"), 64)
 	lng, err2 := strconv.ParseFloat(r.URL.Query().Get("lng"), 64)
 	if err1 != nil || err2 != nil {
@@ -301,7 +329,7 @@ func (h *LogisticsHandler) GetAvailableOrders(w http.ResponseWriter, r *http.Req
 		radiusKm = 10.0
 	}
 
-	orders, err := h.service.GetAvailableOrders(r.Context(), lat, lng, radiusKm)
+	orders, err := h.service.GetAvailableOrders(r.Context(), driver.CountryID, driver.ZoneID, lat, lng, radiusKm)
 	if err != nil {
 		response.Error(w, http.StatusInternalServerError, err.Error())
 		return

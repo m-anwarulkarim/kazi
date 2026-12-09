@@ -7,7 +7,6 @@
   import { Input } from "$lib/components/ui/input/index.js";
   import { Switch } from "$lib/components/ui/switch/index.js";
   import * as Select from "$lib/components/ui/select/index.js";
-  import * as Tabs from "$lib/components/ui/tabs/index.js";
   import {
     UtensilsCrossed,
     Plus,
@@ -59,12 +58,12 @@
     children?: CuisineItem[];
   }
 
-  const VERTICALS = [
-    { key: "food", label: "Food & Cuisines" },
-    { key: "grocery_mart", label: "Turbo Mart" },
-    { key: "pharmacy", label: "Pharmacy" },
-  ];
-  let vertical = $state("food");
+  // Cuisines are a food-concept only — grocery/pharmacy/clothing categories use
+  // the generic Platform Categories tool (/admin/catalog/categories) instead, so
+  // this page is permanently scoped to the food_delivery vertical and never
+  // shows a vertical switcher that could bleed cuisines into other verticals.
+  const VERTICALS = [{ key: "food", label: "Food & Cuisines" }];
+  const vertical = "food";
   let fParentId = $state<string>("");
   let uploading = $state<"" | "icon" | "cover">("");
 
@@ -538,14 +537,11 @@
     </div>
   </div>
 
-  <!-- Vertical tabs: each storefront reads its own category tree -->
-  <Tabs.Root value={vertical} onValueChange={(v) => (vertical = v)}>
-    <Tabs.List>
-      {#each VERTICALS as v (v.key)}
-        <Tabs.Trigger value={v.key}>{v.label}</Tabs.Trigger>
-      {/each}
-    </Tabs.List>
-  </Tabs.Root>
+  <!-- Cuisines are food_delivery-only (see note above) — no vertical switcher -->
+  <span class="inline-flex w-fit items-center gap-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 px-2.5 py-1 text-[11px] font-bold text-slate-600 dark:text-slate-300">
+    <UtensilsCrossed class="w-3 h-3" />
+    {VERTICALS[0].label}
+  </span>
 
   <!-- KPI Cards -->
   <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">

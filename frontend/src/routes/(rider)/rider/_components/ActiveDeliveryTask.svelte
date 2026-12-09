@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onDestroy } from "svelte";
   import { Badge } from "$lib/components/ui/badge/index.js";
+  import { getVerticalConfig } from "../_lib/vertical-delivery";
   import {
     Bike,
     Check,
@@ -82,6 +83,10 @@
   let markingArrived = $state(false);
   let uploadingDropoffPhoto = $state(false);
 
+  // Vertical-aware copy (badge, pickup label, ready-status text, prep-time label) so a
+  // grocery/pharmacy/parcel delivery never shows food/restaurant-specific wording.
+  let activeVertical = $derived(getVerticalConfig(activeOrder));
+
   async function handleArrivedAtRestaurant() {
     if (!activeOrder || markingArrived) return;
     markingArrived = true;
@@ -99,7 +104,7 @@
         };
         toast.success(
           res.data?.food_ready
-            ? (t('ui_arrived_food_is_ready_for_pickup'))
+            ? activeVertical.readyStatusText
             : (t('ui_marked_arrived_at_restaurant')),
         );
         await onOrderUpdated?.();
@@ -107,7 +112,7 @@
         toast.error(res.message || res.error || (t('ui_could_not_mark_arrival')));
       }
     } catch (err: any) {
-      toast.error(err?.message || (t('ui_must_be_within_200m_of_restaurant')));
+      toast.error(err?.message || (activeVertical.hasPrepTime ? t('ui_must_be_within_200m_of_restaurant') : t('ui_must_be_within_200m_of_pickup')));
     } finally {
       markingArrived = false;
     }
@@ -424,7 +429,7 @@
           <h2 class="font-extrabold text-sm text-slate-900">
             {isPickedUp
               ? t("delivery_phase_customer")
-              : t("pickup_phase_restaurant")}
+              : activeVertical.pickupLabel}
           </h2>
           <p class="text-xs text-slate-500 mt-0.5">
             {isPickedUp
@@ -497,9 +502,12 @@
             <div
               class="w-7 h-7 rounded-lg bg-[#5B4DFF]/10 text-[#5B4DFF] flex items-center justify-center"
             >
-              <UtensilsCrossed class="w-3.5 h-3.5" />
+              {#if activeVertical.icon}
+                {@const VerticalIcon = activeVertical.icon}
+                <VerticalIcon class="w-3.5 h-3.5" />
+              {/if}
             </div>
-            {t("restaurant_pickup")}
+            {activeVertical.pickupLabel}
           </div>
           {#if isPickedUp}
             <Badge
@@ -695,13 +703,13 @@
           </div>
           <div>
             <h3 class="text-xs font-bold text-slate-900">
-              {t('ui_restaurant_arrival_200m_gps_check')}
+              {activeVertical.hasPrepTime ? t('ui_restaurant_arrival_200m_gps_check') : t('ui_pickup_point_200m_gps_check')}
             </h3>
             <p class="text-[11px] text-slate-500">
               {#if activeOrder.metadata?.arrived_at_restaurant_at}
-                {t('ui_arrived_at_restaurant_enter_handover_pin_w')}
+                {activeVertical.hasPrepTime ? t('ui_arrived_at_restaurant_enter_handover_pin_w') : t('ui_arrived_enter_handover_pin')}
               {:else}
-                {t('ui_tap_when_within_200m_of_the_restaurant_to_')}
+                {activeVertical.hasPrepTime ? t('ui_tap_when_within_200m_of_the_restaurant_to_') : t('ui_tap_when_within_200m_of_pickup')}
               {/if}
             </p>
           </div>
@@ -719,7 +727,7 @@
             disabled={markingArrived}
             class="h-9 px-4 rounded-xl border-indigo-300 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 text-xs font-bold cursor-pointer shrink-0"
           >
-            {markingArrived ? t('loading') : (t('ui_arrived_at_restaurant'))}
+            {markingArrived ? t('loading') : (activeVertical.hasPrepTime ? t('ui_arrived_at_restaurant') : t('ui_mark_arrived'))}
           </Button>
         {/if}
       </div>

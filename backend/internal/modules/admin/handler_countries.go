@@ -1,0 +1,316 @@
+package admin
+
+import (
+	"encoding/json"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
+	"github.com/redis/go-redis/v9"
+	"gorm.io/gorm"
+
+	"github.com/kazi/delivery-platform/internal/middleware"
+	"github.com/kazi/delivery-platform/internal/shared/response"
+)
+
+// CountriesHandler serves the Super Admin "/admin/countries" CRUD endpoints —
+// the single place new markets are added/edited/toggled. Every write
+// invalidates the shared GeoContextMiddleware cache so the change is visible
+// to the rest of the platform within the same request cycle, not after
+// geoCacheTTL expires.
+type CountriesHandler struct {
+	db  *gorm.DB
+	rdb *redis.Client
+}
+
+func NewCountriesHandler(db *gorm.DB, rdb *redis.Client) *CountriesHandler {
+	return &CountriesHandler{db: db, rdb: rdb}
+}
+
+func (h *CountriesHandler) RegisterAdminRoutes(r chi.Router, authMw func(http.Handler) http.Handler) {
+	r.Group(func(p chi.Router) {
+		p.Use(authMw)
+		p.Use(middleware.RequireRole("admin", "super_admin"))
+
+		p.Get("/countries", h.ListCountries)
+		p.Post("/countries", h.CreateCountry)
+		p.Put("/countries/{id}", h.UpdateCountry)
+		p.Patch("/countries/{id}/toggle", h.ToggleCountry)
+	})
+}
+
+// adminCountryOut is the admin-panel shape of a country row — a superset of
+// countrycfg's public countryOut (adds timestamps; still every field a client
+// needs to render without its own hardcoded tables).
+type adminCountryOut struct {
+	ID             string          `json:"id"`
+	Code           string          `json:"code"`
+	Name           string          `json:"name"`
+	CurrencyCode   string          `json:"currency_code"`
+	CurrencySymbol string          `json:"currency_symbol"`
+	PhoneCode      string          `json:"phone_code"`
+	DistanceUnit   string          `json:"distance_unit"`
+	TaxRules       json.RawMessage `json:"tax_rules,omitempty"`
+	DefaultLat     *float64        `json:"default_lat,omitempty"`
+	DefaultLng     *float64        `json:"default_lng,omitempty"`
+	DefaultLocale  string          `json:"default_locale"`
+	Timezone       string          `json:"timezone"`
+	IsActive       bool            `json:"is_active"`
+	Config         json.RawMessage `json:"config,omitempty"`
+	CreatedAt      time.Time       `json:"created_at"`
+	UpdatedAt      time.Time       `json:"updated_at"`
+}
+
+type countryRow struct {
+	ID             string    `gorm:"column:id"`
+	Code           string    `gorm:"column:code"`
+	Name           string    `gorm:"column:name"`
+	CurrencyCode   string    `gorm:"column:currency_code"`
+	CurrencySymbol string    `gorm:"column:currency_symbol"`
+	PhoneCode      string    `gorm:"column:phone_code"`
+	DistanceUnit   string    `gorm:"column:distance_unit"`
+	TaxRules       string    `gorm:"column:tax_rules"`
+	DefaultLat     *float64  `gorm:"column:default_lat"`
+	DefaultLng     *float64  `gorm:"column:default_lng"`
+	DefaultLocale  string    `gorm:"column:default_locale"`
+	Timezone       string    `gorm:"column:timezone"`
+	IsActive       bool      `gorm:"column:is_active"`
+	Config         string    `gorm:"column:config"`
+	CreatedAt      time.Time `gorm:"column:created_at"`
+	UpdatedAt      time.Time `gorm:"column:updated_at"`
+}
+
+func toAdminCountryOut(c countryRow) adminCountryOut {
+	return adminCountryOut{
+		ID: c.ID, Code: c.Code, Name: c.Name,
+		CurrencyCode: c.CurrencyCode, CurrencySymbol: c.CurrencySymbol,
+		PhoneCode: c.PhoneCode, DistanceUnit: c.DistanceUnit,
+		TaxRules:      json.RawMessage(c.TaxRules),
+		DefaultLat:    c.DefaultLat,
+		DefaultLng:    c.DefaultLng,
+		DefaultLocale: c.DefaultLocale, Timezone: c.Timezone,
+		IsActive: c.IsActive, Config: json.RawMessage(c.Config),
+		CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt,
+	}
+}
+
+const countryListQuery = `
+	SELECT id, code, name,
+	       COALESCE(currency_code, currency) AS currency_code,
+	       COALESCE(currency_symbol, '') AS currency_symbol,
+	       COALESCE(phone_code, '') AS phone_code,
+	       COALESCE(distance_unit, 'km') AS distance_unit,
+	       COALESCE(tax_rules, '{}'::jsonb)::text AS tax_rules,
+	       default_lat, default_lng,
+	       COALESCE(default_locale, 'en') AS default_locale,
+	       COALESCE(timezone, 'UTC') AS timezone,
+	       is_active,
+	       COALESCE(config, '{}'::jsonb)::text AS config,
+	       created_at, updated_at
+	FROM countries`
+
+// ListCountries returns every country — including inactive ones, unlike the
+// public /config/countries endpoint — so the admin panel can re-enable a
+// paused market.
+func (h *CountriesHandler) ListCountries(w http.ResponseWriter, r *http.Request) {
+	var rows []countryRow
+	if err := h.db.WithContext(r.Context()).Raw(countryListQuery + ` ORDER BY code`).Scan(&rows).Error; err != nil {
+		response.Error(w, http.StatusInternalServerError, "could not load countries")
+		return
+	}
+	out := make([]adminCountryOut, 0, len(rows))
+	for _, c := range rows {
+		out = append(out, toAdminCountryOut(c))
+	}
+	response.Success(w, http.StatusOK, "Countries", out)
+}
+
+type countryInput struct {
+	Code           string          `json:"code"`
+	Name           string          `json:"name"`
+	CurrencyCode   string          `json:"currency_code"`
+	CurrencySymbol string          `json:"currency_symbol"`
+	PhoneCode      string          `json:"phone_code"`
+	DistanceUnit   string          `json:"distance_unit"`
+	TaxRules       json.RawMessage `json:"tax_rules"`
+	DefaultLat     *float64        `json:"default_lat"`
+	DefaultLng     *float64        `json:"default_lng"`
+	DefaultLocale  string          `json:"default_locale"`
+	Timezone       string          `json:"timezone"`
+	IsActive       *bool           `json:"is_active"`
+	Config         json.RawMessage `json:"config"`
+}
+
+func (h *CountriesHandler) CreateCountry(w http.ResponseWriter, r *http.Request) {
+	var in countryInput
+	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid JSON payload")
+		return
+	}
+	code := strings.ToUpper(strings.TrimSpace(in.Code))
+	name := strings.TrimSpace(in.Name)
+	if code == "" || len(code) > 3 || name == "" {
+		response.Error(w, http.StatusBadRequest, "code (<=3 chars) and name are required")
+		return
+	}
+	distanceUnit := strings.TrimSpace(in.DistanceUnit)
+	if distanceUnit != "miles" {
+		distanceUnit = "km"
+	}
+	isActive := true
+	if in.IsActive != nil {
+		isActive = *in.IsActive
+	}
+	taxRules := in.TaxRules
+	if len(taxRules) == 0 {
+		taxRules = json.RawMessage(`{}`)
+	}
+	cfg := in.Config
+	if len(cfg) == 0 {
+		cfg = json.RawMessage(`{}`)
+	}
+	locale := strings.TrimSpace(in.DefaultLocale)
+	if locale == "" {
+		locale = "en"
+	}
+	tz := strings.TrimSpace(in.Timezone)
+	if tz == "" {
+		tz = "UTC"
+	}
+
+	id := uuid.New()
+	if err := h.db.WithContext(r.Context()).Exec(`
+		INSERT INTO countries (
+			id, code, name, currency, currency_code, currency_symbol, phone_code,
+			distance_unit, tax_rules, default_lat, default_lng, default_locale,
+			timezone, is_active, config, created_at, updated_at
+		) VALUES (
+			?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?, ?, ?::jsonb, now(), now()
+		)`,
+		id, code, name, strings.ToUpper(strings.TrimSpace(in.CurrencyCode)),
+		strings.ToUpper(strings.TrimSpace(in.CurrencyCode)), strings.TrimSpace(in.CurrencySymbol),
+		strings.TrimSpace(in.PhoneCode), distanceUnit, string(taxRules),
+		in.DefaultLat, in.DefaultLng, locale, tz, isActive, string(cfg),
+	).Error; err != nil {
+		response.Error(w, http.StatusInternalServerError, "could not create country: "+err.Error())
+		return
+	}
+
+	middleware.InvalidateGeoCache(r.Context(), h.rdb)
+
+	var row countryRow
+	_ = h.db.WithContext(r.Context()).Raw(countryListQuery+` WHERE id = ?`, id).Scan(&row).Error
+	response.Success(w, http.StatusCreated, "Country created", toAdminCountryOut(row))
+}
+
+func (h *CountriesHandler) UpdateCountry(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid country ID")
+		return
+	}
+	var in countryInput
+	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid JSON payload")
+		return
+	}
+
+	updates := map[string]any{"updated_at": time.Now().UTC()}
+	if code := strings.ToUpper(strings.TrimSpace(in.Code)); code != "" {
+		updates["code"] = code
+	}
+	if name := strings.TrimSpace(in.Name); name != "" {
+		updates["name"] = name
+	}
+	if cur := strings.ToUpper(strings.TrimSpace(in.CurrencyCode)); cur != "" {
+		updates["currency_code"] = cur
+		updates["currency"] = cur // legacy column kept in sync
+	}
+	if sym := strings.TrimSpace(in.CurrencySymbol); sym != "" {
+		updates["currency_symbol"] = sym
+	}
+	if phone := strings.TrimSpace(in.PhoneCode); phone != "" {
+		updates["phone_code"] = phone
+	}
+	if du := strings.TrimSpace(in.DistanceUnit); du == "km" || du == "miles" {
+		updates["distance_unit"] = du
+	}
+	if len(in.TaxRules) > 0 {
+		updates["tax_rules"] = gorm.Expr("?::jsonb", string(in.TaxRules))
+	}
+	if in.DefaultLat != nil {
+		updates["default_lat"] = *in.DefaultLat
+	}
+	if in.DefaultLng != nil {
+		updates["default_lng"] = *in.DefaultLng
+	}
+	if locale := strings.TrimSpace(in.DefaultLocale); locale != "" {
+		updates["default_locale"] = locale
+	}
+	if tz := strings.TrimSpace(in.Timezone); tz != "" {
+		updates["timezone"] = tz
+	}
+	if in.IsActive != nil {
+		updates["is_active"] = *in.IsActive
+	}
+	if len(in.Config) > 0 {
+		updates["config"] = gorm.Expr("?::jsonb", string(in.Config))
+	}
+
+	res := h.db.WithContext(r.Context()).Table("countries").Where("id = ?", id).Updates(updates)
+	if res.Error != nil {
+		response.Error(w, http.StatusInternalServerError, "could not update country: "+res.Error.Error())
+		return
+	}
+	if res.RowsAffected == 0 {
+		response.Error(w, http.StatusNotFound, "Country not found")
+		return
+	}
+
+	middleware.InvalidateGeoCache(r.Context(), h.rdb)
+
+	var row countryRow
+	_ = h.db.WithContext(r.Context()).Raw(countryListQuery+` WHERE id = ?`, id).Scan(&row).Error
+	response.Success(w, http.StatusOK, "Country updated", toAdminCountryOut(row))
+}
+
+// ToggleCountry flips is_active. Deactivating a country does not touch its
+// zones, services, or merchants — it only removes it from the public
+// /config/countries list (and therefore the storefront country switcher) and
+// from GeoContextMiddleware's active-country fallback chain.
+func (h *CountriesHandler) ToggleCountry(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid country ID")
+		return
+	}
+	var body struct {
+		IsActive *bool `json:"is_active"`
+	}
+	_ = json.NewDecoder(r.Body).Decode(&body)
+
+	var res *gorm.DB
+	if body.IsActive != nil {
+		res = h.db.WithContext(r.Context()).Table("countries").Where("id = ?", id).
+			Updates(map[string]any{"is_active": *body.IsActive, "updated_at": time.Now().UTC()})
+	} else {
+		res = h.db.WithContext(r.Context()).Exec(
+			`UPDATE countries SET is_active = NOT is_active, updated_at = now() WHERE id = ?`, id)
+	}
+	if res.Error != nil {
+		response.Error(w, http.StatusInternalServerError, res.Error.Error())
+		return
+	}
+	if res.RowsAffected == 0 {
+		response.Error(w, http.StatusNotFound, "Country not found")
+		return
+	}
+
+	middleware.InvalidateGeoCache(r.Context(), h.rdb)
+
+	var row countryRow
+	_ = h.db.WithContext(r.Context()).Raw(countryListQuery+` WHERE id = ?`, id).Scan(&row).Error
+	response.Success(w, http.StatusOK, "Country toggled", toAdminCountryOut(row))
+}

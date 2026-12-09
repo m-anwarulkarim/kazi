@@ -16,6 +16,8 @@ type User struct {
 	Locale        string     `gorm:"size:10;default:'en'" json:"locale"`
 	CountryCode   string     `gorm:"size:2;default:'BD'" json:"country_code"`
 	Currency      string     `gorm:"size:3;default:'BDT'" json:"currency"`
+	CountryID     *uuid.UUID `gorm:"type:uuid" json:"country_id,omitempty"`
+	ZoneID        *uuid.UUID `gorm:"type:uuid" json:"zone_id,omitempty"`
 	Timezone      string     `gorm:"size:50;default:'Asia/Dhaka'" json:"timezone"`
 	Role          string     `gorm:"size:20;not null" json:"role"`
 	Status        string     `gorm:"size:20;default:'active'" json:"status"`
@@ -33,6 +35,8 @@ type User struct {
 
 	Profile   *UserProfile  `gorm:"foreignKey:UserID" json:"profile,omitempty"`
 	Addresses []UserAddress `gorm:"foreignKey:UserID" json:"addresses,omitempty"`
+	Country   *Country      `gorm:"foreignKey:CountryID" json:"country,omitempty"`
+	Zone      *Zone         `gorm:"foreignKey:ZoneID" json:"zone,omitempty"`
 }
 
 func (User) TableName() string { return "users" }
@@ -63,17 +67,24 @@ type UserAddress struct {
 	City          *string    `gorm:"size:100" json:"city,omitempty"`
 	State         *string    `gorm:"size:100" json:"state,omitempty"`
 	Country       string     `gorm:"size:3;default:'BD'" json:"country"`
+	CountryID     *uuid.UUID `gorm:"type:uuid" json:"country_id,omitempty"`
+	ZoneID        *uuid.UUID `gorm:"type:uuid" json:"zone_id,omitempty"`
 	PostalCode    *string    `gorm:"size:20" json:"postal_code,omitempty"`
 	FloorUnit     *string    `gorm:"size:50" json:"floor_unit,omitempty"`
 	BuildingName  *string    `gorm:"size:100" json:"building_name,omitempty"`
 	Landmark      *string    `gorm:"size:255" json:"landmark,omitempty"`
 	SafePlaceNote *string    `gorm:"type:text" json:"safe_place_note,omitempty"`
 	Location      GeoPoint   `gorm:"type:geography(Point,4326);not null" json:"location"`
+	Lat           *float64   `json:"lat,omitempty"`
+	Lng           *float64   `json:"lng,omitempty"`
 	What3Words    *string    `gorm:"size:100;column:what3words" json:"what3words,omitempty"`
 	IsDefault     bool       `gorm:"default:false" json:"is_default"`
 	CreatedAt     time.Time  `gorm:"default:now()" json:"created_at"`
 	UpdatedAt     time.Time  `gorm:"default:now()" json:"updated_at"`
 	DeletedAt     *time.Time `gorm:"index" json:"-"`
+
+	CountryRef *Country `gorm:"foreignKey:CountryID" json:"country_ref,omitempty"`
+	Zone       *Zone    `gorm:"foreignKey:ZoneID" json:"zone,omitempty"`
 }
 
 func (UserAddress) TableName() string { return "user_addresses" }

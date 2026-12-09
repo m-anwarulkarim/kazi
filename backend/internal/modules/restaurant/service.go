@@ -608,9 +608,27 @@ func (s *restaurantService) CreateProduct(ctx context.Context, req *CreateProduc
 		}
 	}
 
+	// A multi-service Superstore picks which of its services this product belongs to (by slug); a
+	// single-service store (the overwhelming majority) never sends this, so it falls back to the
+	// merchant's own primary service - existing single-service behavior is unchanged either way.
+	var serviceID *uuid.UUID
+	if slug := strings.ToLower(strings.TrimSpace(req.ServiceSlug)); slug != "" {
+		serviceID, _ = resolveServiceAndVertical(ctx, s.db, slug)
+	}
+	if serviceID == nil {
+		var msRow struct{ ServiceID uuid.UUID }
+		if err := s.db.WithContext(ctx).Table("merchant_services").
+			Select("service_id").
+			Where("merchant_id = ? AND is_primary = true", req.MerchantID).
+			Take(&msRow).Error; err == nil && msRow.ServiceID != uuid.Nil {
+			serviceID = &msRow.ServiceID
+		}
+	}
+
 	product := &models.Product{
 		MerchantID:  req.MerchantID,
 		CategoryID:  req.CategoryID,
+		ServiceID:   serviceID,
 		Name:        req.Name,
 		Price:       pricePaisa,
 		Currency:    currency,
@@ -697,6 +715,13 @@ func (s *restaurantService) UpdateProduct(ctx context.Context, merchantID, produ
 
 	if req.CategoryID != nil {
 		product.CategoryID = req.CategoryID
+	}
+	if req.ServiceSlug != nil {
+		if slug := strings.ToLower(strings.TrimSpace(*req.ServiceSlug)); slug != "" {
+			if sid, _ := resolveServiceAndVertical(ctx, s.db, slug); sid != nil {
+				product.ServiceID = sid
+			}
+		}
 	}
 	if req.Name != nil && *req.Name != "" {
 		product.Name = *req.Name

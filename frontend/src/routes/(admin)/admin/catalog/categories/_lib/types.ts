@@ -33,6 +33,8 @@ export interface GlobalCategoryItem {
   color_hex?: string;
   is_featured?: boolean;
   vertical?: string;
+  /** null/omitted = Global (visible in every country); set = scoped to one country. */
+  country_id?: string | null;
   sort_order: number;
   is_active: boolean;
   store_count: number;

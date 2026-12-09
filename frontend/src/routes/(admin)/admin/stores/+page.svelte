@@ -13,6 +13,7 @@
   import StoresPagination from "./_components/StoresPagination.svelte";
   import StoreFormModal from "./_components/StoreFormModal.svelte";
   import DeleteStoreModal from "./_components/DeleteStoreModal.svelte";
+  import { country } from "$lib/stores/country.svelte";
 
   // Core Data State
   let loading = $state(true);
@@ -41,6 +42,9 @@
 
   let formBusinessName = $state("");
   let formBusinessType = $state("restaurant");
+  /** every service this store offers; formBusinessType always stays the first/primary one */
+  let formServiceIds = $state<string[]>(["restaurant"]);
+  let formDrugLicenseNumber = $state("");
   let formPhone = $state("");
   let formEmail = $state("");
   let formFullAddress = $state("");
@@ -353,6 +357,8 @@
     editingStoreId = null;
     formBusinessName = "";
     formBusinessType = "restaurant";
+    formServiceIds = ["restaurant"];
+    formDrugLicenseNumber = "";
     formPhone = "";
     formEmail = "";
     formFullAddress = "";
@@ -375,6 +381,10 @@
     editingStoreId = st.id;
     formBusinessName = st.business_name || "";
     formBusinessType = st.business_type || "restaurant";
+    formServiceIds = Array.isArray(st.service_ids) && st.service_ids.length > 0
+      ? [...st.service_ids]
+      : [formBusinessType];
+    formDrugLicenseNumber = st.drug_license_number || "";
     formPhone = st.phone || "";
     formEmail = st.email || "";
     formFullAddress = st.full_address || "";
@@ -416,6 +426,18 @@
     }
   }
 
+  /** Toggles a service in the multi-select; the first remaining one becomes the primary
+   * business_type so there is always exactly one, matching merchants.business_type's NOT NULL. */
+  function toggleServiceId(slug: string) {
+    if (formServiceIds.includes(slug)) {
+      if (formServiceIds.length <= 1) return; // keep at least one service selected
+      formServiceIds = formServiceIds.filter((s) => s !== slug);
+    } else {
+      formServiceIds = [...formServiceIds, slug];
+    }
+    formBusinessType = formServiceIds[0];
+  }
+
   async function handleSaveStore(event: SubmitEvent) {
     event.preventDefault();
 
@@ -451,6 +473,8 @@
       is_featured: formIsFeatured,
       is_busy: formIsBusy,
       global_category_ids: formGlobalCategoryIds,
+      service_ids: formServiceIds,
+      drug_license_number: formDrugLicenseNumber.trim(),
     };
 
     if (formLatitude != null && formLongitude != null) {
@@ -638,8 +662,11 @@
   bind:formIsFeatured
   bind:formIsBusy
   bind:formGlobalCategoryIds
+  bind:formServiceIds
+  bind:formDrugLicenseNumber
   {closeFormModal}
   {toggleGlobalCategory}
+  {toggleServiceId}
   {handleSaveStore}
 />
 

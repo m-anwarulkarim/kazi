@@ -6,6 +6,7 @@
 	import { searchPlaces } from '../_lib/places';
 	import { isValidCoordinate } from '$lib/utils/geo';
 	import { merchantStore } from '../_lib/merchant.svelte';
+	import { country } from '$lib/stores/country.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { Switch } from '$lib/components/ui/switch/index.js';
@@ -179,6 +180,12 @@
 			longitude.trim() !== saved.longitude
 	);
 	const storeStatus = $derived(String(restaurant?.status ?? merchantStore.profile?.status ?? '').toLowerCase());
+	// MFS (bKash/Nagad/Rocket) is a Bangladesh-only mobile-wallet rail; hide it for every other
+	// country rather than showing an irrelevant local payout method to a UK/US merchant.
+	const supportsMfs = $derived.by(() => (merchantStore.profile?.country_code || country.code || 'BD') === 'BD');
+	const visiblePayoutMethods = $derived(
+		supportsMfs ? PAYOUT_METHODS : PAYOUT_METHODS.filter((m) => !['bkash', 'nagad', 'rocket'].includes(m.id))
+	);
 
 	// Payout & Bank Account state
 	let defaultMethod = $state<PayoutMethod>('bkash');
@@ -850,6 +857,33 @@
 					</div>
 				</div>
 
+				<!-- Country / zone / multi-service read-only summary — these are set at signup/by admin,
+				     never editable here, so merchants always see which country, delivery zone and
+				     service(s) their store is actually operating under. -->
+				<div class="space-y-1.5">
+					<span class="text-xs font-medium text-slate-500 dark:text-slate-400 block">Store Context</span>
+					<div class="flex flex-wrap items-center gap-1.5 p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200/60 dark:border-slate-800">
+						<span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300">
+							{country.current?.name ?? merchantStore.profile?.country_code ?? '—'}
+						</span>
+						{#if merchantStore.profile?.zone_id}
+							<span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300">
+								Zone assigned
+							</span>
+						{/if}
+						{#if merchantStore.profile?.delivery_radius_km}
+							<span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300">
+								{merchantStore.profile.delivery_radius_km} km radius
+							</span>
+						{/if}
+						{#each merchantStore.serviceSlugs as slug (slug)}
+							<span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold bg-[#5B4DFF]/10 text-[#5B4DFF] dark:bg-violet-500/15 dark:text-violet-300">
+								{slug}
+							</span>
+						{/each}
+					</div>
+				</div>
+
 				<div class="space-y-2">
 					<div class="flex items-center justify-between gap-2">
 						<span class="text-xs font-medium text-slate-500 dark:text-slate-400"
@@ -1350,7 +1384,7 @@
 					{t('default_payout_method')}
 				</span>
 				<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
-					{#each PAYOUT_METHODS as method (method.id)}
+					{#each visiblePayoutMethods as method (method.id)}
 						{@const isSelected = defaultMethod === method.id}
 						<button
 							type="button"
@@ -1377,6 +1411,7 @@
 			</div>
 
 			<!-- MFS Numbers Section -->
+			{#if supportsMfs}
 			<div class="space-y-3">
 				<div class="flex items-center gap-2 text-xs font-bold text-slate-800 dark:text-slate-200">
 					<Smartphone class="w-4 h-4 text-[#5B4DFF] dark:text-violet-400" />
@@ -1507,6 +1542,7 @@
 					</div>
 				</div>
 			</div>
+			{/if}
 
 			<!-- Bank Account Details Subgroup -->
 			<div

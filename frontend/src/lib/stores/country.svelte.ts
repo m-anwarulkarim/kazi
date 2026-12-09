@@ -46,6 +46,10 @@ export interface CountryConfig {
 		international_payment_methods?: string[];
 		allergen_standard?: string;
 		minor_units_per_major?: number;
+		/** Rider cashout/payout method slugs valid for this country (e.g. bKash only exists in BD). */
+		rider_payout_methods?: string[];
+		/** Rider cashout preset amounts, in this country's major currency unit. */
+		cashout_presets?: number[];
 	};
 }
 
@@ -77,7 +81,9 @@ const FALLBACK: CountryConfig[] = [
 			phone_example: '01712345678',
 			payment_methods: ['cod', 'bkash', 'nagad', 'rocket', 'card', 'wallet', 'bnpl', 'stripe', 'paypal'],
 			local_payment_methods: ['cod', 'bkash', 'nagad', 'rocket', 'card', 'wallet', 'bnpl'],
-			international_payment_methods: ['stripe', 'paypal']
+			international_payment_methods: ['stripe', 'paypal'],
+			rider_payout_methods: ['bkash', 'nagad', 'rocket', 'bank', 'wallet'],
+			cashout_presets: [100, 500, 1000, 2000]
 		}
 	},
 	{
@@ -102,7 +108,9 @@ const FALLBACK: CountryConfig[] = [
 			prices_include_tax: true,
 			payment_methods: ['cod', 'card', 'stripe', 'apple_pay', 'google_pay', 'wallet', 'paypal'],
 			local_payment_methods: ['card', 'wallet', 'cod'],
-			international_payment_methods: ['stripe', 'apple_pay', 'google_pay', 'paypal']
+			international_payment_methods: ['stripe', 'apple_pay', 'google_pay', 'paypal'],
+			rider_payout_methods: ['bank', 'wallet'],
+			cashout_presets: [10, 25, 50, 100]
 		}
 	},
 	{
@@ -130,7 +138,9 @@ const FALLBACK: CountryConfig[] = [
 			prices_include_tax: false,
 			payment_methods: ['cod', 'card', 'stripe', 'apple_pay', 'google_pay', 'wallet', 'paypal'],
 			local_payment_methods: ['card', 'wallet', 'cod'],
-			international_payment_methods: ['stripe', 'apple_pay', 'google_pay', 'paypal']
+			international_payment_methods: ['stripe', 'apple_pay', 'google_pay', 'paypal'],
+			rider_payout_methods: ['bank', 'wallet'],
+			cashout_presets: [10, 25, 50, 100]
 		}
 	}
 ];
@@ -256,7 +266,7 @@ class CountryStore {
 					const fb = FALLBACK.find((f) => f.code === raw.code);
 					const cfg = raw.config ?? fb?.config ?? {};
 					const currCode = raw.currency_code || raw.currency || fb?.currency_code || 'BDT';
-					const distRaw = raw.distance_unit || cfg.distance_unit || fb?.distance_unit || 'km';
+					const distRaw: string = raw.distance_unit || cfg.distance_unit || fb?.distance_unit || 'km';
 					const distUnit: 'km' | 'miles' = distRaw === 'mi' || distRaw === 'miles' ? 'miles' : 'km';
 					return {
 						...fb,

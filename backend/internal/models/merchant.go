@@ -23,6 +23,10 @@ type Merchant struct {
 	CityID                *uuid.UUID `gorm:"type:uuid" json:"city_id,omitempty"`
 	ZoneID                *uuid.UUID `gorm:"type:uuid" json:"zone_id,omitempty"`
 	CountryID             *uuid.UUID `gorm:"type:uuid" json:"country_id,omitempty"`
+	VerticalID            *uuid.UUID `gorm:"type:uuid" json:"vertical_id,omitempty"`
+	ServiceID             *uuid.UUID `gorm:"type:uuid" json:"service_id,omitempty"`
+	Lat                   *float64   `json:"lat,omitempty"`
+	Lng                   *float64   `json:"lng,omitempty"`
 	TaxID                 *string    `gorm:"size:100" json:"tax_id,omitempty"`
 	BankAccount           JSON       `gorm:"type:jsonb" json:"bank_account,omitempty"`
 	CommissionRate        float64    `gorm:"type:numeric(5,2);default:20.00" json:"commission_rate"`
@@ -68,8 +72,13 @@ type Merchant struct {
 	City       *City             `gorm:"foreignKey:CityID" json:"city,omitempty"`
 	Zone       *Zone             `gorm:"foreignKey:ZoneID" json:"zone,omitempty"`
 	Country    *Country          `gorm:"foreignKey:CountryID" json:"country,omitempty"`
+	Vertical   *Vertical         `gorm:"foreignKey:VerticalID" json:"vertical,omitempty"`
+	Service    *Service          `gorm:"foreignKey:ServiceID" json:"service,omitempty"`
 	Products   []Product         `gorm:"foreignKey:MerchantID" json:"products,omitempty"`
 	Categories []ProductCategory `gorm:"foreignKey:MerchantID" json:"categories,omitempty"`
+	// Secondary services a multi-service store (e.g. a Superstore) also offers.
+	// ServiceID above stays the single primary service.
+	ExtraServices []MerchantService `gorm:"foreignKey:MerchantID" json:"extra_services,omitempty"`
 }
 
 func (Merchant) TableName() string { return "merchants" }
@@ -103,6 +112,17 @@ type MerchantCategory struct {
 	IsActive      bool       `gorm:"default:true" json:"is_active"`
 	IsFeatured    bool       `gorm:"default:false" json:"is_featured"`
 	Vertical      string     `gorm:"size:30;not null;default:'food'" json:"vertical"`
+
+	// Discovery-taxonomy scoping (also covers cuisines: migration 000116 made this
+	// table double as the master Cuisine catalog, referenced from product_cuisines).
+	// NULL country_id = global across all countries.
+	VerticalID *uuid.UUID `gorm:"type:uuid" json:"vertical_id,omitempty"`
+	ServiceID  *uuid.UUID `gorm:"type:uuid" json:"service_id,omitempty"`
+	CountryID  *uuid.UUID `gorm:"type:uuid" json:"country_id,omitempty"`
+
+	VerticalRef *Vertical `gorm:"foreignKey:VerticalID" json:"vertical_ref,omitempty"`
+	ServiceRef  *Service  `gorm:"foreignKey:ServiceID" json:"service_ref,omitempty"`
+	CountryRef  *Country  `gorm:"foreignKey:CountryID" json:"country_ref,omitempty"`
 }
 
 func (MerchantCategory) TableName() string { return "merchant_categories" }
@@ -129,9 +149,13 @@ type ProductCategory struct {
 func (ProductCategory) TableName() string { return "product_categories" }
 
 type Product struct {
-	ID              uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
-	MerchantID      uuid.UUID  `gorm:"type:uuid;not null;index" json:"merchant_id"`
-	CategoryID      *uuid.UUID `gorm:"type:uuid" json:"category_id,omitempty"`
+	ID         uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	MerchantID uuid.UUID  `gorm:"type:uuid;not null;index" json:"merchant_id"`
+	CategoryID *uuid.UUID `gorm:"type:uuid" json:"category_id,omitempty"`
+	// ServiceID: which of the merchant's services (merchant_services) this product belongs to,
+	// for a multi-service Superstore (e.g. Grocery + Pharmacy). Nil/omitted means "inherit the
+	// store's primary service", so single-service stores need never set this.
+	ServiceID       *uuid.UUID `gorm:"type:uuid" json:"service_id,omitempty"`
 	Name            string     `gorm:"size:200;not null" json:"name"`
 	NameBn          *string    `gorm:"size:200" json:"name_bn,omitempty"`
 	ShortName       *string    `gorm:"size:60" json:"short_name,omitempty"`
@@ -252,6 +276,57 @@ type ProductAddon struct {
 }
 
 func (ProductAddon) TableName() string { return "product_addons" }
+
+// ─── Unified item-level modifier / option groups (migration 000140) ──────────
+// Replaces the food-only product_variants/product_addons split with one model
+// that also fits retail (size/color) and other verticals. product_variants and
+// product_addons are kept and backfilled into this table for backward
+// compatibility; new code should prefer ProductModifierGroup/Option.
+
+type ProductModifierGroup struct {
+	ID            uuid.UUID `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	ProductID     uuid.UUID `gorm:"type:uuid;not null;index" json:"product_id"`
+	Name          string    `gorm:"size:120;not null" json:"name"`
+	NameBn        *string   `gorm:"size:120" json:"name_bn,omitempty"`
+	IsMandatory   bool      `gorm:"default:false" json:"is_mandatory"`
+	SelectionType string    `gorm:"size:16;not null;default:'single'" json:"selection_type"`
+	MinSelect     int       `gorm:"default:0" json:"min_select"`
+	MaxSelect     int       `gorm:"default:1" json:"max_select"`
+	SortOrder     int       `gorm:"default:0" json:"sort_order"`
+	IsActive      bool      `gorm:"default:true" json:"is_active"`
+	CreatedAt     time.Time `gorm:"default:now()" json:"created_at"`
+	UpdatedAt     time.Time `gorm:"default:now()" json:"updated_at"`
+
+	Product *Product                `gorm:"foreignKey:ProductID" json:"product,omitempty"`
+	Options []ProductModifierOption `gorm:"foreignKey:GroupID" json:"options,omitempty"`
+}
+
+func (ProductModifierGroup) TableName() string { return "product_modifier_groups" }
+
+// Modifier-group selection types (product_modifier_groups.selection_type CHECK constraint).
+const (
+	ModifierSelectionSingle   = "single"
+	ModifierSelectionMultiple = "multiple"
+)
+
+type ProductModifierOption struct {
+	ID          uuid.UUID `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	GroupID     uuid.UUID `gorm:"type:uuid;not null;index" json:"group_id"`
+	Name        string    `gorm:"size:120;not null" json:"name"`
+	NameBn      *string   `gorm:"size:120" json:"name_bn,omitempty"`
+	PriceDelta  int64     `gorm:"not null;default:0" json:"price_delta"`
+	IsDefault   bool      `gorm:"default:false" json:"is_default"`
+	IsAvailable bool      `gorm:"default:true" json:"is_available"`
+	SortOrder   int       `gorm:"default:0" json:"sort_order"`
+	// e.g. a hex swatch for retail colors, or calories/allergens for food.
+	Metadata  JSON      `gorm:"type:jsonb" json:"metadata,omitempty"`
+	CreatedAt time.Time `gorm:"default:now()" json:"created_at"`
+	UpdatedAt time.Time `gorm:"default:now()" json:"updated_at"`
+
+	Group *ProductModifierGroup `gorm:"foreignKey:GroupID" json:"group,omitempty"`
+}
+
+func (ProductModifierOption) TableName() string { return "product_modifier_options" }
 
 // ─── Global Shipping Zone (admin-managed shipping rates between countries) ───
 

@@ -92,6 +92,7 @@ func (r *adminRepo) GetGlobalCategories(ctx context.Context) ([]GlobalCategoryIt
 			COALESCE(mc.is_active, true) AS is_active,
 			COALESCE(mc.is_featured, false) AS is_featured,
 			mc.vertical,
+			mc.country_id,
 			COALESCE(cnt.store_count, 0) AS store_count
 		FROM merchant_categories mc
 		LEFT JOIN (
@@ -222,6 +223,7 @@ func (r *adminRepo) GetGlobalCategoryByID(ctx context.Context, id uuid.UUID) (*G
 			COALESCE(mc.is_active, true) AS is_active,
 			COALESCE(mc.is_featured, false) AS is_featured,
 			mc.vertical,
+			mc.country_id,
 			COALESCE(cnt.store_count, 0) AS store_count
 		FROM merchant_categories mc
 		LEFT JOIN (
@@ -299,6 +301,7 @@ func (r *adminRepo) CreateGlobalCategory(ctx context.Context, req *GlobalCategor
 		IsActive:      req.IsActive,
 		IsFeatured:    req.IsFeatured,
 		Vertical:      vertical,
+		CountryID:     normalizeScopeCountryID(req.Scope, req.CountryID, nil),
 	}
 	if err := r.db.WithContext(ctx).Create(cat).Error; err != nil {
 		return nil, err
@@ -339,6 +342,7 @@ func (r *adminRepo) UpdateGlobalCategory(ctx context.Context, id uuid.UUID, req 
 		"sort_order":     req.SortOrder,
 		"is_active":      req.IsActive,
 		"is_featured":    req.IsFeatured,
+		"country_id":     normalizeScopeCountryID(req.Scope, req.CountryID, existing.CountryID),
 	}
 	if err := r.db.WithContext(ctx).Model(&models.MerchantCategory{}).Where("id = ?", id).Updates(updates).Error; err != nil {
 		return nil, err
@@ -420,38 +424,39 @@ func (r *adminRepo) DeleteGlobalCategory(ctx context.Context, id uuid.UUID) erro
 // ── Admin Stores CRUD (enriched AdminStoreItem) ─────────────────────────────
 
 type adminStoreScanRow struct {
-	ID               uuid.UUID  `gorm:"column:id"`
-	UserID           uuid.UUID  `gorm:"column:user_id"`
-	BusinessName     string     `gorm:"column:business_name"`
-	Slug             string     `gorm:"column:slug"`
-	BusinessType     *string    `gorm:"column:business_type"`
-	Description      *string    `gorm:"column:description"`
-	LogoURL          *string    `gorm:"column:logo_url"`
-	CoverImageURL    *string    `gorm:"column:cover_image_url"`
-	Phone            *string    `gorm:"column:phone"`
-	Email            *string    `gorm:"column:email"`
-	FullAddress      *string    `gorm:"column:full_address"`
-	Latitude         *float64   `gorm:"column:latitude"`
-	Longitude        *float64   `gorm:"column:longitude"`
-	CityID           *uuid.UUID `gorm:"column:city_id"`
-	ZoneID           *uuid.UUID `gorm:"column:zone_id"`
-	CommissionRate   float64    `gorm:"column:commission_rate"`
-	IsVerified       bool       `gorm:"column:is_verified"`
-	IsFeatured       bool       `gorm:"column:is_featured"`
-	IsBusy           bool       `gorm:"column:is_busy"`
-	Status           string     `gorm:"column:status"`
-	RatingAvg        float64    `gorm:"column:rating_avg"`
-	RatingCount      int        `gorm:"column:rating_count"`
-	PrepTimeAvg      *int       `gorm:"column:prep_time_avg"`
-	AutoAcceptOrders bool       `gorm:"column:auto_accept_orders"`
-	KDSEnabled       bool       `gorm:"column:kds_enabled"`
-	CreatedAt        time.Time  `gorm:"column:created_at"`
-	UpdatedAt        time.Time  `gorm:"column:updated_at"`
-	ZoneName         string     `gorm:"column:zone_name"`
-	CityName         string     `gorm:"column:city_name"`
-	CategoryCount    int64      `gorm:"column:category_count"`
-	ProductCount     int64      `gorm:"column:product_count"`
-	OrderCount       int64      `gorm:"column:order_count"`
+	ID                uuid.UUID  `gorm:"column:id"`
+	UserID            uuid.UUID  `gorm:"column:user_id"`
+	BusinessName      string     `gorm:"column:business_name"`
+	Slug              string     `gorm:"column:slug"`
+	BusinessType      *string    `gorm:"column:business_type"`
+	Description       *string    `gorm:"column:description"`
+	LogoURL           *string    `gorm:"column:logo_url"`
+	CoverImageURL     *string    `gorm:"column:cover_image_url"`
+	Phone             *string    `gorm:"column:phone"`
+	Email             *string    `gorm:"column:email"`
+	FullAddress       *string    `gorm:"column:full_address"`
+	Latitude          *float64   `gorm:"column:latitude"`
+	Longitude         *float64   `gorm:"column:longitude"`
+	CityID            *uuid.UUID `gorm:"column:city_id"`
+	ZoneID            *uuid.UUID `gorm:"column:zone_id"`
+	CommissionRate    float64    `gorm:"column:commission_rate"`
+	IsVerified        bool       `gorm:"column:is_verified"`
+	IsFeatured        bool       `gorm:"column:is_featured"`
+	IsBusy            bool       `gorm:"column:is_busy"`
+	Status            string     `gorm:"column:status"`
+	RatingAvg         float64    `gorm:"column:rating_avg"`
+	RatingCount       int        `gorm:"column:rating_count"`
+	PrepTimeAvg       *int       `gorm:"column:prep_time_avg"`
+	DrugLicenseNumber *string    `gorm:"column:drug_license_number"`
+	AutoAcceptOrders  bool       `gorm:"column:auto_accept_orders"`
+	KDSEnabled        bool       `gorm:"column:kds_enabled"`
+	CreatedAt         time.Time  `gorm:"column:created_at"`
+	UpdatedAt         time.Time  `gorm:"column:updated_at"`
+	ZoneName          string     `gorm:"column:zone_name"`
+	CityName          string     `gorm:"column:city_name"`
+	CategoryCount     int64      `gorm:"column:category_count"`
+	ProductCount      int64      `gorm:"column:product_count"`
+	OrderCount        int64      `gorm:"column:order_count"`
 }
 
 func (r *adminRepo) buildAdminStoreItems(ctx context.Context, rows []adminStoreScanRow) []AdminStoreItem {
@@ -480,6 +485,22 @@ func (r *adminRepo) buildAdminStoreItems(ctx context.Context, rows []adminStoreS
 		globalCatByMerchant[cm.MerchantID] = append(globalCatByMerchant[cm.MerchantID], cm.CategoryID.String())
 	}
 
+	type svcRow struct {
+		MerchantID uuid.UUID `gorm:"column:merchant_id"`
+		Slug       string    `gorm:"column:slug"`
+	}
+	var svcRows []svcRow
+	_ = r.db.WithContext(ctx).Table("merchant_services ms").
+		Select("ms.merchant_id, s.slug").
+		Joins("JOIN services s ON s.id = ms.service_id").
+		Where("ms.merchant_id IN ?", merchantIDs).
+		Scan(&svcRows).Error
+
+	servicesByMerchant := make(map[uuid.UUID][]string, len(rows))
+	for _, sv := range svcRows {
+		servicesByMerchant[sv.MerchantID] = append(servicesByMerchant[sv.MerchantID], sv.Slug)
+	}
+
 	for _, row := range rows {
 		var zoneObj *AdminStoreZone
 		if row.ZoneID != nil && *row.ZoneID != uuid.Nil && row.ZoneName != "" {
@@ -491,6 +512,22 @@ func (r *adminRepo) buildAdminStoreItems(ctx context.Context, rows []adminStoreS
 		gCats := globalCatByMerchant[row.ID]
 		if gCats == nil {
 			gCats = []string{}
+		}
+		svcSlugs := servicesByMerchant[row.ID]
+		if svcSlugs == nil {
+			svcSlugs = []string{}
+		}
+		if row.BusinessType != nil && *row.BusinessType != "" {
+			found := false
+			for _, s := range svcSlugs {
+				if s == *row.BusinessType {
+					found = true
+					break
+				}
+			}
+			if !found {
+				svcSlugs = append([]string{*row.BusinessType}, svcSlugs...)
+			}
 		}
 		items = append(items, AdminStoreItem{
 			ID:                row.ID,
@@ -527,9 +564,70 @@ func (r *adminRepo) buildAdminStoreItems(ctx context.Context, rows []adminStoreS
 			ProductCount:      row.ProductCount,
 			OrderCount:        row.OrderCount,
 			GlobalCategoryIDs: gCats,
+			ServiceSlugs:      svcSlugs,
+			DrugLicenseNumber: row.DrugLicenseNumber,
 		})
 	}
 	return items
+}
+
+// resolveServiceIDsBySlug looks up services.id for each requested slug, skipping any slug that
+// doesn't match a known service (defensive against a stale frontend option list) rather than
+// failing the whole save.
+func (r *adminRepo) resolveServiceIDsBySlug(ctx context.Context, tx *gorm.DB, slugs []string) (map[string]uuid.UUID, error) {
+	out := make(map[string]uuid.UUID, len(slugs))
+	clean := make([]string, 0, len(slugs))
+	for _, s := range slugs {
+		s = strings.TrimSpace(s)
+		if s != "" {
+			clean = append(clean, s)
+		}
+	}
+	if len(clean) == 0 {
+		return out, nil
+	}
+	type row struct {
+		ID   uuid.UUID `gorm:"column:id"`
+		Slug string    `gorm:"column:slug"`
+	}
+	var rows []row
+	if err := tx.WithContext(ctx).Table("services").Select("id, slug").Where("slug IN ?", clean).Scan(&rows).Error; err != nil {
+		return nil, err
+	}
+	for _, rw := range rows {
+		out[rw.Slug] = rw.ID
+	}
+	return out, nil
+}
+
+// syncMerchantServices replaces merchantID's merchant_services rows with the given slugs,
+// marking primarySlug (the store's single business_type) as is_primary when present among them.
+// Unknown slugs are silently skipped (see resolveServiceIDsBySlug).
+func (r *adminRepo) syncMerchantServices(ctx context.Context, tx *gorm.DB, merchantID uuid.UUID, slugs []string, primarySlug string, replace bool) error {
+	if replace {
+		if err := tx.WithContext(ctx).Exec("DELETE FROM merchant_services WHERE merchant_id = ?", merchantID).Error; err != nil {
+			return err
+		}
+	}
+	idBySlug, err := r.resolveServiceIDsBySlug(ctx, tx, slugs)
+	if err != nil {
+		return err
+	}
+	for _, slug := range slugs {
+		svcID, ok := idBySlug[strings.TrimSpace(slug)]
+		if !ok {
+			continue
+		}
+		isPrimary := strings.TrimSpace(slug) == strings.TrimSpace(primarySlug)
+		if err := tx.WithContext(ctx).Exec(`
+			INSERT INTO merchant_services (merchant_id, service_id, is_primary)
+			VALUES (?, ?, ?)
+			ON CONFLICT (merchant_id, service_id) DO UPDATE SET is_primary = EXCLUDED.is_primary
+		`, merchantID, svcID, isPrimary).Error; err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 const adminStoreSelectSQL = `
@@ -557,6 +655,7 @@ const adminStoreSelectSQL = `
 		COALESCE(m.rating_avg, 0) AS rating_avg,
 		COALESCE(m.rating_count, 0) AS rating_count,
 		m.prep_time_avg,
+		m.drug_license_number,
 		COALESCE(m.auto_accept_orders, false) AS auto_accept_orders,
 		COALESCE(m.kds_enabled, false) AS kds_enabled,
 		m.created_at,
@@ -686,12 +785,12 @@ func (r *adminRepo) CreateStore(ctx context.Context, ownerID uuid.UUID, req *Adm
 				id, user_id, business_name, slug, business_type, description,
 				logo_url, cover_image_url, phone, email, location, full_address,
 				city_id, zone_id, commission_rate, is_verified, is_featured, is_busy,
-				status, prep_time_avg, created_at, updated_at
+				status, prep_time_avg, drug_license_number, created_at, updated_at
 			) VALUES (
 				?, ?, ?, ?, ?, ?,
 				?, ?, ?, ?, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ?,
 				?, ?, ?, ?, ?, ?,
-				?, ?, now(), now()
+				?, ?, ?, now(), now()
 			)
 		`,
 			newID,
@@ -714,6 +813,7 @@ func (r *adminRepo) CreateStore(ctx context.Context, ownerID uuid.UUID, req *Adm
 			isBusy,
 			status,
 			req.PrepTimeAvg,
+			nullIfEmptyString(req.DrugLicenseNumber),
 		).Error
 		if err != nil {
 			return err
@@ -731,6 +831,12 @@ func (r *adminRepo) CreateStore(ctx context.Context, ownerID uuid.UUID, req *Adm
 				return err
 			}
 		}
+
+		if len(req.ServiceSlugs) > 0 {
+			if err := r.syncMerchantServices(ctx, tx, newID, req.ServiceSlugs, req.BusinessType, false); err != nil {
+				return err
+			}
+		}
 		return nil
 	})
 	if err != nil {
@@ -741,18 +847,19 @@ func (r *adminRepo) CreateStore(ctx context.Context, ownerID uuid.UUID, req *Adm
 
 func (r *adminRepo) UpdateStore(ctx context.Context, id uuid.UUID, req *AdminStoreFormInput) (*AdminStoreItem, error) {
 	updates := map[string]interface{}{
-		"business_name":   strings.TrimSpace(req.BusinessName),
-		"business_type":   strings.TrimSpace(req.BusinessType),
-		"description":     nullIfEmptyString(req.Description),
-		"phone":           nullIfEmptyString(req.Phone),
-		"email":           nullIfEmptyString(req.Email),
-		"full_address":    nullIfEmptyString(req.FullAddress),
-		"zone_id":         req.ZoneID,
-		"commission_rate": req.CommissionRate,
-		"prep_time_avg":   req.PrepTimeAvg,
-		"logo_url":        nullIfEmptyString(req.LogoURL),
-		"cover_image_url": nullIfEmptyString(req.CoverImageURL),
-		"updated_at":      time.Now(),
+		"business_name":       strings.TrimSpace(req.BusinessName),
+		"business_type":       strings.TrimSpace(req.BusinessType),
+		"description":         nullIfEmptyString(req.Description),
+		"phone":               nullIfEmptyString(req.Phone),
+		"email":               nullIfEmptyString(req.Email),
+		"full_address":        nullIfEmptyString(req.FullAddress),
+		"zone_id":             req.ZoneID,
+		"commission_rate":     req.CommissionRate,
+		"prep_time_avg":       req.PrepTimeAvg,
+		"logo_url":            nullIfEmptyString(req.LogoURL),
+		"cover_image_url":     nullIfEmptyString(req.CoverImageURL),
+		"drug_license_number": nullIfEmptyString(req.DrugLicenseNumber),
+		"updated_at":          time.Now(),
 	}
 	hasExplicitCoords := req.Latitude != nil && req.Longitude != nil &&
 		!math.IsNaN(*req.Latitude) && !math.IsNaN(*req.Longitude) &&
@@ -818,6 +925,12 @@ func (r *adminRepo) UpdateStore(ctx context.Context, id uuid.UUID, req *AdminSto
 				`, id, catID).Error; err != nil {
 					return err
 				}
+			}
+		}
+
+		if req.ServiceSlugs != nil {
+			if err := r.syncMerchantServices(ctx, tx, id, req.ServiceSlugs, req.BusinessType, true); err != nil {
+				return err
 			}
 		}
 		return nil
@@ -1053,6 +1166,27 @@ func firstNonEmptyStr(vals ...string) string {
 // resolveCategoryVertical validates a parent assignment and returns the vertical the node must
 // use. A node can never be its own ancestor, and a child always shares its parent's vertical.
 // id may be uuid.Nil for a node that does not exist yet.
+// normalizeScopeCountryID resolves a Platform Category/Cuisine's Scope + CountryID form fields
+// into the country_id to persist. scope="global" always clears to NULL (visible in every
+// country); scope="country" uses the submitted countryID as-is (handlers validate it is set
+// before this is called); an empty/unrecognized scope (older clients that predate the Scope
+// field) falls back to the submitted countryID, or to fallback (the row's current value on an
+// update, nil on create) when none was submitted — so omitting the field never silently wipes
+// an existing country scope.
+func normalizeScopeCountryID(scope string, countryID *uuid.UUID, fallback *uuid.UUID) *uuid.UUID {
+	switch strings.TrimSpace(scope) {
+	case "global":
+		return nil
+	case "country":
+		return countryID
+	default:
+		if countryID != nil {
+			return countryID
+		}
+		return fallback
+	}
+}
+
 func (r *adminRepo) resolveCategoryVertical(ctx context.Context, id uuid.UUID, parentID *uuid.UUID, requested string) (string, error) {
 	requested = strings.TrimSpace(requested)
 	if requested == "" {

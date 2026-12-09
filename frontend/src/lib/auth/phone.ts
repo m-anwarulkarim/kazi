@@ -1,3 +1,5 @@
+import type { CountryConfig } from '$lib/stores/country.svelte';
+
 const BN_DIGITS = '\u09E6\u09E7\u09E8\u09E9\u09EA\u09EB\u09EC\u09ED\u09EE\u09EF';
 
 /** Converts Bengali digits to ASCII. */
@@ -69,6 +71,36 @@ export function normalizePhoneForCountry(raw: string, countryCode: string): stri
 		default:
 			return normalizePhone(raw);
 	}
+}
+
+/**
+ * Country-config-aware entry point (mirrors the backend's `NormalizeWithCountryConfig`):
+ * dispatches to the existing BD/GB/US validators for those markets, and for any other active
+ * country strips that country's own `phone_code` dial prefix (and a local trunk `0`) using
+ * `countryConfig.phone_code` — never hardcoding `+880`/`+44` for a market the config doesn't name.
+ * Returns canonical E.164, or `null` when the input doesn't look like a valid number for the
+ * selected country.
+ */
+export function normalizePhoneWithCountryConfig(raw: string, countryConfig: CountryConfig): string | null {
+	const code = (countryConfig.code || '').toUpperCase();
+	if (code === 'BD' || code === 'GB' || code === 'US') {
+		return normalizePhoneForCountry(raw, code);
+	}
+	const dialCode = countryConfig.phone_code || countryConfig.config?.phone_prefix || '';
+	let s = toAsciiDigits(raw.trim()).replace(/[\s\-().]/g, '');
+	const hadPlus = s.startsWith('+');
+	s = s.replace(/^\+/, '');
+	const dialDigits = dialCode.replace(/^\+/, '');
+	if (dialDigits) {
+		if (hadPlus && !s.startsWith(dialDigits)) return null;
+		if (s.startsWith(dialDigits)) s = s.slice(dialDigits.length);
+	} else if (hadPlus) {
+		// No dial code on file for this country yet: fall back to accepting a bare E.164 number.
+		return /^\+[1-9]\d{7,14}$/.test(`+${s}`) ? `+${s}` : null;
+	}
+	s = s.replace(/^0+/, '');
+	if (!/^\d{7,15}$/.test(s)) return null;
+	return dialDigits ? `+${dialDigits}${s}` : `+${s}`;
 }
 
 /**

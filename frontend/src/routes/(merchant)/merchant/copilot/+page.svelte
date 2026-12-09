@@ -2,6 +2,7 @@
 	import { onMount, tick } from 'svelte';
 	import { api } from '$lib/api';
 	import { i18n, t } from '$lib/i18n/index.svelte.js';
+	import { country } from '$lib/stores/country.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { toast } from 'svelte-sonner';
@@ -85,7 +86,7 @@
 		if (!query || sending) return;
 
 		inputMsg = '';
-		const nowTime = new Date().toLocaleTimeString('bn-BD', { hour: '2-digit', minute: '2-digit' });
+		const nowTime = new Date().toLocaleTimeString(i18n.isBangla ? 'bn-BD' : 'en-US', { hour: '2-digit', minute: '2-digit' });
 		messages = [
 			...messages,
 			{ id: `u-${Date.now()}`, role: 'user', content: query, timestamp: nowTime }
@@ -118,7 +119,7 @@
 						content: res.data.reply,
 						insights: res.data.insights,
 						suggestions: res.data.suggestions,
-						timestamp: new Date().toLocaleTimeString('bn-BD', { hour: '2-digit', minute: '2-digit' })
+						timestamp: new Date().toLocaleTimeString(i18n.isBangla ? 'bn-BD' : 'en-US', { hour: '2-digit', minute: '2-digit' })
 					}
 				];
 			} else {
@@ -178,14 +179,14 @@
 					<span>7-Day Sales</span>
 					<TrendingUp class="w-3.5 h-3.5 text-emerald-600" />
 				</div>
-				<div class="text-xl font-black text-emerald-600 font-mono mt-1">৳{Math.round(metrics.revenue_7_days_bdt)}</div>
+				<div class="text-xl font-black text-emerald-600 font-mono mt-1">{country.currencySymbol}{Math.round(metrics.revenue_7_days_bdt)}</div>
 			</div>
 			<div class="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-xs">
 				<div class="flex items-center justify-between text-[11px] font-bold text-slate-400">
 					<span>Avg Order Value</span>
 					<BarChart3 class="w-3.5 h-3.5 text-amber-600" />
 				</div>
-				<div class="text-xl font-black text-slate-900 font-mono mt-1">৳{Math.round(metrics.avg_order_value_bdt)}</div>
+				<div class="text-xl font-black text-slate-900 font-mono mt-1">{country.currencySymbol}{Math.round(metrics.avg_order_value_bdt)}</div>
 			</div>
 			<div class="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-xs">
 				<div class="flex items-center justify-between text-[11px] font-bold text-slate-400">

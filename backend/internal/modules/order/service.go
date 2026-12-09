@@ -35,12 +35,12 @@ type OrderService interface {
 	AdminUpdateStatus(ctx context.Context, orderID uuid.UUID, status string, actorID *uuid.UUID, notes string, externalCarrier bool) error
 	UpdateStaffNotes(ctx context.Context, orderID uuid.UUID, staffNotes, callStatus string) error
 	CancelOrder(ctx context.Context, orderID, userID uuid.UUID, role, reason string) error
-	AddTip(ctx context.Context, orderID, userID uuid.UUID, tipBDT float64) (*models.Order, error)
+	AddTip(ctx context.Context, orderID, userID uuid.UUID, tipAmount float64) (*models.Order, error)
 	UploadDeliveryPhoto(ctx context.Context, orderID, callerUserID uuid.UUID, callerRole, photoURL string) error
 	UpdateDropoffMode(ctx context.Context, orderID, callerUserID uuid.UUID, callerRole, mode string) (string, error)
 	ChangeAddress(ctx context.Context, orderID, callerUserID uuid.UUID, callerRole string, req ChangeAddressRequest) (*ChangeAddressResponse, error)
 	GetReorderPayload(ctx context.Context, orderID, userID uuid.UUID) (*OrderResponse, error)
-	ValidateCoupon(ctx context.Context, code string, amountBDT float64) (*CouponInfo, float64, error)
+	ValidateCoupon(ctx context.Context, code string, orderAmount float64) (*CouponInfo, float64, error)
 	CreateReview(ctx context.Context, customerID uuid.UUID, req *CreateReviewRequest) (*models.Review, error)
 
 	GetActiveFlashSales(ctx context.Context) ([]models.FlashSale, error)
@@ -133,7 +133,7 @@ func (s *orderService) resolveDynamicFees(ctx context.Context, merchantID *uuid.
 		m = mkt[0]
 	}
 	var deliveryFee, serviceFee int64
-	if m.isBD() {
+	if m.isPrimaryMarket(ctx, s.db) {
 		deliveryFee = s.getSettingInt64(ctx, "delivery-charge", "base_fee_bdt", 30) * 100
 		serviceFee = s.getSettingInt64(ctx, "currency", "service_fee_bdt", 5) * 100
 	} else {
@@ -170,7 +170,7 @@ func (s *orderService) resolveDynamicFees(ctx context.Context, merchantID *uuid.
 			hasDelCfg = true
 		}
 	}
-	if !hasDelCfg && m.isBD() {
+	if !hasDelCfg && m.isPrimaryMarket(ctx, s.db) {
 		if err := s.db.WithContext(ctx).Table("pricing_configs").
 			Where("is_active = true AND config_type = 'delivery' AND zone_id IS NULL").
 			Order("updated_at DESC").First(&delCfg).Error; err == nil {
@@ -735,8 +735,8 @@ func (s *orderService) UpdateStaffNotes(ctx context.Context, orderID uuid.UUID, 
 		Update("metadata", models.JSON(metaJSON)).Error
 }
 
-func (s *orderService) ValidateCoupon(ctx context.Context, code string, amountBDT float64) (*CouponInfo, float64, error) {
-	amountPaisa := ToPaisa(amountBDT)
+func (s *orderService) ValidateCoupon(ctx context.Context, code string, orderAmount float64) (*CouponInfo, float64, error) {
+	amountPaisa := ToPaisa(orderAmount)
 	coupon, discountPaisa, err := s.repo.ValidateCoupon(ctx, code, amountPaisa)
 	if err != nil {
 		return nil, 0, err

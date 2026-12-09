@@ -28,6 +28,9 @@ export interface AdminStoreItem {
   product_count: number;
   order_count: number;
   global_category_ids?: string[];
+  /** every service this store offers (merchant_services), business_type's slug always included */
+  service_ids?: string[];
+  drug_license_number?: string;
   logo_url?: string;
   cover_image_url?: string;
 }

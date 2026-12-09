@@ -1,6 +1,7 @@
 package platform
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"math"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
+	"github.com/kazi/delivery-platform/internal/middleware"
 	"github.com/kazi/delivery-platform/internal/shared/response"
 	"gorm.io/gorm"
 )
@@ -58,49 +60,64 @@ func buildCirclePolygonWKT(centerLat, centerLng, radiusKm float64) string {
 	return fmt.Sprintf("POLYGON((%s))", strings.Join(parts, ", "))
 }
 
-func defaultCityCoords(cityName string) (float64, float64) {
-	switch strings.ToLower(strings.TrimSpace(cityName)) {
-	case "dhaka":
-		return 23.7808, 90.4000
-	case "nilphamari":
-		return 25.9318, 88.8560
-	case "rangpur":
-		return 25.7439, 89.2752
-	case "chattogram", "chittagong":
-		return 22.3569, 91.7832
-	case "sylhet":
-		return 24.8949, 91.8687
-	case "rajshahi":
-		return 24.3745, 88.6042
-	case "khulna":
-		return 22.8456, 89.5403
-	default:
-		return 23.7808, 90.4000
+// defaultCountryCoords returns a country's own default_lat/default_lng (its
+// map-center point, set on the /admin/countries record) — never a hardcoded
+// city table. Falls back to (0, 0) only when the country row has no default
+// coordinates configured yet, so a brand-new country with no zones still
+// produces a valid (if unhelpful) polygon rather than failing the request.
+func (h *Handler) defaultCountryCoords(ctx context.Context, countryID uuid.UUID) (float64, float64) {
+	if countryID == uuid.Nil {
+		return 0, 0
 	}
+	var row struct {
+		Lat *float64 `gorm:"column:default_lat"`
+		Lng *float64 `gorm:"column:default_lng"`
+	}
+	if err := h.db.WithContext(ctx).Raw(
+		`SELECT default_lat, default_lng FROM countries WHERE id = ?`, countryID,
+	).Scan(&row).Error; err != nil || row.Lat == nil || row.Lng == nil {
+		return 0, 0
+	}
+	return *row.Lat, *row.Lng
 }
 
+// ListCities returns cities in the GeoContext-resolved active country, or
+// every city (with its country_id) when the request is a super_admin
+// "X-Country-ID: all" view.
 func (h *Handler) ListCities(w http.ResponseWriter, r *http.Request) {
+	gc := middleware.GetGeoContext(r)
 	cities := make([]struct {
-		ID       uuid.UUID `json:"id"`
-		Name     string    `json:"name"`
-		Slug     string    `json:"slug"`
-		IsActive bool      `json:"is_active"`
+		ID        uuid.UUID `json:"id"`
+		CountryID uuid.UUID `json:"country_id"`
+		Name      string    `json:"name"`
+		Slug      string    `json:"slug"`
+		IsActive  bool      `json:"is_active"`
 	}, 0)
-	if err := h.db.WithContext(r.Context()).Raw(
-		`SELECT id, name, slug, is_active FROM cities ORDER BY name ASC`,
-	).Scan(&cities).Error; err != nil {
+	q := h.db.WithContext(r.Context()).Table("cities").
+		Select("id, country_id, name, slug, is_active")
+	if gc != nil && !gc.IsGlobal && gc.CountryID != uuid.Nil {
+		q = q.Where("country_id = ?", gc.CountryID)
+	}
+	if err := q.Order("name ASC").Scan(&cities).Error; err != nil {
 		response.Error(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 	response.Success(w, http.StatusOK, "Cities list", cities)
 }
 
+// ListZones returns zones scoped to the GeoContext-resolved active country
+// (via each zone's own country_id, falling back to its city's country_id for
+// zones created before country_id was backfilled), or every zone for a
+// super_admin "X-Country-ID: all" view.
 func (h *Handler) ListZones(w http.ResponseWriter, r *http.Request) {
 	EnsureZoneManagementSchema(h.db)
+	gc := middleware.GetGeoContext(r)
 	zones := make([]struct {
 		ID               uuid.UUID `json:"id"`
 		CityID           uuid.UUID `json:"city_id"`
 		CityName         string    `json:"city_name"`
+		CountryID        uuid.UUID `json:"country_id"`
+		CountryCode      string    `json:"country_code"`
 		Name             string    `json:"name"`
 		Type             string    `json:"type"`
 		IsActive         bool      `json:"is_active"`
@@ -115,26 +132,42 @@ func (h *Handler) ListZones(w http.ResponseWriter, r *http.Request) {
 		BoundaryGeoJSON  string    `json:"boundary_geojson"`
 		CreatedAt        time.Time `json:"created_at"`
 	}, 0)
-	err := h.db.WithContext(r.Context()).Raw(`
-		SELECT z.id, z.city_id, COALESCE(c.name, 'Dhaka') AS city_name, z.name,
+	query := h.db.WithContext(r.Context()).Raw(`
+		SELECT z.id, z.city_id, COALESCE(c.name, '') AS city_name,
+		       COALESCE(z.country_id, c.country_id) AS country_id,
+		       COALESCE(co.code, '') AS country_code,
+		       z.name,
 		       COALESCE(z.type, 'area') AS type, z.is_active, z.created_at,
 		       (SELECT COUNT(*) FROM merchants m WHERE m.zone_id = z.id AND m.deleted_at IS NULL) AS store_count,
 		       (SELECT COUNT(*) FROM drivers d WHERE d.zone_id = z.id AND d.deleted_at IS NULL) AS driver_count,
 		       (SELECT COUNT(*) FROM return_points rp WHERE rp.zone_id = z.id AND rp.is_active = true) AS return_point_count,
 		       (SELECT COUNT(*) FROM zone_postcode_rules zpr WHERE zpr.zone_id = z.id AND zpr.rule_type = 'exclude') AS excluded_count,
 		       (SELECT COUNT(*) FROM zone_postcode_rules zpr WHERE zpr.zone_id = z.id AND zpr.rule_type = 'include') AS included_count,
-		       CASE WHEN z.boundary IS NOT NULL THEN ST_Y(ST_Centroid(z.boundary::geometry)) ELSE 23.7808 END AS lat,
-		       CASE WHEN z.boundary IS NOT NULL THEN ST_X(ST_Centroid(z.boundary::geometry)) ELSE 90.4000 END AS lng,
+		       CASE WHEN z.boundary IS NOT NULL THEN ST_Y(ST_Centroid(z.boundary::geometry)) ELSE COALESCE(co.default_lat, 0) END AS lat,
+		       CASE WHEN z.boundary IS NOT NULL THEN ST_X(ST_Centroid(z.boundary::geometry)) ELSE COALESCE(co.default_lng, 0) END AS lng,
 		       CASE WHEN z.boundary IS NOT NULL THEN ROUND((GREATEST(0.5, SQRT(ST_Area(z.boundary) / 3.14159265) / 1000.0))::numeric, 2)::float8 ELSE 2.0 END AS avg_radius_km,
 		       CASE WHEN z.boundary IS NOT NULL THEN ST_AsGeoJSON(z.boundary::geometry) ELSE '' END AS boundary_geojson
 		FROM zones z
 		LEFT JOIN cities c ON c.id = z.city_id
-		ORDER BY c.name ASC, z.name ASC`).Scan(&zones).Error
-	if err != nil {
+		LEFT JOIN countries co ON co.id = COALESCE(z.country_id, c.country_id)
+		WHERE (? OR COALESCE(z.country_id, c.country_id) = ?)
+		ORDER BY c.name ASC, z.name ASC`,
+		gc == nil || gc.IsGlobal || gc.CountryID == uuid.Nil, countryIDOrNil(gc))
+	if err := query.Scan(&zones).Error; err != nil {
 		response.Error(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 	response.Success(w, http.StatusOK, "Zones list", zones)
+}
+
+// countryIDOrNil returns the GeoContext's resolved country ID, or uuid.Nil
+// when gc is nil/global — paired with the "? OR" bypass above so a
+// super_admin "all countries" view still produces a valid, typed bind param.
+func countryIDOrNil(gc *middleware.GeoContext) uuid.UUID {
+	if gc == nil || gc.IsGlobal {
+		return uuid.Nil
+	}
+	return gc.CountryID
 }
 
 func (h *Handler) CreateZone(w http.ResponseWriter, r *http.Request) {
@@ -153,22 +186,51 @@ func (h *Handler) CreateZone(w http.ResponseWriter, r *http.Request) {
 		response.Error(w, http.StatusBadRequest, "Zone name is required")
 		return
 	}
+
+	gc := middleware.GetGeoContext(r)
+	activeCountryID := countryIDOrNil(gc)
+	if activeCountryID == uuid.Nil && (gc == nil || !gc.IsGlobal) {
+		response.Error(w, http.StatusBadRequest, "No active country resolved for this request")
+		return
+	}
+
 	var cityRow struct {
-		ID   uuid.UUID `gorm:"column:id"`
-		Name string    `gorm:"column:name"`
+		ID        uuid.UUID `gorm:"column:id"`
+		Name      string    `gorm:"column:name"`
+		CountryID uuid.UUID `gorm:"column:country_id"`
 	}
 	if parsed, err := uuid.Parse(strings.TrimSpace(req.CityID)); err == nil {
-		_ = h.db.WithContext(r.Context()).Raw(`SELECT id, name FROM cities WHERE id = ?`, parsed).Scan(&cityRow).Error
+		q := h.db.WithContext(r.Context()).Raw(`SELECT id, name, country_id FROM cities WHERE id = ?`, parsed)
+		_ = q.Scan(&cityRow).Error
+	}
+	// A city from another country is never honored, even with a valid UUID —
+	// same rule GeoContextMiddleware applies to zone_id on the public side.
+	if cityRow.ID != uuid.Nil && activeCountryID != uuid.Nil && cityRow.CountryID != activeCountryID {
+		cityRow = struct {
+			ID        uuid.UUID `gorm:"column:id"`
+			Name      string    `gorm:"column:name"`
+			CountryID uuid.UUID `gorm:"column:country_id"`
+		}{}
 	}
 	if cityRow.ID == uuid.Nil {
-		_ = h.db.WithContext(r.Context()).Raw(`SELECT id, name FROM cities ORDER BY name ASC LIMIT 1`).Scan(&cityRow).Error
+		if activeCountryID != uuid.Nil {
+			_ = h.db.WithContext(r.Context()).Raw(
+				`SELECT id, name, country_id FROM cities WHERE country_id = ? ORDER BY name ASC LIMIT 1`, activeCountryID,
+			).Scan(&cityRow).Error
+		} else {
+			_ = h.db.WithContext(r.Context()).Raw(`SELECT id, name, country_id FROM cities ORDER BY name ASC LIMIT 1`).Scan(&cityRow).Error
+		}
 	}
 	if cityRow.ID == uuid.Nil {
-		response.Error(w, http.StatusBadRequest, "No valid city found")
+		response.Error(w, http.StatusBadRequest, "No valid city found for the active country — create a city first")
 		return
 	}
 	cityID := cityRow.ID
 	cityName := cityRow.Name
+	zoneCountryID := cityRow.CountryID
+	if zoneCountryID == uuid.Nil {
+		zoneCountryID = activeCountryID
+	}
 
 	zType := strings.TrimSpace(req.Type)
 	validTypes := map[string]bool{"district": true, "area": true, "micro_zone": true, "delivery_hex": true}
@@ -179,7 +241,7 @@ func (h *Handler) CreateZone(w http.ResponseWriter, r *http.Request) {
 	if req.IsActive != nil {
 		active = *req.IsActive
 	}
-	lat, lng := defaultCityCoords(cityName)
+	lat, lng := h.defaultCountryCoords(r.Context(), zoneCountryID)
 	if req.Lat != nil && req.Lng != nil && isValidBangladeshCoord(*req.Lat, *req.Lng) {
 		lat, lng = *req.Lat, *req.Lng
 	}
@@ -208,39 +270,54 @@ func (h *Handler) CreateZone(w http.ResponseWriter, r *http.Request) {
 	name := strings.TrimSpace(req.Name)
 	newID := uuid.New()
 	if err := h.db.WithContext(r.Context()).Exec(
-		`INSERT INTO zones (id, city_id, name, type, boundary, is_active, created_at, updated_at)
-		 VALUES (?, ?, ?, ?, ST_CollectionExtract(ST_MakeValid(ST_GeomFromText(?, 4326)), 3)::geography, ?, now(), now())`,
-		newID, cityID, name, zType, wkt, active,
+		`INSERT INTO zones (id, city_id, country_id, name, type, boundary, is_active, created_at, updated_at)
+		 VALUES (?, ?, ?, ?, ?, ST_CollectionExtract(ST_MakeValid(ST_GeomFromText(?, 4326)), 3)::geography, ?, now(), now())`,
+		newID, cityID, nullableUUID(zoneCountryID), name, zType, wkt, active,
 	).Error; err != nil {
 		response.Error(w, http.StatusInternalServerError, err.Error())
 		return
 	}
 	h.writeAudit(r, "admin.zone.create", "zone", newID.String(), map[string]interface{}{
-		"id":        newID,
-		"city_id":   cityID,
-		"city_name": cityName,
-		"name":      name,
-		"type":      zType,
-		"is_active": active,
-		"lat":       lat,
-		"lng":       lng,
+		"id":         newID,
+		"city_id":    cityID,
+		"city_name":  cityName,
+		"country_id": zoneCountryID,
+		"name":       name,
+		"type":       zType,
+		"is_active":  active,
+		"lat":        lat,
+		"lng":        lng,
 	})
 	response.Success(w, http.StatusCreated, "Zone created", map[string]interface{}{
-		"id":        newID,
-		"city_id":   cityID,
-		"city_name": cityName,
-		"name":      name,
-		"type":      zType,
-		"is_active": active,
-		"lat":       lat,
-		"lng":       lng,
+		"id":         newID,
+		"city_id":    cityID,
+		"city_name":  cityName,
+		"country_id": zoneCountryID,
+		"name":       name,
+		"type":       zType,
+		"is_active":  active,
+		"lat":        lat,
+		"lng":        lng,
 	})
+}
+
+// nullableUUID turns uuid.Nil into a real SQL NULL instead of writing the
+// all-zero UUID into a nullable column.
+func nullableUUID(id uuid.UUID) *uuid.UUID {
+	if id == uuid.Nil {
+		return nil
+	}
+	return &id
 }
 
 func (h *Handler) UpdateZone(w http.ResponseWriter, r *http.Request) {
 	id, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
 		response.Error(w, http.StatusBadRequest, "Invalid zone ID")
+		return
+	}
+	if !h.zoneBelongsToActiveCountry(r, id) {
+		response.Error(w, http.StatusNotFound, "Zone not found")
 		return
 	}
 	var req struct {
@@ -350,6 +427,10 @@ func (h *Handler) DeleteZone(w http.ResponseWriter, r *http.Request) {
 		response.Error(w, http.StatusBadRequest, "Invalid zone ID")
 		return
 	}
+	if !h.zoneBelongsToActiveCountry(r, id) {
+		response.Error(w, http.StatusNotFound, "Zone not found")
+		return
+	}
 	var stores, drivers int64
 	_ = h.db.WithContext(r.Context()).Raw(`SELECT COUNT(*) FROM merchants WHERE zone_id = ? AND deleted_at IS NULL`, id).Scan(&stores)
 	_ = h.db.WithContext(r.Context()).Raw(`SELECT COUNT(*) FROM drivers WHERE zone_id = ? AND deleted_at IS NULL`, id).Scan(&drivers)
@@ -368,4 +449,22 @@ func (h *Handler) DeleteZone(w http.ResponseWriter, r *http.Request) {
 	}
 	h.writeAudit(r, "admin.zone.delete", "zone", id.String(), nil)
 	response.Success(w, http.StatusOK, "Zone deleted", nil)
+}
+
+// zoneBelongsToActiveCountry guards zone mutation (update/delete) the same
+// way resolveZoneAndLatLng guards zone_id on the public side: a zone from
+// another country is never touched, even with a valid UUID. Always true for
+// a super_admin "X-Country-ID: all" request.
+func (h *Handler) zoneBelongsToActiveCountry(r *http.Request, zoneID uuid.UUID) bool {
+	gc := middleware.GetGeoContext(r)
+	if gc == nil || gc.IsGlobal || gc.CountryID == uuid.Nil {
+		return true
+	}
+	var count int64
+	_ = h.db.WithContext(r.Context()).Raw(`
+		SELECT COUNT(*) FROM zones z
+		LEFT JOIN cities c ON c.id = z.city_id
+		WHERE z.id = ? AND COALESCE(z.country_id, c.country_id) = ?`,
+		zoneID, gc.CountryID).Scan(&count).Error
+	return count > 0
 }

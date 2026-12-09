@@ -31,6 +31,7 @@ type dispatchZoneRow struct {
 
 // GetAdminDispatchZones implements GET /admin/dispatch/zones.
 func (h *Handler) GetAdminDispatchZones(w http.ResponseWriter, r *http.Request) {
+	gc := middleware.GetGeoContext(r)
 	var rows []dispatchZoneRow
 	if err := h.db.WithContext(r.Context()).Raw(`
 		SELECT z.id, z.name, z.type,
@@ -38,10 +39,12 @@ func (h *Handler) GetAdminDispatchZones(w http.ResponseWriter, r *http.Request) 
 		       COALESCE(s.is_active AND (s.expires_at IS NULL OR s.expires_at > now()), false) AS surge_active,
 		       s.expires_at AS surge_expires_at
 		FROM zones z
+		LEFT JOIN cities c ON c.id = z.city_id
 		LEFT JOIN (SELECT zone_id, COUNT(*) AS cnt FROM driver_zones GROUP BY zone_id) dz ON dz.zone_id = z.id
 		LEFT JOIN zone_surge_state s ON s.zone_id = z.id
-		WHERE z.is_active
-		ORDER BY z.name`).Scan(&rows).Error; err != nil {
+		WHERE z.is_active AND (? OR COALESCE(z.country_id, c.country_id) = ?)
+		ORDER BY z.name`,
+		gc == nil || gc.IsGlobal || gc.CountryID == uuid.Nil, countryIDOrNil(gc)).Scan(&rows).Error; err != nil {
 		dispatchCoreFail(w, "dispatch zones list", err)
 		return
 	}

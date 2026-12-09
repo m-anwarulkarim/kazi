@@ -167,7 +167,7 @@ func (s *orderService) checkPaymentMethod(ctx context.Context, payMethod string,
 	if flag := paymentMethodSettingKey(payMethod); flag != "" && !s.getSettingBool(ctx, "payment-methods", flag, true) {
 		return fmt.Errorf("Payment method %q is currently unavailable, please choose another", payMethod)
 	}
-	if m.isBD() {
+	if m.isPrimaryMarket(ctx, s.db) {
 		if prefix := paymentMethodLimitPrefix(payMethod); prefix != "" {
 			minAmt := s.getSettingInt64(ctx, "payment-methods", prefix+"_min_amount", 0)
 			maxAmt := s.getSettingInt64(ctx, "payment-methods", prefix+"_max_amount", 0)
@@ -272,7 +272,7 @@ func (s *orderService) priceOrder(ctx context.Context, customerID uuid.UUID, req
 		}
 	}
 
-	if err := validateTip(req.Tip); err != nil {
+	if err := validateTip(req.Tip, out.Market); err != nil {
 		return nil, err
 	}
 
@@ -281,12 +281,12 @@ func (s *orderService) priceOrder(ctx context.Context, customerID uuid.UUID, req
 	}
 	var subtotal int64
 	if len(req.Items) > 0 {
-		products, addons, err := loadPricingCatalog(ctx, s.db, req.Items)
+		products, addons, modifierGroups, err := loadPricingCatalog(ctx, s.db, req.Items)
 		if err != nil {
 			return nil, err
 		}
 		for _, it := range req.Items {
-			lines, lineTotal, err := buildPricedItems([]OrderItemRequest{it}, req.MerchantID, products, addons)
+			lines, lineTotal, err := buildPricedItems([]OrderItemRequest{it}, req.MerchantID, products, addons, modifierGroups)
 			if err != nil {
 				if !soft {
 					return nil, err
@@ -299,8 +299,8 @@ func (s *orderService) priceOrder(ctx context.Context, customerID uuid.UUID, req
 		}
 	}
 
-	minOrderMinor := out.Market.defaultMinOrderMinor()
-	if out.Market.isBD() {
+	minOrderMinor := out.Market.defaultMinOrderMinor(ctx, s.db)
+	if out.Market.isPrimaryMarket(ctx, s.db) {
 		if minOrderBdt := s.getSettingInt64(ctx, "order-settings", "min_order_bdt", 100); minOrderBdt > 0 {
 			minOrderMinor = minOrderBdt * 100
 		} else {
@@ -321,7 +321,7 @@ func (s *orderService) priceOrder(ctx context.Context, customerID uuid.UUID, req
 		// pickup / dine_in: no rider, so no delivery fee, rider surge or priority-delivery surcharge.
 		deliveryFee = 0
 	} else if req.IsPriority {
-		if out.Market.isBD() {
+		if out.Market.isPrimaryMarket(ctx, s.db) {
 			priorityFee = s.getSettingInt64(ctx, "delivery-charge", "priority_fee_bdt", 25) * 100
 		} else {
 			_, _, priorityFee = out.Market.defaultFeesMinor()

@@ -527,10 +527,18 @@ func (s *restaurantService) RequestPayout(ctx context.Context, merchantID uuid.U
 
 	// Best-effort post-commit merchant notification
 	if merchantUserID != uuid.Nil && payout != nil && s.db != nil && !replay {
+		payoutCurrency := "BDT"
+		var curRow struct{ Code string }
+		if err := s.db.WithContext(ctx).Raw(
+			`SELECT COALESCE(c.currency_code, c.currency, 'BDT') AS code FROM merchants m LEFT JOIN countries c ON c.id = m.country_id WHERE m.id = ?`,
+			merchantID,
+		).Scan(&curRow).Error; err == nil && curRow.Code != "" {
+			payoutCurrency = curRow.Code
+		}
 		notifType := "payout_requested"
 		title := "Payout request received"
-		body := fmt.Sprintf("Your payout request of BDT %.2f (%s) has been submitted. It will be sent to your account after approval.",
-			float64(payout.Amount)/100.0, strings.ToUpper(payout.Method))
+		body := fmt.Sprintf("Your payout request of %s %.2f (%s) has been submitted. It will be sent to your account after approval.",
+			payoutCurrency, float64(payout.Amount)/100.0, strings.ToUpper(payout.Method))
 		refStr := ""
 		if payout.ReferenceID != nil {
 			refStr = *payout.ReferenceID
@@ -538,8 +546,8 @@ func (s *restaurantService) RequestPayout(ctx context.Context, merchantID uuid.U
 		if payout.Status == models.PayoutStatusCompleted {
 			notifType = "payout_completed"
 			title = "Wallet credited"
-			body = fmt.Sprintf("Your merchant earnings of BDT %.2f have been credited instantly to your Kazi Wallet. Reference: %s",
-				float64(payout.Amount)/100.0, refStr)
+			body = fmt.Sprintf("Your merchant earnings of %s %.2f have been credited instantly to your Kazi Wallet. Reference: %s",
+				payoutCurrency, float64(payout.Amount)/100.0, refStr)
 		}
 		dataBytes, _ := json.Marshal(map[string]interface{}{
 			"payout_id":    payout.ID.String(),

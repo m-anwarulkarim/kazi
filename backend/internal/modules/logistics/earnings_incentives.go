@@ -509,8 +509,29 @@ func (s *logisticsService) ClaimIncentiveBonus(ctx context.Context, driverID, ru
 		RuleID:      rule.ID,
 		BonusAmount: rule.BonusAmount,
 		NewBalance:  newBalance,
-		Message:     fmt.Sprintf("Congratulations! BDT %d bonus has been added to your withdrawable balance.", rule.BonusAmount/100),
+		Message:     fmt.Sprintf("Congratulations! %s %d bonus has been added to your withdrawable balance.", driverCurrency(ctx, s.db, driverID), rule.BonusAmount/100),
 	}, nil
+}
+
+// driverCurrency resolves a rider's own currency from the countries table
+// (via drivers.country_id, falling back to drivers.country_code) instead of
+// a hardcoded "BDT" literal, so cashout/bonus notifications show the right
+// currency for every market, not just Bangladesh.
+func driverCurrency(ctx context.Context, db *gorm.DB, driverID uuid.UUID) string {
+	const lastResort = "BDT"
+	if db == nil {
+		return lastResort
+	}
+	var row struct{ Code string }
+	err := db.WithContext(ctx).Raw(`
+		SELECT COALESCE(c.currency_code, c.currency, '') AS code
+		FROM drivers d
+		LEFT JOIN countries c ON c.id = d.country_id OR c.code = d.country_code
+		WHERE d.id = ? LIMIT 1`, driverID).Scan(&row).Error
+	if err != nil || row.Code == "" {
+		return lastResort
+	}
+	return row.Code
 }
 
 // RequestCashout performs an atomic balance check with a row-level lock on drivers to prevent race-condition overdrafts,
@@ -810,10 +831,11 @@ func (s *logisticsService) RequestCashout(ctx context.Context, driverID uuid.UUI
 
 	// Best-effort rider notification after commit
 	if driverUserID != uuid.Nil && cashout != nil && s.db != nil && !replay {
+		cashoutCurrency := driverCurrency(ctx, s.db, driverID)
 		notifType := "cashout_requested"
 		title := "Cashout Request Received"
-		body := fmt.Sprintf("Your cashout request of BDT %.2f (%s) has been submitted. It will be sent to your account after approval.",
-			float64(cashout.Amount)/100.0, strings.ToUpper(cashout.Method))
+		body := fmt.Sprintf("Your cashout request of %s %.2f (%s) has been submitted. It will be sent to your account after approval.",
+			cashoutCurrency, float64(cashout.Amount)/100.0, strings.ToUpper(cashout.Method))
 		refStr := ""
 		if cashout.ReferenceID != nil {
 			refStr = *cashout.ReferenceID
@@ -821,8 +843,8 @@ func (s *logisticsService) RequestCashout(ctx context.Context, driverID uuid.UUI
 		if cashout.Status == models.CashoutCompleted {
 			notifType = "cashout_completed"
 			title = "Wallet Credited"
-			body = fmt.Sprintf("Your rider earnings of BDT %.2f have been instantly credited to your Kazi Wallet. Reference: %s",
-				float64(cashout.Amount)/100.0, refStr)
+			body = fmt.Sprintf("Your rider earnings of %s %.2f have been instantly credited to your Kazi Wallet. Reference: %s",
+				cashoutCurrency, float64(cashout.Amount)/100.0, refStr)
 		}
 		dataBytes, _ := json.Marshal(map[string]interface{}{
 			"cashout_id":   cashout.ID.String(),

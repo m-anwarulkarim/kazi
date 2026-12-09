@@ -77,9 +77,13 @@ func (r *logisticsRepository) ListOnboardingApplications(ctx context.Context, st
 	return apps, total, err
 }
 
-func (r *logisticsRepository) ListActiveCities(ctx context.Context) ([]models.City, error) {
+func (r *logisticsRepository) ListActiveCities(ctx context.Context, countryID *uuid.UUID) ([]models.City, error) {
 	var cities []models.City
-	err := r.db.WithContext(ctx).Where("is_active = true").Order("name ASC").Find(&cities).Error
+	q := r.db.WithContext(ctx).Where("is_active = true")
+	if countryID != nil {
+		q = q.Where("country_id = ?", *countryID)
+	}
+	err := q.Order("name ASC").Find(&cities).Error
 	return cities, err
 }
 

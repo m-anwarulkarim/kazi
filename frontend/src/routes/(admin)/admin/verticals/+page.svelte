@@ -2,10 +2,12 @@
 	import { onMount, onDestroy } from 'svelte';
 	import { page } from '$app/state';
 	import { api } from '$lib/api';
+	import { country } from '$lib/stores/country.svelte';
 	import { mediaUrl } from '$lib/utils/media-url';
 	import { VERTICALS_CATALOG, VERTICAL_SLUGS, type VerticalOffer } from '$lib/config/verticals-catalog';
 	import * as Dialog from '$lib/components/ui/dialog/index.js';
 	import * as Select from '$lib/components/ui/select/index.js';
+	import { Input } from '$lib/components/ui/input/index.js';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -40,7 +42,10 @@
 		FileText,
 		Globe,
 		ShieldCheck,
-		Layers
+		Layers,
+		ChevronDown,
+		Sliders,
+		Inbox
 	} from 'lucide-svelte';
 	import {
 		type DocField,
@@ -49,16 +54,153 @@
 		type RxAuditLog,
 		ALL_VISIBILITY_VERTICALS,
 		DOC_VERTICALS,
-		COUNTRY_OPTIONS
+		getCountryOptions
 	} from './_lib/constants';
 
 	let isBn = $derived(i18n.isBangla);
-	let activeTab = $state<'offers' | 'bookings' | 'doc_builder'>('offers');
+	let activeTab = $state<'offers' | 'bookings' | 'doc_builder' | 'service_tree'>('offers');
+
+	// Vertical -> Service tree (per-country enable/sort/onboarding config)
+	interface ServiceTreeNode {
+		id: string;
+		vertical_id: string;
+		slug: string;
+		name: string;
+		icon?: string | null;
+		sort_order: number;
+		is_active: boolean;
+		country_service_id?: string | null;
+		country_enabled: boolean;
+		country_sort_order: number;
+		country_config?: Record<string, any> | null;
+	}
+	interface VerticalTreeNode {
+		id: string;
+		slug: string;
+		name: string;
+		icon?: string | null;
+		sort_order: number;
+		is_active: boolean;
+		services: ServiceTreeNode[];
+	}
+	let serviceTree = $state<VerticalTreeNode[]>([]);
+	let serviceTreeLoading = $state(false);
+	let expandedVerticals = $state<Set<string>>(new Set());
+	let configDrawerService = $state<ServiceTreeNode | null>(null);
+	let configDrawerOnboarding = $state<Record<string, boolean>>({});
+	let configDrawerMenus = $state<string[]>([]);
+	let savingServiceTree = $state(false);
+
+	const ONBOARDING_FIELD_KEYS: { key: string; label: string }[] = [
+		{ key: 'cuisines', label: 'Cuisines' },
+		{ key: 'spice_level', label: 'Spice Level' },
+		{ key: 'prep_time', label: 'Avg Prep Time' },
+		{ key: 'drug_license', label: 'Drug License' },
+		{ key: 'barcode_inventory', label: 'Barcode / SKU Inventory' },
+		{ key: 'postcode', label: 'Postcode Required' }
+	];
+
+	async function loadServiceTree() {
+		serviceTreeLoading = true;
+		try {
+			const res = await api.get<VerticalTreeNode[]>('/admin/verticals-tree');
+			if (res.success && Array.isArray(res.data)) {
+				serviceTree = res.data;
+				if (expandedVerticals.size === 0) {
+					expandedVerticals = new Set(res.data.map((v) => v.id));
+				}
+			}
+		} catch (err: any) {
+			toast.error(err?.message || 'Failed to load the vertical/service tree');
+		} finally {
+			serviceTreeLoading = false;
+		}
+	}
+
+	function toggleVerticalExpanded(id: string) {
+		const next = new Set(expandedVerticals);
+		if (next.has(id)) next.delete(id);
+		else next.add(id);
+		expandedVerticals = next;
+	}
+
+	async function toggleServiceEnabled(svc: ServiceTreeNode) {
+		const nextEnabled = !svc.country_enabled;
+		svc.country_enabled = nextEnabled; // optimistic
+		try {
+			await api.put(`/admin/country-services/${svc.id}`, {
+				country_id: country.countryId,
+				is_active: nextEnabled,
+				sort_order: svc.country_sort_order,
+				config: svc.country_config || {}
+			});
+		} catch (err: any) {
+			svc.country_enabled = !nextEnabled;
+			toast.error(err?.message || 'Could not update service');
+		}
+	}
+
+	async function updateServiceSortOrder(svc: ServiceTreeNode, value: number) {
+		svc.country_sort_order = value;
+		try {
+			await api.put(`/admin/country-services/${svc.id}`, {
+				country_id: country.countryId,
+				is_active: svc.country_enabled,
+				sort_order: value,
+				config: svc.country_config || {}
+			});
+		} catch (err: any) {
+			toast.error(err?.message || 'Could not update sort order');
+		}
+	}
+
+	function openConfigDrawer(svc: ServiceTreeNode) {
+		configDrawerService = svc;
+		const cfg = svc.country_config || {};
+		const onboarding: Record<string, boolean> = {};
+		for (const f of ONBOARDING_FIELD_KEYS) {
+			onboarding[f.key] = !!(cfg.onboarding_fields && cfg.onboarding_fields[f.key]);
+		}
+		configDrawerOnboarding = onboarding;
+		configDrawerMenus = Array.isArray(cfg.default_menus) ? [...cfg.default_menus] : [];
+	}
+
+	$effect(() => {
+		if (activeTab === 'service_tree' && serviceTree.length === 0 && !serviceTreeLoading) {
+			void loadServiceTree();
+		}
+	});
+
+	async function saveConfigDrawer() {
+		if (!configDrawerService) return;
+		savingServiceTree = true;
+		const svc = configDrawerService;
+		const newConfig = {
+			...(svc.country_config || {}),
+			onboarding_fields: configDrawerOnboarding,
+			default_menus: configDrawerMenus
+		};
+		try {
+			await api.put(`/admin/country-services/${svc.id}`, {
+				country_id: country.countryId,
+				is_active: svc.country_enabled,
+				sort_order: svc.country_sort_order,
+				config: newConfig
+			});
+			svc.country_config = newConfig;
+			toast.success(t('ui_save_form') || 'Saved');
+			configDrawerService = null;
+		} catch (err: any) {
+			toast.error(err?.message || 'Could not save onboarding config');
+		} finally {
+			savingServiceTree = false;
+		}
+	}
 
 	// Document Requirement Form Builder state
 	let docRules = $state<DocRule[]>([]);
 	let docVertical = $state('pharmacy');
-	let docCountry = $state('BD');
+	let docCountry = $state(country.code || 'BD');
 	let savingDocs = $state(false);
 
 	// Country & Vertical Visibility Control
@@ -649,9 +791,18 @@
 			>
 				{t('ui_docs_visibility_control')}
 			</button>
+			<button
+				type="button"
+				onclick={() => (activeTab = 'service_tree')}
+				class="px-4 py-2 rounded-xl text-xs font-bold cursor-pointer transition-all {activeTab === 'service_tree'
+					? 'bg-[#5B4DFF] text-white shadow-xs'
+					: 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'}"
+			>
+				{t('ui_service_tree') || 'Service Tree'}
+			</button>
 		</div>
 
-		{#if activeTab !== 'doc_builder'}
+		{#if activeTab !== 'doc_builder' && activeTab !== 'service_tree'}
 			<div class="flex flex-wrap items-center gap-2.5">
 				<!-- Professional Custom Vertical Select -->
 				<Select.Root
@@ -1104,7 +1255,7 @@
 							{/each}
 						</select>
 						<select bind:value={docCountry} class="h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-bold">
-							{#each COUNTRY_OPTIONS as co}
+							{#each getCountryOptions() as co}
 								<option value={co.value}>{co.label}</option>
 							{/each}
 						</select>
@@ -1188,7 +1339,7 @@
 									{/each}
 								</select>
 								<select bind:value={vr.country} class="h-9 px-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs font-bold">
-									{#each COUNTRY_OPTIONS as co}
+									{#each getCountryOptions() as co}
 										<option value={co.value}>{co.label}</option>
 									{/each}
 								</select>
@@ -1242,6 +1393,97 @@
 				{/if}
 			</CardContent>
 		</Card>
+	{:else if activeTab === 'service_tree'}
+		<!-- Vertical -> Service Tree: per-country enable/sort/onboarding config -->
+		<Card class="rounded-2xl border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xs">
+			<CardContent class="p-6 space-y-4">
+				<div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-4">
+					<div>
+						<h2 class="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
+							<Layers class="w-4 h-4 text-[#5B4DFF]" />
+							<span>{t('ui_service_tree') || 'Vertical -> Service Tree'}</span>
+						</h2>
+						<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+							{t('ui_service_tree_subtitle') ||
+								'Enable or disable each service for the active country, set its display order, and configure which onboarding fields merchants see.'}
+						</p>
+					</div>
+					<span class="rounded-lg bg-emerald-50 dark:bg-emerald-950/50 px-2.5 py-1 text-[11px] font-bold text-emerald-700 dark:text-emerald-400">
+						{country.code || '—'}
+					</span>
+				</div>
+
+				{#if serviceTreeLoading}
+					<div class="flex items-center justify-center py-12 text-slate-400">
+						<Loader2 class="w-5 h-5 animate-spin" />
+					</div>
+				{:else if serviceTree.length === 0}
+					<div class="flex flex-col items-center justify-center py-12 text-slate-400 gap-2">
+						<Inbox class="w-7 h-7" />
+						<p class="text-xs font-semibold">{t('ui_no_verticals_yet') || 'No verticals yet'}</p>
+					</div>
+				{:else}
+					<div class="space-y-2">
+						{#each serviceTree as v (v.id)}
+							<div class="rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden">
+								<button
+									type="button"
+									onclick={() => toggleVerticalExpanded(v.id)}
+									aria-label={v.name}
+									class="w-full flex items-center justify-between gap-2 px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800/60 cursor-pointer"
+								>
+									<span class="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
+										<ChevronDown class="w-3.5 h-3.5 transition-transform {expandedVerticals.has(v.id) ? '' : '-rotate-90'}" />
+										{v.name}
+									</span>
+									<span class="text-[11px] font-semibold text-slate-400">
+										{v.services.length} {t('ui_services') || 'services'}
+									</span>
+								</button>
+								{#if expandedVerticals.has(v.id)}
+									<div class="divide-y divide-slate-100 dark:divide-slate-800">
+										{#each v.services as svc (svc.id)}
+											<div class="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5">
+												<span class="text-xs font-semibold text-slate-700 dark:text-slate-200">{svc.name}</span>
+												<div class="flex items-center gap-2">
+													<Input
+														type="number"
+														value={svc.country_sort_order}
+														oninput={(e: Event) => updateServiceSortOrder(svc, Number((e.target as HTMLInputElement).value) || 0)}
+														class="h-7 w-16 text-center text-xs px-1"
+													/>
+													<button
+														type="button"
+														onclick={() => openConfigDrawer(svc)}
+														title={t('ui_configure_onboarding_fields') || 'Configure onboarding fields'}
+														class="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+													>
+														<Sliders class="w-3.5 h-3.5" />
+													</button>
+													<button
+														type="button"
+														onclick={() => toggleServiceEnabled(svc)}
+														class="relative inline-flex h-5 w-9 items-center rounded-full transition-colors cursor-pointer {svc.country_enabled
+															? 'bg-emerald-500'
+															: 'bg-slate-300 dark:bg-slate-600'}"
+													>
+														<span
+															class="inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform {svc.country_enabled
+																? 'translate-x-4.5'
+																: 'translate-x-0.5'}"
+														></span>
+													</button>
+												</div>
+											</div>
+										{/each}
+									</div>
+								{/if}
+							</div>
+						{/each}
+					</div>
+				{/if}
+			</CardContent>
+		</Card>
 	{/if}
 </div>
 
@@ -1256,6 +1498,42 @@
 <PrescriptionModal bind:open={rxOpen} booking={rxBooking} saving={savingRx} onSave={handleSavePrescription} />
 
 <!-- Offer Delete Confirmation Modal -->
+<Dialog.Root open={!!configDrawerService} onOpenChange={(v) => !v && (configDrawerService = null)}>
+	<Dialog.Content class="max-w-md rounded-3xl p-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+		<Dialog.Header>
+			<Dialog.Title class="text-base font-black text-slate-900 dark:text-white">
+				{t('ui_configure_onboarding_fields') || 'Configure onboarding fields'} — {configDrawerService?.name}
+			</Dialog.Title>
+		</Dialog.Header>
+		<div class="space-y-3 py-2">
+			<p class="text-[11px] font-bold uppercase tracking-wide text-slate-400">
+				{t('ui_onboarding_fields') || 'Onboarding fields shown to merchants signing up for this service'}
+			</p>
+			<div class="grid grid-cols-2 gap-2">
+				{#each ONBOARDING_FIELD_KEYS as f (f.key)}
+					<label class="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer">
+						<input
+							type="checkbox"
+							checked={configDrawerOnboarding[f.key] ?? false}
+							onchange={(e: Event) => (configDrawerOnboarding = { ...configDrawerOnboarding, [f.key]: (e.target as HTMLInputElement).checked })}
+							class="accent-[#5B4DFF]"
+						/>
+						{f.label}
+					</label>
+				{/each}
+			</div>
+		</div>
+		<Dialog.Footer>
+			<Button variant="outline" size="sm" onclick={() => (configDrawerService = null)}>
+				{t('ui_cancel') || 'Cancel'}
+			</Button>
+			<Button size="sm" onclick={saveConfigDrawer} disabled={savingServiceTree} class="bg-[#5B4DFF] hover:bg-[#4838F5] text-white">
+				{savingServiceTree ? (t('ui_saving') || 'Saving...') : (t('ui_save') || 'Save')}
+			</Button>
+		</Dialog.Footer>
+	</Dialog.Content>
+</Dialog.Root>
+
 <Dialog.Root open={!!deleteTarget} onOpenChange={(v) => !v && (deleteTarget = null)}>
 	<Dialog.Content class="max-w-md rounded-3xl p-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
 		<Dialog.Header>

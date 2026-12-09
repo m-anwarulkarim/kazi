@@ -4,6 +4,7 @@
  */
 
 import { VERTICALS_CATALOG, VERTICAL_SLUGS } from '$lib/config/verticals-catalog';
+import { country } from '$lib/stores/country.svelte';
 
 /** Dynamic KYC / document input field configured per vertical and country. */
 export interface DocField {
@@ -69,15 +70,21 @@ export const DOC_VERTICALS: Array<{ value: string; label: string }> = [
 	}))
 ];
 
-/** Country selector options for visibility and document requirement rules. */
+/**
+ * Country selector options for visibility and document requirement rules.
+ * @deprecated static snapshot kept only as a cold-start fallback before
+ * country.init() resolves — prefer getCountryOptions(), which reads the live
+ * country list (so a newly-added country shows up here with zero code changes).
+ */
 export const COUNTRY_OPTIONS: Array<{ value: string; label: string }> = [
 	{ value: 'ALL', label: 'ALL (Global Default)' },
 	{ value: 'BD', label: 'BD (Bangladesh)' },
 	{ value: 'GB', label: 'GB (United Kingdom)' },
-	{ value: 'US', label: 'US (United States)' },
-	{ value: 'AE', label: 'AE (UAE)' },
-	{ value: 'SA', label: 'SA (Saudi Arabia)' },
-	{ value: 'MY', label: 'MY (Malaysia)' },
-	{ value: 'SG', label: 'SG (Singapore)' },
-	{ value: 'IN', label: 'IN (India)' }
+	{ value: 'US', label: 'US (United States)' }
 ];
+
+/** Live country selector options — every active country from the backend, not a hardcoded set. */
+export function getCountryOptions(): Array<{ value: string; label: string }> {
+	const live = country.countries.map((c) => ({ value: c.code, label: `${c.code} (${c.name})` }));
+	return [{ value: 'ALL', label: 'ALL (Global Default)' }, ...(live.length ? live : COUNTRY_OPTIONS.slice(1))];
+}

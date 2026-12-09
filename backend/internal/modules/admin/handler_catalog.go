@@ -3,6 +3,8 @@ package admin
 import (
 	"encoding/json"
 	"errors"
+	"strings"
+
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/shared/catalogcfg"
@@ -253,6 +255,10 @@ func (h *AdminHandler) CreateGlobalCategory(w http.ResponseWriter, r *http.Reque
 		response.Error(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	if strings.TrimSpace(req.Scope) == "country" && req.CountryID == nil {
+		response.Error(w, http.StatusBadRequest, "country_id is required when scope is \"country\" (pick a concrete country, or choose Global)")
+		return
+	}
 	item, err := h.service.CreateGlobalCategory(r.Context(), &req)
 	if err != nil {
 		response.Error(w, http.StatusInternalServerError, "Failed to create global category", err.Error())
@@ -270,6 +276,10 @@ func (h *AdminHandler) UpdateGlobalCategory(w http.ResponseWriter, r *http.Reque
 	var req GlobalCategoryFormInput
 	if err := validator.DecodeAndValidate(r.Body, &req); err != nil {
 		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if strings.TrimSpace(req.Scope) == "country" && req.CountryID == nil {
+		response.Error(w, http.StatusBadRequest, "country_id is required when scope is \"country\" (pick a concrete country, or choose Global)")
 		return
 	}
 	item, err := h.service.UpdateGlobalCategory(r.Context(), id, &req)

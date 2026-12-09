@@ -1,9 +1,10 @@
 <script lang="ts">
 	import { t } from '$lib/i18n/index.svelte.js';
-  import { Bike, Power, Star, Trophy, WifiOff, MapPin, AlertTriangle } from "lucide-svelte";
+  import { Bike, Power, Star, Trophy, WifiOff, MapPin, AlertTriangle, Globe2 } from "lucide-svelte";
   import { auth } from "$lib/stores/auth.svelte";
   import { formatNumber, formatPrice, i18n } from "$lib/i18n/index.svelte.js";
   import { vehicleLabel } from "../_lib/rider-format";
+  import { country } from "$lib/stores/country.svelte";
   import type { DriverProfile, EarningsSummary } from "../_lib/types";
 
   interface Props {
@@ -22,6 +23,7 @@
   const todayEarnings = $derived(earnings ? Math.round(earnings.today_earnings / 100) : 0);
   const todayDeliveries = $derived(earnings?.today_deliveries ?? 0);
   const bn = $derived(i18n.isBangla);
+  const zoneLabel = $derived(driverProfile?.zone_name || (driverProfile?.zone_id ? "Zone assigned" : null));
 </script>
 
 {#if !isOnline}
@@ -53,6 +55,11 @@
           {/if}
           <span class="text-[11px] text-slate-500">
             {formatNumber(driverProfile?.total_deliveries ?? 0)} {t('trips_141')}
+          </span>
+          <span class="text-slate-300">·</span>
+          <span class="text-[11px] text-slate-500 inline-flex items-center gap-1">
+            <Globe2 class="w-2.5 h-2.5" />
+            {country.current?.name ?? driverProfile?.country_code ?? '—'}{zoneLabel ? ` · ${zoneLabel}` : ''}
           </span>
         </div>
       </div>
@@ -117,6 +124,11 @@
                 {formatNumber(driverProfile.rating_avg.toFixed(1))}
               </span>
             {/if}
+            <span class="text-slate-300">·</span>
+            <span class="text-slate-500 font-semibold inline-flex items-center gap-1">
+              <Globe2 class="w-2.5 h-2.5" />
+              {country.current?.name ?? driverProfile?.country_code ?? '—'}{zoneLabel ? ` · ${zoneLabel}` : ''}
+            </span>
           </div>
         </div>
       </div>

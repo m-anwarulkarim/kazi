@@ -726,6 +726,10 @@ type AdminStoreItem struct {
 	ProductCount      int64           `json:"product_count"`
 	OrderCount        int64           `json:"order_count"`
 	GlobalCategoryIDs []string        `json:"global_category_ids"`
+	// ServiceSlugs lists every service this store offers (merchant_services), e.g. a Superstore
+	// offering both "grocery" and "pharmacy". BusinessType always stays the single primary one.
+	ServiceSlugs      []string `json:"service_ids"`
+	DrugLicenseNumber *string  `json:"drug_license_number,omitempty"`
 }
 
 type AdminStoreFormInput struct {
@@ -747,6 +751,12 @@ type AdminStoreFormInput struct {
 	LogoURL           string      `json:"logo_url"`
 	CoverImageURL     string      `json:"cover_image_url"`
 	GlobalCategoryIDs []uuid.UUID `json:"global_category_ids"`
+	// ServiceSlugs (wire name "service_ids" for parity with the frontend's getStoreFormSchema)
+	// are service slugs such as "grocery"/"pharmacy", not UUIDs - resolved server-side against
+	// the services table. nil means "leave merchant_services untouched" on update; a non-nil
+	// (possibly empty) slice replaces the full set, same semantics as GlobalCategoryIDs.
+	ServiceSlugs      []string `json:"service_ids"`
+	DrugLicenseNumber string   `json:"drug_license_number"`
 }
 
 type AdminStoreStatusInput struct {
@@ -772,39 +782,45 @@ type AdminCuisineReorderInput struct {
 }
 
 type GlobalCategoryItem struct {
-	ID                  uuid.UUID                `json:"id"`
-	ParentID            *uuid.UUID               `json:"parent_id,omitempty"`
-	Name                string                   `json:"name"`
-	NameBn              string                   `json:"name_bn"`
-	Slug                string                   `json:"slug"`
-	IconURL             string                   `json:"icon_url"`
-	CoverURL            string                   `json:"cover_url"`
-	Description         string                   `json:"description"`
-	DescriptionBn       string                   `json:"description_bn"`
-	ColorHex            string                   `json:"color_hex"`
-	SortOrder           int                      `json:"sort_order"`
-	IsActive            bool                     `json:"is_active"`
-	IsFeatured          bool                     `json:"is_featured"`
-	Vertical            string                   `json:"vertical"`
+	ID            uuid.UUID  `json:"id"`
+	ParentID      *uuid.UUID `json:"parent_id,omitempty"`
+	Name          string     `json:"name"`
+	NameBn        string     `json:"name_bn"`
+	Slug          string     `json:"slug"`
+	IconURL       string     `json:"icon_url"`
+	CoverURL      string     `json:"cover_url"`
+	Description   string     `json:"description"`
+	DescriptionBn string     `json:"description_bn"`
+	ColorHex      string     `json:"color_hex"`
+	SortOrder     int        `json:"sort_order"`
+	IsActive      bool       `json:"is_active"`
+	IsFeatured    bool       `json:"is_featured"`
+	Vertical      string     `json:"vertical"`
+	// CountryID scopes a platform category/cuisine to one country; nil means Global (visible everywhere).
+	CountryID           *uuid.UUID               `json:"country_id,omitempty"`
 	StoreCount          int64                    `json:"store_count"`
 	SuggestedCategories []CuisineSuggestionInput `gorm:"-" json:"suggested_categories,omitempty"`
 	Children            []GlobalCategoryItem     `gorm:"-" json:"children,omitempty"`
 }
 
 type GlobalCategoryFormInput struct {
-	ParentID            *uuid.UUID               `json:"parent_id,omitempty"`
-	Name                string                   `json:"name" validate:"required,min=2,max=100"`
-	NameBn              string                   `json:"name_bn"`
-	Slug                string                   `json:"slug"`
-	IconURL             string                   `json:"icon_url"`
-	CoverURL            string                   `json:"cover_url"`
-	Description         string                   `json:"description"`
-	DescriptionBn       string                   `json:"description_bn"`
-	ColorHex            string                   `json:"color_hex"`
-	SortOrder           int                      `json:"sort_order"`
-	IsActive            bool                     `json:"is_active"`
-	IsFeatured          bool                     `json:"is_featured"`
-	Vertical            string                   `json:"vertical"`
+	ParentID      *uuid.UUID `json:"parent_id,omitempty"`
+	Name          string     `json:"name" validate:"required,min=2,max=100"`
+	NameBn        string     `json:"name_bn"`
+	Slug          string     `json:"slug"`
+	IconURL       string     `json:"icon_url"`
+	CoverURL      string     `json:"cover_url"`
+	Description   string     `json:"description"`
+	DescriptionBn string     `json:"description_bn"`
+	ColorHex      string     `json:"color_hex"`
+	SortOrder     int        `json:"sort_order"`
+	IsActive      bool       `json:"is_active"`
+	IsFeatured    bool       `json:"is_featured"`
+	Vertical      string     `json:"vertical"`
+	// Scope is "global" (visible in every country) or "country" (CountryID required). Omitted
+	// defaults to "global" for backward compatibility with older clients.
+	Scope               string                   `json:"scope" validate:"omitempty,oneof=global country"`
+	CountryID           *uuid.UUID               `json:"country_id,omitempty"`
 	SuggestedCategories []CuisineSuggestionInput `json:"suggested_categories,omitempty"`
 }
 

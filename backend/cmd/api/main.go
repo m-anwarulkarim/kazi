@@ -369,6 +369,14 @@ func main() {
 	})
 
 	r.Route("/api/v1", func(api chi.Router) {
+		// Populate UserIDKey/UserRoleKey for any request bearing a valid JWT
+		// (never blocks guests) so GeoContextMiddleware can resolve an
+		// authenticated user's own country without every handler re-deriving it.
+		api.Use(optionalAuthMiddleware)
+		// Resolves a typed GeoContext (country, zone, lat/lng) for every
+		// request under /api/v1 — see internal/middleware/geo_context.go.
+		api.Use(middleware.GeoContextMiddleware(db, rdb))
+
 		api.Handle("/metrics", promhttp.Handler())
 
 		api.Get("/health", func(w http.ResponseWriter, r *http.Request) {
@@ -469,6 +477,8 @@ func main() {
 			blogHandler.RegisterAdminRoutes(r, authMiddleware)
 			platformHandler.RegisterAdminRoutes(r, authMiddleware)
 			finance.NewAdminHandler(db).RegisterAdminRoutes(r, authMiddleware)
+			admin.NewCountriesHandler(db, rdb).RegisterAdminRoutes(r, authMiddleware)
+			admin.NewVerticalsTreeHandler(db).RegisterAdminRoutes(r, authMiddleware)
 			importExportHandler.RegisterAdminRoutes(r, authMiddleware)
 			logisticsHandler.RegisterKidsRideAdminRoutes(r, authMiddleware)
 			groupOrderHandler.RegisterAdminRoutes(r, authMiddleware)

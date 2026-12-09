@@ -51,10 +51,32 @@ export class ApiError extends Error {
 	}
 }
 
+/**
+ * Supplies the current country/location geo headers on every request. Registered once by
+ * `location.svelte.ts` via `api.setGeoHeaderProvider(...)` — kept as a lightweight callback
+ * (instead of importing the country/location stores here) to avoid a circular import between
+ * `api.ts` and those stores, since they themselves import `api` to call the backend.
+ */
+type GeoHeaderProvider = () => Record<string, string>;
+
 class ApiClient {
 	private refreshing: Promise<boolean> | null = null;
+	private geoHeaderProvider: GeoHeaderProvider | null = null;
 
 	constructor(_baseUrl?: string) {}
+
+	/** Registers the callback that supplies `X-Country-ID`/`X-Country-Code`/`X-Zone-ID`/`X-Lat`/`X-Lng`. */
+	setGeoHeaderProvider(fn: GeoHeaderProvider): void {
+		this.geoHeaderProvider = fn;
+	}
+
+	private geoHeaders(): Record<string, string> {
+		try {
+			return this.geoHeaderProvider ? this.geoHeaderProvider() : {};
+		} catch {
+			return {};
+		}
+	}
 
 	private getBaseUrl(): string {
 		if (typeof window === 'undefined') {
@@ -112,6 +134,9 @@ class ApiClient {
 		const headers: Record<string, string> = {
 			'Content-Type': 'application/json',
 			Accept: 'application/json',
+			// Geo headers come from the active country/location store; `custom` (an explicit
+			// per-request header, e.g. a Super Admin's 'X-Country-ID': 'all' global view) always wins.
+			...this.geoHeaders(),
 			...custom
 		};
 		if (!skipAuth) {
@@ -273,7 +298,7 @@ class ApiClient {
 
 		const url = this.buildUrl(endpoint);
 		const token = this.getToken();
-		const h: Record<string, string> = { ...headers };
+		const h: Record<string, string> = { ...this.geoHeaders(), ...headers };
 		if (token) h['Authorization'] = `Bearer ${token}`;
 
 		const res = await fetch(url, { method: 'POST', headers: h, body: formData });
@@ -301,7 +326,8 @@ class ApiClient {
 	/** Fetches a file (CSV and the like) with the signed-in user's token; a plain link cannot send it. */
 	async download(endpoint: string, retry = true): Promise<Blob> {
 		const token = this.getToken();
-		const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
+		const headers: Record<string, string> = { ...this.geoHeaders() };
+		if (token) headers['Authorization'] = `Bearer ${token}`;
 		const res = await fetch(this.buildUrl(endpoint), { headers });
 		if (res.status === 401 && retry && this.getRefreshToken()) {
 			if (!this.refreshing) {

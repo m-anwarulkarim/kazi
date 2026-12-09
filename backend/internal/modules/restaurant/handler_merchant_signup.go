@@ -16,6 +16,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/email"
+	"github.com/kazi/delivery-platform/internal/middleware"
 	"github.com/kazi/delivery-platform/internal/models"
 	"github.com/kazi/delivery-platform/internal/modules/auth"
 	sharedphone "github.com/kazi/delivery-platform/internal/shared/phone"
@@ -29,6 +30,9 @@ const defaultTestOTP = "123456"
 type merchantSignupSession struct {
 	ID           string `json:"id"`
 	BusinessType string `json:"business_type"`
+	// ServiceIDs: see signupSendPhoneReq.ServiceIDs. Already resolved/validated slugs, excluding
+	// BusinessType itself (that is always the primary).
+	ServiceIDs []string `json:"service_ids,omitempty"`
 	// CustomType / CustomDetails are set when the merchant chose "Other" and wants admin to add a new type.
 	CustomType    string   `json:"custom_type,omitempty"`
 	CustomDetails string   `json:"custom_details,omitempty"`
@@ -188,6 +192,11 @@ type signupSendPhoneReq struct {
 	Longitude     *float64 `json:"longitude"`
 	Password      string   `json:"password" validate:"required,min=6,max=100"`
 	Channel       string   `json:"channel"`
+	// ServiceIDs are extra service slugs beyond BusinessType, for a multi-service store (e.g. a
+	// Superstore picking Grocery + Pharmacy). BusinessType always stays the single primary one.
+	// Optional and additive: omitting it keeps the original single-service signup working exactly
+	// as before.
+	ServiceIDs []string `json:"service_ids,omitempty"`
 }
 
 func (h *RestaurantHandler) SignupSendPhoneCode(w http.ResponseWriter, r *http.Request) {
@@ -214,6 +223,23 @@ func (h *RestaurantHandler) SignupSendPhoneCode(w http.ResponseWriter, r *http.R
 		customType = ""
 	}
 
+	// Extra services (multi-service store) are only lightly normalized/deduped here; the real
+	// "does this slug resolve to an active service" check happens later in SignupComplete via
+	// resolveServiceAndVertical, same as the primary businessType, and any slug that doesn't
+	// resolve is silently skipped there rather than failing the whole signup.
+	var extraServiceSlugs []string
+	if businessType != CustomBusinessTypeSlug {
+		seen := map[string]bool{businessType: true}
+		for _, raw := range req.ServiceIDs {
+			s := strings.ToLower(strings.TrimSpace(raw))
+			if s == "" || seen[s] {
+				continue
+			}
+			seen[s] = true
+			extraServiceSlugs = append(extraServiceSlugs, s)
+		}
+	}
+
 	phoneTaken, emailTaken := h.checkPhoneOrEmailTaken(r.Context(), req.Phone, req.Email)
 	if phoneTaken {
 		response.Error(w, http.StatusConflict, "This mobile number is already registered. Please sign in or use another number.")
@@ -226,7 +252,14 @@ func (h *RestaurantHandler) SignupSendPhoneCode(w http.ResponseWriter, r *http.R
 
 	cc := strings.ToUpper(strings.TrimSpace(req.CountryCode))
 	if cc == "" {
-		cc = "BD"
+		// No country_code supplied: use the request's own resolved country
+		// (GeoContextMiddleware — header/account/Host/DB-default), never a
+		// hardcoded "BD".
+		if gc := middleware.GetGeoContext(r); gc != nil && gc.CountryCode != "" {
+			cc = gc.CountryCode
+		} else {
+			cc = "BD"
+		}
 	}
 	channel := strings.ToLower(strings.TrimSpace(req.Channel))
 	if channel != "whatsapp" {
@@ -248,6 +281,7 @@ func (h *RestaurantHandler) SignupSendPhoneCode(w http.ResponseWriter, r *http.R
 		Longitude:     req.Longitude,
 		Password:      req.Password,
 		Channel:       channel,
+		ServiceIDs:    extraServiceSlugs,
 		PhoneCode:     defaultTestOTP,
 		EmailCode:     randomSixDigit(),
 		CreatedAt:     time.Now().Unix(),
@@ -412,19 +446,29 @@ func (h *RestaurantHandler) SignupComplete(w http.ResponseWriter, r *http.Reques
 	db := h.service.GetDB()
 	models.EnsureOnboardingAuditSchema(db)
 
-	lat, lng := 23.8103, 90.4125
+	// Resolve the signup country's row once: its id (for merchants.country_id),
+	// and its own default_lat/default_lng as the no-GPS fallback — replacing
+	// the old hardcoded Dhaka/London/New York switch with whatever each
+	// country's own row says (countries migration 000138+).
+	var countryRow struct {
+		ID         string
+		DefaultLat *float64
+		DefaultLng *float64
+	}
+	_ = db.WithContext(ctx).Raw(
+		`SELECT id::text AS id, default_lat, default_lng FROM countries WHERE UPPER(code) = ? LIMIT 1`,
+		sess.CountryCode,
+	).Scan(&countryRow)
+
+	lat, lng := 23.8103, 90.4125 // last-resort default if even the country row has no coordinates
+	if countryRow.DefaultLat != nil && countryRow.DefaultLng != nil {
+		lat, lng = *countryRow.DefaultLat, *countryRow.DefaultLng
+	}
 	hasCoords := false
 	if sess.Latitude != nil && sess.Longitude != nil && (*sess.Latitude != 0 || *sess.Longitude != 0) {
 		lat = math.Round(*sess.Latitude*1e6) / 1e6
 		lng = math.Round(*sess.Longitude*1e6) / 1e6
 		hasCoords = true
-	} else {
-		switch sess.CountryCode {
-		case "GB":
-			lat, lng = 51.5074, -0.1278
-		case "US":
-			lat, lng = 40.7128, -74.0060
-		}
 	}
 
 	// A pending custom type runs on the fallback preset until admin approves it.
@@ -482,18 +526,26 @@ func (h *RestaurantHandler) SignupComplete(w http.ResponseWriter, r *http.Reques
 		_ = tx.Model(&models.Merchant{}).Where("user_id = ? AND deleted_at IS NULL", userID).Count(&existingMerchantCount).Error
 		if existingMerchantCount == 0 {
 			var countryIDPtr *uuid.UUID
-			var cRow struct{ ID string }
-			if tx.Raw(`SELECT id::text AS id FROM countries WHERE UPPER(code) = ? LIMIT 1`, sess.CountryCode).Scan(&cRow).Error == nil && cRow.ID != "" {
-				if parsed, pErr := uuid.Parse(strings.TrimSpace(cRow.ID)); pErr == nil {
+			if countryRow.ID != "" {
+				if parsed, pErr := uuid.Parse(strings.TrimSpace(countryRow.ID)); pErr == nil {
 					countryIDPtr = &parsed
 				}
 			}
+
+			// Resolve the matching services-tree row for this business type
+			// (migration 000139/000141's slug/alias mapping) so the merchant
+			// gets a real vertical_id/service_id from day one, not just the
+			// legacy business_type string.
+			serviceID, verticalID := resolveServiceAndVertical(ctx, tx, dbBusinessType)
+
 			m := &models.Merchant{
 				UserID:       userID,
 				BusinessName: sess.BusinessName,
 				Slug:         fmt.Sprintf("%s-%s", dbBusinessType, uuid.NewString()[:8]),
 				BusinessType: &dbBusinessType,
 				CountryID:    countryIDPtr,
+				ServiceID:    serviceID,
+				VerticalID:   verticalID,
 				Status:       "pending",
 				IsVerified:   false,
 				Phone:        &sess.Phone,
@@ -508,6 +560,30 @@ func (h *RestaurantHandler) SignupComplete(w http.ResponseWriter, r *http.Reques
 			createdMerchantID = &m.ID
 			if err := tx.Exec(`UPDATE merchants SET location = ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography WHERE id = ?`, lng, lat, m.ID).Error; err != nil {
 				return err
+			}
+			if serviceID != nil {
+				if err := tx.Exec(`
+					INSERT INTO merchant_services (merchant_id, service_id, is_primary)
+					VALUES (?, ?, true)
+					ON CONFLICT (merchant_id, service_id) DO UPDATE SET is_primary = true
+				`, m.ID, *serviceID).Error; err != nil {
+					return err
+				}
+			}
+			// Additional services for a multi-service store (e.g. Grocery + Pharmacy); unknown
+			// slugs are silently skipped rather than failing the whole signup.
+			for _, extraSlug := range sess.ServiceIDs {
+				extraServiceID, _ := resolveServiceAndVertical(ctx, tx, extraSlug)
+				if extraServiceID == nil {
+					continue
+				}
+				if err := tx.Exec(`
+					INSERT INTO merchant_services (merchant_id, service_id, is_primary)
+					VALUES (?, ?, false)
+					ON CONFLICT (merchant_id, service_id) DO NOTHING
+				`, m.ID, *extraServiceID).Error; err != nil {
+					return err
+				}
 			}
 		}
 		if isCustomType {
@@ -572,4 +648,59 @@ func (h *RestaurantHandler) trySendEmailOTP(ctx context.Context, toEmail, code s
 		return false
 	}
 	return mailer.SendOTPEmail(ctx, toEmail, code) == nil
+}
+
+// legacyBusinessTypeServiceAlias maps a handful of pre-services-tree
+// business_type slugs onto the "grocery" service — the same mapping
+// migration 000141 uses to backfill existing merchants — so a brand-new
+// signup with one of these legacy slugs still gets scoped service_id/
+// vertical_id instead of being left unscoped.
+var legacyBusinessTypeServiceAlias = map[string]string{
+	"grocery_mart": "grocery",
+	"retail":       "grocery",
+	"super_store":  "grocery",
+	"pound_store":  "grocery",
+	"corner_shop":  "grocery",
+}
+
+// resolveServiceAndVertical looks up the services-tree row matching a
+// merchant's business_type (by direct slug match, falling back to the legacy
+// alias table above), returning its service_id/vertical_id so new merchants
+// are scoped from day one instead of only carrying the legacy business_type
+// string. Returns (nil, nil) if nothing matches — the merchant is still
+// created, just without vertical scoping, exactly like before this field
+// existed.
+func resolveServiceAndVertical(ctx context.Context, db *gorm.DB, businessType string) (*uuid.UUID, *uuid.UUID) {
+	slug := strings.ToLower(strings.TrimSpace(businessType))
+	if slug == "" {
+		return nil, nil
+	}
+	var row struct {
+		ID         string
+		VerticalID string `gorm:"column:vertical_id"`
+	}
+	err := db.WithContext(ctx).Raw(
+		`SELECT id::text AS id, vertical_id::text AS vertical_id FROM services WHERE slug = ? AND is_active = true LIMIT 1`,
+		slug,
+	).Scan(&row).Error
+	if (err != nil || row.ID == "") && legacyBusinessTypeServiceAlias[slug] != "" {
+		err = db.WithContext(ctx).Raw(
+			`SELECT id::text AS id, vertical_id::text AS vertical_id FROM services WHERE slug = ? AND is_active = true LIMIT 1`,
+			legacyBusinessTypeServiceAlias[slug],
+		).Scan(&row).Error
+	}
+	if err != nil || row.ID == "" {
+		return nil, nil
+	}
+	serviceID, sErr := uuid.Parse(row.ID)
+	if sErr != nil {
+		return nil, nil
+	}
+	var verticalID *uuid.UUID
+	if row.VerticalID != "" {
+		if v, vErr := uuid.Parse(row.VerticalID); vErr == nil {
+			verticalID = &v
+		}
+	}
+	return &serviceID, verticalID
 }

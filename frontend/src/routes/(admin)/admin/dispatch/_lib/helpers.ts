@@ -2,6 +2,8 @@ import { ApiError } from '$lib/api';
 import { DispatchHttpError } from './http';
 import { i18n, t} from '$lib/i18n/index.svelte.js';
 import { localizeToastMessage } from '$lib/utils/toast-i18n';
+import { country } from '$lib/stores/country.svelte';
+import { formatCurrency } from '$lib/utils/formatters';
 import type { DhakaPreset, DispatchDriver } from './types';
 import { dhakaPresetsFromAreas } from './types';
 import { AREA_PRESETS } from '$lib/data/service-areas.svelte';
@@ -47,17 +49,16 @@ export function extractErrorMessage(err: unknown, fallback: string): string {
 	return fallback;
 }
 
+/** @deprecated name is legacy; actually formats minor units in the active country's own currency (never hardcoded BDT/৳). Prefer `formatCurrency` from `$lib/utils/formatters` directly. */
 export function formatBDT(paisa?: number): string {
-	if (i18n.isBangla) {
-		return '৳' + Math.round(Number(paisa || 0) / 100).toLocaleString('bn-BD');
-	}
-	return '৳' + Math.round(Number(paisa || 0) / 100).toLocaleString('en-US');
+	return formatCurrency(Number(paisa || 0), country.current, { isMinorUnits: true });
 }
 
-/** Minor units in the money's own currency (no conversion). */
+/** Minor units in the money's own currency (no conversion). `currency`, when given, overrides the active country's. */
 export function formatMoney(minor?: number, currency?: string): string {
-	const code = (currency || 'BDT').toUpperCase();
-	if (code === 'BDT') return formatBDT(minor);
+	const activeCode = country.currencyCode.toUpperCase();
+	const code = (currency || activeCode).toUpperCase();
+	if (code === activeCode) return formatCurrency(Number(minor || 0), country.current, { isMinorUnits: true });
 	const amount = Number(minor || 0) / 100;
 	try {
 		return new Intl.NumberFormat(i18n.isBangla ? 'bn-BD' : 'en-US', { style: 'currency', currency: code }).format(amount);
@@ -66,11 +67,9 @@ export function formatMoney(minor?: number, currency?: string): string {
 	}
 }
 
+/** @deprecated name is legacy; actually formats a major-unit amount in the active country's own currency. */
 export function formatBDTPlain(bdt?: number): string {
-	if (i18n.isBangla) {
-		return '৳' + Math.round(Number(bdt || 0)).toLocaleString('bn-BD');
-	}
-	return '৳' + Math.round(Number(bdt || 0)).toLocaleString('en-US');
+	return formatCurrency(Number(bdt || 0), country.current);
 }
 
 export function driverWorkload(d: DispatchDriver): number {

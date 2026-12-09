@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { i18n, formatNumber, t} from '$lib/i18n/index.svelte.js';
+	import { country } from '$lib/stores/country.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
@@ -192,7 +193,7 @@
 									required
 									class="w-full pl-8 pr-4 h-11 text-xs bg-slate-50/50 border border-slate-200 rounded-2xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/20 focus:border-[#5B4DFF] font-semibold"
 								/>
-								<span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">৳</span>
+								<span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">{country.currencySymbol}</span>
 							</div>
 						</div>
 					{/if}
@@ -212,7 +213,7 @@
 								bind:value={form.min_order_bdt}
 								class="w-full pl-8 pr-4 h-11 text-xs bg-slate-50/50 border border-slate-200 rounded-2xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/20 focus:border-[#5B4DFF] font-semibold"
 							/>
-							<span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">৳</span>
+							<span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">{country.currencySymbol}</span>
 						</div>
 						<p class="text-[10px] text-slate-400">{t('0_means_no_minimum_order_required')}</p>
 					</div>
@@ -234,7 +235,7 @@
 									placeholder={t('unlimited_eg_100')}
 									class="w-full pl-8 pr-4 h-11 text-xs bg-slate-50/50 border border-slate-200 rounded-2xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/20 focus:border-[#5B4DFF]"
 								/>
-								<span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">৳</span>
+								<span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">{country.currencySymbol}</span>
 							</div>
 						</div>
 					{/if}
@@ -415,14 +416,14 @@
 						<div class="flex items-center justify-between text-[11px]">
 							<span class="text-slate-400">{t('min_order_116')}</span>
 							<span class="font-bold text-slate-800">
-								{form.min_order_bdt > 0 ? `৳${formatNumber(form.min_order_bdt)}` : (t('no_min_order_121'))}
+								{form.min_order_bdt > 0 ? `${country.currencySymbol}${formatNumber(form.min_order_bdt)}` : (t('no_min_order_121'))}
 							</span>
 						</div>
 
 						{#if form.promo_type === 'percentage' && form.max_discount_bdt}
 							<div class="flex items-center justify-between text-[11px]">
 								<span class="text-slate-400">{t('max_discount')}</span>
-								<span class="font-bold text-emerald-600">৳{formatNumber(form.max_discount_bdt)}</span>
+								<span class="font-bold text-emerald-600">{country.currencySymbol}{formatNumber(form.max_discount_bdt)}</span>
 							</div>
 						{/if}
 

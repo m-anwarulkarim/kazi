@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
+	import { country } from '$lib/stores/country.svelte';
 	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
@@ -313,7 +314,27 @@
 		</div>
 		<div class="space-y-1.5">
 			<Label class="text-xs font-semibold">{t('ui_allowed_countries_comma_separated')}</Label>
-			<Input bind:value={f.allowed_countries_csv} placeholder="BD, GB, US (empty = all)" />
+			<!-- Live country list — never a hardcoded BD/GB/US set; empty selection = all countries -->
+			<div class="flex flex-wrap gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 p-2">
+				{#each country.countries as c (c.code)}
+					{@const selected = parseCsv(f.allowed_countries_csv, true).includes(c.code)}
+					<button
+						type="button"
+						onclick={() => {
+							const cur = parseCsv(f.allowed_countries_csv, true);
+							f.allowed_countries_csv = selected
+								? cur.filter((x) => x !== c.code).join(', ')
+								: [...cur, c.code].join(', ');
+						}}
+						class="px-2 py-1 rounded-lg text-[11px] font-bold cursor-pointer transition-colors {selected
+							? 'bg-[#5B4DFF] text-white'
+							: 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'}"
+					>
+						{c.code}
+					</button>
+				{/each}
+			</div>
+			<p class="text-[10px] text-slate-400">{t('ui_empty_selection_means_all') || 'No selection = allowed in every country'}</p>
 		</div>
 		<div class="space-y-1.5">
 			<Label class="text-xs font-semibold">{t('ui_allowed_cities_comma_separated')}</Label>

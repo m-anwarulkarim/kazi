@@ -14,9 +14,6 @@ import (
 	"time"
 )
 
-// Only these three markets are currently live; everything else falls back to BD.
-var supportedCountries = map[string]bool{"BD": true, "GB": true, "US": true}
-
 type cacheEntry struct {
 	country string
 	expires time.Time
@@ -105,18 +102,20 @@ func resolveCountryFromIP(ctx context.Context, ip string) string {
 	return cc
 }
 
-// ResolveCountry returns the best-known country for the given IP, mapped to one of our supported
-// markets (BD/GB/US). Unknown / private / failing IPs return "" so the client applies its fallback.
-func ResolveCountry(ctx context.Context, ip string) string {
+// ResolveCountry returns the best-known country for the given IP, restricted to
+// one of the currently-active markets in `supported` (as loaded from the
+// countries table — never a hardcoded set). Unknown / private / failing IPs,
+// and IPs that geolocate to a country we don't currently operate in, return ""
+// so the caller applies its own DB-driven default.
+func ResolveCountry(ctx context.Context, ip string, supported map[string]bool) string {
 	cc := resolveCountryFromIP(ctx, ip)
 	if cc == "" {
 		return ""
 	}
-	if supportedCountries[cc] {
+	if supported[cc] {
 		return cc
 	}
-	// Any other country — route to BD as the default market for now.
-	return "BD"
+	return ""
 }
 
 var ErrNotDetected = errors.New("country could not be detected")

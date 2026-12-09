@@ -15,6 +15,7 @@
 		type MenuCategory,
 		type MenuItem
 	} from '../../../_lib/menu';
+	import { merchantStore } from '../../../_lib/merchant.svelte';
 
 	let categories = $state<MenuCategory[]>([]);
 	let item = $state<MenuItem | null>(null);
@@ -85,10 +86,10 @@
 			href="/merchant/menu"
 			class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-slate-800"
 		>
-			<ArrowLeft class="w-3.5 h-3.5" /> Back to Menu
+			<ArrowLeft class="w-3.5 h-3.5" /> Back to {merchantStore.terminology.itemPlural}
 		</a>
 		<h1 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight mt-2">
-			Edit Dish{item ? `: ${item.name}` : ''}
+			Edit {merchantStore.terminology.itemSingular}{item ? `: ${item.name}` : ''}
 		</h1>
 	</div>
 
@@ -101,8 +102,8 @@
 		</div>
 	{:else if !item}
 		<div class="p-14 rounded-2xl border border-slate-200/80 bg-white text-center space-y-3 shadow-xs">
-			<p class="text-sm font-bold text-slate-800">Dish not found (it may have been deleted)</p>
-			<a href="/merchant/menu" class="text-xs font-bold text-[#5B4DFF] hover:underline">Back to Menu</a>
+			<p class="text-sm font-bold text-slate-800">{merchantStore.terminology.itemSingular} not found (it may have been deleted)</p>
+			<a href="/merchant/menu" class="text-xs font-bold text-[#5B4DFF] hover:underline">Back to {merchantStore.terminology.itemPlural}</a>
 		</div>
 	{:else}
 		<ProductForm
@@ -112,6 +113,7 @@
 			{initialCategoryIds}
 			submitLabel="Update"
 			{saving}
+			serviceSlugs={merchantStore.serviceSlugs}
 			onsubmit={save}
 			oncancel={() => goto('/merchant/menu')}
 		/>

@@ -149,6 +149,57 @@ func NormalizeUS(raw string) (string, error) {
 	return s, nil
 }
 
+// ErrUnsupportedCountry is returned by NormalizeWithCountryConfig when
+// countryCode isn't one of our market-specific validators (GB/US/BD) and the
+// generic E.164-shape fallback can't confirm the number either. Unlike
+// NormalizeLocal/NormalizeE164, this never silently treats an unknown country
+// as Bangladesh.
+var ErrUnsupportedCountry = errors.New("unsupported_country")
+
+// NormalizeWithCountryConfig validates raw against countryCode's market format
+// when we have a dedicated validator (GB/US/BD today), using phoneCode (the
+// country's dialing prefix, e.g. "+880", from countries.phone_code) as a
+// generic fallback for any other country: it only requires the number strip
+// to the country's dial code and leave a plausible run of digits, since we
+// don't ship a per-digit validator for every market. This is the
+// non-defaulting counterpart to NormalizeLocal — an unrecognized country
+// returns ErrUnsupportedCountry/ErrInvalidPhone instead of being coerced into
+// Bangladesh's format.
+func NormalizeWithCountryConfig(raw, phoneCode, countryCode string) (string, error) {
+	switch CanonicalCountry(countryCode) {
+	case "GB":
+		return NormalizeUK(raw)
+	case "US":
+		return NormalizeUS(raw)
+	case "BD":
+		return NormalizeBD(raw)
+	}
+
+	// Generic fallback for a market with no dedicated validator: strip the
+	// supplied dial code (if present) and the local trunk "0", and accept a
+	// plausible 7-15 digit NSN (ITU E.164 limit), per phoneCode from the
+	// country's own config rather than any hardcoded prefix.
+	s := stripFormatting(raw)
+	hadPlus := strings.HasPrefix(s, "+")
+	s = strings.TrimPrefix(s, "+")
+
+	dial := strings.TrimPrefix(strings.TrimSpace(phoneCode), "+")
+	switch {
+	case dial != "" && strings.HasPrefix(s, dial):
+		s = s[len(dial):]
+	case hadPlus:
+		// Had a "+" but it didn't match this country's own dial code —
+		// the number belongs to a different market than claimed.
+		return "", ErrInvalidPhone
+	}
+	s = strings.TrimPrefix(s, "0")
+
+	if len(s) < 7 || len(s) > 15 || !AllASCIIDigits(s) {
+		return "", ErrUnsupportedCountry
+	}
+	return s, nil
+}
+
 // NormalizeLocal validates raw against the market format for countryCode and returns its local form.
 func NormalizeLocal(raw, countryCode string) (string, error) {
 	switch CanonicalCountry(countryCode) {

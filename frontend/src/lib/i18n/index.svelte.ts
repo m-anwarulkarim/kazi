@@ -79,6 +79,23 @@ class I18nEngine {
 		this.fxRates = map;
 	}
 
+	/**
+	 * Registers a country's own currency symbol (from `countries.currency_symbol`) so
+	 * `formatPrice`/`formatMinorPrice` can render it for a market with no FX rate entry yet,
+	 * instead of falling back to the hardcoded `CURRENCY_SYMBOLS` table. A no-op once a real
+	 * FX rate for that currency has already been loaded (`setFXRates`), since that carries
+	 * authoritative data. Called by the country store whenever the active country changes.
+	 */
+	setActiveCountrySymbol(currencyCode: string, symbol: string, countryCode = '') {
+		if (!currencyCode || !symbol) return;
+		const cur = currencyCode.toUpperCase();
+		if (this.fxRates[cur]) return;
+		this.fxRates = {
+			...this.fxRates,
+			[cur]: { currency: cur, name: cur, symbol, rate_from_bdt: 1, vat_pct: 0, commission_pct: 0, country_code: countryCode }
+		};
+	}
+
 	convertFromBDT(amountBdt: number, targetCurrency?: string): number {
 		const cur = (targetCurrency ?? this.currentCurrency).toUpperCase();
 		if (cur === 'BDT') return amountBdt;
@@ -208,7 +225,10 @@ class I18nEngine {
 		}
 	}
 
-	// Formats price with currency symbol and live FX conversion when sourceCurrency != active currency
+	// Formats price with currency symbol and live FX conversion when sourceCurrency != active currency.
+	// Legacy: assumes amounts are stored in BDT when no sourceCurrency is given, and converts via
+	// `fxRates`. For new country-aware code (no FX conversion, just the active country's own
+	// currency/symbol), prefer `formatCurrency()` from `$lib/utils/formatters`.
 	formatPrice(amount: number | string, sourceCurrency?: string): string {
 		const targetCur = this.currentCurrency.toUpperCase();
 		const sourceCur = (sourceCurrency || 'BDT').toUpperCase();

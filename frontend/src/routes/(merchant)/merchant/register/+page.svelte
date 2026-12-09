@@ -45,6 +45,15 @@
     "bg-muted hover:bg-accent focus:bg-card border-border text-foreground caret-orange-500 placeholder:text-muted-foreground focus-visible:border-orange-500 focus-visible:ring-2 focus-visible:ring-orange-500/25 transition-all";
 
   let businessType = $state("restaurant");
+  /** Extra services beyond the primary businessType, for a Superstore-style multi-service store
+   * (e.g. Grocery + Pharmacy). Sent as service_ids alongside business_type; purely additive, so
+   * a store that never touches this keeps behaving exactly as a single-service signup always did. */
+  let extraServiceIds = $state<string[]>([]);
+  function toggleExtraService(id: string) {
+    extraServiceIds = extraServiceIds.includes(id)
+      ? extraServiceIds.filter((s) => s !== id)
+      : [...extraServiceIds, id];
+  }
   let businessName = $state("");
   let customType = $state("");
   let customDetails = $state("");
@@ -297,6 +306,9 @@
         pickup_address: pickupAddress.trim(),
         latitude: pinnedLat,
         longitude: pinnedLng,
+        ...(!isOtherType && extraServiceIds.length
+          ? { service_ids: extraServiceIds.filter((id) => id !== businessType) }
+          : {}),
         password,
         channel
       });
@@ -666,6 +678,32 @@
                 <p class="text-[11px] leading-snug text-amber-700">
                   {t('ui_our_team_will_review_and_approve_your_type')}
                 </p>
+              </div>
+            {/if}
+
+            {#if !isOtherType}
+              <div class="pt-1">
+                <p class="text-[11px] font-semibold text-muted-foreground mb-1.5">
+                  Also offer other services? (optional — e.g. a Superstore selling Grocery + Pharmacy)
+                </p>
+                <div class="flex flex-wrap gap-1.5">
+                  {#each VERTICALS.filter((v) => v.id !== businessType) as v (v.id)}
+                    {@const VIcon = v.icon}
+                    {@const selected = extraServiceIds.includes(v.id)}
+                    <button
+                      type="button"
+                      onclick={() => toggleExtraService(v.id)}
+                      aria-pressed={selected}
+                      class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-all cursor-pointer {selected
+                        ? 'bg-orange-500 text-white border-orange-500'
+                        : 'bg-muted text-foreground/70 border-border hover:border-orange-500/50'}"
+                    >
+                      {#if selected}<Check class="w-3 h-3" />{/if}
+                      <VIcon class="w-3 h-3" />
+                      <span>{isBn ? v.labelBn : v.labelEn}</span>
+                    </button>
+                  {/each}
+                </div>
               </div>
             {/if}
           </div>

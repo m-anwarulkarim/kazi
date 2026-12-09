@@ -132,6 +132,34 @@ func (s *workingZoneService) SetWorkingZone(ctx context.Context, driverID uuid.U
 			"",
 			"Location is invalid — please choose a valid location")
 	}
+	// A rider with an admin-assigned zone can only drop their working-zone pin inside that
+	// zone's own boundary -- never in some other city or country. A rider with no zone assigned
+	// is unrestricted here too (the same opt-in convention used for dispatch zone matching
+	// elsewhere), since there's no boundary to check against.
+	var zoneCheck struct {
+		Inside bool `gorm:"column:inside"`
+	}
+	err := s.db.WithContext(ctx).Raw(`
+		SELECT ST_Contains(z.boundary::geometry, ST_SetSRID(ST_MakePoint(?, ?), 4326)) AS inside
+		FROM drivers d
+		JOIN zones z ON z.id = d.zone_id
+		WHERE d.id = ? AND d.deleted_at IS NULL`,
+		req.Lng, req.Lat, driverID,
+	).Scan(&zoneCheck).Error
+	if err == nil && !zoneCheck.Inside {
+		// zoneCheck.Inside defaults to false both when the driver has no assigned zone (no row
+		// matched the JOIN -- Scan leaves the zero value) and when the pin is genuinely outside
+		// the boundary, so only reject when we know a zone row actually matched.
+		var hasZone struct {
+			HasZone bool `gorm:"column:has_zone"`
+		}
+		_ = s.db.WithContext(ctx).Raw(`SELECT zone_id IS NOT NULL AS has_zone FROM drivers WHERE id = ?`, driverID).Scan(&hasZone).Error
+		if hasZone.HasZone {
+			return nil, newRideError(http.StatusUnprocessableEntity,
+				"",
+				"That location is outside your assigned zone — pick a point inside your zone boundary")
+		}
+	}
 	// radius disabled per business decision — zone-only dispatch active.
 	// The API still accepts radius_m for backward compatibility but stores 0.
 	// Re-enable by restoring the radius validation logic below when more drivers are onboarded.

@@ -273,7 +273,24 @@ func (h *LogisticsHandler) AdminGetOnboardingApplicationHistory(w http.ResponseW
 }
 
 func (h *LogisticsHandler) ListActiveCities(w http.ResponseWriter, r *http.Request) {
-	cities, err := h.service.ListActiveCities(r.Context())
+	// Scope to one country so a rider registering under, say, GB never sees BD cities mixed in:
+	// an explicit ?country_id= query param wins (used by pre-login pages like rider register,
+	// which pass the country the applicant just picked), falling back to GeoContextMiddleware's
+	// own resolution (header/account/Host/DB-default) for everything else. Neither present (or
+	// unparseable) => no filter, same as before this scoping existed.
+	var countryID *uuid.UUID
+	if raw := strings.TrimSpace(r.URL.Query().Get("country_id")); raw != "" {
+		if parsed, err := uuid.Parse(raw); err == nil {
+			countryID = &parsed
+		}
+	}
+	if countryID == nil {
+		if gc := middleware.GetGeoContext(r); gc != nil && !gc.IsGlobal && gc.CountryID != uuid.Nil {
+			countryID = &gc.CountryID
+		}
+	}
+
+	cities, err := h.service.ListActiveCities(r.Context(), countryID)
 	if err != nil {
 		log.Printf("[logistics] ListActiveCities: %v", err)
 		response.Error(w, http.StatusInternalServerError, "Failed to load active cities")

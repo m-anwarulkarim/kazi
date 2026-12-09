@@ -1,20 +1,27 @@
 <script lang="ts">
 	import { i18n, formatNumber, t} from '$lib/i18n/index.svelte.js';
 	import { Wallet, CheckCircle2, AlertTriangle, Zap, ArrowRight, X, Info, Clock } from 'lucide-svelte';
-	import { BANK_SUGGESTIONS } from '../constants';
+	import { country } from '$lib/stores/country.svelte';
+	import { getBankSuggestionsForCountry, getCashoutPresetsForCountry } from '../constants';
 	import { formatMoney, getMethodLabel } from '../helpers';
 
 	let { selectedMethod, amountInput = $bindable(), accountNumber = $bindable(), accountName = $bindable(), bankName = $bindable(), saveAccount = $bindable(), availableBalancePaisa, walletBalancePaisa, minCashoutPaisa, dailyRemainingPaisa, activeMethodConfig, parsedAmountPaisa, projectedWalletBalancePaisa, amountFeedback, setAmountFromTaka, setPercentageAmount } = $props();
 
+	const minorPerMajor = $derived(country.current.config?.minor_units_per_major ?? 100);
+	const currencySymbol = $derived(country.current.currency_symbol || country.current.currency_code);
+	const bankSuggestions = $derived(getBankSuggestionsForCountry(country.current));
+
+	// Rider's available/daily-remaining balance, expressed in the country's own major currency
+	// unit (taka, pounds, dollars...), used to size the preset chips below.
 	let dynamicPresets = $derived((() => {
-		const availTaka = Math.floor(availableBalancePaisa / 100);
-		const dailyTaka = Math.floor(dailyRemainingPaisa / 100);
-		const maxTaka = Math.min(availTaka, dailyTaka);
-		const minTaka = Math.ceil(minCashoutPaisa / 100);
-		if (maxTaka < minTaka) return [] as number[];
-		const steps = [100, 500, 1000, 2000, 5000];
-		const filtered = steps.filter(p => p >= minTaka && p < maxTaka);
-		return filtered.length >= 4 ? filtered.slice(0, 4) : [...filtered, maxTaka];
+		const availMajor = Math.floor(availableBalancePaisa / minorPerMajor);
+		const dailyMajor = Math.floor(dailyRemainingPaisa / minorPerMajor);
+		const maxMajor = Math.min(availMajor, dailyMajor);
+		const minMajor = Math.ceil(minCashoutPaisa / minorPerMajor);
+		if (maxMajor < minMajor) return [] as number[];
+		const steps = [...getCashoutPresetsForCountry(country.current), 5 * (getCashoutPresetsForCountry(country.current).at(-1) ?? 2000)];
+		const filtered = steps.filter(p => p >= minMajor && p < maxMajor);
+		return filtered.length >= 4 ? filtered.slice(0, 4) : [...filtered, maxMajor];
 	})());
 </script>
 
@@ -38,7 +45,7 @@
 			<span
 				class="absolute left-3.5 top-1/2 -translate-y-1/2 text-base font-black text-slate-400 dark:text-slate-500 pointer-events-none"
 			>
-				৳
+				{currencySymbol}
 			</span>
 			<input
 				id="cashout-amount"
@@ -114,7 +121,7 @@
 							? 'border-[#5B4DFF] bg-[#5B4DFF] text-white cursor-pointer shadow-xs'
 							: 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-700 dark:text-slate-200 hover:border-[#5B4DFF]/50 hover:bg-[#5B4DFF]/5 cursor-pointer'}"
 				>
-					৳{formatNumber(preset.toLocaleString('en-US'))}
+					{currencySymbol}{formatNumber(preset.toLocaleString('en-US'))}
 				</button>
 			{/each}
 
@@ -223,20 +230,22 @@
 						placeholder={t('eg_brac_bank_dutchbangla_islami_bank')}
 						class="w-full h-11 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs font-semibold text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-600 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/25 focus:border-[#5B4DFF]"
 					/>
-					<div class="flex items-center flex-wrap gap-1.5 pt-0.5">
-						{#each BANK_SUGGESTIONS as bankOpt (bankOpt)}
-							<button
-								type="button"
-								onclick={() => (bankName = bankOpt)}
-								class="px-2 py-0.5 rounded-lg border text-[10px] font-semibold transition-colors cursor-pointer {bankName ===
-								bankOpt
-									? 'border-blue-500 bg-blue-50 dark:bg-blue-500/20 text-blue-700 dark:text-blue-300'
-									: 'border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'}"
-							>
-								{bankOpt}
-							</button>
-						{/each}
-					</div>
+					{#if bankSuggestions.length > 0}
+						<div class="flex items-center flex-wrap gap-1.5 pt-0.5">
+							{#each bankSuggestions as bankOpt (bankOpt)}
+								<button
+									type="button"
+									onclick={() => (bankName = bankOpt)}
+									class="px-2 py-0.5 rounded-lg border text-[10px] font-semibold transition-colors cursor-pointer {bankName ===
+									bankOpt
+										? 'border-blue-500 bg-blue-50 dark:bg-blue-500/20 text-blue-700 dark:text-blue-300'
+										: 'border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'}"
+								>
+									{bankOpt}
+								</button>
+							{/each}
+						</div>
+					{/if}
 				</div>
 
 				<div class="space-y-1.5">

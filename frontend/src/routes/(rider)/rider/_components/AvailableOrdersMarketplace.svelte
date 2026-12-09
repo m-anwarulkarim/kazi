@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, onDestroy } from "svelte";
-  import { ArrowRight, ChevronDown, ChevronUp, Loader2, MapPin, Package, Search, UtensilsCrossed, Handshake, Radio, ShieldAlert, Sparkles, Phone, AlertTriangle } from "lucide-svelte";
+  import { ArrowRight, ChevronDown, ChevronUp, Loader2, MapPin, Package, Search, Handshake, Radio, ShieldAlert, Sparkles, Phone, AlertTriangle } from "lucide-svelte";
   import { Badge } from "$lib/components/ui/badge/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
   import { formatNumber, formatPrice, i18n, t } from "$lib/i18n/index.svelte.js";
@@ -8,6 +8,8 @@
   import { notificationSound } from "$lib/utils/notification-sound";
   import type { Order, EarningsSummary } from "../_lib/types";
   import { jobEta } from "../_lib/rider-format";
+  import { formatDistanceLabel } from "$lib/utils/delivery-eta";
+  import { getVerticalConfig } from "../_lib/vertical-delivery";
   import AcceptHandoverModal from "./AcceptHandoverModal.svelte";
 
   interface Props {
@@ -146,7 +148,7 @@
 										<span class="truncate">{rescue.customer_address}</span>
 									</div>
 									<div class="text-[10px] text-amber-700 dark:text-amber-400 font-medium">
-										{`Distance: ~${rescue.distance_km} km | Reason: ${rescue.reason === 'sudden_illness' ? 'Sudden Illness' : rescue.reason === 'accident' ? 'Accident' : rescue.reason === 'vehicle_breakdown' ? 'Vehicle Breakdown' : rescue.reason}`}
+										{`Distance: ~${formatDistanceLabel(rescue.distance_km)} | Reason: ${rescue.reason === 'sudden_illness' ? 'Sudden Illness' : rescue.reason === 'accident' ? 'Accident' : rescue.reason === 'vehicle_breakdown' ? 'Vehicle Breakdown' : rescue.reason}`}
 									</div>
 								</div>
 								<Button
@@ -256,7 +258,7 @@
 								? 'bg-white dark:bg-[#071912] text-slate-900 dark:text-white font-bold shadow-2xs'
 								: 'text-slate-500 hover:text-slate-900 dark:hover:text-white'}"
 						>
-							<span>{t('3km')}</span>
+							<span>{formatDistanceLabel(3)}</span>
 							<span class="text-[10px] font-mono px-1 rounded-sm {nearbyFilterType === 'short' ? 'bg-[#5B4DFF]/10 text-[#5B4DFF]' : 'bg-slate-200/70 dark:bg-white/10 text-slate-500'}">
 								{formatNumber(nearbyShortCount)}
 							</span>
@@ -336,7 +338,10 @@
 										<!-- Col 2: Pickup Store -->
 										<td class="py-3 px-3 min-w-[150px] max-w-[200px]">
 											<div class="font-bold text-slate-800 dark:text-slate-200 truncate flex items-center gap-1">
-												<UtensilsCrossed class="w-3 h-3 text-[#5B4DFF] shrink-0" />
+												{#if getVerticalConfig(job).icon}
+													{@const JobIcon = getVerticalConfig(job).icon}
+													<JobIcon class="w-3 h-3 text-[#5B4DFF] shrink-0" />
+												{/if}
 												<span class="truncate">{job.merchant?.business_name || 'Store'}</span>
 											</div>
 											{#if job.merchant?.full_address || job.merchant?.address}

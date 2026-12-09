@@ -136,7 +136,10 @@
       if (!email && auth.user.email) email = auth.user.email;
     }
     try {
-      const res = await api.get<Array<{ id: string; name: string }>>("/logistics/cities");
+      // Scoped to the applicant's resolved country so a GB signup never sees BD cities mixed
+      // into the picker (and vice versa).
+      const qs = country.countryId ? `?country_id=${encodeURIComponent(country.countryId)}` : "";
+      const res = await api.get<Array<{ id: string; name: string }>>(`/logistics/cities${qs}`);
       if (res.success && Array.isArray(res.data) && res.data.length > 0) {
         backendCities = res.data;
       }

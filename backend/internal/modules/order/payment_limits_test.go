@@ -10,8 +10,8 @@ func TestPaymentLimitError(t *testing.T) {
 	if err := paymentLimitError("bkash", 5000, 0, 0); err != nil {
 		t.Fatalf("no limits must pass: %v", err)
 	}
-	if err := paymentLimitError("bkash", 5000, 10000, 0); err == nil || !strings.Contains(err.Error(), " | ") {
-		t.Fatalf("below min must fail bilingual, got %v", err)
+	if err := paymentLimitError("bkash", 5000, 10000, 0); err == nil || !strings.Contains(err.Error(), "100") {
+		t.Fatalf("below min must fail and name the minimum, got %v", err)
 	}
 	if err := paymentLimitError("bkash", 500000, 0, 100000); err == nil || !strings.Contains(err.Error(), "1000") {
 		t.Fatalf("above max must fail and name the limit, got %v", err)

@@ -92,29 +92,37 @@ func (s *walletService) GetOrCreateWallet(ctx context.Context, userID uuid.UUID)
 	return w, nil
 }
 
+// walletCurrencyForUser resolves which currency a user's wallet should run
+// in, from the countries table (via users.country_id, falling back to
+// users.country_code) rather than a hardcoded country-code switch — so a
+// newly added market gets the right wallet currency purely from its
+// countries row, no Go change needed. "BDT" is used only as the very last
+// resort when the DB can't be reached or the user has no country at all.
 func walletCurrencyForUser(ctx context.Context, db *gorm.DB, userID uuid.UUID) string {
+	const lastResort = "BDT"
 	if db == nil {
-		return "BDT"
+		return lastResort
 	}
 	var row struct {
-		CountryCode string `gorm:"column:country_code"`
-		Currency    string `gorm:"column:currency"`
+		CountryCurrencyCode string `gorm:"column:country_currency_code"`
+		Currency            string `gorm:"column:currency"`
 	}
-	if err := db.WithContext(ctx).Raw(`SELECT COALESCE(country_code, 'BD') AS country_code, COALESCE(currency, '') AS currency FROM users WHERE id = ? LIMIT 1`, userID).Scan(&row).Error; err != nil {
-		return "BDT"
+	err := db.WithContext(ctx).Raw(`
+		SELECT COALESCE(c.currency_code, c.currency, '') AS country_currency_code,
+		       COALESCE(u.currency, '') AS currency
+		FROM users u
+		LEFT JOIN countries c ON c.id = u.country_id OR c.code = u.country_code
+		WHERE u.id = ? LIMIT 1`, userID).Scan(&row).Error
+	if err != nil {
+		return lastResort
 	}
-	switch row.CountryCode {
-	case "GB", "UK":
-		return "GBP"
-	case "US":
-		return "USD"
-	case "BD":
-		return "BDT"
+	if row.CountryCurrencyCode != "" {
+		return row.CountryCurrencyCode
 	}
-	if row.Currency == "GBP" || row.Currency == "USD" || row.Currency == "BDT" {
+	if row.Currency != "" {
 		return row.Currency
 	}
-	return "BDT"
+	return lastResort
 }
 
 func (s *walletService) GetBalance(ctx context.Context, userID uuid.UUID) (*WalletResponse, error) {

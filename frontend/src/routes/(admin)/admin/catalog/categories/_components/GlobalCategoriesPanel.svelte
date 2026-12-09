@@ -17,6 +17,7 @@
   import { collectParentIds, countNodes, descendantIds, filterTree, moveWithinSiblings, pathLabels } from "$lib/utils/category-tree";
   import { firstInvalid, parseForm, type FormErrors } from "$lib/validation/zod-form";
   import type { GlobalCategoryItem } from "../_lib/types";
+  import { country } from "$lib/stores/country.svelte";
 
   /**
    * The "Global" tab: the master category tree that stores are listed under. Any number of levels.
@@ -49,6 +50,9 @@
   let editing = $state<GlobalCategoryItem | null>(null);
   let values = $state<CategoryFormValues>(emptyCategoryForm());
   let formVertical = $state("food");
+  /** "global" = visible in every country; "country" requires formCountryId to be set. */
+  let formScope = $state<"global" | "country">("global");
+  let formCountryId = $state("");
   let errors = $state<FormErrors>({});
   let saving = $state(false);
 
@@ -150,6 +154,15 @@
     errors = {};
     values = { ...emptyCategoryForm(), parent_id: real?.id ?? "", sort_order: nextOrder(real) };
     formVertical = real?.vertical || (vertical === "all" ? "food" : vertical);
+    // Default to the admin's active country so a category never saves with an ambiguous scope
+    // while browsing "All Countries"; the admin can still switch to Global explicitly below.
+    if (!country.isGlobalView && country.current) {
+      formScope = "country";
+      formCountryId = country.current.id;
+    } else {
+      formScope = "global";
+      formCountryId = "";
+    }
     dialogOpen = true;
   }
 
@@ -168,6 +181,13 @@
       is_active: real.is_active,
     };
     formVertical = real.vertical || "food";
+    if (real.country_id) {
+      formScope = "country";
+      formCountryId = real.country_id;
+    } else {
+      formScope = "global";
+      formCountryId = "";
+    }
     dialogOpen = true;
   }
 
@@ -177,6 +197,10 @@
     if (!parsed.ok) {
       const first = firstInvalid([...CATEGORY_FIELD_ORDER], parsed.errors);
       if (first) document.getElementById(CATEGORY_FIELD_IDS[first])?.focus();
+      return;
+    }
+    if (formScope === "country" && !formCountryId) {
+      toast.error(t('ui_pick_a_country_or_choose_global') || "Pick a country, or choose Global.");
       return;
     }
     const d = parsed.data;
@@ -195,6 +219,8 @@
       is_active: d.is_active,
       parent_id: d.parent_id || null,
       vertical: effectiveVertical,
+      scope: formScope,
+      country_id: formScope === "country" ? formCountryId : null,
     };
 
     saving = true;
@@ -361,6 +387,46 @@
         <Field.Description>{t('ui_a_sub_category_always_stays_in_its_parent_')}</Field.Description>
       {/if}
     </Field.Field>
+
+    <Field.Field>
+      <Field.Label for="cat-scope">Scope</Field.Label>
+      <Select.Root
+        type="single"
+        value={formScope}
+        onValueChange={(v) => {
+          formScope = v as "global" | "country";
+          if (formScope === "global") formCountryId = "";
+          else if (!formCountryId && country.current) formCountryId = country.current.id;
+        }}
+      >
+        <Select.Trigger id="cat-scope" class="w-full">
+          {formScope === "global" ? "Global (every country)" : (country.countries.find((c) => c.id === formCountryId)?.name ?? "Pick a country")}
+        </Select.Trigger>
+        <Select.Content>
+          <Select.Item value="global" label="Global (every country)">Global (every country)</Select.Item>
+          <Select.Item value="country" label="Specific country">Specific country</Select.Item>
+        </Select.Content>
+      </Select.Root>
+      <Field.Description>
+        Global categories show up for every country; a country-scoped one is only visible there.
+      </Field.Description>
+    </Field.Field>
+
+    {#if formScope === "country"}
+      <Field.Field>
+        <Field.Label for="cat-country">Country</Field.Label>
+        <Select.Root type="single" value={formCountryId} onValueChange={(v) => (formCountryId = v)}>
+          <Select.Trigger id="cat-country" class="w-full">
+            {country.countries.find((c) => c.id === formCountryId)?.name ?? "Select a country"}
+          </Select.Trigger>
+          <Select.Content>
+            {#each country.countries as c (c.id)}
+              <Select.Item value={c.id} label={c.name}>{c.name} ({c.code})</Select.Item>
+            {/each}
+          </Select.Content>
+        </Select.Root>
+      </Field.Field>
+    {/if}
   {/snippet}
 </CategoryFormDialog>
 

@@ -1,4 +1,6 @@
 import { api } from '$lib/api';
+import { country } from '$lib/stores/country.svelte';
+import { userLocation } from '$lib/stores/location.svelte';
 
 interface DriverProfileLite {
 	id?: string;
@@ -14,6 +16,15 @@ interface DriverProfileLite {
 	total_deliveries?: number;
 	total_earnings?: number;
 	name?: string;
+	// Country & zone binding (see `load()`): every API call made from the Rider Panel after a
+	// successful load carries this rider's exact X-Country-ID/X-Zone-ID geo headers, via the
+	// shared `country`/`userLocation` stores — never a hardcoded Bangladesh assumption.
+	country_id?: string;
+	country_code?: string;
+	zone_id?: string | null;
+	zone?: { id?: string; name?: string } | null;
+	zone_name?: string;
+	assigned_zone_ids?: string[];
 	[key: string]: unknown;
 }
 
@@ -38,7 +49,21 @@ class RiderDutyStore {
 		try {
 			const res = await api.get<DriverProfileLite>('/logistics/drivers/profile');
 			if (res.success && res.data) {
-				this.profile = res.data;
+				const p = res.data;
+				// Flatten the preloaded `zone` relation into zone_name/assigned_zone_ids so call
+				// sites don't need to know the nested API shape.
+				p.zone_name = p.zone?.name || p.zone_name;
+				p.assigned_zone_ids = p.zone_id ? [p.zone_id] : [];
+				this.profile = p;
+				// Lock the whole app (every store/panel reads geo state from these two shared
+				// stores) to this rider's own country/zone, so every subsequent API call -
+				// available orders, cashout, navigation - carries the right X-Country-ID/X-Zone-ID
+				// automatically, with no per-call wiring needed.
+				if (p.country_code) {
+					await country.init();
+					country.select(p.country_code);
+				}
+				userLocation.zoneId = p.zone_id ?? null;
 			}
 		} catch (err) {
 			console.error('Failed to load driver profile:', err);

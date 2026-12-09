@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { onMount, onDestroy } from 'svelte';
 	import { i18n, t } from '$lib/i18n/index.svelte.js';
+	import { country } from '$lib/stores/country.svelte';
+	import { getMapDefaults } from '$lib/utils/formatters';
 	import type { ZoneStudioStore } from '../_lib/zones-store.svelte';
 	import { ZONE_TYPES, type MapStyleKey } from '../_lib/types';
 	import {
@@ -382,9 +384,12 @@
 		await import('@geoman-io/leaflet-geoman-free/dist/leaflet-geoman.css');
 		L = leafletMod.default ?? leafletMod;
 
+		// Country-aware starting center — never a hardcoded Dhaka coordinate — so a
+		// brand-new country with no zones yet still opens on its own map default.
+		const startCenter = getMapDefaults(country.current);
 		map = L.map(mapEl, {
-			center: [23.8103, 90.4125],
-			zoom: 12,
+			center: [startCenter.lat, startCenter.lng],
+			zoom: startCenter.zoom,
 			zoomControl: false,
 			attributionControl: false
 		});

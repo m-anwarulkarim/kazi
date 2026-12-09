@@ -194,13 +194,23 @@
 		}, 400);
 	}
 
+	// MFS (bKash/Nagad/Rocket) is a Bangladesh-only mobile-wallet rail; hide it entirely for other
+	// countries rather than showing irrelevant local payment providers to a UK/US merchant.
+	const supportsMfs = $derived.by(() => (form.country_code || country.code || 'BD') === 'BD');
+	// Pharmacy stores need a Drug License on top of the normal trade-license/ID set, in every
+	// country; every other vertical is unaffected (doc list unchanged).
+	const isPharmacyType = $derived.by(() => form.business_type === 'pharmacy');
 	const DOC_TYPES = $derived.by(() => {
 		const c = form.country_code || country.code || 'BD';
+		const drugLicenseDoc = isPharmacyType
+			? [{ key: 'drug_license', label: t('drug_license_certificate') || 'Drug License Certificate', mandatory: true }]
+			: [];
 		if (c === 'GB') {
 			return [
 				{ key: 'trade_license', label: 'Company / Food Business Registration (UK)', mandatory: true },
 				{ key: 'nid_front', label: 'Director ID / Passport (Front)', mandatory: true },
 				{ key: 'nid_back', label: 'Director ID / Driving Licence (Back)', mandatory: true },
+				...drugLicenseDoc,
 				{ key: 'tin_cert', label: 'UTR / HMRC VAT Certificate', mandatory: false },
 				{ key: 'store_photo', label: t('store_kitchen_photo'), mandatory: false }
 			];
@@ -210,6 +220,7 @@
 				{ key: 'trade_license', label: 'Business License / Health Permit (US)', mandatory: true },
 				{ key: 'nid_front', label: "Owner Driver's License / State ID (Front)", mandatory: true },
 				{ key: 'nid_back', label: "Owner Driver's License / State ID (Back)", mandatory: true },
+				...drugLicenseDoc,
 				{ key: 'tin_cert', label: 'IRS EIN Confirmation Letter (CP 575)', mandatory: false },
 				{ key: 'store_photo', label: t('store_kitchen_photo'), mandatory: false }
 			];
@@ -218,6 +229,7 @@
 			{ key: 'trade_license', label: t('trade_license_copy'), mandatory: true },
 			{ key: 'nid_front', label: t('nid_front'), mandatory: true },
 			{ key: 'nid_back', label: t('nid_back'), mandatory: true },
+			...drugLicenseDoc,
 			{ key: 'tin_cert', label: t('tin_certificate'), mandatory: false },
 			{ key: 'store_photo', label: t('store_kitchen_photo'), mandatory: false }
 		];
@@ -1465,31 +1477,33 @@
 							</div>
 						</div>
 
-						<div class="space-y-3">
-							<div class="flex items-center gap-2 text-xs font-bold text-slate-700">
-								<Smartphone class="w-4 h-4 text-[#5B4DFF]" />
-								<span>{t('mobile_financial_services_mfs')}</span>
-							</div>
-							<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-								<div>
-									<Label for="form-mfs-provider" class="mb-1.5 text-xs font-bold text-foreground/80">{t('mfs_provider')}</Label>
-									<Select.Root type="single" bind:value={form.mfs_provider}>
-										<Select.Trigger id="form-mfs-provider" class="h-11 w-full text-sm">
-											{MFS_OPTIONS.find((m) => m.value === form.mfs_provider)?.label ?? t('common.selectProvider')}
-										</Select.Trigger>
-										<Select.Content>
-											{#each MFS_OPTIONS as m (m.value)}
-												<Select.Item value={m.value} label={m.label}>{m.label}</Select.Item>
-											{/each}
-										</Select.Content>
-									</Select.Root>
+						{#if supportsMfs}
+							<div class="space-y-3">
+								<div class="flex items-center gap-2 text-xs font-bold text-slate-700">
+									<Smartphone class="w-4 h-4 text-[#5B4DFF]" />
+									<span>{t('mobile_financial_services_mfs')}</span>
 								</div>
-								<div>
-									<Label for="form-mfs-number" class="mb-1.5 text-xs font-bold text-foreground/80">{t('mfs_mobile_number')}</Label>
-									<Input id="form-mfs-number" type="text" bind:value={form.mfs_number} placeholder="01XXXXXXXXX" class="h-11 font-mono" />
+								<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+									<div>
+										<Label for="form-mfs-provider" class="mb-1.5 text-xs font-bold text-foreground/80">{t('mfs_provider')}</Label>
+										<Select.Root type="single" bind:value={form.mfs_provider}>
+											<Select.Trigger id="form-mfs-provider" class="h-11 w-full text-sm">
+												{MFS_OPTIONS.find((m) => m.value === form.mfs_provider)?.label ?? t('common.selectProvider')}
+											</Select.Trigger>
+											<Select.Content>
+												{#each MFS_OPTIONS as m (m.value)}
+													<Select.Item value={m.value} label={m.label}>{m.label}</Select.Item>
+												{/each}
+											</Select.Content>
+										</Select.Root>
+									</div>
+									<div>
+										<Label for="form-mfs-number" class="mb-1.5 text-xs font-bold text-foreground/80">{t('mfs_mobile_number')}</Label>
+										<Input id="form-mfs-number" type="text" bind:value={form.mfs_number} placeholder="01XXXXXXXXX" class="h-11 font-mono" />
+									</div>
 								</div>
 							</div>
-						</div>
+						{/if}
 
 						<!-- Pre-submit summary -->
 						<div class="p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-2">

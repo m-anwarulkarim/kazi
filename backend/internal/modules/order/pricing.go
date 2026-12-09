@@ -12,7 +12,6 @@ import (
 
 const (
 	maxItemQuantity = 99
-	maxTipBDT       = 5000.0
 )
 
 // PricingError is a checkout validation failure (unavailable item, bad addon, wrong merchant...).
@@ -34,7 +33,7 @@ type addonPrice struct {
 
 // buildPricedItems computes order lines purely from database-sourced prices. Client-supplied
 // unit_price / addon price / addon name are ignored entirely.
-func buildPricedItems(items []OrderItemRequest, merchantID uuid.UUID, products map[uuid.UUID]models.Product, addons map[uuid.UUID]addonPrice) ([]models.OrderItem, int64, error) {
+func buildPricedItems(items []OrderItemRequest, merchantID uuid.UUID, products map[uuid.UUID]models.Product, addons map[uuid.UUID]addonPrice, modifierGroups map[uuid.UUID][]models.ProductModifierGroup) ([]models.OrderItem, int64, error) {
 	var subtotal int64
 	out := make([]models.OrderItem, 0, len(items))
 
@@ -47,7 +46,7 @@ func buildPricedItems(items []OrderItemRequest, merchantID uuid.UUID, products m
 			return nil, 0, pricingErr("An item in your cart no longer exists")
 		}
 		if p.MerchantID != merchantID {
-			return nil, 0, pricingErr(fmt.Sprintf("Item %q does not belong to this restaurant", p.Name))
+			return nil, 0, pricingErr(fmt.Sprintf("Item %q does not belong to this store", p.Name))
 		}
 		if !p.IsAvailable || (p.Status != "" && p.Status != "active") {
 			return nil, 0, pricingErr(fmt.Sprintf("%s is currently unavailable", p.Name))
@@ -79,6 +78,14 @@ func buildPricedItems(items []OrderItemRequest, merchantID uuid.UUID, products m
 			lineTotal += ap.Price * int64(it.Quantity)
 			selected = append(selected, SelectedOption{AddonID: ap.ID, AddonName: ap.Name, Price: ap.Price})
 		}
+
+		modTotal, modSelected, err := validateSelectedModifiers(it, p, modifierGroups[p.ID])
+		if err != nil {
+			return nil, 0, err
+		}
+		lineTotal += modTotal * int64(it.Quantity)
+		selected = append(selected, modSelected...)
+
 		if lineTotal < 0 {
 			return nil, 0, pricingErr("Item price is invalid")
 		}
@@ -104,8 +111,94 @@ func buildPricedItems(items []OrderItemRequest, merchantID uuid.UUID, products m
 	return out, subtotal, nil
 }
 
-// loadPricingCatalog fetches products, add-ons and variant options for the cart in three batched queries.
-func loadPricingCatalog(ctx context.Context, db *gorm.DB, items []OrderItemRequest) (map[uuid.UUID]models.Product, map[uuid.UUID]addonPrice, error) {
+// validateSelectedModifiers checks one cart item's chosen modifier groups
+// against the product's active product_modifier_groups/options: every
+// mandatory group must have enough selections, "single" groups allow at most
+// one, "multiple" groups must stay within [MinSelect, MaxSelect], every
+// option_id must genuinely belong to the group/product and be available, and
+// duplicates within a group are rejected. Returns the total price delta (for
+// one unit) and the SelectedOption rows to persist — client-sent prices are
+// never trusted; everything comes from the DB rows in groups.
+func validateSelectedModifiers(it OrderItemRequest, p models.Product, groups []models.ProductModifierGroup) (int64, []SelectedOption, error) {
+	var total int64
+	var out []SelectedOption
+
+	chosenByGroup := make(map[uuid.UUID][]uuid.UUID, len(it.Modifiers))
+	for _, m := range it.Modifiers {
+		chosenByGroup[m.GroupID] = append(chosenByGroup[m.GroupID], m.OptionIDs...)
+	}
+
+	for _, g := range groups {
+		if !g.IsActive {
+			continue
+		}
+		chosen := chosenByGroup[g.ID]
+
+		minRequired := g.MinSelect
+		if g.IsMandatory && minRequired < 1 {
+			minRequired = 1
+		}
+		if len(chosen) < minRequired {
+			return 0, nil, pricingErr(fmt.Sprintf("%s: please choose %s", p.Name, g.Name))
+		}
+
+		switch g.SelectionType {
+		case models.ModifierSelectionSingle:
+			if len(chosen) > 1 {
+				return 0, nil, pricingErr(fmt.Sprintf("%s: choose only one %s option", p.Name, g.Name))
+			}
+		case models.ModifierSelectionMultiple:
+			max := g.MaxSelect
+			if max < 1 {
+				max = len(g.Options)
+			}
+			if len(chosen) > max {
+				return 0, nil, pricingErr(fmt.Sprintf("%s: choose at most %d %s option(s)", p.Name, max, g.Name))
+			}
+		}
+
+		seen := make(map[uuid.UUID]bool, len(chosen))
+		byID := make(map[uuid.UUID]models.ProductModifierOption, len(g.Options))
+		for _, o := range g.Options {
+			byID[o.ID] = o
+		}
+		for _, optID := range chosen {
+			if seen[optID] {
+				return 0, nil, pricingErr(fmt.Sprintf("Duplicate option selected in %s", g.Name))
+			}
+			seen[optID] = true
+			opt, ok := byID[optID]
+			if !ok {
+				return 0, nil, pricingErr(fmt.Sprintf("Option is not valid for %s", g.Name))
+			}
+			if !opt.IsAvailable {
+				return 0, nil, pricingErr(fmt.Sprintf("%s is currently unavailable", opt.Name))
+			}
+			total += opt.PriceDelta
+			out = append(out, SelectedOption{AddonID: opt.ID, AddonName: g.Name + ": " + opt.Name, Price: opt.PriceDelta})
+		}
+	}
+
+	// Any group_id the client sent that doesn't correspond to a real active
+	// group on this product is a client/catalog mismatch, not just a no-op.
+	validGroupIDs := make(map[uuid.UUID]bool, len(groups))
+	for _, g := range groups {
+		if g.IsActive {
+			validGroupIDs[g.ID] = true
+		}
+	}
+	for _, m := range it.Modifiers {
+		if !validGroupIDs[m.GroupID] {
+			return 0, nil, pricingErr(fmt.Sprintf("%s: modifier group is not valid for this item", p.Name))
+		}
+	}
+
+	return total, out, nil
+}
+
+// loadPricingCatalog fetches products, add-ons, variant options, and modifier
+// groups/options for the cart in a small, fixed number of batched queries.
+func loadPricingCatalog(ctx context.Context, db *gorm.DB, items []OrderItemRequest) (map[uuid.UUID]models.Product, map[uuid.UUID]addonPrice, map[uuid.UUID][]models.ProductModifierGroup, error) {
 	productIDs := make([]uuid.UUID, 0, len(items))
 	addonIDs := make([]uuid.UUID, 0)
 	seenP := map[uuid.UUID]bool{}
@@ -125,7 +218,7 @@ func loadPricingCatalog(ctx context.Context, db *gorm.DB, items []OrderItemReque
 
 	var prods []models.Product
 	if err := db.WithContext(ctx).Where("id IN ? AND deleted_at IS NULL", productIDs).Find(&prods).Error; err != nil {
-		return nil, nil, fmt.Errorf("failed to load products: %w", err)
+		return nil, nil, nil, fmt.Errorf("failed to load products: %w", err)
 	}
 	products := make(map[uuid.UUID]models.Product, len(prods))
 	for _, p := range prods {
@@ -136,7 +229,7 @@ func loadPricingCatalog(ctx context.Context, db *gorm.DB, items []OrderItemReque
 	if len(addonIDs) > 0 {
 		var pa []models.ProductAddon
 		if err := db.WithContext(ctx).Where("id IN ?", addonIDs).Find(&pa).Error; err != nil {
-			return nil, nil, fmt.Errorf("failed to load add-ons: %w", err)
+			return nil, nil, nil, fmt.Errorf("failed to load add-ons: %w", err)
 		}
 		for _, a := range pa {
 			addons[a.ID] = addonPrice{ID: a.ID, ProductID: a.ProductID, Name: a.Name, Price: a.Price, Available: a.IsAvailable}
@@ -154,7 +247,7 @@ func loadPricingCatalog(ctx context.Context, db *gorm.DB, items []OrderItemReque
 			FROM product_variant_options o
 			JOIN product_variants v ON v.id = o.variant_id
 			WHERE o.id IN ?`, addonIDs).Scan(&opts).Error; err != nil {
-			return nil, nil, fmt.Errorf("failed to load variant options: %w", err)
+			return nil, nil, nil, fmt.Errorf("failed to load variant options: %w", err)
 		}
 		for _, o := range opts {
 			if _, exists := addons[o.ID]; !exists {
@@ -162,7 +255,21 @@ func loadPricingCatalog(ctx context.Context, db *gorm.DB, items []OrderItemReque
 			}
 		}
 	}
-	return products, addons, nil
+
+	modifierGroups := map[uuid.UUID][]models.ProductModifierGroup{}
+	var groups []models.ProductModifierGroup
+	if err := db.WithContext(ctx).
+		Preload("Options").
+		Where("product_id IN ? AND is_active = true", productIDs).
+		Order("sort_order").
+		Find(&groups).Error; err != nil {
+		return nil, nil, nil, fmt.Errorf("failed to load modifier groups: %w", err)
+	}
+	for _, g := range groups {
+		modifierGroups[g.ProductID] = append(modifierGroups[g.ProductID], g)
+	}
+
+	return products, addons, modifierGroups, nil
 }
 
 // priceOrderItems is the authoritative server-side pricing step used by CreateOrder.
@@ -170,15 +277,21 @@ func (s *orderService) priceOrderItems(ctx context.Context, req *CreateOrderRequ
 	if s.db == nil {
 		return nil, 0, fmt.Errorf("failed to price order: database unavailable")
 	}
-	products, addons, err := loadPricingCatalog(ctx, s.db, req.Items)
+	products, addons, modifierGroups, err := loadPricingCatalog(ctx, s.db, req.Items)
 	if err != nil {
 		return nil, 0, err
 	}
-	return buildPricedItems(req.Items, req.MerchantID, products, addons)
+	return buildPricedItems(req.Items, req.MerchantID, products, addons, modifierGroups)
 }
 
-func validateTip(tipBDT float64) error {
-	if tipBDT < 0 || tipBDT > maxTipBDT {
+// validateTip rejects a negative tip or one over the market's configured cap
+// (market.maxTipMinor, from countries.config.max_tip_minor — see market.go).
+// tipAmount/orderAmount are in the market's major currency unit (e.g. 50.00),
+// matching the existing ToPaisa conversion used by callers.
+func validateTip(tipAmount float64, mkt market) error {
+	capMinor := mkt.maxTipMinor()
+	tipMinor := int64(tipAmount * 100)
+	if tipMinor < 0 || tipMinor > capMinor {
 		return pricingErr("Tip amount is invalid")
 	}
 	return nil

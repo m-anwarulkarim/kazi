@@ -7,7 +7,7 @@
 	import ParcelDispatchPanel from "$lib/components/rider/parcel-dispatch-panel.svelte";
 	import { toast } from "svelte-sonner";
 	import { showDesktopNotification } from "$lib/utils/desktop-notification";
-	import { Check } from "lucide-svelte";
+	import { Check, MapPinOff } from "lucide-svelte";
 	import { notificationSound } from "$lib/utils/notification-sound";
 	import { Capacitor, registerPlugin } from "@capacitor/core";
 	import type { BackgroundGeolocationPlugin } from "@capacitor-community/background-geolocation";
@@ -90,6 +90,9 @@
 	let initialGpsLocked = false;
 	let lastGpsUpdateAt = $state(0); // epoch ms of last successful GPS push
 	let hasWorkingZone = $state(false);
+	// Set from each GPS heartbeat's response; shown as a non-blocking banner when the rider's
+	// live GPS has drifted outside their admin-assigned zone/country boundary.
+	let outsideAssignedZone = $state(false);
 
 	const GPS_FRESH_MS = 10 * 60 * 1000; // 10 min — matches backend dispatchCoreFreshLocation
 
@@ -472,8 +475,19 @@
 		}
 		if (lat === 0 && lng === 0) return;
 		try {
-			await api.post('/logistics/drivers/location', { latitude: lat, longitude: lng });
+			const res = await api.post<{ inside_assigned_zone?: boolean; resolved_zone_id?: string }>(
+				'/logistics/drivers/location',
+				{
+					latitude: lat,
+					longitude: lng,
+					country_id: driverProfile?.country_id || undefined,
+					zone_id: driverProfile?.zone_id || undefined
+				}
+			);
 			lastGpsUpdateAt = Date.now();
+			if (res.success && res.data && typeof res.data.inside_assigned_zone === 'boolean') {
+				outsideAssignedZone = !res.data.inside_assigned_zone;
+			}
 			// Resync rider duty state if was offline
 			if (!isOnline) await riderDuty.load();
 		} catch {}
@@ -636,6 +650,16 @@
 
 <div class="space-y-4 max-w-5xl">
 	<RiderHeroCard {driverProfile} {isOnline} {loading} toggleDuty={requestToggleDuty} {togglingDuty} {earnings} {locationSource} />
+
+	{#if isOnline && outsideAssignedZone}
+		<div class="flex items-start gap-2.5 p-3 rounded-xl border border-amber-300 bg-amber-50 text-amber-900">
+			<MapPinOff class="w-4 h-4 shrink-0 mt-0.5" />
+			<p class="text-xs font-semibold leading-snug">
+				You're currently outside your assigned delivery zone. You can keep working, but
+				new orders may be limited until you're back inside your zone.
+			</p>
+		</div>
+	{/if}
 
 	<BackgroundLocationNotice
 		open={showBgLocationNotice}

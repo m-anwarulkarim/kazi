@@ -11,6 +11,7 @@
 	import { i18n, formatPrice, t} from '$lib/i18n/index.svelte.js';
 	import { calculateDistanceKm, formatEtaLabel, formatDistanceLabel } from '$lib/utils/delivery-eta';
 	import { userLocation } from '$lib/stores/location.svelte';
+	import { country } from '$lib/stores/country.svelte';
 	import LeafletMap, { type MapMarker } from '$lib/components/map/leaflet-map.svelte';
 	import { Card, CardHeader, CardTitle, CardContent } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
@@ -340,7 +341,7 @@
 		try {
 			const res = await api.post<OrderData>(`/orders/${order.id}/tip`, { tip: amount });
 			if (res.success) {
-				const tipFmt = formatPrice(amount, order.currency || 'BDT');
+				const tipFmt = formatPrice(amount, order.currency || country.currencyCode);
 				toast.success(
 					t('ui_added_tip_for_your_rider_thank_you', { p0: tipFmt })
 				);
@@ -554,8 +555,8 @@
 	// Mid-Order Dynamic Dispatch (Delivery Address Change)
 	let showChangeAddressModal = $state(false);
 	let newAddress = $state('');
-	let newLat = $state(23.8103);
-	let newLng = $state(90.4125);
+	let newLat = $state(country.current.default_lat);
+	let newLng = $state(country.current.default_lng);
 	let pinConfirmed = $state(false);
 	let changingAddress = $state(false);
 
@@ -573,8 +574,8 @@
 
 	function openChangeAddressModal() {
 		newAddress = order?.delivery_address || '';
-		newLat = order?.delivery_lat || 23.8103;
-		newLng = order?.delivery_lng || 90.4125;
+		newLat = order?.delivery_lat || country.current.default_lat;
+		newLng = order?.delivery_lng || country.current.default_lng;
 		pinConfirmed = false;
 		showChangeAddressModal = true;
 	}
@@ -1272,19 +1273,19 @@
 								<span class="text-xs font-bold text-slate-700 dark:text-slate-300">
 									{t('tip_rider')}
 								</span>
-								{#each ((order.currency || 'BDT') === 'BDT' ? [20, 50, 100] : [1, 2, 5]) as amt}
+								{#each ((order.currency || country.currencyCode) === 'BDT' ? [20, 50, 100] : [1, 2, 5]) as amt}
 									<button
 										type="button"
 										disabled={tipping}
 										onclick={() => handleAddTip(amt)}
 										class="px-2.5 py-1 rounded-lg text-xs font-bold border border-violet-200 bg-violet-50 hover:bg-violet-100 text-[#00EB79] transition-colors cursor-pointer"
 									>
-										+{formatPrice(amt, order.currency || 'BDT')}
+										+{formatPrice(amt, order.currency || country.currencyCode)}
 									</button>
 								{/each}
 								{#if order.tip_amount && order.tip_amount > 0}
 									<span class="text-xs font-semibold text-emerald-600">
-										({t('total_tip')} {formatPrice(order.tip_amount, order.currency || 'BDT')})
+										({t('total_tip')} {formatPrice(order.tip_amount, order.currency || country.currencyCode)})
 									</span>
 								{/if}
 							</div>
@@ -1366,7 +1367,7 @@
 												<div class="flex flex-wrap gap-1 mt-1">
 													{#each item.addons as addon}
 														<span class="text-[10px] bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 px-1.5 py-0.5 rounded">
-															+ {addon.addon_name} ({formatPrice(addon.price, order.currency || 'BDT')})
+															+ {addon.addon_name} ({formatPrice(addon.price, order.currency || country.currencyCode)})
 														</span>
 													{/each}
 												</div>
@@ -1376,10 +1377,10 @@
 											{item.quantity}
 										</Table.TableCell>
 										<Table.TableCell class="text-xs text-right font-mono py-3.5">
-											{formatPrice(item.unit_price, order.currency || 'BDT')}
+											{formatPrice(item.unit_price, order.currency || country.currencyCode)}
 										</Table.TableCell>
 										<Table.TableCell class="text-xs text-right font-bold font-mono py-3.5 text-slate-900 dark:text-white">
-											{formatPrice(item.total_price, order.currency || 'BDT')}
+											{formatPrice(item.total_price, order.currency || country.currencyCode)}
 										</Table.TableCell>
 									</Table.TableRow>
 								{/each}
@@ -1396,28 +1397,28 @@
 					<div class="p-6 bg-slate-50/70 dark:bg-slate-800/40 border-t border-slate-100 dark:border-slate-800 space-y-2">
 						<div class="flex justify-between text-xs text-slate-600 dark:text-slate-400">
 							<span>{t('items_subtotal')}</span>
-							<span class="font-mono">{formatPrice(order.items_total, order.currency || 'BDT')}</span>
+							<span class="font-mono">{formatPrice(order.items_total, order.currency || country.currencyCode)}</span>
 						</div>
 						<div class="flex justify-between text-xs text-slate-600 dark:text-slate-400">
 							<span>{t('delivery_fee_label')}</span>
-							<span class="font-mono">{order.delivery_fee === 0 ? (t('co_free')) : formatPrice(order.delivery_fee, order.currency || 'BDT')}</span>
+							<span class="font-mono">{order.delivery_fee === 0 ? (t('co_free')) : formatPrice(order.delivery_fee, order.currency || country.currencyCode)}</span>
 						</div>
 						<div class="flex justify-between text-xs text-slate-600 dark:text-slate-400">
 							<span>{t('platform_fee_150')}</span>
-							<span class="font-mono">{formatPrice(order.platform_fee, order.currency || 'BDT')}</span>
+							<span class="font-mono">{formatPrice(order.platform_fee, order.currency || country.currencyCode)}</span>
 						</div>
 						{#if order.discount_amount > 0}
 							<div class="flex justify-between text-xs text-emerald-600 font-bold">
 								<span>{t('ui_coupon_discount', { p0: order.coupon_code })}</span>
-								<span class="font-mono">-{formatPrice(order.discount_amount, order.currency || 'BDT')}</span>
+								<span class="font-mono">-{formatPrice(order.discount_amount, order.currency || country.currencyCode)}</span>
 							</div>
 						{/if}
 						<Separator class="my-2 bg-slate-200 dark:bg-slate-700" />
 						<div class="flex justify-between text-sm font-black text-slate-900 dark:text-white">
 							<span>{t('grand_total_151')}</span>
-							<span class="font-mono text-base text-[#00EB79]">{formatPrice(order.grand_total, order.currency || 'BDT')}</span>
+							<span class="font-mono text-base text-[#00EB79]">{formatPrice(order.grand_total, order.currency || country.currencyCode)}</span>
 						</div>
-						{#if (order.currency || 'BDT') !== 'BDT' && order.payment_status !== 'paid' && order.status !== 'CANCELLED'}
+						{#if (order.currency || country.currencyCode) !== 'BDT' && order.payment_status !== 'paid' && order.status !== 'CANCELLED'}
 							<div class="pt-3">
 								<a href="/pay/{order.id}" class="inline-flex w-full items-center justify-center py-2.5 px-4 rounded-xl bg-slate-900 text-white text-xs font-bold hover:opacity-90">
 									Complete Card / Apple Pay / Google Pay Payment →

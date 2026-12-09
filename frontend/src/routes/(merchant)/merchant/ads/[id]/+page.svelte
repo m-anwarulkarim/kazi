@@ -4,6 +4,7 @@
 	import { goto } from '$app/navigation';
 	import { api } from '$lib/api';
 	import { i18n, formatNumber, t} from '$lib/i18n/index.svelte.js';
+	import { country } from '$lib/stores/country.svelte';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { toast } from 'svelte-sonner';
@@ -177,10 +178,10 @@
 					<div class="p-1.5 rounded-lg bg-amber-50 text-amber-600"><DollarSign class="w-4 h-4" /></div>
 				</div>
 				<div class="text-2xl font-black text-slate-900 tracking-tight">
-					৳{formatNumber((ad.spent_total || 0) / 100)}
+					{country.currencySymbol}{formatNumber((ad.spent_total || 0) / 100)}
 				</div>
 				<p class="text-[11px] text-slate-400">
-					{t('budget_91')} ৳{formatNumber((ad.budget_total || 0) / 100)}
+					{t('budget_91')} {country.currencySymbol}{formatNumber((ad.budget_total || 0) / 100)}
 				</p>
 			</Card>
 		</div>
@@ -205,11 +206,11 @@
 						</div>
 						<div>
 							<span class="text-slate-400 font-medium">{t('daily_budget')}</span>
-							<p class="font-bold text-slate-800 mt-0.5">৳{formatNumber((ad.budget_daily || 0) / 100)}</p>
+							<p class="font-bold text-slate-800 mt-0.5">{country.currencySymbol}{formatNumber((ad.budget_daily || 0) / 100)}</p>
 						</div>
 						<div>
 							<span class="text-slate-400 font-medium">{t('max_bid_amount')}</span>
-							<p class="font-bold text-slate-800 mt-0.5">৳{formatNumber((ad.bid_amount || 0) / 100)}</p>
+							<p class="font-bold text-slate-800 mt-0.5">{country.currencySymbol}{formatNumber((ad.bid_amount || 0) / 100)}</p>
 						</div>
 						<div>
 							<span class="text-slate-400 font-medium">{t('starts_at')}</span>
@@ -237,8 +238,8 @@
 						></div>
 					</div>
 					<div class="flex items-center justify-between text-[11px] text-slate-400 font-mono">
-						<span>৳{formatNumber((ad.spent_total || 0) / 100)} spent</span>
-						<span>৳{formatNumber((ad.budget_total || 0) / 100)} total</span>
+						<span>{country.currencySymbol}{formatNumber((ad.spent_total || 0) / 100)} spent</span>
+						<span>{country.currencySymbol}{formatNumber((ad.budget_total || 0) / 100)} total</span>
 					</div>
 				</Card>
 			</div>

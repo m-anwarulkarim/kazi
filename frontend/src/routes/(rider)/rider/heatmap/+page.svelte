@@ -3,6 +3,7 @@
 	import { userLocation } from '$lib/stores/location.svelte';
 	import { api } from '$lib/api';
 	import { i18n, formatNumber, t} from '$lib/i18n/index.svelte.js';
+	import { formatDistanceLabel } from '$lib/utils/delivery-eta';
 	import LeafletMap, {
 		type MapCircle,
 		type MapMarker
@@ -323,7 +324,7 @@
 						{#if bestZone.distance_km != null}
 							<span class="text-[11px] text-violet-200">·</span>
 							<span class="text-[11px] text-violet-200">
-								{bestZone.distance_km.toFixed(1)}{t('km')}
+								{formatDistanceLabel(bestZone.distance_km)}
 							</span>
 						{/if}
 						<span class="text-[11px] font-bold text-yellow-300 ml-1">
@@ -506,7 +507,7 @@
 							</div>
 							<div class="text-xs font-black text-emerald-600 font-mono">
 								{#if gpsPos && zone.distance_km != null}
-									{zone.distance_km.toFixed(1)}{t('km')}
+									{formatDistanceLabel(zone.distance_km)}
 								{:else}
 									~{zone.estimated_wait_min || 5}{t('m')}
 								{/if}

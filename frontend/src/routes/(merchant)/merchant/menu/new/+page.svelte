@@ -9,6 +9,7 @@
 	import MenuTabs from '../../_components/MenuTabs.svelte';
 	import ProductForm, { type ProductTagSelection } from '../../_components/ProductForm.svelte';
 	import { emptyProductForm, fetchMenu, UNCATEGORIZED_ID, type MenuCategory } from '../../_lib/menu';
+	import { merchantStore } from '../../_lib/merchant.svelte';
 
 	let categories = $state<MenuCategory[]>([]);
 	let loading = $state(true);
@@ -69,7 +70,7 @@
 		>
 			<ArrowLeft class="w-3.5 h-3.5" /> {t('ui_back_to_menu')}
 		</a>
-		<h1 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight mt-2">{t('p4_add_new_dish')}</h1>
+		<h1 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight mt-2">{merchantStore.terminology.addItemLabel}</h1>
 	</div>
 
 	<MenuTabs />
@@ -85,6 +86,7 @@
 			{initial}
 			submitLabel={t('ui_add_to_menu')}
 			{saving}
+			serviceSlugs={merchantStore.serviceSlugs}
 			onsubmit={save}
 			oncancel={() => goto('/merchant/menu')}
 		/>

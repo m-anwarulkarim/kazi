@@ -75,7 +75,20 @@ type OrderItemRequest struct {
 	Quantity   int                     `json:"quantity" validate:"required,min=1"`
 	UnitPrice  float64                 `json:"unit_price,omitempty" validate:"omitempty,min=0"`
 	Notes      string                  `json:"notes,omitempty"`
-	Addons     []OrderItemAddonRequest `json:"addons,omitempty"`
+	Addons     []OrderItemAddonRequest `json:"addons,omitempty"` // legacy — still accepted, mapped onto the item's "Add-ons" modifier group server-side when present
+	// Modifiers is the new generic cart line — one entry per product_modifier_groups
+	// row the customer picked options from (size, color, spice level, add-ons...).
+	// Server-side pricing in buildPricedItems re-validates every option against
+	// the DB (mandatory/min/max, duplicates, availability) and prices from
+	// ProductModifierOption.PriceDelta — client-sent prices are never trusted.
+	Modifiers []SelectedModifierRequest `json:"modifiers,omitempty"`
+}
+
+// SelectedModifierRequest is one modifier group's selections for a cart line,
+// e.g. {"group_id": "<Size group>", "option_ids": ["<Large>"]}.
+type SelectedModifierRequest struct {
+	GroupID   uuid.UUID   `json:"group_id"`
+	OptionIDs []uuid.UUID `json:"option_ids"`
 }
 
 func (i *OrderItemRequest) UnmarshalJSON(data []byte) error {

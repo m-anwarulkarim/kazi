@@ -32,7 +32,8 @@ import {
 	FileCheck2,
 	MapPin,
 	LayoutGrid,
-	LayoutTemplate
+	LayoutTemplate,
+	Globe2
 } from 'lucide-svelte';
 import { t, i18n, formatNumber } from '$lib/i18n/index.svelte.js';
 
@@ -214,6 +215,11 @@ export function getAdminMainNavItems(counts?: AdminBadgeCounts | number): AdminN
 			icon: LayoutGrid,
 			hasSubmenu: true,
 			submenu: [
+				{
+					title: t('admin_nav_countries'),
+					href: '/admin/countries',
+					icon: Globe2
+				},
 				{
 					title: t('ui_services'),
 					href: '/admin/services',

@@ -1,4 +1,5 @@
 import { auth } from '$lib/stores/auth.svelte';
+import { country } from '$lib/stores/country.svelte';
 import { getPublicSettings } from './public-settings';
 
 declare global {
@@ -276,7 +277,7 @@ function sendServerEvent(payload: {
 		...payload,
 		email: payload.email || (u?.email ? u.email.trim() : undefined),
 		phone: payload.phone || (u?.phone ? u.phone.trim() : undefined),
-		currency: payload.currency || 'BDT',
+		currency: payload.currency || country.currencyCode,
 		event_source_url: window.location.href,
 		fbp: readCookie('_fbp'),
 		fbc: readCookie('_fbc')
@@ -403,7 +404,7 @@ function trackViewContent(item: { id: string; name: string; category?: string; p
 					content_category: item.category || 'food',
 					content_type: 'product',
 					value: val,
-					currency: 'BDT'
+					currency: country.currencyCode
 				},
 				{ eventID: evId }
 			);
@@ -413,14 +414,14 @@ function trackViewContent(item: { id: string; name: string; category?: string; p
 				content_id: item.id,
 				content_name: item.name,
 				value: val,
-				currency: 'BDT'
+				currency: country.currencyCode
 			});
 		}
 		if (cfg.ecommerceDataLayer && window.dataLayer) {
 			window.dataLayer.push({
 				event: 'view_item',
 				ecommerce: {
-					currency: 'BDT',
+					currency: country.currencyCode,
 					value: val,
 					items: [{ item_id: item.id, item_name: item.name, price: val }]
 				}
@@ -461,7 +462,7 @@ function trackAddToCart(item: {
 					content_name: item.name,
 					content_type: 'product',
 					value: val,
-					currency: 'BDT',
+					currency: country.currencyCode,
 					num_items: qty
 				},
 				{ eventID: evId }
@@ -473,14 +474,14 @@ function trackAddToCart(item: {
 				content_name: item.name,
 				quantity: qty,
 				value: val,
-				currency: 'BDT'
+				currency: country.currencyCode
 			});
 		}
 		if (cfg.ecommerceDataLayer && window.dataLayer) {
 			window.dataLayer.push({
 				event: 'add_to_cart',
 				ecommerce: {
-					currency: 'BDT',
+					currency: country.currencyCode,
 					value: val,
 					items: [
 						{
@@ -525,7 +526,7 @@ function trackInitiateCheckout(params: {
 					content_ids: ids,
 					content_type: 'product',
 					value: params.total,
-					currency: 'BDT',
+					currency: country.currencyCode,
 					num_items: numItems
 				},
 				{ eventID: evId }
@@ -534,14 +535,14 @@ function trackInitiateCheckout(params: {
 		if (cfg.ttEnabled && window.ttq) {
 			window.ttq.track('InitiateCheckout', {
 				value: params.total,
-				currency: 'BDT'
+				currency: country.currencyCode
 			});
 		}
 		if (cfg.ecommerceDataLayer && window.dataLayer) {
 			window.dataLayer.push({
 				event: 'begin_checkout',
 				ecommerce: {
-					currency: 'BDT',
+					currency: country.currencyCode,
 					value: params.total,
 					items: params.items.map((i) => ({
 						item_id: i.id,
@@ -587,7 +588,7 @@ function trackPurchase(params: {
 					content_ids: ids,
 					content_type: 'product',
 					value: params.total,
-					currency: 'BDT',
+					currency: country.currencyCode,
 					num_items: numItems,
 					order_id: params.orderNumber || params.orderId
 				},
@@ -597,7 +598,7 @@ function trackPurchase(params: {
 		if (cfg.ttEnabled && window.ttq) {
 			window.ttq.track('CompletePayment', {
 				value: params.total,
-				currency: 'BDT',
+				currency: country.currencyCode,
 				content_type: 'product'
 			});
 		}
@@ -606,7 +607,7 @@ function trackPurchase(params: {
 				event: 'purchase',
 				ecommerce: {
 					transaction_id: params.orderNumber || params.orderId,
-					currency: 'BDT',
+					currency: country.currencyCode,
 					value: params.total,
 					items: params.items.map((i) => ({
 						item_id: i.id,
@@ -689,7 +690,7 @@ function trackAddToWishlist(item: { id: string; name: string; price?: number; ca
 					content_name: item.name,
 					content_category: item.category || 'product',
 					value: val,
-					currency: 'BDT'
+					currency: country.currencyCode
 				},
 				{ eventID: evId }
 			);
@@ -698,7 +699,7 @@ function trackAddToWishlist(item: { id: string; name: string; price?: number; ca
 			window.dataLayer.push({
 				event: 'add_to_wishlist',
 				ecommerce: {
-					currency: 'BDT',
+					currency: country.currencyCode,
 					value: val,
 					items: [{ item_id: item.id, item_name: item.name, price: val }]
 				}

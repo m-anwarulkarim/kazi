@@ -18,12 +18,20 @@ type Order struct {
 	CountryCode string `gorm:"size:2;default:'BD'" json:"country_code"`
 	Currency    string `gorm:"size:3;default:'BDT'" json:"currency"`
 
+	// Canonical geo/catalog scoping, additive alongside CountryCode above.
+	CountryID  *uuid.UUID `gorm:"type:uuid" json:"country_id,omitempty"`
+	ZoneID     *uuid.UUID `gorm:"type:uuid" json:"zone_id,omitempty"`
+	VerticalID *uuid.UUID `gorm:"type:uuid" json:"vertical_id,omitempty"`
+	ServiceID  *uuid.UUID `gorm:"type:uuid" json:"service_id,omitempty"`
+
 	Status        string  `gorm:"size:30;default:'pending'" json:"status"`
 	OrderType     string  `gorm:"size:20;default:'delivery'" json:"order_type"`
 	PaymentStatus string  `gorm:"size:20;default:'pending'" json:"payment_status"`
 	PaymentMethod *string `gorm:"size:20" json:"payment_method,omitempty"`
 
 	DeliveryLocation     *GeoPoint `gorm:"type:geography(Point,4326)" json:"delivery_location,omitempty"`
+	DeliveryLat          *float64  `gorm:"column:delivery_lat" json:"delivery_lat,omitempty"`
+	DeliveryLng          *float64  `gorm:"column:delivery_lng" json:"delivery_lng,omitempty"`
 	DeliveryAddress      *string   `gorm:"type:text" json:"delivery_address,omitempty"`
 	DeliveryNote         *string   `gorm:"type:text" json:"delivery_note,omitempty"`
 	DeliveryPhotoURL     *string   `gorm:"size:500;column:delivery_photo_url" json:"delivery_photo_url,omitempty"`
@@ -83,6 +91,10 @@ type Order struct {
 
 	User          *User               `gorm:"foreignKey:UserID" json:"user,omitempty"`
 	Merchant      *Merchant           `gorm:"foreignKey:MerchantID" json:"merchant,omitempty"`
+	Country       *Country            `gorm:"foreignKey:CountryID" json:"country,omitempty"`
+	Zone          *Zone               `gorm:"foreignKey:ZoneID" json:"zone,omitempty"`
+	Vertical      *Vertical           `gorm:"foreignKey:VerticalID" json:"vertical,omitempty"`
+	Service       *Service            `gorm:"foreignKey:ServiceID" json:"service,omitempty"`
 	Items         []OrderItem         `gorm:"foreignKey:OrderID" json:"items,omitempty"`
 	Substitutions []OrderSubstitution `gorm:"foreignKey:OrderID" json:"substitutions,omitempty"`
 }

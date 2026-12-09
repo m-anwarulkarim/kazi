@@ -7,6 +7,7 @@
 	import { toast } from 'svelte-sonner';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import CountrySelect from '$lib/components/shared/country-select.svelte';
+	import { getProductFormSchema, getVerticalTerminology, SERVICE_OPTIONS } from '$lib/config/vertical-form-schemas';
 	import { Upload, RefreshCw, Globe, Plus, Trash2, Layers, UtensilsCrossed, FolderTree, Star, Check, ArrowRight, ArrowLeft, Search, Sparkles, X } from 'lucide-svelte';
 	import {
 		buildProductPayload,
@@ -43,6 +44,8 @@
 		initialCategoryIds?: string[];
 		submitLabel: string;
 		saving?: boolean;
+		/** Backend `services` slugs this store offers (e.g. `['restaurant']`, `['grocery','pharmacy']`). Empty/omitted keeps the legacy, food-forward behavior so existing call sites are unaffected. */
+		serviceSlugs?: string[];
 		onsubmit: (payload: Record<string, unknown>, tags: ProductTagSelection) => void;
 		oncancel: () => void;
 	}
@@ -54,11 +57,28 @@
 		initialCategoryIds = [],
 		submitLabel,
 		saving = false,
+		serviceSlugs = [],
 		onsubmit,
 		oncancel
 	}: Props = $props();
 
-	let currentStep = $state<1 | 2 | 3>(untrack(() => (initial.name ? 3 : 1)));
+	// For a multi-service Superstore (e.g. Grocery + Pharmacy), THIS product's own chosen service
+	// (form.service_slug) decides its field schema, not the store's whole service list — a
+	// Pharmacy item inside a Grocery+Pharmacy store still needs the Drug fields, not Grocery's.
+	// Single-service stores (the overwhelming majority) never see the picker, so this is a no-op
+	// for them: effectiveServiceSlugs just stays the store's one service.
+	let effectiveServiceSlugs = $derived.by(() =>
+		serviceSlugs.length > 1 && form.service_slug ? [form.service_slug] : serviceSlugs
+	);
+	// Non-food verticals (Grocery/Pharmacy/Retail) don't get a forced Cuisine step or spice level —
+	// driven by the shared vertical/service schema, not a hardcoded business-type check here.
+	let showFoodFields = $derived(
+		effectiveServiceSlugs.length === 0 ||
+			getProductFormSchema(effectiveServiceSlugs).some((f) => f.key === 'cuisine_ids')
+	);
+	let verticalTerms = $derived(getVerticalTerminology(effectiveServiceSlugs));
+
+	let currentStep = $state<1 | 2 | 3>(untrack(() => (initial.name ? 3 : showFoodFields ? 1 : 2)));
 	let availableCuisines = $state<CuisineTag[]>([]);
 	let cuisinesLoading = $state(true);
 	let selectedCuisineIds = $state<string[]>(untrack(() => [...initialCuisineIds]));
@@ -403,13 +423,37 @@
 	}
 </script>
 
+{#if serviceSlugs.length > 1}
+	<div class="mb-4 bg-white rounded-2xl border border-slate-200/80 p-4 shadow-xs">
+		<p class="text-xs font-bold text-slate-700 mb-0.5">Which of your services is this item for?</p>
+		<p class="text-[11px] text-slate-500 mb-2.5">
+			Your store offers several services — pick the one this item belongs to so its fields match (e.g. Drug fields for Pharmacy, not Grocery).
+		</p>
+		<div class="flex flex-wrap gap-1.5">
+			{#each serviceSlugs as slug (slug)}
+				{@const active = (form.service_slug || serviceSlugs[0]) === slug}
+				<button
+					type="button"
+					onclick={() => (form.service_slug = slug)}
+					aria-pressed={active}
+					class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-all cursor-pointer {active
+						? 'bg-[#5B4DFF] text-white border-[#5B4DFF]'
+						: 'bg-muted text-foreground/70 border-border hover:border-[#5B4DFF]/50'}"
+				>
+					{SERVICE_OPTIONS.find((o) => o.id === slug)?.labelEn ?? slug}
+				</button>
+			{/each}
+		</div>
+	</div>
+{/if}
+
 <!-- 3-Step Wizard Progress Header -->
 <div class="mb-6 bg-white rounded-2xl border border-slate-200/80 p-3 sm:p-4 shadow-xs">
 	<div class="grid grid-cols-3 gap-2">
 		{#each [
-			{ step: 1, title: t('ui_lbl_1_cuisine'), icon: UtensilsCrossed },
+			...(showFoodFields ? [{ step: 1, title: t('ui_lbl_1_cuisine'), icon: UtensilsCrossed }] : []),
 			{ step: 2, title: t('ui_lbl_2_category'), icon: FolderTree },
-			{ step: 3, title: t('ui_lbl_3_dish_details'), icon: Layers }
+			{ step: 3, title: verticalTerms.itemSingular + ' Details', icon: Layers }
 		] as item}
 			{@const StepIcon = item.icon}
 			{@const active = currentStep === item.step}
@@ -430,7 +474,7 @@
 	</div>
 </div>
 
-{#if currentStep === 1}
+{#if currentStep === 1 && showFoodFields}
 	<div class="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 space-y-5 shadow-xs">
 		<div>
 			<h2 class="text-base font-black text-slate-900">
@@ -566,9 +610,13 @@
 		</div>
 
 		<div class="flex items-center justify-between pt-4 border-t border-slate-100">
-			<Button type="button" variant="outline" size="sm" onclick={() => (currentStep = 1)}>
-				<ArrowLeft class="w-4 h-4 mr-1.5" /> {t('ui_back_2')}
-			</Button>
+			{#if showFoodFields}
+				<Button type="button" variant="outline" size="sm" onclick={() => (currentStep = 1)}>
+					<ArrowLeft class="w-4 h-4 mr-1.5" /> {t('ui_back_2')}
+				</Button>
+			{:else}
+				<span></span>
+			{/if}
 			<Button type="button" size="sm" onclick={() => (currentStep = 3)} class="bg-[#5B4DFF] hover:bg-[#4838F5] text-white font-bold">
 				{t('next_step')}
 				<ArrowRight class="w-4 h-4 ml-1.5" />
@@ -609,25 +657,27 @@
 					</label>
 					<input id="pf-short-name" maxlength="60" bind:value={form.short_name} placeholder="e.g. CHK TK MOS" class={inputCls} />
 				</div>
-				<div>
-					<label for="pf-spice" class={labelCls}>
-						Spice Level
-					</label>
-					<div class="flex items-center gap-2">
-						<select id="pf-spice" bind:value={form.spice_level} class="{inputCls} flex-1">
-							<option value="">None</option>
-							<option value="mild">Mild</option>
-							<option value="mild_medium">Mild-Medium</option>
-							<option value="medium">Medium</option>
-							<option value="medium_hot">Medium-Hot</option>
-							<option value="hot">Hot</option>
-							<option value="extra_hot">Extra Hot</option>
-						</select>
-						{#if form.spice_level}
-							<SpiceLevelBadge level={form.spice_level} compact />
-						{/if}
+				{#if showFoodFields}
+					<div>
+						<label for="pf-spice" class={labelCls}>
+							Spice Level
+						</label>
+						<div class="flex items-center gap-2">
+							<select id="pf-spice" bind:value={form.spice_level} class="{inputCls} flex-1">
+								<option value="">None</option>
+								<option value="mild">Mild</option>
+								<option value="mild_medium">Mild-Medium</option>
+								<option value="medium">Medium</option>
+								<option value="medium_hot">Medium-Hot</option>
+								<option value="hot">Hot</option>
+								<option value="extra_hot">Extra Hot</option>
+							</select>
+							{#if form.spice_level}
+								<SpiceLevelBadge level={form.spice_level} compact />
+							{/if}
+						</div>
 					</div>
-				</div>
+				{/if}
 				<div class="md:col-span-2">
 					<label for="pf-unit" class={labelCls}>
 						Unit (Grouped)

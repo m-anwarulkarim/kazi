@@ -227,19 +227,36 @@ func (s *logisticsService) RequestRide(ctx context.Context, riderID uuid.UUID, r
 		}
 	}
 
-	rideCountry := "BD"
-	rideCurrency := "BDT"
+	// Resolve the rider's own country/currency from the countries table
+	// (by users.country_id, users.country_code, or the phone's dial code)
+	// instead of a hardcoded GB/US-only switch — any newly configured market
+	// is picked up automatically via its own countries row and phone_code.
+	rideCountry, rideCurrency := "BD", "BDT"
 	var uLoc struct {
-		CountryCode string `gorm:"column:country_code"`
-		Currency    string `gorm:"column:currency"`
-		Phone       string `gorm:"column:phone"`
+		CountryCode  string `gorm:"column:country_code"`
+		Currency     string `gorm:"column:currency"`
+		CurrencyCode string `gorm:"column:currency_code"`
+		Phone        string `gorm:"column:phone"`
 	}
-	if err := s.db.WithContext(ctx).Table("users").Select("COALESCE(country_code,'BD') AS country_code, COALESCE(currency,'BDT') AS currency, phone").Where("id = ?", riderID).Scan(&uLoc).Error; err == nil {
-		if uLoc.CountryCode == "GB" || strings.HasPrefix(strings.TrimSpace(uLoc.Phone), "+44") {
-			rideCountry, rideCurrency = "GB", "GBP"
-		} else if uLoc.CountryCode == "US" || strings.HasPrefix(strings.TrimSpace(uLoc.Phone), "+1") {
-			rideCountry, rideCurrency = "US", "USD"
-		}
+	if err := s.db.WithContext(ctx).Raw(`
+		SELECT
+			COALESCE(
+				(SELECT c.code FROM countries c WHERE c.id = u.country_id),
+				(SELECT c.code FROM countries c WHERE c.code = u.country_code),
+				(SELECT c.code FROM countries c WHERE c.phone_code <> '' AND u.phone LIKE c.phone_code || '%' LIMIT 1),
+				'BD'
+			) AS country_code,
+			COALESCE(
+				(SELECT COALESCE(c.currency_code, c.currency) FROM countries c WHERE c.id = u.country_id),
+				(SELECT COALESCE(c.currency_code, c.currency) FROM countries c WHERE c.code = u.country_code),
+				(SELECT COALESCE(c.currency_code, c.currency) FROM countries c WHERE c.phone_code <> '' AND u.phone LIKE c.phone_code || '%' LIMIT 1),
+				u.currency,
+				'BDT'
+			) AS currency_code
+		FROM users u
+		WHERE u.id = ?`, riderID).Scan(&uLoc).Error; err == nil && uLoc.CountryCode != "" {
+		rideCountry = uLoc.CountryCode
+		rideCurrency = uLoc.CurrencyCode
 	}
 
 	startPIN := generateRideStartPIN()

@@ -16,16 +16,74 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/kazi/delivery-platform/internal/middleware"
 	"github.com/kazi/delivery-platform/internal/models"
 	"github.com/kazi/delivery-platform/internal/search"
 	"gorm.io/gorm"
 )
 
+// searchGeoCtxKey carries the request's resolved GeoContext into the search
+// service layer without changing every search function's signature. Handlers
+// should call withSearchGeo(ctx, r) once at the top; searchMerchantsTerm/
+// searchProductsTerm/attachProductCurrency read it via searchGeoFromContext.
+// Falls back to the zero value (no country scoping, 0,0 coords, no currency
+// override) when a caller never wired it — e.g. internal fallback searches
+// that already received ctx from a wired parent call, which is the normal
+// case since context.Context carries the value through nested calls.
+type searchGeoCtxKey struct{}
+
+type searchGeo struct {
+	CountryID uuid.UUID
+	Lat, Lng  *float64
+	Currency  string
+}
+
+// withSearchGeo attaches the request's resolved country/zone/coords to ctx so
+// every search query below can scope by country and default to the viewer's
+// own location/currency instead of a hardcoded Dhaka coordinate and BDT.
+func withSearchGeo(ctx context.Context, r *http.Request) context.Context {
+	gc := middleware.GetGeoContext(r)
+	if gc == nil {
+		return ctx
+	}
+	g := searchGeo{CountryID: gc.CountryID, Lat: gc.Lat, Lng: gc.Lng}
+	if gc.Country != nil {
+		if gc.Country.CurrencyCode != "" {
+			g.Currency = gc.Country.CurrencyCode
+		} else {
+			g.Currency = gc.Country.Currency
+		}
+	}
+	return context.WithValue(ctx, searchGeoCtxKey{}, g)
+}
+
+func searchGeoFromContext(ctx context.Context) searchGeo {
+	if g, ok := ctx.Value(searchGeoCtxKey{}).(searchGeo); ok {
+		return g
+	}
+	return searchGeo{}
+}
+
+// nullableUUID returns nil for uuid.Nil (so "col IS NULL OR col = ?"-style SQL
+// skips the filter) and the UUID's string form otherwise — used wherever
+// country scoping should apply only once GeoContextMiddleware has actually
+// resolved a country, rather than silently matching nothing (or everything).
+func nullableUUID(id uuid.UUID) interface{} {
+	if id == uuid.Nil {
+		return nil
+	}
+	return id.String()
+}
+
 func (s *restaurantService) searchMerchantsTerm(ctx context.Context, query string, limit, offset int, coords ...float64) (*search.SearchResult, error) {
 	if limit <= 0 {
 		limit = 10
 	}
-	lat, lng := 23.7461, 90.3742
+	geo := searchGeoFromContext(ctx)
+	var lat, lng float64
+	if geo.Lat != nil && geo.Lng != nil {
+		lat, lng = *geo.Lat, *geo.Lng
+	}
 	if len(coords) >= 2 && (coords[0] != 0 || coords[1] != 0) {
 		lat = coords[0]
 		lng = coords[1]
@@ -55,6 +113,7 @@ func (s *restaurantService) searchMerchantsTerm(ctx context.Context, query strin
 			ELSE 2.5 END AS distance_km
 		FROM merchants m
 		WHERE m.status = 'active' AND m.deleted_at IS NULL
+			AND (?::uuid IS NULL OR m.country_id = ?)
 			AND m.location IS NOT NULL
 			AND ST_DWithin(m.location::geography, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ? * 1000)
 			AND (
@@ -68,7 +127,7 @@ func (s *restaurantService) searchMerchantsTerm(ctx context.Context, query strin
 			)
 		ORDER BY distance_km ASC, rating_avg DESC
 		LIMIT ? OFFSET ?
-	`, lng, lat, lng, lat, radiusKm, q, qNoApos, q, q, q, q, q, limit, offset).Scan(&hits).Error; err != nil {
+	`, lng, lat, nullableUUID(geo.CountryID), nullableUUID(geo.CountryID), lng, lat, radiusKm, q, qNoApos, q, q, q, q, q, limit, offset).Scan(&hits).Error; err != nil {
 		log.Printf("SearchMerchants query failed for %q: %v", query, err)
 	}
 
@@ -102,10 +161,18 @@ func (s *restaurantService) searchProductsTerm(ctx context.Context, query string
 	if limit <= 0 {
 		limit = 20
 	}
-	lat, lng := 23.7461, 90.3742
+	geo := searchGeoFromContext(ctx)
+	var lat, lng float64
+	if geo.Lat != nil && geo.Lng != nil {
+		lat, lng = *geo.Lat, *geo.Lng
+	}
 	if len(coords) >= 2 && (coords[0] != 0 || coords[1] != 0) {
 		lat = coords[0]
 		lng = coords[1]
+	}
+	fallbackCurrency := geo.Currency
+	if fallbackCurrency == "" {
+		fallbackCurrency = "BDT"
 	}
 
 	var hits []productSearchHit
@@ -121,7 +188,7 @@ func (s *restaurantService) searchProductsTerm(ctx context.Context, query string
 			COALESCE(p.short_name, '') as short_name,
 			COALESCE(p.spice_level, '') as spice_level,
 			p.price,
-			COALESCE(NULLIF(p.currency, ''), NULLIF(c.currency, ''), 'BDT') as currency,
+			COALESCE(NULLIF(p.currency, ''), NULLIF(c.currency, ''), ?) as currency,
 			COALESCE(p.compare_at_price, 0) as compare_at_price,
 			COALESCE(p.image_urls[1], '') as image_url,
 			p.is_available
@@ -129,6 +196,7 @@ func (s *restaurantService) searchProductsTerm(ctx context.Context, query string
 		LEFT JOIN merchants m ON m.id = p.merchant_id
 		LEFT JOIN countries c ON c.id = m.country_id
 		WHERE p.is_available = true AND p.deleted_at IS NULL AND p.archived_at IS NULL
+			AND (?::uuid IS NULL OR m.country_id = ?)
 	`
 	// Read admin-configured delivery radius for location filtering
 	var radiusKm float64 = 15.0
@@ -143,7 +211,7 @@ func (s *restaurantService) searchProductsTerm(ctx context.Context, query string
 		}
 	}
 	sqlQuery += " AND m.location IS NOT NULL AND ST_DWithin(m.location::geography, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ? * 1000)"
-	args := []interface{}{lng, lat, lng, lat, radiusKm}
+	args := []interface{}{lng, lat, fallbackCurrency, nullableUUID(geo.CountryID), nullableUUID(geo.CountryID), lng, lat, radiusKm}
 	if merchantID != nil {
 		sqlQuery += " AND p.merchant_id = ?"
 		args = append(args, *merchantID)
@@ -332,10 +400,14 @@ func (s *restaurantService) attachProductCurrency(ctx context.Context, res *sear
 		ID       string `gorm:"column:id"`
 		Currency string `gorm:"column:currency"`
 	}
+	fallbackCurrency := searchGeoFromContext(ctx).Currency
+	if fallbackCurrency == "" {
+		fallbackCurrency = "BDT"
+	}
 	if err := s.db.WithContext(ctx).Raw(`
-		SELECT p.id::text AS id, COALESCE(NULLIF(mc.currency, ''), NULLIF(p.currency, ''), 'BDT') AS currency
+		SELECT p.id::text AS id, COALESCE(NULLIF(mc.currency, ''), NULLIF(p.currency, ''), ?) AS currency
 		FROM products p JOIN merchants m ON m.id = p.merchant_id LEFT JOIN countries mc ON mc.id = m.country_id
-		WHERE p.id::text IN ?`, ids).Scan(&rows).Error; err != nil {
+		WHERE p.id::text IN ?`, fallbackCurrency, ids).Scan(&rows).Error; err != nil {
 		return // prices still render, in the default currency
 	}
 	byID := make(map[string]string, len(rows))
@@ -420,11 +492,17 @@ func (s *restaurantService) Trending(ctx context.Context, lat, lng, radiusKm flo
 	}
 	res := &TrendingResult{Dishes: []TrendingDish{}, Merchants: []PopularMerchant{}, Days: days, RadiusKm: radiusKm}
 
+	geo := searchGeoFromContext(ctx)
+	fallbackCurrency := geo.Currency
+	if fallbackCurrency == "" {
+		fallbackCurrency = "BDT"
+	}
+
 	if err := s.db.WithContext(ctx).Raw(`
 		SELECT p.id AS product_id, p.name, COALESCE(p.name_bn, '') AS name_bn,
 			m.id AS merchant_id, m.business_name AS merchant_name, m.slug AS merchant_slug,
 			COALESCE(p.image_urls[1], '') AS image_url, p.price,
-			COALESCE(NULLIF(mc.currency, ''), NULLIF(p.currency, ''), 'BDT') AS currency,
+			COALESCE(NULLIF(mc.currency, ''), NULLIF(p.currency, ''), ?) AS currency,
 			SUM(oi.quantity)::bigint AS order_count
 		FROM order_items oi
 		JOIN orders o ON o.id = oi.order_id
@@ -435,11 +513,12 @@ func (s *restaurantService) Trending(ctx context.Context, lat, lng, radiusKm flo
 			AND o.status NOT IN ('cancelled', 'refunded')
 			AND p.deleted_at IS NULL AND p.is_available = true
 			AND m.status = 'active' AND m.deleted_at IS NULL
+			AND (?::uuid IS NULL OR m.country_id = ?)
 			AND ST_DWithin(m.location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ? * 1000)
 		GROUP BY p.id, p.name, p.name_bn, m.id, m.business_name, m.slug, p.image_urls, p.price, mc.currency, p.currency
 		ORDER BY order_count DESC
 		LIMIT ?
-	`, days, lng, lat, radiusKm, limit).Scan(&res.Dishes).Error; err != nil {
+	`, fallbackCurrency, days, nullableUUID(geo.CountryID), nullableUUID(geo.CountryID), lng, lat, radiusKm, limit).Scan(&res.Dishes).Error; err != nil {
 		return nil, fmt.Errorf("trending dishes: %w", err)
 	}
 
@@ -456,10 +535,11 @@ func (s *restaurantService) Trending(ctx context.Context, lat, lng, radiusKm flo
 			GROUP BY merchant_id
 		) oc ON oc.merchant_id = m.id
 		WHERE m.status = 'active' AND m.deleted_at IS NULL
+			AND (?::uuid IS NULL OR m.country_id = ?)
 			AND ST_DWithin(m.location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ? * 1000)
 		ORDER BY order_count DESC, m.rating_avg DESC NULLS LAST, distance_km ASC
 		LIMIT ?
-	`, lng, lat, days, lng, lat, radiusKm, limit).Scan(&res.Merchants).Error; err != nil {
+	`, lng, lat, days, nullableUUID(geo.CountryID), nullableUUID(geo.CountryID), lng, lat, radiusKm, limit).Scan(&res.Merchants).Error; err != nil {
 		return nil, fmt.Errorf("popular merchants: %w", err)
 	}
 	return res, nil

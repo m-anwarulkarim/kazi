@@ -12,6 +12,7 @@
     PanelLeftClose,
   } from "lucide-svelte";
   import LanguageSwitcher from "$lib/components/layout/language-switcher.svelte";
+  import AdminCountrySwitcher from "$lib/components/admin/AdminCountrySwitcher.svelte";
   import PortalThemeSwitcher from "$lib/components/shared/portal-theme-switcher.svelte";
   import NotificationBell from "$lib/components/shared/notification-bell.svelte";
   import AdminNavbarCallBar from "$lib/components/admin/AdminNavbarCallBar.svelte";
@@ -71,6 +72,7 @@
   <div class="flex items-center gap-2">
     <AdminNavbarCallBar />
     <PortalThemeSwitcher variant="compact" />
+    <AdminCountrySwitcher variant="compact" />
     <LanguageSwitcher variant="compact" />
 
     <button
@@ -139,6 +141,7 @@
   <div class="flex items-center gap-2.5">
     <AdminNavbarCallBar />
     <PortalThemeSwitcher variant="segmented" />
+    <AdminCountrySwitcher variant="pill" />
     <LanguageSwitcher variant="pill" />
 
     <button

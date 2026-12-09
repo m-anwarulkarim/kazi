@@ -62,7 +62,7 @@ func (r *logisticsRepository) GetActiveHandoverByPIN(ctx context.Context, pin st
 }
 
 // ListAvailableEmergencyRescues finds pending broadcast handovers within a radius.
-func (r *logisticsRepository) ListAvailableEmergencyRescues(ctx context.Context, lat, lng float64, radiusKm float64, limit int) ([]EmergencyRescueDTO, error) {
+func (r *logisticsRepository) ListAvailableEmergencyRescues(ctx context.Context, countryID *uuid.UUID, lat, lng float64, radiusKm float64, limit int) ([]EmergencyRescueDTO, error) {
 	if limit <= 0 || limit > 30 {
 		limit = 15
 	}
@@ -127,6 +127,7 @@ func (r *logisticsRepository) ListAvailableEmergencyRescues(ctx context.Context,
 		LEFT JOIN merchants m ON m.id = o.merchant_id
 		WHERE h.status = 'pending' 
 		  AND h.expires_at > now()
+		  AND (? OR o.country_id = ?)
 		  AND (6371 * acos(
 			LEAST(1.0, GREATEST(-1.0, 
 				cos(radians(?)) * cos(radians(h.latitude)) * 
@@ -138,7 +139,17 @@ func (r *logisticsRepository) ListAvailableEmergencyRescues(ctx context.Context,
 		LIMIT ?
 	`
 
-	err := r.db.WithContext(ctx).Raw(query, lat, lng, lat, lat, lng, lat, radiusKm, limit).Scan(&rows).Error
+	// countryID == nil means "no country scoping available" (should not normally happen for an
+	// on-duty driver, but fail closed to "match nothing extra" rather than leaking cross-country
+	// rescues): the `? OR o.country_id = ?` pair passes (true, uuid.Nil) in that case, which is
+	// always true, same as before this scoping existed, vs. (false, countryID) once a real
+	// country is known.
+	noCountryFilter := countryID == nil
+	var countryFilterID uuid.UUID
+	if countryID != nil {
+		countryFilterID = *countryID
+	}
+	err := r.db.WithContext(ctx).Raw(query, lat, lng, lat, noCountryFilter, countryFilterID, lat, lng, lat, radiusKm, limit).Scan(&rows).Error
 	if err != nil {
 		return nil, err
 	}

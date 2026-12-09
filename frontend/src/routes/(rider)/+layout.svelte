@@ -48,6 +48,7 @@
   import type { LayoutProps } from "./$types";
   import { auth } from "$lib/stores/auth.svelte";
   import { riderDuty } from "$lib/stores/rider-duty.svelte";
+  import { country } from "$lib/stores/country.svelte";
   import { api } from "$lib/api";
   import { portalTheme } from "$lib/stores/portal-theme.svelte";
   import RiderSidebar from "$lib/components/rider/rider-sidebar.svelte";
@@ -404,6 +405,9 @@
   onMount(() => {
     portalTheme.apply();
     checkRiderAuth();
+    // Country catalog ready before the profile loads, so even register/onboarding (no driver
+    // profile yet) can show country-aware fields immediately.
+    void country.init();
     if (typeof localStorage !== "undefined") {
       const saved = localStorage.getItem("kazi_portal_sidebar_open");
       if (saved === "false") sidebarOpen = false;

@@ -30,7 +30,12 @@ import (
 type LogisticsService interface {
 	// Core driver
 	GetDriverByUserID(ctx context.Context, userID uuid.UUID) (*models.Driver, error)
-	UpdateDriverLocation(ctx context.Context, driverID uuid.UUID, lat, lng float64) error
+	// UpdateDriverLocation records a GPS ping and reports whether the driver is still inside
+	// their currently assigned zone (driverZoneID, from the caller's already-loaded driver row -
+	// nil if the driver has no primary zone). insideAssignedZone is true whenever no zone is
+	// assigned at all (unrestricted, same semantics as CheckDriverZone's own "no_zone_assigned"),
+	// and fails open (true) on any lookup error, so a DB hiccup never blocks a GPS heartbeat.
+	UpdateDriverLocation(ctx context.Context, driverID uuid.UUID, driverZoneID *uuid.UUID, lat, lng float64) (insideAssignedZone bool, resolvedZoneID *uuid.UUID, err error)
 	ToggleDuty(ctx context.Context, driverID uuid.UUID, isOnline bool) error
 	// AutoOfflineStaleDrivers offlines every driver whose GPS has gone silent for staleAfter,
 	// closing their open shift and clearing their cached live location, same as a manual
@@ -41,7 +46,7 @@ type LogisticsService interface {
 	VerifyDelivery(ctx context.Context, callerUserID uuid.UUID, callerRole string, orderID uuid.UUID, otp string) error
 	ArrivedAtRestaurant(ctx context.Context, callerUserID uuid.UUID, callerRole string, orderID uuid.UUID, lat, lng *float64) (*ArrivedAtRestaurantResponse, error)
 	GetDriverOrders(ctx context.Context, driverID uuid.UUID) ([]models.Order, error)
-	GetAvailableOrders(ctx context.Context, lat, lng float64, radiusKm float64) ([]AvailableOrderDTO, error)
+	GetAvailableOrders(ctx context.Context, countryID, zoneID *uuid.UUID, lat, lng float64, radiusKm float64) ([]AvailableOrderDTO, error)
 	AcceptDeliveryJob(ctx context.Context, driverID uuid.UUID, orderID uuid.UUID) error
 	GetDriverEarnings(ctx context.Context, driverID uuid.UUID) (*EarningsSummary, error)
 	GetDriverEarningsLedger(ctx context.Context, driverID uuid.UUID, category, period string, limit, offset int) (*EarningsLedgerResponse, error)
@@ -69,7 +74,7 @@ type LogisticsService interface {
 	AdminUpdateOnboardingApplication(ctx context.Context, appID, adminID uuid.UUID, req *AdminUpdateRiderAppRequest) (*models.DriverOnboardingApplication, error)
 	GetOnboardingAuditLogsByAppID(ctx context.Context, appID uuid.UUID) ([]models.OnboardingAuditLog, error)
 	ReviewOnboarding(ctx context.Context, reviewerID uuid.UUID, req *ReviewOnboardingRequest) error
-	ListActiveCities(ctx context.Context) ([]models.City, error)
+	ListActiveCities(ctx context.Context, countryID *uuid.UUID) ([]models.City, error)
 	SetNotificationService(notifSvc notification.NotificationService)
 
 	// SOS
@@ -83,7 +88,7 @@ type LogisticsService interface {
 	InitiateEmergencyHandover(ctx context.Context, driverID uuid.UUID, req *InitiateEmergencyHandoverRequest) (*models.EmergencyOrderHandover, error)
 	GetActiveEmergencyHandover(ctx context.Context, driverID uuid.UUID, orderID uuid.UUID) (*models.EmergencyOrderHandover, error)
 	AcceptEmergencyHandover(ctx context.Context, claimingDriverID uuid.UUID, req *AcceptEmergencyHandoverRequest) (*models.Order, error)
-	ListAvailableEmergencyRescues(ctx context.Context, driverID uuid.UUID, lat, lng float64) ([]EmergencyRescueDTO, error)
+	ListAvailableEmergencyRescues(ctx context.Context, driverID uuid.UUID, countryID *uuid.UUID, lat, lng float64) ([]EmergencyRescueDTO, error)
 	CancelEmergencyHandover(ctx context.Context, driverID uuid.UUID, handoverID uuid.UUID) error
 
 	// Incentives
@@ -287,10 +292,11 @@ func (s *logisticsService) GetDriverByUserID(ctx context.Context, userID uuid.UU
 	return s.repo.FindDriverByUserID(ctx, userID)
 }
 
-func (s *logisticsService) UpdateDriverLocation(ctx context.Context, driverID uuid.UUID, lat, lng float64) error {
+func (s *logisticsService) UpdateDriverLocation(ctx context.Context, driverID uuid.UUID, driverZoneID *uuid.UUID, lat, lng float64) (bool, *uuid.UUID, error) {
 	if err := s.repo.UpdateDriverLocation(ctx, driverID, lat, lng); err != nil {
-		return err
+		return true, nil, err
 	}
+	insideAssignedZone, resolvedZoneID := s.zoneStatusForLocation(ctx, driverID, driverZoneID, lat, lng)
 
 	if s.rdb != nil {
 		_ = s.rdb.GeoAdd(ctx, "drivers:live_locations", &redis.GeoLocation{
@@ -352,7 +358,39 @@ func (s *logisticsService) UpdateDriverLocation(ctx context.Context, driverID uu
 		}
 	}
 
-	return nil
+	return insideAssignedZone, resolvedZoneID, nil
+}
+
+// zoneStatusForLocation is a hot-path-safe, read-only zone check for the live GPS heartbeat
+// (UpdateDriverLocation above) - unlike CheckDriverZone (zone_check.go), it never logs
+// violations, sends notifications, or checks overrides/surge; it's a single indexed ST_Contains
+// query against the driver's primary zone (driverZoneID) plus any opt-in driver_zones rows, and
+// deliberately fails open so it stays safe to run on every ping.
+func (s *logisticsService) zoneStatusForLocation(ctx context.Context, driverID uuid.UUID, driverZoneID *uuid.UUID, lat, lng float64) (bool, *uuid.UUID) {
+	if driverZoneID == nil {
+		var assignedCount int64
+		if err := s.db.WithContext(ctx).Table("driver_zones").Where("driver_id = ?", driverID).Count(&assignedCount).Error; err != nil {
+			return true, nil
+		}
+		if assignedCount == 0 {
+			return true, nil
+		}
+	}
+
+	var row struct{ ZoneID *uuid.UUID }
+	err := s.db.WithContext(ctx).Raw(`
+		SELECT z.id AS zone_id FROM zones z
+		WHERE z.is_active
+		  AND (z.id = ? OR EXISTS (SELECT 1 FROM driver_zones dz WHERE dz.driver_id = ? AND dz.zone_id = z.id))
+		  AND ST_Contains(z.boundary::geometry, ST_SetSRID(ST_MakePoint(?, ?), 4326))
+		LIMIT 1`, driverZoneID, driverID, lng, lat).Scan(&row).Error
+	if err != nil {
+		return true, driverZoneID
+	}
+	if row.ZoneID != nil {
+		return true, row.ZoneID
+	}
+	return false, driverZoneID
 }
 
 func (s *logisticsService) ToggleDuty(ctx context.Context, driverID uuid.UUID, isOnline bool) error {
@@ -816,7 +854,7 @@ func maskOrderPrescriptionForDriver(o *models.Order) {
 
 func (s *logisticsService) GetDriverOrders(ctx context.Context, driverID uuid.UUID) ([]models.Order, error) {
 	var orders []models.Order
-	err := s.db.WithContext(ctx).Preload("Items").Preload("Merchant").
+	err := s.db.WithContext(ctx).Preload("Items").Preload("Merchant").Preload("Vertical").
 		Where("driver_id = ? AND status NOT IN ('delivered', 'cancelled', 'refunded') AND archived_at IS NULL", driverID).
 		Order("created_at DESC").
 		Limit(20).
@@ -892,13 +930,24 @@ func (s *logisticsService) AcceptDeliveryJob(ctx context.Context, driverID uuid.
 	return s.repo.UpdateDriverAvailability(ctx, driverID, isAvailable)
 }
 
-func (s *logisticsService) GetAvailableOrders(ctx context.Context, lat, lng float64, radiusKm float64) ([]AvailableOrderDTO, error) {
+func (s *logisticsService) GetAvailableOrders(ctx context.Context, countryID, zoneID *uuid.UUID, lat, lng float64, radiusKm float64) ([]AvailableOrderDTO, error) {
 	if radiusKm <= 0 {
 		radiusKm = 10.0
 	}
+	// Scope to the driver's own country, and prefer their own zone, so a dispatch list never
+	// crosses country borders (an order placed in GB must never reach a BD-based rider) and a
+	// rider with no zone assigned still sees every order in their country (opt-in zone
+	// restriction, matching the "unrestricted when unassigned" rule used elsewhere for zones).
+	q := s.db.WithContext(ctx).Preload("Items").Preload("Merchant").Preload("Vertical").
+		Where("driver_id IS NULL AND status IN (?, ?, ?) AND archived_at IS NULL", order.StatusConfirmed, order.StatusPreparing, order.StatusReady)
+	if countryID != nil {
+		q = q.Where("country_id = ?", *countryID)
+	}
+	if zoneID != nil {
+		q = q.Where("zone_id = ? OR zone_id IS NULL", *zoneID)
+	}
 	var orders []models.Order
-	err := s.db.WithContext(ctx).Preload("Items").Preload("Merchant").
-		Where("driver_id IS NULL AND status IN (?, ?, ?) AND archived_at IS NULL", order.StatusConfirmed, order.StatusPreparing, order.StatusReady).
+	err := q.
 		Order("created_at ASC").
 		Limit(30).
 		Find(&orders).Error

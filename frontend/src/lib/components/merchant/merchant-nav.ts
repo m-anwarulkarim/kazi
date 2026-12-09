@@ -26,6 +26,15 @@ import { i18n, t} from '$lib/i18n/index.svelte.js';
 import { merchantStore, type Feature } from '../../../routes/(merchant)/merchant/_lib/merchant.svelte';
 import { getBusinessTypeConfig, pathToFeatureKey } from '$lib/config/business-types';
 import { businessTypeRegistry } from '$lib/config/business-types-registry.svelte';
+import { FOOD_SERVICE_SLUGS } from '$lib/config/vertical-form-schemas';
+
+/** Routes that only make sense for a food/restaurant-style service. Some BusinessTypeConfig
+ * entries (pharmacy, grocery_mart, cloud_kitchen) already list these in their own
+ * hiddenMenuPaths; this universal check is the safety net for every OTHER non-food business
+ * type (fashion, electronics, retail, dark_store, and anything added later) that falls back to
+ * the restaurant config (and its empty hiddenMenuPaths) simply because no dedicated config
+ * exists for it yet. */
+const FOOD_ONLY_PATHS = ['/merchant/kds', '/merchant/reservations', '/merchant/floor-live', '/merchant/floor-plan'];
 
 export interface MerchantSubNavItem {
 	title: string;
@@ -52,7 +61,12 @@ export interface MerchantNavItem {
 export function getMerchantMainNavItems(
 	merchantOrders?: number,
 	merchantWithdrawal?: number,
-	businessType?: string
+	businessType?: string,
+	/** Every service the store offers (merchant_services), for multi-service stores (e.g. a
+	 * Superstore with both Grocery and Restaurant). Only used to decide whether food-only routes
+	 * stay visible; the per-type labels/hidden-paths/extras still come from the single primary
+	 * `businessType`. Falls back to [businessType] when omitted. */
+	serviceSlugs?: string[]
 ): MerchantNavItem[] {
 	const isBn = i18n.locale === 'bn' || i18n.isBangla;
 	const badge = (n?: number) => (n && n > 0 ? String(n) : undefined);
@@ -261,10 +275,13 @@ export function getMerchantMainNavItems(
 	const enabledByAdmin = new Set(merchantStore.merchant?.enabled_features ?? []);
 	const disabledByAdmin = new Set(merchantStore.merchant?.disabled_features ?? []);
 
+	const effectiveSlugs = serviceSlugs?.length ? serviceSlugs : [resolvedType];
+	const isFoodType = effectiveSlugs.some((s) => FOOD_SERVICE_SLUGS.has(s));
 	let filtered = items.filter(item => {
 		const fk = pathToFeatureKey(item.href);
 		if (fk && enabledByAdmin.has(fk)) return true;
 		if (defaultMenuSet && fk) return defaultMenuSet.has(fk);
+		if (!isFoodType && FOOD_ONLY_PATHS.includes(item.href)) return false;
 		return !config.hiddenMenuPaths.includes(item.href);
 	});
 

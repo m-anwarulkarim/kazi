@@ -21,9 +21,16 @@ func CorsMiddleware(allowedOrigin string) func(http.Handler) http.Handler {
 			"http://127.0.0.1:5174",
 			"http://localhost:3000",
 		),
-		AllowedMethods:   []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
-		AllowedHeaders:   []string{"Accept", "Authorization", "Content-Type", "X-CSRF-Token", "X-Requested-With"},
-		ExposedHeaders:   []string{"Link", "Content-Length"},
+		AllowedMethods: []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
+		AllowedHeaders: []string{
+			"Accept", "Authorization", "Content-Type", "X-CSRF-Token", "X-Requested-With",
+			// GeoContextMiddleware's inputs — see internal/middleware/geo_context.go.
+			"X-Country-ID", "X-Country-Code", "X-Zone-ID", "X-Lat", "X-Lng",
+		},
+		ExposedHeaders: []string{
+			"Link", "Content-Length",
+			"X-Country-ID", "X-Country-Code", "X-Zone-ID", "X-Lat", "X-Lng",
+		},
 		AllowCredentials: true,
 		MaxAge:           300,
 	})

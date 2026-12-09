@@ -350,7 +350,7 @@ func (s *orderService) adjustTrackedStockForOrder(ctx context.Context, merchantI
 	}
 }
 
-func (s *orderService) AddTip(ctx context.Context, orderID, userID uuid.UUID, tipBDT float64) (*models.Order, error) {
+func (s *orderService) AddTip(ctx context.Context, orderID, userID uuid.UUID, tipAmount float64) (*models.Order, error) {
 	orderRecord, err := s.repo.FindByID(ctx, orderID)
 	if err != nil || orderRecord == nil {
 		return nil, errors.New("order not found")
@@ -358,7 +358,7 @@ func (s *orderService) AddTip(ctx context.Context, orderID, userID uuid.UUID, ti
 	if orderRecord.UserID != userID {
 		return nil, errors.New("unauthorized to tip on this order")
 	}
-	tipPaisa := ToPaisa(tipBDT)
+	tipPaisa := ToPaisa(tipAmount)
 	if tipPaisa <= 0 {
 		return nil, errors.New("tip must be positive")
 	}

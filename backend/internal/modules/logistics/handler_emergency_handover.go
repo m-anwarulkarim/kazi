@@ -120,7 +120,7 @@ func (h *LogisticsHandler) ListAvailableEmergencyRescues(w http.ResponseWriter, 
 	lat, _ := strconv.ParseFloat(r.URL.Query().Get("lat"), 64)
 	lng, _ := strconv.ParseFloat(r.URL.Query().Get("lng"), 64)
 
-	rescues, err := h.service.ListAvailableEmergencyRescues(r.Context(), driver.ID, lat, lng)
+	rescues, err := h.service.ListAvailableEmergencyRescues(r.Context(), driver.ID, driver.CountryID, lat, lng)
 	if err != nil {
 		response.Error(w, http.StatusInternalServerError, err.Error())
 		return

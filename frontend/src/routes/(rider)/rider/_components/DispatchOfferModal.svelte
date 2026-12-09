@@ -4,6 +4,7 @@
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { formatNumber, formatPrice, i18n, t } from '$lib/i18n/index.svelte.js';
+	import { formatDistanceLabel } from '$lib/utils/delivery-eta';
 	import type { DispatchOffer } from '../_lib/types';
 
 	let {
@@ -87,7 +88,7 @@
 					<div class="p-2.5 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700">
 						<p class="text-[10px] font-bold text-slate-500 uppercase">{t('ui_pickup')}</p>
 						<p class="text-sm font-black text-slate-900 dark:text-white font-mono mt-0.5">
-							{offer.distance_km.toFixed(1)} km
+							{formatDistanceLabel(offer.distance_km)}
 						</p>
 					</div>
 					<div class="p-2.5 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700">

@@ -1,10 +1,15 @@
 <script lang="ts">
 	import { i18n, t} from '$lib/i18n/index.svelte.js';
 	import { Check, BookmarkCheck, Zap } from 'lucide-svelte';
-	import { METHODS } from '../constants';
+	import { country } from '$lib/stores/country.svelte';
+	import { getPayoutMethodsForCountry } from '../constants';
 	import { getMethodBadge, getMethodLabel } from '../helpers';
 
 	let { selectedMethod, savedForSelected, applySavedAccount, selectMethod } = $props();
+
+	// Only the payout methods valid for the rider's own country (bKash/Nagad/Rocket don't exist
+	// outside BD) so a GB/US rider is never shown -- or able to select -- a BD-only MFS method.
+	const availableMethods = $derived(getPayoutMethodsForCountry(country.current));
 </script>
 
 <div class="space-y-2.5">
@@ -43,7 +48,7 @@
 		aria-labelledby="payment-method-label"
 		class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5"
 	>
-		{#each METHODS as m (m.value)}
+		{#each availableMethods as m (m.value)}
 			{@const Icon = m.icon}
 			{@const isSelected = selectedMethod === m.value}
 			<button

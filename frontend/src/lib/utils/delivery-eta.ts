@@ -41,7 +41,7 @@ export function formatDistanceLabel(distanceKm: number): string {
 	if (!Number.isFinite(distanceKm) || distanceKm < 0) {
 		return t('distance_na');
 	}
-	if (country.distanceUnit === 'mi') {
+	if (country.distanceUnit === 'miles') {
 		const miles = distanceKm * 0.621371;
 		if (miles < 0.1) {
 			const yards = Math.max(50, Math.round((miles * 1760) / 10) * 10);

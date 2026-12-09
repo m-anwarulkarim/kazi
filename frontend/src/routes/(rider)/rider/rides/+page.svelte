@@ -998,7 +998,7 @@
 									<p class="text-[10px] text-slate-500 flex items-center justify-end gap-1">
 										<Clock class="w-3 h-3" />
 										{#if ride.distance_meters}
-											{formatNumber((ride.distance_meters / 1000).toFixed(1))} {t('km')}
+											{formatDistanceLabel(ride.distance_meters / 1000)}
 										{/if}
 										{#if ride.duration_seconds}
 											· {formatNumber(Math.max(4, Math.round(ride.duration_seconds / 60)))} {t('min')}

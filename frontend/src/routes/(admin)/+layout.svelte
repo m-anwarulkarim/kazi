@@ -5,6 +5,7 @@
   import type { LayoutProps } from "./$types";
   import { toast } from "svelte-sonner";
   import { auth } from "$lib/stores/auth.svelte";
+  import { country } from "$lib/stores/country.svelte";
   import { customization } from "$lib/stores/customization.svelte";
   import { t } from "$lib/i18n/index.svelte.js";
   import { portalTheme } from "$lib/stores/portal-theme.svelte";
@@ -97,6 +98,7 @@
   onMount(() => {
     portalTheme.apply();
     customization.init();
+    void country.init().then(() => country.restoreGlobalView());
     if (typeof localStorage !== "undefined") {
       const saved = localStorage.getItem("kazi_portal_sidebar_open");
       if (saved === "false") sidebarOpen = false;
@@ -288,8 +290,14 @@
       {/if}
 
       <!-- Page View Slot -->
+      <!-- Keyed on the active country so switching it in the topbar remounts
+           every admin page's onMount — reloading Verticals/Services/Zones/
+           Categories/Stores/Riders/Orders/Campaigns for the new country
+           without each page needing its own country-change listener. -->
       <main class="flex-1 p-4 sm:p-6 lg:p-7 pb-24 lg:pb-7">
-        {@render children()}
+        {#key country.code + (country.isGlobalView ? ':all' : '')}
+          {@render children()}
+        {/key}
       </main>
 
       <!-- Push notification soft-prompt -->

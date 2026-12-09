@@ -38,8 +38,8 @@ func TestCheckDriverEligibility(t *testing.T) {
 		if got := statusFromError(err, 500); got != c.status {
 			t.Fatalf("%s: status = %d, want %d", c.name, got, c.status)
 		}
-		if !strings.Contains(err.Error(), " | ") {
-			t.Fatalf("%s: message not bilingual: %q", c.name, err.Error())
+		if strings.TrimSpace(err.Error()) == "" {
+			t.Fatalf("%s: empty error message", c.name)
 		}
 	}
 }

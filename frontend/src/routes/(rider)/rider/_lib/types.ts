@@ -45,6 +45,11 @@ export interface Order {
 	created_at: string;
 	items?: OrderItem[];
 	distance_km?: number;
+	/** Root vertical (food_delivery / grocery_retail / pharmacy_health / rides_mobility / parcel_courier). */
+	vertical?: { id?: string; slug?: string; name?: string } | null;
+	vertical_slug?: string;
+	/** Leaf service (restaurant, pharmacy, grocery, ...) -- narrower than vertical_slug when present. */
+	service_slug?: string;
 }
 
 export interface DispatchOffer {
@@ -79,6 +84,12 @@ export interface DriverProfile {
 	current_active_orders?: number;
 	base_lat?: number;
 	base_lng?: number;
+	// Country & zone binding (set by riderDuty.load(), see rider-duty.svelte.ts).
+	country_id?: string;
+	country_code?: string;
+	zone_id?: string | null;
+	zone_name?: string;
+	assigned_zone_ids?: string[];
 }
 
 export interface PreferredArea {

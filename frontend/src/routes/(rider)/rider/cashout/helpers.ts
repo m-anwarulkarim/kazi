@@ -1,4 +1,6 @@
 import { i18n, t} from '$lib/i18n/index.svelte.js';
+import { country } from '$lib/stores/country.svelte';
+import { formatCurrency, formatDateTime as formatDateTimeShared } from '$lib/utils/formatters';
 import type { MethodConfig, MethodKey } from './types';
 import { METHODS, bnToEnMap } from './constants';
 
@@ -6,23 +8,20 @@ export function normalizeDigits(raw: string): string {
 	return raw.replace(/[\u09E6-\u09EF]/g, (ch) => bnToEnMap[ch] ?? ch);
 }
 
-export function formatMoney(paisa: number | null | undefined): string {
-	const taka = (Number(paisa) || 0) / 100;
-	const hasDecimals = Math.abs(taka % 1) > 0.001;
-	return (
-		'৳' +
-		taka.toLocaleString(i18n.isBangla ? 'bn-BD' : 'en-US', {
-			minimumFractionDigits: hasDecimals ? 2 : 0,
-			maximumFractionDigits: 2
-		})
-	);
+/**
+ * Rider earnings/wallet/cashout amounts are stored in minor units (paisa/pence/cents), so this
+ * always passes `isMinorUnits: true` into the shared, country-aware formatter — fixes amounts
+ * showing a hardcoded ৳ for every country regardless of the rider's actual market.
+ */
+export function formatMoney(minorUnits: number | null | undefined): string {
+	return formatCurrency(Number(minorUnits) || 0, country.current, { isMinorUnits: true });
 }
 
 export function formatDateTime(dateStr: string | null | undefined): string {
 	if (!dateStr) return '—';
 	const d = new Date(dateStr);
 	if (Number.isNaN(d.getTime())) return '—';
-	return d.toLocaleString(i18n.isBangla ? 'bn-BD' : 'en-US', {
+	return formatDateTimeShared(d, country.current, {
 		day: '2-digit',
 		month: 'short',
 		year: 'numeric',
