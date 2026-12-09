@@ -72,6 +72,24 @@ type ProductAddonInput struct {
 	Price    float64 `json:"price"`
 }
 
+type ProductModifierOptionInput struct {
+	Name        string `json:"name"`
+	NameBn      string `json:"name_bn,omitempty"`
+	PriceDelta  int64  `json:"price_delta"` // minor currency units (e.g. paisa/pence/cents)
+	IsDefault   bool   `json:"is_default,omitempty"`
+	IsAvailable *bool  `json:"is_available,omitempty"`
+}
+
+type ProductModifierGroupInput struct {
+	Name          string                       `json:"name"`
+	NameBn        string                       `json:"name_bn,omitempty"`
+	IsMandatory   bool                         `json:"is_mandatory"`
+	SelectionType string                       `json:"selection_type"` // "single" | "multiple"
+	MinSelect     int                          `json:"min_select"`
+	MaxSelect     int                          `json:"max_select"`
+	Options       []ProductModifierOptionInput `json:"options"`
+}
+
 type CreateProductRequest struct {
 	MerchantID uuid.UUID  `json:"merchant_id,omitempty"`
 	CategoryID *uuid.UUID `json:"category_id,omitempty"`
@@ -100,9 +118,10 @@ type CreateProductRequest struct {
 	DietaryTags    []string   `json:"dietary_tags,omitempty"`
 	// optional ISO country code of origin, e.g. "BD"
 	CountryOfOrigin *string               `json:"country_of_origin,omitempty"`
-	SortOrder       int                   `json:"sort_order,omitempty"`
-	Variants        []ProductVariantInput `json:"variants,omitempty"`
-	Addons          []ProductAddonInput   `json:"addons,omitempty"`
+	SortOrder       int                         `json:"sort_order,omitempty"`
+	Variants        []ProductVariantInput       `json:"variants,omitempty"`
+	Addons          []ProductAddonInput         `json:"addons,omitempty"`
+	ModifierGroups  []ProductModifierGroupInput `json:"modifier_groups,omitempty"`
 }
 
 type UpdateItemAvailabilityRequest struct {
@@ -131,9 +150,10 @@ type UpdateProductRequest struct {
 	DietaryTags    []string   `json:"dietary_tags,omitempty"`
 	// optional ISO country code of origin; an empty string clears it
 	CountryOfOrigin *string                `json:"country_of_origin,omitempty"`
-	IsAvailable     *bool                  `json:"is_available,omitempty"`
-	Variants        *[]ProductVariantInput `json:"variants,omitempty"`
-	Addons          *[]ProductAddonInput   `json:"addons,omitempty"`
+	IsAvailable     *bool                        `json:"is_available,omitempty"`
+	Variants        *[]ProductVariantInput       `json:"variants,omitempty"`
+	Addons          *[]ProductAddonInput         `json:"addons,omitempty"`
+	ModifierGroups  *[]ProductModifierGroupInput `json:"modifier_groups,omitempty"`
 }
 
 type LinkCategoryRequest struct {

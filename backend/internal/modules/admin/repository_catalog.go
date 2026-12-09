@@ -22,7 +22,18 @@ func (r *adminRepo) GetProducts(ctx context.Context, merchantID uuid.UUID) ([]mo
 
 func (r *adminRepo) GetProductByID(ctx context.Context, id uuid.UUID) (*models.Product, error) {
 	var item models.Product
-	err := r.db.WithContext(ctx).Preload("Merchant").Preload("Category").Preload("Addons").Preload("Variants.Options").First(&item, "id = ?", id).Error
+	err := r.db.WithContext(ctx).
+		Preload("Merchant").
+		Preload("Category").
+		Preload("Addons").
+		Preload("Variants.Options").
+		Preload("ModifierGroups", func(db *gorm.DB) *gorm.DB {
+			return db.Where("is_active = true").Order("sort_order ASC")
+		}).
+		Preload("ModifierGroups.Options", func(db *gorm.DB) *gorm.DB {
+			return db.Order("sort_order ASC")
+		}).
+		First(&item, "id = ?", id).Error
 	if err != nil {
 		return nil, err
 	}

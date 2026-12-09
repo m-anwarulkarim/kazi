@@ -201,12 +201,13 @@ type Product struct {
 	UpdatedAt       time.Time      `gorm:"default:now()" json:"updated_at"`
 	DeletedAt       gorm.DeletedAt `gorm:"index" json:"-"`
 
-	Merchant    *Merchant        `gorm:"foreignKey:MerchantID" json:"merchant,omitempty"`
-	Category    *ProductCategory `gorm:"foreignKey:CategoryID" json:"category,omitempty"`
-	Variants    []ProductVariant `gorm:"foreignKey:ProductID" json:"variants,omitempty"`
-	Addons      []ProductAddon   `gorm:"foreignKey:ProductID" json:"addons,omitempty"`
-	CuisineIDs  []uuid.UUID      `gorm:"-" json:"cuisine_ids,omitempty"`
-	CategoryIDs []uuid.UUID      `gorm:"-" json:"category_ids,omitempty"`
+	Merchant       *Merchant              `gorm:"foreignKey:MerchantID" json:"merchant,omitempty"`
+	Category       *ProductCategory       `gorm:"foreignKey:CategoryID" json:"category,omitempty"`
+	Variants       []ProductVariant       `gorm:"foreignKey:ProductID" json:"variants,omitempty"`
+	Addons         []ProductAddon         `gorm:"foreignKey:ProductID" json:"addons,omitempty"`
+	ModifierGroups []ProductModifierGroup `gorm:"foreignKey:ProductID" json:"modifier_groups,omitempty"`
+	CuisineIDs     []uuid.UUID            `gorm:"-" json:"cuisine_ids,omitempty"`
+	CategoryIDs    []uuid.UUID            `gorm:"-" json:"category_ids,omitempty"`
 }
 
 func (Product) TableName() string { return "products" }

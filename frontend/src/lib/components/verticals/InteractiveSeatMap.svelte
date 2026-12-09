@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { i18n, t } from '$lib/i18n/index.svelte.js';
+	import { country } from '$lib/stores/country.svelte';
+	import { formatCurrency } from '$lib/utils/formatters';
 	import { Sparkles } from 'lucide-svelte';
 
 	let {
@@ -87,7 +89,7 @@
 							onclick={() => toggleSeat(label)}
 							title={isTaken
 								? `${label} (${t('booked')})`
-								: `${label} • ৳${seatPrice(rowLetter)}`}
+								: `${label} • ${formatCurrency(seatPrice(rowLetter), country.current)}`}
 							class={`h-8 w-8 sm:h-9 sm:w-9 rounded-lg text-[11px] font-bold transition-all border flex items-center justify-center shrink-0
 								${
 									isTaken
@@ -112,12 +114,12 @@
 		<div class="flex flex-wrap items-center gap-3 text-slate-600 dark:text-slate-300">
 			<span class="inline-flex items-center gap-1">
 				<span class="w-3 h-3 rounded bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 inline-block"></span>
-				{t('ui_available_2')} (৳{basePriceBdt})
+				{t('ui_available_2')} ({formatCurrency(basePriceBdt, country.current)})
 			</span>
 			{#if vipSet.size > 0}
 				<span class="inline-flex items-center gap-1 text-amber-700 dark:text-amber-300 font-semibold">
 					<span class="w-3 h-3 rounded bg-amber-100 border border-amber-400 inline-block"></span>
-					VIP (৳{vipPriceBdt > 0 ? vipPriceBdt : basePriceBdt})
+					VIP ({formatCurrency(vipPriceBdt > 0 ? vipPriceBdt : basePriceBdt, country.current)})
 				</span>
 			{/if}
 			<span class="inline-flex items-center gap-1 font-semibold">
@@ -134,7 +136,7 @@
 			<div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#00EB79]/15 border border-[#00EB79]/40 text-emerald-800 dark:text-[#00EB79] font-bold">
 				<Sparkles class="w-3 h-3" />
 				<span>{selectedSeats.join(', ')}</span>
-				<span>• ৳{totalEstimated.toLocaleString()}</span>
+				<span>• {formatCurrency(totalEstimated, country.current)}</span>
 			</div>
 		{/if}
 	</div>

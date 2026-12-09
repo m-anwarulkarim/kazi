@@ -2,6 +2,8 @@
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
 	import { t, i18n, formatNumber } from '$lib/i18n/index.svelte.js';
+	import { country } from '$lib/stores/country.svelte';
+	import { formatCurrency } from '$lib/utils/formatters';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
@@ -148,7 +150,7 @@
 
 	function formatMoney(paisa: number): string {
 		const taka = Math.round(paisa / 100);
-		return `৳${taka.toLocaleString(i18n.isBangla ? 'bn-BD' : 'en-US')}`;
+		return formatCurrency(taka, country.current);
 	}
 
 	function formatHour(h?: number): string {
@@ -628,7 +630,7 @@
 								<span class="text-sm font-black text-slate-800 font-mono mt-0.5 inline-block">
 									{formatNumber(rule.target_value)}
 									<span class="text-xs font-semibold text-slate-500">
-										{rule.incentive_type === 'earnings_target' ? '৳' : (t('jobs'))}
+										{rule.incentive_type === 'earnings_target' ? country.currencySymbol : (t('jobs'))}
 									</span>
 								</span>
 							</div>
@@ -833,7 +835,7 @@
 								class="rounded-xl h-10 text-xs font-mono font-bold pr-16"
 							/>
 							<span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-medium text-slate-400">
-								{form.incentive_type === 'earnings_target' ? 'BDT' : (t('jobs'))}
+								{form.incentive_type === 'earnings_target' ? country.currencyCode : (t('jobs'))}
 							</span>
 						</div>
 					</div>
@@ -850,7 +852,7 @@
 								bind:value={form.bonus_taka}
 								class="rounded-xl h-10 text-xs font-mono font-bold pl-8 text-emerald-600"
 							/>
-							<span class="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-emerald-600">৳</span>
+							<span class="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-emerald-600">{country.currencySymbol}</span>
 						</div>
 					</div>
 				</div>

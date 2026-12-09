@@ -4,6 +4,7 @@
 	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import { country } from '$lib/stores/country.svelte';
 	import SpiceLevelBadge from '$lib/components/shared/SpiceLevelBadge.svelte';
+	import ModifierGroupEditor, { type ModifierGroup } from '$lib/components/shared/ModifierGroupEditor.svelte';
 	import { toast } from 'svelte-sonner';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import CountrySelect from '$lib/components/shared/country-select.svelte';
@@ -217,9 +218,36 @@
 		untrack(() => ({
 			...initial,
 			variants: initial.variants ? initial.variants.map((v) => ({ ...v, options: [...v.options] })) : [],
-			addons: initial.addons ? initial.addons.map((a) => ({ ...a })) : []
+			addons: initial.addons ? initial.addons.map((a) => ({ ...a })) : [],
+			modifier_groups: initial.modifier_groups
+				? initial.modifier_groups.map((g) => ({ ...g, options: g.options.map((o) => ({ ...o })) }))
+				: []
 		}))
 	);
+
+	let modifierGroups = $state<ModifierGroup[]>(
+		untrack(() =>
+			initial.modifier_groups && initial.modifier_groups.length > 0
+				? initial.modifier_groups.map((g) => ({ ...g, options: g.options.map((o) => ({ ...o })) }))
+				: (initial.variants || []).map((v) => ({
+						name: v.name,
+						is_mandatory: Boolean(v.is_required),
+						selection_type: (v.max_select ?? 1) > 1 ? 'multiple' : 'single',
+						min_select: v.is_required ? 1 : 0,
+						max_select: Math.max(1, v.max_select ?? 1),
+						options: (v.options || []).map((o) => ({
+							name: o.name,
+							price_delta: Number(o.price_modifier) || 0,
+							is_default: Boolean(o.is_default),
+							is_available: true
+						}))
+					}))
+		)
+	);
+
+	$effect(() => {
+		form.modifier_groups = modifierGroups;
+	});
 
 	async function uploadCustomThumb(event: Event, onUrl: (url: string) => void) {
 		const input = event.target as HTMLInputElement;
@@ -242,53 +270,77 @@
 		}
 	}
 
-	function addVariantGroup() {
-		form.variants = [
-			...(form.variants || []),
-			{ name: '', is_required: false, max_select: 1, options: [{ name: '', price_modifier: 0, is_default: true }] }
-		];
-	}
-
 	function applyPizzaPreset() {
-		form.variants = [
+		modifierGroups = [
 			{
 				name: 'Size',
-				is_required: true,
+				is_mandatory: true,
+				selection_type: 'single',
+				min_select: 1,
 				max_select: 1,
 				options: [
-					{ name: 'Small (9")', price_modifier: 0, is_default: true },
-					{ name: 'Medium (12")', price_modifier: 3, is_default: false },
-					{ name: 'Large (15")', price_modifier: 6, is_default: false }
+					{ name: 'Small (9")', price_delta: 0, is_default: true, is_available: true },
+					{ name: 'Medium (12")', price_delta: 3, is_default: false, is_available: true },
+					{ name: 'Large (15")', price_delta: 6, is_default: false, is_available: true }
 				]
 			},
 			{
 				name: 'Crust',
-				is_required: true,
+				is_mandatory: true,
+				selection_type: 'single',
+				min_select: 1,
 				max_select: 1,
 				options: [
-					{ name: 'Classic Hand-Tossed', price_modifier: 0, is_default: true },
-					{ name: 'Thin & Crispy', price_modifier: 0, is_default: false },
-					{ name: 'Cheese Burst', price_modifier: 2.5, is_default: false }
+					{ name: 'Classic Hand-Tossed', price_delta: 0, is_default: true, is_available: true },
+					{ name: 'Thin & Crispy', price_delta: 0, is_default: false, is_available: true },
+					{ name: 'Cheese Burst', price_delta: 2.5, is_default: false, is_available: true }
 				]
 			},
 			{
-				name: 'Half & Half Split (Optional)',
-				is_required: false,
-				max_select: 2,
+				name: 'Extra Toppings',
+				is_mandatory: false,
+				selection_type: 'multiple',
+				min_select: 0,
+				max_select: 4,
 				options: [
-					{ name: 'Half Margherita', price_modifier: 0, is_default: false },
-					{ name: 'Half Pepperoni', price_modifier: 1.5, is_default: false },
-					{ name: 'Half BBQ Chicken', price_modifier: 1.5, is_default: false }
+					{ name: 'Extra Mozzarella Cheese', price_delta: 1.5, is_default: false, is_available: true },
+					{ name: 'Pepperoni', price_delta: 2.0, is_default: false, is_available: true },
+					{ name: 'Jalapenos & Olives', price_delta: 1.0, is_default: false, is_available: true },
+					{ name: 'Garlic Dip', price_delta: 0.75, is_default: false, is_available: true }
 				]
 			}
 		];
-		form.addons = [
-			{ name: 'Extra Mozzarella Cheese', price: 1.5 },
-			{ name: 'Pepperoni', price: 2.0 },
-			{ name: 'Jalapenos & Olives', price: 1.0 },
-			{ name: 'Garlic Dip', price: 0.75 }
-		];
 		toast.success(t('ui_pizza_customization_preset_applied'));
+	}
+
+	function applyRetailPreset() {
+		modifierGroups = [
+			{
+				name: 'Size',
+				is_mandatory: true,
+				selection_type: 'single',
+				min_select: 1,
+				max_select: 1,
+				options: [
+					{ name: 'Small', price_delta: 0, is_default: true, is_available: true },
+					{ name: 'Medium', price_delta: 0, is_default: false, is_available: true },
+					{ name: 'Large', price_delta: 0, is_default: false, is_available: true }
+				]
+			},
+			{
+				name: 'Color',
+				is_mandatory: true,
+				selection_type: 'single',
+				min_select: 1,
+				max_select: 1,
+				options: [
+					{ name: 'Black', price_delta: 0, is_default: true, is_available: true },
+					{ name: 'White', price_delta: 0, is_default: false, is_available: true },
+					{ name: 'Navy', price_delta: 0, is_default: false, is_available: true }
+				]
+			}
+		];
+		toast.success('Size & Color modifier preset applied');
 	}
 
 	function addAddonRow() {
@@ -844,7 +896,7 @@
 			{/if}
 		</section>
 
-		<!-- Universal Customizations (Variants & Add-ons — Pizza, Burgers, Meals, etc.) -->
+		<!-- Unified Item-Level Modifier / Option Groups -->
 		<section class="bg-white rounded-2xl border border-slate-200/80 p-5 space-y-4 shadow-xs">
 			<div class="flex flex-wrap items-center justify-between gap-2">
 				<div class="flex items-center gap-2">
@@ -854,21 +906,25 @@
 					</h2>
 				</div>
 				<div class="flex flex-wrap gap-1.5">
-					<button
-						type="button"
-						onclick={applyPizzaPreset}
-						class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 text-[11px] font-bold cursor-pointer"
-					>
-						<UtensilsCrossed class="w-3 h-3 shrink-0" />
-						<span>{t('ui_pizza_preset')}</span>
-					</button>
-					<button
-						type="button"
-						onclick={addVariantGroup}
-						class="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 text-[11px] font-bold cursor-pointer"
-					>
-						+ {t('ui_variant_group')}
-					</button>
+					{#if showFoodFields}
+						<button
+							type="button"
+							onclick={applyPizzaPreset}
+							class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 text-[11px] font-bold cursor-pointer"
+						>
+							<UtensilsCrossed class="w-3 h-3 shrink-0" />
+							<span>{t('ui_pizza_preset')}</span>
+						</button>
+					{:else}
+						<button
+							type="button"
+							onclick={applyRetailPreset}
+							class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-800 border border-indigo-200 hover:bg-indigo-100 text-[11px] font-bold cursor-pointer"
+						>
+							<Layers class="w-3 h-3 shrink-0" />
+							<span>Size & Color Preset</span>
+						</button>
+					{/if}
 					<button
 						type="button"
 						onclick={addAddonRow}
@@ -879,83 +935,10 @@
 				</div>
 			</div>
 			<p class="text-[11px] text-slate-500">
-				{t('ui_add_custom_option_groups_size_crust_portio')}
+				Configure Mandatory or Optional option groups with Single or Multiple selection rules (sizes, toppings, colors, extras).
 			</p>
 
-			{#if (form.variants?.length ?? 0) > 0}
-				<div class="space-y-3">
-					{#each form.variants ?? [] as vg, vIdx (vIdx)}
-						<div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
-							<div class="flex flex-wrap items-center gap-2">
-								<input
-									bind:value={vg.name}
-									placeholder={t('ui_group_name_e_g_size_crust_portion')}
-									class="flex-1 min-w-[160px] h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-bold"
-								/>
-								<label class="flex items-center gap-1.5 text-[11px] font-semibold text-slate-700 cursor-pointer">
-									<input type="checkbox" bind:checked={vg.is_required} />
-									<span>{t('ui_required')}</span>
-								</label>
-								<button
-									type="button"
-									onclick={() => (form.variants = (form.variants || []).filter((_, i) => i !== vIdx))}
-									class="p-1 text-rose-600 hover:bg-rose-50 rounded cursor-pointer"
-								>
-									<Trash2 class="w-3.5 h-3.5" />
-								</button>
-							</div>
-							<div class="space-y-1.5 pl-2 border-l-2 border-indigo-200">
-								{#each vg.options as opt, oIdx (oIdx)}
-									<div class="flex flex-wrap items-center gap-2">
-										<label class="w-8 h-8 rounded-lg border border-slate-200 bg-white overflow-hidden flex items-center justify-center shrink-0 cursor-pointer hover:border-[#5B4DFF]" title={t('ui_upload_image_3')}>
-											<input type="file" accept="image/*" class="hidden" onchange={(e) => uploadCustomThumb(e, (url) => (opt.image_url = url))} />
-											{#if opt.image_url}
-												<img src={opt.image_url} alt={opt.name || 'Option'} class="w-full h-full object-cover" />
-											{:else}
-												<Upload class="w-3.5 h-3.5 text-slate-400" />
-											{/if}
-										</label>
-										<input
-											bind:value={opt.name}
-											placeholder={t('ui_option_e_g_large_15')}
-											class="flex-1 min-w-[130px] h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs"
-										/>
-										<input
-											bind:value={opt.image_url}
-											placeholder={t('ui_image_url_optional')}
-											class="w-36 h-8 px-2 rounded-lg border border-slate-200 bg-white text-[11px]"
-										/>
-										<input
-											type="number"
-											step="0.01"
-											bind:value={opt.price_modifier}
-											placeholder="+0.00"
-											class="w-20 h-8 px-2 rounded-lg border border-slate-200 bg-white text-xs font-mono"
-										/>
-										{#if vg.options.length > 1}
-											<button
-												type="button"
-												onclick={() => (vg.options = vg.options.filter((_, i) => i !== oIdx))}
-												class="p-1 text-rose-500 hover:bg-rose-50 rounded cursor-pointer inline-flex items-center justify-center"
-												aria-label={t('ui_remove_option')}
-											>
-												<X class="w-3.5 h-3.5" />
-											</button>
-										{/if}
-									</div>
-								{/each}
-								<button
-									type="button"
-									onclick={() => (vg.options = [...vg.options, { name: '', price_modifier: 0 }])}
-									class="text-[11px] font-bold text-[#5B4DFF] hover:underline cursor-pointer"
-								>
-									+ {t('ui_add_option')}
-								</button>
-							</div>
-						</div>
-					{/each}
-				</div>
-			{/if}
+			<ModifierGroupEditor bind:groups={modifierGroups} />
 
 			{#if (form.addons?.length ?? 0) > 0}
 				<div class="space-y-2 pt-2 border-t border-slate-100">

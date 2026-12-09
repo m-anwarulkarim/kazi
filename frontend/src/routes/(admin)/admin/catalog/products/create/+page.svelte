@@ -11,6 +11,8 @@
 	import { Textarea } from '$lib/components/ui/textarea/index.js';
 	import { Switch } from '$lib/components/ui/switch/index.js';
 	import { toast } from 'svelte-sonner';
+	import ModifierGroupEditor, { type ModifierGroup } from '$lib/components/shared/ModifierGroupEditor.svelte';
+	import { getProductFormSchema } from '$lib/config/vertical-form-schemas';
 	import {
 		ArrowLeft,
 		Package,
@@ -26,6 +28,8 @@
 	interface StoreItem {
 		id: string;
 		business_name: string;
+		business_type?: string;
+		service_slugs?: string[];
 		currency?: string;
 		country?: { currency?: string; currency_code?: string };
 	}
@@ -60,6 +64,20 @@
 	let isFeatured = $state(false);
 	let foodType = $state('HALAL');
 	let sortOrder = $state<number>(0);
+	let modifierGroups = $state<ModifierGroup[]>([]);
+
+	let selectedStoreSchema = $derived.by(() => {
+		const store = stores.find((s) => s.id === merchantId);
+		const slugs = store?.service_slugs?.length
+			? store.service_slugs
+			: store?.business_type
+				? [store.business_type]
+				: [];
+		return getProductFormSchema(slugs);
+	});
+	let showFoodFields = $derived(
+		selectedStoreSchema.some((f) => f.key === 'dietary_tags' || f.key === 'spice_level' || f.key === 'cuisine_ids')
+	);
 
 	async function loadDependencies() {
 		try {
@@ -136,8 +154,25 @@
 				track_stock: Boolean(trackStock),
 				is_available: Boolean(isAvailable),
 				is_featured: Boolean(isFeatured),
-				dietary_tags: foodType ? [foodType] : ['HALAL'],
-				sort_order: Number(sortOrder) || 0
+				dietary_tags: showFoodFields && foodType ? [foodType] : [],
+				sort_order: Number(sortOrder) || 0,
+				modifier_groups: modifierGroups
+					.filter((g) => g.name.trim())
+					.map((g) => ({
+						name: g.name.trim(),
+						is_mandatory: Boolean(g.is_mandatory),
+						selection_type: g.selection_type === 'multiple' ? 'multiple' : 'single',
+						min_select: g.selection_type === 'single' ? (g.is_mandatory ? 1 : 0) : Number(g.min_select) || 0,
+						max_select: g.selection_type === 'single' ? 1 : Math.max(1, Number(g.max_select) || 1),
+						options: g.options
+							.filter((o) => o.name.trim())
+							.map((o) => ({
+								name: o.name.trim(),
+								price_delta: Math.round((Number(o.price_delta) || 0) * 100),
+								is_default: Boolean(o.is_default),
+								is_available: o.is_available !== false
+							}))
+					}))
 			};
 
 			const res = await api.post('/admin/catalog/products', payload);
@@ -351,6 +386,19 @@
 					</div>
 				</CardContent>
 			</Card>
+
+			<!-- Modifier / Option Groups Card -->
+			<Card class="rounded-2xl border-slate-200/90 shadow-2xs bg-white">
+				<CardHeader class="p-5 sm:p-6 border-b border-slate-100">
+					<CardTitle class="text-sm font-bold text-slate-900 flex items-center gap-2">
+						<Tags class="w-4 h-4 text-[#5B4DFF]" />
+						<span>Modifier & Option Groups ({modifierGroups.length})</span>
+					</CardTitle>
+				</CardHeader>
+				<CardContent class="p-5 sm:p-6">
+					<ModifierGroupEditor bind:groups={modifierGroups} />
+				</CardContent>
+			</Card>
 		</div>
 
 		<!-- Right Column: Inventory & Attributes (1 Col) -->
@@ -427,21 +475,23 @@
 					</CardTitle>
 				</CardHeader>
 				<CardContent class="p-5 sm:p-6 space-y-4">
-					<div>
-						<label for="food-type-select" class="text-xs font-bold text-slate-700 block mb-1.5">
-							Dietary Tag
-						</label>
-						<select
-							id="food-type-select"
-							bind:value={foodType}
-							class="w-full h-10 px-3 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold focus:ring-2 focus:ring-[#5B4DFF] focus:outline-none"
-						>
-							<option value="HALAL">100% Halal (HALAL)</option>
-							<option value="VEG">Vegetarian (VEG)</option>
-							<option value="NON_VEG">Non-Veg (NON-VEG)</option>
-							<option value="ORGANIC">Organic / Fresh (ORGANIC)</option>
-						</select>
-					</div>
+					{#if showFoodFields}
+						<div>
+							<label for="food-type-select" class="text-xs font-bold text-slate-700 block mb-1.5">
+								Dietary Tag
+							</label>
+							<select
+								id="food-type-select"
+								bind:value={foodType}
+								class="w-full h-10 px-3 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold focus:ring-2 focus:ring-[#5B4DFF] focus:outline-none"
+							>
+								<option value="HALAL">100% Halal (HALAL)</option>
+								<option value="VEG">Vegetarian (VEG)</option>
+								<option value="NON_VEG">Non-Veg (NON-VEG)</option>
+								<option value="ORGANIC">Organic / Fresh (ORGANIC)</option>
+							</select>
+						</div>
+					{/if}
 
 					<div>
 						<label for="sort-order" class="text-xs font-bold text-slate-700 block mb-1.5">

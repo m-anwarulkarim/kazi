@@ -2,6 +2,8 @@
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
 	import { i18n, formatPrice, t } from '$lib/i18n/index.svelte.js';
+	import { country } from '$lib/stores/country.svelte';
+	import { formatCurrency } from '$lib/utils/formatters';
 	import * as Dialog from '$lib/components/ui/dialog/index.js';
 	import { Card, CardHeader, CardTitle, CardContent } from '$lib/components/ui/card/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -210,12 +212,12 @@
 								<div>
 									<h3 class="font-black text-sm text-slate-900 dark:text-white">{p.name}</h3>
 									<p class="text-[11px] text-slate-500">
-										{p.goal_bdt > 0 ? `${'Goal'}: ৳${p.goal_bdt.toLocaleString()}` : ('Flexible Goal')}
+										{p.goal_bdt > 0 ? `${'Goal'}: ${formatCurrency(p.goal_bdt, country.current)}` : ('Flexible Goal')}
 									</p>
 								</div>
 							</div>
 							<div class="text-right">
-								<span class="font-mono font-black text-base text-emerald-600 dark:text-[#00EB79]">৳{p.balance_bdt.toLocaleString()}</span>
+								<span class="font-mono font-black text-base text-emerald-600 dark:text-[#00EB79]">{formatCurrency(p.balance_bdt, country.current)}</span>
 								{#if p.is_locked}
 									<Badge class="ml-1 bg-amber-100 text-amber-800 border-amber-200 text-[9px]"><Lock class="w-2.5 h-2.5 mr-0.5" /> Locked</Badge>
 								{/if}
@@ -288,9 +290,9 @@
 				<div>
 					<label for="ru-unit" class="font-bold block mb-1 text-slate-600 dark:text-slate-300">{'Round Up Nearest'}</label>
 					<select id="ru-unit" bind:value={roundUpNearest} class="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold">
-						<option value={10}>৳10</option>
-						<option value={50}>৳50</option>
-						<option value={100}>৳100</option>
+						<option value={10}>{formatCurrency(10, country.current)}</option>
+						<option value={50}>{formatCurrency(50, country.current)}</option>
+						<option value={100}>{formatCurrency(100, country.current)}</option>
 					</select>
 				</div>
 				<label class="flex items-center gap-2 h-10 font-bold text-slate-700 dark:text-slate-200 cursor-pointer">
@@ -379,7 +381,7 @@
 		<Dialog.Header>
 			<Dialog.Title class="text-base font-black">{'Close Savings Pocket?'}</Dialog.Title>
 			<Dialog.Description class="text-xs text-slate-500 pt-1">
-				{`Closing "${deleteTarget?.name}" will refund its balance of ৳${deleteTarget?.balance_bdt || 0} back to your main Wallet.`}
+				{`Closing "${deleteTarget?.name}" will refund its balance of ${formatCurrency(deleteTarget?.balance_bdt || 0, country.current)} back to your main Wallet.`}
 			</Dialog.Description>
 		</Dialog.Header>
 		<Dialog.Footer class="flex justify-end gap-2 pt-3">

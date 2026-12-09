@@ -606,6 +606,7 @@ func (s *adminService) CreateProduct(ctx context.Context, req *ProductFormInput)
 	err := s.repo.CreateProduct(ctx, item)
 	if err == nil {
 		_ = s.syncProductVariantsAndAddons(ctx, item.ID, req.Variants, req.Addons)
+		_ = s.syncAdminProductModifierGroups(ctx, item.ID, req.ModifierGroups)
 		s.invalidateMerchantMenuCache(ctx, item.MerchantID)
 	}
 	return item, err
@@ -755,6 +756,7 @@ func (s *adminService) UpdateProduct(ctx context.Context, id uuid.UUID, req *Pro
 	// Clear association slices before Save so GORM doesn't try partial upserts
 	item.Variants = nil
 	item.Addons = nil
+	item.ModifierGroups = nil
 	item.Merchant = nil
 	item.Category = nil
 
@@ -763,12 +765,109 @@ func (s *adminService) UpdateProduct(ctx context.Context, id uuid.UUID, req *Pro
 		if syncErr := s.syncProductVariantsAndAddons(ctx, item.ID, req.Variants, req.Addons); syncErr != nil {
 			return nil, syncErr
 		}
+		if syncErr := s.syncAdminProductModifierGroups(ctx, item.ID, req.ModifierGroups); syncErr != nil {
+			return nil, syncErr
+		}
 		s.invalidateMerchantMenuCache(ctx, item.MerchantID)
 		if oldMerchantID != item.MerchantID {
 			s.invalidateMerchantMenuCache(ctx, oldMerchantID)
 		}
 	}
 	return item, err
+}
+
+func (s *adminService) syncAdminProductModifierGroups(ctx context.Context, productID uuid.UUID, groups *[]AdminModifierGroupInput) error {
+	if groups == nil {
+		return nil
+	}
+	db := s.repo.GetDB()
+	if db == nil {
+		return nil
+	}
+	return db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Exec(`DELETE FROM product_modifier_options WHERE group_id IN (SELECT id FROM product_modifier_groups WHERE product_id = ?)`, productID).Error; err != nil {
+			return err
+		}
+		if err := tx.Where("product_id = ?", productID).Delete(&models.ProductModifierGroup{}).Error; err != nil {
+			return err
+		}
+		for i, g := range *groups {
+			name := strings.TrimSpace(g.Name)
+			if name == "" {
+				continue
+			}
+			selType := strings.ToLower(strings.TrimSpace(g.SelectionType))
+			if selType != models.ModifierSelectionMultiple {
+				selType = models.ModifierSelectionSingle
+			}
+			minSel := g.MinSelect
+			maxSel := g.MaxSelect
+			if selType == models.ModifierSelectionSingle {
+				maxSel = 1
+				if g.IsMandatory {
+					minSel = 1
+				} else {
+					minSel = 0
+				}
+			} else {
+				if maxSel < 1 {
+					maxSel = 1
+				}
+				if minSel < 0 {
+					minSel = 0
+				}
+				if g.IsMandatory && minSel < 1 {
+					minSel = 1
+				}
+				if minSel > maxSel {
+					maxSel = minSel
+				}
+			}
+			mg := models.ProductModifierGroup{
+				ID:            uuid.New(),
+				ProductID:     productID,
+				Name:          name,
+				IsMandatory:   g.IsMandatory,
+				SelectionType: selType,
+				MinSelect:     minSel,
+				MaxSelect:     maxSel,
+				SortOrder:     i,
+				IsActive:      true,
+			}
+			if bn := strings.TrimSpace(g.NameBn); bn != "" {
+				mg.NameBn = &bn
+			}
+			if err := tx.Create(&mg).Error; err != nil {
+				return err
+			}
+			for j, opt := range g.Options {
+				optName := strings.TrimSpace(opt.Name)
+				if optName == "" {
+					continue
+				}
+				avail := true
+				if opt.IsAvailable != nil {
+					avail = *opt.IsAvailable
+				}
+				mo := models.ProductModifierOption{
+					ID:          uuid.New(),
+					GroupID:     mg.ID,
+					Name:        optName,
+					PriceDelta:  opt.PriceDelta,
+					IsDefault:   opt.IsDefault,
+					IsAvailable: avail,
+					SortOrder:   j,
+				}
+				if bn := strings.TrimSpace(opt.NameBn); bn != "" {
+					mo.NameBn = &bn
+				}
+				if err := tx.Create(&mo).Error; err != nil {
+					return err
+				}
+			}
+		}
+		return nil
+	})
 }
 
 func (s *adminService) syncProductVariantsAndAddons(ctx context.Context, productID uuid.UUID, variants *[]AdminVariantInput, addons *[]AdminAddonInput) error {

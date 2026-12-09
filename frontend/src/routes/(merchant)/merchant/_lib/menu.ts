@@ -1,4 +1,5 @@
 import { api } from '$lib/api';
+import type { ModifierGroup } from '$lib/components/shared/ModifierGroupEditor.svelte';
 
 export type DietaryType = 'NON_VEG' | 'VEG' | 'SPICY';
 
@@ -55,6 +56,38 @@ interface RawProduct {
 	dietary_tags?: string[];
 	spicy_level?: string;
 	is_available?: boolean;
+	modifier_groups?: Array<{
+		id?: string;
+		name: string;
+		is_mandatory: boolean;
+		selection_type: 'single' | 'multiple';
+		min_select: number;
+		max_select: number;
+		options?: Array<{
+			id?: string;
+			name: string;
+			price_delta: number;
+			is_default: boolean;
+			is_available: boolean;
+		}>;
+	}>;
+	variants?: Array<{
+		name: string;
+		is_required: boolean;
+		min_select?: number;
+		max_select: number;
+		options?: Array<{
+			name: string;
+			price_modifier: number;
+			is_default?: boolean;
+			is_available?: boolean;
+		}>;
+	}>;
+	addons?: Array<{
+		name: string;
+		price: number;
+		is_available?: boolean;
+	}>;
 }
 
 interface RawCategory {
@@ -99,6 +132,7 @@ export interface MenuItem {
 	food_type: DietaryType;
 	spicy_level: string;
 	is_available: boolean;
+	modifier_groups?: ModifierGroup[];
 }
 
 export interface MenuCategory {
@@ -202,6 +236,7 @@ export interface ProductFormState {
 	dietary_type: DietaryType;
 	variants?: ProductVariantGroupState[];
 	addons?: ProductAddonState[];
+	modifier_groups?: ModifierGroup[];
 	// Global shipping fields
 	is_global_shippable: boolean;
 	shipping_weight_gram: number | '';
@@ -246,6 +281,7 @@ export function emptyProductForm(categoryId = ''): ProductFormState {
 		country_of_origin: '',
 		stock_quantity: 50,
 		dietary_type: 'NON_VEG',
+		modifier_groups: [],
 		is_global_shippable: false,
 		shipping_weight_gram: '',
 		shipping_category: 'dry',
@@ -274,6 +310,12 @@ export function productToForm(item: MenuItem): ProductFormState {
 		country_of_origin: item.country_of_origin || '',
 		stock_quantity: item.stock_quantity !== null ? item.stock_quantity : '',
 		dietary_type: item.food_type,
+		modifier_groups: Array.isArray(item.modifier_groups)
+			? item.modifier_groups.map((g) => ({
+					...g,
+					options: (g.options || []).map((o) => ({ ...o }))
+				}))
+			: [],
 		is_global_shippable: (item as any).is_global_shippable ?? false,
 		shipping_weight_gram: (item as any).shipping_weight_gram ?? '',
 		shipping_category: (item as any).shipping_category || 'dry',
@@ -351,7 +393,48 @@ export function buildProductPayload(form: ProductFormState): PayloadResult {
 		}
 	}
 
-	if (Array.isArray(form.variants)) {
+	if (Array.isArray(form.modifier_groups)) {
+		const cleanGroups = form.modifier_groups
+			.filter((g) => g.name.trim().length > 0)
+			.map((g) => {
+				const selType = g.selection_type === 'multiple' ? 'multiple' : 'single';
+				const maxSel = selType === 'single' ? 1 : Math.max(1, Number(g.max_select) || 1);
+				const minSel =
+					selType === 'single'
+						? g.is_mandatory
+							? 1
+							: 0
+						: Math.min(maxSel, Math.max(g.is_mandatory ? 1 : 0, Number(g.min_select) || 0));
+				return {
+					name: g.name.trim(),
+					is_mandatory: !!g.is_mandatory,
+					selection_type: selType,
+					min_select: minSel,
+					max_select: maxSel,
+					options: (g.options || [])
+						.filter((o) => o.name.trim().length > 0)
+						.map((o) => ({
+							name: o.name.trim(),
+							price_delta: Math.round((Number(o.price_delta) || 0) * 100),
+							is_default: !!o.is_default,
+							is_available: o.is_available !== false
+						}))
+				};
+			});
+		payload.modifier_groups = cleanGroups;
+		// Mirror into legacy variants so older clients/consumers stay in sync
+		payload.variants = cleanGroups.map((g) => ({
+			name: g.name,
+			is_required: g.is_mandatory,
+			min_select: g.min_select,
+			max_select: g.max_select,
+			options: g.options.map((o) => ({
+				name: o.name,
+				price_modifier: Number((o.price_delta / 100).toFixed(2)),
+				is_default: o.is_default
+			}))
+		}));
+	} else if (Array.isArray(form.variants)) {
 		payload.variants = form.variants
 			.filter((v) => v.name.trim().length > 0)
 			.map((v) => ({
@@ -469,7 +552,39 @@ export async function fetchMenu(merchantId: string | null = null): Promise<MenuC
 						dietary_tags: tags,
 						food_type: foodType,
 						spicy_level: p.spicy_level || (foodType === 'SPICY' ? 'SPICY' : ''),
-						is_available: p.is_available ?? true
+						is_available: p.is_available ?? true,
+						modifier_groups:
+							Array.isArray(p.modifier_groups) && p.modifier_groups.length > 0
+								? p.modifier_groups.map((g) => ({
+										id: g.id,
+										name: g.name || '',
+										is_mandatory: Boolean(g.is_mandatory),
+										selection_type: g.selection_type === 'multiple' ? 'multiple' : 'single',
+										min_select: g.min_select ?? 0,
+										max_select: g.max_select ?? 1,
+										options: (g.options || []).map((o) => ({
+											id: o.id,
+											name: o.name || '',
+											price_delta: Number(((o.price_delta || 0) / 100).toFixed(2)),
+											is_default: Boolean(o.is_default),
+											is_available: o.is_available !== false
+										}))
+									}))
+								: Array.isArray(p.variants) && p.variants.length > 0
+									? p.variants.map((v) => ({
+											name: v.name || '',
+											is_mandatory: Boolean(v.is_required),
+											selection_type: (v.max_select ?? 1) > 1 ? 'multiple' : 'single',
+											min_select: v.min_select ?? (v.is_required ? 1 : 0),
+											max_select: Math.max(1, v.max_select ?? 1),
+											options: (v.options || []).map((o) => ({
+												name: o.name || '',
+												price_delta: Number(((o.price_modifier || 0) / 100).toFixed(2)),
+												is_default: Boolean(o.is_default),
+												is_available: o.is_available !== false
+											}))
+										}))
+									: []
 					};
 				})
 			};

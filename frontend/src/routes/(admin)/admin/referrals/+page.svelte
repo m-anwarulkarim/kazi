@@ -4,6 +4,8 @@
 	import { goto } from '$app/navigation';
 	import { toast } from 'svelte-sonner';
 	import { i18n, t } from '$lib/i18n/index.svelte.js';
+	import { country } from '$lib/stores/country.svelte';
+	import { formatCurrency } from '$lib/utils/formatters';
 	import { api } from '$lib/api';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -126,7 +128,7 @@
 			return t('p4_p0_points', { p0: r.reward_amount });
 		}
 		if (r.reward_type === 'wallet_cash') {
-			return `৳${(r.reward_amount / 100).toFixed(0)}`;
+			return formatCurrency(r.reward_amount, country.current, { isMinorUnits: true });
 		}
 		return t('p4_p0_manual', { p0: (r.reward_amount / 100).toFixed(0) });
 	}
@@ -471,7 +473,7 @@
 						<div class="h-8 w-24 bg-slate-200 dark:bg-slate-800 animate-pulse rounded"></div>
 					{:else}
 						<span class="text-2xl font-black text-amber-600 dark:text-amber-400">
-							৳{((analytics?.pending_payouts_paisa ?? 0) / 100).toLocaleString('en-US')}
+							{formatCurrency(analytics?.pending_payouts_paisa ?? 0, country.current, { isMinorUnits: true })}
 						</span>
 						<span class="text-[11px] font-bold px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950/80 text-amber-800 dark:text-amber-300">
 							{analytics?.pending_payouts_count ?? 0} {t('p4_due')}
@@ -500,7 +502,7 @@
 						<div class="h-8 w-28 bg-slate-200 dark:bg-slate-800 animate-pulse rounded"></div>
 					{:else}
 						<span class="text-2xl font-black text-purple-600 dark:text-purple-400">
-							৳{((analytics?.total_cash_awarded_paisa ?? 0) / 100).toLocaleString('en-US')}
+							{formatCurrency(analytics?.total_cash_awarded_paisa ?? 0, country.current, { isMinorUnits: true })}
 						</span>
 						<span class="text-xs font-bold text-slate-500 dark:text-slate-400">
 							+ {analytics?.total_points_awarded?.toLocaleString() ?? 0} {t('p4_pts')}
@@ -580,7 +582,7 @@
 								<div class="flex items-center gap-2 shrink-0">
 									<div class="relative flex items-center">
 										<span class="absolute left-2.5 text-[11px] text-slate-400 font-bold">
-											{rule.reward_type === 'loyalty_points' ? 'pts' : '৳'}
+											{rule.reward_type === 'loyalty_points' ? 'pts' : country.currencySymbol}
 										</span>
 										<input
 											type="number"
@@ -835,12 +837,12 @@
 													</span>
 												{:else if r.reward_type === 'wallet_cash'}
 													<span class="text-emerald-600 dark:text-emerald-400 font-bold">
-														৳{((r.reward_amount ?? 0) / 100).toFixed(0)}
+														{formatCurrency(r.reward_amount ?? 0, country.current, { isMinorUnits: true })}
 													</span>
 													<span class="text-[10px] text-slate-400 block">{t('p4_wallet')}</span>
 												{:else}
 													<span class="text-amber-600 dark:text-amber-400 font-bold">
-														৳{((r.reward_amount ?? 0) / 100).toFixed(0)}
+														{formatCurrency(r.reward_amount ?? 0, country.current, { isMinorUnits: true })}
 													</span>
 													<span class="text-[10px] text-amber-500 block">{t('p4_manual_cash')}</span>
 												{/if}
@@ -997,7 +999,7 @@
 				<div class="flex justify-between border-t border-slate-200/60 dark:border-slate-800 pt-2 font-bold text-sm">
 					<span class="text-slate-700 dark:text-slate-300">{t('p4_payout_amount')}</span>
 					<span class="text-emerald-600 dark:text-emerald-400">
-						৳{(((selectedReferral.reward_amount ?? 0) / 100)).toFixed(0)} BDT
+						{formatCurrency(selectedReferral.reward_amount ?? 0, country.current, { isMinorUnits: true })} {country.currencyCode}
 					</span>
 				</div>
 			</div>

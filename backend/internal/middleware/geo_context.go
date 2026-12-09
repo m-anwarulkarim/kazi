@@ -48,6 +48,22 @@ func GetGeoContext(r *http.Request) *GeoContext {
 	return gc
 }
 
+// GetDefaultCoordsFromContext returns (lat, lng, ok) from the request GeoContext:
+// explicit request Lat/Lng first, then the resolved country's DefaultLat/DefaultLng.
+func GetDefaultCoordsFromContext(ctx context.Context) (float64, float64, bool) {
+	gc, _ := ctx.Value(geoContextKey).(*GeoContext)
+	if gc == nil {
+		return 0, 0, false
+	}
+	if gc.Lat != nil && gc.Lng != nil && (*gc.Lat != 0 || *gc.Lng != 0) {
+		return *gc.Lat, *gc.Lng, true
+	}
+	if gc.Country != nil && gc.Country.DefaultLat != nil && gc.Country.DefaultLng != nil {
+		return *gc.Country.DefaultLat, *gc.Country.DefaultLng, true
+	}
+	return 0, 0, false
+}
+
 // GetCountryID returns the resolved country ID, or uuid.Nil when unresolved
 // (including an IsGlobal admin request — check IsGlobal separately).
 func GetCountryID(r *http.Request) uuid.UUID {

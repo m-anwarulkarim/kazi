@@ -4,7 +4,10 @@
 	import { goto } from '$app/navigation';
 	import { api } from '$lib/api';
 	import { i18n } from '$lib/i18n/index.svelte.js';
+	import { country } from '$lib/stores/country.svelte';
 	import SpiceLevelBadge from '$lib/components/shared/SpiceLevelBadge.svelte';
+	import ModifierGroupEditor, { type ModifierGroup } from '$lib/components/shared/ModifierGroupEditor.svelte';
+	import { getProductFormSchema } from '$lib/config/vertical-form-schemas';
 	import { mediaUrl } from '$lib/utils/media-url';
 	import { buildTree, pathLabels } from '$lib/utils/category-tree';
 	import * as Select from '$lib/components/ui/select/index.js';
@@ -37,6 +40,8 @@
 	interface StoreItem {
 		id: string;
 		business_name: string;
+		business_type?: string;
+		service_slugs?: string[];
 	}
 
 	interface CategoryItem {
@@ -121,6 +126,21 @@
 				is_available: boolean;
 			}>;
 		}>;
+		modifier_groups?: Array<{
+			id?: string;
+			name: string;
+			is_mandatory: boolean;
+			selection_type: 'single' | 'multiple';
+			min_select: number;
+			max_select: number;
+			options?: Array<{
+				id?: string;
+				name: string;
+				price_delta: number;
+				is_default: boolean;
+				is_available: boolean;
+			}>;
+		}>;
 		addons?: Array<{
 			name: string;
 			name_bn?: string;
@@ -164,7 +184,7 @@
 	let newImageUrlInput = $state('');
 
 	// Pricing & Stock
-	let currency = $state('BDT');
+	let currency = $state(country.currencyCode);
 	let basePrice = $state<number>(0);
 	let compareAtPrice = $state<number>(0);
 	let discountReason = $state('');
@@ -186,12 +206,13 @@
 	let globalPrice = $state<number>(0);
 	let globalCurrency = $state('USD');
 	let shippingCategory = $state('ambient');
-	let countryOfOrigin = $state('BD');
+	let countryOfOrigin = $state(country.code);
 	let shippingWeightGram = $state<number>(0);
 	let shelfLifeDays = $state<number>(0);
 
-	// Variants & Add-ons
+	// Variants, Modifiers & Add-ons
 	let variants = $state<VariantForm[]>([]);
+	let modifierGroups = $state<ModifierGroup[]>([]);
 	let addons = $state<AddonForm[]>([]);
 
 	let fileInput = $state<HTMLInputElement | null>(null);
@@ -374,6 +395,37 @@
 					}))
 				}));
 
+				modifierGroups =
+					Array.isArray(p.modifier_groups) && p.modifier_groups.length > 0
+						? p.modifier_groups.map((g) => ({
+								id: g.id,
+								name: g.name || '',
+								is_mandatory: Boolean(g.is_mandatory),
+								selection_type: g.selection_type === 'multiple' ? 'multiple' : 'single',
+								min_select: g.min_select ?? 0,
+								max_select: g.max_select ?? 1,
+								options: (g.options || []).map((o) => ({
+									id: o.id,
+									name: o.name || '',
+									price_delta: Number(((o.price_delta || 0) / 100).toFixed(2)),
+									is_default: Boolean(o.is_default),
+									is_available: o.is_available !== false
+								}))
+							}))
+						: variants.map((v) => ({
+								name: v.name,
+								is_mandatory: v.is_required,
+								selection_type: v.max_select > 1 ? 'multiple' : 'single',
+								min_select: v.min_select,
+								max_select: Math.max(1, v.max_select),
+								options: v.options.map((o) => ({
+									name: o.name,
+									price_delta: o.price_modifier,
+									is_default: o.is_default,
+									is_available: o.is_available
+								}))
+							}));
+
 				addons = (p.addons || []).map((a) => ({
 					name: a.name || '',
 					name_bn: a.name_bn || '',
@@ -475,19 +527,39 @@
 				country_of_origin: countryOfOrigin.trim().toUpperCase().slice(0, 2),
 				shipping_weight_gram: Number(shippingWeightGram) || 0,
 				shelf_life_days: Number(shelfLifeDays) || 0,
-				variants: variants
-					.filter((v) => v.name.trim())
-					.map((v) => ({
-						...v,
-						name: v.name.trim(),
-						name_bn: v.name_bn.trim(),
-						options: v.options
+				modifier_groups: modifierGroups
+					.filter((g) => g.name.trim())
+					.map((g) => ({
+						name: g.name.trim(),
+						is_mandatory: Boolean(g.is_mandatory),
+						selection_type: g.selection_type === 'multiple' ? 'multiple' : 'single',
+						min_select: g.selection_type === 'single' ? (g.is_mandatory ? 1 : 0) : Number(g.min_select) || 0,
+						max_select: g.selection_type === 'single' ? 1 : Math.max(1, Number(g.max_select) || 1),
+						options: g.options
 							.filter((o) => o.name.trim())
 							.map((o) => ({
-								...o,
 								name: o.name.trim(),
-								name_bn: o.name_bn.trim(),
-								price_modifier: Number(o.price_modifier) || 0
+								price_delta: Math.round((Number(o.price_delta) || 0) * 100),
+								is_default: Boolean(o.is_default),
+								is_available: o.is_available !== false
+							}))
+					})),
+				variants: modifierGroups
+					.filter((g) => g.name.trim())
+					.map((g) => ({
+						name: g.name.trim(),
+						name_bn: '',
+						is_required: Boolean(g.is_mandatory),
+						min_select: g.selection_type === 'single' ? (g.is_mandatory ? 1 : 0) : Number(g.min_select) || 0,
+						max_select: g.selection_type === 'single' ? 1 : Math.max(1, Number(g.max_select) || 1),
+						options: g.options
+							.filter((o) => o.name.trim())
+							.map((o) => ({
+								name: o.name.trim(),
+								name_bn: '',
+								price_modifier: Number(o.price_delta) || 0,
+								is_default: Boolean(o.is_default),
+								is_available: o.is_available !== false
 							}))
 					})),
 				addons: addons
@@ -819,65 +891,16 @@
 					</CardContent>
 				</Card>
 
-				<!-- 4. Variants & Options -->
+				<!-- 4. Unified Modifier / Option Groups -->
 				<Card class="border-slate-200/80 dark:border-slate-800">
 					<CardHeader class="flex flex-row items-center justify-between pb-3">
 						<CardTitle class="flex items-center gap-2 text-sm font-bold">
 							<SlidersHorizontal class="h-4 w-4 text-primary" />
-							{`Variants & Options (${variants.length})`}
+							{`Modifier & Option Groups (${modifierGroups.length})`}
 						</CardTitle>
-						<Button type="button" size="sm" variant="outline" onclick={addVariantGroup}>
-							<Plus class="mr-1 h-3.5 w-3.5" />Add Variant
-						</Button>
 					</CardHeader>
-					<CardContent class="space-y-3">
-						{#if variants.length === 0}
-							<p class="text-xs text-slate-400">
-								No variant groups configured (e.g. Size: Half / Full).
-							</p>
-						{:else}
-							{#each variants as v, vIdx}
-								<div class="space-y-2.5 rounded-xl border border-slate-200 p-3 dark:border-slate-700">
-									<div class="flex flex-wrap items-center gap-2">
-										<Input class="flex-1 min-w-[140px]" bind:value={v.name} placeholder="Group Name (e.g. Size)" />
-										<label class="flex items-center gap-1.5 text-xs font-medium">
-											<input type="checkbox" bind:checked={v.is_required} class="h-3.5 w-3.5" />
-											Required
-										</label>
-										<Button
-											type="button"
-											size="icon"
-											variant="ghost"
-											class="h-8 w-8 text-rose-600"
-											onclick={() => (variants = variants.filter((_, i) => i !== vIdx))}
-										>
-											<Trash2 class="h-4 w-4" />
-										</Button>
-									</div>
-
-									<div class="space-y-1.5 pl-3 border-l-2 border-slate-200 dark:border-slate-700">
-										{#each v.options as opt, oIdx}
-											<div class="flex flex-wrap items-center gap-2">
-												<Input class="flex-1 min-w-[120px] h-8 text-xs" bind:value={opt.name} placeholder="Option (e.g. Full)" />
-												<Input class="w-24 h-8 text-xs" type="number" step="0.01" bind:value={opt.price_modifier} placeholder="+0" />
-												<Button
-													type="button"
-													size="icon"
-													variant="ghost"
-													class="h-7 w-7 text-slate-400 hover:text-rose-600"
-													onclick={() => removeVariantOption(vIdx, oIdx)}
-												>
-													<X class="h-3.5 w-3.5" />
-												</Button>
-											</div>
-										{/each}
-										<Button type="button" size="sm" variant="ghost" class="h-7 text-xs" onclick={() => addVariantOption(vIdx)}>
-											<Plus class="mr-1 h-3 w-3" />Add Option
-										</Button>
-									</div>
-								</div>
-							{/each}
-						{/if}
+					<CardContent>
+						<ModifierGroupEditor bind:groups={modifierGroups} />
 					</CardContent>
 				</Card>
 

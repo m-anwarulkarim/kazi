@@ -4,6 +4,8 @@
 	 * Interactive modal presented to customer when merchant proposes a deal substitution for an unavailable item.
 	 */
 	import { onMount, onDestroy } from 'svelte';
+	import { country } from '$lib/stores/country.svelte';
+	import { formatCurrency } from '$lib/utils/formatters';
 	import {
 		Sparkles,
 		Clock,
@@ -286,7 +288,7 @@
 							</h4>
 						</div>
 						<div class="mt-4 pt-3 border-t border-rose-200/60 dark:border-rose-900/40 text-xs text-rose-700 dark:text-rose-300 font-mono font-bold">
-							{t('price')}: ৳{formatNumber(substitution.original_price)}
+							{t('price')}: {formatCurrency(substitution.original_price, country.current)}
 						</div>
 					</div>
 
@@ -300,7 +302,7 @@
 								</span>
 								{#if savings > 0}
 									<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-500 text-white animate-pulse">
-										৳{formatNumber(savings)} {t('off_152')}
+										{formatCurrency(savings, country.current)} {t('off_152')}
 									</span>
 								{/if}
 							</div>
@@ -311,10 +313,10 @@
 
 						<div class="mt-3 pt-2.5 border-t border-emerald-200/80 dark:border-emerald-800/40 flex items-baseline justify-between font-mono">
 							<span class="text-xs text-slate-400 line-through">
-								৳{formatNumber(substitution.regular_substitute_price)}
+								{formatCurrency(substitution.regular_substitute_price, country.current)}
 							</span>
 							<span class="text-lg font-black text-emerald-600 dark:text-emerald-400">
-								৳{formatNumber(substitution.offer_price)}
+								{formatCurrency(substitution.offer_price, country.current)}
 							</span>
 						</div>
 					</div>
@@ -378,7 +380,7 @@
 												{i18n.isBangla && p.name_bn ? p.name_bn : p.name}
 											</div>
 											<div class="text-[11px] text-slate-400 font-mono">
-												৳{formatNumber(p.base_price || p.price)}
+												{formatCurrency(p.base_price || p.price, country.current)}
 											</div>
 										</div>
 										{#if selectedCustomProductId === p.id}

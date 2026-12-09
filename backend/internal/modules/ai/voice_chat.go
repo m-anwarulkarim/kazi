@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 	aicore "github.com/kazi/delivery-platform/internal/ai"
+	"github.com/kazi/delivery-platform/internal/middleware"
 	"github.com/kazi/delivery-platform/internal/models"
 	"gorm.io/gorm"
 )
@@ -139,7 +140,9 @@ func (s *AIService) HandleChat(ctx context.Context, userID uuid.UUID, req ChatRe
 
 	lat, lng := req.Lat, req.Lng
 	if lat == 0 && lng == 0 {
-		lat, lng = 23.7461, 90.3742
+		if defLat, defLng, ok := middleware.GetDefaultCoordsFromContext(ctx); ok {
+			lat, lng = defLat, defLng
+		}
 	}
 
 	var result intentResult

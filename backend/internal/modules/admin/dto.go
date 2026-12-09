@@ -253,6 +253,24 @@ type AdminAddonInput struct {
 	IsAvailable bool    `json:"is_available"`
 }
 
+type AdminModifierOptionInput struct {
+	Name        string `json:"name"`
+	NameBn      string `json:"name_bn"`
+	PriceDelta  int64  `json:"price_delta"` // minor currency units
+	IsDefault   bool   `json:"is_default"`
+	IsAvailable *bool  `json:"is_available"`
+}
+
+type AdminModifierGroupInput struct {
+	Name          string                     `json:"name"`
+	NameBn        string                     `json:"name_bn"`
+	IsMandatory   bool                       `json:"is_mandatory"`
+	SelectionType string                     `json:"selection_type"` // "single" | "multiple"
+	MinSelect     int                        `json:"min_select"`
+	MaxSelect     int                        `json:"max_select"`
+	Options       []AdminModifierOptionInput `json:"options"`
+}
+
 type ProductFormInput struct {
 	MerchantID         uuid.UUID            `json:"merchant_id" validate:"required"`
 	CategoryID         *uuid.UUID           `json:"category_id"`
@@ -289,8 +307,9 @@ type ProductFormInput struct {
 	CountryOfOrigin    string               `json:"country_of_origin"`
 	GlobalPrice        *float64             `json:"global_price"`
 	GlobalCurrency     string               `json:"global_currency"`
-	Variants           *[]AdminVariantInput `json:"variants"`
-	Addons             *[]AdminAddonInput   `json:"addons"`
+	Variants           *[]AdminVariantInput       `json:"variants"`
+	Addons             *[]AdminAddonInput         `json:"addons"`
+	ModifierGroups     *[]AdminModifierGroupInput `json:"modifier_groups"`
 }
 
 type CategoryFormInput struct {

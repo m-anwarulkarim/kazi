@@ -2,6 +2,8 @@
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
 	import { i18n, t} from '$lib/i18n/index.svelte.js';
+	import { country } from '$lib/stores/country.svelte';
+	import { formatCurrency } from '$lib/utils/formatters';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { toast } from 'svelte-sonner';
@@ -79,7 +81,7 @@
 <div class="max-w-3xl mx-auto px-4 py-8 space-y-6">
 	<div class="flex items-center justify-between">
 		<a href="/wallet" class="inline-flex items-center gap-1.5 text-xs font-bold text-[#00EB79] hover:underline"><ArrowLeft class="w-3.5 h-3.5" /> {t('back_to_wallet')}</a>
-		<span class="text-xs font-bold text-slate-600">{t('balance')}: <b class="text-[#00EB79]">৳{balance.toFixed(0)}</b></span>
+		<span class="text-xs font-bold text-slate-600">{t('balance')}: <b class="text-[#00EB79]">{formatCurrency(balance, country.current)}</b></span>
 	</div>
 
 	<h1 class="text-2xl font-black text-slate-900 dark:text-white">{t('utility_bill_payment_recharge')}</h1>
@@ -97,7 +99,7 @@
 					<div class="flex justify-between"><span class="text-slate-500">{t('admin_col_type')}</span><span class="font-bold text-slate-900">{activeBiller.label}</span></div>
 					<div class="flex justify-between"><span class="text-slate-500">{t('provider')}</span><span class="font-bold text-slate-900">{provider}</span></div>
 					<div class="flex justify-between"><span class="text-slate-500">{t('account_number')}</span><span class="font-bold text-slate-900">{accountNumber}</span></div>
-					<div class="flex justify-between"><span class="text-slate-500">{t('ref_col_amount')}</span><span class="font-bold text-slate-900">৳{amountBdt}</span></div>
+					<div class="flex justify-between"><span class="text-slate-500">{t('ref_col_amount')}</span><span class="font-bold text-slate-900">{formatCurrency(amountBdt, country.current)}</span></div>
 				</div>
 				<p class="text-[11px] text-amber-700 bg-amber-50 p-3 rounded-xl">
 					{t('please_verify_the_account_number_this_payment_cann')}
@@ -147,7 +149,7 @@
 				</Button>
 				{#if receipt}
 					<div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 flex items-center gap-2 font-bold">
-						<CheckCircle2 class="w-5 h-5 text-emerald-600" /> {t('receipt')} #{receipt.receipt_no} — {receipt.provider} (৳{receipt.amount_bdt}) {t('paid_179')}
+						<CheckCircle2 class="w-5 h-5 text-emerald-600" /> {t('receipt')} #{receipt.receipt_no} — {receipt.provider} ({formatCurrency(receipt.amount_bdt, country.current)}) {t('paid_179')}
 					</div>
 				{/if}
 			</CardContent>

@@ -755,10 +755,12 @@ func (s *AIService) GetTrendingItems(ctx context.Context, limit int, coords ...f
 	if limit <= 0 {
 		limit = 10
 	}
-	lat, lng := 23.7461, 90.3742
+	var lat, lng float64
 	if len(coords) >= 2 && (coords[0] != 0 || coords[1] != 0) {
 		lat = coords[0]
 		lng = coords[1]
+	} else if defLat, defLng, ok := middleware.GetDefaultCoordsFromContext(ctx); ok {
+		lat, lng = defLat, defLng
 	}
 
 	type trendingRow struct {

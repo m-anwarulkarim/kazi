@@ -274,6 +274,12 @@ func (r *restaurantRepository) GetMenuWithItems(ctx context.Context, merchantID 
 		}).
 		Preload("Products.Variants.Options").
 		Preload("Products.Addons").
+		Preload("Products.ModifierGroups", func(db *gorm.DB) *gorm.DB {
+			return db.Where("is_active = true").Order("sort_order ASC")
+		}).
+		Preload("Products.ModifierGroups.Options", func(db *gorm.DB) *gorm.DB {
+			return db.Order("sort_order ASC")
+		}).
 		Find(&categories).Error
 	if err != nil {
 		return nil, err
@@ -292,6 +298,12 @@ func (r *restaurantRepository) withUncategorized(ctx context.Context, merchantID
 		Order("sort_order ASC, created_at DESC").
 		Preload("Variants.Options").
 		Preload("Addons").
+		Preload("ModifierGroups", func(db *gorm.DB) *gorm.DB {
+			return db.Where("is_active = true").Order("sort_order ASC")
+		}).
+		Preload("ModifierGroups.Options", func(db *gorm.DB) *gorm.DB {
+			return db.Order("sort_order ASC")
+		}).
 		Find(&uncategorized).Error; err != nil {
 		return nil, err
 	}
@@ -321,6 +333,12 @@ func (r *restaurantRepository) GetMerchantMenuAll(ctx context.Context, merchantI
 		}).
 		Preload("Products.Variants.Options").
 		Preload("Products.Addons").
+		Preload("Products.ModifierGroups", func(db *gorm.DB) *gorm.DB {
+			return db.Where("is_active = true").Order("sort_order ASC")
+		}).
+		Preload("Products.ModifierGroups.Options", func(db *gorm.DB) *gorm.DB {
+			return db.Order("sort_order ASC")
+		}).
 		Find(&categories).Error
 	if err != nil {
 		return nil, err
@@ -332,7 +350,16 @@ func (r *restaurantRepository) GetMerchantMenuAll(ctx context.Context, merchantI
 
 func (r *restaurantRepository) GetItemWithAddons(ctx context.Context, productID uuid.UUID) (*models.Product, error) {
 	var product models.Product
-	err := r.db.WithContext(ctx).Preload("Variants.Options").Preload("Addons").First(&product, "id = ?", productID).Error
+	err := r.db.WithContext(ctx).
+		Preload("Variants.Options").
+		Preload("Addons").
+		Preload("ModifierGroups", func(db *gorm.DB) *gorm.DB {
+			return db.Where("is_active = true").Order("sort_order ASC")
+		}).
+		Preload("ModifierGroups.Options", func(db *gorm.DB) *gorm.DB {
+			return db.Order("sort_order ASC")
+		}).
+		First(&product, "id = ?", productID).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, nil
 	}

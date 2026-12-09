@@ -701,6 +701,11 @@ func (s *restaurantService) CreateProduct(ctx context.Context, req *CreateProduc
 			return nil, fmt.Errorf("failed to save product customizations: %w", err)
 		}
 	}
+	if len(req.ModifierGroups) > 0 {
+		if err := s.syncProductModifierGroups(ctx, product.ID, req.ModifierGroups); err != nil {
+			return nil, fmt.Errorf("failed to save product modifier groups: %w", err)
+		}
+	}
 
 	s.indexProduct(product)
 	s.invalidateMenuCache(ctx, req.MerchantID)
@@ -839,10 +844,102 @@ func (s *restaurantService) UpdateProduct(ctx context.Context, merchantID, produ
 			return nil, fmt.Errorf("failed to update product customizations: %w", err)
 		}
 	}
+	if req.ModifierGroups != nil {
+		if err := s.syncProductModifierGroups(ctx, product.ID, *req.ModifierGroups); err != nil {
+			return nil, fmt.Errorf("failed to update product modifier groups: %w", err)
+		}
+	}
 
 	s.invalidateMenuCache(ctx, merchantID)
 	go s.indexProduct(&product)
 	return &product, nil
+}
+
+func (s *restaurantService) syncProductModifierGroups(ctx context.Context, productID uuid.UUID, groups []ProductModifierGroupInput) error {
+	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Exec(`DELETE FROM product_modifier_options WHERE group_id IN (SELECT id FROM product_modifier_groups WHERE product_id = ?)`, productID).Error; err != nil {
+			return err
+		}
+		if err := tx.Where("product_id = ?", productID).Delete(&models.ProductModifierGroup{}).Error; err != nil {
+			return err
+		}
+		for i, g := range groups {
+			name := strings.TrimSpace(g.Name)
+			if name == "" {
+				continue
+			}
+			selType := strings.ToLower(strings.TrimSpace(g.SelectionType))
+			if selType != models.ModifierSelectionMultiple {
+				selType = models.ModifierSelectionSingle
+			}
+			minSel := g.MinSelect
+			maxSel := g.MaxSelect
+			if selType == models.ModifierSelectionSingle {
+				maxSel = 1
+				if g.IsMandatory {
+					minSel = 1
+				} else {
+					minSel = 0
+				}
+			} else {
+				if maxSel < 1 {
+					maxSel = 1
+				}
+				if minSel < 0 {
+					minSel = 0
+				}
+				if g.IsMandatory && minSel < 1 {
+					minSel = 1
+				}
+				if minSel > maxSel {
+					maxSel = minSel
+				}
+			}
+			mg := models.ProductModifierGroup{
+				ID:            uuid.New(),
+				ProductID:     productID,
+				Name:          name,
+				IsMandatory:   g.IsMandatory,
+				SelectionType: selType,
+				MinSelect:     minSel,
+				MaxSelect:     maxSel,
+				SortOrder:     i,
+				IsActive:      true,
+			}
+			if bn := strings.TrimSpace(g.NameBn); bn != "" {
+				mg.NameBn = &bn
+			}
+			if err := tx.Create(&mg).Error; err != nil {
+				return err
+			}
+			for j, opt := range g.Options {
+				optName := strings.TrimSpace(opt.Name)
+				if optName == "" {
+					continue
+				}
+				avail := true
+				if opt.IsAvailable != nil {
+					avail = *opt.IsAvailable
+				}
+				mo := models.ProductModifierOption{
+					ID:          uuid.New(),
+					GroupID:     mg.ID,
+					Name:        optName,
+					PriceDelta:  opt.PriceDelta,
+					IsDefault:   opt.IsDefault,
+					IsAvailable: avail,
+					SortOrder:   j,
+				}
+				if bn := strings.TrimSpace(opt.NameBn); bn != "" {
+					mo.NameBn = &bn
+				}
+				if err := tx.Create(&mo).Error; err != nil {
+					return err
+				}
+			}
+		}
+		return nil
+	})
 }
 
 func (s *restaurantService) syncProductCustomizations(ctx context.Context, productID uuid.UUID, variants []ProductVariantInput, addons []ProductAddonInput) error {

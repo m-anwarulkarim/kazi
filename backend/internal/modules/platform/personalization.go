@@ -182,11 +182,10 @@ func (h *Handler) GetFeaturedDishesBatch(w http.ResponseWriter, r *http.Request)
 	w.Header().Set("Cache-Control", "public, max-age=30, stale-while-revalidate=60")
 	lat, _ := strconv.ParseFloat(r.URL.Query().Get("lat"), 64)
 	lng, _ := strconv.ParseFloat(r.URL.Query().Get("lng"), 64)
-	if lat == 0 {
-		lat = 23.7465
-	}
-	if lng == 0 {
-		lng = 90.3742
+	if lat == 0 && lng == 0 {
+		if defLat, defLng, ok := middleware.GetDefaultCoordsFromContext(r.Context()); ok {
+			lat, lng = defLat, defLng
+		}
 	}
 	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
 	if limit <= 0 || limit > 48 {
@@ -601,11 +600,10 @@ func (h *Handler) GetPersonalizedFeed(w http.ResponseWriter, r *http.Request) {
 	sessionKey := strings.TrimSpace(r.URL.Query().Get("session_key"))
 	lat, _ := strconv.ParseFloat(r.URL.Query().Get("lat"), 64)
 	lng, _ := strconv.ParseFloat(r.URL.Query().Get("lng"), 64)
-	if lat == 0 {
-		lat = 23.7465
-	}
-	if lng == 0 {
-		lng = 90.3742
+	if lat == 0 && lng == 0 {
+		if defLat, defLng, ok := middleware.GetDefaultCoordsFromContext(r.Context()); ok {
+			lat, lng = defLat, defLng
+		}
 	}
 	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
 	if limit <= 0 || limit > 24 {

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/kazi/delivery-platform/internal/middleware"
 	"github.com/kazi/delivery-platform/internal/models"
 	"github.com/kazi/delivery-platform/internal/shared/catalogcfg"
 	"gorm.io/gorm"
@@ -715,7 +716,9 @@ func (r *adminRepo) GetStoreByID(ctx context.Context, id uuid.UUID) (*AdminStore
 }
 
 func (r *adminRepo) resolveZoneCityAndPoint(ctx context.Context, zoneID *uuid.UUID) (cityID *uuid.UUID, lng, lat float64) {
-	lng, lat = 90.3742, 23.7465
+	if defLat, defLng, ok := middleware.GetDefaultCoordsFromContext(ctx); ok {
+		lat, lng = defLat, defLng
+	}
 	if zoneID != nil && *zoneID != uuid.Nil {
 		type zoneGeoRow struct {
 			CityID *uuid.UUID `gorm:"column:city_id"`
@@ -725,15 +728,16 @@ func (r *adminRepo) resolveZoneCityAndPoint(ctx context.Context, zoneID *uuid.UU
 		var zg zoneGeoRow
 		res := r.db.WithContext(ctx).Raw(`
 			SELECT
-				city_id,
-				COALESCE(ST_X(ST_Centroid(boundary::geometry)), 90.3742) AS lng,
-				COALESCE(ST_Y(ST_Centroid(boundary::geometry)), 23.7465) AS lat
-			FROM zones
-			WHERE id = ?
+				z.city_id,
+				COALESCE(ST_X(ST_Centroid(z.boundary::geometry)), z.center_lng, c.default_lng, 0) AS lng,
+				COALESCE(ST_Y(ST_Centroid(z.boundary::geometry)), z.center_lat, c.default_lat, 0) AS lat
+			FROM zones z
+			LEFT JOIN countries c ON c.id = z.country_id
+			WHERE z.id = ?
 		`, *zoneID).Scan(&zg)
 		if res.Error == nil && res.RowsAffected > 0 {
 			cityID = zg.CityID
-			if zg.Lng != 0 && zg.Lat != 0 {
+			if zg.Lng != 0 || zg.Lat != 0 {
 				lng, lat = zg.Lng, zg.Lat
 			}
 		}

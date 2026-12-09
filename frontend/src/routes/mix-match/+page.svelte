@@ -4,6 +4,8 @@
 	import { api } from '$lib/api';
 	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import { userLocation } from '$lib/stores/location.svelte';
+	import { country } from '$lib/stores/country.svelte';
+	import { getMapDefaults } from '$lib/utils/formatters';
 	import { formatDistanceLabel } from '$lib/utils/delivery-eta';
 	import { auth } from '$lib/stores/auth.svelte';
 	import { toast } from 'svelte-sonner';
@@ -52,8 +54,9 @@
 	let submitting = $state(false);
 
 	onMount(async () => {
-		const lat = userLocation.lat || 23.8103;
-		const lng = userLocation.lng || 90.4125;
+		const fallback = getMapDefaults(country.current);
+		const lat = userLocation.lat || fallback.lat;
+		const lng = userLocation.lng || fallback.lng;
 		deliveryLat = lat;
 		deliveryLng = lng;
 		deliveryAddress = userLocation.address || '';
@@ -154,17 +157,18 @@
 				})
 				.join(' || ');
 
+			const fallbackCenter = getMapDefaults(country.current);
 			// Send as a parcel/errand multi-stop request so driver receives chained Google Maps stops
 			const res = await api.post<{ id?: string; tracking_code?: string }>('/logistics/parcels', {
 				pickup_address: validStops[0].address || deliveryAddress.trim(),
-				pickup_lat: validStops[0].lat || deliveryLat || 23.8103,
-				pickup_lng: validStops[0].lng || deliveryLng || 90.4125,
+				pickup_lat: validStops[0].lat || deliveryLat || fallbackCenter.lat,
+				pickup_lng: validStops[0].lng || deliveryLng || fallbackCenter.lng,
 				dropoff_address: deliveryAddress.trim(),
-				dropoff_lat: deliveryLat || 23.8103,
-				dropoff_lng: deliveryLng || 90.4125,
+				dropoff_lat: deliveryLat || fallbackCenter.lat,
+				dropoff_lng: deliveryLng || fallbackCenter.lng,
 				package_description: `Mix & Match Multi-Stop (${validStops.length} shops): ${stopNotes}`,
 				recipient_name: auth.user?.full_name || 'Customer',
-				recipient_phone: auth.user?.phone || '+8801700000000',
+				recipient_phone: auth.user?.phone || '',
 				payment_method: 'cod'
 			});
 

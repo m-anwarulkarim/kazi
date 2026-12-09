@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { t } from '$lib/i18n/index.svelte.js';
+	import { country } from '$lib/stores/country.svelte';
+	import { formatCurrency } from '$lib/utils/formatters';
 	import { voiceAI } from '$lib/stores/voice-ai.svelte';
 	import { searchModal } from '$lib/stores/search-modal.svelte';
 	import { floatingSlot } from '$lib/actions/floating-slot';
@@ -432,7 +434,7 @@
 																<span class="group-hover:scale-110 transition-transform"><UtensilsCrossed class="h-4 w-4" strokeWidth={2} aria-hidden="true" /></span>
 															{/if}
 															<div class="absolute bottom-1 right-1 px-1.5 py-0.5 rounded-md bg-black/80 backdrop-blur-sm text-[#00EB79] font-mono text-[10px] font-bold border border-[#00EB79]/30">
-																{product.price_formatted ?? `৳${product.price}`}
+																{product.price_formatted ?? formatCurrency(Number(product.price ?? 0), country.current)}
 															</div>
 														</div>
 														<h4 class="font-bold text-xs text-white truncate pt-0.5">{product.name}</h4>
@@ -474,7 +476,7 @@
 												Order Placed Successfully!
 											</span>
 											{#if msg.action.payload?.total}
-												<span class="font-mono font-bold text-white">৳{msg.action.payload.total}</span>
+												<span class="font-mono font-bold text-white">{formatCurrency(Number(msg.action.payload.total ?? 0), country.current)}</span>
 											{/if}
 										</div>
 										{#if msg.action.payload?.order_number}
@@ -497,7 +499,7 @@
 									<div class="ml-1 mt-1 p-3 rounded-2xl bg-gradient-to-br from-[#00EB79]/10 to-emerald-950/40 border border-[#00EB79]/30 text-xs space-y-2 backdrop-blur-sm max-w-sm">
 										<div class="flex items-center justify-between font-bold text-white">
 											<span class="flex items-center gap-1.5"><ShoppingCart class="h-3.5 w-3.5" strokeWidth={2.2} aria-hidden="true" /> Order Preview</span>
-											<span class="text-[#00EB79] font-mono text-sm">৳{msg.action.payload?.total || ''}</span>
+											<span class="text-[#00EB79] font-mono text-sm">{msg.action.payload?.total ? formatCurrency(Number(msg.action.payload.total), country.current) : ''}</span>
 										</div>
 										<p class="text-[11px] text-emerald-100/70">
 											Confirm order, or swap items from this restaurant menu:

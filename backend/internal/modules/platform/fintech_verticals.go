@@ -410,11 +410,15 @@ func (h *Handler) CreateParcel(w http.ResponseWriter, r *http.Request) {
 	if req.WeightKg <= 0 {
 		req.WeightKg = 1.0
 	}
-	if req.PickupLat == 0 {
-		req.PickupLat, req.PickupLng = 23.7465, 90.3742
+	if req.PickupLat == 0 && req.PickupLng == 0 {
+		if defLat, defLng, ok := middleware.GetDefaultCoordsFromContext(r.Context()); ok {
+			req.PickupLat, req.PickupLng = defLat, defLng
+		}
 	}
-	if req.DropoffLat == 0 {
-		req.DropoffLat, req.DropoffLng = 23.7925, 90.4078
+	if req.DropoffLat == 0 && req.DropoffLng == 0 {
+		if defLat, defLng, ok := middleware.GetDefaultCoordsFromContext(r.Context()); ok {
+			req.DropoffLat, req.DropoffLng = defLat, defLng
+		}
 	}
 
 	baseFareBDT, perKmRateBDT, minFareBDT := h.getParcelPricing(r.Context())

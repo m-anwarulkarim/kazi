@@ -367,12 +367,11 @@ func (h *AIHandler) GetRecommendations(w http.ResponseWriter, r *http.Request) {
 	userID := middleware.GetUserID(r)
 
 	lat, _ := strconv.ParseFloat(r.URL.Query().Get("lat"), 64)
-	if lat == 0 {
-		lat = 23.7461
-	}
 	lng, _ := strconv.ParseFloat(r.URL.Query().Get("lng"), 64)
-	if lng == 0 {
-		lng = 90.3742
+	if lat == 0 && lng == 0 {
+		if defLat, defLng, ok := middleware.GetDefaultCoordsFromContext(r.Context()); ok {
+			lat, lng = defLat, defLng
+		}
 	}
 	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
 

@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
+	import { country } from '$lib/stores/country.svelte';
+	import { formatCurrency } from '$lib/utils/formatters';
 	import { toast } from 'svelte-sonner';
 	import {
 		Car,
@@ -90,7 +92,7 @@
 	}
 
 	function formatAmount(paisa: number) {
-		return `৳${Math.round(paisa / 100)}`;
+		return formatCurrency(paisa, country.current, { isMinorUnits: true });
 	}
 
 	function formatDate(d: string) {
@@ -229,7 +231,7 @@
 			<div class="grid grid-cols-1 md:grid-cols-3 gap-4">
 				<div>
 					<label class="block text-sm font-medium text-gray-700 mb-1">
-						Timeout Fine (৳)
+						Timeout Fine ({country.currencySymbol})
 					</label>
 					<input
 						type="number"
@@ -244,7 +246,7 @@
 
 				<div>
 					<label class="block text-sm font-medium text-gray-700 mb-1">
-						Cancel Fine (৳)
+						Cancel Fine ({country.currencySymbol})
 					</label>
 					<input
 						type="number"
@@ -259,7 +261,7 @@
 
 				<div>
 					<label class="block text-sm font-medium text-gray-700 mb-1">
-						Decline Fine (৳)
+						Decline Fine ({country.currencySymbol})
 					</label>
 					<input
 						type="number"

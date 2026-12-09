@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/kazi/delivery-platform/internal/middleware"
 	aicore "github.com/kazi/delivery-platform/internal/ai"
 )
 
@@ -69,8 +70,9 @@ func (s *AIService) NLPSearch(ctx context.Context, query string, lat, lng float6
 	}
 
 	if lat == 0 && lng == 0 {
-		lat = 23.7461
-		lng = 90.3742
+		if defLat, defLng, ok := middleware.GetDefaultCoordsFromContext(ctx); ok {
+			lat, lng = defLat, defLng
+		}
 	}
 	cacheKey := fmt.Sprintf("%s|%.3f,%.3f", cleanQuery, lat, lng)
 

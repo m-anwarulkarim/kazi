@@ -2,6 +2,8 @@
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
 	import { i18n, t } from '$lib/i18n/index.svelte.js';
+	import { country } from '$lib/stores/country.svelte';
+	import { formatCurrency } from '$lib/utils/formatters';
 	import { Card, CardHeader, CardTitle, CardContent } from '$lib/components/ui/card/index.js';
 	import * as Table from '$lib/components/ui/table/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -409,12 +411,12 @@
 						<div class="row"><span class="label">Order Ref:</span><span class="val">${escapeHtml(orderRef)}</span></div>
 						<div class="row"><span class="label">Merchant / Store:</span><span class="val">${escapeHtml(c.merchant_name || 'KAZI Partner')}</span></div>
 						<div class="row"><span class="label">Consignment ID:</span><span class="val">${escapeHtml(c.consignment_id)}</span></div>
-						<div class="row"><span class="label">Courier Charge:</span><span class="val">৳${charge.toLocaleString()}</span></div>
+						<div class="row"><span class="label">Courier Charge:</span><span class="val">${formatCurrency(charge, country.current)}</span></div>
 						<div class="row"><span class="label">Status:</span><span class="val">${escapeHtml(c.courier_status.toUpperCase())}</span></div>
 						<div class="row"><span class="label">Booked Date:</span><span class="val">${new Date(c.created_at).toLocaleString()}</span></div>
 					</div>
 
-					<div class="cod">Collectible COD: ৳${cod.toLocaleString()}</div>
+					<div class="cod">Collectible COD: ${formatCurrency(cod, country.current)}</div>
 					<div class="footer">KAZI SuperApp 3PL Logistics Hub • Printed ${new Date().toLocaleDateString()}</div>
 				</div>
 				<script>window.onload = function() { window.print(); };<\/script>
@@ -535,10 +537,10 @@
 				<div>
 					<p class="text-xs font-medium text-slate-500 dark:text-slate-400">{t('p4_net_settlement_delivered')}</p>
 					<h3 class="text-2xl font-bold text-slate-900 dark:text-white mt-0.5">
-						৳{Math.round(summary.net_settlement_taka || 0).toLocaleString()}
+						{formatCurrency(Math.round(summary.net_settlement_taka || 0), country.current)}
 					</h3>
 					<p class="text-[11px] text-slate-400 mt-0.5">
-						{t('p4_pending_cod')}: ৳{Math.round(summary.pending_cod_taka || 0).toLocaleString()} • {t('p4_charges')}: ৳{Math.round(summary.total_charges_taka || 0).toLocaleString()}
+						{t('p4_pending_cod')}: {formatCurrency(Math.round(summary.pending_cod_taka || 0), country.current)} • {t('p4_charges')}: {formatCurrency(Math.round(summary.total_charges_taka || 0), country.current)}
 					</p>
 				</div>
 			</CardContent>
@@ -588,7 +590,7 @@
 						<span>{summary.api_connected ? (t('p4_live_api_connected')) : summary.mode === 'not_configured' ? (t('p4_not_configured')) : (t('p4_sandbox_mode'))}</span>
 					</h3>
 					<p class="text-[11px] text-slate-400 mt-0.5">
-						{t('p4_dhaka')} ৳{summary.dhaka_charge || 60} • {t('p4_outside')} ৳{summary.outside_dhaka_charge || 120}
+						{t('p4_dhaka')} {formatCurrency(summary.dhaka_charge || 60, country.current)} • {t('p4_outside')} {formatCurrency(summary.outside_dhaka_charge || 120, country.current)}
 					</p>
 				</div>
 			</CardContent>
@@ -739,10 +741,10 @@
 								<!-- COD & Charge -->
 								<Table.Cell class="text-xs">
 									<div class="font-bold text-slate-900 dark:text-white">
-										৳{Math.round((c.cod_amount || 0) / 100).toLocaleString()}
+										{formatCurrency(Math.round((c.cod_amount || 0) / 100), country.current)}
 									</div>
 									<div class="text-[11px] text-slate-400">
-										{t('p4_charge')}: ৳{Math.round((c.courier_charge || 0) / 100).toLocaleString()}
+										{t('p4_charge')}: {formatCurrency(Math.round((c.courier_charge || 0) / 100), country.current)}
 									</div>
 								</Table.Cell>
 
@@ -861,7 +863,7 @@
 						>
 							{#each eligibleOrders as o}
 								<option value={o.id}>
-									{o.order_number || o.id.slice(0, 8)} — {o.customer_name} ({o.customer_phone || 'N/A'}) — ৳{Math.round(o.total_amount)} [{o.status}]
+									{o.order_number || o.id.slice(0, 8)} — {o.customer_name} ({o.customer_phone || 'N/A'}) — {formatCurrency(Math.round(o.total_amount), country.current)} [{o.status}]
 								</option>
 							{/each}
 						</select>
