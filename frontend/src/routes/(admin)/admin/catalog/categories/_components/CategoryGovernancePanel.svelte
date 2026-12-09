@@ -332,7 +332,7 @@
       mode: "read_only",
       title: "Admin Controlled (Merchant Read-Only)",
       desc:
-        "Merchants cannot create or modify any category. They can only assign dishes/products to categories created by Admin.",
+        "Merchants cannot create or modify any category. They can only assign items to categories created by Admin.",
       tag: "Strict Lock",
       icon: Lock,
       accent: "amber",

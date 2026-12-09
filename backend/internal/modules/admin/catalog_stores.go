@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/middleware"
 	"github.com/kazi/delivery-platform/internal/models"
+	"github.com/kazi/delivery-platform/internal/modules/restaurant"
 	"github.com/kazi/delivery-platform/internal/shared/catalogcfg"
 	"gorm.io/gorm"
 )
@@ -94,8 +95,18 @@ func (r *adminRepo) GetGlobalCategories(ctx context.Context) ([]GlobalCategoryIt
 			COALESCE(mc.is_featured, false) AS is_featured,
 			mc.vertical,
 			mc.country_id,
+			COALESCE(ctry.code, '') AS country_code,
+			mc.vertical_id,
+			COALESCE(v.name, '') AS vertical_name,
+			mc.service_id,
+			COALESCE(sv.name, '') AS service_name,
+			COALESCE(mc.allow_merchant_subcategories, true) AS allow_merchant_subcategories,
+			COALESCE(mc.is_locked_by_admin, true) AS is_locked_by_admin,
 			COALESCE(cnt.store_count, 0) AS store_count
 		FROM merchant_categories mc
+		LEFT JOIN countries ctry ON ctry.id = mc.country_id
+		LEFT JOIN verticals v ON v.id = mc.vertical_id
+		LEFT JOIN services sv ON sv.id = mc.service_id
 		LEFT JOIN (
 			SELECT mcm.category_id, COUNT(DISTINCT m.id) AS store_count
 			FROM merchant_category_map mcm
@@ -225,8 +236,18 @@ func (r *adminRepo) GetGlobalCategoryByID(ctx context.Context, id uuid.UUID) (*G
 			COALESCE(mc.is_featured, false) AS is_featured,
 			mc.vertical,
 			mc.country_id,
+			COALESCE(ctry.code, '') AS country_code,
+			mc.vertical_id,
+			COALESCE(v.name, '') AS vertical_name,
+			mc.service_id,
+			COALESCE(sv.name, '') AS service_name,
+			COALESCE(mc.allow_merchant_subcategories, true) AS allow_merchant_subcategories,
+			COALESCE(mc.is_locked_by_admin, true) AS is_locked_by_admin,
 			COALESCE(cnt.store_count, 0) AS store_count
 		FROM merchant_categories mc
+		LEFT JOIN countries ctry ON ctry.id = mc.country_id
+		LEFT JOIN verticals v ON v.id = mc.vertical_id
+		LEFT JOIN services sv ON sv.id = mc.service_id
 		LEFT JOIN (
 			SELECT mcm.category_id, COUNT(DISTINCT m.id) AS store_count
 			FROM merchant_category_map mcm
@@ -287,22 +308,34 @@ func (r *adminRepo) CreateGlobalCategory(ctx context.Context, req *GlobalCategor
 	if err != nil {
 		return nil, err
 	}
+	allowSubs := true
+	if req.AllowMerchantSubcategories != nil {
+		allowSubs = *req.AllowMerchantSubcategories
+	}
+	lockedByAdmin := true
+	if req.IsLockedByAdmin != nil {
+		lockedByAdmin = *req.IsLockedByAdmin
+	}
 	cat := &models.MerchantCategory{
-		ID:            uuid.New(),
-		Name:          strings.TrimSpace(req.Name),
-		NameBn:        nullIfEmptyString(req.NameBn),
-		Slug:          slug,
-		ParentID:      req.ParentID,
-		IconURL:       nullIfEmptyString(req.IconURL),
-		CoverURL:      nullIfEmptyString(req.CoverURL),
-		Description:   nullIfEmptyString(req.Description),
-		DescriptionBn: nullIfEmptyString(req.DescriptionBn),
-		ColorHex:      nullIfEmptyString(req.ColorHex),
-		SortOrder:     req.SortOrder,
-		IsActive:      req.IsActive,
-		IsFeatured:    req.IsFeatured,
-		Vertical:      vertical,
-		CountryID:     normalizeScopeCountryID(req.Scope, req.CountryID, nil),
+		ID:                         uuid.New(),
+		Name:                       strings.TrimSpace(req.Name),
+		NameBn:                     nullIfEmptyString(req.NameBn),
+		Slug:                       slug,
+		ParentID:                   req.ParentID,
+		IconURL:                    nullIfEmptyString(req.IconURL),
+		CoverURL:                   nullIfEmptyString(req.CoverURL),
+		Description:                nullIfEmptyString(req.Description),
+		DescriptionBn:              nullIfEmptyString(req.DescriptionBn),
+		ColorHex:                   nullIfEmptyString(req.ColorHex),
+		SortOrder:                  req.SortOrder,
+		IsActive:                   req.IsActive,
+		IsFeatured:                 req.IsFeatured,
+		Vertical:                   vertical,
+		VerticalID:                 req.VerticalID,
+		ServiceID:                  req.ServiceID,
+		CountryID:                  normalizeScopeCountryID(req.Scope, req.CountryID, nil),
+		AllowMerchantSubcategories: allowSubs,
+		IsLockedByAdmin:            lockedByAdmin,
 	}
 	if err := r.db.WithContext(ctx).Create(cat).Error; err != nil {
 		return nil, err
@@ -334,6 +367,8 @@ func (r *adminRepo) UpdateGlobalCategory(ctx context.Context, id uuid.UUID, req 
 		"name_bn":        nullIfEmptyString(req.NameBn),
 		"slug":           slug,
 		"vertical":       vertical,
+		"vertical_id":    req.VerticalID,
+		"service_id":     req.ServiceID,
 		"parent_id":      req.ParentID,
 		"icon_url":       nullIfEmptyString(req.IconURL),
 		"cover_url":      nullIfEmptyString(req.CoverURL),
@@ -344,6 +379,12 @@ func (r *adminRepo) UpdateGlobalCategory(ctx context.Context, id uuid.UUID, req 
 		"is_active":      req.IsActive,
 		"is_featured":    req.IsFeatured,
 		"country_id":     normalizeScopeCountryID(req.Scope, req.CountryID, existing.CountryID),
+	}
+	if req.AllowMerchantSubcategories != nil {
+		updates["allow_merchant_subcategories"] = *req.AllowMerchantSubcategories
+	}
+	if req.IsLockedByAdmin != nil {
+		updates["is_locked_by_admin"] = *req.IsLockedByAdmin
 	}
 	if err := r.db.WithContext(ctx).Model(&models.MerchantCategory{}).Where("id = ?", id).Updates(updates).Error; err != nil {
 		return nil, err
@@ -846,6 +887,7 @@ func (r *adminRepo) CreateStore(ctx context.Context, ownerID uuid.UUID, req *Adm
 	if err != nil {
 		return nil, err
 	}
+	_ = restaurant.SyncMasterCategoriesForMerchant(ctx, r.db, newID)
 	return r.GetStoreByID(ctx, newID)
 }
 
@@ -942,6 +984,7 @@ func (r *adminRepo) UpdateStore(ctx context.Context, id uuid.UUID, req *AdminSto
 	if err != nil {
 		return nil, err
 	}
+	_ = restaurant.SyncMasterCategoriesForMerchant(ctx, r.db, id)
 	return r.GetStoreByID(ctx, id)
 }
 

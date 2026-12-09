@@ -11,7 +11,7 @@ import (
 
 type PromotionRepository interface {
 	GetCouponByCode(ctx context.Context, code string) (*models.Coupon, error)
-	GetActiveCoupons(ctx context.Context, limit, offset int) ([]models.Coupon, int64, error)
+	GetActiveCoupons(ctx context.Context, countryID, zoneID *uuid.UUID, limit, offset int) ([]models.Coupon, int64, error)
 	GetUserCouponUsageCount(ctx context.Context, couponID, userID uuid.UUID) (int64, error)
 	CreateCouponUsage(ctx context.Context, usage *models.CouponUsage) error
 	IncrementCouponUsedCount(ctx context.Context, couponID uuid.UUID) error
@@ -38,7 +38,7 @@ func (r *promotionRepository) GetCouponByCode(ctx context.Context, code string) 
 	return &coupon, nil
 }
 
-func (r *promotionRepository) GetActiveCoupons(ctx context.Context, limit, offset int) ([]models.Coupon, int64, error) {
+func (r *promotionRepository) GetActiveCoupons(ctx context.Context, countryID, zoneID *uuid.UUID, limit, offset int) ([]models.Coupon, int64, error) {
 	if limit <= 0 {
 		limit = 20
 	}
@@ -48,6 +48,14 @@ func (r *promotionRepository) GetActiveCoupons(ctx context.Context, limit, offse
 
 	query := r.db.WithContext(ctx).Model(&models.Coupon{}).
 		Where("is_active = ? AND starts_at <= ? AND expires_at >= ?", true, now, now)
+	// A coupon with no country_id is global (platform-wide); one with a country_id only ever
+	// shows to callers resolved to that same country -- never leaked across borders.
+	if countryID != nil {
+		query = query.Where("country_id IS NULL OR country_id = ?", *countryID)
+	}
+	if zoneID != nil {
+		query = query.Where("zone_id IS NULL OR zone_id = ?", *zoneID)
+	}
 
 	if err := query.Count(&total).Error; err != nil {
 		return nil, 0, err

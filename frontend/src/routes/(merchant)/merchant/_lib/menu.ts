@@ -104,6 +104,8 @@ interface RawCategory {
 	is_active?: boolean;
 	created_by_role?: string;
 	is_locked_by_admin?: boolean;
+	master_category_id?: string | null;
+	allow_merchant_subcategories?: boolean;
 	products?: RawProduct[];
 	items?: RawProduct[];
 }
@@ -147,6 +149,8 @@ export interface MenuCategory {
 	is_active?: boolean;
 	created_by_role?: string;
 	is_locked_by_admin?: boolean;
+	master_category_id?: string | null;
+	allow_merchant_subcategories?: boolean;
 	children?: MenuCategory[];
 	items: MenuItem[];
 }
@@ -163,6 +167,8 @@ export interface CategoryTreeItem {
 	is_active: boolean;
 	created_by_role?: string;
 	is_locked_by_admin?: boolean;
+	master_category_id?: string | null;
+	allow_merchant_subcategories?: boolean;
 	children?: CategoryTreeItem[];
 }
 

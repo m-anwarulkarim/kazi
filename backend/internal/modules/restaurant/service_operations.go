@@ -222,8 +222,17 @@ func (s *restaurantService) CreateMerchantCategory(ctx context.Context, merchant
 		return nil, restoFixUserErrCode(http.StatusForbidden, "root_category_restricted", "Only admins can create root categories. Please select a parent root category to create a subcategory under it.")
 	}
 	if !isRoot {
+		if !pol.CanCreateSub {
+			return nil, restoFixUserErrCode(http.StatusForbidden, "subcategory_restricted", "Creating sub-categories is disabled for this store by admin policy.")
+		}
 		if err := s.repo.ValidateCategoryOwnership(ctx, merchantID, *req.ParentID); err != nil {
 			return nil, restoFixUserErrCode(http.StatusBadRequest, "invalid_parent", "The selected parent category is invalid.")
+		}
+		var parentCat models.ProductCategory
+		if err := s.db.WithContext(ctx).Select("id, allow_merchant_subcategories").Where("id = ? AND merchant_id = ?", *req.ParentID, merchantID).First(&parentCat).Error; err == nil {
+			if !parentCat.AllowMerchantSubcategories {
+				return nil, restoFixUserErrCode(http.StatusForbidden, "subcategories_disabled", "Admin has disabled merchant sub-categories under this category")
+			}
 		}
 	}
 	slugBase := strings.TrimSpace(req.Slug)

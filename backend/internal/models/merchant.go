@@ -116,9 +116,11 @@ type MerchantCategory struct {
 	// Discovery-taxonomy scoping (also covers cuisines: migration 000116 made this
 	// table double as the master Cuisine catalog, referenced from product_cuisines).
 	// NULL country_id = global across all countries.
-	VerticalID *uuid.UUID `gorm:"type:uuid" json:"vertical_id,omitempty"`
-	ServiceID  *uuid.UUID `gorm:"type:uuid" json:"service_id,omitempty"`
-	CountryID  *uuid.UUID `gorm:"type:uuid" json:"country_id,omitempty"`
+	VerticalID                 *uuid.UUID `gorm:"type:uuid" json:"vertical_id,omitempty"`
+	ServiceID                  *uuid.UUID `gorm:"type:uuid" json:"service_id,omitempty"`
+	CountryID                  *uuid.UUID `gorm:"type:uuid" json:"country_id,omitempty"`
+	AllowMerchantSubcategories bool       `gorm:"not null;default:true;column:allow_merchant_subcategories" json:"allow_merchant_subcategories"`
+	IsLockedByAdmin            bool       `gorm:"not null;default:true;column:is_locked_by_admin" json:"is_locked_by_admin"`
 
 	VerticalRef *Vertical `gorm:"foreignKey:VerticalID" json:"vertical_ref,omitempty"`
 	ServiceRef  *Service  `gorm:"foreignKey:ServiceID" json:"service_ref,omitempty"`
@@ -137,9 +139,11 @@ type ProductCategory struct {
 	IconURL         *string    `gorm:"size:500" json:"icon_url,omitempty"`
 	SortOrder       int        `gorm:"default:0" json:"sort_order"`
 	IsActive        bool       `gorm:"default:true" json:"is_active"`
-	CreatedByRole   string     `gorm:"size:20;default:'merchant';column:created_by_role" json:"created_by_role"`
-	IsLockedByAdmin bool       `gorm:"default:false;column:is_locked_by_admin" json:"is_locked_by_admin"`
-	Schedule        JSON       `gorm:"type:jsonb" json:"schedule,omitempty"`
+	CreatedByRole              string     `gorm:"size:20;default:'merchant';column:created_by_role" json:"created_by_role"`
+	IsLockedByAdmin            bool       `gorm:"default:false;column:is_locked_by_admin" json:"is_locked_by_admin"`
+	MasterCategoryID           *uuid.UUID `gorm:"type:uuid;column:master_category_id" json:"master_category_id,omitempty"`
+	AllowMerchantSubcategories bool       `gorm:"not null;default:true;column:allow_merchant_subcategories" json:"allow_merchant_subcategories"`
+	Schedule                   JSON       `gorm:"type:jsonb" json:"schedule,omitempty"`
 
 	Children []ProductCategory `gorm:"foreignKey:ParentID" json:"children,omitempty"`
 	Products []Product         `gorm:"foreignKey:CategoryID" json:"products,omitempty"`

@@ -437,6 +437,13 @@ func (s *restaurantService) ReviewMerchantOnboarding(ctx context.Context, review
 		if err := s.repo.ApproveMerchantOnboarding(ctx, appID, reviewerID, req.Force, req.Reason); err != nil {
 			return err
 		}
+		if app.UserID != uuid.Nil {
+			var approvedMerchantID uuid.UUID
+			_ = s.db.WithContext(ctx).Raw(`SELECT id FROM merchants WHERE user_id = ? AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 1`, app.UserID).Scan(&approvedMerchantID).Error
+			if approvedMerchantID != uuid.Nil {
+				_ = SyncMasterCategoriesForMerchant(ctx, s.db, approvedMerchantID)
+			}
+		}
 		if s.rdb != nil && app.UserID != uuid.Nil {
 			_ = s.rdb.Del(ctx, "auth:profile:"+app.UserID.String()).Err()
 		}

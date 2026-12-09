@@ -10,6 +10,8 @@ export interface CategoryItem {
   is_active: boolean;
   created_by_role?: string;
   is_locked_by_admin?: boolean;
+  master_category_id?: string | null;
+  allow_merchant_subcategories?: boolean;
   children?: CategoryItem[];
   products?: Array<{ id: string; name: string }>;
   merchant?: {
@@ -35,6 +37,13 @@ export interface GlobalCategoryItem {
   vertical?: string;
   /** null/omitted = Global (visible in every country); set = scoped to one country. */
   country_id?: string | null;
+  country_code?: string;
+  vertical_id?: string | null;
+  vertical_name?: string;
+  service_id?: string | null;
+  service_name?: string;
+  allow_merchant_subcategories?: boolean;
+  is_locked_by_admin?: boolean;
   sort_order: number;
   is_active: boolean;
   store_count: number;

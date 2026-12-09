@@ -22,7 +22,7 @@
 		Trash2,
 		MoreVertical,
 		Search,
-		UtensilsCrossed,
+		Package,
 		ChevronRight,
 		ChevronDown,
 		CornerDownRight,
@@ -31,6 +31,7 @@
 		GitBranch,
 		Lock,
 		ShieldCheck,
+		Globe,
 		ArrowUp,
 		ArrowDown,
 		ChevronsUpDown,
@@ -38,6 +39,7 @@
 		X,
 		AlertTriangle
 	} from 'lucide-svelte';
+	import { merchantStore } from '../../_lib/merchant.svelte';
 	import MenuTabs from '../../_components/MenuTabs.svelte';
 	import {
 		fetchMenu,
@@ -54,6 +56,9 @@
 	let categories = $state<MenuCategory[]>([]);
 	let categoryTree = $state<CategoryTreeItem[]>([]);
 	let policy = $state<MerchantCategoryPolicy>({ ...DEFAULT_MERCHANT_CATEGORY_POLICY });
+	let terminology = $derived(merchantStore.terminology);
+	let itemPluralLower = $derived(terminology.itemPlural.toLowerCase());
+	let itemSingularShort = $derived(terminology.itemSingular.includes('/') ? 'Item' : terminology.itemSingular);
 	let loading = $state(true);
 	let deletingId = $state<string | null>(null);
 	let reorderingId = $state<string | null>(null);
@@ -116,6 +121,8 @@
 				is_active: node.is_active ?? true,
 				created_by_role: node.created_by_role,
 				is_locked_by_admin: node.is_locked_by_admin ?? false,
+				master_category_id: node.master_category_id ?? null,
+				allow_merchant_subcategories: node.allow_merchant_subcategories ?? true,
 				items: existing?.items ?? []
 			};
 			const children = node.children ?? [];
@@ -392,7 +399,7 @@
 					Category structure is admin-controlled (View-only mode)
 				</p>
 				<p class="text-amber-800/90 dark:text-amber-200/90 mt-0.5">
-					Creating or editing categories is currently disabled, but you can still add new items directly using the <strong>"+ Dish"</strong> button next to any category.
+					Creating or editing categories is currently disabled, but you can still add new items directly using the <strong>"+ {itemSingularShort}"</strong> button next to any category.
 				</p>
 			</div>
 		</div>
@@ -441,10 +448,10 @@
 				class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-3.5 flex items-center gap-3 shadow-2xs"
 			>
 				<div class="w-9 h-9 rounded-xl bg-amber-50 dark:bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
-					<UtensilsCrossed class="w-4 h-4" />
+					<Package class="w-4 h-4" />
 				</div>
 				<div>
-					<p class="text-[11px] font-bold text-slate-500 dark:text-slate-400">Total Linked Dishes</p>
+					<p class="text-[11px] font-bold text-slate-500 dark:text-slate-400">Total Linked {terminology.itemPlural}</p>
 					<p class="text-lg font-black text-slate-900 dark:text-slate-100">{formatNumber(totalDishes)}</p>
 				</div>
 			</div>
@@ -551,7 +558,7 @@
 						<th class="{th} w-28">Order</th>
 						<th class={th}>Category Tree</th>
 						<th class="{th} w-32">Status</th>
-						<th class="{th} w-36">Dishes</th>
+						<th class="{th} w-36">{terminology.itemPlural}</th>
 						<th class="{th} text-right w-56">Quick Actions</th>
 					</tr>
 				</thead>
@@ -566,7 +573,7 @@
 									</div>
 									<div>
 										<p class="font-bold text-slate-900 dark:text-slate-100">{uncategorized.name}</p>
-										<p class="text-[11px] text-slate-400">Dishes not yet assigned to a category</p>
+										<p class="text-[11px] text-slate-400">{terminology.itemPlural} not yet assigned to a category</p>
 									</div>
 								</div>
 							</td>
@@ -578,8 +585,8 @@
 									href="/merchant/menu?category={uncategorized.id}"
 									class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-violet-100 dark:border-violet-500/30 bg-violet-50 dark:bg-violet-500/15 text-[#5B4DFF] dark:text-indigo-300 text-xs font-bold font-mono hover:bg-violet-100"
 								>
-									<UtensilsCrossed class="w-3 h-3" />
-									{formatNumber(uncategorized.items.length)} dishes
+									<Package class="w-3 h-3" />
+									{formatNumber(uncategorized.items.length)} {itemPluralLower}
 								</a>
 							</td>
 							<td class="{td} text-right">
@@ -701,6 +708,16 @@
 												</span>
 											{/if}
 
+											{#if cat.master_category_id}
+												<span
+													class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-md bg-sky-50 dark:bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-200/80 dark:border-sky-500/30"
+													title="Auto-synced Master Category from Admin"
+												>
+													<Globe class="w-2.5 h-2.5" />
+													<span>Master</span>
+												</span>
+											{/if}
+
 											{#if row.isProtected}
 												<span
 													class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-200/80 dark:border-amber-500/30"
@@ -744,22 +761,22 @@
 								</button>
 							</td>
 
-							<!-- Dish Count -->
+							<!-- Item Count -->
 							<td class={td}>
 								<a
 									href="/merchant/menu?category={cat.id}"
 									class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-violet-100 dark:border-violet-500/30 bg-violet-50 dark:bg-violet-500/15 text-[#5B4DFF] dark:text-indigo-300 text-xs font-bold font-mono hover:bg-violet-100 transition-colors"
-									title="View dishes in this category"
+									title="View {itemPluralLower} in this category"
 								>
-									<UtensilsCrossed class="w-3 h-3" />
-									{formatNumber(row.itemCount)} dishes
+									<Package class="w-3 h-3" />
+									{formatNumber(row.itemCount)} {itemPluralLower}
 								</a>
 							</td>
 
 							<!-- Actions -->
 							<td class="{td} text-right">
 								<div class="inline-flex items-center justify-end gap-1.5">
-									{#if policy.can_create_subcategory}
+									{#if policy.can_create_subcategory && cat.allow_merchant_subcategories !== false}
 										<button
 											type="button"
 											onclick={() => goto(`/merchant/menu/categories/new?parent=${cat.id}`)}
@@ -775,10 +792,10 @@
 										type="button"
 										onclick={() => goto(`/merchant/menu/new?category=${cat.id}`)}
 										class="inline-flex items-center gap-1 px-2.5 h-8 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 text-[11px] font-bold cursor-pointer transition-colors"
-										title="Add a new dish to this category"
+										title="{terminology.addItemLabel} to this category"
 									>
 										<Plus class="w-3.5 h-3.5" />
-										<span>Dish</span>
+										<span>{itemSingularShort}</span>
 									</button>
 
 									{#if !row.isProtected}
@@ -796,7 +813,7 @@
 												>
 													<Pencil class="w-3.5 h-3.5" /> Edit
 												</DropdownMenu.Item>
-												{#if policy.can_create_subcategory}
+												{#if policy.can_create_subcategory && cat.allow_merchant_subcategories !== false}
 													<DropdownMenu.Item
 														onSelect={() => goto(`/merchant/menu/categories/new?parent=${cat.id}`)}
 													>
@@ -806,7 +823,7 @@
 												<DropdownMenu.Item
 													onSelect={() => goto(`/merchant/menu/new?category=${cat.id}`)}
 												>
-													<Plus class="w-3.5 h-3.5" /> Add Dish
+													<Plus class="w-3.5 h-3.5" /> {terminology.addItemLabel}
 												</DropdownMenu.Item>
 												<DropdownMenu.Separator />
 												<DropdownMenu.Item
@@ -853,7 +870,7 @@
 					{/if}
 					{#if deleteTarget.itemCount > 0}
 						<p class="rounded-xl bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30 p-2.5 text-amber-800 dark:text-amber-200 font-semibold">
-							The {formatNumber(deleteTarget.itemCount)} dishes in this category will not be deleted — they will safely remain under "Uncategorized Items".
+							The {formatNumber(deleteTarget.itemCount)} {itemPluralLower} in this category will not be deleted — they will safely remain under "Uncategorized Items".
 						</p>
 					{/if}
 				{/if}

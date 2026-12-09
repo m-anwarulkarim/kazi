@@ -106,7 +106,7 @@
 				Category creation is currently disabled
 			</p>
 			<p class="text-xs text-slate-600 dark:text-slate-300">
-				Per admin policy, this store's category structure is managed by the admin. You can still add dishes to existing categories.
+				Per admin policy, this store's category structure is managed by the admin. You can still add items to existing categories.
 			</p>
 			<Button
 				size="sm"

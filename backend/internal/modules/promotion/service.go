@@ -12,9 +12,9 @@ import (
 )
 
 type PromotionService interface {
-	ValidateCoupon(ctx context.Context, userID uuid.UUID, req *ValidateCouponRequest) (*ValidateCouponResponse, error)
-	ApplyCoupon(ctx context.Context, userID uuid.UUID, req *ApplyCouponRequest) (*models.CouponUsage, error)
-	GetActiveCoupons(ctx context.Context, limit, offset int) ([]models.Coupon, int64, error)
+	ValidateCoupon(ctx context.Context, userID uuid.UUID, countryID *uuid.UUID, req *ValidateCouponRequest) (*ValidateCouponResponse, error)
+	ApplyCoupon(ctx context.Context, userID uuid.UUID, countryID *uuid.UUID, req *ApplyCouponRequest) (*models.CouponUsage, error)
+	GetActiveCoupons(ctx context.Context, countryID, zoneID *uuid.UUID, limit, offset int) ([]models.Coupon, int64, error)
 	GetActiveFlashSales(ctx context.Context) ([]models.FlashSale, error)
 }
 
@@ -27,10 +27,16 @@ func NewPromotionService(repo PromotionRepository, db *gorm.DB) PromotionService
 	return &promotionService{repo: repo, db: db}
 }
 
-func (s *promotionService) ValidateCoupon(ctx context.Context, userID uuid.UUID, req *ValidateCouponRequest) (*ValidateCouponResponse, error) {
+func (s *promotionService) ValidateCoupon(ctx context.Context, userID uuid.UUID, countryID *uuid.UUID, req *ValidateCouponRequest) (*ValidateCouponResponse, error) {
 	coupon, err := s.repo.GetCouponByCode(ctx, req.Code)
 	if err != nil {
 		return nil, errors.New("Coupon not found")
+	}
+
+	// A coupon scoped to one country can never be validated or redeemed by a caller resolved to
+	// a different country, even if they somehow learned the code -- no cross-country leakage.
+	if coupon.CountryID != nil && countryID != nil && *coupon.CountryID != *countryID {
+		return nil, errors.New("This coupon is not available in your country")
 	}
 
 	now := time.Now()
@@ -124,12 +130,12 @@ func (s *promotionService) calculateDiscount(ctx context.Context, coupon *models
 	return discount
 }
 
-func (s *promotionService) ApplyCoupon(ctx context.Context, userID uuid.UUID, req *ApplyCouponRequest) (*models.CouponUsage, error) {
+func (s *promotionService) ApplyCoupon(ctx context.Context, userID uuid.UUID, countryID *uuid.UUID, req *ApplyCouponRequest) (*models.CouponUsage, error) {
 	validateReq := &ValidateCouponRequest{
 		Code:        req.Code,
 		OrderAmount: req.OrderAmount,
 	}
-	result, err := s.ValidateCoupon(ctx, userID, validateReq)
+	result, err := s.ValidateCoupon(ctx, userID, countryID, validateReq)
 	if err != nil {
 		return nil, err
 	}
@@ -172,8 +178,8 @@ func (s *promotionService) ApplyCoupon(ctx context.Context, userID uuid.UUID, re
 	return usage, nil
 }
 
-func (s *promotionService) GetActiveCoupons(ctx context.Context, limit, offset int) ([]models.Coupon, int64, error) {
-	return s.repo.GetActiveCoupons(ctx, limit, offset)
+func (s *promotionService) GetActiveCoupons(ctx context.Context, countryID, zoneID *uuid.UUID, limit, offset int) ([]models.Coupon, int64, error) {
+	return s.repo.GetActiveCoupons(ctx, countryID, zoneID, limit, offset)
 }
 
 func (s *promotionService) GetActiveFlashSales(ctx context.Context) ([]models.FlashSale, error) {

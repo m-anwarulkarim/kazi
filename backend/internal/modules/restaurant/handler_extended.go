@@ -639,6 +639,7 @@ func (h *RestaurantHandler) GetMyMenuAll(w http.ResponseWriter, r *http.Request)
 		response.Error(w, http.StatusForbidden, restoFixMsgMerchantNotFound)
 		return
 	}
+	_ = SyncMasterCategoriesForMerchant(r.Context(), h.service.GetDB(), mid)
 	menu, err := h.service.GetMerchantMenuAll(r.Context(), mid)
 	if err != nil {
 		restoFixFail(w, "GetMyMenuAll", err, http.StatusInternalServerError)
@@ -935,6 +936,7 @@ func (h *RestaurantHandler) GetCategoryTree(w http.ResponseWriter, r *http.Reque
 		response.Error(w, http.StatusForbidden, restoFixMsgMerchantNotFound)
 		return
 	}
+	_ = SyncMasterCategoriesForMerchant(r.Context(), h.service.GetDB(), mid)
 	tree, err := h.service.GetCategoryTree(r.Context(), mid)
 	if err != nil {
 		restoFixFail(w, "GetCategoryTree", err, http.StatusInternalServerError)

@@ -16,7 +16,7 @@
   import GlobalCategoriesPanel from "./_components/GlobalCategoriesPanel.svelte";
   import CategoryGovernancePanel from "./_components/CategoryGovernancePanel.svelte";
 
-  let activeTab = $state<ActiveTab>("store");
+  let activeTab = $state<ActiveTab>("global");
 
   let storePanel = $state<ReturnType<typeof StoreCategoriesPanel> | null>(null);
   let globalPanel = $state<ReturnType<typeof GlobalCategoriesPanel> | null>(null);

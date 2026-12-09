@@ -37,28 +37,6 @@
   <button
     type="button"
     role="tab"
-    aria-selected={activeTab === "store"}
-    onclick={() => (activeTab = "store")}
-    class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer {activeTab ===
-    'store'
-      ? 'bg-white dark:bg-slate-800 text-[#5B4DFF] dark:text-indigo-300 shadow-xs ring-1 ring-slate-200/80 dark:ring-slate-700'
-      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'}"
-  >
-    <Layers class="w-4 h-4" />
-    <span>{t('ui_store_menu_categories_tree')}</span>
-    <span
-      class="px-2 py-0.5 rounded-full text-[11px] font-extrabold {activeTab ===
-      'store'
-        ? 'bg-[#5B4DFF]/10 text-[#5B4DFF] dark:bg-indigo-500/20 dark:text-indigo-300'
-        : 'bg-slate-200/80 dark:bg-slate-800 text-slate-600 dark:text-slate-400'}"
-    >
-      {formatNumber(totalCount)}{""}
-    </span>
-  </button>
-
-  <button
-    type="button"
-    role="tab"
     aria-selected={activeTab === "global"}
     onclick={() => (activeTab = "global")}
     class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer {activeTab ===
@@ -67,7 +45,7 @@
       : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'}"
   >
     <Globe class="w-4 h-4" />
-    <span>{t('ui_global_homepage_categories')}</span>
+    <span>Master Categories (Global)</span>
     <span
       class="px-2 py-0.5 rounded-full text-[11px] font-extrabold {activeTab ===
       'global'
@@ -75,6 +53,28 @@
         : 'bg-slate-200/80 dark:bg-slate-800 text-slate-600 dark:text-slate-400'}"
     >
       {formatNumber(globalTotalCount)}{""}
+    </span>
+  </button>
+
+  <button
+    type="button"
+    role="tab"
+    aria-selected={activeTab === "store"}
+    onclick={() => (activeTab = "store")}
+    class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer {activeTab ===
+    'store'
+      ? 'bg-white dark:bg-slate-800 text-[#5B4DFF] dark:text-indigo-300 shadow-xs ring-1 ring-slate-200/80 dark:ring-slate-700'
+      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'}"
+  >
+    <Layers class="w-4 h-4" />
+    <span>Store Overrides & Custom</span>
+    <span
+      class="px-2 py-0.5 rounded-full text-[11px] font-extrabold {activeTab ===
+      'store'
+        ? 'bg-[#5B4DFF]/10 text-[#5B4DFF] dark:bg-indigo-500/20 dark:text-indigo-300'
+        : 'bg-slate-200/80 dark:bg-slate-800 text-slate-600 dark:text-slate-400'}"
+    >
+      {formatNumber(totalCount)}{""}
     </span>
   </button>
 
@@ -89,7 +89,7 @@
       : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'}"
   >
     <ShieldCheck class="w-4 h-4" />
-    <span>{t('ui_merchant_permissions_root_governance')}</span>
+    <span>Permissions & Governance</span>
     <span
       class="px-2 py-0.5 rounded-full text-[10px] font-extrabold {activeTab ===
       'governance'

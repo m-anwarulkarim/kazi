@@ -816,10 +816,17 @@ type GlobalCategoryItem struct {
 	IsFeatured    bool       `json:"is_featured"`
 	Vertical      string     `json:"vertical"`
 	// CountryID scopes a platform category/cuisine to one country; nil means Global (visible everywhere).
-	CountryID           *uuid.UUID               `json:"country_id,omitempty"`
-	StoreCount          int64                    `json:"store_count"`
-	SuggestedCategories []CuisineSuggestionInput `gorm:"-" json:"suggested_categories,omitempty"`
-	Children            []GlobalCategoryItem     `gorm:"-" json:"children,omitempty"`
+	CountryID                  *uuid.UUID               `json:"country_id,omitempty"`
+	CountryCode                string                   `json:"country_code,omitempty"`
+	VerticalID                 *uuid.UUID               `json:"vertical_id,omitempty"`
+	VerticalName               string                   `json:"vertical_name,omitempty"`
+	ServiceID                  *uuid.UUID               `json:"service_id,omitempty"`
+	ServiceName                string                   `json:"service_name,omitempty"`
+	AllowMerchantSubcategories bool                     `json:"allow_merchant_subcategories"`
+	IsLockedByAdmin            bool                     `json:"is_locked_by_admin"`
+	StoreCount                 int64                    `json:"store_count"`
+	SuggestedCategories        []CuisineSuggestionInput `gorm:"-" json:"suggested_categories,omitempty"`
+	Children                   []GlobalCategoryItem     `gorm:"-" json:"children,omitempty"`
 }
 
 type GlobalCategoryFormInput struct {
@@ -838,9 +845,13 @@ type GlobalCategoryFormInput struct {
 	Vertical      string     `json:"vertical"`
 	// Scope is "global" (visible in every country) or "country" (CountryID required). Omitted
 	// defaults to "global" for backward compatibility with older clients.
-	Scope               string                   `json:"scope" validate:"omitempty,oneof=global country"`
-	CountryID           *uuid.UUID               `json:"country_id,omitempty"`
-	SuggestedCategories []CuisineSuggestionInput `json:"suggested_categories,omitempty"`
+	Scope                      string                   `json:"scope" validate:"omitempty,oneof=global country"`
+	CountryID                  *uuid.UUID               `json:"country_id,omitempty"`
+	VerticalID                 *uuid.UUID               `json:"vertical_id,omitempty"`
+	ServiceID                  *uuid.UUID               `json:"service_id,omitempty"`
+	AllowMerchantSubcategories *bool                    `json:"allow_merchant_subcategories,omitempty"`
+	IsLockedByAdmin            *bool                    `json:"is_locked_by_admin,omitempty"`
+	SuggestedCategories        []CuisineSuggestionInput `json:"suggested_categories,omitempty"`
 }
 
 func ToPaisa(f float64) int64   { return int64(f * 100) }

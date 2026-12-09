@@ -30,11 +30,30 @@ func (h *PromotionHandler) RegisterRoutes(r chi.Router, authMiddleware func(http
 	})
 }
 
+// geoCountryID returns the caller's resolved country, or nil for a genuine cross-country
+// (super_admin "all") view -- nil means "do not filter by country" everywhere it's passed.
+func geoCountryID(r *http.Request) *uuid.UUID {
+	gc := middleware.GetGeoContext(r)
+	if gc == nil || gc.IsGlobal || gc.CountryID == uuid.Nil {
+		return nil
+	}
+	id := gc.CountryID
+	return &id
+}
+
+func geoZoneID(r *http.Request) *uuid.UUID {
+	gc := middleware.GetGeoContext(r)
+	if gc == nil {
+		return nil
+	}
+	return gc.ZoneID
+}
+
 func (h *PromotionHandler) GetActiveCoupons(w http.ResponseWriter, r *http.Request) {
 	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
 	offset, _ := strconv.Atoi(r.URL.Query().Get("offset"))
 
-	coupons, total, err := h.service.GetActiveCoupons(r.Context(), limit, offset)
+	coupons, total, err := h.service.GetActiveCoupons(r.Context(), geoCountryID(r), geoZoneID(r), limit, offset)
 	if err != nil {
 		response.Error(w, http.StatusInternalServerError, err.Error())
 		return
@@ -69,7 +88,7 @@ func (h *PromotionHandler) ValidateCoupon(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	result, err := h.service.ValidateCoupon(r.Context(), userID, &req)
+	result, err := h.service.ValidateCoupon(r.Context(), userID, geoCountryID(r), &req)
 	if err != nil {
 		response.Error(w, http.StatusBadRequest, err.Error())
 		return
@@ -91,7 +110,7 @@ func (h *PromotionHandler) ApplyCoupon(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	usage, err := h.service.ApplyCoupon(r.Context(), userID, &req)
+	usage, err := h.service.ApplyCoupon(r.Context(), userID, geoCountryID(r), &req)
 	if err != nil {
 		response.Error(w, http.StatusBadRequest, err.Error())
 		return

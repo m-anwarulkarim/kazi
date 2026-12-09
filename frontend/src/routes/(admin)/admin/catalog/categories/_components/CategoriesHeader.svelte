@@ -64,7 +64,16 @@
       </Button>
     </a>
 
-    {#if activeTab === "store"}
+    {#if activeTab === "global"}
+      <Button
+        type="button"
+        onclick={openCreateGlobalModal}
+        class="bg-[#5B4DFF] hover:bg-[#4838F5] text-white rounded-xl h-10 px-4 text-xs font-bold shadow-sm shadow-[#5B4DFF]/30 flex items-center gap-2 cursor-pointer active:scale-95 transition-all"
+      >
+        <Plus class="w-4 h-4" />
+        <span>Create Master Category</span>
+      </Button>
+    {:else if activeTab === "store"}
       <Button
         type="button"
         onclick={openCreateStoreModal}
@@ -72,15 +81,6 @@
       >
         <Plus class="w-4 h-4" />
         <span>{t('ui_new_store_category')}</span>
-      </Button>
-    {:else if activeTab === "global"}
-      <Button
-        type="button"
-        onclick={openCreateGlobalModal}
-        class="bg-[#5B4DFF] hover:bg-[#4838F5] text-white rounded-xl h-10 px-4 text-xs font-bold shadow-sm shadow-[#5B4DFF]/30 flex items-center gap-2 cursor-pointer active:scale-95 transition-all"
-      >
-        <Plus class="w-4 h-4" />
-        <span>{t('ui_new_global_category')}</span>
       </Button>
     {/if}
   </div>
