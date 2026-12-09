@@ -295,53 +295,24 @@
 				</a>
 			{/if}
 
-			<!-- Country Flag & Delivery Location Selector -->
-			<button
-				type="button"
-				onclick={() => {
-					isServicesOpen = false;
-					showLocationModal = true;
-				}}
-				title={userLocation.areaName || (t('select_delivery_location'))}
-				class="inline-flex items-center gap-1 sm:gap-1.5 px-1.5 sm:px-2.5 py-1.5 sm:py-2 rounded-xl hover:bg-slate-100 dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0"
-			>
-				{#if (userLocation.countryCode || country.code) === 'GB'}
-					<span class="w-5 h-3.5 rounded-[3px] overflow-hidden inline-flex items-stretch shrink-0 ring-1 ring-black/10 dark:ring-white/20 relative bg-[#012169]">
-						<svg viewBox="0 0 60 42" class="w-full h-full" xmlns="http://www.w3.org/2000/svg">
-							<rect width="60" height="42" fill="#012169"/>
-							<line x1="0" y1="0" x2="60" y2="42" stroke="white" stroke-width="7"/>
-							<line x1="60" y1="0" x2="0" y2="42" stroke="white" stroke-width="7"/>
-							<line x1="0" y1="0" x2="60" y2="42" stroke="#C8102E" stroke-width="4"/>
-							<line x1="60" y1="0" x2="0" y2="42" stroke="#C8102E" stroke-width="4"/>
-							<rect x="24" y="0" width="12" height="42" fill="white"/>
-							<rect x="0" y="15" width="60" height="12" fill="white"/>
-							<rect x="26" y="0" width="8" height="42" fill="#C8102E"/>
-							<rect x="0" y="17" width="60" height="8" fill="#C8102E"/>
-						</svg>
+			<!-- Delivery Location Selector (hidden on merchant/auth signup routes where CountrySwitcher already handles market selection) -->
+			{#if !page.url.pathname.startsWith('/merchant/register') && !page.url.pathname.startsWith('/merchant/login') && !page.url.pathname.startsWith('/auth/')}
+				<button
+					type="button"
+					onclick={() => {
+						isServicesOpen = false;
+						showLocationModal = true;
+					}}
+					title={userLocation.areaName || (t('select_delivery_location'))}
+					class="inline-flex items-center gap-1 sm:gap-1.5 px-1.5 sm:px-2.5 py-1.5 sm:py-2 rounded-xl hover:bg-slate-100 dark:hover:bg-white/10 transition-colors cursor-pointer shrink-0"
+				>
+					<MapPin class="w-3.5 h-3.5 text-[#5B4DFF] dark:text-[#00EB79] shrink-0" />
+					<span class="hidden 2xl:inline text-xs font-semibold text-slate-700 dark:text-white/90 max-w-[100px] truncate">
+						{userLocation.areaName || (t('select_delivery_location'))}
 					</span>
-				{:else if (userLocation.countryCode || country.code) === 'US'}
-					<span class="w-5 h-3.5 rounded-[3px] overflow-hidden inline-flex items-stretch shrink-0 ring-1 ring-black/10 dark:ring-white/20 relative">
-						<span class="w-[40%] h-full bg-[#3C3B6E] inline-flex items-center justify-center">
-							<span class="w-1 h-1 rounded-full bg-white block"></span>
-						</span>
-						<span class="w-[60%] h-full flex flex-col">
-							<span class="flex-1 bg-[#B22234]"></span>
-							<span class="flex-1 bg-white"></span>
-							<span class="flex-1 bg-[#B22234]"></span>
-							<span class="flex-1 bg-white"></span>
-							<span class="flex-1 bg-[#B22234]"></span>
-						</span>
-					</span>
-				{:else}
-					<span class="w-5 h-3.5 rounded-[3px] overflow-hidden inline-flex items-center justify-center bg-[#006A4E] shrink-0 ring-1 ring-black/10 dark:ring-white/20">
-						<span class="w-2 h-2 rounded-full bg-[#F42A41] -ml-0.5"></span>
-					</span>
-				{/if}
-				<span class="hidden 2xl:inline text-xs font-semibold text-slate-700 dark:text-white/90 max-w-[100px] truncate">
-					{userLocation.areaName || (t('select_delivery_location'))}
-				</span>
-				<ChevronDown class="w-3.5 h-3.5 text-slate-500 dark:text-white/75" />
-			</button>
+					<ChevronDown class="w-3.5 h-3.5 text-slate-500 dark:text-white/75" />
+				</button>
+			{/if}
 
 			<!-- Theme switcher: one button, all themes in a hover/click popover -->
 			<PublicThemeSwitcher class="hidden lg:block" />

@@ -9,10 +9,10 @@
 	}
 	let { class: className = '', variant = 'menu', tone = 'auto' }: Props = $props();
 
-	const labels: Record<string, string> = {
-		BD: 'BD (+880)',
-		GB: 'UK (+44)',
-		US: 'US (+1)'
+	const shortLabels: Record<string, string> = {
+		BD: 'BD',
+		GB: 'UK',
+		US: 'US'
 	};
 
 	let isOpen = $state(false);
@@ -98,7 +98,7 @@
 	>
 		{#if country.loaded}
 			{@render flagBadge(country.code)}
-			<span>{labels[country.code] ?? country.code}</span>
+			<span>{shortLabels[country.code] ?? country.code}</span>
 		{:else}
 			<Globe class="w-3.5 h-3.5 opacity-70" />
 			<span class="inline-block w-14 h-3.5 rounded bg-slate-200 dark:bg-white/10 animate-pulse"></span>
@@ -129,7 +129,7 @@
 					>
 						<span class="inline-flex items-center gap-2">
 							{@render flagBadge(c.code)}
-							<span>{labels[c.code] ?? c.name}</span>
+							<span>{c.name}</span>
 						</span>
 						{#if country.code === c.code}<Check class="w-3.5 h-3.5 shrink-0" aria-hidden="true" />{/if}
 					</button>
