@@ -479,6 +479,7 @@ func main() {
 			finance.NewAdminHandler(db).RegisterAdminRoutes(r, authMiddleware)
 			admin.NewCountriesHandler(db, rdb).RegisterAdminRoutes(r, authMiddleware)
 			admin.NewVerticalsTreeHandler(db).RegisterAdminRoutes(r, authMiddleware)
+			admin.NewClaimableOffersHandler(db).RegisterAdminRoutes(r, authMiddleware)
 			importExportHandler.RegisterAdminRoutes(r, authMiddleware)
 			logisticsHandler.RegisterKidsRideAdminRoutes(r, authMiddleware)
 			groupOrderHandler.RegisterAdminRoutes(r, authMiddleware)
@@ -554,6 +555,10 @@ func main() {
 
 		api.Route("/promotions", func(r chi.Router) {
 			promoHandler.RegisterRoutes(r, authMiddleware)
+		})
+
+		api.Route("/offers", func(r chi.Router) {
+			promotion.NewOffersHandler(db).RegisterRoutes(r, authMiddleware, optionalAuthMiddleware)
 		})
 
 		api.Route("/loyalty", func(r chi.Router) {

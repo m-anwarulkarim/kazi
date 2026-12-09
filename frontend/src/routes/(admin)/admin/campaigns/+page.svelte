@@ -8,6 +8,7 @@
 	import { toast } from 'svelte-sonner';
 	import ConfirmDialog from '../dispatch/_components/ConfirmDialog.svelte';
 	import { i18n, t, formatNumber } from '$lib/i18n';
+	import { country } from '$lib/stores/country.svelte';
 	import {
 		BadgeDollarSign,
 		RefreshCw,
@@ -440,13 +441,13 @@
 			return `${pct}% OFF`;
 		}
 		if (c.type === 'free_delivery') return t('free_delivery');
-		return `BDT ${Math.round((c.value || 0) / 100)} OFF`;
+		return `${country.current.currency_symbol} ${Math.round((c.value || 0) / 100)} OFF`;
 	}
 
 	function formatCampaignValue(c: AdminCampaign): string {
 		const norm = normalizeDiscountType(c.discount_type);
 		if (norm === 'free_delivery') return t('free_delivery');
-		if (norm === 'fixed') return `BDT ${formatNumber(c.discount_value || 0)} OFF`;
+		if (norm === 'fixed') return `${country.current.currency_symbol} ${formatNumber(c.discount_value || 0)} OFF`;
 		return `${formatNumber(c.discount_value || 0)}% OFF`;
 	}
 
@@ -567,7 +568,7 @@
 				</div>
 			</div>
 			<div class="mt-2 text-2xl font-black font-mono text-slate-900 dark:text-white">
-				BDT {formatNumber(totalBudgetBDT)}
+				{country.current.currency_symbol} {formatNumber(totalBudgetBDT)}
 			</div>
 			<p class="text-[10px] text-slate-400 mt-1">
 				{t('ui_across_campaigns', { p0: adminCampaigns.length })}
@@ -744,10 +745,10 @@
 									</div>
 									<div class="text-[10px] text-slate-400 mt-0.5 flex items-center gap-2">
 										{#if camp.min_order > 0}
-											<span>{t('min_26')} BDT {Math.round(camp.min_order / 100)}</span>
+											<span>{t('min_26')} {country.current.currency_symbol} {Math.round(camp.min_order / 100)}</span>
 										{/if}
 										{#if camp.max_discount && camp.max_discount > 0}
-											<span>• {t('max')} BDT {Math.round(camp.max_discount / 100)}</span>
+											<span>• {t('max')} {country.current.currency_symbol} {Math.round(camp.max_discount / 100)}</span>
 										{/if}
 									</div>
 								</Table.Cell>
@@ -769,7 +770,7 @@
 									{/if}
 									{#if camp.budget > 0}
 										<div class="text-[10px] text-slate-400 mt-0.5 font-mono">
-											{t('budget')}: BDT {formatNumber(Math.round(camp.budget / 100))}
+											{t('budget')}: {country.current.currency_symbol} {formatNumber(Math.round(camp.budget / 100))}
 										</div>
 									{/if}
 								</Table.Cell>
@@ -911,10 +912,10 @@
 									</div>
 									<div class="text-[10px] text-slate-400 mt-0.5 flex items-center gap-1.5">
 										{#if coupon.min_order_amount}
-											<span>{t('min_order_30')} BDT {Math.round(coupon.min_order_amount / 100)}</span>
+											<span>{t('min_order_30')} {country.current.currency_symbol} {Math.round(coupon.min_order_amount / 100)}</span>
 										{/if}
 										{#if coupon.max_discount}
-											<span>• {t('max')} BDT {Math.round(coupon.max_discount / 100)}</span>
+											<span>• {t('max')} {country.current.currency_symbol} {Math.round(coupon.max_discount / 100)}</span>
 										{/if}
 									</div>
 								</Table.Cell>
@@ -1017,13 +1018,13 @@
 								{campForm.discount_type === 'free_delivery'
 									? t('free_delivery')
 									: campForm.discount_type === 'fixed'
-										? `BDT ${campForm.discount_value || 0} OFF`
+										? `${country.current.currency_symbol} ${campForm.discount_value || 0} OFF`
 										: `${campForm.discount_value || 0}% OFF`}
 							</span>
 						</p>
 						<p class="text-[10px] text-slate-500 dark:text-slate-400">
-							{#if campForm.min_order_bdt > 0}{t('ui_min_order')} BDT {campForm.min_order_bdt}{/if}
-							{#if campForm.discount_type === 'percentage' && campForm.max_discount_bdt > 0} · {t('ui_up_to_2')} BDT {campForm.max_discount_bdt}{/if}
+							{#if campForm.min_order_bdt > 0}{t('ui_min_order')} {country.current.currency_symbol} {campForm.min_order_bdt}{/if}
+							{#if campForm.discount_type === 'percentage' && campForm.max_discount_bdt > 0} · {t('ui_up_to_2')} {country.current.currency_symbol} {campForm.max_discount_bdt}{/if}
 						</p>
 					</div>
 					<span class="font-mono font-black text-xs px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 text-[#5B4DFF] border border-[#5B4DFF]/30 shrink-0">
@@ -1094,7 +1095,7 @@
 					<div class="grid grid-cols-3 gap-2">
 						{#each [
 							{ k: 'percentage', label: 'Percentage (%)', icon: Percent },
-							{ k: 'fixed', label: 'Flat Amount (BDT)', icon: Tag },
+							{ k: 'fixed', label: `Flat Amount (${country.current.currency_code})`, icon: Tag },
 							{ k: 'free_delivery', label: 'Free Delivery', icon: Truck }
 						] as opt (opt.k)}
 							{@const Icon = opt.icon}

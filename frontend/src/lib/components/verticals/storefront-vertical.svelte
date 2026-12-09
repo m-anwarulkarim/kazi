@@ -15,6 +15,7 @@
 	import SmartProductImage from '$lib/components/shared/SmartProductImage.svelte';
 	import ScopedCatalogue from '$lib/components/home/scoped-catalogue.svelte';
 	import OutOfZoneState from '$lib/components/shared/OutOfZoneState.svelte';
+	import PromoClaimStrip from '$lib/components/shared/PromoClaimStrip.svelte';
 	import { toast } from 'svelte-sonner';
 	import {
 		Zap,
@@ -483,6 +484,10 @@
 			</div>
 		{/if}
 	</div>
+
+	{#if userLocation.isServiceable !== false}
+		<PromoClaimStrip verticalSlug={vertical} />
+	{/if}
 
 	{#if userLocation.isServiceable === false}
 		<OutOfZoneState />

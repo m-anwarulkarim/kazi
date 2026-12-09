@@ -13,7 +13,7 @@
   import DiscoverySectionRow, { type DiscoveryItem } from "$lib/components/food/discovery-section-row.svelte";
   import TrendingRestaurantsRow from "$lib/components/food/trending-restaurants-row.svelte";
   import RestaurantCardsGrid from "$lib/components/food/restaurant-cards-grid.svelte";
-  import AutoSlidingAdRow from "./_components/AutoSlidingAdRow.svelte";
+  import PromoClaimStrip from "$lib/components/shared/PromoClaimStrip.svelte";
   import { trackBehavior } from "$lib/utils/personalization";
   import { userLocation } from "$lib/stores/location.svelte";
   import { country } from "$lib/stores/country.svelte";
@@ -1216,6 +1216,11 @@
       />
     {/if}
 
+    <!-- ========================================== -->
+    <!-- 2.3b COUPON STRIP + CLAIMABLE OFFER BANNER -->
+    <!-- ========================================== -->
+    <PromoClaimStrip verticalSlug="food_delivery" />
+
     {#if !isMartMode && discoverySettings.enable_favourite_brands && discoveryFavouriteBrands.length > 0}
       <DiscoverySectionRow
         title={t('ui_top_10_favourite_brands')}
@@ -1245,7 +1250,6 @@
     <!-- 7. RAPPI RESTAURANT CARDS GRID             -->
     <!-- ========================================== -->
     {#if !isMartMode}
-      <AutoSlidingAdRow />
       <div class="flex justify-end">
         <a href="/food/nearby" class="text-sm font-bold text-primary hover:underline">{t('ui_see_all_stores_near_you')} →</a>
       </div>

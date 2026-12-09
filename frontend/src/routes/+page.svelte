@@ -9,6 +9,7 @@
 	import { resolveServiceImage } from '$lib/data/service-images';
 	import ServicesMarquee from '$lib/components/home/services-marquee.svelte';
 	import HomeStoreRail from '$lib/components/home/home-store-rail.svelte';
+import PromoClaimStrip from '$lib/components/shared/PromoClaimStrip.svelte';
 	import HomeAdSlot from '$lib/components/home/home-ad-slot.svelte';
 	import OutOfZoneState from '$lib/components/shared/OutOfZoneState.svelte';
 	import PartChain from '$lib/components/discovery/part-chain.svelte';
@@ -371,6 +372,15 @@
 		<section class="mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
 			<OutOfZoneState />
 		</section>
+	{/if}
+
+	<!-- ========================================================= -->
+	<!-- 1c. COUPON STRIP + CLAIMABLE OFFER BANNER                  -->
+	<!-- ========================================================= -->
+	{#if userLocation.isServiceable !== false}
+		<div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+			<PromoClaimStrip />
+		</div>
 	{/if}
 
 	<!-- ========================================================= -->

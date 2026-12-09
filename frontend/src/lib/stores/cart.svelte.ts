@@ -1,4 +1,6 @@
 import { pixel } from '$lib/utils/pixel';
+import { api, ApiError } from '$lib/api';
+import { toast } from 'svelte-sonner';
 
 export interface CartAddon {
 	id: string;
@@ -323,6 +325,43 @@ class CartStore {
 		this.couponCode = code;
 		this.discountAmount = discount;
 		this.persist();
+	}
+
+	/**
+	 * Entry point for "Use" on a coupon pill in <PromoClaimStrip /> or the /offers hub. Persists
+	 * the code onto the cart either way; if the cart already has items it validates the coupon
+	 * immediately against the current itemsTotal so the discount shows right away, otherwise it
+	 * just saves the code as pending -- the checkout quote already sends `couponCode` with every
+	 * request, so it is picked up automatically the moment items get added.
+	 */
+	async applyCouponCode(code: string, meta?: { merchantId?: string }): Promise<void> {
+		const normalized = code.trim().toUpperCase();
+		if (!normalized) return;
+
+		if (this.items.length === 0) {
+			this.couponCode = normalized;
+			this.persist();
+			toast.info(`Coupon ${normalized} saved — it will apply automatically at checkout`);
+			return;
+		}
+
+		try {
+			const res = await api.post<{ discount_amount: number; final_amount: number }>(
+				'/promotions/coupons/validate',
+				{
+					code: normalized,
+					order_amount: Math.round(this.itemsTotal),
+					...(meta?.merchantId ? { merchant_id: meta.merchantId } : {})
+				}
+			);
+			this.couponCode = normalized;
+			this.discountAmount = res.data?.discount_amount ?? 0;
+			this.persist();
+			toast.success(`Coupon ${normalized} applied!`);
+		} catch (e) {
+			const msg = e instanceof ApiError ? e.message : 'Could not apply this coupon';
+			toast.error(msg);
+		}
 	}
 
 	removeCoupon() {
