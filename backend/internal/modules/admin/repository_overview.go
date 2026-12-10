@@ -3,10 +3,13 @@ package admin
 import (
 	"context"
 	"fmt"
-	"github.com/kazi/delivery-platform/internal/models"
-	"github.com/kazi/delivery-platform/internal/modules/finance"
 	"strings"
 	"time"
+
+	"github.com/google/uuid"
+	"github.com/kazi/delivery-platform/internal/models"
+	"github.com/kazi/delivery-platform/internal/modules/finance"
+	"gorm.io/gorm"
 )
 
 func formatPctChange(current, previous float64) (string, bool) {
@@ -42,30 +45,95 @@ func resolveRangeBounds(rangeFilter string) (time.Time, time.Time) {
 	}
 }
 
-func (r *adminRepo) GetOverviewData(ctx context.Context) (*AdminOverviewResponse, error) {
-	resp := &AdminOverviewResponse{}
-	now := time.Now()
+func (r *adminRepo) platformEarningsForCountry(ctx context.Context, countryID uuid.UUID, from, to time.Time) (int64, error) {
+	fromUTC := from.UTC()
+	toUTC := to.UTC()
+	lo := time.Date(fromUTC.Year(), fromUTC.Month(), fromUTC.Day(), 0, 0, 0, 0, time.UTC)
+	hi := time.Date(toUTC.Year(), toUTC.Month(), toUTC.Day(), 0, 0, 0, 0, time.UTC).AddDate(0, 0, 1)
+
+	var journal, legacy int64
+	if err := r.db.WithContext(ctx).Raw(`
+		SELECT COALESCE(SUM(CASE
+			WHEN fl.account IN ('platform_revenue_commission','platform_revenue_fees','platform_revenue_payout_fees')
+			     THEN (CASE WHEN fl.direction = 'C' THEN fl.amount ELSE -fl.amount END)
+			WHEN fl.account IN ('platform_subsidy','platform_promo_expense')
+			     THEN (CASE WHEN fl.direction = 'D' THEN -fl.amount ELSE fl.amount END)
+			ELSE 0 END), 0)::bigint
+		FROM fin_journal_lines fl
+		JOIN orders o ON o.id = fl.order_id
+		LEFT JOIN merchants m ON m.id = o.merchant_id
+		WHERE fl.period_date >= ? AND fl.period_date < ?
+		  AND COALESCE(o.country_id, m.country_id) = ?`,
+		lo, hi, countryID).Scan(&journal).Error; err != nil {
+		return 0, err
+	}
+	if err := r.db.WithContext(ctx).Raw(`
+		SELECT COALESCE(SUM(l.commission_amt), 0)::bigint
+		FROM merchant_commission_ledger l
+		JOIN orders o ON o.id = l.order_id
+		LEFT JOIN merchants m ON m.id = o.merchant_id
+		WHERE l.created_at >= ? AND l.created_at < ?
+		  AND COALESCE(o.country_id, m.country_id) = ?
+		  AND NOT EXISTS (SELECT 1 FROM fin_journal_entries e WHERE e.idempotency_key = 'order_settle:' || l.order_id::text)`,
+		lo, hi, countryID).Scan(&legacy).Error; err != nil {
+		return 0, err
+	}
+	return journal + legacy, nil
+}
+
+func (r *adminRepo) GetOverviewData(ctx context.Context, scope OverviewScope) (*AdminOverviewResponse, error) {
+	currCode := strings.ToUpper(strings.TrimSpace(scope.CurrencyCode))
+	if currCode == "" {
+		currCode = "USD"
+	}
+	tzName := strings.TrimSpace(scope.Timezone)
+	if tzName == "" {
+		tzName = "UTC"
+	}
+	loc, err := time.LoadLocation(tzName)
+	if err != nil || loc == nil {
+		loc = time.UTC
+		tzName = "UTC"
+	}
+
+	resp := &AdminOverviewResponse{
+		CurrencyCode:   currCode,
+		CurrencySymbol: scope.CurrencySymbol,
+		Timezone:       tzName,
+	}
+
+	now := time.Now().In(loc)
+	todayStart := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, loc)
 	last7Start := now.AddDate(0, 0, -7)
 	prev7Start := now.AddDate(0, 0, -14)
 
+	orderBase := func() *gorm.DB {
+		tx := r.db.WithContext(ctx).Table("orders")
+		if scope.CountryID != nil {
+			tx = tx.Joins("LEFT JOIN merchants m ON m.id = orders.merchant_id").
+				Where("COALESCE(orders.country_id, m.country_id) = ?", *scope.CountryID)
+		}
+		return tx
+	}
+
 	var totalRevPaisa, revLast7, revPrev7 int64
-	r.db.WithContext(ctx).Model(&models.Order{}).
-		Where("status NOT IN ('cancelled', 'refunded')").
-		Select("COALESCE(SUM(total_amount), 0)").
+	orderBase().
+		Where("orders.status NOT IN ('cancelled', 'refunded')").
+		Select("COALESCE(SUM(orders.total_amount), 0)").
 		Scan(&totalRevPaisa)
-	r.db.WithContext(ctx).Model(&models.Order{}).
-		Where("status NOT IN ('cancelled', 'refunded') AND created_at >= ?", last7Start).
-		Select("COALESCE(SUM(total_amount), 0)").
+	orderBase().
+		Where("orders.status NOT IN ('cancelled', 'refunded') AND orders.created_at >= ?", last7Start).
+		Select("COALESCE(SUM(orders.total_amount), 0)").
 		Scan(&revLast7)
-	r.db.WithContext(ctx).Model(&models.Order{}).
-		Where("status NOT IN ('cancelled', 'refunded') AND created_at >= ? AND created_at < ?", prev7Start, last7Start).
-		Select("COALESCE(SUM(total_amount), 0)").
+	orderBase().
+		Where("orders.status NOT IN ('cancelled', 'refunded') AND orders.created_at >= ? AND orders.created_at < ?", prev7Start, last7Start).
+		Select("COALESCE(SUM(orders.total_amount), 0)").
 		Scan(&revPrev7)
 
 	totalRev := FromPaisa(totalRevPaisa)
 	revChangeText, revPositive := formatPctChange(float64(revLast7), float64(revPrev7))
 	resp.TotalRevenue = MetricStat{
-		Value:      fmt.Sprintf("BDT %.0f", totalRev),
+		Value:      fmt.Sprintf("%s %.0f", currCode, totalRev),
 		Label:      "Total Sales (GMV)",
 		ChangeText: revChangeText,
 		IsPositive: revPositive,
@@ -75,25 +143,39 @@ func (r *adminRepo) GetOverviewData(ctx context.Context) (*AdminOverviewResponse
 	// Real platform earnings from the finance journal (commission + fees - subsidies - promos),
 	// plus the commission ledger for orders that pre-date the journal. No flat-rate estimate.
 	nowUTC := time.Now().UTC()
-	commissionPaisa, _ := finance.PlatformEarnings(ctx, r.db, time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC), nowUTC)
-	commLast7, _ := finance.PlatformEarnings(ctx, r.db, last7Start, nowUTC)
-	commPrev7, _ := finance.PlatformEarnings(ctx, r.db, prev7Start, last7Start.AddDate(0, 0, -1))
+	var commissionPaisa, commLast7, commPrev7 int64
+	if scope.CountryID != nil {
+		commissionPaisa, _ = r.platformEarningsForCountry(ctx, *scope.CountryID, time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC), nowUTC)
+		commLast7, _ = r.platformEarningsForCountry(ctx, *scope.CountryID, last7Start, nowUTC)
+		commPrev7, _ = r.platformEarningsForCountry(ctx, *scope.CountryID, prev7Start, last7Start.AddDate(0, 0, -1))
+	} else {
+		commissionPaisa, _ = finance.PlatformEarnings(ctx, r.db, time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC), nowUTC)
+		commLast7, _ = finance.PlatformEarnings(ctx, r.db, last7Start, nowUTC)
+		commPrev7, _ = finance.PlatformEarnings(ctx, r.db, prev7Start, last7Start.AddDate(0, 0, -1))
+	}
 
 	commission := FromPaisa(commissionPaisa)
 	commChangeText, commPositive := formatPctChange(float64(commLast7), float64(commPrev7))
 	resp.PlatformCommission = MetricStat{
-		Value:      fmt.Sprintf("BDT %.0f", commission),
+		Value:      fmt.Sprintf("%s %.0f", currCode, commission),
 		Label:      "Platform Commission",
 		ChangeText: commChangeText,
 		IsPositive: commPositive,
 		RawNumber:  commission,
 	}
 
+	merchantBase := func() *gorm.DB {
+		tx := r.db.WithContext(ctx).Model(&models.Merchant{})
+		if scope.CountryID != nil {
+			tx = tx.Where("country_id = ?", *scope.CountryID)
+		}
+		return tx
+	}
 	var storeCount, newStoresLast7 int64
-	r.db.WithContext(ctx).Model(&models.Merchant{}).
+	merchantBase().
 		Where("status = 'active'").
 		Count(&storeCount)
-	r.db.WithContext(ctx).Model(&models.Merchant{}).
+	merchantBase().
 		Where("status = 'active' AND created_at >= ?", last7Start).
 		Count(&newStoresLast7)
 
@@ -106,11 +188,18 @@ func (r *adminRepo) GetOverviewData(ctx context.Context) (*AdminOverviewResponse
 		RawNumber:  float64(storeCount),
 	}
 
+	driverBase := func() *gorm.DB {
+		tx := r.db.WithContext(ctx).Model(&models.Driver{})
+		if scope.CountryID != nil {
+			tx = tx.Where("country_id = ?", *scope.CountryID)
+		}
+		return tx
+	}
 	var activeDriverCount, totalVerifiedDrivers int64
-	r.db.WithContext(ctx).Model(&models.Driver{}).
+	driverBase().
 		Where("status IN ('online', 'busy')").
 		Count(&activeDriverCount)
-	r.db.WithContext(ctx).Model(&models.Driver{}).
+	driverBase().
 		Where("is_verified = true").
 		Count(&totalVerifiedDrivers)
 
@@ -123,19 +212,28 @@ func (r *adminRepo) GetOverviewData(ctx context.Context) (*AdminOverviewResponse
 	}
 	resp.OnlineRiders = resp.OnlineDrivers
 
-	todayStart := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
+	consignmentBase := func() *gorm.DB {
+		tx := r.db.WithContext(ctx).Table("courier_consignments")
+		if scope.CountryID != nil {
+			tx = tx.Joins("JOIN orders o ON o.id = courier_consignments.order_id").
+				Joins("LEFT JOIN merchants m ON m.id = o.merchant_id").
+				Where("COALESCE(o.country_id, m.country_id) = ?", *scope.CountryID)
+		}
+		return tx
+	}
+
 	var todayBookings, inTransit, deliveredToday int64
 	var netCODPaisa, deliveredChargesPaisa int64
 
-	r.db.WithContext(ctx).Model(&CourierConsignment{}).
-		Where("created_at >= ?", todayStart).Count(&todayBookings)
-	r.db.WithContext(ctx).Model(&CourierConsignment{}).
-		Where("courier_status IN ('in_transit', 'picked_up', 'placed')").Count(&inTransit)
-	r.db.WithContext(ctx).Model(&CourierConsignment{}).
-		Where("courier_status = 'delivered' AND updated_at >= ?", todayStart).Count(&deliveredToday)
-	r.db.WithContext(ctx).Model(&CourierConsignment{}).
-		Where("courier_status = 'delivered'").
-		Select("COALESCE(SUM(cod_amount), 0), COALESCE(SUM(courier_charge), 0)").
+	consignmentBase().
+		Where("courier_consignments.created_at >= ?", todayStart).Count(&todayBookings)
+	consignmentBase().
+		Where("courier_consignments.courier_status IN ('in_transit', 'picked_up', 'placed')").Count(&inTransit)
+	consignmentBase().
+		Where("courier_consignments.courier_status = 'delivered' AND courier_consignments.updated_at >= ?", todayStart).Count(&deliveredToday)
+	consignmentBase().
+		Where("courier_consignments.courier_status = 'delivered'").
+		Select("COALESCE(SUM(courier_consignments.cod_amount), 0), COALESCE(SUM(courier_consignments.courier_charge), 0)").
 		Row().Scan(&netCODPaisa, &deliveredChargesPaisa)
 
 	availableBalPaisa := netCODPaisa - deliveredChargesPaisa
@@ -146,8 +244,8 @@ func (r *adminRepo) GetOverviewData(ctx context.Context) (*AdminOverviewResponse
 	lastSyncedAt, _ := r.GetSetting(ctx, "courier:last_synced_at")
 	if lastSyncedAt == "" {
 		var latestConsignment CourierConsignment
-		if err := r.db.WithContext(ctx).Order("updated_at DESC").First(&latestConsignment).Error; err == nil {
-			lastSyncedAt = latestConsignment.UpdatedAt.Format("03:04 PM, 02 Jan")
+		if err := consignmentBase().Select("courier_consignments.*").Order("courier_consignments.updated_at DESC").First(&latestConsignment).Error; err == nil {
+			lastSyncedAt = latestConsignment.UpdatedAt.In(loc).Format("03:04 PM, 02 Jan")
 		}
 	}
 
@@ -203,9 +301,9 @@ func (r *adminRepo) GetOverviewData(ctx context.Context) (*AdminOverviewResponse
 
 		var daySalesPaisa int64
 		var dayOrders int64
-		r.db.WithContext(ctx).Model(&models.Order{}).
-			Where("created_at >= ? AND created_at < ? AND status NOT IN ('cancelled', 'refunded')", start, end).
-			Select("COALESCE(SUM(total_amount), 0) as day_sales, COUNT(*) as day_orders").
+		orderBase().
+			Where("orders.created_at >= ? AND orders.created_at < ? AND orders.status NOT IN ('cancelled', 'refunded')", start, end).
+			Select("COALESCE(SUM(orders.total_amount), 0) as day_sales, COUNT(*) as day_orders").
 			Row().Scan(&daySalesPaisa, &dayOrders)
 
 		trend = append(trend, DailySalesPoint{
@@ -223,17 +321,17 @@ func (r *adminRepo) GetOverviewData(ctx context.Context) (*AdminOverviewResponse
 		Where  string
 	}
 	statuses := []statusDef{
-		{"pending", "#3B82F6", "status IN ('pending', 'confirmed')"},
-		{"preparing", "#8B5CF6", "status = 'preparing'"},
-		{"ready", "#F59E0B", "status = 'ready'"},
-		{"on_the_way", "#06B6D4", "status IN ('picked_up', 'on_the_way', 'assigned')"},
-		{"delivered", "#10B981", "status = 'delivered'"},
-		{"cancelled", "#EF4444", "status IN ('cancelled', 'refunded')"},
+		{"pending", "#3B82F6", "orders.status IN ('pending', 'confirmed')"},
+		{"preparing", "#8B5CF6", "orders.status = 'preparing'"},
+		{"ready", "#F59E0B", "orders.status = 'ready'"},
+		{"on_the_way", "#06B6D4", "orders.status IN ('picked_up', 'on_the_way', 'assigned')"},
+		{"delivered", "#10B981", "orders.status = 'delivered'"},
+		{"cancelled", "#EF4444", "orders.status IN ('cancelled', 'refunded')"},
 	}
 
 	for _, s := range statuses {
 		var cnt int64
-		r.db.WithContext(ctx).Model(&models.Order{}).Where(s.Where).Count(&cnt)
+		orderBase().Where(s.Where).Count(&cnt)
 		resp.StatusBreakdown = append(resp.StatusBreakdown, StatusCount{
 			Status: s.Status,
 			Count:  cnt,
@@ -245,9 +343,11 @@ func (r *adminRepo) GetOverviewData(ctx context.Context) (*AdminOverviewResponse
 		Joins("JOIN users ON users.id = orders.user_id").
 		Joins("LEFT JOIN merchants ON merchants.id = orders.merchant_id").
 		Joins("LEFT JOIN drivers ON drivers.id = orders.driver_id").
-		Joins("LEFT JOIN users du ON du.id = drivers.user_id").
-		Order("orders.created_at DESC").
-		Limit(10)
+		Joins("LEFT JOIN users du ON du.id = drivers.user_id")
+	if scope.CountryID != nil {
+		baseTx = baseTx.Where("COALESCE(orders.country_id, merchants.country_id) = ?", *scope.CountryID)
+	}
+	baseTx = baseTx.Order("orders.created_at DESC").Limit(10)
 	orders, err := r.fetchOrderItemsWithDetails(ctx, baseTx)
 	if err == nil {
 		resp.RecentOrders = orders

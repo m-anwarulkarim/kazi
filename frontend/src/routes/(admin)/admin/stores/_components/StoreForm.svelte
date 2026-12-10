@@ -278,7 +278,7 @@
             type="text"
             required
             bind:value={businessName}
-            placeholder="e.g. Kazi Biryani House"
+            placeholder="e.g. Fresh Market or Bistro"
             class="w-full h-10 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white placeholder:text-slate-400 text-sm focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]"
           />
         </div>
@@ -448,7 +448,7 @@
               value={fullAddress}
               oninput={(e) => handleAddressInput((e.currentTarget as HTMLInputElement).value)}
               onblur={() => setTimeout(() => (showAddrDropdown = false), 180)}
-              placeholder="Enter address (e.g. Gulshan Avenue, Dhaka)..."
+              placeholder="Enter full street address..."
               autocomplete="off"
               class="w-full h-10 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white placeholder:text-slate-400 text-sm focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]"
             />
@@ -497,7 +497,7 @@
             type="number"
             step="0.000001"
             bind:value={latitude}
-            placeholder="23.8103"
+            placeholder={String(country.current.default_lat)}
             class="w-full h-10 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white placeholder:text-slate-400 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]"
           />
         </div>
@@ -514,7 +514,7 @@
             type="number"
             step="0.000001"
             bind:value={longitude}
-            placeholder="90.4125"
+            placeholder={String(country.current.default_lng)}
             class="w-full h-10 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white placeholder:text-slate-400 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]"
           />
         </div>

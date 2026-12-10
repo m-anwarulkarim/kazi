@@ -1,5 +1,7 @@
 import en from './locales/en/index.js';
 import type { CurrencyRateInfo, Locale, TranslationKey } from './types.js';
+import { country } from '$lib/stores/country.svelte';
+import { resolveActiveTimezone } from '$lib/utils/country-time';
 
 export type { CurrencyRateInfo, Locale, TranslationKey, TranslationCatalog, PartialTranslationCatalog } from './types.js';
 
@@ -17,7 +19,7 @@ class I18nEngine {
 	currentLocale = $state<Locale>('en');
 	// Currency is an independent axis from language/locale
 	currentCurrency = $state<string>('BDT');
-	currentTimezone = $state<string>('Asia/Dhaka');
+	currentTimezone = $state<string>('');
 	fxRates = $state<Record<string, CurrencyRateInfo>>({
 		BDT: { currency: 'BDT', name: 'Bangladeshi Taka', symbol: '৳', rate_from_bdt: 1.0, vat_pct: 5, commission_pct: 15, country_code: 'BD' },
 		USD: { currency: 'USD', name: 'US Dollar', symbol: '$', rate_from_bdt: 0.0084, vat_pct: 8.25, commission_pct: 18, country_code: 'US' },
@@ -104,13 +106,70 @@ class I18nEngine {
 	}
 
 	get timezone(): string {
-		return this.currentTimezone;
+		const isAll = country.isGlobalView || (country.code || '').toUpperCase() === 'ALL';
+		const countryTz = !isAll ? country.current?.timezone : '';
+		return resolveActiveTimezone(countryTz || this.currentTimezone || undefined);
 	}
 
 	setTimezone(tz: string) {
 		this.currentTimezone = tz;
 		if (typeof window !== 'undefined' && typeof localStorage !== 'undefined') {
 			localStorage.setItem('kazi_timezone', tz);
+		}
+	}
+
+	formatDate(input: Date | string | number | null | undefined, options?: Intl.DateTimeFormatOptions): string {
+		if (!input) return '';
+		const d = input instanceof Date ? input : new Date(input);
+		if (Number.isNaN(d.getTime())) return '';
+		const timeZone = this.timezone;
+		try {
+			return d.toLocaleDateString(this.intlLocale, {
+				year: 'numeric',
+				month: 'short',
+				day: '2-digit',
+				...options,
+				timeZone
+			});
+		} catch {
+			return d.toLocaleDateString(this.intlLocale, options);
+		}
+	}
+
+	formatTime(input: Date | string | number | null | undefined, options?: Intl.DateTimeFormatOptions): string {
+		if (!input) return '';
+		const d = input instanceof Date ? input : new Date(input);
+		if (Number.isNaN(d.getTime())) return '';
+		const timeZone = this.timezone;
+		try {
+			return d.toLocaleTimeString(this.intlLocale, {
+				hour: '2-digit',
+				minute: '2-digit',
+				...options,
+				timeZone
+			});
+		} catch {
+			return d.toLocaleTimeString(this.intlLocale, options);
+		}
+	}
+
+	formatDateTime(input: Date | string | number | null | undefined, options?: Intl.DateTimeFormatOptions): string {
+		if (!input) return '';
+		const d = input instanceof Date ? input : new Date(input);
+		if (Number.isNaN(d.getTime())) return '';
+		const timeZone = this.timezone;
+		try {
+			return d.toLocaleString(this.intlLocale, {
+				year: 'numeric',
+				month: 'short',
+				day: '2-digit',
+				hour: '2-digit',
+				minute: '2-digit',
+				...options,
+				timeZone
+			});
+		} catch {
+			return d.toLocaleString(this.intlLocale, options);
 		}
 	}
 
@@ -230,9 +289,16 @@ class I18nEngine {
 	// `fxRates`. For new country-aware code (no FX conversion, just the active country's own
 	// currency/symbol), prefer `formatCurrency()` from `$lib/utils/formatters`.
 	formatPrice(amount: number | string, sourceCurrency?: string): string {
-		const targetCur = this.currentCurrency.toUpperCase();
-		const sourceCur = (sourceCurrency || 'BDT').toUpperCase();
-		const symbol = this.fxRates[targetCur]?.symbol ?? I18nEngine.CURRENCY_SYMBOLS[targetCur] ?? targetCur;
+		const isAll = country.isGlobalView || (country.code || '').toUpperCase() === 'ALL';
+		const rawTarget = (this.currentCurrency || (!isAll ? country.currencyCode : '') || 'BDT').toUpperCase();
+		const targetCur = !rawTarget || rawTarget === 'ALL' ? 'BDT' : rawTarget;
+		const rawSource = (sourceCurrency || 'BDT').toUpperCase();
+		const sourceCur = !rawSource || rawSource === 'ALL' ? 'BDT' : rawSource;
+		const symbol =
+			this.fxRates[targetCur]?.symbol ||
+			I18nEngine.CURRENCY_SYMBOLS[targetCur] ||
+			(country.currencyCode === targetCur ? country.currencySymbol : '') ||
+			targetCur;
 		let numeric = typeof amount === 'number' ? amount : parseFloat(String(amount).replace(/[^0-9.-]/g, ''));
 		if (!Number.isFinite(numeric)) {
 			return `${symbol}${this.formatNumber(amount)}`;
@@ -297,4 +363,10 @@ export const toggleLocale = () => i18n.toggleLocale();
 export const setCurrency = (currency: string) => i18n.setCurrency(currency);
 export const getTimezone = () => i18n.timezone;
 export const setTimezone = (tz: string) => i18n.setTimezone(tz);
+export const formatDate = (input: Date | string | number | null | undefined, options?: Intl.DateTimeFormatOptions) =>
+	i18n.formatDate(input, options);
+export const formatTime = (input: Date | string | number | null | undefined, options?: Intl.DateTimeFormatOptions) =>
+	i18n.formatTime(input, options);
+export const formatDateTime = (input: Date | string | number | null | undefined, options?: Intl.DateTimeFormatOptions) =>
+	i18n.formatDateTime(input, options);
 export const getIntlLocale = () => i18n.intlLocale;

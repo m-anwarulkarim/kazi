@@ -1,6 +1,7 @@
 package platform
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -42,7 +43,7 @@ func (h *Handler) RegisterScheduledAndGroupRoutes(api chi.Router, authMiddleware
 
 // ── Scheduled Orders ────────────────────────────────────────────────────────
 
-func computeNextRunAt(scheduleTime string) (time.Time, error) {
+func computeNextRunAt(ctx context.Context, scheduleTime string) (time.Time, error) {
 	parts := strings.Split(strings.TrimSpace(scheduleTime), ":")
 	if len(parts) != 2 {
 		return time.Time{}, fmt.Errorf("schedule_time must be HH:MM")
@@ -52,7 +53,7 @@ func computeNextRunAt(scheduleTime string) (time.Time, error) {
 	if err1 != nil || err2 != nil || hh < 0 || hh > 23 || mm < 0 || mm > 59 {
 		return time.Time{}, fmt.Errorf("invalid schedule_time %q", scheduleTime)
 	}
-	loc := dhakaLocation()
+	loc := requestLocation(ctx)
 	now := time.Now().In(loc)
 	candidate := time.Date(now.Year(), now.Month(), now.Day(), hh, mm, 0, 0, loc)
 	if !candidate.After(now) {
@@ -152,7 +153,7 @@ func (h *Handler) CreateScheduledOrder(w http.ResponseWriter, r *http.Request) {
 		response.Error(w, http.StatusBadRequest, "Delivery address is required")
 		return
 	}
-	nextRun, err := computeNextRunAt(req.ScheduleTime)
+	nextRun, err := computeNextRunAt(r.Context(), req.ScheduleTime)
 	if err != nil {
 		response.Error(w, http.StatusBadRequest, err.Error())
 		return
@@ -215,7 +216,7 @@ func (h *Handler) ToggleScheduledOrder(w http.ResponseWriter, r *http.Request) {
 		nextStatus = "active"
 	}
 	if nextStatus == "active" {
-		nextRun, _ := computeNextRunAt(cur.ScheduleTime)
+		nextRun, _ := computeNextRunAt(r.Context(), cur.ScheduleTime)
 		err = h.db.WithContext(r.Context()).Exec(`UPDATE scheduled_orders SET status = 'active', next_run_at = ?, updated_at = now() WHERE id = ? AND user_id = ?`, nextRun, id, userID).Error
 	} else {
 		err = h.db.WithContext(r.Context()).Exec(`UPDATE scheduled_orders SET status = 'paused', updated_at = now() WHERE id = ? AND user_id = ?`, id, userID).Error

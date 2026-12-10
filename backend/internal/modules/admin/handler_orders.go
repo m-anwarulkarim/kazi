@@ -10,6 +10,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
+	"github.com/kazi/delivery-platform/internal/middleware"
 	"github.com/kazi/delivery-platform/internal/modules/order"
 	"github.com/kazi/delivery-platform/internal/shared/response"
 	"github.com/kazi/delivery-platform/internal/shared/validator"
@@ -25,7 +26,61 @@ var validOrderFilterStatuses = map[string]bool{
 }
 
 func (h *AdminHandler) GetOverview(w http.ResponseWriter, r *http.Request) {
-	data, err := h.service.GetOverview(r.Context())
+	scope := OverviewScope{
+		CurrencyCode:   "USD",
+		CurrencySymbol: "$",
+		Timezone:       "UTC",
+	}
+
+	if gc := middleware.GetGeoContext(r); gc != nil && !gc.IsGlobal && gc.CountryID != uuid.Nil {
+		cid := gc.CountryID
+		scope.CountryID = &cid
+		scope.CountryCode = gc.CountryCode
+
+		if db := h.service.GetDB(); db != nil {
+			var row struct {
+				Code           string `gorm:"column:code"`
+				CurrencyCode   string `gorm:"column:currency_code"`
+				CurrencySymbol string `gorm:"column:currency_symbol"`
+				Timezone       string `gorm:"column:timezone"`
+			}
+			err := db.WithContext(r.Context()).Raw(`
+				SELECT code,
+				       COALESCE(NULLIF(currency_code, ''), NULLIF(currency, ''), 'USD') AS currency_code,
+				       COALESCE(currency_symbol, '') AS currency_symbol,
+				       COALESCE(NULLIF(timezone, ''), 'UTC') AS timezone
+				FROM countries
+				WHERE id = ?`, cid).Scan(&row).Error
+			if err == nil && row.Code != "" {
+				scope.CountryCode = row.Code
+				scope.CurrencyCode = strings.ToUpper(strings.TrimSpace(row.CurrencyCode))
+				scope.CurrencySymbol = strings.TrimSpace(row.CurrencySymbol)
+				scope.Timezone = strings.TrimSpace(row.Timezone)
+			}
+		}
+
+		if scope.CurrencyCode == "" && gc.Country != nil {
+			if cur := strings.ToUpper(strings.TrimSpace(gc.Country.CurrencyCode)); cur != "" {
+				scope.CurrencyCode = cur
+			} else if cur := strings.ToUpper(strings.TrimSpace(gc.Country.Currency)); cur != "" {
+				scope.CurrencyCode = cur
+			}
+		}
+		if scope.CurrencySymbol == "" && gc.Country != nil {
+			scope.CurrencySymbol = strings.TrimSpace(gc.Country.CurrencySymbol)
+		}
+		if scope.Timezone == "" && gc.Country != nil && gc.Country.Timezone != nil {
+			scope.Timezone = strings.TrimSpace(*gc.Country.Timezone)
+		}
+		if scope.CurrencyCode == "" {
+			scope.CurrencyCode = "USD"
+		}
+		if scope.Timezone == "" {
+			scope.Timezone = "UTC"
+		}
+	}
+
+	data, err := h.service.GetOverview(r.Context(), scope)
 	if err != nil {
 		response.Error(w, http.StatusInternalServerError, "Failed to load admin overview", err.Error())
 		return
@@ -44,6 +99,10 @@ func (h *AdminHandler) GetOrders(w http.ResponseWriter, r *http.Request) {
 		DateFrom:      qs.Get("date_from"),
 		DateTo:        qs.Get("date_to"),
 		Archived:      qs.Get("archived") == "1" || qs.Get("archived") == "true",
+	}
+	if gc := middleware.GetGeoContext(r); gc != nil && !gc.IsGlobal && gc.CountryID != uuid.Nil {
+		cid := gc.CountryID
+		q.CountryID = &cid
 	}
 	if p, err := strconv.Atoi(qs.Get("page")); err == nil {
 		q.Page = p

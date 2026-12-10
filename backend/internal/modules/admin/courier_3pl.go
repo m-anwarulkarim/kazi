@@ -843,10 +843,11 @@ func (s *adminService) BookSteadfastCourier(ctx context.Context, orderID uuid.UU
 		}
 	}
 
+	currCode := middleware.GetCurrencyCodeFromContext(ctx)
 	s.logAdminAction(
 		ctx,
 		fmt.Sprintf("%s 3PL Booked (%s)", strings.ToUpper(provider), strings.ToUpper(mode)),
-		fmt.Sprintf("Booked %s consignment for %s (Tracking: %s, COD: BDT %.0f, Charge: BDT %.0f)", strings.ToUpper(provider), ordDetail.OrderNumber, trackingCode, FromPaisa(codAmountPaisa), chargeTaka),
+		fmt.Sprintf("Booked %s consignment for %s (Tracking: %s, COD: %s %.0f, Charge: %s %.0f)", strings.ToUpper(provider), ordDetail.OrderNumber, trackingCode, currCode, FromPaisa(codAmountPaisa), currCode, chargeTaka),
 		"COURIER",
 		orderID.String(),
 		strings.ToUpper(provider),
@@ -915,11 +916,12 @@ func (s *adminService) TestCourierConnection(ctx context.Context) (*CourierTestR
 				Providers: providers,
 			}, nil
 		}
+		currCode := middleware.GetCurrencyCodeFromContext(ctx)
 		return &CourierTestResponse{
 			Connected: true,
 			Mode:      "live",
 			Provider:  "steadfast",
-			Message:   fmt.Sprintf("Steadfast Live API connected! Current balance: BDT %.2f", bal),
+			Message:   fmt.Sprintf("Steadfast Live API connected! Current balance: %s %.2f", currCode, bal),
 			Balance:   &bal,
 			LatencyMs: latency,
 			Providers: providers,

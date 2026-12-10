@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { api } from '$lib/api';
 	import { i18n, formatNumber, t } from '$lib/i18n/index.svelte.js';
+	import { country } from '$lib/stores/country.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { toast } from 'svelte-sonner';
@@ -125,8 +126,8 @@
 	let tab = $state<'overview' | 'orders' | 'stores' | 'calls'>('overview');
 	let lastLookupKey = '';
 
-	function formatMoney(paisa: number, currency = 'BDT'): string {
-		return i18n.formatMinorPrice(paisa || 0, currency || 'BDT');
+	function formatMoney(paisa: number, currency = country.current.currency_code): string {
+		return i18n.formatMinorPrice(paisa || 0, currency || country.current.currency_code);
 	}
 
 	function formatDate(iso?: string): string {

@@ -9,9 +9,9 @@
 import { ApiError } from '$lib/api';
 import { i18n, formatNumber, formatPrice, t } from '$lib/i18n/index.svelte.js';
 import { country } from '$lib/stores/country.svelte';
+import { resolveActiveTimezone } from '$lib/utils/country-time';
 
-export const DHAKA_TZ = 'Asia/Dhaka';
-export const getActiveTimezone = () => i18n.timezone;
+export const getActiveTimezone = () => resolveActiveTimezone(i18n.timezone);
 
 /** Inline bilingual picker: `t('accept_job')`. Reactive because it reads `i18n.isBangla`. */
 export function tr(en: string, bn: string): string {
@@ -70,32 +70,32 @@ export function formatPaisa(paisa: unknown, currency?: string): string {
 	return formatMoney(toNum(paisa) / 100, currency);
 }
 
-// ---------------------------------------------------------------- time (Asia/Dhaka)
+// ---------------------------------------------------------------- time (active country timezone)
 
-/** "YYYY-MM-DD" of the given instant in Dhaka. */
+/** "YYYY-MM-DD" of the given instant in the active country's timezone. */
 export function dhakaDateKey(d: Date | string | number = new Date()): string {
-	return new Date(d).toLocaleDateString('en-CA', { timeZone: DHAKA_TZ });
+	return new Date(d).toLocaleDateString('en-CA', { timeZone: resolveActiveTimezone() });
 }
 
-/** "09:41 PM" style clock time in Dhaka, locale-aware digits. */
+/** "09:41 PM" style clock time in the active country's timezone, locale-aware digits. */
 export function formatDhakaTime(iso: string | undefined | null): string {
 	if (!iso) return '';
 	const d = new Date(iso);
 	if (Number.isNaN(d.getTime())) return '';
 	return d.toLocaleTimeString(i18n.isBangla ? 'bn-BD' : 'en-US', {
-		timeZone: DHAKA_TZ,
+		timeZone: resolveActiveTimezone(),
 		hour: '2-digit',
 		minute: '2-digit'
 	});
 }
 
-/** "20 Nov, 09:41 PM" in Dhaka. */
+/** "20 Nov, 09:41 PM" in the active country's timezone. */
 export function formatDhakaDateTime(iso: string | undefined | null): string {
 	if (!iso) return '';
 	const d = new Date(iso);
 	if (Number.isNaN(d.getTime())) return '';
 	return d.toLocaleString(i18n.isBangla ? 'bn-BD' : 'en-US', {
-		timeZone: DHAKA_TZ,
+		timeZone: resolveActiveTimezone(),
 		day: 'numeric',
 		month: 'short',
 		hour: '2-digit',

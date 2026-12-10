@@ -379,10 +379,13 @@ class CountryStore {
 		this.apply();
 	}
 
-	/** Currency follows the country; language is a separate user choice and is left alone. */
+	/** Currency & timezone follow the country; language is a separate user choice and is left alone. */
 	private apply() {
 		i18n.setCurrency(this.currencyCode);
 		i18n.setActiveCountrySymbol(this.currencyCode, this.currencySymbol, this.code);
+		if (!this.isGlobalView && this.current?.timezone) {
+			i18n.setTimezone(this.current.timezone);
+		}
 	}
 }
 

@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import { api, ApiError } from '$lib/api';
 	import { i18n, t } from '$lib/i18n/index.svelte.js';
+	import { resolveActiveTimezone } from '$lib/utils/country-time';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import * as Dialog from '$lib/components/ui/dialog/index.js';
 	import { toast } from 'svelte-sonner';
@@ -53,7 +54,7 @@
 	let busy = $state(false);
 	let date = $state('');
 	let today = $state('');
-	let tz = $state('Asia/Dhaka');
+	let tz = $state(resolveActiveTimezone());
 	let areas = $state<FloorArea[]>([]);
 	let reservations = $state<LiveReservation[]>([]);
 	let counts = $state<Record<string, number>>({});
@@ -95,7 +96,7 @@
 
 	function fmtTime(iso: string): string {
 		try {
-			return new Date(iso).toLocaleTimeString(isBn ? 'bn-BD' : 'en-GB', { hour: '2-digit', minute: '2-digit', timeZone: tz });
+			return new Date(iso).toLocaleTimeString(isBn ? 'bn-BD' : 'en-GB', { hour: '2-digit', minute: '2-digit', timeZone: resolveActiveTimezone(tz) });
 		} catch {
 			return new Date(iso).toLocaleTimeString();
 		}
@@ -130,7 +131,7 @@
 						);
 				}
 				seenPending = new Set(pending.map((r) => r.id));
-				tz = d.timezone || tz;
+				tz = resolveActiveTimezone(d.timezone || tz);
 				holdMin = d.settings?.hold_no_show_min ?? 15;
 				if (!date) {
 					date = d.date;

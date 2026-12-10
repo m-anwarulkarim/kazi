@@ -2,6 +2,8 @@
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
 	import { t, i18n, formatNumber, formatPrice } from '$lib/i18n/index.svelte.js';
+	import { country } from '$lib/stores/country.svelte';
+	import { getGreetingKeyForTimezone, formatTimeInCountryTz } from '$lib/utils/country-time';
 	import { Card, CardHeader, CardTitle } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -24,8 +26,24 @@
 	const dash = new DashboardData();
 	const data = $derived(dash.overview);
 	let syncingCourier = $state(false);
+	let lastCountryCode = $state('');
 
-	onMount(() => dash.start());
+	onMount(() => {
+		lastCountryCode = `${country.code || ''}:${country.isGlobalView ? 'ALL' : ''}`;
+		return dash.start();
+	});
+
+	$effect(() => {
+		const activeKey = `${country.code || ''}:${country.isGlobalView ? 'ALL' : ''}`;
+		if (!lastCountryCode) {
+			lastCountryCode = activeKey;
+			return;
+		}
+		if (activeKey !== lastCountryCode) {
+			lastCountryCode = activeKey;
+			void dash.refresh();
+		}
+	});
 
 	async function syncCourier() {
 		try {
@@ -55,12 +73,10 @@
 		return { text: signed, positive: !signed.startsWith('-') };
 	}
 	const salesSeries = $derived(today.salesSeries);
-	const greetKey = $derived.by(() => {
-		const h = new Date().getHours();
-		return h < 12 ? 'dash_greet_morning' : h < 18 ? 'dash_greet_afternoon' : 'dash_greet_evening';
-	});
+	const activeTz = $derived(country.isGlobalView ? undefined : country.current?.timezone);
+	const greetKey = $derived(getGreetingKeyForTimezone(activeTz));
 	const updatedText = $derived(
-		dash.lastUpdated ? dash.lastUpdated.toLocaleTimeString(i18n.locale === 'bn' ? 'bn-BD' : 'en-US', { hour: '2-digit', minute: '2-digit' }) : ''
+		dash.lastUpdated ? formatTimeInCountryTz(dash.lastUpdated, i18n.locale === 'bn' ? 'bn-BD' : 'en-US', activeTz) : ''
 	);
 	const chartPoints = $derived((data?.sales_trend ?? []).map((p) => ({ label: p.day, sub: p.date, value: p.sales || 0, secondary: p.orders || 0 })));
 	const kpiLoading = $derived(dash.loading && !data);
@@ -197,9 +213,9 @@
 
 	<!-- KPIs -->
 	<div class="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
-		<StatTile label={t('admin_kpi_total_gmv')} value={data?.total_revenue?.value ?? '—'} icon={Wallet} tone="violet" loading={kpiLoading}
+		<StatTile label={t('admin_kpi_total_gmv')} value={data?.total_revenue ? formatPrice(data.total_revenue.raw_number ?? 0) : '—'} icon={Wallet} tone="violet" loading={kpiLoading}
 			delta={parseDelta(data?.total_revenue?.change_text, data?.total_revenue?.is_positive)} hint={t('admin_kpi_total_gmv_desc')} series={salesSeries} />
-		<StatTile label={t('admin_kpi_commission')} value={data?.platform_commission?.value ?? '—'} icon={TrendingUp} tone="emerald" loading={kpiLoading}
+		<StatTile label={t('admin_kpi_commission')} value={data?.platform_commission ? formatPrice(data.platform_commission.raw_number ?? 0) : '—'} icon={TrendingUp} tone="emerald" loading={kpiLoading}
 			delta={parseDelta(data?.platform_commission?.change_text, data?.platform_commission?.is_positive)} hint={t('admin_kpi_commission_desc')} />
 		<StatTile label={t('admin_kpi_active_stores')} value={data?.active_stores ? formatNumber(data.active_stores.raw_number ?? 0) : '—'} icon={Store} tone="amber" loading={kpiLoading}
 			hint={t('admin_kpi_active_stores_desc')} href="/admin/stores" />
@@ -302,7 +318,7 @@
 										<span>{order.order_number}</span>
 									</a>
 									<span class="text-[10px] text-slate-400 block font-normal">
-										{order.created_at ? new Date(order.created_at).toLocaleTimeString(i18n.locale === 'bn' ? 'bn-BD' : 'en-US', { hour: '2-digit', minute: '2-digit' }) : ''}
+										{order.created_at ? formatTimeInCountryTz(order.created_at, i18n.locale === 'bn' ? 'bn-BD' : 'en-US', activeTz) : ''}
 									</span>
 								</Table.Cell>
 

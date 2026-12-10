@@ -846,7 +846,7 @@ func (h *Handler) AdminUpdateVerticalBooking(w http.ResponseWriter, r *http.Requ
 			var parsed time.Time
 			var parseErr error
 			for _, layout := range []string{time.RFC3339, "2006-01-02T15:04", "2006-01-02 15:04:05", "2006-01-02 15:04"} {
-				parsed, parseErr = time.ParseInLocation(layout, raw, dhakaLocation())
+				parsed, parseErr = time.ParseInLocation(layout, raw, requestLocation(r.Context()))
 				if parseErr == nil {
 					break
 				}

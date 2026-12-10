@@ -1,6 +1,7 @@
 package platform
 
 import (
+	"context"
 	"fmt"
 	"log"
 	"net/http"
@@ -10,6 +11,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/kazi/delivery-platform/internal/middleware"
 	"github.com/kazi/delivery-platform/internal/shared/response"
 )
 
@@ -243,8 +245,8 @@ func (h *Handler) bookingHeadlineCounts(r *http.Request) (bookingHeadline, error
 	if time.Now().Before(headlineExpiry) {
 		return headlineCache, nil
 	}
-	nowDhaka := time.Now().In(dhakaLocation())
-	startOfToday := time.Date(nowDhaka.Year(), nowDhaka.Month(), nowDhaka.Day(), 0, 0, 0, 0, nowDhaka.Location())
+	nowLocal := time.Now().In(requestLocation(r.Context()))
+	startOfToday := time.Date(nowLocal.Year(), nowLocal.Month(), nowLocal.Day(), 0, 0, 0, 0, nowLocal.Location())
 	var c bookingHeadline
 	err := h.db.WithContext(r.Context()).Raw(`
 		SELECT COUNT(*) FILTER (WHERE kind = 'food' AND created_at > now() - interval '30 days') AS food,
@@ -270,11 +272,8 @@ var bookingSortSQL = map[string]string{
 	"amount_asc":  "b.amount ASC, b.created_at DESC, b.id DESC",
 }
 
-func dhakaLocation() *time.Location {
-	if loc, err := time.LoadLocation("Asia/Dhaka"); err == nil {
-		return loc
-	}
-	return time.FixedZone("Asia/Dhaka", 6*3600)
+func requestLocation(ctx context.Context) *time.Location {
+	return middleware.GetLocationFromContext(ctx)
 }
 
 // GetAdminBookings is the unified "all bookings" feed: food/grocery orders, rides and
@@ -331,7 +330,7 @@ func (h *Handler) GetAdminBookings(w http.ResponseWriter, r *http.Request) {
 		where = append(where, "b.unified_status = ?")
 		args = append(args, st)
 	}
-	loc := dhakaLocation()
+	loc := requestLocation(ctx)
 	var from, to *time.Time
 	if df := strings.TrimSpace(q.Get("date_from")); df != "" {
 		t, err := time.ParseInLocation("2006-01-02", df, loc)

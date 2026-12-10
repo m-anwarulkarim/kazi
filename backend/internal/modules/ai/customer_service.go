@@ -574,7 +574,7 @@ func (s *AIService) handleAddressIntent(ctx context.Context, userID uuid.UUID, l
 	).Scan(&addrs)
 
 	if len(addrs) == 0 {
-		reply := "You don't have any saved addresses. To add one, say something like: \"Add address: House 12, Road 5, Dhanmondi\"."
+		reply := "You don't have any saved addresses. To add one, say something like: \"Add address: 12 Main Street, Suite 4\"."
 		return intentResult{intent: "address", reply: reply}
 	}
 

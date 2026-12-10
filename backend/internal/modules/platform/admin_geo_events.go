@@ -32,13 +32,16 @@ func (h *Handler) GetAdminGeoEventsOverview(w http.ResponseWriter, r *http.Reque
 		TotalSent   int64 `json:"total_sent"`
 	}
 
+	nowLocal := time.Now().In(middleware.GetLocationFromContext(ctx))
+	todayStart := time.Date(nowLocal.Year(), nowLocal.Month(), nowLocal.Day(), 0, 0, 0, 0, nowLocal.Location())
+
 	_ = h.db.WithContext(ctx).Raw(`
 		SELECT
 			COUNT(*) AS total_events,
-			COUNT(*) FILTER (WHERE created_at >= date_trunc('day', now() AT TIME ZONE 'Asia/Dhaka')) AS active_today,
+			COUNT(*) FILTER (WHERE created_at >= ?) AS active_today,
 			COALESCE(SUM(sent_count), 0) AS total_sent
 		FROM geo_marketing_events
-	`).Scan(&stats)
+	`, todayStart).Scan(&stats)
 
 	var events []models.GeoMarketingEvent
 	_ = h.db.WithContext(ctx).

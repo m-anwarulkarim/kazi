@@ -1,5 +1,6 @@
 import { api, ApiError } from '$lib/api';
 import { formatPrice } from '$lib/i18n/index.svelte.js';
+import { country } from '$lib/stores/country.svelte';
 import type { Wallet, WalletTransaction } from '$lib/types';
 
 class WalletStore {
@@ -12,7 +13,7 @@ class WalletStore {
 	}
 
 	get balanceFormatted(): string {
-		const cur = (this.wallet?.currency || 'BDT').toUpperCase();
+		const cur = (this.wallet?.currency || country.current.currency_code || 'BDT').toUpperCase();
 		return formatPrice(((this.wallet?.balance ?? 0) / 100).toFixed(2), cur);
 	}
 

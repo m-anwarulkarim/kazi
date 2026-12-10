@@ -73,7 +73,7 @@
 	let boxName = $state('Weekly Family Essentials Box');
 	let boxType = $state('grocery');
 	let frequency = $state('weekly');
-	let deliveryAddress = $state('House 12, Road 5, Dhanmondi, Dhaka');
+	let deliveryAddress = $state('');
 	let paymentMethod = $state('wallet');
 	let selectedItems = $state<Record<string, number>>({});
 
@@ -506,7 +506,7 @@
 			<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
 				<div class="space-y-1">
 					<label for="sub-addr" class="text-xs font-bold text-slate-600 dark:text-slate-300">{t('p4_delivery_address')}</label>
-					<input id="sub-addr" type="text" bind:value={deliveryAddress} class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs sm:text-sm" />
+					<input id="sub-addr" type="text" bind:value={deliveryAddress} placeholder="Enter delivery address" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs sm:text-sm" />
 				</div>
 				<div class="space-y-1">
 					<label for="sub-pay" class="text-xs font-bold text-slate-600 dark:text-slate-300">{t('p4_payment')}</label>

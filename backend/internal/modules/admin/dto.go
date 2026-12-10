@@ -69,7 +69,18 @@ type RecentOrderItem struct {
 	ItemsSummary string   `json:"items_summary,omitempty"`
 }
 
+type OverviewScope struct {
+	CountryID      *uuid.UUID
+	CountryCode    string
+	CurrencyCode   string
+	CurrencySymbol string
+	Timezone       string
+}
+
 type AdminOverviewResponse struct {
+	CurrencyCode       string            `json:"currency_code"`
+	CurrencySymbol     string            `json:"currency_symbol"`
+	Timezone           string            `json:"timezone"`
 	TotalRevenue       MetricStat        `json:"total_revenue"`
 	PlatformCommission MetricStat        `json:"platform_commission"`
 	ActiveStores       MetricStat        `json:"active_stores"`
@@ -82,16 +93,17 @@ type AdminOverviewResponse struct {
 }
 
 type OrderListQuery struct {
-	Status        string `json:"status"`
-	Search        string `json:"search"`
-	PaymentMethod string `json:"payment_method"`
-	PaymentStatus string `json:"payment_status"`
-	MerchantID    string `json:"merchant_id"`
-	DateFrom      string `json:"date_from"`
-	DateTo        string `json:"date_to"`
-	Page          int    `json:"page"`
-	Limit         int    `json:"limit"`
-	IsExport      bool   `json:"is_export"`
+	CountryID     *uuid.UUID `json:"country_id,omitempty"`
+	Status        string     `json:"status"`
+	Search        string     `json:"search"`
+	PaymentMethod string     `json:"payment_method"`
+	PaymentStatus string     `json:"payment_status"`
+	MerchantID    string     `json:"merchant_id"`
+	DateFrom      string     `json:"date_from"`
+	DateTo        string     `json:"date_to"`
+	Page          int        `json:"page"`
+	Limit         int        `json:"limit"`
+	IsExport      bool       `json:"is_export"`
 	// Archived: false (default) hides archived orders, true lists only archived ones.
 	Archived bool `json:"archived"`
 }

@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/kazi/delivery-platform/internal/middleware"
 	"github.com/kazi/delivery-platform/internal/modules/smartnotif"
@@ -59,6 +60,9 @@ func (h *Handler) GetAdminSmartTriggersOverview(w http.ResponseWriter, r *http.R
 		ReadCount          int64   `gorm:"column:read_count" json:"read_count"`
 		ReadRatePct        float64 `gorm:"-" json:"read_rate_pct"`
 	}
+	nowLocal := time.Now().In(middleware.GetLocationFromContext(ctx))
+	todayStart := time.Date(nowLocal.Year(), nowLocal.Month(), nowLocal.Day(), 0, 0, 0, 0, nowLocal.Location())
+
 	_ = h.db.WithContext(ctx).Raw(`
 		SELECT
 			(SELECT COUNT(*) FROM user_taste_profiles) AS profiles_count,
@@ -72,13 +76,13 @@ func (h *Handler) GetAdminSmartTriggersOverview(w http.ResponseWriter, r *http.R
 			) AS eligible_users_count,
 			(SELECT COUNT(*) FROM user_behavior_events WHERE event_type = 'search' AND created_at > now() - interval '7 days') AS searches_7d,
 			(SELECT COUNT(*) FROM user_behavior_events WHERE created_at > now() - interval '7 days') AS events_7d,
-			(SELECT COUNT(*) FROM smart_notification_logs WHERE created_at >= date_trunc('day', now() AT TIME ZONE 'Asia/Dhaka')) AS smart_notifs_today,
+			(SELECT COUNT(*) FROM smart_notification_logs WHERE created_at >= ?) AS smart_notifs_today,
 			(SELECT COUNT(*) FROM smart_notification_logs) AS smart_notifs_total,
 			(SELECT COUNT(*) FROM smart_notification_logs l
 				JOIN notifications n ON n.id = l.notification_id
 				WHERE n.is_read = true
 			) AS read_count
-	`).Scan(&stats)
+	`, todayStart).Scan(&stats)
 
 	if stats.SmartNotifsTotal > 0 {
 		stats.ReadRatePct = math.Round((float64(stats.ReadCount)*100.0/float64(stats.SmartNotifsTotal))*10) / 10

@@ -288,7 +288,7 @@
 					type="text"
 					required
 					bind:value={providerName}
-					placeholder="e.g. CoolCare BD / Dr. Rahman"
+					placeholder="e.g. CoolCare Services / Dr. Smith"
 					class={inputCls}
 				/>
 			</div>
@@ -378,7 +378,7 @@
 							id="of-location"
 							type="text"
 							bind:value={metaLocation}
-							placeholder="e.g. Dhaka, Gulshan"
+							placeholder="e.g. City, Neighborhood"
 							class="{inputCls} pl-8"
 						/>
 					</div>
@@ -429,17 +429,17 @@
 				{#if vertical === 'events'}
 					<div>
 						<label for="m-ven" class={labelCls}>Venue / Hall Location</label>
-						<input id="m-ven" bind:value={metaVenue} placeholder="e.g. Star Cineplex, Bashundhara" class={smallInputCls} />
+						<input id="m-ven" bind:value={metaVenue} placeholder="e.g. Grand Hall, City Center" class={smallInputCls} />
 					</div>
 				{:else}
 					<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
 						<div>
 							<label for="m-from" class={labelCls}>From Station</label>
-							<input id="m-from" bind:value={metaFromStation} placeholder="e.g. Dhaka" class={smallInputCls} />
+							<input id="m-from" bind:value={metaFromStation} placeholder="e.g. Central Station" class={smallInputCls} />
 						</div>
 						<div>
 							<label for="m-to" class={labelCls}>To Station</label>
-							<input id="m-to" bind:value={metaToStation} placeholder="e.g. Cox's Bazar" class={smallInputCls} />
+							<input id="m-to" bind:value={metaToStation} placeholder="e.g. Airport Terminal" class={smallInputCls} />
 						</div>
 					</div>
 				{/if}

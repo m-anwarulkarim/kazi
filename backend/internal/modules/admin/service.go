@@ -18,7 +18,7 @@ import (
 
 type AdminService interface {
 	GetDB() *gorm.DB
-	GetOverview(ctx context.Context) (*AdminOverviewResponse, error)
+	GetOverview(ctx context.Context, scope OverviewScope) (*AdminOverviewResponse, error)
 	GetOrders(ctx context.Context, q OrderListQuery) (*OrderListResponse, error)
 	GetOrderDetail(ctx context.Context, id uuid.UUID) (*AdminOrderDetailResponse, error)
 	UpdateOrderStatus(ctx context.Context, id uuid.UUID, req *UpdateOrderStatusRequest) error
@@ -202,8 +202,8 @@ func NewAdminService(repo AdminRepository, rdb *redis.Client) AdminService {
 	return &adminService{repo: repo, rdb: rdb}
 }
 
-func (s *adminService) GetOverview(ctx context.Context) (*AdminOverviewResponse, error) {
-	return s.repo.GetOverviewData(ctx)
+func (s *adminService) GetOverview(ctx context.Context, scope OverviewScope) (*AdminOverviewResponse, error) {
+	return s.repo.GetOverviewData(ctx, scope)
 }
 
 func (s *adminService) GetOrders(ctx context.Context, q OrderListQuery) (*OrderListResponse, error) {

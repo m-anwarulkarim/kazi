@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/kazi/delivery-platform/internal/middleware"
 	"github.com/kazi/delivery-platform/internal/models"
 	"gorm.io/gorm"
 )
@@ -293,10 +294,7 @@ func (r *adminRepo) GetOrders(ctx context.Context, q OrderListQuery) (*OrderList
 		}
 	}
 
-	loc, err := time.LoadLocation("Asia/Dhaka")
-	if err != nil {
-		loc = time.FixedZone("Asia/Dhaka", 6*3600)
-	}
+	loc := middleware.GetLocationFromContext(ctx)
 
 	var parsedFrom, parsedTo *time.Time
 	if df := strings.TrimSpace(q.DateFrom); df != "" {
@@ -325,6 +323,10 @@ func (r *adminRepo) GetOrders(ctx context.Context, q OrderListQuery) (*OrderList
 			tx = tx.Where("orders.archived_at IS NOT NULL")
 		} else {
 			tx = tx.Where("orders.archived_at IS NULL")
+		}
+
+		if q.CountryID != nil && *q.CountryID != uuid.Nil {
+			tx = tx.Where("COALESCE(orders.country_id, merchants.country_id) = ?", *q.CountryID)
 		}
 
 		if includeDriverJoin {

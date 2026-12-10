@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount, onDestroy } from 'svelte';
 	import { api } from '$lib/api';
-	import { i18n, formatNumber, t} from '$lib/i18n/index.svelte.js';
+	import { i18n, formatNumber, formatPrice, t } from '$lib/i18n/index.svelte.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { toast } from 'svelte-sonner';
@@ -63,9 +63,8 @@
 	let otpInputs = $state<Record<string, string>>({});
 	let pollTimer: ReturnType<typeof setInterval> | null = null;
 
-	function formatBDT(paisa?: number): string {
-		const n = Number(paisa || 0);
-		return '৳' + Math.round(n / 100).toLocaleString(i18n.isBangla ? 'bn-BD' : 'en-US');
+	function formatParcelAmount(paisa?: number): string {
+		return formatPrice((paisa ?? 0) / 100);
 	}
 
 	function statusLabel(s: string): { text: string; cls: string } {
@@ -161,7 +160,7 @@
 					toast.success(t('parcel_marked_as_in_transit'));
 				} else if (status === 'delivered') {
 					toast.success(
-						t('ui_parcel_delivered_added_to_your_earnings', { p0: formatBDT(parcel.delivery_fee) })
+						t('ui_parcel_delivered_added_to_your_earnings', { p0: formatParcelAmount(parcel.delivery_fee) })
 					);
 					otpInputs[parcel.id] = '';
 				} else {
@@ -250,10 +249,10 @@
 								{/if}
 							</div>
 							<div class="flex items-center gap-3 text-xs">
-								<span class="font-black text-emerald-600 font-mono">{t('fee_15')} {formatBDT(p.delivery_fee)}</span>
+								<span class="font-black text-emerald-600 font-mono">{t('fee_15')} {formatParcelAmount(p.delivery_fee)}</span>
 								{#if Number(p.cod_amount) > 0}
 									<Badge class="bg-amber-100 text-amber-800 border-amber-200 font-mono font-black">
-										<Banknote class="w-3 h-3 mr-1" /> {t('collect_cod')} {formatBDT(p.cod_amount)}
+										<Banknote class="w-3 h-3 mr-1" /> {t('collect_cod')} {formatParcelAmount(p.cod_amount)}
 									</Badge>
 								{/if}
 							</div>
@@ -392,9 +391,9 @@
 									</p>
 								</div>
 								<div class="text-right shrink-0">
-									<div class="text-xl font-black text-emerald-600 font-mono">{formatBDT(p.delivery_fee)}</div>
+									<div class="text-xl font-black text-emerald-600 font-mono">{formatParcelAmount(p.delivery_fee)}</div>
 									{#if Number(p.cod_amount) > 0}
-										<div class="text-[10px] font-bold text-amber-600">COD: {formatBDT(p.cod_amount)}</div>
+										<div class="text-[10px] font-bold text-amber-600">COD: {formatParcelAmount(p.cod_amount)}</div>
 									{/if}
 								</div>
 							</div>
@@ -449,7 +448,7 @@
 								</div>
 								<p class="text-slate-500 truncate mt-0.5">{h.pickup_address} → {h.dropoff_address}</p>
 							</div>
-							<div class="font-mono font-black text-emerald-600 shrink-0">{formatBDT(h.delivery_fee)}</div>
+							<div class="font-mono font-black text-emerald-600 shrink-0">{formatParcelAmount(h.delivery_fee)}</div>
 						</div>
 					{/each}
 				{/if}

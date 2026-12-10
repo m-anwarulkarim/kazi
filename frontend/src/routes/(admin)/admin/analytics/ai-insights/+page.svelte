@@ -3,7 +3,7 @@
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Sparkles, Send, Loader2, BarChart3 } from 'lucide-svelte';
-	import { i18n, t} from '$lib/i18n';
+	import { i18n, t, formatPrice } from '$lib/i18n';
 
 	let isBn = $derived(i18n.isBangla);
 
@@ -99,7 +99,7 @@
 			<Card class="rounded-2xl border-slate-200/80 shadow-xs">
 				<CardContent class="p-4">
 					<p class="text-xs text-slate-500 font-medium">{t('delivered_gmv')}</p>
-					<p class="text-2xl font-black text-emerald-600 mt-1">৳{(result.gmv_bdt || 0).toLocaleString()}</p>
+					<p class="text-2xl font-black text-emerald-600 mt-1">{formatPrice(result.gmv_bdt || 0)}</p>
 				</CardContent>
 			</Card>
 			<Card class="rounded-2xl border-slate-200/80 shadow-xs">

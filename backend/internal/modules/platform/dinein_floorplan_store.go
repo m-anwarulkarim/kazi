@@ -192,7 +192,7 @@ func fpDefaultSettings() fpSettings {
 		hours[k] = day
 	}
 	return fpSettings{
-		Enabled: true, Timezone: "Asia/Dhaka", SlotIntervalMin: 15,
+		Enabled: true, Timezone: "UTC", SlotIntervalMin: 15,
 		TurnTimes: map[string]int{"2": 60, "4": 75, "6": 90, "8": 105, "default": 120},
 		BufferMin: 10, MinLeadMin: 30, MaxAdvanceDays: 30, HoldNoShowMin: 15, MaxPartySize: 20,
 		ServiceHours: hours,
@@ -200,11 +200,12 @@ func fpDefaultSettings() fpSettings {
 }
 
 func (s fpSettings) location() *time.Location {
-	if loc, err := time.LoadLocation(s.Timezone); err == nil {
-		return loc
+	if tz := strings.TrimSpace(s.Timezone); tz != "" {
+		if loc, err := time.LoadLocation(tz); err == nil && loc != nil {
+			return loc
+		}
 	}
-	loc, _ := time.LoadLocation("Asia/Dhaka")
-	return loc
+	return time.UTC
 }
 
 // ── validation ──
@@ -605,7 +606,20 @@ func (h *Handler) fpLoadSettings(ctx context.Context, mid uuid.UUID) (fpSettings
 		return fpDefaultSettings(), err
 	}
 	if len(rows) == 0 {
-		return fpDefaultSettings(), nil
+		def := fpDefaultSettings()
+		var tzRow struct {
+			Timezone string `gorm:"column:timezone"`
+		}
+		if err := h.db.WithContext(ctx).Raw(`
+			SELECT COALESCE(NULLIF(c.timezone, ''), 'UTC') AS timezone
+			FROM merchants m
+			JOIN countries c ON c.id = m.country_id
+			WHERE m.id = ?`, mid).Scan(&tzRow).Error; err == nil && strings.TrimSpace(tzRow.Timezone) != "" {
+			if _, tzErr := time.LoadLocation(strings.TrimSpace(tzRow.Timezone)); tzErr == nil {
+				def.Timezone = strings.TrimSpace(tzRow.Timezone)
+			}
+		}
+		return def, nil
 	}
 	r := rows[0]
 	s := fpSettings{

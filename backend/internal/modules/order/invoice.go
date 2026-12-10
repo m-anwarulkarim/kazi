@@ -82,9 +82,9 @@ type InvoiceResponse struct {
 func (h *OrderHandler) loadInvoiceSettings(r *http.Request) (InvoiceSettings, float64) {
 	s := InvoiceSettings{
 		CompanyLegalName: "KAZI Technologies Ltd.",
-		CompanyAddress:   "House 12, Road 27, Dhanmondi, Dhaka-1209",
-		SupportPhone:     "+880 9612-16999",
-		BinVatNumber:     "BIN-004928174-0102",
+		CompanyAddress:   "",
+		SupportPhone:     "",
+		BinVatNumber:     "",
 		InvoicePrefix:    "INV-KZ",
 		PrinterWidth:     "80mm",
 		ShowQRCode:       true,
@@ -92,6 +92,40 @@ func (h *OrderHandler) loadInvoiceSettings(r *http.Request) (InvoiceSettings, fl
 		FooterNote:       "Thank you for choosing KAZI SuperApp!",
 	}
 	vatPercent := 5.0
+
+	// Apply country-specific invoice config overrides from GeoContext when present.
+	if gc := middleware.GetGeoContext(r); gc != nil && !gc.IsGlobal && gc.Country != nil {
+		if len(gc.Country.Config) > 0 {
+			var cfg struct {
+				CompanyLegalName string `json:"company_legal_name"`
+				CompanyAddress   string `json:"company_address"`
+				SupportPhone     string `json:"support_phone"`
+				BinVatNumber     string `json:"bin_vat_number"`
+			}
+			if err := json.Unmarshal(gc.Country.Config, &cfg); err == nil {
+				if strings.TrimSpace(cfg.CompanyLegalName) != "" {
+					s.CompanyLegalName = strings.TrimSpace(cfg.CompanyLegalName)
+				}
+				if strings.TrimSpace(cfg.CompanyAddress) != "" {
+					s.CompanyAddress = strings.TrimSpace(cfg.CompanyAddress)
+				}
+				if strings.TrimSpace(cfg.SupportPhone) != "" {
+					s.SupportPhone = strings.TrimSpace(cfg.SupportPhone)
+				}
+				if strings.TrimSpace(cfg.BinVatNumber) != "" {
+					s.BinVatNumber = strings.TrimSpace(cfg.BinVatNumber)
+				}
+			}
+		}
+		if len(gc.Country.TaxRules) > 0 {
+			var tr struct {
+				VatPct *float64 `json:"vat_pct"`
+			}
+			if err := json.Unmarshal(gc.Country.TaxRules, &tr); err == nil && tr.VatPct != nil && *tr.VatPct >= 0 {
+				vatPercent = *tr.VatPct
+			}
+		}
+	}
 
 	if h.db == nil {
 		return s, vatPercent

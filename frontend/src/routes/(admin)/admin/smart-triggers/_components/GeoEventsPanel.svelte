@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { i18n, t} from '$lib/i18n/index.svelte.js';
+	import { country } from '$lib/stores/country.svelte';
 	import { api } from '$lib/api';
 	import { toast } from 'svelte-sonner';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -72,13 +73,13 @@
 	let data = $state<OverviewData | null>(null);
 
 	// Event Form State
-	let title = $state('Mirpur Sher-e-Bangla Stadium Special Offer!');
-	let body = $state('Get hot food delivered around the stadium in 30 minutes! Enjoy 15% off during the match.');
-	let couponCode = $state('MATCH15');
-	let currentLat = $state(23.8069);
-	let currentLng = $state(90.3637);
+	let title = $state('Local Zone Special Offer!');
+	let body = $state('Get fast delivery in your area! Enjoy 15% off on your next order.');
+	let couponCode = $state('LOCAL15');
+	let currentLat = $state(country.current.default_lat);
+	let currentLng = $state(country.current.default_lng);
 	let radiusMeters = $state(2500); // 2.5 km
-	let locationName = $state('Mirpur Stadium');
+	let locationName = $state(country.current.name || 'City Center');
 
 	// Audience Estimation
 	let estimating = $state(false);
@@ -87,17 +88,16 @@
 	let sending = $state(false);
 	let triggeringHotspot = $state<string | null>(null);
 
-	// Popular Dhaka Venue Presets
-	const VENUE_PRESETS = [
-		{ nameBn: '', nameEn: 'Mirpur Stadium', lat: 23.8069, lng: 90.3637 },
-		{ nameBn: '', nameEn: 'ICCB Bashundhara', lat: 23.8223, lng: 90.4497 },
-		{ nameBn: '', nameEn: 'Rabindra Sarobar, Dhanmondi', lat: 23.7486, lng: 90.3758 },
-		{ nameBn: '', nameEn: 'TSC, Dhaka University', lat: 23.7335, lng: 90.3956 },
-		{ nameBn: '', nameEn: 'Hatirjheel', lat: 23.7719, lng: 90.4132 },
-		{ nameBn: '', nameEn: 'Uttara Sector 3 & 7', lat: 23.8712, lng: 90.3986 }
-	];
+	// Country-agnostic Venue / Area Presets centered on active country
+	const VENUE_PRESETS = $derived([
+		{ nameBn: '', nameEn: 'City Center', lat: country.current.default_lat, lng: country.current.default_lng },
+		{ nameBn: '', nameEn: 'North District', lat: Number((country.current.default_lat + 0.025).toFixed(4)), lng: country.current.default_lng },
+		{ nameBn: '', nameEn: 'South District', lat: Number((country.current.default_lat - 0.025).toFixed(4)), lng: country.current.default_lng },
+		{ nameBn: '', nameEn: 'East Business Hub', lat: country.current.default_lat, lng: Number((country.current.default_lng + 0.025).toFixed(4)) },
+		{ nameBn: '', nameEn: 'West Commercial Zone', lat: country.current.default_lat, lng: Number((country.current.default_lng - 0.025).toFixed(4)) }
+	]);
 
-	function selectPreset(preset: (typeof VENUE_PRESETS)[0]) {
+	function selectPreset(preset: { nameBn: string; nameEn: string; lat: number; lng: number }) {
 		currentLat = preset.lat;
 		currentLng = preset.lng;
 		locationName = preset.nameEn;
@@ -425,11 +425,11 @@
 								<button
 									type="button"
 									onclick={() => selectPreset(p)}
-									class="px-2.5 py-1 text-xs font-bold rounded-lg border transition-all cursor-pointer {locationName.includes(p.nameBn) || locationName.includes(p.nameEn)
+									class="px-2.5 py-1 text-xs font-bold rounded-lg border transition-all cursor-pointer {(p.nameBn && locationName.includes(p.nameBn)) || locationName.includes(p.nameEn)
 										? 'bg-[#5B4DFF] text-white border-[#5B4DFF] shadow-sm'
 										: 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'}"
 								>
-									{isBn ? p.nameBn : p.nameEn}
+									{isBn && p.nameBn ? p.nameBn : p.nameEn}
 								</button>
 							{/each}
 						</div>
@@ -515,7 +515,7 @@
 						<input
 							type="text"
 							bind:value={couponCode}
-							placeholder="MATCH15 / BOISHAKH20"
+							placeholder="LOCAL15 / SAVE20"
 							class="w-full text-xs font-mono font-bold uppercase tracking-wider px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30 focus:border-[#5B4DFF]"
 						/>
 					</div>

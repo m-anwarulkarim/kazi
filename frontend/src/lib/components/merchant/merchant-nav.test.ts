@@ -23,7 +23,7 @@ describe('Merchant Panel Multi-Service Sidebar, Terminology & Route Guard Matrix
 		expect(hrefs).not.toContain('/merchant/prescription-vault');
 
 		const term = getVerticalTerminology(slugs);
-		expect(term.addItemLabel).toBe('Add Dish');
+		expect(term.addItemLabel).toBe('Add New Dish');
 		expect(term.storeLabel).toBe('Restaurant');
 
 		// Route guard
@@ -45,7 +45,7 @@ describe('Merchant Panel Multi-Service Sidebar, Terminology & Route Guard Matrix
 		expect(menuItemTitleFor('grocery', slugs, '/merchant/menu')).toBe('Products & Stock');
 
 		const term = getVerticalTerminology(slugs);
-		expect(term.addItemLabel).toBe('Add Product');
+		expect(term.addItemLabel).toBe('Add New Product');
 		expect(term.storeLabel).toBe('Store');
 
 		// Route guard blocks direct URL access to food-only & pharmacy-only pages
@@ -69,7 +69,7 @@ describe('Merchant Panel Multi-Service Sidebar, Terminology & Route Guard Matrix
 		expect(hrefs).not.toContain('/merchant/floor-plan');
 
 		const term = getVerticalTerminology(slugs);
-		expect(term.addItemLabel).toBe('Add Item');
+		expect(term.addItemLabel).toBe('Add New Medicine');
 		expect(term.storeLabel).toBe('Pharmacy');
 
 		// Route guard

@@ -18,7 +18,7 @@ var (
 
 type AdminRepository interface {
 	GetDB() *gorm.DB
-	GetOverviewData(ctx context.Context) (*AdminOverviewResponse, error)
+	GetOverviewData(ctx context.Context, scope OverviewScope) (*AdminOverviewResponse, error)
 	GetOrders(ctx context.Context, q OrderListQuery) (*OrderListResponse, error)
 	GetOrderDetail(ctx context.Context, id uuid.UUID) (*AdminOrderDetailResponse, error)
 	UpdateOrderStatus(ctx context.Context, id uuid.UUID, status, cancelReason, note string, changedBy *uuid.UUID, changedByRole string) (string, error)

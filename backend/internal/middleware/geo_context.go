@@ -44,8 +44,51 @@ type GeoContext struct {
 // if the middleware was never mounted on this route (should not happen under
 // /api/v1, but callers in shared code should still check).
 func GetGeoContext(r *http.Request) *GeoContext {
-	gc, _ := r.Context().Value(geoContextKey).(*GeoContext)
+	return GetGeoContextFromContext(r.Context())
+}
+
+// GetGeoContextFromContext returns the GeoContext attached to ctx, or nil.
+func GetGeoContextFromContext(ctx context.Context) *GeoContext {
+	gc, _ := ctx.Value(geoContextKey).(*GeoContext)
 	return gc
+}
+
+// GetTimezoneFromContext returns the active country's IANA timezone name from
+// GeoContext, falling back to "UTC" for global or unresolved contexts.
+func GetTimezoneFromContext(ctx context.Context) string {
+	gc := GetGeoContextFromContext(ctx)
+	if gc != nil && !gc.IsGlobal && gc.Country != nil && gc.Country.Timezone != nil {
+		if tz := strings.TrimSpace(*gc.Country.Timezone); tz != "" {
+			if _, err := time.LoadLocation(tz); err == nil {
+				return tz
+			}
+		}
+	}
+	return "UTC"
+}
+
+// GetLocationFromContext returns the active country's *time.Location from
+// GeoContext, falling back to time.UTC.
+func GetLocationFromContext(ctx context.Context) *time.Location {
+	if loc, err := time.LoadLocation(GetTimezoneFromContext(ctx)); err == nil && loc != nil {
+		return loc
+	}
+	return time.UTC
+}
+
+// GetCurrencyCodeFromContext returns the active country's ISO-4217 currency
+// code from GeoContext, falling back to "USD" for global or unresolved contexts.
+func GetCurrencyCodeFromContext(ctx context.Context) string {
+	gc := GetGeoContextFromContext(ctx)
+	if gc != nil && !gc.IsGlobal && gc.Country != nil {
+		if cur := strings.ToUpper(strings.TrimSpace(gc.Country.CurrencyCode)); cur != "" {
+			return cur
+		}
+		if cur := strings.ToUpper(strings.TrimSpace(gc.Country.Currency)); cur != "" {
+			return cur
+		}
+	}
+	return "USD"
 }
 
 // GetDefaultCoordsFromContext returns (lat, lng, ok) from the request GeoContext:

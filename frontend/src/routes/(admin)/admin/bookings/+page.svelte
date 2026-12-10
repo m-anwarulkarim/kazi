@@ -4,6 +4,7 @@
   import { replaceState } from "$app/navigation";
   import { api } from "$lib/api";
   import { i18n, formatNumber, formatPrice, t} from "$lib/i18n/index.svelte.js";
+  import { country } from "$lib/stores/country.svelte";
   import { Card, CardContent } from "$lib/components/ui/card/index.js";
   import { Badge } from "$lib/components/ui/badge/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
@@ -223,7 +224,7 @@
       "Dropoff",
       "Rider",
       "Rider Phone",
-      "Amount (BDT)",
+      `Amount (${country.current.currency_code})`,
       "Payment Method",
       "Payment Status",
       "Created At",
