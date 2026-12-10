@@ -34,7 +34,7 @@ export class ZoneStudioStore {
 	searchQuery = $state('');
 	cityFilter = $state('all');
 	statusFilter = $state<StatusFilter>('all');
-	mapStyle = $state<MapStyleKey>('street');
+	mapStyle = $state<MapStyleKey>('hybrid');
 	activeTool = $state<DrawTool>('select');
 
 	// Selection / Creation mode
