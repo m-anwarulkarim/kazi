@@ -1,3 +1,13 @@
+export interface MerchantMembership {
+	merchant_id: string;
+	business_name: string;
+	business_type?: string;
+	role: string;
+	is_owner: boolean;
+	status: string;
+	permissions: string[];
+}
+
 export interface User {
 	id: string;
 	full_name: string;
@@ -12,6 +22,13 @@ export interface User {
 	language?: string;
 	is_verified: boolean;
 	created_at: string;
+	admin_roles?: string[];
+	permissions?: string[];
+	denied_permissions?: string[];
+	scoped_country_ids?: string[];
+	is_global_scope?: boolean;
+	admin_status?: string;
+	merchant_memberships?: MerchantMembership[];
 }
 
 export interface LinkedAccountInfo {

@@ -2,7 +2,8 @@ import { api, ApiError, formatApiError } from '$lib/api';
 import { i18n, t} from '$lib/i18n/index.svelte.js';
 import { cart } from '$lib/stores/cart.svelte';
 import { riderDuty } from '$lib/stores/rider-duty.svelte';
-import type { User } from '$lib/types';
+import type { User, MerchantMembership } from '$lib/types';
+import { hasPermission as matchPermission, hasAnyPermission as matchAnyPermission } from '$lib/rbac/matcher';
 import { portalForPath, roleFitsPortal, readRoleFromUserJson, tabOwnsMirror } from '$lib/auth/tab-session';
 import { emitSessionReset } from '$lib/utils/session-events';
 
@@ -110,8 +111,53 @@ class AuthStore {
 	get isMerchant(): boolean {
 		return (
 			this.user?.role === 'merchant' ||
-			this.user?.role === 'super_admin'
+			this.user?.role === 'super_admin' ||
+			(Array.isArray(this.user?.merchant_memberships) &&
+				this.user.merchant_memberships.some((m) => m.status === 'active'))
 		);
+	}
+
+	get adminRoles(): string[] {
+		return Array.isArray(this.user?.admin_roles) ? this.user.admin_roles : [];
+	}
+
+	get permissions(): string[] {
+		if (this.user?.role === 'super_admin') return ['*'];
+		return Array.isArray(this.user?.permissions) ? this.user.permissions : [];
+	}
+
+	get deniedPermissions(): string[] {
+		if (this.user?.role === 'super_admin') return [];
+		return Array.isArray(this.user?.denied_permissions) ? this.user.denied_permissions : [];
+	}
+
+	get scopedCountryIds(): string[] {
+		return Array.isArray(this.user?.scoped_country_ids) ? this.user.scoped_country_ids : [];
+	}
+
+	get isGlobalScope(): boolean {
+		if (this.user?.role === 'super_admin') return true;
+		return Boolean(this.user?.is_global_scope) || this.scopedCountryIds.length === 0;
+	}
+
+	get merchantMemberships(): MerchantMembership[] {
+		return Array.isArray(this.user?.merchant_memberships) ? this.user.merchant_memberships : [];
+	}
+
+	hasPermission(required: string | null | undefined): boolean {
+		if (!required) return true;
+		if (this.user?.role === 'super_admin') return true;
+		if (this.user?.admin_status && this.user.admin_status !== 'active') return false;
+		if (this.user?.role === 'admin' && this.user?.permissions === undefined) return true;
+		return matchPermission(this.permissions, required, this.deniedPermissions);
+	}
+
+	hasAnyPermission(requiredList: readonly string[]): boolean {
+		if (!requiredList.length) return true;
+		if (this.user?.role === 'super_admin') return true;
+		if (this.user?.admin_status && this.user.admin_status !== 'active') return false;
+		if (this.user?.role === 'admin' && this.user?.permissions === undefined) return true;
+		return matchAnyPermission(this.permissions, requiredList, this.deniedPermissions);
 	}
 
 	get isDriver(): boolean {
