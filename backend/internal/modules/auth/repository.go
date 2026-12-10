@@ -19,6 +19,9 @@ type UserRepository interface {
 	Update(ctx context.Context, user *models.User) error
 	UpdatePassword(ctx context.Context, userID uuid.UUID, newPasswordHash string) error
 	CreateAddress(ctx context.Context, address *models.UserAddress) error
+	GetAddressByID(ctx context.Context, addressID, userID uuid.UUID) (*models.UserAddress, error)
+	UpdateAddress(ctx context.Context, address *models.UserAddress) error
+	SetDefaultAddress(ctx context.Context, addressID, userID uuid.UUID) (*models.UserAddress, error)
 	GetAddressesByUserID(ctx context.Context, userID uuid.UUID) ([]models.UserAddress, error)
 	DeleteAddress(ctx context.Context, addressID uuid.UUID, userID uuid.UUID) error
 	SaveSession(ctx context.Context, session *models.UserSession) error
@@ -88,7 +91,68 @@ func (r *userRepository) UpdatePassword(ctx context.Context, userID uuid.UUID, n
 }
 
 func (r *userRepository) CreateAddress(ctx context.Context, address *models.UserAddress) error {
-	return r.db.WithContext(ctx).Create(address).Error
+	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if address.IsDefault {
+			if err := tx.Model(&models.UserAddress{}).
+				Where("user_id = ? AND is_default = true", address.UserID).
+				Update("is_default", false).Error; err != nil {
+				return err
+			}
+		}
+		return tx.Create(address).Error
+	})
+}
+
+func (r *userRepository) GetAddressByID(ctx context.Context, addressID, userID uuid.UUID) (*models.UserAddress, error) {
+	var addr models.UserAddress
+	err := r.db.WithContext(ctx).Where("id = ? AND user_id = ? AND deleted_at IS NULL", addressID, userID).First(&addr).Error
+	if err != nil {
+		return nil, err
+	}
+	return &addr, nil
+}
+
+func (r *userRepository) UpdateAddress(ctx context.Context, address *models.UserAddress) error {
+	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var existing models.UserAddress
+		if err := tx.Where("id = ? AND user_id = ? AND deleted_at IS NULL", address.ID, address.UserID).First(&existing).Error; err != nil {
+			return err
+		}
+		if address.IsDefault {
+			if err := tx.Model(&models.UserAddress{}).
+				Where("user_id = ? AND id <> ? AND is_default = true", address.UserID, address.ID).
+				Update("is_default", false).Error; err != nil {
+				return err
+			}
+		}
+		return tx.Save(address).Error
+	})
+}
+
+func (r *userRepository) SetDefaultAddress(ctx context.Context, addressID, userID uuid.UUID) (*models.UserAddress, error) {
+	var addr models.UserAddress
+	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		// Verify target address exists and belongs to userID BEFORE clearing siblings
+		if err := tx.Where("id = ? AND user_id = ? AND deleted_at IS NULL", addressID, userID).First(&addr).Error; err != nil {
+			return err
+		}
+		if err := tx.Model(&models.UserAddress{}).
+			Where("user_id = ? AND id <> ? AND is_default = true", userID, addressID).
+			Update("is_default", false).Error; err != nil {
+			return err
+		}
+		if err := tx.Model(&models.UserAddress{}).
+			Where("id = ? AND user_id = ?", addressID, userID).
+			Update("is_default", true).Error; err != nil {
+			return err
+		}
+		addr.IsDefault = true
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &addr, nil
 }
 
 func (r *userRepository) GetAddressesByUserID(ctx context.Context, userID uuid.UUID) ([]models.UserAddress, error) {

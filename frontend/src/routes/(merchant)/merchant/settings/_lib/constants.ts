@@ -7,7 +7,13 @@ export interface RestaurantDetails {
 	id: string;
 	business_name: string;
 	description: string;
+	phone?: string;
+	email?: string;
+	owner_name?: string;
+	tax_id?: string;
 	full_address: string;
+	postcode?: string;
+	city_name?: string;
 	logo_url: string;
 	cover_image_url?: string;
 	banner_url?: string;

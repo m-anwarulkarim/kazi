@@ -1,9 +1,23 @@
 export interface AddressItem {
 	id: string;
 	label: string;
-	address_line: string;
-	latitude: number;
-	longitude: number;
+	address_line?: string;
+	full_address?: string;
+	street?: string;
+	area?: string;
+	city?: string;
+	state?: string;
+	postal_code?: string;
+	floor_unit?: string;
+	building_name?: string;
+	landmark?: string;
+	safe_place_note?: string;
+	country?: string;
+	location?: { lat: number; lng: number };
+	lat?: number;
+	lng?: number;
+	latitude?: number;
+	longitude?: number;
 	delivery_instructions?: string;
 	is_default: boolean;
 	created_at?: string;

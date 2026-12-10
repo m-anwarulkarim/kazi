@@ -40,6 +40,8 @@ type AuthService interface {
 	GetProfile(ctx context.Context, userID uuid.UUID) (*UserPublicResponse, error)
 	UpdateProfile(ctx context.Context, userID uuid.UUID, req *UpdateProfileRequest) (*UserPublicResponse, error)
 	AddAddress(ctx context.Context, userID uuid.UUID, req *CreateAddressRequest) (*models.UserAddress, error)
+	UpdateAddress(ctx context.Context, addressID, userID uuid.UUID, req *UpdateAddressRequest) (*models.UserAddress, error)
+	SetDefaultAddress(ctx context.Context, addressID, userID uuid.UUID) (*models.UserAddress, error)
 	GetAddresses(ctx context.Context, userID uuid.UUID) ([]models.UserAddress, error)
 	DeleteAddress(ctx context.Context, addressID, userID uuid.UUID) error
 	GetGoogleClientID() string
@@ -125,7 +127,8 @@ func (s *authService) Register(ctx context.Context, req *RegisterRequest) (*Auth
 		Status:       StatusActive,
 	}
 	if req.Email != "" {
-		user.Email = &req.Email
+		em := strings.ToLower(strings.TrimSpace(req.Email))
+		user.Email = &em
 	}
 
 	if err := s.repo.Create(ctx, user); err != nil {
@@ -491,7 +494,11 @@ func (s *authService) UpdateProfile(ctx context.Context, userID uuid.UUID, req *
 		user.FullName = req.FullName
 	}
 	if req.Email != "" {
-		user.Email = &req.Email
+		em := strings.ToLower(strings.TrimSpace(req.Email))
+		if existing, findErr := s.repo.FindByEmail(ctx, em); findErr == nil && existing != nil && existing.ID != userID {
+			return nil, errors.New("users_email_key: email is already in use")
+		}
+		user.Email = &em
 	}
 	if req.AvatarURL != "" {
 		user.AvatarURL = &req.AvatarURL
@@ -540,29 +547,55 @@ func (s *authService) UpdateProfile(ctx context.Context, userID uuid.UUID, req *
 }
 
 func (s *authService) AddAddress(ctx context.Context, userID uuid.UUID, req *CreateAddressRequest) (*models.UserAddress, error) {
+	lat := req.Latitude
+	lng := req.Longitude
 	address := &models.UserAddress{
 		UserID:      userID,
-		FullAddress: req.FullAddress,
-		Location:    models.GeoPoint{Lat: req.Latitude, Lng: req.Longitude},
+		FullAddress: strings.TrimSpace(req.FullAddress),
+		Location:    models.GeoPoint{Lat: lat, Lng: lng},
+		Lat:         &lat,
+		Lng:         &lng,
 		IsDefault:   req.IsDefault,
 	}
 	if req.Label != "" {
-		address.Label = &req.Label
+		v := strings.TrimSpace(req.Label)
+		address.Label = &v
+	}
+	if req.Street != "" {
+		v := strings.TrimSpace(req.Street)
+		address.Street = &v
 	}
 	if req.Area != "" {
-		address.Area = &req.Area
+		v := strings.TrimSpace(req.Area)
+		address.Area = &v
 	}
 	if req.City != "" {
-		address.City = &req.City
+		v := strings.TrimSpace(req.City)
+		address.City = &v
+	}
+	if req.FloorUnit != "" {
+		v := strings.TrimSpace(req.FloorUnit)
+		address.FloorUnit = &v
+	}
+	if req.BuildingName != "" {
+		v := strings.TrimSpace(req.BuildingName)
+		address.BuildingName = &v
 	}
 	if req.Landmark != "" {
-		address.Landmark = &req.Landmark
+		v := strings.TrimSpace(req.Landmark)
+		address.Landmark = &v
+	}
+	if req.SafePlaceNote != "" {
+		v := strings.TrimSpace(req.SafePlaceNote)
+		address.SafePlaceNote = &v
 	}
 	if req.State != "" {
-		address.State = &req.State
+		v := strings.TrimSpace(req.State)
+		address.State = &v
 	}
 	if req.PostalCode != "" {
-		address.PostalCode = &req.PostalCode
+		v := strings.ToUpper(strings.TrimSpace(req.PostalCode))
+		address.PostalCode = &v
 	}
 	if req.Country != "" {
 		address.Country = strings.ToUpper(strings.TrimSpace(req.Country))
@@ -573,6 +606,84 @@ func (s *authService) AddAddress(ctx context.Context, userID uuid.UUID, req *Cre
 	}
 	s.invalidateProfile(ctx, userID)
 	return address, nil
+}
+
+func (s *authService) UpdateAddress(ctx context.Context, addressID, userID uuid.UUID, req *UpdateAddressRequest) (*models.UserAddress, error) {
+	addr, err := s.repo.GetAddressByID(ctx, addressID, userID)
+	if err != nil {
+		return nil, err
+	}
+	if req.Label != nil {
+		v := strings.TrimSpace(*req.Label)
+		addr.Label = &v
+	}
+	if req.FullAddress != nil && strings.TrimSpace(*req.FullAddress) != "" {
+		addr.FullAddress = strings.TrimSpace(*req.FullAddress)
+	}
+	if req.Street != nil {
+		v := strings.TrimSpace(*req.Street)
+		addr.Street = &v
+	}
+	if req.Area != nil {
+		v := strings.TrimSpace(*req.Area)
+		addr.Area = &v
+	}
+	if req.City != nil {
+		v := strings.TrimSpace(*req.City)
+		addr.City = &v
+	}
+	if req.State != nil {
+		v := strings.TrimSpace(*req.State)
+		addr.State = &v
+	}
+	if req.PostalCode != nil {
+		v := strings.ToUpper(strings.TrimSpace(*req.PostalCode))
+		addr.PostalCode = &v
+	}
+	if req.FloorUnit != nil {
+		v := strings.TrimSpace(*req.FloorUnit)
+		addr.FloorUnit = &v
+	}
+	if req.BuildingName != nil {
+		v := strings.TrimSpace(*req.BuildingName)
+		addr.BuildingName = &v
+	}
+	if req.Landmark != nil {
+		v := strings.TrimSpace(*req.Landmark)
+		addr.Landmark = &v
+	}
+	if req.SafePlaceNote != nil {
+		v := strings.TrimSpace(*req.SafePlaceNote)
+		addr.SafePlaceNote = &v
+	}
+	if req.Country != nil && strings.TrimSpace(*req.Country) != "" {
+		addr.Country = strings.ToUpper(strings.TrimSpace(*req.Country))
+	}
+	if req.Latitude != nil && req.Longitude != nil {
+		la, lo := *req.Latitude, *req.Longitude
+		addr.Location = models.GeoPoint{Lat: la, Lng: lo}
+		addr.Lat = &la
+		addr.Lng = &lo
+	}
+	if req.IsDefault != nil {
+		addr.IsDefault = *req.IsDefault
+	}
+	addr.UpdatedAt = time.Now().UTC()
+
+	if err := s.repo.UpdateAddress(ctx, addr); err != nil {
+		return nil, fmt.Errorf("failed to update address: %w", err)
+	}
+	s.invalidateProfile(ctx, userID)
+	return addr, nil
+}
+
+func (s *authService) SetDefaultAddress(ctx context.Context, addressID, userID uuid.UUID) (*models.UserAddress, error) {
+	addr, err := s.repo.SetDefaultAddress(ctx, addressID, userID)
+	if err != nil {
+		return nil, err
+	}
+	s.invalidateProfile(ctx, userID)
+	return addr, nil
 }
 
 func (s *authService) GetAddresses(ctx context.Context, userID uuid.UUID) ([]models.UserAddress, error) {

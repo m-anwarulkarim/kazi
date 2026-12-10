@@ -87,6 +87,10 @@ func (h *AdminHandler) UpdateDriver(w http.ResponseWriter, r *http.Request) {
 			response.Error(w, http.StatusNotFound, "Rider not found")
 			return
 		}
+		if errors.Is(err, ErrDuplicatePhone) || errors.Is(err, ErrDuplicateEmail) {
+			response.Error(w, http.StatusConflict, err.Error())
+			return
+		}
 		response.Error(w, http.StatusBadRequest, err.Error())
 		return
 	}

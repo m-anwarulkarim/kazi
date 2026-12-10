@@ -2,7 +2,9 @@
 	import { onMount, tick } from 'svelte';
 	import { api } from '$lib/api';
 	import { auth } from '$lib/stores/auth.svelte';
+	import { country } from '$lib/stores/country.svelte';
 	import { i18n, formatNumber, t} from '$lib/i18n/index.svelte.js';
+	import AddressMapPicker from '$lib/components/map/AddressMapPicker.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
@@ -33,10 +35,21 @@
 		user_id: string;
 		vehicle_type?: string;
 		vehicle_number?: string;
+		vehicle_brand?: string;
+		vehicle_model?: string;
+		vehicle_color?: string;
 		license_number?: string;
 		license_expiry?: string;
 		nid_number?: string;
 		nid_verified?: boolean;
+		address?: string;
+		postcode?: string;
+		city_name?: string;
+		country_code?: string;
+		base_lat?: number;
+		base_lng?: number;
+		base_radius_m?: number;
+		base_zone_name?: string;
 		status: string;
 		is_verified: boolean;
 		rating_avg: number;
@@ -120,8 +133,19 @@
 
 	// Profile form fields
 	let fullName = $state('');
+	let phone = $state('');
+	let email = $state('');
+	let address = $state('');
+	let postcode = $state('');
+	let cityName = $state('');
+	let baseLat = $state<number | null>(null);
+	let baseLng = $state<number | null>(null);
+	let baseRadiusM = $state('4828');
 	let vehicleType = $state('motorcycle');
 	let vehicleNumber = $state('');
+	let vehicleBrand = $state('');
+	let vehicleModel = $state('');
+	let vehicleColor = $state('');
 	let licenseNumber = $state('');
 	let licenseExpiry = $state('');
 	let nidNumber = $state('');
@@ -159,8 +183,19 @@
 
 	function hydrateForm(d: DriverProfile) {
 		fullName = d.user?.full_name ?? auth.user?.full_name ?? '';
+		phone = d.user?.phone ?? auth.user?.phone ?? '';
+		email = d.user?.email ?? auth.user?.email ?? '';
+		address = d.address ?? d.base_zone_name ?? '';
+		postcode = d.postcode ?? '';
+		cityName = d.city_name ?? d.city?.name ?? '';
+		baseLat = d.base_lat != null ? Number(d.base_lat) : null;
+		baseLng = d.base_lng != null ? Number(d.base_lng) : null;
+		baseRadiusM = d.base_radius_m ? String(d.base_radius_m) : '4828';
 		vehicleType = d.vehicle_type || 'motorcycle';
 		vehicleNumber = d.vehicle_number ?? '';
+		vehicleBrand = d.vehicle_brand ?? '';
+		vehicleModel = d.vehicle_model ?? '';
+		vehicleColor = d.vehicle_color ?? '';
 		licenseNumber = d.license_number ?? '';
 		licenseExpiry = d.license_expiry ? d.license_expiry.slice(0, 10) : '';
 		nidNumber = d.nid_number ?? '';
@@ -228,16 +263,33 @@
 		}
 		try {
 			saving = true;
-			const res = await api.put<DriverProfile>('/logistics/drivers/profile', {
+			const payload: Record<string, unknown> = {
 				full_name: fullName.trim(),
+				phone: phone.trim(),
+				email: email.trim(),
+				address: address.trim(),
+				postcode: postcode.trim().toUpperCase(),
+				city_name: cityName.trim(),
 				vehicle_type: vehicleType,
 				vehicle_number: vehicleNumber.trim(),
+				vehicle_brand: vehicleBrand.trim(),
+				vehicle_model: vehicleModel.trim(),
+				vehicle_color: vehicleColor.trim(),
 				license_number: licenseNumber.trim(),
 				license_expiry: licenseExpiry.trim(),
 				nid_number: nidNumber.trim(),
 				emergency_name: emergencyName.trim(),
 				emergency_phone: emergencyPhone.trim()
-			});
+			};
+			if (baseLat != null && baseLng != null && Number.isFinite(baseLat) && Number.isFinite(baseLng)) {
+				payload.base_lat = baseLat;
+				payload.base_lng = baseLng;
+			}
+			const rad = parseInt(baseRadiusM, 10);
+			if (Number.isFinite(rad) && rad > 0) {
+				payload.base_radius_m = rad;
+			}
+			const res = await api.put<DriverProfile>('/logistics/drivers/profile', payload);
 			if (res.success) {
 				if (res.data) {
 					driver = res.data;
@@ -595,19 +647,30 @@
 					/>
 				</div>
 
-				<div>
-					<label for="rider-phone" class="text-xs text-slate-700 dark:text-slate-300 font-bold block mb-1">
-						{t('registered_phone_number')}
-					</label>
-					<Input
-						id="rider-phone"
-						value={driver.user?.phone || auth.user?.phone || ''}
-						disabled
-						class="h-10 rounded-xl bg-slate-50 dark:bg-slate-800/50 border-slate-200/80 dark:border-slate-700 text-xs font-mono font-bold text-slate-800 dark:text-slate-300"
-					/>
-					<p class="text-[11px] text-slate-400 dark:text-slate-500 mt-1">
-						{t('primary_number_used_for_signin_and_customer_contac')}
-					</p>
+				<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+					<div>
+						<label for="rider-phone" class="text-xs text-slate-700 dark:text-slate-300 font-bold block mb-1">
+							{t('registered_phone_number')}
+						</label>
+						<Input
+							id="rider-phone"
+							bind:value={phone}
+							placeholder="{country.current?.phone_code || '+880'}..."
+							class="h-10 rounded-xl bg-slate-50 dark:bg-slate-800/80 border-slate-200/80 dark:border-slate-700 text-xs font-mono font-bold text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-800"
+						/>
+					</div>
+					<div>
+						<label for="rider-email" class="text-xs text-slate-700 dark:text-slate-300 font-bold block mb-1">
+							Email Address
+						</label>
+						<Input
+							id="rider-email"
+							type="email"
+							bind:value={email}
+							placeholder="rider@example.com"
+							class="h-10 rounded-xl bg-slate-50 dark:bg-slate-800/80 border-slate-200/80 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-800"
+						/>
+					</div>
 				</div>
 
 				<div>
@@ -683,6 +746,42 @@
 					/>
 				</div>
 
+				<div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+					<div>
+						<label for="rider-veh-brand" class="text-xs text-slate-700 dark:text-slate-300 font-bold block mb-1">
+							Vehicle Brand
+						</label>
+						<Input
+							id="rider-veh-brand"
+							bind:value={vehicleBrand}
+							placeholder="Honda, Yamaha..."
+							class="h-10 rounded-xl bg-slate-50 dark:bg-slate-800/80 border-slate-200/80 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-800"
+						/>
+					</div>
+					<div>
+						<label for="rider-veh-model" class="text-xs text-slate-700 dark:text-slate-300 font-bold block mb-1">
+							Vehicle Model
+						</label>
+						<Input
+							id="rider-veh-model"
+							bind:value={vehicleModel}
+							placeholder="CB150, Activa..."
+							class="h-10 rounded-xl bg-slate-50 dark:bg-slate-800/80 border-slate-200/80 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-800"
+						/>
+					</div>
+					<div>
+						<label for="rider-veh-color" class="text-xs text-slate-700 dark:text-slate-300 font-bold block mb-1">
+							Color
+						</label>
+						<Input
+							id="rider-veh-color"
+							bind:value={vehicleColor}
+							placeholder="Black, Red..."
+							class="h-10 rounded-xl bg-slate-50 dark:bg-slate-800/80 border-slate-200/80 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-800"
+						/>
+					</div>
+				</div>
+
 				<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
 					<div>
 						<label for="rider-license" class="text-xs text-slate-700 dark:text-slate-300 font-bold block mb-1">
@@ -721,6 +820,34 @@
 				</div>
 			</div>
 		</div>
+
+		<!-- Address & Working Location Card -->
+		<section
+			class="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-4"
+		>
+			<div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+				<h3 class="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+					<MapPin class="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+					<span>Address & Working Location</span>
+				</h3>
+				<div class="flex items-center gap-2">
+					<span class="text-[11px] font-semibold text-slate-500">Working Radius (m):</span>
+					<Input
+						type="number"
+						bind:value={baseRadiusM}
+						class="w-24 h-8 text-xs font-mono rounded-lg bg-slate-50 dark:bg-slate-800"
+					/>
+				</div>
+			</div>
+			<AddressMapPicker
+				bind:address
+				bind:postcode
+				bind:city={cityName}
+				bind:lat={baseLat}
+				bind:lng={baseLng}
+				countryCode={driver.country_code || country.code}
+			/>
+		</section>
 
 		<!-- Payout & Bank Accounts Settings Card -->
 		<section

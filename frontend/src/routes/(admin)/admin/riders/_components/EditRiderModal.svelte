@@ -1,28 +1,47 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { api, ApiError } from '$lib/api';
+	import { country } from '$lib/stores/country.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
+	import { Switch } from '$lib/components/ui/switch/index.js';
+	import AddressMapPicker from '$lib/components/map/AddressMapPicker.svelte';
 	import { toast } from 'svelte-sonner';
-	import { X, Save, MapPin, Search, Loader2 } from 'lucide-svelte';
+	import { X, Save, ShieldCheck, PhoneCall } from 'lucide-svelte';
 
 	export interface EditableDriver {
 		id: string;
 		user_id: string;
 		vehicle_type?: string;
 		vehicle_number?: string;
+		vehicle_brand?: string;
+		vehicle_model?: string;
+		vehicle_color?: string;
 		license_number?: string;
+		license_expiry?: string;
 		nid_number?: string;
+		nid_verified?: boolean;
 		address?: string;
 		postcode?: string;
+		city_name?: string;
+		country_code?: string;
+		zone_id?: string;
 		base_lat?: number;
 		base_lng?: number;
 		base_radius_m?: number;
 		base_zone_name?: string;
+		sos_contact_name?: string;
+		sos_contact_phone?: string;
 		status: string;
 		is_verified: boolean;
 		city?: { id: string; name: string };
 		zone?: { id: string; name: string };
 		user?: { full_name?: string; phone?: string; email?: string };
+	}
+
+	interface ZoneOption {
+		id: string;
+		name: string;
 	}
 
 	let {
@@ -36,80 +55,68 @@
 	} = $props();
 
 	let saving = $state(false);
-	let geocoding = $state(false);
-	let form = $state({
-		full_name: '',
-		phone: '',
-		email: '',
-		address: '',
-		postcode: '',
-		base_lat: '',
-		base_lng: '',
-		base_radius_m: '4828', // ~3 miles default
-		vehicle_type: 'motorcycle',
-		vehicle_number: '',
-		license_number: '',
-		nid_number: '',
-		status: 'online'
+	let zones = $state<ZoneOption[]>([]);
+
+	let fullName = $state('');
+	let phone = $state('');
+	let email = $state('');
+	let address = $state('');
+	let postcode = $state('');
+	let cityName = $state('');
+	let zoneId = $state('');
+	let baseLat = $state<number | null>(null);
+	let baseLng = $state<number | null>(null);
+	let baseRadiusM = $state('4828');
+	let vehicleType = $state('motorcycle');
+	let vehicleNumber = $state('');
+	let vehicleBrand = $state('');
+	let vehicleModel = $state('');
+	let vehicleColor = $state('');
+	let licenseNumber = $state('');
+	let licenseExpiry = $state('');
+	let nidNumber = $state('');
+	let nidVerified = $state(false);
+	let isVerified = $state(false);
+	let emergencyName = $state('');
+	let emergencyPhone = $state('');
+	let status = $state('offline');
+
+	onMount(async () => {
+		try {
+			const res = await api.get<ZoneOption[]>('/admin/zones');
+			if (res.success && Array.isArray(res.data)) {
+				zones = res.data;
+			}
+		} catch {}
 	});
 
 	$effect(() => {
 		if (driver) {
-			form = {
-				full_name: driver.user?.full_name || '',
-				phone: driver.user?.phone || '',
-				email: driver.user?.email || '',
-				address: driver.address || driver.base_zone_name || '',
-				postcode: driver.postcode || '',
-				base_lat: driver.base_lat != null ? String(driver.base_lat) : '',
-				base_lng: driver.base_lng != null ? String(driver.base_lng) : '',
-				base_radius_m: driver.base_radius_m ? String(driver.base_radius_m) : '4828',
-				vehicle_type: driver.vehicle_type || 'motorcycle',
-				vehicle_number: driver.vehicle_number || '',
-				license_number: driver.license_number || '',
-				nid_number: driver.nid_number || '',
-				status: driver.status || 'offline'
-			};
+			fullName = driver.user?.full_name || '';
+			phone = driver.user?.phone || '';
+			email = driver.user?.email || '';
+			address = driver.address || driver.base_zone_name || '';
+			postcode = driver.postcode || '';
+			cityName = driver.city_name || driver.city?.name || '';
+			zoneId = driver.zone_id || driver.zone?.id || '';
+			baseLat = driver.base_lat != null ? Number(driver.base_lat) : null;
+			baseLng = driver.base_lng != null ? Number(driver.base_lng) : null;
+			baseRadiusM = driver.base_radius_m ? String(driver.base_radius_m) : '4828';
+			vehicleType = driver.vehicle_type || 'motorcycle';
+			vehicleNumber = driver.vehicle_number || '';
+			vehicleBrand = driver.vehicle_brand || '';
+			vehicleModel = driver.vehicle_model || '';
+			vehicleColor = driver.vehicle_color || '';
+			licenseNumber = driver.license_number || '';
+			licenseExpiry = driver.license_expiry ? driver.license_expiry.slice(0, 10) : '';
+			nidNumber = driver.nid_number || '';
+			nidVerified = Boolean(driver.nid_verified);
+			isVerified = Boolean(driver.is_verified);
+			emergencyName = driver.sos_contact_name || '';
+			emergencyPhone = driver.sos_contact_phone || '';
+			status = driver.status || 'offline';
 		}
 	});
-
-	async function lookupLocation() {
-		const query = [form.address, form.postcode].filter(Boolean).join(', ').trim();
-		if (!query) {
-			toast.error('Enter an address or postcode first');
-			return;
-		}
-		geocoding = true;
-		try {
-			if (form.postcode.trim()) {
-				const pcRes = await api.get<{ results?: { lat: number; lng: number; postcode: string; admin_district?: string }[] }>(
-					`/geo/postcode/search?q=${encodeURIComponent(form.postcode.trim())}`
-				);
-				const first = pcRes.data?.results?.[0];
-				if (first && first.lat && first.lng) {
-					form.base_lat = first.lat.toFixed(6);
-					form.base_lng = first.lng.toFixed(6);
-					toast.success(`Matched postcode ${first.postcode} (${first.lat.toFixed(4)}, ${first.lng.toFixed(4)})`);
-					return;
-				}
-			}
-			const geoRes = await api.get<{ lat?: number; lng?: number; results?: { lat: number; lng: number }[] }>(
-				`/geo/geocode?q=${encodeURIComponent(query)}`
-			);
-			const hit = geoRes.data?.results?.[0] || (geoRes.data?.lat ? geoRes.data : null);
-			if (hit && hit.lat && hit.lng) {
-				form.base_lat = Number(hit.lat).toFixed(6);
-				form.base_lng = Number(hit.lng).toFixed(6);
-				toast.success(`Coordinates found (${Number(hit.lat).toFixed(4)}, ${Number(hit.lng).toFixed(4)})`);
-			} else {
-				toast.info('Could not auto-locate — you can enter coordinates manually.');
-			}
-		} catch {
-			toast.info('Location lookup unavailable — you can enter coordinates manually.');
-		} finally {
-			geocoding = false;
-		}
-	}
 
 	async function handleSave(e: SubmitEvent) {
 		e.preventDefault();
@@ -117,24 +124,32 @@
 		saving = true;
 		try {
 			const payload: Record<string, unknown> = {
-				full_name: form.full_name.trim(),
-				phone: form.phone.trim(),
-				email: form.email.trim(),
-				address: form.address.trim(),
-				postcode: form.postcode.trim().toUpperCase(),
-				vehicle_type: form.vehicle_type,
-				vehicle_number: form.vehicle_number.trim(),
-				license_number: form.license_number.trim(),
-				nid_number: form.nid_number.trim(),
-				status: form.status
+				full_name: fullName.trim(),
+				phone: phone.trim(),
+				email: email.trim(),
+				address: address.trim(),
+				postcode: postcode.trim().toUpperCase(),
+				city_name: cityName.trim(),
+				zone_id: zoneId,
+				vehicle_type: vehicleType,
+				vehicle_number: vehicleNumber.trim(),
+				vehicle_brand: vehicleBrand.trim(),
+				vehicle_model: vehicleModel.trim(),
+				vehicle_color: vehicleColor.trim(),
+				license_number: licenseNumber.trim(),
+				license_expiry: licenseExpiry.trim(),
+				nid_number: nidNumber.trim(),
+				nid_verified: nidVerified,
+				is_verified: isVerified,
+				emergency_name: emergencyName.trim(),
+				emergency_phone: emergencyPhone.trim(),
+				status
 			};
-			const lat = parseFloat(form.base_lat);
-			const lng = parseFloat(form.base_lng);
-			if (Number.isFinite(lat) && Number.isFinite(lng)) {
-				payload.base_lat = lat;
-				payload.base_lng = lng;
+			if (baseLat != null && baseLng != null && Number.isFinite(baseLat) && Number.isFinite(baseLng)) {
+				payload.base_lat = baseLat;
+				payload.base_lng = baseLng;
 			}
-			const rad = parseInt(form.base_radius_m, 10);
+			const rad = parseInt(baseRadiusM, 10);
 			if (Number.isFinite(rad) && rad > 0) {
 				payload.base_radius_m = rad;
 			}
@@ -157,12 +172,12 @@
 
 {#if driver}
 	<div class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4">
-		<div class="w-full max-w-2xl rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden">
+		<div class="w-full max-w-3xl rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden">
 			<div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
 				<div>
-					<h3 class="text-base font-black text-slate-900 dark:text-white">Edit Rider Profile & Location</h3>
+					<h3 class="text-base font-black text-slate-900 dark:text-white">Edit Rider Profile, Address & KYC</h3>
 					<p class="text-xs text-slate-500 dark:text-slate-400">
-						Update contact info, working address, postcode, radius, vehicle, and account status
+						Update identity, contact info, map-pinned address, zone, vehicle, emergency contact, and verification status
 					</p>
 				</div>
 				<button
@@ -174,21 +189,25 @@
 				</button>
 			</div>
 
-			<form onsubmit={handleSave} class="p-6 space-y-5 max-h-[80vh] overflow-y-auto">
-				<!-- Identity & Status -->
-				<div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+			<form onsubmit={handleSave} class="p-6 space-y-5 max-h-[82vh] overflow-y-auto">
+				<!-- Identity, Contact & Status -->
+				<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
 					<div>
 						<label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Full Name</label>
-						<Input bind:value={form.full_name} class="h-9 text-xs" />
+						<Input bind:value={fullName} class="h-9 text-xs" />
 					</div>
 					<div>
 						<label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Phone</label>
-						<Input bind:value={form.phone} class="h-9 text-xs font-mono" />
+						<Input bind:value={phone} class="h-9 text-xs font-mono" />
+					</div>
+					<div>
+						<label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Email</label>
+						<Input type="email" bind:value={email} placeholder="rider@example.com" class="h-9 text-xs" />
 					</div>
 					<div>
 						<label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Account Status</label>
 						<select
-							bind:value={form.status}
+							bind:value={status}
 							class="w-full h-9 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-semibold"
 						>
 							<option value="online">Active (Online)</option>
@@ -200,63 +219,43 @@
 					</div>
 				</div>
 
-				<!-- Address, Postcode & Working Area -->
+				<!-- Address, Map Pin & Working Zone -->
 				<div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800 space-y-3">
-					<div class="flex items-center justify-between gap-2">
-						<span class="inline-flex items-center gap-1.5 text-xs font-black text-slate-800 dark:text-white">
-							<MapPin class="w-3.5 h-3.5 text-emerald-600" />
-							Address & Working Location
-						</span>
-						<Button
-							type="button"
-							variant="outline"
-							size="sm"
-							disabled={geocoding}
-							onclick={lookupLocation}
-							class="h-7 px-2.5 rounded-lg text-[11px] font-bold gap-1 cursor-pointer"
-						>
-							{#if geocoding}
-								<Loader2 class="w-3 h-3 animate-spin" />
-							{:else}
-								<Search class="w-3 h-3" />
-							{/if}
-							Lookup Coordinates
-						</Button>
-					</div>
-
-					<div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-						<div class="sm:col-span-2">
-							<label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Street Address</label>
-							<Input bind:value={form.address} placeholder="e.g. 14 Richmond Road, Romford" class="h-9 text-xs bg-white dark:bg-slate-900" />
+					<AddressMapPicker
+						bind:address
+						bind:postcode
+						bind:city={cityName}
+						bind:lat={baseLat}
+						bind:lng={baseLng}
+						countryCode={driver.country_code || country.code}
+						compact
+					/>
+					<div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+						<div>
+							<label class="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">Assigned Zone</label>
+							<select
+								bind:value={zoneId}
+								class="w-full h-9 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
+							>
+								<option value="">-- Unassigned --</option>
+								{#each zones as z (z.id)}
+									<option value={z.id}>{z.name}</option>
+								{/each}
+							</select>
 						</div>
 						<div>
-							<label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Postcode</label>
-							<Input bind:value={form.postcode} placeholder="e.g. RM1 2DX" class="h-9 text-xs font-mono uppercase bg-white dark:bg-slate-900" />
-						</div>
-					</div>
-
-					<div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-						<div>
-							<label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Base Latitude</label>
-							<Input bind:value={form.base_lat} placeholder="51.572500" class="h-9 text-xs font-mono bg-white dark:bg-slate-900" />
-						</div>
-						<div>
-							<label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Base Longitude</label>
-							<Input bind:value={form.base_lng} placeholder="0.188000" class="h-9 text-xs font-mono bg-white dark:bg-slate-900" />
-						</div>
-						<div>
-							<label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Working Radius (meters)</label>
-							<Input type="number" bind:value={form.base_radius_m} placeholder="4828" class="h-9 text-xs font-mono bg-white dark:bg-slate-900" />
+							<label class="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">Working Radius (meters)</label>
+							<Input type="number" bind:value={baseRadiusM} placeholder="4828" class="h-9 text-xs font-mono bg-white dark:bg-slate-900" />
 						</div>
 					</div>
 				</div>
 
-				<!-- Vehicle & KYC -->
-				<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+				<!-- Vehicle Details -->
+				<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
 					<div>
 						<label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Vehicle Type</label>
 						<select
-							bind:value={form.vehicle_type}
+							bind:value={vehicleType}
 							class="w-full h-9 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
 						>
 							<option value="motorcycle">Motorcycle</option>
@@ -270,16 +269,63 @@
 					</div>
 					<div>
 						<label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Plate Number</label>
-						<Input bind:value={form.vehicle_number} class="h-9 text-xs font-mono" />
+						<Input bind:value={vehicleNumber} class="h-9 text-xs font-mono" />
 					</div>
 					<div>
-						<label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">License No.</label>
-						<Input bind:value={form.license_number} class="h-9 text-xs font-mono" />
+						<label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Brand</label>
+						<Input bind:value={vehicleBrand} placeholder="Honda, Yamaha..." class="h-9 text-xs" />
 					</div>
 					<div>
-						<label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">NID / ID No.</label>
-						<Input bind:value={form.nid_number} class="h-9 text-xs font-mono" />
+						<label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Model</label>
+						<Input bind:value={vehicleModel} placeholder="CB150, Activa..." class="h-9 text-xs" />
 					</div>
+					<div>
+						<label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Color</label>
+						<Input bind:value={vehicleColor} placeholder="Black, Red..." class="h-9 text-xs" />
+					</div>
+				</div>
+
+				<!-- KYC, License & Emergency Contact -->
+				<div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+					<div>
+						<label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Driving License No.</label>
+						<Input bind:value={licenseNumber} class="h-9 text-xs font-mono" />
+					</div>
+					<div>
+						<label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">License Expiry</label>
+						<Input type="date" bind:value={licenseExpiry} class="h-9 text-xs font-mono" />
+					</div>
+					<div>
+						<label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">NID / National ID No.</label>
+						<Input bind:value={nidNumber} class="h-9 text-xs font-mono" />
+					</div>
+				</div>
+
+				<div class="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800">
+					<div>
+						<label class="inline-flex items-center gap-1 text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">
+							<PhoneCall class="w-3 h-3 text-rose-500" />
+							Emergency Contact Name
+						</label>
+						<Input bind:value={emergencyName} placeholder="Next of kin / SOS contact" class="h-9 text-xs bg-white dark:bg-slate-900" />
+					</div>
+					<div>
+						<label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Emergency Contact Phone</label>
+						<Input bind:value={emergencyPhone} placeholder="Emergency phone number" class="h-9 text-xs font-mono bg-white dark:bg-slate-900" />
+					</div>
+				</div>
+
+				<!-- Verification Toggles -->
+				<div class="flex flex-wrap items-center gap-6 px-4 py-3 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-950/40">
+					<label class="inline-flex items-center gap-2.5 text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer">
+						<Switch bind:checked={isVerified} />
+						<ShieldCheck class="w-4 h-4 text-emerald-600" />
+						<span>Rider Account Verified</span>
+					</label>
+					<label class="inline-flex items-center gap-2.5 text-xs font-bold text-slate-700 dark:text-slate-200 cursor-pointer">
+						<Switch bind:checked={nidVerified} />
+						<span>NID / Identity Verified</span>
+					</label>
 				</div>
 
 				<div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">

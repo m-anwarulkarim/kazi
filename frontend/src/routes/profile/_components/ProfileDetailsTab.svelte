@@ -3,6 +3,7 @@
   import { Button } from "$lib/components/ui/button/index.js";
   import { Check, Edit3, RefreshCw, X } from "lucide-svelte";
   import { i18n } from "$lib/i18n/index.svelte.js";
+  import { country } from "$lib/stores/country.svelte";
   import AllergenGuardCard from "$lib/components/profile/AllergenGuardCard.svelte";
   import type { FoodpandaTab, UserProfile } from "../_lib/types";
 
@@ -10,6 +11,7 @@
     activeTab: FoodpandaTab;
     editEmail: string;
     editFullName: string;
+    editPhone: string;
     editNextOfKinName: string;
     editNextOfKinPhone: string;
     handleSaveProfile: (...args: any[]) => any;
@@ -22,6 +24,7 @@
     activeTab,
     editEmail = $bindable(),
     editFullName = $bindable(),
+    editPhone = $bindable(),
     editNextOfKinName = $bindable(),
     editNextOfKinPhone = $bindable(),
     handleSaveProfile,
@@ -87,12 +90,22 @@
 				<label for="prof-phone" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
 					{t('phone_number_primary_login_id')}
 				</label>
-				<div class="px-3.5 py-2.5 bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl text-xs sm:text-sm text-slate-600 dark:text-slate-400 font-mono flex items-center justify-between">
-					<span>{profile?.phone || '—'}</span>
-					<span class="text-[10px] font-bold text-emerald-700 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-800">
-						{t('verified')}
-					</span>
-				</div>
+				{#if isEditingProfile}
+					<input
+						id="prof-phone"
+						type="tel"
+						bind:value={editPhone}
+						placeholder="{country.current?.phone_code || '+880'}..."
+						class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs sm:text-sm font-mono text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#00EB79]/20 focus:border-[#00EB79]"
+					/>
+				{:else}
+					<div class="px-3.5 py-2.5 bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl text-xs sm:text-sm text-slate-600 dark:text-slate-400 font-mono flex items-center justify-between">
+						<span>{profile?.phone || '—'}</span>
+						<span class="text-[10px] font-bold text-emerald-700 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-800">
+							{t('verified')}
+						</span>
+					</div>
+				{/if}
 			</div>
 
 			<div>
@@ -142,7 +155,7 @@
 							id="prof-nok-phone"
 							type="tel"
 							bind:value={editNextOfKinPhone}
-							placeholder="+8801XXXXXXXXX"
+							placeholder="{country.current?.phone_code || '+880'}..."
 							class="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl text-xs sm:text-sm text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#00EB79]/20 focus:border-[#00EB79]"
 						/>
 					{:else}

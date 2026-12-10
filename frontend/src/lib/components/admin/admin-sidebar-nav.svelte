@@ -3,7 +3,7 @@
 	import { goto } from '$app/navigation';
 	import { ChevronDown } from 'lucide-svelte';
 	import { t } from '$lib/i18n/index.svelte.js';
-	import { presence } from '$lib/stores/presence.svelte';
+	import { presence, normalizePresenceRoute } from '$lib/stores/presence.svelte';
 	import { auth } from '$lib/stores/auth.svelte';
 	import { getAdminPermissionForPath } from '$lib/rbac/admin-permissions';
 	import PresenceAvatars from '$lib/components/shared/PresenceAvatars.svelte';
@@ -68,6 +68,17 @@
 			...(item.submenu?.map((s) => s.href) ?? [])
 		])
 	);
+
+	let routeTitles = $derived.by(() => {
+		const map: Record<string, string> = {};
+		for (const item of mainNavItems) {
+			if (item.href) map[normalizePresenceRoute(item.href).routeKey] = item.title;
+			for (const sub of item.submenu ?? []) {
+				if (sub.href) map[normalizePresenceRoute(sub.href).routeKey] = sub.title;
+			}
+		}
+		return map;
+	});
 
 	function hasActiveSubitem(item: AdminNavItem): boolean {
 		if (!item.submenu?.length) return false;
@@ -151,6 +162,8 @@
 		{#if item.hasSubmenu && item.submenu?.length}
 			{@const groupActive = hasActiveSubitem(item)}
 			{@const expanded = isGroupExpanded(item)}
+			{@const childHrefs = item.submenu.map((s) => s.href)}
+			{@const groupUsers = presence.othersInRoutes(childHrefs)}
 			<div class="space-y-1">
 				<button
 					type="button"
@@ -178,6 +191,9 @@
 
 					{#if !collapsed}
 						<div class="flex items-center gap-1.5 shrink-0">
+							{#if groupUsers.length > 0}
+								<PresenceAvatars users={groupUsers} size="xs" max={2} {routeTitles} />
+							{/if}
 							{#if item.badge}
 								<span
 									class="min-w-[20px] h-[18px] px-1.5 rounded-full text-[10px] font-bold inline-flex items-center justify-center {item.badgeType === 'count'
@@ -220,7 +236,7 @@
 									<span class="truncate">{sub.title}</span>
 								</div>
 								<div class="flex items-center gap-1.5 shrink-0">
-									<PresenceAvatars users={presence.othersOnRoute(sub.href)} size="xs" max={2} />
+									<PresenceAvatars users={presence.othersOnRoute(sub.href)} size="xs" max={2} {routeTitles} />
 									{#if sub.isLive}
 										<span
 											class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px] font-bold shrink-0 {subActive
@@ -274,7 +290,7 @@
 
 				{#if !collapsed}
 					<div class="flex items-center gap-1.5 shrink-0">
-						<PresenceAvatars users={presence.othersOnRoute(item.href)} size="xs" max={2} />
+						<PresenceAvatars users={presence.othersOnRoute(item.href)} size="xs" max={2} {routeTitles} />
 						{#if item.isLive}
 							<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 {active ? 'bg-white/20 text-white' : 'bg-emerald-50 border border-emerald-200 text-emerald-700'}">
 								<span class="w-1.5 h-1.5 rounded-full {active ? 'bg-white' : 'bg-emerald-500'} animate-pulse"></span>

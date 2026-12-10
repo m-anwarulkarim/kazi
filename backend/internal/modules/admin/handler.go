@@ -155,6 +155,11 @@ func (h *AdminHandler) RegisterRoutes(r chi.Router, authMiddleware func(http.Han
 		r.With(h.requirePerm("platform.edit")).Put("/vertical-visibility", h.SaveVerticalVisibility)
 		r.With(h.requirePerm("merchants.view")).Get("/pharmacy/prescription-logs", h.ListAllPrescriptionLogs)
 		r.With(h.requirePerm("users.view")).Get("/customers", h.GetCustomers)
+		r.With(h.requirePerm("users.view")).Get("/customers/{id}", h.GetCustomerDetail)
+		r.With(h.requirePerm("users.edit")).Put("/customers/{id}", h.UpdateCustomer)
+		r.With(h.requirePerm("users.edit")).Post("/customers/{id}/addresses", h.AddCustomerAddress)
+		r.With(h.requirePerm("users.edit")).Put("/customers/{id}/addresses/{addressId}", h.UpdateCustomerAddress)
+		r.With(h.requirePerm("users.edit")).Delete("/customers/{id}/addresses/{addressId}", h.DeleteCustomerAddress)
 
 		r.With(h.requirePerm("marketing.view")).Get("/gallery", h.GetGalleryMedia)
 		r.With(h.requirePerm("marketing.view")).Get("/gallery/stats", h.GetGalleryStats)

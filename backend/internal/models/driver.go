@@ -11,6 +11,9 @@ type Driver struct {
 	UserID              uuid.UUID  `gorm:"type:uuid;not null;uniqueIndex" json:"user_id"`
 	VehicleType         *string    `gorm:"size:20" json:"vehicle_type,omitempty"`
 	VehicleNumber       *string    `gorm:"size:50" json:"vehicle_number,omitempty"`
+	VehicleBrand        *string    `gorm:"size:80;column:vehicle_brand" json:"vehicle_brand,omitempty"`
+	VehicleModel        *string    `gorm:"size:80;column:vehicle_model" json:"vehicle_model,omitempty"`
+	VehicleColor        *string    `gorm:"size:40;column:vehicle_color" json:"vehicle_color,omitempty"`
 	LicenseNumber       *string    `gorm:"size:100" json:"license_number,omitempty"`
 	LicenseExpiry       *time.Time `gorm:"type:date" json:"license_expiry,omitempty"`
 	NIDNumber           *string    `gorm:"size:50;column:nid_number" json:"nid_number,omitempty"`
@@ -35,6 +38,7 @@ type Driver struct {
 	BaseZoneSetAt       *time.Time `gorm:"column:base_zone_set_at" json:"base_zone_set_at,omitempty"`
 	Address             *string    `gorm:"type:text;column:address" json:"address,omitempty"`
 	Postcode            *string    `gorm:"size:32;column:postcode" json:"postcode,omitempty"`
+	CityName            *string    `gorm:"size:100;column:city_name" json:"city_name,omitempty"`
 	MaxConcurrentOrders int        `gorm:"default:1" json:"max_concurrent_orders"`
 	CurrentActiveOrders int        `gorm:"default:0" json:"current_active_orders"`
 	LocationMode        string     `gorm:"column:location_mode;default:live_gps" json:"location_mode"`

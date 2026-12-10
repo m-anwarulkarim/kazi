@@ -58,17 +58,39 @@ type UpdateProfileRequest struct {
 }
 
 type CreateAddressRequest struct {
-	Label       string  `json:"label" validate:"required"`
-	FullAddress string  `json:"full_address" validate:"required"`
-	Latitude    float64 `json:"latitude" validate:"required"`
-	Longitude   float64 `json:"longitude" validate:"required"`
-	Area        string  `json:"area,omitempty"`
-	City        string  `json:"city,omitempty"`
-	State       string  `json:"state_code,omitempty"`
-	PostalCode  string  `json:"zip_code,omitempty"`
-	Landmark    string  `json:"landmark,omitempty"`
-	Country     string  `json:"country,omitempty"`
-	IsDefault   bool    `json:"is_default"`
+	Label         string  `json:"label" validate:"required"`
+	FullAddress   string  `json:"full_address" validate:"required"`
+	Street        string  `json:"street,omitempty"`
+	Latitude      float64 `json:"latitude" validate:"required"`
+	Longitude     float64 `json:"longitude" validate:"required"`
+	Area          string  `json:"area,omitempty"`
+	City          string  `json:"city,omitempty"`
+	State         string  `json:"state_code,omitempty"`
+	PostalCode    string  `json:"zip_code,omitempty"`
+	FloorUnit     string  `json:"floor_unit,omitempty"`
+	BuildingName  string  `json:"building_name,omitempty"`
+	Landmark      string  `json:"landmark,omitempty"`
+	SafePlaceNote string  `json:"safe_place_note,omitempty"`
+	Country       string  `json:"country,omitempty"`
+	IsDefault     bool    `json:"is_default"`
+}
+
+type UpdateAddressRequest struct {
+	Label         *string  `json:"label,omitempty"`
+	FullAddress   *string  `json:"full_address,omitempty"`
+	Street        *string  `json:"street,omitempty"`
+	Latitude      *float64 `json:"latitude,omitempty"`
+	Longitude     *float64 `json:"longitude,omitempty"`
+	Area          *string  `json:"area,omitempty"`
+	City          *string  `json:"city,omitempty"`
+	State         *string  `json:"state_code,omitempty"`
+	PostalCode    *string  `json:"zip_code,omitempty"`
+	FloorUnit     *string  `json:"floor_unit,omitempty"`
+	BuildingName  *string  `json:"building_name,omitempty"`
+	Landmark      *string  `json:"landmark,omitempty"`
+	SafePlaceNote *string  `json:"safe_place_note,omitempty"`
+	Country       *string  `json:"country,omitempty"`
+	IsDefault     *bool    `json:"is_default,omitempty"`
 }
 
 type AuthResponse struct {

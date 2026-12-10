@@ -9,7 +9,11 @@ export interface AdminStoreItem {
   description?: string;
   phone?: string;
   email?: string;
+  owner_name?: string;
+  tax_id?: string;
+  vat_rate_override?: number | null;
   full_address?: string;
+  postcode?: string;
   latitude?: number;
   longitude?: number;
   zone_id?: string;

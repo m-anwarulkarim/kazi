@@ -58,6 +58,39 @@ export function normalizePresenceRoute(pathname: string): { routeKey: string; de
 	};
 }
 
+const ROOT_ONLY_ROUTES = new Set(['/', '/admin', '/merchant']);
+
+function extractQueryTab(href: string): string {
+	const qIdx = (href || '').indexOf('?');
+	if (qIdx === -1) return '';
+	try {
+		const params = new URLSearchParams(href.slice(qIdx + 1).split('#')[0]);
+		return (params.get('tab') || '').trim().toLowerCase();
+	} catch {
+		return '';
+	}
+}
+
+export function matchesPresenceRoute(
+	entryRouteKey: string,
+	href: string,
+	entrySubTab?: string
+): boolean {
+	const target = normalizePresenceRoute(href).routeKey;
+	const rk = normalizePresenceRoute(entryRouteKey).routeKey;
+	if (!target || !rk) return false;
+
+	const hrefTab = extractQueryTab(href);
+	const exactMatch = rk === target;
+	const childMatch = !ROOT_ONLY_ROUTES.has(target) && rk.startsWith(target + '/');
+	if (!exactMatch && !childMatch) return false;
+
+	if (hrefTab && entrySubTab) {
+		return entrySubTab.trim().toLowerCase() === hrefTab;
+	}
+	return true;
+}
+
 class PresenceStore {
 	connected = $state(false);
 	users = $state<PresenceEntry[]>([]);
@@ -94,11 +127,30 @@ class PresenceStore {
 	}
 
 	othersOnRoute(href: string): PresenceEntry[] {
-		const target = normalizePresenceRoute(href).routeKey;
-		return this.allActiveOthers.filter((u) => {
-			const rk = normalizePresenceRoute(u.route_key).routeKey;
-			return rk === target;
-		});
+		const seen = new Set<string>();
+		const out: PresenceEntry[] = [];
+		for (const u of this.allActiveOthers) {
+			if (seen.has(u.user_id)) continue;
+			if (matchesPresenceRoute(u.route_key, href, u.sub_tab)) {
+				seen.add(u.user_id);
+				out.push(u);
+			}
+		}
+		return out;
+	}
+
+	othersInRoutes(routes: string[]): PresenceEntry[] {
+		if (!routes || routes.length === 0) return [];
+		const seen = new Set<string>();
+		const out: PresenceEntry[] = [];
+		for (const u of this.allActiveOthers) {
+			if (seen.has(u.user_id)) continue;
+			if (routes.some((href) => matchesPresenceRoute(u.route_key, href, u.sub_tab))) {
+				seen.add(u.user_id);
+				out.push(u);
+			}
+		}
+		return out;
 	}
 
 	othersOnTab(routeKey: string, subTab: string): PresenceEntry[] {

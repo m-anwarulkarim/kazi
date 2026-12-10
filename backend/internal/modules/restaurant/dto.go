@@ -53,7 +53,12 @@ type UpdateRestaurantRequest struct {
 	BannerURL        *string  `json:"banner_url,omitempty"` // legacy alias of cover_image_url
 	LogoURL          *string  `json:"logo_url,omitempty"`
 	Phone            *string  `json:"phone,omitempty"`
+	Email            *string  `json:"email,omitempty"`
+	OwnerName        *string  `json:"owner_name,omitempty"`
+	TaxID            *string  `json:"tax_id,omitempty"`
 	FullAddress      *string  `json:"full_address,omitempty"`
+	Postcode         *string  `json:"postcode,omitempty"`
+	CityName         *string  `json:"city_name,omitempty"`
 	Latitude         *float64 `json:"latitude,omitempty"`
 	Longitude        *float64 `json:"longitude,omitempty"`
 	AvgPrepTime      *int     `json:"avg_prep_time,omitempty"`    // minutes; 0 clears

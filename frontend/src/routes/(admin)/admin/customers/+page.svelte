@@ -13,12 +13,14 @@
 		Phone,
 		Mail,
 		CheckCircle2,
-		RefreshCw
+		RefreshCw,
+		Edit3
 	} from 'lucide-svelte';
 	import SearchToolbar from '$lib/components/shared/SearchToolbar.svelte';
+	import EditCustomerModal from './_components/EditCustomerModal.svelte';
 
 	interface CustomerItem {
-		id: number;
+		id: string;
 		full_name: string;
 		phone: string;
 		email: string;
@@ -29,6 +31,7 @@
 
 	let loading = $state(true);
 	let customers = $state<CustomerItem[]>([]);
+	let editingCustomerId = $state<string | null>(null);
 	let searchQuery = $state('');
 	let filteredCustomers = $derived.by(() => {
 		const q = searchQuery.trim().toLowerCase();
@@ -107,12 +110,13 @@
 						<Table.Head class="font-bold text-slate-700 text-xs">{t('admin_col_vip_status')}</Table.Head>
 						<Table.Head class="font-bold text-slate-700 text-xs">{t('admin_col_joined_date')}</Table.Head>
 						<Table.Head class="font-bold text-slate-700 text-xs text-right">{t('admin_col_account_status')}</Table.Head>
+						<Table.Head class="font-bold text-slate-700 text-xs text-right">Actions</Table.Head>
 					</Table.Row>
 				</Table.Header>
 				<Table.Body>
 					{#if loading}
 						<Table.Row>
-							<Table.Cell colspan={6} class="text-center py-12 text-slate-400 text-xs">
+							<Table.Cell colspan={7} class="text-center py-12 text-slate-400 text-xs">
 								<RefreshCw class="w-5 h-5 animate-spin mx-auto mb-2 text-[#5B4DFF]" />
 								<span>{t('loading')}</span>
 							</Table.Cell>
@@ -155,11 +159,23 @@
 										<span>{c.is_active ? t('admin_status_active') : t('admin_status_disabled')}</span>
 									</span>
 								</Table.Cell>
+
+								<Table.Cell class="text-right">
+									<Button
+										variant="outline"
+										size="sm"
+										onclick={() => (editingCustomerId = String(c.id))}
+										class="h-8 px-2.5 rounded-lg text-xs font-bold gap-1 cursor-pointer"
+									>
+										<Edit3 class="w-3.5 h-3.5" />
+										<span>Edit</span>
+									</Button>
+								</Table.Cell>
 							</Table.Row>
 						{/each}
 					{:else}
 						<Table.Row>
-							<Table.Cell colspan={6} class="text-center py-12 text-slate-400 text-xs">
+							<Table.Cell colspan={7} class="text-center py-12 text-slate-400 text-xs">
 								<div class="flex flex-col items-center gap-2">
 									<span>{searchQuery.trim() ? 'No customers match your search' : t('admin_no_recent_orders')}</span>
 									{#if searchQuery.trim()}
@@ -176,3 +192,9 @@
 		</div>
 	</Card>
 </div>
+
+<EditCustomerModal
+	customerId={editingCustomerId}
+	onClose={() => (editingCustomerId = null)}
+	onSaved={loadCustomers}
+/>

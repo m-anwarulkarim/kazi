@@ -2,6 +2,7 @@ package logistics
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strconv"
 
@@ -419,6 +420,10 @@ func (h *LogisticsHandler) UpdateDriverProfile(w http.ResponseWriter, r *http.Re
 	}
 	updated, err := h.service.UpdateDriverProfile(r.Context(), driver.ID, &req)
 	if err != nil {
+		if errors.Is(err, ErrDuplicatePhone) || errors.Is(err, ErrDuplicateEmail) {
+			response.Error(w, http.StatusConflict, err.Error())
+			return
+		}
 		response.Error(w, http.StatusBadRequest, err.Error())
 		return
 	}

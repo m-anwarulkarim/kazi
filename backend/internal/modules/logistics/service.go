@@ -22,6 +22,7 @@ import (
 	"github.com/kazi/delivery-platform/internal/payment/bkash"
 	"github.com/kazi/delivery-platform/internal/payment/sslcommerz"
 	"github.com/kazi/delivery-platform/internal/push"
+	"github.com/kazi/delivery-platform/internal/shared/phone"
 	"github.com/nats-io/nats.go"
 	"github.com/redis/go-redis/v9"
 	"gorm.io/gorm"
@@ -1099,7 +1100,18 @@ var validDriverVehicleTypes = map[string]bool{
 	"ev_car":     true,
 }
 
+var (
+	ErrDuplicatePhone = errors.New("phone number is already in use by another account")
+	ErrDuplicateEmail = errors.New("email address is already in use by another account")
+)
+
 func (s *logisticsService) UpdateDriverProfile(ctx context.Context, driverID uuid.UUID, req *UpdateDriverProfileRequest) (*models.Driver, error) {
+	drv, err := s.repo.FindDriverByID(ctx, driverID)
+	if err != nil || drv == nil {
+		return nil, errors.New("driver profile not found")
+	}
+
+	now := time.Now().UTC()
 	updates := map[string]interface{}{}
 	if req.VehicleType != nil {
 		vt := strings.ToLower(strings.TrimSpace(*req.VehicleType))
@@ -1117,6 +1129,75 @@ func (s *logisticsService) UpdateDriverProfile(ctx context.Context, driverID uui
 		} else {
 			updates["vehicle_number"] = v
 		}
+	}
+	if req.VehicleBrand != nil {
+		v := strings.TrimSpace(*req.VehicleBrand)
+		if v == "" {
+			updates["vehicle_brand"] = nil
+		} else {
+			updates["vehicle_brand"] = v
+		}
+	}
+	if req.VehicleModel != nil {
+		v := strings.TrimSpace(*req.VehicleModel)
+		if v == "" {
+			updates["vehicle_model"] = nil
+		} else {
+			updates["vehicle_model"] = v
+		}
+	}
+	if req.VehicleColor != nil {
+		v := strings.TrimSpace(*req.VehicleColor)
+		if v == "" {
+			updates["vehicle_color"] = nil
+		} else {
+			updates["vehicle_color"] = v
+		}
+	}
+	if req.Address != nil {
+		v := strings.TrimSpace(*req.Address)
+		if v == "" {
+			updates["address"] = nil
+		} else {
+			updates["address"] = v
+			if req.BaseZoneName == nil {
+				updates["base_zone_name"] = v
+			}
+		}
+	}
+	if req.Postcode != nil {
+		v := strings.TrimSpace(strings.ToUpper(*req.Postcode))
+		if v == "" {
+			updates["postcode"] = nil
+		} else {
+			updates["postcode"] = v
+		}
+	}
+	if req.CityName != nil {
+		v := strings.TrimSpace(*req.CityName)
+		if v == "" {
+			updates["city_name"] = nil
+		} else {
+			updates["city_name"] = v
+		}
+	}
+	if req.BaseZoneName != nil {
+		v := strings.TrimSpace(*req.BaseZoneName)
+		if v == "" {
+			updates["base_zone_name"] = nil
+		} else {
+			updates["base_zone_name"] = v
+		}
+	}
+	if req.BaseLat != nil && req.BaseLng != nil && !math.IsNaN(*req.BaseLat) && !math.IsNaN(*req.BaseLng) {
+		updates["base_lat"] = *req.BaseLat
+		updates["base_lng"] = *req.BaseLng
+		updates["base_zone_set_at"] = now
+		updates["current_location"] = gorm.Expr("ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography", *req.BaseLng, *req.BaseLat)
+		updates["last_location_update"] = now
+	}
+	if req.BaseRadiusM != nil && *req.BaseRadiusM > 0 {
+		updates["base_radius_m"] = *req.BaseRadiusM
 	}
 	if req.LicenseNumber != nil {
 		v := strings.TrimSpace(*req.LicenseNumber)
@@ -1170,14 +1251,47 @@ func (s *logisticsService) UpdateDriverProfile(ctx context.Context, driverID uui
 	if req.FullName != nil && strings.TrimSpace(*req.FullName) != "" {
 		userUpdates["full_name"] = strings.TrimSpace(*req.FullName)
 	}
-	if len(userUpdates) > 0 {
-		if drv, err := s.repo.FindDriverByID(ctx, driverID); err == nil && drv != nil {
-			userUpdates["updated_at"] = time.Now().UTC()
-			if err := s.db.WithContext(ctx).Model(&models.User{}).
-				Where("id = ?", drv.UserID).
-				Updates(userUpdates).Error; err != nil {
+	if req.Email != nil {
+		em := strings.ToLower(strings.TrimSpace(*req.Email))
+		if em != "" {
+			var count int64
+			if err := s.db.WithContext(ctx).Table("users").
+				Where("LOWER(email) = ? AND id <> ? AND deleted_at IS NULL", em, drv.UserID).
+				Count(&count).Error; err != nil {
 				return nil, err
 			}
+			if count > 0 {
+				return nil, ErrDuplicateEmail
+			}
+			userUpdates["email"] = em
+		}
+	}
+	if req.Phone != nil && strings.TrimSpace(*req.Phone) != "" {
+		targetCC := strings.TrimSpace(drv.CountryCode)
+		if targetCC == "" {
+			targetCC = phone.ResolveCountry("", *req.Phone)
+		}
+		normPhone, perr := phone.NormalizeE164(*req.Phone, targetCC)
+		if perr != nil {
+			return nil, fmt.Errorf("invalid phone number: %w", perr)
+		}
+		var count int64
+		if err := s.db.WithContext(ctx).Table("users").
+			Where("phone = ? AND id <> ? AND deleted_at IS NULL", normPhone, drv.UserID).
+			Count(&count).Error; err != nil {
+			return nil, err
+		}
+		if count > 0 {
+			return nil, ErrDuplicatePhone
+		}
+		userUpdates["phone"] = normPhone
+	}
+	if len(userUpdates) > 0 {
+		userUpdates["updated_at"] = now
+		if err := s.db.WithContext(ctx).Model(&models.User{}).
+			Where("id = ?", drv.UserID).
+			Updates(userUpdates).Error; err != nil {
+			return nil, err
 		}
 	}
 

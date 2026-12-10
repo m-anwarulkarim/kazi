@@ -1,0 +1,404 @@
+<script lang="ts">
+	import { onMount } from 'svelte';
+	import { api } from '$lib/api';
+	import { country } from '$lib/stores/country.svelte';
+	import {
+		createMapBaseLayer,
+		getSavedMapStyle,
+		type MapStyleKey
+	} from '$lib/utils/vps-map';
+	import MapStyleSwitcher from './MapStyleSwitcher.svelte';
+	import { Input } from '$lib/components/ui/input/index.js';
+	import { Button } from '$lib/components/ui/button/index.js';
+	import { toast } from 'svelte-sonner';
+	import { MapPin, Search, Crosshair, Loader2 } from 'lucide-svelte';
+
+	interface Props {
+		address?: string;
+		postcode?: string;
+		city?: string;
+		lat?: number | null;
+		lng?: number | null;
+		countryCode?: string;
+		compact?: boolean;
+		showAddressInput?: boolean;
+		showCityPostcode?: boolean;
+		addressPlaceholder?: string;
+	}
+
+	let {
+		address = $bindable(''),
+		postcode = $bindable(''),
+		city = $bindable(''),
+		lat = $bindable<number | null>(null),
+		lng = $bindable<number | null>(null),
+		countryCode = '',
+		compact = false,
+		showAddressInput = true,
+		showCityPostcode = true,
+		addressPlaceholder = 'Street address, house, road, area...'
+	}: Props = $props();
+
+	let mapContainer = $state<HTMLDivElement | null>(null);
+	let mapStyle = $state<MapStyleKey>(getSavedMapStyle('hybrid'));
+	let searching = $state(false);
+	let locating = $state(false);
+	let reverseLoading = $state(false);
+	let latInput = $state('');
+	let lngInput = $state('');
+
+	let LRef: any = null;
+	let mapInstance: any = null;
+	let baseLayer: any = null;
+	let marker: any = null;
+	let layerGen = 0;
+
+	const effectiveCountry = $derived((countryCode || country.code || 'BD').toUpperCase());
+
+	function fallbackCenter(): [number, number] {
+		const defLat = country.current?.default_lat;
+		const defLng = country.current?.default_lng;
+		if (typeof defLat === 'number' && typeof defLng === 'number' && Number.isFinite(defLat) && Number.isFinite(defLng)) {
+			return [defLat, defLng];
+		}
+		if (effectiveCountry === 'GB') return [51.5074, -0.1278];
+		if (effectiveCountry === 'US') return [40.7128, -74.006];
+		return [23.8103, 90.4125];
+	}
+
+	function hasValidCoords(la: number | null | undefined, lo: number | null | undefined): boolean {
+		return (
+			la != null &&
+			lo != null &&
+			typeof la === 'number' &&
+			typeof lo === 'number' &&
+			Number.isFinite(la) &&
+			Number.isFinite(lo) &&
+			la >= -90 &&
+			la <= 90 &&
+			lo >= -180 &&
+			lo <= 180
+		);
+	}
+
+	$effect(() => {
+		latInput = hasValidCoords(lat, lng) ? Number(lat).toFixed(6) : '';
+		lngInput = hasValidCoords(lat, lng) ? Number(lng).toFixed(6) : '';
+	});
+
+	async function applyBaseLayer(style: MapStyleKey) {
+		if (!LRef || !mapInstance) return;
+		const gen = ++layerGen;
+		const nextLayer = await createMapBaseLayer(LRef, style, { countryCode: effectiveCountry });
+		if (gen !== layerGen || !mapInstance) return;
+		if (baseLayer) {
+			try {
+				mapInstance.removeLayer(baseLayer);
+			} catch {}
+		}
+		baseLayer = nextLayer;
+		baseLayer.addTo(mapInstance);
+	}
+
+	function placeOrMoveMarker(newLat: number, newLng: number, panMap = true) {
+		if (!LRef || !mapInstance) return;
+		if (!marker) {
+			marker = LRef.marker([newLat, newLng], { draggable: true }).addTo(mapInstance);
+			marker.on('dragend', () => {
+				const pos = marker.getLatLng();
+				lat = Number(pos.lat.toFixed(6));
+				lng = Number(pos.lng.toFixed(6));
+				void reverseGeocode(lat, lng);
+			});
+		} else {
+			marker.setLatLng([newLat, newLng]);
+		}
+		if (panMap) {
+			const targetZoom = Math.max(mapInstance.getZoom() || 15, 16);
+			mapInstance.setView([newLat, newLng], targetZoom, { animate: true });
+		}
+	}
+
+	async function reverseGeocode(la: number, lo: number) {
+		reverseLoading = true;
+		try {
+			const res = await api.get<{
+				address?: string;
+				full_address?: string;
+				display_name?: string;
+				postcode?: string;
+				postal_code?: string;
+				city?: string;
+				town?: string;
+				village?: string;
+			}>(`/geo/reverse?lat=${encodeURIComponent(la)}&lng=${encodeURIComponent(lo)}`);
+			const d = res.data;
+			if (res.success && d) {
+				const resolvedAddr = d.full_address || d.address || d.display_name || '';
+				if (resolvedAddr) address = resolvedAddr;
+				const resolvedPostcode = d.postcode || d.postal_code || '';
+				if (resolvedPostcode) postcode = resolvedPostcode.toUpperCase();
+				const resolvedCity = d.city || d.town || d.village || '';
+				if (resolvedCity) city = resolvedCity;
+			}
+		} catch {
+			// Reverse geocode is best-effort
+		} finally {
+			reverseLoading = false;
+		}
+	}
+
+	async function lookupAddress() {
+		const pc = postcode.trim();
+		const q = [address.trim(), city.trim(), pc].filter(Boolean).join(', ');
+		if (!q) {
+			toast.error('Enter an address, city, or postcode first');
+			return;
+		}
+		searching = true;
+		try {
+			if (pc) {
+				const pcRes = await api.get<{
+					results?: { lat: number; lng: number; postcode?: string; admin_district?: string; city?: string }[];
+				}>(`/geo/postcode/search?q=${encodeURIComponent(pc)}`);
+				const first = pcRes.data?.results?.[0];
+				if (first && first.lat != null && first.lng != null) {
+					lat = Number(Number(first.lat).toFixed(6));
+					lng = Number(Number(first.lng).toFixed(6));
+					if (first.postcode) postcode = first.postcode.toUpperCase();
+					if (!city.trim() && (first.city || first.admin_district)) {
+						city = first.city || first.admin_district || '';
+					}
+					placeOrMoveMarker(lat, lng, true);
+					toast.success(`Matched postcode ${postcode}`);
+					return;
+				}
+			}
+
+			const geoRes = await api.get<{
+				lat?: number;
+				lng?: number;
+				results?: { lat: number; lng: number; display_name?: string; postcode?: string; city?: string }[];
+			}>(`/geo/geocode?q=${encodeURIComponent(q)}&country=${encodeURIComponent(effectiveCountry)}`);
+			const hit = geoRes.data?.results?.[0] || (geoRes.data?.lat != null && geoRes.data?.lng != null ? geoRes.data : null);
+			if (hit && hit.lat != null && hit.lng != null) {
+				lat = Number(Number(hit.lat).toFixed(6));
+				lng = Number(Number(hit.lng).toFixed(6));
+				placeOrMoveMarker(lat, lng, true);
+				toast.success(`Location pinned (${lat.toFixed(4)}, ${lng.toFixed(4)})`);
+			} else {
+				toast.info('Location not found — click directly on the map to drop a pin.');
+			}
+		} catch {
+			toast.info('Lookup unavailable — click directly on the map to drop a pin.');
+		} finally {
+			searching = false;
+		}
+	}
+
+	function detectCurrentGps() {
+		if (typeof navigator === 'undefined' || !navigator.geolocation) {
+			toast.error('Browser GPS is not available');
+			return;
+		}
+		locating = true;
+		navigator.geolocation.getCurrentPosition(
+			(pos) => {
+				lat = Number(pos.coords.latitude.toFixed(6));
+				lng = Number(pos.coords.longitude.toFixed(6));
+				placeOrMoveMarker(lat, lng, true);
+				void reverseGeocode(lat, lng);
+				locating = false;
+				toast.success('GPS location detected');
+			},
+			() => {
+				locating = false;
+				toast.error('Unable to access GPS location');
+			},
+			{ enableHighAccuracy: true, timeout: 10000 }
+		);
+	}
+
+	function applyManualCoords() {
+		const la = parseFloat(latInput);
+		const lo = parseFloat(lngInput);
+		if (hasValidCoords(la, lo)) {
+			lat = Number(la.toFixed(6));
+			lng = Number(lo.toFixed(6));
+			placeOrMoveMarker(lat, lng, true);
+		}
+	}
+
+	// Sync external prop changes (e.g. when switching which entity is edited in a modal)
+	$effect(() => {
+		if (mapInstance && hasValidCoords(lat, lng)) {
+			placeOrMoveMarker(lat as number, lng as number, true);
+		}
+	});
+
+	onMount(() => {
+		let cancelled = false;
+		(async () => {
+			if (!mapContainer) return;
+			const L = (await import('leaflet')).default;
+			await import('leaflet/dist/leaflet.css');
+			if (cancelled || !mapContainer) return;
+			LRef = L;
+
+			const initialCenter: [number, number] = hasValidCoords(lat, lng)
+				? [lat as number, lng as number]
+				: fallbackCenter();
+			const initialZoom = hasValidCoords(lat, lng) ? 16 : 12;
+
+			mapInstance = L.map(mapContainer, {
+				center: initialCenter,
+				zoom: initialZoom,
+				zoomControl: true
+			});
+
+			await applyBaseLayer(mapStyle);
+
+			if (hasValidCoords(lat, lng)) {
+				placeOrMoveMarker(lat as number, lng as number, false);
+			}
+
+			mapInstance.on('click', (e: any) => {
+				const newLat = Number(e.latlng.lat.toFixed(6));
+				const newLng = Number(e.latlng.lng.toFixed(6));
+				lat = newLat;
+				lng = newLng;
+				placeOrMoveMarker(newLat, newLng, false);
+				void reverseGeocode(newLat, newLng);
+			});
+
+			setTimeout(() => {
+				try {
+					mapInstance?.invalidateSize();
+				} catch {}
+			}, 150);
+		})();
+
+		return () => {
+			cancelled = true;
+			try {
+				mapInstance?.remove();
+			} catch {}
+			mapInstance = null;
+			marker = null;
+			baseLayer = null;
+		};
+	});
+</script>
+
+<div class="space-y-3">
+	{#if showAddressInput}
+		<div class="space-y-2">
+			<div class="flex items-center justify-between gap-2 flex-wrap">
+				<span class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-slate-200">
+					<MapPin class="w-3.5 h-3.5 text-emerald-600" />
+					Address & Map Pin
+					{#if reverseLoading}
+						<Loader2 class="w-3 h-3 animate-spin text-emerald-600" />
+					{/if}
+				</span>
+				<div class="flex items-center gap-1.5">
+					<Button
+						type="button"
+						variant="outline"
+						size="sm"
+						disabled={searching}
+						onclick={lookupAddress}
+						class="h-7 px-2.5 rounded-lg text-[11px] font-bold gap-1 cursor-pointer"
+					>
+						{#if searching}
+							<Loader2 class="w-3 h-3 animate-spin" />
+						{:else}
+							<Search class="w-3 h-3" />
+						{/if}
+						Find on Map
+					</Button>
+					<Button
+						type="button"
+						variant="outline"
+						size="sm"
+						disabled={locating}
+						onclick={detectCurrentGps}
+						class="h-7 px-2.5 rounded-lg text-[11px] font-bold gap-1 text-emerald-700 border-emerald-200 hover:bg-emerald-50 cursor-pointer"
+					>
+						{#if locating}
+							<Loader2 class="w-3 h-3 animate-spin" />
+						{:else}
+							<Crosshair class="w-3 h-3" />
+						{/if}
+						Use GPS
+					</Button>
+				</div>
+			</div>
+
+			<Input
+				type="text"
+				bind:value={address}
+				placeholder={addressPlaceholder}
+				class="h-9 text-xs bg-white dark:bg-slate-900"
+			/>
+		</div>
+	{/if}
+
+	{#if showCityPostcode}
+		<div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+			<div>
+				<span class="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">City / Town</span>
+				<Input
+					type="text"
+					bind:value={city}
+					placeholder="e.g. Dhaka, London, Romford"
+					class="h-9 text-xs bg-white dark:bg-slate-900"
+				/>
+			</div>
+			<div>
+				<span class="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">Postcode / ZIP</span>
+				<Input
+					type="text"
+					bind:value={postcode}
+					placeholder="e.g. RM1 2DX / 1212"
+					class="h-9 text-xs font-mono uppercase bg-white dark:bg-slate-900"
+				/>
+			</div>
+		</div>
+	{/if}
+
+	<!-- Interactive Map Canvas -->
+	<div class="relative rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-700 {compact ? 'h-48' : 'h-60'}">
+		<div bind:this={mapContainer} class="w-full h-full z-0"></div>
+		<div class="absolute bottom-2.5 left-2.5 z-[500]">
+			<MapStyleSwitcher bind:value={mapStyle} onchange={applyBaseLayer} compact />
+		</div>
+		<div class="absolute top-2.5 right-2.5 z-[500] px-2.5 py-1 rounded-lg bg-white/90 dark:bg-slate-900/90 backdrop-blur-xs border border-slate-200/80 dark:border-slate-700 text-[10px] font-semibold text-slate-600 dark:text-slate-300 shadow-xs pointer-events-none">
+			Click map or drag pin to set exact location
+		</div>
+	</div>
+
+	<!-- Manual Lat / Lng Readout -->
+	<div class="grid grid-cols-2 gap-2.5">
+		<div>
+			<span class="block text-[10px] font-semibold text-slate-500 mb-1">Latitude</span>
+			<Input
+				type="text"
+				bind:value={latInput}
+				onblur={applyManualCoords}
+				placeholder="e.g. 51.572500"
+				class="h-8 text-xs font-mono bg-white dark:bg-slate-900"
+			/>
+		</div>
+		<div>
+			<span class="block text-[10px] font-semibold text-slate-500 mb-1">Longitude</span>
+			<Input
+				type="text"
+				bind:value={lngInput}
+				onblur={applyManualCoords}
+				placeholder="e.g. 0.188000"
+				class="h-8 text-xs font-mono bg-white dark:bg-slate-900"
+			/>
+		</div>
+	</div>
+</div>

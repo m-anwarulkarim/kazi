@@ -1,5 +1,9 @@
 <script lang="ts">
-	import { getPresenceColor, type PresenceEntry } from '$lib/stores/presence.svelte';
+	import {
+		getPresenceColor,
+		normalizePresenceRoute,
+		type PresenceEntry
+	} from '$lib/stores/presence.svelte';
 	import { Users } from 'lucide-svelte';
 
 	let {
@@ -7,13 +11,15 @@
 		max = 3,
 		size = 'sm',
 		label = '',
-		showPopover = false
+		showPopover = false,
+		routeTitles = {}
 	}: {
 		users?: PresenceEntry[];
 		max?: number;
 		size?: 'xs' | 'sm' | 'md';
 		label?: string;
 		showPopover?: boolean;
+		routeTitles?: Record<string, string>;
 	} = $props();
 
 	let popoverOpen = $state(false);
@@ -27,20 +33,48 @@
 		md: 'h-7 w-7 text-[11px]'
 	};
 
-	function formatLocation(u: PresenceEntry): string {
-		const route = (u.route_key || '/').replace(/^\/(admin|merchant)\/?/, '') || 'Dashboard';
-		const niceRoute = route
+	function resolveRouteTitle(routeKey: string): string {
+		const norm = normalizePresenceRoute(routeKey).routeKey;
+		if (routeTitles[norm]) return routeTitles[norm];
+		// Longest prefix match for nested detail/edit routes (excluding /admin & /merchant roots)
+		let bestKey = '';
+		for (const key of Object.keys(routeTitles)) {
+			if (key === '/' || key === '/admin' || key === '/merchant') continue;
+			if (norm.startsWith(key + '/') && key.length > bestKey.length) {
+				bestKey = key;
+			}
+		}
+		if (bestKey) return routeTitles[bestKey];
+		const route = (norm || '/').replace(/^\/(admin|merchant)\/?/, '') || 'Dashboard';
+		return route
 			.split('/')
-			.map((s) => s.charAt(0).toUpperCase() + s.slice(1).replace(/-/g, ' '))
+			.map((s) =>
+				s
+					.split('-')
+					.map((w) => (w ? w.charAt(0).toUpperCase() + w.slice(1) : ''))
+					.join(' ')
+			)
 			.join(' / ');
-		const parts = [niceRoute];
+	}
+
+	function formatRole(role?: string): string {
+		if (!role) return '';
+		return role
+			.replace(/_/g, ' ')
+			.split(' ')
+			.map((w) => (w ? w.charAt(0).toUpperCase() + w.slice(1) : ''))
+			.join(' ');
+	}
+
+	function formatLocation(u: PresenceEntry): string {
+		const parts = [resolveRouteTitle(u.route_key || '/')];
 		if (u.sub_tab) parts.push(u.sub_tab.toUpperCase());
 		if (u.entity_label) parts.push(u.entity_label);
 		return parts.join(' · ');
 	}
 
 	function formatTooltip(u: PresenceEntry): string {
-		const role = u.role ? ` (${u.role.replace(/_/g, ' ')})` : '';
+		const role = u.role ? ` (${formatRole(u.role)})` : '';
 		return `${u.name}${role} — ${formatLocation(u)}`;
 	}
 </script>

@@ -13,6 +13,7 @@
 	import { toast } from 'svelte-sonner';
 	import InviteWidget from '$lib/components/shared/invite-widget.svelte';
 	import CountryFlag from '$lib/components/CountryFlag.svelte';
+	import AddressMapPicker from '$lib/components/map/AddressMapPicker.svelte';
 	import MerchantCuisineSelector from '../_components/MerchantCuisineSelector.svelte';
 	import * as Dialog from '$lib/components/ui/dialog/index.js';
 	import {
@@ -94,10 +95,26 @@
 	let autoPrintFormat = $state<'kot' | 'receipt' | 'both'>('kot');
 	let autoPrintCopies = $state<number>(1);
 	let testPrinting = $state(false);
+	let businessName = $state('');
+	let storePhone = $state('');
+	let storeEmail = $state('');
+	let ownerName = $state('');
+	let taxId = $state('');
+	let postcode = $state('');
+	let cityName = $state('');
 	let fullAddress = $state('');
 	let latitude = $state('');
 	let longitude = $state('');
+	let mapLat = $state<number | null>(null);
+	let mapLng = $state<number | null>(null);
 	let geocodingAddress = $state(false);
+
+	$effect(() => {
+		if (mapLat != null && mapLng != null && Number.isFinite(mapLat) && Number.isFinite(mapLng)) {
+			latitude = mapLat.toFixed(6);
+			longitude = mapLng.toFixed(6);
+		}
+	});
 
 	// Store Schedule & Slots
 	let is247 = $state(false);
@@ -377,6 +394,13 @@
 
 	/** values as loaded from the server, so only what really changed is sent */
 	let saved = $state({
+		businessName: '',
+		storePhone: '',
+		storeEmail: '',
+		ownerName: '',
+		taxId: '',
+		postcode: '',
+		cityName: '',
 		prepTime: 0,
 		minOrder: 0,
 		manualDeliveryTimeMin: 0,
@@ -405,7 +429,14 @@
 	let formErrors = $state<{ prep?: string; min?: string; desc?: string }>({});
 	const DESC_MAX = 5000;
 	const dirty = $derived(
-		(prepTime ?? 0) !== saved.prepTime ||
+		businessName.trim() !== saved.businessName ||
+			storePhone.trim() !== saved.storePhone ||
+			storeEmail.trim() !== saved.storeEmail ||
+			ownerName.trim() !== saved.ownerName ||
+			taxId.trim() !== saved.taxId ||
+			postcode.trim().toUpperCase() !== saved.postcode ||
+			cityName.trim() !== saved.cityName ||
+			(prepTime ?? 0) !== saved.prepTime ||
 			(minOrder ?? 0) !== saved.minOrder ||
 			(manualDeliveryTimeMin ?? 0) !== saved.manualDeliveryTimeMin ||
 			(manualDeliveryTimeMax ?? 0) !== saved.manualDeliveryTimeMax ||
@@ -509,9 +540,18 @@
 				autoPrint = data.auto_print_orders ?? false;
 				autoPrintFormat = (data.auto_print_format as 'kot' | 'receipt' | 'both') || 'kot';
 				autoPrintCopies = Number(data.auto_print_copies ?? 1) || 1;
+				businessName = (data.business_name ?? '').trim();
+				storePhone = (data.phone ?? '').trim();
+				storeEmail = (data.email ?? '').trim();
+				ownerName = (data.owner_name ?? '').trim();
+				taxId = (data.tax_id ?? '').trim();
+				postcode = (data.postcode ?? '').trim().toUpperCase();
+				cityName = (data.city_name ?? '').trim();
 				fullAddress = data.full_address || '';
 				latitude = data.location?.lat !== undefined ? String(data.location.lat) : '';
 				longitude = data.location?.lng !== undefined ? String(data.location.lng) : '';
+				mapLat = data.location?.lat !== undefined ? Number(data.location.lat) : null;
+				mapLng = data.location?.lng !== undefined ? Number(data.location.lng) : null;
 
 				// Task 1 — internal prep/ETA + free-delivery radius & per-mile/km pricing.
 				// free_delivery_min_order / extra_per_mile_charge arrive in MINOR units (paisa/pence/
@@ -553,6 +593,13 @@
 				warrantyPolicy = String(cfgObj.warranty_policy ?? '').trim();
 
 				saved = {
+					businessName: businessName.trim(),
+					storePhone: storePhone.trim(),
+					storeEmail: storeEmail.trim(),
+					ownerName: ownerName.trim(),
+					taxId: taxId.trim(),
+					postcode: postcode.trim().toUpperCase(),
+					cityName: cityName.trim(),
 					prepTime: prep,
 					minOrder: min,
 					manualDeliveryTimeMin: mdtMin,
@@ -671,6 +718,13 @@
 		if (!validateOps()) return;
 		// Only changed fields are sent. 0 / "" are deliberate "clear" values (the backend uses pointer fields).
 		const body: Record<string, unknown> = {};
+		if (businessName.trim() !== saved.businessName) body.name = businessName.trim();
+		if (storePhone.trim() !== saved.storePhone) body.phone = storePhone.trim();
+		if (storeEmail.trim() !== saved.storeEmail) body.email = storeEmail.trim();
+		if (ownerName.trim() !== saved.ownerName) body.owner_name = ownerName.trim();
+		if (taxId.trim() !== saved.taxId) body.tax_id = taxId.trim();
+		if (postcode.trim().toUpperCase() !== saved.postcode) body.postcode = postcode.trim().toUpperCase();
+		if (cityName.trim() !== saved.cityName) body.city_name = cityName.trim();
 		if ((prepTime ?? 0) !== saved.prepTime) body.avg_prep_time = prepTime ?? 0;
 		if ((manualDeliveryTimeMin ?? 0) !== saved.manualDeliveryTimeMin) body.manual_delivery_time_min = manualDeliveryTimeMin ?? 0;
 		if ((manualDeliveryTimeMax ?? 0) !== saved.manualDeliveryTimeMax) body.manual_delivery_time_max = manualDeliveryTimeMax ?? 0;
@@ -740,6 +794,13 @@
 			saving = true;
 			await api.put(`/restaurants/${merchantId}`, body);
 			saved = {
+				businessName: businessName.trim(),
+				storePhone: storePhone.trim(),
+				storeEmail: storeEmail.trim(),
+				ownerName: ownerName.trim(),
+				taxId: taxId.trim(),
+				postcode: postcode.trim().toUpperCase(),
+				cityName: cityName.trim(),
 				prepTime: prepTime ?? 0,
 				minOrder: minOrder ?? 0,
 				manualDeliveryTimeMin: manualDeliveryTimeMin ?? 0,
@@ -1237,15 +1298,53 @@
 					</div>
 				{/if}
 
-				<div class="space-y-1.5">
-					<span class="text-xs font-medium text-slate-500 dark:text-slate-400 block"
-						>{t('business_store_name')}</span
-					>
-					<div
-						class="text-sm font-bold text-slate-900 dark:text-white p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200/60 dark:border-slate-800 flex items-center gap-2"
-					>
-						<Building2 class="w-4 h-4 text-slate-400 dark:text-slate-500 shrink-0" />
-						<span>{restaurant.business_name}</span>
+				<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+					<div class="space-y-1.5">
+						<span class="text-xs font-medium text-slate-500 dark:text-slate-400 block"
+							>{t('business_store_name')}</span
+						>
+						<Input
+							type="text"
+							bind:value={businessName}
+							placeholder="Store / Business Name"
+							class="h-10 text-xs font-bold rounded-xl bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800"
+						/>
+					</div>
+					<div class="space-y-1.5">
+						<span class="text-xs font-medium text-slate-500 dark:text-slate-400 block">Owner / Contact Name</span>
+						<Input
+							type="text"
+							bind:value={ownerName}
+							placeholder="Owner or manager full name"
+							class="h-10 text-xs rounded-xl bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800"
+						/>
+					</div>
+					<div class="space-y-1.5">
+						<span class="text-xs font-medium text-slate-500 dark:text-slate-400 block">Store Phone</span>
+						<Input
+							type="tel"
+							bind:value={storePhone}
+							placeholder="{country.current?.phone_code || '+880'}..."
+							class="h-10 text-xs font-mono rounded-xl bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800"
+						/>
+					</div>
+					<div class="space-y-1.5">
+						<span class="text-xs font-medium text-slate-500 dark:text-slate-400 block">Store Email</span>
+						<Input
+							type="email"
+							bind:value={storeEmail}
+							placeholder="store@example.com"
+							class="h-10 text-xs rounded-xl bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800"
+						/>
+					</div>
+					<div class="space-y-1.5 sm:col-span-2">
+						<span class="text-xs font-medium text-slate-500 dark:text-slate-400 block">Tax / VAT Registration ID</span>
+						<Input
+							type="text"
+							bind:value={taxId}
+							placeholder="e.g. GB123456789 / BIN-123456789"
+							class="h-10 text-xs font-mono rounded-xl bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800"
+						/>
 					</div>
 				</div>
 
@@ -1296,57 +1395,15 @@
 				{/if}
 
 				<div class="space-y-2">
-					<div class="flex items-center justify-between gap-2">
-						<span class="text-xs font-medium text-slate-500 dark:text-slate-400"
-							>{t('address_location_25')}</span
-						>
-						<div class="flex items-center gap-1.5">
-							<button
-								type="button"
-								onclick={() => geocodeStoreAddress(true)}
-								disabled={geocodingAddress}
-								class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-500/15 dark:text-indigo-300 cursor-pointer disabled:opacity-50"
-							>
-								<Search class="w-3 h-3" />
-								<span>{'Find Coordinates'}</span>
-							</button>
-							<button
-								type="button"
-								onclick={detectStoreGps}
-								disabled={geocodingAddress}
-								class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-500/15 dark:text-emerald-300 cursor-pointer disabled:opacity-50"
-							>
-								<Crosshair class="w-3 h-3" />
-								<span>{'Use GPS'}</span>
-							</button>
-						</div>
-					</div>
-					<Input
-						type="text"
-						bind:value={fullAddress}
-						placeholder={'Full store address (e.g. street, city, postcode)'}
-						class="h-10 text-xs rounded-xl bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800"
+					<AddressMapPicker
+						bind:address={fullAddress}
+						bind:postcode
+						bind:city={cityName}
+						bind:lat={mapLat}
+						bind:lng={mapLng}
+						countryCode={country.current?.code ?? merchantStore.profile?.country_code}
+						addressPlaceholder="Full store address (e.g. street, road, building)"
 					/>
-					<div class="grid grid-cols-2 gap-2">
-						<div>
-							<span class="text-[10px] font-semibold text-slate-500 block mb-1">Latitude</span>
-							<Input
-								type="text"
-								bind:value={latitude}
-								placeholder="e.g. 51.6016"
-								class="h-9 text-xs font-mono rounded-xl bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800"
-							/>
-						</div>
-						<div>
-							<span class="text-[10px] font-semibold text-slate-500 block mb-1">Longitude</span>
-							<Input
-								type="text"
-								bind:value={longitude}
-								placeholder="e.g. 0.2133"
-								class="h-9 text-xs font-mono rounded-xl bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800"
-							/>
-						</div>
-					</div>
 				</div>
 
 				<div class="space-y-1.5">

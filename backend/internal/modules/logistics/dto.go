@@ -105,15 +105,27 @@ type EarningsLedgerResponse struct {
 }
 
 type UpdateDriverProfileRequest struct {
-	FullName       *string `json:"full_name,omitempty"`
-	VehicleType    *string `json:"vehicle_type,omitempty"`
-	VehicleNumber  *string `json:"vehicle_number,omitempty"`
-	LicenseNumber  *string `json:"license_number,omitempty"`
-	LicenseExpiry  *string `json:"license_expiry,omitempty"` // YYYY-MM-DD
-	NIDNumber      *string `json:"nid_number,omitempty"`
-	EmergencyName  *string `json:"emergency_name,omitempty"`
-	EmergencyPhone *string `json:"emergency_phone,omitempty"`
-	AvatarURL      *string `json:"avatar_url,omitempty"`
+	FullName       *string  `json:"full_name,omitempty"`
+	Phone          *string  `json:"phone,omitempty"`
+	Email          *string  `json:"email,omitempty"`
+	Address        *string  `json:"address,omitempty"`
+	Postcode       *string  `json:"postcode,omitempty"`
+	CityName       *string  `json:"city_name,omitempty"`
+	BaseLat        *float64 `json:"base_lat,omitempty"`
+	BaseLng        *float64 `json:"base_lng,omitempty"`
+	BaseRadiusM    *int     `json:"base_radius_m,omitempty"`
+	BaseZoneName   *string  `json:"base_zone_name,omitempty"`
+	VehicleType    *string  `json:"vehicle_type,omitempty"`
+	VehicleNumber  *string  `json:"vehicle_number,omitempty"`
+	VehicleBrand   *string  `json:"vehicle_brand,omitempty"`
+	VehicleModel   *string  `json:"vehicle_model,omitempty"`
+	VehicleColor   *string  `json:"vehicle_color,omitempty"`
+	LicenseNumber  *string  `json:"license_number,omitempty"`
+	LicenseExpiry  *string  `json:"license_expiry,omitempty"` // YYYY-MM-DD
+	NIDNumber      *string  `json:"nid_number,omitempty"`
+	EmergencyName  *string  `json:"emergency_name,omitempty"`
+	EmergencyPhone *string  `json:"emergency_phone,omitempty"`
+	AvatarURL      *string  `json:"avatar_url,omitempty"`
 }
 
 // ── Emergency Order Handover & Relay DTOs ────────────────────────────────────

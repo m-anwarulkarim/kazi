@@ -26,6 +26,7 @@
   import { userLocation, type PlaceSuggestion } from "$lib/stores/location.svelte";
   import { country } from "$lib/stores/country.svelte";
   import { getStoreFormSchema } from "$lib/config/vertical-form-schemas";
+  import AddressMapPicker from "$lib/components/map/AddressMapPicker.svelte";
 
   let {
     mode,
@@ -64,7 +65,14 @@
   let drugLicenseNumber = $state(initialStore?.drug_license_number ?? "");
   let phone = $state(initialStore?.phone ?? "");
   let email = $state(initialStore?.email ?? "");
+  let ownerName = $state(initialStore?.owner_name ?? "");
+  let taxId = $state(initialStore?.tax_id ?? "");
+  let vatRateOverride = $state<string>(
+    initialStore?.vat_rate_override != null ? String(initialStore.vat_rate_override) : "",
+  );
   let fullAddress = $state(initialStore?.full_address ?? "");
+  let postcode = $state(initialStore?.postcode ?? "");
+  let cityName = $state(initialStore?.city_name ?? "");
   let latitude = $state<number | null>(
     typeof initialStore?.latitude === "number" ? initialStore.latitude : null,
   );
@@ -112,8 +120,6 @@
 
   function handleAddressInput(val: string) {
     fullAddress = val;
-    latitude = null;
-    longitude = null;
     clearTimeout(addrTimer);
     addrAbort?.abort();
     const q = val.trim();
@@ -194,7 +200,11 @@
       business_type: businessType,
       phone: phone.trim(),
       email: email.trim(),
+      owner_name: ownerName.trim(),
+      tax_id: taxId.trim(),
       full_address: fullAddress.trim(),
+      postcode: postcode.trim().toUpperCase(),
+      city_name: cityName.trim(),
       description: description.trim(),
       commission_rate: commission,
       prep_time_avg: prepTime,
@@ -217,6 +227,13 @@
       payload.cover_image_url = coverImageUrl.trim();
     } else if (mode === "edit") {
       payload.cover_image_url = "";
+    }
+
+    if (vatRateOverride.trim() !== "") {
+      const parsedVat = Number(vatRateOverride);
+      if (Number.isFinite(parsedVat) && parsedVat >= 0 && parsedVat <= 100) {
+        payload.vat_rate_override = parsedVat;
+      }
     }
 
     if (latitude != null && longitude != null) {
@@ -424,23 +441,64 @@
           />
         </div>
 
-        <div class="space-y-1.5 sm:col-span-2 relative">
-          <div class="flex items-center justify-between gap-2">
-            <label
-              for="store-address"
-              class="block text-xs font-bold text-slate-700 dark:text-slate-300"
-            >
-              Full Address (selecting a suggestion updates map coordinates)
-            </label>
-            {#if latitude != null && longitude != null}
-              <span
-                class="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 inline-flex items-center gap-1"
-              >
-                <MapPin class="w-3 h-3 shrink-0" />
-                <span>{Number(latitude).toFixed(4)}, {Number(longitude).toFixed(4)}</span>
-              </span>
-            {/if}
+        <div class="space-y-1.5">
+          <label
+            for="store-owner-name"
+            class="block text-xs font-bold text-slate-700 dark:text-slate-300"
+          >
+            Owner / Contact Name
+          </label>
+          <input
+            id="store-owner-name"
+            type="text"
+            bind:value={ownerName}
+            placeholder="Owner or store manager name"
+            class="w-full h-10 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white placeholder:text-slate-400 text-sm focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]"
+          />
+        </div>
+
+        <div class="space-y-1.5">
+          <label
+            for="store-tax-id"
+            class="block text-xs font-bold text-slate-700 dark:text-slate-300"
+          >
+            Tax / VAT ID &amp; Custom VAT % (Optional)
+          </label>
+          <div class="grid grid-cols-2 gap-2">
+            <input
+              id="store-tax-id"
+              type="text"
+              bind:value={taxId}
+              placeholder="Tax / VAT ID"
+              class="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white placeholder:text-slate-400 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]"
+            />
+            <input
+              id="store-vat-override"
+              type="number"
+              min="0"
+              max="100"
+              step="0.5"
+              bind:value={vatRateOverride}
+              placeholder="VAT % (blank=default)"
+              class="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white placeholder:text-slate-400 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]"
+            />
           </div>
+        </div>
+
+        <div class="space-y-2 sm:col-span-2 p-3.5 rounded-2xl bg-slate-50/70 dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800">
+          <AddressMapPicker
+            bind:address={fullAddress}
+            bind:postcode
+            bind:city={cityName}
+            bind:lat={latitude}
+            bind:lng={longitude}
+            countryCode={country.code}
+            compact
+            addressPlaceholder="Enter full street address..."
+          />
+        </div>
+
+        <div class="hidden">
           <div class="relative">
             <input
               id="store-address"

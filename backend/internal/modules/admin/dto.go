@@ -736,7 +736,11 @@ type AdminStoreItem struct {
 	CoverImageURL     *string         `json:"cover_image_url,omitempty"`
 	Phone             *string         `json:"phone,omitempty"`
 	Email             *string         `json:"email,omitempty"`
+	OwnerName         *string         `json:"owner_name,omitempty"`
+	TaxID             *string         `json:"tax_id,omitempty"`
+	VATRateOverride   *float64        `json:"vat_rate_override,omitempty"`
 	FullAddress       *string         `json:"full_address,omitempty"`
+	Postcode          *string         `json:"postcode,omitempty"`
 	Latitude          *float64        `json:"latitude,omitempty"`
 	Longitude         *float64        `json:"longitude,omitempty"`
 	CityID            *uuid.UUID      `json:"city_id,omitempty"`
@@ -772,7 +776,12 @@ type AdminStoreFormInput struct {
 	Description       string      `json:"description"`
 	Phone             string      `json:"phone"`
 	Email             string      `json:"email"`
+	OwnerName         string      `json:"owner_name"`
+	TaxID             string      `json:"tax_id"`
+	VATRateOverride   *float64    `json:"vat_rate_override,omitempty"`
 	FullAddress       string      `json:"full_address"`
+	Postcode          string      `json:"postcode"`
+	CityName          string      `json:"city_name"`
 	Latitude          *float64    `json:"latitude,omitempty"`
 	Longitude         *float64    `json:"longitude,omitempty"`
 	ZoneID            *uuid.UUID  `json:"zone_id"`
@@ -888,23 +897,33 @@ type UpdateDriverStatusInput struct {
 }
 
 type AdminUpdateDriverInput struct {
-	FullName      *string  `json:"full_name,omitempty"`
-	Phone         *string  `json:"phone,omitempty"`
-	Email         *string  `json:"email,omitempty"`
-	Address       *string  `json:"address,omitempty"`
-	Postcode      *string  `json:"postcode,omitempty"`
-	CityID        *string  `json:"city_id,omitempty"`
-	ZoneID        *string  `json:"zone_id,omitempty"`
-	BaseLat       *float64 `json:"base_lat,omitempty"`
-	BaseLng       *float64 `json:"base_lng,omitempty"`
-	BaseRadiusM   *int     `json:"base_radius_m,omitempty"`
-	BaseZoneName  *string  `json:"base_zone_name,omitempty"`
-	VehicleType   *string  `json:"vehicle_type,omitempty"`
-	VehicleNumber *string  `json:"vehicle_number,omitempty"`
-	LicenseNumber *string  `json:"license_number,omitempty"`
-	NIDNumber     *string  `json:"nid_number,omitempty"`
-	Status        *string  `json:"status,omitempty"`
-	IsVerified    *bool    `json:"is_verified,omitempty"`
+	FullName       *string                `json:"full_name,omitempty"`
+	Phone          *string                `json:"phone,omitempty"`
+	Email          *string                `json:"email,omitempty"`
+	Address        *string                `json:"address,omitempty"`
+	Postcode       *string                `json:"postcode,omitempty"`
+	CityName       *string                `json:"city_name,omitempty"`
+	CountryCode    *string                `json:"country_code,omitempty"`
+	CityID         *string                `json:"city_id,omitempty"`
+	ZoneID         *string                `json:"zone_id,omitempty"`
+	BaseLat        *float64               `json:"base_lat,omitempty"`
+	BaseLng        *float64               `json:"base_lng,omitempty"`
+	BaseRadiusM    *int                   `json:"base_radius_m,omitempty"`
+	BaseZoneName   *string                `json:"base_zone_name,omitempty"`
+	VehicleType    *string                `json:"vehicle_type,omitempty"`
+	VehicleNumber  *string                `json:"vehicle_number,omitempty"`
+	VehicleBrand   *string                `json:"vehicle_brand,omitempty"`
+	VehicleModel   *string                `json:"vehicle_model,omitempty"`
+	VehicleColor   *string                `json:"vehicle_color,omitempty"`
+	LicenseNumber  *string                `json:"license_number,omitempty"`
+	LicenseExpiry  *string                `json:"license_expiry,omitempty"`
+	NIDNumber      *string                `json:"nid_number,omitempty"`
+	NIDVerified    *bool                  `json:"nid_verified,omitempty"`
+	EmergencyName  *string                `json:"emergency_name,omitempty"`
+	EmergencyPhone *string                `json:"emergency_phone,omitempty"`
+	BankAccount    map[string]interface{} `json:"bank_account,omitempty"`
+	Status         *string                `json:"status,omitempty"`
+	IsVerified     *bool                  `json:"is_verified,omitempty"`
 }
 
 // ── Leaderboard ─────────────────────────────────────────────────────

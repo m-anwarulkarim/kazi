@@ -507,7 +507,11 @@ type adminStoreScanRow struct {
 	CoverImageURL     *string    `gorm:"column:cover_image_url"`
 	Phone             *string    `gorm:"column:phone"`
 	Email             *string    `gorm:"column:email"`
+	OwnerName         *string    `gorm:"column:owner_name"`
+	TaxID             *string    `gorm:"column:tax_id"`
+	VATRateOverride   *float64   `gorm:"column:vat_rate_override"`
 	FullAddress       *string    `gorm:"column:full_address"`
+	Postcode          *string    `gorm:"column:postcode"`
 	Latitude          *float64   `gorm:"column:latitude"`
 	Longitude         *float64   `gorm:"column:longitude"`
 	CityID            *uuid.UUID `gorm:"column:city_id"`
@@ -613,7 +617,11 @@ func (r *adminRepo) buildAdminStoreItems(ctx context.Context, rows []adminStoreS
 			CoverImageURL:     row.CoverImageURL,
 			Phone:             row.Phone,
 			Email:             row.Email,
+			OwnerName:         row.OwnerName,
+			TaxID:             row.TaxID,
+			VATRateOverride:   row.VATRateOverride,
 			FullAddress:       row.FullAddress,
+			Postcode:          row.Postcode,
 			Latitude:          row.Latitude,
 			Longitude:         row.Longitude,
 			CityID:            row.CityID,
@@ -715,7 +723,11 @@ const adminStoreSelectSQL = `
 		m.cover_image_url,
 		m.phone,
 		m.email,
+		m.owner_name,
+		m.tax_id,
+		m.vat_rate_override,
 		m.full_address,
+		m.postcode,
 		ST_Y(m.location::geometry) AS latitude,
 		ST_X(m.location::geometry) AS longitude,
 		m.city_id,
@@ -734,7 +746,7 @@ const adminStoreSelectSQL = `
 		m.created_at,
 		m.updated_at,
 		COALESCE(z.name, '') AS zone_name,
-		COALESCE(c.name, '') AS city_name,
+		COALESCE(NULLIF(m.city_name, ''), c.name, '') AS city_name,
 		COALESCE(pc.cnt, 0) AS category_count,
 		COALESCE(pr.cnt, 0) AS product_count,
 		COALESCE(od.cnt, 0) AS order_count
@@ -929,7 +941,11 @@ func (r *adminRepo) UpdateStore(ctx context.Context, id uuid.UUID, req *AdminSto
 		"description":         nullIfEmptyString(req.Description),
 		"phone":               nullIfEmptyString(req.Phone),
 		"email":               nullIfEmptyString(req.Email),
+		"owner_name":          nullIfEmptyString(req.OwnerName),
+		"tax_id":              nullIfEmptyString(req.TaxID),
 		"full_address":        nullIfEmptyString(req.FullAddress),
+		"postcode":            nullIfEmptyString(strings.ToUpper(strings.TrimSpace(req.Postcode))),
+		"city_name":           nullIfEmptyString(req.CityName),
 		"zone_id":             req.ZoneID,
 		"commission_rate":     req.CommissionRate,
 		"prep_time_avg":       req.PrepTimeAvg,
@@ -963,6 +979,9 @@ func (r *adminRepo) UpdateStore(ctx context.Context, id uuid.UUID, req *AdminSto
 			updates["location"] = gorm.Expr("ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography", zLng, zLat)
 			updates["config"] = gorm.Expr("COALESCE(config, '{}'::jsonb) || '{\"needs_location\": false}'::jsonb")
 		}
+	}
+	if req.VATRateOverride != nil {
+		updates["vat_rate_override"] = *req.VATRateOverride
 	}
 	if strings.TrimSpace(req.Status) != "" {
 		updates["status"] = strings.TrimSpace(req.Status)

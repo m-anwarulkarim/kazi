@@ -80,6 +80,7 @@
 	// Profile Edit
 	let isEditingProfile = $state(false);
 	let editFullName = $state('');
+	let editPhone = $state('');
 	let editEmail = $state('');
 	let editNextOfKinName = $state('');
 	let editNextOfKinPhone = $state('');
@@ -171,6 +172,7 @@
 				profile = meRes.data;
 				addresses = meRes.data.addresses || [];
 				editFullName = meRes.data.full_name;
+				editPhone = meRes.data.phone || '';
 				editEmail = meRes.data.email || '';
 				editNextOfKinName = meRes.data.next_of_kin_name || '';
 				editNextOfKinPhone = meRes.data.next_of_kin_phone || '';
@@ -236,6 +238,7 @@
 			savingProfile = true;
 			const res = await api.put<UserProfile>('/auth/me', {
 				full_name: editFullName.trim(),
+				phone: editPhone.trim(),
 				email: editEmail.trim(),
 				next_of_kin_name: editNextOfKinName.trim(),
 				next_of_kin_phone: editNextOfKinPhone.trim()
@@ -254,27 +257,37 @@
 		}
 	}
 
-	async function handleAddAddress() {
-		if (!newAddressLine.trim()) {
+	async function handleAddAddress(payload?: any) {
+		const addrText = (payload?.full_address ?? newAddressLine).trim();
+		if (!addrText) {
 			toast.error(t('please_enter_complete_delivery_address'));
 			return;
 		}
 
 		try {
 			savingAddress = true;
+			const latVal = payload?.latitude != null ? payload.latitude : userLocation.lat;
+			const lngVal = payload?.longitude != null ? payload.longitude : userLocation.lng;
 			const res = await api.post<AddressItem>('/auth/addresses', {
-				label: newLabel,
-				address_line: newAddressLine.trim(),
-				delivery_instructions: newInstructions.trim(),
-				is_default: newIsDefault,
-				latitude: userLocation.lat,
-				longitude: userLocation.lng,
-				zip_code: newPostcode.trim() || undefined,
-				state_code: newState.trim() || undefined
+				label: payload?.label ?? newLabel,
+				full_address: addrText,
+				city: payload?.city || undefined,
+				floor_unit: payload?.floor_unit || undefined,
+				building_name: payload?.building_name || undefined,
+				landmark: payload?.landmark || undefined,
+				safe_place_note: (payload?.safe_place_note ?? newInstructions).trim() || undefined,
+				is_default: payload?.is_default ?? newIsDefault,
+				latitude: latVal,
+				longitude: lngVal,
+				zip_code: (payload?.zip_code ?? newPostcode).trim() || undefined,
+				state_code: (payload?.state_code ?? newState).trim() || undefined
 			});
 
 			if (res.success && res.data) {
-				addresses = [res.data, ...addresses];
+				const added = res.data;
+				addresses = added.is_default
+					? [added, ...addresses.map((a) => ({ ...a, is_default: false }))]
+					: [added, ...addresses];
 				showAddAddress = false;
 				newAddressLine = '';
 				newPostcode = '';
@@ -289,6 +302,62 @@
 			toast.error(t('server_error'));
 		} finally {
 			savingAddress = false;
+		}
+	}
+
+	async function handleUpdateAddress(id: string, payload: any) {
+		if (!payload?.full_address?.trim()) {
+			toast.error(t('please_enter_complete_delivery_address'));
+			return;
+		}
+		try {
+			savingAddress = true;
+			const body: Record<string, unknown> = {
+				label: payload.label,
+				full_address: payload.full_address.trim(),
+				city: payload.city || '',
+				zip_code: payload.zip_code || '',
+				state_code: payload.state_code || '',
+				floor_unit: payload.floor_unit || '',
+				building_name: payload.building_name || '',
+				landmark: payload.landmark || '',
+				safe_place_note: payload.safe_place_note || '',
+				is_default: Boolean(payload.is_default)
+			};
+			if (payload.latitude != null && payload.longitude != null) {
+				body.latitude = payload.latitude;
+				body.longitude = payload.longitude;
+			}
+			const res = await api.put<AddressItem>(`/auth/addresses/${id}`, body);
+			if (res.success && res.data) {
+				const updated = res.data;
+				addresses = addresses.map((a) => {
+					if (a.id === id) return updated;
+					return updated.is_default ? { ...a, is_default: false } : a;
+				});
+				showAddAddress = false;
+				toast.success('Address updated successfully');
+			} else {
+				toast.error(res.message || 'Failed to update address');
+			}
+		} catch {
+			toast.error(t('server_error'));
+		} finally {
+			savingAddress = false;
+		}
+	}
+
+	async function handleSetDefaultAddress(id: string) {
+		try {
+			const res = await api.patch<AddressItem>(`/auth/addresses/${id}/default`, {});
+			if (res.success) {
+				addresses = addresses.map((a) => ({ ...a, is_default: a.id === id }));
+				toast.success('Primary delivery address updated');
+			} else {
+				toast.error(res.message || 'Failed to set default address');
+			}
+		} catch {
+			toast.error(t('server_error'));
 		}
 	}
 
@@ -483,8 +552,8 @@
 				<div class="lg:col-span-8 space-y-5">
 					<OrdersTab {activeTab} {handleReorder} {orders} onSelectTab={handleSelectTab} />
 					<RidesTab {activeTab} {rides} onRefreshRides={loadCustomerData} />
-					<ProfileDetailsTab {activeTab} bind:editEmail bind:editFullName bind:editNextOfKinName bind:editNextOfKinPhone {handleSaveProfile} bind:isEditingProfile {profile} {savingProfile} />
-					<AddressesTab {activeTab} {addresses} {handleAddAddress} {handleDeleteAddress} bind:newAddressLine bind:newInstructions bind:newIsDefault bind:newLabel bind:newPostcode bind:newState {savingAddress} bind:showAddAddress />
+					<ProfileDetailsTab {activeTab} bind:editEmail bind:editFullName bind:editPhone bind:editNextOfKinName bind:editNextOfKinPhone {handleSaveProfile} bind:isEditingProfile {profile} {savingProfile} />
+					<AddressesTab {activeTab} {addresses} {handleAddAddress} {handleUpdateAddress} {handleSetDefaultAddress} {handleDeleteAddress} bind:newAddressLine bind:newInstructions bind:newIsDefault bind:newLabel bind:newPostcode bind:newState {savingAddress} bind:showAddAddress />
 					<WalletTab {activeTab} bind:showTopupModal />
 					<VouchersTab {activeTab} {applyingPromo} {copyToClipboard} {handleApplyPromo} bind:promoCodeInput />
 					<RewardsTab {activeTab} />

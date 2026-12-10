@@ -40,6 +40,8 @@ func (h *AuthHandler) RegisterRoutes(r chi.Router, authMiddleware func(http.Hand
 		protected.Put("/me", h.UpdateProfile)
 		protected.Get("/addresses", h.GetAddresses)
 		protected.Post("/addresses", h.AddAddress)
+		protected.Put("/addresses/{id}", h.UpdateAddress)
+		protected.Patch("/addresses/{id}/default", h.SetDefaultAddress)
 		protected.Delete("/addresses/{id}", h.DeleteAddress)
 	})
 }
@@ -266,6 +268,57 @@ func (h *AuthHandler) AddAddress(w http.ResponseWriter, r *http.Request) {
 	}
 
 	response.Success(w, http.StatusCreated, "Address added successfully", address)
+}
+
+func (h *AuthHandler) UpdateAddress(w http.ResponseWriter, r *http.Request) {
+	userID := middleware.GetUserID(r)
+	if userID == uuid.Nil {
+		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		return
+	}
+	addressID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid address ID")
+		return
+	}
+	var req UpdateAddressRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid request body")
+		return
+	}
+	updated, err := h.service.UpdateAddress(r.Context(), addressID, userID, &req)
+	if err != nil {
+		if strings.Contains(err.Error(), "record not found") {
+			response.Error(w, http.StatusNotFound, "Address not found")
+			return
+		}
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Address updated successfully", updated)
+}
+
+func (h *AuthHandler) SetDefaultAddress(w http.ResponseWriter, r *http.Request) {
+	userID := middleware.GetUserID(r)
+	if userID == uuid.Nil {
+		response.Error(w, http.StatusUnauthorized, "Unauthorized")
+		return
+	}
+	addressID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid address ID")
+		return
+	}
+	updated, err := h.service.SetDefaultAddress(r.Context(), addressID, userID)
+	if err != nil {
+		if strings.Contains(err.Error(), "record not found") {
+			response.Error(w, http.StatusNotFound, "Address not found")
+			return
+		}
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Default address updated", updated)
 }
 
 func (h *AuthHandler) DeleteAddress(w http.ResponseWriter, r *http.Request) {

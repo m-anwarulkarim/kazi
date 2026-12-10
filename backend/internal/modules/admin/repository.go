@@ -2,18 +2,22 @@ package admin
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"strings"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/models"
+	"github.com/kazi/delivery-platform/internal/shared/phone"
 	"gorm.io/gorm"
 )
 
 var (
 	ErrInvalidOrderStatus   = errors.New("invalid order status")
 	ErrInvalidPaymentStatus = errors.New("invalid payment status")
+	ErrDuplicatePhone       = errors.New("phone number is already in use by another account")
+	ErrDuplicateEmail       = errors.New("email address is already in use by another account")
 )
 
 type AdminRepository interface {
@@ -350,12 +354,38 @@ func (r *adminRepo) UpdateDriver(ctx context.Context, driverID uuid.UUID, req *A
 		appUpdates["full_name"] = fn
 	}
 	if req.Phone != nil && strings.TrimSpace(*req.Phone) != "" {
+		targetCC := strings.TrimSpace(drv.CountryCode)
+		if req.CountryCode != nil && strings.TrimSpace(*req.CountryCode) != "" {
+			targetCC = strings.ToUpper(strings.TrimSpace(*req.CountryCode))
+		}
 		ph := strings.TrimSpace(*req.Phone)
+		if norm, perr := phone.NormalizeE164(ph, targetCC); perr == nil {
+			ph = norm
+		}
+		var dup int64
+		if err := r.db.WithContext(ctx).Table("users").
+			Where("phone = ? AND id <> ? AND deleted_at IS NULL", ph, drv.UserID).
+			Count(&dup).Error; err != nil {
+			return nil, err
+		}
+		if dup > 0 {
+			return nil, ErrDuplicatePhone
+		}
 		userUpdates["phone"] = ph
 		appUpdates["phone"] = ph
 	}
 	if req.Email != nil && strings.TrimSpace(*req.Email) != "" {
-		userUpdates["email"] = strings.TrimSpace(*req.Email)
+		em := strings.ToLower(strings.TrimSpace(*req.Email))
+		var dup int64
+		if err := r.db.WithContext(ctx).Table("users").
+			Where("LOWER(email) = ? AND id <> ? AND deleted_at IS NULL", em, drv.UserID).
+			Count(&dup).Error; err != nil {
+			return nil, err
+		}
+		if dup > 0 {
+			return nil, ErrDuplicateEmail
+		}
+		userUpdates["email"] = em
 	}
 	if req.Address != nil {
 		addr := strings.TrimSpace(*req.Address)
@@ -369,6 +399,23 @@ func (r *adminRepo) UpdateDriver(ctx context.Context, driverID uuid.UUID, req *A
 		pc := strings.TrimSpace(strings.ToUpper(*req.Postcode))
 		driverUpdates["postcode"] = pc
 		appUpdates["postcode"] = pc
+	}
+	if req.CityName != nil {
+		cn := strings.TrimSpace(*req.CityName)
+		if cn == "" {
+			driverUpdates["city_name"] = nil
+		} else {
+			driverUpdates["city_name"] = cn
+		}
+	}
+	if req.CountryCode != nil && strings.TrimSpace(*req.CountryCode) != "" {
+		cc := strings.ToUpper(strings.TrimSpace(*req.CountryCode))
+		driverUpdates["country_code"] = cc
+		userUpdates["country_code"] = cc
+		var cid uuid.UUID
+		if err := r.db.WithContext(ctx).Table("countries").Select("id").Where("UPPER(code) = ?", cc).Scan(&cid).Error; err == nil && cid != uuid.Nil {
+			driverUpdates["country_id"] = cid
+		}
 	}
 	if req.BaseZoneName != nil {
 		driverUpdates["base_zone_name"] = strings.TrimSpace(*req.BaseZoneName)
@@ -413,15 +460,73 @@ func (r *adminRepo) UpdateDriver(ctx context.Context, driverID uuid.UUID, req *A
 		driverUpdates["vehicle_number"] = vn
 		appUpdates["vehicle_number"] = vn
 	}
+	if req.VehicleBrand != nil {
+		v := strings.TrimSpace(*req.VehicleBrand)
+		if v == "" {
+			driverUpdates["vehicle_brand"] = nil
+		} else {
+			driverUpdates["vehicle_brand"] = v
+		}
+	}
+	if req.VehicleModel != nil {
+		v := strings.TrimSpace(*req.VehicleModel)
+		if v == "" {
+			driverUpdates["vehicle_model"] = nil
+		} else {
+			driverUpdates["vehicle_model"] = v
+		}
+	}
+	if req.VehicleColor != nil {
+		v := strings.TrimSpace(*req.VehicleColor)
+		if v == "" {
+			driverUpdates["vehicle_color"] = nil
+		} else {
+			driverUpdates["vehicle_color"] = v
+		}
+	}
 	if req.LicenseNumber != nil {
 		ln := strings.TrimSpace(*req.LicenseNumber)
 		driverUpdates["license_number"] = ln
 		appUpdates["license_number"] = ln
 	}
+	if req.LicenseExpiry != nil {
+		le := strings.TrimSpace(*req.LicenseExpiry)
+		if le == "" {
+			driverUpdates["license_expiry"] = nil
+		} else if parsed, perr := time.Parse("2006-01-02", le); perr == nil {
+			driverUpdates["license_expiry"] = parsed
+		} else {
+			return nil, errors.New("invalid license_expiry format: use YYYY-MM-DD")
+		}
+	}
 	if req.NIDNumber != nil {
 		nid := strings.TrimSpace(*req.NIDNumber)
 		driverUpdates["nid_number"] = nid
 		appUpdates["nid_number"] = nid
+	}
+	if req.NIDVerified != nil {
+		driverUpdates["nid_verified"] = *req.NIDVerified
+	}
+	if req.EmergencyName != nil {
+		v := strings.TrimSpace(*req.EmergencyName)
+		if v == "" {
+			driverUpdates["sos_contact_name"] = nil
+		} else {
+			driverUpdates["sos_contact_name"] = v
+		}
+	}
+	if req.EmergencyPhone != nil {
+		v := strings.TrimSpace(*req.EmergencyPhone)
+		if v == "" {
+			driverUpdates["sos_contact_phone"] = nil
+		} else {
+			driverUpdates["sos_contact_phone"] = v
+		}
+	}
+	if req.BankAccount != nil {
+		if raw, merr := json.Marshal(req.BankAccount); merr == nil {
+			driverUpdates["bank_account"] = gorm.Expr("?::jsonb", string(raw))
+		}
 	}
 	if req.Status != nil && *req.Status != "" {
 		driverUpdates["status"] = *req.Status

@@ -448,11 +448,45 @@ func restoFixBuildUpdates(req *UpdateRestaurantRequest, allowFeatured bool) (map
 			}
 		}
 	}
+	if email := restoFixTrimmed(req.Email); email != nil {
+		if *email == "" {
+			u["email"] = nil
+		} else {
+			if len(*email) > 255 || !strings.Contains(*email, "@") {
+				return nil, restoFixBadField("invalid_email", "Enter a valid email address")
+			}
+			u["email"] = strings.ToLower(*email)
+		}
+	}
+	if owner := restoFixTrimmed(req.OwnerName); owner != nil {
+		if len(*owner) > 120 {
+			return nil, restoFixBadField("invalid_owner_name", "Owner name is too long")
+		}
+		u["owner_name"] = restoFixNullable(*owner)
+	}
+	if taxID := restoFixTrimmed(req.TaxID); taxID != nil {
+		if len(*taxID) > 100 {
+			return nil, restoFixBadField("invalid_tax_id", "Tax/VAT ID is too long")
+		}
+		u["tax_id"] = restoFixNullable(*taxID)
+	}
 	if addr := restoFixTrimmed(req.FullAddress); addr != nil {
 		if len(*addr) > 1000 {
 			return nil, restoFixBadField("invalid_address", "Address is too long")
 		}
 		u["full_address"] = restoFixNullable(*addr)
+	}
+	if pc := restoFixTrimmed(req.Postcode); pc != nil {
+		if len(*pc) > 32 {
+			return nil, restoFixBadField("invalid_postcode", "Postcode is too long")
+		}
+		u["postcode"] = restoFixNullable(strings.ToUpper(*pc))
+	}
+	if cn := restoFixTrimmed(req.CityName); cn != nil {
+		if len(*cn) > 100 {
+			return nil, restoFixBadField("invalid_city", "City name is too long")
+		}
+		u["city_name"] = restoFixNullable(*cn)
 	}
 	if req.Latitude != nil && req.Longitude != nil {
 		lat := math.Round(*req.Latitude*1e6) / 1e6

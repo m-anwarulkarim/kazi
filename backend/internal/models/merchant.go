@@ -20,6 +20,9 @@ type Merchant struct {
 	Email                 *string    `gorm:"size:255" json:"email,omitempty"`
 	Location              GeoPoint   `gorm:"type:geography(Point,4326);not null" json:"location"`
 	FullAddress           *string    `gorm:"type:text" json:"full_address,omitempty"`
+	Postcode              *string    `gorm:"size:32;column:postcode" json:"postcode,omitempty"`
+	CityName              *string    `gorm:"size:100;column:city_name" json:"city_name,omitempty"`
+	OwnerName             *string    `gorm:"size:120;column:owner_name" json:"owner_name,omitempty"`
 	CityID                *uuid.UUID `gorm:"type:uuid" json:"city_id,omitempty"`
 	ZoneID                *uuid.UUID `gorm:"type:uuid" json:"zone_id,omitempty"`
 	CountryID             *uuid.UUID `gorm:"type:uuid" json:"country_id,omitempty"`
