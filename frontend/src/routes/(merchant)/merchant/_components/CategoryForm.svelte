@@ -5,6 +5,9 @@
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Switch } from '$lib/components/ui/switch/index.js';
 	import ImageUploadField from '$lib/components/admin/category-tree/image-upload-field.svelte';
+	import AiCatalogAssistButton from '$lib/components/shared/AiCatalogAssistButton.svelte';
+	import { merchantStore } from '../_lib/merchant.svelte';
+	import { country } from '$lib/stores/country.svelte';
 	import { descendantIds, pathLabels } from '$lib/utils/category-tree';
 	import { GitBranch, Layers, ShieldCheck, AlertTriangle, Save } from 'lucide-svelte';
 	import type { CategoryTreeItem } from '../_lib/menu';
@@ -187,11 +190,23 @@
 
 		<!-- Name -->
 		<div>
-			<label for="cf-name" class={labelCls}>Category Name *</label>
+			<div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+				<label for="cf-name" class="text-xs font-bold text-slate-700 dark:text-slate-300">Category Name *</label>
+				<AiCatalogAssistButton
+					entityType="category"
+					currentTitle={form.name}
+					imageUrl={form.icon_url}
+					serviceSlug={merchantStore.serviceSlugs[0] || ''}
+					countryCode={country.code}
+					onApply={(res) => {
+						form.name = res.title;
+					}}
+				/>
+			</div>
 			<input
 				id="cf-name"
 				bind:value={form.name}
-				placeholder="e.g. Traditional Biryani, Cold Drinks"
+				placeholder="e.g. Fresh Produce, Pain Relief, Cold Drinks"
 				class={inputCls}
 				required
 			/>

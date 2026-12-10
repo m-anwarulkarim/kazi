@@ -5,6 +5,7 @@
 	import { country } from '$lib/stores/country.svelte';
 	import SpiceLevelBadge from '$lib/components/shared/SpiceLevelBadge.svelte';
 	import ModifierGroupEditor, { type ModifierGroup } from '$lib/components/shared/ModifierGroupEditor.svelte';
+	import AiCatalogAssistButton from '$lib/components/shared/AiCatalogAssistButton.svelte';
 	import { toast } from 'svelte-sonner';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import CountrySelect from '$lib/components/shared/country-select.svelte';
@@ -697,8 +698,24 @@
 			<h2 class="text-sm font-black text-slate-900">{t('ui_basic_details')}</h2>
 			<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
 				<div class="md:col-span-2">
-					<label for="pf-name" class={labelCls}>Dish Name *</label>
-					<input id="pf-name" bind:value={form.name} placeholder="e.g. Special Kacchi Biryani" class={inputCls} />
+					<div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+						<label for="pf-name" class="text-xs font-bold text-slate-700 dark:text-slate-300">
+							{verticalTerms.itemSingular} Name *
+						</label>
+						<AiCatalogAssistButton
+							entityType="product"
+							currentTitle={form.name}
+							currentDescription={form.description}
+							imageUrl={form.image_url}
+							serviceSlug={effectiveServiceSlugs[0] || ''}
+							countryCode={country.code}
+							onApply={(res) => {
+								form.name = res.title;
+								form.description = res.description;
+							}}
+						/>
+					</div>
+					<input id="pf-name" bind:value={form.name} placeholder={`e.g. ${verticalTerms.itemSingular} name`} class={inputCls} />
 				</div>
 				<div>
 					<label for="pf-cat" class={labelCls}>{t('p4_category')}</label>

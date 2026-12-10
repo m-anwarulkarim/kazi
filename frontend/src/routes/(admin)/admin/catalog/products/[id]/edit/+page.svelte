@@ -7,6 +7,7 @@
 	import { country } from '$lib/stores/country.svelte';
 	import SpiceLevelBadge from '$lib/components/shared/SpiceLevelBadge.svelte';
 	import ModifierGroupEditor, { type ModifierGroup } from '$lib/components/shared/ModifierGroupEditor.svelte';
+	import AiCatalogAssistButton from '$lib/components/shared/AiCatalogAssistButton.svelte';
 	import { getProductFormSchema } from '$lib/config/vertical-form-schemas';
 	import { mediaUrl } from '$lib/utils/media-url';
 	import { buildTree, pathLabels } from '$lib/utils/category-tree';
@@ -643,9 +644,31 @@
 					</CardHeader>
 					<CardContent class="space-y-3.5">
 						<div>
-							<label class="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300" for="p-name">
-								Product Name *
-							</label>
+							<div class="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+								<label class="text-xs font-medium text-slate-700 dark:text-slate-300" for="p-name">
+									Product Name *
+								</label>
+								<AiCatalogAssistButton
+									entityType="product"
+									currentTitle={name}
+									currentDescription={description}
+									imageUrl={imageUrls[0] || ''}
+									serviceSlug={stores.find((s) => s.id === merchantId)?.business_type || ''}
+									countryCode={country.code}
+									onApply={(res) => {
+										const prevTags = [...dietaryTags];
+										const prevAllergens = [...allergens];
+										name = res.title;
+										description = res.description;
+										if (res.suggested_tags.length > 0 && prevTags.length === 0) {
+											dietaryTags = res.suggested_tags.slice(0, 5);
+										}
+										if (res.suggested_allergens.length > 0 && prevAllergens.length === 0) {
+											allergens = res.suggested_allergens.slice(0, 6);
+										}
+									}}
+								/>
+							</div>
 							<Input id="p-name" bind:value={name} required />
 						</div>
 

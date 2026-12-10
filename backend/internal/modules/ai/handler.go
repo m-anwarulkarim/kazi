@@ -85,6 +85,7 @@ func (h *AIHandler) RegisterRoutes(r chi.Router, authMw func(http.Handler) http.
 			// Phase 3: Merchant Portal AI (role-restricted)
 			limited.Group(func(m chi.Router) {
 				m.Use(middleware.RequireRole("merchant", "admin", "super_admin"))
+				m.Post("/catalog-assist", h.CatalogAssist)
 				m.Post("/merchant/menu-gen", h.MerchantMenuGen)
 				m.Post("/merchant/copilot", h.MerchantCopilot)
 				m.Post("/merchant/review-reply", h.MerchantReviewReply)

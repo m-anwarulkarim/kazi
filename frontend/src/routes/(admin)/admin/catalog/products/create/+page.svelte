@@ -13,6 +13,7 @@
 	import { toast } from 'svelte-sonner';
 	import ModifierGroupEditor, { type ModifierGroup } from '$lib/components/shared/ModifierGroupEditor.svelte';
 	import ImageUploadField from '$lib/components/admin/category-tree/image-upload-field.svelte';
+	import AiCatalogAssistButton from '$lib/components/shared/AiCatalogAssistButton.svelte';
 	import { getProductFormSchema } from '$lib/config/vertical-form-schemas';
 	import { resolveLocalized } from '$lib/utils/localized-field';
 	import {
@@ -271,9 +272,23 @@
 				</CardHeader>
 				<CardContent class="p-5 sm:p-6 space-y-4">
 					<div>
-						<label for="product-name" class="text-xs font-bold text-slate-700 block mb-1.5">
-							Product Name *
-						</label>
+						<div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+							<label for="product-name" class="text-xs font-bold text-slate-700">
+								Product Name *
+							</label>
+							<AiCatalogAssistButton
+								entityType="product"
+								currentTitle={name}
+								currentDescription={description}
+								imageUrl={imageUrl}
+								serviceSlug={stores.find((s) => s.id === merchantId)?.business_type || ''}
+								countryCode={country.code}
+								onApply={(res) => {
+									name = res.title;
+									description = res.description;
+								}}
+							/>
+						</div>
 						<Input
 							id="product-name"
 							bind:value={name}

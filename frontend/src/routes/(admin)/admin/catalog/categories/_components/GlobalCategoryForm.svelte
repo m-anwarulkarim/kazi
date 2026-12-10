@@ -12,6 +12,7 @@
 	import { api } from '$lib/api';
 	import { country } from '$lib/stores/country.svelte';
 	import EntityFormLayout from '$lib/components/shared/EntityFormLayout.svelte';
+	import AiCatalogAssistButton from '$lib/components/shared/AiCatalogAssistButton.svelte';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { Switch } from '$lib/components/ui/switch/index.js';
 	import { descendantIds, pathLabels } from '$lib/utils/category-tree';
@@ -321,9 +322,24 @@
 
 			<div class="space-y-4">
 				<div>
-					<label for="gc-name" class="mb-1.5 block text-xs font-bold text-slate-700">
-						Name <span class="text-rose-500">*</span>
-					</label>
+					<div class="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+						<label for="gc-name" class="text-xs font-bold text-slate-700">
+							Name <span class="text-rose-500">*</span>
+						</label>
+						<AiCatalogAssistButton
+							entityType="category"
+							currentTitle={name}
+							currentDescription={description}
+							imageUrl={iconUrl}
+							serviceSlug={selectedVerticalObj?.slug || ''}
+							countryCode={country.code}
+							onApply={(res) => {
+								name = res.title;
+								description = res.description;
+								handleNameInput();
+							}}
+						/>
+					</div>
 					<Input
 						id="gc-name"
 						bind:value={name}

@@ -9,6 +9,8 @@
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { Switch } from '$lib/components/ui/switch/index.js';
 	import FormInputField from '$lib/components/shared/form-input-field.svelte';
+	import AiCatalogAssistButton from '$lib/components/shared/AiCatalogAssistButton.svelte';
+	import { country } from '$lib/stores/country.svelte';
 	import ImageUploadField from './image-upload-field.svelte';
 	import type { FormErrors } from '$lib/validation/zod-form';
 	import type { CategoryFormValues, ParentOption } from './types';
@@ -98,7 +100,20 @@
 				</Field.Description>
 			</Field.Field>
 
-			<FormInputField id="cat-name" label="Name" bind:value={values.name} error={errors.name} required />
+			<div class="space-y-2">
+				<div class="flex justify-end">
+					<AiCatalogAssistButton
+						entityType="category"
+						currentTitle={values.name}
+						imageUrl={values.icon_url}
+						countryCode={country.code}
+						onApply={(res) => {
+							values.name = res.title;
+						}}
+					/>
+				</div>
+				<FormInputField id="cat-name" label="Name" bind:value={values.name} error={errors.name} required />
+			</div>
 
 			{#if showSlug}
 				<FormInputField
