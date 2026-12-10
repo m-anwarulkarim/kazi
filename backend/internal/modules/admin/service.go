@@ -121,9 +121,11 @@ type AdminService interface {
 	AssignRole(ctx context.Context, req *AssignRoleRequest, assignedBy uuid.UUID) error
 	RevokeRole(ctx context.Context, userID, roleID uuid.UUID) error
 
-	GetApprovalRequests(ctx context.Context, status string) ([]ApprovalRequest, error)
-	CreateApprovalRequest(ctx context.Context, req *CreateApprovalRequest, userID uuid.UUID) (*ApprovalRequest, error)
-	VoteApproval(ctx context.Context, requestID uuid.UUID, req *VoteApprovalRequest, voterID uuid.UUID) error
+	GetApprovalRequests(ctx context.Context, status string, countryID *uuid.UUID) ([]ApprovalRequest, error)
+	CreateApprovalRequest(ctx context.Context, req *CreateApprovalRequest, userID uuid.UUID, countryID *uuid.UUID, currencyCode string) (*ApprovalRequest, error)
+	VoteApproval(ctx context.Context, requestID uuid.UUID, req *VoteApprovalRequest, voterID uuid.UUID) (*ApprovalRequest, error)
+	CancelApprovalRequest(ctx context.Context, requestID, actorID uuid.UUID, isSuperAdmin bool) (*ApprovalRequest, error)
+	CreateHighRiskApprovalIfRequired(ctx context.Context, reqType string, refID *uuid.UUID, refType, title, description string, amountMinor, thresholdMinor int64, requestedBy uuid.UUID, countryID *uuid.UUID, currencyCode string) (*ApprovalRequest, bool, error)
 
 	GetSurgeZones(ctx context.Context) ([]SurgeZone, error)
 	CreateSurgeZone(ctx context.Context, req *CreateSurgeZoneRequest, userID uuid.UUID) (*SurgeZone, error)

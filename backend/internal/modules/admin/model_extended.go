@@ -71,6 +71,8 @@ type ApprovalRequest struct {
 	Title             string      `gorm:"size:300;not null" json:"title"`
 	Description       *string     `gorm:"type:text" json:"description,omitempty"`
 	Amount            int64       `gorm:"default:0" json:"amount"`
+	CountryID         *uuid.UUID  `gorm:"type:uuid;column:country_id" json:"country_id,omitempty"`
+	CurrencyCode      string      `gorm:"size:8;column:currency_code;default:'BDT'" json:"currency_code"`
 	RequestedBy       uuid.UUID   `gorm:"type:uuid;not null" json:"requested_by"`
 	Status            string      `gorm:"size:20;not null;default:'pending'" json:"status"`
 	RequiredApprovals int         `gorm:"not null;default:2" json:"required_approvals"`
@@ -78,6 +80,8 @@ type ApprovalRequest struct {
 	Metadata          models.JSON `gorm:"type:jsonb;default:'{}'" json:"metadata"`
 	ExpiresAt         *time.Time  `json:"expires_at,omitempty"`
 	ResolvedAt        *time.Time  `json:"resolved_at,omitempty"`
+	ExecutedAt        *time.Time  `gorm:"column:executed_at" json:"executed_at,omitempty"`
+	ExecutionNote     *string     `gorm:"type:text;column:execution_note" json:"execution_note,omitempty"`
 	CreatedAt         time.Time   `gorm:"default:now()" json:"created_at"`
 	UpdatedAt         time.Time   `gorm:"default:now()" json:"updated_at"`
 

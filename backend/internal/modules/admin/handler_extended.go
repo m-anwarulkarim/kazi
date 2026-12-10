@@ -44,6 +44,7 @@ func (h *AdminHandler) RegisterExtendedRoutes(r chi.Router, authMiddleware func(
 		r.With(h.requirePerm("approvals.view")).Get("/approvals", h.GetApprovalRequests)
 		r.With(h.requirePerm("approvals.create")).Post("/approvals", h.CreateApprovalRequest)
 		r.With(h.requirePerm("approvals.approve")).Post("/approvals/{id}/vote", h.VoteApproval)
+		r.With(h.requirePerm("approvals.create")).Post("/approvals/{id}/cancel", h.CancelApproval)
 
 		r.With(h.requirePerm("analytics.view")).Get("/surge-zones", h.GetSurgeZones)
 		r.With(h.requirePerm("analytics.create")).Post("/surge-zones", h.CreateSurgeZone)
@@ -354,7 +355,12 @@ func (h *AdminHandler) RevokeRole(w http.ResponseWriter, r *http.Request) {
 
 func (h *AdminHandler) GetApprovalRequests(w http.ResponseWriter, r *http.Request) {
 	status := r.URL.Query().Get("status")
-	reqs, err := h.service.GetApprovalRequests(r.Context(), status)
+	var countryID *uuid.UUID
+	if gc := middleware.GetGeoContext(r); gc != nil && !gc.IsGlobal && gc.CountryID != uuid.Nil {
+		cid := gc.CountryID
+		countryID = &cid
+	}
+	reqs, err := h.service.GetApprovalRequests(r.Context(), status, countryID)
 	if err != nil {
 		response.Error(w, http.StatusInternalServerError, err.Error())
 		return
@@ -369,7 +375,13 @@ func (h *AdminHandler) CreateApprovalRequest(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	userID := middleware.GetUserID(r)
-	ar, err := h.service.CreateApprovalRequest(r.Context(), &req, userID)
+	var countryID *uuid.UUID
+	currencyCode := middleware.GetCurrencyCodeFromContext(r.Context())
+	if gc := middleware.GetGeoContext(r); gc != nil && !gc.IsGlobal && gc.CountryID != uuid.Nil {
+		cid := gc.CountryID
+		countryID = &cid
+	}
+	ar, err := h.service.CreateApprovalRequest(r.Context(), &req, userID, countryID, currencyCode)
 	if err != nil {
 		response.Error(w, http.StatusInternalServerError, err.Error())
 		return
@@ -389,11 +401,46 @@ func (h *AdminHandler) VoteApproval(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	voterID := middleware.GetUserID(r)
-	if err := h.service.VoteApproval(r.Context(), id, &req, voterID); err != nil {
-		response.Error(w, http.StatusInternalServerError, err.Error())
+	updated, err := h.service.VoteApproval(r.Context(), id, &req, voterID)
+	if err != nil {
+		switch {
+		case errors.Is(err, ErrApprovalNotFound):
+			response.Error(w, http.StatusNotFound, err.Error())
+		case errors.Is(err, ErrSelfApprovalForbidden):
+			response.Error(w, http.StatusForbidden, err.Error())
+		case errors.Is(err, ErrDuplicateApprovalVote), errors.Is(err, ErrApprovalNotPending):
+			response.Error(w, http.StatusConflict, err.Error())
+		default:
+			response.Error(w, http.StatusInternalServerError, err.Error())
+		}
 		return
 	}
-	response.Success(w, http.StatusOK, "Vote recorded", map[string]string{"status": "voted"})
+	response.Success(w, http.StatusOK, "Vote recorded", updated)
+}
+
+func (h *AdminHandler) CancelApproval(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "invalid id")
+		return
+	}
+	actorID := middleware.GetUserID(r)
+	isSuperAdmin := middleware.GetUserRole(r) == "super_admin"
+	updated, err := h.service.CancelApprovalRequest(r.Context(), id, actorID, isSuperAdmin)
+	if err != nil {
+		switch {
+		case errors.Is(err, ErrApprovalNotFound):
+			response.Error(w, http.StatusNotFound, err.Error())
+		case errors.Is(err, ErrApprovalCancelForbidden):
+			response.Error(w, http.StatusForbidden, err.Error())
+		case errors.Is(err, ErrApprovalNotPending):
+			response.Error(w, http.StatusConflict, err.Error())
+		default:
+			response.Error(w, http.StatusInternalServerError, err.Error())
+		}
+		return
+	}
+	response.Success(w, http.StatusOK, "Approval request withdrawn", updated)
 }
 
 // ── Surge Pricing ───────────────────────────────────────────────────

@@ -410,42 +410,185 @@ func (s *adminService) RevokeRole(ctx context.Context, userID, roleID uuid.UUID)
 
 // ── Approval Workflows ──────────────────────────────────────────────
 
-func (s *adminService) GetApprovalRequests(ctx context.Context, status string) ([]ApprovalRequest, error) {
-	return s.repo.GetApprovalRequests(ctx, status, 50)
+func (s *adminService) GetApprovalRequests(ctx context.Context, status string, countryID *uuid.UUID) ([]ApprovalRequest, error) {
+	return s.repo.GetApprovalRequests(ctx, status, countryID, 100)
 }
 
-func (s *adminService) CreateApprovalRequest(ctx context.Context, req *CreateApprovalRequest, userID uuid.UUID) (*ApprovalRequest, error) {
+func (s *adminService) CreateApprovalRequest(ctx context.Context, req *CreateApprovalRequest, userID uuid.UUID, countryID *uuid.UUID, currencyCode string) (*ApprovalRequest, error) {
+	curr := strings.ToUpper(strings.TrimSpace(currencyCode))
+	if curr == "" {
+		curr = "BDT"
+	}
+	exp := time.Now().UTC().Add(7 * 24 * time.Hour)
 	ar := &ApprovalRequest{
 		RequestType:       req.RequestType,
 		ReferenceID:       req.ReferenceID,
-		Title:             req.Title,
+		Title:             strings.TrimSpace(req.Title),
 		Amount:            req.Amount,
+		CountryID:         countryID,
+		CurrencyCode:      curr,
 		RequestedBy:       userID,
 		Status:            "pending",
 		RequiredApprovals: req.RequiredApprovals,
+		ExpiresAt:         &exp,
 	}
 	if req.ReferenceType != "" {
-		ar.ReferenceType = &req.ReferenceType
+		rt := strings.TrimSpace(req.ReferenceType)
+		ar.ReferenceType = &rt
 	}
 	if req.Description != "" {
-		ar.Description = &req.Description
+		desc := strings.TrimSpace(req.Description)
+		ar.Description = &desc
 	}
 	if ar.RequiredApprovals == 0 {
 		ar.RequiredApprovals = 2
 	}
-	return ar, s.repo.CreateApprovalRequest(ctx, ar)
+	if err := s.repo.CreateApprovalRequest(ctx, ar); err != nil {
+		return nil, err
+	}
+	s.logAdminAction(
+		ctx,
+		"Approval Request Created",
+		fmt.Sprintf("Created %s approval request '%s' (%s %.2f)", ar.RequestType, ar.Title, ar.CurrencyCode, float64(ar.Amount)/100.0),
+		"APPROVAL_REQUEST",
+		ar.ID.String(),
+		"PENDING",
+		"bg-amber-50 text-amber-700 border-amber-200",
+	)
+	return s.repo.GetApprovalRequestByID(ctx, ar.ID)
 }
 
-func (s *adminService) VoteApproval(ctx context.Context, requestID uuid.UUID, req *VoteApprovalRequest, voterID uuid.UUID) error {
+func (s *adminService) VoteApproval(ctx context.Context, requestID uuid.UUID, req *VoteApprovalRequest, voterID uuid.UUID) (*ApprovalRequest, error) {
 	vote := &ApprovalVote{
 		RequestID: requestID,
 		VoterID:   voterID,
 		Vote:      req.Vote,
 	}
-	if req.Comment != "" {
-		vote.Comment = &req.Comment
+	if trimmed := strings.TrimSpace(req.Comment); trimmed != "" {
+		vote.Comment = &trimmed
 	}
-	return s.repo.CastApprovalVote(ctx, vote)
+	updated, err := s.repo.CastApprovalVote(ctx, vote)
+	if err != nil {
+		return nil, err
+	}
+
+	badge := "bg-emerald-50 text-emerald-700 border-emerald-200"
+	if req.Vote == "reject" {
+		badge = "bg-rose-50 text-rose-700 border-rose-200"
+	}
+	s.logAdminAction(
+		ctx,
+		"Approval Vote Recorded",
+		fmt.Sprintf("Voted %s on '%s' (status: %s, %d/%d)", req.Vote, updated.Title, updated.Status, updated.CurrentApprovals, updated.RequiredApprovals),
+		"APPROVAL_REQUEST",
+		updated.ID.String(),
+		strings.ToUpper(updated.Status),
+		badge,
+	)
+
+	if updated.Status == "approved" && updated.ReferenceID != nil && *updated.ReferenceID != uuid.Nil {
+		s.executeApprovedRequest(ctx, updated)
+		if reloaded, rerr := s.repo.GetApprovalRequestByID(ctx, updated.ID); rerr == nil && reloaded != nil {
+			updated = reloaded
+		}
+	}
+	return updated, nil
+}
+
+func (s *adminService) CancelApprovalRequest(ctx context.Context, requestID, actorID uuid.UUID, isSuperAdmin bool) (*ApprovalRequest, error) {
+	updated, err := s.repo.CancelApprovalRequest(ctx, requestID, actorID, isSuperAdmin)
+	if err != nil {
+		return nil, err
+	}
+	s.logAdminAction(
+		ctx,
+		"Approval Request Withdrawn",
+		fmt.Sprintf("Withdrew approval request '%s'", updated.Title),
+		"APPROVAL_REQUEST",
+		updated.ID.String(),
+		"CANCELLED",
+		"bg-slate-100 text-slate-600 border-slate-200",
+	)
+	return updated, nil
+}
+
+// CreateHighRiskApprovalIfRequired routes an above-threshold high-risk action into /admin/approvals.
+// Returns (request, true, nil) when approval is required and queued, or (nil, false, nil) when below threshold.
+func (s *adminService) CreateHighRiskApprovalIfRequired(
+	ctx context.Context,
+	reqType string,
+	refID *uuid.UUID,
+	refType, title, description string,
+	amountMinor, thresholdMinor int64,
+	requestedBy uuid.UUID,
+	countryID *uuid.UUID,
+	currencyCode string,
+) (*ApprovalRequest, bool, error) {
+	if thresholdMinor <= 0 || amountMinor < thresholdMinor {
+		return nil, false, nil
+	}
+	ar, err := s.CreateApprovalRequest(ctx, &CreateApprovalRequest{
+		RequestType:       reqType,
+		ReferenceID:       refID,
+		ReferenceType:     refType,
+		Title:             title,
+		Description:       description,
+		Amount:            amountMinor,
+		RequiredApprovals: 2,
+	}, requestedBy, countryID, currencyCode)
+	if err != nil {
+		return nil, false, err
+	}
+	return ar, true, nil
+}
+
+// executeApprovedRequest atomically claims execution (WHERE executed_at IS NULL) and applies the
+// linked high-risk action safely so concurrent approvals can never double-execute.
+func (s *adminService) executeApprovedRequest(ctx context.Context, ar *ApprovalRequest) {
+	if ar == nil || ar.ReferenceID == nil || *ar.ReferenceID == uuid.Nil {
+		return
+	}
+	refType := ""
+	if ar.ReferenceType != nil {
+		refType = strings.ToLower(strings.TrimSpace(*ar.ReferenceType))
+	}
+	db := s.repo.GetDB().WithContext(ctx)
+	refID := *ar.ReferenceID
+
+	switch ar.RequestType {
+	case "merchant_ban":
+		if refType == "" || refType == "merchant" {
+			claimed, err := s.repo.ClaimApprovalExecution(ctx, ar.ID, "Merchant suspended automatically on final approval")
+			if err != nil || !claimed {
+				return
+			}
+			_ = db.Table("merchants").
+				Where("id = ? AND deleted_at IS NULL", refID).
+				Updates(map[string]interface{}{"status": "suspended", "updated_at": time.Now().UTC()}).Error
+		}
+	case "payout_release":
+		if refType == "" || refType == "payout" || refType == "settlement" {
+			claimed, err := s.repo.ClaimApprovalExecution(ctx, ar.ID, "Payout marked approved for release on final approval")
+			if err != nil || !claimed {
+				return
+			}
+			_ = db.Exec(
+				`UPDATE merchant_payouts SET status = 'approved', updated_at = now() WHERE id = ? AND status = 'pending'`,
+				refID,
+			).Error
+		}
+	case "large_refund":
+		if refType == "" || refType == "refund_claim" || refType == "refund" {
+			claimed, err := s.repo.ClaimApprovalExecution(ctx, ar.ID, "Refund claim approved for disbursement on final approval")
+			if err != nil || !claimed {
+				return
+			}
+			_ = db.Exec(
+				`UPDATE refund_claims SET status = 'approved', updated_at = now() WHERE id = ? AND status = 'pending'`,
+				refID,
+			).Error
+		}
+	}
 }
 
 // ── Surge Pricing ───────────────────────────────────────────────────

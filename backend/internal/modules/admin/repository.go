@@ -124,10 +124,12 @@ type AdminRepository interface {
 	RevokeRole(ctx context.Context, userID, roleID uuid.UUID) error
 	ResolveUserIDByIdentifier(ctx context.Context, identifier string) (uuid.UUID, error)
 
-	GetApprovalRequests(ctx context.Context, status string, limit int) ([]ApprovalRequest, error)
+	GetApprovalRequests(ctx context.Context, status string, countryID *uuid.UUID, limit int) ([]ApprovalRequest, error)
 	GetApprovalRequestByID(ctx context.Context, id uuid.UUID) (*ApprovalRequest, error)
 	CreateApprovalRequest(ctx context.Context, req *ApprovalRequest) error
-	CastApprovalVote(ctx context.Context, vote *ApprovalVote) error
+	CastApprovalVote(ctx context.Context, vote *ApprovalVote) (*ApprovalRequest, error)
+	CancelApprovalRequest(ctx context.Context, requestID, actorID uuid.UUID, isSuperAdmin bool) (*ApprovalRequest, error)
+	ClaimApprovalExecution(ctx context.Context, requestID uuid.UUID, note string) (bool, error)
 
 	GetSurgeZones(ctx context.Context) ([]SurgeZone, error)
 	CreateSurgeZone(ctx context.Context, sz *SurgeZone) error
