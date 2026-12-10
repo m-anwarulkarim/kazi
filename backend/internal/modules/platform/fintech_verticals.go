@@ -9,6 +9,7 @@ import (
 	"math/big"
 	"math/rand"
 	"net/http"
+	"os"
 	"strings"
 	"time"
 
@@ -87,6 +88,44 @@ func (h *Handler) RegisterVerticalsRoutes(r chi.Router, authMw, optMw func(http.
 
 const maxWalletMovementBDT = 500000.0
 
+// closedLoopWalletMessage is the exact, user-facing refusal returned when the base
+// wallet is operating in closed-loop mode (the regulatory default for every country
+// unless explicitly opted out — see isClosedLoopWalletEnforced).
+const closedLoopWalletMessage = "Base wallet operates in closed-loop mode: funds can only be used for KAZI platform purchases or withdrawn to your verified linked payout account."
+
+// isClosedLoopWalletEnforced reports whether the base wallet must stay closed-loop
+// (no P2P-off-platform transfer, no third-party bill pay) for the given country.
+// Closed-loop is the default everywhere; a country can only opt into open-loop when
+// BOTH the country's own config explicitly allows it AND the deployment has set
+// WALLET_ALLOW_OPEN_LOOP=true — a single flag flip can never open every country at once.
+func isClosedLoopWalletEnforced(ctx context.Context, db *gorm.DB, countryID *uuid.UUID) bool {
+	if countryID == nil || db == nil {
+		return true
+	}
+	if os.Getenv("WALLET_ALLOW_OPEN_LOOP") != "true" {
+		return true
+	}
+	var raw models.JSON
+	if err := db.WithContext(ctx).Table("countries").Select("config").Where("id = ?", *countryID).Scan(&raw).Error; err != nil || len(raw) == 0 {
+		return true
+	}
+	var cfg map[string]interface{}
+	if err := json.Unmarshal(raw, &cfg); err != nil {
+		return true
+	}
+	allow, _ := cfg["allow_open_loop_wallet"].(string)
+	return allow != "true"
+}
+
+// getUserCountryID looks up the authenticated holder's country for wallet-mode resolution.
+func (h *Handler) getUserCountryID(ctx context.Context, userID uuid.UUID) *uuid.UUID {
+	var row struct {
+		CountryID *uuid.UUID `gorm:"column:country_id"`
+	}
+	_ = h.db.WithContext(ctx).Table("users").Select("country_id").Where("id = ?", userID).Take(&row).Error
+	return row.CountryID
+}
+
 func (h *Handler) GetWalletBalanceAlias(w http.ResponseWriter, r *http.Request) {
 	uid := middleware.GetUserID(r)
 	var bal int64
@@ -111,6 +150,10 @@ func (h *Handler) TransferP2P(w http.ResponseWriter, r *http.Request) {
 	}
 	if math.IsNaN(req.AmountBDT) || math.IsInf(req.AmountBDT, 0) || req.AmountBDT > maxWalletMovementBDT {
 		response.Error(w, http.StatusBadRequest, "Amount must be between the minimum and maximum limit")
+		return
+	}
+	if isClosedLoopWalletEnforced(r.Context(), h.db, h.getUserCountryID(r.Context(), senderID)) {
+		response.Error(w, http.StatusForbidden, closedLoopWalletMessage)
 		return
 	}
 	amountPaisa := int64(math.Round(req.AmountBDT * 100))
@@ -201,6 +244,10 @@ func (h *Handler) PayUtilityBill(w http.ResponseWriter, r *http.Request) {
 	}
 	if math.IsNaN(req.AmountBDT) || math.IsInf(req.AmountBDT, 0) || req.AmountBDT > maxWalletMovementBDT {
 		response.Error(w, http.StatusBadRequest, "Amount must be between the minimum and maximum limit")
+		return
+	}
+	if isClosedLoopWalletEnforced(r.Context(), h.db, h.getUserCountryID(r.Context(), uid)) {
+		response.Error(w, http.StatusForbidden, closedLoopWalletMessage)
 		return
 	}
 	amountPaisa := int64(math.Round(req.AmountBDT * 100))

@@ -27,7 +27,9 @@
 		Copy,
 		History,
 		AlertTriangle,
-		CheckSquare
+		CheckSquare,
+		ChevronLeft,
+		ChevronRight
 	} from 'lucide-svelte';
 	import { getAllBusinessTypes, getBusinessTypeConfig } from '$lib/config/business-types';
 	import { businessTypeRegistry } from '$lib/config/business-types-registry.svelte';
@@ -159,7 +161,56 @@
 	type Tab = 'type_defaults' | 'merchant_override' | 'matrix';
 	let activeTab = $state<Tab>('type_defaults');
 
-	const businessTypes = $derived(getAllBusinessTypes());
+	// Services pulled from the live `services` JOIN `verticals` tree
+	// (/admin/feature-flags/services) so a service created in
+	// /admin/verticals-tree shows up here without a frontend redeploy.
+	// Falls back to the static business-types registry alone when the
+	// request fails (offline / older backend).
+	interface FeatureMgmtService {
+		slug: string;
+		name: string;
+		vertical_slug: string;
+		vertical_name: string;
+		icon: string;
+		merchant_count: number;
+	}
+	let apiServices = $state<FeatureMgmtService[]>([]);
+	const verticalNameBySlug = $derived.by(() => {
+		const m: Record<string, string> = {};
+		for (const s of apiServices) m[s.slug] = s.vertical_name;
+		return m;
+	});
+
+	async function loadServicesList() {
+		try {
+			const res = await api.get<FeatureMgmtService[]>('/admin/feature-flags/services');
+			if (res.success && Array.isArray(res.data)) {
+				apiServices = res.data;
+			}
+		} catch {
+			// fall back silently to the static registry below
+		}
+	}
+
+	const businessTypes = $derived.by(() => {
+		const base = getAllBusinessTypes();
+		const existingIds = new Set(base.map((b) => b.id));
+		const extra = apiServices
+			.filter((s) => !existingIds.has(s.slug))
+			.map((s) => ({
+				id: s.slug,
+				labelEn: s.name,
+				labelBn: '',
+				icon: Store,
+				descEn: '',
+				descBn: '',
+				registrationFields: [],
+				hiddenMenuPaths: [],
+				extraMenuItems: [],
+				menuOverrides: {}
+			}));
+		return [...base, ...extra];
+	});
 	let selectedTypeId = $state(businessTypes[0]?.id ?? 'restaurant');
 	let featureSearch = $state('');
 
@@ -179,6 +230,21 @@
 	let matrixMap = $state<Record<string, Record<string, boolean>>>({});
 	let matrixLoading = $state(false);
 	let matrixBusyCell = $state<string | null>(null);
+	let matrixScrollEl = $state<HTMLDivElement | null>(null);
+	let matrixScrollAtStart = $state(true);
+	let matrixScrollAtEnd = $state(false);
+
+	function updateMatrixScrollState() {
+		const el = matrixScrollEl;
+		if (!el) return;
+		matrixScrollAtStart = el.scrollLeft <= 0;
+		matrixScrollAtEnd = el.scrollLeft + el.clientWidth >= el.scrollWidth - 1;
+	}
+
+	function scrollMatrix(delta: number) {
+		matrixScrollEl?.scrollBy({ left: delta, behavior: 'smooth' });
+		setTimeout(updateMatrixScrollState, 350);
+	}
 
 	// Copy from type
 	let copyFromTypeId = $state('');
@@ -225,6 +291,21 @@
 
 	// ─── Tab 1: Business Type Defaults ───
 
+	const PHARMACY_SERVICE_SLUGS = new Set(['pharmacy']);
+	const NON_FOOD_SERVICE_SLUGS = new Set([
+		'grocery',
+		'grocery_mart',
+		'supermarket',
+		'retail',
+		'super_store',
+		'corner_shop',
+		'convenience_store',
+		'pound_store',
+		'pharmacy',
+		'fashion',
+		'electronics'
+	]);
+
 	function computeDefaultFlags(typeId: string): Record<string, boolean> {
 		const config = getBusinessTypeConfig(typeId);
 		const hiddenSet = new Set(
@@ -243,6 +324,16 @@
 		const map: Record<string, boolean> = {};
 		for (const key of ALL_FEATURE_KEYS) {
 			map[key] = !hiddenSet.has(key);
+		}
+		// prescription_vault defaults ON only for pharmacy-related types.
+		map.prescription_vault = PHARMACY_SERVICE_SLUGS.has(typeId);
+		// Dine-in & KDS features never make sense for non-food verticals.
+		if (NON_FOOD_SERVICE_SLUGS.has(typeId)) {
+			map.dine_in = false;
+			map.floor_live = false;
+			map.floor_plan = false;
+			map.live_kds = false;
+			map.kanban_kds = false;
 		}
 		return map;
 	}
@@ -332,6 +423,7 @@
 			toast.error(t('ui_failed_to_load_matrix'));
 		} finally {
 			matrixLoading = false;
+			setTimeout(updateMatrixScrollState, 50);
 		}
 	}
 
@@ -602,7 +694,7 @@
 
 	onMount(async () => {
 		await businessTypeRegistry.load?.();
-		await Promise.all([loadTypeFlags(selectedTypeId), loadSummary()]);
+		await Promise.all([loadTypeFlags(selectedTypeId), loadSummary(), loadServicesList()]);
 	});
 </script>
 
@@ -1176,13 +1268,35 @@
 						{t('ui_click_any_cell_to_toggle_a_feature_immedia')}
 					</p>
 				</div>
-				<div class="relative w-full sm:w-64">
-					<Search class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-					<input
-						bind:value={featureSearch}
-						placeholder={t('ui_filter_features_2')}
-						class="w-full h-9 pl-8 pr-7 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs outline-none focus:border-[#5B4DFF]"
-					/>
+				<div class="flex items-center gap-2">
+					<div class="relative w-full sm:w-64">
+						<Search class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+						<input
+							bind:value={featureSearch}
+							placeholder={t('ui_filter_features_2')}
+							class="w-full h-9 pl-8 pr-7 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs outline-none focus:border-[#5B4DFF]"
+						/>
+					</div>
+					<div class="flex items-center gap-1 shrink-0">
+						<button
+							type="button"
+							aria-label="Scroll matrix left"
+							disabled={matrixScrollAtStart}
+							onclick={() => scrollMatrix(-320)}
+							class="h-9 w-9 flex items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 disabled:opacity-30 disabled:cursor-not-allowed hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer"
+						>
+							<ChevronLeft class="w-4 h-4" />
+						</button>
+						<button
+							type="button"
+							aria-label="Scroll matrix right"
+							disabled={matrixScrollAtEnd}
+							onclick={() => scrollMatrix(320)}
+							class="h-9 w-9 flex items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 disabled:opacity-30 disabled:cursor-not-allowed hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer"
+						>
+							<ChevronRight class="w-4 h-4" />
+						</button>
+					</div>
 				</div>
 			</div>
 
@@ -1192,8 +1306,8 @@
 					<span>{t('ui_loading_matrix')}</span>
 				</div>
 			{:else}
-				<div class="overflow-x-auto">
-					<table class="w-full text-left border-collapse text-xs">
+				<div bind:this={matrixScrollEl} onscroll={updateMatrixScrollState} class="overflow-x-auto scroll-smooth">
+					<table class="w-full min-w-max text-left border-collapse text-xs">
 						<thead>
 							<tr class="bg-slate-50/90 dark:bg-slate-800/80 border-b border-slate-200/80 dark:border-slate-800 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
 								<th class="py-3 px-4 sticky left-0 z-10 bg-slate-50 dark:bg-slate-800 min-w-[210px]">
@@ -1202,6 +1316,9 @@
 								{#each businessTypes as bt (bt.id)}
 									<th class="py-3 px-3 text-center whitespace-nowrap">
 										<div>{isBn && bt.labelBn ? bt.labelBn : bt.labelEn}</div>
+										{#if verticalNameBySlug[bt.id]}
+											<div class="text-[9px] text-slate-400 font-semibold normal-case">{verticalNameBySlug[bt.id]}</div>
+										{/if}
 										{#if merchantCountsByType[bt.id]}
 											<div class="text-[9px] font-mono text-slate-400 font-semibold">{merchantCountsByType[bt.id]} stores</div>
 										{/if}

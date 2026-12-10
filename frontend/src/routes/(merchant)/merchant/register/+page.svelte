@@ -13,6 +13,7 @@
   import { Textarea } from "$lib/components/ui/textarea/index.js";
   import * as Popover from "$lib/components/ui/popover/index.js";
   import * as Select from "$lib/components/ui/select/index.js";
+  import * as Dialog from "$lib/components/ui/dialog/index.js";
   import { toast } from "svelte-sonner";
   import SignupVisualPanel from "./_components/SignupVisualPanel.svelte";
   import { parseForm, firstInvalid, type FormErrors } from "$lib/validation/zod-form";
@@ -33,6 +34,7 @@
     Sparkles,
     Plus,
     X,
+    LayoutGrid,
     UtensilsCrossed,
     CookingPot,
     ShoppingBag,
@@ -211,6 +213,45 @@
   function removeExtraService(slug: string) {
     extraServiceIds = extraServiceIds.filter((s) => s !== slug);
   }
+
+  /** "Show All Services" modal — a non-intrusive vertical-grouped browser over the full
+   * serviceTree, letting the applicant set a Primary service or toggle an Additional one
+   * without scrolling through the single-select dropdown or the small inline search. */
+  let showAllServicesModal = $state(false);
+  let allServicesQuery = $state("");
+
+  let filteredAllServicesTree = $derived.by(() => {
+    const q = allServicesQuery.trim().toLowerCase();
+    if (!q) return serviceTree;
+    return serviceTree
+      .map((v) => ({
+        ...v,
+        services: (v.services || []).filter(
+          (s) =>
+            s.name.toLowerCase().includes(q) ||
+            s.slug.toLowerCase().includes(q) ||
+            v.name.toLowerCase().includes(q)
+        )
+      }))
+      .filter((v) => v.services.length > 0);
+  });
+
+  function setPrimaryFromModal(slug: string) {
+    businessType = slug;
+    if (extraServiceIds.includes(slug)) {
+      extraServiceIds = extraServiceIds.filter((s) => s !== slug);
+    }
+  }
+
+  function toggleAdditionalFromModal(slug: string) {
+    if (slug === businessType) return;
+    if (extraServiceIds.includes(slug)) {
+      removeExtraService(slug);
+    } else {
+      addExtraService(slug);
+    }
+  }
+
   let businessName = $state("");
   let customType = $state("");
   let customDetails = $state("");
@@ -845,13 +886,24 @@
               <Label for="ms-business-type" class="text-xs font-semibold text-foreground/80">
                 {t('ui_business_type')}
               </Label>
-              <span class="text-[11px] text-muted-foreground">
-                {#if servicesLoading}
-                  Loading for {activeCountry.code}...
-                {:else}
-                  {flatServices.length} enabled in {activeCountry.name}
-                {/if}
-              </span>
+              <div class="flex items-center gap-2">
+                <span class="text-[11px] text-muted-foreground">
+                  {#if servicesLoading}
+                    Loading for {activeCountry.code}...
+                  {:else}
+                    {flatServices.length} enabled in {activeCountry.name}
+                  {/if}
+                </span>
+                <button
+                  type="button"
+                  onclick={() => (showAllServicesModal = true)}
+                  disabled={servicesLoading}
+                  class="inline-flex items-center gap-1 text-[11px] font-semibold text-muted-foreground hover:text-orange-600 dark:hover:text-orange-400 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  <LayoutGrid class="w-3 h-3" />
+                  Show All Services
+                </button>
+              </div>
             </div>
 
             <Select.Root type="single" bind:value={businessType} disabled={servicesLoading}>
@@ -1057,6 +1109,97 @@
               </div>
             {/if}
           </div>
+
+          <!-- "Show All Services" Popup: a vertical-grouped grid browser over the full
+               serviceTree, so the applicant can set a Primary or toggle an Additional
+               service without hunting through the dropdown/inline search above. -->
+          <Dialog.Root bind:open={showAllServicesModal}>
+            <Dialog.Content class="max-w-2xl max-h-[85vh] overflow-y-auto">
+              <Dialog.Header>
+                <Dialog.Title class="flex items-center gap-2">
+                  <LayoutGrid class="w-4 h-4 text-amber-600" />
+                  All Available Services
+                </Dialog.Title>
+              </Dialog.Header>
+
+              <div class="relative mb-2">
+                <Search class="w-3.5 h-3.5 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  bind:value={allServicesQuery}
+                  placeholder="Search services or categories..."
+                  class="w-full h-9 pl-8 pr-3 rounded-lg border border-border bg-card text-xs text-foreground placeholder:text-muted-foreground focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 focus:outline-none transition-all"
+                />
+              </div>
+
+              <div class="space-y-4 py-1">
+                {#if filteredAllServicesTree.length === 0}
+                  <p class="text-xs text-muted-foreground text-center py-6">No matching services found</p>
+                {:else}
+                  {#each filteredAllServicesTree as vertical (vertical.id)}
+                    <div>
+                      <div class="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1.5">
+                        {vertical.name}
+                      </div>
+                      <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                        {#each vertical.services as svc (svc.slug)}
+                          {@const SIcon = resolveServiceIcon(svc.icon || vertical.icon, svc.slug)}
+                          {@const isPrimary = svc.slug === businessType}
+                          {@const isAdditional = extraServiceIds.includes(svc.slug)}
+                          <div
+                            class="rounded-xl border p-2.5 space-y-1.5 {isPrimary
+                              ? 'border-orange-500 bg-orange-500/10'
+                              : isAdditional
+                                ? 'border-orange-500/40 bg-orange-500/5'
+                                : 'border-border bg-card'}"
+                          >
+                            <div class="flex items-center gap-2 min-w-0">
+                              <SIcon class="w-4 h-4 text-amber-600 shrink-0" />
+                              <span class="text-xs font-semibold text-foreground truncate">{svc.name}</span>
+                            </div>
+                            {#if isPrimary}
+                              <span class="inline-flex items-center rounded-full bg-orange-500 px-2 py-0.5 text-[10px] font-bold text-white">
+                                Primary
+                              </span>
+                            {:else if isAdditional}
+                              <span class="inline-flex items-center rounded-full bg-orange-500/15 px-2 py-0.5 text-[10px] font-bold text-orange-600 dark:text-orange-400">
+                                Additional
+                              </span>
+                            {/if}
+                            <div class="flex items-center gap-1.5 pt-0.5">
+                              <button
+                                type="button"
+                                onclick={() => setPrimaryFromModal(svc.slug)}
+                                disabled={isPrimary}
+                                class="flex-1 h-6 rounded-md text-[10px] font-semibold border border-border text-foreground hover:bg-accent transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                              >
+                                Set Primary
+                              </button>
+                              <button
+                                type="button"
+                                onclick={() => toggleAdditionalFromModal(svc.slug)}
+                                disabled={isPrimary}
+                                class="flex-1 h-6 rounded-md text-[10px] font-semibold border border-border text-foreground hover:bg-accent transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                              >
+                                {isAdditional ? "Remove" : "+ Additional"}
+                              </button>
+                            </div>
+                          </div>
+                        {/each}
+                      </div>
+                    </div>
+                  {/each}
+                {/if}
+              </div>
+
+              <Dialog.Footer>
+                <Button size="sm" onclick={() => (showAllServicesModal = false)} class="bg-orange-500 hover:bg-orange-600 text-white">
+                  <Check class="w-3.5 h-3.5 mr-1" />
+                  Done
+                </Button>
+              </Dialog.Footer>
+            </Dialog.Content>
+          </Dialog.Root>
 
           <!-- Password & Confirm Password -->
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">

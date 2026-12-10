@@ -10,7 +10,18 @@ import type { RegistrationFieldDef, RegistrationFieldOption } from './business-t
  */
 export const FOOD_SERVICE_SLUGS = new Set(['restaurant', 'cloud_kitchen', 'bakery']);
 export const PHARMACY_SERVICE_SLUGS = new Set(['pharmacy']);
-export const GROCERY_RETAIL_SERVICE_SLUGS = new Set(['grocery', 'supermarket', 'fashion', 'electronics']);
+export const GROCERY_RETAIL_SERVICE_SLUGS = new Set([
+	'grocery',
+	'grocery_mart',
+	'supermarket',
+	'super_store',
+	'retail',
+	'convenience_store',
+	'corner_shop',
+	'pound_store',
+	'fashion',
+	'electronics'
+]);
 
 function isFood(serviceSlugs: string[]): boolean {
 	return serviceSlugs.some((s) => FOOD_SERVICE_SLUGS.has(s));
@@ -83,6 +94,10 @@ export const SERVICE_OPTIONS: RegistrationFieldOption[] = [
 	{ id: 'bakery', labelEn: 'Bakery', labelBn: '' },
 	{ id: 'grocery', labelEn: 'Grocery', labelBn: '' },
 	{ id: 'supermarket', labelEn: 'Supermarket', labelBn: '' },
+	{ id: 'super_store', labelEn: 'Super Store', labelBn: '' },
+	{ id: 'convenience_store', labelEn: 'Convenience Store', labelBn: '' },
+	{ id: 'corner_shop', labelEn: 'Corner Shop', labelBn: '' },
+	{ id: 'pound_store', labelEn: 'Pound Store', labelBn: '' },
 	{ id: 'fashion', labelEn: 'Fashion', labelBn: '' },
 	{ id: 'electronics', labelEn: 'Electronics', labelBn: '' },
 	{ id: 'pharmacy', labelEn: 'Pharmacy', labelBn: '' }

@@ -294,7 +294,7 @@
            every admin page's onMount — reloading Verticals/Services/Zones/
            Categories/Stores/Riders/Orders/Campaigns for the new country
            without each page needing its own country-change listener. -->
-      <main class="flex-1 p-4 sm:p-6 lg:p-7 pb-24 lg:pb-7">
+      <main class="flex-1 min-w-0 overflow-x-hidden p-4 sm:p-6 lg:p-7 pb-24 lg:pb-7">
         {#key country.code + (country.isGlobalView ? ':all' : '')}
           {@render children()}
         {/key}

@@ -109,7 +109,12 @@ func (h *Handler) GetGeoResolve(w http.ResponseWriter, r *http.Request) {
 		response.Success(w, http.StatusOK, "Not serviceable", geoResolveOut{Serviceable: false})
 		return
 	}
-	verticals, _ := loadEnabledVerticalsForCountry(r.Context(), h.db, &countryUUID)
+	zoneUUID, err := uuid.Parse(zone.ID)
+	var zoneIDPtr *uuid.UUID
+	if err == nil {
+		zoneIDPtr = &zoneUUID
+	}
+	verticals, _ := loadEnabledVerticalsForCountry(r.Context(), h.db, &countryUUID, zoneIDPtr)
 
 	radiusKm := 0.0
 	if zone.RadiusKm != nil {
@@ -200,7 +205,7 @@ type verticalWithServicesOut struct {
 // Falls back to every globally-active vertical/service when countryID is nil (first
 // paint before geo headers exist), matching the same bootstrap fallback used
 // elsewhere (e.g. admin's GetVerticalsTree).
-func loadEnabledVerticalsForCountry(ctx context.Context, db *gorm.DB, countryID *uuid.UUID) ([]verticalWithServicesOut, error) {
+func loadEnabledVerticalsForCountry(ctx context.Context, db *gorm.DB, countryID *uuid.UUID, zoneID *uuid.UUID) ([]verticalWithServicesOut, error) {
 	var verticals []struct {
 		ID        string  `gorm:"column:id"`
 		Slug      string  `gorm:"column:slug"`
@@ -211,7 +216,7 @@ func loadEnabledVerticalsForCountry(ctx context.Context, db *gorm.DB, countryID 
 	}
 	if err := db.WithContext(ctx).Raw(`
 		SELECT id, slug, name, name_bn, icon, sort_order
-		FROM verticals WHERE is_active = true ORDER BY sort_order, name`).Scan(&verticals).Error; err != nil {
+		FROM verticals WHERE is_active = true AND deleted_at IS NULL AND status = 'active' ORDER BY sort_order, name`).Scan(&verticals).Error; err != nil {
 		return nil, err
 	}
 
@@ -226,20 +231,35 @@ func loadEnabledVerticalsForCountry(ctx context.Context, db *gorm.DB, countryID 
 		Config     json.RawMessage `gorm:"column:config"`
 	}
 	if countryID != nil {
-		if err := db.WithContext(ctx).Raw(`
-			SELECT s.id, s.vertical_id, s.slug, s.name, s.name_bn, s.icon,
-			       COALESCE(cs.sort_order, s.sort_order) AS sort_order,
-			       COALESCE(cs.config, '{}'::jsonb) AS config
-			FROM services s
-			JOIN country_services cs ON cs.service_id = s.id AND cs.country_id = ?
-			WHERE s.is_active = true AND cs.is_active = true
-			ORDER BY COALESCE(cs.sort_order, s.sort_order), s.name`, *countryID).Scan(&services).Error; err != nil {
-			return nil, err
+		if zoneID != nil {
+			if err := db.WithContext(ctx).Raw(`
+				SELECT s.id, s.vertical_id, s.slug, s.name, s.name_bn, s.icon,
+				       COALESCE(cs.sort_order, s.sort_order) AS sort_order,
+				       COALESCE(cs.config, '{}'::jsonb) AS config
+				FROM services s
+				JOIN country_services cs ON cs.service_id = s.id AND cs.country_id = ? AND cs.deleted_at IS NULL AND cs.status = 'active'
+				LEFT JOIN zone_services zs ON zs.service_id = s.id AND zs.zone_id = ? AND zs.deleted_at IS NULL
+				WHERE s.is_active = true AND s.deleted_at IS NULL AND s.status = 'active' AND cs.is_active = true
+				  AND COALESCE(zs.status, 'active') = 'active' AND COALESCE(zs.is_active, true) = true
+				ORDER BY COALESCE(cs.sort_order, s.sort_order), s.name`, *countryID, *zoneID).Scan(&services).Error; err != nil {
+				return nil, err
+			}
+		} else {
+			if err := db.WithContext(ctx).Raw(`
+				SELECT s.id, s.vertical_id, s.slug, s.name, s.name_bn, s.icon,
+				       COALESCE(cs.sort_order, s.sort_order) AS sort_order,
+				       COALESCE(cs.config, '{}'::jsonb) AS config
+				FROM services s
+				JOIN country_services cs ON cs.service_id = s.id AND cs.country_id = ? AND cs.deleted_at IS NULL AND cs.status = 'active'
+				WHERE s.is_active = true AND s.deleted_at IS NULL AND s.status = 'active' AND cs.is_active = true
+				ORDER BY COALESCE(cs.sort_order, s.sort_order), s.name`, *countryID).Scan(&services).Error; err != nil {
+				return nil, err
+			}
 		}
 	} else {
 		if err := db.WithContext(ctx).Raw(`
 			SELECT id, vertical_id, slug, name, name_bn, icon, sort_order, COALESCE(config,'{}'::jsonb) AS config
-			FROM services WHERE is_active = true ORDER BY sort_order, name`).Scan(&services).Error; err != nil {
+			FROM services WHERE is_active = true AND deleted_at IS NULL AND status = 'active' ORDER BY sort_order, name`).Scan(&services).Error; err != nil {
 			return nil, err
 		}
 	}
@@ -272,11 +292,15 @@ func loadEnabledVerticalsForCountry(ctx context.Context, db *gorm.DB, countryID 
 func (h *Handler) GetServicesTree(w http.ResponseWriter, r *http.Request) {
 	gc := middleware.GetGeoContext(r)
 	var countryID *uuid.UUID
+	var zoneID *uuid.UUID
 	if gc != nil && !gc.IsGlobal && gc.CountryID != uuid.Nil {
 		countryID = &gc.CountryID
 	}
+	if gc != nil {
+		zoneID = gc.ZoneID
+	}
 
-	out, err := loadEnabledVerticalsForCountry(r.Context(), h.db, countryID)
+	out, err := loadEnabledVerticalsForCountry(r.Context(), h.db, countryID, zoneID)
 	if err != nil {
 		response.Error(w, http.StatusInternalServerError, "could not load services")
 		return

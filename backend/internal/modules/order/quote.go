@@ -22,6 +22,12 @@ type priceInputs struct {
 	Discount     int64
 	VATPercent   float64
 	TaxInclusive bool
+
+	// PrecomputedTax/PrecomputedTaxAdded, when set, override the VATPercent-derived tax with the sum
+	// of each order line's own resolved VAT% (product > merchant > country precedence). Nil preserves
+	// the original flat-rate behavior exactly.
+	PrecomputedTax      *int64
+	PrecomputedTaxAdded *int64
 }
 
 // priceBreakdown is the single arithmetic definition of an order total, shared by CreateOrder and the quote.
@@ -42,7 +48,13 @@ func (b priceBreakdown) StoredDeliveryFee() int64 { return b.DeliveryFee + b.Pri
 
 func assemblePrice(in priceInputs) priceBreakdown {
 	var tax, taxAdded int64
-	if in.VATPercent > 0 {
+	switch {
+	case in.PrecomputedTax != nil:
+		tax = *in.PrecomputedTax
+		if in.PrecomputedTaxAdded != nil {
+			taxAdded = *in.PrecomputedTaxAdded
+		}
+	case in.VATPercent > 0:
 		if in.TaxInclusive {
 			tax = int64(float64(in.Subtotal) * in.VATPercent / (100 + in.VATPercent))
 		} else {
@@ -108,13 +120,14 @@ type QuoteResponse struct {
 
 // orderPricing is the full server-side pricing result used to build an order.
 type orderPricing struct {
-	Items      []models.OrderItem
-	Breakdown  priceBreakdown
-	CouponID   *uuid.UUID
-	PayMethod  string
-	Market     market
-	DistanceKm *float64
-	RadiusKm   float64
+	Items       []models.OrderItem
+	Breakdown   priceBreakdown
+	CouponID    *uuid.UUID
+	PayMethod   string
+	Market      market
+	MerchantCfg merchantPricingCfg
+	DistanceKm  *float64
+	RadiusKm    float64
 
 	// Soft problems (only collected when soft=true; in hard mode the first one is returned as an error).
 	ItemErrors   []QuoteItemError
@@ -123,6 +136,51 @@ type orderPricing struct {
 	Reason       string // merchant / location / minimum-order problem
 
 	MerchantBusy bool // rush mode: customer ETA is +orderFixBusyExtraMinutes
+
+	// FreeDeliveryRemaining: when the drop-off is within the merchant's free-delivery radius but the
+	// cart is still under its free-delivery minimum order, this is how much more (paisa) is needed.
+	FreeDeliveryRemaining *int64
+}
+
+// merchantPricingCfg is the merchant row's delivery-pricing/VAT/prep-time configuration (Part 3 Task 1/2).
+type merchantPricingCfg struct {
+	FreeDeliveryRadius       float64
+	FreeDeliveryMinOrder     int64
+	ExtraPerMileCharge       int64
+	MaxDeliveryRadius        *float64
+	VATRateOverride          *float64
+	AvgPrepTimeMins          *int
+	CustomerDeliveryTimeMins *int
+}
+
+// loadMerchantPricingCfg reads the merchant's delivery-pricing and VAT override settings added in
+// migration 000152. A lookup failure or missing merchant degrades to all-zero/nil (no free delivery,
+// no per-mile surcharge, no VAT override, no custom prep/ETA) rather than failing the order.
+func (s *orderService) loadMerchantPricingCfg(ctx context.Context, merchantID uuid.UUID) merchantPricingCfg {
+	if s.db == nil || merchantID == uuid.Nil {
+		return merchantPricingCfg{}
+	}
+	var row struct {
+		FreeDeliveryRadius       float64  `gorm:"column:free_delivery_radius"`
+		FreeDeliveryMinOrder     int64    `gorm:"column:free_delivery_min_order"`
+		ExtraPerMileCharge       int64    `gorm:"column:extra_per_mile_charge"`
+		MaxDeliveryRadius        *float64 `gorm:"column:max_delivery_radius"`
+		VATRateOverride          *float64 `gorm:"column:vat_rate_override"`
+		AvgPrepTimeMins          *int     `gorm:"column:avg_prep_time_mins"`
+		CustomerDeliveryTimeMins *int     `gorm:"column:customer_delivery_time_mins"`
+	}
+	if err := s.db.WithContext(ctx).Raw(`
+		SELECT free_delivery_radius, free_delivery_min_order, extra_per_mile_charge,
+		       max_delivery_radius, vat_rate_override, avg_prep_time_mins, customer_delivery_time_mins
+		FROM merchants WHERE id = ?`, merchantID).Scan(&row).Error; err != nil {
+		return merchantPricingCfg{}
+	}
+	return merchantPricingCfg{
+		FreeDeliveryRadius: row.FreeDeliveryRadius, FreeDeliveryMinOrder: row.FreeDeliveryMinOrder,
+		ExtraPerMileCharge: row.ExtraPerMileCharge, MaxDeliveryRadius: row.MaxDeliveryRadius,
+		VATRateOverride: row.VATRateOverride, AvgPrepTimeMins: row.AvgPrepTimeMins,
+		CustomerDeliveryTimeMins: row.CustomerDeliveryTimeMins,
+	}
 }
 
 func couponMessage(err error) string {
@@ -238,6 +296,8 @@ func (s *orderService) priceOrder(ctx context.Context, customerID uuid.UUID, req
 	}
 	out := &orderPricing{PayMethod: normalizePayMethod(req.PaymentMethod)}
 	out.Market = s.merchantMarket(ctx, req.MerchantID)
+	merchantCfg := s.loadMerchantPricingCfg(ctx, req.MerchantID)
+	out.MerchantCfg = merchantCfg
 
 	fail := func(err error, reason *string) error {
 		if !soft {
@@ -279,7 +339,10 @@ func (s *orderService) priceOrder(ctx context.Context, customerID uuid.UUID, req
 	if s.db == nil {
 		return nil, fmt.Errorf("failed to price order: database unavailable")
 	}
-	var subtotal int64
+	taxInclusive := out.Market.taxInclusive(s.getSettingBool(ctx, "currency", "tax_inclusive_prices", true))
+	globalVATPercent := vatPercentFor(out.Market, s.getSettingFloat64(ctx, "currency", "vat_percent", 5))
+
+	var subtotal, totalTax, totalTaxAdded int64
 	if len(req.Items) > 0 {
 		products, addons, modifierGroups, err := loadPricingCatalog(ctx, s.db, req.Items)
 		if err != nil {
@@ -296,6 +359,32 @@ func (s *orderService) priceOrder(ctx context.Context, customerID uuid.UUID, req
 			}
 			out.Items = append(out.Items, lines...)
 			subtotal += lineTotal
+		}
+
+		// Per-line VAT snapshot (Part 3 Task 2): product.VATRateOverride > merchant.VATRateOverride >
+		// the country/global VAT%. Every item gets its own immutable VATRate/TaxAmount, and the order
+		// totals are the sum of those lines rather than one flat rate over the whole subtotal.
+		for i := range out.Items {
+			item := &out.Items[i]
+			vat := globalVATPercent
+			if merchantCfg.VATRateOverride != nil {
+				vat = *merchantCfg.VATRateOverride
+			}
+			if p, ok := products[item.ProductID]; ok && p.VATRateOverride != nil {
+				vat = *p.VATRateOverride
+			}
+			var lineTax int64
+			if vat > 0 {
+				if taxInclusive {
+					lineTax = int64(float64(item.TotalPrice) * vat / (100 + vat))
+				} else {
+					lineTax = int64(float64(item.TotalPrice) * vat / 100)
+					totalTaxAdded += lineTax
+				}
+			}
+			item.VATRate = vat
+			item.TaxAmount = lineTax
+			totalTax += lineTax
 		}
 	}
 
@@ -320,7 +409,27 @@ func (s *orderService) priceOrder(ctx context.Context, customerID uuid.UUID, req
 	if !orderFixRequiresRider(req.OrderType) {
 		// pickup / dine_in: no rider, so no delivery fee, rider surge or priority-delivery surcharge.
 		deliveryFee = 0
-	} else if req.IsPriority {
+	} else if out.DistanceKm != nil && merchantCfg.FreeDeliveryRadius > 0 {
+		// Free-delivery radius & per-mile/km overage (Part 3 Task 1). The radius and overage charge
+		// are stored in the merchant's own country distance unit, so convert the haversine km distance
+		// to that unit before comparing.
+		distUnit := *out.DistanceKm
+		if out.Market.distanceUnitOrDefault() == "miles" {
+			distUnit = *out.DistanceKm / 1.60934
+		}
+		if distUnit <= merchantCfg.FreeDeliveryRadius {
+			if merchantCfg.FreeDeliveryMinOrder <= 0 || subtotal >= merchantCfg.FreeDeliveryMinOrder {
+				deliveryFee = 0
+			} else {
+				remaining := merchantCfg.FreeDeliveryMinOrder - subtotal
+				out.FreeDeliveryRemaining = &remaining
+			}
+		} else if merchantCfg.ExtraPerMileCharge > 0 {
+			overage := distUnit - merchantCfg.FreeDeliveryRadius
+			deliveryFee += int64(overage * float64(merchantCfg.ExtraPerMileCharge))
+		}
+	}
+	if orderFixRequiresRider(req.OrderType) && req.IsPriority {
 		if out.Market.isPrimaryMarket(ctx, s.db) {
 			priorityFee = s.getSettingInt64(ctx, "delivery-charge", "priority_fee_bdt", 25) * 100
 		} else {
@@ -365,14 +474,16 @@ func (s *orderService) priceOrder(ctx context.Context, customerID uuid.UUID, req
 	}
 
 	out.Breakdown = assemblePrice(priceInputs{
-		Subtotal:     subtotal,
-		DeliveryFee:  deliveryFee,
-		ServiceFee:   serviceFee,
-		PriorityFee:  priorityFee,
-		Tip:          ToPaisa(req.Tip),
-		Discount:     discount,
-		VATPercent:   vatPercentFor(out.Market, s.getSettingFloat64(ctx, "currency", "vat_percent", 5)),
-		TaxInclusive: out.Market.taxInclusive(s.getSettingBool(ctx, "currency", "tax_inclusive_prices", true)),
+		Subtotal:            subtotal,
+		DeliveryFee:         deliveryFee,
+		ServiceFee:          serviceFee,
+		PriorityFee:         priorityFee,
+		Tip:                 ToPaisa(req.Tip),
+		Discount:            discount,
+		VATPercent:          globalVATPercent,
+		TaxInclusive:        taxInclusive,
+		PrecomputedTax:      &totalTax,
+		PrecomputedTaxAdded: &totalTaxAdded,
 	})
 
 	payErr := s.checkPaymentMethod(ctx, out.PayMethod, out.Breakdown.Total, out.Market)
@@ -420,6 +531,7 @@ func (s *orderService) QuoteOrder(ctx context.Context, customerID uuid.UUID, req
 	if p.MerchantBusy {
 		resp.EtaExtraMinutes = orderFixBusyExtraMinutes
 	}
+	resp.FreeDeliveryRemaining = p.FreeDeliveryRemaining
 	resp.Deliverable = p.Reason == "" && len(p.ItemErrors) == 0
 	if !resp.Deliverable && resp.Reason == "" && len(p.ItemErrors) > 0 {
 		resp.Reason = p.ItemErrors[0].Message

@@ -3,6 +3,7 @@ package restaurant
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -32,6 +33,7 @@ func (h *RestaurantHandler) RegisterExtendedRoutes(r chi.Router, authMiddleware 
 		p.Post("/onboarding/change-request", h.SubmitChangeRequest)
 		p.Get("/onboarding/change-request", h.GetMyChangeRequest)
 		p.Delete("/onboarding/change-request", h.WithdrawChangeRequest)
+		p.Post("/my/change-requests", h.SubmitServiceScopeChangeRequest)
 		p.Get("/onboarding/history", h.GetMyOnboardingHistory)
 
 		// Onboarding review — restricted strictly to admins
@@ -1122,4 +1124,27 @@ func (h *RestaurantHandler) UpdateMerchantSettings(w http.ResponseWriter, r *htt
 		return
 	}
 	response.Success(w, http.StatusOK, "Settings updated", nil)
+}
+
+// logVATOverrideAudit records an immutable activity_logs entry every time a store or product VAT%
+// override changes (Part 3 Task 2 compliance requirement: every VAT override change must be audited).
+func (h *RestaurantHandler) logVATOverrideAudit(r *http.Request, entityType string, entityID uuid.UUID, newValue *float64) {
+	db := h.service.GetDB()
+	if db == nil {
+		return
+	}
+	uid := middleware.GetUserID(r)
+	userName := "Merchant"
+	if uid != uuid.Nil {
+		_ = db.WithContext(r.Context()).Raw(`SELECT COALESCE(full_name, 'Merchant') FROM users WHERE id = ?`, uid).Scan(&userName).Error
+	}
+	valText := "inherit (null)"
+	if newValue != nil {
+		valText = fmt.Sprintf("%v%%", *newValue)
+	}
+	details := fmt.Sprintf("VAT rate override for %s set to %s", entityType, valText)
+	_ = db.WithContext(r.Context()).Exec(`
+		INSERT INTO activity_logs (id, user_id, user_name, user_role, action, details, entity_type, entity_id, badge, badge_color, created_at)
+		VALUES (gen_random_uuid(), ?, ?, 'merchant', 'vat_rate_override_changed', ?, ?, ?, 'TAX', 'amber', now())
+	`, uid, userName, details, entityType, entityID).Error
 }

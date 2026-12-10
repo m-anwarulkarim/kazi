@@ -33,12 +33,26 @@ type MerchantChangeRequest struct {
 	ID              uuid.UUID   `json:"id" gorm:"column:id"`
 	ApplicationID   uuid.UUID   `json:"application_id" gorm:"column:application_id"`
 	UserID          uuid.UUID   `json:"user_id" gorm:"column:user_id"`
+	MerchantID      *uuid.UUID  `json:"merchant_id,omitempty" gorm:"column:merchant_id"`
+	RequestType     string      `json:"request_type" gorm:"column:request_type"`
 	Changes         models.JSON `json:"changes" gorm:"column:changes;type:jsonb"`
 	Status          string      `json:"status" gorm:"column:status"`
 	RejectionReason *string     `json:"rejection_reason,omitempty" gorm:"column:rejection_reason"`
 	ReviewedAt      *time.Time  `json:"reviewed_at,omitempty" gorm:"column:reviewed_at"`
 	CreatedAt       time.Time   `json:"created_at" gorm:"column:created_at"`
 	UpdatedAt       time.Time   `json:"updated_at" gorm:"column:updated_at"`
+}
+
+// ServiceScopeChangeRequest lets an already-approved merchant request a change to
+// which Services/Cuisines they offer, or their Service Scope / global shipping,
+// without resubmitting their whole onboarding profile. A Super Admin approval
+// (handler_change_requests.go, admin module) applies it to the live merchant row.
+type ServiceScopeChangeRequest struct {
+	ServiceIDs            []string `json:"service_ids,omitempty"`
+	CuisineIDs            []string `json:"cuisine_ids,omitempty"`
+	CountryCode           *string  `json:"country_code,omitempty"`
+	ServiceScope          *string  `json:"service_scope,omitempty"`
+	GlobalShippingEnabled *bool    `json:"global_shipping_enabled,omitempty"`
 }
 
 // EnsureChangeRequestSchema mirrors migration 000121.
@@ -68,6 +82,7 @@ func EnsureChangeRequestSchema(db *gorm.DB) {
 
 type changeRequestService interface {
 	SubmitChangeRequest(ctx context.Context, userID uuid.UUID, req *SubmitMerchantOnboardingRequest) (*MerchantChangeRequest, error)
+	SubmitServiceScopeChangeRequest(ctx context.Context, userID uuid.UUID, req *ServiceScopeChangeRequest) (*MerchantChangeRequest, error)
 	GetMyChangeRequest(ctx context.Context, userID uuid.UUID) (*MerchantChangeRequest, error)
 	WithdrawChangeRequest(ctx context.Context, userID uuid.UUID) error
 }
@@ -133,16 +148,141 @@ func (s *restaurantService) SubmitChangeRequest(ctx context.Context, userID uuid
 	}
 	raw, _ := json.Marshal(changes)
 
+	var merchantID *uuid.UUID
+	if m, mErr := s.repo.FindByUserID(ctx, userID); mErr == nil && m != nil {
+		merchantID = &m.ID
+	}
+
 	var out MerchantChangeRequest
 	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		res := tx.Exec(`UPDATE merchant_change_requests SET changes = ?::jsonb, updated_at = now()
-			WHERE application_id = ? AND status = 'pending'`, string(raw), app.ID)
+		res := tx.Exec(`UPDATE merchant_change_requests SET changes = ?::jsonb, merchant_id = ?, request_type = 'profile', updated_at = now()
+			WHERE application_id = ? AND status = 'pending'`, string(raw), merchantID, app.ID)
 		if res.Error != nil {
 			return res.Error
 		}
 		if res.RowsAffected == 0 {
-			if err := tx.Exec(`INSERT INTO merchant_change_requests (application_id, user_id, changes) VALUES (?, ?, ?::jsonb)`,
-				app.ID, userID, string(raw)).Error; err != nil {
+			if err := tx.Exec(`INSERT INTO merchant_change_requests (application_id, user_id, merchant_id, request_type, changes)
+				VALUES (?, ?, ?, 'profile', ?::jsonb)`,
+				app.ID, userID, merchantID, string(raw)).Error; err != nil {
+				return err
+			}
+		}
+		return tx.Raw(`SELECT * FROM merchant_change_requests WHERE application_id = ? AND status = 'pending'`, app.ID).Scan(&out).Error
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// SubmitServiceScopeChangeRequest diffs the requested Services/Cuisines/Scope against
+// the merchant's current live values and stores only what actually changed. The live
+// merchants/merchant_services/merchant_category_map rows are left untouched until an
+// admin approves (see admin.ApproveMerchantChangeRequest).
+func (s *restaurantService) SubmitServiceScopeChangeRequest(ctx context.Context, userID uuid.UUID, req *ServiceScopeChangeRequest) (*MerchantChangeRequest, error) {
+	merchant, err := s.GetMyRestaurant(ctx, userID)
+	if err != nil || merchant == nil {
+		return nil, restoFixUserErrCode(http.StatusForbidden, "merchant_not_found", restoFixMsgMerchantNotFound)
+	}
+	app, err := s.repo.GetMerchantOnboardingByUserID(ctx, userID)
+	if err != nil || app == nil {
+		return nil, restoFixUserErrCode(http.StatusNotFound, "no_application", "No merchant application found")
+	}
+	if app.Status != models.MerchantOnboardingApproved {
+		return nil, restoFixUserErrCode(http.StatusConflict, "not_approved", "Your application is not approved yet")
+	}
+
+	changes := map[string]models.FieldChange{}
+	requestType := ""
+	setType := func(t string) {
+		if requestType == "" {
+			requestType = t
+		}
+	}
+
+	if len(req.ServiceIDs) > 0 {
+		var current []string
+		_ = s.db.WithContext(ctx).Raw(`
+			SELECT s.slug FROM merchant_services ms JOIN services s ON s.id = ms.service_id
+			WHERE ms.merchant_id = ? ORDER BY ms.is_primary DESC, s.slug`, merchant.ID).Scan(&current).Error
+		oldJSON, _ := json.Marshal(current)
+		newJSON, _ := json.Marshal(req.ServiceIDs)
+		if string(oldJSON) != string(newJSON) {
+			changes["service_ids"] = models.FieldChange{Old: string(oldJSON), New: string(newJSON)}
+			// service_ids takes precedence as the request_type when several categories
+			// change together — approving a service change already resyncs cuisines/scope-
+			// adjacent state, so it is the most consequential category to surface to admins.
+			requestType = "services"
+		}
+	}
+
+	if len(req.CuisineIDs) > 0 {
+		var current []string
+		_ = s.db.WithContext(ctx).Raw(`
+			SELECT category_id::text FROM merchant_category_map WHERE merchant_id = ? ORDER BY category_id`, merchant.ID).Scan(&current).Error
+		oldJSON, _ := json.Marshal(current)
+		newJSON, _ := json.Marshal(req.CuisineIDs)
+		if string(oldJSON) != string(newJSON) {
+			changes["cuisine_ids"] = models.FieldChange{Old: string(oldJSON), New: string(newJSON)}
+			setType("cuisines")
+		}
+	}
+
+	var cfg map[string]interface{}
+	if len(merchant.Config) > 0 {
+		_ = json.Unmarshal(merchant.Config, &cfg)
+	}
+	if cfg == nil {
+		cfg = map[string]interface{}{}
+	}
+
+	if req.CountryCode != nil {
+		var oldCode string
+		if merchant.CountryID != nil {
+			_ = s.db.WithContext(ctx).Raw(`SELECT code FROM countries WHERE id = ?`, *merchant.CountryID).Scan(&oldCode).Error
+		}
+		newCode := strings.ToUpper(strings.TrimSpace(*req.CountryCode))
+		if oldCode != newCode {
+			changes["country_code"] = models.FieldChange{Old: oldCode, New: newCode}
+			setType("scope")
+		}
+	}
+	if req.ServiceScope != nil {
+		oldScope, _ := cfg["service_scope"].(string)
+		newScope := strings.ToLower(strings.TrimSpace(*req.ServiceScope))
+		if oldScope != newScope {
+			changes["service_scope"] = models.FieldChange{Old: oldScope, New: newScope}
+			setType("scope")
+		}
+	}
+	if req.GlobalShippingEnabled != nil {
+		oldVal := false
+		if v, ok := cfg["global_shipping_enabled"].(bool); ok {
+			oldVal = v
+		}
+		newVal := *req.GlobalShippingEnabled
+		if oldVal != newVal {
+			changes["global_shipping_enabled"] = models.FieldChange{Old: fmt.Sprintf("%v", oldVal), New: fmt.Sprintf("%v", newVal)}
+			setType("scope")
+		}
+	}
+
+	if len(changes) == 0 {
+		return nil, restoFixUserErrCode(http.StatusBadRequest, "no_changes", "You haven't changed anything")
+	}
+	raw, _ := json.Marshal(changes)
+
+	var out MerchantChangeRequest
+	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		res := tx.Exec(`UPDATE merchant_change_requests SET changes = ?::jsonb, merchant_id = ?, request_type = ?, updated_at = now()
+			WHERE application_id = ? AND status = 'pending'`, string(raw), merchant.ID, requestType, app.ID)
+		if res.Error != nil {
+			return res.Error
+		}
+		if res.RowsAffected == 0 {
+			if err := tx.Exec(`INSERT INTO merchant_change_requests (application_id, user_id, merchant_id, request_type, changes)
+				VALUES (?, ?, ?, ?, ?::jsonb)`,
+				app.ID, userID, merchant.ID, requestType, string(raw)).Error; err != nil {
 				return err
 			}
 		}
@@ -211,6 +351,29 @@ func (h *RestaurantHandler) SubmitChangeRequest(w http.ResponseWriter, r *http.R
 	cr, err := svc.SubmitChangeRequest(r.Context(), userID, &req)
 	if err != nil {
 		restoFixFail(w, "SubmitChangeRequest", err, http.StatusInternalServerError)
+		return
+	}
+	response.Success(w, http.StatusCreated, "Change request sent for admin approval", cr)
+}
+
+func (h *RestaurantHandler) SubmitServiceScopeChangeRequest(w http.ResponseWriter, r *http.Request) {
+	userID := middleware.GetUserID(r)
+	if userID == uuid.Nil {
+		response.Error(w, http.StatusUnauthorized, restoFixMsgUnauthorized)
+		return
+	}
+	svc, ok := h.changeReqSvc(w)
+	if !ok {
+		return
+	}
+	var req ServiceScopeChangeRequest
+	if err := validator.DecodeAndValidate(r.Body, &req); err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	cr, err := svc.SubmitServiceScopeChangeRequest(r.Context(), userID, &req)
+	if err != nil {
+		restoFixFail(w, "SubmitServiceScopeChangeRequest", err, http.StatusInternalServerError)
 		return
 	}
 	response.Success(w, http.StatusCreated, "Change request sent for admin approval", cr)

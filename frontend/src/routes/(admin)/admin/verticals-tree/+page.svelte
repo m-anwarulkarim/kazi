@@ -18,8 +18,15 @@
 		CheckCircle2,
 		Plus,
 		Pencil,
-		Trash2
+		Trash2,
+		Archive,
+		RotateCcw,
+		MapPin,
+		FileCheck2,
+		X
 	} from 'lucide-svelte';
+
+	type LifecycleStatus = 'active' | 'inactive' | 'suspended';
 
 	interface ServiceTreeNode {
 		id: string;
@@ -29,6 +36,8 @@
 		icon?: string | null;
 		sort_order: number;
 		is_active: boolean;
+		status?: LifecycleStatus;
+		deleted_at?: string | null;
 		country_service_id?: string | null;
 		country_enabled: boolean;
 		country_sort_order: number;
@@ -42,8 +51,38 @@
 		icon?: string | null;
 		sort_order: number;
 		is_active: boolean;
+		status?: LifecycleStatus;
+		deleted_at?: string | null;
 		services: ServiceTreeNode[];
 	}
+
+	interface ZoneRow {
+		id: string;
+		city_id: string;
+		city_name: string;
+		country_id: string;
+		country_code: string;
+		name: string;
+		is_active: boolean;
+	}
+
+	interface KycDocDef {
+		key: string;
+		label: string;
+		required: boolean;
+	}
+
+	const KYC_DOC_PRESETS: { key: string; label: string }[] = [
+		{ key: 'nid_front', label: 'NID Front' },
+		{ key: 'nid_back', label: 'NID Back' },
+		{ key: 'voter_id', label: 'Voter ID' },
+		{ key: 'driving_license', label: 'Driving License' },
+		{ key: 'trade_license', label: 'Trade / Business License' },
+		{ key: 'drug_license', label: 'Drug / Pharmacy License' },
+		{ key: 'tin_cert', label: 'TIN / VAT / EIN Certificate' },
+		{ key: 'bank_details', label: 'Bank / Payout Proof' },
+		{ key: 'store_photo', label: 'Storefront Photo' }
+	];
 
 	interface OnboardingFieldOption {
 		key: string;
@@ -125,12 +164,24 @@
 	let serviceTree = $state<VerticalTreeNode[]>([]);
 	let loading = $state(true);
 	let expandedVerticals = $state<Set<string>>(new Set());
+	let showArchived = $state(false);
+
+	// Zone-Service overrides
+	let zones = $state<ZoneRow[]>([]);
+	let selectedZoneId = $state<string>('');
+	let zoneOverrides = $state<Record<string, { status: LifecycleStatus; is_active: boolean; inherited: boolean }>>({});
+	let zonesForSelectedCountry = $derived(
+		zones.filter((z) => !selectedCountry?.code || z.country_code === selectedCountry.code)
+	);
 
 	// Onboarding fields modal
 	let configDrawerService = $state<ServiceTreeNode | null>(null);
 	let configDrawerVerticalSlug = $state<string>('');
 	let configDrawerOnboarding = $state<Record<string, boolean>>({});
 	let configDrawerMenus = $state<string[]>([]);
+	let configDrawerKycDocs = $state<KycDocDef[]>([]);
+	let kycCustomKey = $state('');
+	let kycCustomLabel = $state('');
 	let savingConfig = $state(false);
 
 	// Vertical Create / Edit modal
@@ -176,7 +227,8 @@
 	async function loadServiceTree() {
 		loading = true;
 		try {
-			const res = await api.get<VerticalTreeNode[]>('/admin/verticals-tree', countryHeaders());
+			const qs = showArchived ? '?include_deleted=true' : '';
+			const res = await api.get<VerticalTreeNode[]>(`/admin/verticals-tree${qs}`, countryHeaders());
 			if (res.success && Array.isArray(res.data)) {
 				serviceTree = res.data.map((v) => ({ ...v, services: v.services || [] }));
 				if (expandedVerticals.size === 0) {
@@ -189,6 +241,56 @@
 			toast.error(err?.message || 'Failed to load Verticals & Services');
 		} finally {
 			loading = false;
+		}
+		if (selectedZoneId) {
+			void loadZoneServices();
+		}
+	}
+
+	function toggleShowArchived() {
+		showArchived = !showArchived;
+		void loadServiceTree();
+	}
+
+	async function loadZones() {
+		try {
+			const res = await api.get<ZoneRow[]>('/admin/zones');
+			if (res.success && Array.isArray(res.data)) {
+				zones = res.data;
+			}
+		} catch (err: any) {
+			// Zone list is an enhancement, not a blocker — fail quietly.
+			zones = [];
+		}
+	}
+
+	async function handleZoneChange(zoneId: string) {
+		selectedZoneId = zoneId;
+		zoneOverrides = {};
+		if (zoneId) {
+			await loadZoneServices();
+		}
+	}
+
+	async function loadZoneServices() {
+		if (!selectedZoneId) return;
+		try {
+			const res = await api.get<
+				Array<{ service_id: string; status: LifecycleStatus; is_active: boolean; inherited_active: boolean }>
+			>(`/admin/zones/${selectedZoneId}/services`, countryHeaders());
+			if (res.success && Array.isArray(res.data)) {
+				const map: typeof zoneOverrides = {};
+				for (const row of res.data) {
+					map[row.service_id] = {
+						status: row.status || (row.is_active ? 'active' : 'inactive'),
+						is_active: row.is_active,
+						inherited: row.inherited_active
+					};
+				}
+				zoneOverrides = map;
+			}
+		} catch (err: any) {
+			toast.error(err?.message || 'Could not load zone service overrides');
 		}
 	}
 
@@ -207,28 +309,58 @@
 		expandedVerticals = next;
 	}
 
-	async function toggleServiceEnabled(svc: ServiceTreeNode) {
+	function effectiveServiceStatus(svc: ServiceTreeNode): LifecycleStatus {
+		if (selectedZoneId) {
+			return zoneOverrides[svc.id]?.status ?? (svc.country_enabled ? 'active' : 'inactive');
+		}
+		return svc.status ?? (svc.country_enabled ? 'active' : 'inactive');
+	}
+
+	async function setServiceStatus(svc: ServiceTreeNode, status: LifecycleStatus) {
 		const c = selectedCountry;
 		if (!c?.id) {
 			toast.error('Select a country first');
 			return;
 		}
-		const nextEnabled = !svc.country_enabled;
-		svc.country_enabled = nextEnabled;
+		const isActive = status === 'active';
+
+		if (selectedZoneId) {
+			const prev = zoneOverrides[svc.id];
+			zoneOverrides = { ...zoneOverrides, [svc.id]: { status, is_active: isActive, inherited: false } };
+			try {
+				await api.put(
+					`/admin/zones/${selectedZoneId}/services/${svc.id}`,
+					{ status, is_active: isActive, config: {} },
+					countryHeaders()
+				);
+				toast.success(`${svc.name} set to ${status} for this zone`);
+			} catch (err: any) {
+				zoneOverrides = { ...zoneOverrides, [svc.id]: prev } as typeof zoneOverrides;
+				toast.error(err?.message || 'Could not update zone service override');
+			}
+			return;
+		}
+
+		const prevStatus = svc.status;
+		const prevEnabled = svc.country_enabled;
+		svc.status = status;
+		svc.country_enabled = isActive;
 		try {
 			await api.put(
 				`/admin/country-services/${svc.id}`,
 				{
 					country_id: c.id,
-					is_active: nextEnabled,
+					status,
+					is_active: isActive,
 					sort_order: svc.country_sort_order,
 					config: svc.country_config || {}
 				},
 				countryHeaders()
 			);
-			toast.success(`${svc.name} ${nextEnabled ? 'enabled' : 'disabled'} for ${c.code}`);
+			toast.success(`${svc.name} set to ${status} for ${c.code}`);
 		} catch (err: any) {
-			svc.country_enabled = !nextEnabled;
+			svc.status = prevStatus;
+			svc.country_enabled = prevEnabled;
 			toast.error(err?.message || 'Could not update service');
 		}
 	}
@@ -264,6 +396,40 @@
 		}
 		configDrawerOnboarding = onboarding;
 		configDrawerMenus = Array.isArray(cfg.default_menus) ? [...cfg.default_menus] : [];
+		configDrawerKycDocs = Array.isArray(cfg.kyc_documents) ? [...cfg.kyc_documents] : [];
+		kycCustomKey = '';
+		kycCustomLabel = '';
+	}
+
+	function addKycPreset(preset: { key: string; label: string }) {
+		if (configDrawerKycDocs.some((d) => d.key === preset.key)) return;
+		configDrawerKycDocs = [...configDrawerKycDocs, { key: preset.key, label: preset.label, required: true }];
+	}
+
+	function addCustomKycDoc() {
+		const key = slugify(kycCustomKey || kycCustomLabel);
+		const label = kycCustomLabel.trim() || kycCustomKey.trim();
+		if (!key || !label) {
+			toast.error('Enter a key or label for the custom document');
+			return;
+		}
+		if (configDrawerKycDocs.some((d) => d.key === key)) {
+			toast.error('That document key is already in the list');
+			return;
+		}
+		configDrawerKycDocs = [...configDrawerKycDocs, { key, label, required: true }];
+		kycCustomKey = '';
+		kycCustomLabel = '';
+	}
+
+	function toggleKycRequired(key: string) {
+		configDrawerKycDocs = configDrawerKycDocs.map((d) =>
+			d.key === key ? { ...d, required: !d.required } : d
+		);
+	}
+
+	function removeKycDoc(key: string) {
+		configDrawerKycDocs = configDrawerKycDocs.filter((d) => d.key !== key);
 	}
 
 	async function saveConfigDrawer() {
@@ -273,7 +439,8 @@
 		const newConfig = {
 			...(svc.country_config || {}),
 			onboarding_fields: configDrawerOnboarding,
-			default_menus: configDrawerMenus
+			default_menus: configDrawerMenus,
+			kyc_documents: configDrawerKycDocs
 		};
 		try {
 			await api.put(
@@ -439,13 +606,35 @@
 		}
 	}
 
+	async function restoreVertical(id: string) {
+		try {
+			const res = await api.post(`/admin/verticals/${id}/restore`, {});
+			if (!res.success) throw new Error(res.error || 'Failed to restore vertical');
+			toast.success('Vertical restored');
+			await loadServiceTree();
+		} catch (err: any) {
+			toast.error(err?.message || 'Could not restore vertical');
+		}
+	}
+
+	async function restoreService(id: string) {
+		try {
+			const res = await api.post(`/admin/services/${id}/restore`, {});
+			if (!res.success) throw new Error(res.error || 'Failed to restore service');
+			toast.success('Service restored');
+			await loadServiceTree();
+		} catch (err: any) {
+			toast.error(err?.message || 'Could not restore service');
+		}
+	}
+
 	onMount(async () => {
 		if (!country.loaded) {
 			await country.init();
 		}
 		selectedCountryCode =
 			(!country.isGlobalView && country.code) || country.countries[0]?.code || 'BD';
-		await loadServiceTree();
+		await Promise.all([loadServiceTree(), loadZones()]);
 	});
 </script>
 
@@ -487,6 +676,33 @@
 				</select>
 			</label>
 
+			<!-- Optional Zone filter — scopes service status edits to one Zone/City -->
+			<label class="inline-flex items-center gap-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200/80 dark:border-indigo-800 px-2.5 py-1 text-xs font-bold text-indigo-700 dark:text-indigo-300">
+				<MapPin class="w-3.5 h-3.5 shrink-0" />
+				<span class="hidden sm:inline text-[11px] font-semibold opacity-80">Zone:</span>
+				<select
+					aria-label="Filter by zone"
+					value={selectedZoneId}
+					onchange={(e: Event) => handleZoneChange((e.target as HTMLSelectElement).value)}
+					class="bg-transparent font-extrabold text-xs focus:outline-none cursor-pointer pr-1 max-w-[9rem]"
+				>
+					<option value="" class="text-slate-900 bg-white">All zones (country-level)</option>
+					{#each zonesForSelectedCountry as z (z.id)}
+						<option value={z.id} class="text-slate-900 bg-white">{z.name} — {z.city_name}</option>
+					{/each}
+				</select>
+			</label>
+
+			<Button
+				variant="outline"
+				size="sm"
+				onclick={toggleShowArchived}
+				class="rounded-xl text-xs font-bold {showArchived ? 'bg-slate-900 text-white hover:bg-slate-800 dark:bg-white dark:text-slate-900' : ''}"
+			>
+				<Archive class="w-3.5 h-3.5 mr-1.5" />
+				{showArchived ? 'Showing Archived' : 'Show Archived'}
+			</Button>
+
 			<Button variant="outline" size="sm" onclick={loadServiceTree} disabled={loading} class="rounded-xl text-xs font-bold">
 				<RefreshCw class="w-3.5 h-3.5 mr-1.5 {loading ? 'animate-spin' : ''}" />
 				Refresh
@@ -503,6 +719,14 @@
 		<div class="rounded-xl border border-amber-200 dark:border-amber-800/70 bg-amber-50/80 dark:bg-amber-950/30 px-4 py-2.5 text-xs text-amber-800 dark:text-amber-200 flex items-center justify-between gap-2">
 			<span>
 				Topbar is set to <strong>All Countries</strong>. Service toggles and onboarding fields are per-country, so you are editing <strong>{selectedCountry?.name} ({selectedCountry?.code})</strong> below.
+			</span>
+		</div>
+	{/if}
+
+	{#if selectedZoneId}
+		<div class="rounded-xl border border-indigo-200 dark:border-indigo-800/70 bg-indigo-50/80 dark:bg-indigo-950/30 px-4 py-2.5 text-xs text-indigo-800 dark:text-indigo-200 flex items-center justify-between gap-2">
+			<span>
+				Editing status for zone <strong>{zones.find((z) => z.id === selectedZoneId)?.name}</strong> — status changes below apply only to this zone and override the country-level default.
 			</span>
 		</div>
 	{/if}
@@ -562,7 +786,7 @@
 			{:else}
 				<div class="space-y-3">
 					{#each serviceTree as v (v.id)}
-						<div class="rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden">
+						<div class="rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden {v.deleted_at ? 'opacity-60' : ''}">
 							<div
 								class="w-full flex flex-wrap items-center justify-between gap-2 px-4 py-3 bg-slate-50 dark:bg-slate-800/60"
 							>
@@ -573,42 +797,58 @@
 									class="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white cursor-pointer"
 								>
 									<ChevronDown class="w-4 h-4 text-slate-500 transition-transform {expandedVerticals.has(v.id) ? '' : '-rotate-90'}" />
-									<span>{v.name}</span>
+									<span class={v.deleted_at ? 'line-through' : ''}>{v.name}</span>
 									<span class="text-[11px] font-mono font-normal text-slate-400">({v.slug})</span>
+									{#if v.deleted_at}
+										<span class="text-[10px] font-bold uppercase tracking-wide text-rose-500 bg-rose-50 dark:bg-rose-950/40 rounded px-1.5 py-0.5">Archived</span>
+									{/if}
 								</button>
 
 								<div class="flex items-center gap-2">
-									<span class="text-xs font-semibold text-slate-500 dark:text-slate-400 mr-1">
-										{v.services.filter((s) => s.country_enabled).length} / {v.services.length} active
-									</span>
-									<Button
-										type="button"
-										variant="outline"
-										size="sm"
-										onclick={(e: MouseEvent) => openCreateService(v, e)}
-										class="h-7 px-2.5 text-[11px] font-bold rounded-lg"
-									>
-										<Plus class="w-3 h-3 mr-1" />
-										Add Service
-									</Button>
-									<button
-										type="button"
-										aria-label="Edit {v.name}"
-										title="Edit vertical"
-										onclick={(e: MouseEvent) => openEditVertical(v, e)}
-										class="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-200/70 dark:hover:bg-slate-700 cursor-pointer"
-									>
-										<Pencil class="w-3.5 h-3.5" />
-									</button>
-									<button
-										type="button"
-										aria-label="Delete {v.name}"
-										title="Delete vertical"
-										onclick={() => (deleteTarget = { kind: 'vertical', id: v.id, name: v.name })}
-										class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer"
-									>
-										<Trash2 class="w-3.5 h-3.5" />
-									</button>
+									{#if !v.deleted_at}
+										<span class="text-xs font-semibold text-slate-500 dark:text-slate-400 mr-1">
+											{v.services.filter((s) => s.country_enabled).length} / {v.services.length} active
+										</span>
+										<Button
+											type="button"
+											variant="outline"
+											size="sm"
+											onclick={(e: MouseEvent) => openCreateService(v, e)}
+											class="h-7 px-2.5 text-[11px] font-bold rounded-lg"
+										>
+											<Plus class="w-3 h-3 mr-1" />
+											Add Service
+										</Button>
+										<button
+											type="button"
+											aria-label="Edit {v.name}"
+											title="Edit vertical"
+											onclick={(e: MouseEvent) => openEditVertical(v, e)}
+											class="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-200/70 dark:hover:bg-slate-700 cursor-pointer"
+										>
+											<Pencil class="w-3.5 h-3.5" />
+										</button>
+										<button
+											type="button"
+											aria-label="Delete {v.name}"
+											title="Delete vertical"
+											onclick={() => (deleteTarget = { kind: 'vertical', id: v.id, name: v.name })}
+											class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer"
+										>
+											<Trash2 class="w-3.5 h-3.5" />
+										</button>
+									{:else}
+										<Button
+											type="button"
+											variant="outline"
+											size="sm"
+											onclick={() => restoreVertical(v.id)}
+											class="h-7 px-2.5 text-[11px] font-bold rounded-lg text-emerald-700 border-emerald-300 hover:bg-emerald-50 dark:text-emerald-400 dark:border-emerald-800"
+										>
+											<RotateCcw class="w-3 h-3 mr-1" />
+											Restore
+										</Button>
+									{/if}
 								</div>
 							</div>
 
@@ -627,64 +867,82 @@
 										</div>
 									{:else}
 										{#each v.services as svc (svc.id)}
-											<div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+											<div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 {svc.deleted_at ? 'opacity-60' : ''}">
 												<div class="flex items-center gap-2.5">
-													<span class="text-xs sm:text-sm font-semibold text-slate-800 dark:text-slate-100">{svc.name}</span>
+													<span class="text-xs sm:text-sm font-semibold text-slate-800 dark:text-slate-100 {svc.deleted_at ? 'line-through' : ''}">{svc.name}</span>
 													<span class="text-[11px] font-mono text-slate-400">{svc.slug}</span>
+													{#if svc.deleted_at}
+														<span class="text-[10px] font-bold uppercase tracking-wide text-rose-500 bg-rose-50 dark:bg-rose-950/40 rounded px-1.5 py-0.5">Archived</span>
+													{:else if selectedZoneId && zoneOverrides[svc.id]?.inherited === false}
+														<span class="text-[10px] font-bold uppercase tracking-wide text-indigo-500 bg-indigo-50 dark:bg-indigo-950/40 rounded px-1.5 py-0.5">Zone override</span>
+													{/if}
 												</div>
-												<div class="flex flex-wrap items-center gap-2">
-													<div class="flex items-center gap-1.5">
-														<span class="text-[11px] text-slate-400">Order</span>
-														<Input
-															type="number"
-															value={svc.country_sort_order}
-															oninput={(e: Event) => updateServiceSortOrder(svc, Number((e.target as HTMLInputElement).value) || 0)}
-															class="h-7 w-16 text-center text-xs px-1"
-														/>
-													</div>
+												{#if svc.deleted_at}
 													<Button
 														type="button"
 														variant="outline"
 														size="sm"
-														onclick={() => openConfigDrawer(v, svc)}
-														class="h-7 px-2.5 text-[11px] font-bold rounded-lg"
+														onclick={() => restoreService(svc.id)}
+														class="h-7 px-2.5 text-[11px] font-bold rounded-lg text-emerald-700 border-emerald-300 hover:bg-emerald-50 dark:text-emerald-400 dark:border-emerald-800"
 													>
-														<Sliders class="w-3 h-3 mr-1" />
-														Onboarding Fields
+														<RotateCcw class="w-3 h-3 mr-1" />
+														Restore
 													</Button>
-													<button
-														type="button"
-														aria-label="Edit {svc.name}"
-														title="Edit service"
-														onclick={() => openEditService(v, svc)}
-														class="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-													>
-														<Pencil class="w-3.5 h-3.5" />
-													</button>
-													<button
-														type="button"
-														aria-label="Delete {svc.name}"
-														title="Delete service"
-														onclick={() => (deleteTarget = { kind: 'service', id: svc.id, name: svc.name })}
-														class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer"
-													>
-														<Trash2 class="w-3.5 h-3.5" />
-													</button>
-													<button
-														type="button"
-														aria-label="Toggle {svc.name}"
-														onclick={() => toggleServiceEnabled(svc)}
-														class="relative inline-flex h-5 w-9 items-center rounded-full transition-colors cursor-pointer {svc.country_enabled
-															? 'bg-emerald-500'
-															: 'bg-slate-300 dark:bg-slate-600'}"
-													>
-														<span
-															class="inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform {svc.country_enabled
-																? 'translate-x-4.5'
-																: 'translate-x-0.5'}"
-														></span>
-													</button>
-												</div>
+												{:else}
+													<div class="flex flex-wrap items-center gap-2">
+														<div class="flex items-center gap-1.5">
+															<span class="text-[11px] text-slate-400">Order</span>
+															<Input
+																type="number"
+																value={svc.country_sort_order}
+																oninput={(e: Event) => updateServiceSortOrder(svc, Number((e.target as HTMLInputElement).value) || 0)}
+																class="h-7 w-16 text-center text-xs px-1"
+															/>
+														</div>
+														<Button
+															type="button"
+															variant="outline"
+															size="sm"
+															onclick={() => openConfigDrawer(v, svc)}
+															class="h-7 px-2.5 text-[11px] font-bold rounded-lg"
+														>
+															<Sliders class="w-3 h-3 mr-1" />
+															Onboarding Fields
+														</Button>
+														<button
+															type="button"
+															aria-label="Edit {svc.name}"
+															title="Edit service"
+															onclick={() => openEditService(v, svc)}
+															class="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+														>
+															<Pencil class="w-3.5 h-3.5" />
+														</button>
+														<button
+															type="button"
+															aria-label="Delete {svc.name}"
+															title="Delete service"
+															onclick={() => (deleteTarget = { kind: 'service', id: svc.id, name: svc.name })}
+															class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer"
+														>
+															<Trash2 class="w-3.5 h-3.5" />
+														</button>
+														<select
+															aria-label="Status for {svc.name}"
+															value={effectiveServiceStatus(svc)}
+															onchange={(e: Event) => setServiceStatus(svc, (e.target as HTMLSelectElement).value as LifecycleStatus)}
+															class="h-7 rounded-lg border text-[11px] font-bold px-2 cursor-pointer focus:outline-none {effectiveServiceStatus(svc) === 'active'
+																? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-400 dark:border-emerald-800'
+																: effectiveServiceStatus(svc) === 'suspended'
+																	? 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-400 dark:border-amber-800'
+																	: 'bg-slate-100 text-slate-500 border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700'}"
+														>
+															<option value="active">Active</option>
+															<option value="inactive">Inactive</option>
+															<option value="suspended">Suspended</option>
+														</select>
+													</div>
+												{/if}
 											</div>
 										{/each}
 									{/if}
@@ -700,28 +958,89 @@
 
 <!-- Vertical-Aware Onboarding Fields Modal -->
 <Dialog.Root open={!!configDrawerService} onOpenChange={(v) => !v && (configDrawerService = null)}>
-	<Dialog.Content class="max-w-md rounded-3xl p-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+	<Dialog.Content class="max-w-lg rounded-3xl p-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
 		<Dialog.Header>
 			<Dialog.Title class="text-base font-black text-slate-900 dark:text-white">
 				Onboarding Fields — {configDrawerService?.name}
 			</Dialog.Title>
 		</Dialog.Header>
-		<div class="space-y-3 py-2">
-			<p class="text-[11px] font-bold uppercase tracking-wide text-slate-400">
-				Fields shown for <span class="text-slate-700 dark:text-slate-200">{configDrawerService?.name}</span> in {selectedCountry?.name} ({selectedCountry?.code})
-			</p>
-			<div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-				{#each fieldsForVertical(configDrawerVerticalSlug) as f (f.key)}
-					<label class="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer rounded-lg border border-slate-100 dark:border-slate-800 px-2.5 py-2 hover:bg-slate-50 dark:hover:bg-slate-800/60">
-						<input
-							type="checkbox"
-							checked={configDrawerOnboarding[f.key] ?? false}
-							onchange={(e: Event) => (configDrawerOnboarding = { ...configDrawerOnboarding, [f.key]: (e.target as HTMLInputElement).checked })}
-							class="accent-[#5B4DFF]"
-						/>
-						<span>{f.label}</span>
-					</label>
-				{/each}
+		<div class="space-y-4 py-2 max-h-[65vh] overflow-y-auto pr-1">
+			<div>
+				<p class="text-[11px] font-bold uppercase tracking-wide text-slate-400 mb-2">
+					Fields shown for <span class="text-slate-700 dark:text-slate-200">{configDrawerService?.name}</span> in {selectedCountry?.name} ({selectedCountry?.code})
+				</p>
+				<div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+					{#each fieldsForVertical(configDrawerVerticalSlug) as f (f.key)}
+						<label class="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer rounded-lg border border-slate-100 dark:border-slate-800 px-2.5 py-2 hover:bg-slate-50 dark:hover:bg-slate-800/60">
+							<input
+								type="checkbox"
+								checked={configDrawerOnboarding[f.key] ?? false}
+								onchange={(e: Event) => (configDrawerOnboarding = { ...configDrawerOnboarding, [f.key]: (e.target as HTMLInputElement).checked })}
+								class="accent-[#5B4DFF]"
+							/>
+							<span>{f.label}</span>
+						</label>
+					{/each}
+				</div>
+			</div>
+
+			<div class="border-t border-slate-100 dark:border-slate-800 pt-3">
+				<p class="text-[11px] font-bold uppercase tracking-wide text-slate-400 mb-2 flex items-center gap-1.5">
+					<FileCheck2 class="w-3.5 h-3.5" />
+					Required KYC Documents
+				</p>
+
+				{#if configDrawerKycDocs.length > 0}
+					<div class="space-y-1.5 mb-2.5">
+						{#each configDrawerKycDocs as doc (doc.key)}
+							<div class="flex items-center justify-between gap-2 rounded-lg border border-slate-100 dark:border-slate-800 px-2.5 py-1.5">
+								<label class="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer">
+									<input
+										type="checkbox"
+										checked={doc.required}
+										onchange={() => toggleKycRequired(doc.key)}
+										class="accent-[#5B4DFF]"
+									/>
+									<span>{doc.label}</span>
+									<span class="text-[10px] font-mono text-slate-400">({doc.key})</span>
+									{#if !doc.required}
+										<span class="text-[10px] font-bold text-slate-400">optional</span>
+									{/if}
+								</label>
+								<button
+									type="button"
+									aria-label="Remove {doc.label}"
+									onclick={() => removeKycDoc(doc.key)}
+									class="p-1 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer"
+								>
+									<X class="w-3.5 h-3.5" />
+								</button>
+							</div>
+						{/each}
+					</div>
+				{/if}
+
+				<p class="text-[10px] font-semibold text-slate-400 mb-1.5">Quick add:</p>
+				<div class="flex flex-wrap gap-1.5 mb-2.5">
+					{#each KYC_DOC_PRESETS as preset (preset.key)}
+						<button
+							type="button"
+							disabled={configDrawerKycDocs.some((d) => d.key === preset.key)}
+							onclick={() => addKycPreset(preset)}
+							class="text-[11px] font-bold rounded-lg border border-slate-200 dark:border-slate-700 px-2 py-1 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+						>
+							+ {preset.label}
+						</button>
+					{/each}
+				</div>
+
+				<div class="flex items-center gap-1.5">
+					<Input bind:value={kycCustomKey} placeholder="custom_key" class="h-7 text-[11px] font-mono" />
+					<Input bind:value={kycCustomLabel} placeholder="Custom Document Label" class="h-7 text-[11px]" />
+					<Button type="button" variant="outline" size="sm" onclick={addCustomKycDoc} class="h-7 px-2 text-[11px] font-bold shrink-0">
+						<Plus class="w-3 h-3" />
+					</Button>
+				</div>
 			</div>
 		</div>
 		<Dialog.Footer>

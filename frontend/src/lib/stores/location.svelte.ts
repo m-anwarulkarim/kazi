@@ -77,6 +77,43 @@ function initialCenter(): { lat: number; lng: number; name: string; code: string
 	return centerForCountry();
 }
 
+const UK_POSTCODE_PATTERN = /^[A-Z]{1,2}\d[A-Z\d]?\s*\d?[A-Z]{0,2}$/i;
+
+interface PostcodeApiResult {
+	postcode: string;
+	lat: number;
+	lng: number;
+	district?: string;
+	town?: string;
+	county?: string;
+}
+
+/** Queries the offline-first GET /geo/postcode/search backend route and formats hits
+ *  as PlaceSuggestions. Never throws -- a failed/empty lookup just yields no results,
+ *  leaving the worldwide Photon/Nominatim search as the only source. */
+async function searchUKPostcodes(query: string): Promise<PlaceSuggestion[]> {
+	try {
+		const res = await api.get<PostcodeApiResult[]>(
+			`/geo/postcode/search?q=${encodeURIComponent(query)}`
+		);
+		const rows = res.data ?? [];
+		return rows.map((row) => {
+			const locality = [row.town, row.district, row.county].filter(Boolean).join(', ');
+			return {
+				title: row.postcode,
+				subtitle: locality,
+				address: locality ? `${row.postcode}, ${locality}` : row.postcode,
+				area: row.town || row.district || row.postcode,
+				lat: row.lat,
+				lng: row.lng,
+				countryCode: 'GB'
+			};
+		});
+	} catch {
+		return [];
+	}
+}
+
 const STORAGE_KEY = 'kazi_user_location';
 const RECENT_STORAGE_KEY = 'kazi_recent_addresses';
 const MAX_RECENT_ADDRESSES = 5;
@@ -613,6 +650,16 @@ class LocationStore {
 	async searchPlaces(query: string, opts: { bangla?: boolean; signal?: AbortSignal } = {}): Promise<PlaceSuggestion[]> {
 		const q = query.trim();
 		if (q.length < 2) return [];
+
+		// UK postcodes: try the offline-first backend lookup (uk_postcodes table, with a
+		// Postcodes.io fallback+cache) ahead of Photon/Nominatim, which are poor at partial
+		// UK postcodes. Only triggers for a GB-active country or a postcode-shaped query, and
+		// never replaces the worldwide Photon/Nominatim path below -- it only prepends.
+		let postcodeResults: PlaceSuggestion[] = [];
+		if (country.code === 'GB' || UK_POSTCODE_PATTERN.test(q)) {
+			postcodeResults = await searchUKPostcodes(q);
+		}
+
 		const near = this.locationDetected ? `&lat=${this.lat}&lon=${this.lng}` : '';
 		const biasBbox = this.locationDetected
 			? `&bbox=${this.lng - 5},${this.lat - 5},${this.lng + 5},${this.lat + 5}`
@@ -682,6 +729,10 @@ class LocationStore {
 				return { ...r, title: nextTitle, address: nextAddress };
 			});
 		}
+
+		// UK postcode matches are the most relevant result for a postcode-shaped query --
+		// put them first so they aren't crowded out by Photon/Nominatim street-name noise.
+		results = [...postcodeResults, ...results];
 
 		// Drop near-duplicates (same name within ~300 m) while allowing global places.
 		const unique: PlaceSuggestion[] = [];

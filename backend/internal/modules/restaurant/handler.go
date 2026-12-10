@@ -99,6 +99,9 @@ type MyRestaurant struct {
 	// Exposed as both service_ids (legacy consumer key) and service_slugs (explicit slug key).
 	ServiceIDs   []string `json:"service_ids,omitempty"`
 	ServiceSlugs []string `json:"service_slugs,omitempty"`
+	// AvgPrepTimeMins re-exposes models.Merchant.AvgPrepTimeMins (tagged json:"-" there so it never
+	// leaks through the customer-facing PublicMerchant embedding) for the merchant's own dashboard only.
+	AvgPrepTimeMins *int `json:"avg_prep_time_mins,omitempty"`
 }
 
 func (h *RestaurantHandler) GetMyRestaurant(w http.ResponseWriter, r *http.Request) {
@@ -144,6 +147,7 @@ func (h *RestaurantHandler) GetMyRestaurant(w http.ResponseWriter, r *http.Reque
 		CountryCode:      countryCode,
 		ServiceIDs:       serviceSlugs,
 		ServiceSlugs:     serviceSlugs,
+		AvgPrepTimeMins:  merchant.AvgPrepTimeMins,
 	})
 }
 
@@ -433,6 +437,9 @@ func (h *RestaurantHandler) UpdateRestaurant(w http.ResponseWriter, r *http.Requ
 		restoFixFail(w, "UpdateRestaurant", err, http.StatusBadRequest)
 		return
 	}
+	if req.VATRateOverride.Set {
+		h.logVATOverrideAudit(r, "merchant", id, req.VATRateOverride.Value)
+	}
 
 	response.Success(w, http.StatusOK, "Restaurant updated", rest)
 }
@@ -642,6 +649,9 @@ func (h *RestaurantHandler) UpdateProduct(w http.ResponseWriter, r *http.Request
 	if err != nil {
 		restoFixFail(w, "UpdateProduct", err, http.StatusBadRequest)
 		return
+	}
+	if req.VATRateOverride.Set {
+		h.logVATOverrideAudit(r, "product", productID, req.VATRateOverride.Value)
 	}
 
 	response.Success(w, http.StatusOK, "Product updated successfully", product)

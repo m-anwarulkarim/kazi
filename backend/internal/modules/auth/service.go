@@ -142,6 +142,11 @@ func (s *authService) Register(ctx context.Context, req *RegisterRequest) (*Auth
 	// Auto-add customer role to user_active_roles
 	s.seedCustomerRole(ctx, user.ID)
 
+	// Every registered account (customer; later upgraded to merchant/driver by
+	// their respective onboarding flows) gets exactly one base wallet. ON CONFLICT
+	// DO NOTHING makes this safe to call again if a caller retries registration.
+	s.provisionBaseWallet(ctx, user.ID, user.Currency)
+
 	if s.mailer != nil && user.Email != nil && *user.Email != "" {
 		toEmail := *user.Email
 		fullName := user.FullName
@@ -704,6 +709,26 @@ func (s *authService) seedCustomerRole(ctx context.Context, userID uuid.UUID) {
 		 VALUES (?, ?, true, now())
 		 ON CONFLICT (user_id, role) DO NOTHING`,
 		userID, RoleCustomer,
+	).Error
+}
+
+// provisionBaseWallet creates the single closed-loop base wallet every account gets at
+// registration (customer, and merchant/driver once their onboarding upgrades this same
+// user row). The wallets table has a UNIQUE(user_id), so ON CONFLICT DO NOTHING keeps
+// this idempotent across retried registrations or re-invocation from an upgrade flow.
+func (s *authService) provisionBaseWallet(ctx context.Context, userID uuid.UUID, currency string) {
+	db := s.DB()
+	if db == nil || userID == uuid.Nil {
+		return
+	}
+	if currency == "" {
+		currency = "BDT"
+	}
+	_ = db.WithContext(ctx).Exec(
+		`INSERT INTO wallets (id, user_id, balance, currency, is_active, created_at, updated_at)
+		 VALUES (gen_random_uuid(), ?, 0, ?, true, now(), now())
+		 ON CONFLICT (user_id) DO NOTHING`,
+		userID, currency,
 	).Error
 }
 

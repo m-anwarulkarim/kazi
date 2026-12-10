@@ -471,6 +471,64 @@ func restoFixBuildUpdates(req *UpdateRestaurantRequest, allowFeatured bool) (map
 			u["prep_time_avg"] = *req.AvgPrepTime
 		}
 	}
+	if req.AvgPrepTimeMins != nil {
+		switch {
+		case *req.AvgPrepTimeMins == 0:
+			u["avg_prep_time_mins"] = nil
+		case *req.AvgPrepTimeMins < 0 || *req.AvgPrepTimeMins > 600:
+			return nil, restoFixBadField("invalid_prep_time", "Prep time must be between 1 and 600 minutes")
+		default:
+			u["avg_prep_time_mins"] = *req.AvgPrepTimeMins
+		}
+	}
+	if req.CustomerDeliveryTimeMins != nil {
+		switch {
+		case *req.CustomerDeliveryTimeMins == 0:
+			u["customer_delivery_time_mins"] = nil
+		case *req.CustomerDeliveryTimeMins < 0 || *req.CustomerDeliveryTimeMins > 600:
+			return nil, restoFixBadField("invalid_delivery_time", "Delivery time must be between 1 and 600 minutes")
+		default:
+			u["customer_delivery_time_mins"] = *req.CustomerDeliveryTimeMins
+		}
+	}
+	if req.FreeDeliveryRadius != nil {
+		if *req.FreeDeliveryRadius < 0 || *req.FreeDeliveryRadius > 1000 {
+			return nil, restoFixBadField("invalid_free_delivery_radius", "Free delivery radius must be between 0 and 1000")
+		}
+		u["free_delivery_radius"] = *req.FreeDeliveryRadius
+	}
+	if req.FreeDeliveryMinOrder != nil {
+		if *req.FreeDeliveryMinOrder < 0 {
+			return nil, restoFixBadField("invalid_free_delivery_min_order", "Free delivery minimum order cannot be negative")
+		}
+		u["free_delivery_min_order"] = *req.FreeDeliveryMinOrder
+	}
+	if req.ExtraPerMileCharge != nil {
+		if *req.ExtraPerMileCharge < 0 {
+			return nil, restoFixBadField("invalid_extra_per_mile_charge", "Extra per-mile charge cannot be negative")
+		}
+		u["extra_per_mile_charge"] = *req.ExtraPerMileCharge
+	}
+	if req.MaxDeliveryRadius != nil {
+		switch {
+		case *req.MaxDeliveryRadius == 0:
+			u["max_delivery_radius"] = nil
+		case *req.MaxDeliveryRadius < 0 || *req.MaxDeliveryRadius > 1000:
+			return nil, restoFixBadField("invalid_max_delivery_radius", "Maximum delivery radius must be between 0 and 1000")
+		default:
+			u["max_delivery_radius"] = *req.MaxDeliveryRadius
+		}
+	}
+	if req.VATRateOverride.Set {
+		if v := req.VATRateOverride.Value; v != nil {
+			if *v < 0 || *v > 100 {
+				return nil, restoFixBadField("invalid_vat_rate", "VAT rate must be between 0 and 100")
+			}
+			u["vat_rate_override"] = *v
+		} else {
+			u["vat_rate_override"] = nil
+		}
+	}
 	if req.AutoAcceptOrders != nil {
 		u["auto_accept_orders"] = *req.AutoAcceptOrders
 	}
@@ -818,6 +876,16 @@ func (s *restaurantService) UpdateProduct(ctx context.Context, merchantID, produ
 	}
 	if req.IsAvailable != nil {
 		product.IsAvailable = *req.IsAvailable
+	}
+	if req.VATRateOverride.Set {
+		if v := req.VATRateOverride.Value; v != nil {
+			if *v < 0 || *v > 100 {
+				return nil, restoFixBadField("invalid_vat_rate", "VAT rate must be between 0 and 100")
+			}
+			product.VATRateOverride = v
+		} else {
+			product.VATRateOverride = nil
+		}
 	}
 
 	var merchant models.Merchant

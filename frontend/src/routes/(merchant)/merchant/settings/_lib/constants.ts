@@ -16,6 +16,20 @@ export interface RestaurantDetails {
 	min_order_amount?: number;
 	config?: { min_order_amount?: number; needs_location?: boolean };
 	location?: { lat: number; lng: number };
+	/** Internal kitchen/prep-staff estimate (minutes) — never shown to customers. */
+	avg_prep_time_mins?: number | null;
+	/** Customer-facing delivery ETA (minutes) shown on the storefront. */
+	customer_delivery_time_mins?: number | null;
+	/** Radius (in the country's distance_unit — km or miles) within which delivery is free. */
+	free_delivery_radius?: number;
+	/** Minor currency units (paisa/pence/cents) — order subtotal at/above this waives the delivery fee within free_delivery_radius. */
+	free_delivery_min_order?: number;
+	/** Minor currency units (paisa/pence/cents) charged per extra mile/km beyond free_delivery_radius. */
+	extra_per_mile_charge?: number;
+	/** Hard delivery cutoff (in the country's distance_unit) — null/unset falls back to the platform default. */
+	max_delivery_radius?: number | null;
+	/** Store-level VAT% override: null = inherit country default, 0 = exempt, otherwise a custom %. */
+	vat_rate_override?: number | null;
 	auto_accept_orders?: boolean;
 	auto_print_orders?: boolean;
 	auto_print_format?: 'kot' | 'receipt' | 'both';
@@ -23,6 +37,14 @@ export interface RestaurantDetails {
 	commission_rate: number;
 	is_featured?: boolean;
 	status?: string;
+	operating_hours?: Array<{
+		day: string;
+		open: string;
+		close: string;
+		slot?: string;
+		is_24_7?: boolean;
+		closed?: boolean;
+	}>;
 }
 
 export type PayoutMethod = 'bkash' | 'nagad' | 'rocket' | 'bank' | 'wallet';

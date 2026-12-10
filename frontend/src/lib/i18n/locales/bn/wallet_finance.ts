@@ -61,6 +61,8 @@ const walletFinance: Partial<Record<WalletFinanceKeys, string>> = {
 	utility_bill_payment_kazi_wallet: "ইউটিলিটি বিল পেমেন্ট | KAZI Wallet",
 	utility_bill_payment_recharge: "ইউটিলিটি বিল পেমেন্ট ও রিচার্জ",
 	visa_mastercard_nagad_rocket_etc_you_choose_on_the: "ভিসা, মাস্টারকার্ড, নগদ, রকেট ইত্যাদি — SSLCommerz পেজে বেছে নেবেন",
+	wallet_closed_loop_notice_title: "আপনার বেস ওয়ালেট থেকে বিল পরিশোধ সম্ভব নয়",
+	wallet_closed_loop_notice_body: "আপনার বেস ওয়ালেট ক্লোজড-লুপ মোডে চলে: এই অর্থ শুধু KAZI প্ল্যাটফর্মে কেনাকাটায় ব্যবহার করা যাবে, বা আপনার যাচাইকৃত লিংকড পেআউট অ্যাকাউন্টে উইথড্র করা যাবে। তৃতীয় পক্ষের বিল পরিশোধ বন্ধ রাখা হয়েছে।",
 	water_bill: "পানি বিল",
 	you_are_taken_to_the_bkash_payment_page: "বিকাশের নিজস্ব পেমেন্ট পেজে যাবেন",
 	you_cannot_send_money_to_yourself: "আপনি নিজের কাছে টাকা পাঠাতে পারবেন না",

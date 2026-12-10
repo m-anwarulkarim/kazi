@@ -35,6 +35,36 @@ func TestAssemblePriceTaxInclusiveNeverAddsVAT(t *testing.T) {
 	}
 }
 
+// TestAssemblePricePrecomputedTaxOverridesFlatRate verifies the per-line VAT sum (Part 3 Task 2)
+// takes priority over the flat VATPercent*Subtotal calculation, so mixed-VAT carts (e.g. one exempt
+// product, one standard-rate product) are not silently flattened back to a single rate.
+func TestAssemblePricePrecomputedTaxOverridesFlatRate(t *testing.T) {
+	precomputed := int64(777)
+	precomputedAdded := int64(777)
+	b := assemblePrice(priceInputs{
+		Subtotal: 36000, VATPercent: 5, TaxInclusive: false,
+		PrecomputedTax: &precomputed, PrecomputedTaxAdded: &precomputedAdded,
+	})
+	if b.Tax != 777 || b.TaxAdded != 777 {
+		t.Fatalf("precomputed tax must win over the flat VATPercent calc: tax=%d added=%d", b.Tax, b.TaxAdded)
+	}
+}
+
+// TestAssemblePriceNilPrecomputedTaxKeepsLegacyBehavior guards the Additional Guardrails contract:
+// existing flat-rate callers (CreateOrder/QuoteOrder paths that never set the precomputed fields)
+// must see byte-for-byte the same output as before PrecomputedTax existed.
+func TestAssemblePriceNilPrecomputedTaxKeepsLegacyBehavior(t *testing.T) {
+	in := priceInputs{Subtotal: 36000, DeliveryFee: 3000, VATPercent: 5, TaxInclusive: true}
+	withNilPointers := in
+	if assemblePrice(in) != assemblePrice(withNilPointers) {
+		t.Fatal("nil PrecomputedTax must not change the flat-rate result")
+	}
+	subtotal := int64(36000)
+	if got := assemblePrice(in).Tax; got != int64(float64(subtotal)*5/105) {
+		t.Fatalf("legacy inclusive VAT calc changed: got %d", got)
+	}
+}
+
 func TestAssemblePriceNeverNegative(t *testing.T) {
 	b := assemblePrice(priceInputs{Subtotal: 1000, Discount: 5000})
 	if b.Total != 0 {

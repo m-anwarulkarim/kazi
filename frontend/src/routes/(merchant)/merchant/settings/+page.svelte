@@ -13,6 +13,7 @@
 	import { toast } from 'svelte-sonner';
 	import InviteWidget from '$lib/components/shared/invite-widget.svelte';
 	import MerchantCuisineSelector from '../_components/MerchantCuisineSelector.svelte';
+	import * as Dialog from '$lib/components/ui/dialog/index.js';
 	import {
 		Settings,
 		Store,
@@ -38,7 +39,11 @@
 		Printer,
 		Zap,
 		Crosshair,
-		Search
+		Search,
+		LayoutGrid,
+		X,
+		Send,
+		Globe2
 	} from 'lucide-svelte';
 	import { silentAutoPrint, generateTestKOT } from '$lib/utils/print';
 	import {
@@ -63,6 +68,19 @@
 	let manualDeliveryTimeMin = $state<number | null>(null);
 	let manualDeliveryTimeMax = $state<number | null>(null);
 	let minOrder = $state<number | null>(null);
+	// Task 1 (Delivery Timing, Radius & Per-Mile/Km Pricing) — internal vs customer-facing ETA,
+	// free-delivery radius/threshold, and the per-mile/km overage charge beyond it.
+	let avgPrepTimeMins = $state<number | null>(null);
+	let customerDeliveryTimeMins = $state<number | null>(null);
+	let freeDeliveryRadius = $state<number | null>(null);
+	// free_delivery_min_order / extra_per_mile_charge are entered here in MAJOR currency units
+	// (e.g. 15.00) and converted to minor units (paisa/pence/cents) only when saving (Guardrail 1).
+	let freeDeliveryMinOrderMajor = $state<number | null>(null);
+	let extraPerMileChargeMajor = $state<number | null>(null);
+	let maxDeliveryRadius = $state<number | null>(null);
+	// Task 2 (Store-Level VAT%) — 'inherit' sends null, 'exempt' sends 0, 'custom' sends the typed %.
+	let vatMode = $state<'inherit' | 'exempt' | 'custom'>('inherit');
+	let vatCustomValue = $state<number | null>(null);
 	let description = $state('');
 	let autoAccept = $state(false);
 	let autoPrint = $state(false);
@@ -120,6 +138,54 @@
 		scheduleSlots = [...scheduleSlots, { slot: 'Custom', open: '09:00', close: '22:00' }];
 	}
 
+	function applyRetailPreset(preset: 'standard' | 'extended' | 'split' | '247') {
+		if (preset === '247') {
+			is247 = true;
+			return;
+		}
+		is247 = false;
+		if (preset === 'standard') {
+			scheduleSlots = [{ slot: 'Store Hours', open: '09:00', close: '22:00' }];
+		} else if (preset === 'extended') {
+			scheduleSlots = [{ slot: 'Store Hours', open: '07:00', close: '23:00' }];
+		} else {
+			scheduleSlots = [
+				{ slot: 'Morning', open: '08:00', close: '13:00' },
+				{ slot: 'Evening', open: '17:00', close: '22:00' }
+			];
+		}
+	}
+
+	/** Hydrates the schedule UI from `operating_hours` (one row per day/slot). Falls back to a
+	 *  vertical-aware default — meal slots for food stores, a single "Store Hours" shift for
+	 *  retail/grocery/pharmacy — when the merchant has never saved a schedule yet. */
+	function hydrateOperatingHours(hours: RestaurantDetails['operating_hours']) {
+		if (!hours || hours.length === 0) {
+			if (!merchantStore.isFoodStore) {
+				is247 = false;
+				openDays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+				scheduleSlots = [{ slot: 'Store Hours', open: '09:00', close: '22:00' }];
+			}
+			return;
+		}
+		const openDayKeys = WEEK_DAYS.map((d) => d.key).filter((key) =>
+			hours.some((h) => h.day === key && !h.closed)
+		);
+		openDays = openDayKeys;
+		const anyFull247 = hours.some((h) => h.is_24_7);
+		is247 = anyFull247;
+		if (!anyFull247 && openDayKeys.length > 0) {
+			const daySlots = hours.filter((h) => h.day === openDayKeys[0] && !h.closed && !h.is_24_7);
+			if (daySlots.length > 0) {
+				scheduleSlots = daySlots.map((h) => ({
+					slot: h.slot || 'Slot',
+					open: h.open,
+					close: h.close
+				}));
+			}
+		}
+	}
+
 	async function saveStoreSchedule() {
 		if (!merchantId || savingSchedule) return;
 		savingSchedule = true;
@@ -148,6 +214,152 @@
 			savingSchedule = false;
 		}
 	}
+
+	// ── Service / Scope change requests (verified merchant -> Super Admin approval) ──
+	interface ServiceTreeNode {
+		id: string;
+		slug: string;
+		name: string;
+		icon?: string;
+		services?: Array<{ id: string; slug: string; name: string; icon?: string }>;
+	}
+	interface CuisineOption {
+		id: string;
+		name: string;
+		slug: string;
+	}
+	interface MerchantChangeRequest {
+		id: string;
+		request_type: 'profile' | 'services' | 'cuisines' | 'scope';
+		status: 'pending' | 'approved' | 'rejected' | 'suspended';
+		changes: Record<string, unknown>;
+		rejection_reason?: string | null;
+		created_at: string;
+	}
+
+	let crOpen = $state(false);
+	let crLoading = $state(false);
+	let crSaving = $state(false);
+	let crWithdrawing = $state(false);
+	let crServiceTree = $state<ServiceTreeNode[]>([]);
+	let crCuisineOptions = $state<CuisineOption[]>([]);
+	let crSelectedServiceIds = $state<string[]>([]);
+	let crSelectedCuisineIds = $state<string[]>([]);
+	let crOriginalCuisineIds = $state<string[]>([]);
+	let crServiceScope = $state<'local' | 'national' | 'global'>('local');
+	let myChangeRequests = $state<MerchantChangeRequest[]>([]);
+	/** Most recent non-profile (services/cuisines/scope) request — the only kind shown as a banner here. */
+	const latestScopeChangeRequest = $derived(
+		myChangeRequests
+			.filter((r) => r.request_type === 'services' || r.request_type === 'cuisines' || r.request_type === 'scope')
+			.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())[0] ?? null
+	);
+
+	async function loadMyChangeRequests() {
+		try {
+			// Singular endpoint — returns the merchant's one pending request, else the most
+			// recently decided one, else null (shared by profile and services/cuisines/scope requests).
+			const res = await api.get<MerchantChangeRequest | null>('/restaurants/onboarding/change-request');
+			myChangeRequests = res.data ? [res.data] : [];
+		} catch {
+			/* keep last known state — this banner is informational, never blocking */
+		}
+	}
+
+	async function openChangeRequestModal() {
+		crOpen = true;
+		crSelectedServiceIds = [...merchantStore.serviceSlugs];
+		crServiceScope = (merchantStore.profile as any)?.service_scope || 'local';
+		crSelectedCuisineIds = [];
+		crOriginalCuisineIds = [];
+		crLoading = true;
+		try {
+			const calls: Promise<any>[] = [api.get<ServiceTreeNode[]>('/services/tree')];
+			if (merchantStore.isFoodStore) {
+				calls.push(api.get<CuisineOption[]>('/restaurants/cuisines'), api.get<{ cuisine_ids: string[] }>('/restaurants/my/cuisines'));
+			}
+			const results = await Promise.allSettled(calls);
+			if (results[0].status === 'fulfilled' && Array.isArray(results[0].value?.data)) {
+				crServiceTree = results[0].value.data;
+			}
+			if (merchantStore.isFoodStore) {
+				if (results[1]?.status === 'fulfilled' && Array.isArray(results[1].value?.data)) {
+					crCuisineOptions = results[1].value.data;
+				}
+				if (results[2]?.status === 'fulfilled' && Array.isArray(results[2].value?.data?.cuisine_ids)) {
+					crSelectedCuisineIds = results[2].value.data.cuisine_ids;
+					crOriginalCuisineIds = [...results[2].value.data.cuisine_ids];
+				}
+			}
+		} catch {
+			toast.error(t('unable_to_connect_to_the_server'));
+		} finally {
+			crLoading = false;
+		}
+	}
+
+	function toggleCrService(slug: string) {
+		crSelectedServiceIds = crSelectedServiceIds.includes(slug)
+			? crSelectedServiceIds.filter((s) => s !== slug)
+			: [...crSelectedServiceIds, slug];
+	}
+	function toggleCrCuisine(id: string) {
+		crSelectedCuisineIds = crSelectedCuisineIds.includes(id)
+			? crSelectedCuisineIds.filter((c) => c !== id)
+			: [...crSelectedCuisineIds, id];
+	}
+
+	async function submitChangeRequest() {
+		if (crSaving) return;
+		const servicesChanged =
+			crSelectedServiceIds.length !== merchantStore.serviceSlugs.length ||
+			crSelectedServiceIds.some((s) => !merchantStore.serviceSlugs.includes(s));
+		const scopeChanged = crServiceScope !== ((merchantStore.profile as any)?.service_scope || 'local');
+		const cuisinesChanged =
+			merchantStore.isFoodStore &&
+			(crSelectedCuisineIds.length !== crOriginalCuisineIds.length ||
+				crSelectedCuisineIds.some((c) => !crOriginalCuisineIds.includes(c)));
+		if (!servicesChanged && !scopeChanged && !cuisinesChanged) {
+			toast.error('Change something before submitting a request');
+			return;
+		}
+		crSaving = true;
+		try {
+			const body: Record<string, unknown> = {};
+			if (servicesChanged) body.service_ids = crSelectedServiceIds;
+			if (scopeChanged) body.service_scope = crServiceScope;
+			if (cuisinesChanged) body.cuisine_ids = crSelectedCuisineIds;
+			const res = await api.post<MerchantChangeRequest>('/restaurants/my/change-requests', body);
+			if (res.success) {
+				toast.success('Change request sent for admin approval');
+				crOpen = false;
+				await loadMyChangeRequests();
+			} else {
+				toast.error(res.error || 'Could not submit the change request');
+			}
+		} catch (e) {
+			toast.error(errorText(e, t('unable_to_connect_to_the_server')));
+		} finally {
+			crSaving = false;
+		}
+	}
+
+	async function withdrawChangeRequest() {
+		if (!latestScopeChangeRequest || crWithdrawing) return;
+		crWithdrawing = true;
+		try {
+			const res = await api.delete('/restaurants/onboarding/change-request');
+			if (res.success) {
+				toast.success(t('ui_request_withdrawn') || 'Request withdrawn');
+				await loadMyChangeRequests();
+			}
+		} catch {
+			toast.error(t('unable_to_connect_to_the_server'));
+		} finally {
+			crWithdrawing = false;
+		}
+	}
+
 	/** values as loaded from the server, so only what really changed is sent */
 	let saved = $state({
 		prepTime: 0,
@@ -161,7 +373,15 @@
 		autoPrintCopies: 1,
 		fullAddress: '',
 		latitude: '',
-		longitude: ''
+		longitude: '',
+		avgPrepTimeMins: 0,
+		customerDeliveryTimeMins: 0,
+		freeDeliveryRadius: 0,
+		freeDeliveryMinOrderMajor: 0,
+		extraPerMileChargeMajor: 0,
+		maxDeliveryRadius: 0,
+		vatMode: 'inherit' as 'inherit' | 'exempt' | 'custom',
+		vatCustomValue: 0
 	});
 	let formErrors = $state<{ prep?: string; min?: string; desc?: string }>({});
 	const DESC_MAX = 5000;
@@ -177,7 +397,15 @@
 			autoPrintCopies !== saved.autoPrintCopies ||
 			fullAddress.trim() !== saved.fullAddress ||
 			latitude.trim() !== saved.latitude ||
-			longitude.trim() !== saved.longitude
+			longitude.trim() !== saved.longitude ||
+			(avgPrepTimeMins ?? 0) !== saved.avgPrepTimeMins ||
+			(customerDeliveryTimeMins ?? 0) !== saved.customerDeliveryTimeMins ||
+			(freeDeliveryRadius ?? 0) !== saved.freeDeliveryRadius ||
+			(freeDeliveryMinOrderMajor ?? 0) !== saved.freeDeliveryMinOrderMajor ||
+			(extraPerMileChargeMajor ?? 0) !== saved.extraPerMileChargeMajor ||
+			(maxDeliveryRadius ?? 0) !== saved.maxDeliveryRadius ||
+			vatMode !== saved.vatMode ||
+			(vatCustomValue ?? 0) !== saved.vatCustomValue
 	);
 	const storeStatus = $derived(String(restaurant?.status ?? merchantStore.profile?.status ?? '').toLowerCase());
 	// MFS (bKash/Nagad/Rocket) is a Bangladesh-only mobile-wallet rail; hide it for every other
@@ -261,6 +489,38 @@
 				fullAddress = data.full_address || '';
 				latitude = data.location?.lat !== undefined ? String(data.location.lat) : '';
 				longitude = data.location?.lng !== undefined ? String(data.location.lng) : '';
+
+				// Task 1 — internal prep/ETA + free-delivery radius & per-mile/km pricing.
+				// free_delivery_min_order / extra_per_mile_charge arrive in MINOR units (paisa/pence/
+				// cents); divide by 100 to show major-unit currency in this UI (Guardrail 1).
+				const apt = data.avg_prep_time_mins ?? null;
+				const cdt = data.customer_delivery_time_mins ?? null;
+				avgPrepTimeMins = apt !== null && apt > 0 ? apt : null;
+				customerDeliveryTimeMins = cdt !== null && cdt > 0 ? cdt : null;
+				const fdRadius = Number(data.free_delivery_radius ?? 0) || 0;
+				freeDeliveryRadius = fdRadius > 0 ? fdRadius : null;
+				const fdMinOrderMinor = Number(data.free_delivery_min_order ?? 0) || 0;
+				const fdMinOrderMajor = fdMinOrderMinor / 100;
+				freeDeliveryMinOrderMajor = fdMinOrderMinor > 0 ? fdMinOrderMajor : null;
+				const epmMinor = Number(data.extra_per_mile_charge ?? 0) || 0;
+				const epmMajor = epmMinor / 100;
+				extraPerMileChargeMajor = epmMinor > 0 ? epmMajor : null;
+				const maxRadius = data.max_delivery_radius ?? null;
+				maxDeliveryRadius = maxRadius !== null && maxRadius > 0 ? maxRadius : null;
+
+				// Task 2 — store VAT%: null = inherit country default, 0 = exempt, else custom (Guardrail 2).
+				const vatOverride = data.vat_rate_override;
+				if (vatOverride === null || vatOverride === undefined) {
+					vatMode = 'inherit';
+					vatCustomValue = null;
+				} else if (Number(vatOverride) === 0) {
+					vatMode = 'exempt';
+					vatCustomValue = null;
+				} else {
+					vatMode = 'custom';
+					vatCustomValue = Number(vatOverride);
+				}
+
 				saved = {
 					prepTime: prep,
 					minOrder: min,
@@ -273,8 +533,17 @@
 					autoPrintCopies: Number(data.auto_print_copies ?? 1) || 1,
 					fullAddress: fullAddress.trim(),
 					latitude: latitude.trim(),
-					longitude: longitude.trim()
+					longitude: longitude.trim(),
+					avgPrepTimeMins: avgPrepTimeMins ?? 0,
+					customerDeliveryTimeMins: customerDeliveryTimeMins ?? 0,
+					freeDeliveryRadius: freeDeliveryRadius ?? 0,
+					freeDeliveryMinOrderMajor: freeDeliveryMinOrderMajor ?? 0,
+					extraPerMileChargeMajor: extraPerMileChargeMajor ?? 0,
+					maxDeliveryRadius: maxDeliveryRadius ?? 0,
+					vatMode,
+					vatCustomValue: vatCustomValue ?? 0
 				};
+				hydrateOperatingHours(data.operating_hours);
 			} else if (resResult.status === 'rejected') {
 				toast.error(errorText(resResult.reason, t('could_not_load_settings')));
 			}
@@ -393,6 +662,26 @@
 			body.latitude = latNum;
 			body.longitude = lngNum;
 		}
+
+		// Task 1 — internal prep/ETA + free-delivery radius & per-mile/km pricing.
+		if ((avgPrepTimeMins ?? 0) !== saved.avgPrepTimeMins) body.avg_prep_time_mins = avgPrepTimeMins ?? 0;
+		if ((customerDeliveryTimeMins ?? 0) !== saved.customerDeliveryTimeMins)
+			body.customer_delivery_time_mins = customerDeliveryTimeMins ?? 0;
+		if ((freeDeliveryRadius ?? 0) !== saved.freeDeliveryRadius) body.free_delivery_radius = freeDeliveryRadius ?? 0;
+		if ((freeDeliveryMinOrderMajor ?? 0) !== saved.freeDeliveryMinOrderMajor) {
+			// Major -> minor units (e.g. 15.00 -> 1500 paisa/pence/cents) so the backend's BIGINT
+			// column never receives a fractional major-unit value (Guardrail 1).
+			body.free_delivery_min_order = Math.round((freeDeliveryMinOrderMajor ?? 0) * 100);
+		}
+		if ((extraPerMileChargeMajor ?? 0) !== saved.extraPerMileChargeMajor) {
+			body.extra_per_mile_charge = Math.round((extraPerMileChargeMajor ?? 0) * 100);
+		}
+		if ((maxDeliveryRadius ?? 0) !== saved.maxDeliveryRadius) body.max_delivery_radius = maxDeliveryRadius ?? 0;
+
+		// Task 2 — store VAT%: null = inherit, 0 = exempt, else the custom % (Guardrail 2).
+		if (vatMode !== saved.vatMode || (vatCustomValue ?? 0) !== saved.vatCustomValue) {
+			body.vat_rate_override = vatMode === 'inherit' ? null : vatMode === 'exempt' ? 0 : vatCustomValue ?? 0;
+		}
 		// NOTE: `is_featured` is never sent: only an admin may change it (403 admin_only_field).
 		try {
 			saving = true;
@@ -409,7 +698,15 @@
 				autoPrintCopies,
 				fullAddress: fullAddress.trim(),
 				latitude: latitude.trim(),
-				longitude: longitude.trim()
+				longitude: longitude.trim(),
+				avgPrepTimeMins: avgPrepTimeMins ?? 0,
+				customerDeliveryTimeMins: customerDeliveryTimeMins ?? 0,
+				freeDeliveryRadius: freeDeliveryRadius ?? 0,
+				freeDeliveryMinOrderMajor: freeDeliveryMinOrderMajor ?? 0,
+				extraPerMileChargeMajor: extraPerMileChargeMajor ?? 0,
+				maxDeliveryRadius: maxDeliveryRadius ?? 0,
+				vatMode,
+				vatCustomValue: vatCustomValue ?? 0
 			};
 			description = description.trim();
 			if (restaurant) {
@@ -647,6 +944,7 @@
 
 	onMount(() => {
 		loadSettings();
+		void loadMyChangeRequests();
 	});
 </script>
 
@@ -705,6 +1003,44 @@
 		</div>
 	{/if}
 
+	{#if latestScopeChangeRequest && (latestScopeChangeRequest.status === 'pending' || latestScopeChangeRequest.status === 'rejected' || latestScopeChangeRequest.status === 'suspended')}
+		<div
+			class="p-4 rounded-2xl text-xs flex items-start gap-2 justify-between flex-wrap {latestScopeChangeRequest.status === 'pending'
+				? 'bg-indigo-50 border border-indigo-200 text-indigo-900'
+				: latestScopeChangeRequest.status === 'suspended'
+					? 'bg-amber-50 border border-amber-200 text-amber-900'
+					: 'bg-rose-50 border border-rose-200 text-rose-800'}"
+			role="status"
+		>
+			<div class="flex items-start gap-2">
+				<Globe2 class="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+				<div>
+					{#if latestScopeChangeRequest.status === 'pending'}
+						<span>Your service / scope change request is pending Super Admin approval.</span>
+					{:else if latestScopeChangeRequest.status === 'suspended'}
+						<span>Your service / scope change request has been suspended by the admin.</span>
+					{:else}
+						<span>Your service / scope change request was not approved.</span>
+					{/if}
+					{#if latestScopeChangeRequest.rejection_reason}
+						<p class="font-semibold mt-0.5">{latestScopeChangeRequest.rejection_reason}</p>
+					{/if}
+				</div>
+			</div>
+			{#if latestScopeChangeRequest.status === 'pending'}
+				<button
+					type="button"
+					onclick={withdrawChangeRequest}
+					disabled={crWithdrawing}
+					class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold border border-indigo-200 text-indigo-700 hover:bg-indigo-100 cursor-pointer disabled:opacity-50"
+				>
+					{#if crWithdrawing}<Loader2 class="w-3 h-3 animate-spin" />{/if}
+					Withdraw
+				</button>
+			{/if}
+		</div>
+	{/if}
+
 	{#if restaurant?.config?.needs_location || (!restaurant?.location?.lat && !restaurant?.location?.lng)}
 		<div class="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-3 shadow-sm" role="alert">
 			<AlertCircle class="w-5 h-5 shrink-0 text-amber-600 dark:text-amber-400 mt-0.5" aria-hidden="true" />
@@ -727,7 +1063,9 @@
 			<p class="text-xs font-semibold text-slate-500 dark:text-slate-400" role="status">{t('loading_settings')}</p>
 		</div>
 	{:else if restaurant}
-		<MerchantCuisineSelector />
+		{#if merchantStore.isFoodStore}
+			<MerchantCuisineSelector />
+		{/if}
 		<div class="grid grid-cols-1 md:grid-cols-2 gap-6">
 			<!-- Store Info Card -->
 			<div
@@ -861,7 +1199,17 @@
 				     never editable here, so merchants always see which country, delivery zone and
 				     service(s) their store is actually operating under. -->
 				<div class="space-y-1.5">
-					<span class="text-xs font-medium text-slate-500 dark:text-slate-400 block">Store Context</span>
+					<div class="flex items-center justify-between gap-2">
+						<span class="text-xs font-medium text-slate-500 dark:text-slate-400 block">Store Context</span>
+						<button
+							type="button"
+							onclick={openChangeRequestModal}
+							class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold bg-[#5B4DFF]/10 text-[#5B4DFF] hover:bg-[#5B4DFF]/20 dark:bg-violet-500/15 dark:text-violet-300 cursor-pointer"
+						>
+							<LayoutGrid class="w-3 h-3" />
+							Request Service / Scope Change
+						</button>
+					</div>
 					<div class="flex flex-wrap items-center gap-1.5 p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200/60 dark:border-slate-800">
 						<span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300">
 							{country.current?.name ?? merchantStore.profile?.country_code ?? '—'}
@@ -1249,6 +1597,168 @@
 			</div>
 		</div>
 
+		<!-- Delivery Pricing & Radius Card (Task 1) -->
+		<section class="p-6 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs space-y-5">
+			<div class="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white border-b border-slate-100 dark:border-slate-800 pb-3">
+				<MapPin class="w-4 h-4 text-[#5B4DFF] dark:text-violet-400" />
+				<span>Delivery Pricing &amp; Radius</span>
+			</div>
+			<p class="text-[11px] text-slate-500 dark:text-slate-400">
+				Feeds the live checkout pricing engine — distinct from the "Operations" prep/delivery-time fields above, which only drive dispatch timing.
+			</p>
+
+			<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+				<div>
+					<label for="avg-prep-mins-input" class="text-xs text-slate-700 dark:text-slate-300 font-bold block mb-1.5">
+						Internal Avg Prep Time (mins)
+					</label>
+					<input
+						id="avg-prep-mins-input"
+						type="number"
+						min="0"
+						max="600"
+						step="1"
+						inputmode="numeric"
+						bind:value={avgPrepTimeMins}
+						placeholder="Not set"
+						class="w-full h-11 px-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30"
+					/>
+					<p class="text-[11px] mt-1.5 text-slate-400 dark:text-slate-500">Kitchen-only estimate — never shown to customers.</p>
+				</div>
+				<div>
+					<label for="customer-eta-mins-input" class="text-xs text-slate-700 dark:text-slate-300 font-bold block mb-1.5">
+						Customer Delivery ETA (mins)
+					</label>
+					<input
+						id="customer-eta-mins-input"
+						type="number"
+						min="0"
+						max="600"
+						step="1"
+						inputmode="numeric"
+						bind:value={customerDeliveryTimeMins}
+						placeholder="Not set"
+						class="w-full h-11 px-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30"
+					/>
+					<p class="text-[11px] mt-1.5 text-slate-400 dark:text-slate-500">Shown to customers at checkout.</p>
+				</div>
+				<div>
+					<label for="free-delivery-radius-input" class="text-xs text-slate-700 dark:text-slate-300 font-bold block mb-1.5">
+						Free Delivery Radius ({country.distanceUnit === 'miles' ? 'mi' : 'km'})
+					</label>
+					<input
+						id="free-delivery-radius-input"
+						type="number"
+						min="0"
+						step="0.1"
+						inputmode="decimal"
+						bind:value={freeDeliveryRadius}
+						placeholder="0"
+						class="w-full h-11 px-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30"
+					/>
+					<p class="text-[11px] mt-1.5 text-slate-400 dark:text-slate-500">Delivery is free within this radius (subject to the minimum order below).</p>
+				</div>
+				<div>
+					<label for="free-delivery-min-order-input" class="text-xs text-slate-700 dark:text-slate-300 font-bold block mb-1.5">
+						Free Delivery Min Order ({country.currencySymbol})
+					</label>
+					<input
+						id="free-delivery-min-order-input"
+						type="number"
+						min="0"
+						step="0.01"
+						inputmode="decimal"
+						bind:value={freeDeliveryMinOrderMajor}
+						placeholder="0.00"
+						class="w-full h-11 px-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30"
+					/>
+					<p class="text-[11px] mt-1.5 text-slate-400 dark:text-slate-500">Orders at or above this amount get free delivery within the radius above.</p>
+				</div>
+				<div>
+					<label for="extra-per-mile-input" class="text-xs text-slate-700 dark:text-slate-300 font-bold block mb-1.5">
+						Extra Charge per {country.distanceUnit === 'miles' ? 'Mile' : 'Km'} ({country.currencySymbol})
+					</label>
+					<input
+						id="extra-per-mile-input"
+						type="number"
+						min="0"
+						step="0.01"
+						inputmode="decimal"
+						bind:value={extraPerMileChargeMajor}
+						placeholder="0.00"
+						class="w-full h-11 px-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30"
+					/>
+					<p class="text-[11px] mt-1.5 text-slate-400 dark:text-slate-500">Charged for every {country.distanceUnit === 'miles' ? 'mile' : 'km'} beyond the free-delivery radius.</p>
+				</div>
+				<div>
+					<label for="max-delivery-radius-input" class="text-xs text-slate-700 dark:text-slate-300 font-bold block mb-1.5">
+						Max Delivery Radius ({country.distanceUnit === 'miles' ? 'mi' : 'km'})
+					</label>
+					<input
+						id="max-delivery-radius-input"
+						type="number"
+						min="0"
+						step="0.1"
+						inputmode="decimal"
+						bind:value={maxDeliveryRadius}
+						placeholder={t('pm_secret_not_set')}
+						class="w-full h-11 px-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30"
+					/>
+					<p class="text-[11px] mt-1.5 text-slate-400 dark:text-slate-500">Hard cutoff — orders beyond this distance can't be placed. Leave empty to use the platform default.</p>
+				</div>
+			</div>
+
+			<!-- Store VAT Rate (Task 2) -->
+			<div class="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-2">
+				<span class="text-xs text-slate-700 dark:text-slate-300 font-bold block mb-1.5">Store VAT Rate</span>
+				<div class="flex flex-wrap gap-2">
+					<button
+						type="button"
+						onclick={() => (vatMode = 'inherit')}
+						class="px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer {vatMode === 'inherit'
+							? 'bg-[#5B4DFF] text-white border-[#5B4DFF]'
+							: 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'}"
+					>
+						Inherit Country Default
+					</button>
+					<button
+						type="button"
+						onclick={() => (vatMode = 'exempt')}
+						class="px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer {vatMode === 'exempt'
+							? 'bg-[#5B4DFF] text-white border-[#5B4DFF]'
+							: 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'}"
+					>
+						0% (Exempt)
+					</button>
+					<button
+						type="button"
+						onclick={() => (vatMode = 'custom')}
+						class="px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer {vatMode === 'custom'
+							? 'bg-[#5B4DFF] text-white border-[#5B4DFF]'
+							: 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'}"
+					>
+						Custom %
+					</button>
+				</div>
+				{#if vatMode === 'custom'}
+					<input
+						id="vat-custom-input"
+						type="number"
+						min="0"
+						max="100"
+						step="0.01"
+						inputmode="decimal"
+						bind:value={vatCustomValue}
+						placeholder="e.g. 20"
+						class="w-full sm:w-48 h-11 px-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30"
+					/>
+				{/if}
+				<p class="text-[11px] text-slate-400 dark:text-slate-500">
+					Applies to every product unless it has its own VAT override. "Inherit" leaves it to the country default; "Exempt" is explicitly 0%.
+				</p>
+			</div>
+		</section>
+
 		<!-- Store Schedule & Time Slots Card -->
 		<section class="p-6 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs space-y-5">
 			<div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3">
@@ -1266,15 +1776,27 @@
 					>
 						{is247 ? '24/7 Active' : 'Enable 24/7'}
 					</button>
-					<button type="button" onclick={() => applySlotPreset(2)} class="px-2.5 py-1.5 rounded-xl text-[11px] font-semibold border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">
-						{'2 Slots'}
-					</button>
-					<button type="button" onclick={() => applySlotPreset(3)} class="px-2.5 py-1.5 rounded-xl text-[11px] font-semibold border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">
-						{'3 Slots'}
-					</button>
-					<button type="button" onclick={() => applySlotPreset(4)} class="px-2.5 py-1.5 rounded-xl text-[11px] font-semibold border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">
-						{'4 Slots'}
-					</button>
+					{#if merchantStore.isFoodStore}
+						<button type="button" onclick={() => applySlotPreset(2)} class="px-2.5 py-1.5 rounded-xl text-[11px] font-semibold border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">
+							{'2 Slots'}
+						</button>
+						<button type="button" onclick={() => applySlotPreset(3)} class="px-2.5 py-1.5 rounded-xl text-[11px] font-semibold border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">
+							{'3 Slots'}
+						</button>
+						<button type="button" onclick={() => applySlotPreset(4)} class="px-2.5 py-1.5 rounded-xl text-[11px] font-semibold border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">
+							{'4 Slots'}
+						</button>
+					{:else}
+						<button type="button" onclick={() => applyRetailPreset('standard')} class="px-2.5 py-1.5 rounded-xl text-[11px] font-semibold border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">
+							{'Standard (9am–10pm)'}
+						</button>
+						<button type="button" onclick={() => applyRetailPreset('extended')} class="px-2.5 py-1.5 rounded-xl text-[11px] font-semibold border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">
+							{'Extended (7am–11pm)'}
+						</button>
+						<button type="button" onclick={() => applyRetailPreset('split')} class="px-2.5 py-1.5 rounded-xl text-[11px] font-semibold border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">
+							{'Split Shift (Morning & Evening)'}
+						</button>
+					{/if}
 					<button type="button" onclick={addCustomSlot} class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 cursor-pointer">
 						+ {'Custom Slot'}
 					</button>
@@ -1308,7 +1830,7 @@
 							<Input
 								type="text"
 								bind:value={sl.slot}
-								placeholder={'Slot name (e.g. Lunch)'}
+								placeholder={merchantStore.isFoodStore ? 'Slot name (e.g. Lunch)' : 'Shift label (e.g. Store Hours)'}
 								class="h-9 text-xs bg-white dark:bg-slate-900"
 							/>
 							<Input type="time" bind:value={sl.open} class="h-9 text-xs bg-white dark:bg-slate-900 font-mono" />
@@ -1687,3 +2209,90 @@
 		</section>
 	{/if}
 </div>
+
+<Dialog.Root bind:open={crOpen}>
+	<Dialog.Content class="max-w-lg max-h-[85vh] overflow-y-auto">
+		<Dialog.Header>
+			<Dialog.Title>Request Service / Scope Change</Dialog.Title>
+			<Dialog.Description>
+				Submitted for Super Admin review — your live store stays unchanged until it's approved.
+			</Dialog.Description>
+		</Dialog.Header>
+
+		{#if crLoading}
+			<div class="py-10 flex justify-center"><Loader2 class="w-5 h-5 animate-spin text-slate-400" /></div>
+		{:else}
+			<div class="space-y-4">
+				<div>
+					<span class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5">Services Offered</span>
+					<div class="flex flex-wrap gap-1.5 max-h-40 overflow-y-auto p-2 rounded-xl border border-slate-200 dark:border-slate-700">
+						{#each crServiceTree as vertical (vertical.id)}
+							{#each vertical.services || [] as svc (svc.id)}
+								<button
+									type="button"
+									onclick={() => toggleCrService(svc.slug)}
+									class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold border cursor-pointer {crSelectedServiceIds.includes(svc.slug)
+										? 'bg-[#5B4DFF] text-white border-[#5B4DFF]'
+										: 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'}"
+								>
+									{svc.name}
+								</button>
+							{/each}
+						{/each}
+					</div>
+				</div>
+
+				<div>
+					<span class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5">Service Scope</span>
+					<div class="grid grid-cols-3 gap-2">
+						{#each [['local', 'Local'], ['national', 'National'], ['global', 'Global']] as [val, label] (val)}
+							<button
+								type="button"
+								onclick={() => (crServiceScope = val as 'local' | 'national' | 'global')}
+								class="px-2.5 py-2 rounded-xl text-xs font-semibold border text-center cursor-pointer {crServiceScope === val
+									? 'bg-[#5B4DFF] text-white border-[#5B4DFF]'
+									: 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'}"
+							>
+								{label}
+							</button>
+						{/each}
+					</div>
+				</div>
+
+				{#if merchantStore.isFoodStore}
+					<div>
+						<span class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5">Cuisines</span>
+						<div class="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto p-2 rounded-xl border border-slate-200 dark:border-slate-700">
+							{#each crCuisineOptions as c (c.id)}
+								<button
+									type="button"
+									onclick={() => toggleCrCuisine(c.id)}
+									class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold border cursor-pointer {crSelectedCuisineIds.includes(c.id)
+										? 'bg-emerald-600 text-white border-emerald-600'
+										: 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'}"
+								>
+									{c.name}
+								</button>
+							{/each}
+						</div>
+					</div>
+				{/if}
+			</div>
+		{/if}
+
+		<Dialog.Footer>
+			<Button variant="outline" size="sm" onclick={() => (crOpen = false)}>
+				<X class="h-3.5 w-3.5 mr-1" />
+				{t('p4_cancel') || 'Cancel'}
+			</Button>
+			<Button size="sm" onclick={submitChangeRequest} disabled={crSaving || crLoading} class="bg-[#5B4DFF] hover:bg-[#4838F5] text-white">
+				{#if crSaving}
+					<Loader2 class="h-3.5 w-3.5 mr-1 animate-spin" />
+				{:else}
+					<Send class="h-3.5 w-3.5 mr-1" />
+				{/if}
+				Submit Request
+			</Button>
+		</Dialog.Footer>
+	</Dialog.Content>
+</Dialog.Root>

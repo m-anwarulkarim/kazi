@@ -22,6 +22,7 @@ func (h *Handler) Register(r chi.Router) {
 	r.Get("/config/country-detect", h.DetectCountry)
 	r.Get("/config/allergens", h.ListAllergens)
 	r.Get("/geo/resolve", h.GetGeoResolve)
+	r.Get("/geo/postcode/search", h.SearchPostcode)
 	r.Get("/services/tree", h.GetServicesTree)
 }
 

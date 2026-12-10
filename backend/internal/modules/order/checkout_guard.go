@@ -47,14 +47,27 @@ func (s *orderService) deliveryRangeInfo(ctx context.Context, merchantID uuid.UU
 		maxKm = 0
 	}
 	var m struct {
-		Lat *float64 `gorm:"column:lat"`
-		Lng *float64 `gorm:"column:lng"`
+		Lat               *float64 `gorm:"column:lat"`
+		Lng               *float64 `gorm:"column:lng"`
+		MaxDeliveryRadius *float64 `gorm:"column:max_delivery_radius"`
+		DistanceUnit      string   `gorm:"column:distance_unit"`
 	}
 	if err := s.db.WithContext(ctx).Raw(
-		`SELECT ST_Y(location::geometry) AS lat, ST_X(location::geometry) AS lng
-		 FROM merchants WHERE id = ? AND location IS NOT NULL`, merchantID,
+		`SELECT ST_Y(me.location::geometry) AS lat, ST_X(me.location::geometry) AS lng,
+		        me.max_delivery_radius, COALESCE(c.distance_unit, 'km') AS distance_unit
+		 FROM merchants me LEFT JOIN countries c ON c.id = me.country_id
+		 WHERE me.id = ? AND me.location IS NOT NULL`, merchantID,
 	).Scan(&m).Error; err != nil || m.Lat == nil || m.Lng == nil || (*m.Lat == 0 && *m.Lng == 0) {
 		return nil, maxKm, nil
+	}
+	// A merchant-level override replaces the admin default radius; it is stored in the
+	// merchant's own country distance unit (km or miles), so convert to km before comparing.
+	if m.MaxDeliveryRadius != nil && *m.MaxDeliveryRadius > 0 {
+		if strings.ToLower(strings.TrimSpace(m.DistanceUnit)) == "miles" {
+			maxKm = milesToKm(*m.MaxDeliveryRadius)
+		} else {
+			maxKm = *m.MaxDeliveryRadius
+		}
 	}
 	d := math.Round(distanceKm(*m.Lat, *m.Lng, lat, lng)*10) / 10
 	if maxKm > 0 && d > maxKm {

@@ -45,10 +45,12 @@ func EnsureFeatureFlagsSchema(db *gorm.DB) {
 			('pharmacy', 'floor_live', false),
 			('pharmacy', 'floor_plan', false),
 			('pharmacy', 'subscriptions', false),
+			('pharmacy', 'prescription_vault', true),
 			('grocery_mart', 'dine_in', false),
 			('grocery_mart', 'floor_live', false),
 			('grocery_mart', 'floor_plan', false),
-			('grocery_mart', 'subscriptions', false)
+			('grocery_mart', 'subscriptions', false),
+			('grocery_mart', 'prescription_vault', false)
 		ON CONFLICT DO NOTHING`,
 	}
 	for _, s := range stmts {
@@ -56,10 +58,19 @@ func EnsureFeatureFlagsSchema(db *gorm.DB) {
 	}
 }
 
+// pharmacyBusinessTypes are the only business types prescription_vault
+// defaults to enabled for when no explicit business_type_feature_flags row
+// exists. A merchant_feature_overrides row always wins over this default.
+var pharmacyBusinessTypes = map[string]bool{
+	"pharmacy": true,
+}
+
 func resolveFeatureFlags(db *gorm.DB, ctx context.Context, merchantID uuid.UUID, businessType *string) (enabled []string, disabled []string) {
 	merged := make(map[string]bool)
 
 	if businessType != nil && *businessType != "" {
+		merged["prescription_vault"] = pharmacyBusinessTypes[*businessType]
+
 		var typeFlags []featureFlagRow
 		db.WithContext(ctx).
 			Table("business_type_feature_flags").

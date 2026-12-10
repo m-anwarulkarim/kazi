@@ -17,8 +17,10 @@
 		business_name: string;
 		applicant_name: string;
 		applicant_phone: string;
-		status: 'pending' | 'approved' | 'rejected';
-		changes: Record<string, { old: string; new: string }>;
+		status: 'pending' | 'approved' | 'rejected' | 'suspended';
+		request_type?: 'profile' | 'services' | 'cuisines' | 'scope';
+		merchant_id?: string;
+		changes: Record<string, { old: unknown; new: unknown }>;
 		rejection_reason?: string | null;
 		created_at: string;
 		reviewed_at?: string | null;
@@ -43,20 +45,28 @@
 		bank_account: ['Bank account', 'Bank account'],
 		bank_routing: ['Routing', 'Routing'],
 		mfs_provider: ['MFS provider', 'MFS provider'],
-		mfs_number: ['MFS number', 'MFS number']
+		mfs_number: ['MFS number', 'MFS number'],
+		service_ids: ['Services Offered', 'Services Offered'],
+		cuisine_ids: ['Cuisines', 'Cuisines'],
+		service_scope: ['Service Scope', 'Service Scope'],
+		global_shipping_enabled: ['Global Shipping', 'Global Shipping']
 	};
+	const ARRAY_FIELDS = new Set(['service_ids', 'cuisine_ids']);
 	// Sensitive fields get a heads-up so the admin double-checks them.
 	const SENSITIVE = new Set(['bank_name', 'bank_account', 'bank_routing', 'mfs_provider', 'mfs_number', 'nid_number', 'trade_license', 'store_phone']);
 	const IMAGE_FIELDS = new Set(['logo_url', 'store_photo_url']);
 
 	const isBn = $derived(i18n.isBangla);
-	let tab = $state<'pending' | 'approved' | 'rejected'>('pending');
+	let tab = $state<'pending' | 'approved' | 'rejected' | 'suspended'>('pending');
 	let items = $state<ChangeRequest[]>([]);
 	let loading = $state(true);
 	let busyId = $state('');
 	let rejecting = $state<ChangeRequest | null>(null);
 	let rejectOpen = $state(false);
 	let reason = $state('');
+	let suspending = $state<ChangeRequest | null>(null);
+	let suspendOpen = $state(false);
+	let suspendReason = $state('');
 
 	const label = (k: string) => (FIELD_LABELS[k] ? FIELD_LABELS[k][isBn ? 1 : 0] : k);
 	// latitude + longitude are shown together as one "Location" line.
@@ -114,6 +124,32 @@
 		}
 	}
 
+	function startSuspend(r: ChangeRequest) {
+		suspending = r;
+		suspendReason = '';
+		suspendOpen = true;
+	}
+
+	async function confirmSuspend() {
+		if (!suspending) return;
+		if (!suspendReason.trim()) {
+			toast.error(t('ui_give_the_merchant_a_reason'));
+			return;
+		}
+		busyId = suspending.id;
+		try {
+			const res = await api.post(`/admin/merchant-change-requests/${suspending.id}/suspend`, { reason: suspendReason.trim() });
+			if (!res.success) throw new Error(res.error || res.message);
+			toast.success('Request suspended');
+			suspendOpen = false;
+			await load();
+		} catch (e: any) {
+			toast.error(e?.message || (t('action_failed')));
+		} finally {
+			busyId = '';
+		}
+	}
+
 	const fmt = (iso: string) => new Date(iso).toLocaleString(isBn ? 'bn-BD' : 'en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 	onMount(load);
@@ -134,6 +170,7 @@
 			<Tabs.Trigger value="pending">{t('p4_pending_4')}</Tabs.Trigger>
 			<Tabs.Trigger value="approved">{t('ref_tab_approved')}</Tabs.Trigger>
 			<Tabs.Trigger value="rejected">{t('ref_tab_rejected')}</Tabs.Trigger>
+			<Tabs.Trigger value="suspended">Suspended</Tabs.Trigger>
 		</Tabs.List>
 	</Tabs.Root>
 
@@ -155,7 +192,18 @@
 									{r.applicant_name}{#if r.applicant_phone}<span class="inline-flex items-center gap-1"><Phone class="h-3 w-3" />{r.applicant_phone}</span>{/if} · {fmt(r.created_at)}
 								</p>
 							</div>
-							<Badge variant={r.status === 'pending' ? 'default' : r.status === 'approved' ? 'secondary' : 'outline'} class="capitalize">{r.status}</Badge>
+							<Badge
+								variant={r.status === 'pending'
+									? 'default'
+									: r.status === 'approved'
+										? 'secondary'
+										: r.status === 'suspended'
+											? 'outline'
+											: 'outline'}
+								class="capitalize {r.status === 'suspended' ? 'border-amber-300 text-amber-700' : ''}"
+							>
+								{r.status}
+							</Badge>
 						</div>
 
 						<ul class="divide-y rounded-xl border text-sm">
@@ -167,17 +215,31 @@
 									</span>
 									<span class="flex flex-wrap items-center gap-2">
 										{#if IMAGE_FIELDS.has(key)}
-											{#if c.old}<img src={c.old} alt="" class="h-12 w-12 rounded-lg border object-cover" />{:else}<span class="text-muted-foreground">—</span>{/if}
+											{#if c.old}<img src={String(c.old)} alt="" class="h-12 w-12 rounded-lg border object-cover" />{:else}<span class="text-muted-foreground">—</span>{/if}
 											<ArrowRight class="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-											<img src={c.new} alt="" class="h-12 w-12 rounded-lg border object-cover ring-2 ring-emerald-500/40" />
+											<img src={String(c.new)} alt="" class="h-12 w-12 rounded-lg border object-cover ring-2 ring-emerald-500/40" />
 										{:else if key === 'latitude'}
 											<span class="font-mono text-xs text-muted-foreground line-through">{c.old || '—'}, {r.changes.longitude?.old || '—'}</span>
 											<ArrowRight class="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
 											<span class="font-mono text-xs font-semibold">{c.new}, {r.changes.longitude?.new}</span>
-										{:else}
-											<span class="break-all text-muted-foreground line-through">{c.old || '—'}</span>
+										{:else if ARRAY_FIELDS.has(key)}
+											<span class="flex flex-wrap gap-1">
+												{#each (Array.isArray(c.old) ? c.old : []) as v (v)}
+													<Badge variant="outline" class="text-[10px] text-muted-foreground line-through">{v}</Badge>
+												{:else}
+													<span class="text-muted-foreground">—</span>
+												{/each}
+											</span>
 											<ArrowRight class="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-											<span class="break-all font-semibold">{c.new || '—'}</span>
+											<span class="flex flex-wrap gap-1">
+												{#each (Array.isArray(c.new) ? c.new : []) as v (v)}
+													<Badge variant="secondary" class="text-[10px]">{v}</Badge>
+												{/each}
+											</span>
+										{:else}
+											<span class="break-all text-muted-foreground line-through">{String(c.old ?? '') || '—'}</span>
+											<ArrowRight class="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+											<span class="break-all font-semibold">{String(c.new ?? '') || '—'}</span>
 										{/if}
 									</span>
 								</li>
@@ -188,6 +250,7 @@
 
 						{#if r.status === 'pending'}
 							<div class="flex flex-wrap justify-end gap-2">
+								<Button variant="outline" class="gap-1.5 text-amber-600" onclick={() => startSuspend(r)} disabled={busyId === r.id}>{t('ui_suspend') || 'Suspend'}</Button>
 								<Button variant="outline" class="gap-1.5 text-destructive" onclick={() => startReject(r)} disabled={busyId === r.id}><X class="h-4 w-4" />{t('ui_reject')}</Button>
 								<Button class="gap-1.5" onclick={() => approve(r)} disabled={busyId === r.id}>
 									{#if busyId === r.id}<Loader2 class="h-4 w-4 animate-spin" />{:else}<Check class="h-4 w-4" />{/if}
@@ -212,6 +275,20 @@
 		<Dialog.Footer>
 			<Button variant="outline" onclick={() => (rejectOpen = false)}>{t('p4_cancel')}</Button>
 			<Button variant="destructive" onclick={confirmReject} disabled={busyId !== ''}>{t('ui_reject_2')}</Button>
+		</Dialog.Footer>
+	</Dialog.Content>
+</Dialog.Root>
+
+<Dialog.Root bind:open={suspendOpen}>
+	<Dialog.Content class="sm:max-w-md">
+		<Dialog.Header>
+			<Dialog.Title>Suspend this request</Dialog.Title>
+			<Dialog.Description>The merchant will see this note; the request stays unapplied until reviewed again.</Dialog.Description>
+		</Dialog.Header>
+		<Textarea bind:value={suspendReason} rows={3} placeholder="e.g. Pending a compliance check on the new service" />
+		<Dialog.Footer>
+			<Button variant="outline" onclick={() => (suspendOpen = false)}>{t('p4_cancel')}</Button>
+			<Button class="bg-amber-600 hover:bg-amber-700 text-white" onclick={confirmSuspend} disabled={busyId !== ''}>Suspend</Button>
 		</Dialog.Footer>
 	</Dialog.Content>
 </Dialog.Root>

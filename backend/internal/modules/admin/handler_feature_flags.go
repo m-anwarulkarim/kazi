@@ -42,6 +42,7 @@ func (h *AdminHandler) RegisterFeatureFlagRoutes(r chi.Router) {
 	r.Put("/feature-flags", h.SetBusinessTypeFeatureFlag)
 	r.Put("/feature-flags/bulk", h.BulkSetBusinessTypeFeatureFlags)
 	r.Get("/feature-flags/types", h.GetAllBusinessTypeFlags)
+	r.Get("/feature-flags/services", h.GetFeatureFlagServices)
 	r.Get("/feature-flags/summary", h.GetFeatureFlagSummary)
 	r.Get("/feature-flags/merchants", h.SearchFeatureFlagMerchants)
 	r.Post("/feature-flags/merchants/bulk", h.BulkSetMerchantFeatureOverrides)
@@ -187,6 +188,60 @@ func (h *AdminHandler) GetBusinessTypeFeatureFlags(w http.ResponseWriter, r *htt
 		return
 	}
 	response.Success(w, http.StatusOK, "Feature flags retrieved", flags)
+}
+
+// featureFlagServiceRow is the Feature Management service picker's shape —
+// the merged `services` JOIN `verticals` tree plus any legacy business_types
+// slug that still has merchants on it, so Feature Management never drifts
+// out of sync with /admin/verticals-tree.
+type featureFlagServiceRow struct {
+	Slug          string `json:"slug" gorm:"column:slug"`
+	Name          string `json:"name" gorm:"column:name"`
+	VerticalSlug  string `json:"vertical_slug" gorm:"column:vertical_slug"`
+	VerticalName  string `json:"vertical_name" gorm:"column:vertical_name"`
+	Icon          string `json:"icon" gorm:"column:icon"`
+	MerchantCount int64  `json:"merchant_count" gorm:"column:merchant_count"`
+}
+
+func (h *AdminHandler) GetFeatureFlagServices(w http.ResponseWriter, r *http.Request) {
+	db := h.service.GetDB()
+	var rows []featureFlagServiceRow
+	if err := db.WithContext(r.Context()).Raw(`
+		SELECT s.slug AS slug, s.name AS name,
+		       v.slug AS vertical_slug, v.name AS vertical_name,
+		       COALESCE(s.icon, '') AS icon,
+		       COALESCE(mc.cnt, 0) AS merchant_count
+		FROM services s
+		JOIN verticals v ON v.id = s.vertical_id
+		LEFT JOIN (
+			SELECT business_type, COUNT(*) AS cnt
+			FROM merchants
+			WHERE deleted_at IS NULL
+			GROUP BY business_type
+		) mc ON mc.business_type = s.slug
+		WHERE s.is_active = true
+		UNION
+		SELECT bt.slug AS slug, bt.name AS name,
+		       'legacy' AS vertical_slug, 'Legacy' AS vertical_name,
+		       '' AS icon,
+		       COALESCE(mc.cnt, 0) AS merchant_count
+		FROM business_types bt
+		JOIN (
+			SELECT business_type, COUNT(*) AS cnt
+			FROM merchants
+			WHERE deleted_at IS NULL
+			GROUP BY business_type
+		) mc ON mc.business_type = bt.slug
+		WHERE bt.slug NOT IN (SELECT slug FROM services)
+		ORDER BY vertical_slug, slug
+	`).Scan(&rows).Error; err != nil {
+		response.Error(w, http.StatusInternalServerError, "Failed to fetch services")
+		return
+	}
+	if rows == nil {
+		rows = []featureFlagServiceRow{}
+	}
+	response.Success(w, http.StatusOK, "Services retrieved", rows)
 }
 
 func (h *AdminHandler) GetAllBusinessTypeFlags(w http.ResponseWriter, r *http.Request) {

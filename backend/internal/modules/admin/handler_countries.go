@@ -3,6 +3,7 @@ package admin
 import (
 	"encoding/json"
 	"net/http"
+	"regexp"
 	"strings"
 	"time"
 
@@ -14,6 +15,44 @@ import (
 	"github.com/kazi/delivery-platform/internal/middleware"
 	"github.com/kazi/delivery-platform/internal/shared/response"
 )
+
+var (
+	countryCodePattern  = regexp.MustCompile(`^[A-Z]{2}$`)
+	currencyCodePattern = regexp.MustCompile(`^[A-Z]{3}$`)
+	phoneCodePattern    = regexp.MustCompile(`^\+\d{1,4}$`)
+)
+
+// validateCountryInput applies the shared format checks for country create/update
+// payloads and returns a client-facing error message, or "" if everything that was
+// provided is well-formed. Empty optional fields are left for the caller's own
+// required-field checks (CreateCountry requires code+name; UpdateCountry is a
+// partial PATCH-like update where blank fields are simply left untouched).
+func validateCountryInput(in countryInput, codeRequired bool) string {
+	code := strings.ToUpper(strings.TrimSpace(in.Code))
+	if code != "" && !countryCodePattern.MatchString(code) {
+		return "code must be exactly 2 uppercase letters (ISO-3166-1 alpha-2), e.g. BD"
+	}
+	if codeRequired && code == "" {
+		return "code is required"
+	}
+	if cur := strings.ToUpper(strings.TrimSpace(in.CurrencyCode)); cur != "" && !currencyCodePattern.MatchString(cur) {
+		return "currency_code must be exactly 3 uppercase letters (ISO-4217), e.g. BDT"
+	}
+	if phone := strings.TrimSpace(in.PhoneCode); phone != "" && !phoneCodePattern.MatchString(phone) {
+		return "phone_code must look like +880 (a '+' followed by 1-4 digits)"
+	}
+	if len(in.TaxRules) > 0 {
+		var taxRules struct {
+			VatPct *float64 `json:"vat_pct"`
+		}
+		if err := json.Unmarshal(in.TaxRules, &taxRules); err == nil && taxRules.VatPct != nil {
+			if *taxRules.VatPct < 0 || *taxRules.VatPct > 100 {
+				return "tax_rules.vat_pct must be between 0 and 100"
+			}
+		}
+	}
+	return ""
+}
 
 // CountriesHandler serves the Super Admin "/admin/countries" CRUD endpoints —
 // the single place new markets are added/edited/toggled. Every write
@@ -149,10 +188,14 @@ func (h *CountriesHandler) CreateCountry(w http.ResponseWriter, r *http.Request)
 		response.Error(w, http.StatusBadRequest, "Invalid JSON payload")
 		return
 	}
+	if msg := validateCountryInput(in, true); msg != "" {
+		response.Error(w, http.StatusBadRequest, msg)
+		return
+	}
 	code := strings.ToUpper(strings.TrimSpace(in.Code))
 	name := strings.TrimSpace(in.Name)
-	if code == "" || len(code) > 3 || name == "" {
-		response.Error(w, http.StatusBadRequest, "code (<=3 chars) and name are required")
+	if name == "" {
+		response.Error(w, http.StatusBadRequest, "name is required")
 		return
 	}
 	distanceUnit := strings.TrimSpace(in.DistanceUnit)
@@ -214,6 +257,10 @@ func (h *CountriesHandler) UpdateCountry(w http.ResponseWriter, r *http.Request)
 	var in countryInput
 	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
 		response.Error(w, http.StatusBadRequest, "Invalid JSON payload")
+		return
+	}
+	if msg := validateCountryInput(in, false); msg != "" {
+		response.Error(w, http.StatusBadRequest, msg)
 		return
 	}
 

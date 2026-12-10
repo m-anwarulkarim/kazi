@@ -35,12 +35,17 @@ func (h *VerticalsTreeHandler) RegisterAdminRoutes(r chi.Router, authMw func(htt
 		p.Post("/verticals", h.CreateVertical)
 		p.Put("/verticals/{id}", h.UpdateVertical)
 		p.Delete("/verticals/{id}", h.DeleteVertical)
+		p.Post("/verticals/{id}/restore", h.RestoreVertical)
 
 		p.Post("/services", h.CreateService)
 		p.Put("/services/{id}", h.UpdateService)
 		p.Delete("/services/{id}", h.DeleteService)
+		p.Post("/services/{id}/restore", h.RestoreService)
 
 		p.Put("/country-services/{serviceId}", h.UpsertCountryService)
+
+		p.Get("/zones/{zoneId}/services", h.GetZoneServices)
+		p.Put("/zones/{zoneId}/services/{serviceId}", h.UpsertZoneService)
 	})
 }
 
@@ -53,6 +58,8 @@ type serviceNode struct {
 	Icon       *string         `json:"icon,omitempty"`
 	SortOrder  int             `json:"sort_order"`
 	IsActive   bool            `json:"is_active"`
+	Status     string          `json:"status"`
+	DeletedAt  *time.Time      `json:"deleted_at,omitempty"`
 	Config     json.RawMessage `json:"config,omitempty"`
 	// Per-country enablement — present only once a country context is resolved.
 	CountryServiceID *string         `json:"country_service_id,omitempty"`
@@ -69,6 +76,8 @@ type verticalNode struct {
 	Icon      *string         `json:"icon,omitempty"`
 	SortOrder int             `json:"sort_order"`
 	IsActive  bool            `json:"is_active"`
+	Status    string          `json:"status"`
+	DeletedAt *time.Time      `json:"deleted_at,omitempty"`
 	Config    json.RawMessage `json:"config,omitempty"`
 	Services  []serviceNode   `json:"services"`
 }
@@ -83,6 +92,13 @@ func (h *VerticalsTreeHandler) GetVerticalsTree(w http.ResponseWriter, r *http.R
 	if gc != nil && !gc.IsGlobal {
 		countryID = gc.CountryID
 	}
+	includeDeleted := r.URL.Query().Get("include_deleted") == "true"
+	deletedFilter := "WHERE deleted_at IS NULL"
+	serviceDeletedClause := "WHERE s.deleted_at IS NULL"
+	if includeDeleted {
+		deletedFilter = ""
+		serviceDeletedClause = ""
+	}
 
 	var verticals []struct {
 		ID        string          `gorm:"column:id"`
@@ -92,11 +108,13 @@ func (h *VerticalsTreeHandler) GetVerticalsTree(w http.ResponseWriter, r *http.R
 		Icon      *string         `gorm:"column:icon"`
 		SortOrder int             `gorm:"column:sort_order"`
 		IsActive  bool            `gorm:"column:is_active"`
+		Status    string          `gorm:"column:status"`
+		DeletedAt *time.Time      `gorm:"column:deleted_at"`
 		Config    json.RawMessage `gorm:"column:config"`
 	}
 	if err := h.db.WithContext(r.Context()).Raw(`
-		SELECT id, slug, name, name_bn, icon, sort_order, is_active, COALESCE(config,'{}'::jsonb) AS config
-		FROM verticals ORDER BY sort_order, name`).Scan(&verticals).Error; err != nil {
+		SELECT id, slug, name, name_bn, icon, sort_order, is_active, status, deleted_at, COALESCE(config,'{}'::jsonb) AS config
+		FROM verticals ` + deletedFilter + ` ORDER BY sort_order, name`).Scan(&verticals).Error; err != nil {
 		response.Error(w, http.StatusInternalServerError, "could not load verticals")
 		return
 	}
@@ -110,6 +128,8 @@ func (h *VerticalsTreeHandler) GetVerticalsTree(w http.ResponseWriter, r *http.R
 		Icon             *string         `gorm:"column:icon"`
 		SortOrder        int             `gorm:"column:sort_order"`
 		IsActive         bool            `gorm:"column:is_active"`
+		Status           string          `gorm:"column:status"`
+		DeletedAt        *time.Time      `gorm:"column:deleted_at"`
 		Config           json.RawMessage `gorm:"column:config"`
 		CountryServiceID *string         `gorm:"column:country_service_id"`
 		CountryEnabled   *bool           `gorm:"column:country_enabled"`
@@ -119,11 +139,13 @@ func (h *VerticalsTreeHandler) GetVerticalsTree(w http.ResponseWriter, r *http.R
 	if countryID != uuid.Nil {
 		if err := h.db.WithContext(r.Context()).Raw(`
 			SELECT s.id, s.vertical_id, s.slug, s.name, s.name_bn, s.icon, s.sort_order, s.is_active,
+			       s.status, s.deleted_at,
 			       COALESCE(s.config,'{}'::jsonb) AS config,
 			       cs.id AS country_service_id, cs.is_active AS country_enabled,
 			       cs.sort_order AS country_sort_order, COALESCE(cs.config,'{}'::jsonb) AS country_config
 			FROM services s
 			LEFT JOIN country_services cs ON cs.service_id = s.id AND cs.country_id = ?
+			`+serviceDeletedClause+`
 			ORDER BY s.sort_order, s.name`, countryID).Scan(&services).Error; err != nil {
 			response.Error(w, http.StatusInternalServerError, "could not load services")
 			return
@@ -131,8 +153,9 @@ func (h *VerticalsTreeHandler) GetVerticalsTree(w http.ResponseWriter, r *http.R
 	} else {
 		if err := h.db.WithContext(r.Context()).Raw(`
 			SELECT id, vertical_id, slug, name, name_bn, icon, sort_order, is_active,
+			       status, deleted_at,
 			       COALESCE(config,'{}'::jsonb) AS config
-			FROM services ORDER BY sort_order, name`).Scan(&services).Error; err != nil {
+			FROM services ` + deletedFilter + ` ORDER BY sort_order, name`).Scan(&services).Error; err != nil {
 			response.Error(w, http.StatusInternalServerError, "could not load services")
 			return
 		}
@@ -143,7 +166,7 @@ func (h *VerticalsTreeHandler) GetVerticalsTree(w http.ResponseWriter, r *http.R
 		node := serviceNode{
 			ID: s.ID, VerticalID: s.VerticalID, Slug: s.Slug, Name: s.Name,
 			NameBn: s.NameBn, Icon: s.Icon, SortOrder: s.SortOrder,
-			IsActive: s.IsActive, Config: s.Config,
+			IsActive: s.IsActive, Status: s.Status, DeletedAt: s.DeletedAt, Config: s.Config,
 			CountryServiceID: s.CountryServiceID,
 			CountryConfig:    s.CountryConfig,
 		}
@@ -167,7 +190,7 @@ func (h *VerticalsTreeHandler) GetVerticalsTree(w http.ResponseWriter, r *http.R
 	for _, v := range verticals {
 		out = append(out, verticalNode{
 			ID: v.ID, Slug: v.Slug, Name: v.Name, NameBn: v.NameBn, Icon: v.Icon,
-			SortOrder: v.SortOrder, IsActive: v.IsActive, Config: v.Config,
+			SortOrder: v.SortOrder, IsActive: v.IsActive, Status: v.Status, DeletedAt: v.DeletedAt, Config: v.Config,
 			Services: byVertical[v.ID],
 		})
 	}
@@ -181,7 +204,14 @@ type verticalInput struct {
 	Icon      *string         `json:"icon"`
 	SortOrder *int            `json:"sort_order"`
 	IsActive  *bool           `json:"is_active"`
+	Status    string          `json:"status"`
 	Config    json.RawMessage `json:"config"`
+}
+
+// validLifecycleStatus reports whether s is one of the three statuses the DB's
+// CHECK constraint on verticals/services/country_services/zone_services allows.
+func validLifecycleStatus(s string) bool {
+	return s == "active" || s == "inactive" || s == "suspended"
 }
 
 func (h *VerticalsTreeHandler) CreateVertical(w http.ResponseWriter, r *http.Request) {
@@ -201,14 +231,26 @@ func (h *VerticalsTreeHandler) CreateVertical(w http.ResponseWriter, r *http.Req
 	if in.IsActive != nil {
 		active = *in.IsActive
 	}
+	status := "active"
+	if !active {
+		status = "inactive"
+	}
+	if in.Status != "" {
+		if !validLifecycleStatus(in.Status) {
+			response.Error(w, http.StatusBadRequest, "status must be active, inactive, or suspended")
+			return
+		}
+		status = in.Status
+		active = status == "active"
+	}
 	cfg := in.Config
 	if len(cfg) == 0 {
 		cfg = json.RawMessage(`{}`)
 	}
 	if err := h.db.WithContext(r.Context()).Exec(`
-		INSERT INTO verticals (id, slug, name, name_bn, icon, sort_order, is_active, config, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?::jsonb, now(), now())`,
-		id, slug, name, in.NameBn, in.Icon, intOr(in.SortOrder, 0), active, string(cfg),
+		INSERT INTO verticals (id, slug, name, name_bn, icon, sort_order, is_active, status, config, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, now(), now())`,
+		id, slug, name, in.NameBn, in.Icon, intOr(in.SortOrder, 0), active, status, string(cfg),
 	).Error; err != nil {
 		response.Error(w, http.StatusInternalServerError, "could not create vertical: "+err.Error())
 		return
@@ -246,10 +288,18 @@ func (h *VerticalsTreeHandler) UpdateVertical(w http.ResponseWriter, r *http.Req
 	if in.IsActive != nil {
 		updates["is_active"] = *in.IsActive
 	}
+	if in.Status != "" {
+		if !validLifecycleStatus(in.Status) {
+			response.Error(w, http.StatusBadRequest, "status must be active, inactive, or suspended")
+			return
+		}
+		updates["status"] = in.Status
+		updates["is_active"] = in.Status == "active"
+	}
 	if len(in.Config) > 0 {
 		updates["config"] = gorm.Expr("?::jsonb", string(in.Config))
 	}
-	res := h.db.WithContext(r.Context()).Table("verticals").Where("id = ?", id).Updates(updates)
+	res := h.db.WithContext(r.Context()).Table("verticals").Where("id = ? AND deleted_at IS NULL", id).Updates(updates)
 	if res.Error != nil {
 		response.Error(w, http.StatusInternalServerError, res.Error.Error())
 		return
@@ -268,12 +318,14 @@ func (h *VerticalsTreeHandler) DeleteVertical(w http.ResponseWriter, r *http.Req
 		return
 	}
 	var serviceCount int64
-	_ = h.db.WithContext(r.Context()).Table("services").Where("vertical_id = ?", id).Count(&serviceCount).Error
+	_ = h.db.WithContext(r.Context()).Table("services").Where("vertical_id = ? AND deleted_at IS NULL", id).Count(&serviceCount).Error
 	if serviceCount > 0 {
 		response.Error(w, http.StatusBadRequest, "This vertical still has services under it — remove or move them first")
 		return
 	}
-	res := h.db.WithContext(r.Context()).Exec(`DELETE FROM verticals WHERE id = ?`, id)
+	res := h.db.WithContext(r.Context()).Exec(`
+		UPDATE verticals SET deleted_at = now(), is_active = false, status = 'inactive', updated_at = now()
+		WHERE id = ? AND deleted_at IS NULL`, id)
 	if res.Error != nil {
 		response.Error(w, http.StatusInternalServerError, res.Error.Error())
 		return
@@ -285,6 +337,27 @@ func (h *VerticalsTreeHandler) DeleteVertical(w http.ResponseWriter, r *http.Req
 	response.Success(w, http.StatusOK, "Vertical deleted", nil)
 }
 
+// RestoreVertical un-archives a soft-deleted vertical. Status/is_active stay at
+// whatever they were set to on delete (inactive/false) — the admin re-activates
+// it explicitly afterward via UpdateVertical.
+func (h *VerticalsTreeHandler) RestoreVertical(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid vertical ID")
+		return
+	}
+	res := h.db.WithContext(r.Context()).Exec(`UPDATE verticals SET deleted_at = NULL, updated_at = now() WHERE id = ? AND deleted_at IS NOT NULL`, id)
+	if res.Error != nil {
+		response.Error(w, http.StatusInternalServerError, res.Error.Error())
+		return
+	}
+	if res.RowsAffected == 0 {
+		response.Error(w, http.StatusNotFound, "Vertical not found or not deleted")
+		return
+	}
+	response.Success(w, http.StatusOK, "Vertical restored", nil)
+}
+
 type serviceInput struct {
 	VerticalID string          `json:"vertical_id"`
 	Slug       string          `json:"slug"`
@@ -293,6 +366,7 @@ type serviceInput struct {
 	Icon       *string         `json:"icon"`
 	SortOrder  *int            `json:"sort_order"`
 	IsActive   *bool           `json:"is_active"`
+	Status     string          `json:"status"`
 	Config     json.RawMessage `json:"config"`
 }
 
@@ -318,14 +392,26 @@ func (h *VerticalsTreeHandler) CreateService(w http.ResponseWriter, r *http.Requ
 	if in.IsActive != nil {
 		active = *in.IsActive
 	}
+	status := "active"
+	if !active {
+		status = "inactive"
+	}
+	if in.Status != "" {
+		if !validLifecycleStatus(in.Status) {
+			response.Error(w, http.StatusBadRequest, "status must be active, inactive, or suspended")
+			return
+		}
+		status = in.Status
+		active = status == "active"
+	}
 	cfg := in.Config
 	if len(cfg) == 0 {
 		cfg = json.RawMessage(`{}`)
 	}
 	if err := h.db.WithContext(r.Context()).Exec(`
-		INSERT INTO services (id, vertical_id, slug, name, name_bn, icon, sort_order, is_active, config, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, now(), now())`,
-		id, verticalID, slug, name, in.NameBn, in.Icon, intOr(in.SortOrder, 0), active, string(cfg),
+		INSERT INTO services (id, vertical_id, slug, name, name_bn, icon, sort_order, is_active, status, config, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, now(), now())`,
+		id, verticalID, slug, name, in.NameBn, in.Icon, intOr(in.SortOrder, 0), active, status, string(cfg),
 	).Error; err != nil {
 		response.Error(w, http.StatusInternalServerError, "could not create service: "+err.Error())
 		return
@@ -368,10 +454,18 @@ func (h *VerticalsTreeHandler) UpdateService(w http.ResponseWriter, r *http.Requ
 	if in.IsActive != nil {
 		updates["is_active"] = *in.IsActive
 	}
+	if in.Status != "" {
+		if !validLifecycleStatus(in.Status) {
+			response.Error(w, http.StatusBadRequest, "status must be active, inactive, or suspended")
+			return
+		}
+		updates["status"] = in.Status
+		updates["is_active"] = in.Status == "active"
+	}
 	if len(in.Config) > 0 {
 		updates["config"] = gorm.Expr("?::jsonb", string(in.Config))
 	}
-	res := h.db.WithContext(r.Context()).Table("services").Where("id = ?", id).Updates(updates)
+	res := h.db.WithContext(r.Context()).Table("services").Where("id = ? AND deleted_at IS NULL", id).Updates(updates)
 	if res.Error != nil {
 		response.Error(w, http.StatusInternalServerError, res.Error.Error())
 		return
@@ -395,7 +489,9 @@ func (h *VerticalsTreeHandler) DeleteService(w http.ResponseWriter, r *http.Requ
 		response.Error(w, http.StatusBadRequest, "Stores are still using this service — reassign them first")
 		return
 	}
-	res := h.db.WithContext(r.Context()).Exec(`DELETE FROM services WHERE id = ?`, id)
+	res := h.db.WithContext(r.Context()).Exec(`
+		UPDATE services SET deleted_at = now(), is_active = false, status = 'inactive', updated_at = now()
+		WHERE id = ? AND deleted_at IS NULL`, id)
 	if res.Error != nil {
 		response.Error(w, http.StatusInternalServerError, res.Error.Error())
 		return
@@ -405,6 +501,26 @@ func (h *VerticalsTreeHandler) DeleteService(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	response.Success(w, http.StatusOK, "Service deleted", nil)
+}
+
+// RestoreService un-archives a soft-deleted service; status/is_active stay
+// inactive/false until the admin explicitly re-activates it.
+func (h *VerticalsTreeHandler) RestoreService(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid service ID")
+		return
+	}
+	res := h.db.WithContext(r.Context()).Exec(`UPDATE services SET deleted_at = NULL, updated_at = now() WHERE id = ? AND deleted_at IS NOT NULL`, id)
+	if res.Error != nil {
+		response.Error(w, http.StatusInternalServerError, res.Error.Error())
+		return
+	}
+	if res.RowsAffected == 0 {
+		response.Error(w, http.StatusNotFound, "Service not found or not deleted")
+		return
+	}
+	response.Success(w, http.StatusOK, "Service restored", nil)
 }
 
 // UpsertCountryService enables/configures one Service for one Country —
@@ -419,6 +535,7 @@ func (h *VerticalsTreeHandler) UpsertCountryService(w http.ResponseWriter, r *ht
 	var in struct {
 		CountryID string          `json:"country_id"`
 		IsActive  *bool           `json:"is_active"`
+		Status    string          `json:"status"`
 		SortOrder *int            `json:"sort_order"`
 		Config    json.RawMessage `json:"config"`
 	}
@@ -444,6 +561,18 @@ func (h *VerticalsTreeHandler) UpsertCountryService(w http.ResponseWriter, r *ht
 	if in.IsActive != nil {
 		active = *in.IsActive
 	}
+	status := "active"
+	if !active {
+		status = "inactive"
+	}
+	if in.Status != "" {
+		if !validLifecycleStatus(in.Status) {
+			response.Error(w, http.StatusBadRequest, "status must be active, inactive, or suspended")
+			return
+		}
+		status = in.Status
+		active = status == "active"
+	}
 	sortOrder := 0
 	if in.SortOrder != nil {
 		sortOrder = *in.SortOrder
@@ -454,20 +583,21 @@ func (h *VerticalsTreeHandler) UpsertCountryService(w http.ResponseWriter, r *ht
 	}
 
 	if err := h.db.WithContext(r.Context()).Exec(`
-		INSERT INTO country_services (id, country_id, service_id, is_active, sort_order, config, created_at, updated_at)
-		VALUES (gen_random_uuid(), ?, ?, ?, ?, ?::jsonb, now(), now())
+		INSERT INTO country_services (id, country_id, service_id, is_active, status, sort_order, config, created_at, updated_at)
+		VALUES (gen_random_uuid(), ?, ?, ?, ?, ?, ?::jsonb, now(), now())
 		ON CONFLICT (country_id, service_id) DO UPDATE SET
 			is_active = EXCLUDED.is_active,
+			status = EXCLUDED.status,
 			sort_order = EXCLUDED.sort_order,
 			config = EXCLUDED.config,
 			updated_at = now()`,
-		countryID, serviceID, active, sortOrder, string(cfg),
+		countryID, serviceID, active, status, sortOrder, string(cfg),
 	).Error; err != nil {
 		response.Error(w, http.StatusInternalServerError, "could not save country-service: "+err.Error())
 		return
 	}
 	response.Success(w, http.StatusOK, "Country service saved", map[string]any{
-		"country_id": countryID, "service_id": serviceID, "is_active": active, "sort_order": sortOrder,
+		"country_id": countryID, "service_id": serviceID, "is_active": active, "status": status, "sort_order": sortOrder,
 	})
 }
 
@@ -476,4 +606,134 @@ func intOr(v *int, def int) int {
 		return *v
 	}
 	return def
+}
+
+type zoneServiceOut struct {
+	ServiceID       string          `json:"service_id"`
+	Slug            string          `json:"slug"`
+	Name            string          `json:"name"`
+	Icon            *string         `json:"icon,omitempty"`
+	InheritedActive bool            `json:"inherited_active"`
+	ZoneServiceID   *string         `json:"zone_service_id,omitempty"`
+	Status          *string         `json:"status,omitempty"`
+	IsActive        *bool           `json:"is_active,omitempty"`
+	Config          json.RawMessage `json:"config,omitempty"`
+}
+
+// GetZoneServices lists every service enabled for the Zone's own country
+// (same enablement the public /services/tree would show), each annotated
+// with its explicit zone_services override, if any — null means "inherits
+// the country-level is_active".
+func (h *VerticalsTreeHandler) GetZoneServices(w http.ResponseWriter, r *http.Request) {
+	zoneID, err := uuid.Parse(chi.URLParam(r, "zoneId"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid zone ID")
+		return
+	}
+	var countryID *string
+	if err := h.db.WithContext(r.Context()).Raw(`SELECT country_id FROM zones WHERE id = ?`, zoneID).Scan(&countryID).Error; err != nil {
+		response.Error(w, http.StatusInternalServerError, "could not resolve zone")
+		return
+	}
+	if countryID == nil || *countryID == "" {
+		response.Error(w, http.StatusBadRequest, "Zone has no resolved country")
+		return
+	}
+
+	var rows []struct {
+		ServiceID       string          `gorm:"column:service_id"`
+		Slug            string          `gorm:"column:slug"`
+		Name            string          `gorm:"column:name"`
+		Icon            *string         `gorm:"column:icon"`
+		InheritedActive bool            `gorm:"column:inherited_active"`
+		ZoneServiceID   *string         `gorm:"column:zone_service_id"`
+		Status          *string         `gorm:"column:status"`
+		IsActive        *bool           `gorm:"column:is_active"`
+		Config          json.RawMessage `gorm:"column:config"`
+	}
+	if err := h.db.WithContext(r.Context()).Raw(`
+		SELECT s.id AS service_id, s.slug, s.name, s.icon,
+		       cs.is_active AS inherited_active,
+		       zs.id AS zone_service_id, zs.status, zs.is_active, COALESCE(zs.config, '{}'::jsonb) AS config
+		FROM services s
+		JOIN country_services cs ON cs.service_id = s.id AND cs.country_id = ? AND cs.deleted_at IS NULL
+		LEFT JOIN zone_services zs ON zs.service_id = s.id AND zs.zone_id = ? AND zs.deleted_at IS NULL
+		WHERE s.deleted_at IS NULL AND s.status = 'active' AND cs.status = 'active'
+		ORDER BY s.sort_order, s.name`, *countryID, zoneID).Scan(&rows).Error; err != nil {
+		response.Error(w, http.StatusInternalServerError, "could not load zone services")
+		return
+	}
+
+	out := make([]zoneServiceOut, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, zoneServiceOut{
+			ServiceID: row.ServiceID, Slug: row.Slug, Name: row.Name, Icon: row.Icon,
+			InheritedActive: row.InheritedActive, ZoneServiceID: row.ZoneServiceID,
+			Status: row.Status, IsActive: row.IsActive, Config: row.Config,
+		})
+	}
+	response.Success(w, http.StatusOK, "Zone services", out)
+}
+
+// UpsertZoneService sets (or clears back to inherited, when status/is_active
+// are omitted and no row exists yet) a Zone-specific override for one Service.
+func (h *VerticalsTreeHandler) UpsertZoneService(w http.ResponseWriter, r *http.Request) {
+	zoneID, err := uuid.Parse(chi.URLParam(r, "zoneId"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid zone ID")
+		return
+	}
+	serviceID, err := uuid.Parse(chi.URLParam(r, "serviceId"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid service ID")
+		return
+	}
+	var in struct {
+		IsActive *bool           `json:"is_active"`
+		Status   string          `json:"status"`
+		Config   json.RawMessage `json:"config"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid JSON payload")
+		return
+	}
+
+	active := true
+	if in.IsActive != nil {
+		active = *in.IsActive
+	}
+	status := "active"
+	if !active {
+		status = "inactive"
+	}
+	if in.Status != "" {
+		if !validLifecycleStatus(in.Status) {
+			response.Error(w, http.StatusBadRequest, "status must be active, inactive, or suspended")
+			return
+		}
+		status = in.Status
+		active = status == "active"
+	}
+	cfg := in.Config
+	if len(cfg) == 0 {
+		cfg = json.RawMessage(`{}`)
+	}
+
+	if err := h.db.WithContext(r.Context()).Exec(`
+		INSERT INTO zone_services (id, zone_id, service_id, is_active, status, config, created_at, updated_at)
+		VALUES (gen_random_uuid(), ?, ?, ?, ?, ?::jsonb, now(), now())
+		ON CONFLICT (zone_id, service_id) DO UPDATE SET
+			is_active = EXCLUDED.is_active,
+			status = EXCLUDED.status,
+			config = EXCLUDED.config,
+			deleted_at = NULL,
+			updated_at = now()`,
+		zoneID, serviceID, active, status, string(cfg),
+	).Error; err != nil {
+		response.Error(w, http.StatusInternalServerError, "could not save zone service: "+err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Zone service saved", map[string]any{
+		"zone_id": zoneID, "service_id": serviceID, "is_active": active, "status": status,
+	})
 }

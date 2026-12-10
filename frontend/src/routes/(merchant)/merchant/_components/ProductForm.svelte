@@ -395,6 +395,20 @@
 		}
 	}
 
+	// Product-level VAT% override: 'inherit' sends null (store's VAT setting applies), 'exempt'
+	// sends 0, 'custom' sends the typed %. Tracked separately from form.vat_rate_override so
+	// typing "0" in the custom field doesn't silently flip the mode to Exempt.
+	let productVatMode = $state<'inherit' | 'exempt' | 'custom'>(
+		untrack(() => (initial.vat_rate_override == null ? 'inherit' : initial.vat_rate_override === 0 ? 'exempt' : 'custom'))
+	);
+	let productVatCustomValue = $state<number | null>(
+		untrack(() => (initial.vat_rate_override && initial.vat_rate_override !== 0 ? initial.vat_rate_override : null))
+	);
+	$effect(() => {
+		form.vat_rate_override =
+			productVatMode === 'inherit' ? null : productVatMode === 'exempt' ? 0 : productVatCustomValue ?? 0;
+	});
+
 	const inputCls = 'w-full h-10 px-3 rounded-xl border border-slate-200 text-sm bg-white focus:border-[#5B4DFF] focus:outline-none';
 	const labelCls = 'text-xs font-bold text-slate-700 block mb-1';
 	const currCode = $derived(country.current.currency || 'BDT');
@@ -838,6 +852,56 @@
 					<label for="pf-origin" class={labelCls}>{t('ui_country_of_origin_optional')}</label>
 					<CountrySelect id="pf-origin" bind:value={form.country_of_origin} placeholder={t('ui_not_specified')} clearLabel={t('ui_not_specified_2')} />
 				</div>
+			</div>
+
+			<!-- Product VAT Override -->
+			<div class="pt-2 border-t border-slate-100">
+				<span class={labelCls}>Product VAT Override</span>
+				<div class="flex flex-wrap gap-1.5">
+					<button
+						type="button"
+						onclick={() => (productVatMode = 'inherit')}
+						class="px-2.5 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer {productVatMode === 'inherit'
+							? 'bg-[#5B4DFF] text-white border-[#5B4DFF]'
+							: 'bg-slate-50 text-slate-600 border-slate-200 hover:border-slate-300'}"
+					>
+						Inherit Store VAT
+					</button>
+					<button
+						type="button"
+						onclick={() => (productVatMode = 'exempt')}
+						class="px-2.5 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer {productVatMode === 'exempt'
+							? 'bg-[#5B4DFF] text-white border-[#5B4DFF]'
+							: 'bg-slate-50 text-slate-600 border-slate-200 hover:border-slate-300'}"
+					>
+						0% (Exempt)
+					</button>
+					<button
+						type="button"
+						onclick={() => (productVatMode = 'custom')}
+						class="px-2.5 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer {productVatMode === 'custom'
+							? 'bg-[#5B4DFF] text-white border-[#5B4DFF]'
+							: 'bg-slate-50 text-slate-600 border-slate-200 hover:border-slate-300'}"
+					>
+						Custom %
+					</button>
+				</div>
+				{#if productVatMode === 'custom'}
+					<input
+						id="pf-vat-custom"
+						type="number"
+						min="0"
+						max="100"
+						step="0.01"
+						inputmode="decimal"
+						bind:value={productVatCustomValue}
+						placeholder="e.g. 20"
+						class="{inputCls} mt-2 font-mono max-w-[10rem]"
+					/>
+				{/if}
+				<p class="text-[11px] text-slate-400 mt-1.5">
+					Overrides the store's VAT rate for this item only. "Inherit" falls back to the store (then country) default.
+				</p>
 			</div>
 		</section>
 

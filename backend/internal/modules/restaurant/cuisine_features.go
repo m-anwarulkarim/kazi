@@ -761,14 +761,30 @@ func (h *RestaurantHandler) UpdateMyCuisines(w http.ResponseWriter, r *http.Requ
 		response.Error(w, http.StatusForbidden, restoFixMsgMerchantNotFound)
 		return
 	}
+	db := h.service.GetDB()
+	ctx := r.Context()
+	var foodServiceCount int64
+	_ = db.WithContext(ctx).Table("merchant_services ms").
+		Joins("JOIN services s ON s.id = ms.service_id").
+		Joins("JOIN verticals v ON v.id = s.vertical_id").
+		Where("ms.merchant_id = ? AND v.slug = ?", mid, "food_delivery").
+		Count(&foodServiceCount).Error
+	if foodServiceCount == 0 {
+		var legacyFoodCount int64
+		_ = db.WithContext(ctx).Table("merchants").
+			Where("id = ? AND business_type IN ?", mid, []string{"restaurant", "cloud_kitchen", "bakery", "cafe"}).
+			Count(&legacyFoodCount).Error
+		if legacyFoodCount == 0 {
+			response.Error(w, http.StatusBadRequest, "Cuisines are only applicable to food stores")
+			return
+		}
+	}
 	var req UpdateMyCuisinesRequest
 	if err := validator.DecodeAndValidate(r.Body, &req); err != nil {
 		response.Error(w, http.StatusBadRequest, err.Error())
 		return
 	}
 
-	db := h.service.GetDB()
-	ctx := r.Context()
 	if err := db.WithContext(ctx).Exec("DELETE FROM merchant_category_map WHERE merchant_id = ?", mid).Error; err != nil {
 		restoFixFail(w, "UpdateMyCuisines clear", err, http.StatusInternalServerError)
 		return

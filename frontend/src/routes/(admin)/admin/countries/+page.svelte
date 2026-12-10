@@ -3,6 +3,7 @@
 	import { api } from '$lib/api';
 	import { country, type CountryConfig } from '$lib/stores/country.svelte';
 	import { i18n, t } from '$lib/i18n/index.svelte.js';
+	import { ISO_COUNTRIES, countryCodeToFlag, findIsoCountry, VALID_ISO_CURRENCIES } from '$lib/config/iso-countries';
 	import * as Dialog from '$lib/components/ui/dialog/index.js';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
@@ -64,6 +65,51 @@
 	let fDefaultLocale = $state('en');
 	let fTimezone = $state('UTC');
 	let fIsActive = $state(true);
+	let quickFillCode = $state('');
+	let confirmedMismatchKey = $state('');
+
+	let currencyCodeTrimmed = $derived(fCurrencyCode.trim().toUpperCase());
+	let currencyFormatValid = $derived(currencyCodeTrimmed === '' || /^[A-Z]{3}$/.test(currencyCodeTrimmed));
+	let currencyIsKnownIso = $derived(currencyCodeTrimmed === '' || VALID_ISO_CURRENCIES.has(currencyCodeTrimmed));
+	let standardCountryForCode = $derived(findIsoCountry(fCode));
+	let currencyMismatchesStandard = $derived(
+		currencyFormatValid &&
+			currencyIsKnownIso &&
+			currencyCodeTrimmed !== '' &&
+			standardCountryForCode != null &&
+			currencyCodeTrimmed !== standardCountryForCode.currency_code
+	);
+	let mismatchKey = $derived(`${fCode.trim().toUpperCase()}|${currencyCodeTrimmed}`);
+	let mismatchConfirmed = $derived(confirmedMismatchKey === mismatchKey);
+	let phoneCodeValid = $derived(fPhoneCode.trim() === '' || /^\+\d{1,4}$/.test(fPhoneCode.trim()));
+	let vatPctValid = $derived(fVatPct == null || (fVatPct >= 0 && fVatPct <= 100));
+
+	function applyQuickFill(code: string) {
+		const iso = findIsoCountry(code);
+		if (!iso) return;
+		fCode = iso.code;
+		fName = iso.name;
+		fCurrencyCode = iso.currency_code;
+		fCurrencySymbol = iso.currency_symbol;
+		fPhoneCode = iso.phone_code;
+		fDistanceUnit = iso.distance_unit;
+		fDefaultLat = iso.default_lat;
+		fDefaultLng = iso.default_lng;
+		fDefaultLocale = iso.default_locale;
+		fTimezone = iso.timezone;
+		fTaxLabel = iso.tax_label;
+		fVatPct = iso.default_vat_pct;
+		confirmedMismatchKey = '';
+	}
+
+	function onCodeInput() {
+		if (editing) return;
+		const code = fCode.trim().toUpperCase();
+		if (/^[A-Z]{2}$/.test(code) && findIsoCountry(code)) {
+			quickFillCode = code;
+			applyQuickFill(code);
+		}
+	}
 
 	async function load() {
 		loading = true;
@@ -98,6 +144,8 @@
 		fDefaultLocale = 'en';
 		fTimezone = 'UTC';
 		fIsActive = true;
+		quickFillCode = '';
+		confirmedMismatchKey = '';
 	}
 
 	function openCreate() {
@@ -122,12 +170,37 @@
 		fDefaultLocale = row.default_locale || 'en';
 		fTimezone = row.timezone || 'UTC';
 		fIsActive = row.is_active;
+		quickFillCode = '';
+		confirmedMismatchKey = '';
 		modalOpen = true;
 	}
 
 	async function save() {
 		if (!fCode.trim() || !fName.trim()) {
 			toast.error(t('ui_code_and_name_are_required') || 'Code and name are required');
+			return;
+		}
+		if (!currencyFormatValid || !currencyIsKnownIso) {
+			toast.error(
+				t('ui_invalid_currency_code') ||
+					`"${fCurrencyCode.trim().toUpperCase()}" is not a recognized ISO-4217 currency code.`
+			);
+			return;
+		}
+		if (!phoneCodeValid) {
+			toast.error(t('ui_invalid_phone_code') || 'Phone dial code must look like +880 (1-4 digits after +).');
+			return;
+		}
+		if (!vatPctValid) {
+			toast.error(t('ui_invalid_vat_pct') || 'Tax rate must be between 0 and 100.');
+			return;
+		}
+		if (currencyMismatchesStandard && !mismatchConfirmed) {
+			toast.warning(
+				t('ui_confirm_currency_mismatch') ||
+					`${currencyCodeTrimmed} is unusual for ${fCode.trim().toUpperCase()} — click Save again to confirm.`
+			);
+			confirmedMismatchKey = mismatchKey;
 			return;
 		}
 		saving = true;
@@ -229,7 +302,10 @@
 							{#each rows as row (row.id)}
 								<tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
 									<td class="px-4 py-2.5">
-										<div class="font-bold text-slate-900 dark:text-white">{row.code}</div>
+										<div class="font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+											<span class="text-base leading-none">{countryCodeToFlag(row.code)}</span>
+											{row.code}
+										</div>
 										<div class="text-slate-500 dark:text-slate-400">{row.name}</div>
 									</td>
 									<td class="px-4 py-2.5">
@@ -289,15 +365,35 @@
 <Dialog.Root bind:open={modalOpen}>
 	<Dialog.Content class="max-w-xl">
 		<Dialog.Header>
-			<Dialog.Title>
+			<Dialog.Title class="flex items-center gap-2">
+				{#if fCode.trim().length === 2}
+					<span class="text-base leading-none">{countryCodeToFlag(fCode)}</span>
+				{/if}
 				{editing ? (t('ui_edit_country') || 'Edit Country') : (t('ui_add_country') || 'Add Country')}
 			</Dialog.Title>
 		</Dialog.Header>
 
+		<div class="space-y-1 py-1">
+			<Label class="text-xs">{t('ui_quick_fill_country') || 'Quick Fill from Standard Country'}</Label>
+			<select
+				bind:value={quickFillCode}
+				onchange={() => quickFillCode && applyQuickFill(quickFillCode)}
+				class="h-9 w-full px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-bold"
+			>
+				<option value="">{t('ui_select_country') || '— Select a country —'}</option>
+				{#each ISO_COUNTRIES as iso (iso.code)}
+					<option value={iso.code}>{iso.flag} {iso.name} ({iso.code})</option>
+				{/each}
+			</select>
+			<p class="text-[11px] text-slate-400 dark:text-slate-500">
+				{t('ui_quick_fill_note') || 'Auto-fills every field below — still editable afterwards.'}
+			</p>
+		</div>
+
 		<div class="grid grid-cols-2 gap-3 py-2">
 			<div class="space-y-1">
 				<Label class="text-xs">{t('ui_country_code') || 'Code (ISO)'}</Label>
-				<Input bind:value={fCode} maxlength={3} placeholder="BD" class="uppercase" />
+				<Input bind:value={fCode} maxlength={2} placeholder="BD" class="uppercase" oninput={onCodeInput} />
 			</div>
 			<div class="space-y-1">
 				<Label class="text-xs">{t('ui_country_name') || 'Name'}</Label>
@@ -306,6 +402,22 @@
 			<div class="space-y-1">
 				<Label class="text-xs">{t('ui_currency_code') || 'Currency code'}</Label>
 				<Input bind:value={fCurrencyCode} maxlength={3} placeholder="BDT" class="uppercase" />
+				{#if currencyCodeTrimmed !== '' && (!currencyFormatValid || !currencyIsKnownIso)}
+					<p class="text-[11px] font-semibold text-red-600 dark:text-red-400">
+						{currencyCodeTrimmed} {t('ui_not_recognized_iso_currency') || 'is not a recognized ISO-4217 currency code.'}
+						{#if standardCountryForCode}
+							{t('ui_did_you_mean') || 'Did you mean'} {standardCountryForCode.currency_code}?
+						{/if}
+					</p>
+				{:else if currencyMismatchesStandard}
+					<p class="text-[11px] font-semibold text-amber-600 dark:text-amber-400">
+						{currencyCodeTrimmed} {t('ui_unusual_for_country') || 'is unusual for'} {fCode.trim().toUpperCase()}
+						{t('ui_standard_is') || '— standard is'} {standardCountryForCode?.currency_code}.
+						{mismatchConfirmed
+							? t('ui_confirmed_will_save') || 'Confirmed — click Save to proceed.'
+							: t('ui_click_save_to_confirm') || 'Click Save again to confirm.'}
+					</p>
+				{/if}
 			</div>
 			<div class="space-y-1">
 				<Label class="text-xs">{t('ui_currency_symbol') || 'Currency symbol'}</Label>
@@ -314,6 +426,11 @@
 			<div class="space-y-1">
 				<Label class="text-xs">{t('ui_phone_code') || 'Phone dial code'}</Label>
 				<Input bind:value={fPhoneCode} placeholder="+880" />
+				{#if !phoneCodeValid}
+					<p class="text-[11px] font-semibold text-red-600 dark:text-red-400">
+						{t('ui_invalid_phone_code') || 'Must look like +880 (1-4 digits after +).'}
+					</p>
+				{/if}
 			</div>
 			<div class="space-y-1">
 				<Label class="text-xs">{t('ui_distance_unit') || 'Distance unit'}</Label>
@@ -328,6 +445,11 @@
 			<div class="space-y-1">
 				<Label class="text-xs">{t('ui_vat_percent') || 'Tax rate (%)'}</Label>
 				<Input type="number" bind:value={fVatPct} placeholder="5" />
+				{#if !vatPctValid}
+					<p class="text-[11px] font-semibold text-red-600 dark:text-red-400">
+						{t('ui_invalid_vat_pct') || 'Tax rate must be between 0 and 100.'}
+					</p>
+				{/if}
 			</div>
 			<div class="space-y-1">
 				<Label class="text-xs">{t('ui_tax_label') || 'Tax label'}</Label>
@@ -368,13 +490,18 @@
 				<X class="h-3.5 w-3.5 mr-1" />
 				{t('ui_cancel') || 'Cancel'}
 			</Button>
-			<Button size="sm" onclick={save} disabled={saving} class="bg-[#5B4DFF] hover:bg-[#4838F5] text-white">
+			<Button
+				size="sm"
+				onclick={save}
+				disabled={saving || (!currencyMismatchesStandard && (!currencyFormatValid || !currencyIsKnownIso || !phoneCodeValid || !vatPctValid))}
+				class="bg-[#5B4DFF] hover:bg-[#4838F5] text-white"
+			>
 				{#if saving}
 					<Loader2 class="h-3.5 w-3.5 mr-1 animate-spin" />
 				{:else}
 					<Check class="h-3.5 w-3.5 mr-1" />
 				{/if}
-				{t('ui_save') || 'Save'}
+				{currencyMismatchesStandard && !mismatchConfirmed ? (t('ui_confirm_and_save') || 'Confirm & Save') : (t('ui_save') || 'Save')}
 			</Button>
 		</Dialog.Footer>
 	</Dialog.Content>

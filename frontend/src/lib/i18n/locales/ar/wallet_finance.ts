@@ -61,6 +61,8 @@ const walletFinance: Partial<Record<WalletFinanceKeys, string>> = {
 	utility_bill_payment_kazi_wallet: "دفع فواتير الخدمات | محفظة KAZI",
 	utility_bill_payment_recharge: "دفع فواتير الخدمات والشحن",
 	visa_mastercard_nagad_rocket_etc_you_choose_on_the: "Visa وMastercard وNagad وRocket وغيرها — تختارها في صفحة SSLCommerz",
+	wallet_closed_loop_notice_title: "دفع الفواتير غير متاح من محفظتك الأساسية",
+	wallet_closed_loop_notice_body: "تعمل محفظتك الأساسية بنظام الحلقة المغلقة: يمكن استخدام الأموال فقط لعمليات الشراء داخل منصة KAZI أو سحبها إلى حسابك المرتبط والموثّق. دفع فواتير الجهات الخارجية معطّل حالياً.",
 	water_bill: "فاتورة المياه",
 	you_are_taken_to_the_bkash_payment_page: "سيتم توجيهك إلى صفحة الدفع عبر bKash",
 	you_cannot_send_money_to_yourself: "لا يمكنك إرسال الأموال إلى نفسك",

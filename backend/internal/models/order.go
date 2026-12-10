@@ -54,6 +54,12 @@ type Order struct {
 	EstimatedDeliveryTime *int `json:"estimated_delivery_time,omitempty"`
 	ActualDeliveryTime    *int `json:"actual_delivery_time,omitempty"`
 
+	// InternalPrepTimeMins is the merchant's internal kitchen/rider-dispatch SLA reference (from
+	// merchants.avg_prep_time_mins at order time) — json:"-" because it must never reach the
+	// customer-facing order payload; EstimatedPrepTime above is what customers see.
+	InternalPrepTimeMins *int       `gorm:"column:internal_prep_time_mins" json:"-"`
+	DispatchedAt         *time.Time `gorm:"column:dispatched_at" json:"dispatched_at,omitempty"`
+
 	ETAExtendedMinutes  *int       `gorm:"column:eta_extended_minutes;default:0" json:"eta_extended_minutes,omitempty"`
 	ETAExtensionReason  *string    `gorm:"column:eta_extension_reason;type:text" json:"eta_extension_reason,omitempty"`
 	AdminETAOverride    *time.Time `gorm:"column:admin_eta_override" json:"admin_eta_override,omitempty"`
@@ -115,7 +121,11 @@ type OrderItem struct {
 	SelectedAddons      JSON      `gorm:"type:jsonb" json:"selected_addons,omitempty"`
 	Status              string    `gorm:"size:20;default:'pending'" json:"status"`
 	SubstitutionNote    *string   `gorm:"type:text" json:"substitution_note,omitempty"`
-	CreatedAt           time.Time `gorm:"default:now()" json:"created_at"`
+	// Immutable per-line tax snapshot: the VAT% actually applied and the resulting tax amount
+	// (paisa/pence/cents), frozen at order-creation time for permanent compliance records.
+	VATRate   float64   `gorm:"column:vat_rate;type:numeric(5,2);default:0" json:"vat_rate"`
+	TaxAmount int64     `gorm:"column:tax_amount;default:0" json:"tax_amount"`
+	CreatedAt time.Time `gorm:"default:now()" json:"created_at"`
 }
 
 func (OrderItem) TableName() string { return "order_items" }

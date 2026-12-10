@@ -1,6 +1,33 @@
 package restaurant
 
-import "github.com/google/uuid"
+import (
+	"encoding/json"
+
+	"github.com/google/uuid"
+)
+
+// NullableFloat distinguishes "field omitted" (Set=false, leave untouched) from "field explicitly
+// null" (Set=true, Value=nil, clear to NULL/inherit) from "field explicitly a number" (Set=true,
+// Value=&n) — a plain *float64 cannot tell the first two apart, which matters for VAT% overrides
+// where null means "inherit the country default" and 0 is a real, distinct value ("Exempt").
+type NullableFloat struct {
+	Value *float64
+	Set   bool
+}
+
+func (n *NullableFloat) UnmarshalJSON(data []byte) error {
+	n.Set = true
+	if string(data) == "null" {
+		n.Value = nil
+		return nil
+	}
+	var f float64
+	if err := json.Unmarshal(data, &f); err != nil {
+		return err
+	}
+	n.Value = &f
+	return nil
+}
 
 type CreateRestaurantRequest struct {
 	Name           string    `json:"name" validate:"required,min=2,max=150"`
@@ -36,6 +63,22 @@ type UpdateRestaurantRequest struct {
 	AutoPrintFormat  *string  `json:"auto_print_format,omitempty"`
 	AutoPrintCopies  *int     `json:"auto_print_copies,omitempty"`
 	IsFeatured       *bool    `json:"is_featured,omitempty"` // admin only
+
+	// Internal-only rider dispatch timing (never shown to customers) and the customer-facing ETA
+	// baseline. Minutes; 0 clears, following the same convention as AvgPrepTime above.
+	AvgPrepTimeMins          *int `json:"avg_prep_time_mins,omitempty"`
+	CustomerDeliveryTimeMins *int `json:"customer_delivery_time_mins,omitempty"`
+
+	// Delivery radius & per-mile/km pricing (Part 3 Task 1). Amounts are minor currency units
+	// (paisa/pence/cents); the frontend converts from the major-unit input before sending.
+	FreeDeliveryRadius   *float64 `json:"free_delivery_radius,omitempty"`
+	FreeDeliveryMinOrder *int64   `json:"free_delivery_min_order,omitempty"`
+	ExtraPerMileCharge   *int64   `json:"extra_per_mile_charge,omitempty"`
+	MaxDeliveryRadius    *float64 `json:"max_delivery_radius,omitempty"`
+
+	// Store-level VAT% override (Part 3 Task 2): omitted = untouched, null = inherit the country
+	// default, 0 = explicit Exempt. See NullableFloat.
+	VATRateOverride NullableFloat `json:"vat_rate_override"`
 }
 
 type CreateCategoryRequest struct {
@@ -117,7 +160,7 @@ type CreateProductRequest struct {
 	TrackStock     bool       `json:"track_stock,omitempty"`
 	DietaryTags    []string   `json:"dietary_tags,omitempty"`
 	// optional ISO country code of origin, e.g. "BD"
-	CountryOfOrigin *string               `json:"country_of_origin,omitempty"`
+	CountryOfOrigin *string                     `json:"country_of_origin,omitempty"`
 	SortOrder       int                         `json:"sort_order,omitempty"`
 	Variants        []ProductVariantInput       `json:"variants,omitempty"`
 	Addons          []ProductAddonInput         `json:"addons,omitempty"`
@@ -149,11 +192,15 @@ type UpdateProductRequest struct {
 	StockQty       *int       `json:"stock_quantity,omitempty"`
 	DietaryTags    []string   `json:"dietary_tags,omitempty"`
 	// optional ISO country code of origin; an empty string clears it
-	CountryOfOrigin *string                `json:"country_of_origin,omitempty"`
+	CountryOfOrigin *string                      `json:"country_of_origin,omitempty"`
 	IsAvailable     *bool                        `json:"is_available,omitempty"`
 	Variants        *[]ProductVariantInput       `json:"variants,omitempty"`
 	Addons          *[]ProductAddonInput         `json:"addons,omitempty"`
 	ModifierGroups  *[]ProductModifierGroupInput `json:"modifier_groups,omitempty"`
+
+	// Product-level VAT% override (Part 3 Task 2): omitted = untouched, null = inherit the store or
+	// country default, 0 = explicit Exempt. See NullableFloat.
+	VATRateOverride NullableFloat `json:"vat_rate_override"`
 }
 
 type LinkCategoryRequest struct {

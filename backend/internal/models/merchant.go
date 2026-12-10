@@ -39,16 +39,33 @@ type Merchant struct {
 	PrepTimeAvg           *int       `json:"prep_time_avg,omitempty"`
 	ManualDeliveryTimeMin *int       `gorm:"column:manual_delivery_time_min" json:"manual_delivery_time_min,omitempty"`
 	ManualDeliveryTimeMax *int       `gorm:"column:manual_delivery_time_max" json:"manual_delivery_time_max,omitempty"`
-	AutoAcceptOrders      bool       `gorm:"default:false" json:"auto_accept_orders"`
-	AutoPrintOrders       bool       `gorm:"default:false" json:"auto_print_orders"`
-	AutoPrintFormat       string     `gorm:"size:20;default:'kot'" json:"auto_print_format"`
-	AutoPrintCopies       int        `gorm:"default:1" json:"auto_print_copies"`
-	KDSEnabled            bool       `gorm:"default:false" json:"kds_enabled"`
-	LowStockThreshold     int        `gorm:"default:5" json:"low_stock_threshold"`
-	PayoutMethod          string     `gorm:"size:20;default:'bank'" json:"payout_method"`
-	PayoutSchedule        string     `gorm:"size:20;default:'weekly'" json:"payout_schedule"`
-	OperatingHours        JSON       `gorm:"type:jsonb" json:"operating_hours,omitempty"`
-	Config                JSON       `gorm:"type:jsonb" json:"config,omitempty"`
+
+	// Internal-only rider dispatch timing & cold-food SLA reference. json:"-" because models.Merchant
+	// is embedded directly into customer-facing payloads (restaurant.PublicMerchant) — this must never
+	// round-trip through that embedding. The merchant's own dashboard (restaurant.MyRestaurant) re-adds
+	// it as an explicit field instead.
+	AvgPrepTimeMins *int `gorm:"column:avg_prep_time_mins" json:"-"`
+	// Customer-facing ETA baseline shown at checkout.
+	CustomerDeliveryTimeMins *int `gorm:"column:customer_delivery_time_mins" json:"customer_delivery_time_mins,omitempty"`
+
+	// Delivery radius & per-mile/km pricing (unit is the merchant's country distance_unit: mi or km).
+	FreeDeliveryRadius   float64  `gorm:"column:free_delivery_radius;type:numeric(6,2);default:0" json:"free_delivery_radius"`
+	FreeDeliveryMinOrder int64    `gorm:"column:free_delivery_min_order;default:0" json:"free_delivery_min_order"`
+	ExtraPerMileCharge   int64    `gorm:"column:extra_per_mile_charge;default:0" json:"extra_per_mile_charge"`
+	MaxDeliveryRadius    *float64 `gorm:"column:max_delivery_radius;type:numeric(6,2)" json:"max_delivery_radius,omitempty"`
+
+	// Store-level VAT% override (nil = inherit country default; 0 = explicit Exempt).
+	VATRateOverride   *float64 `gorm:"column:vat_rate_override;type:numeric(5,2)" json:"vat_rate_override,omitempty"`
+	AutoAcceptOrders  bool     `gorm:"default:false" json:"auto_accept_orders"`
+	AutoPrintOrders   bool     `gorm:"default:false" json:"auto_print_orders"`
+	AutoPrintFormat   string   `gorm:"size:20;default:'kot'" json:"auto_print_format"`
+	AutoPrintCopies   int      `gorm:"default:1" json:"auto_print_copies"`
+	KDSEnabled        bool     `gorm:"default:false" json:"kds_enabled"`
+	LowStockThreshold int      `gorm:"default:5" json:"low_stock_threshold"`
+	PayoutMethod      string   `gorm:"size:20;default:'bank'" json:"payout_method"`
+	PayoutSchedule    string   `gorm:"size:20;default:'weekly'" json:"payout_schedule"`
+	OperatingHours    JSON     `gorm:"type:jsonb" json:"operating_hours,omitempty"`
+	Config            JSON     `gorm:"type:jsonb" json:"config,omitempty"`
 
 	// Delivery vs Collection-Only (delivery is default; false => Collection Only badge)
 	OffersDelivery bool `gorm:"default:true" json:"offers_delivery"`
@@ -130,15 +147,15 @@ type MerchantCategory struct {
 func (MerchantCategory) TableName() string { return "merchant_categories" }
 
 type ProductCategory struct {
-	ID              uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
-	MerchantID      uuid.UUID  `gorm:"type:uuid;not null;index" json:"merchant_id"`
-	ParentID        *uuid.UUID `gorm:"type:uuid" json:"parent_id,omitempty"`
-	Name            string     `gorm:"size:100;not null" json:"name"`
-	NameBn          *string    `gorm:"size:100" json:"name_bn,omitempty"`
-	Slug            *string    `gorm:"size:100" json:"slug,omitempty"`
-	IconURL         *string    `gorm:"size:500" json:"icon_url,omitempty"`
-	SortOrder       int        `gorm:"default:0" json:"sort_order"`
-	IsActive        bool       `gorm:"default:true" json:"is_active"`
+	ID                         uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	MerchantID                 uuid.UUID  `gorm:"type:uuid;not null;index" json:"merchant_id"`
+	ParentID                   *uuid.UUID `gorm:"type:uuid" json:"parent_id,omitempty"`
+	Name                       string     `gorm:"size:100;not null" json:"name"`
+	NameBn                     *string    `gorm:"size:100" json:"name_bn,omitempty"`
+	Slug                       *string    `gorm:"size:100" json:"slug,omitempty"`
+	IconURL                    *string    `gorm:"size:500" json:"icon_url,omitempty"`
+	SortOrder                  int        `gorm:"default:0" json:"sort_order"`
+	IsActive                   bool       `gorm:"default:true" json:"is_active"`
 	CreatedByRole              string     `gorm:"size:20;default:'merchant';column:created_by_role" json:"created_by_role"`
 	IsLockedByAdmin            bool       `gorm:"default:false;column:is_locked_by_admin" json:"is_locked_by_admin"`
 	MasterCategoryID           *uuid.UUID `gorm:"type:uuid;column:master_category_id" json:"master_category_id,omitempty"`
@@ -188,6 +205,9 @@ type Product struct {
 	PrepTimeMin     *int       `json:"prep_time_min,omitempty"`
 	SortOrder       int        `gorm:"default:0" json:"sort_order"`
 	Status          string     `gorm:"size:20;default:'active'" json:"status"`
+
+	// Product-level VAT% override (nil = inherit store/country default; 0 = explicit Exempt).
+	VATRateOverride *float64 `gorm:"column:vat_rate_override;type:numeric(5,2)" json:"vat_rate_override,omitempty"`
 
 	// Global shipping — product-level settings
 	IsGlobalShippable  bool    `gorm:"default:false" json:"is_global_shippable"`

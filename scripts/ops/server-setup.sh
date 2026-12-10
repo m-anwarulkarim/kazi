@@ -11,4 +11,10 @@ sudo ufw allow OpenSSH
 sudo ufw allow 80/tcp
 sudo ufw allow 443/tcp
 sudo ufw --force enable
+
+# Weekly Docker build-cache prune (Sundays 03:00) to keep disk usage bounded.
+sudo chmod +x /opt/kazi/scripts/ops/prune-docker-cache.sh 2>/dev/null || true
+echo "0 3 * * 0 root /opt/kazi/scripts/ops/prune-docker-cache.sh" | sudo tee /etc/cron.d/kazi-docker-prune > /dev/null
+sudo chmod 644 /etc/cron.d/kazi-docker-prune
+
 echo "[KAZI] Server setup complete."

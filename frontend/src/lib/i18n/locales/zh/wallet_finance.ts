@@ -61,6 +61,8 @@ const walletFinance: Partial<Record<WalletFinanceKeys, string>> = {
 	utility_bill_payment_kazi_wallet: "公共事业缴费 | KAZI 钱包",
 	utility_bill_payment_recharge: "公共事业缴费与充值",
 	visa_mastercard_nagad_rocket_etc_you_choose_on_the: "Visa、Mastercard、Nagad、Rocket 等 — 在 SSLCommerz 页面自由选择",
+	wallet_closed_loop_notice_title: "无法从基础钱包支付账单",
+	wallet_closed_loop_notice_body: "您的基础钱包采用闭环模式：资金仅可用于 KAZI 平台内购买，或提现至您已验证的关联收款账户。第三方账单支付功能已关闭。",
 	water_bill: "水费账单",
 	you_are_taken_to_the_bkash_payment_page: "即将跳转至 bKash 支付页面",
 	you_cannot_send_money_to_yourself: "不能给自己转账",

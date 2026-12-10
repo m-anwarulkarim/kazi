@@ -55,6 +55,22 @@
 		type PlaceSuggestion
 	} from '../_lib/places';
 
+	/** Minimal shape of GET /services/tree, country-scoped — each service's `config` is the
+	 * admin-authored `country_services.config` JSONB, which may carry `kyc_documents`. */
+	interface KycDocConfig {
+		key: string;
+		label: string;
+		required: boolean;
+	}
+	interface OnboardingTreeService {
+		slug: string;
+		config?: { kyc_documents?: KycDocConfig[] };
+	}
+	interface OnboardingTreeVertical {
+		slug: string;
+		services: OnboardingTreeService[];
+	}
+
 	interface MerchantApp {
 		id: string;
 		status: string;
@@ -200,7 +216,66 @@
 	// Pharmacy stores need a Drug License on top of the normal trade-license/ID set, in every
 	// country; every other vertical is unaffected (doc list unchanged).
 	const isPharmacyType = $derived.by(() => form.business_type === 'pharmacy');
+
+	// Super-Admin-configured KYC document requirements, scoped to the selected country +
+	// business type/service. Loaded from the public services tree (same endpoint the
+	// merchant registration page already uses) so a country/service without any configured
+	// `kyc_documents` falls back to the hardcoded country defaults below unchanged.
+	let kycServiceTree = $state<OnboardingTreeVertical[]>([]);
+	let kycTreeFetchSeq = 0;
+	async function loadKycServiceTree(countryCode: string) {
+		const seq = ++kycTreeFetchSeq;
+		try {
+			const res = await api.get<OnboardingTreeVertical[]>('/services/tree', {
+				'X-Country-Code': (countryCode || 'BD').toUpperCase()
+			});
+			if (seq !== kycTreeFetchSeq) return;
+			kycServiceTree = res.success && Array.isArray(res.data) ? res.data : [];
+		} catch {
+			if (seq === kycTreeFetchSeq) kycServiceTree = [];
+		}
+	}
+	$effect(() => {
+		const code = form.country_code || country.code || 'BD';
+		loadKycServiceTree(code);
+	});
+
+	/** Admin-configured docs for the currently selected service, merged by `key` (a doc
+	 * required by any matching service is required overall — relevant once multi-service
+	 * stores can select more than one business type here). */
+	const adminKycDocs = $derived.by((): { key: string; label: string; mandatory: boolean }[] => {
+		const slug = form.business_type;
+		if (!slug) return [];
+		const merged = new Map<string, { key: string; label: string; mandatory: boolean }>();
+		for (const vertical of kycServiceTree) {
+			for (const svc of vertical.services || []) {
+				if (svc.slug !== slug) continue;
+				for (const doc of svc.config?.kyc_documents || []) {
+					if (!doc?.key) continue;
+					const existing = merged.get(doc.key);
+					merged.set(doc.key, {
+						key: doc.key,
+						label: doc.label || existing?.label || doc.key,
+						mandatory: Boolean(doc.required) || Boolean(existing?.mandatory)
+					});
+				}
+			}
+		}
+		return Array.from(merged.values());
+	});
+
 	const DOC_TYPES = $derived.by(() => {
+		if (adminKycDocs.length > 0) {
+			// Admin-configured list takes over entirely once set for this service — still
+			// layering the pharmacy drug-license requirement on top if it wasn't already
+			// included explicitly, since that rule applies platform-wide regardless of config.
+			const hasDrugLicense = adminKycDocs.some((d) => d.key === 'drug_license');
+			const drugLicenseDoc =
+				isPharmacyType && !hasDrugLicense
+					? [{ key: 'drug_license', label: t('drug_license_certificate') || 'Drug License Certificate', mandatory: true }]
+					: [];
+			return [...adminKycDocs, ...drugLicenseDoc];
+		}
 		const c = form.country_code || country.code || 'BD';
 		const drugLicenseDoc = isPharmacyType
 			? [{ key: 'drug_license', label: t('drug_license_certificate') || 'Drug License Certificate', mandatory: true }]

@@ -253,6 +253,8 @@ export interface ProductFormState {
 	/** Which service (by slug, e.g. "grocery"/"pharmacy") this product belongs to, for a
 	 * multi-service Superstore. Empty/undefined = inherit the store's primary service. */
 	service_slug?: string;
+	/** Product-level VAT% override: null = inherit the store's VAT setting, 0 = exempt, otherwise a custom %. */
+	vat_rate_override?: number | null;
 }
 
 export function detectDietaryType(tags: string[]): DietaryType {
@@ -293,7 +295,8 @@ export function emptyProductForm(categoryId = ''): ProductFormState {
 		shipping_category: 'dry',
 		shelf_life_days: '',
 		global_price: '',
-		global_currency: 'USD'
+		global_currency: 'USD',
+		vat_rate_override: null
 	};
 }
 
@@ -330,7 +333,8 @@ export function productToForm(item: MenuItem): ProductFormState {
 		global_currency: (item as any).global_currency || 'USD',
 		// Left unset on edit (rather than guessed) so an untouched selector never overwrites
 		// whatever service this product is already assigned to server-side.
-		service_slug: ''
+		service_slug: '',
+		vat_rate_override: (item as any).vat_rate_override ?? null
 	};
 }
 
@@ -384,6 +388,12 @@ export function buildProductPayload(form: ProductFormState): PayloadResult {
 
 	// optional; an empty string clears a previously set origin
 	payload.country_of_origin = (form.country_of_origin || '').trim().toUpperCase();
+
+	// null = inherit the store's VAT setting, 0 = exempt (explicit), otherwise the custom %.
+	payload.vat_rate_override =
+		form.vat_rate_override === null || form.vat_rate_override === undefined
+			? null
+			: Number(form.vat_rate_override);
 
 	if (form.stock_quantity !== '' && form.stock_quantity !== null) {
 		const stockVal = Number(form.stock_quantity);

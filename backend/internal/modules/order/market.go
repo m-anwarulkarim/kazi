@@ -29,7 +29,19 @@ type market struct {
 	PriorityFeeMinor            *int64
 	MinOrderMinor               *int64 // from countries.config.min_order_minor; nil => use the built-in default band
 	MaxTipMinor                 *int64 // from countries.config.max_tip_minor; nil => use the built-in default cap
+	DistanceUnit                string // countries.distance_unit: "km" or "miles"; empty => treat as "km"
 }
+
+// distanceUnitOrDefault returns m.DistanceUnit, defaulting to "km" when unset.
+func (m market) distanceUnitOrDefault() string {
+	if m.DistanceUnit == "" {
+		return "km"
+	}
+	return m.DistanceUnit
+}
+
+// milesToKm converts a mile-denominated radius into the km unit distanceKm()/deliveryRangeInfo() work in.
+func milesToKm(miles float64) float64 { return miles * 1.60934 }
 
 // defaultMarket is the last-resort fallback used only when the countries table
 // itself can't be reached at all (fresh/unmigrated DB, connection outage) — a
@@ -86,21 +98,27 @@ func (s *orderService) merchantMarket(ctx context.Context, merchantID uuid.UUID)
 		return defaultMarket
 	}
 	var row struct {
-		Code     string `gorm:"column:code"`
-		Currency string `gorm:"column:currency"`
-		Config   string `gorm:"column:config"`
+		Code         string `gorm:"column:code"`
+		Currency     string `gorm:"column:currency"`
+		Config       string `gorm:"column:config"`
+		DistanceUnit string `gorm:"column:distance_unit"`
 	}
 	if err := s.db.WithContext(ctx).Raw(`
-		SELECT c.code, c.currency, COALESCE(c.config, '{}'::jsonb)::text AS config
+		SELECT c.code, c.currency, COALESCE(c.config, '{}'::jsonb)::text AS config,
+		       COALESCE(c.distance_unit, 'km') AS distance_unit
 		FROM merchants m JOIN countries c ON c.id = m.country_id
 		WHERE m.id = ? LIMIT 1`, merchantID).Scan(&row).Error; err != nil || row.Code == "" {
 		return defaultMarket
 	}
-	return marketFrom(row.Code, row.Currency, row.Config)
+	return marketFrom(row.Code, row.Currency, row.Config, row.DistanceUnit)
 }
 
-func marketFrom(code, currency, configJSON string) market {
-	m := market{Code: strings.ToUpper(strings.TrimSpace(code)), Currency: strings.ToUpper(strings.TrimSpace(currency))}
+func marketFrom(code, currency, configJSON, distanceUnit string) market {
+	m := market{
+		Code:         strings.ToUpper(strings.TrimSpace(code)),
+		Currency:     strings.ToUpper(strings.TrimSpace(currency)),
+		DistanceUnit: strings.ToLower(strings.TrimSpace(distanceUnit)),
+	}
 	if m.Code == "" || m.Currency == "" {
 		return defaultMarket
 	}

@@ -59,6 +59,8 @@ const walletFinance = {
 	utility_bill_payment_kazi_wallet: "Utility Bill Payment | KAZI Wallet",
 	utility_bill_payment_recharge: "Utility Bill Payment & Recharge",
 	visa_mastercard_nagad_rocket_etc_you_choose_on_the: "Visa, Mastercard, Nagad, Rocket etc. — you choose on the SSLCommerz page",
+	wallet_closed_loop_notice_title: "Bill pay is unavailable from your base wallet",
+	wallet_closed_loop_notice_body: "Your base wallet operates in closed-loop mode: funds can only be used for KAZI platform purchases or withdrawn to your verified linked payout account. Third-party bill payments are disabled.",
 	water_bill: "Water Bill",
 	you_are_taken_to_the_bkash_payment_page: "You are taken to the bKash payment page",
 	you_cannot_send_money_to_yourself: "You cannot send money to yourself",
