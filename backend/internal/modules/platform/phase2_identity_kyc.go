@@ -321,32 +321,132 @@ func (h *Handler) SubmitKYC(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) AdminListKYC(w http.ResponseWriter, r *http.Request) {
 	status := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("status")))
+	source := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("source")))
 	q := strings.TrimSpace(r.URL.Query().Get("q"))
+	gc := middleware.GetGeoContext(r)
+	countryCode := ""
+	if gc != nil && !gc.IsGlobal {
+		countryCode = strings.ToUpper(strings.TrimSpace(gc.CountryCode))
+	}
+
 	sql := `
-		SELECT k.id, k.user_id, k.document_type, COALESCE(k.document_number, '') AS document_number,
-		       COALESCE(k.document_url, '') AS document_url, k.selfie_url, k.status,
-		       k.rejection_reason, k.verified_at, k.created_at,
-		       COALESCE(u.full_name, 'User') AS user_name,
-		       COALESCE(u.phone, '') AS user_phone,
-		       COALESCE(u.role, 'customer') AS user_role
-		FROM kyc_verifications k
-		JOIN users u ON u.id = k.user_id
-		WHERE 1=1`
+		WITH unified_kyc AS (
+			SELECT
+				k.id,
+				k.user_id,
+				'user'::text AS source,
+				k.document_type,
+				COALESCE(k.document_number, '') AS document_number,
+				COALESCE(k.document_url, '') AS document_url,
+				k.selfie_url,
+				k.status,
+				k.rejection_reason,
+				k.verified_at,
+				k.created_at,
+				COALESCE(NULLIF(TRIM(u.full_name), ''), u.phone, 'User') AS user_name,
+				COALESCE(u.phone, '') AS user_phone,
+				COALESCE(u.role, 'customer') AS user_role,
+				''::text AS business_name,
+				COALESCE(UPPER(co.code), '') AS country_code
+			FROM kyc_verifications k
+			JOIN users u ON u.id = k.user_id
+			LEFT JOIN countries co ON co.id = u.country_id
+
+			UNION ALL
+
+			SELECT
+				m.id,
+				m.user_id,
+				'merchant'::text AS source,
+				CASE
+					WHEN COALESCE(TRIM(m.trade_license), '') <> '' THEN 'trade_license'
+					WHEN COALESCE(TRIM(m.tin_number), '') <> '' THEN 'tin'
+					ELSE 'nid'
+				END AS document_type,
+				COALESCE(NULLIF(TRIM(m.trade_license), ''), NULLIF(TRIM(m.nid_number), ''), NULLIF(TRIM(m.tin_number), ''), m.business_name) AS document_number,
+				COALESCE(
+					NULLIF(TRIM(m.documents->>'trade_license_url'), ''),
+					NULLIF(TRIM(m.documents->>'nid_front_url'), ''),
+					NULLIF(TRIM(m.documents->>'document_url'), ''),
+					NULLIF(TRIM(m.store_photo_url), ''),
+					''
+				) AS document_url,
+				COALESCE(
+					NULLIF(TRIM(m.documents->>'nid_back_url'), ''),
+					NULLIF(TRIM(m.documents->>'selfie_url'), ''),
+					NULLIF(TRIM(m.logo_url), '')
+				) AS selfie_url,
+				CASE
+					WHEN m.status = 'approved' THEN 'verified'
+					WHEN m.status = 'rejected' THEN 'rejected'
+					ELSE 'pending'
+				END AS status,
+				m.rejection_reason,
+				m.reviewed_at AS verified_at,
+				m.created_at,
+				COALESCE(NULLIF(TRIM(m.business_name), ''), NULLIF(TRIM(u.full_name), ''), 'Merchant') AS user_name,
+				COALESCE(NULLIF(TRIM(m.store_phone), ''), u.phone, '') AS user_phone,
+				'merchant'::text AS user_role,
+				COALESCE(m.business_name, '') AS business_name,
+				UPPER(COALESCE(m.country_code, '')) AS country_code
+			FROM merchant_onboarding_applications m
+			LEFT JOIN users u ON u.id = m.user_id
+
+			UNION ALL
+
+			SELECT
+				d.id,
+				d.user_id,
+				'rider'::text AS source,
+				CASE
+					WHEN COALESCE(TRIM(d.license_number), '') <> '' THEN 'driving_license'
+					ELSE 'nid'
+				END AS document_type,
+				COALESCE(NULLIF(TRIM(d.license_number), ''), NULLIF(TRIM(d.nid_number), ''), d.phone) AS document_number,
+				COALESCE(NULLIF(TRIM(d.nid_front_url), ''), NULLIF(TRIM(d.license_url), ''), '') AS document_url,
+				COALESCE(NULLIF(TRIM(d.selfie_url), ''), NULLIF(TRIM(d.nid_back_url), '')) AS selfie_url,
+				CASE
+					WHEN d.status = 'approved' THEN 'verified'
+					WHEN d.status = 'rejected' THEN 'rejected'
+					ELSE 'pending'
+				END AS status,
+				d.rejection_reason,
+				d.reviewed_at AS verified_at,
+				d.created_at,
+				COALESCE(NULLIF(TRIM(d.full_name), ''), NULLIF(TRIM(u.full_name), ''), 'Rider') AS user_name,
+				COALESCE(NULLIF(TRIM(d.phone), ''), u.phone, '') AS user_phone,
+				'driver'::text AS user_role,
+				COALESCE(d.vehicle_type, '') AS business_name,
+				UPPER(COALESCE(d.country_code, '')) AS country_code
+			FROM driver_onboarding_applications d
+			LEFT JOIN users u ON u.id = d.user_id
+		)
+		SELECT * FROM unified_kyc WHERE 1=1`
+
 	args := []interface{}{}
+	if countryCode != "" {
+		sql += ` AND (country_code = '' OR country_code = ?)`
+		args = append(args, countryCode)
+	}
+	if source != "" && source != "all" {
+		sql += ` AND source = ?`
+		args = append(args, source)
+	}
 	if status != "" && status != "all" {
-		sql += ` AND k.status = ?`
+		sql += ` AND status = ?`
 		args = append(args, status)
 	}
 	if q != "" {
 		like := "%" + q + "%"
-		sql += ` AND (COALESCE(u.full_name,'') ILIKE ? OR COALESCE(u.phone,'') ILIKE ? OR COALESCE(k.document_number,'') ILIKE ?)`
-		args = append(args, like, like, like)
+		sql += ` AND (user_name ILIKE ? OR user_phone ILIKE ? OR document_number ILIKE ? OR business_name ILIKE ?)`
+		args = append(args, like, like, like, like)
 	}
-	sql += ` ORDER BY CASE WHEN k.status = 'pending' THEN 0 ELSE 1 END, k.created_at DESC LIMIT 150`
+	sql += ` ORDER BY CASE WHEN status = 'pending' THEN 0 ELSE 1 END, created_at DESC LIMIT 200`
 
 	var rows []struct {
 		ID              uuid.UUID  `json:"id"`
 		UserID          uuid.UUID  `json:"user_id"`
+		Source          string     `json:"source"`
 		DocumentType    string     `json:"document_type"`
 		DocumentNumber  string     `json:"document_number"`
 		DocumentURL     string     `json:"document_url"`
@@ -358,10 +458,32 @@ func (h *Handler) AdminListKYC(w http.ResponseWriter, r *http.Request) {
 		UserName        string     `json:"user_name"`
 		UserPhone       string     `json:"user_phone"`
 		UserRole        string     `json:"user_role"`
+		BusinessName    string     `json:"business_name"`
+		CountryCode     string     `json:"country_code"`
 	}
 	if err := h.db.WithContext(r.Context()).Raw(sql, args...).Scan(&rows).Error; err != nil {
 		response.Error(w, http.StatusInternalServerError, err.Error())
 		return
+	}
+	if rows == nil {
+		rows = make([]struct {
+			ID              uuid.UUID  `json:"id"`
+			UserID          uuid.UUID  `json:"user_id"`
+			Source          string     `json:"source"`
+			DocumentType    string     `json:"document_type"`
+			DocumentNumber  string     `json:"document_number"`
+			DocumentURL     string     `json:"document_url"`
+			SelfieURL       *string    `json:"selfie_url"`
+			Status          string     `json:"status"`
+			RejectionReason *string    `json:"rejection_reason"`
+			VerifiedAt      *time.Time `json:"verified_at"`
+			CreatedAt       time.Time  `json:"created_at"`
+			UserName        string     `json:"user_name"`
+			UserPhone       string     `json:"user_phone"`
+			UserRole        string     `json:"user_role"`
+			BusinessName    string     `json:"business_name"`
+			CountryCode     string     `json:"country_code"`
+		}, 0)
 	}
 	response.Success(w, http.StatusOK, "KYC verifications", rows)
 }
@@ -376,6 +498,7 @@ func (h *Handler) AdminReviewKYC(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Status          string `json:"status"` // verified | rejected
 		RejectionReason string `json:"rejection_reason"`
+		Source          string `json:"source"` // user (default) | merchant | rider
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		response.Error(w, http.StatusBadRequest, "Invalid JSON")
@@ -390,19 +513,66 @@ func (h *Handler) AdminReviewKYC(w http.ResponseWriter, r *http.Request) {
 		response.Error(w, http.StatusBadRequest, "Rejection reason is required")
 		return
 	}
-	res := h.db.WithContext(r.Context()).Exec(`
-		UPDATE kyc_verifications
-		SET status = ?,
-		    verified_by = ?,
-		    rejection_reason = CASE WHEN ? = 'rejected' THEN ? ELSE NULL END,
-		    verified_at = CASE WHEN ? = 'verified' THEN now() ELSE verified_at END
-		WHERE id = ?`,
-		target, adminID, target, strings.TrimSpace(req.RejectionReason), target, id,
-	)
-	if res.Error != nil || res.RowsAffected == 0 {
-		response.Error(w, http.StatusNotFound, "KYC record not found")
-		return
+
+	src := strings.ToLower(strings.TrimSpace(req.Source))
+	reason := strings.TrimSpace(req.RejectionReason)
+
+	switch src {
+	case "merchant":
+		appStatus := "approved"
+		if target == "rejected" {
+			appStatus = "rejected"
+		}
+		res := h.db.WithContext(r.Context()).Exec(`
+			UPDATE merchant_onboarding_applications
+			SET status = ?,
+			    reviewer_id = ?,
+			    rejection_reason = CASE WHEN ? = 'rejected' THEN ? ELSE NULL END,
+			    reviewed_at = now(),
+			    updated_at = now()
+			WHERE id = ?`,
+			appStatus, adminID, appStatus, reason, id,
+		)
+		if res.Error != nil || res.RowsAffected == 0 {
+			response.Error(w, http.StatusNotFound, "Merchant KYC application not found")
+			return
+		}
+		h.writeAudit(r, "review_kyc_merchant", "merchant_onboarding_applications", id.String(), req)
+	case "rider":
+		appStatus := "approved"
+		if target == "rejected" {
+			appStatus = "rejected"
+		}
+		res := h.db.WithContext(r.Context()).Exec(`
+			UPDATE driver_onboarding_applications
+			SET status = ?,
+			    reviewed_by = ?,
+			    rejection_reason = CASE WHEN ? = 'rejected' THEN ? ELSE NULL END,
+			    reviewed_at = now(),
+			    updated_at = now()
+			WHERE id = ?`,
+			appStatus, adminID, appStatus, reason, id,
+		)
+		if res.Error != nil || res.RowsAffected == 0 {
+			response.Error(w, http.StatusNotFound, "Rider KYC application not found")
+			return
+		}
+		h.writeAudit(r, "review_kyc_rider", "driver_onboarding_applications", id.String(), req)
+	default:
+		res := h.db.WithContext(r.Context()).Exec(`
+			UPDATE kyc_verifications
+			SET status = ?,
+			    verified_by = ?,
+			    rejection_reason = CASE WHEN ? = 'rejected' THEN ? ELSE NULL END,
+			    verified_at = CASE WHEN ? = 'verified' THEN now() ELSE verified_at END
+			WHERE id = ?`,
+			target, adminID, target, reason, target, id,
+		)
+		if res.Error != nil || res.RowsAffected == 0 {
+			response.Error(w, http.StatusNotFound, "KYC record not found")
+			return
+		}
+		h.writeAudit(r, "review_kyc", "kyc_verifications", id.String(), req)
 	}
-	h.writeAudit(r, "review_kyc", "kyc_verifications", id.String(), req)
 	response.Success(w, http.StatusOK, "KYC review saved", nil)
 }

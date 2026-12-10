@@ -12,6 +12,7 @@
 	import { Switch } from '$lib/components/ui/switch/index.js';
 	import { toast } from 'svelte-sonner';
 	import ModifierGroupEditor, { type ModifierGroup } from '$lib/components/shared/ModifierGroupEditor.svelte';
+	import ImageUploadField from '$lib/components/admin/category-tree/image-upload-field.svelte';
 	import { getProductFormSchema } from '$lib/config/vertical-form-schemas';
 	import { resolveLocalized } from '$lib/utils/localized-field';
 	import {
@@ -331,15 +332,11 @@
 
 					<div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
 						<div class="sm:col-span-2">
-							<label for="product-image" class="text-xs font-bold text-slate-700 block mb-1.5">
-								Product Image URL
-							</label>
-							<Input
+							<ImageUploadField
 								id="product-image"
-								type="url"
+								label="Product Image"
 								bind:value={imageUrl}
-								placeholder="https://images.unsplash.com/photo-..."
-								class="h-10 rounded-xl bg-slate-50 border-slate-200 text-xs focus-visible:ring-[#5B4DFF]"
+								folder="products"
 							/>
 						</div>
 

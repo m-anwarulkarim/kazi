@@ -2,7 +2,9 @@
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
 	import { i18n, t } from '$lib/i18n/index.svelte.js';
+	import { country } from '$lib/stores/country.svelte';
 	import { mediaUrl } from '$lib/utils/media-url';
+	import CountryFlag from '$lib/components/CountryFlag.svelte';
 	import { Card, CardHeader, CardTitle, CardContent } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -20,12 +22,16 @@
 		Eye,
 		RefreshCw,
 		ShieldCheck,
-		UserCheck
+		UserCheck,
+		Store,
+		Bike,
+		Users
 	} from 'lucide-svelte';
 
 	interface AdminKycRow {
 		id: string;
 		user_id: string;
+		source?: 'user' | 'merchant' | 'rider';
 		document_type: string;
 		document_number: string;
 		document_url: string;
@@ -37,12 +43,15 @@
 		user_name: string;
 		user_phone: string;
 		user_role: string;
+		business_name?: string;
+		country_code?: string;
 	}
 
 	let isBn = $derived(i18n.isBangla);
 	let loading = $state(true);
-	let rows = $state<AdminKycRow[]>([]);
-	let statusFilter = $state<'all' | 'pending' | 'verified' | 'rejected'>('pending');
+	let allRows = $state<AdminKycRow[]>([]);
+	let sourceFilter = $state<'all' | 'user' | 'merchant' | 'rider'>('all');
+	let statusFilter = $state<'all' | 'pending' | 'verified' | 'rejected'>('all');
 	let searchQuery = $state('');
 
 	let inspectTarget = $state<AdminKycRow | null>(null);
@@ -50,20 +59,39 @@
 	let rejectionReason = $state('');
 	let reviewing = $state(false);
 
-	let pendingCount = $derived(rows.filter((r) => r.status === 'pending').length);
-	let verifiedCount = $derived(rows.filter((r) => r.status === 'verified').length);
-	let rejectedCount = $derived(rows.filter((r) => r.status === 'rejected').length);
+	let sourceScopedRows = $derived.by(() =>
+		sourceFilter === 'all' ? allRows : allRows.filter((r) => (r.source || 'user') === sourceFilter)
+	);
+
+	let pendingCount = $derived(sourceScopedRows.filter((r) => r.status === 'pending').length);
+	let verifiedCount = $derived(sourceScopedRows.filter((r) => r.status === 'verified').length);
+	let rejectedCount = $derived(sourceScopedRows.filter((r) => r.status === 'rejected').length);
+
+	let userSourceCount = $derived(allRows.filter((r) => (r.source || 'user') === 'user').length);
+	let merchantSourceCount = $derived(allRows.filter((r) => r.source === 'merchant').length);
+	let riderSourceCount = $derived(allRows.filter((r) => r.source === 'rider').length);
+
+	let rows = $derived.by(() => {
+		const q = searchQuery.trim().toLowerCase();
+		return sourceScopedRows.filter((r) => {
+			if (statusFilter !== 'all' && r.status !== statusFilter) return false;
+			if (!q) return true;
+			return (
+				(r.user_name || '').toLowerCase().includes(q) ||
+				(r.user_phone || '').toLowerCase().includes(q) ||
+				(r.document_number || '').toLowerCase().includes(q) ||
+				(r.business_name || '').toLowerCase().includes(q) ||
+				(r.document_type || '').toLowerCase().includes(q)
+			);
+		});
+	});
 
 	async function loadQueue() {
 		loading = true;
 		try {
-			const params = new URLSearchParams();
-			if (statusFilter !== 'all') params.set('status', statusFilter);
-			if (searchQuery.trim()) params.set('q', searchQuery.trim());
-			const qs = params.toString();
-			const res = await api.get<AdminKycRow[]>(`/admin/kyc${qs ? '?' + qs : ''}`);
+			const res = await api.get<AdminKycRow[]>('/admin/kyc?status=all');
 			if (res.success) {
-				rows = res.data || [];
+				allRows = Array.isArray(res.data) ? res.data : [];
 			} else {
 				toast.error(res.error || (t('p4_failed_to_load_kyc_queue')));
 			}
@@ -79,7 +107,8 @@
 		try {
 			const res = await api.put(`/admin/kyc/${row.id}/review`, {
 				status: 'verified',
-				rejection_reason: ''
+				rejection_reason: '',
+				source: row.source || 'user'
 			});
 			if (res.success) {
 				toast.success(t('p4_approved_kyc_for_p0', { p0: row.user_name }));
@@ -103,7 +132,8 @@
 		try {
 			const res = await api.put(`/admin/kyc/${rejectTarget.id}/review`, {
 				status: 'rejected',
-				rejection_reason: rejectionReason.trim()
+				rejection_reason: rejectionReason.trim(),
+				source: rejectTarget.source || 'user'
 			});
 			if (res.success) {
 				toast.success(t('p4_kyc_rejected_with_reason'));
@@ -118,6 +148,19 @@
 			reviewing = false;
 		}
 	}
+
+	let lastCountryKey = '';
+	$effect(() => {
+		const key = `${country.current?.id ?? ''}:${country.code ?? ''}`;
+		if (!lastCountryKey) {
+			lastCountryKey = key;
+			return;
+		}
+		if (key !== lastCountryKey) {
+			lastCountryKey = key;
+			void loadQueue();
+		}
+	});
 
 	function docLabel(dt: string) {
 		switch (dt) {
@@ -204,37 +247,50 @@
 		</Card>
 	</div>
 
-	<!-- Filter & Search -->
+	<!-- Source Tabs + Status Filter & Search -->
 	<Card class="rounded-2xl border-slate-200 bg-white">
-		<CardContent class="p-4 flex flex-wrap items-center justify-between gap-3">
-			<div class="flex flex-wrap items-center gap-2">
+		<CardContent class="p-4 space-y-3">
+			<!-- Unified Source Tabs -->
+			<div class="flex flex-wrap items-center gap-2 pb-3 border-b border-slate-100">
 				{#each [
-					{ key: 'pending', label: t('p4_pending_4') },
-					{ key: 'verified', label: t('p4_verified_2') },
-					{ key: 'rejected', label: t('p4_rejected_4') },
-					{ key: 'all', label: t('p4_all_3') }
-				] as tab}
+					{ key: 'all', label: 'All Sources', count: allRows.length, icon: Users },
+					{ key: 'merchant', label: 'Merchant KYC', count: merchantSourceCount, icon: Store },
+					{ key: 'rider', label: 'Rider KYC', count: riderSourceCount, icon: Bike },
+					{ key: 'user', label: 'Customer KYC', count: userSourceCount, icon: UserCheck }
+				] as st}
+					{@const Icon = st.icon}
 					<Button
 						size="sm"
-						variant={statusFilter === tab.key ? 'default' : 'outline'}
-						onclick={() => {
-							statusFilter = tab.key as any;
-							loadQueue();
-						}}
-						class="rounded-xl text-xs font-bold cursor-pointer {statusFilter === tab.key ? 'bg-[#5B4DFF] hover:bg-[#4b3de0] text-white' : ''}"
+						variant={sourceFilter === st.key ? 'default' : 'outline'}
+						onclick={() => (sourceFilter = st.key as any)}
+						class="rounded-xl text-xs font-bold gap-1.5 cursor-pointer {sourceFilter === st.key ? 'bg-slate-900 hover:bg-slate-800 text-white' : ''}"
 					>
-						{tab.label}
+						<Icon class="w-3.5 h-3.5" />
+						<span>{st.label}</span>
+						<span class="px-1.5 py-0.5 rounded-md text-[10px] {sourceFilter === st.key ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'}">{st.count}</span>
 					</Button>
 				{/each}
 			</div>
-			<form
-				onsubmit={(e) => {
-					e.preventDefault();
-					loadQueue();
-				}}
-				class="flex items-center gap-2 w-full sm:w-auto"
-			>
-				<div class="relative flex-1 sm:w-64">
+
+			<div class="flex flex-wrap items-center justify-between gap-3">
+				<div class="flex flex-wrap items-center gap-2">
+					{#each [
+						{ key: 'all', label: `${t('p4_all_3')} (${sourceScopedRows.length})` },
+						{ key: 'pending', label: `${t('p4_pending_4')} (${pendingCount})` },
+						{ key: 'verified', label: `${t('p4_verified_2')} (${verifiedCount})` },
+						{ key: 'rejected', label: `${t('p4_rejected_4')} (${rejectedCount})` }
+					] as tab}
+						<Button
+							size="sm"
+							variant={statusFilter === tab.key ? 'default' : 'outline'}
+							onclick={() => (statusFilter = tab.key as any)}
+							class="rounded-xl text-xs font-bold cursor-pointer {statusFilter === tab.key ? 'bg-[#5B4DFF] hover:bg-[#4b3de0] text-white' : ''}"
+						>
+							{tab.label}
+						</Button>
+					{/each}
+				</div>
+				<div class="relative w-full sm:w-64">
 					<Search class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
 					<Input
 						bind:value={searchQuery}
@@ -242,10 +298,7 @@
 						class="pl-9 h-9 rounded-xl text-xs"
 					/>
 				</div>
-				<Button type="submit" variant="outline" size="sm" class="h-9 rounded-xl text-xs font-bold cursor-pointer">
-					{t('p4_search')}
-				</Button>
-			</form>
+			</div>
 		</CardContent>
 	</Card>
 
@@ -285,12 +338,27 @@
 							</Table.Row>
 						</Table.Header>
 						<Table.Body>
-							{#each rows as r (r.id)}
+							{#each rows as r (`${r.source || 'user'}-${r.id}`)}
 								<Table.Row class="hover:bg-slate-50/70">
 									<Table.Cell>
-										<div class="font-bold text-xs sm:text-sm text-slate-900">{r.user_name}</div>
-										<div class="text-[11px] text-slate-500">
-											{r.user_phone} · <span class="uppercase font-semibold">{r.user_role}</span>
+										<div class="flex items-center gap-1.5 flex-wrap">
+											<span class="font-bold text-xs sm:text-sm text-slate-900">{r.user_name}</span>
+											{#if r.source === 'merchant'}
+												<Badge class="bg-violet-100 text-violet-700 text-[10px] font-bold">Merchant</Badge>
+											{:else if r.source === 'rider'}
+												<Badge class="bg-sky-100 text-sky-700 text-[10px] font-bold">Rider</Badge>
+											{:else}
+												<Badge class="bg-slate-100 text-slate-700 text-[10px] font-bold">Customer</Badge>
+											{/if}
+											{#if r.country_code}
+												<span class="inline-flex items-center gap-1 text-[10px] font-bold text-slate-500">
+													<CountryFlag code={r.country_code} size="xs" />
+													{r.country_code}
+												</span>
+											{/if}
+										</div>
+										<div class="text-[11px] text-slate-500 mt-0.5">
+											{r.user_phone || '—'} · <span class="uppercase font-semibold">{r.user_role}</span>
 										</div>
 									</Table.Cell>
 									<Table.Cell>
