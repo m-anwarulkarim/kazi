@@ -314,7 +314,7 @@ export class ZoneStudioStore {
 				is_active: this.formActive
 			};
 
-			if (this.draftShape && this.draftShape.points.length >= 3) {
+			if (this.draftShape && this.draftShape.points.length >= 3 && (this.isCreating || this.draftDirty)) {
 				const centroid = computeCentroid(this.draftShape.points);
 				if (centroid) {
 					payload.lat = Number(centroid[0].toFixed(6));

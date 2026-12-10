@@ -38,6 +38,9 @@
 	];
 
 	function selectTool(tool: DrawTool) {
+		if (tool !== 'select') {
+			store.inspectAddressMode = false;
+		}
 		if (tool !== 'select' && !store.selectedZoneId && !store.isCreating) {
 			store.startNewZone(tool);
 			return;

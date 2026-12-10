@@ -84,10 +84,15 @@
 			store.postcodeRules.filter((p) => typeof p.lat === 'number' && typeof p.lng === 'number').length
 	);
 
-	// Freehand drawing state
+	// Freehand & fallback native draw state
 	let freehandActive = false;
 	let freehandRaw: [number, number][] = [];
 	let freehandPreview: any = null;
+	let nativeDragStart: [number, number] | null = null;
+	let nativePreview: any = null;
+	let nativePolyPts: [number, number][] = [];
+	let nativePolyPreview: any = null;
+	let lastFocusTs = 0;
 
 	// Place search state (Nominatim Bangladesh)
 	let placeQuery = $state('');
@@ -261,15 +266,38 @@
 		const draft = store.draftShape;
 		if (!draft || draft.points.length < 3) return;
 
+		// Outer white halo so the selected zone shape (circle/box/polygon) pops clearly on any basemap
+		L.polygon(draft.points, {
+			color: '#ffffff',
+			weight: 7,
+			opacity: 0.85,
+			fill: false,
+			interactive: false
+		}).addTo(draftLayer);
+
 		const poly = L.polygon(draft.points, {
 			color: '#059669',
 			fillColor: '#10b981',
-			fillOpacity: 0.28,
-			weight: 3,
+			fillOpacity: 0.24,
+			weight: 3.5,
 			interactive: store.activeTool !== 'select' || !store.inspectAddressMode
 		}).addTo(draftLayer);
 
 		activeEditPoly = poly;
+
+		// Floating selected-zone badge at centroid so it's unmistakable which zone is framed
+		const draftCentroid = computeCentroid(draft.points);
+		if (draftCentroid && store.activeTool !== 'edit' && store.activeTool !== 'move') {
+			const zoneTitle = store.formName.trim() || store.selectedZone?.name || 'New Zone';
+			const areaLabel = store.draftAreaKm2 > 0 ? `${store.draftAreaKm2.toFixed(1)} km²` : '';
+			const badgeIcon = L.divIcon({
+				className: 'kazi-selected-zone-label',
+				html: `<div style="transform:translate(-50%,-50%);display:inline-flex;align-items:center;gap:6px;background:rgba(5,150,105,0.95);color:#fff;font-size:11px;font-weight:800;padding:4px 10px;border-radius:999px;white-space:nowrap;border:2px solid #ffffff;box-shadow:0 4px 14px rgba(0,0,0,0.28);pointer-events:none;"><span>${escapeHtml(zoneTitle)}</span>${areaLabel ? `<span style="opacity:0.88;font-weight:600;font-size:10px;">• ${areaLabel}</span>` : ''}</div>`,
+				iconSize: [0, 0],
+				iconAnchor: [0, 0]
+			});
+			L.marker(draftCentroid, { icon: badgeIcon, interactive: false, zIndexOffset: 200 }).addTo(draftLayer);
+		}
 
 		if (store.activeTool === 'edit' && poly.pm) {
 			poly.pm.enable({
@@ -667,22 +695,31 @@
 		}
 	}
 
-	function syncDrawingTool() {
-		if (!L || !map || !map.pm) return;
-
-		// Disable any active Geoman draw modes
-		try {
-			map.pm.disableDraw();
-		} catch {
-			// ignore
+	function clearNativeFallbackDraw() {
+		nativeDragStart = null;
+		nativePolyPts = [];
+		if (nativePreview && map) {
+			map.removeLayer(nativePreview);
+			nativePreview = null;
 		}
-		if (activeEditPoly && activeEditPoly.pm) {
+		if (nativePolyPreview && map) {
+			map.removeLayer(nativePolyPreview);
+			nativePolyPreview = null;
+		}
+	}
+
+	function syncDrawingTool() {
+		if (!L || !map) return;
+
+		// Disable any active Geoman draw modes (only if Geoman is attached)
+		if (map.pm) {
 			try {
-				activeEditPoly.pm.disable();
+				map.pm.disableDraw();
 			} catch {
 				// ignore
 			}
 		}
+		clearNativeFallbackDraw();
 
 		// Reset map dragging & cursor
 		map.dragging.enable();
@@ -691,34 +728,45 @@
 
 		const tool = store.activeTool;
 		if (tool === 'circle') {
-			map.pm.enableDraw('Circle', {
-				snappable: true,
-				templineStyle: { color: '#059669', weight: 2.5 },
-				hintlineStyle: { color: '#10b981', dashArray: [5, 5] },
-				pathOptions: { color: '#059669', fillColor: '#10b981', fillOpacity: 0.25 }
-			});
+			if (map.pm) {
+				map.pm.enableDraw('Circle', {
+					snappable: true,
+					templineStyle: { color: '#059669', weight: 2.5 },
+					hintlineStyle: { color: '#10b981', dashArray: [5, 5] },
+					pathOptions: { color: '#059669', fillColor: '#10b981', fillOpacity: 0.25 }
+				});
+			} else {
+				map.dragging.disable();
+				container.style.cursor = 'crosshair';
+			}
 		} else if (tool === 'rectangle') {
-			map.pm.enableDraw('Rectangle', {
-				snappable: true,
-				pathOptions: { color: '#059669', fillColor: '#10b981', fillOpacity: 0.25 }
-			});
+			if (map.pm) {
+				map.pm.enableDraw('Rectangle', {
+					snappable: true,
+					pathOptions: { color: '#059669', fillColor: '#10b981', fillOpacity: 0.25 }
+				});
+			} else {
+				map.dragging.disable();
+				container.style.cursor = 'crosshair';
+			}
 		} else if (tool === 'polygon') {
-			map.pm.enableDraw('Polygon', {
-				snappable: true,
-				snapDistance: 15,
-				allowSelfIntersection: false,
-				templineStyle: { color: '#059669', weight: 2.5 },
-				hintlineStyle: { color: '#10b981', dashArray: [5, 5] },
-				pathOptions: { color: '#059669', fillColor: '#10b981', fillOpacity: 0.25 }
-			});
+			if (map.pm) {
+				map.pm.enableDraw('Polygon', {
+					snappable: true,
+					snapDistance: 15,
+					allowSelfIntersection: false,
+					templineStyle: { color: '#059669', weight: 2.5 },
+					hintlineStyle: { color: '#10b981', dashArray: [5, 5] },
+					pathOptions: { color: '#059669', fillColor: '#10b981', fillOpacity: 0.25 }
+				});
+			} else {
+				container.style.cursor = 'crosshair';
+			}
 		} else if (tool === 'freehand') {
 			map.dragging.disable();
 			container.style.cursor = 'crosshair';
-		} else if (tool === 'edit') {
-			renderDraftLayer();
 		} else if (tool === 'move') {
 			container.style.cursor = 'grab';
-			renderDraftLayer();
 		}
 	}
 
@@ -833,10 +881,12 @@
 
 	onMountAsync(async () => {
 		const leafletMod = await import('leaflet');
+		L = leafletMod.default ?? leafletMod;
+		// Attach L globally BEFORE importing leaflet-geoman-free so Geoman patches this exact Leaflet instance in Vite prod builds
+		(window as any).L = L;
 		await import('leaflet/dist/leaflet.css');
 		await import('@geoman-io/leaflet-geoman-free');
 		await import('@geoman-io/leaflet-geoman-free/dist/leaflet-geoman.css');
-		L = leafletMod.default ?? leafletMod;
 
 		// Country-aware starting center — never a hardcoded Dhaka coordinate — so a
 		// brand-new country with no zones yet still opens on its own map default.
@@ -866,9 +916,26 @@
 
 		map.on('click', (e: any) => {
 			store.dismissContextMenu();
+			// Pure-Leaflet fallback for Polygon drawing if Geoman pm is unavailable
+			if (store.activeTool === 'polygon' && !map.pm && e?.latlng) {
+				nativePolyPts.push([e.latlng.lat, e.latlng.lng]);
+				if (nativePolyPreview) map.removeLayer(nativePolyPreview);
+				nativePolyPreview = L.polyline(nativePolyPts, { color: '#059669', weight: 3, dashArray: '5, 5' }).addTo(map);
+				return;
+			}
 			if (!store.inspectAddressMode || store.activeTool !== 'select') return;
 			if (e?.latlng) {
 				void inspectHouseAt(e.latlng.lat, e.latlng.lng);
+			}
+		});
+
+		map.on('dblclick', (e: any) => {
+			if (store.activeTool === 'polygon' && !map.pm && nativePolyPts.length >= 3) {
+				L.DomEvent.stopPropagation(e);
+				const committed = [...nativePolyPts];
+				clearNativeFallbackDraw();
+				store.setDraftShape({ points: committed, circle: null });
+				store.activeTool = 'select';
 			}
 		});
 
@@ -899,54 +966,102 @@
 			store.activeTool = 'edit';
 		});
 
-		// Freehand drawing pointer handlers (works seamlessly with both mouse & touch/finger)
+		// Freehand & native fallback pointer handlers (works seamlessly with mouse & touch/finger)
 		const container = map.getContainer();
 		const onPointerDown = (ev: PointerEvent) => {
-			if (store.activeTool !== 'freehand') return;
 			if (ev.button !== 0 && ev.pointerType === 'mouse') return;
-			ev.preventDefault();
-			freehandActive = true;
-			freehandRaw = [];
 			const rect = container.getBoundingClientRect();
 			const pt = map.containerPointToLatLng([ev.clientX - rect.left, ev.clientY - rect.top]);
-			freehandRaw.push([pt.lat, pt.lng]);
-			if (freehandPreview) {
-				map.removeLayer(freehandPreview);
-				freehandPreview = null;
+
+			if (store.activeTool === 'freehand') {
+				ev.preventDefault();
+				freehandActive = true;
+				freehandRaw = [[pt.lat, pt.lng]];
+				if (freehandPreview) {
+					map.removeLayer(freehandPreview);
+					freehandPreview = null;
+				}
+				freehandPreview = L.polyline(freehandRaw, {
+					color: '#059669',
+					weight: 3,
+					dashArray: '6, 4'
+				}).addTo(map);
+				return;
 			}
-			freehandPreview = L.polyline(freehandRaw, {
-				color: '#059669',
-				weight: 3,
-				dashArray: '6, 4'
-			}).addTo(map);
+
+			if (!map.pm && (store.activeTool === 'circle' || store.activeTool === 'rectangle')) {
+				ev.preventDefault();
+				nativeDragStart = [pt.lat, pt.lng];
+				if (nativePreview) {
+					map.removeLayer(nativePreview);
+					nativePreview = null;
+				}
+			}
 		};
 
 		const onPointerMove = (ev: PointerEvent) => {
-			if (!freehandActive || store.activeTool !== 'freehand') return;
-			ev.preventDefault();
 			const rect = container.getBoundingClientRect();
 			const pt = map.containerPointToLatLng([ev.clientX - rect.left, ev.clientY - rect.top]);
-			freehandRaw.push([pt.lat, pt.lng]);
-			if (freehandPreview) {
-				freehandPreview.setLatLngs(freehandRaw);
+
+			if (freehandActive && store.activeTool === 'freehand') {
+				ev.preventDefault();
+				freehandRaw.push([pt.lat, pt.lng]);
+				if (freehandPreview) freehandPreview.setLatLngs(freehandRaw);
+				return;
+			}
+
+			if (nativeDragStart && !map.pm && (store.activeTool === 'circle' || store.activeTool === 'rectangle')) {
+				ev.preventDefault();
+				if (nativePreview) map.removeLayer(nativePreview);
+				if (store.activeTool === 'circle') {
+					const radius = Math.max(150, map.distance(nativeDragStart, [pt.lat, pt.lng]));
+					nativePreview = L.circle(nativeDragStart, { radius, color: '#059669', fillColor: '#10b981', fillOpacity: 0.25, weight: 2.5 }).addTo(map);
+				} else {
+					nativePreview = L.rectangle([nativeDragStart, [pt.lat, pt.lng]], { color: '#059669', fillColor: '#10b981', fillOpacity: 0.25, weight: 2.5 }).addTo(map);
+				}
 			}
 		};
 
-		const finishFreehand = () => {
-			if (!freehandActive) return;
-			freehandActive = false;
-			if (freehandPreview) {
-				map.removeLayer(freehandPreview);
-				freehandPreview = null;
+		const finishFreehand = (ev?: PointerEvent) => {
+			if (freehandActive) {
+				freehandActive = false;
+				if (freehandPreview) {
+					map.removeLayer(freehandPreview);
+					freehandPreview = null;
+				}
+				if (freehandRaw.length >= 5) {
+					const simplified = simplifyPoints(freehandRaw, 0.00022);
+					if (simplified.length >= 3) {
+						store.setDraftShape({ points: simplified, circle: null });
+						store.activeTool = map.pm ? 'edit' : 'select';
+					}
+				}
+				freehandRaw = [];
+				return;
 			}
-			if (freehandRaw.length >= 5) {
-				const simplified = simplifyPoints(freehandRaw, 0.00022);
-				if (simplified.length >= 3) {
-					store.setDraftShape({ points: simplified, circle: null });
-					store.activeTool = 'edit';
+
+			if (nativeDragStart && !map.pm && (store.activeTool === 'circle' || store.activeTool === 'rectangle')) {
+				const start = nativeDragStart;
+				const rect = container.getBoundingClientRect();
+				const endPt = ev ? map.containerPointToLatLng([ev.clientX - rect.left, ev.clientY - rect.top]) : null;
+				clearNativeFallbackDraw();
+				if (endPt) {
+					if (store.activeTool === 'circle') {
+						const radius = Math.max(150, map.distance(start, [endPt.lat, endPt.lng]));
+						const pts = circleToLatLngs(start, radius, 48);
+						store.setDraftShape({ points: pts, circle: { center: start, radiusMeters: radius } });
+					} else {
+						const pts: [number, number][] = [
+							[start[0], start[1]],
+							[start[0], endPt.lng],
+							[endPt.lat, endPt.lng],
+							[endPt.lat, start[1]]
+						];
+						store.setDraftShape({ points: pts, circle: null });
+					}
+					store.activeTool = 'select';
 				}
 			}
-			freehandRaw = [];
 		};
 
 		container.addEventListener('pointerdown', onPointerDown, { passive: false });
@@ -960,9 +1075,9 @@
 		renderReturnPointPins();
 		renderLiveRidersAndRoutes();
 		renderAddressPins();
+		// Stay centered on the active country default (e.g. Dhaka / London) — never auto-snap to giant outlier polygons on load
 		setTimeout(() => {
 			map?.invalidateSize();
-			fitAllZones();
 		}, 150);
 
 		return () => {
@@ -1064,12 +1179,23 @@
 
 	$effect(() => {
 		const target = store.focusTarget;
-		if (mapReady && map && target) {
-			if (target.bounds && target.bounds.length >= 3 && L) {
-				map.fitBounds(L.latLngBounds(target.bounds), { padding: [50, 50], maxZoom: 15, animate: true, duration: 0.7 });
-			} else {
-				map.flyTo([target.lat, target.lng], target.zoom ?? 14, { duration: 0.75 });
-			}
+		if (mapReady && map && target && target.ts !== lastFocusTs) {
+			lastFocusTs = target.ts;
+			// Wait a tick for the inspector panel layout to settle before fitting bounds so the entire zone shape is framed cleanly
+			setTimeout(() => {
+				if (!map) return;
+				map.invalidateSize();
+				if (target.bounds && target.bounds.length >= 3 && L) {
+					map.fitBounds(L.latLngBounds(target.bounds), {
+						padding: [70, 70],
+						maxZoom: 14,
+						animate: true,
+						duration: 0.65
+					});
+				} else {
+					map.flyTo([target.lat, target.lng], target.zoom ?? 13, { duration: 0.65 });
+				}
+			}, 120);
 		}
 	});
 
@@ -1226,6 +1352,31 @@
 				<div class="pointer-events-auto flex items-center gap-1.5 rounded-xl bg-emerald-600/95 px-3 py-1.5 text-xs font-semibold text-white shadow-md backdrop-blur-md">
 					<Compass class="h-3.5 w-3.5" />
 					{t('ui_hold_drag_with_mouse_or_finger_to_sketch_z')}
+				</div>
+			{:else if store.activeTool === 'circle'}
+				<div class="pointer-events-auto flex items-center gap-1.5 rounded-xl bg-emerald-600/95 px-3 py-1.5 text-xs font-semibold text-white shadow-md backdrop-blur-md">
+					<Compass class="h-3.5 w-3.5" />
+					Click center & drag outward on map to draw a Circle zone
+				</div>
+			{:else if store.activeTool === 'rectangle'}
+				<div class="pointer-events-auto flex items-center gap-1.5 rounded-xl bg-emerald-600/95 px-3 py-1.5 text-xs font-semibold text-white shadow-md backdrop-blur-md">
+					<Compass class="h-3.5 w-3.5" />
+					Click & drag across the map to draw a Box zone
+				</div>
+			{:else if store.activeTool === 'polygon'}
+				<div class="pointer-events-auto flex items-center gap-1.5 rounded-xl bg-emerald-600/95 px-3 py-1.5 text-xs font-semibold text-white shadow-md backdrop-blur-md">
+					<Compass class="h-3.5 w-3.5" />
+					Click corners around the area, then click the first point (or double-click) to finish
+				</div>
+			{:else if store.activeTool === 'edit'}
+				<div class="pointer-events-auto flex items-center gap-1.5 rounded-xl bg-emerald-600/95 px-3 py-1.5 text-xs font-semibold text-white shadow-md backdrop-blur-md">
+					<Compass class="h-3.5 w-3.5" />
+					Drag any white vertex handle to reshape the boundary, then click Save
+				</div>
+			{:else if store.activeTool === 'move'}
+				<div class="pointer-events-auto flex items-center gap-1.5 rounded-xl bg-emerald-600/95 px-3 py-1.5 text-xs font-semibold text-white shadow-md backdrop-blur-md">
+					<Compass class="h-3.5 w-3.5" />
+					Drag the highlighted zone to move it, then click Save
 				</div>
 			{/if}
 

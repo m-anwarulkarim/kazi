@@ -221,7 +221,10 @@
 						{@const Icon = dt.icon}
 						<button
 							type="button"
-							onclick={() => (store.activeTool = dt.id as any)}
+							onclick={() => {
+								store.inspectAddressMode = false;
+								store.activeTool = dt.id as any;
+							}}
 							class="flex flex-col items-center gap-1 rounded-lg border py-2 text-[10px] font-semibold transition {store.activeTool === dt.id
 								? 'border-emerald-500 bg-emerald-600 text-white'
 								: 'border-slate-200 bg-white text-slate-700 hover:border-emerald-300 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200'}"
