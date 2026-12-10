@@ -346,25 +346,54 @@
 
 		if (!store.showLiveRiders) return;
 
+		// Track stationed (no-GPS) riders per zone so multiple riders spread neatly around zone center
+		const stationedCountByZone = new Map<string, number>();
+
 		for (const r of store.liveRiders) {
-			const hasCoords =
+			const hasLiveGps =
 				typeof r.lat === 'number' &&
 				typeof r.lng === 'number' &&
 				Number.isFinite(r.lat) &&
 				Number.isFinite(r.lng) &&
 				(r.lat !== 0 || r.lng !== 0);
-			if (!hasCoords) continue;
+
+			let pinLat: number | null = hasLiveGps ? (r.lat as number) : null;
+			let pinLng: number | null = hasLiveGps ? (r.lng as number) : null;
+
+			// If rider has no live GPS (offline / idle), place them at their assigned zone's center
+			if (!hasLiveGps && r.zone_id) {
+				const assignedZone = store.zones.find((z) => z.id === r.zone_id);
+				if (assignedZone) {
+					const pts = parseGeoJSONToLatLngs(assignedZone.boundary_geojson);
+					const center = pts.length >= 3
+						? computeCentroid(pts)
+						: (typeof assignedZone.lat === 'number' && typeof assignedZone.lng === 'number' && Number.isFinite(assignedZone.lat) && Number.isFinite(assignedZone.lng) && (assignedZone.lat !== 0 || assignedZone.lng !== 0)
+							? ([assignedZone.lat, assignedZone.lng] as [number, number])
+							: null);
+					if (center) {
+						const idx = stationedCountByZone.get(assignedZone.id) ?? 0;
+						stationedCountByZone.set(assignedZone.id, idx + 1);
+						// Slight offset below zone label badge so rider icon & name are clearly visible and never hidden behind badge
+						const ringRadiusDeg = Math.min(0.012, Math.max(0.0025, ((assignedZone.avg_radius_km || 1.5) * 0.14) / 111.32));
+						const angle = (Math.PI / 2) + (idx * (2 * Math.PI)) / Math.max(1, Math.min(8, idx + 1));
+						pinLat = center[0] - Math.sin(angle) * ringRadiusDeg;
+						pinLng = center[1] + Math.cos(angle) * ringRadiusDeg;
+					}
+				}
+			}
+
+			if (pinLat === null || pinLng === null) continue;
 
 			const isBusy = Boolean(r.order_id) || r.status === 'busy';
 			const isOnline = Boolean(r.is_online);
 			const isSelected = store.selectedRiderId === r.id;
-			const bg = isBusy ? '#ef4444' : isOnline ? '#10b981' : '#64748b';
+			const bg = isBusy ? '#ef4444' : isOnline ? '#10b981' : '#6366f1';
 			const ring = isBusy
 				? 'rgba(239,68,68,0.28)'
 				: isOnline
 					? 'rgba(16,185,129,0.28)'
-					: 'rgba(100,116,139,0.2)';
-			const statusLabel = isBusy ? 'On Delivery' : isOnline ? 'Online' : 'Offline';
+					: 'rgba(99,102,241,0.28)';
+			const statusLabel = isBusy ? 'On Delivery' : isOnline ? 'Online' : hasLiveGps ? 'Offline' : 'Assigned • Stationed';
 
 			const heading = typeof r.heading === 'number' && Number.isFinite(r.heading) ? r.heading : null;
 			const speedKmh = typeof r.speed === 'number' && Number.isFinite(r.speed) ? Math.round(r.speed) : null;
@@ -398,6 +427,7 @@
 				</div>
 				<div style="font-size:11px;color:#475569;">${escapeHtml(r.phone || '')}${r.vehicle_type ? ` • ${escapeHtml(r.vehicle_type)}` : ''}</div>
 				${r.zone_name ? `<div style="font-size:10.5px;color:#64748b;margin-top:2px;">Zone: <strong>${escapeHtml(r.zone_name)}</strong></div>` : ''}
+				${!hasLiveGps ? `<div style="font-size:10px;color:#6366f1;margin-top:3px;">No live GPS yet — shown at zone center. Drag pin to another zone to reassign.</div>` : `<div style="font-size:10px;color:#64748b;margin-top:3px;">Drag pin onto another zone to reassign.</div>`}
 				${
 					r.order_id
 						? `<div style="margin-top:6px;padding-top:6px;border-top:1px solid #e2e8f0;font-size:10.5px;color:#0f172a;">
@@ -409,7 +439,7 @@
 				}
 			</div>`;
 
-			const marker = L.marker([r.lat, r.lng], { icon, zIndexOffset: isBusy ? 500 : 300, draggable: true }).addTo(ridersLayer);
+			const marker = L.marker([pinLat, pinLng], { icon, zIndexOffset: isBusy ? 500 : 350, draggable: true }).addTo(ridersLayer);
 			marker.bindPopup(popupHtml);
 			marker.on('click', () => {
 				store.selectedRiderId = store.selectedRiderId === r.id ? null : r.id;
@@ -438,8 +468,9 @@
 					const driverObj = store.zoneDrivers.find((d: any) => d.id === r.id) || { id: r.id, name: r.name, phone: r.phone || '', vehicle_type: r.vehicle_type || '', zone_id: r.zone_id || '' } as any;
 					store.draggingDriver = { driver: driverObj, fromZoneId: r.zone_id || '', fromZoneName: r.zone_name || '' };
 					store.reassignDriverToZone(driverObj, targetZone, isBn);
+				} else if (pinLat !== null && pinLng !== null) {
+					marker.setLatLng([pinLat, pinLng]);
 				}
-				marker.setLatLng([r.lat, r.lng]);
 			});
 
 			// Render active route polylines (Pickup -> Rider -> Dropoff)
@@ -453,7 +484,7 @@
 					L.polyline(
 						[
 							[r.pickup_lat, r.pickup_lng],
-							[r.lat, r.lng]
+							[pinLat, pinLng]
 						],
 						{ color: '#3b82f6', weight: 3, dashArray: '6, 6', opacity: 0.9 }
 					).addTo(routesLayer);
@@ -477,7 +508,7 @@
 				) {
 					L.polyline(
 						[
-							[r.lat, r.lng],
+							[pinLat, pinLng],
 							[r.dropoff_lat, r.dropoff_lng]
 						],
 						{ color: '#f43f5e', weight: 3, dashArray: '6, 6', opacity: 0.9 }
@@ -1135,11 +1166,13 @@
 
 	$effect(() => {
 		const _riders = store.liveRiders;
+		const _zones = store.zones;
 		const _show = store.showLiveRiders;
 		const _routes = store.showActiveRoutes;
 		const _selRider = store.selectedRiderId;
 		if (mapReady) {
 			void _riders;
+			void _zones;
 			void _show;
 			void _routes;
 			void _selRider;

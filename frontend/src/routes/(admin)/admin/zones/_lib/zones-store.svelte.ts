@@ -569,6 +569,9 @@ export class ZoneStudioStore {
 			}
 			return z;
 		});
+		this.liveRiders = this.liveRiders.map((lr) =>
+			lr.id === driver.id ? { ...lr, zone_id: targetZoneId, zone_name: targetZone.name } : lr
+		);
 
 		try {
 			const res = await api.put(`/admin/fleet/drivers/${driver.id}/zone`, {
@@ -589,6 +592,7 @@ export class ZoneStudioStore {
 						: undefined
 				);
 				await this.loadAll(true);
+				await this.loadLiveRiders();
 				if (this.selectedZoneId) {
 					await this.loadZoneOps(this.selectedZoneId);
 				}
@@ -626,6 +630,7 @@ export class ZoneStudioStore {
 					`Restored "${driver.name}" back to "${originalZoneName}"`
 				);
 				await this.loadAll(true);
+				await this.loadLiveRiders();
 				if (this.selectedZoneId === originalZoneId || this.selectedZoneId === currentZoneId) {
 					await this.loadZoneOps(this.selectedZoneId);
 				}
