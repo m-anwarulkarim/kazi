@@ -15,6 +15,8 @@
   import AdminCountrySwitcher from "$lib/components/admin/AdminCountrySwitcher.svelte";
   import PortalThemeSwitcher from "$lib/components/shared/portal-theme-switcher.svelte";
   import NotificationBell from "$lib/components/shared/notification-bell.svelte";
+  import PresenceAvatars from "$lib/components/shared/PresenceAvatars.svelte";
+  import { presence } from "$lib/stores/presence.svelte";
   import AdminNavbarCallBar from "$lib/components/admin/AdminNavbarCallBar.svelte";
   import PortalBackButton from "$lib/components/shared/portal-back-button.svelte";
   import { auth } from "$lib/stores/auth.svelte";
@@ -139,6 +141,7 @@
   </div>
 
   <div class="flex items-center gap-2.5">
+    <PresenceAvatars users={presence.allActiveOthers} showPopover={true} size="sm" />
     <AdminNavbarCallBar />
     <PortalThemeSwitcher variant="segmented" />
     <AdminCountrySwitcher variant="pill" />

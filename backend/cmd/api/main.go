@@ -32,6 +32,7 @@ import (
 	"github.com/kazi/delivery-platform/internal/modules/logistics"
 	"github.com/kazi/delivery-platform/internal/modules/loyalty"
 	"github.com/kazi/delivery-platform/internal/modules/notification"
+	"github.com/kazi/delivery-platform/internal/modules/presence"
 	"github.com/kazi/delivery-platform/internal/modules/order"
 	"github.com/kazi/delivery-platform/internal/modules/payment"
 	"github.com/kazi/delivery-platform/internal/modules/platform"
@@ -222,6 +223,7 @@ func main() {
 	adminHandler := admin.NewAdminHandler(adminService, s3Client)
 
 	notifHub := notification.NewNotificationHub(rdb, cfg.JWTAccessSecret)
+	presenceHub := presence.NewHub(db, rdb, cfg.JWTAccessSecret)
 	notifRepo := notification.NewNotificationRepository(db)
 	notifService := notification.NewNotificationServiceFull(notifRepo, rdb, pushSender, notifHub)
 	notifHandler := notification.NewNotificationHandlerWithHub(notifService, notifHub)
@@ -538,6 +540,10 @@ func main() {
 		api.Route("/notifications", func(r chi.Router) {
 			notifHandler.RegisterRoutes(r, authMiddleware)
 			badgeHandler.RegisterBadgeRoutes(r, authMiddleware)
+		})
+
+		api.Route("/presence", func(r chi.Router) {
+			presenceHub.RegisterRoutes(r, authMiddleware)
 		})
 
 		api.Route("/support", func(r chi.Router) {

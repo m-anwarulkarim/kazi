@@ -26,6 +26,8 @@
 	import ConfirmRiderModal from "./_components/ConfirmRiderModal.svelte";
 	import ConfirmPaymentModal from "./_components/ConfirmPaymentModal.svelte";
 	import ConfirmFieldEditModal from "./_components/ConfirmFieldEditModal.svelte";
+	import PresenceAvatars from "$lib/components/shared/PresenceAvatars.svelte";
+	import { presence } from "$lib/stores/presence.svelte";
 
 	let loading = $state(true);
 	let updatingStatus = $state(false);
@@ -521,6 +523,18 @@
 		}
 	}
 
+	let orderViewers = $derived(orderId ? presence.othersOnEntity(orderId) : []);
+
+	$effect(() => {
+		if (orderId && isValidOrderId) {
+			presence.setPresenceContext({
+				routeKey: '/admin/orders',
+				entityId: orderId,
+				entityLabel: order?.order_number ? `Order #${order.order_number}` : `Order ${orderId.slice(0, 8)}`
+			});
+		}
+	});
+
 	onMount(() => {
 		loadOrderDetail();
 		loadFleetDrivers();
@@ -535,6 +549,18 @@
 </svelte:head>
 
 <div class="space-y-6 max-w-7xl mx-auto">
+	{#if orderViewers.length > 0}
+		<div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50/90 px-4 py-2.5 text-xs font-semibold text-amber-900 shadow-2xs">
+			<div class="flex items-center gap-2.5">
+				<PresenceAvatars users={orderViewers} size="sm" max={4} />
+				<span>
+					{orderViewers.map((u) => `${u.name} (${u.role.replace(/_/g, ' ')})`).join(', ')}
+					{orderViewers.length === 1 ? 'is' : 'are'} also viewing this order right now — coordinate before changing status.
+				</span>
+			</div>
+		</div>
+	{/if}
+
 	<OrderHeaderControls
 		bind:cancelReason
 		{handlePrintReceipt}

@@ -3,6 +3,10 @@
 	import { goto } from '$app/navigation';
 	import { ChevronDown } from 'lucide-svelte';
 	import { t } from '$lib/i18n/index.svelte.js';
+	import { presence } from '$lib/stores/presence.svelte';
+	import { auth } from '$lib/stores/auth.svelte';
+	import { getAdminPermissionForPath } from '$lib/rbac/admin-permissions';
+	import PresenceAvatars from '$lib/components/shared/PresenceAvatars.svelte';
 	import {
 		type AdminNavItem,
 		type AdminSubNavItem,
@@ -31,10 +35,27 @@
 
 	let normalizedQuery = $derived(searchQuery.trim().toLowerCase());
 
+	let permittedMainItems = $derived.by(() => {
+		const out: AdminNavItem[] = [];
+		for (const item of mainNavItems) {
+			if (item.submenu?.length) {
+				const allowedSubs = item.submenu.filter((sub) =>
+					auth.hasPermission(getAdminPermissionForPath(sub.href))
+				);
+				if (allowedSubs.length > 0) {
+					out.push({ ...item, submenu: allowedSubs });
+				}
+			} else if (auth.hasPermission(getAdminPermissionForPath(item.href))) {
+				out.push(item);
+			}
+		}
+		return out;
+	});
+
 	let filteredMainItems = $derived(
 		!normalizedQuery
-			? mainNavItems
-			: mainNavItems.filter(
+			? permittedMainItems
+			: permittedMainItems.filter(
 					(item) =>
 						item.title.toLowerCase().includes(normalizedQuery) ||
 						item.submenu?.some((s) => s.title.toLowerCase().includes(normalizedQuery))
@@ -198,28 +219,31 @@
 									{/if}
 									<span class="truncate">{sub.title}</span>
 								</div>
-								{#if sub.isLive}
-									<span
-										class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px] font-bold shrink-0 {subActive
-											? 'bg-white/20 text-white'
-											: 'bg-emerald-50 border border-emerald-200 text-emerald-700'}"
-									>
-										<span class="w-1.5 h-1.5 rounded-full {subActive ? 'bg-white' : 'bg-emerald-500'} animate-pulse"></span>
-										{t('live')}
-									</span>
-								{:else if sub.badge}
-									<span
-										class="min-w-[20px] h-[18px] px-1.5 rounded-full text-[9.5px] font-bold inline-flex items-center justify-center shrink-0 {subActive
-											? 'bg-white/20 text-white'
-											: sub.badgeType === 'count'
-												? 'bg-rose-500 text-white'
-												: sub.badgeType === 'hub'
-													? 'bg-[#ECEAFE] text-[#5B4DFF]'
-													: 'bg-slate-100 text-slate-600'}"
-									>
-										{sub.badge}
-									</span>
-								{/if}
+								<div class="flex items-center gap-1.5 shrink-0">
+									<PresenceAvatars users={presence.othersOnRoute(sub.href)} size="xs" max={2} />
+									{#if sub.isLive}
+										<span
+											class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px] font-bold shrink-0 {subActive
+												? 'bg-white/20 text-white'
+												: 'bg-emerald-50 border border-emerald-200 text-emerald-700'}"
+										>
+											<span class="w-1.5 h-1.5 rounded-full {subActive ? 'bg-white' : 'bg-emerald-500'} animate-pulse"></span>
+											{t('live')}
+										</span>
+									{:else if sub.badge}
+										<span
+											class="min-w-[20px] h-[18px] px-1.5 rounded-full text-[9.5px] font-bold inline-flex items-center justify-center shrink-0 {subActive
+												? 'bg-white/20 text-white'
+												: sub.badgeType === 'count'
+													? 'bg-rose-500 text-white'
+													: sub.badgeType === 'hub'
+														? 'bg-[#ECEAFE] text-[#5B4DFF]'
+														: 'bg-slate-100 text-slate-600'}"
+										>
+											{sub.badge}
+										</span>
+									{/if}
+								</div>
 							</a>
 						{/each}
 					</div>
@@ -249,24 +273,27 @@
 				</div>
 
 				{#if !collapsed}
-					{#if item.isLive}
-						<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 {active ? 'bg-white/20 text-white' : 'bg-emerald-50 border border-emerald-200 text-emerald-700'}">
-							<span class="w-1.5 h-1.5 rounded-full {active ? 'bg-white' : 'bg-emerald-500'} animate-pulse"></span>
-							{t('live')}
-						</span>
-					{:else if item.badge}
-						<span
-							class="min-w-[22px] h-[20px] px-2 rounded-full text-[10px] font-bold inline-flex items-center justify-center shrink-0 {active
-								? 'bg-white/20 text-white'
-								: item.badgeType === 'count'
-									? 'bg-rose-500 text-white'
-									: item.badgeType === 'hub'
-										? 'bg-[#ECEAFE] text-[#5B4DFF]'
-										: 'bg-slate-100 text-slate-600 group-hover:bg-slate-200'}"
-						>
-							{item.badge}
-						</span>
-					{/if}
+					<div class="flex items-center gap-1.5 shrink-0">
+						<PresenceAvatars users={presence.othersOnRoute(item.href)} size="xs" max={2} />
+						{#if item.isLive}
+							<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 {active ? 'bg-white/20 text-white' : 'bg-emerald-50 border border-emerald-200 text-emerald-700'}">
+								<span class="w-1.5 h-1.5 rounded-full {active ? 'bg-white' : 'bg-emerald-500'} animate-pulse"></span>
+								{t('live')}
+							</span>
+						{:else if item.badge}
+							<span
+								class="min-w-[22px] h-[20px] px-2 rounded-full text-[10px] font-bold inline-flex items-center justify-center shrink-0 {active
+									? 'bg-white/20 text-white'
+									: item.badgeType === 'count'
+										? 'bg-rose-500 text-white'
+										: item.badgeType === 'hub'
+											? 'bg-[#ECEAFE] text-[#5B4DFF]'
+											: 'bg-slate-100 text-slate-600 group-hover:bg-slate-200'}"
+							>
+								{item.badge}
+							</span>
+						{/if}
+					</div>
 				{/if}
 			</a>
 		{/if}

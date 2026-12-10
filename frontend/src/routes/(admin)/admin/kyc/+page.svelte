@@ -5,6 +5,8 @@
 	import { country } from '$lib/stores/country.svelte';
 	import { mediaUrl } from '$lib/utils/media-url';
 	import CountryFlag from '$lib/components/CountryFlag.svelte';
+	import PresenceAvatars from '$lib/components/shared/PresenceAvatars.svelte';
+	import { presence } from '$lib/stores/presence.svelte';
 	import { Card, CardHeader, CardTitle, CardContent } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -149,6 +151,13 @@
 		}
 	}
 
+	$effect(() => {
+		presence.setPresenceContext({
+			routeKey: '/admin/kyc',
+			subTab: `${sourceFilter}:${statusFilter}`
+		});
+	});
+
 	let lastCountryKey = '';
 	$effect(() => {
 		const key = `${country.current?.id ?? ''}:${country.code ?? ''}`;
@@ -268,6 +277,7 @@
 						<Icon class="w-3.5 h-3.5" />
 						<span>{st.label}</span>
 						<span class="px-1.5 py-0.5 rounded-md text-[10px] {sourceFilter === st.key ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'}">{st.count}</span>
+						<PresenceAvatars users={presence.othersOnTab('/admin/kyc', `${st.key}:${statusFilter}`)} size="xs" max={2} />
 					</Button>
 				{/each}
 			</div>

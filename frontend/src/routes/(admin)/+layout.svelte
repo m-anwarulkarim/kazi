@@ -22,6 +22,8 @@
     isAdminSubmenuParentActive,
   } from "$lib/components/admin/admin-nav";
   import { badgeCounts } from "$lib/stores/badge-counts.svelte";
+  import { presence } from "$lib/stores/presence.svelte";
+  import { getAdminPermissionForPath } from "$lib/rbac/admin-permissions";
   import PushPermissionPrompt from "$lib/components/shared/PushPermissionPrompt.svelte";
   import { api } from "$lib/api";
   import { AlertTriangle, VolumeX } from "lucide-svelte";
@@ -115,6 +117,9 @@
     }
     badgeCounts.fetch();
     badgeCounts.connectWS();
+    if (!isLoginPage && auth.isLoggedIn && auth.isAdmin) {
+      presence.connect("admin");
+    }
     checkAdminAuth();
     checkUrgentPharmacyAlerts();
     const alertInterval = setInterval(checkUrgentPharmacyAlerts, 20000);
@@ -130,8 +135,17 @@
     return () => {
       clearInterval(alertInterval);
       badgeCounts.disconnectWS();
+      presence.disconnect();
       window.removeEventListener("auth:expired", onAuthExpired);
     };
+  });
+
+  $effect(() => {
+    const pathname = page.url.pathname;
+    if (!isLoginPage && auth.isLoggedIn && auth.isAdmin) {
+      presence.connect("admin");
+      presence.setPresenceContext({ routeKey: pathname });
+    }
   });
 
   function checkAdminAuth(pathname = page.url.pathname) {
@@ -191,6 +205,11 @@
       authChecked = true;
     }
   }
+
+  let requiredPermission = $derived(getAdminPermissionForPath(page.url.pathname));
+  let isRoutePermitted = $derived(
+    isLoginPage || !auth.isLoggedIn || !auth.isAdmin || auth.hasPermission(requiredPermission)
+  );
 
   afterNavigate(({ to }) => {
     portalTheme.apply();
@@ -295,9 +314,31 @@
            Categories/Stores/Riders/Orders/Campaigns for the new country
            without each page needing its own country-change listener. -->
       <main class="flex-1 min-w-0 overflow-x-hidden p-4 sm:p-6 lg:p-7 pb-24 lg:pb-7">
-        {#key country.code + (country.isGlobalView ? ':all' : '')}
-          {@render children()}
-        {/key}
+        {#if !isRoutePermitted}
+          <div class="max-w-lg mx-auto mt-16 p-8 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm text-center">
+            <div class="w-12 h-12 rounded-2xl bg-rose-50 dark:bg-rose-950/50 text-rose-600 flex items-center justify-center mx-auto mb-4">
+              <AlertTriangle class="w-6 h-6" />
+            </div>
+            <h2 class="text-lg font-extrabold text-slate-900 dark:text-white">Access Restricted</h2>
+            <p class="mt-2 text-sm text-slate-500 dark:text-slate-400">
+              Your admin account does not have permission to view this page.
+              {#if requiredPermission}
+                <span class="block mt-1.5 font-mono text-xs text-slate-400">Required: {requiredPermission}</span>
+              {/if}
+            </p>
+            <button
+              type="button"
+              onclick={() => goto("/admin")}
+              class="mt-5 px-4 py-2 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-bold cursor-pointer hover:opacity-90"
+            >
+              Return to Overview
+            </button>
+          </div>
+        {:else}
+          {#key country.code + (country.isGlobalView ? ':all' : '')}
+            {@render children()}
+          {/key}
+        {/if}
       </main>
 
       <!-- Push notification soft-prompt -->

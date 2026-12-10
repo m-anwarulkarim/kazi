@@ -16,6 +16,8 @@
   import { Avatar, AvatarFallback } from "$lib/components/ui/avatar/index.js";
   import { toast } from "svelte-sonner";
   import VerticalIcon from "$lib/components/shared/VerticalIcon.svelte";
+  import PresenceAvatars from "$lib/components/shared/PresenceAvatars.svelte";
+  import { presence } from "$lib/stores/presence.svelte";
   import {
     UtensilsCrossed,
     CookingPot,
@@ -201,13 +203,17 @@
   let soundAlerts = $derived(sound.enabled);
   let isTogglingBusy = $state(false);
   const roleLabel = $derived(
-    {
+    ({
       owner: t("merchant_manager"),
       manager: t('manager'),
       cashier: t('cashier'),
-      kitchen: t('kitchen_staff'),
+      kitchen: merchantStore.terminology.opsStaffRoleLabel,
+      pharmacist: 'Pharmacist',
+      dispense: 'Dispenser',
+      packer: 'Packer',
+      waiter: 'Waiter',
       staff: t('staff'),
-    }[merchantStore.role],
+    } as Record<string, string>)[merchantStore.role] ?? t('staff'),
   );
   let mobileMenuOpen = $state(false);
   let sidebarOpen = $state(true);
@@ -376,6 +382,20 @@
       releaseSound();
       window.removeEventListener("kazi:account-switched", handleAccountSwitched);
       window.removeEventListener("kazi:role-switched", handleRoleSwitched);
+    };
+  });
+  $effect(() => {
+    const pathname = page.url.pathname;
+    const mid = merchantStore.profile?.id || "";
+    if (!isLoginPage && auth.isLoggedIn && auth.isMerchant && mid) {
+      presence.connect("merchant", mid);
+      presence.setPresenceContext({ routeKey: pathname });
+    }
+  });
+
+  onMount(() => {
+    return () => {
+      presence.disconnect();
     };
   });
 </script>
@@ -806,6 +826,7 @@
 
         <!-- Right Action Controls -->
         <div class="flex items-center gap-2.5">
+          <PresenceAvatars users={presence.allActiveOthers} showPopover={true} size="sm" />
           <button
             type="button"
             onclick={toggleBusyMode}

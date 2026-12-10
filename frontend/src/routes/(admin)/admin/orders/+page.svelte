@@ -30,6 +30,8 @@
 		Receipt
 	} from 'lucide-svelte';
 	import OrderStatusSelect from './_components/OrderStatusSelect.svelte';
+	import PresenceAvatars from '$lib/components/shared/PresenceAvatars.svelte';
+	import { presence } from '$lib/stores/presence.svelte';
 
 	interface OrderRow {
 		id: string | number;
@@ -209,6 +211,13 @@
 			if (reqId === activeRequestId && !opts.silent) loading = false;
 		}
 	}
+
+	$effect(() => {
+		presence.setPresenceContext({
+			routeKey: '/admin/orders',
+			subTab: selectedStatus
+		});
+	});
 
 	function handleTabChange(status: string) {
 		selectedStatus = status;
@@ -603,6 +612,7 @@
 					>
 						{formatNumber(count)}
 					</span>
+					<PresenceAvatars users={presence.othersOnTab('/admin/orders', tab.id)} size="xs" max={2} />
 				</button>
 			{/each}
 		</div>

@@ -3,6 +3,8 @@
 	import { t } from '$lib/i18n/index.svelte.js';
 	import { merchantStore } from '../_lib/merchant.svelte';
 	import VerticalIcon from '$lib/components/shared/VerticalIcon.svelte';
+	import PresenceAvatars from '$lib/components/shared/PresenceAvatars.svelte';
+	import { presence } from '$lib/stores/presence.svelte';
 	import { Layers } from 'lucide-svelte';
 
 	let onCategories = $derived(page.url.pathname.startsWith('/merchant/menu/categories'));
@@ -18,9 +20,11 @@
 	<a href="/merchant/menu/categories" class="{base} {onCategories ? active : idle}">
 		<Layers class="w-4 h-4" />
 		<span>{t('p4_categories')}</span>
+		<PresenceAvatars users={presence.othersOnRoute('/merchant/menu/categories')} size="xs" max={2} />
 	</a>
 	<a href="/merchant/menu" class="{base} {onCategories ? idle : active}">
 		<VerticalIcon key={terms.iconKey} class="w-4 h-4" />
 		<span>{terms.itemPlural}</span>
+		<PresenceAvatars users={presence.othersOnRoute('/merchant/menu')} size="xs" max={2} />
 	</a>
 </nav>

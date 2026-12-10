@@ -4,6 +4,8 @@
 	import { ChevronDown, ChevronUp } from 'lucide-svelte';
 	import { t, i18n } from '$lib/i18n/index.svelte.js';
 	import { merchantStore } from '../../../routes/(merchant)/merchant/_lib/merchant.svelte';
+	import { presence } from '$lib/stores/presence.svelte';
+	import PresenceAvatars from '$lib/components/shared/PresenceAvatars.svelte';
 	import {
 		type MerchantNavItem,
 		type MerchantSubNavItem,
@@ -182,24 +184,27 @@
 									<span class="truncate">{sub.title}</span>
 								</div>
 
-								{#if sub.isLive}
-									<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-bold shrink-0">
-										<span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-										{t('pm_live')}
-									</span>
-								{:else if sub.badge}
-									<span
-										class="min-w-[20px] h-[20px] px-1.5 rounded-full text-[10px] font-bold inline-flex items-center justify-center shrink-0 {subActive
-											? 'bg-violet-100 text-[#5B4DFF]'
-											: sub.badgeType === 'ai'
-												? 'bg-indigo-50 text-indigo-600 border border-indigo-100'
-												: sub.badgeType === 'bonus'
-													? 'bg-violet-100 text-[#5B4DFF]'
-													: 'bg-slate-100 text-slate-600'}"
-									>
-										{sub.badge}
-									</span>
-								{/if}
+								<div class="flex items-center gap-1.5 shrink-0">
+									<PresenceAvatars users={presence.othersOnRoute(sub.href)} size="xs" max={2} />
+									{#if sub.isLive}
+										<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-bold shrink-0">
+											<span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+											{t('pm_live')}
+										</span>
+									{:else if sub.badge}
+										<span
+											class="min-w-[20px] h-[20px] px-1.5 rounded-full text-[10px] font-bold inline-flex items-center justify-center shrink-0 {subActive
+												? 'bg-violet-100 text-[#5B4DFF]'
+												: sub.badgeType === 'ai'
+													? 'bg-indigo-50 text-indigo-600 border border-indigo-100'
+													: sub.badgeType === 'bonus'
+														? 'bg-violet-100 text-[#5B4DFF]'
+														: 'bg-slate-100 text-slate-600'}"
+										>
+											{sub.badge}
+										</span>
+									{/if}
+								</div>
 							</a>
 						{/each}
 					</div>
@@ -229,22 +234,25 @@
 				</div>
 
 				{#if !collapsed}
-					{#if item.isLive}
-						<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 {active ? 'bg-white/20 text-white' : 'bg-emerald-50 border border-emerald-200 text-emerald-700'}">
-							<span class="w-1.5 h-1.5 rounded-full {active ? 'bg-white' : 'bg-emerald-500'} animate-pulse"></span>
-							{t('pm_live')}
-						</span>
-					{:else if item.badge}
-						<span
-							class="min-w-[20px] h-[20px] px-1.5 rounded-full text-[10px] font-bold inline-flex items-center justify-center shrink-0 {item.badgeType === 'count'
-								? 'bg-rose-500 text-white font-extrabold shadow-sm'
-								: active
-									? 'bg-white/20 text-white'
-									: 'bg-slate-100 text-slate-600'}"
-						>
-							{item.badge}
-						</span>
-					{/if}
+					<div class="flex items-center gap-1.5 shrink-0">
+						<PresenceAvatars users={presence.othersOnRoute(item.href)} size="xs" max={2} />
+						{#if item.isLive}
+							<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 {active ? 'bg-white/20 text-white' : 'bg-emerald-50 border border-emerald-200 text-emerald-700'}">
+								<span class="w-1.5 h-1.5 rounded-full {active ? 'bg-white' : 'bg-emerald-500'} animate-pulse"></span>
+								{t('pm_live')}
+							</span>
+						{:else if item.badge}
+							<span
+								class="min-w-[20px] h-[20px] px-1.5 rounded-full text-[10px] font-bold inline-flex items-center justify-center shrink-0 {item.badgeType === 'count'
+									? 'bg-rose-500 text-white font-extrabold shadow-sm'
+									: active
+										? 'bg-white/20 text-white'
+										: 'bg-slate-100 text-slate-600'}"
+							>
+								{item.badge}
+							</span>
+						{/if}
+					</div>
 				{/if}
 			</a>
 		{/if}

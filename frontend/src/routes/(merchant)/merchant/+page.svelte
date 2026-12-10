@@ -35,6 +35,8 @@
 	import { MerchantOrderStore, OrderActions, TodaySummaryStore } from './_lib/orders.svelte';
 	import { merchantStore } from './_lib/merchant.svelte';
 	import VerticalIcon from '$lib/components/shared/VerticalIcon.svelte';
+	import PresenceAvatars from '$lib/components/shared/PresenceAvatars.svelte';
+	import { presence } from '$lib/stores/presence.svelte';
 	import { sound } from './_lib/sound.svelte';
 	import { errorText, formatMoney, toNum, tr } from './_lib/format';
 	import OrderCard from './_components/OrderCard.svelte';
@@ -81,6 +83,13 @@
 	});
 	const allMenuItems = $derived(menuCategories.flatMap((c) => c.items));
 	const unavailableCount = $derived(allMenuItems.filter((i) => !i.is_available).length);
+
+	$effect(() => {
+		presence.setPresenceContext({
+			routeKey: '/merchant',
+			subTab: activeTab
+		});
+	});
 
 	function selectTab(tab: 'PLACED' | 'COOKING' | 'READY') {
 		activeTab = activeTab === tab ? 'ALL' : tab;
@@ -325,7 +334,10 @@
 		>
 			<div class="flex items-center justify-between mb-2">
 				<span class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">{t('new_orders_2')}</span>
-				<div class="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center"><Clock class="w-4 h-4" /></div>
+				<div class="flex items-center gap-1.5">
+					<PresenceAvatars users={presence.othersOnTab('/merchant', 'PLACED')} size="xs" max={2} />
+					<div class="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center"><Clock class="w-4 h-4" /></div>
+				</div>
 			</div>
 			<div class="text-3xl font-black text-amber-600 font-mono flex items-center gap-2">
 				{formatNumber(store.placed.length)}
@@ -344,8 +356,11 @@
 				<span class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
 					{merchantStore.isPharmacy ? 'VERIFYING & PACKING' : merchantStore.isFoodStore ? t('in_the_kitchen') : 'PACKING & PREPARING'}
 				</span>
-				<div class="w-8 h-8 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center">
-					<VerticalIcon key={merchantStore.terminology.iconKey} class="w-4 h-4" />
+				<div class="flex items-center gap-1.5">
+					<PresenceAvatars users={presence.othersOnTab('/merchant', 'COOKING')} size="xs" max={2} />
+					<div class="w-8 h-8 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center">
+						<VerticalIcon key={merchantStore.terminology.iconKey} class="w-4 h-4" />
+					</div>
 				</div>
 			</div>
 			<div class="text-3xl font-black text-purple-700 font-mono">{formatNumber(store.cooking.length)}</div>
@@ -362,7 +377,10 @@
 		>
 			<div class="flex items-center justify-between mb-2">
 				<span class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">{t('ready')}</span>
-				<div class="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center"><Bike class="w-4 h-4" /></div>
+				<div class="flex items-center gap-1.5">
+					<PresenceAvatars users={presence.othersOnTab('/merchant', 'READY')} size="xs" max={2} />
+					<div class="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center"><Bike class="w-4 h-4" /></div>
+				</div>
 			</div>
 			<div class="text-3xl font-black text-emerald-600 font-mono">{formatNumber(store.ready.length)}</div>
 			<span class="text-[11px] text-slate-400 mt-1 block">{t('waiting_for_rider_or_customer')}</span>
