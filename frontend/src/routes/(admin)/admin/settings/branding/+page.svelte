@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { api } from '$lib/api';
+	import { api, ApiError } from '$lib/api';
 	import { adminBranding } from '$lib/stores/admin-branding.svelte';
 	import { Card, CardHeader, CardTitle, CardContent } from '$lib/components/ui/card/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -36,7 +36,7 @@
 		try {
 			const fd = new FormData();
 			fd.append('file', file);
-			const res = await api.upload<{ url: string }>('/upload?folder=branding', fd);
+			const res = await api.upload<{ url: string }>('/upload?folder=general', fd);
 			if (res.success && res.data?.url) {
 				logoUrl = res.data.url;
 				// Auto-save immediately so the new logo persists across reloads without extra clicks
@@ -54,8 +54,8 @@
 			} else {
 				toast.error(res.message || 'Failed to upload logo');
 			}
-		} catch {
-			toast.error('Failed to upload logo');
+		} catch (err) {
+			toast.error(err instanceof ApiError ? err.message : 'Failed to upload logo');
 		} finally {
 			uploading = false;
 			input.value = '';
@@ -136,7 +136,7 @@
 					<input
 						bind:this={fileInput}
 						type="file"
-						accept="image/png,image/jpeg,image/webp,image/svg+xml"
+						accept="image/png,image/jpeg,image/webp"
 						class="hidden"
 						onchange={handleLogoUpload}
 					/>
