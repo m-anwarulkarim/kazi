@@ -149,7 +149,7 @@ func (h *Handler) ListZones(w http.ResponseWriter, r *http.Request) {
 		Lat              float64   `json:"lat"`
 		Lng              float64   `json:"lng"`
 		AvgRadiusKm      float64   `json:"avg_radius_km"`
-		BoundaryGeoJSON  string    `json:"boundary_geojson"`
+		BoundaryGeoJSON  string    `gorm:"column:boundary_geojson" json:"boundary_geojson"`
 		CreatedAt        time.Time `json:"created_at"`
 	}, 0)
 	query := h.db.WithContext(r.Context()).Raw(`

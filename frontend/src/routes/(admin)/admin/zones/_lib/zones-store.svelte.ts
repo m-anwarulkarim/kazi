@@ -16,6 +16,7 @@ import type {
 	ZoneRow
 } from './types';
 import {
+	circleToLatLngs,
 	computeAreaKm2,
 	computeAvgRadiusKm,
 	computeCentroid,
@@ -198,7 +199,10 @@ export class ZoneStudioStore {
 		this.formType = z.type || 'area';
 		this.formActive = z.is_active;
 
-		const pts = parseGeoJSONToLatLngs(z.boundary_geojson);
+		let pts = parseGeoJSONToLatLngs(z.boundary_geojson);
+		if (pts.length < 3 && typeof z.lat === 'number' && typeof z.lng === 'number' && Number.isFinite(z.lat) && Number.isFinite(z.lng) && (z.lat !== 0 || z.lng !== 0)) {
+			pts = circleToLatLngs([z.lat, z.lng], Math.max(500, (z.avg_radius_km || 1.5) * 1000), 48);
+		}
 		this.draftShape = pts.length >= 3 ? { points: pts, circle: null } : null;
 		this.draftDirty = false;
 		this.undoStack = [];

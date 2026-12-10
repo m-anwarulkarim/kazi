@@ -15,7 +15,7 @@ type RiderAssignedZoneDTO struct {
 	Lat             float64   `json:"lat"`
 	Lng             float64   `json:"lng"`
 	AvgRadiusKm     float64   `json:"avg_radius_km"`
-	BoundaryGeoJSON string    `json:"boundary_geojson"`
+	BoundaryGeoJSON string    `json:"boundary_geojson" gorm:"column:boundary_geojson"`
 }
 
 type RiderReturnPointDTO struct {
