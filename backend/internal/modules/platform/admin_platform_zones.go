@@ -18,6 +18,26 @@ import (
 
 // ── Geo Zones ───────────────────────────────────────────────────────
 
+func isValidGlobalCoord(lat, lng float64) bool {
+	return !math.IsNaN(lat) && !math.IsNaN(lng) &&
+		!math.IsInf(lat, 0) && !math.IsInf(lng, 0) &&
+		lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180 &&
+		!(lat == 0 && lng == 0)
+}
+
+func maxRadiusForZoneType(zType string) float64 {
+	switch zType {
+	case "micro_zone", "delivery_hex":
+		return 25.0
+	case "area":
+		return 60.0
+	case "district":
+		return 150.0
+	default:
+		return 60.0
+	}
+}
+
 func buildZonePolygonWKT(lat, lng float64) string {
 	return fmt.Sprintf(
 		"POLYGON((%.6f %.6f, %.6f %.6f, %.6f %.6f, %.6f %.6f, %.6f %.6f))",
@@ -242,14 +262,19 @@ func (h *Handler) CreateZone(w http.ResponseWriter, r *http.Request) {
 		active = *req.IsActive
 	}
 	lat, lng := h.defaultCountryCoords(r.Context(), zoneCountryID)
-	if req.Lat != nil && req.Lng != nil && isValidBangladeshCoord(*req.Lat, *req.Lng) {
+	if req.Lat != nil && req.Lng != nil && isValidGlobalCoord(*req.Lat, *req.Lng) {
 		lat, lng = *req.Lat, *req.Lng
 	}
+	maxRadius := maxRadiusForZoneType(zType)
 	var wkt string
 	switch strings.TrimSpace(req.BoundaryType) {
 	case "polygon":
 		if len(req.Coordinates) < 3 {
 			response.Error(w, http.StatusBadRequest, "Polygon requires at least 3 coordinate pairs [[lng,lat], ...]")
+			return
+		}
+		if req.RadiusKm != nil && *req.RadiusKm > maxRadius {
+			response.Error(w, http.StatusBadRequest, fmt.Sprintf("Zone is too large (%.1f km radius). Max allowed for %s is %.0f km — zoom in and draw a smaller area.", *req.RadiusKm, zType, maxRadius))
 			return
 		}
 		var err error
@@ -262,6 +287,10 @@ func (h *Handler) CreateZone(w http.ResponseWriter, r *http.Request) {
 		radius := 2.0
 		if req.RadiusKm != nil && *req.RadiusKm > 0 {
 			radius = *req.RadiusKm
+		}
+		if radius > maxRadius {
+			response.Error(w, http.StatusBadRequest, fmt.Sprintf("Circle radius %.1f km exceeds maximum %.0f km for %s — zoom in and draw a smaller circle.", radius, maxRadius, zType))
+			return
 		}
 		wkt = buildCirclePolygonWKT(lat, lng, radius)
 	default:
@@ -367,10 +396,21 @@ func (h *Handler) UpdateZone(w http.ResponseWriter, r *http.Request) {
 		if req.BoundaryType != nil {
 			bt = strings.TrimSpace(*req.BoundaryType)
 		}
+		effType := "area"
+		if req.Type != nil && strings.TrimSpace(*req.Type) != "" {
+			effType = strings.TrimSpace(*req.Type)
+		} else {
+			_ = h.db.WithContext(r.Context()).Table("zones").Select("COALESCE(type, 'area')").Where("id = ?", id).Scan(&effType).Error
+		}
+		maxRadius := maxRadiusForZoneType(effType)
 		switch bt {
 		case "polygon":
 			if len(req.Coordinates) < 3 {
 				response.Error(w, http.StatusBadRequest, "Polygon requires at least 3 coordinate pairs")
+				return
+			}
+			if req.RadiusKm != nil && *req.RadiusKm > maxRadius {
+				response.Error(w, http.StatusBadRequest, fmt.Sprintf("Zone is too large (%.1f km radius). Max allowed for %s is %.0f km.", *req.RadiusKm, effType, maxRadius))
 				return
 			}
 			wkt, wktErr := buildCustomPolygonWKT(req.Coordinates)
@@ -381,20 +421,24 @@ func (h *Handler) UpdateZone(w http.ResponseWriter, r *http.Request) {
 			updates["boundary"] = gorm.Expr("ST_CollectionExtract(ST_MakeValid(ST_GeomFromText(?, 4326)), 3)::geography", wkt)
 			auditUpdates["boundary_type"] = "polygon"
 		case "circle":
-			if req.Lat == nil || req.Lng == nil {
-				response.Error(w, http.StatusBadRequest, "Circle boundary requires lat and lng")
+			if req.Lat == nil || req.Lng == nil || !isValidGlobalCoord(*req.Lat, *req.Lng) {
+				response.Error(w, http.StatusBadRequest, "Circle boundary requires valid lat and lng")
 				return
 			}
 			radius := 2.0
 			if req.RadiusKm != nil && *req.RadiusKm > 0 {
 				radius = *req.RadiusKm
 			}
-			updates["boundary"] = gorm.Expr("ST_GeogFromText(?)", buildCirclePolygonWKT(*req.Lat, *req.Lng, radius))
+			if radius > maxRadius {
+				response.Error(w, http.StatusBadRequest, fmt.Sprintf("Circle radius %.1f km exceeds maximum %.0f km for %s.", radius, maxRadius, effType))
+				return
+			}
+			updates["boundary"] = gorm.Expr("ST_CollectionExtract(ST_MakeValid(ST_GeomFromText(?, 4326)), 3)::geography", buildCirclePolygonWKT(*req.Lat, *req.Lng, radius))
 			auditUpdates["boundary_type"] = "circle"
 			auditUpdates["radius_km"] = radius
 		default:
-			if req.Lat != nil && req.Lng != nil && isValidBangladeshCoord(*req.Lat, *req.Lng) {
-				updates["boundary"] = gorm.Expr("ST_GeogFromText(?)", buildZonePolygonWKT(*req.Lat, *req.Lng))
+			if req.Lat != nil && req.Lng != nil && isValidGlobalCoord(*req.Lat, *req.Lng) {
+				updates["boundary"] = gorm.Expr("ST_CollectionExtract(ST_MakeValid(ST_GeomFromText(?, 4326)), 3)::geography", buildZonePolygonWKT(*req.Lat, *req.Lng))
 			}
 		}
 		if req.Lat != nil {
@@ -403,8 +447,8 @@ func (h *Handler) UpdateZone(w http.ResponseWriter, r *http.Request) {
 		if req.Lng != nil {
 			auditUpdates["lng"] = *req.Lng
 		}
-	} else if req.Lat != nil && req.Lng != nil && isValidBangladeshCoord(*req.Lat, *req.Lng) {
-		updates["boundary"] = gorm.Expr("ST_GeogFromText(?)", buildZonePolygonWKT(*req.Lat, *req.Lng))
+	} else if req.Lat != nil && req.Lng != nil && isValidGlobalCoord(*req.Lat, *req.Lng) {
+		updates["boundary"] = gorm.Expr("ST_CollectionExtract(ST_MakeValid(ST_GeomFromText(?, 4326)), 3)::geography", buildZonePolygonWKT(*req.Lat, *req.Lng))
 		auditUpdates["lat"] = *req.Lat
 		auditUpdates["lng"] = *req.Lng
 	}

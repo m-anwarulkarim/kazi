@@ -165,7 +165,7 @@ export function simplifyPoints(
 	return result;
 }
 
-function pointInPolygon(pt: [number, number], ring: [number, number][]): boolean {
+export function pointInPolygon(pt: [number, number], ring: [number, number][]): boolean {
 	let inside = false;
 	for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
 		const xi = ring[i][0];

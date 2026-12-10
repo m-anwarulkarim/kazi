@@ -16,6 +16,7 @@
 		Zap,
 		Clock
 	} from 'lucide-svelte';
+	import SearchToolbar from '$lib/components/shared/SearchToolbar.svelte';
 
 	interface AnomalyAlert {
 		id: string;
@@ -34,6 +35,22 @@
 	let alerts = $state<AnomalyAlert[]>([]);
 	let loading = $state(true);
 	let filter = $state<string>('');
+	let searchQuery = $state('');
+
+	const filteredAlerts = $derived.by(() => {
+		const q = searchQuery.trim().toLowerCase();
+		if (!q) return alerts;
+		return alerts.filter(
+			(a) =>
+				(a.id ?? '').toLowerCase().includes(q) ||
+				(a.title ?? '').toLowerCase().includes(q) ||
+				(a.alert_type ?? '').toLowerCase().includes(q) ||
+				(a.severity ?? '').toLowerCase().includes(q) ||
+				(a.description ?? '').toLowerCase().includes(q) ||
+				(a.metric_name ?? '').toLowerCase().includes(q) ||
+				(a.is_acknowledged ? 'acknowledged' : 'unacknowledged').includes(q)
+		);
+	});
 
 	async function loadAlerts() {
 		loading = true;
@@ -118,11 +135,6 @@
 			{/if}
 		</div>
 		<div class="flex gap-2">
-			<select bind:value={filter} onchange={loadAlerts} class="h-9 rounded-md border border-input bg-background px-3 text-sm">
-				<option value="">{t('filter_all')}</option>
-				<option value="false">{t('ui_unacknowledged')}</option>
-				<option value="true">{t('ui_acknowledged')}</option>
-			</select>
 			<Button variant="outline" size="sm" onclick={loadAlerts}>
 				<RefreshCw class="w-4 h-4" />
 			</Button>
@@ -153,20 +165,38 @@
 		{/each}
 	</div>
 
+	<SearchToolbar bind:value={searchQuery} placeholder="Search alerts by title, type, severity..." resultCount={filteredAlerts.length} totalCount={alerts.length}>
+		{#snippet filters()}
+			<select bind:value={filter} onchange={loadAlerts} class="h-10 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-medium focus-visible:ring-[#5B4DFF] dark:bg-slate-800 dark:border-slate-700">
+				<option value="">{t('filter_all')}</option>
+				<option value="false">{t('ui_unacknowledged')}</option>
+				<option value="true">{t('ui_acknowledged')}</option>
+			</select>
+		{/snippet}
+	</SearchToolbar>
+
 	{#if loading}
 		<div class="flex items-center justify-center py-12">
 			<div class="w-8 h-8 border-4 border-[#5B4DFF] border-t-transparent rounded-full animate-spin"></div>
 		</div>
-	{:else if alerts.length === 0}
+	{:else if filteredAlerts.length === 0}
 		<Card>
-			<CardContent class="text-center py-12 text-slate-500">
-				<CheckCircle2 class="w-12 h-12 mx-auto mb-3 text-emerald-300" />
-				{t('ui_no_anomalies_detected_all_systems_healthy')}
+			<CardContent class="text-center py-12 text-slate-500 space-y-3">
+				<CheckCircle2 class="w-12 h-12 mx-auto text-emerald-300" />
+				{#if searchQuery.trim().length > 0}
+					<p class="text-sm font-semibold text-slate-700">No matching alerts found</p>
+					<p class="text-xs text-slate-400">Try a different search term or clear the search filter.</p>
+					<Button variant="outline" size="sm" onclick={() => (searchQuery = '')}>
+						Clear search
+					</Button>
+				{:else}
+					<p>{t('ui_no_anomalies_detected_all_systems_healthy')}</p>
+				{/if}
 			</CardContent>
 		</Card>
 	{:else}
 		<div class="space-y-3">
-			{#each alerts as alert}
+			{#each filteredAlerts as alert}
 				<Card class="border {alert.is_acknowledged ? 'opacity-60' : ''} {!alert.is_acknowledged && alert.severity === 'critical' ? 'border-rose-200 bg-rose-50/50' : ''}">
 					<CardContent class="p-4">
 						<div class="flex items-start justify-between">

@@ -1,0 +1,374 @@
+<script lang="ts">
+	import { Calendar, Gift, Layers, Palette, Sparkles } from 'lucide-svelte';
+	import { toast } from 'svelte-sonner';
+	import { country } from '$lib/stores/country.svelte';
+	import EntityFormLayout from '$lib/components/shared/EntityFormLayout.svelte';
+	import { Switch } from '$lib/components/ui/switch/index.js';
+
+	export interface ClaimableOffer {
+		id: string;
+		title: string;
+		subtitle?: string;
+		badge_text?: string;
+		cta_label: string;
+		offer_type: string;
+		banner_theme: string;
+		zone_id?: string;
+		vertical_id?: string;
+		max_claims_total?: number;
+		max_claims_per_user: number;
+		claimed_count: number;
+		starts_at: string;
+		ends_at: string;
+		is_active: boolean;
+		sort_order: number;
+		claim_rate?: number;
+	}
+
+	export interface VerticalOption {
+		id: string;
+		slug: string;
+		name: string;
+	}
+
+	export interface ClaimableOfferSubmitPayload {
+		title: string;
+		subtitle: string | null;
+		badge_text: string | null;
+		cta_label: string;
+		offer_type: string;
+		banner_theme: string;
+		vertical_id: string | null;
+		max_claims_total: number | null;
+		max_claims_per_user: number;
+		ends_at: string;
+		is_active: boolean;
+		sort_order: number;
+	}
+
+	let {
+		mode,
+		initial = null,
+		verticals = [],
+		saving = false,
+		onsubmit
+	}: {
+		mode: 'create' | 'edit';
+		initial?: ClaimableOffer | null;
+		verticals: VerticalOption[];
+		saving?: boolean;
+		onsubmit: (payload: ClaimableOfferSubmitPayload) => void | Promise<void>;
+	} = $props();
+
+	const OFFER_TYPES = [
+		{ value: 'mystery_box', label: 'Mystery Box' },
+		{ value: 'coupon', label: 'Coupon' },
+		{ value: 'free_delivery', label: 'Free Delivery' },
+		{ value: 'cashback', label: 'Cashback' },
+		{ value: 'bundle', label: 'Bundle' }
+	];
+
+	const THEMES: Array<{ value: string; label: string; previewClass: string }> = [
+		{ value: 'emerald', label: 'Emerald', previewClass: 'from-emerald-600 to-teal-600' },
+		{ value: 'amber', label: 'Amber', previewClass: 'from-amber-500 to-orange-600' },
+		{ value: 'violet', label: 'Violet', previewClass: 'from-[#5B4DFF] to-violet-600' },
+		{ value: 'rose', label: 'Rose', previewClass: 'from-rose-500 to-pink-600' }
+	];
+
+	let title = $state('');
+	let subtitle = $state('');
+	let badgeText = $state('');
+	let ctaLabel = $state('CLAIM NOW');
+	let offerType = $state('mystery_box');
+	let bannerTheme = $state('emerald');
+	let verticalId = $state('');
+	let maxClaimsTotal = $state<string | number>('');
+	let maxClaimsPerUser = $state(1);
+	let endsAt = $state('');
+	let isActive = $state(true);
+	let sortOrder = $state(0);
+	let initializedId = $state<string | null>(null);
+
+	$effect(() => {
+		if (mode === 'edit' && initial && initializedId !== initial.id) {
+			title = initial.title || '';
+			subtitle = initial.subtitle ?? '';
+			badgeText = initial.badge_text ?? '';
+			ctaLabel = initial.cta_label || 'CLAIM NOW';
+			offerType = initial.offer_type || 'mystery_box';
+			bannerTheme = initial.banner_theme || 'emerald';
+			verticalId = initial.vertical_id ?? '';
+			maxClaimsTotal = initial.max_claims_total ?? '';
+			maxClaimsPerUser = initial.max_claims_per_user ?? 1;
+			endsAt = initial.ends_at ? initial.ends_at.slice(0, 16) : '';
+			isActive = initial.is_active ?? true;
+			sortOrder = initial.sort_order ?? 0;
+			initializedId = initial.id;
+		}
+	});
+
+	const activeThemeClass = $derived(
+		THEMES.find((t) => t.value === bannerTheme)?.previewClass ?? 'from-emerald-600 to-teal-600'
+	);
+
+	async function handleSubmit() {
+		if (!title.trim() || !endsAt) {
+			toast.error('Title and end date are required.');
+			return;
+		}
+		await onsubmit({
+			title: title.trim(),
+			subtitle: subtitle.trim() || null,
+			badge_text: badgeText.trim() || null,
+			cta_label: ctaLabel.trim() || 'CLAIM NOW',
+			offer_type: offerType,
+			banner_theme: bannerTheme,
+			vertical_id: verticalId || null,
+			max_claims_total: maxClaimsTotal === '' ? null : Number(maxClaimsTotal),
+			max_claims_per_user: Number(maxClaimsPerUser) || 1,
+			ends_at: new Date(endsAt).toISOString(),
+			is_active: isActive,
+			sort_order: Number(sortOrder) || 0
+		});
+	}
+</script>
+
+<EntityFormLayout
+	title={mode === 'create' ? 'Create Claimable Offer' : 'Edit Claimable Offer'}
+	subtitle={`Scoped to ${country.current.name} (${country.current.code}) — shown as interactive mystery or claim banners.`}
+	backHref="/admin/campaigns?view=offers"
+	backLabel="Back to Claimable Offers"
+	submitLabel={mode === 'create' ? 'Create Offer' : 'Save Changes'}
+	{saving}
+	formId="claimable-offer-form"
+	onsubmit={handleSubmit}
+>
+	{#snippet main()}
+		<!-- Offer Copy -->
+		<section class="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs space-y-4">
+			<div class="flex items-center gap-2.5 border-b border-slate-100 pb-3">
+				<div class="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600">
+					<Gift class="h-4 w-4" />
+				</div>
+				<div>
+					<h2 class="text-sm font-black text-slate-900">Offer Content</h2>
+					<p class="text-xs text-slate-500">Headline, supporting copy, badge, and call-to-action button</p>
+				</div>
+			</div>
+
+			<div class="space-y-4">
+				<div>
+					<label for="of-title" class="mb-1.5 block text-xs font-bold text-slate-700">
+						Title <span class="text-rose-500">*</span>
+					</label>
+					<input
+						id="of-title"
+						bind:value={title}
+						required
+						placeholder="e.g. Mystery Reward Box"
+						class="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs font-semibold text-slate-900 outline-none focus:border-[#5B4DFF]"
+					/>
+				</div>
+
+				<div>
+					<label for="of-subtitle" class="mb-1.5 block text-xs font-bold text-slate-700">
+						Description / Subtitle
+					</label>
+					<input
+						id="of-subtitle"
+						bind:value={subtitle}
+						placeholder="Open it to reveal a surprise discount"
+						class="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs text-slate-900 outline-none focus:border-[#5B4DFF]"
+					/>
+				</div>
+
+				<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+					<div>
+						<label for="of-badge" class="mb-1.5 block text-xs font-bold text-slate-700">
+							Badge Text
+						</label>
+						<input
+							id="of-badge"
+							bind:value={badgeText}
+							placeholder="MYSTERY GIFT"
+							class="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs font-semibold uppercase text-slate-900 outline-none focus:border-[#5B4DFF]"
+						/>
+					</div>
+
+					<div>
+						<label for="of-cta" class="mb-1.5 block text-xs font-bold text-slate-700">
+							CTA Label
+						</label>
+						<input
+							id="of-cta"
+							bind:value={ctaLabel}
+							placeholder="CLAIM NOW"
+							class="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs font-semibold text-slate-900 outline-none focus:border-[#5B4DFF]"
+						/>
+					</div>
+				</div>
+			</div>
+		</section>
+
+		<!-- Targeting, Limits & Schedule -->
+		<section class="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs space-y-4">
+			<div class="flex items-center gap-2.5 border-b border-slate-100 pb-3">
+				<div class="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
+					<Layers class="h-4 w-4" />
+				</div>
+				<div>
+					<h2 class="text-sm font-black text-slate-900">Offer Rules & Schedule</h2>
+					<p class="text-xs text-slate-500">Configure offer type, vertical scope, claim caps, and expiry</p>
+				</div>
+			</div>
+
+			<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+				<div>
+					<label for="of-type" class="mb-1.5 block text-xs font-bold text-slate-700">
+						Offer Type
+					</label>
+					<select
+						id="of-type"
+						bind:value={offerType}
+						class="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs font-semibold text-slate-900 outline-none focus:border-[#5B4DFF]"
+					>
+						{#each OFFER_TYPES as ot (ot.value)}
+							<option value={ot.value}>{ot.label}</option>
+						{/each}
+					</select>
+				</div>
+
+				<div>
+					<label for="of-vertical" class="mb-1.5 block text-xs font-bold text-slate-700">
+						Vertical
+					</label>
+					<select
+						id="of-vertical"
+						bind:value={verticalId}
+						class="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs font-semibold text-slate-900 outline-none focus:border-[#5B4DFF]"
+					>
+						<option value="">All Verticals</option>
+						{#each verticals as v (v.id)}
+							<option value={v.id}>{v.name}</option>
+						{/each}
+					</select>
+				</div>
+			</div>
+
+			<div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+				<div>
+					<label for="of-max-total" class="mb-1.5 block text-xs font-bold text-slate-700">
+						Max Claims Total
+					</label>
+					<input
+						id="of-max-total"
+						type="number"
+						min="0"
+						bind:value={maxClaimsTotal}
+						placeholder="Unlimited"
+						class="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 font-mono text-xs text-slate-900 outline-none focus:border-[#5B4DFF]"
+					/>
+				</div>
+
+				<div>
+					<label for="of-max-user" class="mb-1.5 block text-xs font-bold text-slate-700">
+						Max Claims / User
+					</label>
+					<input
+						id="of-max-user"
+						type="number"
+						min="1"
+						bind:value={maxClaimsPerUser}
+						class="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 font-mono text-xs text-slate-900 outline-none focus:border-[#5B4DFF]"
+					/>
+				</div>
+
+				<div>
+					<label for="of-sort" class="mb-1.5 block text-xs font-bold text-slate-700">
+						Sort Order
+					</label>
+					<input
+						id="of-sort"
+						type="number"
+						min="0"
+						bind:value={sortOrder}
+						class="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 font-mono text-xs text-slate-900 outline-none focus:border-[#5B4DFF]"
+					/>
+				</div>
+			</div>
+
+			<div>
+				<label for="of-ends" class="mb-1.5 block text-xs font-bold text-slate-700">
+					Ends At <span class="text-rose-500">*</span>
+				</label>
+				<div class="relative">
+					<input
+						id="of-ends"
+						type="datetime-local"
+						required
+						bind:value={endsAt}
+						class="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs text-slate-900 outline-none focus:border-[#5B4DFF]"
+					/>
+				</div>
+			</div>
+		</section>
+	{/snippet}
+
+	{#snippet sidebar()}
+		<!-- Theme & Live Preview -->
+		<section class="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs space-y-4">
+			<div class="flex items-center gap-2 border-b border-slate-100 pb-3">
+				<Palette class="h-4 w-4 text-[#5B4DFF]" />
+				<h2 class="text-sm font-black text-slate-900">Banner Theme & Preview</h2>
+			</div>
+
+			<div>
+				<label for="of-theme" class="mb-1.5 block text-xs font-bold text-slate-700">
+					Banner Theme
+				</label>
+				<select
+					id="of-theme"
+					bind:value={bannerTheme}
+					class="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs font-semibold text-slate-900 outline-none focus:border-[#5B4DFF]"
+				>
+					{#each THEMES as th (th.value)}
+						<option value={th.value}>{th.label}</option>
+					{/each}
+				</select>
+			</div>
+
+			<div class="rounded-2xl bg-gradient-to-br {activeThemeClass} p-4 text-white shadow-sm space-y-2">
+				{#if badgeText.trim()}
+					<span class="inline-flex items-center gap-1 rounded-full bg-white/20 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider">
+						<Sparkles class="h-3 w-3" />
+						<span>{badgeText.trim()}</span>
+					</span>
+				{/if}
+				<p class="text-sm font-black leading-snug">{title.trim() || 'Offer Title'}</p>
+				{#if subtitle.trim()}
+					<p class="text-xs text-white/85">{subtitle.trim()}</p>
+				{/if}
+				<div class="pt-1">
+					<span class="inline-block rounded-lg bg-white px-3 py-1 text-[11px] font-black text-slate-900">
+						{ctaLabel.trim() || 'CLAIM NOW'}
+					</span>
+				</div>
+			</div>
+
+			<div class="flex items-center justify-between gap-3 rounded-xl border border-slate-200/80 bg-slate-50/60 p-3">
+				<div>
+					<p class="text-xs font-bold text-slate-900">Active</p>
+					<p class="text-[11px] text-slate-500">
+						{isActive ? 'Visible to eligible customers' : 'Paused and hidden'}
+					</p>
+				</div>
+				<Switch bind:checked={isActive} />
+			</div>
+
+			<div class="rounded-xl bg-slate-50 p-3 text-[11px] text-slate-500 flex items-start gap-2">
+				<Calendar class="h-3.5 w-3.5 text-[#5B4DFF] shrink-0 mt-0.5" />
+				<span>Offers automatically expire once the configured end timestamp is reached.</span>
+			</div>
+		</section>
+	{/snippet}
+</EntityFormLayout>

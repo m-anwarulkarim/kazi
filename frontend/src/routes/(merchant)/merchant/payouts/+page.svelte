@@ -17,6 +17,7 @@
 	import { i18n, t} from '$lib/i18n/index.svelte.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import PayoutStatement from '$lib/components/merchant/payout-statement.svelte';
+	import SearchToolbar from '$lib/components/shared/SearchToolbar.svelte';
 	import { toast } from 'svelte-sonner';
 	import { Wallet, History, AlertTriangle, RefreshCw, ShieldCheck, Calculator } from 'lucide-svelte';
 
@@ -42,6 +43,7 @@
 	// Tabs, filters, modals & actions state
 	let activeTab = $state<'history' | 'commission' | 'statement'>('history');
 	let statusFilter = $state<HistoryFilter>('all');
+	let searchQuery = $state('');
 	let copiedId = $state<string | null>(null);
 	let showConfirmModal = $state(false);
 	let submitting = $state(false);
@@ -282,12 +284,38 @@
 		{ key: 'cancelled', label: t('cancelled') }
 	]);
 
-	const filteredPayouts = $derived.by(() => {
+	const statusFilteredPayouts = $derived.by(() => {
 		if (statusFilter === 'all') return payouts;
 		if (statusFilter === 'failed_rejected') {
 			return payouts.filter((p) => p.status === 'failed' || p.status === 'rejected');
 		}
 		return payouts.filter((p) => p.status === statusFilter);
+	});
+
+	const filteredPayouts = $derived.by(() => {
+		const q = searchQuery.trim().toLowerCase();
+		if (!q) return statusFilteredPayouts;
+		return statusFilteredPayouts.filter((p) =>
+			(p.id ?? '').toLowerCase().includes(q) ||
+			(p.reference_id ?? '').toLowerCase().includes(q) ||
+			(p.method ?? '').toLowerCase().includes(q) ||
+			(p.account_number ?? '').toLowerCase().includes(q) ||
+			(p.account_name ?? '').toLowerCase().includes(q) ||
+			(p.status ?? '').toLowerCase().includes(q) ||
+			(p.failure_reason ?? '').toLowerCase().includes(q)
+		);
+	});
+
+	const filteredCommissions = $derived.by(() => {
+		const q = searchQuery.trim().toLowerCase();
+		if (!q) return commissions;
+		return commissions.filter((c) =>
+			(c.id ?? '').toLowerCase().includes(q) ||
+			(c.order_id ?? '').toLowerCase().includes(q) ||
+			(c.order_number ?? '').toLowerCase().includes(q) ||
+			(c.order_status ?? '').toLowerCase().includes(q) ||
+			(c.payment_method ?? '').toLowerCase().includes(q)
+		);
 	});
 
 	// Commission ledger totals
@@ -296,7 +324,7 @@
 		let commission = 0;
 		let tax = 0;
 		let net = 0;
-		for (const c of commissions) {
+		for (const c of filteredCommissions) {
 			gross += Number(c.order_total) || 0;
 			commission += Number(c.commission_amt) || 0;
 			tax += Number(c.tax_on_commission) || 0;
@@ -391,7 +419,7 @@
 
 	// CSV Export (UTF-8 BOM Blob for active tab)
 	function exportCsv() {
-		exportPayoutsCsv(activeTab, filteredPayouts, commissions);
+		exportPayoutsCsv(activeTab, filteredPayouts, filteredCommissions);
 	}
 
 	// Client-side validation before opening confirmation modal
@@ -720,21 +748,81 @@
 			<!-- Tab Header Bar -->
 			<PayoutTabsHeader {payouts} {commissions} bind:activeTab />
 
+			{#if activeTab === 'history' || activeTab === 'commission'}
+				<div class="px-5 py-3 border-b border-slate-100 dark:border-slate-800/80">
+					<SearchToolbar
+						bind:value={searchQuery}
+						placeholder={activeTab === 'history'
+							? 'Search by TrxID, account number, method, or status...'
+							: 'Search by order number, payment method, or status...'}
+						compact
+						resultCount={activeTab === 'history' ? filteredPayouts.length : filteredCommissions.length}
+						totalCount={activeTab === 'history' ? statusFilteredPayouts.length : commissions.length}
+					/>
+				</div>
+			{/if}
+
 			{#if activeTab === 'history'}
-				<PayoutHistoryTab
-					{payouts}
-					bind:statusFilter
-					{copiedId}
-					bind:cancelTarget
-					{historyCounts}
-					{filterTabs}
-					{filteredPayouts}
-					{copyReference}
-				/>
+				{#if searchQuery.trim().length > 0 && filteredPayouts.length === 0}
+					<div class="p-12 text-center space-y-3">
+						<div class="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center mx-auto">
+							<History class="w-6 h-6" />
+						</div>
+						<p class="text-sm font-bold text-slate-700 dark:text-slate-200">
+							No payout records match your search
+						</p>
+						<p class="text-xs text-slate-500 dark:text-slate-400">
+							Try searching by another reference ID, account number, method, or status.
+						</p>
+						<Button
+							type="button"
+							variant="outline"
+							size="sm"
+							onclick={() => (searchQuery = '')}
+							class="rounded-xl text-xs cursor-pointer"
+						>
+							Clear search
+						</Button>
+					</div>
+				{:else}
+					<PayoutHistoryTab
+						{payouts}
+						bind:statusFilter
+						{copiedId}
+						bind:cancelTarget
+						{historyCounts}
+						{filterTabs}
+						{filteredPayouts}
+						{copyReference}
+					/>
+				{/if}
 			{:else if activeTab === 'statement'}
 				<PayoutStatement />
 			{:else}
-				<CommissionLedgerTab {payouts} {commissions} {commissionTotals} />
+				{#if searchQuery.trim().length > 0 && filteredCommissions.length === 0}
+					<div class="p-12 text-center space-y-3">
+						<div class="w-12 h-12 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center mx-auto">
+							<Calculator class="w-6 h-6" />
+						</div>
+						<p class="text-sm font-bold text-slate-700 dark:text-slate-200">
+							No commission entries match your search
+						</p>
+						<p class="text-xs text-slate-500 dark:text-slate-400">
+							Try another order number, payment method, or status.
+						</p>
+						<Button
+							type="button"
+							variant="outline"
+							size="sm"
+							onclick={() => (searchQuery = '')}
+							class="rounded-xl text-xs cursor-pointer"
+						>
+							Clear search
+						</Button>
+					</div>
+				{:else}
+					<CommissionLedgerTab {payouts} commissions={filteredCommissions} {commissionTotals} />
+				{/if}
 			{/if}
 		</div>
 	{/if}

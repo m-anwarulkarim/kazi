@@ -82,13 +82,14 @@ type UpdateRestaurantRequest struct {
 }
 
 type CreateCategoryRequest struct {
-	MerchantID uuid.UUID  `json:"merchant_id,omitempty"`
-	ParentID   *uuid.UUID `json:"parent_id,omitempty"`
-	Name       string     `json:"name" validate:"required,min=2"`
-	NameBn     string     `json:"name_bn,omitempty"`
-	Slug       string     `json:"slug,omitempty"`
-	IconURL    string     `json:"icon_url,omitempty"`
-	SortOrder  int        `json:"sort_order,omitempty"`
+	MerchantID   uuid.UUID       `json:"merchant_id,omitempty"`
+	ParentID     *uuid.UUID      `json:"parent_id,omitempty"`
+	Name         string          `json:"name" validate:"required,min=2"`
+	NameBn       string          `json:"name_bn,omitempty"`
+	Translations json.RawMessage `json:"translations,omitempty"`
+	Slug         string          `json:"slug,omitempty"`
+	IconURL      string          `json:"icon_url,omitempty"`
+	SortOrder    int             `json:"sort_order,omitempty"`
 }
 
 type ProductVariantOptionInput struct {
@@ -141,10 +142,13 @@ type CreateProductRequest struct {
 	// product belongs to. Empty means "inherit the store's primary service" (resolved in the
 	// service layer), so single-service stores never need to send this.
 	ServiceSlug    string     `json:"service_slug,omitempty"`
-	Name           string     `json:"name" validate:"required,min=2,max=200"`
-	ShortName      string     `json:"short_name,omitempty" validate:"max=60"`
-	Description    string     `json:"description,omitempty"`
-	AIDescription  string     `json:"ai_description,omitempty"`
+	Name           string          `json:"name" validate:"required,min=2,max=200"`
+	NameBn         string          `json:"name_bn,omitempty"`
+	ShortName      string          `json:"short_name,omitempty" validate:"max=60"`
+	Description    string          `json:"description,omitempty"`
+	DescriptionBn  string          `json:"description_bn,omitempty"`
+	Translations   json.RawMessage `json:"translations,omitempty"`
+	AIDescription  string          `json:"ai_description,omitempty"`
 	SpiceLevel     string     `json:"spice_level,omitempty" validate:"max=20"`
 	Unit           string     `json:"unit,omitempty" validate:"max=20"`
 	UnitID         *uuid.UUID `json:"unit_id,omitempty"`
@@ -177,9 +181,10 @@ type UpdateProductRequest struct {
 	Name           *string    `json:"name,omitempty"`
 	NameBn         *string    `json:"name_bn,omitempty"`
 	ShortName      *string    `json:"short_name,omitempty"`
-	Description    *string    `json:"description,omitempty"`
-	DescriptionBn  *string    `json:"description_bn,omitempty"`
-	AIDescription  *string    `json:"ai_description,omitempty"`
+	Description    *string         `json:"description,omitempty"`
+	DescriptionBn  *string         `json:"description_bn,omitempty"`
+	Translations   json.RawMessage `json:"translations,omitempty"`
+	AIDescription  *string         `json:"ai_description,omitempty"`
 	SpiceLevel     *string    `json:"spice_level,omitempty"`
 	Unit           *string    `json:"unit,omitempty"`
 	UnitID         *uuid.UUID `json:"unit_id,omitempty"`

@@ -112,6 +112,7 @@ func SyncMasterCategoriesForMerchant(ctx context.Context, db *gorm.DB, merchantI
 		IsActive                   bool       `gorm:"column:is_active"`
 		AllowMerchantSubcategories bool       `gorm:"column:allow_merchant_subcategories"`
 		IsLockedByAdmin            bool       `gorm:"column:is_locked_by_admin"`
+		Translations               []byte     `gorm:"column:translations"`
 	}
 
 	q := db.WithContext(ctx).Table("merchant_categories AS mc").
@@ -120,7 +121,8 @@ func SyncMasterCategoriesForMerchant(ctx context.Context, db *gorm.DB, merchantI
 			COALESCE(mc.sort_order, 0) AS sort_order,
 			COALESCE(mc.is_active, true) AS is_active,
 			COALESCE(mc.allow_merchant_subcategories, true) AS allow_merchant_subcategories,
-			COALESCE(mc.is_locked_by_admin, true) AS is_locked_by_admin
+			COALESCE(mc.is_locked_by_admin, true) AS is_locked_by_admin,
+			COALESCE(mc.translations, '{}'::jsonb) AS translations
 		`).
 		Where("mc.is_active = true").
 		Where("NOT EXISTS (SELECT 1 FROM cuisine_category_suggestions ccs WHERE ccs.cuisine_id = mc.id)").
@@ -198,13 +200,18 @@ func SyncMasterCategoriesForMerchant(ctx context.Context, db *gorm.DB, merchantI
 			slug = strings.ToLower(strings.ReplaceAll(strings.TrimSpace(m.Name), " ", "-"))
 		}
 
+		transJSON := string(m.Translations)
+		if strings.TrimSpace(transJSON) == "" {
+			transJSON = "{}"
+		}
+
 		var returnedID uuid.UUID
 		err := db.WithContext(ctx).Raw(`
 			INSERT INTO product_categories (
 				id, merchant_id, parent_id, master_category_id, name, name_bn, slug, icon_url,
-				sort_order, is_active, created_by_role, is_locked_by_admin, allow_merchant_subcategories
+				sort_order, is_active, created_by_role, is_locked_by_admin, allow_merchant_subcategories, translations
 			)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'admin', ?, ?)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'admin', ?, ?, ?::jsonb)
 			ON CONFLICT (merchant_id, master_category_id) WHERE master_category_id IS NOT NULL
 			DO UPDATE SET
 				name = EXCLUDED.name,
@@ -215,10 +222,11 @@ func SyncMasterCategoriesForMerchant(ctx context.Context, db *gorm.DB, merchantI
 				is_active = EXCLUDED.is_active,
 				allow_merchant_subcategories = EXCLUDED.allow_merchant_subcategories,
 				is_locked_by_admin = EXCLUDED.is_locked_by_admin,
+				translations = EXCLUDED.translations,
 				created_by_role = 'admin'
 			RETURNING id
 		`, newID, merchantID, localParentID, m.ID, m.Name, m.NameBn, slug, m.IconURL,
-			m.SortOrder, m.IsActive, m.IsLockedByAdmin, m.AllowMerchantSubcategories).Scan(&returnedID).Error
+			m.SortOrder, m.IsActive, m.IsLockedByAdmin, m.AllowMerchantSubcategories, transJSON).Scan(&returnedID).Error
 		if err != nil {
 			return err
 		}

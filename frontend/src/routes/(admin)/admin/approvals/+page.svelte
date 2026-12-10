@@ -20,6 +20,7 @@
 		X,
 		Save
 	} from 'lucide-svelte';
+	import SearchToolbar from '$lib/components/shared/SearchToolbar.svelte';
 
 	interface ApprovalRequest {
 		id: string;
@@ -38,6 +39,22 @@
 	let requests = $state<ApprovalRequest[]>([]);
 	let loading = $state(true);
 	let statusFilter = $state('');
+	let searchQuery = $state('');
+
+	const filteredRequests = $derived.by(() => {
+		const q = searchQuery.trim().toLowerCase();
+		if (!q) return requests;
+		return requests.filter(
+			(r) =>
+				(r.title ?? '').toLowerCase().includes(q) ||
+				(r.description ?? '').toLowerCase().includes(q) ||
+				(r.request_type ?? '').toLowerCase().includes(q) ||
+				(r.requester?.name ?? '').toLowerCase().includes(q) ||
+				(r.requester?.phone ?? '').toLowerCase().includes(q) ||
+				(r.status ?? '').toLowerCase().includes(q) ||
+				(r.id ?? '').toLowerCase().includes(q)
+		);
+	});
 	let showForm = $state(false);
 	let voteComment = $state('');
 
@@ -141,12 +158,6 @@
 			</div>
 		</div>
 		<div class="flex gap-2">
-			<select bind:value={statusFilter} onchange={loadRequests} class="h-9 rounded-md border border-input bg-background px-3 text-sm">
-				<option value="">{'All Status'}</option>
-				<option value="pending">{'Pending'}</option>
-				<option value="approved">{'Approved'}</option>
-				<option value="rejected">{'Rejected'}</option>
-			</select>
 			<Button variant="outline" size="sm" onclick={loadRequests}>
 				<RefreshCw class="w-4 h-4" />
 			</Button>
@@ -155,6 +166,17 @@
 			</Button>
 		</div>
 	</div>
+
+	<SearchToolbar bind:value={searchQuery} placeholder="Search approvals by title, type, requester..." resultCount={filteredRequests.length} totalCount={requests.length}>
+		{#snippet filters()}
+			<select bind:value={statusFilter} onchange={loadRequests} class="h-10 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-medium focus-visible:ring-[#5B4DFF] dark:bg-slate-800 dark:border-slate-700">
+				<option value="">All Status</option>
+				<option value="pending">Pending</option>
+				<option value="approved">Approved</option>
+				<option value="rejected">Rejected</option>
+			</select>
+		{/snippet}
+	</SearchToolbar>
 
 	{#if showForm}
 		<Card>
@@ -195,16 +217,21 @@
 		<div class="flex items-center justify-center py-12">
 			<div class="w-8 h-8 border-4 border-[#5B4DFF] border-t-transparent rounded-full animate-spin"></div>
 		</div>
-	{:else if requests.length === 0}
+	{:else if filteredRequests.length === 0}
 		<Card>
-			<CardContent class="text-center py-12 text-slate-500">
-				<Shield class="w-12 h-12 mx-auto mb-3 text-slate-300" />
-				{'No approval requests found'}
+			<CardContent class="text-center py-12 text-slate-500 flex flex-col items-center gap-2">
+				<Shield class="w-12 h-12 text-slate-300" />
+				<p>{searchQuery.trim() ? 'No approval requests match your search' : 'No approval requests found'}</p>
+				{#if searchQuery.trim()}
+					<Button variant="outline" size="sm" class="mt-1" onclick={() => (searchQuery = '')}>
+						Clear search
+					</Button>
+				{/if}
 			</CardContent>
 		</Card>
 	{:else}
 		<div class="space-y-4">
-			{#each requests as req}
+			{#each filteredRequests as req}
 				<Card>
 					<CardContent class="p-5">
 						<div class="flex items-start justify-between">

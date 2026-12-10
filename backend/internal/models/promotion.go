@@ -127,6 +127,7 @@ type ClaimableOffer struct {
 	EndsAt           time.Time  `gorm:"not null;column:ends_at" json:"ends_at"`
 	IsActive         bool       `gorm:"not null;default:true;column:is_active" json:"is_active"`
 	SortOrder        int        `gorm:"not null;default:0;column:sort_order" json:"sort_order"`
+	Translations     JSON       `gorm:"type:jsonb;default:'{}'" json:"translations,omitempty"`
 	CreatedBy        *uuid.UUID `gorm:"type:uuid;column:created_by" json:"created_by,omitempty"`
 	CreatedAt        time.Time  `gorm:"default:now();column:created_at" json:"created_at"`
 	UpdatedAt        time.Time  `gorm:"default:now();column:updated_at" json:"updated_at"`

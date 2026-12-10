@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
 	import { i18n, formatPrice, t } from '$lib/i18n/index.svelte.js';
+	import SearchToolbar from '$lib/components/shared/SearchToolbar.svelte';
 	import { Card, CardContent, CardHeader, CardTitle } from '$lib/components/ui/card/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
@@ -14,6 +15,22 @@
 	let isBn = $derived(i18n.isBangla);
 	let loading = $state(true);
 	let returns = $state<any[]>([]);
+	let searchQuery = $state('');
+
+	let filteredReturns = $derived.by(() => {
+		const q = searchQuery.trim().toLowerCase();
+		if (!q) return returns;
+		return returns.filter((r: any) =>
+			(r.order_number ?? '').toLowerCase().includes(q) ||
+			(r.customer_name ?? '').toLowerCase().includes(q) ||
+			(r.tracking_code ?? '').toLowerCase().includes(q) ||
+			(r.status ?? '').toLowerCase().includes(q) ||
+			(r.reason ?? '').toLowerCase().includes(q) ||
+			(r.reason_category ?? '').toLowerCase().includes(q) ||
+			(r.inspection_notes ?? '').toLowerCase().includes(q) ||
+			(r.id ?? '').toLowerCase().includes(q)
+		);
+	});
 
 	let inspectTarget = $state<any>(null);
 	let resultType = $state<'approved' | 'partial' | 'rejected'>('approved');
@@ -84,13 +101,22 @@
 		</Button>
 	</div>
 
+	<SearchToolbar bind:value={searchQuery} placeholder={t('ui_search_returns')} compact resultCount={filteredReturns.length} totalCount={returns.length} />
+
 	<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-		{#if returns.length === 0 && !loading}
-			<Card class="md:col-span-2 rounded-3xl p-10 text-center text-xs text-slate-500">
-				{t('ui_no_return_shipments_for_your_store')}
+		{#if filteredReturns.length === 0 && !loading}
+			<Card class="md:col-span-2 rounded-3xl p-10 text-center space-y-3">
+				<p class="text-xs text-slate-500">
+					{searchQuery.trim().length > 0 ? 'No return shipments match your search.' : t('ui_no_return_shipments_for_your_store')}
+				</p>
+				{#if searchQuery.trim().length > 0}
+					<Button variant="outline" size="sm" onclick={() => (searchQuery = '')} class="rounded-xl text-xs cursor-pointer">
+						Clear search
+					</Button>
+				{/if}
 			</Card>
 		{:else}
-			{#each returns as rt (rt.id)}
+			{#each filteredReturns as rt (rt.id)}
 				<Card class="rounded-3xl border-slate-200 dark:border-slate-800">
 					<CardHeader class="pb-3 border-b border-slate-100 dark:border-slate-800 flex flex-row items-center justify-between">
 						<div>

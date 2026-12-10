@@ -4,6 +4,7 @@
 	import { i18n, formatPrice, t } from '$lib/i18n/index.svelte.js';
 	import { Card, CardContent, CardHeader, CardTitle } from '$lib/components/ui/card/index.js';
 	import { Package, TrendingUp, AlertTriangle, RefreshCw, Loader2 } from 'lucide-svelte';
+	import SearchToolbar from '$lib/components/shared/SearchToolbar.svelte';
 
 	interface AdminSubBox {
 		id: string;
@@ -31,11 +32,25 @@
 	let analytics = $state<SubAnalytics | null>(null);
 	let boxes = $state<AdminSubBox[]>([]);
 	let filter = $state<'all' | 'active' | 'paused'>('all');
+	let searchQuery = $state('');
 
 	const visibleBoxes = $derived.by(() => {
-		if (filter === 'active') return boxes.filter((b) => b.is_active);
-		if (filter === 'paused') return boxes.filter((b) => !b.is_active);
-		return boxes;
+		let list = boxes;
+		if (filter === 'active') list = list.filter((b) => b.is_active);
+		if (filter === 'paused') list = list.filter((b) => !b.is_active);
+		const q = searchQuery.trim().toLowerCase();
+		if (q) {
+			list = list.filter(
+				(b) =>
+					(b.name ?? '').toLowerCase().includes(q) ||
+					(b.merchant_name ?? '').toLowerCase().includes(q) ||
+					(b.customer_name ?? '').toLowerCase().includes(q) ||
+					(b.frequency ?? '').toLowerCase().includes(q) ||
+					(b.paused_reason ?? '').toLowerCase().includes(q) ||
+					(b.id ?? '').toLowerCase().includes(q)
+			);
+		}
+		return list;
 	});
 
 	async function loadAdminBoxes() {
@@ -93,6 +108,8 @@
 			{/each}
 		</div>
 	</div>
+
+	<SearchToolbar bind:value={searchQuery} placeholder="Search boxes by name, merchant, customer..." resultCount={visibleBoxes.length} totalCount={boxes.length} />
 
 	{#if loading}
 		<div class="py-16 flex items-center justify-center gap-2 text-slate-400">
@@ -180,7 +197,18 @@
 			</CardHeader>
 			<CardContent>
 				{#if visibleBoxes.length === 0}
-					<p class="py-10 text-center text-xs text-slate-400">{t('p4_no_subscription_boxes_match')}</p>
+					<div class="py-10 flex flex-col items-center gap-2 text-center text-xs text-slate-400">
+						<p>{searchQuery.trim() ? 'No subscription boxes match your search.' : t('p4_no_subscription_boxes_match')}</p>
+						{#if searchQuery.trim()}
+							<button
+								type="button"
+								onclick={() => (searchQuery = '')}
+								class="mt-1 px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
+							>
+								Clear search
+							</button>
+						{/if}
+					</div>
 				{:else}
 					<div class="overflow-x-auto">
 						<table class="w-full text-xs text-left">

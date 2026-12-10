@@ -3,7 +3,7 @@
   import { Button } from "$lib/components/ui/button/index.js";
   import { Store, RefreshCw, Plus, FileText } from "lucide-svelte";
 
-  let { loading, loadAllData, openCreateModal }: { loading: any; loadAllData: any; openCreateModal: any } = $props();
+  let { loading, loadAllData }: { loading: any; loadAllData: any } = $props();
 </script>
 
 <!-- Page Header -->
@@ -49,12 +49,13 @@
       <span>Refresh</span>
     </Button>
 
-    <Button
-      onclick={openCreateModal}
-      class="bg-[#5B4DFF] hover:bg-[#4838F5] text-white rounded-xl h-10 px-4 text-xs font-bold shadow-sm shadow-[#5B4DFF]/30 flex items-center gap-2 cursor-pointer active:scale-[0.98] transition-all"
-    >
-      <Plus class="w-4 h-4" />
-      <span>+ Add New Store</span>
-    </Button>
+    <a href="/admin/stores/new">
+      <Button
+        class="bg-[#5B4DFF] hover:bg-[#4838F5] text-white rounded-xl h-10 px-4 text-xs font-bold shadow-sm shadow-[#5B4DFF]/30 flex items-center gap-2 cursor-pointer active:scale-[0.98] transition-all"
+      >
+        <Plus class="w-4 h-4" />
+        <span>Add New Store</span>
+      </Button>
+    </a>
   </div>
 </div>

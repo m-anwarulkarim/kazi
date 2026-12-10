@@ -7,6 +7,7 @@
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Star, Flag, Trash2, RefreshCw, MessageSquare, Store, Bike } from 'lucide-svelte';
+	import SearchToolbar from '$lib/components/shared/SearchToolbar.svelte';
 
 	const isBn = $derived(i18n.isBangla);
 
@@ -33,6 +34,21 @@
 	let targetFilter = $state<'' | 'merchant' | 'driver'>('');
 	let flaggedOnly = $state(false);
 	let busyId = $state<string | null>(null);
+	let searchQuery = $state('');
+
+	const filteredReviews = $derived.by(() => {
+		const q = searchQuery.trim().toLowerCase();
+		if (!q) return reviews;
+		return reviews.filter((rv) =>
+			(rv.customer_name ?? '').toLowerCase().includes(q) ||
+			(rv.merchant_name ?? '').toLowerCase().includes(q) ||
+			(rv.driver_name ?? '').toLowerCase().includes(q) ||
+			(rv.order_number ?? '').toLowerCase().includes(q) ||
+			(rv.comment ?? '').toLowerCase().includes(q) ||
+			(rv.target_type ?? '').toLowerCase().includes(q) ||
+			String(rv.rating ?? '').includes(q)
+		);
+	});
 
 	async function load() {
 		loading = true;
@@ -115,6 +131,13 @@
 		</Button>
 	</div>
 
+	<SearchToolbar
+		bind:value={searchQuery}
+		placeholder="Search reviews by customer, merchant, rider, order, comment..."
+		resultCount={filteredReviews.length}
+		totalCount={reviews.length}
+	/>
+
 	<div class="flex items-center gap-2 flex-wrap">
 		<Button variant={targetFilter === '' ? 'default' : 'outline'} size="sm" class="rounded-xl text-xs" onclick={() => setFilter('')}>
 			{t('filter_all')}
@@ -137,14 +160,19 @@
 			<RefreshCw class="w-7 h-7 animate-spin mx-auto mb-2" />
 			{t('loading')}
 		</div>
-	{:else if reviews.length === 0}
-		<div class="py-20 text-center text-slate-400">
-			<MessageSquare class="w-10 h-10 mx-auto mb-2 opacity-40" />
-			{t('ui_no_reviews_found')}
+	{:else if filteredReviews.length === 0}
+		<div class="py-20 text-center text-slate-400 flex flex-col items-center gap-2">
+			<MessageSquare class="w-10 h-10 opacity-40" />
+			<p class="text-sm">{searchQuery.trim() ? 'No reviews match your search' : t('ui_no_reviews_found')}</p>
+			{#if searchQuery.trim()}
+				<Button variant="outline" size="sm" class="rounded-xl text-xs mt-1" onclick={() => (searchQuery = '')}>
+					Clear search
+				</Button>
+			{/if}
 		</div>
 	{:else}
 		<div class="space-y-3">
-			{#each reviews as rv (rv.id)}
+			{#each filteredReviews as rv (rv.id)}
 				<Card class="rounded-2xl border-slate-200/80 shadow-xs {rv.is_flagged ? 'border-rose-300 bg-rose-50/40' : ''}">
 					<CardContent class="p-4 space-y-2">
 						<div class="flex items-start justify-between gap-3 flex-wrap">

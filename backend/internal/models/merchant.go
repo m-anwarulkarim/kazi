@@ -138,6 +138,7 @@ type MerchantCategory struct {
 	CountryID                  *uuid.UUID `gorm:"type:uuid" json:"country_id,omitempty"`
 	AllowMerchantSubcategories bool       `gorm:"not null;default:true;column:allow_merchant_subcategories" json:"allow_merchant_subcategories"`
 	IsLockedByAdmin            bool       `gorm:"not null;default:true;column:is_locked_by_admin" json:"is_locked_by_admin"`
+	Translations               JSON       `gorm:"type:jsonb;default:'{}'" json:"translations,omitempty"`
 
 	VerticalRef *Vertical `gorm:"foreignKey:VerticalID" json:"vertical_ref,omitempty"`
 	ServiceRef  *Service  `gorm:"foreignKey:ServiceID" json:"service_ref,omitempty"`
@@ -161,6 +162,7 @@ type ProductCategory struct {
 	MasterCategoryID           *uuid.UUID `gorm:"type:uuid;column:master_category_id" json:"master_category_id,omitempty"`
 	AllowMerchantSubcategories bool       `gorm:"not null;default:true;column:allow_merchant_subcategories" json:"allow_merchant_subcategories"`
 	Schedule                   JSON       `gorm:"type:jsonb" json:"schedule,omitempty"`
+	Translations               JSON       `gorm:"type:jsonb;default:'{}'" json:"translations,omitempty"`
 
 	Children []ProductCategory `gorm:"foreignKey:ParentID" json:"children,omitempty"`
 	Products []Product         `gorm:"foreignKey:CategoryID" json:"products,omitempty"`
@@ -221,6 +223,7 @@ type Product struct {
 	ArchivedAt      *time.Time     `json:"archived_at,omitempty"`
 	ArchivedBy      *uuid.UUID     `gorm:"type:uuid" json:"archived_by,omitempty"`
 	ArchiveReason   *string        `json:"archive_reason,omitempty"`
+	Translations    JSON           `gorm:"type:jsonb;default:'{}'" json:"translations,omitempty"`
 	CreatedAt       time.Time      `gorm:"default:now()" json:"created_at"`
 	UpdatedAt       time.Time      `gorm:"default:now()" json:"updated_at"`
 	DeletedAt       gorm.DeletedAt `gorm:"index" json:"-"`

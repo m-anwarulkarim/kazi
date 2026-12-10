@@ -11,6 +11,7 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/kazi/delivery-platform/internal/middleware"
+	"github.com/kazi/delivery-platform/internal/shared/localize"
 	"github.com/kazi/delivery-platform/internal/shared/response"
 )
 
@@ -59,8 +60,9 @@ type serviceNode struct {
 	SortOrder  int             `json:"sort_order"`
 	IsActive   bool            `json:"is_active"`
 	Status     string          `json:"status"`
-	DeletedAt  *time.Time      `json:"deleted_at,omitempty"`
-	Config     json.RawMessage `json:"config,omitempty"`
+	DeletedAt    *time.Time      `json:"deleted_at,omitempty"`
+	Config       json.RawMessage `json:"config,omitempty"`
+	Translations json.RawMessage `json:"translations,omitempty"`
 	// Per-country enablement — present only once a country context is resolved.
 	CountryServiceID *string         `json:"country_service_id,omitempty"`
 	CountryEnabled   bool            `json:"country_enabled"`
@@ -78,9 +80,10 @@ type verticalNode struct {
 	SortOrder int             `json:"sort_order"`
 	IsActive  bool            `json:"is_active"`
 	Status    string          `json:"status"`
-	DeletedAt *time.Time      `json:"deleted_at,omitempty"`
-	Config    json.RawMessage `json:"config,omitempty"`
-	Services  []serviceNode   `json:"services"`
+	DeletedAt    *time.Time      `json:"deleted_at,omitempty"`
+	Config       json.RawMessage `json:"config,omitempty"`
+	Translations json.RawMessage `json:"translations,omitempty"`
+	Services     []serviceNode   `json:"services"`
 }
 
 // GetVerticalsTree returns every Vertical with its nested Services, each
@@ -102,19 +105,20 @@ func (h *VerticalsTreeHandler) GetVerticalsTree(w http.ResponseWriter, r *http.R
 	}
 
 	var verticals []struct {
-		ID        string          `gorm:"column:id"`
-		Slug      string          `gorm:"column:slug"`
-		Name      string          `gorm:"column:name"`
-		NameBn    *string         `gorm:"column:name_bn"`
-		Icon      *string         `gorm:"column:icon"`
-		SortOrder int             `gorm:"column:sort_order"`
-		IsActive  bool            `gorm:"column:is_active"`
-		Status    string          `gorm:"column:status"`
-		DeletedAt *time.Time      `gorm:"column:deleted_at"`
-		Config    json.RawMessage `gorm:"column:config"`
+		ID           string          `gorm:"column:id"`
+		Slug         string          `gorm:"column:slug"`
+		Name         string          `gorm:"column:name"`
+		NameBn       *string         `gorm:"column:name_bn"`
+		Icon         *string         `gorm:"column:icon"`
+		SortOrder    int             `gorm:"column:sort_order"`
+		IsActive     bool            `gorm:"column:is_active"`
+		Status       string          `gorm:"column:status"`
+		DeletedAt    *time.Time      `gorm:"column:deleted_at"`
+		Config       json.RawMessage `gorm:"column:config"`
+		Translations json.RawMessage `gorm:"column:translations"`
 	}
 	if err := h.db.WithContext(r.Context()).Raw(`
-		SELECT id, slug, name, name_bn, icon, sort_order, is_active, status, deleted_at, COALESCE(config,'{}'::jsonb) AS config
+		SELECT id, slug, name, name_bn, icon, sort_order, is_active, status, deleted_at, COALESCE(config,'{}'::jsonb) AS config, COALESCE(translations,'{}'::jsonb) AS translations
 		FROM verticals ` + deletedFilter + ` ORDER BY sort_order, name`).Scan(&verticals).Error; err != nil {
 		response.Error(w, http.StatusInternalServerError, "could not load verticals")
 		return
@@ -132,6 +136,7 @@ func (h *VerticalsTreeHandler) GetVerticalsTree(w http.ResponseWriter, r *http.R
 		Status           string          `gorm:"column:status"`
 		DeletedAt        *time.Time      `gorm:"column:deleted_at"`
 		Config           json.RawMessage `gorm:"column:config"`
+		Translations     json.RawMessage `gorm:"column:translations"`
 		CountryServiceID *string         `gorm:"column:country_service_id"`
 		CountryEnabled   *bool           `gorm:"column:country_enabled"`
 		CountrySortOrder *int            `gorm:"column:country_sort_order"`
@@ -143,6 +148,7 @@ func (h *VerticalsTreeHandler) GetVerticalsTree(w http.ResponseWriter, r *http.R
 			SELECT s.id, s.vertical_id, s.slug, s.name, s.name_bn, s.icon, s.sort_order, s.is_active,
 			       s.status, s.deleted_at,
 			       COALESCE(s.config,'{}'::jsonb) AS config,
+			       COALESCE(s.translations,'{}'::jsonb) AS translations,
 			       cs.id AS country_service_id, cs.is_active AS country_enabled,
 			       cs.sort_order AS country_sort_order, COALESCE(cs.config,'{}'::jsonb) AS country_config,
 			       COALESCE(mc.merchant_count, 0) AS merchant_count
@@ -164,6 +170,7 @@ func (h *VerticalsTreeHandler) GetVerticalsTree(w http.ResponseWriter, r *http.R
 			SELECT s.id, s.vertical_id, s.slug, s.name, s.name_bn, s.icon, s.sort_order, s.is_active,
 			       s.status, s.deleted_at,
 			       COALESCE(s.config,'{}'::jsonb) AS config,
+			       COALESCE(s.translations,'{}'::jsonb) AS translations,
 			       COALESCE(mc.merchant_count, 0) AS merchant_count
 			FROM services s
 			LEFT JOIN (
@@ -185,6 +192,7 @@ func (h *VerticalsTreeHandler) GetVerticalsTree(w http.ResponseWriter, r *http.R
 			ID: s.ID, VerticalID: s.VerticalID, Slug: s.Slug, Name: s.Name,
 			NameBn: s.NameBn, Icon: s.Icon, SortOrder: s.SortOrder,
 			IsActive: s.IsActive, Status: s.Status, DeletedAt: s.DeletedAt, Config: s.Config,
+			Translations:     s.Translations,
 			CountryServiceID: s.CountryServiceID,
 			CountryConfig:    s.CountryConfig,
 			MerchantCount:    s.MerchantCount,
@@ -210,21 +218,23 @@ func (h *VerticalsTreeHandler) GetVerticalsTree(w http.ResponseWriter, r *http.R
 		out = append(out, verticalNode{
 			ID: v.ID, Slug: v.Slug, Name: v.Name, NameBn: v.NameBn, Icon: v.Icon,
 			SortOrder: v.SortOrder, IsActive: v.IsActive, Status: v.Status, DeletedAt: v.DeletedAt, Config: v.Config,
-			Services: byVertical[v.ID],
+			Translations: v.Translations,
+			Services:     byVertical[v.ID],
 		})
 	}
 	response.Success(w, http.StatusOK, "Verticals tree", out)
 }
 
 type verticalInput struct {
-	Slug      string          `json:"slug"`
-	Name      string          `json:"name"`
-	NameBn    *string         `json:"name_bn"`
-	Icon      *string         `json:"icon"`
-	SortOrder *int            `json:"sort_order"`
-	IsActive  *bool           `json:"is_active"`
-	Status    string          `json:"status"`
-	Config    json.RawMessage `json:"config"`
+	Slug         string          `json:"slug"`
+	Name         string          `json:"name"`
+	NameBn       *string         `json:"name_bn"`
+	Translations json.RawMessage `json:"translations,omitempty"`
+	Icon         *string         `json:"icon"`
+	SortOrder    *int            `json:"sort_order"`
+	IsActive     *bool           `json:"is_active"`
+	Status       string          `json:"status"`
+	Config       json.RawMessage `json:"config"`
 }
 
 // validLifecycleStatus reports whether s is one of the three statuses the DB's
@@ -266,10 +276,16 @@ func (h *VerticalsTreeHandler) CreateVertical(w http.ResponseWriter, r *http.Req
 	if len(cfg) == 0 {
 		cfg = json.RawMessage(`{}`)
 	}
+	explicitBn := ""
+	if in.NameBn != nil {
+		explicitBn = *in.NameBn
+	}
+	resolvedBn := localize.ResolveBnField(name, explicitBn, "", false)
+	translations := localize.MergeTranslation(nil, map[string]string{"name": name}, in.Translations)
 	if err := h.db.WithContext(r.Context()).Exec(`
-		INSERT INTO verticals (id, slug, name, name_bn, icon, sort_order, is_active, status, config, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, now(), now())`,
-		id, slug, name, in.NameBn, in.Icon, intOr(in.SortOrder, 0), active, status, string(cfg),
+		INSERT INTO verticals (id, slug, name, name_bn, icon, sort_order, is_active, status, config, translations, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?::jsonb, now(), now())`,
+		id, slug, name, nullIfEmptyString(resolvedBn), in.Icon, intOr(in.SortOrder, 0), active, status, string(cfg), string(translations),
 	).Error; err != nil {
 		response.Error(w, http.StatusInternalServerError, "could not create vertical: "+err.Error())
 		return
@@ -288,15 +304,35 @@ func (h *VerticalsTreeHandler) UpdateVertical(w http.ResponseWriter, r *http.Req
 		response.Error(w, http.StatusBadRequest, "Invalid JSON payload")
 		return
 	}
+	var cur struct {
+		NameBn       *string         `gorm:"column:name_bn"`
+		Translations json.RawMessage `gorm:"column:translations"`
+	}
+	_ = h.db.WithContext(r.Context()).Raw(`SELECT name_bn, COALESCE(translations, '{}'::jsonb) AS translations FROM verticals WHERE id = ? AND deleted_at IS NULL`, id).Scan(&cur).Error
+
 	updates := map[string]any{"updated_at": time.Now().UTC()}
 	if slug := strings.ToLower(strings.TrimSpace(in.Slug)); slug != "" {
 		updates["slug"] = slug
 	}
-	if name := strings.TrimSpace(in.Name); name != "" {
+	name := strings.TrimSpace(in.Name)
+	if name != "" {
 		updates["name"] = name
 	}
-	if in.NameBn != nil {
-		updates["name_bn"] = *in.NameBn
+	if name != "" || in.NameBn != nil {
+		explicitBn := ""
+		if in.NameBn != nil {
+			explicitBn = *in.NameBn
+		}
+		curBn := ""
+		if cur.NameBn != nil {
+			curBn = *cur.NameBn
+		}
+		resolvedBn := localize.ResolveBnField(name, explicitBn, curBn, true)
+		updates["name_bn"] = nullIfEmptyString(resolvedBn)
+	}
+	if name != "" || len(in.Translations) > 0 {
+		merged := localize.MergeTranslation(cur.Translations, map[string]string{"name": name}, in.Translations)
+		updates["translations"] = gorm.Expr("?::jsonb", string(merged))
 	}
 	if in.Icon != nil {
 		updates["icon"] = *in.Icon
@@ -378,13 +414,14 @@ func (h *VerticalsTreeHandler) RestoreVertical(w http.ResponseWriter, r *http.Re
 }
 
 type serviceInput struct {
-	VerticalID string          `json:"vertical_id"`
-	Slug       string          `json:"slug"`
-	Name       string          `json:"name"`
-	NameBn     *string         `json:"name_bn"`
-	Icon       *string         `json:"icon"`
-	SortOrder  *int            `json:"sort_order"`
-	IsActive   *bool           `json:"is_active"`
+	VerticalID        string          `json:"vertical_id"`
+	Slug              string          `json:"slug"`
+	Name              string          `json:"name"`
+	NameBn            *string         `json:"name_bn"`
+	Translations      json.RawMessage `json:"translations,omitempty"`
+	Icon              *string         `json:"icon"`
+	SortOrder         *int            `json:"sort_order"`
+	IsActive          *bool           `json:"is_active"`
 	Status            string          `json:"status"`
 	Config            json.RawMessage `json:"config"`
 	EnableInCountryID string          `json:"enable_in_country_id,omitempty"`
@@ -428,10 +465,16 @@ func (h *VerticalsTreeHandler) CreateService(w http.ResponseWriter, r *http.Requ
 	if len(cfg) == 0 {
 		cfg = json.RawMessage(`{}`)
 	}
+	explicitBn := ""
+	if in.NameBn != nil {
+		explicitBn = *in.NameBn
+	}
+	resolvedBn := localize.ResolveBnField(name, explicitBn, "", false)
+	translations := localize.MergeTranslation(nil, map[string]string{"name": name}, in.Translations)
 	if err := h.db.WithContext(r.Context()).Exec(`
-		INSERT INTO services (id, vertical_id, slug, name, name_bn, icon, sort_order, is_active, status, config, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, now(), now())`,
-		id, verticalID, slug, name, in.NameBn, in.Icon, intOr(in.SortOrder, 0), active, status, string(cfg),
+		INSERT INTO services (id, vertical_id, slug, name, name_bn, icon, sort_order, is_active, status, config, translations, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?::jsonb, now(), now())`,
+		id, verticalID, slug, name, nullIfEmptyString(resolvedBn), in.Icon, intOr(in.SortOrder, 0), active, status, string(cfg), string(translations),
 	).Error; err != nil {
 		response.Error(w, http.StatusInternalServerError, "could not create service: "+err.Error())
 		return
@@ -460,6 +503,12 @@ func (h *VerticalsTreeHandler) UpdateService(w http.ResponseWriter, r *http.Requ
 		response.Error(w, http.StatusBadRequest, "Invalid JSON payload")
 		return
 	}
+	var cur struct {
+		NameBn       *string         `gorm:"column:name_bn"`
+		Translations json.RawMessage `gorm:"column:translations"`
+	}
+	_ = h.db.WithContext(r.Context()).Raw(`SELECT name_bn, COALESCE(translations, '{}'::jsonb) AS translations FROM services WHERE id = ? AND deleted_at IS NULL`, id).Scan(&cur).Error
+
 	updates := map[string]any{"updated_at": time.Now().UTC()}
 	if vid := strings.TrimSpace(in.VerticalID); vid != "" {
 		if parsed, err := uuid.Parse(vid); err == nil {
@@ -469,11 +518,25 @@ func (h *VerticalsTreeHandler) UpdateService(w http.ResponseWriter, r *http.Requ
 	if slug := strings.ToLower(strings.TrimSpace(in.Slug)); slug != "" {
 		updates["slug"] = slug
 	}
-	if name := strings.TrimSpace(in.Name); name != "" {
+	name := strings.TrimSpace(in.Name)
+	if name != "" {
 		updates["name"] = name
 	}
-	if in.NameBn != nil {
-		updates["name_bn"] = *in.NameBn
+	if name != "" || in.NameBn != nil {
+		explicitBn := ""
+		if in.NameBn != nil {
+			explicitBn = *in.NameBn
+		}
+		curBn := ""
+		if cur.NameBn != nil {
+			curBn = *cur.NameBn
+		}
+		resolvedBn := localize.ResolveBnField(name, explicitBn, curBn, true)
+		updates["name_bn"] = nullIfEmptyString(resolvedBn)
+	}
+	if name != "" || len(in.Translations) > 0 {
+		merged := localize.MergeTranslation(cur.Translations, map[string]string{"name": name}, in.Translations)
+		updates["translations"] = gorm.Expr("?::jsonb", string(merged))
 	}
 	if in.Icon != nil {
 		updates["icon"] = *in.Icon

@@ -7,6 +7,7 @@
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import * as Dialog from '$lib/components/ui/dialog/index.js';
+	import SearchToolbar from '$lib/components/shared/SearchToolbar.svelte';
 	import { toast } from 'svelte-sonner';
 	import {
 		UtensilsCrossed, QrCode, Car, Copy, RefreshCw, LayoutGrid, MonitorPlay,
@@ -20,6 +21,7 @@
 	let loading = $state(true);
 	let activeTab = $state<'reservations' | 'preorders' | 'groups' | 'qr' | 'pins' | 'reviews'>('reservations');
 	let statusFilter = $state('all');
+	let searchQuery = $state('');
 
 	// Data
 	let reservations = $state<any[]>([]);
@@ -31,6 +33,118 @@
 	let qrSessions = $state<any[]>([]);
 	let staffPins = $state<any[]>([]);
 	let reviews = $state<any[]>([]);
+
+	const filteredReservations = $derived.by(() => {
+		const q = searchQuery.trim().toLowerCase();
+		if (!q) return reservations;
+		return reservations.filter((r: any) =>
+			(r.guest_name ?? '').toLowerCase().includes(q) ||
+			(r.guest_phone ?? '').toLowerCase().includes(q) ||
+			(r.table_code ?? '').toLowerCase().includes(q) ||
+			(r.status ?? '').toLowerCase().includes(q) ||
+			(r.notes ?? '').toLowerCase().includes(q) ||
+			(r.seating_preference ?? '').toLowerCase().includes(q) ||
+			(r.booking_type ?? '').toLowerCase().includes(q) ||
+			(r.id ?? '').toLowerCase().includes(q)
+		);
+	});
+
+	const filteredPreorders = $derived.by(() => {
+		const q = searchQuery.trim().toLowerCase();
+		if (!q) return preorders;
+		return preorders.filter((po: any) =>
+			(po.guest_name ?? '').toLowerCase().includes(q) ||
+			(po.table_code ?? '').toLowerCase().includes(q) ||
+			(po.status ?? '').toLowerCase().includes(q) ||
+			(po.id ?? '').toLowerCase().includes(q)
+		);
+	});
+
+	const filteredGroupOrders = $derived.by(() => {
+		const q = searchQuery.trim().toLowerCase();
+		if (!q) return groupOrders;
+		return groupOrders.filter((go: any) =>
+			(go.guest_name ?? '').toLowerCase().includes(q) ||
+			(go.share_code ?? '').toLowerCase().includes(q) ||
+			(go.table_code ?? '').toLowerCase().includes(q) ||
+			(go.status ?? '').toLowerCase().includes(q) ||
+			(go.id ?? '').toLowerCase().includes(q)
+		);
+	});
+
+	const filteredQrSessions = $derived.by(() => {
+		const q = searchQuery.trim().toLowerCase();
+		if (!q) return qrSessions;
+		return qrSessions.filter((qs: any) =>
+			(qs.guest_name ?? '').toLowerCase().includes(q) ||
+			(qs.table_code ?? '').toLowerCase().includes(q) ||
+			(qs.status ?? '').toLowerCase().includes(q) ||
+			(qs.id ?? '').toLowerCase().includes(q)
+		);
+	});
+
+	const filteredStaffPins = $derived.by(() => {
+		const q = searchQuery.trim().toLowerCase();
+		if (!q) return staffPins;
+		return staffPins.filter((pin: any) =>
+			(pin.staff_name ?? '').toLowerCase().includes(q) ||
+			(pin.role ?? '').toLowerCase().includes(q) ||
+			(pin.pin ?? '').toLowerCase().includes(q) ||
+			(pin.id ?? '').toLowerCase().includes(q)
+		);
+	});
+
+	const filteredReviews = $derived.by(() => {
+		const q = searchQuery.trim().toLowerCase();
+		if (!q) return reviews;
+		return reviews.filter((rv: any) =>
+			(rv.guest_name ?? '').toLowerCase().includes(q) ||
+			(rv.comment ?? '').toLowerCase().includes(q) ||
+			(rv.merchant_reply ?? '').toLowerCase().includes(q) ||
+			(rv.id ?? '').toLowerCase().includes(q)
+		);
+	});
+
+	const activeSearchMeta = $derived.by(() => {
+		switch (activeTab) {
+			case 'reservations':
+				return {
+					placeholder: 'Search reservations by guest name, phone, table, status, or notes...',
+					resultCount: filteredReservations.length,
+					totalCount: reservations.length
+				};
+			case 'preorders':
+				return {
+					placeholder: 'Search pre-orders by guest name, table, or status...',
+					resultCount: filteredPreorders.length,
+					totalCount: preorders.length
+				};
+			case 'groups':
+				return {
+					placeholder: 'Search group orders by guest name, share code, table, or status...',
+					resultCount: filteredGroupOrders.length,
+					totalCount: groupOrders.length
+				};
+			case 'qr':
+				return {
+					placeholder: 'Search QR sessions by table code, guest name, or status...',
+					resultCount: filteredQrSessions.length,
+					totalCount: qrSessions.length
+				};
+			case 'pins':
+				return {
+					placeholder: 'Search staff PINs by staff name, role, or PIN...',
+					resultCount: filteredStaffPins.length,
+					totalCount: staffPins.length
+				};
+			case 'reviews':
+				return {
+					placeholder: 'Search dine-in reviews by guest name, comment, or reply...',
+					resultCount: filteredReviews.length,
+					totalCount: reviews.length
+				};
+		}
+	});
 
 	// Dialogs
 	let detailOpen = $state(false);
@@ -399,6 +513,14 @@
 		{/each}
 	</div>
 
+	<SearchToolbar
+		bind:value={searchQuery}
+		placeholder={activeSearchMeta.placeholder}
+		compact
+		resultCount={activeSearchMeta.resultCount}
+		totalCount={activeSearchMeta.totalCount}
+	/>
+
 	<!-- ═══ Tab Content ═══ -->
 
 	{#if activeTab === 'reservations'}
@@ -454,16 +576,23 @@
 					<div class="h-28 rounded-2xl bg-slate-100 dark:bg-slate-800 animate-pulse"></div>
 				{/each}
 			</div>
-		{:else if reservations.length === 0}
+		{:else if filteredReservations.length === 0}
 			<Card class="rounded-2xl border-slate-200 dark:border-slate-800">
-				<CardContent class="py-16 text-center">
-					<CalendarDays class="w-10 h-10 mx-auto mb-3 text-slate-300 dark:text-slate-600" />
-					<p class="text-sm font-medium text-slate-500">{t('ui_no_reservations_found')}</p>
+				<CardContent class="py-16 text-center space-y-3">
+					<CalendarDays class="w-10 h-10 mx-auto text-slate-300 dark:text-slate-600" />
+					<p class="text-sm font-medium text-slate-500">
+						{searchQuery.trim().length > 0 ? 'No reservations match your search.' : t('ui_no_reservations_found')}
+					</p>
+					{#if searchQuery.trim().length > 0}
+						<Button variant="outline" size="sm" onclick={() => (searchQuery = '')} class="rounded-xl text-xs cursor-pointer">
+							Clear search
+						</Button>
+					{/if}
 				</CardContent>
 			</Card>
 		{:else}
 			<div class="space-y-3">
-				{#each reservations as r (r.id)}
+				{#each filteredReservations as r (r.id)}
 					<Card class="rounded-2xl border-slate-200 dark:border-slate-800 hover:shadow-md transition-shadow overflow-hidden">
 						<CardContent class="p-0">
 							<div class="flex flex-col sm:flex-row">
@@ -577,14 +706,21 @@
 		{/if}
 
 	{:else if activeTab === 'preorders'}
-		{#if preorders.length === 0}
-			<Card class="rounded-2xl"><CardContent class="py-14 text-center">
-				<Package class="w-10 h-10 mx-auto mb-3 text-slate-300 dark:text-slate-600" />
-				<p class="text-sm text-slate-500">{t('ui_no_pre_orders_yet')}</p>
+		{#if filteredPreorders.length === 0}
+			<Card class="rounded-2xl"><CardContent class="py-14 text-center space-y-3">
+				<Package class="w-10 h-10 mx-auto text-slate-300 dark:text-slate-600" />
+				<p class="text-sm text-slate-500">
+					{searchQuery.trim().length > 0 ? 'No pre-orders match your search.' : t('ui_no_pre_orders_yet')}
+				</p>
+				{#if searchQuery.trim().length > 0}
+					<Button variant="outline" size="sm" onclick={() => (searchQuery = '')} class="rounded-xl text-xs cursor-pointer">
+						Clear search
+					</Button>
+				{/if}
 			</CardContent></Card>
 		{:else}
 			<div class="space-y-3">
-				{#each preorders as po (po.id)}
+				{#each filteredPreorders as po (po.id)}
 					<Card class="rounded-2xl border-slate-200 dark:border-slate-800">
 						<CardContent class="p-4">
 							<div class="flex flex-wrap items-start justify-between gap-3">
@@ -637,14 +773,21 @@
 		{/if}
 
 	{:else if activeTab === 'groups'}
-		{#if groupOrders.length === 0}
-			<Card class="rounded-2xl"><CardContent class="py-14 text-center">
-				<Users class="w-10 h-10 mx-auto mb-3 text-slate-300 dark:text-slate-600" />
-				<p class="text-sm text-slate-500">{t('ui_no_group_orders_yet')}</p>
+		{#if filteredGroupOrders.length === 0}
+			<Card class="rounded-2xl"><CardContent class="py-14 text-center space-y-3">
+				<Users class="w-10 h-10 mx-auto text-slate-300 dark:text-slate-600" />
+				<p class="text-sm text-slate-500">
+					{searchQuery.trim().length > 0 ? 'No group orders match your search.' : t('ui_no_group_orders_yet')}
+				</p>
+				{#if searchQuery.trim().length > 0}
+					<Button variant="outline" size="sm" onclick={() => (searchQuery = '')} class="rounded-xl text-xs cursor-pointer">
+						Clear search
+					</Button>
+				{/if}
 			</CardContent></Card>
 		{:else}
 			<div class="grid gap-3 sm:grid-cols-2">
-				{#each groupOrders as go2 (go2.id)}
+				{#each filteredGroupOrders as go2 (go2.id)}
 					<Card class="rounded-2xl border-slate-200 dark:border-slate-800">
 						<CardContent class="p-4">
 							<div class="flex items-center justify-between mb-2">
@@ -667,14 +810,21 @@
 		{/if}
 
 	{:else if activeTab === 'qr'}
-		{#if qrSessions.length === 0}
-			<Card class="rounded-2xl"><CardContent class="py-14 text-center">
-				<QrCode class="w-10 h-10 mx-auto mb-3 text-slate-300 dark:text-slate-600" />
-				<p class="text-sm text-slate-500">{t('ui_no_active_qr_sessions')}</p>
+		{#if filteredQrSessions.length === 0}
+			<Card class="rounded-2xl"><CardContent class="py-14 text-center space-y-3">
+				<QrCode class="w-10 h-10 mx-auto text-slate-300 dark:text-slate-600" />
+				<p class="text-sm text-slate-500">
+					{searchQuery.trim().length > 0 ? 'No QR sessions match your search.' : t('ui_no_active_qr_sessions')}
+				</p>
+				{#if searchQuery.trim().length > 0}
+					<Button variant="outline" size="sm" onclick={() => (searchQuery = '')} class="rounded-xl text-xs cursor-pointer">
+						Clear search
+					</Button>
+				{/if}
 			</CardContent></Card>
 		{:else}
 			<div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-				{#each qrSessions as qs (qs.id)}
+				{#each filteredQrSessions as qs (qs.id)}
 					<Card class="rounded-2xl border-slate-200 dark:border-slate-800 {qs.status === 'active' ? 'border-l-4 border-l-emerald-500' : ''}">
 						<CardContent class="p-4">
 							<div class="flex items-center justify-between mb-2">
@@ -717,15 +867,22 @@
 				<Shield class="w-3.5 h-3.5" /> {t('ui_new_pin')}
 			</Button>
 		</div>
-		{#if staffPins.length === 0}
-			<Card class="rounded-2xl"><CardContent class="py-14 text-center">
-				<Shield class="w-10 h-10 mx-auto mb-3 text-slate-300 dark:text-slate-600" />
-				<p class="text-sm text-slate-500">{t('ui_no_staff_pins_yet')}</p>
-				<p class="text-[11px] text-slate-400 mt-1">{t('ui_add_staff_pins_to_unlock_qr_order_rounds')}</p>
+		{#if filteredStaffPins.length === 0}
+			<Card class="rounded-2xl"><CardContent class="py-14 text-center space-y-3">
+				<Shield class="w-10 h-10 mx-auto text-slate-300 dark:text-slate-600" />
+				{#if searchQuery.trim().length > 0}
+					<p class="text-sm text-slate-500">No staff PINs match your search.</p>
+					<Button variant="outline" size="sm" onclick={() => (searchQuery = '')} class="rounded-xl text-xs cursor-pointer">
+						Clear search
+					</Button>
+				{:else}
+					<p class="text-sm text-slate-500">{t('ui_no_staff_pins_yet')}</p>
+					<p class="text-[11px] text-slate-400 mt-1">{t('ui_add_staff_pins_to_unlock_qr_order_rounds')}</p>
+				{/if}
 			</CardContent></Card>
 		{:else}
 			<div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-				{#each staffPins as pin (pin.id)}
+				{#each filteredStaffPins as pin (pin.id)}
 					<Card class="rounded-2xl border-slate-200 dark:border-slate-800 {!pin.is_active ? 'opacity-50' : ''}">
 						<CardContent class="p-4">
 							<div class="flex items-center justify-between">
@@ -755,14 +912,21 @@
 		{/if}
 
 	{:else if activeTab === 'reviews'}
-		{#if reviews.length === 0}
-			<Card class="rounded-2xl"><CardContent class="py-14 text-center">
-				<Star class="w-10 h-10 mx-auto mb-3 text-slate-300 dark:text-slate-600" />
-				<p class="text-sm text-slate-500">{t('ui_no_reviews_yet')}</p>
+		{#if filteredReviews.length === 0}
+			<Card class="rounded-2xl"><CardContent class="py-14 text-center space-y-3">
+				<Star class="w-10 h-10 mx-auto text-slate-300 dark:text-slate-600" />
+				<p class="text-sm text-slate-500">
+					{searchQuery.trim().length > 0 ? 'No reviews match your search.' : t('ui_no_reviews_yet')}
+				</p>
+				{#if searchQuery.trim().length > 0}
+					<Button variant="outline" size="sm" onclick={() => (searchQuery = '')} class="rounded-xl text-xs cursor-pointer">
+						Clear search
+					</Button>
+				{/if}
 			</CardContent></Card>
 		{:else}
 			<div class="space-y-3">
-				{#each reviews as rv (rv.id)}
+				{#each filteredReviews as rv (rv.id)}
 					<Card class="rounded-2xl border-slate-200 dark:border-slate-800">
 						<CardContent class="p-4">
 							<div class="flex flex-wrap items-start justify-between gap-3">

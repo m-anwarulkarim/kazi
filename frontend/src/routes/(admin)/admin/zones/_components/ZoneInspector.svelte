@@ -189,7 +189,8 @@
 	<!-- Scrollable Inspector Body -->
 	<div class="flex-1 space-y-3.5 overflow-y-auto p-3.5">
 		{#if store.inspectorTab === 'details' || store.isCreating}
-			{#if !store.isCreating && store.zoneDrivers.length > 0}
+			{@const assignedInZoneCount = store.zoneDrivers.filter((d) => d.in_this_zone === true).length}
+			{#if !store.isCreating && assignedInZoneCount > 0}
 				<button
 					type="button"
 					onclick={() => (store.inspectorTab = 'drivers')}
@@ -198,7 +199,7 @@
 					<span class="flex items-center gap-2 min-w-0">
 						<Bike class="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
 						<span class="truncate">
-							{`${formatNumber(store.zoneDrivers.length)} rider(s) here — open Riders to drag & reassign`}
+							{`${formatNumber(assignedInZoneCount)} rider(s) here — open Riders to drag & reassign`}
 						</span>
 					</span>
 					<ArrowRightLeft class="h-3.5 w-3.5 shrink-0" />

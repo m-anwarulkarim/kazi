@@ -17,6 +17,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/middleware"
 	"github.com/kazi/delivery-platform/internal/models"
+	"github.com/kazi/delivery-platform/internal/shared/localize"
 	"github.com/kazi/delivery-platform/internal/shared/response"
 	"gorm.io/gorm"
 )
@@ -62,9 +63,10 @@ type homeSection struct {
 	Config           models.JSON `json:"config" gorm:"column:config"`
 	AllowedCountries models.JSON `json:"allowed_countries" gorm:"column:allowed_countries"`
 	AllowedCities    models.JSON `json:"allowed_cities" gorm:"column:allowed_cities"`
+	Translations     models.JSON `json:"translations,omitempty" gorm:"column:translations"`
 }
 
-const homeSectionCols = `id, key, type, title_en, title_bn, subtitle_en, subtitle_bn, sort_order, is_active, is_system, config, allowed_countries, allowed_cities`
+const homeSectionCols = `id, key, type, title_en, title_bn, subtitle_en, subtitle_bn, sort_order, is_active, is_system, config, allowed_countries, allowed_cities, translations`
 
 // EnsureHomeSectionsSchema mirrors migration 000125 and seeds the default layout once (only when empty).
 func EnsureHomeSectionsSchema(db *gorm.DB) {
@@ -86,9 +88,11 @@ func EnsureHomeSectionsSchema(db *gorm.DB) {
 			config            JSONB NOT NULL DEFAULT '{}'::jsonb,
 			allowed_countries JSONB NOT NULL DEFAULT '[]'::jsonb,
 			allowed_cities    JSONB NOT NULL DEFAULT '[]'::jsonb,
+			translations      JSONB NOT NULL DEFAULT '{}'::jsonb,
 			created_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
 			updated_at        TIMESTAMPTZ NOT NULL DEFAULT now()
 		)`,
+		`ALTER TABLE home_sections ADD COLUMN IF NOT EXISTS translations JSONB NOT NULL DEFAULT '{}'::jsonb`,
 		`CREATE INDEX IF NOT EXISTS idx_home_sections_order ON home_sections (is_active, sort_order)`,
 	}
 	for _, s := range stmts {
@@ -479,10 +483,13 @@ func homeTake(list []homeStore, limit int, keep func(homeStore) bool) []homeStor
 type homeSectionInput struct {
 	Key              *string          `json:"key"`
 	Type             *string          `json:"type"`
+	Title            *string          `json:"title"`
 	TitleEn          *string          `json:"title_en"`
 	TitleBn          *string          `json:"title_bn"`
+	Subtitle         *string          `json:"subtitle"`
 	SubtitleEn       *string          `json:"subtitle_en"`
 	SubtitleBn       *string          `json:"subtitle_bn"`
+	Translations     json.RawMessage  `json:"translations,omitempty"`
 	SortOrder        *int             `json:"sort_order"`
 	IsActive         *bool            `json:"is_active"`
 	Config           *json.RawMessage `json:"config"`
@@ -619,15 +626,30 @@ func (h *Handler) HomeAdminCreate(w http.ResponseWriter, r *http.Request) {
 	if cities == nil {
 		cities = models.JSON(`[]`)
 	}
+	primaryTitle := strings.TrimSpace(deref(in.Title))
+	if primaryTitle == "" {
+		primaryTitle = strings.TrimSpace(deref(in.TitleEn))
+	}
+	primarySubtitle := strings.TrimSpace(deref(in.Subtitle))
+	if primarySubtitle == "" {
+		primarySubtitle = strings.TrimSpace(deref(in.SubtitleEn))
+	}
+	titleBn := localize.ResolveBnField(primaryTitle, deref(in.TitleBn), "", false)
+	subtitleBn := localize.ResolveBnField(primarySubtitle, deref(in.SubtitleBn), "", false)
+	translations := localize.MergeTranslation(nil, map[string]string{
+		"title":    primaryTitle,
+		"subtitle": primarySubtitle,
+	}, in.Translations)
+
 	var created homeSection
 	err := h.db.WithContext(r.Context()).Raw(`
-		INSERT INTO home_sections (key, type, title_en, title_bn, subtitle_en, subtitle_bn, sort_order, is_active, config, allowed_countries, allowed_cities)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?::jsonb, ?::jsonb)
+		INSERT INTO home_sections (key, type, title_en, title_bn, subtitle_en, subtitle_bn, sort_order, is_active, config, allowed_countries, allowed_cities, translations)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?::jsonb, ?::jsonb, ?::jsonb)
 		RETURNING `+homeSectionCols,
 		strings.TrimSpace(*in.Key), *in.Type,
-		truncateRunes(deref(in.TitleEn), 120), truncateRunes(deref(in.TitleBn), 120),
-		truncateRunes(deref(in.SubtitleEn), 200), truncateRunes(deref(in.SubtitleBn), 200),
-		order, active, string(cfg), string(countries), string(cities)).Scan(&created).Error
+		truncateRunes(primaryTitle, 120), truncateRunes(titleBn, 120),
+		truncateRunes(primarySubtitle, 200), truncateRunes(subtitleBn, 200),
+		order, active, string(cfg), string(countries), string(cities), string(translations)).Scan(&created).Error
 	if err != nil {
 		if strings.Contains(err.Error(), "duplicate key") {
 			response.Error(w, http.StatusConflict, "A section with this key already exists")
@@ -667,17 +689,42 @@ func (h *Handler) HomeAdminUpdate(w http.ResponseWriter, r *http.Request) {
 		}
 		set["config"] = gorm.Expr("?::jsonb", string(cfg))
 	}
-	if in.TitleEn != nil {
-		set["title_en"] = truncateRunes(*in.TitleEn, 120)
+	transFields := map[string]string{}
+	hasTitle := in.Title != nil || in.TitleEn != nil
+	primaryTitle := ""
+	if in.Title != nil {
+		primaryTitle = strings.TrimSpace(*in.Title)
+	} else if in.TitleEn != nil {
+		primaryTitle = strings.TrimSpace(*in.TitleEn)
 	}
-	if in.TitleBn != nil {
-		set["title_bn"] = truncateRunes(*in.TitleBn, 120)
+	if hasTitle {
+		set["title_en"] = truncateRunes(primaryTitle, 120)
+		transFields["title"] = primaryTitle
 	}
-	if in.SubtitleEn != nil {
-		set["subtitle_en"] = truncateRunes(*in.SubtitleEn, 200)
+	if hasTitle || in.TitleBn != nil {
+		resolvedTitleBn := localize.ResolveBnField(primaryTitle, deref(in.TitleBn), cur.TitleBn, true)
+		set["title_bn"] = truncateRunes(resolvedTitleBn, 120)
 	}
-	if in.SubtitleBn != nil {
-		set["subtitle_bn"] = truncateRunes(*in.SubtitleBn, 200)
+
+	hasSubtitle := in.Subtitle != nil || in.SubtitleEn != nil
+	primarySubtitle := ""
+	if in.Subtitle != nil {
+		primarySubtitle = strings.TrimSpace(*in.Subtitle)
+	} else if in.SubtitleEn != nil {
+		primarySubtitle = strings.TrimSpace(*in.SubtitleEn)
+	}
+	if hasSubtitle {
+		set["subtitle_en"] = truncateRunes(primarySubtitle, 200)
+		transFields["subtitle"] = primarySubtitle
+	}
+	if hasSubtitle || in.SubtitleBn != nil {
+		resolvedSubtitleBn := localize.ResolveBnField(primarySubtitle, deref(in.SubtitleBn), cur.SubtitleBn, true)
+		set["subtitle_bn"] = truncateRunes(resolvedSubtitleBn, 200)
+	}
+
+	if len(transFields) > 0 || len(in.Translations) > 0 {
+		merged := localize.MergeTranslation([]byte(cur.Translations), transFields, in.Translations)
+		set["translations"] = gorm.Expr("?::jsonb", string(merged))
 	}
 	if in.SortOrder != nil {
 		set["sort_order"] = *in.SortOrder

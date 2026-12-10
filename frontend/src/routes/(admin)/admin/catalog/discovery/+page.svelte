@@ -20,6 +20,7 @@
     Store,
     Package,
   } from "lucide-svelte";
+  import SearchToolbar from "$lib/components/shared/SearchToolbar.svelte";
 
   interface PinRow {
     id: string;
@@ -85,12 +86,26 @@
   let pinSearch = $state("");
   let pinItemId = $state("");
   let pinPosition = $state(1);
+  let searchQuery = $state("");
 
   const sectionPins = $derived(
     pins
       .filter((p) => p.section_key === activeSection)
       .sort((a, b) => a.position - b.position)
   );
+
+  const filteredSectionPins = $derived.by(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return sectionPins;
+    return sectionPins.filter(
+      (p) =>
+        (p.item_name ?? "").toLowerCase().includes(q) ||
+        (p.store_name ?? "").toLowerCase().includes(q) ||
+        (p.item_type ?? "").toLowerCase().includes(q) ||
+        (p.section_key ?? "").toLowerCase().includes(q) ||
+        String(p.position ?? "").includes(q)
+    );
+  });
 
   const catalogOptions = $derived.by(() => {
     const list = pinItemType === "product" ? products : merchants;
@@ -394,14 +409,32 @@
       </div>
     </form>
 
+    <!-- Search Pinned Items -->
+    <SearchToolbar
+      bind:value={searchQuery}
+      placeholder="Search pinned items by name, store, type, position..."
+      compact
+      resultCount={filteredSectionPins.length}
+      totalCount={sectionPins.length}
+    />
+
     <!-- Current Pins List -->
     <div class="divide-y divide-slate-100 dark:divide-slate-800 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden">
-      {#if sectionPins.length === 0}
-        <div class="py-10 text-center text-xs text-slate-400">
-          {t('ui_no_items_pinned_in_this_section_yet')}
+      {#if filteredSectionPins.length === 0}
+        <div class="py-10 px-4 flex flex-col items-center justify-center gap-2 text-center text-xs text-slate-400">
+          <span>
+            {searchQuery.trim()
+              ? "No pinned items match your search"
+              : t('ui_no_items_pinned_in_this_section_yet')}
+          </span>
+          {#if searchQuery.trim()}
+            <Button variant="outline" size="sm" class="rounded-xl text-xs" onclick={() => (searchQuery = "")}>
+              Clear search
+            </Button>
+          {/if}
         </div>
       {:else}
-        {#each sectionPins as p (p.id)}
+        {#each filteredSectionPins as p (p.id)}
           <div class="flex items-center justify-between gap-3 p-3.5 hover:bg-slate-50 dark:hover:bg-slate-800/30">
             <div class="flex items-center gap-3 min-w-0">
               <span class="w-7 h-7 rounded-lg bg-[#5B4DFF]/10 text-[#5B4DFF] font-mono text-xs font-black flex items-center justify-center shrink-0">

@@ -22,6 +22,7 @@
 	import { delta, funnelSteps, biggestDrop, formatDuration, DEVICE_COLORS, SOURCE_PALETTE } from '$lib/components/admin/visitors/visitors-metrics';
 	import { relativeTime } from '$lib/components/admin/activity/activity-format';
 	import type { VisitorEvent } from '$lib/components/admin/visitors/visitors-types';
+	import SearchToolbar from '$lib/components/shared/SearchToolbar.svelte';
 
 	const vs = new VisitorsState(filtersFromUrl(new URLSearchParams(page.url.search)), (sp) => {
 		const qs = sp.toString();
@@ -124,6 +125,25 @@
 
 	const sourceOptions = $derived(s.traffic_sources.map((x) => x.name));
 	const busy = $derived(vs.eventsLoading);
+
+	let searchQuery = $state('');
+	const filteredEvents = $derived.by(() => {
+		const q = searchQuery.trim().toLowerCase();
+		if (!q) return vs.events;
+		return vs.events.filter(
+			(ev) =>
+				(ev.id ?? '').toLowerCase().includes(q) ||
+				(ev.path_url ?? '').toLowerCase().includes(q) ||
+				(ev.path_name ?? '').toLowerCase().includes(q) ||
+				(ev.ip_address ?? '').toLowerCase().includes(q) ||
+				(ev.browser ?? '').toLowerCase().includes(q) ||
+				(ev.os ?? '').toLowerCase().includes(q) ||
+				(ev.device_type ?? '').toLowerCase().includes(q) ||
+				(ev.location ?? '').toLowerCase().includes(q) ||
+				(ev.traffic_source ?? '').toLowerCase().includes(q) ||
+				(ev.is_blocked ? 'blocked' : 'active').includes(q)
+		);
+	});
 </script>
 
 <svelte:head><title>{t('visitor_traffic_analytics')}</title></svelte:head>
@@ -238,18 +258,41 @@
 	<GlassPanel title={t('popular_pages')}><BreakdownList rows={pageRows} emptyText={t('no_pageviews_recorded_yet')} loading={!ready} /></GlassPanel>
 
 	<GlassPanel title={t('realtime_visitor_logs')} bodyClass="p-0">
-		<VisitorsTable
-			rows={vs.events}
-			total={vs.total}
-			loading={vs.eventsLoading}
-			failed={vs.eventsFailed}
-			hasMore={vs.hasMore}
-			loadingMore={vs.loadingMore}
-			{busyIp}
-			onToggleBlock={askToggle}
-			onLoadMore={() => vs.loadMore()}
-			onRetry={() => vs.loadEvents()}
-		/>
+		<div class="border-b border-slate-200/70 p-3 sm:px-5">
+			<SearchToolbar
+				bind:value={searchQuery}
+				placeholder="Search visitor logs by IP, page, device, browser, location, or source..."
+				compact
+				resultCount={filteredEvents.length}
+				totalCount={vs.events.length}
+			/>
+		</div>
+		{#if !vs.eventsLoading && filteredEvents.length === 0 && searchQuery.trim().length > 0}
+			<div class="p-10 text-center space-y-2">
+				<p class="text-sm font-semibold text-slate-700">No matching visitor logs found</p>
+				<p class="text-xs text-slate-500">Try a different search term or clear your search.</p>
+				<button
+					type="button"
+					onclick={() => (searchQuery = '')}
+					class="mt-1 inline-flex h-8 cursor-pointer items-center rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+				>
+					Clear search
+				</button>
+			</div>
+		{:else}
+			<VisitorsTable
+				rows={filteredEvents}
+				total={vs.total}
+				loading={vs.eventsLoading}
+				failed={vs.eventsFailed}
+				hasMore={vs.hasMore}
+				loadingMore={vs.loadingMore}
+				{busyIp}
+				onToggleBlock={askToggle}
+				onLoadMore={() => vs.loadMore()}
+				onRetry={() => vs.loadEvents()}
+			/>
+		{/if}
 	</GlassPanel>
 </div>
 

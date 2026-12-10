@@ -15,9 +15,10 @@ type Vertical struct {
 	NameBn    *string   `gorm:"size:100" json:"name_bn,omitempty"`
 	Icon      *string   `gorm:"size:100" json:"icon,omitempty"`
 	SortOrder int       `gorm:"default:0" json:"sort_order"`
-	IsActive  bool      `gorm:"default:true" json:"is_active"`
-	Config    JSON      `gorm:"type:jsonb" json:"config,omitempty"`
-	CreatedAt time.Time `gorm:"default:now()" json:"created_at"`
+	IsActive     bool      `gorm:"default:true" json:"is_active"`
+	Config       JSON      `gorm:"type:jsonb" json:"config,omitempty"`
+	Translations JSON      `gorm:"type:jsonb;default:'{}'" json:"translations,omitempty"`
+	CreatedAt    time.Time `gorm:"default:now()" json:"created_at"`
 	UpdatedAt time.Time `gorm:"default:now()" json:"updated_at"`
 
 	Services []Service `gorm:"foreignKey:VerticalID" json:"services,omitempty"`
@@ -35,10 +36,11 @@ type Service struct {
 	NameBn     *string   `gorm:"size:100" json:"name_bn,omitempty"`
 	Icon       *string   `gorm:"size:100" json:"icon,omitempty"`
 	SortOrder  int       `gorm:"default:0" json:"sort_order"`
-	IsActive   bool      `gorm:"default:true" json:"is_active"`
-	Config     JSON      `gorm:"type:jsonb" json:"config,omitempty"`
-	CreatedAt  time.Time `gorm:"default:now()" json:"created_at"`
-	UpdatedAt  time.Time `gorm:"default:now()" json:"updated_at"`
+	IsActive     bool      `gorm:"default:true" json:"is_active"`
+	Config       JSON      `gorm:"type:jsonb" json:"config,omitempty"`
+	Translations JSON      `gorm:"type:jsonb;default:'{}'" json:"translations,omitempty"`
+	CreatedAt    time.Time `gorm:"default:now()" json:"created_at"`
+	UpdatedAt    time.Time `gorm:"default:now()" json:"updated_at"`
 
 	Vertical *Vertical `gorm:"foreignKey:VerticalID" json:"vertical,omitempty"`
 }

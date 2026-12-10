@@ -5,6 +5,7 @@
 	import { Card, CardContent, CardHeader, CardTitle } from '$lib/components/ui/card/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { toast } from 'svelte-sonner';
+	import SearchToolbar from '$lib/components/shared/SearchToolbar.svelte';
 	import { Package, ShieldAlert, TrendingUp, Loader2, Check, RefreshCw } from 'lucide-svelte';
 
 	interface MerchantBox {
@@ -33,6 +34,32 @@
 
 	let activeTab = $state<'boxes' | 'allergens'>('boxes');
 	let loading = $state(true);
+	let searchQuery = $state('');
+
+	let filteredBoxes = $derived.by(() => {
+		const q = searchQuery.trim().toLowerCase();
+		if (!q) return boxes;
+		return boxes.filter((b) =>
+			(b.name ?? '').toLowerCase().includes(q) ||
+			(b.customer_name ?? '').toLowerCase().includes(q) ||
+			(b.customer_phone ?? '').toLowerCase().includes(q) ||
+			(b.frequency ?? '').toLowerCase().includes(q) ||
+			(b.paused_reason ?? '').toLowerCase().includes(q) ||
+			(b.is_active ? 'active' : 'paused').includes(q) ||
+			(b.id ?? '').toLowerCase().includes(q)
+		);
+	});
+
+	let filteredProducts = $derived.by(() => {
+		const q = searchQuery.trim().toLowerCase();
+		if (!q) return products;
+		return products.filter((p) =>
+			(p.name ?? '').toLowerCase().includes(q) ||
+			(p.name_bn ?? '').toLowerCase().includes(q) ||
+			(Array.isArray(p.allergens) ? p.allergens.join(' ') : '').toLowerCase().includes(q) ||
+			(p.id ?? '').toLowerCase().includes(q)
+		);
+	});
 	let activeCount = $state(0);
 	let estimatedMrr = $state(0);
 	let boxes = $state<MerchantBox[]>([]);
@@ -118,6 +145,8 @@
 		</div>
 	</div>
 
+	<SearchToolbar bind:value={searchQuery} placeholder={activeTab === 'boxes' ? t('ui_search_subscriptions') : t('ui_search_products')} compact resultCount={activeTab === 'boxes' ? filteredBoxes.length : filteredProducts.length} totalCount={activeTab === 'boxes' ? boxes.length : products.length} />
+
 	{#if loading}
 		<div class="py-16 flex items-center justify-center gap-2 text-slate-400">
 			<Loader2 class="w-5 h-5 animate-spin text-[#00EB79]" />
@@ -165,10 +194,17 @@
 				<CardTitle class="text-base font-black">{t('p4_subscriber_boxes_list')}</CardTitle>
 			</CardHeader>
 			<CardContent>
-				{#if boxes.length === 0}
-					<p class="py-10 text-center text-xs text-slate-400">
-						{t('p4_no_active_customer_subscription_boxes_for')}
-					</p>
+				{#if filteredBoxes.length === 0}
+					<div class="py-10 text-center space-y-2.5">
+						<p class="text-xs text-slate-400">
+							{searchQuery.trim().length > 0 ? 'No subscription boxes match your search.' : t('p4_no_active_customer_subscription_boxes_for')}
+						</p>
+						{#if searchQuery.trim().length > 0}
+							<Button type="button" variant="outline" size="sm" onclick={() => (searchQuery = '')} class="rounded-xl text-xs cursor-pointer">
+								Clear search
+							</Button>
+						{/if}
+					</div>
 				{:else}
 					<div class="overflow-x-auto">
 						<table class="w-full text-xs text-left">
@@ -183,7 +219,7 @@
 								</tr>
 							</thead>
 							<tbody class="divide-y divide-slate-100 dark:divide-slate-800">
-								{#each boxes as b}
+								{#each filteredBoxes as b}
 									<tr>
 										<td class="py-3 pr-3 font-bold text-slate-900 dark:text-white">{b.name}</td>
 										<td class="py-3 pr-3">{b.customer_name} ({b.customer_phone || '—'})</td>
@@ -205,7 +241,19 @@
 		</Card>
 	{:else}
 		<div class="space-y-3">
-			{#each products as prod}
+			{#if filteredProducts.length === 0}
+				<div class="py-10 text-center space-y-2.5">
+					<p class="text-xs text-slate-400">
+						{searchQuery.trim().length > 0 ? 'No products match your search.' : t('p4_no_products_to_tag')}
+					</p>
+					{#if searchQuery.trim().length > 0}
+						<Button type="button" variant="outline" size="sm" onclick={() => (searchQuery = '')} class="rounded-xl text-xs cursor-pointer">
+							Clear search
+						</Button>
+					{/if}
+				</div>
+			{/if}
+			{#each filteredProducts as prod}
 				<div class="rounded-2xl p-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-4">
 					<div>
 						<h3 class="text-sm font-black text-slate-900 dark:text-white flex items-center gap-2">

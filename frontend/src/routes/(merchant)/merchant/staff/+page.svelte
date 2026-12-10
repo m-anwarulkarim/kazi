@@ -1,34 +1,38 @@
 <script lang="ts">
-	import { api } from '$lib/api';
+	import { onMount } from 'svelte';
+	import { api, formatApiError } from '$lib/api';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { toast } from 'svelte-sonner';
-	import { i18n, t} from '$lib/i18n/index.svelte.js';
+	import SearchToolbar from '$lib/components/shared/SearchToolbar.svelte';
 	import { Users, UserPlus, Trash2, Shield, Edit3 } from 'lucide-svelte';
 
 	let loading = $state(true);
 	let staff = $state<any[]>([]);
-	let showForm = $state(false);
-	let adding = $state(false);
-	let editingId = $state<string | null>(null);
+	let searchQuery = $state('');
+	let togglingId = $state<string | null>(null);
 
-	let form = $state({
-		user_id: '',
-		role: 'staff',
-		permissions: [] as string[]
+	let filteredStaff = $derived.by(() => {
+		const q = searchQuery.trim().toLowerCase();
+		if (!q) return staff;
+		return staff.filter(
+			(m: any) =>
+				(m.user?.full_name ?? '').toLowerCase().includes(q) ||
+				(m.user?.name ?? '').toLowerCase().includes(q) ||
+				(m.user?.phone ?? '').toLowerCase().includes(q) ||
+				(m.user?.email ?? '').toLowerCase().includes(q) ||
+				(m.user_id ?? '').toLowerCase().includes(q) ||
+				(m.role ?? '').toLowerCase().includes(q) ||
+				(m.is_active ? 'active' : 'inactive').includes(q)
+		);
 	});
 
-	let editForm = $state({
-		role: '',
-		is_active: true
-	});
-
-	const roleLabels: Record<string, { labelBn: string; labelEn: string; color: string }> = {
-		owner: { labelBn: '', labelEn: 'Owner', color: 'bg-purple-100 text-purple-700' },
-		manager: { labelBn: '', labelEn: 'Manager', color: 'bg-blue-100 text-blue-700' },
-		cashier: { labelBn: '', labelEn: 'Cashier', color: 'bg-emerald-100 text-emerald-700' },
-		staff: { labelBn: '', labelEn: 'Staff', color: 'bg-slate-100 text-slate-700' },
-		kitchen: { labelBn: '', labelEn: 'Kitchen', color: 'bg-amber-100 text-amber-700' }
+	const roleLabels: Record<string, { label: string; color: string }> = {
+		owner: { label: 'Owner', color: 'bg-purple-100 text-purple-700' },
+		manager: { label: 'Manager', color: 'bg-blue-100 text-blue-700' },
+		cashier: { label: 'Cashier', color: 'bg-emerald-100 text-emerald-700' },
+		staff: { label: 'Staff', color: 'bg-slate-100 text-slate-700' },
+		kitchen: { label: 'Kitchen', color: 'bg-amber-100 text-amber-700' }
 	};
 
 	async function loadStaff() {
@@ -36,190 +40,162 @@
 		try {
 			const res = await api.get<any[]>('/restaurants/my/staff');
 			if (res.success) staff = res.data || [];
-		} catch {
-			toast.error(t('failed_to_load_staff_list'));
+		} catch (err) {
+			toast.error(formatApiError(err, 'Failed to load staff list.'));
 		} finally {
 			loading = false;
 		}
 	}
 
-	async function addStaff() {
-		if (!form.user_id.trim()) {
-			toast.error(t('please_provide_staff_phone_number_email_or_user_id'));
-			return;
-		}
-		adding = true;
+	async function toggleActive(member: any) {
+		togglingId = member.id;
 		try {
-			const res = await api.post<any>('/restaurants/my/staff', form);
+			const nextActive = !member.is_active;
+			const res = await api.put(`/restaurants/my/staff/${member.id}`, {
+				role: member.role,
+				is_active: nextActive
+			});
 			if (res.success) {
-				toast.success(t('staff_member_added_successfully'));
-				showForm = false;
-				form = { user_id: '', role: 'staff', permissions: [] };
-				loadStaff();
+				toast.success(nextActive ? 'Staff member activated.' : 'Staff member deactivated.');
+				await loadStaff();
 			} else {
-				toast.error(res.error || res.message || (t('could_not_add_staff_member')));
+				toast.error(res.error || res.message || 'Could not update staff status.');
 			}
-		} catch {
-			toast.error(t('an_error_occurred'));
+		} catch (err) {
+			toast.error(formatApiError(err, 'Could not update staff status.'));
 		} finally {
-			adding = false;
-		}
-	}
-
-	async function updateStaff(staffId: string) {
-		try {
-			const res = await api.put(`/restaurants/my/staff/${staffId}`, editForm);
-			if (res.success) {
-				toast.success(t('staff_member_updated_successfully'));
-				editingId = null;
-				loadStaff();
-			} else {
-				toast.error(res.error || res.message || (t('an_error_occurred')));
-			}
-		} catch {
-			toast.error(t('an_error_occurred'));
+			togglingId = null;
 		}
 	}
 
 	async function removeStaff(staffId: string) {
-		if (!confirm(t('are_you_sure_you_want_to_remove_this_staff_member'))) return;
+		if (!confirm('Are you sure you want to remove this staff member?')) return;
 		try {
 			const res = await api.delete(`/restaurants/my/staff/${staffId}`);
 			if (res.success) {
-				toast.success(t('staff_member_removed'));
-				loadStaff();
+				toast.success('Staff member removed.');
+				await loadStaff();
+			} else {
+				toast.error(res.error || res.message || 'Could not remove staff member.');
 			}
-		} catch {
-			toast.error(t('an_error_occurred'));
+		} catch (err) {
+			toast.error(formatApiError(err, 'Could not remove staff member.'));
 		}
 	}
 
-	$effect(() => { loadStaff(); });
+	onMount(() => {
+		loadStaff();
+	});
 </script>
 
+<svelte:head>
+	<title>Staff Management - Kazi Merchant</title>
+</svelte:head>
+
 <div class="space-y-6">
-	<div class="flex items-center justify-between">
+	<div class="flex flex-wrap items-center justify-between gap-3">
 		<div>
-			<h1 class="text-xl font-black text-slate-900">
-				{t('staff_management')}
-			</h1>
-			<p class="text-sm text-slate-500 mt-1">
-				{t('manage_employee_roles_and_permissions')}
-			</p>
+			<h1 class="text-xl font-black text-slate-900">Staff Management</h1>
+			<p class="mt-1 text-sm text-slate-500">Manage employee roles, permissions, and access status.</p>
 		</div>
-		<Button class="bg-[#5B4DFF] hover:bg-[#4F3FE6] text-white font-bold h-9 px-4 rounded-xl text-xs gap-1.5 cursor-pointer"
-			onclick={() => showForm = !showForm}>
-			<UserPlus class="w-3.5 h-3.5" />
-			{t('add_staff')}
-		</Button>
+		<a href="/merchant/staff/new">
+			<Button class="h-9 cursor-pointer gap-1.5 rounded-xl bg-[#5B4DFF] px-4 text-xs font-bold text-white hover:bg-[#4F3FE6]">
+				<UserPlus class="h-3.5 w-3.5" />
+				Add Staff
+			</Button>
+		</a>
 	</div>
 
-	{#if showForm}
-		<div class="bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
-			<h3 class="text-sm font-bold text-slate-800">
-				{t('add_new_staff_member')}
-			</h3>
-			<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-				<div>
-					<label class="block text-xs font-bold text-slate-600 mb-1">
-						{t('phone_number_email_user_id')}
-					</label>
-					<input type="text" bind:value={form.user_id} placeholder={t('eg_017xxxxxxxx_or_emailexamplecom')}
-						class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm outline-none focus:border-[#5B4DFF]" />
-				</div>
-				<div>
-					<label class="block text-xs font-bold text-slate-600 mb-1">
-						{t('role')}
-					</label>
-					<select bind:value={form.role}
-						class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm outline-none bg-white">
-						<option value="manager">{t('manager')}</option>
-						<option value="cashier">{t('cashier')}</option>
-						<option value="staff">{t('staff')}</option>
-						<option value="kitchen">{t('kitchen')}</option>
-					</select>
-				</div>
-			</div>
-			<div class="flex gap-2">
-				<Button class="bg-[#5B4DFF] hover:bg-[#4F3FE6] text-white font-bold h-9 px-5 rounded-xl text-xs cursor-pointer" disabled={adding} onclick={addStaff}>
-					{adding ? (t('adding')) : (t('add_staff_member'))}
-				</Button>
-				<Button variant="outline" class="h-9 px-4 rounded-xl text-xs cursor-pointer" onclick={() => showForm = false}>
-					{t('cancel')}
-				</Button>
-			</div>
-		</div>
-	{/if}
+	<SearchToolbar
+		bind:value={searchQuery}
+		placeholder="Search staff by name, phone, email, role, or status..."
+		compact
+		resultCount={filteredStaff.length}
+		totalCount={staff.length}
+	/>
 
 	{#if loading}
 		<div class="flex items-center justify-center py-20">
-			<div class="w-8 h-8 border-4 border-[#5B4DFF] border-t-transparent rounded-full animate-spin"></div>
+			<div class="h-8 w-8 animate-spin rounded-full border-4 border-[#5B4DFF] border-t-transparent"></div>
+		</div>
+	{:else if staff.length === 0}
+		<div class="rounded-2xl border border-slate-200 bg-white p-12 text-center space-y-3">
+			<Users class="mx-auto h-10 w-10 text-slate-300" />
+			<p class="text-sm font-medium text-slate-500">No staff members added yet.</p>
+			<a href="/merchant/staff/new" class="inline-block">
+				<Button class="h-9 cursor-pointer gap-1.5 rounded-xl bg-[#5B4DFF] px-4 text-xs font-bold text-white hover:bg-[#4F3FE6]">
+					<UserPlus class="h-3.5 w-3.5" />
+					Add First Staff Member
+				</Button>
+			</a>
+		</div>
+	{:else if filteredStaff.length === 0}
+		<div class="space-y-3 rounded-2xl border border-dashed border-slate-300 p-12 text-center">
+			<p class="text-sm text-slate-500">No staff members match your search.</p>
+			<Button
+				variant="outline"
+				size="sm"
+				onclick={() => (searchQuery = '')}
+				class="cursor-pointer rounded-xl text-xs"
+			>
+				Clear search
+			</Button>
 		</div>
 	{:else}
 		<div class="space-y-3">
-			{#each staff as member}
+			{#each filteredStaff as member (member.id)}
 				{@const rl = roleLabels[member.role] || roleLabels.staff}
-				<div class="bg-white rounded-2xl border border-slate-200 p-4">
-					<div class="flex items-center justify-between">
-						<div class="flex items-center gap-3">
-							<div class="w-10 h-10 rounded-full bg-violet-100 flex items-center justify-center">
-								<Shield class="w-5 h-5 text-[#5B4DFF]" />
+				<div class="rounded-2xl border border-slate-200 bg-white p-4">
+					<div class="flex flex-wrap items-center justify-between gap-3">
+						<div class="flex items-center gap-3 min-w-0">
+							<div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-violet-100">
+								<Shield class="h-5 w-5 text-[#5B4DFF]" />
 							</div>
-							<div>
-								<p class="text-sm font-bold text-slate-900">{member.user?.full_name || member.user?.name || (t('user'))}</p>
-								<p class="text-[11px] text-slate-500">{member.user?.phone || member.user?.email || member.user_id}</p>
+							<div class="min-w-0">
+								<p class="truncate text-sm font-bold text-slate-900">
+									{member.user?.full_name || member.user?.name || 'User'}
+								</p>
+								<p class="truncate text-[11px] text-slate-500">
+									{member.user?.phone || member.user?.email || member.user_id}
+								</p>
 							</div>
 						</div>
 						<div class="flex items-center gap-2">
 							<Badge class="{rl.color} text-[10px] font-bold">
-								{i18n.isBangla ? rl.labelBn : rl.labelEn}
+								{rl.label}
 							</Badge>
-							<Badge class="{member.is_active ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-500'} text-[10px]">
-								{member.is_active ? (t('active')) : (t('inactive'))}
-							</Badge>
-							<button class="p-1.5 hover:bg-slate-100 rounded-lg cursor-pointer"
-								title={t('edit')}
-								onclick={() => { editingId = editingId === member.id ? null : member.id; editForm = { role: member.role, is_active: member.is_active }; }}>
-								<Edit3 class="w-4 h-4 text-slate-500" />
+							<button
+								type="button"
+								disabled={togglingId === member.id}
+								onclick={() => toggleActive(member)}
+								title={member.is_active ? 'Deactivate staff member' : 'Activate staff member'}
+								class="cursor-pointer rounded-full transition-opacity disabled:opacity-50"
+							>
+								<Badge
+									class="{member.is_active
+										? 'bg-emerald-100 text-emerald-700 hover:bg-emerald-200'
+										: 'bg-slate-100 text-slate-500 hover:bg-slate-200'} text-[10px]"
+								>
+									{member.is_active ? 'Active' : 'Inactive'}
+								</Badge>
 							</button>
-							<button class="p-1.5 hover:bg-red-50 rounded-lg text-red-500 cursor-pointer"
-								title={t('delete')}
-								onclick={() => removeStaff(member.id)}>
-								<Trash2 class="w-4 h-4" />
+							<a
+								href="/merchant/staff/{member.id}/edit"
+								class="rounded-lg p-1.5 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800"
+								title="Edit staff member"
+							>
+								<Edit3 class="h-4 w-4" />
+							</a>
+							<button
+								type="button"
+								class="cursor-pointer rounded-lg p-1.5 text-red-500 transition-colors hover:bg-red-50"
+								title="Remove staff member"
+								onclick={() => removeStaff(member.id)}
+							>
+								<Trash2 class="h-4 w-4" />
 							</button>
 						</div>
 					</div>
-
-					{#if editingId === member.id}
-						<div class="mt-3 pt-3 border-t border-slate-100 flex items-end gap-3">
-							<div class="flex-1">
-								<label class="block text-xs font-bold text-slate-600 mb-1">
-									{t('role')}
-								</label>
-								<select bind:value={editForm.role}
-									class="w-full px-2 py-1.5 rounded-lg border border-slate-200 text-sm bg-white">
-									<option value="manager">{t('manager')}</option>
-									<option value="cashier">{t('cashier')}</option>
-									<option value="staff">{t('staff')}</option>
-									<option value="kitchen">{t('kitchen')}</option>
-								</select>
-							</div>
-							<label class="flex items-center gap-2 text-xs">
-								<input type="checkbox" bind:checked={editForm.is_active} class="rounded" />
-								<span class="font-medium text-slate-600">{t('active')}</span>
-							</label>
-							<Button class="bg-[#5B4DFF] text-white font-bold h-8 px-4 rounded-lg text-xs cursor-pointer" onclick={() => updateStaff(member.id)}>
-								{t('save')}
-							</Button>
-						</div>
-					{/if}
-				</div>
-			{:else}
-				<div class="bg-white rounded-2xl border border-slate-200 p-12 text-center">
-					<Users class="w-10 h-10 mx-auto mb-3 text-slate-300" />
-					<p class="text-sm text-slate-500">
-						{t('no_staff_members_added_yet')}
-					</p>
 				</div>
 			{/each}
 		</div>

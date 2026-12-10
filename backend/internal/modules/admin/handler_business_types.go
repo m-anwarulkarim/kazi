@@ -12,6 +12,7 @@ import (
 	"github.com/kazi/delivery-platform/internal/middleware"
 	"github.com/kazi/delivery-platform/internal/models"
 	"github.com/kazi/delivery-platform/internal/modules/restaurant"
+	"github.com/kazi/delivery-platform/internal/shared/localize"
 	"github.com/kazi/delivery-platform/internal/shared/response"
 	"gorm.io/gorm"
 )
@@ -39,24 +40,28 @@ type adminBusinessType struct {
 	AllowedCountries models.JSON `json:"allowed_countries" gorm:"column:allowed_countries"`
 	AllowedCities    models.JSON `json:"allowed_cities" gorm:"column:allowed_cities"`
 	DefaultMenus     models.JSON `json:"default_menus" gorm:"column:default_menus"`
+	Translations     models.JSON `json:"translations,omitempty" gorm:"column:translations"`
 	MerchantCount    int64       `json:"merchant_count" gorm:"column:merchant_count"`
 	CreatedAt        time.Time   `json:"created_at" gorm:"column:created_at"`
 }
 
 type businessTypeInput struct {
-	Slug             string    `json:"slug"`
-	LabelEn          string    `json:"label_en"`
-	LabelBn          string    `json:"label_bn"`
-	DescriptionEn    string    `json:"description_en"`
-	DescriptionBn    string    `json:"description_bn"`
-	Icon             string    `json:"icon"`
-	BaseType         string    `json:"base_type"`
-	SortOrder        *int      `json:"sort_order"`
-	IsActive         *bool     `json:"is_active"`
-	ParentID         *string   `json:"parent_id"`
-	AllowedCountries *[]string `json:"allowed_countries"`
-	AllowedCities    *[]string `json:"allowed_cities"`
-	DefaultMenus     *[]string `json:"default_menus"`
+	Slug             string          `json:"slug"`
+	Label            string          `json:"label"`
+	LabelEn          string          `json:"label_en"`
+	LabelBn          string          `json:"label_bn"`
+	Description      string          `json:"description"`
+	DescriptionEn    string          `json:"description_en"`
+	DescriptionBn    string          `json:"description_bn"`
+	Translations     json.RawMessage `json:"translations,omitempty"`
+	Icon             string          `json:"icon"`
+	BaseType         string          `json:"base_type"`
+	SortOrder        *int            `json:"sort_order"`
+	IsActive         *bool           `json:"is_active"`
+	ParentID         *string         `json:"parent_id"`
+	AllowedCountries *[]string       `json:"allowed_countries"`
+	AllowedCities    *[]string       `json:"allowed_cities"`
+	DefaultMenus     *[]string       `json:"default_menus"`
 }
 
 type adminBusinessTypeRequest struct {
@@ -94,6 +99,7 @@ func (h *AdminHandler) ListBusinessTypes(w http.ResponseWriter, r *http.Request)
 		       COALESCE(bt.allowed_countries, '[]'::jsonb) AS allowed_countries,
 		       COALESCE(bt.allowed_cities, '[]'::jsonb) AS allowed_cities,
 		       COALESCE(bt.default_menus, '[]'::jsonb) AS default_menus,
+		       COALESCE(bt.translations, '{}'::jsonb) AS translations,
 		       bt.created_at,
 		       (SELECT COUNT(*) FROM merchants m WHERE m.business_type = bt.slug AND m.deleted_at IS NULL) AS merchant_count
 		FROM business_types bt ORDER BY bt.sort_order, bt.label_en`).Scan(&rows).Error
@@ -134,10 +140,18 @@ func marshalStringSliceJSON(list *[]string, upper bool) string {
 // insertBusinessType creates the type and copies the menu/feature flags of its base preset
 // so the new type starts with the same sidebar the admin already configured for that preset.
 func insertBusinessType(tx *gorm.DB, in businessTypeInput) (uuid.UUID, string, error) {
-	in.LabelEn = strings.TrimSpace(in.LabelEn)
-	if len([]rune(in.LabelEn)) < 2 || len([]rune(in.LabelEn)) > 80 {
-		return uuid.Nil, "", errors.New("label_en must be 2-80 characters")
+	primaryLabel := strings.TrimSpace(firstNonEmpty(in.Label, in.LabelEn))
+	if len([]rune(primaryLabel)) < 2 || len([]rune(primaryLabel)) > 80 {
+		return uuid.Nil, "", errors.New("label must be 2-80 characters")
 	}
+	primaryDesc := strings.TrimSpace(firstNonEmpty(in.Description, in.DescriptionEn))
+	labelBn := localize.ResolveBnField(primaryLabel, in.LabelBn, "", false)
+	descBn := localize.ResolveBnField(primaryDesc, in.DescriptionBn, "", false)
+	translations := localize.MergeTranslation(nil, map[string]string{
+		"label":       primaryLabel,
+		"description": primaryDesc,
+	}, in.Translations)
+
 	base := strings.TrimSpace(in.BaseType)
 	if base == "" {
 		base = "restaurant"
@@ -145,9 +159,9 @@ func insertBusinessType(tx *gorm.DB, in businessTypeInput) (uuid.UUID, string, e
 	if !validBaseTypes[base] {
 		return uuid.Nil, "", errors.New("base_type must be one of restaurant, pharmacy, grocery_mart, cloud_kitchen")
 	}
-	slug := restaurant.SlugifyBusinessType(firstNonEmpty(in.Slug, in.LabelEn))
+	slug := restaurant.SlugifyBusinessType(firstNonEmpty(in.Slug, primaryLabel))
 	if slug == "" || slug == restaurant.CustomBusinessTypeSlug {
-		return uuid.Nil, "", errors.New("could not derive a valid slug; use Latin letters/digits in the English label")
+		return uuid.Nil, "", errors.New("could not derive a valid slug; use Latin letters/digits in the slug or label")
 	}
 	var exists int64
 	if err := tx.Table("business_types").Where("slug = ?", slug).Count(&exists).Error; err != nil {
@@ -179,10 +193,10 @@ func insertBusinessType(tx *gorm.DB, in businessTypeInput) (uuid.UUID, string, e
 
 	var id uuid.UUID
 	err := tx.Raw(`
-		INSERT INTO business_types (slug, label_en, label_bn, description_en, description_bn, icon, base_type, sort_order, is_active, parent_id, allowed_countries, allowed_cities, default_menus)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?::jsonb, ?::jsonb) RETURNING id`,
-		slug, in.LabelEn, strings.TrimSpace(in.LabelBn), strings.TrimSpace(in.DescriptionEn), strings.TrimSpace(in.DescriptionBn),
-		icon, base, sortOrder, active, parentID, allowedCountriesJSON, allowedCitiesJSON, defaultMenusJSON).Scan(&id).Error
+		INSERT INTO business_types (slug, label_en, label_bn, description_en, description_bn, icon, base_type, sort_order, is_active, parent_id, allowed_countries, allowed_cities, default_menus, translations)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?::jsonb, ?::jsonb, ?::jsonb) RETURNING id`,
+		slug, primaryLabel, labelBn, primaryDesc, descBn,
+		icon, base, sortOrder, active, parentID, allowedCountriesJSON, allowedCitiesJSON, defaultMenusJSON, string(translations)).Scan(&id).Error
 	if err != nil {
 		return uuid.Nil, "", err
 	}
@@ -240,10 +254,40 @@ func (h *AdminHandler) UpdateBusinessType(w http.ResponseWriter, r *http.Request
 		response.Error(w, http.StatusBadRequest, "Invalid base_type")
 		return
 	}
-	if l := len([]rune(strings.TrimSpace(in.LabelEn))); in.LabelEn != "" && (l < 2 || l > 80) {
-		response.Error(w, http.StatusBadRequest, "label_en must be 2-80 characters")
+	primaryLabel := strings.TrimSpace(firstNonEmpty(in.Label, in.LabelEn))
+	primaryDesc := strings.TrimSpace(firstNonEmpty(in.Description, in.DescriptionEn))
+	if l := len([]rune(primaryLabel)); primaryLabel != "" && (l < 2 || l > 80) {
+		response.Error(w, http.StatusBadRequest, "label must be 2-80 characters")
 		return
 	}
+	var cur struct {
+		ID            uuid.UUID   `gorm:"column:id"`
+		LabelBn       string      `gorm:"column:label_bn"`
+		DescriptionBn string      `gorm:"column:description_bn"`
+		Translations  models.JSON `gorm:"column:translations"`
+	}
+	if err := h.db().WithContext(r.Context()).Raw(`
+		SELECT id, COALESCE(label_bn, '') AS label_bn, COALESCE(description_bn, '') AS description_bn,
+		       COALESCE(translations, '{}'::jsonb) AS translations
+		FROM business_types WHERE id = ?`, id).Scan(&cur).Error; err != nil || cur.ID == uuid.Nil {
+		response.Error(w, http.StatusNotFound, "Business type not found")
+		return
+	}
+	updateLabelBn := primaryLabel != "" || strings.TrimSpace(in.LabelBn) != ""
+	resolvedLabelBn := cur.LabelBn
+	if updateLabelBn {
+		resolvedLabelBn = localize.ResolveBnField(primaryLabel, in.LabelBn, cur.LabelBn, true)
+	}
+	updateDescBn := primaryDesc != "" || strings.TrimSpace(in.DescriptionBn) != ""
+	resolvedDescBn := cur.DescriptionBn
+	if updateDescBn {
+		resolvedDescBn = localize.ResolveBnField(primaryDesc, in.DescriptionBn, cur.DescriptionBn, true)
+	}
+	mergedTranslations := localize.MergeTranslation([]byte(cur.Translations), map[string]string{
+		"label":       primaryLabel,
+		"description": primaryDesc,
+	}, in.Translations)
+
 	// The slug is the stable key (merchants + feature flags reference it), so it is never changed here.
 	updateParent := false
 	var parentID *uuid.UUID
@@ -278,9 +322,10 @@ func (h *AdminHandler) UpdateBusinessType(w http.ResponseWriter, r *http.Request
 	res := h.db().WithContext(r.Context()).Exec(`
 		UPDATE business_types SET
 			label_en = COALESCE(NULLIF(?, ''), label_en),
-			label_bn = CASE WHEN ? <> '' THEN ? ELSE label_bn END,
+			label_bn = CASE WHEN ? THEN ? ELSE label_bn END,
 			description_en = CASE WHEN ? <> '' THEN ? ELSE description_en END,
-			description_bn = CASE WHEN ? <> '' THEN ? ELSE description_bn END,
+			description_bn = CASE WHEN ? THEN ? ELSE description_bn END,
+			translations = ?::jsonb,
 			icon = COALESCE(NULLIF(?, ''), icon),
 			base_type = COALESCE(NULLIF(?, ''), base_type),
 			sort_order = COALESCE(?, sort_order),
@@ -291,10 +336,11 @@ func (h *AdminHandler) UpdateBusinessType(w http.ResponseWriter, r *http.Request
 			default_menus = COALESCE(?::jsonb, default_menus),
 			updated_at = now()
 		WHERE id = ?`,
-		strings.TrimSpace(in.LabelEn),
-		strings.TrimSpace(in.LabelBn), strings.TrimSpace(in.LabelBn),
-		strings.TrimSpace(in.DescriptionEn), strings.TrimSpace(in.DescriptionEn),
-		strings.TrimSpace(in.DescriptionBn), strings.TrimSpace(in.DescriptionBn),
+		primaryLabel,
+		updateLabelBn, resolvedLabelBn,
+		primaryDesc, primaryDesc,
+		updateDescBn, resolvedDescBn,
+		string(mergedTranslations),
 		strings.TrimSpace(in.Icon), in.BaseType, in.SortOrder, in.IsActive,
 		updateParent, parentID, allowedCountriesJSON, allowedCitiesJSON, defaultMenusJSON, id)
 	if res.Error != nil {
@@ -407,7 +453,7 @@ func (h *AdminHandler) ApproveBusinessTypeRequest(w http.ResponseWriter, r *http
 				return errors.New("selected existing business type was not found or is inactive")
 			}
 		} else {
-			in.LabelEn = firstNonEmpty(in.LabelEn, req.RequestedName)
+			in.LabelEn = firstNonEmpty(in.Label, in.LabelEn, req.RequestedName)
 			newID, newSlug, err := insertBusinessType(tx, in.businessTypeInput)
 			if err != nil {
 				return err

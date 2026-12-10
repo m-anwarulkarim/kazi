@@ -45,7 +45,8 @@ func EnsureCatalogTreeAndCuisineSchema(db *gorm.DB) {
 		`ALTER TABLE product_categories
 			ADD COLUMN IF NOT EXISTS parent_id UUID REFERENCES product_categories(id),
 			ADD COLUMN IF NOT EXISTS icon_url  VARCHAR(500),
-			ADD COLUMN IF NOT EXISTS slug      VARCHAR(100)`,
+			ADD COLUMN IF NOT EXISTS slug      VARCHAR(100),
+			ADD COLUMN IF NOT EXISTS translations JSONB NOT NULL DEFAULT '{}'::jsonb`,
 		`CREATE INDEX IF NOT EXISTS idx_product_categories_parent_id ON product_categories(parent_id) WHERE parent_id IS NOT NULL`,
 		`CREATE UNIQUE INDEX IF NOT EXISTS idx_product_categories_merchant_slug ON product_categories(merchant_id, slug) WHERE slug IS NOT NULL`,
 		`UPDATE product_categories
@@ -56,7 +57,8 @@ func EnsureCatalogTreeAndCuisineSchema(db *gorm.DB) {
 			ADD COLUMN IF NOT EXISTS description    TEXT,
 			ADD COLUMN IF NOT EXISTS description_bn TEXT,
 			ADD COLUMN IF NOT EXISTS color_hex      VARCHAR(7),
-			ADD COLUMN IF NOT EXISTS is_featured    BOOLEAN NOT NULL DEFAULT false`,
+			ADD COLUMN IF NOT EXISTS is_featured    BOOLEAN NOT NULL DEFAULT false,
+			ADD COLUMN IF NOT EXISTS translations   JSONB NOT NULL DEFAULT '{}'::jsonb`,
 		`CREATE INDEX IF NOT EXISTS idx_mc_featured ON merchant_categories (is_featured) WHERE is_featured = true`,
 		`CREATE TABLE IF NOT EXISTS product_cuisines (
 			product_id UUID NOT NULL REFERENCES products(id) ON DELETE CASCADE,
@@ -137,6 +139,7 @@ type PublicCuisineDTO struct {
 	MerchantCount       int64                  `json:"merchant_count"`
 	Vertical            string                 `json:"vertical,omitempty"`
 	ChildrenCount       int64                  `json:"children_count"`
+	Translations        json.RawMessage        `json:"translations,omitempty"`
 	SuggestedCategories []CuisineSuggestionDTO `gorm:"-" json:"suggested_categories,omitempty"`
 	Children            []PublicCuisineDTO     `gorm:"-" json:"children,omitempty"`
 }
@@ -159,8 +162,9 @@ type CategoryFilterOptionDTO struct {
 	ParentID  *uuid.UUID `json:"parent_id,omitempty"`
 	Name      string     `json:"name"`
 	NameBn    string     `json:"name_bn"`
-	Slug      string     `json:"slug"`
-	DishCount int64      `json:"dish_count"`
+	Slug         string          `json:"slug"`
+	DishCount    int64           `json:"dish_count"`
+	Translations json.RawMessage `json:"translations,omitempty"`
 }
 
 type CuisineBreadcrumbDTO struct {
@@ -185,8 +189,9 @@ type CuisineDishPreviewDTO struct {
 	ImageURL        string    `json:"image_url"`
 	RatingAvg       float64   `json:"rating_avg"`
 	RatingCount     int       `json:"rating_count"`
-	PrepTimeAvg     int       `json:"prep_time_avg"`
-	DistanceKm      *float64  `json:"distance_km,omitempty"`
+	PrepTimeAvg     int             `json:"prep_time_avg"`
+	DistanceKm      *float64        `json:"distance_km,omitempty"`
+	Translations    json.RawMessage `json:"translations,omitempty"`
 }
 
 // ── Public Handlers ───────────────────────────────────────────────────────────
@@ -251,6 +256,7 @@ func (h *RestaurantHandler) GetCuisinesEnhanced(w http.ResponseWriter, r *http.R
 			COALESCE(mc.sort_order, 0) AS sort_order,
 			COALESCE(mc.is_featured, false) AS is_featured,
 			mc.vertical,
+			COALESCE(mc.translations, '{}'::jsonb) AS translations,
 			`+childrenCountSQL+`
 			COALESCE(cnt.merchant_count, 0) AS merchant_count
 		FROM merchant_categories mc
@@ -363,6 +369,7 @@ func (h *RestaurantHandler) GetCuisineDetail(w http.ResponseWriter, r *http.Requ
 			COALESCE(mc.color_hex, '') AS color_hex,
 			COALESCE(mc.sort_order, 0) AS sort_order,
 			COALESCE(mc.is_featured, false) AS is_featured,
+			COALESCE(mc.translations, '{}'::jsonb) AS translations,
 			COALESCE(cnt.merchant_count, 0) AS merchant_count
 		FROM merchant_categories mc
 		LEFT JOIN (
@@ -428,6 +435,7 @@ func (h *RestaurantHandler) GetCuisineDetail(w http.ResponseWriter, r *http.Requ
 				COALESCE(mc.color_hex, '') AS color_hex,
 				COALESCE(mc.sort_order, 0) AS sort_order,
 				COALESCE(mc.is_featured, false) AS is_featured,
+				COALESCE(mc.translations, '{}'::jsonb) AS translations,
 				COALESCE(ch.children_count, 0) AS children_count
 			FROM merchant_categories mc
 			LEFT JOIN (
@@ -483,6 +491,7 @@ func (h *RestaurantHandler) GetCuisineDetail(w http.ResponseWriter, r *http.Requ
 			COALESCE(m.rating_avg, 0) AS rating_avg,
 			COALESCE(m.rating_count, 0) AS rating_count,
 			COALESCE(NULLIF(m.prep_time_avg, 0), 25) AS prep_time_avg,
+			COALESCE(p.translations, '{}'::jsonb) AS translations,
 			`+distSelect+`
 		FROM products p
 		JOIN merchants m ON m.id = p.merchant_id AND m.deleted_at IS NULL AND m.status = 'active'
@@ -511,6 +520,7 @@ func (h *RestaurantHandler) GetCuisineDetail(w http.ResponseWriter, r *http.Requ
 			cat.name,
 			COALESCE(cat.name_bn, '') AS name_bn,
 			COALESCE(cat.slug, '') AS slug,
+			COALESCE(cat.translations, '{}'::jsonb) AS translations,
 			COUNT(DISTINCT p.id) AS dish_count
 		FROM product_categories cat
 		JOIN product_category_links pcl ON pcl.category_id = cat.id
@@ -520,7 +530,7 @@ func (h *RestaurantHandler) GetCuisineDetail(w http.ResponseWriter, r *http.Requ
 		LEFT JOIN merchant_category_map mcm ON mcm.merchant_id = m.id
 		WHERE COALESCE(cat.is_active, true) = true
 			AND (pc.cuisine_id IN (SELECT id FROM sub) OR mcm.category_id IN (SELECT id FROM sub))
-		GROUP BY cat.id, cat.parent_id, cat.name, cat.name_bn, cat.slug
+		GROUP BY cat.id, cat.parent_id, cat.name, cat.name_bn, cat.slug, cat.translations
 		ORDER BY dish_count DESC, cat.name ASC
 		LIMIT 30
 	`, cuisine.ID).Scan(&categories).Error
@@ -643,6 +653,7 @@ func (h *RestaurantHandler) FilterByCuisines(w http.ResponseWriter, r *http.Requ
 			cat.name,
 			COALESCE(cat.name_bn, '') AS name_bn,
 			COALESCE(cat.slug, '') AS slug,
+			COALESCE(cat.translations, '{}'::jsonb) AS translations,
 			COUNT(DISTINCT p.id) AS dish_count
 		FROM product_categories cat
 		JOIN product_category_links pcl ON pcl.category_id = cat.id
@@ -661,7 +672,7 @@ func (h *RestaurantHandler) FilterByCuisines(w http.ResponseWriter, r *http.Requ
 		`
 		catArgs = append(catArgs, cuisineIDs, cuisineIDs)
 	}
-	catSQL += ` GROUP BY cat.id, cat.parent_id, cat.name, cat.name_bn, cat.slug ORDER BY dish_count DESC, cat.name ASC LIMIT 40`
+	catSQL += ` GROUP BY cat.id, cat.parent_id, cat.name, cat.name_bn, cat.slug, cat.translations ORDER BY dish_count DESC, cat.name ASC LIMIT 40`
 	_ = db.WithContext(ctx).Raw(catSQL, catArgs...).Scan(&categories).Error
 	if categories == nil {
 		categories = []CategoryFilterOptionDTO{}
@@ -684,7 +695,8 @@ func (h *RestaurantHandler) FilterByCuisines(w http.ResponseWriter, r *http.Requ
 				COALESCE(p.name_bn, '') AS name_bn,
 				p.price,
 				p.compare_at_price,
-				COALESCE(p.image_urls[1], '') AS image_url
+				COALESCE(p.image_urls[1], '') AS image_url,
+				COALESCE(p.translations, '{}'::jsonb) AS translations
 			FROM products p
 			JOIN merchants m ON m.id = p.merchant_id
 			WHERE p.merchant_id IN ? AND p.deleted_at IS NULL AND p.is_available = true
@@ -733,7 +745,8 @@ func (h *RestaurantHandler) GetMyCuisines(w http.ResponseWriter, r *http.Request
 			COALESCE(mc.cover_url, '') AS cover_url,
 			COALESCE(mc.color_hex, '') AS color_hex,
 			COALESCE(mc.sort_order, 0) AS sort_order,
-			COALESCE(mc.is_featured, false) AS is_featured
+			COALESCE(mc.is_featured, false) AS is_featured,
+			COALESCE(mc.translations, '{}'::jsonb) AS translations
 		FROM merchant_categories mc
 		JOIN merchant_category_map mcm ON mcm.category_id = mc.id
 		WHERE mcm.merchant_id = ?

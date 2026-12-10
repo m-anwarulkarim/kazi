@@ -15,6 +15,7 @@
 		CheckCircle2,
 		RefreshCw
 	} from 'lucide-svelte';
+	import SearchToolbar from '$lib/components/shared/SearchToolbar.svelte';
 
 	interface CustomerItem {
 		id: number;
@@ -28,6 +29,17 @@
 
 	let loading = $state(true);
 	let customers = $state<CustomerItem[]>([]);
+	let searchQuery = $state('');
+	let filteredCustomers = $derived.by(() => {
+		const q = searchQuery.trim().toLowerCase();
+		if (!q) return customers;
+		return customers.filter((c) =>
+			(c.full_name ?? '').toLowerCase().includes(q) ||
+			(c.phone ?? '').toLowerCase().includes(q) ||
+			(c.email ?? '').toLowerCase().includes(q) ||
+			String(c.id ?? '').toLowerCase().includes(q)
+		);
+	});
 
 	async function loadCustomers() {
 		try {
@@ -76,6 +88,13 @@
 		</Button>
 	</div>
 
+	<SearchToolbar
+		bind:value={searchQuery}
+		placeholder="Search customers by name, phone, email..."
+		resultCount={filteredCustomers.length}
+		totalCount={customers.length}
+	/>
+
 	<!-- Customers Table Card -->
 	<Card class="rounded-2xl border-slate-200/80 shadow-xs bg-white overflow-hidden">
 		<div class="overflow-x-auto">
@@ -98,8 +117,8 @@
 								<span>{t('loading')}</span>
 							</Table.Cell>
 						</Table.Row>
-					{:else if customers.length > 0}
-						{#each customers as c}
+					{:else if filteredCustomers.length > 0}
+						{#each filteredCustomers as c}
 							<Table.Row class="hover:bg-slate-50/50">
 								<Table.Cell class="font-bold text-slate-900 text-xs">
 									{c.full_name}
@@ -141,7 +160,14 @@
 					{:else}
 						<Table.Row>
 							<Table.Cell colspan={6} class="text-center py-12 text-slate-400 text-xs">
-								{t('admin_no_recent_orders')}
+								<div class="flex flex-col items-center gap-2">
+									<span>{searchQuery.trim() ? 'No customers match your search' : t('admin_no_recent_orders')}</span>
+									{#if searchQuery.trim()}
+										<Button variant="outline" size="sm" class="rounded-xl text-xs" onclick={() => (searchQuery = '')}>
+											Clear search
+										</Button>
+									{/if}
+								</div>
 							</Table.Cell>
 						</Table.Row>
 					{/if}

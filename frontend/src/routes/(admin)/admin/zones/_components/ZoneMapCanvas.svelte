@@ -5,10 +5,12 @@
 	import { getMapDefaults } from '$lib/utils/formatters';
 	import type { ZoneStudioStore } from '../_lib/zones-store.svelte';
 	import { ZONE_TYPES, type MapStyleKey } from '../_lib/types';
+	import { api } from '$lib/api';
 	import {
 		circleToLatLngs,
 		computeCentroid,
 		parseGeoJSONToLatLngs,
+		pointInPolygon,
 		simplifyPoints
 	} from '../_lib/geo';
 	import ZoneDrawingToolbar from './ZoneDrawingToolbar.svelte';
@@ -167,7 +169,12 @@
 		zonesLayer.clearLayers();
 		if (zoneLabelsLayer) zoneLabelsLayer.clearLayers();
 
-		for (const z of store.filteredZones) {
+		// Render largest zones first so smaller micro-zones sit on top and remain clickable
+		const orderedZones = [...store.filteredZones].sort(
+			(a, b) => (b.avg_radius_km || 0) - (a.avg_radius_km || 0)
+		);
+
+		for (const z of orderedZones) {
 			if (z.id === store.selectedZoneId) continue;
 
 			const pts = parseGeoJSONToLatLngs(z.boundary_geojson);
@@ -188,9 +195,12 @@
 				});
 				poly.bindTooltip(tooltipHtml, { sticky: true, direction: 'top' });
 				poly.on('click', (e: any) => {
+					// When Inspect House is active, let click fall through to map.on('click')
+					if (store.inspectAddressMode) return;
 					if (store.activeTool === 'select') {
 						L.DomEvent.stopPropagation(e);
-						store.selectZone(z, true);
+						// Never hijack/teleport camera on map click — select in place
+						store.selectZone(z, false);
 					}
 				});
 				poly.on('contextmenu', (e: any) => {
@@ -211,9 +221,10 @@
 				});
 				circle.bindTooltip(tooltipHtml, { sticky: true });
 				circle.on('click', (e: any) => {
+					if (store.inspectAddressMode) return;
 					if (store.activeTool === 'select') {
 						L.DomEvent.stopPropagation(e);
-						store.selectZone(z, true);
+						store.selectZone(z, false);
 					}
 				});
 				circle.addTo(zonesLayer);
@@ -254,7 +265,8 @@
 			color: '#059669',
 			fillColor: '#10b981',
 			fillOpacity: 0.28,
-			weight: 3
+			weight: 3,
+			interactive: store.activeTool !== 'select' || !store.inspectAddressMode
 		}).addTo(draftLayer);
 
 		activeEditPoly = poly;
@@ -383,15 +395,15 @@
 			marker.on('dragend', () => {
 				const pos = marker.getLatLng();
 				let targetZone: string | null = null;
-				for (const z of store.filteredZones) {
-					if (z.id === store.selectedZoneId) continue;
+				// Check smallest zones first using exact point-in-polygon (including the selected zone)
+				const candidates = [...store.filteredZones].sort(
+					(a, b) => (a.avg_radius_km || 999) - (b.avg_radius_km || 999)
+				);
+				for (const z of candidates) {
 					const pts = parseGeoJSONToLatLngs(z.boundary_geojson);
-					if (pts.length >= 3) {
-						const testPoly = L.polygon(pts);
-						if (testPoly.getBounds().contains(pos)) {
-							targetZone = z.id;
-							break;
-						}
+					if (pts.length >= 3 && pointInPolygon([pos.lat, pos.lng], pts)) {
+						targetZone = z.id;
+						break;
 					}
 				}
 				if (targetZone && targetZone !== r.zone_id) {
@@ -752,17 +764,41 @@
 			searchingPlace = true;
 			try {
 				const cc = (country.current?.code || 'bd').toLowerCase();
+				const results: { display_name: string; lat: number; lon: number }[] = [];
+
+				// For UK / UK-postcode-shaped queries, check our fast offline/cached postcode API first
+				if (cc === 'gb' || /^[a-z]{1,2}\d[a-z\d]?\s*\d?[a-z]{0,2}$/i.test(q)) {
+					try {
+						const pcRes = await api.get<Array<{ postcode: string; lat: number; lng: number; district?: string; town?: string }>>(
+							`/geo/postcode/search?q=${encodeURIComponent(q)}`
+						);
+						if (pcRes.success && Array.isArray(pcRes.data)) {
+							for (const p of pcRes.data) {
+								if (Number.isFinite(p.lat) && Number.isFinite(p.lng)) {
+									const label = [p.postcode, p.town, p.district].filter(Boolean).join(', ');
+									results.push({ display_name: label, lat: p.lat, lon: p.lng });
+								}
+							}
+						}
+					} catch {
+						// fall through to Nominatim
+					}
+				}
+
 				const url = `https://nominatim.openstreetmap.org/search?format=json&countrycodes=${encodeURIComponent(cc)}&limit=5&q=${encodeURIComponent(q)}`;
 				const resp = await fetch(url, { headers: { 'Accept-Language': isBn ? 'bn,en' : 'en' } });
 				if (resp.ok) {
 					const data = await resp.json();
-					placeResults = (Array.isArray(data) ? data : []).map((d: any) => ({
-						display_name: String(d.display_name || ''),
-						lat: Number(d.lat),
-						lon: Number(d.lon)
-					}));
-					searchOpen = placeResults.length > 0;
+					for (const d of Array.isArray(data) ? data : []) {
+						results.push({
+							display_name: String(d.display_name || ''),
+							lat: Number(d.lat),
+							lon: Number(d.lon)
+						});
+					}
 				}
+				placeResults = results.slice(0, 8);
+				searchOpen = placeResults.length > 0;
 			} catch {
 				placeResults = [];
 			} finally {
@@ -1029,7 +1065,11 @@
 	$effect(() => {
 		const target = store.focusTarget;
 		if (mapReady && map && target) {
-			map.flyTo([target.lat, target.lng], target.zoom ?? 14, { duration: 0.75 });
+			if (target.bounds && target.bounds.length >= 3 && L) {
+				map.fitBounds(L.latLngBounds(target.bounds), { padding: [50, 50], maxZoom: 15, animate: true, duration: 0.7 });
+			} else {
+				map.flyTo([target.lat, target.lng], target.zoom ?? 14, { duration: 0.75 });
+			}
 		}
 	});
 

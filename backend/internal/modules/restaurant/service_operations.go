@@ -11,6 +11,8 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/models"
+	"github.com/kazi/delivery-platform/internal/shared/localize"
+	"gorm.io/gorm"
 )
 
 func (s *restaurantService) UpdateStock(ctx context.Context, merchantID uuid.UUID, req *UpdateStockRequest) (*UpdateStockResponse, error) {
@@ -241,17 +243,21 @@ func (s *restaurantService) CreateMerchantCategory(ctx context.Context, merchant
 	}
 	slug := s.repo.EnsureUniqueCategorySlug(ctx, merchantID, slugBase, nil)
 
+	name := strings.TrimSpace(req.Name)
+	nameBn := localize.ResolveBnField(name, req.NameBn, "", false)
+	translations := localize.MergeTranslation(nil, map[string]string{"name": name}, req.Translations)
+
 	cat := &models.ProductCategory{
 		MerchantID:    merchantID,
-		Name:          strings.TrimSpace(req.Name),
+		Name:          name,
+		Translations:  models.JSON(translations),
 		SortOrder:     req.SortOrder,
 		Slug:          &slug,
 		IsActive:      true,
 		CreatedByRole: "merchant",
 	}
-	if strings.TrimSpace(req.NameBn) != "" {
-		nb := strings.TrimSpace(req.NameBn)
-		cat.NameBn = &nb
+	if nameBn != "" {
+		cat.NameBn = &nameBn
 	}
 	if strings.TrimSpace(req.IconURL) != "" && pol.AllowIconUpload {
 		ic := strings.TrimSpace(req.IconURL)
@@ -282,11 +288,25 @@ func (s *restaurantService) UpdateMerchantCategory(ctx context.Context, merchant
 	}
 
 	updates := make(map[string]interface{})
-	if strings.TrimSpace(req.Name) != "" {
-		updates["name"] = strings.TrimSpace(req.Name)
-	}
-	if req.NameBn != "" {
+	name := strings.TrimSpace(req.Name)
+	if name != "" {
+		updates["name"] = name
+		curBn := ""
+		if existing.NameBn != nil {
+			curBn = *existing.NameBn
+		}
+		resolvedBn := localize.ResolveBnField(name, req.NameBn, curBn, true)
+		if resolvedBn != "" {
+			updates["name_bn"] = resolvedBn
+		} else {
+			updates["name_bn"] = nil
+		}
+	} else if strings.TrimSpace(req.NameBn) != "" {
 		updates["name_bn"] = strings.TrimSpace(req.NameBn)
+	}
+	if name != "" || len(req.Translations) > 0 {
+		merged := localize.MergeTranslation([]byte(existing.Translations), map[string]string{"name": name}, req.Translations)
+		updates["translations"] = gorm.Expr("?::jsonb", string(merged))
 	}
 	if strings.TrimSpace(req.Slug) != "" {
 		slug := s.repo.EnsureUniqueCategorySlug(ctx, merchantID, req.Slug, &catID)

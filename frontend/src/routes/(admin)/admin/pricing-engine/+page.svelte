@@ -9,6 +9,7 @@
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { toast } from 'svelte-sonner';
 	import { Plus, Pencil, Trash2, X, Save, Sliders, RefreshCw, MapPin, Calculator } from 'lucide-svelte';
+	import SearchToolbar from '$lib/components/shared/SearchToolbar.svelte';
 
 	interface GeoZone {
 		id: string;
@@ -40,6 +41,23 @@
 	let saving = $state(false);
 	let showForm = $state(false);
 	let editingId = $state<string | null>(null);
+
+	let searchQuery = $state('');
+	const sq = $derived(searchQuery.trim().toLowerCase());
+	const filteredConfigs = $derived(
+		sq.length === 0
+			? configs
+			: configs.filter(
+					(c) =>
+						(c.id ?? '').toLowerCase().includes(sq) ||
+						(c.name ?? '').toLowerCase().includes(sq) ||
+						(getConfigDisplayName(c) ?? '').toLowerCase().includes(sq) ||
+						(c.config_type ?? '').toLowerCase().includes(sq) ||
+						(getTypeLabel(c.config_type) ?? '').toLowerCase().includes(sq) ||
+						(c.zone_name ?? '').toLowerCase().includes(sq) ||
+						(c.is_active ? 'active' : 'inactive').includes(sq)
+				)
+	);
 
 	const isBn = $derived(i18n.isBangla);
 
@@ -452,6 +470,14 @@
 		</Card>
 	{/if}
 
+	<SearchToolbar
+		bind:value={searchQuery}
+		placeholder="Search pricing configs by name, type, zone, or status..."
+		compact
+		resultCount={filteredConfigs.length}
+		totalCount={configs.length}
+	/>
+
 	<!-- Pricing Rules Table -->
 	<Card class="rounded-2xl border-slate-200/80 shadow-xs bg-white overflow-hidden">
 		<CardContent class="p-0">
@@ -459,17 +485,27 @@
 				<div class="flex items-center justify-center py-14">
 					<div class="w-8 h-8 border-4 border-[#5B4DFF] border-t-transparent rounded-full animate-spin"></div>
 				</div>
-			{:else if configs.length === 0}
-				<div class="text-center py-14 px-6">
+			{:else if filteredConfigs.length === 0}
+				<div class="text-center py-14 px-6 space-y-2">
 					<div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
 						<Sliders class="w-6 h-6" />
 					</div>
-					<h3 class="text-sm font-bold text-slate-700">
-						{t('no_pricing_configs_configured')}
-					</h3>
-					<p class="text-xs text-slate-400 mt-1">
-						{t('ui_when_no_active_config_is_set_checkout_defa')}
-					</p>
+					{#if sq.length > 0}
+						<h3 class="text-sm font-bold text-slate-700">No matching pricing configs found</h3>
+						<p class="text-xs text-slate-400">Try a different search term or clear your search.</p>
+						<div class="pt-1">
+							<Button variant="outline" size="sm" class="rounded-xl text-xs font-semibold" onclick={() => (searchQuery = '')}>
+								Clear search
+							</Button>
+						</div>
+					{:else}
+						<h3 class="text-sm font-bold text-slate-700">
+							{t('no_pricing_configs_configured')}
+						</h3>
+						<p class="text-xs text-slate-400 mt-1">
+							{t('ui_when_no_active_config_is_set_checkout_defa')}
+						</p>
+					{/if}
 				</div>
 			{:else}
 				<div class="overflow-x-auto">
@@ -487,7 +523,7 @@
 							</Table.Row>
 						</Table.Header>
 						<Table.Body>
-							{#each configs as c}
+							{#each filteredConfigs as c}
 								<Table.Row class="hover:bg-slate-50/50">
 									<Table.Cell>
 										<div class="font-bold text-xs text-slate-900">{getConfigDisplayName(c)}</div>

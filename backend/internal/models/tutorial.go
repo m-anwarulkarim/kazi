@@ -30,6 +30,7 @@ type Tutorial struct {
 	IsFeatured      bool      `gorm:"default:false;not null" json:"is_featured"`
 	IsActive        bool      `gorm:"default:true;not null" json:"is_active"`
 	ViewsCount      int       `gorm:"default:0;not null" json:"views_count"`
+	Translations    JSON      `gorm:"type:jsonb;default:'{}'" json:"translations,omitempty"`
 	CreatedAt       time.Time `gorm:"default:now()" json:"created_at"`
 	UpdatedAt       time.Time `gorm:"default:now()" json:"updated_at"`
 }

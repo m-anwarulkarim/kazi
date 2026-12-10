@@ -6,7 +6,6 @@
   import { Button } from "$lib/components/ui/button/index.js";
   import { Input } from "$lib/components/ui/input/index.js";
   import { Switch } from "$lib/components/ui/switch/index.js";
-  import * as Select from "$lib/components/ui/select/index.js";
   import {
     UtensilsCrossed,
     Plus,
@@ -23,7 +22,6 @@
     CheckCircle2,
     RefreshCw,
     Package,
-    Upload,
     Loader2,
     CornerDownRight,
     Layers,
@@ -64,8 +62,6 @@
   // shows a vertical switcher that could bleed cuisines into other verticals.
   const VERTICALS = [{ key: "food", label: "Food & Cuisines" }];
   const vertical = "food";
-  let fParentId = $state<string>("");
-  let uploading = $state<"" | "icon" | "cover">("");
 
   let cuisines = $state<CuisineItem[]>([]);
   let loading = $state(true);
@@ -75,26 +71,6 @@
   let searchQuery = $state("");
   let filterMode = $state<"all" | "active" | "featured">("all");
   let reordering = $state(false);
-
-  // Modal state
-  let modalOpen = $state(false);
-  let modalMode = $state<"create" | "edit">("create");
-  let editingId = $state<string | null>(null);
-  let saving = $state(false);
-
-  let fName = $state("");
-  let fNameBn = $state("");
-  let fSlug = $state("");
-  let fIconUrl = $state("");
-  let fCoverUrl = $state("");
-  let fDescription = $state("");
-  let fDescriptionBn = $state("");
-  let fColorHex = $state("#2E7D32");
-  let fSortOrder = $state(0);
-  let fIsActive = $state(true);
-  let fIsFeatured = $state(false);
-  let fSuggestions = $state<SuggestionItem[]>([]);
-  let newSugEn = $state("");
 
   // Manage Cuisine Products modal state
   let prodModalOpen = $state(false);
@@ -164,34 +140,6 @@
   }
 
   const flatCuisines = $derived(flattenCuisines(cuisines));
-  /** depth of every node in the tree (0 = top level) for indentation */
-  const depthById = $derived.by(() => {
-    const m = new Map<string, number>();
-    const walk = (list: CuisineItem[], d: number) => {
-      for (const n of list) {
-        m.set(n.id, d);
-        if (n.children?.length) walk(n.children, d + 1);
-      }
-    };
-    walk(cuisines, 0);
-    return m;
-  });
-  /** ids of a node and all its descendants (a node cannot be moved under itself) */
-  function subtreeIds(node: CuisineItem | undefined): Set<string> {
-    const out = new Set<string>();
-    const walk = (n: CuisineItem) => {
-      out.add(n.id);
-      n.children?.forEach(walk);
-    };
-    if (node) walk(node);
-    return out;
-  }
-  const parentOptions = $derived.by(() => {
-    const blocked = subtreeIds(flatCuisines.find((c) => c.id === editingId));
-    return flatCuisines
-      .filter((c) => (c.vertical || "food") === vertical && !blocked.has(c.id))
-      .map((c) => ({ id: c.id, label: `${"— ".repeat(depthById.get(c.id) ?? 0)}${c.name}` }));
-  });
   const inVertical = $derived(flatCuisines.filter((c) => (c.vertical || "food") === vertical));
   const totalCount = $derived(inVertical.length);
   const activeCount = $derived(inVertical.filter((c) => c.is_active).length);
@@ -273,108 +221,6 @@
 
   onMount(fetchCuisines);
 
-  function openCreate(parent?: CuisineItem) {
-    modalMode = "create";
-    editingId = null;
-    fParentId = nestedCuisinesEnabled ? (parent?.id ?? "") : "";
-    fName = "";
-    fNameBn = "";
-    fSlug = "";
-    fIconUrl = "";
-    fCoverUrl = "";
-    fDescription = "";
-    fDescriptionBn = "";
-    fColorHex = "#2E7D32";
-    fSortOrder = (parent?.children?.length ?? inVertical.filter((c) => !c.parent_id).length) + 1;
-    fIsActive = true;
-    fIsFeatured = false;
-    fSuggestions = [];
-    newSugEn = "";
-    modalOpen = true;
-  }
-
-  function openEdit(c: CuisineItem) {
-    modalMode = "edit";
-    editingId = c.id;
-    fParentId = c.parent_id ?? "";
-    fName = c.name;
-    fNameBn = c.name_bn || "";
-    fSlug = c.slug || "";
-    fIconUrl = c.icon_url || "";
-    fCoverUrl = c.cover_url || "";
-    fDescription = c.description || "";
-    fDescriptionBn = c.description_bn || "";
-    fColorHex = c.color_hex || "#2E7D32";
-    fSortOrder = c.sort_order ?? 0;
-    fIsActive = c.is_active;
-    fIsFeatured = c.is_featured;
-    fSuggestions = c.suggested_categories ? c.suggested_categories.map((s) => ({ ...s })) : [];
-    newSugEn = "";
-    modalOpen = true;
-  }
-
-  function addSuggestion() {
-    const en = newSugEn.trim();
-    if (!en) return;
-    if (fSuggestions.some((s) => s.category_name.toLowerCase() === en.toLowerCase())) {
-      toast.error(t('ui_already_added'));
-      return;
-    }
-    fSuggestions = [
-      ...fSuggestions,
-      {
-        category_name: en,
-        category_name_bn: "",
-        sort_order: fSuggestions.length + 1,
-      },
-    ];
-    newSugEn = "";
-  }
-
-  function removeSuggestion(idx: number) {
-    fSuggestions = fSuggestions.filter((_, i) => i !== idx);
-  }
-
-  async function saveCuisine(e: Event) {
-    e.preventDefault();
-    if (fName.trim().length < 2) {
-      toast.error(t('ui_cuisine_name_must_be_at_least_2_characters'));
-      return;
-    }
-    saving = true;
-    const payload = {
-      name: fName.trim(),
-      name_bn: fNameBn.trim(),
-      slug: fSlug.trim(),
-      icon_url: fIconUrl.trim(),
-      cover_url: fCoverUrl.trim(),
-      description: fDescription.trim(),
-      description_bn: fDescriptionBn.trim(),
-      color_hex: fColorHex.trim(),
-      sort_order: Number(fSortOrder) || 0,
-      is_active: fIsActive,
-      is_featured: fIsFeatured,
-      parent_id: nestedCuisinesEnabled ? (fParentId || null) : null,
-      vertical,
-      suggested_categories: fSuggestions,
-    };
-    try {
-      if (modalMode === "create") {
-        await api.post("/admin/cuisines", payload);
-        toast.success(t('ui_cuisine_created'));
-      } else if (editingId) {
-        await api.put(`/admin/cuisines/${editingId}`, payload);
-        toast.success(t('ui_cuisine_updated'));
-      }
-      modalOpen = false;
-      await fetchCuisines();
-    } catch (err: any) {
-      toast.error(err?.message || "Failed to save cuisine");
-    } finally {
-      saving = false;
-    }
-  }
-
   async function toggleStatus(c: CuisineItem) {
     try {
       await api.put(`/admin/catalog/global-categories/${c.id}/status`, {});
@@ -426,31 +272,6 @@
       reordering = false;
     }
   }
-
-  /** Upload an image to the media store and put its URL in the icon/cover field. */
-  async function uploadImage(kind: "icon" | "cover", e: Event) {
-    const input = e.currentTarget as HTMLInputElement;
-    const file = input.files?.[0];
-    if (!file) return;
-    uploading = kind;
-    try {
-      const fd = new FormData();
-      fd.append("file", file);
-      const res = await api.upload<{ url: string }>("/upload?folder=categories", fd);
-      if (res.success && res.data?.url) {
-        if (kind === "icon") fIconUrl = res.data.url;
-        else fCoverUrl = res.data.url;
-        toast.success(t('ui_image_uploaded_2'));
-      } else {
-        toast.error(res.error || res.message || "Upload failed");
-      }
-    } catch (err: any) {
-      toast.error(err?.message || "Upload failed");
-    } finally {
-      uploading = "";
-      input.value = "";
-    }
-  }
 </script>
 
 <svelte:head>
@@ -479,10 +300,12 @@
         <RefreshCw class="w-4 h-4 mr-1.5 {loading ? 'animate-spin' : ''}" />
         {t('refresh')}
       </Button>
-      <Button size="sm" onclick={() => openCreate()} class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold">
-        <Plus class="w-4 h-4 mr-1.5" />
-        {t('ui_new_cuisine')}
-      </Button>
+      <a href="/admin/catalog/cuisines/new">
+        <Button size="sm" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer">
+          <Plus class="w-4 h-4 mr-1.5" />
+          {t('ui_new_cuisine')}
+        </Button>
+      </a>
     </div>
   </div>
 
@@ -794,15 +617,14 @@
                 <td class="py-3 px-4 text-right">
                   <div class="inline-flex items-center gap-1">
                     {#if nestedCuisinesEnabled}
-                      <button
-                        type="button"
-                        onclick={() => openCreate(c)}
+                      <a
+                        href={`/admin/catalog/cuisines/new?parent_id=${encodeURIComponent(c.id)}`}
                         class="px-2.5 py-1.5 rounded-xl text-xs font-bold text-sky-700 dark:text-sky-400 bg-sky-500/10 hover:bg-sky-500/20 transition-colors inline-flex items-center gap-1 cursor-pointer"
                         title={t('ui_add_sub_category')}
                       >
                         <Plus class="w-3.5 h-3.5" />
                         <span>{t('ui_sub_2')}</span>
-                      </button>
+                      </a>
                     {/if}
                     <button
                       type="button"
@@ -813,14 +635,13 @@
                       <Package class="w-3.5 h-3.5" />
                       <span>{t('ui_products')}</span>
                     </button>
-                    <button
-                      type="button"
-                      onclick={() => openEdit(c)}
-                      class="p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                    <a
+                      href={`/admin/catalog/cuisines/${encodeURIComponent(c.id)}/edit`}
+                      class="p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer inline-flex items-center justify-center"
                       title={t('co_edit')}
                     >
                       <Pencil class="w-4 h-4" />
-                    </button>
+                    </a>
                     <button
                       type="button"
                       onclick={() => deleteCuisine(c)}
@@ -839,158 +660,6 @@
     </div>
   </div>
 </div>
-
-<!-- Create / Edit Cuisine Modal -->
-{#if modalOpen}
-  <div class="fixed inset-0 z-50 flex items-center justify-center p-4">
-    <button
-      type="button"
-      aria-label="Close modal"
-      class="fixed inset-0 bg-slate-950/60 backdrop-blur-xs cursor-default"
-      onclick={() => (modalOpen = false)}
-    ></button>
-
-    <div class="relative z-10 w-full max-w-2xl rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
-      <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
-        <h2 class="text-base font-black text-slate-900 dark:text-white">
-          {modalMode === "create"
-            ? t('ui_create_cuisine')
-            : t('ui_edit_cuisine')}
-        </h2>
-        <button
-          type="button"
-          onclick={() => (modalOpen = false)}
-          class="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-        >
-          <X class="w-4 h-4" />
-        </button>
-      </div>
-
-      <form onsubmit={saveCuisine} class="p-6 space-y-4 overflow-y-auto">
-        <div>
-          <label for="c-name" class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-            Name *
-          </label>
-          <Input id="c-name" bind:value={fName} placeholder="e.g. Bangladeshi" required />
-        </div>
-
-        {#if nestedCuisinesEnabled}
-          <div class="space-y-1.5">
-            <label for="c-parent" class="text-xs font-bold text-slate-700 dark:text-slate-300 block">
-              {t('ui_parent_category_empty_top_level')}
-            </label>
-            <Select.Root type="single" value={fParentId || "__root"} onValueChange={(v) => (fParentId = v === "__root" ? "" : v)}>
-              <Select.Trigger id="c-parent" class="w-full">
-                {fParentId ? (parentOptions.find((o) => o.id === fParentId)?.label ?? "—") : t('ui_top_level')}
-              </Select.Trigger>
-              <Select.Content class="max-h-64 overflow-y-auto">
-                <Select.Item value="__root" label="Top level">{t('ui_top_level')}</Select.Item>
-                {#each parentOptions as o (o.id)}
-                  <Select.Item value={o.id} label={o.label}>{o.label}</Select.Item>
-                {/each}
-              </Select.Content>
-            </Select.Root>
-          </div>
-        {/if}
-
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          {#each [{ k: "icon" as const, label: "Icon image", id: "c-icon" }, { k: "cover" as const, label: "Cover banner", id: "c-cover" }] as f (f.k)}
-            <div class="space-y-1.5">
-              <label for={f.id} class="text-xs font-bold text-slate-700 dark:text-slate-300 block">{f.label}</label>
-              <div class="flex items-center gap-2">
-                {#if (f.k === "icon" ? fIconUrl : fCoverUrl)}
-                  <img src={f.k === "icon" ? fIconUrl : fCoverUrl} alt="" class="w-10 h-10 rounded-lg object-cover border border-slate-200" />
-                {/if}
-                <Input
-                  id={f.id}
-                  value={f.k === "icon" ? fIconUrl : fCoverUrl}
-                  oninput={(e) => {
-                    const v = (e.currentTarget as HTMLInputElement).value;
-                    if (f.k === "icon") fIconUrl = v;
-                    else fCoverUrl = v;
-                  }}
-                  placeholder="https://… or upload →"
-                  class="flex-1"
-                />
-                <label class="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 text-xs font-bold hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800">
-                  {#if uploading === f.k}<Loader2 class="h-3.5 w-3.5 animate-spin" />{:else}<Upload class="h-3.5 w-3.5" />{/if}
-                  <span>{t('ui_upload')}</span>
-                  <input type="file" accept="image/*" class="hidden" onchange={(e) => uploadImage(f.k, e)} />
-                </label>
-              </div>
-            </div>
-          {/each}
-        </div>
-
-        <div>
-          <label for="c-desc" class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-            Description
-          </label>
-          <Input id="c-desc" bind:value={fDescription} placeholder="Authentic traditional flavors..." />
-        </div>
-
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 items-end">
-          <div>
-            <label for="c-color" class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-              Color Hex
-            </label>
-            <div class="flex items-center gap-2">
-              <input id="c-color" type="color" bind:value={fColorHex} class="w-10 h-9 rounded-lg border border-slate-200 cursor-pointer" />
-              <Input bind:value={fColorHex} class="font-mono text-xs" />
-            </div>
-          </div>
-          <div>
-            <label for="c-sort" class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-              Sort Order
-            </label>
-            <Input id="c-sort" type="number" bind:value={fSortOrder} />
-          </div>
-          <div class="flex items-center gap-2 pb-2">
-            <Switch checked={fIsActive} onCheckedChange={(v) => (fIsActive = v)} />
-            <span class="text-xs font-bold text-slate-700 dark:text-slate-300">Active</span>
-          </div>
-          <div class="flex items-center gap-2 pb-2">
-            <Switch checked={fIsFeatured} onCheckedChange={(v) => (fIsFeatured = v)} />
-            <span class="text-xs font-bold text-slate-700 dark:text-slate-300">Featured</span>
-          </div>
-        </div>
-
-        <!-- Suggested Categories -->
-        <div class="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2">
-          <p class="text-xs font-bold text-slate-700 dark:text-slate-300">
-            {t('ui_suggested_categories_auto_suggested_to_mer')}
-          </p>
-          <div class="flex flex-wrap gap-1.5">
-            {#each fSuggestions as sug, i}
-              <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-xs font-bold">
-                <span>{sug.category_name}{sug.category_name_bn ? ` (${sug.category_name_bn})` : ""}</span>
-                <button type="button" onclick={() => removeSuggestion(i)} class="hover:text-rose-500 cursor-pointer">
-                  <X class="w-3 h-3" />
-                </button>
-              </span>
-            {/each}
-          </div>
-          <div class="flex flex-col sm:flex-row gap-2">
-            <Input bind:value={newSugEn} placeholder="Category name (e.g. Biryani)" class="flex-1" />
-            <Button type="button" variant="outline" size="sm" onclick={addSuggestion}>
-              <Plus class="w-4 h-4 mr-1" /> {t('ui_add_2')}
-            </Button>
-          </div>
-        </div>
-
-        <div class="pt-4 border-t border-slate-100 dark:border-slate-800 flex justify-end gap-2">
-          <Button type="button" variant="outline" onclick={() => (modalOpen = false)}>
-            {t('p4_cancel')}
-          </Button>
-          <Button type="submit" disabled={saving} class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold">
-            <Save class="w-4 h-4 mr-1.5" />
-            {saving ? (t('ui_saving')) : (t('ui_save_cuisine'))}
-          </Button>
-        </div>
-      </form>
-    </div>
-  </div>
-{/if}
 
 <!-- Manage Cuisine Products Modal -->
 {#if prodModalOpen && prodCuisine}

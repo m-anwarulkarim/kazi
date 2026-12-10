@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/middleware"
 	"github.com/kazi/delivery-platform/internal/models"
+	"github.com/kazi/delivery-platform/internal/shared/localize"
 	"gorm.io/gorm"
 )
 
@@ -29,6 +30,7 @@ func (h *Handler) RegisterServiceRoutes(r chi.Router, authMw func(http.Handler) 
 		_ = h.db.Exec(`ALTER TABLE service_items ADD COLUMN IF NOT EXISTS parent_id UUID NULL`).Error
 		_ = h.db.Exec(`ALTER TABLE service_items ADD COLUMN IF NOT EXISTS allowed_countries JSONB NOT NULL DEFAULT '[]'::jsonb`).Error
 		_ = h.db.Exec(`ALTER TABLE service_items ADD COLUMN IF NOT EXISTS allowed_cities JSONB NOT NULL DEFAULT '[]'::jsonb`).Error
+		_ = h.db.Exec(`ALTER TABLE service_items ADD COLUMN IF NOT EXISTS translations JSONB NOT NULL DEFAULT '{}'::jsonb`).Error
 		_ = h.db.Exec(`ALTER TABLE service_items ALTER COLUMN image_url TYPE TEXT`).Error
 		seedDefaultServices(h.db)
 	}
@@ -201,6 +203,21 @@ func (h *Handler) AdminCreateService(w http.ResponseWriter, r *http.Request) {
 		item.AllowedCities = models.JSON("[]")
 	}
 
+	item.Title = strings.TrimSpace(item.Title)
+	item.Subtitle = strings.TrimSpace(item.Subtitle)
+	item.Badge = strings.TrimSpace(item.Badge)
+	item.GlobalDesc = strings.TrimSpace(item.GlobalDesc)
+	item.TitleBn = localize.ResolveBnField(item.Title, item.TitleBn, "", false)
+	item.SubtitleBn = localize.ResolveBnField(item.Subtitle, item.SubtitleBn, "", false)
+	item.BadgeBn = localize.ResolveBnField(item.Badge, item.BadgeBn, "", false)
+	item.GlobalDescBn = localize.ResolveBnField(item.GlobalDesc, item.GlobalDescBn, "", false)
+	item.Translations = models.JSON(localize.MergeTranslation(nil, map[string]string{
+		"title":       item.Title,
+		"subtitle":    item.Subtitle,
+		"badge":       item.Badge,
+		"global_desc": item.GlobalDesc,
+	}, json.RawMessage(item.Translations)))
+
 	// Set sort_order to max+1
 	var maxSort int
 	h.db.Model(&models.ServiceItem{}).Select("COALESCE(MAX(sort_order),0)").Scan(&maxSort)
@@ -268,6 +285,61 @@ func (h *Handler) AdminUpdateService(w http.ResponseWriter, r *http.Request) {
 				updates[key] = models.JSON(b)
 			}
 		}
+	}
+
+	// Unified localization: resolve *_bn fields and merge translations JSONB
+	strField := func(k string) (string, bool) {
+		v, ok := updates[k]
+		if !ok || v == nil {
+			return "", ok
+		}
+		if s, okStr := v.(string); okStr {
+			return strings.TrimSpace(s), true
+		}
+		return "", false
+	}
+	transFields := map[string]string{}
+	if t, hasT := strField("title"); hasT {
+		updates["title"] = t
+		transFields["title"] = t
+		bn, _ := strField("title_bn")
+		updates["title_bn"] = localize.ResolveBnField(t, bn, existing.TitleBn, true)
+	} else if bn, hasBn := strField("title_bn"); hasBn {
+		updates["title_bn"] = bn
+	}
+	if sub, hasSub := strField("subtitle"); hasSub {
+		updates["subtitle"] = sub
+		transFields["subtitle"] = sub
+		bn, _ := strField("subtitle_bn")
+		updates["subtitle_bn"] = localize.ResolveBnField(sub, bn, existing.SubtitleBn, true)
+	} else if bn, hasBn := strField("subtitle_bn"); hasBn {
+		updates["subtitle_bn"] = bn
+	}
+	if bg, hasBg := strField("badge"); hasBg {
+		updates["badge"] = bg
+		transFields["badge"] = bg
+		bn, _ := strField("badge_bn")
+		updates["badge_bn"] = localize.ResolveBnField(bg, bn, existing.BadgeBn, true)
+	} else if bn, hasBn := strField("badge_bn"); hasBn {
+		updates["badge_bn"] = bn
+	}
+	if gd, hasGd := strField("global_desc"); hasGd {
+		updates["global_desc"] = gd
+		transFields["global_desc"] = gd
+		bn, _ := strField("global_desc_bn")
+		updates["global_desc_bn"] = localize.ResolveBnField(gd, bn, existing.GlobalDescBn, true)
+	} else if bn, hasBn := strField("global_desc_bn"); hasBn {
+		updates["global_desc_bn"] = bn
+	}
+	var incomingTrans json.RawMessage
+	if rawTrans, hasTrans := updates["translations"]; hasTrans {
+		if b, mErr := json.Marshal(rawTrans); mErr == nil {
+			incomingTrans = json.RawMessage(b)
+		}
+	}
+	if len(transFields) > 0 || len(incomingTrans) > 0 {
+		merged := localize.MergeTranslation([]byte(existing.Translations), transFields, incomingTrans)
+		updates["translations"] = models.JSON(merged)
 	}
 
 	if err := h.db.Model(&existing).Updates(updates).Error; err != nil {

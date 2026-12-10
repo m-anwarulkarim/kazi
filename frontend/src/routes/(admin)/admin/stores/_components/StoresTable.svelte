@@ -6,7 +6,7 @@
   import { Store, MapPin, Star, Clock, RefreshCw, Plus, BadgeCheck, Phone, Mail, Layers, Package, ShoppingBag, Pencil, ExternalLink, Trash2, Power, RotateCcw, Flame } from "lucide-svelte";
   import { formatRating, getBusinessTypeMeta, getStatusMeta, getStoreZoneLabel } from "../_lib/helpers";
 
-  let { loading, brokenLogos = $bindable(), togglingId, hasActiveFilters, paginatedStores, resetAllFilters, toggleStoreStatus, openCreateModal, openEditModal, openDeleteModal }: { loading: any; brokenLogos: any; togglingId: any; hasActiveFilters: any; paginatedStores: any; resetAllFilters: any; toggleStoreStatus: any; openCreateModal: any; openEditModal: any; openDeleteModal: any } = $props();
+  let { loading, brokenLogos = $bindable(), togglingId, hasActiveFilters, paginatedStores, resetAllFilters, toggleStoreStatus, openDeleteModal }: { loading: any; brokenLogos: any; togglingId: any; hasActiveFilters: any; paginatedStores: any; resetAllFilters: any; toggleStoreStatus: any; openDeleteModal: any } = $props();
 </script>
 
 <div class="overflow-x-auto">
@@ -282,16 +282,17 @@
                   </Button>
 
                   <!-- Edit Button -->
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onclick={() => openEditModal(st)}
-                    title="Edit store"
-                    class="h-7 px-2.5 rounded-lg text-[11px] font-bold cursor-pointer border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-violet-50 dark:hover:bg-violet-500/15 hover:text-[#5B4DFF] dark:hover:text-violet-300"
-                  >
-                    <Pencil class="w-3 h-3 mr-1" />
-                    <span>Edit</span>
-                  </Button>
+                  <a href="/admin/stores/{st.id}/edit">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      title="Edit store"
+                      class="h-7 px-2.5 rounded-lg text-[11px] font-bold cursor-pointer border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-violet-50 dark:hover:bg-violet-500/15 hover:text-[#5B4DFF] dark:hover:text-violet-300"
+                    >
+                      <Pencil class="w-3 h-3 mr-1" />
+                      <span>Edit</span>
+                    </Button>
+                  </a>
 
                   <!-- View Store External Link -->
                   <a
@@ -352,14 +353,15 @@
                   Reset Filters
                 </Button>
               {:else}
-                <Button
-                  size="sm"
-                  onclick={openCreateModal}
-                  class="rounded-xl bg-[#5B4DFF] hover:bg-[#4838F5] text-white text-xs font-bold mt-1 cursor-pointer"
-                >
-                  <Plus class="w-3.5 h-3.5 mr-1" />
-                  Add New Store
-                </Button>
+                <a href="/admin/stores/new">
+                  <Button
+                    size="sm"
+                    class="rounded-xl bg-[#5B4DFF] hover:bg-[#4838F5] text-white text-xs font-bold mt-1 cursor-pointer"
+                  >
+                    <Plus class="w-3.5 h-3.5 mr-1" />
+                    Add New Store
+                  </Button>
+                </a>
               {/if}
             </div>
           </Table.Cell>

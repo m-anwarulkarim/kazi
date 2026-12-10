@@ -12,6 +12,7 @@ import (
 	"github.com/kazi/delivery-platform/internal/models"
 	"github.com/kazi/delivery-platform/internal/modules/restaurant"
 	"github.com/kazi/delivery-platform/internal/shared/catalogcfg"
+	"github.com/kazi/delivery-platform/internal/shared/localize"
 	"gorm.io/gorm"
 )
 
@@ -102,6 +103,7 @@ func (r *adminRepo) GetGlobalCategories(ctx context.Context) ([]GlobalCategoryIt
 			COALESCE(sv.name, '') AS service_name,
 			COALESCE(mc.allow_merchant_subcategories, true) AS allow_merchant_subcategories,
 			COALESCE(mc.is_locked_by_admin, true) AS is_locked_by_admin,
+			COALESCE(mc.translations, '{}'::jsonb) AS translations,
 			COALESCE(cnt.store_count, 0) AS store_count
 		FROM merchant_categories mc
 		LEFT JOIN countries ctry ON ctry.id = mc.country_id
@@ -243,6 +245,7 @@ func (r *adminRepo) GetGlobalCategoryByID(ctx context.Context, id uuid.UUID) (*G
 			COALESCE(sv.name, '') AS service_name,
 			COALESCE(mc.allow_merchant_subcategories, true) AS allow_merchant_subcategories,
 			COALESCE(mc.is_locked_by_admin, true) AS is_locked_by_admin,
+			COALESCE(mc.translations, '{}'::jsonb) AS translations,
 			COALESCE(cnt.store_count, 0) AS store_count
 		FROM merchant_categories mc
 		LEFT JOIN countries ctry ON ctry.id = mc.country_id
@@ -316,16 +319,25 @@ func (r *adminRepo) CreateGlobalCategory(ctx context.Context, req *GlobalCategor
 	if req.IsLockedByAdmin != nil {
 		lockedByAdmin = *req.IsLockedByAdmin
 	}
+	name := strings.TrimSpace(req.Name)
+	desc := strings.TrimSpace(req.Description)
+	nameBn := localize.ResolveBnField(name, req.NameBn, "", false)
+	descBn := localize.ResolveBnField(desc, req.DescriptionBn, "", false)
+	translations := localize.MergeTranslation(nil, map[string]string{
+		"name":        name,
+		"description": desc,
+	}, req.Translations)
+
 	cat := &models.MerchantCategory{
 		ID:                         uuid.New(),
-		Name:                       strings.TrimSpace(req.Name),
-		NameBn:                     nullIfEmptyString(req.NameBn),
+		Name:                       name,
+		NameBn:                     nullIfEmptyString(nameBn),
 		Slug:                       slug,
 		ParentID:                   req.ParentID,
 		IconURL:                    nullIfEmptyString(req.IconURL),
 		CoverURL:                   nullIfEmptyString(req.CoverURL),
-		Description:                nullIfEmptyString(req.Description),
-		DescriptionBn:              nullIfEmptyString(req.DescriptionBn),
+		Description:                nullIfEmptyString(desc),
+		DescriptionBn:              nullIfEmptyString(descBn),
 		ColorHex:                   nullIfEmptyString(req.ColorHex),
 		SortOrder:                  req.SortOrder,
 		IsActive:                   req.IsActive,
@@ -336,6 +348,7 @@ func (r *adminRepo) CreateGlobalCategory(ctx context.Context, req *GlobalCategor
 		CountryID:                  normalizeScopeCountryID(req.Scope, req.CountryID, nil),
 		AllowMerchantSubcategories: allowSubs,
 		IsLockedByAdmin:            lockedByAdmin,
+		Translations:               models.JSON(translations),
 	}
 	if err := r.db.WithContext(ctx).Create(cat).Error; err != nil {
 		return nil, err
@@ -362,9 +375,26 @@ func (r *adminRepo) UpdateGlobalCategory(ctx context.Context, id uuid.UUID, req 
 	if err != nil {
 		return nil, err
 	}
+	curNameBn := ""
+	if existing.NameBn != nil {
+		curNameBn = *existing.NameBn
+	}
+	curDescBn := ""
+	if existing.DescriptionBn != nil {
+		curDescBn = *existing.DescriptionBn
+	}
+	name := strings.TrimSpace(req.Name)
+	desc := strings.TrimSpace(req.Description)
+	nameBn := localize.ResolveBnField(name, req.NameBn, curNameBn, true)
+	descBn := localize.ResolveBnField(desc, req.DescriptionBn, curDescBn, true)
+	translations := localize.MergeTranslation([]byte(existing.Translations), map[string]string{
+		"name":        name,
+		"description": desc,
+	}, req.Translations)
+
 	updates := map[string]interface{}{
-		"name":           strings.TrimSpace(req.Name),
-		"name_bn":        nullIfEmptyString(req.NameBn),
+		"name":           name,
+		"name_bn":        nullIfEmptyString(nameBn),
 		"slug":           slug,
 		"vertical":       vertical,
 		"vertical_id":    req.VerticalID,
@@ -372,13 +402,14 @@ func (r *adminRepo) UpdateGlobalCategory(ctx context.Context, id uuid.UUID, req 
 		"parent_id":      req.ParentID,
 		"icon_url":       nullIfEmptyString(req.IconURL),
 		"cover_url":      nullIfEmptyString(req.CoverURL),
-		"description":    nullIfEmptyString(req.Description),
-		"description_bn": nullIfEmptyString(req.DescriptionBn),
+		"description":    nullIfEmptyString(desc),
+		"description_bn": nullIfEmptyString(descBn),
 		"color_hex":      nullIfEmptyString(req.ColorHex),
 		"sort_order":     req.SortOrder,
 		"is_active":      req.IsActive,
 		"is_featured":    req.IsFeatured,
 		"country_id":     normalizeScopeCountryID(req.Scope, req.CountryID, existing.CountryID),
+		"translations":   gorm.Expr("?::jsonb", string(translations)),
 	}
 	if req.AllowMerchantSubcategories != nil {
 		updates["allow_merchant_subcategories"] = *req.AllowMerchantSubcategories

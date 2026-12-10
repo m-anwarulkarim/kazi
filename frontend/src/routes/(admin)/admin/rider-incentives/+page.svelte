@@ -98,7 +98,6 @@
 	});
 	let loading = $state(true);
 	let refreshing = $state(false);
-	let saving = $state(false);
 	let deleting = $state(false);
 	let togglingId = $state<string | null>(null);
 
@@ -106,24 +105,6 @@
 	type FilterTab = 'all' | 'daily' | 'weekly' | 'monthly' | 'active' | 'paused';
 	let selectedTab = $state<FilterTab>('all');
 	let searchQuery = $state('');
-
-	// Create / Edit Modal State
-	let formModalOpen = $state(false);
-	let editingRule = $state<IncentiveRule | null>(null);
-	let form = $state({
-		name: '',
-		description: '',
-		incentive_type: 'delivery_count',
-		target_value: 10,
-		bonus_taka: 250,
-		period: 'daily',
-		peak_start_hour: 18,
-		peak_end_hour: 22,
-		min_rating: 4.8,
-		is_active: true,
-		starts_at: '',
-		ends_at: ''
-	});
 
 	// Participants Modal State
 	let participantsModalOpen = $state(false);
@@ -237,122 +218,6 @@
 		}
 	}
 
-	function openCreateModal() {
-		editingRule = null;
-		form = {
-			name: '',
-			description: '',
-			incentive_type: 'delivery_count',
-			target_value: 10,
-			bonus_taka: 250,
-			period: 'daily',
-			peak_start_hour: 18,
-			peak_end_hour: 22,
-			min_rating: 4.8,
-			is_active: true,
-			starts_at: '',
-			ends_at: ''
-		};
-		formModalOpen = true;
-	}
-
-	function openEditModal(rule: IncentiveRule) {
-		editingRule = rule;
-		form = {
-			name: rule.name,
-			description: rule.description || '',
-			incentive_type: rule.incentive_type,
-			target_value: rule.target_value,
-			bonus_taka: Math.round(rule.bonus_amount / 100),
-			period: rule.period,
-			peak_start_hour: rule.peak_start_hour ?? 18,
-			peak_end_hour: rule.peak_end_hour ?? 22,
-			min_rating: rule.min_rating ?? 4.8,
-			is_active: rule.is_active,
-			starts_at: rule.starts_at ? rule.starts_at.slice(0, 10) : '',
-			ends_at: rule.ends_at ? rule.ends_at.slice(0, 10) : ''
-		};
-		formModalOpen = true;
-	}
-
-	async function saveRule() {
-		if (!form.name.trim()) {
-			toast.error(t('please_enter_challenge_name'));
-			return;
-		}
-		if (form.target_value <= 0) {
-			toast.error(t('target_must_be_0'));
-			return;
-		}
-		if (form.bonus_taka <= 0) {
-			toast.error(t('bonus_amount_must_be_0'));
-			return;
-		}
-
-		saving = true;
-		try {
-			const payload: any = {
-				name: form.name.trim(),
-				description: form.description.trim() ? form.description.trim() : null,
-				incentive_type: form.incentive_type,
-				target_value: Number(form.target_value),
-				bonus_amount: Number(form.bonus_taka) * 100, // convert to paisa
-				period: form.period,
-				is_active: form.is_active
-			};
-
-			if (form.incentive_type === 'peak_hour') {
-				payload.peak_start_hour = Number(form.peak_start_hour);
-				payload.peak_end_hour = Number(form.peak_end_hour);
-			}
-			if (form.incentive_type === 'rating_bonus') {
-				payload.min_rating = Number(form.min_rating);
-			}
-			if (form.starts_at) {
-				payload.starts_at = new Date(form.starts_at).toISOString();
-			}
-			if (form.ends_at) {
-				payload.ends_at = new Date(form.ends_at).toISOString();
-			}
-
-			if (editingRule) {
-				// Update
-				const res = await api.put<IncentiveRule>(
-					`/admin/rider-incentives/${editingRule.id}`,
-					payload
-				);
-				if (res.success) {
-					toast.success(
-						t('incentive_updated_successfully')
-					);
-					formModalOpen = false;
-					await loadData(true);
-				} else {
-					toast.error(res.message || 'Update failed');
-				}
-			} else {
-				// Create
-				const res = await api.post<IncentiveRule>(
-					'/admin/rider-incentives',
-					payload
-				);
-				if (res.success) {
-					toast.success(
-						t('new_incentive_created_successfully')
-					);
-					formModalOpen = false;
-					await loadData(true);
-				} else {
-					toast.error(res.message || 'Creation failed');
-				}
-			}
-		} catch (err: any) {
-			toast.error(err.message || 'Server error');
-		} finally {
-			saving = false;
-		}
-	}
-
 	async function openParticipantsModal(rule: IncentiveRule) {
 		selectedRuleForParticipants = rule;
 		participants = [];
@@ -437,13 +302,14 @@
 				<span>{t('refresh')}</span>
 			</Button>
 
-			<Button
-				onclick={openCreateModal}
-				class="h-10 rounded-xl bg-[#5B4DFF] hover:bg-[#4838F5] text-white text-xs font-bold gap-2 px-4 shadow-sm shadow-[#5B4DFF]/25 cursor-pointer"
-			>
-				<Plus class="w-4 h-4" />
-				<span>{t('new_incentive')}</span>
-			</Button>
+			<a href="/admin/rider-incentives/new">
+				<Button
+					class="h-10 rounded-xl bg-[#5B4DFF] hover:bg-[#4838F5] text-white text-xs font-bold gap-2 px-4 shadow-sm shadow-[#5B4DFF]/25 cursor-pointer"
+				>
+					<Plus class="w-4 h-4" />
+					<span>{t('new_incentive')}</span>
+				</Button>
+			</a>
 		</div>
 	</div>
 
@@ -572,10 +438,12 @@
 				{t('click_the_new_incentive_button_above_to_launch_you')}
 			</p>
 			<div class="pt-4">
-				<Button onclick={openCreateModal} class="bg-[#5B4DFF] hover:bg-[#4838F5] text-white text-xs font-bold rounded-xl">
-					<Plus class="w-4 h-4 mr-1.5" />
-					<span>{t('create_first_incentive')}</span>
-				</Button>
+				<a href="/admin/rider-incentives/new">
+					<Button class="bg-[#5B4DFF] hover:bg-[#4838F5] text-white text-xs font-bold rounded-xl">
+						<Plus class="w-4 h-4 mr-1.5" />
+						<span>{t('create_first_incentive')}</span>
+					</Button>
+				</a>
 			</div>
 		</div>
 	{:else}
@@ -702,15 +570,16 @@
 								<span>{t('riders')}</span>
 							</Button>
 
-							<Button
-								variant="outline"
-								size="sm"
-								onclick={() => openEditModal(rule)}
-								class="h-8 w-8 p-0 rounded-lg border-slate-200 text-slate-600 hover:text-[#5B4DFF] hover:bg-indigo-50 cursor-pointer"
-								title={t('edit')}
-							>
-								<Edit3 class="w-3.5 h-3.5" />
-							</Button>
+							<a href="/admin/rider-incentives/{rule.id}/edit">
+								<Button
+									variant="outline"
+									size="sm"
+									class="h-8 w-8 p-0 rounded-lg border-slate-200 text-slate-600 hover:text-[#5B4DFF] hover:bg-indigo-50 cursor-pointer"
+									title={t('edit')}
+								>
+									<Edit3 class="w-3.5 h-3.5" />
+								</Button>
+							</a>
 
 							<Button
 								variant="outline"
@@ -728,244 +597,6 @@
 		</div>
 	{/if}
 </div>
-
-<!-- ========================================================================= -->
-<!-- Create / Edit Modal -->
-<!-- ========================================================================= -->
-{#if formModalOpen}
-	<div class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-		<div class="bg-white rounded-3xl max-w-xl w-full shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150 my-8">
-			<!-- Header -->
-			<div class="px-6 py-4.5 bg-slate-50 border-b border-slate-200/80 flex items-center justify-between">
-				<div class="flex items-center gap-2.5">
-					<div class="w-8 h-8 rounded-xl bg-[#5B4DFF]/10 text-[#5B4DFF] flex items-center justify-center">
-						<Trophy class="w-4 h-4" />
-					</div>
-					<div>
-						<h2 class="text-base font-black text-slate-900">
-							{editingRule
-								? (t('edit_incentive_challenge'))
-								: (t('create_new_incentive_challenge'))}
-						</h2>
-						<p class="text-[11px] text-slate-500">
-							{t('set_automated_rules_for_performance_bonuses')}
-						</p>
-					</div>
-				</div>
-
-				<button
-					type="button"
-					onclick={() => (formModalOpen = false)}
-					class="w-8 h-8 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-200/60 flex items-center justify-center cursor-pointer transition-colors"
-				>
-					<X class="w-4 h-4" />
-				</button>
-			</div>
-
-			<!-- Form Body -->
-			<div class="p-6 space-y-4.5 max-h-[75vh] overflow-y-auto">
-				<!-- Name -->
-				<div class="space-y-1">
-					<label class="text-xs font-bold text-slate-700">
-						{t('challenge_name')} <span class="text-rose-500">*</span>
-					</label>
-					<Input
-						type="text"
-						bind:value={form.name}
-						placeholder={t('eg_friday_evening_mega_quest')}
-						class="rounded-xl h-10 text-xs"
-					/>
-				</div>
-
-				<!-- Description -->
-				<div class="space-y-1">
-					<label class="text-xs font-bold text-slate-700">
-						{t('description_visible_to_riders')}
-					</label>
-					<textarea
-						bind:value={form.description}
-						rows="2"
-						placeholder={t('short_description_for_drivers')}
-						class="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/20 resize-none"
-					></textarea>
-				</div>
-
-				<!-- Incentive Type & Period -->
-				<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-					<div class="space-y-1">
-						<label class="text-xs font-bold text-slate-700">
-							{t('incentive_type')} <span class="text-rose-500">*</span>
-						</label>
-						<select
-							bind:value={form.incentive_type}
-							class="w-full h-10 px-3 rounded-xl border border-slate-200 text-xs font-semibold bg-white focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/20"
-						>
-							{#each INCENTIVE_TYPES as it}
-								<option value={it.value}>{i18n.isBangla ? it.labelBn : it.labelEn}</option>
-							{/each}
-						</select>
-					</div>
-
-					<div class="space-y-1">
-						<label class="text-xs font-bold text-slate-700">
-							{t('recurrence_period')} <span class="text-rose-500">*</span>
-						</label>
-						<select
-							bind:value={form.period}
-							class="w-full h-10 px-3 rounded-xl border border-slate-200 text-xs font-semibold bg-white focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/20"
-						>
-							<option value="daily">{t('daily_resets_midnight')}</option>
-							<option value="weekly">{t('weekly_resets_sunday')}</option>
-							<option value="monthly">{t('monthly')}</option>
-						</select>
-					</div>
-				</div>
-
-				<!-- Target Value & Bonus Amount -->
-				<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-					<div class="space-y-1">
-						<label class="text-xs font-bold text-slate-700">
-							{t('target_goal')} <span class="text-rose-500">*</span>
-						</label>
-						<div class="relative">
-							<Input
-								type="number"
-								min="1"
-								bind:value={form.target_value}
-								class="rounded-xl h-10 text-xs font-mono font-bold pr-16"
-							/>
-							<span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-medium text-slate-400">
-								{form.incentive_type === 'earnings_target' ? country.currencyCode : (t('jobs'))}
-							</span>
-						</div>
-					</div>
-
-					<div class="space-y-1">
-						<label class="text-xs font-bold text-slate-700">
-							{t('bonus_amount_bdt')} <span class="text-rose-500">*</span>
-						</label>
-						<div class="relative">
-							<Input
-								type="number"
-								min="10"
-								step="10"
-								bind:value={form.bonus_taka}
-								class="rounded-xl h-10 text-xs font-mono font-bold pl-8 text-emerald-600"
-							/>
-							<span class="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-emerald-600">{country.currencySymbol}</span>
-						</div>
-					</div>
-				</div>
-
-				<!-- Peak Hour Window (Conditional) -->
-				{#if form.incentive_type === 'peak_hour'}
-					<div class="p-3.5 bg-amber-50/60 rounded-2xl border border-amber-200/80 space-y-3">
-						<div class="flex items-center gap-1.5 text-xs font-bold text-amber-800">
-							<Clock class="w-4 h-4 text-amber-600" />
-							<span>{t('peak_hour_window_24h_format')}</span>
-						</div>
-						<div class="grid grid-cols-2 gap-3">
-							<div class="space-y-1">
-								<label class="text-[11px] font-bold text-slate-600">
-									{t('start_hour')}
-								</label>
-								<Input
-									type="number"
-									min="0"
-									max="23"
-									bind:value={form.peak_start_hour}
-									class="rounded-xl h-9 text-xs font-mono bg-white"
-								/>
-								<span class="text-[10px] text-slate-400 font-mono">
-									= {formatHour(form.peak_start_hour)}
-								</span>
-							</div>
-							<div class="space-y-1">
-								<label class="text-[11px] font-bold text-slate-600">
-									{t('end_hour')}
-								</label>
-								<Input
-									type="number"
-									min="0"
-									max="23"
-									bind:value={form.peak_end_hour}
-									class="rounded-xl h-9 text-xs font-mono bg-white"
-								/>
-								<span class="text-[10px] text-slate-400 font-mono">
-									= {formatHour(form.peak_end_hour)}
-								</span>
-							</div>
-						</div>
-					</div>
-				{/if}
-
-				<!-- Validity Dates -->
-				<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-					<div class="space-y-1">
-						<label class="text-xs font-bold text-slate-700">
-							{t('comm_field_starts_at')}
-						</label>
-						<Input
-							type="date"
-							bind:value={form.starts_at}
-							class="rounded-xl h-10 text-xs"
-						/>
-					</div>
-
-					<div class="space-y-1">
-						<label class="text-xs font-bold text-slate-700">
-							{t('comm_field_ends_at')}
-						</label>
-						<Input
-							type="date"
-							bind:value={form.ends_at}
-							class="rounded-xl h-10 text-xs"
-						/>
-					</div>
-				</div>
-
-				<!-- Active Toggle Switch -->
-				<div class="flex items-center justify-between p-3.5 bg-slate-50 rounded-2xl border border-slate-200/80">
-					<div>
-						<span class="text-xs font-bold text-slate-800 block">
-							{t('activate_immediately')}
-						</span>
-						<span class="text-[11px] text-slate-400">
-							{t('live_to_all_eligible_drivers')}
-						</span>
-					</div>
-					<Switch bind:checked={form.is_active} />
-				</div>
-			</div>
-
-			<!-- Footer -->
-			<div class="px-6 py-4 bg-slate-50 border-t border-slate-200/80 flex items-center justify-end gap-2.5">
-				<Button
-					variant="outline"
-					onclick={() => (formModalOpen = false)}
-					disabled={saving}
-					class="rounded-xl text-xs font-bold h-10 px-4"
-				>
-					{t('cancel')}
-				</Button>
-
-				<Button
-					onclick={saveRule}
-					disabled={saving}
-					class="rounded-xl bg-[#5B4DFF] hover:bg-[#4838F5] text-white text-xs font-bold h-10 px-5 shadow-xs"
-				>
-					{#if saving}
-						<RefreshCw class="w-4 h-4 mr-2 animate-spin" />
-						<span>{t('saving')}</span>
-					{:else}
-						<Check class="w-4 h-4 mr-1.5" />
-						<span>{editingRule ? (t('update_incentive')) : (t('create_incentive'))}</span>
-					{/if}
-				</Button>
-			</div>
-		</div>
-	</div>
-{/if}
 
 <!-- ========================================================================= -->
 <!-- Participants Modal -->

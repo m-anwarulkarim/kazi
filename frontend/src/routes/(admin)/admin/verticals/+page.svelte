@@ -14,7 +14,6 @@
 	import VerticalIcon from '$lib/components/verticals/VerticalIcon.svelte';
 	import { toast } from 'svelte-sonner';
 	import { i18n, formatNumber, formatPrice, t } from '$lib/i18n/index.svelte.js';
-	import OfferFormModal from './_components/OfferFormModal.svelte';
 	import PrescriptionModal from './_components/PrescriptionModal.svelte';
 	import {
 		Sparkles,
@@ -178,9 +177,6 @@
 	let copiedCode = $state('');
 
 	// Modals state
-	let offerModalOpen = $state(false);
-	let editingOffer = $state<VerticalOffer | null>(null);
-	let savingOffer = $state(false);
 	let deleteTarget = $state<VerticalOffer | null>(null);
 	let deleting = $state(false);
 
@@ -384,40 +380,9 @@
 		searchTimer = setTimeout(onFilterReset, 300);
 	}
 
-	function openCreateModal() {
-		editingOffer = null;
-		offerModalOpen = true;
-	}
-
-	function openEditModal(offer: VerticalOffer) {
-		editingOffer = offer;
-		offerModalOpen = true;
-	}
-
-	async function handleSaveOffer(payload: Record<string, any>, editId?: string) {
-		savingOffer = true;
-		try {
-			const res = editId
-				? await api.put(`/admin/verticals/offers/${editId}`, payload)
-				: await api.post('/admin/verticals/offers', payload);
-			if (res.success) {
-				toast.success(
-					editId
-						? t('ui_offer_updated')
-						: t('ui_offer_created')
-				);
-				offerModalOpen = false;
-				editingOffer = null;
-				await loadAll();
-			} else {
-				toast.error(res.error || 'Save failed');
-			}
-		} catch (e: any) {
-			toast.error(e?.message || 'Save failed');
-		} finally {
-			savingOffer = false;
-		}
-	}
+	const newOfferHref = $derived(
+		filterVertical !== 'all' ? `/admin/verticals/new?vertical=${encodeURIComponent(filterVertical)}` : '/admin/verticals/new'
+	);
 
 	async function toggleOfferActive(offer: VerticalOffer) {
 		const next = !offer.is_active;
@@ -566,10 +531,12 @@
 				<RefreshCw class="w-3.5 h-3.5 mr-1.5 {loading ? 'animate-spin text-[#5B4DFF]' : ''}" />
 				{t('refresh')}
 			</Button>
-			<Button size="sm" onclick={openCreateModal} class="rounded-xl h-10 px-4 bg-[#5B4DFF] hover:bg-[#4b3df0] text-white text-xs font-bold cursor-pointer shadow-xs">
-				<Plus class="w-4 h-4 mr-1.5" />
-				{t('ui_add_service_offer')}
-			</Button>
+			<a href={newOfferHref}>
+				<Button size="sm" class="rounded-xl h-10 px-4 bg-[#5B4DFF] hover:bg-[#4b3df0] text-white text-xs font-bold cursor-pointer shadow-xs">
+					<Plus class="w-4 h-4 mr-1.5" />
+					{t('ui_add_service_offer')}
+				</Button>
+			</a>
 		</div>
 	</div>
 
@@ -790,10 +757,12 @@
 					<p class="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
 						{t('ui_add_your_first_verified_provider_offer_to_')}
 					</p>
-					<Button size="sm" onclick={openCreateModal} class="rounded-xl bg-[#5B4DFF] hover:bg-[#4838F5] text-white text-xs font-bold cursor-pointer">
-						<Plus class="w-3.5 h-3.5 mr-1.5" />
-						{t('ui_create_first_offer')}
-					</Button>
+					<a href={newOfferHref}>
+						<Button size="sm" class="rounded-xl bg-[#5B4DFF] hover:bg-[#4838F5] text-white text-xs font-bold cursor-pointer">
+							<Plus class="w-3.5 h-3.5 mr-1.5" />
+							{t('ui_create_first_offer')}
+						</Button>
+					</a>
 				</CardContent>
 			</Card>
 		{:else}
@@ -866,9 +835,11 @@
 								</button>
 
 								<div class="flex items-center gap-1.5">
-									<Button variant="outline" size="sm" onclick={() => openEditModal(offer)} class="h-8 rounded-lg text-xs font-bold cursor-pointer border-slate-200 dark:border-slate-700">
-										<Pencil class="w-3.5 h-3.5 mr-1" /> {t('co_edit')}
-									</Button>
+									<a href="/admin/verticals/{offer.id}/edit">
+										<Button variant="outline" size="sm" class="h-8 rounded-lg text-xs font-bold cursor-pointer border-slate-200 dark:border-slate-700">
+											<Pencil class="w-3.5 h-3.5 mr-1" /> {t('co_edit')}
+										</Button>
+									</a>
 									<Button variant="ghost" size="sm" onclick={() => (deleteTarget = offer)} class="h-8 rounded-lg text-xs font-bold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer" aria-label="Delete offer">
 										<Trash2 class="w-3.5 h-3.5" />
 									</Button>
@@ -1249,14 +1220,6 @@
 		</Card>
 	{/if}
 </div>
-
-<OfferFormModal
-	bind:open={offerModalOpen}
-	editing={editingOffer}
-	initialVertical={filterVertical !== 'all' ? filterVertical : 'home'}
-	saving={savingOffer}
-	onSave={handleSaveOffer}
-/>
 
 <PrescriptionModal bind:open={rxOpen} booking={rxBooking} saving={savingRx} onSave={handleSavePrescription} />
 

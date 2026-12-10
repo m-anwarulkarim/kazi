@@ -12,9 +12,12 @@
 	import { Switch } from '$lib/components/ui/switch/index.js';
 	import { i18n } from '$lib/i18n/index.svelte.js';
 	import { parseForm } from '$lib/validation/zod-form';
+	import SearchToolbar from '$lib/components/shared/SearchToolbar.svelte';
 	import type { AreaRow } from '../_lib/area';
 
 	const tr = (bn: string, en: string) => (i18n.isBangla ? bn : en);
+	let searchQuery = $state('');
+	const q = $derived(searchQuery.trim().toLowerCase());
 
 	interface Staff {
 		user_id: string;
@@ -38,6 +41,21 @@
 	let staff = $state<Staff[]>([]);
 	let zones = $state<AreaRow[]>([]);
 	let loading = $state(true);
+
+	const filteredStaff = $derived(
+		q.length === 0
+			? staff
+			: staff.filter(
+					(s) =>
+						(s.user_id ?? '').toLowerCase().includes(q) ||
+						(s.full_name ?? '').toLowerCase().includes(q) ||
+						(s.phone ?? '').toLowerCase().includes(q) ||
+						(s.email ?? '').toLowerCase().includes(q) ||
+						(s.access ?? '').toLowerCase().includes(q) ||
+						(s.active ? 'active' : 'off').includes(q) ||
+						(s.zone_ids ?? []).map(zoneName).join(' ').toLowerCase().includes(q)
+				)
+	);
 	let saving = $state(false);
 	let errors = $state<Record<string, string>>({});
 	let form = $state({ contact: '', access: 'read' as 'read' | 'write', active: true, zone_ids: [] as string[] });
@@ -97,6 +115,14 @@
 		{'A dispatcher sees only their zones (at /dispatcher) and can never reveal PIN/OTP codes or cancel a job.'}
 	</p>
 
+	<SearchToolbar
+		bind:value={searchQuery}
+		placeholder="Search dispatchers by name, phone, email, zone, or access..."
+		compact
+		resultCount={filteredStaff.length}
+		totalCount={staff.length}
+	/>
+
 	<div class="grid items-start gap-4 lg:grid-cols-5">
 		<Card.Root class="lg:col-span-2">
 			<Card.Header><Card.Title class="text-base">{'Add or change'}</Card.Title></Card.Header>
@@ -140,7 +166,7 @@
 			{#if loading}
 				<Loader2 class="mx-auto size-6 animate-spin text-muted-foreground" />
 			{:else}
-				{#each staff as s (s.user_id)}
+				{#each filteredStaff as s (s.user_id)}
 					<Card.Root>
 						<Card.Content class="flex flex-wrap items-center justify-between gap-3 p-4">
 							<div class="min-w-0">
@@ -156,7 +182,16 @@
 						</Card.Content>
 					</Card.Root>
 				{:else}
-					<p class="py-8 text-center text-sm text-muted-foreground">{'No dispatchers yet'}</p>
+					<div class="py-8 text-center space-y-2">
+						<p class="text-sm text-muted-foreground">
+							{q.length > 0 ? 'No matching dispatchers found' : 'No dispatchers yet'}
+						</p>
+						{#if q.length > 0}
+							<Button variant="outline" size="sm" onclick={() => (searchQuery = '')}>
+								Clear search
+							</Button>
+						{/if}
+					</div>
 				{/each}
 			{/if}
 		</div>

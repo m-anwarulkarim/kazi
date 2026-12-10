@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { t } from '$lib/i18n/index.svelte.js';
+  import SearchToolbar from '$lib/components/shared/SearchToolbar.svelte';
   import { api } from "$lib/api";
   import { Button } from "$lib/components/ui/button/index.js";
   import { Badge } from "$lib/components/ui/badge/index.js";
@@ -9,6 +10,19 @@
 
   let loading = $state(true);
   let reviews = $state<any[]>([]);
+  let searchQuery = $state('');
+
+  let filteredReviews = $derived.by(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return reviews;
+    return reviews.filter((r: any) =>
+      (r.user_name ?? '').toLowerCase().includes(q) ||
+      (r.comment ?? '').toLowerCase().includes(q) ||
+      (r.response_text ?? '').toLowerCase().includes(q) ||
+      (r.order_number ?? '').toLowerCase().includes(q) ||
+      String(r.rating ?? '').toLowerCase().includes(q)
+    );
+  });
   let replyingTo = $state<string | null>(null);
   let replyText = $state("");
   let submitting = $state(false);
@@ -117,15 +131,28 @@
     <Star class="w-8 h-8 text-[#5B4DFF]" />
   </div>
 
+  <SearchToolbar bind:value={searchQuery} placeholder={t('ui_search_reviews')} compact resultCount={filteredReviews.length} totalCount={reviews.length} />
+
   {#if loading}
     <div class="flex items-center justify-center py-20">
       <div
         class="w-8 h-8 border-4 border-[#5B4DFF] border-t-transparent rounded-full animate-spin"
       ></div>
     </div>
+  {:else if filteredReviews.length === 0}
+    <div class="rounded-2xl border border-dashed border-slate-300 p-12 text-center space-y-3">
+      <p class="text-sm text-slate-500">
+        {searchQuery.trim().length > 0 ? 'No customer reviews match your search.' : t('ui_no_reviews_yet')}
+      </p>
+      {#if searchQuery.trim().length > 0}
+        <Button variant="outline" size="sm" onclick={() => (searchQuery = '')} class="rounded-xl text-xs cursor-pointer">
+          Clear search
+        </Button>
+      {/if}
+    </div>
   {:else}
     <div class="space-y-3">
-      {#each reviews as review}
+      {#each filteredReviews as review}
         <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-3">
           <div class="flex items-start justify-between">
             <div>

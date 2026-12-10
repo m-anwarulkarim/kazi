@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import { page } from "$app/state";
   import { api } from "$lib/api";
   import { t } from "$lib/i18n/index.svelte.js";
   import { toast } from "svelte-sonner";
@@ -7,11 +8,14 @@
     SlidersHorizontal,
     Layers,
     Plus,
+    Pencil,
     Trash2,
     CheckCircle2,
     Circle,
     Loader2,
+    FolderPlus,
   } from "lucide-svelte";
+  import SearchToolbar from '$lib/components/shared/SearchToolbar.svelte';
 
   interface CatalogFilter {
     id: string;
@@ -51,21 +55,6 @@
   let filters = $state<CatalogFilter[]>([]);
   let unitGroups = $state<UnitGroup[]>([]);
 
-  // New filter form
-  let fLabel = $state("");
-  let fType = $state<"dietary" | "attribute" | "sort">("dietary");
-  let fTagValue = $state("");
-  let fSaving = $state(false);
-
-  // New unit group / unit forms
-  let gName = $state("");
-  let gSaving = $state(false);
-
-  let uGroupId = $state("");
-  let uCode = $state("");
-  let uLabel = $state("");
-  let uSaving = $state(false);
-
   async function loadAll() {
     loading = true;
     try {
@@ -76,35 +65,9 @@
       if (fRes.success && Array.isArray(fRes.data)) filters = fRes.data;
       if (uRes.success && Array.isArray(uRes.data)) {
         unitGroups = uRes.data;
-        if (!uGroupId && unitGroups.length > 0) uGroupId = unitGroups[0].id;
       }
     } finally {
       loading = false;
-    }
-  }
-
-  async function createFilter(e: SubmitEvent) {
-    e.preventDefault();
-    if (!fLabel.trim()) return;
-    fSaving = true;
-    try {
-      const res = await api.post<CatalogFilter>("/admin/catalog-meta/filters", {
-        label: fLabel.trim(),
-        label_bn: "",
-        filter_type: fType,
-        tag_value: fTagValue.trim(),
-        sort_order: (filters.length + 1) * 10,
-      });
-      if (res.success) {
-        toast.success(t('ui_filter_added'));
-        fLabel = "";
-        fTagValue = "";
-        await loadAll();
-      } else {
-        toast.error(res.error || "Failed to create filter");
-      }
-    } finally {
-      fSaving = false;
     }
   }
 
@@ -126,52 +89,6 @@
     }
   }
 
-  async function createUnitGroup(e: SubmitEvent) {
-    e.preventDefault();
-    if (!gName.trim()) return;
-    gSaving = true;
-    try {
-      const res = await api.post("/admin/catalog-meta/unit-groups", {
-        name: gName.trim(),
-        name_bn: "",
-        sort_order: (unitGroups.length + 1) * 10,
-      });
-      if (res.success) {
-        toast.success(t('ui_unit_group_created'));
-        gName = "";
-        await loadAll();
-      } else {
-        toast.error(res.error || "Failed");
-      }
-    } finally {
-      gSaving = false;
-    }
-  }
-
-  async function createUnit(e: SubmitEvent) {
-    e.preventDefault();
-    if (!uGroupId || !uCode.trim() || !uLabel.trim()) return;
-    uSaving = true;
-    try {
-      const res = await api.post("/admin/catalog-meta/units", {
-        group_id: uGroupId,
-        code: uCode.trim(),
-        label: uLabel.trim(),
-        label_bn: "",
-      });
-      if (res.success) {
-        toast.success(t('ui_unit_added'));
-        uCode = "";
-        uLabel = "";
-        await loadAll();
-      } else {
-        toast.error(res.error || "Failed");
-      }
-    } finally {
-      uSaving = false;
-    }
-  }
-
   async function deleteUnit(id: string) {
     const res = await api.delete(`/admin/catalog-meta/units/${id}`);
     if (res.success) {
@@ -180,7 +97,42 @@
     }
   }
 
-  onMount(loadAll);
+  async function deleteUnitGroup(id: string) {
+    if (!confirm("Delete this unit group and its units?")) return;
+    const res = await api.delete(`/admin/catalog-meta/unit-groups/${id}`);
+    if (res.success) {
+      await loadAll();
+      toast.success("Unit group deleted");
+    }
+  }
+
+  let searchQuery = $state('');
+  let filteredFilters = $derived.by(() => {
+    if (!searchQuery.trim()) return filters;
+    const q = searchQuery.toLowerCase();
+    return filters.filter((f) =>
+      (f.label ?? '').toLowerCase().includes(q) ||
+      (f.slug ?? '').toLowerCase().includes(q) ||
+      (f.filter_type ?? '').toLowerCase().includes(q) ||
+      (f.tag_value ?? '').toLowerCase().includes(q)
+    );
+  });
+  let filteredUnitGroups = $derived.by(() => {
+    if (!searchQuery.trim()) return unitGroups;
+    const q = searchQuery.toLowerCase();
+    return unitGroups.filter((g) =>
+      (g.name ?? '').toLowerCase().includes(q) ||
+      (g.slug ?? '').toLowerCase().includes(q) ||
+      (g.units ?? []).some((u) => (u.label ?? '').toLowerCase().includes(q) || (u.code ?? '').toLowerCase().includes(q))
+    );
+  });
+
+  onMount(() => {
+    const tabParam = page.url.searchParams.get("tab");
+    if (tabParam === "units") activeTab = "units";
+    else if (tabParam === "filters") activeTab = "filters";
+    void loadAll();
+  });
 </script>
 
 <svelte:head>
@@ -198,31 +150,66 @@
       </p>
     </div>
 
-    <div class="inline-flex p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
-      <button
-        type="button"
-        onclick={() => (activeTab = "filters")}
-        class="px-3.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 cursor-pointer {activeTab ===
-        'filters'
-          ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
-          : 'text-slate-600 dark:text-slate-300'}"
-      >
-        <SlidersHorizontal class="w-3.5 h-3.5" />
-        {t('ui_store_filters')} ({filters.length})
-      </button>
-      <button
-        type="button"
-        onclick={() => (activeTab = "units")}
-        class="px-3.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 cursor-pointer {activeTab ===
-        'units'
-          ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
-          : 'text-slate-600 dark:text-slate-300'}"
-      >
-        <Layers class="w-3.5 h-3.5" />
-        {t('ui_unit_groups')} ({unitGroups.length})
-      </button>
+    <div class="flex flex-wrap items-center gap-2">
+      <div class="inline-flex p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+        <button
+          type="button"
+          onclick={() => (activeTab = "filters")}
+          class="px-3.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 cursor-pointer {activeTab ===
+          'filters'
+            ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
+            : 'text-slate-600 dark:text-slate-300'}"
+        >
+          <SlidersHorizontal class="w-3.5 h-3.5" />
+          {t('ui_store_filters')} ({filters.length})
+        </button>
+        <button
+          type="button"
+          onclick={() => (activeTab = "units")}
+          class="px-3.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 cursor-pointer {activeTab ===
+          'units'
+            ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs'
+            : 'text-slate-600 dark:text-slate-300'}"
+        >
+          <Layers class="w-3.5 h-3.5" />
+          {t('ui_unit_groups')} ({unitGroups.length})
+        </button>
+      </div>
+
+      {#if activeTab === "filters"}
+        <a
+          href="/admin/catalog/filters-units/new?type=filter"
+          class="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#5B4DFF] px-3.5 text-xs font-bold text-white shadow-sm shadow-[#5B4DFF]/25 hover:bg-[#4838F5] transition-colors"
+        >
+          <Plus class="w-3.5 h-3.5" />
+          <span>Add Filter</span>
+        </a>
+      {:else}
+        <a
+          href="/admin/catalog/filters-units/new?type=unit-group"
+          class="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+        >
+          <FolderPlus class="w-3.5 h-3.5" />
+          <span>Add Group</span>
+        </a>
+        <a
+          href="/admin/catalog/filters-units/new?type=unit"
+          class="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#5B4DFF] px-3.5 text-xs font-bold text-white shadow-sm shadow-[#5B4DFF]/25 hover:bg-[#4838F5] transition-colors"
+        >
+          <Plus class="w-3.5 h-3.5" />
+          <span>Add Unit</span>
+        </a>
+      {/if}
     </div>
   </div>
+
+  <SearchToolbar
+    bind:value={searchQuery}
+    placeholder="Search filters and units..."
+    compact
+    resultCount={activeTab === 'filters' ? filteredFilters.length : filteredUnitGroups.length}
+    totalCount={activeTab === 'filters' ? filters.length : unitGroups.length}
+  />
 
   {#if loading}
     <div class="py-16 flex items-center justify-center text-slate-400 gap-2 text-xs font-bold">
@@ -230,70 +217,17 @@
       {t('loading')}
     </div>
   {:else if activeTab === "filters"}
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-      <!-- Add Filter Form -->
-      <form
-        onsubmit={createFilter}
-        class="lg:col-span-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 space-y-3 h-fit"
-      >
-        <h2 class="text-sm font-black text-slate-900 dark:text-white">
-          {t('ui_add_new_filter')}
-        </h2>
-        <div class="space-y-1">
-          <label for="f-label" class="text-[11px] font-bold text-slate-600">Label</label>
-          <input
-            id="f-label"
-            type="text"
-            required
-            bind:value={fLabel}
-            placeholder="e.g. Halal, Kosher, Gluten-Free"
-            class="w-full h-9 px-3 rounded-xl text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
-          />
+    <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800">
+      {#if filteredFilters.length === 0}
+        <div class="py-14 text-center text-xs text-slate-400">
+          No filters found.
         </div>
-        <div class="grid grid-cols-2 gap-2">
-          <div class="space-y-1">
-            <label for="f-type" class="text-[11px] font-bold text-slate-600">Type</label>
-            <select
-              id="f-type"
-              bind:value={fType}
-              class="w-full h-9 px-2.5 rounded-xl text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
-            >
-              <option value="dietary">Dietary</option>
-              <option value="attribute">Attribute</option>
-              <option value="sort">Sort</option>
-            </select>
-          </div>
-          <div class="space-y-1">
-            <label for="f-tag" class="text-[11px] font-bold text-slate-600">Tag Value</label>
-            <input
-              id="f-tag"
-              type="text"
-              bind:value={fTagValue}
-              placeholder="halal / rating"
-              class="w-full h-9 px-3 rounded-xl text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
-            />
-          </div>
-        </div>
-        <button
-          type="submit"
-          disabled={fSaving}
-          class="w-full h-9 rounded-xl bg-slate-900 dark:bg-[#00EB79] text-white dark:text-[#04110D] text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer"
-        >
-          <Plus class="w-3.5 h-3.5" />
-          {t('ui_save_filter')}
-        </button>
-      </form>
-
-      <!-- Filters List -->
-      <div class="lg:col-span-8 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800">
-        {#each filters as f}
+      {:else}
+        {#each filteredFilters as f (f.id)}
           <div class="p-3.5 flex items-center justify-between gap-3">
             <div class="min-w-0">
               <p class="text-xs font-black text-slate-900 dark:text-white flex items-center gap-2">
                 <span>{f.label}</span>
-                {#if f.label_bn}
-                  <span class="text-slate-400 font-semibold">({f.label_bn})</span>
-                {/if}
                 <span class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[10px] font-bold uppercase text-slate-500">
                   {f.filter_type}
                 </span>
@@ -316,6 +250,14 @@
                   <Circle class="w-3.5 h-3.5" /> Hidden
                 {/if}
               </button>
+              <a
+                href={`/admin/catalog/filters-units/${encodeURIComponent(f.id)}/edit?type=filter`}
+                class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                aria-label="Edit filter"
+                title="Edit filter"
+              >
+                <Pencil class="w-3.5 h-3.5" />
+              </a>
               <button
                 type="button"
                 onclick={() => deleteFilter(f.id)}
@@ -327,98 +269,57 @@
             </div>
           </div>
         {/each}
-      </div>
+      {/if}
     </div>
   {:else}
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-      <!-- Add Group & Unit Forms -->
-      <div class="lg:col-span-4 space-y-4">
-        <form
-          onsubmit={createUnitGroup}
-          class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 space-y-3"
-        >
-          <h2 class="text-sm font-black text-slate-900 dark:text-white">
-            {t('ui_add_unit_group')}
-          </h2>
-          <input
-            type="text"
-            required
-            bind:value={gName}
-            placeholder="Group Name (e.g. Weight, Meal & Set)"
-            class="w-full h-9 px-3 rounded-xl text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
-          />
-          <button
-            type="submit"
-            disabled={gSaving}
-            class="w-full h-9 rounded-xl bg-slate-900 dark:bg-[#00EB79] text-white dark:text-[#04110D] text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer"
-          >
-            <Plus class="w-3.5 h-3.5" />
-            {t('ui_create_group')}
-          </button>
-        </form>
-
-        <form
-          onsubmit={createUnit}
-          class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 space-y-3"
-        >
-          <h2 class="text-sm font-black text-slate-900 dark:text-white">
-            {t('ui_add_sub_unit')}
-          </h2>
-          <select
-            bind:value={uGroupId}
-            class="w-full h-9 px-3 rounded-xl text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
-          >
-            {#each unitGroups as g}
-              <option value={g.id}>{g.name}</option>
-            {/each}
-          </select>
-          <div class="grid grid-cols-2 gap-2">
-            <input
-              type="text"
-              required
-              bind:value={uCode}
-              placeholder="Code (g, kg, pcs)"
-              class="w-full h-9 px-3 rounded-xl text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
-            />
-            <input
-              type="text"
-              required
-              bind:value={uLabel}
-              placeholder="Label (Gram)"
-              class="w-full h-9 px-3 rounded-xl text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
-            />
-          </div>
-          <button
-            type="submit"
-            disabled={uSaving}
-            class="w-full h-9 rounded-xl bg-emerald-600 text-white text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer"
-          >
-            <Plus class="w-3.5 h-3.5" />
-            {t('ui_add_unit')}
-          </button>
-        </form>
+    {#if filteredUnitGroups.length === 0}
+      <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 py-14 text-center text-xs text-slate-400">
+        No unit groups found.
       </div>
-
-      <!-- Unit Groups Grid -->
-      <div class="lg:col-span-8 grid grid-cols-1 sm:grid-cols-2 gap-4">
-        {#each unitGroups as g}
+    {:else}
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        {#each filteredUnitGroups as g (g.id)}
           <div class="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 space-y-3">
-            <div class="flex items-center justify-between">
-              <div>
-                <h3 class="text-sm font-black text-slate-900 dark:text-white">{g.name}</h3>
-                {#if g.name_bn}
-                  <p class="text-[11px] text-slate-400">{g.name_bn}</p>
-                {/if}
+            <div class="flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <h3 class="text-sm font-black text-slate-900 dark:text-white truncate">{g.name}</h3>
+                <p class="text-[10px] font-mono text-slate-400">{g.slug}</p>
               </div>
-              <span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-500">
-                {g.units?.length || 0} units
-              </span>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-500">
+                  {g.units?.length || 0} units
+                </span>
+                <a
+                  href={`/admin/catalog/filters-units/new?type=unit&group_id=${encodeURIComponent(g.id)}`}
+                  class="p-1 rounded-lg text-slate-400 hover:text-[#5B4DFF] hover:bg-indigo-50 dark:hover:bg-indigo-950/40"
+                  title="Add unit to this group"
+                  aria-label="Add unit to this group"
+                >
+                  <Plus class="w-3.5 h-3.5" />
+                </a>
+                <button
+                  type="button"
+                  onclick={() => deleteUnitGroup(g.id)}
+                  class="p-1 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer"
+                  aria-label="Delete unit group"
+                >
+                  <Trash2 class="w-3.5 h-3.5" />
+                </button>
+              </div>
             </div>
             <div class="flex flex-wrap gap-1.5">
-              {#each g.units || [] as u}
+              {#each g.units || [] as u (u.id)}
                 <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200">
                   <span>{u.label}</span>
                   <code class="text-[10px] text-slate-400">({u.code})</code>
+                  <a
+                    href={`/admin/catalog/filters-units/${encodeURIComponent(u.id)}/edit?type=unit`}
+                    class="text-slate-400 hover:text-slate-700"
+                    aria-label="Edit unit"
+                    title="Edit unit"
+                  >
+                    <Pencil class="w-3 h-3" />
+                  </a>
                   <button
                     type="button"
                     onclick={() => deleteUnit(u.id)}
@@ -433,6 +334,6 @@
           </div>
         {/each}
       </div>
-    </div>
+    {/if}
   {/if}
 </div>

@@ -10,6 +10,7 @@
 	import * as Tabs from '$lib/components/ui/tabs/index.js';
 	import * as Dialog from '$lib/components/ui/dialog/index.js';
 	import { Check, X, Inbox, Loader2, ArrowRight, Store, Phone } from 'lucide-svelte';
+	import SearchToolbar from '$lib/components/shared/SearchToolbar.svelte';
 
 	interface ChangeRequest {
 		id: string;
@@ -67,6 +68,19 @@
 	let suspending = $state<ChangeRequest | null>(null);
 	let suspendOpen = $state(false);
 	let suspendReason = $state('');
+	let searchQuery = $state('');
+	let filteredItems = $derived.by(() => {
+		const q = searchQuery.trim().toLowerCase();
+		if (!q) return items;
+		return items.filter((r) =>
+			(r.business_name ?? '').toLowerCase().includes(q) ||
+			(r.applicant_name ?? '').toLowerCase().includes(q) ||
+			(r.applicant_phone ?? '').toLowerCase().includes(q) ||
+			(r.request_type ?? '').toLowerCase().includes(q) ||
+			(r.id ?? '').toLowerCase().includes(q) ||
+			(r.status ?? '').toLowerCase().includes(q)
+		);
+	});
 
 	const label = (k: string) => (FIELD_LABELS[k] ? FIELD_LABELS[k][isBn ? 1 : 0] : k);
 	// latitude + longitude are shown together as one "Location" line.
@@ -174,15 +188,23 @@
 		</Tabs.List>
 	</Tabs.Root>
 
+	<SearchToolbar
+		bind:value={searchQuery}
+		placeholder="Search by business name, applicant..."
+		resultCount={filteredItems.length}
+		totalCount={items.length}
+	/>
+
 	{#if loading}
 		<div class="flex justify-center py-16"><Loader2 class="h-6 w-6 animate-spin text-muted-foreground" /></div>
-	{:else if items.length === 0}
+	{:else if filteredItems.length === 0}
 		<div class="flex flex-col items-center gap-2 py-16 text-muted-foreground">
-			<Inbox class="h-8 w-8" /><p class="text-sm">{t('ui_nothing_here')}</p>
+			<Inbox class="h-8 w-8" /><p class="text-sm">{searchQuery.trim() ? 'No requests match your search' : t('ui_nothing_here')}</p>
+			{#if searchQuery.trim()}<Button variant="outline" size="sm" onclick={() => (searchQuery = '')}>Clear search</Button>{/if}
 		</div>
 	{:else}
 		<div class="space-y-3">
-			{#each items as r (r.id)}
+			{#each filteredItems as r (r.id)}
 				<Card>
 					<CardContent class="space-y-3 p-4">
 						<div class="flex flex-wrap items-start justify-between gap-2">

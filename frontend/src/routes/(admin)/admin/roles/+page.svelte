@@ -12,7 +12,6 @@
 		Lock, Unlock, KeyRound, LogOut, Activity, AlertTriangle, Mail, Phone, Clock, Copy, MoreVertical
 	} from 'lucide-svelte';
 	import AdminDrawer from './_components/AdminDrawer.svelte';
-	import MenuAccessPicker from './_components/MenuAccessPicker.svelte';
 
 	interface AdminRole { id: string; name: string; display_name: string; description?: string; permissions: string[]; is_system: boolean }
 	interface AdminUser {
@@ -38,12 +37,15 @@
 	let roleFilter = $state('');
 
 	let drawerOpen = $state(false);
-	let showRoleForm = $state(false);
-	let editingRoleId = $state<string | null>(null);
-	let roleForm = $state({ name: '', display_name: '', description: '', permissions: [] as string[] });
 
-	// Open/close drawer via URL (?new=admin) — makes it shareable + back-button friendly
-	$effect(() => { drawerOpen = page.url.searchParams.get('new') === 'admin'; });
+	// Sync tab from URL query param (?tab=roles|admins|activity) and drawer (?new=admin)
+	$effect(() => {
+		const tParam = page.url.searchParams.get('tab');
+		if (tParam === 'admins' || tParam === 'roles' || tParam === 'activity') {
+			tab = tParam;
+		}
+		drawerOpen = page.url.searchParams.get('new') === 'admin';
+	});
 	function openCreate() { const u = new URL(page.url.href); u.searchParams.set('new', 'admin'); goto(u.pathname + u.search, { replace: false, reset: false }); }
 	function closeCreate() { const u = new URL(page.url.href); u.searchParams.delete('new'); goto(u.pathname + u.search, { replace: true, reset: false }); }
 
@@ -129,33 +131,6 @@
 			const res = await api.delete(`/admin/admins/${a.id}/sessions`);
 			if (res.success) toast.success('All sessions revoked'); else toast.error(res.error ?? 'Failed');
 		} catch (e) { toast.error(e instanceof Error ? e.message : 'Request failed'); }
-	}
-
-	// Role form helpers
-	function openRoleForm(r?: AdminRole) {
-		if (r) {
-			editingRoleId = r.id;
-			roleForm = { name: r.name, display_name: r.display_name, description: r.description ?? '', permissions: [...r.permissions] };
-		} else {
-			editingRoleId = null;
-			roleForm = { name: '', display_name: '', description: '', permissions: [] };
-		}
-		showRoleForm = true;
-	}
-
-	async function saveRole() {
-		try {
-			if (editingRoleId) {
-				await api.put(`/admin/roles/${editingRoleId}`, {
-					display_name: roleForm.display_name, description: roleForm.description, permissions: roleForm.permissions
-				});
-				toast.success('Role updated');
-			} else {
-				await api.post('/admin/roles', roleForm);
-				toast.success('Role created');
-			}
-			showRoleForm = false; await loadAll();
-		} catch (e) { toast.error(e instanceof Error ? e.message : 'Save failed'); }
 	}
 
 	async function deleteRole(r: AdminRole) {
@@ -282,7 +257,9 @@
 	{:else if tab === 'roles'}
 		<div class="flex items-center justify-between">
 			<p class="text-xs text-slate-500">{roles.length} role{roles.length === 1 ? '' : 's'} defined. System roles cannot be deleted.</p>
-			<Button onclick={() => openRoleForm()} class="h-9 cursor-pointer bg-slate-900 text-white"><Plus class="w-3.5 h-3.5 mr-1.5" /> New role</Button>
+			<a href="/admin/roles/new">
+				<Button class="h-9 cursor-pointer bg-slate-900 text-white"><Plus class="w-3.5 h-3.5 mr-1.5" /> New role</Button>
+			</a>
 		</div>
 
 		<div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
@@ -298,7 +275,7 @@
 							</div>
 							<div class="flex items-center gap-1 shrink-0">
 								{#if r.is_system}<Badge class="bg-slate-100 text-slate-600 text-[10px] font-bold">System</Badge>{/if}
-								<button type="button" onclick={() => openRoleForm(r)} class="p-1.5 rounded-lg hover:bg-slate-100 cursor-pointer" title="Edit"><Pencil class="w-3.5 h-3.5" /></button>
+								<a href="/admin/roles/{r.id}/edit" class="p-1.5 rounded-lg hover:bg-slate-100 cursor-pointer inline-flex items-center justify-center" title="Edit"><Pencil class="w-3.5 h-3.5" /></a>
 								{#if !r.is_system}<button type="button" onclick={() => deleteRole(r)} class="p-1.5 rounded-lg hover:bg-red-50 text-red-600 cursor-pointer" title="Delete"><Trash2 class="w-3.5 h-3.5" /></button>{/if}
 							</div>
 						</div>
@@ -339,39 +316,5 @@
 		{/if}
 	{/if}
 </div>
-
-<!-- Role form modal -->
-{#if showRoleForm}
-	<div class="fixed inset-0 bg-slate-900/50 z-50 flex items-center justify-center p-4" role="dialog">
-		<div class="bg-white dark:bg-slate-950 rounded-3xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
-			<div class="flex items-center justify-between p-4 border-b border-slate-200 dark:border-slate-800">
-				<h2 class="font-black text-base">{editingRoleId ? 'Edit role' : 'New role'}</h2>
-				<button type="button" onclick={() => (showRoleForm = false)} class="w-8 h-8 rounded-xl hover:bg-slate-100 flex items-center justify-center cursor-pointer" aria-label="Close">×</button>
-			</div>
-			<div class="p-4 space-y-3">
-				<label class="block">
-					<span class="text-xs font-bold text-slate-700 dark:text-slate-300">Slug (internal key)</span>
-					<input type="text" bind:value={roleForm.name} disabled={!!editingRoleId} placeholder="finance_manager" class="mt-1 w-full px-3 py-2 text-sm rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 disabled:opacity-50" />
-				</label>
-				<label class="block">
-					<span class="text-xs font-bold text-slate-700 dark:text-slate-300">Display name</span>
-					<input type="text" bind:value={roleForm.display_name} placeholder="Finance Manager" class="mt-1 w-full px-3 py-2 text-sm rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700" />
-				</label>
-				<label class="block">
-					<span class="text-xs font-bold text-slate-700 dark:text-slate-300">Description (optional)</span>
-					<textarea bind:value={roleForm.description} rows="2" class="mt-1 w-full px-3 py-2 text-sm rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700"></textarea>
-				</label>
-				<div>
-					<p class="text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">Permissions</p>
-					<MenuAccessPicker bind:selected={roleForm.permissions} onchange={(n) => (roleForm.permissions = n)} />
-				</div>
-			</div>
-			<div class="flex items-center justify-end gap-2 p-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950">
-				<Button variant="outline" onclick={() => (showRoleForm = false)} class="cursor-pointer">Cancel</Button>
-				<Button onclick={saveRole} class="bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer">Save role</Button>
-			</div>
-		</div>
-	</div>
-{/if}
 
 <AdminDrawer open={drawerOpen} {roles} onclose={closeCreate} oncreated={loadAll} />

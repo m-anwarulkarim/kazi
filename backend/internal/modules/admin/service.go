@@ -11,6 +11,7 @@ import (
 	"github.com/kazi/delivery-platform/internal/email"
 	"github.com/kazi/delivery-platform/internal/middleware"
 	"github.com/kazi/delivery-platform/internal/models"
+	"github.com/kazi/delivery-platform/internal/shared/localize"
 	"github.com/redis/go-redis/v9"
 	"gorm.io/gorm"
 )
@@ -495,10 +496,23 @@ func (s *adminService) GetProductByID(ctx context.Context, id uuid.UUID) (*model
 }
 
 func (s *adminService) CreateProduct(ctx context.Context, req *ProductFormInput) (*models.Product, error) {
+	name := strings.TrimSpace(req.Name)
+	desc := strings.TrimSpace(req.Description)
+	nameBn := localize.ResolveBnField(name, req.NameBn, "", false)
+	descBn := localize.ResolveBnField(desc, req.DescriptionBn, "", false)
+	translations := localize.MergeTranslation(nil, map[string]string{
+		"name":        name,
+		"description": desc,
+	}, req.Translations)
+
 	item := &models.Product{
 		MerchantID:    req.MerchantID,
 		CategoryID:    req.CategoryID,
-		Name:          req.Name,
+		Name:          name,
+		NameBn:        nullIfEmptyString(nameBn),
+		Description:   nullIfEmptyString(desc),
+		DescriptionBn: nullIfEmptyString(descBn),
+		Translations:  models.JSON(translations),
 		Price:         ToPaisa(req.BasePrice),
 		IsAvailable:   req.IsAvailable,
 		IsFeatured:    req.IsFeatured,
@@ -507,17 +521,8 @@ func (s *adminService) CreateProduct(ctx context.Context, req *ProductFormInput)
 		SortOrder:     req.SortOrder,
 		Status:        "active",
 	}
-	if req.NameBn != "" {
-		item.NameBn = &req.NameBn
-	}
 	if req.PrepTimeMin != nil && *req.PrepTimeMin > 0 {
 		item.PrepTimeMin = req.PrepTimeMin
-	}
-	if req.Description != "" {
-		item.Description = &req.Description
-	}
-	if req.DescriptionBn != "" {
-		item.DescriptionBn = &req.DescriptionBn
 	}
 	if req.SKU != "" {
 		item.SKU = &req.SKU
@@ -619,14 +624,30 @@ func (s *adminService) UpdateProduct(ctx context.Context, id uuid.UUID, req *Pro
 	}
 	oldMerchantID := item.MerchantID
 
+	curNameBn := ""
+	if item.NameBn != nil {
+		curNameBn = *item.NameBn
+	}
+	curDescBn := ""
+	if item.DescriptionBn != nil {
+		curDescBn = *item.DescriptionBn
+	}
+	name := strings.TrimSpace(req.Name)
+	desc := strings.TrimSpace(req.Description)
+	nameBn := localize.ResolveBnField(name, req.NameBn, curNameBn, true)
+	descBn := localize.ResolveBnField(desc, req.DescriptionBn, curDescBn, true)
+	translations := localize.MergeTranslation([]byte(item.Translations), map[string]string{
+		"name":        name,
+		"description": desc,
+	}, req.Translations)
+
 	item.MerchantID = req.MerchantID
 	item.CategoryID = req.CategoryID
-	item.Name = strings.TrimSpace(req.Name)
-	if trimmed := strings.TrimSpace(req.NameBn); trimmed != "" {
-		item.NameBn = &trimmed
-	} else {
-		item.NameBn = nil
-	}
+	item.Name = name
+	item.NameBn = nullIfEmptyString(nameBn)
+	item.Description = nullIfEmptyString(desc)
+	item.DescriptionBn = nullIfEmptyString(descBn)
+	item.Translations = models.JSON(translations)
 	item.Price = ToPaisa(req.BasePrice)
 	if req.Currency != "" {
 		item.Currency = strings.ToUpper(strings.TrimSpace(req.Currency))
@@ -641,16 +662,6 @@ func (s *adminService) UpdateProduct(ctx context.Context, id uuid.UUID, req *Pro
 		item.PrepTimeMin = req.PrepTimeMin
 	}
 
-	if trimmed := strings.TrimSpace(req.Description); trimmed != "" {
-		item.Description = &trimmed
-	} else {
-		item.Description = nil
-	}
-	if trimmed := strings.TrimSpace(req.DescriptionBn); trimmed != "" {
-		item.DescriptionBn = &trimmed
-	} else {
-		item.DescriptionBn = nil
-	}
 	if trimmed := strings.TrimSpace(req.SKU); trimmed != "" {
 		item.SKU = &trimmed
 	} else {
@@ -1002,19 +1013,21 @@ func (s *adminService) GetCategoryByID(ctx context.Context, id uuid.UUID) (*mode
 }
 
 func (s *adminService) CreateCategory(ctx context.Context, req *CategoryFormInput) (*models.ProductCategory, error) {
+	name := strings.TrimSpace(req.Name)
+	nameBn := localize.ResolveBnField(name, req.NameBn, "", false)
+	translations := localize.MergeTranslation(nil, map[string]string{"name": name}, req.Translations)
+
 	cat := &models.ProductCategory{
 		MerchantID:    req.MerchantID,
-		Name:          strings.TrimSpace(req.Name),
+		Name:          name,
+		NameBn:        nullIfEmptyString(nameBn),
+		Translations:  models.JSON(translations),
 		SortOrder:     req.SortOrder,
 		IsActive:      req.IsActive,
 		CreatedByRole: "admin",
 	}
 	if req.ParentID != nil && *req.ParentID != uuid.Nil {
 		cat.ParentID = req.ParentID
-	}
-	if strings.TrimSpace(req.NameBn) != "" {
-		nb := strings.TrimSpace(req.NameBn)
-		cat.NameBn = &nb
 	}
 	if strings.TrimSpace(req.Slug) != "" {
 		sl := strings.TrimSpace(req.Slug)
@@ -1050,13 +1063,17 @@ func (s *adminService) UpdateCategory(ctx context.Context, id uuid.UUID, req *Ca
 	}
 	oldMerchantID := cat.MerchantID
 
-	cat.Name = strings.TrimSpace(req.Name)
-	if strings.TrimSpace(req.NameBn) != "" {
-		nb := strings.TrimSpace(req.NameBn)
-		cat.NameBn = &nb
-	} else {
-		cat.NameBn = nil
+	curNameBn := ""
+	if cat.NameBn != nil {
+		curNameBn = *cat.NameBn
 	}
+	name := strings.TrimSpace(req.Name)
+	nameBn := localize.ResolveBnField(name, req.NameBn, curNameBn, true)
+	translations := localize.MergeTranslation([]byte(cat.Translations), map[string]string{"name": name}, req.Translations)
+
+	cat.Name = name
+	cat.NameBn = nullIfEmptyString(nameBn)
+	cat.Translations = models.JSON(translations)
 	if strings.TrimSpace(req.Slug) != "" {
 		sl := strings.TrimSpace(req.Slug)
 		cat.Slug = &sl

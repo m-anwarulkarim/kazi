@@ -24,6 +24,7 @@
 		Loader2
 	} from 'lucide-svelte';
 	import { t, i18n, formatNumber, formatPrice } from '$lib/i18n/index.svelte.js';
+	import SearchToolbar from '$lib/components/shared/SearchToolbar.svelte';
 
 	type AdType = 'sponsored_search' | 'banner' | 'featured' | 'checkout';
 	type AdStatusFilter = 'all' | 'active' | 'paused' | 'exhausted' | 'completed';
@@ -76,6 +77,7 @@
 	let deleteTarget = $state<AdCampaign | null>(null);
 	let deleting = $state(false);
 	let statusFilter = $state<AdStatusFilter>('all');
+	let searchQuery = $state('');
 
 	let form = $state({
 		name: '',
@@ -121,8 +123,18 @@
 	});
 
 	let filteredAds = $derived.by(() => {
-		if (statusFilter === 'all') return ads;
-		return ads.filter((a) => a.status === statusFilter);
+		let result = statusFilter === 'all' ? ads : ads.filter((a) => a.status === statusFilter);
+		const q = searchQuery.trim().toLowerCase();
+		if (q) {
+			result = result.filter((a) =>
+				(a.name ?? '').toLowerCase().includes(q) ||
+				(a.type ?? '').toLowerCase().includes(q) ||
+				(placementLabel(a.type) ?? '').toLowerCase().includes(q) ||
+				(a.status ?? '').toLowerCase().includes(q) ||
+				(a.id ?? '').toLowerCase().includes(q)
+			);
+		}
+		return result;
 	});
 
 	let filterCounts = $derived.by(() => ({
@@ -611,6 +623,8 @@
 		{/each}
 	</div>
 
+	<SearchToolbar bind:value={searchQuery} placeholder={t('ui_search_campaigns')} compact resultCount={filteredAds.length} totalCount={ads.length} />
+
 	<!-- Campaign List -->
 	<div class="space-y-3">
 		{#if loading}
@@ -624,17 +638,31 @@
 					<div class="w-12 h-12 rounded-2xl bg-violet-50 mx-auto flex items-center justify-center">
 						<Megaphone class="w-6 h-6 text-[#5B4DFF]" />
 					</div>
-					<p class="text-sm text-slate-500">{t('mads_empty')}</p>
-					{#if statusFilter !== 'all'}
-						<Button
-							variant="outline"
-							size="sm"
-							onclick={() => (statusFilter = 'all')}
-							class="rounded-xl text-xs cursor-pointer"
-						>
-							{t('mads_filter_all')}
-						</Button>
-					{/if}
+					<p class="text-sm text-slate-500">
+						{searchQuery.trim().length > 0 ? 'No ad campaigns match your search.' : t('mads_empty')}
+					</p>
+					<div class="flex items-center justify-center gap-2 flex-wrap">
+						{#if searchQuery.trim().length > 0}
+							<Button
+								variant="outline"
+								size="sm"
+								onclick={() => (searchQuery = '')}
+								class="rounded-xl text-xs cursor-pointer"
+							>
+								Clear search
+							</Button>
+						{/if}
+						{#if statusFilter !== 'all'}
+							<Button
+								variant="outline"
+								size="sm"
+								onclick={() => (statusFilter = 'all')}
+								class="rounded-xl text-xs cursor-pointer"
+							>
+								{t('mads_filter_all')}
+							</Button>
+						{/if}
+					</div>
 				</CardContent>
 			</Card>
 		{:else}

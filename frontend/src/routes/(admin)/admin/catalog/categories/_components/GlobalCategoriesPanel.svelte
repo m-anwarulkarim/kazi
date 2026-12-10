@@ -1,29 +1,22 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import { goto } from "$app/navigation";
   import { api } from "$lib/api";
   import { i18n, t } from "$lib/i18n/index.svelte.js";
   import { toast } from "svelte-sonner";
   import { Ban, CheckCircle2, FolderTree, Store, Lock, Globe, Layers } from "lucide-svelte";
   import * as AlertDialog from "$lib/components/ui/alert-dialog/index.js";
   import * as Tabs from "$lib/components/ui/tabs/index.js";
-  import * as Select from "$lib/components/ui/select/index.js";
-  import * as Field from "$lib/components/ui/field/index.js";
-  import { Switch } from "$lib/components/ui/switch/index.js";
   import CategoryKpiCards from "$lib/components/admin/category-tree/category-kpi-cards.svelte";
   import CategoryToolbar from "$lib/components/admin/category-tree/category-toolbar.svelte";
   import CategoryTreeTable from "$lib/components/admin/category-tree/category-tree-table.svelte";
-  import CategoryFormDialog from "$lib/components/admin/category-tree/category-form-dialog.svelte";
-  import { CATEGORY_FIELD_IDS, CATEGORY_FIELD_ORDER, categoryFormSchema } from "$lib/components/admin/category-tree/schema";
-  import { emptyCategoryForm, type CategoryFormValues, type KpiItem, type ParentOption, type StatusFilter } from "$lib/components/admin/category-tree/types";
-  import { collectParentIds, countNodes, descendantIds, filterTree, moveWithinSiblings, pathLabels } from "$lib/utils/category-tree";
-  import { firstInvalid, parseForm, type FormErrors } from "$lib/validation/zod-form";
+  import type { KpiItem, StatusFilter } from "$lib/components/admin/category-tree/types";
+  import { collectParentIds, countNodes, filterTree, moveWithinSiblings } from "$lib/utils/category-tree";
   import type { GlobalCategoryItem } from "../_lib/types";
-  import { country } from "$lib/stores/country.svelte";
 
   /**
    * The "Global" tab: the master category tree that stores are listed under. Any number of levels.
-   * Editing keeps every field the form does not show (colour, cover, description, featured, suggestions),
-   * and reordering uses the dedicated reorder call, so neither can wipe data or detach a sub-category.
+   * Create, Add Subcategory, and Edit navigate to dedicated pages under /admin/catalog/categories/global/.
    */
   let { total = $bindable(0) }: { total?: number } = $props();
 
@@ -51,22 +44,6 @@
   /** "all" or a vertical UUID / legacy vertical slug */
   let vertical = $state("all");
   let expanded = $state(new Set<string>());
-
-  // create / edit dialog
-  let dialogOpen = $state(false);
-  let mode = $state<"create" | "edit">("create");
-  let editing = $state<GlobalCategoryItem | null>(null);
-  let values = $state<CategoryFormValues>(emptyCategoryForm());
-  let formVertical = $state("food");
-  let formVerticalId = $state("");
-  let formServiceId = $state("");
-  let formAllowSubs = $state(true);
-  let formLockedByAdmin = $state(true);
-  /** "global" = visible in every country; "country" requires formCountryId to be set. */
-  let formScope = $state<"global" | "country">("global");
-  let formCountryId = $state("");
-  let errors = $state<FormErrors>({});
-  let saving = $state(false);
 
   // delete confirmation
   let deleteTarget = $state<GlobalCategoryItem | null>(null);
@@ -164,144 +141,12 @@
     { key: "stores", label: t('ui_linked_stores'), value: linkedStores, tone: "sky", icon: Store },
   ]);
 
-  // ── parent picker: every category except the one being edited and everything under it ──
-  const parentOptions = $derived.by<ParentOption[]>(() => {
-    const blocked = descendantIds(editing ? findNode(editing.id) : undefined);
-    const labels = pathLabels(items, (n) => n.name);
-    const out: ParentOption[] = [];
-    const walk = (list: GlobalCategoryItem[]) => {
-      for (const n of list) {
-        if (blocked.has(n.id)) continue;
-        out.push({ id: n.id, label: labels.get(n.id) ?? n.name });
-        walk(n.children ?? []);
-      }
-    };
-    walk(items);
-    return out;
-  });
-
-  const parentNode = $derived(values.parent_id ? findNode(values.parent_id) : undefined);
-  const selectedVerticalObj = $derived(verticalsTree.find((v) => v.id === (parentNode?.vertical_id || formVerticalId)) ?? null);
-  const availableServices = $derived(selectedVerticalObj?.services ?? []);
-  const effectiveVertical = $derived(
-    parentNode?.vertical || (selectedVerticalObj ? mapVerticalSlugToLegacy(selectedVerticalObj.slug) : formVertical)
-  );
-
-  function nextOrder(parent?: GlobalCategoryItem): number {
-    const siblings = parent ? (parent.children ?? []) : items.filter((n) => matchesVerticalTab(n, vertical));
-    return siblings.reduce((max, s) => Math.max(max, s.sort_order ?? 0), 0) + 1;
+  function openCreateSubcategory(parent: GlobalCategoryItem) {
+    void goto(`/admin/catalog/categories/global/new?parent_id=${encodeURIComponent(parent.id)}`);
   }
 
-  /** open the form; with a parent it creates a sub-category under it, at any depth */
-  export function openCreate(parent?: GlobalCategoryItem) {
-    const real = parent ? findNode(parent.id) : undefined;
-    mode = "create";
-    editing = null;
-    errors = {};
-    values = { ...emptyCategoryForm(), parent_id: real?.id ?? "", sort_order: nextOrder(real) };
-    formVerticalId = real?.vertical_id || (vertical !== "all" && verticalsTree.some((v) => v.id === vertical) ? vertical : (verticalsTree[0]?.id ?? ""));
-    formServiceId = real?.service_id || "";
-    formVertical = real?.vertical || (selectedVerticalObj ? mapVerticalSlugToLegacy(selectedVerticalObj.slug) : "food");
-    formAllowSubs = real?.allow_merchant_subcategories ?? true;
-    formLockedByAdmin = real?.is_locked_by_admin ?? true;
-    // Default to the admin's active country so a category never saves with an ambiguous scope
-    // while browsing "All Countries"; the admin can still switch to Global explicitly below.
-    if (!country.isGlobalView && country.current) {
-      formScope = "country";
-      formCountryId = country.current.id;
-    } else {
-      formScope = "global";
-      formCountryId = "";
-    }
-    dialogOpen = true;
-  }
-
-  function openEdit(node: GlobalCategoryItem) {
-    const real = findNode(node.id) ?? node;
-    mode = "edit";
-    editing = real;
-    errors = {};
-    values = {
-      name: real.name,
-      name_bn: real.name_bn || "",
-      slug: real.slug || "",
-      icon_url: real.icon_url || "",
-      parent_id: real.parent_id || "",
-      sort_order: real.sort_order ?? 0,
-      is_active: real.is_active,
-    };
-    formVertical = real.vertical || "food";
-    formVerticalId = real.vertical_id || "";
-    formServiceId = real.service_id || "";
-    formAllowSubs = real.allow_merchant_subcategories ?? true;
-    formLockedByAdmin = real.is_locked_by_admin ?? true;
-    if (real.country_id) {
-      formScope = "country";
-      formCountryId = real.country_id;
-    } else {
-      formScope = "global";
-      formCountryId = "";
-    }
-    dialogOpen = true;
-  }
-
-  async function save() {
-    const parsed = parseForm(categoryFormSchema(isBn), { ...values, sort_order: Number(values.sort_order) });
-    errors = parsed.errors;
-    if (!parsed.ok) {
-      const first = firstInvalid([...CATEGORY_FIELD_ORDER], parsed.errors);
-      if (first) document.getElementById(CATEGORY_FIELD_IDS[first])?.focus();
-      return;
-    }
-    if (formScope === "country" && !formCountryId) {
-      toast.error(t('ui_pick_a_country_or_choose_global') || "Pick a country, or choose Global.");
-      return;
-    }
-    const d = parsed.data;
-    const effectiveVertId = parentNode?.vertical_id || formVerticalId || null;
-    const effectiveSvcId = parentNode?.service_id || formServiceId || null;
-    const payload = {
-      // everything the form does not show is sent back as it was, so editing can never wipe it
-      cover_url: editing?.cover_url ?? "",
-      description: editing?.description ?? "",
-      description_bn: editing?.description_bn ?? "",
-      color_hex: editing?.color_hex ?? "",
-      is_featured: editing?.is_featured ?? false,
-      name: d.name,
-      name_bn: d.name_bn,
-      slug: d.slug,
-      icon_url: d.icon_url,
-      sort_order: d.sort_order,
-      is_active: d.is_active,
-      parent_id: d.parent_id || null,
-      vertical: effectiveVertical,
-      vertical_id: effectiveVertId,
-      service_id: effectiveSvcId,
-      allow_merchant_subcategories: formAllowSubs,
-      is_locked_by_admin: formLockedByAdmin,
-      scope: formScope,
-      country_id: formScope === "country" ? formCountryId : null,
-    };
-
-    saving = true;
-    try {
-      const res =
-        mode === "create"
-          ? await api.post<GlobalCategoryItem>("/admin/catalog/global-categories", payload)
-          : await api.put<GlobalCategoryItem>(`/admin/catalog/global-categories/${editing!.id}`, payload);
-      if (!res.success) {
-        toast.error(res.error || res.message || (t('ui_could_not_save')));
-        return;
-      }
-      if (d.parent_id) expanded = new Set([...expanded, d.parent_id]);
-      toast.success(mode === "create" ? (t('ui_category_created')) : t('ui_category_updated'));
-      dialogOpen = false;
-      await load();
-    } catch (e) {
-      toast.error(e instanceof Error && e.message ? e.message : t('ui_could_not_save'));
-    } finally {
-      saving = false;
-    }
+  function openEditCategory(node: GlobalCategoryItem) {
+    void goto(`/admin/catalog/categories/global/${encodeURIComponent(node.id)}/edit`);
   }
 
   async function toggle(node: GlobalCategoryItem) {
@@ -367,13 +212,6 @@
       deleting = false;
     }
   }
-
-  const verticalLabel = $derived(selectedVerticalObj?.name ?? "Select Vertical");
-  const serviceLabel = $derived(
-    formServiceId
-      ? (availableServices.find((s) => s.id === formServiceId)?.name ?? "All services in vertical")
-      : "All services in vertical"
-  );
 </script>
 
 <div class="space-y-5">
@@ -408,8 +246,8 @@
     canReorder={query.length === 0 && status === "all"}
     {isBn}
     metaHeader="Scope & Auto-Sync"
-    onadd={openCreate}
-    onedit={openEdit}
+    onadd={openCreateSubcategory}
+    onedit={openEditCategory}
     ondelete={(n) => (deleteTarget = n)}
     ontoggle={toggle}
     onmove={move}
@@ -451,125 +289,6 @@
     {/snippet}
   </CategoryTreeTable>
 </div>
-
-<CategoryFormDialog
-  bind:open={dialogOpen}
-  {mode}
-  bind:values
-  {errors}
-  {parentOptions}
-  {saving}
-  {isBn}
-  entityLabel="Master Category"
-  onsubmit={save}
->
-  {#snippet extra()}
-    <Field.Field>
-      <Field.Label for="cat-vertical">Vertical (Auto-Sync Target)</Field.Label>
-      <Select.Root
-        type="single"
-        value={parentNode?.vertical_id || formVerticalId}
-        disabled={!!values.parent_id}
-        onValueChange={(v) => {
-          formVerticalId = v;
-          formServiceId = "";
-          const found = verticalsTree.find((x) => x.id === v);
-          if (found) formVertical = mapVerticalSlugToLegacy(found.slug);
-        }}
-      >
-        <Select.Trigger id="cat-vertical" class="w-full">{verticalLabel}</Select.Trigger>
-        <Select.Content>
-          {#each verticalsTree as v (v.id)}
-            <Select.Item value={v.id} label={v.name}>{v.name}</Select.Item>
-          {/each}
-        </Select.Content>
-      </Select.Root>
-      {#if values.parent_id}
-        <Field.Description>{t('ui_a_sub_category_always_stays_in_its_parent_')}</Field.Description>
-      {/if}
-    </Field.Field>
-
-    {#if availableServices.length > 0}
-      <Field.Field>
-        <Field.Label for="cat-service">Specific Service (Optional)</Field.Label>
-        <Select.Root
-          type="single"
-          value={parentNode?.service_id || formServiceId || "__all__"}
-          disabled={!!values.parent_id}
-          onValueChange={(v) => (formServiceId = v === "__all__" ? "" : v)}
-        >
-          <Select.Trigger id="cat-service" class="w-full">{serviceLabel}</Select.Trigger>
-          <Select.Content>
-            <Select.Item value="__all__" label="All services in vertical">All services in vertical</Select.Item>
-            {#each availableServices as s (s.id)}
-              <Select.Item value={s.id} label={s.name}>{s.name}</Select.Item>
-            {/each}
-          </Select.Content>
-        </Select.Root>
-        <Field.Description>
-          Leave as "All services in vertical" to sync to every store in this vertical, or target a single service (e.g. Grocery, Pharmacy).
-        </Field.Description>
-      </Field.Field>
-    {/if}
-
-    <Field.Field>
-      <Field.Label for="cat-scope">Country Scope</Field.Label>
-      <Select.Root
-        type="single"
-        value={formScope}
-        onValueChange={(v) => {
-          formScope = v as "global" | "country";
-          if (formScope === "global") formCountryId = "";
-          else if (!formCountryId && country.current) formCountryId = country.current.id;
-        }}
-      >
-        <Select.Trigger id="cat-scope" class="w-full">
-          {formScope === "global" ? "All Countries (Global)" : (country.countries.find((c) => c.id === formCountryId)?.name ?? "Pick a country")}
-        </Select.Trigger>
-        <Select.Content>
-          <Select.Item value="global" label="All Countries (Global)">All Countries (Global)</Select.Item>
-          <Select.Item value="country" label="Specific Country">Specific Country</Select.Item>
-        </Select.Content>
-      </Select.Root>
-      <Field.Description>
-        Global categories auto-sync to matching stores in every country; country-scoped ones only sync to stores in that country.
-      </Field.Description>
-    </Field.Field>
-
-    {#if formScope === "country"}
-      <Field.Field>
-        <Field.Label for="cat-country">Country</Field.Label>
-        <Select.Root type="single" value={formCountryId} onValueChange={(v) => (formCountryId = v)}>
-          <Select.Trigger id="cat-country" class="w-full">
-            {country.countries.find((c) => c.id === formCountryId)?.name ?? "Select a country"}
-          </Select.Trigger>
-          <Select.Content>
-            {#each country.countries as c (c.id)}
-              <Select.Item value={c.id} label={c.name}>{c.name} ({c.code})</Select.Item>
-            {/each}
-          </Select.Content>
-        </Select.Root>
-      </Field.Field>
-    {/if}
-
-    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-      <div class="flex items-center justify-between gap-2 rounded-xl border border-border bg-muted/40 px-3 py-2.5">
-        <div>
-          <p class="text-xs font-bold text-foreground">Allow Merchant Sub-Categories</p>
-          <p class="text-[11px] text-muted-foreground">Merchants can nest sub-categories here</p>
-        </div>
-        <Switch bind:checked={formAllowSubs} />
-      </div>
-      <div class="flex items-center justify-between gap-2 rounded-xl border border-border bg-muted/40 px-3 py-2.5">
-        <div>
-          <p class="text-xs font-bold text-foreground">Lock Master Category</p>
-          <p class="text-[11px] text-muted-foreground">Prevent merchants from renaming/deleting</p>
-        </div>
-        <Switch bind:checked={formLockedByAdmin} />
-      </div>
-    </div>
-  {/snippet}
-</CategoryFormDialog>
 
 <AlertDialog.Root open={deleteTarget !== null} onOpenChange={(o) => { if (!o && !deleting) deleteTarget = null; }}>
   <AlertDialog.Content>

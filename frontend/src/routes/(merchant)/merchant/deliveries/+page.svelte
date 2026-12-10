@@ -70,6 +70,7 @@
   } from "../_lib/places";
   import ConfirmDialog from "../_components/ConfirmDialog.svelte";
   import LiveIndicator from "../_components/LiveIndicator.svelte";
+  import SearchToolbar from "$lib/components/shared/SearchToolbar.svelte";
   import NearbyBanner from "./_components/NearbyBanner.svelte";
   import VehiclePicker from "./_components/VehiclePicker.svelte";
   import SchedulePicker from "./_components/SchedulePicker.svelte";
@@ -108,6 +109,7 @@
   let nearbyFailed = $state(false);
   let requests = $state<RiderRequest[]>([]);
   let statusFilter = $state<Filter>("all");
+  let searchQuery = $state("");
 
   // Remember each request's last status so we can tell the merchant when a rider gets confirmed.
   const prevStatus = new Map<string, string>();
@@ -319,11 +321,26 @@
     return out;
   });
 
-  const tabList = $derived(
+  const baseTabList = $derived(
     tab === "active"
       ? sorted.filter((r) => isActive(r.status))
       : filtered.filter((r) => !isActive(r.status)),
   );
+  const tabList = $derived.by(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return baseTabList;
+    return baseTabList.filter(
+      (r) =>
+        (r.tracking_code ?? "").toLowerCase().includes(q) ||
+        (r.receiver_name ?? "").toLowerCase().includes(q) ||
+        (r.receiver_phone ?? "").toLowerCase().includes(q) ||
+        (r.dropoff_address ?? "").toLowerCase().includes(q) ||
+        (r.driver_name ?? "").toLowerCase().includes(q) ||
+        (r.status ?? "").toLowerCase().includes(q) ||
+        (r.vehicle_type ?? "").toLowerCase().includes(q) ||
+        (r.id ?? "").toLowerCase().includes(q),
+    );
+  });
   const todayKey = new Date().toDateString();
   const isToday = (iso: string) => new Date(iso).toDateString() === todayKey;
   const waitingCount = $derived(requests.filter((r) => r.status === "placed").length);
@@ -1281,6 +1298,15 @@
               {/each}
             </div>
           {/if}
+          <div class="border-b px-4 py-3">
+            <SearchToolbar
+              bind:value={searchQuery}
+              placeholder="Search by tracking code, customer, phone, address, or driver..."
+              compact
+              resultCount={tabList.length}
+              totalCount={baseTabList.length}
+            />
+          </div>
           {#if tab === "active"}
             <div class="p-4 pb-0"><ActiveMap requests={tabList} storeLabel={"Where your active deliveries are going"} /></div>
           {/if}
@@ -1293,11 +1319,17 @@
             {:else if tabList.length === 0}
               <div class="space-y-2 py-12 text-center">
                 <Truck class="mx-auto h-9 w-9 text-muted-foreground/50" />
-                <p class="text-sm font-bold">
-                  {tab === "active" ? "No active deliveries" : "Nothing in your history yet"}
-                </p>
-                <p class="text-xs text-muted-foreground">{"Send your first delivery from the “New delivery” tab."}</p>
-                <Button size="sm" onclick={() => (tab = "new")} class="gap-1.5"><Send class="h-4 w-4" />{"New delivery"}</Button>
+                {#if searchQuery.trim().length > 0}
+                  <p class="text-sm font-bold">No deliveries match your search</p>
+                  <p class="text-xs text-muted-foreground">Try a different tracking code, customer name, phone number, or address.</p>
+                  <Button variant="outline" size="sm" onclick={() => (searchQuery = "")} class="cursor-pointer">Clear search</Button>
+                {:else}
+                  <p class="text-sm font-bold">
+                    {tab === "active" ? "No active deliveries" : "Nothing in your history yet"}
+                  </p>
+                  <p class="text-xs text-muted-foreground">{"Send your first delivery from the “New delivery” tab."}</p>
+                  <Button size="sm" onclick={() => (tab = "new")} class="gap-1.5"><Send class="h-4 w-4" />{"New delivery"}</Button>
+                {/if}
               </div>
             {:else}
               <ul class="space-y-3">

@@ -16,6 +16,7 @@ import (
 	"github.com/kazi/delivery-platform/internal/modules/finance"
 	"github.com/kazi/delivery-platform/internal/modules/notification"
 	"github.com/kazi/delivery-platform/internal/search"
+	"github.com/kazi/delivery-platform/internal/shared/localize"
 	"github.com/redis/go-redis/v9"
 	"gorm.io/gorm"
 )
@@ -683,20 +684,36 @@ func (s *restaurantService) CreateProduct(ctx context.Context, req *CreateProduc
 		}
 	}
 
+	name := strings.TrimSpace(req.Name)
+	desc := strings.TrimSpace(req.Description)
+	nameBn := localize.ResolveBnField(name, req.NameBn, "", false)
+	descBn := localize.ResolveBnField(desc, req.DescriptionBn, "", false)
+	translations := localize.MergeTranslation(nil, map[string]string{
+		"name":        name,
+		"description": desc,
+	}, req.Translations)
+
 	product := &models.Product{
-		MerchantID:  req.MerchantID,
-		CategoryID:  req.CategoryID,
-		ServiceID:   serviceID,
-		Name:        req.Name,
-		Price:       pricePaisa,
-		Currency:    currency,
-		TrackStock:  req.TrackStock,
-		IsAvailable: true,
-		Status:      "active",
-		SortOrder:   req.SortOrder,
+		MerchantID:   req.MerchantID,
+		CategoryID:   req.CategoryID,
+		ServiceID:    serviceID,
+		Name:         name,
+		Translations: models.JSON(translations),
+		Price:        pricePaisa,
+		Currency:     currency,
+		TrackStock:   req.TrackStock,
+		IsAvailable:  true,
+		Status:       "active",
+		SortOrder:    req.SortOrder,
 	}
-	if req.Description != "" {
-		product.Description = &req.Description
+	if nameBn != "" {
+		product.NameBn = &nameBn
+	}
+	if desc != "" {
+		product.Description = &desc
+	}
+	if descBn != "" {
+		product.DescriptionBn = &descBn
 	}
 	if sn := strings.TrimSpace(req.ShortName); sn != "" {
 		product.ShortName = &sn
@@ -786,17 +803,63 @@ func (s *restaurantService) UpdateProduct(ctx context.Context, merchantID, produ
 			}
 		}
 	}
-	if req.Name != nil && *req.Name != "" {
-		product.Name = *req.Name
-	}
-	if req.NameBn != nil {
-		product.NameBn = req.NameBn
+	transFields := map[string]string{}
+	if req.Name != nil && strings.TrimSpace(*req.Name) != "" {
+		name := strings.TrimSpace(*req.Name)
+		product.Name = name
+		transFields["name"] = name
+		explicitBn := ""
+		if req.NameBn != nil {
+			explicitBn = *req.NameBn
+		}
+		curBn := ""
+		if product.NameBn != nil {
+			curBn = *product.NameBn
+		}
+		resolvedBn := localize.ResolveBnField(name, explicitBn, curBn, true)
+		if resolvedBn != "" {
+			product.NameBn = &resolvedBn
+		} else {
+			product.NameBn = nil
+		}
+	} else if req.NameBn != nil {
+		if trimmed := strings.TrimSpace(*req.NameBn); trimmed != "" {
+			product.NameBn = &trimmed
+		} else {
+			product.NameBn = nil
+		}
 	}
 	if req.Description != nil {
-		product.Description = req.Description
+		desc := strings.TrimSpace(*req.Description)
+		if desc != "" {
+			product.Description = &desc
+			transFields["description"] = desc
+		} else {
+			product.Description = nil
+		}
+		explicitBn := ""
+		if req.DescriptionBn != nil {
+			explicitBn = *req.DescriptionBn
+		}
+		curBn := ""
+		if product.DescriptionBn != nil {
+			curBn = *product.DescriptionBn
+		}
+		resolvedBn := localize.ResolveBnField(desc, explicitBn, curBn, true)
+		if resolvedBn != "" {
+			product.DescriptionBn = &resolvedBn
+		} else {
+			product.DescriptionBn = nil
+		}
+	} else if req.DescriptionBn != nil {
+		if trimmed := strings.TrimSpace(*req.DescriptionBn); trimmed != "" {
+			product.DescriptionBn = &trimmed
+		} else {
+			product.DescriptionBn = nil
+		}
 	}
-	if req.DescriptionBn != nil {
-		product.DescriptionBn = req.DescriptionBn
+	if len(transFields) > 0 || len(req.Translations) > 0 {
+		product.Translations = models.JSON(localize.MergeTranslation([]byte(product.Translations), transFields, req.Translations))
 	}
 	if req.ImageURL != nil && *req.ImageURL != "" {
 		product.ImageURLs = models.StringArr{*req.ImageURL}

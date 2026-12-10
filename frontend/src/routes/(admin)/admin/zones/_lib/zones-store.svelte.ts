@@ -86,7 +86,7 @@ export class ZoneStudioStore {
 	contextMenu = $state<{ x: number; y: number; type: 'zone' | 'rider'; zoneId?: string; riderId?: string } | null>(null);
 
 	// Map focus trigger
-	focusTarget = $state<{ lat: number; lng: number; zoom?: number; ts: number } | null>(null);
+	focusTarget = $state<{ lat: number; lng: number; zoom?: number; bounds?: [number, number][]; ts: number } | null>(null);
 	fitAllTrigger = $state(0);
 
 	selectedZone = $derived.by(() =>
@@ -209,7 +209,13 @@ export class ZoneStudioStore {
 			const lat = c ? c[0] : z.lat;
 			const lng = c ? c[1] : z.lng;
 			if (typeof lat === 'number' && typeof lng === 'number' && Number.isFinite(lat) && Number.isFinite(lng)) {
-				this.focusTarget = { lat, lng, zoom: 14, ts: Date.now() };
+				this.focusTarget = {
+					lat,
+					lng,
+					zoom: 14,
+					bounds: pts.length >= 3 ? pts : undefined,
+					ts: Date.now()
+				};
 			}
 		}
 

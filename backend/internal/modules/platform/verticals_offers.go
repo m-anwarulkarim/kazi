@@ -17,6 +17,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/middleware"
+	"github.com/kazi/delivery-platform/internal/shared/localize"
 	"github.com/kazi/delivery-platform/internal/shared/response"
 	"gorm.io/gorm"
 )
@@ -46,6 +47,7 @@ func ensureVerticalsAdminSchema(db *gorm.DB) {
 		_ = db.Exec(`ALTER TABLE service_bookings ADD COLUMN IF NOT EXISTS archived_at TIMESTAMPTZ`).Error
 		_ = db.Exec(`ALTER TABLE service_bookings ADD COLUMN IF NOT EXISTS archived_by UUID REFERENCES users(id) ON DELETE SET NULL`).Error
 		_ = db.Exec(`ALTER TABLE service_bookings ADD COLUMN IF NOT EXISTS archive_reason TEXT`).Error
+		_ = db.Exec(`ALTER TABLE service_offers ADD COLUMN IF NOT EXISTS translations JSONB NOT NULL DEFAULT '{}'::jsonb`).Error
 		_ = db.Exec(`CREATE INDEX IF NOT EXISTS idx_service_bookings_vertical_status_created ON service_bookings (vertical, status, created_at DESC)`).Error
 	})
 }
@@ -302,6 +304,7 @@ type verticalOfferRow struct {
 	BookingsCount   int       `json:"bookings_count"`
 	TotalCapacity   *int      `json:"total_capacity"`
 	MetadataRaw     []byte    `json:"-" gorm:"column:metadata"`
+	TranslationsRaw []byte    `json:"-" gorm:"column:translations"`
 	IsFeatured      bool      `json:"is_featured"`
 	IsActive        bool      `json:"is_active"`
 	SortOrder       int       `json:"sort_order"`
@@ -348,6 +351,7 @@ func serializeOfferRow(r verticalOfferRow, occupied []string) map[string]interfa
 		"remaining_capacity": remaining,
 		"occupied_seats":     occupied,
 		"metadata":           parseJSONObject(r.MetadataRaw),
+		"translations":       parseJSONObject(r.TranslationsRaw),
 		"is_featured":        r.IsFeatured,
 		"is_active":          r.IsActive,
 		"sort_order":         r.SortOrder,
@@ -395,7 +399,7 @@ func (h *Handler) ListPublicVerticalOffers(w http.ResponseWriter, r *http.Reques
 	sql := `SELECT id, vertical, category, title, title_bn, description, description_bn,
 	               provider_name, provider_name_bn, price_paisa, duration_label, duration_label_bn,
 	               badge, badge_bn, image_url, rating_avg, rating_count, bookings_count, total_capacity,
-	               metadata, is_featured, is_active, sort_order, created_at, updated_at
+	               metadata, COALESCE(translations, '{}'::jsonb) AS translations, is_featured, is_active, sort_order, created_at, updated_at
 	        FROM service_offers WHERE is_active = true`
 	args := []interface{}{}
 	if vertical != "" {
@@ -441,7 +445,7 @@ func (h *Handler) GetPublicVerticalOfferDetail(w http.ResponseWriter, r *http.Re
 		SELECT id, vertical, category, title, title_bn, description, description_bn,
 		       provider_name, provider_name_bn, price_paisa, duration_label, duration_label_bn,
 		       badge, badge_bn, image_url, rating_avg, rating_count, bookings_count, total_capacity,
-		       metadata, is_featured, is_active, sort_order, created_at, updated_at
+		       metadata, COALESCE(translations, '{}'::jsonb) AS translations, is_featured, is_active, sort_order, created_at, updated_at
 		FROM service_offers WHERE id = ? AND is_active = true LIMIT 1`, offerID,
 	).Scan(&row).Error; err != nil || row.ID == uuid.Nil {
 		response.Error(w, http.StatusNotFound, "Service offer not found")
@@ -494,7 +498,7 @@ func (h *Handler) AdminListVerticalOffers(w http.ResponseWriter, r *http.Request
 	sql := `SELECT id, vertical, category, title, title_bn, description, description_bn,
 	               provider_name, provider_name_bn, price_paisa, duration_label, duration_label_bn,
 	               badge, badge_bn, image_url, rating_avg, rating_count, bookings_count, total_capacity,
-	               metadata, is_featured, is_active, sort_order, created_at, updated_at
+	               metadata, COALESCE(translations, '{}'::jsonb) AS translations, is_featured, is_active, sort_order, created_at, updated_at
 	        FROM service_offers ` + where + ` ORDER BY vertical ASC, is_featured DESC, sort_order DESC, created_at DESC LIMIT ? OFFSET ?`
 
 	var rows []verticalOfferRow
@@ -544,6 +548,7 @@ type adminOfferInput struct {
 	IsActive        *bool                  `json:"is_active"`
 	SortOrder       int                    `json:"sort_order"`
 	Metadata        map[string]interface{} `json:"metadata"`
+	Translations    json.RawMessage        `json:"translations,omitempty"`
 }
 
 func (h *Handler) AdminCreateVerticalOffer(w http.ResponseWriter, r *http.Request) {
@@ -577,21 +582,39 @@ func (h *Handler) AdminCreateVerticalOffer(w http.ResponseWriter, r *http.Reques
 	if uid != uuid.Nil {
 		createdByPtr = &uid
 	}
+	title := strings.TrimSpace(req.Title)
+	desc := strings.TrimSpace(req.Description)
+	providerName := strings.TrimSpace(req.ProviderName)
+	durationLabel := strings.TrimSpace(req.DurationLabel)
+	badge := strings.TrimSpace(req.Badge)
+	titleBn := localize.ResolveBnField(title, req.TitleBn, "", false)
+	descBn := localize.ResolveBnField(desc, req.DescriptionBn, "", false)
+	providerNameBn := localize.ResolveBnField(providerName, req.ProviderNameBn, "", false)
+	durationLabelBn := localize.ResolveBnField(durationLabel, req.DurationLabelBn, "", false)
+	badgeBn := localize.ResolveBnField(badge, req.BadgeBn, "", false)
+	translations := localize.MergeTranslation(nil, map[string]string{
+		"title":          title,
+		"description":    desc,
+		"provider_name":  providerName,
+		"duration_label": durationLabel,
+		"badge":          badge,
+	}, req.Translations)
+
 	pricePaisa := int64(math.Round(req.PriceBDT * 100))
 	id := uuid.New()
 	if err := h.db.WithContext(r.Context()).Exec(`
 		INSERT INTO service_offers (
 			id, vertical, category, title, title_bn, description, description_bn,
 			provider_name, provider_name_bn, price_paisa, duration_label, duration_label_bn,
-			badge, badge_bn, image_url, total_capacity, metadata, is_featured, is_active, sort_order, created_by
-		) VALUES (?, ?, ?, ?, NULLIF(?,''), NULLIF(?,''), NULLIF(?,''), ?, NULLIF(?,''), ?, ?, NULLIF(?,''), NULLIF(?,''), NULLIF(?,''), NULLIF(?,''), ?, ?::jsonb, ?, ?, ?, ?)`,
+			badge, badge_bn, image_url, total_capacity, metadata, translations, is_featured, is_active, sort_order, created_by
+		) VALUES (?, ?, ?, ?, NULLIF(?,''), NULLIF(?,''), NULLIF(?,''), ?, NULLIF(?,''), ?, ?, NULLIF(?,''), NULLIF(?,''), NULLIF(?,''), NULLIF(?,''), ?, ?::jsonb, ?::jsonb, ?, ?, ?, ?)`,
 		id, req.Vertical, strings.ToLower(strings.TrimSpace(req.Category)),
-		strings.TrimSpace(req.Title), strings.TrimSpace(req.TitleBn),
-		strings.TrimSpace(req.Description), strings.TrimSpace(req.DescriptionBn),
-		strings.TrimSpace(req.ProviderName), strings.TrimSpace(req.ProviderNameBn),
-		pricePaisa, strings.TrimSpace(req.DurationLabel), strings.TrimSpace(req.DurationLabelBn),
-		strings.TrimSpace(req.Badge), strings.TrimSpace(req.BadgeBn),
-		strings.TrimSpace(req.ImageURL), req.TotalCapacity, sanitizeMetadataJSON(req.Metadata),
+		title, titleBn,
+		desc, descBn,
+		providerName, providerNameBn,
+		pricePaisa, durationLabel, durationLabelBn,
+		badge, badgeBn,
+		strings.TrimSpace(req.ImageURL), req.TotalCapacity, sanitizeMetadataJSON(req.Metadata), string(translations),
 		req.IsFeatured, active, req.SortOrder, createdByPtr,
 	).Error; err != nil {
 		response.Error(w, http.StatusInternalServerError, err.Error())
@@ -625,6 +648,41 @@ func (h *Handler) AdminUpdateVerticalOffer(w http.ResponseWriter, r *http.Reques
 	if req.IsActive != nil {
 		active = *req.IsActive
 	}
+	var cur struct {
+		ID              uuid.UUID `gorm:"column:id"`
+		TitleBn         string    `gorm:"column:title_bn"`
+		DescriptionBn   string    `gorm:"column:description_bn"`
+		ProviderNameBn  string    `gorm:"column:provider_name_bn"`
+		DurationLabelBn string    `gorm:"column:duration_label_bn"`
+		BadgeBn         string    `gorm:"column:badge_bn"`
+		Translations    []byte    `gorm:"column:translations"`
+	}
+	if err := h.db.WithContext(r.Context()).Raw(`
+		SELECT id, COALESCE(title_bn,'') AS title_bn, COALESCE(description_bn,'') AS description_bn,
+		       COALESCE(provider_name_bn,'') AS provider_name_bn, COALESCE(duration_label_bn,'') AS duration_label_bn,
+		       COALESCE(badge_bn,'') AS badge_bn, COALESCE(translations,'{}'::jsonb) AS translations
+		FROM service_offers WHERE id = ?`, id).Scan(&cur).Error; err != nil || cur.ID == uuid.Nil {
+		response.Error(w, http.StatusNotFound, "Offer not found")
+		return
+	}
+	title := strings.TrimSpace(req.Title)
+	desc := strings.TrimSpace(req.Description)
+	providerName := strings.TrimSpace(req.ProviderName)
+	durationLabel := strings.TrimSpace(req.DurationLabel)
+	badge := strings.TrimSpace(req.Badge)
+	titleBn := localize.ResolveBnField(title, req.TitleBn, cur.TitleBn, true)
+	descBn := localize.ResolveBnField(desc, req.DescriptionBn, cur.DescriptionBn, true)
+	providerNameBn := localize.ResolveBnField(providerName, req.ProviderNameBn, cur.ProviderNameBn, true)
+	durationLabelBn := localize.ResolveBnField(durationLabel, req.DurationLabelBn, cur.DurationLabelBn, true)
+	badgeBn := localize.ResolveBnField(badge, req.BadgeBn, cur.BadgeBn, true)
+	translations := localize.MergeTranslation(cur.Translations, map[string]string{
+		"title":          title,
+		"description":    desc,
+		"provider_name":  providerName,
+		"duration_label": durationLabel,
+		"badge":          badge,
+	}, req.Translations)
+
 	pricePaisa := int64(math.Round(req.PriceBDT * 100))
 	res := h.db.WithContext(r.Context()).Exec(`
 		UPDATE service_offers SET
@@ -633,16 +691,16 @@ func (h *Handler) AdminUpdateVerticalOffer(w http.ResponseWriter, r *http.Reques
 			provider_name = ?, provider_name_bn = NULLIF(?,''),
 			price_paisa = ?, duration_label = ?, duration_label_bn = NULLIF(?,''),
 			badge = NULLIF(?,''), badge_bn = NULLIF(?,''),
-			image_url = NULLIF(?,''), total_capacity = ?, metadata = ?::jsonb,
+			image_url = NULLIF(?,''), total_capacity = ?, metadata = ?::jsonb, translations = ?::jsonb,
 			is_featured = ?, is_active = ?, sort_order = ?, updated_at = now()
 		WHERE id = ?`,
 		req.Vertical, strings.ToLower(strings.TrimSpace(req.Category)),
-		strings.TrimSpace(req.Title), strings.TrimSpace(req.TitleBn),
-		strings.TrimSpace(req.Description), strings.TrimSpace(req.DescriptionBn),
-		strings.TrimSpace(req.ProviderName), strings.TrimSpace(req.ProviderNameBn),
-		pricePaisa, strings.TrimSpace(req.DurationLabel), strings.TrimSpace(req.DurationLabelBn),
-		strings.TrimSpace(req.Badge), strings.TrimSpace(req.BadgeBn),
-		strings.TrimSpace(req.ImageURL), req.TotalCapacity, sanitizeMetadataJSON(req.Metadata),
+		title, titleBn,
+		desc, descBn,
+		providerName, providerNameBn,
+		pricePaisa, durationLabel, durationLabelBn,
+		badge, badgeBn,
+		strings.TrimSpace(req.ImageURL), req.TotalCapacity, sanitizeMetadataJSON(req.Metadata), string(translations),
 		req.IsFeatured, active, req.SortOrder, id,
 	)
 	if res.Error != nil {

@@ -6,7 +6,7 @@
 	import { Pencil, Trash2, BadgeDollarSign, Search, Target, Calendar, Globe, MapPin, Store, Tag } from 'lucide-svelte';
 	import { formatPaisa, formatShortDate, ruleTypeBadgeClass, ruleTypeLabel } from '../helpers';
 
-	let { loading, togglingId, typeFilter = $bindable(), searchQuery = $bindable(), resolveTargetLabel, editRule, toggleActive, confirmDelete, typeTabs, filteredRules } = $props();
+	let { loading, togglingId, typeFilter = $bindable(), searchQuery = $bindable(), resolveTargetLabel, toggleActive, confirmDelete, typeTabs, filteredRules } = $props();
 </script>
 
 <div class="rounded-2xl border border-slate-200/80 bg-white shadow-xs overflow-hidden">
@@ -208,15 +208,16 @@
 							<!-- Actions -->
 							<Table.Cell class="px-3 py-3 text-right whitespace-nowrap">
 								<div class="inline-flex items-center justify-end gap-1">
-									<Button
-										variant="ghost"
-										size="icon"
-										aria-label={t('edit')}
-										class="h-8 w-8 rounded-lg text-slate-600 hover:text-[#5B4DFF] hover:bg-[#5B4DFF]/10 cursor-pointer"
-										onclick={() => editRule(rule)}
-									>
-										<Pencil class="w-3.5 h-3.5" />
-									</Button>
+									<a href="/admin/commission-rules/{rule.id}/edit" aria-label={t('edit')}>
+										<Button
+											variant="ghost"
+											size="icon"
+											aria-label={t('edit')}
+											class="h-8 w-8 rounded-lg text-slate-600 hover:text-[#5B4DFF] hover:bg-[#5B4DFF]/10 cursor-pointer"
+										>
+											<Pencil class="w-3.5 h-3.5" />
+										</Button>
+									</a>
 									<Button
 										variant="ghost"
 										size="icon"

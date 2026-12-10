@@ -1,17 +1,13 @@
 <script lang="ts">
 	import type { CommissionRule, RuleTargets, SimulationResult } from './types';
-	import { toDateTimeLocal } from './helpers';
 	import RulesKpiCards from './_components/RulesKpiCards.svelte';
-	import RuleFormCard from './_components/RuleFormCard.svelte';
 	import CommissionSimulator from './_components/CommissionSimulator.svelte';
 	import RulesTable from './_components/RulesTable.svelte';
 	import DeleteRuleDialog from './_components/DeleteRuleDialog.svelte';
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
 	import { t, i18n } from '$lib/i18n/index.svelte.js';
-	import { Card } from '$lib/components/ui/card/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
-	import * as Table from '$lib/components/ui/table/index.js';
 	import { toast } from 'svelte-sonner';
 	import { Plus, BadgeDollarSign, RefreshCw } from 'lucide-svelte';
 
@@ -19,26 +15,7 @@
 	let rules = $state<CommissionRule[]>([]);
 	let targets = $state<RuleTargets>({ zones: [], merchants: [], categories: [] });
 	let loading = $state(true);
-	let saving = $state(false);
 	let togglingId = $state<string | null>(null);
-
-	// Form state (BDT values in UI, converted to paisa on submit)
-	let showForm = $state(false);
-	let editingId = $state<string | null>(null);
-	let hadScheduleOnEdit = $state(false);
-	let form = $state({
-		name: '',
-		rule_type: 'global' as 'global' | 'zone' | 'merchant' | 'category',
-		zone_id: '',
-		merchant_id: '',
-		category_id: '',
-		commission_pct: 15,
-		service_fee_bdt: 0,
-		min_order_bdt: 0,
-		priority: 10,
-		starts_at: '',
-		ends_at: ''
-	});
 
 	// Filter & search state
 	let typeFilter = $state<'all' | 'global' | 'zone' | 'merchant' | 'category'>('all');
@@ -57,25 +34,6 @@
 	let deleteModalOpen = $state(false);
 	let deleteTarget = $state<CommissionRule | null>(null);
 	let deleting = $state(false);
-
-	function resetForm() {
-		form = {
-			name: '',
-			rule_type: 'global',
-			zone_id: '',
-			merchant_id: '',
-			category_id: '',
-			commission_pct: 15,
-			service_fee_bdt: 0,
-			min_order_bdt: 0,
-			priority: 10,
-			starts_at: '',
-			ends_at: ''
-		};
-		editingId = null;
-		hadScheduleOnEdit = false;
-		showForm = false;
-	}
 
 	async function loadAll() {
 		loading = true;
@@ -136,129 +94,6 @@
 		return t('admin_tab_all');
 	}
 
-
-	function openCreateForm() {
-		resetForm();
-		showForm = true;
-	}
-
-	function editRule(rule: CommissionRule) {
-		const rt = (['global', 'zone', 'merchant', 'category'].includes(rule.rule_type)
-			? rule.rule_type
-			: 'global') as 'global' | 'zone' | 'merchant' | 'category';
-		form = {
-			name: rule.name,
-			rule_type: rt,
-			zone_id: rule.zone_id ?? '',
-			merchant_id: rule.merchant_id ?? '',
-			category_id: rule.category_id ?? '',
-			commission_pct: Number(rule.commission_pct ?? 0),
-			service_fee_bdt: Number(((rule.service_fee ?? 0) / 100).toFixed(2)),
-			min_order_bdt: Number(((rule.min_order ?? 0) / 100).toFixed(2)),
-			priority: Number(rule.priority ?? 0),
-			starts_at: toDateTimeLocal(rule.starts_at),
-			ends_at: toDateTimeLocal(rule.ends_at)
-		};
-		editingId = rule.id;
-		hadScheduleOnEdit = Boolean(rule.starts_at || rule.ends_at);
-		showForm = true;
-	}
-
-	async function saveRule() {
-		const trimmedName = form.name.trim();
-		if (!trimmedName) {
-			toast.error(t('rule_name_is_required'));
-			return;
-		}
-		if (form.rule_type === 'zone' && !form.zone_id) {
-			toast.error(t('please_select_a_zone'));
-			return;
-		}
-		if (form.rule_type === 'merchant' && !form.merchant_id) {
-			toast.error(t('please_select_a_merchant'));
-			return;
-		}
-		if (form.rule_type === 'category' && !form.category_id) {
-			toast.error(t('please_select_a_category'));
-			return;
-		}
-
-		const pct = Number(form.commission_pct);
-		if (!Number.isFinite(pct) || pct < 0 || pct > 100) {
-			toast.error(
-				t('commission_rate_must_be_between_0_and_100')
-			);
-			return;
-		}
-
-		const feeBdt = Number(form.service_fee_bdt);
-		const minBdt = Number(form.min_order_bdt);
-		if (!Number.isFinite(feeBdt) || feeBdt < 0 || !Number.isFinite(minBdt) || minBdt < 0) {
-			toast.error(
-				t('service_fee_and_minimum_order_cannot_be_negative')
-			);
-			return;
-		}
-
-		if (form.starts_at && form.ends_at) {
-			if (new Date(form.ends_at).getTime() <= new Date(form.starts_at).getTime()) {
-				toast.error(
-					t('end_date_must_be_after_start_date')
-				);
-				return;
-			}
-		}
-
-		const payload: Record<string, unknown> = {
-			name: trimmedName,
-			rule_type: form.rule_type,
-			commission_pct: pct,
-			service_fee: Math.round(feeBdt * 100),
-			min_order: Math.round(minBdt * 100),
-			priority: Math.round(Number(form.priority) || 0)
-		};
-
-		if (form.rule_type === 'zone') payload.zone_id = form.zone_id;
-		if (form.rule_type === 'merchant') payload.merchant_id = form.merchant_id;
-		if (form.rule_type === 'category') payload.category_id = form.category_id;
-
-		if (form.starts_at) payload.starts_at = new Date(form.starts_at).toISOString();
-		if (form.ends_at) payload.ends_at = new Date(form.ends_at).toISOString();
-		if (editingId && hadScheduleOnEdit && !form.starts_at && !form.ends_at) {
-			payload.clear_schedule = true;
-		}
-
-		saving = true;
-		try {
-			const res = editingId
-				? await api.put(`/admin/commission-rules/${editingId}`, payload)
-				: await api.post('/admin/commission-rules', payload);
-
-			if (res.success) {
-				toast.success(
-					editingId
-						? t('commission_rule_updated_successfully')
-						: t('commission_rule_created_successfully')
-				);
-				resetForm();
-				await loadAll();
-			} else {
-				toast.error(
-					res.error ||
-						res.message ||
-						(t('failed_to_save_rule'))
-				);
-			}
-		} catch (err: unknown) {
-			const msg =
-				err instanceof Error
-					? err.message
-					: t('failed_to_save_rule');
-			toast.error(msg);
-		} finally {
-			saving = false;
-		}
-	}
 
 	async function toggleActive(rule: CommissionRule) {
 		togglingId = rule.id;
@@ -448,29 +283,19 @@
 				<RefreshCw class="w-3.5 h-3.5 {loading ? 'animate-spin' : ''}" />
 				{t('refresh')}
 			</Button>
-			<Button
-				class="rounded-xl h-9 px-4 text-xs font-bold gap-1.5 bg-[#5B4DFF] hover:bg-[#493CE6] text-white shadow-xs cursor-pointer"
-				onclick={openCreateForm}
-			>
-				<Plus class="w-4 h-4" />
-				{t('comm_new_rule')}
-			</Button>
+			<a href="/admin/commission-rules/new">
+				<Button
+					class="rounded-xl h-9 px-4 text-xs font-bold gap-1.5 bg-[#5B4DFF] hover:bg-[#493CE6] text-white shadow-xs cursor-pointer"
+				>
+					<Plus class="w-4 h-4" />
+					{t('comm_new_rule')}
+				</Button>
+			</a>
 		</div>
 	</div>
 
 	<!-- 4 KPI Stat Cards -->
 	<RulesKpiCards {rules} {activeCount} {scopedCount} {avgCommissionPct} />
-
-	<!-- Create / Edit Rule Form Card -->
-	<RuleFormCard
-		{targets}
-		{saving}
-		{showForm}
-		{editingId}
-		bind:form
-		{resetForm}
-		{saveRule}
-	/>
 
 	<!-- Live Commission Rate Simulator Card -->
 	<CommissionSimulator
@@ -492,7 +317,6 @@
 		bind:typeFilter
 		bind:searchQuery
 		{resolveTargetLabel}
-		{editRule}
 		{toggleActive}
 		{confirmDelete}
 		{typeTabs}

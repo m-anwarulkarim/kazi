@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"encoding/json"
 	"time"
 
 	"github.com/google/uuid"
@@ -310,6 +311,7 @@ type ProductFormInput struct {
 	Variants           *[]AdminVariantInput       `json:"variants"`
 	Addons             *[]AdminAddonInput         `json:"addons"`
 	ModifierGroups     *[]AdminModifierGroupInput `json:"modifier_groups"`
+	Translations       json.RawMessage            `json:"translations,omitempty"`
 }
 
 type CategoryFormInput struct {
@@ -320,8 +322,9 @@ type CategoryFormInput struct {
 	Slug            string     `json:"slug"`
 	IconURL         string     `json:"icon_url"`
 	SortOrder       int        `json:"sort_order"`
-	IsActive        bool       `json:"is_active"`
-	IsLockedByAdmin *bool      `json:"is_locked_by_admin"`
+	IsActive        bool            `json:"is_active"`
+	IsLockedByAdmin *bool           `json:"is_locked_by_admin"`
+	Translations    json.RawMessage `json:"translations,omitempty"`
 }
 
 type StoreCategoryReorderItem struct {
@@ -825,6 +828,7 @@ type GlobalCategoryItem struct {
 	AllowMerchantSubcategories bool                     `json:"allow_merchant_subcategories"`
 	IsLockedByAdmin            bool                     `json:"is_locked_by_admin"`
 	StoreCount                 int64                    `json:"store_count"`
+	Translations               json.RawMessage          `json:"translations,omitempty"`
 	SuggestedCategories        []CuisineSuggestionInput `gorm:"-" json:"suggested_categories,omitempty"`
 	Children                   []GlobalCategoryItem     `gorm:"-" json:"children,omitempty"`
 }
@@ -852,6 +856,7 @@ type GlobalCategoryFormInput struct {
 	AllowMerchantSubcategories *bool                    `json:"allow_merchant_subcategories,omitempty"`
 	IsLockedByAdmin            *bool                    `json:"is_locked_by_admin,omitempty"`
 	SuggestedCategories        []CuisineSuggestionInput `json:"suggested_categories,omitempty"`
+	Translations               json.RawMessage          `json:"translations,omitempty"`
 }
 
 func ToPaisa(f float64) int64   { return int64(f * 100) }

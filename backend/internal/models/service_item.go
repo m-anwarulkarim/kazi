@@ -33,6 +33,7 @@ type ServiceItem struct {
 	ParentID         *uuid.UUID `gorm:"type:uuid;index" json:"parent_id,omitempty"`       // optional parent service item
 	AllowedCountries JSON       `gorm:"type:jsonb;default:'[]'" json:"allowed_countries"` // e.g. ["BD","GB"]
 	AllowedCities    JSON       `gorm:"type:jsonb;default:'[]'" json:"allowed_cities"`    // e.g. ["Dhaka","London"]
+	Translations     JSON       `gorm:"type:jsonb;default:'{}'" json:"translations,omitempty"`
 	CreatedAt        time.Time  `gorm:"default:now()" json:"created_at"`
 	UpdatedAt        time.Time  `gorm:"default:now()" json:"updated_at"`
 }

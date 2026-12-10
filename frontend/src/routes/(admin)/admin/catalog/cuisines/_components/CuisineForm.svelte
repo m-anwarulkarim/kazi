@@ -1,0 +1,536 @@
+<script lang="ts">
+	import {
+		Image as ImageIcon,
+		Layers,
+		Loader2,
+		Palette,
+		Plus,
+		Sparkles,
+		Tag,
+		Upload,
+		UtensilsCrossed,
+		X
+	} from 'lucide-svelte';
+	import { toast } from 'svelte-sonner';
+	import { api } from '$lib/api';
+	import EntityFormLayout from '$lib/components/shared/EntityFormLayout.svelte';
+	import { Button } from '$lib/components/ui/button/index.js';
+	import { Input } from '$lib/components/ui/input/index.js';
+	import { Switch } from '$lib/components/ui/switch/index.js';
+	import { resolveLocalized } from '$lib/utils/localized-field';
+
+	export interface SuggestionItem {
+		category_name: string;
+		category_name_bn: string;
+		sort_order: number;
+	}
+
+	export interface CuisineItem {
+		id: string;
+		parent_id?: string | null;
+		name: string;
+		name_bn?: string;
+		slug: string;
+		icon_url?: string;
+		cover_url?: string;
+		description?: string;
+		description_bn?: string;
+		color_hex?: string;
+		sort_order: number;
+		is_active: boolean;
+		is_featured: boolean;
+		store_count: number;
+		suggested_categories?: SuggestionItem[];
+		vertical?: string;
+		children?: CuisineItem[];
+	}
+
+	export interface CuisineSubmitPayload {
+		name: string;
+		name_bn: string;
+		slug: string;
+		icon_url: string;
+		cover_url: string;
+		description: string;
+		description_bn: string;
+		color_hex: string;
+		sort_order: number;
+		is_active: boolean;
+		is_featured: boolean;
+		parent_id: string | null;
+		vertical: string;
+		suggested_categories: SuggestionItem[];
+	}
+
+	let {
+		mode,
+		initial = null,
+		initialParentId = '',
+		allCuisines = [],
+		nestedCuisinesEnabled = false,
+		saving = false,
+		onsubmit
+	}: {
+		mode: 'create' | 'edit';
+		initial?: CuisineItem | null;
+		initialParentId?: string;
+		allCuisines: CuisineItem[];
+		nestedCuisinesEnabled?: boolean;
+		saving?: boolean;
+		onsubmit: (payload: CuisineSubmitPayload) => void | Promise<void>;
+	} = $props();
+
+	function flattenCuisines(list: CuisineItem[]): CuisineItem[] {
+		const out: CuisineItem[] = [];
+		for (const item of list) {
+			out.push(item);
+			if (item.children?.length) {
+				out.push(...flattenCuisines(item.children));
+			}
+		}
+		return out;
+	}
+
+	function subtreeIds(node: CuisineItem | undefined): Set<string> {
+		const out = new Set<string>();
+		const walk = (n: CuisineItem) => {
+			out.add(n.id);
+			n.children?.forEach(walk);
+		};
+		if (node) walk(node);
+		return out;
+	}
+
+	const flatCuisines = $derived(flattenCuisines(allCuisines));
+
+	const depthById = $derived.by(() => {
+		const m = new Map<string, number>();
+		const walk = (list: CuisineItem[], d: number) => {
+			for (const n of list) {
+				m.set(n.id, d);
+				if (n.children?.length) walk(n.children, d + 1);
+			}
+		};
+		walk(allCuisines, 0);
+		return m;
+	});
+
+	const parentOptions = $derived.by(() => {
+		const blocked = subtreeIds(
+			mode === 'edit' && initial ? flatCuisines.find((c) => c.id === initial.id) : undefined
+		);
+		return flatCuisines
+			.filter((c) => (c.vertical || 'food') === 'food' && !blocked.has(c.id))
+			.map((c) => ({
+				id: c.id,
+				label: `${'— '.repeat(depthById.get(c.id) ?? 0)}${c.name}`
+			}));
+	});
+
+	let name = $state('');
+	let slug = $state('');
+	let description = $state('');
+	let iconUrl = $state('');
+	let coverUrl = $state('');
+	let colorHex = $state('#2E7D32');
+	let sortOrder = $state(1);
+	let isActive = $state(true);
+	let isFeatured = $state(false);
+	let parentId = $state('');
+	let suggestions = $state<SuggestionItem[]>([]);
+	let newSuggestionName = $state('');
+	let uploading = $state<'' | 'icon' | 'cover'>('');
+	let initializedKey = $state('');
+
+	$effect(() => {
+		const key =
+			mode === 'edit'
+				? `edit:${initial?.id ?? ''}`
+				: `create:${initialParentId}:${flatCuisines.length}`;
+		if (initializedKey === key) return;
+
+		if (mode === 'edit' && initial) {
+			name = resolveLocalized(initial, 'name', 'en') || initial.name || '';
+			slug = initial.slug || '';
+			description = resolveLocalized(initial, 'description', 'en') || initial.description || '';
+			iconUrl = initial.icon_url || '';
+			coverUrl = initial.cover_url || '';
+			colorHex = initial.color_hex || '#2E7D32';
+			sortOrder = initial.sort_order ?? 0;
+			isActive = initial.is_active ?? true;
+			isFeatured = initial.is_featured ?? false;
+			parentId = initial.parent_id ?? '';
+			suggestions = initial.suggested_categories
+				? initial.suggested_categories.map((s) => ({ ...s }))
+				: [];
+			newSuggestionName = '';
+			initializedKey = key;
+		} else if (mode === 'create') {
+			if (!initializedKey.startsWith('create:')) {
+				const parent = initialParentId
+					? flatCuisines.find((c) => c.id === initialParentId)
+					: undefined;
+				parentId = nestedCuisinesEnabled ? (parent?.id ?? initialParentId ?? '') : '';
+				sortOrder =
+					(parent?.children?.length ??
+						flatCuisines.filter((c) => (c.vertical || 'food') === 'food' && !c.parent_id)
+							.length) + 1;
+				isActive = true;
+				isFeatured = false;
+				colorHex = '#2E7D32';
+				suggestions = [];
+				newSuggestionName = '';
+			}
+			initializedKey = key;
+		}
+	});
+
+	function addSuggestion() {
+		const trimmed = newSuggestionName.trim();
+		if (!trimmed) return;
+		if (suggestions.some((s) => s.category_name.toLowerCase() === trimmed.toLowerCase())) {
+			toast.error('Category suggestion already added.');
+			return;
+		}
+		suggestions = [
+			...suggestions,
+			{
+				category_name: trimmed,
+				category_name_bn: '',
+				sort_order: suggestions.length + 1
+			}
+		];
+		newSuggestionName = '';
+	}
+
+	function removeSuggestion(idx: number) {
+		suggestions = suggestions.filter((_, i) => i !== idx);
+	}
+
+	async function uploadImage(kind: 'icon' | 'cover', e: Event) {
+		const input = e.currentTarget as HTMLInputElement;
+		const file = input.files?.[0];
+		if (!file) return;
+		uploading = kind;
+		try {
+			const fd = new FormData();
+			fd.append('file', file);
+			const res = await api.upload<{ url: string }>('/upload?folder=categories', fd);
+			if (res.success && res.data?.url) {
+				if (kind === 'icon') iconUrl = res.data.url;
+				else coverUrl = res.data.url;
+				toast.success('Image uploaded.');
+			} else {
+				toast.error(res.error || res.message || 'Upload failed');
+			}
+		} catch (err: any) {
+			toast.error(err?.message || 'Upload failed');
+		} finally {
+			uploading = '';
+			input.value = '';
+		}
+	}
+
+	async function handleSubmit() {
+		const trimmedName = name.trim();
+		if (trimmedName.length < 2) {
+			toast.error('Cuisine name must be at least 2 characters.');
+			return;
+		}
+		await onsubmit({
+			name: trimmedName,
+			name_bn: initial?.name_bn ?? '',
+			slug: slug.trim(),
+			icon_url: iconUrl.trim(),
+			cover_url: coverUrl.trim(),
+			description: description.trim(),
+			description_bn: initial?.description_bn ?? '',
+			color_hex: colorHex.trim() || '#2E7D32',
+			sort_order: Number(sortOrder) || 0,
+			is_active: isActive,
+			is_featured: isFeatured,
+			parent_id: nestedCuisinesEnabled ? parentId || null : null,
+			vertical: 'food',
+			suggested_categories: suggestions
+		});
+	}
+</script>
+
+<EntityFormLayout
+	title={mode === 'create' ? 'Create Cuisine' : 'Edit Cuisine'}
+	subtitle={mode === 'create'
+		? 'Add a master food cuisine for restaurant onboarding and customer discovery.'
+		: 'Update cuisine details, visuals, status, and merchant category suggestions.'}
+	backHref="/admin/catalog/cuisines"
+	backLabel="Back to Cuisines"
+	submitLabel={mode === 'create' ? 'Create Cuisine' : 'Save Changes'}
+	{saving}
+	formId="cuisine-form"
+	onsubmit={handleSubmit}
+>
+	{#snippet main()}
+		<!-- Core Information -->
+		<section class="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs space-y-4">
+			<div class="flex items-center gap-2.5 border-b border-slate-100 pb-3">
+				<div class="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600">
+					<UtensilsCrossed class="h-4 w-4" />
+				</div>
+				<div>
+					<h2 class="text-sm font-black text-slate-900">Cuisine Details</h2>
+					<p class="text-xs text-slate-500">Shown on Food & Cuisines filters and restaurant profiles</p>
+				</div>
+			</div>
+
+			<div class="space-y-4">
+				<div>
+					<label for="cuisine-name" class="mb-1.5 block text-xs font-bold text-slate-700">
+						Name <span class="text-rose-500">*</span>
+					</label>
+					<Input
+						id="cuisine-name"
+						bind:value={name}
+						placeholder="e.g. Bangladeshi, Biryani, Italian"
+						class="h-10 rounded-xl border-slate-200 bg-slate-50/70 text-xs font-semibold text-slate-900"
+						required
+					/>
+				</div>
+
+				<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+					<div>
+						<label for="cuisine-slug" class="mb-1.5 block text-xs font-bold text-slate-700">
+							URL Slug (Optional)
+						</label>
+						<Input
+							id="cuisine-slug"
+							bind:value={slug}
+							placeholder="Auto-generated if left blank"
+							class="h-10 rounded-xl border-slate-200 bg-slate-50/70 font-mono text-xs text-slate-900"
+						/>
+					</div>
+
+					<div>
+						<label for="cuisine-sort" class="mb-1.5 block text-xs font-bold text-slate-700">
+							Sort Order
+						</label>
+						<Input
+							id="cuisine-sort"
+							type="number"
+							min="0"
+							bind:value={sortOrder}
+							class="h-10 rounded-xl border-slate-200 bg-slate-50/70 font-mono text-xs font-bold text-slate-900"
+						/>
+					</div>
+				</div>
+
+				{#if nestedCuisinesEnabled}
+					<div>
+						<label for="cuisine-parent" class="mb-1.5 block text-xs font-bold text-slate-700">
+							Parent Cuisine (Optional)
+						</label>
+						<select
+							id="cuisine-parent"
+							bind:value={parentId}
+							class="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs font-semibold text-slate-900 outline-none focus:border-[#5B4DFF]"
+						>
+							<option value="">Top Level (Root Cuisine)</option>
+							{#each parentOptions as opt (opt.id)}
+								<option value={opt.id}>{opt.label}</option>
+							{/each}
+						</select>
+					</div>
+				{/if}
+
+				<div>
+					<label for="cuisine-desc" class="mb-1.5 block text-xs font-bold text-slate-700">
+						Description
+					</label>
+					<textarea
+						id="cuisine-desc"
+						rows="3"
+						bind:value={description}
+						placeholder="Authentic traditional flavors, slow-cooked dishes, and local favorites..."
+						class="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2.5 text-xs font-medium text-slate-900 outline-none focus:border-[#5B4DFF] focus:ring-2 focus:ring-[#5B4DFF]/20"
+					></textarea>
+				</div>
+			</div>
+		</section>
+
+		<!-- Media & Visuals -->
+		<section class="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs space-y-4">
+			<div class="flex items-center gap-2.5 border-b border-slate-100 pb-3">
+				<div class="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
+					<ImageIcon class="h-4 w-4" />
+				</div>
+				<div>
+					<h2 class="text-sm font-black text-slate-900">Icon & Cover Banner</h2>
+					<p class="text-xs text-slate-500">Upload images or provide direct image URLs</p>
+				</div>
+			</div>
+
+			<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+				{#each [
+					{ k: 'icon' as const, label: 'Icon Image', id: 'cuisine-icon' },
+					{ k: 'cover' as const, label: 'Cover Banner', id: 'cuisine-cover' }
+				] as field (field.k)}
+					{@const currentUrl = field.k === 'icon' ? iconUrl : coverUrl}
+					<div class="space-y-2">
+						<label for={field.id} class="block text-xs font-bold text-slate-700">
+							{field.label}
+						</label>
+						<div class="flex items-center gap-2">
+							{#if currentUrl}
+								<img
+									src={currentUrl}
+									alt="{field.label} preview"
+									class="h-10 w-10 shrink-0 rounded-xl border border-slate-200 object-cover"
+								/>
+							{/if}
+							<Input
+								id={field.id}
+								value={currentUrl}
+								oninput={(e) => {
+									const v = (e.currentTarget as HTMLInputElement).value;
+									if (field.k === 'icon') iconUrl = v;
+									else coverUrl = v;
+								}}
+								placeholder="https://... or upload"
+								class="h-10 flex-1 rounded-xl border-slate-200 bg-slate-50/70 text-xs"
+							/>
+							<label class="inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 hover:bg-slate-50">
+								{#if uploading === field.k}
+									<Loader2 class="h-3.5 w-3.5 animate-spin" />
+								{:else}
+									<Upload class="h-3.5 w-3.5" />
+								{/if}
+								<span>Upload</span>
+								<input
+									type="file"
+									accept="image/*"
+									class="hidden"
+									onchange={(e) => uploadImage(field.k, e)}
+								/>
+							</label>
+						</div>
+					</div>
+				{/each}
+			</div>
+		</section>
+
+		<!-- Suggested Menu Categories -->
+		<section class="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs space-y-4">
+			<div class="flex items-center gap-2.5 border-b border-slate-100 pb-3">
+				<div class="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
+					<Tag class="h-4 w-4" />
+				</div>
+				<div>
+					<h2 class="text-sm font-black text-slate-900">Suggested Menu Categories</h2>
+					<p class="text-xs text-slate-500">Auto-suggested to merchants who select this cuisine</p>
+				</div>
+			</div>
+
+			{#if suggestions.length > 0}
+				<div class="flex flex-wrap gap-2">
+					{#each suggestions as sug, idx (sug.category_name)}
+						<span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-3 py-1 text-xs font-bold text-emerald-700">
+							<span>{sug.category_name}</span>
+							<button
+								type="button"
+								onclick={() => removeSuggestion(idx)}
+								aria-label="Remove suggestion"
+								class="text-emerald-600 hover:text-rose-600 cursor-pointer"
+							>
+								<X class="h-3.5 w-3.5" />
+							</button>
+						</span>
+					{/each}
+				</div>
+			{:else}
+				<p class="text-xs text-slate-400">No suggested categories added yet.</p>
+			{/if}
+
+			<div class="flex flex-col gap-2 sm:flex-row">
+				<Input
+					bind:value={newSuggestionName}
+					placeholder="Category name (e.g. Biryani, Starters, Beverages)"
+					class="h-10 flex-1 rounded-xl border-slate-200 bg-slate-50/70 text-xs"
+					onkeydown={(e) => {
+						if (e.key === 'Enter') {
+							e.preventDefault();
+							addSuggestion();
+						}
+					}}
+				/>
+				<Button
+					type="button"
+					variant="outline"
+					onclick={addSuggestion}
+					class="h-10 rounded-xl border-slate-200 px-4 text-xs font-bold cursor-pointer"
+				>
+					<Plus class="mr-1.5 h-4 w-4" />
+					<span>Add Suggestion</span>
+				</Button>
+			</div>
+		</section>
+	{/snippet}
+
+	{#snippet sidebar()}
+		<!-- Accent Color -->
+		<section class="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs space-y-4">
+			<div class="flex items-center gap-2 border-b border-slate-100 pb-3">
+				<Palette class="h-4 w-4 text-[#5B4DFF]" />
+				<h2 class="text-sm font-black text-slate-900">Theme Accent</h2>
+			</div>
+
+			<div>
+				<label for="cuisine-color" class="mb-1.5 block text-xs font-bold text-slate-700">
+					Color Hex
+				</label>
+				<div class="flex items-center gap-2.5">
+					<input
+						id="cuisine-color"
+						type="color"
+						bind:value={colorHex}
+						class="h-10 w-12 cursor-pointer rounded-xl border border-slate-200 bg-white p-1"
+					/>
+					<Input
+						bind:value={colorHex}
+						class="h-10 flex-1 rounded-xl border-slate-200 bg-slate-50/70 font-mono text-xs font-bold"
+					/>
+				</div>
+			</div>
+		</section>
+
+		<!-- Status & Visibility -->
+		<section class="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs space-y-4">
+			<div class="flex items-center gap-2 border-b border-slate-100 pb-3">
+				<Sparkles class="h-4 w-4 text-[#5B4DFF]" />
+				<h2 class="text-sm font-black text-slate-900">Visibility & Status</h2>
+			</div>
+
+			<div class="space-y-3">
+				<div class="flex items-center justify-between gap-3 rounded-xl border border-slate-200/80 bg-slate-50/60 p-3">
+					<div>
+						<p class="text-xs font-bold text-slate-900">Active</p>
+						<p class="text-[11px] text-slate-500">
+							{isActive ? 'Visible in storefront and merchant signup' : 'Hidden from storefront'}
+						</p>
+					</div>
+					<Switch bind:checked={isActive} />
+				</div>
+
+				<div class="flex items-center justify-between gap-3 rounded-xl border border-slate-200/80 bg-slate-50/60 p-3">
+					<div>
+						<p class="text-xs font-bold text-slate-900">Featured Cuisine</p>
+						<p class="text-[11px] text-slate-500">Highlight in homepage discovery carousel</p>
+					</div>
+					<Switch bind:checked={isFeatured} />
+				</div>
+			</div>
+
+			<div class="rounded-xl bg-slate-50 p-3 text-[11px] text-slate-500 flex items-start gap-2">
+				<Layers class="h-3.5 w-3.5 text-emerald-600 shrink-0 mt-0.5" />
+				<span>Cuisines are scoped to the Food & Cuisines vertical.</span>
+			</div>
+		</section>
+	{/snippet}
+</EntityFormLayout>

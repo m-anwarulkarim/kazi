@@ -4,22 +4,19 @@
   import { t } from "$lib/i18n/index.svelte.js";
   import { Card } from "$lib/components/ui/card/index.js";
   import { toast } from "svelte-sonner";
-  import type { AdminStoreItem, GlobalCategoryOption, StatusFilter, StoreStatus, ZoneFilterOption, ZoneOption } from "./_lib/types";
+  import type { AdminStoreItem, StatusFilter, StoreStatus, ZoneFilterOption, ZoneOption } from "./_lib/types";
   import { extractArray, getErrorMessage } from "./_lib/helpers";
   import StoresHeader from "./_components/StoresHeader.svelte";
   import StoresKpiCards from "./_components/StoresKpiCards.svelte";
   import StoresToolbar from "./_components/StoresToolbar.svelte";
   import StoresTable from "./_components/StoresTable.svelte";
   import StoresPagination from "./_components/StoresPagination.svelte";
-  import StoreFormModal from "./_components/StoreFormModal.svelte";
   import DeleteStoreModal from "./_components/DeleteStoreModal.svelte";
-  import { country } from "$lib/stores/country.svelte";
 
   // Core Data State
   let loading = $state(true);
   let stores = $state<AdminStoreItem[]>([]);
   let zones = $state<ZoneOption[]>([]);
-  let globalCategories = $state<GlobalCategoryOption[]>([]);
   let brokenLogos = $state<Record<string, boolean>>({});
 
   // Action State
@@ -34,32 +31,6 @@
   let currentPage = $state(1);
   let pageSize = $state(12);
 
-  // Create / Edit Modal State
-  let modalOpen = $state(false);
-  let modalMode = $state<"create" | "edit">("create");
-  let editingStoreId = $state<string | null>(null);
-  let savingStore = $state(false);
-
-  let formBusinessName = $state("");
-  let formBusinessType = $state("restaurant");
-  /** every service this store offers; formBusinessType always stays the first/primary one */
-  let formServiceIds = $state<string[]>(["restaurant"]);
-  let formDrugLicenseNumber = $state("");
-  let formPhone = $state("");
-  let formEmail = $state("");
-  let formFullAddress = $state("");
-  let formLatitude = $state<number | null>(null);
-  let formLongitude = $state<number | null>(null);
-  let formDescription = $state("");
-  let formZoneId = $state("");
-  let formCommissionRate = $state<number>(15);
-  let formPrepTimeAvg = $state<number>(25);
-  let formStatus = $state<StoreStatus>("active");
-  let formIsVerified = $state(false);
-  let formIsFeatured = $state(false);
-  let formIsBusy = $state(false);
-  let formGlobalCategoryIds = $state<string[]>([]);
-
   // Delete Confirmation Modal State
   let deleteTarget = $state<AdminStoreItem | null>(null);
   let deletingStore = $state(false);
@@ -68,12 +39,10 @@
   async function loadAllData() {
     loading = true;
     try {
-      const [storesResult, zonesResult, globalCatsResult] =
-        await Promise.allSettled([
-          api.get<unknown>("/admin/stores"),
-          api.get<unknown>("/admin/zones"),
-          api.get<unknown>("/admin/catalog/global-categories"),
-        ]);
+      const [storesResult, zonesResult] = await Promise.allSettled([
+        api.get<unknown>("/admin/stores"),
+        api.get<unknown>("/admin/zones"),
+      ]);
 
       if (storesResult.status === "fulfilled") {
         const res = storesResult.value;
@@ -102,16 +71,6 @@
           "items",
           "data",
         ]);
-      }
-
-      if (
-        globalCatsResult.status === "fulfilled" &&
-        globalCatsResult.value.success
-      ) {
-        globalCategories = extractArray<GlobalCategoryOption>(
-          globalCatsResult.value.data,
-          ["categories", "global_categories", "items", "data"],
-        );
       }
     } catch (err) {
       toast.error(getErrorMessage(err, "Failed to load data"));
@@ -351,181 +310,6 @@
     }
   }
 
-  // Modal Open / Close
-  function openCreateModal() {
-    modalMode = "create";
-    editingStoreId = null;
-    formBusinessName = "";
-    formBusinessType = "restaurant";
-    formServiceIds = ["restaurant"];
-    formDrugLicenseNumber = "";
-    formPhone = "";
-    formEmail = "";
-    formFullAddress = "";
-    formLatitude = null;
-    formLongitude = null;
-    formDescription = "";
-    formZoneId = zones[0]?.id ?? "";
-    formCommissionRate = 15;
-    formPrepTimeAvg = 25;
-    formStatus = "active";
-    formIsVerified = false;
-    formIsFeatured = false;
-    formIsBusy = false;
-    formGlobalCategoryIds = [];
-    modalOpen = true;
-  }
-
-  function openEditModal(st: AdminStoreItem) {
-    modalMode = "edit";
-    editingStoreId = st.id;
-    formBusinessName = st.business_name || "";
-    formBusinessType = st.business_type || "restaurant";
-    formServiceIds = Array.isArray(st.service_ids) && st.service_ids.length > 0
-      ? [...st.service_ids]
-      : [formBusinessType];
-    formDrugLicenseNumber = st.drug_license_number || "";
-    formPhone = st.phone || "";
-    formEmail = st.email || "";
-    formFullAddress = st.full_address || "";
-    formLatitude = typeof st.latitude === "number" ? st.latitude : null;
-    formLongitude = typeof st.longitude === "number" ? st.longitude : null;
-    formDescription = st.description || "";
-
-    // Resolve zone_id from store or match by name
-    let resolvedZoneId = st.zone_id || st.zone?.id || "";
-    if (!resolvedZoneId && (st.zone?.name || st.zone_name)) {
-      const target = (st.zone?.name || st.zone_name || "").trim().toLowerCase();
-      const matched = zones.find((z) => z.name.trim().toLowerCase() === target);
-      if (matched) resolvedZoneId = matched.id;
-    }
-    formZoneId = resolvedZoneId;
-
-    formCommissionRate = Number(st.commission_rate ?? 15);
-    formPrepTimeAvg = Number(st.prep_time_avg ?? 25);
-    formStatus = (st.status || "active") as StoreStatus;
-    formIsVerified = Boolean(st.is_verified);
-    formIsFeatured = Boolean(st.is_featured);
-    formIsBusy = Boolean(st.is_busy);
-    formGlobalCategoryIds = Array.isArray(st.global_category_ids)
-      ? [...st.global_category_ids]
-      : [];
-    modalOpen = true;
-  }
-
-  function closeFormModal() {
-    if (savingStore) return;
-    modalOpen = false;
-  }
-
-  function toggleGlobalCategory(catId: string) {
-    if (formGlobalCategoryIds.includes(catId)) {
-      formGlobalCategoryIds = formGlobalCategoryIds.filter((id) => id !== catId);
-    } else {
-      formGlobalCategoryIds = [...formGlobalCategoryIds, catId];
-    }
-  }
-
-  /** Toggles a service in the multi-select; the first remaining one becomes the primary
-   * business_type so there is always exactly one, matching merchants.business_type's NOT NULL. */
-  function toggleServiceId(slug: string) {
-    if (formServiceIds.includes(slug)) {
-      if (formServiceIds.length <= 1) return; // keep at least one service selected
-      formServiceIds = formServiceIds.filter((s) => s !== slug);
-    } else {
-      formServiceIds = [...formServiceIds, slug];
-    }
-    formBusinessType = formServiceIds[0];
-  }
-
-  async function handleSaveStore(event: SubmitEvent) {
-    event.preventDefault();
-
-    const trimmedName = formBusinessName.trim();
-    if (!trimmedName) {
-      toast.error(t('p4_toast_03745256'));
-      return;
-    }
-
-    const commission = Number(formCommissionRate);
-    if (!Number.isFinite(commission) || commission < 0 || commission > 100) {
-      toast.error(t('p4_toast_85d03a29'));
-      return;
-    }
-
-    const prepTime = Math.round(Number(formPrepTimeAvg));
-    if (!Number.isFinite(prepTime) || prepTime < 1 || prepTime > 360) {
-      toast.error(t('p4_toast_c6f10f5a'));
-      return;
-    }
-
-    const payload: Record<string, unknown> = {
-      business_name: trimmedName,
-      business_type: formBusinessType,
-      phone: formPhone.trim(),
-      email: formEmail.trim(),
-      full_address: formFullAddress.trim(),
-      description: formDescription.trim(),
-      commission_rate: commission,
-      prep_time_avg: prepTime,
-      status: formStatus,
-      is_verified: formIsVerified,
-      is_featured: formIsFeatured,
-      is_busy: formIsBusy,
-      global_category_ids: formGlobalCategoryIds,
-      service_ids: formServiceIds,
-      drug_license_number: formDrugLicenseNumber.trim(),
-    };
-
-    if (formLatitude != null && formLongitude != null) {
-      payload.latitude = formLatitude;
-      payload.longitude = formLongitude;
-    }
-
-    if (formZoneId) {
-      payload.zone_id = formZoneId;
-    } else if (modalMode === "edit") {
-      payload.zone_id = null;
-    }
-
-    savingStore = true;
-    try {
-      if (modalMode === "create") {
-        const res = await api.post<AdminStoreItem>("/admin/stores", payload);
-        if (res.success) {
-          toast.success(`"${trimmedName}" added successfully as a new store`);
-          modalOpen = false;
-          await loadStoresOnly();
-        } else {
-          toast.error(res.error || "Could not create new store");
-        }
-      } else if (editingStoreId) {
-        const res = await api.put<AdminStoreItem>(
-          `/admin/stores/${editingStoreId}`,
-          payload,
-        );
-        if (res.success) {
-          toast.success(`"${trimmedName}" updated successfully`);
-          modalOpen = false;
-          await loadStoresOnly();
-        } else {
-          toast.error(res.error || "Could not update store");
-        }
-      }
-    } catch (err) {
-      toast.error(
-        getErrorMessage(
-          err,
-          modalMode === "create"
-            ? "Error creating new store"
-            : "Error updating store",
-        ),
-      );
-    } finally {
-      savingStore = false;
-    }
-  }
-
   // Delete Confirmation Modal
   function openDeleteModal(st: AdminStoreItem) {
     deleteTarget = st;
@@ -556,13 +340,11 @@
     }
   }
 
-  // Global Escape handler for modals
+  // Global Escape handler for delete modal
   function handleWindowKeydown(event: KeyboardEvent) {
     if (event.key !== "Escape") return;
     if (deleteTarget && !deletingStore) {
       deleteTarget = null;
-    } else if (modalOpen && !savingStore) {
-      modalOpen = false;
     }
   }
 
@@ -578,7 +360,7 @@
 </svelte:head>
 
 <div class="space-y-6 max-w-7xl mx-auto pb-12">
-  <StoresHeader {loading} {loadAllData} {openCreateModal} />
+  <StoresHeader {loading} {loadAllData} />
 
   <StoresKpiCards
     {selectedStatus}
@@ -620,8 +402,6 @@
       {paginatedStores}
       {resetAllFilters}
       {toggleStoreStatus}
-      {openCreateModal}
-      {openEditModal}
       {openDeleteModal}
     />
 
@@ -638,37 +418,6 @@
     />
   </Card>
 </div>
-
-<!-- Create / Edit Store Modal -->
-<StoreFormModal
-  {zones}
-  {globalCategories}
-  {modalOpen}
-  {modalMode}
-  {savingStore}
-  bind:formBusinessName
-  bind:formBusinessType
-  bind:formPhone
-  bind:formEmail
-  bind:formFullAddress
-  bind:formLatitude
-  bind:formLongitude
-  bind:formDescription
-  bind:formZoneId
-  bind:formCommissionRate
-  bind:formPrepTimeAvg
-  bind:formStatus
-  bind:formIsVerified
-  bind:formIsFeatured
-  bind:formIsBusy
-  bind:formGlobalCategoryIds
-  bind:formServiceIds
-  bind:formDrugLicenseNumber
-  {closeFormModal}
-  {toggleGlobalCategory}
-  {toggleServiceId}
-  {handleSaveStore}
-/>
 
 <!-- Delete Confirmation Modal -->
 <DeleteStoreModal

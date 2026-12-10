@@ -19,6 +19,7 @@
 		CheckCircle2,
 		Search
 	} from 'lucide-svelte';
+	import SearchToolbar from '$lib/components/shared/SearchToolbar.svelte';
 
 	// Settings
 	let settings = $state({
@@ -39,10 +40,41 @@
 	let penalties = $state<any[]>([]);
 	let loadingPenalties = $state(false);
 
+	let penaltySearch = $state('');
+	const psq = $derived(penaltySearch.trim().toLowerCase());
+	const filteredPenalties = $derived(
+		psq.length === 0
+			? penalties
+			: penalties.filter(
+					(p) =>
+						(p.id ?? '').toLowerCase().includes(psq) ||
+						(p.ride_id ?? '').toLowerCase().includes(psq) ||
+						(p.driver_name ?? '').toLowerCase().includes(psq) ||
+						(p.driver_phone ?? '').toLowerCase().includes(psq) ||
+						(p.penalty_type ?? '').toLowerCase().includes(psq) ||
+						(p.reason ?? '').toLowerCase().includes(psq) ||
+						(p.is_warning ? 'warning' : p.deducted ? 'deducted' : 'pending').includes(psq)
+				)
+	);
+
 	// Offer logs
 	let offerLogs = $state<any[]>([]);
 	let loadingLogs = $state(false);
 	let filterRideId = $state('');
+	let logSearch = $state('');
+	const lsq = $derived(logSearch.trim().toLowerCase());
+	const filteredOfferLogs = $derived(
+		lsq.length === 0
+			? offerLogs
+			: offerLogs.filter(
+					(log) =>
+						(log.id ?? '').toLowerCase().includes(lsq) ||
+						(log.driver_name ?? '').toLowerCase().includes(lsq) ||
+						(log.ride_id ?? '').toLowerCase().includes(lsq) ||
+						(log.status ?? '').toLowerCase().includes(lsq) ||
+						(log.decline_reason ?? '').toLowerCase().includes(lsq)
+				)
+	);
 
 	// Tab
 	let activeTab = $state<'settings' | 'penalties' | 'logs'>('settings');
@@ -319,21 +351,43 @@
 	<!-- Penalties Tab -->
 	{#if activeTab === 'penalties'}
 		<div class="bg-white rounded-xl shadow-sm border overflow-hidden">
-			<div class="p-4 border-b flex items-center justify-between">
-				<h2 class="text-lg font-semibold">Penalties</h2>
-				<button
-					onclick={loadPenalties}
-					class="text-sm text-indigo-600 hover:text-indigo-800 inline-flex items-center gap-1.5"
-				>
-					<RefreshCw class="w-3.5 h-3.5 shrink-0" />
-					<span>Refresh</span>
-				</button>
+			<div class="p-4 border-b space-y-3">
+				<div class="flex items-center justify-between">
+					<h2 class="text-lg font-semibold">Penalties</h2>
+					<button
+						onclick={loadPenalties}
+						class="text-sm text-indigo-600 hover:text-indigo-800 inline-flex items-center gap-1.5"
+					>
+						<RefreshCw class="w-3.5 h-3.5 shrink-0" />
+						<span>Refresh</span>
+					</button>
+				</div>
+				<SearchToolbar
+					bind:value={penaltySearch}
+					placeholder="Search penalties by driver, phone, type, or reason..."
+					compact
+					resultCount={filteredPenalties.length}
+					totalCount={penalties.length}
+				/>
 			</div>
 
 			{#if loadingPenalties}
 				<div class="p-8 text-center text-gray-400">Loading...</div>
-			{:else if penalties.length === 0}
-				<div class="p-8 text-center text-gray-400">No penalties found</div>
+			{:else if filteredPenalties.length === 0}
+				<div class="p-8 text-center space-y-2">
+					<p class="text-sm font-medium text-gray-500">
+						{psq.length > 0 ? 'No matching penalties found' : 'No penalties found'}
+					</p>
+					{#if psq.length > 0}
+						<button
+							type="button"
+							onclick={() => (penaltySearch = '')}
+							class="inline-flex h-8 cursor-pointer items-center rounded-lg border border-gray-200 bg-white px-3 text-xs font-semibold text-gray-700 hover:bg-gray-50"
+						>
+							Clear search
+						</button>
+					{/if}
+				</div>
 			{:else}
 				<div class="overflow-x-auto">
 					<table class="w-full text-sm">
@@ -348,7 +402,7 @@
 							</tr>
 						</thead>
 						<tbody class="divide-y">
-							{#each penalties as p}
+							{#each filteredPenalties as p}
 								<tr class="hover:bg-gray-50">
 									<td class="px-4 py-3">
 										<div class="font-medium">{p.driver_name || '—'}</div>
@@ -410,27 +464,53 @@
 	<!-- Offer Logs Tab -->
 	{#if activeTab === 'logs'}
 		<div class="bg-white rounded-xl shadow-sm border overflow-hidden">
-			<div class="p-4 border-b flex items-center gap-3">
-				<h2 class="text-lg font-semibold">Offer Logs</h2>
-				<input
-					type="text"
-					placeholder="Filter by Ride ID..."
-					bind:value={filterRideId}
-					class="ml-auto px-3 py-1.5 border rounded-lg text-sm w-80 focus:ring-2 focus:ring-indigo-500"
-				/>
-				<button
-					onclick={loadOfferLogs}
-					class="text-sm bg-indigo-50 text-indigo-600 px-3 py-1.5 rounded-lg hover:bg-indigo-100 inline-flex items-center gap-1.5"
+			<div class="p-4 border-b space-y-3">
+				<div class="flex items-center justify-between">
+					<h2 class="text-lg font-semibold">Offer Logs</h2>
+				</div>
+				<SearchToolbar
+					bind:value={logSearch}
+					placeholder="Search offer logs by driver, ride ID, status, or reason..."
+					compact
+					resultCount={filteredOfferLogs.length}
+					totalCount={offerLogs.length}
 				>
-					<Search class="w-3.5 h-3.5 shrink-0" />
-					<span>Filter</span>
-				</button>
+					{#snippet filters()}
+						<input
+							type="text"
+							placeholder="Filter by Ride ID..."
+							bind:value={filterRideId}
+							class="h-10 px-3 border border-slate-200 rounded-xl text-xs w-full sm:w-56 focus:ring-2 focus:ring-indigo-500"
+						/>
+						<button
+							type="button"
+							onclick={loadOfferLogs}
+							class="h-10 text-xs font-semibold bg-indigo-50 text-indigo-600 px-3.5 rounded-xl hover:bg-indigo-100 inline-flex items-center justify-center gap-1.5 cursor-pointer"
+						>
+							<Search class="w-3.5 h-3.5 shrink-0" />
+							<span>Filter</span>
+						</button>
+					{/snippet}
+				</SearchToolbar>
 			</div>
 
 			{#if loadingLogs}
 				<div class="p-8 text-center text-gray-400">Loading...</div>
-			{:else if offerLogs.length === 0}
-				<div class="p-8 text-center text-gray-400">No logs found</div>
+			{:else if filteredOfferLogs.length === 0}
+				<div class="p-8 text-center space-y-2">
+					<p class="text-sm font-medium text-gray-500">
+						{lsq.length > 0 ? 'No matching offer logs found' : 'No logs found'}
+					</p>
+					{#if lsq.length > 0}
+						<button
+							type="button"
+							onclick={() => (logSearch = '')}
+							class="inline-flex h-8 cursor-pointer items-center rounded-lg border border-gray-200 bg-white px-3 text-xs font-semibold text-gray-700 hover:bg-gray-50"
+						>
+							Clear search
+						</button>
+					{/if}
+				</div>
 			{:else}
 				<div class="overflow-x-auto">
 					<table class="w-full text-sm">
@@ -446,7 +526,7 @@
 							</tr>
 						</thead>
 						<tbody class="divide-y">
-							{#each offerLogs as log}
+							{#each filteredOfferLogs as log}
 								<tr class="hover:bg-gray-50">
 									<td class="px-4 py-3 font-medium">{log.driver_name || '—'}</td>
 									<td class="px-4 py-3 text-xs text-gray-500 font-mono">

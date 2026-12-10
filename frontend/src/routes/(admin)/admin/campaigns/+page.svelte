@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { page as pageStore } from '$app/state';
 	import { api } from '$lib/api';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -16,18 +17,13 @@
 		PlusCircle,
 		Tag,
 		Clock,
-		Percent,
 		TrendingUp,
 		Users,
-		CheckCircle2,
-		XCircle,
 		Copy,
-		Truck,
 		Search,
 		Pencil,
 		Trash2,
 		Sparkles,
-		Wand2,
 		Globe,
 		X,
 		Calendar
@@ -92,154 +88,6 @@
 	let searchQuery = $state('');
 	let statusTab = $state<'all' | 'active' | 'paused' | 'expired'>('all');
 	let typeFilter = $state<'all' | 'percentage' | 'fixed' | 'free_delivery'>('all');
-
-	// Create / Edit Modal
-	let showModal = $state(false);
-	let editingCampaignId = $state<string | null>(null);
-	let savingCampaign = $state(false);
-
-	function toDateInput(d: Date): string {
-		const y = d.getFullYear();
-		const m = String(d.getMonth() + 1).padStart(2, '0');
-		const day = String(d.getDate()).padStart(2, '0');
-		return `${y}-${m}-${day}`;
-	}
-
-	function defaultForm() {
-		const now = new Date();
-		const nextMonth = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
-		return {
-			name: '',
-			title_bn: '',
-			description: '',
-			code: '',
-			discount_type: 'percentage' as 'percentage' | 'fixed' | 'free_delivery',
-			discount_value: 15,
-			min_order_bdt: 200,
-			max_discount_bdt: 150,
-			budget_bdt: 10000,
-			usage_limit: 500,
-			applicable_to: 'all' as 'all' | 'food' | 'grocery' | 'pharmacy',
-			starts_at: toDateInput(now),
-			ends_at: toDateInput(nextMonth),
-			is_active: true
-		};
-	}
-
-	let campForm = $state(defaultForm());
-
-	function openCreateModal() {
-		editingCampaignId = null;
-		campForm = defaultForm();
-		showModal = true;
-	}
-
-	function openEditModal(camp: AdminCampaign) {
-		editingCampaignId = camp.id;
-		const dt =
-			camp.discount_type === 'flat' || camp.discount_type === 'fixed'
-				? 'fixed'
-				: camp.discount_type === 'free_delivery'
-					? 'free_delivery'
-					: 'percentage';
-		const linkedCoupon = coupons.find(
-			(cp) => camp.coupon_code && cp.code.toUpperCase() === camp.coupon_code.toUpperCase()
-		);
-		campForm = {
-			name: camp.name || '',
-			title_bn: linkedCoupon?.title_bn || '',
-			description: camp.description || '',
-			code: camp.coupon_code || '',
-			discount_type: dt,
-			discount_value: camp.discount_value || 0,
-			min_order_bdt: Math.round((camp.min_order || 0) / 100),
-			max_discount_bdt: camp.max_discount ? Math.round(camp.max_discount / 100) : 0,
-			budget_bdt: Math.round((camp.budget || 0) / 100),
-			usage_limit: camp.usage_limit ?? 0,
-			applicable_to: (linkedCoupon?.applicable_to as any) || 'all',
-			starts_at: camp.starts_at ? toDateInput(new Date(camp.starts_at)) : toDateInput(new Date()),
-			ends_at: camp.ends_at
-				? toDateInput(new Date(camp.ends_at))
-				: toDateInput(new Date(Date.now() + 30 * 86400000)),
-			is_active: camp.is_active
-		};
-		showModal = true;
-	}
-
-	function generateCode() {
-		const prefix =
-			campForm.discount_type === 'free_delivery'
-				? 'FREEDEL'
-				: campForm.discount_type === 'fixed'
-					? `SAVE${campForm.discount_value || 50}`
-					: `KAZI${campForm.discount_value || 15}`;
-		const suffix = Math.random().toString(36).substring(2, 5).toUpperCase();
-		campForm.code = `${prefix}${suffix}`;
-	}
-
-	async function saveCampaign(e?: Event) {
-		e?.preventDefault();
-		if (!campForm.name.trim() || !campForm.code.trim()) {
-			toast.error(t('enter_campaign_name_and_coupon_code'));
-			return;
-		}
-		if (campForm.starts_at && campForm.ends_at && campForm.starts_at > campForm.ends_at) {
-			toast.error(t('ui_start_date_cannot_be_after_end_date'));
-			return;
-		}
-		savingCampaign = true;
-		try {
-			const startsAtIso = campForm.starts_at
-				? new Date(`${campForm.starts_at}T00:00:00`).toISOString()
-				: new Date().toISOString();
-			const endsAtIso = campForm.ends_at
-				? new Date(`${campForm.ends_at}T23:59:59`).toISOString()
-				: new Date(Date.now() + 30 * 86400000).toISOString();
-
-			const payload: Record<string, any> = {
-				name: campForm.name.trim(),
-				title_bn: campForm.title_bn.trim(),
-				description: campForm.description.trim(),
-				coupon_code: campForm.code.trim().toUpperCase().replace(/\s+/g, ''),
-				campaign_type: campForm.discount_type === 'free_delivery' ? 'free_delivery' : 'discount',
-				discount_type: campForm.discount_type,
-				discount_value:
-					campForm.discount_type === 'free_delivery' ? 0 : Math.max(0, Number(campForm.discount_value) || 0),
-				min_order: Math.max(0, Math.round((Number(campForm.min_order_bdt) || 0) * 100)),
-				max_discount:
-					campForm.discount_type === 'percentage' && Number(campForm.max_discount_bdt) > 0
-						? Math.round(Number(campForm.max_discount_bdt) * 100)
-						: null,
-				budget: Math.max(0, Math.round((Number(campForm.budget_bdt) || 0) * 100)),
-				usage_limit: Number(campForm.usage_limit) > 0 ? Math.round(Number(campForm.usage_limit)) : null,
-				applicable_to: campForm.applicable_to,
-				starts_at: startsAtIso,
-				ends_at: endsAtIso,
-				is_active: campForm.is_active
-			};
-
-			const res = editingCampaignId
-				? await api.put(`/admin/campaigns/${editingCampaignId}`, payload)
-				: await api.post('/admin/campaigns', payload);
-
-			if (res.success) {
-				toast.success(
-					editingCampaignId
-						? t('ui_campaign_updated_synced_to_checkout')
-						: t('ui_campaign_created_live_in_checkout')
-				);
-				showModal = false;
-				editingCampaignId = null;
-				await loadCoupons();
-			} else {
-				toast.error(res.error || t('failed_to_create_campaign'));
-			}
-		} catch {
-			toast.error(t('server_error'));
-		} finally {
-			savingCampaign = false;
-		}
-	}
 
 	async function toggleCampaign(camp: AdminCampaign) {
 		const next = !camp.is_active;
@@ -470,7 +318,11 @@
 		});
 	}
 
-	onMount(loadCoupons);
+	onMount(() => {
+		const v = pageStore.url.searchParams.get('view');
+		if (v === 'offers') view = 'offers';
+		void loadCoupons();
+	});
 </script>
 
 <svelte:head>
@@ -528,14 +380,15 @@
 				<RefreshCw class="w-3.5 h-3.5 mr-1.5 {loading ? 'animate-spin' : ''}" />
 				{t('admin_refresh')}
 			</Button>
-			<Button
-				size="sm"
-				class="h-10 rounded-xl bg-[#5B4DFF] hover:bg-[#4838F5] text-white font-bold text-xs shadow-sm shadow-[#5B4DFF]/25 cursor-pointer"
-				onclick={openCreateModal}
-			>
-				<PlusCircle class="w-4 h-4 mr-1.5" />
-				{t('new_campaign')}
-			</Button>
+			<a href="/admin/campaigns/new">
+				<Button
+					size="sm"
+					class="h-10 rounded-xl bg-[#5B4DFF] hover:bg-[#4838F5] text-white font-bold text-xs shadow-sm shadow-[#5B4DFF]/25 cursor-pointer"
+				>
+					<PlusCircle class="w-4 h-4 mr-1.5" />
+					{t('new_campaign')}
+				</Button>
+			</a>
 		</div>
 	</div>
 
@@ -830,14 +683,13 @@
 
 								<Table.Cell class="text-right">
 									<div class="inline-flex items-center gap-1">
-										<button
-											type="button"
-											onclick={() => openEditModal(camp)}
-											class="p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+										<a
+											href={`/admin/campaigns/${encodeURIComponent(camp.id)}/edit`}
+											class="p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer inline-flex items-center justify-center"
 											title={t('co_edit')}
 										>
 											<Pencil class="w-4 h-4" />
-										</button>
+										</a>
 										<button
 											type="button"
 											onclick={() => deleteCampaign(camp)}
@@ -1001,283 +853,6 @@
 <div class="max-w-7xl mx-auto">
 	<ClaimableOffersTab />
 </div>
-{/if}
-
-<!-- Create / Edit Campaign Modal -->
-{#if showModal}
-	<div class="fixed inset-0 z-50 flex items-center justify-center p-4">
-		<button
-			type="button"
-			aria-label="Close modal"
-			class="fixed inset-0 bg-slate-950/60 backdrop-blur-xs cursor-default"
-			onclick={() => (showModal = false)}
-		></button>
-
-		<div class="relative z-10 w-full max-w-2xl rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
-			<div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
-				<div>
-					<h2 class="text-base font-black text-slate-900 dark:text-white">
-						{editingCampaignId
-							? t('ui_edit_campaign_2')
-							: t('ui_create_promotional_campaign')}
-					</h2>
-					<p class="text-[11px] text-slate-500 mt-0.5">
-						{t('ui_automatically_synced_to_public_checkout_of')}
-					</p>
-				</div>
-				<button
-					type="button"
-					onclick={() => (showModal = false)}
-					class="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-				>
-					<X class="w-4 h-4" />
-				</button>
-			</div>
-
-			<form onsubmit={saveCampaign} class="p-6 space-y-4 overflow-y-auto">
-				<!-- Live Customer Preview -->
-				<div class="p-3.5 rounded-xl bg-gradient-to-r from-[#5B4DFF]/10 via-violet-500/10 to-emerald-500/10 border border-[#5B4DFF]/20 flex items-center justify-between gap-3">
-					<div class="min-w-0">
-						<span class="text-[10px] font-bold uppercase tracking-wider text-[#5B4DFF]">
-							{t('ui_customer_preview')}
-						</span>
-						<p class="text-xs font-bold text-slate-900 dark:text-white mt-0.5 truncate">
-							{campForm.name.trim() || (t('mads_field_name'))} —
-							<span class="text-emerald-600 dark:text-emerald-400">
-								{campForm.discount_type === 'free_delivery'
-									? t('free_delivery')
-									: campForm.discount_type === 'fixed'
-										? `${country.current.currency_symbol} ${campForm.discount_value || 0} OFF`
-										: `${campForm.discount_value || 0}% OFF`}
-							</span>
-						</p>
-						<p class="text-[10px] text-slate-500 dark:text-slate-400">
-							{#if campForm.min_order_bdt > 0}{t('ui_min_order')} {country.current.currency_symbol} {campForm.min_order_bdt}{/if}
-							{#if campForm.discount_type === 'percentage' && campForm.max_discount_bdt > 0} · {t('ui_up_to_2')} {country.current.currency_symbol} {campForm.max_discount_bdt}{/if}
-						</p>
-					</div>
-					<span class="font-mono font-black text-xs px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 text-[#5B4DFF] border border-[#5B4DFF]/30 shrink-0">
-						{campForm.code.trim().toUpperCase() || 'CODE'}
-					</span>
-				</div>
-
-				<div>
-					<label for="camp-name" class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-						Campaign Name *
-					</label>
-					<input
-						id="camp-name"
-						bind:value={campForm.name}
-						required
-						placeholder="e.g. Eid Mega Feast"
-						class="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-white outline-none focus:border-[#5B4DFF]"
-					/>
-				</div>
-
-				<div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-					<div>
-						<label for="camp-code" class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-							{t('coupon_code_eg_eid50')}
-						</label>
-						<div class="flex items-center gap-2">
-							<input
-								id="camp-code"
-								bind:value={campForm.code}
-								required
-								placeholder="EID50"
-								class="flex-1 h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-mono font-bold uppercase text-slate-900 dark:text-white outline-none focus:border-[#5B4DFF]"
-							/>
-							<button
-								type="button"
-								onclick={generateCode}
-								class="h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-[#5B4DFF] text-xs font-bold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1 cursor-pointer shrink-0"
-								title={t('ui_auto_generate_code')}
-							>
-								<Wand2 class="w-3.5 h-3.5 text-[#5B4DFF]" />
-								<span>{t('auto')}</span>
-							</button>
-						</div>
-					</div>
-
-					<div>
-						<label for="camp-vertical" class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-							{t('ui_applicable_to')}
-						</label>
-						<select
-							id="camp-vertical"
-							bind:value={campForm.applicable_to}
-							class="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold text-slate-900 dark:text-white outline-none focus:border-[#5B4DFF]"
-						>
-							<option value="all">{t('ui_all_verticals_2')}</option>
-							<option value="food">{t('ui_food_only')}</option>
-							<option value="grocery">{t('ui_grocery_mart')}</option>
-							<option value="pharmacy">{t('ui_pharmacy')}</option>
-						</select>
-					</div>
-				</div>
-
-				<!-- Discount Type Segmented Control -->
-				<div>
-					<span class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5">
-						{t('ui_discount_type')}
-					</span>
-					<div class="grid grid-cols-3 gap-2">
-						{#each [
-							{ k: 'percentage', label: 'Percentage (%)', icon: Percent },
-							{ k: 'fixed', label: `Flat Amount (${country.current.currency_code})`, icon: Tag },
-							{ k: 'free_delivery', label: 'Free Delivery', icon: Truck }
-						] as opt (opt.k)}
-							{@const Icon = opt.icon}
-							<button
-								type="button"
-								onclick={() => (campForm.discount_type = opt.k as any)}
-								class="p-2.5 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer {campForm.discount_type === opt.k
-									? 'border-[#5B4DFF] bg-[#5B4DFF]/10 text-[#5B4DFF]'
-									: 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'}"
-							>
-								<Icon class="w-3.5 h-3.5" />
-								<span>{opt.label}</span>
-							</button>
-						{/each}
-					</div>
-				</div>
-
-				<div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-					{#if campForm.discount_type !== 'free_delivery'}
-						<div>
-							<label for="camp-val" class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-								{campForm.discount_type === 'percentage'
-									? t('ui_discount')
-									: t('ui_discount_2')}
-							</label>
-							<input
-								id="camp-val"
-								type="number"
-								min="1"
-								max={campForm.discount_type === 'percentage' ? 100 : 100000}
-								bind:value={campForm.discount_value}
-								class="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-mono font-bold text-slate-900 dark:text-white outline-none focus:border-[#5B4DFF]"
-							/>
-						</div>
-					{/if}
-
-					<div>
-						<label for="camp-min" class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-							{t('ui_min_order_2')}
-						</label>
-						<input
-							id="camp-min"
-							type="number"
-							min="0"
-							bind:value={campForm.min_order_bdt}
-							class="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-mono text-slate-900 dark:text-white outline-none focus:border-[#5B4DFF]"
-						/>
-					</div>
-
-					{#if campForm.discount_type === 'percentage'}
-						<div>
-							<label for="camp-max" class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-								{t('ui_max_cap')}
-							</label>
-							<input
-								id="camp-max"
-								type="number"
-								min="0"
-								bind:value={campForm.max_discount_bdt}
-								class="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-mono text-slate-900 dark:text-white outline-none focus:border-[#5B4DFF]"
-							/>
-						</div>
-					{/if}
-
-					<div>
-						<label for="camp-limit" class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-							{t('ui_usage_limit')}
-						</label>
-						<input
-							id="camp-limit"
-							type="number"
-							min="0"
-							bind:value={campForm.usage_limit}
-							placeholder="0 = Unlimited"
-							class="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-mono text-slate-900 dark:text-white outline-none focus:border-[#5B4DFF]"
-						/>
-					</div>
-
-					<div>
-						<label for="camp-budget" class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-							{t('ui_budget')}
-						</label>
-						<input
-							id="camp-budget"
-							type="number"
-							min="0"
-							bind:value={campForm.budget_bdt}
-							class="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-mono text-slate-900 dark:text-white outline-none focus:border-[#5B4DFF]"
-						/>
-					</div>
-				</div>
-
-				<div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-					<div>
-						<label for="camp-start" class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-							{t('mads_field_starts')}
-						</label>
-						<input
-							id="camp-start"
-							type="date"
-							bind:value={campForm.starts_at}
-							class="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-white outline-none focus:border-[#5B4DFF]"
-						/>
-					</div>
-					<div>
-						<label for="camp-end" class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-							{t('mads_field_ends')}
-						</label>
-						<input
-							id="camp-end"
-							type="date"
-							bind:value={campForm.ends_at}
-							min={campForm.starts_at || undefined}
-							class="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-white outline-none focus:border-[#5B4DFF]"
-						/>
-					</div>
-				</div>
-
-				<div>
-					<label for="camp-desc" class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-						{t('ui_description_optional')}
-					</label>
-					<input
-						id="camp-desc"
-						bind:value={campForm.description}
-						placeholder={t('ui_short_promo_description_for_customers')}
-						class="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-white outline-none focus:border-[#5B4DFF]"
-					/>
-				</div>
-
-				<div class="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3">
-					<label class="flex items-center gap-2 cursor-pointer">
-						<Switch checked={campForm.is_active} onCheckedChange={(v) => (campForm.is_active = v)} />
-						<span class="text-xs font-bold text-slate-700 dark:text-slate-300">
-							{t('ui_active_immediately')}
-						</span>
-					</label>
-					<div class="flex items-center gap-2">
-						<Button type="button" variant="outline" size="sm" onclick={() => (showModal = false)} class="rounded-xl text-xs font-bold cursor-pointer">
-							{t('p4_cancel')}
-						</Button>
-						<Button type="submit" size="sm" disabled={savingCampaign} class="rounded-xl bg-[#5B4DFF] hover:bg-[#4838F5] text-white text-xs font-bold cursor-pointer">
-							{savingCampaign
-								? t('ui_saving')
-								: editingCampaignId
-									? t('ui_update_campaign')
-									: t('ui_launch_campaign')}
-						</Button>
-					</div>
-				</div>
-			</form>
-		</div>
-	</div>
 {/if}
 
 <ConfirmDialog

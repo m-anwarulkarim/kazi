@@ -7,7 +7,8 @@
 	import { i18n, t} from '$lib/i18n/index.svelte.js';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import ArchiveAction, { type ArchiveEntity } from '$lib/components/admin/ArchiveAction.svelte';
-	import { Archive, Search, Loader2, ShoppingBag, Car, Package, Store, Bike, Utensils, Sparkles } from 'lucide-svelte';
+	import { Archive, Loader2, ShoppingBag, Car, Package, Store, Bike, Utensils, Sparkles } from 'lucide-svelte';
+	import SearchToolbar from '$lib/components/shared/SearchToolbar.svelte';
 
 	interface Row {
 		id: string;
@@ -82,6 +83,11 @@
 			void load();
 		}, 300);
 	}
+
+	$effect(() => {
+		q;
+		onSearch();
+	});
 
 	function when(iso: string) {
 		return new Date(iso).toLocaleString(bn ? 'bn-BD' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' });
@@ -161,17 +167,7 @@
 	<Card class="rounded-2xl border-slate-200/80 shadow-xs">
 		<CardContent class="p-0">
 			<div class="border-b border-slate-100 p-3 dark:border-slate-800">
-				<div class="relative max-w-sm">
-					<Search class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
-					<input
-						type="search"
-						bind:value={q}
-						oninput={onSearch}
-						placeholder={'Search by name or reference…'}
-						aria-label={'Search the archive'}
-						class="h-9 w-full rounded-xl border border-slate-200 bg-slate-50 pl-9 pr-3 text-xs focus:border-[#5B4DFF] focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/20 dark:border-slate-700 dark:bg-slate-800"
-					/>
-				</div>
+				<SearchToolbar bind:value={q} placeholder="Search by name or reference..." compact resultCount={rows.length} totalCount={total} onclear={() => { q = ''; offset = 0; void load(); }} />
 			</div>
 
 			{#if loading && rows.length === 0}
@@ -182,10 +178,23 @@
 					<button type="button" onclick={load} class="ml-1 cursor-pointer font-bold underline">{'Try again'}</button>
 				</div>
 			{:else if rows.length === 0}
-				<div class="py-16 text-center">
+				<div class="py-16 text-center space-y-2">
 					<Archive class="mx-auto mb-2 h-8 w-8 text-slate-300" aria-hidden="true" />
-					<p class="text-sm font-bold text-slate-600 dark:text-slate-300">{q ? ('Nothing found') : 'Nothing archived here'}</p>
-					<p class="mt-1 text-xs text-slate-400">{'Records you archive from the order, booking or application lists show up here.'}</p>
+					<p class="text-sm font-bold text-slate-600 dark:text-slate-300">{q.trim() ? 'No matching archived records' : 'Nothing archived here'}</p>
+					<p class="text-xs text-slate-400">
+						{q.trim()
+							? 'Try a different search term or clear your search.'
+							: 'Records you archive from the order, booking or application lists show up here.'}
+					</p>
+					{#if q.trim().length > 0}
+						<button
+							type="button"
+							onclick={() => { q = ''; offset = 0; void load(); }}
+							class="mt-2 inline-flex h-8 cursor-pointer items-center rounded-xl border border-slate-200 bg-white px-3.5 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+						>
+							Clear search
+						</button>
+					{/if}
 				</div>
 			{:else}
 				<div class="overflow-x-auto">

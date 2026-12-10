@@ -98,10 +98,7 @@
 				</Field.Description>
 			</Field.Field>
 
-			<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-				<FormInputField id="cat-name" label={t('ui_name_english')} bind:value={values.name} error={errors.name} required />
-				<FormInputField id="cat-name-bn" label={t('ui_name_bangla')} bind:value={values.name_bn} error={errors.name_bn} />
-			</div>
+			<FormInputField id="cat-name" label="Name" bind:value={values.name} error={errors.name} required />
 
 			{#if showSlug}
 				<FormInputField

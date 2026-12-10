@@ -14,6 +14,7 @@
   import { Badge } from "$lib/components/ui/badge/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
   import { Input } from "$lib/components/ui/input/index.js";
+  import SearchToolbar from "$lib/components/shared/SearchToolbar.svelte";
   import * as Table from "$lib/components/ui/table/index.js";
   import { toast } from "svelte-sonner";
   import {
@@ -276,22 +277,13 @@
   </div>
 
   <!-- 2. Filter & Search Toolbar -->
-  <Card class="rounded-2xl border-slate-200/90 shadow-2xs bg-white">
-    <CardContent
-      class="p-3.5 sm:p-4 flex flex-col md:flex-row items-stretch md:items-center gap-3"
-    >
-      <!-- Search Field -->
-      <div class="relative flex-1">
-        <Search
-          class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"
-        />
-        <Input
-          bind:value={searchQuery}
-          placeholder={t("admin_prod_search_ph")}
-          class="pl-10 h-10 bg-slate-50 border-slate-200 rounded-xl text-xs font-medium focus-visible:ring-[#5B4DFF]"
-        />
-      </div>
-
+  <SearchToolbar
+    bind:value={searchQuery}
+    placeholder={t("admin_prod_search_ph")}
+    resultCount={filteredProducts.length}
+    totalCount={products.length}
+  >
+    {#snippet filters()}
       <!-- Store Filter Dropdown -->
       <div class="w-full md:w-56">
         <select
@@ -337,7 +329,9 @@
           <option value="UNAVAILABLE">{t("admin_filter_only_inactive")}</option>
         </select>
       </div>
+    {/snippet}
 
+    {#snippet actions()}
       <!-- Refresh Button -->
       <Button
         variant="outline"
@@ -353,8 +347,8 @@
             : ''}"
         />
       </Button>
-    </CardContent>
-  </Card>
+    {/snippet}
+  </SearchToolbar>
 
   <!-- 3. Products Table Card -->
   <Card

@@ -12,6 +12,7 @@
   import { Input } from "$lib/components/ui/input/index.js";
   import { Label } from "$lib/components/ui/label/index.js";
   import { Textarea } from "$lib/components/ui/textarea/index.js";
+  import SearchToolbar from "$lib/components/shared/SearchToolbar.svelte";
   import {
     ShieldCheck,
     Lock,
@@ -62,6 +63,23 @@
   let sealedBagMap = $state<Record<string, boolean>>({});
   /** "prescription" = only orders carrying a prescription (default), "all" = every order */
   let scope = $state<"prescription" | "all">("prescription");
+  let searchQuery = $state("");
+
+  const filteredOrders = $derived.by(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return orders;
+    return orders.filter((o) => {
+      const sealedText = sealedBagMap[o.id] ? "sealed bag ready" : "waiting";
+      const rxText = o.has_prescription ? "prescription rx" : "otc no prescription";
+      return (
+        (o.order_number ?? "").toLowerCase().includes(q) ||
+        (o.id ?? "").toLowerCase().includes(q) ||
+        (o.status ?? "").toLowerCase().includes(q) ||
+        sealedText.includes(q) ||
+        rxText.includes(q)
+      );
+    });
+  });
 
   // ── Vault access settings (per store) ──
   let mode = $state<VaultMode>("session");
@@ -433,21 +451,41 @@
         </Tabs.Root>
       </div>
 
+      <div class="border-b px-4 py-3">
+        <SearchToolbar
+          bind:value={searchQuery}
+          placeholder="Search by order number, status, or prescription type..."
+          compact
+          resultCount={filteredOrders.length}
+          totalCount={orders.length}
+        />
+      </div>
+
       {#if loading}
         <div class="flex items-center justify-center gap-2 p-12 text-sm text-muted-foreground">
           <Loader2 class="h-4 w-4 animate-spin" />{t('loading_orders')}
         </div>
-      {:else if orders.length === 0}
+      {:else if filteredOrders.length === 0}
         <div class="space-y-2 p-12 text-center">
           <PackageCheck class="mx-auto h-10 w-10 text-muted-foreground/50" />
-          <p class="text-sm font-semibold">{t('ui_no_pharmacy_orders_yet')}</p>
-          <p class="text-xs text-muted-foreground">
-            {t('ui_new_orders_will_show_up_here_as_soon_as_cu')}
-          </p>
+          {#if searchQuery.trim().length > 0}
+            <p class="text-sm font-semibold">No pharmacy orders match your search</p>
+            <p class="text-xs text-muted-foreground">
+              Try searching by another order number or status.
+            </p>
+            <Button variant="outline" size="sm" onclick={() => (searchQuery = "")} class="cursor-pointer">
+              Clear search
+            </Button>
+          {:else}
+            <p class="text-sm font-semibold">{t('ui_no_pharmacy_orders_yet')}</p>
+            <p class="text-xs text-muted-foreground">
+              {t('ui_new_orders_will_show_up_here_as_soon_as_cu')}
+            </p>
+          {/if}
         </div>
       {:else}
         <ul class="divide-y">
-          {#each orders as order (order.id)}
+          {#each filteredOrders as order (order.id)}
             {@const sealed = !!sealedBagMap[order.id]}
             <li class="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
               <div class="space-y-1">

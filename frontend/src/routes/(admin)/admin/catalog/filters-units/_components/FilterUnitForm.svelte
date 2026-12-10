@@ -1,0 +1,536 @@
+<script lang="ts">
+	import {
+		FolderPlus,
+		Layers,
+		Ruler,
+		SlidersHorizontal,
+		Tag
+	} from 'lucide-svelte';
+	import { toast } from 'svelte-sonner';
+	import EntityFormLayout from '$lib/components/shared/EntityFormLayout.svelte';
+	import { Input } from '$lib/components/ui/input/index.js';
+	import { Switch } from '$lib/components/ui/switch/index.js';
+	import { resolveLocalized } from '$lib/utils/localized-field';
+
+	export type EntityKind = 'filter' | 'unit' | 'unit-group';
+
+	export interface CatalogFilter {
+		id: string;
+		slug: string;
+		label: string;
+		label_bn?: string;
+		filter_type: string;
+		tag_value: string;
+		icon_name: string;
+		sort_order: number;
+		is_active: boolean;
+	}
+
+	export interface UnitItem {
+		id: string;
+		group_id: string;
+		code: string;
+		label: string;
+		label_bn?: string;
+		sort_order: number;
+		is_active: boolean;
+	}
+
+	export interface UnitGroup {
+		id: string;
+		slug: string;
+		name: string;
+		name_bn?: string;
+		sort_order: number;
+		is_active: boolean;
+		units: UnitItem[];
+	}
+
+	export type FilterUnitSubmitPayload =
+		| {
+				kind: 'filter';
+				data: {
+					label: string;
+					label_bn: string;
+					filter_type: 'dietary' | 'attribute' | 'sort';
+					tag_value: string;
+					icon_name: string;
+					sort_order: number;
+					is_active: boolean;
+				};
+		  }
+		| {
+				kind: 'unit';
+				data: {
+					group_id: string;
+					code: string;
+					label: string;
+					label_bn: string;
+					sort_order: number;
+				};
+		  }
+		| {
+				kind: 'unit-group';
+				data: {
+					name: string;
+					name_bn: string;
+					sort_order: number;
+				};
+		  };
+
+	let {
+		mode,
+		initialKind = 'filter',
+		initialFilter = null,
+		initialUnit = null,
+		initialGroupId = '',
+		unitGroups = [],
+		defaultSortOrder = 10,
+		saving = false,
+		onsubmit
+	}: {
+		mode: 'create' | 'edit';
+		initialKind?: EntityKind;
+		initialFilter?: CatalogFilter | null;
+		initialUnit?: UnitItem | null;
+		initialGroupId?: string;
+		unitGroups: UnitGroup[];
+		defaultSortOrder?: number;
+		saving?: boolean;
+		onsubmit: (payload: FilterUnitSubmitPayload) => void | Promise<void>;
+	} = $props();
+
+	let kind = $state<EntityKind>('filter');
+
+	// Filter fields
+	let filterLabel = $state('');
+	let filterType = $state<'dietary' | 'attribute' | 'sort'>('dietary');
+	let filterTagValue = $state('');
+	let filterIconName = $state('');
+	let filterSortOrder = $state(10);
+	let filterIsActive = $state(true);
+
+	// Unit fields
+	let unitGroupId = $state('');
+	let unitCode = $state('');
+	let unitLabel = $state('');
+	let unitSortOrder = $state(10);
+
+	// Unit Group fields
+	let groupName = $state('');
+	let groupSortOrder = $state(10);
+
+	let initializedKey = $state('');
+
+	$effect(() => {
+		const key =
+			mode === 'edit'
+				? `edit:${initialKind}:${initialFilter?.id ?? initialUnit?.id ?? ''}`
+				: `create:${initialKind}:${initialGroupId}:${unitGroups.length}`;
+		if (initializedKey === key) return;
+
+		kind = initialKind;
+
+		if (mode === 'edit' && initialKind === 'filter' && initialFilter) {
+			filterLabel = resolveLocalized(initialFilter, 'label', 'en') || initialFilter.label || '';
+			filterType =
+				initialFilter.filter_type === 'attribute' || initialFilter.filter_type === 'sort'
+					? initialFilter.filter_type
+					: 'dietary';
+			filterTagValue = initialFilter.tag_value || '';
+			filterIconName = initialFilter.icon_name || '';
+			filterSortOrder = initialFilter.sort_order ?? 10;
+			filterIsActive = initialFilter.is_active ?? true;
+			initializedKey = key;
+		} else if (mode === 'edit' && initialKind === 'unit' && initialUnit) {
+			unitGroupId = initialUnit.group_id || unitGroups[0]?.id || '';
+			unitCode = initialUnit.code || '';
+			unitLabel = resolveLocalized(initialUnit, 'label', 'en') || initialUnit.label || '';
+			unitSortOrder = initialUnit.sort_order ?? 10;
+			initializedKey = key;
+		} else if (mode === 'create') {
+			if (!initializedKey.startsWith('create:')) {
+				filterSortOrder = defaultSortOrder;
+				unitSortOrder = defaultSortOrder;
+				groupSortOrder = defaultSortOrder;
+				filterIsActive = true;
+			}
+			if (!unitGroupId) {
+				unitGroupId = initialGroupId || unitGroups[0]?.id || '';
+			}
+			initializedKey = key;
+		}
+	});
+
+	const pageTitle = $derived(
+		mode === 'edit'
+			? kind === 'filter'
+				? 'Edit Store Filter'
+				: 'Edit Measurement Unit'
+			: kind === 'filter'
+				? 'Add Store Filter'
+				: kind === 'unit'
+					? 'Add Measurement Unit'
+					: 'Add Unit Group'
+	);
+
+	const pageSubtitle = $derived(
+		kind === 'filter'
+			? 'Configure storefront dietary, attribute, or sort filters.'
+			: kind === 'unit'
+				? 'Define a product measurement unit inside a unit group.'
+				: 'Create a logical group of measurement units (e.g. Weight, Volume, Portion).'
+	);
+
+	const submitLabel = $derived(
+		mode === 'edit'
+			? 'Save Changes'
+			: kind === 'filter'
+				? 'Create Filter'
+				: kind === 'unit'
+					? 'Create Unit'
+					: 'Create Unit Group'
+	);
+
+	async function handleSubmit() {
+		if (kind === 'filter') {
+			if (!filterLabel.trim()) {
+				toast.error('Filter label is required.');
+				return;
+			}
+			await onsubmit({
+				kind: 'filter',
+				data: {
+					label: filterLabel.trim(),
+					label_bn: initialFilter?.label_bn ?? '',
+					filter_type: filterType,
+					tag_value: filterTagValue.trim(),
+					icon_name: filterIconName.trim(),
+					sort_order: Math.max(0, Number(filterSortOrder) || 0),
+					is_active: filterIsActive
+				}
+			});
+			return;
+		}
+
+		if (kind === 'unit') {
+			if (!unitGroupId) {
+				toast.error('Please select a unit group.');
+				return;
+			}
+			if (!unitCode.trim() || !unitLabel.trim()) {
+				toast.error('Unit code and label are required.');
+				return;
+			}
+			await onsubmit({
+				kind: 'unit',
+				data: {
+					group_id: unitGroupId,
+					code: unitCode.trim(),
+					label: unitLabel.trim(),
+					label_bn: initialUnit?.label_bn ?? '',
+					sort_order: Math.max(0, Number(unitSortOrder) || 0)
+				}
+			});
+			return;
+		}
+
+		if (!groupName.trim()) {
+			toast.error('Unit group name is required.');
+			return;
+		}
+		await onsubmit({
+			kind: 'unit-group',
+			data: {
+				name: groupName.trim(),
+				name_bn: '',
+				sort_order: Math.max(0, Number(groupSortOrder) || 0)
+			}
+		});
+	}
+</script>
+
+<EntityFormLayout
+	title={pageTitle}
+	subtitle={pageSubtitle}
+	backHref="/admin/catalog/filters-units"
+	backLabel="Back to Filters & Units"
+	{submitLabel}
+	{saving}
+	formId="filter-unit-form"
+	onsubmit={handleSubmit}
+>
+	{#snippet main()}
+		{#if mode === 'create'}
+			<section class="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs space-y-3">
+				<span class="block text-xs font-bold text-slate-700">Item Type</span>
+				<div class="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+					{#each [
+						{ key: 'filter' as const, label: 'Store Filter', desc: 'Dietary, attribute, or sort chip', icon: SlidersHorizontal },
+						{ key: 'unit' as const, label: 'Measurement Unit', desc: 'e.g. g, kg, ml, pcs', icon: Ruler },
+						{ key: 'unit-group' as const, label: 'Unit Group', desc: 'e.g. Weight, Volume', icon: FolderPlus }
+					] as option (option.key)}
+						{@const Icon = option.icon}
+						<button
+							type="button"
+							onclick={() => (kind = option.key)}
+							class="flex items-start gap-3 rounded-xl border p-3.5 text-left transition-all cursor-pointer {kind === option.key
+								? 'border-[#5B4DFF] bg-[#5B4DFF]/5 ring-1 ring-[#5B4DFF]/20'
+								: 'border-slate-200 bg-white hover:bg-slate-50'}"
+						>
+							<div
+								class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg {kind === option.key
+									? 'bg-[#5B4DFF] text-white'
+									: 'bg-slate-100 text-slate-600'}"
+							>
+								<Icon class="h-4 w-4" />
+							</div>
+							<div class="min-w-0">
+								<p class="text-xs font-black text-slate-900">{option.label}</p>
+								<p class="mt-0.5 text-[11px] text-slate-500">{option.desc}</p>
+							</div>
+						</button>
+					{/each}
+				</div>
+			</section>
+		{/if}
+
+		{#if kind === 'filter'}
+			<section class="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs space-y-4">
+				<div class="flex items-center gap-2.5 border-b border-slate-100 pb-3">
+					<div class="flex h-9 w-9 items-center justify-center rounded-xl bg-[#5B4DFF]/10 text-[#5B4DFF]">
+						<SlidersHorizontal class="h-4 w-4" />
+					</div>
+					<div>
+						<h2 class="text-sm font-black text-slate-900">Filter Configuration</h2>
+						<p class="text-xs text-slate-500">Shown as interactive filter chips across storefront discovery</p>
+					</div>
+				</div>
+
+				<div class="space-y-4">
+					<div>
+						<label for="fu-filter-label" class="mb-1.5 block text-xs font-bold text-slate-700">
+							Label <span class="text-rose-500">*</span>
+						</label>
+						<Input
+							id="fu-filter-label"
+							bind:value={filterLabel}
+							placeholder="e.g. Halal, Vegan, Gluten-Free, Top Rated"
+							class="h-10 rounded-xl border-slate-200 bg-slate-50/70 text-xs font-semibold text-slate-900"
+							required
+						/>
+					</div>
+
+					<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+						<div>
+							<label for="fu-filter-type" class="mb-1.5 block text-xs font-bold text-slate-700">
+								Filter Type
+							</label>
+							<select
+								id="fu-filter-type"
+								bind:value={filterType}
+								class="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs font-semibold text-slate-900 outline-none focus:border-[#5B4DFF]"
+							>
+								<option value="dietary">Dietary</option>
+								<option value="attribute">Attribute</option>
+								<option value="sort">Sort</option>
+							</select>
+						</div>
+
+						<div>
+							<label for="fu-filter-tag" class="mb-1.5 block text-xs font-bold text-slate-700">
+								Tag Value
+							</label>
+							<Input
+								id="fu-filter-tag"
+								bind:value={filterTagValue}
+								placeholder="e.g. halal, vegan, rating"
+								class="h-10 rounded-xl border-slate-200 bg-slate-50/70 font-mono text-xs text-slate-900"
+							/>
+						</div>
+					</div>
+
+					<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+						<div>
+							<label for="fu-filter-icon" class="mb-1.5 block text-xs font-bold text-slate-700">
+								Lucide Icon Name (Optional)
+							</label>
+							<Input
+								id="fu-filter-icon"
+								bind:value={filterIconName}
+								placeholder="e.g. leaf, flame, star"
+								class="h-10 rounded-xl border-slate-200 bg-slate-50/70 font-mono text-xs text-slate-900"
+							/>
+						</div>
+
+						<div>
+							<label for="fu-filter-sort" class="mb-1.5 block text-xs font-bold text-slate-700">
+								Sort Order
+							</label>
+							<Input
+								id="fu-filter-sort"
+								type="number"
+								min="0"
+								bind:value={filterSortOrder}
+								class="h-10 rounded-xl border-slate-200 bg-slate-50/70 font-mono text-xs font-bold text-slate-900"
+							/>
+						</div>
+					</div>
+				</div>
+			</section>
+		{:else if kind === 'unit'}
+			<section class="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs space-y-4">
+				<div class="flex items-center gap-2.5 border-b border-slate-100 pb-3">
+					<div class="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600">
+						<Ruler class="h-4 w-4" />
+					</div>
+					<div>
+						<h2 class="text-sm font-black text-slate-900">Unit Configuration</h2>
+						<p class="text-xs text-slate-500">Attach a standardized unit to an existing unit group</p>
+					</div>
+				</div>
+
+				<div class="space-y-4">
+					<div>
+						<label for="fu-unit-group" class="mb-1.5 block text-xs font-bold text-slate-700">
+							Unit Group <span class="text-rose-500">*</span>
+						</label>
+						<select
+							id="fu-unit-group"
+							bind:value={unitGroupId}
+							class="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs font-semibold text-slate-900 outline-none focus:border-[#5B4DFF]"
+						>
+							{#if unitGroups.length === 0}
+								<option value="">No unit groups available</option>
+							{/if}
+							{#each unitGroups as g (g.id)}
+								<option value={g.id}>{g.name}</option>
+							{/each}
+						</select>
+					</div>
+
+					<div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+						<div>
+							<label for="fu-unit-code" class="mb-1.5 block text-xs font-bold text-slate-700">
+								Code <span class="text-rose-500">*</span>
+							</label>
+							<Input
+								id="fu-unit-code"
+								bind:value={unitCode}
+								placeholder="e.g. g, kg, ml, pcs"
+								class="h-10 rounded-xl border-slate-200 bg-slate-50/70 font-mono text-xs font-bold text-slate-900"
+								required
+							/>
+						</div>
+
+						<div>
+							<label for="fu-unit-label" class="mb-1.5 block text-xs font-bold text-slate-700">
+								Label <span class="text-rose-500">*</span>
+							</label>
+							<Input
+								id="fu-unit-label"
+								bind:value={unitLabel}
+								placeholder="e.g. Gram, Kilogram, Piece"
+								class="h-10 rounded-xl border-slate-200 bg-slate-50/70 text-xs font-semibold text-slate-900"
+								required
+							/>
+						</div>
+
+						<div>
+							<label for="fu-unit-sort" class="mb-1.5 block text-xs font-bold text-slate-700">
+								Sort Order
+							</label>
+							<Input
+								id="fu-unit-sort"
+								type="number"
+								min="0"
+								bind:value={unitSortOrder}
+								class="h-10 rounded-xl border-slate-200 bg-slate-50/70 font-mono text-xs font-bold text-slate-900"
+							/>
+						</div>
+					</div>
+				</div>
+			</section>
+		{:else}
+			<section class="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs space-y-4">
+				<div class="flex items-center gap-2.5 border-b border-slate-100 pb-3">
+					<div class="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
+						<Layers class="h-4 w-4" />
+					</div>
+					<div>
+						<h2 class="text-sm font-black text-slate-900">Unit Group Configuration</h2>
+						<p class="text-xs text-slate-500">Organize related measurement units for merchant product editors</p>
+					</div>
+				</div>
+
+				<div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+					<div class="sm:col-span-2">
+						<label for="fu-group-name" class="mb-1.5 block text-xs font-bold text-slate-700">
+							Group Name <span class="text-rose-500">*</span>
+						</label>
+						<Input
+							id="fu-group-name"
+							bind:value={groupName}
+							placeholder="e.g. Weight, Volume, Meal & Set"
+							class="h-10 rounded-xl border-slate-200 bg-slate-50/70 text-xs font-semibold text-slate-900"
+							required
+						/>
+					</div>
+
+					<div>
+						<label for="fu-group-sort" class="mb-1.5 block text-xs font-bold text-slate-700">
+							Sort Order
+						</label>
+						<Input
+							id="fu-group-sort"
+							type="number"
+							min="0"
+							bind:value={groupSortOrder}
+							class="h-10 rounded-xl border-slate-200 bg-slate-50/70 font-mono text-xs font-bold text-slate-900"
+						/>
+					</div>
+				</div>
+			</section>
+		{/if}
+	{/snippet}
+
+	{#snippet sidebar()}
+		<section class="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-2xs space-y-4">
+			<div class="flex items-center gap-2 border-b border-slate-100 pb-3">
+				<Tag class="h-4 w-4 text-[#5B4DFF]" />
+				<h2 class="text-sm font-black text-slate-900">Publishing & Guidance</h2>
+			</div>
+
+			{#if kind === 'filter'}
+				<div class="flex items-center justify-between gap-3 rounded-xl border border-slate-200/80 bg-slate-50/60 p-3">
+					<div>
+						<p class="text-xs font-bold text-slate-900">Active on Storefront</p>
+						<p class="text-[11px] text-slate-500">
+							{filterIsActive ? 'Available for customer filtering' : 'Hidden from storefront'}
+						</p>
+					</div>
+					<Switch bind:checked={filterIsActive} />
+				</div>
+			{/if}
+
+			<div class="rounded-xl bg-slate-50 p-3.5 text-[11px] text-slate-600 space-y-2">
+				{#if kind === 'filter'}
+					<p class="font-bold text-slate-800">Tag Value Tip</p>
+					<p>
+						Use lowercase machine-friendly tag values (such as <code>halal</code>, <code>vegan</code>, or <code>rating</code>) so storefront queries match product attributes consistently.
+					</p>
+				{:else if kind === 'unit'}
+					<p class="font-bold text-slate-800">Unit Code Tip</p>
+					<p>
+						Keep unit codes short and standardized (<code>g</code>, <code>kg</code>, <code>ml</code>, <code>pcs</code>) so pricing labels remain compact on product cards.
+					</p>
+				{:else}
+					<p class="font-bold text-slate-800">Unit Group Tip</p>
+					<p>
+						After creating a unit group, add individual units to it so merchants can select them when listing products.
+					</p>
+				{/if}
+			</div>
+		</section>
+	{/snippet}
+</EntityFormLayout>

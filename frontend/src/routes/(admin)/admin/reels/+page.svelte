@@ -6,13 +6,22 @@
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { toast } from 'svelte-sonner';
 	import { Video, Users, ShoppingBasket, CheckCircle2, XCircle, Sparkles } from 'lucide-svelte';
+	import SearchToolbar from '$lib/components/shared/SearchToolbar.svelte';
 
 	let isBn = $derived(i18n.isBangla);
 	let tab = $state<'ugc' | 'creators' | 'market'>('ugc');
+	let searchQuery = $state('');
 	let ugcList = $state<any[]>([]);
 	let creators = $state<any[]>([]);
 	let marketOrders = $state<any[]>([]);
 	let loading = $state(true);
+
+	const q = $derived(searchQuery.trim().toLowerCase());
+	const filteredUgc = $derived(ugcList.filter(i => q === '' || (i.title ?? '').toLowerCase().includes(q) || (i.user_name ?? '').toLowerCase().includes(q) || (i.video_url ?? '').toLowerCase().includes(q) || (i.status ?? '').toLowerCase().includes(q)));
+	const filteredCreators = $derived(creators.filter(c => q === '' || (c.name ?? '').toLowerCase().includes(q) || (c.slug ?? '').toLowerCase().includes(q)));
+	const filteredMarket = $derived(marketOrders.filter(o => q === '' || (o.market_name ?? '').toLowerCase().includes(q) || (o.customer_name ?? '').toLowerCase().includes(q) || (o.shopper_name ?? '').toLowerCase().includes(q) || (o.delivery_slot ?? '').toLowerCase().includes(q) || (o.status ?? '').toLowerCase().includes(q)));
+	const activeList = $derived(tab === 'ugc' ? filteredUgc : tab === 'creators' ? filteredCreators : filteredMarket);
+	const totalList = $derived(tab === 'ugc' ? ugcList : tab === 'creators' ? creators : marketOrders);
 
 	onMount(loadAll);
 
@@ -74,11 +83,13 @@
 		</div>
 	</div>
 
+	<SearchToolbar bind:value={searchQuery} placeholder="Search reels, creators, orders..." resultCount={activeList.length} totalCount={totalList.length} />
+
 	{#if loading}
 		<div class="h-40 animate-pulse rounded-2xl bg-slate-200"></div>
 	{:else if tab === 'ugc'}
 		<div class="space-y-3">
-			{#each ugcList as item (item.id)}
+			{#each filteredUgc as item (item.id)}
 				<div class="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
 					<div>
 						<div class="flex items-center gap-2">
@@ -101,12 +112,25 @@
 					{/if}
 				</div>
 			{:else}
-				<div class="rounded-2xl border border-slate-200 bg-white p-8 text-center text-xs text-slate-400">No UGC submissions yet.</div>
+				<div class="rounded-2xl border border-slate-200 bg-white p-8 flex flex-col items-center gap-2 text-center text-xs text-slate-400">
+					<p>{searchQuery.trim() ? 'No UGC submissions match your search.' : 'No UGC submissions yet.'}</p>
+					{#if searchQuery.trim()}
+						<Button size="sm" variant="outline" class="rounded-xl text-xs" onclick={() => (searchQuery = '')}>Clear search</Button>
+					{/if}
+				</div>
 			{/each}
 		</div>
 	{:else if tab === 'creators'}
+		{#if filteredCreators.length === 0}
+			<div class="rounded-2xl border border-slate-200 bg-white p-8 flex flex-col items-center gap-2 text-center text-xs text-slate-400">
+				<p>{searchQuery.trim() ? 'No creators match your search.' : 'No creators yet.'}</p>
+				{#if searchQuery.trim()}
+					<Button size="sm" variant="outline" class="rounded-xl text-xs" onclick={() => (searchQuery = '')}>Clear search</Button>
+				{/if}
+			</div>
+		{:else}
 		<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-			{#each creators as cr (cr.id)}
+			{#each filteredCreators as cr (cr.id)}
 				<div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
 					<div class="flex items-center justify-between">
 						<div>
@@ -125,9 +149,10 @@
 				</div>
 			{/each}
 		</div>
+		{/if}
 	{:else}
 		<div class="space-y-3">
-			{#each marketOrders as ord (ord.id)}
+			{#each filteredMarket as ord (ord.id)}
 				<div class="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
 					<div>
 						<div class="flex items-center gap-2">
@@ -142,7 +167,12 @@
 					</div>
 				</div>
 			{:else}
-				<div class="rounded-2xl border border-slate-200 bg-white p-8 text-center text-xs text-slate-400">No wet-market orders yet.</div>
+				<div class="rounded-2xl border border-slate-200 bg-white p-8 flex flex-col items-center gap-2 text-center text-xs text-slate-400">
+					<p>{searchQuery.trim() ? 'No wet-market orders match your search.' : 'No wet-market orders yet.'}</p>
+					{#if searchQuery.trim()}
+						<Button size="sm" variant="outline" class="rounded-xl text-xs" onclick={() => (searchQuery = '')}>Clear search</Button>
+					{/if}
+				</div>
 			{/each}
 		</div>
 	{/if}

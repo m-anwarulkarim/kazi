@@ -19,7 +19,6 @@
   let activeTab = $state<ActiveTab>("global");
 
   let storePanel = $state<ReturnType<typeof StoreCategoriesPanel> | null>(null);
-  let globalPanel = $state<ReturnType<typeof GlobalCategoriesPanel> | null>(null);
   let globalTotalCount = $state(0);
   let policyMode = $state<MerchantCategoryMode>("full_access");
 
@@ -67,7 +66,6 @@
   <CategoriesHeader
     {activeTab}
     openCreateStoreModal={() => storePanel?.openCreate()}
-    openCreateGlobalModal={() => globalPanel?.openCreate()}
     switchToGovernance={() => (activeTab = "governance")}
   />
 
@@ -88,7 +86,6 @@
     />
   {:else if activeTab === "global"}
     <GlobalCategoriesPanel
-      bind:this={globalPanel}
       bind:total={globalTotalCount}
     />
   {:else}

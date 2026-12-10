@@ -9,9 +9,12 @@
 	import { ArrowLeft, ShieldAlert, Loader2, Zap, ZapOff, RefreshCw, AlertTriangle } from 'lucide-svelte';
 	import { dispatchApi } from '../_lib/http';
 	import { extractErrorMessage } from '../_lib/helpers';
+	import SearchToolbar from '$lib/components/shared/SearchToolbar.svelte';
 	import type { DispatchZone, ZoneSurgeStatus, DriverZoneViolation } from '../_lib/zones-types';
 
 	let isBn = $derived(i18n.isBangla);
+	let searchQuery = $state('');
+	const sq = $derived(searchQuery.trim().toLowerCase());
 
 	// ---- automation toggle ----
 	let automationEnabled = $state(false);
@@ -60,6 +63,19 @@
 			const s = surgeStatus.find((x) => x.zone_id === z.id);
 			return { ...z, surgeInfo: s };
 		})
+	);
+
+	const filteredMergedZones = $derived(
+		sq.length === 0
+			? mergedZones
+			: mergedZones.filter(
+					(z) =>
+						(z.id ?? '').toLowerCase().includes(sq) ||
+						(z.name ?? '').toLowerCase().includes(sq) ||
+						(z.surgeInfo?.reason ?? '').toLowerCase().includes(sq) ||
+						(z.surgeInfo?.activated_by ?? '').toLowerCase().includes(sq) ||
+						(z.surgeInfo?.is_active && 'surge active'.includes(sq))
+				)
 	);
 
 	async function loadZones() {
@@ -187,6 +203,14 @@
 		</Button>
 	</div>
 
+	<SearchToolbar
+		bind:value={searchQuery}
+		placeholder="Search zones by name or surge reason..."
+		compact
+		resultCount={filteredMergedZones.length}
+		totalCount={mergedZones.length}
+	/>
+
 	<!-- Automation toggle -->
 	<Card class="rounded-2xl border-border bg-card">
 		<CardContent class="p-4">
@@ -221,11 +245,20 @@
 			<h2 class="text-sm font-black text-foreground">{t('ui_zones')}</h2>
 			{#if zonesLoading}
 				<div class="py-10 text-center"><Loader2 class="w-6 h-6 animate-spin text-primary mx-auto" /></div>
-			{:else if mergedZones.length === 0}
-				<p class="text-xs text-muted-foreground py-6 text-center">{t('ui_no_zones_found')}</p>
+			{:else if filteredMergedZones.length === 0}
+				<div class="py-6 text-center space-y-2">
+					<p class="text-xs text-muted-foreground">
+						{sq.length > 0 ? 'No matching zones found' : t('ui_no_zones_found')}
+					</p>
+					{#if sq.length > 0}
+						<Button variant="outline" size="sm" class="rounded-xl text-xs font-bold h-8" onclick={() => (searchQuery = '')}>
+							Clear search
+						</Button>
+					{/if}
+				</div>
 			{:else}
 				<div class="space-y-2">
-					{#each mergedZones as z (z.id)}
+					{#each filteredMergedZones as z (z.id)}
 						{@const surging = z.surgeInfo?.is_active}
 						<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-xl border border-border bg-muted/40">
 							<div class="min-w-0">

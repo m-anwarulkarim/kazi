@@ -105,7 +105,7 @@
   };
 
   let seedList = $state<SeedChip[]>([...PRESET_TEMPLATES.food.items]);
-  let customRootEn = $state("");
+  let customRootName = $state("");
 
   async function loadGovernance() {
     loading = true;
@@ -210,19 +210,19 @@
   }
 
   function addCustomSeed() {
-    const en = customRootEn.trim();
-    if (en.length < 2) {
+    const name = customRootName.trim();
+    if (name.length < 2) {
       toast.error(
         t('ui_enter_at_least_2_characters_for_the_catego'),
       );
       return;
     }
-    if (seedList.some((s) => s.name.toLowerCase() === en.toLowerCase())) {
+    if (seedList.some((s) => s.name.toLowerCase() === name.toLowerCase())) {
       toast.error(t('ui_already_in_list'));
       return;
     }
-    seedList = [...seedList, { name: en }];
-    customRootEn = "";
+    seedList = [...seedList, { name }];
+    customRootName = "";
   }
 
   function removeSeed(idx: number) {
@@ -558,7 +558,7 @@
         <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
           <div class="sm:col-span-10">
             <Input
-              bind:value={customRootEn}
+              bind:value={customRootName}
               placeholder="Root category name"
               class="h-9 text-xs rounded-xl"
             />
