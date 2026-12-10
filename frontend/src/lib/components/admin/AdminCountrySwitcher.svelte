@@ -4,6 +4,7 @@
 	import { t } from '$lib/i18n/index.svelte.js';
 	import { Globe2, ChevronDown, Check, LayoutGrid } from 'lucide-svelte';
 	import { toast } from 'svelte-sonner';
+	import CountryFlag from '$lib/components/CountryFlag.svelte';
 
 	let {
 		variant = 'pill',
@@ -82,9 +83,9 @@
 							: 'text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700/60'}"
 					>
 						<span class="flex items-center gap-2">
-							<span class="font-mono text-[10px] tracking-wide opacity-70">{c.code}</span>
+							<CountryFlag code={c.code} size="sm" />
 							<span>{c.name}</span>
-							<span class="opacity-60">{c.currency_symbol}</span>
+							<span class="font-mono text-[10px] tracking-wide opacity-60">{c.currency_symbol}</span>
 						</span>
 						{#if !country.isGlobalView && country.code === c.code}
 							<Check class="w-3.5 h-3.5 shrink-0" />
@@ -110,7 +111,7 @@
 				<LayoutGrid class="w-3.5 h-3.5 text-[#5B4DFF]" />
 				<span class="tracking-tight">ALL</span>
 			{:else}
-				<Globe2 class="w-3.5 h-3.5 text-[#5B4DFF]" />
+				<CountryFlag code={country.code} size="sm" />
 				<span class="tracking-tight">{country.code || '—'}</span>
 			{/if}
 			<ChevronDown class="w-3 h-3 opacity-60 transition-transform {open ? 'rotate-180' : ''}" />
@@ -127,7 +128,7 @@
 				<LayoutGrid class="w-3.5 h-3.5 text-[#5B4DFF]" />
 				<span>{t('admin_all_countries') || 'All Countries'}</span>
 			{:else}
-				<Globe2 class="w-3.5 h-3.5 text-[#5B4DFF]" />
+				<CountryFlag code={country.code} size="sm" />
 				<span>{country.code || '—'}</span>
 				<span class="opacity-60">{country.currencySymbol}</span>
 			{/if}

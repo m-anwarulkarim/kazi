@@ -12,6 +12,7 @@
 	import { Switch } from '$lib/components/ui/switch/index.js';
 	import { toast } from 'svelte-sonner';
 	import InviteWidget from '$lib/components/shared/invite-widget.svelte';
+	import CountryFlag from '$lib/components/CountryFlag.svelte';
 	import MerchantCuisineSelector from '../_components/MerchantCuisineSelector.svelte';
 	import * as Dialog from '$lib/components/ui/dialog/index.js';
 	import {
@@ -1211,7 +1212,8 @@
 						</button>
 					</div>
 					<div class="flex flex-wrap items-center gap-1.5 p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200/60 dark:border-slate-800">
-						<span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300">
+						<span class="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg text-[11px] font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300">
+							<CountryFlag code={country.current?.code ?? merchantStore.profile?.country_code} size="xs" />
 							{country.current?.name ?? merchantStore.profile?.country_code ?? '—'}
 						</span>
 						{#if merchantStore.profile?.zone_id}

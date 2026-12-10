@@ -16,6 +16,7 @@
   import * as Dialog from "$lib/components/ui/dialog/index.js";
   import { toast } from "svelte-sonner";
   import SignupVisualPanel from "./_components/SignupVisualPanel.svelte";
+  import CountryFlag from "$lib/components/CountryFlag.svelte";
   import { parseForm, firstInvalid, type FormErrors } from "$lib/validation/zod-form";
   import { registerSchema, REGISTER_FIELD_IDS, REGISTER_FIELD_ORDER } from "./_lib/schema";
   import {
@@ -698,6 +699,7 @@
                     class="h-full inline-flex items-center gap-1.5 px-3 shrink-0 text-xs font-bold bg-muted hover:bg-accent border-r border-border text-foreground cursor-pointer transition-colors"
                     title={activeCountry.name}
                   >
+                    <CountryFlag code={activeCountry.code} size="xs" />
                     <span class="whitespace-nowrap">{activeCountry.code} {activeCountry.dial}</span>
                     <ChevronDown class="w-3.5 h-3.5 text-muted-foreground" />
                   </Popover.Trigger>
@@ -726,7 +728,10 @@
                             ? 'bg-amber-500/15 text-amber-600'
                             : 'hover:bg-accent hover:text-foreground'}"
                         >
-                          <span>{c.code} {c.dial}</span>
+                          <span class="inline-flex items-center gap-1.5">
+                            <CountryFlag code={c.code} size="xs" />
+                            <span>{c.code} {c.dial}</span>
+                          </span>
                           {#if selectedCountry === c.code}
                             <Check class="w-3.5 h-3.5" />
                           {/if}

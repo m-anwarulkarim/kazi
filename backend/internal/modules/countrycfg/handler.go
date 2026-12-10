@@ -73,7 +73,7 @@ func (h *Handler) ListCountries(w http.ResponseWriter, r *http.Request) {
 		       default_lat, default_lng,
 		       COALESCE(default_locale,'en') AS default_locale,
 		       COALESCE(timezone,'UTC') AS timezone, COALESCE(config,'{}'::jsonb)::text AS config
-		FROM countries WHERE is_active = true ORDER BY code`).Scan(&rows).Error; err != nil {
+		FROM countries WHERE is_active = true ORDER BY name ASC`).Scan(&rows).Error; err != nil {
 		response.Error(w, http.StatusInternalServerError, "could not load countries")
 		return
 	}

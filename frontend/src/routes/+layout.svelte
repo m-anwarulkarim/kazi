@@ -1,6 +1,7 @@
 <script lang="ts">
   import "./layout.css";
   import "./portal-aurora.css";
+  import "flag-icons/css/flag-icons.min.css";
   import favicon from "$lib/assets/favicon.svg";
   import Navbar from "$lib/components/layout/navbar.svelte";
   import Footer from "$lib/components/layout/footer.svelte";

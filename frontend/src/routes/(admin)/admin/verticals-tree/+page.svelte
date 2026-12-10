@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
 	import { country } from '$lib/stores/country.svelte';
+	import CountryFlag from '$lib/components/CountryFlag.svelte';
 	import { toast } from 'svelte-sonner';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -755,7 +756,7 @@
 		<div class="flex flex-wrap items-center gap-2">
 			<!-- Explicit Concrete Country Selector (prevents All Countries ambiguity) -->
 			<label class="inline-flex items-center gap-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200/80 dark:border-emerald-800 px-2.5 py-1 text-xs font-bold text-emerald-700 dark:text-emerald-300">
-				<Globe class="w-3.5 h-3.5 shrink-0" />
+				<CountryFlag code={selectedCountry?.code} size="xs" />
 				<span class="hidden sm:inline text-[11px] font-semibold opacity-80">Country:</span>
 				<select
 					aria-label="Select country to configure"

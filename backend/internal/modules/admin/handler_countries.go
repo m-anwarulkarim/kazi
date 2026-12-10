@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"regexp"
@@ -155,7 +156,7 @@ const countryListQuery = `
 // paused market.
 func (h *CountriesHandler) ListCountries(w http.ResponseWriter, r *http.Request) {
 	var rows []countryRow
-	if err := h.db.WithContext(r.Context()).Raw(countryListQuery + ` ORDER BY code`).Scan(&rows).Error; err != nil {
+	if err := h.db.WithContext(r.Context()).Raw(countryListQuery + ` ORDER BY is_active DESC, name ASC`).Scan(&rows).Error; err != nil {
 		response.Error(w, http.StatusInternalServerError, "could not load countries")
 		return
 	}
@@ -241,6 +242,9 @@ func (h *CountriesHandler) CreateCountry(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
+	if isActive {
+		h.ensureDefaultCountryServices(r.Context(), id)
+	}
 	middleware.InvalidateGeoCache(r.Context(), h.rdb)
 
 	var row countryRow
@@ -316,10 +320,12 @@ func (h *CountriesHandler) UpdateCountry(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	middleware.InvalidateGeoCache(r.Context(), h.rdb)
-
 	var row countryRow
 	_ = h.db.WithContext(r.Context()).Raw(countryListQuery+` WHERE id = ?`, id).Scan(&row).Error
+	if row.IsActive {
+		h.ensureDefaultCountryServices(r.Context(), id)
+	}
+	middleware.InvalidateGeoCache(r.Context(), h.rdb)
 	response.Success(w, http.StatusOK, "Country updated", toAdminCountryOut(row))
 }
 
@@ -355,9 +361,27 @@ func (h *CountriesHandler) ToggleCountry(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	middleware.InvalidateGeoCache(r.Context(), h.rdb)
-
 	var row countryRow
 	_ = h.db.WithContext(r.Context()).Raw(countryListQuery+` WHERE id = ?`, id).Scan(&row).Error
+	if row.IsActive {
+		h.ensureDefaultCountryServices(r.Context(), id)
+	}
+	middleware.InvalidateGeoCache(r.Context(), h.rdb)
 	response.Success(w, http.StatusOK, "Country toggled", toAdminCountryOut(row))
+}
+
+// ensureDefaultCountryServices auto-provisions default country_services rows
+// from active services the first time a market is activated, so /admin/verticals-tree,
+// /api/v1/services/tree, and /api/v1/geo/resolve work immediately without manual seeding.
+func (h *CountriesHandler) ensureDefaultCountryServices(ctx context.Context, countryID uuid.UUID) {
+	var existing int64
+	if err := h.db.WithContext(ctx).Raw(`SELECT COUNT(*) FROM country_services WHERE country_id = ?`, countryID).Scan(&existing).Error; err != nil || existing > 0 {
+		return
+	}
+	_ = h.db.WithContext(ctx).Exec(`
+		INSERT INTO country_services (id, country_id, service_id, is_active, status, sort_order, config, created_at, updated_at)
+		SELECT gen_random_uuid(), ?, s.id, true, 'active', s.sort_order, '{}'::jsonb, now(), now()
+		FROM services s
+		WHERE s.deleted_at IS NULL AND s.is_active = true
+		ON CONFLICT (country_id, service_id) DO NOTHING`, countryID).Error
 }
