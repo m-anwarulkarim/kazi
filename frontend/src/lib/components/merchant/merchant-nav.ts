@@ -74,6 +74,19 @@ export function isMerchantPathAllowedForServices(
 	if (fk && disabledFeatures.includes(fk)) return false;
 
 	const slugs = serviceSlugs.length > 0 ? serviceSlugs : ['restaurant'];
+
+	// Stay 100% consistent with getMerchantMainNavItems(): if Admin's DB `default_menus`
+	// explicitly includes this feature for any of the store's services (e.g. Pharmacy's
+	// "Order Board" -> /merchant/kds), allow the route so visible sidebar items never 403-redirect.
+	if (fk) {
+		for (const slug of slugs) {
+			const mapped = SERVICE_SLUG_TO_BUSINESS_TYPE_ID[slug] ?? slug;
+			const menus =
+				businessTypeRegistry.getDefaultMenus(slug) ?? businessTypeRegistry.getDefaultMenus(mapped);
+			if (menus && menus.includes(fk)) return true;
+		}
+	}
+
 	const hasFood = slugs.some((s) => FOOD_SERVICE_SLUGS.has(s));
 	const hasPharmacy = slugs.some((s) => PHARMACY_SERVICE_SLUGS.has(s));
 
