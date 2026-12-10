@@ -155,7 +155,7 @@
 
 					{#if !collapsed}
 						<div class="flex items-center gap-1.5 shrink-0">
-							{#if groupUsers.length > 0}
+							{#if !isOpen && groupUsers.length > 0}
 								<PresenceAvatars users={groupUsers} size="xs" max={2} {routeTitles} />
 							{/if}
 							{#if item.badge}

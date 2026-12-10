@@ -2,8 +2,13 @@
 	import { onMount, onDestroy } from 'svelte';
 	import { callStore } from '$lib/stores/call.svelte';
 	import { i18n, t } from '$lib/i18n/index.svelte.js';
-	import Caller360Drawer from './Caller360Drawer.svelte';
 	import { Phone, PhoneIncoming, PhoneOff, Mic, MicOff, Headphones, UserSearch } from 'lucide-svelte';
+
+	let {
+		onOpenCallerLookup
+	}: {
+		onOpenCallerLookup?: (phoneVal?: string, userIdVal?: string) => void;
+	} = $props();
 
 	let isBn = $derived(i18n.isBangla);
 
@@ -11,15 +16,10 @@
 	let queueExtra = $derived(Math.max(0, callStore.incomingCalls.length - 1));
 	let activeCall = $derived(callStore.roleMode === 'agent' ? callStore.activeCall : null);
 
-	let drawerOpen = $state(false);
-	let lookupPhone = $state('');
-	let lookupUserId = $state('');
 	let lastAutoPopCallId = '';
 
 	function openCallerLookup(phoneVal = '', userIdVal = '') {
-		lookupPhone = phoneVal;
-		lookupUserId = userIdVal;
-		drawerOpen = true;
+		onOpenCallerLookup?.(phoneVal, userIdVal);
 	}
 
 	async function acceptAndInspect(call: { id: string; caller_phone?: string; caller_id?: string | null }) {
@@ -193,5 +193,3 @@
 		</a>
 	</div>
 {/if}
-
-<Caller360Drawer bind:open={drawerOpen} initialPhone={lookupPhone} initialUserId={lookupUserId} />

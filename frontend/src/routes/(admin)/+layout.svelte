@@ -13,6 +13,7 @@
   import AdminSidebar from "$lib/components/admin/admin-sidebar.svelte";
   import AdminTopbar from "$lib/components/admin/admin-topbar.svelte";
   import AdminMobileDrawer from "$lib/components/admin/admin-mobile-drawer.svelte";
+  import Caller360Drawer from "$lib/components/admin/Caller360Drawer.svelte";
   import AdminBottomNav from "$lib/components/admin/admin-bottom-nav.svelte";
   import {
     getDashboardSubItems,
@@ -31,6 +32,15 @@
   let { children }: LayoutProps = $props();
 
   let mobileMenuOpen = $state(false);
+  let callerDrawerOpen = $state(false);
+  let callerLookupPhone = $state("");
+  let callerLookupUserId = $state("");
+
+  function openCallerLookup(phoneVal = "", userIdVal = "") {
+    callerLookupPhone = phoneVal;
+    callerLookupUserId = userIdVal;
+    callerDrawerOpen = true;
+  }
   let sidebarOpen = $state(true);
   let authChecked = $state(false);
   let roleRefreshTried = false;
@@ -269,6 +279,14 @@
         {sidebarOpen}
         onToggleSidebar={toggleSidebar}
         onOpenMobileMenu={() => (mobileMenuOpen = true)}
+        onOpenCallerLookup={openCallerLookup}
+      />
+
+      <!-- Caller 360° & Phone Lookup Drawer (outside backdrop-blur header + portaled to body) -->
+      <Caller360Drawer
+        bind:open={callerDrawerOpen}
+        initialPhone={callerLookupPhone}
+        initialUserId={callerLookupUserId}
       />
 
       <!-- Mobile Slide-out Navigation Drawer -->

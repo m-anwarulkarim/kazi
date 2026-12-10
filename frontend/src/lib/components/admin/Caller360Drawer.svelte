@@ -120,6 +120,28 @@
 	} = $props();
 
 	let isBn = $derived(i18n.isBangla);
+	let phonePlaceholder = $derived.by(() => {
+		const code = (country.code || country.current?.code || 'BD').toUpperCase();
+		if (code === 'GB') return 'Enter phone number (e.g. +44 7...)';
+		if (code === 'US') return 'Enter phone number (e.g. +1 415...)';
+		if (code === 'BD') return 'Enter phone number (e.g. 017...)';
+		const dial = country.current?.phone_code || '+';
+		return `Enter phone number (e.g. ${dial}...)`;
+	});
+
+	function portalToBody(node: HTMLElement) {
+		if (typeof document !== 'undefined' && node.parentNode !== document.body) {
+			document.body.appendChild(node);
+		}
+		return {
+			destroy() {
+				if (node.parentNode) {
+					node.parentNode.removeChild(node);
+				}
+			}
+		};
+	}
+
 	let query = $state('');
 	let loading = $state(false);
 	let data = $state<CallerLookupData | null>(null);
@@ -185,7 +207,7 @@
 </script>
 
 {#if open}
-	<div class="fixed inset-0 z-50 flex justify-end">
+	<div use:portalToBody class="fixed inset-0 z-[100] flex justify-end">
 		<button
 			type="button"
 			aria-label="Close drawer"
@@ -231,7 +253,7 @@
 						<input
 							type="tel"
 							bind:value={query}
-							placeholder={t('ui_enter_phone_number_e_g_017')}
+							placeholder={phonePlaceholder}
 							class="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pr-3 pl-8.5 text-xs font-medium text-slate-900 focus:border-emerald-500 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
 						/>
 					</div>

@@ -27,6 +27,7 @@
     sidebarOpen?: boolean;
     onToggleSidebar?: () => void;
     onOpenMobileMenu?: () => void;
+    onOpenCallerLookup?: (phone?: string, userId?: string) => void;
   }
 
   let {
@@ -34,6 +35,7 @@
     sidebarOpen = true,
     onToggleSidebar,
     onOpenMobileMenu,
+    onOpenCallerLookup,
   }: Props = $props();
 
   let userInitials = $derived.by(() => {
@@ -72,7 +74,7 @@
   </div>
 
   <div class="flex items-center gap-2">
-    <AdminNavbarCallBar />
+    <AdminNavbarCallBar {onOpenCallerLookup} />
     <PortalThemeSwitcher variant="compact" />
     <AdminCountrySwitcher variant="compact" />
     <LanguageSwitcher variant="compact" />
@@ -142,7 +144,7 @@
 
   <div class="flex items-center gap-2.5">
     <PresenceAvatars users={presence.allActiveOthers} showPopover={true} size="sm" />
-    <AdminNavbarCallBar />
+    <AdminNavbarCallBar {onOpenCallerLookup} />
     <PortalThemeSwitcher variant="segmented" />
     <AdminCountrySwitcher variant="pill" />
     <LanguageSwitcher variant="pill" />
