@@ -79,6 +79,13 @@ type UpdateRestaurantRequest struct {
 	// Store-level VAT% override (Part 3 Task 2): omitted = untouched, null = inherit the country
 	// default, 0 = explicit Exempt. See NullableFloat.
 	VATRateOverride NullableFloat `json:"vat_rate_override"`
+
+	// Service-driven dynamic settings modules (guarded by enabled_setting_modules)
+	DrugLicenseNumber *string `json:"drug_license_number,omitempty"`
+	IsInstantPharmacy *bool   `json:"is_instant_pharmacy,omitempty"`
+	DineInEnabled     *bool   `json:"dine_in_enabled,omitempty"`
+	ReturnWindowDays  *int    `json:"return_window_days,omitempty"`
+	WarrantyPolicy    *string `json:"warranty_policy,omitempty"`
 }
 
 type CreateCategoryRequest struct {

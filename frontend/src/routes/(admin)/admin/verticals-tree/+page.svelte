@@ -476,6 +476,39 @@
 		}
 	}
 
+	const MERCHANT_SETTINGS_MODULES: { key: string; label: string; hint: string }[] = [
+		{ key: 'cuisines', label: 'Cuisines Selector', hint: 'Restaurant / Cloud Kitchen / Bakery cuisines' },
+		{ key: 'meal_slots', label: 'Meal Slots Schedule', hint: 'Breakfast / Lunch / Dinner presets' },
+		{ key: 'avg_prep_time', label: 'Internal Avg Prep Time', hint: 'Dispatch & SLA prep time (internal)' },
+		{ key: 'dine_in', label: 'Dine-In & Table Settings', hint: 'Table service & dine-in options' },
+		{ key: 'pharmacy_compliance', label: 'Pharmacy Compliance', hint: 'Drug license, pharmacist reg & 24/7 Rx' },
+		{ key: 'retail_policies', label: 'Retail Policies', hint: 'Return/exchange window & warranty' }
+	];
+
+	function defaultSettingsModulesForSlug(slug: string): string[] {
+		const s = (slug || '').toLowerCase();
+		if (['restaurant', 'cafe', 'fast_food', 'coffee_shop', 'coffee_tea', 'home_kitchen'].includes(s)) {
+			return ['cuisines', 'meal_slots', 'avg_prep_time', 'dine_in'];
+		}
+		if (['cloud_kitchen', 'bakery', 'bakery_sweet'].includes(s)) {
+			return ['cuisines', 'avg_prep_time'];
+		}
+		if (['pharmacy', 'pharma_distributor'].includes(s)) {
+			return ['pharmacy_compliance', 'avg_prep_time'];
+		}
+		return ['retail_policies'];
+	}
+
+	let configDrawerSettingsModules = $state<string[]>([]);
+
+	function toggleSettingsModule(key: string) {
+		if (configDrawerSettingsModules.includes(key)) {
+			configDrawerSettingsModules = configDrawerSettingsModules.filter((k) => k !== key);
+		} else {
+			configDrawerSettingsModules = [...configDrawerSettingsModules, key];
+		}
+	}
+
 	function openConfigDrawer(v: VerticalTreeNode, svc: ServiceTreeNode) {
 		configDrawerService = svc;
 		configDrawerVerticalSlug = v.slug;
@@ -488,6 +521,9 @@
 		configDrawerOnboarding = onboarding;
 		configDrawerMenus = Array.isArray(cfg.default_menus) ? [...cfg.default_menus] : [];
 		configDrawerKycDocs = Array.isArray(cfg.kyc_documents) ? [...cfg.kyc_documents] : [];
+		configDrawerSettingsModules = Array.isArray(cfg.settings_modules)
+			? [...cfg.settings_modules]
+			: defaultSettingsModulesForSlug(svc.slug);
 		kycCustomKey = '';
 		kycCustomLabel = '';
 	}
@@ -531,7 +567,8 @@
 			...(svc.country_config || {}),
 			onboarding_fields: configDrawerOnboarding,
 			default_menus: configDrawerMenus,
-			kyc_documents: configDrawerKycDocs
+			kyc_documents: configDrawerKycDocs,
+			settings_modules: configDrawerSettingsModules
 		};
 		try {
 			await api.put(
@@ -1209,6 +1246,37 @@
 					<Button type="button" variant="outline" size="sm" onclick={addCustomKycDoc} class="h-7 px-2 text-[11px] font-bold shrink-0">
 						<Plus class="w-3 h-3" />
 					</Button>
+				</div>
+			</div>
+
+			<!-- Merchant Settings Modules -->
+			<div class="border-t border-slate-100 dark:border-slate-800 pt-3">
+				<p class="text-[11px] font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wider mb-1">
+					Merchant Settings Modules
+				</p>
+				<p class="text-[11px] text-slate-500 dark:text-slate-400 mb-2.5">
+					Controls which service-specific sections appear in /merchant/settings for this service in {selectedCountry?.code ?? 'this country'}.
+				</p>
+				<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+					{#each MERCHANT_SETTINGS_MODULES as mod (mod.key)}
+						{@const checked = configDrawerSettingsModules.includes(mod.key)}
+						<label
+							class="flex items-start gap-2 rounded-xl border px-2.5 py-2 text-xs cursor-pointer transition-colors {checked
+								? 'border-[#5B4DFF]/40 bg-[#5B4DFF]/5 dark:bg-violet-500/10'
+								: 'border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/60'}"
+						>
+							<input
+								type="checkbox"
+								{checked}
+								onchange={() => toggleSettingsModule(mod.key)}
+								class="mt-0.5 rounded border-slate-300 text-[#5B4DFF] focus:ring-[#5B4DFF]"
+							/>
+							<span class="min-w-0">
+								<span class="block font-bold text-slate-800 dark:text-slate-100 leading-tight">{mod.label}</span>
+								<span class="block text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">{mod.hint}</span>
+							</span>
+						</label>
+					{/each}
 				</div>
 			</div>
 		</div>

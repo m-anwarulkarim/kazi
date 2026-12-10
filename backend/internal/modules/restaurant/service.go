@@ -556,18 +556,55 @@ func restoFixBuildUpdates(req *UpdateRestaurantRequest, allowFeatured bool) (map
 	if req.IsFeatured != nil && allowFeatured {
 		u["is_featured"] = *req.IsFeatured
 	}
+	if req.DrugLicenseNumber != nil {
+		dl := strings.TrimSpace(*req.DrugLicenseNumber)
+		if len(dl) > 100 {
+			return nil, restoFixBadField("invalid_drug_license", "Drug license number is too long")
+		}
+		u["drug_license_number"] = restoFixNullable(dl)
+	}
+	if req.IsInstantPharmacy != nil {
+		u["is_instant_pharmacy"] = *req.IsInstantPharmacy
+	}
+
+	configPatch := map[string]interface{}{}
 	if req.MinOrderAmount != nil {
 		v := *req.MinOrderAmount
 		if !restoFixValidBDT(v) {
 			return nil, restoFixBadField("invalid_min_order", "Minimum order amount is not valid")
 		}
-		if v == 0 {
-			// Reset: drop both keys atomically in SQL.
-			u["config"] = gorm.Expr(`COALESCE(config, '{}'::jsonb) - 'min_order_paisa' - 'min_order_amount'`)
-		} else {
-			frag, _ := json.Marshal(restoFixMinOrderConfig(v))
-			u["config"] = gorm.Expr(`COALESCE(config, '{}'::jsonb) || ?::jsonb`, string(frag))
+		if v != 0 {
+			for k, val := range restoFixMinOrderConfig(v) {
+				configPatch[k] = val
+			}
 		}
+	}
+	if req.DineInEnabled != nil {
+		configPatch["dine_in_enabled"] = *req.DineInEnabled
+	}
+	if req.ReturnWindowDays != nil {
+		days := *req.ReturnWindowDays
+		if days < 0 || days > 365 {
+			return nil, restoFixBadField("invalid_return_window", "Return window must be 0-365 days")
+		}
+		configPatch["return_window_days"] = days
+	}
+	if req.WarrantyPolicy != nil {
+		wp := strings.TrimSpace(*req.WarrantyPolicy)
+		if len(wp) > 500 {
+			return nil, restoFixBadField("invalid_warranty_policy", "Warranty policy is too long")
+		}
+		configPatch["warranty_policy"] = wp
+	}
+
+	if req.MinOrderAmount != nil && *req.MinOrderAmount == 0 && len(configPatch) == 0 {
+		u["config"] = gorm.Expr(`COALESCE(config, '{}'::jsonb) - 'min_order_paisa' - 'min_order_amount'`)
+	} else if req.MinOrderAmount != nil && *req.MinOrderAmount == 0 && len(configPatch) > 0 {
+		frag, _ := json.Marshal(configPatch)
+		u["config"] = gorm.Expr(`(COALESCE(config, '{}'::jsonb) - 'min_order_paisa' - 'min_order_amount') || ?::jsonb`, string(frag))
+	} else if len(configPatch) > 0 {
+		frag, _ := json.Marshal(configPatch)
+		u["config"] = gorm.Expr(`COALESCE(config, '{}'::jsonb) || ?::jsonb`, string(frag))
 	}
 	return u, nil
 }

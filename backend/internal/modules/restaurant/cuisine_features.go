@@ -846,21 +846,10 @@ func (h *RestaurantHandler) UpdateMyCuisines(w http.ResponseWriter, r *http.Requ
 	}
 	db := h.service.GetDB()
 	ctx := r.Context()
-	var foodServiceCount int64
-	_ = db.WithContext(ctx).Table("merchant_services ms").
-		Joins("JOIN services s ON s.id = ms.service_id").
-		Joins("JOIN verticals v ON v.id = s.vertical_id").
-		Where("ms.merchant_id = ? AND v.slug = ?", mid, "food_delivery").
-		Count(&foodServiceCount).Error
-	if foodServiceCount == 0 {
-		var legacyFoodCount int64
-		_ = db.WithContext(ctx).Table("merchants").
-			Where("id = ? AND business_type IN ?", mid, []string{"restaurant", "cloud_kitchen", "bakery", "cafe"}).
-			Count(&legacyFoodCount).Error
-		if legacyFoodCount == 0 {
-			response.Error(w, http.StatusBadRequest, "Cuisines are only applicable to food stores")
-			return
-		}
+	settingModules := ResolveMerchantSettingModulesByID(ctx, db, mid)
+	if !HasSettingModule(settingModules, SettingModuleCuisines) {
+		response.Error(w, http.StatusForbidden, "Cuisines are not enabled for this store's services")
+		return
 	}
 
 	if merchantRequiresCuisineApproval(ctx, db, mid) {

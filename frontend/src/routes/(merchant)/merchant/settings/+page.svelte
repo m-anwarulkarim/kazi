@@ -31,6 +31,7 @@
 		Smartphone,
 		ArrowUpRight,
 		CheckCircle2,
+		ShieldCheck,
 		AlertCircle,
 		Loader2,
 		Trash2,
@@ -82,6 +83,11 @@
 	// Task 2 (Store-Level VAT%) — 'inherit' sends null, 'exempt' sends 0, 'custom' sends the typed %.
 	let vatMode = $state<'inherit' | 'exempt' | 'custom'>('inherit');
 	let vatCustomValue = $state<number | null>(null);
+	// Service-driven dynamic setting modules (pharmacy_compliance & retail_policies)
+	let drugLicenseNumber = $state('');
+	let isInstantPharmacy = $state(false);
+	let returnWindowDays = $state<number | null>(null);
+	let warrantyPolicy = $state('');
 	let description = $state('');
 	let autoAccept = $state(false);
 	let autoPrint = $state(false);
@@ -162,7 +168,7 @@
 	 *  retail/grocery/pharmacy — when the merchant has never saved a schedule yet. */
 	function hydrateOperatingHours(hours: RestaurantDetails['operating_hours']) {
 		if (!hours || hours.length === 0) {
-			if (!merchantStore.isFoodStore) {
+			if (!merchantStore.hasSettingModule('meal_slots')) {
 				is247 = false;
 				openDays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 				scheduleSlots = [{ slot: 'Store Hours', open: '09:00', close: '22:00' }];
@@ -276,7 +282,7 @@
 		crLoading = true;
 		try {
 			const calls: Promise<any>[] = [api.get<ServiceTreeNode[]>('/services/tree')];
-			if (merchantStore.isFoodStore) {
+			if (merchantStore.hasSettingModule('cuisines')) {
 				calls.push(
 					api.get<{ cuisine_ids?: string[]; available_cuisines?: CuisineOption[] }>('/restaurants/my/cuisines')
 				);
@@ -285,7 +291,7 @@
 			if (results[0].status === 'fulfilled' && Array.isArray(results[0].value?.data)) {
 				crServiceTree = results[0].value.data;
 			}
-			if (merchantStore.isFoodStore) {
+			if (merchantStore.hasSettingModule('cuisines')) {
 				if (results[1]?.status === 'fulfilled' && results[1].value?.data) {
 					const d = results[1].value.data;
 					if (Array.isArray(d.available_cuisines)) {
@@ -325,7 +331,7 @@
 			crSelectedServiceIds.some((s) => !merchantStore.serviceSlugs.includes(s));
 		const scopeChanged = crServiceScope !== ((merchantStore.profile as any)?.service_scope || 'local');
 		const cuisinesChanged =
-			merchantStore.isFoodStore &&
+			merchantStore.hasSettingModule('cuisines') &&
 			(crSelectedCuisineIds.length !== crOriginalCuisineIds.length ||
 				crSelectedCuisineIds.some((c) => !crOriginalCuisineIds.includes(c)));
 		if (!servicesChanged && !scopeChanged && !cuisinesChanged) {
@@ -390,7 +396,11 @@
 		extraPerMileChargeMajor: 0,
 		maxDeliveryRadius: 0,
 		vatMode: 'inherit' as 'inherit' | 'exempt' | 'custom',
-		vatCustomValue: 0
+		vatCustomValue: 0,
+		drugLicenseNumber: '',
+		isInstantPharmacy: false,
+		returnWindowDays: 0,
+		warrantyPolicy: ''
 	});
 	let formErrors = $state<{ prep?: string; min?: string; desc?: string }>({});
 	const DESC_MAX = 5000;
@@ -414,7 +424,11 @@
 			(extraPerMileChargeMajor ?? 0) !== saved.extraPerMileChargeMajor ||
 			(maxDeliveryRadius ?? 0) !== saved.maxDeliveryRadius ||
 			vatMode !== saved.vatMode ||
-			(vatCustomValue ?? 0) !== saved.vatCustomValue
+			(vatCustomValue ?? 0) !== saved.vatCustomValue ||
+			drugLicenseNumber.trim() !== saved.drugLicenseNumber ||
+			isInstantPharmacy !== saved.isInstantPharmacy ||
+			(returnWindowDays ?? 0) !== saved.returnWindowDays ||
+			warrantyPolicy.trim() !== saved.warrantyPolicy
 	);
 	const storeStatus = $derived(String(restaurant?.status ?? merchantStore.profile?.status ?? '').toLowerCase());
 	// MFS (bKash/Nagad/Rocket) is a Bangladesh-only mobile-wallet rail; hide it for every other
@@ -530,6 +544,14 @@
 					vatCustomValue = Number(vatOverride);
 				}
 
+				const rawAny = data as Record<string, any>;
+				const cfgObj = (rawAny.config && typeof rawAny.config === 'object' ? rawAny.config : {}) as Record<string, any>;
+				drugLicenseNumber = String(rawAny.drug_license_number ?? '').trim();
+				isInstantPharmacy = Boolean(rawAny.is_instant_pharmacy);
+				const rw = Number(cfgObj.return_window_days ?? 0) || 0;
+				returnWindowDays = rw > 0 ? rw : null;
+				warrantyPolicy = String(cfgObj.warranty_policy ?? '').trim();
+
 				saved = {
 					prepTime: prep,
 					minOrder: min,
@@ -550,7 +572,11 @@
 					extraPerMileChargeMajor: extraPerMileChargeMajor ?? 0,
 					maxDeliveryRadius: maxDeliveryRadius ?? 0,
 					vatMode,
-					vatCustomValue: vatCustomValue ?? 0
+					vatCustomValue: vatCustomValue ?? 0,
+					drugLicenseNumber,
+					isInstantPharmacy,
+					returnWindowDays: returnWindowDays ?? 0,
+					warrantyPolicy
 				};
 				hydrateOperatingHours(data.operating_hours);
 			} else if (resResult.status === 'rejected') {
@@ -691,6 +717,24 @@
 		if (vatMode !== saved.vatMode || (vatCustomValue ?? 0) !== saved.vatCustomValue) {
 			body.vat_rate_override = vatMode === 'inherit' ? null : vatMode === 'exempt' ? 0 : vatCustomValue ?? 0;
 		}
+
+		// Service-driven dynamic module fields (sent only when enabled for this store)
+		if (merchantStore.hasSettingModule('pharmacy_compliance')) {
+			if (drugLicenseNumber.trim() !== saved.drugLicenseNumber) {
+				body.drug_license_number = drugLicenseNumber.trim();
+			}
+			if (isInstantPharmacy !== saved.isInstantPharmacy) {
+				body.is_instant_pharmacy = isInstantPharmacy;
+			}
+		}
+		if (merchantStore.hasSettingModule('retail_policies')) {
+			if ((returnWindowDays ?? 0) !== saved.returnWindowDays) {
+				body.return_window_days = returnWindowDays ?? 0;
+			}
+			if (warrantyPolicy.trim() !== saved.warrantyPolicy) {
+				body.warranty_policy = warrantyPolicy.trim();
+			}
+		}
 		// NOTE: `is_featured` is never sent: only an admin may change it (403 admin_only_field).
 		try {
 			saving = true;
@@ -715,7 +759,11 @@
 				extraPerMileChargeMajor: extraPerMileChargeMajor ?? 0,
 				maxDeliveryRadius: maxDeliveryRadius ?? 0,
 				vatMode,
-				vatCustomValue: vatCustomValue ?? 0
+				vatCustomValue: vatCustomValue ?? 0,
+				drugLicenseNumber: drugLicenseNumber.trim(),
+				isInstantPharmacy,
+				returnWindowDays: returnWindowDays ?? 0,
+				warrantyPolicy: warrantyPolicy.trim()
 			};
 			description = description.trim();
 			if (restaurant) {
@@ -1239,7 +1287,7 @@
 					</div>
 				</div>
 
-				{#if merchantStore.isFoodStore}
+				{#if merchantStore.hasSettingModule('cuisines')}
 					<MerchantCuisineSelector
 						hasPendingCuisineRequest={latestScopeChangeRequest?.status === 'pending' &&
 							Boolean(latestScopeChangeRequest?.changes?.cuisine_ids)}
@@ -1623,23 +1671,25 @@
 			</p>
 
 			<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-				<div>
-					<label for="avg-prep-mins-input" class="text-xs text-slate-700 dark:text-slate-300 font-bold block mb-1.5">
-						Internal Avg Prep Time (mins)
-					</label>
-					<input
-						id="avg-prep-mins-input"
-						type="number"
-						min="0"
-						max="600"
-						step="1"
-						inputmode="numeric"
-						bind:value={avgPrepTimeMins}
-						placeholder="Not set"
-						class="w-full h-11 px-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30"
-					/>
-					<p class="text-[11px] mt-1.5 text-slate-400 dark:text-slate-500">Kitchen-only estimate — never shown to customers.</p>
-				</div>
+				{#if merchantStore.hasSettingModule('avg_prep_time')}
+					<div>
+						<label for="avg-prep-mins-input" class="text-xs text-slate-700 dark:text-slate-300 font-bold block mb-1.5">
+							Internal Avg Prep Time (mins)
+						</label>
+						<input
+							id="avg-prep-mins-input"
+							type="number"
+							min="0"
+							max="600"
+							step="1"
+							inputmode="numeric"
+							bind:value={avgPrepTimeMins}
+							placeholder="Not set"
+							class="w-full h-11 px-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30"
+						/>
+						<p class="text-[11px] mt-1.5 text-slate-400 dark:text-slate-500">Internal-only estimate for dispatch &amp; disputes — never shown to customers.</p>
+					</div>
+				{/if}
 				<div>
 					<label for="customer-eta-mins-input" class="text-xs text-slate-700 dark:text-slate-300 font-bold block mb-1.5">
 						Customer Delivery ETA (mins)
@@ -1774,6 +1824,90 @@
 			</div>
 		</section>
 
+		<!-- Dynamic Service-Specific Module: Pharmacy Compliance -->
+		{#if merchantStore.hasSettingModule('pharmacy_compliance')}
+			<section class="p-6 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs space-y-4">
+				<div class="flex items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
+					<div class="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
+						<ShieldCheck class="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+						<span>Pharmacy Compliance &amp; Prescription Settings</span>
+					</div>
+					{#if merchantStore.profile?.pharmacy_code}
+						<span class="px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-[11px] font-mono font-bold">
+							Rx Vault: {merchantStore.profile.pharmacy_code}
+						</span>
+					{/if}
+				</div>
+				<div class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
+					<div>
+						<label for="drug-license-input" class="text-xs text-slate-700 dark:text-slate-300 font-bold block mb-1.5">
+							Drug License / Pharmacist Registration #
+						</label>
+						<input
+							id="drug-license-input"
+							type="text"
+							maxlength="100"
+							bind:value={drugLicenseNumber}
+							placeholder="e.g. DGDA-123456"
+							class="w-full h-11 px-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30"
+						/>
+					</div>
+					<div class="flex items-center justify-between p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200/80 dark:border-slate-800">
+						<div>
+							<p class="text-xs font-bold text-slate-800 dark:text-slate-200">24/7 Instant Pharmacy</p>
+							<p class="text-[11px] text-slate-500 dark:text-slate-400">Priority emergency medicine dispatch</p>
+						</div>
+						<input
+							type="checkbox"
+							bind:checked={isInstantPharmacy}
+							class="h-4 w-4 rounded border-slate-300 text-[#5B4DFF] focus:ring-[#5B4DFF] cursor-pointer"
+						/>
+					</div>
+				</div>
+			</section>
+		{/if}
+
+		<!-- Dynamic Service-Specific Module: Retail Policies -->
+		{#if merchantStore.hasSettingModule('retail_policies')}
+			<section class="p-6 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs space-y-4">
+				<div class="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white border-b border-slate-100 dark:border-slate-800 pb-3">
+					<ShieldCheck class="w-4 h-4 text-[#5B4DFF] dark:text-violet-400" />
+					<span>Retail Return &amp; Warranty Policies</span>
+				</div>
+				<div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+					<div>
+						<label for="return-window-input" class="text-xs text-slate-700 dark:text-slate-300 font-bold block mb-1.5">
+							Return / Exchange Window (days)
+						</label>
+						<input
+							id="return-window-input"
+							type="number"
+							min="0"
+							max="365"
+							step="1"
+							inputmode="numeric"
+							bind:value={returnWindowDays}
+							placeholder="e.g. 7"
+							class="w-full h-11 px-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30"
+						/>
+					</div>
+					<div class="sm:col-span-2">
+						<label for="warranty-policy-input" class="text-xs text-slate-700 dark:text-slate-300 font-bold block mb-1.5">
+							Warranty &amp; Replacement Terms
+						</label>
+						<input
+							id="warranty-policy-input"
+							type="text"
+							maxlength="500"
+							bind:value={warrantyPolicy}
+							placeholder="e.g. 7-day easy replacement for unopened or defective items"
+							class="w-full h-11 px-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-900 dark:text-white focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/30"
+						/>
+					</div>
+				</div>
+			</section>
+		{/if}
+
 		<!-- Store Schedule & Time Slots Card -->
 		<section class="p-6 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs space-y-5">
 			<div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3">
@@ -1791,7 +1925,7 @@
 					>
 						{is247 ? '24/7 Active' : 'Enable 24/7'}
 					</button>
-					{#if merchantStore.isFoodStore}
+					{#if merchantStore.hasSettingModule('meal_slots')}
 						<button type="button" onclick={() => applySlotPreset(2)} class="px-2.5 py-1.5 rounded-xl text-[11px] font-semibold border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">
 							{'2 Slots'}
 						</button>
@@ -1845,7 +1979,7 @@
 							<Input
 								type="text"
 								bind:value={sl.slot}
-								placeholder={merchantStore.isFoodStore ? 'Slot name (e.g. Lunch)' : 'Shift label (e.g. Store Hours)'}
+								placeholder={merchantStore.hasSettingModule('meal_slots') ? 'Slot name (e.g. Lunch)' : 'Shift label (e.g. Store Hours)'}
 								class="h-9 text-xs bg-white dark:bg-slate-900"
 							/>
 							<Input type="time" bind:value={sl.open} class="h-9 text-xs bg-white dark:bg-slate-900 font-mono" />
@@ -2274,7 +2408,7 @@
 					</div>
 				</div>
 
-				{#if merchantStore.isFoodStore}
+				{#if merchantStore.hasSettingModule('cuisines')}
 					<div>
 						<span class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5">Cuisines</span>
 						<div class="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto p-2 rounded-xl border border-slate-200 dark:border-slate-700">

@@ -59,6 +59,8 @@ export interface MerchantProfile {
 	/** every service this store offers (merchant_services); business_type's slug always included */
 	service_ids?: string[];
 	service_slugs?: string[];
+	/** union of Admin-configured Merchant Settings modules across all assigned services */
+	enabled_setting_modules?: string[];
 }
 
 /** Portal sections that can be hidden per staff role. */
@@ -172,6 +174,36 @@ class MerchantStore {
 		return this.serviceSlugs.some((s) => GROCERY_RETAIL_SERVICE_SLUGS.has(s));
 	}
 
+	/** Union of enabled Merchant Settings modules from backend (with safe slug defaults fallback). */
+	get enabledSettingModules(): string[] {
+		if (Array.isArray(this.profile?.enabled_setting_modules)) {
+			return this.profile.enabled_setting_modules;
+		}
+		const set = new Set<string>();
+		for (const raw of this.serviceSlugs) {
+			const s = raw.toLowerCase();
+			if (['restaurant', 'cafe', 'fast_food', 'coffee_shop', 'coffee_tea', 'home_kitchen'].includes(s)) {
+				set.add('cuisines');
+				set.add('meal_slots');
+				set.add('avg_prep_time');
+				set.add('dine_in');
+			} else if (['cloud_kitchen', 'bakery', 'bakery_sweet'].includes(s)) {
+				set.add('cuisines');
+				set.add('avg_prep_time');
+			} else if (['pharmacy', 'pharma_distributor'].includes(s)) {
+				set.add('pharmacy_compliance');
+				set.add('avg_prep_time');
+			} else {
+				set.add('retail_policies');
+			}
+		}
+		return Array.from(set);
+	}
+
+	hasSettingModule(key: string): boolean {
+		return this.enabledSettingModules.includes(key.toLowerCase());
+	}
+
 	get terminology(): VerticalTerminology {
 		return getVerticalTerminology(this.serviceSlugs);
 	}
@@ -225,7 +257,10 @@ class MerchantStore {
 							? d.service_slugs.map(String)
 							: Array.isArray(d.service_ids)
 								? d.service_ids.map(String)
-								: undefined
+								: undefined,
+						enabled_setting_modules: Array.isArray(d.enabled_setting_modules)
+							? d.enabled_setting_modules.map(String)
+							: undefined
 					};
 					this.error = '';
 					// Lock the active country context so currency, tax labels, distance units and

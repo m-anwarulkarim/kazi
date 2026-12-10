@@ -99,6 +99,9 @@ type MyRestaurant struct {
 	// Exposed as both service_ids (legacy consumer key) and service_slugs (explicit slug key).
 	ServiceIDs   []string `json:"service_ids,omitempty"`
 	ServiceSlugs []string `json:"service_slugs,omitempty"`
+	// EnabledSettingModules lists the union of Merchant Settings modules configured for this store's
+	// Country + Services in country_services.config.settings_modules (with smart slug fallback defaults).
+	EnabledSettingModules []string `json:"enabled_setting_modules"`
 	// AvgPrepTimeMins re-exposes models.Merchant.AvgPrepTimeMins (tagged json:"-" there so it never
 	// leaks through the customer-facing PublicMerchant embedding) for the merchant's own dashboard only.
 	AvgPrepTimeMins *int `json:"avg_prep_time_mins,omitempty"`
@@ -139,15 +142,17 @@ func (h *RestaurantHandler) GetMyRestaurant(w http.ResponseWriter, r *http.Reque
 
 	enabled, disabled := resolveFeatureFlags(h.service.GetDB(), r.Context(), merchant.ID, merchant.BusinessType)
 	countryCode, serviceSlugs := resolveMerchantCountryAndServices(r.Context(), h.service.GetDB(), merchant)
+	settingModules := ResolveMerchantSettingModules(r.Context(), h.service.GetDB(), merchant)
 	response.Success(w, http.StatusOK, "My restaurant", MyRestaurant{
-		Merchant:         *merchant,
-		AccessRole:       access.Role,
-		EnabledFeatures:  enabled,
-		DisabledFeatures: disabled,
-		CountryCode:      countryCode,
-		ServiceIDs:       serviceSlugs,
-		ServiceSlugs:     serviceSlugs,
-		AvgPrepTimeMins:  merchant.AvgPrepTimeMins,
+		Merchant:              *merchant,
+		AccessRole:            access.Role,
+		EnabledFeatures:       enabled,
+		DisabledFeatures:      disabled,
+		CountryCode:           countryCode,
+		ServiceIDs:            serviceSlugs,
+		ServiceSlugs:          serviceSlugs,
+		EnabledSettingModules: settingModules,
+		AvgPrepTimeMins:       merchant.AvgPrepTimeMins,
 	})
 }
 
@@ -425,6 +430,22 @@ func (h *RestaurantHandler) UpdateRestaurant(w http.ResponseWriter, r *http.Requ
 			"Only the platform admin can feature a store. Please contact support.",
 			map[string]interface{}{"field": "is_featured"})
 		return
+	}
+
+	if !isAdmin {
+		settingModules := ResolveMerchantSettingModulesByID(r.Context(), h.service.GetDB(), id)
+		if (req.DrugLicenseNumber != nil || req.IsInstantPharmacy != nil) && !HasSettingModule(settingModules, SettingModulePharmacyCompliance) {
+			response.Error(w, http.StatusForbidden, "Pharmacy compliance settings are not enabled for this store")
+			return
+		}
+		if req.DineInEnabled != nil && !HasSettingModule(settingModules, SettingModuleDineIn) {
+			response.Error(w, http.StatusForbidden, "Dine-in settings are not enabled for this store")
+			return
+		}
+		if (req.ReturnWindowDays != nil || req.WarrantyPolicy != nil) && !HasSettingModule(settingModules, SettingModuleRetailPolicies) {
+			response.Error(w, http.StatusForbidden, "Retail policy settings are not enabled for this store")
+			return
+		}
 	}
 
 	var rest *models.Merchant

@@ -358,12 +358,12 @@
 					type="button"
 					size="sm"
 					onclick={handleSaveOrRequest}
-					disabled={saving}
-					class="h-8 rounded-lg bg-[#5B4DFF] hover:bg-[#4838F5] text-white text-xs font-bold cursor-pointer"
+					disabled={saving || (effectiveRequiresApproval && hasPendingCuisineRequest)}
+					class="h-8 rounded-lg bg-[#5B4DFF] hover:bg-[#4838F5] text-white text-xs font-bold cursor-pointer disabled:opacity-50"
 				>
 					{#if effectiveRequiresApproval}
 						<Send class="mr-1.5 h-3 w-3" />
-						{saving ? 'Submitting...' : 'Request Approval'}
+						{hasPendingCuisineRequest ? 'Pending Admin Approval' : saving ? 'Submitting...' : 'Request Approval'}
 					{:else}
 						<Save class="mr-1.5 h-3 w-3" />
 						{saving ? 'Saving...' : 'Save Cuisines'}
