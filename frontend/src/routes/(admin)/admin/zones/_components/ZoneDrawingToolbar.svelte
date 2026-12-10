@@ -22,19 +22,17 @@
 
 	const tools: {
 		id: DrawTool;
-		labelEn: string;
-		labelBn: string;
-		hintEn: string;
-		hintBn: string;
+		label: string;
+		hint: string;
 		icon: typeof Hand;
 	}[] = [
-		{ id: 'select', labelEn: 'Pan', labelBn: '', hintEn: 'Pan map or click a zone', hintBn: '', icon: Hand },
-		{ id: 'circle', labelEn: 'Circle', labelBn: '', hintEn: 'Drag to draw a circle zone', hintBn: '', icon: Circle },
-		{ id: 'rectangle', labelEn: 'Box', labelBn: '', hintEn: 'Drag to draw a rectangle', hintBn: '', icon: Square },
-		{ id: 'polygon', labelEn: 'Polygon', labelBn: '', hintEn: 'Click points around an area', hintBn: '', icon: Pentagon },
-		{ id: 'freehand', labelEn: 'Freehand', labelBn: '', hintEn: 'Hold & draw freely with mouse or finger', hintBn: '', icon: PenTool },
-		{ id: 'edit', labelEn: 'Reshape', labelBn: '', hintEn: 'Drag vertices to reshape boundary', hintBn: '', icon: Move },
-		{ id: 'move', labelEn: 'Move', labelBn: '', hintEn: 'Drag entire zone to a new location', hintBn: '', icon: Move3d }
+		{ id: 'select', label: 'Pan', hint: 'Pan map or click a zone', icon: Hand },
+		{ id: 'circle', label: 'Circle', hint: 'Drag to draw a circle zone', icon: Circle },
+		{ id: 'rectangle', label: 'Box', hint: 'Drag to draw a rectangle', icon: Square },
+		{ id: 'polygon', label: 'Polygon', hint: 'Click points around an area', icon: Pentagon },
+		{ id: 'freehand', label: 'Freehand', hint: 'Hold & draw freely with mouse or finger', icon: PenTool },
+		{ id: 'edit', label: 'Reshape', hint: 'Drag vertices to reshape boundary', icon: Move },
+		{ id: 'move', label: 'Move', hint: 'Drag entire zone to a new location', icon: Move3d }
 	];
 
 	function selectTool(tool: DrawTool) {
@@ -62,7 +60,7 @@
 		<button
 			type="button"
 			{disabled}
-			title={isBn ? tool.hintBn : tool.hintEn}
+			title={tool.hint}
 			onclick={() => selectTool(tool.id)}
 			class="flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold transition-all {active
 				? 'bg-emerald-600 text-white shadow-xs'
@@ -71,7 +69,7 @@
 					: 'text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800'}"
 		>
 			<Icon class="h-3.5 w-3.5 shrink-0" />
-			<span class="hidden md:inline">{isBn ? tool.labelBn : tool.labelEn}</span>
+			<span class="hidden md:inline">{tool.label}</span>
 		</button>
 	{/each}
 

@@ -280,7 +280,7 @@
 			fillColor: '#10b981',
 			fillOpacity: 0.24,
 			weight: 3.5,
-			interactive: store.activeTool !== 'select' || !store.inspectAddressMode
+			interactive: store.activeTool === 'edit' || store.activeTool === 'move'
 		}).addTo(draftLayer);
 
 		activeEditPoly = poly;

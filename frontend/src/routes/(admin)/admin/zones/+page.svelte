@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import { i18n, formatNumber, t } from '$lib/i18n/index.svelte.js';
 	import { country } from '$lib/stores/country.svelte';
+	import { getMapDefaults } from '$lib/utils/formatters';
 	import * as Dialog from '$lib/components/ui/dialog/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { ZoneStudioStore } from './_lib/zones-store.svelte';
@@ -49,6 +50,30 @@
 		const ok = await store.deleteZone(store.selectedZone, isBn);
 		if (ok) deleteConfirmOpen = false;
 	}
+
+	let lastCountryKey = '';
+
+	$effect(() => {
+		const key = `${country.current?.id ?? ''}:${country.code ?? ''}`;
+		if (!lastCountryKey) {
+			lastCountryKey = key;
+			return;
+		}
+		if (key !== lastCountryKey) {
+			lastCountryKey = key;
+			store.closeInspector();
+			store.cityFilter = 'all';
+			void store.loadAll();
+			void store.loadLiveRiders();
+			const center = getMapDefaults(country.current);
+			store.focusTarget = {
+				lat: center.lat,
+				lng: center.lng,
+				zoom: center.zoom,
+				ts: Date.now()
+			};
+		}
+	});
 
 	onMount(() => {
 		void store.loadAll();

@@ -117,9 +117,9 @@
 
 		<div class="grid grid-cols-3 gap-1 rounded-lg bg-slate-100 p-0.5 dark:bg-slate-800/80">
 			{#each [
-				{ k: 'all', en: 'All', bn: '' },
-				{ k: 'active', en: 'Active', bn: '' },
-				{ k: 'inactive', en: 'Paused', bn: '' }
+				{ k: 'all', label: 'All' },
+				{ k: 'active', label: 'Active' },
+				{ k: 'inactive', label: 'Paused' }
 			] as st}
 				<button
 					type="button"
@@ -128,7 +128,7 @@
 						? 'bg-white text-slate-900 shadow-xs dark:bg-slate-700 dark:text-white'
 						: 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'}"
 				>
-					{isBn ? st.bn : st.en}
+					{st.label}
 				</button>
 			{/each}
 		</div>
@@ -189,7 +189,7 @@
 								<p class="truncate text-xs font-bold text-slate-900 dark:text-white">{z.name}</p>
 							</div>
 							<p class="mt-0.5 truncate text-[11px] text-slate-500 dark:text-slate-400">
-								{z.city_name} • {isBn ? meta.bn : meta.en}
+								{z.city_name} • {meta.en}
 							</p>
 						</div>
 						{#if isDropHover}

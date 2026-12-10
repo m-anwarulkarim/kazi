@@ -166,10 +166,10 @@
 	{#if !store.isCreating && store.selectedZoneId}
 		<div class="grid grid-cols-4 gap-0.5 border-b border-slate-100 bg-slate-50/70 p-1 dark:border-slate-800 dark:bg-slate-950/40">
 			{#each [
-				{ id: 'details', en: 'Details', bn: '', icon: SlidersHorizontal },
-				{ id: 'postcodes', en: 'Codes', bn: '', icon: MapPin },
-				{ id: 'return_points', en: 'Hubs', bn: '', icon: RotateCcw },
-				{ id: 'drivers', en: 'Riders', bn: '', icon: Bike }
+				{ id: 'details', label: 'Details', icon: SlidersHorizontal },
+				{ id: 'postcodes', label: 'Codes', icon: MapPin },
+				{ id: 'return_points', label: 'Hubs', icon: RotateCcw },
+				{ id: 'drivers', label: 'Riders', icon: Bike }
 			] as tab}
 				{@const Icon = tab.icon}
 				<button
@@ -180,7 +180,7 @@
 						: 'text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200'}"
 				>
 					<Icon class="h-3.5 w-3.5" />
-					<span>{isBn ? tab.bn : tab.en}</span>
+					<span>{tab.label}</span>
 				</button>
 			{/each}
 		</div>
@@ -213,10 +213,10 @@
 				</p>
 				<div class="grid grid-cols-4 gap-1.5">
 					{#each [
-						{ id: 'circle', en: 'Circle', bn: '', icon: Circle },
-						{ id: 'rectangle', en: 'Box', bn: '', icon: Square },
-						{ id: 'polygon', en: 'Polygon', bn: '', icon: Pentagon },
-						{ id: 'freehand', en: 'Sketch', bn: '', icon: PenTool }
+						{ id: 'circle', label: 'Circle', icon: Circle },
+						{ id: 'rectangle', label: 'Box', icon: Square },
+						{ id: 'polygon', label: 'Polygon', icon: Pentagon },
+						{ id: 'freehand', label: 'Sketch', icon: PenTool }
 					] as dt}
 						{@const Icon = dt.icon}
 						<button
@@ -230,7 +230,7 @@
 								: 'border-slate-200 bg-white text-slate-700 hover:border-emerald-300 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200'}"
 						>
 							<Icon class="h-3.5 w-3.5" />
-							<span>{isBn ? dt.bn : dt.en}</span>
+							<span>{dt.label}</span>
 						</button>
 					{/each}
 				</div>
@@ -272,14 +272,12 @@
 						</span>
 						<Select.Root type="single" bind:value={store.formType}>
 							<Select.Trigger class="h-9 w-full rounded-lg bg-white text-xs dark:border-slate-700 dark:bg-slate-800/70">
-								{isBn
-									? ZONE_TYPES.find((t) => t.value === store.formType)?.bn ?? store.formType
-									: ZONE_TYPES.find((t) => t.value === store.formType)?.en ?? store.formType}
+								{ZONE_TYPES.find((t) => t.value === store.formType)?.en ?? store.formType}
 							</Select.Trigger>
 							<Select.Content>
 								{#each ZONE_TYPES as zt}
-									<Select.Item value={zt.value} label={isBn ? zt.bn : zt.en}>
-										{isBn ? zt.bn : zt.en}
+									<Select.Item value={zt.value} label={zt.en}>
+										{zt.en}
 									</Select.Item>
 								{/each}
 							</Select.Content>
