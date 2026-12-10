@@ -277,19 +277,27 @@
 		try {
 			const calls: Promise<any>[] = [api.get<ServiceTreeNode[]>('/services/tree')];
 			if (merchantStore.isFoodStore) {
-				calls.push(api.get<CuisineOption[]>('/restaurants/cuisines'), api.get<{ cuisine_ids: string[] }>('/restaurants/my/cuisines'));
+				calls.push(
+					api.get<{ cuisine_ids?: string[]; available_cuisines?: CuisineOption[] }>('/restaurants/my/cuisines')
+				);
 			}
 			const results = await Promise.allSettled(calls);
 			if (results[0].status === 'fulfilled' && Array.isArray(results[0].value?.data)) {
 				crServiceTree = results[0].value.data;
 			}
 			if (merchantStore.isFoodStore) {
-				if (results[1]?.status === 'fulfilled' && Array.isArray(results[1].value?.data)) {
-					crCuisineOptions = results[1].value.data;
-				}
-				if (results[2]?.status === 'fulfilled' && Array.isArray(results[2].value?.data?.cuisine_ids)) {
-					crSelectedCuisineIds = results[2].value.data.cuisine_ids;
-					crOriginalCuisineIds = [...results[2].value.data.cuisine_ids];
+				if (results[1]?.status === 'fulfilled' && results[1].value?.data) {
+					const d = results[1].value.data;
+					if (Array.isArray(d.available_cuisines)) {
+						crCuisineOptions = d.available_cuisines;
+					} else {
+						const fb = await api.get<CuisineOption[]>('/restaurants/cuisines?scope=merchant');
+						crCuisineOptions = Array.isArray(fb.data) ? fb.data : [];
+					}
+					if (Array.isArray(d.cuisine_ids)) {
+						crSelectedCuisineIds = d.cuisine_ids;
+						crOriginalCuisineIds = [...d.cuisine_ids];
+					}
 				}
 			}
 		} catch {
@@ -1064,9 +1072,6 @@
 			<p class="text-xs font-semibold text-slate-500 dark:text-slate-400" role="status">{t('loading_settings')}</p>
 		</div>
 	{:else if restaurant}
-		{#if merchantStore.isFoodStore}
-			<MerchantCuisineSelector />
-		{/if}
 		<div class="grid grid-cols-1 md:grid-cols-2 gap-6">
 			<!-- Store Info Card -->
 			<div
@@ -1233,6 +1238,14 @@
 						{/each}
 					</div>
 				</div>
+
+				{#if merchantStore.isFoodStore}
+					<MerchantCuisineSelector
+						hasPendingCuisineRequest={latestScopeChangeRequest?.status === 'pending' &&
+							Boolean(latestScopeChangeRequest?.changes?.cuisine_ids)}
+						onChangeRequestSubmitted={() => void loadMyChangeRequests()}
+					/>
+				{/if}
 
 				<div class="space-y-2">
 					<div class="flex items-center justify-between gap-2">

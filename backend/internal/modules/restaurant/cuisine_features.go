@@ -223,6 +223,17 @@ func (h *RestaurantHandler) GetCuisinesEnhanced(w http.ResponseWriter, r *http.R
 	if gc := middleware.GetGeoContext(r); gc != nil {
 		geoCountryID = gc.CountryID
 	}
+	if cidRaw := strings.TrimSpace(q.Get("country_id")); cidRaw != "" {
+		if parsed, parseErr := uuid.Parse(cidRaw); parseErr == nil {
+			geoCountryID = parsed
+		}
+	} else if strings.EqualFold(strings.TrimSpace(q.Get("scope")), "merchant") {
+		if mid, mErr := h.getMerchantIDForUser(r); mErr == nil && mid != uuid.Nil {
+			if mcid := getMerchantCountryID(ctx, db, mid); mcid != uuid.Nil {
+				geoCountryID = mcid
+			}
+		}
+	}
 	where := "COALESCE(mc.is_active, true) = true AND mc.vertical = ? AND (mc.country_id IS NULL OR ?::uuid IS NULL OR mc.country_id = ?)"
 	args := []interface{}{vertical, nullableUUID(geoCountryID), nullableUUID(geoCountryID)}
 	childrenCountSQL := `0::bigint AS children_count,`
@@ -730,15 +741,47 @@ func (h *RestaurantHandler) FilterByCuisines(w http.ResponseWriter, r *http.Requ
 
 // ── Merchant Protected Handlers ───────────────────────────────────────────────
 
+func getMerchantCountryID(ctx context.Context, db *gorm.DB, merchantID uuid.UUID) uuid.UUID {
+	var row struct {
+		CountryID *uuid.UUID `gorm:"column:country_id"`
+	}
+	if err := db.WithContext(ctx).Table("merchants").Select("country_id").Where("id = ?", merchantID).Take(&row).Error; err != nil || row.CountryID == nil {
+		return uuid.Nil
+	}
+	return *row.CountryID
+}
+
+func merchantRequiresCuisineApproval(ctx context.Context, db *gorm.DB, merchantID uuid.UUID) bool {
+	var approvedAppCount int64
+	if err := db.WithContext(ctx).
+		Table("merchant_onboarding_applications").
+		Where("merchant_id = ? AND status = ?", merchantID, "approved").
+		Count(&approvedAppCount).Error; err == nil && approvedAppCount > 0 {
+		return true
+	}
+	var activeMerchantCount int64
+	if err := db.WithContext(ctx).
+		Table("merchants").
+		Where("id = ? AND status = ?", merchantID, "active").
+		Count(&activeMerchantCount).Error; err == nil && activeMerchantCount > 0 {
+		return true
+	}
+	return false
+}
+
 func (h *RestaurantHandler) GetMyCuisines(w http.ResponseWriter, r *http.Request) {
 	mid, err := h.getMerchantIDForUser(r)
 	if err != nil || mid == uuid.Nil {
 		response.Error(w, http.StatusForbidden, restoFixMsgMerchantNotFound)
 		return
 	}
+	ctx := r.Context()
 	db := h.service.GetDB()
+	merchantCountryID := getMerchantCountryID(ctx, db, mid)
+	requiresApproval := merchantRequiresCuisineApproval(ctx, db, mid)
+
 	var cuisines []PublicCuisineDTO
-	if err := db.WithContext(r.Context()).Raw(`
+	if err := db.WithContext(ctx).Raw(`
 		SELECT
 			mc.id, mc.parent_id, mc.name, COALESCE(mc.name_bn, '') AS name_bn,
 			mc.slug, COALESCE(mc.icon_url, '') AS icon_url,
@@ -758,13 +801,40 @@ func (h *RestaurantHandler) GetMyCuisines(w http.ResponseWriter, r *http.Request
 	if cuisines == nil {
 		cuisines = []PublicCuisineDTO{}
 	}
+
+	var available []PublicCuisineDTO
+	if err := db.WithContext(ctx).Raw(`
+		SELECT
+			mc.id, mc.parent_id, mc.name, COALESCE(mc.name_bn, '') AS name_bn,
+			mc.slug, COALESCE(mc.icon_url, '') AS icon_url,
+			COALESCE(mc.cover_url, '') AS cover_url,
+			COALESCE(mc.color_hex, '') AS color_hex,
+			COALESCE(mc.sort_order, 0) AS sort_order,
+			COALESCE(mc.is_featured, false) AS is_featured,
+			COALESCE(mc.translations, '{}'::jsonb) AS translations
+		FROM merchant_categories mc
+		WHERE COALESCE(mc.is_active, true) = true
+		  AND mc.vertical = 'food'
+		  AND mc.parent_id IS NULL
+		  AND (mc.country_id IS NULL OR ?::uuid IS NULL OR mc.country_id = ?)
+		ORDER BY mc.is_featured DESC, mc.sort_order ASC, mc.name ASC
+	`, nullableUUID(merchantCountryID), nullableUUID(merchantCountryID)).Scan(&available).Error; err != nil {
+		restoFixFail(w, "GetMyCuisines available", err, http.StatusInternalServerError)
+		return
+	}
+	if available == nil {
+		available = []PublicCuisineDTO{}
+	}
+
 	ids := make([]uuid.UUID, len(cuisines))
 	for i, c := range cuisines {
 		ids[i] = c.ID
 	}
 	response.Success(w, http.StatusOK, "Merchant cuisines retrieved", map[string]interface{}{
-		"cuisines":    cuisines,
-		"cuisine_ids": ids,
+		"cuisines":           cuisines,
+		"cuisine_ids":        ids,
+		"available_cuisines": available,
+		"requires_approval":  requiresApproval,
 	})
 }
 
@@ -792,22 +862,53 @@ func (h *RestaurantHandler) UpdateMyCuisines(w http.ResponseWriter, r *http.Requ
 			return
 		}
 	}
+
+	if merchantRequiresCuisineApproval(ctx, db, mid) {
+		response.Error(w, http.StatusConflict, "Verified stores must submit cuisine changes for admin approval")
+		return
+	}
+
 	var req UpdateMyCuisinesRequest
 	if err := validator.DecodeAndValidate(r.Body, &req); err != nil {
 		response.Error(w, http.StatusBadRequest, err.Error())
 		return
 	}
 
-	if err := db.WithContext(ctx).Exec("DELETE FROM merchant_category_map WHERE merchant_id = ?", mid).Error; err != nil {
-		restoFixFail(w, "UpdateMyCuisines clear", err, http.StatusInternalServerError)
-		return
-	}
+	uniqueIDs := make([]uuid.UUID, 0, len(req.CuisineIDs))
 	seen := make(map[uuid.UUID]bool)
 	for _, cid := range req.CuisineIDs {
 		if cid == uuid.Nil || seen[cid] {
 			continue
 		}
 		seen[cid] = true
+		uniqueIDs = append(uniqueIDs, cid)
+	}
+
+	if len(uniqueIDs) > 0 {
+		merchantCountryID := getMerchantCountryID(ctx, db, mid)
+		var validCount int64
+		if err := db.WithContext(ctx).Raw(`
+			SELECT COUNT(*)
+			FROM merchant_categories
+			WHERE id IN ?
+			  AND vertical = 'food'
+			  AND COALESCE(is_active, true) = true
+			  AND (country_id IS NULL OR ?::uuid IS NULL OR country_id = ?)
+		`, uniqueIDs, nullableUUID(merchantCountryID), nullableUUID(merchantCountryID)).Scan(&validCount).Error; err != nil {
+			restoFixFail(w, "UpdateMyCuisines validate", err, http.StatusInternalServerError)
+			return
+		}
+		if int(validCount) != len(uniqueIDs) {
+			response.Error(w, http.StatusBadRequest, "One or more selected cuisines are invalid or unavailable for your store's country")
+			return
+		}
+	}
+
+	if err := db.WithContext(ctx).Exec("DELETE FROM merchant_category_map WHERE merchant_id = ?", mid).Error; err != nil {
+		restoFixFail(w, "UpdateMyCuisines clear", err, http.StatusInternalServerError)
+		return
+	}
+	for _, cid := range uniqueIDs {
 		_ = db.WithContext(ctx).Exec(
 			"INSERT INTO merchant_category_map (merchant_id, category_id) VALUES (?, ?) ON CONFLICT DO NOTHING",
 			mid, cid,
