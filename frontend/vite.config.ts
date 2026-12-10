@@ -21,6 +21,12 @@ export default defineConfig({
 				changeOrigin: true,
 				secure: false
 			},
+			// Self-hosted VPS Map Tiles (Protomaps PMTiles) & OSRM Routing
+			'/maps': {
+				target: process.env.DEV_MAPS_TARGET || 'https://kaziai.tech',
+				changeOrigin: true,
+				secure: false
+			},
 			// Uploaded images (/media/...) live in the SeaweedFS/MinIO S3 bucket.
 			// When DEV_API_TARGET is set (e.g. https://kaziai.tech), proxy /media straight to it.
 			'/media': process.env.DEV_API_TARGET

@@ -11,40 +11,77 @@
 		type EntityKind,
 		type FilterUnitSubmitPayload,
 		type UnitGroup,
-		type UnitItem
+		type UnitItem,
+		type VerticalOption
 	} from '../../_components/FilterUnitForm.svelte';
 
 	const itemId = $derived(page.params.id ?? '');
 	const itemType = $derived.by<EntityKind>(() => {
 		const raw = (page.url.searchParams.get('type') ?? 'filter').toLowerCase();
-		return raw === 'unit' ? 'unit' : 'filter';
+		if (raw === 'unit') return 'unit';
+		if (raw === 'unit-group' || raw === 'group') return 'unit-group';
+		return 'filter';
 	});
 
 	let unitGroups = $state<UnitGroup[]>([]);
+	let verticals = $state<VerticalOption[]>([]);
 	let filterItem = $state<CatalogFilter | null>(null);
 	let unitItem = $state<UnitItem | null>(null);
+	let unitGroupItem = $state<UnitGroup | null>(null);
 	let loading = $state(true);
 	let saving = $state(false);
 
 	onMount(async () => {
 		loading = true;
 		try {
+			const vPromise = api.get<{ verticals?: VerticalOption[] } | VerticalOption[]>('/admin/verticals-tree');
+
 			if (itemType === 'filter') {
-				const res = await api.get<CatalogFilter[]>('/admin/catalog-meta/filters');
+				const [res, vRes] = await Promise.all([
+					api.get<CatalogFilter[]>('/admin/catalog-meta/filters'),
+					vPromise
+				]);
 				if (res.success && Array.isArray(res.data)) {
 					filterItem = res.data.find((f) => f.id === itemId) ?? null;
 				}
+				if (vRes.success && vRes.data) {
+					const raw = Array.isArray((vRes.data as { verticals?: VerticalOption[] }).verticals)
+						? (vRes.data as { verticals: VerticalOption[] }).verticals
+						: Array.isArray(vRes.data)
+							? vRes.data
+							: [];
+					verticals = raw
+						.filter((v) => v && typeof v.slug === 'string' && v.slug.trim() !== '')
+						.map((v) => ({ slug: v.slug, name: v.name || v.slug }));
+				}
 			} else {
-				const res = await api.get<UnitGroup[]>('/admin/catalog-meta/unit-groups');
+				const [res, vRes] = await Promise.all([
+					api.get<UnitGroup[]>('/admin/catalog-meta/unit-groups'),
+					vPromise
+				]);
 				if (res.success && Array.isArray(res.data)) {
 					unitGroups = res.data;
-					for (const g of res.data) {
-						const found = (g.units ?? []).find((u) => u.id === itemId);
-						if (found) {
-							unitItem = found;
-							break;
+					if (itemType === 'unit-group') {
+						unitGroupItem = res.data.find((g) => g.id === itemId) ?? null;
+					} else {
+						for (const g of res.data) {
+							const foundUnit = (g.units ?? []).find((u) => u.id === itemId);
+							if (foundUnit) {
+								unitItem = foundUnit;
+								break;
+							}
 						}
 					}
+				}
+				if (vRes.success && vRes.data) {
+					const raw = Array.isArray((vRes.data as { verticals?: VerticalOption[] }).verticals)
+						? (vRes.data as { verticals: VerticalOption[] }).verticals
+						: Array.isArray(vRes.data)
+							? vRes.data
+							: [];
+					verticals = raw
+						.filter((v) => v && typeof v.slug === 'string' && v.slug.trim() !== '')
+						.map((v) => ({ slug: v.slug, name: v.name || v.slug }));
 				}
 			}
 		} catch {
@@ -67,13 +104,20 @@
 				toast.success('Filter updated.');
 				await goto('/admin/catalog/filters-units?tab=filters');
 			} else if (payload.kind === 'unit') {
-				const createRes = await api.post('/admin/catalog-meta/units', payload.data);
-				if (!createRes.success) {
-					toast.error(createRes.error || 'Failed to update unit.');
+				const res = await api.put(`/admin/catalog-meta/units/${itemId}`, payload.data);
+				if (!res.success) {
+					toast.error(res.error || 'Failed to update unit.');
 					return;
 				}
-				await api.delete(`/admin/catalog-meta/units/${itemId}`);
 				toast.success('Unit updated.');
+				await goto('/admin/catalog/filters-units?tab=units');
+			} else {
+				const res = await api.put(`/admin/catalog-meta/unit-groups/${itemId}`, payload.data);
+				if (!res.success) {
+					toast.error(res.error || 'Failed to update unit group.');
+					return;
+				}
+				toast.success('Unit group updated.');
 				await goto('/admin/catalog/filters-units?tab=units');
 			}
 		} catch (err: any) {
@@ -83,11 +127,21 @@
 		}
 	}
 
-	const found = $derived(itemType === 'filter' ? filterItem !== null : unitItem !== null);
+	const found = $derived(
+		itemType === 'filter'
+			? filterItem !== null
+			: itemType === 'unit'
+				? unitItem !== null
+				: unitGroupItem !== null
+	);
+
+	const typeTitleLabel = $derived(
+		itemType === 'filter' ? 'Filter' : itemType === 'unit' ? 'Unit' : 'Unit Group'
+	);
 </script>
 
 <svelte:head>
-	<title>Edit {itemType === 'filter' ? 'Filter' : 'Unit'} | KAZI SuperApp Admin</title>
+	<title>Edit {typeTitleLabel} | KAZI SuperApp Admin</title>
 </svelte:head>
 
 {#if loading}
@@ -103,7 +157,7 @@
 		<div>
 			<h1 class="text-lg font-black text-slate-900">Item Not Found</h1>
 			<p class="mt-1 text-xs text-slate-500">
-				The {itemType === 'filter' ? 'filter' : 'unit'} you are trying to edit may have been deleted.
+				The {typeTitleLabel.toLowerCase()} you are trying to edit may have been deleted.
 			</p>
 		</div>
 		<a href="/admin/catalog/filters-units">
@@ -119,7 +173,9 @@
 		initialKind={itemType}
 		initialFilter={filterItem}
 		initialUnit={unitItem}
+		initialUnitGroup={unitGroupItem}
 		{unitGroups}
+		{verticals}
 		{saving}
 		onsubmit={handleUpdate}
 	/>

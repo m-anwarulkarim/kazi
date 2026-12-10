@@ -9,36 +9,43 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
+	"github.com/kazi/delivery-platform/internal/models"
+	"github.com/kazi/delivery-platform/internal/shared/localize"
 	"github.com/kazi/delivery-platform/internal/shared/response"
+	"gorm.io/gorm"
 )
 
-// CatalogFilter represents an admin-managed dynamic filter shown in the /food filter drawer.
+// CatalogFilter represents an admin-managed dynamic filter shown across storefronts (optionally scoped by vertical).
 type CatalogFilter struct {
-	ID         uuid.UUID `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
-	Slug       string    `gorm:"size:60;uniqueIndex;not null" json:"slug"`
-	Label      string    `gorm:"size:100;not null" json:"label"`
-	LabelBn    string    `gorm:"size:100" json:"label_bn"`
-	FilterType string    `gorm:"size:30;default:'dietary'" json:"filter_type"` // dietary | attribute | sort
-	TagValue   string    `gorm:"size:80;not null" json:"tag_value"`
-	IconName   string    `gorm:"size:50;default:'sparkles'" json:"icon_name"`
-	SortOrder  int       `gorm:"default:0" json:"sort_order"`
-	IsActive   bool      `gorm:"default:true" json:"is_active"`
-	CreatedAt  time.Time `json:"created_at"`
-	UpdatedAt  time.Time `json:"updated_at"`
+	ID           uuid.UUID   `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	Slug         string      `gorm:"size:60;uniqueIndex;not null" json:"slug"`
+	Label        string      `gorm:"size:100;not null" json:"label"`
+	LabelBn      string      `gorm:"size:100" json:"label_bn"`
+	FilterType   string      `gorm:"size:30;default:'dietary'" json:"filter_type"` // dietary | attribute | sort
+	TagValue     string      `gorm:"size:80;not null" json:"tag_value"`
+	IconName     string      `gorm:"size:50;default:'sparkles'" json:"icon_name"`
+	VerticalSlug string      `gorm:"size:60;default:''" json:"vertical_slug"` // '' = Global (all verticals)
+	Translations models.JSON `gorm:"type:jsonb;default:'{}'" json:"translations,omitempty"`
+	SortOrder    int         `gorm:"default:0" json:"sort_order"`
+	IsActive     bool        `gorm:"default:true" json:"is_active"`
+	CreatedAt    time.Time   `json:"created_at"`
+	UpdatedAt    time.Time   `json:"updated_at"`
 }
 
 func (CatalogFilter) TableName() string { return "catalog_filters" }
 
 type ProductUnitGroup struct {
-	ID        uuid.UUID     `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
-	Slug      string        `gorm:"size:60;uniqueIndex;not null" json:"slug"`
-	Name      string        `gorm:"size:100;not null" json:"name"`
-	NameBn    string        `gorm:"size:100" json:"name_bn"`
-	SortOrder int           `gorm:"default:0" json:"sort_order"`
-	IsActive  bool          `gorm:"default:true" json:"is_active"`
-	Units     []ProductUnit `gorm:"foreignKey:GroupID" json:"units"`
-	CreatedAt time.Time     `json:"created_at"`
-	UpdatedAt time.Time     `json:"updated_at"`
+	ID           uuid.UUID     `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	Slug         string        `gorm:"size:60;uniqueIndex;not null" json:"slug"`
+	Name         string        `gorm:"size:100;not null" json:"name"`
+	NameBn       string        `gorm:"size:100" json:"name_bn"`
+	VerticalSlug string        `gorm:"size:60;default:''" json:"vertical_slug"` // '' = Global (all verticals)
+	Translations models.JSON   `gorm:"type:jsonb;default:'{}'" json:"translations,omitempty"`
+	SortOrder    int           `gorm:"default:0" json:"sort_order"`
+	IsActive     bool          `gorm:"default:true" json:"is_active"`
+	Units        []ProductUnit `gorm:"foreignKey:GroupID" json:"units"`
+	CreatedAt    time.Time     `json:"created_at"`
+	UpdatedAt    time.Time     `json:"updated_at"`
 }
 
 func (ProductUnitGroup) TableName() string { return "product_unit_groups" }
@@ -64,6 +71,14 @@ func (h *Handler) RegisterCatalogFiltersAndUnitsRoutes(
 	authMiddleware func(http.Handler) http.Handler,
 	adminMiddleware func(http.Handler) http.Handler,
 ) {
+	// Ensure vertical_slug & translations columns exist safely even before manual migration
+	if h.db != nil {
+		_ = h.db.Exec(`ALTER TABLE catalog_filters ADD COLUMN IF NOT EXISTS vertical_slug VARCHAR(60) NOT NULL DEFAULT ''`).Error
+		_ = h.db.Exec(`ALTER TABLE catalog_filters ADD COLUMN IF NOT EXISTS translations JSONB NOT NULL DEFAULT '{}'::jsonb`).Error
+		_ = h.db.Exec(`ALTER TABLE product_unit_groups ADD COLUMN IF NOT EXISTS vertical_slug VARCHAR(60) NOT NULL DEFAULT ''`).Error
+		_ = h.db.Exec(`ALTER TABLE product_unit_groups ADD COLUMN IF NOT EXISTS translations JSONB NOT NULL DEFAULT '{}'::jsonb`).Error
+	}
+
 	// Public read endpoints for storefront & editors
 	api.Route("/catalog", func(r chi.Router) {
 		r.Get("/filters", h.ListPublicCatalogFilters)
@@ -83,18 +98,22 @@ func (h *Handler) RegisterCatalogFiltersAndUnitsRoutes(
 
 		r.Get("/unit-groups", h.AdminListUnitGroups)
 		r.Post("/unit-groups", h.AdminCreateUnitGroup)
+		r.Put("/unit-groups/{id}", h.AdminUpdateUnitGroup)
 		r.Delete("/unit-groups/{id}", h.AdminDeleteUnitGroup)
 		r.Post("/units", h.AdminCreateUnit)
+		r.Put("/units/{id}", h.AdminUpdateUnit)
 		r.Delete("/units/{id}", h.AdminDeleteUnit)
 	})
 }
 
 func (h *Handler) ListPublicCatalogFilters(w http.ResponseWriter, r *http.Request) {
+	vertical := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("vertical")))
 	var items []CatalogFilter
-	if err := h.db.WithContext(r.Context()).
-		Where("is_active = ?", true).
-		Order("sort_order ASC, label ASC").
-		Find(&items).Error; err != nil {
+	q := h.db.WithContext(r.Context()).Where("is_active = ?", true)
+	if vertical != "" {
+		q = q.Where("vertical_slug = '' OR LOWER(vertical_slug) = ?", vertical)
+	}
+	if err := q.Order("sort_order ASC, label ASC").Find(&items).Error; err != nil {
 		response.Error(w, http.StatusInternalServerError, "Failed to load catalog filters")
 		return
 	}
@@ -102,10 +121,17 @@ func (h *Handler) ListPublicCatalogFilters(w http.ResponseWriter, r *http.Reques
 }
 
 func (h *Handler) AdminListCatalogFilters(w http.ResponseWriter, r *http.Request) {
+	vertical := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("vertical")))
 	var items []CatalogFilter
-	if err := h.db.WithContext(r.Context()).
-		Order("sort_order ASC, label ASC").
-		Find(&items).Error; err != nil {
+	q := h.db.WithContext(r.Context())
+	if vertical != "" {
+		if vertical == "global" {
+			q = q.Where("vertical_slug = ''")
+		} else {
+			q = q.Where("LOWER(vertical_slug) = ?", vertical)
+		}
+	}
+	if err := q.Order("sort_order ASC, label ASC").Find(&items).Error; err != nil {
 		response.Error(w, http.StatusInternalServerError, "Failed to load catalog filters")
 		return
 	}
@@ -114,14 +140,16 @@ func (h *Handler) AdminListCatalogFilters(w http.ResponseWriter, r *http.Request
 
 func (h *Handler) AdminCreateCatalogFilter(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		Slug       string `json:"slug"`
-		Label      string `json:"label"`
-		LabelBn    string `json:"label_bn"`
-		FilterType string `json:"filter_type"`
-		TagValue   string `json:"tag_value"`
-		IconName   string `json:"icon_name"`
-		SortOrder  int    `json:"sort_order"`
-		IsActive   *bool  `json:"is_active"`
+		Slug         string          `json:"slug"`
+		Label        string          `json:"label"`
+		LabelBn      string          `json:"label_bn"`
+		FilterType   string          `json:"filter_type"`
+		TagValue     string          `json:"tag_value"`
+		IconName     string          `json:"icon_name"`
+		VerticalSlug string          `json:"vertical_slug"`
+		Translations json.RawMessage `json:"translations"`
+		SortOrder    int             `json:"sort_order"`
+		IsActive     *bool           `json:"is_active"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		response.Error(w, http.StatusBadRequest, "Invalid request body")
@@ -149,15 +177,18 @@ func (h *Handler) AdminCreateCatalogFilter(w http.ResponseWriter, r *http.Reques
 		active = *req.IsActive
 	}
 
+	trBytes := localize.MergeTranslation(nil, map[string]string{"label": req.Label}, req.Translations)
 	item := CatalogFilter{
-		Slug:       req.Slug,
-		Label:      req.Label,
-		LabelBn:    strings.TrimSpace(req.LabelBn),
-		FilterType: req.FilterType,
-		TagValue:   strings.TrimSpace(req.TagValue),
-		IconName:   strings.TrimSpace(req.IconName),
-		SortOrder:  req.SortOrder,
-		IsActive:   active,
+		Slug:         req.Slug,
+		Label:        req.Label,
+		LabelBn:      localize.ResolveBnField(req.Label, strings.TrimSpace(req.LabelBn), "", false),
+		FilterType:   req.FilterType,
+		TagValue:     strings.TrimSpace(req.TagValue),
+		IconName:     strings.TrimSpace(req.IconName),
+		VerticalSlug: strings.ToLower(strings.TrimSpace(req.VerticalSlug)),
+		Translations: models.JSON(trBytes),
+		SortOrder:    req.SortOrder,
+		IsActive:     active,
 	}
 	if err := h.db.WithContext(r.Context()).Create(&item).Error; err != nil {
 		response.Error(w, http.StatusBadRequest, fmt.Sprintf("Failed to create filter: %v", err))
@@ -178,13 +209,15 @@ func (h *Handler) AdminUpdateCatalogFilter(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	var req struct {
-		Label      *string `json:"label"`
-		LabelBn    *string `json:"label_bn"`
-		FilterType *string `json:"filter_type"`
-		TagValue   *string `json:"tag_value"`
-		IconName   *string `json:"icon_name"`
-		SortOrder  *int    `json:"sort_order"`
-		IsActive   *bool   `json:"is_active"`
+		Label        *string         `json:"label"`
+		LabelBn      *string         `json:"label_bn"`
+		FilterType   *string         `json:"filter_type"`
+		TagValue     *string         `json:"tag_value"`
+		IconName     *string         `json:"icon_name"`
+		VerticalSlug *string         `json:"vertical_slug"`
+		Translations json.RawMessage `json:"translations"`
+		SortOrder    *int            `json:"sort_order"`
+		IsActive     *bool           `json:"is_active"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		response.Error(w, http.StatusBadRequest, "Invalid request body")
@@ -192,8 +225,13 @@ func (h *Handler) AdminUpdateCatalogFilter(w http.ResponseWriter, r *http.Reques
 	}
 	if req.Label != nil && strings.TrimSpace(*req.Label) != "" {
 		item.Label = strings.TrimSpace(*req.Label)
-	}
-	if req.LabelBn != nil {
+		explicitBn := ""
+		if req.LabelBn != nil {
+			explicitBn = strings.TrimSpace(*req.LabelBn)
+		}
+		item.LabelBn = localize.ResolveBnField(item.Label, explicitBn, item.LabelBn, true)
+		item.Translations = models.JSON(localize.MergeTranslation(item.Translations, map[string]string{"label": item.Label}, req.Translations))
+	} else if req.LabelBn != nil {
 		item.LabelBn = strings.TrimSpace(*req.LabelBn)
 	}
 	if req.FilterType != nil && *req.FilterType != "" {
@@ -204,6 +242,9 @@ func (h *Handler) AdminUpdateCatalogFilter(w http.ResponseWriter, r *http.Reques
 	}
 	if req.IconName != nil && *req.IconName != "" {
 		item.IconName = strings.TrimSpace(*req.IconName)
+	}
+	if req.VerticalSlug != nil {
+		item.VerticalSlug = strings.ToLower(strings.TrimSpace(*req.VerticalSlug))
 	}
 	if req.SortOrder != nil {
 		item.SortOrder = *req.SortOrder
@@ -235,11 +276,17 @@ func (h *Handler) AdminDeleteCatalogFilter(w http.ResponseWriter, r *http.Reques
 // ── Hierarchical Product Unit Groups & Units ────────────────────────────────
 
 func (h *Handler) ListPublicUnitGroups(w http.ResponseWriter, r *http.Request) {
+	vertical := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("vertical")))
 	var groups []ProductUnitGroup
-	if err := h.db.WithContext(r.Context()).
-		Where("is_active = ?", true).
+	q := h.db.WithContext(r.Context()).Where("is_active = ?", true)
+	if vertical != "" {
+		q = q.Where("vertical_slug = '' OR LOWER(vertical_slug) = ?", vertical)
+	}
+	if err := q.
 		Order("sort_order ASC, name ASC").
-		Preload("Units", "is_active = ? ", true).
+		Preload("Units", func(db *gorm.DB) *gorm.DB {
+			return db.Where("is_active = ?", true).Order("sort_order ASC, label ASC")
+		}).
 		Find(&groups).Error; err != nil {
 		response.Error(w, http.StatusInternalServerError, "Failed to load unit groups")
 		return
@@ -248,10 +295,21 @@ func (h *Handler) ListPublicUnitGroups(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) AdminListUnitGroups(w http.ResponseWriter, r *http.Request) {
+	vertical := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("vertical")))
 	var groups []ProductUnitGroup
-	if err := h.db.WithContext(r.Context()).
+	q := h.db.WithContext(r.Context())
+	if vertical != "" {
+		if vertical == "global" {
+			q = q.Where("vertical_slug = ''")
+		} else {
+			q = q.Where("LOWER(vertical_slug) = ?", vertical)
+		}
+	}
+	if err := q.
 		Order("sort_order ASC, name ASC").
-		Preload("Units").
+		Preload("Units", func(db *gorm.DB) *gorm.DB {
+			return db.Order("sort_order ASC, label ASC")
+		}).
 		Find(&groups).Error; err != nil {
 		response.Error(w, http.StatusInternalServerError, "Failed to load unit groups")
 		return
@@ -261,10 +319,13 @@ func (h *Handler) AdminListUnitGroups(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) AdminCreateUnitGroup(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		Slug      string `json:"slug"`
-		Name      string `json:"name"`
-		NameBn    string `json:"name_bn"`
-		SortOrder int    `json:"sort_order"`
+		Slug         string          `json:"slug"`
+		Name         string          `json:"name"`
+		NameBn       string          `json:"name_bn"`
+		VerticalSlug string          `json:"vertical_slug"`
+		Translations json.RawMessage `json:"translations"`
+		SortOrder    int             `json:"sort_order"`
+		IsActive     *bool           `json:"is_active"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		response.Error(w, http.StatusBadRequest, "Invalid request body")
@@ -278,18 +339,76 @@ func (h *Handler) AdminCreateUnitGroup(w http.ResponseWriter, r *http.Request) {
 	if strings.TrimSpace(req.Slug) == "" {
 		req.Slug = strings.ToLower(strings.ReplaceAll(req.Name, " ", "-"))
 	}
+	active := true
+	if req.IsActive != nil {
+		active = *req.IsActive
+	}
+	trBytes := localize.MergeTranslation(nil, map[string]string{"name": req.Name}, req.Translations)
 	g := ProductUnitGroup{
-		Slug:      req.Slug,
-		Name:      req.Name,
-		NameBn:    strings.TrimSpace(req.NameBn),
-		SortOrder: req.SortOrder,
-		IsActive:  true,
+		Slug:         req.Slug,
+		Name:         req.Name,
+		NameBn:       localize.ResolveBnField(req.Name, strings.TrimSpace(req.NameBn), "", false),
+		VerticalSlug: strings.ToLower(strings.TrimSpace(req.VerticalSlug)),
+		Translations: models.JSON(trBytes),
+		SortOrder:    req.SortOrder,
+		IsActive:     active,
 	}
 	if err := h.db.WithContext(r.Context()).Create(&g).Error; err != nil {
 		response.Error(w, http.StatusBadRequest, fmt.Sprintf("Failed to create unit group: %v", err))
 		return
 	}
 	response.Success(w, http.StatusCreated, "Unit group created", g)
+}
+
+func (h *Handler) AdminUpdateUnitGroup(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid group ID")
+		return
+	}
+	var g ProductUnitGroup
+	if err := h.db.WithContext(r.Context()).First(&g, "id = ?", id).Error; err != nil {
+		response.Error(w, http.StatusNotFound, "Unit group not found")
+		return
+	}
+	var req struct {
+		Name         *string         `json:"name"`
+		NameBn       *string         `json:"name_bn"`
+		VerticalSlug *string         `json:"vertical_slug"`
+		Translations json.RawMessage `json:"translations"`
+		SortOrder    *int            `json:"sort_order"`
+		IsActive     *bool           `json:"is_active"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid request body")
+		return
+	}
+	if req.Name != nil && strings.TrimSpace(*req.Name) != "" {
+		g.Name = strings.TrimSpace(*req.Name)
+		explicitBn := ""
+		if req.NameBn != nil {
+			explicitBn = strings.TrimSpace(*req.NameBn)
+		}
+		g.NameBn = localize.ResolveBnField(g.Name, explicitBn, g.NameBn, true)
+		g.Translations = models.JSON(localize.MergeTranslation(g.Translations, map[string]string{"name": g.Name}, req.Translations))
+	} else if req.NameBn != nil {
+		g.NameBn = strings.TrimSpace(*req.NameBn)
+	}
+	if req.VerticalSlug != nil {
+		g.VerticalSlug = strings.ToLower(strings.TrimSpace(*req.VerticalSlug))
+	}
+	if req.SortOrder != nil {
+		g.SortOrder = *req.SortOrder
+	}
+	if req.IsActive != nil {
+		g.IsActive = *req.IsActive
+	}
+	g.UpdatedAt = time.Now()
+	if err := h.db.WithContext(r.Context()).Save(&g).Error; err != nil {
+		response.Error(w, http.StatusInternalServerError, "Failed to update unit group")
+		return
+	}
+	response.Success(w, http.StatusOK, "Unit group updated", g)
 }
 
 func (h *Handler) AdminDeleteUnitGroup(w http.ResponseWriter, r *http.Request) {
@@ -312,6 +431,7 @@ func (h *Handler) AdminCreateUnit(w http.ResponseWriter, r *http.Request) {
 		Label     string    `json:"label"`
 		LabelBn   string    `json:"label_bn"`
 		SortOrder int       `json:"sort_order"`
+		IsActive  *bool     `json:"is_active"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		response.Error(w, http.StatusBadRequest, "Invalid request body")
@@ -323,19 +443,76 @@ func (h *Handler) AdminCreateUnit(w http.ResponseWriter, r *http.Request) {
 		response.Error(w, http.StatusBadRequest, "group_id, code, and label are required")
 		return
 	}
+	active := true
+	if req.IsActive != nil {
+		active = *req.IsActive
+	}
 	u := ProductUnit{
 		GroupID:   req.GroupID,
 		Code:      req.Code,
 		Label:     req.Label,
-		LabelBn:   strings.TrimSpace(req.LabelBn),
+		LabelBn:   localize.ResolveBnField(req.Label, strings.TrimSpace(req.LabelBn), "", false),
 		SortOrder: req.SortOrder,
-		IsActive:  true,
+		IsActive:  active,
 	}
 	if err := h.db.WithContext(r.Context()).Create(&u).Error; err != nil {
 		response.Error(w, http.StatusBadRequest, fmt.Sprintf("Failed to create unit: %v", err))
 		return
 	}
 	response.Success(w, http.StatusCreated, "Unit created", u)
+}
+
+func (h *Handler) AdminUpdateUnit(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid unit ID")
+		return
+	}
+	var u ProductUnit
+	if err := h.db.WithContext(r.Context()).First(&u, "id = ?", id).Error; err != nil {
+		response.Error(w, http.StatusNotFound, "Unit not found")
+		return
+	}
+	var req struct {
+		GroupID   *uuid.UUID `json:"group_id"`
+		Code      *string    `json:"code"`
+		Label     *string    `json:"label"`
+		LabelBn   *string    `json:"label_bn"`
+		SortOrder *int       `json:"sort_order"`
+		IsActive  *bool      `json:"is_active"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid request body")
+		return
+	}
+	if req.GroupID != nil && *req.GroupID != uuid.Nil {
+		u.GroupID = *req.GroupID
+	}
+	if req.Code != nil && strings.TrimSpace(*req.Code) != "" {
+		u.Code = strings.TrimSpace(*req.Code)
+	}
+	if req.Label != nil && strings.TrimSpace(*req.Label) != "" {
+		u.Label = strings.TrimSpace(*req.Label)
+		explicitBn := ""
+		if req.LabelBn != nil {
+			explicitBn = strings.TrimSpace(*req.LabelBn)
+		}
+		u.LabelBn = localize.ResolveBnField(u.Label, explicitBn, u.LabelBn, true)
+	} else if req.LabelBn != nil {
+		u.LabelBn = strings.TrimSpace(*req.LabelBn)
+	}
+	if req.SortOrder != nil {
+		u.SortOrder = *req.SortOrder
+	}
+	if req.IsActive != nil {
+		u.IsActive = *req.IsActive
+	}
+	u.UpdatedAt = time.Now()
+	if err := h.db.WithContext(r.Context()).Save(&u).Error; err != nil {
+		response.Error(w, http.StatusInternalServerError, "Failed to update unit")
+		return
+	}
+	response.Success(w, http.StatusOK, "Unit updated", u)
 }
 
 func (h *Handler) AdminDeleteUnit(w http.ResponseWriter, r *http.Request) {

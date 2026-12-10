@@ -9,11 +9,13 @@
 		type CatalogFilter,
 		type EntityKind,
 		type FilterUnitSubmitPayload,
-		type UnitGroup
+		type UnitGroup,
+		type VerticalOption
 	} from '../_components/FilterUnitForm.svelte';
 
 	let filters = $state<CatalogFilter[]>([]);
 	let unitGroups = $state<UnitGroup[]>([]);
+	let verticals = $state<VerticalOption[]>([]);
 	let loading = $state(true);
 	let saving = $state(false);
 
@@ -35,12 +37,23 @@
 	onMount(async () => {
 		loading = true;
 		try {
-			const [fRes, uRes] = await Promise.all([
+			const [fRes, uRes, vRes] = await Promise.all([
 				api.get<CatalogFilter[]>('/admin/catalog-meta/filters'),
-				api.get<UnitGroup[]>('/admin/catalog-meta/unit-groups')
+				api.get<UnitGroup[]>('/admin/catalog-meta/unit-groups'),
+				api.get<{ verticals?: VerticalOption[] } | VerticalOption[]>('/admin/verticals-tree')
 			]);
 			if (fRes.success && Array.isArray(fRes.data)) filters = fRes.data;
 			if (uRes.success && Array.isArray(uRes.data)) unitGroups = uRes.data;
+			if (vRes.success && vRes.data) {
+				const raw = Array.isArray((vRes.data as { verticals?: VerticalOption[] }).verticals)
+					? (vRes.data as { verticals: VerticalOption[] }).verticals
+					: Array.isArray(vRes.data)
+						? vRes.data
+						: [];
+				verticals = raw
+					.filter((v) => v && typeof v.slug === 'string' && v.slug.trim() !== '')
+					.map((v) => ({ slug: v.slug, name: v.name || v.slug }));
+			}
 		} catch {
 			toast.error('Failed to load filters and unit groups.');
 		} finally {
@@ -99,6 +112,7 @@
 		{initialKind}
 		{initialGroupId}
 		{unitGroups}
+		{verticals}
 		{defaultSortOrder}
 		{saving}
 		onsubmit={handleCreate}

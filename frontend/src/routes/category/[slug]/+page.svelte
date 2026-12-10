@@ -12,7 +12,7 @@
   import SearchField from "$lib/components/shared/search-field.svelte";
   import DynamicCatalogFilterButton, {
     type CatalogFilterItem,
-  } from "../../food/_components/DynamicCatalogFilterButton.svelte";
+  } from "$lib/components/shared/DynamicCatalogFilterButton.svelte";
   import { toast } from "svelte-sonner";
   import {
     ArrowLeft,
@@ -60,6 +60,11 @@
 
   let slug = $derived(page.params.slug || "");
   let vertical = $derived(page.url.searchParams.get("vertical") || "food");
+  let categoryVerticalSlug = $derived(
+    vertical === "mart" || vertical === "grocery_mart" || vertical === "turbo_mart"
+      ? "grocery"
+      : vertical || "food",
+  );
   let isBn = $derived(i18n.isBangla);
 
   let backHref = $derived(
@@ -299,9 +304,17 @@
           return tags.some((tg) => hay.includes(tg.replace(/_/g, " ")) || hay.includes(tg));
         });
       }
-      const sortTags = activeFilterItems.filter((f) => f.filter_type === "sort").map((f) => f.tag_value);
-      if (sortTags.includes("rating")) {
+      const sortTags = activeFilterItems
+        .filter((f) => f.filter_type === "sort")
+        .map((f) => f.tag_value.toLowerCase());
+      if (sortTags.some((s) => s.includes("rating") || s.includes("top"))) {
         out.sort((a, b) => (b.rating_avg || 0) - (a.rating_avg || 0));
+      } else if (sortTags.some((s) => s.includes("price_asc") || s.includes("low"))) {
+        out.sort((a, b) => a.price - b.price);
+      } else if (sortTags.some((s) => s.includes("price_desc") || s.includes("high"))) {
+        out.sort((a, b) => b.price - a.price);
+      } else if (sortTags.some((s) => s.includes("fast") || s.includes("delivery"))) {
+        out.sort((a, b) => (a.prep_time_avg || 99) - (b.prep_time_avg || 99));
       }
     }
     if (sortBy === "price_asc") {
@@ -479,6 +492,7 @@
         </select>
 
         <DynamicCatalogFilterButton
+          vertical={categoryVerticalSlug}
           bind:selectedSlugs={activeFilterSlugs}
           onchange={(_slugs, items) => {
             activeFilterItems = items;

@@ -6,6 +6,9 @@
 	import LocationModal from '$lib/components/layout/location-modal.svelte';
 	import RestaurantCardsGrid from '$lib/components/food/restaurant-cards-grid.svelte';
 	import ScopedCatalogue from '$lib/components/home/scoped-catalogue.svelte';
+	import DynamicCatalogFilterButton, {
+		type CatalogFilterItem
+	} from '$lib/components/shared/DynamicCatalogFilterButton.svelte';
 	import { toast } from 'svelte-sonner';
 
 	interface MartStore {
@@ -21,6 +24,13 @@
 		cover_image_url?: string;
 		banner_url?: string;
 		rating_avg?: number;
+		description?: string;
+		tags?: string[];
+		dietary_tags?: string[];
+		cuisines?: string[];
+		total_orders?: number;
+		order_count?: number;
+		rating_count?: number;
 	}
 
 	let stores = $state<MartStore[]>([]);
@@ -29,8 +39,47 @@
 	let showLocationModal = $state(false);
 	let showingAllRegions = $state(false);
 	let favoriteStoreIds = $state<Record<string, boolean>>({});
+	let activeCatalogFilters = $state<string[]>([]);
+	let activeCatalogFilterItems = $state<CatalogFilterItem[]>([]);
 
 	let currentLocationName = $derived(userLocation.areaName);
+
+	let filteredStores = $derived.by(() => {
+		let out = [...stores];
+		if (activeCatalogFilterItems.length > 0) {
+			const tags = activeCatalogFilterItems
+				.filter((f) => f.filter_type === 'dietary' || f.filter_type === 'attribute')
+				.map((f) => f.tag_value.toLowerCase());
+			if (tags.length > 0) {
+				out = out.filter((st) => {
+					const rawTags = [
+						...(Array.isArray(st.tags) ? st.tags : []),
+						...(Array.isArray(st.dietary_tags) ? st.dietary_tags : []),
+						...(Array.isArray(st.cuisines) ? st.cuisines : [])
+					].join(' ');
+					const hay = `${st.business_name || ''} ${st.description || ''} ${st.full_address || ''} ${rawTags}`.toLowerCase();
+					return tags.some((tg) => hay.includes(tg.replace(/_/g, ' ')) || hay.includes(tg));
+				});
+			}
+			const sortTags = activeCatalogFilterItems
+				.filter((f) => f.filter_type === 'sort')
+				.map((f) => f.tag_value.toLowerCase());
+			if (sortTags.some((s) => s.includes('rating') || s.includes('top'))) {
+				out.sort((a, b) => (Number(b.rating_avg) || 0) - (Number(a.rating_avg) || 0));
+			} else if (sortTags.some((s) => s.includes('popular') || s.includes('trending'))) {
+				out.sort(
+					(a, b) =>
+						(Number(b.total_orders || b.order_count || b.rating_count || b.rating_avg) || 0) -
+						(Number(a.total_orders || a.order_count || a.rating_count || a.rating_avg) || 0)
+				);
+			} else if (sortTags.some((s) => s.includes('fast') || s.includes('delivery') || s.includes('prep'))) {
+				out.sort((a, b) => (Number(a.prep_time_avg) || 99) - (Number(b.prep_time_avg) || 99));
+			} else if (sortTags.some((s) => s.includes('near') || s.includes('distance'))) {
+				out.sort((a, b) => (Number(a.distance_km) || 999) - (Number(b.distance_km) || 999));
+			}
+		}
+		return out;
+	});
 
 	async function loadStores(allRegions = false) {
 		loading = true;
@@ -67,6 +116,8 @@
 	}
 
 	function resetFilters() {
+		activeCatalogFilters = [];
+		activeCatalogFilterItems = [];
 		loadStores();
 	}
 
@@ -113,17 +164,26 @@
 	</div>
 
 	<main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-6 space-y-6">
-		<div>
-			<h2 class="text-lg sm:text-xl font-black text-slate-900 dark:text-white tracking-tight">
-				{t('grocery_stores_near_you')}
-			</h2>
-			<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-				{#if loading}
-					{t('loading')}
-				{:else}
-					{currentLocationName} — {stores.length} {t('mart_and_grocery')}
-				{/if}
-			</p>
+		<div class="flex flex-wrap items-center justify-between gap-3">
+			<div>
+				<h2 class="text-lg sm:text-xl font-black text-slate-900 dark:text-white tracking-tight">
+					{t('grocery_stores_near_you')}
+				</h2>
+				<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+					{#if loading}
+						{t('loading')}
+					{:else}
+						{currentLocationName} — {filteredStores.length} {t('mart_and_grocery')}
+					{/if}
+				</p>
+			</div>
+			<DynamicCatalogFilterButton
+				vertical="grocery"
+				bind:selectedSlugs={activeCatalogFilters}
+				onchange={(_slugs, items) => {
+					activeCatalogFilterItems = items;
+				}}
+			/>
 		</div>
 
 		{#if !loading && stores.length === 0 && !showingAllRegions}
@@ -146,7 +206,7 @@
 		{/if}
 
 		<RestaurantCardsGrid
-			restaurants={stores}
+			restaurants={filteredStores}
 			{loading}
 			isMartMode={true}
 			{currentLocationName}

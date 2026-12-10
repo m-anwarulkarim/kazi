@@ -13,6 +13,7 @@
 	import { toast } from 'svelte-sonner';
 	import ModifierGroupEditor, { type ModifierGroup } from '$lib/components/shared/ModifierGroupEditor.svelte';
 	import { getProductFormSchema } from '$lib/config/vertical-form-schemas';
+	import { resolveLocalized } from '$lib/utils/localized-field';
 	import {
 		ArrowLeft,
 		Package,
@@ -41,11 +42,30 @@
 		merchant_id?: string;
 	}
 
+	interface UnitItem {
+		id?: string;
+		code: string;
+		label: string;
+		label_bn?: string;
+		translations?: Record<string, Record<string, string>>;
+	}
+
+	interface UnitGroup {
+		id: string;
+		name: string;
+		name_bn?: string;
+		translations?: Record<string, Record<string, string>>;
+		slug?: string;
+		vertical_slug?: string;
+		units?: UnitItem[];
+	}
+
 	let saving = $state(false);
 	let loading = $state(true);
 
 	let stores = $state<StoreItem[]>([]);
 	let categories = $state<CategoryItem[]>([]);
+	let unitGroups = $state<UnitGroup[]>([]);
 
 	// Form values
 	let name = $state('');
@@ -54,6 +74,8 @@
 	let description = $state('');
 	let imageUrl = $state('');
 	let unit = $state('');
+	let unitValue = $state<number>(0);
+	let customUnit = $state('');
 	let basePrice = $state<number>(0);
 	let compareAtPrice = $state<number>(0);
 	let costPrice = $state<number>(0);
@@ -95,6 +117,14 @@
 				categories = catRes.data;
 				if (categories.length > 0) categoryId = categories[0].id;
 			}
+			api
+				.get<UnitGroup[]>('/catalog/unit-groups')
+				.then((uRes) => {
+					if (uRes.success && Array.isArray(uRes.data)) {
+						unitGroups = uRes.data;
+					}
+				})
+				.catch(() => {});
 		} catch (err) {
 			toast.error(t('p4_toast_ae409ecc'));
 		} finally {
@@ -139,12 +169,15 @@
 
 		try {
 			saving = true;
+			const resolvedUnit = (unit === '__custom__' ? customUnit : unit).trim();
 			const payload = {
 				merchant_id: merchantId,
 				category_id: categoryId ? categoryId : undefined,
 				name: name.trim(),
 				description: description.trim() || undefined,
 				image_url: imageUrl.trim() || undefined,
+				unit: resolvedUnit || undefined,
+				unit_value: Number(unitValue) > 0 ? Number(unitValue) : undefined,
 				base_price: Number(basePrice),
 				compare_at_price: Number(compareAtPrice) || 0,
 				cost_price: Number(costPrice) || 0,
@@ -312,14 +345,42 @@
 
 						<div>
 							<label for="product-unit" class="text-xs font-bold text-slate-700 block mb-1.5">
-								Unit
+								Unit (Grouped)
 							</label>
-							<Input
-								id="product-unit"
-								bind:value={unit}
-								placeholder="e.g. 1 pack / 1 kg"
-								class="h-10 rounded-xl bg-slate-50 border-slate-200 text-xs focus-visible:ring-[#5B4DFF]"
-							/>
+							<div class="flex items-center gap-1.5">
+								<Input
+									id="product-unit-value"
+									type="number"
+									min="0"
+									step="any"
+									bind:value={unitValue}
+									placeholder="250"
+									class="h-10 w-20 rounded-xl bg-slate-50 border-slate-200 text-xs font-semibold focus-visible:ring-[#5B4DFF]"
+								/>
+								<select
+									id="product-unit"
+									bind:value={unit}
+									class="h-10 flex-1 min-w-0 px-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-800 focus:ring-2 focus:ring-[#5B4DFF] focus:outline-none"
+								>
+									<option value="">Select Unit</option>
+									{#each unitGroups as g (g.id)}
+										<optgroup label={resolveLocalized(g, 'name', i18n.currentLocale) || g.name}>
+											{#each g.units || [] as u (u.id || u.code)}
+												<option value={u.code}>{resolveLocalized(u, 'label', i18n.currentLocale) || u.label}</option>
+											{/each}
+										</optgroup>
+									{/each}
+									<option value="__custom__">Custom unit...</option>
+								</select>
+							</div>
+							{#if unit === '__custom__'}
+								<Input
+									id="product-custom-unit"
+									bind:value={customUnit}
+									placeholder="e.g. 1 pack / 500g"
+									class="mt-2 h-9 rounded-xl bg-slate-50 border-slate-200 text-xs focus-visible:ring-[#5B4DFF]"
+								/>
+							{/if}
 						</div>
 					</div>
 				</CardContent>

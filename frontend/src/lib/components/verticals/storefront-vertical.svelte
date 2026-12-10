@@ -35,6 +35,9 @@
 		X
 	} from 'lucide-svelte';
 	import SearchField from '$lib/components/shared/search-field.svelte';
+	import DynamicCatalogFilterButton, {
+		type CatalogFilterItem
+	} from '$lib/components/shared/DynamicCatalogFilterButton.svelte';
 
 	interface CategoryOption {
 		key: string;
@@ -74,8 +77,11 @@
 	let displayBadge = $derived(isBn && badgeTextBn ? badgeTextBn : badgeText);
 	/** the business type this page's catalogue is filtered to (turbo mart sells the grocery_mart type) */
 	let catalogueType = $derived(vertical === 'turbo_mart' ? 'grocery_mart' : vertical);
+	let filterVertical = $derived(vertical === 'turbo_mart' ? 'grocery' : vertical);
 
 	let stores = $state<any[]>([]);
+	let activeCatalogFilters = $state<string[]>([]);
+	let activeCatalogFilterItems = $state<CatalogFilterItem[]>([]);
 	let loading = $state(true);
 	let loadingProducts = $state(false);
 	let query = $state('');
@@ -106,6 +112,7 @@
 		storeSlug: string;
 		storeName: string;
 		isAvailable: boolean;
+		dietaryTags?: string[];
 	}
 
 	let pharmacyProducts = $state<PharmacyProduct[]>([]);
@@ -136,8 +143,8 @@
 		return merged;
 	});
 
-	let filteredPharmacyProducts = $derived(
-		pharmacyProducts.filter((p) => {
+	let filteredPharmacyProducts = $derived.by(() => {
+		let out = pharmacyProducts.filter((p) => {
 			const catLower = selectedCat.toLowerCase();
 			const matchCat =
 				catLower === 'all' ||
@@ -153,8 +160,67 @@
 				p.storeName.toLowerCase().includes(q) ||
 				p.categoryName.toLowerCase().includes(q);
 			return matchCat && matchQ;
-		})
-	);
+		});
+
+		if (activeCatalogFilterItems.length > 0) {
+			const tags = activeCatalogFilterItems
+				.filter((f) => f.filter_type === 'dietary' || f.filter_type === 'attribute')
+				.map((f) => f.tag_value.toLowerCase());
+			if (tags.length > 0) {
+				out = out.filter((p) => {
+					const hay = `${p.name} ${p.description} ${p.categoryName} ${p.storeName} ${(p.dietaryTags || []).join(' ')}`.toLowerCase();
+					return tags.some((tg) => hay.includes(tg.replace(/_/g, ' ')) || hay.includes(tg));
+				});
+			}
+			const sortTags = activeCatalogFilterItems
+				.filter((f) => f.filter_type === 'sort')
+				.map((f) => f.tag_value.toLowerCase());
+			if (sortTags.some((s) => s.includes('price_asc') || s.includes('low'))) {
+				out = [...out].sort((a, b) => a.price - b.price);
+			} else if (sortTags.some((s) => s.includes('price_desc') || s.includes('high'))) {
+				out = [...out].sort((a, b) => b.price - a.price);
+			}
+		}
+
+		return out;
+	});
+
+	let filteredStores = $derived.by(() => {
+		let out = [...stores];
+		if (activeCatalogFilterItems.length > 0) {
+			const tags = activeCatalogFilterItems
+				.filter((f) => f.filter_type === 'dietary' || f.filter_type === 'attribute')
+				.map((f) => f.tag_value.toLowerCase());
+			if (tags.length > 0) {
+				out = out.filter((st) => {
+					const rawTags = [
+						...(Array.isArray(st.tags) ? st.tags : []),
+						...(Array.isArray(st.dietary_tags) ? st.dietary_tags : []),
+						...(Array.isArray(st.cuisines) ? st.cuisines : [])
+					].join(' ');
+					const hay = `${st.business_name || ''} ${st.name || ''} ${st.description || ''} ${st.business_type || ''} ${rawTags}`.toLowerCase();
+					return tags.some((tg) => hay.includes(tg.replace(/_/g, ' ')) || hay.includes(tg));
+				});
+			}
+			const sortTags = activeCatalogFilterItems
+				.filter((f) => f.filter_type === 'sort')
+				.map((f) => f.tag_value.toLowerCase());
+			if (sortTags.some((s) => s.includes('rating') || s.includes('top'))) {
+				out.sort((a, b) => (Number(b.rating_avg) || 0) - (Number(a.rating_avg) || 0));
+			} else if (sortTags.some((s) => s.includes('popular') || s.includes('trending'))) {
+				out.sort(
+					(a, b) =>
+						(Number(b.total_orders || b.order_count || b.rating_count || b.rating_avg) || 0) -
+						(Number(a.total_orders || a.order_count || a.rating_count || a.rating_avg) || 0)
+				);
+			} else if (sortTags.some((s) => s.includes('fast') || s.includes('delivery') || s.includes('prep'))) {
+				out.sort((a, b) => (Number(a.prep_time_avg) || 99) - (Number(b.prep_time_avg) || 99));
+			} else if (sortTags.some((s) => s.includes('near') || s.includes('distance'))) {
+				out.sort((a, b) => (Number(a.distance_km) || 999) - (Number(b.distance_km) || 999));
+			}
+		}
+		return out;
+	});
 
 	let lastCoords = '';
 
@@ -202,7 +268,8 @@
 							storeId: store.id,
 							storeSlug,
 							storeName,
-							isAvailable: p.is_available !== false
+							isAvailable: p.is_available !== false,
+							dietaryTags: Array.isArray(p.dietary_tags) ? p.dietary_tags : []
 						});
 					}
 				}
@@ -572,6 +639,15 @@
 				</button>
 			{/each}
 		</div>
+		<div class="shrink-0">
+			<DynamicCatalogFilterButton
+				vertical={filterVertical}
+				bind:selectedSlugs={activeCatalogFilters}
+				onchange={(_slugs, items) => {
+					activeCatalogFilterItems = items;
+				}}
+			/>
+		</div>
 	</div>
 	{/if}
 
@@ -686,17 +762,45 @@
 	<!-- Partner Stores Nearby -->
 	{#if stores.length > 0}
 		<div class="space-y-4">
-			<div class="flex items-center justify-between gap-2">
+			<div class="flex flex-wrap items-center justify-between gap-3">
 				<h2 class="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
 					<Store class="w-5 h-5 text-[#00EB79]" />
 					{t('verified_stores_nearby')}
 				</h2>
-				<span class="text-xs font-semibold text-slate-500 dark:text-slate-400">
-					{stores.length} {t('ui_stores')}
-				</span>
+				<div class="flex items-center gap-3">
+					<span class="text-xs font-semibold text-slate-500 dark:text-slate-400">
+						{filteredStores.length} {t('ui_stores')}
+					</span>
+					{#if vertical !== 'pharmacy'}
+						<DynamicCatalogFilterButton
+							vertical={filterVertical}
+							bind:selectedSlugs={activeCatalogFilters}
+							onchange={(_slugs, items) => {
+								activeCatalogFilterItems = items;
+							}}
+						/>
+					{/if}
+				</div>
 			</div>
+			{#if filteredStores.length === 0 && activeCatalogFilters.length > 0}
+				<div class="rounded-2xl border border-dashed border-slate-200 dark:border-white/10 bg-white/60 dark:bg-white/[0.02] p-6 text-center space-y-2">
+					<p class="text-sm font-bold text-slate-700 dark:text-slate-200">
+						No stores match your selected filters.
+					</p>
+					<button
+						type="button"
+						onclick={() => {
+							activeCatalogFilters = [];
+							activeCatalogFilterItems = [];
+						}}
+						class="px-3.5 py-1.5 rounded-xl bg-[#00EB79] text-[#04110D] text-xs font-black cursor-pointer"
+					>
+						Reset Filters
+					</button>
+				</div>
+			{:else}
 			<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-				{#each stores.slice(0, 9) as st}
+				{#each filteredStores.slice(0, 9) as st}
 					{@const coverUrl = mediaUrl(st.cover_image_url || st.banner_url || st.logo_url)}
 					{@const logoSrc = mediaUrl(st.logo_url)}
 					{@const coverKey = `store-cover-${st.id}`}
@@ -789,6 +893,7 @@
 					</a>
 				{/each}
 			</div>
+			{/if}
 		</div>
 	{/if}
 </div>

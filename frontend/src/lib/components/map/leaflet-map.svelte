@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { userLocation } from '$lib/stores/location.svelte';
 	import { onMount, onDestroy } from 'svelte';
+	import { createVpsVectorLayer } from '$lib/utils/vps-map';
+	import { country } from '$lib/stores/country.svelte';
 	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import { Maximize2, Minimize2, Layers, MousePointerClick } from 'lucide-svelte';
 
@@ -243,12 +245,20 @@
 			scrollWheelZoom: false
 		});
 
-		streetLayer = L.tileLayer('https://mt{s}.google.com/vt/lyrs=m&hl=en&scale=2&x={x}&y={y}&z={z}', {
-			maxZoom: 21,
-			maxNativeZoom: 20,
-			subdomains: ['0', '1', '2', '3'],
-			attribution: '&copy; Google Maps'
-		}).addTo(map);
+		try {
+			streetLayer = await createVpsVectorLayer('light', country.code, i18n.isBangla ? 'bn' : 'en');
+		} catch {
+			streetLayer = null;
+		}
+		if (!streetLayer) {
+			streetLayer = L.tileLayer('https://mt{s}.google.com/vt/lyrs=m&hl=en&scale=2&x={x}&y={y}&z={z}', {
+				maxZoom: 21,
+				maxNativeZoom: 20,
+				subdomains: ['0', '1', '2', '3'],
+				attribution: '&copy; Google Maps'
+			});
+		}
+		streetLayer.addTo(map);
 
 		satelliteLayer = L.tileLayer(
 			'https://mt{s}.google.com/vt/lyrs=y&hl=en&scale=2&x={x}&y={y}&z={z}',

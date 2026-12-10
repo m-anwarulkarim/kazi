@@ -61,6 +61,7 @@
 		"leaflet": "^1.9.4",
 		"livekit-client": "^2.26.2",
 		"lucide-svelte": "^1.0.1",
+		"protomaps-leaflet": "^5.1.0",
 		"qrcode": "^1.5.4",
 		"tailwind-merge": "^3.7.0",
 		"zod": "^4.6.7"

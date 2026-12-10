@@ -1,6 +1,7 @@
 <script lang="ts">
 	import {
 		FolderPlus,
+		Globe,
 		Layers,
 		Ruler,
 		SlidersHorizontal,
@@ -14,6 +15,11 @@
 
 	export type EntityKind = 'filter' | 'unit' | 'unit-group';
 
+	export interface VerticalOption {
+		slug: string;
+		name: string;
+	}
+
 	export interface CatalogFilter {
 		id: string;
 		slug: string;
@@ -22,6 +28,7 @@
 		filter_type: string;
 		tag_value: string;
 		icon_name: string;
+		vertical_slug?: string;
 		sort_order: number;
 		is_active: boolean;
 	}
@@ -41,6 +48,7 @@
 		slug: string;
 		name: string;
 		name_bn?: string;
+		vertical_slug?: string;
 		sort_order: number;
 		is_active: boolean;
 		units: UnitItem[];
@@ -55,6 +63,7 @@
 					filter_type: 'dietary' | 'attribute' | 'sort';
 					tag_value: string;
 					icon_name: string;
+					vertical_slug: string;
 					sort_order: number;
 					is_active: boolean;
 				};
@@ -67,6 +76,7 @@
 					label: string;
 					label_bn: string;
 					sort_order: number;
+					is_active: boolean;
 				};
 		  }
 		| {
@@ -74,7 +84,9 @@
 				data: {
 					name: string;
 					name_bn: string;
+					vertical_slug: string;
 					sort_order: number;
+					is_active: boolean;
 				};
 		  };
 
@@ -83,8 +95,10 @@
 		initialKind = 'filter',
 		initialFilter = null,
 		initialUnit = null,
+		initialUnitGroup = null,
 		initialGroupId = '',
 		unitGroups = [],
+		verticals = [],
 		defaultSortOrder = 10,
 		saving = false,
 		onsubmit
@@ -93,8 +107,10 @@
 		initialKind?: EntityKind;
 		initialFilter?: CatalogFilter | null;
 		initialUnit?: UnitItem | null;
+		initialUnitGroup?: UnitGroup | null;
 		initialGroupId?: string;
 		unitGroups: UnitGroup[];
+		verticals?: VerticalOption[];
 		defaultSortOrder?: number;
 		saving?: boolean;
 		onsubmit: (payload: FilterUnitSubmitPayload) => void | Promise<void>;
@@ -107,6 +123,7 @@
 	let filterType = $state<'dietary' | 'attribute' | 'sort'>('dietary');
 	let filterTagValue = $state('');
 	let filterIconName = $state('');
+	let filterVerticalSlug = $state('');
 	let filterSortOrder = $state(10);
 	let filterIsActive = $state(true);
 
@@ -115,17 +132,20 @@
 	let unitCode = $state('');
 	let unitLabel = $state('');
 	let unitSortOrder = $state(10);
+	let unitIsActive = $state(true);
 
 	// Unit Group fields
 	let groupName = $state('');
+	let groupVerticalSlug = $state('');
 	let groupSortOrder = $state(10);
+	let groupIsActive = $state(true);
 
 	let initializedKey = $state('');
 
 	$effect(() => {
 		const key =
 			mode === 'edit'
-				? `edit:${initialKind}:${initialFilter?.id ?? initialUnit?.id ?? ''}`
+				? `edit:${initialKind}:${initialFilter?.id ?? initialUnit?.id ?? initialUnitGroup?.id ?? ''}`
 				: `create:${initialKind}:${initialGroupId}:${unitGroups.length}`;
 		if (initializedKey === key) return;
 
@@ -139,6 +159,7 @@
 					: 'dietary';
 			filterTagValue = initialFilter.tag_value || '';
 			filterIconName = initialFilter.icon_name || '';
+			filterVerticalSlug = initialFilter.vertical_slug || '';
 			filterSortOrder = initialFilter.sort_order ?? 10;
 			filterIsActive = initialFilter.is_active ?? true;
 			initializedKey = key;
@@ -147,13 +168,24 @@
 			unitCode = initialUnit.code || '';
 			unitLabel = resolveLocalized(initialUnit, 'label', 'en') || initialUnit.label || '';
 			unitSortOrder = initialUnit.sort_order ?? 10;
+			unitIsActive = initialUnit.is_active ?? true;
+			initializedKey = key;
+		} else if (mode === 'edit' && initialKind === 'unit-group' && initialUnitGroup) {
+			groupName = resolveLocalized(initialUnitGroup, 'name', 'en') || initialUnitGroup.name || '';
+			groupVerticalSlug = initialUnitGroup.vertical_slug || '';
+			groupSortOrder = initialUnitGroup.sort_order ?? 10;
+			groupIsActive = initialUnitGroup.is_active ?? true;
 			initializedKey = key;
 		} else if (mode === 'create') {
 			if (!initializedKey.startsWith('create:')) {
 				filterSortOrder = defaultSortOrder;
 				unitSortOrder = defaultSortOrder;
 				groupSortOrder = defaultSortOrder;
+				filterVerticalSlug = '';
+				groupVerticalSlug = '';
 				filterIsActive = true;
+				unitIsActive = true;
+				groupIsActive = true;
 			}
 			if (!unitGroupId) {
 				unitGroupId = initialGroupId || unitGroups[0]?.id || '';
@@ -166,7 +198,9 @@
 		mode === 'edit'
 			? kind === 'filter'
 				? 'Edit Store Filter'
-				: 'Edit Measurement Unit'
+				: kind === 'unit'
+					? 'Edit Measurement Unit'
+					: 'Edit Unit Group'
 			: kind === 'filter'
 				? 'Add Store Filter'
 				: kind === 'unit'
@@ -179,7 +213,7 @@
 			? 'Configure storefront dietary, attribute, or sort filters.'
 			: kind === 'unit'
 				? 'Define a product measurement unit inside a unit group.'
-				: 'Create a logical group of measurement units (e.g. Weight, Volume, Portion).'
+				: 'Create or manage a logical group of measurement units (e.g. Weight, Volume, Portion).'
 	);
 
 	const submitLabel = $derived(
@@ -206,6 +240,7 @@
 					filter_type: filterType,
 					tag_value: filterTagValue.trim(),
 					icon_name: filterIconName.trim(),
+					vertical_slug: filterVerticalSlug.trim(),
 					sort_order: Math.max(0, Number(filterSortOrder) || 0),
 					is_active: filterIsActive
 				}
@@ -229,7 +264,8 @@
 					code: unitCode.trim(),
 					label: unitLabel.trim(),
 					label_bn: initialUnit?.label_bn ?? '',
-					sort_order: Math.max(0, Number(unitSortOrder) || 0)
+					sort_order: Math.max(0, Number(unitSortOrder) || 0),
+					is_active: unitIsActive
 				}
 			});
 			return;
@@ -243,8 +279,10 @@
 			kind: 'unit-group',
 			data: {
 				name: groupName.trim(),
-				name_bn: '',
-				sort_order: Math.max(0, Number(groupSortOrder) || 0)
+				name_bn: initialUnitGroup?.name_bn ?? '',
+				vertical_slug: groupVerticalSlug.trim(),
+				sort_order: Math.max(0, Number(groupSortOrder) || 0),
+				is_active: groupIsActive
 			}
 		});
 	}
@@ -502,6 +540,29 @@
 			</div>
 
 			{#if kind === 'filter'}
+				<div>
+					<label
+						for="fu-filter-vertical"
+						class="mb-1.5 flex items-center gap-1.5 text-xs font-bold text-slate-700"
+					>
+						<Globe class="h-3.5 w-3.5 text-slate-400" />
+						<span>Vertical Scope</span>
+					</label>
+					<select
+						id="fu-filter-vertical"
+						bind:value={filterVerticalSlug}
+						class="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs font-semibold text-slate-900 outline-none focus:border-[#5B4DFF]"
+					>
+						<option value="">All Verticals (Global)</option>
+						{#each verticals as v (v.slug)}
+							<option value={v.slug}>{v.name}</option>
+						{/each}
+					</select>
+					<p class="mt-1 text-[11px] text-slate-500">
+						Restrict this filter to a specific vertical or keep it global across all verticals.
+					</p>
+				</div>
+
 				<div class="flex items-center justify-between gap-3 rounded-xl border border-slate-200/80 bg-slate-50/60 p-3">
 					<div>
 						<p class="text-xs font-bold text-slate-900">Active on Storefront</p>
@@ -510,6 +571,49 @@
 						</p>
 					</div>
 					<Switch bind:checked={filterIsActive} />
+				</div>
+			{:else if kind === 'unit-group'}
+				<div>
+					<label
+						for="fu-group-vertical"
+						class="mb-1.5 flex items-center gap-1.5 text-xs font-bold text-slate-700"
+					>
+						<Globe class="h-3.5 w-3.5 text-slate-400" />
+						<span>Vertical Scope</span>
+					</label>
+					<select
+						id="fu-group-vertical"
+						bind:value={groupVerticalSlug}
+						class="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs font-semibold text-slate-900 outline-none focus:border-[#5B4DFF]"
+					>
+						<option value="">All Verticals (Global)</option>
+						{#each verticals as v (v.slug)}
+							<option value={v.slug}>{v.name}</option>
+						{/each}
+					</select>
+					<p class="mt-1 text-[11px] text-slate-500">
+						Scope this unit group to a single vertical or share it across every vertical.
+					</p>
+				</div>
+
+				<div class="flex items-center justify-between gap-3 rounded-xl border border-slate-200/80 bg-slate-50/60 p-3">
+					<div>
+						<p class="text-xs font-bold text-slate-900">Active Unit Group</p>
+						<p class="text-[11px] text-slate-500">
+							{groupIsActive ? 'Available in merchant product editors' : 'Hidden from merchant editors'}
+						</p>
+					</div>
+					<Switch bind:checked={groupIsActive} />
+				</div>
+			{:else}
+				<div class="flex items-center justify-between gap-3 rounded-xl border border-slate-200/80 bg-slate-50/60 p-3">
+					<div>
+						<p class="text-xs font-bold text-slate-900">Active Unit</p>
+						<p class="text-[11px] text-slate-500">
+							{unitIsActive ? 'Selectable when pricing products' : 'Hidden from product unit pickers'}
+						</p>
+					</div>
+					<Switch bind:checked={unitIsActive} />
 				</div>
 			{/if}
 
