@@ -9,6 +9,7 @@
 		Pentagon,
 		PenTool,
 		Move,
+		Move3d,
 		Undo2,
 		Redo2,
 		Trash2,
@@ -32,7 +33,8 @@
 		{ id: 'rectangle', labelEn: 'Box', labelBn: '', hintEn: 'Drag to draw a rectangle', hintBn: '', icon: Square },
 		{ id: 'polygon', labelEn: 'Polygon', labelBn: '', hintEn: 'Click points around an area', hintBn: '', icon: Pentagon },
 		{ id: 'freehand', labelEn: 'Freehand', labelBn: '', hintEn: 'Hold & draw freely with mouse or finger', hintBn: '', icon: PenTool },
-		{ id: 'edit', labelEn: 'Reshape', labelBn: '', hintEn: 'Drag vertices to reshape boundary', hintBn: '', icon: Move }
+		{ id: 'edit', labelEn: 'Reshape', labelBn: '', hintEn: 'Drag vertices to reshape boundary', hintBn: '', icon: Move },
+		{ id: 'move', labelEn: 'Move', labelBn: '', hintEn: 'Drag entire zone to a new location', hintBn: '', icon: Move3d }
 	];
 
 	function selectTool(tool: DrawTool) {
@@ -40,7 +42,7 @@
 			store.startNewZone(tool);
 			return;
 		}
-		if (tool === 'edit' && (!store.draftShape || store.draftShape.points.length < 3)) {
+		if ((tool === 'edit' || tool === 'move') && (!store.draftShape || store.draftShape.points.length < 3)) {
 			return;
 		}
 		store.activeTool = tool;
@@ -52,7 +54,7 @@
 >
 	{#each tools as tool}
 		{@const Icon = tool.icon}
-		{@const disabled = tool.id === 'edit' && (!store.draftShape || store.draftShape.points.length < 3)}
+		{@const disabled = (tool.id === 'edit' || tool.id === 'move') && (!store.draftShape || store.draftShape.points.length < 3)}
 		{@const active = store.activeTool === tool.id}
 		<button
 			type="button"

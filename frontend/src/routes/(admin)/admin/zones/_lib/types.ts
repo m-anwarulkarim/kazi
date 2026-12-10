@@ -86,6 +86,9 @@ export interface LiveFleetRider {
 	dropoff_address?: string;
 	dropoff_lat?: number | null;
 	dropoff_lng?: number | null;
+	heading?: number | null;
+	speed?: number | null;
+	last_updated_at?: string | null;
 }
 
 export interface ZoneAddressEntry {
@@ -101,7 +104,7 @@ export interface ZoneAddressEntry {
 	source?: string;
 }
 
-export type DrawTool = 'select' | 'circle' | 'rectangle' | 'polygon' | 'freehand' | 'edit';
+export type DrawTool = 'select' | 'circle' | 'rectangle' | 'polygon' | 'freehand' | 'edit' | 'move';
 export type MapStyleKey = 'street' | 'satellite' | 'hybrid' | 'dark';
 export type StatusFilter = 'all' | 'active' | 'inactive';
 export type InspectorTab = 'details' | 'postcodes' | 'return_points' | 'drivers';

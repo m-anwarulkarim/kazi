@@ -82,6 +82,9 @@ export class ZoneStudioStore {
 	zoneAddresses = $state<ZoneAddressEntry[]>([]);
 	grabbingAddresses = $state(false);
 
+	// Right-click context menu
+	contextMenu = $state<{ x: number; y: number; type: 'zone' | 'rider'; zoneId?: string; riderId?: string } | null>(null);
+
 	// Map focus trigger
 	focusTarget = $state<{ lat: number; lng: number; zoom?: number; ts: number } | null>(null);
 	fitAllTrigger = $state(0);
@@ -685,5 +688,26 @@ export class ZoneStudioStore {
 		if (res.success) {
 			this.zoneAddresses = this.zoneAddresses.filter((a) => a.id !== roadId);
 		}
+	}
+
+	moveZoneBoundary(deltaLat: number, deltaLng: number) {
+		if (!this.draftShape || this.draftShape.points.length < 3) return;
+		const moved: [number, number][] = this.draftShape.points.map(
+			([lat, lng]) => [lat + deltaLat, lng + deltaLng] as [number, number]
+		);
+		const movedCircle = this.draftShape.circle
+			? {
+					center: [
+						this.draftShape.circle.center[0] + deltaLat,
+						this.draftShape.circle.center[1] + deltaLng
+					] as [number, number],
+					radiusMeters: this.draftShape.circle.radiusMeters
+				}
+			: null;
+		this.setDraftShape({ points: moved, circle: movedCircle }, true);
+	}
+
+	dismissContextMenu() {
+		this.contextMenu = null;
 	}
 }

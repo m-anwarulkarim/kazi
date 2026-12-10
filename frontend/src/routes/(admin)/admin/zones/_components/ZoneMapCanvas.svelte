@@ -28,7 +28,8 @@
 		Bike,
 		Route,
 		Home,
-		MousePointerClick
+		MousePointerClick,
+		Info
 	} from 'lucide-svelte';
 
 	let {
@@ -55,9 +56,11 @@
 	let ridersLayer: any = null;
 	let routesLayer: any = null;
 	let addressesLayer: any = null;
+	let zoneLabelsLayer: any = null;
 	let inspectMarker: any = null;
 	let mapReady = $state(false);
 	let currentZoom = $state(12);
+	let showLegend = $state(false);
 
 	// Click-any-house reverse geocode inspector state
 	let inspectedHouse = $state<{
@@ -162,16 +165,20 @@
 	function renderAllZones() {
 		if (!L || !map || !zonesLayer) return;
 		zonesLayer.clearLayers();
+		if (zoneLabelsLayer) zoneLabelsLayer.clearLayers();
 
 		for (const z of store.filteredZones) {
-			// Skip selected zone because it's rendered on the interactive draftLayer
 			if (z.id === store.selectedZoneId) continue;
 
 			const pts = parseGeoJSONToLatLngs(z.boundary_geojson);
 			const color = zoneColor(z.type, z.is_active);
+			const onlineInZone = store.liveRiders.filter((r) => r.zone_id === z.id && r.is_online).length;
 			const tooltipHtml = `<div style="font-weight:700;font-size:12px;">${z.name}</div><div style="font-size:10px;opacity:0.75;">${z.city_name} • ${z.is_active ? 'Active' : 'Paused'}</div>`;
 
+			let centroid: [number, number] | null = null;
+
 			if (pts.length >= 3) {
+				centroid = computeCentroid(pts);
 				const poly = L.polygon(pts, {
 					color,
 					fillColor: color,
@@ -186,8 +193,15 @@
 						store.selectZone(z, true);
 					}
 				});
+				poly.on('contextmenu', (e: any) => {
+					L.DomEvent.stopPropagation(e);
+					L.DomEvent.preventDefault(e);
+					const containerPoint = map.latLngToContainerPoint(e.latlng);
+					store.contextMenu = { x: containerPoint.x, y: containerPoint.y, type: 'zone', zoneId: z.id };
+				});
 				poly.addTo(zonesLayer);
 			} else if (typeof z.lat === 'number' && typeof z.lng === 'number' && Number.isFinite(z.lat) && Number.isFinite(z.lng)) {
+				centroid = [z.lat, z.lng];
 				const circle = L.circle([z.lat, z.lng], {
 					radius: Math.max(500, (z.avg_radius_km || 1.5) * 1000),
 					color,
@@ -204,6 +218,19 @@
 				});
 				circle.addTo(zonesLayer);
 			}
+
+			if (centroid && zoneLabelsLayer) {
+				const riderBadge = onlineInZone > 0
+					? `<span style="margin-left:4px;background:${color};color:#fff;font-size:9px;font-weight:800;padding:0 4px;border-radius:999px;vertical-align:middle;">&#x1F6E9; ${onlineInZone}</span>`
+					: '';
+				const labelIcon = L.divIcon({
+					className: 'kazi-zone-label',
+					html: `<div style="display:flex;align-items:center;gap:3px;background:rgba(15,23,42,0.78);color:#fff;font-size:10px;font-weight:700;padding:2px 8px;border-radius:999px;white-space:nowrap;border:1.5px solid ${color};backdrop-filter:blur(4px);pointer-events:none;">${escapeHtml(z.name)}${riderBadge}</div>`,
+					iconSize: [0, 0],
+					iconAnchor: [0, 0]
+				});
+				L.marker(centroid, { icon: labelIcon, interactive: false, zIndexOffset: -100 }).addTo(zoneLabelsLayer);
+			}
 		}
 	}
 
@@ -212,6 +239,7 @@
 		if (activeEditPoly && activeEditPoly.pm) {
 			try {
 				activeEditPoly.pm.disable();
+				activeEditPoly.pm.disableLayerDrag();
 			} catch {
 				// ignore
 			}
@@ -242,6 +270,23 @@
 				if (updated.length >= 3) {
 					store.setDraftShape({ points: updated, circle: null }, true);
 				}
+			});
+		} else if (store.activeTool === 'move' && poly.pm) {
+			poly.pm.enableLayerDrag();
+			let dragStartCenter: [number, number] | null = null;
+			poly.on('pm:dragstart', () => {
+				const c = computeCentroid(draft.points);
+				dragStartCenter = c;
+			});
+			poly.on('pm:dragend', () => {
+				const updated = extractLatLngRing(poly);
+				if (updated.length >= 3 && dragStartCenter) {
+					const newCenter = computeCentroid(updated);
+					if (newCenter) {
+						store.setDraftShape({ points: updated, circle: null }, true);
+					}
+				}
+				dragStartCenter = null;
 			});
 		}
 	}
@@ -281,16 +326,29 @@
 					: 'rgba(100,116,139,0.2)';
 			const statusLabel = isBusy ? 'On Delivery' : isOnline ? 'Online' : 'Offline';
 
+			const heading = typeof r.heading === 'number' && Number.isFinite(r.heading) ? r.heading : null;
+			const speedKmh = typeof r.speed === 'number' && Number.isFinite(r.speed) ? Math.round(r.speed) : null;
+			const headingArrow = heading !== null
+				? `<div style="position:absolute;top:-6px;left:50%;transform:translateX(-50%) rotate(${heading}deg);width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-bottom:8px solid ${bg};filter:drop-shadow(0 1px 2px rgba(0,0,0,0.3));"></div>`
+				: '';
+			const speedBadge = speedKmh !== null && speedKmh > 0 && (isBusy || isOnline)
+				? `<span style="position:absolute;top:-4px;right:-8px;background:#0f172a;color:#fff;font-size:8px;font-weight:800;padding:0 3px;border-radius:999px;border:1px solid ${bg};line-height:14px;">${speedKmh}</span>`
+				: '';
+			const pulseAnim = isSelected ? 'animation:kazi-pulse 1.5s ease-in-out infinite;' : '';
+			const size = isSelected ? 36 : isBusy ? 30 : 28;
+
 			const icon = L.divIcon({
 				className: 'kazi-live-rider-pin',
 				html: `<div style="position:relative;display:flex;flex-direction:column;align-items:center;transform:translate(-50%,-50%);">
-					<div style="width:${isSelected ? 34 : 28}px;height:${isSelected ? 34 : 28}px;border-radius:9999px;background:${bg};border:2.5px solid #ffffff;box-shadow:0 0 0 ${isOnline || isBusy ? 5 : 2}px ${ring}, 0 3px 10px rgba(0,0,0,0.3);display:flex;align-items:center;justify-content:center;color:#fff;font-size:10px;font-weight:800;">
+					${headingArrow}
+					<div style="position:relative;width:${size}px;height:${size}px;border-radius:9999px;background:${bg};border:2.5px solid #ffffff;box-shadow:0 0 0 ${isOnline || isBusy ? 5 : 2}px ${ring}, 0 3px 12px rgba(0,0,0,0.35);display:flex;align-items:center;justify-content:center;color:#fff;font-size:10px;font-weight:800;${pulseAnim}transition:all 0.3s ease;">
 						<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="18.5" cy="17.5" r="3.5"/><circle cx="5.5" cy="17.5" r="3.5"/><circle cx="15" cy="5" r="1"/><path d="M12 17.5V14l-3-3 4-3 2 3h2"/></svg>
+						${speedBadge}
 					</div>
-					<div style="margin-top:2px;background:rgba(15,23,42,0.9);color:#fff;font-size:9.5px;font-weight:700;padding:1px 6px;border-radius:999px;white-space:nowrap;border:1px solid ${bg};">${escapeHtml(r.name)}</div>
+					<div style="margin-top:2px;background:rgba(15,23,42,0.92);color:#fff;font-size:9px;font-weight:700;padding:1px 6px;border-radius:999px;white-space:nowrap;border:1.5px solid ${bg};max-width:100px;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(r.name)}</div>
 				</div>`,
-				iconSize: [28, 28],
-				iconAnchor: [14, 14]
+				iconSize: [size, size],
+				iconAnchor: [size / 2, size / 2]
 			});
 
 			const popupHtml = `<div style="min-width:190px;font-family:system-ui,sans-serif;">
@@ -311,10 +369,37 @@
 				}
 			</div>`;
 
-			const marker = L.marker([r.lat, r.lng], { icon, zIndexOffset: isBusy ? 500 : 300 }).addTo(ridersLayer);
+			const marker = L.marker([r.lat, r.lng], { icon, zIndexOffset: isBusy ? 500 : 300, draggable: true }).addTo(ridersLayer);
 			marker.bindPopup(popupHtml);
 			marker.on('click', () => {
 				store.selectedRiderId = store.selectedRiderId === r.id ? null : r.id;
+			});
+			marker.on('contextmenu', (e: any) => {
+				L.DomEvent.stopPropagation(e);
+				L.DomEvent.preventDefault(e);
+				const containerPoint = map.latLngToContainerPoint(e.latlng);
+				store.contextMenu = { x: containerPoint.x, y: containerPoint.y, type: 'rider', riderId: r.id };
+			});
+			marker.on('dragend', () => {
+				const pos = marker.getLatLng();
+				let targetZone: string | null = null;
+				for (const z of store.filteredZones) {
+					if (z.id === store.selectedZoneId) continue;
+					const pts = parseGeoJSONToLatLngs(z.boundary_geojson);
+					if (pts.length >= 3) {
+						const testPoly = L.polygon(pts);
+						if (testPoly.getBounds().contains(pos)) {
+							targetZone = z.id;
+							break;
+						}
+					}
+				}
+				if (targetZone && targetZone !== r.zone_id) {
+					const driverObj = store.zoneDrivers.find((d: any) => d.id === r.id) || { id: r.id, name: r.name, phone: r.phone || '', vehicle_type: r.vehicle_type || '', zone_id: r.zone_id || '' } as any;
+					store.draggingDriver = { driver: driverObj, fromZoneId: r.zone_id || '', fromZoneName: r.zone_name || '' };
+					store.reassignDriverToZone(driverObj, targetZone, isBn);
+				}
+				marker.setLatLng([r.lat, r.lng]);
 			});
 
 			// Render active route polylines (Pickup -> Rider -> Dropoff)
@@ -619,6 +704,9 @@
 			container.style.cursor = 'crosshair';
 		} else if (tool === 'edit') {
 			renderDraftLayer();
+		} else if (tool === 'move') {
+			container.style.cursor = 'grab';
+			renderDraftLayer();
 		}
 	}
 
@@ -730,6 +818,7 @@
 		routesLayer = L.layerGroup().addTo(map);
 		pinsLayer = L.layerGroup().addTo(map);
 		ridersLayer = L.layerGroup().addTo(map);
+		zoneLabelsLayer = L.layerGroup().addTo(map);
 
 		currentZoom = Math.round(map.getZoom());
 
@@ -740,6 +829,7 @@
 		});
 
 		map.on('click', (e: any) => {
+			store.dismissContextMenu();
 			if (!store.inspectAddressMode || store.activeTool !== 'select') return;
 			if (e?.latlng) {
 				void inspectHouseAt(e.latlng.lat, e.latlng.lng);
@@ -1269,6 +1359,14 @@
 			>
 				<Layers class="h-4 w-4" />
 			</button>
+			<button
+				type="button"
+				onclick={() => (showLegend = !showLegend)}
+				title="Map Legend"
+				class="flex h-8 w-8 items-center justify-center border-b border-slate-100 text-slate-700 hover:bg-slate-100 dark:border-slate-800 dark:text-slate-200 dark:hover:bg-slate-800 {showLegend ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400' : ''}"
+			>
+				<Info class="h-4 w-4" />
+			</button>
 			{#if onToggleFullscreen}
 				<button
 					type="button"
@@ -1285,10 +1383,93 @@
 			{/if}
 		</div>
 	</div>
+
+	<!-- Legend Panel -->
+	{#if showLegend}
+		<div class="pointer-events-auto absolute right-14 bottom-3 z-[450] w-56 rounded-xl border border-slate-200/90 bg-white/97 p-3 shadow-xl backdrop-blur-md dark:border-slate-700/90 dark:bg-slate-900/97">
+			<div class="mb-2 flex items-center justify-between">
+				<span class="text-xs font-bold text-slate-800 dark:text-slate-100">Map Legend</span>
+				<button type="button" onclick={() => (showLegend = false)} class="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200">
+					<X class="h-3.5 w-3.5" />
+				</button>
+			</div>
+			<div class="space-y-2 text-[10px]">
+				<div class="font-semibold text-slate-500 dark:text-slate-400">Zone Types</div>
+				{#each ZONE_TYPES as zt}
+					<div class="flex items-center gap-2">
+						<span class="inline-block h-2.5 w-2.5 rounded-full" style="background:{zt.color};"></span>
+						<span class="font-medium text-slate-700 dark:text-slate-300">{zt.en}</span>
+					</div>
+				{/each}
+				<div class="mt-1.5 border-t border-slate-100 pt-1.5 font-semibold text-slate-500 dark:border-slate-800 dark:text-slate-400">Rider Status</div>
+				<div class="flex items-center gap-2"><span class="inline-block h-2.5 w-2.5 rounded-full bg-emerald-500"></span><span class="font-medium text-slate-700 dark:text-slate-300">Online</span></div>
+				<div class="flex items-center gap-2"><span class="inline-block h-2.5 w-2.5 rounded-full bg-rose-500"></span><span class="font-medium text-slate-700 dark:text-slate-300">Busy (on delivery)</span></div>
+				<div class="flex items-center gap-2"><span class="inline-block h-2.5 w-2.5 rounded-full bg-slate-400"></span><span class="font-medium text-slate-700 dark:text-slate-300">Offline</span></div>
+				<div class="mt-1.5 border-t border-slate-100 pt-1.5 font-semibold text-slate-500 dark:border-slate-800 dark:text-slate-400">Routes</div>
+				<div class="flex items-center gap-2"><span class="inline-block h-0.5 w-4 bg-blue-500" style="border-top:2px dashed #3b82f6;"></span><span class="font-medium text-slate-700 dark:text-slate-300">Pickup → Rider</span></div>
+				<div class="flex items-center gap-2"><span class="inline-block h-0.5 w-4 bg-rose-500" style="border-top:2px dashed #e11d48;"></span><span class="font-medium text-slate-700 dark:text-slate-300">Rider → Dropoff</span></div>
+				<div class="mt-1.5 border-t border-slate-100 pt-1.5 font-semibold text-slate-500 dark:border-slate-800 dark:text-slate-400">Pins</div>
+				<div class="flex items-center gap-2"><span class="inline-block h-2.5 w-2.5 rounded-full bg-amber-500"></span><span class="font-medium text-slate-700 dark:text-slate-300">Return Point / Hub</span></div>
+				<div class="flex items-center gap-2"><span class="inline-block h-2.5 w-2.5 rounded-full bg-indigo-500"></span><span class="font-medium text-slate-700 dark:text-slate-300">Address / Road</span></div>
+			</div>
+		</div>
+	{/if}
+
+	<!-- Right-Click Context Menu -->
+	{#if store.contextMenu}
+		<button
+			type="button"
+			class="fixed inset-0 z-[999] cursor-default"
+			onclick={() => store.dismissContextMenu()}
+			oncontextmenu={(e) => { e.preventDefault(); store.dismissContextMenu(); }}
+		></button>
+		<div
+			class="pointer-events-auto absolute z-[1000] min-w-[160px] overflow-hidden rounded-xl border border-slate-200/90 bg-white/97 shadow-2xl backdrop-blur-md dark:border-slate-700/90 dark:bg-slate-900/97"
+			style="left:{store.contextMenu.x}px;top:{store.contextMenu.y}px;"
+		>
+			{#if store.contextMenu.type === 'zone'}
+				{@const zone = store.zones.find((z) => z.id === store.contextMenu?.zoneId)}
+				{#if zone}
+					<div class="border-b border-slate-100 px-3 py-2 dark:border-slate-800">
+						<div class="text-xs font-bold text-slate-800 dark:text-slate-100">{zone.name}</div>
+						<div class="text-[10px] text-slate-500">{zone.city_name}</div>
+					</div>
+					<button type="button" onclick={() => { store.selectZone(zone, true); store.dismissContextMenu(); }} class="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-medium text-slate-700 hover:bg-emerald-50 dark:text-slate-300 dark:hover:bg-slate-800">
+						<MousePointerClick class="h-3.5 w-3.5" /> Select & Edit
+					</button>
+					<button type="button" onclick={() => { map?.fitBounds(L.polygon(parseGeoJSONToLatLngs(zone.boundary_geojson)).getBounds().pad(0.1)); store.dismissContextMenu(); }} class="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-medium text-slate-700 hover:bg-emerald-50 dark:text-slate-300 dark:hover:bg-slate-800">
+						<Compass class="h-3.5 w-3.5" /> Zoom to Zone
+					</button>
+				{/if}
+			{:else if store.contextMenu.type === 'rider'}
+				{@const rider = store.liveRiders.find((r) => r.id === store.contextMenu?.riderId)}
+				{#if rider}
+					<div class="border-b border-slate-100 px-3 py-2 dark:border-slate-800">
+						<div class="text-xs font-bold text-slate-800 dark:text-slate-100">{rider.name}</div>
+						<div class="text-[10px] text-slate-500">{rider.phone || 'Rider'}</div>
+					</div>
+					<button type="button" onclick={() => { store.selectedRiderId = rider.id; store.dismissContextMenu(); }} class="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-medium text-slate-700 hover:bg-emerald-50 dark:text-slate-300 dark:hover:bg-slate-800">
+						<Bike class="h-3.5 w-3.5" /> Track Rider
+					</button>
+					<button type="button" onclick={() => { map?.setView([rider.lat, rider.lng], 17); store.dismissContextMenu(); }} class="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-medium text-slate-700 hover:bg-emerald-50 dark:text-slate-300 dark:hover:bg-slate-800">
+						<Crosshair class="h-3.5 w-3.5" /> Zoom to Rider
+					</button>
+				{/if}
+			{/if}
+		</div>
+	{/if}
 </div>
 
 <style>
 	:global(.kazi-dark-tiles) {
 		filter: invert(100%) hue-rotate(180deg) brightness(95%) contrast(90%);
+	}
+	@keyframes -global-kazi-pulse {
+		0%, 100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.5); }
+		50% { box-shadow: 0 0 0 8px rgba(16, 185, 129, 0); }
+	}
+	:global(.kazi-zone-label) {
+		background: none !important;
+		border: none !important;
 	}
 </style>
