@@ -31,7 +31,7 @@
   {/snippet}
   <div class="kz-map overflow-hidden rounded-xl border border-slate-200/70">
     {#if markers.length > 0}
-      <LeafletMap {markers} height="h-72" zoom={12} />
+      <LeafletMap {markers} height="h-72" zoom={12} live={true} />
     {:else}
       <div class="grid h-72 place-items-center px-6 text-center text-xs text-slate-500">
         {loaded ? t("dash_fleet_no_location") : t("loading")}

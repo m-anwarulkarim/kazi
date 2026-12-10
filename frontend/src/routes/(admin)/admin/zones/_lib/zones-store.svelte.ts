@@ -1,6 +1,7 @@
 import { t } from '$lib/i18n/index.svelte.js';
 import { api } from '$lib/api';
 import { toast } from 'svelte-sonner';
+import { getSavedMapStyle } from '$lib/utils/vps-map';
 import type {
 	CityRow,
 	DrawTool,
@@ -34,7 +35,7 @@ export class ZoneStudioStore {
 	searchQuery = $state('');
 	cityFilter = $state('all');
 	statusFilter = $state<StatusFilter>('all');
-	mapStyle = $state<MapStyleKey>('hybrid');
+	mapStyle = $state<MapStyleKey>(getSavedMapStyle('hybrid'));
 	activeTool = $state<DrawTool>('select');
 
 	// Selection / Creation mode

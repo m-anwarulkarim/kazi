@@ -290,6 +290,7 @@ import { showDesktopNotification } from '$lib/utils/desktop-notification';
 				<LeafletMap
 					center={[markers[0].lat, markers[0].lng]}
 					zoom={13}
+					live={true}
 					{markers}
 					polyline={markers.slice(0, 2).map((m) => [m.lat, m.lng])}
 					height="h-72"

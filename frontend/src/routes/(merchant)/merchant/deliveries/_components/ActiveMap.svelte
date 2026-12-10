@@ -26,6 +26,6 @@
 
 {#if markers.length > 0}
 	<div class="overflow-hidden rounded-2xl border" aria-label={storeLabel}>
-		<LeafletMap zoom={12} {markers} fitBounds height="h-80" />
+		<LeafletMap zoom={12} {markers} fitBounds live={true} height="h-80" />
 	</div>
 {/if}

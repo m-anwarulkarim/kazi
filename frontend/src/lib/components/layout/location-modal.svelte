@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount, tick, untrack } from 'svelte';
+	import { onMount, onDestroy, tick, untrack } from 'svelte';
 	import {
 		MapPin,
 		Search,
@@ -20,6 +20,14 @@
 	} from 'lucide-svelte';
 	import { userLocation, type SavedAddress, type RecentAddress, type PlaceSuggestion } from '$lib/stores/location.svelte';
 	import { auth } from '$lib/stores/auth.svelte';
+	import { country } from '$lib/stores/country.svelte';
+	import {
+		createMapBaseLayer,
+		getSavedMapStyle,
+		MAP_STYLE_CHANGE_EVENT,
+		type MapStyleKey
+	} from '$lib/utils/vps-map';
+	import MapStyleSwitcher from '$lib/components/map/MapStyleSwitcher.svelte';
 	import { i18n, t} from '$lib/i18n/index.svelte.js';
 	import { toast } from 'svelte-sonner';
 
@@ -37,6 +45,48 @@
 	let mapContainer: HTMLDivElement | null = $state(null);
 	let mapInstance: any = null;
 	let leafletModule: any = null;
+	let mapBaseLayer: any = null;
+	let baseLayerGen = 0;
+	let mapStyle = $state<MapStyleKey>(getSavedMapStyle('hybrid'));
+
+	async function applyLocationMapStyle(style: MapStyleKey) {
+		if (!leafletModule || !mapInstance) return;
+		const gen = ++baseLayerGen;
+		const nextLayer = await createMapBaseLayer(leafletModule, style, {
+			countryCode: country.code,
+			lang: i18n.isBangla ? 'bn' : 'en'
+		});
+		if (gen !== baseLayerGen || !mapInstance || !nextLayer) return;
+		if (mapBaseLayer) {
+			try {
+				mapInstance.removeLayer(mapBaseLayer);
+			} catch {
+				// ignore
+			}
+		}
+		mapBaseLayer = nextLayer;
+		mapBaseLayer.addTo(mapInstance);
+		if (typeof mapBaseLayer.bringToBack === 'function') {
+			mapBaseLayer.bringToBack();
+		}
+	}
+
+	function handleExternalStyleChange(ev: Event) {
+		const next = (ev as CustomEvent<MapStyleKey>).detail;
+		if (!next || next === mapStyle) return;
+		mapStyle = next;
+		void applyLocationMapStyle(next);
+	}
+
+	onMount(() => {
+		window.addEventListener(MAP_STYLE_CHANGE_EVENT, handleExternalStyleChange);
+	});
+
+	onDestroy(() => {
+		if (typeof window !== 'undefined') {
+			window.removeEventListener(MAP_STYLE_CHANGE_EVENT, handleExternalStyleChange);
+		}
+	});
 
 	let currentCenterLat = $state(userLocation.lat);
 	let currentCenterLng = $state(userLocation.lng);
@@ -130,11 +180,10 @@
 			attributionControl: false
 		});
 
-		// Google Maps style roadmap tiles with multi-subdomain load balancing (matching Image 2)
-		L.tileLayer('https://{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', {
-			maxZoom: 20,
-			subdomains: ['mt0', 'mt1', 'mt2', 'mt3']
-		}).addTo(mapInstance);
+		// Apply unified base layer (defaults to crisp Hybrid satellite + street labels)
+		mapStyle = getSavedMapStyle('hybrid');
+		mapBaseLayer = null;
+		await applyLocationMapStyle(mapStyle);
 
 		// Trigger size invalidation so all tiles render completely
 		setTimeout(() => {
@@ -692,6 +741,11 @@
 			<div class="relative w-full h-[340px] sm:h-[380px] bg-slate-100 dark:bg-slate-800 overflow-hidden">
 				<!-- Leaflet Map Mount Point -->
 				<div bind:this={mapContainer} class="w-full h-full" style="width: 100%; height: 100%;"></div>
+
+				<!-- Top-Left Map Style Switcher (Map | Hybrid | Satellite | Dark) -->
+				<div class="pointer-events-none absolute top-3 left-3 z-[1000]">
+					<MapStyleSwitcher bind:value={mapStyle} compact={true} onchange={(s) => void applyLocationMapStyle(s)} />
+				</div>
 
 				<!-- Centered Pin & "We'll deliver here" Tooltip (Matching Image 2) -->
 				<div class="absolute inset-0 pointer-events-none flex items-center justify-center z-[1000] -translate-y-4">

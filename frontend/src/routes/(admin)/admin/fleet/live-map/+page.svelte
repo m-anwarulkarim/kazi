@@ -640,6 +640,7 @@
 				<LeafletMap
 					center={[23.7771, 90.3994]}
 					zoom={12}
+					live={true}
 					markers={mapMarkers}
 					polygons={zonePolygons}
 					polyline={activeRoutePoints}

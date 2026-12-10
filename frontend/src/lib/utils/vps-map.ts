@@ -1,4 +1,96 @@
 export type VpsMapTheme = 'light' | 'dark';
+export type MapStyleKey = 'street' | 'hybrid' | 'satellite' | 'dark';
+
+export const MAP_STYLE_STORAGE_KEY = 'kazi_map_style_v1';
+export const MAP_STYLE_CHANGE_EVENT = 'kazi:map-style-change';
+
+const VALID_MAP_STYLES: ReadonlySet<string> = new Set(['street', 'hybrid', 'satellite', 'dark']);
+
+export function getSavedMapStyle(fallback: MapStyleKey = 'hybrid'): MapStyleKey {
+	if (typeof window === 'undefined') return fallback;
+	try {
+		const raw = window.localStorage.getItem(MAP_STYLE_STORAGE_KEY);
+		if (raw && VALID_MAP_STYLES.has(raw)) {
+			return raw as MapStyleKey;
+		}
+	} catch {
+		// ignore storage errors (private mode / blocked storage)
+	}
+	return fallback;
+}
+
+export function saveMapStyle(style: MapStyleKey): void {
+	if (typeof window === 'undefined' || !VALID_MAP_STYLES.has(style)) return;
+	try {
+		window.localStorage.setItem(MAP_STYLE_STORAGE_KEY, style);
+	} catch {
+		// ignore
+	}
+	try {
+		window.dispatchEvent(new CustomEvent<MapStyleKey>(MAP_STYLE_CHANGE_EVENT, { detail: style }));
+	} catch {
+		// ignore
+	}
+}
+
+/**
+ * Creates a unified Leaflet base layer for any of the 4 platform map modes:
+ * - 'hybrid': Google Hybrid (vivid Satellite + crisp Street/House labels)
+ * - 'satellite': Google Satellite
+ * - 'street': Self-hosted VPS Protomaps vector tiles (optional) with Google Street fallback
+ * - 'dark': Carto Dark Matter Retina tiles
+ */
+export async function createMapBaseLayer(
+	L: any,
+	style: MapStyleKey,
+	opts?: { countryCode?: string; lang?: string; preferVpsVector?: boolean }
+): Promise<any> {
+	if (!L) return null;
+
+	if (style === 'hybrid') {
+		return L.tileLayer('https://mt{s}.google.com/vt/lyrs=y&hl=en&scale=2&x={x}&y={y}&z={z}', {
+			maxZoom: 21,
+			maxNativeZoom: 20,
+			subdomains: ['0', '1', '2', '3'],
+			attribution: '&copy; Google Maps'
+		});
+	}
+
+	if (style === 'satellite') {
+		return L.tileLayer('https://mt{s}.google.com/vt/lyrs=s&scale=2&x={x}&y={y}&z={z}', {
+			maxZoom: 21,
+			maxNativeZoom: 20,
+			subdomains: ['0', '1', '2', '3'],
+			attribution: '&copy; Google Maps'
+		});
+	}
+
+	if (style === 'dark') {
+		return L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}@2x.png', {
+			maxZoom: 21,
+			maxNativeZoom: 20,
+			subdomains: 'abcd',
+			attribution: '&copy; OpenStreetMap &copy; CARTO'
+		});
+	}
+
+	// 'street'
+	if (opts?.preferVpsVector !== false) {
+		try {
+			const vps = await createVpsVectorLayer('light', opts?.countryCode, opts?.lang || 'en');
+			if (vps) return vps;
+		} catch {
+			// Fall back to Google Street below
+		}
+	}
+
+	return L.tileLayer('https://mt{s}.google.com/vt/lyrs=m&hl=en&scale=2&x={x}&y={y}&z={z}', {
+		maxZoom: 21,
+		maxNativeZoom: 20,
+		subdomains: ['0', '1', '2', '3'],
+		attribution: '&copy; Google Maps'
+	});
+}
 
 export interface VpsRouteResult {
 	coordinates: [number, number][]; // [lat, lng] pairs for Leaflet

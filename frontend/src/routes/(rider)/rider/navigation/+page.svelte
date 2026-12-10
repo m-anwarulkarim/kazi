@@ -553,7 +553,7 @@
 		{#if gpsPos}
 			<Card class="rounded-3xl border-slate-200/80 overflow-hidden shadow-xs bg-white">
 				<CardContent class="p-3">
-					<LeafletMap center={gpsPos} zoom={14} {markers} height="h-[340px]" fitBounds={false} />
+					<LeafletMap center={gpsPos} zoom={14} {markers} live={true} height="h-[340px]" fitBounds={false} />
 				</CardContent>
 			</Card>
 		{/if}
@@ -624,6 +624,7 @@
 				<LeafletMap
 					center={mapCenter}
 					zoom={14}
+					live={true}
 					{markers}
 					polyline={routeLine}
 					height="h-[400px]"

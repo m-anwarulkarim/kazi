@@ -88,6 +88,7 @@
 					<LeafletMap
 						center={mapCenter}
 						zoom={13}
+						live={true}
 						{markers}
 						{polyline}
 						height="h-[280px] sm:h-[350px] lg:h-[440px]"

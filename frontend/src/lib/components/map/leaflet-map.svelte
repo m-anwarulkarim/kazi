@@ -1,10 +1,17 @@
 <script lang="ts">
 	import { userLocation } from '$lib/stores/location.svelte';
 	import { onMount, onDestroy } from 'svelte';
-	import { createVpsVectorLayer } from '$lib/utils/vps-map';
+	import {
+		createMapBaseLayer,
+		fetchVpsRoute,
+		getSavedMapStyle,
+		MAP_STYLE_CHANGE_EVENT,
+		type MapStyleKey
+	} from '$lib/utils/vps-map';
 	import { country } from '$lib/stores/country.svelte';
 	import { i18n, t } from '$lib/i18n/index.svelte.js';
-	import { Maximize2, Minimize2, Layers, MousePointerClick } from 'lucide-svelte';
+	import MapStyleSwitcher from './MapStyleSwitcher.svelte';
+	import { Maximize2, Minimize2, MousePointerClick, Route } from 'lucide-svelte';
 
 	export interface MapMarker {
 		id: string;
@@ -46,7 +53,12 @@
 		circles = [] as MapCircle[],
 		polygons = [] as MapPolygon[],
 		fitBounds = true,
+		useRoadRouting = true,
 		height = 'h-80',
+		defaultStyle,
+		live = false,
+		liveLabel = 'LIVE',
+		showStyleSwitcher = true,
 		onMapClick,
 		onMarkerDragEnd
 	}: {
@@ -57,7 +69,12 @@
 		circles?: MapCircle[];
 		polygons?: MapPolygon[];
 		fitBounds?: boolean;
+		useRoadRouting?: boolean;
 		height?: string;
+		defaultStyle?: MapStyleKey;
+		live?: boolean;
+		liveLabel?: string;
+		showStyleSwitcher?: boolean;
 		onMapClick?: (lat: number, lng: number) => void;
 		onMarkerDragEnd?: (id: string, lat: number, lng: number) => void;
 	} = $props();
@@ -70,14 +87,16 @@
 	let map: any = null;
 	let markerLayer: any = null;
 	let overlayLayer: any = null;
-	let streetLayer: any = null;
-	let satelliteLayer: any = null;
+	let baseLayer: any = null;
+	let baseLayerGen = 0;
 	let mapReady = $state(false);
 
 	// ── Google-Maps-like niceties ────────────────────────────────────────────
 	let scrollZoomEnabled = $state(false);
-	let isSatellite = $state(false);
+	let mapStyle = $state<MapStyleKey>('hybrid');
 	let isFullscreen = $state(false);
+	let routeSummary = $state<{ distanceKm: number; durationMin: number } | null>(null);
+	let routeRenderGen = 0;
 
 	function enableScrollZoomOnce() {
 		if (scrollZoomEnabled || !map) return;
@@ -85,16 +104,33 @@
 		scrollZoomEnabled = true;
 	}
 
-	function toggleSatellite() {
-		if (!map || !streetLayer || !satelliteLayer) return;
-		isSatellite = !isSatellite;
-		if (isSatellite) {
-			map.removeLayer(streetLayer);
-			map.addLayer(satelliteLayer);
-		} else {
-			map.removeLayer(satelliteLayer);
-			map.addLayer(streetLayer);
+	async function applyBaseLayer(style: MapStyleKey) {
+		if (!L || !map) return;
+		const gen = ++baseLayerGen;
+		const nextLayer = await createMapBaseLayer(L, style, {
+			countryCode: country.code,
+			lang: i18n.isBangla ? 'bn' : 'en'
+		});
+		if (gen !== baseLayerGen || !map || !nextLayer) return;
+		if (baseLayer) {
+			try {
+				map.removeLayer(baseLayer);
+			} catch {
+				// ignore
+			}
 		}
+		baseLayer = nextLayer;
+		baseLayer.addTo(map);
+		if (typeof baseLayer.bringToBack === 'function') {
+			baseLayer.bringToBack();
+		}
+	}
+
+	function handleExternalStyleChange(ev: Event) {
+		const next = (ev as CustomEvent<MapStyleKey>).detail;
+		if (!next || next === mapStyle) return;
+		mapStyle = next;
+		void applyBaseLayer(next);
 	}
 
 	function onFullscreenChange() {
@@ -173,16 +209,53 @@
 			boundsPoints.push([c.lat, c.lng]);
 		}
 
+		const currentGen = ++routeRenderGen;
+		routeSummary = null;
+
 		if (polyline && polyline.length >= 2) {
 			const validLine = polyline.filter(([lat, lng]) => Number.isFinite(lat) && Number.isFinite(lng));
 			if (validLine.length >= 2) {
-				L.polyline(validLine, {
-					color: '#00EB79',
+				const polyLayer = L.polyline(validLine, {
+					color: '#10b981',
 					weight: 4,
 					opacity: 0.85,
 					dashArray: '8, 6'
 				}).addTo(overlayLayer);
 				for (const pt of validLine) boundsPoints.push(pt);
+
+				// Upgrade 2..4 waypoint straight lines into real road polylines via cached VPS OSRM
+				if (useRoadRouting && validLine.length <= 4) {
+					const targetOverlay = overlayLayer;
+					const segments: Promise<Awaited<ReturnType<typeof fetchVpsRoute>>>[] = [];
+					for (let i = 0; i < validLine.length - 1; i++) {
+						segments.push(fetchVpsRoute(validLine[i], validLine[i + 1]));
+					}
+					void Promise.all(segments).then((results) => {
+						if (currentGen !== routeRenderGen || !targetOverlay || !targetOverlay.hasLayer(polyLayer)) {
+							return;
+						}
+						const merged: [number, number][] = [];
+						let totalDistM = 0;
+						let totalDurS = 0;
+						let anyOsrm = false;
+						for (const res of results) {
+							totalDistM += res.distanceMeters;
+							totalDurS += res.durationSeconds;
+							if (res.source === 'vps-osrm') anyOsrm = true;
+							for (const pt of res.coordinates) {
+								merged.push(pt);
+							}
+						}
+						if (anyOsrm && merged.length > 1) {
+							polyLayer.setLatLngs(merged);
+							polyLayer.setStyle({ dashArray: undefined, weight: 4.5, opacity: 0.95 });
+							const distKm = Math.round((totalDistM / 1000) * 10) / 10;
+							const durMin = Math.max(1, Math.round(totalDurS / 60));
+							routeSummary = { distanceKm: distKm, durationMin: durMin };
+							polyLayer.bindTooltip(`${distKm} km · ~${durMin} min`, { sticky: true });
+						}
+					});
+				}
 			}
 		}
 
@@ -245,30 +318,8 @@
 			scrollWheelZoom: false
 		});
 
-		try {
-			streetLayer = await createVpsVectorLayer('light', country.code, i18n.isBangla ? 'bn' : 'en');
-		} catch {
-			streetLayer = null;
-		}
-		if (!streetLayer) {
-			streetLayer = L.tileLayer('https://mt{s}.google.com/vt/lyrs=m&hl=en&scale=2&x={x}&y={y}&z={z}', {
-				maxZoom: 21,
-				maxNativeZoom: 20,
-				subdomains: ['0', '1', '2', '3'],
-				attribution: '&copy; Google Maps'
-			});
-		}
-		streetLayer.addTo(map);
-
-		satelliteLayer = L.tileLayer(
-			'https://mt{s}.google.com/vt/lyrs=y&hl=en&scale=2&x={x}&y={y}&z={z}',
-			{
-				maxZoom: 21,
-				maxNativeZoom: 20,
-				subdomains: ['0', '1', '2', '3'],
-				attribution: '&copy; Google Maps'
-			}
-		);
+		mapStyle = defaultStyle ?? getSavedMapStyle('hybrid');
+		await applyBaseLayer(mapStyle);
 
 		L.control.scale({ position: 'bottomleft', imperial: false, maxWidth: 120 }).addTo(map);
 
@@ -286,6 +337,7 @@
 		mapEl.addEventListener('pointerdown', enableScrollZoomOnce, { once: true });
 
 		document.addEventListener('fullscreenchange', onFullscreenChange);
+		window.addEventListener(MAP_STYLE_CHANGE_EVENT, handleExternalStyleChange);
 
 		mapReady = true;
 		renderLayers();
@@ -312,6 +364,9 @@
 		if (typeof document !== 'undefined') {
 			document.removeEventListener('fullscreenchange', onFullscreenChange);
 		}
+		if (typeof window !== 'undefined') {
+			window.removeEventListener(MAP_STYLE_CHANGE_EVENT, handleExternalStyleChange);
+		}
 		if (map) {
 			map.remove();
 			map = null;
@@ -326,17 +381,26 @@
 	<div bind:this={mapEl} class="w-full h-full z-0"></div>
 
 	{#if mapReady}
-		<!-- Map toolbar: satellite/street toggle + fullscreen -->
-		<div class="absolute top-2.5 right-2.5 z-[1000] flex flex-col gap-1.5">
-			<button
-				type="button"
-				onclick={toggleSatellite}
-				title={isSatellite ? ('Switch to street view') : ('Switch to satellite view')}
-				aria-pressed={isSatellite}
-				class="w-8 h-8 rounded-lg bg-card/95 backdrop-blur border border-border shadow-sm flex items-center justify-center text-foreground hover:bg-accent cursor-pointer transition-colors {isSatellite ? 'ring-2 ring-primary' : ''}"
-			>
-				<Layers class="w-4 h-4" />
-			</button>
+		{#if routeSummary}
+			<div class="absolute top-2.5 left-12 z-[1000] pointer-events-none">
+				<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-card/95 backdrop-blur border border-border shadow-sm text-[11px] font-bold text-foreground">
+					<Route class="w-3.5 h-3.5 text-emerald-500" />
+					<span>{routeSummary.distanceKm} km · ~{routeSummary.durationMin} min</span>
+				</span>
+			</div>
+		{/if}
+
+		<!-- Top-right controls: optional LIVE pill + Fullscreen -->
+		<div class="absolute top-2.5 right-2.5 z-[1000] flex items-center gap-1.5">
+			{#if live}
+				<span class="pointer-events-none inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-slate-950/85 px-2.5 py-1 text-[10px] font-bold tracking-wider text-white uppercase shadow-md backdrop-blur-md">
+					<span class="relative flex h-2 w-2">
+						<span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75"></span>
+						<span class="relative inline-flex h-2 w-2 rounded-full bg-emerald-400"></span>
+					</span>
+					<span>{liveLabel}</span>
+				</span>
+			{/if}
 			<button
 				type="button"
 				onclick={toggleFullscreen}
@@ -351,6 +415,13 @@
 				{/if}
 			</button>
 		</div>
+
+		<!-- Bottom-left unmistakable Map | Hybrid | Satellite | Dark switcher (above scale bar) -->
+		{#if showStyleSwitcher}
+			<div class="pointer-events-none absolute bottom-7 left-2.5 z-[1000]">
+				<MapStyleSwitcher bind:value={mapStyle} onchange={(s) => void applyBaseLayer(s)} />
+			</div>
+		{/if}
 
 		{#if !scrollZoomEnabled}
 			<div class="absolute bottom-2.5 right-2.5 z-[1000] pointer-events-none">

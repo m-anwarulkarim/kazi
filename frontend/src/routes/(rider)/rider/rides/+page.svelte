@@ -692,6 +692,7 @@
 				<LeafletMap
 					center={riderPos ?? (activeRide.pickup_location?.lat ? [activeRide.pickup_location.lat, activeRide.pickup_location.lng] : [userLocation.lat, userLocation.lng])}
 					zoom={13}
+					live={true}
 					markers={activeMarkers}
 					polyline={activePolyline}
 					height="h-[360px]"

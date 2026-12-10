@@ -1210,6 +1210,7 @@
 							<LeafletMap
 								center={mapCenter}
 								zoom={14}
+								live={true}
 								markers={trackingMarkers}
 								polyline={trackingPolyline}
 								height="h-72 sm:h-80"

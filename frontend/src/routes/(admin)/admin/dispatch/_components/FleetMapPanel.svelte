@@ -86,7 +86,7 @@
 				</ul>
 			</div>
 
-			<LeafletMap markers={visibleMarkers as any} height="h-[420px]" zoom={12} fitBounds={true} />
+			<LeafletMap markers={visibleMarkers as any} height="h-[420px]" zoom={12} fitBounds={true} live={true} />
 		</CardContent>
 	</Card>
 

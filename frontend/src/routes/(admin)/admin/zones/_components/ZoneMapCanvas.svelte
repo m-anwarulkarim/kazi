@@ -1,7 +1,13 @@
 <script lang="ts">
 	import { onMount, onDestroy } from 'svelte';
 	import { i18n, t } from '$lib/i18n/index.svelte.js';
-	import { createVpsVectorLayer, fetchVpsRoute } from '$lib/utils/vps-map';
+	import {
+		createMapBaseLayer,
+		fetchVpsRoute,
+		MAP_STYLE_CHANGE_EVENT,
+		saveMapStyle
+	} from '$lib/utils/vps-map';
+	import MapStyleSwitcher from '$lib/components/map/MapStyleSwitcher.svelte';
 	import { country } from '$lib/stores/country.svelte';
 	import { getMapDefaults } from '$lib/utils/formatters';
 	import type { ZoneStudioStore } from '../_lib/zones-store.svelte';
@@ -142,44 +148,43 @@
 		return ZONE_TYPES.find((t) => t.value === type)?.color ?? '#10b981';
 	}
 
+	let baseLayerGen = 0;
+
 	async function applyTileLayer(style: MapStyleKey) {
 		if (!L || !map) return;
-		if (baseLayer) map.removeLayer(baseLayer);
-		if (labelsOverlay) {
-			map.removeLayer(labelsOverlay);
-			labelsOverlay = null;
-		}
-		// Use self-hosted Kazi VPS Protomaps vector tiles for street & dark styles (zero API limits, crisp 60fps HiDPI)
-		if (style === 'street' || style === 'dark') {
+		const gen = ++baseLayerGen;
+		const nextLayer = await createMapBaseLayer(L, style, {
+			countryCode: country.code,
+			lang: i18n.isBangla ? 'bn' : 'en',
+			preferVpsVector: false
+		});
+		if (gen !== baseLayerGen || !map || !nextLayer) return;
+		if (baseLayer) {
 			try {
-				const vpsLayer = await createVpsVectorLayer(
-					style === 'dark' ? 'dark' : 'light',
-					country.code,
-					i18n.isBangla ? 'bn' : 'en'
-				);
-				if (vpsLayer && map) {
-					baseLayer = vpsLayer.addTo(map);
-					return;
-				}
+				map.removeLayer(baseLayer);
 			} catch {
-				// Graceful fallback to raster tiles below
+				// ignore
 			}
 		}
-		const cfg = TILE_URLS[style] || TILE_URLS.street;
-		baseLayer = L.tileLayer(cfg.url, {
-			maxZoom: 21,
-			maxNativeZoom: cfg.maxNativeZoom ?? 20,
-			subdomains: cfg.subdomains ?? 'abc',
-			attribution: cfg.attr,
-			className: cfg.className ?? ''
-		}).addTo(map);
-		if (cfg.labels) {
-			labelsOverlay = L.tileLayer(cfg.labels, {
-				maxZoom: 21,
-				maxNativeZoom: cfg.maxNativeZoom ?? 20,
-				pane: 'overlayPane'
-			}).addTo(map);
+		if (labelsOverlay) {
+			try {
+				map.removeLayer(labelsOverlay);
+			} catch {
+				// ignore
+			}
+			labelsOverlay = null;
 		}
+		baseLayer = nextLayer;
+		baseLayer.addTo(map);
+		if (typeof baseLayer.bringToBack === 'function') {
+			baseLayer.bringToBack();
+		}
+	}
+
+	function handleExternalStyleChange(ev: Event) {
+		const next = (ev as CustomEvent<MapStyleKey>).detail;
+		if (!next || next === store.mapStyle) return;
+		store.mapStyle = next;
 	}
 
 	function extractLatLngRing(layer: any): [number, number][] {
@@ -1173,6 +1178,7 @@
 		window.addEventListener('pointermove', onPointerMove, { passive: false });
 		window.addEventListener('pointerup', finishFreehand);
 		window.addEventListener('pointercancel', finishFreehand);
+		window.addEventListener(MAP_STYLE_CHANGE_EVENT, handleExternalStyleChange);
 
 		mapReady = true;
 		renderAllZones();
@@ -1190,6 +1196,7 @@
 			window.removeEventListener('pointermove', onPointerMove);
 			window.removeEventListener('pointerup', finishFreehand);
 			window.removeEventListener('pointercancel', finishFreehand);
+			window.removeEventListener(MAP_STYLE_CHANGE_EVENT, handleExternalStyleChange);
 		};
 	});
 
@@ -1668,51 +1675,20 @@
 			</button>
 		</div>
 
-		<!-- Always-Visible 1-Click HD Map Style Switcher (Street | Hybrid | Satellite | Dark) -->
-		<div class="pointer-events-auto flex items-center gap-0.5 rounded-xl border border-slate-200/90 bg-white/95 p-1 shadow-md backdrop-blur-md dark:border-slate-700/90 dark:bg-slate-900/95">
-			{#each [
-				{ key: 'street', en: 'Map', bn: '' },
-				{ key: 'hybrid', en: 'Hybrid', bn: '' },
-				{ key: 'satellite', en: 'Satellite', bn: '' },
-				{ key: 'dark', en: 'Dark', bn: '' }
-			] as st}
-				<button
-					type="button"
-					onclick={() => (store.mapStyle = st.key as MapStyleKey)}
-					class="rounded-lg px-2.5 py-1 text-[11px] font-bold transition cursor-pointer {store.mapStyle === st.key
-						? 'bg-emerald-600 text-white shadow-2xs'
-						: 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'}"
-				>
-					{isBn ? st.bn : st.en}
-				</button>
-			{/each}
-		</div>
+		<!-- Always-Visible 1-Click HD Map Style Switcher (Map | Hybrid | Satellite | Dark) -->
+		<MapStyleSwitcher bind:value={store.mapStyle} />
 	</div>
 
 	<!-- Bottom-Right: Google-Maps-Style Zoom, Locate, Fullscreen & Layer Switcher -->
 	<div class="pointer-events-auto absolute right-3 bottom-3 z-[440] flex flex-col items-end gap-2">
 		{#if styleMenuOpen}
-			<div class="flex items-center gap-1 rounded-xl border border-slate-200 bg-white/95 p-1 shadow-lg backdrop-blur-md dark:border-slate-700 dark:bg-slate-900/95">
-				{#each [
-					{ key: 'street', en: 'Street', bn: '' },
-					{ key: 'satellite', en: 'Satellite', bn: '' },
-					{ key: 'hybrid', en: 'Hybrid', bn: '' },
-					{ key: 'dark', en: 'Dark', bn: '' }
-				] as st}
-					<button
-						type="button"
-						onclick={() => {
-							store.mapStyle = st.key as MapStyleKey;
-							styleMenuOpen = false;
-						}}
-						class="rounded-lg px-2.5 py-1 text-xs font-semibold transition {store.mapStyle === st.key
-							? 'bg-emerald-600 text-white'
-							: 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'}"
-					>
-						{isBn ? st.bn : st.en}
-					</button>
-				{/each}
-			</div>
+			<MapStyleSwitcher
+				bind:value={store.mapStyle}
+				onchange={(s) => {
+					saveMapStyle(s);
+					styleMenuOpen = false;
+				}}
+			/>
 		{/if}
 
 		<div class="flex flex-col overflow-hidden rounded-xl border border-slate-200/90 bg-white/95 shadow-lg backdrop-blur-md dark:border-slate-700/90 dark:bg-slate-900/95">
