@@ -3,6 +3,7 @@ package admin
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"strings"
@@ -315,6 +316,10 @@ func (s *adminService) GetAdminRoles(ctx context.Context) ([]AdminRole, error) {
 	return s.repo.GetAdminRoles(ctx)
 }
 
+func (s *adminService) GetAdminRoleByID(ctx context.Context, id uuid.UUID) (*AdminRole, error) {
+	return s.repo.GetAdminRoleByID(ctx, id)
+}
+
 func (s *adminService) CreateAdminRole(ctx context.Context, req *CreateRoleRequest) (*AdminRole, error) {
 	role := &AdminRole{
 		Name:        req.Name,
@@ -328,7 +333,16 @@ func (s *adminService) CreateAdminRole(ctx context.Context, req *CreateRoleReque
 	return role, s.repo.CreateAdminRole(ctx, role)
 }
 
+var ErrSystemRoleImmutable = errors.New("system roles cannot be modified or deleted")
+
 func (s *adminService) UpdateAdminRole(ctx context.Context, id uuid.UUID, req *UpdateRoleRequest) error {
+	existing, err := s.repo.GetAdminRoleByID(ctx, id)
+	if err != nil {
+		return err
+	}
+	if existing.IsSystem {
+		return ErrSystemRoleImmutable
+	}
 	updates := make(map[string]interface{})
 	if req.DisplayName != "" {
 		updates["display_name"] = req.DisplayName
@@ -339,11 +353,26 @@ func (s *adminService) UpdateAdminRole(ctx context.Context, id uuid.UUID, req *U
 	if req.Permissions != nil {
 		updates["permissions"] = mustJSON(req.Permissions)
 	}
-	return s.repo.UpdateAdminRole(ctx, id, updates)
+	if err := s.repo.UpdateAdminRole(ctx, id, updates); err != nil {
+		return err
+	}
+	middleware.InvalidateAllAdminRBACCache(ctx, s.rdb)
+	return nil
 }
 
 func (s *adminService) DeleteAdminRole(ctx context.Context, id uuid.UUID) error {
-	return s.repo.DeleteAdminRole(ctx, id)
+	existing, err := s.repo.GetAdminRoleByID(ctx, id)
+	if err != nil {
+		return err
+	}
+	if existing.IsSystem {
+		return ErrSystemRoleImmutable
+	}
+	if err := s.repo.DeleteAdminRole(ctx, id); err != nil {
+		return err
+	}
+	middleware.InvalidateAllAdminRBACCache(ctx, s.rdb)
+	return nil
 }
 
 func (s *adminService) GetAllUserRoles(ctx context.Context) ([]AdminUserRole, error) {
@@ -364,11 +393,19 @@ func (s *adminService) AssignRole(ctx context.Context, req *AssignRoleRequest, a
 		RoleID:     roleID,
 		AssignedBy: &assignedBy,
 	}
-	return s.repo.AssignRole(ctx, ur)
+	if err := s.repo.AssignRole(ctx, ur); err != nil {
+		return err
+	}
+	middleware.InvalidateAdminRBACCache(ctx, s.rdb, userID)
+	return nil
 }
 
 func (s *adminService) RevokeRole(ctx context.Context, userID, roleID uuid.UUID) error {
-	return s.repo.RevokeRole(ctx, userID, roleID)
+	if err := s.repo.RevokeRole(ctx, userID, roleID); err != nil {
+		return err
+	}
+	middleware.InvalidateAdminRBACCache(ctx, s.rdb, userID)
+	return nil
 }
 
 // ── Approval Workflows ──────────────────────────────────────────────

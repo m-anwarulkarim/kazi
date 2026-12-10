@@ -107,10 +107,12 @@ type RestaurantService interface {
 	UpdateOrderPrepTime(ctx context.Context, merchantID, orderID uuid.UUID, prepMin int) error
 
 	// Staff
-	AddStaff(ctx context.Context, merchantID uuid.UUID, req *AddStaffRequest) (*models.MerchantStaff, error)
+	AddStaff(ctx context.Context, actor *MerchantAccess, actorUserID uuid.UUID, req *AddStaffRequest) (*models.MerchantStaff, string, error)
 	GetStaff(ctx context.Context, merchantID uuid.UUID) ([]models.MerchantStaff, error)
-	UpdateStaffMember(ctx context.Context, staffID uuid.UUID, req *UpdateStaffRequest) error
-	RemoveStaff(ctx context.Context, staffID uuid.UUID) error
+	GetStaffByID(ctx context.Context, merchantID, staffID uuid.UUID) (*models.MerchantStaff, error)
+	UpdateStaffMember(ctx context.Context, actor *MerchantAccess, staffID uuid.UUID, req *UpdateStaffRequest) error
+	RemoveStaff(ctx context.Context, actor *MerchantAccess, staffID uuid.UUID) error
+	AcceptStaffInvite(ctx context.Context, userID uuid.UUID, token string) (*models.MerchantStaff, error)
 
 	// Promotions
 	CreatePromotion(ctx context.Context, merchantID uuid.UUID, req *CreatePromotionRequest) (*models.MerchantPromotion, error)

@@ -8,8 +8,11 @@
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { toast } from 'svelte-sonner';
-	import { ShoppingBag, Trash2, Plus, Minus, Tag, Truck, Sparkles, Store, UtensilsCrossed, Car } from 'lucide-svelte';
+	import { ShoppingBag, Trash2, Plus, Minus, Tag, Truck, Sparkles, Store, UtensilsCrossed, Car, Ticket, ChevronRight } from 'lucide-svelte';
 	import { money, pickLocale, type CheckoutState, type Quote } from './checkout-state.svelte';
+	import VoucherDrawer, { type DrawerVoucher } from './VoucherDrawer.svelte';
+	import { formatCurrency } from '$lib/utils/formatters';
+	import { formatVoucherBadge } from '$lib/utils/voucher-format';
 
 	interface EligibleCoupon {
 		id: string;
@@ -28,6 +31,47 @@
 	let findingBest = $state(false);
 	let bestSavings = $state(0);
 	let eligibleCoupons = $state<EligibleCoupon[]>([]);
+	let walletVouchers = $state<DrawerVoucher[]>([]);
+	let loadingVouchers = $state(false);
+	let voucherDrawerOpen = $state(false);
+
+	const subtotalMinor = $derived(
+		quote?.subtotal != null ? quote.subtotal : Math.round((cart.itemsTotal || 0) * 100)
+	);
+	const deliveryFeeMinor = $derived(
+		quote?.delivery_fee != null ? quote.delivery_fee : Math.round((cart.deliveryFee || 0) * 100)
+	);
+	const readyVoucherCount = $derived(
+		walletVouchers.filter(
+			(v) => v.is_vertical_eligible && (!v.min_order_amount || subtotalMinor >= v.min_order_amount)
+		).length
+	);
+	const nextUnlockVoucher = $derived.by(() => {
+		const locked = walletVouchers
+			.filter((v) => v.is_vertical_eligible && !!v.min_order_amount && subtotalMinor < v.min_order_amount)
+			.sort((a, b) => (a.min_order_amount || 0) - (b.min_order_amount || 0));
+		return locked[0] ?? null;
+	});
+
+	async function loadWalletVouchers() {
+		loadingVouchers = true;
+		try {
+			const mids = cart.basketsList.map((b) => b.restaurantId).filter(Boolean).join(',');
+			const qs = mids ? `?merchant_ids=${encodeURIComponent(mids)}` : '';
+			const res = await api.get<{ vouchers: DrawerVoucher[] }>(`/offers/wallet/eligible${qs}`);
+			walletVouchers = res.data?.vouchers ?? [];
+		} catch {
+			walletVouchers = [];
+		} finally {
+			loadingVouchers = false;
+		}
+	}
+
+	$effect(() => {
+		void country.code;
+		void cart.basketsList.length;
+		loadWalletVouchers();
+	});
 
 	const itemErrors = $derived(
 		new Map((quote?.item_errors ?? []).map((e) => [e.product_id, e.reason ?? '']))
@@ -263,7 +307,7 @@
 		</Card>
 	{/each}
 
-	<!-- Promo Coupon + Auto Best-Coupon Finder -->
+	<!-- Promo Coupon + 1-Tap Voucher Drawer -->
 	<Card class="rounded-3xl border-slate-200/80 shadow-xs bg-white dark:bg-slate-900">
 		<CardContent class="p-5 sm:p-6 space-y-3">
 			<div class="flex flex-wrap items-center justify-between gap-2">
@@ -271,17 +315,30 @@
 					<Tag class="w-4 h-4 text-[#00EB79]" />
 					<span>{t('promo_coupon')}</span>
 				</div>
-				<Button
-					type="button"
-					variant="outline"
-					size="sm"
-					disabled={findingBest}
-					onclick={findBestCoupon}
-					class="h-8 px-3 rounded-xl text-[11px] font-bold border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 bg-emerald-50/70 dark:bg-emerald-950/40 gap-1 cursor-pointer"
-				>
-					<Sparkles class="w-3.5 h-3.5 text-[#00EB79]" />
-					{findingBest ? (t('ui_scanning')) : (t('ui_find_best_coupon'))}
-				</Button>
+				<div class="flex items-center gap-1.5">
+					<Button
+						type="button"
+						variant="outline"
+						size="sm"
+						onclick={() => (voucherDrawerOpen = true)}
+						class="h-8 px-3 rounded-xl text-[11px] font-bold border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 gap-1 cursor-pointer"
+					>
+						<Ticket class="w-3.5 h-3.5 text-emerald-600 dark:text-[#00EB79]" />
+						{t('ui_vouchers_available', { p0: String(readyVoucherCount) })}
+						<ChevronRight class="w-3 h-3" />
+					</Button>
+					<Button
+						type="button"
+						variant="outline"
+						size="sm"
+						disabled={findingBest}
+						onclick={findBestCoupon}
+						class="h-8 px-3 rounded-xl text-[11px] font-bold border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 bg-emerald-50/70 dark:bg-emerald-950/40 gap-1 cursor-pointer"
+					>
+						<Sparkles class="w-3.5 h-3.5 text-[#00EB79]" />
+						{findingBest ? (t('ui_scanning')) : (t('ui_find_best_coupon'))}
+					</Button>
+				</div>
 			</div>
 
 			{#if cart.couponCode}
@@ -303,27 +360,33 @@
 					</button>
 				</div>
 			{:else}
-				<form
-					class="flex items-center gap-2"
-					onsubmit={(e) => {
-						e.preventDefault();
-						applyCoupon();
-					}}
+				<button
+					type="button"
+					onclick={() => (voucherDrawerOpen = true)}
+					class="w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-2xl border border-dashed border-emerald-300 dark:border-emerald-700/60 bg-emerald-50/40 dark:bg-emerald-950/20 hover:bg-emerald-50/80 dark:hover:bg-emerald-950/35 transition-colors cursor-pointer text-left"
 				>
-					<Input
-						bind:value={couponInput}
-						placeholder="KAZI50"
-						class="h-10 rounded-xl bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 font-mono text-xs uppercase text-slate-900 dark:text-white"
-					/>
-					<Button
-						type="submit"
-						variant="outline"
-						class="h-10 px-4 rounded-xl text-xs font-bold border-slate-200 dark:border-slate-700 hover:border-[#00EB79] hover:text-[#00EB79] cursor-pointer"
-						disabled={validatingCoupon}
-					>
-						{t('apply')}
-					</Button>
-				</form>
+					<div class="flex items-center gap-2.5 min-w-0">
+						<Ticket class="w-4 h-4 text-emerald-600 dark:text-[#00EB79] shrink-0" />
+						<div class="min-w-0">
+							<p class="text-xs font-bold text-slate-800 dark:text-white truncate">
+								{#if readyVoucherCount > 0}
+									{t('ui_vouchers_available', { p0: String(readyVoucherCount) })} — Tap to apply
+								{:else if nextUnlockVoucher}
+									{t('ui_add_more_to_unlock', {
+										p0: formatCurrency(
+											Math.max(0, (nextUnlockVoucher.min_order_amount || 0) - subtotalMinor),
+											country.current,
+											{ isMinorUnits: true }
+										)
+									})} ({formatVoucherBadge(nextUnlockVoucher)})
+								{:else}
+									Select a voucher or enter a promo code
+								{/if}
+							</p>
+						</div>
+					</div>
+					<ChevronRight class="w-4 h-4 text-emerald-600 dark:text-[#00EB79] shrink-0" />
+				</button>
 			{/if}
 
 			{#if eligibleCoupons.length > 0}
@@ -343,6 +406,18 @@
 			{/if}
 		</CardContent>
 	</Card>
+
+	<VoucherDrawer
+		bind:open={voucherDrawerOpen}
+		vouchers={walletVouchers}
+		loading={loadingVouchers}
+		{subtotalMinor}
+		{deliveryFeeMinor}
+		appliedCode={cart.couponCode}
+		validating={validatingCoupon}
+		onApply={(code) => applyCoupon(code)}
+		onRemove={() => cart.removeCoupon()}
+	/>
 
 	<!-- Restaurant Note & Cutlery -->
 	<Card class="rounded-3xl border-slate-200/80 shadow-xs bg-white dark:bg-slate-900">

@@ -9,6 +9,7 @@
 	import * as Table from '$lib/components/ui/table/index.js';
 	import { toast } from 'svelte-sonner';
 	import DeleteRiderModal from '../fleet/live-map/_components/DeleteRiderModal.svelte';
+	import EditRiderModal, { type EditableDriver } from './_components/EditRiderModal.svelte';
 	import {
 		Users,
 		RefreshCw,
@@ -24,7 +25,10 @@
 		PackageCheck,
 		Trash2,
 		Search,
-		X
+		X,
+		Pencil,
+		PauseCircle,
+		Ban
 	} from 'lucide-svelte';
 
 	/**
@@ -34,18 +38,11 @@
 	 * route-tracing bits that only make sense next to a live map.
 	 */
 
-	interface DriverItem {
-		id: string;
-		user_id: string;
-		vehicle_type?: string;
-		vehicle_number?: string;
-		status: string;
-		is_verified: boolean;
+	interface DriverItem extends EditableDriver {
 		rating_avg: number;
 		total_deliveries: number;
 		current_location?: { lat: number; lng: number } | null;
 		last_location_update?: string;
-		user?: { full_name?: string; phone?: string };
 	}
 
 	interface ActiveOrder {
@@ -65,9 +62,10 @@
 	let refreshError = $state('');
 	let lastUpdatedMs = $state(0);
 	let nowMs = $state(Date.now());
-	let statusFilter = $state<'all' | 'online' | 'busy' | 'offline'>('all');
+	let statusFilter = $state<'all' | 'online' | 'busy' | 'offline' | 'inactive' | 'suspended'>('all');
 	let autoRefresh = $state(true);
 	let search = $state('');
+	let editTarget = $state<DriverItem | null>(null);
 
 	function gpsAgeSec(d: DriverItem): number | null {
 		if (!d.last_location_update) return null;
@@ -88,7 +86,32 @@
 	}
 
 	const statusLabel = (s: string) =>
-		s === 'online' ? t('online') : s === 'busy' ? t('admin_call_busy') : t('offline');
+		s === 'online'
+			? t('online')
+			: s === 'busy'
+				? t('admin_call_busy')
+				: s === 'inactive'
+					? 'Inactive'
+					: s === 'suspended'
+						? 'Suspended'
+						: t('offline');
+
+	async function setDriverStatus(d: DriverItem, nextStatus: 'online' | 'offline' | 'inactive' | 'suspended') {
+		actionInProgress = d.id;
+		try {
+			const res = await api.put(`/admin/fleet/drivers/${d.id}/status`, { status: nextStatus });
+			if (res.success) {
+				toast.success(`Rider status updated to ${statusLabel(nextStatus)}`);
+				await loadFleet(true);
+			} else {
+				toast.error(res.message || 'Failed to update rider status');
+			}
+		} catch (e: any) {
+			toast.error(e?.message || 'Failed to update rider status');
+		} finally {
+			actionInProgress = null;
+		}
+	}
 
 	let activeOrdersByDriver = $derived.by(() => {
 		const map = new Map<string, number>();
@@ -472,9 +495,18 @@
 										? 'bg-emerald-100 text-emerald-700'
 										: d.status === 'busy'
 											? 'bg-amber-100 text-amber-700'
-											: 'bg-muted text-muted-foreground'}>
+											: d.status === 'suspended'
+												? 'bg-rose-100 text-rose-700'
+												: d.status === 'inactive'
+													? 'bg-slate-200 text-slate-700'
+													: 'bg-muted text-muted-foreground'}>
 										{statusLabel(d.status)}
 									</Badge>
+									{#if d.address || d.postcode}
+										<div class="text-[10px] text-muted-foreground mt-0.5 truncate max-w-[160px]" title={[d.address, d.postcode].filter(Boolean).join(', ')}>
+											{[d.address, d.postcode].filter(Boolean).join(', ')}
+										</div>
+									{/if}
 								</Table.TableCell>
 								<Table.TableCell>
 									<div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-mono font-bold {activeCount > 0 ? 'bg-indigo-50 text-indigo-700 border border-indigo-200' : 'bg-muted text-muted-foreground border border-border'}">
@@ -501,38 +533,61 @@
 									{/if}
 								</Table.TableCell>
 								<Table.TableCell class="text-right">
-									<div class="flex items-center justify-end gap-1.5">
+									<div class="flex items-center justify-end gap-1 flex-wrap">
 										<Button
 											variant="outline"
 											size="sm"
-											class="h-8 px-2.5 rounded-xl text-xs font-bold border-emerald-300 text-emerald-700 bg-emerald-50/50 hover:bg-emerald-100 hover:border-emerald-400 cursor-pointer shadow-2xs"
-											onclick={() => handleReleaseDriver(d)}
+											class="h-8 px-2.5 rounded-xl text-xs font-bold border-indigo-200 text-indigo-700 bg-indigo-50/50 hover:bg-indigo-100 cursor-pointer shadow-2xs"
+											onclick={() => (editTarget = d)}
 											disabled={actionInProgress === d.id}
-											title={t('release_rider_set_online')}
+											title="Edit Rider Profile & Address"
 										>
-											<Sparkles class="w-3.5 h-3.5 mr-1 text-emerald-600 {actionInProgress === d.id ? 'animate-spin' : ''}" />
-											{t('release')}
+											<Pencil class="w-3.5 h-3.5 mr-1" />
+											Edit
 										</Button>
+										{#if d.status !== 'online'}
+											<Button
+												variant="outline"
+												size="sm"
+												class="h-8 px-2.5 rounded-xl text-xs font-bold border-emerald-300 text-emerald-700 bg-emerald-50/50 hover:bg-emerald-100 cursor-pointer shadow-2xs"
+												onclick={() => setDriverStatus(d, 'online')}
+												disabled={actionInProgress === d.id}
+												title="Set Active / Online"
+											>
+												<Radio class="w-3.5 h-3.5 mr-1 text-emerald-600" />
+												Active
+											</Button>
+										{/if}
+										{#if d.status !== 'inactive'}
+											<Button
+												variant="outline"
+												size="sm"
+												class="h-8 px-2 rounded-xl text-xs font-bold cursor-pointer shadow-2xs"
+												onclick={() => setDriverStatus(d, 'inactive')}
+												disabled={actionInProgress === d.id}
+												title="Set Temporarily Inactive"
+											>
+												<PauseCircle class="w-3.5 h-3.5 mr-1 text-slate-500" />
+												Inactive
+											</Button>
+										{/if}
+										{#if d.status !== 'suspended'}
+											<Button
+												variant="outline"
+												size="sm"
+												class="h-8 px-2 rounded-xl text-xs font-bold border-amber-200 text-amber-700 bg-amber-50/50 hover:bg-amber-100 cursor-pointer shadow-2xs"
+												onclick={() => setDriverStatus(d, 'suspended')}
+												disabled={actionInProgress === d.id}
+												title="Suspend Rider"
+											>
+												<Ban class="w-3.5 h-3.5 mr-1 text-amber-600" />
+												Suspend
+											</Button>
+										{/if}
 										<Button
 											variant="outline"
 											size="sm"
-											class="h-8 px-2.5 rounded-xl text-xs font-bold cursor-pointer shadow-2xs"
-											onclick={() => handleToggleStatus(d)}
-											disabled={actionInProgress === d.id}
-											title={d.status === 'offline' ? t('set_online') : t('set_offline')}
-										>
-											{#if d.status === 'offline'}
-												<Radio class="w-3.5 h-3.5 mr-1 text-emerald-500" />
-												{t('online')}
-											{:else}
-												<Power class="w-3.5 h-3.5 mr-1 text-muted-foreground" />
-												{t('offline')}
-											{/if}
-										</Button>
-										<Button
-											variant="outline"
-											size="sm"
-											class="h-8 px-2.5 rounded-xl text-xs font-bold border-rose-200 text-rose-700 bg-rose-50/50 hover:bg-rose-100 hover:border-rose-400 cursor-pointer shadow-2xs"
+											class="h-8 px-2 rounded-xl text-xs font-bold border-rose-200 text-rose-700 bg-rose-50/50 hover:bg-rose-100 hover:border-rose-400 cursor-pointer shadow-2xs"
 											onclick={() => openDeleteModal(d)}
 											disabled={actionInProgress === d.id || deletingRider}
 											title={t('ui_delete_rider')}
@@ -551,3 +606,4 @@
 </div>
 
 <DeleteRiderModal {deleteTarget} {deletingRider} {closeDeleteModal} {confirmDeleteRider} />
+<EditRiderModal driver={editTarget} onClose={() => (editTarget = null)} onSaved={() => loadFleet(true)} />

@@ -1,204 +1,259 @@
 <script lang="ts">
-	import { Search, Check, Square, CheckSquare, Minus } from 'lucide-svelte';
-
-	interface MenuItem {
-		key: string;
-		title: string;
-		children?: MenuItem[];
-	}
+	import { Search, Check, Lock } from 'lucide-svelte';
+	import { auth } from '$lib/stores/auth.svelte';
+	import {
+		ADMIN_PERMISSION_MODULES,
+		ADMIN_ROLE_PRESETS,
+		type AdminPermissionModule
+	} from '$lib/rbac/admin-permissions';
+	import { ALL_ACTIONS, hasPermission, type PermissionAction } from '$lib/rbac/matcher';
 
 	interface Props {
 		selected: string[];
 		onchange: (next: string[]) => void;
+		disabled?: boolean;
 	}
 
-	let { selected = $bindable([]), onchange }: Props = $props();
-
-	const TREE: MenuItem[] = [
-		{ key: 'dashboard.*', title: 'Dashboard & Analytics', children: [
-			{ key: 'dashboard.overview', title: 'Overview' },
-			{ key: 'dashboard.my_activity', title: 'My activity' },
-			{ key: 'dashboard.visitors', title: 'Visitor analytics' },
-			{ key: 'dashboard.bot_activity', title: 'Bot activity' }
-		]},
-		{ key: 'orders.*', title: 'Orders & Dispatch', children: [
-			{ key: 'orders.read',  title: 'View orders' },
-			{ key: 'orders.write', title: 'Update orders (status, refunds)' },
-			{ key: 'bookings.*',   title: 'All bookings (rides, parcel)' },
-			{ key: 'verticals.*',  title: 'Service verticals' },
-			{ key: 'dispatch.*',   title: 'Dispatch center' },
-			{ key: 'courier_hub.*',title: 'Courier hub' },
-			{ key: 'triggers.*',   title: 'Smart triggers' }
-		]},
-		{ key: 'catalog.*', title: 'Catalog & Stores', children: [
-			{ key: 'catalog.products.read',  title: 'View products' },
-			{ key: 'catalog.products.write', title: 'Edit products' },
-			{ key: 'catalog.categories.*',   title: 'Categories' },
-			{ key: 'stores.*',               title: 'Merchant stores' },
-			{ key: 'gallery.*',              title: 'Gallery' }
-		]},
-		{ key: 'marketing.*', title: 'Marketing', children: [
-			{ key: 'ads.*',           title: 'Ads manager' },
-			{ key: 'campaigns.*',     title: 'Campaigns & coupons' },
-			{ key: 'loyalty.*',       title: 'Loyalty & missions' },
-			{ key: 'subscriptions.*', title: 'Subscription boxes' },
-			{ key: 'reels.*',         title: 'Reels & creators' }
-		]},
-		{ key: 'users.*', title: 'Users & Support', children: [
-			{ key: 'users.read',          title: 'View customers' },
-			{ key: 'users.write',         title: 'Edit customers' },
-			{ key: 'support_tickets.*',   title: 'Support tickets' },
-			{ key: 'refund_claims.*',     title: 'Refund claims' },
-			{ key: 'kyc.*',               title: 'KYC verification' }
-		]},
-		{ key: 'admin.*', title: 'Admin & Security', children: [
-			{ key: 'admin.roles.*',     title: 'Roles & admins' },
-			{ key: 'admin.approvals.*', title: 'Approvals queue' },
-			{ key: 'admin.security.*',  title: 'IP blocklist / security' },
-			{ key: 'admin.audit.*',     title: 'Audit log (read-only)' }
-		]},
-		{ key: 'finance.*', title: 'Finance', children: [
-			{ key: 'finance.read',            title: 'View finance dashboards' },
-			{ key: 'finance.reconcile.*',     title: 'Reconciliation & backfill' },
-			{ key: 'finance.cash_deposits.*', title: 'Rider cash deposits' },
-			{ key: 'payments.read',           title: 'View payments' },
-			{ key: 'payments.write',          title: 'Issue refunds / adjustments' }
-		]},
-		{ key: 'settings.*', title: 'Settings', children: [
-			{ key: 'settings.courier.*',        title: 'Courier settings' },
-			{ key: 'settings.email.*',          title: 'Email / SMTP' },
-			{ key: 'settings.payments.*',       title: 'Payment gateways' },
-			{ key: 'settings.facebook_pixel.*', title: 'Facebook Pixel / CAPI' },
-			{ key: 'settings.blog_posts.*',     title: 'Blog & CMS' }
-		]}
-	];
-
-	const PRESETS: Record<string, { label: string; tokens: string[] }> = {
-		full:      { label: 'Full access (super admin)', tokens: ['*'] },
-		finance:   { label: 'Finance manager', tokens: ['dashboard.read','finance.*','payments.read','orders.read'] },
-		support:   { label: 'Customer support', tokens: ['dashboard.read','users.read','support_tickets.*','refund_claims.*','orders.read'] },
-		catalog:   { label: 'Catalog editor', tokens: ['dashboard.read','catalog.*','stores.read'] },
-		marketing: { label: 'Marketing manager', tokens: ['dashboard.read','marketing.*','campaigns.*','ads.*','loyalty.*'] },
-		ops:       { label: 'Dispatch / rider ops', tokens: ['dashboard.read','orders.*','dispatch.*','courier_hub.*','bookings.*'] },
-		readonly:  { label: 'Read-only analyst', tokens: ['dashboard.read','orders.read','catalog.products.read','users.read','payments.read'] }
-	};
+	let { selected = $bindable([]), onchange, disabled = false }: Props = $props();
 
 	let search = $state('');
 
-	function isChecked(key: string): boolean {
-		if (selected.includes('*')) return true;
-		if (selected.includes(key)) return true;
-		if (!key.endsWith('*')) {
-			const parent = key.split('.')[0] + '.*';
-			return selected.includes(parent);
-		}
-		return false;
-	}
+	const ACTION_LABELS: Record<PermissionAction, string> = {
+		view: 'View',
+		create: 'Create',
+		edit: 'Edit',
+		delete: 'Delete',
+		approve: 'Approve'
+	};
 
-	function childrenKeys(item: MenuItem): string[] {
-		return item.children?.map((c) => c.key) ?? [];
-	}
-
-	function groupState(item: MenuItem): 'all' | 'partial' | 'none' {
-		const kids = childrenKeys(item);
-		if (!kids.length) return isChecked(item.key) ? 'all' : 'none';
-		const checked = kids.filter(isChecked).length;
-		if (checked === 0) return 'none';
-		if (checked === kids.length) return 'all';
-		return 'partial';
-	}
-
-	function toggle(key: string, checked: boolean) {
-		let next = [...selected.filter((t) => t !== '*')];
-		if (checked) {
-			if (!next.includes(key)) next.push(key);
-		} else {
-			next = next.filter((t) => t !== key);
-		}
-		onchange(next);
-	}
-
-	function toggleGroup(item: MenuItem, state: 'all' | 'partial' | 'none') {
-		const kids = childrenKeys(item);
-		if (!kids.length) return;
-		let next = [...selected.filter((t) => t !== '*' && !kids.includes(t))];
-		if (state !== 'all') next.push(...kids);
-		onchange(next);
-	}
-
-	function applyPreset(tokens: string[]) { onchange([...tokens]); }
-	function clearAll() { onchange([]); }
-	function selectAll() { onchange(['*']); }
-
-	const summary = $derived.by(() => {
-		if (selected.includes('*')) return 'Full access (every menu)';
-		let g = 0;
-		for (const item of TREE) if (groupState(item) !== 'none') g++;
-		return `${selected.length} permissions · ${g} of ${TREE.length} menu groups`;
+	let visibleModules = $derived.by(() => {
+		const q = search.trim().toLowerCase();
+		if (!q) return ADMIN_PERMISSION_MODULES;
+		return ADMIN_PERMISSION_MODULES.filter(
+			(m) =>
+				m.label.toLowerCase().includes(q) ||
+				m.group.toLowerCase().includes(q) ||
+				m.key.toLowerCase().includes(q)
+		);
 	});
 
-	function matches(item: MenuItem): boolean {
-		if (!search.trim()) return true;
-		const s = search.toLowerCase();
-		if (item.title.toLowerCase().includes(s) || item.key.toLowerCase().includes(s)) return true;
-		return (item.children ?? []).some((c) => c.title.toLowerCase().includes(s) || c.key.toLowerCase().includes(s));
+	let groupedModules = $derived.by(() => {
+		const map = new Map<string, AdminPermissionModule[]>();
+		for (const mod of visibleModules) {
+			const list = map.get(mod.group) ?? [];
+			list.push(mod);
+			map.set(mod.group, list);
+		}
+		return Array.from(map.entries());
+	});
+
+	function canGrant(modKey: string, action: PermissionAction): boolean {
+		if (disabled) return false;
+		if (auth.isSuperUser) return true;
+		if (modKey === 'admin.roles') return false;
+		return auth.hasPermission(`${modKey}.${action}`);
+	}
+
+	function isChecked(modKey: string, action: PermissionAction): boolean {
+		return hasPermission(selected, `${modKey}.${action}`);
+	}
+
+	function toggleAction(mod: AdminPermissionModule, action: PermissionAction) {
+		if (!canGrant(mod.key, action)) return;
+		const key = `${mod.key}.${action}`;
+		const currentlyOn = isChecked(mod.key, action);
+
+		// Expand wildcard if present so toggling a single cell works cleanly
+		let next = selected.filter((p) => p !== '*' && p !== `${mod.key}.*`);
+		if (selected.includes('*')) {
+			for (const m of ADMIN_PERMISSION_MODULES) {
+				for (const a of m.actions) {
+					const k = `${m.key}.${a}`;
+					if (!next.includes(k)) next.push(k);
+				}
+			}
+		} else if (selected.includes(`${mod.key}.*`)) {
+			for (const a of mod.actions) {
+				const k = `${mod.key}.${a}`;
+				if (!next.includes(k)) next.push(k);
+			}
+		}
+
+		if (currentlyOn) {
+			next = next.filter((p) => p !== key);
+		} else {
+			if (!next.includes(key)) next.push(key);
+			// Auto-enable view when enabling create/edit/delete/approve
+			if (action !== 'view' && mod.actions.includes('view') && canGrant(mod.key, 'view')) {
+				if (!next.includes(`${mod.key}.view`)) next.push(`${mod.key}.view`);
+			}
+		}
+		const unique = Array.from(new Set(next));
+		selected = unique;
+		onchange(unique);
+	}
+
+	function toggleRowAll(mod: AdminPermissionModule) {
+		const grantable = mod.actions.filter((a) => canGrant(mod.key, a));
+		if (!grantable.length) return;
+		const allOn = grantable.every((a) => isChecked(mod.key, a));
+
+		let next = selected.filter(
+			(p) => p !== `${mod.key}.*` && !mod.actions.some((a) => p === `${mod.key}.${a}`)
+		);
+		if (selected.includes('*')) {
+			next = [];
+			for (const m of ADMIN_PERMISSION_MODULES) {
+				if (m.key === mod.key) continue;
+				for (const a of m.actions) next.push(`${m.key}.${a}`);
+			}
+		}
+		if (!allOn) {
+			for (const a of grantable) {
+				next.push(`${mod.key}.${a}`);
+			}
+		}
+		const unique = Array.from(new Set(next));
+		selected = unique;
+		onchange(unique);
+	}
+
+	function applyPreset(tokens: string[]) {
+		if (disabled) return;
+		let next: string[];
+		if (auth.isSuperUser) {
+			next = [...tokens];
+		} else {
+			// Filter preset tokens to only what the current admin is allowed to grant
+			next = [];
+			for (const m of ADMIN_PERMISSION_MODULES) {
+				if (m.key === 'admin.roles') continue;
+				for (const a of m.actions) {
+					const k = `${m.key}.${a}`;
+					if (hasPermission(tokens, k) && auth.hasPermission(k)) {
+						next.push(k);
+					}
+				}
+			}
+		}
+		selected = next;
+		onchange(next);
 	}
 </script>
 
 <div class="space-y-3">
-	<div>
-		<p class="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">Start from a template</p>
-		<div class="flex flex-wrap gap-1.5">
-			{#each Object.entries(PRESETS) as [k, p] (k)}
-				<button type="button" onclick={() => applyPreset(p.tokens)} class="px-2.5 py-1 rounded-lg text-[11px] font-bold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-emerald-50 dark:hover:bg-emerald-900/30 hover:border-emerald-300 cursor-pointer">{p.label}</button>
-			{/each}
-			<button type="button" onclick={clearAll} class="px-2.5 py-1 rounded-lg text-[11px] font-bold border border-slate-200 bg-slate-50 hover:bg-slate-100 cursor-pointer">None</button>
-			<button type="button" onclick={selectAll} class="px-2.5 py-1 rounded-lg text-[11px] font-bold border border-slate-200 bg-slate-50 hover:bg-slate-100 cursor-pointer">All</button>
-		</div>
-	</div>
-
-	<div class="relative">
-		<Search class="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
-		<input type="text" bind:value={search} placeholder="Search menu…" class="w-full pl-8 pr-3 py-2 text-xs rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500/40" />
-	</div>
-
-	<div class="max-h-[50vh] overflow-y-auto border border-slate-200 dark:border-slate-700 rounded-2xl divide-y divide-slate-100 dark:divide-slate-800">
-		{#each TREE as item (item.key)}
-			{@const state = groupState(item)}
-			{#if matches(item)}
-				<div class="p-2.5">
-					<button type="button" onclick={() => toggleGroup(item, state)} class="flex items-center gap-2 w-full text-left cursor-pointer">
-						{#if state === 'all'}
-							<CheckSquare class="w-4 h-4 text-emerald-600 shrink-0" />
-						{:else if state === 'partial'}
-							<span class="relative w-4 h-4 shrink-0">
-								<Square class="w-4 h-4 text-slate-400" />
-								<Minus class="absolute inset-0 w-4 h-4 text-emerald-600" />
-							</span>
-						{:else}
-							<Square class="w-4 h-4 text-slate-400 shrink-0" />
-						{/if}
-						<span class="font-bold text-sm text-slate-900 dark:text-white">{item.title}</span>
-						<code class="text-[10px] text-slate-400 font-mono">{item.key}</code>
-					</button>
-					<div class="ml-6 mt-1.5 space-y-1">
-						{#each item.children ?? [] as child (child.key)}
-							{#if !search.trim() || child.title.toLowerCase().includes(search.toLowerCase()) || item.title.toLowerCase().includes(search.toLowerCase())}
-								<label class="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-900/50 rounded px-1 py-0.5">
-									<input type="checkbox" checked={isChecked(child.key)} onchange={(e) => toggle(child.key, (e.currentTarget as HTMLInputElement).checked)} class="w-3.5 h-3.5 accent-emerald-600" />
-									<span>{child.title}</span>
-									<code class="text-[10px] text-slate-400 font-mono ml-auto">{child.key}</code>
-								</label>
-							{/if}
-						{/each}
-					</div>
-				</div>
+	<!-- Presets -->
+	<div class="flex flex-wrap items-center gap-1.5">
+		<span class="text-[11px] font-bold text-slate-500 mr-1">Presets:</span>
+		{#each ADMIN_ROLE_PRESETS as preset (preset.key)}
+			{#if preset.key !== 'super_admin' || auth.isSuperUser}
+				<button
+					type="button"
+					{disabled}
+					onclick={() => applyPreset(preset.tokens)}
+					title={preset.description}
+					class="cursor-pointer rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-slate-700 dark:text-slate-300 hover:border-indigo-400 hover:text-indigo-600 disabled:opacity-40"
+				>
+					{preset.label}
+				</button>
 			{/if}
 		{/each}
+		{#if selected.length > 0 && !disabled}
+			<button
+				type="button"
+				onclick={() => {
+					selected = [];
+					onchange([]);
+				}}
+				class="cursor-pointer rounded-lg px-2 py-1 text-[11px] font-semibold text-rose-600 hover:bg-rose-50"
+			>
+				Clear all
+			</button>
+		{/if}
 	</div>
 
-	<div class="flex items-center justify-between text-xs text-slate-600 dark:text-slate-400">
-		<span>{summary}</span>
-		<span class="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-bold"><Check class="w-3 h-3" /> Ready</span>
+	<!-- Search -->
+	<div class="relative">
+		<Search class="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
+		<input
+			type="text"
+			bind:value={search}
+			placeholder="Filter modules (e.g. orders, finance, catalog, settings)..."
+			class="w-full pl-8 pr-3 py-1.5 text-xs rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700"
+		/>
+	</div>
+
+	<!-- Module × Action Matrix -->
+	<div class="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 max-h-[380px] overflow-y-auto">
+		<table class="w-full text-left text-xs">
+			<thead class="sticky top-0 z-10 bg-slate-50 dark:bg-slate-900 text-[10px] font-bold uppercase tracking-wide text-slate-500 border-b border-slate-200 dark:border-slate-800">
+				<tr>
+					<th class="px-3 py-2">Admin Menu / Module</th>
+					{#each ALL_ACTIONS as act}
+						<th class="px-1.5 py-2 text-center w-14">{ACTION_LABELS[act]}</th>
+					{/each}
+					<th class="px-2.5 py-2 text-right w-14">Row</th>
+				</tr>
+			</thead>
+			<tbody class="divide-y divide-slate-100 dark:divide-slate-800 bg-white dark:bg-slate-950">
+				{#each groupedModules as [groupName, mods]}
+					<tr class="bg-slate-50/80 dark:bg-slate-900/60">
+						<td colspan={ALL_ACTIONS.length + 2} class="px-3 py-1 text-[10px] font-black uppercase tracking-wider text-slate-400">
+							{groupName}
+						</td>
+					</tr>
+					{#each mods as mod (mod.key)}
+						{@const rowAllOn = mod.actions
+							.filter((a) => canGrant(mod.key, a))
+							.every((a) => isChecked(mod.key, a))}
+						<tr class="hover:bg-slate-50/50 dark:hover:bg-slate-900/40">
+							<td class="px-3 py-2">
+								<p class="font-semibold text-slate-800 dark:text-slate-200">{mod.label}</p>
+								<code class="text-[10px] text-slate-400 font-mono">{mod.key}</code>
+							</td>
+							{#each ALL_ACTIONS as act}
+								<td class="px-1.5 py-2 text-center">
+									{#if mod.actions.includes(act)}
+										{@const checked = isChecked(mod.key, act)}
+										{@const allowed = canGrant(mod.key, act)}
+										<button
+											type="button"
+											disabled={!allowed}
+											onclick={() => toggleAction(mod, act)}
+											title={!allowed ? 'Requires higher privilege to grant' : `${mod.label}: ${act}`}
+											class="inline-flex h-5 w-5 items-center justify-center rounded-md border transition-colors {checked
+												? 'border-indigo-600 bg-indigo-600 text-white'
+												: 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-transparent hover:border-slate-400'} {!allowed
+												? 'opacity-40 cursor-not-allowed'
+												: 'cursor-pointer'}"
+										>
+											{#if !allowed}
+												<Lock class="h-3 w-3 text-slate-400" />
+											{:else}
+												<Check class="h-3 w-3" />
+											{/if}
+										</button>
+									{:else}
+										<span class="text-slate-300 dark:text-slate-700">—</span>
+									{/if}
+								</td>
+							{/each}
+							<td class="px-2.5 py-2 text-right">
+								<button
+									type="button"
+									disabled={disabled || (!auth.isSuperUser && mod.key === 'admin.roles')}
+									onclick={() => toggleRowAll(mod)}
+									class="cursor-pointer rounded px-1.5 py-0.5 text-[10px] font-bold transition-colors disabled:opacity-40 {rowAllOn
+										? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300'
+										: 'bg-slate-100 text-slate-500 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-400'}"
+								>
+									{rowAllOn ? 'Clear' : 'All'}
+								</button>
+							</td>
+						</tr>
+					{/each}
+				{/each}
+			</tbody>
+		</table>
 	</div>
 </div>

@@ -13,6 +13,11 @@ type DriverOnboardingApplication struct {
 	Phone           string     `gorm:"size:20;not null" json:"phone"`
 	CountryCode     string     `gorm:"size:2;default:'BD'" json:"country_code"`
 	CityID          *uuid.UUID `gorm:"type:uuid" json:"city_id,omitempty"`
+	Address         *string    `gorm:"type:text;column:address" json:"address,omitempty"`
+	Postcode        *string    `gorm:"size:32;column:postcode" json:"postcode,omitempty"`
+	BaseLat         *float64   `gorm:"column:base_lat" json:"base_lat,omitempty"`
+	BaseLng         *float64   `gorm:"column:base_lng" json:"base_lng,omitempty"`
+	BaseRadiusM     *int       `gorm:"column:base_radius_m" json:"base_radius_m,omitempty"`
 	VehicleType     *string    `gorm:"size:20" json:"vehicle_type,omitempty"`
 	VehicleNumber   *string    `gorm:"size:50" json:"vehicle_number,omitempty"`
 	LicenseNumber   *string    `gorm:"size:100" json:"license_number,omitempty"`

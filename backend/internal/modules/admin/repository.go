@@ -62,6 +62,7 @@ type AdminRepository interface {
 	SaveSetting(ctx context.Context, key, val, desc string) error
 	GetLiveDrivers(ctx context.Context) ([]models.Driver, error)
 	ReleaseDriver(ctx context.Context, driverID uuid.UUID) (*ReleaseDriverResult, error)
+	UpdateDriver(ctx context.Context, driverID uuid.UUID, req *AdminUpdateDriverInput) (*models.Driver, error)
 	UpdateDriverStatus(ctx context.Context, driverID uuid.UUID, status string) (*models.Driver, error)
 	DeleteDriver(ctx context.Context, driverID uuid.UUID) (string, error)
 	GetStores(ctx context.Context) ([]AdminStoreItem, error)
@@ -241,7 +242,7 @@ func (r *adminRepo) SaveSetting(ctx context.Context, key, val, desc string) erro
 
 func (r *adminRepo) GetLiveDrivers(ctx context.Context) ([]models.Driver, error) {
 	var drivers []models.Driver
-	err := r.db.WithContext(ctx).Preload("User").Where("deleted_at IS NULL").Find(&drivers).Error
+	err := r.db.WithContext(ctx).Preload("User").Preload("City").Preload("Zone").Where("deleted_at IS NULL").Find(&drivers).Error
 	return drivers, err
 }
 
@@ -328,8 +329,135 @@ func (r *adminRepo) UpdateDriverStatus(ctx context.Context, driverID uuid.UUID, 
 		return nil, err
 	}
 	var drv models.Driver
-	err := r.db.WithContext(ctx).Preload("User").Where("id = ?", driverID).First(&drv).Error
+	err := r.db.WithContext(ctx).Preload("User").Preload("City").Preload("Zone").Where("id = ?", driverID).First(&drv).Error
 	return &drv, err
+}
+
+func (r *adminRepo) UpdateDriver(ctx context.Context, driverID uuid.UUID, req *AdminUpdateDriverInput) (*models.Driver, error) {
+	var drv models.Driver
+	if err := r.db.WithContext(ctx).Preload("User").Where("id = ? AND deleted_at IS NULL", driverID).First(&drv).Error; err != nil {
+		return nil, err
+	}
+
+	now := time.Now().UTC()
+	driverUpdates := map[string]interface{}{"updated_at": now}
+	userUpdates := map[string]interface{}{}
+	appUpdates := map[string]interface{}{}
+
+	if req.FullName != nil && strings.TrimSpace(*req.FullName) != "" {
+		fn := strings.TrimSpace(*req.FullName)
+		userUpdates["full_name"] = fn
+		appUpdates["full_name"] = fn
+	}
+	if req.Phone != nil && strings.TrimSpace(*req.Phone) != "" {
+		ph := strings.TrimSpace(*req.Phone)
+		userUpdates["phone"] = ph
+		appUpdates["phone"] = ph
+	}
+	if req.Email != nil && strings.TrimSpace(*req.Email) != "" {
+		userUpdates["email"] = strings.TrimSpace(*req.Email)
+	}
+	if req.Address != nil {
+		addr := strings.TrimSpace(*req.Address)
+		driverUpdates["address"] = addr
+		appUpdates["address"] = addr
+		if req.BaseZoneName == nil && addr != "" {
+			driverUpdates["base_zone_name"] = addr
+		}
+	}
+	if req.Postcode != nil {
+		pc := strings.TrimSpace(strings.ToUpper(*req.Postcode))
+		driverUpdates["postcode"] = pc
+		appUpdates["postcode"] = pc
+	}
+	if req.BaseZoneName != nil {
+		driverUpdates["base_zone_name"] = strings.TrimSpace(*req.BaseZoneName)
+	}
+	if req.CityID != nil {
+		cstr := strings.TrimSpace(*req.CityID)
+		if cstr == "" {
+			driverUpdates["city_id"] = nil
+		} else if cid, err := uuid.Parse(cstr); err == nil {
+			driverUpdates["city_id"] = cid
+			appUpdates["city_id"] = cid
+		}
+	}
+	if req.ZoneID != nil {
+		zstr := strings.TrimSpace(*req.ZoneID)
+		if zstr == "" {
+			driverUpdates["zone_id"] = nil
+		} else if zid, err := uuid.Parse(zstr); err == nil {
+			driverUpdates["zone_id"] = zid
+		}
+	}
+	if req.BaseLat != nil && req.BaseLng != nil {
+		driverUpdates["base_lat"] = *req.BaseLat
+		driverUpdates["base_lng"] = *req.BaseLng
+		driverUpdates["base_zone_set_at"] = now
+		driverUpdates["current_location"] = gorm.Expr("ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography", *req.BaseLng, *req.BaseLat)
+		driverUpdates["last_location_update"] = now
+		appUpdates["base_lat"] = *req.BaseLat
+		appUpdates["base_lng"] = *req.BaseLng
+	}
+	if req.BaseRadiusM != nil && *req.BaseRadiusM > 0 {
+		driverUpdates["base_radius_m"] = *req.BaseRadiusM
+		appUpdates["base_radius_m"] = *req.BaseRadiusM
+	}
+	if req.VehicleType != nil && strings.TrimSpace(*req.VehicleType) != "" {
+		vt := strings.TrimSpace(*req.VehicleType)
+		driverUpdates["vehicle_type"] = vt
+		appUpdates["vehicle_type"] = vt
+	}
+	if req.VehicleNumber != nil {
+		vn := strings.TrimSpace(*req.VehicleNumber)
+		driverUpdates["vehicle_number"] = vn
+		appUpdates["vehicle_number"] = vn
+	}
+	if req.LicenseNumber != nil {
+		ln := strings.TrimSpace(*req.LicenseNumber)
+		driverUpdates["license_number"] = ln
+		appUpdates["license_number"] = ln
+	}
+	if req.NIDNumber != nil {
+		nid := strings.TrimSpace(*req.NIDNumber)
+		driverUpdates["nid_number"] = nid
+		appUpdates["nid_number"] = nid
+	}
+	if req.Status != nil && *req.Status != "" {
+		driverUpdates["status"] = *req.Status
+		if *req.Status == "online" {
+			driverUpdates["is_verified"] = true
+		}
+	}
+	if req.IsVerified != nil {
+		driverUpdates["is_verified"] = *req.IsVerified
+	}
+
+	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Model(&models.Driver{}).Where("id = ?", driverID).Updates(driverUpdates).Error; err != nil {
+			return err
+		}
+		if len(userUpdates) > 0 && drv.UserID != uuid.Nil {
+			userUpdates["updated_at"] = now
+			if err := tx.Table("users").Where("id = ?", drv.UserID).Updates(userUpdates).Error; err != nil {
+				return err
+			}
+		}
+		if len(appUpdates) > 0 && drv.UserID != uuid.Nil {
+			appUpdates["updated_at"] = now
+			_ = tx.Table("driver_onboarding_applications").Where("user_id = ?", drv.UserID).Updates(appUpdates).Error
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	var updated models.Driver
+	if err := r.db.WithContext(ctx).Preload("User").Preload("City").Preload("Zone").Where("id = ?", driverID).First(&updated).Error; err != nil {
+		return nil, err
+	}
+	return &updated, nil
 }
 
 // DeleteDriver soft-deletes a rider account (deleted_at, like DeleteStore for merchants) and

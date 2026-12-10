@@ -24,85 +24,86 @@ func (h *AdminHandler) RegisterExtendedRoutes(r chi.Router, authMiddleware func(
 			})
 		})
 
-		r.Get("/commission-rules", h.GetCommissionRules)
-		r.Get("/commission-rules/targets", h.GetCommissionTargets)
-		r.Post("/commission-rules/simulate", h.SimulateCommission)
-		r.Post("/commission-rules", h.CreateCommissionRule)
-		r.Put("/commission-rules/{id}", h.UpdateCommissionRule)
-		r.Delete("/commission-rules/{id}", h.DeleteCommissionRule)
+		r.With(h.requirePerm("merchants.view")).Get("/commission-rules", h.GetCommissionRules)
+		r.With(h.requirePerm("merchants.view")).Get("/commission-rules/targets", h.GetCommissionTargets)
+		r.With(h.requirePerm("merchants.view")).Post("/commission-rules/simulate", h.SimulateCommission)
+		r.With(h.requirePerm("merchants.create")).Post("/commission-rules", h.CreateCommissionRule)
+		r.With(h.requirePerm("merchants.edit")).Put("/commission-rules/{id}", h.UpdateCommissionRule)
+		r.With(h.requirePerm("merchants.delete")).Delete("/commission-rules/{id}", h.DeleteCommissionRule)
 
 		h.RegisterAdminUserRoutes(r)
-		r.Get("/roles", h.GetAdminRoles)
-		r.Post("/roles", h.CreateAdminRole)
-		r.Put("/roles/{id}", h.UpdateAdminRole)
-		r.Delete("/roles/{id}", h.DeleteAdminRole)
-		r.Get("/user-roles", h.GetAllUserRoles)
-		r.Post("/user-roles", h.AssignRole)
-		r.Delete("/user-roles/{userID}/{roleID}", h.RevokeRole)
+		r.With(h.requirePerm("admin.roles.view")).Get("/roles", h.GetAdminRoles)
+		r.With(h.requirePerm("admin.roles.view")).Get("/roles/{id}", h.GetAdminRoleByID)
+		r.With(h.requirePerm("admin.roles.create")).Post("/roles", h.CreateAdminRole)
+		r.With(h.requirePerm("admin.roles.edit")).Put("/roles/{id}", h.UpdateAdminRole)
+		r.With(h.requirePerm("admin.roles.delete")).Delete("/roles/{id}", h.DeleteAdminRole)
+		r.With(h.requirePerm("admin.roles.view")).Get("/user-roles", h.GetAllUserRoles)
+		r.With(h.requirePerm("admin.roles.edit")).Post("/user-roles", h.AssignRole)
+		r.With(h.requirePerm("admin.roles.edit")).Delete("/user-roles/{userID}/{roleID}", h.RevokeRole)
 
-		r.Get("/approvals", h.GetApprovalRequests)
-		r.Post("/approvals", h.CreateApprovalRequest)
-		r.Post("/approvals/{id}/vote", h.VoteApproval)
+		r.With(h.requirePerm("approvals.view")).Get("/approvals", h.GetApprovalRequests)
+		r.With(h.requirePerm("approvals.create")).Post("/approvals", h.CreateApprovalRequest)
+		r.With(h.requirePerm("approvals.approve")).Post("/approvals/{id}/vote", h.VoteApproval)
 
-		r.Get("/surge-zones", h.GetSurgeZones)
-		r.Post("/surge-zones", h.CreateSurgeZone)
-		r.Put("/surge-zones/{id}", h.UpdateSurgeZone)
-		r.Delete("/surge-zones/{id}", h.DeleteSurgeZone)
+		r.With(h.requirePerm("analytics.view")).Get("/surge-zones", h.GetSurgeZones)
+		r.With(h.requirePerm("analytics.create")).Post("/surge-zones", h.CreateSurgeZone)
+		r.With(h.requirePerm("analytics.edit")).Put("/surge-zones/{id}", h.UpdateSurgeZone)
+		r.With(h.requirePerm("analytics.delete")).Delete("/surge-zones/{id}", h.DeleteSurgeZone)
 
-		r.Get("/pricing-configs", h.GetPricingConfigs)
-		r.Post("/pricing-configs", h.CreatePricingConfig)
-		r.Put("/pricing-configs/{id}", h.UpdatePricingConfig)
-		r.Delete("/pricing-configs/{id}", h.DeletePricingConfig)
+		r.With(h.requirePerm("analytics.view")).Get("/pricing-configs", h.GetPricingConfigs)
+		r.With(h.requirePerm("analytics.create")).Post("/pricing-configs", h.CreatePricingConfig)
+		r.With(h.requirePerm("analytics.edit")).Put("/pricing-configs/{id}", h.UpdatePricingConfig)
+		r.With(h.requirePerm("analytics.delete")).Delete("/pricing-configs/{id}", h.DeletePricingConfig)
 
-		r.Get("/refund-claims", h.GetRefundClaims)
-		r.Put("/refund-claims/{id}/review", h.ReviewRefund)
+		r.With(h.requirePerm("refunds.view")).Get("/refund-claims", h.GetRefundClaims)
+		r.With(h.requirePerm("refunds.approve")).Put("/refund-claims/{id}/review", h.ReviewRefund)
 
-		r.Get("/support-tickets", h.GetSupportTickets)
-		r.Get("/support-tickets/{id}", h.GetSupportTicketByID)
-		r.Put("/support-tickets/{id}", h.UpdateSupportTicket)
-		r.Post("/support-tickets/{id}/reply", h.ReplyToTicket)
+		r.With(h.requirePerm("support.view")).Get("/support-tickets", h.GetSupportTickets)
+		r.With(h.requirePerm("support.view")).Get("/support-tickets/{id}", h.GetSupportTicketByID)
+		r.With(h.requirePerm("support.edit")).Put("/support-tickets/{id}", h.UpdateSupportTicket)
+		r.With(h.requirePerm("support.edit")).Post("/support-tickets/{id}/reply", h.ReplyToTicket)
 
-		r.Get("/campaigns", h.GetCampaigns)
-		r.Post("/campaigns", h.CreateCampaign)
-		r.Put("/campaigns/{id}", h.UpdateCampaign)
-		r.Delete("/campaigns/{id}", h.DeleteCampaign)
+		r.With(h.requirePerm("promotions.view")).Get("/campaigns", h.GetCampaigns)
+		r.With(h.requirePerm("promotions.create")).Post("/campaigns", h.CreateCampaign)
+		r.With(h.requirePerm("promotions.edit")).Put("/campaigns/{id}", h.UpdateCampaign)
+		r.With(h.requirePerm("promotions.delete")).Delete("/campaigns/{id}", h.DeleteCampaign)
 
-		r.Get("/anomaly-alerts", h.GetAnomalyAlerts)
-		r.Put("/anomaly-alerts/{id}/acknowledge", h.AcknowledgeAlert)
+		r.With(h.requirePerm("analytics.view")).Get("/anomaly-alerts", h.GetAnomalyAlerts)
+		r.With(h.requirePerm("analytics.edit")).Put("/anomaly-alerts/{id}/acknowledge", h.AcknowledgeAlert)
 
 		h.RegisterFeatureFlagRoutes(r)
 		h.RegisterBusinessTypeRoutes(r)
 		h.RegisterChangeRequestRoutes(r)
 
-		r.Get("/profitability", h.GetProfitability)
-		r.Get("/merchant-applications", h.GetMerchantApplications)
-		r.Patch("/merchant-applications/{id}", h.UpdateMerchantApplication)
-		r.Put("/merchant-applications/{id}", h.UpdateMerchantApplication)
-		r.Get("/merchant-applications/{id}/history", h.GetMerchantApplicationHistory)
-		r.Post("/merchant-applications/{id}/review", h.ReviewMerchantApplication)
+		r.With(h.requirePerm("analytics.view")).Get("/profitability", h.GetProfitability)
+		r.With(h.requirePerm("merchants.view")).Get("/merchant-applications", h.GetMerchantApplications)
+		r.With(h.requirePerm("merchants.edit")).Patch("/merchant-applications/{id}", h.UpdateMerchantApplication)
+		r.With(h.requirePerm("merchants.edit")).Put("/merchant-applications/{id}", h.UpdateMerchantApplication)
+		r.With(h.requirePerm("merchants.view")).Get("/merchant-applications/{id}/history", h.GetMerchantApplicationHistory)
+		r.With(h.requirePerm("merchants.approve")).Post("/merchant-applications/{id}/review", h.ReviewMerchantApplication)
 
 		// Meta Ads Manager (3-Level Facebook Model)
-		r.Get("/ads/overview", h.GetAdsOverview)
-		r.Get("/ads/campaigns", h.ListAdCampaigns)
-		r.Get("/ads/campaigns/{id}", h.GetAdCampaign)
-		r.Post("/ads/campaigns", h.CreateAdCampaign)
-		r.Put("/ads/campaigns/{id}", h.UpdateAdCampaign)
-		r.Put("/ads/campaigns/{id}/status", h.UpdateAdCampaignStatus)
-		r.Delete("/ads/campaigns/{id}", h.DeleteAdCampaign)
+		r.With(h.requirePerm("promotions.view")).Get("/ads/overview", h.GetAdsOverview)
+		r.With(h.requirePerm("promotions.view")).Get("/ads/campaigns", h.ListAdCampaigns)
+		r.With(h.requirePerm("promotions.view")).Get("/ads/campaigns/{id}", h.GetAdCampaign)
+		r.With(h.requirePerm("promotions.create")).Post("/ads/campaigns", h.CreateAdCampaign)
+		r.With(h.requirePerm("promotions.edit")).Put("/ads/campaigns/{id}", h.UpdateAdCampaign)
+		r.With(h.requirePerm("promotions.edit")).Put("/ads/campaigns/{id}/status", h.UpdateAdCampaignStatus)
+		r.With(h.requirePerm("promotions.delete")).Delete("/ads/campaigns/{id}", h.DeleteAdCampaign)
 
-		r.Get("/ads/ad-sets", h.ListAdSets)
-		r.Get("/ads/ad-sets/{id}", h.GetAdSet)
-		r.Post("/ads/ad-sets", h.CreateAdSet)
-		r.Put("/ads/ad-sets/{id}", h.UpdateAdSet)
-		r.Put("/ads/ad-sets/{id}/status", h.UpdateAdSetStatus)
-		r.Delete("/ads/ad-sets/{id}", h.DeleteAdSet)
+		r.With(h.requirePerm("promotions.view")).Get("/ads/ad-sets", h.ListAdSets)
+		r.With(h.requirePerm("promotions.view")).Get("/ads/ad-sets/{id}", h.GetAdSet)
+		r.With(h.requirePerm("promotions.create")).Post("/ads/ad-sets", h.CreateAdSet)
+		r.With(h.requirePerm("promotions.edit")).Put("/ads/ad-sets/{id}", h.UpdateAdSet)
+		r.With(h.requirePerm("promotions.edit")).Put("/ads/ad-sets/{id}/status", h.UpdateAdSetStatus)
+		r.With(h.requirePerm("promotions.delete")).Delete("/ads/ad-sets/{id}", h.DeleteAdSet)
 
-		r.Get("/ads/creatives", h.ListAds)
-		r.Get("/ads/creatives/{id}", h.GetAd)
-		r.Post("/ads/creatives", h.CreateAd)
-		r.Put("/ads/creatives/{id}", h.UpdateAd)
-		r.Put("/ads/creatives/{id}/status", h.UpdateAdStatus)
-		r.Delete("/ads/creatives/{id}", h.DeleteAd)
+		r.With(h.requirePerm("promotions.view")).Get("/ads/creatives", h.ListAds)
+		r.With(h.requirePerm("promotions.view")).Get("/ads/creatives/{id}", h.GetAd)
+		r.With(h.requirePerm("promotions.create")).Post("/ads/creatives", h.CreateAd)
+		r.With(h.requirePerm("promotions.edit")).Put("/ads/creatives/{id}", h.UpdateAd)
+		r.With(h.requirePerm("promotions.edit")).Put("/ads/creatives/{id}/status", h.UpdateAdStatus)
+		r.With(h.requirePerm("promotions.delete")).Delete("/ads/creatives/{id}", h.DeleteAd)
 	})
 }
 
@@ -217,10 +218,29 @@ func (h *AdminHandler) GetAdminRoles(w http.ResponseWriter, r *http.Request) {
 	response.Success(w, http.StatusOK, "Admin roles retrieved", roles)
 }
 
+func (h *AdminHandler) GetAdminRoleByID(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "invalid id")
+		return
+	}
+	role, err := h.service.GetAdminRoleByID(r.Context(), id)
+	if err != nil {
+		response.Error(w, http.StatusNotFound, "admin role not found")
+		return
+	}
+	response.Success(w, http.StatusOK, "Admin role retrieved", role)
+}
+
 func (h *AdminHandler) CreateAdminRole(w http.ResponseWriter, r *http.Request) {
 	var req CreateRoleRequest
 	if err := validator.DecodeAndValidate(r.Body, &req); err != nil {
 		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	actor := middleware.GetAdminAccess(r)
+	if err := h.validateAdminPrivilegeEscalation(r.Context(), actor, "admin", nil, req.Permissions); err != nil {
+		response.Error(w, http.StatusForbidden, err.Error())
 		return
 	}
 	role, err := h.service.CreateAdminRole(r.Context(), &req)
@@ -228,6 +248,9 @@ func (h *AdminHandler) CreateAdminRole(w http.ResponseWriter, r *http.Request) {
 		response.Error(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	_ = writeAudit(h.db(), middleware.GetUserID(r), "admin.role.create", "admin_role", &role.ID, map[string]any{
+		"name": role.Name, "permissions": req.Permissions,
+	})
 	response.Success(w, http.StatusCreated, "Admin role created", role)
 }
 
@@ -242,10 +265,22 @@ func (h *AdminHandler) UpdateAdminRole(w http.ResponseWriter, r *http.Request) {
 		response.Error(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	actor := middleware.GetAdminAccess(r)
+	if err := h.validateAdminPrivilegeEscalation(r.Context(), actor, "admin", nil, req.Permissions); err != nil {
+		response.Error(w, http.StatusForbidden, err.Error())
+		return
+	}
 	if err := h.service.UpdateAdminRole(r.Context(), id, &req); err != nil {
+		if errors.Is(err, ErrSystemRoleImmutable) {
+			response.Error(w, http.StatusForbidden, err.Error())
+			return
+		}
 		response.Error(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	_ = writeAudit(h.db(), middleware.GetUserID(r), "admin.role.update", "admin_role", &id, map[string]any{
+		"display_name": req.DisplayName, "permissions": req.Permissions,
+	})
 	response.Success(w, http.StatusOK, "Admin role updated", map[string]string{"status": "updated"})
 }
 
@@ -256,9 +291,14 @@ func (h *AdminHandler) DeleteAdminRole(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.service.DeleteAdminRole(r.Context(), id); err != nil {
+		if errors.Is(err, ErrSystemRoleImmutable) {
+			response.Error(w, http.StatusForbidden, err.Error())
+			return
+		}
 		response.Error(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	_ = writeAudit(h.db(), middleware.GetUserID(r), "admin.role.delete", "admin_role", &id, nil)
 	response.Success(w, http.StatusOK, "Admin role deleted", map[string]string{"status": "deleted"})
 }
 
@@ -276,6 +316,13 @@ func (h *AdminHandler) AssignRole(w http.ResponseWriter, r *http.Request) {
 	if err := validator.DecodeAndValidate(r.Body, &req); err != nil {
 		response.Error(w, http.StatusBadRequest, err.Error())
 		return
+	}
+	actor := middleware.GetAdminAccess(r)
+	if rid, err := uuid.Parse(req.RoleID); err == nil {
+		if err := h.validateAdminPrivilegeEscalation(r.Context(), actor, "admin", []uuid.UUID{rid}, nil); err != nil {
+			response.Error(w, http.StatusForbidden, err.Error())
+			return
+		}
 	}
 	userID := middleware.GetUserID(r)
 	if err := h.service.AssignRole(r.Context(), &req, userID); err != nil {

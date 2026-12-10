@@ -40,22 +40,19 @@
 		loading = true;
 		notFound = false;
 		try {
-			const res = await api.get<any[]>('/restaurants/my/staff');
-			if (res.success && Array.isArray(res.data)) {
-				const member = res.data.find((m) => String(m.id) === String(staffId));
-				if (member) {
-					initial = {
-						user_id: member.user_id ?? '',
-						displayName: member.user?.full_name || member.user?.name || 'Staff Member',
-						email: member.user?.email ?? '',
-						phone: member.user?.phone ?? '',
-						role: member.role || 'staff',
-						permissions: parsePermissions(member.permissions),
-						is_active: member.is_active ?? true
-					};
-				} else {
-					notFound = true;
-				}
+			const res = await api.get<any>(`/restaurants/my/staff/${staffId}`);
+			const member = res.success && res.data ? res.data : null;
+			if (member) {
+				initial = {
+					user_id: member.user_id ?? '',
+					displayName: member.user?.full_name || member.user?.name || 'Staff Member',
+					email: member.user?.email ?? member.invited_email ?? '',
+					phone: member.user?.phone ?? member.invited_phone ?? '',
+					role: member.role || 'staff',
+					permissions: parsePermissions(member.permissions),
+					is_active: member.is_active ?? true,
+					status: member.status || (member.is_active ? 'active' : 'suspended')
+				};
 			} else {
 				notFound = true;
 			}
@@ -74,7 +71,8 @@
 			const res = await api.put(`/restaurants/my/staff/${staffId}`, {
 				role: payload.role,
 				permissions: payload.permissions,
-				is_active: payload.is_active
+				is_active: payload.is_active,
+				status: payload.status
 			});
 			if (res.success) {
 				toast.success('Staff member updated successfully.');

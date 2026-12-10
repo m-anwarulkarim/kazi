@@ -493,6 +493,30 @@ func (s *logisticsService) AdminUpdateOnboardingApplication(ctx context.Context,
 			driverUpdates["city_id"] = cid
 		}
 	}
+	if addr := strings.TrimSpace(req.Address); addr != "" && addr != riderPtrStr(app.Address) {
+		track("address", riderPtrStr(app.Address), addr)
+		updates["address"] = addr
+		driverUpdates["address"] = addr
+		driverUpdates["base_zone_name"] = addr
+	}
+	if pc := strings.TrimSpace(strings.ToUpper(req.Postcode)); pc != "" && pc != riderPtrStr(app.Postcode) {
+		track("postcode", riderPtrStr(app.Postcode), pc)
+		updates["postcode"] = pc
+		driverUpdates["postcode"] = pc
+	}
+	if req.BaseLat != nil && req.BaseLng != nil {
+		updates["base_lat"] = *req.BaseLat
+		updates["base_lng"] = *req.BaseLng
+		driverUpdates["base_lat"] = *req.BaseLat
+		driverUpdates["base_lng"] = *req.BaseLng
+		driverUpdates["base_zone_set_at"] = now
+		driverUpdates["current_location"] = gorm.Expr("ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography", *req.BaseLng, *req.BaseLat)
+		driverUpdates["last_location_update"] = now
+	}
+	if req.BaseRadiusM != nil && *req.BaseRadiusM > 0 {
+		updates["base_radius_m"] = *req.BaseRadiusM
+		driverUpdates["base_radius_m"] = *req.BaseRadiusM
+	}
 
 	if err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := tx.Model(&models.DriverOnboardingApplication{}).Where("id = ?", appID).Updates(updates).Error; err != nil {

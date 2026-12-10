@@ -180,6 +180,7 @@ export function getMerchantMainNavItems(
 			title: t('ui_dine_in_table_qr'),
 			href: '/merchant/reservations',
 			icon: CalendarCheck,
+			feature: 'reservations',
 			badge: 'QR',
 			badgeType: 'ai'
 		},
@@ -187,6 +188,7 @@ export function getMerchantMainNavItems(
 			title: t('ui_live_floor'),
 			href: '/merchant/floor-live',
 			icon: MonitorPlay,
+			feature: 'floor_live',
 			badge: t('ui_live'),
 			badgeType: 'live',
 			isLive: true
@@ -195,18 +197,21 @@ export function getMerchantMainNavItems(
 			title: t('ui_floor_plan_tables'),
 			href: '/merchant/floor-plan',
 			icon: LayoutGrid,
+			feature: 'floor_plan',
 			badge: 'NEW',
 			badgeType: 'default'
 		},
 		{
 			title: t('ui_returns_refunds'),
 			href: '/merchant/returns',
-			icon: ArrowLeftRight
+			icon: ArrowLeftRight,
+			feature: 'returns'
 		},
 		{
 			title: t('ui_boxes_allergens'),
 			href: '/merchant/subscriptions',
 			icon: Package,
+			feature: 'subscriptions',
 			badge: 'NEW',
 			badgeType: 'bonus'
 		},
@@ -216,6 +221,7 @@ export function getMerchantMainNavItems(
 			title: t('ui_reels_live'),
 			href: '/merchant/reels',
 			icon: Video,
+			feature: 'reels',
 			badge: 'LIVE',
 			badgeType: 'live',
 			isLive: true,
@@ -233,6 +239,7 @@ export function getMerchantMainNavItems(
 			title: t('ui_ai_pricing_waste'),
 			href: '/merchant/pricing-ai',
 			icon: Sparkles,
+			feature: 'pricing_ai',
 			badge: 'AI',
 			badgeType: 'ai'
 		},
@@ -262,6 +269,7 @@ export function getMerchantMainNavItems(
 			title: t('video_academy'),
 			href: '/merchant/tutorials',
 			icon: Video,
+			feature: 'tutorials',
 			badge: t('new'),
 			badgeType: 'bonus'
 		},
@@ -307,6 +315,7 @@ export function getMerchantMainNavItems(
 			title: t('ui_global_shipping'),
 			href: '/merchant/global-shipping',
 			icon: Globe,
+			feature: 'global_shipping',
 			badge: 'NEW',
 			badgeType: 'bonus'
 		},
@@ -410,6 +419,7 @@ export function getMerchantMainNavItems(
 			title: isBn ? e.titleBn : e.titleEn,
 			href: e.href,
 			icon: e.icon,
+			feature: e.href === '/merchant/prescription-vault' ? ('prescription_vault' as const) : undefined,
 			badge: e.badge,
 			badgeType: e.badgeType
 		})),
@@ -419,6 +429,7 @@ export function getMerchantMainNavItems(
 						title: t('ui_prescription_report_vault'),
 						href: '/merchant/prescription-vault',
 						icon: ClipboardCheck,
+						feature: 'prescription_vault' as const,
 						badge: 'RX',
 						badgeType: 'ai' as const
 					}

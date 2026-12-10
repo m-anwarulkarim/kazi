@@ -884,7 +884,27 @@ type ReleaseDriverResult struct {
 }
 
 type UpdateDriverStatusInput struct {
-	Status string `json:"status" validate:"required,oneof=online offline busy"`
+	Status string `json:"status" validate:"required,oneof=online offline busy active inactive suspended"`
+}
+
+type AdminUpdateDriverInput struct {
+	FullName      *string  `json:"full_name,omitempty"`
+	Phone         *string  `json:"phone,omitempty"`
+	Email         *string  `json:"email,omitempty"`
+	Address       *string  `json:"address,omitempty"`
+	Postcode      *string  `json:"postcode,omitempty"`
+	CityID        *string  `json:"city_id,omitempty"`
+	ZoneID        *string  `json:"zone_id,omitempty"`
+	BaseLat       *float64 `json:"base_lat,omitempty"`
+	BaseLng       *float64 `json:"base_lng,omitempty"`
+	BaseRadiusM   *int     `json:"base_radius_m,omitempty"`
+	BaseZoneName  *string  `json:"base_zone_name,omitempty"`
+	VehicleType   *string  `json:"vehicle_type,omitempty"`
+	VehicleNumber *string  `json:"vehicle_number,omitempty"`
+	LicenseNumber *string  `json:"license_number,omitempty"`
+	NIDNumber     *string  `json:"nid_number,omitempty"`
+	Status        *string  `json:"status,omitempty"`
+	IsVerified    *bool    `json:"is_verified,omitempty"`
 }
 
 // ── Leaderboard ─────────────────────────────────────────────────────

@@ -2,88 +2,203 @@
 	import { onMount } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import { api } from '$lib/api';
+	import { auth } from '$lib/stores/auth.svelte';
 	import { normalizePhone, looksLikeEmail, passwordStrength } from '$lib/auth/phone';
-	import { X, Check, ArrowRight, ArrowLeft, Copy, Mail, User, KeyRound, Shield, ShieldCheck, Eye, EyeOff } from 'lucide-svelte';
+	import {
+		X, Check, Copy, Globe2, Shield, Crown, Eye, EyeOff, Lock
+	} from 'lucide-svelte';
 	import MenuAccessPicker from './MenuAccessPicker.svelte';
 
-	interface AdminRole { id: string; name: string; display_name: string; permissions: string[] }
+	export interface AdminRoleOption {
+		id: string;
+		name: string;
+		display_name: string;
+		permissions: string[];
+	}
+
+	export interface EditableAdminUser {
+		id: string;
+		full_name: string;
+		email: string;
+		phone: string;
+		role: string;
+		status: string;
+		role_id?: string | null;
+		role_ids?: string[];
+		direct_permissions?: string[];
+		denied_permissions?: string[];
+		scoped_country_ids?: string[];
+		is_global_scope?: boolean;
+	}
+
+	interface CountryOption {
+		id: string;
+		code: string;
+		name: string;
+	}
 
 	interface Props {
 		open: boolean;
-		roles: AdminRole[];
+		roles: AdminRoleOption[];
+		editTarget?: EditableAdminUser | null;
 		onclose: () => void;
-		oncreated: () => void;
+		onsaved: () => void;
 	}
 
-	let { open, roles, onclose, oncreated }: Props = $props();
+	let { open, roles, editTarget = null, onclose, onsaved }: Props = $props();
 
-	let step = $state(1);
+	let isEdit = $derived(Boolean(editTarget));
+	let isSelf = $derived(Boolean(editTarget && auth.user?.id === editTarget.id));
+
 	let submitting = $state(false);
 	let revealPassword = $state(false);
+	let countries = $state<CountryOption[]>([]);
 
 	// Form state
 	let fullName = $state('');
 	let email = $state('');
 	let phone = $state('');
-	let userRole = $state<'admin' | 'manager' | 'support' | 'finance' | 'catalog_editor' | 'super_admin'>('admin');
-	let inviteMode = $state<'set_now' | 'generate' | 'magic_link'>('generate');
+	let userRole = $state<'admin' | 'super_admin'>('admin');
+	let status = $state<'active' | 'suspended'>('active');
+	let inviteMode = $state<'set_now' | 'generate'>('generate');
 	let password = $state('');
 	let forceChange = $state(true);
-	let selectedRoleId = $state<string>('');
-	let menuPermissions = $state<string[]>([]);
+	let selectedRoleIds = $state<string[]>([]);
+	let directPermissions = $state<string[]>([]);
+	let isGlobalScope = $state(true);
+	let scopedCountryIds = $state<string[]>([]);
 
-	// Result
-	let result = $state<{ email: string; password?: string; invite_mode: string } | null>(null);
+	// Created result
+	let result = $state<{ email: string; password?: string } | null>(null);
 
-	function reset() {
-		step = 1; submitting = false; revealPassword = false;
-		fullName = ''; email = ''; phone = '';
-		userRole = 'admin'; inviteMode = 'generate'; password = '';
-		forceChange = true; selectedRoleId = ''; menuPermissions = [];
+	onMount(async () => {
+		try {
+			const res = await api.get<CountryOption[]>('/admin/countries');
+			if (res.success && Array.isArray(res.data)) {
+				countries = res.data;
+			}
+		} catch {
+			// Optional country list
+		}
+	});
+
+	$effect(() => {
+		if (!open) return;
 		result = null;
+		submitting = false;
+		revealPassword = false;
+		if (editTarget) {
+			fullName = editTarget.full_name ?? '';
+			email = editTarget.email ?? '';
+			phone = editTarget.phone ?? '';
+			userRole = editTarget.role === 'super_admin' ? 'super_admin' : 'admin';
+			status = editTarget.status === 'suspended' ? 'suspended' : 'active';
+			selectedRoleIds = Array.isArray(editTarget.role_ids) && editTarget.role_ids.length
+				? [...editTarget.role_ids]
+				: editTarget.role_id
+					? [editTarget.role_id]
+					: [];
+			directPermissions = Array.isArray(editTarget.direct_permissions)
+				? [...editTarget.direct_permissions]
+				: [];
+			scopedCountryIds = Array.isArray(editTarget.scoped_country_ids)
+				? [...editTarget.scoped_country_ids]
+				: [];
+			isGlobalScope = editTarget.role === 'super_admin' || (editTarget.is_global_scope ?? scopedCountryIds.length === 0);
+		} else {
+			fullName = '';
+			email = '';
+			phone = '';
+			userRole = 'admin';
+			status = 'active';
+			inviteMode = 'generate';
+			password = '';
+			forceChange = true;
+			selectedRoleIds = [];
+			directPermissions = [];
+			isGlobalScope = true;
+			scopedCountryIds = [];
+		}
+	});
+
+	function toggleRole(rid: string) {
+		if (selectedRoleIds.includes(rid)) {
+			selectedRoleIds = selectedRoleIds.filter((id) => id !== rid);
+		} else {
+			selectedRoleIds = [...selectedRoleIds, rid];
+		}
 	}
 
-	$effect(() => { if (!open) setTimeout(reset, 300); });
-
-	const step1Valid = $derived(fullName.trim().length >= 2 && looksLikeEmail(email) && normalizePhone(phone) !== null);
-	const step2Valid = $derived(inviteMode !== 'set_now' || (password.length >= 8 && passwordStrength(password) >= 2));
-	const step3Valid = $derived(selectedRoleId !== '' || menuPermissions.length > 0);
-
-	function next() {
-		if (step === 1 && !step1Valid) return toast.error('Please fill name, valid email and phone');
-		if (step === 2 && !step2Valid) return toast.error('Password must be at least 8 chars with mixed casing / digits');
-		if (step === 3 && !step3Valid) return toast.error('Pick a role template OR at least one menu permission');
-		step += 1;
+	function toggleCountry(cid: string) {
+		if (scopedCountryIds.includes(cid)) {
+			scopedCountryIds = scopedCountryIds.filter((id) => id !== cid);
+		} else {
+			scopedCountryIds = [...scopedCountryIds, cid];
+		}
 	}
-	function prev() { if (step > 1) step -= 1; }
 
 	async function submit() {
+		if (fullName.trim().length < 2) return toast.error('Full name is required');
+		if (!isEdit) {
+			if (!looksLikeEmail(email)) return toast.error('Valid email is required');
+			if (normalizePhone(phone) === null) return toast.error('Valid phone number is required');
+			if (inviteMode === 'set_now' && (password.length < 8 || passwordStrength(password) < 2)) {
+				return toast.error('Password must be at least 8 characters with mixed casing or numbers');
+			}
+		}
+		if (userRole !== 'super_admin' && selectedRoleIds.length === 0 && directPermissions.length === 0) {
+			return toast.error('Assign at least one RBAC role or granular menu permission');
+		}
+		if (userRole !== 'super_admin' && !isGlobalScope && scopedCountryIds.length === 0) {
+			return toast.error('Select at least one country or switch to Global Scope');
+		}
+
 		submitting = true;
 		try {
-			const payload: Record<string, unknown> = {
-				full_name: fullName.trim(),
-				email: email.trim().toLowerCase(),
-				phone: normalizePhone(phone) ?? phone.trim(),
-				role: userRole,
-				invite_mode: inviteMode,
-				force_change_on_first_login: forceChange
-			};
-			if (inviteMode === 'set_now') payload.password = password;
-			if (selectedRoleId) payload.role_id = selectedRoleId;
-			if (menuPermissions.length) payload.menu_permissions = menuPermissions;
+			if (isEdit && editTarget) {
+				const res = await api.put(`/admin/admins/${editTarget.id}`, {
+					full_name: fullName.trim(),
+					role: userRole,
+					status,
+					role_ids: userRole === 'super_admin' ? [] : selectedRoleIds,
+					direct_permissions: userRole === 'super_admin' ? ['*'] : directPermissions,
+					is_global_scope: userRole === 'super_admin' ? true : isGlobalScope,
+					scoped_country_ids: userRole === 'super_admin' || isGlobalScope ? [] : scopedCountryIds
+				});
+				if (!res.success) {
+					toast.error(res.error || res.message || 'Could not update admin');
+					return;
+				}
+				toast.success('Admin access updated');
+				onsaved();
+				onclose();
+			} else {
+				const payload: Record<string, unknown> = {
+					full_name: fullName.trim(),
+					email: email.trim().toLowerCase(),
+					phone: normalizePhone(phone) ?? phone.trim(),
+					role: userRole,
+					invite_mode: inviteMode,
+					force_change_on_first_login: forceChange,
+					role_ids: userRole === 'super_admin' ? [] : selectedRoleIds,
+					direct_permissions: userRole === 'super_admin' ? ['*'] : directPermissions,
+					is_global_scope: userRole === 'super_admin' ? true : isGlobalScope,
+					scoped_country_ids: userRole === 'super_admin' || isGlobalScope ? [] : scopedCountryIds
+				};
+				if (inviteMode === 'set_now') payload.password = password;
 
-			const res = await api.post<{ email: string; temporary_password?: string; invite_mode: string }>('/admin/admins', payload);
-			if (!res.success || !res.data) {
-				toast.error(res.error || res.message || 'Could not create admin');
-				return;
+				const res = await api.post<{ email: string; temporary_password?: string }>('/admin/admins', payload);
+				if (!res.success || !res.data) {
+					toast.error(res.error || res.message || 'Could not create admin');
+					return;
+				}
+				result = {
+					email: res.data.email,
+					password: res.data.temporary_password ?? (inviteMode === 'set_now' ? password : undefined)
+				};
+				toast.success('Admin account created');
+				onsaved();
 			}
-			result = {
-				email: res.data.email,
-				password: res.data.temporary_password ?? (inviteMode === 'set_now' ? password : undefined),
-				invite_mode: res.data.invite_mode
-			};
-			step = 5;
-			oncreated();
 		} catch (e) {
 			toast.error(e instanceof Error ? e.message : 'Request failed');
 		} finally {
@@ -93,213 +208,240 @@
 
 	async function copyCreds() {
 		if (!result) return;
-		const text = `KAZI admin login\nEmail: ${result.email}\nTemporary password: ${result.password ?? '(user will set via invite)'}\n`;
-		try {
-			await navigator.clipboard.writeText(text);
-			toast.success('Credentials copied to clipboard');
-		} catch { toast.error('Could not copy to clipboard'); }
-	}
-
-	const STEPS = [
-		{ n: 1, label: 'Identity',    icon: User },
-		{ n: 2, label: 'Credentials', icon: KeyRound },
-		{ n: 3, label: 'Menu access', icon: Shield },
-		{ n: 4, label: 'Review',      icon: ShieldCheck }
-	];
-
-	function pwStrengthLabel(s: number): string {
-		return ['Too short', 'Weak', 'Fair', 'Strong', 'Very strong'][s] ?? '';
-	}
-	function pwStrengthColor(s: number): string {
-		return ['bg-red-500','bg-orange-500','bg-amber-500','bg-emerald-500','bg-emerald-600'][s] ?? 'bg-slate-300';
+		const text = `Kazi Admin Login\nEmail: ${result.email}${result.password ? `\nTemporary Password: ${result.password}` : ''}`;
+		await navigator.clipboard.writeText(text);
+		toast.success('Credentials copied to clipboard');
 	}
 </script>
 
 {#if open}
-	<!-- Backdrop -->
-	<button
-		type="button"
-		aria-label="Close drawer"
-		onclick={onclose}
-		class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-40 animate-in fade-in duration-200"
-	></button>
-
-	<!-- Drawer -->
-	<aside
-		class="fixed right-0 top-0 bottom-0 w-full sm:w-[560px] bg-white dark:bg-slate-950 border-l border-slate-200 dark:border-slate-800 shadow-2xl z-50 flex flex-col animate-in slide-in-from-right duration-200"
-		aria-label="Create admin wizard"
-	>
-		<!-- Header -->
-		<header class="flex items-center justify-between p-4 border-b border-slate-200 dark:border-slate-800 shrink-0">
-			<div>
-				<h2 class="text-base font-black text-slate-900 dark:text-white">Invite a new admin</h2>
-				<p class="text-[11px] text-slate-500">Set credentials and the menus they can access.</p>
-			</div>
-			<button type="button" onclick={onclose} aria-label="Close" class="w-8 h-8 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center cursor-pointer">
-				<X class="w-4 h-4" />
-			</button>
-		</header>
-
-		<!-- Stepper -->
-		{#if step <= 4}
-			<nav class="flex items-center gap-1 px-4 py-3 border-b border-slate-200 dark:border-slate-800 shrink-0" aria-label="Progress">
-				{#each STEPS as s}
-					<div class={['flex items-center gap-1.5 px-2 py-1 rounded-lg text-[11px] font-bold', step === s.n ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300' : step > s.n ? 'text-emerald-600' : 'text-slate-400'].join(' ')}>
-						{#if step > s.n}<Check class="w-3 h-3" />{:else}<span>{s.n}</span>{/if}
-						<span class="hidden sm:inline">{s.label}</span>
-					</div>
-					{#if s.n < 4}<span class="flex-1 h-px bg-slate-200 dark:bg-slate-800"></span>{/if}
-				{/each}
-			</nav>
-		{/if}
-
-		<!-- Body -->
-		<div class="flex-1 overflow-y-auto p-4 space-y-4">
-			{#if step === 1}
-				<div class="space-y-3">
-					<label class="block">
-						<span class="text-xs font-bold text-slate-700 dark:text-slate-300">Full name</span>
-						<input type="text" bind:value={fullName} placeholder="Rakib Hasan" class="mt-1 w-full px-3 py-2 text-sm rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500/40" />
-					</label>
-					<label class="block">
-						<span class="text-xs font-bold text-slate-700 dark:text-slate-300">Work email</span>
-						<input type="email" bind:value={email} placeholder="rakib@kazi.com" class="mt-1 w-full px-3 py-2 text-sm rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500/40" />
-						{#if email && !looksLikeEmail(email)}<p class="text-[11px] text-red-600 mt-1">Enter a valid email address</p>{/if}
-					</label>
-					<label class="block">
-						<span class="text-xs font-bold text-slate-700 dark:text-slate-300">Mobile number</span>
-						<input type="tel" bind:value={phone} placeholder="+1 202 555 0123 / +44 7123 456789 / 01712345678" class="mt-1 w-full px-3 py-2 text-sm rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500/40" />
-					</label>
-					<label class="block">
-						<span class="text-xs font-bold text-slate-700 dark:text-slate-300">Account tier</span>
-						<select bind:value={userRole} class="mt-1 w-full px-3 py-2 text-sm rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
-							<option value="admin">Admin</option>
-							<option value="manager">Manager</option>
-							<option value="support">Support</option>
-							<option value="finance">Finance</option>
-							<option value="catalog_editor">Catalog editor</option>
-							<option value="super_admin">Super admin (owner-level)</option>
-						</select>
-					</label>
+	<div class="fixed inset-0 z-50 flex justify-end bg-slate-950/50 backdrop-blur-xs">
+		<div class="relative w-full max-w-2xl bg-white dark:bg-slate-950 h-full overflow-y-auto shadow-2xl border-l border-slate-200 dark:border-slate-800 flex flex-col">
+			<!-- Header -->
+			<div class="sticky top-0 z-20 flex items-center justify-between px-6 py-4 bg-white/95 dark:bg-slate-950/95 backdrop-blur border-b border-slate-200 dark:border-slate-800">
+				<div>
+					<h2 class="text-base font-black text-slate-900 dark:text-white">
+						{isEdit ? `Edit Admin — ${editTarget?.full_name}` : 'Add Admin / Sub-Admin'}
+					</h2>
+					<p class="text-xs text-slate-500">
+						{isEdit
+							? 'Modify admin tier, RBAC roles, granular menu permissions, and country scope.'
+							: 'Create a peer Super Admin or a scoped Admin Staff member with granular permissions.'}
+					</p>
 				</div>
-			{:else if step === 2}
-				<div class="space-y-3">
-					<div class="grid grid-cols-1 gap-2">
-						{#each [['generate','Auto-generate','System creates a strong password and shows it once'],['set_now','Set now','You type a specific password below'],['magic_link','Email invite link (coming soon)','Send a 7-day link so the user picks their own']] as opt (opt[0])}
-							<label class={['flex items-start gap-3 p-3 rounded-2xl border cursor-pointer', inviteMode === opt[0] ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/30' : 'border-slate-200 dark:border-slate-700 hover:border-slate-300'].join(' ')}>
-								<input type="radio" bind:group={inviteMode} value={opt[0]} class="mt-0.5 accent-emerald-600" />
-								<div>
-									<p class="font-bold text-sm text-slate-900 dark:text-white">{opt[1]}</p>
-									<p class="text-[11px] text-slate-500">{opt[2]}</p>
-								</div>
-							</label>
-						{/each}
+				<button type="button" onclick={onclose} class="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">
+					<X class="w-4 h-4" />
+				</button>
+			</div>
+
+			<div class="flex-1 p-6 space-y-6">
+				{#if result}
+					<div class="rounded-2xl border border-emerald-200 bg-emerald-50/60 dark:bg-emerald-950/30 p-5 space-y-3">
+						<div class="flex items-center gap-2 text-emerald-700 dark:text-emerald-400 font-black text-sm">
+							<Check class="w-5 h-5" /> Admin Account Ready
+						</div>
+						<p class="text-xs text-slate-600 dark:text-slate-300">
+							Share these credentials securely. The password is shown only once.
+						</p>
+						<div class="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-3.5 font-mono text-xs space-y-1">
+							<div><span class="text-slate-400">Email:</span> {result.email}</div>
+							{#if result.password}
+								<div><span class="text-slate-400">Password:</span> {result.password}</div>
+							{/if}
+						</div>
+						<div class="flex items-center gap-2 pt-2">
+							<button type="button" onclick={copyCreds} class="cursor-pointer inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold">
+								<Copy class="w-3.5 h-3.5" /> Copy Credentials
+							</button>
+							<button type="button" onclick={onclose} class="cursor-pointer px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold">
+								Done
+							</button>
+						</div>
 					</div>
-					{#if inviteMode === 'set_now'}
-						<label class="block">
-							<span class="text-xs font-bold text-slate-700 dark:text-slate-300">Password</span>
-							<div class="relative mt-1">
-								<input type={revealPassword ? 'text' : 'password'} bind:value={password} placeholder="At least 8 characters" class="w-full px-3 py-2 pr-10 text-sm rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500/40" />
-								<button type="button" onclick={() => (revealPassword = !revealPassword)} class="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer" aria-label="Toggle password visibility">
-									{#if revealPassword}<EyeOff class="w-4 h-4" />{:else}<Eye class="w-4 h-4" />{/if}
+				{:else}
+					<!-- 1. Identity -->
+					<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+						<div class="sm:col-span-2">
+							<label for="adm-name" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Full Name</label>
+							<input id="adm-name" type="text" bind:value={fullName} placeholder="e.g. Sarah Rahman" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900" />
+						</div>
+						<div>
+							<label for="adm-email" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Email</label>
+							<input id="adm-email" type="email" bind:value={email} disabled={isEdit} placeholder="sarah@kazi.com" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 disabled:opacity-60" />
+						</div>
+						<div>
+							<label for="adm-phone" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Phone</label>
+							<input id="adm-phone" type="text" bind:value={phone} disabled={isEdit} placeholder="+8801712345678" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 disabled:opacity-60" />
+						</div>
+					</div>
+
+					<!-- 2. Password (create mode only) -->
+					{#if !isEdit}
+						<div class="rounded-xl border border-slate-200 dark:border-slate-800 p-4 space-y-3">
+							<p class="text-xs font-bold text-slate-700 dark:text-slate-300">Password Setup</p>
+							<div class="flex gap-2">
+								<button type="button" onclick={() => (inviteMode = 'generate')} class="cursor-pointer flex-1 py-2 px-3 rounded-xl border text-xs font-bold {inviteMode === 'generate' ? 'border-indigo-600 bg-indigo-50 text-indigo-700' : 'border-slate-200 text-slate-600'}">
+									Auto-generate Strong Password
+								</button>
+								<button type="button" onclick={() => (inviteMode = 'set_now')} class="cursor-pointer flex-1 py-2 px-3 rounded-xl border text-xs font-bold {inviteMode === 'set_now' ? 'border-indigo-600 bg-indigo-50 text-indigo-700' : 'border-slate-200 text-slate-600'}">
+									Set Password Manually
 								</button>
 							</div>
-							{#if password.length > 0}
-								<div class="mt-1.5 flex items-center gap-2">
-									<div class="flex-1 h-1.5 rounded-full bg-slate-200 overflow-hidden">
-										<div class={['h-full transition-all', pwStrengthColor(passwordStrength(password))].join(' ')} style="width: {(passwordStrength(password)+1) * 20}%"></div>
-									</div>
-									<span class="text-[11px] font-bold text-slate-600 dark:text-slate-400">{pwStrengthLabel(passwordStrength(password))}</span>
+							{#if inviteMode === 'set_now'}
+								<div class="relative">
+									<input type={revealPassword ? 'text' : 'password'} bind:value={password} placeholder="Min 8 characters, mixed case & numbers" class="w-full px-3 py-2 pr-9 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900" />
+									<button type="button" onclick={() => (revealPassword = !revealPassword)} class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 cursor-pointer">
+										{#if revealPassword}<EyeOff class="w-4 h-4" />{:else}<Eye class="w-4 h-4" />{/if}
+									</button>
 								</div>
 							{/if}
-						</label>
-					{/if}
-					<label class="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
-						<input type="checkbox" bind:checked={forceChange} class="accent-emerald-600" />
-						<span>Force password change on first login</span>
-					</label>
-				</div>
-			{:else if step === 3}
-				<div class="space-y-3">
-					<div>
-						<p class="text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">RBAC role (optional — gives this admin everything in the role)</p>
-						<select bind:value={selectedRoleId} class="w-full px-3 py-2 text-sm rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
-							<option value="">— none, use menu checkboxes below —</option>
-							{#each roles as r (r.id)}<option value={r.id}>{r.display_name}</option>{/each}
-						</select>
-					</div>
-					<div>
-						<p class="text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">Menu access</p>
-						<MenuAccessPicker bind:selected={menuPermissions} onchange={(n) => (menuPermissions = n)} />
-					</div>
-				</div>
-			{:else if step === 4}
-				<div class="space-y-3 text-sm">
-					<div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-						<p class="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1">Identity</p>
-						<p class="font-bold text-slate-900 dark:text-white">{fullName}</p>
-						<p class="text-xs text-slate-600 dark:text-slate-400">{email} · {phone}</p>
-						<p class="text-[11px] text-slate-500 mt-1">Account tier: <span class="font-bold">{userRole}</span></p>
-					</div>
-					<div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-						<p class="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1">Credentials</p>
-						<p class="text-xs text-slate-600 dark:text-slate-400">
-							{#if inviteMode === 'set_now'}Password set by you{:else if inviteMode === 'generate'}System-generated (shown once on next screen){:else}Email invite link{/if}
-						</p>
-						<p class="text-[11px] text-slate-500 mt-1">{forceChange ? 'Must change password on first login' : 'May keep the initial password'}</p>
-					</div>
-					<div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
-						<p class="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1">Access</p>
-						{#if selectedRoleId}
-							<p class="text-xs text-slate-600 dark:text-slate-400">RBAC role: <span class="font-bold">{roles.find((r) => r.id === selectedRoleId)?.display_name}</span></p>
-						{/if}
-						<p class="text-xs text-slate-600 dark:text-slate-400">
-							{#if menuPermissions.includes('*')}Full menu access{:else}{menuPermissions.length} menu permissions{/if}
-						</p>
-					</div>
-				</div>
-			{:else if step === 5 && result}
-				<div class="space-y-3">
-					<div class="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800">
-						<div class="flex items-center gap-2 text-emerald-700 dark:text-emerald-300">
-							<Check class="w-5 h-5" />
-							<p class="font-bold">Admin created successfully</p>
+							<label class="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-400 cursor-pointer">
+								<input type="checkbox" bind:checked={forceChange} class="rounded" />
+								Require password change on first login
+							</label>
 						</div>
-						<p class="text-xs text-emerald-800 dark:text-emerald-200 mt-1">
-							{result.password ? 'Share these credentials with the new admin securely. This is the only time the password is shown.' : 'An invite link will be sent (feature in rollout).'}
-						</p>
+					{/if}
+
+					<!-- 3. Admin Tier & Status -->
+					<div class="rounded-xl border border-slate-200 dark:border-slate-800 p-4 space-y-3">
+						<p class="text-xs font-bold text-slate-700 dark:text-slate-300">Account Tier</p>
+						<div class="grid grid-cols-2 gap-2.5">
+							<button
+								type="button"
+								disabled={isSelf}
+								onclick={() => (userRole = 'admin')}
+								class="cursor-pointer rounded-xl border p-3 text-left transition-all disabled:opacity-50 {userRole === 'admin'
+									? 'border-indigo-600 bg-indigo-50/70 dark:bg-indigo-950/40'
+									: 'border-slate-200 dark:border-slate-700'}"
+							>
+								<div class="flex items-center gap-1.5 text-xs font-black text-slate-900 dark:text-white">
+									<Shield class="w-4 h-4 text-indigo-600" /> Admin Staff / Sub-Admin
+								</div>
+								<p class="text-[11px] text-slate-500 mt-0.5">Controlled by RBAC roles, menu matrix & country scope.</p>
+							</button>
+
+							<button
+								type="button"
+								disabled={!auth.isSuperUser || isSelf}
+								onclick={() => (userRole = 'super_admin')}
+								title={!auth.isSuperUser ? 'Only a Super Admin can assign Super Admin tier' : ''}
+								class="rounded-xl border p-3 text-left transition-all {!auth.isSuperUser || isSelf ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'} {userRole === 'super_admin'
+									? 'border-amber-500 bg-amber-50/70 dark:bg-amber-950/30'
+									: 'border-slate-200 dark:border-slate-700'}"
+							>
+								<div class="flex items-center gap-1.5 text-xs font-black text-slate-900 dark:text-white">
+									{#if !auth.isSuperUser}<Lock class="w-3.5 h-3.5 text-slate-400" />{:else}<Crown class="w-4 h-4 text-amber-500" />{/if}
+									Super Admin
+								</div>
+								<p class="text-[11px] text-slate-500 mt-0.5">Unrestricted global access including RBAC management.</p>
+							</button>
+						</div>
+
+						{#if isEdit && !isSelf}
+							<div class="flex items-center gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+								<span class="text-xs font-bold text-slate-600">Status:</span>
+								{#each (['active', 'suspended'] as const) as st}
+									<button
+										type="button"
+										onclick={() => (status = st)}
+										class="cursor-pointer rounded-lg px-3 py-1 text-xs font-bold border {status === st
+											? st === 'active'
+												? 'border-emerald-500 bg-emerald-50 text-emerald-700'
+												: 'border-rose-500 bg-rose-50 text-rose-700'
+											: 'border-slate-200 text-slate-500'}"
+									>
+										{st === 'active' ? 'Active' : 'Suspended'}
+									</button>
+								{/each}
+							</div>
+						{/if}
 					</div>
-					<div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 font-mono text-xs space-y-1.5">
-						<div><span class="text-slate-500">Email:</span> <span class="font-bold">{result.email}</span></div>
-						{#if result.password}<div><span class="text-slate-500">Password:</span> <span class="font-bold">{result.password}</span></div>{/if}
-					</div>
-					<div class="flex gap-2">
-						<button type="button" onclick={copyCreds} class="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs cursor-pointer"><Copy class="w-3.5 h-3.5" /> Copy credentials</button>
-						<button type="button" class="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-bold text-xs text-slate-600 opacity-60" title="Email delivery coming soon"><Mail class="w-3.5 h-3.5" /> Email</button>
-					</div>
+
+					{#if userRole !== 'super_admin'}
+						<!-- 4. Country Scope -->
+						<div class="rounded-xl border border-slate-200 dark:border-slate-800 p-4 space-y-3">
+							<div class="flex items-center justify-between">
+								<div class="flex items-center gap-1.5">
+									<Globe2 class="w-4 h-4 text-sky-600" />
+									<p class="text-xs font-bold text-slate-700 dark:text-slate-300">Country Scope</p>
+								</div>
+								<label class="flex items-center gap-1.5 text-xs font-semibold text-slate-600 cursor-pointer">
+									<input type="checkbox" bind:checked={isGlobalScope} class="rounded" />
+									Global (All Countries)
+								</label>
+							</div>
+							{#if !isGlobalScope}
+								<div class="flex flex-wrap gap-1.5">
+									{#each countries as c (c.id)}
+										{@const active = scopedCountryIds.includes(c.id)}
+										<button
+											type="button"
+											onclick={() => toggleCountry(c.id)}
+											class="cursor-pointer rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors {active
+												? 'border-sky-600 bg-sky-50 text-sky-700'
+												: 'border-slate-200 text-slate-600 hover:bg-slate-50'}"
+										>
+											{c.name} ({c.code})
+										</button>
+									{/each}
+									{#if countries.length === 0}
+										<p class="text-[11px] text-slate-400">No countries loaded.</p>
+									{/if}
+								</div>
+							{/if}
+						</div>
+
+						<!-- 5. Assign RBAC Role Templates -->
+						<div class="rounded-xl border border-slate-200 dark:border-slate-800 p-4 space-y-2.5">
+							<p class="text-xs font-bold text-slate-700 dark:text-slate-300">Assigned Role Templates (Optional)</p>
+							<div class="flex flex-wrap gap-1.5">
+								{#each roles.filter((r) => r.name !== 'super_admin') as r (r.id)}
+									{@const active = selectedRoleIds.includes(r.id)}
+									<button
+										type="button"
+										onclick={() => toggleRole(r.id)}
+										class="cursor-pointer rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors {active
+											? 'border-emerald-600 bg-emerald-50 text-emerald-700'
+											: 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50'}"
+									>
+										{r.display_name}
+									</button>
+								{/each}
+							</div>
+						</div>
+
+						<!-- 6. Granular Menu & Action Permission Matrix -->
+						<div class="rounded-xl border border-slate-200 dark:border-slate-800 p-4 space-y-2.5">
+							<p class="text-xs font-bold text-slate-700 dark:text-slate-300">
+								Custom Menu & Action Permissions
+							</p>
+							<p class="text-[11px] text-slate-500">
+								Union with any assigned role template above. Only permissions checked here (or in assigned roles) will appear in their Admin sidebar and be allowed by the API.
+							</p>
+							<MenuAccessPicker
+								bind:selected={directPermissions}
+								onchange={(next) => (directPermissions = next)}
+							/>
+						</div>
+					{/if}
+				{/if}
+			</div>
+
+			{#if !result}
+				<div class="sticky bottom-0 z-20 flex items-center justify-end gap-2 px-6 py-3.5 bg-white dark:bg-slate-950 border-t border-slate-200 dark:border-slate-800">
+					<button type="button" onclick={onclose} class="cursor-pointer px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold">
+						Cancel
+					</button>
+					<button
+						type="button"
+						disabled={submitting}
+						onclick={submit}
+						class="cursor-pointer px-5 py-2 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-bold disabled:opacity-50"
+					>
+						{submitting ? 'Saving…' : isEdit ? 'Save Changes' : 'Create Admin'}
+					</button>
 				</div>
 			{/if}
 		</div>
-
-		<!-- Footer -->
-		<footer class="flex items-center justify-between gap-2 p-3 border-t border-slate-200 dark:border-slate-800 shrink-0 bg-slate-50 dark:bg-slate-950">
-			{#if step <= 4}
-				<button type="button" onclick={prev} disabled={step === 1} class="inline-flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer">
-					<ArrowLeft class="w-3.5 h-3.5" /> Back
-				</button>
-				{#if step < 4}
-					<button type="button" onclick={next} class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs cursor-pointer">
-						Next <ArrowRight class="w-3.5 h-3.5" />
-					</button>
-				{:else}
-					<button type="button" onclick={submit} disabled={submitting} class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs cursor-pointer disabled:opacity-60">
-						{submitting ? 'Creating…' : 'Create admin'} <Check class="w-3.5 h-3.5" />
-					</button>
-				{/if}
-			{:else}
-				<span></span>
-				<button type="button" onclick={onclose} class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs cursor-pointer">Done</button>
-			{/if}
-		</footer>
-	</aside>
+	</div>
 {/if}

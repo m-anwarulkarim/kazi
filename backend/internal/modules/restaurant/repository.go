@@ -71,8 +71,9 @@ type RestaurantRepository interface {
 	// Staff
 	AddStaff(ctx context.Context, staff *models.MerchantStaff) error
 	GetStaffByMerchant(ctx context.Context, merchantID uuid.UUID) ([]models.MerchantStaff, error)
-	UpdateStaff(ctx context.Context, staffID uuid.UUID, updates map[string]interface{}) error
-	RemoveStaff(ctx context.Context, staffID uuid.UUID) error
+	GetStaffByID(ctx context.Context, merchantID, staffID uuid.UUID) (*models.MerchantStaff, error)
+	UpdateStaff(ctx context.Context, merchantID, staffID uuid.UUID, updates map[string]interface{}) (int64, error)
+	RemoveStaff(ctx context.Context, merchantID, staffID uuid.UUID) (int64, error)
 
 	// Promotions
 	CreatePromotion(ctx context.Context, promo *models.MerchantPromotion) error

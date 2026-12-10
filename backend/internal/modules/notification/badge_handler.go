@@ -50,11 +50,19 @@ func (h *BadgeHandler) GetBadgeCounts(w http.ResponseWriter, r *http.Request) {
 		counts, err = h.svc.GetAdminCounts(r.Context())
 
 	case "merchant":
-		// Resolve the merchant row that belongs to this user.
+		// Resolve the merchant row that belongs to this user (owner or active staff).
 		var merchantRow struct{ ID uuid.UUID }
 		if dbErr := h.svc.db.WithContext(r.Context()).
-			Raw(`SELECT id FROM merchants WHERE user_id = ? AND deleted_at IS NULL LIMIT 1`, userID).
+			Raw(`SELECT id FROM merchants WHERE user_id = ? AND deleted_at IS NULL ORDER BY created_at ASC LIMIT 1`, userID).
 			Scan(&merchantRow).Error; dbErr != nil || merchantRow.ID == uuid.Nil {
+			_ = h.svc.db.WithContext(r.Context()).
+				Raw(`SELECT ms.merchant_id AS id FROM merchant_staff ms
+				     JOIN merchants m ON m.id = ms.merchant_id AND m.deleted_at IS NULL
+				     WHERE ms.user_id = ? AND ms.is_active = true AND COALESCE(ms.status, 'active') = 'active'
+				     ORDER BY ms.created_at ASC LIMIT 1`, userID).
+				Scan(&merchantRow)
+		}
+		if merchantRow.ID == uuid.Nil {
 			// Merchant row not found — return empty counts (user may still be setting up).
 			response.Success(w, http.StatusOK, "Badge counts", BadgeCounts{})
 			return

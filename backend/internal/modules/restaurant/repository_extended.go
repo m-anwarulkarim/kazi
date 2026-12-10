@@ -1168,13 +1168,30 @@ func (r *restaurantRepository) GetStaffByMerchant(ctx context.Context, merchantI
 	return staff, err
 }
 
-func (r *restaurantRepository) UpdateStaff(ctx context.Context, staffID uuid.UUID, updates map[string]interface{}) error {
-	updates["updated_at"] = time.Now().UTC()
-	return r.db.WithContext(ctx).Model(&models.MerchantStaff{}).Where("id = ?", staffID).Updates(updates).Error
+func (r *restaurantRepository) GetStaffByID(ctx context.Context, merchantID, staffID uuid.UUID) (*models.MerchantStaff, error) {
+	var staff models.MerchantStaff
+	err := r.db.WithContext(ctx).Preload("User").
+		Where("id = ? AND merchant_id = ?", staffID, merchantID).
+		First(&staff).Error
+	if err != nil {
+		return nil, err
+	}
+	return &staff, nil
 }
 
-func (r *restaurantRepository) RemoveStaff(ctx context.Context, staffID uuid.UUID) error {
-	return r.db.WithContext(ctx).Delete(&models.MerchantStaff{}, "id = ?", staffID).Error
+func (r *restaurantRepository) UpdateStaff(ctx context.Context, merchantID, staffID uuid.UUID, updates map[string]interface{}) (int64, error) {
+	updates["updated_at"] = time.Now().UTC()
+	res := r.db.WithContext(ctx).Model(&models.MerchantStaff{}).
+		Where("id = ? AND merchant_id = ?", staffID, merchantID).
+		Updates(updates)
+	return res.RowsAffected, res.Error
+}
+
+func (r *restaurantRepository) RemoveStaff(ctx context.Context, merchantID, staffID uuid.UUID) (int64, error) {
+	res := r.db.WithContext(ctx).
+		Where("id = ? AND merchant_id = ?", staffID, merchantID).
+		Delete(&models.MerchantStaff{})
+	return res.RowsAffected, res.Error
 }
 
 // ── Promotions ──────────────────────────────────────────────────────

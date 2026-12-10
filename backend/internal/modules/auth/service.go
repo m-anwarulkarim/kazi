@@ -18,6 +18,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/config"
 	"github.com/kazi/delivery-platform/internal/email"
+	"github.com/kazi/delivery-platform/internal/middleware"
 	"github.com/kazi/delivery-platform/internal/models"
 	"github.com/kazi/delivery-platform/internal/shared/phone"
 	"github.com/kazi/delivery-platform/internal/shared/security"
@@ -672,7 +673,7 @@ func (s *authService) toPublicResponse(user *models.User) *UserPublicResponse {
 	}
 
 	availRoles, pendingRoles := s.resolveUserRoles(user)
-	return &UserPublicResponse{
+	resp := &UserPublicResponse{
 		ID:             user.ID,
 		FullName:       user.FullName,
 		Phone:          user.Phone,
@@ -691,6 +692,81 @@ func (s *authService) toPublicResponse(user *models.User) *UserPublicResponse {
 		NextOfKinName:  nextOfKinName,
 		NextOfKinPhone: nextOfKinPhone,
 	}
+
+	if db := s.DB(); db != nil && user.ID != uuid.Nil {
+		// Enrich admin RBAC profile
+		if user.Role == RoleAdmin || user.Role == RoleSuperAdmin {
+			if acc, err := middleware.ResolveAdminAccess(context.Background(), db, s.rdb, user.ID, user.Role); err == nil && acc != nil {
+				resp.AdminRoles = acc.AdminRoles
+				resp.Permissions = acc.Permissions
+				resp.DeniedPermissions = acc.DeniedPermissions
+				resp.ScopedCountryIDs = acc.ScopedCountryIDs
+				resp.IsGlobalScope = acc.IsGlobalScope
+				resp.AdminStatus = acc.Status
+			}
+		}
+
+		// Enrich merchant memberships (owned stores + active staff memberships)
+		var memberships []MerchantMembership
+		var ownedRows []struct {
+			ID           uuid.UUID `gorm:"column:id"`
+			BusinessName string    `gorm:"column:business_name"`
+			BusinessType string    `gorm:"column:business_type"`
+		}
+		if err := db.Raw(
+			`SELECT id, business_name, COALESCE(business_type, '') AS business_type
+			 FROM merchants WHERE user_id = ? AND deleted_at IS NULL ORDER BY created_at ASC`, user.ID,
+		).Scan(&ownedRows).Error; err == nil {
+			for _, m := range ownedRows {
+				memberships = append(memberships, MerchantMembership{
+					MerchantID:   m.ID,
+					BusinessName: m.BusinessName,
+					BusinessType: m.BusinessType,
+					Role:         "owner",
+					IsOwner:      true,
+					Status:       "active",
+					Permissions:  []string{"*"},
+				})
+			}
+		}
+
+		var staffRows []struct {
+			MerchantID   uuid.UUID `gorm:"column:merchant_id"`
+			BusinessName string    `gorm:"column:business_name"`
+			BusinessType string    `gorm:"column:business_type"`
+			Role         string    `gorm:"column:role"`
+			Status       string    `gorm:"column:status"`
+			Permissions  []byte    `gorm:"column:permissions"`
+		}
+		if err := db.Raw(`
+			SELECT ms.merchant_id, m.business_name, COALESCE(m.business_type, '') AS business_type,
+			       ms.role, COALESCE(ms.status, CASE WHEN ms.is_active THEN 'active' ELSE 'suspended' END) AS status,
+			       ms.permissions
+			FROM merchant_staff ms
+			JOIN merchants m ON m.id = ms.merchant_id AND m.deleted_at IS NULL
+			WHERE ms.user_id = ? AND ms.is_active = true AND COALESCE(ms.status, 'active') = 'active'
+			ORDER BY ms.created_at ASC`, user.ID,
+		).Scan(&staffRows).Error; err == nil {
+			for _, st := range staffRows {
+				var perms []string
+				_ = json.Unmarshal(st.Permissions, &perms)
+				memberships = append(memberships, MerchantMembership{
+					MerchantID:   st.MerchantID,
+					BusinessName: st.BusinessName,
+					BusinessType: st.BusinessType,
+					Role:         strings.ToLower(strings.TrimSpace(st.Role)),
+					IsOwner:      false,
+					Status:       st.Status,
+					Permissions:  perms,
+				})
+			}
+		}
+		if len(memberships) > 0 {
+			resp.MerchantMemberships = memberships
+		}
+	}
+
+	return resp
 }
 
 type userRoleStatusRow struct {
@@ -761,6 +837,16 @@ func (s *authService) resolveUserRoles(user *models.User) (availRoles, pendingRo
 					rawPending = append(rawPending, row.Role)
 				}
 			}
+		}
+		// Also grant merchant access if user is an active merchant_staff member
+		var activeStaffCount int64
+		if err := db.Raw(
+			`SELECT COUNT(*) FROM merchant_staff ms
+			 JOIN merchants m ON m.id = ms.merchant_id AND m.deleted_at IS NULL
+			 WHERE ms.user_id = ? AND ms.is_active = true AND COALESCE(ms.status, 'active') = 'active'`,
+			user.ID,
+		).Scan(&activeStaffCount).Error; err == nil && activeStaffCount > 0 {
+			addAvail(RoleMerchant)
 		}
 	}
 

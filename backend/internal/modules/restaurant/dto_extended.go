@@ -299,15 +299,23 @@ type UpdatePrepTimeRequest struct {
 // ── Staff ───────────────────────────────────────────────────────────
 
 type AddStaffRequest struct {
-	UserID      string   `json:"user_id" validate:"required"`
-	Role        string   `json:"role" validate:"required,oneof=manager cashier staff kitchen"`
+	UserID      string   `json:"user_id"`
+	Email       string   `json:"email"`
+	Phone       string   `json:"phone"`
+	Role        string   `json:"role" validate:"required,oneof=manager cashier staff kitchen pharmacist dispense packer waiter"`
 	Permissions []string `json:"permissions,omitempty"`
+	Status      string   `json:"status,omitempty"`
 }
 
 type UpdateStaffRequest struct {
 	Role        string   `json:"role,omitempty"`
 	Permissions []string `json:"permissions,omitempty"`
 	IsActive    *bool    `json:"is_active,omitempty"`
+	Status      string   `json:"status,omitempty"`
+}
+
+type AcceptStaffInviteRequest struct {
+	Token string `json:"token" validate:"required"`
 }
 
 // ── Promotions ──────────────────────────────────────────────────────

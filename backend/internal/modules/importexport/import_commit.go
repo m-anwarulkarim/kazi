@@ -305,16 +305,27 @@ func (s *Service) Audit(ctx context.Context, actor uuid.UUID, kind, dataset, det
 
 var errNoMerchant = errors.New("no merchant for user")
 
-// MerchantForUser resolves the merchant row that belongs to a signed-in merchant user.
+// MerchantForUser resolves the merchant row that belongs to a signed-in merchant owner or active staff member.
 func (s *Service) MerchantForUser(ctx context.Context, userID uuid.UUID) (uuid.UUID, error) {
 	var id uuid.UUID
 	err := s.db.WithContext(ctx).Raw(
 		`SELECT id FROM merchants WHERE user_id = ? AND deleted_at IS NULL ORDER BY created_at LIMIT 1`, userID).Row().Scan(&id)
+	if err == nil && id != uuid.Nil {
+		return id, nil
+	}
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return uuid.Nil, fmt.Errorf("find merchant: %w", err)
+	}
+	err = s.db.WithContext(ctx).Raw(
+		`SELECT ms.merchant_id FROM merchant_staff ms
+		 JOIN merchants m ON m.id = ms.merchant_id AND m.deleted_at IS NULL
+		 WHERE ms.user_id = ? AND ms.is_active = true AND COALESCE(ms.status, 'active') = 'active'
+		 ORDER BY ms.created_at ASC LIMIT 1`, userID).Row().Scan(&id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return uuid.Nil, errNoMerchant
 	}
 	if err != nil {
-		return uuid.Nil, fmt.Errorf("find merchant: %w", err)
+		return uuid.Nil, fmt.Errorf("find merchant staff: %w", err)
 	}
 	return id, nil
 }

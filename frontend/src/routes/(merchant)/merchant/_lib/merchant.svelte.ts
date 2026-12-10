@@ -11,6 +11,7 @@
 import { api } from '$lib/api';
 import { toNum } from './format';
 import { country } from '$lib/stores/country.svelte';
+import { hasPermission as matchPermission } from '$lib/rbac/matcher';
 import {
 	FOOD_SERVICE_SLUGS,
 	PHARMACY_SERVICE_SLUGS,
@@ -19,7 +20,16 @@ import {
 	type VerticalTerminology
 } from '$lib/config/vertical-form-schemas';
 
-export type StaffRole = 'owner' | 'manager' | 'cashier' | 'kitchen' | 'staff';
+export type StaffRole =
+	| 'owner'
+	| 'manager'
+	| 'cashier'
+	| 'kitchen'
+	| 'pharmacist'
+	| 'dispense'
+	| 'packer'
+	| 'waiter'
+	| 'staff';
 
 export interface MerchantProfile {
 	id: string;
@@ -45,6 +55,8 @@ export interface MerchantProfile {
 	enabled_features?: string[];
 	disabled_features?: string[];
 	staff_role: StaffRole;
+	is_owner: boolean;
+	staff_permissions: string[];
 
 	// Multi-country & multi-service fields (Phase 4). All optional: an older backend response
 	// that omits them just means these derived getters fall back to single-business_type logic.
@@ -63,14 +75,24 @@ export interface MerchantProfile {
 	enabled_setting_modules?: string[];
 }
 
-/** Portal sections that can be hidden per staff role. */
+/** Portal sections that can be hidden per staff role/permissions. */
 export type Feature =
 	| 'dashboard'
 	| 'kds'
 	| 'orders'
 	| 'book_rider'
+	| 'deliveries'
 	| 'menu'
 	| 'inventory'
+	| 'reservations'
+	| 'floor_live'
+	| 'floor_plan'
+	| 'returns'
+	| 'subscriptions'
+	| 'reels'
+	| 'pricing_ai'
+	| 'global_shipping'
+	| 'prescription_vault'
 	| 'analytics'
 	| 'ads'
 	| 'copilot'
@@ -86,22 +108,40 @@ export type Feature =
 	| 'tutorials';
 
 const ALL: Feature[] = [
-	'dashboard', 'kds', 'orders', 'book_rider', 'menu', 'inventory', 'analytics', 'ads', 'copilot',
-	'payouts', 'promotions', 'reviews', 'staff', 'onboarding', 'settings', 'support', 'import_export', 'today_summary', 'tutorials'
+	'dashboard', 'kds', 'orders', 'book_rider', 'deliveries', 'menu', 'inventory',
+	'reservations', 'floor_live', 'floor_plan', 'returns', 'subscriptions', 'reels',
+	'pricing_ai', 'global_shipping', 'prescription_vault', 'analytics', 'ads', 'copilot',
+	'payouts', 'promotions', 'reviews', 'staff', 'onboarding', 'settings', 'support',
+	'import_export', 'today_summary', 'tutorials'
 ];
 
 const ROLE_FEATURES: Record<StaffRole, Feature[]> = {
 	owner: ALL,
-	manager: ALL.filter((f) => f !== 'staff' && f !== 'onboarding'),
-	cashier: ['dashboard', 'kds', 'orders', 'book_rider', 'menu', 'inventory', 'payouts', 'support', 'today_summary', 'tutorials'],
-	// kitchen: operational screens only (no money, analytics or settings)
+	manager: ALL.filter((f) => f !== 'onboarding'),
+	cashier: ['dashboard', 'kds', 'orders', 'book_rider', 'deliveries', 'menu', 'inventory', 'returns', 'payouts', 'support', 'today_summary', 'tutorials'],
 	kitchen: ['dashboard', 'kds', 'orders', 'menu', 'inventory', 'support', 'tutorials'],
+	pharmacist: ['dashboard', 'orders', 'prescription_vault', 'menu', 'inventory', 'returns', 'support', 'tutorials'],
+	dispense: ['dashboard', 'orders', 'prescription_vault', 'menu', 'inventory', 'support', 'tutorials'],
+	packer: ['dashboard', 'orders', 'book_rider', 'deliveries', 'menu', 'inventory', 'support', 'tutorials'],
+	waiter: ['dashboard', 'orders', 'reservations', 'floor_live', 'menu', 'tutorials'],
 	staff: ['dashboard', 'kds', 'orders', 'menu', 'support', 'tutorials']
 };
 
 export function normalizeStaffRole(v: unknown): StaffRole {
 	const s = String(v ?? '').toLowerCase();
-	return s === 'manager' || s === 'cashier' || s === 'kitchen' || s === 'staff' ? s : 'owner';
+	if (
+		s === 'manager' ||
+		s === 'cashier' ||
+		s === 'kitchen' ||
+		s === 'pharmacist' ||
+		s === 'dispense' ||
+		s === 'packer' ||
+		s === 'waiter' ||
+		s === 'staff'
+	) {
+		return s;
+	}
+	return 'owner';
 }
 
 /** Map a pathname under /merchant to the feature that guards it (null = always allowed). */
@@ -114,9 +154,18 @@ export function featureForPath(pathname: string): Feature | null {
 		case 'orders': return 'orders';
 		case 'deliveries':
 		case 'book-rider':
-		case 'rider-booking': return 'book_rider';
+		case 'rider-booking': return 'deliveries';
 		case 'menu': return 'menu';
 		case 'inventory': return 'inventory';
+		case 'reservations': return 'reservations';
+		case 'floor-live': return 'floor_live';
+		case 'floor-plan': return 'floor_plan';
+		case 'returns': return 'returns';
+		case 'subscriptions': return 'subscriptions';
+		case 'reels': return 'reels';
+		case 'pricing-ai': return 'pricing_ai';
+		case 'global-shipping': return 'global_shipping';
+		case 'prescription-vault': return 'prescription_vault';
 		case 'analytics': return 'analytics';
 		case 'ads': return 'ads';
 		case 'ai-copilot':
@@ -129,7 +178,8 @@ export function featureForPath(pathname: string): Feature | null {
 		case 'settings': return 'settings';
 		case 'support': return 'support';
 		case 'import-export': return 'import_export';
-		case 'tutorials': return 'tutorials';
+		case 'tutorials':
+		case 'academy': return 'tutorials';
 		default: return null;
 	}
 }
@@ -216,8 +266,34 @@ class MerchantStore {
 		return getVerticalTerminology(this.serviceSlugs);
 	}
 
+	get isOwner(): boolean {
+		return this.profile?.is_owner ?? this.role === 'owner';
+	}
+
+	get staffPermissions(): string[] {
+		if (this.isOwner) return ['*'];
+		return this.profile?.staff_permissions ?? [];
+	}
+
+	hasPermission(perm: string): boolean {
+		if (!perm) return true;
+		if (this.isOwner) return true;
+		return matchPermission(this.staffPermissions, perm);
+	}
+
 	canAccess(feature: Feature): boolean {
-		return ROLE_FEATURES[this.role].includes(feature);
+		if (this.isOwner) return true;
+		const perms = this.staffPermissions;
+		if (perms.length > 0) {
+			const canonical =
+				feature === 'book_rider'
+					? 'deliveries.view'
+					: feature === 'today_summary'
+						? 'dashboard.view'
+						: `${feature}.view`;
+			return matchPermission(perms, canonical);
+		}
+		return (ROLE_FEATURES[this.role] ?? ROLE_FEATURES.staff).includes(feature);
 	}
 
 	/** Fetch `/restaurants/my` (deduplicated). `force` re-fetches even if already loaded. */
@@ -252,6 +328,15 @@ class MerchantStore {
 						enabled_features: Array.isArray(d.enabled_features) ? d.enabled_features : undefined,
 						disabled_features: Array.isArray(d.disabled_features) ? d.disabled_features : undefined,
 						staff_role: normalizeStaffRole(d.access_role ?? d.staff_role ?? d.my_role),
+						is_owner:
+							typeof d.is_owner === 'boolean'
+								? d.is_owner
+								: normalizeStaffRole(d.access_role ?? d.staff_role ?? d.my_role) === 'owner',
+						staff_permissions: Array.isArray(d.staff_permissions)
+							? d.staff_permissions.map(String)
+							: normalizeStaffRole(d.access_role ?? d.staff_role ?? d.my_role) === 'owner'
+								? ['*']
+								: [],
 						country_id: d.country_id ? String(d.country_id) : undefined,
 						country_code: d.country_code ? String(d.country_code).toUpperCase() : undefined,
 						zone_id: d.zone_id ? String(d.zone_id) : undefined,

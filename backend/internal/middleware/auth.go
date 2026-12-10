@@ -127,7 +127,15 @@ func RequireRole(allowedRoles ...string) func(http.Handler) http.Handler {
 				return
 			}
 
-			if userRole == "admin" || userRole == "super_admin" {
+			// Only super_admin bypasses non-super_admin role checks.
+			// RequireRole("super_admin") strictly requires super_admin.
+			if userRole == "super_admin" {
+				next.ServeHTTP(w, r)
+				return
+			}
+
+			// Legacy compatibility: RequireRole() with no arguments permits admin & super_admin.
+			if len(allowedRoles) == 0 && userRole == "admin" {
 				next.ServeHTTP(w, r)
 				return
 			}

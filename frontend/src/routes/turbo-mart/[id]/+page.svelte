@@ -27,6 +27,7 @@
 	import { searchModal } from '$lib/stores/search-modal.svelte';
 	import { imageFromClipboard } from '$lib/utils/clipboard-image';
 	import VoiceGuidePopover from '$lib/components/shared/voice-guide-popover.svelte';
+	import StoreVoucherNudge from '$lib/components/shared/StoreVoucherNudge.svelte';
 	import { cart } from '$lib/stores/cart.svelte';
 	import { api } from '$lib/api';
 	import { i18n, t} from '$lib/i18n/index.svelte.js';
@@ -558,6 +559,7 @@
 	</div>
 
 	<main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-5 space-y-6">
+		<StoreVoucherNudge verticalSlug="grocery" merchantId={page.params.id ?? ''} />
 		{#if loadingLive && !store}
 			<div class="h-28 rounded-2xl bg-slate-200 dark:bg-emerald-950/30 animate-pulse"></div>
 		{:else if storeError}

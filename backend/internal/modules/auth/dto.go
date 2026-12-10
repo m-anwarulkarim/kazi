@@ -78,22 +78,39 @@ type AuthResponse struct {
 	ExpiresIn    int64              `json:"expires_in"`
 }
 
+type MerchantMembership struct {
+	MerchantID   uuid.UUID `json:"merchant_id"`
+	BusinessName string    `json:"business_name"`
+	BusinessType string    `json:"business_type,omitempty"`
+	Role         string    `json:"role"`
+	IsOwner      bool      `json:"is_owner"`
+	Status       string    `json:"status"`
+	Permissions  []string  `json:"permissions"`
+}
+
 type UserPublicResponse struct {
-	ID             uuid.UUID            `json:"id"`
-	FullName       string               `json:"full_name"`
-	Phone          string               `json:"phone"`
-	Email          string               `json:"email,omitempty"`
-	Role           string               `json:"role"`
-	CountryCode    string               `json:"country_code"`
-	Currency       string               `json:"currency"`
-	Timezone       string               `json:"timezone"`
-	AvatarURL      string               `json:"avatar_url,omitempty"`
-	Status         string               `json:"status"`
-	PhoneVerified  bool                 `json:"phone_verified"`
-	EmailVerified  bool                 `json:"email_verified"`
-	Addresses      []models.UserAddress `json:"addresses,omitempty"`
-	AvailableRoles []string             `json:"available_roles,omitempty"`
-	PendingRoles   []string             `json:"pending_roles,omitempty"`
-	NextOfKinName  string               `json:"next_of_kin_name,omitempty"`
-	NextOfKinPhone string               `json:"next_of_kin_phone,omitempty"`
+	ID                  uuid.UUID            `json:"id"`
+	FullName            string               `json:"full_name"`
+	Phone               string               `json:"phone"`
+	Email               string               `json:"email,omitempty"`
+	Role                string               `json:"role"`
+	CountryCode         string               `json:"country_code"`
+	Currency            string               `json:"currency"`
+	Timezone            string               `json:"timezone"`
+	AvatarURL           string               `json:"avatar_url,omitempty"`
+	Status              string               `json:"status"`
+	PhoneVerified       bool                 `json:"phone_verified"`
+	EmailVerified       bool                 `json:"email_verified"`
+	Addresses           []models.UserAddress `json:"addresses,omitempty"`
+	AvailableRoles      []string             `json:"available_roles,omitempty"`
+	PendingRoles        []string             `json:"pending_roles,omitempty"`
+	NextOfKinName       string               `json:"next_of_kin_name,omitempty"`
+	NextOfKinPhone      string               `json:"next_of_kin_phone,omitempty"`
+	AdminRoles          []string             `json:"admin_roles,omitempty"`
+	Permissions         []string             `json:"permissions,omitempty"`
+	DeniedPermissions   []string             `json:"denied_permissions,omitempty"`
+	ScopedCountryIDs    []uuid.UUID          `json:"scoped_country_ids,omitempty"`
+	IsGlobalScope       bool                 `json:"is_global_scope,omitempty"`
+	AdminStatus         string               `json:"admin_status,omitempty"`
+	MerchantMemberships []MerchantMembership `json:"merchant_memberships,omitempty"`
 }

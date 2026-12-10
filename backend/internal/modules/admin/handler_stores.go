@@ -70,6 +70,29 @@ func (h *AdminHandler) UpdateDriverStatus(w http.ResponseWriter, r *http.Request
 	response.Success(w, http.StatusOK, "Driver status updated successfully", drv)
 }
 
+func (h *AdminHandler) UpdateDriver(w http.ResponseWriter, r *http.Request) {
+	driverID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid driver ID")
+		return
+	}
+	var req AdminUpdateDriverInput
+	if err := validator.DecodeAndValidate(r.Body, &req); err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	drv, err := h.service.UpdateDriver(r.Context(), driverID, &req)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			response.Error(w, http.StatusNotFound, "Rider not found")
+			return
+		}
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Rider updated successfully", drv)
+}
+
 func (h *AdminHandler) GetStores(w http.ResponseWriter, r *http.Request) {
 	stores, err := h.service.GetStores(r.Context())
 	if err != nil {

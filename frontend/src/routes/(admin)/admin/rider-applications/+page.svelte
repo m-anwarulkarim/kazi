@@ -48,6 +48,11 @@
 		phone: string;
 		city_id?: string;
 		city?: { id: string; name: string };
+		address?: string;
+		postcode?: string;
+		base_lat?: number;
+		base_lng?: number;
+		base_radius_m?: number;
 		vehicle_type?: string;
 		vehicle_number?: string;
 		license_number?: string;
@@ -96,7 +101,12 @@
 		vehicle_number: '',
 		license_number: '',
 		license_expiry: '',
-		nid_number: ''
+		nid_number: '',
+		address: '',
+		postcode: '',
+		base_lat: '',
+		base_lng: '',
+		base_radius_m: '4828'
 	});
 	let auditLogs = $state<AuditLogItem[]>([]);
 	let loadingHistory = $state(false);
@@ -109,7 +119,12 @@
 			vehicle_number: app.vehicle_number || '',
 			license_number: app.license_number || '',
 			license_expiry: app.license_expiry ? app.license_expiry.slice(0, 10) : '',
-			nid_number: app.nid_number || ''
+			nid_number: app.nid_number || '',
+			address: app.address || '',
+			postcode: app.postcode || '',
+			base_lat: app.base_lat != null ? String(app.base_lat) : '',
+			base_lng: app.base_lng != null ? String(app.base_lng) : '',
+			base_radius_m: app.base_radius_m ? String(app.base_radius_m) : '4828'
 		};
 		editReason = '';
 		editingApp = true;
@@ -120,10 +135,29 @@
 		if (savingEdit) return;
 		savingEdit = true;
 		try {
-			const res = await api.patch<RiderApp>(`/logistics/onboarding/applications/${app.id}`, {
-				...editForm,
+			const payload: Record<string, unknown> = {
+				full_name: editForm.full_name,
+				phone: editForm.phone,
+				vehicle_type: editForm.vehicle_type,
+				vehicle_number: editForm.vehicle_number,
+				license_number: editForm.license_number,
+				license_expiry: editForm.license_expiry,
+				nid_number: editForm.nid_number,
+				address: editForm.address.trim(),
+				postcode: editForm.postcode.trim().toUpperCase(),
 				edit_reason: editReason.trim()
-			});
+			};
+			const lat = parseFloat(editForm.base_lat);
+			const lng = parseFloat(editForm.base_lng);
+			if (Number.isFinite(lat) && Number.isFinite(lng)) {
+				payload.base_lat = lat;
+				payload.base_lng = lng;
+			}
+			const rad = parseInt(editForm.base_radius_m, 10);
+			if (Number.isFinite(rad) && rad > 0) {
+				payload.base_radius_m = rad;
+			}
+			const res = await api.patch<RiderApp>(`/logistics/onboarding/applications/${app.id}`, payload);
 			if (res.success && res.data) {
 				toast.success(t('ui_rider_application_updated'));
 				selectedApp = res.data;
@@ -860,6 +894,26 @@
 										<Input type="date" bind:value={editForm.license_expiry} class="h-8.5 text-xs bg-white font-mono" />
 									</div>
 									<div class="sm:col-span-2">
+										<label class="block text-[11px] font-bold text-slate-600 mb-1">Address</label>
+										<Input bind:value={editForm.address} placeholder="e.g. 14 Richmond Road, Romford" class="h-8.5 text-xs bg-white" />
+									</div>
+									<div>
+										<label class="block text-[11px] font-bold text-slate-600 mb-1">Postcode</label>
+										<Input bind:value={editForm.postcode} placeholder="e.g. RM1 2DX" class="h-8.5 text-xs bg-white font-mono uppercase" />
+									</div>
+									<div>
+										<label class="block text-[11px] font-bold text-slate-600 mb-1">Base Latitude</label>
+										<Input bind:value={editForm.base_lat} placeholder="51.5725" class="h-8.5 text-xs bg-white font-mono" />
+									</div>
+									<div>
+										<label class="block text-[11px] font-bold text-slate-600 mb-1">Base Longitude</label>
+										<Input bind:value={editForm.base_lng} placeholder="0.1880" class="h-8.5 text-xs bg-white font-mono" />
+									</div>
+									<div>
+										<label class="block text-[11px] font-bold text-slate-600 mb-1">Working Radius (m)</label>
+										<Input type="number" bind:value={editForm.base_radius_m} placeholder="4828" class="h-8.5 text-xs bg-white font-mono" />
+									</div>
+									<div class="sm:col-span-3">
 										<label class="block text-[11px] font-bold text-slate-600 mb-1">{t('ui_edit_reason_optional')}</label>
 										<Input bind:value={editReason} placeholder={t('ui_why_was_this_edited')} class="h-8.5 text-xs bg-white" />
 									</div>

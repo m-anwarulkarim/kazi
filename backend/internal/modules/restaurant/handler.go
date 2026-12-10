@@ -87,7 +87,9 @@ func (h *RestaurantHandler) RegisterRoutes(r chi.Router, authMiddleware func(htt
 // caller's capacity. Staff do not receive the owner's bank/tax details.
 type MyRestaurant struct {
 	models.Merchant
-	AccessRole       string   `json:"access_role"` // owner | manager | cashier | kitchen | staff
+	AccessRole       string   `json:"access_role"` // owner | manager | cashier | kitchen | pharmacist | dispense | packer | staff
+	IsOwner          bool     `json:"is_owner"`
+	StaffPermissions []string `json:"staff_permissions"`
 	EnabledFeatures  []string `json:"enabled_features,omitempty"`
 	DisabledFeatures []string `json:"disabled_features,omitempty"`
 	// CountryCode is resolved from Merchant.CountryID so the frontend can lock the active
@@ -143,9 +145,17 @@ func (h *RestaurantHandler) GetMyRestaurant(w http.ResponseWriter, r *http.Reque
 	enabled, disabled := resolveFeatureFlags(h.service.GetDB(), r.Context(), merchant.ID, merchant.BusinessType)
 	countryCode, serviceSlugs := resolveMerchantCountryAndServices(r.Context(), h.service.GetDB(), merchant)
 	settingModules := ResolveMerchantSettingModules(r.Context(), h.service.GetDB(), merchant)
+	staffPerms := access.Permissions
+	if access.IsOwner() {
+		staffPerms = []string{"*"}
+	} else if staffPerms == nil {
+		staffPerms = []string{}
+	}
 	response.Success(w, http.StatusOK, "My restaurant", MyRestaurant{
 		Merchant:              *merchant,
 		AccessRole:            access.Role,
+		IsOwner:               access.IsOwner(),
+		StaffPermissions:      staffPerms,
 		EnabledFeatures:       enabled,
 		DisabledFeatures:      disabled,
 		CountryCode:           countryCode,

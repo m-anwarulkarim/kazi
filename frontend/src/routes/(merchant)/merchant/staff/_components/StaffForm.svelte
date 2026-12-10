@@ -4,23 +4,32 @@
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { merchantStore } from '../../_lib/merchant.svelte';
 	import {
+		MERCHANT_PERMISSION_MODULES,
+		detectMerchantVertical,
+		getMerchantRolePresets,
+		type MerchantPermissionModule
+	} from '$lib/rbac/merchant-permissions';
+	import { ALL_ACTIONS, hasPermission, type PermissionAction } from '$lib/rbac/matcher';
+	import {
 		Briefcase,
 		Check,
-		ChefHat,
-		CreditCard,
 		KeyRound,
+		Lock,
 		Mail,
 		Phone,
 		Shield,
 		User,
-		UserCheck
+		Sparkles
 	} from 'lucide-svelte';
 
 	export interface StaffFormPayload {
 		user_id: string;
+		email?: string;
+		phone?: string;
 		role: string;
 		permissions: string[];
 		is_active: boolean;
+		status: 'active' | 'invited' | 'suspended';
 	}
 
 	export interface StaffInitialData {
@@ -31,6 +40,7 @@
 		role?: string;
 		permissions?: string[];
 		is_active?: boolean;
+		status?: 'active' | 'invited' | 'suspended';
 	}
 
 	let {
@@ -47,395 +57,348 @@
 		onsubmit: (payload: StaffFormPayload) => void | Promise<void>;
 	} = $props();
 
-	const ROLE_OPTIONS = [
-		{
-			value: 'manager',
-			label: 'Manager',
-			description: 'Oversees daily operations, menu updates, promotions, and team members.',
-			icon: Briefcase,
-			badgeClass: 'bg-blue-100 text-blue-700',
-			defaultPermissions: [
-				'orders:manage',
-				'menu:manage',
-				'inventory:manage',
-				'pos:access',
-				'promotions:manage',
-				'analytics:view',
-				'staff:manage'
-			]
-		},
-		{
-			value: 'cashier',
-			label: 'Cashier',
-			description: 'Handles POS checkout, payments, receipts, and incoming order status.',
-			icon: CreditCard,
-			badgeClass: 'bg-emerald-100 text-emerald-700',
-			defaultPermissions: ['orders:manage', 'pos:access']
-		},
-		{
-			value: 'staff',
-			label: 'Staff',
-			description: 'General team member for order handling and floor or counter support.',
-			icon: UserCheck,
-			badgeClass: 'bg-slate-100 text-slate-700',
-			defaultPermissions: ['orders:manage']
-		},
-		{
-			value: 'kitchen',
-			label: merchantStore.terminology.opsStaffRoleLabel,
-			description: merchantStore.isFoodStore
-				? 'Views kitchen display tickets and updates order preparation progress.'
-				: 'Views incoming order queue, packs items, and marks orders ready for pickup.',
-			icon: ChefHat,
-			badgeClass: 'bg-amber-100 text-amber-700',
-			defaultPermissions: ['orders:manage', 'kitchen:display']
-		}
-	] as const;
+	let vertical = $derived(
+		detectMerchantVertical(merchantStore.merchant?.business_type, merchantStore.serviceSlugs)
+	);
+	let rolePresets = $derived(
+		getMerchantRolePresets(merchantStore.merchant?.business_type, merchantStore.serviceSlugs)
+	);
 
-	const PERMISSION_OPTIONS = [
-		{
-			key: 'orders:manage',
-			label: 'Manage Orders',
-			description: 'Accept, prepare, update status, and complete customer orders.'
-		},
-		{
-			key: 'menu:manage',
-			label: 'Manage Menu & Catalog',
-			description: 'Create and edit products, categories, pricing, and availability.'
-		},
-		{
-			key: 'inventory:manage',
-			label: 'Manage Inventory',
-			description: 'Track stock levels, restocks, and out-of-stock toggles.'
-		},
-		{
-			key: 'pos:access',
-			label: 'POS & Billing',
-			description: 'Create walk-in orders, process payments, and print receipts.'
-		},
-		{
-			key: 'kitchen:display',
-			label: merchantStore.isFoodStore ? 'Kitchen Display' : 'Live Order Queue',
-			description: merchantStore.isFoodStore
-				? 'Access live kitchen queue and mark items ready.'
-				: 'Access live fulfillment queue and mark orders packed & ready.'
-		},
-		{
-			key: 'promotions:manage',
-			label: 'Manage Promotions',
-			description: 'Create and edit discounts, coupons, and promotional campaigns.'
-		},
-		{
-			key: 'analytics:view',
-			label: 'View Analytics',
-			description: 'Inspect sales summaries, reports, and store performance.'
-		},
-		{
-			key: 'staff:manage',
-			label: 'Manage Staff',
-			description: 'Invite team members and adjust staff roles or access.'
-		}
-	] as const;
+	// Filter permission modules to the store's vertical
+	let visibleModules = $derived(
+		MERCHANT_PERMISSION_MODULES.filter((m) => !m.verticals || m.verticals.includes(vertical))
+	);
 
-	let userId = $state(initial.user_id ?? '');
-	let role = $state(initial.role || 'staff');
+	let groupedModules = $derived.by(() => {
+		const map = new Map<string, MerchantPermissionModule[]>();
+		for (const mod of visibleModules) {
+			const list = map.get(mod.group) ?? [];
+			list.push(mod);
+			map.set(mod.group, list);
+		}
+		return Array.from(map.entries());
+	});
+
+	let identifier = $state(initial.user_id || initial.email || initial.phone || '');
+	let role = $state(initial.role || 'cashier');
 	let permissions = $state<string[]>(
-		Array.isArray(initial.permissions) ? [...initial.permissions] : []
+		Array.isArray(initial.permissions) && initial.permissions.length > 0
+			? [...initial.permissions]
+			: []
 	);
-	let isActive = $state(initial.is_active ?? true);
-
-	const selectedRoleMeta = $derived(
-		ROLE_OPTIONS.find((r) => r.value === role) ?? {
-			value: role,
-			label: role.charAt(0).toUpperCase() + role.slice(1),
-			description: 'Custom staff role.',
-			icon: Shield,
-			badgeClass: 'bg-purple-100 text-purple-700',
-			defaultPermissions: [] as readonly string[]
-		}
+	let status = $state<'active' | 'invited' | 'suspended'>(
+		initial.status ?? (initial.is_active === false ? 'suspended' : 'active')
 	);
+	let initializedDefaults = $state(false);
 
-	function selectRole(nextRole: string) {
-		role = nextRole;
-		if (mode === 'create' && permissions.length === 0) {
-			const meta = ROLE_OPTIONS.find((r) => r.value === nextRole);
-			if (meta) {
-				permissions = [...meta.defaultPermissions];
+	$effect(() => {
+		if (mode === 'create' && !initializedDefaults && rolePresets.length > 0) {
+			initializedDefaults = true;
+			const first = rolePresets.find((p) => p.role === role) ?? rolePresets[0];
+			if (first) {
+				role = first.role;
+				permissions = filterPermittedByActor(first.permissions);
 			}
 		}
+	});
+
+	function filterPermittedByActor(perms: string[]): string[] {
+		if (merchantStore.isOwner) return [...perms];
+		return perms.filter((p) => merchantStore.hasPermission(p));
 	}
 
-	function applyRoleDefaults() {
-		const meta = ROLE_OPTIONS.find((r) => r.value === role);
-		if (meta) {
-			permissions = [...meta.defaultPermissions];
+	function selectPreset(presetRole: string, presetPerms: string[]) {
+		role = presetRole;
+		permissions = filterPermittedByActor(presetPerms);
+	}
+
+	function isPermChecked(modKey: string, action: PermissionAction): boolean {
+		return hasPermission(permissions, `${modKey}.${action}`);
+	}
+
+	function canActorGrant(modKey: string, action: PermissionAction): boolean {
+		if (merchantStore.isOwner) return true;
+		return merchantStore.hasPermission(`${modKey}.${action}`);
+	}
+
+	function togglePerm(mod: MerchantPermissionModule, action: PermissionAction) {
+		if (!canActorGrant(mod.key, action)) return;
+		const key = `${mod.key}.${action}`;
+		const currentlyOn = isPermChecked(mod.key, action);
+
+		// Expand wildcard for this module if present before toggling individual action
+		let next = permissions.filter((p) => p !== '*' && p !== `${mod.key}.*`);
+		if (permissions.includes('*') || permissions.includes(`${mod.key}.*`)) {
+			for (const a of mod.actions) {
+				const k = `${mod.key}.${a}`;
+				if (!next.includes(k)) next.push(k);
+			}
 		}
-	}
 
-	function togglePermission(key: string) {
-		if (permissions.includes(key)) {
-			permissions = permissions.filter((p) => p !== key);
+		if (currentlyOn) {
+			next = next.filter((p) => p !== key);
 		} else {
-			permissions = [...permissions, key];
+			if (!next.includes(key)) next.push(key);
+			// Automatically grant .view when granting create/edit/delete/approve
+			if (action !== 'view' && mod.actions.includes('view') && !next.includes(`${mod.key}.view`)) {
+				if (canActorGrant(mod.key, 'view')) next.push(`${mod.key}.view`);
+			}
 		}
+		permissions = Array.from(new Set(next));
 	}
 
-	function selectAllPermissions() {
-		permissions = PERMISSION_OPTIONS.map((p) => p.key);
+	function toggleRowAll(mod: MerchantPermissionModule) {
+		const grantable = mod.actions.filter((a) => canActorGrant(mod.key, a));
+		if (!grantable.length) return;
+		const allOn = grantable.every((a) => isPermChecked(mod.key, a));
+		let next = permissions.filter(
+			(p) => p !== `${mod.key}.*` && !mod.actions.some((a) => p === `${mod.key}.${a}`)
+		);
+		if (!allOn) {
+			for (const a of grantable) {
+				next.push(`${mod.key}.${a}`);
+			}
+		}
+		permissions = Array.from(new Set(next));
 	}
 
-	function clearAllPermissions() {
-		permissions = [];
-	}
-
-	async function handleSubmit() {
-		await onsubmit({
-			user_id: userId.trim(),
+	function handleSubmit() {
+		const cleanId = identifier.trim();
+		const isEmail = cleanId.includes('@');
+		onsubmit({
+			user_id: cleanId,
+			email: isEmail ? cleanId : undefined,
+			phone: !isEmail ? cleanId : undefined,
 			role,
 			permissions,
-			is_active: isActive
+			is_active: status === 'active',
+			status
 		});
 	}
+
+	const ACTION_LABELS: Record<PermissionAction, string> = {
+		view: 'View',
+		create: 'Create',
+		edit: 'Edit',
+		delete: 'Delete',
+		approve: 'Approve'
+	};
 </script>
 
 <EntityFormLayout
-	title={mode === 'create' ? 'Add Staff Member' : 'Edit Staff Member'}
+	title={mode === 'create' ? 'Add / Invite Staff Member' : `Edit ${initial.displayName || 'Staff Member'}`}
 	subtitle={mode === 'create'
-		? 'Invite a registered Kazi user and assign their store role and permissions.'
-		: 'Update role assignment, permissions, and active status for this team member.'}
+		? 'Add a registered user or invite a new team member by email/phone with granular menu & action permissions.'
+		: 'Update staff role, status, and granular menu/action access.'}
 	backHref="/merchant/staff"
 	backLabel="Back to Staff"
-	submitLabel={mode === 'create' ? 'Add Staff Member' : 'Save Changes'}
+	submitLabel={mode === 'create' ? 'Save Staff Member' : 'Save Changes'}
 	{saving}
-	disabled={mode === 'create' && !userId.trim()}
-	formId="staff-entity-form"
 	onsubmit={handleSubmit}
 	{headerActions}
 >
 	{#snippet main()}
-		<!-- Account / Identity Card -->
-		<div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs space-y-4">
-			<div class="flex items-center gap-2.5 border-b border-slate-100 pb-3">
-				<div class="flex h-8 w-8 items-center justify-center rounded-xl bg-[#5B4DFF]/10 text-[#5B4DFF]">
+	<div class="space-y-6">
+		<!-- 1. Staff Identity -->
+		<section class="rounded-2xl border border-slate-200 bg-white p-5 space-y-4">
+			<div class="flex items-center gap-2.5">
+				<div class="flex h-8 w-8 items-center justify-center rounded-xl bg-violet-100 text-[#5B4DFF]">
 					<User class="h-4 w-4" />
 				</div>
 				<div>
-					<h2 class="text-sm font-bold text-slate-900">
-						{mode === 'create' ? 'Staff Account Lookup' : 'Staff Member Details'}
-					</h2>
+					<h2 class="text-sm font-black text-slate-900">Team Member Account</h2>
 					<p class="text-xs text-slate-500">
-						{mode === 'create'
-							? 'Enter an existing user phone number, email address, or user ID.'
-							: 'Account information linked to this staff record.'}
+						{#if mode === 'create'}
+							Enter a phone number, email, or User ID. Unregistered emails/phones automatically receive a secure invite link.
+						{:else}
+							Linked account details and current access status.
+						{/if}
 					</p>
 				</div>
 			</div>
 
 			{#if mode === 'create'}
 				<div class="space-y-1.5">
-					<label for="staff-user-id" class="block text-xs font-bold text-slate-700">
-						Phone Number, Email, or User ID <span class="text-rose-500">*</span>
+					<label for="staff-identifier" class="block text-xs font-bold text-slate-700">
+						Email, Phone Number, or User ID <span class="text-rose-500">*</span>
 					</label>
 					<input
-						id="staff-user-id"
+						id="staff-identifier"
 						type="text"
+						bind:value={identifier}
 						required
-						bind:value={userId}
-						placeholder="e.g. +8801712345678 or staff@example.com"
-						class="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm font-medium text-slate-900 outline-none transition-all focus:border-[#5B4DFF] focus:bg-white focus:ring-2 focus:ring-[#5B4DFF]/15"
+						placeholder="e.g. cashier@store.com or +8801712345678"
+						class="w-full rounded-xl border border-slate-200 bg-slate-50/60 px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-[#5B4DFF] focus:bg-white focus:ring-2 focus:ring-[#5B4DFF]/15"
 					/>
-					<p class="text-[11px] text-slate-500">
-						The person must already have a Kazi account registered with this phone number or email.
-					</p>
 				</div>
 			{:else}
-				<div class="flex flex-wrap items-center gap-4 rounded-xl border border-slate-100 bg-slate-50/70 p-4">
-					<div class="flex h-12 w-12 items-center justify-center rounded-full bg-violet-100 text-[#5B4DFF]">
-						<Shield class="h-6 w-6" />
+				<div class="grid gap-3 sm:grid-cols-3 rounded-xl bg-slate-50 p-3.5 text-xs">
+					<div class="flex items-center gap-2 text-slate-700">
+						<User class="h-3.5 w-3.5 text-slate-400" />
+						<span class="font-bold truncate">{initial.displayName || 'Pending Invite'}</span>
 					</div>
-					<div class="min-w-0 flex-1 space-y-1">
-						<p class="truncate text-sm font-bold text-slate-900">
-							{initial.displayName || 'Staff Member'}
-						</p>
-						<div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
-							{#if initial.phone}
-								<span class="inline-flex items-center gap-1">
-									<Phone class="h-3.5 w-3.5 text-slate-400" />
-									{initial.phone}
-								</span>
-							{/if}
-							{#if initial.email}
-								<span class="inline-flex items-center gap-1">
-									<Mail class="h-3.5 w-3.5 text-slate-400" />
-									{initial.email}
-								</span>
-							{/if}
-							{#if !initial.phone && !initial.email && initial.user_id}
-								<span class="font-mono text-[11px] text-slate-500">{initial.user_id}</span>
-							{/if}
-						</div>
+					<div class="flex items-center gap-2 text-slate-600">
+						<Mail class="h-3.5 w-3.5 text-slate-400" />
+						<span class="truncate">{initial.email || '—'}</span>
 					</div>
+					<div class="flex items-center gap-2 text-slate-600">
+						<Phone class="h-3.5 w-3.5 text-slate-400" />
+						<span class="truncate">{initial.phone || '—'}</span>
+					</div>
+				</div>
+
+				<div class="flex flex-wrap items-center gap-2 pt-1">
+					<span class="text-xs font-bold text-slate-700 mr-2">Access Status:</span>
+					{#each (['active', 'suspended'] as const) as st}
+						<button
+							type="button"
+							onclick={() => (status = st)}
+							class="cursor-pointer rounded-xl px-3.5 py-1.5 text-xs font-bold border transition-all {status === st
+								? st === 'active'
+									? 'border-emerald-500 bg-emerald-50 text-emerald-700'
+									: 'border-rose-500 bg-rose-50 text-rose-700'
+								: 'border-slate-200 bg-white text-slate-500 hover:bg-slate-50'}"
+						>
+							{st === 'active' ? 'Active' : 'Suspended'}
+						</button>
+					{/each}
 				</div>
 			{/if}
-		</div>
+		</section>
 
-		<!-- Role Assignment Card -->
-		<div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs space-y-4">
-			<div class="flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
+		<!-- 2. Vertical-Aware Role Presets -->
+		<section class="rounded-2xl border border-slate-200 bg-white p-5 space-y-4">
+			<div class="flex flex-wrap items-center justify-between gap-2">
 				<div class="flex items-center gap-2.5">
-					<div class="flex h-8 w-8 items-center justify-center rounded-xl bg-[#5B4DFF]/10 text-[#5B4DFF]">
-						<Shield class="h-4 w-4" />
+					<div class="flex h-8 w-8 items-center justify-center rounded-xl bg-indigo-100 text-indigo-600">
+						<Briefcase class="h-4 w-4" />
 					</div>
 					<div>
-						<h2 class="text-sm font-bold text-slate-900">Role Assignment</h2>
-						<p class="text-xs text-slate-500">Select the primary operational role for this staff member.</p>
+						<h2 class="text-sm font-black text-slate-900">Role Template</h2>
+						<p class="text-xs text-slate-500">
+							Presets tailored for your <span class="font-bold capitalize text-slate-700">{vertical}</span> store. Clicking a preset pre-fills the permission matrix below.
+						</p>
 					</div>
 				</div>
+				<Badge class="bg-violet-50 text-[#5B4DFF] border border-violet-200 text-[10px] font-bold uppercase">
+					<Sparkles class="h-3 w-3 mr-1" />
+					{vertical} presets
+				</Badge>
 			</div>
 
-			<div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-				{#each ROLE_OPTIONS as opt (opt.value)}
-					{@const Icon = opt.icon}
-					{@const selected = role === opt.value}
+			<div class="grid gap-3 sm:grid-cols-2">
+				{#each rolePresets as preset (preset.role)}
+					{@const active = role === preset.role}
 					<button
 						type="button"
-						onclick={() => selectRole(opt.value)}
-						class="flex cursor-pointer flex-col gap-2 rounded-2xl border p-4 text-left transition-all {selected
-							? 'border-[#5B4DFF] bg-[#5B4DFF]/5 ring-1 ring-[#5B4DFF]'
-							: 'border-slate-200 bg-slate-50/40 hover:border-slate-300 hover:bg-slate-50'}"
+						onclick={() => selectPreset(preset.role, preset.permissions)}
+						class="cursor-pointer rounded-xl border p-3.5 text-left transition-all {active
+							? 'border-[#5B4DFF] bg-violet-50/50 ring-2 ring-[#5B4DFF]/15'
+							: 'border-slate-200 bg-white hover:border-slate-300'}"
 					>
 						<div class="flex items-center justify-between gap-2">
-							<div class="flex items-center gap-2">
-								<div
-									class="flex h-8 w-8 items-center justify-center rounded-lg {selected
-										? 'bg-[#5B4DFF] text-white'
-										: 'bg-white text-slate-600 border border-slate-200'}"
-								>
-									<Icon class="h-4 w-4" />
-								</div>
-								<span class="text-sm font-bold text-slate-900">{opt.label}</span>
-							</div>
-							{#if selected}
+							<span class="text-xs font-black text-slate-900">{preset.label}</span>
+							{#if active}
 								<span class="flex h-5 w-5 items-center justify-center rounded-full bg-[#5B4DFF] text-white">
 									<Check class="h-3 w-3" />
 								</span>
 							{/if}
 						</div>
-						<p class="text-xs leading-relaxed text-slate-500">{opt.description}</p>
+						<p class="mt-1 text-[11px] leading-relaxed text-slate-500">{preset.description}</p>
 					</button>
 				{/each}
 			</div>
-		</div>
+		</section>
 
-		<!-- Permissions Card -->
-		<div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs space-y-4">
-			<div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+		<!-- 3. Granular Menu & Action Permission Matrix -->
+		<section class="rounded-2xl border border-slate-200 bg-white p-5 space-y-4">
+			<div class="flex flex-wrap items-center justify-between gap-2">
 				<div class="flex items-center gap-2.5">
-					<div class="flex h-8 w-8 items-center justify-center rounded-xl bg-[#5B4DFF]/10 text-[#5B4DFF]">
+					<div class="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700">
 						<KeyRound class="h-4 w-4" />
 					</div>
 					<div>
-						<h2 class="text-sm font-bold text-slate-900">Permissions</h2>
-						<p class="text-xs text-slate-500">Fine-tune which merchant tools this staff member can access.</p>
+						<h2 class="text-sm font-black text-slate-900">Sidebar Menu & Action Permissions</h2>
+						<p class="text-xs text-slate-500">
+							Control exactly which menus are visible and which actions this staff member can perform.
+						</p>
 					</div>
 				</div>
-				<div class="flex items-center gap-2 text-xs font-semibold">
-					<button
-						type="button"
-						onclick={applyRoleDefaults}
-						class="cursor-pointer rounded-lg px-2.5 py-1 text-[#5B4DFF] transition-colors hover:bg-[#5B4DFF]/10"
-					>
-						Role Defaults
-					</button>
-					<button
-						type="button"
-						onclick={selectAllPermissions}
-						class="cursor-pointer rounded-lg px-2.5 py-1 text-slate-600 transition-colors hover:bg-slate-100"
-					>
-						Select All
-					</button>
-					<button
-						type="button"
-						onclick={clearAllPermissions}
-						class="cursor-pointer rounded-lg px-2.5 py-1 text-slate-500 transition-colors hover:bg-slate-100"
-					>
-						Clear
-					</button>
-				</div>
+				<Badge class="bg-slate-100 text-slate-700 text-[11px] font-bold">
+					<Shield class="h-3 w-3 mr-1" />
+					{permissions.length} permission{permissions.length === 1 ? '' : 's'}
+				</Badge>
 			</div>
 
-			<div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-				{#each PERMISSION_OPTIONS as perm (perm.key)}
-					{@const checked = permissions.includes(perm.key)}
-					<label
-						class="flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition-all {checked
-							? 'border-[#5B4DFF]/40 bg-[#5B4DFF]/5'
-							: 'border-slate-200/80 bg-white hover:border-slate-300'}"
-					>
-						<input
-							type="checkbox"
-							checked={checked}
-							onchange={() => togglePermission(perm.key)}
-							class="mt-0.5 h-4 w-4 rounded border-slate-300 text-[#5B4DFF] focus:ring-[#5B4DFF]"
-						/>
-						<div class="min-w-0">
-							<p class="text-xs font-bold text-slate-800">{perm.label}</p>
-							<p class="mt-0.5 text-[11px] leading-snug text-slate-500">{perm.description}</p>
-						</div>
-					</label>
-				{/each}
+			<div class="overflow-x-auto rounded-xl border border-slate-200">
+				<table class="w-full text-left text-xs">
+					<thead class="bg-slate-50 text-[11px] font-bold uppercase tracking-wide text-slate-500 border-b border-slate-200">
+						<tr>
+							<th class="px-3.5 py-2.5">Menu / Module</th>
+							{#each ALL_ACTIONS as act}
+								<th class="px-2 py-2.5 text-center w-16">{ACTION_LABELS[act]}</th>
+							{/each}
+							<th class="px-3 py-2.5 text-right w-16">All</th>
+						</tr>
+					</thead>
+					<tbody class="divide-y divide-slate-100">
+						{#each groupedModules as [groupName, mods]}
+							<tr class="bg-slate-50/70">
+								<td colspan={ALL_ACTIONS.length + 2} class="px-3.5 py-1.5 text-[10px] font-black uppercase tracking-wider text-slate-500">
+									{groupName}
+								</td>
+							</tr>
+							{#each mods as mod (mod.key)}
+								{@const rowAllOn = mod.actions
+									.filter((a) => canActorGrant(mod.key, a))
+									.every((a) => isPermChecked(mod.key, a))}
+								<tr class="hover:bg-slate-50/50">
+									<td class="px-3.5 py-2.5 font-semibold text-slate-800">{mod.label}</td>
+									{#each ALL_ACTIONS as act}
+										<td class="px-2 py-2.5 text-center">
+											{#if mod.actions.includes(act)}
+												{@const checked = isPermChecked(mod.key, act)}
+												{@const allowed = canActorGrant(mod.key, act)}
+												<button
+													type="button"
+													disabled={!allowed}
+													onclick={() => togglePerm(mod, act)}
+													title={!allowed ? 'You cannot grant a permission you do not hold' : `${mod.label}: ${act}`}
+													class="inline-flex h-5 w-5 items-center justify-center rounded-md border transition-colors {checked
+														? 'border-[#5B4DFF] bg-[#5B4DFF] text-white'
+														: 'border-slate-300 bg-white text-transparent hover:border-slate-400'} {!allowed
+														? 'opacity-40 cursor-not-allowed'
+														: 'cursor-pointer'}"
+												>
+													{#if !allowed}
+														<Lock class="h-3 w-3 text-slate-400" />
+													{:else}
+														<Check class="h-3 w-3" />
+													{/if}
+												</button>
+											{:else}
+												<span class="text-slate-300">—</span>
+											{/if}
+										</td>
+									{/each}
+									<td class="px-3 py-2.5 text-right">
+										<button
+											type="button"
+											onclick={() => toggleRowAll(mod)}
+											class="cursor-pointer rounded-md px-2 py-0.5 text-[10px] font-bold transition-colors {rowAllOn
+												? 'bg-violet-100 text-[#5B4DFF]'
+												: 'bg-slate-100 text-slate-500 hover:bg-slate-200'}"
+										>
+											{rowAllOn ? 'Clear' : 'All'}
+										</button>
+									</td>
+								</tr>
+							{/each}
+						{/each}
+					</tbody>
+				</table>
 			</div>
-		</div>
-	{/snippet}
-
-	{#snippet sidebar()}
-		<!-- Active Status Card -->
-		<div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs space-y-4">
-			<h3 class="text-sm font-bold text-slate-900">Access Status</h3>
-			<label class="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
-				<div>
-					<p class="text-xs font-bold text-slate-800">Active Member</p>
-					<p class="text-[11px] text-slate-500">
-						{isActive
-							? 'Can sign in and access assigned merchant tools.'
-							: 'Access is suspended until re-enabled.'}
-					</p>
-				</div>
-				<input
-					type="checkbox"
-					bind:checked={isActive}
-					disabled={mode === 'create'}
-					class="h-4 w-4 rounded border-slate-300 text-[#5B4DFF] focus:ring-[#5B4DFF] disabled:opacity-60"
-				/>
-			</label>
-			{#if mode === 'create'}
-				<p class="text-[11px] text-slate-500">
-					Newly added staff members are enabled immediately. You can suspend access anytime from Edit Staff.
-				</p>
-			{/if}
-		</div>
-
-		<!-- Summary Card -->
-		<div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs space-y-3">
-			<h3 class="text-sm font-bold text-slate-900">Assignment Summary</h3>
-			<div class="space-y-2.5 text-xs">
-				<div class="flex items-center justify-between">
-					<span class="text-slate-500">Role</span>
-					<Badge class="{selectedRoleMeta.badgeClass} text-[11px] font-bold">
-						{selectedRoleMeta.label}
-					</Badge>
-				</div>
-				<div class="flex items-center justify-between">
-					<span class="text-slate-500">Status</span>
-					<Badge class="{isActive ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-500'} text-[11px] font-bold">
-						{isActive ? 'Active' : 'Inactive'}
-					</Badge>
-				</div>
-				<div class="flex items-center justify-between">
-					<span class="text-slate-500">Permissions</span>
-					<span class="font-bold text-slate-900">{permissions.length} of {PERMISSION_OPTIONS.length}</span>
-				</div>
-			</div>
-		</div>
+		</section>
+	</div>
 	{/snippet}
 </EntityFormLayout>

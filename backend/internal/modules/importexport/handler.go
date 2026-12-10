@@ -45,7 +45,7 @@ func (h *Handler) RegisterAdminRoutes(r chi.Router, authMw func(http.Handler) ht
 func (h *Handler) RegisterMerchantRoutes(r chi.Router, authMw func(http.Handler) http.Handler) {
 	r.Group(func(p chi.Router) {
 		p.Use(authMw)
-		p.Use(middleware.RequireRole("merchant"))
+		p.Use(middleware.RequireMerchantPermission(h.svc.db, "import_export.view"))
 		h.mount(p, false)
 	})
 }

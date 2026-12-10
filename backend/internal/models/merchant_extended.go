@@ -20,14 +20,22 @@ type MerchantStockLog struct {
 func (MerchantStockLog) TableName() string { return "merchant_stock_logs" }
 
 type MerchantStaff struct {
-	ID          uuid.UUID `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
-	MerchantID  uuid.UUID `gorm:"type:uuid;not null;index" json:"merchant_id"`
-	UserID      uuid.UUID `gorm:"type:uuid;not null" json:"user_id"`
-	Role        string    `gorm:"size:30;not null;default:'staff'" json:"role"`
-	Permissions JSON      `gorm:"type:jsonb;default:'[]'" json:"permissions"`
-	IsActive    bool      `gorm:"default:true" json:"is_active"`
-	CreatedAt   time.Time `gorm:"default:now()" json:"created_at"`
-	UpdatedAt   time.Time `gorm:"default:now()" json:"updated_at"`
+	ID              uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	MerchantID      uuid.UUID  `gorm:"type:uuid;not null;index" json:"merchant_id"`
+	UserID          *uuid.UUID `gorm:"type:uuid" json:"user_id,omitempty"`
+	Role            string     `gorm:"size:30;not null;default:'staff'" json:"role"`
+	Permissions     JSON       `gorm:"type:jsonb;default:'[]'" json:"permissions"`
+	IsActive        bool       `gorm:"default:true" json:"is_active"`
+	Status          string     `gorm:"size:20;not null;default:'active'" json:"status"`
+	InvitedBy       *uuid.UUID `gorm:"type:uuid" json:"invited_by,omitempty"`
+	InvitedEmail    *string    `gorm:"size:255" json:"invited_email,omitempty"`
+	InvitedPhone    *string    `gorm:"size:20" json:"invited_phone,omitempty"`
+	InviteToken     *string    `gorm:"size:128" json:"-"`
+	InviteExpiresAt *time.Time `json:"invite_expires_at,omitempty"`
+	AcceptedAt      *time.Time `json:"accepted_at,omitempty"`
+	LastActiveAt    *time.Time `json:"last_active_at,omitempty"`
+	CreatedAt       time.Time  `gorm:"default:now()" json:"created_at"`
+	UpdatedAt       time.Time  `gorm:"default:now()" json:"updated_at"`
 
 	User *User `gorm:"foreignKey:UserID" json:"user,omitempty"`
 }

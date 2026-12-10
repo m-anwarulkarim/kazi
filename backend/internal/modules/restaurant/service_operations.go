@@ -3,13 +3,17 @@ package restaurant
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/kazi/delivery-platform/internal/middleware"
 	"github.com/kazi/delivery-platform/internal/models"
 	"github.com/kazi/delivery-platform/internal/shared/localize"
 	"gorm.io/gorm"
@@ -69,53 +73,213 @@ func (s *restaurantService) UpdateOrderPrepTime(ctx context.Context, merchantID,
 
 // ── Staff ───────────────────────────────────────────────────────────
 
-func (s *restaurantService) AddStaff(ctx context.Context, merchantID uuid.UUID, req *AddStaffRequest) (*models.MerchantStaff, error) {
-	identifier := strings.TrimSpace(req.UserID)
-	var uid uuid.UUID
+func generateSecureInviteToken() (string, error) {
+	b := make([]byte, 32)
+	if _, err := rand.Read(b); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(b), nil
+}
 
+func (s *restaurantService) isStoreOwner(ctx context.Context, merchantID, userID uuid.UUID) bool {
+	if merchantID == uuid.Nil || userID == uuid.Nil {
+		return false
+	}
+	var count int64
+	_ = s.db.WithContext(ctx).Raw(
+		`SELECT COUNT(*) FROM merchants WHERE id = ? AND user_id = ? AND deleted_at IS NULL`,
+		merchantID, userID,
+	).Scan(&count)
+	return count > 0
+}
+
+func (s *restaurantService) ensureMerchantRoleActive(ctx context.Context, userID uuid.UUID) {
+	if userID == uuid.Nil {
+		return
+	}
+	_ = s.db.WithContext(ctx).Exec(
+		`INSERT INTO user_active_roles (user_id, role, is_active, approved_at)
+		 VALUES (?, 'merchant', true, now())
+		 ON CONFLICT (user_id, role) DO UPDATE SET is_active = true, approved_at = COALESCE(user_active_roles.approved_at, now())`,
+		userID,
+	).Error
+}
+
+func (s *restaurantService) AddStaff(ctx context.Context, actor *MerchantAccess, actorUserID uuid.UUID, req *AddStaffRequest) (*models.MerchantStaff, string, error) {
+	if actor == nil || !actor.HasPermission("staff.create") {
+		return nil, "", restoFixUserErrCode(http.StatusForbidden, "forbidden", "You do not have permission to add staff")
+	}
+	if !actor.IsOwner() && !middleware.IsPermissionSubset(actor.Permissions, req.Permissions) {
+		return nil, "", restoFixUserErrCode(http.StatusForbidden, "privilege_escalation", "Cannot grant permissions you do not hold yourself")
+	}
+
+	identifier := strings.TrimSpace(req.UserID)
+	email := strings.ToLower(strings.TrimSpace(req.Email))
+	phone := strings.TrimSpace(req.Phone)
+	if identifier == "" {
+		if email != "" {
+			identifier = email
+		} else if phone != "" {
+			identifier = phone
+		}
+	}
+	if identifier == "" {
+		return nil, "", restoFixUserErrCode(http.StatusBadRequest, "missing_identifier", "Provide a registered user ID, email, or phone number")
+	}
+
+	var foundUser *models.User
 	if parsed, err := uuid.Parse(identifier); err == nil {
 		var u models.User
-		if err := s.db.WithContext(ctx).Select("id").First(&u, "id = ?", parsed).Error; err != nil {
-			return nil, restoFixUserErrCode(http.StatusNotFound, "user_not_found", "User not found")
+		if err := s.db.WithContext(ctx).Select("id, email, phone").First(&u, "id = ? AND deleted_at IS NULL", parsed).Error; err == nil {
+			foundUser = &u
+		} else {
+			return nil, "", restoFixUserErrCode(http.StatusNotFound, "user_not_found", "User not found")
 		}
-		uid = u.ID
 	} else {
 		var u models.User
-		// Allow lookup by email or phone number (with or without +88 prefix)
 		cleanPhone := strings.TrimPrefix(identifier, "+88")
-		if err := s.db.WithContext(ctx).Select("id").
-			Where("LOWER(email) = LOWER(?) OR phone = ? OR phone = ? OR phone = ?", identifier, identifier, cleanPhone, "+88"+cleanPhone).
-			First(&u).Error; err != nil {
-			return nil, restoFixUserErrCode(http.StatusNotFound, "user_not_found", "No user found. Use a registered phone, email or user ID")
+		if err := s.db.WithContext(ctx).Select("id, email, phone").
+			Where("deleted_at IS NULL AND (LOWER(email) = LOWER(?) OR phone = ? OR phone = ? OR phone = ?)", identifier, identifier, cleanPhone, "+88"+cleanPhone).
+			First(&u).Error; err == nil {
+			foundUser = &u
 		}
-		uid = u.ID
 	}
 
 	permsJSON, _ := json.Marshal(req.Permissions)
+	now := time.Now().UTC()
+
+	// Registered user found -> activate immediately (or suspended if explicitly requested)
+	if foundUser != nil {
+		if s.isStoreOwner(ctx, actor.MerchantID, foundUser.ID) {
+			return nil, "", restoFixUserErrCode(http.StatusBadRequest, "cannot_add_owner", "The store owner already has full access")
+		}
+		status := "active"
+		isActive := true
+		if strings.EqualFold(req.Status, "suspended") {
+			status = "suspended"
+			isActive = false
+		}
+		uid := foundUser.ID
+		staff := &models.MerchantStaff{
+			MerchantID:  actor.MerchantID,
+			UserID:      &uid,
+			Role:        strings.ToLower(strings.TrimSpace(req.Role)),
+			Permissions: permsJSON,
+			IsActive:    isActive,
+			Status:      status,
+			InvitedBy:   &actorUserID,
+			AcceptedAt:  &now,
+		}
+		if err := s.repo.AddStaff(ctx, staff); err != nil {
+			return nil, "", err
+		}
+		if isActive {
+			s.ensureMerchantRoleActive(ctx, uid)
+		}
+		return staff, "", nil
+	}
+
+	// Unregistered email/phone -> create pending invitation with crypto-safe token
+	if email == "" && strings.Contains(identifier, "@") {
+		email = strings.ToLower(identifier)
+	}
+	if phone == "" && !strings.Contains(identifier, "@") {
+		phone = identifier
+	}
+	if email == "" && phone == "" {
+		return nil, "", restoFixUserErrCode(http.StatusBadRequest, "invalid_invite", "Provide a valid email or phone to send an invitation")
+	}
+
+	token, err := generateSecureInviteToken()
+	if err != nil {
+		return nil, "", fmt.Errorf("generate invite token: %w", err)
+	}
+	expiresAt := now.Add(7 * 24 * time.Hour)
+	var emailPtr, phonePtr *string
+	if email != "" {
+		emailPtr = &email
+	}
+	if phone != "" {
+		phonePtr = &phone
+	}
 	staff := &models.MerchantStaff{
-		MerchantID:  merchantID,
-		UserID:      uid,
-		Role:        req.Role,
-		Permissions: permsJSON,
-		IsActive:    true,
+		MerchantID:      actor.MerchantID,
+		UserID:          nil,
+		Role:            strings.ToLower(strings.TrimSpace(req.Role)),
+		Permissions:     permsJSON,
+		IsActive:        false,
+		Status:          "invited",
+		InvitedBy:       &actorUserID,
+		InvitedEmail:    emailPtr,
+		InvitedPhone:    phonePtr,
+		InviteToken:     &token,
+		InviteExpiresAt: &expiresAt,
 	}
 	if err := s.repo.AddStaff(ctx, staff); err != nil {
-		return nil, err
+		return nil, "", err
 	}
-	return staff, nil
+	return staff, token, nil
 }
 
 func (s *restaurantService) GetStaff(ctx context.Context, merchantID uuid.UUID) ([]models.MerchantStaff, error) {
 	return s.repo.GetStaffByMerchant(ctx, merchantID)
 }
 
-func (s *restaurantService) UpdateStaffMember(ctx context.Context, staffID uuid.UUID, req *UpdateStaffRequest) error {
+func (s *restaurantService) GetStaffByID(ctx context.Context, merchantID, staffID uuid.UUID) (*models.MerchantStaff, error) {
+	staff, err := s.repo.GetStaffByID(ctx, merchantID, staffID)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, restoFixUserErrCode(http.StatusNotFound, "staff_not_found", "Staff member not found")
+		}
+		return nil, err
+	}
+	return staff, nil
+}
+
+func (s *restaurantService) UpdateStaffMember(ctx context.Context, actor *MerchantAccess, staffID uuid.UUID, req *UpdateStaffRequest) error {
+	if actor == nil || !actor.HasPermission("staff.edit") {
+		return restoFixUserErrCode(http.StatusForbidden, "forbidden", "You do not have permission to edit staff")
+	}
+	existing, err := s.repo.GetStaffByID(ctx, actor.MerchantID, staffID)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return restoFixUserErrCode(http.StatusNotFound, "staff_not_found", "Staff member not found in your store")
+		}
+		return err
+	}
+	if existing.UserID != nil && s.isStoreOwner(ctx, actor.MerchantID, *existing.UserID) {
+		return restoFixUserErrCode(http.StatusForbidden, "cannot_modify_owner", "Store owner cannot be modified")
+	}
+
+	if !actor.IsOwner() {
+		var existingPerms []string
+		_ = json.Unmarshal(existing.Permissions, &existingPerms)
+		if !middleware.IsPermissionSubset(actor.Permissions, existingPerms) {
+			return restoFixUserErrCode(http.StatusForbidden, "privilege_escalation", "Cannot modify a staff member with higher privileges")
+		}
+		if req.Permissions != nil && !middleware.IsPermissionSubset(actor.Permissions, req.Permissions) {
+			return restoFixUserErrCode(http.StatusForbidden, "privilege_escalation", "Cannot grant permissions you do not hold yourself")
+		}
+	}
+
 	updates := make(map[string]interface{})
 	if req.Role != "" {
-		updates["role"] = req.Role
+		updates["role"] = strings.ToLower(strings.TrimSpace(req.Role))
 	}
-	if req.IsActive != nil {
+	if req.Status != "" {
+		st := strings.ToLower(strings.TrimSpace(req.Status))
+		if st != "active" && st != "invited" && st != "suspended" {
+			return restoFixUserErrCode(http.StatusBadRequest, "invalid_status", "Status must be active, invited, or suspended")
+		}
+		updates["status"] = st
+		updates["is_active"] = (st == "active")
+	} else if req.IsActive != nil {
 		updates["is_active"] = *req.IsActive
+		if *req.IsActive {
+			updates["status"] = "active"
+		} else {
+			updates["status"] = "suspended"
+		}
 	}
 	if req.Permissions != nil {
 		permsJSON, _ := json.Marshal(req.Permissions)
@@ -124,11 +288,87 @@ func (s *restaurantService) UpdateStaffMember(ctx context.Context, staffID uuid.
 	if len(updates) == 0 {
 		return nil
 	}
-	return s.repo.UpdateStaff(ctx, staffID, updates)
+	rows, err := s.repo.UpdateStaff(ctx, actor.MerchantID, staffID, updates)
+	if err != nil {
+		return err
+	}
+	if rows == 0 {
+		return restoFixUserErrCode(http.StatusNotFound, "staff_not_found", "Staff member not found")
+	}
+	if existing.UserID != nil && updates["is_active"] == true {
+		s.ensureMerchantRoleActive(ctx, *existing.UserID)
+	}
+	return nil
 }
 
-func (s *restaurantService) RemoveStaff(ctx context.Context, staffID uuid.UUID) error {
-	return s.repo.RemoveStaff(ctx, staffID)
+func (s *restaurantService) RemoveStaff(ctx context.Context, actor *MerchantAccess, staffID uuid.UUID) error {
+	if actor == nil || !actor.HasPermission("staff.delete") {
+		return restoFixUserErrCode(http.StatusForbidden, "forbidden", "You do not have permission to remove staff")
+	}
+	existing, err := s.repo.GetStaffByID(ctx, actor.MerchantID, staffID)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return restoFixUserErrCode(http.StatusNotFound, "staff_not_found", "Staff member not found in your store")
+		}
+		return err
+	}
+	if existing.UserID != nil && s.isStoreOwner(ctx, actor.MerchantID, *existing.UserID) {
+		return restoFixUserErrCode(http.StatusForbidden, "cannot_remove_owner", "Store owner cannot be removed")
+	}
+	if !actor.IsOwner() {
+		var existingPerms []string
+		_ = json.Unmarshal(existing.Permissions, &existingPerms)
+		if !middleware.IsPermissionSubset(actor.Permissions, existingPerms) {
+			return restoFixUserErrCode(http.StatusForbidden, "privilege_escalation", "Cannot remove a staff member with higher privileges")
+		}
+	}
+	rows, err := s.repo.RemoveStaff(ctx, actor.MerchantID, staffID)
+	if err != nil {
+		return err
+	}
+	if rows == 0 {
+		return restoFixUserErrCode(http.StatusNotFound, "staff_not_found", "Staff member not found")
+	}
+	return nil
+}
+
+func (s *restaurantService) AcceptStaffInvite(ctx context.Context, userID uuid.UUID, token string) (*models.MerchantStaff, error) {
+	token = strings.TrimSpace(token)
+	if userID == uuid.Nil || token == "" {
+		return nil, restoFixUserErrCode(http.StatusBadRequest, "invalid_token", "Valid invite token is required")
+	}
+	var staff models.MerchantStaff
+	err := s.db.WithContext(ctx).
+		Where("invite_token = ? AND status = 'invited' AND invite_expires_at > now()", token).
+		First(&staff).Error
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, restoFixUserErrCode(http.StatusNotFound, "invalid_or_expired_invite", "Invitation link is invalid or has expired")
+		}
+		return nil, err
+	}
+	now := time.Now().UTC()
+	if err := s.db.WithContext(ctx).Model(&models.MerchantStaff{}).
+		Where("id = ? AND status = 'invited'", staff.ID).
+		Updates(map[string]interface{}{
+			"user_id":           userID,
+			"status":            "active",
+			"is_active":         true,
+			"accepted_at":       now,
+			"invite_token":      nil,
+			"invite_expires_at": nil,
+			"updated_at":        now,
+		}).Error; err != nil {
+		return nil, err
+	}
+	s.ensureMerchantRoleActive(ctx, userID)
+	staff.UserID = &userID
+	staff.Status = "active"
+	staff.IsActive = true
+	staff.AcceptedAt = &now
+	staff.InviteToken = nil
+	staff.InviteExpiresAt = nil
+	return &staff, nil
 }
 
 // ── Promotions ──────────────────────────────────────────────────────

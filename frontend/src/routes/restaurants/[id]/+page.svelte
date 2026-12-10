@@ -6,6 +6,7 @@
   import { api } from "$lib/api";
   import RestaurantCompactHero from "./_components/RestaurantCompactHero.svelte";
   import RestaurantInfoDrawer from "./_components/RestaurantInfoDrawer.svelte";
+  import StoreVoucherNudge from "$lib/components/shared/StoreVoucherNudge.svelte";
   import SpiceLevelBadge from "$lib/components/shared/SpiceLevelBadge.svelte";
   import AITranslateBox from "$lib/components/ai/AITranslateBox.svelte";
   import SearchField from "$lib/components/shared/search-field.svelte";
@@ -769,6 +770,11 @@
     {deliveryEstimate}
     {aiReviewSummary}
   />
+
+  <!-- Storefront Voucher Nudge -->
+  <div class="my-3">
+    <StoreVoucherNudge merchantId={restId} verticalSlug={isPharmacy ? "pharmacy" : ""} />
+  </div>
 
   <!-- Sticky Sub-Categories & In-Shop Search Navigation Bar -->
   {#if categories.length > 0}

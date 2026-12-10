@@ -93,7 +93,7 @@ func (h *Handler) merchantFixAccessFor(r *http.Request, bodyMerchantID string) m
 		SELECT ms.merchant_id, ms.role
 		FROM merchant_staff ms
 		JOIN merchants m ON m.id = ms.merchant_id AND m.deleted_at IS NULL
-		WHERE ms.user_id = ? AND ms.is_active = true AND ms.role IN ('manager','cashier','kitchen')
+		WHERE ms.user_id = ? AND ms.is_active = true AND COALESCE(ms.status, 'active') = 'active'
 		ORDER BY ms.created_at ASC LIMIT 1`, uid).Scan(&staff)
 	if staff.MerchantID != uuid.Nil {
 		acc.MerchantID, acc.Role = staff.MerchantID, staff.Role
@@ -122,7 +122,7 @@ func (h *Handler) merchantFixRoleFor(r *http.Request, merchantID uuid.UUID) (rol
 	_ = h.db.WithContext(ctx).Raw(`
 		SELECT ms.role FROM merchant_staff ms
 		JOIN merchants m ON m.id = ms.merchant_id AND m.deleted_at IS NULL
-		WHERE ms.merchant_id = ? AND ms.user_id = ? AND ms.is_active = true AND ms.role IN ('manager','cashier','kitchen')
+		WHERE ms.merchant_id = ? AND ms.user_id = ? AND ms.is_active = true AND COALESCE(ms.status, 'active') = 'active'
 		LIMIT 1`, merchantID, uid).Scan(&st)
 	if st != "" {
 		return st, true

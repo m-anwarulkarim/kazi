@@ -18,6 +18,7 @@ import (
 
 type AdminService interface {
 	GetDB() *gorm.DB
+	GetRDB() *redis.Client
 	GetOverview(ctx context.Context, scope OverviewScope) (*AdminOverviewResponse, error)
 	GetOrders(ctx context.Context, q OrderListQuery) (*OrderListResponse, error)
 	GetOrderDetail(ctx context.Context, id uuid.UUID) (*AdminOrderDetailResponse, error)
@@ -68,6 +69,7 @@ type AdminService interface {
 	SaveEmailSettings(ctx context.Context, req *EmailSettingsInput, mailer email.Mailer) error
 	GetLiveDrivers(ctx context.Context) ([]models.Driver, error)
 	ReleaseDriver(ctx context.Context, driverID uuid.UUID) (*ReleaseDriverResult, error)
+	UpdateDriver(ctx context.Context, driverID uuid.UUID, req *AdminUpdateDriverInput) (*models.Driver, error)
 	UpdateDriverStatus(ctx context.Context, driverID uuid.UUID, status string) (*models.Driver, error)
 	DeleteDriver(ctx context.Context, driverID uuid.UUID) error
 	GetStores(ctx context.Context) ([]AdminStoreItem, error)
@@ -111,6 +113,7 @@ type AdminService interface {
 	SimulateCommission(ctx context.Context, req *SimulateCommissionRequest) (*CommissionResolution, error)
 
 	GetAdminRoles(ctx context.Context) ([]AdminRole, error)
+	GetAdminRoleByID(ctx context.Context, id uuid.UUID) (*AdminRole, error)
 	CreateAdminRole(ctx context.Context, req *CreateRoleRequest) (*AdminRole, error)
 	UpdateAdminRole(ctx context.Context, id uuid.UUID, req *UpdateRoleRequest) error
 	DeleteAdminRole(ctx context.Context, id uuid.UUID) error
@@ -197,6 +200,8 @@ type ReferralQualifier interface {
 func (s *adminService) SetOrderStatusService(svc OrderStatusService) { s.orderSvc = svc }
 
 func (s *adminService) SetReferralService(svc ReferralQualifier) { s.referral = svc }
+
+func (s *adminService) GetRDB() *redis.Client { return s.rdb }
 
 func NewAdminService(repo AdminRepository, rdb *redis.Client) AdminService {
 	return &adminService{repo: repo, rdb: rdb}
@@ -1348,10 +1353,44 @@ func (s *adminService) ReleaseDriver(ctx context.Context, driverID uuid.UUID) (*
 
 func (s *adminService) UpdateDriverStatus(ctx context.Context, driverID uuid.UUID, status string) (*models.Driver, error) {
 	status = strings.ToLower(strings.TrimSpace(status))
-	if status != "online" && status != "offline" && status != "busy" {
-		return nil, errors.New("status must be online, offline or busy")
+	if status == "active" {
+		status = "online"
+	}
+	if status != "online" && status != "offline" && status != "busy" && status != "inactive" && status != "suspended" {
+		return nil, errors.New("status must be online, offline, busy, active, inactive or suspended")
 	}
 	return s.repo.UpdateDriverStatus(ctx, driverID, status)
+}
+
+func (s *adminService) UpdateDriver(ctx context.Context, driverID uuid.UUID, req *AdminUpdateDriverInput) (*models.Driver, error) {
+	if req.Status != nil {
+		st := strings.ToLower(strings.TrimSpace(*req.Status))
+		if st == "active" {
+			st = "online"
+		}
+		if st != "" && st != "online" && st != "offline" && st != "busy" && st != "inactive" && st != "suspended" {
+			return nil, errors.New("status must be online, offline, busy, active, inactive or suspended")
+		}
+		req.Status = &st
+	}
+	drv, err := s.repo.UpdateDriver(ctx, driverID, req)
+	if err != nil {
+		return nil, err
+	}
+	name := driverID.String()
+	if drv.User != nil && drv.User.FullName != "" {
+		name = drv.User.FullName
+	}
+	s.logAdminAction(
+		ctx,
+		"Rider Updated",
+		fmt.Sprintf("Updated profile/location for rider '%s'", name),
+		"DRIVER",
+		driverID.String(),
+		"UPDATED",
+		"bg-blue-50 text-blue-700 border-blue-200",
+	)
+	return drv, nil
 }
 
 func (s *adminService) DeleteDriver(ctx context.Context, driverID uuid.UUID) error {

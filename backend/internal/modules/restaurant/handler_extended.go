@@ -76,6 +76,8 @@ func (h *RestaurantHandler) RegisterExtendedRoutes(r chi.Router, authMiddleware 
 		// Staff
 		p.Get("/my/staff", h.GetStaff)
 		p.Post("/my/staff", h.AddStaff)
+		p.Post("/my/staff/accept-invite", h.AcceptStaffInvite)
+		p.Get("/my/staff/{staffId}", h.GetStaffMember)
 		p.Put("/my/staff/{staffId}", h.UpdateStaffMember)
 		p.Delete("/my/staff/{staffId}", h.RemoveStaff)
 
@@ -715,12 +717,17 @@ func (h *RestaurantHandler) UpdatePrepTime(w http.ResponseWriter, r *http.Reques
 // ── Staff ───────────────────────────────────────────────────────────
 
 func (h *RestaurantHandler) GetStaff(w http.ResponseWriter, r *http.Request) {
-	mid, err := h.getMerchantIDForUser(r)
-	if err != nil || mid == uuid.Nil {
+	userID := middleware.GetUserID(r)
+	access, err := h.service.ResolveMerchantAccess(r.Context(), userID)
+	if err != nil || access == nil {
 		response.Error(w, http.StatusForbidden, restoFixMsgMerchantNotFound)
 		return
 	}
-	staff, err := h.service.GetStaff(r.Context(), mid)
+	if !access.HasPermission("staff.view") {
+		response.Error(w, http.StatusForbidden, "Missing staff.view permission")
+		return
+	}
+	staff, err := h.service.GetStaff(r.Context(), access.MerchantID)
 	if err != nil {
 		restoFixFail(w, "GetStaff", err, http.StatusInternalServerError)
 		return
@@ -728,9 +735,34 @@ func (h *RestaurantHandler) GetStaff(w http.ResponseWriter, r *http.Request) {
 	response.Success(w, http.StatusOK, "Staff list", staff)
 }
 
+func (h *RestaurantHandler) GetStaffMember(w http.ResponseWriter, r *http.Request) {
+	userID := middleware.GetUserID(r)
+	access, err := h.service.ResolveMerchantAccess(r.Context(), userID)
+	if err != nil || access == nil {
+		response.Error(w, http.StatusForbidden, restoFixMsgMerchantNotFound)
+		return
+	}
+	if !access.HasPermission("staff.view") {
+		response.Error(w, http.StatusForbidden, "Missing staff.view permission")
+		return
+	}
+	sid, err := uuid.Parse(chi.URLParam(r, "staffId"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid staff ID")
+		return
+	}
+	staff, err := h.service.GetStaffByID(r.Context(), access.MerchantID, sid)
+	if err != nil {
+		restoFixFail(w, "GetStaffMember", err, http.StatusNotFound)
+		return
+	}
+	response.Success(w, http.StatusOK, "Staff member", staff)
+}
+
 func (h *RestaurantHandler) AddStaff(w http.ResponseWriter, r *http.Request) {
-	mid, err := h.getMerchantIDForUser(r)
-	if err != nil || mid == uuid.Nil {
+	userID := middleware.GetUserID(r)
+	access, err := h.service.ResolveMerchantAccess(r.Context(), userID)
+	if err != nil || access == nil {
 		response.Error(w, http.StatusForbidden, restoFixMsgMerchantNotFound)
 		return
 	}
@@ -739,15 +771,28 @@ func (h *RestaurantHandler) AddStaff(w http.ResponseWriter, r *http.Request) {
 		response.Error(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	staff, err := h.service.AddStaff(r.Context(), mid, &req)
+	staff, inviteToken, err := h.service.AddStaff(r.Context(), access, userID, &req)
 	if err != nil {
 		restoFixFail(w, "AddStaff", err, http.StatusBadRequest)
+		return
+	}
+	if inviteToken != "" {
+		response.Success(w, http.StatusCreated, "Staff invitation created", map[string]interface{}{
+			"staff":        staff,
+			"invite_token": inviteToken,
+		})
 		return
 	}
 	response.Success(w, http.StatusCreated, "Staff added", staff)
 }
 
 func (h *RestaurantHandler) UpdateStaffMember(w http.ResponseWriter, r *http.Request) {
+	userID := middleware.GetUserID(r)
+	access, err := h.service.ResolveMerchantAccess(r.Context(), userID)
+	if err != nil || access == nil {
+		response.Error(w, http.StatusForbidden, restoFixMsgMerchantNotFound)
+		return
+	}
 	sid, err := uuid.Parse(chi.URLParam(r, "staffId"))
 	if err != nil {
 		response.Error(w, http.StatusBadRequest, "Invalid staff ID")
@@ -758,24 +803,49 @@ func (h *RestaurantHandler) UpdateStaffMember(w http.ResponseWriter, r *http.Req
 		response.Error(w, http.StatusBadRequest, restoFixMsgInvalidBody)
 		return
 	}
-	if err := h.service.UpdateStaffMember(r.Context(), sid, &req); err != nil {
-		restoFixFail(w, "UpdateStaffMember", err, http.StatusInternalServerError)
+	if err := h.service.UpdateStaffMember(r.Context(), access, sid, &req); err != nil {
+		restoFixFail(w, "UpdateStaffMember", err, http.StatusBadRequest)
 		return
 	}
 	response.Success(w, http.StatusOK, "Staff updated", nil)
 }
 
 func (h *RestaurantHandler) RemoveStaff(w http.ResponseWriter, r *http.Request) {
+	userID := middleware.GetUserID(r)
+	access, err := h.service.ResolveMerchantAccess(r.Context(), userID)
+	if err != nil || access == nil {
+		response.Error(w, http.StatusForbidden, restoFixMsgMerchantNotFound)
+		return
+	}
 	sid, err := uuid.Parse(chi.URLParam(r, "staffId"))
 	if err != nil {
 		response.Error(w, http.StatusBadRequest, "Invalid staff ID")
 		return
 	}
-	if err := h.service.RemoveStaff(r.Context(), sid); err != nil {
-		restoFixFail(w, "RemoveStaff", err, http.StatusInternalServerError)
+	if err := h.service.RemoveStaff(r.Context(), access, sid); err != nil {
+		restoFixFail(w, "RemoveStaff", err, http.StatusBadRequest)
 		return
 	}
 	response.Success(w, http.StatusOK, "Staff removed", nil)
+}
+
+func (h *RestaurantHandler) AcceptStaffInvite(w http.ResponseWriter, r *http.Request) {
+	userID := middleware.GetUserID(r)
+	if userID == uuid.Nil {
+		response.Error(w, http.StatusUnauthorized, restoFixMsgUnauthorized)
+		return
+	}
+	var req AcceptStaffInviteRequest
+	if err := validator.DecodeAndValidate(r.Body, &req); err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	staff, err := h.service.AcceptStaffInvite(r.Context(), userID, req.Token)
+	if err != nil {
+		restoFixFail(w, "AcceptStaffInvite", err, http.StatusBadRequest)
+		return
+	}
+	response.Success(w, http.StatusOK, "Invitation accepted", staff)
 }
 
 // ── Promotions ──────────────────────────────────────────────────────

@@ -20,6 +20,7 @@
 		Trophy
 	} from 'lucide-svelte';
 	import { api } from '$lib/api';
+	import SearchToolbar from '$lib/components/shared/SearchToolbar.svelte';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
@@ -55,6 +56,42 @@
 	let loading = $state(true);
 	let failed = $state(false);
 	let busyId = $state('');
+
+	const titleOf = (s: HomeSection) =>
+		(s as any).title || s.title_en || TYPES[s.type].label;
+
+	const regionText = (s: HomeSection) => {
+		const parts = [...(s.allowed_countries ?? []), ...(s.allowed_cities ?? [])];
+		return parts.length ? parts.join(', ') : 'Everywhere';
+	};
+
+	const detailOf = (s: HomeSection) => {
+		const c = (s.config ?? {}) as HomeSectionConfig;
+		if (s.type === 'category_stores') {
+			const match = businessTypes.find((b) => b.slug === c.business_type);
+			return match?.label || match?.label_en || c.business_type || '';
+		}
+		if (s.type === 'ad_slot') return c.placement === 'featured' ? 'Featured stores' : 'Banner';
+		return '';
+	};
+
+	let searchQuery = $state('');
+
+	const filteredSections = $derived.by(() => {
+		const q = searchQuery.trim().toLowerCase();
+		if (!q) return sections;
+		return sections.filter(
+			(s) =>
+				(titleOf(s) ?? '').toLowerCase().includes(q) ||
+				(s.key ?? '').toLowerCase().includes(q) ||
+				(s.type ?? '').toLowerCase().includes(q) ||
+				(TYPES[s.type]?.label ?? '').toLowerCase().includes(q) ||
+				(detailOf(s) ?? '').toLowerCase().includes(q) ||
+				(regionText(s) ?? '').toLowerCase().includes(q) ||
+				(s.is_active ? 'active visible' : 'hidden inactive').includes(q) ||
+				(s.is_system ? 'built-in system' : '').includes(q)
+		);
+	});
 
 	let removeTarget = $state<HomeSection | null>(null);
 	let removing = $state(false);
@@ -124,23 +161,6 @@
 		}
 	}
 
-	const titleOf = (s: HomeSection) =>
-		(s as any).title || s.title_en || TYPES[s.type].label;
-
-	const regionText = (s: HomeSection) => {
-		const parts = [...(s.allowed_countries ?? []), ...(s.allowed_cities ?? [])];
-		return parts.length ? parts.join(', ') : 'Everywhere';
-	};
-
-	const detailOf = (s: HomeSection) => {
-		const c = (s.config ?? {}) as HomeSectionConfig;
-		if (s.type === 'category_stores') {
-			const match = businessTypes.find((b) => b.slug === c.business_type);
-			return match?.label || match?.label_en || c.business_type || '';
-		}
-		if (s.type === 'ad_slot') return c.placement === 'featured' ? 'Featured stores' : 'Banner';
-		return '';
-	};
 </script>
 
 <svelte:head><title>Homepage Layout | Admin</title></svelte:head>
@@ -184,6 +204,13 @@
 		</span>
 	</p>
 
+	<SearchToolbar
+		bind:value={searchQuery}
+		placeholder="Search sections by title, type, key, region..."
+		resultCount={filteredSections.length}
+		totalCount={sections.length}
+	/>
+
 	{#if loading}
 		<div class="space-y-3" role="status" aria-label="Loading">
 			{#each Array(5) as _, i (i)}
@@ -195,9 +222,18 @@
 			Could not load the homepage layout.
 			<div><Button size="sm" variant="outline" onclick={load}>Try again</Button></div>
 		</div>
+	{:else if filteredSections.length === 0}
+		<div class="rounded-2xl border border-dashed py-12 text-center text-sm text-muted-foreground flex flex-col items-center gap-2">
+			<p>{searchQuery.trim() ? 'No sections match your search.' : 'No homepage sections yet.'}</p>
+			{#if searchQuery.trim()}
+				<Button variant="outline" size="sm" class="rounded-xl text-xs mt-1" onclick={() => (searchQuery = '')}>
+					Clear search
+				</Button>
+			{/if}
+		</div>
 	{:else}
 		<ol class="space-y-3">
-			{#each sections as s, i (s.id)}
+			{#each filteredSections as s, i (s.id)}
 				{@const T = TYPES[s.type]}
 				<li>
 					<Card class={s.is_active ? '' : 'opacity-60'}>
@@ -207,7 +243,7 @@
 									variant="ghost"
 									size="icon"
 									class="h-7 w-7"
-									disabled={i === 0}
+									disabled={i === 0 || !!searchQuery.trim()}
 									onclick={() => move(i, -1)}
 									aria-label="Move up"
 								>
@@ -217,7 +253,7 @@
 									variant="ghost"
 									size="icon"
 									class="h-7 w-7"
-									disabled={i === sections.length - 1}
+									disabled={i === filteredSections.length - 1 || !!searchQuery.trim()}
 									onclick={() => move(i, 1)}
 									aria-label="Move down"
 								>
@@ -273,6 +309,20 @@
 				</li>
 			{/each}
 		</ol>
+
+		{#if !loading && !failed && searchQuery.trim() && filteredSections.length === 0}
+			<div class="rounded-2xl border border-dashed py-12 text-center text-sm text-muted-foreground">
+				No sections match your search.
+				<div class="mt-2">
+					<button
+						class="text-primary hover:underline"
+						onclick={() => (searchQuery = '')}
+					>
+						Clear search
+					</button>
+				</div>
+			</div>
+		{/if}
 	{/if}
 </div>
 

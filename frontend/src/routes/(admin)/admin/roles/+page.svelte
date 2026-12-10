@@ -3,23 +3,23 @@
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { api } from '$lib/api';
+	import { auth } from '$lib/stores/auth.svelte';
 	import { toast } from 'svelte-sonner';
 	import { Card, CardHeader, CardTitle, CardContent } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import {
 		Plus, Pencil, Trash2, Shield, UserPlus, RefreshCw, Search, Users, Crown,
-		Lock, Unlock, KeyRound, LogOut, Activity, AlertTriangle, Mail, Phone, Clock, Copy, MoreVertical
+		Lock, Unlock, KeyRound, LogOut, Activity, Mail, Phone, Clock, Globe2
 	} from 'lucide-svelte';
-	import AdminDrawer from './_components/AdminDrawer.svelte';
+	import AdminDrawer, { type EditableAdminUser } from './_components/AdminDrawer.svelte';
 
 	interface AdminRole { id: string; name: string; display_name: string; description?: string; permissions: string[]; is_system: boolean }
-	interface AdminUser {
-		id: string; full_name: string; email: string; phone: string;
-		role: string; status: string;
+	interface AdminUser extends EditableAdminUser {
 		last_login_at?: string | null; created_at: string;
 		email_verified: boolean;
-		role_id?: string | null; role_name?: string | null; role_display?: string | null;
+		role_name?: string | null; role_display?: string | null;
+		role_names?: string[];
 	}
 	interface ActivityRow {
 		id: string; user_id: string; action: string; resource_type?: string;
@@ -37,6 +37,11 @@
 	let roleFilter = $state('');
 
 	let drawerOpen = $state(false);
+	let editingAdmin = $state<AdminUser | null>(null);
+
+	let canCreate = $derived(auth.hasPermission('admin.roles.create'));
+	let canEdit = $derived(auth.hasPermission('admin.roles.edit'));
+	let canDelete = $derived(auth.hasPermission('admin.roles.delete'));
 
 	// Sync tab from URL query param (?tab=roles|admins|activity) and drawer (?new=admin)
 	$effect(() => {
@@ -44,10 +49,28 @@
 		if (tParam === 'admins' || tParam === 'roles' || tParam === 'activity') {
 			tab = tParam;
 		}
-		drawerOpen = page.url.searchParams.get('new') === 'admin';
+		if (page.url.searchParams.get('new') === 'admin') {
+			editingAdmin = null;
+			drawerOpen = true;
+		}
 	});
-	function openCreate() { const u = new URL(page.url.href); u.searchParams.set('new', 'admin'); goto(u.pathname + u.search, { replace: false, reset: false }); }
-	function closeCreate() { const u = new URL(page.url.href); u.searchParams.delete('new'); goto(u.pathname + u.search, { replace: true, reset: false }); }
+	function openCreate() {
+		editingAdmin = null;
+		drawerOpen = true;
+	}
+	function openEdit(a: AdminUser) {
+		editingAdmin = a;
+		drawerOpen = true;
+	}
+	function closeDrawer() {
+		drawerOpen = false;
+		editingAdmin = null;
+		if (page.url.searchParams.has('new')) {
+			const u = new URL(page.url.href);
+			u.searchParams.delete('new');
+			goto(u.pathname + u.search, { replace: true, reset: false });
+		}
+	}
 
 	async function loadAll() {
 		loading = true;
@@ -131,6 +154,21 @@
 			const res = await api.delete(`/admin/admins/${a.id}/sessions`);
 			if (res.success) toast.success('All sessions revoked'); else toast.error(res.error ?? 'Failed');
 		} catch (e) { toast.error(e instanceof Error ? e.message : 'Request failed'); }
+	}
+
+	async function deleteAdmin(a: AdminUser) {
+		if (!confirm(`Remove admin access for ${a.full_name}? Their account will be demoted and all sessions revoked.`)) return;
+		try {
+			const res = await api.delete(`/admin/admins/${a.id}`);
+			if (res.success) {
+				toast.success(`${a.full_name} removed from Admin Team`);
+				await loadAll();
+			} else {
+				toast.error(res.error || res.message || 'Could not remove admin');
+			}
+		} catch (e) {
+			toast.error(e instanceof Error ? e.message : 'Request failed');
+		}
 	}
 
 	async function deleteRole(r: AdminRole) {
@@ -240,14 +278,27 @@
 								{#if a.role_display}<Badge class="bg-emerald-50 text-emerald-700 border-emerald-200 text-[10px] font-bold">{a.role_display}</Badge>{/if}
 								{#if a.status === 'suspended'}<Badge class="bg-red-100 text-red-700 border-red-200 text-[10px] font-bold">Suspended</Badge>
 								{:else}<Badge class="bg-emerald-100 text-emerald-700 border-emerald-200 text-[10px] font-bold">Active</Badge>{/if}
+								{#if a.is_global_scope}
+									<Badge class="bg-sky-50 text-sky-700 border-sky-200 text-[10px] font-semibold"><Globe2 class="w-2.5 h-2.5 mr-0.5" /> Global</Badge>
+								{:else if (a.scoped_country_ids?.length ?? 0) > 0}
+									<Badge class="bg-amber-50 text-amber-700 border-amber-200 text-[10px] font-semibold"><Globe2 class="w-2.5 h-2.5 mr-0.5" /> {a.scoped_country_ids?.length} countr{a.scoped_country_ids?.length === 1 ? 'y' : 'ies'}</Badge>
+								{/if}
 							</div>
 							<p class="text-[11px] text-slate-500 flex items-center gap-1"><Clock class="w-3 h-3" /> Last login {relTime(a.last_login_at)}</p>
 							<div class="flex items-center gap-1.5 pt-1.5 border-t border-slate-100 dark:border-slate-800">
-								<button type="button" onclick={() => resetPassword(a)} title="Reset password" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 cursor-pointer"><KeyRound class="w-3.5 h-3.5" /></button>
-								<button type="button" onclick={() => revokeSessions(a)} title="Revoke all sessions" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 cursor-pointer"><LogOut class="w-3.5 h-3.5" /></button>
-								<button type="button" onclick={() => toggleStatus(a)} title={a.status === 'suspended' ? 'Reactivate' : 'Suspend'} class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer {a.status === 'suspended' ? 'text-emerald-600' : 'text-amber-600'}">
-									{#if a.status === 'suspended'}<Unlock class="w-3.5 h-3.5" />{:else}<Lock class="w-3.5 h-3.5" />{/if}
-								</button>
+								{#if canEdit && (a.role !== 'super_admin' || auth.isSuperUser)}
+									<button type="button" onclick={() => openEdit(a)} title="Edit permissions & scope" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-indigo-600 cursor-pointer"><Pencil class="w-3.5 h-3.5" /></button>
+									<button type="button" onclick={() => resetPassword(a)} title="Reset password" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 cursor-pointer"><KeyRound class="w-3.5 h-3.5" /></button>
+									<button type="button" onclick={() => revokeSessions(a)} title="Revoke all sessions" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 cursor-pointer"><LogOut class="w-3.5 h-3.5" /></button>
+									{#if auth.user?.id !== a.id}
+										<button type="button" onclick={() => toggleStatus(a)} title={a.status === 'suspended' ? 'Reactivate' : 'Suspend'} class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer {a.status === 'suspended' ? 'text-emerald-600' : 'text-amber-600'}">
+											{#if a.status === 'suspended'}<Unlock class="w-3.5 h-3.5" />{:else}<Lock class="w-3.5 h-3.5" />{/if}
+										</button>
+									{/if}
+								{/if}
+								{#if canDelete && auth.user?.id !== a.id && (a.role !== 'super_admin' || auth.isSuperUser)}
+									<button type="button" onclick={() => deleteAdmin(a)} title="Remove admin access" class="p-1.5 rounded-lg hover:bg-red-50 text-red-600 cursor-pointer ml-auto"><Trash2 class="w-3.5 h-3.5" /></button>
+								{/if}
 							</div>
 						</CardContent>
 					</Card>
@@ -275,8 +326,8 @@
 							</div>
 							<div class="flex items-center gap-1 shrink-0">
 								{#if r.is_system}<Badge class="bg-slate-100 text-slate-600 text-[10px] font-bold">System</Badge>{/if}
-								<a href="/admin/roles/{r.id}/edit" class="p-1.5 rounded-lg hover:bg-slate-100 cursor-pointer inline-flex items-center justify-center" title="Edit"><Pencil class="w-3.5 h-3.5" /></a>
-								{#if !r.is_system}<button type="button" onclick={() => deleteRole(r)} class="p-1.5 rounded-lg hover:bg-red-50 text-red-600 cursor-pointer" title="Delete"><Trash2 class="w-3.5 h-3.5" /></button>{/if}
+								{#if !r.is_system && canEdit}<a href="/admin/roles/{r.id}/edit" class="p-1.5 rounded-lg hover:bg-slate-100 cursor-pointer inline-flex items-center justify-center" title="Edit"><Pencil class="w-3.5 h-3.5" /></a>{/if}
+								{#if !r.is_system && canDelete}<button type="button" onclick={() => deleteRole(r)} class="p-1.5 rounded-lg hover:bg-red-50 text-red-600 cursor-pointer" title="Delete"><Trash2 class="w-3.5 h-3.5" /></button>{/if}
 							</div>
 						</div>
 						<div class="flex items-center gap-1.5 flex-wrap">
@@ -317,4 +368,4 @@
 	{/if}
 </div>
 
-<AdminDrawer open={drawerOpen} {roles} onclose={closeCreate} oncreated={loadAll} />
+<AdminDrawer open={drawerOpen} {roles} editTarget={editingAdmin} onclose={closeDrawer} onsaved={loadAll} />

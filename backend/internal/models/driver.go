@@ -33,6 +33,8 @@ type Driver struct {
 	BaseRadiusM         *int       `gorm:"column:base_radius_m" json:"base_radius_m,omitempty"`
 	BaseZoneName        *string    `gorm:"column:base_zone_name" json:"base_zone_name,omitempty"`
 	BaseZoneSetAt       *time.Time `gorm:"column:base_zone_set_at" json:"base_zone_set_at,omitempty"`
+	Address             *string    `gorm:"type:text;column:address" json:"address,omitempty"`
+	Postcode            *string    `gorm:"size:32;column:postcode" json:"postcode,omitempty"`
 	MaxConcurrentOrders int        `gorm:"default:1" json:"max_concurrent_orders"`
 	CurrentActiveOrders int        `gorm:"default:0" json:"current_active_orders"`
 	LocationMode        string     `gorm:"column:location_mode;default:live_gps" json:"location_mode"`
@@ -55,6 +57,7 @@ const (
 	DriverStatusOnline    = "online"
 	DriverStatusOffline   = "offline"
 	DriverStatusBusy      = "busy"
+	DriverStatusInactive  = "inactive"
 	DriverStatusSuspended = "suspended"
 )
 
