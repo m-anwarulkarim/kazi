@@ -6,13 +6,14 @@
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { toast } from 'svelte-sonner';
-	import { Flame, Upload, Trash2, Save, ArrowLeft, Image as ImageIcon, Loader2 } from 'lucide-svelte';
+	import { Flame, Upload, Trash2, Save, ArrowLeft, Image as ImageIcon, Loader2, CheckCircle2 } from 'lucide-svelte';
 
 	let logoUrl = $state('');
 	let brandName = $state('KAZI SUPERAPP');
 	let subtitle = $state('Admin Dashboard');
 	let uploading = $state(false);
 	let saving = $state(false);
+	let savedBadge = $state(false);
 	let fileInput = $state<HTMLInputElement | null>(null);
 
 	onMount(async () => {
@@ -38,7 +39,18 @@
 			const res = await api.upload<{ url: string }>('/upload?folder=branding', fd);
 			if (res.success && res.data?.url) {
 				logoUrl = res.data.url;
-				toast.success('Logo uploaded — click Save Branding to apply');
+				// Auto-save immediately so the new logo persists across reloads without extra clicks
+				const ok = await adminBranding.save({
+					logo_url: logoUrl,
+					brand_name: brandName,
+					subtitle
+				});
+				if (ok) {
+					savedBadge = true;
+					toast.success('Logo uploaded and saved!');
+				} else {
+					toast.error('Logo uploaded, but failed to save branding');
+				}
 			} else {
 				toast.error(res.message || 'Failed to upload logo');
 			}
@@ -59,7 +71,8 @@
 				subtitle
 			});
 			if (ok) {
-				toast.success('Admin panel logo & branding updated');
+				savedBadge = true;
+				toast.success('Admin panel logo & branding saved!');
 			} else {
 				toast.error('Failed to save branding');
 			}
@@ -184,7 +197,15 @@
 				</div>
 			</div>
 
-			<div class="flex justify-end pt-2 border-t border-slate-100 dark:border-slate-800">
+			<div class="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-800">
+				<div>
+					{#if savedBadge}
+						<span class="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-600">
+							<CheckCircle2 class="w-4 h-4" />
+							Saved & active across Admin Panel
+						</span>
+					{/if}
+				</div>
 				<Button onclick={handleSave} disabled={saving} class="h-10 px-5 rounded-xl bg-[#5B4DFF] hover:bg-[#4838F5] text-white text-xs font-bold gap-1.5 cursor-pointer">
 					<Save class="w-4 h-4" />
 					<span>{saving ? 'Saving...' : 'Save Branding'}</span>

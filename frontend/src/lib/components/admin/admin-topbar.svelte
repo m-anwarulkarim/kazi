@@ -76,12 +76,20 @@
       }
       const updateRes = await api.put<any>("/auth/me", { avatar_url: upRes.data.url });
       if (updateRes.success && auth.user) {
-        const nextUser = { ...auth.user, avatar_url: upRes.data.url };
+        const nextUser = {
+          ...auth.user,
+          ...(updateRes.data && typeof updateRes.data === "object" ? updateRes.data : {}),
+          avatar_url: upRes.data.url,
+        };
         auth.user = nextUser;
-        if (typeof localStorage !== "undefined") {
-          localStorage.setItem("kazi_user", JSON.stringify(nextUser));
+        const serialized = JSON.stringify(nextUser);
+        if (typeof sessionStorage !== "undefined") {
+          sessionStorage.setItem("kazi_user", serialized);
         }
-        toast.success("Admin profile photo updated");
+        if (typeof localStorage !== "undefined" && localStorage.getItem("kazi_user")) {
+          localStorage.setItem("kazi_user", serialized);
+        }
+        toast.success("Admin profile photo saved!");
         profileMenuOpen = false;
       } else {
         toast.error(updateRes.message || "Failed to update profile photo");
