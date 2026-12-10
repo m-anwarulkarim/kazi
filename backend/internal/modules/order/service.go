@@ -271,7 +271,10 @@ func (s *orderService) CreateOrder(ctx context.Context, customerID uuid.UUID, re
 		orderType = OrderTypeFood
 	}
 
-	if strings.EqualFold(payMethod, PaymentMethodCOD) {
+	if strings.EqualFold(payMethod, PaymentMethodCOD) || strings.EqualFold(payMethod, "CASH_ON_DELIVERY") {
+		if !pricing.MerchantCfg.codApproved() {
+			return nil, pricingErr("Cash on Delivery is not enabled for this store")
+		}
 		// Admin fraud guard: COD velocity per customer (fraud-check.max_cod_orders_per_hour)
 		if fraudEnabled && s.db != nil {
 			if maxCodPerHour := s.getSettingInt64(ctx, "fraud-check", "max_cod_orders_per_hour", 3); maxCodPerHour > 0 {
@@ -444,7 +447,7 @@ func (s *orderService) CreateOrder(ctx context.Context, customerID uuid.UUID, re
 			if mInfo.Lat != 0 || mInfo.Lng != 0 {
 				_ = s.db.WithContext(bgCtx).Raw(`
 					SELECT user_id FROM drivers
-					WHERE is_online = true AND is_available = true AND deleted_at IS NULL
+					WHERE status = 'online' AND is_verified = true AND deleted_at IS NULL
 					  AND current_location IS NOT NULL
 					  AND ST_DWithin(current_location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, 15000)
 					ORDER BY is_pharmacy_24_7 DESC,
@@ -454,7 +457,7 @@ func (s *orderService) CreateOrder(ctx context.Context, customerID uuid.UUID, re
 			} else {
 				_ = s.db.WithContext(bgCtx).Raw(`
 					SELECT user_id FROM drivers
-					WHERE is_online = true AND is_available = true AND deleted_at IS NULL
+					WHERE status = 'online' AND is_verified = true AND deleted_at IS NULL
 					ORDER BY is_pharmacy_24_7 DESC, updated_at DESC LIMIT 1
 				`).Scan(&driverUserID).Error
 			}

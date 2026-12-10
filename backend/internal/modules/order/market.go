@@ -79,7 +79,7 @@ func primaryMarketCode(ctx context.Context, db *gorm.DB) string {
 	}
 	var fresh string
 	if err := db.WithContext(ctx).Table("countries").
-		Where("is_active = true").Order("code").Limit(1).Pluck("code", &fresh).Error; err != nil || fresh == "" {
+		Where("is_active = true AND deleted_at IS NULL").Order("code").Limit(1).Pluck("code", &fresh).Error; err != nil || fresh == "" {
 		if code != "" {
 			return code // serve the stale value rather than nothing on a transient DB error
 		}

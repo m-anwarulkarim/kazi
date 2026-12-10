@@ -5,39 +5,52 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/models"
+	"github.com/kazi/delivery-platform/internal/modules/finance"
 )
 
 // ── Commission Rules ────────────────────────────────────────────────
 
 type CreateCommissionRuleRequest struct {
-	Name          string     `json:"name" validate:"required,min=2,max=200"`
-	RuleType      string     `json:"rule_type" validate:"required,oneof=global zone merchant category"`
-	ZoneID        *uuid.UUID `json:"zone_id,omitempty"`
-	MerchantID    *uuid.UUID `json:"merchant_id,omitempty"`
-	CategoryID    *uuid.UUID `json:"category_id,omitempty"`
-	CommissionPct float64    `json:"commission_pct" validate:"gte=0,lte=100"`
-	ServiceFee    int64      `json:"service_fee" validate:"gte=0"`
-	MinOrder      int64      `json:"min_order" validate:"gte=0"`
-	IsActive      *bool      `json:"is_active,omitempty"`
-	Priority      int        `json:"priority"`
-	StartsAt      *time.Time `json:"starts_at,omitempty"`
-	EndsAt        *time.Time `json:"ends_at,omitempty"`
+	Name              string                   `json:"name" validate:"required,min=2,max=200"`
+	RuleType          string                   `json:"rule_type" validate:"required,oneof=global zone merchant category product"`
+	CalcType          string                   `json:"calc_type,omitempty" validate:"omitempty,oneof=percentage flat_amount tiered"`
+	FlatAmount        int64                    `json:"flat_amount" validate:"gte=0"`
+	ApplyPer          string                   `json:"apply_per,omitempty" validate:"omitempty,oneof=order item"`
+	Tiers             []finance.CommissionTier `json:"tiers,omitempty"`
+	ZoneID            *uuid.UUID               `json:"zone_id,omitempty"`
+	MerchantID        *uuid.UUID               `json:"merchant_id,omitempty"`
+	CategoryID        *uuid.UUID               `json:"category_id,omitempty"`
+	ProductID         *uuid.UUID               `json:"product_id,omitempty"`
+	ProductCategoryID *uuid.UUID               `json:"product_category_id,omitempty"`
+	CommissionPct     float64                  `json:"commission_pct" validate:"gte=0,lte=100"`
+	ServiceFee        int64                    `json:"service_fee" validate:"gte=0"`
+	MinOrder          int64                    `json:"min_order" validate:"gte=0"`
+	IsActive          *bool                    `json:"is_active,omitempty"`
+	Priority          int                      `json:"priority"`
+	StartsAt          *time.Time               `json:"starts_at,omitempty"`
+	EndsAt            *time.Time               `json:"ends_at,omitempty"`
 }
 
 type UpdateCommissionRuleRequest struct {
-	Name          *string    `json:"name,omitempty" validate:"omitempty,min=2,max=200"`
-	RuleType      *string    `json:"rule_type,omitempty" validate:"omitempty,oneof=global zone merchant category"`
-	ZoneID        *uuid.UUID `json:"zone_id,omitempty"`
-	MerchantID    *uuid.UUID `json:"merchant_id,omitempty"`
-	CategoryID    *uuid.UUID `json:"category_id,omitempty"`
-	CommissionPct *float64   `json:"commission_pct,omitempty" validate:"omitempty,gte=0,lte=100"`
-	ServiceFee    *int64     `json:"service_fee,omitempty" validate:"omitempty,gte=0"`
-	MinOrder      *int64     `json:"min_order,omitempty" validate:"omitempty,gte=0"`
-	IsActive      *bool      `json:"is_active,omitempty"`
-	Priority      *int       `json:"priority,omitempty"`
-	StartsAt      *time.Time `json:"starts_at,omitempty"`
-	EndsAt        *time.Time `json:"ends_at,omitempty"`
-	ClearSchedule bool       `json:"clear_schedule,omitempty"`
+	Name              *string                  `json:"name,omitempty" validate:"omitempty,min=2,max=200"`
+	RuleType          *string                  `json:"rule_type,omitempty" validate:"omitempty,oneof=global zone merchant category product"`
+	CalcType          *string                  `json:"calc_type,omitempty" validate:"omitempty,oneof=percentage flat_amount tiered"`
+	FlatAmount        *int64                   `json:"flat_amount,omitempty" validate:"omitempty,gte=0"`
+	ApplyPer          *string                  `json:"apply_per,omitempty" validate:"omitempty,oneof=order item"`
+	Tiers             []finance.CommissionTier `json:"tiers,omitempty"`
+	ZoneID            *uuid.UUID               `json:"zone_id,omitempty"`
+	MerchantID        *uuid.UUID               `json:"merchant_id,omitempty"`
+	CategoryID        *uuid.UUID               `json:"category_id,omitempty"`
+	ProductID         *uuid.UUID               `json:"product_id,omitempty"`
+	ProductCategoryID *uuid.UUID               `json:"product_category_id,omitempty"`
+	CommissionPct     *float64                 `json:"commission_pct,omitempty" validate:"omitempty,gte=0,lte=100"`
+	ServiceFee        *int64                   `json:"service_fee,omitempty" validate:"omitempty,gte=0"`
+	MinOrder          *int64                   `json:"min_order,omitempty" validate:"omitempty,gte=0"`
+	IsActive          *bool                    `json:"is_active,omitempty"`
+	Priority          *int                     `json:"priority,omitempty"`
+	StartsAt          *time.Time               `json:"starts_at,omitempty"`
+	EndsAt            *time.Time               `json:"ends_at,omitempty"`
+	ClearSchedule     bool                     `json:"clear_schedule,omitempty"`
 }
 
 type CommissionTargetZone struct {
@@ -58,29 +71,58 @@ type CommissionTargetCategory struct {
 	NameBn string    `json:"name_bn,omitempty"`
 }
 
+type CommissionTargetProduct struct {
+	ID         uuid.UUID  `json:"id"`
+	MerchantID uuid.UUID  `json:"merchant_id"`
+	CategoryID *uuid.UUID `json:"category_id,omitempty"`
+	Name       string     `json:"name"`
+	Price      int64      `json:"price"`
+}
+
+type CommissionTargetProductCategory struct {
+	ID         uuid.UUID `json:"id"`
+	MerchantID uuid.UUID `json:"merchant_id"`
+	Name       string    `json:"name"`
+}
+
 type CommissionTargetsResponse struct {
-	Zones      []CommissionTargetZone     `json:"zones"`
-	Merchants  []CommissionTargetMerchant `json:"merchants"`
-	Categories []CommissionTargetCategory `json:"categories"`
+	Zones             []CommissionTargetZone            `json:"zones"`
+	Merchants         []CommissionTargetMerchant        `json:"merchants"`
+	Categories        []CommissionTargetCategory        `json:"categories"`
+	Products          []CommissionTargetProduct         `json:"products"`
+	ProductCategories []CommissionTargetProductCategory `json:"product_categories"`
+}
+
+type SimulateCommissionItem struct {
+	ProductID         *uuid.UUID `json:"product_id,omitempty"`
+	ProductCategoryID *uuid.UUID `json:"product_category_id,omitempty"`
+	Name              string     `json:"name,omitempty"`
+	Quantity          int        `json:"quantity"`
+	UnitPricePaisa    int64      `json:"unit_price_paisa"`
 }
 
 type SimulateCommissionRequest struct {
-	OrderAmountPaisa int64      `json:"order_amount_paisa" validate:"required,gt=0"`
-	MerchantID       *uuid.UUID `json:"merchant_id,omitempty"`
-	ZoneID           *uuid.UUID `json:"zone_id,omitempty"`
-	CategoryID       *uuid.UUID `json:"category_id,omitempty"`
+	OrderAmountPaisa int64                    `json:"order_amount_paisa"`
+	MerchantID       *uuid.UUID               `json:"merchant_id,omitempty"`
+	ZoneID           *uuid.UUID               `json:"zone_id,omitempty"`
+	CategoryID       *uuid.UUID               `json:"category_id,omitempty"`
+	Items            []SimulateCommissionItem `json:"items,omitempty"`
 }
 
 type CommissionResolution struct {
-	MatchedRule           *CommissionRule `json:"matched_rule"`
-	FallbackUsed          bool            `json:"fallback_used"`
-	FallbackSource        string          `json:"fallback_source,omitempty"`
-	OrderAmountPaisa      int64           `json:"order_amount_paisa"`
-	CommissionPct         float64         `json:"commission_pct"`
-	CommissionAmountPaisa int64           `json:"commission_amount_paisa"`
-	ServiceFeePaisa       int64           `json:"service_fee_paisa"`
-	NetToMerchantPaisa    int64           `json:"net_to_merchant_paisa"`
-	EvaluatedCount        int             `json:"evaluated_count"`
+	MatchedRule           *CommissionRule                   `json:"matched_rule"`
+	FallbackUsed          bool                              `json:"fallback_used"`
+	FallbackSource        string                            `json:"fallback_source,omitempty"`
+	OrderAmountPaisa      int64                             `json:"order_amount_paisa"`
+	CommissionPct         float64                           `json:"commission_pct"`
+	CommissionAmountPaisa int64                             `json:"commission_amount_paisa"`
+	ServiceFeePaisa       int64                             `json:"service_fee_paisa"`
+	NetToMerchantPaisa    int64                             `json:"net_to_merchant_paisa"`
+	EvaluatedCount        int                               `json:"evaluated_count"`
+	IsHybrid              bool                              `json:"is_hybrid"`
+	WinningScope          string                            `json:"winning_scope,omitempty"`
+	WinningRuleName       string                            `json:"winning_rule_name,omitempty"`
+	Lines                 []finance.CommissionLineBreakdown `json:"lines,omitempty"`
 }
 
 // ── RBAC ────────────────────────────────────────────────────────────

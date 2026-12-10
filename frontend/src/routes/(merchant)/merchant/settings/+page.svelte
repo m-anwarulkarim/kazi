@@ -46,13 +46,17 @@
 		LayoutGrid,
 		X,
 		Send,
-		Globe2
+		Globe2,
+		Banknote,
+		Briefcase,
+		Check
 	} from 'lucide-svelte';
 	import { silentAutoPrint, generateTestKOT } from '$lib/utils/print';
 	import {
 		type RestaurantDetails,
 		type PayoutMethod,
 		type MerchantPayoutAccount,
+		BUSINESS_MODEL_OPTIONS,
 		PAYOUT_METHODS,
 		WEEK_DAYS
 	} from './_lib/constants';
@@ -103,6 +107,10 @@
 	let postcode = $state('');
 	let cityName = $state('');
 	let fullAddress = $state('');
+	let landmark = $state('');
+	let businessModels = $state<string[]>(['B2C']);
+	let codStatus = $state<'disabled' | 'pending_approval' | 'approved' | 'rejected'>('disabled');
+	let codSubmitting = $state(false);
 	let latitude = $state('');
 	let longitude = $state('');
 	let mapLat = $state<number | null>(null);
@@ -411,6 +419,8 @@
 		autoPrintFormat: 'kot' as 'kot' | 'receipt' | 'both',
 		autoPrintCopies: 1,
 		fullAddress: '',
+		landmark: '',
+		businessModelsKey: 'B2C',
 		latitude: '',
 		longitude: '',
 		avgPrepTimeMins: 0,
@@ -446,6 +456,8 @@
 			autoPrintFormat !== saved.autoPrintFormat ||
 			autoPrintCopies !== saved.autoPrintCopies ||
 			fullAddress.trim() !== saved.fullAddress ||
+			landmark.trim() !== saved.landmark ||
+			[...businessModels].sort().join(',') !== saved.businessModelsKey ||
 			latitude.trim() !== saved.latitude ||
 			longitude.trim() !== saved.longitude ||
 			(avgPrepTimeMins ?? 0) !== saved.avgPrepTimeMins ||
@@ -479,6 +491,50 @@
 	let bankAccountNumber = $state('');
 	let bankAccountName = $state('');
 	let routingNumber = $state('');
+
+	function toggleBusinessModel(model: string) {
+		if (businessModels.includes(model)) {
+			if (businessModels.length <= 1) return;
+			businessModels = businessModels.filter((m) => m !== model);
+		} else {
+			businessModels = [...businessModels, model];
+		}
+	}
+
+	async function handleCodAction(enable: boolean) {
+		if (codSubmitting) return;
+		codSubmitting = true;
+		try {
+			const res = await api.post<{ cod_status?: string; cod_enabled?: boolean }>(
+				'/restaurants/my/cod-request',
+				{ enable }
+			);
+			if (res.success) {
+				const nextStatus =
+					(res.data?.cod_status as 'disabled' | 'pending_approval' | 'approved' | 'rejected') ||
+					(enable ? 'pending_approval' : 'disabled');
+				codStatus = nextStatus;
+				if (restaurant) {
+					restaurant = {
+						...restaurant,
+						cod_status: nextStatus,
+						cod_enabled: nextStatus === 'approved'
+					};
+				}
+				toast.success(
+					enable
+						? 'Cash on Delivery enablement request submitted for Admin approval'
+						: 'Cash on Delivery disabled for your store'
+				);
+			} else {
+				toast.error(res.error || res.message || 'Could not update Cash on Delivery status');
+			}
+		} catch (e) {
+			toast.error(errorText(e, t('unable_to_connect_to_the_server')));
+		} finally {
+			codSubmitting = false;
+		}
+	}
 
 	function normalizeDigits(val: string): string {
 		return val.replace(/[\s-]/g, '').trim();
@@ -548,6 +604,22 @@
 				postcode = (data.postcode ?? '').trim().toUpperCase();
 				cityName = (data.city_name ?? '').trim();
 				fullAddress = data.full_address || '';
+				landmark = (data.landmark ?? '').trim();
+				businessModels =
+					Array.isArray(data.business_models) && data.business_models.length > 0
+						? [...data.business_models]
+						: ['B2C'];
+				const rawCodStatus = String(data.cod_status || '').toLowerCase();
+				if (
+					rawCodStatus === 'disabled' ||
+					rawCodStatus === 'pending_approval' ||
+					rawCodStatus === 'approved' ||
+					rawCodStatus === 'rejected'
+				) {
+					codStatus = rawCodStatus;
+				} else {
+					codStatus = data.cod_enabled ? 'approved' : 'disabled';
+				}
 				latitude = data.location?.lat !== undefined ? String(data.location.lat) : '';
 				longitude = data.location?.lng !== undefined ? String(data.location.lng) : '';
 				mapLat = data.location?.lat !== undefined ? Number(data.location.lat) : null;
@@ -610,6 +682,8 @@
 					autoPrintFormat: (data.auto_print_format as 'kot' | 'receipt' | 'both') || 'kot',
 					autoPrintCopies: Number(data.auto_print_copies ?? 1) || 1,
 					fullAddress: fullAddress.trim(),
+					landmark: landmark.trim(),
+					businessModelsKey: [...businessModels].sort().join(','),
 					latitude: latitude.trim(),
 					longitude: longitude.trim(),
 					avgPrepTimeMins: avgPrepTimeMins ?? 0,
@@ -741,6 +815,10 @@
 				await geocodeStoreAddress(false);
 			}
 		}
+		if (landmark.trim() !== saved.landmark) body.landmark = landmark.trim();
+		if ([...businessModels].sort().join(',') !== saved.businessModelsKey) {
+			body.business_models = businessModels;
+		}
 		if (latitude.trim() !== saved.latitude || longitude.trim() !== saved.longitude) {
 			const latNum = Number(latitude);
 			const lngNum = Number(longitude);
@@ -811,6 +889,8 @@
 				autoPrintFormat,
 				autoPrintCopies,
 				fullAddress: fullAddress.trim(),
+				landmark: landmark.trim(),
+				businessModelsKey: [...businessModels].sort().join(','),
 				latitude: latitude.trim(),
 				longitude: longitude.trim(),
 				avgPrepTimeMins: avgPrepTimeMins ?? 0,
@@ -1269,7 +1349,7 @@
 				</div>
 				<div class="text-[11px] text-slate-400 dark:text-slate-500 space-y-0.5">
 					<p>{t('logo_on_the_left_11_ratio_cover_banner_on_the_righ')}</p>
-					<p class="font-medium">{'Max 5 MB · JPG, PNG, WebP, GIF · Logo: 200×200px recommended · Banner: 1200×400px recommended'}</p>
+					<p class="font-medium">Recommended: 512×512px square (PNG/JPG/WebP, max 2MB)</p>
 				</div>
 				{#if restaurant.logo_url || restaurant.banner_url}
 					<div class="flex flex-wrap gap-2">
@@ -1346,6 +1426,32 @@
 							class="h-10 text-xs font-mono rounded-xl bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800"
 						/>
 					</div>
+					<div class="space-y-2 sm:col-span-2">
+						<div class="flex items-center justify-between gap-2">
+							<span class="flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-slate-400">
+								<Briefcase class="w-3.5 h-3.5 text-[#5B4DFF]" />
+								<span>Business Models</span>
+							</span>
+							<span class="text-[11px] text-slate-400 dark:text-slate-500">Multi-select</span>
+						</div>
+						<div class="flex flex-wrap gap-2">
+							{#each BUSINESS_MODEL_OPTIONS as bm (bm.value)}
+								{@const selected = businessModels.includes(bm.value)}
+								<button
+									type="button"
+									onclick={() => toggleBusinessModel(bm.value)}
+									aria-pressed={selected}
+									class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer {selected
+										? 'bg-[#5B4DFF] text-white border-[#5B4DFF] shadow-xs'
+										: 'bg-slate-50 dark:bg-slate-950 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-[#5B4DFF]/50'}"
+								>
+									{#if selected}<Check class="w-3.5 h-3.5" />{/if}
+									<span>{bm.label}</span>
+									<span class="text-[10px] opacity-75">({bm.hint})</span>
+								</button>
+							{/each}
+						</div>
+					</div>
 				</div>
 
 				<!-- Country / zone / multi-service read-only summary — these are set at signup/by admin,
@@ -1394,7 +1500,7 @@
 					/>
 				{/if}
 
-				<div class="space-y-2">
+				<div class="space-y-3">
 					<AddressMapPicker
 						bind:address={fullAddress}
 						bind:postcode
@@ -1404,6 +1510,23 @@
 						countryCode={country.current?.code ?? merchantStore.profile?.country_code}
 						addressPlaceholder="Full store address (e.g. street, road, building)"
 					/>
+					<div class="space-y-1.5">
+						<label
+							for="merchant-landmark-input"
+							class="flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-slate-400"
+						>
+							<MapPin class="w-3.5 h-3.5 text-[#5B4DFF]" />
+							<span>Landmark</span>
+						</label>
+						<Input
+							id="merchant-landmark-input"
+							type="text"
+							maxlength={255}
+							bind:value={landmark}
+							placeholder="e.g. Opposite City Bank / Next to Tube Station"
+							class="h-10 text-xs rounded-xl bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800"
+						/>
+					</div>
 				</div>
 
 				<div class="space-y-1.5">
@@ -1411,10 +1534,18 @@
 						>{t('platform_commission_rate')}</span
 					>
 					<div
-						class="text-xs font-mono font-bold text-emerald-700 dark:text-emerald-300 p-3 rounded-xl bg-emerald-50/60 dark:bg-emerald-500/15 border border-emerald-100 dark:border-emerald-500/30 flex items-center gap-2"
+						class="text-xs font-mono font-bold text-emerald-700 dark:text-emerald-300 p-3 rounded-xl bg-emerald-50/60 dark:bg-emerald-500/15 border border-emerald-100 dark:border-emerald-500/30 flex items-center justify-between gap-2 flex-wrap"
 					>
-						<Percent class="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-						<span>{restaurant.commission_rate}% ({t('standard_merchant_partner_tier')})</span>
+						<div class="flex items-center gap-2">
+							<Percent class="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+							<span>{restaurant.commission_rate}% ({t('standard_merchant_partner_tier')})</span>
+						</div>
+						<a
+							href="/merchant/payouts?tab=rates"
+							class="text-[11px] font-sans font-bold text-[#5B4DFF] hover:underline"
+						>
+							View Rates & Negotiate →
+						</a>
 					</div>
 				</div>
 			</div>
@@ -1428,9 +1559,7 @@
 
 				<div>
 					<label for="prep-time-input" class="text-xs text-slate-700 dark:text-slate-300 font-bold block mb-1.5">
-						{merchantStore.isFoodStore
-							? 'Kitchen Prep Time (Internal — Rider Dispatch)'
-							: 'Order Packing Time (Internal — Rider Dispatch)'}
+						{merchantStore.terminology.prepTimeLabel} (Internal — Rider Dispatch)
 					</label>
 					<input
 						id="prep-time-input"
@@ -1721,6 +1850,94 @@
 			</div>
 		</div>
 
+		<!-- Cash on Delivery (COD) Mutual Approval Card -->
+		<section class="p-6 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs space-y-4">
+			<div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3">
+				<div class="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
+					<Banknote class="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+					<span>Cash on Delivery (COD)</span>
+				</div>
+				{#if codStatus === 'approved'}
+					<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800">
+						<CheckCircle2 class="w-3.5 h-3.5" />
+						<span>Active</span>
+					</span>
+				{:else if codStatus === 'pending_approval'}
+					<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800">
+						<Clock class="w-3.5 h-3.5" />
+						<span>Pending Admin Approval</span>
+					</span>
+				{:else if codStatus === 'rejected'}
+					<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-800">
+						<AlertCircle class="w-3.5 h-3.5" />
+						<span>Rejected</span>
+					</span>
+				{:else}
+					<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600 border border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700">
+						<Lock class="w-3.5 h-3.5" />
+						<span>Disabled</span>
+					</span>
+				{/if}
+			</div>
+
+			<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+				<p class="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+					{#if codStatus === 'approved'}
+						Cash on Delivery is currently active for your store. Customers can choose to pay in cash upon delivery. You can disable it instantly at any time.
+					{:else if codStatus === 'pending_approval'}
+						Your request to enable Cash on Delivery has been submitted and is awaiting Super Admin review.
+					{:else if codStatus === 'rejected'}
+						Your previous Cash on Delivery request was not approved. You may submit a new request for admin review.
+					{:else}
+						Cash on Delivery requires Super Admin approval before customers can select cash payment at checkout.
+					{/if}
+				</p>
+
+				<div class="shrink-0">
+					{#if codStatus === 'approved'}
+						<Button
+							type="button"
+							variant="outline"
+							disabled={codSubmitting}
+							onclick={() => handleCodAction(false)}
+							class="h-10 px-4 rounded-xl border-rose-200 text-rose-600 hover:bg-rose-50 dark:border-rose-800 dark:text-rose-400 dark:hover:bg-rose-950/40 text-xs font-bold gap-1.5 cursor-pointer"
+						>
+							{#if codSubmitting}
+								<Loader2 class="w-3.5 h-3.5 animate-spin" />
+							{:else}
+								<X class="w-3.5 h-3.5" />
+							{/if}
+							<span>Disable COD</span>
+						</Button>
+					{:else if codStatus === 'pending_approval'}
+						<Button
+							type="button"
+							variant="outline"
+							disabled
+							class="h-10 px-4 rounded-xl text-xs font-bold gap-1.5 opacity-60"
+						>
+							<Clock class="w-3.5 h-3.5" />
+							<span>Awaiting Approval</span>
+						</Button>
+					{:else}
+						<Button
+							type="button"
+							disabled={codSubmitting}
+							onclick={() => handleCodAction(true)}
+							class="h-10 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold gap-1.5 shadow-sm shadow-emerald-600/20 cursor-pointer"
+						>
+							{#if codSubmitting}
+								<Loader2 class="w-3.5 h-3.5 animate-spin" />
+							{:else}
+								<Send class="w-3.5 h-3.5" />
+							{/if}
+							<span>Request COD Enablement</span>
+						</Button>
+					{/if}
+				</div>
+			</div>
+		</section>
+
 		<!-- Delivery Pricing & Radius Card (Task 1) -->
 		<section class="p-6 rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs space-y-5">
 			<div class="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white border-b border-slate-100 dark:border-slate-800 pb-3">
@@ -1735,7 +1952,7 @@
 				{#if merchantStore.hasSettingModule('avg_prep_time')}
 					<div>
 						<label for="avg-prep-mins-input" class="text-xs text-slate-700 dark:text-slate-300 font-bold block mb-1.5">
-							Internal Avg Prep Time (mins)
+							Internal {merchantStore.terminology.prepTimeLabel} (mins)
 						</label>
 						<input
 							id="avg-prep-mins-input"

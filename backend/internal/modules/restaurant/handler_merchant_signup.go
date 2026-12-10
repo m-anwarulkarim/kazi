@@ -456,7 +456,7 @@ func (h *RestaurantHandler) SignupComplete(w http.ResponseWriter, r *http.Reques
 		DefaultLng *float64
 	}
 	_ = db.WithContext(ctx).Raw(
-		`SELECT id::text AS id, default_lat, default_lng FROM countries WHERE UPPER(code) = ? LIMIT 1`,
+		`SELECT id::text AS id, default_lat, default_lng FROM countries WHERE UPPER(code) = ? AND deleted_at IS NULL LIMIT 1`,
 		sess.CountryCode,
 	).Scan(&countryRow)
 

@@ -13,6 +13,7 @@
 	import type { ZoneStudioStore } from '../_lib/zones-store.svelte';
 	import { ZONE_TYPES, type MapStyleKey } from '../_lib/types';
 	import { api } from '$lib/api';
+	import { toast } from 'svelte-sonner';
 	import {
 		circleToLatLngs,
 		computeCentroid,
@@ -35,6 +36,7 @@
 		Loader2,
 		MapPin,
 		Bike,
+		Store,
 		Route,
 		Home,
 		MousePointerClick,
@@ -62,6 +64,8 @@
 	let draftLayer: any = null;
 	let activeEditPoly: any = null;
 	let pinsLayer: any = null;
+	let storesLayer: any = null;
+	let storeMarkers: any[] = [];
 	let ridersLayer: any = null;
 	let routesLayer: any = null;
 	let addressesLayer: any = null;
@@ -88,6 +92,14 @@
 	let busyRiderCount = $derived(
 		store.liveRiders.filter((r) => Boolean(r.order_id) || r.status === 'busy').length
 	);
+	let isDrawing = $derived(
+		store.activeTool === 'circle' ||
+			store.activeTool === 'rectangle' ||
+			store.activeTool === 'polygon' ||
+			store.activeTool === 'freehand'
+	);
+	let isReshaping = $derived(store.activeTool === 'edit' || store.activeTool === 'move');
+	let canDragStores = $derived(!isDrawing && !isReshaping);
 	let totalIndexedAddresses = $derived(
 		store.zoneAddresses.filter((a) => typeof a.lat === 'number' && typeof a.lng === 'number').length +
 			store.postcodeRules.filter((p) => typeof p.lat === 'number' && typeof p.lng === 'number').length
@@ -780,6 +792,83 @@
 		}
 	}
 
+	function renderStorePins() {
+		if (!L || !map || !storesLayer) return;
+		storesLayer.clearLayers();
+		storeMarkers = [];
+
+		if (!store.showStores) return;
+
+		for (const st of store.stores) {
+			if (!Number.isFinite(st.lat) || !Number.isFinite(st.lng)) continue;
+
+			const origLat = st.lat;
+			const origLng = st.lng;
+			const draggableNow = canDragStores;
+
+			const icon = L.divIcon({
+				className: 'kazi-store-pin',
+				html: `<div style="display:flex;flex-direction:column;align-items:center;transform:translate(-50%,-50%);">
+					<div style="width:28px;height:28px;border-radius:10px;background:#5B4DFF;border:2.5px solid #ffffff;box-shadow:0 3px 10px rgba(91,77,255,0.42),0 2px 6px rgba(0,0,0,0.28);display:flex;align-items:center;justify-content:center;color:#fff;">
+						<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4"/><path d="M2 7h20"/><path d="M22 7v3a2 2 0 0 1-2 2a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 16 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 12 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 8 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 4 12a2 2 0 0 1-2-2V7"/></svg>
+					</div>
+				</div>`,
+				iconSize: [28, 28],
+				iconAnchor: [14, 14]
+			});
+
+			const zoneHint = st.zone_name ? `Zone: ${escapeHtml(st.zone_name)}` : 'Unassigned zone';
+			const tooltipHtml = `<div style="font-weight:700;font-size:11.5px;">${escapeHtml(st.business_name)}</div><div style="font-size:10px;opacity:0.8;">${zoneHint}${draggableNow ? ' · Drag to reassign' : ''}</div>`;
+
+			const marker = L.marker([origLat, origLng], {
+				icon,
+				draggable: draggableNow,
+				zIndexOffset: 400
+			}).addTo(storesLayer);
+
+			marker.bindTooltip(tooltipHtml, { direction: 'top', offset: [0, -12] });
+
+			marker.on('dragend', async () => {
+				if (!canDragStores) {
+					marker.setLatLng([origLat, origLng]);
+					return;
+				}
+				const pos = marker.getLatLng();
+				const activeZones = store.zones
+					.filter((z) => z.is_active)
+					.sort((a, b) => (a.avg_radius_km || 999) - (b.avg_radius_km || 999));
+
+				let targetZone: (typeof activeZones)[number] | null = null;
+				for (const z of activeZones) {
+					const pts = parseGeoJSONToLatLngs(z.boundary_geojson);
+					if (pts.length >= 3 && pointInPolygon([pos.lat, pos.lng], pts)) {
+						targetZone = z;
+						break;
+					}
+				}
+
+				if (!targetZone) {
+					marker.setLatLng([origLat, origLng]);
+					toast.error(`Dropped outside any active zone — reverted "${st.business_name}"`);
+					return;
+				}
+
+				if (targetZone.id === st.zone_id) {
+					marker.setLatLng([origLat, origLng]);
+					toast.info(`"${st.business_name}" is already in ${targetZone.name}`);
+					return;
+				}
+
+				const ok = await store.moveStoreToZone(st, targetZone.id, pos.lat, pos.lng);
+				if (!ok) {
+					marker.setLatLng([origLat, origLng]);
+				}
+			});
+
+			storeMarkers.push(marker);
+		}
+	}
+
 	function renderReturnPointPins() {
 		if (!L || !map || !pinsLayer) return;
 		pinsLayer.clearLayers();
@@ -1012,6 +1101,7 @@
 		addressesLayer = L.layerGroup().addTo(map);
 		routesLayer = L.layerGroup().addTo(map);
 		pinsLayer = L.layerGroup().addTo(map);
+		storesLayer = L.layerGroup().addTo(map);
 		ridersLayer = L.layerGroup().addTo(map);
 		zoneLabelsLayer = L.layerGroup().addTo(map);
 		transferLayer = L.layerGroup().addTo(map);
@@ -1184,6 +1274,7 @@
 		renderAllZones();
 		renderDraftLayer();
 		renderReturnPointPins();
+		renderStorePins();
 		renderLiveRidersAndRoutes();
 		renderAddressPins();
 		// Stay centered on the active country default (e.g. Dhaka / London) — never auto-snap to giant outlier polygons on load
@@ -1246,6 +1337,29 @@
 			void _rps;
 			void _sel;
 			renderReturnPointPins();
+		}
+	});
+
+	$effect(() => {
+		const _stores = store.stores;
+		const _showStores = store.showStores;
+		const _zones = store.zones;
+		if (mapReady) {
+			void _stores;
+			void _showStores;
+			void _zones;
+			renderStorePins();
+		}
+	});
+
+	$effect(() => {
+		const draggable = canDragStores;
+		if (!mapReady) return;
+		for (const m of storeMarkers) {
+			if (m?.dragging) {
+				if (draggable) m.dragging.enable();
+				else m.dragging.disable();
+			}
 		}
 	});
 
@@ -1637,6 +1751,21 @@
 
 			<button
 				type="button"
+				onclick={() => {
+					store.showStores = !store.showStores;
+					if (store.showStores && store.stores.length === 0) void store.loadStores();
+				}}
+				class="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-[11px] font-bold transition cursor-pointer {store.showStores
+					? 'bg-[#5B4DFF] text-white shadow-2xs'
+					: 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'}"
+				title="Toggle active stores on map (drag store pin to reassign zone)"
+			>
+				<Store class="h-3 w-3" />
+				<span>Stores ({store.stores.length})</span>
+			</button>
+
+			<button
+				type="button"
 				onclick={() => (store.showActiveRoutes = !store.showActiveRoutes)}
 				class="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-[11px] font-bold transition cursor-pointer {store.showActiveRoutes
 					? 'bg-rose-600 text-white shadow-2xs'
@@ -1797,6 +1926,7 @@
 				<div class="flex items-center gap-2"><span class="inline-block h-0.5 w-4 bg-blue-500" style="border-top:2px dashed #3b82f6;"></span><span class="font-medium text-slate-700 dark:text-slate-300">Pickup → Rider</span></div>
 				<div class="flex items-center gap-2"><span class="inline-block h-0.5 w-4 bg-rose-500" style="border-top:2px dashed #e11d48;"></span><span class="font-medium text-slate-700 dark:text-slate-300">Rider → Dropoff</span></div>
 				<div class="mt-1.5 border-t border-slate-100 pt-1.5 font-semibold text-slate-500 dark:border-slate-800 dark:text-slate-400">Pins</div>
+				<div class="flex items-center gap-2"><span class="inline-block h-2.5 w-2.5 rounded-sm bg-[#5B4DFF]"></span><span class="font-medium text-slate-700 dark:text-slate-300">Active Store (draggable)</span></div>
 				<div class="flex items-center gap-2"><span class="inline-block h-2.5 w-2.5 rounded-full bg-amber-500"></span><span class="font-medium text-slate-700 dark:text-slate-300">Return Point / Hub</span></div>
 				<div class="flex items-center gap-2"><span class="inline-block h-2.5 w-2.5 rounded-full bg-indigo-500"></span><span class="font-medium text-slate-700 dark:text-slate-300">Address / Road</span></div>
 			</div>
@@ -1857,6 +1987,7 @@
 		50% { box-shadow: 0 0 0 8px rgba(16, 185, 129, 0); }
 	}
 	:global(.kazi-zone-label),
+	:global(.kazi-store-pin),
 	:global(.kazi-transfer-dest),
 	:global(.kazi-transfer-rider) {
 		background: none !important;

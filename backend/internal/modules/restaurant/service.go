@@ -16,6 +16,7 @@ import (
 	"github.com/kazi/delivery-platform/internal/modules/finance"
 	"github.com/kazi/delivery-platform/internal/modules/notification"
 	"github.com/kazi/delivery-platform/internal/search"
+	"github.com/kazi/delivery-platform/internal/shared/geozone"
 	"github.com/kazi/delivery-platform/internal/shared/localize"
 	"github.com/redis/go-redis/v9"
 	"gorm.io/gorm"
@@ -41,6 +42,7 @@ type RestaurantService interface {
 	UpdateRestaurant(ctx context.Context, id uuid.UUID, req *UpdateRestaurantRequest) (*models.Merchant, error)
 	// UpdateRestaurantAsAdmin is UpdateRestaurant that also honours admin-only fields (is_featured).
 	UpdateRestaurantAsAdmin(ctx context.Context, id uuid.UUID, req *UpdateRestaurantRequest) (*models.Merchant, error)
+	RequestCODChange(ctx context.Context, userID uuid.UUID, req *CODRequestInput) (*models.Merchant, error)
 	UpdateStatus(ctx context.Context, id uuid.UUID, status string) error
 	// UpdateStatusIf sets the status only while the CURRENT status is one of from (atomic guard
 	// against a concurrent admin suspend). It reports whether a row was changed.
@@ -349,6 +351,10 @@ func (s *restaurantService) CreateRestaurant(ctx context.Context, ownerID uuid.U
 	}
 	if req.ZoneID != uuid.Nil {
 		merchant.ZoneID = &req.ZoneID
+	} else if geozone.IsValidCoord(req.Latitude, req.Longitude) {
+		if resolved, zErr := geozone.ResolveZoneForPoint(ctx, s.db, merchant.CountryID, req.Latitude, req.Longitude); zErr == nil && resolved != nil {
+			merchant.ZoneID = resolved
+		}
 	}
 	if req.AvgPrepTime > 0 {
 		merchant.PrepTimeAvg = &req.AvgPrepTime
@@ -602,6 +608,63 @@ func restoFixBuildUpdates(req *UpdateRestaurantRequest, allowFeatured bool) (map
 	if req.IsInstantPharmacy != nil {
 		u["is_instant_pharmacy"] = *req.IsInstantPharmacy
 	}
+	if req.BusinessModels != nil {
+		seen := make(map[string]bool, 3)
+		cleaned := make(models.StringArr, 0, len(*req.BusinessModels))
+		for _, raw := range *req.BusinessModels {
+			v := strings.ToUpper(strings.TrimSpace(raw))
+			if v == "" {
+				continue
+			}
+			switch v {
+			case "B2B", "B2C", "C2C":
+				if !seen[v] {
+					seen[v] = true
+					cleaned = append(cleaned, v)
+				}
+			default:
+				return nil, restoFixBadField("invalid_business_models", fmt.Sprintf("Invalid business model %q: must be B2B, B2C, or C2C", raw))
+			}
+		}
+		if len(cleaned) == 0 {
+			cleaned = models.StringArr{"B2C"}
+		}
+		u["business_models"] = cleaned
+	}
+	if lm := restoFixTrimmed(req.Landmark); lm != nil {
+		if len(*lm) > 255 {
+			return nil, restoFixBadField("invalid_landmark", "Landmark is too long (max 255 characters)")
+		}
+		u["landmark"] = restoFixNullable(*lm)
+	}
+	if allowFeatured {
+		if req.CODStatus != nil {
+			st := strings.ToLower(strings.TrimSpace(*req.CODStatus))
+			switch st {
+			case "disabled", "pending_approval", "approved", "rejected":
+				u["cod_status"] = st
+				if req.CODEnabled == nil {
+					u["cod_enabled"] = (st == "approved")
+				}
+			default:
+				return nil, restoFixBadField("invalid_cod_status", "Invalid COD status")
+			}
+		}
+		if req.CODEnabled != nil {
+			u["cod_enabled"] = *req.CODEnabled
+			if req.CODStatus == nil {
+				if *req.CODEnabled {
+					u["cod_status"] = "approved"
+				} else {
+					u["cod_status"] = "disabled"
+				}
+			}
+		}
+	} else if req.CODEnabled != nil && !*req.CODEnabled {
+		// Merchants may disable COD immediately; enabling requires POST /restaurants/my/cod-request.
+		u["cod_enabled"] = false
+		u["cod_status"] = "disabled"
+	}
 
 	configPatch := map[string]interface{}{}
 	if req.MinOrderAmount != nil {
@@ -658,6 +721,15 @@ func (s *restaurantService) updateRestaurant(ctx context.Context, id uuid.UUID, 
 	if err != nil {
 		return nil, err
 	}
+	if req.Latitude != nil && req.Longitude != nil && geozone.IsValidCoord(*req.Latitude, *req.Longitude) {
+		var existingCountry struct {
+			CountryID *uuid.UUID `gorm:"column:country_id"`
+		}
+		_ = s.db.WithContext(ctx).Table("merchants").Select("country_id").Where("id = ?", id).Take(&existingCountry).Error
+		if resolved, zErr := geozone.ResolveZoneForPoint(ctx, s.db, existingCountry.CountryID, *req.Latitude, *req.Longitude); zErr == nil && resolved != nil {
+			updates["zone_id"] = *resolved
+		}
+	}
 	if len(updates) > 0 {
 		updates["updated_at"] = time.Now().UTC()
 		rows, uErr := s.repo.UpdateColumns(ctx, id, updates)
@@ -679,6 +751,85 @@ func (s *restaurantService) updateRestaurant(ctx context.Context, id uuid.UUID, 
 	s.invalidateMenuCache(ctx, id)
 	s.indexMerchant(merchant)
 	return merchant, nil
+}
+
+func (s *restaurantService) RequestCODChange(ctx context.Context, userID uuid.UUID, req *CODRequestInput) (*models.Merchant, error) {
+	access, err := s.ResolveMerchantAccess(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	if access == nil {
+		return nil, restoFixUserErrCode(http.StatusNotFound, "not_found", "No restaurant linked to this account")
+	}
+	merchant, err := s.repo.FindByID(ctx, access.MerchantID)
+	if err != nil || merchant == nil {
+		return nil, restoFixUserErrCode(http.StatusNotFound, "not_found", "Restaurant not found")
+	}
+
+	if !req.Enable {
+		if err := s.db.WithContext(ctx).Exec(`
+			UPDATE merchants SET cod_enabled = false, cod_status = 'disabled', updated_at = now()
+			WHERE id = ? AND deleted_at IS NULL
+		`, merchant.ID).Error; err != nil {
+			return nil, fmt.Errorf("disable COD: %w", err)
+		}
+		s.invalidateMenuCache(ctx, merchant.ID)
+		return s.repo.FindByID(ctx, merchant.ID)
+	}
+
+	if merchant.CODEnabled && merchant.CODStatus == "approved" {
+		return merchant, nil
+	}
+
+	// Resolve application_id for merchant_change_requests (fallback to merchant.ID when store was created directly by admin).
+	appID := merchant.ID
+	if app, appErr := s.repo.GetMerchantOnboardingByUserID(ctx, merchant.UserID); appErr == nil && app != nil && app.ID != uuid.Nil {
+		appID = app.ID
+	}
+
+	changes := map[string]models.FieldChange{
+		"cod_enabled": {Old: fmt.Sprintf("%t", merchant.CODEnabled), New: "true"},
+	}
+	if reason := strings.TrimSpace(req.Reason); reason != "" {
+		changes["cod_reason"] = models.FieldChange{Old: "", New: reason}
+	}
+	rawChanges, _ := json.Marshal(changes)
+
+	EnsureChangeRequestSchema(s.db)
+	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Exec(`
+			UPDATE merchants SET cod_status = 'pending_approval', updated_at = now()
+			WHERE id = ? AND deleted_at IS NULL
+		`, merchant.ID).Error; err != nil {
+			return err
+		}
+		res := tx.Exec(`
+			UPDATE merchant_change_requests
+			SET changes = COALESCE(changes, '{}'::jsonb) || ?::jsonb,
+			    merchant_id = ?,
+			    request_type = 'scope',
+			    updated_at = now()
+			WHERE application_id = ? AND status = 'pending'
+		`, string(rawChanges), merchant.ID, appID)
+		if res.Error != nil {
+			return res.Error
+		}
+		if res.RowsAffected == 0 {
+			if err := tx.Exec(`
+				INSERT INTO merchant_change_requests (application_id, user_id, merchant_id, request_type, changes)
+				VALUES (?, ?, ?, 'scope', ?::jsonb)
+			`, appID, merchant.UserID, merchant.ID, string(rawChanges)).Error; err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("request COD approval: %w", err)
+	}
+
+	s.invalidateMenuCache(ctx, merchant.ID)
+	return s.repo.FindByID(ctx, merchant.ID)
 }
 
 func (s *restaurantService) UpdateStatus(ctx context.Context, id uuid.UUID, status string) error {

@@ -46,7 +46,7 @@ type LogisticsService interface {
 	VerifyHandover(ctx context.Context, callerUserID uuid.UUID, callerRole string, orderID uuid.UUID, pin string) error
 	VerifyDelivery(ctx context.Context, callerUserID uuid.UUID, callerRole string, orderID uuid.UUID, otp string) error
 	ArrivedAtRestaurant(ctx context.Context, callerUserID uuid.UUID, callerRole string, orderID uuid.UUID, lat, lng *float64) (*ArrivedAtRestaurantResponse, error)
-	GetDriverOrders(ctx context.Context, driverID uuid.UUID) ([]models.Order, error)
+	GetDriverOrders(ctx context.Context, driverID uuid.UUID) ([]DriverOrderDTO, error)
 	GetAvailableOrders(ctx context.Context, countryID, zoneID *uuid.UUID, lat, lng float64, radiusKm float64) ([]AvailableOrderDTO, error)
 	AcceptDeliveryJob(ctx context.Context, driverID uuid.UUID, orderID uuid.UUID) error
 	GetDriverEarnings(ctx context.Context, driverID uuid.UUID) (*EarningsSummary, error)
@@ -406,6 +406,7 @@ func (s *logisticsService) ToggleDuty(ctx context.Context, driverID uuid.UUID, i
 		}
 	} else {
 		_ = s.repo.CloseOpenDriverShifts(ctx, driverID)
+		_, _ = ClearDriverPreAssignments(ctx, s.db, driverID)
 		if s.rdb != nil {
 			_ = s.rdb.ZRem(ctx, "drivers:live_locations", driverID.String()).Err()
 		}
@@ -421,6 +422,7 @@ func (s *logisticsService) AutoOfflineStaleDrivers(ctx context.Context, staleAft
 	}
 	for _, id := range ids {
 		_ = s.repo.CloseOpenDriverShifts(ctx, id)
+		_, _ = ClearDriverPreAssignments(ctx, s.db, id)
 		if s.rdb != nil {
 			_ = s.rdb.ZRem(ctx, "drivers:live_locations", id.String()).Err()
 		}
@@ -492,6 +494,13 @@ func (s *logisticsService) VerifyHandover(ctx context.Context, callerUserID uuid
 	if err := s.db.WithContext(ctx).Model(&models.Order{}).Where("id = ?", orderID).
 		Updates(updates).Error; err != nil {
 		return err
+	}
+	if o.DriverID != nil && *o.DriverID != uuid.Nil {
+		etaForDriver := recalcEta
+		if etaForDriver <= 0 && o.EstimatedDeliveryTime != nil && *o.EstimatedDeliveryTime > 0 {
+			etaForDriver = *o.EstimatedDeliveryTime
+		}
+		_ = UpdateDriverActiveDropoffMeta(ctx, s.db, *o.DriverID, o.DropoffZoneID, etaForDriver)
 	}
 
 	actorRole := "driver"
@@ -837,6 +846,18 @@ func (s *logisticsService) VerifyDelivery(ctx context.Context, callerUserID uuid
 			WHERE driver_id = ? AND ended_at IS NULL`, totalEarned, driverID).Error
 
 		s.refreshDriverAvailability(ctx, driverID)
+		_, _ = SyncDriverActiveOrders(ctx, s.db, driverID)
+		if promotedOrderID, perr := PromotePreAssignedOrder(ctx, s.db, driverID); perr == nil && promotedOrderID != nil {
+			if s.producer != nil {
+				_ = s.producer.Publish(ctx, events.TopicDriverAssigned, promotedOrderID.String(), events.OrderStatusPayload{
+					OrderID:  promotedOrderID.String(),
+					DriverID: driverID.String(),
+				})
+			}
+			if s.trackingHub != nil {
+				s.trackingHub.BroadcastStatusChange(*promotedOrderID, "driver_assigned", "")
+			}
+		}
 		s.RecordTripIncentives(ctx, driverID, totalEarned)
 	}
 	return nil
@@ -853,17 +874,67 @@ func maskOrderPrescriptionForDriver(o *models.Order) {
 	}
 }
 
-func (s *logisticsService) GetDriverOrders(ctx context.Context, driverID uuid.UUID) ([]models.Order, error) {
+func (s *logisticsService) resolveAddressLandmarks(ctx context.Context, orders []models.Order) map[uuid.UUID]string {
+	out := make(map[uuid.UUID]string)
+	if s.db == nil || len(orders) == 0 {
+		return out
+	}
+	addrIDs := make([]uuid.UUID, 0, len(orders))
+	seen := make(map[uuid.UUID]bool, len(orders))
+	for _, o := range orders {
+		if o.AddressID != nil && *o.AddressID != uuid.Nil && !seen[*o.AddressID] {
+			seen[*o.AddressID] = true
+			addrIDs = append(addrIDs, *o.AddressID)
+		}
+	}
+	if len(addrIDs) == 0 {
+		return out
+	}
+	type row struct {
+		ID       uuid.UUID `gorm:"column:id"`
+		Landmark string    `gorm:"column:landmark"`
+	}
+	var rows []row
+	if err := s.db.WithContext(ctx).Raw(`
+		SELECT id, COALESCE(landmark, '') AS landmark
+		FROM user_addresses
+		WHERE id IN ? AND landmark IS NOT NULL AND landmark <> ''
+	`, addrIDs).Scan(&rows).Error; err == nil {
+		for _, r := range rows {
+			out[r.ID] = r.Landmark
+		}
+	}
+	return out
+}
+
+func (s *logisticsService) GetDriverOrders(ctx context.Context, driverID uuid.UUID) ([]DriverOrderDTO, error) {
 	var orders []models.Order
 	err := s.db.WithContext(ctx).Preload("Items").Preload("Merchant").Preload("Vertical").
 		Where("driver_id = ? AND status NOT IN ('delivered', 'cancelled', 'refunded') AND archived_at IS NULL", driverID).
 		Order("created_at DESC").
 		Limit(20).
 		Find(&orders).Error
+	if err != nil {
+		return nil, err
+	}
+	addrLandmarks := s.resolveAddressLandmarks(ctx, orders)
+	out := make([]DriverOrderDTO, 0, len(orders))
 	for i := range orders {
 		maskOrderPrescriptionForDriver(&orders[i])
+		dto := DriverOrderDTO{Order: orders[i]}
+		if orders[i].Merchant != nil && orders[i].Merchant.Landmark != nil && *orders[i].Merchant.Landmark != "" {
+			lm := *orders[i].Merchant.Landmark
+			dto.MerchantLandmark = &lm
+		}
+		if orders[i].AddressID != nil {
+			if lm, ok := addrLandmarks[*orders[i].AddressID]; ok && lm != "" {
+				lmCopy := lm
+				dto.DeliveryLandmark = &lmCopy
+			}
+		}
+		out = append(out, dto)
 	}
-	return orders, err
+	return out, nil
 }
 
 func (s *logisticsService) AcceptDeliveryJob(ctx context.Context, driverID uuid.UUID, orderID uuid.UUID) error {
@@ -904,6 +975,21 @@ func (s *logisticsService) AcceptDeliveryJob(ctx context.Context, driverID uuid.
 			OrderID:  orderID.String(),
 			DriverID: driverID.String(),
 		})
+	}
+
+	// Sync driver active orders + dropoff zone & ETA metadata for smart dispatch return/pre-assign scoring
+	var oMeta struct {
+		DropoffZoneID         *uuid.UUID `gorm:"column:dropoff_zone_id"`
+		EstimatedDeliveryTime *int       `gorm:"column:estimated_delivery_time"`
+	}
+	if s.db != nil {
+		_ = s.db.WithContext(ctx).Raw(`SELECT dropoff_zone_id, estimated_delivery_time FROM orders WHERE id = ?`, orderID).Scan(&oMeta).Error
+		etaMins := 25
+		if oMeta.EstimatedDeliveryTime != nil && *oMeta.EstimatedDeliveryTime > 0 {
+			etaMins = *oMeta.EstimatedDeliveryTime
+		}
+		_ = UpdateDriverActiveDropoffMeta(ctx, s.db, driverID, oMeta.DropoffZoneID, etaMins)
+		_, _ = SyncDriverActiveOrders(ctx, s.db, driverID)
 	}
 
 	// Multi-order capacity check: keep online if under vehicle capacity
@@ -956,11 +1042,22 @@ func (s *logisticsService) GetAvailableOrders(ctx context.Context, countryID, zo
 		return nil, err
 	}
 
+	addrLandmarks := s.resolveAddressLandmarks(ctx, orders)
 	hasCoord := lat != 0 && lng != 0
 	out := make([]AvailableOrderDTO, 0, len(orders))
 	for _, o := range orders {
 		maskOrderPrescriptionForDriver(&o)
 		dto := AvailableOrderDTO{Order: o}
+		if o.Merchant != nil && o.Merchant.Landmark != nil && *o.Merchant.Landmark != "" {
+			lm := *o.Merchant.Landmark
+			dto.MerchantLandmark = &lm
+		}
+		if o.AddressID != nil {
+			if lm, ok := addrLandmarks[*o.AddressID]; ok && lm != "" {
+				lmCopy := lm
+				dto.DeliveryLandmark = &lmCopy
+			}
+		}
 		if hasCoord {
 			var targetLat, targetLng float64
 			if o.Merchant != nil && (o.Merchant.Location.Lat != 0 || o.Merchant.Location.Lng != 0) {
@@ -1179,6 +1276,14 @@ func (s *logisticsService) UpdateDriverProfile(ctx context.Context, driverID uui
 			updates["city_name"] = nil
 		} else {
 			updates["city_name"] = v
+		}
+	}
+	if req.Landmark != nil {
+		v := strings.TrimSpace(*req.Landmark)
+		if v == "" {
+			updates["landmark"] = nil
+		} else {
+			updates["landmark"] = v
 		}
 	}
 	if req.BaseZoneName != nil {

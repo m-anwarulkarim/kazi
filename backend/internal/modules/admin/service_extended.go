@@ -12,6 +12,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/middleware"
 	"github.com/kazi/delivery-platform/internal/models"
+	"github.com/kazi/delivery-platform/internal/modules/finance"
 )
 
 func mustJSON(v interface{}) models.JSON {
@@ -47,7 +48,28 @@ func (s *adminService) CreateCommissionRule(ctx context.Context, req *CreateComm
 		return nil, fmt.Errorf("%w: ends_at must be after starts_at", ErrValidation)
 	}
 
-	var zoneID, merchantID, categoryID *uuid.UUID
+	calcType := strings.ToLower(strings.TrimSpace(req.CalcType))
+	if calcType == "" {
+		calcType = "percentage"
+	}
+	applyPer := strings.ToLower(strings.TrimSpace(req.ApplyPer))
+	if applyPer == "" {
+		applyPer = "order"
+	}
+	if calcType == "flat_amount" && req.FlatAmount < 0 {
+		return nil, fmt.Errorf("%w: flat_amount must be >= 0", ErrValidation)
+	}
+	if calcType == "tiered" {
+		if err := finance.ValidateTiers(req.Tiers); err != nil {
+			return nil, fmt.Errorf("%w: %s", ErrValidation, err.Error())
+		}
+	}
+	tiersJSON := mustJSON(req.Tiers)
+	if len(req.Tiers) == 0 {
+		tiersJSON = models.JSON("[]")
+	}
+
+	var zoneID, merchantID, categoryID, productID, productCategoryID *uuid.UUID
 	switch req.RuleType {
 	case "global":
 		// all target IDs remain nil
@@ -62,10 +84,22 @@ func (s *adminService) CreateCommissionRule(ctx context.Context, req *CreateComm
 		}
 		merchantID = req.MerchantID
 	case "category":
-		if req.CategoryID == nil || *req.CategoryID == uuid.Nil {
-			return nil, fmt.Errorf("%w: category_id is required when rule_type is 'category'", ErrValidation)
+		if (req.CategoryID == nil || *req.CategoryID == uuid.Nil) && (req.ProductCategoryID == nil || *req.ProductCategoryID == uuid.Nil) {
+			return nil, fmt.Errorf("%w: category_id or product_category_id is required when rule_type is 'category'", ErrValidation)
 		}
 		categoryID = req.CategoryID
+		productCategoryID = req.ProductCategoryID
+		if req.MerchantID != nil && *req.MerchantID != uuid.Nil {
+			merchantID = req.MerchantID // optional store-specific category override
+		}
+	case "product":
+		if req.ProductID == nil || *req.ProductID == uuid.Nil {
+			return nil, fmt.Errorf("%w: product_id is required when rule_type is 'product'", ErrValidation)
+		}
+		productID = req.ProductID
+		if req.MerchantID != nil && *req.MerchantID != uuid.Nil {
+			merchantID = req.MerchantID
+		}
 	default:
 		return nil, fmt.Errorf("%w: invalid rule_type %q", ErrValidation, req.RuleType)
 	}
@@ -81,19 +115,25 @@ func (s *adminService) CreateCommissionRule(ctx context.Context, req *CreateComm
 	}
 
 	rule := &CommissionRule{
-		Name:          name,
-		RuleType:      req.RuleType,
-		ZoneID:        zoneID,
-		MerchantID:    merchantID,
-		CategoryID:    categoryID,
-		CommissionPct: req.CommissionPct,
-		ServiceFee:    req.ServiceFee,
-		MinOrder:      req.MinOrder,
-		Priority:      req.Priority,
-		IsActive:      isActive,
-		StartsAt:      req.StartsAt,
-		EndsAt:        req.EndsAt,
-		CreatedBy:     createdBy,
+		Name:              name,
+		RuleType:          req.RuleType,
+		CalcType:          calcType,
+		FlatAmount:        req.FlatAmount,
+		ApplyPer:          applyPer,
+		Tiers:             tiersJSON,
+		ZoneID:            zoneID,
+		MerchantID:        merchantID,
+		CategoryID:        categoryID,
+		ProductID:         productID,
+		ProductCategoryID: productCategoryID,
+		CommissionPct:     req.CommissionPct,
+		ServiceFee:        req.ServiceFee,
+		MinOrder:          req.MinOrder,
+		Priority:          req.Priority,
+		IsActive:          isActive,
+		StartsAt:          req.StartsAt,
+		EndsAt:            req.EndsAt,
+		CreatedBy:         createdBy,
 	}
 	if err := s.repo.CreateCommissionRule(ctx, rule); err != nil {
 		return nil, err
@@ -141,12 +181,46 @@ func (s *adminService) UpdateCommissionRule(ctx context.Context, id uuid.UUID, r
 	ruleTypeChanged := false
 	if req.RuleType != nil {
 		rt := strings.TrimSpace(*req.RuleType)
-		if rt != "global" && rt != "zone" && rt != "merchant" && rt != "category" {
+		if rt != "global" && rt != "zone" && rt != "merchant" && rt != "category" && rt != "product" {
 			return nil, fmt.Errorf("%w: invalid rule_type %q", ErrValidation, rt)
 		}
 		effRuleType = rt
 		ruleTypeChanged = (rt != existing.RuleType)
 		updates["rule_type"] = rt
+	}
+	if req.CalcType != nil {
+		ct := strings.ToLower(strings.TrimSpace(*req.CalcType))
+		if ct != "percentage" && ct != "flat_amount" && ct != "tiered" {
+			return nil, fmt.Errorf("%w: invalid calc_type %q", ErrValidation, ct)
+		}
+		updates["calc_type"] = ct
+	}
+	if req.FlatAmount != nil {
+		if *req.FlatAmount < 0 {
+			return nil, fmt.Errorf("%w: flat_amount must be >= 0", ErrValidation)
+		}
+		updates["flat_amount"] = *req.FlatAmount
+	}
+	if req.ApplyPer != nil {
+		ap := strings.ToLower(strings.TrimSpace(*req.ApplyPer))
+		if ap != "order" && ap != "item" {
+			return nil, fmt.Errorf("%w: invalid apply_per %q", ErrValidation, ap)
+		}
+		updates["apply_per"] = ap
+	}
+	if req.Tiers != nil {
+		if len(req.Tiers) > 0 {
+			if err := finance.ValidateTiers(req.Tiers); err != nil {
+				return nil, fmt.Errorf("%w: %s", ErrValidation, err.Error())
+			}
+		}
+		updates["tiers"] = mustJSON(req.Tiers)
+	}
+	if req.ProductID != nil {
+		updates["product_id"] = *req.ProductID
+	}
+	if req.ProductCategoryID != nil {
+		updates["product_category_id"] = *req.ProductCategoryID
 	}
 
 	effZoneID := existing.ZoneID
@@ -192,15 +266,35 @@ func (s *adminService) UpdateCommissionRule(ctx context.Context, id uuid.UUID, r
 			updates["category_id"] = nil
 		}
 	case "category":
-		if effCategoryID == nil || *effCategoryID == uuid.Nil {
-			return nil, fmt.Errorf("%w: category_id is required when rule_type is 'category'", ErrValidation)
+		effProdCat := existing.ProductCategoryID
+		if req.ProductCategoryID != nil {
+			effProdCat = req.ProductCategoryID
+		}
+		if (effCategoryID == nil || *effCategoryID == uuid.Nil) && (effProdCat == nil || *effProdCat == uuid.Nil) {
+			return nil, fmt.Errorf("%w: category_id or product_category_id is required when rule_type is 'category'", ErrValidation)
 		}
 		if req.CategoryID != nil {
 			updates["category_id"] = *req.CategoryID
 		}
-		if ruleTypeChanged || existing.ZoneID != nil || existing.MerchantID != nil {
+		if req.MerchantID != nil {
+			updates["merchant_id"] = *req.MerchantID
+		}
+		if ruleTypeChanged || existing.ZoneID != nil {
 			updates["zone_id"] = nil
-			updates["merchant_id"] = nil
+		}
+	case "product":
+		effProd := existing.ProductID
+		if req.ProductID != nil {
+			effProd = req.ProductID
+		}
+		if effProd == nil || *effProd == uuid.Nil {
+			return nil, fmt.Errorf("%w: product_id is required when rule_type is 'product'", ErrValidation)
+		}
+		if req.MerchantID != nil {
+			updates["merchant_id"] = *req.MerchantID
+		}
+		if ruleTypeChanged || existing.ZoneID != nil {
+			updates["zone_id"] = nil
 		}
 	}
 
@@ -304,10 +398,77 @@ func (s *adminService) DeleteCommissionRule(ctx context.Context, id uuid.UUID) e
 }
 
 func (s *adminService) SimulateCommission(ctx context.Context, req *SimulateCommissionRequest) (*CommissionResolution, error) {
-	if req.OrderAmountPaisa <= 0 {
-		return nil, fmt.Errorf("%w: order_amount_paisa must be greater than zero", ErrValidation)
+	items := make([]finance.CommissionLineInput, 0, len(req.Items))
+	var sumItems int64
+	for _, it := range req.Items {
+		qty := it.Quantity
+		if qty <= 0 {
+			qty = 1
+		}
+		lt := it.UnitPricePaisa * int64(qty)
+		sumItems += lt
+		items = append(items, finance.CommissionLineInput{
+			ProductID:         it.ProductID,
+			ProductCategoryID: it.ProductCategoryID,
+			Name:              it.Name,
+			Quantity:          qty,
+			LineTotal:         lt,
+		})
 	}
-	return s.repo.ResolveCommission(ctx, req.OrderAmountPaisa, req.MerchantID, req.ZoneID, req.CategoryID)
+	base := req.OrderAmountPaisa
+	if base <= 0 && sumItems > 0 {
+		base = sumItems
+	}
+	if base <= 0 {
+		return nil, fmt.Errorf("%w: order_amount_paisa or items with positive total is required", ErrValidation)
+	}
+
+	var mid uuid.UUID
+	if req.MerchantID != nil {
+		mid = *req.MerchantID
+	}
+	cfg := finance.LoadConfig(ctx, s.repo.GetDB())
+	evalRes, err := finance.EvaluateOrderCommissionDB(ctx, s.repo.GetDB(), mid, req.ZoneID, base, items, cfg)
+	if err != nil {
+		return nil, err
+	}
+
+	// If CategoryID was explicitly chosen without items, pass it as a synthetic single-line item so category rules match
+	if len(items) == 0 && req.CategoryID != nil && *req.CategoryID != uuid.Nil {
+		items = []finance.CommissionLineInput{{
+			ProductCategoryID: req.CategoryID,
+			Name:              "Order",
+			Quantity:          1,
+			LineTotal:         base,
+		}}
+		evalRes, _ = finance.EvaluateOrderCommissionDB(ctx, s.repo.GetDB(), mid, req.ZoneID, base, items, cfg)
+	}
+
+	var matched *CommissionRule
+	var serviceFee int64
+	if evalRes.WinningRuleID != nil && *evalRes.WinningRuleID != uuid.Nil {
+		if r, rerr := s.repo.GetCommissionRuleByID(ctx, *evalRes.WinningRuleID); rerr == nil && r != nil {
+			matched = r
+			serviceFee = r.ServiceFee
+		}
+	}
+
+	fallbackUsed := evalRes.WinningScope == "merchant_default" || evalRes.WinningScope == "platform_default"
+	return &CommissionResolution{
+		MatchedRule:           matched,
+		FallbackUsed:          fallbackUsed,
+		FallbackSource:        evalRes.WinningScope,
+		OrderAmountPaisa:      base,
+		CommissionPct:         evalRes.EffectiveRatePct,
+		CommissionAmountPaisa: evalRes.TotalCommission,
+		ServiceFeePaisa:       serviceFee,
+		NetToMerchantPaisa:    evalRes.NetToMerchant,
+		EvaluatedCount:        len(evalRes.Lines),
+		IsHybrid:              evalRes.IsHybrid,
+		WinningScope:          evalRes.WinningScope,
+		WinningRuleName:       evalRes.WinningRuleName,
+		Lines:                 evalRes.Lines,
+	}, nil
 }
 
 // ── RBAC ────────────────────────────────────────────────────────────

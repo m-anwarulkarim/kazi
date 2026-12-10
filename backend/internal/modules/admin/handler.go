@@ -145,6 +145,7 @@ func (h *AdminHandler) RegisterRoutes(r chi.Router, authMiddleware func(http.Han
 		r.With(h.requirePerm("merchants.create")).Post("/stores", h.CreateStore)
 		r.With(h.requirePerm("merchants.edit")).Put("/stores/{id}", h.UpdateStore)
 		r.With(h.requirePerm("merchants.edit")).Put("/stores/{id}/status", h.UpdateStoreStatus)
+		r.With(h.requirePerm("merchants.edit")).Put("/stores/{id}/zone", h.ReassignStoreZone)
 		r.With(h.requirePerm("merchants.delete")).Delete("/stores/{id}", h.DeleteStore)
 		r.With(h.requirePerm("merchants.edit")).Post("/merchants/{id}/reset-password", h.ResetMerchantPassword)
 		r.With(h.requirePerm("merchants.edit")).Put("/merchants/{id}/location", h.UpdateMerchantLocation)

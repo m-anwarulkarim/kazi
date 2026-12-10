@@ -74,9 +74,12 @@ func (h *AdminHandler) ListMerchantChangeRequests(w http.ResponseWriter, r *http
 	err := h.db().WithContext(r.Context()).Raw(`
 		SELECT q.id, q.application_id, q.user_id, q.merchant_id, q.request_type, q.changes, q.status,
 		       q.rejection_reason, q.reviewed_at, q.created_at,
-		       a.business_name, COALESCE(u.full_name, '') AS applicant_name, COALESCE(u.phone, '') AS applicant_phone
+		       COALESCE(NULLIF(a.business_name, ''), m.business_name, '') AS business_name,
+		       COALESCE(u.full_name, '') AS applicant_name,
+		       COALESCE(u.phone, '') AS applicant_phone
 		FROM merchant_change_requests q
-		JOIN merchant_onboarding_applications a ON a.id = q.application_id
+		LEFT JOIN merchant_onboarding_applications a ON a.id = q.application_id
+		LEFT JOIN merchants m ON m.id = q.merchant_id
 		LEFT JOIN users u ON u.id = q.user_id
 		WHERE q.status <> 'withdrawn' AND (? = '' OR q.status = ?)
 		ORDER BY (q.status = 'pending') DESC, q.created_at DESC
@@ -295,7 +298,7 @@ func (h *AdminHandler) applyScopeChange(ctx context.Context, merchantID uuid.UUI
 			code := strings.ToUpper(strings.TrimSpace(fmt.Sprint(c.New)))
 			if code != "" {
 				var countryID uuid.UUID
-				if err := tx.Raw(`SELECT id FROM countries WHERE code = ?`, code).Scan(&countryID).Error; err != nil {
+				if err := tx.Raw(`SELECT id FROM countries WHERE code = ? AND deleted_at IS NULL`, code).Scan(&countryID).Error; err != nil {
 					return err
 				}
 				if countryID == uuid.Nil {
@@ -320,6 +323,18 @@ func (h *AdminHandler) applyScopeChange(ctx context.Context, merchantID uuid.UUI
 			if err := tx.Exec(`
 				UPDATE merchants SET config = jsonb_set(COALESCE(config, '{}'::jsonb), '{global_shipping_enabled}', to_jsonb(?::bool)), updated_at = now()
 				WHERE id = ?`, enabled, merchantID).Error; err != nil {
+				return err
+			}
+		}
+		if c, ok := changes["cod_enabled"]; ok {
+			enabled := strings.EqualFold(strings.TrimSpace(fmt.Sprint(c.New)), "true")
+			codStatus := "disabled"
+			if enabled {
+				codStatus = "approved"
+			}
+			if err := tx.Exec(`
+				UPDATE merchants SET cod_enabled = ?, cod_status = ?, updated_at = now()
+				WHERE id = ?`, enabled, codStatus, merchantID).Error; err != nil {
 				return err
 			}
 		}
@@ -383,6 +398,9 @@ func (h *AdminHandler) RejectMerchantChangeRequest(w http.ResponseWriter, r *htt
 		response.Error(w, http.StatusBadRequest, "Please give the merchant a reason")
 		return
 	}
+	var cr adminChangeRequest
+	_ = h.db().WithContext(r.Context()).Raw(`SELECT * FROM merchant_change_requests WHERE id = ? AND status = 'pending'`, id).Scan(&cr).Error
+
 	res := h.db().WithContext(r.Context()).Exec(`
 		UPDATE merchant_change_requests
 		SET status = 'rejected', rejection_reason = ?, reviewer_id = ?, reviewed_at = now(), updated_at = now()
@@ -395,5 +413,28 @@ func (h *AdminHandler) RejectMerchantChangeRequest(w http.ResponseWriter, r *htt
 		response.Error(w, http.StatusNotFound, "Pending request not found")
 		return
 	}
+
+	// If this change request included a COD enablement request, mark the merchant's COD status as rejected.
+	if len(cr.Changes) > 0 {
+		var changes map[string]changeField
+		if err := json.Unmarshal(cr.Changes, &changes); err == nil {
+			if _, hasCOD := changes["cod_enabled"]; hasCOD {
+				merchantID := cr.MerchantID
+				if merchantID == nil && cr.UserID != uuid.Nil {
+					var mid uuid.UUID
+					_ = h.db().WithContext(r.Context()).Raw(`SELECT id FROM merchants WHERE user_id = ?`, cr.UserID).Scan(&mid).Error
+					if mid != uuid.Nil {
+						merchantID = &mid
+					}
+				}
+				if merchantID != nil && *merchantID != uuid.Nil {
+					_ = h.db().WithContext(r.Context()).Exec(`
+						UPDATE merchants SET cod_enabled = false, cod_status = 'rejected', updated_at = now()
+						WHERE id = ?`, *merchantID).Error
+				}
+			}
+		}
+	}
+
 	response.Success(w, http.StatusOK, "Change request rejected", nil)
 }

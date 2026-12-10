@@ -8,6 +8,8 @@
 	import SpiceLevelBadge from '$lib/components/shared/SpiceLevelBadge.svelte';
 	import ModifierGroupEditor, { type ModifierGroup } from '$lib/components/shared/ModifierGroupEditor.svelte';
 	import AiCatalogAssistButton from '$lib/components/shared/AiCatalogAssistButton.svelte';
+	import ProductPricingSection from '$lib/components/shared/ProductPricingSection.svelte';
+	import { formatCurrency } from '$lib/utils/formatters';
 	import { getProductFormSchema } from '$lib/config/vertical-form-schemas';
 	import { mediaUrl } from '$lib/utils/media-url';
 	import { buildTree, pathLabels } from '$lib/utils/category-tree';
@@ -172,6 +174,7 @@
 	let nameBn = $state('');
 	let shortName = $state('');
 	let spiceLevel = $state('');
+	let showValidation = $state(false);
 	let aiDescription = $state('');
 	let unit = $state('');
 	let unitValue = $state<number>(0);
@@ -478,6 +481,7 @@
 
 	async function handleSave(e: Event) {
 		e.preventDefault();
+		showValidation = true;
 		if (!name.trim()) {
 			toast.error('Product name is required');
 			return;
@@ -489,6 +493,19 @@
 		if (!(Number(basePrice) > 0)) {
 			toast.error('Base price must be greater than 0');
 			return;
+		}
+		const hasInvalidModifier = modifierGroups.some(
+			(g) => !g.name.trim() || g.options.some((o) => !o.name.trim())
+		);
+		if (hasInvalidModifier) {
+			toast.error('Please fill in all highlighted Modifier Group & Option names');
+			return;
+		}
+		if (Number(costPrice) > 0 && Number(basePrice) < Number(costPrice)) {
+			const loss = Number((Number(costPrice) - Number(basePrice)).toFixed(2));
+			toast.warning(
+				`Selling price is below Cost Price — you will lose ${formatCurrency(loss, country.current)} per item.`
+			);
 		}
 
 		saving = true;
@@ -652,6 +669,9 @@
 									entityType="product"
 									currentTitle={name}
 									currentDescription={description}
+									currentTags={dietaryTags}
+									currentAllergens={allergens}
+									currentSpiceLevel={spiceLevel || 'none'}
 									imageUrl={imageUrls[0] || ''}
 									serviceSlug={stores.find((s) => s.id === merchantId)?.business_type || ''}
 									countryCode={country.code}
@@ -665,6 +685,9 @@
 										}
 										if (res.suggested_allergens.length > 0 && prevAllergens.length === 0) {
 											allergens = res.suggested_allergens.slice(0, 6);
+										}
+										if (res.suggested_spice_level) {
+											spiceLevel = res.suggested_spice_level;
 										}
 									}}
 								/>
@@ -848,37 +871,25 @@
 						</div>
 					</CardHeader>
 					<CardContent class="space-y-3.5">
-						<div class="grid gap-3 sm:grid-cols-4">
-							<div>
-								<span class="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">Currency</span>
-								<Select.Root type="single" bind:value={currency}>
-									<Select.Trigger class="w-full">{currency}</Select.Trigger>
-									<Select.Content>
-										{#each CURRENCIES as cur}
-											<Select.Item value={cur} label={cur}>{cur}</Select.Item>
-										{/each}
-									</Select.Content>
-								</Select.Root>
-							</div>
-							<div>
-								<label class="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300" for="p-price">
-									Sale Price *
-								</label>
-								<Input id="p-price" type="number" step="0.01" min="0.01" bind:value={basePrice} required />
-							</div>
-							<div>
-								<label class="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300" for="p-compare">
-									Compare At
-								</label>
-								<Input id="p-compare" type="number" step="0.01" min="0" bind:value={compareAtPrice} />
-							</div>
-							<div>
-								<label class="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300" for="p-cost">
-									Cost Price
-								</label>
-								<Input id="p-cost" type="number" step="0.01" min="0" bind:value={costPrice} />
-							</div>
+						<div class="w-40">
+							<span class="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">Currency</span>
+							<Select.Root type="single" bind:value={currency}>
+								<Select.Trigger class="w-full">{currency}</Select.Trigger>
+								<Select.Content>
+									{#each CURRENCIES as cur}
+										<Select.Item value={cur} label={cur}>{cur}</Select.Item>
+									{/each}
+								</Select.Content>
+							</Select.Root>
 						</div>
+
+						<ProductPricingSection
+							bind:basePrice
+							bind:compareAtPrice
+							bind:costPrice
+							currencySymbol={country.currencySymbol}
+							{showValidation}
+						/>
 
 						<div class="grid gap-3 sm:grid-cols-4">
 							<div class="sm:col-span-2">
@@ -923,7 +934,7 @@
 						</CardTitle>
 					</CardHeader>
 					<CardContent>
-						<ModifierGroupEditor bind:groups={modifierGroups} />
+						<ModifierGroupEditor bind:groups={modifierGroups} {showValidation} />
 					</CardContent>
 				</Card>
 

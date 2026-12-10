@@ -92,6 +92,14 @@ type Order struct {
 	TotalAmountAdjustedAt *time.Time `gorm:"column:total_amount_adjusted_at" json:"total_amount_adjusted_at,omitempty"`
 	TotalAmountAdjustedBy *uuid.UUID `gorm:"column:total_amount_adjusted_by;type:uuid" json:"total_amount_adjusted_by,omitempty"`
 
+	// Batch 4: Smart Dispatch Cascade, Cargo Weight, Cross-Zone & Pre-Assignment
+	CargoWeightKg       float64    `gorm:"type:numeric(6,2);column:cargo_weight_kg;default:1.00" json:"cargo_weight_kg"`
+	PickupZoneID        *uuid.UUID `gorm:"type:uuid;column:pickup_zone_id" json:"pickup_zone_id,omitempty"`
+	DropoffZoneID       *uuid.UUID `gorm:"type:uuid;column:dropoff_zone_id" json:"dropoff_zone_id,omitempty"`
+	DispatchCascadeTier string     `gorm:"size:24;column:dispatch_cascade_tier;default:'kazi_system'" json:"dispatch_cascade_tier"`
+	PreAssignedDriverID *uuid.UUID `gorm:"type:uuid;column:pre_assigned_driver_id" json:"pre_assigned_driver_id,omitempty"`
+	PreAssignedAt       *time.Time `gorm:"column:pre_assigned_at" json:"pre_assigned_at,omitempty"`
+
 	Metadata  JSON      `gorm:"type:jsonb" json:"metadata,omitempty"`
 	UpdatedAt time.Time `gorm:"default:now()" json:"updated_at"`
 

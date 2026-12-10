@@ -21,6 +21,8 @@
 		popup?: string;
 		kind?: 'restaurant' | 'customer' | 'rider' | 'pin' | 'hot';
 		color?: string;
+		ringColor?: string;
+		pulse?: boolean;
 		draggable?: boolean;
 	}
 
@@ -172,6 +174,11 @@
 		const style = palette[m.kind || 'pin'] || palette.pin;
 		const bg = m.color || style.bg;
 
+		const borderCol = m.ringColor || '#ffffff';
+		const pulseHtml = m.pulse
+			? `<span class="kazi-marker-pulse" style="border-color:${bg};"></span>`
+			: '';
+
 		const labelHtml = m.label
 			? `<div style="margin-top:4px;background:rgba(255,255,255,0.96);color:#0f172a;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;box-shadow:0 2px 6px rgba(0,0,0,0.18);white-space:nowrap;border:1px solid #e2e8f0;">${m.label}</div>`
 			: '';
@@ -179,7 +186,7 @@
 		return L.divIcon({
 			className: 'kazi-custom-marker',
 			html: `<div style="display:flex;flex-direction:column;align-items:center;transform:translate(-50%,-50%);">
-				<div style="width:36px;height:36px;border-radius:9999px;background:${bg};border:3px solid #ffffff;box-shadow:0 4px 12px rgba(0,0,0,0.28);display:flex;align-items:center;justify-content:center;">${style.emoji}</div>
+				<div style="position:relative;width:36px;height:36px;border-radius:9999px;background:${bg};border:3px solid ${borderCol};box-shadow:0 4px 12px rgba(0,0,0,0.28);display:flex;align-items:center;justify-content:center;">${pulseHtml}${style.emoji}</div>
 				${labelHtml}
 			</div>`,
 			iconSize: [36, 36],
@@ -444,5 +451,24 @@
 	:global(.kazi-custom-marker) {
 		background: transparent !important;
 		border: none !important;
+	}
+	:global(.kazi-marker-pulse) {
+		position: absolute;
+		inset: -6px;
+		border-radius: 9999px;
+		border: 3px solid #6366f1;
+		opacity: 0.7;
+		pointer-events: none;
+		animation: kazi-marker-ping 1.4s cubic-bezier(0, 0, 0.2, 1) infinite;
+	}
+	@keyframes kazi-marker-ping {
+		0% {
+			transform: scale(0.95);
+			opacity: 0.8;
+		}
+		75%, 100% {
+			transform: scale(1.45);
+			opacity: 0;
+		}
 	}
 </style>

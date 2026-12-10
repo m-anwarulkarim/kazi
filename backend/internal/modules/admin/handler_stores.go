@@ -171,6 +171,29 @@ func (h *AdminHandler) UpdateStoreStatus(w http.ResponseWriter, r *http.Request)
 	response.Success(w, http.StatusOK, "Store status updated successfully", store)
 }
 
+func (h *AdminHandler) ReassignStoreZone(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid store ID")
+		return
+	}
+	var req AdminStoreZoneInput
+	if err := validator.DecodeAndValidate(r.Body, &req); err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	store, err := h.service.ReassignStoreZone(r.Context(), id, &req)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			response.Error(w, http.StatusNotFound, "Store not found")
+			return
+		}
+		adminFail(w, "ReassignStoreZone", err, http.StatusBadRequest)
+		return
+	}
+	response.Success(w, http.StatusOK, "Store zone updated successfully", store)
+}
+
 func (h *AdminHandler) DeleteStore(w http.ResponseWriter, r *http.Request) {
 	id, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {

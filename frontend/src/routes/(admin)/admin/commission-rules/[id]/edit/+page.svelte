@@ -14,7 +14,7 @@
 	let loading = $state(true);
 	let saving = $state(false);
 	let rule = $state<CommissionRule | null>(null);
-	let targets = $state<RuleTargets>({ zones: [], merchants: [], categories: [] });
+	let targets = $state<RuleTargets>({ zones: [], merchants: [], categories: [], products: [], product_categories: [] });
 
 	async function loadRuleData() {
 		loading = true;
@@ -38,7 +38,9 @@
 				targets = {
 					zones: targetsRes.data.zones ?? [],
 					merchants: targetsRes.data.merchants ?? [],
-					categories: targetsRes.data.categories ?? []
+					categories: targetsRes.data.categories ?? [],
+					products: targetsRes.data.products ?? [],
+					product_categories: targetsRes.data.product_categories ?? []
 				};
 			}
 		} catch (err: unknown) {

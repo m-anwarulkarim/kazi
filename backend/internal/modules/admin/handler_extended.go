@@ -27,6 +27,8 @@ func (h *AdminHandler) RegisterExtendedRoutes(r chi.Router, authMiddleware func(
 		r.With(h.requirePerm("merchants.view")).Get("/commission-rules", h.GetCommissionRules)
 		r.With(h.requirePerm("merchants.view")).Get("/commission-rules/targets", h.GetCommissionTargets)
 		r.With(h.requirePerm("merchants.view")).Post("/commission-rules/simulate", h.SimulateCommission)
+		r.With(h.requirePerm("merchants.view")).Get("/commission-requests", h.GetCommissionRequests)
+		r.With(h.requirePerm("merchants.approve")).Post("/commission-requests/{id}/review", h.ReviewCommissionRequest)
 		r.With(h.requirePerm("merchants.create")).Post("/commission-rules", h.CreateCommissionRule)
 		r.With(h.requirePerm("merchants.edit")).Put("/commission-rules/{id}", h.UpdateCommissionRule)
 		r.With(h.requirePerm("merchants.delete")).Delete("/commission-rules/{id}", h.DeleteCommissionRule)

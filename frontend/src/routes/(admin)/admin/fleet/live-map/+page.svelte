@@ -3,6 +3,15 @@
 	import { api } from '$lib/api';
 	import { i18n, t} from '$lib/i18n/index.svelte.js';
 	import LeafletMap, { type MapMarker, type MapPolygon } from '$lib/components/map/leaflet-map.svelte';
+	import {
+		FLEET_TYPE_META,
+		RIDER_STATUS_META,
+		STALE_GPS_SEC,
+		formatEtaFreeLabel,
+		isRiderReturningHome,
+		normalizeFleetType,
+		resolveRiderLiveStatus
+	} from '$lib/components/map/rider-status';
 	import { callStore } from '$lib/stores/call.svelte';
 	import { Card, CardHeader, CardTitle, CardContent } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
@@ -28,7 +37,9 @@
 		PackageCheck,
 		Trash2,
 		Map as MapIcon,
-		EyeOff
+		EyeOff,
+		Weight,
+		CornerDownLeft
 	} from 'lucide-svelte';
 
 	interface DriverItem {
@@ -42,6 +53,18 @@
 		total_deliveries: number;
 		current_location?: { lat: number; lng: number } | null;
 		last_location_update?: string;
+		max_capacity?: number;
+		max_concurrent_orders?: number;
+		active_total?: number;
+		current_active_orders?: number;
+		fleet_type?: string;
+		merchant_id?: string | null;
+		max_weight_kg?: number;
+		home_zone_id?: string | null;
+		current_dropoff_zone_id?: string | null;
+		eta_free_at?: string | null;
+		is_returning_home?: boolean;
+		returning_home?: boolean;
 		user?: { full_name?: string; phone?: string };
 	}
 
@@ -65,7 +88,6 @@
 
 	const isBn = $derived(i18n.isBangla);
 	const TERMINAL_STATUSES = ['delivered', 'cancelled', 'refunded', 'completed'];
-	const STALE_GPS_SEC = 5 * 60;
 	const REFRESH_MS = 15000;
 
 	let loading = $state(true); // first load + manual refresh only (silent refreshes never blank the page)
@@ -233,15 +255,45 @@
 		return map;
 	});
 
+	function getDriverActiveTotal(d: DriverItem): number {
+		if (typeof d.active_total === 'number' && Number.isFinite(d.active_total)) return d.active_total;
+		if (typeof d.current_active_orders === 'number' && Number.isFinite(d.current_active_orders) && d.current_active_orders > 0) {
+			return d.current_active_orders;
+		}
+		return activeOrdersByDriver.get(d.id) || 0;
+	}
+
+	function getDriverMaxCapacity(d: DriverItem): number {
+		if (typeof d.max_capacity === 'number' && d.max_capacity > 0) return d.max_capacity;
+		if (typeof d.max_concurrent_orders === 'number' && d.max_concurrent_orders > 0) return d.max_concurrent_orders;
+		const vType = (d.vehicle_type || 'bike').toLowerCase();
+		return vType === 'bicycle' || vType === 'cycle' ? 2 : vType === 'car' ? 1 : 3;
+	}
+
+	function resolveDriverStatus(d: DriverItem) {
+		return resolveRiderLiveStatus(
+			{
+				...d,
+				active_total: getDriverActiveTotal(d)
+			},
+			nowMs
+		);
+	}
+
 	let filteredDrivers = $derived(
 		statusFilter === 'all'
 			? drivers
-			: drivers.filter((d) => (d.status || '').toLowerCase() === statusFilter)
+			: drivers.filter((d) => {
+					const live = resolveDriverStatus(d);
+					if (statusFilter === 'online') return live === 'free';
+					if (statusFilter === 'busy') return live === 'engaged';
+					return live === 'offline';
+				})
 	);
 
-	let onlineCount = $derived(drivers.filter((d) => d.status === 'online').length);
-	let busyCount = $derived(drivers.filter((d) => d.status === 'busy').length);
-	let offlineCount = $derived(drivers.filter((d) => d.status === 'offline').length);
+	let onlineCount = $derived(drivers.filter((d) => resolveDriverStatus(d) === 'free').length);
+	let busyCount = $derived(drivers.filter((d) => resolveDriverStatus(d) === 'engaged').length);
+	let offlineCount = $derived(drivers.filter((d) => resolveDriverStatus(d) === 'offline').length);
 	let staleCount = $derived(
 		drivers.filter((d) => {
 			if (d.status === 'offline') return false;
@@ -345,32 +397,47 @@
 					: '';
 				const age = gpsAgeSec(d);
 				const stale = d.status !== 'offline' && (age === null || age > STALE_GPS_SEC);
-				const activeCount = activeOrdersByDriver.get(d.id) || 0;
-				const isOccupied = d.status === 'busy' || activeCount > 0;
-				const color =
-					stale || d.status === 'offline'
-						? '#94A3B8'
-						: isOccupied
-							? '#EF4444'
-							: '#10B981';
-				const st = statusLabel(d.status);
-				const vType = (d.vehicle_type || 'bike').toLowerCase();
-				const maxCap = (vType === 'bicycle' || vType === 'cycle') ? 2 : (vType === 'car' ? 1 : 3);
+				const activeCount = getDriverActiveTotal(d);
+				const maxCap = getDriverMaxCapacity(d);
+				const liveStatus = resolveDriverStatus(d);
+				const statusMeta = RIDER_STATUS_META[liveStatus];
+				const fleetMeta = FLEET_TYPE_META[normalizeFleetType(d.fleet_type)];
+				const returningHome = isRiderReturningHome(d);
+				const etaFree = formatEtaFreeLabel(d.eta_free_at, nowMs);
+				const color = statusMeta.hex;
+				const st = statusMeta.label;
+				const weightLine =
+					typeof d.max_weight_kg === 'number' && d.max_weight_kg > 0
+						? ` · ${esc(d.max_weight_kg)}kg`
+						: '';
+				const smartPills = [
+					`<span style="font-size:10px;padding:1px 6px;border-radius:999px;background:#F1F5F9;color:#334155;border:1px solid #CBD5E1;font-weight:700;">${esc(fleetMeta.shortLabel)}</span>`,
+					returningHome
+						? `<span style="font-size:10px;padding:1px 6px;border-radius:999px;background:#EEF2FF;color:#4338CA;border:1px solid #C7D2FE;font-weight:700;">Returning Home</span>`
+						: '',
+					etaFree && liveStatus === 'engaged'
+						? `<span style="font-size:10px;padding:1px 6px;border-radius:999px;background:#ECFDF5;color:#047857;border:1px solid #A7F3D0;font-weight:700;">${esc(etaFree)}</span>`
+						: ''
+				]
+					.filter(Boolean)
+					.join(' ');
 				return {
 					id: d.id,
 					lat,
 					lng,
 					kind: 'rider',
 					color,
+					ringColor: fleetMeta.ringHex,
 					draggable: true,
-					label: `${name} (${activeCount > 0 ? `${activeCount} ord` : st})${stale ? ' [Stale]' : ''}`,
-					popup: `<div style="font-size:12px;min-width:210px;">
+					label: `${name} (${activeCount > 0 ? `${activeCount} ord` : statusMeta.shortLabel})${stale ? ' [Stale]' : ''}`,
+					popup: `<div style="font-size:12px;min-width:220px;">
 						<div style="font-weight:800;margin-bottom:4px;color:#0f172a;display:flex;align-items:center;justify-content:space-between;gap:6px;">
 							<span>${esc(name)}</span>
-							<span style="font-size:10px;padding:1px 6px;border-radius:999px;background:${isOccupied ? '#FEE2E2' : '#D1FAE5'};color:${isOccupied ? '#B91C1C' : '#047857'};">${isOccupied ? 'Occupied' : 'Free'}</span>
+							<span style="font-size:10px;padding:1px 6px;border-radius:999px;background:${liveStatus === 'engaged' ? '#FEE2E2' : liveStatus === 'free' ? '#DCFCE7' : '#F1F5F9'};color:${liveStatus === 'engaged' ? '#B91C1C' : liveStatus === 'free' ? '#15803D' : '#475569'};">${esc(statusMeta.shortLabel)}</span>
 						</div>
+						<div style="margin-bottom:4px;display:flex;flex-wrap:wrap;gap:4px;">${smartPills}</div>
 						<div>${t('admin_col_status')}: <b>${esc(st)}</b></div>
-						<div>${t('vehicle_49')}: ${esc(d.vehicle_type || 'bike')} ${d.vehicle_number ? `(${esc(d.vehicle_number)})` : ''}</div>
+						<div>${t('vehicle_49')}: ${esc(d.vehicle_type || 'bike')} ${d.vehicle_number ? `(${esc(d.vehicle_number)})` : ''}${weightLine}</div>
 						<div>${t('active_load')}: <b>${activeCount}/${maxCap} ${t('orders_count_badge')}</b></div>
 						<div>${t('phone_51')}: ${esc(d.user?.phone || 'N/A')}</div>
 						<div>${t('rating')}: <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="#f59e0b" stroke="#f59e0b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-1px;"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg> <b>${esc((d.rating_avg || 5).toFixed(1))}</b> | ${t('trips')}: ${esc(d.total_deliveries || 0)}</div>
@@ -566,13 +633,13 @@
 				<CheckCircle2 class="w-7 h-7 text-emerald-600" />
 			</CardContent>
 		</Card>
-		<Card class="rounded-2xl border-amber-200/80 bg-amber-50/30">
+		<Card class="rounded-2xl border-red-200/80 bg-red-50/30">
 			<CardContent class="p-4 flex items-center justify-between">
 				<div>
-					<p class="text-xs text-amber-700 font-medium">{t('busy_on_a_job')}</p>
-					<p class="text-2xl font-black text-amber-700">{busyCount}</p>
+					<p class="text-xs text-red-700 font-medium">{t('busy_on_a_job')}</p>
+					<p class="text-2xl font-black text-red-700">{busyCount}</p>
 				</div>
-				<Bike class="w-7 h-7 text-amber-600" />
+				<Bike class="w-7 h-7 text-red-600" />
 			</CardContent>
 		</Card>
 		<Card class="rounded-2xl border-slate-200/80">
@@ -648,9 +715,14 @@
 					fitBounds={mapMarkers.length > 1}
 					onMarkerDragEnd={handleMarkerDragEnd}
 				/>
-				<p class="text-[10px] text-slate-400 mt-2 px-1">
-					{t('ui_red_occupied_green_free_grey_offline_drag_')}
-				</p>
+				<div class="mt-2.5 px-1 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+					<div class="flex flex-wrap items-center gap-3">
+						<span class="inline-flex items-center gap-1.5 font-semibold"><span class="w-2.5 h-2.5 rounded-full {RIDER_STATUS_META.free.dotClass}"></span>Free / Online</span>
+						<span class="inline-flex items-center gap-1.5 font-semibold"><span class="w-2.5 h-2.5 rounded-full {RIDER_STATUS_META.engaged.dotClass}"></span>Engaged / Busy</span>
+						<span class="inline-flex items-center gap-1.5 font-semibold"><span class="w-2.5 h-2.5 rounded-full {RIDER_STATUS_META.offline.dotClass}"></span>Signed Off / Offline</span>
+					</div>
+					<span class="text-[10px] text-slate-400">Drag a rider marker into an active zone polygon to reassign zone.</span>
+				</div>
 			</CardContent>
 		{:else}
 			<CardContent class="py-6 px-5 flex flex-col sm:flex-row items-center justify-between gap-4 bg-slate-50/70 dark:bg-slate-900/60">
@@ -736,35 +808,61 @@
 						{#each filteredDrivers as d (d.id)}
 							{@const age = gpsAgeSec(d)}
 							{@const stale = d.status !== 'offline' && (age === null || age > STALE_GPS_SEC)}
-							{@const activeCount = activeOrdersByDriver.get(d.id) || 0}
-							{@const vType = (d.vehicle_type || 'bike').toLowerCase()}
-							{@const maxCap = (vType === 'bicycle' || vType === 'cycle') ? 2 : (vType === 'car' ? 1 : 3)}
+							{@const activeCount = getDriverActiveTotal(d)}
+							{@const maxCap = getDriverMaxCapacity(d)}
+							{@const liveStatus = resolveDriverStatus(d)}
+							{@const statusMeta = RIDER_STATUS_META[liveStatus]}
+							{@const fleetMeta = FLEET_TYPE_META[normalizeFleetType(d.fleet_type)]}
+							{@const returningHome = isRiderReturningHome(d)}
+							{@const etaFree = formatEtaFreeLabel(d.eta_free_at, nowMs)}
 							<Table.TableRow>
 								<Table.TableCell>
-									<div class="font-bold text-xs text-slate-900 dark:text-white">{d.user?.full_name || (t('ui_rider', { p0: d.id.slice(0, 6) }))}</div>
-									<div class="text-[11px] text-slate-500">
+									<div class="flex items-center gap-1.5 flex-wrap">
+										<span class="w-2 h-2 rounded-full shrink-0 {statusMeta.dotClass}"></span>
+										<span class="font-bold text-xs text-slate-900 dark:text-white">{d.user?.full_name || (t('ui_rider', { p0: d.id.slice(0, 6) }))}</span>
+										<span class="px-1.5 py-0.5 rounded-md border text-[9px] font-bold {fleetMeta.badgeClass}">{fleetMeta.shortLabel}</span>
+									</div>
+									<div class="text-[11px] text-slate-500 mt-0.5 flex items-center gap-1.5 flex-wrap">
 										{#if d.user?.phone}
 											<a href="tel:{d.user.phone}" class="hover:underline">{d.user.phone}</a>
 										{:else}-{/if}
+										{#if returningHome}
+											<span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full border text-[9px] font-bold bg-indigo-50 text-indigo-700 border-indigo-200">
+												<CornerDownLeft class="w-2.5 h-2.5" />
+												Returning Home
+											</span>
+										{/if}
 									</div>
 								</Table.TableCell>
 								<Table.TableCell class="text-xs">
-									<span class="capitalize font-semibold">{d.vehicle_type || 'bike'}</span>
-									{#if d.vehicle_number}
-										<span class="text-slate-400 ml-1">({d.vehicle_number})</span>
+									<div class="flex items-center gap-1 flex-wrap">
+										<span class="capitalize font-semibold">{d.vehicle_type || 'bike'}</span>
+										{#if d.vehicle_number}
+											<span class="text-slate-400">({d.vehicle_number})</span>
+										{/if}
+									</div>
+									{#if typeof d.max_weight_kg === 'number' && d.max_weight_kg > 0}
+										<div class="text-[10px] text-slate-500 inline-flex items-center gap-0.5 mt-0.5">
+											<Weight class="w-3 h-3" />
+											<span>Max {d.max_weight_kg}kg</span>
+										</div>
 									{/if}
 								</Table.TableCell>
 								<Table.TableCell>
-									<Badge class={d.status === 'online'
-										? 'bg-emerald-100 text-emerald-700'
-										: d.status === 'busy'
-											? 'bg-amber-100 text-amber-700'
-											: 'bg-slate-100 text-slate-600'}>
-										{statusLabel(d.status)}
-									</Badge>
+									<div class="flex flex-col items-start gap-1">
+										<Badge class="border {statusMeta.badgeClass}">
+											{statusMeta.shortLabel}
+										</Badge>
+										{#if etaFree && liveStatus === 'engaged'}
+											<span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md border text-[10px] font-bold bg-emerald-50 text-emerald-700 border-emerald-200">
+												<Clock class="w-2.5 h-2.5" />
+												{etaFree}
+											</span>
+										{/if}
+									</div>
 								</Table.TableCell>
 								<Table.TableCell>
-									<div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-mono font-bold {activeCount > 0 ? 'bg-indigo-50 text-indigo-700 border border-indigo-200' : 'bg-slate-100 text-slate-500 border border-slate-200'}">
+									<div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-mono font-bold {activeCount > 0 ? 'bg-red-50 text-red-700 border border-red-200' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'}">
 										<PackageCheck class="w-3.5 h-3.5" />
 										{activeCount}/{maxCap} {t('cap_56')}
 									</div>

@@ -65,6 +65,7 @@ func (h *RestaurantHandler) RegisterRoutes(r chi.Router, authMiddleware func(htt
 	r.Group(func(protected chi.Router) {
 		protected.Use(authMiddleware)
 		protected.Get("/my", h.GetMyRestaurant)
+		protected.Post("/my/cod-request", h.RequestCODChange)
 		protected.Get("/favorites", h.GetFavorites)
 		protected.Post("/{id}/favorite", h.AddFavorite)
 		protected.Delete("/{id}/favorite", h.RemoveFavorite)
@@ -151,6 +152,12 @@ func (h *RestaurantHandler) GetMyRestaurant(w http.ResponseWriter, r *http.Reque
 	} else if staffPerms == nil {
 		staffPerms = []string{}
 	}
+	if len(merchant.BusinessModels) == 0 {
+		merchant.BusinessModels = models.StringArr{"B2C"}
+	}
+	if merchant.CODStatus == "" {
+		merchant.CODStatus = "disabled"
+	}
 	response.Success(w, http.StatusOK, "My restaurant", MyRestaurant{
 		Merchant:              *merchant,
 		AccessRole:            access.Role,
@@ -166,6 +173,33 @@ func (h *RestaurantHandler) GetMyRestaurant(w http.ResponseWriter, r *http.Reque
 	})
 }
 
+func (h *RestaurantHandler) RequestCODChange(w http.ResponseWriter, r *http.Request) {
+	userID := middleware.GetUserID(r)
+	if userID == uuid.Nil {
+		response.Error(w, http.StatusUnauthorized, restoFixMsgUnauthorized)
+		return
+	}
+	var req CODRequestInput
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid request payload")
+		return
+	}
+	merchant, err := h.service.RequestCODChange(r.Context(), userID, &req)
+	if err != nil {
+		restoFixFail(w, "RequestCODChange", err, http.StatusBadRequest)
+		return
+	}
+	msg := "Cash on Delivery disabled"
+	if req.Enable {
+		if merchant.CODEnabled && merchant.CODStatus == "approved" {
+			msg = "Cash on Delivery is already approved"
+		} else {
+			msg = "Cash on Delivery approval requested"
+		}
+	}
+	response.Success(w, http.StatusOK, msg, merchant)
+}
+
 // resolveMerchantCountryAndServices looks up the merchant's country code (from Merchant.CountryID)
 // and every service it offers (merchant_services, primary business_type always included first).
 // Best-effort: a lookup failure just omits that field rather than failing the whole response.
@@ -175,7 +209,7 @@ func resolveMerchantCountryAndServices(ctx context.Context, db *gorm.DB, merchan
 	}
 	var countryCode string
 	if merchant.CountryID != nil && *merchant.CountryID != uuid.Nil {
-		_ = db.WithContext(ctx).Raw(`SELECT code FROM countries WHERE id = ?`, *merchant.CountryID).Scan(&countryCode).Error
+		_ = db.WithContext(ctx).Raw(`SELECT code FROM countries WHERE id = ? AND deleted_at IS NULL`, *merchant.CountryID).Scan(&countryCode).Error
 	}
 
 	var slugs []string

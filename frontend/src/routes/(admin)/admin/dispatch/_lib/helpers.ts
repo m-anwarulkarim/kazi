@@ -7,6 +7,7 @@ import { formatCurrency } from '$lib/utils/formatters';
 import type { DhakaPreset, DispatchDriver } from './types';
 import { dhakaPresetsFromAreas } from './types';
 import { AREA_PRESETS } from '$lib/data/service-areas.svelte';
+import { RIDER_STATUS_META, resolveRiderLiveStatus, type RiderStatusInput } from '$lib/components/map/rider-status';
 import { clock } from './clock.svelte';
 import { dispatchAlerts } from './alerts.svelte';
 
@@ -150,9 +151,14 @@ export function matchDhakaPreset(input: string): DhakaPreset | null {
 }
 
 
-export function driverStatusColor(status?: string): string {
-	const st = (status || '').toLowerCase();
-	return st === 'online' ? 'bg-emerald-500' : st === 'busy' ? 'bg-amber-500' : 'bg-slate-400';
+export function driverStatusColor(statusOrDriver?: string | RiderStatusInput): string {
+	if (statusOrDriver && typeof statusOrDriver === 'object') {
+		return RIDER_STATUS_META[resolveRiderLiveStatus(statusOrDriver)].dotClass;
+	}
+	const st = (statusOrDriver || '').toLowerCase();
+	if (st === 'busy') return RIDER_STATUS_META.engaged.dotClass;
+	if (st === 'online') return RIDER_STATUS_META.free.dotClass;
+	return RIDER_STATUS_META.offline.dotClass;
 }
 
 export function locationAgeLabel(sec?: number | null): string {

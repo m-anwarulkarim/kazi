@@ -151,6 +151,12 @@ type merchantPricingCfg struct {
 	VATRateOverride          *float64
 	AvgPrepTimeMins          *int
 	CustomerDeliveryTimeMins *int
+	CODEnabled               bool
+	CODStatus                string
+}
+
+func (c merchantPricingCfg) codApproved() bool {
+	return c.CODEnabled && c.CODStatus == "approved"
 }
 
 // loadMerchantPricingCfg reads the merchant's delivery-pricing and VAT override settings added in
@@ -168,10 +174,14 @@ func (s *orderService) loadMerchantPricingCfg(ctx context.Context, merchantID uu
 		VATRateOverride          *float64 `gorm:"column:vat_rate_override"`
 		AvgPrepTimeMins          *int     `gorm:"column:avg_prep_time_mins"`
 		CustomerDeliveryTimeMins *int     `gorm:"column:customer_delivery_time_mins"`
+		CODEnabled               bool     `gorm:"column:cod_enabled"`
+		CODStatus                string   `gorm:"column:cod_status"`
 	}
 	if err := s.db.WithContext(ctx).Raw(`
 		SELECT free_delivery_radius, free_delivery_min_order, extra_per_mile_charge,
-		       max_delivery_radius, vat_rate_override, avg_prep_time_mins, customer_delivery_time_mins
+		       max_delivery_radius, vat_rate_override, avg_prep_time_mins, customer_delivery_time_mins,
+		       COALESCE(cod_enabled, false) AS cod_enabled,
+		       COALESCE(cod_status, 'disabled') AS cod_status
 		FROM merchants WHERE id = ?`, merchantID).Scan(&row).Error; err != nil {
 		return merchantPricingCfg{}
 	}
@@ -180,6 +190,7 @@ func (s *orderService) loadMerchantPricingCfg(ctx context.Context, merchantID uu
 		ExtraPerMileCharge: row.ExtraPerMileCharge, MaxDeliveryRadius: row.MaxDeliveryRadius,
 		VATRateOverride: row.VATRateOverride, AvgPrepTimeMins: row.AvgPrepTimeMins,
 		CustomerDeliveryTimeMins: row.CustomerDeliveryTimeMins,
+		CODEnabled:               row.CODEnabled, CODStatus: row.CODStatus,
 	}
 }
 
@@ -201,7 +212,7 @@ var allPaymentMethods = []string{PaymentMethodCOD, PaymentMethodBKash, PaymentMe
 
 func normalizePayMethod(m string) string {
 	m = strings.ToLower(strings.TrimSpace(m))
-	if m == "" {
+	if m == "" || m == "cash_on_delivery" {
 		return PaymentMethodCOD
 	}
 	return m
@@ -490,6 +501,9 @@ func (s *orderService) priceOrder(ctx context.Context, customerID uuid.UUID, req
 	if payErr == nil && !out.Market.methodAllowed(out.PayMethod) {
 		payErr = out.Market.methodError(out.PayMethod)
 	}
+	if payErr == nil && (out.PayMethod == PaymentMethodCOD || strings.EqualFold(out.PayMethod, "CASH_ON_DELIVERY")) && !out.MerchantCfg.codApproved() {
+		payErr = pricingErr("Cash on Delivery is not enabled for this store")
+	}
 	if err := payErr; err != nil {
 		if !soft {
 			return nil, err
@@ -510,6 +524,17 @@ func (s *orderService) QuoteOrder(ctx context.Context, customerID uuid.UUID, req
 		return nil, err
 	}
 	b := p.Breakdown
+	paymentOpts := filterByMarket(s.allowedPaymentMethods(ctx, b.Total, p.Market), p.Market)
+	if !p.MerchantCfg.codApproved() {
+		filtered := make([]string, 0, len(paymentOpts))
+		for _, pm := range paymentOpts {
+			if strings.EqualFold(pm, PaymentMethodCOD) || strings.EqualFold(pm, "CASH_ON_DELIVERY") {
+				continue
+			}
+			filtered = append(filtered, pm)
+		}
+		paymentOpts = filtered
+	}
 	resp := &QuoteResponse{
 		Subtotal: b.Subtotal, DeliveryFee: b.DeliveryFee, ServiceFee: b.ServiceFee, PriorityFee: b.PriorityFee,
 		Tax: b.Tax, TaxAdded: b.TaxAdded, Discount: b.Discount, Tip: b.Tip, Total: b.Total,
@@ -520,7 +545,7 @@ func (s *orderService) QuoteOrder(ctx context.Context, customerID uuid.UUID, req
 		ItemErrors:            p.ItemErrors,
 		CouponError:           p.CouponError,
 		PaymentError:          p.PaymentError,
-		PaymentOptionsAllowed: filterByMarket(s.allowedPaymentMethods(ctx, b.Total, p.Market), p.Market),
+		PaymentOptionsAllowed: paymentOpts,
 		Lines:                 make([]QuoteLine, 0, len(p.Items)),
 	}
 	if p.RadiusKm > 0 {

@@ -3,11 +3,14 @@
 	import { toast } from 'svelte-sonner';
 	import { Sparkles, Camera, Loader2, RotateCcw } from 'lucide-svelte';
 
+	export type SpiceLevelValue = 'none' | 'mild' | 'medium' | 'hot' | 'extra_hot';
+
 	export interface CatalogAssistResult {
 		title: string;
 		description: string;
 		suggested_tags: string[];
 		suggested_allergens: string[];
+		suggested_spice_level?: SpiceLevelValue;
 		mode?: 'text' | 'vision' | 'hybrid';
 	}
 
@@ -15,6 +18,9 @@
 		entityType,
 		currentTitle = '',
 		currentDescription = '',
+		currentTags = [],
+		currentAllergens = [],
+		currentSpiceLevel = 'none',
 		imageUrl = '',
 		serviceSlug = '',
 		countryCode = '',
@@ -24,6 +30,9 @@
 		entityType: 'product' | 'category';
 		currentTitle?: string;
 		currentDescription?: string;
+		currentTags?: string[];
+		currentAllergens?: string[];
+		currentSpiceLevel?: string;
 		imageUrl?: string;
 		serviceSlug?: string;
 		countryCode?: string;
@@ -32,8 +41,16 @@
 	} = $props();
 
 	let loading = $state(false);
+	let hintText = $state('');
 	let fileInput = $state<HTMLInputElement | null>(null);
-	let snapshot = $state<{ title: string; description: string } | null>(null);
+	let requestSeq = 0;
+	let snapshot = $state<{
+		title: string;
+		description: string;
+		tags: string[];
+		allergens: string[];
+		spiceLevel: string;
+	} | null>(null);
 
 	async function compressImageToBase64(file: File): Promise<string> {
 		return new Promise((resolve, reject) => {
@@ -77,14 +94,25 @@
 	}
 
 	async function runAssist(imageBase64?: string) {
-		const rawText = [currentTitle.trim(), currentDescription.trim()].filter(Boolean).join(' — ');
+		const rawText = [hintText.trim(), currentTitle.trim(), currentDescription.trim()]
+			.filter(Boolean)
+			.join(' — ');
 		const cleanImageUrl = imageUrl.trim();
 		if (!rawText && !cleanImageUrl && !imageBase64) {
-			toast.error('Enter a few keywords or pick a photo first');
+			toast.error('Enter a few keywords, add a short hint, or pick a photo first');
+			loading = false;
 			return;
 		}
 
+		const seq = ++requestSeq;
 		loading = true;
+		const timeoutHandle = setTimeout(() => {
+			if (seq === requestSeq && loading) {
+				loading = false;
+				toast.error('AI request timed out — please try again');
+			}
+		}, 30000);
+
 		try {
 			const res = await api.post<CatalogAssistResult>('/ai/catalog-assist', {
 				entity_type: entityType,
@@ -95,8 +123,16 @@
 				country_code: countryCode || undefined
 			});
 
+			if (seq !== requestSeq) return; // Stale request cancelled by Undo or newer run
+
 			if (res.success && res.data) {
-				snapshot = { title: currentTitle, description: currentDescription };
+				snapshot = {
+					title: currentTitle,
+					description: currentDescription,
+					tags: [...currentTags],
+					allergens: [...currentAllergens],
+					spiceLevel: currentSpiceLevel || 'none'
+				};
 				onApply({
 					title: res.data.title || currentTitle,
 					description: res.data.description || currentDescription,
@@ -104,12 +140,13 @@
 					suggested_allergens: Array.isArray(res.data.suggested_allergens)
 						? res.data.suggested_allergens
 						: [],
+					suggested_spice_level: res.data.suggested_spice_level,
 					mode: res.data.mode
 				});
 				if (res.data.mode === 'vision') {
 					toast.success('Generated title & description from photo');
 				} else if (res.data.mode === 'hybrid') {
-					toast.success('Generated title & description from photo + keywords');
+					toast.success('Generated title & description from photo + hint');
 				} else {
 					toast.success('Generated title & description from keywords');
 				}
@@ -117,15 +154,21 @@
 				toast.error(res.error || res.message || 'AI assist failed');
 			}
 		} catch (err: any) {
-			toast.error(err?.message || 'Could not reach AI catalog assistant');
+			if (seq === requestSeq) {
+				toast.error(err?.message || 'Could not reach AI catalog assistant');
+			}
 		} finally {
-			loading = false;
+			clearTimeout(timeoutHandle);
+			if (seq === requestSeq) {
+				loading = false;
+			}
 		}
 	}
 
 	async function handlePhotoSelected(e: Event) {
 		const input = e.currentTarget as HTMLInputElement;
 		const file = input.files?.[0];
+		// Reset input immediately so selecting the same photo again always triggers onchange
 		input.value = '';
 		if (!file) return;
 		loading = true;
@@ -140,6 +183,10 @@
 
 	function handleUndo() {
 		if (!snapshot) return;
+		// Cancel any in-flight request & reset input so user can immediately re-upload or re-run
+		requestSeq++;
+		loading = false;
+		if (fileInput) fileInput.value = '';
 		const prev = snapshot;
 		snapshot = null;
 		if (onUndo) {
@@ -148,11 +195,12 @@
 			onApply({
 				title: prev.title,
 				description: prev.description,
-				suggested_tags: [],
-				suggested_allergens: []
+				suggested_tags: prev.tags,
+				suggested_allergens: prev.allergens,
+				suggested_spice_level: (prev.spiceLevel as SpiceLevelValue) || 'none'
 			});
 		}
-		toast.info('Restored previous text');
+		toast.info('Restored previous values — ready for another AI run');
 	}
 </script>
 
@@ -165,11 +213,19 @@
 		onchange={handlePhotoSelected}
 	/>
 
+	<input
+		type="text"
+		bind:value={hintText}
+		disabled={loading}
+		placeholder="Optional hint (e.g. chicken korma, mild)"
+		class="h-8 w-44 sm:w-52 rounded-lg border border-slate-200 bg-white px-2.5 text-[11px] text-slate-700 placeholder:text-slate-400 focus:border-violet-400 focus:outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+	/>
+
 	<button
 		type="button"
 		disabled={loading}
 		onclick={() => void runAssist()}
-		title="Generate polished title & description using your keywords and/or image"
+		title="Generate polished title & description using your keywords, hint, and/or image"
 		class="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-violet-200 bg-violet-50 px-2.5 text-[11px] font-bold text-violet-700 transition hover:bg-violet-100 disabled:cursor-not-allowed disabled:opacity-60 dark:border-violet-500/30 dark:bg-violet-500/15 dark:text-violet-300 dark:hover:bg-violet-500/25"
 	>
 		{#if loading}
@@ -184,8 +240,11 @@
 	<button
 		type="button"
 		disabled={loading}
-		onclick={() => fileInput?.click()}
-		title="Pick a local photo to auto-identify and write title & description"
+		onclick={() => {
+			if (fileInput) fileInput.value = '';
+			fileInput?.click();
+		}}
+		title="Pick a local photo (optionally with hint) to auto-identify and write title & description"
 		class="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
 	>
 		<Camera class="h-3.5 w-3.5 text-slate-500" />
@@ -196,7 +255,7 @@
 		<button
 			type="button"
 			onclick={handleUndo}
-			title="Restore your previous title & description"
+			title="Restore previous values and reset AI assist"
 			class="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2 text-[11px] font-semibold text-amber-700 transition hover:bg-amber-100 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-300"
 		>
 			<RotateCcw class="h-3 w-3" />

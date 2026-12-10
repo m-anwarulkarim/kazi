@@ -1,5 +1,7 @@
-import { t, i18n, formatPrice } from '$lib/i18n/index.svelte.js';
-import type { TargetCategory } from './types';
+import { t, i18n } from '$lib/i18n/index.svelte.js';
+import { country } from '$lib/stores/country.svelte';
+import { formatCurrency } from '$lib/utils/formatters';
+import type { CommissionRule, TargetCategory } from './types';
 
 export function toDateTimeLocal(iso?: string | null): string {
 	if (!iso) return '';
@@ -9,23 +11,28 @@ export function toDateTimeLocal(iso?: string | null): string {
 	return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-
 export function ruleTypeLabel(rt: string): string {
 	const map: Record<string, string> = {
-		global: t('comm_type_global'),
-		zone: t('comm_type_zone'),
+		product: 'Product',
+		category: t('comm_type_category'),
 		merchant: t('comm_type_merchant'),
-		category: t('comm_type_category')
+		zone: t('comm_type_zone'),
+		global: t('comm_type_global'),
+		hybrid: 'Hybrid',
+		merchant_default: 'Store Default',
+		platform_default: 'Platform Default'
 	};
 	return map[rt] ?? rt;
 }
 
 export function ruleTypeBadgeClass(rt: string): string {
 	const map: Record<string, string> = {
-		global: 'bg-slate-100 text-slate-700 border-slate-200',
-		zone: 'bg-sky-50 text-sky-700 border-sky-200',
+		product: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+		category: 'bg-amber-50 text-amber-700 border-amber-200',
 		merchant: 'bg-violet-50 text-[#5B4DFF] border-violet-200',
-		category: 'bg-amber-50 text-amber-700 border-amber-200'
+		zone: 'bg-sky-50 text-sky-700 border-sky-200',
+		global: 'bg-slate-100 text-slate-700 border-slate-200',
+		hybrid: 'bg-indigo-50 text-indigo-700 border-indigo-200'
 	};
 	return map[rt] ?? 'bg-slate-100 text-slate-700 border-slate-200';
 }
@@ -42,8 +49,19 @@ export function formatShortDate(iso?: string | null): string {
 	return d.toLocaleDateString(loc, { day: '2-digit', month: 'short' });
 }
 
-export function formatPaisa(paisa?: number | null): string {
-	const bdt = (paisa || 0) / 100;
-	const formatted = Number.isInteger(bdt) ? String(bdt) : bdt.toFixed(2);
-	return formatPrice(formatted);
+export function formatPaisa(minorUnits?: number | null): string {
+	return formatCurrency(minorUnits || 0, country.current, { isMinorUnits: true });
+}
+
+export function formatRuleCalcSummary(rule: CommissionRule): string {
+	const ct = (rule.calc_type || 'percentage').toLowerCase();
+	if (ct === 'flat_amount') {
+		const unit = rule.apply_per === 'item' ? 'item' : 'order';
+		return `${formatPaisa(rule.flat_amount)} / ${unit}`;
+	}
+	if (ct === 'tiered') {
+		const count = Array.isArray(rule.tiers) ? rule.tiers.length : 0;
+		return `${count} tier${count === 1 ? '' : 's'} (range)`;
+	}
+	return `${Number(rule.commission_pct || 0).toFixed(2).replace(/\.00$/, '')}%`;
 }

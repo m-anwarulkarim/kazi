@@ -2,7 +2,15 @@
 	import { dispatchAccess } from '../_lib/access.svelte';
 	import LeafletMap from '$lib/components/map/leaflet-map.svelte';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
-	import { Radio, Phone, Star, Navigation, ShieldCheck, Bike, Utensils, MapPin, Loader2, ShieldQuestion } from 'lucide-svelte';
+	import { Radio, Phone, Star, Navigation, ShieldCheck, Bike, Utensils, MapPin, Loader2, ShieldQuestion, Weight, CornerDownLeft, Clock } from 'lucide-svelte';
+	import {
+		FLEET_TYPE_META,
+		RIDER_STATUS_META,
+		formatEtaFreeLabel,
+		isRiderReturningHome,
+		normalizeFleetType,
+		resolveRiderLiveStatus
+	} from '$lib/components/map/rider-status';
 	import { formatDigits, toValidCoord } from '../_lib/helpers';
 	import { driverStatusText } from '../_lib/booking';
 	const driverStatusLabel = (s?: string) => driverStatusText(s, i18n.isBangla);
@@ -78,11 +86,10 @@
 					{/if}
 				</label>
 				<ul class="flex flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground" aria-label={t('map_legend')}>
-					<li class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>{t('online')}</li>
-					<li class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>{t('admin_call_busy')}</li>
-					<li class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-muted-foreground/50"></span>{t('offline')}</li>
-					<li class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500/40 ring-1 ring-emerald-500/60"></span>{t('faded_location_older_than_5_min')}</li>
-					<li class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-red-500"></span>{t('awaiting_rider')}</li>
+					<li class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full {RIDER_STATUS_META.free.dotClass}"></span>Free / Online</li>
+					<li class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full {RIDER_STATUS_META.engaged.dotClass}"></span>Engaged / Busy</li>
+					<li class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full {RIDER_STATUS_META.offline.dotClass}"></span>Offline</li>
+					<li class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-indigo-500 ring-2 ring-indigo-300"></span>{t('awaiting_rider')}</li>
 				</ul>
 			</div>
 
@@ -130,25 +137,35 @@
 					</div>
 				{:else}
 					{#each filteredFleetDrivers as d (d.id)}
-						{@const st = (d.status || '').toLowerCase()}
+						{@const liveStatus = resolveRiderLiveStatus(d)}
+						{@const statusMeta = RIDER_STATUS_META[liveStatus]}
+						{@const fleetMeta = FLEET_TYPE_META[normalizeFleetType(d.fleet_type)]}
+						{@const returningHome = isRiderReturningHome(d)}
+						{@const etaFree = formatEtaFreeLabel(d.eta_free_at)}
 						{@const age = driverLocationAgeSec(d)}
 						{@const stale = isLocationStale(age)}
 						<div class="p-2.5 rounded-xl border border-border bg-muted/40 space-y-1.5">
 							<div class="flex items-start justify-between gap-2">
 								<div class="min-w-0">
-									<div class="flex items-center gap-1.5">
+									<div class="flex items-center gap-1.5 flex-wrap">
 										<span
-											class="w-2.5 h-2.5 rounded-full shrink-0 {st === 'online' ? 'bg-emerald-500' : st === 'busy' ? 'bg-amber-500' : 'bg-muted-foreground/50'}"
+											class="w-2.5 h-2.5 rounded-full shrink-0 {statusMeta.dotClass}"
 											aria-hidden="true"
 										></span>
 										<span class="text-xs font-black text-foreground truncate">{d.full_name}</span>
 										{#if d.is_verified}
-											<ShieldCheck class="w-3.5 h-3.5 text-emerald-500 shrink-0" aria-label={t('verified')} />
+											<ShieldCheck class="w-3.5 h-3.5 text-emerald-600 shrink-0" aria-label={t('verified')} />
 										{/if}
+										<span class="px-1.5 py-0.5 rounded-md border text-[9px] font-bold {fleetMeta.badgeClass}">
+											{fleetMeta.shortLabel}
+										</span>
 									</div>
 									<p class="text-[11px] text-muted-foreground truncate mt-0.5">
-										{d.vehicle_type}{d.vehicle_number ? ` · ${d.vehicle_number}` : ''} ·
-										<Star class="w-3 h-3 inline text-amber-500 -mt-0.5" />
+										{d.vehicle_type}{d.vehicle_number ? ` · ${d.vehicle_number}` : ''}
+										{#if typeof d.max_weight_kg === 'number' && d.max_weight_kg > 0}
+											· <span class="inline-flex items-center gap-0.5 font-semibold"><Weight class="w-2.5 h-2.5 inline" />{d.max_weight_kg}kg</span>
+										{/if}
+										· <Star class="w-3 h-3 inline text-amber-500 -mt-0.5" />
 										{Number(d.rating_avg || 5).toFixed(1)}
 										<span class="text-[10px] opacity-75">({formatDigits(d.total_deliveries || 0)})</span>
 									</p>
@@ -166,19 +183,25 @@
 							</div>
 
 							<div class="flex items-center gap-1.5 flex-wrap text-[10px] font-bold">
-								<span
-									class="px-2 py-0.5 rounded-md border {st === 'online'
-										? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800'
-										: st === 'busy'
-											? 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800'
-											: 'bg-muted text-muted-foreground border-border'}"
-								>
-									{driverStatusLabel(d.status)}
+								<span class="px-2 py-0.5 rounded-md border {statusMeta.badgeClass}">
+									{statusMeta.shortLabel}
 								</span>
+								{#if returningHome}
+									<span class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-md border bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-300 dark:border-indigo-800">
+										<CornerDownLeft class="w-2.5 h-2.5" />
+										Returning Home
+									</span>
+								{/if}
+								{#if etaFree && liveStatus === 'engaged'}
+									<span class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-md border bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800">
+										<Clock class="w-2.5 h-2.5" />
+										{etaFree}
+									</span>
+								{/if}
 								<span class="px-2 py-0.5 rounded-md bg-card border border-border text-foreground">
 									{`Orders ${d.active_orders ?? 0} · Rides ${d.active_rides ?? 0} · Parcels ${d.active_parcels ?? 0}`}
 								</span>
-								<span class="px-2 py-0.5 rounded-md font-semibold border {d.available_capacity === 0 ? 'bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-950/60 dark:text-purple-300' : (d.active_total ?? 0) === 0 ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300' : 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300'}">
+								<span class="px-2 py-0.5 rounded-md font-semibold border {d.available_capacity === 0 ? 'bg-red-50 text-red-700 border-red-200 dark:bg-red-950/60 dark:text-red-300' : (d.active_total ?? 0) === 0 ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300' : 'bg-red-50 text-red-700 border-red-200 dark:bg-red-950/60 dark:text-red-300'}">
 									{`Cap ${d.active_total ?? 0}/${d.max_capacity ?? 3}`}
 								</span>
 								{#if toValidCoord(d.lat, d.lng)}

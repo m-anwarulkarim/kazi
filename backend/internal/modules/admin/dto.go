@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/kazi/delivery-platform/internal/models"
 )
 
 type MetricStat struct {
@@ -768,6 +769,10 @@ type AdminStoreItem struct {
 	// offering both "grocery" and "pharmacy". BusinessType always stays the single primary one.
 	ServiceSlugs      []string `json:"service_ids"`
 	DrugLicenseNumber *string  `json:"drug_license_number,omitempty"`
+	BusinessModels    []string `json:"business_models"`
+	Landmark          *string  `json:"landmark,omitempty"`
+	CODEnabled        bool     `json:"cod_enabled"`
+	CODStatus         string   `json:"cod_status"`
 }
 
 type AdminStoreFormInput struct {
@@ -800,6 +805,16 @@ type AdminStoreFormInput struct {
 	// (possibly empty) slice replaces the full set, same semantics as GlobalCategoryIDs.
 	ServiceSlugs      []string `json:"service_ids"`
 	DrugLicenseNumber string   `json:"drug_license_number"`
+	BusinessModels    []string `json:"business_models,omitempty"`
+	Landmark          string   `json:"landmark"`
+	CODEnabled        *bool    `json:"cod_enabled,omitempty"`
+	CODStatus         string   `json:"cod_status,omitempty" validate:"omitempty,oneof=disabled pending_approval approved rejected"`
+}
+
+type AdminStoreZoneInput struct {
+	ZoneID uuid.UUID `json:"zone_id" validate:"required"`
+	Lat    *float64  `json:"lat,omitempty"`
+	Lng    *float64  `json:"lng,omitempty"`
 }
 
 type AdminStoreStatusInput struct {
@@ -896,6 +911,14 @@ type UpdateDriverStatusInput struct {
 	Status string `json:"status" validate:"required,oneof=online offline busy active inactive suspended"`
 }
 
+type LiveDriverItem struct {
+	models.Driver
+	ActiveTotal     int    `json:"active_total"`
+	MaxCapacity     int    `json:"max_capacity"`
+	LiveStatus      string `json:"live_status"`
+	IsReturningHome bool   `json:"is_returning_home"`
+}
+
 type AdminUpdateDriverInput struct {
 	FullName       *string                `json:"full_name,omitempty"`
 	Phone          *string                `json:"phone,omitempty"`
@@ -903,6 +926,7 @@ type AdminUpdateDriverInput struct {
 	Address        *string                `json:"address,omitempty"`
 	Postcode       *string                `json:"postcode,omitempty"`
 	CityName       *string                `json:"city_name,omitempty"`
+	Landmark       *string                `json:"landmark,omitempty"`
 	CountryCode    *string                `json:"country_code,omitempty"`
 	CityID         *string                `json:"city_id,omitempty"`
 	ZoneID         *string                `json:"zone_id,omitempty"`
@@ -924,6 +948,10 @@ type AdminUpdateDriverInput struct {
 	BankAccount    map[string]interface{} `json:"bank_account,omitempty"`
 	Status         *string                `json:"status,omitempty"`
 	IsVerified     *bool                  `json:"is_verified,omitempty"`
+	FleetType      *string                `json:"fleet_type,omitempty"`
+	MerchantID     *string                `json:"merchant_id,omitempty"`
+	MaxWeightKg    *float64               `json:"max_weight_kg,omitempty"`
+	HomeZoneID     *string                `json:"home_zone_id,omitempty"`
 }
 
 // ── Leaderboard ─────────────────────────────────────────────────────

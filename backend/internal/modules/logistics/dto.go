@@ -9,7 +9,15 @@ import (
 
 type AvailableOrderDTO struct {
 	models.Order
-	DistanceKm *float64 `json:"distance_km,omitempty"`
+	DistanceKm       *float64 `json:"distance_km,omitempty"`
+	MerchantLandmark *string  `json:"merchant_landmark,omitempty"`
+	DeliveryLandmark *string  `json:"delivery_landmark,omitempty"`
+}
+
+type DriverOrderDTO struct {
+	models.Order
+	MerchantLandmark *string `json:"merchant_landmark,omitempty"`
+	DeliveryLandmark *string `json:"delivery_landmark,omitempty"`
 }
 
 type UpdateLocationRequest struct {
@@ -111,6 +119,7 @@ type UpdateDriverProfileRequest struct {
 	Address        *string  `json:"address,omitempty"`
 	Postcode       *string  `json:"postcode,omitempty"`
 	CityName       *string  `json:"city_name,omitempty"`
+	Landmark       *string  `json:"landmark,omitempty"`
 	BaseLat        *float64 `json:"base_lat,omitempty"`
 	BaseLng        *float64 `json:"base_lng,omitempty"`
 	BaseRadiusM    *int     `json:"base_radius_m,omitempty"`

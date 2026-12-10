@@ -25,8 +25,9 @@ type Country struct {
 	Timezone       *string   `gorm:"size:50" json:"timezone,omitempty"`
 	IsActive       bool      `gorm:"default:false" json:"is_active"`
 	Config         JSON      `gorm:"type:jsonb" json:"config,omitempty"`
-	CreatedAt      time.Time `gorm:"default:now()" json:"created_at"`
-	UpdatedAt      time.Time `gorm:"default:now()" json:"updated_at"`
+	CreatedAt      time.Time  `gorm:"default:now()" json:"created_at"`
+	UpdatedAt      time.Time  `gorm:"default:now()" json:"updated_at"`
+	DeletedAt      *time.Time `gorm:"index" json:"-"`
 
 	Cities []City `gorm:"foreignKey:CountryID" json:"cities,omitempty"`
 }

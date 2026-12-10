@@ -261,13 +261,17 @@
                   <span>{statusMeta.label}</span>
                 </Badge>
 
-                <div class="inline-flex items-center gap-1.5">
+                <div class="inline-flex flex-wrap items-center justify-end gap-1.5">
                   <!-- Quick Toggle Status -->
                   <Button
                     variant="outline"
                     size="sm"
                     disabled={togglingId === st.id}
                     onclick={() => toggleStoreStatus(st)}
+                    title={st.status === "active" ? "Suspend store" : "Activate store"}
+                    aria-label={st.status === "active"
+                      ? `Suspend ${st.business_name}`
+                      : `Activate ${st.business_name}`}
                     class="h-7 px-2.5 rounded-lg text-[11px] font-bold cursor-pointer border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 {st.status ===
                     'active'
                       ? 'text-rose-600 dark:text-rose-400'
@@ -281,17 +285,15 @@
                     {/if}
                   </Button>
 
-                  <!-- Edit Button -->
-                  <a href="/admin/stores/{st.id}/edit">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      title="Edit store"
-                      class="h-7 px-2.5 rounded-lg text-[11px] font-bold cursor-pointer border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-violet-50 dark:hover:bg-violet-500/15 hover:text-[#5B4DFF] dark:hover:text-violet-300"
-                    >
-                      <Pencil class="w-3 h-3 mr-1" />
-                      <span>Edit</span>
-                    </Button>
+                  <!-- Edit Link -->
+                  <a
+                    href="/admin/stores/{st.id}/edit"
+                    title="Edit store"
+                    aria-label={`Edit ${st.business_name}`}
+                    class="inline-flex items-center justify-center h-7 px-2.5 rounded-lg text-[11px] font-bold cursor-pointer border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-violet-50 dark:hover:bg-violet-500/15 hover:text-[#5B4DFF] dark:hover:text-violet-300 transition-colors"
+                  >
+                    <Pencil class="w-3 h-3 mr-1" />
+                    <span>Edit</span>
                   </a>
 
                   <!-- View Store External Link -->
@@ -300,7 +302,7 @@
                     target="_blank"
                     rel="noopener noreferrer"
                     title="View store"
-                    aria-label="View store"
+                    aria-label={`View ${st.business_name}`}
                     class="inline-flex items-center justify-center w-7 h-7 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-[#5B4DFF] dark:hover:text-violet-300 transition-colors"
                   >
                     <ExternalLink class="w-3.5 h-3.5" />
@@ -311,7 +313,7 @@
                     type="button"
                     onclick={() => openDeleteModal(st)}
                     title="Delete/close store"
-                    aria-label="Delete store"
+                    aria-label={`Delete ${st.business_name}`}
                     class="inline-flex items-center justify-center w-7 h-7 rounded-lg border border-rose-200/80 dark:border-rose-500/30 bg-rose-50/60 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-500/20 transition-colors cursor-pointer"
                   >
                     <Trash2 class="w-3.5 h-3.5" />

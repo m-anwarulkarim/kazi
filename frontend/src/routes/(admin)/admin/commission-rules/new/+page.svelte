@@ -9,7 +9,7 @@
 
 	let loading = $state(true);
 	let saving = $state(false);
-	let targets = $state<RuleTargets>({ zones: [], merchants: [], categories: [] });
+	let targets = $state<RuleTargets>({ zones: [], merchants: [], categories: [], products: [], product_categories: [] });
 
 	async function loadTargets() {
 		loading = true;
@@ -19,7 +19,9 @@
 				targets = {
 					zones: res.data.zones ?? [],
 					merchants: res.data.merchants ?? [],
-					categories: res.data.categories ?? []
+					categories: res.data.categories ?? [],
+					products: res.data.products ?? [],
+					product_categories: res.data.product_categories ?? []
 				};
 			}
 		} catch (err: unknown) {

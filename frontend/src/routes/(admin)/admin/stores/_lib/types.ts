@@ -34,6 +34,10 @@ export interface AdminStoreItem {
   global_category_ids?: string[];
   /** every service this store offers (merchant_services), business_type's slug always included */
   service_ids?: string[];
+  business_models?: string[];
+  landmark?: string;
+  cod_enabled?: boolean;
+  cod_status?: string;
   drug_license_number?: string;
   logo_url?: string;
   cover_image_url?: string;
@@ -50,6 +54,9 @@ export interface GlobalCategoryOption {
   name: string;
   name_bn?: string;
   slug?: string;
+  vertical?: string;
+  vertical_name?: string;
+  service_name?: string;
 }
 
 export interface BusinessTypeMeta {

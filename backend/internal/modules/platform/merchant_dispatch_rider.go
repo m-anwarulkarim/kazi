@@ -91,6 +91,17 @@ func (h *Handler) MerchantDispatchOrderRider(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
+	if auto != nil && auto.FallbackToAdmin {
+		response.Success(w, http.StatusOK, "No rider available right now; escalated to KAZI Dispatch Center",
+			map[string]interface{}{
+				"assigned":          false,
+				"cascade_tier":      auto.CascadeTier,
+				"fallback_to_admin": true,
+				"fallback_reason":   auto.FallbackReason,
+			})
+		return
+	}
+
 	h.dispatchCoreFinishAssign(r, &auto.dispatchCoreAssignResult, "merchant.dispatch.assign_rider", map[string]interface{}{
 		"merchant_id": ord.MerchantID,
 	})

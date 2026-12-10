@@ -43,6 +43,7 @@
 		nid_number?: string;
 		nid_verified?: boolean;
 		address?: string;
+		landmark?: string;
 		postcode?: string;
 		city_name?: string;
 		country_code?: string;
@@ -136,6 +137,7 @@
 	let phone = $state('');
 	let email = $state('');
 	let address = $state('');
+	let landmark = $state('');
 	let postcode = $state('');
 	let cityName = $state('');
 	let baseLat = $state<number | null>(null);
@@ -186,6 +188,7 @@
 		phone = d.user?.phone ?? auth.user?.phone ?? '';
 		email = d.user?.email ?? auth.user?.email ?? '';
 		address = d.address ?? d.base_zone_name ?? '';
+		landmark = d.landmark ?? '';
 		postcode = d.postcode ?? '';
 		cityName = d.city_name ?? d.city?.name ?? '';
 		baseLat = d.base_lat != null ? Number(d.base_lat) : null;
@@ -268,6 +271,7 @@
 				phone: phone.trim(),
 				email: email.trim(),
 				address: address.trim(),
+				landmark: landmark.trim(),
 				postcode: postcode.trim().toUpperCase(),
 				city_name: cityName.trim(),
 				vehicle_type: vehicleType,
@@ -847,6 +851,19 @@
 				bind:lng={baseLng}
 				countryCode={driver.country_code || country.code}
 			/>
+			<div>
+				<label for="rider-landmark" class="inline-flex items-center gap-1.5 text-xs text-slate-700 dark:text-slate-300 font-bold mb-1">
+					<MapPin class="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+					<span>Landmark</span>
+				</label>
+				<Input
+					id="rider-landmark"
+					bind:value={landmark}
+					maxlength={255}
+					placeholder="e.g. Opposite City Bank / Next to Tube Station"
+					class="h-10 rounded-xl bg-slate-50 dark:bg-slate-800/80 border-slate-200/80 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-800"
+				/>
+			</div>
 		</section>
 
 		<!-- Payout & Bank Accounts Settings Card -->

@@ -210,7 +210,7 @@ func loadCountryDirectory(ctx context.Context, db *gorm.DB, rdb *redis.Client) *
 		if db == nil {
 			return nil
 		}
-		if err := db.WithContext(ctx).Where("is_active = true").Order("code").Find(&countries).Error; err != nil {
+		if err := db.WithContext(ctx).Where("is_active = true AND deleted_at IS NULL").Order("code").Find(&countries).Error; err != nil {
 			return nil
 		}
 		if rdb != nil {

@@ -8,7 +8,7 @@ import type { RegistrationFieldDef, RegistrationFieldOption } from './business-t
  * since a form schema has to resolve synchronously from whatever `service_ids`/slugs the store
  * setup wizard already has in hand, without a DB round trip per keystroke.
  */
-export const FOOD_SERVICE_SLUGS = new Set(['restaurant', 'cloud_kitchen', 'bakery']);
+export const FOOD_SERVICE_SLUGS = new Set(['food', 'restaurant', 'cafe', 'cloud_kitchen', 'bakery']);
 export const PHARMACY_SERVICE_SLUGS = new Set(['pharmacy']);
 export const GROCERY_RETAIL_SERVICE_SLUGS = new Set([
 	'grocery',
@@ -33,7 +33,7 @@ function isGroceryRetail(serviceSlugs: string[]): boolean {
 	return serviceSlugs.some((s) => GROCERY_RETAIL_SERVICE_SLUGS.has(s));
 }
 
-export type VerticalIconKey = 'utensils' | 'pill' | 'shopping-basket' | 'shirt' | 'cpu' | 'package';
+export type VerticalIconKey = 'utensils' | 'pill' | 'shopping-basket' | 'shopping-bag' | 'shirt' | 'cpu' | 'package';
 
 export interface VerticalTerminology {
 	itemSingular: string;
@@ -49,6 +49,7 @@ export interface VerticalTerminology {
 	portalSubtitle: string;
 	partnerRoleLabel: string;
 	opsStaffRoleLabel: string;
+	prepTimeLabel: string;
 	iconKey: VerticalIconKey;
 }
 
@@ -66,6 +67,7 @@ const DEFAULT_TERMINOLOGY: VerticalTerminology = {
 	portalSubtitle: 'Real-time order queue, packing & dispatch',
 	partnerRoleLabel: 'Store Partner',
 	opsStaffRoleLabel: 'Packing / Stock Staff',
+	prepTimeLabel: 'Average Packaging Time',
 	iconKey: 'package'
 };
 
@@ -97,6 +99,7 @@ export function getVerticalTerminology(serviceSlugs: string[]): VerticalTerminol
 			portalSubtitle: 'Real-time multi-service order queue, packing & dispatch',
 			partnerRoleLabel: 'Store Partner',
 			opsStaffRoleLabel: 'Operations / Stock Staff',
+			prepTimeLabel: hasFood ? 'Average Prep Time' : 'Average Packaging Time',
 			iconKey: 'package'
 		};
 	}
@@ -116,6 +119,7 @@ export function getVerticalTerminology(serviceSlugs: string[]): VerticalTerminol
 			portalSubtitle: 'Manage live prescription & medicine orders',
 			partnerRoleLabel: 'Pharmacy Partner',
 			opsStaffRoleLabel: 'Dispenser / Pharmacist',
+			prepTimeLabel: 'Average Packaging Time',
 			iconKey: 'pill'
 		};
 	}
@@ -123,10 +127,18 @@ export function getVerticalTerminology(serviceSlugs: string[]): VerticalTerminol
 	if (hasRetail) {
 		const onlyFashion = clean.every((s) => s === 'fashion');
 		const onlyElectronics = clean.every((s) => s === 'electronics');
+		const onlyConvenience = clean.every((s) => s === 'convenience_store' || s === 'corner_shop');
 		return {
 			...DEFAULT_TERMINOLOGY,
 			sectionLabel: onlyFashion || onlyElectronics ? 'Category' : 'Aisle / Category',
-			iconKey: onlyFashion ? 'shirt' : onlyElectronics ? 'cpu' : 'shopping-basket'
+			prepTimeLabel: 'Average Packaging Time',
+			iconKey: onlyFashion
+				? 'shirt'
+				: onlyElectronics
+					? 'cpu'
+					: onlyConvenience
+						? 'shopping-bag'
+						: 'shopping-basket'
 		};
 	}
 
@@ -145,6 +157,7 @@ export function getVerticalTerminology(serviceSlugs: string[]): VerticalTerminol
 			portalSubtitle: 'Real-time kitchen order queue, handover PIN & menu management',
 			partnerRoleLabel: 'Kitchen Partner',
 			opsStaffRoleLabel: 'Kitchen Staff',
+			prepTimeLabel: 'Average Prep Time',
 			iconKey: 'utensils'
 		};
 	}

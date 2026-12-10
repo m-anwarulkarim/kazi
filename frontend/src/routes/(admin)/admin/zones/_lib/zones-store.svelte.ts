@@ -1,5 +1,6 @@
 import { t } from '$lib/i18n/index.svelte.js';
 import { api } from '$lib/api';
+import { country } from '$lib/stores/country.svelte';
 import { toast } from 'svelte-sonner';
 import { getSavedMapStyle } from '$lib/utils/vps-map';
 import type {
@@ -14,6 +15,7 @@ import type {
 	ZoneDriver,
 	LiveFleetRider,
 	ZoneAddressEntry,
+	ZoneMapStoreItem,
 	ZoneRow
 } from './types';
 import {
@@ -85,9 +87,12 @@ export class ZoneStudioStore {
 		startedAt: number;
 	} | null>(null);
 
-	// Live Fleet Riders, Routes & Zoom>=16 Deep Address Layer state
+	// Live Fleet Riders, Active Stores, Routes & Zoom>=16 Deep Address Layer state
 	liveRiders = $state<LiveFleetRider[]>([]);
 	showLiveRiders = $state(true);
+	stores = $state<ZoneMapStoreItem[]>([]);
+	showStores = $state(true);
+	movingStoreId = $state<string | null>(null);
 	showActiveRoutes = $state(true);
 	showAddresses = $state(true);
 	inspectAddressMode = $state(false);
@@ -691,6 +696,97 @@ export class ZoneStudioStore {
 			}
 		} finally {
 			this.movingDriverId = null;
+		}
+	}
+
+	async loadStores() {
+		try {
+			const res = await api.get<unknown>('/admin/stores');
+			if (!res.success) return;
+			let rawList: any[] = [];
+			if (Array.isArray(res.data)) {
+				rawList = res.data;
+			} else if (res.data && typeof res.data === 'object') {
+				const obj = res.data as Record<string, unknown>;
+				for (const key of ['stores', 'items', 'results', 'data']) {
+					if (Array.isArray(obj[key])) {
+						rawList = obj[key] as any[];
+						break;
+					}
+				}
+			}
+			const activeCountryId = country.current?.id || '';
+			const parsed: ZoneMapStoreItem[] = [];
+			for (const s of rawList) {
+				if (!s || !s.id) continue;
+				const status = String(s.status || '').toLowerCase();
+				if (status && status !== 'active') continue;
+				if (activeCountryId && s.country_id && s.country_id !== activeCountryId) continue;
+				const lat = Number(s.lat ?? s.latitude);
+				const lng = Number(s.lng ?? s.longitude);
+				if (!Number.isFinite(lat) || !Number.isFinite(lng) || (lat === 0 && lng === 0)) continue;
+				parsed.push({
+					id: String(s.id),
+					business_name: String(s.business_name || s.name || 'Store'),
+					business_type: s.business_type ? String(s.business_type) : undefined,
+					status: status || 'active',
+					zone_id: s.zone_id || s.zone?.id || null,
+					zone_name: s.zone?.name || s.zone_name || '',
+					country_id: s.country_id || null,
+					lat,
+					lng,
+					full_address: s.full_address ? String(s.full_address) : undefined
+				});
+			}
+			this.stores = parsed;
+		} catch {
+			// non-blocking overlay load
+		}
+	}
+
+	async moveStoreToZone(
+		storeItem: ZoneMapStoreItem,
+		targetZoneId: string,
+		lat: number,
+		lng: number
+	): Promise<boolean> {
+		const targetZone = this.zones.find((z) => z.id === targetZoneId);
+		if (!targetZone) return false;
+		const oldZoneId = storeItem.zone_id || null;
+		this.movingStoreId = storeItem.id;
+		try {
+			const res = await api.put(`/admin/stores/${storeItem.id}/zone`, {
+				zone_id: targetZoneId,
+				lat,
+				lng
+			});
+			if (res.success) {
+				this.stores = this.stores.map((s) =>
+					s.id === storeItem.id
+						? { ...s, zone_id: targetZoneId, zone_name: targetZone.name, lat, lng }
+						: s
+				);
+				if (oldZoneId !== targetZoneId) {
+					this.zones = this.zones.map((z) => {
+						if (oldZoneId && z.id === oldZoneId) {
+							return { ...z, store_count: Math.max(0, (z.store_count ?? 0) - 1) };
+						}
+						if (z.id === targetZoneId) {
+							return { ...z, store_count: (z.store_count ?? 0) + 1 };
+						}
+						return z;
+					});
+				}
+				toast.success(`Moved ${storeItem.business_name} to ${targetZone.name}`);
+				return true;
+			}
+			toast.error(res.error || res.message || 'Failed to move store to zone');
+			return false;
+		} catch (err: any) {
+			toast.error(err?.message || 'Failed to move store to zone');
+			return false;
+		} finally {
+			this.movingStoreId = null;
 		}
 	}
 

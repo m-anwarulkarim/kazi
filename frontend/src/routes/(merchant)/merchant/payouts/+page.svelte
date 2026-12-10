@@ -10,9 +10,11 @@
 	import PayoutTabsHeader from './_components/PayoutTabsHeader.svelte';
 	import PayoutHistoryTab from './_components/PayoutHistoryTab.svelte';
 	import CommissionLedgerTab from './_components/CommissionLedgerTab.svelte';
+	import CommissionRatesTab from './_components/CommissionRatesTab.svelte';
 	import PayoutReviewModal from './_components/PayoutReviewModal.svelte';
 	import CancelPayoutModal from './_components/CancelPayoutModal.svelte';
 	import { onMount } from 'svelte';
+	import { page } from '$app/state';
 	import { api, ApiError } from '$lib/api';
 	import { i18n, t} from '$lib/i18n/index.svelte.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -41,7 +43,18 @@
 	let saveAccount = $state(true);
 
 	// Tabs, filters, modals & actions state
-	let activeTab = $state<'history' | 'commission' | 'statement'>('history');
+	let activeTab = $state<'history' | 'commission' | 'rates' | 'statement'>('history');
+
+	$effect(() => {
+		const tabParam = page.url.searchParams.get('tab');
+		if (tabParam === 'rates' || tabParam === 'commission-rates') {
+			activeTab = 'rates';
+		} else if (tabParam === 'commission') {
+			activeTab = 'rates';
+		} else if (tabParam === 'statement') {
+			activeTab = 'statement';
+		}
+	});
 	let statusFilter = $state<HistoryFilter>('all');
 	let searchQuery = $state('');
 	let copiedId = $state<string | null>(null);
@@ -796,6 +809,8 @@
 						{copyReference}
 					/>
 				{/if}
+			{:else if activeTab === 'rates'}
+				<CommissionRatesTab />
 			{:else if activeTab === 'statement'}
 				<PayoutStatement />
 			{:else}

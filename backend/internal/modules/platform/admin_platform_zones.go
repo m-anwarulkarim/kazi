@@ -94,7 +94,7 @@ func (h *Handler) defaultCountryCoords(ctx context.Context, countryID uuid.UUID)
 		Lng *float64 `gorm:"column:default_lng"`
 	}
 	if err := h.db.WithContext(ctx).Raw(
-		`SELECT default_lat, default_lng FROM countries WHERE id = ?`, countryID,
+		`SELECT default_lat, default_lng FROM countries WHERE id = ? AND deleted_at IS NULL`, countryID,
 	).Scan(&row).Error; err != nil || row.Lat == nil || row.Lng == nil {
 		return 0, 0
 	}
@@ -198,9 +198,10 @@ func (h *Handler) CreateZone(w http.ResponseWriter, r *http.Request) {
 		IsActive     *bool       `json:"is_active"`
 		Lat          *float64    `json:"lat"`
 		Lng          *float64    `json:"lng"`
-		BoundaryType string      `json:"boundary_type"` // "rectangle" (default), "polygon", "circle"
-		Coordinates  [][]float64 `json:"coordinates"`   // for polygon: [[lng,lat], ...]
-		RadiusKm     *float64    `json:"radius_km"`     // for circle
+		BoundaryType     string      `json:"boundary_type"` // "rectangle" (default), "polygon", "circle"
+		Coordinates      [][]float64 `json:"coordinates"`   // for polygon: [[lng,lat], ...]
+		RadiusKm         *float64    `json:"radius_km"`     // for circle
+		AutoAssignStores bool        `json:"auto_assign_stores"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || strings.TrimSpace(req.Name) == "" {
 		response.Error(w, http.StatusBadRequest, "Zone name is required")
@@ -306,28 +307,55 @@ func (h *Handler) CreateZone(w http.ResponseWriter, r *http.Request) {
 		response.Error(w, http.StatusInternalServerError, err.Error())
 		return
 	}
+	var assignedStoreCount int64
+	if req.AutoAssignStores {
+		assignedStoreCount = h.autoAssignStoresToZone(r.Context(), newID)
+	}
 	h.writeAudit(r, "admin.zone.create", "zone", newID.String(), map[string]interface{}{
-		"id":         newID,
-		"city_id":    cityID,
-		"city_name":  cityName,
-		"country_id": zoneCountryID,
-		"name":       name,
-		"type":       zType,
-		"is_active":  active,
-		"lat":        lat,
-		"lng":        lng,
+		"id":                   newID,
+		"city_id":              cityID,
+		"city_name":            cityName,
+		"country_id":           zoneCountryID,
+		"name":                 name,
+		"type":                 zType,
+		"is_active":            active,
+		"lat":                  lat,
+		"lng":                  lng,
+		"assigned_store_count": assignedStoreCount,
 	})
 	response.Success(w, http.StatusCreated, "Zone created", map[string]interface{}{
-		"id":         newID,
-		"city_id":    cityID,
-		"city_name":  cityName,
-		"country_id": zoneCountryID,
-		"name":       name,
-		"type":       zType,
-		"is_active":  active,
-		"lat":        lat,
-		"lng":        lng,
+		"id":                   newID,
+		"city_id":              cityID,
+		"city_name":            cityName,
+		"country_id":           zoneCountryID,
+		"name":                 name,
+		"type":                 zType,
+		"is_active":            active,
+		"lat":                  lat,
+		"lng":                  lng,
+		"assigned_store_count": assignedStoreCount,
 	})
+}
+
+func (h *Handler) autoAssignStoresToZone(ctx context.Context, zoneID uuid.UUID) int64 {
+	res := h.db.WithContext(ctx).Exec(`
+		UPDATE merchants m
+		SET zone_id = z.id,
+		    city_id = COALESCE(z.city_id, m.city_id),
+		    updated_at = now()
+		FROM zones z
+		WHERE z.id = ?
+		  AND z.is_active = true
+		  AND z.boundary IS NOT NULL
+		  AND m.deleted_at IS NULL
+		  AND m.location IS NOT NULL
+		  AND (z.country_id IS NULL OR m.country_id IS NULL OR m.country_id = z.country_id)
+		  AND ST_Covers(z.boundary::geometry, m.location::geometry)
+	`, zoneID)
+	if res.Error != nil {
+		return 0
+	}
+	return res.RowsAffected
 }
 
 // nullableUUID turns uuid.Nil into a real SQL NULL instead of writing the
@@ -356,9 +384,10 @@ func (h *Handler) UpdateZone(w http.ResponseWriter, r *http.Request) {
 		IsActive     *bool       `json:"is_active"`
 		Lat          *float64    `json:"lat"`
 		Lng          *float64    `json:"lng"`
-		BoundaryType *string     `json:"boundary_type"`
-		Coordinates  [][]float64 `json:"coordinates"`
-		RadiusKm     *float64    `json:"radius_km"`
+		BoundaryType     *string     `json:"boundary_type"`
+		Coordinates      [][]float64 `json:"coordinates"`
+		RadiusKm         *float64    `json:"radius_km"`
+		AutoAssignStores bool        `json:"auto_assign_stores"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		response.Error(w, http.StatusBadRequest, "Invalid JSON")
@@ -461,8 +490,16 @@ func (h *Handler) UpdateZone(w http.ResponseWriter, r *http.Request) {
 		response.Error(w, http.StatusNotFound, "Zone not found")
 		return
 	}
+	var assignedStoreCount int64
+	if req.AutoAssignStores {
+		assignedStoreCount = h.autoAssignStoresToZone(r.Context(), id)
+		auditUpdates["assigned_store_count"] = assignedStoreCount
+	}
 	h.writeAudit(r, "admin.zone.update", "zone", id.String(), auditUpdates)
-	response.Success(w, http.StatusOK, "Zone updated", nil)
+	response.Success(w, http.StatusOK, "Zone updated", map[string]interface{}{
+		"id":                   id,
+		"assigned_store_count": assignedStoreCount,
+	})
 }
 
 func (h *Handler) DeleteZone(w http.ResponseWriter, r *http.Request) {

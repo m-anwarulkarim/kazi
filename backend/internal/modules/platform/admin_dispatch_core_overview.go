@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/kazi/delivery-platform/internal/modules/logistics"
 	"github.com/kazi/delivery-platform/internal/shared/response"
 	"gorm.io/gorm"
 )
@@ -23,31 +24,39 @@ const (
 // ── Drivers ─────────────────────────────────────────────────────────────────
 
 type dispatchCoreDriverRow struct {
-	ID                 uuid.UUID  `gorm:"column:id" json:"id"`
-	UserID             uuid.UUID  `gorm:"column:user_id" json:"user_id"`
-	Status             string     `gorm:"column:status" json:"status"`
-	IsVerified         bool       `gorm:"column:is_verified" json:"is_verified"`
-	FullName           string     `gorm:"column:full_name" json:"full_name"`
-	Phone              string     `gorm:"column:phone" json:"phone"`
-	VehicleType        string     `gorm:"column:vehicle_type" json:"vehicle_type"`
-	VehicleNumber      string     `gorm:"column:vehicle_number" json:"vehicle_number"`
-	RatingAvg          float64    `gorm:"column:rating_avg" json:"rating_avg"`
-	TotalDeliveries    int        `gorm:"column:total_deliveries" json:"total_deliveries"`
-	Lat                *float64   `gorm:"column:lat" json:"lat"`
-	Lng                *float64   `gorm:"column:lng" json:"lng"`
-	LastLocationUpdate *time.Time `gorm:"column:last_location_update" json:"last_location_update"`
-	LocationAgeSec     *int       `gorm:"column:location_age_sec" json:"location_age_sec"`
-	ActiveOrders       int        `gorm:"column:active_orders" json:"active_orders"`
-	ActiveRides        int        `gorm:"column:active_rides" json:"active_rides"`
-	ActiveParcels      int        `gorm:"column:active_parcels" json:"active_parcels"`
-	ActiveTotal        int        `gorm:"column:active_total" json:"active_total"`
-	DistanceKm         *float64   `gorm:"column:distance_km" json:"distance_km"`
-	LocationSource     string     `gorm:"column:location_source" json:"location_source"`
-	LocationMode       string     `gorm:"column:location_mode" json:"location_mode"`
-	MaxCapacity        int        `gorm:"-" json:"max_capacity"`
-	AvailableCapacity  int        `gorm:"-" json:"available_capacity"`
-	Assignable         bool       `gorm:"-" json:"assignable"`
-	UnassignableReason *string    `gorm:"-" json:"unassignable_reason"`
+	ID                   uuid.UUID  `gorm:"column:id" json:"id"`
+	UserID               uuid.UUID  `gorm:"column:user_id" json:"user_id"`
+	Status               string     `gorm:"column:status" json:"status"`
+	IsVerified           bool       `gorm:"column:is_verified" json:"is_verified"`
+	FullName             string     `gorm:"column:full_name" json:"full_name"`
+	Phone                string     `gorm:"column:phone" json:"phone"`
+	VehicleType          string     `gorm:"column:vehicle_type" json:"vehicle_type"`
+	VehicleNumber        string     `gorm:"column:vehicle_number" json:"vehicle_number"`
+	RatingAvg            float64    `gorm:"column:rating_avg" json:"rating_avg"`
+	TotalDeliveries      int        `gorm:"column:total_deliveries" json:"total_deliveries"`
+	Lat                  *float64   `gorm:"column:lat" json:"lat"`
+	Lng                  *float64   `gorm:"column:lng" json:"lng"`
+	LastLocationUpdate   *time.Time `gorm:"column:last_location_update" json:"last_location_update"`
+	LocationAgeSec       *int       `gorm:"column:location_age_sec" json:"location_age_sec"`
+	ActiveOrders         int        `gorm:"column:active_orders" json:"active_orders"`
+	ActiveRides          int        `gorm:"column:active_rides" json:"active_rides"`
+	ActiveParcels        int        `gorm:"column:active_parcels" json:"active_parcels"`
+	ActiveTotal          int        `gorm:"column:active_total" json:"active_total"`
+	DistanceKm           *float64   `gorm:"column:distance_km" json:"distance_km"`
+	LocationSource       string     `gorm:"column:location_source" json:"location_source"`
+	LocationMode         string     `gorm:"column:location_mode" json:"location_mode"`
+	FleetType            string     `gorm:"column:fleet_type" json:"fleet_type"`
+	MerchantID           *uuid.UUID `gorm:"column:merchant_id" json:"merchant_id,omitempty"`
+	MaxWeightKg          float64    `gorm:"column:max_weight_kg" json:"max_weight_kg"`
+	HomeZoneID           *uuid.UUID `gorm:"column:home_zone_id" json:"home_zone_id,omitempty"`
+	CurrentDropoffZoneID *uuid.UUID `gorm:"column:current_dropoff_zone_id" json:"current_dropoff_zone_id,omitempty"`
+	ETAFreeAt            *time.Time `gorm:"column:eta_free_at" json:"eta_free_at,omitempty"`
+	IsReturningHome      bool       `gorm:"column:is_returning_home" json:"is_returning_home"`
+	LiveStatus           string     `gorm:"-" json:"live_status"`
+	MaxCapacity          int        `gorm:"-" json:"max_capacity"`
+	AvailableCapacity    int        `gorm:"-" json:"available_capacity"`
+	Assignable           bool       `gorm:"-" json:"assignable"`
+	UnassignableReason   *string    `gorm:"-" json:"unassignable_reason"`
 }
 
 // dispatchCoreDriversSQL selects every live driver with workload counters; %s is the distance expression.
@@ -72,6 +81,21 @@ const dispatchCoreDriversSQL = `
 			  ELSE 'unknown'
 			END AS location_source,
 			COALESCE(d.location_mode, 'live_gps') AS location_mode,
+			COALESCE(d.fleet_type, 'kazi_system') AS fleet_type,
+			d.merchant_id,
+			COALESCE(d.max_weight_kg, 10.0)::float8 AS max_weight_kg,
+			COALESCE(d.home_zone_id, d.zone_id) AS home_zone_id,
+			d.current_dropoff_zone_id,
+			d.eta_free_at,
+			(
+				EXISTS (
+					SELECT 1 FROM driver_return_assignments dra
+					WHERE dra.driver_id = d.id AND dra.status IN ('assigned','en_route')
+				)
+				OR (COALESCE(d.home_zone_id, d.zone_id) IS NOT NULL
+				    AND d.current_dropoff_zone_id IS NOT NULL
+				    AND COALESCE(d.home_zone_id, d.zone_id) <> d.current_dropoff_zone_id)
+			) AS is_returning_home,
 			COALESCE(ao.cnt, 0) AS active_orders,
 			COALESCE(ar.cnt, 0) AS active_rides,
 			COALESCE(ap.cnt, 0) AS active_parcels,
@@ -93,11 +117,18 @@ const dispatchCoreDriversSQL = `
 
 const dispatchCoreStatusRank = `CASE t.status WHEN 'online' THEN 1 WHEN 'busy' THEN 2 WHEN 'offline' THEN 3 ELSE 4 END`
 
-// dispatchCoreDecorate fills capacity, assignable / unassignable_reason and rounds the distance.
+// dispatchCoreDecorate fills capacity, live_status, assignable / unassignable_reason and rounds the distance.
 func dispatchCoreDecorate(rows []dispatchCoreDriverRow, cfg dispatchCapacityConfig, entityType string) {
 	for i := range rows {
 		d := &rows[i]
 		d.Assignable = true
+		d.LiveStatus = logistics.ComputeLiveStatus(d.Status, d.ActiveTotal)
+		if d.FleetType == "" {
+			d.FleetType = logistics.FleetTypeKaziSystem
+		}
+		if d.MaxWeightKg <= 0 {
+			d.MaxWeightKg = logistics.DefaultMaxWeightKgForVehicle(d.VehicleType)
+		}
 		limit := cfg.limitFor(d.VehicleType, entityType)
 		d.MaxCapacity = limit
 		avail := limit - d.ActiveTotal

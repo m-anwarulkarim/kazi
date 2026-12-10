@@ -133,7 +133,7 @@ func enrichWithEstimatedDays(db *gorm.DB, _ interface{}, items []GlobalProductIt
 	var destCountryID uuid.UUID
 	if err := db.Table("countries").
 		Select("id").
-		Where("code = ?", destCountryCode).
+		Where("code = ? AND deleted_at IS NULL", destCountryCode).
 		Scan(&destCountryID).Error; err != nil || destCountryID == uuid.Nil {
 		return
 	}

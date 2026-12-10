@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/models"
+	"github.com/kazi/delivery-platform/internal/modules/logistics"
 	"github.com/kazi/delivery-platform/internal/shared/phone"
 	"gorm.io/gorm"
 )
@@ -64,7 +65,7 @@ type AdminRepository interface {
 	GetUserDisplay(ctx context.Context, userID uuid.UUID) (string, string)
 	GetSetting(ctx context.Context, key string) (string, error)
 	SaveSetting(ctx context.Context, key, val, desc string) error
-	GetLiveDrivers(ctx context.Context) ([]models.Driver, error)
+	GetLiveDrivers(ctx context.Context) ([]LiveDriverItem, error)
 	ReleaseDriver(ctx context.Context, driverID uuid.UUID) (*ReleaseDriverResult, error)
 	UpdateDriver(ctx context.Context, driverID uuid.UUID, req *AdminUpdateDriverInput) (*models.Driver, error)
 	UpdateDriverStatus(ctx context.Context, driverID uuid.UUID, status string) (*models.Driver, error)
@@ -74,6 +75,7 @@ type AdminRepository interface {
 	CreateStore(ctx context.Context, ownerID uuid.UUID, req *AdminStoreFormInput) (*AdminStoreItem, error)
 	UpdateStore(ctx context.Context, id uuid.UUID, req *AdminStoreFormInput) (*AdminStoreItem, error)
 	UpdateStoreStatus(ctx context.Context, id uuid.UUID, status string) (*AdminStoreItem, error)
+	ReassignStoreZone(ctx context.Context, id uuid.UUID, req *AdminStoreZoneInput) (*AdminStoreItem, error)
 	DeleteStore(ctx context.Context, id uuid.UUID) error
 	GetGlobalCategories(ctx context.Context) ([]GlobalCategoryItem, error)
 	GetGlobalCategoryByID(ctx context.Context, id uuid.UUID) (*GlobalCategoryItem, error)
@@ -246,10 +248,69 @@ func (r *adminRepo) SaveSetting(ctx context.Context, key, val, desc string) erro
 		Update("value", val).Error
 }
 
-func (r *adminRepo) GetLiveDrivers(ctx context.Context) ([]models.Driver, error) {
+func (r *adminRepo) GetLiveDrivers(ctx context.Context) ([]LiveDriverItem, error) {
 	var drivers []models.Driver
-	err := r.db.WithContext(ctx).Preload("User").Preload("City").Preload("Zone").Where("deleted_at IS NULL").Find(&drivers).Error
-	return drivers, err
+	if err := r.db.WithContext(ctx).Preload("User").Preload("City").Preload("Zone").Where("deleted_at IS NULL").Find(&drivers).Error; err != nil {
+		return nil, err
+	}
+
+	var countRows []struct {
+		DriverID        uuid.UUID `gorm:"column:driver_id"`
+		ActiveTotal     int       `gorm:"column:active_total"`
+		IsReturningFlag bool      `gorm:"column:is_returning_flag"`
+	}
+	_ = r.db.WithContext(ctx).Raw(`
+		SELECT d.id AS driver_id,
+			(
+				(SELECT COUNT(*) FROM orders o WHERE o.driver_id = d.id AND o.status NOT IN ('delivered','cancelled','refunded')) +
+				(SELECT COUNT(*) FROM ride_trips rt WHERE rt.driver_id = d.id AND rt.status NOT IN ('completed','cancelled')) +
+				(SELECT COUNT(*) FROM parcel_orders p WHERE p.driver_id = d.id AND p.status NOT IN ('delivered','cancelled'))
+			)::int AS active_total,
+			EXISTS (
+				SELECT 1 FROM driver_return_assignments dra
+				WHERE dra.driver_id = d.id AND dra.status IN ('assigned','en_route')
+			) AS is_returning_flag
+		FROM drivers d
+		WHERE d.deleted_at IS NULL
+	`).Scan(&countRows).Error
+
+	activeMap := make(map[uuid.UUID]int, len(countRows))
+	returningMap := make(map[uuid.UUID]bool, len(countRows))
+	for _, row := range countRows {
+		activeMap[row.DriverID] = row.ActiveTotal
+		returningMap[row.DriverID] = row.IsReturningFlag
+	}
+
+	out := make([]LiveDriverItem, 0, len(drivers))
+	for _, d := range drivers {
+		activeTotal := activeMap[d.ID]
+		maxCap := d.MaxConcurrentOrders
+		if maxCap <= 0 {
+			maxCap = 1
+		}
+		if d.FleetType == "" {
+			d.FleetType = logistics.FleetTypeKaziSystem
+		}
+		if d.MaxWeightKg <= 0 {
+			vt := ""
+			if d.VehicleType != nil {
+				vt = *d.VehicleType
+			}
+			d.MaxWeightKg = logistics.DefaultMaxWeightKgForVehicle(vt)
+		}
+		isReturning := returningMap[d.ID]
+		if !isReturning && d.HomeZoneID != nil && d.CurrentDropoffZoneID != nil && *d.HomeZoneID != *d.CurrentDropoffZoneID {
+			isReturning = true
+		}
+		out = append(out, LiveDriverItem{
+			Driver:          d,
+			ActiveTotal:     activeTotal,
+			MaxCapacity:     maxCap,
+			LiveStatus:      logistics.ComputeLiveStatus(d.Status, activeTotal),
+			IsReturningHome: isReturning,
+		})
+	}
+	return out, nil
 }
 
 func (r *adminRepo) ReleaseDriver(ctx context.Context, driverID uuid.UUID) (*ReleaseDriverResult, error) {
@@ -410,12 +471,20 @@ func (r *adminRepo) UpdateDriver(ctx context.Context, driverID uuid.UUID, req *A
 			driverUpdates["city_name"] = cn
 		}
 	}
+	if req.Landmark != nil {
+		lm := strings.TrimSpace(*req.Landmark)
+		if lm == "" {
+			driverUpdates["landmark"] = nil
+		} else {
+			driverUpdates["landmark"] = lm
+		}
+	}
 	if req.CountryCode != nil && strings.TrimSpace(*req.CountryCode) != "" {
 		cc := strings.ToUpper(strings.TrimSpace(*req.CountryCode))
 		driverUpdates["country_code"] = cc
 		userUpdates["country_code"] = cc
 		var cid uuid.UUID
-		if err := r.db.WithContext(ctx).Table("countries").Select("id").Where("UPPER(code) = ?", cc).Scan(&cid).Error; err == nil && cid != uuid.Nil {
+		if err := r.db.WithContext(ctx).Table("countries").Select("id").Where("UPPER(code) = ? AND deleted_at IS NULL", cc).Scan(&cid).Error; err == nil && cid != uuid.Nil {
 			driverUpdates["country_id"] = cid
 		}
 	}
@@ -538,6 +607,39 @@ func (r *adminRepo) UpdateDriver(ctx context.Context, driverID uuid.UUID, req *A
 	}
 	if req.IsVerified != nil {
 		driverUpdates["is_verified"] = *req.IsVerified
+	}
+	if req.FleetType != nil && strings.TrimSpace(*req.FleetType) != "" {
+		ft := strings.ToLower(strings.TrimSpace(*req.FleetType))
+		if ft != logistics.FleetTypeMerchantOwn && ft != logistics.FleetTypeKaziSystem && ft != logistics.FleetTypeThirdParty {
+			return nil, errors.New("invalid fleet_type: must be merchant_own, kazi_system, or third_party")
+		}
+		driverUpdates["fleet_type"] = ft
+	}
+	if req.MerchantID != nil {
+		mstr := strings.TrimSpace(*req.MerchantID)
+		if mstr == "" {
+			driverUpdates["merchant_id"] = nil
+		} else if mid, err := uuid.Parse(mstr); err == nil {
+			driverUpdates["merchant_id"] = mid
+		} else {
+			return nil, errors.New("invalid merchant_id UUID")
+		}
+	}
+	if req.MaxWeightKg != nil {
+		if *req.MaxWeightKg <= 0 {
+			return nil, errors.New("max_weight_kg must be greater than 0")
+		}
+		driverUpdates["max_weight_kg"] = *req.MaxWeightKg
+	}
+	if req.HomeZoneID != nil {
+		hzstr := strings.TrimSpace(*req.HomeZoneID)
+		if hzstr == "" {
+			driverUpdates["home_zone_id"] = nil
+		} else if hzid, err := uuid.Parse(hzstr); err == nil {
+			driverUpdates["home_zone_id"] = hzid
+		} else {
+			return nil, errors.New("invalid home_zone_id UUID")
+		}
 	}
 
 	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {

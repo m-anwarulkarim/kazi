@@ -389,6 +389,13 @@
     activeOrder.status === "PICKED_UP" || activeOrder.status === "ON_THE_WAY"}
   {@const isEnRoute = activeOrder.status === "ON_THE_WAY"}
   {@const orderTotal = activeOrder.grand_total ?? activeOrder.total_amount ?? 0}
+  {@const pickupLandmark =
+    activeOrder.merchant_landmark ||
+    activeOrder.pickup_landmark ||
+    activeOrder.merchant?.landmark ||
+    ""}
+  {@const dropoffLandmark =
+    activeOrder.delivery_landmark || activeOrder.dropoff_landmark || ""}
   {#if activeInProgressOrders.length > 1}
     <div class="flex items-center gap-2 flex-wrap">
       <span class="text-[11px] font-bold text-slate-500">
@@ -533,6 +540,14 @@
                     activeOrder.merchant.address}
                 </p>
               {/if}
+              {#if pickupLandmark}
+                <div
+                  class="mt-1.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-indigo-50 border border-indigo-200/80 text-[11px] font-bold text-indigo-800"
+                >
+                  <MapPin class="w-3 h-3 shrink-0 text-[#5B4DFF]" />
+                  <span>Pickup Landmark: {pickupLandmark}</span>
+                </div>
+              {/if}
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
               <button
@@ -612,6 +627,14 @@
         <p class="text-xs font-bold text-slate-800 leading-snug">
           {activeOrder.delivery_address}
         </p>
+        {#if dropoffLandmark}
+          <div
+            class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200/80 text-[11px] font-bold text-emerald-800"
+          >
+            <MapPin class="w-3 h-3 shrink-0 text-emerald-600" />
+            <span>Dropoff Landmark: {dropoffLandmark}</span>
+          </div>
+        {/if}
         <div class="pt-1 flex items-center justify-between gap-2 flex-wrap">
           <div class="flex items-center gap-2 flex-wrap">
             <button

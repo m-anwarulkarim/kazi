@@ -91,6 +91,17 @@ type UpdateRestaurantRequest struct {
 	DineInEnabled     *bool   `json:"dine_in_enabled,omitempty"`
 	ReturnWindowDays  *int    `json:"return_window_days,omitempty"`
 	WarrantyPolicy    *string `json:"warranty_policy,omitempty"`
+
+	// Batch 2: Business models (B2B/B2C/C2C), Landmark, and COD settings
+	BusinessModels *[]string `json:"business_models,omitempty"`
+	Landmark       *string   `json:"landmark,omitempty"`
+	CODEnabled     *bool     `json:"cod_enabled,omitempty"`
+	CODStatus      *string   `json:"cod_status,omitempty"`
+}
+
+type CODRequestInput struct {
+	Enable bool   `json:"enable"`
+	Reason string `json:"reason,omitempty"`
 }
 
 type CreateCategoryRequest struct {

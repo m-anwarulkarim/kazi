@@ -73,7 +73,7 @@ func (h *Handler) ListCountries(w http.ResponseWriter, r *http.Request) {
 		       default_lat, default_lng,
 		       COALESCE(default_locale,'en') AS default_locale,
 		       COALESCE(timezone,'UTC') AS timezone, COALESCE(config,'{}'::jsonb)::text AS config
-		FROM countries WHERE is_active = true ORDER BY name ASC`).Scan(&rows).Error; err != nil {
+		FROM countries WHERE is_active = true AND deleted_at IS NULL ORDER BY name ASC`).Scan(&rows).Error; err != nil {
 		response.Error(w, http.StatusInternalServerError, "could not load countries")
 		return
 	}
@@ -139,7 +139,7 @@ func (h *Handler) activeCountryCodes(ctx context.Context) map[string]bool {
 	if h.db == nil {
 		return out
 	}
-	if err := h.db.WithContext(ctx).Table("countries").Where("is_active = true").Pluck("code", &codes).Error; err != nil {
+	if err := h.db.WithContext(ctx).Table("countries").Where("is_active = true AND deleted_at IS NULL").Pluck("code", &codes).Error; err != nil {
 		return out
 	}
 	for _, c := range codes {
@@ -156,7 +156,7 @@ func (h *Handler) defaultActiveCountryCode(ctx context.Context) string {
 	}
 	var code string
 	if err := h.db.WithContext(ctx).Table("countries").
-		Where("is_active = true").Order("code").Limit(1).Pluck("code", &code).Error; err != nil {
+		Where("is_active = true AND deleted_at IS NULL").Order("code").Limit(1).Pluck("code", &code).Error; err != nil {
 		return ""
 	}
 	return code

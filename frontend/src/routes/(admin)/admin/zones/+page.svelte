@@ -65,6 +65,7 @@
 			store.cityFilter = 'all';
 			void store.loadAll();
 			void store.loadLiveRiders();
+			void store.loadStores();
 			const center = getMapDefaults(country.current);
 			store.focusTarget = {
 				lat: center.lat,
@@ -78,6 +79,7 @@
 	onMount(() => {
 		void store.loadAll();
 		void store.loadLiveRiders();
+		void store.loadStores();
 		const poll = setInterval(() => {
 			if (store.showLiveRiders) void store.loadLiveRiders();
 		}, 10000);
@@ -126,7 +128,16 @@
 		</div>
 
 		<div class="flex items-center gap-1.5">
-			<Button variant="outline" size="sm" class="h-8 px-2.5 text-xs" onclick={() => store.loadAll()} disabled={store.loading}>
+			<Button
+				variant="outline"
+				size="sm"
+				class="h-8 px-2.5 text-xs"
+				onclick={() => {
+					void store.loadAll();
+					void store.loadStores();
+				}}
+				disabled={store.loading}
+			>
 				<RefreshCw class="h-3.5 w-3.5 sm:mr-1.5 {store.loading ? 'animate-spin' : ''}" />
 				<span class="hidden sm:inline">{t('refresh')}</span>
 			</Button>

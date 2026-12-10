@@ -1,6 +1,14 @@
 <script lang="ts">
 	import { tick } from 'svelte';
-	import { ChevronDown, Search, Loader2, Star, MapPin, Sparkles, AlertTriangle, RefreshCw, Check } from 'lucide-svelte';
+	import { ChevronDown, Search, Loader2, Star, MapPin, Sparkles, AlertTriangle, RefreshCw, Check, Weight, CornerDownLeft, Clock } from 'lucide-svelte';
+	import {
+		FLEET_TYPE_META,
+		RIDER_STATUS_META,
+		formatEtaFreeLabel,
+		isRiderReturningHome,
+		normalizeFleetType,
+		resolveRiderLiveStatus
+	} from '$lib/components/map/rider-status';
 	import { dispatchApi } from '../_lib/http';
 	import { driverCapacityLabel, driverStatusColor, driverStatusLabel, driverWorkload, extractErrorMessage, formatDigits, locationAgeLabel, localizedMessage } from '../_lib/helpers';
 	import type { DispatchDriver, EntityType } from '../_lib/types';
@@ -175,7 +183,7 @@
 		: 'h-9 px-3 text-xs min-w-[200px]'}"
 >
 	{#if selected}
-		<span class="w-2 h-2 rounded-full shrink-0 {driverStatusColor(selected.status)}"></span>
+		<span class="w-2 h-2 rounded-full shrink-0 {driverStatusColor(selected)}"></span>
 		<span class="truncate flex-1 font-semibold">{selected.full_name}</span>
 		{#if typeof selected.distance_km === 'number'}
 			<span class="text-[10px] text-primary dark:text-indigo-400 font-bold shrink-0">{formatDigits(selected.distance_km.toFixed(1))} km</span>
@@ -249,6 +257,11 @@
 			{:else}
 				{#each visible as d, i (d.id)}
 					{@const disabledRow = d.assignable === false}
+					{@const liveStatus = resolveRiderLiveStatus(d)}
+					{@const statusMeta = RIDER_STATUS_META[liveStatus]}
+					{@const fleetMeta = FLEET_TYPE_META[normalizeFleetType(d.fleet_type)]}
+					{@const returningHome = isRiderReturningHome(d)}
+					{@const etaFree = formatEtaFreeLabel(d.eta_free_at)}
 					<button
 						type="button"
 						id="{uid}-opt-{i}"
@@ -261,17 +274,33 @@
 							? 'opacity-55 cursor-not-allowed'
 							: 'cursor-pointer'} {i === activeIndex ? 'bg-primary/8 dark:bg-indigo-950/40' : ''} {d.id === value ? 'bg-emerald-50/60 dark:bg-emerald-950/30' : ''}"
 					>
-						<span class="mt-1 w-2.5 h-2.5 rounded-full shrink-0 {driverStatusColor(d.status)}" title={driverStatusLabel(d.status)}></span>
+						<span class="mt-1 w-2.5 h-2.5 rounded-full shrink-0 {statusMeta.dotClass}" title={statusMeta.label}></span>
 						<span class="min-w-0 flex-1">
 							<span class="flex items-center gap-1.5 flex-wrap">
 								<span class="text-xs font-bold text-foreground truncate">{d.full_name}</span>
-								<span class="text-[10px] text-muted-foreground">{driverStatusLabel(d.status)}</span>
+								<span class="px-1.5 py-0.5 rounded-md border text-[9px] font-bold {statusMeta.badgeClass}">{statusMeta.shortLabel}</span>
+								<span class="px-1.5 py-0.5 rounded-md border text-[9px] font-bold {fleetMeta.badgeClass}">{fleetMeta.shortLabel}</span>
+								{#if returningHome}
+									<span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md border text-[9px] font-bold bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-300 dark:border-indigo-800">
+										<CornerDownLeft class="w-2.5 h-2.5" />
+										Returning Home
+									</span>
+								{/if}
+								{#if etaFree && liveStatus === 'engaged'}
+									<span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md border text-[9px] font-bold bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800">
+										<Clock class="w-2.5 h-2.5" />
+										{etaFree}
+									</span>
+								{/if}
 								{#if d.id === value}<Check class="w-3 h-3 text-emerald-600" />{/if}
 							</span>
 							<span class="flex items-center gap-x-2.5 gap-y-0.5 flex-wrap text-[10px] text-muted-foreground mt-0.5">
 								<span>{d.vehicle_type}{d.vehicle_number ? ` · ${d.vehicle_number}` : ''}</span>
+								{#if typeof d.max_weight_kg === 'number' && d.max_weight_kg > 0}
+									<span class="inline-flex items-center gap-0.5 font-semibold"><Weight class="w-2.5 h-2.5" />{d.max_weight_kg}kg</span>
+								{/if}
 								<span class="inline-flex items-center gap-0.5"><Star class="w-2.5 h-2.5 text-amber-500 fill-amber-400" />{Number(d.rating_avg || 0).toFixed(1)}</span>
-								<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-semibold {d.available_capacity === 0 ? 'bg-purple-50 text-purple-700 border border-purple-200 dark:bg-purple-950/40 dark:text-purple-300' : (d.active_total ?? 0) === 0 ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300' : 'bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-950/40 dark:text-amber-300'}">
+								<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-semibold {d.available_capacity === 0 ? 'bg-red-50 text-red-700 border border-red-200 dark:bg-red-950/40 dark:text-red-300' : (d.active_total ?? 0) === 0 ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300' : 'bg-red-50 text-red-700 border border-red-200 dark:bg-red-950/40 dark:text-red-300'}">
 									<span>{t('cap')}:</span>
 									<b>{driverCapacityLabel(d)}</b>
 								</span>

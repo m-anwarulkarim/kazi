@@ -16,8 +16,17 @@ export interface DispatchDriver {
 	active_rides?: number;
 	active_parcels?: number;
 	active_total?: number;
+	current_active_orders?: number;
 	max_capacity?: number;
 	available_capacity?: number;
+	fleet_type?: 'merchant_own' | 'kazi_system' | 'third_party' | string;
+	merchant_id?: string | null;
+	max_weight_kg?: number | null;
+	home_zone_id?: string | null;
+	current_dropoff_zone_id?: string | null;
+	eta_free_at?: string | null;
+	is_returning_home?: boolean;
+	returning_home?: boolean;
 	last_location_update?: string | null;
 	location_age_sec?: number | null;
 	distance_km?: number | null;

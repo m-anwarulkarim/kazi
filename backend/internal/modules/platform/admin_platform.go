@@ -109,6 +109,11 @@ func (h *Handler) RegisterAdminRoutes(r chi.Router, authMw func(http.Handler) ht
 		p.Patch("/system-settings/courier/{provider}", h.PatchCourierProvider)
 		p.Post("/system-settings/courier/{provider}/test", h.TestCourierProvider)
 		p.Get("/system-settings/courier/{provider}/webhook-info", h.CourierWebhookInfo)
+
+		// Smart Dispatch Cascade settings (validated dispatch.* settings)
+		p.Get("/system-settings/dispatch", h.GetDispatchSettings)
+		p.Put("/system-settings/dispatch", h.SaveDispatchSettings)
+
 		p.Get("/system-settings/{group}", h.GetSystemSettingsByGroup)
 		p.Put("/system-settings/{group}", h.SaveSystemSettingsByGroup)
 		p.Post("/system-settings/{group}/test", h.TestSystemSettingsByGroup)

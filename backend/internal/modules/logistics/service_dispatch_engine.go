@@ -57,7 +57,9 @@ type DispatchOffer struct {
 	OrderNumber       string     `json:"order_number,omitempty"`
 	MerchantName      string     `json:"merchant_name,omitempty"`
 	MerchantAddress   string     `json:"merchant_address,omitempty"`
+	MerchantLandmark  string     `json:"merchant_landmark,omitempty"`
 	DeliveryAddress   string     `json:"delivery_address,omitempty"`
+	DeliveryLandmark  string     `json:"delivery_landmark,omitempty"`
 	TotalAmount       int64      `json:"total_amount,omitempty"`
 	DeliveryFee       int64      `json:"delivery_fee,omitempty"`
 	PaymentMethod     string     `json:"payment_method,omitempty"`
@@ -143,35 +145,123 @@ func (s *logisticsService) CalculateDispatchRingTime(
 
 // ── Enhanced Smart Dispatch ─────────────────────────────────────────
 
-// SmartDispatchWithOffer replaces the old SmartDispatch. Instead of instant
-// assignment, it creates a DispatchOffer for the top-ranked candidate and
-// waits for accept/decline/timeout. The timeout/reassign loop is driven by
-// a Redis key expiry + a periodic checker (or a goroutine per offer).
+// SmartDispatchWithOffer uses the 4-tier Smart Dispatch Cascade Engine to select
+// ranked candidates (Merchant Own -> KAZI System -> 3PL -> Admin Fallback) and
+// creates a DispatchOffer for the top-ranked candidate.
 func (s *logisticsService) SmartDispatchWithOffer(ctx context.Context, orderID uuid.UUID, merchantLat, merchantLng float64) (*DispatchOffer, error) {
-	// Resolve the order's own country so candidate search never considers a driver from a
-	// different country (nil when the order predates multi-country tagging or lookup fails --
-	// candidate search then falls back to unscoped, same behavior as before this check existed).
-	var orderCountryID *uuid.UUID
-	if s.db != nil {
-		var cid uuid.UUID
-		if err := s.db.WithContext(ctx).Raw(`SELECT country_id FROM orders WHERE id = ?`, orderID).Scan(&cid).Error; err == nil && cid != uuid.Nil {
-			orderCountryID = &cid
-		}
-	}
-
-	// 1. Find scored candidates (improved scoring)
-	candidates, err := s.FindScoredDispatchCandidates(ctx, orderCountryID, merchantLat, merchantLng, 8.0, DispatchMaxCandidates)
-	if err != nil || len(candidates) == 0 {
-		// Fallback: try basic nearest-driver
-		return nil, fmt.Errorf("no eligible drivers found within range")
-	}
-
-	// 2. Check if there's already a pending offer for this order
+	// 1. Check if there's already a pending offer for this order
 	if s.rdb != nil {
 		existingKey := fmt.Sprintf("dispatch:offer:order:%s", orderID.String())
 		if val, err := s.rdb.Get(ctx, existingKey).Result(); err == nil && val != "" {
 			return nil, fmt.Errorf("a dispatch offer is already pending for this order")
 		}
+	}
+
+	// 2. Build order dispatch context & load cascade config
+	orderCtx := DispatchOrderContext{
+		OrderID:       orderID,
+		PickupLat:     merchantLat,
+		PickupLng:     merchantLng,
+		CargoWeightKg: 1.0,
+	}
+	if s.db != nil {
+		var oRow struct {
+			MerchantID    uuid.UUID  `gorm:"column:merchant_id"`
+			CountryID     *uuid.UUID `gorm:"column:country_id"`
+			CargoWeightKg float64    `gorm:"column:cargo_weight_kg"`
+			PickupZoneID  *uuid.UUID `gorm:"column:pickup_zone_id"`
+			DropoffZoneID *uuid.UUID `gorm:"column:dropoff_zone_id"`
+			DropoffLat    float64    `gorm:"column:dropoff_lat"`
+			DropoffLng    float64    `gorm:"column:dropoff_lng"`
+		}
+		if err := s.db.WithContext(ctx).Raw(`
+			SELECT
+				o.merchant_id,
+				o.country_id,
+				COALESCE(o.cargo_weight_kg, 1.0)::float8 AS cargo_weight_kg,
+				o.pickup_zone_id,
+				o.dropoff_zone_id,
+				COALESCE(ST_Y(o.delivery_location::geometry), o.delivery_lat, 0)::float8 AS dropoff_lat,
+				COALESCE(ST_X(o.delivery_location::geometry), o.delivery_lng, 0)::float8 AS dropoff_lng
+			FROM orders o
+			WHERE o.id = ?
+		`, orderID).Scan(&oRow).Error; err == nil && oRow.MerchantID != uuid.Nil {
+			orderCtx.MerchantID = oRow.MerchantID
+			orderCtx.CountryID = oRow.CountryID
+			if oRow.CargoWeightKg > 0 {
+				orderCtx.CargoWeightKg = oRow.CargoWeightKg
+			}
+			orderCtx.PickupZoneID = oRow.PickupZoneID
+			orderCtx.DropoffZoneID = oRow.DropoffZoneID
+			orderCtx.DropoffLat = oRow.DropoffLat
+			orderCtx.DropoffLng = oRow.DropoffLng
+		}
+	}
+
+	cfg := LoadSmartDispatchConfig(ctx, s.db)
+	pool, err := s.loadSmartDispatchCandidatePool(ctx, orderCtx.CountryID, merchantLat, merchantLng)
+	if err != nil {
+		return nil, err
+	}
+
+	decision := EvaluateCascade(pool, orderCtx, cfg, time.Now().UTC())
+	if decision.FallbackToAdmin || len(decision.Candidates) == 0 {
+		if s.db != nil {
+			_ = TriggerAdminFallback(ctx, s.db, orderID, decision.FallbackReason)
+			if s.notifier != nil {
+				var adminIDs []uuid.UUID
+				_ = s.db.WithContext(ctx).Raw(`SELECT id FROM users WHERE role IN ('admin', 'super_admin') AND deleted_at IS NULL`).Scan(&adminIDs).Error
+				for _, aid := range adminIDs {
+					s.notifier.Notify(ctx, aid, "DISPATCH_ADMIN_FALLBACK",
+						"Manual Dispatch Required",
+						fmt.Sprintf("Order %s escalated to Dispatch Center: %s", orderID.String()[:8], decision.FallbackReason),
+						map[string]interface{}{"order_id": orderID.String(), "cascade_tier": CascadeTierAdminFallback})
+				}
+			}
+		}
+		if s.producer != nil {
+			_ = s.producer.Publish(ctx, "dispatch.admin_fallback", orderID.String(), map[string]interface{}{
+				"order_id": orderID.String(),
+				"tier":     CascadeTierAdminFallback,
+				"reason":   decision.FallbackReason,
+			})
+		}
+		return nil, fmt.Errorf("no eligible drivers found within range; escalated to admin dispatch center")
+	}
+
+	// Persist selected cascade tier (and pre-assignment if the winning candidate is busy within ETA window)
+	if s.db != nil {
+		now := time.Now().UTC()
+		if decision.Selected != nil && decision.Selected.IsPreAssignment {
+			_ = s.db.WithContext(ctx).Exec(`
+				UPDATE orders
+				SET dispatch_cascade_tier = ?, pre_assigned_driver_id = ?, pre_assigned_at = ?, updated_at = ?
+				WHERE id = ? AND driver_id IS NULL
+			`, decision.Tier, decision.Selected.Candidate.DriverID, now, now, orderID).Error
+		} else {
+			_ = s.db.WithContext(ctx).Exec(`
+				UPDATE orders SET dispatch_cascade_tier = ?, updated_at = ? WHERE id = ?
+			`, decision.Tier, now, orderID).Error
+		}
+	}
+
+	maxC := DispatchMaxCandidates
+	if len(decision.Candidates) < maxC {
+		maxC = len(decision.Candidates)
+	}
+	candidates := make([]ScoredDispatchCandidate, 0, maxC)
+	for _, sc := range decision.Candidates[:maxC] {
+		candidates = append(candidates, ScoredDispatchCandidate{
+			DriverID:        sc.Candidate.DriverID,
+			DistanceKm:      sc.Candidate.DistanceKm,
+			RatingAvg:       sc.Candidate.RatingAvg,
+			TotalDeliveries: sc.Candidate.TotalDeliveries,
+			ActiveOrders:    sc.Candidate.ActiveOrders,
+			AcceptanceRate:  sc.Candidate.AcceptanceRate,
+			VehicleType:     sc.Candidate.VehicleType,
+			IsReturning:     sc.IsReturningHome,
+			Score:           sc.Score,
+		})
 	}
 
 	// 3. Create offer for top candidate
@@ -193,6 +283,121 @@ func (s *logisticsService) SmartDispatchWithOffer(ctx context.Context, orderID u
 	return offer, nil
 }
 
+// loadSmartDispatchCandidatePool fetches verified online/busy drivers for Smart Dispatch cascade evaluation.
+func (s *logisticsService) loadSmartDispatchCandidatePool(ctx context.Context, countryID *uuid.UUID, lat, lng float64) ([]DispatchCandidate, error) {
+	if s.db == nil {
+		return nil, nil
+	}
+	var rows []struct {
+		DriverID             uuid.UUID  `gorm:"column:driver_id"`
+		UserID               uuid.UUID  `gorm:"column:user_id"`
+		Status               string     `gorm:"column:status"`
+		IsVerified           bool       `gorm:"column:is_verified"`
+		FleetType            string     `gorm:"column:fleet_type"`
+		MerchantID           *uuid.UUID `gorm:"column:merchant_id"`
+		VehicleType          string     `gorm:"column:vehicle_type"`
+		MaxWeightKg          float64    `gorm:"column:max_weight_kg"`
+		ActiveOrders         int        `gorm:"column:active_orders"`
+		MaxCapacity          int        `gorm:"column:max_capacity"`
+		DistanceKm           float64    `gorm:"column:distance_km"`
+		RatingAvg            float64    `gorm:"column:rating_avg"`
+		TotalDeliveries      int        `gorm:"column:total_deliveries"`
+		AcceptanceRate       float64    `gorm:"column:acceptance_rate"`
+		HomeZoneID           *uuid.UUID `gorm:"column:home_zone_id"`
+		CurrentZoneID        *uuid.UUID `gorm:"column:current_zone_id"`
+		CurrentDropoffZoneID *uuid.UUID `gorm:"column:current_dropoff_zone_id"`
+		ETAFreeAt            *time.Time `gorm:"column:eta_free_at"`
+		HasPreAssignedOrder  bool       `gorm:"column:has_pre_assigned_order"`
+	}
+
+	var countryFilter interface{}
+	if countryID != nil && *countryID != uuid.Nil {
+		countryFilter = *countryID
+	}
+
+	err := s.db.WithContext(ctx).Raw(`
+		SELECT
+			d.id AS driver_id,
+			d.user_id,
+			d.status,
+			COALESCE(d.is_verified, false) AS is_verified,
+			COALESCE(d.fleet_type, 'kazi_system') AS fleet_type,
+			d.merchant_id,
+			COALESCE(d.vehicle_type, 'motorcycle') AS vehicle_type,
+			COALESCE(d.max_weight_kg, 10.0)::float8 AS max_weight_kg,
+			(
+				(SELECT COUNT(*)::int FROM orders o2 WHERE o2.driver_id = d.id AND o2.status NOT IN ('delivered','cancelled','refunded')) +
+				(SELECT COUNT(*)::int FROM ride_trips rt2 WHERE rt2.driver_id = d.id AND rt2.status NOT IN ('completed','cancelled')) +
+				(SELECT COUNT(*)::int FROM parcel_orders p2 WHERE p2.driver_id = d.id AND p2.status NOT IN ('delivered','cancelled'))
+			) AS active_orders,
+			GREATEST(COALESCE(d.max_concurrent_orders, 1), 1) AS max_capacity,
+			COALESCE(ST_Distance(d.current_location, ST_SetSRID(ST_MakePoint($1, $2), 4326)::geography) / 1000.0, 5.0)::float8 AS distance_km,
+			COALESCE(d.rating_avg, 4.0)::float8 AS rating_avg,
+			COALESCE(d.total_deliveries, 0) AS total_deliveries,
+			COALESCE(
+				(SELECT COUNT(*) FILTER (WHERE de.type = 'delivery')::float
+				 / NULLIF(COUNT(*) FILTER (WHERE de.type IN ('delivery','offer_declined','offer_expired'))::float, 0)
+				 FROM driver_earnings de WHERE de.driver_id = d.id AND de.created_at > NOW() - INTERVAL '30 days'),
+				0.8
+			)::float8 AS acceptance_rate,
+			COALESCE(d.home_zone_id, d.zone_id) AS home_zone_id,
+			d.zone_id AS current_zone_id,
+			d.current_dropoff_zone_id,
+			d.eta_free_at,
+			EXISTS (
+				SELECT 1 FROM orders po
+				WHERE po.pre_assigned_driver_id = d.id
+				  AND po.driver_id IS NULL
+				  AND po.status NOT IN ('delivered','cancelled','refunded')
+			) AS has_pre_assigned_order
+		FROM drivers d
+		WHERE d.status IN ('online', 'busy')
+		  AND d.is_verified = true
+		  AND d.deleted_at IS NULL
+		  AND d.current_location IS NOT NULL
+		  AND ($3::uuid IS NULL OR d.country_id = $3)
+		  AND (
+		      EXISTS (
+		          SELECT 1 FROM driver_zones dz
+		          JOIN zones z ON z.id = dz.zone_id
+		          WHERE dz.driver_id = d.id
+		            AND ST_Contains(z.boundary::geometry, ST_SetSRID(ST_MakePoint($1, $2), 4326))
+		      )
+		      OR NOT EXISTS (SELECT 1 FROM driver_zones dz2 WHERE dz2.driver_id = d.id)
+		  )
+		LIMIT 100
+	`, lng, lat, countryFilter).Scan(&rows).Error
+	if err != nil {
+		return nil, fmt.Errorf("smart dispatch candidate pool query failed: %w", err)
+	}
+
+	out := make([]DispatchCandidate, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, DispatchCandidate{
+			DriverID:             r.DriverID,
+			UserID:               r.UserID,
+			Status:               r.Status,
+			IsVerified:           r.IsVerified,
+			FleetType:            r.FleetType,
+			MerchantID:           r.MerchantID,
+			VehicleType:          r.VehicleType,
+			MaxWeightKg:          r.MaxWeightKg,
+			ActiveOrders:         r.ActiveOrders,
+			MaxCapacity:          r.MaxCapacity,
+			DistanceKm:           r.DistanceKm,
+			RatingAvg:            r.RatingAvg,
+			TotalDeliveries:      r.TotalDeliveries,
+			AcceptanceRate:       r.AcceptanceRate,
+			HomeZoneID:           r.HomeZoneID,
+			CurrentZoneID:        r.CurrentZoneID,
+			CurrentDropoffZoneID: r.CurrentDropoffZoneID,
+			ETAFreeAt:            r.ETAFreeAt,
+			HasPreAssignedOrder:  r.HasPreAssignedOrder,
+		})
+	}
+	return out, nil
+}
+
 // populateOfferOrderInfo enriches a DispatchOffer with order & restaurant display fields.
 func (s *logisticsService) populateOfferOrderInfo(ctx context.Context, offer *DispatchOffer) {
 	if s.db == nil || offer == nil {
@@ -202,7 +407,9 @@ func (s *logisticsService) populateOfferOrderInfo(ctx context.Context, offer *Di
 		OrderNumber       string `gorm:"column:order_number"`
 		MerchantName      string `gorm:"column:merchant_name"`
 		MerchantAddress   string `gorm:"column:merchant_address"`
+		MerchantLandmark  string `gorm:"column:merchant_landmark"`
 		DeliveryAddress   string `gorm:"column:delivery_address"`
+		DeliveryLandmark  string `gorm:"column:delivery_landmark"`
 		TotalAmount       int64  `gorm:"column:total_amount"`
 		DeliveryFee       int64  `gorm:"column:delivery_fee"`
 		PaymentMethod     string `gorm:"column:payment_method"`
@@ -213,18 +420,23 @@ func (s *logisticsService) populateOfferOrderInfo(ctx context.Context, offer *Di
 			COALESCE(o.order_number, '') AS order_number,
 			COALESCE(m.business_name, '') AS merchant_name,
 			COALESCE(m.full_address, '') AS merchant_address,
+			COALESCE(m.landmark, '') AS merchant_landmark,
 			COALESCE(o.delivery_address, '') AS delivery_address,
+			COALESCE(ua.landmark, '') AS delivery_landmark,
 			COALESCE(o.total_amount, 0) AS total_amount,
 			COALESCE(o.delivery_fee, 0) AS delivery_fee,
 			COALESCE(o.payment_method, '') AS payment_method,
 			COALESCE(o.estimated_prep_time, 25) AS estimated_prep_time
 		FROM orders o
 		LEFT JOIN merchants m ON o.merchant_id = m.id
+		LEFT JOIN user_addresses ua ON o.address_id = ua.id
 		WHERE o.id = ?`, offer.OrderID).Scan(&row).Error; err == nil {
 		offer.OrderNumber = row.OrderNumber
 		offer.MerchantName = row.MerchantName
 		offer.MerchantAddress = row.MerchantAddress
+		offer.MerchantLandmark = row.MerchantLandmark
 		offer.DeliveryAddress = row.DeliveryAddress
+		offer.DeliveryLandmark = row.DeliveryLandmark
 		offer.TotalAmount = row.TotalAmount
 		offer.DeliveryFee = row.DeliveryFee
 		offer.PaymentMethod = row.PaymentMethod

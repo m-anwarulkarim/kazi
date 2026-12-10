@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { dispatchAccess } from '../_lib/access.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
-	import { Bike, RefreshCw, Car, Package, Clock, Map as MapIcon, ChevronUp, ChevronDown, ShieldAlert } from 'lucide-svelte';
+	import { Bike, RefreshCw, Car, Package, Clock, Map as MapIcon, ChevronUp, ChevronDown, ShieldAlert, GitBranch } from 'lucide-svelte';
 	import { goto } from '$app/navigation';
 	import LiveIndicator from './LiveIndicator.svelte';
 	import { i18n, t} from '$lib/i18n/index.svelte.js';
@@ -67,6 +67,16 @@
 			</Button>
 		{/if}
 		{#if dispatchAccess.admin}
+		<Button
+			variant="outline"
+			size="sm"
+			onclick={() => goto('/admin/dispatch/zones#smart-dispatch-engine')}
+			class="rounded-xl text-xs font-bold h-9 cursor-pointer border-indigo-200 text-indigo-700 hover:bg-indigo-50 dark:border-indigo-800 dark:text-indigo-300 dark:hover:bg-indigo-950/60"
+			title="Configure Smart Dispatch Cascade, Pre-Assignment, and Vehicle Rules"
+		>
+			<GitBranch class="w-3.5 h-3.5 mr-1.5" />
+			Smart Dispatch Rules
+		</Button>
 		<Button
 			variant="outline"
 			size="sm"

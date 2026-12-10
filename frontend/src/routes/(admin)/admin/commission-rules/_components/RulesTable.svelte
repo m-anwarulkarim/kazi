@@ -3,8 +3,8 @@
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import * as Table from '$lib/components/ui/table/index.js';
-	import { Pencil, Trash2, BadgeDollarSign, Search, Target, Calendar, Globe, MapPin, Store, Tag } from 'lucide-svelte';
-	import { formatPaisa, formatShortDate, ruleTypeBadgeClass, ruleTypeLabel } from '../helpers';
+	import { Pencil, Trash2, BadgeDollarSign, Search, Calendar, Globe, MapPin, Store, Tag, Package } from 'lucide-svelte';
+	import { formatPaisa, formatRuleCalcSummary, formatShortDate, ruleTypeBadgeClass, ruleTypeLabel } from '../helpers';
 
 	let { loading, togglingId, typeFilter = $bindable(), searchQuery = $bindable(), resolveTargetLabel, toggleActive, confirmDelete, typeTabs, filteredRules } = $props();
 </script>
@@ -132,22 +132,31 @@
 											<Store class="w-3 h-3" />
 										{:else if rule.rule_type === 'category'}
 											<Tag class="w-3 h-3" />
+										{:else if rule.rule_type === 'product'}
+											<Package class="w-3 h-3" />
 										{:else}
 											<Globe class="w-3 h-3" />
 										{/if}
 										{ruleTypeLabel(rule.rule_type)}
 									</Badge>
-									<span class="text-xs text-slate-600 font-medium max-w-[150px] truncate">
+									<span class="text-xs text-slate-600 font-medium max-w-[180px] truncate" title={resolveTargetLabel(rule)}>
 										{resolveTargetLabel(rule)}
 									</span>
 								</div>
 							</Table.Cell>
 
-							<!-- Commission % -->
+							<!-- Commission Rate / Calc Type -->
 							<Table.Cell class="px-3 py-3 whitespace-nowrap">
-								<span class="font-mono font-black text-xs text-[#5B4DFF]">
-									{formatNumber(rule.commission_pct)}%
-								</span>
+								<div class="flex flex-col">
+									<span class="font-mono font-black text-xs text-[#5B4DFF]">
+										{formatRuleCalcSummary(rule)}
+									</span>
+									{#if rule.calc_type && rule.calc_type !== 'percentage'}
+										<span class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+											{rule.calc_type === 'flat_amount' ? 'Flat Fee' : 'Tiered Slab'}
+										</span>
+									{/if}
+								</div>
 							</Table.Cell>
 
 							<!-- Service Fee -->

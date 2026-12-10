@@ -78,6 +78,7 @@ func (h *CountriesHandler) RegisterAdminRoutes(r chi.Router, authMw func(http.Ha
 		p.Post("/countries", h.CreateCountry)
 		p.Put("/countries/{id}", h.UpdateCountry)
 		p.Patch("/countries/{id}/toggle", h.ToggleCountry)
+		p.Delete("/countries/{id}", h.DeleteCountry)
 	})
 }
 
@@ -156,7 +157,7 @@ const countryListQuery = `
 // paused market.
 func (h *CountriesHandler) ListCountries(w http.ResponseWriter, r *http.Request) {
 	var rows []countryRow
-	if err := h.db.WithContext(r.Context()).Raw(countryListQuery + ` ORDER BY is_active DESC, name ASC`).Scan(&rows).Error; err != nil {
+	if err := h.db.WithContext(r.Context()).Raw(countryListQuery + ` WHERE deleted_at IS NULL ORDER BY is_active DESC, name ASC`).Scan(&rows).Error; err != nil {
 		response.Error(w, http.StatusInternalServerError, "could not load countries")
 		return
 	}
@@ -310,7 +311,7 @@ func (h *CountriesHandler) UpdateCountry(w http.ResponseWriter, r *http.Request)
 		updates["config"] = gorm.Expr("?::jsonb", string(in.Config))
 	}
 
-	res := h.db.WithContext(r.Context()).Table("countries").Where("id = ?", id).Updates(updates)
+	res := h.db.WithContext(r.Context()).Table("countries").Where("id = ? AND deleted_at IS NULL", id).Updates(updates)
 	if res.Error != nil {
 		response.Error(w, http.StatusInternalServerError, "could not update country: "+res.Error.Error())
 		return
@@ -346,11 +347,11 @@ func (h *CountriesHandler) ToggleCountry(w http.ResponseWriter, r *http.Request)
 
 	var res *gorm.DB
 	if body.IsActive != nil {
-		res = h.db.WithContext(r.Context()).Table("countries").Where("id = ?", id).
+		res = h.db.WithContext(r.Context()).Table("countries").Where("id = ? AND deleted_at IS NULL", id).
 			Updates(map[string]any{"is_active": *body.IsActive, "updated_at": time.Now().UTC()})
 	} else {
 		res = h.db.WithContext(r.Context()).Exec(
-			`UPDATE countries SET is_active = NOT is_active, updated_at = now() WHERE id = ?`, id)
+			`UPDATE countries SET is_active = NOT is_active, updated_at = now() WHERE id = ? AND deleted_at IS NULL`, id)
 	}
 	if res.Error != nil {
 		response.Error(w, http.StatusInternalServerError, res.Error.Error())
@@ -368,6 +369,82 @@ func (h *CountriesHandler) ToggleCountry(w http.ResponseWriter, r *http.Request)
 	}
 	middleware.InvalidateGeoCache(r.Context(), h.rdb)
 	response.Success(w, http.StatusOK, "Country toggled", toAdminCountryOut(row))
+}
+
+func (h *CountriesHandler) DeleteCountry(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid country ID")
+		return
+	}
+
+	var target struct {
+		ID       uuid.UUID `gorm:"column:id"`
+		Code     string    `gorm:"column:code"`
+		Name     string    `gorm:"column:name"`
+		IsActive bool      `gorm:"column:is_active"`
+	}
+	res := h.db.WithContext(r.Context()).Raw(
+		`SELECT id, code, name, is_active FROM countries WHERE id = ? AND deleted_at IS NULL`, id,
+	).Scan(&target)
+	if res.Error != nil {
+		response.Error(w, http.StatusInternalServerError, "Failed to look up country")
+		return
+	}
+	if res.RowsAffected == 0 || target.ID == uuid.Nil {
+		response.Error(w, http.StatusNotFound, "Country not found")
+		return
+	}
+
+	if target.IsActive {
+		var activeCount int64
+		if err := h.db.WithContext(r.Context()).Raw(
+			`SELECT COUNT(*) FROM countries WHERE is_active = true AND deleted_at IS NULL`,
+		).Scan(&activeCount).Error; err != nil {
+			response.Error(w, http.StatusInternalServerError, "Failed to verify active countries")
+			return
+		}
+		if activeCount <= 1 {
+			response.Error(w, http.StatusConflict, "Cannot delete the last active country")
+			return
+		}
+	}
+
+	var merchantCount, orderCount int64
+	_ = h.db.WithContext(r.Context()).Raw(
+		`SELECT COUNT(*) FROM merchants WHERE country_id = ? AND deleted_at IS NULL AND status <> 'closed'`, id,
+	).Scan(&merchantCount).Error
+	_ = h.db.WithContext(r.Context()).Raw(
+		`SELECT COUNT(*) FROM orders WHERE country_id = ? AND status NOT IN ('cancelled', 'refunded')`, id,
+	).Scan(&orderCount).Error
+
+	if merchantCount > 0 || orderCount > 0 {
+		force := strings.EqualFold(strings.TrimSpace(r.URL.Query().Get("force")), "true")
+		isSuperAdmin := middleware.GetUserRole(r) == "super_admin"
+		if !(force && isSuperAdmin) {
+			response.Error(w, http.StatusConflict, "Country has active merchants or orders; pass force=true as super_admin to archive")
+			return
+		}
+	}
+
+	delRes := h.db.WithContext(r.Context()).Exec(
+		`UPDATE countries SET deleted_at = now(), is_active = false, updated_at = now() WHERE id = ? AND deleted_at IS NULL`, id,
+	)
+	if delRes.Error != nil {
+		response.Error(w, http.StatusInternalServerError, "Failed to delete country: "+delRes.Error.Error())
+		return
+	}
+	if delRes.RowsAffected == 0 {
+		response.Error(w, http.StatusNotFound, "Country not found")
+		return
+	}
+
+	middleware.InvalidateGeoCache(r.Context(), h.rdb)
+	response.Success(w, http.StatusOK, "Country archived successfully", map[string]any{
+		"id":   id,
+		"code": target.Code,
+		"name": target.Name,
+	})
 }
 
 // ensureDefaultCountryServices auto-provisions default country_services rows

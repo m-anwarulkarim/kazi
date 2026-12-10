@@ -36,13 +36,14 @@ type CatalogAssistRequest struct {
 
 // CatalogAssistResponse is the strict structured JSON returned to Admin & Merchant catalog forms.
 type CatalogAssistResponse struct {
-	Title              string   `json:"title"`
-	Description        string   `json:"description"`
-	SuggestedTags      []string `json:"suggested_tags"`
-	SuggestedAllergens []string `json:"suggested_allergens"`
-	ModelUsed          string   `json:"model_used"`
-	Mode               string   `json:"mode"` // "text" | "vision" | "hybrid"
-	Cached             bool     `json:"cached"`
+	Title               string   `json:"title"`
+	Description         string   `json:"description"`
+	SuggestedTags       []string `json:"suggested_tags"`
+	SuggestedAllergens  []string `json:"suggested_allergens"`
+	SuggestedSpiceLevel string   `json:"suggested_spice_level,omitempty"`
+	ModelUsed           string   `json:"model_used"`
+	Mode                string   `json:"mode"` // "text" | "vision" | "hybrid"
+	Cached              bool     `json:"cached"`
 }
 
 func containsBengaliRune(s string) bool {
@@ -304,7 +305,8 @@ func buildCatalogAssistSystemPrompt(entityType, bucket, countryCode, tone string
 - title: clean, appetizing dish name (2-6 words).
 - description: 2 concise, mouth-watering sentences (max 180 characters) highlighting flavor, freshness, and preparation.
 - suggested_tags: 2-4 helpful dietary/cuisine tags (e.g. "Halal", "Spicy", "Vegetarian", "Chef Special").
-- suggested_allergens: list realistic allergens if clearly implied (e.g. "dairy", "nuts", "gluten", "shellfish", "eggs", "soy"), else [].`
+- suggested_allergens: list realistic allergens if clearly implied (e.g. "dairy", "nuts", "gluten", "shellfish", "eggs", "soy"), else [].
+- suggested_spice_level: one of "none", "mild", "medium", "hot", or "extra_hot" based on the dish (e.g. korma/biryani="mild", tikka masala="medium", vindaloo="hot", dessert/drink="none").`
 		case "fashion":
 			verticalRule = `You are an e-commerce fashion catalog copywriter.
 - title: clean, commercial product title (3-7 words).
@@ -340,7 +342,8 @@ Return ONLY a raw, valid JSON object with NO markdown fences and these exact key
   "title": "string",
   "description": "string",
   "suggested_tags": ["string"],
-  "suggested_allergens": ["string"]
+  "suggested_allergens": ["string"],
+  "suggested_spice_level": "none|mild|medium|hot|extra_hot"
 }`, langRule, toneLine, verticalRule)
 }
 
@@ -418,10 +421,11 @@ func (s *AIService) GenerateCatalogAssist(ctx context.Context, req CatalogAssist
 		if err == nil && strings.TrimSpace(rawOut) != "" {
 			cleaned := stripMarkdownFences(rawOut)
 			var parsed struct {
-				Title              string   `json:"title"`
-				Description        string   `json:"description"`
-				SuggestedTags      []string `json:"suggested_tags"`
-				SuggestedAllergens []string `json:"suggested_allergens"`
+				Title               string   `json:"title"`
+				Description         string   `json:"description"`
+				SuggestedTags       []string `json:"suggested_tags"`
+				SuggestedAllergens  []string `json:"suggested_allergens"`
+				SuggestedSpiceLevel string   `json:"suggested_spice_level"`
 			}
 			if jErr := json.Unmarshal([]byte(cleaned), &parsed); jErr == nil && (strings.TrimSpace(parsed.Title) != "" || strings.TrimSpace(parsed.Description) != "") {
 				if strings.TrimSpace(parsed.Title) != "" {
@@ -437,6 +441,12 @@ func (s *AIService) GenerateCatalogAssist(ctx context.Context, req CatalogAssist
 					result.SuggestedAllergens = parsed.SuggestedAllergens
 				} else {
 					result.SuggestedAllergens = []string{}
+				}
+				if bucket == "food" && entityType == "product" {
+					switch strings.ToLower(strings.TrimSpace(parsed.SuggestedSpiceLevel)) {
+					case "none", "mild", "medium", "hot", "extra_hot":
+						result.SuggestedSpiceLevel = strings.ToLower(strings.TrimSpace(parsed.SuggestedSpiceLevel))
+					}
 				}
 				status = "success"
 				if !hasImage && s.cache != nil {

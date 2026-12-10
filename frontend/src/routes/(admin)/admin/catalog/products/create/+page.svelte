@@ -14,6 +14,9 @@
 	import ModifierGroupEditor, { type ModifierGroup } from '$lib/components/shared/ModifierGroupEditor.svelte';
 	import ImageUploadField from '$lib/components/admin/category-tree/image-upload-field.svelte';
 	import AiCatalogAssistButton from '$lib/components/shared/AiCatalogAssistButton.svelte';
+	import FoodAttributesSection from '$lib/components/shared/FoodAttributesSection.svelte';
+	import ProductPricingSection from '$lib/components/shared/ProductPricingSection.svelte';
+	import { formatCurrency } from '$lib/utils/formatters';
 	import { getProductFormSchema } from '$lib/config/vertical-form-schemas';
 	import { resolveLocalized } from '$lib/utils/localized-field';
 	import {
@@ -87,8 +90,12 @@
 	let isAvailable = $state(true);
 	let isFeatured = $state(false);
 	let foodType = $state('HALAL');
+	let dietaryTags = $state<string[]>(['HALAL']);
+	let spiceLevel = $state<string>('none');
+	let allergens = $state<string[]>([]);
 	let sortOrder = $state<number>(0);
 	let modifierGroups = $state<ModifierGroup[]>([]);
+	let showValidation = $state(false);
 
 	let selectedStoreSchema = $derived.by(() => {
 		const store = stores.find((s) => s.id === merchantId);
@@ -156,6 +163,7 @@
 
 	async function handleSubmit(e: Event) {
 		e.preventDefault();
+		showValidation = true;
 		if (!name.trim()) {
 			toast.error(t('p4_toast_d064b413'));
 			return;
@@ -167,6 +175,19 @@
 		if (basePrice <= 0) {
 			toast.error(t('p4_toast_6f23542c'));
 			return;
+		}
+		const hasInvalidModifier = modifierGroups.some(
+			(g) => !g.name.trim() || g.options.some((o) => !o.name.trim())
+		);
+		if (hasInvalidModifier) {
+			toast.error('Please fill in all highlighted Modifier Group & Option names');
+			return;
+		}
+		if (Number(costPrice) > 0 && Number(basePrice) < Number(costPrice)) {
+			const loss = Number((Number(costPrice) - Number(basePrice)).toFixed(2));
+			toast.warning(
+				`Selling price is below Cost Price — you will lose ${formatCurrency(loss, country.current)} per item.`
+			);
 		}
 
 		try {
@@ -189,7 +210,9 @@
 				track_stock: Boolean(trackStock),
 				is_available: Boolean(isAvailable),
 				is_featured: Boolean(isFeatured),
-				dietary_tags: showFoodFields && foodType ? [foodType] : [],
+				dietary_tags: showFoodFields ? dietaryTags : [],
+				spice_level: showFoodFields && spiceLevel !== 'none' ? spiceLevel : undefined,
+				allergens: showFoodFields ? allergens : [],
 				sort_order: Number(sortOrder) || 0,
 				modifier_groups: modifierGroups
 					.filter((g) => g.name.trim())
@@ -198,7 +221,7 @@
 						is_mandatory: Boolean(g.is_mandatory),
 						selection_type: g.selection_type === 'multiple' ? 'multiple' : 'single',
 						min_select: g.selection_type === 'single' ? (g.is_mandatory ? 1 : 0) : Number(g.min_select) || 0,
-						max_select: g.selection_type === 'single' ? 1 : Math.max(1, Number(g.max_select) || 1),
+						max_select: g.selection_type === 'single' ? 1 : Math.max(1, Number(g.max_select) || g.options.length || 1),
 						options: g.options
 							.filter((o) => o.name.trim())
 							.map((o) => ({
@@ -280,12 +303,21 @@
 								entityType="product"
 								currentTitle={name}
 								currentDescription={description}
+								currentTags={dietaryTags}
+								currentAllergens={allergens}
+								currentSpiceLevel={spiceLevel}
 								imageUrl={imageUrl}
 								serviceSlug={stores.find((s) => s.id === merchantId)?.business_type || ''}
 								countryCode={country.code}
 								onApply={(res) => {
 									name = res.title;
 									description = res.description;
+									if (res.suggested_allergens?.length) {
+										allergens = res.suggested_allergens;
+									}
+									if (res.suggested_spice_level) {
+										spiceLevel = res.suggested_spice_level;
+									}
 								}}
 							/>
 						</div>
@@ -406,57 +438,14 @@
 						<span>Pricing ({selectedStoreCurrency})</span>
 					</CardTitle>
 				</CardHeader>
-				<CardContent class="p-5 sm:p-6 grid grid-cols-1 sm:grid-cols-3 gap-4">
-					<div>
-						<label for="base-price" class="text-xs font-bold text-slate-700 block mb-1.5">
-							Selling Price ({selectedCurrencySymbol}) *
-						</label>
-						<Input
-							id="base-price"
-							type="number"
-							min="0.01"
-							step="0.01"
-							inputmode="decimal"
-							bind:value={basePrice}
-							placeholder="290"
-							class="h-10 rounded-xl bg-slate-50 border-slate-200 font-black text-slate-900 text-sm focus-visible:ring-[#5B4DFF]"
-							required
-						/>
-					</div>
-
-					<div>
-						<label for="compare-price" class="text-xs font-bold text-slate-700 block mb-1.5">
-							Compare Price ({selectedCurrencySymbol})
-						</label>
-						<Input
-							id="compare-price"
-							type="number"
-							min="0"
-							step="0.01"
-							inputmode="decimal"
-							bind:value={compareAtPrice}
-							placeholder="340"
-							class="h-10 rounded-xl bg-slate-50 border-slate-200 text-xs font-semibold focus-visible:ring-[#5B4DFF]"
-						/>
-						<span class="text-[10px] text-slate-400 mt-1 block">Enter original price to show a discount</span>
-					</div>
-
-					<div>
-						<label for="cost-price" class="text-xs font-bold text-slate-700 block mb-1.5">
-							Cost Price ({selectedCurrencySymbol})
-						</label>
-						<Input
-							id="cost-price"
-							type="number"
-							min="0"
-							step="0.01"
-							inputmode="decimal"
-							bind:value={costPrice}
-							placeholder="190"
-							class="h-10 rounded-xl bg-slate-50 border-slate-200 text-xs font-semibold focus-visible:ring-[#5B4DFF]"
-						/>
-						<span class="text-[10px] text-slate-400 mt-1 block">Optional for profit calculation</span>
-					</div>
+				<CardContent class="p-5 sm:p-6">
+					<ProductPricingSection
+						bind:basePrice
+						bind:compareAtPrice
+						bind:costPrice
+						currencySymbol={selectedCurrencySymbol}
+						{showValidation}
+					/>
 				</CardContent>
 			</Card>
 
@@ -469,7 +458,7 @@
 					</CardTitle>
 				</CardHeader>
 				<CardContent class="p-5 sm:p-6">
-					<ModifierGroupEditor bind:groups={modifierGroups} />
+					<ModifierGroupEditor bind:groups={modifierGroups} {showValidation} />
 				</CardContent>
 			</Card>
 		</div>
@@ -549,21 +538,12 @@
 				</CardHeader>
 				<CardContent class="p-5 sm:p-6 space-y-4">
 					{#if showFoodFields}
-						<div>
-							<label for="food-type-select" class="text-xs font-bold text-slate-700 block mb-1.5">
-								Dietary Tag
-							</label>
-							<select
-								id="food-type-select"
-								bind:value={foodType}
-								class="w-full h-10 px-3 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold focus:ring-2 focus:ring-[#5B4DFF] focus:outline-none"
-							>
-								<option value="HALAL">100% Halal (HALAL)</option>
-								<option value="VEG">Vegetarian (VEG)</option>
-								<option value="NON_VEG">Non-Veg (NON-VEG)</option>
-								<option value="ORGANIC">Organic / Fresh (ORGANIC)</option>
-							</select>
-						</div>
+						<FoodAttributesSection
+							bind:spiceLevel
+							bind:dietaryTags
+							bind:allergens
+							showSpiceAndAllergens={true}
+						/>
 					{/if}
 
 					<div>

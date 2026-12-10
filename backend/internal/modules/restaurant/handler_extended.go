@@ -61,6 +61,12 @@ func (h *RestaurantHandler) RegisterExtendedRoutes(r chi.Router, authMiddleware 
 		p.Get("/my/payout-accounts", h.GetPayoutAccounts)
 		p.Put("/my/payout-accounts", h.UpdatePayoutAccounts)
 
+		// Read-Only Hybrid Commission View, Preview & Rate Negotiation Requests
+		p.Get("/my/commission", h.GetMyCommission)
+		p.Post("/my/commission/preview", h.PreviewMyCommission)
+		p.Get("/my/commission/requests", h.GetMyCommissionRequests)
+		p.Post("/my/commission/requests", h.CreateMyCommissionRequest)
+
 		// Inventory
 		p.Get("/my/inventory/items", h.GetInventoryItems)
 		p.Post("/my/inventory/stock", h.UpdateStock)

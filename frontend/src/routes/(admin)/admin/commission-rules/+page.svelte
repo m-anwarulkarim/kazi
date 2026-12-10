@@ -1,24 +1,34 @@
 <script lang="ts">
-	import type { CommissionRule, RuleTargets, SimulationResult } from './types';
+	import type { CommissionRule, MerchantCommissionRequest, RuleTargets, SimulationResult } from './types';
 	import RulesKpiCards from './_components/RulesKpiCards.svelte';
 	import CommissionSimulator from './_components/CommissionSimulator.svelte';
 	import RulesTable from './_components/RulesTable.svelte';
+	import CommissionRequestsPanel from './_components/CommissionRequestsPanel.svelte';
 	import DeleteRuleDialog from './_components/DeleteRuleDialog.svelte';
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
 	import { t, i18n } from '$lib/i18n/index.svelte.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { toast } from 'svelte-sonner';
-	import { Plus, BadgeDollarSign, RefreshCw } from 'lucide-svelte';
+	import { Plus, BadgeDollarSign, RefreshCw, MessageSquare } from 'lucide-svelte';
 
+	interface SimBasketItem {
+		name: string;
+		product_id: string;
+		product_category_id: string;
+		quantity: number;
+		unit_price_major: number;
+	}
 
+	let activeView = $state<'rules' | 'requests'>('rules');
 	let rules = $state<CommissionRule[]>([]);
-	let targets = $state<RuleTargets>({ zones: [], merchants: [], categories: [] });
+	let commissionRequests = $state<MerchantCommissionRequest[]>([]);
+	let targets = $state<RuleTargets>({ zones: [], merchants: [], categories: [], products: [], product_categories: [] });
 	let loading = $state(true);
 	let togglingId = $state<string | null>(null);
 
 	// Filter & search state
-	let typeFilter = $state<'all' | 'global' | 'zone' | 'merchant' | 'category'>('all');
+	let typeFilter = $state<'all' | 'global' | 'zone' | 'merchant' | 'category' | 'product'>('all');
 	let searchQuery = $state('');
 
 	// Simulator state
@@ -27,6 +37,7 @@
 	let simMerchantId = $state('');
 	let simZoneId = $state('');
 	let simCategoryId = $state('');
+	let simItems = $state<SimBasketItem[]>([]);
 	let simulating = $state(false);
 	let simResult = $state<SimulationResult | null>(null);
 
@@ -38,9 +49,14 @@
 	async function loadAll() {
 		loading = true;
 		try {
-			const [rulesRes, targetsRes] = await Promise.all([
+			const [rulesRes, targetsRes, requestsRes] = await Promise.all([
 				api.get<CommissionRule[]>('/admin/commission-rules'),
 				api.get<RuleTargets>('/admin/commission-rules/targets').catch(() => ({
+					success: false,
+					message: '',
+					data: undefined
+				})),
+				api.get<MerchantCommissionRequest[]>('/admin/commission-requests').catch(() => ({
 					success: false,
 					message: '',
 					data: undefined
@@ -61,8 +77,14 @@
 				targets = {
 					zones: targetsRes.data.zones ?? [],
 					merchants: targetsRes.data.merchants ?? [],
-					categories: targetsRes.data.categories ?? []
+					categories: targetsRes.data.categories ?? [],
+					products: targetsRes.data.products ?? [],
+					product_categories: targetsRes.data.product_categories ?? []
 				};
+			}
+
+			if (requestsRes.success && Array.isArray(requestsRes.data)) {
+				commissionRequests = requestsRes.data;
 			}
 		} catch (err: unknown) {
 			const msg =
@@ -86,10 +108,24 @@
 			const m = targets.merchants.find((item) => item.id === rule.merchant_id);
 			return m?.name || rule.merchant_id?.slice(0, 8) || '—';
 		}
+		if (rule.rule_type === 'product') {
+			const p = (targets.products ?? []).find((item) => item.id === rule.product_id);
+			const pName = rule.product_name || p?.name || rule.product_id?.slice(0, 8) || '—';
+			if (rule.merchant_name) return `${rule.merchant_name} → ${pName}`;
+			return pName;
+		}
 		if (rule.rule_type === 'category') {
+			const pc = (targets.product_categories ?? []).find((item) => item.id === rule.product_category_id);
 			const c = targets.categories.find((item) => item.id === rule.category_id);
-			if (c) return i18n.isBangla ? c.name_bn || c.name : c.name;
-			return rule.category_name || rule.category_id?.slice(0, 8) || '—';
+			const catName =
+				rule.product_category_name ||
+				pc?.name ||
+				(c ? (i18n.isBangla ? c.name_bn || c.name : c.name) : '') ||
+				rule.category_name ||
+				rule.category_id?.slice(0, 8) ||
+				'—';
+			if (rule.merchant_name) return `${rule.merchant_name} → ${catName}`;
+			return catName;
 		}
 		return t('admin_tab_all');
 	}
@@ -162,7 +198,11 @@
 	}
 
 	async function runSimulation() {
-		const amt = Number(simAmountBDT);
+		const validItems = simItems.filter((it) => it.quantity > 0 && it.unit_price_major > 0);
+		const amt =
+			validItems.length > 0
+				? validItems.reduce((sum, it) => sum + it.quantity * it.unit_price_major, 0)
+				: Number(simAmountBDT);
 		if (!Number.isFinite(amt) || amt <= 0) {
 			toast.error(
 				t('enter_a_valid_order_amount')
@@ -177,6 +217,15 @@
 			if (simMerchantId) payload.merchant_id = simMerchantId;
 			if (simZoneId) payload.zone_id = simZoneId;
 			if (simCategoryId) payload.category_id = simCategoryId;
+			if (validItems.length > 0) {
+				payload.items = validItems.map((it) => ({
+					name: it.name || 'Item',
+					product_id: it.product_id || undefined,
+					product_category_id: it.product_category_id || undefined,
+					quantity: Math.max(1, Math.round(it.quantity)),
+					unit_price: Math.round(it.unit_price_major * 100)
+				}));
+			}
 
 			const res = await api.post<SimulationResult>('/admin/commission-rules/simulate', payload);
 			if (res.success && res.data) {
@@ -230,8 +279,17 @@
 			key: 'category' as const,
 			label: t('comm_type_category'),
 			count: rules.filter((r) => r.rule_type === 'category').length
+		},
+		{
+			key: 'product' as const,
+			label: 'Product',
+			count: rules.filter((r) => r.rule_type === 'product').length
 		}
 	]);
+
+	let pendingRequestsCount = $derived(
+		commissionRequests.filter((r) => r.status === 'pending').length
+	);
 
 	let filteredRules = $derived.by(() => {
 		let list = [...rules];
@@ -294,34 +352,75 @@
 		</div>
 	</div>
 
-	<!-- 4 KPI Stat Cards -->
-	<RulesKpiCards {rules} {activeCount} {scopedCount} {avgCommissionPct} />
+	<!-- Top View Switcher: Rules vs Merchant Requests -->
+	<div class="flex items-center gap-2 border-b border-slate-200/80 pb-3">
+		<button
+			type="button"
+			onclick={() => (activeView = 'rules')}
+			class="px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer inline-flex items-center gap-2 {activeView === 'rules'
+				? 'bg-[#5B4DFF] text-white shadow-xs'
+				: 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'}"
+		>
+			<BadgeDollarSign class="w-3.5 h-3.5" />
+			Commission Rules
+			<span class="px-1.5 py-0.5 rounded-md text-[10px] font-mono {activeView === 'rules' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'}">
+				{rules.length}
+			</span>
+		</button>
+		<button
+			type="button"
+			onclick={() => (activeView = 'requests')}
+			class="px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer inline-flex items-center gap-2 {activeView === 'requests'
+				? 'bg-[#5B4DFF] text-white shadow-xs'
+				: 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'}"
+		>
+			<MessageSquare class="w-3.5 h-3.5" />
+			Merchant Requests
+			{#if pendingRequestsCount > 0}
+				<span class="px-1.5 py-0.5 rounded-md text-[10px] font-mono font-bold {activeView === 'requests' ? 'bg-amber-300 text-slate-900' : 'bg-amber-100 text-amber-800'}">
+					{pendingRequestsCount} pending
+				</span>
+			{:else}
+				<span class="px-1.5 py-0.5 rounded-md text-[10px] font-mono {activeView === 'requests' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'}">
+					{commissionRequests.length}
+				</span>
+			{/if}
+		</button>
+	</div>
 
-	<!-- Live Commission Rate Simulator Card -->
-	<CommissionSimulator
-		{targets}
-		bind:simulatorOpen
-		bind:simAmountBDT
-		bind:simMerchantId
-		bind:simZoneId
-		bind:simCategoryId
-		{simulating}
-		{simResult}
-		{runSimulation}
-	/>
+	{#if activeView === 'rules'}
+		<!-- 4 KPI Stat Cards -->
+		<RulesKpiCards {rules} {activeCount} {scopedCount} {avgCommissionPct} />
 
-	<!-- Filter Bar + Rules Table -->
-	<RulesTable
-		{loading}
-		{togglingId}
-		bind:typeFilter
-		bind:searchQuery
-		{resolveTargetLabel}
-		{toggleActive}
-		{confirmDelete}
-		{typeTabs}
-		{filteredRules}
-	/>
+		<!-- Live Commission Rate Simulator Card -->
+		<CommissionSimulator
+			{targets}
+			bind:simulatorOpen
+			bind:simAmountBDT
+			bind:simMerchantId
+			bind:simZoneId
+			bind:simCategoryId
+			bind:simItems
+			{simulating}
+			{simResult}
+			{runSimulation}
+		/>
+
+		<!-- Filter Bar + Rules Table -->
+		<RulesTable
+			{loading}
+			{togglingId}
+			bind:typeFilter
+			bind:searchQuery
+			{resolveTargetLabel}
+			{toggleActive}
+			{confirmDelete}
+			{typeTabs}
+			{filteredRules}
+		/>
+	{:else}
+		<CommissionRequestsPanel requests={commissionRequests} {loading} onReviewed={loadAll} />
+	{/if}
 </div>
 
 <!-- Styled Delete Confirmation Modal -->

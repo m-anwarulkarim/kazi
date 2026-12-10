@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { VerticalIconKey } from '$lib/config/vertical-form-schemas';
-	import { UtensilsCrossed, Pill, ShoppingBasket, Shirt, Cpu, Package } from 'lucide-svelte';
+	import { UtensilsCrossed, Pill, ShoppingBasket, ShoppingBag, Shirt, Cpu, Package } from 'lucide-svelte';
 
 	let {
 		key = 'package',
@@ -17,6 +17,8 @@
 	<Pill class={className} />
 {:else if key === 'shopping-basket'}
 	<ShoppingBasket class={className} />
+{:else if key === 'shopping-bag'}
+	<ShoppingBag class={className} />
 {:else if key === 'shirt'}
 	<Shirt class={className} />
 {:else if key === 'cpu'}

@@ -7,6 +7,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/middleware"
+	"github.com/kazi/delivery-platform/internal/modules/logistics"
 	"github.com/kazi/delivery-platform/internal/shared/response"
 	"net/http"
 	"strings"
@@ -95,6 +96,99 @@ func (h *Handler) SaveSystemSettingsByGroup(w http.ResponseWriter, r *http.Reque
 	}
 	h.writeAudit(r, "update_settings", "system_settings", group, payload)
 	response.Success(w, http.StatusOK, "Settings saved successfully", payload)
+}
+
+// GetDispatchSettings returns all 7 Smart Dispatch Cascade settings (dispatch.*) with defaults.
+func (h *Handler) GetDispatchSettings(w http.ResponseWriter, r *http.Request) {
+	cfg := logistics.LoadSmartDispatchConfig(r.Context(), h.db)
+	response.Success(w, http.StatusOK, "Dispatch settings loaded", cfg)
+}
+
+// SaveDispatchSettings validates and saves all 7 Smart Dispatch Cascade settings (dispatch.*).
+func (h *Handler) SaveDispatchSettings(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		CascadeEnabled            *bool    `json:"cascade_enabled"`
+		Auto3PLFallbackEnabled    *bool    `json:"auto_3pl_fallback_enabled"`
+		ShortHopMaxMeters         *float64 `json:"short_hop_max_meters"`
+		LongHopMinMeters          *float64 `json:"long_hop_min_meters"`
+		ReturnTripPriorityEnabled *bool    `json:"return_trip_priority_enabled"`
+		ReturnTripBonusScore      *float64 `json:"return_trip_bonus_score"`
+		PreAssignWindowMinutes    *int     `json:"pre_assign_window_minutes"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid JSON payload")
+		return
+	}
+
+	cfg := logistics.LoadSmartDispatchConfig(r.Context(), h.db)
+	if req.CascadeEnabled != nil {
+		cfg.CascadeEnabled = *req.CascadeEnabled
+	}
+	if req.Auto3PLFallbackEnabled != nil {
+		cfg.Auto3PLFallbackEnabled = *req.Auto3PLFallbackEnabled
+	}
+	if req.ShortHopMaxMeters != nil {
+		if *req.ShortHopMaxMeters < 100 || *req.ShortHopMaxMeters > 500 {
+			response.Error(w, http.StatusBadRequest, "short_hop_max_meters must be between 100 and 500")
+			return
+		}
+		cfg.ShortHopMaxMeters = *req.ShortHopMaxMeters
+	}
+	if req.LongHopMinMeters != nil {
+		if *req.LongHopMinMeters < 500 || *req.LongHopMinMeters > 50000 {
+			response.Error(w, http.StatusBadRequest, "long_hop_min_meters must be between 500 and 50000")
+			return
+		}
+		cfg.LongHopMinMeters = *req.LongHopMinMeters
+	}
+	if cfg.LongHopMinMeters <= cfg.ShortHopMaxMeters {
+		response.Error(w, http.StatusBadRequest, "long_hop_min_meters must be greater than short_hop_max_meters")
+		return
+	}
+	if req.ReturnTripPriorityEnabled != nil {
+		cfg.ReturnTripPriorityEnabled = *req.ReturnTripPriorityEnabled
+	}
+	if req.ReturnTripBonusScore != nil {
+		if *req.ReturnTripBonusScore < 0 || *req.ReturnTripBonusScore > 200 {
+			response.Error(w, http.StatusBadRequest, "return_trip_bonus_score must be between 0 and 200")
+			return
+		}
+		cfg.ReturnTripBonusScore = *req.ReturnTripBonusScore
+	}
+	if req.PreAssignWindowMinutes != nil {
+		if *req.PreAssignWindowMinutes < 5 || *req.PreAssignWindowMinutes > 10 {
+			response.Error(w, http.StatusBadRequest, "pre_assign_window_minutes must be between 5 and 10")
+			return
+		}
+		cfg.PreAssignWindowMinutes = *req.PreAssignWindowMinutes
+	}
+
+	items := map[string]interface{}{
+		"cascade_enabled":              cfg.CascadeEnabled,
+		"auto_3pl_fallback_enabled":    cfg.Auto3PLFallbackEnabled,
+		"short_hop_max_meters":         cfg.ShortHopMaxMeters,
+		"long_hop_min_meters":          cfg.LongHopMinMeters,
+		"return_trip_priority_enabled": cfg.ReturnTripPriorityEnabled,
+		"return_trip_bonus_score":      cfg.ReturnTripBonusScore,
+		"pre_assign_window_minutes":    cfg.PreAssignWindowMinutes,
+	}
+
+	now := time.Now().UTC()
+	for k, v := range items {
+		fullKey := "dispatch." + k
+		b, _ := json.Marshal(v)
+		if err := h.db.WithContext(r.Context()).Exec(`
+			INSERT INTO system_settings (id, key, value, setting_group, description, created_at, updated_at)
+			VALUES (gen_random_uuid(), ?, ?, 'dispatch', ?, ?, ?)
+			ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, setting_group = 'dispatch', updated_at = EXCLUDED.updated_at
+		`, fullKey, string(b), "Smart Dispatch setting: "+fullKey, now, now).Error; err != nil {
+			response.Error(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+	}
+
+	h.writeAudit(r, "update_settings", "system_settings", "dispatch", items)
+	response.Success(w, http.StatusOK, "Dispatch settings saved successfully", cfg)
 }
 
 // loadGroupConfig reads every saved key of a settings group into a map

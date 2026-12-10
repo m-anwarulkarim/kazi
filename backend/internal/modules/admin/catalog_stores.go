@@ -12,9 +12,68 @@ import (
 	"github.com/kazi/delivery-platform/internal/models"
 	"github.com/kazi/delivery-platform/internal/modules/restaurant"
 	"github.com/kazi/delivery-platform/internal/shared/catalogcfg"
+	"github.com/kazi/delivery-platform/internal/shared/geozone"
 	"github.com/kazi/delivery-platform/internal/shared/localize"
 	"gorm.io/gorm"
 )
+
+func sanitizeBusinessModels(in []string) (models.StringArr, error) {
+	if len(in) == 0 {
+		return models.StringArr{"B2C"}, nil
+	}
+	seen := make(map[string]bool, 3)
+	out := make(models.StringArr, 0, len(in))
+	for _, raw := range in {
+		v := strings.ToUpper(strings.TrimSpace(raw))
+		if v == "" {
+			continue
+		}
+		switch v {
+		case "B2B", "B2C", "C2C":
+			if !seen[v] {
+				seen[v] = true
+				out = append(out, v)
+			}
+		default:
+			return nil, fmt.Errorf("invalid business_model %q: must be B2B, B2C, or C2C", raw)
+		}
+	}
+	if len(out) == 0 {
+		return models.StringArr{"B2C"}, nil
+	}
+	return out, nil
+}
+
+func resolveAdminCODFields(enabled *bool, status string) (codEnabled bool, codStatus string, hasUpdate bool, err error) {
+	st := strings.ToLower(strings.TrimSpace(status))
+	if st != "" {
+		switch st {
+		case "disabled", "pending_approval", "approved", "rejected":
+		default:
+			return false, "", false, fmt.Errorf("invalid cod_status %q", status)
+		}
+	}
+	if enabled == nil && st == "" {
+		return false, "disabled", false, nil
+	}
+	hasUpdate = true
+	if enabled != nil {
+		codEnabled = *enabled
+		if st == "" {
+			if codEnabled {
+				codStatus = "approved"
+			} else {
+				codStatus = "disabled"
+			}
+		} else {
+			codStatus = st
+		}
+		return codEnabled, codStatus, true, nil
+	}
+	codStatus = st
+	codEnabled = (st == "approved")
+	return codEnabled, codStatus, true, nil
+}
 
 func slugifyAdmin(raw string) string {
 	s := strings.ToLower(strings.TrimSpace(raw))
@@ -525,9 +584,13 @@ type adminStoreScanRow struct {
 	RatingCount       int        `gorm:"column:rating_count"`
 	PrepTimeAvg       *int       `gorm:"column:prep_time_avg"`
 	DrugLicenseNumber *string    `gorm:"column:drug_license_number"`
-	AutoAcceptOrders  bool       `gorm:"column:auto_accept_orders"`
-	KDSEnabled        bool       `gorm:"column:kds_enabled"`
-	CreatedAt         time.Time  `gorm:"column:created_at"`
+	AutoAcceptOrders  bool             `gorm:"column:auto_accept_orders"`
+	KDSEnabled        bool             `gorm:"column:kds_enabled"`
+	BusinessModels    models.StringArr `gorm:"column:business_models"`
+	Landmark          *string          `gorm:"column:landmark"`
+	CODEnabled        bool             `gorm:"column:cod_enabled"`
+	CODStatus         string           `gorm:"column:cod_status"`
+	CreatedAt         time.Time        `gorm:"column:created_at"`
 	UpdatedAt         time.Time  `gorm:"column:updated_at"`
 	ZoneName          string     `gorm:"column:zone_name"`
 	CityName          string     `gorm:"column:city_name"`
@@ -606,6 +669,14 @@ func (r *adminRepo) buildAdminStoreItems(ctx context.Context, rows []adminStoreS
 				svcSlugs = append([]string{*row.BusinessType}, svcSlugs...)
 			}
 		}
+		bm := []string(row.BusinessModels)
+		if len(bm) == 0 {
+			bm = []string{"B2C"}
+		}
+		codSt := row.CODStatus
+		if codSt == "" {
+			codSt = "disabled"
+		}
 		items = append(items, AdminStoreItem{
 			ID:                row.ID,
 			UserID:            row.UserID,
@@ -647,6 +718,10 @@ func (r *adminRepo) buildAdminStoreItems(ctx context.Context, rows []adminStoreS
 			GlobalCategoryIDs: gCats,
 			ServiceSlugs:      svcSlugs,
 			DrugLicenseNumber: row.DrugLicenseNumber,
+			BusinessModels:    bm,
+			Landmark:          row.Landmark,
+			CODEnabled:        row.CODEnabled,
+			CODStatus:         codSt,
 		})
 	}
 	return items
@@ -743,6 +818,10 @@ const adminStoreSelectSQL = `
 		m.drug_license_number,
 		COALESCE(m.auto_accept_orders, false) AS auto_accept_orders,
 		COALESCE(m.kds_enabled, false) AS kds_enabled,
+		COALESCE(m.business_models, ARRAY['B2C']::text[]) AS business_models,
+		m.landmark,
+		COALESCE(m.cod_enabled, false) AS cod_enabled,
+		COALESCE(m.cod_status, 'disabled') AS cod_status,
 		m.created_at,
 		m.updated_at,
 		COALESCE(z.name, '') AS zone_name,
@@ -849,12 +928,36 @@ func (r *adminRepo) resolveZoneCityAndPoint(ctx context.Context, zoneID *uuid.UU
 func (r *adminRepo) CreateStore(ctx context.Context, ownerID uuid.UUID, req *AdminStoreFormInput) (*AdminStoreItem, error) {
 	newID := uuid.New()
 	slug := r.ensureUniqueSlug(ctx, "merchants", req.BusinessName, nil)
-	cityID, lng, lat := r.resolveZoneCityAndPoint(ctx, req.ZoneID)
-	if req.Latitude != nil && req.Longitude != nil &&
+
+	bizModels, err := sanitizeBusinessModels(req.BusinessModels)
+	if err != nil {
+		return nil, err
+	}
+	codEnabled, codStatus, _, err := resolveAdminCODFields(req.CODEnabled, req.CODStatus)
+	if err != nil {
+		return nil, err
+	}
+
+	zoneID := req.ZoneID
+	hasExplicitCoords := req.Latitude != nil && req.Longitude != nil &&
 		!math.IsNaN(*req.Latitude) && !math.IsNaN(*req.Longitude) &&
 		*req.Latitude >= -90 && *req.Latitude <= 90 &&
 		*req.Longitude >= -180 && *req.Longitude <= 180 &&
-		(*req.Latitude != 0 || *req.Longitude != 0) {
+		(*req.Latitude != 0 || *req.Longitude != 0)
+
+	if (zoneID == nil || *zoneID == uuid.Nil) && hasExplicitCoords {
+		var countryID *uuid.UUID
+		if gc := middleware.GetGeoContextFromContext(ctx); gc != nil && !gc.IsGlobal && gc.CountryID != uuid.Nil {
+			cid := gc.CountryID
+			countryID = &cid
+		}
+		if resolved, zErr := geozone.ResolveZoneForPoint(ctx, r.db, countryID, *req.Latitude, *req.Longitude); zErr == nil && resolved != nil {
+			zoneID = resolved
+		}
+	}
+
+	cityID, lng, lat := r.resolveZoneCityAndPoint(ctx, zoneID)
+	if hasExplicitCoords {
 		lat = *req.Latitude
 		lng = *req.Longitude
 	}
@@ -867,18 +970,22 @@ func (r *adminRepo) CreateStore(ctx context.Context, ownerID uuid.UUID, req *Adm
 	isFeatured := req.IsFeatured != nil && *req.IsFeatured
 	isBusy := req.IsBusy != nil && *req.IsBusy
 
-	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+	err = r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		err := tx.Exec(`
 			INSERT INTO merchants (
 				id, user_id, business_name, slug, business_type, description,
 				logo_url, cover_image_url, phone, email, location, full_address,
 				city_id, zone_id, commission_rate, is_verified, is_featured, is_busy,
-				status, prep_time_avg, drug_license_number, created_at, updated_at
+				status, prep_time_avg, drug_license_number,
+				business_models, landmark, cod_enabled, cod_status,
+				created_at, updated_at
 			) VALUES (
 				?, ?, ?, ?, ?, ?,
 				?, ?, ?, ?, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ?,
 				?, ?, ?, ?, ?, ?,
-				?, ?, ?, now(), now()
+				?, ?, ?,
+				?, ?, ?, ?,
+				now(), now()
 			)
 		`,
 			newID,
@@ -894,7 +1001,7 @@ func (r *adminRepo) CreateStore(ctx context.Context, ownerID uuid.UUID, req *Adm
 			lng, lat,
 			nullIfEmptyString(req.FullAddress),
 			cityID,
-			req.ZoneID,
+			zoneID,
 			req.CommissionRate,
 			isVerified,
 			isFeatured,
@@ -902,6 +1009,10 @@ func (r *adminRepo) CreateStore(ctx context.Context, ownerID uuid.UUID, req *Adm
 			status,
 			req.PrepTimeAvg,
 			nullIfEmptyString(req.DrugLicenseNumber),
+			bizModels,
+			nullIfEmptyString(req.Landmark),
+			codEnabled,
+			codStatus,
 		).Error
 		if err != nil {
 			return err
@@ -946,6 +1057,7 @@ func (r *adminRepo) UpdateStore(ctx context.Context, id uuid.UUID, req *AdminSto
 		"full_address":        nullIfEmptyString(req.FullAddress),
 		"postcode":            nullIfEmptyString(strings.ToUpper(strings.TrimSpace(req.Postcode))),
 		"city_name":           nullIfEmptyString(req.CityName),
+		"landmark":            nullIfEmptyString(req.Landmark),
 		"zone_id":             req.ZoneID,
 		"commission_rate":     req.CommissionRate,
 		"prep_time_avg":       req.PrepTimeAvg,
@@ -954,6 +1066,20 @@ func (r *adminRepo) UpdateStore(ctx context.Context, id uuid.UUID, req *AdminSto
 		"drug_license_number": nullIfEmptyString(req.DrugLicenseNumber),
 		"updated_at":          time.Now(),
 	}
+	if req.BusinessModels != nil {
+		bizModels, err := sanitizeBusinessModels(req.BusinessModels)
+		if err != nil {
+			return nil, err
+		}
+		updates["business_models"] = bizModels
+	}
+	if codEnabled, codStatus, hasCOD, err := resolveAdminCODFields(req.CODEnabled, req.CODStatus); err != nil {
+		return nil, err
+	} else if hasCOD {
+		updates["cod_enabled"] = codEnabled
+		updates["cod_status"] = codStatus
+	}
+
 	hasExplicitCoords := req.Latitude != nil && req.Longitude != nil &&
 		!math.IsNaN(*req.Latitude) && !math.IsNaN(*req.Longitude) &&
 		*req.Latitude >= -90 && *req.Latitude <= 90 &&
@@ -965,16 +1091,28 @@ func (r *adminRepo) UpdateStore(ctx context.Context, id uuid.UUID, req *AdminSto
 		updates["config"] = gorm.Expr("COALESCE(config, '{}'::jsonb) || '{\"needs_location\": false}'::jsonb")
 	}
 
-	if req.ZoneID != nil && *req.ZoneID != uuid.Nil {
+	effectiveZoneID := req.ZoneID
+	if (effectiveZoneID == nil || *effectiveZoneID == uuid.Nil) && hasExplicitCoords {
+		var existingCountry struct {
+			CountryID *uuid.UUID `gorm:"column:country_id"`
+		}
+		_ = r.db.WithContext(ctx).Table("merchants").Select("country_id").Where("id = ?", id).Take(&existingCountry).Error
+		if resolved, zErr := geozone.ResolveZoneForPoint(ctx, r.db, existingCountry.CountryID, *req.Latitude, *req.Longitude); zErr == nil && resolved != nil {
+			effectiveZoneID = resolved
+			updates["zone_id"] = resolved
+		}
+	}
+
+	if effectiveZoneID != nil && *effectiveZoneID != uuid.Nil {
 		var prevZone struct {
 			ZoneID *uuid.UUID `gorm:"column:zone_id"`
 		}
 		_ = r.db.WithContext(ctx).Table("merchants").Select("zone_id").Where("id = ?", id).Take(&prevZone).Error
-		cityID, zLng, zLat := r.resolveZoneCityAndPoint(ctx, req.ZoneID)
+		cityID, zLng, zLat := r.resolveZoneCityAndPoint(ctx, effectiveZoneID)
 		if cityID != nil {
 			updates["city_id"] = cityID
 		}
-		zoneChanged := prevZone.ZoneID == nil || *prevZone.ZoneID != *req.ZoneID
+		zoneChanged := prevZone.ZoneID == nil || *prevZone.ZoneID != *effectiveZoneID
 		if !hasExplicitCoords && zoneChanged && (zLng != 0 || zLat != 0) {
 			updates["location"] = gorm.Expr("ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography", zLng, zLat)
 			updates["config"] = gorm.Expr("COALESCE(config, '{}'::jsonb) || '{\"needs_location\": false}'::jsonb")
@@ -1051,6 +1189,50 @@ func (r *adminRepo) UpdateStoreStatus(ctx context.Context, id uuid.UUID, status 
 		return nil, res.Error
 	}
 	if res.RowsAffected == 0 {
+		return nil, gorm.ErrRecordNotFound
+	}
+	return r.GetStoreByID(ctx, id)
+}
+
+func (r *adminRepo) ReassignStoreZone(ctx context.Context, id uuid.UUID, req *AdminStoreZoneInput) (*AdminStoreItem, error) {
+	var zoneRow struct {
+		ID       uuid.UUID  `gorm:"column:id"`
+		Name     string     `gorm:"column:name"`
+		CityID   *uuid.UUID `gorm:"column:city_id"`
+		IsActive bool       `gorm:"column:is_active"`
+	}
+	res := r.db.WithContext(ctx).Raw(`
+		SELECT id, name, city_id, is_active FROM zones WHERE id = ?
+	`, req.ZoneID).Scan(&zoneRow)
+	if res.Error != nil {
+		return nil, res.Error
+	}
+	if res.RowsAffected == 0 || zoneRow.ID == uuid.Nil {
+		return nil, newAdminUserErr(404, "zone_not_found", "Target zone not found")
+	}
+	if !zoneRow.IsActive {
+		return nil, newAdminUserErr(400, "zone_inactive", "Target zone is not active")
+	}
+
+	updates := map[string]interface{}{
+		"zone_id":    zoneRow.ID,
+		"updated_at": time.Now(),
+	}
+	if zoneRow.CityID != nil && *zoneRow.CityID != uuid.Nil {
+		updates["city_id"] = *zoneRow.CityID
+	}
+	if req.Lat != nil && req.Lng != nil && geozone.IsValidCoord(*req.Lat, *req.Lng) {
+		updates["location"] = gorm.Expr("ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography", *req.Lng, *req.Lat)
+		updates["config"] = gorm.Expr("COALESCE(config, '{}'::jsonb) || '{\"needs_location\": false}'::jsonb")
+	}
+
+	upd := r.db.WithContext(ctx).Model(&models.Merchant{}).
+		Where("id = ? AND deleted_at IS NULL", id).
+		Updates(updates)
+	if upd.Error != nil {
+		return nil, upd.Error
+	}
+	if upd.RowsAffected == 0 {
 		return nil, gorm.ErrRecordNotFound
 	}
 	return r.GetStoreByID(ctx, id)
@@ -1225,6 +1407,24 @@ func (s *adminService) UpdateStoreStatus(ctx context.Context, id uuid.UUID, stat
 		store.ID.String(),
 		badge,
 		badgeColor,
+	)
+	return store, nil
+}
+
+func (s *adminService) ReassignStoreZone(ctx context.Context, id uuid.UUID, req *AdminStoreZoneInput) (*AdminStoreItem, error) {
+	store, err := s.repo.ReassignStoreZone(ctx, id, req)
+	if err != nil {
+		return nil, err
+	}
+	s.invalidateMerchantMenuCache(ctx, id)
+	s.logAdminAction(
+		ctx,
+		"Store Zone Reassigned",
+		fmt.Sprintf("Reassigned store '%s' to zone '%s' (%s)", store.BusinessName, store.ZoneName, req.ZoneID.String()),
+		"STORE",
+		store.ID.String(),
+		"ZONE_UPDATED",
+		"bg-blue-50 text-blue-700 border-blue-200",
 	)
 	return store, nil
 }

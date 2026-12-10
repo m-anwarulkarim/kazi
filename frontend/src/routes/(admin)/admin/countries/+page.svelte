@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { api } from '$lib/api';
+	import { api, ApiError } from '$lib/api';
 	import { country } from '$lib/stores/country.svelte';
 	import { t } from '$lib/i18n/index.svelte.js';
 	import CountryFlag from '$lib/components/CountryFlag.svelte';
@@ -8,10 +8,13 @@
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { Switch } from '$lib/components/ui/switch/index.js';
+	import * as Dialog from '$lib/components/ui/dialog/index.js';
 	import { toast } from 'svelte-sonner';
 	import {
 		Plus,
 		Pencil,
+		Trash2,
+		AlertTriangle,
 		Globe2,
 		Loader2,
 		Inbox,
@@ -24,6 +27,12 @@
 	let rows = $state<AdminCountryRow[]>([]);
 	let loading = $state(true);
 	let togglingId = $state<string | null>(null);
+
+	// Safe soft-delete modal state
+	let deleteTarget = $state<AdminCountryRow | null>(null);
+	let deleting = $state(false);
+	let deleteConflictMsg = $state<string | null>(null);
+	let canForceArchive = $state(false);
 
 	// Search & status filters
 	let searchQuery = $state('');
@@ -78,6 +87,60 @@
 			toast.error(err?.message || 'Could not toggle country');
 		} finally {
 			togglingId = null;
+		}
+	}
+
+	function openDeleteDialog(row: AdminCountryRow) {
+		deleteTarget = row;
+		deleteConflictMsg = null;
+		canForceArchive = false;
+	}
+
+	function closeDeleteDialog() {
+		if (deleting) return;
+		deleteTarget = null;
+		deleteConflictMsg = null;
+		canForceArchive = false;
+	}
+
+	async function confirmDeleteCountry(force = false) {
+		if (!deleteTarget || deleting) return;
+		const target = deleteTarget;
+		deleting = true;
+		deleteConflictMsg = null;
+		try {
+			const url = force
+				? `/admin/countries/${target.id}?force=true`
+				: `/admin/countries/${target.id}`;
+			const res = await api.delete(url);
+			if (res.success) {
+				rows = rows.filter((r) => r.id !== target.id);
+				toast.success(
+					res.message || `${target.name} (${target.code}) archived successfully`
+				);
+				deleteTarget = null;
+				deleteConflictMsg = null;
+				canForceArchive = false;
+				await country.init();
+			} else {
+				const msg = res.error || res.message || 'Could not archive country';
+				toast.error(msg);
+			}
+		} catch (err: any) {
+			const msg = err?.message || 'Could not archive country';
+			toast.error(msg);
+			const isConflict =
+				(err instanceof ApiError && err.status === 409) || err?.status === 409;
+			if (isConflict) {
+				deleteConflictMsg = msg;
+				canForceArchive =
+					!force &&
+					(/force\s*=\s*true/i.test(msg) ||
+						Boolean(err?.extra?.force_allowed) ||
+						Boolean(err?.extra?.can_force));
+			}
+		} finally {
+			deleting = false;
 		}
 	}
 </script>
@@ -248,13 +311,24 @@
 										</div>
 									</td>
 									<td class="px-4 py-2.5 text-right">
-										<a
-											href="/admin/countries/{row.id}/edit"
-											class="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 py-1 text-[11px] font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
-										>
-											<Pencil class="h-3 w-3" />
-											{t('ui_edit_label')}
-										</a>
+										<div class="inline-flex items-center justify-end gap-1.5">
+											<a
+												href="/admin/countries/{row.id}/edit"
+												class="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 py-1 text-[11px] font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+											>
+												<Pencil class="h-3 w-3" />
+												{t('ui_edit_label')}
+											</a>
+											<button
+												type="button"
+												onclick={() => openDeleteDialog(row)}
+												title={`Delete ${row.name}`}
+												aria-label={`Delete ${row.name}`}
+												class="inline-flex items-center justify-center rounded-lg border border-rose-200/80 dark:border-rose-500/30 bg-rose-50/60 dark:bg-rose-500/10 px-2 py-1 text-[11px] font-bold text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-500/20 transition-colors cursor-pointer"
+											>
+												<Trash2 class="h-3.5 w-3.5" />
+											</button>
+										</div>
 									</td>
 								</tr>
 							{/each}
@@ -265,3 +339,74 @@
 		</CardContent>
 	</Card>
 </div>
+
+<!-- Safe Soft-Delete Country Confirmation Dialog -->
+<Dialog.Root
+	open={Boolean(deleteTarget)}
+	onOpenChange={(open) => {
+		if (!open) closeDeleteDialog();
+	}}
+>
+	<Dialog.Content class="max-w-md">
+		<Dialog.Header>
+			<Dialog.Title class="flex items-center gap-2 text-rose-600 dark:text-rose-400">
+				<AlertTriangle class="h-5 w-5 shrink-0" />
+				<span>Archive Country</span>
+			</Dialog.Title>
+		</Dialog.Header>
+
+		{#if deleteTarget}
+			<div class="space-y-3 text-sm text-slate-600 dark:text-slate-300">
+				<p>
+					Are you sure you want to archive
+					<strong class="text-slate-900 dark:text-white">
+						{deleteTarget.name} ({deleteTarget.code})
+					</strong>? This soft-deletes the country and removes it from active marketplaces.
+				</p>
+
+				{#if deleteConflictMsg}
+					<div class="rounded-xl border border-amber-300/80 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-500/40 dark:bg-amber-950/40 dark:text-amber-200">
+						<div class="font-bold mb-1 flex items-center gap-1.5">
+							<AlertTriangle class="h-3.5 w-3.5 shrink-0" />
+							<span>Cannot archive normally</span>
+						</div>
+						<p class="leading-relaxed">{deleteConflictMsg}</p>
+					</div>
+				{/if}
+			</div>
+		{/if}
+
+		<Dialog.Footer class="gap-2">
+			<Button variant="outline" disabled={deleting} onclick={closeDeleteDialog}>
+				Cancel
+			</Button>
+			{#if canForceArchive}
+				<Button
+					variant="destructive"
+					disabled={deleting}
+					onclick={() => confirmDeleteCountry(true)}
+				>
+					{#if deleting}
+						<Loader2 class="mr-1.5 h-4 w-4 animate-spin" />
+					{:else}
+						<Trash2 class="mr-1.5 h-4 w-4" />
+					{/if}
+					<span>{deleting ? 'Archiving...' : 'Force Archive'}</span>
+				</Button>
+			{:else}
+				<Button
+					variant="destructive"
+					disabled={deleting}
+					onclick={() => confirmDeleteCountry(false)}
+				>
+					{#if deleting}
+						<Loader2 class="mr-1.5 h-4 w-4 animate-spin" />
+					{:else}
+						<Trash2 class="mr-1.5 h-4 w-4" />
+					{/if}
+					<span>{deleting ? 'Archiving...' : 'Archive Country'}</span>
+				</Button>
+			{/if}
+		</Dialog.Footer>
+	</Dialog.Content>
+</Dialog.Root>

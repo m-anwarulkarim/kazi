@@ -10,28 +10,64 @@ import (
 // ── Commission Rules ────────────────────────────────────────────────
 
 type CommissionRule struct {
-	ID            uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
-	Name          string     `gorm:"size:200;not null" json:"name"`
-	RuleType      string     `gorm:"size:30;not null;default:'global'" json:"rule_type"`
-	ZoneID        *uuid.UUID `gorm:"type:uuid" json:"zone_id,omitempty"`
-	ZoneName      string     `gorm:"->;column:zone_name" json:"zone_name,omitempty"`
-	MerchantID    *uuid.UUID `gorm:"type:uuid" json:"merchant_id,omitempty"`
-	MerchantName  string     `gorm:"->;column:merchant_name" json:"merchant_name,omitempty"`
-	CategoryID    *uuid.UUID `gorm:"type:uuid" json:"category_id,omitempty"`
-	CategoryName  string     `gorm:"->;column:category_name" json:"category_name,omitempty"`
-	CommissionPct float64    `gorm:"type:numeric(5,2);not null" json:"commission_pct"`
-	ServiceFee    int64      `gorm:"not null;default:0" json:"service_fee"`
-	MinOrder      int64      `gorm:"not null;default:0" json:"min_order"`
-	IsActive      bool       `gorm:"default:true" json:"is_active"`
-	Priority      int        `gorm:"not null;default:0" json:"priority"`
-	StartsAt      *time.Time `json:"starts_at,omitempty"`
-	EndsAt        *time.Time `json:"ends_at,omitempty"`
-	CreatedBy     *uuid.UUID `gorm:"type:uuid" json:"created_by,omitempty"`
-	CreatedAt     time.Time  `gorm:"default:now()" json:"created_at"`
-	UpdatedAt     time.Time  `gorm:"default:now()" json:"updated_at"`
+	ID                  uuid.UUID   `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	Name                string      `gorm:"size:200;not null" json:"name"`
+	RuleType            string      `gorm:"size:30;not null;default:'global'" json:"rule_type"`
+	CalcType            string      `gorm:"size:20;not null;default:'percentage';column:calc_type" json:"calc_type"`
+	FlatAmount          int64       `gorm:"not null;default:0;column:flat_amount" json:"flat_amount"`
+	ApplyPer            string      `gorm:"size:10;not null;default:'order';column:apply_per" json:"apply_per"`
+	Tiers               models.JSON `gorm:"type:jsonb;default:'[]';column:tiers" json:"tiers"`
+	ZoneID              *uuid.UUID  `gorm:"type:uuid" json:"zone_id,omitempty"`
+	ZoneName            string      `gorm:"->;column:zone_name" json:"zone_name,omitempty"`
+	MerchantID          *uuid.UUID  `gorm:"type:uuid" json:"merchant_id,omitempty"`
+	MerchantName        string      `gorm:"->;column:merchant_name" json:"merchant_name,omitempty"`
+	CategoryID          *uuid.UUID  `gorm:"type:uuid" json:"category_id,omitempty"`
+	CategoryName        string      `gorm:"->;column:category_name" json:"category_name,omitempty"`
+	ProductID           *uuid.UUID  `gorm:"type:uuid;column:product_id" json:"product_id,omitempty"`
+	ProductName         string      `gorm:"->;column:product_name" json:"product_name,omitempty"`
+	ProductCategoryID   *uuid.UUID  `gorm:"type:uuid;column:product_category_id" json:"product_category_id,omitempty"`
+	ProductCategoryName string      `gorm:"->;column:product_category_name" json:"product_category_name,omitempty"`
+	CommissionPct       float64     `gorm:"type:numeric(5,2);not null" json:"commission_pct"`
+	ServiceFee          int64       `gorm:"not null;default:0" json:"service_fee"`
+	MinOrder            int64       `gorm:"not null;default:0" json:"min_order"`
+	IsActive            bool        `gorm:"default:true" json:"is_active"`
+	Priority            int         `gorm:"not null;default:0" json:"priority"`
+	StartsAt            *time.Time  `json:"starts_at,omitempty"`
+	EndsAt              *time.Time  `json:"ends_at,omitempty"`
+	CreatedBy           *uuid.UUID  `gorm:"type:uuid" json:"created_by,omitempty"`
+	CreatedAt           time.Time   `gorm:"default:now()" json:"created_at"`
+	UpdatedAt           time.Time   `gorm:"default:now()" json:"updated_at"`
 }
 
 func (CommissionRule) TableName() string { return "commission_rules" }
+
+type MerchantCommissionRequest struct {
+	ID                 uuid.UUID   `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	MerchantID         uuid.UUID   `gorm:"type:uuid;not null" json:"merchant_id"`
+	MerchantName       string      `gorm:"->;column:merchant_name" json:"merchant_name,omitempty"`
+	RequestedBy        uuid.UUID   `gorm:"type:uuid;not null" json:"requested_by"`
+	RequesterName      string      `gorm:"->;column:requester_name" json:"requester_name,omitempty"`
+	Scope              string      `gorm:"size:20;not null" json:"scope"` // merchant | category | product
+	CategoryID         *uuid.UUID  `gorm:"type:uuid" json:"category_id,omitempty"`
+	CategoryName       string      `gorm:"->;column:category_name" json:"category_name,omitempty"`
+	ProductID          *uuid.UUID  `gorm:"type:uuid" json:"product_id,omitempty"`
+	ProductName        string      `gorm:"->;column:product_name" json:"product_name,omitempty"`
+	ProposedCalcType   string      `gorm:"size:20;not null" json:"proposed_calc_type"`
+	ProposedPct        *float64    `gorm:"type:numeric(5,2)" json:"proposed_pct,omitempty"`
+	ProposedFlatAmount int64       `gorm:"default:0" json:"proposed_flat_amount"`
+	ProposedApplyPer   string      `gorm:"size:10;default:'order'" json:"proposed_apply_per"`
+	ProposedTiers      models.JSON `gorm:"type:jsonb;default:'[]'" json:"proposed_tiers"`
+	Reason             string      `gorm:"type:text;not null" json:"reason"`
+	Status             string      `gorm:"size:20;not null;default:'pending'" json:"status"`
+	AdminNote          *string     `gorm:"type:text" json:"admin_note,omitempty"`
+	ReviewedBy         *uuid.UUID  `gorm:"type:uuid" json:"reviewed_by,omitempty"`
+	ReviewedAt         *time.Time  `json:"reviewed_at,omitempty"`
+	AppliedRuleID      *uuid.UUID  `gorm:"type:uuid" json:"applied_rule_id,omitempty"`
+	CreatedAt          time.Time   `gorm:"default:now()" json:"created_at"`
+	UpdatedAt          time.Time   `gorm:"default:now()" json:"updated_at"`
+}
+
+func (MerchantCommissionRequest) TableName() string { return "merchant_commission_requests" }
 
 // ── Admin Roles (RBAC) ─────────────────────────────────────────────
 

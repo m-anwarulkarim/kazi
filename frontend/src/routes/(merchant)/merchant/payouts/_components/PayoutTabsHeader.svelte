@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { i18n, formatNumber, t} from '$lib/i18n/index.svelte.js';
-	import { History, Receipt, Calculator } from 'lucide-svelte';
+	import { History, Receipt, Calculator, Percent } from 'lucide-svelte';
 
 	let { payouts, commissions, activeTab = $bindable() } = $props();
 </script>
@@ -57,6 +57,19 @@
 		<button
 			type="button"
 			role="tab"
+			aria-selected={activeTab === 'rates'}
+			onclick={() => (activeTab = 'rates')}
+			class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer {activeTab ===
+			'rates'
+				? 'bg-white dark:bg-slate-900 text-[#5B4DFF] dark:text-violet-300 shadow-xs'
+				: 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'}"
+		>
+			<Percent class="w-3.5 h-3.5" />
+			<span>Commission & Rates</span>
+		</button>
+		<button
+			type="button"
+			role="tab"
 			aria-selected={activeTab === 'statement'}
 			onclick={() => (activeTab = 'statement')}
 			class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer {activeTab ===
@@ -72,6 +85,8 @@
 	<p class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
 		{#if activeTab === 'history'}
 			{t('ui_showing_latest_payout_records', { p0: payouts.length })}
+		{:else if activeTab === 'rates'}
+			Read-only store, category & product commission rules + negotiation
 		{:else if activeTab === 'statement'}
 			{t('settlement_statement_bangladesh_time')}
 		{:else}

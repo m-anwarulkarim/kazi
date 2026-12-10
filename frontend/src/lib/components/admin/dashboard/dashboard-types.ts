@@ -68,6 +68,15 @@ export interface FleetDriver {
 	id: string;
 	status: 'online' | 'busy' | 'offline' | string;
 	current_location?: { lat: number; lng: number } | null;
+	last_location_update?: string | null;
+	active_total?: number;
+	current_active_orders?: number;
+	fleet_type?: string;
+	max_weight_kg?: number;
+	eta_free_at?: string | null;
+	home_zone_id?: string | null;
+	current_dropoff_zone_id?: string | null;
+	is_returning_home?: boolean;
 	user?: { full_name?: string } | null;
 }
 

@@ -67,7 +67,7 @@ type AdminService interface {
 	LoadEmailSettingsIntoMailer(ctx context.Context, mailer email.Mailer)
 	GetEmailSettings(ctx context.Context, mailer email.Mailer) (*EmailSettingsResponse, error)
 	SaveEmailSettings(ctx context.Context, req *EmailSettingsInput, mailer email.Mailer) error
-	GetLiveDrivers(ctx context.Context) ([]models.Driver, error)
+	GetLiveDrivers(ctx context.Context) ([]LiveDriverItem, error)
 	ReleaseDriver(ctx context.Context, driverID uuid.UUID) (*ReleaseDriverResult, error)
 	UpdateDriver(ctx context.Context, driverID uuid.UUID, req *AdminUpdateDriverInput) (*models.Driver, error)
 	UpdateDriverStatus(ctx context.Context, driverID uuid.UUID, status string) (*models.Driver, error)
@@ -76,6 +76,7 @@ type AdminService interface {
 	CreateStore(ctx context.Context, ownerID uuid.UUID, req *AdminStoreFormInput) (*AdminStoreItem, error)
 	UpdateStore(ctx context.Context, id uuid.UUID, req *AdminStoreFormInput) (*AdminStoreItem, error)
 	UpdateStoreStatus(ctx context.Context, id uuid.UUID, status string) (*AdminStoreItem, error)
+	ReassignStoreZone(ctx context.Context, id uuid.UUID, req *AdminStoreZoneInput) (*AdminStoreItem, error)
 	DeleteStore(ctx context.Context, id uuid.UUID) error
 	GetGlobalCategories(ctx context.Context) ([]GlobalCategoryItem, error)
 	CreateGlobalCategory(ctx context.Context, req *GlobalCategoryFormInput) (*GlobalCategoryItem, error)
@@ -1345,7 +1346,7 @@ func (s *adminService) SaveCourierSettings(ctx context.Context, req *CourierSett
 	return nil
 }
 
-func (s *adminService) GetLiveDrivers(ctx context.Context) ([]models.Driver, error) {
+func (s *adminService) GetLiveDrivers(ctx context.Context) ([]LiveDriverItem, error) {
 	return s.repo.GetLiveDrivers(ctx)
 }
 

@@ -33,7 +33,32 @@ type OrderSplit struct {
 //   - service fee and the platform's delivery-fee share are platform revenue
 //   - rider gets max(share of delivery fee, guaranteed minimum) + 100% tip; shortfall = platform subsidy
 func computeOrderSplit(in OrderInput, cfg Config, commissionBP int64) OrderSplit {
-	sp := OrderSplit{PaymentTotal: in.Total, CommissionBP: commissionBP}
+	sp := computeOrderSplitBase(in, cfg)
+	sp.CommissionBP = commissionBP
+	sp.Commission = mulBP(sp.Base, commissionBP)
+	if sp.Commission > sp.Base {
+		sp.Commission = sp.Base
+	}
+	return finalizeOrderSplit(sp, in, cfg)
+}
+
+// computeOrderSplitWithAmount computes the exact balanced OrderSplit using an explicit commission
+// amount (e.g. from the 3-Level Hybrid Commission Engine) while preserving all double-entry invariants.
+func computeOrderSplitWithAmount(in OrderInput, cfg Config, commissionAmt, effectiveBP int64) OrderSplit {
+	sp := computeOrderSplitBase(in, cfg)
+	sp.CommissionBP = effectiveBP
+	if commissionAmt < 0 {
+		commissionAmt = 0
+	}
+	if commissionAmt > sp.Base {
+		commissionAmt = sp.Base
+	}
+	sp.Commission = commissionAmt
+	return finalizeOrderSplit(sp, in, cfg)
+}
+
+func computeOrderSplitBase(in OrderInput, cfg Config) OrderSplit {
+	sp := OrderSplit{PaymentTotal: in.Total}
 
 	discount := in.Discount
 	if discount < 0 {
@@ -66,10 +91,10 @@ func computeOrderSplit(in OrderInput, cfg Config, commissionBP int64) OrderSplit
 	if sp.Base < 0 {
 		sp.Base = 0
 	}
-	sp.Commission = mulBP(sp.Base, commissionBP)
-	if sp.Commission > sp.Base {
-		sp.Commission = sp.Base
-	}
+	return sp
+}
+
+func finalizeOrderSplit(sp OrderSplit, in OrderInput, cfg Config) OrderSplit {
 	sp.MerchantNet = sp.Base - sp.Commission
 
 	sp.ServiceFee = in.ServiceFee

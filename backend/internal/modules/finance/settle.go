@@ -2,6 +2,7 @@ package finance
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"sort"
@@ -94,10 +95,42 @@ func SettleDeliveredOrder(ctx context.Context, tx *gorm.DB, orderID uuid.UUID) (
 			Subtotal: o.Subtotal, DeliveryFee: o.DeliveryFee, ServiceFee: o.ServiceFee, Tax: o.TaxAmount,
 			Discount: o.DiscountAmt, Tip: o.TipAmount, Total: o.TotalAmount, HasDriver: o.DriverID != nil,
 		}
-		// Commission base needs tax/discount first; resolve the rate against that base.
+		// Commission base needs tax/discount first; resolve hybrid rules against line items & base.
 		pre := computeOrderSplit(in, cfg, 0)
-		bp := resolveCommissionBP(ctx, t, o.MerchantID, pre.Base, cfg)
-		sp := computeOrderSplit(in, cfg, bp)
+
+		type orderItemRow struct {
+			ID         uuid.UUID  `gorm:"column:id"`
+			ProductID  *uuid.UUID `gorm:"column:product_id"`
+			CategoryID *uuid.UUID `gorm:"column:category_id"`
+			Name       string     `gorm:"column:name"`
+			Quantity   int        `gorm:"column:quantity"`
+			LineTotal  int64      `gorm:"column:line_total"`
+		}
+		var itemRows []orderItemRow
+		_ = t.Raw(`
+			SELECT oi.id, oi.product_id, p.category_id, COALESCE(oi.name, '') AS name,
+			       COALESCE(oi.quantity, 1) AS quantity, COALESCE(oi.total_price, 0) AS line_total
+			FROM order_items oi
+			LEFT JOIN products p ON p.id = oi.product_id
+			WHERE oi.order_id = ?
+		`, orderID).Scan(&itemRows).Error
+
+		lineInputs := make([]CommissionLineInput, 0, len(itemRows))
+		for _, ir := range itemRows {
+			oid := ir.ID
+			lineInputs = append(lineInputs, CommissionLineInput{
+				OrderItemID:       &oid,
+				ProductID:         ir.ProductID,
+				ProductCategoryID: ir.CategoryID,
+				Name:              ir.Name,
+				Quantity:          ir.Quantity,
+				LineTotal:         ir.LineTotal,
+			})
+		}
+
+		evalRes, _ := EvaluateOrderCommissionDB(ctx, t, o.MerchantID, nil, pre.Base, lineInputs, cfg)
+		sp := computeOrderSplitWithAmount(in, cfg, evalRes.TotalCommission, evalRes.EffectiveRateBP)
+		breakdownJSON, _ := json.Marshal(evalRes)
 
 		method := ""
 		if o.PaymentMethod != nil {
@@ -126,14 +159,30 @@ func SettleDeliveredOrder(ctx context.Context, tx *gorm.DB, orderID uuid.UUID) (
 		res.Created = true
 		res.Commission, res.MerchantNet, res.Subsidy = sp.Commission, sp.MerchantNet, sp.Subsidy
 
-		// Legacy mirror: merchant ledger.
+		// Legacy mirror: merchant ledger (including hybrid breakdown snapshot).
 		if err := t.Exec(`
 			INSERT INTO merchant_commission_ledger
-				(id, merchant_id, order_id, order_total, commission_rate, commission_amt, tax_on_commission, net_to_merchant, created_at)
-			VALUES (gen_random_uuid(), ?, ?, ?, ?, ?, 0, ?, now())
+				(id, merchant_id, order_id, order_total, commission_rate, commission_amt, tax_on_commission, net_to_merchant, breakdown, created_at)
+			VALUES (gen_random_uuid(), ?, ?, ?, ?, ?, 0, ?, ?::jsonb, now())
 			ON CONFLICT (order_id) DO NOTHING`,
-			o.MerchantID, orderID, o.Subtotal, float64(sp.CommissionBP)/100.0, sp.Commission, sp.MerchantNet).Error; err != nil {
+			o.MerchantID, orderID, o.Subtotal, float64(sp.CommissionBP)/100.0, sp.Commission, sp.MerchantNet, string(breakdownJSON)).Error; err != nil {
 			return err
+		}
+
+		// Persist hybrid commission snapshot onto orders & order_items (best-effort if columns exist)
+		_ = t.Exec(`
+			UPDATE orders
+			SET commission_amount = ?, commission_breakdown = ?::jsonb
+			WHERE id = ?`,
+			sp.Commission, string(breakdownJSON), orderID).Error
+		for _, lb := range evalRes.Lines {
+			if lb.OrderItemID != nil && *lb.OrderItemID != uuid.Nil {
+				_ = t.Exec(`
+					UPDATE order_items
+					SET commission_rule_id = ?, commission_calc_type = ?, commission_amount = ?
+					WHERE id = ?`,
+					lb.RuleID, lb.CalcType, lb.CommissionAmount, *lb.OrderItemID).Error
+			}
 		}
 
 		// Legacy mirror: rider earnings + running total.

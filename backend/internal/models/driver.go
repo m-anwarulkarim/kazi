@@ -39,9 +39,16 @@ type Driver struct {
 	Address             *string    `gorm:"type:text;column:address" json:"address,omitempty"`
 	Postcode            *string    `gorm:"size:32;column:postcode" json:"postcode,omitempty"`
 	CityName            *string    `gorm:"size:100;column:city_name" json:"city_name,omitempty"`
-	MaxConcurrentOrders int        `gorm:"default:1" json:"max_concurrent_orders"`
-	CurrentActiveOrders int        `gorm:"default:0" json:"current_active_orders"`
-	LocationMode        string     `gorm:"column:location_mode;default:live_gps" json:"location_mode"`
+	Landmark            *string    `gorm:"size:255;column:landmark" json:"landmark,omitempty"`
+	MaxConcurrentOrders  int        `gorm:"default:1" json:"max_concurrent_orders"`
+	CurrentActiveOrders  int        `gorm:"default:0" json:"current_active_orders"`
+	FleetType            string     `gorm:"size:20;column:fleet_type;default:'kazi_system'" json:"fleet_type"`
+	MerchantID           *uuid.UUID `gorm:"type:uuid;column:merchant_id" json:"merchant_id,omitempty"`
+	MaxWeightKg          float64    `gorm:"type:numeric(6,2);column:max_weight_kg;default:10.00" json:"max_weight_kg"`
+	HomeZoneID           *uuid.UUID `gorm:"type:uuid;column:home_zone_id" json:"home_zone_id,omitempty"`
+	CurrentDropoffZoneID *uuid.UUID `gorm:"type:uuid;column:current_dropoff_zone_id" json:"current_dropoff_zone_id,omitempty"`
+	ETAFreeAt            *time.Time `gorm:"column:eta_free_at" json:"eta_free_at,omitempty"`
+	LocationMode         string     `gorm:"column:location_mode;default:live_gps" json:"location_mode"`
 	IsPharmacy247       bool       `gorm:"column:is_pharmacy_24_7;default:false" json:"is_pharmacy_24_7"`
 	SOSContactName      *string    `gorm:"size:100;column:sos_contact_name" json:"sos_contact_name,omitempty"`
 	SOSContactPhone     *string    `gorm:"size:20;column:sos_contact_phone" json:"sos_contact_phone,omitempty"`

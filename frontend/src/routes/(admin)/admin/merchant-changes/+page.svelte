@@ -9,7 +9,7 @@
 	import { Textarea } from '$lib/components/ui/textarea/index.js';
 	import * as Tabs from '$lib/components/ui/tabs/index.js';
 	import * as Dialog from '$lib/components/ui/dialog/index.js';
-	import { Check, X, Inbox, Loader2, ArrowRight, Store, Phone } from 'lucide-svelte';
+	import { Check, X, Inbox, Loader2, ArrowRight, Store, Phone, Banknote } from 'lucide-svelte';
 	import SearchToolbar from '$lib/components/shared/SearchToolbar.svelte';
 
 	interface ChangeRequest {
@@ -19,7 +19,7 @@
 		applicant_name: string;
 		applicant_phone: string;
 		status: 'pending' | 'approved' | 'rejected' | 'suspended';
-		request_type?: 'profile' | 'services' | 'cuisines' | 'scope';
+		request_type?: 'profile' | 'services' | 'cuisines' | 'scope' | 'cod' | 'cod_enabled';
 		merchant_id?: string;
 		changes: Record<string, { old: unknown; new: unknown }>;
 		rejection_reason?: string | null;
@@ -50,9 +50,18 @@
 		service_ids: ['Services Offered', 'Services Offered'],
 		cuisine_ids: ['Cuisines', 'Cuisines'],
 		service_scope: ['Service Scope', 'Service Scope'],
-		global_shipping_enabled: ['Global Shipping', 'Global Shipping']
+		global_shipping_enabled: ['Global Shipping', 'Global Shipping'],
+		cod_enabled: ['Cash on Delivery (COD)', 'Cash on Delivery (COD)'],
+		cod_status: ['COD Status', 'COD Status'],
+		business_models: ['Business Models', 'Business Models'],
+		landmark: ['Landmark', 'Landmark']
 	};
-	const ARRAY_FIELDS = new Set(['service_ids', 'cuisine_ids']);
+	const ARRAY_FIELDS = new Set(['service_ids', 'cuisine_ids', 'business_models']);
+	const BOOL_FIELDS = new Set(['cod_enabled', 'global_shipping_enabled']);
+	const isCodRequest = (r: ChangeRequest) =>
+		r.request_type === 'cod' ||
+		r.request_type === 'cod_enabled' ||
+		Boolean(r.changes && ('cod_enabled' in r.changes || 'cod_status' in r.changes));
 	// Sensitive fields get a heads-up so the admin double-checks them.
 	const SENSITIVE = new Set(['bank_name', 'bank_account', 'bank_routing', 'mfs_provider', 'mfs_number', 'nid_number', 'trade_license', 'store_phone']);
 	const IMAGE_FIELDS = new Set(['logo_url', 'store_photo_url']);
@@ -209,7 +218,16 @@
 					<CardContent class="space-y-3 p-4">
 						<div class="flex flex-wrap items-start justify-between gap-2">
 							<div>
-								<p class="flex items-center gap-2 font-bold"><Store class="h-4 w-4 text-muted-foreground" />{r.business_name}</p>
+								<p class="flex flex-wrap items-center gap-2 font-bold">
+									<Store class="h-4 w-4 text-muted-foreground" />
+									<span>{r.business_name}</span>
+									{#if isCodRequest(r)}
+										<Badge class="inline-flex items-center gap-1 bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800 text-[10px] font-bold">
+											<Banknote class="h-3 w-3" />
+											<span>COD Enablement Request</span>
+										</Badge>
+									{/if}
+								</p>
 								<p class="flex items-center gap-2 text-xs text-muted-foreground">
 									{r.applicant_name}{#if r.applicant_phone}<span class="inline-flex items-center gap-1"><Phone class="h-3 w-3" />{r.applicant_phone}</span>{/if} · {fmt(r.created_at)}
 								</p>
@@ -258,6 +276,14 @@
 													<Badge variant="secondary" class="text-[10px]">{v}</Badge>
 												{/each}
 											</span>
+										{:else if BOOL_FIELDS.has(key)}
+											<Badge variant="outline" class="text-[10px] text-muted-foreground line-through">
+												{c.old === true || c.old === 'true' ? 'Enabled' : 'Disabled'}
+											</Badge>
+											<ArrowRight class="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+											<Badge class="text-[10px] {c.new === true || c.new === 'true' ? 'bg-emerald-600 text-white' : 'bg-slate-600 text-white'}">
+												{c.new === true || c.new === 'true' ? 'Enabled' : 'Disabled'}
+											</Badge>
 										{:else}
 											<span class="break-all text-muted-foreground line-through">{String(c.old ?? '') || '—'}</span>
 											<ArrowRight class="h-3.5 w-3.5 shrink-0 text-muted-foreground" />

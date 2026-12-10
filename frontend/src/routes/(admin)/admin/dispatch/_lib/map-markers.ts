@@ -1,12 +1,21 @@
 import { type MapMarker } from '$lib/components/map/leaflet-map.svelte';
+import {
+	FLEET_TYPE_META,
+	RIDER_STATUS_META,
+	STALE_GPS_SEC,
+	formatEtaFreeLabel,
+	isRiderReturningHome,
+	normalizeFleetType,
+	resolveRiderLiveStatus
+} from '$lib/components/map/rider-status';
 import { i18n, t} from '$lib/i18n/index.svelte.js';
 import type { DispatchDriver } from './types';
 import { driverWorkload, escapeHtml, formatDigits, isOrderTerminal, isParcelTerminal, isRideTerminal, toValidCoord } from './helpers';
 import { driverStatusText } from './booking';
 const driverStatusLabel = (s?: string) => driverStatusText(s, i18n.isBangla);
 
-/** A rider location older than this is drawn faded and flagged "last seen ...". */
-export const STALE_LOCATION_SEC = 5 * 60;
+/** A rider location older than this is treated as stale/offline and flagged "last seen ...". */
+export const STALE_LOCATION_SEC = STALE_GPS_SEC;
 
 export interface MapMarkerOptions {
 	/** Hide offline riders (default false here; FleetMapPanel applies its own default-on toggle by filtering ids starting with "driver-off-"). */
@@ -64,11 +73,11 @@ function statusLabel(status?: string): string {
 	return e ?? escapeHtml(status ?? '');
 }
 
-const AWAITING = '#EF4444';
+const AWAITING = '#6366F1';
 
 function awaitingRow(awaiting: boolean): string {
 	return awaiting
-		? `<div style="color:#DC2626;font-weight:800;">${t('awaiting_rider')}</div>`
+		? `<div style="color:#4F46E5;font-weight:800;">${t('awaiting_rider')}</div>`
 		: '';
 }
 
@@ -80,16 +89,24 @@ export function buildMapMarkers(drivers: DispatchDriver[], orders: any[], rides:
 
 	// 1. Riders with valid GPS
 	for (const d of drivers as DriverLike[]) {
-		const st = (d.status || '').toLowerCase();
-		const offline = st !== 'online' && st !== 'busy';
+		const liveStatus = resolveRiderLiveStatus(d, nowMs);
+		const offline = liveStatus === 'offline';
 		if (offline && hideOffline) continue;
 		const coord = toValidCoord(d.lat, d.lng);
 		if (!coord) continue;
 		const age = driverLocationAgeSec(d, nowMs);
 		const stale = isLocationStale(age);
-		const base = st === 'online' ? '#10B981' : st === 'busy' ? '#F59E0B' : '#94A3B8';
-		const color = stale ? `${base}66` : base;
+		const statusMeta = RIDER_STATUS_META[liveStatus];
+		const fleetMeta = FLEET_TYPE_META[normalizeFleetType(d.fleet_type)];
+		const returningHome = isRiderReturningHome(d);
+		const etaFree = formatEtaFreeLabel(d.eta_free_at, nowMs);
+		const color = statusMeta.hex;
 		const load = driverWorkload(d);
+		const maxCap = d.max_capacity ?? 3;
+		const weightBadge =
+			typeof d.max_weight_kg === 'number' && d.max_weight_kg > 0
+				? ` · ${escapeHtml(d.max_weight_kg)}kg`
+				: '';
 		const phoneHtml = d.phone
 			? `<div style="margin-top:4px;"><a href="tel:${escapeHtml(d.phone)}" style="color:#5B4DFF;font-weight:700;text-decoration:underline;">Tel: ${escapeHtml(d.phone)}</a></div>`
 			: '';
@@ -97,19 +114,35 @@ export function buildMapMarkers(drivers: DispatchDriver[], orders: any[], rides:
 		const seen = stale
 			? `<div style="color:#B45309;font-weight:700;">${t('last_seen')}: ${escapeHtml(formatLocationAge(age))}</div>`
 			: `<div style="color:#059669;">${t('location')}: ${escapeHtml(formatLocationAge(age))}</div>`;
+		const smartBadges = [
+			`<span style="font-size:10px;padding:1px 6px;border-radius:999px;background:#F1F5F9;color:#334155;border:1px solid #CBD5E1;font-weight:700;">${escapeHtml(fleetMeta.shortLabel)}</span>`,
+			returningHome
+				? `<span style="font-size:10px;padding:1px 6px;border-radius:999px;background:#EEF2FF;color:#4338CA;border:1px solid #C7D2FE;font-weight:700;">Returning Home</span>`
+				: '',
+			etaFree && liveStatus === 'engaged'
+				? `<span style="font-size:10px;padding:1px 6px;border-radius:999px;background:#ECFDF5;color:#047857;border:1px solid #A7F3D0;font-weight:700;">${escapeHtml(etaFree)}</span>`
+				: ''
+		]
+			.filter(Boolean)
+			.join(' ');
 		list.push({
 			id: `driver-${offline ? 'off-' : ''}${d.id}`,
 			lat: coord[0],
 			lng: coord[1],
 			kind: 'rider',
 			color,
+			ringColor: fleetMeta.ringHex,
 			label: escapeHtml(d.full_name),
-			popup: `<div style="font-size:12px;line-height:1.45;min-width:160px;">
-				<div style="font-weight:800;color:#0f172a;">${escapeHtml(d.full_name)}</div>
-				<div style="color:#475569;margin-top:2px;">${t('comm_col_status')}: <b>${escapeHtml(driverStatusLabel(d.status))}</b></div>
+			popup: `<div style="font-size:12px;line-height:1.45;min-width:190px;">
+				<div style="font-weight:800;color:#0f172a;display:flex;align-items:center;justify-content:space-between;gap:6px;">
+					<span>${escapeHtml(d.full_name)}</span>
+					<span style="font-size:10px;padding:1px 6px;border-radius:999px;background:${liveStatus === 'engaged' ? '#FEE2E2' : liveStatus === 'free' ? '#DCFCE7' : '#F1F5F9'};color:${liveStatus === 'engaged' ? '#B91C1C' : liveStatus === 'free' ? '#15803D' : '#475569'};">${escapeHtml(statusMeta.shortLabel)}</span>
+				</div>
+				<div style="margin-top:4px;display:flex;flex-wrap:wrap;gap:4px;">${smartBadges}</div>
+				<div style="color:#475569;margin-top:4px;">${t('comm_col_status')}: <b>${escapeHtml(driverStatusLabel(d.status))}</b></div>
 				${seen}
-				<div style="color:#475569;">${t('vehicle_49')}: ${escapeHtml(d.vehicle_type)}${plate}</div>
-				<div style="color:#475569;">${t('active_tasks')}: <b>${escapeHtml(formatDigits(load))}</b> (${t('admin_nav_orders')}: ${escapeHtml(formatDigits(d.active_orders ?? 0))}, ${t('rides')}: ${escapeHtml(formatDigits(d.active_rides ?? 0))}, ${t('parcels_38')}: ${escapeHtml(formatDigits(d.active_parcels ?? 0))})</div>
+				<div style="color:#475569;">${t('vehicle_49')}: ${escapeHtml(d.vehicle_type)}${plate}${weightBadge}</div>
+				<div style="color:#475569;">${t('active_tasks')}: <b>${escapeHtml(formatDigits(load))}/${escapeHtml(formatDigits(maxCap))}</b> (${t('admin_nav_orders')}: ${escapeHtml(formatDigits(d.active_orders ?? 0))}, ${t('rides')}: ${escapeHtml(formatDigits(d.active_rides ?? 0))}, ${t('parcels_38')}: ${escapeHtml(formatDigits(d.active_parcels ?? 0))})</div>
 				${phoneHtml}
 			</div>`
 		});
@@ -126,7 +159,7 @@ export function buildMapMarkers(drivers: DispatchDriver[], orders: any[], rides:
 				lat: pickupCoord[0],
 				lng: pickupCoord[1],
 				kind: 'restaurant',
-				...(awaiting ? { color: AWAITING } : {}),
+				...(awaiting ? { color: AWAITING, pulse: true } : {}),
 				label: `#${escapeHtml(o.order_number)}`,
 				popup: `<div style="font-size:12px;line-height:1.45;">
 					<div style="font-weight:800;color:#5B4DFF;">${t('ref_col_order')} #${escapeHtml(o.order_number)} (${t('otype_pickup')})</div>
@@ -164,6 +197,7 @@ export function buildMapMarkers(drivers: DispatchDriver[], orders: any[], rides:
 				lng: pickupCoord[1],
 				kind: 'restaurant',
 				color: awaiting ? AWAITING : '#6366F1',
+				pulse: awaiting,
 				label: `${t('ride')} · ${escapeHtml(r.passenger_name)}`,
 				popup: `<div style="font-size:12px;line-height:1.45;">
 					<div style="font-weight:800;color:#4F46E5;">${t('passenger_ride_pickup')}</div>
@@ -201,6 +235,7 @@ export function buildMapMarkers(drivers: DispatchDriver[], orders: any[], rides:
 				lng: pickupCoord[1],
 				kind: 'restaurant',
 				color: awaiting ? AWAITING : '#EC4899',
+				pulse: awaiting,
 				label: `#${escapeHtml(p.tracking_code)}`,
 				popup: `<div style="font-size:12px;line-height:1.45;">
 					<div style="font-weight:800;color:#DB2777;">${t('parcel')} #${escapeHtml(p.tracking_code)} (${t('otype_pickup')})</div>

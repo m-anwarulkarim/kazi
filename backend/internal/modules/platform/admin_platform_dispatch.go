@@ -203,22 +203,59 @@ func (h *Handler) AdminAutoAssignRider(w http.ResponseWriter, r *http.Request) {
 		dispatchCoreFail(w, "auto-assign", txErr)
 		return
 	}
+	if res.FallbackToAdmin {
+		h.writeAudit(r, "admin.dispatch.auto_assign_fallback", eType, entityID.String(), map[string]interface{}{
+			"cascade_tier": res.CascadeTier,
+			"reason":       res.FallbackReason,
+		})
+		if h.rdb != nil {
+			var adminIDs []uuid.UUID
+			_ = h.db.WithContext(r.Context()).Raw(`SELECT id FROM users WHERE role IN ('admin', 'super_admin') AND deleted_at IS NULL`).Scan(&adminIDs).Error
+			for _, aid := range adminIDs {
+				notification.PublishRealtime(r.Context(), h.rdb, aid, notification.NotifWSMessage{
+					Type:      "notification",
+					NotifType: "dispatch_admin_fallback",
+					Title:     "Manual Dispatch Required",
+					Body:      fmt.Sprintf("Order %s escalated to Dispatch Center: %s", entityID.String()[:8], res.FallbackReason),
+					Timestamp: time.Now().UTC().Unix(),
+				})
+			}
+		}
+		response.Success(w, http.StatusOK, "Escalated to Admin Dispatch Center for manual assignment", map[string]interface{}{
+			"entity_type":       eType,
+			"entity_id":         entityID,
+			"driver":            nil,
+			"cascade_tier":      res.CascadeTier,
+			"fallback_to_admin": true,
+			"fallback_reason":   res.FallbackReason,
+		})
+		return
+	}
 	var distance *float64
 	if res.DistanceKm != nil {
 		v := math.Round(*res.DistanceKm*100) / 100
 		distance = &v
 	}
 	h.dispatchCoreFinishAssign(r, &res.dispatchCoreAssignResult, "admin.dispatch.auto_assign",
-		map[string]interface{}{"distance_km": distance})
+		map[string]interface{}{
+			"distance_km":       distance,
+			"cascade_tier":      res.CascadeTier,
+			"is_pre_assignment": res.IsPreAssignment,
+		})
 
-	response.Success(w, http.StatusOK, dispatchCoreBi(
-		fmt.Sprintf("Rider %s auto-assigned", res.Driver.FullName),
-		""), map[string]interface{}{
+	msg := fmt.Sprintf("Rider %s auto-assigned", res.Driver.FullName)
+	if res.IsPreAssignment {
+		msg = fmt.Sprintf("Rider %s pre-assigned (finishing current delivery)", res.Driver.FullName)
+	}
+	response.Success(w, http.StatusOK, dispatchCoreBi(msg, ""), map[string]interface{}{
 		"entity_type":        eType,
 		"entity_id":          entityID,
 		"driver":             dispatchCoreDriverPayload(res.Driver),
 		"previous_driver_id": nil,
 		"distance_km":        distance,
+		"cascade_tier":       res.CascadeTier,
+		"is_pre_assignment":  res.IsPreAssignment,
+		"fallback_to_admin":  false,
 	})
 }
 

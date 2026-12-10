@@ -12,8 +12,12 @@ export interface RestaurantDetails {
 	owner_name?: string;
 	tax_id?: string;
 	full_address: string;
+	landmark?: string;
 	postcode?: string;
 	city_name?: string;
+	business_models?: string[];
+	cod_enabled?: boolean;
+	cod_status?: 'disabled' | 'pending_approval' | 'approved' | 'rejected' | string;
 	logo_url: string;
 	cover_image_url?: string;
 	banner_url?: string;
@@ -118,6 +122,13 @@ export const PAYOUT_METHODS: {
 		accent: 'border-[#5B4DFF] bg-[#5B4DFF]/10 text-[#5B4DFF] dark:bg-violet-500/20 dark:text-violet-300 dark:border-violet-400/60'
 	}
 ];
+
+/** Supported business model options for merchant stores. */
+export const BUSINESS_MODEL_OPTIONS = [
+	{ value: 'B2C', label: 'B2C', hint: 'Direct to Consumer' },
+	{ value: 'B2B', label: 'B2B', hint: 'Business / Wholesale' },
+	{ value: 'C2C', label: 'C2C', hint: 'Peer-to-Peer' }
+] as const;
 
 /** Ordered days of the week used by the merchant operating-hours scheduler. */
 export const WEEK_DAYS = [

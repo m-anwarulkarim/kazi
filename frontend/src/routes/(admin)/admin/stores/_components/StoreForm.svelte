@@ -15,6 +15,8 @@
     Image as ImageIcon,
     Settings2,
     Contact,
+    Banknote,
+    Briefcase,
   } from "lucide-svelte";
   import { BUSINESS_TYPES } from "../_lib/constants";
   import type {
@@ -25,7 +27,12 @@
   } from "../_lib/types";
   import { userLocation, type PlaceSuggestion } from "$lib/stores/location.svelte";
   import { country } from "$lib/stores/country.svelte";
-  import { getStoreFormSchema } from "$lib/config/vertical-form-schemas";
+  import {
+    FOOD_SERVICE_SLUGS,
+    PHARMACY_SERVICE_SLUGS,
+    getStoreFormSchema,
+    getVerticalTerminology,
+  } from "$lib/config/vertical-form-schemas";
   import AddressMapPicker from "$lib/components/map/AddressMapPicker.svelte";
 
   let {
@@ -62,6 +69,16 @@
       ? [...initialStore.service_ids]
       : [initialStore?.business_type || "restaurant"],
   );
+  const BUSINESS_MODEL_OPTIONS = [
+    { value: "B2C", label: "B2C", hint: "Direct to Consumer" },
+    { value: "B2B", label: "B2B", hint: "Business / Wholesale" },
+    { value: "C2C", label: "C2C", hint: "Peer / Consumer-to-Consumer" },
+  ] as const;
+  let businessModels = $state<string[]>(
+    Array.isArray(initialStore?.business_models) && initialStore.business_models.length > 0
+      ? [...initialStore.business_models]
+      : ["B2C"],
+  );
   let drugLicenseNumber = $state(initialStore?.drug_license_number ?? "");
   let phone = $state(initialStore?.phone ?? "");
   let email = $state(initialStore?.email ?? "");
@@ -71,6 +88,7 @@
     initialStore?.vat_rate_override != null ? String(initialStore.vat_rate_override) : "",
   );
   let fullAddress = $state(initialStore?.full_address ?? "");
+  let landmark = $state(initialStore?.landmark ?? "");
   let postcode = $state(initialStore?.postcode ?? "");
   let cityName = $state(initialStore?.city_name ?? "");
   let latitude = $state<number | null>(
@@ -84,6 +102,10 @@
   let commissionRate = $state<number>(Number(initialStore?.commission_rate ?? 15));
   let prepTimeAvg = $state<number>(Number(initialStore?.prep_time_avg ?? 25));
   let status = $state<StoreStatus>((initialStore?.status || "active") as StoreStatus);
+  let codStatus = $state<"disabled" | "pending_approval" | "approved" | "rejected">(
+    (initialStore?.cod_status as "disabled" | "pending_approval" | "approved" | "rejected") ||
+      (initialStore?.cod_enabled ? "approved" : "disabled"),
+  );
   let isVerified = $state(Boolean(initialStore?.is_verified));
   let isFeatured = $state(Boolean(initialStore?.is_featured));
   let isBusy = $state(Boolean(initialStore?.is_busy));
@@ -107,9 +129,89 @@
   });
 
   const storeSchema = $derived(getStoreFormSchema(serviceIds, country.current));
+  const terminology = $derived(getVerticalTerminology(serviceIds));
   const pharmacyField = $derived(
     storeSchema.find((f) => f.key === "drug_license_number" && f.visible),
   );
+
+  // Map selected service slugs to canonical vertical buckets for Homepage Global Category filtering
+  const VERTICAL_LABELS: Record<string, string> = {
+    food: "Food & Dining",
+    grocery: "Grocery & Convenience",
+    pharmacy: "Pharmacy & Health",
+    fashion: "Fashion",
+    electronics: "Electronics",
+    retail: "Retail",
+  };
+
+  function serviceSlugToVertical(slug: string): string {
+    const s = slug.toLowerCase().trim();
+    if (FOOD_SERVICE_SLUGS.has(s)) return "food";
+    if (PHARMACY_SERVICE_SLUGS.has(s)) return "pharmacy";
+    if (s === "fashion") return "fashion";
+    if (s === "electronics") return "electronics";
+    if (s === "retail") return "retail";
+    return "grocery";
+  }
+
+  function categoryMatchesVertical(cat: GlobalCategoryOption, verticalKey: string): boolean {
+    const cv = (cat.vertical || "").toLowerCase().trim();
+    if (!cv) return true;
+    if (cv === verticalKey) return true;
+    if (verticalKey === "food" && FOOD_SERVICE_SLUGS.has(cv)) return true;
+    if (
+      verticalKey === "grocery" &&
+      ["grocery", "grocery_mart", "supermarket", "super_store", "convenience_store", "corner_shop", "pound_store", "retail"].includes(cv)
+    ) {
+      return true;
+    }
+    if ((verticalKey === "fashion" || verticalKey === "electronics") && cv === "retail") {
+      return true;
+    }
+    return false;
+  }
+
+  const selectedVerticals = $derived.by(() => {
+    const seen = new Set<string>();
+    const list: string[] = [];
+    for (const s of serviceIds) {
+      const v = serviceSlugToVertical(s);
+      if (!seen.has(v)) {
+        seen.add(v);
+        list.push(v);
+      }
+    }
+    return list.length > 0 ? list : ["food"];
+  });
+
+  let activeCategoryVertical = $state<string>("food");
+
+  $effect(() => {
+    if (!selectedVerticals.includes(activeCategoryVertical)) {
+      activeCategoryVertical = selectedVerticals[0] || "food";
+    }
+  });
+
+  const visibleGlobalCategories = $derived.by(() => {
+    const targetVertical =
+      selectedVerticals.length > 1 ? activeCategoryVertical : selectedVerticals[0];
+    return globalCategories.filter((cat) => categoryMatchesVertical(cat, targetVertical));
+  });
+
+  function selectedCountForVertical(v: string): number {
+    return globalCategories.filter(
+      (cat) => categoryMatchesVertical(cat, v) && globalCategoryIds.includes(cat.id),
+    ).length;
+  }
+
+  function toggleBusinessModel(model: string) {
+    if (businessModels.includes(model)) {
+      if (businessModels.length <= 1) return;
+      businessModels = businessModels.filter((m) => m !== model);
+    } else {
+      businessModels = [...businessModels, model];
+    }
+  }
 
   // Address autocomplete state
   let addrSuggestions = $state<PlaceSuggestion[]>([]);
@@ -191,24 +293,28 @@
 
     const prepTime = Math.round(Number(prepTimeAvg));
     if (!Number.isFinite(prepTime) || prepTime < 1 || prepTime > 360) {
-      toast.error("Average prep time must be between 1 and 360 minutes");
+      toast.error(`${terminology.prepTimeLabel} must be between 1 and 360 minutes`);
       return;
     }
 
     const payload: Record<string, unknown> = {
       business_name: trimmedName,
       business_type: businessType,
+      business_models: businessModels,
       phone: phone.trim(),
       email: email.trim(),
       owner_name: ownerName.trim(),
       tax_id: taxId.trim(),
       full_address: fullAddress.trim(),
+      landmark: landmark.trim(),
       postcode: postcode.trim().toUpperCase(),
       city_name: cityName.trim(),
       description: description.trim(),
       commission_rate: commission,
       prep_time_avg: prepTime,
       status,
+      cod_status: codStatus,
+      cod_enabled: codStatus === "approved",
       is_verified: isVerified,
       is_featured: isFeatured,
       is_busy: isBusy,
@@ -328,6 +434,35 @@
           <p class="text-[11px] text-slate-400 dark:text-slate-500">
             A store can offer multiple services (e.g. Grocery + Pharmacy). The first selected becomes the primary business type.
           </p>
+        </div>
+
+        <div class="space-y-2 sm:col-span-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-slate-300">
+              <Briefcase class="w-3.5 h-3.5 text-[#5B4DFF]" />
+              <span>Business Models</span>
+            </span>
+            <span class="text-[11px] text-slate-500 dark:text-slate-400">
+              Multi-select (default: B2C)
+            </span>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            {#each BUSINESS_MODEL_OPTIONS as bm (bm.value)}
+              {@const selected = businessModels.includes(bm.value)}
+              <button
+                type="button"
+                onclick={() => toggleBusinessModel(bm.value)}
+                aria-pressed={selected}
+                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer {selected
+                  ? 'bg-[#5B4DFF] text-white border-[#5B4DFF] shadow-xs'
+                  : 'bg-slate-50 dark:bg-slate-950 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-[#5B4DFF]/50'}"
+              >
+                {#if selected}<Check class="w-3.5 h-3.5" />{/if}
+                <span>{bm.label}</span>
+                <span class="text-[10px] opacity-75">({bm.hint})</span>
+              </button>
+            {/each}
+          </div>
         </div>
 
         {#if pharmacyField}
@@ -485,7 +620,7 @@
           </div>
         </div>
 
-        <div class="space-y-2 sm:col-span-2 p-3.5 rounded-2xl bg-slate-50/70 dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800">
+        <div class="space-y-3 sm:col-span-2 p-3.5 rounded-2xl bg-slate-50/70 dark:bg-slate-950/60 border border-slate-200/80 dark:border-slate-800">
           <AddressMapPicker
             bind:address={fullAddress}
             bind:postcode
@@ -496,6 +631,23 @@
             compact
             addressPlaceholder="Enter full street address..."
           />
+          <div class="space-y-1.5 pt-1">
+            <label
+              for="store-landmark"
+              class="flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-slate-300"
+            >
+              <MapPin class="w-3.5 h-3.5 text-[#5B4DFF]" />
+              <span>Landmark</span>
+            </label>
+            <input
+              id="store-landmark"
+              type="text"
+              maxlength={255}
+              bind:value={landmark}
+              placeholder="e.g. Opposite City Bank / Next to Tube Station"
+              class="w-full h-10 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white placeholder:text-slate-400 text-sm focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]"
+            />
+          </div>
         </div>
 
         <div class="hidden">
@@ -620,9 +772,42 @@
         {/if}
       </div>
 
-      {#if globalCategories.length > 0}
+      {#if selectedVerticals.length > 1}
+        <div
+          class="flex flex-wrap items-center gap-1.5 p-1 rounded-xl bg-slate-100/80 dark:bg-slate-950 border border-slate-200/80 dark:border-slate-800"
+          role="tablist"
+          aria-label="Category verticals"
+        >
+          {#each selectedVerticals as v (v)}
+            {@const isTabActive = activeCategoryVertical === v}
+            {@const vCount = selectedCountForVertical(v)}
+            <button
+              type="button"
+              role="tab"
+              aria-selected={isTabActive}
+              onclick={() => (activeCategoryVertical = v)}
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer {isTabActive
+                ? 'bg-white dark:bg-slate-800 text-[#5B4DFF] dark:text-violet-300 shadow-2xs border border-slate-200/80 dark:border-slate-700'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'}"
+            >
+              <span>{VERTICAL_LABELS[v] || v}</span>
+              {#if vCount > 0}
+                <span
+                  class="px-1.5 py-0.2 rounded-full text-[10px] font-black {isTabActive
+                    ? 'bg-[#5B4DFF]/15 text-[#5B4DFF] dark:text-violet-300'
+                    : 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300'}"
+                >
+                  {vCount}
+                </span>
+              {/if}
+            </button>
+          {/each}
+        </div>
+      {/if}
+
+      {#if visibleGlobalCategories.length > 0}
         <div class="flex flex-wrap gap-2">
-          {#each globalCategories as cat (cat.id)}
+          {#each visibleGlobalCategories as cat (cat.id)}
             {@const selected = globalCategoryIds.includes(cat.id)}
             <button
               type="button"
@@ -643,7 +828,7 @@
         <p
           class="text-xs text-slate-400 dark:text-slate-500 italic bg-slate-50 dark:bg-slate-950 rounded-xl px-3.5 py-3 border border-dashed border-slate-200 dark:border-slate-800"
         >
-          No global categories found.
+          No global categories found for {VERTICAL_LABELS[activeCategoryVertical] || "selected vertical"}.
         </p>
       {/if}
     </section>
@@ -702,7 +887,7 @@
             for="store-prep-time"
             class="block text-xs font-bold text-slate-700 dark:text-slate-300"
           >
-            Avg Prep Time (min)
+            {terminology.prepTimeLabel} (min)
           </label>
           <input
             id="store-prep-time"
@@ -713,6 +898,29 @@
             bind:value={prepTimeAvg}
             class="w-full h-10 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]"
           />
+        </div>
+
+        <div class="space-y-1.5 pt-2 border-t border-slate-100 dark:border-slate-800">
+          <label
+            for="store-cod-status"
+            class="flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-slate-300"
+          >
+            <Banknote class="w-3.5 h-3.5 text-emerald-600" />
+            <span>Cash on Delivery (COD)</span>
+          </label>
+          <select
+            id="store-cod-status"
+            bind:value={codStatus}
+            class="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]"
+          >
+            <option value="disabled">Disabled</option>
+            <option value="pending_approval">Pending Approval</option>
+            <option value="approved">Approved (Enabled)</option>
+            <option value="rejected">Rejected</option>
+          </select>
+          <p class="text-[11px] text-slate-400 dark:text-slate-500">
+            Super Admin can directly approve/enable or disable COD for this store.
+          </p>
         </div>
       </div>
     </section>
@@ -795,6 +1003,9 @@
             placeholder="https://..."
             class="w-full h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white placeholder:text-slate-400 text-xs focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]"
           />
+          <p class="text-[11px] text-slate-400 dark:text-slate-500">
+            Recommended: 512×512px square (PNG/JPG/WebP, max 2MB)
+          </p>
           {#if logoUrl.trim()}
             <div class="pt-1">
               <img

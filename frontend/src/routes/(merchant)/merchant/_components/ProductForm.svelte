@@ -6,6 +6,7 @@
 	import SpiceLevelBadge from '$lib/components/shared/SpiceLevelBadge.svelte';
 	import ModifierGroupEditor, { type ModifierGroup } from '$lib/components/shared/ModifierGroupEditor.svelte';
 	import AiCatalogAssistButton from '$lib/components/shared/AiCatalogAssistButton.svelte';
+	import { formatCurrency } from '$lib/utils/formatters';
 	import { toast } from 'svelte-sonner';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import CountrySelect from '$lib/components/shared/country-select.svelte';
@@ -421,6 +422,30 @@
 		return Math.round(((c - p) / c) * 100);
 	});
 
+	let offerMode = $state<'fixed' | 'percent'>('fixed');
+	let offerPercentInput = $state<string>('');
+	let costPriceInput = $state<string>('');
+	let showModifierValidation = $state(false);
+
+	const merchantLossPerItem = $derived.by(() => {
+		const p = Number(form.price) || 0;
+		const c = Number(costPriceInput) || 0;
+		if (c > 0 && p > 0 && p < c) return Number((c - p).toFixed(2));
+		return 0;
+	});
+
+	function handleMerchantPercentInput(e: Event) {
+		const raw = parseFloat((e.currentTarget as HTMLInputElement).value);
+		const pct = Number.isFinite(raw) ? Math.max(0, Math.min(95, raw)) : 0;
+		offerPercentInput = pct > 0 ? String(pct) : '';
+		const p = Number(form.price) || 0;
+		if (p > 0 && pct > 0) {
+			form.compare_at_price = Number((p / (1 - pct / 100)).toFixed(2));
+		} else {
+			form.compare_at_price = '';
+		}
+	}
+
 	async function handleImageUpload(event: Event) {
 		const input = event.target as HTMLInputElement;
 		const file = input.files?.[0];
@@ -471,6 +496,20 @@
 
 	function submit(e: Event) {
 		e.preventDefault();
+		showModifierValidation = true;
+		const hasInvalidModifier = modifierGroups.some(
+			(g) => !g.name.trim() || g.options.some((o) => !o.name.trim())
+		);
+		if (hasInvalidModifier) {
+			currentStep = 3;
+			toast.error('Please fill in all highlighted Modifier Group & Option names');
+			return;
+		}
+		if (merchantLossPerItem > 0) {
+			toast.warning(
+				`Selling price is below Cost Price — you will lose ${formatCurrency(merchantLossPerItem, country.current)} per item.`
+			);
+		}
 		if (primaryCategoryId) {
 			form.category_id = primaryCategoryId;
 		} else if (selectedCategoryIds.length > 0) {
@@ -610,6 +649,10 @@
 						? t('p4_new_category')
 						: t('ui_new_sub_category_2')}
 				</a>
+			{:else}
+				<a href="/merchant/menu/categories" class="text-xs font-bold text-slate-600 hover:text-[#5B4DFF] hover:underline">
+					Need another category? Request from Admin
+				</a>
 			{/if}
 		</div>
 
@@ -706,12 +749,20 @@
 							entityType="product"
 							currentTitle={form.name}
 							currentDescription={form.description}
+							currentAllergens={form.allergens || []}
+							currentSpiceLevel={form.spice_level || 'none'}
 							imageUrl={form.image_url}
 							serviceSlug={effectiveServiceSlugs[0] || ''}
 							countryCode={country.code}
 							onApply={(res) => {
 								form.name = res.title;
 								form.description = res.description;
+								if (res.suggested_allergens?.length) {
+									form.allergens = res.suggested_allergens;
+								}
+								if (res.suggested_spice_level) {
+									form.spice_level = res.suggested_spice_level;
+								}
 							}}
 						/>
 					</div>
@@ -833,22 +884,99 @@
 
 		<section class="bg-white rounded-2xl border border-slate-200/80 p-5 space-y-4 shadow-xs">
 			<h2 class="text-sm font-black text-slate-900">{t('ui_pricing_stock_preparation')}</h2>
-			<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+			<div class="grid grid-cols-1 md:grid-cols-3 gap-4">
 				<div>
 					<label for="pf-price" class={labelCls}>{t('ui_selling_price', { p0: currSymbol, p1: currCode })}</label>
-					<input id="pf-price" type="number" min="0.01" step="0.01" bind:value={form.price} class="{inputCls} font-mono" />
+					<input
+						id="pf-price"
+						type="number"
+						min="0.01"
+						step="0.01"
+						inputmode="decimal"
+						bind:value={form.price}
+						oninput={() => {
+							if (offerMode === 'percent' && Number(offerPercentInput) > 0 && Number(form.price) > 0) {
+								form.compare_at_price = Number((Number(form.price) / (1 - Number(offerPercentInput) / 100)).toFixed(2));
+							}
+						}}
+						class="{inputCls} font-mono"
+					/>
+					<span class="text-[10px] text-slate-400 mt-1 block">Final net price customer pays</span>
 				</div>
 				<div>
 					<div class="flex items-center justify-between gap-2 mb-1">
-						<label for="pf-compare" class="text-xs font-bold text-slate-700">{t('ui_original_compare_at_price_optional', { p0: currSymbol })}</label>
-						{#if discountPercent > 0}
-							<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-black tracking-wide">
-								{discountPercent}% OFF
+						<label for="pf-compare" class="text-xs font-bold text-slate-700">
+							{offerMode === 'percent' ? 'Discount (%)' : t('ui_original_compare_at_price_optional', { p0: currSymbol })}
+						</label>
+						<div class="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5 text-[10px] font-bold">
+							<button
+								type="button"
+								onclick={() => (offerMode = 'fixed')}
+								class="px-1.5 py-0.5 rounded-md cursor-pointer {offerMode === 'fixed' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500'}"
+							>
+								Fixed
+							</button>
+							<button
+								type="button"
+								onclick={() => {
+									offerMode = 'percent';
+									offerPercentInput = discountPercent > 0 ? String(discountPercent) : '';
+								}}
+								class="px-1.5 py-0.5 rounded-md cursor-pointer {offerMode === 'percent' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500'}"
+							>
+								% Off
+							</button>
+						</div>
+					</div>
+					{#if offerMode === 'percent'}
+						<input
+							id="pf-compare"
+							type="number"
+							min="0"
+							max="95"
+							step="1"
+							value={offerPercentInput}
+							oninput={handleMerchantPercentInput}
+							placeholder="20"
+							class="{inputCls} font-mono"
+						/>
+					{:else}
+						<input id="pf-compare" type="number" min="0" step="0.01" inputmode="decimal" bind:value={form.compare_at_price} placeholder="320" class="{inputCls} font-mono" />
+					{/if}
+				</div>
+				<div>
+					<label for="pf-cost" class={labelCls}>Cost Price ({currSymbol})</label>
+					<input id="pf-cost" type="number" min="0" step="0.01" inputmode="decimal" bind:value={costPriceInput} placeholder="150" class="{inputCls} font-mono" />
+					<span class="text-[10px] text-slate-400 mt-1 block">Optional — warns if selling below cost</span>
+				</div>
+
+				{#if Number(form.price) > 0}
+					<div class="md:col-span-3 flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200/80 text-xs">
+						<div class="flex items-center gap-2">
+							<span class="text-slate-500 font-medium">Customer sees:</span>
+							<span class="font-black text-slate-900">{formatCurrency(Number(form.price), country.current)}</span>
+							{#if discountPercent > 0}
+								<span class="line-through text-slate-400 font-semibold">{formatCurrency(Number(form.compare_at_price), country.current)}</span>
+								<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-black">{discountPercent}% OFF</span>
+							{/if}
+						</div>
+						{#if Number(costPriceInput) > 0 && Number(form.price) >= Number(costPriceInput)}
+							<span class="text-[11px] font-bold text-emerald-700">
+								Est. Margin: +{formatCurrency(Number(form.price) - Number(costPriceInput), country.current)}
 							</span>
 						{/if}
 					</div>
-					<input id="pf-compare" type="number" min="0" step="0.01" bind:value={form.compare_at_price} placeholder="320" class="{inputCls} font-mono" />
-				</div>
+				{/if}
+
+				{#if merchantLossPerItem > 0}
+					<div class="md:col-span-3 p-3 rounded-xl border border-rose-300 bg-rose-50 text-rose-800 text-xs" role="alert">
+						<p class="font-black">Warning: Selling price is below your Cost Price</p>
+						<p class="text-[11px] text-rose-700 mt-0.5">
+							At {formatCurrency(Number(form.price), country.current)} vs cost {formatCurrency(Number(costPriceInput), country.current)},
+							you will lose <strong>{formatCurrency(merchantLossPerItem, country.current)}</strong> per item.
+						</p>
+					</div>
+				{/if}
 				<div class="md:col-span-2">
 					<label for="pf-discount-reason" class={labelCls}>{t('ui_discount_reason_optional_e_g_new_opening_b')}</label>
 					<input id="pf-discount-reason" type="text" maxlength="120" bind:value={form.discount_reason} placeholder="e.g. New Opening, Black Friday" class={inputCls} />
@@ -1019,7 +1147,7 @@
 				Configure Mandatory or Optional option groups with Single or Multiple selection rules (sizes, toppings, colors, extras).
 			</p>
 
-			<ModifierGroupEditor bind:groups={modifierGroups} />
+			<ModifierGroupEditor bind:groups={modifierGroups} showValidation={showModifierValidation} />
 
 			{#if (form.addons?.length ?? 0) > 0}
 				<div class="space-y-2 pt-2 border-t border-slate-100">

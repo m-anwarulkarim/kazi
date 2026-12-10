@@ -73,6 +73,12 @@ type Merchant struct {
 	// Delivery vs Collection-Only (delivery is default; false => Collection Only badge)
 	OffersDelivery bool `gorm:"default:true" json:"offers_delivery"`
 
+	// Batch 2: Business models (B2B/B2C/C2C), Landmark, and COD Mutual Approval
+	BusinessModels StringArr `gorm:"type:text[];column:business_models;default:'{B2C}'" json:"business_models,omitempty"`
+	Landmark       *string   `gorm:"size:255;column:landmark" json:"landmark,omitempty"`
+	CODEnabled     bool      `gorm:"column:cod_enabled;default:false" json:"cod_enabled"`
+	CODStatus      string    `gorm:"size:24;column:cod_status;default:'disabled'" json:"cod_status"`
+
 	// Global shipping — merchant-level opt-in
 	GlobalShippingEnabled   bool      `gorm:"default:false" json:"global_shipping_enabled"`
 	GlobalShippingCountries StringArr `gorm:"type:varchar(2)[];column:global_shipping_countries" json:"global_shipping_countries,omitempty"`
@@ -200,6 +206,7 @@ type Product struct {
 	ImageURLs       StringArr  `gorm:"type:varchar(500)[];column:image_urls" json:"image_urls,omitempty"`
 	Unit            *string    `gorm:"size:20" json:"unit,omitempty"`
 	UnitValue       *float64   `gorm:"type:numeric(10,3)" json:"unit_value,omitempty"`
+	WeightKg        float64    `gorm:"type:numeric(6,2);column:weight_kg;default:0.50" json:"weight_kg"`
 	StockQuantity   *int       `json:"stock_quantity,omitempty"`
 	TrackStock      bool       `gorm:"default:false" json:"track_stock"`
 	IsAvailable     bool       `gorm:"default:true" json:"is_available"`

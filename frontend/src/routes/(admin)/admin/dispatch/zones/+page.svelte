@@ -6,7 +6,25 @@
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Switch } from '$lib/components/ui/switch/index.js';
-	import { ArrowLeft, ShieldAlert, Loader2, Zap, ZapOff, RefreshCw, AlertTriangle } from 'lucide-svelte';
+	import {
+		ArrowLeft,
+		ShieldAlert,
+		Loader2,
+		Zap,
+		ZapOff,
+		RefreshCw,
+		AlertTriangle,
+		GitBranch,
+		ArrowRight,
+		Store,
+		Bike,
+		Truck,
+		UserCheck,
+		Clock,
+		Route,
+		CornerDownLeft,
+		Save
+	} from 'lucide-svelte';
 	import { dispatchApi } from '../_lib/http';
 	import { extractErrorMessage } from '../_lib/helpers';
 	import SearchToolbar from '$lib/components/shared/SearchToolbar.svelte';
@@ -16,19 +34,89 @@
 	let searchQuery = $state('');
 	const sq = $derived(searchQuery.trim().toLowerCase());
 
-	// ---- automation toggle ----
+	// ---- dispatch settings (automation + smart dispatch engine) ----
+	interface DispatchSettingsPayload {
+		zone_surge_automation_enabled?: boolean;
+		cascade_enabled?: boolean;
+		auto_3pl_fallback_enabled?: boolean;
+		pre_assign_window_minutes?: number;
+		short_hop_max_meters?: number;
+		long_hop_min_meters?: number;
+		return_trip_priority_enabled?: boolean;
+		return_trip_bonus_score?: number;
+	}
+
 	let automationEnabled = $state(false);
 	let automationLoading = $state(true);
 	let automationSaving = $state(false);
 
+	let cascadeEnabled = $state(true);
+	let auto3plFallbackEnabled = $state(true);
+	let preAssignWindowMinutes = $state(7);
+	let shortHopMaxMeters = $state(200);
+	let longHopMinMeters = $state(3000);
+	let returnTripPriorityEnabled = $state(true);
+	let returnTripBonusScore = $state(35);
+	let smartDispatchSaving = $state(false);
+
+	function parseBool(v: unknown, fallback: boolean): boolean {
+		if (typeof v === 'boolean') return v;
+		if (v === 'true' || v === 1) return true;
+		if (v === 'false' || v === 0) return false;
+		return fallback;
+	}
+
+	function parseNum(v: unknown, fallback: number): number {
+		const n = Number(v);
+		return Number.isFinite(n) ? n : fallback;
+	}
+
 	async function loadAutomation() {
 		try {
-			const res = await dispatchApi.get<{ zone_surge_automation_enabled: boolean }>('/admin/system-settings/dispatch');
-			automationEnabled = Boolean(res.data?.zone_surge_automation_enabled);
+			const res = await dispatchApi.get<DispatchSettingsPayload>('/admin/system-settings/dispatch');
+			const d = res.data ?? {};
+			automationEnabled = parseBool(d.zone_surge_automation_enabled, false);
+			cascadeEnabled = parseBool(d.cascade_enabled, true);
+			auto3plFallbackEnabled = parseBool(d.auto_3pl_fallback_enabled, true);
+			preAssignWindowMinutes = Math.min(10, Math.max(5, parseNum(d.pre_assign_window_minutes, 7)));
+			shortHopMaxMeters = Math.min(200, Math.max(150, parseNum(d.short_hop_max_meters, 200)));
+			longHopMinMeters = Math.max(500, parseNum(d.long_hop_min_meters, 3000));
+			returnTripPriorityEnabled = parseBool(d.return_trip_priority_enabled, true);
+			returnTripBonusScore = Math.max(0, parseNum(d.return_trip_bonus_score, 35));
 		} catch (err) {
 			toast.error(extractErrorMessage(err, t('ui_failed_to_load_settings')));
 		} finally {
 			automationLoading = false;
+		}
+	}
+
+	async function saveSmartDispatchSettings() {
+		smartDispatchSaving = true;
+		const preAssign = Math.min(10, Math.max(5, Math.round(Number(preAssignWindowMinutes) || 7)));
+		const shortHop = Math.min(200, Math.max(150, Math.round(Number(shortHopMaxMeters) || 200)));
+		const longHop = Math.max(500, Math.round(Number(longHopMinMeters) || 3000));
+		const returnBonus = Math.max(0, Math.round(Number(returnTripBonusScore) || 35));
+
+		preAssignWindowMinutes = preAssign;
+		shortHopMaxMeters = shortHop;
+		longHopMinMeters = longHop;
+		returnTripBonusScore = returnBonus;
+
+		try {
+			await dispatchApi.put('/admin/system-settings/dispatch', {
+				cascade_enabled: cascadeEnabled,
+				auto_3pl_fallback_enabled: auto3plFallbackEnabled,
+				pre_assign_window_minutes: preAssign,
+				short_hop_max_meters: shortHop,
+				long_hop_min_meters: longHop,
+				return_trip_priority_enabled: returnTripPriorityEnabled,
+				return_trip_bonus_score: returnBonus
+			});
+			toast.success('Smart Dispatch Engine settings saved');
+		} catch (err) {
+			toast.error(extractErrorMessage(err, t('ui_failed_to_save_settings')));
+		} finally {
+			smartDispatchSaving = false;
 		}
 	}
 
@@ -236,6 +324,206 @@
 					<Switch checked={automationEnabled} disabled={automationSaving} onCheckedChange={(v: boolean) => toggleAutomation(v)} />
 				{/if}
 			</div>
+		</CardContent>
+	</Card>
+
+	<!-- Smart Dispatch Engine Configuration -->
+	<Card id="smart-dispatch-engine" class="rounded-2xl border-border bg-card">
+		<CardContent class="p-5 space-y-5">
+			<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-border">
+				<div class="flex items-start gap-2.5">
+					<div class="w-9 h-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+						<GitBranch class="w-5 h-5" />
+					</div>
+					<div>
+						<h2 class="text-sm font-black text-foreground">Smart Dispatch Engine</h2>
+						<p class="text-[11px] text-muted-foreground mt-0.5">
+							Configure 4-tier fleet cascade, pre-assignment lookahead, vehicle distance thresholds, and cross-zone return priority.
+						</p>
+					</div>
+				</div>
+				<Button
+					size="sm"
+					disabled={automationLoading || smartDispatchSaving}
+					onclick={saveSmartDispatchSettings}
+					class="rounded-xl bg-primary hover:bg-primary/90 text-white text-xs font-bold h-9 px-4 cursor-pointer shrink-0"
+				>
+					{#if smartDispatchSaving}
+						<Loader2 class="w-3.5 h-3.5 mr-1.5 animate-spin" />
+						Saving...
+					{:else}
+						<Save class="w-3.5 h-3.5 mr-1.5" />
+						Save Engine Rules
+					{/if}
+				</Button>
+			</div>
+
+			{#if automationLoading}
+				<div class="py-8 text-center">
+					<Loader2 class="w-5 h-5 animate-spin text-primary mx-auto" />
+				</div>
+			{:else}
+				<!-- 4-Tier Cascade Visual Pipeline -->
+				<div class="space-y-3">
+					<div class="flex flex-wrap items-center justify-between gap-3">
+						<span class="text-xs font-black text-foreground uppercase tracking-wider">4-Tier Dispatch Cascade</span>
+						<div class="flex flex-wrap items-center gap-4">
+							<label class="inline-flex items-center gap-2 text-xs font-bold text-foreground cursor-pointer">
+								<Switch bind:checked={cascadeEnabled} />
+								<span>Cascade Enabled</span>
+							</label>
+							<label class="inline-flex items-center gap-2 text-xs font-bold text-foreground cursor-pointer">
+								<Switch bind:checked={auto3plFallbackEnabled} disabled={!cascadeEnabled} />
+								<span>Auto 3PL Fallback</span>
+							</label>
+						</div>
+					</div>
+
+					<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 {!cascadeEnabled ? 'opacity-50' : ''}">
+						<div class="relative p-3 rounded-xl border border-indigo-200 dark:border-indigo-800/80 bg-indigo-50/50 dark:bg-indigo-950/30">
+							<div class="flex items-center justify-between">
+								<span class="text-[10px] font-black uppercase text-indigo-600 dark:text-indigo-300">Tier 1</span>
+								<Store class="w-4 h-4 text-indigo-600 dark:text-indigo-300" />
+							</div>
+							<p class="text-xs font-black text-foreground mt-1">1. Merchant Own</p>
+							<p class="text-[10px] text-muted-foreground mt-0.5">Store-dedicated riders checked first</p>
+							<ArrowRight class="hidden lg:block w-3.5 h-3.5 text-muted-foreground absolute -right-2.5 top-1/2 -translate-y-1/2 z-10 bg-card rounded-full" />
+						</div>
+
+						<div class="relative p-3 rounded-xl border border-emerald-200 dark:border-emerald-800/80 bg-emerald-50/50 dark:bg-emerald-950/30">
+							<div class="flex items-center justify-between">
+								<span class="text-[10px] font-black uppercase text-emerald-600 dark:text-emerald-300">Tier 2</span>
+								<Bike class="w-4 h-4 text-emerald-600 dark:text-emerald-300" />
+							</div>
+							<p class="text-xs font-black text-foreground mt-1">2. KAZI System</p>
+							<p class="text-[10px] text-muted-foreground mt-0.5">Free & pre-assignable platform fleet</p>
+							<ArrowRight class="hidden lg:block w-3.5 h-3.5 text-muted-foreground absolute -right-2.5 top-1/2 -translate-y-1/2 z-10 bg-card rounded-full" />
+						</div>
+
+						<div class="relative p-3 rounded-xl border border-amber-200 dark:border-amber-800/80 bg-amber-50/50 dark:bg-amber-950/30 {!auto3plFallbackEnabled ? 'opacity-50' : ''}">
+							<div class="flex items-center justify-between">
+								<span class="text-[10px] font-black uppercase text-amber-600 dark:text-amber-300">Tier 3</span>
+								<Truck class="w-4 h-4 text-amber-600 dark:text-amber-300" />
+							</div>
+							<p class="text-xs font-black text-foreground mt-1">3. 3PL / API</p>
+							<p class="text-[10px] text-muted-foreground mt-0.5">External courier partner fallback</p>
+							<ArrowRight class="hidden lg:block w-3.5 h-3.5 text-muted-foreground absolute -right-2.5 top-1/2 -translate-y-1/2 z-10 bg-card rounded-full" />
+						</div>
+
+						<div class="p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-900/40">
+							<div class="flex items-center justify-between">
+								<span class="text-[10px] font-black uppercase text-slate-500">Tier 4</span>
+								<UserCheck class="w-4 h-4 text-slate-500" />
+							</div>
+							<p class="text-xs font-black text-foreground mt-1">4. Admin Fallback</p>
+							<p class="text-[10px] text-muted-foreground mt-0.5">Flagged for manual dispatcher action</p>
+						</div>
+					</div>
+				</div>
+
+				<!-- Rules Grid -->
+				<div class="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+					<!-- Pre-Assignment Window -->
+					<div class="p-3.5 rounded-xl border border-border bg-muted/30 space-y-2.5">
+						<div class="flex items-center justify-between gap-2">
+							<label for="pre-assign-slider" class="text-xs font-bold text-foreground inline-flex items-center gap-1.5">
+								<Clock class="w-3.5 h-3.5 text-primary" />
+								Pre-Assignment Window
+							</label>
+							<span class="px-2 py-0.5 rounded-md bg-primary/10 text-primary text-xs font-mono font-black">
+								{preAssignWindowMinutes} min
+							</span>
+						</div>
+						<input
+							id="pre-assign-slider"
+							type="range"
+							min="5"
+							max="10"
+							step="1"
+							bind:value={preAssignWindowMinutes}
+							class="w-full accent-primary cursor-pointer"
+						/>
+						<div class="flex items-center justify-between text-[10px] text-muted-foreground font-mono">
+							<span>5 min</span>
+							<span>Default: 7 min</span>
+							<span>10 min</span>
+						</div>
+						<p class="text-[10px] text-muted-foreground">
+							Busy riders finishing a dropoff within this ETA window become eligible for next-job pre-assignment.
+						</p>
+					</div>
+
+					<!-- Vehicle Distance Thresholds -->
+					<div class="p-3.5 rounded-xl border border-border bg-muted/30 space-y-2.5">
+						<div class="text-xs font-bold text-foreground inline-flex items-center gap-1.5">
+							<Route class="w-3.5 h-3.5 text-primary" />
+							Vehicle Distance Thresholds
+						</div>
+						<div class="grid grid-cols-2 gap-2">
+							<div>
+								<label for="short-hop-m" class="block text-[10px] font-bold text-muted-foreground mb-1">
+									Short-Hop (150-200m)
+								</label>
+								<input
+									id="short-hop-m"
+									type="number"
+									min="150"
+									max="200"
+									step="10"
+									bind:value={shortHopMaxMeters}
+									class="h-8 w-full px-2.5 rounded-lg border border-border bg-card text-xs font-mono font-bold text-foreground"
+								/>
+							</div>
+							<div>
+								<label for="long-hop-m" class="block text-[10px] font-bold text-muted-foreground mb-1">
+									Long-Hop (meters)
+								</label>
+								<input
+									id="long-hop-m"
+									type="number"
+									min="500"
+									max="25000"
+									step="100"
+									bind:value={longHopMinMeters}
+									class="h-8 w-full px-2.5 rounded-lg border border-border bg-card text-xs font-mono font-bold text-foreground"
+								/>
+							</div>
+						</div>
+						<p class="text-[10px] text-muted-foreground">
+							Short-hop favors bicycles/EV bikes; long-hop favors motorcycles & cars.
+						</p>
+					</div>
+
+					<!-- Cross-Zone Return Priority -->
+					<div class="p-3.5 rounded-xl border border-border bg-muted/30 space-y-2.5">
+						<div class="flex items-center justify-between gap-2">
+							<span class="text-xs font-bold text-foreground inline-flex items-center gap-1.5">
+								<CornerDownLeft class="w-3.5 h-3.5 text-indigo-600" />
+								Cross-Zone Return Priority
+							</span>
+							<Switch bind:checked={returnTripPriorityEnabled} />
+						</div>
+						<div>
+							<label for="return-bonus" class="block text-[10px] font-bold text-muted-foreground mb-1">
+								Return-Home Bonus Score
+							</label>
+							<input
+								id="return-bonus"
+								type="number"
+								min="0"
+								max="200"
+								step="5"
+								disabled={!returnTripPriorityEnabled}
+								bind:value={returnTripBonusScore}
+								class="h-8 w-full px-2.5 rounded-lg border border-border bg-card text-xs font-mono font-bold text-foreground disabled:opacity-50"
+							/>
+						</div>
+						<p class="text-[10px] text-muted-foreground">
+							Boosts score for out-of-zone riders whose next dropoff brings them back toward their Home Zone.
+						</p>
+					</div>
+				</div>
+			{/if}
 		</CardContent>
 	</Card>
 

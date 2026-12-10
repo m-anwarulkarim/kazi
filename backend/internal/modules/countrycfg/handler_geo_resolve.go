@@ -159,7 +159,7 @@ func loadCountryByID(ctx context.Context, db *gorm.DB, countryID string) (*count
 		       default_lat, default_lng,
 		       COALESCE(default_locale,'en') AS default_locale,
 		       COALESCE(timezone,'UTC') AS timezone, COALESCE(config,'{}'::jsonb)::text AS config
-		FROM countries WHERE id = ? AND is_active = true LIMIT 1`, countryID).Scan(&c).Error
+		FROM countries WHERE id = ? AND is_active = true AND deleted_at IS NULL LIMIT 1`, countryID).Scan(&c).Error
 	if err != nil {
 		return nil, err
 	}

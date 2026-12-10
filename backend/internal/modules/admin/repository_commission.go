@@ -23,7 +23,9 @@ var (
 const commissionRulesSelect = `commission_rules.*,
 	COALESCE(zones.name, '') AS zone_name,
 	COALESCE(merchants.business_name, '') AS merchant_name,
-	COALESCE(merchant_categories.name, '') AS category_name`
+	COALESCE(merchant_categories.name, '') AS category_name,
+	COALESCE(products.name, '') AS product_name,
+	COALESCE(product_categories.name, '') AS product_category_name`
 
 func (r *adminRepo) GetCommissionRules(ctx context.Context) ([]CommissionRule, error) {
 	var rules []CommissionRule
@@ -32,6 +34,8 @@ func (r *adminRepo) GetCommissionRules(ctx context.Context) ([]CommissionRule, e
 		Joins("LEFT JOIN zones ON zones.id = commission_rules.zone_id").
 		Joins("LEFT JOIN merchants ON merchants.id = commission_rules.merchant_id").
 		Joins("LEFT JOIN merchant_categories ON merchant_categories.id = commission_rules.category_id").
+		Joins("LEFT JOIN products ON products.id = commission_rules.product_id").
+		Joins("LEFT JOIN product_categories ON product_categories.id = commission_rules.product_category_id").
 		Order("commission_rules.priority DESC, commission_rules.created_at DESC").
 		Scan(&rules).Error
 	if rules == nil {
@@ -47,6 +51,8 @@ func (r *adminRepo) GetCommissionRuleByID(ctx context.Context, id uuid.UUID) (*C
 		Joins("LEFT JOIN zones ON zones.id = commission_rules.zone_id").
 		Joins("LEFT JOIN merchants ON merchants.id = commission_rules.merchant_id").
 		Joins("LEFT JOIN merchant_categories ON merchant_categories.id = commission_rules.category_id").
+		Joins("LEFT JOIN products ON products.id = commission_rules.product_id").
+		Joins("LEFT JOIN product_categories ON product_categories.id = commission_rules.product_category_id").
 		Where("commission_rules.id = ?", id).
 		Limit(1).
 		Scan(&rules).Error
@@ -61,9 +67,11 @@ func (r *adminRepo) GetCommissionRuleByID(ctx context.Context, id uuid.UUID) (*C
 
 func (r *adminRepo) GetCommissionTargets(ctx context.Context) (*CommissionTargetsResponse, error) {
 	resp := &CommissionTargetsResponse{
-		Zones:      []CommissionTargetZone{},
-		Merchants:  []CommissionTargetMerchant{},
-		Categories: []CommissionTargetCategory{},
+		Zones:             []CommissionTargetZone{},
+		Merchants:         []CommissionTargetMerchant{},
+		Categories:        []CommissionTargetCategory{},
+		Products:          []CommissionTargetProduct{},
+		ProductCategories: []CommissionTargetProductCategory{},
 	}
 
 	if err := r.db.WithContext(ctx).Raw(`
@@ -100,6 +108,28 @@ func (r *adminRepo) GetCommissionTargets(ctx context.Context) (*CommissionTarget
 	}
 	if resp.Categories == nil {
 		resp.Categories = []CommissionTargetCategory{}
+	}
+
+	_ = r.db.WithContext(ctx).Raw(`
+		SELECT id, merchant_id, category_id, name, COALESCE(price, 0) AS price
+		FROM products
+		WHERE deleted_at IS NULL
+		ORDER BY name ASC
+		LIMIT 500
+	`).Scan(&resp.Products).Error
+	if resp.Products == nil {
+		resp.Products = []CommissionTargetProduct{}
+	}
+
+	_ = r.db.WithContext(ctx).Raw(`
+		SELECT id, merchant_id, name
+		FROM product_categories
+		WHERE is_active = true
+		ORDER BY name ASC
+		LIMIT 500
+	`).Scan(&resp.ProductCategories).Error
+	if resp.ProductCategories == nil {
+		resp.ProductCategories = []CommissionTargetProductCategory{}
 	}
 
 	return resp, nil

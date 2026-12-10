@@ -104,6 +104,19 @@ export interface ZoneAddressEntry {
 	source?: string;
 }
 
+export interface ZoneMapStoreItem {
+	id: string;
+	business_name: string;
+	business_type?: string;
+	status?: string;
+	zone_id?: string | null;
+	zone_name?: string;
+	country_id?: string | null;
+	lat: number;
+	lng: number;
+	full_address?: string;
+}
+
 export type DrawTool = 'select' | 'circle' | 'rectangle' | 'polygon' | 'freehand' | 'edit' | 'move';
 export type MapStyleKey = 'street' | 'satellite' | 'hybrid' | 'dark';
 export type StatusFilter = 'all' | 'active' | 'inactive';
