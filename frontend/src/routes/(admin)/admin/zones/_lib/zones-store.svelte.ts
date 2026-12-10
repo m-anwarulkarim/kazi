@@ -72,6 +72,17 @@ export class ZoneStudioStore {
 	draggingDriver = $state<{ driver: ZoneDriver; fromZoneId: string; fromZoneName: string } | null>(null);
 	dropTargetZoneId = $state<string | null>(null);
 	movingDriverId = $state<string | null>(null);
+	reassigningTransfer = $state<{
+		driverId: string;
+		driverName: string;
+		fromLat: number;
+		fromLng: number;
+		toLat: number;
+		toLng: number;
+		fromZoneName: string;
+		toZoneName: string;
+		startedAt: number;
+	} | null>(null);
 
 	// Live Fleet Riders, Routes & Zoom>=16 Deep Address Layer state
 	liveRiders = $state<LiveFleetRider[]>([]);
@@ -540,7 +551,20 @@ export class ZoneStudioStore {
 		this.dropTargetZoneId = null;
 	}
 
-	async reassignDriverToZone(driver: ZoneDriver, targetZoneId: string, isBn: boolean) {
+	private getZoneCenter(z: ZoneRow | undefined): [number, number] | null {
+		if (!z) return null;
+		const pts = parseGeoJSONToLatLngs(z.boundary_geojson);
+		if (pts.length >= 3) {
+			const c = computeCentroid(pts);
+			if (c) return c;
+		}
+		if (typeof z.lat === 'number' && typeof z.lng === 'number' && Number.isFinite(z.lat) && Number.isFinite(z.lng) && (z.lat !== 0 || z.lng !== 0)) {
+			return [z.lat, z.lng];
+		}
+		return null;
+	}
+
+	async reassignDriverToZone(driver: ZoneDriver, targetZoneId: string, isBn: boolean, fromCoords?: [number, number]) {
 		const fromZoneId = this.draggingDriver?.fromZoneId ?? this.selectedZoneId ?? '';
 		const fromZoneName =
 			this.draggingDriver?.fromZoneName ??
@@ -552,11 +576,32 @@ export class ZoneStudioStore {
 		const targetZone = this.zones.find((z) => z.id === targetZoneId);
 		if (!targetZone) return;
 
+		const fromZone = this.zones.find((z) => z.id === fromZoneId);
+		const toCenter = this.getZoneCenter(targetZone);
+		const fromCenter = fromCoords ?? this.getZoneCenter(fromZone) ?? toCenter;
+
 		const prevDrivers = [...this.zoneDrivers];
 		const prevZones = this.zones.map((z) => ({ ...z }));
+		const prevLiveRiders = this.liveRiders.map((r) => ({ ...r }));
+
+		// Start smooth cycling-transfer animation while backend saves
+		const startedAt = Date.now();
+		this.movingDriverId = driver.id;
+		if (fromCenter && toCenter) {
+			this.reassigningTransfer = {
+				driverId: driver.id,
+				driverName: driver.name || 'Rider',
+				fromLat: fromCenter[0],
+				fromLng: fromCenter[1],
+				toLat: toCenter[0],
+				toLng: toCenter[1],
+				fromZoneName: fromZoneName || fromZone?.name || 'Previous Zone',
+				toZoneName: targetZone.name,
+				startedAt
+			};
+		}
 
 		// Optimistic UI update for instant zero-lag feedback
-		this.movingDriverId = driver.id;
 		if (this.selectedZoneId === fromZoneId) {
 			this.zoneDrivers = this.zoneDrivers.filter((d) => d.id !== driver.id);
 		}
@@ -578,6 +623,11 @@ export class ZoneStudioStore {
 				zone_id: targetZoneId
 			});
 			if (res.success) {
+				// Let the cycling animation finish smoothly for at least 950ms so the user clearly sees the transfer
+				const elapsed = Date.now() - startedAt;
+				if (elapsed < 950) {
+					await new Promise((r) => setTimeout(r, 950 - elapsed));
+				}
 				toast.success(
 					`Reassigned "${driver.name}" to "${targetZone.name}"`,
 					fromZoneId
@@ -599,6 +649,7 @@ export class ZoneStudioStore {
 			} else {
 				this.zoneDrivers = prevDrivers;
 				this.zones = prevZones;
+				this.liveRiders = prevLiveRiders;
 				toast.error(
 					res.message ||
 						('Failed to reassign rider zone')
@@ -607,9 +658,11 @@ export class ZoneStudioStore {
 		} catch {
 			this.zoneDrivers = prevDrivers;
 			this.zones = prevZones;
+			this.liveRiders = prevLiveRiders;
 			toast.error('Failed to reassign rider zone');
 		} finally {
 			this.movingDriverId = null;
+			this.reassigningTransfer = null;
 		}
 	}
 

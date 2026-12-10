@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount, onDestroy } from 'svelte';
 	import { i18n, t } from '$lib/i18n/index.svelte.js';
+	import { createVpsVectorLayer, fetchVpsRoute } from '$lib/utils/vps-map';
 	import { country } from '$lib/stores/country.svelte';
 	import { getMapDefaults } from '$lib/utils/formatters';
 	import type { ZoneStudioStore } from '../_lib/zones-store.svelte';
@@ -59,6 +60,8 @@
 	let routesLayer: any = null;
 	let addressesLayer: any = null;
 	let zoneLabelsLayer: any = null;
+	let transferLayer: any = null;
+	let transferRafId: number | null = null;
 	let inspectMarker: any = null;
 	let mapReady = $state(false);
 	let currentZoom = $state(12);
@@ -139,12 +142,28 @@
 		return ZONE_TYPES.find((t) => t.value === type)?.color ?? '#10b981';
 	}
 
-	function applyTileLayer(style: MapStyleKey) {
+	async function applyTileLayer(style: MapStyleKey) {
 		if (!L || !map) return;
 		if (baseLayer) map.removeLayer(baseLayer);
 		if (labelsOverlay) {
 			map.removeLayer(labelsOverlay);
 			labelsOverlay = null;
+		}
+		// Use self-hosted Kazi VPS Protomaps vector tiles for street & dark styles (zero API limits, crisp 60fps HiDPI)
+		if (style === 'street' || style === 'dark') {
+			try {
+				const vpsLayer = await createVpsVectorLayer(
+					style === 'dark' ? 'dark' : 'light',
+					country.code,
+					i18n.isBangla ? 'bn' : 'en'
+				);
+				if (vpsLayer && map) {
+					baseLayer = vpsLayer.addTo(map);
+					return;
+				}
+			} catch {
+				// Graceful fallback to raster tiles below
+			}
 		}
 		const cfg = TILE_URLS[style] || TILE_URLS.street;
 		baseLayer = L.tileLayer(cfg.url, {
@@ -339,6 +358,8 @@
 			.replace(/"/g, '&quot;');
 	}
 
+	let activeRouteGen = 0;
+
 	function renderLiveRidersAndRoutes() {
 		if (!L || !map || !ridersLayer || !routesLayer) return;
 		ridersLayer.clearLayers();
@@ -346,10 +367,24 @@
 
 		if (!store.showLiveRiders) return;
 
+		const renderCycleGen = ++activeRouteGen;
+		// Cap live OSRM road-polyline lookups per render cycle to protect VPS CPU & bandwidth
+		let osrmRouteBudget = 16;
+
 		// Track stationed (no-GPS) riders per zone so multiple riders spread neatly around zone center
 		const stationedCountByZone = new Map<string, number>();
 
-		for (const r of store.liveRiders) {
+		// Render selected rider first so it always gets OSRM road-polyline priority
+		const orderedRiders = [...store.liveRiders].sort((a, b) => {
+			if (a.id === store.selectedRiderId) return -1;
+			if (b.id === store.selectedRiderId) return 1;
+			return 0;
+		});
+
+		for (const r of orderedRiders) {
+			// While this rider is riding over in an active transfer animation, hide the static pin
+			if (store.reassigningTransfer?.driverId === r.id) continue;
+
 			const hasLiveGps =
 				typeof r.lat === 'number' &&
 				typeof r.lng === 'number' &&
@@ -467,29 +502,36 @@
 				if (targetZone && targetZone !== r.zone_id) {
 					const driverObj = store.zoneDrivers.find((d: any) => d.id === r.id) || { id: r.id, name: r.name, phone: r.phone || '', vehicle_type: r.vehicle_type || '', zone_id: r.zone_id || '' } as any;
 					store.draggingDriver = { driver: driverObj, fromZoneId: r.zone_id || '', fromZoneName: r.zone_name || '' };
-					store.reassignDriverToZone(driverObj, targetZone, isBn);
+					void store.reassignDriverToZone(
+						driverObj,
+						targetZone,
+						isBn,
+						pinLat !== null && pinLng !== null ? [pinLat, pinLng] : undefined
+					);
 				} else if (pinLat !== null && pinLng !== null) {
 					marker.setLatLng([pinLat, pinLng]);
 				}
 			});
 
-			// Render active route polylines (Pickup -> Rider -> Dropoff)
+			// Render active route polylines (Pickup -> Rider -> Dropoff) upgraded with real VPS OSRM roads
 			if (r.order_id && (store.showActiveRoutes || isSelected)) {
+				const currentRoutesLayer = routesLayer;
 				if (
 					typeof r.pickup_lat === 'number' &&
 					typeof r.pickup_lng === 'number' &&
 					Number.isFinite(r.pickup_lat) &&
 					Number.isFinite(r.pickup_lng)
 				) {
-					L.polyline(
-						[
-							[r.pickup_lat, r.pickup_lng],
-							[pinLat, pinLng]
-						],
-						{ color: '#3b82f6', weight: 3, dashArray: '6, 6', opacity: 0.9 }
-					).addTo(routesLayer);
+					const pickupCoords: [number, number] = [r.pickup_lat, r.pickup_lng];
+					const riderCoords: [number, number] = [pinLat, pinLng];
+					const line = L.polyline([pickupCoords, riderCoords], {
+						color: '#2563eb',
+						weight: 3.5,
+						dashArray: '6, 6',
+						opacity: 0.85
+					}).addTo(currentRoutesLayer);
 
-					L.circleMarker([r.pickup_lat, r.pickup_lng], {
+					L.circleMarker(pickupCoords, {
 						radius: 6,
 						color: '#ffffff',
 						weight: 2,
@@ -497,7 +539,22 @@
 						fillOpacity: 1
 					})
 						.bindTooltip(`Pickup: ${escapeHtml(r.pickup_name || 'Merchant')}`, { direction: 'top' })
-						.addTo(routesLayer);
+						.addTo(currentRoutesLayer);
+
+					if (osrmRouteBudget > 0) {
+						osrmRouteBudget--;
+						void fetchVpsRoute(pickupCoords, riderCoords).then((res) => {
+							if (renderCycleGen !== activeRouteGen) return;
+							if (!currentRoutesLayer || !currentRoutesLayer.hasLayer(line)) return;
+							if (res.source === 'vps-osrm' && res.coordinates.length > 1) {
+								line.setLatLngs(res.coordinates);
+								line.setStyle({ dashArray: undefined, weight: 4, opacity: 0.92 });
+								line.bindTooltip(`Pickup route · ${res.distanceKm} km · ~${res.durationMin} min`, {
+									sticky: true
+								});
+							}
+						});
+					}
 				}
 
 				if (
@@ -506,15 +563,16 @@
 					Number.isFinite(r.dropoff_lat) &&
 					Number.isFinite(r.dropoff_lng)
 				) {
-					L.polyline(
-						[
-							[pinLat, pinLng],
-							[r.dropoff_lat, r.dropoff_lng]
-						],
-						{ color: '#f43f5e', weight: 3, dashArray: '6, 6', opacity: 0.9 }
-					).addTo(routesLayer);
+					const riderCoords: [number, number] = [pinLat, pinLng];
+					const dropoffCoords: [number, number] = [r.dropoff_lat, r.dropoff_lng];
+					const line = L.polyline([riderCoords, dropoffCoords], {
+						color: '#e11d48',
+						weight: 3.5,
+						dashArray: '6, 6',
+						opacity: 0.85
+					}).addTo(currentRoutesLayer);
 
-					L.circleMarker([r.dropoff_lat, r.dropoff_lng], {
+					L.circleMarker(dropoffCoords, {
 						radius: 6,
 						color: '#ffffff',
 						weight: 2,
@@ -522,7 +580,22 @@
 						fillOpacity: 1
 					})
 						.bindTooltip(`Dropoff: ${escapeHtml(r.dropoff_address || 'Customer')}`, { direction: 'top' })
-						.addTo(routesLayer);
+						.addTo(currentRoutesLayer);
+
+					if (osrmRouteBudget > 0) {
+						osrmRouteBudget--;
+						void fetchVpsRoute(riderCoords, dropoffCoords).then((res) => {
+							if (renderCycleGen !== activeRouteGen) return;
+							if (!currentRoutesLayer || !currentRoutesLayer.hasLayer(line)) return;
+							if (res.source === 'vps-osrm' && res.coordinates.length > 1) {
+								line.setLatLngs(res.coordinates);
+								line.setStyle({ dashArray: undefined, weight: 4, opacity: 0.92 });
+								line.bindTooltip(`Dropoff ETA · ${res.distanceKm} km · ~${res.durationMin} min`, {
+									sticky: true
+								});
+							}
+						});
+					}
 				}
 			}
 		}
@@ -936,6 +1009,7 @@
 		pinsLayer = L.layerGroup().addTo(map);
 		ridersLayer = L.layerGroup().addTo(map);
 		zoneLabelsLayer = L.layerGroup().addTo(map);
+		transferLayer = L.layerGroup().addTo(map);
 
 		currentZoom = Math.round(map.getZoom());
 
@@ -1121,6 +1195,10 @@
 
 	onDestroy(() => {
 		if (searchTimer) clearTimeout(searchTimer);
+		if (transferRafId !== null) {
+			cancelAnimationFrame(transferRafId);
+			transferRafId = null;
+		}
 		if (map) {
 			map.remove();
 			map = null;
@@ -1170,14 +1248,109 @@
 		const _show = store.showLiveRiders;
 		const _routes = store.showActiveRoutes;
 		const _selRider = store.selectedRiderId;
+		const _transferId = store.reassigningTransfer?.driverId ?? null;
 		if (mapReady) {
 			void _riders;
 			void _zones;
 			void _show;
 			void _routes;
 			void _selRider;
+			void _transferId;
 			renderLiveRidersAndRoutes();
 		}
+	});
+
+	// Smooth cycling-rider transfer animation while rider zone reassignment is saving
+	$effect(() => {
+		const transfer = store.reassigningTransfer;
+		if (transferRafId !== null) {
+			cancelAnimationFrame(transferRafId);
+			transferRafId = null;
+		}
+		if (!mapReady || !L || !map || !transferLayer) return;
+		transferLayer.clearLayers();
+		if (!transfer) return;
+
+		const from: [number, number] = [transfer.fromLat, transfer.fromLng];
+		const to: [number, number] = [transfer.toLat, transfer.toLng];
+		const ridingWest = to[1] < from[1];
+
+		// Soft outer glow + animated dashed path from old zone to new zone
+		L.polyline([from, to], {
+			color: '#10b981',
+			weight: 7,
+			opacity: 0.25,
+			interactive: false
+		}).addTo(transferLayer);
+		L.polyline([from, to], {
+			color: '#059669',
+			weight: 3,
+			dashArray: '8, 8',
+			opacity: 0.95,
+			className: 'kazi-transfer-path',
+			interactive: false
+		}).addTo(transferLayer);
+
+		// Origin dot
+		L.circleMarker(from, {
+			radius: 5,
+			color: '#ffffff',
+			weight: 2,
+			fillColor: '#64748b',
+			fillOpacity: 0.9,
+			interactive: false
+		}).addTo(transferLayer);
+
+		// Pulsing destination target ring
+		const destIcon = L.divIcon({
+			className: 'kazi-transfer-dest',
+			html: `<div style="position:relative;width:28px;height:28px;transform:translate(-50%,-50%);display:flex;align-items:center;justify-content:center;">
+				<span style="position:absolute;inset:0;border-radius:9999px;border:2.5px solid #10b981;animation:kazi-target-ping 1.1s cubic-bezier(0,0,0.2,1) infinite;"></span>
+				<span style="width:10px;height:10px;border-radius:9999px;background:#10b981;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,0.25);"></span>
+			</div>`,
+			iconSize: [28, 28],
+			iconAnchor: [14, 14]
+		});
+		L.marker(to, { icon: destIcon, interactive: false, zIndexOffset: 910 }).addTo(transferLayer);
+
+		// Animated cycling rider marker
+		const bikeFlip = ridingWest ? 'scaleX(-1)' : 'scaleX(1)';
+		const bikeIcon = L.divIcon({
+			className: 'kazi-transfer-rider',
+			html: `<div style="display:flex;flex-direction:column;align-items:center;transform:translate(-50%,-50%);pointer-events:none;">
+				<div style="position:relative;display:flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:9999px;background:linear-gradient(135deg,#10b981,#059669);border:3px solid #ffffff;box-shadow:0 0 0 6px rgba(16,185,129,0.28),0 6px 18px rgba(0,0,0,0.38);color:#fff;animation:kazi-bike-bounce 0.36s ease-in-out infinite alternate;">
+					<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="transform:${bikeFlip};"><circle cx="18.5" cy="17.5" r="3.5"/><circle cx="5.5" cy="17.5" r="3.5"/><circle cx="15" cy="5" r="1"/><path d="M12 17.5V14l-3-3 4-3 2 3h2"/></svg>
+				</div>
+				<div style="margin-top:4px;display:inline-flex;align-items:center;gap:5px;background:rgba(15,23,42,0.95);color:#fff;font-size:10px;font-weight:800;padding:2px 8px;border-radius:999px;white-space:nowrap;border:1.5px solid #10b981;box-shadow:0 4px 12px rgba(0,0,0,0.3);">
+					<span style="width:6px;height:6px;border-radius:9999px;background:#34d399;animation:kazi-pulse 0.8s ease-in-out infinite;"></span>
+					<span>${escapeHtml(transfer.driverName)} &rarr; ${escapeHtml(transfer.toZoneName)}</span>
+				</div>
+			</div>`,
+			iconSize: [40, 40],
+			iconAnchor: [20, 20]
+		});
+		const movingMarker = L.marker(from, { icon: bikeIcon, interactive: false, zIndexOffset: 950 }).addTo(transferLayer);
+
+		const CYCLE_MS = 1050;
+		const startPerf = performance.now();
+		const step = (now: number) => {
+			const raw = ((now - startPerf) % CYCLE_MS) / CYCLE_MS;
+			// Smooth easeInOutCubic
+			const eased = raw < 0.5 ? 4 * raw * raw * raw : 1 - Math.pow(-2 * raw + 2, 3) / 2;
+			const curLat = from[0] + (to[0] - from[0]) * eased;
+			const curLng = from[1] + (to[1] - from[1]) * eased;
+			movingMarker.setLatLng([curLat, curLng]);
+			transferRafId = requestAnimationFrame(step);
+		};
+		transferRafId = requestAnimationFrame(step);
+
+		return () => {
+			if (transferRafId !== null) {
+				cancelAnimationFrame(transferRafId);
+				transferRafId = null;
+			}
+			transferLayer?.clearLayers();
+		};
 	});
 
 	$effect(() => {
@@ -1608,6 +1781,21 @@
 		</div>
 	</div>
 
+	<!-- Active Rider Reassignment Banner (Cycling Transfer Loader) -->
+	{#if store.reassigningTransfer}
+		<div class="pointer-events-none absolute top-16 left-1/2 z-[460] -translate-x-1/2">
+			<div class="inline-flex items-center gap-2 rounded-full border border-emerald-400/80 bg-slate-900/95 px-3.5 py-1.5 text-xs font-bold text-white shadow-xl backdrop-blur-md">
+				<span class="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500 text-white animate-bounce">
+					<Bike class="h-3 w-3" />
+				</span>
+				<span>
+					Assigning <span class="text-emerald-300">{store.reassigningTransfer.driverName}</span> to <span class="text-emerald-300">{store.reassigningTransfer.toZoneName}</span>...
+				</span>
+				<Loader2 class="h-3.5 w-3.5 animate-spin text-emerald-400" />
+			</div>
+		</div>
+	{/if}
+
 	<!-- Legend Panel -->
 	{#if showLegend}
 		<div class="pointer-events-auto absolute right-14 bottom-3 z-[450] w-56 rounded-xl border border-slate-200/90 bg-white/97 p-3 shadow-xl backdrop-blur-md dark:border-slate-700/90 dark:bg-slate-900/97">
@@ -1692,8 +1880,24 @@
 		0%, 100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.5); }
 		50% { box-shadow: 0 0 0 8px rgba(16, 185, 129, 0); }
 	}
-	:global(.kazi-zone-label) {
+	:global(.kazi-zone-label),
+	:global(.kazi-transfer-dest),
+	:global(.kazi-transfer-rider) {
 		background: none !important;
 		border: none !important;
+	}
+	:global(.kazi-transfer-path) {
+		animation: kazi-dash-flow 0.9s linear infinite;
+	}
+	@keyframes -global-kazi-bike-bounce {
+		0% { transform: translateY(0px) rotate(-3deg); }
+		100% { transform: translateY(-4px) rotate(3deg); }
+	}
+	@keyframes -global-kazi-target-ping {
+		0% { transform: scale(0.75); opacity: 0.95; }
+		100% { transform: scale(2.1); opacity: 0; }
+	}
+	@keyframes -global-kazi-dash-flow {
+		to { stroke-dashoffset: -32; }
 	}
 </style>
