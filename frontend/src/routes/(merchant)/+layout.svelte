@@ -15,6 +15,7 @@
   import { Separator } from "$lib/components/ui/separator/index.js";
   import { Avatar, AvatarFallback } from "$lib/components/ui/avatar/index.js";
   import { toast } from "svelte-sonner";
+  import VerticalIcon from "$lib/components/shared/VerticalIcon.svelte";
   import {
     UtensilsCrossed,
     CookingPot,
@@ -380,7 +381,7 @@
 </script>
 
 <svelte:head>
-  <title>{isPharmacy ? (t('ui_pharmacy_order_counter')) : t("merchant_kds")} | {t("app_name")}</title>
+  <title>{merchantStore.terminology.portalTitle} | {t("app_name")}</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 </svelte:head>
 
@@ -401,7 +402,7 @@
         </div>
         <div class="min-w-0">
           <span class="font-black text-slate-900 tracking-tight text-xs sm:text-sm truncate block">KAZI MERCHANT ONBOARDING</span>
-          <span class="block text-[10px] text-slate-500 font-medium truncate">{t('merchant_kitchen_partner_onboarding')}</span>
+          <span class="block text-[10px] text-slate-500 font-medium truncate">Store Partner Onboarding</span>
         </div>
       </a>
       <div class="flex items-center gap-2 sm:gap-3 shrink-0">
@@ -425,7 +426,7 @@
         </div>
         <div class="min-w-0">
           <span class="font-black text-slate-900 tracking-tight text-xs sm:text-sm truncate block">KAZI MERCHANT PORTAL</span>
-          <span class="block text-[10px] text-slate-500 font-medium truncate">{t('merchant_kitchen_partner_portal')}</span>
+          <span class="block text-[10px] text-slate-500 font-medium truncate">{merchantStore.terminology.partnerRoleLabel} Portal</span>
         </div>
       </a>
       <div class="flex items-center gap-2 sm:gap-3 shrink-0">
@@ -558,11 +559,11 @@
               <div
                 class="w-10 h-10 rounded-2xl bg-gradient-to-br from-[#5B4DFF] to-indigo-600 flex items-center justify-center text-white shadow-sm shadow-[#5B4DFF]/25 shrink-0"
               >
-                <UtensilsCrossed class="w-5 h-5" />
+                <VerticalIcon key={merchantStore.terminology.iconKey} class="w-5 h-5" />
               </div>
               <span
                 class="font-extrabold text-slate-900 text-[15px] tracking-tight"
-                >{isPharmacy ? (t('ui_pharmacy_portal')) : t("merchant_kds")}</span
+                >{merchantStore.terminology.portalTitle}</span
               >
             </div>
             <Button
@@ -680,12 +681,12 @@
             <div
               class="w-8 h-8 rounded-xl bg-gradient-to-br from-[#5B4DFF] to-indigo-600 flex items-center justify-center text-white shadow-sm shadow-[#5B4DFF]/25 shrink-0"
             >
-              <UtensilsCrossed class="w-4 h-4" />
+              <VerticalIcon key={merchantStore.terminology.iconKey} class="w-4 h-4" />
             </div>
             <span
               class="text-xs font-black tracking-tight text-slate-900 uppercase shrink-0"
             >
-              {isPharmacy ? 'KAZI PHM' : 'KAZI KDS'}
+              {merchantStore.terminology.portalShortBadge}
             </span>
           </a>
         </div>
@@ -786,7 +787,7 @@
               <h1
                 class="text-base font-extrabold text-slate-900 tracking-tight"
               >
-                {isPharmacy ? (t('ui_pharmacy_order_counter')) : t("kitchen_display_system")}
+                {merchantStore.terminology.portalTitle}
               </h1>
               <Badge
                 class="bg-emerald-50 text-emerald-700 border-emerald-200 text-[10px] font-bold px-2 py-0.5"
@@ -798,7 +799,7 @@
               </Badge>
             </div>
             <p class="text-[11px] text-slate-500">
-              {isPharmacy ? (t('ui_manage_live_prescription_medicine_orders')) : t("kds_subtitle")}
+              {merchantStore.terminology.portalSubtitle}
             </p>
           </div>
         </div>
@@ -890,7 +891,7 @@
             </Avatar>
             <div class="flex flex-col text-left">
               <span class="text-xs font-bold text-slate-900 leading-none"
-                >{merchantName || (isPharmacy ? (t('ui_pharmacy_portal')) : t("merchant_kds"))}</span
+                >{merchantName || merchantStore.terminology.portalTitle}</span
               >
               <span class="text-[10px] text-emerald-600 font-semibold mt-0.5"
                 >{roleLabel}</span

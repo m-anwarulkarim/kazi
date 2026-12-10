@@ -34,6 +34,7 @@
 	} from 'lucide-svelte';
 	import { MerchantOrderStore, OrderActions, TodaySummaryStore } from './_lib/orders.svelte';
 	import { merchantStore } from './_lib/merchant.svelte';
+	import VerticalIcon from '$lib/components/shared/VerticalIcon.svelte';
 	import { sound } from './_lib/sound.svelte';
 	import { errorText, formatMoney, toNum, tr } from './_lib/format';
 	import OrderCard from './_components/OrderCard.svelte';
@@ -340,11 +341,17 @@
 			class="p-5 rounded-2xl bg-white border text-left transition-all cursor-pointer {activeTab === 'COOKING' ? 'border-purple-400 ring-2 ring-purple-100 shadow-md' : 'border-slate-200/80 hover:border-purple-300 shadow-xs'}"
 		>
 			<div class="flex items-center justify-between mb-2">
-				<span class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">{isPharmacy ? 'VERIFYING & PACKING' : t('in_the_kitchen')}</span>
-				<div class="w-8 h-8 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center"><UtensilsCrossed class="w-4 h-4" /></div>
+				<span class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+					{merchantStore.isPharmacy ? 'VERIFYING & PACKING' : merchantStore.isFoodStore ? t('in_the_kitchen') : 'PACKING & PREPARING'}
+				</span>
+				<div class="w-8 h-8 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center">
+					<VerticalIcon key={merchantStore.terminology.iconKey} class="w-4 h-4" />
+				</div>
 			</div>
 			<div class="text-3xl font-black text-purple-700 font-mono">{formatNumber(store.cooking.length)}</div>
-			<span class="text-[11px] text-slate-400 mt-1 block">{isPharmacy ? 'Accepted & packing medicines' : t('accepted_and_cooking')}</span>
+			<span class="text-[11px] text-slate-400 mt-1 block">
+				{merchantStore.isPharmacy ? 'Accepted & packing medicines' : merchantStore.isFoodStore ? t('accepted_and_cooking') : 'Accepted & packing items'}
+			</span>
 		</button>
 
 		<button

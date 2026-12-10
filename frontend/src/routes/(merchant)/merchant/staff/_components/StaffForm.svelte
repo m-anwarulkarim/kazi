@@ -2,6 +2,7 @@
 	import type { Snippet } from 'svelte';
 	import EntityFormLayout from '$lib/components/shared/EntityFormLayout.svelte';
 	import { Badge } from '$lib/components/ui/badge/index.js';
+	import { merchantStore } from '../../_lib/merchant.svelte';
 	import {
 		Briefcase,
 		Check,
@@ -81,8 +82,10 @@
 		},
 		{
 			value: 'kitchen',
-			label: 'Kitchen',
-			description: 'Views kitchen display tickets and updates order preparation progress.',
+			label: merchantStore.terminology.opsStaffRoleLabel,
+			description: merchantStore.isFoodStore
+				? 'Views kitchen display tickets and updates order preparation progress.'
+				: 'Views incoming order queue, packs items, and marks orders ready for pickup.',
 			icon: ChefHat,
 			badgeClass: 'bg-amber-100 text-amber-700',
 			defaultPermissions: ['orders:manage', 'kitchen:display']
@@ -112,8 +115,10 @@
 		},
 		{
 			key: 'kitchen:display',
-			label: 'Kitchen Display',
-			description: 'Access live kitchen queue and mark items ready.'
+			label: merchantStore.isFoodStore ? 'Kitchen Display' : 'Live Order Queue',
+			description: merchantStore.isFoodStore
+				? 'Access live kitchen queue and mark items ready.'
+				: 'Access live fulfillment queue and mark orders packed & ready.'
 		},
 		{
 			key: 'promotions:manage',

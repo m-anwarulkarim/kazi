@@ -33,49 +33,122 @@ function isGroceryRetail(serviceSlugs: string[]): boolean {
 	return serviceSlugs.some((s) => GROCERY_RETAIL_SERVICE_SLUGS.has(s));
 }
 
+export type VerticalIconKey = 'utensils' | 'pill' | 'shopping-basket' | 'shirt' | 'cpu' | 'package';
+
 export interface VerticalTerminology {
 	itemSingular: string;
 	itemPlural: string;
 	addItemLabel: string;
+	catalogTitle: string;
+	catalogSubtitle: string;
+	categoriesTitle: string;
 	sectionLabel: string;
 	storeLabel: string;
+	portalTitle: string;
+	portalShortBadge: string;
+	portalSubtitle: string;
+	partnerRoleLabel: string;
+	opsStaffRoleLabel: string;
+	iconKey: VerticalIconKey;
 }
 
 const DEFAULT_TERMINOLOGY: VerticalTerminology = {
 	itemSingular: 'Product',
 	itemPlural: 'Products',
-	addItemLabel: 'Add Product',
+	addItemLabel: 'Add New Product',
+	catalogTitle: 'Products & Stock',
+	catalogSubtitle: 'Manage products, photos, pricing, and live inventory',
+	categoriesTitle: 'Product Categories',
 	sectionLabel: 'Category',
-	storeLabel: 'Store'
+	storeLabel: 'Store',
+	portalTitle: 'Store Order Hub',
+	portalShortBadge: 'KAZI STORE',
+	portalSubtitle: 'Real-time order queue, packing & dispatch',
+	partnerRoleLabel: 'Store Partner',
+	opsStaffRoleLabel: 'Packing / Stock Staff',
+	iconKey: 'package'
 };
 
-/** Terminology a Food/Grocery/Pharmacy/Retail store should see — never one hardcoded word for every vertical. */
+/** Terminology a Food/Grocery/Pharmacy/Retail/Multi-Service store should see — never one hardcoded word for every vertical. */
 export function getVerticalTerminology(serviceSlugs: string[]): VerticalTerminology {
-	if (isFood(serviceSlugs)) {
+	const clean = serviceSlugs.map((s) => String(s || '').toLowerCase().trim()).filter(Boolean);
+	if (clean.length === 0) {
+		return DEFAULT_TERMINOLOGY;
+	}
+
+	const hasFood = isFood(clean);
+	const hasPharmacy = isPharmacy(clean);
+	const hasRetail = isGroceryRetail(clean);
+	const verticalCount = (hasFood ? 1 : 0) + (hasPharmacy ? 1 : 0) + (hasRetail ? 1 : 0);
+
+	// Multi-service store (e.g., Super Store + Pharmacy, Grocery + Bakery)
+	if (verticalCount >= 2) {
+		return {
+			itemSingular: 'Item',
+			itemPlural: 'Products & Items',
+			addItemLabel: 'Add New Item',
+			catalogTitle: 'Catalog & Stock',
+			catalogSubtitle: 'Manage multi-department products, variants, pricing, and live stock',
+			categoriesTitle: 'Catalog Categories',
+			sectionLabel: 'Category',
+			storeLabel: 'Super Store',
+			portalTitle: 'Merchant Operations Hub',
+			portalShortBadge: 'KAZI HUB',
+			portalSubtitle: 'Real-time multi-service order queue, packing & dispatch',
+			partnerRoleLabel: 'Store Partner',
+			opsStaffRoleLabel: 'Operations / Stock Staff',
+			iconKey: 'package'
+		};
+	}
+
+	if (hasPharmacy) {
+		return {
+			itemSingular: 'Medicine',
+			itemPlural: 'Medicines',
+			addItemLabel: 'Add New Medicine',
+			catalogTitle: 'Medicines & Stock',
+			catalogSubtitle: 'Add medicines with photos, pack size, Rx flags, and live stock',
+			categoriesTitle: 'Medicine Categories',
+			sectionLabel: 'Category',
+			storeLabel: 'Pharmacy',
+			portalTitle: 'Pharmacy Order Counter',
+			portalShortBadge: 'KAZI PHM',
+			portalSubtitle: 'Manage live prescription & medicine orders',
+			partnerRoleLabel: 'Pharmacy Partner',
+			opsStaffRoleLabel: 'Dispenser / Pharmacist',
+			iconKey: 'pill'
+		};
+	}
+
+	if (hasRetail) {
+		const onlyFashion = clean.every((s) => s === 'fashion');
+		const onlyElectronics = clean.every((s) => s === 'electronics');
+		return {
+			...DEFAULT_TERMINOLOGY,
+			sectionLabel: onlyFashion || onlyElectronics ? 'Category' : 'Aisle / Category',
+			iconKey: onlyFashion ? 'shirt' : onlyElectronics ? 'cpu' : 'shopping-basket'
+		};
+	}
+
+	if (hasFood) {
 		return {
 			itemSingular: 'Dish',
 			itemPlural: 'Dishes',
-			addItemLabel: 'Add Dish',
+			addItemLabel: 'Add New Dish',
+			catalogTitle: 'Menu & Live Stock',
+			catalogSubtitle: 'Manage dishes, photos, modifiers, and instant 1-click stock-out',
+			categoriesTitle: 'Menu Categories',
 			sectionLabel: 'Menu Section',
-			storeLabel: 'Restaurant'
+			storeLabel: 'Restaurant',
+			portalTitle: 'Kitchen Display System (KDS)',
+			portalShortBadge: 'KAZI KDS',
+			portalSubtitle: 'Real-time kitchen order queue, handover PIN & menu management',
+			partnerRoleLabel: 'Kitchen Partner',
+			opsStaffRoleLabel: 'Kitchen Staff',
+			iconKey: 'utensils'
 		};
 	}
-	if (isPharmacy(serviceSlugs)) {
-		return {
-			itemSingular: 'Medicine / Item',
-			itemPlural: 'Medicines / Items',
-			addItemLabel: 'Add Item',
-			sectionLabel: 'Category',
-			storeLabel: 'Pharmacy'
-		};
-	}
-	if (isGroceryRetail(serviceSlugs)) {
-		return {
-			...DEFAULT_TERMINOLOGY,
-			sectionLabel: 'Aisle / Category',
-			storeLabel: 'Store'
-		};
-	}
+
 	return DEFAULT_TERMINOLOGY;
 }
 

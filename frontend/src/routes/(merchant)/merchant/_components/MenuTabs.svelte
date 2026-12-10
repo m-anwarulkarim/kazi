@@ -1,9 +1,12 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { i18n, t } from '$lib/i18n/index.svelte.js';
-	import { UtensilsCrossed, Layers } from 'lucide-svelte';
+	import { t } from '$lib/i18n/index.svelte.js';
+	import { merchantStore } from '../_lib/merchant.svelte';
+	import VerticalIcon from '$lib/components/shared/VerticalIcon.svelte';
+	import { Layers } from 'lucide-svelte';
 
 	let onCategories = $derived(page.url.pathname.startsWith('/merchant/menu/categories'));
+	let terms = $derived(merchantStore.terminology);
 
 	const base =
 		'inline-flex items-center gap-2 px-4 py-2.5 text-sm font-bold border-b-2 -mb-px transition-colors shrink-0 whitespace-nowrap';
@@ -17,7 +20,7 @@
 		<span>{t('p4_categories')}</span>
 	</a>
 	<a href="/merchant/menu" class="{base} {onCategories ? idle : active}">
-		<UtensilsCrossed class="w-4 h-4" />
-		<span>{t('ui_dishes')}</span>
+		<VerticalIcon key={terms.iconKey} class="w-4 h-4" />
+		<span>{terms.itemPlural}</span>
 	</a>
 </nav>

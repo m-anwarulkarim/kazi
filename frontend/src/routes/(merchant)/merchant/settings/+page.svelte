@@ -1129,7 +1129,7 @@
 					class="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white border-b border-slate-100 dark:border-slate-800 pb-3"
 				>
 					<Store class="w-4 h-4 text-[#5B4DFF] dark:text-violet-400" />
-					<span>{t('restaurant_profile_info')}</span>
+					<span>{merchantStore.terminology.storeLabel} Profile & Info</span>
 				</div>
 
 				<!-- Logo & Banner Upload -->
@@ -1371,7 +1371,9 @@
 
 				<div>
 					<label for="prep-time-input" class="text-xs text-slate-700 dark:text-slate-300 font-bold block mb-1.5">
-						{'Kitchen Prep Time (Internal — Rider Dispatch)'}
+						{merchantStore.isFoodStore
+							? 'Kitchen Prep Time (Internal — Rider Dispatch)'
+							: 'Order Packing Time (Internal — Rider Dispatch)'}
 					</label>
 					<input
 						id="prep-time-input"
@@ -1389,7 +1391,9 @@
 					/>
 					<p id="prep-time-help" class="text-[11px] mt-1.5 {formErrors.prep ? 'text-rose-600 font-semibold' : 'text-slate-400 dark:text-slate-500'}">
 						{formErrors.prep ??
-							'Internal kitchen time used to decide when to dispatch a delivery rider.'}
+							merchantStore.isFoodStore
+								? 'Internal kitchen time used to decide when to dispatch a delivery rider.'
+								: 'Internal packing time used to decide when to dispatch a delivery rider.'}
 					</p>
 				</div>
 
@@ -1555,8 +1559,8 @@
 											? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
 											: 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-slate-300'}"
 									>
-										<div class="font-bold">KOT</div>
-										<div class="text-[10px] opacity-80">{t('kitchen_ticket')}</div>
+										<div class="font-bold">{merchantStore.isFoodStore ? 'KOT' : 'Packing Slip'}</div>
+										<div class="text-[10px] opacity-80">{merchantStore.isFoodStore ? t('kitchen_ticket') : 'Order pick list'}</div>
 									</button>
 									<button
 										type="button"

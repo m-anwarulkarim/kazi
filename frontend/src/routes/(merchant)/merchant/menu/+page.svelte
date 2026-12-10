@@ -6,6 +6,7 @@
 	import { country } from '$lib/stores/country.svelte';
 	import { i18n, formatPrice, t} from '$lib/i18n/index.svelte.js';
 	import SmartProductImage from '$lib/components/shared/SmartProductImage.svelte';
+	import VerticalIcon from '$lib/components/shared/VerticalIcon.svelte';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Switch } from '$lib/components/ui/switch/index.js';
@@ -300,11 +301,11 @@
 	<div class="flex flex-wrap items-center justify-between gap-4">
 		<div>
 			<h1 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
-				<UtensilsCrossed class="w-6 h-6 text-[#5B4DFF]" />
-				<span>{isPharmacy ? (t('ui_medicines_stock')) : t('p4_menu_live_stock_management')}</span>
+				<VerticalIcon key={terms.iconKey} class="w-6 h-6 text-[#5B4DFF]" />
+				<span>{terms.catalogTitle}</span>
 			</h1>
 			<p class="text-xs text-slate-500 mt-0.5">
-				{isPharmacy ? (t('ui_add_medicines_with_photos_pack_size_price')) : t('p4_instant_1_click_stock_out_when')}
+				{terms.catalogSubtitle}
 			</p>
 		</div>
 
@@ -314,7 +315,7 @@
 				onclick={() => goto('/merchant/menu/new')}
 				class="rounded-xl bg-[#5B4DFF] hover:bg-[#4838F5] text-white h-9 gap-1.5 text-xs font-bold cursor-pointer"
 			>
-				<Plus class="w-4 h-4" /> {isPharmacy ? t('ui_add_new_medicine') : isGenericRetail ? terms.addItemLabel : t('p4_add_new_dish')}
+				<Plus class="w-4 h-4" /> {terms.addItemLabel}
 			</Button>
 			<Button
 				variant="outline"
@@ -335,11 +336,11 @@
 	<div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
 		<div class="bg-white rounded-2xl border border-slate-200/80 p-4 flex items-center justify-between shadow-xs">
 			<div>
-				<p class="text-[11px] font-bold text-slate-500">{isPharmacy ? t('ui_total_medicines') : isGenericRetail ? `Total ${terms.itemPlural}` : t('p4_total_dishes')}</p>
+				<p class="text-[11px] font-bold text-slate-500">{`Total ${terms.itemPlural}`}</p>
 				<p class="text-2xl font-black text-slate-900 font-mono mt-0.5">{totalDishes}</p>
 			</div>
 			<div class="w-10 h-10 rounded-xl bg-violet-50 text-[#5B4DFF] flex items-center justify-center">
-				<UtensilsCrossed class="w-5 h-5" />
+				<VerticalIcon key={terms.iconKey} class="w-5 h-5" />
 			</div>
 		</div>
 		<div class="bg-white rounded-2xl border border-slate-200/80 p-4 flex items-center justify-between shadow-xs">
@@ -468,7 +469,7 @@
 	{:else if rows.length === 0}
 		<div class="p-14 rounded-2xl border border-slate-200/80 bg-white text-center space-y-3 shadow-xs">
 			<Search class="w-10 h-10 text-slate-300 mx-auto" />
-			<p class="text-sm font-bold text-slate-800">{t('p4_no_dishes_match_your_search_or')}</p>
+			<p class="text-sm font-bold text-slate-800">{`No ${terms.itemPlural.toLowerCase()} match your search or filters`}</p>
 			<Button variant="outline" size="sm" onclick={resetFilters} class="rounded-xl text-xs cursor-pointer">
 				{t('p4_reset_filters')}
 			</Button>
@@ -479,7 +480,7 @@
 				<thead>
 					<tr>
 						<th class={th}>{t('p4_photo')}</th>
-						<th class={th}>{@render sortBtn('name', t('p4_dish_name'))}</th>
+						<th class={th}>{@render sortBtn('name', `${terms.itemSingular} Name`)}</th>
 						<th class={th}>{t('p4_category')}</th>
 						<th class={th}>{@render sortBtn('price', t('p4_price'))}</th>
 						<th class={th}>{@render sortBtn('stock', t('p4_stock'))}</th>
@@ -507,7 +508,7 @@
 										src={item.image_url || ''}
 										alt={item.name}
 										mode="smart"
-										fallbackIcon="utensils"
+										fallbackIcon={merchantStore.isFoodStore ? 'utensils' : 'package'}
 										class="w-full h-full"
 									/>
 									{#if uploadingItemId === item.id}
@@ -524,18 +525,20 @@
 								{#if item.name_bn && item.name_bn !== item.name}
 									<p class="text-xs text-slate-500 mt-0.5">{item.name_bn}</p>
 								{/if}
-								<div class="flex items-center gap-1.5 mt-1.5">
-									{#if item.food_type === 'VEG'}
-										<Badge class="bg-emerald-50 text-emerald-700 border-emerald-200 text-[10px]">VEG</Badge>
-									{:else if item.food_type === 'SPICY'}
-										<Badge class="bg-amber-50 text-amber-700 border-amber-200 text-[10px] flex items-center gap-1">
-											<Flame class="w-2.5 h-2.5 text-amber-500" />
-											<span>SPICY</span>
-										</Badge>
-									{:else}
-										<Badge class="bg-violet-50 text-[#5B4DFF] border-violet-200 text-[10px]">NON-VEG</Badge>
-									{/if}
-								</div>
+								{#if merchantStore.isFoodStore}
+									<div class="flex items-center gap-1.5 mt-1.5">
+										{#if item.food_type === 'VEG'}
+											<Badge class="bg-emerald-50 text-emerald-700 border-emerald-200 text-[10px]">VEG</Badge>
+										{:else if item.food_type === 'SPICY'}
+											<Badge class="bg-amber-50 text-amber-700 border-amber-200 text-[10px] flex items-center gap-1">
+												<Flame class="w-2.5 h-2.5 text-amber-500" />
+												<span>SPICY</span>
+											</Badge>
+										{:else}
+											<Badge class="bg-violet-50 text-[#5B4DFF] border-violet-200 text-[10px]">NON-VEG</Badge>
+										{/if}
+									</div>
+								{/if}
 							</td>
 
 							<!-- Category -->

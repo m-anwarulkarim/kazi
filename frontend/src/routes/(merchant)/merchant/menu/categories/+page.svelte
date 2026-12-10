@@ -314,10 +314,10 @@
 				class="text-xl sm:text-2xl font-black text-slate-900 dark:text-slate-100 tracking-tight flex items-center gap-2"
 			>
 				<FolderTree class="w-6 h-6 text-[#5B4DFF]" />
-				<span>Menu Categories & Subcategories</span>
+				<span>{terminology.categoriesTitle} & Subcategories</span>
 			</h1>
 			<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-				Organize your store menu neatly with a root and subcategory tree
+				Organize your {terminology.storeLabel.toLowerCase()} catalog neatly with a root and subcategory tree
 			</p>
 		</div>
 

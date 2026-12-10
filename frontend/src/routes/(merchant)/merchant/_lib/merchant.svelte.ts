@@ -154,12 +154,20 @@ class MerchantStore {
 		return this.profile?.status === 'pending';
 	}
 
-	/** Every service this store offers, falling back to the single business_type for stores the
-	 * backend hasn't attached merchant_services to yet. */
+	/** Every service this store offers, falling back to business_type immediately so non-food
+	 * stores never flash restaurant labels while service metadata loads. */
 	get serviceSlugs(): string[] {
-		if (this.profile?.service_slugs?.length) return this.profile.service_slugs;
-		if (this.profile?.service_ids?.length) return this.profile.service_ids;
-		return this.profile?.business_type ? [this.profile.business_type] : [];
+		const out: string[] = [];
+		if (this.profile?.service_slugs?.length) {
+			out.push(...this.profile.service_slugs);
+		}
+		if (out.length === 0 && this.profile?.business_type) {
+			out.push(this.profile.business_type);
+		}
+		if (out.length === 0 && this.profile?.service_ids?.length) {
+			out.push(...this.profile.service_ids);
+		}
+		return out;
 	}
 
 	get isFoodStore(): boolean {
