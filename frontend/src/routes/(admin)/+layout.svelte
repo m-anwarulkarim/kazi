@@ -24,6 +24,7 @@
   } from "$lib/components/admin/admin-nav";
   import { badgeCounts } from "$lib/stores/badge-counts.svelte";
   import { presence } from "$lib/stores/presence.svelte";
+  import { adminBranding } from "$lib/stores/admin-branding.svelte";
   import { getAdminPermissionForPath } from "$lib/rbac/admin-permissions";
   import PushPermissionPrompt from "$lib/components/shared/PushPermissionPrompt.svelte";
   import { api } from "$lib/api";
@@ -155,6 +156,7 @@
     if (!isLoginPage && auth.isLoggedIn && auth.isAdmin) {
       presence.connect("admin");
       presence.setPresenceContext({ routeKey: pathname });
+      void adminBranding.load();
     }
   });
 

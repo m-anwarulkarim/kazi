@@ -30,7 +30,8 @@
 		Award,
 		PhoneCall,
 		RefreshCw,
-		CheckCircle2
+		CheckCircle2,
+		Palette
 	} from 'lucide-svelte';
 
 	let isBn = $derived(i18n.isBangla);
@@ -86,6 +87,18 @@
 
 	const settingsList: SettingOption[] = [
 		// Row 1
+		{
+			id: 'branding',
+			title: 'Logo & Branding',
+			href: '/admin/settings/branding',
+			icon: Palette,
+			iconBg: 'bg-[#5B4DFF]',
+			cardBg: 'bg-[#F5F3FF]',
+			borderColor: 'border-[#DDD6FE]',
+			category: 'general',
+			desc_bn: 'Upload custom Admin Panel logo, brand name, and subtitle',
+			desc_en: 'Upload custom Admin Panel logo, brand name, and subtitle'
+		},
 		{
 			id: 'delivery-charge',
 			title: 'Delivery Charge',

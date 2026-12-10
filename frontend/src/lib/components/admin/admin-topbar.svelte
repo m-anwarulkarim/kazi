@@ -10,7 +10,14 @@
     Menu as MenuIcon,
     PanelLeftOpen,
     PanelLeftClose,
+    Camera,
+    User,
+    Activity,
+    Palette,
+    Loader2,
   } from "lucide-svelte";
+  import { api } from "$lib/api";
+  import { adminBranding } from "$lib/stores/admin-branding.svelte";
   import LanguageSwitcher from "$lib/components/layout/language-switcher.svelte";
   import AdminCountrySwitcher from "$lib/components/admin/AdminCountrySwitcher.svelte";
   import PortalThemeSwitcher from "$lib/components/shared/portal-theme-switcher.svelte";
@@ -45,6 +52,47 @@
     if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
     return name.slice(0, 2).toUpperCase();
   });
+
+  let profileMenuOpen = $state(false);
+  let uploadingAvatar = $state(false);
+  let avatarInputEl = $state<HTMLInputElement | null>(null);
+
+  async function handleAdminAvatarUpload(event: Event) {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error("Image size cannot exceed 5MB");
+      return;
+    }
+    uploadingAvatar = true;
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const upRes = await api.upload<{ url: string }>("/upload?folder=avatars", fd);
+      if (!upRes.success || !upRes.data?.url) {
+        toast.error("Failed to upload photo");
+        return;
+      }
+      const updateRes = await api.put<any>("/auth/me", { avatar_url: upRes.data.url });
+      if (updateRes.success && auth.user) {
+        const nextUser = { ...auth.user, avatar_url: upRes.data.url };
+        auth.user = nextUser;
+        if (typeof localStorage !== "undefined") {
+          localStorage.setItem("kazi_user", JSON.stringify(nextUser));
+        }
+        toast.success("Admin profile photo updated");
+        profileMenuOpen = false;
+      } else {
+        toast.error(updateRes.message || "Failed to update profile photo");
+      }
+    } catch {
+      toast.error("Failed to upload profile photo");
+    } finally {
+      uploadingAvatar = false;
+      input.value = "";
+    }
+  }
 </script>
 
 <!-- Mobile Top Header -->
@@ -63,12 +111,16 @@
     <PortalBackButton home="/admin" compact />
     <a href="/admin" class="flex items-center gap-2 shrink-0 group">
       <div
-        class="w-8 h-8 rounded-xl bg-gradient-to-br from-[#5B4DFF] to-indigo-600 flex items-center justify-center text-white shadow-sm shadow-[#5B4DFF]/25"
+        class="w-8 h-8 rounded-xl overflow-hidden bg-gradient-to-br from-[#5B4DFF] to-indigo-600 flex items-center justify-center text-white shadow-sm shadow-[#5B4DFF]/25"
       >
-        <Flame class="w-4 h-4" />
+        {#if adminBranding.logoUrl}
+          <img src={adminBranding.logoUrl} alt={adminBranding.brandName} class="w-full h-full object-cover" />
+        {:else}
+          <Flame class="w-4 h-4" />
+        {/if}
       </div>
       <span class="text-xs font-black tracking-tight text-slate-900 uppercase">
-        KAZI
+        {adminBranding.brandName.split(' ')[0] || 'KAZI'}
       </span>
     </a>
   </div>
@@ -88,13 +140,18 @@
       <Search class="w-4 h-4" />
     </button>
 
-    <a
-      href="/admin/my-activity"
+    <button
+      type="button"
+      onclick={() => (profileMenuOpen = !profileMenuOpen)}
       title={auth.user?.full_name || t("admin_nav_my_activity")}
       class="w-8 h-8 rounded-full bg-gradient-to-tr from-indigo-500 to-violet-600 flex items-center justify-center text-white font-black text-xs ring-2 ring-slate-100 overflow-hidden cursor-pointer active:scale-95 transition-all"
     >
-      {userInitials}
-    </a>
+      {#if auth.user?.avatar_url}
+        <img src={auth.user.avatar_url} alt={auth.user.full_name || "Admin"} class="w-full h-full object-cover" />
+      {:else}
+        {userInitials}
+      {/if}
+    </button>
   </div>
 </header>
 
@@ -160,19 +217,99 @@
 
     <NotificationBell />
 
-    <a
-      href="/profile"
-      title={auth.user?.full_name || t("admin")}
-      class="flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-xl border border-slate-200/80 bg-slate-50/70 hover:bg-slate-100 transition-colors cursor-pointer"
-    >
-      <div
-        class="w-7 h-7 rounded-full bg-gradient-to-tr from-indigo-500 to-violet-600 flex items-center justify-center text-white font-bold text-[11px]"
+    <div class="relative">
+      <button
+        type="button"
+        onclick={() => (profileMenuOpen = !profileMenuOpen)}
+        title={auth.user?.full_name || t("admin")}
+        class="flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-xl border border-slate-200/80 bg-slate-50/70 hover:bg-slate-100 transition-colors cursor-pointer"
       >
-        {userInitials}
-      </div>
-      <span class="text-xs font-semibold text-slate-700 max-w-[120px] truncate">
-        {auth.user?.full_name || (t('admin'))}
-      </span>
-    </a>
+        <div
+          class="w-7 h-7 rounded-full overflow-hidden bg-gradient-to-tr from-indigo-500 to-violet-600 flex items-center justify-center text-white font-bold text-[11px] shrink-0"
+        >
+          {#if auth.user?.avatar_url}
+            <img src={auth.user.avatar_url} alt={auth.user.full_name || "Admin"} class="w-full h-full object-cover" />
+          {:else}
+            {userInitials}
+          {/if}
+        </div>
+        <span class="text-xs font-semibold text-slate-700 max-w-[120px] truncate">
+          {auth.user?.full_name || (t('admin'))}
+        </span>
+      </button>
+
+      {#if profileMenuOpen}
+        <button
+          type="button"
+          aria-label="Close profile menu"
+          onclick={() => (profileMenuOpen = false)}
+          class="fixed inset-0 z-40 cursor-default"
+        ></button>
+        <div class="absolute right-0 mt-2 w-64 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl z-50 p-3 space-y-2.5">
+          <div class="flex items-center gap-3 pb-2.5 border-b border-slate-100 dark:border-slate-800">
+            <div class="w-11 h-11 rounded-full overflow-hidden bg-gradient-to-tr from-indigo-500 to-violet-600 flex items-center justify-center text-white font-black text-sm shrink-0">
+              {#if auth.user?.avatar_url}
+                <img src={auth.user.avatar_url} alt="Avatar" class="w-full h-full object-cover" />
+              {:else}
+                {userInitials}
+              {/if}
+            </div>
+            <div class="min-w-0">
+              <p class="text-xs font-extrabold text-slate-900 dark:text-white truncate">{auth.user?.full_name || 'Admin'}</p>
+              <p class="text-[11px] text-slate-500 truncate">{auth.user?.email || auth.user?.phone || ''}</p>
+            </div>
+          </div>
+
+          <input
+            bind:this={avatarInputEl}
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            class="hidden"
+            onchange={handleAdminAvatarUpload}
+          />
+          <button
+            type="button"
+            disabled={uploadingAvatar}
+            onclick={() => avatarInputEl?.click()}
+            class="w-full flex items-center gap-2 px-3 py-2 rounded-xl bg-violet-50 hover:bg-violet-100 text-[#5B4DFF] text-xs font-bold transition-colors cursor-pointer"
+          >
+            {#if uploadingAvatar}
+              <Loader2 class="w-3.5 h-3.5 animate-spin" />
+              <span>Uploading Photo...</span>
+            {:else}
+              <Camera class="w-3.5 h-3.5" />
+              <span>Change Profile Photo</span>
+            {/if}
+          </button>
+
+          <div class="space-y-0.5 pt-1">
+            <a
+              href="/admin/settings/branding"
+              onclick={() => (profileMenuOpen = false)}
+              class="flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+            >
+              <Palette class="w-3.5 h-3.5 text-[#5B4DFF]" />
+              <span>Admin Logo & Branding</span>
+            </a>
+            <a
+              href="/admin/my-activity"
+              onclick={() => (profileMenuOpen = false)}
+              class="flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+            >
+              <Activity class="w-3.5 h-3.5 text-emerald-600" />
+              <span>My Activity</span>
+            </a>
+            <a
+              href="/profile"
+              onclick={() => (profileMenuOpen = false)}
+              class="flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+            >
+              <User class="w-3.5 h-3.5 text-slate-500" />
+              <span>Full Account Profile</span>
+            </a>
+          </div>
+        </div>
+      {/if}
+    </div>
   </div>
 </header>

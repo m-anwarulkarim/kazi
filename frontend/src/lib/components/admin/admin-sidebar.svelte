@@ -3,6 +3,7 @@
 	import { Flame, Search, Eye, LogOut } from 'lucide-svelte';
 	import { toast } from 'svelte-sonner';
 	import { auth } from '$lib/stores/auth.svelte';
+	import { adminBranding } from '$lib/stores/admin-branding.svelte';
 	import { t, i18n } from '$lib/i18n/index.svelte.js';
 	import AdminSidebarNav from './admin-sidebar-nav.svelte';
 	import type { AdminNavItem, AdminSubNavItem } from './admin-nav';
@@ -39,18 +40,22 @@
 >
 	<!-- Brand Header -->
 	<div class="h-18 flex items-center {sidebarOpen ? 'justify-between px-5' : 'justify-center px-2'} border-b border-slate-100 shrink-0">
-		<a href="/admin" class="flex items-center gap-3 group min-w-0" title="KAZI SUPERAPP">
-			<div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-[#5B4DFF] to-indigo-600 flex items-center justify-center text-white font-black text-lg shadow-sm shadow-[#5B4DFF]/25 shrink-0">
-				<Flame class="w-5 h-5" />
+		<a href="/admin" class="flex items-center gap-3 group min-w-0" title={adminBranding.brandName}>
+			<div class="w-10 h-10 rounded-2xl overflow-hidden bg-gradient-to-br from-[#5B4DFF] to-indigo-600 flex items-center justify-center text-white font-black text-lg shadow-sm shadow-[#5B4DFF]/25 shrink-0">
+				{#if adminBranding.logoUrl}
+					<img src={adminBranding.logoUrl} alt={adminBranding.brandName} class="w-full h-full object-cover" />
+				{:else}
+					<Flame class="w-5 h-5" />
+				{/if}
 			</div>
 			{#if sidebarOpen}
 				<div class="min-w-0">
 					<div class="font-extrabold text-slate-900 leading-tight flex items-center gap-1.5 text-[15px] tracking-tight">
-						<span class="truncate">KAZI SUPERAPP</span>
+						<span class="truncate">{adminBranding.brandName}</span>
 						<span class="text-[9px] uppercase px-1.5 py-0.5 rounded-sm bg-violet-100 text-[#5B4DFF] font-black shrink-0">PRO</span>
 					</div>
 					<div class="text-[11px] text-slate-400 font-medium mt-0.5 truncate">
-						{t('admin_dashboard_title')}
+						{adminBranding.subtitle || t('admin_dashboard_title')}
 					</div>
 				</div>
 			{/if}
