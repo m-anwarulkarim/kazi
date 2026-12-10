@@ -23,8 +23,70 @@
 		RotateCcw,
 		MapPin,
 		FileCheck2,
-		X
+		X,
+		Search,
+		Store,
+		UtensilsCrossed,
+		CookingPot,
+		Cake,
+		Coffee,
+		ShoppingBag,
+		ShoppingCart,
+		Shirt,
+		Laptop,
+		Pill,
+		HeartPulse,
+		Stethoscope,
+		Car,
+		Bike,
+		Plane,
+		Package,
+		Truck,
+		Wrench,
+		Scissors,
+		Sparkles,
+		Gift,
+		BookOpen,
+		PawPrint,
+		Zap,
+		PoundSterling
 	} from 'lucide-svelte';
+
+	const ICON_CHOICES: { key: string; label: string; icon: any }[] = [
+		{ key: 'layers', label: 'Layers', icon: Layers },
+		{ key: 'store', label: 'Store', icon: Store },
+		{ key: 'utensils', label: 'Food', icon: UtensilsCrossed },
+		{ key: 'cooking-pot', label: 'Kitchen', icon: CookingPot },
+		{ key: 'cake', label: 'Bakery', icon: Cake },
+		{ key: 'coffee', label: 'Cafe', icon: Coffee },
+		{ key: 'shopping-cart', label: 'Grocery', icon: ShoppingCart },
+		{ key: 'shopping-bag', label: 'Retail', icon: ShoppingBag },
+		{ key: 'pound-sterling', label: 'Pound', icon: PoundSterling },
+		{ key: 'shirt', label: 'Fashion', icon: Shirt },
+		{ key: 'cpu', label: 'Tech', icon: Laptop },
+		{ key: 'pill', label: 'Pharmacy', icon: Pill },
+		{ key: 'heart-pulse', label: 'Health', icon: HeartPulse },
+		{ key: 'stethoscope', label: 'Lab', icon: Stethoscope },
+		{ key: 'car', label: 'Car', icon: Car },
+		{ key: 'bike', label: 'Bike', icon: Bike },
+		{ key: 'plane', label: 'Travel', icon: Plane },
+		{ key: 'package', label: 'Parcel', icon: Package },
+		{ key: 'truck', label: 'Courier', icon: Truck },
+		{ key: 'zap', label: 'Express', icon: Zap },
+		{ key: 'wrench', label: 'Repair', icon: Wrench },
+		{ key: 'scissors', label: 'Salon', icon: Scissors },
+		{ key: 'sparkles', label: 'Beauty', icon: Sparkles },
+		{ key: 'gift', label: 'Gifts', icon: Gift },
+		{ key: 'book-open', label: 'Books', icon: BookOpen },
+		{ key: 'paw-print', label: 'Pets', icon: PawPrint }
+	];
+
+	function resolveIcon(key?: string | null, fallback: any = Store) {
+		const k = (key || '').toLowerCase().trim();
+		if (k === 'croissant') return Cake;
+		const hit = ICON_CHOICES.find((c) => c.key === k);
+		return hit ? hit.icon : fallback;
+	}
 
 	type LifecycleStatus = 'active' | 'inactive' | 'suspended';
 
@@ -42,6 +104,7 @@
 		country_enabled: boolean;
 		country_sort_order: number;
 		country_config?: Record<string, any> | null;
+		merchant_count?: number;
 	}
 
 	interface VerticalTreeNode {
@@ -163,8 +226,12 @@
 
 	let serviceTree = $state<VerticalTreeNode[]>([]);
 	let loading = $state(true);
-	let expandedVerticals = $state<Set<string>>(new Set());
+	// True single-open accordion: only 1 vertical open at a time (1st open by default, user can collapse all)
+	let activeVerticalId = $state<string | null>(null);
+	let didInitAccordion = $state(false);
 	let showArchived = $state(false);
+	let searchQuery = $state('');
+	let statusFilter = $state<'all' | LifecycleStatus>('all');
 
 	// Zone-Service overrides
 	let zones = $state<ZoneRow[]>([]);
@@ -202,6 +269,7 @@
 	let sSlug = $state('');
 	let sIcon = $state('store');
 	let sSortOrder = $state(10);
+	let sEnableInCurrentCountry = $state(true);
 	let savingService = $state(false);
 
 	// Delete confirmation modal
@@ -231,8 +299,9 @@
 			const res = await api.get<VerticalTreeNode[]>(`/admin/verticals-tree${qs}`, countryHeaders());
 			if (res.success && Array.isArray(res.data)) {
 				serviceTree = res.data.map((v) => ({ ...v, services: v.services || [] }));
-				if (expandedVerticals.size === 0) {
-					expandedVerticals = new Set(res.data.map((v) => v.id));
+				if (!didInitAccordion && serviceTree.length > 0) {
+					activeVerticalId = serviceTree[0].id;
+					didInitAccordion = true;
 				}
 			} else {
 				toast.error(res.error || 'Failed to load Verticals & Services');
@@ -303,10 +372,31 @@
 	}
 
 	function toggleVerticalExpanded(id: string) {
-		const next = new Set(expandedVerticals);
-		if (next.has(id)) next.delete(id);
-		else next.add(id);
-		expandedVerticals = next;
+		// Single-open accordion: clicking the open vertical closes it; clicking another closes the previous one
+		activeVerticalId = activeVerticalId === id ? null : id;
+	}
+
+	let filteredTree = $derived.by(() => {
+		const q = searchQuery.trim().toLowerCase();
+		return serviceTree
+			.map((v) => {
+				const verticalMatches = !q || v.name.toLowerCase().includes(q) || v.slug.toLowerCase().includes(q);
+				const services = (v.services || []).filter((s) => {
+					const st = effectiveServiceStatus(s);
+					if (statusFilter !== 'all' && st !== statusFilter) return false;
+					if (!q) return true;
+					return verticalMatches || s.name.toLowerCase().includes(q) || s.slug.toLowerCase().includes(q);
+				});
+				if (q && !verticalMatches && services.length === 0) return null;
+				if (statusFilter !== 'all' && services.length === 0) return null;
+				return { ...v, services };
+			})
+			.filter((v): v is VerticalTreeNode => v !== null);
+	});
+
+	function isVerticalOpen(id: string): boolean {
+		if (searchQuery.trim().length > 0 || statusFilter !== 'all') return true;
+		return activeVerticalId === id;
 	}
 
 	function effectiveServiceStatus(svc: ServiceTreeNode): LifecycleStatus {
@@ -531,6 +621,7 @@
 		sSlug = '';
 		sIcon = 'store';
 		sSortOrder = ((v.services?.length || 0) + 1) * 10;
+		sEnableInCurrentCountry = true;
 		serviceModalOpen = true;
 	}
 
@@ -571,10 +662,14 @@
 					slug,
 					icon: sIcon.trim() || 'store',
 					sort_order: Number(sSortOrder) || 0,
-					is_active: true
+					is_active: true,
+					...(sEnableInCurrentCountry && selectedCountry?.id
+						? { enable_in_country_id: selectedCountry.id }
+						: {})
 				});
 				if (!res.success) throw new Error(res.error || 'Failed to create service');
 				toast.success('Service created');
+				activeVerticalId = sVerticalId;
 			}
 			serviceModalOpen = false;
 			await loadServiceTree();
@@ -770,33 +865,92 @@
 		</Card>
 	</div>
 
-	<!-- Vertical -> Service Dynamic Tree -->
+	<!-- Search & Status Filter Toolbar -->
+	<div class="flex flex-wrap items-center justify-between gap-3">
+		<div class="relative flex-1 min-w-[220px] max-w-md">
+			<Search class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+			<input
+				type="text"
+				bind:value={searchQuery}
+				placeholder="Search verticals or services (e.g. grocery, pharmacy, ride)..."
+				class="w-full h-9 pl-9 pr-8 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-[#5B4DFF] focus:outline-none"
+			/>
+			{#if searchQuery}
+				<button
+					type="button"
+					onclick={() => (searchQuery = '')}
+					aria-label="Clear search"
+					class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
+				>
+					<X class="w-3.5 h-3.5" />
+				</button>
+			{/if}
+		</div>
+
+		<div class="inline-flex items-center gap-1 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-1">
+			{#each [
+				{ id: 'all', label: 'All' },
+				{ id: 'active', label: 'Active' },
+				{ id: 'inactive', label: 'Inactive' },
+				{ id: 'suspended', label: 'Suspended' }
+			] as f (f.id)}
+				<button
+					type="button"
+					onclick={() => (statusFilter = f.id as 'all' | LifecycleStatus)}
+					class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors cursor-pointer {statusFilter === f.id
+						? 'bg-[#5B4DFF] text-white'
+						: 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'}"
+				>
+					{f.label}
+				</button>
+			{/each}
+		</div>
+	</div>
+
+	<!-- Vertical -> Service Dynamic Tree (Single-Open Accordion) -->
 	<Card class="rounded-2xl border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xs">
-		<CardContent class="p-5 sm:p-6 space-y-3">
+		<CardContent class="p-4 sm:p-5 space-y-2.5">
 			{#if loading}
 				<div class="flex items-center justify-center py-14 text-slate-400">
 					<Loader2 class="w-5 h-5 animate-spin mr-2" />
 					<span class="text-xs font-semibold">Loading Verticals & Services...</span>
 				</div>
-			{:else if serviceTree.length === 0}
+			{:else if filteredTree.length === 0}
 				<div class="flex flex-col items-center justify-center py-14 text-slate-400 gap-2">
 					<Inbox class="w-8 h-8" />
-					<p class="text-xs font-semibold">No verticals configured yet</p>
+					<p class="text-xs font-semibold">
+						{searchQuery || statusFilter !== 'all' ? 'No verticals or services match your filter' : 'No verticals configured yet'}
+					</p>
+					{#if searchQuery || statusFilter !== 'all'}
+						<Button variant="outline" size="sm" onclick={() => { searchQuery = ''; statusFilter = 'all'; }} class="rounded-xl text-xs cursor-pointer">
+							Reset Filters
+						</Button>
+					{/if}
 				</div>
 			{:else}
-				<div class="space-y-3">
-					{#each serviceTree as v (v.id)}
-						<div class="rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden {v.deleted_at ? 'opacity-60' : ''}">
+				<div class="space-y-2.5">
+					{#each filteredTree as v (v.id)}
+						{@const VIcon = resolveIcon(v.icon, Layers)}
+						{@const open = isVerticalOpen(v.id)}
+						<div class="rounded-xl border transition-colors overflow-hidden {open
+							? 'border-[#5B4DFF]/40 dark:border-indigo-500/40 shadow-xs'
+							: 'border-slate-200 dark:border-slate-700/80'} {v.deleted_at ? 'opacity-60' : ''}">
 							<div
-								class="w-full flex flex-wrap items-center justify-between gap-2 px-4 py-3 bg-slate-50 dark:bg-slate-800/60"
+								class="w-full flex flex-wrap items-center justify-between gap-2 px-4 py-3 transition-colors {open
+									? 'bg-indigo-50/50 dark:bg-indigo-950/25'
+									: 'bg-slate-50/80 dark:bg-slate-800/50 hover:bg-slate-100/80 dark:hover:bg-slate-800'}"
 							>
 								<button
 									type="button"
 									onclick={() => toggleVerticalExpanded(v.id)}
+									aria-expanded={open}
 									aria-label="Toggle {v.name}"
-									class="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white cursor-pointer"
+									class="flex items-center gap-2.5 text-sm font-bold text-slate-900 dark:text-white cursor-pointer flex-1 text-left"
 								>
-									<ChevronDown class="w-4 h-4 text-slate-500 transition-transform {expandedVerticals.has(v.id) ? '' : '-rotate-90'}" />
+									<ChevronDown class="w-4 h-4 text-slate-500 transition-transform shrink-0 {open ? '' : '-rotate-90'}" />
+									<span class="w-7 h-7 rounded-lg bg-[#5B4DFF]/10 text-[#5B4DFF] dark:text-indigo-300 flex items-center justify-center shrink-0">
+										<VIcon class="w-3.5 h-3.5" />
+									</span>
 									<span class={v.deleted_at ? 'line-through' : ''}>{v.name}</span>
 									<span class="text-[11px] font-mono font-normal text-slate-400">({v.slug})</span>
 									{#if v.deleted_at}
@@ -806,15 +960,15 @@
 
 								<div class="flex items-center gap-2">
 									{#if !v.deleted_at}
-										<span class="text-xs font-semibold text-slate-500 dark:text-slate-400 mr-1">
-											{v.services.filter((s) => s.country_enabled).length} / {v.services.length} active
+										<span class="rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 px-2.5 py-0.5 text-[11px] font-bold text-slate-600 dark:text-slate-300">
+											{v.services.filter((s) => effectiveServiceStatus(s) === 'active').length} / {v.services.length} active
 										</span>
 										<Button
 											type="button"
 											variant="outline"
 											size="sm"
 											onclick={(e: MouseEvent) => openCreateService(v, e)}
-											class="h-7 px-2.5 text-[11px] font-bold rounded-lg"
+											class="h-7 px-2.5 text-[11px] font-bold rounded-lg cursor-pointer"
 										>
 											<Plus class="w-3 h-3 mr-1" />
 											Add Service
@@ -843,7 +997,7 @@
 											variant="outline"
 											size="sm"
 											onclick={() => restoreVertical(v.id)}
-											class="h-7 px-2.5 text-[11px] font-bold rounded-lg text-emerald-700 border-emerald-300 hover:bg-emerald-50 dark:text-emerald-400 dark:border-emerald-800"
+											class="h-7 px-2.5 text-[11px] font-bold rounded-lg text-emerald-700 border-emerald-300 hover:bg-emerald-50 dark:text-emerald-400 dark:border-emerald-800 cursor-pointer"
 										>
 											<RotateCcw class="w-3 h-3 mr-1" />
 											Restore
@@ -852,8 +1006,8 @@
 								</div>
 							</div>
 
-							{#if expandedVerticals.has(v.id)}
-								<div class="divide-y divide-slate-100 dark:divide-slate-800">
+							{#if open}
+								<div class="divide-y divide-slate-100 dark:divide-slate-800 bg-white dark:bg-slate-900">
 									{#if v.services.length === 0}
 										<div class="px-4 py-4 text-xs text-slate-400 flex items-center justify-between">
 											<span>No child services under {v.name} yet.</span>
@@ -867,15 +1021,29 @@
 										</div>
 									{:else}
 										{#each v.services as svc (svc.id)}
-											<div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 {svc.deleted_at ? 'opacity-60' : ''}">
-												<div class="flex items-center gap-2.5">
-													<span class="text-xs sm:text-sm font-semibold text-slate-800 dark:text-slate-100 {svc.deleted_at ? 'line-through' : ''}">{svc.name}</span>
-													<span class="text-[11px] font-mono text-slate-400">{svc.slug}</span>
-													{#if svc.deleted_at}
-														<span class="text-[10px] font-bold uppercase tracking-wide text-rose-500 bg-rose-50 dark:bg-rose-950/40 rounded px-1.5 py-0.5">Archived</span>
-													{:else if selectedZoneId && zoneOverrides[svc.id]?.inherited === false}
-														<span class="text-[10px] font-bold uppercase tracking-wide text-indigo-500 bg-indigo-50 dark:bg-indigo-950/40 rounded px-1.5 py-0.5">Zone override</span>
-													{/if}
+											{@const SIcon = resolveIcon(svc.icon || v.icon, Store)}
+											<div class="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 hover:bg-slate-50/70 dark:hover:bg-slate-800/30 transition-colors {svc.deleted_at ? 'opacity-60' : ''}">
+												<div class="flex items-center gap-2.5 min-w-0">
+													<span class="w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center shrink-0">
+														<SIcon class="w-3.5 h-3.5" />
+													</span>
+													<div class="min-w-0">
+														<div class="flex flex-wrap items-center gap-1.5">
+															<span class="text-xs sm:text-sm font-semibold text-slate-800 dark:text-slate-100 {svc.deleted_at ? 'line-through' : ''}">{svc.name}</span>
+															<span class="text-[11px] font-mono text-slate-400">{svc.slug}</span>
+															{#if (svc.merchant_count ?? 0) > 0}
+																<span class="inline-flex items-center gap-1 rounded-md bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 text-[10px] font-bold text-slate-600 dark:text-slate-300">
+																	<Store class="w-2.5 h-2.5" />
+																	{svc.merchant_count} {svc.merchant_count === 1 ? 'store' : 'stores'}
+																</span>
+															{/if}
+															{#if svc.deleted_at}
+																<span class="text-[10px] font-bold uppercase tracking-wide text-rose-500 bg-rose-50 dark:bg-rose-950/40 rounded px-1.5 py-0.5">Archived</span>
+															{:else if selectedZoneId && zoneOverrides[svc.id]?.inherited === false}
+																<span class="text-[10px] font-bold uppercase tracking-wide text-indigo-500 bg-indigo-50 dark:bg-indigo-950/40 rounded px-1.5 py-0.5">Zone override</span>
+															{/if}
+														</div>
+													</div>
 												</div>
 												{#if svc.deleted_at}
 													<Button
@@ -883,20 +1051,20 @@
 														variant="outline"
 														size="sm"
 														onclick={() => restoreService(svc.id)}
-														class="h-7 px-2.5 text-[11px] font-bold rounded-lg text-emerald-700 border-emerald-300 hover:bg-emerald-50 dark:text-emerald-400 dark:border-emerald-800"
+														class="h-7 px-2.5 text-[11px] font-bold rounded-lg text-emerald-700 border-emerald-300 hover:bg-emerald-50 dark:text-emerald-400 dark:border-emerald-800 cursor-pointer"
 													>
 														<RotateCcw class="w-3 h-3 mr-1" />
 														Restore
 													</Button>
 												{:else}
 													<div class="flex flex-wrap items-center gap-2">
-														<div class="flex items-center gap-1.5">
-															<span class="text-[11px] text-slate-400">Order</span>
+														<div class="flex items-center gap-1">
+															<span class="text-[10px] font-semibold text-slate-400">Order</span>
 															<Input
 																type="number"
 																value={svc.country_sort_order}
 																oninput={(e: Event) => updateServiceSortOrder(svc, Number((e.target as HTMLInputElement).value) || 0)}
-																class="h-7 w-16 text-center text-xs px-1"
+																class="h-7 w-14 text-center text-xs px-1"
 															/>
 														</div>
 														<Button
@@ -904,11 +1072,25 @@
 															variant="outline"
 															size="sm"
 															onclick={() => openConfigDrawer(v, svc)}
-															class="h-7 px-2.5 text-[11px] font-bold rounded-lg"
+															class="h-7 px-2.5 text-[11px] font-bold rounded-lg cursor-pointer"
 														>
 															<Sliders class="w-3 h-3 mr-1" />
-															Onboarding Fields
+															Configure
 														</Button>
+														<select
+															aria-label="Status for {svc.name}"
+															value={effectiveServiceStatus(svc)}
+															onchange={(e: Event) => setServiceStatus(svc, (e.target as HTMLSelectElement).value as LifecycleStatus)}
+															class="h-7 rounded-lg border text-[11px] font-bold px-2 cursor-pointer focus:outline-none {effectiveServiceStatus(svc) === 'active'
+																? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-400 dark:border-emerald-800'
+																: effectiveServiceStatus(svc) === 'suspended'
+																	? 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-400 dark:border-amber-800'
+																	: 'bg-slate-100 text-slate-500 border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700'}"
+														>
+															<option value="active">Active</option>
+															<option value="inactive">Inactive</option>
+															<option value="suspended">Suspended</option>
+														</select>
 														<button
 															type="button"
 															aria-label="Edit {svc.name}"
@@ -927,20 +1109,6 @@
 														>
 															<Trash2 class="w-3.5 h-3.5" />
 														</button>
-														<select
-															aria-label="Status for {svc.name}"
-															value={effectiveServiceStatus(svc)}
-															onchange={(e: Event) => setServiceStatus(svc, (e.target as HTMLSelectElement).value as LifecycleStatus)}
-															class="h-7 rounded-lg border text-[11px] font-bold px-2 cursor-pointer focus:outline-none {effectiveServiceStatus(svc) === 'active'
-																? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-400 dark:border-emerald-800'
-																: effectiveServiceStatus(svc) === 'suspended'
-																	? 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-400 dark:border-amber-800'
-																	: 'bg-slate-100 text-slate-500 border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700'}"
-														>
-															<option value="active">Active</option>
-															<option value="inactive">Inactive</option>
-															<option value="suspended">Suspended</option>
-														</select>
 													</div>
 												{/if}
 											</div>
@@ -1077,15 +1245,28 @@
 				<label for="v-slug" class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">Slug *</label>
 				<Input id="v-slug" bind:value={vSlug} placeholder="e.g. pet_care" class="font-mono text-xs" />
 			</div>
-			<div class="grid grid-cols-2 gap-3">
-				<div>
-					<label for="v-icon" class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">Icon key</label>
-					<Input id="v-icon" bind:value={vIcon} placeholder="layers" class="text-xs" />
+			<div>
+				<span class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5">Icon</span>
+				<div class="grid grid-cols-6 gap-1.5 max-h-32 overflow-y-auto p-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40">
+					{#each ICON_CHOICES as ic (ic.key)}
+						{@const Ic = ic.icon}
+						<button
+							type="button"
+							title={ic.label}
+							onclick={() => (vIcon = ic.key)}
+							class="flex flex-col items-center justify-center gap-0.5 rounded-lg p-1.5 text-[9px] font-semibold transition-colors cursor-pointer {vIcon === ic.key
+								? 'bg-[#5B4DFF] text-white'
+								: 'text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-700'}"
+						>
+							<Ic class="w-3.5 h-3.5" />
+							<span class="truncate max-w-full">{ic.label}</span>
+						</button>
+					{/each}
 				</div>
-				<div>
-					<label for="v-sort" class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">Sort Order</label>
-					<Input id="v-sort" type="number" bind:value={vSortOrder} class="text-xs" />
-				</div>
+			</div>
+			<div>
+				<label for="v-sort" class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">Sort Order</label>
+				<Input id="v-sort" type="number" bind:value={vSortOrder} class="text-xs" />
 			</div>
 		</div>
 		<Dialog.Footer>
@@ -1106,6 +1287,20 @@
 			</Dialog.Title>
 		</Dialog.Header>
 		<div class="space-y-3 py-2">
+			{#if editingService}
+				<div>
+					<label for="s-vertical" class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">Parent Vertical</label>
+					<select
+						id="s-vertical"
+						bind:value={sVerticalId}
+						class="w-full h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 text-xs font-medium text-slate-900 dark:text-white focus:border-[#5B4DFF] focus:outline-none"
+					>
+						{#each serviceTree.filter((x) => !x.deleted_at) as v (v.id)}
+							<option value={v.id}>{v.name}</option>
+						{/each}
+					</select>
+				</div>
+			{/if}
 			<div>
 				<label for="s-name" class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">Service Name *</label>
 				<Input
@@ -1120,16 +1315,35 @@
 				<label for="s-slug" class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">Slug *</label>
 				<Input id="s-slug" bind:value={sSlug} placeholder="e.g. butcher_meat" class="font-mono text-xs" />
 			</div>
-			<div class="grid grid-cols-2 gap-3">
-				<div>
-					<label for="s-icon" class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">Icon key</label>
-					<Input id="s-icon" bind:value={sIcon} placeholder="store" class="text-xs" />
-				</div>
-				<div>
-					<label for="s-sort" class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">Sort Order</label>
-					<Input id="s-sort" type="number" bind:value={sSortOrder} class="text-xs" />
+			<div>
+				<span class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5">Icon</span>
+				<div class="grid grid-cols-6 gap-1.5 max-h-32 overflow-y-auto p-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40">
+					{#each ICON_CHOICES as ic (ic.key)}
+						{@const Ic = ic.icon}
+						<button
+							type="button"
+							title={ic.label}
+							onclick={() => (sIcon = ic.key)}
+							class="flex flex-col items-center justify-center gap-0.5 rounded-lg p-1.5 text-[9px] font-semibold transition-colors cursor-pointer {sIcon === ic.key
+								? 'bg-[#5B4DFF] text-white'
+								: 'text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-700'}"
+						>
+							<Ic class="w-3.5 h-3.5" />
+							<span class="truncate max-w-full">{ic.label}</span>
+						</button>
+					{/each}
 				</div>
 			</div>
+			<div>
+				<label for="s-sort" class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">Sort Order</label>
+				<Input id="s-sort" type="number" bind:value={sSortOrder} class="text-xs" />
+			</div>
+			{#if !editingService && selectedCountry?.id}
+				<label class="flex items-center gap-2 rounded-xl border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/60 dark:bg-emerald-950/30 px-3 py-2 text-xs font-semibold text-emerald-800 dark:text-emerald-200 cursor-pointer">
+					<input type="checkbox" bind:checked={sEnableInCurrentCountry} class="accent-emerald-600" />
+					<span>Enable immediately in {selectedCountry.name} ({selectedCountry.code})</span>
+				</label>
+			{/if}
 		</div>
 		<Dialog.Footer>
 			<Button variant="outline" size="sm" onclick={() => (serviceModalOpen = false)}>Cancel</Button>

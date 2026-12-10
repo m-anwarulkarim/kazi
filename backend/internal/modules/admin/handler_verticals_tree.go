@@ -66,6 +66,7 @@ type serviceNode struct {
 	CountryEnabled   bool            `json:"country_enabled"`
 	CountrySortOrder int             `json:"country_sort_order"`
 	CountryConfig    json.RawMessage `json:"country_config,omitempty"`
+	MerchantCount    int64           `json:"merchant_count"`
 }
 
 type verticalNode struct {
@@ -135,6 +136,7 @@ func (h *VerticalsTreeHandler) GetVerticalsTree(w http.ResponseWriter, r *http.R
 		CountryEnabled   *bool           `gorm:"column:country_enabled"`
 		CountrySortOrder *int            `gorm:"column:country_sort_order"`
 		CountryConfig    json.RawMessage `gorm:"column:country_config"`
+		MerchantCount    int64           `gorm:"column:merchant_count"`
 	}
 	if countryID != uuid.Nil {
 		if err := h.db.WithContext(r.Context()).Raw(`
@@ -142,20 +144,36 @@ func (h *VerticalsTreeHandler) GetVerticalsTree(w http.ResponseWriter, r *http.R
 			       s.status, s.deleted_at,
 			       COALESCE(s.config,'{}'::jsonb) AS config,
 			       cs.id AS country_service_id, cs.is_active AS country_enabled,
-			       cs.sort_order AS country_sort_order, COALESCE(cs.config,'{}'::jsonb) AS country_config
+			       cs.sort_order AS country_sort_order, COALESCE(cs.config,'{}'::jsonb) AS country_config,
+			       COALESCE(mc.merchant_count, 0) AS merchant_count
 			FROM services s
 			LEFT JOIN country_services cs ON cs.service_id = s.id AND cs.country_id = ?
+			LEFT JOIN (
+				SELECT ms.service_id, COUNT(DISTINCT m.id) AS merchant_count
+				FROM merchant_services ms
+				JOIN merchants m ON m.id = ms.merchant_id AND m.deleted_at IS NULL AND (m.country_id = ? OR m.country_id IS NULL)
+				GROUP BY ms.service_id
+			) mc ON mc.service_id = s.id
 			`+serviceDeletedClause+`
-			ORDER BY s.sort_order, s.name`, countryID).Scan(&services).Error; err != nil {
+			ORDER BY s.sort_order, s.name`, countryID, countryID).Scan(&services).Error; err != nil {
 			response.Error(w, http.StatusInternalServerError, "could not load services")
 			return
 		}
 	} else {
 		if err := h.db.WithContext(r.Context()).Raw(`
-			SELECT id, vertical_id, slug, name, name_bn, icon, sort_order, is_active,
-			       status, deleted_at,
-			       COALESCE(config,'{}'::jsonb) AS config
-			FROM services ` + deletedFilter + ` ORDER BY sort_order, name`).Scan(&services).Error; err != nil {
+			SELECT s.id, s.vertical_id, s.slug, s.name, s.name_bn, s.icon, s.sort_order, s.is_active,
+			       s.status, s.deleted_at,
+			       COALESCE(s.config,'{}'::jsonb) AS config,
+			       COALESCE(mc.merchant_count, 0) AS merchant_count
+			FROM services s
+			LEFT JOIN (
+				SELECT ms.service_id, COUNT(DISTINCT m.id) AS merchant_count
+				FROM merchant_services ms
+				JOIN merchants m ON m.id = ms.merchant_id AND m.deleted_at IS NULL
+				GROUP BY ms.service_id
+			) mc ON mc.service_id = s.id
+			`+serviceDeletedClause+`
+			ORDER BY s.sort_order, s.name`).Scan(&services).Error; err != nil {
 			response.Error(w, http.StatusInternalServerError, "could not load services")
 			return
 		}
@@ -169,6 +187,7 @@ func (h *VerticalsTreeHandler) GetVerticalsTree(w http.ResponseWriter, r *http.R
 			IsActive: s.IsActive, Status: s.Status, DeletedAt: s.DeletedAt, Config: s.Config,
 			CountryServiceID: s.CountryServiceID,
 			CountryConfig:    s.CountryConfig,
+			MerchantCount:    s.MerchantCount,
 		}
 		if countryID != uuid.Nil {
 			// No country_services row yet = not enabled for this country.
@@ -366,8 +385,9 @@ type serviceInput struct {
 	Icon       *string         `json:"icon"`
 	SortOrder  *int            `json:"sort_order"`
 	IsActive   *bool           `json:"is_active"`
-	Status     string          `json:"status"`
-	Config     json.RawMessage `json:"config"`
+	Status            string          `json:"status"`
+	Config            json.RawMessage `json:"config"`
+	EnableInCountryID string          `json:"enable_in_country_id,omitempty"`
 }
 
 func (h *VerticalsTreeHandler) CreateService(w http.ResponseWriter, r *http.Request) {
@@ -415,6 +435,16 @@ func (h *VerticalsTreeHandler) CreateService(w http.ResponseWriter, r *http.Requ
 	).Error; err != nil {
 		response.Error(w, http.StatusInternalServerError, "could not create service: "+err.Error())
 		return
+	}
+	if cidRaw := strings.TrimSpace(in.EnableInCountryID); cidRaw != "" {
+		if cid, parseErr := uuid.Parse(cidRaw); parseErr == nil && cid != uuid.Nil {
+			_ = h.db.WithContext(r.Context()).Exec(`
+				INSERT INTO country_services (country_id, service_id, is_active, sort_order, created_at, updated_at)
+				VALUES (?, ?, true, ?, now(), now())
+				ON CONFLICT (country_id, service_id) DO UPDATE SET is_active = true, updated_at = now()`,
+				cid, id, intOr(in.SortOrder, 0),
+			).Error
+		}
 	}
 	response.Success(w, http.StatusCreated, "Service created", map[string]any{"id": id})
 }
