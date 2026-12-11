@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -143,7 +144,7 @@ func (h *AdminHandler) ListMerchantChangeRequests(w http.ResponseWriter, r *http
 
 	if reqType != "" && reqType != "all" {
 		if reqType == "cod" {
-			query += ` AND (q.request_type IN ('cod', 'cod_enabled') OR q.changes ? 'cod_enabled' OR q.changes ? 'cod_status')`
+			query += ` AND (q.request_type IN ('cod', 'cod_enabled') OR jsonb_exists(q.changes, 'cod_enabled') OR jsonb_exists(q.changes, 'cod_status'))`
 		} else {
 			query += ` AND q.request_type = ?`
 			args = append(args, reqType)
@@ -159,6 +160,7 @@ func (h *AdminHandler) ListMerchantChangeRequests(w http.ResponseWriter, r *http
 
 	var rows []adminChangeRequest
 	if err := h.db().WithContext(r.Context()).Raw(query, args...).Scan(&rows).Error; err != nil {
+		log.Printf("[admin] ListMerchantChangeRequests error: %v", err)
 		response.Error(w, http.StatusInternalServerError, "Failed to load change requests")
 		return
 	}

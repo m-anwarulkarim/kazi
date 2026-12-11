@@ -288,6 +288,7 @@ type AdminModifierGroupInput struct {
 type ProductFormInput struct {
 	MerchantID         uuid.UUID            `json:"merchant_id" validate:"required"`
 	CategoryID         *uuid.UUID           `json:"category_id"`
+	CategoryIDs        []uuid.UUID          `json:"category_ids,omitempty"`
 	Name               string               `json:"name" validate:"required,min=2,max=150"`
 	NameBn             string               `json:"name_bn"`
 	ShortName          string               `json:"short_name"`
@@ -304,6 +305,8 @@ type ProductFormInput struct {
 	CostPrice          float64              `json:"cost_price"`
 	Currency           string               `json:"currency"`
 	SKU                string               `json:"sku"`
+	Barcode            string               `json:"barcode"`
+	Brand              string               `json:"brand"`
 	Unit               string               `json:"unit"`
 	UnitValue          *float64             `json:"unit_value"`
 	StockQty           *int                 `json:"stock_quantity"`
@@ -770,6 +773,9 @@ type AdminStoreItem struct {
 	CategoryCount     int64           `json:"category_count"`
 	ProductCount      int64           `json:"product_count"`
 	OrderCount        int64           `json:"order_count"`
+	AcceptanceRate    float64         `json:"acceptance_rate"`
+	CancellationRate  float64         `json:"cancellation_rate"`
+	CompletedOrders   int64           `json:"completed_orders"`
 	GlobalCategoryIDs []string        `json:"global_category_ids"`
 	// ServiceSlugs lists every service this store offers (merchant_services), e.g. a Superstore
 	// offering both "grocery" and "pharmacy". BusinessType always stays the single primary one.

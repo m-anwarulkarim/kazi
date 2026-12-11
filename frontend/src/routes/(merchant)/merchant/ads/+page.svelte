@@ -36,12 +36,19 @@
 		budget_total: number;
 		budget_daily: number;
 		spent_total: number;
+		locked_budget?: number;
+		refunded_budget?: number;
 		bid_amount: number;
 		status: string;
+		approval_status?: 'pending_review' | 'approved' | 'rejected' | string;
+		rejection_reason?: string | null;
 		impressions?: number;
 		clicks?: number;
 		conversions?: number;
+		attributed_orders?: number;
+		attributed_revenue?: number;
 		ctr_pct?: number;
+		roas?: number;
 		starts_at?: string | null;
 		ends_at?: string | null;
 		created_at: string;
@@ -50,13 +57,20 @@
 	interface AdsSummary {
 		active_count: number;
 		paused_count: number;
+		pending_review_count?: number;
+		rejected_count?: number;
 		total_budget: number;
 		total_spent: number;
+		total_locked_budget?: number;
 		total_impressions: number;
 		total_clicks: number;
 		total_conversions: number;
+		total_attributed_orders?: number;
+		total_attributed_revenue?: number;
 		ctr_pct: number;
 		roas: number;
+		wallet_balance?: number;
+		wallet_currency?: string;
 	}
 
 	interface AdsListPayload {
@@ -98,6 +112,7 @@
 		let total_impressions = 0;
 		let total_clicks = 0;
 		let total_conversions = 0;
+		let total_attributed_revenue = 0;
 		for (const ad of ads) {
 			if (ad.status === 'active') active_count++;
 			if (ad.status === 'paused') paused_count++;
@@ -106,9 +121,10 @@
 			total_impressions += ad.impressions || 0;
 			total_clicks += ad.clicks || 0;
 			total_conversions += ad.conversions || 0;
+			total_attributed_revenue += ad.attributed_revenue || 0;
 		}
 		const ctr_pct = total_impressions > 0 ? (total_clicks / total_impressions) * 100 : 0;
-		const roas = total_spent > 0 && total_conversions > 0 ? (total_conversions * 35000) / total_spent : 0;
+		const roas = total_spent > 0 && total_attributed_revenue > 0 ? total_attributed_revenue / total_spent : 0;
 		return {
 			active_count,
 			paused_count,
@@ -117,6 +133,7 @@
 			total_impressions,
 			total_clicks,
 			total_conversions,
+			total_attributed_revenue,
 			ctr_pct,
 			roas
 		};
@@ -519,6 +536,43 @@
 		</div>
 	</div>
 
+	<!-- Ad Wallet & Escrow Summary Bar -->
+	<div class="rounded-2xl border border-slate-200/80 bg-gradient-to-r from-indigo-50/70 via-white to-emerald-50/70 px-4 py-3.5 flex flex-wrap items-center justify-between gap-4">
+		<div class="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs">
+			<div>
+				<span class="text-slate-500 font-semibold block">Ad Wallet Balance</span>
+				<span class="text-base font-black text-slate-900">
+					{formatPrice(Math.round((summary.wallet_balance || 0) / 100))}
+				</span>
+			</div>
+			<div class="h-7 w-px bg-slate-200 hidden sm:block"></div>
+			<div>
+				<span class="text-slate-500 font-semibold block">Escrow Locked</span>
+				<span class="text-sm font-bold text-indigo-700">
+					{formatPrice(Math.round((summary.total_locked_budget || 0) / 100))}
+				</span>
+			</div>
+			<div class="h-7 w-px bg-slate-200 hidden sm:block"></div>
+			<div>
+				<span class="text-slate-500 font-semibold block">Attributed Revenue (24h)</span>
+				<span class="text-sm font-bold text-emerald-700">
+					{formatPrice(Math.round((summary.total_attributed_revenue || 0) / 100))}
+				</span>
+			</div>
+			{#if (summary.pending_review_count || 0) > 0}
+				<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 font-bold text-[11px]">
+					{summary.pending_review_count} Pending Review
+				</span>
+			{/if}
+		</div>
+		<a
+			href="/merchant/wallet"
+			class="text-xs font-bold text-[#5B4DFF] hover:underline"
+		>
+			Manage Wallet →
+		</a>
+	</div>
+
 	<!-- 4 Real KPI Cards -->
 	<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
 		<Card class="rounded-2xl border-slate-200/80 shadow-xs">
@@ -712,27 +766,19 @@
 											{formatShortDate(ad.starts_at)} → {formatShortDate(ad.ends_at)}
 										</span>
 									{/if}
+									{#if ad.approval_status === 'pending_review'}
+										<span class="inline-flex items-center px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold">
+											Pending Admin Review
+										</span>
+									{:else if ad.approval_status === 'rejected'}
+										<span class="inline-flex items-center px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-bold">
+											Rejected{ad.rejection_reason ? `: ${ad.rejection_reason}` : ''}
+										</span>
+									{/if}
 								</div>
 							</div>
 
 							<div class="flex items-center flex-wrap gap-2">
-								{#if ad.status === 'active'}
-									<Button
-										variant="outline"
-										size="sm"
-										onclick={() => simulateClick(ad)}
-										disabled={simulatingId === ad.id}
-										class="rounded-xl text-xs font-semibold text-[#5B4DFF] border-violet-200 hover:bg-violet-50 cursor-pointer gap-1"
-									>
-										{#if simulatingId === ad.id}
-											<Loader2 class="w-3.5 h-3.5 animate-spin" />
-										{:else}
-											<MousePointerClick class="w-3.5 h-3.5" />
-										{/if}
-										{t('mads_btn_test_click')}
-									</Button>
-								{/if}
-
 								<a
 									href="/merchant/ads/{ad.id}"
 									class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 hover:text-[#5B4DFF] hover:border-violet-200 hover:bg-violet-50 transition-colors shadow-2xs"

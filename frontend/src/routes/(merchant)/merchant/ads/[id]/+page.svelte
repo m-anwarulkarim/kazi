@@ -3,7 +3,8 @@
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { api } from '$lib/api';
-	import { i18n, formatNumber, t} from '$lib/i18n/index.svelte.js';
+	import { i18n, formatNumber, formatPrice, t} from '$lib/i18n/index.svelte.js';
+	import { mediaUrl } from '$lib/utils/media-url';
 	import { country } from '$lib/stores/country.svelte';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -134,6 +135,16 @@
 			{t('ad_not_found')}
 		</Card>
 	{:else}
+		{#if ad.approval_status === 'pending_review'}
+			<div class="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800 font-semibold">
+				Pending Admin Review — your campaign budget ({formatPrice(Math.round((ad.locked_budget || ad.budget_total || 0) / 100))}) is held in escrow and will go live immediately upon approval.
+			</div>
+		{:else if ad.approval_status === 'rejected'}
+			<div class="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800 font-semibold">
+				Rejected by Admin{ad.rejection_reason ? `: ${ad.rejection_reason}` : ''}. Any unspent locked budget has been refunded to your wallet.
+			</div>
+		{/if}
+
 		<!-- 4 KPI Summary Cards -->
 		<div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
 			<Card class="rounded-2xl border-slate-200/80 shadow-xs bg-white p-5 space-y-1">
@@ -163,13 +174,18 @@
 
 			<Card class="rounded-2xl border-slate-200/80 shadow-xs bg-white p-5 space-y-1">
 				<div class="flex items-center justify-between text-slate-500 text-xs font-semibold">
-					<span>{t('conversions_orders')}</span>
+					<span>{t('conversions_orders')} / ROAS</span>
 					<div class="p-1.5 rounded-lg bg-emerald-50 text-emerald-600"><ShoppingBag class="w-4 h-4" /></div>
 				</div>
 				<div class="text-2xl font-black text-slate-900 tracking-tight">
-					{formatNumber(ad.conversions || 0)}
+					{formatNumber(ad.attributed_orders ?? ad.conversions ?? 0)}
+					{#if (ad.roas || 0) > 0}
+						<span class="text-sm font-bold text-emerald-600 ml-1">({Number(ad.roas).toFixed(1)}x)</span>
+					{/if}
 				</div>
-				<p class="text-[11px] text-slate-400">{t('direct_orders_placed')}</p>
+				<p class="text-[11px] text-slate-400">
+					Attributed Revenue: {formatPrice(Math.round((ad.attributed_revenue || 0) / 100))}
+				</p>
 			</Card>
 
 			<Card class="rounded-2xl border-slate-200/80 shadow-xs bg-white p-5 space-y-1">
@@ -178,10 +194,10 @@
 					<div class="p-1.5 rounded-lg bg-amber-50 text-amber-600"><DollarSign class="w-4 h-4" /></div>
 				</div>
 				<div class="text-2xl font-black text-slate-900 tracking-tight">
-					{country.currencySymbol}{formatNumber((ad.spent_total || 0) / 100)}
+					{formatPrice(Math.round((ad.spent_total || 0) / 100))}
 				</div>
 				<p class="text-[11px] text-slate-400">
-					{t('budget_91')} {country.currencySymbol}{formatNumber((ad.budget_total || 0) / 100)}
+					{t('budget_91')} {formatPrice(Math.round((ad.budget_total || 0) / 100))}
 				</p>
 			</Card>
 		</div>
@@ -255,7 +271,7 @@
 						{#if creative?.media_url}
 							<div class="relative h-44 bg-slate-100 overflow-hidden">
 								<img
-									src={creative.media_url}
+									src={mediaUrl(creative.media_url)}
 									alt="Ad Preview"
 									class="w-full h-full object-cover"
 									onerror={(e) => {

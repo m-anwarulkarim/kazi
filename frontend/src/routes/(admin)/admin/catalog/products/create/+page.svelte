@@ -12,6 +12,7 @@
 	import { Switch } from '$lib/components/ui/switch/index.js';
 	import { toast } from 'svelte-sonner';
 	import ModifierGroupEditor, { type ModifierGroup } from '$lib/components/shared/ModifierGroupEditor.svelte';
+	import CategoryTreePicker from '$lib/components/shared/CategoryTreePicker.svelte';
 	import ImageUploadField from '$lib/components/admin/category-tree/image-upload-field.svelte';
 	import AiCatalogAssistButton from '$lib/components/shared/AiCatalogAssistButton.svelte';
 	import FoodAttributesSection from '$lib/components/shared/FoodAttributesSection.svelte';
@@ -76,6 +77,7 @@
 	let name = $state('');
 	let merchantId = $state<string>('');
 	let categoryId = $state<string>('');
+	let selectedCategoryIds = $state<string[]>([]);
 	let description = $state('');
 	let imageUrl = $state('');
 	let unit = $state('');
@@ -85,6 +87,8 @@
 	let compareAtPrice = $state<number>(0);
 	let costPrice = $state<number>(0);
 	let sku = $state('');
+	let barcode = $state('');
+	let brand = $state('');
 	let stockQuantity = $state<number>(50);
 	let trackStock = $state(false);
 	let isAvailable = $state(true);
@@ -219,6 +223,7 @@
 			const payload = {
 				merchant_id: merchantId,
 				category_id: categoryId ? categoryId : undefined,
+				category_ids: selectedCategoryIds.length > 0 ? selectedCategoryIds : undefined,
 				name: name.trim(),
 				description: description.trim() || undefined,
 				image_url: imageUrl.trim() || undefined,
@@ -230,6 +235,8 @@
 				cost_price: Number(costPrice) || 0,
 				currency: selectedStoreCurrency,
 				sku: sku.trim() || undefined,
+				barcode: barcode.trim() || undefined,
+				brand: brand.trim() || undefined,
 				stock_quantity: trackStock ? Number(stockQuantity) : null,
 				track_stock: Boolean(trackStock),
 				is_available: Boolean(isAvailable),
@@ -385,20 +392,28 @@
 						</div>
 
 						<div>
-							<label for="category-select" class="text-xs font-bold text-slate-700 block mb-1.5">
-								Category
+							<label for="product-brand" class="text-xs font-bold text-slate-700 block mb-1.5">
+								Brand (optional)
 							</label>
-							<select
-								id="category-select"
-								bind:value={categoryId}
-								class="w-full h-10 px-3 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-800 focus:ring-2 focus:ring-[#5B4DFF] focus:outline-none"
-							>
-								<option value="">General / Uncategorized</option>
-								{#each availableCategories as cat}
-									<option value={cat.id}>{cat.name}</option>
-								{/each}
-							</select>
+							<Input
+								id="product-brand"
+								bind:value={brand}
+								placeholder="e.g. Pran, Aarong, Square, Unilever"
+								class="h-10 rounded-xl bg-slate-50 border-slate-200 text-xs focus-visible:ring-[#5B4DFF]"
+							/>
 						</div>
+					</div>
+
+					<div class="space-y-1.5">
+						<span class="text-xs font-bold text-slate-700 block">
+							Categories (Parent → Child → Sub-Child)
+						</span>
+						<CategoryTreePicker
+							categories={availableCategories}
+							bind:primaryId={categoryId}
+							bind:selectedIds={selectedCategoryIds}
+							verticalLabel={stores.find((s) => s.id === merchantId)?.business_type || ''}
+						/>
 					</div>
 
 					<div>
@@ -511,16 +526,29 @@
 					</CardTitle>
 				</CardHeader>
 				<CardContent class="p-5 sm:p-6 space-y-4">
-					<div>
-						<label for="product-sku" class="text-xs font-bold text-slate-700 block mb-1.5">
-							Barcode / SKU Code
-						</label>
-						<Input
-							id="product-sku"
-							bind:value={sku}
-							placeholder="e.g. KB-KACHI-01"
-							class="h-10 rounded-xl bg-slate-50 border-slate-200 font-mono text-xs focus-visible:ring-[#5B4DFF]"
-						/>
+					<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+						<div>
+							<label for="product-sku" class="text-xs font-bold text-slate-700 block mb-1.5">
+								SKU Code
+							</label>
+							<Input
+								id="product-sku"
+								bind:value={sku}
+								placeholder="e.g. KB-KACHI-01"
+								class="h-10 rounded-xl bg-slate-50 border-slate-200 font-mono text-xs focus-visible:ring-[#5B4DFF]"
+							/>
+						</div>
+						<div>
+							<label for="product-barcode" class="text-xs font-bold text-slate-700 block mb-1.5">
+								Barcode (EAN / UPC)
+							</label>
+							<Input
+								id="product-barcode"
+								bind:value={barcode}
+								placeholder="e.g. 8941100310123"
+								class="h-10 rounded-xl bg-slate-50 border-slate-200 font-mono text-xs focus-visible:ring-[#5B4DFF]"
+							/>
+						</div>
 					</div>
 
 					<div class="pt-2 border-t border-slate-100 space-y-3">

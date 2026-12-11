@@ -8,11 +8,29 @@ import (
 
 // MockProvider provides a lightweight fallback and testing implementation of AIProvider.
 type MockProvider struct {
-	model string
+	model       string
+	ToolHandler func(ctx context.Context, req ToolChatRequest) (*ToolChatResponse, error)
 }
 
 func NewMockProvider() *MockProvider {
 	return &MockProvider{model: "mock-ai-engine"}
+}
+
+func (m *MockProvider) ChatWithTools(ctx context.Context, req ToolChatRequest) (*ToolChatResponse, error) {
+	if m.ToolHandler != nil {
+		return m.ToolHandler(ctx, req)
+	}
+	var lastUser string
+	for i := len(req.Turns) - 1; i >= 0; i-- {
+		if req.Turns[i].Role == "user" && req.Turns[i].Text != "" {
+			lastUser = req.Turns[i].Text
+			break
+		}
+	}
+	return &ToolChatResponse{
+		Content: fmt.Sprintf("KAZI AI Copilot (Mock): %s", lastUser),
+		Model:   m.model,
+	}, nil
 }
 
 func (m *MockProvider) ModelName() string {

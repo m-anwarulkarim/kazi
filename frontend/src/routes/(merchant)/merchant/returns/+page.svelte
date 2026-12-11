@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
 	import { i18n, formatPrice, t } from '$lib/i18n/index.svelte.js';
+	import { country } from '$lib/stores/country.svelte';
 	import SearchToolbar from '$lib/components/shared/SearchToolbar.svelte';
 	import { Card, CardContent, CardHeader, CardTitle } from '$lib/components/ui/card/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -162,7 +163,7 @@
 			</div>
 			{#if resultType === 'partial'}
 				<div class="space-y-1">
-					<Label class="text-xs font-bold">Refund Amount (BDT)</Label>
+					<Label class="text-xs font-bold">Refund Amount ({country.currencyCode || i18n.currency})</Label>
 					<Input type="number" min="0.01" step="0.01" inputmode="decimal" bind:value={refundBdt} class="h-9 rounded-xl text-xs" />
 				</div>
 			{/if}

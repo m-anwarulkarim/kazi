@@ -9,18 +9,21 @@ export function normalizeDigits(raw: string): string {
 }
 
 export function formatMoney(paisa: number | null | undefined, forceDecimals = false, currency?: string): string {
-	const val = (Number(paisa) || 0) / 100;
-	const cur = (currency || country.current.currency || 'BDT').toUpperCase();
-	const sym = cur === 'GBP' ? '£' : cur === 'USD' ? '$' : cur === 'EUR' ? '€' : '৳';
-	const hasDecimals = forceDecimals || Math.abs(val % 1) > 0.001;
-	const locale = cur === 'GBP' ? 'en-GB' : cur === 'USD' ? 'en-US' : i18n.isBangla ? 'bn-BD' : 'en-US';
-	return (
-		sym +
-		val.toLocaleString(locale, {
-			minimumFractionDigits: hasDecimals ? 2 : 0,
-			maximumFractionDigits: 2
-		})
-	);
+	const minorFactor = country.current.config?.minor_units_per_major ?? 100;
+	const val = (Number(paisa) || 0) / minorFactor;
+	const cur = (currency || country.currencyCode || i18n.currency).toUpperCase();
+	if (!forceDecimals) {
+		return formatPrice(val, cur);
+	}
+	const sym =
+		(cur === country.currencyCode ? country.currencySymbol : '') ||
+		i18n.fxRates[cur]?.symbol ||
+		cur;
+	const formatted = val.toLocaleString(i18n.intlLocale, {
+		minimumFractionDigits: 2,
+		maximumFractionDigits: 2
+	});
+	return `${sym}${formatNumber(formatted)}`;
 }
 
 export function formatDateTime(dateStr: string | null | undefined): string {

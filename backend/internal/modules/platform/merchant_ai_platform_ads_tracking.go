@@ -224,13 +224,17 @@ func (h *Handler) ServeActiveAds(w http.ResponseWriter, r *http.Request) {
 			  AND a.status = 'active'
 			  AND (s.id IS NULL OR (
 			       s.status = 'active'
-			       AND (s.budget IS NULL OR s.budget <= 0 OR s.spent < s.budget)
+			       AND (
+			           s.budget IS NULL OR s.budget <= 0
+			           OR (COALESCE(s.budget_type, 'daily') = 'daily' AND COALESCE((SELECT ds.spent FROM ad_daily_spend ds WHERE ds.ad_set_id = s.id AND ds.spend_date = CURRENT_DATE), 0) < s.budget)
+			           OR (COALESCE(s.budget_type, 'daily') <> 'daily' AND s.spent < s.budget)
+			       )
 			       AND (s.starts_at IS NULL OR s.starts_at <= now())
 			       AND (s.ends_at IS NULL OR s.ends_at >= now())
 			  ))
 			ORDER BY a.created_at DESC LIMIT 1
 		) ad ON true`).
-		Where("c.status = 'active' AND (c.budget_total IS NULL OR c.budget_total = 0 OR c.spent_total < c.budget_total)").
+		Where("c.status = 'active' AND COALESCE(c.approval_status, 'approved') = 'approved' AND (c.budget_total IS NULL OR c.budget_total = 0 OR c.spent_total < c.budget_total)").
 		Where("(c.starts_at IS NULL OR c.starts_at <= now()) AND (c.ends_at IS NULL OR c.ends_at >= now())")
 
 	if resolvedCountryID != nil {
@@ -459,6 +463,11 @@ func (h *Handler) handleAdEventTracking(w http.ResponseWriter, r *http.Request, 
 		return
 	}
 
+	if ownerMerchantID == nil && evType == "conversion" {
+		response.Error(w, http.StatusForbidden, "Public conversion events are not allowed; conversions are attributed server-side on order placement")
+		return
+	}
+
 	count := req.Count
 	if ownerMerchantID == nil {
 		// Public tracking always records a single event per request (prevents count-amplification drain)
@@ -510,6 +519,7 @@ func (h *Handler) handleAdEventTracking(w http.ResponseWriter, r *http.Request, 
 
 	var out struct {
 		CampaignID  uuid.UUID
+		ClickID     *uuid.UUID
 		EventType   string
 		Count       int
 		CostAdded   int64
@@ -575,18 +585,23 @@ func (h *Handler) handleAdEventTracking(w http.ResponseWriter, r *http.Request, 
 
 		// Lock linked ad_set (if any) to compute bid model & deduct ad_set spend atomically
 		var adSet struct {
-			ID        uuid.UUID `gorm:"column:id"`
-			BidModel  string    `gorm:"column:bid_model"`
-			BidAmount int64     `gorm:"column:bid_amount"`
-			Budget    int64     `gorm:"column:budget"`
-			Spent     int64     `gorm:"column:spent"`
-			Status    string    `gorm:"column:status"`
+			ID            uuid.UUID `gorm:"column:id"`
+			BidModel      string    `gorm:"column:bid_model"`
+			BidAmount     int64     `gorm:"column:bid_amount"`
+			BudgetType    string    `gorm:"column:budget_type"`
+			Budget        int64     `gorm:"column:budget"`
+			Spent         int64     `gorm:"column:spent"`
+			CPMAccumMilli int64     `gorm:"column:cpm_accum_milli"`
+			Status        string    `gorm:"column:status"`
 		}
 		hasAdSet := false
 		if adSetPtr != nil && *adSetPtr != uuid.Nil {
 			if err := tx.Raw(
 				`SELECT id, COALESCE(bid_model, 'cpc') AS bid_model, COALESCE(bid_amount, 0) AS bid_amount,
-				        COALESCE(budget, 0) AS budget, COALESCE(spent, 0) AS spent, COALESCE(status, 'active') AS status
+				        COALESCE(budget_type, 'daily') AS budget_type,
+				        COALESCE(budget, 0) AS budget, COALESCE(spent, 0) AS spent,
+				        COALESCE(cpm_accum_milli, 0) AS cpm_accum_milli,
+				        COALESCE(status, 'active') AS status
 				 FROM ad_sets WHERE id = ? FOR UPDATE`,
 				*adSetPtr,
 			).Take(&adSet).Error; err == nil && adSet.ID != uuid.Nil {
@@ -598,6 +613,7 @@ func (h *Handler) handleAdEventTracking(w http.ResponseWriter, r *http.Request, 
 		converted := evType == "conversion"
 		effectiveBid := camp.BidAmount
 		bidModel := "cpc"
+		existingAccum := int64(0)
 		if hasAdSet {
 			if adSet.BidAmount > 0 {
 				effectiveBid = adSet.BidAmount
@@ -605,29 +621,31 @@ func (h *Handler) handleAdEventTracking(w http.ResponseWriter, r *http.Request, 
 			if strings.TrimSpace(adSet.BidModel) != "" {
 				bidModel = strings.ToLower(strings.TrimSpace(adSet.BidModel))
 			}
+			existingAccum = adSet.CPMAccumMilli
 		}
 
-		perEventCost := int64(0)
-		if bidModel == "cpm" && evType == "impression" && effectiveBid > 0 {
-			perEventCost = effectiveBid / 1000
-			if perEventCost <= 0 {
-				perEventCost = 1
-			}
-		} else if clicked && effectiveBid > 0 {
-			perEventCost = effectiveBid
-		}
+		totalCostAdded, perEventCost, nextCPMAccum := ComputeAdEventBilling(bidModel, evType, effectiveBid, count, existingAccum)
 
+		var firstClickID *uuid.UUID
 		for i := 0; i < count; i++ {
+			impID := uuid.New()
+			rowCost := perEventCost
+			if i == count-1 && totalCostAdded > perEventCost*int64(count) {
+				rowCost += totalCostAdded - perEventCost*int64(count)
+			}
 			if err := tx.Exec(`
 				INSERT INTO ad_impressions (id, campaign_id, ad_set_id, ad_id, user_id, placement, clicked, converted, cost, created_at)
-				VALUES (gen_random_uuid(), ?, ?, ?, ?, ?, ?, ?, ?, now())`,
-				camp.ID, adSetPtr, adPtr, userPtr, placement, clicked, converted, perEventCost,
+				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, now())`,
+				impID, camp.ID, adSetPtr, adPtr, userPtr, placement, clicked, converted, rowCost,
 			).Error; err != nil {
 				return err
 			}
+			if clicked && firstClickID == nil {
+				idCopy := impID
+				firstClickID = &idCopy
+			}
 		}
 
-		totalCostAdded := perEventCost * int64(count)
 		newSpent := camp.SpentTotal + totalCostAdded
 		newStatus := camp.Status
 		exhausted := false
@@ -645,18 +663,31 @@ func (h *Handler) handleAdEventTracking(w http.ResponseWriter, r *http.Request, 
 			).Error; err != nil {
 				return err
 			}
+		}
 
-			if hasAdSet {
-				newSetSpent := adSet.Spent + totalCostAdded
-				newSetStatus := adSet.Status
-				if adSet.Budget > 0 && newSetSpent >= adSet.Budget {
-					newSetStatus = "completed"
-				}
+		if hasAdSet && (totalCostAdded > 0 || nextCPMAccum != existingAccum) {
+			newSetSpent := adSet.Spent + totalCostAdded
+			newSetStatus := adSet.Status
+			// Only lifetime ad_sets permanently complete when cumulative spend reaches budget;
+			// daily ad_sets track per-day spend in ad_daily_spend and reset automatically each day.
+			if strings.ToLower(adSet.BudgetType) != "daily" && adSet.Budget > 0 && newSetSpent >= adSet.Budget {
+				newSetStatus = "completed"
+			}
+			if err := tx.Exec(`
+				UPDATE ad_sets
+				SET spent = ?, cpm_accum_milli = ?, status = ?, updated_at = now()
+				WHERE id = ?`,
+				newSetSpent, nextCPMAccum, newSetStatus, adSet.ID,
+			).Error; err != nil {
+				return err
+			}
+			if totalCostAdded > 0 && strings.ToLower(adSet.BudgetType) == "daily" {
 				if err := tx.Exec(`
-					UPDATE ad_sets
-					SET spent = ?, status = ?, updated_at = now()
-					WHERE id = ?`,
-					newSetSpent, newSetStatus, adSet.ID,
+					INSERT INTO ad_daily_spend (ad_set_id, spend_date, spent, updated_at)
+					VALUES (?, CURRENT_DATE, ?, now())
+					ON CONFLICT (ad_set_id, spend_date)
+					DO UPDATE SET spent = ad_daily_spend.spent + EXCLUDED.spent, updated_at = now()`,
+					adSet.ID, totalCostAdded,
 				).Error; err != nil {
 					return err
 				}
@@ -664,6 +695,7 @@ func (h *Handler) handleAdEventTracking(w http.ResponseWriter, r *http.Request, 
 		}
 
 		out.CampaignID = camp.ID
+		out.ClickID = firstClickID
 		out.EventType = evType
 		out.Count = count
 		out.CostAdded = totalCostAdded
@@ -686,7 +718,7 @@ func (h *Handler) handleAdEventTracking(w http.ResponseWriter, r *http.Request, 
 		return
 	}
 
-	response.Success(w, http.StatusCreated, "Ad event recorded", map[string]interface{}{
+	resp := map[string]interface{}{
 		"campaign_id":  out.CampaignID,
 		"event_type":   out.EventType,
 		"count":        out.Count,
@@ -695,5 +727,45 @@ func (h *Handler) handleAdEventTracking(w http.ResponseWriter, r *http.Request, 
 		"budget_total": out.BudgetTotal,
 		"status":       out.Status,
 		"exhausted":    out.Exhausted,
-	})
+	}
+	if out.ClickID != nil {
+		resp["click_id"] = out.ClickID.String()
+	}
+	response.Success(w, http.StatusCreated, "Ad event recorded", resp)
+}
+
+// ComputeAdEventBilling calculates exact minor-unit billing for CPM, CPC, and CPA models.
+// - CPM bills ONLY on impressions using milli-paisa accumulation (zero sub-1000 rounding overcharge, never bills clicks).
+// - CPC bills ONLY on clicks.
+// - CPA bills ONLY on verified conversions.
+func ComputeAdEventBilling(bidModel, eventType string, bidAmount int64, count int, existingCPMAccumMilli int64) (totalCost int64, perEventCost int64, nextCPMAccumMilli int64) {
+	nextCPMAccumMilli = existingCPMAccumMilli
+	if bidAmount <= 0 || count <= 0 {
+		return 0, 0, nextCPMAccumMilli
+	}
+	bm := strings.ToLower(strings.TrimSpace(bidModel))
+	ev := strings.ToLower(strings.TrimSpace(eventType))
+	switch bm {
+	case "cpm":
+		if ev != "impression" {
+			return 0, 0, nextCPMAccumMilli
+		}
+		totalMilli := existingCPMAccumMilli + (bidAmount * int64(count))
+		totalCost = totalMilli / 1000
+		nextCPMAccumMilli = totalMilli % 1000
+		if count > 0 {
+			perEventCost = totalCost / int64(count)
+		}
+		return totalCost, perEventCost, nextCPMAccumMilli
+	case "cpa":
+		if ev != "conversion" {
+			return 0, 0, nextCPMAccumMilli
+		}
+		return bidAmount * int64(count), bidAmount, nextCPMAccumMilli
+	default: // "cpc"
+		if ev != "click" {
+			return 0, 0, nextCPMAccumMilli
+		}
+		return bidAmount * int64(count), bidAmount, nextCPMAccumMilli
+	}
 }

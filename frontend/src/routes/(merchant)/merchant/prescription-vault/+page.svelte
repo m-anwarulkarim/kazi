@@ -2,6 +2,7 @@
   import { onMount } from "svelte";
   import { api } from "$lib/api";
   import { i18n, t } from "$lib/i18n/index.svelte.js";
+  import { country } from "$lib/stores/country.svelte";
   import { toast } from "svelte-sonner";
   import * as Tabs from "$lib/components/ui/tabs/index.js";
   import * as Dialog from "$lib/components/ui/dialog/index.js";
@@ -171,7 +172,7 @@
           id: o.id,
           order_number: o.order_number,
           status: o.status,
-          total_amount: typeof o.total_amount_minor === "number" ? o.total_amount_minor / 100 : undefined,
+          total_amount: typeof o.total_amount_minor === "number" ? o.total_amount_minor / (country.current.config?.minor_units_per_major ?? 100) : undefined,
           items_count: o.items_count,
           has_prescription: !!o.has_prescription,
           sealed_bag_ready: !!o.sealed_bag_ready,
@@ -497,7 +498,7 @@
                   {/if}
                 </div>
                 <p class="text-xs text-muted-foreground">
-                  {#if order.total_amount !== undefined}৳{order.total_amount}{/if}
+                  {#if order.total_amount !== undefined}{i18n.formatPrice(order.total_amount, country.currencyCode)}{/if}
                   {#if order.items_count !== undefined} · {order.items_count} {t('ui_items')}{/if}
                   {#if order.created_at} · {timeAgo(order.created_at)}{/if}
                 </p>

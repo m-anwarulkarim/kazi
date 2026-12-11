@@ -2,11 +2,15 @@ package admin
 
 import (
 	"context"
+	"errors"
+	"fmt"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/middleware"
 	"github.com/kazi/delivery-platform/internal/models"
+	"gorm.io/gorm"
 )
 
 // ── Admin Meta Ads Manager Structs ──────────────────────────────────
@@ -26,16 +30,23 @@ type AdminAdCampaignItem struct {
 	BudgetType   string     `json:"budget_type" gorm:"column:budget_type"`
 	BudgetTotal  int64      `json:"budget_total" gorm:"column:budget_total"`
 	BudgetDaily  int64      `json:"budget_daily" gorm:"column:budget_daily"`
-	SpentTotal   int64      `json:"spent_total" gorm:"column:spent_total"`
-	BidAmount    int64      `json:"bid_amount" gorm:"column:bid_amount"`
-	Status       string     `json:"status" gorm:"column:status"`
-	AdSetsCount  int64      `json:"ad_sets_count" gorm:"column:ad_sets_count"`
-	AdsCount     int64      `json:"ads_count" gorm:"column:ads_count"`
-	Impressions  int64      `json:"impressions" gorm:"column:impressions"`
-	Clicks       int64      `json:"clicks" gorm:"column:clicks"`
-	Conversions  int64      `json:"conversions" gorm:"column:conversions"`
-	CTRPct       float64    `json:"ctr_pct" gorm:"-"`
-	StartsAt     *time.Time `json:"starts_at" gorm:"column:starts_at"`
+	SpentTotal        int64      `json:"spent_total" gorm:"column:spent_total"`
+	LockedBudget      int64      `json:"locked_budget" gorm:"column:locked_budget"`
+	RefundedBudget    int64      `json:"refunded_budget" gorm:"column:refunded_budget"`
+	BidAmount         int64      `json:"bid_amount" gorm:"column:bid_amount"`
+	Status            string     `json:"status" gorm:"column:status"`
+	ApprovalStatus    string     `json:"approval_status" gorm:"column:approval_status"`
+	RejectionReason   *string    `json:"rejection_reason,omitempty" gorm:"column:rejection_reason"`
+	AdSetsCount       int64      `json:"ad_sets_count" gorm:"column:ad_sets_count"`
+	AdsCount          int64      `json:"ads_count" gorm:"column:ads_count"`
+	Impressions       int64      `json:"impressions" gorm:"column:impressions"`
+	Clicks            int64      `json:"clicks" gorm:"column:clicks"`
+	Conversions       int64      `json:"conversions" gorm:"column:conversions"`
+	AttributedOrders  int64      `json:"attributed_orders" gorm:"column:attributed_orders"`
+	AttributedRevenue int64      `json:"attributed_revenue" gorm:"column:attributed_revenue"`
+	CTRPct            float64    `json:"ctr_pct" gorm:"-"`
+	ROAS              float64    `json:"roas" gorm:"-"`
+	StartsAt          *time.Time `json:"starts_at" gorm:"column:starts_at"`
 	EndsAt       *time.Time `json:"ends_at" gorm:"column:ends_at"`
 	CreatedAt    time.Time  `json:"created_at" gorm:"column:created_at"`
 }
@@ -92,18 +103,22 @@ type AdminAdCreativeItem struct {
 }
 
 type AdminAdsSummary struct {
-	TotalCampaigns int64   `json:"total_campaigns" gorm:"column:total_campaigns"`
-	ActiveCount    int64   `json:"active_count" gorm:"column:active_count"`
-	PausedCount    int64   `json:"paused_count" gorm:"column:paused_count"`
-	TotalAdSets    int64   `json:"total_ad_sets" gorm:"column:total_ad_sets"`
-	TotalAds       int64   `json:"total_ads" gorm:"column:total_ads"`
-	TotalBudget    int64   `json:"total_budget" gorm:"column:total_budget"`
-	TotalSpent     int64   `json:"total_spent" gorm:"column:total_spent"`
-	TotalImpr      int64   `json:"total_impressions" gorm:"column:total_impressions"`
-	TotalClicks    int64   `json:"total_clicks" gorm:"column:total_clicks"`
-	TotalConv      int64   `json:"total_conversions" gorm:"column:total_conversions"`
-	AverageCTR     float64 `json:"avg_ctr" gorm:"column:avg_ctr"`
-	Revenue        float64 `json:"total_ad_revenue" gorm:"column:total_ad_revenue"`
+	TotalCampaigns     int64   `json:"total_campaigns" gorm:"column:total_campaigns"`
+	ActiveCount        int64   `json:"active_count" gorm:"column:active_count"`
+	PausedCount        int64   `json:"paused_count" gorm:"column:paused_count"`
+	PendingReviewCount int64   `json:"pending_review_count" gorm:"column:pending_review_count"`
+	TotalAdSets        int64   `json:"total_ad_sets" gorm:"column:total_ad_sets"`
+	TotalAds           int64   `json:"total_ads" gorm:"column:total_ads"`
+	TotalBudget        int64   `json:"total_budget" gorm:"column:total_budget"`
+	TotalSpent         int64   `json:"total_spent" gorm:"column:total_spent"`
+	TotalImpr          int64   `json:"total_impressions" gorm:"column:total_impressions"`
+	TotalClicks        int64   `json:"total_clicks" gorm:"column:total_clicks"`
+	TotalConv          int64   `json:"total_conversions" gorm:"column:total_conversions"`
+	AttributedOrders   int64   `json:"attributed_orders" gorm:"column:attributed_orders"`
+	AttributedRevenue  int64   `json:"attributed_revenue" gorm:"column:attributed_revenue"`
+	AverageCTR         float64 `json:"avg_ctr" gorm:"column:avg_ctr"`
+	Revenue            float64 `json:"total_ad_revenue" gorm:"column:total_ad_revenue"`
+	ROAS               float64 `json:"roas" gorm:"column:roas"`
 }
 
 // ── Level 1: Campaigns ──────────────────────────────────────────────
@@ -128,13 +143,19 @@ func (r *adminRepo) ListAdCampaigns(ctx context.Context, merchantID *uuid.UUID, 
 			COALESCE(c.budget_total, 0) AS budget_total,
 			COALESCE(c.budget_daily, 0) AS budget_daily,
 			COALESCE(c.spent_total, 0) AS spent_total,
+			COALESCE(c.locked_budget, 0) AS locked_budget,
+			COALESCE(c.refunded_budget, 0) AS refunded_budget,
 			COALESCE(c.bid_amount, 0) AS bid_amount,
 			COALESCE(c.status, 'draft') AS status,
+			COALESCE(c.approval_status, 'approved') AS approval_status,
+			c.rejection_reason,
 			COALESCE(s.set_count, 0) AS ad_sets_count,
 			COALESCE(a.ad_count, 0) AS ads_count,
 			COALESCE(imp.impressions, 0) AS impressions,
 			COALESCE(imp.clicks, 0) AS clicks,
 			COALESCE(imp.conversions, 0) AS conversions,
+			COALESCE(conv.attributed_orders, 0) AS attributed_orders,
+			COALESCE(conv.attributed_revenue, 0) AS attributed_revenue,
 			c.starts_at, c.ends_at, c.created_at`).
 		Joins("LEFT JOIN merchants m ON m.id = c.merchant_id").
 		Joins(`LEFT JOIN (
@@ -149,7 +170,11 @@ func (r *adminRepo) ListAdCampaigns(ctx context.Context, merchantID *uuid.UUID, 
 				SUM(CASE WHEN clicked THEN 1 ELSE 0 END) AS clicks,
 				SUM(CASE WHEN converted THEN 1 ELSE 0 END) AS conversions
 			FROM ad_impressions GROUP BY campaign_id
-		) imp ON imp.campaign_id = c.id`)
+		) imp ON imp.campaign_id = c.id`).
+		Joins(`LEFT JOIN (
+			SELECT campaign_id, COUNT(*) AS attributed_orders, COALESCE(SUM(attributed_revenue), 0) AS attributed_revenue
+			FROM ad_conversions GROUP BY campaign_id
+		) conv ON conv.campaign_id = c.id`)
 
 	if merchantID != nil {
 		q = q.Where("c.merchant_id = ?", *merchantID)
@@ -158,7 +183,11 @@ func (r *adminRepo) ListAdCampaigns(ctx context.Context, merchantID *uuid.UUID, 
 		q = q.Where("(c.country_id IS NULL OR c.country_id = ? OR m.country_id = ?)", *geoCountryID, *geoCountryID)
 	}
 	if status != "" && status != "all" {
-		q = q.Where("c.status = ?", status)
+		if status == "pending_review" || status == "rejected" {
+			q = q.Where("c.approval_status = ?", status)
+		} else {
+			q = q.Where("c.status = ?", status)
+		}
 	}
 	if search != "" {
 		like := "%" + search + "%"
@@ -175,7 +204,11 @@ func (r *adminRepo) ListAdCampaigns(ctx context.Context, merchantID *uuid.UUID, 
 		countQ = countQ.Where("(c.country_id IS NULL OR c.country_id = ? OR m.country_id = ?)", *geoCountryID, *geoCountryID)
 	}
 	if status != "" && status != "all" {
-		countQ = countQ.Where("c.status = ?", status)
+		if status == "pending_review" || status == "rejected" {
+			countQ = countQ.Where("c.approval_status = ?", status)
+		} else {
+			countQ = countQ.Where("c.status = ?", status)
+		}
 	}
 	if search != "" {
 		like := "%" + search + "%"
@@ -191,6 +224,12 @@ func (r *adminRepo) ListAdCampaigns(ctx context.Context, merchantID *uuid.UUID, 
 	for i := range items {
 		if items[i].Impressions > 0 {
 			items[i].CTRPct = float64(items[i].Clicks) / float64(items[i].Impressions) * 100
+		}
+		if items[i].AttributedOrders > items[i].Conversions {
+			items[i].Conversions = items[i].AttributedOrders
+		}
+		if items[i].SpentTotal > 0 && items[i].AttributedRevenue > 0 {
+			items[i].ROAS = float64(items[i].AttributedRevenue) / float64(items[i].SpentTotal)
 		}
 	}
 	return items, total, err
@@ -527,21 +566,24 @@ func (r *adminRepo) GetAdsSummary(ctx context.Context, merchantID *uuid.UUID) (*
 		campQ = campQ.Where("(c.country_id IS NULL OR c.country_id = ? OR m.country_id = ?)", *geoCountryID, *geoCountryID)
 	}
 	var campStats struct {
-		TotalCampaigns int64 `gorm:"column:total_campaigns"`
-		ActiveCount    int64 `gorm:"column:active_count"`
-		PausedCount    int64 `gorm:"column:paused_count"`
-		TotalBudget    int64 `gorm:"column:total_budget"`
-		TotalSpent     int64 `gorm:"column:total_spent"`
+		TotalCampaigns     int64 `gorm:"column:total_campaigns"`
+		ActiveCount        int64 `gorm:"column:active_count"`
+		PausedCount        int64 `gorm:"column:paused_count"`
+		PendingReviewCount int64 `gorm:"column:pending_review_count"`
+		TotalBudget        int64 `gorm:"column:total_budget"`
+		TotalSpent         int64 `gorm:"column:total_spent"`
 	}
 	_ = campQ.Select(`COUNT(*) AS total_campaigns,
-		COALESCE(SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END), 0) AS active_count,
-		COALESCE(SUM(CASE WHEN status = 'paused' THEN 1 ELSE 0 END), 0) AS paused_count,
-		COALESCE(SUM(budget_total), 0) AS total_budget,
-		COALESCE(SUM(spent_total), 0) AS total_spent`).Scan(&campStats).Error
+		COALESCE(SUM(CASE WHEN c.status = 'active' AND COALESCE(c.approval_status,'approved') = 'approved' THEN 1 ELSE 0 END), 0) AS active_count,
+		COALESCE(SUM(CASE WHEN c.status = 'paused' THEN 1 ELSE 0 END), 0) AS paused_count,
+		COALESCE(SUM(CASE WHEN c.approval_status = 'pending_review' THEN 1 ELSE 0 END), 0) AS pending_review_count,
+		COALESCE(SUM(c.budget_total), 0) AS total_budget,
+		COALESCE(SUM(c.spent_total), 0) AS total_spent`).Scan(&campStats).Error
 
 	s.TotalCampaigns = campStats.TotalCampaigns
 	s.ActiveCount = campStats.ActiveCount
 	s.PausedCount = campStats.PausedCount
+	s.PendingReviewCount = campStats.PendingReviewCount
 	s.TotalBudget = campStats.TotalBudget
 	s.TotalSpent = campStats.TotalSpent
 
@@ -570,16 +612,165 @@ func (r *adminRepo) GetAdsSummary(ctx context.Context, merchantID *uuid.UUID) (*
 	_ = impQ.Select(`COUNT(*) AS total_impressions,
 		COALESCE(SUM(CASE WHEN clicked THEN 1 ELSE 0 END), 0) AS total_clicks,
 		COALESCE(SUM(CASE WHEN converted THEN 1 ELSE 0 END), 0) AS total_conversions,
-		COALESCE(SUM(CASE WHEN clicked THEN cost ELSE 0 END), 0) AS total_ad_revenue`).Scan(&impStats).Error
+		COALESCE(SUM(cost), 0) AS total_ad_revenue`).Scan(&impStats).Error
+
+	convQ := r.db.WithContext(ctx).Table("ad_conversions conv")
+	if merchantID != nil {
+		convQ = convQ.Where("conv.merchant_id = ?", *merchantID)
+	}
+	var convStats struct {
+		Orders  int64 `gorm:"column:attributed_orders"`
+		Revenue int64 `gorm:"column:attributed_revenue"`
+	}
+	_ = convQ.Select(`COUNT(*) AS attributed_orders, COALESCE(SUM(attributed_revenue), 0) AS attributed_revenue`).Scan(&convStats).Error
 
 	s.TotalImpr = impStats.TotalImpr
 	s.TotalClicks = impStats.TotalClicks
-	s.TotalConv = impStats.TotalConv
+	if convStats.Orders > impStats.TotalConv {
+		s.TotalConv = convStats.Orders
+	} else {
+		s.TotalConv = impStats.TotalConv
+	}
 	s.Revenue = impStats.TotalRevenue
+	s.AttributedOrders = convStats.Orders
+	s.AttributedRevenue = convStats.Revenue
+	if s.TotalSpent > 0 && convStats.Revenue > 0 {
+		s.ROAS = float64(convStats.Revenue) / float64(s.TotalSpent)
+	}
 
 	if s.TotalImpr > 0 {
 		s.AverageCTR = float64(s.TotalClicks) / float64(s.TotalImpr) * 100
 	}
 
 	return &s, nil
+}
+
+func (r *adminRepo) ReviewAdCampaign(ctx context.Context, id, reviewerID uuid.UUID, action, reason string) (*AdminAdCampaignItem, error) {
+	action = strings.ToLower(strings.TrimSpace(action))
+	if action != "approve" && action != "reject" {
+		return nil, errors.New("action must be approve or reject")
+	}
+
+	now := time.Now().UTC()
+	var merchantID *uuid.UUID
+	var campName string
+
+	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var c struct {
+			ID             uuid.UUID  `gorm:"column:id"`
+			MerchantID     *uuid.UUID `gorm:"column:merchant_id"`
+			Name           string     `gorm:"column:name"`
+			LockedBudget   int64      `gorm:"column:locked_budget"`
+			SpentTotal     int64      `gorm:"column:spent_total"`
+			RefundedBudget int64      `gorm:"column:refunded_budget"`
+		}
+		if err := tx.Raw(`
+			SELECT id, merchant_id, COALESCE(name, 'Ad Campaign') AS name,
+			       COALESCE(locked_budget, 0) AS locked_budget,
+			       COALESCE(spent_total, 0) AS spent_total,
+			       COALESCE(refunded_budget, 0) AS refunded_budget
+			FROM ad_campaigns WHERE id = ? FOR UPDATE`, id,
+		).Take(&c).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return errors.New("ad campaign not found")
+			}
+			return err
+		}
+		merchantID = c.MerchantID
+		campName = c.Name
+
+		if action == "approve" {
+			return tx.Exec(`
+				UPDATE ad_campaigns
+				SET approval_status = 'approved', rejection_reason = NULL,
+				    reviewed_by = ?, reviewed_at = ?, status = 'active', updated_at = ?
+				WHERE id = ?`,
+				reviewerID, now, now, id,
+			).Error
+		}
+
+		// Reject: pause campaign and auto-refund unspent locked budget to merchant wallet
+		refundAmt := c.LockedBudget - c.SpentTotal - c.RefundedBudget
+		if refundAmt < 0 {
+			refundAmt = 0
+		}
+		if refundAmt > 0 && c.MerchantID != nil && *c.MerchantID != uuid.Nil {
+			var ownerUserID uuid.UUID
+			if err := tx.Raw(`SELECT user_id FROM merchants WHERE id = ?`, *c.MerchantID).Scan(&ownerUserID).Error; err == nil && ownerUserID != uuid.Nil {
+				var w struct {
+					ID      uuid.UUID `gorm:"column:id"`
+					Balance int64     `gorm:"column:balance"`
+				}
+				if err := tx.Raw(`SELECT id, balance FROM wallets WHERE user_id = ? FOR UPDATE`, ownerUserID).Take(&w).Error; err == nil {
+					newBal := w.Balance + refundAmt
+					if err := tx.Exec(`UPDATE wallets SET balance = ?, updated_at = ? WHERE id = ?`, newBal, now, w.ID).Error; err != nil {
+						return err
+					}
+					desc := fmt.Sprintf("Unspent ad budget refund (rejected: %s)", campName)
+					if err := tx.Exec(`
+						INSERT INTO wallet_transactions (id, created_at, wallet_id, type, amount, balance_after, reference_type, reference_id, description)
+						VALUES (gen_random_uuid(), ?, ?, 'refund', ?, ?, 'ad_campaign', ?, ?)`,
+						now, w.ID, refundAmt, newBal, id, desc,
+					).Error; err != nil {
+						return err
+					}
+				}
+			}
+		}
+
+		return tx.Exec(`
+			UPDATE ad_campaigns
+			SET approval_status = 'rejected', rejection_reason = ?,
+			    reviewed_by = ?, reviewed_at = ?, status = 'paused',
+			    refunded_budget = refunded_budget + ?, updated_at = ?
+			WHERE id = ?`,
+			reason, reviewerID, now, refundAmt, now, id,
+		).Error
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	// Best-effort notification to merchant owner
+	if merchantID != nil && *merchantID != uuid.Nil {
+		var ownerUserID uuid.UUID
+		if err := r.db.WithContext(ctx).Raw(`SELECT user_id FROM merchants WHERE id = ?`, *merchantID).Scan(&ownerUserID).Error; err == nil && ownerUserID != uuid.Nil {
+			title := "Ad Campaign Approved"
+			body := fmt.Sprintf("Your ad campaign \"%s\" has been approved and is now live.", campName)
+			if action == "reject" {
+				title = "Ad Campaign Rejected"
+				body = fmt.Sprintf("Your ad campaign \"%s\" was rejected (%s). Any unspent locked budget has been refunded to your wallet.", campName, reason)
+			}
+			_ = r.db.WithContext(ctx).Exec(`
+				INSERT INTO notifications (id, user_id, title, body, type, is_read, created_at)
+				VALUES (gen_random_uuid(), ?, ?, ?, 'ad_moderation', false, now())`,
+				ownerUserID, title, body,
+			).Error
+		}
+	}
+
+	return r.GetAdCampaignByID(ctx, id)
+}
+
+func (s *adminService) ReviewAdCampaign(ctx context.Context, id, reviewerID uuid.UUID, action, reason string) (*AdminAdCampaignItem, error) {
+	item, err := s.repo.ReviewAdCampaign(ctx, id, reviewerID, action, reason)
+	if err != nil {
+		return nil, err
+	}
+	badge := "APPROVED"
+	badgeColor := "bg-emerald-50 text-emerald-700 border-emerald-200"
+	if strings.EqualFold(action, "reject") {
+		badge = "REJECTED"
+		badgeColor = "bg-rose-50 text-rose-700 border-rose-200"
+	}
+	s.logAdminAction(
+		ctx,
+		"Ad Campaign Reviewed",
+		fmt.Sprintf("Ad campaign %s %s (%s)", id.String()[:8], strings.ToLower(action)+"ed", reason),
+		"AD_CAMPAIGN",
+		id.String(),
+		badge,
+		badgeColor,
+	)
+	return item, nil
 }

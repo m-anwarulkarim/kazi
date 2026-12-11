@@ -1,5 +1,6 @@
 <script lang="ts">
   import { formatNumber } from "$lib/i18n/index.svelte.js";
+  import { mediaUrl } from "$lib/utils/media-url";
   import { Badge } from "$lib/components/ui/badge/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
   import * as Table from "$lib/components/ui/table/index.js";
@@ -36,9 +37,9 @@
           Commission & Prep
         </Table.Head>
         <Table.Head
-          class="font-bold text-slate-700 dark:text-slate-300 text-xs py-3.5 min-w-[95px]"
+          class="font-bold text-slate-700 dark:text-slate-300 text-xs py-3.5 min-w-[140px]"
         >
-          Rating
+          Rating &amp; 30d SLA
         </Table.Head>
         <Table.Head
           class="font-bold text-slate-700 dark:text-slate-300 text-xs py-3.5 text-right min-w-[230px]"
@@ -74,7 +75,7 @@
                 <!-- Logo / Avatar -->
                 {#if st.logo_url && !brokenLogos[st.id]}
                   <img
-                    src={st.logo_url}
+                    src={mediaUrl(st.logo_url)}
                     alt={st.business_name}
                     onerror={() => {
                       brokenLogos = { ...brokenLogos, [st.id]: true };
@@ -237,16 +238,38 @@
               </div>
             </Table.Cell>
 
-            <!-- 5. Rating -->
+            <!-- 5. Rating & 30d SLA -->
             <Table.Cell class="py-3.5 align-top">
               <div
                 class="inline-flex items-center gap-1 text-xs font-bold text-amber-600 dark:text-amber-400"
               >
                 <Star class="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
                 <span>{formatRating(st.rating_avg)}</span>
+                <span class="text-[11px] font-normal text-slate-400 dark:text-slate-500">
+                  ({formatNumber(st.rating_count ?? 0)})
+                </span>
               </div>
-              <div class="text-[11px] text-slate-400 dark:text-slate-500">
-                ({formatNumber(st.rating_count ?? 0)} reviews)
+              <div class="mt-1.5 flex flex-wrap items-center gap-1">
+                <span
+                  title="30-day order acceptance rate"
+                  class="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-bold border {(st.acceptance_rate ?? 100) >= 90
+                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30'
+                    : (st.acceptance_rate ?? 100) >= 75
+                      ? 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/30'
+                      : 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-500/15 dark:text-rose-300 dark:border-rose-500/30'}"
+                >
+                  Acc {(st.acceptance_rate ?? 100).toFixed(0)}%
+                </span>
+                <span
+                  title="30-day cancellation rate"
+                  class="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-bold border {(st.cancellation_rate ?? 0) <= 5
+                    ? 'bg-slate-50 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'
+                    : (st.cancellation_rate ?? 0) <= 15
+                      ? 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/30'
+                      : 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-500/15 dark:text-rose-300 dark:border-rose-500/30'}"
+                >
+                  Canc {(st.cancellation_rate ?? 0).toFixed(0)}%
+                </span>
               </div>
             </Table.Cell>
 

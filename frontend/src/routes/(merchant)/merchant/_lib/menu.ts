@@ -46,6 +46,9 @@ interface RawProduct {
 	description?: string;
 	description_bn?: string;
 	country_of_origin?: string;
+	sku?: string;
+	barcode?: string;
+	brand?: string;
 	price?: number;
 	compare_at_price?: number | null;
 	discount_reason?: string;
@@ -240,6 +243,9 @@ export interface ProductFormState {
 	prep_time_min: number | '';
 	/** optional ISO country code of origin; empty = not set */
 	country_of_origin: string;
+	sku?: string;
+	barcode?: string;
+	brand?: string;
 	stock_quantity: number | '';
 	low_stock_threshold?: number | '';
 	dietary_type: DietaryType;
@@ -291,6 +297,9 @@ export function emptyProductForm(categoryId = ''): ProductFormState {
 		image_url: '',
 		prep_time_min: 20,
 		country_of_origin: '',
+		sku: '',
+		barcode: '',
+		brand: '',
 		stock_quantity: 50,
 		dietary_type: 'NON_VEG',
 		modifier_groups: [],
@@ -324,6 +333,9 @@ export function productToForm(item: MenuItem): ProductFormState {
 		image_url: item.image_url || '',
 		prep_time_min: item.prep_time_min !== null ? item.prep_time_min : '',
 		country_of_origin: item.country_of_origin || '',
+		sku: (item as any).sku || '',
+		barcode: (item as any).barcode || '',
+		brand: (item as any).brand || '',
 		stock_quantity: item.stock_quantity !== null ? item.stock_quantity : '',
 		dietary_type: item.food_type,
 		modifier_groups: Array.isArray(item.modifier_groups)
@@ -406,6 +418,9 @@ export function buildProductPayload(form: ProductFormState): PayloadResult {
 
 	// optional; an empty string clears a previously set origin
 	payload.country_of_origin = (form.country_of_origin || '').trim().toUpperCase();
+	if (form.sku !== undefined) payload.sku = (form.sku || '').trim();
+	if (form.barcode !== undefined) payload.barcode = (form.barcode || '').trim();
+	if (form.brand !== undefined) payload.brand = (form.brand || '').trim();
 
 	// null = inherit the store's VAT setting, 0 = exempt (explicit), otherwise the custom %.
 	payload.vat_rate_override =
@@ -628,9 +643,10 @@ export async function fetchMenu(merchantId: string | null = null): Promise<MenuC
 	}
 }
 
-export async function fetchCategoryTree(): Promise<CategoryTreeItem[] | null> {
+export async function fetchCategoryTree(vertical?: string): Promise<CategoryTreeItem[] | null> {
 	try {
-		const res = await api.get<CategoryTreeItem[]>('/restaurants/my/categories/tree');
+		const qs = vertical && vertical.trim() ? `?vertical=${encodeURIComponent(vertical.trim())}` : '';
+		const res = await api.get<CategoryTreeItem[]>(`/restaurants/my/categories/tree${qs}`);
 		if (!res.success || !Array.isArray(res.data)) return null;
 		return res.data;
 	} catch {

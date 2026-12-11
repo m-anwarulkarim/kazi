@@ -4,7 +4,8 @@
 	import PaymentStep from '$lib/components/checkout/PaymentStep.svelte';
 	import { api } from '$lib/api';
 	import { toast } from 'svelte-sonner';
-	import { t } from '$lib/i18n/index.svelte.js';
+	import { t, i18n } from '$lib/i18n/index.svelte.js';
+	import { country } from '$lib/stores/country.svelte';
 	import type { CheckoutContext } from '../checkout-context';
 
 	const ctx = getContext<CheckoutContext>('checkoutContext');
@@ -29,7 +30,7 @@
 						Pay with Corporate Allowance ({ctx.corpAllowance.allowance?.company_name})
 					</p>
 					<p class="text-xs text-indigo-700 dark:text-indigo-300">
-						Remaining Today: ৳{Math.round((ctx.corpAllowance.remaining_daily || 0) / 100)} • Month: ৳{Math.round((ctx.corpAllowance.remaining_monthly || 0) / 100)}
+						Remaining Today: {i18n.formatPrice((ctx.corpAllowance.remaining_daily || 0) / (country.current?.config?.minor_units_per_major ?? 100))} • Month: {i18n.formatPrice((ctx.corpAllowance.remaining_monthly || 0) / (country.current?.config?.minor_units_per_major ?? 100))}
 					</p>
 				</div>
 				<input

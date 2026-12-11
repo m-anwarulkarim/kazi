@@ -13,6 +13,7 @@
   import { Badge } from "$lib/components/ui/badge/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
   import VoiceGuidePopover from "$lib/components/shared/voice-guide-popover.svelte";
+  import VerticalAdsSlot from "$lib/components/ads/VerticalAdsSlot.svelte";
   import { toast } from "svelte-sonner";
   import {
     Search,
@@ -689,6 +690,11 @@
           </div>
         </div>
       {/if}
+      <!-- Sponsored Search Boost -->
+      <div class="-mx-4">
+        <VerticalAdsSlot vertical="food" showBanners={false} showSponsoredStrip={true} />
+      </div>
+
       <!-- Tab Switcher -->
       <div class="flex items-center gap-2 text-sm font-semibold">
         <button

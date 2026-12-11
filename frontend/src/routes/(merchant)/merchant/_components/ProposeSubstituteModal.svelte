@@ -12,6 +12,7 @@
 	import { fetchMenu, type MenuItem } from '../_lib/menu';
 	import { formatMoney, tr } from '../_lib/format';
 	import { formatNumber, i18n, t} from '$lib/i18n/index.svelte.js';
+	import { country } from '$lib/stores/country.svelte';
 
 	let {
 		actions
@@ -251,7 +252,7 @@
 							</span>
 							{#if savingsAmount > 0}
 								<span class="px-2 py-0.5 rounded-full text-[11px] font-black bg-emerald-500 text-white animate-pulse">
-									{`Save ৳${savingsAmount} (${savingsPercent}% OFF)`}
+									{`Save ${formatMoney(savingsAmount)} (${savingsPercent}% OFF)`}
 								</span>
 							{/if}
 						</div>
@@ -262,7 +263,7 @@
 									{t('offer_price_what_customer_pays')}
 								</div>
 								<div class="relative">
-									<span class="absolute left-3 top-1/2 -translate-y-1/2 font-bold text-slate-400 font-mono">৳</span>
+									<span class="absolute left-3 top-1/2 -translate-y-1/2 font-bold text-slate-400 font-mono">{country.currencySymbol}</span>
 									<Input
 										type="number"
 										min="0.01"

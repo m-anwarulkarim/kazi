@@ -17,35 +17,132 @@ import (
 
 // ── Merchant Retail Media Ads ───────────────────────────────────────
 
+var ErrInsufficientAdWalletBalance = errors.New("insufficient merchant wallet balance to lock ad budget")
+
+// ComputeUnspentEscrowRefund returns the safe non-negative amount eligible to refund
+// when a merchant ad campaign is cancelled, rejected, deleted, or completed early.
+func ComputeUnspentEscrowRefund(lockedBudget, spentTotal, alreadyRefunded int64) int64 {
+	if lockedBudget <= 0 {
+		return 0
+	}
+	if spentTotal < 0 {
+		spentTotal = 0
+	}
+	if alreadyRefunded < 0 {
+		alreadyRefunded = 0
+	}
+	remaining := lockedBudget - spentTotal - alreadyRefunded
+	if remaining <= 0 {
+		return 0
+	}
+	return remaining
+}
+
+func lockMerchantWalletForAd(tx *gorm.DB, merchantID, campaignID uuid.UUID, amount int64, campaignName string) error {
+	if amount <= 0 {
+		return nil
+	}
+	var ownerUserID uuid.UUID
+	if err := tx.Raw(`SELECT user_id FROM merchants WHERE id = ?`, merchantID).Scan(&ownerUserID).Error; err != nil || ownerUserID == uuid.Nil {
+		return errors.New("merchant owner account not found")
+	}
+	var w struct {
+		ID      uuid.UUID `gorm:"column:id"`
+		Balance int64     `gorm:"column:balance"`
+	}
+	if err := tx.Raw(`SELECT id, balance FROM wallets WHERE user_id = ? FOR UPDATE`, ownerUserID).Take(&w).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return fmt.Errorf("%w: wallet balance is 0", ErrInsufficientAdWalletBalance)
+		}
+		return err
+	}
+	if w.Balance < amount {
+		return fmt.Errorf("%w: available %d, required %d", ErrInsufficientAdWalletBalance, w.Balance, amount)
+	}
+	newBal := w.Balance - amount
+	if err := tx.Exec(`UPDATE wallets SET balance = ?, updated_at = now() WHERE id = ?`, newBal, w.ID).Error; err != nil {
+		return err
+	}
+	desc := fmt.Sprintf("Ad campaign budget escrow lock: %s", campaignName)
+	return tx.Exec(`
+		INSERT INTO wallet_transactions (id, created_at, wallet_id, type, amount, balance_after, reference_type, reference_id, description)
+		VALUES (gen_random_uuid(), now(), ?, 'debit', ?, ?, 'ad_campaign', ?, ?)`,
+		w.ID, amount, newBal, campaignID, desc,
+	).Error
+}
+
+func refundMerchantWalletForAd(tx *gorm.DB, merchantID, campaignID uuid.UUID, refundAmount int64, reason string) error {
+	if refundAmount <= 0 {
+		return nil
+	}
+	var ownerUserID uuid.UUID
+	if err := tx.Raw(`SELECT user_id FROM merchants WHERE id = ?`, merchantID).Scan(&ownerUserID).Error; err != nil || ownerUserID == uuid.Nil {
+		return nil
+	}
+	var w struct {
+		ID      uuid.UUID `gorm:"column:id"`
+		Balance int64     `gorm:"column:balance"`
+	}
+	if err := tx.Raw(`SELECT id, balance FROM wallets WHERE user_id = ? FOR UPDATE`, ownerUserID).Take(&w).Error; err != nil {
+		return nil
+	}
+	newBal := w.Balance + refundAmount
+	if err := tx.Exec(`UPDATE wallets SET balance = ?, updated_at = now() WHERE id = ?`, newBal, w.ID).Error; err != nil {
+		return err
+	}
+	desc := fmt.Sprintf("Unspent ad budget refund (%s)", reason)
+	return tx.Exec(`
+		INSERT INTO wallet_transactions (id, created_at, wallet_id, type, amount, balance_after, reference_type, reference_id, description)
+		VALUES (gen_random_uuid(), now(), ?, 'refund', ?, ?, 'ad_campaign', ?, ?)`,
+		w.ID, refundAmount, newBal, campaignID, desc,
+	).Error
+}
+
 type AdCampaignItem struct {
-	ID          uuid.UUID  `json:"id" gorm:"column:id"`
-	MerchantID  uuid.UUID  `json:"merchant_id" gorm:"column:merchant_id"`
-	Name        string     `json:"name" gorm:"column:name"`
-	Type        string     `json:"type" gorm:"column:type"`
-	BudgetTotal int64      `json:"budget_total" gorm:"column:budget_total"`
-	BudgetDaily int64      `json:"budget_daily" gorm:"column:budget_daily"`
-	SpentTotal  int64      `json:"spent_total" gorm:"column:spent_total"`
-	BidAmount   int64      `json:"bid_amount" gorm:"column:bid_amount"`
-	Status      string     `json:"status" gorm:"column:status"`
-	StartsAt    *time.Time `json:"starts_at,omitempty" gorm:"column:starts_at"`
-	EndsAt      *time.Time `json:"ends_at,omitempty" gorm:"column:ends_at"`
-	CreatedAt   time.Time  `json:"created_at" gorm:"column:created_at"`
-	Impressions int64      `json:"impressions" gorm:"column:impressions"`
-	Clicks      int64      `json:"clicks" gorm:"column:clicks"`
-	Conversions int64      `json:"conversions" gorm:"column:conversions"`
-	CTRPct      float64    `json:"ctr_pct" gorm:"-"`
+	ID                uuid.UUID  `json:"id" gorm:"column:id"`
+	MerchantID        uuid.UUID  `json:"merchant_id" gorm:"column:merchant_id"`
+	CurrencyCode      string     `json:"currency_code" gorm:"column:currency_code"`
+	ServiceSlug       *string    `json:"service_slug,omitempty" gorm:"column:service_slug"`
+	Name              string     `json:"name" gorm:"column:name"`
+	Type              string     `json:"type" gorm:"column:type"`
+	BudgetTotal       int64      `json:"budget_total" gorm:"column:budget_total"`
+	BudgetDaily       int64      `json:"budget_daily" gorm:"column:budget_daily"`
+	SpentTotal        int64      `json:"spent_total" gorm:"column:spent_total"`
+	LockedBudget      int64      `json:"locked_budget" gorm:"column:locked_budget"`
+	RefundedBudget    int64      `json:"refunded_budget" gorm:"column:refunded_budget"`
+	BidAmount         int64      `json:"bid_amount" gorm:"column:bid_amount"`
+	Status            string     `json:"status" gorm:"column:status"`
+	ApprovalStatus    string     `json:"approval_status" gorm:"column:approval_status"`
+	RejectionReason   *string    `json:"rejection_reason,omitempty" gorm:"column:rejection_reason"`
+	StartsAt          *time.Time `json:"starts_at,omitempty" gorm:"column:starts_at"`
+	EndsAt            *time.Time `json:"ends_at,omitempty" gorm:"column:ends_at"`
+	CreatedAt         time.Time  `json:"created_at" gorm:"column:created_at"`
+	Impressions       int64      `json:"impressions" gorm:"column:impressions"`
+	Clicks            int64      `json:"clicks" gorm:"column:clicks"`
+	Conversions       int64      `json:"conversions" gorm:"column:conversions"`
+	AttributedOrders  int64      `json:"attributed_orders" gorm:"column:attributed_orders"`
+	AttributedRevenue int64      `json:"attributed_revenue" gorm:"column:attributed_revenue"`
+	CTRPct            float64    `json:"ctr_pct" gorm:"-"`
+	ROAS              float64    `json:"roas" gorm:"-"`
 }
 
 type AdCampaignSummary struct {
-	ActiveCount      int     `json:"active_count"`
-	PausedCount      int     `json:"paused_count"`
-	TotalBudget      int64   `json:"total_budget"`
-	TotalSpent       int64   `json:"total_spent"`
-	TotalImpressions int64   `json:"total_impressions"`
-	TotalClicks      int64   `json:"total_clicks"`
-	TotalConversions int64   `json:"total_conversions"`
-	CTRPct           float64 `json:"ctr_pct"`
-	ROAS             float64 `json:"roas"`
+	ActiveCount            int     `json:"active_count"`
+	PausedCount            int     `json:"paused_count"`
+	PendingReviewCount     int     `json:"pending_review_count"`
+	RejectedCount          int     `json:"rejected_count"`
+	TotalBudget            int64   `json:"total_budget"`
+	TotalSpent             int64   `json:"total_spent"`
+	TotalLockedBudget      int64   `json:"total_locked_budget"`
+	TotalImpressions       int64   `json:"total_impressions"`
+	TotalClicks            int64   `json:"total_clicks"`
+	TotalConversions       int64   `json:"total_conversions"`
+	TotalAttributedOrders  int64   `json:"total_attributed_orders"`
+	TotalAttributedRevenue int64   `json:"total_attributed_revenue"`
+	CTRPct                 float64 `json:"ctr_pct"`
+	ROAS                   float64 `json:"roas"`
+	WalletBalance          int64   `json:"wallet_balance"`
+	WalletCurrency         string  `json:"wallet_currency"`
 }
 
 func normalizeAdType(raw string) (string, bool) {
@@ -85,19 +182,27 @@ func (h *Handler) ListMerchantAds(w http.ResponseWriter, r *http.Request) {
 		SELECT
 			c.id,
 			c.merchant_id,
+			COALESCE(c.currency_code, 'BDT') AS currency_code,
+			c.service_slug,
 			COALESCE(c.name, '') AS name,
 			COALESCE(c.type, 'sponsored_search') AS type,
 			COALESCE(c.budget_total, 0) AS budget_total,
 			COALESCE(c.budget_daily, 0) AS budget_daily,
 			COALESCE(c.spent_total, 0) AS spent_total,
+			COALESCE(c.locked_budget, 0) AS locked_budget,
+			COALESCE(c.refunded_budget, 0) AS refunded_budget,
 			COALESCE(c.bid_amount, 0) AS bid_amount,
 			COALESCE(c.status, 'active') AS status,
+			COALESCE(c.approval_status, 'approved') AS approval_status,
+			c.rejection_reason,
 			c.starts_at,
 			c.ends_at,
 			c.created_at,
 			COALESCE(imp.impressions, 0) AS impressions,
 			COALESCE(imp.clicks, 0) AS clicks,
-			COALESCE(imp.conversions, 0) AS conversions
+			COALESCE(imp.conversions, 0) AS conversions,
+			COALESCE(conv.attributed_orders, 0) AS attributed_orders,
+			COALESCE(conv.attributed_revenue, 0) AS attributed_revenue
 		FROM ad_campaigns c
 		LEFT JOIN (
 			SELECT
@@ -108,6 +213,14 @@ func (h *Handler) ListMerchantAds(w http.ResponseWriter, r *http.Request) {
 			FROM ad_impressions
 			GROUP BY campaign_id
 		) imp ON imp.campaign_id = c.id
+		LEFT JOIN (
+			SELECT
+				campaign_id,
+				COUNT(*) AS attributed_orders,
+				COALESCE(SUM(attributed_revenue), 0) AS attributed_revenue
+			FROM ad_conversions
+			GROUP BY campaign_id
+		) conv ON conv.campaign_id = c.id
 		WHERE c.merchant_id = ?
 		ORDER BY c.created_at DESC`, mid).Scan(&rows).Error; err != nil {
 		response.Error(w, http.StatusInternalServerError, "Failed to load ad campaigns: "+err.Error())
@@ -117,36 +230,60 @@ func (h *Handler) ListMerchantAds(w http.ResponseWriter, r *http.Request) {
 		rows = []AdCampaignItem{}
 	}
 
-	summary := AdCampaignSummary{}
+	summary := AdCampaignSummary{WalletCurrency: "BDT"}
+	var walletRow struct {
+		Balance  int64  `gorm:"column:balance"`
+		Currency string `gorm:"column:currency"`
+	}
+	if err := h.db.WithContext(r.Context()).Raw(`
+		SELECT COALESCE(w.balance, 0) AS balance, COALESCE(w.currency, c.currency_code, 'BDT') AS currency
+		FROM merchants m
+		LEFT JOIN wallets w ON w.user_id = m.user_id
+		LEFT JOIN countries c ON c.id = m.country_id
+		WHERE m.id = ? LIMIT 1`, mid).Scan(&walletRow).Error; err == nil {
+		summary.WalletBalance = walletRow.Balance
+		if walletRow.Currency != "" {
+			summary.WalletCurrency = walletRow.Currency
+		}
+	}
+
 	for i := range rows {
 		if rows[i].Impressions > 0 {
 			rows[i].CTRPct = math.Round((float64(rows[i].Clicks)/float64(rows[i].Impressions))*10000) / 100
 		}
-		switch rows[i].Status {
-		case "active":
-			summary.ActiveCount++
-		case "paused":
-			summary.PausedCount++
+		if rows[i].AttributedOrders > rows[i].Conversions {
+			rows[i].Conversions = rows[i].AttributedOrders
+		}
+		if rows[i].SpentTotal > 0 && rows[i].AttributedRevenue > 0 {
+			rows[i].ROAS = math.Round((float64(rows[i].AttributedRevenue)/float64(rows[i].SpentTotal))*100) / 100
+		}
+		switch rows[i].ApprovalStatus {
+		case "pending_review":
+			summary.PendingReviewCount++
+		case "rejected":
+			summary.RejectedCount++
+		default:
+			switch rows[i].Status {
+			case "active":
+				summary.ActiveCount++
+			case "paused":
+				summary.PausedCount++
+			}
 		}
 		summary.TotalBudget += rows[i].BudgetTotal
 		summary.TotalSpent += rows[i].SpentTotal
+		summary.TotalLockedBudget += ComputeUnspentEscrowRefund(rows[i].LockedBudget, rows[i].SpentTotal, rows[i].RefundedBudget)
 		summary.TotalImpressions += rows[i].Impressions
 		summary.TotalClicks += rows[i].Clicks
 		summary.TotalConversions += rows[i].Conversions
+		summary.TotalAttributedOrders += rows[i].AttributedOrders
+		summary.TotalAttributedRevenue += rows[i].AttributedRevenue
 	}
 	if summary.TotalImpressions > 0 {
 		summary.CTRPct = math.Round((float64(summary.TotalClicks)/float64(summary.TotalImpressions))*10000) / 100
 	}
-	if summary.TotalSpent > 0 && summary.TotalConversions > 0 {
-		var avgOrderPaisa float64
-		_ = h.db.WithContext(r.Context()).Raw(
-			`SELECT COALESCE(AVG(total_amount)::float8, 0) FROM orders WHERE merchant_id = ? AND status != 'cancelled'`,
-			mid,
-		).Scan(&avgOrderPaisa)
-		if avgOrderPaisa > 0 {
-			roas := (float64(summary.TotalConversions) * avgOrderPaisa) / float64(summary.TotalSpent)
-			summary.ROAS = math.Round(roas*100) / 100
-		}
+	if summary.TotalSpent > 0 && summary.TotalAttributedRevenue > 0 {
+		summary.ROAS = math.Round((float64(summary.TotalAttributedRevenue)/float64(summary.TotalSpent))*100) / 100
 	}
 
 	response.Success(w, http.StatusOK, "Ad campaigns", map[string]interface{}{
@@ -267,23 +404,52 @@ func (h *Handler) CreateMerchantAd(w http.ResponseWriter, r *http.Request) {
 		ctaText = strings.TrimSpace(*req.CTAText)
 	}
 
+	var mCurrency string
 	txErr := h.db.WithContext(r.Context()).Transaction(func(tx *gorm.DB) error {
-		// Fetch merchant's country code to automatically target their home country
-		var mCountryCode string
-		_ = tx.Raw("SELECT COALESCE(c.code, 'BD') FROM merchants m LEFT JOIN countries c ON c.id = m.country_id WHERE m.id = ?", mid).Scan(&mCountryCode).Error
-		if mCountryCode == "" {
-			mCountryCode = "BD"
+		// Fetch merchant's country_id, country_code, currency_code, and service_slug
+		var mInfo struct {
+			CountryID    *uuid.UUID `gorm:"column:country_id"`
+			CountryCode  string     `gorm:"column:country_code"`
+			CurrencyCode string     `gorm:"column:currency_code"`
+			ServiceSlug  *string    `gorm:"column:service_slug"`
 		}
+		_ = tx.Raw(`
+			SELECT m.country_id,
+			       COALESCE(c.code, 'BD') AS country_code,
+			       COALESCE(c.currency_code, 'BDT') AS currency_code,
+			       COALESCE(NULLIF(m.business_type, ''), 'food') AS service_slug
+			FROM merchants m
+			LEFT JOIN countries c ON c.id = m.country_id
+			WHERE m.id = ?`, mid).Scan(&mInfo).Error
+		if mInfo.CountryCode == "" {
+			mInfo.CountryCode = "BD"
+		}
+		if mInfo.CurrencyCode == "" {
+			mInfo.CurrencyCode = "BDT"
+		}
+		mCurrency = mInfo.CurrencyCode
+
+		// Lock total budget from merchant wallet inside the same FOR UPDATE transaction
+		if err := lockMerchantWalletForAd(tx, mid, id, budgetTotal, name); err != nil {
+			return err
+		}
+
 		targetingJSON, _ := json.Marshal(map[string]interface{}{
-			"countries": []string{mCountryCode},
+			"countries": []string{mInfo.CountryCode},
 		})
 
-		// 1. ad_campaigns
+		// 1. ad_campaigns (merchant submissions enter pending_review for Admin moderation)
 		if err := tx.Exec(`
-			INSERT INTO ad_campaigns (id, merchant_id, name, type, objective, budget_total, budget_daily, spent_total, bid_amount, status, starts_at, ends_at, targeting, created_at, updated_at)
-			VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, 'active', ?, ?, ?, now(), now())`,
-			id, mid, name, adType, objective,
-			budgetTotal, budgetDaily, bidAmount,
+			INSERT INTO ad_campaigns (
+				id, merchant_id, country_id, currency_code, service_slug,
+				name, type, objective, budget_total, budget_daily, spent_total,
+				locked_budget, refunded_budget, bid_amount, status, approval_status,
+				starts_at, ends_at, targeting, created_at, updated_at
+			)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, 0, ?, 'active', 'pending_review', ?, ?, ?, now(), now())`,
+			id, mid, mInfo.CountryID, mInfo.CurrencyCode, mInfo.ServiceSlug,
+			name, adType, objective,
+			budgetTotal, budgetDaily, budgetTotal, bidAmount,
 			startsAt, endsAt, targetingJSON,
 		).Error; err != nil {
 			return err
@@ -291,9 +457,14 @@ func (h *Handler) CreateMerchantAd(w http.ResponseWriter, r *http.Request) {
 
 		// 2. ad_sets
 		if err := tx.Exec(`
-			INSERT INTO ad_sets (id, campaign_id, merchant_id, name, status, bid_model, bid_amount, budget_type, budget, spent, placements, targeting, starts_at, ends_at, created_at, updated_at)
-			VALUES (?, ?, ?, ?, 'active', 'cpc', ?, 'daily', ?, 0, jsonb_build_array(?), ?, ?, ?, now(), now())`,
-			adSetID, id, mid, name+" - Ad Set", bidAmount, budgetDaily, adType, targetingJSON, startsAt, endsAt,
+			INSERT INTO ad_sets (
+				id, campaign_id, merchant_id, country_id, currency_code, service_slug,
+				name, status, bid_model, bid_amount, budget_type, budget, spent,
+				placements, targeting, starts_at, ends_at, created_at, updated_at
+			)
+			VALUES (?, ?, ?, ?, ?, ?, ?, 'active', 'cpc', ?, 'daily', ?, 0, jsonb_build_array(?), ?, ?, ?, now(), now())`,
+			adSetID, id, mid, mInfo.CountryID, mInfo.CurrencyCode, mInfo.ServiceSlug,
+			name+" - Ad Set", bidAmount, budgetDaily, adType, targetingJSON, startsAt, endsAt,
 		).Error; err != nil {
 			return err
 		}
@@ -311,27 +482,35 @@ func (h *Handler) CreateMerchantAd(w http.ResponseWriter, r *http.Request) {
 	})
 
 	if txErr != nil {
+		if errors.Is(txErr, ErrInsufficientAdWalletBalance) {
+			response.Error(w, http.StatusPaymentRequired, "Insufficient merchant wallet balance to lock campaign budget. Please top up your wallet first.")
+			return
+		}
 		response.Error(w, http.StatusInternalServerError, txErr.Error())
 		return
 	}
 
-	response.Success(w, http.StatusCreated, "Ad campaign created", AdCampaignItem{
-		ID:          id,
-		MerchantID:  mid,
-		Name:        name,
-		Type:        adType,
-		BudgetTotal: budgetTotal,
-		BudgetDaily: budgetDaily,
-		SpentTotal:  0,
-		BidAmount:   bidAmount,
-		Status:      "active",
-		StartsAt:    &startsAt,
-		EndsAt:      &endsAt,
-		CreatedAt:   now,
-		Impressions: 0,
-		Clicks:      0,
-		Conversions: 0,
-		CTRPct:      0,
+	response.Success(w, http.StatusCreated, "Ad campaign submitted for admin review", AdCampaignItem{
+		ID:             id,
+		MerchantID:     mid,
+		CurrencyCode:   mCurrency,
+		Name:           name,
+		Type:           adType,
+		BudgetTotal:    budgetTotal,
+		BudgetDaily:    budgetDaily,
+		SpentTotal:     0,
+		LockedBudget:   budgetTotal,
+		RefundedBudget: 0,
+		BidAmount:      bidAmount,
+		Status:         "active",
+		ApprovalStatus: "pending_review",
+		StartsAt:       &startsAt,
+		EndsAt:         &endsAt,
+		CreatedAt:      now,
+		Impressions:    0,
+		Clicks:         0,
+		Conversions:    0,
+		CTRPct:         0,
 	})
 }
 
@@ -351,17 +530,25 @@ func (h *Handler) GetMerchantAdDetails(w http.ResponseWriter, r *http.Request) {
 	if err := h.db.WithContext(r.Context()).Raw(`
 		SELECT
 			c.id, c.merchant_id,
+			COALESCE(c.currency_code, 'BDT') AS currency_code,
+			c.service_slug,
 			COALESCE(c.name, '') AS name,
 			COALESCE(c.type, 'sponsored_search') AS type,
 			COALESCE(c.budget_total, 0) AS budget_total,
 			COALESCE(c.budget_daily, 0) AS budget_daily,
 			COALESCE(c.spent_total, 0) AS spent_total,
+			COALESCE(c.locked_budget, 0) AS locked_budget,
+			COALESCE(c.refunded_budget, 0) AS refunded_budget,
 			COALESCE(c.bid_amount, 0) AS bid_amount,
 			COALESCE(c.status, 'active') AS status,
+			COALESCE(c.approval_status, 'approved') AS approval_status,
+			c.rejection_reason,
 			c.starts_at, c.ends_at, c.created_at,
 			COALESCE(imp.impressions, 0) AS impressions,
 			COALESCE(imp.clicks, 0) AS clicks,
-			COALESCE(imp.conversions, 0) AS conversions
+			COALESCE(imp.conversions, 0) AS conversions,
+			COALESCE(conv.attributed_orders, 0) AS attributed_orders,
+			COALESCE(conv.attributed_revenue, 0) AS attributed_revenue
 		FROM ad_campaigns c
 		LEFT JOIN (
 			SELECT campaign_id, COUNT(*) AS impressions,
@@ -369,6 +556,10 @@ func (h *Handler) GetMerchantAdDetails(w http.ResponseWriter, r *http.Request) {
 				COUNT(*) FILTER (WHERE converted = true) AS conversions
 			FROM ad_impressions GROUP BY campaign_id
 		) imp ON imp.campaign_id = c.id
+		LEFT JOIN (
+			SELECT campaign_id, COUNT(*) AS attributed_orders, COALESCE(SUM(attributed_revenue), 0) AS attributed_revenue
+			FROM ad_conversions GROUP BY campaign_id
+		) conv ON conv.campaign_id = c.id
 		WHERE c.id = ? AND c.merchant_id = ?`, id, mid).Scan(&camp).Error; err != nil || camp.ID == uuid.Nil {
 		response.Error(w, http.StatusNotFound, "Ad campaign not found")
 		return
@@ -377,18 +568,25 @@ func (h *Handler) GetMerchantAdDetails(w http.ResponseWriter, r *http.Request) {
 	if camp.Impressions > 0 {
 		camp.CTRPct = math.Round((float64(camp.Clicks)/float64(camp.Impressions))*10000) / 100
 	}
+	if camp.AttributedOrders > camp.Conversions {
+		camp.Conversions = camp.AttributedOrders
+	}
+	if camp.SpentTotal > 0 && camp.AttributedRevenue > 0 {
+		camp.ROAS = math.Round((float64(camp.AttributedRevenue)/float64(camp.SpentTotal))*100) / 100
+	}
 
 	var creative struct {
-		ID       uuid.UUID `json:"id"`
-		Format   string    `json:"format"`
-		Headline *string   `json:"headline"`
-		Body     *string   `json:"body"`
-		MediaURL *string   `json:"media_url"`
-		CTAText  *string   `json:"cta_text"`
-		CTALink  *string   `json:"cta_link"`
+		ID          uuid.UUID `json:"id"`
+		Format      string    `json:"format"`
+		Headline    *string   `json:"headline"`
+		Body        *string   `json:"body"`
+		MediaURL    *string   `json:"media_url"`
+		CTAText     *string   `json:"cta_text"`
+		CTALink     *string   `json:"cta_link"`
+		StylePreset *string   `json:"style_preset"`
 	}
 	_ = h.db.WithContext(r.Context()).Raw(`
-		SELECT id, format, headline, body, media_url, cta_text, cta_link
+		SELECT id, format, headline, body, media_url, cta_text, cta_link, style_preset
 		FROM ads WHERE campaign_id = ? AND merchant_id = ? LIMIT 1`, id, mid).Scan(&creative)
 
 	response.Success(w, http.StatusOK, "Ad campaign details", map[string]interface{}{
@@ -422,6 +620,7 @@ func (h *Handler) UpdateMerchantAd(w http.ResponseWriter, r *http.Request) {
 		CTAText        *string  `json:"cta_text"`
 		CTALink        *string  `json:"cta_link"`
 		Format         *string  `json:"format"`
+		StylePreset    *string  `json:"style_preset"`
 		StartsAt       *string  `json:"starts_at"`
 		EndsAt         *string  `json:"ends_at"`
 	}
@@ -595,8 +794,33 @@ func (h *Handler) UpdateMerchantAd(w http.ResponseWriter, r *http.Request) {
 	if req.Format != nil {
 		adUpdates["format"] = *req.Format
 	}
+	if req.StylePreset != nil {
+		adUpdates["style_preset"] = *req.StylePreset
+	}
 	if len(adUpdates) > 1 {
 		_ = h.db.WithContext(r.Context()).Table("ads").Where("campaign_id = ? AND merchant_id = ?", id, mid).Updates(adUpdates)
+	}
+
+	// If campaign was marked completed, auto-refund any unspent locked budget
+	if req.Status != nil && strings.EqualFold(strings.TrimSpace(*req.Status), "completed") {
+		_ = h.db.WithContext(r.Context()).Transaction(func(tx *gorm.DB) error {
+			var c struct {
+				LockedBudget   int64 `gorm:"column:locked_budget"`
+				SpentTotal     int64 `gorm:"column:spent_total"`
+				RefundedBudget int64 `gorm:"column:refunded_budget"`
+			}
+			if err := tx.Raw(`SELECT COALESCE(locked_budget,0) AS locked_budget, COALESCE(spent_total,0) AS spent_total, COALESCE(refunded_budget,0) AS refunded_budget FROM ad_campaigns WHERE id = ? AND merchant_id = ? FOR UPDATE`, id, mid).Take(&c).Error; err != nil {
+				return err
+			}
+			refundAmt := ComputeUnspentEscrowRefund(c.LockedBudget, c.SpentTotal, c.RefundedBudget)
+			if refundAmt > 0 {
+				if err := refundMerchantWalletForAd(tx, mid, id, refundAmt, "campaign completed early"); err != nil {
+					return err
+				}
+				return tx.Exec(`UPDATE ad_campaigns SET refunded_budget = refunded_budget + ?, updated_at = now() WHERE id = ?`, refundAmt, id).Error
+			}
+			return nil
+		})
 	}
 
 	response.Success(w, http.StatusOK, "Ad campaign updated", existing)
@@ -614,14 +838,41 @@ func (h *Handler) DeleteMerchantAd(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	res := h.db.WithContext(r.Context()).Exec(`DELETE FROM ad_campaigns WHERE id = ? AND merchant_id = ?`, id, mid)
-	if res.Error != nil {
-		response.Error(w, http.StatusInternalServerError, res.Error.Error())
+	var refunded int64
+	txErr := h.db.WithContext(r.Context()).Transaction(func(tx *gorm.DB) error {
+		var c struct {
+			LockedBudget   int64 `gorm:"column:locked_budget"`
+			SpentTotal     int64 `gorm:"column:spent_total"`
+			RefundedBudget int64 `gorm:"column:refunded_budget"`
+		}
+		if err := tx.Raw(`SELECT COALESCE(locked_budget,0) AS locked_budget, COALESCE(spent_total,0) AS spent_total, COALESCE(refunded_budget,0) AS refunded_budget FROM ad_campaigns WHERE id = ? AND merchant_id = ? FOR UPDATE`, id, mid).Take(&c).Error; err != nil {
+			return err
+		}
+		refunded = ComputeUnspentEscrowRefund(c.LockedBudget, c.SpentTotal, c.RefundedBudget)
+		if refunded > 0 {
+			if err := refundMerchantWalletForAd(tx, mid, id, refunded, "campaign deleted"); err != nil {
+				return err
+			}
+		}
+		res := tx.Exec(`DELETE FROM ad_campaigns WHERE id = ? AND merchant_id = ?`, id, mid)
+		if res.Error != nil {
+			return res.Error
+		}
+		if res.RowsAffected == 0 {
+			return gorm.ErrRecordNotFound
+		}
+		return nil
+	})
+	if txErr != nil {
+		if errors.Is(txErr, gorm.ErrRecordNotFound) {
+			response.Error(w, http.StatusNotFound, "Ad campaign not found")
+			return
+		}
+		response.Error(w, http.StatusInternalServerError, txErr.Error())
 		return
 	}
-	if res.RowsAffected == 0 {
-		response.Error(w, http.StatusNotFound, "Ad campaign not found")
-		return
-	}
-	response.Success(w, http.StatusOK, "Ad campaign deleted", map[string]interface{}{"id": id})
+	response.Success(w, http.StatusOK, "Ad campaign deleted", map[string]interface{}{
+		"id":              id,
+		"refunded_budget": refunded,
+	})
 }

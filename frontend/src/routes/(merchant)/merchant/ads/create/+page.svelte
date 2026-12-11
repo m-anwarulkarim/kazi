@@ -174,6 +174,7 @@
 						bind:stylePreset={form.style_preset}
 						bind:productName={form.product_name}
 						bind:offerText={form.offer_text}
+						{merchantName}
 						placement={form.type}
 					/>
 
@@ -194,9 +195,9 @@
 							{t('banner_image_url')}
 						</label>
 						<input
-							type="url"
+							type="text"
 							bind:value={form.media_url}
-							placeholder="https://images.unsplash.com/photo-..."
+							placeholder="https://... or /media/ads/..."
 							class="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-mono text-slate-800 focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#5B4DFF] transition-all"
 						/>
 					</div>

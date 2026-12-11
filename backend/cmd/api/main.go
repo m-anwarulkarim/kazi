@@ -453,6 +453,7 @@ func main() {
 		})
 
 		api.Route("/ads", func(r chi.Router) {
+			r.Use(optionalAuthMiddleware)
 			r.Get("/active", platformHandler.ServeActiveAds)
 			r.Post("/{id}/event", platformHandler.TrackPublicAdEvent)
 		})

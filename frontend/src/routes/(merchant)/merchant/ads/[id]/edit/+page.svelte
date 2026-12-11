@@ -3,6 +3,7 @@
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { api } from '$lib/api';
+	import { country } from '$lib/stores/country.svelte';
 	import { i18n, formatNumber, t} from '$lib/i18n/index.svelte.js';
 	import AdStyleOptimizer from '$lib/components/ads/AdStyleOptimizer.svelte';
 	import AdLivePreview from '$lib/components/ads/AdLivePreview.svelte';
@@ -211,7 +212,7 @@
 								{t('mads_field_total')}
 							</label>
 							<div class="relative">
-								<span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-bold text-slate-400">৳</span>
+								<span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-bold text-slate-400">{country.currencySymbol}</span>
 								<input
 									type="number"
 									min="100"
@@ -227,7 +228,7 @@
 								{t('daily_budget_bdt')}
 							</label>
 							<div class="relative">
-								<span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-bold text-slate-400">৳</span>
+								<span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-bold text-slate-400">{country.currencySymbol}</span>
 								<input
 									type="number"
 									min="50"
@@ -279,6 +280,7 @@
 						bind:stylePreset={form.style_preset}
 						bind:productName={form.product_name}
 						bind:offerText={form.offer_text}
+						{merchantName}
 						placement={form.type}
 					/>
 
@@ -311,9 +313,9 @@
 							{t('banner_image_url')}
 						</label>
 						<input
-							type="url"
+							type="text"
 							bind:value={form.media_url}
-							placeholder="https://images.unsplash.com/..."
+							placeholder="https://... or /media/ads/..."
 							class="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-medium text-slate-800 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
 						/>
 					</div>

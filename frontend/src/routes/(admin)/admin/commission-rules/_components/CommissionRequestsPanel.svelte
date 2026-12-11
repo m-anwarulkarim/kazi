@@ -73,10 +73,13 @@
 				<div class="p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
 					<div class="space-y-1.5 min-w-0">
 						<div class="flex flex-wrap items-center gap-2">
-							<span class="inline-flex items-center gap-1.5 text-xs font-extrabold text-slate-900">
+							<a
+								href="/admin/stores/{req.merchant_id}"
+								class="inline-flex items-center gap-1.5 text-xs font-extrabold text-slate-900 hover:text-[#5B4DFF] hover:underline transition-colors"
+							>
 								<Store class="w-3.5 h-3.5 text-[#5B4DFF]" />
 								{req.merchant_name || req.merchant_id.slice(0, 8)}
-							</span>
+							</a>
 							<Badge class="{ruleTypeBadgeClass(req.scope)} border text-[10px]">{ruleTypeLabel(req.scope)}</Badge>
 							<Badge class="text-[10px] border {req.status === 'approved'
 								? 'bg-emerald-50 text-emerald-700 border-emerald-200'

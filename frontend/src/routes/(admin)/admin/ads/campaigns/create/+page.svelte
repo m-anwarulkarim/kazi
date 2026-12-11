@@ -36,6 +36,7 @@
 	let form = $state({
 		merchant_id: '',
 		is_platform_wide: false,
+		service_slug: '',
 		name: '',
 		objective: 'traffic',
 		buying_type: 'auction',
@@ -89,6 +90,9 @@
 
 			if (!form.is_platform_wide && form.merchant_id) {
 				payload.merchant_id = form.merchant_id;
+			}
+			if (form.service_slug) {
+				payload.service_slug = form.service_slug;
 			}
 
 			if (form.budget_type === 'campaign') {
@@ -304,6 +308,26 @@
 						</div>
 					</button>
 				</div>
+			</div>
+
+			<!-- Service / Vertical Targeting -->
+			<div class="space-y-1.5 pt-2 border-t border-slate-100">
+				<label for="ad-service-slug" class="block text-xs font-bold text-slate-700">
+					Target Vertical / Service (Optional)
+				</label>
+				<select
+					id="ad-service-slug"
+					bind:value={form.service_slug}
+					class="w-full sm:w-72 px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-medium text-slate-800 focus:bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500"
+				>
+					<option value="">All Verticals (Platform-wide)</option>
+					<option value="food">Food Delivery</option>
+					<option value="grocery">Grocery / Mart</option>
+					<option value="pharmacy">Pharmacy</option>
+					<option value="retail">Retail / Shopping</option>
+					<option value="parcel">Parcel</option>
+					<option value="ride">Ride-Hailing</option>
+				</select>
 			</div>
 
 			<!-- Dates & Status -->

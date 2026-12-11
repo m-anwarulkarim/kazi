@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { api } from '$lib/api';
+	import { mediaUrl as resolveMediaUrl } from '$lib/utils/media-url';
 	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { toast } from 'svelte-sonner';
@@ -162,6 +163,206 @@
 			toast.success(t('ui_selected_style', { p0: v.style_name }));
 		}
 	}
+
+	// ── AI Ad Poster Studio (16:9 Banner / 1:1 Square WebP Composer) ──
+	let posterRatio = $state<'16:9' | '1:1'>('16:9');
+	let posterPalette = $state<'emerald' | 'indigo' | 'amber' | 'rose' | 'slate'>('emerald');
+	let posterBadge = $state('');
+	let generatingPoster = $state(false);
+
+	interface PosterSpec {
+		headline: string;
+		subheadline: string;
+		badge_text: string;
+		cta_text: string;
+		width: number;
+		height: number;
+		bg_from: string;
+		bg_to: string;
+		accent_hex: string;
+		text_hex: string;
+		badge_bg_hex: string;
+		badge_text_hex: string;
+	}
+
+	function drawRoundedRect(
+		ctx: CanvasRenderingContext2D,
+		x: number,
+		y: number,
+		w: number,
+		h: number,
+		r: number
+	) {
+		ctx.beginPath();
+		ctx.moveTo(x + r, y);
+		ctx.lineTo(x + w - r, y);
+		ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+		ctx.lineTo(x + w, y + h - r);
+		ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+		ctx.lineTo(x + r, y + h);
+		ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+		ctx.lineTo(x, y + r);
+		ctx.quadraticCurveTo(x, y, x + r, y);
+		ctx.closePath();
+	}
+
+	async function composePosterWebP(spec: PosterSpec, sourceImageUrl: string): Promise<Blob> {
+		const canvas = document.createElement('canvas');
+		canvas.width = spec.width;
+		canvas.height = spec.height;
+		const ctx = canvas.getContext('2d');
+		if (!ctx) throw new Error('Canvas 2D context unavailable');
+
+		// 1. Rich brand gradient background
+		const bgGrad = ctx.createLinearGradient(0, 0, spec.width, spec.height);
+		bgGrad.addColorStop(0, spec.bg_from);
+		bgGrad.addColorStop(1, spec.bg_to);
+		ctx.fillStyle = bgGrad;
+		ctx.fillRect(0, 0, spec.width, spec.height);
+
+		// 2. Optional product/store photo with cover-crop + dark scrim
+		if (sourceImageUrl) {
+			try {
+				const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+					const el = new Image();
+					el.crossOrigin = 'anonymous';
+					el.onload = () => resolve(el);
+					el.onerror = reject;
+					el.src = resolveMediaUrl(sourceImageUrl);
+				});
+				const scale = Math.max(spec.width / img.naturalWidth, spec.height / img.naturalHeight);
+				const dw = img.naturalWidth * scale;
+				const dh = img.naturalHeight * scale;
+				ctx.save();
+				ctx.globalAlpha = 0.72;
+				ctx.drawImage(img, (spec.width - dw) / 2, (spec.height - dh) / 2, dw, dh);
+				ctx.restore();
+
+				const scrim = ctx.createLinearGradient(0, 0, spec.width * 0.85, spec.height);
+				scrim.addColorStop(0, 'rgba(4, 17, 13, 0.88)');
+				scrim.addColorStop(0.55, 'rgba(4, 17, 13, 0.58)');
+				scrim.addColorStop(1, 'rgba(4, 17, 13, 0.25)');
+				ctx.fillStyle = scrim;
+				ctx.fillRect(0, 0, spec.width, spec.height);
+			} catch {
+				// Graceful fallback to gradient-only poster if CORS/network blocks image
+			}
+		}
+
+		// 3. Accent glow circle
+		const glow = ctx.createRadialGradient(
+			spec.width * 0.85,
+			spec.height * 0.2,
+			20,
+			spec.width * 0.85,
+			spec.height * 0.2,
+			spec.width * 0.4
+		);
+		glow.addColorStop(0, spec.accent_hex + '44');
+		glow.addColorStop(1, 'transparent');
+		ctx.fillStyle = glow;
+		ctx.fillRect(0, 0, spec.width, spec.height);
+
+		const padX = Math.round(spec.width * 0.065);
+		const padY = Math.round(spec.height * 0.1);
+
+		// 4. Discount / Offer pill badge
+		ctx.font = '800 26px system-ui, -apple-system, sans-serif';
+		const badgeLabel = (spec.badge_text || 'SPECIAL OFFER').slice(0, 28);
+		const badgeW = Math.min(spec.width - padX * 2, ctx.measureText(badgeLabel).width + 48);
+		drawRoundedRect(ctx, padX, padY, badgeW, 52, 26);
+		ctx.fillStyle = spec.badge_bg_hex;
+		ctx.fill();
+		ctx.fillStyle = spec.badge_text_hex;
+		ctx.textBaseline = 'middle';
+		ctx.fillText(badgeLabel, padX + 24, padY + 27);
+
+		// 5. Bold Headline (wrapped up to 2 lines)
+		const headlineSize = spec.width >= 1200 ? 68 : 62;
+		ctx.font = `900 ${headlineSize}px system-ui, -apple-system, sans-serif`;
+		ctx.fillStyle = spec.text_hex;
+		const maxTextW = spec.width * 0.78;
+		const words = (spec.headline || 'Special Offer').split(/\s+/);
+		const lines: string[] = [];
+		let cur = '';
+		for (const w of words) {
+			const test = cur ? `${cur} ${w}` : w;
+			if (ctx.measureText(test).width > maxTextW && cur) {
+				lines.push(cur);
+				cur = w;
+			} else {
+				cur = test;
+			}
+		}
+		if (cur) lines.push(cur);
+		const drawLines = lines.slice(0, 3);
+		let yCursor = padY + 115;
+		for (const line of drawLines) {
+			ctx.fillText(line, padX, yCursor);
+			yCursor += headlineSize + 14;
+		}
+
+		// 6. Subheadline
+		ctx.font = '500 30px system-ui, -apple-system, sans-serif';
+		ctx.fillStyle = 'rgba(255,255,255,0.88)';
+		ctx.fillText((spec.subheadline || '').slice(0, 64), padX, yCursor + 12);
+
+		// 7. Bottom CTA pill + Brand watermark
+		const ctaY = spec.height - padY - 68;
+		ctx.font = '800 28px system-ui, -apple-system, sans-serif';
+		const ctaLabel = (spec.cta_text || 'Order Now').slice(0, 22);
+		const ctaW = ctx.measureText(ctaLabel).width + 64;
+		drawRoundedRect(ctx, padX, ctaY, ctaW, 64, 32);
+		ctx.fillStyle = spec.accent_hex;
+		ctx.fill();
+		ctx.fillStyle = '#04110D';
+		ctx.fillText(ctaLabel, padX + 32, ctaY + 33);
+
+		return await new Promise<Blob>((resolve, reject) => {
+			canvas.toBlob(
+				(blob) => (blob ? resolve(blob) : reject(new Error('Failed to encode WebP poster'))),
+				'image/webp',
+				0.9
+			);
+		});
+	}
+
+	async function generateAdPoster() {
+		generatingPoster = true;
+		try {
+			const res = await api.post<PosterSpec>('/ai/ads/poster', {
+				product_name: productName.trim(),
+				merchant_name: merchantName.trim(),
+				offer_text: offerText.trim(),
+				headline: headline.trim(),
+				badge_text: posterBadge.trim(),
+				aspect_ratio: posterRatio,
+				palette: posterPalette
+			});
+			const spec = res?.data;
+			if (!spec) {
+				toast.error('Failed to generate poster specification');
+				return;
+			}
+			const blob = await composePosterWebP(spec, mediaUrl);
+			const fd = new FormData();
+			fd.append('file', new File([blob], `kazi-ad-poster-${posterRatio.replace(':', 'x')}.webp`, { type: 'image/webp' }));
+			const upRes = await api.upload<{ url: string }>('/upload?folder=ads', fd);
+			if (!upRes.success || !upRes.data?.url) {
+				toast.error(upRes.message || 'Failed to upload generated poster');
+				return;
+			}
+			mediaUrl = upRes.data.url;
+			if (!headline.trim()) headline = spec.headline;
+			if (!body.trim()) body = spec.subheadline;
+			if (!ctaText.trim()) ctaText = spec.cta_text;
+			toast.success(`High-res ${posterRatio} AI Poster generated & applied!`);
+		} catch (err: any) {
+			toast.error(err?.message || 'Poster generation failed');
+		} finally {
+			generatingPoster = false;
+		}
+	}
 </script>
 
 <div class="rounded-2xl border border-[#5B4DFF]/20 bg-gradient-to-br from-[#5B4DFF]/[0.04] via-white to-emerald-500/[0.04] p-4 sm:p-5 space-y-4">
@@ -243,6 +444,58 @@
 		</div>
 	</div>
 
+	<!-- AI Ad Poster Studio (16:9 Banner / 1:1 Square WebP Generator) -->
+	<div class="rounded-xl border border-emerald-200/80 bg-white/80 p-3.5 space-y-3">
+		<div class="flex flex-wrap items-center justify-between gap-2">
+			<div class="flex items-center gap-1.5">
+				<ImageIcon class="w-4 h-4 text-emerald-600" />
+				<span class="text-xs font-black text-slate-900">AI Ad Poster Studio</span>
+				<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">WebP HD</span>
+			</div>
+			<Button
+				type="button"
+				size="sm"
+				disabled={generatingPoster}
+				onclick={generateAdPoster}
+				class="h-8 px-3 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer gap-1.5"
+			>
+				{#if generatingPoster}
+					<Loader2 class="w-3.5 h-3.5 animate-spin" />
+					Rendering Poster...
+				{:else}
+					<Sparkles class="w-3.5 h-3.5" />
+					Generate & Apply Poster
+				{/if}
+			</Button>
+		</div>
+
+		<div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+			<select
+				bind:value={posterRatio}
+				class="h-8 px-2.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-800"
+			>
+				<option value="16:9">16:9 Banner (1280×720)</option>
+				<option value="1:1">1:1 Square (1080×1080)</option>
+			</select>
+			<select
+				bind:value={posterPalette}
+				class="h-8 px-2.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-semibold text-slate-800"
+			>
+				<option value="emerald">Emerald Brand</option>
+				<option value="indigo">Indigo Pro</option>
+				<option value="amber">Sunset Amber</option>
+				<option value="rose">Crimson Rose</option>
+				<option value="slate">Dark Slate</option>
+			</select>
+			<input
+				type="text"
+				bind:value={posterBadge}
+				placeholder="Badge (e.g. 25% OFF)"
+				class="h-8 px-2.5 rounded-lg border border-slate-200 bg-slate-50 text-xs text-slate-800"
+			/>
+		</div>
+	</div>
+
 	<!-- 6 Generated Style Cards -->
 	{#if variants.length > 0}
 		<div class="space-y-2.5 pt-1">
@@ -272,10 +525,11 @@
 							<div class="relative h-28 w-full overflow-hidden bg-gradient-to-br {v.theme_class}">
 								{#if mediaUrl}
 									<img
-										src={mediaUrl}
+										src={resolveMediaUrl(mediaUrl)}
 										alt={v.style_name}
 										style="filter: {v.image_filter}"
 										class="w-full h-full object-cover opacity-85 group-hover:scale-105 transition-transform duration-300"
+										onerror={(e) => ((e.currentTarget as HTMLImageElement).style.display = 'none')}
 									/>
 									<div class="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent"></div>
 								{:else}

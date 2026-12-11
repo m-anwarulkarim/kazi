@@ -38,6 +38,10 @@ export interface AdminStoreItem {
   category_count: number;
   product_count: number;
   order_count: number;
+  completed_orders?: number;
+  acceptance_rate?: number;
+  cancellation_rate?: number;
+  paused_until?: string | null;
   global_category_ids?: string[];
   /** every service this store offers (merchant_services), business_type's slug always included */
   service_ids?: string[];

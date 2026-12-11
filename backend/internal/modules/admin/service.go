@@ -171,6 +171,7 @@ type AdminService interface {
 	GetAdCampaignByID(ctx context.Context, id uuid.UUID) (*AdminAdCampaignItem, error)
 	CreateAdCampaign(ctx context.Context, req *CreateAdCampaignRequest) (*AdminAdCampaignItem, error)
 	UpdateAdCampaign(ctx context.Context, id uuid.UUID, req *UpdateAdCampaignRequest) error
+	ReviewAdCampaign(ctx context.Context, id, reviewerID uuid.UUID, action, reason string) (*AdminAdCampaignItem, error)
 	DeleteAdCampaign(ctx context.Context, id uuid.UUID) error
 
 	ListAdSets(ctx context.Context, campaignID, merchantID *uuid.UUID, status, search string, page, limit int) ([]AdminAdSetItem, int64, error)
@@ -538,7 +539,14 @@ func (s *adminService) CreateProduct(ctx context.Context, req *ProductFormInput)
 		item.PrepTimeMin = req.PrepTimeMin
 	}
 	if req.SKU != "" {
-		item.SKU = &req.SKU
+		sku := strings.TrimSpace(req.SKU)
+		item.SKU = &sku
+	}
+	if b := strings.TrimSpace(req.Barcode); b != "" {
+		item.Barcode = &b
+	}
+	if br := strings.TrimSpace(req.Brand); br != "" {
+		item.Brand = &br
 	}
 	if req.CompareAt > 0 {
 		cp := ToPaisa(req.CompareAt)
@@ -576,6 +584,20 @@ func (s *adminService) CreateProduct(ctx context.Context, req *ProductFormInput)
 	if req.Unit != "" {
 		u := strings.TrimSpace(req.Unit)
 		item.Unit = &u
+	}
+	if req.SKU != "" {
+		sku := strings.TrimSpace(req.SKU)
+		item.SKU = &sku
+	}
+	if b := strings.TrimSpace(req.Barcode); b != "" {
+		item.Barcode = &b
+	} else {
+		item.Barcode = nil
+	}
+	if br := strings.TrimSpace(req.Brand); br != "" {
+		item.Brand = &br
+	} else {
+		item.Brand = nil
 	}
 	if req.UnitValue != nil {
 		item.UnitValue = req.UnitValue
@@ -623,6 +645,7 @@ func (s *adminService) CreateProduct(ctx context.Context, req *ProductFormInput)
 
 	err := s.repo.CreateProduct(ctx, item)
 	if err == nil {
+		_ = s.syncAdminProductCategoryLinks(ctx, item.ID, item.CategoryID, req.CategoryIDs)
 		_ = s.syncProductVariantsAndAddons(ctx, item.ID, req.Variants, req.Addons)
 		_ = s.syncAdminProductModifierGroups(ctx, item.ID, req.ModifierGroups)
 		s.invalidateMerchantMenuCache(ctx, item.MerchantID)
@@ -697,6 +720,20 @@ func (s *adminService) UpdateProduct(ctx context.Context, id uuid.UUID, req *Pro
 				item.Unit = &uc
 			}
 		}
+	}
+	if req.SKU != "" {
+		sku := strings.TrimSpace(req.SKU)
+		item.SKU = &sku
+	}
+	if b := strings.TrimSpace(req.Barcode); b != "" {
+		item.Barcode = &b
+	} else {
+		item.Barcode = nil
+	}
+	if br := strings.TrimSpace(req.Brand); br != "" {
+		item.Brand = &br
+	} else {
+		item.Brand = nil
 	}
 	if req.UnitValue != nil {
 		item.UnitValue = req.UnitValue
@@ -796,6 +833,7 @@ func (s *adminService) UpdateProduct(ctx context.Context, id uuid.UUID, req *Pro
 
 	err = s.repo.UpdateProduct(ctx, item)
 	if err == nil {
+		_ = s.syncAdminProductCategoryLinks(ctx, item.ID, item.CategoryID, req.CategoryIDs)
 		if syncErr := s.syncProductVariantsAndAddons(ctx, item.ID, req.Variants, req.Addons); syncErr != nil {
 			return nil, syncErr
 		}
@@ -808,6 +846,49 @@ func (s *adminService) UpdateProduct(ctx context.Context, id uuid.UUID, req *Pro
 		}
 	}
 	return item, err
+}
+
+func (s *adminService) syncAdminProductCategoryLinks(ctx context.Context, productID uuid.UUID, primaryID *uuid.UUID, categoryIDs []uuid.UUID) error {
+	db := s.repo.GetDB()
+	if db == nil || productID == uuid.Nil {
+		return nil
+	}
+	// Merge primaryID + unique categoryIDs
+	seen := map[uuid.UUID]bool{}
+	ordered := make([]uuid.UUID, 0, len(categoryIDs)+1)
+	if primaryID != nil && *primaryID != uuid.Nil {
+		seen[*primaryID] = true
+		ordered = append(ordered, *primaryID)
+	}
+	for _, cid := range categoryIDs {
+		if cid != uuid.Nil && !seen[cid] {
+			seen[cid] = true
+			ordered = append(ordered, cid)
+		}
+	}
+	if len(ordered) == 0 {
+		return nil
+	}
+	return db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Exec(`DELETE FROM product_category_links WHERE product_id = ?`, productID).Error; err != nil {
+			return err
+		}
+		for i, cid := range ordered {
+			isPrimary := i == 0
+			if primaryID != nil && *primaryID != uuid.Nil {
+				isPrimary = cid == *primaryID
+			}
+			if err := tx.Exec(`
+				INSERT INTO product_category_links (product_id, category_id, is_primary)
+				VALUES (?, ?, ?)
+				ON CONFLICT (product_id, category_id) DO UPDATE SET is_primary = EXCLUDED.is_primary`,
+				productID, cid, isPrimary,
+			).Error; err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 }
 
 func (s *adminService) syncAdminProductModifierGroups(ctx context.Context, productID uuid.UUID, groups *[]AdminModifierGroupInput) error {

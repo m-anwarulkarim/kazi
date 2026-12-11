@@ -721,8 +721,8 @@
 				</div>
 			</div>
 
-			<!-- Quick Metrics Strip -->
-			<div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+			<!-- Quick Metrics & 30d SLA Strip -->
+			<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
 				<div class="rounded-xl bg-slate-50 dark:bg-slate-800/60 px-3.5 py-2.5">
 					<div class="flex items-center gap-1.5 text-[11px] font-bold text-slate-400 uppercase">
 						<Package class="w-3.5 h-3.5" />
@@ -754,6 +754,65 @@
 					</div>
 					<p class="text-base font-black text-slate-900 dark:text-white mt-0.5">{store.commission_rate ?? 0}%</p>
 				</div>
+				<div class="rounded-xl bg-slate-50 dark:bg-slate-800/60 px-3.5 py-2.5">
+					<div class="flex items-center gap-1.5 text-[11px] font-bold text-slate-400 uppercase">
+						<Check class="w-3.5 h-3.5 text-emerald-500" />
+						<span>30d Accept</span>
+					</div>
+					<p
+						class="text-base font-black mt-0.5 {(store.acceptance_rate ?? 100) >= 90
+							? 'text-emerald-600 dark:text-emerald-400'
+							: (store.acceptance_rate ?? 100) >= 75
+								? 'text-amber-600 dark:text-amber-400'
+								: 'text-rose-600 dark:text-rose-400'}"
+					>
+						{(store.acceptance_rate ?? 100).toFixed(1)}%
+					</p>
+				</div>
+				<div class="rounded-xl bg-slate-50 dark:bg-slate-800/60 px-3.5 py-2.5">
+					<div class="flex items-center gap-1.5 text-[11px] font-bold text-slate-400 uppercase">
+						<ShieldCheck class="w-3.5 h-3.5 text-rose-500" />
+						<span>30d Cancel</span>
+					</div>
+					<p
+						class="text-base font-black mt-0.5 {(store.cancellation_rate ?? 0) <= 5
+							? 'text-slate-900 dark:text-white'
+							: (store.cancellation_rate ?? 0) <= 15
+								? 'text-amber-600 dark:text-amber-400'
+								: 'text-rose-600 dark:text-rose-400'}"
+					>
+						{(store.cancellation_rate ?? 0).toFixed(1)}%
+					</p>
+				</div>
+			</div>
+
+			<!-- Quick Oversight Cross-Links -->
+			<div class="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+				<span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mr-1">Oversight:</span>
+				<a
+					href="/admin/orders?search={encodeURIComponent(store.business_name)}"
+					class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-indigo-50 hover:text-[#5B4DFF] transition-colors"
+				>
+					Orders →
+				</a>
+				<a
+					href="/admin/finance?search={encodeURIComponent(store.business_name)}"
+					class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-indigo-50 hover:text-[#5B4DFF] transition-colors"
+				>
+					Finance &amp; Payouts →
+				</a>
+				<a
+					href="/admin/merchant-changes?search={encodeURIComponent(store.business_name)}"
+					class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-indigo-50 hover:text-[#5B4DFF] transition-colors"
+				>
+					Change Requests →
+				</a>
+				<a
+					href="/admin/commission-rules?merchant_id={store.id}"
+					class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-indigo-50 dark:bg-indigo-500/15 text-[#5B4DFF] dark:text-indigo-300 hover:bg-indigo-100 transition-colors"
+				>
+					Commission Rules →
+				</a>
 			</div>
 			</div>
 		</div>

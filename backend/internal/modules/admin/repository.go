@@ -186,6 +186,7 @@ type AdminRepository interface {
 	GetAdCampaignByID(ctx context.Context, id uuid.UUID) (*AdminAdCampaignItem, error)
 	CreateAdCampaign(ctx context.Context, camp *models.AdCampaign) error
 	UpdateAdCampaign(ctx context.Context, id uuid.UUID, updates map[string]interface{}) error
+	ReviewAdCampaign(ctx context.Context, id, reviewerID uuid.UUID, action, reason string) (*AdminAdCampaignItem, error)
 	DeleteAdCampaign(ctx context.Context, id uuid.UUID) error
 
 	ListAdSets(ctx context.Context, campaignID, merchantID *uuid.UUID, status, search string, limit, offset int) ([]AdminAdSetItem, int64, error)

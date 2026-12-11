@@ -158,6 +158,7 @@ func (h *RestaurantHandler) GetMyRestaurant(w http.ResponseWriter, r *http.Reque
 	if merchant.CODStatus == "" {
 		merchant.CODStatus = "disabled"
 	}
+	normalizeMerchantPause(merchant)
 	response.Success(w, http.StatusOK, "My restaurant", MyRestaurant{
 		Merchant:              *merchant,
 		AccessRole:            access.Role,
@@ -298,6 +299,7 @@ func (h *RestaurantHandler) GetNearby(w http.ResponseWriter, r *http.Request) {
 	}
 
 	for i := range nearby {
+		normalizeMerchantPause(&nearby[i].Merchant)
 		nearby[i].EtaExtraMinutes = restoFixEtaExtra(nearby[i].IsBusy)
 	}
 	response.Success(w, http.StatusOK, "Nearby restaurants retrieved", nearby)
@@ -618,19 +620,26 @@ func (h *RestaurantHandler) UpdateBusy(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var req struct {
-		IsBusy bool `json:"is_busy"`
+		IsBusy        bool `json:"is_busy"`
+		PauseMinutes  *int `json:"pause_minutes"`
+		PauseUntilEOD bool `json:"pause_until_eod"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		response.Error(w, http.StatusBadRequest, restoFixMsgInvalidBody)
 		return
 	}
 
-	if err := h.service.UpdateBusy(r.Context(), id, req.IsBusy); err != nil {
+	pausedUntil, err := h.service.UpdateBusy(r.Context(), id, req.IsBusy, req.PauseMinutes, req.PauseUntilEOD)
+	if err != nil {
 		restoFixFail(w, "UpdateBusy", err, http.StatusInternalServerError)
 		return
 	}
 
-	response.Success(w, http.StatusOK, "Busy status updated", map[string]bool{"is_busy": req.IsBusy})
+	effectiveBusy := req.IsBusy || (req.PauseMinutes != nil && *req.PauseMinutes > 0) || req.PauseUntilEOD
+	response.Success(w, http.StatusOK, "Busy status updated", map[string]interface{}{
+		"is_busy":      effectiveBusy,
+		"paused_until": pausedUntil,
+	})
 }
 
 func (h *RestaurantHandler) CreateProduct(w http.ResponseWriter, r *http.Request) {

@@ -27,6 +27,7 @@
   import { adminBranding } from "$lib/stores/admin-branding.svelte";
   import { getAdminPermissionForPath } from "$lib/rbac/admin-permissions";
   import PushPermissionPrompt from "$lib/components/shared/PushPermissionPrompt.svelte";
+  import KaziCopilotWidget from "$lib/components/ai/KaziCopilotWidget.svelte";
   import { api } from "$lib/api";
   import { AlertTriangle, VolumeX } from "lucide-svelte";
 
@@ -363,6 +364,9 @@
 
       <!-- Push notification soft-prompt -->
       <PushPermissionPrompt role="Admin" storageKey="kazi_admin_push_dismissed" />
+
+      <!-- Unified Admin AI Copilot -->
+      <KaziCopilotWidget portal="admin" />
 
       <!-- Mobile Sticky Bottom Navigation -->
       <AdminBottomNav

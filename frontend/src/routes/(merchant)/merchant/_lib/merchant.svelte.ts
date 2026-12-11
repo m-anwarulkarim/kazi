@@ -41,6 +41,7 @@ export interface MerchantProfile {
 	status: string;
 	is_open: boolean;
 	is_busy: boolean;
+	paused_until?: string | null;
 	auto_accept_orders: boolean;
 	auto_print_orders?: boolean;
 	auto_print_format?: 'kot' | 'receipt' | 'both';
@@ -318,6 +319,7 @@ class MerchantStore {
 						is_open: d.is_open ?? status === 'active',
 						is_busy: Boolean(d.is_busy),
 						auto_accept_orders: Boolean(d.auto_accept_orders),
+						paused_until: d.paused_until ? String(d.paused_until) : null,
 						is_featured: Boolean(d.is_featured),
 						rating_avg: toNum(d.rating_avg ?? d.avg_rating),
 						total_orders: toNum(d.total_orders),

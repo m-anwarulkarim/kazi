@@ -1,12 +1,17 @@
 <script lang="ts">
 	import StorefrontVertical from '$lib/components/verticals/storefront-vertical.svelte';
 	import WetMarketShopper from '$lib/components/grocery/WetMarketShopper.svelte';
+	import VerticalAdsSlot from '$lib/components/ads/VerticalAdsSlot.svelte';
 	import { i18n, t} from '$lib/i18n/index.svelte.js';
 </script>
 
 <svelte:head>
 	<title>{t('fresh_grocery_supermarkets_kazi_superapp')}</title>
 </svelte:head>
+
+<div class="max-w-7xl mx-auto pt-3">
+	<VerticalAdsSlot vertical="grocery" />
+</div>
 
 <StorefrontVertical
 	vertical="grocery"

@@ -4,7 +4,8 @@
 	import { api } from '$lib/api';
 	import { normalizeStatus } from '$lib/utils';
 	import { auth } from '$lib/stores/auth.svelte';
-	import { cart } from '$lib/stores/cart.svelte';
+	import { cart, type CartAddon, type CartItemModifier } from '$lib/stores/cart.svelte';
+	import { country } from '$lib/stores/country.svelte';
 	import { i18n, t} from '$lib/i18n/index.svelte.js';
 	import { removeCurrentPushToken } from '$lib/utils/push-notifications';
 	import { Card } from '$lib/components/ui/card/index.js';
@@ -74,19 +75,73 @@
 			const res = await api.post<{
 				restaurant_id: string;
 				merchant_name?: string;
-				items?: Array<{ id: string; product_id?: string; item_name: string; quantity: number; unit_price: number }>;
+				items?: Array<{
+					id: string;
+					product_id?: string;
+					item_name: string;
+					quantity: number;
+					unit_price: number;
+					addons?: any[];
+					selected_addons?: any[];
+					modifiers?: any[];
+				}>;
 			}>(`/orders/${ord.id}/reorder`, {});
 			if (res.success && res.data && res.data.items && res.data.items.length > 0) {
 				cart.clear();
 				const restId = res.data.restaurant_id;
 				const restName = res.data.merchant_name || (t('restaurant'));
 				for (const itm of res.data.items) {
+					const rawAddons =
+						Array.isArray(itm.addons) && itm.addons.length > 0
+							? itm.addons
+							: Array.isArray(itm.selected_addons) && itm.selected_addons.length > 0
+								? itm.selected_addons
+								: [];
+					const normalizedAddons: CartAddon[] = rawAddons
+						.map((a: any) => ({
+							id: String(a.id || a.addon_id || a.option_id || a.addon_name || a.name || ''),
+							name: String(a.name || a.addon_name || a.option_name || ''),
+							price: Number(a.price ?? a.unit_price ?? 0),
+							...(a.quantity != null ? { quantity: Number(a.quantity) } : {})
+						}))
+						.filter((a: CartAddon) => a.name);
+
+					const rawModifiers = Array.isArray(itm.modifiers) ? itm.modifiers : [];
+					const normalizedModifiers: CartItemModifier[] = rawModifiers
+						.filter((m: any) => m && typeof m === 'object' && Array.isArray(m.options))
+						.map((m: any) => ({
+							group_id: String(m.group_id || m.id || ''),
+							group_name: String(m.group_name || m.name || ''),
+							option_ids: Array.isArray(m.option_ids)
+								? m.option_ids.map(String)
+								: m.options.map((o: any) => String(o.id || '')),
+							options: m.options.map((o: any) => ({
+								id: String(o.id || ''),
+								name: String(o.name || o.option_name || ''),
+								price: Number(o.price ?? 0)
+							}))
+						}));
+
+					if (normalizedAddons.length === 0 && rawModifiers.length > 0 && normalizedModifiers.length === 0) {
+						for (const m of rawModifiers) {
+							if (m && (m.name || m.addon_name || m.option_name)) {
+								normalizedAddons.push({
+									id: String(m.id || m.option_id || m.name || ''),
+									name: String(m.name || m.addon_name || m.option_name || ''),
+									price: Number(m.price ?? 0),
+									...(m.quantity != null ? { quantity: Number(m.quantity) } : {})
+								});
+							}
+						}
+					}
+
 					cart.addItem(
 						restId,
 						restName,
 						{ id: itm.product_id || itm.id, name: itm.item_name, price: itm.unit_price },
 						itm.quantity,
-						[]
+						normalizedAddons,
+						normalizedModifiers
 					);
 				}
 				toast.success(t('all_items_from_your_previous_order_added_to_cart'));
@@ -550,7 +605,7 @@
 
 									<div class="text-xs text-slate-500 flex items-center gap-1">
 										<MapPin class="w-3.5 h-3.5 text-[#00EB79] shrink-0" />
-										<span class="truncate max-w-xs">{ord.delivery_address || 'Dhaka, Bangladesh'}</span>
+										<span class="truncate max-w-xs">{ord.delivery_address || country.current.name || 'Delivery address'}</span>
 									</div>
 								</div>
 							</div>

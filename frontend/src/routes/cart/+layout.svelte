@@ -13,6 +13,7 @@
 	import { ShoppingBag, Trash2, ArrowLeft, ArrowRight, CheckCircle2, Loader2, ShieldAlert } from 'lucide-svelte';
 	import StepBar from '$lib/components/checkout/StepBar.svelte';
 	import OrderSummary from '$lib/components/checkout/OrderSummary.svelte';
+	import { getAdClickIdForMerchant } from '$lib/components/ads/ad-attribution';
 	import { emptyPaymentConfig, parsePaymentConfig } from '$lib/components/checkout/payment-config';
 	import {
 		checkout as co,
@@ -163,14 +164,26 @@
 					id: string;
 					location?: { lat?: number; lng?: number };
 					prep_time_avg?: number;
+					business_type?: string;
+					service_ids?: string[];
 				}>(`/restaurants/${encodeURIComponent(rid)}`);
 				if (res.success && res.data?.id && cart.restaurantId === rid) {
 					const { lat, lng } = res.data.location ?? {};
+					const bt = (res.data.business_type || '').toLowerCase();
+					const svcs = Array.isArray(res.data.service_ids)
+						? res.data.service_ids.map((s) => s.toLowerCase())
+						: [];
+					const isPharmacy =
+						bt === 'pharmacy' ||
+						bt === 'pharma_distributor' ||
+						svcs.includes('pharmacy') ||
+						svcs.includes('pharma_distributor');
 					merchant = {
 						id: res.data.id,
 						lat: typeof lat === 'number' && (lat !== 0 || lng !== 0) ? lat : null,
 						lng: typeof lng === 'number' && (lat !== 0 || lng !== 0) ? lng : null,
-						prepTimeMin: res.data.prep_time_avg || 20
+						prepTimeMin: res.data.prep_time_avg || 20,
+						isPharmacy
 					};
 				}
 			} catch {
@@ -240,6 +253,9 @@
 		if (!co.address.trim()) return fail(t('co_err_address'));
 		if (!co.pinConfirmed) return fail(t('co_err_pin'));
 		if (co.quote?.deliverable === false) return fail(t('co_out_of_range_generic'));
+		if (cart.items.some((i) => Boolean(i.requires_prescription)) && !co.prescriptionUrl.trim()) {
+			return fail('Please upload a valid doctor prescription before placing this pharmacy order.');
+		}
 		return true;
 	}
 
@@ -285,22 +301,40 @@
 		placing = true;
 		try {
 			if (cart.isMultiMerchant) {
+				const combinedMultiNotes = [
+					co.restaurantNote.trim() && `Store note: ${co.restaurantNote.trim()}`,
+					co.noCutlery && 'No cutlery',
+					co.deliveryNotes.trim() && `Delivery note: ${co.deliveryNotes.trim()}`
+				]
+					.filter(Boolean)
+					.join(' | ');
 				const multiPayload: Record<string, unknown> = {
 					merchants: cart.basketsList.map((b) => ({
 						merchant_id: b.restaurantId,
 						order_type: cart.orderMode === 'curbside' ? 'pickup' : cart.orderMode,
 						delivery_fee_bdt: cart.orderMode === 'delivery' ? cart.deliveryFee : 0,
 						tip_bdt: co.tip > 0 ? Number((co.tip / cart.basketsList.length).toFixed(2)) : 0,
-						delivery_note: co.deliveryNotes.trim(),
+						delivery_note: combinedMultiNotes,
+						special_instructions: combinedMultiNotes,
+						no_cutlery: co.noCutlery,
+						scheduled_at: co.scheduledAt ? new Date(co.scheduledAt).toISOString() : undefined,
+						prescription_url: co.prescriptionUrl.trim() || undefined,
 						table_number: cart.tableNumber,
 						curbside_vehicle: cart.curbsideVehicle,
-						items: b.items.map((i) => ({ product_id: i.menuItemId, quantity: i.quantity }))
+						items: b.items.map((i) => ({
+							product_id: i.menuItemId,
+							quantity: i.quantity,
+							addons: i.addons.map((a) => ({ addon_id: a.id })),
+							modifiers: i.modifiers
+						}))
 					})),
 					delivery_address: co.address.trim(),
 					delivery_lat: co.lat,
 					delivery_lng: co.lng,
 					payment_method: METHOD_CODE[co.paymentMethod] || 'cod',
-					coupon_code: cart.couponCode || ''
+					coupon_code: cart.couponCode || '',
+					scheduled_at: co.scheduledAt ? new Date(co.scheduledAt).toISOString() : undefined,
+					prescription_url: co.prescriptionUrl.trim() || undefined
 				};
 				if (!auth.isLoggedIn) {
 					multiPayload.customer_name = co.guestName.trim();
@@ -381,11 +415,19 @@
 			}
 			if (co.scheduledAt) payload.scheduled_at = new Date(co.scheduledAt).toISOString();
 
+			const adClickId = getAdClickIdForMerchant(targetMerchant);
+			if (adClickId) {
+				payload.ad_click_id = adClickId;
+			}
+
+			if (co.prescriptionUrl.trim()) {
+				payload.prescription_url = co.prescriptionUrl.trim();
+			}
 			try {
 				const rxRaw = localStorage.getItem('kazi_uploaded_rx');
 				if (rxRaw) {
 					const rx = JSON.parse(rxRaw);
-					if (rx?.url) payload.prescription_url = rx.url;
+					if (!payload.prescription_url && rx?.url) payload.prescription_url = rx.url;
 					if (rx?.digital) payload.prescription_digital = rx.digital;
 				}
 			} catch {}

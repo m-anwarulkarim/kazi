@@ -186,6 +186,7 @@ export class KdsBoard {
 
 	private known = new Set<string>();
 	private initial = false;
+	private wsListener: ((e: Event) => void) | null = null;
 
 	constructor() {
 		this.store.onRefresh = () => void this.poller.refresh(false);
@@ -195,9 +196,9 @@ export class KdsBoard {
 		};
 		this.actions = new OrderActions(this.store);
 		this.poller = new Poller<RawKdsOrder[]>({
-			intervalMs: 8000,
+			intervalMs: 30000,
 			pauseWhenHidden: false,
-			hiddenIntervalMs: 20000,
+			hiddenIntervalMs: 30000,
 			fetcher: async () => {
 				const res = await api.get<RawKdsOrder[]>('/restaurants/my/kds/orders');
 				return Array.isArray(res.data) ? res.data : [];
@@ -227,11 +228,38 @@ export class KdsBoard {
 
 	async start() {
 		this.poller.start();
+		if (typeof window !== 'undefined' && !this.wsListener) {
+			this.wsListener = (e: Event) => {
+				const raw = (e as CustomEvent<string>).detail;
+				if (!raw) return;
+				try {
+					const msg = JSON.parse(raw);
+					const ev = String(msg?.type || msg?.event || '').toLowerCase();
+					if (
+						ev === 'order_created' ||
+						ev === 'order_updated' ||
+						ev === 'new_order' ||
+						ev === 'order_status_updated' ||
+						ev === 'order_update'
+					) {
+						void this.poller.refresh(false);
+						void this.store.refresh(false);
+					}
+				} catch {
+					// ignore non-JSON frames
+				}
+			};
+			window.addEventListener('kazi:ws:message', this.wsListener);
+		}
 	}
 
 	stop() {
 		this.poller.stop();
 		this.store.stop();
+		if (typeof window !== 'undefined' && this.wsListener) {
+			window.removeEventListener('kazi:ws:message', this.wsListener);
+			this.wsListener = null;
+		}
 	}
 
 	refresh() {

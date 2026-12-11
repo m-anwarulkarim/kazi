@@ -1,16 +1,18 @@
 <script lang="ts">
 	import { api } from '$lib/api';
 	import { auth } from '$lib/stores/auth.svelte';
+	import { cart } from '$lib/stores/cart.svelte';
 	import { country } from '$lib/stores/country.svelte';
 	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import { getDeliveryEstimate } from '$lib/utils/delivery-eta';
 	import LeafletMap from '$lib/components/map/leaflet-map.svelte';
+	import MediaUploadCard from '$lib/components/shared/MediaUploadCard.svelte';
 	import { Card, CardHeader, CardTitle, CardContent } from '$lib/components/ui/card/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { toast } from 'svelte-sonner';
 	import { isValidCoordinate } from '$lib/utils/geo';
-	import { MapPin, Navigation, User, CheckCircle2, AlertTriangle, Zap, Heart, Clock, Loader2, DoorOpen, Package } from 'lucide-svelte';
+	import { MapPin, Navigation, User, CheckCircle2, AlertTriangle, Zap, Heart, Clock, Loader2, DoorOpen, Package, FileText, Calendar } from 'lucide-svelte';
 	import {
 		money,
 		pickLocale,
@@ -47,6 +49,82 @@
 	let searchSeq = 0;
 
 	const inBangladesh = isValidCoordinate;
+
+	// Pharmacy Rx detection (either explicit Rx item in cart or pharmacy store)
+	const hasRequiredRxItem = $derived(cart.items.some((i) => Boolean(i.requires_prescription)));
+	const showRxUploadCard = $derived(hasRequiredRxItem || Boolean(merchant?.isPharmacy));
+
+	// ASAP vs Schedule Later slot picker
+	let scheduleMode = $state<'asap' | 'later'>(co.scheduledAt ? 'later' : 'asap');
+	let selectedDayOffset = $state(0);
+
+	const scheduleDays = $derived.by(() => {
+		const out: { offset: number; label: string; dateStr: string }[] = [];
+		const base = new Date();
+		for (let i = 0; i < 5; i++) {
+			const d = new Date(base.getFullYear(), base.getMonth(), base.getDate() + i);
+			const yyyy = d.getFullYear();
+			const mm = String(d.getMonth() + 1).padStart(2, '0');
+			const dd = String(d.getDate()).padStart(2, '0');
+			const label =
+				i === 0
+					? 'Today'
+					: i === 1
+						? 'Tomorrow'
+						: d.toLocaleDateString('en-US', { weekday: 'short', day: 'numeric', month: 'short' });
+			out.push({ offset: i, label, dateStr: `${yyyy}-${mm}-${dd}` });
+		}
+		return out;
+	});
+
+	const availableTimeSlots = $derived.by(() => {
+		const day = scheduleDays[selectedDayOffset] ?? scheduleDays[0];
+		if (!day) return [];
+		const now = new Date();
+		const minTime = new Date(now.getTime() + 45 * 60000); // at least 45 min from now
+		const slots: { iso: string; label: string }[] = [];
+		const [y, m, d] = day.dateStr.split('-').map(Number);
+		for (let h = 8; h <= 22; h++) {
+			for (const min of [0, 30]) {
+				const slotDate = new Date(y, m - 1, d, h, min, 0, 0);
+				if (slotDate.getTime() < minTime.getTime()) continue;
+				const label = slotDate.toLocaleTimeString('en-US', {
+					hour: 'numeric',
+					minute: '2-digit',
+					hour12: true
+				});
+				slots.push({ iso: slotDate.toISOString(), label });
+			}
+		}
+		return slots;
+	});
+
+	function selectAsap() {
+		scheduleMode = 'asap';
+		co.scheduledAt = '';
+	}
+
+	function selectLater() {
+		scheduleMode = 'later';
+		if (!co.scheduledAt) {
+			if (availableTimeSlots.length > 0) {
+				co.scheduledAt = availableTimeSlots[0].iso;
+			} else if (selectedDayOffset === 0) {
+				selectedDayOffset = 1;
+			}
+		}
+	}
+
+	function handleRxUploaded(url: string) {
+		co.prescriptionUrl = url;
+		try {
+			if (url) {
+				localStorage.setItem('kazi_uploaded_rx', JSON.stringify({ url }));
+			} else {
+				localStorage.removeItem('kazi_uploaded_rx');
+			}
+		} catch {}
+	}
 
 	function onAddressInput(value: string) {
 		co.editAddressText(value);
@@ -302,20 +380,120 @@
 	<!-- Options -->
 	<Card class="rounded-3xl border-slate-200/80 shadow-xs bg-white dark:bg-slate-900">
 		<CardContent class="p-6 space-y-5">
-			<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-				<div>
-					<label for="co-notes" class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5">{t('co_notes')}</label>
-					<Input id="co-notes" bind:value={co.deliveryNotes} maxlength={200} placeholder={t('co_notes_ph')}
-						class="h-11 rounded-xl bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-xs" />
+			<!-- Delivery Timing: ASAP vs Schedule Later -->
+			<div class="space-y-3">
+				<span class="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+					<Clock class="w-3.5 h-3.5 text-[#00EB79]" />
+					<span>Delivery Time</span>
+				</span>
+				<div class="grid grid-cols-2 gap-2">
+					<button
+						type="button"
+						onclick={selectAsap}
+						aria-pressed={scheduleMode === 'asap'}
+						class="h-11 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer {scheduleMode === 'asap'
+							? 'bg-emerald-50 dark:bg-emerald-950/30 border-[#00EB79] text-emerald-900 dark:text-emerald-200 shadow-2xs'
+							: 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'}"
+					>
+						<Zap class="w-3.5 h-3.5 text-emerald-500" />
+						<span>ASAP (Standard)</span>
+					</button>
+					<button
+						type="button"
+						onclick={selectLater}
+						aria-pressed={scheduleMode === 'later'}
+						class="h-11 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer {scheduleMode === 'later'
+							? 'bg-indigo-50 dark:bg-indigo-950/30 border-[#5B4DFF] text-[#5B4DFF] dark:text-indigo-200 shadow-2xs'
+							: 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'}"
+					>
+						<Calendar class="w-3.5 h-3.5" />
+						<span>Schedule Later</span>
+					</button>
 				</div>
-				<div>
-					<label for="co-sched" class="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1 mb-1.5">
-						<Clock class="w-3.5 h-3.5 text-[#00EB79]" />{t('co_schedule')}
-					</label>
-					<input id="co-sched" type="datetime-local" bind:value={co.scheduledAt}
-						class="w-full h-11 px-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white" />
-				</div>
+
+				{#if scheduleMode === 'later'}
+					<div class="rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 p-3 space-y-3">
+						<!-- Date Tabs -->
+						<div class="flex items-center gap-1.5 overflow-x-auto pb-1">
+							{#each scheduleDays as day (day.offset)}
+								<button
+									type="button"
+									onclick={() => {
+										selectedDayOffset = day.offset;
+									}}
+									class="px-3 py-1.5 rounded-lg text-[11px] font-bold whitespace-nowrap transition-colors cursor-pointer {selectedDayOffset === day.offset
+										? 'bg-[#5B4DFF] text-white'
+										: 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:border-[#5B4DFF]/50'}"
+								>
+									{day.label}
+								</button>
+							{/each}
+						</div>
+
+						<!-- 30-min Time Slots -->
+						{#if availableTimeSlots.length === 0}
+							<p class="text-[11px] text-slate-500 italic py-2 text-center">
+								No remaining slots for today — select Tomorrow above.
+							</p>
+						{:else}
+							<div class="grid grid-cols-3 sm:grid-cols-4 gap-1.5 max-h-40 overflow-y-auto pr-1">
+								{#each availableTimeSlots as slot (slot.iso)}
+									{@const active = co.scheduledAt === slot.iso}
+									<button
+										type="button"
+										onclick={() => (co.scheduledAt = slot.iso)}
+										class="py-1.5 px-2 rounded-lg text-[11px] font-bold border transition-all cursor-pointer {active
+											? 'bg-[#5B4DFF] text-white border-[#5B4DFF]'
+											: 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-[#5B4DFF]/50'}"
+									>
+										{slot.label}
+									</button>
+								{/each}
+							</div>
+						{/if}
+					</div>
+				{/if}
 			</div>
+
+			<div>
+				<label for="co-notes" class="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1.5">{t('co_notes')}</label>
+				<Input id="co-notes" bind:value={co.deliveryNotes} maxlength={200} placeholder={t('co_notes_ph')}
+					class="h-11 rounded-xl bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-xs" />
+			</div>
+
+			{#if showRxUploadCard}
+				<div class="rounded-2xl border p-4 space-y-3 {hasRequiredRxItem && !co.prescriptionUrl
+					? 'border-rose-300 bg-rose-50/50 dark:bg-rose-950/20 dark:border-rose-800'
+					: 'border-emerald-200 bg-emerald-50/40 dark:bg-emerald-950/20 dark:border-emerald-800'}">
+					<div class="flex items-center justify-between gap-2">
+						<span class="text-xs font-black text-slate-900 dark:text-white flex items-center gap-1.5">
+							<FileText class="w-4 h-4 text-emerald-600" />
+							<span>Pharmacy Prescription (Rx)</span>
+						</span>
+						{#if co.prescriptionUrl}
+							<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700">
+								Attached
+							</span>
+						{:else if hasRequiredRxItem}
+							<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-700">
+								Required
+							</span>
+						{:else}
+							<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600">
+								Optional
+							</span>
+						{/if}
+					</div>
+					<MediaUploadCard
+						label="Upload Doctor's Prescription"
+						value={co.prescriptionUrl}
+						folder="prescriptions"
+						aspect="banner"
+						hint="Clear photo of valid prescription (JPG, PNG, WebP) for pharmacist verification."
+						onUploaded={handleRxUploaded}
+					/>
+				</div>
+			{/if}
 
 			<button
 				type="button"

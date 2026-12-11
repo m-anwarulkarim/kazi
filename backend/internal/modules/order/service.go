@@ -237,6 +237,30 @@ func (s *orderService) resolveDynamicFees(ctx context.Context, merchantID *uuid.
 }
 
 func (s *orderService) CreateOrder(ctx context.Context, customerID uuid.UUID, req *CreateOrderRequest, visitorIP, userAgent string) (*models.Order, error) {
+	if req.ScheduledAt != nil {
+		nowUTC := time.Now().UTC()
+		if req.ScheduledAt.Before(nowUTC.Add(-2 * time.Minute)) {
+			return nil, errors.New("Scheduled delivery time cannot be in the past")
+		}
+		if req.ScheduledAt.After(nowUTC.Add(14 * 24 * time.Hour)) {
+			return nil, errors.New("Scheduled delivery cannot be more than 14 days in advance")
+		}
+	}
+
+	if s.db != nil {
+		var pauseRow struct {
+			PausedUntil *time.Time `gorm:"column:paused_until"`
+		}
+		if err := s.db.WithContext(ctx).Raw(
+			`SELECT paused_until FROM merchants WHERE id = ? AND deleted_at IS NULL`,
+			req.MerchantID,
+		).Scan(&pauseRow).Error; err == nil && pauseRow.PausedUntil != nil && pauseRow.PausedUntil.After(time.Now().UTC()) {
+			if req.ScheduledAt == nil || !req.ScheduledAt.After(*pauseRow.PausedUntil) {
+				return nil, errors.New("This store is temporarily paused and not accepting new orders right now")
+			}
+		}
+	}
+
 	fraudEnabled := s.getSettingBool(ctx, "fraud-check", "enabled", true)
 	if fraudEnabled && s.db != nil && strings.TrimSpace(visitorIP) != "" {
 		var blockedCnt int64
@@ -356,6 +380,9 @@ func (s *orderService) CreateOrder(ctx context.Context, customerID uuid.UUID, re
 
 	// Automatically decrement tracked inventory & record merchant_stock_logs
 	s.adjustTrackedStockForOrder(ctx, req.MerchantID, orderRecord.OrderNumber, orderItems, true)
+
+	// 24h Click-to-Order Ad ROAS Attribution (non-blocking — never fails checkout)
+	s.attributeOrderToAd(ctx, orderRecord, req.AdClickID)
 
 	if s.producer != nil {
 		_ = s.producer.Publish(ctx, events.TopicOrderPlaced, orderRecord.ID.String(), events.OrderPlacedPayload{

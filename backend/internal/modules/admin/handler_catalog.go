@@ -7,6 +7,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
+	"github.com/kazi/delivery-platform/internal/models"
 	"github.com/kazi/delivery-platform/internal/shared/catalogcfg"
 	"github.com/kazi/delivery-platform/internal/shared/response"
 	"github.com/kazi/delivery-platform/internal/shared/validator"
@@ -116,6 +117,80 @@ func (h *AdminHandler) GetCategories(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	response.Success(w, http.StatusOK, "Categories retrieved", cats)
+}
+
+func (h *AdminHandler) GetCategoriesTree(w http.ResponseWriter, r *http.Request) {
+	merchantID := uuid.Nil
+	if s := strings.TrimSpace(r.URL.Query().Get("merchant_id")); s != "" {
+		if parsed, err := uuid.Parse(s); err == nil {
+			merchantID = parsed
+		}
+	}
+	vertical := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("vertical")))
+	if vertical == "" {
+		vertical = strings.ToLower(strings.TrimSpace(r.URL.Query().Get("service_slug")))
+	}
+
+	cats, err := h.service.GetCategories(r.Context(), merchantID)
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, "Failed to fetch category tree", err.Error())
+		return
+	}
+
+	// Optional vertical filter via master_category_id -> merchant_categories.vertical
+	if vertical != "" && vertical != "all" {
+		verticalMap := map[uuid.UUID]string{}
+		var rows []struct {
+			ID       uuid.UUID `gorm:"column:id"`
+			Vertical string    `gorm:"column:vertical"`
+		}
+		_ = h.service.GetDB().WithContext(r.Context()).
+			Table("merchant_categories").
+			Select("id, COALESCE(vertical, 'food') AS vertical").
+			Find(&rows).Error
+		for _, row := range rows {
+			verticalMap[row.ID] = strings.ToLower(strings.TrimSpace(row.Vertical))
+		}
+		filtered := make([]models.ProductCategory, 0, len(cats))
+		for _, c := range cats {
+			if c.MasterCategoryID == nil {
+				filtered = append(filtered, c)
+				continue
+			}
+			mv := verticalMap[*c.MasterCategoryID]
+			if mv == "" || mv == vertical || (vertical == "grocery" && mv == "grocery_mart") || (vertical == "mart" && mv == "grocery_mart") {
+				filtered = append(filtered, c)
+			}
+		}
+		cats = filtered
+	}
+
+	// Assemble multi-level Parent -> Child -> Sub-Child tree with cycle guard
+	byID := make(map[uuid.UUID]*models.ProductCategory, len(cats))
+	for i := range cats {
+		c := cats[i]
+		c.Children = []models.ProductCategory{}
+		byID[c.ID] = &c
+	}
+	var build func(id uuid.UUID, seen map[uuid.UUID]bool) models.ProductCategory
+	build = func(id uuid.UUID, seen map[uuid.UUID]bool) models.ProductCategory {
+		node := *byID[id]
+		node.Children = []models.ProductCategory{}
+		seen[id] = true
+		for _, c := range cats {
+			if c.ParentID != nil && *c.ParentID == id && !seen[c.ID] {
+				node.Children = append(node.Children, build(c.ID, seen))
+			}
+		}
+		return node
+	}
+	roots := make([]models.ProductCategory, 0)
+	for _, c := range cats {
+		if c.ParentID == nil || byID[*c.ParentID] == nil {
+			roots = append(roots, build(c.ID, map[uuid.UUID]bool{}))
+		}
+	}
+	response.Success(w, http.StatusOK, "Category tree retrieved", roots)
 }
 
 func (h *AdminHandler) CreateCategory(w http.ResponseWriter, r *http.Request) {

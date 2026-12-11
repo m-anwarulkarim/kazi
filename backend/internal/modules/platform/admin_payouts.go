@@ -72,6 +72,7 @@ type payoutRow struct {
 	Status        string    `gorm:"column:status"`
 	UserID        uuid.UUID `gorm:"column:user_id"`
 	OwnerStatus   string    `gorm:"column:owner_status"`
+	Currency      string    `gorm:"column:currency"`
 }
 
 type payoutOutcome struct {
@@ -143,9 +144,11 @@ func (h *Handler) updatePayoutStatus(w http.ResponseWriter, r *http.Request, sp 
 		q := fmt.Sprintf(`
 			SELECT r.id, r.%[1]s AS owner_id, r.amount, r.fee, %[2]s AS net, r.method,
 			       COALESCE(r.account_number, '') AS account_number, r.status,
-			       COALESCE(o.user_id, '00000000-0000-0000-0000-000000000000'::uuid) AS user_id, %[3]s
+			       COALESCE(o.user_id, '00000000-0000-0000-0000-000000000000'::uuid) AS user_id, %[3]s,
+			       COALESCE(NULLIF(c.currency_code, ''), NULLIF(c.currency, ''), 'BDT') AS currency
 			FROM %[4]s r
 			LEFT JOIN %[5]s o ON o.id = r.%[1]s
+			LEFT JOIN countries c ON c.id = o.country_id
 			WHERE r.id = ?
 			FOR UPDATE OF r`, sp.ownerCol, sp.netExpr, ownerStatus, sp.table, sp.ownerTable)
 		if err := tx.Raw(q, id).Scan(&info).Error; err != nil {
@@ -263,7 +266,11 @@ func (h *Handler) updatePayoutStatus(w http.ResponseWriter, r *http.Request, sp 
 	}
 
 	if info.UserID != uuid.Nil && !outcome.AwaitingSecondApproval {
-		body := fmt.Sprintf("Your BDT %.2f request is now '%s'.", float64(info.Amount)/100.0, outcome.Status)
+		currency := strings.TrimSpace(info.Currency)
+		if currency == "" {
+			currency = "BDT"
+		}
+		body := fmt.Sprintf("Your %s %.2f request is now '%s'.", currency, float64(info.Amount)/100.0, outcome.Status)
 		if ref != "" {
 			body += fmt.Sprintf("Ref: %s", ref)
 		}
@@ -309,10 +316,14 @@ func creditWalletForPayout(tx *gorm.DB, info payoutRow, sp payoutSpec, id uuid.U
 		return err
 	}
 	if wal.ID == uuid.Nil {
+		currency := strings.TrimSpace(info.Currency)
+		if currency == "" {
+			currency = "BDT"
+		}
 		if err := tx.Exec(`
 			INSERT INTO wallets (id, user_id, balance, currency, is_active, daily_limit, created_at, updated_at)
-			VALUES (?, ?, 0, 'BDT', true, 50000000, ?, ?)
-			ON CONFLICT (user_id) DO NOTHING`, uuid.New(), info.UserID, now, now).Error; err != nil {
+			VALUES (?, ?, 0, ?, true, 50000000, ?, ?)
+			ON CONFLICT (user_id) DO NOTHING`, uuid.New(), info.UserID, currency, now, now).Error; err != nil {
 			return err
 		}
 		if err := tx.Raw(`SELECT id, balance FROM wallets WHERE user_id = ? FOR UPDATE`, info.UserID).Scan(&wal).Error; err != nil {
@@ -387,6 +398,7 @@ func (h *Handler) ListSettlements(w http.ResponseWriter, r *http.Request) {
 		Amount                 int64      `json:"amount"`
 		Fee                    int64      `json:"fee"`
 		NetAmount              int64      `json:"net_amount"`
+		Currency               string     `json:"currency"`
 		Method                 string     `json:"method"`
 		AccountNumber          string     `json:"account_number"`
 		AccountName            string     `json:"account_name"`
@@ -400,15 +412,24 @@ func (h *Handler) ListSettlements(w http.ResponseWriter, r *http.Request) {
 		AwaitingSecondApproval bool       `json:"awaiting_second_approval"`
 	}
 	rows := make([]row, 0)
-	err := h.db.WithContext(r.Context()).Raw(`
+	query := `
 		SELECT p.id, p.merchant_id, COALESCE(m.business_name, 'Merchant') AS merchant_name,
-		       p.amount, p.fee, p.net_amount, p.method,
+		       p.amount, p.fee, p.net_amount,
+		       COALESCE(NULLIF(c.currency_code, ''), NULLIF(c.currency, ''), 'BDT') AS currency,
+		       p.method,
 		       COALESCE(p.account_number, '') AS account_number,
 		       COALESCE(p.account_name, '') AS account_name,
 		       p.status, p.reference_id AS reference_no, p.failure_reason, p.created_at AS requested_at, p.settled_at AS completed_at
 		FROM merchant_payouts p
-		LEFT JOIN merchants m ON m.id = p.merchant_id
-		ORDER BY p.created_at DESC LIMIT 100`).Scan(&rows).Error
+		JOIN merchants m ON m.id = p.merchant_id
+		LEFT JOIN countries c ON c.id = m.country_id`
+	var args []interface{}
+	if gc := middleware.GetGeoContext(r); gc != nil && !gc.IsGlobal && gc.CountryID != uuid.Nil {
+		query += ` WHERE m.country_id = ?`
+		args = append(args, gc.CountryID)
+	}
+	query += ` ORDER BY p.created_at DESC LIMIT 100`
+	err := h.db.WithContext(r.Context()).Raw(query, args...).Scan(&rows).Error
 	if err != nil {
 		response.Error(w, http.StatusInternalServerError, err.Error())
 		return

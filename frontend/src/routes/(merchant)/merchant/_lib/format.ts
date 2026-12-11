@@ -1,15 +1,19 @@
 /**
  * Shared formatting helpers for the merchant portal (dashboard, orders, KDS, ...).
  *
- * - Money helpers NEVER hide paisa: decimals appear only when the value is not a whole taka.
- * - Time helpers use the Asia/Dhaka calendar so "today" is the same for every device.
+ * - Money helpers NEVER hide minor units: decimals appear when needed.
+ * - Time helpers use the active country's IANA timezone so "today" is consistent across devices.
  * - `tr`, `splitBilingual` and `errorText` implement the "<English> | <Bengali>" message convention
  *   that the backend uses for every merchant-facing string.
  */
 import { ApiError } from '$lib/api';
 import { i18n, formatNumber, formatPrice, t } from '$lib/i18n/index.svelte.js';
 import { country } from '$lib/stores/country.svelte';
-import { resolveActiveTimezone } from '$lib/utils/country-time';
+import {
+	resolveActiveTimezone,
+	formatTimeInCountryTz,
+	formatDateTimeInCountryTz
+} from '$lib/utils/country-time';
 
 export const getActiveTimezone = () => resolveActiveTimezone(i18n.timezone);
 
@@ -53,9 +57,9 @@ export function errorCode(err: unknown): string | undefined {
 
 // ---------------------------------------------------------------- money
 
-/** Round a BDT amount to whole paisa (avoids 19.989999 artifacts). */
-export function roundBdt(bdt: number): number {
-	return Math.round(toNum(bdt) * 100) / 100;
+/** Round a major-unit currency amount to 2 decimal places (avoids 19.989999 artifacts). */
+export function roundBdt(amount: number): number {
+	return Math.round(toNum(amount) * 100) / 100;
 }
 
 /** Formats a major-unit amount in the active currency (or explicit sourceCurrency) via `formatPrice`. */
@@ -79,28 +83,12 @@ export function dhakaDateKey(d: Date | string | number = new Date()): string {
 
 /** "09:41 PM" style clock time in the active country's timezone, locale-aware digits. */
 export function formatDhakaTime(iso: string | undefined | null): string {
-	if (!iso) return '';
-	const d = new Date(iso);
-	if (Number.isNaN(d.getTime())) return '';
-	return d.toLocaleTimeString(i18n.isBangla ? 'bn-BD' : 'en-US', {
-		timeZone: resolveActiveTimezone(),
-		hour: '2-digit',
-		minute: '2-digit'
-	});
+	return formatTimeInCountryTz(iso, i18n.intlLocale);
 }
 
 /** "20 Nov, 09:41 PM" in the active country's timezone. */
 export function formatDhakaDateTime(iso: string | undefined | null): string {
-	if (!iso) return '';
-	const d = new Date(iso);
-	if (Number.isNaN(d.getTime())) return '';
-	return d.toLocaleString(i18n.isBangla ? 'bn-BD' : 'en-US', {
-		timeZone: resolveActiveTimezone(),
-		day: 'numeric',
-		month: 'short',
-		hour: '2-digit',
-		minute: '2-digit'
-	});
+	return formatDateTimeInCountryTz(iso, i18n.intlLocale);
 }
 
 /** Whole minutes an order has been waiting since `createdAt` (never negative). `now` is epoch ms. */

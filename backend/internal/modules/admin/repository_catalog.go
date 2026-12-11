@@ -37,6 +37,17 @@ func (r *adminRepo) GetProductByID(ctx context.Context, id uuid.UUID) (*models.P
 	if err != nil {
 		return nil, err
 	}
+	var linkIDs []uuid.UUID
+	_ = r.db.WithContext(ctx).
+		Table("product_category_links").
+		Where("product_id = ?", item.ID).
+		Order("is_primary DESC").
+		Pluck("category_id", &linkIDs).Error
+	if len(linkIDs) > 0 {
+		item.CategoryIDs = linkIDs
+	} else if item.CategoryID != nil && *item.CategoryID != uuid.Nil {
+		item.CategoryIDs = []uuid.UUID{*item.CategoryID}
+	}
 	return &item, nil
 }
 

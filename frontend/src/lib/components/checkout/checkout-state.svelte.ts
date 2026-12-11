@@ -41,6 +41,7 @@ export interface MerchantInfo {
 	lat: number | null;
 	lng: number | null;
 	prepTimeMin: number;
+	isPharmacy?: boolean;
 }
 
 export function money(paisa: number, currency?: string): string {
@@ -100,6 +101,7 @@ export class CheckoutState {
 	noCutlery = $state(false);
 	deliveryNotes = $state('');
 	scheduledAt = $state('');
+	prescriptionUrl = $state('');
 	isPriority = $state(false);
 	dropoffMode = $state<'meet_at_door' | 'meet_outside' | 'leave_at_door'>('meet_at_door');
 	tip = $state(0);
@@ -128,6 +130,9 @@ export class CheckoutState {
 				if (typeof d.guestPhone === 'string') this.guestPhone = d.guestPhone;
 				if (typeof d.guestEmail === 'string') this.guestEmail = d.guestEmail;
 				if (typeof d.address === 'string' && d.address.trim()) this.address = d.address;
+				if (typeof d.prescriptionUrl === 'string' && d.prescriptionUrl.trim()) {
+					this.prescriptionUrl = d.prescriptionUrl;
+				}
 				if (typeof d.lat === 'number') this.lat = d.lat;
 				if (typeof d.lng === 'number') this.lng = d.lng;
 				if (typeof d.pinConfirmed === 'boolean') this.pinConfirmed = d.pinConfirmed;
@@ -142,6 +147,13 @@ export class CheckoutState {
 				if (typeof d.tip === 'number') this.tip = d.tip;
 				if (typeof d.paymentMethod === 'string' && d.paymentMethod) this.paymentMethod = d.paymentMethod;
 			}
+			if (!this.prescriptionUrl) {
+				const rxRaw = localStorage.getItem('kazi_uploaded_rx');
+				if (rxRaw) {
+					const rx = JSON.parse(rxRaw);
+					if (typeof rx?.url === 'string' && rx.url.trim()) this.prescriptionUrl = rx.url;
+				}
+			}
 		} catch {}
 	}
 
@@ -155,6 +167,7 @@ export class CheckoutState {
 					guestPhone: this.guestPhone,
 					guestEmail: this.guestEmail,
 					address: this.address,
+					prescriptionUrl: this.prescriptionUrl,
 					lat: this.lat,
 					lng: this.lng,
 					pinConfirmed: this.pinConfirmed,

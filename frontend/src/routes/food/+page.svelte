@@ -1126,7 +1126,7 @@
     <!-- ========================================== -->
     <!-- SPONSORED BANNER ADS (home_banner type)   -->
     <!-- ========================================== -->
-    {#if !isMartMode && sponsoredAds.length > 0}
+    {#if sponsoredAds.length > 0}
       <SponsoredBannerAds ads={sponsoredAds} />
     {/if}
 
@@ -1194,7 +1194,7 @@
     <!-- ========================================== -->
     <!-- SPONSORED FEATURED ROW (featured type)    -->
     <!-- ========================================== -->
-    {#if !isMartMode && sponsoredAds.length > 0}
+    {#if sponsoredAds.length > 0}
       <SponsoredFeaturedRow ads={sponsoredAds} />
     {/if}
 

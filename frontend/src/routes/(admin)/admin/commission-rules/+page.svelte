@@ -6,6 +6,7 @@
 	import CommissionRequestsPanel from './_components/CommissionRequestsPanel.svelte';
 	import DeleteRuleDialog from './_components/DeleteRuleDialog.svelte';
 	import { onMount } from 'svelte';
+	import { page } from '$app/state';
 	import { api } from '$lib/api';
 	import { t, i18n } from '$lib/i18n/index.svelte.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -30,6 +31,7 @@
 	// Filter & search state
 	let typeFilter = $state<'all' | 'global' | 'zone' | 'merchant' | 'category' | 'product'>('all');
 	let searchQuery = $state('');
+	let merchantIdFilter = $state('');
 
 	// Simulator state
 	let simulatorOpen = $state(true);
@@ -293,6 +295,9 @@
 
 	let filteredRules = $derived.by(() => {
 		let list = [...rules];
+		if (merchantIdFilter) {
+			list = list.filter((r) => r.merchant_id === merchantIdFilter);
+		}
 		if (typeFilter !== 'all') {
 			list = list.filter((r) => r.rule_type === typeFilter);
 		}
@@ -308,7 +313,20 @@
 		return list;
 	});
 
-	onMount(loadAll);
+	const filteredMerchantName = $derived.by(() => {
+		if (!merchantIdFilter) return '';
+		const found = targets.merchants.find((m) => m.id === merchantIdFilter);
+		return found?.name || merchantIdFilter.slice(0, 8);
+	});
+
+	onMount(() => {
+		const mid = page.url.searchParams.get('merchant_id')?.trim() || '';
+		if (mid) {
+			merchantIdFilter = mid;
+			simMerchantId = mid;
+		}
+		void loadAll();
+	});
 </script>
 
 <svelte:head>
@@ -329,6 +347,20 @@
 					{t('comm_heading')}
 				</h1>
 				<p class="text-xs sm:text-sm text-slate-500 mt-0.5">{t('comm_subtitle')}</p>
+				{#if merchantIdFilter}
+					<div class="mt-2 inline-flex items-center gap-2 px-2.5 py-1 rounded-lg bg-indigo-50 border border-indigo-200 text-xs font-bold text-[#5B4DFF]">
+						<span>Filtered by store:</span>
+						<a href="/admin/stores/{merchantIdFilter}" class="underline">{filteredMerchantName}</a>
+						<button
+							type="button"
+							onclick={() => (merchantIdFilter = '')}
+							class="ml-1 text-indigo-400 hover:text-indigo-700 cursor-pointer"
+							aria-label="Clear store filter"
+						>
+							×
+						</button>
+					</div>
+				{/if}
 			</div>
 		</div>
 		<div class="flex items-center gap-2 self-start sm:self-auto">

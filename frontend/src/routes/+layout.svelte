@@ -24,6 +24,7 @@
   import { userLocation } from "$lib/stores/location.svelte";
   import { portalTheme } from "$lib/stores/portal-theme.svelte";
   import PortalThemeScene from "$lib/components/shared/portal-theme-scene.svelte";
+  import KaziCopilotWidget from "$lib/components/ai/KaziCopilotWidget.svelte";
   import { pixel } from "$lib/utils/pixel";
   import { initPushNotifications } from "$lib/utils/push-notifications";
   import { installToastI18n } from "$lib/utils/toast-i18n";
@@ -372,7 +373,7 @@
     <!-- The stack must come before the assistant so the open chat panel paints above it. -->
     <FloatingStack />
     <FloatingCartDock />
-    <VoiceAssistant />
+    <KaziCopilotWidget portal="customer" docked />
     <ChatWidget />
     {#if auth.isLoggedIn}
       <PushPermissionPrompt

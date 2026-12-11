@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { t } from '$lib/i18n/index.svelte.js';
+	import { i18n, t } from '$lib/i18n/index.svelte.js';
   import { ChevronDown, MapPin, Search, UtensilsCrossed, X, Zap } from "lucide-svelte";
   import { searchModal } from "$lib/stores/search-modal.svelte";
   import { imageFromClipboard } from "$lib/utils/clipboard-image";
@@ -158,7 +158,7 @@
         <span
           class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-black/55 backdrop-blur-md border border-white/15 text-xs font-bold text-white"
         >
-          <span class="text-[#00EB79] font-black">৳0</span>
+          <span class="text-[#00EB79] font-black">{i18n.formatPrice(0)}</span>
           <span>{t('delivery_with_kazi')}</span>
         </span>
       </div>

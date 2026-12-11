@@ -50,7 +50,11 @@
     Loader2,
     ArrowRight,
     ShieldAlert,
+    PauseCircle,
+    PlayCircle,
+    ChevronDown,
   } from "lucide-svelte";
+  import { formatDateTimeInCountryTz } from "$lib/utils/country-time";
   import BottomLoader from "$lib/components/layout/bottom-loader.svelte";
   import LanguageSwitcher from "$lib/components/layout/language-switcher.svelte";
   import PortalThemeSwitcher from "$lib/components/shared/portal-theme-switcher.svelte";
@@ -66,6 +70,7 @@
   import { getMerchantMainNavItems, isMerchantPathAllowedForServices } from "$lib/components/merchant/merchant-nav";
   import { badgeCounts } from "$lib/stores/badge-counts.svelte";
   import PushPermissionPrompt from "$lib/components/shared/PushPermissionPrompt.svelte";
+  import KaziCopilotWidget from "$lib/components/ai/KaziCopilotWidget.svelte";
 
   let { children }: LayoutProps = $props();
 
@@ -200,8 +205,32 @@
 
   let merchantName = $derived(merchantStore.profile?.name ?? "");
   let isBusy = $derived(merchantStore.profile?.is_busy ?? false);
+  let pausedUntil = $derived(merchantStore.profile?.paused_until ?? null);
+  let nowTick = $state(Date.now());
+  let pauseMenuOpen = $state(false);
   let soundAlerts = $derived(sound.enabled);
   let isTogglingBusy = $state(false);
+
+  const pauseCountdown = $derived.by(() => {
+    if (!pausedUntil) return null;
+    const targetMs = new Date(pausedUntil).getTime();
+    if (Number.isNaN(targetMs) || targetMs <= nowTick) return null;
+    const mins = Math.max(1, Math.ceil((targetMs - nowTick) / 60000));
+    const remLabel = mins >= 60 ? `${Math.floor(mins / 60)}h ${mins % 60}m` : `${mins}m`;
+    const untilFormatted = formatDateTimeInCountryTz(pausedUntil);
+    return { remLabel, untilFormatted };
+  });
+
+  const isPaused = $derived(Boolean(pauseCountdown));
+
+  $effect(() => {
+    if (!pausedUntil) return;
+    nowTick = Date.now();
+    const id = setInterval(() => {
+      nowTick = Date.now();
+    }, 15000);
+    return () => clearInterval(id);
+  });
   const roleLabel = $derived(
     ({
       owner: t("merchant_manager"),
@@ -298,36 +327,41 @@
     });
   });
 
-  async function toggleBusyMode() {
+  async function applyBusyPreset(opts: {
+    is_busy: boolean;
+    pause_minutes?: number;
+    pause_until_eod?: boolean;
+    label: string;
+  }) {
     const profile = merchantStore.profile;
     if (!profile) {
-      toast.error(
-        t('restaurant_data_is_still_loading'),
-      );
+      toast.error(t('restaurant_data_is_still_loading'));
       return;
     }
     if (isTogglingBusy) return;
+    pauseMenuOpen = false;
     try {
       isTogglingBusy = true;
-      const nextState = !profile.is_busy;
-      await api.put(`/restaurants/${profile.id}/busy`, { is_busy: nextState });
-      merchantStore.patch({ is_busy: nextState });
-      if (nextState) {
-        toast.warning(
-          t('rush_mode_on_customers_will_see_a_busy_about_15_mi'),
-        );
+      const payload: Record<string, unknown> = { is_busy: opts.is_busy };
+      if (opts.pause_minutes) payload.pause_minutes = opts.pause_minutes;
+      if (opts.pause_until_eod) payload.pause_until_eod = true;
+      const res = await api.put<{ is_busy?: boolean; paused_until?: string | null }>(
+        `/restaurants/${profile.id}/busy`,
+        payload,
+      );
+      const nextBusy = res.data?.is_busy ?? opts.is_busy;
+      const nextPausedUntil = res.data?.paused_until ?? null;
+      merchantStore.patch({ is_busy: nextBusy, paused_until: nextPausedUntil });
+      nowTick = Date.now();
+      if (nextPausedUntil) {
+        toast.warning(`Orders paused (${opts.label}) until ${formatDateTimeInCountryTz(nextPausedUntil)}`);
+      } else if (nextBusy) {
+        toast.warning(t('rush_mode_on_customers_will_see_a_busy_about_15_mi'));
       } else {
-        toast.success(
-          t('normal_mode_the_busy_badge_and_the_extra_15_minute'),
-        );
+        toast.success(t('normal_mode_the_busy_badge_and_the_extra_15_minute'));
       }
     } catch (e) {
-      toast.error(
-        errorText(
-          e,
-          t('failed_to_update_status'),
-        ),
-      );
+      toast.error(errorText(e, t('failed_to_update_status')));
     } finally {
       isTogglingBusy = false;
     }
@@ -629,20 +663,17 @@
 
             <!-- Drawer Merchant Support & Language -->
             <div class="pt-3 pb-1 border-t border-slate-100 space-y-2">
-              <button
-                type="button"
-                onclick={() =>
-                  toast.info(
-                    t('merchant_helpline_16216'),
-                  )}
+              <a
+                href="/merchant/support"
+                onclick={() => (mobileMenuOpen = false)}
                 class="w-full flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 text-xs font-bold text-slate-700 hover:text-[#5B4DFF] hover:border-[#5B4DFF]/40 transition-colors"
               >
                 <div class="flex items-center gap-2">
                   <Headphones class="w-4 h-4 text-[#5B4DFF]" />
-                  <span>{t('admin_support')} (16216)</span>
+                  <span>{t('admin_support')}</span>
                 </div>
                 <span class="text-[10px] text-slate-400 font-mono">24/7</span>
-              </button>
+              </a>
 
               <div class="flex items-center justify-between px-1">
                 <span class="text-xs font-bold text-slate-500">{t('ui_language')}</span>
@@ -712,19 +743,15 @@
         </div>
 
         <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
-          <!-- Merchant Helpline Support (in drawer on mobile, icon on sm+) -->
-          <button
-            type="button"
-            onclick={() =>
-              toast.info(
-                t('merchant_helpline_16216'),
-              )}
+          <!-- Merchant Support (in drawer on mobile, icon on sm+) -->
+          <a
+            href="/merchant/support"
             class="hidden sm:inline-flex w-8 h-8 rounded-full bg-[#5B4DFF] text-white items-center justify-center shadow-sm shadow-[#5B4DFF]/30 active:scale-95 transition-all cursor-pointer shrink-0"
             title={t("admin_support")}
             aria-label={t("admin_support")}
           >
             <Headphones class="w-4 h-4" />
-          </button>
+          </a>
 
           <!-- Audio Alert Toggle -->
           <button
@@ -742,20 +769,65 @@
             {/if}
           </button>
 
-          <!-- Rush Hour / Busy Mode Toggle -->
-          <button
-            type="button"
-            onclick={toggleBusyMode}
-            disabled={isTogglingBusy}
-            aria-pressed={isBusy}
-            aria-label={t("rush_hour_mode")}
-            class="w-8 h-8 rounded-full cursor-pointer disabled:opacity-60 {isBusy
-              ? 'bg-amber-500 text-white shadow-xs shadow-amber-500/30'
-              : 'bg-slate-100/90 text-slate-600'} flex items-center justify-center active:scale-95 transition-all shrink-0"
-            title={t("rush_hour_mode")}
-          >
-            <Flame class="w-4 h-4 {isBusy ? 'animate-pulse' : ''}" />
-          </button>
+          <!-- Rush Hour / Timed Pause Toggle -->
+          <div class="relative">
+            <button
+              type="button"
+              onclick={() => (pauseMenuOpen = !pauseMenuOpen)}
+              disabled={isTogglingBusy}
+              aria-expanded={pauseMenuOpen}
+              aria-label={t("rush_hour_mode")}
+              class="h-8 px-2 rounded-full cursor-pointer disabled:opacity-60 {isPaused
+                ? 'bg-rose-600 text-white shadow-xs shadow-rose-500/30'
+                : isBusy
+                  ? 'bg-amber-500 text-white shadow-xs shadow-amber-500/30'
+                  : 'bg-slate-100/90 text-slate-600'} flex items-center justify-center gap-1 active:scale-95 transition-all shrink-0"
+              title={pauseCountdown ? `Paused (${pauseCountdown.remLabel} left)` : t("rush_hour_mode")}
+            >
+              {#if isPaused}
+                <PauseCircle class="w-4 h-4" />
+                <span class="text-[10px] font-bold">{pauseCountdown?.remLabel}</span>
+              {:else}
+                <Flame class="w-4 h-4 {isBusy ? 'animate-pulse' : ''}" />
+              {/if}
+            </button>
+
+            {#if pauseMenuOpen}
+              <button
+                type="button"
+                aria-label="Close pause menu"
+                class="fixed inset-0 z-40 cursor-default"
+                onclick={() => (pauseMenuOpen = false)}
+              ></button>
+              <div class="absolute right-0 top-10 z-50 w-56 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xl p-2 space-y-1">
+                {#if pauseCountdown}
+                  <div class="px-2.5 py-1.5 rounded-xl bg-rose-50 dark:bg-rose-500/15 text-[11px] font-bold text-rose-700 dark:text-rose-300">
+                    Paused • {pauseCountdown.remLabel} left
+                    <div class="text-[10px] font-normal opacity-80">Until {pauseCountdown.untilFormatted}</div>
+                  </div>
+                {/if}
+                <button type="button" onclick={() => void applyBusyPreset({ is_busy: false, label: 'Normal Pace' })} class="w-full text-left px-2.5 py-2 rounded-xl text-xs font-bold hover:bg-emerald-50 text-emerald-700 flex items-center gap-2 cursor-pointer">
+                  <PlayCircle class="w-3.5 h-3.5" /> Normal Pace (Resume)
+                </button>
+                <button type="button" onclick={() => void applyBusyPreset({ is_busy: true, label: 'Busy (+15m ETA)' })} class="w-full text-left px-2.5 py-2 rounded-xl text-xs font-bold hover:bg-amber-50 text-amber-700 flex items-center gap-2 cursor-pointer">
+                  <Flame class="w-3.5 h-3.5" /> Busy (+15m ETA)
+                </button>
+                <div class="border-t border-slate-100 dark:border-slate-800 my-1"></div>
+                <button type="button" onclick={() => void applyBusyPreset({ is_busy: true, pause_minutes: 15, label: '15 min' })} class="w-full text-left px-2.5 py-1.5 rounded-xl text-xs font-semibold hover:bg-rose-50 text-slate-700 dark:text-slate-200 flex items-center gap-2 cursor-pointer">
+                  <PauseCircle class="w-3.5 h-3.5 text-rose-500" /> Pause 15 min
+                </button>
+                <button type="button" onclick={() => void applyBusyPreset({ is_busy: true, pause_minutes: 30, label: '30 min' })} class="w-full text-left px-2.5 py-1.5 rounded-xl text-xs font-semibold hover:bg-rose-50 text-slate-700 dark:text-slate-200 flex items-center gap-2 cursor-pointer">
+                  <PauseCircle class="w-3.5 h-3.5 text-rose-500" /> Pause 30 min
+                </button>
+                <button type="button" onclick={() => void applyBusyPreset({ is_busy: true, pause_minutes: 60, label: '1 hour' })} class="w-full text-left px-2.5 py-1.5 rounded-xl text-xs font-semibold hover:bg-rose-50 text-slate-700 dark:text-slate-200 flex items-center gap-2 cursor-pointer">
+                  <PauseCircle class="w-3.5 h-3.5 text-rose-500" /> Pause 1 hour
+                </button>
+                <button type="button" onclick={() => void applyBusyPreset({ is_busy: true, pause_until_eod: true, label: 'Rest of Today' })} class="w-full text-left px-2.5 py-1.5 rounded-xl text-xs font-semibold hover:bg-rose-50 text-rose-600 flex items-center gap-2 cursor-pointer">
+                  <Clock class="w-3.5 h-3.5 text-rose-500" /> Pause Rest of Today
+                </button>
+              </div>
+            {/if}
+          </div>
 
           <MerchantNavbarCallBar />
           <!-- Notifications Bell -->
@@ -827,52 +899,93 @@
         <!-- Right Action Controls -->
         <div class="flex items-center gap-2.5">
           <PresenceAvatars users={presence.allActiveOthers} showPopover={true} size="sm" />
-          <button
-            type="button"
-            onclick={toggleBusyMode}
-            disabled={isTogglingBusy}
-            aria-pressed={isBusy}
-            title={t("rush_hour_mode")}
-            aria-label={t("rush_hour_mode")}
-            class="group/rush flex items-center gap-2.5 px-3 py-1.5 rounded-xl border transition-all cursor-pointer select-none active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed {isBusy
-              ? 'bg-amber-500/10 dark:bg-amber-500/15 border-amber-500/30 text-amber-900 dark:text-amber-200 shadow-xs shadow-amber-500/10'
-              : 'bg-slate-50 hover:bg-slate-100/80 dark:bg-white/5 dark:hover:bg-white/10 border-slate-200/80 dark:border-white/10 text-slate-700 dark:text-slate-300'}"
-          >
-            <div
-              class="w-7 h-7 rounded-lg flex items-center justify-center transition-colors {isBusy
-                ? 'bg-amber-500 text-white shadow-xs shadow-amber-500/30'
-                : 'bg-slate-200/70 dark:bg-white/10 text-slate-500 dark:text-slate-400 group-hover/rush:text-slate-700 dark:group-hover/rush:text-slate-200'}"
+          <div class="relative">
+            <button
+              type="button"
+              onclick={() => (pauseMenuOpen = !pauseMenuOpen)}
+              disabled={isTogglingBusy}
+              aria-expanded={pauseMenuOpen}
+              title={pauseCountdown ? `Orders paused until ${pauseCountdown.untilFormatted}` : t("rush_hour_mode")}
+              aria-label={t("rush_hour_mode")}
+              class="group/rush flex items-center gap-2.5 px-3 py-1.5 rounded-xl border transition-all cursor-pointer select-none active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed {isPaused
+                ? 'bg-rose-500/10 dark:bg-rose-500/15 border-rose-500/30 text-rose-900 dark:text-rose-200 shadow-xs'
+                : isBusy
+                  ? 'bg-amber-500/10 dark:bg-amber-500/15 border-amber-500/30 text-amber-900 dark:text-amber-200 shadow-xs shadow-amber-500/10'
+                  : 'bg-slate-50 hover:bg-slate-100/80 dark:bg-white/5 dark:hover:bg-white/10 border-slate-200/80 dark:border-white/10 text-slate-700 dark:text-slate-300'}"
             >
-              {#if isTogglingBusy}
-                <Loader2 class="w-3.5 h-3.5 animate-spin" />
-              {:else}
-                <Flame
-                  class="w-3.5 h-3.5 {isBusy ? 'animate-pulse' : ''}"
-                />
-              {/if}
-            </div>
-            <div class="flex flex-col text-left">
-              <span class="text-[11px] font-bold leading-tight"
-                >{t("rush_hour_mode")}</span
+              <div
+                class="w-7 h-7 rounded-lg flex items-center justify-center transition-colors {isPaused
+                  ? 'bg-rose-600 text-white shadow-xs'
+                  : isBusy
+                    ? 'bg-amber-500 text-white shadow-xs shadow-amber-500/30'
+                    : 'bg-slate-200/70 dark:bg-white/10 text-slate-500 dark:text-slate-400 group-hover/rush:text-slate-700 dark:group-hover/rush:text-slate-200'}"
               >
-              <span class="text-[9px] {isBusy ? 'text-amber-600 dark:text-amber-400 font-semibold' : 'text-slate-400 dark:text-slate-500'}"
-                >{isBusy ? t("rush_hour_active") : t("normal_speed")}</span
-              >
-            </div>
-            <div
-              class="relative inline-flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 transition-colors {isBusy
-                ? 'bg-amber-500'
-                : 'bg-slate-300 dark:bg-slate-700'}"
-            >
-              <span
-                class="inline-flex items-center justify-center h-4 w-4 rounded-full bg-white text-[9px] shadow-xs transition-transform {isBusy
-                  ? 'translate-x-4 text-amber-600'
-                  : 'translate-x-0 text-slate-400'}"
-              >
-                <Flame class="w-2.5 h-2.5 {isBusy ? 'fill-amber-500 text-amber-500' : ''}" />
-              </span>
-            </div>
-          </button>
+                {#if isTogglingBusy}
+                  <Loader2 class="w-3.5 h-3.5 animate-spin" />
+                {:else if isPaused}
+                  <PauseCircle class="w-3.5 h-3.5" />
+                {:else}
+                  <Flame class="w-3.5 h-3.5 {isBusy ? 'animate-pulse' : ''}" />
+                {/if}
+              </div>
+              <div class="flex flex-col text-left">
+                <span class="text-[11px] font-bold leading-tight">
+                  {#if isPaused}
+                    Paused • {pauseCountdown?.remLabel}
+                  {:else}
+                    {t("rush_hour_mode")}
+                  {/if}
+                </span>
+                <span class="text-[9px] {isPaused ? 'text-rose-600 dark:text-rose-400 font-semibold' : isBusy ? 'text-amber-600 dark:text-amber-400 font-semibold' : 'text-slate-400 dark:text-slate-500'}">
+                  {#if pauseCountdown}
+                    Until {pauseCountdown.untilFormatted}
+                  {:else if isBusy}
+                    {t("rush_hour_active")}
+                  {:else}
+                    {t("normal_speed")}
+                  {/if}
+                </span>
+              </div>
+              <ChevronDown class="w-3.5 h-3.5 opacity-60 transition-transform {pauseMenuOpen ? 'rotate-180' : ''}" />
+            </button>
+
+            {#if pauseMenuOpen}
+              <button
+                type="button"
+                aria-label="Close pause menu"
+                class="fixed inset-0 z-40 cursor-default"
+                onclick={() => (pauseMenuOpen = false)}
+              ></button>
+              <div class="absolute right-0 top-12 z-50 w-60 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xl p-2 space-y-1">
+                {#if pauseCountdown}
+                  <div class="px-2.5 py-1.5 rounded-xl bg-rose-50 dark:bg-rose-500/15 text-[11px] font-bold text-rose-700 dark:text-rose-300">
+                    Orders Paused • {pauseCountdown.remLabel} left
+                    <div class="text-[10px] font-normal opacity-80">Resumes {pauseCountdown.untilFormatted}</div>
+                  </div>
+                {/if}
+                <button type="button" onclick={() => void applyBusyPreset({ is_busy: false, label: 'Normal Pace' })} class="w-full text-left px-2.5 py-2 rounded-xl text-xs font-bold hover:bg-emerald-50 dark:hover:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 flex items-center gap-2 cursor-pointer">
+                  <PlayCircle class="w-3.5 h-3.5" /> Normal Pace (Accepting)
+                </button>
+                <button type="button" onclick={() => void applyBusyPreset({ is_busy: true, label: 'Busy (+15m ETA)' })} class="w-full text-left px-2.5 py-2 rounded-xl text-xs font-bold hover:bg-amber-50 dark:hover:bg-amber-500/10 text-amber-700 dark:text-amber-400 flex items-center gap-2 cursor-pointer">
+                  <Flame class="w-3.5 h-3.5" /> Busy (+15m ETA)
+                </button>
+                <div class="border-t border-slate-100 dark:border-slate-800 my-1"></div>
+                <p class="px-2.5 pt-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">Temporarily Pause Orders</p>
+                <button type="button" onclick={() => void applyBusyPreset({ is_busy: true, pause_minutes: 15, label: '15 min' })} class="w-full text-left px-2.5 py-1.5 rounded-xl text-xs font-semibold hover:bg-rose-50 dark:hover:bg-rose-500/10 text-slate-700 dark:text-slate-200 flex items-center gap-2 cursor-pointer">
+                  <PauseCircle class="w-3.5 h-3.5 text-rose-500" /> Pause 15 min
+                </button>
+                <button type="button" onclick={() => void applyBusyPreset({ is_busy: true, pause_minutes: 30, label: '30 min' })} class="w-full text-left px-2.5 py-1.5 rounded-xl text-xs font-semibold hover:bg-rose-50 dark:hover:bg-rose-500/10 text-slate-700 dark:text-slate-200 flex items-center gap-2 cursor-pointer">
+                  <PauseCircle class="w-3.5 h-3.5 text-rose-500" /> Pause 30 min
+                </button>
+                <button type="button" onclick={() => void applyBusyPreset({ is_busy: true, pause_minutes: 60, label: '1 hour' })} class="w-full text-left px-2.5 py-1.5 rounded-xl text-xs font-semibold hover:bg-rose-50 dark:hover:bg-rose-500/10 text-slate-700 dark:text-slate-200 flex items-center gap-2 cursor-pointer">
+                  <PauseCircle class="w-3.5 h-3.5 text-rose-500" /> Pause 1 hour
+                </button>
+                <button type="button" onclick={() => void applyBusyPreset({ is_busy: true, pause_until_eod: true, label: 'Rest of Today' })} class="w-full text-left px-2.5 py-1.5 rounded-xl text-xs font-semibold hover:bg-rose-50 dark:hover:bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center gap-2 cursor-pointer">
+                  <Clock class="w-3.5 h-3.5 text-rose-500" /> Pause Rest of Today
+                </button>
+              </div>
+            {/if}
+          </div>
 
           <Button
             variant="outline"
@@ -970,6 +1083,9 @@
       <!-- Push notification soft-prompt -->
       <PushPermissionPrompt role="Merchant" storageKey="kazi_merchant_push_dismissed" />
 
+      <!-- Unified Merchant AI Copilot -->
+      <KaziCopilotWidget portal="merchant" />
+
       <!-- Mobile Sticky Bottom Navigation Bar -->
       <nav
         class="lg:hidden fixed bottom-0 inset-x-0 bg-white/98 backdrop-blur-md border-t border-slate-200/80 z-30 shadow-[0_-4px_20px_rgba(0,0,0,0.06)] px-1 sm:px-3 pt-1.5 pb-[max(0.35rem,env(safe-area-inset-bottom))] flex flex-col select-none"
@@ -983,13 +1099,17 @@
               ? 'text-[#5B4DFF]'
               : 'text-slate-500 hover:text-slate-800'}"
           >
-            <CookingPot
-              class="w-5 h-5 {isActive('/merchant')
-                ? 'stroke-[2.5]'
-                : 'stroke-[1.75]'}"
-            />
+            {#if merchantStore.isFoodStore}
+              <CookingPot
+                class="w-5 h-5 {isActive('/merchant')
+                  ? 'stroke-[2.5]'
+                  : 'stroke-[1.75]'}"
+              />
+            {:else}
+              <VerticalIcon key={merchantStore.terminology.iconKey} class="w-5 h-5" />
+            {/if}
             <span class="text-[10px] font-bold mt-1 tracking-tight truncate max-w-[68px] text-center"
-              >{t('live_kds')}</span
+              >{merchantStore.isFoodStore ? t('live_kds') : merchantStore.isPharmacy ? 'Counter' : 'Live'}</span
             >
           </a>
 
@@ -1019,13 +1139,21 @@
               ? 'text-[#5B4DFF]'
               : 'text-slate-500 hover:text-slate-800'}"
           >
-            <UtensilsCrossed
-              class="w-5 h-5 {isActive('/merchant/menu')
-                ? 'stroke-[2.5]'
-                : 'stroke-[1.75]'}"
-            />
+            {#if merchantStore.isFoodStore}
+              <UtensilsCrossed
+                class="w-5 h-5 {isActive('/merchant/menu')
+                  ? 'stroke-[2.5]'
+                  : 'stroke-[1.75]'}"
+              />
+            {:else}
+              <Package
+                class="w-5 h-5 {isActive('/merchant/menu')
+                  ? 'stroke-[2.5]'
+                  : 'stroke-[1.75]'}"
+              />
+            {/if}
             <span class="text-[10px] font-bold mt-1 tracking-tight truncate max-w-[68px] text-center"
-              >{t('menu')}</span
+              >{merchantStore.isFoodStore ? t('menu') : merchantStore.terminology.itemPlural}</span
             >
           </a>
 

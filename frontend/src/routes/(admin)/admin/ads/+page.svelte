@@ -1,9 +1,12 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
+	import { auth } from '$lib/stores/auth.svelte';
+	import { country } from '$lib/stores/country.svelte';
 	import { i18n, formatNumber, formatPrice, t} from '$lib/i18n/index.svelte.js';
 	import { mediaUrl } from '$lib/utils/media-url';
 	import { PLACEHOLDER_IMG } from '$lib/utils/placeholder';
+	import AdLivePreview from '$lib/components/ads/AdLivePreview.svelte';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -38,17 +41,28 @@
 	} from 'lucide-svelte';
 
 	let isBn = $derived(i18n.isBangla);
+	const canCreate = $derived(auth.hasPermission('promotions.create'));
+	const canEdit = $derived(auth.hasPermission('promotions.edit'));
+	const canDelete = $derived(auth.hasPermission('promotions.delete'));
+	const canApprove = $derived(auth.hasPermission('promotions.approve'));
 
-	// Tabs: 'campaigns' | 'ad_sets' | 'ads'
-	let activeTab = $state<'campaigns' | 'ad_sets' | 'ads'>('campaigns');
+	// Tabs: 'campaigns' | 'ad_sets' | 'ads' | 'pending'
+	let activeTab = $state<'campaigns' | 'ad_sets' | 'ads' | 'pending'>('campaigns');
 	let statusFilter = $state<string>('all');
 	let searchQuery = $state<string>('');
 	let loading = $state<boolean>(true);
+	let searchTimer: ReturnType<typeof setTimeout> | null = null;
+
+	// Moderation review modal state
+	let reviewTarget = $state<CampaignItem | null>(null);
+	let rejectReason = $state<string>('');
+	let reviewing = $state<boolean>(false);
 
 	interface Summary {
 		total_campaigns: number;
 		active_count: number;
 		paused_count: number;
+		pending_review_count?: number;
 		total_ad_sets: number;
 		total_ads: number;
 		total_budget: number;
@@ -56,8 +70,11 @@
 		total_impressions: number;
 		total_clicks: number;
 		total_conversions: number;
+		attributed_orders?: number;
+		attributed_revenue?: number;
 		avg_ctr: number;
 		total_ad_revenue: number;
+		roas?: number;
 	}
 
 	interface CampaignItem {
@@ -65,18 +82,26 @@
 		merchant_id?: string;
 		merchant_name: string;
 		name: string;
+		type?: string;
+		service_slug?: string | null;
 		objective: string;
 		buying_type: string;
 		budget_total: number;
 		budget_daily: number;
 		spent_total: number;
+		locked_budget?: number;
 		status: string;
+		approval_status?: string;
+		rejection_reason?: string | null;
 		ad_sets_count: number;
 		ads_count: number;
 		impressions: number;
 		clicks: number;
 		conversions: number;
+		attributed_orders?: number;
+		attributed_revenue?: number;
 		ctr_pct: number;
+		roas?: number;
 		created_at: string;
 	}
 
@@ -141,21 +166,69 @@
 	});
 
 	let campaigns = $state<CampaignItem[]>([]);
+	let pendingCampaigns = $state<CampaignItem[]>([]);
 	let adSets = $state<AdSetItem[]>([]);
 	let ads = $state<AdCreativeItem[]>([]);
+
+	const reviewCreative = $derived.by(() => {
+		if (!reviewTarget) return null;
+		return ads.find((a) => a.campaign_id === reviewTarget?.id) ?? null;
+	});
+
+	function scheduleLoadAll() {
+		if (searchTimer) clearTimeout(searchTimer);
+		searchTimer = setTimeout(() => {
+			void loadAll();
+		}, 250);
+	}
+
+	async function submitModeration(action: 'approve' | 'reject') {
+		if (!reviewTarget || !canApprove || reviewing) return;
+		if (action === 'reject' && rejectReason.trim().length < 3) {
+			toast.error('Please enter a rejection reason (at least 3 characters)');
+			return;
+		}
+		reviewing = true;
+		try {
+			const res = await api.post<any>(`/admin/ads/campaigns/${reviewTarget.id}/review`, {
+				action,
+				reason: rejectReason.trim()
+			});
+			if (res?.success === false) {
+				toast.error(res.message || 'Moderation action failed');
+				return;
+			}
+			toast.success(
+				action === 'approve'
+					? 'Ad campaign approved and live!'
+					: 'Ad campaign rejected and unspent budget refunded'
+			);
+			reviewTarget = null;
+			rejectReason = '';
+			await loadAll();
+		} catch (err: any) {
+			toast.error(err?.message || 'Moderation action failed');
+		} finally {
+			reviewing = false;
+		}
+	}
 
 	async function loadAll() {
 		loading = true;
 		try {
-			const [sumRes, campRes, setRes, adsRes] = await Promise.all([
+			const [sumRes, campRes, pendingRes, setRes, adsRes] = await Promise.all([
 				api.get<any>('/admin/ads/overview').catch(() => null),
 				api.get<any>(`/admin/ads/campaigns?status=${statusFilter}&search=${encodeURIComponent(searchQuery)}`).catch(() => null),
+				api.get<any>('/admin/ads/campaigns?status=pending_review&limit=50').catch(() => null),
 				api.get<any>(`/admin/ads/ad-sets?status=${statusFilter}&search=${encodeURIComponent(searchQuery)}`).catch(() => null),
 				api.get<any>(`/admin/ads/creatives?status=${statusFilter}&search=${encodeURIComponent(searchQuery)}`).catch(() => null)
 			]);
 
 			const s = sumRes?.data || sumRes;
 			if (s && typeof s.total_campaigns === 'number') summary = s;
+
+			const p = pendingRes?.data || pendingRes;
+			pendingCampaigns = Array.isArray(p?.items) ? p.items : Array.isArray(p) ? p : [];
 
 			const c = campRes?.data || campRes;
 			if (c?.campaigns) campaigns = c.campaigns;
@@ -242,8 +315,21 @@
 		}
 	}
 
+	let lastCountryCode = $state('');
+	$effect(() => {
+		const code = country.code;
+		if (code && code !== lastCountryCode) {
+			lastCountryCode = code;
+			void loadAll();
+		}
+	});
+
 	onMount(() => {
-		loadAll();
+		lastCountryCode = country.code;
+		void loadAll();
+		return () => {
+			if (searchTimer) clearTimeout(searchTimer);
+		};
 	});
 </script>
 
@@ -271,6 +357,7 @@
 			</div>
 
 			<!-- Action Buttons -->
+			{#if canCreate}
 			<div class="flex flex-wrap items-center gap-2.5">
 				<a
 					href="/admin/ads/campaigns/create"
@@ -294,6 +381,7 @@
 					{t('create_ad')}
 				</a>
 			</div>
+			{/if}
 		</div>
 	</div>
 
@@ -349,11 +437,13 @@
 
 		<Card class="rounded-2xl border-slate-200/80 shadow-xs bg-white">
 			<CardContent class="p-4">
-				<div class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">{t('conversions')}</div>
+				<div class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">ROAS / Orders</div>
 				<div class="text-2xl font-black text-purple-600 mt-1 font-mono">
-					{formatNumber(summary.total_conversions)}
+					{(summary.roas || 0) > 0 ? `${Number(summary.roas).toFixed(1)}x` : formatNumber(summary.total_conversions)}
 				</div>
-				<div class="text-[11px] text-slate-400 mt-0.5">{t('direct_orders')}</div>
+				<div class="text-[11px] text-slate-500 mt-0.5 truncate">
+					Rev: {formatPrice((summary.attributed_revenue || summary.total_ad_revenue || 0) / 100)} · {formatNumber(summary.attributed_orders ?? summary.total_conversions)} ord
+				</div>
 			</CardContent>
 		</Card>
 	</div>
@@ -398,6 +488,20 @@
 					<span>{t('3_ads')}</span>
 					<span class="px-1.5 py-0.2 rounded-full text-[10px] bg-slate-200/80 font-mono text-slate-700">{formatNumber(ads.length)}</span>
 				</button>
+
+				<button
+					type="button"
+					onclick={() => (activeTab = 'pending')}
+					class="px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2 {activeTab === 'pending'
+						? 'bg-white text-amber-700 shadow-xs'
+						: 'text-slate-600 hover:text-slate-900'}"
+				>
+					<AlertTriangle class="w-3.5 h-3.5 text-amber-500" />
+					<span>Pending Approval</span>
+					<span class="px-1.5 py-0.2 rounded-full text-[10px] font-mono {pendingCampaigns.length > 0 ? 'bg-amber-500 text-white' : 'bg-slate-200/80 text-slate-700'}">
+						{formatNumber(pendingCampaigns.length)}
+					</span>
+				</button>
 			</div>
 
 			<!-- Filter & Search Controls -->
@@ -407,7 +511,7 @@
 					<input
 						type="text"
 						bind:value={searchQuery}
-						oninput={() => loadAll()}
+						oninput={scheduleLoadAll}
 						placeholder={t('search_by_namemerchant')}
 						class="pl-8 pr-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-indigo-500 w-48 sm:w-60"
 					/>
@@ -422,6 +526,8 @@
 					<option value="active">{t('active')}</option>
 					<option value="paused">{t('mads_status_paused')}</option>
 					<option value="draft">{t('mads_status_draft')}</option>
+					<option value="pending_review">Pending Review</option>
+					<option value="rejected">Rejected</option>
 				</select>
 
 				<button
@@ -864,10 +970,146 @@
 						</tbody>
 					</table>
 				</div>
+			{:else if activeTab === 'pending'}
+				{#if pendingCampaigns.length === 0}
+					<div class="py-16 text-center text-slate-400 text-xs">
+						<CheckCircle2 class="w-8 h-8 mx-auto mb-2 text-emerald-500" />
+						No merchant ad campaigns awaiting moderation.
+					</div>
+				{:else}
+					<div class="divide-y divide-slate-100">
+						{#each pendingCampaigns as camp (camp.id)}
+							<div class="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-amber-50/30 transition-colors">
+								<div class="space-y-1 min-w-0">
+									<div class="flex items-center gap-2 flex-wrap">
+										<span class="font-bold text-sm text-slate-900">{camp.name}</span>
+										<Badge class="bg-amber-100 text-amber-800 border-amber-200 text-[10px] font-bold">
+											Pending Review
+										</Badge>
+										{#if camp.service_slug}
+											<Badge variant="outline" class="text-[10px] uppercase">{camp.service_slug}</Badge>
+										{/if}
+									</div>
+									<div class="text-xs text-slate-500 flex flex-wrap items-center gap-x-4 gap-y-1">
+										<span>Merchant: <strong class="text-slate-800">{camp.merchant_name}</strong></span>
+										<span>Budget Locked: <strong class="text-indigo-700">{formatPrice((camp.locked_budget || camp.budget_total || 0) / 100)}</strong></span>
+										<span>Objective: <strong class="uppercase">{camp.objective}</strong></span>
+									</div>
+								</div>
+								{#if canApprove}
+									<div class="flex items-center gap-2 shrink-0">
+										<Button
+											size="sm"
+											variant="outline"
+											onclick={() => {
+												reviewTarget = camp;
+												rejectReason = '';
+											}}
+											class="rounded-xl text-xs font-bold gap-1.5 cursor-pointer"
+										>
+											<Eye class="w-3.5 h-3.5" />
+											Review & Preview
+										</Button>
+									</div>
+								{/if}
+							</div>
+						{/each}
+					</div>
+				{/if}
 			{/if}
 		</div>
 	</div>
 </div>
+
+<!-- Moderation Review Modal with Live Ad Preview -->
+<Dialog.Root
+	open={reviewTarget !== null}
+	onOpenChange={(open) => {
+		if (!open && !reviewing) {
+			reviewTarget = null;
+			rejectReason = '';
+		}
+	}}
+>
+	<Dialog.Content class="sm:max-w-2xl rounded-2xl p-6 max-h-[90vh] overflow-y-auto">
+		<Dialog.Header>
+			<Dialog.Title class="text-base font-black text-slate-900 flex items-center gap-2">
+				<Megaphone class="w-4 h-4 text-indigo-600" />
+				Review Ad Campaign: {reviewTarget?.name}
+			</Dialog.Title>
+			<Dialog.Description class="text-xs text-slate-500">
+				Merchant: <strong>{reviewTarget?.merchant_name}</strong> · Escrow Locked:
+				<strong>{formatPrice(((reviewTarget?.locked_budget || reviewTarget?.budget_total || 0) / 100))}</strong>
+			</Dialog.Description>
+		</Dialog.Header>
+
+		{#if reviewCreative}
+			<div class="py-3">
+				<AdLivePreview
+					format={(reviewCreative.format as 'single_image' | 'carousel' | 'text_banner') || 'single_image'}
+					placement={reviewTarget?.type || 'banner'}
+					headline={reviewCreative.headline || reviewTarget?.name || ''}
+					body={reviewCreative.body || ''}
+					mediaUrl={reviewCreative.media_url || ''}
+					ctaText={reviewCreative.cta_text || 'Order Now'}
+					merchantName={reviewTarget?.merchant_name || 'Merchant'}
+				/>
+			</div>
+		{:else}
+			<div class="my-3 rounded-xl border border-dashed border-slate-200 p-4 text-xs text-slate-500 text-center">
+				No linked creative preview found for this campaign yet.
+			</div>
+		{/if}
+
+		<div class="space-y-1.5">
+			<label for="ad-reject-reason" class="text-xs font-bold text-slate-700">
+				Rejection Reason (required only if rejecting — auto-refunds locked budget)
+			</label>
+			<textarea
+				id="ad-reject-reason"
+				rows="2"
+				bind:value={rejectReason}
+				placeholder="e.g. Misleading discount claim or low-resolution banner image..."
+				class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-800 focus:bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500"
+			></textarea>
+		</div>
+
+		<Dialog.Footer class="flex justify-end gap-2 pt-4">
+			<Button
+				variant="outline"
+				size="sm"
+				disabled={reviewing}
+				onclick={() => (reviewTarget = null)}
+				class="rounded-xl text-xs cursor-pointer"
+			>
+				Cancel
+			</Button>
+			<Button
+				size="sm"
+				variant="outline"
+				disabled={reviewing}
+				onclick={() => void submitModeration('reject')}
+				class="rounded-xl text-xs font-bold border-rose-200 text-rose-700 bg-rose-50 hover:bg-rose-100 cursor-pointer gap-1.5"
+			>
+				<XCircle class="w-3.5 h-3.5" />
+				Reject & Refund
+			</Button>
+			<Button
+				size="sm"
+				disabled={reviewing}
+				onclick={() => void submitModeration('approve')}
+				class="rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer gap-1.5"
+			>
+				{#if reviewing}
+					<Loader2 class="w-3.5 h-3.5 animate-spin" />
+				{:else}
+					<CheckCircle2 class="w-3.5 h-3.5" />
+				{/if}
+				Approve & Publish
+			</Button>
+		</Dialog.Footer>
+	</Dialog.Content>
+</Dialog.Root>
 
 <!-- Styled Delete Confirmation Modal -->
 <Dialog.Root

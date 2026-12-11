@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import KaziCopilotWidget from "$lib/components/ai/KaziCopilotWidget.svelte";
   import { page } from "$app/state";
   import { goto, afterNavigate } from "$app/navigation";
   import { Button } from "$lib/components/ui/button/index.js";
@@ -1210,5 +1211,6 @@
       </nav>
     </div>
   </div>
+  <KaziCopilotWidget portal="rider" />
 <RideRingOverlay />
 {/if}

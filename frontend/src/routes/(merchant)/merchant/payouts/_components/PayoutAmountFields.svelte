@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { i18n, formatNumber, t} from '$lib/i18n/index.svelte.js';
+	import { country } from '$lib/stores/country.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Wallet, ArrowDownToLine, Zap, ArrowRight, X, Landmark, BookmarkCheck, Calculator } from 'lucide-svelte';
 	import { BANK_SUGGESTIONS, PRESET_AMOUNTS } from '../constants';
@@ -21,7 +22,7 @@
 			<span
 				class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500 font-black text-base select-none"
 			>
-				৳
+				{country.currencySymbol}
 			</span>
 			<input
 				id="payout-amount-input"
@@ -51,7 +52,7 @@
 		<!-- Quick Preset Chips -->
 		<div class="flex flex-wrap gap-1.5">
 			{#each PRESET_AMOUNTS as amt (amt)}
-				{@const exceeds = amt * 100 > availableBalancePaisa}
+				{@const exceeds = amt * (country.current.config?.minor_units_per_major ?? 100) > availableBalancePaisa}
 				<button
 					type="button"
 					disabled={exceeds}
@@ -60,7 +61,7 @@
 						? 'border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50 text-slate-300 dark:text-slate-600 cursor-not-allowed'
 						: 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 text-slate-700 dark:text-slate-200 hover:border-[#5B4DFF] hover:text-[#5B4DFF] dark:hover:border-violet-400 dark:hover:text-violet-300 cursor-pointer'}"
 				>
-					৳{amt.toLocaleString(i18n.isBangla ? 'bn-BD' : 'en-US')}
+					{i18n.formatPrice(amt, country.currencyCode)}
 				</button>
 			{/each}
 			<button

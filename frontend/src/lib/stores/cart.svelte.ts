@@ -35,6 +35,7 @@ export interface CartItem {
 	restaurantName?: string;
 	image?: string;
 	currency?: string;
+	requires_prescription?: boolean;
 }
 
 export interface StoreBasket {

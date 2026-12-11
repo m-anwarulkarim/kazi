@@ -47,7 +47,7 @@ type RestaurantService interface {
 	// UpdateStatusIf sets the status only while the CURRENT status is one of from (atomic guard
 	// against a concurrent admin suspend). It reports whether a row was changed.
 	UpdateStatusIf(ctx context.Context, id uuid.UUID, status string, from []string) (bool, error)
-	UpdateBusy(ctx context.Context, id uuid.UUID, isBusy bool) error
+	UpdateBusy(ctx context.Context, id uuid.UUID, isBusy bool, pauseMinutes *int, pauseUntilEOD bool) (*time.Time, error)
 	CreateProduct(ctx context.Context, req *CreateProductRequest) (*models.Product, error)
 	UpdateProduct(ctx context.Context, merchantID, productID uuid.UUID, req *UpdateProductRequest) (*models.Product, error)
 	DeleteProduct(ctx context.Context, merchantID, productID uuid.UUID) error
@@ -871,8 +871,56 @@ func (s *restaurantService) IsActiveStaff(ctx context.Context, merchantID, userI
 	return err == nil && ok
 }
 
-func (s *restaurantService) UpdateBusy(ctx context.Context, id uuid.UUID, isBusy bool) error {
-	return s.db.WithContext(ctx).Model(&models.Merchant{}).Where("id = ?", id).Update("is_busy", isBusy).Error
+func (s *restaurantService) UpdateBusy(ctx context.Context, id uuid.UUID, isBusy bool, pauseMinutes *int, pauseUntilEOD bool) (*time.Time, error) {
+	if pauseMinutes != nil && (*pauseMinutes <= 0 || *pauseMinutes > 720) {
+		return nil, restoFixBadField("invalid_pause_minutes", "pause_minutes must be between 1 and 720")
+	}
+
+	var pausedUntil *time.Time
+	effectiveBusy := isBusy
+
+	if pauseMinutes != nil && *pauseMinutes > 0 {
+		effectiveBusy = true
+		t := time.Now().UTC().Add(time.Duration(*pauseMinutes) * time.Minute)
+		pausedUntil = &t
+	} else if pauseUntilEOD {
+		effectiveBusy = true
+		tzName := "UTC"
+		var row struct {
+			Timezone string `gorm:"column:timezone"`
+		}
+		if err := s.db.WithContext(ctx).Raw(`
+			SELECT COALESCE(NULLIF(c.timezone, ''), 'UTC') AS timezone
+			FROM merchants m
+			LEFT JOIN countries c ON c.id = m.country_id
+			WHERE m.id = ? AND m.deleted_at IS NULL
+		`, id).Scan(&row).Error; err == nil && strings.TrimSpace(row.Timezone) != "" {
+			tzName = strings.TrimSpace(row.Timezone)
+		}
+		loc, err := time.LoadLocation(tzName)
+		if err != nil {
+			loc = time.UTC
+		}
+		nowLocal := time.Now().In(loc)
+		eodUTC := time.Date(nowLocal.Year(), nowLocal.Month(), nowLocal.Day(), 23, 59, 59, 0, loc).UTC()
+		pausedUntil = &eodUTC
+	} else if !isBusy {
+		effectiveBusy = false
+		pausedUntil = nil
+	} else {
+		effectiveBusy = true
+		pausedUntil = nil
+	}
+
+	updates := map[string]interface{}{
+		"is_busy":      effectiveBusy,
+		"paused_until": pausedUntil,
+		"updated_at":   time.Now().UTC(),
+	}
+	if err := s.db.WithContext(ctx).Model(&models.Merchant{}).Where("id = ?", id).Updates(updates).Error; err != nil {
+		return nil, err
+	}
+	return pausedUntil, nil
 }
 
 func (s *restaurantService) CreateProduct(ctx context.Context, req *CreateProductRequest) (*models.Product, error) {
@@ -971,7 +1019,14 @@ func (s *restaurantService) CreateProduct(ctx context.Context, req *CreateProduc
 		product.ImageURLs = models.StringArr{req.ImageURL}
 	}
 	if req.SKU != "" {
-		product.SKU = &req.SKU
+		sku := strings.TrimSpace(req.SKU)
+		product.SKU = &sku
+	}
+	if b := strings.TrimSpace(req.Barcode); b != "" {
+		product.Barcode = &b
+	}
+	if br := strings.TrimSpace(req.Brand); br != "" {
+		product.Brand = &br
 	}
 	if req.StockQty > 0 {
 		product.StockQuantity = &req.StockQty
@@ -1115,6 +1170,30 @@ func (s *restaurantService) UpdateProduct(ctx context.Context, merchantID, produ
 			product.CostPrice = &cp
 		} else {
 			product.CostPrice = nil
+		}
+	}
+	if req.SKU != nil {
+		v := strings.TrimSpace(*req.SKU)
+		if v != "" {
+			product.SKU = &v
+		} else {
+			product.SKU = nil
+		}
+	}
+	if req.Barcode != nil {
+		v := strings.TrimSpace(*req.Barcode)
+		if v != "" {
+			product.Barcode = &v
+		} else {
+			product.Barcode = nil
+		}
+	}
+	if req.Brand != nil {
+		v := strings.TrimSpace(*req.Brand)
+		if v != "" {
+			product.Brand = &v
+		} else {
+			product.Brand = nil
 		}
 	}
 	if req.DiscountReason != nil {

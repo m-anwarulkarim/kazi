@@ -7,6 +7,7 @@
 	import { country } from '$lib/stores/country.svelte';
 	import SpiceLevelBadge from '$lib/components/shared/SpiceLevelBadge.svelte';
 	import ModifierGroupEditor, { type ModifierGroup } from '$lib/components/shared/ModifierGroupEditor.svelte';
+	import CategoryTreePicker from '$lib/components/shared/CategoryTreePicker.svelte';
 	import AiCatalogAssistButton from '$lib/components/shared/AiCatalogAssistButton.svelte';
 	import { formatCurrency } from '$lib/utils/formatters';
 	import { toast } from 'svelte-sonner';
@@ -149,12 +150,25 @@
 			}));
 	});
 
+	let lastFetchedServiceSlug = $state<string>('__init__');
+	$effect(() => {
+		const svc = form.service_slug || '';
+		if (lastFetchedServiceSlug !== '__init__' && svc !== lastFetchedServiceSlug) {
+			lastFetchedServiceSlug = svc;
+			void fetchCategoryTree(svc).then((t) => {
+				if (t) categoryTree = t;
+			});
+		}
+	});
+
 	onMount(async () => {
 		try {
+			const initialSvc = form.service_slug || '';
+			lastFetchedServiceSlug = initialSvc;
 			const [myRes, allRes, treeRes, polRes] = await Promise.all([
 				api.get<{ cuisines: CuisineTag[]; cuisine_ids: string[] }>('/restaurants/my/cuisines'),
 				api.get<CuisineTag[]>('/restaurants/cuisines'),
-				fetchCategoryTree(),
+				fetchCategoryTree(initialSvc),
 				fetchCategoryPolicy()
 			]);
 			const myList = Array.isArray(myRes.data?.cuisines) ? myRes.data.cuisines : [];
@@ -687,68 +701,15 @@
 			{/if}
 		</div>
 
-		<div class="relative">
-			<Search class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-			<input
-				type="text"
-				bind:value={catSearch}
-				placeholder={t('ui_search_categories')}
-				class="w-full h-10 pl-9 pr-3 rounded-xl border border-slate-200 text-xs focus:border-[#5B4DFF] focus:outline-none"
-			/>
-		</div>
-
-		<div class="space-y-2 max-h-80 overflow-y-auto pr-1">
-			{#if filteredCategories.length === 0}
-				<p class="py-8 text-center text-xs text-slate-400">
-					{t('ui_no_categories_found')}
-				</p>
-			{:else}
-				{#each filteredCategories as c (c.id)}
-					{@const checked = selectedCategoryIds.includes(c.id)}
-					{@const isPrimary = primaryCategoryId === c.id}
-					<div
-						class="flex items-center justify-between gap-3 p-3 rounded-xl border transition-colors {checked
-							? 'border-[#5B4DFF]/50 bg-indigo-50/40'
-							: 'border-slate-200 hover:bg-slate-50'}"
-						style="margin-left: {Math.min(c.depth, 4) * 16}px"
-					>
-						<label class="flex items-center gap-3 flex-1 cursor-pointer min-w-0">
-							<input
-								type="checkbox"
-								checked={checked}
-								onchange={() => toggleDishCategory(c.id)}
-								class="w-4 h-4 rounded accent-[#5B4DFF] shrink-0"
-							/>
-							<div class="min-w-0">
-								<div class="flex items-center gap-1.5 flex-wrap">
-									<p class="text-xs font-bold text-slate-900 truncate">{c.pathLabel}</p>
-									{#if c.depth > 0}
-										<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200/80">
-											{t('ui_sub_l', { p0: c.depth + 1 })}
-										</span>
-									{/if}
-								</div>
-								{#if c.name_bn && c.name !== c.name_bn}
-									<p class="text-[11px] text-slate-400 truncate">{i18n.isBangla ? c.name : c.name_bn}</p>
-								{/if}
-							</div>
-						</label>
-						{#if checked}
-							<button
-								type="button"
-								onclick={() => setPrimaryCategory(c.id)}
-								class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold cursor-pointer transition-colors {isPrimary
-									? 'bg-amber-100 text-amber-800 border border-amber-300'
-									: 'bg-white text-slate-500 border border-slate-200 hover:border-amber-300'}"
-							>
-								<Star class="w-3 h-3 {isPrimary ? 'fill-amber-500 text-amber-500' : ''}" />
-								<span>{isPrimary ? (t('ui_primary')) : (t('ui_set_primary'))}</span>
-							</button>
-						{/if}
-					</div>
-				{/each}
-			{/if}
-		</div>
+		<CategoryTreePicker
+			categories={categoryTree.length > 0 ? categoryTree : categories.filter((c) => c.id !== UNCATEGORIZED_ID)}
+			bind:primaryId={primaryCategoryId}
+			bind:selectedIds={selectedCategoryIds}
+			verticalLabel={form.service_slug || effectiveServiceSlugs[0] || ''}
+			onchange={(p) => {
+				form.category_id = p;
+			}}
+		/>
 
 		<div class="flex items-center justify-between pt-4 border-t border-slate-100">
 			{#if showFoodFields}
@@ -800,13 +761,34 @@
 					<input id="pf-name" bind:value={form.name} placeholder={`e.g. ${verticalTerms.itemSingular} name`} class={inputCls} />
 				</div>
 				<div>
-					<label for="pf-cat" class={labelCls}>{t('p4_category')}</label>
-					<select id="pf-cat" bind:value={form.category_id} class={inputCls}>
-						<option value="">{t('ui_uncategorized')}</option>
-						{#each allCategoryOptions as c (c.id)}
-							<option value={c.id}>{c.pathLabel}</option>
-						{/each}
-					</select>
+					<span class={labelCls}>{t('p4_category')}</span>
+					<div class="h-10 px-3 rounded-xl border border-slate-200 bg-slate-50 flex items-center justify-between gap-2 text-xs">
+						<span class="font-semibold text-slate-800 truncate">
+							{allCategoryOptions.find((c) => c.id === primaryCategoryId)?.pathLabel || t('ui_uncategorized')}
+							{#if selectedCategoryIds.length > 1}
+								<span class="text-indigo-600 font-bold ml-1">(+{selectedCategoryIds.length - 1})</span>
+							{/if}
+						</span>
+						<button
+							type="button"
+							onclick={() => (currentStep = 2)}
+							class="text-[11px] font-bold text-[#5B4DFF] hover:underline shrink-0 cursor-pointer"
+						>
+							Change
+						</button>
+					</div>
+				</div>
+				<div>
+					<label for="pf-brand" class={labelCls}>Brand (optional)</label>
+					<input id="pf-brand" bind:value={form.brand} placeholder="e.g. Pran, Aarong, Square" class={inputCls} />
+				</div>
+				<div>
+					<label for="pf-sku" class={labelCls}>SKU Code</label>
+					<input id="pf-sku" bind:value={form.sku} placeholder="e.g. SKU-10042" class="{inputCls} font-mono" />
+				</div>
+				<div>
+					<label for="pf-barcode" class={labelCls}>Barcode (EAN / UPC)</label>
+					<input id="pf-barcode" bind:value={form.barcode} placeholder="e.g. 8941100310123" class="{inputCls} font-mono" />
 				</div>
 				<div>
 					<label for="pf-dietary" class={labelCls}>{t('ui_dietary_type')}</label>

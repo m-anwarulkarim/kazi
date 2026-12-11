@@ -277,12 +277,13 @@ export class MerchantOrderStore {
 	private initial = false;
 	private onNewOrders?: (orders: MerchantOrder[]) => void;
 	private printedOrders = new Set<string>();
+	private wsListener: ((e: Event) => void) | null = null;
 
 	constructor(opts: OrderStoreOptions = {}) {
 		this.limit = opts.limit ?? 100;
 		this.onNewOrders = opts.onNewOrders;
 		this.poller = new Poller<MerchantOrder[]>({
-			intervalMs: opts.intervalMs ?? 8000,
+			intervalMs: opts.intervalMs ?? 30000,
 			fetcher: () => this.fetchAll(),
 			onData: (list) => this.apply(list),
 			toMessage: (e) => errorText(e, t('could_not_refresh_orders'))
@@ -370,7 +371,7 @@ export class MerchantOrderStore {
 		);
 	}
 
-	/** Start polling for a merchant (call after the merchant profile is known). */
+	/** Start polling + WebSocket push listener for a merchant. */
 	start(merchantId: string) {
 		if (this.merchantId !== merchantId) {
 			this.merchantId = merchantId;
@@ -378,10 +379,36 @@ export class MerchantOrderStore {
 			this.known = new Set();
 		}
 		this.poller.start();
+		if (typeof window !== 'undefined' && !this.wsListener) {
+			this.wsListener = (e: Event) => {
+				const raw = (e as CustomEvent<string>).detail;
+				if (!raw) return;
+				try {
+					const msg = JSON.parse(raw);
+					const ev = String(msg?.type || msg?.event || '').toLowerCase();
+					if (
+						ev === 'order_created' ||
+						ev === 'order_updated' ||
+						ev === 'new_order' ||
+						ev === 'order_status_updated' ||
+						ev === 'order_update'
+					) {
+						void this.poller.refresh(false);
+					}
+				} catch {
+					// ignore non-JSON frames
+				}
+			};
+			window.addEventListener('kazi:ws:message', this.wsListener);
+		}
 	}
 
 	stop() {
 		this.poller.stop();
+		if (typeof window !== 'undefined' && this.wsListener) {
+			window.removeEventListener('kazi:ws:message', this.wsListener);
+			this.wsListener = null;
+		}
 	}
 
 	/** Manual / post-mutation refresh. */

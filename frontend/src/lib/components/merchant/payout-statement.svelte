@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import { api, ApiError } from '$lib/api';
 	import { i18n, formatNumber, t} from '$lib/i18n/index.svelte.js';
+	import { country } from '$lib/stores/country.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { toast } from 'svelte-sonner';
@@ -60,15 +61,10 @@
 	const payouts = $derived(statement?.payouts ?? []);
 
 	function formatMoney(paisa: number | null | undefined): string {
-		const taka = (Number(paisa) || 0) / 100;
-		return (
-			(taka < 0 ? '−' : '') +
-			'৳' +
-			Math.abs(taka).toLocaleString(i18n.isBangla ? 'bn-BD' : 'en-US', {
-				minimumFractionDigits: Math.abs(taka % 1) > 0.001 ? 2 : 0,
-				maximumFractionDigits: 2
-			})
-		);
+		const minorFactor = country.current.config?.minor_units_per_major ?? 100;
+		const major = (Number(paisa) || 0) / minorFactor;
+		const cur = country.currencyCode || i18n.currency;
+		return (major < 0 ? '−' : '') + i18n.formatPrice(Math.abs(major), cur);
 	}
 
 	function fmtDay(iso: string): string {
@@ -138,17 +134,18 @@
 	function exportCsv() {
 		if (!statement) return;
 		const q = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`;
+		const minorFactor = country.current.config?.minor_units_per_major ?? 100;
 		const rows = [
 			['Order', 'Date', 'Sales', 'Commission %', 'Commission', 'VAT', 'Net'].map(q).join(','),
 			...items.map((i) =>
 				[
 					i.order_number,
 					new Date(i.at).toISOString().slice(0, 10),
-					(i.sales / 100).toFixed(2),
+					(i.sales / minorFactor).toFixed(2),
 					i.commission_rate,
-					(i.commission / 100).toFixed(2),
-					(i.vat / 100).toFixed(2),
-					(i.net / 100).toFixed(2)
+					(i.commission / minorFactor).toFixed(2),
+					(i.vat / minorFactor).toFixed(2),
+					(i.net / minorFactor).toFixed(2)
 				]
 					.map(q)
 					.join(',')

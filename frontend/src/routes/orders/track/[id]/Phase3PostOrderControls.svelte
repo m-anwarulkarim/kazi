@@ -2,6 +2,7 @@
 	import { onMount, onDestroy } from 'svelte';
 	import { api } from '$lib/api';
 	import { i18n, formatPrice, t } from '$lib/i18n/index.svelte.js';
+	import { country } from '$lib/stores/country.svelte';
 	import { Card, CardContent, CardHeader, CardTitle } from '$lib/components/ui/card/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
@@ -245,12 +246,12 @@
 							onclick={() => sendTip(amt)}
 							class="rounded-xl text-xs font-bold hover:border-rose-400 hover:text-rose-600 cursor-pointer"
 						>
-							+৳{amt}
+							+{i18n.formatPrice(amt)}
 						</Button>
 					{/each}
 				</div>
 				<div class="flex gap-2">
-					<Input type="number" min="1" max="5000" bind:value={customTip} placeholder="Custom ৳" class="h-9 rounded-xl text-xs" />
+					<Input type="number" min="1" max="5000" bind:value={customTip} placeholder={`Custom ${country.currencySymbol}`} class="h-9 rounded-xl text-xs" />
 					<Button
 						size="sm"
 						disabled={tipping || !customTip}

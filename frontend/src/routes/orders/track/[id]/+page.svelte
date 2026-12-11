@@ -1,8 +1,10 @@
 <script lang="ts">
 	import { onMount, onDestroy } from 'svelte';
+	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { api } from '$lib/api';
 	import { auth } from '$lib/stores/auth.svelte';
+	import { cart, type CartAddon, type CartItemModifier } from '$lib/stores/cart.svelte';
 	import { callStore } from '$lib/stores/call.svelte';
 	import { floatingSlot } from '$lib/actions/floating-slot';
 	import { pixel } from '$lib/utils/pixel';
@@ -153,6 +155,10 @@
 	let unsubDeal: (() => void) | null = null;
 	let cancelling = $state(false);
 	let tipping = $state(false);
+	let reordering = $state(false);
+	let isOrderDelivered = $derived(
+		Boolean(order && ['DELIVERED', 'COMPLETED'].includes(String(order.status).toUpperCase()))
+	);
 
 	let dealModalOpen = $state(false);
 	const pendingSubstitution = $derived(
@@ -353,6 +359,94 @@
 			toast.error(e?.message || (t('failed_to_add_tip')));
 		} finally {
 			tipping = false;
+		}
+	}
+
+	async function handleReorder() {
+		if (!order) return;
+		reordering = true;
+		try {
+			const res = await api.post<{
+				restaurant_id: string;
+				merchant_name?: string;
+				items?: Array<{
+					id: string;
+					product_id?: string;
+					item_name: string;
+					quantity: number;
+					unit_price: number;
+					addons?: any[];
+					selected_addons?: any[];
+					modifiers?: any[];
+				}>;
+			}>(`/orders/${order.id}/reorder`, {});
+			if (res.success && res.data && res.data.items && res.data.items.length > 0) {
+				cart.clear();
+				const restId = res.data.restaurant_id || order.restaurant_id || '';
+				const restName = res.data.merchant_name || restaurant?.name || order.merchant_name || t('restaurant');
+				for (const itm of res.data.items) {
+					const rawAddons =
+						Array.isArray(itm.addons) && itm.addons.length > 0
+							? itm.addons
+							: Array.isArray(itm.selected_addons) && itm.selected_addons.length > 0
+								? itm.selected_addons
+								: [];
+					const normalizedAddons: CartAddon[] = rawAddons
+						.map((a: any) => ({
+							id: String(a.id || a.addon_id || a.option_id || a.addon_name || a.name || ''),
+							name: String(a.name || a.addon_name || a.option_name || ''),
+							price: Number(a.price ?? a.unit_price ?? 0),
+							...(a.quantity != null ? { quantity: Number(a.quantity) } : {})
+						}))
+						.filter((a: CartAddon) => a.name);
+
+					const rawModifiers = Array.isArray(itm.modifiers) ? itm.modifiers : [];
+					const normalizedModifiers: CartItemModifier[] = rawModifiers
+						.filter((m: any) => m && typeof m === 'object' && Array.isArray(m.options))
+						.map((m: any) => ({
+							group_id: String(m.group_id || m.id || ''),
+							group_name: String(m.group_name || m.name || ''),
+							option_ids: Array.isArray(m.option_ids)
+								? m.option_ids.map(String)
+								: m.options.map((o: any) => String(o.id || '')),
+							options: m.options.map((o: any) => ({
+								id: String(o.id || ''),
+								name: String(o.name || o.option_name || ''),
+								price: Number(o.price ?? 0)
+							}))
+						}));
+
+					if (normalizedAddons.length === 0 && rawModifiers.length > 0 && normalizedModifiers.length === 0) {
+						for (const m of rawModifiers) {
+							if (m && (m.name || m.addon_name || m.option_name)) {
+								normalizedAddons.push({
+									id: String(m.id || m.option_id || m.name || ''),
+									name: String(m.name || m.addon_name || m.option_name || ''),
+									price: Number(m.price ?? 0),
+									...(m.quantity != null ? { quantity: Number(m.quantity) } : {})
+								});
+							}
+						}
+					}
+
+					cart.addItem(
+						restId,
+						restName,
+						{ id: itm.product_id || itm.id, name: itm.item_name, price: itm.unit_price },
+						itm.quantity,
+						normalizedAddons,
+						normalizedModifiers
+					);
+				}
+				toast.success(t('all_items_from_your_previous_order_added_to_cart'));
+				await goto('/cart');
+			} else {
+				toast.error(t('could_not_add_items_from_this_order_to_cart'));
+			}
+		} catch {
+			toast.error(t('failed_to_reorder'));
+		} finally {
+			reordering = false;
 		}
 	}
 
@@ -1172,6 +1266,47 @@
 					</div>
 				</div>
 			</Card>
+
+			{#if isOrderDelivered}
+				<Card class="rounded-2xl border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/70 dark:bg-emerald-950/20 shadow-sm">
+					<CardContent class="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+						<div class="flex items-center gap-3">
+							<div class="w-10 h-10 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-[#00EB79] flex items-center justify-center shrink-0">
+								<CheckCircle2 class="w-5 h-5" />
+							</div>
+							<div>
+								<h3 class="text-sm font-black text-slate-900 dark:text-white">
+									Order Delivered
+								</h3>
+								<p class="text-xs text-slate-600 dark:text-slate-400">
+									Enjoyed your order? Reorder in 1 tap or share a quick review.
+								</p>
+							</div>
+						</div>
+						<div class="flex flex-wrap items-center gap-2 shrink-0">
+							<Button
+								size="sm"
+								disabled={reordering}
+								onclick={handleReorder}
+								class="h-9 px-4 rounded-xl bg-[#00EB79] hover:bg-[#00D16B] text-[#04110D] text-xs font-black gap-1.5 cursor-pointer"
+							>
+								<RotateCw class="w-3.5 h-3.5 {reordering ? 'animate-spin' : ''}" />
+								<span>{t('reorder')}</span>
+							</Button>
+							<a href="/reviews?order_id={order.id}">
+								<Button
+									size="sm"
+									variant="outline"
+									class="h-9 px-4 rounded-xl border-amber-300 dark:border-amber-700 text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/40 text-xs font-bold gap-1.5 cursor-pointer"
+								>
+									<Star class="w-3.5 h-3.5" />
+									<span>Leave a Review</span>
+								</Button>
+							</a>
+						</div>
+					</CardContent>
+				</Card>
+			{/if}
 
 			<Phase3PostOrderControls
 				orderId={order.id}

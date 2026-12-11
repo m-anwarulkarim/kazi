@@ -1,11 +1,14 @@
 import { toast } from 'svelte-sonner';
 import { i18n, t} from '$lib/i18n/index.svelte.js';
+import { country } from '$lib/stores/country.svelte';
 import { csvCell } from './helpers';
 import type { MerchantPayout, CommissionEntry } from './types';
 
 export function exportPayoutsCsv(activeTab: string, filteredPayouts: MerchantPayout[], commissions: CommissionEntry[]) {
 	if (activeTab === 'statement') return;
 	const dateStamp = new Date().toISOString().slice(0, 10);
+	const cur = (country.currencyCode || i18n.currency || 'USD').toUpperCase();
+	const minorFactor = country.current.config?.minor_units_per_major ?? 100;
 	let filename = '';
 	let rows: string[][] = [];
 
@@ -23,9 +26,9 @@ export function exportPayoutsCsv(activeTab: string, filteredPayouts: MerchantPay
 			'Settled At',
 			'Method',
 			'Status',
-			'Gross (BDT)',
-			'Fee (BDT)',
-			'Net (BDT)',
+			`Gross (${cur})`,
+			`Fee (${cur})`,
+			`Net (${cur})`,
 			'Account Number',
 			'Account Name',
 			'Reference ID',
@@ -38,9 +41,9 @@ export function exportPayoutsCsv(activeTab: string, filteredPayouts: MerchantPay
 				p.settled_at || '',
 				p.method,
 				p.status,
-				((Number(p.amount) || 0) / 100).toFixed(2),
-				((Number(p.fee) || 0) / 100).toFixed(2),
-				((Number(p.net_amount) || 0) / 100).toFixed(2),
+				((Number(p.amount) || 0) / minorFactor).toFixed(2),
+				((Number(p.fee) || 0) / minorFactor).toFixed(2),
+				((Number(p.net_amount) || 0) / minorFactor).toFixed(2),
 				p.account_number || '',
 				p.account_name || '',
 				p.reference_id || '',
@@ -62,11 +65,11 @@ export function exportPayoutsCsv(activeTab: string, filteredPayouts: MerchantPay
 			'Date',
 			'Order Status',
 			'Payment Method',
-			'Order Total (BDT)',
+			`Order Total (${cur})`,
 			'Commission Rate (%)',
-			'Commission (BDT)',
-			'Tax on Commission (BDT)',
-			'Net to Merchant (BDT)'
+			`Commission (${cur})`,
+			`Tax on Commission (${cur})`,
+			`Net to Merchant (${cur})`
 		]);
 		for (const c of commissions) {
 			rows.push([
@@ -76,11 +79,11 @@ export function exportPayoutsCsv(activeTab: string, filteredPayouts: MerchantPay
 				c.created_at,
 				c.order_status || '',
 				c.payment_method || '',
-				((Number(c.order_total) || 0) / 100).toFixed(2),
+				((Number(c.order_total) || 0) / minorFactor).toFixed(2),
 				String(c.commission_rate ?? 0),
-				((Number(c.commission_amt) || 0) / 100).toFixed(2),
-				((Number(c.tax_on_commission) || 0) / 100).toFixed(2),
-				((Number(c.net_to_merchant) || 0) / 100).toFixed(2)
+				((Number(c.commission_amt) || 0) / minorFactor).toFixed(2),
+				((Number(c.tax_on_commission) || 0) / minorFactor).toFixed(2),
+				((Number(c.net_to_merchant) || 0) / minorFactor).toFixed(2)
 			]);
 		}
 	}

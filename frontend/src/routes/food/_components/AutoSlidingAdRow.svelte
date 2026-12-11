@@ -62,7 +62,7 @@
       title: t('ui_zero_delivery_fee_with_kazi'),
       subtitle: t('ui_unlock_unlimited_free_delivery_and_priorit'),
       ctaText: t('ui_explore_offers'),
-      href: "/kazi-plus",
+      href: "/prime",
       gradient: "from-emerald-600 via-teal-600 to-cyan-700",
     },
     {

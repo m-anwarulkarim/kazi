@@ -30,6 +30,7 @@ type CreateOrderRequest struct {
 	PrescriptionURL     string             `json:"prescription_url,omitempty" validate:"omitempty,max=500"`
 	PrescriptionDigital string             `json:"prescription_digital,omitempty"`
 	Items               []OrderItemRequest `json:"items"`
+	AdClickID           string             `json:"ad_click_id,omitempty" validate:"omitempty,max=64"`
 	IdempotencyKey      string             `json:"idempotency_key,omitempty" validate:"omitempty,max=128"`
 }
 

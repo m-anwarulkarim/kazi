@@ -10,6 +10,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
+	"github.com/kazi/delivery-platform/internal/middleware"
 	"github.com/kazi/delivery-platform/internal/shared/response"
 	"github.com/kazi/delivery-platform/internal/shared/validator"
 )
@@ -167,6 +168,43 @@ func (h *AdminHandler) UpdateAdCampaignStatus(w http.ResponseWriter, r *http.Req
 		return
 	}
 	response.JSON(w, http.StatusOK, map[string]interface{}{"id": id, "status": status})
+}
+
+func (h *AdminHandler) ReviewAdCampaign(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid campaign ID")
+		return
+	}
+	reviewerID := middleware.GetUserID(r)
+	var body struct {
+		Action string `json:"action"`
+		Reason string `json:"reason"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid request body")
+		return
+	}
+	action := strings.ToLower(strings.TrimSpace(body.Action))
+	if action != "approve" && action != "reject" {
+		response.Error(w, http.StatusBadRequest, "action must be 'approve' or 'reject'")
+		return
+	}
+	reason := strings.TrimSpace(body.Reason)
+	if action == "reject" && len([]rune(reason)) < 3 {
+		response.Error(w, http.StatusBadRequest, "rejection reason (at least 3 characters) is required")
+		return
+	}
+	item, err := h.service.ReviewAdCampaign(r.Context(), id, reviewerID, action, reason)
+	if err != nil {
+		if strings.Contains(strings.ToLower(err.Error()), "not found") {
+			response.Error(w, http.StatusNotFound, err.Error())
+			return
+		}
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Ad campaign reviewed", item)
 }
 
 func (h *AdminHandler) DeleteAdCampaign(w http.ResponseWriter, r *http.Request) {

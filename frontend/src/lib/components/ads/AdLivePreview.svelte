@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { i18n, t } from '$lib/i18n/index.svelte.js';
+	import { mediaUrl as resolveMediaUrl } from '$lib/utils/media-url';
 	import { getAdStyleToken } from './ad-styles';
 	import {
 		Smartphone,
@@ -195,7 +196,7 @@
 									{#each validSlides as slide}
 										<div class="rounded-xl border border-slate-200 bg-white overflow-hidden shadow-2xs">
 											{#if slide.image_url}
-												<img src={slide.image_url} alt={slide.title} style="filter: {styleTok.imageFilter}" class="w-full h-24 object-cover" />
+												<img src={resolveMediaUrl(slide.image_url)} alt={slide.title} style="filter: {styleTok.imageFilter}" class="w-full h-24 object-cover" onerror={(e) => ((e.currentTarget as HTMLImageElement).style.display = 'none')} />
 											{:else}
 												<div class="w-full h-24 bg-slate-100 flex items-center justify-center text-slate-400">
 													<ImageIcon class="w-5 h-5" />
@@ -236,10 +237,11 @@
 						<div class="relative overflow-hidden rounded-2xl shadow-md {device === 'desktop' ? 'h-56' : device === 'tablet' ? 'h-48' : 'h-40'} w-full bg-slate-800">
 							{#if mediaUrl.trim()}
 								<img
-									src={mediaUrl}
+									src={resolveMediaUrl(mediaUrl)}
 									alt={headline || displayMerchant}
 									style="filter: {styleTok.imageFilter}"
 									class="w-full h-full object-cover"
+									onerror={(e) => ((e.currentTarget as HTMLImageElement).style.display = 'none')}
 								/>
 							{:else}
 								<div class="w-full h-full flex flex-col items-center justify-center text-slate-400 gap-1.5 bg-slate-900">
@@ -270,7 +272,7 @@
 										{/if}
 										<div class="flex items-center gap-2 mt-1.5">
 											{#if merchantLogo}
-												<img src={merchantLogo} alt="" class="w-5 h-5 rounded-full border border-white/40 object-cover" />
+												<img src={resolveMediaUrl(merchantLogo)} alt="" class="w-5 h-5 rounded-full border border-white/40 object-cover" onerror={(e) => ((e.currentTarget as HTMLImageElement).style.display = 'none')} />
 											{/if}
 											<span class="text-white/95 text-xs font-semibold truncate">{displayMerchant}</span>
 										</div>
@@ -291,7 +293,7 @@
 							{#if format !== 'text_banner'}
 								<div class="relative h-28 w-full overflow-hidden bg-slate-100">
 									{#if mediaUrl.trim()}
-										<img src={mediaUrl} alt={displayMerchant} style="filter: {styleTok.imageFilter}" class="w-full h-full object-cover" />
+										<img src={resolveMediaUrl(mediaUrl)} alt={displayMerchant} style="filter: {styleTok.imageFilter}" class="w-full h-full object-cover" onerror={(e) => ((e.currentTarget as HTMLImageElement).style.display = 'none')} />
 									{:else}
 										<div class="w-full h-full flex items-center justify-center text-slate-400">
 											<ImageIcon class="w-6 h-6 opacity-60" />
@@ -305,7 +307,7 @@
 							<div class="p-3 space-y-1.5">
 								<div class="flex items-center gap-2">
 									{#if merchantLogo}
-										<img src={merchantLogo} alt="" class="w-6 h-6 rounded-full border border-slate-200 object-cover" />
+										<img src={resolveMediaUrl(merchantLogo)} alt="" class="w-6 h-6 rounded-full border border-slate-200 object-cover" onerror={(e) => ((e.currentTarget as HTMLImageElement).style.display = 'none')} />
 									{/if}
 									<h4 class="text-sm font-bold text-slate-900 truncate">{displayMerchant}</h4>
 								</div>
@@ -336,7 +338,7 @@
 						{#if format !== 'text_banner'}
 							<div class="{device === 'mobile' ? 'w-full h-32' : 'w-32 h-24 shrink-0'} rounded-xl overflow-hidden bg-slate-100 relative">
 								{#if mediaUrl.trim()}
-									<img src={mediaUrl} alt={headline || displayMerchant} style="filter: {styleTok.imageFilter}" class="w-full h-full object-cover" />
+									<img src={resolveMediaUrl(mediaUrl)} alt={headline || displayMerchant} style="filter: {styleTok.imageFilter}" class="w-full h-full object-cover" onerror={(e) => ((e.currentTarget as HTMLImageElement).style.display = 'none')} />
 								{:else}
 									<div class="w-full h-full flex items-center justify-center text-slate-400">
 										<ImageIcon class="w-6 h-6 opacity-60" />

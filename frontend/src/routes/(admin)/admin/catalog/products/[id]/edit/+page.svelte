@@ -7,6 +7,7 @@
 	import { country } from '$lib/stores/country.svelte';
 	import SpiceLevelBadge from '$lib/components/shared/SpiceLevelBadge.svelte';
 	import ModifierGroupEditor, { type ModifierGroup } from '$lib/components/shared/ModifierGroupEditor.svelte';
+	import CategoryTreePicker from '$lib/components/shared/CategoryTreePicker.svelte';
 	import AiCatalogAssistButton from '$lib/components/shared/AiCatalogAssistButton.svelte';
 	import ProductPricingSection from '$lib/components/shared/ProductPricingSection.svelte';
 	import { formatCurrency } from '$lib/utils/formatters';
@@ -182,6 +183,7 @@
 	let refiningAI = $state(false);
 	let merchantId = $state('');
 	let categoryId = $state('');
+	let selectedCategoryIds = $state<string[]>([]);
 	let description = $state('');
 	let descriptionBn = $state('');
 	let imageUrls = $state<string[]>([]);
@@ -194,6 +196,8 @@
 	let discountReason = $state('');
 	let costPrice = $state<number>(0);
 	let sku = $state('');
+	let barcode = $state('');
+	let brand = $state('');
 	let stockQuantity = $state<number>(50);
 	let trackStock = $state(false);
 	let isAvailable = $state(true);
@@ -358,6 +362,12 @@
 				unitValue = p.unit_value ?? 0;
 				merchantId = p.merchant_id || stores[0]?.id || '';
 				categoryId = p.category_id || '';
+				const rawCatIds = (p as { category_ids?: string[] }).category_ids;
+				selectedCategoryIds = Array.isArray(rawCatIds) && rawCatIds.length > 0
+					? [...rawCatIds]
+					: p.category_id
+						? [p.category_id]
+						: [];
 				description = p.description || '';
 				descriptionBn = p.description_bn || '';
 				imageUrls = Array.isArray(p.image_urls) ? [...p.image_urls] : [];
@@ -367,6 +377,8 @@
 				discountReason = p.discount_reason || '';
 				costPrice = p.cost_price ? Number((p.cost_price / 100).toFixed(2)) : 0;
 				sku = p.sku || '';
+				barcode = (p as { barcode?: string }).barcode || '';
+				brand = (p as { brand?: string }).brand || '';
 				stockQuantity = p.stock_quantity ?? 50;
 				trackStock = Boolean(p.track_stock);
 				isAvailable = Boolean(p.is_available);
@@ -517,6 +529,7 @@
 			const payload = {
 				merchant_id: merchantId,
 				category_id: categoryId || null,
+				category_ids: selectedCategoryIds,
 				name: name.trim(),
 				name_bn: nameBn.trim(),
 				short_name: shortName.trim(),
@@ -535,6 +548,8 @@
 				discount_reason: discountReason.trim(),
 				cost_price: Number(costPrice) || 0,
 				sku: sku.trim(),
+				barcode: barcode.trim(),
+				brand: brand.trim(),
 				stock_quantity: Number(stockQuantity) || 0,
 				track_stock: trackStock,
 				is_available: isAvailable,
@@ -908,6 +923,14 @@
 								<Input id="p-sku" bind:value={sku} />
 							</div>
 							<div>
+								<label class="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300" for="p-barcode">Barcode (EAN/UPC)</label>
+								<Input id="p-barcode" bind:value={barcode} placeholder="8941100..." class="font-mono" />
+							</div>
+							<div>
+								<label class="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300" for="p-brand">Brand</label>
+								<Input id="p-brand" bind:value={brand} placeholder="Brand name" />
+							</div>
+							<div>
 								<label class="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300" for="p-prep">
 									Prep (min)
 								</label>
@@ -1015,18 +1038,14 @@
 						</div>
 
 						<div>
-							<span class="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">Category (with sub-levels)</span>
-							<Select.Root type="single" bind:value={categoryId}>
-								<Select.Trigger class="w-full">
-									{categoryOptions.find((c) => c.id === categoryId)?.label ?? 'Uncategorized'}
-								</Select.Trigger>
-								<Select.Content>
-									<Select.Item value="" label="Uncategorized">Uncategorized</Select.Item>
-									{#each categoryOptions as c}
-										<Select.Item value={c.id} label={c.label}>{c.label}</Select.Item>
-									{/each}
-								</Select.Content>
-							</Select.Root>
+							<span class="mb-1.5 block text-xs font-medium text-slate-700 dark:text-slate-300">
+								Categories (Parent → Child → Sub-Child)
+							</span>
+							<CategoryTreePicker
+								categories={categories.filter((c) => !c.merchant_id || c.merchant_id === merchantId)}
+								bind:primaryId={categoryId}
+								bind:selectedIds={selectedCategoryIds}
+							/>
 						</div>
 
 						<div class="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800">

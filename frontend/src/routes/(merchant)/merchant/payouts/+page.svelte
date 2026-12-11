@@ -157,7 +157,7 @@
 			}
 			return {
 				tone: 'ok',
-				text: `Processing fee: ${estimatedFeePaisa > 0 ? formatMoney(estimatedFeePaisa) : '৳0'} • Net receivable: ${formatMoney(estimatedNetPaisa)}`
+				text: `Processing fee: ${formatMoney(estimatedFeePaisa > 0 ? estimatedFeePaisa : 0)} • Net receivable: ${formatMoney(estimatedNetPaisa)}`
 			};
 		}
 	);

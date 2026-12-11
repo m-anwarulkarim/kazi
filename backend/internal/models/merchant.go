@@ -200,6 +200,8 @@ type Product struct {
 	SpiceLevel      *string    `gorm:"size:20" json:"spice_level,omitempty"`
 	UnitID          *uuid.UUID `gorm:"type:uuid" json:"unit_id,omitempty"`
 	SKU             *string    `gorm:"size:100" json:"sku,omitempty"`
+	Barcode         *string    `gorm:"size:64;column:barcode" json:"barcode,omitempty"`
+	Brand           *string    `gorm:"size:120;column:brand" json:"brand,omitempty"`
 	Price           int64      `gorm:"not null" json:"price"`
 	CompareAtPrice  *int64     `json:"compare_at_price,omitempty"`
 	DiscountReason  *string    `gorm:"size:120" json:"discount_reason,omitempty"`

@@ -4,6 +4,7 @@
 	import { mediaUrl } from '$lib/utils/media-url';
 	import { PLACEHOLDER_IMG } from '$lib/utils/placeholder';
 	import { getAdStyleToken, resolveAdHref, resolveAdCtaText } from './ad-styles';
+	import { observeViewability, trackAdClick } from './ad-attribution';
 	import { Star, Megaphone, ChevronRight } from 'lucide-svelte';
 
 	interface SponsoredAd {
@@ -53,18 +54,8 @@
 	}
 
 	function handleClick(ad: SponsoredAd) {
-		api.post(`/ads/${ad.id}/event`, {
-			event_type: 'click',
-			placement: 'featured_section',
-			ad_set_id: ad.ad_set_id,
-			ad_id: ad.ad_id
-		}).catch(() => {});
+		trackAdClick(ad, 'featured_section');
 	}
-
-	// Track impressions on mount
-	$effect(() => {
-		featuredAds.forEach(trackImpression);
-	});
 </script>
 
 {#if featuredAds.length > 0}
@@ -84,6 +75,7 @@
 			{#each featuredAds as ad (ad.id)}
 				{@const st = getAdStyleToken(ad.style_preset)}
 				<a
+					use:observeViewability={() => trackImpression(ad)}
 					href={resolveAdHref(ad)}
 					class="flex-shrink-0 w-56 group"
 					onclick={() => handleClick(ad)}
@@ -130,7 +122,7 @@
 								<div class="flex items-center gap-1">
 									<Star class="w-3.5 h-3.5 text-amber-500 fill-amber-500" />
 									<span class="text-xs font-medium text-slate-700 dark:text-slate-300">
-										{ad.rating_avg.toFixed(1)}
+										{Number(ad.rating_avg || 0).toFixed(1)}
 									</span>
 									{#if ad.rating_count > 0}
 										<span class="text-[10px] text-slate-400">({ad.rating_count})</span>

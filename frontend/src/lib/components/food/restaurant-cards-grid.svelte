@@ -2,11 +2,14 @@
   import { sectionSize } from "$lib/utils/section-size.svelte";
   import ProductImage from "$lib/components/food/product-image.svelte";
   import { api } from "$lib/api";
+  import { resolveAdHref } from "$lib/components/ads/ad-styles";
+  import { observeViewability, trackAdClick } from "$lib/components/ads/ad-attribution";
   import { mediaUrl } from "$lib/utils/media-url";
   import { PLACEHOLDER_IMG } from "$lib/utils/placeholder";
   import { t, formatNumber, i18n } from "$lib/i18n/index.svelte.js";
   import { getDeliveryEstimate } from "$lib/utils/delivery-eta";
   import { userLocation } from "$lib/stores/location.svelte";
+  import { country } from "$lib/stores/country.svelte";
   import { Card, CardContent } from "$lib/components/ui/card/index.js";
   import { Badge } from "$lib/components/ui/badge/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
@@ -21,6 +24,7 @@
     ArrowRight,
     Heart,
     Megaphone,
+    Truck,
   } from "lucide-svelte";
 
   interface SponsoredAd {
@@ -74,9 +78,36 @@
   let pages = $state(1);
   let activeFilterSlugs = $state<string[]>([]);
   let activeFilterItems = $state<CatalogFilterItem[]>([]);
+  let filterOpenNow = $state(false);
+  let filterFreeDelivery = $state(false);
+  let filterTopRated = $state(false);
+  let hasActiveGridFilters = $derived(
+    activeFilterSlugs.length > 0 || filterOpenNow || filterFreeDelivery || filterTopRated
+  );
+
+  function resetLocalFilters() {
+    activeFilterSlugs = [];
+    activeFilterItems = [];
+    filterOpenNow = false;
+    filterFreeDelivery = false;
+    filterTopRated = false;
+  }
 
   let filteredGridRestaurants = $derived.by(() => {
     let list = [...restaurants];
+    if (filterOpenNow) {
+      list = list.filter((r) => r.is_open !== false && !r.is_paused);
+    }
+    if (filterFreeDelivery) {
+      list = list.filter(
+        (r) =>
+          r.delivery_fee === 0 ||
+          (r.free_delivery_radius != null && Number(r.free_delivery_radius) > 0)
+      );
+    }
+    if (filterTopRated) {
+      list = list.filter((r) => (Number(r.rating_avg) || 0) >= 4);
+    }
     if (activeFilterItems.length > 0) {
       const dietaryTags = activeFilterItems
         .filter((f) => f.filter_type === "dietary" || f.filter_type === "attribute")
@@ -107,39 +138,51 @@
     return list;
   });
 
-  // Positions (0-indexed) where sponsored cards are injected
-  const SPONSORED_POSITIONS = [2, 6];
+  // Boost sponsored stores cleanly to top slots (0-indexed), working even when <3 organic results exist
+  const SPONSORED_POSITIONS = [0, 3];
 
-  // Track which sponsored ads have been impression-tracked
+  // Track which sponsored ads have been impression-tracked (via IntersectionObserver ≥50% visibility)
   let trackedImpressions = new Set<string>();
 
   function trackSponsoredImpression(ad: SponsoredAd) {
     if (trackedImpressions.has(ad.id)) return;
     trackedImpressions.add(ad.id);
-    api.post(`/ads/${ad.id}/event`, { type: 'impression', placement: 'sponsored_search' }).catch(() => {});
+    api.post(`/ads/${ad.id}/event`, {
+      event_type: 'impression',
+      placement: 'sponsored_search',
+      ad_set_id: (ad as { ad_set_id?: string }).ad_set_id,
+      ad_id: (ad as { ad_id?: string }).ad_id
+    }).catch(() => {});
   }
 
   function trackSponsoredClick(ad: SponsoredAd) {
-    api.post(`/ads/${ad.id}/event`, { type: 'click', placement: 'sponsored_search' }).catch(() => {});
+    trackAdClick(ad as { id: string; ad_set_id?: string; ad_id?: string; merchant_id?: string }, 'sponsored_search');
   }
 
-  // Build merged grid items: restaurants + sponsored ads at specific positions
+  // Build merged grid items: boost sponsored cards to top positions and deduplicate organic duplicates
   let mergedItems = $derived.by(() => {
     const source = filteredGridRestaurants;
     if (!sponsoredListings || sponsoredListings.length === 0) {
       return source.map(r => ({ type: 'restaurant' as const, data: r }));
     }
+    const boostedMerchantIds = new Set(
+      sponsoredListings.slice(0, SPONSORED_POSITIONS.length).map((a) => a.merchant_id).filter(Boolean)
+    );
+    const dedupedOrganic = source.filter((r) => !boostedMerchantIds.has(r.id));
     const items: Array<{ type: 'restaurant'; data: any } | { type: 'sponsored'; data: SponsoredAd }> = [];
     let sponsoredIdx = 0;
     let restaurantIdx = 0;
     let pos = 0;
-    while (restaurantIdx < source.length) {
+    while (restaurantIdx < dedupedOrganic.length || sponsoredIdx < Math.min(sponsoredListings.length, SPONSORED_POSITIONS.length)) {
       if (SPONSORED_POSITIONS.includes(pos) && sponsoredIdx < sponsoredListings.length) {
         items.push({ type: 'sponsored', data: sponsoredListings[sponsoredIdx] });
         sponsoredIdx++;
-      } else {
-        items.push({ type: 'restaurant', data: source[restaurantIdx] });
+      } else if (restaurantIdx < dedupedOrganic.length) {
+        items.push({ type: 'restaurant', data: dedupedOrganic[restaurantIdx] });
         restaurantIdx++;
+      } else if (sponsoredIdx < sponsoredListings.length) {
+        items.push({ type: 'sponsored', data: sponsoredListings[sponsoredIdx] });
+        sponsoredIdx++;
       }
       pos++;
     }
@@ -189,6 +232,43 @@
     {/if}
   </div>
 
+  <!-- Quick-Filter Chips -->
+  <div class="flex flex-wrap items-center gap-2">
+    <button
+      type="button"
+      onclick={() => (filterOpenNow = !filterOpenNow)}
+      aria-pressed={filterOpenNow}
+      class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer border {filterOpenNow
+        ? 'bg-[#00EB79] text-[#04110D] border-[#00EB79] shadow-xs'
+        : 'bg-white dark:bg-white/[0.04] border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300 hover:border-[#00EB79]/60'}"
+    >
+      <Clock class="w-3.5 h-3.5" />
+      <span>Open Now</span>
+    </button>
+    <button
+      type="button"
+      onclick={() => (filterFreeDelivery = !filterFreeDelivery)}
+      aria-pressed={filterFreeDelivery}
+      class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer border {filterFreeDelivery
+        ? 'bg-[#00EB79] text-[#04110D] border-[#00EB79] shadow-xs'
+        : 'bg-white dark:bg-white/[0.04] border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300 hover:border-[#00EB79]/60'}"
+    >
+      <Truck class="w-3.5 h-3.5" />
+      <span>Free Delivery</span>
+    </button>
+    <button
+      type="button"
+      onclick={() => (filterTopRated = !filterTopRated)}
+      aria-pressed={filterTopRated}
+      class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer border {filterTopRated
+        ? 'bg-[#00EB79] text-[#04110D] border-[#00EB79] shadow-xs'
+        : 'bg-white dark:bg-white/[0.04] border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300 hover:border-[#00EB79]/60'}"
+    >
+      <Star class="w-3.5 h-3.5 {filterTopRated ? 'fill-[#04110D]' : 'text-amber-500'}" />
+      <span>4.0+ Rated</span>
+    </button>
+  </div>
+
   {#if loading && restaurants.length === 0}
     <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
       {#each [1, 2, 3] as _}
@@ -222,19 +302,41 @@
       </p>
       <div class="flex flex-wrap items-center justify-center gap-2 pt-1">
         <Button
-          onclick={onResetFilters}
+          onclick={() => {
+            resetLocalFilters();
+            onResetFilters();
+          }}
           variant="outline"
           class="rounded-xl text-xs font-bold border-slate-300 dark:border-white/20 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/10"
         >
           {t("reset_all_filters")}
         </Button>
         <Button
-          onclick={() => userLocation.setLocation('Domar, Nilphamari', 26.1227, 88.7575, 'Domar')}
+          onclick={() => {
+            const c = country.current;
+            userLocation.setLocation(c.name, c.default_lat, c.default_lng, c.name);
+          }}
           class="bg-[#00EB79] hover:bg-[#00D16B] text-[#04110D] rounded-xl text-xs font-bold shadow-md shadow-[#00EB79]/20"
         >
-          {t('ui_view_domar_stores_live')}
+          <MapPin class="w-3.5 h-3.5 mr-1.5" />
+          Use {country.current.name} default
         </Button>
       </div>
+    </div>
+  {:else if filteredGridRestaurants.length === 0 && hasActiveGridFilters}
+    <div
+      class="bg-white dark:bg-white/[0.04] backdrop-blur-xl rounded-3xl border border-dashed border-slate-200 dark:border-white/[0.08] p-8 text-center space-y-3 max-w-xl mx-auto"
+    >
+      <Store class="w-10 h-10 text-slate-400 dark:text-slate-600 mx-auto" />
+      <h3 class="font-bold text-slate-700 dark:text-slate-300 text-sm">
+        No {isMartMode ? "stores" : "restaurants"} match your selected filters.
+      </h3>
+      <Button
+        onclick={resetLocalFilters}
+        class="bg-[#00EB79] hover:bg-[#00D16B] text-[#04110D] rounded-xl text-xs font-bold cursor-pointer"
+      >
+        {t("reset_all_filters")}
+      </Button>
     </div>
   {:else}
     {#if (restaurants[0]?.distance_km ?? 0) > 30}
@@ -263,20 +365,21 @@
         {#if item.type === 'sponsored'}
           {@const ad = item.data}
           <!-- Sponsored Search Ad Card -->
+          <div use:observeViewability={() => trackSponsoredImpression(ad)} class="h-full">
           <Card
-            class="rounded-3xl border border-amber-300/40 dark:border-amber-500/20 shadow-xs hover:shadow-lg dark:shadow-none dark:hover:shadow-[0_0_30px_rgba(245,158,11,0.1)] transition-all overflow-hidden flex flex-col justify-between group bg-amber-50/30 dark:bg-amber-950/10 dark:backdrop-blur-xl hover:border-amber-400/60"
+            class="h-full rounded-3xl border border-amber-300/40 dark:border-amber-500/20 shadow-xs hover:shadow-lg dark:shadow-none dark:hover:shadow-[0_0_30px_rgba(245,158,11,0.1)] transition-all overflow-hidden flex flex-col justify-between group bg-amber-50/30 dark:bg-amber-950/10 dark:backdrop-blur-xl hover:border-amber-400/60"
           >
             <div>
               <a
-                href="/restaurants/{ad.merchant_slug || ad.merchant_id}"
+                href={resolveAdHref(ad)}
                 class="block relative h-44 w-full bg-white/[0.02] overflow-hidden cursor-pointer group/img"
                 onclick={() => trackSponsoredClick(ad)}
               >
                 <img
-                  src={ad.banner_url || ad.media_url || PLACEHOLDER_IMG}
+                  src={mediaUrl(ad.media_url || ad.banner_url) || PLACEHOLDER_IMG}
                   alt={ad.merchant_name}
                   class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105 pointer-events-none"
-                  onload={() => trackSponsoredImpression(ad)}
+                  onerror={(e) => ((e.currentTarget as HTMLImageElement).src = PLACEHOLDER_IMG)}
                 />
                 <div class="absolute inset-0 bg-gradient-to-t from-[#0a0a1a]/80 via-transparent to-transparent pointer-events-none"></div>
 
@@ -294,14 +397,15 @@
                   <div class="flex items-center gap-2.5">
                     {#if ad.logo_url}
                       <img
-                        src={ad.logo_url}
+                        src={mediaUrl(ad.logo_url)}
                         alt={ad.merchant_name}
                         class="w-9 h-9 rounded-xl object-cover border border-slate-200 dark:border-white/10 shrink-0"
+                        onerror={(e) => ((e.currentTarget as HTMLImageElement).style.display = 'none')}
                       />
                     {/if}
                     <div>
                       <a
-                        href="/restaurants/{ad.merchant_slug || ad.merchant_id}"
+                        href={resolveAdHref(ad)}
                         class="hover:underline block"
                         onclick={() => trackSponsoredClick(ad)}
                       >
@@ -332,7 +436,7 @@
                 {t('ad')}
               </Badge>
               <a
-                href="/restaurants/{ad.merchant_slug || ad.merchant_id}"
+                href={resolveAdHref(ad)}
                 onclick={() => trackSponsoredClick(ad)}
                 class="inline-flex items-center gap-1.5 text-xs font-black text-amber-600 dark:text-amber-400 hover:text-amber-700 dark:hover:text-amber-300 transition-colors cursor-pointer"
               >
@@ -341,6 +445,7 @@
               </a>
             </div>
           </Card>
+          </div>
         {:else}
         {@const r = item.data}
         {@const restEta = getDeliveryEstimate({

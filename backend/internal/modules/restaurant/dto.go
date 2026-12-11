@@ -183,6 +183,8 @@ type CreateProductRequest struct {
 	DiscountReason string     `json:"discount_reason,omitempty" validate:"max=120"`
 	CostPrice      float64    `json:"cost_price,omitempty"`
 	SKU            string     `json:"sku,omitempty"`
+	Barcode        string     `json:"barcode,omitempty" validate:"omitempty,max=64"`
+	Brand          string     `json:"brand,omitempty" validate:"omitempty,max=120"`
 	StockQty       int        `json:"stock_quantity,omitempty"`
 	PrepTimeMin    int        `json:"prep_time_min,omitempty"`
 	TrackStock     bool       `json:"track_stock,omitempty"`
@@ -218,6 +220,9 @@ type UpdateProductRequest struct {
 	Price          *float64   `json:"price,omitempty"`
 	CompareAt      *float64   `json:"compare_at_price,omitempty"`
 	CostPrice      *float64   `json:"cost_price,omitempty"`
+	SKU            *string    `json:"sku,omitempty" validate:"omitempty,max=100"`
+	Barcode        *string    `json:"barcode,omitempty" validate:"omitempty,max=64"`
+	Brand          *string    `json:"brand,omitempty" validate:"omitempty,max=120"`
 	DiscountReason *string    `json:"discount_reason,omitempty" validate:"omitempty,max=120"`
 	PrepTimeMin    *int       `json:"prep_time_min,omitempty"`
 	StockQty       *int       `json:"stock_quantity,omitempty"`

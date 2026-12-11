@@ -5,6 +5,7 @@
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { toast } from 'svelte-sonner';
 	import { i18n, formatNumber, t} from '$lib/i18n/index.svelte.js';
+	import { country } from '$lib/stores/country.svelte';
 	import {
 		BarChart3,
 		TrendingUp,
@@ -72,13 +73,21 @@
 	let peakHours = $state<PeakHour[]>([]);
 	let chartDays = $state(30);
 
+	function minorFactor(): number {
+		return country.current.config?.minor_units_per_major ?? 100;
+	}
+
+	function activeCurrency(): string {
+		return (country.currencyCode || i18n.currency || 'USD').toUpperCase();
+	}
+
 	function paisa(amount?: number | null): string {
-		const bdt = Math.round(Number(amount || 0) / 100);
-		return '৳' + formatNumber(bdt);
+		const major = Number(amount || 0) / minorFactor();
+		return i18n.formatPrice(major, activeCurrency());
 	}
 
 	function paisaNumber(amount?: number | null): string {
-		return (Number(amount || 0) / 100).toFixed(2);
+		return (Number(amount || 0) / minorFactor()).toFixed(2);
 	}
 
 	function fmtPct(val?: number | null): string {
@@ -125,24 +134,25 @@
 
 		const rows: string[][] = [];
 		const todayStr = new Date().toISOString().slice(0, 10);
+		const cur = activeCurrency();
 
 		rows.push(['KAZI Merchant Analytics Report', `Period: Last ${chartDays} days`, `Exported: ${todayStr}`]);
 		rows.push([]);
 		rows.push(['=== KPI SUMMARY ===']);
 		rows.push(['Metric', 'Value']);
 		rows.push(['Today Delivered Orders', String(summary.today_orders)]);
-		rows.push(['Today Revenue (BDT)', paisaNumber(summary.today_revenue)]);
+		rows.push([`Today Revenue (${cur})`, paisaNumber(summary.today_revenue)]);
 		rows.push([`Last ${chartDays} Days Orders`, String(summary.period_orders)]);
-		rows.push([`Last ${chartDays} Days Revenue (BDT)`, paisaNumber(summary.period_revenue)]);
-		rows.push([`Last ${chartDays} Days Avg Order (BDT)`, paisaNumber(summary.period_avg_order)]);
+		rows.push([`Last ${chartDays} Days Revenue (${cur})`, paisaNumber(summary.period_revenue)]);
+		rows.push([`Last ${chartDays} Days Avg Order (${cur})`, paisaNumber(summary.period_avg_order)]);
 		rows.push([`Last ${chartDays} Days Cancelled`, String(summary.period_cancelled)]);
 		rows.push(['This Week Orders', String(summary.week_orders)]);
-		rows.push(['This Week Revenue (BDT)', paisaNumber(summary.week_revenue)]);
+		rows.push([`This Week Revenue (${cur})`, paisaNumber(summary.week_revenue)]);
 		rows.push(['This Month Orders', String(summary.month_orders)]);
-		rows.push(['This Month Revenue (BDT)', paisaNumber(summary.month_revenue)]);
+		rows.push([`This Month Revenue (${cur})`, paisaNumber(summary.month_revenue)]);
 		rows.push(['Lifetime Delivered Orders', String(summary.total_orders)]);
-		rows.push(['Lifetime Revenue (BDT)', paisaNumber(summary.total_revenue)]);
-		rows.push(['Avg Order Value (BDT)', paisaNumber(summary.overall_avg_order || summary.today_avg_order)]);
+		rows.push([`Lifetime Revenue (${cur})`, paisaNumber(summary.total_revenue)]);
+		rows.push([`Avg Order Value (${cur})`, paisaNumber(summary.overall_avg_order || summary.today_avg_order)]);
 		rows.push(['Completion Rate (%)', Number(summary.completion_rate || 0).toFixed(1)]);
 		rows.push(['Cancellation Rate (%)', Number(summary.cancellation_rate || 0).toFixed(1)]);
 		rows.push(['Active Orders', String(summary.active_orders)]);
@@ -153,14 +163,14 @@
 
 		rows.push([]);
 		rows.push(['=== DAILY REVENUE CHART ===']);
-		rows.push(['Date', 'Orders', 'Revenue (BDT)']);
+		rows.push(['Date', 'Orders', `Revenue (${cur})`]);
 		for (const pt of revenueChart) {
 			rows.push([pt.date, String(pt.orders), paisaNumber(pt.revenue)]);
 		}
 
 		rows.push([]);
 		rows.push(['=== TOP SELLING ITEMS ===']);
-		rows.push(['Rank', 'Product Name', 'Quantity Sold', 'Revenue (BDT)']);
+		rows.push(['Rank', 'Product Name', 'Quantity Sold', `Revenue (${cur})`]);
 		topItems.forEach((item, idx) => {
 			rows.push([String(idx + 1), item.product_name, String(item.quantity), paisaNumber(item.revenue)]);
 		});

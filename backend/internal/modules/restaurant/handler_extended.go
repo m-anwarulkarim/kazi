@@ -1023,7 +1023,45 @@ func (h *RestaurantHandler) GetCategoryTree(w http.ResponseWriter, r *http.Reque
 		restoFixFail(w, "GetCategoryTree", err, http.StatusInternalServerError)
 		return
 	}
+	vertical := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("vertical")))
+	if vertical == "" {
+		vertical = strings.ToLower(strings.TrimSpace(r.URL.Query().Get("service_slug")))
+	}
+	if vertical != "" && vertical != "all" {
+		verticalMap := map[uuid.UUID]string{}
+		var rows []struct {
+			ID       uuid.UUID `gorm:"column:id"`
+			Vertical string    `gorm:"column:vertical"`
+		}
+		_ = h.service.GetDB().WithContext(r.Context()).
+			Table("merchant_categories").
+			Select("id, COALESCE(vertical, 'food') AS vertical").
+			Find(&rows).Error
+		for _, row := range rows {
+			verticalMap[row.ID] = strings.ToLower(strings.TrimSpace(row.Vertical))
+		}
+		tree = filterCategoryTreeByVertical(tree, vertical, verticalMap)
+	}
 	response.Success(w, http.StatusOK, "Category tree", tree)
+}
+
+func filterCategoryTreeByVertical(nodes []models.ProductCategory, vertical string, verticalMap map[uuid.UUID]string) []models.ProductCategory {
+	out := make([]models.ProductCategory, 0, len(nodes))
+	for _, n := range nodes {
+		n.Children = filterCategoryTreeByVertical(n.Children, vertical, verticalMap)
+		if n.MasterCategoryID == nil {
+			out = append(out, n)
+			continue
+		}
+		mv := verticalMap[*n.MasterCategoryID]
+		matches := mv == "" || mv == vertical ||
+			(vertical == "grocery" && mv == "grocery_mart") ||
+			(vertical == "mart" && mv == "grocery_mart")
+		if matches || len(n.Children) > 0 {
+			out = append(out, n)
+		}
+	}
+	return out
 }
 
 func (h *RestaurantHandler) CreateMerchantCategory(w http.ResponseWriter, r *http.Request) {

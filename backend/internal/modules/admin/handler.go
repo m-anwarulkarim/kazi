@@ -76,6 +76,7 @@ func (h *AdminHandler) RegisterRoutes(r chi.Router, authMiddleware func(http.Han
 		r.With(h.requirePerm("catalog.delete")).Delete("/catalog/products/{id}", h.DeleteProduct)
 
 		r.With(h.requirePerm("catalog.view")).Get("/catalog/categories", h.GetCategories)
+		r.With(h.requirePerm("catalog.view")).Get("/catalog/categories/tree", h.GetCategoriesTree)
 		r.With(h.requirePerm("catalog.edit")).Put("/catalog/categories/reorder", h.ReorderStoreCategories)
 		r.With(h.requirePerm("catalog.view")).Get("/catalog/categories/{id}", h.GetCategoryByID)
 		r.With(h.requirePerm("catalog.create")).Post("/catalog/categories", h.CreateCategory)

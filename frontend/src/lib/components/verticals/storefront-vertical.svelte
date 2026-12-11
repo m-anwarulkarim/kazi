@@ -32,6 +32,7 @@
 		ArrowRight,
 		Lock,
 		ShieldCheck,
+		Truck,
 		X
 	} from 'lucide-svelte';
 	import SearchField from '$lib/components/shared/search-field.svelte';
@@ -82,6 +83,12 @@
 	let stores = $state<any[]>([]);
 	let activeCatalogFilters = $state<string[]>([]);
 	let activeCatalogFilterItems = $state<CatalogFilterItem[]>([]);
+	let filterOpenNow = $state(false);
+	let filterFreeDelivery = $state(false);
+	let filterTopRated = $state(false);
+	let hasActiveStoreFilters = $derived(
+		activeCatalogFilters.length > 0 || filterOpenNow || filterFreeDelivery || filterTopRated
+	);
 	let loading = $state(true);
 	let loadingProducts = $state(false);
 	let query = $state('');
@@ -187,6 +194,17 @@
 
 	let filteredStores = $derived.by(() => {
 		let out = [...stores];
+		if (filterOpenNow) {
+			out = out.filter((st) => st.is_open !== false && !st.is_paused);
+		}
+		if (filterFreeDelivery) {
+			out = out.filter(
+				(st) => st.delivery_fee === 0 || (st.free_delivery_radius != null && Number(st.free_delivery_radius) > 0)
+			);
+		}
+		if (filterTopRated) {
+			out = out.filter((st) => (Number(st.rating_avg) || 0) >= 4);
+		}
 		if (activeCatalogFilterItems.length > 0) {
 			const tags = activeCatalogFilterItems
 				.filter((f) => f.filter_type === 'dietary' || f.filter_type === 'attribute')
@@ -782,7 +800,43 @@
 					{/if}
 				</div>
 			</div>
-			{#if filteredStores.length === 0 && activeCatalogFilters.length > 0}
+			<!-- Quick-Filter Chips -->
+			<div class="flex flex-wrap items-center gap-2">
+				<button
+					type="button"
+					onclick={() => (filterOpenNow = !filterOpenNow)}
+					aria-pressed={filterOpenNow}
+					class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer border {filterOpenNow
+						? 'bg-[#00EB79] text-[#04110D] border-[#00EB79] shadow-xs'
+						: 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-[#00EB79]/60'}"
+				>
+					<Clock class="w-3.5 h-3.5" />
+					<span>Open Now</span>
+				</button>
+				<button
+					type="button"
+					onclick={() => (filterFreeDelivery = !filterFreeDelivery)}
+					aria-pressed={filterFreeDelivery}
+					class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer border {filterFreeDelivery
+						? 'bg-[#00EB79] text-[#04110D] border-[#00EB79] shadow-xs'
+						: 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-[#00EB79]/60'}"
+				>
+					<Truck class="w-3.5 h-3.5" />
+					<span>Free Delivery</span>
+				</button>
+				<button
+					type="button"
+					onclick={() => (filterTopRated = !filterTopRated)}
+					aria-pressed={filterTopRated}
+					class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer border {filterTopRated
+						? 'bg-[#00EB79] text-[#04110D] border-[#00EB79] shadow-xs'
+						: 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-[#00EB79]/60'}"
+				>
+					<Star class="w-3.5 h-3.5 {filterTopRated ? 'fill-[#04110D]' : 'text-amber-500'}" />
+					<span>4.0+ Rated</span>
+				</button>
+			</div>
+			{#if filteredStores.length === 0 && hasActiveStoreFilters}
 				<div class="rounded-2xl border border-dashed border-slate-200 dark:border-white/10 bg-white/60 dark:bg-white/[0.02] p-6 text-center space-y-2">
 					<p class="text-sm font-bold text-slate-700 dark:text-slate-200">
 						No stores match your selected filters.
@@ -792,6 +846,9 @@
 						onclick={() => {
 							activeCatalogFilters = [];
 							activeCatalogFilterItems = [];
+							filterOpenNow = false;
+							filterFreeDelivery = false;
+							filterTopRated = false;
 						}}
 						class="px-3.5 py-1.5 rounded-xl bg-[#00EB79] text-[#04110D] text-xs font-black cursor-pointer"
 					>

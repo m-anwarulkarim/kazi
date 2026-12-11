@@ -111,6 +111,147 @@ func (g *GeminiProvider) Chat(ctx context.Context, req ChatRequest) (*ChatRespon
 	}, nil
 }
 
+func mapSchemaType(t string) genai.Type {
+	switch t {
+	case "number":
+		return genai.TypeNumber
+	case "integer":
+		return genai.TypeInteger
+	case "boolean":
+		return genai.TypeBoolean
+	case "array":
+		return genai.TypeArray
+	case "object":
+		return genai.TypeObject
+	default:
+		return genai.TypeString
+	}
+}
+
+// ChatWithTools executes a native Gemini function-calling turn using google.golang.org/genai.
+func (g *GeminiProvider) ChatWithTools(ctx context.Context, req ToolChatRequest) (*ToolChatResponse, error) {
+	if !g.IsAvailable() {
+		return nil, errors.New("gemini provider is not available")
+	}
+
+	contents := make([]*genai.Content, 0, len(req.Turns))
+	for _, turn := range req.Turns {
+		switch turn.Role {
+		case "model", "assistant":
+			parts := make([]*genai.Part, 0, len(turn.ToolCalls)+1)
+			if turn.Text != "" {
+				parts = append(parts, genai.NewPartFromText(turn.Text))
+			}
+			for _, tc := range turn.ToolCalls {
+				args := tc.Args
+				if args == nil {
+					args = map[string]any{}
+				}
+				parts = append(parts, genai.NewPartFromFunctionCall(tc.Name, args))
+			}
+			if len(parts) > 0 {
+				contents = append(contents, &genai.Content{Role: genai.RoleModel, Parts: parts})
+			}
+		case "tool":
+			res := turn.ToolResult
+			if res == nil {
+				res = map[string]any{}
+			}
+			contents = append(contents, &genai.Content{
+				Role:  genai.RoleUser,
+				Parts: []*genai.Part{genai.NewPartFromFunctionResponse(turn.ToolName, res)},
+			})
+		default:
+			if turn.Text != "" {
+				contents = append(contents, genai.NewContentFromText(turn.Text, genai.RoleUser))
+			}
+		}
+	}
+
+	if len(contents) == 0 {
+		return nil, errors.New("tool chat request has no turns")
+	}
+
+	config := &genai.GenerateContentConfig{}
+	if req.SystemPrompt != "" {
+		config.SystemInstruction = genai.NewContentFromText(req.SystemPrompt, "")
+	}
+	if req.MaxTokens > 0 {
+		config.MaxOutputTokens = int32(req.MaxTokens)
+	} else {
+		config.MaxOutputTokens = 2048
+	}
+	if req.Temperature > 0 {
+		config.Temperature = genai.Ptr(float32(req.Temperature))
+	}
+
+	if len(req.Tools) > 0 {
+		decls := make([]*genai.FunctionDeclaration, 0, len(req.Tools))
+		for _, td := range req.Tools {
+			props := make(map[string]*genai.Schema, len(td.Properties))
+			for k, p := range td.Properties {
+				s := &genai.Schema{
+					Type:        mapSchemaType(p.Type),
+					Description: p.Description,
+					Enum:        p.Enum,
+				}
+				if p.Type == "array" {
+					itemType := p.ItemType
+					if itemType == "" {
+						itemType = "string"
+					}
+					s.Items = &genai.Schema{Type: mapSchemaType(itemType)}
+				}
+				props[k] = s
+			}
+			decls = append(decls, &genai.FunctionDeclaration{
+				Name:        td.Name,
+				Description: td.Description,
+				Parameters: &genai.Schema{
+					Type:       genai.TypeObject,
+					Properties: props,
+					Required:   td.Required,
+				},
+			})
+		}
+		config.Tools = []*genai.Tool{{FunctionDeclarations: decls}}
+	}
+
+	resp, err := g.client.Models.GenerateContent(ctx, g.model, contents, config)
+	if err != nil && g.model != DefaultGeminiModel {
+		resp, err = g.client.Models.GenerateContent(ctx, DefaultGeminiModel, contents, config)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("gemini tool generate content failed: %w", err)
+	}
+
+	out := &ToolChatResponse{
+		Content: resp.Text(),
+		Model:   g.model,
+	}
+	if resp.UsageMetadata != nil {
+		out.TokensUsed = TokenUsage{
+			PromptTokens:     int(resp.UsageMetadata.PromptTokenCount),
+			CompletionTokens: int(resp.UsageMetadata.CandidatesTokenCount),
+			TotalTokens:      int(resp.UsageMetadata.TotalTokenCount),
+		}
+	}
+	for _, fc := range resp.FunctionCalls() {
+		if fc == nil || fc.Name == "" {
+			continue
+		}
+		args := fc.Args
+		if args == nil {
+			args = map[string]any{}
+		}
+		out.ToolCalls = append(out.ToolCalls, ToolCall{
+			Name: fc.Name,
+			Args: args,
+		})
+	}
+	return out, nil
+}
+
 func (g *GeminiProvider) Translate(ctx context.Context, text, sourceLang, targetLang string) (string, error) {
 	systemPrompt := fmt.Sprintf(
 		"You are a professional translator for the KAZI SuperApp delivery platform. Translate the given text accurately from %s to %s. Preserve food item names, currency symbols, and tone. Output ONLY the translated text without commentary.",

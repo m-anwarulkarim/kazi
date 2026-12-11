@@ -1,4 +1,5 @@
-import { formatNumber, t} from '$lib/i18n/index.svelte.js';
+import { i18n, formatNumber, t} from '$lib/i18n/index.svelte.js';
+import { country } from '$lib/stores/country.svelte';
 import { Percent, Tag, Gift, Truck } from 'lucide-svelte';
 
 export type PromoType = 'percentage' | 'flat' | 'bogo' | 'free_delivery';
@@ -9,8 +10,8 @@ export interface Promotion {
 	title: string;
 	promo_type: PromoType;
 	discount_value: number;
-	min_order: number; // in paisa (divide by 100 for BDT)
-	max_discount: number | null; // in paisa
+	min_order: number; // in minor units
+	max_discount: number | null; // in minor units
 	usage_limit: number | null;
 	used_count: number;
 	applies_to: string;
@@ -111,7 +112,8 @@ export function defaultPromoForm(): PromoFormState {
 }
 
 export function formatTaka(paisa: number): string {
-	return '৳' + formatNumber(Math.round(paisa / 100));
+	const minorFactor = country.current.config?.minor_units_per_major ?? 100;
+	return i18n.formatPrice(paisa / minorFactor, country.currencyCode);
 }
 
 export function getPromoTypeConfig(type: string) {
@@ -123,7 +125,7 @@ export function getDiscountBadgeText(type: PromoType, value: number, isBn: boole
 		case 'percentage':
 			return `${formatNumber(value)}% ${t('off')}`;
 		case 'flat':
-			return `৳${formatNumber(value)} ${t('off')}`;
+			return `${i18n.formatPrice(value, country.currencyCode)} ${t('off')}`;
 		case 'bogo':
 			return 'BOGO (1+1 FREE)';
 		case 'free_delivery':

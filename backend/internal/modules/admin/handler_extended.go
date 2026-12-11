@@ -93,6 +93,7 @@ func (h *AdminHandler) RegisterExtendedRoutes(r chi.Router, authMiddleware func(
 		r.With(h.requirePerm("promotions.create")).Post("/ads/campaigns", h.CreateAdCampaign)
 		r.With(h.requirePerm("promotions.edit")).Put("/ads/campaigns/{id}", h.UpdateAdCampaign)
 		r.With(h.requirePerm("promotions.edit")).Put("/ads/campaigns/{id}/status", h.UpdateAdCampaignStatus)
+		r.With(h.requirePerm("promotions.approve")).Post("/ads/campaigns/{id}/review", h.ReviewAdCampaign)
 		r.With(h.requirePerm("promotions.delete")).Delete("/ads/campaigns/{id}", h.DeleteAdCampaign)
 
 		r.With(h.requirePerm("promotions.view")).Get("/ads/ad-sets", h.ListAdSets)

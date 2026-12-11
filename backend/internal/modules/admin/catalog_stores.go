@@ -681,6 +681,9 @@ type adminStoreScanRow struct {
 	CategoryCount     int64      `gorm:"column:category_count"`
 	ProductCount      int64      `gorm:"column:product_count"`
 	OrderCount        int64      `gorm:"column:order_count"`
+	AcceptanceRate    float64    `gorm:"column:acceptance_rate"`
+	CancellationRate  float64    `gorm:"column:cancellation_rate"`
+	CompletedOrders   int64      `gorm:"column:completed_orders"`
 }
 
 func (r *adminRepo) buildAdminStoreItems(ctx context.Context, rows []adminStoreScanRow) []AdminStoreItem {
@@ -809,6 +812,9 @@ func (r *adminRepo) buildAdminStoreItems(ctx context.Context, rows []adminStoreS
 			CategoryCount:     row.CategoryCount,
 			ProductCount:      row.ProductCount,
 			OrderCount:        row.OrderCount,
+			AcceptanceRate:    row.AcceptanceRate,
+			CancellationRate:  row.CancellationRate,
+			CompletedOrders:   row.CompletedOrders,
 			GlobalCategoryIDs: gCats,
 			ServiceSlugs:      svcSlugs,
 			DrugLicenseNumber: row.DrugLicenseNumber,
@@ -928,7 +934,10 @@ const adminStoreSelectSQL = `
 		COALESCE(NULLIF(m.city_name, ''), c.name, '') AS city_name,
 		COALESCE(pc.cnt, 0) AS category_count,
 		COALESCE(pr.cnt, 0) AS product_count,
-		COALESCE(od.cnt, 0) AS order_count
+		COALESCE(od.cnt, 0) AS order_count,
+		COALESCE(sla.acceptance_rate, 100.0) AS acceptance_rate,
+		COALESCE(sla.cancellation_rate, 0.0) AS cancellation_rate,
+		COALESCE(sla.completed_orders, 0) AS completed_orders
 	FROM merchants m
 	LEFT JOIN zones z ON z.id = m.zone_id
 	LEFT JOIN cities c ON c.id = m.city_id
@@ -949,6 +958,17 @@ const adminStoreSelectSQL = `
 		WHERE merchant_id IS NOT NULL
 		GROUP BY merchant_id
 	) od ON od.merchant_id = m.id
+	LEFT JOIN (
+		SELECT
+			merchant_id,
+			COUNT(*) FILTER (WHERE status = 'delivered') AS completed_orders,
+			COALESCE(ROUND(100.0 * COUNT(*) FILTER (WHERE status NOT IN ('cancelled', 'rejected')) / NULLIF(COUNT(*), 0), 1), 100.0) AS acceptance_rate,
+			COALESCE(ROUND(100.0 * COUNT(*) FILTER (WHERE status IN ('cancelled', 'rejected')) / NULLIF(COUNT(*), 0), 1), 0.0) AS cancellation_rate
+		FROM orders
+		WHERE merchant_id IS NOT NULL
+		  AND created_at >= now() - interval '30 days'
+		GROUP BY merchant_id
+	) sla ON sla.merchant_id = m.id
 	WHERE m.deleted_at IS NULL
 `
 

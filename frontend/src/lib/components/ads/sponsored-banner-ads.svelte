@@ -4,7 +4,15 @@
 	import { mediaUrl } from '$lib/utils/media-url';
 	import { PLACEHOLDER_IMG } from '$lib/utils/placeholder';
 	import { getAdStyleToken, resolveAdHref, resolveAdCtaText } from './ad-styles';
+	import { observeViewability, trackAdClick } from './ad-attribution';
 	import { Megaphone, ChevronLeft, ChevronRight } from 'lucide-svelte';
+
+	interface CarouselCard {
+		title?: string;
+		subtitle?: string;
+		image_url?: string;
+		link?: string;
+	}
 
 	interface SponsoredAd {
 		id: string;
@@ -23,6 +31,7 @@
 		format?: string;
 		style_preset?: string;
 		placements?: string[];
+		carousel_cards?: CarouselCard[] | string;
 		headline?: string;
 		body?: string;
 		media_url?: string;
@@ -42,8 +51,39 @@
 	);
 	let currentSlide = $state(0);
 	let paused = $state(false);
+	let isInViewport = $state(false);
+	let touchStartX = $state(0);
 	let slideTimer: ReturnType<typeof setInterval> | null = null;
 	let trackedIds = new Set<string>();
+
+	function parseCarouselCards(raw: SponsoredAd['carousel_cards']): CarouselCard[] {
+		if (!raw) return [];
+		if (Array.isArray(raw)) return raw;
+		if (typeof raw === 'string') {
+			try {
+				const parsed = JSON.parse(raw);
+				return Array.isArray(parsed) ? parsed : [];
+			} catch {
+				return [];
+			}
+		}
+		return [];
+	}
+
+	function handleTouchStart(e: TouchEvent) {
+		paused = true;
+		touchStartX = e.touches[0]?.clientX ?? 0;
+	}
+
+	function handleTouchEnd(e: TouchEvent) {
+		paused = false;
+		const endX = e.changedTouches[0]?.clientX ?? 0;
+		const delta = endX - touchStartX;
+		if (Math.abs(delta) > 40) {
+			if (delta < 0) nextSlide();
+			else prevSlide();
+		}
+	}
 
 	function prevSlide() {
 		if (bannerAds.length <= 1) return;
@@ -80,17 +120,12 @@
 	}
 
 	function handleClick(ad: SponsoredAd) {
-		api.post(`/ads/${ad.id}/event`, {
-			event_type: 'click',
-			placement: 'home_banner',
-			ad_set_id: ad.ad_set_id,
-			ad_id: ad.ad_id
-		}).catch(() => {});
+		trackAdClick(ad, 'home_banner');
 	}
 
-	// Track impressions for visible ads
+	// Track impressions only once the banner is ≥50% visible in viewport
 	$effect(() => {
-		if (bannerAds.length > 0 && bannerAds[currentSlide]) {
+		if (isInViewport && bannerAds.length > 0 && bannerAds[currentSlide]) {
 			trackImpression(bannerAds[currentSlide]);
 		}
 	});
@@ -98,12 +133,13 @@
 
 {#if bannerAds.length > 0}
 	<section
+		use:observeViewability={() => (isInViewport = true)}
 		class="px-4 py-3"
 		aria-label={t('sponsored')}
 		onmouseenter={() => (paused = true)}
 		onmouseleave={() => (paused = false)}
-		ontouchstart={() => (paused = true)}
-		ontouchend={() => (paused = false)}
+		ontouchstart={handleTouchStart}
+		ontouchend={handleTouchEnd}
 	>
 		<div class="relative overflow-hidden rounded-2xl shadow-lg group/banner">
 			{#each bannerAds as ad, idx}
@@ -133,6 +169,77 @@
 									{resolveAdCtaText(ad.cta_text, isBn)}
 								</span>
 							{/if}
+						</div>
+					{:else if ad.format === 'carousel'}
+						{@const slides = parseCarouselCards(ad.carousel_cards)}
+						<div class="p-4 sm:p-5 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 space-y-3">
+							<div class="flex items-center justify-between gap-2">
+								<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase {st.badgeClass}">
+									<Megaphone class="w-3 h-3" />
+									{t('sponsored')}
+								</span>
+								<span class="text-xs font-bold text-slate-700 dark:text-slate-200 truncate">{ad.merchant_name}</span>
+							</div>
+							{#if slides.length > 0}
+								<div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5">
+									{#each slides.slice(0, 4) as card}
+										<div class="rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden bg-slate-50 dark:bg-slate-950">
+											<img
+												src={card.image_url ? mediaUrl(card.image_url) : PLACEHOLDER_IMG}
+												alt={card.title || ad.merchant_name}
+												onerror={(e) => { (e.currentTarget as HTMLImageElement).src = PLACEHOLDER_IMG; }}
+												class="w-full h-24 object-cover"
+											/>
+											<div class="p-2">
+												<div class="text-xs font-bold text-slate-900 dark:text-white truncate">{card.title || ad.headline || ad.merchant_name}</div>
+												{#if card.subtitle}
+													<div class="text-[10px] font-semibold text-indigo-600 dark:text-indigo-400 truncate">{card.subtitle}</div>
+												{/if}
+											</div>
+										</div>
+									{/each}
+								</div>
+							{/if}
+							<div class="flex items-center justify-between gap-2">
+								<div class="min-w-0">
+									{#if ad.headline}
+										<h3 class="text-slate-900 dark:text-white font-bold text-sm sm:text-base truncate">{ad.headline}</h3>
+									{/if}
+									{#if ad.body}
+										<p class="text-slate-500 dark:text-slate-400 text-xs truncate">{ad.body}</p>
+									{/if}
+								</div>
+								<span class="{st.ctaClass} text-xs font-bold px-3.5 py-1.5 rounded-full whitespace-nowrap shrink-0">
+									{resolveAdCtaText(ad.cta_text, isBn)}
+								</span>
+							</div>
+						</div>
+					{:else if ad.format === 'video' && ad.media_url}
+						<div class="relative h-44 sm:h-52 md:h-60 w-full bg-black">
+							<video
+								src={mediaUrl(ad.media_url)}
+								autoplay
+								muted
+								loop
+								playsinline
+								class="w-full h-full object-cover"
+							></video>
+							<div class="absolute inset-0 bg-gradient-to-t {st.overlayGradient} pointer-events-none"></div>
+							<div class="absolute top-3 left-3 flex items-center gap-1.5 bg-white/95 backdrop-blur-sm px-2.5 py-1 rounded-full">
+								<Megaphone class="w-3 h-3 text-amber-600" />
+								<span class="text-[10px] font-bold text-amber-700 uppercase tracking-wider">{t('sponsored')}</span>
+							</div>
+							<div class="absolute bottom-0 left-0 right-0 p-4 flex items-end justify-between gap-2">
+								<div class="min-w-0">
+									{#if ad.headline}
+										<h3 class="text-white font-bold text-lg leading-tight line-clamp-1">{ad.headline}</h3>
+									{/if}
+									<span class="text-white/90 text-xs font-medium">{ad.merchant_name}</span>
+								</div>
+								<span class="{st.ctaClass} text-xs font-bold px-3.5 py-1.5 rounded-full whitespace-nowrap shrink-0">
+									{resolveAdCtaText(ad.cta_text, isBn)}
+								</span>
+							</div>
 						</div>
 					{:else}
 						<div class="relative h-44 sm:h-52 md:h-60 w-full">

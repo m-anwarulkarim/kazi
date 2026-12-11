@@ -70,12 +70,17 @@ func (h *AIHandler) RegisterRoutes(r chi.Router, authMw func(http.Handler) http.
 	r.Post("/scan-prescription", h.ScanPrescription)
 	r.Get("/vertical-visibility", h.GetPublicVerticalVisibility)
 
+	// Unified 4-Role KAZI AI Copilot chat (guests allowed for customer portal; strict auth enforced inside for merchant/rider/admin)
+	r.With(h.rateLimitMiddleware).Post("/copilot/chat", h.CopilotChat)
+
 	r.Group(func(r chi.Router) {
 		r.Use(authMw)
 		r.Get("/chat/{conversationId}/history", h.GetChatHistory)
 
 		r.Group(func(limited chi.Router) {
 			limited.Use(h.rateLimitMiddleware)
+			limited.Post("/copilot/confirm", h.CopilotConfirm)
+			limited.Post("/copilot/cancel", h.CopilotCancel)
 			limited.Post("/chat", h.Chat)
 			limited.Post("/chat/stream", h.ChatStream)
 			limited.Post("/translate", h.Translate)
@@ -90,6 +95,7 @@ func (h *AIHandler) RegisterRoutes(r chi.Router, authMw func(http.Handler) http.
 				m.Post("/merchant/copilot", h.MerchantCopilot)
 				m.Post("/merchant/review-reply", h.MerchantReviewReply)
 				m.Post("/ads/optimize", h.OptimizeAdVariants)
+				m.Post("/ads/poster", h.GenerateAdPosterSpec)
 			})
 
 			// Phase 4: Rider Portal AI (role-restricted)
@@ -606,4 +612,108 @@ func (h *AIHandler) GetPublicVerticalVisibility(w http.ResponseWriter, r *http.R
 		return
 	}
 	response.Success(w, http.StatusOK, "Vertical visibility", parsed)
+}
+
+func (h *AIHandler) CopilotChat(w http.ResponseWriter, r *http.Request) {
+	var req CopilotChatRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid request body")
+		return
+	}
+	if strings.TrimSpace(req.Message) == "" {
+		response.Error(w, http.StatusBadRequest, "message is required")
+		return
+	}
+
+	userID := middleware.GetUserID(r)
+	userRole := middleware.GetUserRole(r)
+	gc := middleware.GetGeoContext(r)
+	adminAccess := middleware.GetAdminAccess(r)
+	if adminAccess == nil && (userRole == "admin" || userRole == "super_admin") && h.service != nil && h.service.db != nil {
+		adminAccess, _ = middleware.ResolveAdminAccess(r.Context(), h.service.db, nil, userID, userRole)
+	}
+
+	caller, err := h.service.ResolveCopilotCaller(r.Context(), userID, userRole, req.Portal, req.CurrentPath, req.ImageURL, gc, adminAccess)
+	if err != nil {
+		var actErr *CopilotActionError
+		if errors.As(err, &actErr) {
+			response.Error(w, actErr.Status, actErr.Message)
+			return
+		}
+		response.Error(w, http.StatusForbidden, err.Error())
+		return
+	}
+
+	resp, err := h.service.HandleCopilotChat(r.Context(), caller, req)
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, "Copilot failed to respond", err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Copilot response generated", resp)
+}
+
+func (h *AIHandler) CopilotConfirm(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		ActionID string `json:"action_id"`
+		Portal   string `json:"portal"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || strings.TrimSpace(req.ActionID) == "" {
+		response.Error(w, http.StatusBadRequest, "action_id is required")
+		return
+	}
+
+	userID := middleware.GetUserID(r)
+	userRole := middleware.GetUserRole(r)
+	gc := middleware.GetGeoContext(r)
+	adminAccess := middleware.GetAdminAccess(r)
+	if adminAccess == nil && (userRole == "admin" || userRole == "super_admin") && h.service != nil && h.service.db != nil {
+		adminAccess, _ = middleware.ResolveAdminAccess(r.Context(), h.service.db, nil, userID, userRole)
+	}
+
+	caller, err := h.service.ResolveCopilotCaller(r.Context(), userID, userRole, req.Portal, "", "", gc, adminAccess)
+	if err != nil {
+		var actErr *CopilotActionError
+		if errors.As(err, &actErr) {
+			response.Error(w, actErr.Status, actErr.Message)
+			return
+		}
+		response.Error(w, http.StatusForbidden, err.Error())
+		return
+	}
+
+	res, err := h.service.ConfirmCopilotAction(r.Context(), caller, strings.TrimSpace(req.ActionID))
+	if err != nil {
+		var actErr *CopilotActionError
+		if errors.As(err, &actErr) {
+			response.Error(w, actErr.Status, actErr.Message)
+			return
+		}
+		response.Error(w, http.StatusInternalServerError, "Failed to confirm action", err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, res.Message, res)
+}
+
+func (h *AIHandler) CopilotCancel(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		ActionID string `json:"action_id"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || strings.TrimSpace(req.ActionID) == "" {
+		response.Error(w, http.StatusBadRequest, "action_id is required")
+		return
+	}
+	caller := CopilotCallerContext{
+		UserID: middleware.GetUserID(r),
+		Role:   middleware.GetUserRole(r),
+	}
+	if err := h.service.CancelCopilotAction(caller, strings.TrimSpace(req.ActionID)); err != nil {
+		var actErr *CopilotActionError
+		if errors.As(err, &actErr) {
+			response.Error(w, actErr.Status, actErr.Message)
+			return
+		}
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Action cancelled", map[string]any{"cancelled": true})
 }
