@@ -108,6 +108,7 @@ BEGIN
         ON CONFLICT DO NOTHING;
         DELETE FROM cuisine_category_suggestions WHERE cuisine_id = v_old_id;
 
+        UPDATE merchants SET category_id = v_new_id WHERE category_id = v_old_id;
         UPDATE commission_rules SET category_id = v_new_id WHERE category_id = v_old_id;
         UPDATE product_categories SET master_category_id = v_new_id WHERE master_category_id = v_old_id;
         UPDATE merchant_categories SET parent_id = v_new_id WHERE parent_id = v_old_id;
@@ -137,6 +138,7 @@ BEGIN
         ON CONFLICT DO NOTHING;
         DELETE FROM cuisine_category_suggestions WHERE cuisine_id = v_old_id;
 
+        UPDATE merchants SET category_id = v_new_id WHERE category_id = v_old_id;
         UPDATE commission_rules SET category_id = v_new_id WHERE category_id = v_old_id;
         UPDATE product_categories SET master_category_id = v_new_id WHERE master_category_id = v_old_id;
         UPDATE merchant_categories SET parent_id = v_new_id WHERE parent_id = v_old_id;
