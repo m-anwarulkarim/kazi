@@ -196,8 +196,8 @@ type Product struct {
 	ShortName       *string    `gorm:"size:60" json:"short_name,omitempty"`
 	Description     *string    `gorm:"type:text" json:"description,omitempty"`
 	DescriptionBn   *string    `gorm:"type:text" json:"description_bn,omitempty"`
-	AIDescription   *string    `gorm:"type:text" json:"ai_description,omitempty"`
-	AIDescriptionBn *string    `gorm:"type:text" json:"ai_description_bn,omitempty"`
+	AIDescription   *string    `gorm:"type:text;column:ai_description" json:"ai_description,omitempty"`
+	AIDescriptionBn *string    `gorm:"type:text;column:ai_description_bn" json:"ai_description_bn,omitempty"`
 	SpiceLevel      *string    `gorm:"size:20" json:"spice_level,omitempty"`
 	UnitID          *uuid.UUID `gorm:"type:uuid" json:"unit_id,omitempty"`
 	SKU             *string    `gorm:"size:100" json:"sku,omitempty"`
