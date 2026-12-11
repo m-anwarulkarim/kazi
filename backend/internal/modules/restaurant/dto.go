@@ -175,6 +175,7 @@ type CreateProductRequest struct {
 	SpiceLevel     string     `json:"spice_level,omitempty" validate:"max=20"`
 	Unit           string     `json:"unit,omitempty" validate:"max=20"`
 	UnitID         *uuid.UUID `json:"unit_id,omitempty"`
+	UnitValue      *float64   `json:"unit_value,omitempty"`
 	Allergens      []string   `json:"allergens,omitempty"`
 	ImageURL       string     `json:"image_url,omitempty"`
 	Price          float64    `json:"price" validate:"required,min=0"`
@@ -211,10 +212,12 @@ type UpdateProductRequest struct {
 	SpiceLevel     *string    `json:"spice_level,omitempty"`
 	Unit           *string    `json:"unit,omitempty"`
 	UnitID         *uuid.UUID `json:"unit_id,omitempty"`
+	UnitValue      *float64   `json:"unit_value,omitempty"`
 	Allergens      []string   `json:"allergens,omitempty"`
 	ImageURL       *string    `json:"image_url,omitempty"`
 	Price          *float64   `json:"price,omitempty"`
 	CompareAt      *float64   `json:"compare_at_price,omitempty"`
+	CostPrice      *float64   `json:"cost_price,omitempty"`
 	DiscountReason *string    `json:"discount_reason,omitempty" validate:"omitempty,max=120"`
 	PrepTimeMin    *int       `json:"prep_time_min,omitempty"`
 	StockQty       *int       `json:"stock_quantity,omitempty"`

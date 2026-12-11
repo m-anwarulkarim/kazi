@@ -427,6 +427,12 @@
 	let costPriceInput = $state<string>('');
 	let showModifierValidation = $state(false);
 
+	$effect(() => {
+		if (form.cost_price !== undefined && form.cost_price !== '' && costPriceInput === '') {
+			costPriceInput = String(form.cost_price);
+		}
+	});
+
 	const merchantLossPerItem = $derived.by(() => {
 		const p = Number(form.price) || 0;
 		const c = Number(costPriceInput) || 0;
@@ -514,6 +520,19 @@
 			form.category_id = primaryCategoryId;
 		} else if (selectedCategoryIds.length > 0) {
 			form.category_id = selectedCategoryIds[0];
+		}
+		if (costPriceInput !== '' && Number.isFinite(Number(costPriceInput))) {
+			form.cost_price = Number(costPriceInput);
+		} else if (costPriceInput === '') {
+			form.cost_price = 0;
+		}
+		if (form.unit) {
+			const matchedUnit = unitGroups
+				.flatMap((g) => g.units || [])
+				.find((u) => u.code === form.unit || u.id === form.unit);
+			form.unit_id = matchedUnit?.id || form.unit_id || '';
+		} else {
+			form.unit_id = '';
 		}
 		const result = buildProductPayload(form);
 		if (!result.ok) {
@@ -812,11 +831,19 @@
 						</div>
 					</div>
 				{/if}
-				<div class="md:col-span-2">
+				<div>
 					<label for="pf-unit" class={labelCls}>
 						Unit (Grouped)
 					</label>
-					<select id="pf-unit" bind:value={form.unit} class={inputCls}>
+					<select
+						id="pf-unit"
+						bind:value={form.unit}
+						onchange={() => {
+							const matched = unitGroups.flatMap((g) => g.units || []).find((u) => u.code === form.unit);
+							form.unit_id = matched?.id || '';
+						}}
+						class={inputCls}
+					>
 						<option value="">Select Unit (Optional)</option>
 						{#each unitGroups as g}
 							<optgroup label={i18n.isBangla && g.name_bn ? g.name_bn : g.name}>
@@ -826,6 +853,21 @@
 							</optgroup>
 						{/each}
 					</select>
+				</div>
+				<div>
+					<label for="pf-unit-val" class={labelCls}>
+						Unit Quantity (e.g. 1, 250)
+					</label>
+					<input
+						id="pf-unit-val"
+						type="number"
+						min="0"
+						step="any"
+						inputmode="decimal"
+						bind:value={form.unit_value}
+						placeholder="e.g. 1"
+						class="{inputCls} font-mono"
+					/>
 				</div>
 			</div>
 

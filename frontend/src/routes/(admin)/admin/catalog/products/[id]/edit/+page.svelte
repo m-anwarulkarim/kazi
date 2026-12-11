@@ -510,6 +510,10 @@
 
 		saving = true;
 		try {
+			const trimmedUnit = unit.trim();
+			const matchedUnitObj = unitGroups
+				.flatMap((g) => g.units || [])
+				.find((u) => u.code === trimmedUnit || u.label === trimmedUnit);
 			const payload = {
 				merchant_id: merchantId,
 				category_id: categoryId || null,
@@ -518,7 +522,8 @@
 				short_name: shortName.trim(),
 				spice_level: spiceLevel.trim(),
 				ai_description: aiDescription.trim(),
-				unit: unit.trim(),
+				unit: trimmedUnit,
+				unit_id: matchedUnitObj?.id || null,
 				unit_value: Number(unitValue) > 0 ? Number(unitValue) : null,
 				description: description.trim(),
 				description_bn: descriptionBn.trim(),

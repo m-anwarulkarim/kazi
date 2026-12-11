@@ -228,9 +228,12 @@ export interface ProductFormState {
 	ai_description?: string;
 	spice_level?: string;
 	unit?: string;
+	unit_id?: string;
+	unit_value?: number | '';
 	allergens?: string[];
 	price: number | '';
 	compare_at_price: number | '';
+	cost_price?: number | '';
 	discount_reason: string;
 	category_id: string;
 	image_url: string;
@@ -309,9 +312,12 @@ export function productToForm(item: MenuItem): ProductFormState {
 		ai_description: (item as any).ai_description || '',
 		spice_level: (item as any).spice_level || '',
 		unit: (item as any).unit || '',
+		unit_id: (item as any).unit_id || '',
+		unit_value: (item as any).unit_value ?? '',
 		allergens: Array.isArray((item as any).allergens) ? [...(item as any).allergens] : [],
 		price: item.base_price,
 		compare_at_price: item.compare_at_price ?? '',
+		cost_price: (item as any).cost_price ? Number((Number((item as any).cost_price) / 100).toFixed(2)) : '',
 		discount_reason: item.discount_reason || '',
 		category_id: item.category_id && item.category_id !== UNCATEGORIZED_ID ? item.category_id : '',
 		image_url: item.image_url || '',
@@ -357,11 +363,22 @@ export function buildProductPayload(form: ProductFormState): PayloadResult {
 		ai_description: (form.ai_description || '').trim(),
 		spice_level: (form.spice_level || '').trim(),
 		unit: (form.unit || '').trim(),
+		...(form.unit_id ? { unit_id: form.unit_id } : {}),
+		...(form.unit_value !== '' && form.unit_value !== null && form.unit_value !== undefined && Number(form.unit_value) > 0
+			? { unit_value: Number(form.unit_value) }
+			: {}),
 		allergens: Array.isArray(form.allergens) ? form.allergens : [],
 		price: priceVal,
 		image_url: form.image_url.trim(),
 		dietary_tags: dietaryTypeToTags(form.dietary_type)
 	};
+
+	if (form.cost_price !== '' && form.cost_price !== null && form.cost_price !== undefined) {
+		const cpVal = Number(form.cost_price);
+		if (Number.isFinite(cpVal) && cpVal >= 0) {
+			payload.cost_price = cpVal;
+		}
+	}
 
 	if (form.category_id && form.category_id !== UNCATEGORIZED_ID) {
 		payload.category_id = form.category_id;

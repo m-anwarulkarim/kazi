@@ -32,6 +32,7 @@
   } from "$lib/i18n/index.svelte.js";
   import {
     ArrowLeft,
+    AlertTriangle,
     Store,
     Star,
     Clock,
@@ -966,6 +967,18 @@
                               {item.unit_value ? `${item.unit_value} ` : ""}{item.unit}
                             </span>
                           {/if}
+                          {#if item.dietary_tags && item.dietary_tags.length > 0}
+                            {#each item.dietary_tags.slice(0, 3) as tag}
+                              <span class="px-1.5 py-0.5 rounded-md bg-teal-50 dark:bg-teal-950/40 text-teal-700 dark:text-teal-300 border border-teal-200/70 dark:border-teal-800/60 text-[9px] font-bold shrink-0 capitalize">
+                                {tag}
+                              </span>
+                            {/each}
+                            {#if item.dietary_tags.length > 3}
+                              <span class="px-1.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-500 text-[9px] font-bold shrink-0">
+                                +{item.dietary_tags.length - 3}
+                              </span>
+                            {/if}
+                          {/if}
                         </div>
 
                         <!-- Price Display (below badges so it never clips on narrow screens) -->
@@ -1187,6 +1200,37 @@
               {/if}
             </div>
           </div>
+
+          <!-- Modal Item Attributes: Spice Level, Unit/Portion, Dietary Tags & Allergen Notice -->
+          {#if (modalItem.spice_level && modalItem.spice_level !== 'none') || modalItem.unit || (modalItem.dietary_tags && modalItem.dietary_tags.length > 0)}
+            <div class="flex items-center gap-1.5 flex-wrap">
+              {#if modalItem.spice_level && modalItem.spice_level !== 'none'}
+                <SpiceLevelBadge level={modalItem.spice_level} />
+              {/if}
+              {#if modalItem.unit}
+                <span class="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-[10px] font-bold border border-slate-200/80 dark:border-slate-700">
+                  {modalItem.unit_value ? `${modalItem.unit_value} ` : ""}{modalItem.unit}
+                </span>
+              {/if}
+              {#if modalItem.dietary_tags && modalItem.dietary_tags.length > 0}
+                {#each modalItem.dietary_tags as tag}
+                  <span class="px-2 py-0.5 rounded-full bg-teal-50 dark:bg-teal-950/40 text-teal-700 dark:text-teal-300 border border-teal-200/80 dark:border-teal-800/70 text-[10px] font-bold capitalize">
+                    {tag}
+                  </span>
+                {/each}
+              {/if}
+            </div>
+          {/if}
+
+          {#if modalItem.allergens && modalItem.allergens.length > 0}
+            <div class="rounded-xl border border-amber-200/90 dark:border-amber-800/70 bg-amber-50/80 dark:bg-amber-950/30 px-3 py-2 flex items-start gap-2 text-xs text-amber-900 dark:text-amber-200">
+              <AlertTriangle class="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+              <div>
+                <strong class="font-extrabold">{t('ui_allergen_note')}</strong>
+                <span class="ml-1">{modalItem.allergens.join(", ")}</span>
+              </div>
+            </div>
+          {/if}
 
           {#if (modalItem.modifier_groups?.length ?? 0) > 0}
             <ItemModifierModal

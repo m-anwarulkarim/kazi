@@ -1,5 +1,6 @@
 <script lang="ts">
   import { i18n } from "$lib/i18n/index.svelte.js";
+  import { Flame } from "lucide-svelte";
 
   export type SpiceLevel =
     | "mild"
@@ -75,31 +76,21 @@
     (level || "").trim().toLowerCase().replace(/[\s-]+/g, "_") as SpiceLevel,
   );
   let cfg = $derived(CONFIG[normalized] || null);
+  let labelText = $derived(cfg ? (isBn ? cfg.labelBn || cfg.labelEn : cfg.labelEn) : "");
 </script>
 
 {#if cfg}
   <span
     class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10px] font-bold leading-none {cfg.badgeClass}"
-    title={isBn ? cfg.labelBn : cfg.labelEn}
+    title={labelText}
   >
     <span class="inline-flex items-center -space-x-0.5" aria-hidden="true">
       {#each cfg.chilies as fill}
-        <svg viewBox="0 0 20 20" class="w-3 h-3 shrink-0" fill="none">
-          <path
-            d="M13.5 3.5c.8-.7 1.8-1 2.7-.8-.3 1-.9 1.8-1.7 2.4"
-            stroke="#15803d"
-            stroke-width="1.6"
-            stroke-linecap="round"
-          />
-          <path
-            d="M13.6 5.2c1.4 1.3 1.5 3.8.1 6.3-1.5 2.7-4.5 4.8-8.1 5.3-.8.1-1.2-.8-.6-1.3 1.8-1.4 3.2-3 4.1-4.8.7-1.4 1.1-3.1 2-4.6.6-.9 1.7-1.6 2.5-.9Z"
-            {fill}
-          />
-        </svg>
+        <Flame class="w-3 h-3 shrink-0" style="color: {fill}; fill: {fill};" />
       {/each}
     </span>
     {#if !compact}
-      <span>{isBn ? cfg.labelBn : cfg.labelEn}</span>
+      <span>{labelText}</span>
     {/if}
   </span>
 {/if}

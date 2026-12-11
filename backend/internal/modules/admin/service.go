@@ -686,6 +686,16 @@ func (s *adminService) UpdateProduct(ctx context.Context, id uuid.UUID, req *Pro
 	if trimmed := strings.TrimSpace(req.Unit); trimmed != "" {
 		item.Unit = &trimmed
 	}
+	if req.UnitID != nil {
+		item.UnitID = req.UnitID
+		if item.Unit == nil || strings.TrimSpace(*item.Unit) == "" {
+			var unitCode string
+			if err := s.repo.GetDB().WithContext(ctx).Table("units").Select("COALESCE(NULLIF(code,''), name)").Where("id = ?", *req.UnitID).Scan(&unitCode).Error; err == nil && strings.TrimSpace(unitCode) != "" {
+				uc := strings.TrimSpace(unitCode)
+				item.Unit = &uc
+			}
+		}
+	}
 	if req.UnitValue != nil {
 		item.UnitValue = req.UnitValue
 	}

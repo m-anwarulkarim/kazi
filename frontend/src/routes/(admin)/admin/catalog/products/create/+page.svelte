@@ -193,6 +193,9 @@
 		try {
 			saving = true;
 			const resolvedUnit = (unit === '__custom__' ? customUnit : unit).trim();
+			const matchedUnitObj = unitGroups
+				.flatMap((g) => g.units || [])
+				.find((u) => u.code === resolvedUnit || u.label === resolvedUnit);
 			const payload = {
 				merchant_id: merchantId,
 				category_id: categoryId ? categoryId : undefined,
@@ -200,6 +203,7 @@
 				description: description.trim() || undefined,
 				image_url: imageUrl.trim() || undefined,
 				unit: resolvedUnit || undefined,
+				unit_id: matchedUnitObj?.id || undefined,
 				unit_value: Number(unitValue) > 0 ? Number(unitValue) : undefined,
 				base_price: Number(basePrice),
 				compare_at_price: Number(compareAtPrice) || 0,

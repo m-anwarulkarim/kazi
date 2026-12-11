@@ -953,6 +953,16 @@ func (s *restaurantService) CreateProduct(ctx context.Context, req *CreateProduc
 	}
 	if req.UnitID != nil {
 		product.UnitID = req.UnitID
+		if product.Unit == nil || strings.TrimSpace(*product.Unit) == "" {
+			var unitCode string
+			if err := s.db.WithContext(ctx).Table("units").Select("COALESCE(NULLIF(code,''), name)").Where("id = ?", *req.UnitID).Scan(&unitCode).Error; err == nil && strings.TrimSpace(unitCode) != "" {
+				uc := strings.TrimSpace(unitCode)
+				product.Unit = &uc
+			}
+		}
+	}
+	if req.UnitValue != nil && *req.UnitValue > 0 {
+		product.UnitValue = req.UnitValue
 	}
 	if len(req.Allergens) > 0 {
 		product.Allergens = models.StringArr(req.Allergens)
@@ -1099,6 +1109,14 @@ func (s *restaurantService) UpdateProduct(ctx context.Context, merchantID, produ
 			product.CompareAtPrice = nil
 		}
 	}
+	if req.CostPrice != nil && restoFixValidBDT(*req.CostPrice) {
+		if *req.CostPrice > 0 {
+			cp := restoFixToPaisa(*req.CostPrice)
+			product.CostPrice = &cp
+		} else {
+			product.CostPrice = nil
+		}
+	}
 	if req.DiscountReason != nil {
 		dr := strings.TrimSpace(*req.DiscountReason)
 		if dr != "" {
@@ -1147,6 +1165,20 @@ func (s *restaurantService) UpdateProduct(ctx context.Context, merchantID, produ
 	}
 	if req.UnitID != nil {
 		product.UnitID = req.UnitID
+		if product.Unit == nil || strings.TrimSpace(*product.Unit) == "" {
+			var unitCode string
+			if err := s.db.WithContext(ctx).Table("units").Select("COALESCE(NULLIF(code,''), name)").Where("id = ?", *req.UnitID).Scan(&unitCode).Error; err == nil && strings.TrimSpace(unitCode) != "" {
+				uc := strings.TrimSpace(unitCode)
+				product.Unit = &uc
+			}
+		}
+	}
+	if req.UnitValue != nil {
+		if *req.UnitValue > 0 {
+			product.UnitValue = req.UnitValue
+		} else {
+			product.UnitValue = nil
+		}
 	}
 	if req.PrepTimeMin != nil && *req.PrepTimeMin > 0 {
 		product.PrepTimeMin = req.PrepTimeMin
