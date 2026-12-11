@@ -16,8 +16,9 @@ type BadgeCounts struct {
 	// Admin global counts
 	PendingOrders       int64 `json:"pending_orders,omitempty"`
 	PendingWithdrawals  int64 `json:"pending_withdrawals,omitempty"`
-	PendingMerchantApps int64 `json:"pending_merchant_apps,omitempty"`
-	PendingRiderApps    int64 `json:"pending_rider_apps,omitempty"`
+	PendingMerchantApps    int64 `json:"pending_merchant_apps,omitempty"`
+	PendingMerchantChanges int64 `json:"pending_merchant_changes,omitempty"`
+	PendingRiderApps       int64 `json:"pending_rider_apps,omitempty"`
 	OpenTickets         int64 `json:"open_tickets,omitempty"`
 	PendingRefunds      int64 `json:"pending_refunds,omitempty"`
 
@@ -94,6 +95,12 @@ func (s *BadgeService) GetAdminCounts(ctx context.Context) (BadgeCounts, error) 
 		`SELECT COUNT(*) AS count FROM merchant_onboarding_applications WHERE status IN ('pending','documents_uploaded')`,
 	).Scan(&r)
 	counts.PendingMerchantApps = r.Count
+
+	r.Count = 0
+	s.db.WithContext(ctx).Raw(
+		`SELECT COUNT(*) AS count FROM merchant_change_requests WHERE status = 'pending'`,
+	).Scan(&r)
+	counts.PendingMerchantChanges = r.Count
 
 	s.db.WithContext(ctx).Raw(
 		`SELECT COUNT(*) AS count FROM support_tickets WHERE status = 'open'`,

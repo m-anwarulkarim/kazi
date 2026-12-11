@@ -5,6 +5,7 @@ export interface BadgeCounts {
 	pending_orders: number;
 	pending_withdrawals: number;
 	pending_merchant_apps: number;
+	pending_merchant_changes: number;
 	pending_rider_apps: number;
 	open_tickets: number;
 	pending_refunds: number;
@@ -21,6 +22,7 @@ function zero(): BadgeCounts {
 		pending_orders: 0,
 		pending_withdrawals: 0,
 		pending_merchant_apps: 0,
+		pending_merchant_changes: 0,
 		pending_rider_apps: 0,
 		open_tickets: 0,
 		pending_refunds: 0,

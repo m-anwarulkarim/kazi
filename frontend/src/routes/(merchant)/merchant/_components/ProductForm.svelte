@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { untrack, onMount } from 'svelte';
 	import { api } from '$lib/api';
+	import { mediaUrl } from '$lib/utils/media-url';
+	import { PLACEHOLDER_IMG } from '$lib/utils/placeholder';
 	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import { country } from '$lib/stores/country.svelte';
 	import SpiceLevelBadge from '$lib/components/shared/SpiceLevelBadge.svelte';
@@ -378,7 +380,12 @@
 			}>('/catalog/ai-refine-description', {
 				name: form.name.trim(),
 				raw_description: form.description.trim(),
-				dietary_tags: [form.dietary_type],
+				dietary_tags:
+					Array.isArray(form.dietary_tags) && form.dietary_tags.length > 0
+						? form.dietary_tags
+						: form.dietary_type
+							? [form.dietary_type]
+							: [],
 				allergens: form.allergens || [],
 				spice_level: form.spice_level || ''
 			});
@@ -630,7 +637,12 @@
 						{/if}
 						<div class="w-11 h-11 rounded-xl flex items-center justify-center overflow-hidden" style="background-color: {c.color_hex ? c.color_hex + '1F' : '#5B4DFF1A'}">
 							{#if c.icon_url}
-								<img src={c.icon_url} alt={c.name} class="w-full h-full object-cover" />
+								<img
+									src={mediaUrl(c.icon_url)}
+									alt={c.name}
+									onerror={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
+									class="w-full h-full object-cover"
+								/>
 							{:else}
 								<Sparkles class="w-5 h-5" style="color: {c.color_hex || '#5B4DFF'}" />
 							{/if}
@@ -1199,7 +1211,12 @@
 							<label class="w-8 h-8 rounded-lg border border-slate-200 bg-white overflow-hidden flex items-center justify-center shrink-0 cursor-pointer hover:border-[#5B4DFF]" title={t('ui_upload_image_3')}>
 								<input type="file" accept="image/*" class="hidden" onchange={(e) => uploadCustomThumb(e, (url) => (ad.image_url = url))} />
 								{#if ad.image_url}
-									<img src={ad.image_url} alt={ad.name || 'Add-on'} class="w-full h-full object-cover" />
+									<img
+										src={mediaUrl(ad.image_url)}
+										alt={ad.name || 'Add-on'}
+										onerror={(e) => { (e.currentTarget as HTMLImageElement).src = PLACEHOLDER_IMG; }}
+										class="w-full h-full object-cover"
+									/>
 								{:else}
 									<Upload class="w-3.5 h-3.5 text-slate-400" />
 								{/if}
@@ -1243,7 +1260,12 @@
 
 			<div class="aspect-square w-full rounded-xl border border-dashed border-slate-200 bg-slate-50 overflow-hidden flex items-center justify-center">
 				{#if form.image_url}
-					<img src={form.image_url} alt={t('ui_preview')} class="w-full h-full object-cover" />
+					<img
+						src={mediaUrl(form.image_url)}
+						alt={t('ui_preview')}
+						onerror={(e) => { (e.currentTarget as HTMLImageElement).src = PLACEHOLDER_IMG; }}
+						class="w-full h-full object-cover"
+					/>
 				{:else}
 					<span class="text-xs text-slate-400">{t('ui_no_photo_uploaded')}</span>
 				{/if}

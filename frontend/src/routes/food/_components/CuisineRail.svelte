@@ -34,8 +34,9 @@
   const isBn = $derived(i18n.isBangla);
 
   onMount(async () => {
+    if (Array.isArray(cuisines) && cuisines.length > 0) return;
     try {
-      const res = await api.get<ApiCuisine[]>("/restaurants/cuisines");
+      const res = await api.get<ApiCuisine[]>("/restaurants/cuisines?vertical=food");
       if (Array.isArray(res.data) && res.data.length > 0) {
         apiCuisines = res.data;
       }

@@ -125,8 +125,7 @@ func SyncMasterCategoriesForMerchant(ctx context.Context, db *gorm.DB, merchantI
 			COALESCE(mc.translations, '{}'::jsonb) AS translations
 		`).
 		Where("mc.is_active = true").
-		Where("NOT EXISTS (SELECT 1 FROM cuisine_category_suggestions ccs WHERE ccs.cuisine_id = mc.id)").
-		Where("NOT EXISTS (SELECT 1 FROM product_cuisines pc WHERE pc.cuisine_id = mc.id)")
+		Where("COALESCE(mc.taxonomy_type, 'category') = 'category'")
 
 	if store.CountryID != nil && *store.CountryID != uuid.Nil {
 		q = q.Where("(mc.country_id IS NULL OR mc.country_id = ?)", *store.CountryID)

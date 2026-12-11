@@ -57,13 +57,17 @@ func EnsureCategoryTreeSchema(db *gorm.DB) {
 		{"mart-personal-care", "Personal Care", "", img("photo-1607602132700-068258431c6c"), 7, nil},
 	}
 	for _, s := range seeds {
-		_ = db.Exec(`INSERT INTO merchant_categories (name, name_bn, slug, icon_url, sort_order, is_active, vertical)
-			VALUES (?, ?, ?, ?, ?, true, 'grocery_mart') ON CONFLICT (slug) DO NOTHING`,
-			s.name, s.nameBn, s.slug, s.img, s.order).Error
+		vert := "grocery_mart"
+		if s.slug == "mart-pharmacy" {
+			vert = "pharmacy"
+		}
+		_ = db.Exec(`INSERT INTO merchant_categories (name, name_bn, slug, icon_url, sort_order, is_active, vertical, taxonomy_type)
+			VALUES (?, ?, ?, ?, ?, true, ?, 'category') ON CONFLICT (slug) DO NOTHING`,
+			s.name, s.nameBn, s.slug, s.img, s.order, vert).Error
 		for i, c := range s.children {
-			_ = db.Exec(`INSERT INTO merchant_categories (name, name_bn, slug, parent_id, sort_order, is_active, vertical)
-				SELECT ?, ?, ?, p.id, ?, true, 'grocery_mart' FROM merchant_categories p WHERE p.slug = ?
-				ON CONFLICT (slug) DO NOTHING`, c[1], c[2], c[0], i+1, s.slug).Error
+			_ = db.Exec(`INSERT INTO merchant_categories (name, name_bn, slug, parent_id, sort_order, is_active, vertical, taxonomy_type)
+				SELECT ?, ?, ?, p.id, ?, true, ?, 'category' FROM merchant_categories p WHERE p.slug = ?
+				ON CONFLICT (slug) DO NOTHING`, c[1], c[2], c[0], i+1, vert, s.slug).Error
 		}
 	}
 }

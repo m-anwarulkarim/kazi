@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"net/http"
 	"strings"
 	"time"
 
@@ -132,10 +133,31 @@ func (r *adminRepo) ensureUniqueSlug(ctx context.Context, table, base string, ex
 // ── Global Store Categories (merchant_categories) ───────────────────────────
 
 func (r *adminRepo) GetGlobalCategories(ctx context.Context) ([]GlobalCategoryItem, error) {
+	return r.GetGlobalCategoriesFiltered(ctx, GlobalCategoryFilter{TaxonomyType: "category"})
+}
+
+func (r *adminRepo) GetGlobalCategoriesFiltered(ctx context.Context, filter GlobalCategoryFilter) ([]GlobalCategoryItem, error) {
 	nestedEnabled := catalogcfg.IsNestedCuisinesEnabled(ctx, r.db)
+	var conds []string
+	var args []interface{}
+	if !nestedEnabled && filter.TaxonomyType == "cuisine" {
+		conds = append(conds, "mc.parent_id IS NULL")
+	}
+	if tt := strings.ToLower(strings.TrimSpace(filter.TaxonomyType)); tt == "category" || tt == "cuisine" {
+		conds = append(conds, "COALESCE(mc.taxonomy_type, 'category') = ?")
+		args = append(args, tt)
+	}
+	if v := strings.ToLower(strings.TrimSpace(filter.Vertical)); v != "" {
+		conds = append(conds, "(LOWER(mc.vertical) = ? OR LOWER(COALESCE(v.slug, '')) = ?)")
+		args = append(args, v, v)
+	}
+	if sv := strings.ToLower(strings.TrimSpace(filter.ServiceSlug)); sv != "" {
+		conds = append(conds, "LOWER(COALESCE(sv.slug, '')) = ?")
+		args = append(args, sv)
+	}
 	whereClause := ""
-	if !nestedEnabled {
-		whereClause = "WHERE mc.parent_id IS NULL"
+	if len(conds) > 0 {
+		whereClause = "WHERE " + strings.Join(conds, " AND ")
 	}
 	var items []GlobalCategoryItem
 	err := r.db.WithContext(ctx).Raw(`
@@ -154,6 +176,7 @@ func (r *adminRepo) GetGlobalCategories(ctx context.Context) ([]GlobalCategoryIt
 			COALESCE(mc.is_active, true) AS is_active,
 			COALESCE(mc.is_featured, false) AS is_featured,
 			mc.vertical,
+			COALESCE(mc.taxonomy_type, 'category') AS taxonomy_type,
 			mc.country_id,
 			COALESCE(ctry.code, '') AS country_code,
 			mc.vertical_id,
@@ -176,7 +199,7 @@ func (r *adminRepo) GetGlobalCategories(ctx context.Context) ([]GlobalCategoryIt
 		) cnt ON cnt.category_id = mc.id
 		` + whereClause + `
 		ORDER BY mc.sort_order ASC, mc.name ASC
-	`).Scan(&items).Error
+	`, args...).Scan(&items).Error
 	if err != nil {
 		return nil, err
 	}
@@ -296,6 +319,7 @@ func (r *adminRepo) GetGlobalCategoryByID(ctx context.Context, id uuid.UUID) (*G
 			COALESCE(mc.is_active, true) AS is_active,
 			COALESCE(mc.is_featured, false) AS is_featured,
 			mc.vertical,
+			COALESCE(mc.taxonomy_type, 'category') AS taxonomy_type,
 			mc.country_id,
 			COALESCE(ctry.code, '') AS country_code,
 			mc.vertical_id,
@@ -362,10 +386,18 @@ func (r *adminRepo) CreateGlobalCategory(ctx context.Context, req *GlobalCategor
 		req.ParentID = nil
 	}
 	slugBase := strings.TrimSpace(req.Slug)
-	if slugBase == "" {
-		slugBase = req.Name
+	var slug string
+	if slugBase != "" {
+		candidate := slugifyAdmin(slugBase)
+		var dup int64
+		_ = r.db.WithContext(ctx).Table("merchant_categories").Where("slug = ?", candidate).Count(&dup).Error
+		if dup > 0 {
+			return nil, newAdminUserErr(http.StatusConflict, "slug_conflict", fmt.Sprintf("Slug %q is already in use", candidate))
+		}
+		slug = candidate
+	} else {
+		slug = r.ensureUniqueSlug(ctx, "merchant_categories", req.Name, nil)
 	}
-	slug := r.ensureUniqueSlug(ctx, "merchant_categories", slugBase, nil)
 	vertical, err := r.resolveCategoryVertical(ctx, uuid.Nil, req.ParentID, req.Vertical)
 	if err != nil {
 		return nil, err
@@ -387,6 +419,14 @@ func (r *adminRepo) CreateGlobalCategory(ctx context.Context, req *GlobalCategor
 		"description": desc,
 	}, req.Translations)
 
+	taxType := strings.ToLower(strings.TrimSpace(req.TaxonomyType))
+	if taxType != "cuisine" {
+		taxType = "category"
+	}
+	if taxType == "cuisine" {
+		vertical = "food"
+	}
+
 	cat := &models.MerchantCategory{
 		ID:                         uuid.New(),
 		Name:                       name,
@@ -402,6 +442,7 @@ func (r *adminRepo) CreateGlobalCategory(ctx context.Context, req *GlobalCategor
 		IsActive:                   req.IsActive,
 		IsFeatured:                 req.IsFeatured,
 		Vertical:                   vertical,
+		TaxonomyType:               taxType,
 		VerticalID:                 req.VerticalID,
 		ServiceID:                  req.ServiceID,
 		CountryID:                  normalizeScopeCountryID(req.Scope, req.CountryID, nil),
@@ -428,7 +469,15 @@ func (r *adminRepo) UpdateGlobalCategory(ctx context.Context, id uuid.UUID, req 
 	}
 	slug := existing.Slug
 	if strings.TrimSpace(req.Slug) != "" {
-		slug = r.ensureUniqueSlug(ctx, "merchant_categories", req.Slug, &id)
+		candidate := slugifyAdmin(req.Slug)
+		if candidate != existing.Slug {
+			var dup int64
+			_ = r.db.WithContext(ctx).Table("merchant_categories").Where("slug = ? AND id != ?", candidate, id).Count(&dup).Error
+			if dup > 0 {
+				return nil, newAdminUserErr(http.StatusConflict, "slug_conflict", fmt.Sprintf("Slug %q is already in use", candidate))
+			}
+			slug = candidate
+		}
 	}
 	vertical, err := r.resolveCategoryVertical(ctx, id, req.ParentID, firstNonEmptyStr(req.Vertical, existing.Vertical))
 	if err != nil {
@@ -469,6 +518,13 @@ func (r *adminRepo) UpdateGlobalCategory(ctx context.Context, id uuid.UUID, req 
 		"is_featured":    req.IsFeatured,
 		"country_id":     normalizeScopeCountryID(req.Scope, req.CountryID, existing.CountryID),
 		"translations":   gorm.Expr("?::jsonb", string(translations)),
+	}
+	if tt := strings.ToLower(strings.TrimSpace(req.TaxonomyType)); tt == "category" || tt == "cuisine" {
+		updates["taxonomy_type"] = tt
+		if tt == "cuisine" {
+			updates["vertical"] = "food"
+			vertical = "food"
+		}
 	}
 	if req.AllowMerchantSubcategories != nil {
 		updates["allow_merchant_subcategories"] = *req.AllowMerchantSubcategories
@@ -1254,6 +1310,10 @@ func (r *adminRepo) DeleteStore(ctx context.Context, id uuid.UUID) error {
 
 func (s *adminService) GetGlobalCategories(ctx context.Context) ([]GlobalCategoryItem, error) {
 	return s.repo.GetGlobalCategories(ctx)
+}
+
+func (s *adminService) GetGlobalCategoriesFiltered(ctx context.Context, filter GlobalCategoryFilter) ([]GlobalCategoryItem, error) {
+	return s.repo.GetGlobalCategoriesFiltered(ctx, filter)
 }
 
 func (s *adminService) CreateGlobalCategory(ctx context.Context, req *GlobalCategoryFormInput) (*GlobalCategoryItem, error) {

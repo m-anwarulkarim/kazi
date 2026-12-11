@@ -13,6 +13,7 @@
 	} from 'lucide-svelte';
 	import { toast } from 'svelte-sonner';
 	import { api } from '$lib/api';
+	import { mediaUrl } from '$lib/utils/media-url';
 	import EntityFormLayout from '$lib/components/shared/EntityFormLayout.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
@@ -380,8 +381,9 @@
 						<div class="flex items-center gap-2">
 							{#if currentUrl}
 								<img
-									src={currentUrl}
+									src={mediaUrl(currentUrl)}
 									alt="{field.label} preview"
+									onerror={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
 									class="h-10 w-10 shrink-0 rounded-xl border border-slate-200 object-cover"
 								/>
 							{/if}

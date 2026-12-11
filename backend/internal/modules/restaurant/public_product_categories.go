@@ -34,10 +34,14 @@ func (h *RestaurantHandler) GetPublicProductCategoriesTree(w http.ResponseWriter
 	}
 
 	bt := strings.TrimSpace(r.URL.Query().Get("business_type"))
-	if bt == "" {
+	serviceSlug := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("service_slug")))
+	if bt == "" && serviceSlug == "" {
 		bt = "food"
 	}
-	slugs := resolveBusinessTypeSlugs(ctx, db, bt)
+	var slugs []string
+	if bt != "" {
+		slugs = resolveBusinessTypeSlugs(ctx, db, bt)
+	}
 
 	type rawRow struct {
 		ID         uuid.UUID
@@ -52,13 +56,19 @@ func (h *RestaurantHandler) GetPublicProductCategoriesTree(w http.ResponseWriter
 	}
 	var rows []rawRow
 	q := db.WithContext(ctx).Table("product_categories pc").
-		Select(`pc.id, pc.parent_id, pc.merchant_id, COALESCE(pc.name, '') AS name,
+		Select(`DISTINCT pc.id, pc.parent_id, pc.merchant_id, COALESCE(pc.name, '') AS name,
 			COALESCE(pc.name_bn, '') AS name_bn, COALESCE(pc.slug, '') AS slug,
 			COALESCE(pc.icon_url, '') AS icon_url, COALESCE(pc.sort_order, 0) AS sort_order,
 			COALESCE(pc.is_active, true) AS is_active`).
 		Joins("JOIN merchants m ON m.id = pc.merchant_id").
 		Where("pc.is_active = true AND m.deleted_at IS NULL AND m.status IN ('active', 'closed')")
-	if len(slugs) > 0 {
+	if serviceSlug != "" {
+		q = q.Where(`(LOWER(m.business_type) = ? OR EXISTS (
+			SELECT 1 FROM merchant_services ms
+			JOIN services sv ON sv.id = ms.service_id
+			WHERE ms.merchant_id = m.id AND LOWER(sv.slug) = ?
+		))`, serviceSlug, serviceSlug)
+	} else if len(slugs) > 0 {
 		q = q.Where("m.business_type IN ?", slugs)
 	}
 	if err := q.Order("pc.sort_order ASC, pc.name ASC").Scan(&rows).Error; err != nil {

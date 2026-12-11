@@ -248,9 +248,9 @@
       return;
     }
     const slugs = collectDescendantSlugs(node);
-    selectedCuisines = slugs;
+    selectedCuisines = [];
     selectedCuisine = node.slug;
-    selectedDrillCategories = [];
+    selectedDrillCategories = slugs;
     syncCategoryUrl(node.slug);
     void fetchCuisineDrillDown();
   }
@@ -736,7 +736,7 @@
   }
 
   async function fetchCuisineDrillDown() {
-    if (selectedCuisines.length === 0) {
+    if (selectedCuisines.length === 0 && selectedDrillCategories.length === 0) {
       drillCategories = [];
       drillDishes = [];
       selectedDrillCategories = [];
@@ -745,7 +745,9 @@
     drillLoading = true;
     try {
       const params = new URLSearchParams();
-      params.set("cuisines", selectedCuisines.join(","));
+      if (selectedCuisines.length > 0) {
+        params.set("cuisines", selectedCuisines.join(","));
+      }
       if (selectedDrillCategories.length > 0) {
         params.set("categories", selectedDrillCategories.join(","));
       }

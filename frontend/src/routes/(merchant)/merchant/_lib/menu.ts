@@ -243,6 +243,7 @@ export interface ProductFormState {
 	stock_quantity: number | '';
 	low_stock_threshold?: number | '';
 	dietary_type: DietaryType;
+	dietary_tags?: string[];
 	variants?: ProductVariantGroupState[];
 	addons?: ProductAddonState[];
 	modifier_groups?: ModifierGroup[];

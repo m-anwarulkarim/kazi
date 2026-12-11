@@ -854,6 +854,7 @@ type GlobalCategoryItem struct {
 	IsActive      bool       `json:"is_active"`
 	IsFeatured    bool       `json:"is_featured"`
 	Vertical      string     `json:"vertical"`
+	TaxonomyType  string     `json:"taxonomy_type"`
 	// CountryID scopes a platform category/cuisine to one country; nil means Global (visible everywhere).
 	CountryID                  *uuid.UUID               `json:"country_id,omitempty"`
 	CountryCode                string                   `json:"country_code,omitempty"`
@@ -883,6 +884,7 @@ type GlobalCategoryFormInput struct {
 	IsActive      bool       `json:"is_active"`
 	IsFeatured    bool       `json:"is_featured"`
 	Vertical      string     `json:"vertical"`
+	TaxonomyType  string     `json:"taxonomy_type"`
 	// Scope is "global" (visible in every country) or "country" (CountryID required). Omitted
 	// defaults to "global" for backward compatibility with older clients.
 	Scope                      string                   `json:"scope" validate:"omitempty,oneof=global country"`
@@ -893,6 +895,12 @@ type GlobalCategoryFormInput struct {
 	IsLockedByAdmin            *bool                    `json:"is_locked_by_admin,omitempty"`
 	SuggestedCategories        []CuisineSuggestionInput `json:"suggested_categories,omitempty"`
 	Translations               json.RawMessage          `json:"translations,omitempty"`
+}
+
+type GlobalCategoryFilter struct {
+	TaxonomyType string // "category" | "cuisine" | "" (all)
+	Vertical     string // optional vertical slug
+	ServiceSlug  string // optional service slug
 }
 
 func ToPaisa(f float64) int64   { return int64(f * 100) }

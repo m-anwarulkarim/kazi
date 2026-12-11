@@ -409,7 +409,9 @@ func (r *restaurantRepository) GetAllMerchantCategories(ctx context.Context) ([]
 		return []models.MerchantCategory{}, nil
 	}
 	var tags []models.MerchantCategory
-	err := r.db.WithContext(ctx).Where("is_active = ?", true).Order("sort_order ASC").Find(&tags).Error
+	err := r.db.WithContext(ctx).
+		Where("is_active = ? AND COALESCE(taxonomy_type, 'category') = 'category'", true).
+		Order("sort_order ASC").Find(&tags).Error
 	if err != nil {
 		return []models.MerchantCategory{}, nil
 	}
@@ -422,6 +424,17 @@ func (r *restaurantRepository) FindMerchantsByCategory(ctx context.Context, cate
 	}
 	var list []models.Merchant
 	err := r.db.WithContext(ctx).
+		Joins("JOIN merchant_category_map mcm ON mcm.merchant_id = merchants.id").
+		Where("mcm.category_id = ? AND merchants.status = ? AND merchants.deleted_at IS NULL",
+			categoryID, StoreStatusActive).
+		Order("merchants.rating_avg DESC").
+		Limit(limit).Offset(offset).
+		Find(&list).Error
+	if err == nil && len(list) > 0 {
+		return list, nil
+	}
+	// Legacy fallback if no merchant_category_map rows exist yet
+	err = r.db.WithContext(ctx).
 		Where("business_type = (SELECT slug FROM merchant_categories WHERE id = ?) AND status = ? AND deleted_at IS NULL",
 			categoryID, StoreStatusActive).
 		Order("rating_avg DESC").

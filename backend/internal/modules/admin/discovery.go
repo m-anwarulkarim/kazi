@@ -257,19 +257,34 @@ func (h *AdminHandler) UpdateAdminProductCuisines(w http.ResponseWriter, r *http
 	}
 	db := h.service.GetDB()
 	ctx := r.Context()
-	_ = db.WithContext(ctx).Exec("DELETE FROM product_cuisines WHERE product_id = ?", pid).Error
+	// Validate every cuisine_id is a real cuisine (taxonomy_type = 'cuisine')
+	var validIDs []uuid.UUID
 	seen := make(map[uuid.UUID]bool)
 	for _, cid := range body.CuisineIDs {
 		if cid == uuid.Nil || seen[cid] {
 			continue
 		}
 		seen[cid] = true
+		validIDs = append(validIDs, cid)
+	}
+	if len(validIDs) > 0 {
+		var cuisineCount int64
+		if err := db.WithContext(ctx).Raw(
+			`SELECT COUNT(*) FROM merchant_categories WHERE id IN ? AND COALESCE(taxonomy_type, 'category') = 'cuisine'`,
+			validIDs,
+		).Scan(&cuisineCount).Error; err != nil || int(cuisineCount) != len(validIDs) {
+			response.Error(w, http.StatusBadRequest, "One or more selected IDs are not valid cuisines (product categories cannot be assigned as cuisines)")
+			return
+		}
+	}
+	_ = db.WithContext(ctx).Exec("DELETE FROM product_cuisines WHERE product_id = ?", pid).Error
+	for _, cid := range validIDs {
 		_ = db.WithContext(ctx).Exec(
 			"INSERT INTO product_cuisines (product_id, cuisine_id) VALUES (?, ?) ON CONFLICT DO NOTHING",
 			pid, cid,
 		).Error
 	}
-	response.Success(w, http.StatusOK, "Product cuisines updated", map[string]interface{}{"cuisine_ids": body.CuisineIDs})
+	response.Success(w, http.StatusOK, "Product cuisines updated", map[string]interface{}{"cuisine_ids": validIDs})
 }
 
 func (h *AdminHandler) GetCuisineProducts(w http.ResponseWriter, r *http.Request) {
@@ -318,6 +333,13 @@ func (h *AdminHandler) UpdateCuisineProducts(w http.ResponseWriter, r *http.Requ
 	}
 	db := h.service.GetDB()
 	ctx := r.Context()
+	var isCuisine int64
+	if err := db.WithContext(ctx).Raw(
+		`SELECT COUNT(*) FROM merchant_categories WHERE id = ? AND COALESCE(taxonomy_type, 'category') = 'cuisine'`, cid,
+	).Scan(&isCuisine).Error; err != nil || isCuisine == 0 {
+		response.Error(w, http.StatusBadRequest, "Target ID is not a cuisine")
+		return
+	}
 	_ = db.WithContext(ctx).Exec("DELETE FROM product_cuisines WHERE cuisine_id = ?", cid).Error
 	seen := make(map[uuid.UUID]bool)
 	for _, pid := range body.ProductIDs {

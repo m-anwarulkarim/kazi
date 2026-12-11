@@ -71,6 +71,7 @@ export interface AdminBadgeCounts {
 	pending_orders?: number;
 	pending_withdrawals?: number;
 	pending_merchant_apps?: number;
+	pending_merchant_changes?: number;
 	pending_rider_apps?: number;
 	open_tickets?: number;
 	pending_refunds?: number;
@@ -167,8 +168,8 @@ export function getAdminMainNavItems(counts?: AdminBadgeCounts | number): AdminN
 			title: t('ui_merchants'),
 			href: '/admin/stores',
 			icon: Store,
-			badge: badge(c.pending_merchant_apps),
-			badgeType: badge(c.pending_merchant_apps) ? 'count' : undefined,
+			badge: badge((c.pending_merchant_apps ?? 0) + (c.pending_merchant_changes ?? 0)),
+			badgeType: badge((c.pending_merchant_apps ?? 0) + (c.pending_merchant_changes ?? 0)) ? 'count' : undefined,
 			hasSubmenu: true,
 			submenu: [
 				{ title: t('admin_nav_merchant_stores'), href: '/admin/stores', icon: Store },
@@ -182,7 +183,9 @@ export function getAdminMainNavItems(counts?: AdminBadgeCounts | number): AdminN
 				{
 					title: t('ui_change_requests'),
 					href: '/admin/merchant-changes',
-					icon: ShieldCheck
+					icon: ShieldCheck,
+					badge: badge(c.pending_merchant_changes),
+					badgeType: badge(c.pending_merchant_changes) ? 'count' : undefined
 				},
 				{
 					title: t('ui_business_types'),

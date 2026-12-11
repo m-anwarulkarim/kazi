@@ -182,7 +182,7 @@
     if (!order) return;
     busyId = node.id;
     try {
-      const res = await api.put("/admin/cuisines/reorder", { items: order });
+      const res = await api.put("/admin/catalog/global-categories/reorder", { items: order });
       if (!res.success) toast.error(res.error || (t('ui_could_not_reorder')));
       else await load();
     } catch {

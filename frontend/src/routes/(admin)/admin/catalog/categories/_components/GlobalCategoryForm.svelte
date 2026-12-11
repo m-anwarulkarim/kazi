@@ -10,6 +10,7 @@
 	} from 'lucide-svelte';
 	import { toast } from 'svelte-sonner';
 	import { api } from '$lib/api';
+	import { mediaUrl } from '$lib/utils/media-url';
 	import { country } from '$lib/stores/country.svelte';
 	import EntityFormLayout from '$lib/components/shared/EntityFormLayout.svelte';
 	import AiCatalogAssistButton from '$lib/components/shared/AiCatalogAssistButton.svelte';
@@ -528,7 +529,7 @@
 				<div class="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 text-slate-400">
 					{#if iconUrl.trim() && !iconPreviewError}
 						<img
-							src={iconUrl.trim()}
+							src={mediaUrl(iconUrl.trim())}
 							alt="Category icon preview"
 							class="h-full w-full object-cover"
 							onerror={() => (iconPreviewError = true)}

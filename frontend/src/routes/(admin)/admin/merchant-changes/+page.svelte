@@ -1,6 +1,10 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
+	import { auth } from '$lib/stores/auth.svelte';
+	import { country } from '$lib/stores/country.svelte';
+	import { badgeCounts } from '$lib/stores/badge-counts.svelte';
+	import { formatDateTimeInCountryTz } from '$lib/utils/country-time';
 	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import { toast } from 'svelte-sonner';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
@@ -9,7 +13,7 @@
 	import { Textarea } from '$lib/components/ui/textarea/index.js';
 	import * as Tabs from '$lib/components/ui/tabs/index.js';
 	import * as Dialog from '$lib/components/ui/dialog/index.js';
-	import { Check, X, Inbox, Loader2, ArrowRight, Store, Phone, Banknote } from 'lucide-svelte';
+	import { Check, X, Inbox, Loader2, ArrowRight, Store, Phone, Banknote, ExternalLink } from 'lucide-svelte';
 	import SearchToolbar from '$lib/components/shared/SearchToolbar.svelte';
 
 	interface ChangeRequest {
@@ -18,6 +22,7 @@
 		business_name: string;
 		applicant_name: string;
 		applicant_phone: string;
+		country_code?: string;
 		status: 'pending' | 'approved' | 'rejected' | 'suspended';
 		request_type?: 'profile' | 'services' | 'cuisines' | 'scope' | 'cod' | 'cod_enabled';
 		merchant_id?: string;
@@ -58,16 +63,51 @@
 	};
 	const ARRAY_FIELDS = new Set(['service_ids', 'cuisine_ids', 'business_models']);
 	const BOOL_FIELDS = new Set(['cod_enabled', 'global_shipping_enabled']);
+	const SENSITIVE = new Set(['bank_name', 'bank_account', 'bank_routing', 'mfs_provider', 'mfs_number', 'nid_number', 'trade_license', 'store_phone']);
+	const IMAGE_FIELDS = new Set(['logo_url', 'store_photo_url']);
+
+	const TYPE_FILTERS = [
+		{ id: 'all', label: 'All Types' },
+		{ id: 'profile', label: 'Profile' },
+		{ id: 'services', label: 'Services' },
+		{ id: 'cuisines', label: 'Cuisines' },
+		{ id: 'scope', label: 'Scope' },
+		{ id: 'cod', label: 'COD' }
+	] as const;
+
 	const isCodRequest = (r: ChangeRequest) =>
 		r.request_type === 'cod' ||
 		r.request_type === 'cod_enabled' ||
 		Boolean(r.changes && ('cod_enabled' in r.changes || 'cod_status' in r.changes));
-	// Sensitive fields get a heads-up so the admin double-checks them.
-	const SENSITIVE = new Set(['bank_name', 'bank_account', 'bank_routing', 'mfs_provider', 'mfs_number', 'nid_number', 'trade_license', 'store_phone']);
-	const IMAGE_FIELDS = new Set(['logo_url', 'store_photo_url']);
+
+	function parseArrayValue(val: unknown): string[] {
+		if (Array.isArray(val)) {
+			return val.map((v) => String(v ?? '').trim()).filter(Boolean);
+		}
+		if (typeof val === 'string') {
+			const trimmed = val.trim();
+			if (!trimmed) return [];
+			if (trimmed.startsWith('[')) {
+				try {
+					const parsed = JSON.parse(trimmed);
+					if (Array.isArray(parsed)) {
+						return parsed.map((v) => String(v ?? '').trim()).filter(Boolean);
+					}
+				} catch {
+					// fall through to comma split
+				}
+			}
+			return trimmed.split(',').map((s) => s.trim()).filter(Boolean);
+		}
+		return [];
+	}
 
 	const isBn = $derived(i18n.isBangla);
+	const canApprove = $derived(auth.hasPermission('merchants.approve'));
+	const canEdit = $derived(auth.hasPermission('merchants.edit'));
+
 	let tab = $state<'pending' | 'approved' | 'rejected' | 'suspended'>('pending');
+	let typeFilter = $state<'all' | 'profile' | 'services' | 'cuisines' | 'scope' | 'cod'>('all');
 	let items = $state<ChangeRequest[]>([]);
 	let loading = $state(true);
 	let busyId = $state('');
@@ -78,6 +118,8 @@
 	let suspendOpen = $state(false);
 	let suspendReason = $state('');
 	let searchQuery = $state('');
+	let lastCountryCode = $state<string | null>(null);
+
 	let filteredItems = $derived.by(() => {
 		const q = searchQuery.trim().toLowerCase();
 		if (!q) return items;
@@ -86,49 +128,53 @@
 			(r.applicant_name ?? '').toLowerCase().includes(q) ||
 			(r.applicant_phone ?? '').toLowerCase().includes(q) ||
 			(r.request_type ?? '').toLowerCase().includes(q) ||
+			(r.country_code ?? '').toLowerCase().includes(q) ||
 			(r.id ?? '').toLowerCase().includes(q) ||
 			(r.status ?? '').toLowerCase().includes(q)
 		);
 	});
 
 	const label = (k: string) => (FIELD_LABELS[k] ? FIELD_LABELS[k][isBn ? 1 : 0] : k);
-	// latitude + longitude are shown together as one "Location" line.
-	const entriesOf = (r: ChangeRequest) => Object.entries(r.changes).filter(([k]) => k !== 'longitude');
+	const entriesOf = (r: ChangeRequest) => Object.entries(r.changes || {}).filter(([k]) => k !== 'longitude');
 
 	async function load() {
 		loading = true;
 		try {
-			const res = await api.get<ChangeRequest[]>(`/admin/merchant-change-requests?status=${tab}`);
+			const params = new URLSearchParams({ status: tab });
+			if (typeFilter !== 'all') params.set('request_type', typeFilter);
+			const res = await api.get<ChangeRequest[]>(`/admin/merchant-change-requests?${params.toString()}`);
 			items = res.success && Array.isArray(res.data) ? res.data : [];
 		} catch (e: any) {
-			toast.error(e?.message || (t('ui_failed_to_load')));
+			toast.error(e?.message || t('ui_failed_to_load'));
 		} finally {
 			loading = false;
 		}
 	}
 
 	async function approve(r: ChangeRequest) {
+		if (!canApprove) return;
 		busyId = r.id;
 		try {
 			const res = await api.post(`/admin/merchant-change-requests/${r.id}/approve`, {});
 			if (!res.success) throw new Error(res.error || res.message);
 			toast.success(t('ui_approved_the_new_details_are_live'));
-			await load();
+			await Promise.all([load(), badgeCounts.fetch()]);
 		} catch (e: any) {
-			toast.error(e?.message || (t('action_failed')));
+			toast.error(e?.message || t('action_failed'));
 		} finally {
 			busyId = '';
 		}
 	}
 
 	function startReject(r: ChangeRequest) {
+		if (!canApprove) return;
 		rejecting = r;
 		reason = '';
 		rejectOpen = true;
 	}
 
 	async function confirmReject() {
-		if (!rejecting) return;
+		if (!rejecting || !canApprove) return;
 		if (!reason.trim()) {
 			toast.error(t('ui_give_the_merchant_a_reason'));
 			return;
@@ -139,22 +185,23 @@
 			if (!res.success) throw new Error(res.error || res.message);
 			toast.success(t('ui_request_rejected'));
 			rejectOpen = false;
-			await load();
+			await Promise.all([load(), badgeCounts.fetch()]);
 		} catch (e: any) {
-			toast.error(e?.message || (t('action_failed')));
+			toast.error(e?.message || t('action_failed'));
 		} finally {
 			busyId = '';
 		}
 	}
 
 	function startSuspend(r: ChangeRequest) {
+		if (!canEdit) return;
 		suspending = r;
 		suspendReason = '';
 		suspendOpen = true;
 	}
 
 	async function confirmSuspend() {
-		if (!suspending) return;
+		if (!suspending || !canEdit) return;
 		if (!suspendReason.trim()) {
 			toast.error(t('ui_give_the_merchant_a_reason'));
 			return;
@@ -165,17 +212,28 @@
 			if (!res.success) throw new Error(res.error || res.message);
 			toast.success('Request suspended');
 			suspendOpen = false;
-			await load();
+			await Promise.all([load(), badgeCounts.fetch()]);
 		} catch (e: any) {
-			toast.error(e?.message || (t('action_failed')));
+			toast.error(e?.message || t('action_failed'));
 		} finally {
 			busyId = '';
 		}
 	}
 
-	const fmt = (iso: string) => new Date(iso).toLocaleString(isBn ? 'bn-BD' : 'en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+	const fmt = (iso: string) => formatDateTimeInCountryTz(iso, isBn ? 'bn-BD' : 'en-GB');
 
-	onMount(load);
+	$effect(() => {
+		const code = country.code;
+		if (lastCountryCode !== null && lastCountryCode !== code) {
+			lastCountryCode = code;
+			void load();
+		}
+	});
+
+	onMount(() => {
+		lastCountryCode = country.code;
+		void load();
+	});
 </script>
 
 <svelte:head><title>{t('ui_merchant_change_requests')} | Admin</title></svelte:head>
@@ -188,18 +246,37 @@
 		</p>
 	</div>
 
-	<Tabs.Root value={tab} onValueChange={(v) => { tab = v as typeof tab; void load(); }}>
-		<Tabs.List>
-			<Tabs.Trigger value="pending">{t('p4_pending_4')}</Tabs.Trigger>
-			<Tabs.Trigger value="approved">{t('ref_tab_approved')}</Tabs.Trigger>
-			<Tabs.Trigger value="rejected">{t('ref_tab_rejected')}</Tabs.Trigger>
-			<Tabs.Trigger value="suspended">Suspended</Tabs.Trigger>
-		</Tabs.List>
-	</Tabs.Root>
+	<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+		<Tabs.Root value={tab} onValueChange={(v) => { tab = v as typeof tab; void load(); }}>
+			<Tabs.List>
+				<Tabs.Trigger value="pending">{t('p4_pending_4')}</Tabs.Trigger>
+				<Tabs.Trigger value="approved">{t('ref_tab_approved')}</Tabs.Trigger>
+				<Tabs.Trigger value="rejected">{t('ref_tab_rejected')}</Tabs.Trigger>
+				<Tabs.Trigger value="suspended">Suspended</Tabs.Trigger>
+			</Tabs.List>
+		</Tabs.Root>
+
+		<div class="flex items-center gap-1.5 flex-wrap">
+			{#each TYPE_FILTERS as tf (tf.id)}
+				<button
+					type="button"
+					onclick={() => {
+						typeFilter = tf.id;
+						void load();
+					}}
+					class="px-2.5 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer {typeFilter === tf.id
+						? 'bg-[#5B4DFF] text-white shadow-2xs'
+						: 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'}"
+				>
+					{tf.label}
+				</button>
+			{/each}
+		</div>
+	</div>
 
 	<SearchToolbar
 		bind:value={searchQuery}
-		placeholder="Search by business name, applicant..."
+		placeholder="Search by business name, applicant, phone, or type..."
 		resultCount={filteredItems.length}
 		totalCount={items.length}
 	/>
@@ -220,7 +297,23 @@
 							<div>
 								<p class="flex flex-wrap items-center gap-2 font-bold">
 									<Store class="h-4 w-4 text-muted-foreground" />
-									<span>{r.business_name}</span>
+									{#if r.merchant_id}
+										<a
+											href="/admin/stores/{r.merchant_id}"
+											class="inline-flex items-center gap-1 text-slate-900 dark:text-white hover:text-[#5B4DFF] hover:underline"
+										>
+											<span>{r.business_name}</span>
+											<ExternalLink class="h-3 w-3 opacity-60" />
+										</a>
+									{:else}
+										<span>{r.business_name}</span>
+									{/if}
+									{#if r.country_code}
+										<Badge variant="outline" class="text-[10px] font-mono">{r.country_code}</Badge>
+									{/if}
+									{#if r.request_type}
+										<Badge variant="secondary" class="text-[10px] uppercase">{r.request_type}</Badge>
+									{/if}
 									{#if isCodRequest(r)}
 										<Badge class="inline-flex items-center gap-1 bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800 text-[10px] font-bold">
 											<Banknote class="h-3 w-3" />
@@ -228,7 +321,7 @@
 										</Badge>
 									{/if}
 								</p>
-								<p class="flex items-center gap-2 text-xs text-muted-foreground">
+								<p class="flex items-center gap-2 text-xs text-muted-foreground mt-0.5">
 									{r.applicant_name}{#if r.applicant_phone}<span class="inline-flex items-center gap-1"><Phone class="h-3 w-3" />{r.applicant_phone}</span>{/if} · {fmt(r.created_at)}
 								</p>
 							</div>
@@ -237,9 +330,7 @@
 									? 'default'
 									: r.status === 'approved'
 										? 'secondary'
-										: r.status === 'suspended'
-											? 'outline'
-											: 'outline'}
+										: 'outline'}
 								class="capitalize {r.status === 'suspended' ? 'border-amber-300 text-amber-700' : ''}"
 							>
 								{r.status}
@@ -250,7 +341,7 @@
 							{#each entriesOf(r) as [key, c] (key)}
 								<li class="grid gap-1 px-3 py-2.5 sm:grid-cols-[9rem_1fr] sm:items-center">
 									<span class="flex items-center gap-1.5 text-xs font-bold text-muted-foreground">
-										{key === 'latitude' ? (t('location')) : label(key)}
+										{key === 'latitude' ? t('location') : label(key)}
 										{#if SENSITIVE.has(key)}<Badge variant="outline" class="px-1.5 py-0 text-[10px] text-amber-600">{t('ui_sensitive')}</Badge>{/if}
 									</span>
 									<span class="flex flex-wrap items-center gap-2">
@@ -263,8 +354,10 @@
 											<ArrowRight class="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
 											<span class="font-mono text-xs font-semibold">{c.new}, {r.changes.longitude?.new}</span>
 										{:else if ARRAY_FIELDS.has(key)}
+											{@const oldArr = parseArrayValue(c.old)}
+											{@const newArr = parseArrayValue(c.new)}
 											<span class="flex flex-wrap gap-1">
-												{#each (Array.isArray(c.old) ? c.old : []) as v (v)}
+												{#each oldArr as v (v)}
 													<Badge variant="outline" class="text-[10px] text-muted-foreground line-through">{v}</Badge>
 												{:else}
 													<span class="text-muted-foreground">—</span>
@@ -272,8 +365,10 @@
 											</span>
 											<ArrowRight class="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
 											<span class="flex flex-wrap gap-1">
-												{#each (Array.isArray(c.new) ? c.new : []) as v (v)}
+												{#each newArr as v (v)}
 													<Badge variant="secondary" class="text-[10px]">{v}</Badge>
+												{:else}
+													<span class="text-muted-foreground">—</span>
 												{/each}
 											</span>
 										{:else if BOOL_FIELDS.has(key)}
@@ -296,14 +391,18 @@
 
 						{#if r.rejection_reason}<p class="rounded-lg bg-destructive/10 px-3 py-2 text-xs text-destructive">{r.rejection_reason}</p>{/if}
 
-						{#if r.status === 'pending'}
+						{#if r.status === 'pending' && (canApprove || canEdit)}
 							<div class="flex flex-wrap justify-end gap-2">
-								<Button variant="outline" class="gap-1.5 text-amber-600" onclick={() => startSuspend(r)} disabled={busyId === r.id}>{t('ui_suspend') || 'Suspend'}</Button>
-								<Button variant="outline" class="gap-1.5 text-destructive" onclick={() => startReject(r)} disabled={busyId === r.id}><X class="h-4 w-4" />{t('ui_reject')}</Button>
-								<Button class="gap-1.5" onclick={() => approve(r)} disabled={busyId === r.id}>
-									{#if busyId === r.id}<Loader2 class="h-4 w-4 animate-spin" />{:else}<Check class="h-4 w-4" />{/if}
-									{t('ui_approve_apply')}
-								</Button>
+								{#if canEdit}
+									<Button variant="outline" class="gap-1.5 text-amber-600 cursor-pointer" onclick={() => startSuspend(r)} disabled={busyId === r.id}>{t('ui_suspend') || 'Suspend'}</Button>
+								{/if}
+								{#if canApprove}
+									<Button variant="outline" class="gap-1.5 text-destructive cursor-pointer" onclick={() => startReject(r)} disabled={busyId === r.id}><X class="h-4 w-4" />{t('ui_reject')}</Button>
+									<Button class="gap-1.5 cursor-pointer" onclick={() => approve(r)} disabled={busyId === r.id}>
+										{#if busyId === r.id}<Loader2 class="h-4 w-4 animate-spin" />{:else}<Check class="h-4 w-4" />{/if}
+										{t('ui_approve_apply')}
+									</Button>
+								{/if}
 							</div>
 						{/if}
 					</CardContent>

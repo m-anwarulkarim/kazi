@@ -93,7 +93,19 @@
 	let dietaryTags = $state<string[]>(['HALAL']);
 	let spiceLevel = $state<string>('none');
 	let allergens = $state<string[]>([]);
+	let allCuisines = $state<{ id: string; name: string; name_bn?: string }[]>([]);
+	let selectedCuisineIds = $state<string[]>([]);
 	let sortOrder = $state<number>(0);
+
+	function toggleCuisine(id: string) {
+		if (selectedCuisineIds.includes(id)) {
+			selectedCuisineIds = selectedCuisineIds.filter((c) => c !== id);
+		} else if (selectedCuisineIds.length < 5) {
+			selectedCuisineIds = [...selectedCuisineIds, id];
+		} else {
+			toast.error('Maximum 5 cuisines per dish');
+		}
+	}
 	let modifierGroups = $state<ModifierGroup[]>([]);
 	let showValidation = $state(false);
 
@@ -131,6 +143,14 @@
 				.then((uRes) => {
 					if (uRes.success && Array.isArray(uRes.data)) {
 						unitGroups = uRes.data;
+					}
+				})
+				.catch(() => {});
+			api
+				.get<{ id: string; name: string; name_bn?: string }[]>('/admin/cuisines')
+				.then((cRes) => {
+					if (cRes.success && Array.isArray(cRes.data)) {
+						allCuisines = cRes.data;
 					}
 				})
 				.catch(() => {});
@@ -237,8 +257,21 @@
 					}))
 			};
 
-			const res = await api.post('/admin/catalog/products', payload);
+			const res = await api.post<{ id?: string }>('/admin/catalog/products', payload);
 			if (res.success) {
+				const createdId = res.data?.id;
+				if (createdId && showFoodFields && selectedCuisineIds.length > 0) {
+					try {
+						const cuiRes = await api.put(`/admin/catalog/products/${createdId}/cuisines`, {
+							cuisine_ids: selectedCuisineIds
+						});
+						if (!cuiRes.success) {
+							toast.warning('Product created, but cuisine tags could not be saved.');
+						}
+					} catch {
+						toast.warning('Product created, but cuisine tags could not be saved.');
+					}
+				}
 				toast.success(t('p4_toast_895c49b5'));
 				goto('/admin/catalog/products');
 			} else {
@@ -548,6 +581,27 @@
 							bind:allergens
 							showSpiceAndAllergens={true}
 						/>
+						{#if allCuisines.length > 0}
+							<div class="pt-2 border-t border-slate-100">
+								<p class="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2">
+									Cuisines (max 5)
+								</p>
+								<div class="flex flex-wrap gap-1.5">
+									{#each allCuisines as cui (cui.id)}
+										{@const active = selectedCuisineIds.includes(cui.id)}
+										<button
+											type="button"
+											onclick={() => toggleCuisine(cui.id)}
+											class="px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer {active
+												? 'bg-[#5B4DFF] text-white border-[#5B4DFF]'
+												: 'bg-slate-50 text-slate-700 border-slate-200 hover:border-[#5B4DFF]/50'}"
+										>
+											{cui.name}
+										</button>
+									{/each}
+								</div>
+							</div>
+						{/if}
 					{/if}
 
 					<div>

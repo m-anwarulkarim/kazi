@@ -197,12 +197,30 @@ func (h *AdminHandler) DeleteCategory(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *AdminHandler) GetGlobalCategories(w http.ResponseWriter, r *http.Request) {
-	items, err := h.service.GetGlobalCategories(r.Context())
+	filter := GlobalCategoryFilter{
+		TaxonomyType: "category",
+		Vertical:     r.URL.Query().Get("vertical"),
+		ServiceSlug:  r.URL.Query().Get("service_slug"),
+	}
+	items, err := h.service.GetGlobalCategoriesFiltered(r.Context(), filter)
 	if err != nil {
 		response.Error(w, http.StatusInternalServerError, "Failed to fetch global categories", err.Error())
 		return
 	}
 	response.Success(w, http.StatusOK, "Global categories retrieved", items)
+}
+
+func (h *AdminHandler) GetCuisines(w http.ResponseWriter, r *http.Request) {
+	filter := GlobalCategoryFilter{
+		TaxonomyType: "cuisine",
+		Vertical:     "food",
+	}
+	items, err := h.service.GetGlobalCategoriesFiltered(r.Context(), filter)
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, "Failed to fetch cuisines", err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Cuisines retrieved", items)
 }
 
 func (h *AdminHandler) GetCuisineSettings(w http.ResponseWriter, r *http.Request) {
@@ -212,7 +230,7 @@ func (h *AdminHandler) GetCuisineSettings(w http.ResponseWriter, r *http.Request
 	var hiddenSubCount int64
 	if db != nil {
 		_ = db.WithContext(ctx).
-			Raw(`SELECT COUNT(*) FROM merchant_categories WHERE parent_id IS NOT NULL`).
+			Raw(`SELECT COUNT(*) FROM merchant_categories WHERE parent_id IS NOT NULL AND COALESCE(taxonomy_type, 'category') = 'cuisine'`).
 			Scan(&hiddenSubCount).Error
 	}
 	response.Success(w, http.StatusOK, "Cuisine settings retrieved", map[string]interface{}{
@@ -241,7 +259,7 @@ func (h *AdminHandler) UpdateCuisineSettings(w http.ResponseWriter, r *http.Requ
 	}
 	var subCount int64
 	_ = db.WithContext(ctx).
-		Raw(`SELECT COUNT(*) FROM merchant_categories WHERE parent_id IS NOT NULL`).
+		Raw(`SELECT COUNT(*) FROM merchant_categories WHERE parent_id IS NOT NULL AND COALESCE(taxonomy_type, 'category') = 'cuisine'`).
 		Scan(&subCount).Error
 	response.Success(w, http.StatusOK, "Cuisine settings updated", map[string]interface{}{
 		"nested_cuisines_enabled": *body.NestedCuisinesEnabled,
@@ -259,12 +277,33 @@ func (h *AdminHandler) CreateGlobalCategory(w http.ResponseWriter, r *http.Reque
 		response.Error(w, http.StatusBadRequest, "country_id is required when scope is \"country\" (pick a concrete country, or choose Global)")
 		return
 	}
+	req.TaxonomyType = "category"
 	item, err := h.service.CreateGlobalCategory(r.Context(), &req)
 	if err != nil {
-		response.Error(w, http.StatusInternalServerError, "Failed to create global category", err.Error())
+		adminFail(w, "CreateGlobalCategory", err, http.StatusInternalServerError)
 		return
 	}
 	response.Success(w, http.StatusCreated, "Global category created successfully", item)
+}
+
+func (h *AdminHandler) CreateCuisine(w http.ResponseWriter, r *http.Request) {
+	var req GlobalCategoryFormInput
+	if err := validator.DecodeAndValidate(r.Body, &req); err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if strings.TrimSpace(req.Scope) == "country" && req.CountryID == nil {
+		response.Error(w, http.StatusBadRequest, "country_id is required when scope is \"country\" (pick a concrete country, or choose Global)")
+		return
+	}
+	req.TaxonomyType = "cuisine"
+	req.Vertical = "food"
+	item, err := h.service.CreateGlobalCategory(r.Context(), &req)
+	if err != nil {
+		adminFail(w, "CreateCuisine", err, http.StatusInternalServerError)
+		return
+	}
+	response.Success(w, http.StatusCreated, "Cuisine created successfully", item)
 }
 
 func (h *AdminHandler) UpdateGlobalCategory(w http.ResponseWriter, r *http.Request) {
@@ -282,16 +321,46 @@ func (h *AdminHandler) UpdateGlobalCategory(w http.ResponseWriter, r *http.Reque
 		response.Error(w, http.StatusBadRequest, "country_id is required when scope is \"country\" (pick a concrete country, or choose Global)")
 		return
 	}
+	req.TaxonomyType = "category"
 	item, err := h.service.UpdateGlobalCategory(r.Context(), id, &req)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			response.Error(w, http.StatusNotFound, "Global category not found")
 			return
 		}
-		response.Error(w, http.StatusInternalServerError, "Failed to update global category", err.Error())
+		adminFail(w, "UpdateGlobalCategory", err, http.StatusInternalServerError)
 		return
 	}
 	response.Success(w, http.StatusOK, "Global category updated successfully", item)
+}
+
+func (h *AdminHandler) UpdateCuisine(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid cuisine ID")
+		return
+	}
+	var req GlobalCategoryFormInput
+	if err := validator.DecodeAndValidate(r.Body, &req); err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if strings.TrimSpace(req.Scope) == "country" && req.CountryID == nil {
+		response.Error(w, http.StatusBadRequest, "country_id is required when scope is \"country\" (pick a concrete country, or choose Global)")
+		return
+	}
+	req.TaxonomyType = "cuisine"
+	req.Vertical = "food"
+	item, err := h.service.UpdateGlobalCategory(r.Context(), id, &req)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			response.Error(w, http.StatusNotFound, "Cuisine not found")
+			return
+		}
+		adminFail(w, "UpdateCuisine", err, http.StatusInternalServerError)
+		return
+	}
+	response.Success(w, http.StatusOK, "Cuisine updated successfully", item)
 }
 
 func (h *AdminHandler) ToggleGlobalCategoryStatus(w http.ResponseWriter, r *http.Request) {

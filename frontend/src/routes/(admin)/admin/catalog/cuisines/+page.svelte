@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { api } from "$lib/api";
+  import { mediaUrl } from "$lib/utils/media-url";
   import { i18n, t } from "$lib/i18n/index.svelte.js";
   import { toast } from "svelte-sonner";
   import { Button } from "$lib/components/ui/button/index.js";
@@ -223,7 +224,7 @@
 
   async function toggleStatus(c: CuisineItem) {
     try {
-      await api.put(`/admin/catalog/global-categories/${c.id}/status`, {});
+      await api.put(`/admin/cuisines/${c.id}/status`, {});
       c.is_active = !c.is_active;
       cuisines = [...cuisines];
     } catch (err: any) {
@@ -532,7 +533,12 @@
                       style="background-color: {c.color_hex ? c.color_hex + '1A' : '#10b9811A'}"
                     >
                       {#if c.icon_url}
-                        <img src={c.icon_url} alt={c.name} class="w-full h-full object-cover" />
+                        <img
+                          src={mediaUrl(c.icon_url)}
+                          alt={c.name}
+                          onerror={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
+                          class="w-full h-full object-cover"
+                        />
                       {:else}
                         <UtensilsCrossed class="w-4 h-4" style="color: {c.color_hex || '#10b981'}" />
                       {/if}

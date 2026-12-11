@@ -79,6 +79,7 @@ type AdminRepository interface {
 	ReassignStoreZone(ctx context.Context, id uuid.UUID, req *AdminStoreZoneInput) (*AdminStoreItem, error)
 	DeleteStore(ctx context.Context, id uuid.UUID) error
 	GetGlobalCategories(ctx context.Context) ([]GlobalCategoryItem, error)
+	GetGlobalCategoriesFiltered(ctx context.Context, filter GlobalCategoryFilter) ([]GlobalCategoryItem, error)
 	GetGlobalCategoryByID(ctx context.Context, id uuid.UUID) (*GlobalCategoryItem, error)
 	CreateGlobalCategory(ctx context.Context, req *GlobalCategoryFormInput) (*GlobalCategoryItem, error)
 	UpdateGlobalCategory(ctx context.Context, id uuid.UUID, req *GlobalCategoryFormInput) (*GlobalCategoryItem, error)

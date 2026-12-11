@@ -84,31 +84,38 @@ func EnsureCatalogTreeAndCuisineSchema(db *gorm.DB) {
 			sort_order       INT NOT NULL DEFAULT 0,
 			PRIMARY KEY (cuisine_id, category_name)
 		)`,
-		`INSERT INTO merchant_categories (name, name_bn, slug, color_hex, sort_order, is_active, is_featured) VALUES
-			('Bangladeshi','','bangladeshi','#2E7D32',1,true,true),
-			('Mughlai','','mughlai','#6A1B9A',2,true,true),
-			('Chinese','','chinese','#E53935',3,true,true),
-			('Indian','','indian','#FF6F00',4,true,true),
-			('Fast Food','','fast-food','#FDD835',5,true,true),
-			('Thai','','thai','#00897B',6,true,true),
-			('Italian','','italian','#43A047',7,true,true),
-			('Japanese','','japanese','#EC407A',8,true,false),
-			('Korean','','korean','#5C6BC0',9,true,false),
-			('Turkish','','turkish','#8D6E63',10,true,false),
-			('Arabic','','arabic','#FFB300',11,true,false),
-			('Mexican','','mexican','#EF6C00',12,true,false),
-			('Indo-Chinese','','indo-chinese','#D84315',13,true,false),
-			('Continental','','continental','#1565C0',14,true,false),
-			('BBQ & Grill','','bbq-and-grill','#BF360C',15,true,true),
-			('Seafood','','seafood','#0097A7',16,true,false),
-			('Dessert & Bakery','','dessert-bakery','#F48FB1',17,true,false),
-			('Healthy & Diet','','healthy-diet','#66BB6A',18,true,false),
-			('Beverages','','beverages','#42A5F5',19,true,false),
-			('Street Food','','street-food','#FF7043',20,true,false)
+		`ALTER TABLE merchant_categories ADD COLUMN IF NOT EXISTS taxonomy_type VARCHAR(20) NOT NULL DEFAULT 'category'`,
+		`INSERT INTO merchant_categories (name, name_bn, slug, color_hex, sort_order, is_active, is_featured, vertical, taxonomy_type) VALUES
+			('Bangladeshi','','bangladeshi','#2E7D32',1,true,true,'food','cuisine'),
+			('Mughlai','','mughlai','#6A1B9A',2,true,true,'food','cuisine'),
+			('Chinese','','chinese','#E53935',3,true,true,'food','cuisine'),
+			('Indian','','indian','#FF6F00',4,true,true,'food','cuisine'),
+			('Fast Food','','fast-food','#FDD835',5,true,true,'food','cuisine'),
+			('Thai','','thai','#00897B',6,true,true,'food','cuisine'),
+			('Italian','','italian','#43A047',7,true,true,'food','cuisine'),
+			('Japanese','','japanese','#EC407A',8,true,false,'food','cuisine'),
+			('Korean','','korean','#5C6BC0',9,true,false,'food','cuisine'),
+			('Turkish','','turkish','#8D6E63',10,true,false,'food','cuisine'),
+			('Arabic','','arabic','#FFB300',11,true,false,'food','cuisine'),
+			('Mexican','','mexican','#EF6C00',12,true,false,'food','cuisine'),
+			('Indo-Chinese','','indo-chinese','#D84315',13,true,false,'food','cuisine'),
+			('Continental','','continental','#1565C0',14,true,false,'food','cuisine'),
+			('BBQ & Grill','','bbq-and-grill','#BF360C',15,true,true,'food','cuisine'),
+			('Street Food','','street-food','#FF7043',16,true,false,'food','cuisine')
 		ON CONFLICT (slug) DO UPDATE SET
 			name_bn = COALESCE(NULLIF(merchant_categories.name_bn, ''), EXCLUDED.name_bn),
 			color_hex = COALESCE(NULLIF(merchant_categories.color_hex, ''), EXCLUDED.color_hex),
-			is_featured = merchant_categories.is_featured OR EXCLUDED.is_featured`,
+			is_featured = merchant_categories.is_featured OR EXCLUDED.is_featured,
+			taxonomy_type = 'cuisine'`,
+		`INSERT INTO merchant_categories (name, name_bn, slug, color_hex, sort_order, is_active, is_featured, vertical, taxonomy_type) VALUES
+			('Seafood','','seafood','#0097A7',16,true,false,'food','category'),
+			('Dessert & Bakery','','dessert-bakery','#F48FB1',17,true,false,'food','category'),
+			('Healthy & Diet','','healthy-diet','#66BB6A',18,true,false,'food','category'),
+			('Beverages','','beverages','#42A5F5',19,true,false,'food','category')
+		ON CONFLICT (slug) DO UPDATE SET
+			name_bn = COALESCE(NULLIF(merchant_categories.name_bn, ''), EXCLUDED.name_bn),
+			color_hex = COALESCE(NULLIF(merchant_categories.color_hex, ''), EXCLUDED.color_hex),
+			taxonomy_type = 'category'`,
 	}
 	for _, s := range stmts {
 		_ = db.Exec(s).Error
@@ -234,7 +241,7 @@ func (h *RestaurantHandler) GetCuisinesEnhanced(w http.ResponseWriter, r *http.R
 			}
 		}
 	}
-	where := "COALESCE(mc.is_active, true) = true AND mc.vertical = ? AND (mc.country_id IS NULL OR ?::uuid IS NULL OR mc.country_id = ?)"
+	where := "COALESCE(mc.is_active, true) = true AND COALESCE(mc.taxonomy_type, 'category') = 'cuisine' AND mc.vertical = ? AND (mc.country_id IS NULL OR ?::uuid IS NULL OR mc.country_id = ?)"
 	args := []interface{}{vertical, nullableUUID(geoCountryID), nullableUUID(geoCountryID)}
 	childrenCountSQL := `0::bigint AS children_count,`
 	if nestedEnabled {
@@ -389,7 +396,7 @@ func (h *RestaurantHandler) GetCuisineDetail(w http.ResponseWriter, r *http.Requ
 			JOIN merchants m ON m.id = mcm.merchant_id AND m.deleted_at IS NULL AND m.status = 'active'
 			GROUP BY mcm.category_id
 		) cnt ON cnt.category_id = mc.id
-		WHERE mc.slug = ? AND COALESCE(mc.is_active, true) = true
+		WHERE mc.slug = ? AND COALESCE(mc.is_active, true) = true AND COALESCE(mc.taxonomy_type, 'category') = 'cuisine'
 		LIMIT 1
 	`, slug).Scan(&cuisine)
 	if res.Error != nil || res.RowsAffected == 0 || cuisine.ID == uuid.Nil {
@@ -578,7 +585,7 @@ func (h *RestaurantHandler) FilterByCuisines(w http.ResponseWriter, r *http.Requ
 				cuisineIDs = append(cuisineIDs, id)
 			} else {
 				var resolved uuid.UUID
-				if err := db.WithContext(ctx).Raw("SELECT id FROM merchant_categories WHERE slug = ? LIMIT 1", tok).Scan(&resolved).Error; err == nil && resolved != uuid.Nil {
+				if err := db.WithContext(ctx).Raw("SELECT id FROM merchant_categories WHERE slug = ? AND COALESCE(taxonomy_type, 'category') = 'cuisine' LIMIT 1", tok).Scan(&resolved).Error; err == nil && resolved != uuid.Nil {
 					cuisineIDs = append(cuisineIDs, resolved)
 				}
 			}
@@ -814,6 +821,7 @@ func (h *RestaurantHandler) GetMyCuisines(w http.ResponseWriter, r *http.Request
 			COALESCE(mc.translations, '{}'::jsonb) AS translations
 		FROM merchant_categories mc
 		WHERE COALESCE(mc.is_active, true) = true
+		  AND COALESCE(mc.taxonomy_type, 'category') = 'cuisine'
 		  AND mc.vertical = 'food'
 		  AND mc.parent_id IS NULL
 		  AND (mc.country_id IS NULL OR ?::uuid IS NULL OR mc.country_id = ?)
@@ -880,6 +888,7 @@ func (h *RestaurantHandler) UpdateMyCuisines(w http.ResponseWriter, r *http.Requ
 			SELECT COUNT(*)
 			FROM merchant_categories
 			WHERE id IN ?
+			  AND COALESCE(taxonomy_type, 'category') = 'cuisine'
 			  AND vertical = 'food'
 			  AND COALESCE(is_active, true) = true
 			  AND (country_id IS NULL OR ?::uuid IS NULL OR country_id = ?)
@@ -981,19 +990,33 @@ func (h *RestaurantHandler) UpdateProductCuisines(w http.ResponseWriter, r *http
 		response.Error(w, http.StatusNotFound, "Product not found")
 		return
 	}
-	_ = db.WithContext(ctx).Exec("DELETE FROM product_cuisines WHERE product_id = ?", pid).Error
+	var validIDs []uuid.UUID
 	seen := make(map[uuid.UUID]bool)
 	for _, cid := range req.CuisineIDs {
 		if cid == uuid.Nil || seen[cid] {
 			continue
 		}
 		seen[cid] = true
+		validIDs = append(validIDs, cid)
+	}
+	if len(validIDs) > 0 {
+		var cuisineCount int64
+		if err := db.WithContext(ctx).Raw(
+			`SELECT COUNT(*) FROM merchant_categories WHERE id IN ? AND COALESCE(taxonomy_type, 'category') = 'cuisine' AND COALESCE(is_active, true) = true`,
+			validIDs,
+		).Scan(&cuisineCount).Error; err != nil || int(cuisineCount) != len(validIDs) {
+			response.Error(w, http.StatusBadRequest, "One or more selected IDs are not valid cuisines")
+			return
+		}
+	}
+	_ = db.WithContext(ctx).Exec("DELETE FROM product_cuisines WHERE product_id = ?", pid).Error
+	for _, cid := range validIDs {
 		_ = db.WithContext(ctx).Exec(
 			"INSERT INTO product_cuisines (product_id, cuisine_id) VALUES (?, ?) ON CONFLICT DO NOTHING",
 			pid, cid,
 		).Error
 	}
-	response.Success(w, http.StatusOK, "Product cuisines updated", map[string]interface{}{"cuisine_ids": req.CuisineIDs})
+	response.Success(w, http.StatusOK, "Product cuisines updated", map[string]interface{}{"cuisine_ids": validIDs})
 }
 
 func (h *RestaurantHandler) UpdateProductCategories(w http.ResponseWriter, r *http.Request) {

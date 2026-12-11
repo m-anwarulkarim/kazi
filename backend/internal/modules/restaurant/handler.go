@@ -819,6 +819,29 @@ func (h *RestaurantHandler) RemoveFavorite(w http.ResponseWriter, r *http.Reques
 }
 
 func (h *RestaurantHandler) GetMerchantCategories(w http.ResponseWriter, r *http.Request) {
+	vertical := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("vertical")))
+	serviceSlug := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("service_slug")))
+	if vertical != "" || serviceSlug != "" {
+		db := h.service.GetDB()
+		var tags []models.MerchantCategory
+		q := db.WithContext(r.Context()).
+			Model(&models.MerchantCategory{}).
+			Where("merchant_categories.is_active = true AND COALESCE(merchant_categories.taxonomy_type, 'category') = 'category'")
+		if vertical != "" {
+			q = q.Where("LOWER(merchant_categories.vertical) = ?", vertical)
+		}
+		if serviceSlug != "" {
+			q = q.Joins("LEFT JOIN services sv ON sv.id = merchant_categories.service_id").
+				Where("LOWER(COALESCE(sv.slug, '')) = ?", serviceSlug)
+		}
+		if err := q.Order("merchant_categories.sort_order ASC").Find(&tags).Error; err != nil {
+			restoFixFail(w, "GetMerchantCategories", err, http.StatusInternalServerError)
+			return
+		}
+		response.Success(w, http.StatusOK, "Categories retrieved", tags)
+		return
+	}
+
 	tags, err := h.service.GetMerchantCategories(r.Context())
 	if err != nil {
 		restoFixFail(w, "GetMerchantCategories", err, http.StatusInternalServerError)

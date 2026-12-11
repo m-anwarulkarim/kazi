@@ -138,6 +138,7 @@ type MerchantCategory struct {
 	IsActive      bool       `gorm:"default:true" json:"is_active"`
 	IsFeatured    bool       `gorm:"default:false" json:"is_featured"`
 	Vertical      string     `gorm:"size:30;not null;default:'food'" json:"vertical"`
+	TaxonomyType  string     `gorm:"size:20;not null;default:'category';column:taxonomy_type" json:"taxonomy_type"`
 
 	// Discovery-taxonomy scoping (also covers cuisines: migration 000116 made this
 	// table double as the master Cuisine catalog, referenced from product_cuisines).
