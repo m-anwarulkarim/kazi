@@ -7,7 +7,8 @@ export type CopilotPortal = 'admin' | 'merchant' | 'rider' | 'customer';
 
 export interface CopilotNavChip {
 	label: string;
-	href: string;
+	href?: string;
+	prompt?: string;
 	icon?: string;
 }
 

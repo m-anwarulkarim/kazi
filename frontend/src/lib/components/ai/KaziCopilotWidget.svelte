@@ -319,18 +319,29 @@
 								{msg.content}
 							</div>
 
-							<!-- Navigation Deep-Link Chips -->
+							<!-- Navigation Deep-Link & Quick-Reply Chips -->
 							{#if msg.navChips && msg.navChips.length > 0}
 								<div class="flex flex-wrap gap-1.5">
-									{#each msg.navChips as chip (chip.href)}
-										<a
-											href={chip.href}
-											onclick={() => copilotStore.close()}
-											class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-indigo-200 dark:border-indigo-800 bg-white dark:bg-slate-900 text-[11px] font-bold text-[#5B4DFF] dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-500/15 shadow-2xs transition-colors"
-										>
-											<span>{chip.label}</span>
-											<ArrowUpRight class="w-3 h-3" />
-										</a>
+									{#each msg.navChips as chip (`${chip.href || ''}|${chip.prompt || ''}|${chip.label}`)}
+										{#if chip.prompt}
+											<button
+												type="button"
+												onclick={() => void handleSend(chip.prompt)}
+												class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-indigo-200 dark:border-indigo-800 bg-white dark:bg-slate-900 text-[11px] font-bold text-[#5B4DFF] dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-500/15 shadow-2xs transition-colors cursor-pointer"
+											>
+												<span>{chip.label}</span>
+												<Send class="w-3 h-3" />
+											</button>
+										{:else if chip.href}
+											<a
+												href={chip.href}
+												onclick={() => copilotStore.close()}
+												class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-indigo-200 dark:border-indigo-800 bg-white dark:bg-slate-900 text-[11px] font-bold text-[#5B4DFF] dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-500/15 shadow-2xs transition-colors"
+											>
+												<span>{chip.label}</span>
+												<ArrowUpRight class="w-3 h-3" />
+											</a>
+										{/if}
 									{/each}
 								</div>
 							{/if}

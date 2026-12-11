@@ -101,11 +101,21 @@ func copilotReadToolDeclarations(portal string) []aicore.ToolDeclaration {
 				Description: "Get today's country-scoped platform KPIs: order volume, GMV, active stores, online riders, and pending approvals.",
 			},
 			{
+				Name:        "list_active_stores",
+				Description: "List active merchant stores (up to 5) so the admin can pick a store. Pass intent='create_product' when the user wants to add a product.",
+				Properties: map[string]aicore.ToolProperty{
+					"query":  {Type: "string", Description: "Optional store name filter"},
+					"limit":  {Type: "integer", Description: "Maximum stores to return (1-5, default 5)"},
+					"intent": {Type: "string", Description: "Purpose of listing stores: 'view' (default) or 'create_product'", Enum: []string{"view", "create_product"}},
+				},
+			},
+			{
 				Name:        "lookup_entity",
-				Description: "Look up an order (by order number or UUID), a store (by name/UUID), or a rider (by name/phone/UUID), gated by admin permissions.",
+				Description: "Look up an order (by order number or UUID), a store (by name/UUID), or a rider (by name/phone/UUID), gated by admin permissions. Pass intent='create_product' when looking up a store to add a product.",
 				Properties: map[string]aicore.ToolProperty{
 					"entity_type": {Type: "string", Description: "Type of entity to look up", Enum: []string{"order", "store", "rider"}},
 					"query":       {Type: "string", Description: "Order number (e.g. ORD-...), store name, rider name/phone, or UUID"},
+					"intent":      {Type: "string", Description: "Optional intent for store lookups: 'view' (default), 'create_product', or 'products'", Enum: []string{"view", "create_product", "products"}},
 				},
 				Required: []string{"entity_type", "query"},
 			},
@@ -445,9 +455,90 @@ func (s *AIService) executeCopilotReadTool(ctx context.Context, caller CopilotCa
 			"pending_changes":  kpi.PendingChange,
 		}, []NavChip{{Label: "Dashboard", Href: "/admin", Icon: "layout-dashboard"}, {Label: "Orders", Href: "/admin/orders", Icon: "shopping-bag"}, {Label: "Dispatch Center", Href: "/admin/dispatch", Icon: "map-pin"}}, nil
 
+	case "list_active_stores":
+		if !callerHasAdminPerm(caller, "merchants.view") {
+			return map[string]any{"error": "Missing merchants.view permission"}, nil, nil
+		}
+		q := strings.TrimSpace(fmt.Sprint(args["query"]))
+		if q == "<nil>" {
+			q = ""
+		}
+		intent := strings.ToLower(strings.TrimSpace(fmt.Sprint(args["intent"])))
+		if intent == "" || intent == "<nil>" {
+			intent = "view"
+		}
+		limit := 5
+		if lv, ok := args["limit"]; ok && lv != nil {
+			var parsed int
+			_, _ = fmt.Sscanf(fmt.Sprint(lv), "%d", &parsed)
+			if parsed >= 1 && parsed <= 5 {
+				limit = parsed
+			}
+		}
+
+		where := "deleted_at IS NULL AND status = 'active'"
+		qArgs := []any{}
+		if caller.CountryID != nil && *caller.CountryID != uuid.Nil {
+			where += " AND country_id = ?"
+			qArgs = append(qArgs, *caller.CountryID)
+		}
+		if q != "" {
+			where += " AND LOWER(business_name) LIKE ?"
+			qArgs = append(qArgs, "%"+strings.ToLower(q)+"%")
+		}
+		qArgs = append(qArgs, limit)
+
+		var stores []struct {
+			ID           uuid.UUID `gorm:"column:id"`
+			BusinessName string    `gorm:"column:business_name"`
+			BusinessType string    `gorm:"column:business_type"`
+		}
+		_ = s.db.WithContext(ctx).Raw(`
+			SELECT id, business_name, COALESCE(business_type, '') AS business_type
+			FROM merchants
+			WHERE `+where+`
+			ORDER BY created_at DESC
+			LIMIT ?
+		`, qArgs...).Scan(&stores).Error
+
+		out := make([]map[string]any, 0, len(stores))
+		chips := make([]NavChip, 0, len(stores)+1)
+		for _, st := range stores {
+			out = append(out, map[string]any{
+				"id":            st.ID.String(),
+				"business_name": st.BusinessName,
+				"business_type": st.BusinessType,
+			})
+			if intent == "create_product" {
+				chips = append(chips, NavChip{
+					Label: "+ Add to " + st.BusinessName,
+					Href:  "/admin/catalog/products/create?merchant_id=" + st.ID.String(),
+					Icon:  "plus",
+				})
+			} else {
+				chips = append(chips, NavChip{
+					Label: "Open " + st.BusinessName,
+					Href:  "/admin/stores/" + st.ID.String(),
+					Icon:  "store",
+				})
+			}
+		}
+		if intent == "create_product" {
+			chips = append(chips, NavChip{
+				Label: "Master Catalog (Store-Independent)",
+				Href:  "/admin/catalog/master-products",
+				Icon:  "layers",
+			})
+		}
+		return map[string]any{"stores": out, "count": len(out), "intent": intent}, chips, nil
+
 	case "lookup_entity":
 		etype := strings.ToLower(strings.TrimSpace(fmt.Sprint(args["entity_type"])))
 		q := strings.TrimSpace(fmt.Sprint(args["query"]))
+		intent := strings.ToLower(strings.TrimSpace(fmt.Sprint(args["intent"])))
+		if intent == "" || intent == "<nil>" {
+			intent = "view"
+		}
 		if q == "" {
 			return map[string]any{"error": "query is required"}, nil, nil
 		}
@@ -501,6 +592,25 @@ func (s *AIService) executeCopilotReadTool(ctx context.Context, caller CopilotCa
 			if res.Error != nil || st.ID == uuid.Nil {
 				return map[string]any{"found": false, "query": q}, []NavChip{{Label: "All Merchants", Href: "/admin/stores", Icon: "store"}}, nil
 			}
+			var chips []NavChip
+			switch intent {
+			case "create_product":
+				chips = []NavChip{
+					{Label: "+ Add to " + st.BusinessName, Href: "/admin/catalog/products/create?merchant_id=" + st.ID.String(), Icon: "plus"},
+					{Label: "Master Catalog (Store-Independent)", Href: "/admin/catalog/master-products", Icon: "layers"},
+				}
+			case "products":
+				chips = []NavChip{
+					{Label: st.BusinessName + " Products", Href: "/admin/catalog/products?merchant_id=" + st.ID.String(), Icon: "package"},
+					{Label: "+ Add to " + st.BusinessName, Href: "/admin/catalog/products/create?merchant_id=" + st.ID.String(), Icon: "plus"},
+				}
+			default:
+				chips = []NavChip{
+					{Label: "Open " + st.BusinessName, Href: "/admin/stores/" + st.ID.String(), Icon: "store"},
+					{Label: "+ Add Product", Href: "/admin/catalog/products/create?merchant_id=" + st.ID.String(), Icon: "plus"},
+					{Label: "Store Products", Href: "/admin/catalog/products?merchant_id=" + st.ID.String(), Icon: "package"},
+				}
+			}
 			return map[string]any{
 				"found":           true,
 				"id":              st.ID.String(),
@@ -508,11 +618,7 @@ func (s *AIService) executeCopilotReadTool(ctx context.Context, caller CopilotCa
 				"status":          st.Status,
 				"business_type":   st.BusinessType,
 				"commission_rate": st.Commission,
-			}, []NavChip{
-				{Label: "Open " + st.BusinessName, Href: "/admin/stores/" + st.ID.String(), Icon: "store"},
-				{Label: "+ Add Product", Href: "/admin/catalog/products/create?merchant_id=" + st.ID.String(), Icon: "plus"},
-				{Label: "Store Products", Href: "/admin/catalog/products?merchant_id=" + st.ID.String(), Icon: "package"},
-			}, nil
+			}, chips, nil
 
 		case "rider":
 			if !callerHasAdminPerm(caller, "drivers.view") {

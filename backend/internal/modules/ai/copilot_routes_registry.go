@@ -5,11 +5,12 @@ import (
 	"strings"
 )
 
-// NavChip is a verified deep-link button rendered inside the KAZI AI Copilot drawer.
+// NavChip is a verified deep-link or quick-reply button rendered inside the KAZI AI Copilot drawer.
 type NavChip struct {
-	Label string `json:"label"`
-	Href  string `json:"href"`
-	Icon  string `json:"icon,omitempty"` // Lucide icon key
+	Label  string `json:"label"`
+	Href   string `json:"href,omitempty"`
+	Prompt string `json:"prompt,omitempty"`
+	Icon   string `json:"icon,omitempty"` // Lucide icon key
 }
 
 type routeGuideEntry struct {
@@ -32,7 +33,9 @@ var copilotRouteRegistry = map[string][]routeGuideEntry{
 		{Label: "Merchant Change Requests", Href: "/admin/merchant-changes", Icon: "git-pull-request", Keywords: []string{"change request", "cod", "cuisine change", "service change"}, Summary: "Approve or reject verified store profile, service, or COD changes"},
 		{Label: "Commission Rules", Href: "/admin/commission-rules", Icon: "percent", Keywords: []string{"commission", "fee", "rate", "negotiation", "tier"}, Summary: "3-level hybrid commission rules and merchant rate requests"},
 		{Label: "Finance & Payouts", Href: "/admin/finance", Icon: "wallet", Keywords: []string{"payout", "finance", "settlement", "cashout", "ledger"}, Summary: "Merchant settlements, rider cashouts, and commission ledger"},
-		{Label: "Products Catalog", Href: "/admin/catalog/products", Icon: "package", Keywords: []string{"product", "catalog", "item", "menu", "add product"}, Summary: "Browse and manage marketplace products"},
+		{Label: "Add New Product", Href: "/admin/catalog/products/create", Icon: "plus", Keywords: []string{"add product", "new product", "create product", "add item"}, Summary: "Create a new product for a specific merchant store"},
+		{Label: "Master Catalog", Href: "/admin/catalog/master-products", Icon: "layers", Keywords: []string{"master product", "master catalog", "global product"}, Summary: "Create or manage store-independent global master products"},
+		{Label: "Products Catalog", Href: "/admin/catalog/products", Icon: "package", Keywords: []string{"product", "catalog", "item", "menu"}, Summary: "Browse and manage marketplace products"},
 		{Label: "Verticals & Services", Href: "/admin/verticals-tree", Icon: "layers", Keywords: []string{"vertical", "service", "zone service", "settings module"}, Summary: "Configure verticals, services, zones, and merchant settings modules"},
 		{Label: "Riders Fleet", Href: "/admin/riders", Icon: "bike", Keywords: []string{"rider", "driver", "fleet", "vehicle"}, Summary: "Manage riders, zones, and vehicle capacity"},
 		{Label: "Approval Workflows", Href: "/admin/approvals", Icon: "shield-check", Keywords: []string{"approval", "maker", "checker", "governance"}, Summary: "Multi-admin Maker-Checker approval queue"},

@@ -161,7 +161,11 @@ func buildCopilotSystemPrompt(caller CopilotCallerContext) string {
 	b.WriteString("3. Always format currency with the active country's currency symbol/code.\n")
 	b.WriteString("4. Use read tools to fetch real live data instead of guessing.\n")
 	b.WriteString("5. For ANY state-changing action (creating a product, pausing store, creating voucher, toggling rider status, changing order/store status, adding to cart), ALWAYS call the matching `prepare_*` tool so the user gets a Confirmation Card to review and explicitly Confirm. Never claim an action is already executed before the user clicks Confirm.\n")
-	b.WriteString("6. When giving how-to navigation help, only reference verified routes listed below.\n\n")
+	b.WriteString("6. When giving how-to navigation help, only reference verified routes listed below.\n")
+	if caller.Portal == "admin" {
+		b.WriteString("7. ADMIN ADD-PRODUCT RULE: When an admin asks to add/create a product WITHOUT specifying a store, call `list_active_stores` with `intent: \"create_product\"` (or `lookup_entity` with `entity_type: \"store\"` and `intent: \"create_product\"`) so the user gets direct product-creation links (`/admin/catalog/products/create?merchant_id=<id>`) and/or Master Catalog (`/admin/catalog/master-products`) — NEVER send store profile `/admin/stores/<id>` links for product creation. Once the store and product name are known (price is optional, defaults to 0), call `prepare_admin_product_draft`.\n")
+	}
+	b.WriteString("\n")
 	b.WriteString(SystemRouteGuide(caller.Portal))
 	return b.String()
 }
@@ -201,12 +205,13 @@ func (s *AIService) HandleCopilotChat(ctx context.Context, caller CopilotCallerC
 	navChips := MatchNavChipsForQuery(caller.Portal, msg)
 	chipSeen := map[string]bool{}
 	for _, c := range navChips {
-		chipSeen[c.Href] = true
+		chipSeen[c.Href+"|"+c.Prompt] = true
 	}
 	addChips := func(incoming []NavChip) {
 		for _, c := range incoming {
-			if !chipSeen[c.Href] && len(navChips) < 4 {
-				chipSeen[c.Href] = true
+			key := c.Href + "|" + c.Prompt
+			if !chipSeen[key] && len(navChips) < 6 {
+				chipSeen[key] = true
 				navChips = append(navChips, c)
 			}
 		}

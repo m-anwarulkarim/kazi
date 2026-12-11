@@ -197,11 +197,11 @@ func copilotWriteToolDeclarations(portal string) []aicore.ToolDeclaration {
 			},
 			{
 				Name:        "prepare_admin_product_draft",
-				Description: "Prepare a confirmation card for an admin to add a new product to a specific merchant store (requires catalog.create permission). NEVER creates the product until confirmed.",
+				Description: "Prepare a confirmation card for an admin to add a new product to a specific merchant store (requires catalog.create permission). Price is optional and defaults to 0. NEVER creates the product until confirmed.",
 				Properties: map[string]aicore.ToolProperty{
 					"store_id_or_name": {Type: "string", Description: "Target store UUID or business name (e.g. 'Bento & Box')"},
 					"name":             {Type: "string", Description: "Product name"},
-					"price":            {Type: "number", Description: "Selling price in major currency units (e.g. 12.50 or 350)"},
+					"price":            {Type: "number", Description: "Optional selling price in major currency units (e.g. 12.50 or 350; defaults to 0)"},
 					"description":      {Type: "string", Description: "Short clear product description"},
 					"unit_code":        {Type: "string", Description: "Measurement unit code, default 'POR' for Portion"},
 					"spice_level":      {Type: "string", Description: "Spice level for food items", Enum: []string{"none", "mild", "medium", "hot", "extra_hot"}},
@@ -209,7 +209,7 @@ func copilotWriteToolDeclarations(portal string) []aicore.ToolDeclaration {
 					"dietary_tags":     {Type: "array", ItemType: "string", Description: "Optional dietary tags"},
 					"image_url":        {Type: "string", Description: "Optional product image URL"},
 				},
-				Required: []string{"store_id_or_name", "name", "price"},
+				Required: []string{"store_id_or_name", "name"},
 			},
 		}
 	case "customer":
@@ -668,8 +668,8 @@ func (s *AIService) executeCopilotPrepareTool(ctx context.Context, caller Copilo
 		storeRef := strings.TrimSpace(fmt.Sprint(args["store_id_or_name"]))
 		pName := strings.TrimSpace(fmt.Sprint(args["name"]))
 		priceMajor := argFloat(args, "price")
-		if storeRef == "" || pName == "" || priceMajor <= 0 {
-			return map[string]any{"error": "store_id_or_name, product name, and a positive price are required."}, nil, nil
+		if storeRef == "" || pName == "" || priceMajor < 0 {
+			return map[string]any{"error": "store_id_or_name and product name are required (price must be >= 0)."}, nil, nil
 		}
 		var st struct {
 			ID           uuid.UUID `gorm:"column:id"`
