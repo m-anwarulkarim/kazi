@@ -244,7 +244,7 @@ func (h *Handler) ServeActiveAds(w http.ResponseWriter, r *http.Request) {
 		q = q.Where("(COALESCE(NULLIF(ad.set_service_slug, ''), NULLIF(c.service_slug, '')) IS NULL OR LOWER(COALESCE(NULLIF(ad.set_service_slug, ''), c.service_slug)) = ?)", qVertical)
 	}
 	if filterType != "" {
-		q = q.Where("(c.type = ? OR (ad.placements IS NOT NULL AND ad.placements ? ?))", filterType, filterType)
+		q = q.Where("(c.type = ? OR (ad.placements IS NOT NULL AND jsonb_exists(ad.placements, ?)))", filterType, filterType)
 	}
 
 	// Fetch more than limit so we can filter by targeting in-memory
