@@ -503,11 +503,16 @@ func (h *Handler) AdminReassignDriverZone(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	if err := h.db.WithContext(r.Context()).Exec(
-		"UPDATE drivers SET zone_id = ?, updated_at = NOW() WHERE id = ?",
+	res := h.db.WithContext(r.Context()).Exec(
+		"UPDATE drivers SET zone_id = ?, updated_at = NOW() WHERE id = ? AND deleted_at IS NULL",
 		req.ZoneID, driverID,
-	).Error; err != nil {
+	)
+	if res.Error != nil {
 		response.Error(w, http.StatusInternalServerError, "Failed to update driver zone")
+		return
+	}
+	if res.RowsAffected == 0 {
+		response.Error(w, http.StatusNotFound, "Rider not found")
 		return
 	}
 

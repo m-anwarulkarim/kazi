@@ -164,12 +164,10 @@ func (h *OffersHandler) GetStrip(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	now := time.Now()
-
 	var coupons []models.Coupon
 	cq := applyPublicCouponFilter(
 		h.db.WithContext(r.Context()).Model(&models.Coupon{}).Preload("Vertical").
-			Where("is_active = ? AND starts_at <= ? AND expires_at >= ?", true, now, now),
+			Where("is_active = ? AND (starts_at IS NULL OR starts_at <= NOW()) AND (expires_at IS NULL OR expires_at > NOW()) AND (max_uses_total IS NULL OR max_uses_total <= 0 OR used_count < max_uses_total)", true),
 	)
 	if countryID != nil {
 		cq = cq.Where("country_id IS NULL OR country_id = ?", *countryID)
@@ -187,7 +185,7 @@ func (h *OffersHandler) GetStrip(w http.ResponseWriter, r *http.Request) {
 
 	var offers []models.ClaimableOffer
 	oq := h.db.WithContext(r.Context()).Model(&models.ClaimableOffer{}).Preload("Vertical").
-		Where("is_active = ? AND starts_at <= ? AND ends_at >= ?", true, now, now)
+		Where("is_active = ? AND (starts_at IS NULL OR starts_at <= NOW()) AND (ends_at IS NULL OR ends_at > NOW()) AND (max_claims_total IS NULL OR max_claims_total <= 0 OR claimed_count < max_claims_total)", true)
 	if countryID != nil {
 		oq = oq.Where("country_id IS NULL OR country_id = ?", *countryID)
 	}
@@ -692,7 +690,6 @@ func (h *OffersHandler) GetEligibleWalletVouchers(w http.ResponseWriter, r *http
 		return cartVerticalSet[voucherSlug]
 	}
 
-	now := time.Now()
 	userID := middleware.GetUserID(r)
 	seenCodes := make(map[string]bool)
 	vouchers := make([]eligibleVoucherOut, 0)
@@ -715,7 +712,7 @@ func (h *OffersHandler) GetEligibleWalletVouchers(w http.ResponseWriter, r *http
 			if len(codes) > 0 {
 				var claimedCoupons []models.Coupon
 				h.db.WithContext(r.Context()).Preload("Vertical").
-					Where("code IN ? AND is_active = ? AND starts_at <= ? AND expires_at >= ?", codes, true, now, now).
+					Where("code IN ? AND is_active = ? AND (starts_at IS NULL OR starts_at <= NOW()) AND (expires_at IS NULL OR expires_at > NOW()) AND (max_uses_total IS NULL OR max_uses_total <= 0 OR used_count < max_uses_total)", codes, true).
 					Find(&claimedCoupons)
 
 				usageCounts := make(map[uuid.UUID]int64)
@@ -778,7 +775,7 @@ func (h *OffersHandler) GetEligibleWalletVouchers(w http.ResponseWriter, r *http
 	// 2. Public active country-scoped coupons (excluding private OFR-* codes).
 	pq := applyPublicCouponFilter(
 		h.db.WithContext(r.Context()).Model(&models.Coupon{}).Preload("Vertical").
-			Where("is_active = ? AND starts_at <= ? AND expires_at >= ?", true, now, now),
+			Where("is_active = ? AND (starts_at IS NULL OR starts_at <= NOW()) AND (expires_at IS NULL OR expires_at > NOW()) AND (max_uses_total IS NULL OR max_uses_total <= 0 OR used_count < max_uses_total)", true),
 	)
 	if countryID != nil {
 		pq = pq.Where("country_id IS NULL OR country_id = ?", *countryID)

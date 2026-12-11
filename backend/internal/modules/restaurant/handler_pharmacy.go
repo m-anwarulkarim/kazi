@@ -52,6 +52,7 @@ func slugifyPharmacyName(name string) string {
 func (h *RestaurantHandler) RegisterPharmacyMerchantRoutes(r chi.Router, authMiddleware func(http.Handler) http.Handler, db *gorm.DB) {
 	r.Group(func(protected chi.Router) {
 		protected.Use(authMiddleware)
+		protected.Use(RequireMerchantFeature(db, "prescription_vault"))
 		protected.Post("/pharmacy/unlock-prescription", h.UnlockPrescription(db))
 		protected.Put("/pharmacy/prescription-digital", h.UpdateDigitalPrescription(db))
 		protected.Post("/pharmacy/view-original-log", h.LogOriginalPrescriptionView(db))

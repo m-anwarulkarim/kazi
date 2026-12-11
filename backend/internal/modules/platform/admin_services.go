@@ -100,6 +100,11 @@ func matchesServiceRegion(allowed []string, query string, allowSubstring bool) b
 	return false
 }
 
+type publicServiceItemOut struct {
+	models.ServiceItem
+	AvailabilityMode string `json:"availability_mode,omitempty"`
+}
+
 func (h *Handler) ListPublicServices(w http.ResponseWriter, r *http.Request) {
 	section := r.URL.Query().Get("section") // "local", "global", "both", or empty=all active
 	qCountry := strings.ToUpper(strings.TrimSpace(r.URL.Query().Get("country")))
@@ -120,9 +125,33 @@ func (h *Handler) ListPublicServices(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if qCountry != "" || qCity != "" {
-		filtered := make([]models.ServiceItem, 0, len(items))
-		for _, item := range items {
+	// Cross-check country_services so disabling a service in /admin/verticals-tree
+	// hides it (or marks it coming_soon / maintenance) on the homepage marquee.
+	type countrySvcState struct {
+		Slug     string `gorm:"column:slug"`
+		IsActive bool   `gorm:"column:is_active"`
+		Status   string `gorm:"column:status"`
+		Config   string `gorm:"column:config"`
+	}
+	csBySlug := map[string]countrySvcState{}
+	if qCountry != "" {
+		var csRows []countrySvcState
+		_ = h.db.WithContext(r.Context()).Raw(`
+			SELECT LOWER(s.slug) AS slug, cs.is_active, COALESCE(cs.status, 'active') AS status,
+			       COALESCE(cs.config, '{}'::jsonb)::text AS config
+			FROM country_services cs
+			JOIN services s ON s.id = cs.service_id AND s.deleted_at IS NULL
+			JOIN countries c ON c.id = cs.country_id AND c.deleted_at IS NULL
+			WHERE UPPER(c.code) = ?
+		`, qCountry).Scan(&csRows).Error
+		for _, row := range csRows {
+			csBySlug[row.Slug] = row
+		}
+	}
+
+	out := make([]publicServiceItemOut, 0, len(items))
+	for _, item := range items {
+		if qCountry != "" || qCity != "" {
 			countries := parseServiceRegionList(item.AllowedCountries)
 			cities := parseServiceRegionList(item.AllowedCities)
 			if qCountry != "" && len(countries) > 0 && !matchesServiceRegion(countries, qCountry, false) {
@@ -131,16 +160,51 @@ func (h *Handler) ListPublicServices(w http.ResponseWriter, r *http.Request) {
 			if qCity != "" && len(cities) > 0 && !matchesServiceRegion(cities, qCity, true) {
 				continue
 			}
-			filtered = append(filtered, item)
 		}
-		items = filtered
+
+		availMode := "live"
+		if qCountry != "" && len(csBySlug) > 0 {
+			slugKey := strings.ToLower(strings.TrimSpace(item.Slug))
+			altKey := strings.ReplaceAll(slugKey, "-", "_")
+			cs, found := csBySlug[slugKey]
+			if !found {
+				cs, found = csBySlug[altKey]
+			}
+			if found {
+				var cfg struct {
+					AvailabilityMode string `json:"availability_mode"`
+					PromoBadge       string `json:"promo_badge"`
+				}
+				_ = json.Unmarshal([]byte(cs.Config), &cfg)
+				mode := strings.ToLower(strings.TrimSpace(cfg.AvailabilityMode))
+				if mode == "coming_soon" || mode == "maintenance" {
+					availMode = mode
+				}
+				disabledInCountry := !cs.IsActive || cs.Status == "inactive" || cs.Status == "suspended"
+				if disabledInCountry && availMode == "live" {
+					continue
+				}
+				if availMode == "coming_soon" {
+					item.Badge = "Coming Soon"
+				} else if availMode == "maintenance" {
+					item.Badge = "Maintenance"
+				} else if strings.TrimSpace(cfg.PromoBadge) != "" {
+					item.Badge = strings.TrimSpace(cfg.PromoBadge)
+				}
+			}
+		}
+
+		out = append(out, publicServiceItemOut{
+			ServiceItem:      item,
+			AvailabilityMode: availMode,
+		})
 	}
 
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-cache")
 	json.NewEncoder(w).Encode(map[string]interface{}{
 		"success": true,
-		"data":    items,
+		"data":    out,
 	})
 }
 

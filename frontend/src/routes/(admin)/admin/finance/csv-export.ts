@@ -1,9 +1,12 @@
 import { t } from '$lib/i18n/index.svelte.js';
+import { country } from '$lib/stores/country.svelte';
 import { toast } from 'svelte-sonner';
 import { escapeCsvCell, getSettlementNet } from './helpers';
 import type { TabKey, MerchantSettlement, DriverCashout, CommissionLedgerRow } from './types';
 
 export function exportTabCsv(activeTab: TabKey, settlements: MerchantSettlement[], cashouts: DriverCashout[], filteredSettlements: MerchantSettlement[], filteredCashouts: DriverCashout[], filteredLedger: CommissionLedgerRow[]) {
+	const cc = country.current?.currency_code || 'BDT';
+	const factor = country.current?.config?.minor_units_per_major ?? 100;
 	let headers: string[] = [];
 	let rows: unknown[][] = [];
 	let filename = `kazi-finance-${activeTab}-${new Date().toISOString().slice(0, 10)}.csv`;
@@ -16,9 +19,9 @@ export function exportTabCsv(activeTab: TabKey, settlements: MerchantSettlement[
 		headers = [
 			'ID',
 			'Merchant',
-			'Gross Amount (BDT)',
-			'Fee (BDT)',
-			'Net Payable (BDT)',
+			`Gross Amount (${cc})`,
+			`Fee (${cc})`,
+			`Net Payable (${cc})`,
 			'Method',
 			'Account Number',
 			'Account Name',
@@ -31,9 +34,9 @@ export function exportTabCsv(activeTab: TabKey, settlements: MerchantSettlement[
 		rows = filteredSettlements.map((s) => [
 			s.id,
 			s.merchant_name,
-			((s.amount || 0) / 100).toFixed(2),
-			((s.fee || 0) / 100).toFixed(2),
-			(getSettlementNet(s) / 100).toFixed(2),
+			((s.amount || 0) / factor).toFixed(2),
+			((s.fee || 0) / factor).toFixed(2),
+			(getSettlementNet(s) / factor).toFixed(2),
 			s.method,
 			s.account_number || '',
 			s.account_name || '',
@@ -52,7 +55,7 @@ export function exportTabCsv(activeTab: TabKey, settlements: MerchantSettlement[
 			'ID',
 			'Rider Name',
 			'Rider Phone',
-			'Amount (BDT)',
+			`Amount (${cc})`,
 			'Method',
 			'Account Number',
 			'Account Name',
@@ -66,7 +69,7 @@ export function exportTabCsv(activeTab: TabKey, settlements: MerchantSettlement[
 			c.id,
 			c.driver_name,
 			c.driver_phone || '',
-			((c.amount || 0) / 100).toFixed(2),
+			((c.amount || 0) / factor).toFixed(2),
 			c.method,
 			c.account_number || '',
 			c.account_name || '',
@@ -85,22 +88,22 @@ export function exportTabCsv(activeTab: TabKey, settlements: MerchantSettlement[
 			'ID',
 			'Order Number',
 			'Merchant',
-			'Order Total (BDT)',
+			`Order Total (${cc})`,
 			'Commission Rate (%)',
-			'Commission Amount (BDT)',
-			'Tax on Commission (BDT)',
-			'Net to Merchant (BDT)',
+			`Commission Amount (${cc})`,
+			`Tax on Commission (${cc})`,
+			`Net to Merchant (${cc})`,
 			'Created At'
 		];
 		rows = filteredLedger.map((l) => [
 			l.id,
 			l.order_number,
 			l.merchant_name,
-			((l.order_total || 0) / 100).toFixed(2),
+			((l.order_total || 0) / factor).toFixed(2),
 			l.commission_rate ?? 0,
-			((l.commission_amt || 0) / 100).toFixed(2),
-			((l.tax_on_commission || 0) / 100).toFixed(2),
-			((l.net_to_merchant || 0) / 100).toFixed(2),
+			((l.commission_amt || 0) / factor).toFixed(2),
+			((l.tax_on_commission || 0) / factor).toFixed(2),
+			((l.net_to_merchant || 0) / factor).toFixed(2),
 			l.created_at || ''
 		]);
 	}

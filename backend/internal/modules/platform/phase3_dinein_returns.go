@@ -14,6 +14,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/middleware"
+	"github.com/kazi/delivery-platform/internal/modules/restaurant"
 	"github.com/kazi/delivery-platform/internal/shared/response"
 	"gorm.io/gorm"
 )
@@ -79,11 +80,14 @@ func (h *Handler) RegisterPhase3DineInAndReturnRoutes(api chi.Router, authMw fun
 }
 
 func (h *Handler) RegisterPhase3MerchantRoutes(p chi.Router) {
-	p.Get("/my/reservations", h.MerchantListReservations)
-	p.Put("/my/reservations/{id}/status", h.MerchantUpdateReservationStatus)
-	p.Get("/my/dine-in/tables", h.MerchantGetDineInTables)
+	p.Group(func(di chi.Router) {
+		di.Use(restaurant.RequireMerchantFeature(h.db, "dine_in"))
+		di.Get("/my/reservations", h.MerchantListReservations)
+		di.Put("/my/reservations/{id}/status", h.MerchantUpdateReservationStatus)
+		di.Get("/my/dine-in/tables", h.MerchantGetDineInTables)
+		h.RegisterMerchantDineInEnhancedRoutes(di)
+	})
 	h.RegisterFloorPlanMerchantRoutes(p)
-	h.RegisterMerchantDineInEnhancedRoutes(p)
 
 	p.Get("/my/returns", h.MerchantListReturns)
 	p.Put("/my/returns/{id}/inspect", h.MerchantInspectReturn)

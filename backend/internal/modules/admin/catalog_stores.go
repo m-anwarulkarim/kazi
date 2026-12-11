@@ -2,6 +2,7 @@ package admin
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"math"
 	"net/http"
@@ -15,8 +16,29 @@ import (
 	"github.com/kazi/delivery-platform/internal/shared/catalogcfg"
 	"github.com/kazi/delivery-platform/internal/shared/geozone"
 	"github.com/kazi/delivery-platform/internal/shared/localize"
+	"golang.org/x/crypto/bcrypt"
 	"gorm.io/gorm"
 )
+
+func validateStoreBusinessType(ctx context.Context, db *gorm.DB, slug string) error {
+	clean := strings.ToLower(strings.TrimSpace(slug))
+	if clean == "" {
+		return newAdminUserErr(http.StatusBadRequest, "invalid_business_type", "Business type is required")
+	}
+	var svcCount int64
+	if err := db.WithContext(ctx).Table("services").
+		Where("LOWER(slug) = ? AND deleted_at IS NULL", clean).
+		Count(&svcCount).Error; err == nil && svcCount > 0 {
+		return nil
+	}
+	var btCount int64
+	if err := db.WithContext(ctx).Table("business_types").
+		Where("LOWER(slug) = ?", clean).
+		Count(&btCount).Error; err == nil && btCount > 0 {
+		return nil
+	}
+	return newAdminUserErr(http.StatusBadRequest, "invalid_business_type", fmt.Sprintf("Unknown business type %q. Create it under Services or Business Types first.", clean))
+}
 
 func sanitizeBusinessModels(in []string) (models.StringArr, error) {
 	if len(in) == 0 {
@@ -629,9 +651,15 @@ type adminStoreScanRow struct {
 	Postcode          *string    `gorm:"column:postcode"`
 	Latitude          *float64   `gorm:"column:latitude"`
 	Longitude         *float64   `gorm:"column:longitude"`
-	CityID            *uuid.UUID `gorm:"column:city_id"`
-	ZoneID            *uuid.UUID `gorm:"column:zone_id"`
-	CommissionRate    float64    `gorm:"column:commission_rate"`
+	CityID               *uuid.UUID       `gorm:"column:city_id"`
+	ZoneID               *uuid.UUID       `gorm:"column:zone_id"`
+	CountryID            *uuid.UUID       `gorm:"column:country_id"`
+	CommissionRate       float64          `gorm:"column:commission_rate"`
+	FreeDeliveryRadius   float64          `gorm:"column:free_delivery_radius"`
+	FreeDeliveryMinOrder int64            `gorm:"column:free_delivery_min_order"`
+	ExtraPerMileCharge   int64            `gorm:"column:extra_per_mile_charge"`
+	MaxDeliveryRadius    *float64         `gorm:"column:max_delivery_radius"`
+	BankAccount          models.JSON      `gorm:"column:bank_account"`
 	IsVerified        bool       `gorm:"column:is_verified"`
 	IsFeatured        bool       `gorm:"column:is_featured"`
 	IsBusy            bool       `gorm:"column:is_busy"`
@@ -733,27 +761,37 @@ func (r *adminRepo) buildAdminStoreItems(ctx context.Context, rows []adminStoreS
 		if codSt == "" {
 			codSt = "disabled"
 		}
+		var bankAccount models.JSON
+		if len(row.BankAccount) > 0 && string(row.BankAccount) != "null" {
+			bankAccount = row.BankAccount
+		}
 		items = append(items, AdminStoreItem{
-			ID:                row.ID,
-			UserID:            row.UserID,
-			BusinessName:      row.BusinessName,
-			Slug:              row.Slug,
-			BusinessType:      row.BusinessType,
-			Description:       row.Description,
-			LogoURL:           row.LogoURL,
-			CoverImageURL:     row.CoverImageURL,
-			Phone:             row.Phone,
-			Email:             row.Email,
-			OwnerName:         row.OwnerName,
-			TaxID:             row.TaxID,
-			VATRateOverride:   row.VATRateOverride,
-			FullAddress:       row.FullAddress,
-			Postcode:          row.Postcode,
-			Latitude:          row.Latitude,
-			Longitude:         row.Longitude,
-			CityID:            row.CityID,
-			ZoneID:            row.ZoneID,
-			CommissionRate:    row.CommissionRate,
+			ID:                   row.ID,
+			UserID:               row.UserID,
+			BusinessName:         row.BusinessName,
+			Slug:                 row.Slug,
+			BusinessType:         row.BusinessType,
+			Description:          row.Description,
+			LogoURL:              row.LogoURL,
+			CoverImageURL:        row.CoverImageURL,
+			Phone:                row.Phone,
+			Email:                row.Email,
+			OwnerName:            row.OwnerName,
+			TaxID:                row.TaxID,
+			VATRateOverride:      row.VATRateOverride,
+			FullAddress:          row.FullAddress,
+			Postcode:             row.Postcode,
+			Latitude:             row.Latitude,
+			Longitude:            row.Longitude,
+			CityID:               row.CityID,
+			ZoneID:               row.ZoneID,
+			CountryID:            row.CountryID,
+			CommissionRate:       row.CommissionRate,
+			FreeDeliveryRadius:   row.FreeDeliveryRadius,
+			FreeDeliveryMinOrder: row.FreeDeliveryMinOrder,
+			ExtraPerMileCharge:   row.ExtraPerMileCharge,
+			MaxDeliveryRadius:    row.MaxDeliveryRadius,
+			BankAccount:          bankAccount,
 			IsVerified:        row.IsVerified,
 			IsFeatured:        row.IsFeatured,
 			IsBusy:            row.IsBusy,
@@ -863,7 +901,13 @@ const adminStoreSelectSQL = `
 		ST_X(m.location::geometry) AS longitude,
 		m.city_id,
 		m.zone_id,
+		m.country_id,
 		COALESCE(m.commission_rate, 20.00) AS commission_rate,
+		COALESCE(m.free_delivery_radius, 0) AS free_delivery_radius,
+		COALESCE(m.free_delivery_min_order, 0) AS free_delivery_min_order,
+		COALESCE(m.extra_per_mile_charge, 0) AS extra_per_mile_charge,
+		m.max_delivery_radius,
+		m.bank_account,
 		COALESCE(m.is_verified, false) AS is_verified,
 		COALESCE(m.is_featured, false) AS is_featured,
 		COALESCE(m.is_busy, false) AS is_busy,
@@ -934,20 +978,26 @@ func (r *adminRepo) GetStoreByID(ctx context.Context, id uuid.UUID) (*AdminStore
 	return &items[0], nil
 }
 
-func (r *adminRepo) resolveZoneCityAndPoint(ctx context.Context, zoneID *uuid.UUID) (cityID *uuid.UUID, lng, lat float64) {
+func (r *adminRepo) resolveZoneCityAndPoint(ctx context.Context, zoneID *uuid.UUID, countryID ...*uuid.UUID) (cityID *uuid.UUID, lng, lat float64) {
 	if defLat, defLng, ok := middleware.GetDefaultCoordsFromContext(ctx); ok {
 		lat, lng = defLat, defLng
 	}
+	var resolvedCountryID *uuid.UUID
+	if len(countryID) > 0 && countryID[0] != nil && *countryID[0] != uuid.Nil {
+		resolvedCountryID = countryID[0]
+	}
 	if zoneID != nil && *zoneID != uuid.Nil {
 		type zoneGeoRow struct {
-			CityID *uuid.UUID `gorm:"column:city_id"`
-			Lng    float64    `gorm:"column:lng"`
-			Lat    float64    `gorm:"column:lat"`
+			CityID    *uuid.UUID `gorm:"column:city_id"`
+			CountryID *uuid.UUID `gorm:"column:country_id"`
+			Lng       float64    `gorm:"column:lng"`
+			Lat       float64    `gorm:"column:lat"`
 		}
 		var zg zoneGeoRow
 		res := r.db.WithContext(ctx).Raw(`
 			SELECT
 				z.city_id,
+				z.country_id,
 				COALESCE(ST_X(ST_Centroid(z.boundary::geometry)), z.center_lng, c.default_lng, 0) AS lng,
 				COALESCE(ST_Y(ST_Centroid(z.boundary::geometry)), z.center_lat, c.default_lat, 0) AS lat
 			FROM zones z
@@ -956,6 +1006,9 @@ func (r *adminRepo) resolveZoneCityAndPoint(ctx context.Context, zoneID *uuid.UU
 		`, *zoneID).Scan(&zg)
 		if res.Error == nil && res.RowsAffected > 0 {
 			cityID = zg.CityID
+			if resolvedCountryID == nil && zg.CountryID != nil && *zg.CountryID != uuid.Nil {
+				resolvedCountryID = zg.CountryID
+			}
 			if zg.Lng != 0 || zg.Lat != 0 {
 				lng, lat = zg.Lng, zg.Lat
 			}
@@ -963,16 +1016,19 @@ func (r *adminRepo) resolveZoneCityAndPoint(ctx context.Context, zoneID *uuid.UU
 	}
 	if cityID == nil {
 		var defaultCityID uuid.UUID
-		res := r.db.WithContext(ctx).Raw(`
-			SELECT id FROM cities
-			WHERE LOWER(slug) = 'dhaka' OR LOWER(name) LIKE '%dhaka%'
-			ORDER BY is_active DESC
-			LIMIT 1
-		`).Scan(&defaultCityID)
-		if res.Error == nil && defaultCityID != uuid.Nil {
-			cityID = &defaultCityID
-		} else {
-			res2 := r.db.WithContext(ctx).Raw(`SELECT id FROM cities LIMIT 1`).Scan(&defaultCityID)
+		if resolvedCountryID != nil {
+			res := r.db.WithContext(ctx).Raw(`
+				SELECT id FROM cities
+				WHERE country_id = ?
+				ORDER BY is_active DESC, created_at ASC
+				LIMIT 1
+			`, *resolvedCountryID).Scan(&defaultCityID)
+			if res.Error == nil && defaultCityID != uuid.Nil {
+				cityID = &defaultCityID
+			}
+		}
+		if cityID == nil {
+			res2 := r.db.WithContext(ctx).Raw(`SELECT id FROM cities ORDER BY is_active DESC, created_at ASC LIMIT 1`).Scan(&defaultCityID)
 			if res2.Error == nil && defaultCityID != uuid.Nil {
 				cityID = &defaultCityID
 			}
@@ -982,6 +1038,11 @@ func (r *adminRepo) resolveZoneCityAndPoint(ctx context.Context, zoneID *uuid.UU
 }
 
 func (r *adminRepo) CreateStore(ctx context.Context, ownerID uuid.UUID, req *AdminStoreFormInput) (*AdminStoreItem, error) {
+	if err := validateStoreBusinessType(ctx, r.db, req.BusinessType); err != nil {
+		return nil, err
+	}
+	businessType := strings.ToLower(strings.TrimSpace(req.BusinessType))
+
 	newID := uuid.New()
 	slug := r.ensureUniqueSlug(ctx, "merchants", req.BusinessName, nil)
 
@@ -994,7 +1055,26 @@ func (r *adminRepo) CreateStore(ctx context.Context, ownerID uuid.UUID, req *Adm
 		return nil, err
 	}
 
+	// Resolve country_id: explicit req.CountryID -> zone's country_id -> active GeoContext.CountryID
+	var countryID *uuid.UUID
+	if req.CountryID != nil && *req.CountryID != uuid.Nil {
+		cid := *req.CountryID
+		countryID = &cid
+	}
 	zoneID := req.ZoneID
+	if countryID == nil && zoneID != nil && *zoneID != uuid.Nil {
+		var zcid uuid.UUID
+		if err := r.db.WithContext(ctx).Raw(`SELECT country_id FROM zones WHERE id = ?`, *zoneID).Scan(&zcid).Error; err == nil && zcid != uuid.Nil {
+			countryID = &zcid
+		}
+	}
+	if countryID == nil {
+		if gc := middleware.GetGeoContextFromContext(ctx); gc != nil && !gc.IsGlobal && gc.CountryID != uuid.Nil {
+			cid := gc.CountryID
+			countryID = &cid
+		}
+	}
+
 	hasExplicitCoords := req.Latitude != nil && req.Longitude != nil &&
 		!math.IsNaN(*req.Latitude) && !math.IsNaN(*req.Longitude) &&
 		*req.Latitude >= -90 && *req.Latitude <= 90 &&
@@ -1002,17 +1082,18 @@ func (r *adminRepo) CreateStore(ctx context.Context, ownerID uuid.UUID, req *Adm
 		(*req.Latitude != 0 || *req.Longitude != 0)
 
 	if (zoneID == nil || *zoneID == uuid.Nil) && hasExplicitCoords {
-		var countryID *uuid.UUID
-		if gc := middleware.GetGeoContextFromContext(ctx); gc != nil && !gc.IsGlobal && gc.CountryID != uuid.Nil {
-			cid := gc.CountryID
-			countryID = &cid
-		}
 		if resolved, zErr := geozone.ResolveZoneForPoint(ctx, r.db, countryID, *req.Latitude, *req.Longitude); zErr == nil && resolved != nil {
 			zoneID = resolved
+			if countryID == nil {
+				var zcid uuid.UUID
+				if err := r.db.WithContext(ctx).Raw(`SELECT country_id FROM zones WHERE id = ?`, *zoneID).Scan(&zcid).Error; err == nil && zcid != uuid.Nil {
+					countryID = &zcid
+				}
+			}
 		}
 	}
 
-	cityID, lng, lat := r.resolveZoneCityAndPoint(ctx, zoneID)
+	cityID, lng, lat := r.resolveZoneCityAndPoint(ctx, zoneID, countryID)
 	if hasExplicitCoords {
 		lat = *req.Latitude
 		lng = *req.Longitude
@@ -1026,39 +1107,143 @@ func (r *adminRepo) CreateStore(ctx context.Context, ownerID uuid.UUID, req *Adm
 	isFeatured := req.IsFeatured != nil && *req.IsFeatured
 	isBusy := req.IsBusy != nil && *req.IsBusy
 
+	ownerEmail := strings.ToLower(strings.TrimSpace(req.OwnerEmail))
+	ownerPhone := strings.TrimSpace(req.OwnerPhone)
+	ownerPassword := strings.TrimSpace(req.OwnerPassword)
+
+	var freeDeliveryRadius float64
+	if req.FreeDeliveryRadius != nil {
+		freeDeliveryRadius = *req.FreeDeliveryRadius
+	}
+	var freeDeliveryMinOrder int64
+	if req.FreeDeliveryMinOrder != nil {
+		freeDeliveryMinOrder = *req.FreeDeliveryMinOrder
+	}
+	var extraPerMileCharge int64
+	if req.ExtraPerMileCharge != nil {
+		extraPerMileCharge = *req.ExtraPerMileCharge
+	}
+	var bankAccountJSON *string
+	if req.BankAccount != nil {
+		b, merr := json.Marshal(req.BankAccount)
+		if merr != nil {
+			return nil, newAdminUserErr(http.StatusBadRequest, "invalid_bank_account", "Invalid bank_account payload")
+		}
+		s := string(b)
+		bankAccountJSON = &s
+	}
+
 	err = r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		effectiveOwnerID := ownerID
+		if ownerEmail != "" || ownerPhone != "" {
+			var existingID uuid.UUID
+			switch {
+			case ownerEmail != "" && ownerPhone != "":
+				var emailUserID, phoneUserID uuid.UUID
+				_ = tx.Raw(`SELECT id FROM users WHERE deleted_at IS NULL AND LOWER(email) = ? LIMIT 1`, ownerEmail).Scan(&emailUserID).Error
+				_ = tx.Raw(`SELECT id FROM users WHERE deleted_at IS NULL AND phone = ? LIMIT 1`, ownerPhone).Scan(&phoneUserID).Error
+				if emailUserID != uuid.Nil && phoneUserID != uuid.Nil && emailUserID != phoneUserID {
+					return newAdminUserErr(http.StatusConflict, "owner_account_conflict", "Owner email and phone belong to different existing accounts")
+				}
+				if emailUserID != uuid.Nil {
+					existingID = emailUserID
+				} else if phoneUserID != uuid.Nil {
+					existingID = phoneUserID
+				}
+			case ownerEmail != "":
+				_ = tx.Raw(`SELECT id FROM users WHERE deleted_at IS NULL AND LOWER(email) = ? LIMIT 1`, ownerEmail).Scan(&existingID).Error
+			default:
+				_ = tx.Raw(`SELECT id FROM users WHERE deleted_at IS NULL AND phone = ? LIMIT 1`, ownerPhone).Scan(&existingID).Error
+			}
+
+			if existingID != uuid.Nil {
+				if ownerPassword != "" {
+					return newAdminUserErr(http.StatusConflict, "owner_account_exists", "An account with this email or phone already exists")
+				}
+				effectiveOwnerID = existingID
+			} else {
+				if len(ownerPassword) < 6 {
+					return newAdminUserErr(http.StatusBadRequest, "weak_owner_password", "Owner password must be at least 6 characters when creating a new merchant login")
+				}
+				hashed, herr := bcrypt.GenerateFromPassword([]byte(ownerPassword), bcrypt.DefaultCost)
+				if herr != nil {
+					return herr
+				}
+				newUserID := uuid.New()
+				fullName := strings.TrimSpace(req.OwnerName)
+				if fullName == "" {
+					fullName = strings.TrimSpace(req.BusinessName)
+				}
+				var emailPtr *string
+				if ownerEmail != "" {
+					emailPtr = &ownerEmail
+				}
+				var phonePtr *string
+				if ownerPhone != "" {
+					phonePtr = &ownerPhone
+				}
+				if err := tx.Exec(`
+					INSERT INTO users (id, full_name, email, phone, password_hash, role, is_active, created_at, updated_at)
+					VALUES (?, ?, ?, ?, ?, 'merchant', true, now(), now())
+				`, newUserID, fullName, emailPtr, phonePtr, string(hashed)).Error; err != nil {
+					if isUniqueViolation(err) {
+						return newAdminUserErr(http.StatusConflict, "owner_account_exists", "An account with this email or phone already exists")
+					}
+					return err
+				}
+				effectiveOwnerID = newUserID
+			}
+		}
+
 		err := tx.Exec(`
 			INSERT INTO merchants (
-				id, user_id, business_name, slug, business_type, description,
-				logo_url, cover_image_url, phone, email, location, full_address,
-				city_id, zone_id, commission_rate, is_verified, is_featured, is_busy,
+				id, user_id, country_id, business_name, slug, business_type, description,
+				logo_url, cover_image_url, phone, email, owner_name, tax_id, vat_rate_override,
+				location, full_address, postcode, city_name,
+				city_id, zone_id, commission_rate,
+				free_delivery_radius, free_delivery_min_order, extra_per_mile_charge, max_delivery_radius, bank_account,
+				is_verified, is_featured, is_busy,
 				status, prep_time_avg, drug_license_number,
 				business_models, landmark, cod_enabled, cod_status,
 				created_at, updated_at
 			) VALUES (
-				?, ?, ?, ?, ?, ?,
-				?, ?, ?, ?, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ?,
-				?, ?, ?, ?, ?, ?,
+				?, ?, ?, ?, ?, ?, ?,
+				?, ?, ?, ?, ?, ?, ?,
+				ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ?, ?, ?,
+				?, ?, ?,
+				?, ?, ?, ?, ?::jsonb,
+				?, ?, ?,
 				?, ?, ?,
 				?, ?, ?, ?,
 				now(), now()
 			)
 		`,
 			newID,
-			ownerID,
+			effectiveOwnerID,
+			countryID,
 			strings.TrimSpace(req.BusinessName),
 			slug,
-			strings.TrimSpace(req.BusinessType),
+			businessType,
 			nullIfEmptyString(req.Description),
 			nullIfEmptyString(req.LogoURL),
 			nullIfEmptyString(req.CoverImageURL),
 			nullIfEmptyString(req.Phone),
 			nullIfEmptyString(req.Email),
+			nullIfEmptyString(req.OwnerName),
+			nullIfEmptyString(req.TaxID),
+			req.VATRateOverride,
 			lng, lat,
 			nullIfEmptyString(req.FullAddress),
+			nullIfEmptyString(strings.ToUpper(strings.TrimSpace(req.Postcode))),
+			nullIfEmptyString(req.CityName),
 			cityID,
 			zoneID,
 			req.CommissionRate,
+			freeDeliveryRadius,
+			freeDeliveryMinOrder,
+			extraPerMileCharge,
+			req.MaxDeliveryRadius,
+			bankAccountJSON,
 			isVerified,
 			isFeatured,
 			isBusy,
@@ -1088,7 +1273,7 @@ func (r *adminRepo) CreateStore(ctx context.Context, ownerID uuid.UUID, req *Adm
 		}
 
 		if len(req.ServiceSlugs) > 0 {
-			if err := r.syncMerchantServices(ctx, tx, newID, req.ServiceSlugs, req.BusinessType, false); err != nil {
+			if err := r.syncMerchantServices(ctx, tx, newID, req.ServiceSlugs, businessType, false); err != nil {
 				return err
 			}
 		}
@@ -1102,9 +1287,14 @@ func (r *adminRepo) CreateStore(ctx context.Context, ownerID uuid.UUID, req *Adm
 }
 
 func (r *adminRepo) UpdateStore(ctx context.Context, id uuid.UUID, req *AdminStoreFormInput) (*AdminStoreItem, error) {
+	if err := validateStoreBusinessType(ctx, r.db, req.BusinessType); err != nil {
+		return nil, err
+	}
+	businessType := strings.ToLower(strings.TrimSpace(req.BusinessType))
+
 	updates := map[string]interface{}{
 		"business_name":       strings.TrimSpace(req.BusinessName),
-		"business_type":       strings.TrimSpace(req.BusinessType),
+		"business_type":       businessType,
 		"description":         nullIfEmptyString(req.Description),
 		"phone":               nullIfEmptyString(req.Phone),
 		"email":               nullIfEmptyString(req.Email),
@@ -1121,6 +1311,28 @@ func (r *adminRepo) UpdateStore(ctx context.Context, id uuid.UUID, req *AdminSto
 		"cover_image_url":     nullIfEmptyString(req.CoverImageURL),
 		"drug_license_number": nullIfEmptyString(req.DrugLicenseNumber),
 		"updated_at":          time.Now(),
+	}
+	if req.CountryID != nil && *req.CountryID != uuid.Nil {
+		updates["country_id"] = *req.CountryID
+	}
+	if req.FreeDeliveryRadius != nil {
+		updates["free_delivery_radius"] = *req.FreeDeliveryRadius
+	}
+	if req.FreeDeliveryMinOrder != nil {
+		updates["free_delivery_min_order"] = *req.FreeDeliveryMinOrder
+	}
+	if req.ExtraPerMileCharge != nil {
+		updates["extra_per_mile_charge"] = *req.ExtraPerMileCharge
+	}
+	if req.MaxDeliveryRadius != nil {
+		updates["max_delivery_radius"] = *req.MaxDeliveryRadius
+	}
+	if req.BankAccount != nil {
+		b, merr := json.Marshal(req.BankAccount)
+		if merr != nil {
+			return nil, newAdminUserErr(http.StatusBadRequest, "invalid_bank_account", "Invalid bank_account payload")
+		}
+		updates["bank_account"] = gorm.Expr("?::jsonb", string(b))
 	}
 	if req.BusinessModels != nil {
 		bizModels, err := sanitizeBusinessModels(req.BusinessModels)
@@ -1219,7 +1431,7 @@ func (r *adminRepo) UpdateStore(ctx context.Context, id uuid.UUID, req *AdminSto
 		}
 
 		if req.ServiceSlugs != nil {
-			if err := r.syncMerchantServices(ctx, tx, id, req.ServiceSlugs, req.BusinessType, true); err != nil {
+			if err := r.syncMerchantServices(ctx, tx, id, req.ServiceSlugs, businessType, true); err != nil {
 				return err
 			}
 		}

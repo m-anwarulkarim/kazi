@@ -317,7 +317,15 @@ func (h *LogisticsHandler) GeocodeSearch(w http.ResponseWriter, r *http.Request)
 	if lang == "" {
 		lang = strings.TrimSpace(r.Header.Get("Accept-Language"))
 	}
-	results, err := h.service.GeocodeSearch(r.Context(), q, lat, lng, lang)
+	countryCode := strings.ToUpper(strings.TrimSpace(r.URL.Query().Get("country")))
+	if countryCode == "" || countryCode == "ALL" {
+		if gc := middleware.GetGeoContext(r); gc != nil && !gc.IsGlobal && gc.CountryCode != "" {
+			countryCode = strings.ToUpper(strings.TrimSpace(gc.CountryCode))
+		} else {
+			countryCode = ""
+		}
+	}
+	results, err := h.service.GeocodeSearch(r.Context(), q, lat, lng, lang, countryCode)
 	if err != nil {
 		response.Error(w, http.StatusInternalServerError, err.Error())
 		return

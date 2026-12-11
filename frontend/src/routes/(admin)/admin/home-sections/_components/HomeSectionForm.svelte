@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
+	import { api } from '$lib/api';
+	import CountryFlag from '$lib/components/CountryFlag.svelte';
 	import EntityFormLayout from '$lib/components/shared/EntityFormLayout.svelte';
 	import { Card, CardContent, CardHeader, CardTitle } from '$lib/components/ui/card/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
@@ -6,6 +9,7 @@
 	import { Switch } from '$lib/components/ui/switch/index.js';
 	import * as Select from '$lib/components/ui/select/index.js';
 	import { toast } from 'svelte-sonner';
+	import { Check, Calendar } from 'lucide-svelte';
 	import type { HomeScope, HomeSection, HomeSectionConfig } from '$lib/components/home/home-types';
 
 	export interface HomeSectionBusinessType {
@@ -91,10 +95,41 @@
 	let business_type = $state('');
 	let placement = $state<'banner' | 'featured'>('banner');
 	let href = $state('');
-	let countries = $state('');
+	let selectedCountries = $state<string[]>([]);
+	let availableCountries = $state<Array<{ code: string; name: string; is_active: boolean }>>([]);
 	let cities = $state('');
+	let startsAt = $state('');
+	let endsAt = $state('');
 	let extraConfigJson = $state('{}');
 	let initialized = $state(false);
+
+	function toDatetimeLocal(iso?: string | null): string {
+		if (!iso) return '';
+		const d = new Date(iso);
+		if (Number.isNaN(d.getTime())) return '';
+		const pad = (n: number) => String(n).padStart(2, '0');
+		return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+	}
+
+	function toggleCountryCode(code: string) {
+		const up = code.toUpperCase();
+		if (selectedCountries.includes(up)) {
+			selectedCountries = selectedCountries.filter((c) => c !== up);
+		} else {
+			selectedCountries = [...selectedCountries, up];
+		}
+	}
+
+	onMount(async () => {
+		try {
+			const res = await api.get<Array<{ code: string; name: string; is_active: boolean }>>('/admin/countries');
+			if (res.success && Array.isArray(res.data)) {
+				availableCountries = res.data.filter((c) => c.is_active);
+			}
+		} catch {
+			// non-blocking
+		}
+	});
 
 	$effect(() => {
 		if (initial && !initialized) {
@@ -110,8 +145,10 @@
 			business_type = c.business_type ?? '';
 			placement = c.placement ?? 'banner';
 			href = c.href ?? '';
-			countries = (initial.allowed_countries ?? []).join(', ');
+			selectedCountries = (initial.allowed_countries ?? []).map((x) => x.toUpperCase());
 			cities = (initial.allowed_cities ?? []).join(', ');
+			startsAt = toDatetimeLocal(initial.starts_at);
+			endsAt = toDatetimeLocal(initial.ends_at);
 
 			const rest: Record<string, unknown> = {};
 			for (const [k, v] of Object.entries(c)) {
@@ -191,8 +228,10 @@
 			sort_order: Number(sort_order) || 10,
 			is_active,
 			config,
-			allowed_countries: parseList(countries),
-			allowed_cities: parseList(cities)
+			allowed_countries: selectedCountries,
+			allowed_cities: parseList(cities),
+			starts_at: startsAt ? new Date(startsAt).toISOString() : '',
+			ends_at: endsAt ? new Date(endsAt).toISOString() : ''
 		};
 
 		if (mode === 'create') {
@@ -431,16 +470,35 @@
 				<CardTitle class="text-sm font-bold text-slate-900">Regional Targeting</CardTitle>
 			</CardHeader>
 			<CardContent class="space-y-4">
-				<div class="space-y-1.5">
-					<Label for="hs-countries" class="text-xs font-semibold text-slate-700">
-						Only in Countries
-					</Label>
-					<Input
-						id="hs-countries"
-						bind:value={countries}
-						placeholder="BD, GB"
-						class="rounded-xl"
-					/>
+				<div class="space-y-2">
+					<span class="block text-xs font-semibold text-slate-700">
+						Target Countries
+					</span>
+					<div class="flex flex-wrap gap-1.5">
+						<button
+							type="button"
+							onclick={() => (selectedCountries = [])}
+							class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer {selectedCountries.length === 0
+								? 'bg-[#5B4DFF] text-white border-[#5B4DFF]'
+								: 'bg-slate-50 text-slate-600 border-slate-200 hover:border-[#5B4DFF]/50'}"
+						>
+							{#if selectedCountries.length === 0}<Check class="w-3 h-3" />{/if}
+							<span>All Countries</span>
+						</button>
+						{#each availableCountries as c (c.code)}
+							{@const active = selectedCountries.includes(c.code.toUpperCase())}
+							<button
+								type="button"
+								onclick={() => toggleCountryCode(c.code)}
+								class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer {active
+									? 'bg-[#5B4DFF] text-white border-[#5B4DFF]'
+									: 'bg-slate-50 text-slate-700 border-slate-200 hover:border-[#5B4DFF]/50'}"
+							>
+								<CountryFlag code={c.code} size="xs" />
+								<span>{c.code}</span>
+							</button>
+						{/each}
+					</div>
 				</div>
 				<div class="space-y-1.5">
 					<Label for="hs-cities" class="text-xs font-semibold text-slate-700">
@@ -454,7 +512,29 @@
 					/>
 				</div>
 				<p class="text-[11px] text-slate-400">
-					Leave both empty to display this section everywhere.
+					Leave on "All Countries" and cities empty to display everywhere.
+				</p>
+			</CardContent>
+		</Card>
+
+		<Card class="rounded-2xl border-slate-200/90 shadow-2xs">
+			<CardHeader class="pb-3">
+				<CardTitle class="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+					<Calendar class="w-4 h-4 text-[#5B4DFF]" />
+					<span>Campaign Schedule (Optional)</span>
+				</CardTitle>
+			</CardHeader>
+			<CardContent class="space-y-3">
+				<div class="space-y-1.5">
+					<Label for="hs-starts-at" class="text-xs font-semibold text-slate-700">Starts At</Label>
+					<Input id="hs-starts-at" type="datetime-local" bind:value={startsAt} class="rounded-xl text-xs" />
+				</div>
+				<div class="space-y-1.5">
+					<Label for="hs-ends-at" class="text-xs font-semibold text-slate-700">Ends At</Label>
+					<Input id="hs-ends-at" type="datetime-local" bind:value={endsAt} class="rounded-xl text-xs" />
+				</div>
+				<p class="text-[11px] text-slate-400">
+					Leave blank to keep this section always visible when Active.
 				</p>
 			</CardContent>
 		</Card>

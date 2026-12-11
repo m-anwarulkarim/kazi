@@ -25,23 +25,27 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
+	"github.com/kazi/delivery-platform/internal/modules/restaurant"
 	"github.com/kazi/delivery-platform/internal/shared/response"
 	"github.com/kazi/delivery-platform/internal/shared/tablebooking"
 	"gorm.io/gorm"
 )
 
 func (h *Handler) RegisterFloorPlanMerchantRoutes(p chi.Router) {
-	p.Get("/my/floor", h.FloorGetLayout)
-	p.Put("/my/floor", h.FloorSaveLayout)
-	p.Post("/my/floor/quick-setup", h.FloorQuickSetup)
-	p.Get("/my/floor/templates", h.FloorListTemplates)
-	p.Post("/my/floor/template", h.FloorApplyTemplate)
-	p.Get("/my/floor/settings", h.FloorGetSettings)
-	p.Put("/my/floor/settings", h.FloorSaveSettings)
-	p.Get("/my/floor/live", h.FloorLive)
-	p.Put("/my/floor/tables/{id}/live", h.FloorSetTableLive)
-	p.Post("/my/floor/walk-in", h.FloorWalkIn)
-	p.Post("/my/reservations/{id}/assign", h.FloorAssignReservation)
+	p.Group(func(fp chi.Router) {
+		fp.Use(restaurant.RequireMerchantFeature(h.db, "floor_plan"))
+		fp.Get("/my/floor", h.FloorGetLayout)
+		fp.Put("/my/floor", h.FloorSaveLayout)
+		fp.Post("/my/floor/quick-setup", h.FloorQuickSetup)
+		fp.Get("/my/floor/templates", h.FloorListTemplates)
+		fp.Post("/my/floor/template", h.FloorApplyTemplate)
+		fp.Get("/my/floor/settings", h.FloorGetSettings)
+		fp.Put("/my/floor/settings", h.FloorSaveSettings)
+		fp.Get("/my/floor/live", h.FloorLive)
+		fp.Put("/my/floor/tables/{id}/live", h.FloorSetTableLive)
+		fp.Post("/my/floor/walk-in", h.FloorWalkIn)
+		fp.Post("/my/reservations/{id}/assign", h.FloorAssignReservation)
+	})
 }
 
 // editors may change the layout; floor staff may run service.

@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { userLocation } from '$lib/stores/location.svelte';
+	import { country } from '$lib/stores/country.svelte';
+	import AddressSearch from '$lib/components/shared/address-search.svelte';
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { api } from '$lib/api';
@@ -169,12 +171,36 @@
 					<input bind:value={form.sender_name} placeholder={t('sender_name')} class="h-10 px-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5" />
 					<input bind:value={form.sender_phone} placeholder={t('sender_phone')} class="h-10 px-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5" />
 				</div>
-				<input bind:value={form.pickup_address} placeholder={t('pickup_address_156')} class="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5" />
+				<AddressSearch
+					bind:value={form.pickup_address}
+					countryCode={country.code}
+					biasLat={form.pickup_lat}
+					biasLng={form.pickup_lng}
+					placeholder={t('pickup_address_156')}
+					onselect={(p) => {
+						form.pickup_address = p.display_name;
+						form.pickup_lat = p.lat;
+						form.pickup_lng = p.lng;
+					}}
+					inputClass="w-full h-10 pl-8 pr-8 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 text-sm"
+				/>
 				<div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100 dark:border-white/10">
 					<input bind:value={form.receiver_name} placeholder={t('receiver_name')} class="h-10 px-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5" />
 					<input bind:value={form.receiver_phone} placeholder={t('receiver_phone')} class="h-10 px-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5" />
 				</div>
-				<input bind:value={form.dropoff_address} placeholder={t('dropoff_address_157')} class="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5" />
+				<AddressSearch
+					bind:value={form.dropoff_address}
+					countryCode={country.code}
+					biasLat={form.dropoff_lat}
+					biasLng={form.dropoff_lng}
+					placeholder={t('dropoff_address_157')}
+					onselect={(p) => {
+						form.dropoff_address = p.display_name;
+						form.dropoff_lat = p.lat;
+						form.dropoff_lng = p.lng;
+					}}
+					inputClass="w-full h-10 pl-8 pr-8 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 text-sm"
+				/>
 				<div class="grid grid-cols-2 gap-2">
 					<select bind:value={form.parcel_category} class="h-10 px-3 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-slate-900">
 						<option value="document">{t('document')}</option>

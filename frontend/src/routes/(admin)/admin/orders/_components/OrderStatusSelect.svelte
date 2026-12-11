@@ -2,6 +2,7 @@
 	import { tick } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import { api, ApiError } from '$lib/api';
+	import { auth } from '$lib/stores/auth.svelte';
 	import { i18n, t} from '$lib/i18n/index.svelte.js';
 	import ConfirmDialog from '../../dispatch/_components/ConfirmDialog.svelte';
 	import { ChevronDown, Loader2, Lock } from 'lucide-svelte';
@@ -35,10 +36,12 @@
 	const RIDER_LEGS = ['picked_up', 'on_the_way'];
 	const NEEDS_RIDER = ['picked_up', 'on_the_way', 'delivered'];
 
+	const canEdit = $derived(auth.hasPermission('orders.edit'));
 	const current = $derived(String(status || '').toLowerCase());
 	const riderless = $derived(['pickup', 'dine_in'].includes(String(orderType || '').toLowerCase()));
 
 	const options = $derived.by(() => {
+		if (!canEdit) return [];
 		let next = ADMIN_NEXT[current] ?? [];
 		if (riderless) next = next.filter((s) => !RIDER_LEGS.includes(s));
 		return next.map((s) => ({ value: s, blocked: !riderless && NEEDS_RIDER.includes(s) && !hasRider }));

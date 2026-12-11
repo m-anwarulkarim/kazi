@@ -46,6 +46,10 @@ func (h *AdminHandler) ReleaseDriver(w http.ResponseWriter, r *http.Request) {
 	}
 	res, err := h.service.ReleaseDriver(r.Context(), driverID)
 	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			response.Error(w, http.StatusNotFound, "Rider not found")
+			return
+		}
 		response.Error(w, http.StatusInternalServerError, "Failed to release driver", err.Error())
 		return
 	}
@@ -82,10 +86,33 @@ func (h *AdminHandler) UpdateDriverStatus(w http.ResponseWriter, r *http.Request
 	}
 	drv, err := h.service.UpdateDriverStatus(r.Context(), driverID, req.Status)
 	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			response.Error(w, http.StatusNotFound, "Rider not found")
+			return
+		}
 		response.Error(w, http.StatusBadRequest, err.Error())
 		return
 	}
 	response.Success(w, http.StatusOK, "Driver status updated successfully", drv)
+}
+
+func (h *AdminHandler) CreateDriver(w http.ResponseWriter, r *http.Request) {
+	var req AdminCreateDriverInput
+	if err := validator.DecodeAndValidate(r.Body, &req); err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	res, err := h.service.CreateDriver(r.Context(), &req)
+	if err != nil {
+		if errors.Is(err, ErrDuplicatePhone) || errors.Is(err, ErrDuplicateEmail) ||
+			errors.Is(err, ErrDuplicateNID) || errors.Is(err, ErrDuplicateLicense) || errors.Is(err, ErrDuplicateVehicle) {
+			response.Error(w, http.StatusConflict, err.Error())
+			return
+		}
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	response.Success(w, http.StatusCreated, "Rider created successfully", res)
 }
 
 func (h *AdminHandler) UpdateDriver(w http.ResponseWriter, r *http.Request) {
@@ -105,7 +132,8 @@ func (h *AdminHandler) UpdateDriver(w http.ResponseWriter, r *http.Request) {
 			response.Error(w, http.StatusNotFound, "Rider not found")
 			return
 		}
-		if errors.Is(err, ErrDuplicatePhone) || errors.Is(err, ErrDuplicateEmail) {
+		if errors.Is(err, ErrDuplicatePhone) || errors.Is(err, ErrDuplicateEmail) ||
+			errors.Is(err, ErrDuplicateNID) || errors.Is(err, ErrDuplicateLicense) || errors.Is(err, ErrDuplicateVehicle) {
 			response.Error(w, http.StatusConflict, err.Error())
 			return
 		}
@@ -155,7 +183,7 @@ func (h *AdminHandler) CreateStore(w http.ResponseWriter, r *http.Request) {
 	}
 	store, err := h.service.CreateStore(r.Context(), ownerID, &req)
 	if err != nil {
-		response.Error(w, http.StatusInternalServerError, "Failed to create store", err.Error())
+		adminFail(w, "CreateStore", err, http.StatusInternalServerError)
 		return
 	}
 	response.Success(w, http.StatusCreated, "Store created successfully", store)
@@ -178,7 +206,7 @@ func (h *AdminHandler) UpdateStore(w http.ResponseWriter, r *http.Request) {
 			response.Error(w, http.StatusNotFound, "Store not found")
 			return
 		}
-		response.Error(w, http.StatusInternalServerError, "Failed to update store", err.Error())
+		adminFail(w, "UpdateStore", err, http.StatusInternalServerError)
 		return
 	}
 	response.Success(w, http.StatusOK, "Store updated successfully", store)

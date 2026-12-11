@@ -152,11 +152,25 @@ export function kindLabel(k: string, isBn: boolean, orderType?: string): string 
 /** Resolves the status badge text and color classes for a booking. */
 export function statusBadgeProps(b: Pick<Booking, 'unified_status' | 'status'>, isBn: boolean) {
 	const meta = STATUS_META[b.unified_status];
-	if (meta) return { label: isBn ? meta.bn : meta.en, class: meta.cls };
+	if (meta) return { label: (isBn && meta.bn) ? meta.bn : meta.en, class: meta.cls };
 	return {
 		label: b.status || b.unified_status || '—',
 		class: 'bg-slate-500/10 text-slate-700 dark:text-slate-300 border-slate-500/20'
 	};
+}
+
+/** Formats raw waiting minutes into concise human-readable duration ("42m wait", "3h 15m wait", "9d 21h wait"). */
+export function formatWaitDuration(minutes: number): string {
+	const m = Math.max(0, Math.floor(minutes || 0));
+	if (m < 60) return `${m}m wait`;
+	if (m < 1440) {
+		const h = Math.floor(m / 60);
+		const rem = m % 60;
+		return rem > 0 ? `${h}h ${rem}m wait` : `${h}h wait`;
+	}
+	const d = Math.floor(m / 1440);
+	const h = Math.floor((m % 1440) / 60);
+	return h > 0 ? `${d}d ${h}h wait` : `${d}d wait`;
 }
 
 /** Determines what placeholder state to render in the Rider column when unassigned. */

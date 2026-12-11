@@ -8,13 +8,16 @@
 	import { mediaUrl } from '$lib/utils/media-url';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
+	import { Input } from '$lib/components/ui/input/index.js';
 	import { Switch } from '$lib/components/ui/switch/index.js';
 	import InlineEditableField from '$lib/components/shared/InlineEditableField.svelte';
+	import ImageUploadField from '$lib/components/shared/ImageUploadField.svelte';
 	import AddressMapPicker from '$lib/components/map/AddressMapPicker.svelte';
 	import DeleteStoreModal from '../_components/DeleteStoreModal.svelte';
 	import { BUSINESS_TYPES, STATUS_META } from '../_lib/constants';
 	import { extractArray, getErrorMessage } from '../_lib/helpers';
-	import type { AdminStoreItem, ZoneOption } from '../_lib/types';
+	import type { AdminStoreItem, CountryOption, GlobalCategoryOption, ZoneOption } from '../_lib/types';
+	import { FOOD_SERVICE_SLUGS, PHARMACY_SERVICE_SLUGS } from '$lib/config/vertical-form-schemas';
 	import { toast } from 'svelte-sonner';
 	import {
 		ArrowLeft,
@@ -33,7 +36,14 @@
 		Star,
 		Save,
 		Check,
-		Banknote
+		Banknote,
+		Image as ImageIcon,
+		Truck,
+		Tag,
+		KeyRound,
+		Eye,
+		EyeOff,
+		X
 	} from 'lucide-svelte';
 
 	const storeId = $derived(page.params.id ?? '');
@@ -43,6 +53,8 @@
 	let loading = $state(true);
 	let store = $state<AdminStoreItem | null>(null);
 	let zones = $state<ZoneOption[]>([]);
+	let countries = $state<CountryOption[]>([]);
+	let globalCategories = $state<GlobalCategoryOption[]>([]);
 	let serviceCatalog = $state<{ slug: string; label: string }[]>(
 		BUSINESS_TYPES.map((b) => ({ slug: b.value, label: b.label }))
 	);
@@ -53,6 +65,13 @@
 	let savingLocation = $state(false);
 	let showDeleteModal = $state(false);
 	let deletingStore = $state(false);
+
+	// Reset owner password modal
+	let showResetPwd = $state(false);
+	let newPassword = $state('');
+	let showPwdText = $state(false);
+	let resettingPwd = $state(false);
+	let logoFailed = $state(false);
 
 	// Map state synced from store
 	let mapLat = $state<number | null>(null);
@@ -91,6 +110,85 @@
 		}))
 	]);
 
+	const countrySelectOptions = $derived([
+		{ value: '', label: 'Unassigned' },
+		...countries.map((c) => ({
+			value: c.id,
+			label: `${c.name} (${c.code})`
+		}))
+	]);
+
+	const storeCountryObj = $derived.by(() => {
+		if (store?.country_id && countries.length > 0) {
+			const found = countries.find((c) => c.id === store?.country_id);
+			if (found) return found;
+		}
+		return {
+			id: country.current.id,
+			code: country.current.code,
+			name: country.current.name,
+			currency_symbol: country.current.currency_symbol,
+			distance_unit: country.current.distance_unit,
+			minor_units_per_major: country.current.config?.minor_units_per_major ?? 100
+		};
+	});
+	const activeCurrencySymbol = $derived(
+		storeCountryObj.currency_symbol || country.current.currency_symbol || '৳'
+	);
+	const activeMinorFactor = $derived(storeCountryObj.minor_units_per_major || 100);
+	const activeDistanceUnit = $derived(
+		storeCountryObj.distance_unit === 'miles' || storeCountryObj.distance_unit === 'mi'
+			? 'mi'
+			: 'km'
+	);
+
+	function serviceSlugToVertical(slug: string): string {
+		const s = slug.toLowerCase().trim();
+		if (FOOD_SERVICE_SLUGS.has(s)) return 'food';
+		if (PHARMACY_SERVICE_SLUGS.has(s)) return 'pharmacy';
+		if (s === 'fashion') return 'fashion';
+		if (s === 'electronics') return 'electronics';
+		if (s === 'retail') return 'retail';
+		return 'grocery';
+	}
+
+	function categoryMatchesVertical(cat: GlobalCategoryOption, verticalKey: string): boolean {
+		const cv = (cat.vertical || '').toLowerCase().trim();
+		if (!cv) return true;
+		if (cv === verticalKey) return true;
+		if (verticalKey === 'food' && FOOD_SERVICE_SLUGS.has(cv)) return true;
+		if (
+			verticalKey === 'grocery' &&
+			[
+				'grocery',
+				'grocery_mart',
+				'supermarket',
+				'super_store',
+				'convenience_store',
+				'corner_shop',
+				'pound_store',
+				'retail'
+			].includes(cv)
+		) {
+			return true;
+		}
+		if ((verticalKey === 'fashion' || verticalKey === 'electronics') && cv === 'retail') {
+			return true;
+		}
+		return false;
+	}
+
+	const filteredGlobalCategories = $derived.by(() => {
+		const slugs =
+			Array.isArray(store?.service_ids) && store.service_ids.length > 0
+				? store.service_ids
+				: [store?.business_type || 'restaurant'];
+		const verticals = Array.from(new Set(slugs.map(serviceSlugToVertical)));
+		return globalCategories.filter((cat) =>
+			verticals.some((v) => categoryMatchesVertical(cat, v))
+		);
+	});
+
 	const businessTypeOptions = $derived.by(() => {
 		const map = new Map<string, string>();
 		for (const s of serviceCatalog) map.set(s.slug, s.label);
@@ -123,10 +221,12 @@
 		if (!storeId) return;
 		loading = true;
 		try {
-			const [storeRes, zonesRes, treeRes] = await Promise.allSettled([
+			const [storeRes, zonesRes, treeRes, countriesRes, globalCatsRes] = await Promise.allSettled([
 				api.get<AdminStoreItem>(`/admin/stores/${storeId}`),
 				api.get<unknown>('/admin/zones'),
-				api.get<unknown>('/admin/verticals-tree')
+				api.get<unknown>('/admin/verticals-tree'),
+				api.get<unknown>('/admin/countries'),
+				api.get<unknown>('/admin/catalog/global-categories')
 			]);
 
 			if (storeRes.status === 'fulfilled' && storeRes.value.success && storeRes.value.data) {
@@ -138,6 +238,48 @@
 
 			if (zonesRes.status === 'fulfilled' && zonesRes.value.success) {
 				zones = extractArray<ZoneOption>(zonesRes.value.data, ['zones', 'items', 'data']);
+			}
+
+			if (countriesRes.status === 'fulfilled' && countriesRes.value.success) {
+				const rawCountries = extractArray<Record<string, unknown>>(countriesRes.value.data, [
+					'countries',
+					'items',
+					'data'
+				]);
+				countries = rawCountries
+					.filter((c) => c.is_active !== false)
+					.map((c) => {
+						const cfg =
+							c.config && typeof c.config === 'object'
+								? (c.config as Record<string, unknown>)
+								: {};
+						return {
+							id: String(c.id ?? ''),
+							code: String(c.code ?? ''),
+							name: String(c.name ?? c.code ?? ''),
+							currency_symbol:
+								typeof c.currency_symbol === 'string' ? c.currency_symbol : undefined,
+							currency_code:
+								typeof c.currency_code === 'string'
+									? c.currency_code
+									: typeof c.currency === 'string'
+										? c.currency
+										: undefined,
+							distance_unit: typeof c.distance_unit === 'string' ? c.distance_unit : undefined,
+							minor_units_per_major:
+								typeof cfg.minor_units_per_major === 'number' ? cfg.minor_units_per_major : 100
+						};
+					})
+					.filter((c) => c.id);
+			}
+
+			if (globalCatsRes.status === 'fulfilled' && globalCatsRes.value.success) {
+				globalCategories = extractArray<GlobalCategoryOption>(globalCatsRes.value.data, [
+					'categories',
+					'global_categories',
+					'items',
+					'data'
+				]);
 			}
 
 			if (treeRes.status === 'fulfilled' && treeRes.value.success && treeRes.value.data) {
@@ -188,11 +330,16 @@
 			postcode: store.postcode ?? '',
 			city_name: store.city_name ?? '',
 			landmark: store.landmark ?? '',
+			country_id: store.country_id || null,
 			zone_id: store.zone_id || null,
 			latitude: store.latitude ?? null,
 			longitude: store.longitude ?? null,
 			commission_rate: Number(store.commission_rate ?? 0),
 			prep_time_avg: Number(store.prep_time_avg ?? 20),
+			free_delivery_radius: Number(store.free_delivery_radius ?? 0),
+			free_delivery_min_order: Number(store.free_delivery_min_order ?? 0),
+			extra_per_mile_charge: Number(store.extra_per_mile_charge ?? 0),
+			max_delivery_radius: store.max_delivery_radius ?? null,
 			vat_rate_override: store.vat_rate_override ?? null,
 			status: store.status,
 			is_verified: Boolean(store.is_verified),
@@ -219,6 +366,7 @@
 			throw new Error(res.message || res.error || 'Failed to save changes');
 		}
 		store = res.data;
+		logoFailed = false;
 		syncMapFromStore(res.data);
 		toast.success(successMsg);
 	}
@@ -300,6 +448,47 @@
 		}
 	}
 
+	async function toggleGlobalCategory(catId: string) {
+		if (!store || !canEdit || savingToggle) return;
+		const current = Array.isArray(store.global_category_ids) ? [...store.global_category_ids] : [];
+		const next = current.includes(catId)
+			? current.filter((id) => id !== catId)
+			: [...current, catId];
+		savingToggle = true;
+		try {
+			await saveStore({ global_category_ids: next }, 'Homepage categories updated');
+		} catch (err) {
+			toast.error(getErrorMessage(err, 'Failed to update categories'));
+		} finally {
+			savingToggle = false;
+		}
+	}
+
+	async function handleResetOwnerPassword(e: SubmitEvent) {
+		e.preventDefault();
+		if (!store?.user_id || resettingPwd || newPassword.length < 6) {
+			toast.error('Password must be at least 6 characters');
+			return;
+		}
+		resettingPwd = true;
+		try {
+			const res = await api.post(`/admin/users/${store.user_id}/reset-password`, {
+				new_password: newPassword
+			});
+			if (res.success) {
+				toast.success('Store owner password reset successfully');
+				showResetPwd = false;
+				newPassword = '';
+			} else {
+				toast.error(res.message || 'Failed to reset password');
+			}
+		} catch (err) {
+			toast.error(err instanceof ApiError ? err.message : 'Failed to reset password');
+		} finally {
+			resettingPwd = false;
+		}
+	}
+
 	async function toggleBoolFlag(field: 'is_verified' | 'is_featured' | 'is_busy', value: boolean) {
 		if (!store || !canEdit || savingToggle) return;
 		savingToggle = true;
@@ -364,7 +553,7 @@
 	<title>{store ? `${store.business_name} — Store Profile` : 'Store Profile'} | KAZI Admin</title>
 </svelte:head>
 
-<div class="max-w-6xl mx-auto space-y-6 pb-12">
+<div class="w-full min-w-0 max-w-6xl mx-auto space-y-6 pb-12">
 	<!-- Top Back & Refresh Bar -->
 	<div class="flex flex-wrap items-center justify-between gap-3">
 		<a
@@ -424,13 +613,24 @@
 	{:else}
 		{@const statusMeta = STATUS_META[store.status] ?? STATUS_META.pending}
 		<!-- Hero Header Card -->
-		<div class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-xs space-y-4">
-			<div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+		<div class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-xs">
+			{#if store.cover_image_url}
+				<div class="h-28 sm:h-36 w-full bg-slate-100 dark:bg-slate-800 overflow-hidden border-b border-slate-100 dark:border-slate-800">
+					<img
+						src={mediaUrl(store.cover_image_url)}
+						alt="{store.business_name} cover"
+						class="w-full h-full object-cover"
+					/>
+				</div>
+			{/if}
+			<div class="p-5 space-y-4">
+			<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
 				<div class="flex items-start gap-4 min-w-0">
-					{#if store.logo_url}
+					{#if store.logo_url && !logoFailed}
 						<img
 							src={mediaUrl(store.logo_url)}
 							alt={store.business_name}
+							onerror={() => (logoFailed = true)}
 							class="w-14 h-14 rounded-2xl object-cover border border-slate-200 dark:border-slate-700 shrink-0"
 						/>
 					{:else}
@@ -468,7 +668,7 @@
 				</div>
 
 				<!-- Header Actions -->
-				<div class="flex flex-wrap items-center gap-2 shrink-0">
+				<div class="flex flex-wrap items-center gap-2">
 					<a
 						href="/restaurants/{store.id}"
 						target="_blank"
@@ -478,6 +678,19 @@
 						<ExternalLink class="w-3.5 h-3.5" />
 						<span>View Storefront</span>
 					</a>
+
+					{#if canEdit && store.user_id}
+						<Button
+							type="button"
+							variant="outline"
+							size="sm"
+							onclick={() => (showResetPwd = true)}
+							class="h-9 px-3 rounded-xl text-xs font-bold gap-1.5 cursor-pointer"
+						>
+							<KeyRound class="w-3.5 h-3.5" />
+							<span>Reset Password</span>
+						</Button>
+					{/if}
 
 					{#if canEdit}
 						<Button
@@ -542,12 +755,13 @@
 					<p class="text-base font-black text-slate-900 dark:text-white mt-0.5">{store.commission_rate ?? 0}%</p>
 				</div>
 			</div>
+			</div>
 		</div>
 
 		<!-- Main 2-Column Content Grid -->
-		<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+		<div class="grid grid-cols-1 lg:grid-cols-3 gap-6 min-w-0">
 			<!-- Left 2 Columns -->
-			<div class="lg:col-span-2 space-y-6">
+			<div class="lg:col-span-2 min-w-0 space-y-6">
 				<!-- Store Profile & Identity -->
 				<section class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
 					<h2 class="text-sm font-black text-slate-900 dark:text-white flex items-center gap-2">
@@ -669,6 +883,43 @@
 							{/each}
 						</div>
 					</div>
+
+					<!-- Homepage Global Categories -->
+					<div class="space-y-2.5 pt-3 border-t border-slate-100 dark:border-slate-800">
+						<div class="flex items-center justify-between gap-2">
+							<h2 class="text-sm font-black text-slate-900 dark:text-white flex items-center gap-1.5">
+								<Tag class="w-3.5 h-3.5 text-[#5B4DFF]" />
+								<span>Homepage Global Categories</span>
+							</h2>
+							<span class="text-[11px] text-slate-400">
+								{(store.global_category_ids ?? []).length} selected
+							</span>
+						</div>
+						{#if filteredGlobalCategories.length > 0}
+							<div class="flex flex-wrap gap-2">
+								{#each filteredGlobalCategories as cat (cat.id)}
+									{@const active = (store.global_category_ids ?? []).includes(cat.id)}
+									<button
+										type="button"
+										disabled={!canEdit || savingToggle}
+										onclick={() => void toggleGlobalCategory(cat.id)}
+										class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer disabled:opacity-60 {active
+											? 'bg-[#5B4DFF] text-white border-[#5B4DFF]'
+											: 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-[#5B4DFF]/50'}"
+									>
+										{#if active}
+											<Check class="w-3.5 h-3.5" />
+										{/if}
+										<span>{cat.name || cat.name_bn}</span>
+									</button>
+								{/each}
+							</div>
+						{:else}
+							<p class="text-xs text-slate-400 italic">
+								No global categories matched for the selected store services.
+							</p>
+						{/if}
+					</div>
 				</section>
 
 				<!-- Contact, Address, Landmark & Live Map -->
@@ -696,6 +947,17 @@
 							disabled={!canEdit}
 							onSave={async (v) => saveStore({ email: v }, 'Email updated')}
 						/>
+						{#if countries.length > 0}
+							<InlineEditableField
+								label="Country"
+								type="select"
+								value={store.country_id || ''}
+								options={countrySelectOptions}
+								{editMode}
+								disabled={!canEdit}
+								onSave={async (v) => saveStore({ country_id: v || null }, 'Country updated')}
+							/>
+						{/if}
 						<InlineEditableField
 							label="Service Zone"
 							type="select"
@@ -731,10 +993,21 @@
 						<div class="sm:col-span-2">
 							<InlineEditableField
 								label="Full Address"
-								type="textarea"
+								type="address"
 								value={store.full_address}
 								{editMode}
 								disabled={!canEdit}
+								onSelectPlace={async (p) =>
+									saveStore(
+										{
+											full_address: p.display_name,
+											...(p.city ? { city_name: p.city } : {}),
+											...(p.postcode ? { postcode: p.postcode.toUpperCase() } : {}),
+											latitude: p.lat,
+											longitude: p.lng
+										},
+										'Address & Location updated'
+									)}
 								onSave={async (v) => saveStore({ full_address: v }, 'Address updated')}
 							/>
 						</div>
@@ -765,7 +1038,7 @@
 						</div>
 
 						<AddressMapPicker
-							countryCode={country.code || 'BD'}
+							countryCode={storeCountryObj.code || country.code || 'BD'}
 							bind:lat={mapLat}
 							bind:lng={mapLng}
 							bind:address={mapAddress}
@@ -777,13 +1050,21 @@
 			</div>
 
 			<!-- Right Sidebar Column -->
-			<div class="space-y-6">
+			<div class="min-w-0 space-y-6">
 				<!-- Pricing, Commission, Prep Time & COD -->
 				<section class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3.5">
-					<h2 class="text-sm font-black text-slate-900 dark:text-white flex items-center gap-2">
-						<Banknote class="w-4 h-4 text-[#5B4DFF]" />
-						<span>Operations, Pricing & COD</span>
-					</h2>
+					<div class="flex items-center justify-between gap-2">
+						<h2 class="text-sm font-black text-slate-900 dark:text-white flex items-center gap-2">
+							<Banknote class="w-4 h-4 text-[#5B4DFF]" />
+							<span>Operations, Pricing & COD</span>
+						</h2>
+						<a
+							href="/admin/commission-rules?merchant_id={store.id}"
+							class="text-[11px] font-bold text-[#5B4DFF] hover:underline shrink-0"
+						>
+							Commission Rules →
+						</a>
+					</div>
 
 					<InlineEditableField
 						label="Commission Rate (%)"
@@ -840,6 +1121,75 @@
 					/>
 				</section>
 
+				<!-- Delivery & Radius Pricing -->
+				<section class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3.5">
+					<h2 class="text-sm font-black text-slate-900 dark:text-white flex items-center gap-2">
+						<Truck class="w-4 h-4 text-[#5B4DFF]" />
+						<span>Delivery & Radius Pricing</span>
+					</h2>
+
+					<InlineEditableField
+						label="Free Delivery Radius ({activeDistanceUnit})"
+						type="number"
+						value={store.free_delivery_radius ?? 0}
+						{editMode}
+						disabled={!canEdit}
+						onSave={async (v) => {
+							const n = Number(v);
+							if (Number.isNaN(n) || n < 0) throw new Error('Enter a valid non-negative distance');
+							await saveStore({ free_delivery_radius: n }, 'Free delivery radius updated');
+						}}
+					/>
+
+					<InlineEditableField
+						label="Free Delivery Min Order ({activeCurrencySymbol})"
+						type="number"
+						value={((store.free_delivery_min_order ?? 0) / activeMinorFactor).toFixed(2)}
+						{editMode}
+						disabled={!canEdit}
+						onSave={async (v) => {
+							const n = Number(v);
+							if (Number.isNaN(n) || n < 0) throw new Error('Enter a valid amount');
+							await saveStore(
+								{ free_delivery_min_order: Math.round(n * activeMinorFactor) },
+								'Free delivery min order updated'
+							);
+						}}
+					/>
+
+					<InlineEditableField
+						label="Extra Charge per {activeDistanceUnit} ({activeCurrencySymbol})"
+						type="number"
+						value={((store.extra_per_mile_charge ?? 0) / activeMinorFactor).toFixed(2)}
+						{editMode}
+						disabled={!canEdit}
+						onSave={async (v) => {
+							const n = Number(v);
+							if (Number.isNaN(n) || n < 0) throw new Error('Enter a valid amount');
+							await saveStore(
+								{ extra_per_mile_charge: Math.round(n * activeMinorFactor) },
+								'Extra per-unit delivery charge updated'
+							);
+						}}
+					/>
+
+					<InlineEditableField
+						label="Max Delivery Radius ({activeDistanceUnit} — empty for unlimited)"
+						type="number"
+						value={store.max_delivery_radius ?? ''}
+						placeholder="Unlimited"
+						{editMode}
+						disabled={!canEdit}
+						onSave={async (v) => {
+							const parsed = v.trim() === '' ? null : Number(v);
+							if (parsed !== null && (Number.isNaN(parsed) || parsed <= 0)) {
+								throw new Error('Enter a positive distance or leave blank');
+							}
+							await saveStore({ max_delivery_radius: parsed }, 'Max delivery radius updated');
+						}}
+					/>
+				</section>
+
 				<!-- Visibility & Badges -->
 				<section class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
 					<h2 class="text-sm font-black text-slate-900 dark:text-white">Visibility & Badges</h2>
@@ -882,6 +1232,36 @@
 						</div>
 					</div>
 				</section>
+
+				<!-- Store Media (Logo & Cover) -->
+				<section class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-4">
+					<h2 class="text-sm font-black text-slate-900 dark:text-white flex items-center gap-2">
+						<ImageIcon class="w-4 h-4 text-[#5B4DFF]" />
+						<span>Store Media</span>
+					</h2>
+
+					<div class="space-y-4">
+						<ImageUploadField
+							label="Store Logo"
+							value={store.logo_url ?? ''}
+							folder="stores"
+							aspect="square"
+							disabled={!canEdit}
+							hint="Recommended: 512×512px square (PNG/JPG/WebP, max 2MB)"
+							onUploaded={async (url) => saveStore({ logo_url: url }, url ? 'Store logo updated' : 'Store logo removed')}
+						/>
+
+						<ImageUploadField
+							label="Cover / Banner Image"
+							value={store.cover_image_url ?? ''}
+							folder="stores"
+							aspect="banner"
+							disabled={!canEdit}
+							hint="Recommended: 1200×400px landscape (PNG/JPG/WebP)"
+							onUploaded={async (url) => saveStore({ cover_image_url: url }, url ? 'Cover image updated' : 'Cover image removed')}
+						/>
+					</div>
+				</section>
 			</div>
 		</div>
 	{/if}
@@ -893,3 +1273,47 @@
 	closeDeleteModal={() => (showDeleteModal = false)}
 	{confirmDeleteStore}
 />
+
+{#if showResetPwd}
+	<div class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+		<form
+			onsubmit={handleResetOwnerPassword}
+			class="w-full max-w-sm rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-4 shadow-xl"
+		>
+			<div class="flex items-center justify-between">
+				<h3 class="text-sm font-black text-slate-900 dark:text-white">Reset Store Owner Password</h3>
+				<button
+					type="button"
+					onclick={() => (showResetPwd = false)}
+					class="text-slate-400 hover:text-slate-700 cursor-pointer"
+				>
+					<X class="w-4 h-4" />
+				</button>
+			</div>
+			<div class="relative">
+				<Input
+					type={showPwdText ? 'text' : 'password'}
+					bind:value={newPassword}
+					placeholder="New password (min 6 chars)"
+					class="pr-10"
+					required
+				/>
+				<button
+					type="button"
+					onclick={() => (showPwdText = !showPwdText)}
+					class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 cursor-pointer"
+				>
+					{#if showPwdText}<EyeOff class="w-4 h-4" />{:else}<Eye class="w-4 h-4" />{/if}
+				</button>
+			</div>
+			<div class="flex justify-end gap-2">
+				<Button type="button" variant="outline" size="sm" onclick={() => (showResetPwd = false)}>
+					Cancel
+				</Button>
+				<Button type="submit" size="sm" disabled={resettingPwd} class="bg-[#5B4DFF] text-white">
+					{resettingPwd ? 'Saving...' : 'Reset Password'}
+				</Button>
+			</div>
+		</form>
+	</div>
+{/if}

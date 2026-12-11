@@ -286,7 +286,9 @@
 		// partial names like "dom" or "mirpur 10"), merged without duplicates.
 		const [backend, shared] = await Promise.allSettled([
 			trimmed.length >= 3
-				? api.get<LocationSuggestion[]>(`/logistics/geocode?q=${encodeURIComponent(trimmed)}`)
+				? api.get<LocationSuggestion[]>(
+						`/logistics/geocode?q=${encodeURIComponent(trimmed)}${country.code && country.code !== 'ALL' ? `&country=${encodeURIComponent(country.code)}` : ''}`
+					)
 				: Promise.resolve(null),
 			userLocation.searchPlaces(trimmed, { bangla: isBn })
 		]);
@@ -329,7 +331,7 @@
 		heroSearchQuery = item.display_name;
 		showHeroSuggestions = false;
 		heroSuggestions = [];
-		if (pickup && isInsideBangladesh(pickup[0], pickup[1])) {
+		if (pickup && (country.code !== 'BD' || isInsideBangladesh(pickup[0], pickup[1]))) {
 			getEstimate();
 		} else {
 			toast.info(t('destination_set_now_set_your_pickup_point'));
@@ -359,7 +361,7 @@
 		dropoff = [item.lat, item.lng];
 		dropoffAddress = item.display_name;
 		dropoffSuggestions = [];
-		if (pickup && isInsideBangladesh(pickup[0], pickup[1])) {
+		if (pickup && (country.code !== 'BD' || isInsideBangladesh(pickup[0], pickup[1]))) {
 			getEstimate();
 		} else {
 			toast.info(t('destination_set_now_set_your_pickup_point'));
@@ -555,7 +557,7 @@
 			dropoff = [matched.lat, matched.lng];
 			dropoffAddress = presetDisplayAddress(matched, isBn);
 			showHeroSuggestions = false;
-			if (pickup && isInsideBangladesh(pickup[0], pickup[1])) {
+			if (pickup && (country.code !== 'BD' || isInsideBangladesh(pickup[0], pickup[1]))) {
 				getEstimate();
 			} else {
 				toast.info(t('destination_set_now_set_pickup_location'));
@@ -580,7 +582,7 @@
 		if (!activeRide) {
 			dropoff = [preset.lat, preset.lng];
 			dropoffAddress = presetDisplayAddress(preset, isBn);
-			if (pickup && isInsideBangladesh(pickup[0], pickup[1])) {
+			if (pickup && (country.code !== 'BD' || isInsideBangladesh(pickup[0], pickup[1]))) {
 				getEstimate();
 			} else {
 				toast.info(t('destination_set_now_set_pickup_location'));

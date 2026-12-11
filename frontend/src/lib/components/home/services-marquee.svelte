@@ -21,6 +21,7 @@
 		icon: string;
 		badge?: string;
 		imageUrl?: string;
+		availabilityMode?: 'live' | 'coming_soon' | 'maintenance';
 	}
 
 	let {
@@ -90,37 +91,71 @@
 {#snippet defaultCard(svc: MarqueeService, real: boolean)}
 	{@const Icon = serviceIcon(svc.icon)}
 	{@const hasImg = Boolean(svc.imageUrl && !brokenImages[svc.id])}
-	<a
-		href={svc.href}
-		class="svc-card group"
-		class:has-img={hasImg}
-		tabindex={real ? undefined : -1}
-		aria-hidden={real ? undefined : 'true'}
-		data-sveltekit-preload-data="hover"
-	>
-		{#if hasImg}
-			<img
-				src={svc.imageUrl}
-				alt={real ? svc.title : ''}
-				loading="lazy"
-				decoding="async"
-				class="svc-bg-img"
-				onerror={() => markImageBroken(svc.id)}
-			/>
-			<div class="svc-scrim" aria-hidden="true"></div>
-		{/if}
-		<div class="svc-card-inner flex items-start justify-between gap-3">
-			<span class="svc-icon"><Icon class="h-5 w-5" aria-hidden="true" /></span>
-			{#if svc.badge}<span class="svc-badge">{svc.badge}</span>{/if}
-		</div>
-		<div class="svc-card-inner mt-auto pt-6">
-			<div class="flex items-center justify-between gap-2">
-				<h3 class="svc-title">{svc.title}</h3>
-				<ArrowRight class="svc-arrow h-4 w-4" aria-hidden="true" />
+	{@const isUnavailable = svc.availabilityMode === 'coming_soon' || svc.availabilityMode === 'maintenance'}
+	{#if isUnavailable}
+		<div
+			class="svc-card group opacity-75 grayscale-[35%] cursor-not-allowed select-none"
+			class:has-img={hasImg}
+			aria-disabled="true"
+			aria-hidden={real ? undefined : 'true'}
+		>
+			{#if hasImg}
+				<img
+					src={svc.imageUrl}
+					alt={real ? svc.title : ''}
+					loading="lazy"
+					decoding="async"
+					class="svc-bg-img"
+					onerror={() => markImageBroken(svc.id)}
+				/>
+				<div class="svc-scrim" aria-hidden="true"></div>
+			{/if}
+			<div class="svc-card-inner flex items-start justify-between gap-3">
+				<span class="svc-icon"><Icon class="h-5 w-5" aria-hidden="true" /></span>
+				<span class="svc-badge bg-amber-500/90! text-slate-950! font-black!">
+					{svc.badge || (svc.availabilityMode === 'maintenance' ? 'Maintenance' : 'Coming Soon')}
+				</span>
 			</div>
-			<p class="svc-sub">{svc.subtitle}</p>
+			<div class="svc-card-inner mt-auto pt-6">
+				<div class="flex items-center justify-between gap-2">
+					<h3 class="svc-title">{svc.title}</h3>
+				</div>
+				<p class="svc-sub">{svc.subtitle}</p>
+			</div>
 		</div>
-	</a>
+	{:else}
+		<a
+			href={svc.href}
+			class="svc-card group"
+			class:has-img={hasImg}
+			tabindex={real ? undefined : -1}
+			aria-hidden={real ? undefined : 'true'}
+			data-sveltekit-preload-data="hover"
+		>
+			{#if hasImg}
+				<img
+					src={svc.imageUrl}
+					alt={real ? svc.title : ''}
+					loading="lazy"
+					decoding="async"
+					class="svc-bg-img"
+					onerror={() => markImageBroken(svc.id)}
+				/>
+				<div class="svc-scrim" aria-hidden="true"></div>
+			{/if}
+			<div class="svc-card-inner flex items-start justify-between gap-3">
+				<span class="svc-icon"><Icon class="h-5 w-5" aria-hidden="true" /></span>
+				{#if svc.badge}<span class="svc-badge">{svc.badge}</span>{/if}
+			</div>
+			<div class="svc-card-inner mt-auto pt-6">
+				<div class="flex items-center justify-between gap-2">
+					<h3 class="svc-title">{svc.title}</h3>
+					<ArrowRight class="svc-arrow h-4 w-4" aria-hidden="true" />
+				</div>
+				<p class="svc-sub">{svc.subtitle}</p>
+			</div>
+		</a>
+	{/if}
 {/snippet}
 
 <div bind:this={root} class="svc-root" role="region" aria-label={label}>

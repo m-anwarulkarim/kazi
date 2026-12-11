@@ -69,6 +69,7 @@ type AdminService interface {
 	SaveEmailSettings(ctx context.Context, req *EmailSettingsInput, mailer email.Mailer) error
 	GetLiveDrivers(ctx context.Context) ([]LiveDriverItem, error)
 	GetDriverByID(ctx context.Context, driverID uuid.UUID) (*models.Driver, error)
+	CreateDriver(ctx context.Context, req *AdminCreateDriverInput) (*AdminCreateDriverResult, error)
 	ReleaseDriver(ctx context.Context, driverID uuid.UUID) (*ReleaseDriverResult, error)
 	UpdateDriver(ctx context.Context, driverID uuid.UUID, req *AdminUpdateDriverInput) (*models.Driver, error)
 	UpdateDriverStatus(ctx context.Context, driverID uuid.UUID, status string) (*models.Driver, error)
@@ -1366,6 +1367,40 @@ func (s *adminService) GetLiveDrivers(ctx context.Context) ([]LiveDriverItem, er
 
 func (s *adminService) GetDriverByID(ctx context.Context, driverID uuid.UUID) (*models.Driver, error) {
 	return s.repo.GetDriverByID(ctx, driverID)
+}
+
+func (s *adminService) CreateDriver(ctx context.Context, req *AdminCreateDriverInput) (*AdminCreateDriverResult, error) {
+	if req == nil {
+		return nil, errors.New("request body is required")
+	}
+	if strings.TrimSpace(req.FullName) == "" {
+		return nil, errors.New("full_name is required")
+	}
+	if strings.TrimSpace(req.Phone) == "" {
+		return nil, errors.New("phone is required")
+	}
+	res, err := s.repo.CreateDriver(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+	name := req.FullName
+	if res.Driver != nil && res.Driver.User != nil && res.Driver.User.FullName != "" {
+		name = res.Driver.User.FullName
+	}
+	idStr := ""
+	if res.Driver != nil {
+		idStr = res.Driver.ID.String()
+	}
+	s.logAdminAction(
+		ctx,
+		"Rider Created",
+		fmt.Sprintf("Created rider '%s' directly from admin panel", name),
+		"DRIVER",
+		idStr,
+		"CREATED",
+		"bg-emerald-50 text-emerald-700 border-emerald-200",
+	)
+	return res, nil
 }
 
 func (s *adminService) ReleaseDriver(ctx context.Context, driverID uuid.UUID) (*ReleaseDriverResult, error) {

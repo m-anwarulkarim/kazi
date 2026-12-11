@@ -33,6 +33,8 @@ export interface HomeSection {
 	config: HomeSectionConfig;
 	allowed_countries: string[];
 	allowed_cities: string[];
+	starts_at?: string | null;
+	ends_at?: string | null;
 }
 
 export interface HomeStore {

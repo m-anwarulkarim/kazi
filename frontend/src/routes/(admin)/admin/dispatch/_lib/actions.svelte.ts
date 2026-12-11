@@ -24,6 +24,8 @@ export interface ArchiveRequest {
 	item: DispatchItem;
 	label: string;
 	reason: string;
+	isInProgress?: boolean;
+	force?: boolean;
 }
 
 export const BULK_LIMIT = 20;
@@ -316,7 +318,16 @@ export class DispatchActions {
 
 	// ---------- archive ----------
 	requestArchive(kind: EntityType, item: DispatchItem) {
-		this.archiveRequest = { kind, item, label: entityRef(kind, item), reason: '' };
+		const st = String(item.status || '').toLowerCase();
+		const isFinished = ['delivered', 'completed', 'cancelled', 'refunded', 'returned'].includes(st);
+		this.archiveRequest = {
+			kind,
+			item,
+			label: entityRef(kind, item),
+			reason: '',
+			isInProgress: !isFinished,
+			force: !isFinished
+		};
 	}
 
 	closeArchive() {
@@ -330,13 +341,18 @@ export class DispatchActions {
 		const label = req.label;
 		try {
 			const reason = req.reason.trim() || 'Archived by admin';
-			const res = await dispatchApi.post('/admin/archive', { entity_type: req.kind, id: req.item.id, reason });
+			const res = await dispatchApi.post('/admin/archive', {
+				entity_type: req.kind,
+				id: req.item.id,
+				reason,
+				force: Boolean(req.force || req.isInProgress)
+			});
 			toast.success(`${label} — ${localizedMessage(res.message, bn()) || 'Archived'}`);
 			await this.refresh();
 		} catch (err) {
 			if (err instanceof DispatchHttpError) {
 				if (err.code === 'not_archivable') {
-					toast.error(`${label} — ${'This record is in progress and cannot be archived yet. Cancel or finish it first.'}`);
+					toast.error(`${label} — ${'This record is in progress. Please confirm force-archive or cancel it first.'}`);
 					return;
 				}
 				if (err.code === 'already_archived') {

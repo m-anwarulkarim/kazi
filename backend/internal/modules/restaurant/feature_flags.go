@@ -2,8 +2,12 @@ package restaurant
 
 import (
 	"context"
+	"net/http"
+	"strings"
 
 	"github.com/google/uuid"
+	"github.com/kazi/delivery-platform/internal/middleware"
+	"github.com/kazi/delivery-platform/internal/shared/response"
 	"gorm.io/gorm"
 )
 
@@ -100,4 +104,87 @@ func resolveFeatureFlags(db *gorm.DB, ctx context.Context, merchantID uuid.UUID,
 		}
 	}
 	return enabled, disabled
+}
+
+// IsFeatureEnabled reports whether featureKey is allowed for the given merchant.
+// Features default to enabled unless explicitly disabled by business_type_feature_flags,
+// merchant_feature_overrides, or pharmacy-only defaults (prescription_vault).
+func IsFeatureEnabled(db *gorm.DB, ctx context.Context, merchantID uuid.UUID, businessType *string, featureKey string) bool {
+	if db == nil || merchantID == uuid.Nil || strings.TrimSpace(featureKey) == "" {
+		return true
+	}
+	_, disabled := resolveFeatureFlags(db, ctx, merchantID, businessType)
+	target := strings.TrimSpace(featureKey)
+	for _, k := range disabled {
+		if k == target {
+			return false
+		}
+	}
+	return true
+}
+
+// RequireMerchantFeature returns a chi middleware that blocks merchant requests
+// with 403 Forbidden when featureKey is disabled for their store.
+// Admin and super_admin callers bypass the check.
+func RequireMerchantFeature(db *gorm.DB, featureKey string) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if db == nil {
+				next.ServeHTTP(w, r)
+				return
+			}
+			role := middleware.GetUserRole(r)
+			if role == "admin" || role == "super_admin" {
+				next.ServeHTTP(w, r)
+				return
+			}
+			uid := middleware.GetUserID(r)
+			if uid == uuid.Nil {
+				next.ServeHTTP(w, r)
+				return
+			}
+
+			var row struct {
+				ID           uuid.UUID `gorm:"column:id"`
+				BusinessType *string   `gorm:"column:business_type"`
+			}
+
+			headerMID := strings.TrimSpace(r.Header.Get("X-Merchant-ID"))
+			if headerMID != "" {
+				if parsed, err := uuid.Parse(headerMID); err == nil {
+					_ = db.WithContext(r.Context()).Raw(`
+						SELECT m.id, m.business_type
+						FROM merchants m
+						WHERE m.id = ? AND m.deleted_at IS NULL AND (
+							m.user_id = ? OR EXISTS (
+								SELECT 1 FROM merchant_staff ms
+								WHERE ms.merchant_id = m.id AND ms.user_id = ? AND ms.status = 'active'
+							)
+						)
+						LIMIT 1
+					`, parsed, uid, uid).Scan(&row).Error
+				}
+			}
+			if row.ID == uuid.Nil {
+				_ = db.WithContext(r.Context()).Raw(`
+					SELECT m.id, m.business_type
+					FROM merchants m
+					WHERE m.deleted_at IS NULL AND (
+						m.user_id = ? OR EXISTS (
+							SELECT 1 FROM merchant_staff ms
+							WHERE ms.merchant_id = m.id AND ms.user_id = ? AND ms.status = 'active'
+						)
+					)
+					ORDER BY (m.user_id = ?) DESC, m.created_at ASC
+					LIMIT 1
+				`, uid, uid, uid).Scan(&row).Error
+			}
+
+			if row.ID != uuid.Nil && !IsFeatureEnabled(db, r.Context(), row.ID, row.BusinessType, featureKey) {
+				response.Error(w, http.StatusForbidden, "This feature is disabled for your store")
+				return
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
 }

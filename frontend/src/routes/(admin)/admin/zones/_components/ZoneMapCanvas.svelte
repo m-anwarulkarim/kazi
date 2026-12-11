@@ -718,31 +718,32 @@
 		};
 
 		try {
-			const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&addressdetails=1&lat=${lat}&lon=${lng}`;
-			const resp = await fetch(url, {
-				headers: { 'Accept-Language': 'en' },
-				signal: AbortSignal.timeout(8000)
-			});
-			if (!resp.ok) throw new Error('Reverse geocode failed');
-			const data = await resp.json();
-			const addr = data?.address || {};
+			const res = await api.get<{
+				address?: string;
+				house_number?: string;
+				road?: string;
+				suburb?: string;
+				city?: string;
+				postcode?: string;
+			}>(`/logistics/geocode/reverse?lat=${encodeURIComponent(lat)}&lng=${encodeURIComponent(lng)}`);
+			if (!res.success || !res.data) throw new Error('Reverse geocode failed');
+			const addr = res.data;
 			const parts: string[] = [];
 			if (addr.house_number) parts.push(`House ${addr.house_number}`);
-			if (data?.name && !parts.includes(data.name)) parts.push(String(data.name));
 			if (addr.road && !parts.includes(addr.road)) parts.push(String(addr.road));
-			if (addr.neighbourhood && parts.length < 3) parts.push(String(addr.neighbourhood));
-			else if (addr.suburb && parts.length < 3) parts.push(String(addr.suburb));
+			if (addr.suburb && parts.length < 3) parts.push(String(addr.suburb));
+			else if (addr.city && parts.length < 3) parts.push(String(addr.city));
 
 			const label =
 				parts.join(', ') ||
-				String(data?.display_name || '')
+				String(addr.address || '')
 					.split(',')
 					.slice(0, 3)
 					.join(',')
 					.trim() ||
 				`${lat.toFixed(5)}, ${lng.toFixed(5)}`;
 			const postcode = String(addr.postcode || '').trim();
-			const entryType: 'building' | 'road' | 'area' | 'postcode' = addr.house_number || data?.name
+			const entryType: 'building' | 'road' | 'area' | 'postcode' = addr.house_number
 				? 'building'
 				: addr.road
 					? 'road'

@@ -30,49 +30,56 @@ func (h *Handler) Register(r chi.Router) {
 // fields — not their own hardcoded currency/phone/distance tables — to render
 // prices, phone inputs, and map defaults for whichever country is active.
 type countryOut struct {
-	ID             string          `json:"id"`
-	Code           string          `json:"code"`
-	Name           string          `json:"name"`
-	Currency       string          `json:"currency"`
-	CurrencyCode   string          `json:"currency_code"`
-	CurrencySymbol string          `json:"currency_symbol"`
-	PhoneCode      string          `json:"phone_code"`
-	DistanceUnit   string          `json:"distance_unit"`
-	TaxRules       json.RawMessage `json:"tax_rules,omitempty"`
-	DefaultLat     *float64        `json:"default_lat,omitempty"`
-	DefaultLng     *float64        `json:"default_lng,omitempty"`
-	DefaultLocale  string          `json:"default_locale"`
-	Timezone       string          `json:"timezone"`
-	Config         json.RawMessage `json:"config"`
+	ID               string          `json:"id"`
+	Code             string          `json:"code"`
+	Name             string          `json:"name"`
+	Currency         string          `json:"currency"`
+	CurrencyCode     string          `json:"currency_code"`
+	CurrencySymbol   string          `json:"currency_symbol"`
+	CurrencyDecimals int             `json:"currency_decimals"`
+	PhoneCode        string          `json:"phone_code"`
+	DistanceUnit     string          `json:"distance_unit"`
+	TaxRules         json.RawMessage `json:"tax_rules,omitempty"`
+	DefaultLat       *float64        `json:"default_lat,omitempty"`
+	DefaultLng       *float64        `json:"default_lng,omitempty"`
+	DefaultLocale    string          `json:"default_locale"`
+	Timezone         string          `json:"timezone"`
+	OperatingStatus  string          `json:"operating_status"`
+	Config           json.RawMessage `json:"config"`
 }
 
 func (h *Handler) ListCountries(w http.ResponseWriter, r *http.Request) {
 	var rows []struct {
-		ID             string   `gorm:"column:id"`
-		Code           string   `gorm:"column:code"`
-		Name           string   `gorm:"column:name"`
-		Currency       string   `gorm:"column:currency"`
-		CurrencyCode   string   `gorm:"column:currency_code"`
-		CurrencySymbol string   `gorm:"column:currency_symbol"`
-		PhoneCode      string   `gorm:"column:phone_code"`
-		DistanceUnit   string   `gorm:"column:distance_unit"`
-		TaxRules       string   `gorm:"column:tax_rules"`
-		DefaultLat     *float64 `gorm:"column:default_lat"`
-		DefaultLng     *float64 `gorm:"column:default_lng"`
-		DefaultLocale  string   `gorm:"column:default_locale"`
-		Timezone       string   `gorm:"column:timezone"`
-		Config         string   `gorm:"column:config"`
+		ID               string   `gorm:"column:id"`
+		Code             string   `gorm:"column:code"`
+		Name             string   `gorm:"column:name"`
+		Currency         string   `gorm:"column:currency"`
+		CurrencyCode     string   `gorm:"column:currency_code"`
+		CurrencySymbol   string   `gorm:"column:currency_symbol"`
+		CurrencyDecimals int      `gorm:"column:currency_decimals"`
+		PhoneCode        string   `gorm:"column:phone_code"`
+		DistanceUnit     string   `gorm:"column:distance_unit"`
+		TaxRules         string   `gorm:"column:tax_rules"`
+		DefaultLat       *float64 `gorm:"column:default_lat"`
+		DefaultLng       *float64 `gorm:"column:default_lng"`
+		DefaultLocale    string   `gorm:"column:default_locale"`
+		Timezone         string   `gorm:"column:timezone"`
+		OperatingStatus  string   `gorm:"column:operating_status"`
+		Config           string   `gorm:"column:config"`
 	}
 	if err := h.db.WithContext(r.Context()).Raw(`
 		SELECT id, code, name, currency,
 		       COALESCE(currency_code, currency) AS currency_code,
 		       COALESCE(currency_symbol, '') AS currency_symbol,
+		       COALESCE(currency_decimals, 2) AS currency_decimals,
 		       COALESCE(phone_code, '') AS phone_code,
 		       COALESCE(distance_unit, 'km') AS distance_unit,
 		       COALESCE(tax_rules, '{}'::jsonb)::text AS tax_rules,
 		       default_lat, default_lng,
 		       COALESCE(default_locale,'en') AS default_locale,
-		       COALESCE(timezone,'UTC') AS timezone, COALESCE(config,'{}'::jsonb)::text AS config
+		       COALESCE(timezone,'UTC') AS timezone,
+		       COALESCE(operating_status,'live') AS operating_status,
+		       COALESCE(config,'{}'::jsonb)::text AS config
 		FROM countries WHERE is_active = true AND deleted_at IS NULL ORDER BY name ASC`).Scan(&rows).Error; err != nil {
 		response.Error(w, http.StatusInternalServerError, "could not load countries")
 		return
@@ -83,12 +90,14 @@ func (h *Handler) ListCountries(w http.ResponseWriter, r *http.Request) {
 			ID:   c.ID,
 			Code: c.Code, Name: c.Name, Currency: c.Currency,
 			CurrencyCode: c.CurrencyCode, CurrencySymbol: c.CurrencySymbol,
+			CurrencyDecimals: c.CurrencyDecimals,
 			PhoneCode: c.PhoneCode, DistanceUnit: c.DistanceUnit,
-			TaxRules:      json.RawMessage(c.TaxRules),
-			DefaultLat:    c.DefaultLat,
-			DefaultLng:    c.DefaultLng,
-			DefaultLocale: c.DefaultLocale, Timezone: c.Timezone,
-			Config: json.RawMessage(c.Config),
+			TaxRules:        json.RawMessage(c.TaxRules),
+			DefaultLat:      c.DefaultLat,
+			DefaultLng:      c.DefaultLng,
+			DefaultLocale:   c.DefaultLocale, Timezone: c.Timezone,
+			OperatingStatus: c.OperatingStatus,
+			Config:          json.RawMessage(c.Config),
 		})
 	}
 	w.Header().Set("Cache-Control", "public, max-age=300")

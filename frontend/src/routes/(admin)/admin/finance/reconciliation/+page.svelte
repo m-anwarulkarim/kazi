@@ -2,6 +2,8 @@
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
 	import { i18n, t } from '$lib/i18n/index.svelte.js';
+	import { country } from '$lib/stores/country.svelte';
+	import { formatDateTimeInCountryTz } from '$lib/utils/country-time';
 	import { Card, CardContent, CardHeader, CardTitle } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -131,7 +133,7 @@
 	};
 
 	function fmt(d?: string) {
-		return d ? new Date(d).toLocaleString(isBn ? 'bn-BD' : 'en-GB') : '—';
+		return d ? formatDateTimeInCountryTz(d) : '—';
 	}
 
 	async function load() {
@@ -225,8 +227,10 @@
 	function exportReportCSV() {
 		if (!selected?.report) return;
 		const rep = selected.report;
+		const cc = country.current?.currency_code || 'BDT';
+		const factor = country.current?.config?.minor_units_per_major ?? 100;
 		const rows = [
-			['Check', 'Severity', 'Entity Kind', 'Entity Ref', 'Internal ID', 'Detail', 'Difference (BDT)', 'Generated At']
+			['Check', 'Severity', 'Entity Kind', 'Entity Ref', 'Internal ID', 'Detail', `Difference (${cc})`, 'Generated At']
 		];
 		for (const is of rep.issues || []) {
 			rows.push([
@@ -236,7 +240,7 @@
 				is.entity_ref || '',
 				is.ref,
 				`"${(is.detail || '').replace(/"/g, '""')}"`,
-				is.amount ? (is.amount / 100).toFixed(2) : '0.00',
+				is.amount ? (is.amount / factor).toFixed(2) : '0.00',
 				rep.generated_at || selected.started_at
 			]);
 		}
@@ -424,7 +428,7 @@
 					</div>
 					<div class="mt-2">
 						<div class="text-lg font-black text-slate-900 dark:text-white">
-							{totalDiscrepancyPaisa === 0 ? '৳ 0.00' : bdt(totalDiscrepancyPaisa)}
+							{bdt(totalDiscrepancyPaisa)}
 						</div>
 						<p class="text-[11px] text-slate-500 mt-0.5">
 							{totalDiscrepancyPaisa === 0

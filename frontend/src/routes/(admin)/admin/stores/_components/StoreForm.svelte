@@ -17,10 +17,16 @@
     Contact,
     Banknote,
     Briefcase,
+    KeyRound,
+    Eye,
+    EyeOff,
+    Globe,
+    Truck,
   } from "lucide-svelte";
   import { BUSINESS_TYPES } from "../_lib/constants";
   import type {
     AdminStoreItem,
+    CountryOption,
     GlobalCategoryOption,
     StoreStatus,
     ZoneOption,
@@ -34,12 +40,17 @@
     getVerticalTerminology,
   } from "$lib/config/vertical-form-schemas";
   import AddressMapPicker from "$lib/components/map/AddressMapPicker.svelte";
+  import ImageUploadField from "$lib/components/shared/ImageUploadField.svelte";
+
+  type ServiceOption = { value: string; label: string; vertical?: string };
 
   let {
     mode,
     initialStore = null,
     zones = [],
     globalCategories = [],
+    services = [],
+    countries = [],
     saving = false,
     onSave,
   }: {
@@ -47,12 +58,31 @@
     initialStore?: AdminStoreItem | null;
     zones: ZoneOption[];
     globalCategories: GlobalCategoryOption[];
+    services?: ServiceOption[];
+    countries?: CountryOption[];
     saving?: boolean;
     onSave: (payload: Record<string, unknown>, businessName: string) => void | Promise<void>;
   } = $props();
 
+  const serviceOptions = $derived.by<ServiceOption[]>(() => {
+    if (Array.isArray(services) && services.length > 0) {
+      const seen = new Set(services.map((s) => s.value));
+      const merged = [...services];
+      // Preserve any already-selected legacy slugs so they never disappear
+      for (const slug of serviceIds) {
+        if (!seen.has(slug)) {
+          const fallback = BUSINESS_TYPES.find((b) => b.value === slug);
+          merged.push({ value: slug, label: fallback?.label || slug });
+          seen.add(slug);
+        }
+      }
+      return merged;
+    }
+    return BUSINESS_TYPES.map((b) => ({ value: b.value, label: b.label }));
+  });
+
   function resolveInitialZoneId(st: AdminStoreItem | null, zoneList: ZoneOption[]): string {
-    if (!st) return zoneList[0]?.id ?? "";
+    if (!st) return "";
     let resolved = st.zone_id || st.zone?.id || "";
     if (!resolved && (st.zone?.name || st.zone_name)) {
       const target = (st.zone?.name || st.zone_name || "").trim().toLowerCase();
@@ -117,14 +147,72 @@
   let logoUrl = $state(initialStore?.logo_url ?? "");
   let coverImageUrl = $state(initialStore?.cover_image_url ?? "");
 
-  // When zones finish loading in create mode, default to the first zone if none selected yet
-  $effect(() => {
-    if (mode === "create" && !zoneId && zones.length > 0) {
-      zoneId = zones[0].id;
+  // Optional Merchant Portal Login fields (create mode only)
+  let ownerEmail = $state("");
+  let ownerPhone = $state("");
+  let ownerPassword = $state("");
+  let showOwnerPassword = $state(false);
+  let countryId = $state(initialStore?.country_id || country.current.id || "");
+
+  const selectedCountryObj = $derived.by(() => {
+    if (countryId && countries.length > 0) {
+      const found = countries.find((c) => c.id === countryId);
+      if (found) return found;
     }
+    return {
+      id: country.current.id,
+      code: country.current.code,
+      name: country.current.name,
+      currency_symbol: country.current.currency_symbol,
+      currency_code: country.current.currency_code,
+      distance_unit: country.current.distance_unit,
+      minor_units_per_major: country.current.config?.minor_units_per_major ?? 100,
+    };
+  });
+  const activeCurrencySymbol = $derived(
+    selectedCountryObj.currency_symbol || country.current.currency_symbol || "৳",
+  );
+  const activeMinorFactor = $derived(selectedCountryObj.minor_units_per_major || 100);
+  const activeDistanceUnit = $derived(
+    selectedCountryObj.distance_unit === "miles" || selectedCountryObj.distance_unit === "mi"
+      ? "mi"
+      : "km",
+  );
+
+  let freeDeliveryRadius = $state<string>(
+    initialStore?.free_delivery_radius != null ? String(initialStore.free_delivery_radius) : "",
+  );
+  let freeDeliveryMinOrderMajor = $state<string>(
+    initialStore?.free_delivery_min_order != null && initialStore.free_delivery_min_order > 0
+      ? String(
+          initialStore.free_delivery_min_order /
+            (country.current.config?.minor_units_per_major ?? 100),
+        )
+      : "",
+  );
+  let extraPerMileChargeMajor = $state<string>(
+    initialStore?.extra_per_mile_charge != null && initialStore.extra_per_mile_charge > 0
+      ? String(
+          initialStore.extra_per_mile_charge /
+            (country.current.config?.minor_units_per_major ?? 100),
+        )
+      : "",
+  );
+  let maxDeliveryRadius = $state<string>(
+    initialStore?.max_delivery_radius != null ? String(initialStore.max_delivery_radius) : "",
+  );
+
+  // In edit mode, resolve initial zone once zones finish loading
+  $effect(() => {
     if (mode === "edit" && initialStore && !zoneId && zones.length > 0) {
       const resolved = resolveInitialZoneId(initialStore, zones);
       if (resolved) zoneId = resolved;
+    }
+    if (!countryId && countries.length > 0) {
+      const matched = countries.find(
+        (c) => c.id === country.current.id || c.code === country.code,
+      );
+      if (matched) countryId = matched.id;
     }
   });
 
@@ -353,6 +441,49 @@
       payload.zone_id = null;
     }
 
+    if (countryId) {
+      payload.country_id = countryId;
+    } else if (mode === "create" && country.current?.id) {
+      payload.country_id = country.current.id;
+    }
+
+    if (freeDeliveryRadius.trim() !== "") {
+      const n = Number(freeDeliveryRadius);
+      if (Number.isFinite(n) && n >= 0) payload.free_delivery_radius = n;
+    }
+    if (freeDeliveryMinOrderMajor.trim() !== "") {
+      const n = Number(freeDeliveryMinOrderMajor);
+      if (Number.isFinite(n) && n >= 0) {
+        payload.free_delivery_min_order = Math.round(n * activeMinorFactor);
+      }
+    }
+    if (extraPerMileChargeMajor.trim() !== "") {
+      const n = Number(extraPerMileChargeMajor);
+      if (Number.isFinite(n) && n >= 0) {
+        payload.extra_per_mile_charge = Math.round(n * activeMinorFactor);
+      }
+    }
+    if (maxDeliveryRadius.trim() !== "") {
+      const n = Number(maxDeliveryRadius);
+      if (Number.isFinite(n) && n > 0) payload.max_delivery_radius = n;
+    }
+
+    if (mode === "create") {
+      if (ownerEmail.trim()) {
+        payload.owner_email = ownerEmail.trim();
+      }
+      if (ownerPhone.trim()) {
+        payload.owner_phone = ownerPhone.trim();
+      }
+      if (ownerPassword.trim()) {
+        if (ownerPassword.trim().length < 6) {
+          toast.error("Merchant portal password must be at least 6 characters");
+          return;
+        }
+        payload.owner_password = ownerPassword.trim();
+      }
+    }
+
     await onSave(payload, trimmedName);
   }
 </script>
@@ -416,7 +547,7 @@
             </span>
           </div>
           <div class="flex flex-wrap gap-2">
-            {#each BUSINESS_TYPES as bt (bt.value)}
+            {#each serviceOptions as bt (bt.value)}
               {@const selected = serviceIds.includes(bt.value)}
               <button
                 type="button"
@@ -523,7 +654,29 @@
       </div>
 
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div class="space-y-1.5 sm:col-span-2">
+        {#if countries.length > 0}
+          <div class="space-y-1.5">
+            <label
+              for="store-country-id"
+              class="flex items-center gap-1.5 text-xs font-bold text-slate-700 dark:text-slate-300"
+            >
+              <Globe class="w-3.5 h-3.5 text-[#5B4DFF]" />
+              <span>Country</span>
+            </label>
+            <select
+              id="store-country-id"
+              bind:value={countryId}
+              class="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]"
+            >
+              <option value="">Default ({country.current.name})</option>
+              {#each countries as c (c.id)}
+                <option value={c.id}>{c.name} ({c.code})</option>
+              {/each}
+            </select>
+          </div>
+        {/if}
+
+        <div class="space-y-1.5 {countries.length > 0 ? '' : 'sm:col-span-2'}">
           <label
             for="store-zone-id"
             class="block text-xs font-bold text-slate-700 dark:text-slate-300"
@@ -535,7 +688,7 @@
             bind:value={zoneId}
             class="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]"
           >
-            <option value="">Select Zone</option>
+            <option value="">Auto-detect from Map Pin</option>
             {#each zones as z (z.id)}
               <option value={z.id}>
                 {z.name}{z.city_name ? ` (${z.city_name})` : ""}
@@ -627,7 +780,7 @@
             bind:city={cityName}
             bind:lat={latitude}
             bind:lng={longitude}
-            countryCode={country.code}
+            countryCode={selectedCountryObj.code || country.code}
             compact
             addressPlaceholder="Enter full street address..."
           />
@@ -925,6 +1078,87 @@
       </div>
     </section>
 
+    <!-- Delivery & Radius Pricing -->
+    <section
+      class="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-2xs space-y-3.5"
+    >
+      <div class="flex items-center gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
+        <Truck class="w-4 h-4 text-[#5B4DFF]" />
+        <h2 class="text-sm font-black text-slate-900 dark:text-white">Delivery & Radius Pricing</h2>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3">
+        <div class="space-y-1">
+          <label
+            for="store-free-radius"
+            class="block text-[11px] font-bold text-slate-700 dark:text-slate-300"
+          >
+            Free Radius ({activeDistanceUnit})
+          </label>
+          <input
+            id="store-free-radius"
+            type="number"
+            min="0"
+            step="0.5"
+            bind:value={freeDeliveryRadius}
+            placeholder="0"
+            class="w-full h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white text-xs font-mono focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]"
+          />
+        </div>
+        <div class="space-y-1">
+          <label
+            for="store-max-radius"
+            class="block text-[11px] font-bold text-slate-700 dark:text-slate-300"
+          >
+            Max Radius ({activeDistanceUnit})
+          </label>
+          <input
+            id="store-max-radius"
+            type="number"
+            min="0"
+            step="0.5"
+            bind:value={maxDeliveryRadius}
+            placeholder="No limit"
+            class="w-full h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white text-xs font-mono focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]"
+          />
+        </div>
+        <div class="space-y-1">
+          <label
+            for="store-free-min-order"
+            class="block text-[11px] font-bold text-slate-700 dark:text-slate-300"
+          >
+            Free Min Order ({activeCurrencySymbol})
+          </label>
+          <input
+            id="store-free-min-order"
+            type="number"
+            min="0"
+            step="0.5"
+            bind:value={freeDeliveryMinOrderMajor}
+            placeholder="0"
+            class="w-full h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white text-xs font-mono focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]"
+          />
+        </div>
+        <div class="space-y-1">
+          <label
+            for="store-extra-charge"
+            class="block text-[11px] font-bold text-slate-700 dark:text-slate-300"
+          >
+            Extra / {activeDistanceUnit} ({activeCurrencySymbol})
+          </label>
+          <input
+            id="store-extra-charge"
+            type="number"
+            min="0"
+            step="0.5"
+            bind:value={extraPerMileChargeMajor}
+            placeholder="0"
+            class="w-full h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white text-xs font-mono focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]"
+          />
+        </div>
+      </div>
+    </section>
+
     <!-- Visibility & Badges -->
     <section
       class="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-2xs space-y-3"
@@ -988,60 +1222,109 @@
         <h2 class="text-sm font-black text-slate-900 dark:text-white">Store Media</h2>
       </div>
 
-      <div class="space-y-3">
-        <div class="space-y-1.5">
-          <label
-            for="store-logo-url"
-            class="block text-xs font-bold text-slate-700 dark:text-slate-300"
-          >
-            Logo URL
-          </label>
-          <input
-            id="store-logo-url"
-            type="url"
-            bind:value={logoUrl}
-            placeholder="https://..."
-            class="w-full h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white placeholder:text-slate-400 text-xs focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]"
-          />
-          <p class="text-[11px] text-slate-400 dark:text-slate-500">
-            Recommended: 512×512px square (PNG/JPG/WebP, max 2MB)
-          </p>
-          {#if logoUrl.trim()}
-            <div class="pt-1">
-              <img
-                src={logoUrl.trim()}
-                alt="Store logo preview"
-                class="w-14 h-14 rounded-xl object-cover border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800"
-              />
-            </div>
-          {/if}
-        </div>
+      <div class="space-y-4">
+        <ImageUploadField
+          label="Store Logo"
+          bind:value={logoUrl}
+          folder="stores"
+          aspect="square"
+          hint="Recommended: 512×512px square (PNG/JPG/WebP, max 2MB)"
+        />
 
-        <div class="space-y-1.5">
-          <label
-            for="store-cover-url"
-            class="block text-xs font-bold text-slate-700 dark:text-slate-300"
-          >
-            Cover Image URL
-          </label>
-          <input
-            id="store-cover-url"
-            type="url"
-            bind:value={coverImageUrl}
-            placeholder="https://..."
-            class="w-full h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white placeholder:text-slate-400 text-xs focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]"
-          />
-          {#if coverImageUrl.trim()}
-            <div class="pt-1">
-              <img
-                src={coverImageUrl.trim()}
-                alt="Store cover preview"
-                class="w-full h-24 rounded-xl object-cover border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800"
-              />
-            </div>
-          {/if}
-        </div>
+        <ImageUploadField
+          label="Cover / Banner Image"
+          bind:value={coverImageUrl}
+          folder="stores"
+          aspect="banner"
+          hint="Recommended: 1200×400px landscape (PNG/JPG/WebP)"
+        />
       </div>
     </section>
+
+    {#if mode === "create"}
+      <!-- Optional Merchant Portal Login -->
+      <section
+        class="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-2xs space-y-3.5"
+      >
+        <div class="flex items-center gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
+          <KeyRound class="w-4 h-4 text-[#5B4DFF]" />
+          <div>
+            <h2 class="text-sm font-black text-slate-900 dark:text-white">
+              Merchant Portal Login
+            </h2>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">
+              Optional — link an existing user or create login credentials
+            </p>
+          </div>
+        </div>
+
+        <div class="space-y-3">
+          <div class="space-y-1">
+            <label
+              for="owner-login-email"
+              class="block text-xs font-bold text-slate-700 dark:text-slate-300"
+            >
+              Owner Login Email
+            </label>
+            <input
+              id="owner-login-email"
+              type="email"
+              bind:value={ownerEmail}
+              placeholder="owner@store.com"
+              class="w-full h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white placeholder:text-slate-400 text-xs focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]"
+            />
+          </div>
+
+          <div class="space-y-1">
+            <label
+              for="owner-login-phone"
+              class="block text-xs font-bold text-slate-700 dark:text-slate-300"
+            >
+              Owner Login Phone
+            </label>
+            <input
+              id="owner-login-phone"
+              type="tel"
+              bind:value={ownerPhone}
+              placeholder="+880... / +44..."
+              class="w-full h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white placeholder:text-slate-400 text-xs focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]"
+            />
+          </div>
+
+          <div class="space-y-1">
+            <label
+              for="owner-login-password"
+              class="block text-xs font-bold text-slate-700 dark:text-slate-300"
+            >
+              Initial Password
+            </label>
+            <div class="relative">
+              <input
+                id="owner-login-password"
+                type={showOwnerPassword ? "text" : "password"}
+                bind:value={ownerPassword}
+                placeholder="Min 6 chars (leave blank to link existing)"
+                class="w-full h-9 pl-3 pr-9 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white placeholder:text-slate-400 text-xs focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]"
+              />
+              <button
+                type="button"
+                onclick={() => (showOwnerPassword = !showOwnerPassword)}
+                class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                aria-label={showOwnerPassword ? "Hide password" : "Show password"}
+              >
+                {#if showOwnerPassword}
+                  <EyeOff class="w-3.5 h-3.5" />
+                {:else}
+                  <Eye class="w-3.5 h-3.5" />
+                {/if}
+              </button>
+            </div>
+            <p class="text-[10px] text-slate-400 dark:text-slate-500">
+              Leave all blank to assign this store to your admin account.
+            </p>
+          </div>
+        </div>
+      </section>
+    {/if}
   {/snippet}
 </EntityFormLayout>

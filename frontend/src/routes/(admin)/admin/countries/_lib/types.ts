@@ -4,6 +4,7 @@ export interface AdminCountryRow {
 	name: string;
 	currency_code: string;
 	currency_symbol: string;
+	currency_decimals?: 0 | 2;
 	phone_code: string;
 	distance_unit: 'km' | 'miles';
 	tax_rules?: {
@@ -18,6 +19,7 @@ export interface AdminCountryRow {
 	default_locale: string;
 	timezone: string;
 	is_active: boolean;
+	operating_status?: 'live' | 'soft_launch' | 'paused';
 	config?: Record<string, unknown>;
 	created_at: string;
 	updated_at: string;

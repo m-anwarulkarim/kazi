@@ -183,10 +183,8 @@ func (r *adminRepo) UpdateMerchantApplication(ctx context.Context, appID, adminI
 	str(req.BusinessName, "business_name", app.BusinessName, true, func(v *string) { merchantUpdates["business_name"] = *v })
 	if req.BusinessType != nil {
 		if v := strings.ToLower(strings.TrimSpace(*req.BusinessType)); v != "" && v != app.BusinessType {
-			var known int64
-			_ = r.db.WithContext(ctx).Table("business_types").Where("slug = ?", v).Count(&known).Error
-			if known == 0 {
-				return nil, newAdminUserErr(400, "invalid_business_type", "Unknown business type. Create it under Business Types first.")
+			if err := validateStoreBusinessType(ctx, r.db, v); err != nil {
+				return nil, err
 			}
 			track("business_type", app.BusinessType, v)
 			updates["business_type"] = v
@@ -263,9 +261,27 @@ func (r *adminRepo) UpdateMerchantApplication(ctx context.Context, appID, adminI
 			}
 		}
 	}
-	str(req.LogoURL, "logo_url", adminPtrStr(app.LogoURL), false, func(v *string) { merchantUpdates["logo_url"] = *v })
-	str(req.StorePhotoURL, "store_photo_url", adminPtrStr(app.StorePhotoURL), false, func(v *string) { merchantUpdates["cover_image_url"] = *v })
-	str(req.TradeLicense, "trade_license", adminPtrStr(app.TradeLicense), false, func(v *string) { merchantUpdates["tax_id"] = *v })
+	str(req.LogoURL, "logo_url", adminPtrStr(app.LogoURL), false, func(v *string) {
+		if v == nil {
+			merchantUpdates["logo_url"] = nil
+		} else {
+			merchantUpdates["logo_url"] = *v
+		}
+	})
+	str(req.StorePhotoURL, "store_photo_url", adminPtrStr(app.StorePhotoURL), false, func(v *string) {
+		if v == nil {
+			merchantUpdates["cover_image_url"] = nil
+		} else {
+			merchantUpdates["cover_image_url"] = *v
+		}
+	})
+	str(req.TradeLicense, "trade_license", adminPtrStr(app.TradeLicense), false, func(v *string) {
+		if v == nil {
+			merchantUpdates["tax_id"] = nil
+		} else {
+			merchantUpdates["tax_id"] = *v
+		}
+	})
 	str(req.TINNumber, "tin_number", adminPtrStr(app.TINNumber), false, noop)
 	if req.NIDNumber != nil {
 		if v := strings.TrimSpace(*req.NIDNumber); v != "" && v != adminPtrStr(app.NIDNumber) {

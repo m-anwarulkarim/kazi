@@ -19,12 +19,14 @@
     groupOrderId,
     shareCode,
     memberCount,
+    isActive = false,
     onclose,
     ondone,
   }: {
     groupOrderId: string | null;
     shareCode: string;
     memberCount: number;
+    isActive?: boolean;
     onclose: () => void;
     ondone: () => void;
   } = $props();
@@ -60,7 +62,10 @@
     }
     saving = true;
     try {
-      const res = await api.delete(`/admin/group-orders/${groupOrderId}`, { reason: parsed.data.reason });
+      const res = await api.delete(`/admin/group-orders/${groupOrderId}${isActive ? '?force=true' : ''}`, {
+        reason: parsed.data.reason,
+        force: isActive,
+      });
       if (!res.success) {
         toast.error(res.error || res.message || "Could not delete");
         return;
@@ -98,6 +103,9 @@
       </li>
       <li class="flex items-start gap-2 rounded-lg bg-amber-500/10 p-3 text-amber-700 dark:text-amber-400">
         <ShieldAlert class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+        {#if isActive}
+          <span>This group order is currently active. Deleting will cancel it first and move it to Trash.</span>
+        {/if}
         {"This action is logged and other super-admins will see it in Trash."}
       </li>
     </ul>

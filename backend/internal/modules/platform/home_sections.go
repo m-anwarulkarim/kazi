@@ -64,9 +64,11 @@ type homeSection struct {
 	AllowedCountries models.JSON `json:"allowed_countries" gorm:"column:allowed_countries"`
 	AllowedCities    models.JSON `json:"allowed_cities" gorm:"column:allowed_cities"`
 	Translations     models.JSON `json:"translations,omitempty" gorm:"column:translations"`
+	StartsAt         *time.Time  `json:"starts_at,omitempty" gorm:"column:starts_at"`
+	EndsAt           *time.Time  `json:"ends_at,omitempty" gorm:"column:ends_at"`
 }
 
-const homeSectionCols = `id, key, type, title_en, title_bn, subtitle_en, subtitle_bn, sort_order, is_active, is_system, config, allowed_countries, allowed_cities, translations`
+const homeSectionCols = `id, key, type, title_en, title_bn, subtitle_en, subtitle_bn, sort_order, is_active, is_system, config, allowed_countries, allowed_cities, translations, starts_at, ends_at`
 
 // EnsureHomeSectionsSchema mirrors migration 000125 and seeds the default layout once (only when empty).
 func EnsureHomeSectionsSchema(db *gorm.DB) {
@@ -93,6 +95,8 @@ func EnsureHomeSectionsSchema(db *gorm.DB) {
 			updated_at        TIMESTAMPTZ NOT NULL DEFAULT now()
 		)`,
 		`ALTER TABLE home_sections ADD COLUMN IF NOT EXISTS translations JSONB NOT NULL DEFAULT '{}'::jsonb`,
+		`ALTER TABLE home_sections ADD COLUMN IF NOT EXISTS starts_at TIMESTAMPTZ NULL`,
+		`ALTER TABLE home_sections ADD COLUMN IF NOT EXISTS ends_at TIMESTAMPTZ NULL`,
 		`CREATE INDEX IF NOT EXISTS idx_home_sections_order ON home_sections (is_active, sort_order)`,
 	}
 	for _, s := range stmts {
@@ -188,7 +192,7 @@ func (h *Handler) HomePublicSections(w http.ResponseWriter, r *http.Request) {
 
 	var rows []homeSection
 	if err := h.db.WithContext(r.Context()).Raw(
-		`SELECT ` + homeSectionCols + ` FROM home_sections WHERE is_active = true ORDER BY sort_order ASC, created_at ASC`).Scan(&rows).Error; err != nil {
+		`SELECT ` + homeSectionCols + ` FROM home_sections WHERE is_active = true AND (starts_at IS NULL OR starts_at <= NOW()) AND (ends_at IS NULL OR ends_at >= NOW()) ORDER BY sort_order ASC, created_at ASC`).Scan(&rows).Error; err != nil {
 		response.Error(w, http.StatusInternalServerError, "Failed to load home sections")
 		return
 	}
@@ -495,6 +499,25 @@ type homeSectionInput struct {
 	Config           *json.RawMessage `json:"config"`
 	AllowedCountries *[]string        `json:"allowed_countries"`
 	AllowedCities    *[]string        `json:"allowed_cities"`
+	StartsAt         *string          `json:"starts_at"`
+	EndsAt           *string          `json:"ends_at"`
+}
+
+func parseOptionalScheduleTime(raw *string) (*time.Time, bool, error) {
+	if raw == nil {
+		return nil, false, nil
+	}
+	s := strings.TrimSpace(*raw)
+	if s == "" {
+		return nil, true, nil
+	}
+	for _, layout := range []string{time.RFC3339, "2006-01-02T15:04:05", "2006-01-02T15:04"} {
+		if t, err := time.Parse(layout, s); err == nil {
+			u := t.UTC()
+			return &u, true, nil
+		}
+	}
+	return nil, true, fmt.Errorf("invalid timestamp format: %s", s)
 }
 
 // validateHomeConfig checks a section's config against its type and returns a normalized copy.
@@ -641,15 +664,30 @@ func (h *Handler) HomeAdminCreate(w http.ResponseWriter, r *http.Request) {
 		"subtitle": primarySubtitle,
 	}, in.Translations)
 
+	startsAt, _, err := parseOptionalScheduleTime(in.StartsAt)
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid starts_at timestamp")
+		return
+	}
+	endsAt, _, err := parseOptionalScheduleTime(in.EndsAt)
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid ends_at timestamp")
+		return
+	}
+	if startsAt != nil && endsAt != nil && endsAt.Before(*startsAt) {
+		response.Error(w, http.StatusBadRequest, "ends_at must be after starts_at")
+		return
+	}
+
 	var created homeSection
-	err := h.db.WithContext(r.Context()).Raw(`
-		INSERT INTO home_sections (key, type, title_en, title_bn, subtitle_en, subtitle_bn, sort_order, is_active, config, allowed_countries, allowed_cities, translations)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?::jsonb, ?::jsonb, ?::jsonb)
+	err = h.db.WithContext(r.Context()).Raw(`
+		INSERT INTO home_sections (key, type, title_en, title_bn, subtitle_en, subtitle_bn, sort_order, is_active, config, allowed_countries, allowed_cities, translations, starts_at, ends_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?::jsonb, ?::jsonb, ?::jsonb, ?, ?)
 		RETURNING `+homeSectionCols,
 		strings.TrimSpace(*in.Key), *in.Type,
 		truncateRunes(primaryTitle, 120), truncateRunes(titleBn, 120),
 		truncateRunes(primarySubtitle, 200), truncateRunes(subtitleBn, 200),
-		order, active, string(cfg), string(countries), string(cities), string(translations)).Scan(&created).Error
+		order, active, string(cfg), string(countries), string(cities), string(translations), startsAt, endsAt).Scan(&created).Error
 	if err != nil {
 		if strings.Contains(err.Error(), "duplicate key") {
 			response.Error(w, http.StatusConflict, "A section with this key already exists")
@@ -737,6 +775,18 @@ func (h *Handler) HomeAdminUpdate(w http.ResponseWriter, r *http.Request) {
 	}
 	if c := regionJSON(in.AllowedCities); c != nil {
 		set["allowed_cities"] = gorm.Expr("?::jsonb", string(c))
+	}
+	if ts, provided, perr := parseOptionalScheduleTime(in.StartsAt); perr != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid starts_at timestamp")
+		return
+	} else if provided {
+		set["starts_at"] = ts
+	}
+	if ts, provided, perr := parseOptionalScheduleTime(in.EndsAt); perr != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid ends_at timestamp")
+		return
+	} else if provided {
+		set["ends_at"] = ts
 	}
 	if err := h.db.WithContext(r.Context()).Table("home_sections").Where("id = ?", id).Updates(set).Error; err != nil {
 		log.Printf("[home] update: %v", err)

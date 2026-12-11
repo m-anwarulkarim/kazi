@@ -8,6 +8,7 @@
 		type MapStyleKey
 	} from '$lib/utils/vps-map';
 	import MapStyleSwitcher from './MapStyleSwitcher.svelte';
+	import AddressSearch, { type AddressSuggestion } from '$lib/components/shared/address-search.svelte';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { toast } from 'svelte-sonner';
@@ -131,7 +132,7 @@
 				city?: string;
 				town?: string;
 				village?: string;
-			}>(`/geo/reverse?lat=${encodeURIComponent(la)}&lng=${encodeURIComponent(lo)}`);
+			}>(`/logistics/geocode/reverse?lat=${encodeURIComponent(la)}&lng=${encodeURIComponent(lo)}`);
 			const d = res.data;
 			if (res.success && d) {
 				const resolvedAddr = d.full_address || d.address || d.display_name || '';
@@ -145,6 +146,17 @@
 			// Reverse geocode is best-effort
 		} finally {
 			reverseLoading = false;
+		}
+	}
+
+	function handleAutocompleteSelect(place: AddressSuggestion) {
+		address = place.display_name;
+		if (place.city) city = place.city;
+		if (place.postcode) postcode = place.postcode.toUpperCase();
+		if (hasValidCoords(place.lat, place.lng)) {
+			lat = Number(place.lat.toFixed(6));
+			lng = Number(place.lng.toFixed(6));
+			placeOrMoveMarker(lat, lng, true);
 		}
 	}
 
@@ -175,17 +187,13 @@
 				}
 			}
 
-			const geoRes = await api.get<{
-				lat?: number;
-				lng?: number;
-				results?: { lat: number; lng: number; display_name?: string; postcode?: string; city?: string }[];
-			}>(`/geo/geocode?q=${encodeURIComponent(q)}&country=${encodeURIComponent(effectiveCountry)}`);
-			const hit = geoRes.data?.results?.[0] || (geoRes.data?.lat != null && geoRes.data?.lng != null ? geoRes.data : null);
+			const geoRes = await api.get<AddressSuggestion[]>(
+				`/logistics/geocode?q=${encodeURIComponent(q)}&country=${encodeURIComponent(effectiveCountry)}`
+			);
+			const hit = Array.isArray(geoRes.data) ? geoRes.data[0] : null;
 			if (hit && hit.lat != null && hit.lng != null) {
-				lat = Number(Number(hit.lat).toFixed(6));
-				lng = Number(Number(hit.lng).toFixed(6));
-				placeOrMoveMarker(lat, lng, true);
-				toast.success(`Location pinned (${lat.toFixed(4)}, ${lng.toFixed(4)})`);
+				handleAutocompleteSelect(hit);
+				toast.success(`Location pinned (${Number(hit.lat).toFixed(4)}, ${Number(hit.lng).toFixed(4)})`);
 			} else {
 				toast.info('Location not found — click directly on the map to drop a pin.');
 			}
@@ -335,11 +343,14 @@
 				</div>
 			</div>
 
-			<Input
-				type="text"
+			<AddressSearch
 				bind:value={address}
+				countryCode={effectiveCountry}
+				biasLat={hasValidCoords(lat, lng) ? (lat as number) : undefined}
+				biasLng={hasValidCoords(lat, lng) ? (lng as number) : undefined}
 				placeholder={addressPlaceholder}
-				class="h-9 text-xs bg-white dark:bg-slate-900"
+				onselect={handleAutocompleteSelect}
+				inputClass="w-full h-9 pl-8 pr-8 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs"
 			/>
 		</div>
 	{/if}

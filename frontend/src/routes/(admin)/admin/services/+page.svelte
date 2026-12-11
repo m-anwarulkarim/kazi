@@ -100,7 +100,7 @@
 </script>
 
 <svelte:head>
-	<title>Services Management | Admin</title>
+	<title>Homepage Service Cards | Admin</title>
 </svelte:head>
 
 <div class="space-y-6">
@@ -109,10 +109,10 @@
 		<div>
 			<div class="mb-1 flex items-center gap-2">
 				<LayoutGrid class="h-5 w-5 text-[#5B4DFF] dark:text-[#00EB79]" />
-				<h1 class="text-xl font-black text-slate-900 dark:text-white">Services Management</h1>
+				<h1 class="text-xl font-black text-slate-900 dark:text-white">Homepage Service Cards</h1>
 			</div>
 			<p class="text-xs text-slate-500 dark:text-slate-400">
-				Manage all services shown on the homepage, navigation bar, and global storefront.
+				Customize card artwork, titles, badges, and display order on the homepage marquee and navigation bar.
 			</p>
 		</div>
 		<a href="/admin/services/new">
@@ -121,8 +121,24 @@
 				class="cursor-pointer rounded-xl bg-[#5B4DFF] text-xs font-bold text-white hover:bg-[#4838F5]"
 			>
 				<Plus class="mr-1 h-3.5 w-3.5" />
-				Add Service
+				Add Service Card
 			</Button>
+		</a>
+	</div>
+
+	<div
+		class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-indigo-200/80 bg-indigo-50/70 px-4 py-2.5 text-xs text-indigo-900 dark:border-indigo-500/30 dark:bg-indigo-950/30 dark:text-indigo-200"
+	>
+		<span>
+			<strong>Country &amp; Zone enablement</strong> (Active, Coming Soon, Maintenance, or Disabled per country) is controlled in
+			<a href="/admin/verticals-tree" class="font-bold underline hover:text-[#5B4DFF]">Verticals &amp; Services</a>
+			and automatically synced here.
+		</span>
+		<a
+			href="/admin/verticals-tree"
+			class="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-[11px] font-bold text-[#5B4DFF] shadow-2xs border border-indigo-200 hover:bg-indigo-50 dark:bg-slate-900 dark:border-indigo-500/40"
+		>
+			Open Verticals &amp; Services →
 		</a>
 	</div>
 

@@ -500,6 +500,10 @@
 	}
 
 	let configDrawerSettingsModules = $state<string[]>([]);
+	let configDrawerAvailabilityMode = $state<'live' | 'coming_soon' | 'maintenance'>('live');
+	let configDrawerPromoBadge = $state('');
+	let configDrawerAgeRestricted = $state(false);
+	let configDrawerRxRequired = $state(false);
 
 	function toggleSettingsModule(key: string) {
 		if (configDrawerSettingsModules.includes(key)) {
@@ -524,6 +528,13 @@
 		configDrawerSettingsModules = Array.isArray(cfg.settings_modules)
 			? [...cfg.settings_modules]
 			: defaultSettingsModulesForSlug(svc.slug);
+		configDrawerAvailabilityMode =
+			cfg.availability_mode === 'coming_soon' || cfg.availability_mode === 'maintenance'
+				? cfg.availability_mode
+				: 'live';
+		configDrawerPromoBadge = typeof cfg.promo_badge === 'string' ? cfg.promo_badge : '';
+		configDrawerAgeRestricted = Boolean(cfg.age_restricted);
+		configDrawerRxRequired = Boolean(cfg.rx_required);
 		kycCustomKey = '';
 		kycCustomLabel = '';
 	}
@@ -568,7 +579,11 @@
 			onboarding_fields: configDrawerOnboarding,
 			default_menus: configDrawerMenus,
 			kyc_documents: configDrawerKycDocs,
-			settings_modules: configDrawerSettingsModules
+			settings_modules: configDrawerSettingsModules,
+			availability_mode: configDrawerAvailabilityMode,
+			promo_badge: configDrawerPromoBadge.trim(),
+			age_restricted: configDrawerAgeRestricted,
+			rx_required: configDrawerRxRequired
 		};
 		try {
 			await api.put(
@@ -1171,6 +1186,50 @@
 			</Dialog.Title>
 		</Dialog.Header>
 		<div class="space-y-4 py-2 max-h-[65vh] overflow-y-auto pr-1">
+			<!-- Storefront Availability, Promo Badge & Compliance Flags -->
+			<div class="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/60 p-3.5 space-y-3">
+				<p class="text-[11px] font-bold uppercase tracking-wide text-slate-500">
+					Storefront Availability &amp; Badges ({selectedCountry?.code})
+				</p>
+				<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+					<div class="space-y-1">
+						<label for="svc-avail-mode" class="block text-[11px] font-bold text-slate-700 dark:text-slate-300">
+							Availability Mode
+						</label>
+						<select
+							id="svc-avail-mode"
+							bind:value={configDrawerAvailabilityMode}
+							class="w-full h-8 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]"
+						>
+							<option value="live">Live (Bookable)</option>
+							<option value="coming_soon">Coming Soon (Badge Only)</option>
+							<option value="maintenance">Maintenance (Temporarily Paused)</option>
+						</select>
+					</div>
+					<div class="space-y-1">
+						<label for="svc-promo-badge" class="block text-[11px] font-bold text-slate-700 dark:text-slate-300">
+							Promo Badge (Optional)
+						</label>
+						<Input
+							id="svc-promo-badge"
+							bind:value={configDrawerPromoBadge}
+							placeholder="e.g. NEW, 24/7, 15 min"
+							class="h-8 text-xs"
+						/>
+					</div>
+				</div>
+				<div class="flex flex-wrap items-center gap-4 pt-1">
+					<label class="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer">
+						<input type="checkbox" bind:checked={configDrawerAgeRestricted} class="accent-[#5B4DFF]" />
+						<span>Age 18+ Restricted</span>
+					</label>
+					<label class="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer">
+						<input type="checkbox" bind:checked={configDrawerRxRequired} class="accent-[#5B4DFF]" />
+						<span>Prescription Required (Rx)</span>
+					</label>
+				</div>
+			</div>
+
 			<div>
 				<p class="text-[11px] font-bold uppercase tracking-wide text-slate-400 mb-2">
 					Fields shown for <span class="text-slate-700 dark:text-slate-200">{configDrawerService?.name}</span> in {selectedCountry?.name} ({selectedCountry?.code})

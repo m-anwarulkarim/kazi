@@ -201,26 +201,19 @@ func (r *logisticsRepository) ApproveOnboarding(ctx context.Context, appID, revi
 		}
 
 		// Bundle verified onboarding documents into drivers.documents JSONB
-		docMap := map[string]string{}
-		if app.NIDFrontURL != nil && *app.NIDFrontURL != "" {
-			docMap["nid_front"] = *app.NIDFrontURL
-		}
-		if app.NIDBackURL != nil && *app.NIDBackURL != "" {
-			docMap["nid_back"] = *app.NIDBackURL
-		}
-		if app.LicenseURL != nil && *app.LicenseURL != "" {
-			docMap["license"] = *app.LicenseURL
-		}
-		if app.VehiclePhotoURL != nil && *app.VehiclePhotoURL != "" {
-			docMap["vehicle_photo"] = *app.VehiclePhotoURL
-		}
-		if app.SelfieURL != nil && *app.SelfieURL != "" {
-			docMap["selfie"] = *app.SelfieURL
-		}
+		docMap := buildDriverDocumentsFromApp(&app)
 		docBytes, _ := json.Marshal(docMap)
 
 		driverCountryCode := strings.ToUpper(strings.TrimSpace(app.CountryCode))
-		if driverCountryCode == "" || driverCountryCode == "BD" {
+		var driverCountryIDPtr *uuid.UUID
+		if app.CountryID != nil && *app.CountryID != uuid.Nil {
+			driverCountryIDPtr = app.CountryID
+			var cc string
+			if err := tx.Raw(`SELECT code FROM countries WHERE id = ? LIMIT 1`, *app.CountryID).Scan(&cc).Error; err == nil && strings.TrimSpace(cc) != "" {
+				driverCountryCode = strings.ToUpper(strings.TrimSpace(cc))
+			}
+		}
+		if driverCountryCode == "" {
 			switch {
 			case strings.HasPrefix(strings.TrimSpace(app.Phone), "+44"):
 				driverCountryCode = "GB"
@@ -230,51 +223,138 @@ func (r *logisticsRepository) ApproveOnboarding(ctx context.Context, appID, revi
 				driverCountryCode = "BD"
 			}
 		}
-		var driverCountryIDPtr *uuid.UUID
-		var countryRow struct {
-			ID string `gorm:"column:id"`
-		}
-		if err := tx.Raw(`SELECT id::text AS id FROM countries WHERE UPPER(code) = ? LIMIT 1`, driverCountryCode).Scan(&countryRow).Error; err == nil {
-			if parsed, pErr := uuid.Parse(strings.TrimSpace(countryRow.ID)); pErr == nil && parsed != uuid.Nil {
-				driverCountryIDPtr = &parsed
+		if driverCountryIDPtr == nil {
+			var countryRow struct {
+				ID string `gorm:"column:id"`
+			}
+			if err := tx.Raw(`SELECT id::text AS id FROM countries WHERE UPPER(code) = ? LIMIT 1`, driverCountryCode).Scan(&countryRow).Error; err == nil {
+				if parsed, pErr := uuid.Parse(strings.TrimSpace(countryRow.ID)); pErr == nil && parsed != uuid.Nil {
+					driverCountryIDPtr = &parsed
+				}
 			}
 		}
 
-		// 2) rider approval: nid_verified becomes true only if the admin request explicitly sends nid_verified:true (default false); is_verified stays true only after approval.
+		// Auto-resolve zone_id via PostGIS ST_Contains when base_lat/base_lng are present
+		var resolvedZoneID *uuid.UUID
+		if app.BaseLat != nil && app.BaseLng != nil && (*app.BaseLat != 0 || *app.BaseLng != 0) {
+			var zid uuid.UUID
+			if err := tx.Raw(`
+				SELECT id FROM zones
+				WHERE is_active = true AND boundary IS NOT NULL
+				  AND ST_Contains(boundary::geometry, ST_SetSRID(ST_MakePoint(?, ?), 4326))
+				ORDER BY created_at ASC
+				LIMIT 1
+			`, *app.BaseLng, *app.BaseLat).Scan(&zid).Error; err == nil && zid != uuid.Nil {
+				resolvedZoneID = &zid
+			}
+		}
+		homeZoneID := app.HomeZoneID
+		if homeZoneID == nil && resolvedZoneID != nil {
+			homeZoneID = resolvedZoneID
+		}
+		if resolvedZoneID == nil && homeZoneID != nil {
+			resolvedZoneID = homeZoneID
+		}
+
+		fleetType := strings.TrimSpace(app.FleetType)
+		if fleetType == "" {
+			fleetType = FleetTypeKaziSystem
+		}
+		maxWeightKg := app.MaxWeightKg
+		if maxWeightKg <= 0 {
+			maxWeightKg = 10.0
+		}
+		baseRadiusM := 5000
+		if app.BaseRadiusM != nil && *app.BaseRadiusM > 0 {
+			baseRadiusM = *app.BaseRadiusM
+		}
+		effectiveNIDVerified := nidVerified || app.NIDVerified
+
+		// 2) Create or update live drivers row with FULL field parity
 		var existing models.Driver
+		var driverID uuid.UUID
 		findErr := tx.Where("user_id = ?", app.UserID).First(&existing).Error
 		if errors.Is(findErr, gorm.ErrRecordNotFound) {
 			driver := models.Driver{
-				UserID:        app.UserID,
-				VehicleType:   app.VehicleType,
-				VehicleNumber: app.VehicleNumber,
-				LicenseNumber: app.LicenseNumber,
-				LicenseExpiry: app.LicenseExpiry,
-				NIDNumber:     app.NIDNumber,
-				NIDVerified:   nidVerified,
-				Documents:     models.JSON(docBytes),
-				CityID:        app.CityID,
-				CountryID:     driverCountryIDPtr,
-				CountryCode:   driverCountryCode,
-				Status:        models.DriverStatusOffline,
-				IsVerified:    true,
+				UserID:          app.UserID,
+				VehicleType:     app.VehicleType,
+				VehicleNumber:   app.VehicleNumber,
+				VehicleBrand:    app.VehicleBrand,
+				VehicleModel:    app.VehicleModel,
+				VehicleColor:    app.VehicleColor,
+				LicenseNumber:   app.LicenseNumber,
+				LicenseExpiry:   app.LicenseExpiry,
+				NIDNumber:       app.NIDNumber,
+				NIDVerified:     effectiveNIDVerified,
+				Documents:       models.JSON(docBytes),
+				BankAccount:     app.BankAccount,
+				CityID:          app.CityID,
+				CityName:        app.CityName,
+				ZoneID:          resolvedZoneID,
+				HomeZoneID:      homeZoneID,
+				FleetType:       fleetType,
+				MerchantID:      app.MerchantID,
+				MaxWeightKg:     maxWeightKg,
+				Address:         app.Address,
+				Landmark:        app.Landmark,
+				Postcode:        app.Postcode,
+				BaseZoneName:    app.Address,
+				BaseLat:         app.BaseLat,
+				BaseLng:         app.BaseLng,
+				BaseRadiusM:     &baseRadiusM,
+				SOSContactName:  app.SOSContactName,
+				SOSContactPhone: app.SOSContactPhone,
+				CountryID:       driverCountryIDPtr,
+				CountryCode:     driverCountryCode,
+				Status:          models.DriverStatusOffline,
+				IsVerified:      true,
+			}
+			if app.BaseLat != nil && app.BaseLng != nil {
+				driver.BaseZoneSetAt = &now
+				driver.LastLocationUpdate = &now
 			}
 			if err := tx.Create(&driver).Error; err != nil {
 				return err
 			}
+			driverID = driver.ID
 		} else if findErr == nil {
+			driverID = existing.ID
 			upd := map[string]interface{}{
-				"vehicle_type":   app.VehicleType,
-				"vehicle_number": app.VehicleNumber,
-				"license_number": app.LicenseNumber,
-				"license_expiry": app.LicenseExpiry,
-				"nid_number":     app.NIDNumber,
-				"nid_verified":   nidVerified,
-				"documents":      models.JSON(docBytes),
-				"city_id":        app.CityID,
-				"country_code":   driverCountryCode,
-				"is_verified":    true,
-				"updated_at":     now,
+				"vehicle_type":      app.VehicleType,
+				"vehicle_number":    app.VehicleNumber,
+				"vehicle_brand":     app.VehicleBrand,
+				"vehicle_model":     app.VehicleModel,
+				"vehicle_color":     app.VehicleColor,
+				"license_number":    app.LicenseNumber,
+				"license_expiry":    app.LicenseExpiry,
+				"nid_number":        app.NIDNumber,
+				"nid_verified":      effectiveNIDVerified,
+				"documents":         models.JSON(docBytes),
+				"city_id":           app.CityID,
+				"city_name":         app.CityName,
+				"zone_id":           resolvedZoneID,
+				"home_zone_id":      homeZoneID,
+				"fleet_type":        fleetType,
+				"merchant_id":       app.MerchantID,
+				"max_weight_kg":     maxWeightKg,
+				"address":           app.Address,
+				"landmark":          app.Landmark,
+				"postcode":          app.Postcode,
+				"base_lat":          app.BaseLat,
+				"base_lng":          app.BaseLng,
+				"base_radius_m":     baseRadiusM,
+				"sos_contact_name":  app.SOSContactName,
+				"sos_contact_phone": app.SOSContactPhone,
+				"country_code":      driverCountryCode,
+				"is_verified":       true,
+				"deleted_at":        nil,
+				"updated_at":        now,
+			}
+			if len(app.BankAccount) > 0 {
+				upd["bank_account"] = app.BankAccount
+			}
+			if app.Address != nil && strings.TrimSpace(*app.Address) != "" {
+				upd["base_zone_name"] = strings.TrimSpace(*app.Address)
 			}
 			if driverCountryIDPtr != nil {
 				upd["country_id"] = *driverCountryIDPtr
@@ -284,6 +364,51 @@ func (r *logisticsRepository) ApproveOnboarding(ctx context.Context, appID, revi
 			}
 		} else {
 			return findErr
+		}
+
+		// Set PostGIS current_location if base coords exist
+		if app.BaseLat != nil && app.BaseLng != nil {
+			_ = tx.Exec(`
+				UPDATE drivers
+				SET current_location = ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography,
+				    base_zone_set_at = COALESCE(base_zone_set_at, now()),
+				    last_location_update = now()
+				WHERE id = ?
+			`, *app.BaseLng, *app.BaseLat, driverID).Error
+		}
+
+		// Sync driver_zones primary membership
+		if resolvedZoneID != nil {
+			_ = tx.Exec(`UPDATE driver_zones SET is_primary = false WHERE driver_id = ?`, driverID).Error
+			_ = tx.Exec(`
+				INSERT INTO driver_zones (driver_id, zone_id, is_primary, assigned_at)
+				VALUES (?, ?, true, now())
+				ON CONFLICT (driver_id, zone_id) DO UPDATE SET is_primary = true, assigned_at = now()
+			`, driverID, *resolvedZoneID).Error
+		}
+
+		// Link driver_id back onto driver_onboarding_applications
+		if err := tx.Model(&models.DriverOnboardingApplication{}).Where("id = ?", app.ID).Updates(map[string]interface{}{
+			"driver_id":    driverID,
+			"nid_verified": effectiveNIDVerified,
+			"updated_at":   now,
+		}).Error; err != nil {
+			return err
+		}
+
+		// Sync avatar_url / email to users if present on application
+		userSync := map[string]interface{}{}
+		if app.AvatarURL != nil && strings.TrimSpace(*app.AvatarURL) != "" {
+			userSync["avatar_url"] = strings.TrimSpace(*app.AvatarURL)
+		} else if app.SelfieURL != nil && strings.TrimSpace(*app.SelfieURL) != "" {
+			userSync["avatar_url"] = strings.TrimSpace(*app.SelfieURL)
+		}
+		if app.Email != nil && strings.TrimSpace(*app.Email) != "" {
+			userSync["email"] = strings.ToLower(strings.TrimSpace(*app.Email))
+		}
+		if len(userSync) > 0 {
+			userSync["updated_at"] = now
+			_ = tx.Table("users").Where("id = ?", app.UserID).Updates(userSync).Error
 		}
 
 		// 4) Multi-role activation: preserve existing role & customer in user_active_roles,
@@ -344,6 +469,41 @@ func (r *logisticsRepository) ApproveOnboarding(ctx context.Context, appID, revi
 
 		return nil
 	})
+}
+
+func buildDriverDocumentsFromApp(app *models.DriverOnboardingApplication) map[string]string {
+	docMap := map[string]string{}
+	if app == nil {
+		return docMap
+	}
+	if app.NIDFrontURL != nil && strings.TrimSpace(*app.NIDFrontURL) != "" {
+		docMap["nid_front"] = strings.TrimSpace(*app.NIDFrontURL)
+		docMap["nid_front_url"] = strings.TrimSpace(*app.NIDFrontURL)
+	}
+	if app.NIDBackURL != nil && strings.TrimSpace(*app.NIDBackURL) != "" {
+		docMap["nid_back"] = strings.TrimSpace(*app.NIDBackURL)
+		docMap["nid_back_url"] = strings.TrimSpace(*app.NIDBackURL)
+	}
+	if app.LicenseURL != nil && strings.TrimSpace(*app.LicenseURL) != "" {
+		docMap["license"] = strings.TrimSpace(*app.LicenseURL)
+		docMap["license_url"] = strings.TrimSpace(*app.LicenseURL)
+	}
+	if app.LicenseBackURL != nil && strings.TrimSpace(*app.LicenseBackURL) != "" {
+		docMap["license_back"] = strings.TrimSpace(*app.LicenseBackURL)
+		docMap["license_back_url"] = strings.TrimSpace(*app.LicenseBackURL)
+	}
+	if app.VehiclePhotoURL != nil && strings.TrimSpace(*app.VehiclePhotoURL) != "" {
+		docMap["vehicle_photo"] = strings.TrimSpace(*app.VehiclePhotoURL)
+		docMap["vehicle_photo_url"] = strings.TrimSpace(*app.VehiclePhotoURL)
+	}
+	if app.SelfieURL != nil && strings.TrimSpace(*app.SelfieURL) != "" {
+		docMap["selfie"] = strings.TrimSpace(*app.SelfieURL)
+		docMap["selfie_url"] = strings.TrimSpace(*app.SelfieURL)
+	}
+	if app.AvatarURL != nil && strings.TrimSpace(*app.AvatarURL) != "" {
+		docMap["avatar_url"] = strings.TrimSpace(*app.AvatarURL)
+	}
+	return docMap
 }
 
 // ── SOS ─────────────────────────────────────────────────────────────

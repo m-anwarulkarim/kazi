@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
 	import { api } from '$lib/api';
 	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import { Card, CardHeader, CardTitle, CardContent } from '$lib/components/ui/card/index.js';
@@ -29,7 +31,13 @@
 		AlertTriangle,
 		CheckSquare,
 		ChevronLeft,
-		ChevronRight
+		ChevronRight,
+		ChevronDown,
+		UtensilsCrossed,
+		LayoutGrid,
+		Sparkle,
+		Megaphone,
+		Briefcase
 	} from 'lucide-svelte';
 	import { getAllBusinessTypes, getBusinessTypeConfig } from '$lib/config/business-types';
 	import { businessTypeRegistry } from '$lib/config/business-types-registry.svelte';
@@ -130,13 +138,31 @@
 
 	function featureLabel(key: string): string {
 		const lbl = FEATURE_LABELS[key];
-		return lbl ? (isBn ? lbl.bn : lbl.en) : key;
+		return lbl ? (isBn && lbl.bn ? lbl.bn : lbl.en) : key;
 	}
 
 	function featureDescription(key: string): string {
 		const desc = FEATURE_DESCRIPTIONS[key];
-		return desc ? (isBn ? desc.bn : desc.en) : '';
+		return desc ? (isBn && desc.bn ? desc.bn : desc.en) : '';
 	}
+
+	function formatBusinessTypeSlug(raw?: string): string {
+		const s = (raw || '').trim();
+		if (!s) return 'Store';
+		const found = businessTypes.find((b) => b.id.toLowerCase() === s.toLowerCase());
+		if (found) return isBn && found.labelBn ? found.labelBn : found.labelEn;
+		return s
+			.replace(/[_-]+/g, ' ')
+			.replace(/\b\w/g, (c) => c.toUpperCase());
+	}
+
+	const GROUP_ICONS: Record<string, typeof UtensilsCrossed> = {
+		'Kitchen & Orders': UtensilsCrossed,
+		'Dine-In & Floor': LayoutGrid,
+		Special: Sparkle,
+		'Marketing & Growth': Megaphone,
+		'Finance & Operations': Briefcase
+	};
 
 	interface MerchantItem {
 		id: string;
@@ -159,7 +185,22 @@
 	// ─── State ───
 
 	type Tab = 'type_defaults' | 'merchant_override' | 'matrix';
+	const TAB_TO_PARAM: Record<Tab, string> = {
+		type_defaults: 'defaults',
+		merchant_override: 'overrides',
+		matrix: 'matrix'
+	};
+	function paramToTab(raw: string | null): Tab {
+		if (raw === 'overrides' || raw === 'merchant_override') return 'merchant_override';
+		if (raw === 'matrix') return 'matrix';
+		return 'type_defaults';
+	}
 	let activeTab = $state<Tab>('type_defaults');
+
+	// Vertical filters for Tab 1 (Type Defaults) & Tab 3 (Compare Matrix)
+	let defaultsVerticalFilter = $state<string>('all');
+	let matrixVerticalFilter = $state<string>('all');
+	let mobilePickerOpen = $state<boolean>(true);
 
 	// Services pulled from the live `services` JOIN `verticals` tree
 	// (/admin/feature-flags/services) so a service created in
@@ -211,6 +252,61 @@
 			}));
 		return [...base, ...extra];
 	});
+
+	function inferVerticalBucket(slug: string): { key: string; label: string } {
+		const apiMatch = apiServices.find((s) => s.slug === slug);
+		if (apiMatch?.vertical_slug) {
+			return {
+				key: apiMatch.vertical_slug,
+				label: apiMatch.vertical_name || formatBusinessTypeSlug(apiMatch.vertical_slug)
+			};
+		}
+		const s = slug.toLowerCase();
+		if (/(restaurant|cloud_kitchen|bakery|cafe|coffee|fast_food|sweet|food|catering|home_kitchen|butcher|fish|meat)/.test(s)) {
+			return { key: 'food_delivery', label: 'Food & Dining' };
+		}
+		if (/(pharmacy|pharma|health|clinic|optical|medical)/.test(s)) {
+			return { key: 'pharmacy_health', label: 'Pharmacy & Health' };
+		}
+		if (/(ride|taxi|cab|shuttle|mobility|car_rental)/.test(s)) {
+			return { key: 'rides_mobility', label: 'Rides & Mobility' };
+		}
+		if (/(parcel|courier|logistics|moving)/.test(s)) {
+			return { key: 'parcel_courier', label: 'Parcel & Courier' };
+		}
+		if (/(grocery|super|mart|shop|store|fashion|cloth|electronic|hardware|book|pet|flower|retail|beauty|cosmetic|pound|corner|convenience)/.test(s)) {
+			return { key: 'grocery_retail', label: 'Grocery & Retail' };
+		}
+		return { key: 'services', label: 'Services & Other' };
+	}
+
+	const verticalFilterOptions = $derived.by(() => {
+		const map = new Map<string, { key: string; label: string; count: number }>();
+		for (const bt of businessTypes) {
+			const v = inferVerticalBucket(bt.id);
+			const prev = map.get(v.key);
+			if (prev) prev.count += 1;
+			else map.set(v.key, { key: v.key, label: v.label, count: 1 });
+		}
+		return [
+			{ key: 'all', label: 'All Verticals', count: businessTypes.length },
+			...Array.from(map.values())
+		];
+	});
+
+	const filteredDefaultsBusinessTypes = $derived.by(() => {
+		if (defaultsVerticalFilter === 'all') return businessTypes;
+		return businessTypes.filter((bt) => inferVerticalBucket(bt.id).key === defaultsVerticalFilter);
+	});
+
+	const filteredMatrixBusinessTypes = $derived.by(() => {
+		if (matrixVerticalFilter === 'all') return businessTypes;
+		return businessTypes.filter((bt) => inferVerticalBucket(bt.id).key === matrixVerticalFilter);
+	});
+
+	const selectedTypeObj = $derived(
+		businessTypes.find((b) => b.id === selectedTypeId) ?? businessTypes[0]
+	);
 	let selectedTypeId = $state(businessTypes[0]?.id ?? 'restaurant');
 	let featureSearch = $state('');
 
@@ -683,18 +779,39 @@
 		}
 	}
 
-	function switchTab(tab: Tab) {
+	function switchTab(tab: Tab, syncUrl = true) {
 		activeTab = tab;
 		if (tab === 'merchant_override' && merchantResults.length === 0) {
 			void loadMerchants();
 		} else if (tab === 'matrix') {
 			void loadMatrix();
 		}
+		if (syncUrl) {
+			const nextParam = TAB_TO_PARAM[tab];
+			const curParam = page.url.searchParams.get('tab');
+			if (curParam !== nextParam) {
+				const url = new URL(page.url.href);
+				url.searchParams.set('tab', nextParam);
+				void goto(`${url.pathname}${url.search}`, { replaceState: true });
+			}
+		}
 	}
 
+	$effect(() => {
+		const tabFromUrl = paramToTab(page.url.searchParams.get('tab'));
+		if (tabFromUrl !== activeTab) {
+			switchTab(tabFromUrl, false);
+		}
+	});
+
 	onMount(async () => {
+		const initialTab = paramToTab(page.url.searchParams.get('tab'));
+		activeTab = initialTab;
 		await businessTypeRegistry.load?.();
-		await Promise.all([loadTypeFlags(selectedTypeId), loadSummary(), loadServicesList()]);
+		const tasks: Promise<unknown>[] = [loadTypeFlags(selectedTypeId), loadSummary(), loadServicesList()];
+		if (initialTab === 'merchant_override') tasks.push(loadMerchants());
+		if (initialTab === 'matrix') tasks.push(loadMatrix());
+		await Promise.all(tasks);
 	});
 </script>
 
@@ -755,99 +872,162 @@
 	</div>
 
 	{#if activeTab === 'type_defaults'}
-		<!-- Business Type Selector + Quick Feature Search -->
+		<!-- Vertical Filter + Business Type Selector Card -->
 		<Card class="rounded-2xl border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xs">
-			<CardContent class="p-4 space-y-4">
-				<div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-					<div class="flex items-center gap-1.5 flex-wrap">
-						{#each businessTypes as bt (bt.id)}
-							{@const active = selectedTypeId === bt.id}
+			<CardContent class="p-4 sm:p-5 space-y-4">
+				<!-- Row 1: Vertical Filter Pill Strip -->
+				<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+					<div class="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 no-scrollbar">
+						{#each verticalFilterOptions as vf (vf.key)}
+							{@const isVActive = defaultsVerticalFilter === vf.key}
 							<button
 								type="button"
 								onclick={() => {
-									selectedTypeId = bt.id;
-									void loadTypeFlags(bt.id);
+									defaultsVerticalFilter = vf.key;
+									const nextList = vf.key === 'all' ? businessTypes : businessTypes.filter((b) => inferVerticalBucket(b.id).key === vf.key);
+									if (nextList.length > 0 && !nextList.some((b) => b.id === selectedTypeId)) {
+										selectedTypeId = nextList[0].id;
+										void loadTypeFlags(nextList[0].id);
+									}
 								}}
-								class="px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer {active
-									? 'bg-[#5B4DFF] text-white shadow-sm shadow-[#5B4DFF]/25'
-									: 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'}"
+								class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap transition-all cursor-pointer border {isVActive
+									? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 border-slate-900 dark:border-white shadow-2xs'
+									: 'bg-slate-50 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 border-slate-200/80 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800'}"
 							>
-								{isBn && bt.labelBn ? bt.labelBn : bt.labelEn}
-								{#if merchantCountsByType[bt.id]}
-									<span class="ml-1 text-[10px] font-mono opacity-80">({merchantCountsByType[bt.id]})</span>
-								{/if}
+								<span>{vf.label}</span>
+								<span class="px-1.5 py-0.2 rounded-full text-[10px] font-mono {isVActive ? 'bg-white/20 text-white dark:bg-slate-900/15 dark:text-slate-900' : 'bg-slate-200/80 dark:bg-slate-700 text-slate-500 dark:text-slate-300'}">
+									{vf.count}
+								</span>
 							</button>
 						{/each}
 					</div>
 
-					<div class="flex items-center gap-2 flex-wrap">
-						<!-- Quick Presets -->
-						<div class="inline-flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl">
-							<button type="button" onclick={() => applyPreset('minimal')} class="px-2 py-1 rounded-lg text-[10px] font-bold text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-900 cursor-pointer">
-								{t('ui_basic')}
-							</button>
-							<button type="button" onclick={() => applyPreset('standard')} class="px-2 py-1 rounded-lg text-[10px] font-bold text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-900 cursor-pointer">
-								{t('ui_standard')}
-							</button>
-							<button type="button" onclick={() => applyPreset('pro')} class="px-2 py-1 rounded-lg text-[10px] font-bold text-[#5B4DFF] hover:bg-white dark:hover:bg-slate-900 cursor-pointer">
-								{t('ui_full_pro')}
-							</button>
+					{#if selectedTypeObj}
+						<div class="inline-flex items-center gap-2 text-xs font-bold text-slate-700 dark:text-slate-200 shrink-0 bg-[#5B4DFF]/8 border border-[#5B4DFF]/20 px-3 py-1.5 rounded-xl">
+							<Store class="w-3.5 h-3.5 text-[#5B4DFF]" />
+							<span>{isBn && selectedTypeObj.labelBn ? selectedTypeObj.labelBn : selectedTypeObj.labelEn}</span>
+							{#if merchantCountsByType[selectedTypeObj.id]}
+								<span class="text-[10px] font-mono text-[#5B4DFF]">
+									({merchantCountsByType[selectedTypeObj.id]} stores)
+								</span>
+							{/if}
 						</div>
-
-						<!-- Copy From Another Type -->
-						<div class="inline-flex items-center gap-1">
-							<select
-								bind:value={copyFromTypeId}
-								onchange={copyFlagsFromType}
-								aria-label="Copy defaults from another type"
-								class="h-8 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-[11px] font-semibold text-slate-700 dark:text-slate-200 outline-none focus:border-[#5B4DFF] cursor-pointer"
-							>
-								<option value="">{t('ui_copy_from_type')}</option>
-								{#each businessTypes.filter((b) => b.id !== selectedTypeId) as b (b.id)}
-									<option value={b.id}>{isBn && b.labelBn ? b.labelBn : b.labelEn}</option>
-								{/each}
-							</select>
-						</div>
-					</div>
+					{/if}
 				</div>
 
-				<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-					<div class="flex items-center gap-2 text-xs font-bold">
-						<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
-							<CheckCircle2 class="w-3.5 h-3.5" />
-							{enabledTypeCount} {t('on')}
-						</span>
-						<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500">
-							<XCircle class="w-3.5 h-3.5" />
-							{disabledTypeCount} {t('ui_off')}
-						</span>
-						{#if merchantCountsByType[selectedTypeId]}
-							<span class="text-[11px] font-semibold text-slate-400">
-								· {merchantCountsByType[selectedTypeId]} {t('ui_stores_affected')}
-							</span>
-						{/if}
-					</div>
+				<!-- Row 2: Mobile Dropdown (< md) / Compact Horizontal Scroll Selector (md+) -->
+				<div class="md:hidden">
+					<label for="mobile-bt-select" class="text-[11px] font-bold uppercase tracking-wider text-slate-400 block mb-1.5">
+						Business Type
+					</label>
+					<select
+						id="mobile-bt-select"
+						value={selectedTypeId}
+						onchange={(e) => {
+							const nextId = (e.currentTarget as HTMLSelectElement).value;
+							selectedTypeId = nextId;
+							void loadTypeFlags(nextId);
+						}}
+						class="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold text-slate-900 dark:text-white outline-none focus:border-[#5B4DFF]"
+					>
+						{#each filteredDefaultsBusinessTypes as bt (bt.id)}
+							<option value={bt.id}>
+								{isBn && bt.labelBn ? bt.labelBn : bt.labelEn}{merchantCountsByType[bt.id] ? ` (${merchantCountsByType[bt.id]} stores)` : ''}
+							</option>
+						{/each}
+					</select>
+				</div>
 
-					<div class="relative w-full sm:w-64">
-						<Search class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-						<input
-							bind:value={featureSearch}
-							placeholder={t('ui_filter_features_e_g_kds_reels')}
-							class="w-full h-9 pl-8 pr-7 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-white outline-none focus:border-[#5B4DFF]"
-						/>
-						{#if featureSearch}
-							<button
-								type="button"
-								onclick={() => (featureSearch = '')}
-								class="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
-							>
-								<X class="w-3.5 h-3.5" />
-							</button>
-						{/if}
-					</div>
+				<div class="hidden md:flex items-center gap-1.5 flex-wrap pt-1 border-t border-slate-100 dark:border-slate-800/80">
+					{#each filteredDefaultsBusinessTypes as bt (bt.id)}
+						{@const active = selectedTypeId === bt.id}
+						<button
+							type="button"
+							onclick={() => {
+								selectedTypeId = bt.id;
+								void loadTypeFlags(bt.id);
+							}}
+							class="px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer inline-flex items-center gap-1.5 {active
+								? 'bg-[#5B4DFF] text-white shadow-sm shadow-[#5B4DFF]/25'
+								: 'bg-slate-100/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'}"
+						>
+							<span>{isBn && bt.labelBn ? bt.labelBn : bt.labelEn}</span>
+							{#if merchantCountsByType[bt.id]}
+								<span class="px-1.5 py-0.2 rounded-md text-[10px] font-mono {active ? 'bg-white/20 text-white' : 'bg-white dark:bg-slate-900 text-slate-500'}">
+									{merchantCountsByType[bt.id]}
+								</span>
+							{/if}
+						</button>
+					{/each}
 				</div>
 			</CardContent>
 		</Card>
+
+		<!-- Balanced Action Toolbar right above Feature Groups -->
+		<div class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-3 shadow-2xs flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+			<div class="flex items-center gap-2 flex-wrap text-xs font-bold">
+				<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
+					<CheckCircle2 class="w-3.5 h-3.5" />
+					{enabledTypeCount} {t('on')}
+				</span>
+				<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500">
+					<XCircle class="w-3.5 h-3.5" />
+					{disabledTypeCount} {t('ui_off')}
+				</span>
+				{#if merchantCountsByType[selectedTypeId]}
+					<span class="text-[11px] font-semibold text-slate-400">
+						· {merchantCountsByType[selectedTypeId]} {t('ui_stores_affected')}
+					</span>
+				{/if}
+			</div>
+
+			<div class="flex flex-col sm:flex-row sm:items-center gap-2.5">
+				<!-- Quick Presets -->
+				<div class="inline-flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl self-start sm:self-auto">
+					<button type="button" onclick={() => applyPreset('minimal')} class="px-2.5 py-1 rounded-lg text-[11px] font-bold text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-900 cursor-pointer transition-colors">
+						{t('ui_basic')}
+					</button>
+					<button type="button" onclick={() => applyPreset('standard')} class="px-2.5 py-1 rounded-lg text-[11px] font-bold text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-900 cursor-pointer transition-colors">
+						{t('ui_standard')}
+					</button>
+					<button type="button" onclick={() => applyPreset('pro')} class="px-2.5 py-1 rounded-lg text-[11px] font-bold text-[#5B4DFF] hover:bg-white dark:hover:bg-slate-900 cursor-pointer transition-colors">
+						{t('ui_full_pro')}
+					</button>
+				</div>
+
+				<!-- Copy From Another Type -->
+				<select
+					bind:value={copyFromTypeId}
+					onchange={copyFlagsFromType}
+					aria-label="Copy defaults from another type"
+					class="h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 outline-none focus:border-[#5B4DFF] cursor-pointer"
+				>
+					<option value="">{t('ui_copy_from_type')}</option>
+					{#each businessTypes.filter((b) => b.id !== selectedTypeId) as b (b.id)}
+						<option value={b.id}>{isBn && b.labelBn ? b.labelBn : b.labelEn}</option>
+					{/each}
+				</select>
+
+				<!-- Filter Features -->
+				<div class="relative w-full sm:w-56">
+					<Search class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+					<input
+						bind:value={featureSearch}
+						placeholder={t('ui_filter_features_e_g_kds_reels')}
+						class="w-full h-9 pl-8 pr-7 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-white outline-none focus:border-[#5B4DFF]"
+					/>
+					{#if featureSearch}
+						<button
+							type="button"
+							onclick={() => (featureSearch = '')}
+							class="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
+						>
+							<X class="w-3.5 h-3.5" />
+						</button>
+					{/if}
+				</div>
+			</div>
+		</div>
 
 		{#if typeFlagsLoading}
 			<div class="py-16 text-center text-xs text-slate-400 flex items-center justify-center gap-2">
@@ -858,13 +1038,17 @@
 			<div class="space-y-4">
 				{#each filteredGroups as group (group.labelEn)}
 					{@const groupEnabled = group.keys.filter((k) => typeFlags[k] !== false).length}
+					{@const GroupIcon = GROUP_ICONS[group.labelEn] ?? Shield}
 					<Card class="rounded-2xl border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-2xs">
 						<div class="px-5 py-3.5 border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 flex items-center justify-between gap-2">
-							<div class="flex items-center gap-2">
+							<div class="flex items-center gap-2.5">
+								<div class="w-7 h-7 rounded-lg bg-[#5B4DFF]/10 text-[#5B4DFF] flex items-center justify-center shrink-0">
+									<GroupIcon class="w-3.5 h-3.5" />
+								</div>
 								<h2 class="text-sm font-black text-slate-900 dark:text-white">
-									{isBn ? group.labelBn : group.labelEn}
+									{isBn && group.labelBn ? group.labelBn : group.labelEn}
 								</h2>
-								<span class="text-[11px] font-mono font-bold text-slate-500">
+								<span class="px-2 py-0.5 rounded-full bg-slate-200/70 dark:bg-slate-700 text-[10px] font-mono font-bold text-slate-600 dark:text-slate-300">
 									{groupEnabled}/{group.keys.length}
 								</span>
 							</div>
@@ -886,12 +1070,14 @@
 							</div>
 						</div>
 
-						<div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 divide-y md:divide-y-0 md:gap-px bg-slate-100 dark:bg-slate-800">
+						<div class="p-4 grid grid-cols-1 md:grid-cols-2 gap-3">
 							{#each group.keys as key (key)}
 								{@const isOn = typeFlags[key] !== false}
-								<div class="p-4 bg-white dark:bg-slate-900 flex items-start justify-between gap-3 hover:bg-slate-50/60 dark:hover:bg-slate-800/30 transition-colors">
+								<div class="p-3.5 rounded-xl border transition-all flex items-start justify-between gap-3 {isOn
+									? 'border-emerald-200/70 dark:border-emerald-900/50 bg-emerald-50/20 dark:bg-emerald-950/10 hover:border-emerald-300'
+									: 'border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-slate-300 dark:hover:border-slate-700'}">
 									<div class="min-w-0">
-										<div class="flex items-center gap-1.5">
+										<div class="flex items-center gap-1.5 flex-wrap">
 											<p class="text-xs font-bold text-slate-900 dark:text-white">{featureLabel(key)}</p>
 											<span class="text-[10px] font-mono text-slate-400">({key})</span>
 										</div>
@@ -985,13 +1171,18 @@
 		</div>
 
 		<div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-			<!-- Left Column: Live Merchant Picker -->
+			<!-- Left Column: Live Merchant Picker (collapsible on < lg) -->
 			<Card class="lg:col-span-4 rounded-2xl border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-2xs">
 				<div class="p-4 border-b border-slate-100 dark:border-slate-800 space-y-3">
-					<div class="flex items-center justify-between">
-						<h2 class="text-xs font-black uppercase tracking-wider text-slate-500">
-							{t('comm_field_merchant')}
-						</h2>
+					<div class="flex items-center justify-between gap-2">
+						<button
+							type="button"
+							onclick={() => (mobilePickerOpen = !mobilePickerOpen)}
+							class="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-slate-600 dark:text-slate-300 lg:pointer-events-none cursor-pointer"
+						>
+							<span>{t('comm_field_merchant')} ({merchantResults.length})</span>
+							<ChevronDown class="w-4 h-4 lg:hidden transition-transform {mobilePickerOpen ? 'rotate-180' : ''}" />
+						</button>
 						<button
 							type="button"
 							onclick={loadMerchants}
@@ -1002,6 +1193,8 @@
 							<RefreshCw class="w-3.5 h-3.5 {merchantSearching ? 'animate-spin' : ''}" />
 						</button>
 					</div>
+
+					<div class="{mobilePickerOpen ? 'block' : 'hidden lg:block'} space-y-3">
 
 					<div class="relative">
 						<Search class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -1051,9 +1244,10 @@
 							{t('ui_with_overrides')}
 						</button>
 					</div>
+					</div>
 				</div>
 
-				<div class="max-h-[540px] overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
+				<div class="{mobilePickerOpen ? 'block' : 'hidden lg:block'} max-h-[380px] lg:max-h-[540px] overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
 					{#if merchantSearching && merchantResults.length === 0}
 						<div class="p-8 text-center text-xs text-slate-400 flex items-center justify-center gap-2">
 							<Loader2 class="w-4 h-4 animate-spin text-[#5B4DFF]" />
@@ -1082,7 +1276,10 @@
 								</label>
 								<button
 									type="button"
-									onclick={() => selectMerchant(m)}
+									onclick={() => {
+										selectMerchant(m);
+										mobilePickerOpen = false;
+									}}
 									class="flex-1 text-left py-3.5 flex items-center justify-between gap-2.5 min-w-0 cursor-pointer"
 								>
 									<div class="min-w-0">
@@ -1090,8 +1287,8 @@
 											{m.business_name}
 										</div>
 										<div class="flex items-center gap-1.5 mt-1 flex-wrap">
-											<span class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[10px] font-semibold text-slate-600 dark:text-slate-300 capitalize">
-												{m.business_type}
+											<span class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[10px] font-semibold text-slate-600 dark:text-slate-300">
+												{formatBusinessTypeSlug(m.business_type)}
 											</span>
 											{#if m.phone}
 												<span class="text-[10px] font-mono text-slate-400 inline-flex items-center gap-0.5">
@@ -1136,8 +1333,8 @@
 									<h2 class="text-base font-black text-slate-900 dark:text-white truncate">
 										{selectedMerchant.business_name}
 									</h2>
-									<Badge class="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 text-[10px] font-bold capitalize">
-										{selectedMerchant.business_type}
+									<Badge class="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 text-[10px] font-bold">
+										{formatBusinessTypeSlug(selectedMerchant.business_type)}
 									</Badge>
 									{#if activeOverrideCount > 0}
 										<Badge class="bg-[#5B4DFF]/10 text-[#5B4DFF] border border-[#5B4DFF]/20 text-[10px] font-bold">
@@ -1188,7 +1385,7 @@
 								<Card class="rounded-2xl border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-2xs">
 									<div class="px-4 py-3 border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40">
 										<h3 class="text-xs font-black uppercase tracking-wider text-slate-600 dark:text-slate-300">
-											{isBn ? group.labelBn : group.labelEn}
+											{isBn && group.labelBn ? group.labelBn : group.labelEn}
 										</h3>
 									</div>
 									<div class="divide-y divide-slate-100 dark:divide-slate-800">
@@ -1259,44 +1456,68 @@
 	{:else}
 		<!-- Tab 3: Cross-Type Comparison Matrix -->
 		<Card class="rounded-2xl border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-2xs">
-			<div class="px-5 py-3.5 border-b border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-				<div>
-					<h2 class="text-sm font-black text-slate-900 dark:text-white">
-						{t('ui_cross_type_feature_matrix')}
-					</h2>
-					<p class="text-[11px] text-slate-500">
-						{t('ui_click_any_cell_to_toggle_a_feature_immedia')}
-					</p>
+			<div class="px-5 py-4 border-b border-slate-100 dark:border-slate-800 space-y-3">
+				<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+					<div>
+						<h2 class="text-sm font-black text-slate-900 dark:text-white">
+							{t('ui_cross_type_feature_matrix')}
+						</h2>
+						<p class="text-[11px] text-slate-500">
+							{t('ui_click_any_cell_to_toggle_a_feature_immedia')}
+						</p>
+					</div>
+					<div class="flex items-center gap-2">
+						<div class="relative w-full sm:w-64">
+							<Search class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+							<input
+								bind:value={featureSearch}
+								placeholder={t('ui_filter_features_2')}
+								class="w-full h-9 pl-8 pr-7 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs outline-none focus:border-[#5B4DFF]"
+							/>
+						</div>
+						<div class="flex items-center gap-1 shrink-0">
+							<button
+								type="button"
+								aria-label="Scroll matrix left"
+								disabled={matrixScrollAtStart}
+								onclick={() => scrollMatrix(-320)}
+								class="h-9 w-9 flex items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 disabled:opacity-30 disabled:cursor-not-allowed hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer"
+							>
+								<ChevronLeft class="w-4 h-4" />
+							</button>
+							<button
+								type="button"
+								aria-label="Scroll matrix right"
+								disabled={matrixScrollAtEnd}
+								onclick={() => scrollMatrix(320)}
+								class="h-9 w-9 flex items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 disabled:opacity-30 disabled:cursor-not-allowed hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer"
+							>
+								<ChevronRight class="w-4 h-4" />
+							</button>
+						</div>
+					</div>
 				</div>
-				<div class="flex items-center gap-2">
-					<div class="relative w-full sm:w-64">
-						<Search class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-						<input
-							bind:value={featureSearch}
-							placeholder={t('ui_filter_features_2')}
-							class="w-full h-9 pl-8 pr-7 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs outline-none focus:border-[#5B4DFF]"
-						/>
-					</div>
-					<div class="flex items-center gap-1 shrink-0">
+
+				<!-- Vertical Filter Strip for Matrix Columns -->
+				<div class="flex items-center gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
+					{#each verticalFilterOptions as vf (vf.key)}
+						{@const active = matrixVerticalFilter === vf.key}
 						<button
 							type="button"
-							aria-label="Scroll matrix left"
-							disabled={matrixScrollAtStart}
-							onclick={() => scrollMatrix(-320)}
-							class="h-9 w-9 flex items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 disabled:opacity-30 disabled:cursor-not-allowed hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer"
+							onclick={() => {
+								matrixVerticalFilter = vf.key;
+								setTimeout(updateMatrixScrollState, 50);
+							}}
+							class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold whitespace-nowrap transition-all cursor-pointer border {active
+								? 'bg-[#5B4DFF] text-white border-[#5B4DFF] shadow-2xs'
+								: 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100'}"
 						>
-							<ChevronLeft class="w-4 h-4" />
+							<span>{vf.label}</span>
+							<span class="px-1.5 py-0.2 rounded-full text-[10px] font-mono {active ? 'bg-white/20 text-white' : 'bg-slate-200/80 dark:bg-slate-700 text-slate-500'}">
+								{vf.count}
+							</span>
 						</button>
-						<button
-							type="button"
-							aria-label="Scroll matrix right"
-							disabled={matrixScrollAtEnd}
-							onclick={() => scrollMatrix(320)}
-							class="h-9 w-9 flex items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 disabled:opacity-30 disabled:cursor-not-allowed hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer"
-						>
-							<ChevronRight class="w-4 h-4" />
-						</button>
-					</div>
+					{/each}
 				</div>
 			</div>
 
@@ -1309,13 +1530,13 @@
 				<div bind:this={matrixScrollEl} onscroll={updateMatrixScrollState} class="overflow-x-auto scroll-smooth">
 					<table class="w-full min-w-max text-left border-collapse text-xs">
 						<thead>
-							<tr class="bg-slate-50/90 dark:bg-slate-800/80 border-b border-slate-200/80 dark:border-slate-800 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-								<th class="py-3 px-4 sticky left-0 z-10 bg-slate-50 dark:bg-slate-800 min-w-[210px]">
+							<tr class="bg-slate-50/95 dark:bg-slate-800/90 border-b border-slate-200/80 dark:border-slate-800 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+								<th class="py-3 px-4 sticky left-0 z-20 bg-slate-50 dark:bg-slate-800 min-w-[220px] border-r border-slate-200/80 dark:border-slate-700 shadow-[4px_0_12px_-4px_rgba(15,23,42,0.08)]">
 									{t('ui_feature')}
 								</th>
-								{#each businessTypes as bt (bt.id)}
-									<th class="py-3 px-3 text-center whitespace-nowrap">
-										<div>{isBn && bt.labelBn ? bt.labelBn : bt.labelEn}</div>
+								{#each filteredMatrixBusinessTypes as bt (bt.id)}
+									<th class="py-3 px-3 text-center whitespace-nowrap min-w-[140px]">
+										<div class="text-slate-800 dark:text-slate-100">{isBn && bt.labelBn ? bt.labelBn : bt.labelEn}</div>
 										{#if verticalNameBySlug[bt.id]}
 											<div class="text-[9px] text-slate-400 font-semibold normal-case">{verticalNameBySlug[bt.id]}</div>
 										{/if}
@@ -1328,21 +1549,22 @@
 						</thead>
 						<tbody class="divide-y divide-slate-100 dark:divide-slate-800">
 							{#each filteredGroups as group (group.labelEn)}
-								<tr class="bg-slate-50/50 dark:bg-slate-800/30">
-									<td colspan={businessTypes.length + 1} class="py-2 px-4 text-[10px] font-black uppercase tracking-wider text-slate-500">
-										{isBn ? group.labelBn : group.labelEn}
+								<tr class="bg-slate-50/70 dark:bg-slate-800/40">
+									<td class="py-2 px-4 sticky left-0 z-10 bg-slate-50 dark:bg-slate-800/90 text-[10px] font-black uppercase tracking-wider text-slate-500 border-r border-slate-200/70 dark:border-slate-700 shadow-[4px_0_12px_-4px_rgba(15,23,42,0.06)]">
+										{isBn && group.labelBn ? group.labelBn : group.labelEn}
 									</td>
+									<td colspan={filteredMatrixBusinessTypes.length} class="py-2 px-4"></td>
 								</tr>
 								{#each group.keys as key (key)}
 									<tr class="hover:bg-slate-50/60 dark:hover:bg-slate-800/20">
-										<td class="py-2.5 px-4 sticky left-0 bg-white dark:bg-slate-900 border-r border-slate-100 dark:border-slate-800">
+										<td class="py-2.5 px-4 sticky left-0 z-10 bg-white dark:bg-slate-900 border-r border-slate-200/80 dark:border-slate-800 shadow-[4px_0_12px_-4px_rgba(15,23,42,0.08)]">
 											<div class="font-bold text-slate-900 dark:text-white">{featureLabel(key)}</div>
 											<div class="text-[10px] font-mono text-slate-400">{key}</div>
 										</td>
-										{#each businessTypes as bt (bt.id)}
+										{#each filteredMatrixBusinessTypes as bt (bt.id)}
 											{@const on = matrixMap[bt.id]?.[key] !== false}
 											{@const busy = matrixBusyCell === `${bt.id}:${key}`}
-											<td class="py-2.5 px-3 text-center">
+											<td class="py-2.5 px-3 text-center min-w-[140px]">
 												<button
 													type="button"
 													disabled={busy}

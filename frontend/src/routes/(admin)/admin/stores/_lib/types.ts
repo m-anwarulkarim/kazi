@@ -3,6 +3,7 @@ export type StatusFilter = "ALL" | StoreStatus | "PENDING_SUSPENDED";
 
 export interface AdminStoreItem {
   id: string;
+  user_id?: string;
   business_name: string;
   slug?: string;
   business_type: string;
@@ -16,12 +17,18 @@ export interface AdminStoreItem {
   postcode?: string;
   latitude?: number;
   longitude?: number;
+  country_id?: string | null;
   zone_id?: string;
   zone?: { id: string; name: string };
   zone_name?: string;
   city_name?: string;
   commission_rate: number;
   prep_time_avg: number;
+  free_delivery_radius?: number;
+  free_delivery_min_order?: number;
+  extra_per_mile_charge?: number;
+  max_delivery_radius?: number | null;
+  bank_account?: Record<string, unknown> | null;
   rating_avg: number;
   rating_count: number;
   is_verified: boolean;
@@ -41,6 +48,21 @@ export interface AdminStoreItem {
   drug_license_number?: string;
   logo_url?: string;
   cover_image_url?: string;
+}
+
+export interface ServiceOption {
+  slug: string;
+  label: string;
+}
+
+export interface CountryOption {
+  id: string;
+  code: string;
+  name: string;
+  currency_symbol?: string;
+  currency_code?: string;
+  distance_unit?: string;
+  minor_units_per_major?: number;
 }
 
 export interface ZoneOption {

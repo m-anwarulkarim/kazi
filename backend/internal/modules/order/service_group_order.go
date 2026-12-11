@@ -16,6 +16,7 @@ import (
 )
 
 type GroupOrderService interface {
+	GetDB() *gorm.DB
 	MyShare(ctx context.Context, groupOrderID, userID uuid.UUID) (*ShareInfo, error)
 	PayShare(ctx context.Context, groupOrderID, userID uuid.UUID) error
 	CreateGroupOrder(ctx context.Context, masterUserID uuid.UUID, req *CreateGroupOrderRequest) (*models.GroupOrder, error)
@@ -54,6 +55,8 @@ type groupOrderService struct {
 	notifier OrderNotifier
 	orders   OrderLifecycle
 }
+
+func (s *groupOrderService) GetDB() *gorm.DB { return s.db }
 
 func NewGroupOrderService(db *gorm.DB, notifier OrderNotifier) GroupOrderService {
 	return &groupOrderService{db: db, notifier: notifier}

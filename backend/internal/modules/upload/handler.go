@@ -21,6 +21,7 @@ const maxUploadSize = 15 << 20 // 15 MB — room for high-res phone photos; outp
 var allowedFolders = map[string]bool{
 	"avatars":       true,
 	"restaurants":   true,
+	"stores":        true,
 	"menu":          true,
 	"banners":       true,
 	"products":      true,

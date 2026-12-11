@@ -13,7 +13,9 @@
 		Receipt,
 		Settings2,
 		Sparkles,
-		Trash2
+		Trash2,
+		CreditCard,
+		Check
 	} from 'lucide-svelte';
 	import type { AdminCountryRow, CustomFieldEntry } from '../_lib/types';
 
@@ -30,11 +32,23 @@
 	} = $props();
 
 	const reservedTax = new Set(['vat_pct', 'tax_inclusive', 'label', 'tax_label']);
+	const reservedConfig = new Set(['payment_gateways', 'phone_example', 'phone_regex']);
+
+	const PAYMENT_GATEWAY_OPTIONS = [
+		{ id: 'cod', label: 'Cash on Delivery (COD)' },
+		{ id: 'stripe', label: 'Stripe (Cards / Apple Pay)' },
+		{ id: 'bkash', label: 'bKash' },
+		{ id: 'nagad', label: 'Nagad' },
+		{ id: 'sslcommerz', label: 'SSLCommerz' },
+		{ id: 'paypal', label: 'PayPal' },
+		{ id: 'kazi_wallet', label: 'Kazi Wallet' }
+	] as const;
 
 	let fCode = $state(initialCountry?.code ?? '');
 	let fName = $state(initialCountry?.name ?? '');
 	let fCurrencyCode = $state(initialCountry?.currency_code ?? '');
 	let fCurrencySymbol = $state(initialCountry?.currency_symbol ?? '');
+	let fCurrencyDecimals = $state<0 | 2>(initialCountry?.currency_decimals === 0 ? 0 : 2);
 	let fPhoneCode = $state(initialCountry?.phone_code ?? '');
 	let fDistanceUnit = $state<'km' | 'miles'>(initialCountry?.distance_unit || 'km');
 	let fVatPct = $state<number | null>(initialCountry?.tax_rules?.vat_pct ?? null);
@@ -47,9 +61,35 @@
 	let fDefaultLocale = $state(initialCountry?.default_locale || 'en');
 	let fTimezone = $state(initialCountry?.timezone || 'UTC');
 	let fIsActive = $state(initialCountry ? initialCountry.is_active : true);
+	let fOperatingStatus = $state<'live' | 'soft_launch' | 'paused'>(
+		initialCountry?.operating_status || 'live'
+	);
+	let fPaymentGateways = $state<string[]>(
+		Array.isArray(initialCountry?.config?.payment_gateways)
+			? (initialCountry.config.payment_gateways as string[])
+			: ['cod', 'kazi_wallet']
+	);
+	let fPhoneExample = $state(
+		typeof initialCountry?.config?.phone_example === 'string'
+			? initialCountry.config.phone_example
+			: ''
+	);
+	let fPhoneRegex = $state(
+		typeof initialCountry?.config?.phone_regex === 'string'
+			? initialCountry.config.phone_regex
+			: ''
+	);
 	let quickFillCode = $state('');
 	let quickFillSearch = $state('');
 	let confirmedMismatchKey = $state('');
+
+	function toggleGateway(id: string) {
+		if (fPaymentGateways.includes(id)) {
+			fPaymentGateways = fPaymentGateways.filter((g) => g !== id);
+		} else {
+			fPaymentGateways = [...fPaymentGateways, id];
+		}
+	}
 
 	let customTaxFields = $state<CustomFieldEntry[]>(
 		Object.entries(initialCountry?.tax_rules || {})
@@ -58,10 +98,12 @@
 	);
 
 	let customConfigFields = $state<CustomFieldEntry[]>(
-		Object.entries(initialCountry?.config || {}).map(([k, v]) => ({
-			key: k,
-			value: typeof v === 'object' ? JSON.stringify(v) : String(v ?? '')
-		}))
+		Object.entries(initialCountry?.config || {})
+			.filter(([k]) => !reservedConfig.has(k))
+			.map(([k, v]) => ({
+				key: k,
+				value: typeof v === 'object' ? JSON.stringify(v) : String(v ?? '')
+			}))
 	);
 
 	const filteredIsoPresets = $derived.by(() => {
@@ -175,10 +217,14 @@
 			if (k) taxRules[k] = parseTypedValue(f.value);
 		}
 
-		const configObj: Record<string, unknown> = {};
+		const configObj: Record<string, unknown> = {
+			payment_gateways: fPaymentGateways
+		};
+		if (fPhoneExample.trim()) configObj.phone_example = fPhoneExample.trim();
+		if (fPhoneRegex.trim()) configObj.phone_regex = fPhoneRegex.trim();
 		for (const f of customConfigFields) {
 			const k = f.key.trim();
-			if (k) configObj[k] = parseTypedValue(f.value);
+			if (k && !reservedConfig.has(k)) configObj[k] = parseTypedValue(f.value);
 		}
 
 		const payload: Record<string, unknown> = {
@@ -186,6 +232,7 @@
 			name: fName.trim(),
 			currency_code: fCurrencyCode.trim().toUpperCase(),
 			currency_symbol: fCurrencySymbol.trim(),
+			currency_decimals: fCurrencyDecimals,
 			phone_code: fPhoneCode.trim(),
 			distance_unit: fDistanceUnit,
 			tax_rules: taxRules,
@@ -194,6 +241,7 @@
 			default_locale: fDefaultLocale.trim() || 'en',
 			timezone: fTimezone.trim() || 'UTC',
 			is_active: fIsActive,
+			operating_status: fOperatingStatus,
 			config: configObj
 		};
 
@@ -481,6 +529,74 @@
 			</div>
 		</section>
 
+		<!-- Payment Gateways, Precision & Phone Guardrails -->
+		<section
+			class="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-2xs space-y-4"
+		>
+			<div class="flex items-center gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
+				<CreditCard class="w-4 h-4 text-[#5B4DFF]" />
+				<h2 class="text-sm font-black text-slate-900 dark:text-white">
+					Payment Gateways, Currency Precision &amp; Phone Format
+				</h2>
+			</div>
+
+			<div class="space-y-2">
+				<span class="block text-xs font-bold text-slate-700 dark:text-slate-300">
+					Enabled Payment Gateways
+				</span>
+				<div class="flex flex-wrap gap-2">
+					{#each PAYMENT_GATEWAY_OPTIONS as gw (gw.id)}
+						{@const active = fPaymentGateways.includes(gw.id)}
+						<button
+							type="button"
+							onclick={() => toggleGateway(gw.id)}
+							aria-pressed={active}
+							class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer {active
+								? 'bg-[#5B4DFF] text-white border-[#5B4DFF] shadow-xs'
+								: 'bg-slate-50 dark:bg-slate-950 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-[#5B4DFF]/50'}"
+						>
+							{#if active}<Check class="w-3.5 h-3.5" />{/if}
+							<span>{gw.label}</span>
+						</button>
+					{/each}
+				</div>
+			</div>
+
+			<div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-1">
+				<div class="space-y-1.5">
+					<Label for="country-decimals" class="text-xs font-bold">Currency Decimals</Label>
+					<select
+						id="country-decimals"
+						bind:value={fCurrencyDecimals}
+						class="w-full h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]"
+					>
+						<option value={2}>2 decimals (e.g. £12.50)</option>
+						<option value={0}>0 decimals (e.g. ৳450)</option>
+					</select>
+				</div>
+
+				<div class="space-y-1.5">
+					<Label for="country-phone-example" class="text-xs font-bold">Phone Example Hint</Label>
+					<Input
+						id="country-phone-example"
+						bind:value={fPhoneExample}
+						placeholder="e.g. +44 7700 900123"
+						class="font-mono text-xs"
+					/>
+				</div>
+
+				<div class="space-y-1.5">
+					<Label for="country-phone-regex" class="text-xs font-bold">Phone Regex (Optional)</Label>
+					<Input
+						id="country-phone-regex"
+						bind:value={fPhoneRegex}
+						placeholder="e.g. ^\+44[0-9]{10}$"
+						class="font-mono text-xs"
+					/>
+				</div>
+			</div>
+		</section>
+
 		<!-- Custom Country Config JSONB -->
 		<section
 			class="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-2xs space-y-3"
@@ -574,6 +690,19 @@
 					</span>
 				</label>
 				<Switch id="country-active" bind:checked={fIsActive} />
+			</div>
+
+			<div class="space-y-1.5">
+				<Label for="country-operating-status" class="text-xs font-bold">Operating Status</Label>
+				<select
+					id="country-operating-status"
+					bind:value={fOperatingStatus}
+					class="w-full h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]"
+				>
+					<option value="live">Live (Full Operations)</option>
+					<option value="soft_launch">Soft Launch (Limited / Beta)</option>
+					<option value="paused">Paused (Maintenance)</option>
+				</select>
 			</div>
 		</section>
 

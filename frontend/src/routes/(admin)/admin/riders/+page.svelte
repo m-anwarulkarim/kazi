@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount, onDestroy } from 'svelte';
 	import { api } from '$lib/api';
+	import { auth } from '$lib/stores/auth.svelte';
 	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import { Card, CardHeader, CardTitle, CardContent } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
@@ -27,7 +28,8 @@
 		X,
 		Eye,
 		PauseCircle,
-		Ban
+		Ban,
+		Plus
 	} from 'lucide-svelte';
 
 	/**
@@ -312,6 +314,12 @@
 		</div>
 
 		<div class="flex items-center gap-2 flex-wrap">
+			{#if auth.hasPermission('riders.create')}
+				<Button href="/admin/riders/new" size="sm" class="gap-1.5 font-semibold">
+					<Plus class="w-4 h-4" />
+					<span>Add New Rider</span>
+				</Button>
+			{/if}
 			<Badge class="bg-emerald-50 text-emerald-700 border-emerald-200 text-xs font-semibold px-3 py-1">
 				<Radio class="w-3.5 h-3.5 mr-1 animate-pulse" />
 				{onlineCount} {t('online_53')} · {busyCount} {t('busy_54')}

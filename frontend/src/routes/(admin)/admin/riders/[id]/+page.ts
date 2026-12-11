@@ -1,5 +1,4 @@
-import { redirect } from '@sveltejs/kit';
-
+// Rider detail route — renders +page.svelte directly (no redirect).
 export function load() {
-	throw redirect(307, '/admin/fleet/live-map');
+	return {};
 }

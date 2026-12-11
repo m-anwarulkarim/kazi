@@ -288,23 +288,15 @@
 		);
 	}
 
-	// ── Reverse geocode ────────────────────────────────────────────────
+	// ── Reverse geocode (via backend proxy) ────────────────────────────
 	async function reverseGeocode(lat: number, lng: number) {
 		try {
-			const r = await fetch(
-				`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json&accept-language=${bn ? 'bn' : 'en'}`,
-				{ headers: { 'Accept-Language': bn ? 'bn' : 'en' } }
+			const res = await api.get<{ address?: string; suburb?: string; city?: string }>(
+				`/logistics/geocode/reverse?lat=${encodeURIComponent(lat)}&lng=${encodeURIComponent(lng)}`
 			);
-			const data = await r.json();
-			const addr = data?.address;
-			if (addr) {
-				draftName = [
-					addr.suburb || addr.neighbourhood || addr.village,
-					addr.city || addr.town || addr.county
-				]
-					.filter(Boolean)
-					.join(', ')
-					.slice(0, 80);
+			const d = res.data;
+			if (res.success && d) {
+				draftName = ([d.suburb, d.city].filter(Boolean).join(', ') || d.address || '').slice(0, 80);
 			}
 		} catch {
 			// non-critical

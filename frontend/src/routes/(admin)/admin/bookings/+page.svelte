@@ -40,12 +40,9 @@
     SlidersHorizontal,
   } from "lucide-svelte";
   import { toast } from "svelte-sonner";
-  import { DispatchActions } from "../dispatch/_lib/actions.svelte";
-  import type { DispatchItem } from "../dispatch/_lib/types";
-  import RiderControl from "../dispatch/_components/RiderControl.svelte";
   import ArchiveAction from "$lib/components/admin/ArchiveAction.svelte";
-  import ConfirmDialog from "../dispatch/_components/ConfirmDialog.svelte";
   import BookingKpiStrip from "./_components/BookingKpiStrip.svelte";
+  import BookingStatusSelect from "./_components/BookingStatusSelect.svelte";
   import * as NativeSelect from "$lib/components/ui/native-select/index.js";
   import * as Popover from "$lib/components/ui/popover/index.js";
   import {
@@ -65,6 +62,7 @@
     taka,
     formatBookingDate,
     formatBookingDateCompact,
+    formatWaitDuration,
     timeAgo as _timeAgo,
   } from "./_lib/constants";
 
@@ -452,92 +450,7 @@
     reset();
   }
 
-  // ── drawer (always shows the freshest copy of the selected booking) ───
-  let selectedSnap = $state<Booking | null>(null);
-  const selectedBooking = $derived(
-    selectedSnap
-      ? (data?.items.find(
-          (i) => i.kind === selectedSnap!.kind && i.id === selectedSnap!.id,
-        ) ?? selectedSnap)
-      : null,
-  );
-  let drawerCloseBtn = $state<HTMLButtonElement | null>(null);
-  let drawerPanel = $state<HTMLDivElement | null>(null);
-  let lastFocused: HTMLElement | null = null;
   let copiedRef = $state("");
-
-  // ── Assign a rider without leaving this page ────────────────────────────────
-  // Reuses the Dispatch Center controls (picker, confirmations for offline riders / unconfirmed
-  // orders, auto-assign, change, unassign) so the rules are identical in both places.
-  const kindToEntity = {
-    food: "order",
-    ride: "ride",
-    parcel: "parcel",
-    service: "service",
-  } as const;
-  const actions = new DispatchActions(() => load(true));
-  let pickedDriverId = $state("");
-
-  /** A booking in the shape the dispatch controls expect. */
-  function asDispatchItem(b: Booking): DispatchItem {
-    return {
-      id: b.id,
-      status: b.status,
-      driver_id: b.driver_id,
-      driver_name: b.driver_name,
-      driver_phone: b.driver_phone,
-      awaiting_rider: b.awaiting_rider,
-      requires_rider: b.requires_rider,
-      order_number: b.ref,
-      tracking_code: b.ref,
-    } as DispatchItem;
-  }
-
-  async function openDrawer(b: Booking) {
-    lastFocused = (document.activeElement as HTMLElement) ?? null;
-    pickedDriverId = "";
-    selectedSnap = b;
-    await tick();
-    drawerCloseBtn?.focus();
-  }
-
-  function closeDrawer() {
-    selectedSnap = null;
-    lastFocused?.focus?.();
-    lastFocused = null;
-  }
-
-  $effect(() => {
-    // lock background scroll while the drawer is open
-    if (typeof document === "undefined") return;
-    document.body.style.overflow = selectedSnap ? "hidden" : "";
-    return () => {
-      document.body.style.overflow = "";
-    };
-  });
-
-  function handleWindowKeydown(e: KeyboardEvent) {
-    if (!selectedSnap) return;
-    if (e.key === "Escape") {
-      closeDrawer();
-      return;
-    }
-    if (e.key === "Tab" && drawerPanel) {
-      const focusables = drawerPanel.querySelectorAll<HTMLElement>(
-        'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])',
-      );
-      if (focusables.length === 0) return;
-      const first = focusables[0];
-      const last = focusables[focusables.length - 1];
-      if (e.shiftKey && document.activeElement === first) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && document.activeElement === last) {
-        e.preventDefault();
-        first.focus();
-      }
-    }
-  }
 
   async function copyRef(ref: string, e?: Event) {
     e?.stopPropagation();
@@ -595,8 +508,6 @@
     "h-9 px-2 sm:px-2.5 rounded-xl border border-border bg-muted text-xs font-semibold text-foreground outline-none focus:border-primary w-full sm:w-auto";
 </script>
 
-<svelte:window onkeydown={handleWindowKeydown} />
-
 <svelte:head>
   <title
     >{t('all_bookings_orders')} · KAZI Admin</title
@@ -625,19 +536,20 @@
 {/snippet}
 
 {#snippet rowArchive(b: Booking)}
-  {#if ["delivered", "cancelled", "refunded"].includes(b.unified_status) ||
-      (b.kind === "food" && b.unified_status === "placed" && !b.driver_id)}
-    <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-    <span class="inline-block" onclick={(e) => e.stopPropagation()}>
-      <ArchiveAction
-        entityType={b.kind === "food" ? "order" : b.kind}
-        id={b.id}
-        label={b.ref}
-        size="sm" iconOnly
-        onDone={() => void load(true)}
-      />
-    </span>
-  {/if}
+  {@const isFinished =
+    ["delivered", "completed", "cancelled", "refunded"].includes(b.unified_status) ||
+    (b.kind === "food" && b.unified_status === "placed" && !b.driver_id)}
+  <span class="inline-block">
+    <ArchiveAction
+      entityType={b.kind === "food" ? "order" : b.kind}
+      id={b.id}
+      label={b.ref}
+      allowed={isFinished}
+      size="sm"
+      iconOnly
+      onDone={() => void load(true)}
+    />
+  </span>
 {/snippet}
 
 {#snippet riderCell(b: Booking, compact: boolean)}
@@ -672,18 +584,14 @@
         <span class="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse"></span>
         <span>{t('waiting')}</span>
       </span>
-      <button
-        type="button"
-        onclick={(e) => {
-          e.stopPropagation();
-          void openDrawer(b);
-        }}
+      <a
+        href="/admin/dispatch?search={encodeURIComponent(b.ref || '')}"
         class="ml-1.5 inline-flex items-center gap-1 rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold text-white hover:bg-primary/90 cursor-pointer whitespace-nowrap"
         aria-label={t('ui_assign_a_rider', { p0: b.ref })}
       >
         <Bike class="w-3 h-3" aria-hidden="true" />
         <span>{t('assign')}</span>
-      </button>
+      </a>
     {:else if rs === "not_needed"}
       {#if b.kind === "service" && b.provider_name}
         <div class="min-w-0">
@@ -1099,11 +1007,18 @@
                   </span>
                 {/if}
               </div>
-              <Badge
-                class="border font-bold text-[10px] px-2 py-0.5 shrink-0 {stBadge.class}"
-              >
-                {stBadge.label}
-              </Badge>
+              <div class="flex flex-col items-end gap-1 shrink-0">
+                <BookingStatusSelect booking={b} onChanged={() => void load(true)} />
+                {#if awaitingMinutes(b) >= 10}
+                  <span
+                    class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20 text-[9px] font-bold"
+                    title={t('ui_long_rider_wait_sla')}
+                  >
+                    <AlertTriangle class="w-2.5 h-2.5" />
+                    <span>{formatWaitDuration(awaitingMinutes(b))}</span>
+                  </span>
+                {/if}
+              </div>
             </div>
 
             <div
@@ -1152,8 +1067,6 @@
                 {@render riderCell(b, true)}
               </div>
             </div>
-            <div class="flex justify-end">{@render rowArchive(b)}</div>
-
             <div
               class="pt-2 border-t border-border flex items-center justify-between gap-2"
             >
@@ -1163,27 +1076,29 @@
                 >
                   {taka(b.amount)}
                 </div>
-                <div
-                  class="text-[10px] text-muted-foreground flex items-center gap-1 mt-1 font-medium"
-                >
-                  <Clock class="w-3 h-3" />
-                  <span>{timeAgo(b.created_at)}</span>
+                <div class="mt-1 flex flex-wrap items-center gap-2 text-[10px] text-muted-foreground font-medium">
+                  <span class="inline-flex items-center gap-1">
+                    <Clock class="w-3 h-3" />
+                    <span>{timeAgo(b.created_at)}</span>
+                  </span>
+                  {#if formatPaymentMethod(b.payment_method)}
+                    <span class="inline-flex items-center gap-1">
+                      <CreditCard class="w-2.5 h-2.5" />
+                      <span>{formatPaymentMethod(b.payment_method)}</span>
+                      {#if b.payment_status === "paid"}
+                        <span class="text-emerald-600 dark:text-emerald-400 font-bold">• {t('ui_paid')}</span>
+                      {/if}
+                    </span>
+                  {/if}
                 </div>
               </div>
               <div class="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onclick={() => openDrawer(b)}
-                  class="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-xl bg-muted hover:bg-primary hover:text-white text-foreground text-xs font-bold transition-all cursor-pointer"
-                >
-                  <Eye class="w-3 h-3" />
-                  <span>{t('quick')}</span>
-                </button>
+                {@render rowArchive(b)}
                 <a
                   href={detailHref(b)}
-                  class="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-xl bg-primary/10 text-primary hover:bg-primary hover:text-white text-xs font-bold transition-all cursor-pointer"
+                  class="inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded-xl bg-primary text-white hover:bg-primary/90 text-xs font-bold transition-all cursor-pointer"
                 >
-                  <span>{t('full')}</span>
+                  <span>{t('view')}</span>
                   <ArrowRight class="w-3 h-3" />
                 </a>
               </div>
@@ -1282,11 +1197,8 @@
               {@const stBadge = statusBadgeProps(b)}
               {@const waitMin = awaitingMinutes(b)}
               {@const pmLabel = formatPaymentMethod(b.payment_method)}
-              <!-- Mouse convenience only: every action is also reachable by keyboard via the Ref / Quick / View controls in this row. -->
-              <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
               <tr
-                onclick={() => openDrawer(b)}
-                class="hover:bg-accent/60 transition-colors group cursor-pointer"
+                class="hover:bg-accent/50 transition-colors group"
               >
                 <td class="py-2.5 sm:py-3 px-2 sm:px-2.5"
                   >{@render kindBadge(b.kind, "sm", b.order_type)}</td
@@ -1332,18 +1244,17 @@
                 </td>
 
                 <td
-                  class="py-2.5 sm:py-3 px-2 sm:px-2.5 min-w-[130px] max-w-[165px] lg:max-w-[200px] xl:max-w-[235px]"
+                  class="py-2.5 sm:py-3 px-2 sm:px-2.5 min-w-[180px] max-w-[240px] xl:max-w-[300px]"
                 >
-                  <div
-                    class="text-xs text-foreground truncate font-medium flex items-center gap-1"
-                    title="{b.pickup || '—'} → {b.dropoff || '—'}"
-                  >
-                    <span class="truncate">{b.pickup || "—"}</span>
-                    <ArrowRight class="w-3 h-3 text-muted-foreground shrink-0" />
-                    <span
-                      class="truncate font-semibold text-foreground"
-                      >{b.dropoff || "—"}</span
-                    >
+                  <div class="space-y-1 text-[11px]">
+                    <div class="flex items-center gap-1.5 min-w-0" title={b.pickup || "—"}>
+                      <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0"></span>
+                      <span class="truncate text-muted-foreground font-medium">{b.pickup || "—"}</span>
+                    </div>
+                    <div class="flex items-center gap-1.5 min-w-0" title={b.dropoff || "—"}>
+                      <span class="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0"></span>
+                      <span class="truncate font-semibold text-foreground">{b.dropoff || "—"}</span>
+                    </div>
                   </div>
                 </td>
 
@@ -1355,20 +1266,16 @@
                   class="py-2.5 sm:py-3 px-2 sm:px-2.5 lg:px-3 whitespace-nowrap"
                 >
                   <div class="flex flex-col items-start gap-1">
-                    <Badge
-                      class="border font-bold text-[10px] px-2 py-0.5 {stBadge.class}"
-                      >{stBadge.label}</Badge
-                    >
+                    <BookingStatusSelect booking={b} onChanged={() => void load(true)} />
                     {#if waitMin >= 10}
                       <span
                         class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20 text-[9px] font-bold"
                         title={t('ui_long_rider_wait_sla')}
                       >
                         <AlertTriangle class="w-2.5 h-2.5" />
-                        <span>{formatNumber(waitMin)}{t('ui_m_wait')}</span>
+                        <span>{formatWaitDuration(waitMin)}</span>
                       </span>
                     {/if}
-                    <div>{@render rowArchive(b)}</div>
                   </div>
                 </td>
 
@@ -1410,27 +1317,13 @@
                 </td>
 
                 <td
-                  class="py-2.5 sm:py-3 px-2 sm:px-3 text-center sticky right-0 z-10 bg-card group-hover:bg-accent/60 transition-colors border-l border-border shadow-[-6px_0_12px_-4px_rgba(0,0,0,0.08)] dark:shadow-[-6px_0_12px_-4px_rgba(0,0,0,0.3)] whitespace-nowrap"
+                  class="py-2.5 sm:py-3 px-2 sm:px-3 text-center sticky right-0 z-10 bg-card group-hover:bg-accent/50 transition-colors border-l border-border shadow-[-6px_0_12px_-4px_rgba(0,0,0,0.08)] dark:shadow-[-6px_0_12px_-4px_rgba(0,0,0,0.3)] whitespace-nowrap"
                 >
-                  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-                  <div
-                    class="flex items-center justify-center gap-1"
-                    onclick={(e) => e.stopPropagation()}
-                  >
-                    <button
-                      type="button"
-                      onclick={() => openDrawer(b)}
-                      class="inline-flex items-center justify-center gap-1 px-2 py-1 rounded-lg border border-border hover:border-primary hover:bg-primary/10 text-foreground hover:text-primary text-xs font-bold transition-all cursor-pointer"
-                      title={t('quick_view_drawer')}
-                    >
-                      <Eye class="w-3.5 h-3.5" />
-                      <span class="sr-only xl:not-sr-only text-[11px]"
-                        >{t('quick')}</span
-                      >
-                    </button>
+                  <div class="flex items-center justify-center gap-1.5">
+                    {@render rowArchive(b)}
                     <a
                       href={detailHref(b)}
-                      class="inline-flex items-center justify-center gap-1 px-2 sm:px-2.5 py-1 rounded-lg bg-primary/10 hover:bg-primary text-primary hover:text-white text-xs font-bold transition-all cursor-pointer"
+                      class="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg bg-primary/10 hover:bg-primary text-primary hover:text-white text-xs font-bold transition-all cursor-pointer"
                       title={t('view_full_details')}
                     >
                       <span class="text-[11px]">{t('view')}</span>
@@ -1504,385 +1397,4 @@
     {/if}
   </Card>
 
-  <!-- Quick-view drawer -->
-  {#if selectedBooking}
-    {@const st = statusBadgeProps(selectedBooking)}
-    <!-- Backdrop: pointer convenience; keyboard users close with Escape or the Close button. -->
-    <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-    <div
-      class="fixed inset-0 bg-black/50 backdrop-blur-xs z-50 transition-opacity animate-in fade-in duration-200"
-      onclick={closeDrawer}
-      aria-hidden="true"
-    ></div>
-
-    <div
-      bind:this={drawerPanel}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="booking-drawer-title"
-      class="fixed inset-y-0 right-0 w-full sm:max-w-md bg-card shadow-2xl z-50 flex flex-col border-l border-border animate-in slide-in-from-right duration-200"
-    >
-      <div
-        class="p-4 sm:p-5 border-b border-border flex items-center justify-between gap-3 bg-muted"
-      >
-        <div class="flex items-center gap-2 min-w-0">
-          {@render kindBadge(selectedBooking.kind, "md", selectedBooking.order_type)}
-          <Badge class="border font-bold text-xs px-2.5 py-1 {st.class}"
-            >{st.label}</Badge
-          >
-        </div>
-        <button
-          bind:this={drawerCloseBtn}
-          type="button"
-          onclick={closeDrawer}
-          aria-label={t('close_details')}
-          class="w-8 h-8 rounded-xl bg-card border border-border text-muted-foreground hover:text-foreground flex items-center justify-center transition-colors cursor-pointer"
-        >
-          <X class="w-4 h-4" />
-        </button>
-      </div>
-
-      <div class="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
-        <div
-          class="p-4 rounded-2xl bg-gradient-to-br from-muted to-muted/60 border border-border flex items-center justify-between gap-3"
-        >
-          <div>
-            <div
-              class="text-[11px] font-bold text-muted-foreground uppercase tracking-wider"
-            >
-              {t('reference_id')}
-            </div>
-            <div class="flex items-center gap-2 mt-0.5">
-              <h2
-                id="booking-drawer-title"
-                class="font-mono text-base sm:text-lg font-black text-foreground"
-              >
-                {selectedBooking.ref}
-              </h2>
-              <button
-                type="button"
-                onclick={(e) => copyRef(selectedBooking!.ref, e)}
-                aria-label={t('copy_reference')}
-                class="p-1 rounded-lg hover:bg-accent text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
-              >
-                {#if copiedRef === selectedBooking.ref}
-                  <Check class="w-3.5 h-3.5 text-emerald-600" />
-                {:else}
-                  <Copy class="w-3.5 h-3.5" />
-                {/if}
-              </button>
-            </div>
-            <div
-              class="text-[11px] text-muted-foreground flex items-center gap-1 mt-1"
-            >
-              <Clock class="w-3 h-3" />
-              <span
-                >{formatBookingDate(selectedBooking.created_at)} ({timeAgo(
-                  selectedBooking.created_at,
-                )})</span
-              >
-            </div>
-          </div>
-          <div class="text-right">
-            <div
-              class="text-[11px] font-bold text-muted-foreground uppercase tracking-wider"
-            >
-              {t('total_amount')}
-            </div>
-            <div
-              class="font-mono text-xl sm:text-2xl font-black text-emerald-600 dark:text-emerald-400 mt-0.5"
-            >
-              {taka(selectedBooking.amount)}
-            </div>
-          </div>
-        </div>
-
-        <div
-          class="p-4 rounded-2xl border border-border bg-muted/40 space-y-3"
-        >
-          <div
-            class="text-[11px] font-bold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5"
-          >
-            <MapPin class="w-3.5 h-3.5 text-primary" />
-            <span>{t('route_location')}</span>
-          </div>
-          <div class="space-y-2.5">
-            <div class="flex items-start gap-2.5">
-              <div
-                class="w-5 h-5 rounded-full bg-emerald-500/10 text-emerald-600 flex items-center justify-center shrink-0 mt-0.5"
-              >
-                <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
-              </div>
-              <div class="min-w-0 flex-1">
-                <span
-                  class="text-[10px] font-bold text-muted-foreground block uppercase"
-                >
-                  {selectedBooking.kind === "food"
-                    ? t('merchant_pickup')
-                    : selectedBooking.kind === "service"
-                      ? (t('service'))
-                      : t('pickup_address')}
-                </span>
-                <div
-                  class="text-xs font-bold text-foreground mt-0.5 break-words"
-                >
-                  {selectedBooking.pickup || "—"}
-                </div>
-              </div>
-            </div>
-            <div
-              class="border-l-2 border-dashed border-border ml-2.5 h-3"
-            ></div>
-            <div class="flex items-start gap-2.5">
-              <div
-                class="w-5 h-5 rounded-full bg-rose-500/10 text-rose-600 flex items-center justify-center shrink-0 mt-0.5"
-              >
-                <span class="w-2 h-2 rounded-full bg-rose-500"></span>
-              </div>
-              <div class="min-w-0 flex-1">
-                <span
-                  class="text-[10px] font-bold text-muted-foreground block uppercase"
-                  >{t('dropoff_delivery_address')}</span
-                >
-                <div
-                  class="text-xs font-bold text-foreground mt-0.5 break-words"
-                >
-                  {selectedBooking.dropoff || "—"}
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div
-          class="p-4 rounded-2xl border border-border bg-muted/40 space-y-2.5"
-        >
-          <div
-            class="text-[11px] font-bold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5"
-          >
-            <User class="w-3.5 h-3.5 text-blue-500" />
-            <span>{t('customer_details')}</span>
-          </div>
-          <div class="flex items-center justify-between gap-3">
-            <div class="min-w-0">
-              <div
-                class="text-xs font-bold text-foreground truncate"
-              >
-                {selectedBooking.customer_name ||
-                  (t('admin_col_customer'))}
-              </div>
-              {#if selectedBooking.customer_phone}
-                <div
-                  class="text-[11px] font-mono font-semibold text-muted-foreground mt-0.5"
-                >
-                  {selectedBooking.customer_phone}
-                </div>
-              {/if}
-            </div>
-            {#if selectedBooking.customer_phone}
-              <a
-                href="tel:{selectedBooking.customer_phone}"
-                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-500/10 hover:bg-blue-500 hover:text-white text-blue-600 dark:text-blue-400 text-xs font-bold transition-all shrink-0 cursor-pointer"
-              >
-                <Phone class="w-3.5 h-3.5" />
-                <span>{t('call')}</span>
-              </a>
-            {/if}
-          </div>
-        </div>
-
-        <div
-          class="p-4 rounded-2xl border border-border bg-muted/40 space-y-2.5"
-        >
-          <div
-            class="text-[11px] font-bold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5"
-          >
-            <Bike class="w-3.5 h-3.5 text-emerald-500" />
-            <span
-              >{t('rider_driver_details')}</span
-            >
-          </div>
-          {#if selectedBooking.driver_id}
-            <div class="flex items-center justify-between gap-3">
-              <div class="min-w-0">
-                <div
-                  class="text-xs font-bold text-foreground truncate"
-                >
-                  {selectedBooking.driver_name || "—"}
-                </div>
-                {#if selectedBooking.driver_phone}
-                  <div
-                    class="text-[11px] font-mono font-semibold text-muted-foreground mt-0.5"
-                  >
-                    {selectedBooking.driver_phone}
-                  </div>
-                {/if}
-              </div>
-              {#if selectedBooking.driver_phone}
-                <a
-                  href="tel:{selectedBooking.driver_phone}"
-                  class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/10 hover:bg-emerald-500 hover:text-white text-emerald-600 dark:text-emerald-400 text-xs font-bold transition-all shrink-0 cursor-pointer"
-                >
-                  <Phone class="w-3.5 h-3.5" />
-                  <span>{t('call')}</span>
-                </a>
-              {/if}
-            </div>
-          {:else if selectedBooking.awaiting_rider}
-            <div
-              class="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200/80 dark:border-rose-900/40 flex items-center gap-2.5 text-xs text-rose-700 dark:text-rose-400"
-            >
-              <AlertCircle
-                class="w-4 h-4 shrink-0 animate-pulse text-rose-600"
-              />
-              <div>
-                <div class="font-bold">
-                  {t('awaiting_rider_acceptance')}
-                </div>
-                <div
-                  class="text-[11px] text-rose-600/80 dark:text-rose-400/80 mt-0.5"
-                >
-                  {t('pick_a_rider_below_and_assign_right_here_or_press')}
-                </div>
-              </div>
-            </div>
-          {:else if riderState(selectedBooking) === "not_needed"}
-            <div class="space-y-1">
-              {#if selectedBooking.kind === "service" && selectedBooking.provider_name}
-                <div class="text-xs font-bold text-foreground">
-                  {t('ui_provider')}{selectedBooking.provider_name}
-                </div>
-              {/if}
-              <div class="text-xs text-muted-foreground italic">
-                {selectedBooking.kind === "service"
-                  ? (t('ui_this_service_vertical_does_not_require_a_d'))
-                  : t('this_order_pickup_dinein_does_not_need_a_rider')}
-              </div>
-            </div>
-          {:else if riderState(selectedBooking) === "merchant"}
-            <div class="text-xs text-muted-foreground italic">
-              {t('a_rider_can_be_assigned_once_the_merchant_confirms')}
-            </div>
-          {:else}
-            <div class="text-xs text-muted-foreground italic">
-              {t('no_rider_was_assigned_to_this_booking')}
-            </div>
-          {/if}
-
-          {#if selectedBooking.requires_rider || selectedBooking.driver_id}
-            <div class="pt-1">
-              <RiderControl
-                kind={kindToEntity[selectedBooking.kind]}
-                item={asDispatchItem(selectedBooking)}
-                drivers={[]}
-                {actions}
-                bind:selectedDriverId={pickedDriverId}
-              />
-            </div>
-          {/if}
-        </div>
-
-        {#if selectedBooking.kind === "service"}
-          <div
-            class="p-4 rounded-2xl border border-border bg-muted/40 space-y-2.5"
-          >
-            <div
-              class="text-[11px] font-bold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5"
-            >
-              <Sparkles class="w-3.5 h-3.5 text-teal-500" />
-              <span>{t('ui_quick_status_update')}</span>
-            </div>
-            <div class="grid grid-cols-2 gap-2">
-              {#each [
-                { v: "confirmed", bn: '', en: "Confirmed" },
-                { v: "in_progress", bn: '', en: "In Progress" },
-                { v: "completed", bn: '', en: "Completed" },
-                { v: "cancelled", bn: '', en: "Cancelled" },
-              ] as opt (opt.v)}
-                {@const isCurrent = selectedBooking.status === opt.v}
-                <button
-                  type="button"
-                  disabled={updatingServiceStatus || isCurrent}
-                  onclick={() => updateServiceBookingStatus(selectedBooking!, opt.v)}
-                  class="px-3 py-2 rounded-xl text-xs font-bold border transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed {isCurrent
-                    ? 'border-primary bg-primary/10 text-primary'
-                    : opt.v === 'cancelled'
-                      ? 'border-rose-200 dark:border-rose-900/50 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30'
-                      : 'border-border text-foreground hover:border-primary hover:text-primary'}"
-                >
-                  {isBn ? opt.bn : opt.en}
-                </button>
-              {/each}
-            </div>
-          </div>
-        {/if}
-      </div>
-
-      <div
-        class="p-4 sm:p-5 border-t border-border bg-muted flex flex-col sm:flex-row items-center gap-2"
-      >
-        <a
-          href={detailHref(selectedBooking)}
-          class="w-full sm:flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-primary hover:bg-primary/90 text-white text-xs font-bold transition-all shadow-sm shadow-primary/25 cursor-pointer text-center"
-        >
-          <span>
-            {selectedBooking.kind === "food"
-              ? t('open_order_management')
-              : selectedBooking.kind === "service"
-                ? (t('ui_open_in_service_verticals'))
-                : t('open_full_details')}
-          </span>
-          <ArrowRight class="w-4 h-4" />
-        </a>
-        <ArchiveAction
-          entityType={selectedBooking.kind === "food"
-            ? "order"
-            : selectedBooking.kind}
-          id={selectedBooking.id}
-          label={selectedBooking.ref}
-          allowed={["delivered", "cancelled", "refunded"].includes(
-            selectedBooking.unified_status,
-          ) ||
-            (selectedBooking.kind === "food" &&
-              selectedBooking.unified_status === "placed" &&
-              !selectedBooking.driver_id)}
-          disabledHint={t('only_finished_cancelled_or_notyettaken_new_booking')}
-          onDone={() => {
-            closeDrawer();
-            void load(true);
-          }}
-        />
-        {#if selectedBooking.awaiting_rider}
-          <a
-            href="/admin/dispatch"
-            class="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl border border-rose-300 text-rose-700 dark:text-rose-400 text-xs font-bold cursor-pointer"
-          >
-            <Bike class="w-3.5 h-3.5" />
-            <span>{t('see_on_dispatch_map')}</span
-            >
-          </a>
-        {/if}
-        <Button
-          variant="outline"
-          size="sm"
-          onclick={closeDrawer}
-          class="w-full sm:w-auto rounded-xl border-border text-xs font-bold cursor-pointer"
-        >
-          {t('close')}
-        </Button>
-      </div>
-    </div>
-  {/if}
 </div>
-
-<!-- Risky-assign confirmations (offline rider, order not yet confirmed by the merchant, rider already on the job) -->
-<ConfirmDialog
-  open={actions.confirm !== null}
-  title={actions.confirm?.title ?? ""}
-  tone={actions.confirm?.tone ?? "warn"}
-  confirmLabel={actions.confirm?.confirmLabel ?? ""}
-  onconfirm={() => actions.answerConfirm(true)}
-  oncancel={() => actions.answerConfirm(false)}
->
-  <p>{actions.confirm?.message}</p>
-</ConfirmDialog>

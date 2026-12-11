@@ -6,8 +6,9 @@
 	import { tick } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import { api, ApiError } from '$lib/api';
+	import { auth } from '$lib/stores/auth.svelte';
 	import { i18n, t} from '$lib/i18n/index.svelte.js';
-	import { ArchiveRestore, Loader2, Trash2, X } from 'lucide-svelte';
+	import { ArchiveRestore, Loader2, Trash2, X, AlertTriangle } from 'lucide-svelte';
 
 	interface Props {
 		entityType: ArchiveEntity;
@@ -28,10 +29,14 @@
 	let { entityType, id, label, archived = false, allowed = true, disabledHint, size = 'md', iconOnly = false, onDone }: Props = $props();
 
 	const bn = $derived(i18n.isBangla);
+	const canDelete = $derived(archived ? auth.hasPermission('orders.edit') : auth.hasPermission('orders.delete'));
+	const isForceEligible = $derived(['order', 'ride', 'parcel', 'service'].includes(entityType));
+	const needsForce = $derived(!archived && !allowed && isForceEligible);
 	let open = $state(false);
 	let reason = $state('');
 	let busy = $state(false);
 	let error = $state('');
+	let forcePrompt = $state(false);
 	let reasonInput = $state<HTMLTextAreaElement>();
 	let trigger = $state<HTMLButtonElement>();
 
@@ -40,8 +45,10 @@
 	);
 
 	async function openDialog() {
+		if (!canDelete) return;
 		reason = '';
 		error = '';
+		forcePrompt = needsForce;
 		open = true;
 		await tick();
 		if (!archived) reasonInput?.focus();
@@ -66,7 +73,7 @@
 		return t('that_did_not_work_please_try_again');
 	}
 
-	async function confirm() {
+	async function confirm(force = false) {
 		if (busy) return;
 		if (!archived && reason.trim().length < 3) {
 			error = t('write_a_short_reason_at_least_3_characters');
@@ -75,17 +82,36 @@
 		}
 		busy = true;
 		error = '';
+		const useForce = force || forcePrompt;
 		try {
-			await api.post(archived ? '/admin/unarchive' : '/admin/archive', {
+			const url = archived
+				? '/admin/unarchive'
+				: useForce
+					? '/admin/archive?force=true'
+					: '/admin/archive';
+			await api.post(url, {
 				entity_type: entityType,
 				id,
-				reason: reason.trim()
+				reason: reason.trim(),
+				...(useForce ? { force: true } : {})
 			});
-			toast.success(archived ? (`${label} restored`) : `${label} deleted`);
+			toast.success(
+				archived
+					? `${label} restored`
+					: useForce
+						? `${label} cancelled & archived`
+						: `${label} archived`
+			);
 			open = false;
 			onDone();
 		} catch (err) {
-			error = friendly(err);
+			const code = err instanceof ApiError ? err.code : undefined;
+			if (code === 'not_archivable' && isForceEligible && !useForce) {
+				forcePrompt = true;
+				error = 'This record is currently active/in progress. Click "Force Cancel & Archive" below to cancel it, release any assigned rider, and archive it safely.';
+			} else {
+				error = friendly(err);
+			}
 		} finally {
 			busy = false;
 		}
@@ -120,12 +146,13 @@
 
 <svelte:window onkeydown={onKeydown} />
 
+{#if canDelete}
 <button
 	bind:this={trigger}
 	type="button"
 	onclick={openDialog}
-	disabled={!allowed && !archived}
-	title={!allowed && !archived ? (disabledHint ?? (t('an_active_record_cannot_be_deleted'))) : tip}
+	disabled={!allowed && !archived && !isForceEligible}
+	title={!allowed && !archived && !isForceEligible ? (disabledHint ?? (t('an_active_record_cannot_be_deleted'))) : needsForce ? 'Force cancel & archive active record' : tip}
 	class="inline-flex items-center justify-center rounded-xl border font-bold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-[#5B4DFF] disabled:cursor-not-allowed disabled:opacity-45 {btn} {archived
 		? 'cursor-pointer border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
 		: 'cursor-pointer border-slate-200 bg-white text-slate-500 hover:border-rose-300 hover:bg-rose-50 hover:text-rose-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'}"
@@ -134,6 +161,7 @@
 	{#if archived}<ArchiveRestore class="h-4 w-4" aria-hidden="true" />{:else}<Trash2 class="h-4 w-4" aria-hidden="true" />{/if}
 	{#if !iconOnly}<span>{tip}</span>{/if}
 </button>
+{/if}
 
 {#if open}
 	<div
@@ -193,6 +221,16 @@
 					<X class="h-4 w-4" aria-hidden="true" />
 				</button>
 			</div>
+
+			<!-- Force-archive warning for active records -->
+			{#if forcePrompt && !archived}
+				<div class="mt-3.5 flex items-start gap-2.5 rounded-2xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800 dark:border-amber-800/50 dark:bg-amber-950/30 dark:text-amber-300">
+					<AlertTriangle class="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+					<p class="leading-relaxed">
+						<strong>Active record:</strong> Confirming will cleanly cancel this booking, release any assigned rider back to online, void pending payment holds, and archive it.
+					</p>
+				</div>
+			{/if}
 
 			<!-- Description -->
 			<p class="mt-3.5 text-xs sm:text-sm leading-relaxed text-slate-600 dark:text-slate-300 break-words whitespace-normal">
@@ -254,14 +292,16 @@
 				</button>
 				<button
 					type="button"
-					onclick={confirm}
+					onclick={() => confirm()}
 					disabled={busy}
 					class="w-full sm:w-auto inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-xl px-5 text-xs font-bold text-white transition-all shadow-sm {archived
 						? 'bg-emerald-600 hover:bg-emerald-700 shadow-emerald-500/20'
-						: 'bg-[#5B4DFF] hover:bg-[#4838F5] shadow-[#5B4DFF]/20'} disabled:opacity-60"
+						: forcePrompt
+							? 'bg-rose-600 hover:bg-rose-700 shadow-rose-500/20'
+							: 'bg-[#5B4DFF] hover:bg-[#4838F5] shadow-[#5B4DFF]/20'} disabled:opacity-60"
 				>
 					{#if busy}<Loader2 class="h-4 w-4 animate-spin" aria-hidden="true" />{/if}
-					{archived ? (t('restore')) : t('yes_delete_3')}
+					{archived ? (t('restore')) : forcePrompt ? 'Force Cancel & Archive' : t('yes_delete_3')}
 				</button>
 			</div>
 		</div>

@@ -31,9 +31,18 @@
 			>
 				<div class="space-y-2 min-w-0 flex-1">
 					<div class="flex items-center flex-wrap gap-2">
-						<h3 class="text-sm font-bold text-slate-900 dark:text-white truncate">
-							{st.merchant_name}
-						</h3>
+						{#if st.merchant_id}
+							<a
+								href="/admin/stores/{st.merchant_id}"
+								class="text-sm font-bold text-slate-900 dark:text-white hover:text-[#5B4DFF] hover:underline truncate transition-colors"
+							>
+								{st.merchant_name}
+							</a>
+						{:else}
+							<h3 class="text-sm font-bold text-slate-900 dark:text-white truncate">
+								{st.merchant_name}
+							</h3>
+						{/if}
 						<Badge variant="outline" class="text-[11px] font-bold {statusInfo.cls}">
 							{statusInfo.label}
 						</Badge>

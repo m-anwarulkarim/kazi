@@ -19,6 +19,9 @@ var (
 	ErrInvalidPaymentStatus = errors.New("invalid payment status")
 	ErrDuplicatePhone       = errors.New("phone number is already in use by another account")
 	ErrDuplicateEmail       = errors.New("email address is already in use by another account")
+	ErrDuplicateNID         = errors.New("NID / national ID number is already registered to another rider")
+	ErrDuplicateLicense     = errors.New("driving license number is already registered to another rider")
+	ErrDuplicateVehicle     = errors.New("vehicle plate number is already registered to another rider")
 )
 
 type AdminRepository interface {
@@ -67,6 +70,7 @@ type AdminRepository interface {
 	SaveSetting(ctx context.Context, key, val, desc string) error
 	GetLiveDrivers(ctx context.Context) ([]LiveDriverItem, error)
 	GetDriverByID(ctx context.Context, driverID uuid.UUID) (*models.Driver, error)
+	CreateDriver(ctx context.Context, req *AdminCreateDriverInput) (*AdminCreateDriverResult, error)
 	ReleaseDriver(ctx context.Context, driverID uuid.UUID) (*ReleaseDriverResult, error)
 	UpdateDriver(ctx context.Context, driverID uuid.UUID, req *AdminUpdateDriverInput) (*models.Driver, error)
 	UpdateDriverStatus(ctx context.Context, driverID uuid.UUID, status string) (*models.Driver, error)
@@ -318,7 +322,7 @@ func (r *adminRepo) GetLiveDrivers(ctx context.Context) ([]LiveDriverItem, error
 
 func (r *adminRepo) ReleaseDriver(ctx context.Context, driverID uuid.UUID) (*ReleaseDriverResult, error) {
 	var drv models.Driver
-	if err := r.db.WithContext(ctx).Preload("User").Where("id = ?", driverID).First(&drv).Error; err != nil {
+	if err := r.db.WithContext(ctx).Preload("User").Where("id = ? AND deleted_at IS NULL", driverID).First(&drv).Error; err != nil {
 		return nil, err
 	}
 
@@ -393,13 +397,17 @@ func (r *adminRepo) UpdateDriverStatus(ctx context.Context, driverID uuid.UUID, 
 	if status == "online" {
 		updates["is_verified"] = true
 	}
-	if err := r.db.WithContext(ctx).Model(&models.Driver{}).
-		Where("id = ?", driverID).
-		Updates(updates).Error; err != nil {
-		return nil, err
+	res := r.db.WithContext(ctx).Model(&models.Driver{}).
+		Where("id = ? AND deleted_at IS NULL", driverID).
+		Updates(updates)
+	if res.Error != nil {
+		return nil, res.Error
+	}
+	if res.RowsAffected == 0 {
+		return nil, gorm.ErrRecordNotFound
 	}
 	var drv models.Driver
-	err := r.db.WithContext(ctx).Preload("User").Preload("City").Preload("Zone").Where("id = ?", driverID).First(&drv).Error
+	err := r.db.WithContext(ctx).Preload("User").Preload("City").Preload("Zone").Where("id = ? AND deleted_at IS NULL", driverID).First(&drv).Error
 	return &drv, err
 }
 
@@ -465,6 +473,17 @@ func (r *adminRepo) UpdateDriver(ctx context.Context, driverID uuid.UUID, req *A
 			return nil, ErrDuplicateEmail
 		}
 		userUpdates["email"] = em
+		appUpdates["email"] = em
+	}
+	if req.AvatarURL != nil {
+		av := strings.TrimSpace(*req.AvatarURL)
+		if av == "" {
+			userUpdates["avatar_url"] = nil
+			appUpdates["avatar_url"] = nil
+		} else {
+			userUpdates["avatar_url"] = av
+			appUpdates["avatar_url"] = av
+		}
 	}
 	if req.Address != nil {
 		addr := strings.TrimSpace(*req.Address)
@@ -483,25 +502,43 @@ func (r *adminRepo) UpdateDriver(ctx context.Context, driverID uuid.UUID, req *A
 		cn := strings.TrimSpace(*req.CityName)
 		if cn == "" {
 			driverUpdates["city_name"] = nil
+			appUpdates["city_name"] = nil
 		} else {
 			driverUpdates["city_name"] = cn
+			appUpdates["city_name"] = cn
 		}
 	}
 	if req.Landmark != nil {
 		lm := strings.TrimSpace(*req.Landmark)
 		if lm == "" {
 			driverUpdates["landmark"] = nil
+			appUpdates["landmark"] = nil
 		} else {
 			driverUpdates["landmark"] = lm
+			appUpdates["landmark"] = lm
 		}
 	}
-	if req.CountryCode != nil && strings.TrimSpace(*req.CountryCode) != "" {
+	if req.CountryID != nil && strings.TrimSpace(*req.CountryID) != "" {
+		cid, perr := uuid.Parse(strings.TrimSpace(*req.CountryID))
+		if perr != nil {
+			return nil, errors.New("invalid country_id UUID")
+		}
+		var cc string
+		if err := r.db.WithContext(ctx).Table("countries").Select("code").Where("id = ? AND deleted_at IS NULL", cid).Scan(&cc).Error; err == nil && strings.TrimSpace(cc) != "" {
+			cc = strings.ToUpper(strings.TrimSpace(cc))
+			driverUpdates["country_id"] = cid
+			driverUpdates["country_code"] = cc
+			userUpdates["country_code"] = cc
+			appUpdates["country_id"] = cid
+		}
+	} else if req.CountryCode != nil && strings.TrimSpace(*req.CountryCode) != "" {
 		cc := strings.ToUpper(strings.TrimSpace(*req.CountryCode))
 		driverUpdates["country_code"] = cc
 		userUpdates["country_code"] = cc
 		var cid uuid.UUID
 		if err := r.db.WithContext(ctx).Table("countries").Select("id").Where("UPPER(code) = ? AND deleted_at IS NULL", cc).Scan(&cid).Error; err == nil && cid != uuid.Nil {
 			driverUpdates["country_id"] = cid
+			appUpdates["country_id"] = cid
 		}
 	}
 	if req.BaseZoneName != nil {
@@ -516,12 +553,16 @@ func (r *adminRepo) UpdateDriver(ctx context.Context, driverID uuid.UUID, req *A
 			appUpdates["city_id"] = cid
 		}
 	}
+	var syncedZoneID *uuid.UUID
+	explicitZoneProvided := false
 	if req.ZoneID != nil {
+		explicitZoneProvided = true
 		zstr := strings.TrimSpace(*req.ZoneID)
 		if zstr == "" {
 			driverUpdates["zone_id"] = nil
 		} else if zid, err := uuid.Parse(zstr); err == nil {
 			driverUpdates["zone_id"] = zid
+			syncedZoneID = &zid
 		}
 	}
 	if req.BaseLat != nil && req.BaseLng != nil {
@@ -532,6 +573,15 @@ func (r *adminRepo) UpdateDriver(ctx context.Context, driverID uuid.UUID, req *A
 		driverUpdates["last_location_update"] = now
 		appUpdates["base_lat"] = *req.BaseLat
 		appUpdates["base_lng"] = *req.BaseLng
+		if !explicitZoneProvided {
+			if autoZID := resolvePostGISZoneID(ctx, r.db, *req.BaseLat, *req.BaseLng); autoZID != nil {
+				driverUpdates["zone_id"] = *autoZID
+				syncedZoneID = autoZID
+				if drv.HomeZoneID == nil && req.HomeZoneID == nil {
+					driverUpdates["home_zone_id"] = *autoZID
+				}
+			}
+		}
 	}
 	if req.BaseRadiusM != nil && *req.BaseRadiusM > 0 {
 		driverUpdates["base_radius_m"] = *req.BaseRadiusM
@@ -544,6 +594,17 @@ func (r *adminRepo) UpdateDriver(ctx context.Context, driverID uuid.UUID, req *A
 	}
 	if req.VehicleNumber != nil {
 		vn := strings.TrimSpace(*req.VehicleNumber)
+		if vn != "" {
+			var dup int64
+			if err := r.db.WithContext(ctx).Table("drivers").
+				Where("LOWER(TRIM(vehicle_number)) = LOWER(?) AND id <> ? AND deleted_at IS NULL", vn, driverID).
+				Count(&dup).Error; err != nil {
+				return nil, err
+			}
+			if dup > 0 {
+				return nil, ErrDuplicateVehicle
+			}
+		}
 		driverUpdates["vehicle_number"] = vn
 		appUpdates["vehicle_number"] = vn
 	}
@@ -551,28 +612,45 @@ func (r *adminRepo) UpdateDriver(ctx context.Context, driverID uuid.UUID, req *A
 		v := strings.TrimSpace(*req.VehicleBrand)
 		if v == "" {
 			driverUpdates["vehicle_brand"] = nil
+			appUpdates["vehicle_brand"] = nil
 		} else {
 			driverUpdates["vehicle_brand"] = v
+			appUpdates["vehicle_brand"] = v
 		}
 	}
 	if req.VehicleModel != nil {
 		v := strings.TrimSpace(*req.VehicleModel)
 		if v == "" {
 			driverUpdates["vehicle_model"] = nil
+			appUpdates["vehicle_model"] = nil
 		} else {
 			driverUpdates["vehicle_model"] = v
+			appUpdates["vehicle_model"] = v
 		}
 	}
 	if req.VehicleColor != nil {
 		v := strings.TrimSpace(*req.VehicleColor)
 		if v == "" {
 			driverUpdates["vehicle_color"] = nil
+			appUpdates["vehicle_color"] = nil
 		} else {
 			driverUpdates["vehicle_color"] = v
+			appUpdates["vehicle_color"] = v
 		}
 	}
 	if req.LicenseNumber != nil {
 		ln := strings.TrimSpace(*req.LicenseNumber)
+		if ln != "" {
+			var dup int64
+			if err := r.db.WithContext(ctx).Table("drivers").
+				Where("LOWER(TRIM(license_number)) = LOWER(?) AND id <> ? AND deleted_at IS NULL", ln, driverID).
+				Count(&dup).Error; err != nil {
+				return nil, err
+			}
+			if dup > 0 {
+				return nil, ErrDuplicateLicense
+			}
+		}
 		driverUpdates["license_number"] = ln
 		appUpdates["license_number"] = ln
 	}
@@ -580,40 +658,80 @@ func (r *adminRepo) UpdateDriver(ctx context.Context, driverID uuid.UUID, req *A
 		le := strings.TrimSpace(*req.LicenseExpiry)
 		if le == "" {
 			driverUpdates["license_expiry"] = nil
+			appUpdates["license_expiry"] = nil
 		} else if parsed, perr := time.Parse("2006-01-02", le); perr == nil {
 			driverUpdates["license_expiry"] = parsed
+			appUpdates["license_expiry"] = parsed
 		} else {
 			return nil, errors.New("invalid license_expiry format: use YYYY-MM-DD")
 		}
 	}
 	if req.NIDNumber != nil {
 		nid := strings.TrimSpace(*req.NIDNumber)
+		if nid != "" {
+			var dup int64
+			if err := r.db.WithContext(ctx).Table("drivers").
+				Where("LOWER(TRIM(nid_number)) = LOWER(?) AND id <> ? AND deleted_at IS NULL", nid, driverID).
+				Count(&dup).Error; err != nil {
+				return nil, err
+			}
+			if dup > 0 {
+				return nil, ErrDuplicateNID
+			}
+		}
 		driverUpdates["nid_number"] = nid
 		appUpdates["nid_number"] = nid
 	}
 	if req.NIDVerified != nil {
 		driverUpdates["nid_verified"] = *req.NIDVerified
+		appUpdates["nid_verified"] = *req.NIDVerified
 	}
-	if req.EmergencyName != nil {
-		v := strings.TrimSpace(*req.EmergencyName)
+	sosName := req.SOSContactName
+	if sosName == nil {
+		sosName = req.EmergencyName
+	}
+	if sosName != nil {
+		v := strings.TrimSpace(*sosName)
 		if v == "" {
 			driverUpdates["sos_contact_name"] = nil
+			appUpdates["sos_contact_name"] = nil
 		} else {
 			driverUpdates["sos_contact_name"] = v
+			appUpdates["sos_contact_name"] = v
 		}
 	}
-	if req.EmergencyPhone != nil {
-		v := strings.TrimSpace(*req.EmergencyPhone)
+	sosPhone := req.SOSContactPhone
+	if sosPhone == nil {
+		sosPhone = req.EmergencyPhone
+	}
+	if sosPhone != nil {
+		v := strings.TrimSpace(*sosPhone)
 		if v == "" {
 			driverUpdates["sos_contact_phone"] = nil
+			appUpdates["sos_contact_phone"] = nil
 		} else {
 			driverUpdates["sos_contact_phone"] = v
+			appUpdates["sos_contact_phone"] = v
 		}
 	}
 	if req.BankAccount != nil {
 		if raw, merr := json.Marshal(req.BankAccount); merr == nil {
 			driverUpdates["bank_account"] = gorm.Expr("?::jsonb", string(raw))
+			appUpdates["bank_account"] = gorm.Expr("?::jsonb", string(raw))
 		}
+	}
+	if req.Documents != nil {
+		mergedDocs := mergeDriverDocuments(drv.Documents, req.Documents)
+		if raw, merr := json.Marshal(mergedDocs); merr == nil {
+			driverUpdates["documents"] = gorm.Expr("?::jsonb", string(raw))
+		}
+		syncDocsToAppUpdates(req.Documents, appUpdates)
+	}
+	if req.MaxConcurrentOrders != nil && *req.MaxConcurrentOrders > 0 {
+		driverUpdates["max_concurrent_orders"] = *req.MaxConcurrentOrders
+	}
+	if req.LocationMode != nil && strings.TrimSpace(*req.LocationMode) != "" {
+		driverUpdates["location_mode"] = strings.TrimSpace(*req.LocationMode)
 	}
 	if req.Status != nil && *req.Status != "" {
 		driverUpdates["status"] = *req.Status
@@ -659,8 +777,11 @@ func (r *adminRepo) UpdateDriver(ctx context.Context, driverID uuid.UUID, req *A
 	}
 
 	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if err := tx.Model(&models.Driver{}).Where("id = ?", driverID).Updates(driverUpdates).Error; err != nil {
+		if err := tx.Model(&models.Driver{}).Where("id = ? AND deleted_at IS NULL", driverID).Updates(driverUpdates).Error; err != nil {
 			return err
+		}
+		if syncedZoneID != nil {
+			syncDriverPrimaryZone(tx, driverID, *syncedZoneID)
 		}
 		if len(userUpdates) > 0 && drv.UserID != uuid.Nil {
 			userUpdates["updated_at"] = now

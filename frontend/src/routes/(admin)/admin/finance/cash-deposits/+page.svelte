@@ -2,6 +2,8 @@
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
 	import { i18n, t } from '$lib/i18n/index.svelte.js';
+	import { country } from '$lib/stores/country.svelte';
+	import { formatDateTimeInCountryTz } from '$lib/utils/country-time';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -367,16 +369,18 @@
 			toast.info(t('p4_no_data_available_to_export'));
 			return;
 		}
-		const headers = ['Date & Time', 'Rider Name', 'Phone Number', 'Method', 'Reference / TrxID', 'Requested Amount (৳)', 'Received Amount (৳)', 'Status', 'Admin Note', 'Confirmed By'];
+		const cc = country.current?.currency_code || 'BDT';
+		const factor = country.current?.config?.minor_units_per_major ?? 100;
+		const headers = ['Date & Time', 'Rider Name', 'Phone Number', 'Method', 'Reference / TrxID', `Requested Amount (${cc})`, `Received Amount (${cc})`, 'Status', 'Admin Note', 'Confirmed By'];
 
 		const rows = items.map((d) => [
-			new Date(d.created_at).toLocaleString(isBn ? 'bn-BD' : 'en-US'),
+			formatDateTimeInCountryTz(d.created_at),
 			`"${(d.driver_name || 'Rider').replace(/"/g, '""')}"`,
 			`"${d.driver_phone || ''}"`,
 			d.method.toUpperCase(),
 			`"${d.reference || ''}"`,
-			(d.amount / 100).toFixed(2),
-			d.received_amount ? (d.received_amount / 100).toFixed(2) : '',
+			(d.amount / factor).toFixed(2),
+			d.received_amount ? (d.received_amount / factor).toFixed(2) : '',
 			d.status,
 			`"${(d.admin_note || '').replace(/"/g, '""')}"`,
 			`"${(d.confirmed_by_name || '').replace(/"/g, '""')}"`
@@ -1220,7 +1224,7 @@
 							onclick={() => (manualAmountTaka = amt.toString())}
 							class="px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 text-[11px] cursor-pointer"
 						>
-							৳{amt.toLocaleString()}
+							{i18n.formatPrice(amt)}
 						</button>
 					{/each}
 				</div>

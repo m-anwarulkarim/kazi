@@ -409,7 +409,7 @@ func (s *logisticsService) ReverseGeocode(ctx context.Context, lat, lng float64,
 	return result, nil
 }
 
-func (s *logisticsService) GeocodeSearch(ctx context.Context, query string, biasLat, biasLng *float64, lang string) ([]GeocodeLocation, error) {
+func (s *logisticsService) GeocodeSearch(ctx context.Context, query string, biasLat, biasLng *float64, lang, countryCode string) ([]GeocodeLocation, error) {
 	trimmed := strings.TrimSpace(query)
 	if len(trimmed) < 2 {
 		return []GeocodeLocation{}, nil
@@ -419,10 +419,12 @@ func (s *logisticsService) GeocodeSearch(ctx context.Context, query string, bias
 	normalized := normalizeGeocodeQuery(trimmed)
 	propPrefix, propRest, propUseComma := extractLeadingPropertyNumber(trimmed)
 
-	// Caller location biases results (country-agnostic "near me" ranking) instead of being
-	// baked into the cache key — the same place name should resolve the same way for everyone
-	// searching from roughly the same area, so round to ~1 degree for a shared cache bucket.
-	cacheKey := fmt.Sprintf("geocode:search:v2:%s:%s", url.QueryEscape(strings.ToLower(normalized)), url.QueryEscape(acceptLang))
+	cc := strings.ToLower(strings.TrimSpace(countryCode))
+	if len(cc) != 2 || cc == "al" {
+		cc = ""
+	}
+	// Caller location & country bias results cleanly; include country in cache key.
+	cacheKey := fmt.Sprintf("geocode:search:v3:%s:%s:%s", cc, url.QueryEscape(strings.ToLower(normalized)), url.QueryEscape(acceptLang))
 	if biasLat != nil && biasLng != nil {
 		cacheKey = fmt.Sprintf("%s:%.0f:%.0f", cacheKey, *biasLat, *biasLng)
 	}
@@ -438,8 +440,9 @@ func (s *logisticsService) GeocodeSearch(ctx context.Context, query string, bias
 	fetchNominatim := func(q string) []GeocodeLocation {
 		searchURL := fmt.Sprintf("https://nominatim.openstreetmap.org/search?format=jsonv2&q=%s&limit=6&addressdetails=1",
 			url.QueryEscape(q))
-		// Soft proximity bias (not a country filter): bounded=0 means Nominatim prefers results
-		// near the caller's location but still returns real matches anywhere else on Earth.
+		if cc != "" {
+			searchURL += fmt.Sprintf("&countrycodes=%s", url.QueryEscape(cc))
+		}
 		if biasLat != nil && biasLng != nil {
 			searchURL += fmt.Sprintf("&viewbox=%f,%f,%f,%f&bounded=0",
 				*biasLng-5, *biasLat+5, *biasLng+5, *biasLat-5)

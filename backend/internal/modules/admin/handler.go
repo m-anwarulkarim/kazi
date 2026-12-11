@@ -139,6 +139,7 @@ func (h *AdminHandler) RegisterRoutes(r chi.Router, authMiddleware func(http.Han
 		r.With(h.requirePerm("security.delete")).Post("/bots/clear", h.ClearBotLogs)
 
 		r.With(h.requirePerm("riders.view")).Get("/fleet/drivers", h.GetLiveDrivers)
+		r.With(h.requirePerm("riders.create")).Post("/fleet/drivers", h.CreateDriver)
 		r.With(h.requirePerm("riders.view")).Get("/fleet/drivers/{id}", h.GetDriverByID)
 		r.With(h.requirePerm("riders.edit")).Put("/fleet/drivers/{id}", h.UpdateDriver)
 		r.With(h.requirePerm("riders.edit")).Patch("/fleet/drivers/{id}", h.UpdateDriver)

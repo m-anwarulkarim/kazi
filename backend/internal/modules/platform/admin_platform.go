@@ -171,9 +171,9 @@ func (h *Handler) RegisterAdminRoutes(r chi.Router, authMw func(http.Handler) ht
 		// Phase 4: Admin Dispatch Control Center (Orders + Rides + Parcels + Manual Booking)
 		p.Get("/bookings", h.GetAdminBookings)
 		p.Get("/archive", h.ListArchived)
-		p.Post("/archive", h.ArchiveRecord)
-		p.Delete("/archive", h.DeleteArchived)
-		p.Post("/unarchive", h.UnarchiveRecord)
+		p.With(middleware.RequireAdminPermission(h.db, h.rdb, "orders.delete")).Post("/archive", h.ArchiveRecord)
+		p.With(middleware.RequireAdminPermission(h.db, h.rdb, "orders.delete")).Delete("/archive", h.DeleteArchived)
+		p.With(middleware.RequireAdminPermission(h.db, h.rdb, "orders.edit")).Post("/unarchive", h.UnarchiveRecord)
 		p.Put("/coupons/{id}/active", h.SetCouponActive)
 		p.Get("/bookings/{kind}/{id}", h.GetAdminBookingDetail)
 		p.Put("/bookings/{kind}/{id}/field", h.UpdateAdminBookingField)
@@ -230,7 +230,7 @@ func (h *Handler) RegisterAdminRoutes(r chi.Router, authMw func(http.Handler) ht
 		p.Delete("/verticals/offers/{id}", h.AdminDeleteVerticalOffer)
 		p.Get("/verticals/bookings", h.AdminListVerticalBookings)
 		p.Put("/verticals/bookings/{id}", h.AdminUpdateVerticalBooking)
-		p.Put("/verticals/bookings/{id}/status", h.AdminUpdateVerticalBookingStatus)
+		p.With(middleware.RequireAdminPermission(h.db, h.rdb, "orders.edit")).Put("/verticals/bookings/{id}/status", h.AdminUpdateVerticalBookingStatus)
 		p.Put("/verticals/bookings/{id}/prescription", h.AdminSaveTelehealthPrescription)
 
 		// KYC Verification Vault Review

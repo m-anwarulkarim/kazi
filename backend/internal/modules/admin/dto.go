@@ -744,9 +744,15 @@ type AdminStoreItem struct {
 	Postcode          *string         `json:"postcode,omitempty"`
 	Latitude          *float64        `json:"latitude,omitempty"`
 	Longitude         *float64        `json:"longitude,omitempty"`
-	CityID            *uuid.UUID      `json:"city_id,omitempty"`
-	ZoneID            *uuid.UUID      `json:"zone_id,omitempty"`
-	CommissionRate    float64         `json:"commission_rate"`
+	CityID               *uuid.UUID      `json:"city_id,omitempty"`
+	ZoneID               *uuid.UUID      `json:"zone_id,omitempty"`
+	CountryID            *uuid.UUID      `json:"country_id,omitempty"`
+	CommissionRate       float64         `json:"commission_rate"`
+	FreeDeliveryRadius   float64         `json:"free_delivery_radius"`
+	FreeDeliveryMinOrder int64           `json:"free_delivery_min_order"`
+	ExtraPerMileCharge   int64           `json:"extra_per_mile_charge"`
+	MaxDeliveryRadius    *float64        `json:"max_delivery_radius,omitempty"`
+	BankAccount          models.JSON     `json:"bank_account,omitempty"`
 	IsVerified        bool            `json:"is_verified"`
 	IsFeatured        bool            `json:"is_featured"`
 	IsBusy            bool            `json:"is_busy"`
@@ -776,12 +782,16 @@ type AdminStoreItem struct {
 }
 
 type AdminStoreFormInput struct {
-	BusinessName      string      `json:"business_name" validate:"required,min=2,max=200"`
-	BusinessType      string      `json:"business_type" validate:"required,oneof=restaurant grocery pharmacy fashion electronics retail cloud_kitchen dark_store"`
+	BusinessName         string                 `json:"business_name" validate:"required,min=2,max=200"`
+	BusinessType         string                 `json:"business_type" validate:"required,min=2,max=64"`
+	CountryID         *uuid.UUID  `json:"country_id,omitempty"`
 	Description       string      `json:"description"`
 	Phone             string      `json:"phone"`
 	Email             string      `json:"email"`
 	OwnerName         string      `json:"owner_name"`
+	OwnerEmail        string      `json:"owner_email,omitempty"`
+	OwnerPhone        string      `json:"owner_phone,omitempty"`
+	OwnerPassword     string      `json:"owner_password,omitempty"`
 	TaxID             string      `json:"tax_id"`
 	VATRateOverride   *float64    `json:"vat_rate_override,omitempty"`
 	FullAddress       string      `json:"full_address"`
@@ -807,8 +817,13 @@ type AdminStoreFormInput struct {
 	DrugLicenseNumber string   `json:"drug_license_number"`
 	BusinessModels    []string `json:"business_models,omitempty"`
 	Landmark          string   `json:"landmark"`
-	CODEnabled        *bool    `json:"cod_enabled,omitempty"`
-	CODStatus         string   `json:"cod_status,omitempty" validate:"omitempty,oneof=disabled pending_approval approved rejected"`
+	CODEnabled           *bool                  `json:"cod_enabled,omitempty"`
+	CODStatus            string                 `json:"cod_status,omitempty" validate:"omitempty,oneof=disabled pending_approval approved rejected"`
+	FreeDeliveryRadius   *float64               `json:"free_delivery_radius,omitempty"`
+	FreeDeliveryMinOrder *int64                 `json:"free_delivery_min_order,omitempty"`
+	ExtraPerMileCharge   *int64                 `json:"extra_per_mile_charge,omitempty"`
+	MaxDeliveryRadius    *float64               `json:"max_delivery_radius,omitempty"`
+	BankAccount          map[string]interface{} `json:"bank_account,omitempty"`
 }
 
 type AdminStoreZoneInput struct {
@@ -928,38 +943,88 @@ type LiveDriverItem struct {
 }
 
 type AdminUpdateDriverInput struct {
-	FullName       *string                `json:"full_name,omitempty"`
-	Phone          *string                `json:"phone,omitempty"`
-	Email          *string                `json:"email,omitempty"`
-	Address        *string                `json:"address,omitempty"`
-	Postcode       *string                `json:"postcode,omitempty"`
-	CityName       *string                `json:"city_name,omitempty"`
-	Landmark       *string                `json:"landmark,omitempty"`
-	CountryCode    *string                `json:"country_code,omitempty"`
-	CityID         *string                `json:"city_id,omitempty"`
-	ZoneID         *string                `json:"zone_id,omitempty"`
-	BaseLat        *float64               `json:"base_lat,omitempty"`
-	BaseLng        *float64               `json:"base_lng,omitempty"`
-	BaseRadiusM    *int                   `json:"base_radius_m,omitempty"`
-	BaseZoneName   *string                `json:"base_zone_name,omitempty"`
-	VehicleType    *string                `json:"vehicle_type,omitempty"`
-	VehicleNumber  *string                `json:"vehicle_number,omitempty"`
-	VehicleBrand   *string                `json:"vehicle_brand,omitempty"`
-	VehicleModel   *string                `json:"vehicle_model,omitempty"`
-	VehicleColor   *string                `json:"vehicle_color,omitempty"`
-	LicenseNumber  *string                `json:"license_number,omitempty"`
-	LicenseExpiry  *string                `json:"license_expiry,omitempty"`
-	NIDNumber      *string                `json:"nid_number,omitempty"`
-	NIDVerified    *bool                  `json:"nid_verified,omitempty"`
-	EmergencyName  *string                `json:"emergency_name,omitempty"`
-	EmergencyPhone *string                `json:"emergency_phone,omitempty"`
-	BankAccount    map[string]interface{} `json:"bank_account,omitempty"`
-	Status         *string                `json:"status,omitempty"`
-	IsVerified     *bool                  `json:"is_verified,omitempty"`
-	FleetType      *string                `json:"fleet_type,omitempty"`
-	MerchantID     *string                `json:"merchant_id,omitempty"`
-	MaxWeightKg    *float64               `json:"max_weight_kg,omitempty"`
-	HomeZoneID     *string                `json:"home_zone_id,omitempty"`
+	FullName            *string                `json:"full_name,omitempty"`
+	Phone               *string                `json:"phone,omitempty"`
+	Email               *string                `json:"email,omitempty"`
+	AvatarURL           *string                `json:"avatar_url,omitempty"`
+	Address             *string                `json:"address,omitempty"`
+	Postcode            *string                `json:"postcode,omitempty"`
+	CityName            *string                `json:"city_name,omitempty"`
+	Landmark            *string                `json:"landmark,omitempty"`
+	CountryID           *string                `json:"country_id,omitempty"`
+	CountryCode         *string                `json:"country_code,omitempty"`
+	CityID              *string                `json:"city_id,omitempty"`
+	ZoneID              *string                `json:"zone_id,omitempty"`
+	BaseLat             *float64               `json:"base_lat,omitempty"`
+	BaseLng             *float64               `json:"base_lng,omitempty"`
+	BaseRadiusM         *int                   `json:"base_radius_m,omitempty"`
+	BaseZoneName        *string                `json:"base_zone_name,omitempty"`
+	LocationMode        *string                `json:"location_mode,omitempty"`
+	MaxConcurrentOrders *int                   `json:"max_concurrent_orders,omitempty"`
+	VehicleType         *string                `json:"vehicle_type,omitempty"`
+	VehicleNumber       *string                `json:"vehicle_number,omitempty"`
+	VehicleBrand        *string                `json:"vehicle_brand,omitempty"`
+	VehicleModel        *string                `json:"vehicle_model,omitempty"`
+	VehicleColor        *string                `json:"vehicle_color,omitempty"`
+	LicenseNumber       *string                `json:"license_number,omitempty"`
+	LicenseExpiry       *string                `json:"license_expiry,omitempty"`
+	NIDNumber           *string                `json:"nid_number,omitempty"`
+	NIDVerified         *bool                  `json:"nid_verified,omitempty"`
+	EmergencyName       *string                `json:"emergency_name,omitempty"`
+	EmergencyPhone      *string                `json:"emergency_phone,omitempty"`
+	SOSContactName      *string                `json:"sos_contact_name,omitempty"`
+	SOSContactPhone     *string                `json:"sos_contact_phone,omitempty"`
+	BankAccount         map[string]interface{} `json:"bank_account,omitempty"`
+	Documents           map[string]interface{} `json:"documents,omitempty"`
+	Status              *string                `json:"status,omitempty"`
+	IsVerified          *bool                  `json:"is_verified,omitempty"`
+	FleetType           *string                `json:"fleet_type,omitempty"`
+	MerchantID          *string                `json:"merchant_id,omitempty"`
+	MaxWeightKg         *float64               `json:"max_weight_kg,omitempty"`
+	HomeZoneID          *string                `json:"home_zone_id,omitempty"`
+}
+
+type AdminCreateDriverInput struct {
+	FullName        string                 `json:"full_name" validate:"required,min=2,max=100"`
+	Phone           string                 `json:"phone" validate:"required"`
+	Email           string                 `json:"email"`
+	Password        string                 `json:"password"`
+	AvatarURL       string                 `json:"avatar_url"`
+	CountryID       string                 `json:"country_id"`
+	CountryCode     string                 `json:"country_code"`
+	CityID          string                 `json:"city_id"`
+	CityName        string                 `json:"city_name"`
+	Address         string                 `json:"address"`
+	Landmark        string                 `json:"landmark"`
+	Postcode        string                 `json:"postcode"`
+	ZoneID          string                 `json:"zone_id"`
+	HomeZoneID      string                 `json:"home_zone_id"`
+	BaseLat         *float64               `json:"base_lat,omitempty"`
+	BaseLng         *float64               `json:"base_lng,omitempty"`
+	BaseRadiusM     *int                   `json:"base_radius_m,omitempty"`
+	FleetType       string                 `json:"fleet_type"`
+	MerchantID      string                 `json:"merchant_id"`
+	MaxWeightKg     *float64               `json:"max_weight_kg,omitempty"`
+	VehicleType     string                 `json:"vehicle_type" validate:"required"`
+	VehicleNumber   string                 `json:"vehicle_number"`
+	VehicleBrand    string                 `json:"vehicle_brand"`
+	VehicleModel    string                 `json:"vehicle_model"`
+	VehicleColor    string                 `json:"vehicle_color"`
+	LicenseNumber   string                 `json:"license_number"`
+	LicenseExpiry   string                 `json:"license_expiry"`
+	NIDNumber       string                 `json:"nid_number"`
+	NIDVerified     bool                   `json:"nid_verified"`
+	SOSContactName  string                 `json:"sos_contact_name"`
+	SOSContactPhone string                 `json:"sos_contact_phone"`
+	BankAccount     map[string]interface{} `json:"bank_account,omitempty"`
+	Documents       map[string]interface{} `json:"documents,omitempty"`
+	Status          string                 `json:"status"`
+	IsVerified      *bool                  `json:"is_verified,omitempty"`
+}
+
+type AdminCreateDriverResult struct {
+	Driver            *models.Driver `json:"driver"`
+	TemporaryPassword string         `json:"temporary_password,omitempty"`
 }
 
 // ── Leaderboard ─────────────────────────────────────────────────────

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount, onDestroy } from 'svelte';
 	import { api } from '$lib/api';
+	import { country } from '$lib/stores/country.svelte';
 	import { i18n, t} from '$lib/i18n/index.svelte.js';
 	import LeafletMap, { type MapMarker, type MapPolygon } from '$lib/components/map/leaflet-map.svelte';
 	import {
@@ -708,7 +709,10 @@
 					</div>
 				{/if}
 				<LeafletMap
-					center={[23.7771, 90.3994]}
+					center={[
+						Number((country.current as { default_lat?: number } | null)?.default_lat) || 23.7771,
+						Number((country.current as { default_lng?: number } | null)?.default_lng) || 90.3994
+					]}
 					zoom={12}
 					live={true}
 					markers={mapMarkers}

@@ -539,19 +539,19 @@ func (h *Handler) AdminReviewKYC(w http.ResponseWriter, r *http.Request) {
 		}
 		h.writeAudit(r, "review_kyc_merchant", "merchant_onboarding_applications", id.String(), req)
 	case "rider":
-		appStatus := "approved"
-		if target == "rejected" {
-			appStatus = "rejected"
+		if target == "verified" {
+			response.Error(w, http.StatusBadRequest, "Rider onboarding approval must be completed via POST /api/v1/logistics/onboarding/review so the live driver profile and roles are provisioned")
+			return
 		}
 		res := h.db.WithContext(r.Context()).Exec(`
 			UPDATE driver_onboarding_applications
-			SET status = ?,
+			SET status = 'rejected',
 			    reviewed_by = ?,
-			    rejection_reason = CASE WHEN ? = 'rejected' THEN ? ELSE NULL END,
+			    rejection_reason = ?,
 			    reviewed_at = now(),
 			    updated_at = now()
 			WHERE id = ?`,
-			appStatus, adminID, appStatus, reason, id,
+			adminID, reason, id,
 		)
 		if res.Error != nil || res.RowsAffected == 0 {
 			response.Error(w, http.StatusNotFound, "Rider KYC application not found")

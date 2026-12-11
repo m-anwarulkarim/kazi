@@ -2,6 +2,7 @@
 	import { tick } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import { Pencil, Check, X, Loader2 } from 'lucide-svelte';
+	import AddressSearch, { type AddressSuggestion } from './address-search.svelte';
 
 	interface SelectOption {
 		value: string;
@@ -17,16 +18,20 @@
 		mono = false,
 		disabled = false,
 		editMode = false,
+		countryCode = '',
+		onSelectPlace,
 		onSave
 	}: {
 		label: string;
 		value?: string | number | null;
-		type?: 'text' | 'email' | 'tel' | 'select' | 'textarea' | 'number' | 'date';
+		type?: 'text' | 'email' | 'tel' | 'select' | 'textarea' | 'number' | 'date' | 'address';
 		options?: SelectOption[];
 		placeholder?: string;
 		mono?: boolean;
 		disabled?: boolean;
 		editMode?: boolean;
+		countryCode?: string;
+		onSelectPlace?: (place: AddressSuggestion) => Promise<void>;
 		onSave: (nextValue: string) => Promise<void>;
 	} = $props();
 
@@ -98,6 +103,28 @@
 		}
 	}
 
+	async function handleAddressPick(place: AddressSuggestion) {
+		draft = place.display_name;
+		if (onSelectPlace) {
+			saving = true;
+			try {
+				await onSelectPlace(place);
+				editing = false;
+			} catch (err: unknown) {
+				draft = normalizedValue();
+				const msg =
+					err && typeof err === 'object' && 'message' in err && typeof (err as any).message === 'string'
+						? (err as any).message
+						: `Failed to update ${label}`;
+				toast.error(msg);
+			} finally {
+				saving = false;
+			}
+		} else {
+			void commitSave();
+		}
+	}
+
 	function handleKeydown(e: KeyboardEvent) {
 		if (e.key === 'Escape') {
 			e.preventDefault();
@@ -119,7 +146,7 @@
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <div
-	class="group rounded-xl border px-3.5 py-2.5 transition-colors {editMode && !disabled && !editing
+	class="group min-w-0 w-full rounded-xl border px-3.5 py-2.5 transition-colors {editMode && !disabled && !editing
 		? 'border-dashed border-[#5B4DFF]/55 bg-indigo-50/35 dark:bg-indigo-950/20 hover:border-[#5B4DFF] hover:bg-white dark:hover:bg-slate-900 cursor-pointer'
 		: 'border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60'} {!disabled && !editing && !editMode
 		? 'hover:border-[#5B4DFF]/40 hover:bg-white dark:hover:bg-slate-900 cursor-text'
@@ -153,14 +180,14 @@
 	</div>
 
 	{#if editing}
-		<div class="flex items-start gap-1.5">
+		<div class="w-full min-w-0 space-y-1.5">
 			{#if type === 'select'}
 				<select
 					bind:this={inputEl}
 					bind:value={draft}
 					disabled={saving}
 					onkeydown={handleKeydown}
-					class="flex-1 h-8.5 px-2.5 rounded-lg border border-[#5B4DFF] bg-white dark:bg-slate-950 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/25"
+					class="w-full min-w-0 h-8.5 px-2.5 rounded-lg border border-[#5B4DFF] bg-white dark:bg-slate-950 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/25"
 				>
 					{#each options as opt (opt.value)}
 						<option value={opt.value}>{opt.label}</option>
@@ -174,8 +201,21 @@
 					rows={2}
 					{placeholder}
 					onkeydown={handleKeydown}
-					class="flex-1 px-2.5 py-1.5 rounded-lg border border-[#5B4DFF] bg-white dark:bg-slate-950 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/25"
+					class="w-full min-w-0 px-2.5 py-1.5 rounded-lg border border-[#5B4DFF] bg-white dark:bg-slate-950 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/25"
 				></textarea>
+			{:else if type === 'address'}
+				<div class="flex-1 min-w-0">
+					<AddressSearch
+						bind:value={draft}
+						{countryCode}
+						{placeholder}
+						disabled={saving}
+						autofocus
+						onkeydown={handleKeydown}
+						onselect={handleAddressPick}
+						inputClass="w-full h-8.5 pl-8 pr-8 rounded-lg border border-[#5B4DFF] bg-white dark:bg-slate-950 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/25"
+					/>
+				</div>
 			{:else if type === 'number'}
 				<input
 					bind:this={inputEl}
@@ -185,7 +225,7 @@
 					disabled={saving}
 					{placeholder}
 					onkeydown={handleKeydown}
-					class="flex-1 h-8.5 px-2.5 rounded-lg border border-[#5B4DFF] bg-white dark:bg-slate-950 text-xs font-semibold font-mono text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/25"
+					class="w-full min-w-0 h-8.5 px-2.5 rounded-lg border border-[#5B4DFF] bg-white dark:bg-slate-950 text-xs font-semibold font-mono text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/25"
 				/>
 			{:else}
 				<input
@@ -195,41 +235,49 @@
 					disabled={saving}
 					{placeholder}
 					onkeydown={handleKeydown}
-					class="flex-1 h-8.5 px-2.5 rounded-lg border border-[#5B4DFF] bg-white dark:bg-slate-950 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/25 {mono
+					class="w-full min-w-0 h-8.5 px-2.5 rounded-lg border border-[#5B4DFF] bg-white dark:bg-slate-950 text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]/25 {mono
 						? 'font-mono'
 						: ''}"
 				/>
 			{/if}
 
-			<button
-				type="button"
-				onclick={() => void commitSave()}
-				disabled={saving}
-				title="Save (Enter)"
-				aria-label="Save {label}"
-				class="h-8.5 w-8.5 shrink-0 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white flex items-center justify-center cursor-pointer disabled:opacity-60 transition-colors"
-			>
-				{#if saving}
-					<Loader2 class="w-3.5 h-3.5 animate-spin" />
-				{:else}
-					<Check class="w-3.5 h-3.5" />
-				{/if}
-			</button>
-
-			<button
-				type="button"
-				onclick={cancelEdit}
-				disabled={saving}
-				title="Cancel (Esc)"
-				aria-label="Cancel editing {label}"
-				class="h-8.5 w-8.5 shrink-0 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-500 hover:text-slate-900 flex items-center justify-center cursor-pointer disabled:opacity-60 transition-colors"
-			>
-				<X class="w-3.5 h-3.5" />
-			</button>
+			<div class="flex items-center justify-between gap-2 pt-0.5">
+				<span class="text-[10px] text-slate-400 dark:text-slate-500 hidden sm:inline">
+					{type === 'textarea' ? 'Ctrl+Enter to save · Esc' : 'Enter to save · Esc'}
+				</span>
+				<div class="flex items-center gap-1.5 ml-auto">
+					<button
+						type="button"
+						onclick={cancelEdit}
+						disabled={saving}
+						title="Cancel (Esc)"
+						aria-label="Cancel editing {label}"
+						class="h-7 px-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 hover:text-slate-900 text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-60 transition-colors"
+					>
+						<X class="w-3 h-3" />
+						<span>Cancel</span>
+					</button>
+					<button
+						type="button"
+						onclick={() => void commitSave()}
+						disabled={saving}
+						title="Save (Enter)"
+						aria-label="Save {label}"
+						class="h-7 px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer disabled:opacity-60 transition-colors"
+					>
+						{#if saving}
+							<Loader2 class="w-3 h-3 animate-spin" />
+						{:else}
+							<Check class="w-3 h-3" />
+						{/if}
+						<span>Save</span>
+					</button>
+				</div>
+			</div>
 		</div>
 	{:else}
 		<div
-			class="text-sm font-bold text-slate-900 dark:text-white break-words {mono ? 'font-mono text-xs' : ''} {displayValue === '—'
+			class="text-sm font-bold text-slate-900 dark:text-white break-words min-w-0 {mono ? 'font-mono text-xs' : ''} {displayValue === '—'
 				? 'text-slate-400 font-normal'
 				: ''}"
 		>

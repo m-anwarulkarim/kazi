@@ -756,6 +756,13 @@ func (h *Handler) AdminUpdateVerticalBookingStatus(w http.ResponseWriter, r *htt
 	}
 
 	if target == "cancelled" {
+		var curStatus string
+		if qErr := h.db.WithContext(r.Context()).Raw(`SELECT status FROM service_bookings WHERE id = ?`, id).Scan(&curStatus).Error; qErr == nil {
+			if strings.EqualFold(curStatus, "completed") || strings.EqualFold(curStatus, "cancelled") {
+				response.Error(w, http.StatusConflict, "Completed or cancelled service bookings cannot be modified")
+				return
+			}
+		}
 		if err := h.db.WithContext(r.Context()).Transaction(func(tx *gorm.DB) error {
 			return h.cancelVerticalBookingTx(tx, id, adminID, true, req.CancelReason)
 		}); err != nil {
@@ -776,6 +783,18 @@ func (h *Handler) AdminUpdateVerticalBookingStatus(w http.ResponseWriter, r *htt
 		}
 		if err := tx.Raw(`SELECT id, status, domain_record_id, domain_table FROM service_bookings WHERE id = ? FOR UPDATE`, id).Scan(&sb).Error; err != nil || sb.ID == uuid.Nil {
 			return fmt.Errorf("booking not found")
+		}
+		cur := strings.ToLower(strings.TrimSpace(sb.Status))
+		if cur == "cancelled" || cur == "completed" {
+			return fmt.Errorf("completed or cancelled service bookings cannot be modified")
+		}
+		allowed := map[string]map[string]bool{
+			"pending":     {"confirmed": true, "in_progress": true, "completed": true},
+			"confirmed":   {"in_progress": true, "completed": true},
+			"in_progress": {"completed": true},
+		}
+		if nextMap, ok := allowed[cur]; ok && !nextMap[target] {
+			return fmt.Errorf("cannot transition service booking from %s to %s", cur, target)
 		}
 		if strings.EqualFold(sb.Status, "cancelled") {
 			return fmt.Errorf("à¦¬à¦¾à¦¤à¦¿à¦² à¦¹à§Ÿà§‡ à¦¯à¦¾à¦“à§Ÿà¦¾ à¦¬à§à¦•à¦¿à¦‚à§Ÿà§‡à¦° à¦¸à§à¦Ÿà§à¦¯à¦¾à¦Ÿà¦¾à¦¸ à¦†à¦° à¦ªà¦°à¦¿à¦¬à¦°à§à¦¤à¦¨ à¦•à¦°à¦¾ à¦¯à¦¾à¦¬à§‡ à¦¨à¦¾")

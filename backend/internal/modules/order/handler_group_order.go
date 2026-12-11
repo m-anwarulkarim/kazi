@@ -406,14 +406,14 @@ func (h *GroupOrderHandler) RegisterAdminRoutes(r chi.Router, authMiddleware fun
 		sub.Get("/stats", h.AdminGroupStats)
 		sub.Get("/export", h.AdminExport)
 		sub.Get("/{id}/timeline", h.AdminTimeline)
-		sub.Post("/{id}/unlock", h.AdminUnlock)
+		sub.Post("/{id}/unlock", middleware.RequireAdminPermission(h.service.GetDB(), nil, "orders.edit")(http.HandlerFunc(h.AdminUnlock)).ServeHTTP)
 		sub.Post("/{id}/remind", h.AdminRemind)
 		sub.Get("/{id}", h.AdminGetGroupOrder)
 		sub.Put("/{id}", h.AdminUpdateGroupOrder)
 		sub.Get("/{id}/cancel-preview", h.AdminCancelPreview)
-		sub.Post("/{id}/cancel", h.AdminCancelGroupOrder)
-		sub.With(middleware.RequireRole("super_admin")).Delete("/{id}", h.AdminDeleteGroupOrder)
-		sub.With(middleware.RequireRole("super_admin")).Post("/{id}/restore", h.AdminRestoreGroupOrder)
+		sub.Post("/{id}/cancel", middleware.RequireAdminPermission(h.service.GetDB(), nil, "orders.edit")(http.HandlerFunc(h.AdminCancelGroupOrder)).ServeHTTP)
+		sub.With(middleware.RequireAdminPermission(h.service.GetDB(), nil, "orders.delete")).Delete("/{id}", h.AdminDeleteGroupOrder)
+		sub.With(middleware.RequireAdminPermission(h.service.GetDB(), nil, "orders.edit")).Post("/{id}/restore", h.AdminRestoreGroupOrder)
 	})
 }
 
@@ -425,12 +425,19 @@ func (h *GroupOrderHandler) AdminDeleteGroupOrder(w http.ResponseWriter, r *http
 	}
 	var body struct {
 		Reason string `json:"reason"`
+		Force  bool   `json:"force"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&body); err != nil {
 		response.Error(w, http.StatusBadRequest, "a delete reason is required")
 		return
 	}
-	if err := h.service.AdminDeleteGroupOrder(r.Context(), id, middleware.GetUserID(r), body.Reason); err != nil {
+	force := body.Force || r.URL.Query().Get("force") == "true"
+	actorID := middleware.GetUserID(r)
+	if force {
+		// Cancel active group order first if needed so AdminDeleteGroupOrder succeeds cleanly
+		_, _ = h.service.AdminCancelGroupOrder(r.Context(), id, actorID, body.Reason)
+	}
+	if err := h.service.AdminDeleteGroupOrder(r.Context(), id, actorID, body.Reason); err != nil {
 		response.Error(w, http.StatusBadRequest, err.Error())
 		return
 	}

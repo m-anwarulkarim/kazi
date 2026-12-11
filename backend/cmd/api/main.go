@@ -425,6 +425,8 @@ func main() {
 		platformHandler.RegisterUberVerticalRoutes(api, authMiddleware)
 		platformHandler.RegisterCategoryDrilldownRoutes(api)
 		countrycfg.NewHandler(db).Register(api)
+		api.Get("/geo/geocode", logisticsHandler.GeocodeSearch)
+		api.Get("/geo/reverse", logisticsHandler.ReverseGeocode)
 		blogHandler.RegisterPublicRoutes(api)
 		logisticsHandler.RegisterKidsRideRoutes(api, authMiddleware)
 		calling.NewHandler(db, pushSender, s3Client).RegisterRoutes(api, authMiddleware, optionalAuthMiddleware)

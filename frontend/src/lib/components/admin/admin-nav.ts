@@ -229,7 +229,7 @@ export function getAdminMainNavItems(counts?: AdminBadgeCounts | number): AdminN
 					icon: Layers
 				},
 				{
-					title: t('ui_services'),
+					title: 'Homepage Service Cards',
 					href: '/admin/services',
 					icon: LayoutGrid,
 					badge: t('new'),

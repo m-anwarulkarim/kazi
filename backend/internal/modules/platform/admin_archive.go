@@ -45,6 +45,7 @@ type archiveRequest struct {
 	EntityType string `json:"entity_type"`
 	ID         string `json:"id"`
 	Reason     string `json:"reason"`
+	Force      bool   `json:"force"`
 }
 
 func archiveFail(w http.ResponseWriter, status int, code, en, _ string) {
@@ -85,6 +86,26 @@ func (h *Handler) ArchiveRecord(w http.ResponseWriter, r *http.Request) {
 		reason = reason[:300]
 	}
 	actor := middleware.GetUserID(r)
+	force := req.Force || strings.EqualFold(strings.TrimSpace(r.URL.Query().Get("force")), "true")
+
+	if force && (req.EntityType == "order" || req.EntityType == "ride" || req.EntityType == "parcel" || req.EntityType == "service") {
+		if err := h.forceArchiveBooking(r, req.EntityType, t, id, actor, reason); err != nil {
+			if strings.Contains(err.Error(), "not found") {
+				archiveFail(w, http.StatusNotFound, "not_found", "Record not found", "")
+				return
+			}
+			if strings.Contains(err.Error(), "already archived") {
+				archiveFail(w, http.StatusConflict, "already_archived", "Already archived", "")
+				return
+			}
+			log.Printf("[admin] force archive %s %s: %v", req.EntityType, id, err)
+			archiveFail(w, http.StatusInternalServerError, "archive_failed", "Could not force-archive this record", "")
+			return
+		}
+		h.archiveAudit(r, actor, "FORCE_ARCHIVE_"+strings.ToUpper(req.EntityType), id, reason)
+		response.Success(w, http.StatusOK, "Force-cancelled & archived", map[string]interface{}{"id": id, "archived": true, "forced": true})
+		return
+	}
 
 	res := h.db.WithContext(r.Context()).Exec(fmt.Sprintf(
 		`UPDATE %s SET archived_at = now(), archived_by = ?, archive_reason = ?%s
@@ -100,6 +121,166 @@ func (h *Handler) ArchiveRecord(w http.ResponseWriter, r *http.Request) {
 	}
 	h.archiveAudit(r, actor, "ARCHIVE_"+strings.ToUpper(req.EntityType), id, reason)
 	response.Success(w, http.StatusOK, "Archived", map[string]interface{}{"id": id, "archived": true})
+}
+
+// forceArchiveBooking safely cancels an active/in-progress booking, releases any assigned rider,
+// voids unsettled pending payment holds (without mutating settled finance journal entries), and archives it.
+func (h *Handler) forceArchiveBooking(r *http.Request, entityType string, t *archiveTarget, id, actor uuid.UUID, reason string) error {
+	cancelReason := "Archived/deleted by admin: " + reason
+	if len(cancelReason) > 250 {
+		cancelReason = cancelReason[:250]
+	}
+
+	var releasedDriverID uuid.UUID
+	err := h.db.WithContext(r.Context()).Transaction(func(tx *gorm.DB) error {
+		switch entityType {
+		case "order":
+			var row struct {
+				ID         uuid.UUID  `gorm:"column:id"`
+				Status     string     `gorm:"column:status"`
+				DriverID   *uuid.UUID `gorm:"column:driver_id"`
+				ArchivedAt *time.Time `gorm:"column:archived_at"`
+			}
+			if err := tx.Raw(`SELECT id, status, driver_id, archived_at FROM orders WHERE id = ? FOR UPDATE`, id).Scan(&row).Error; err != nil || row.ID == uuid.Nil {
+				return fmt.Errorf("record not found")
+			}
+			if row.ArchivedAt != nil {
+				return fmt.Errorf("already archived")
+			}
+			isTerminal := row.Status == "delivered" || row.Status == "completed" || row.Status == "cancelled" || row.Status == "refunded"
+			if !isTerminal && row.DriverID != nil && *row.DriverID != uuid.Nil {
+				releasedDriverID = *row.DriverID
+			}
+			if err := tx.Exec(`
+				UPDATE orders
+				SET status = CASE WHEN status NOT IN ('delivered','completed','cancelled','refunded') THEN 'cancelled' ELSE status END,
+				    cancel_reason = CASE WHEN status NOT IN ('delivered','completed','cancelled','refunded') THEN COALESCE(NULLIF(cancel_reason, ''), ?) ELSE cancel_reason END,
+				    cancelled_at = CASE WHEN status NOT IN ('delivered','completed','cancelled','refunded') THEN COALESCE(cancelled_at, now()) ELSE cancelled_at END,
+				    driver_id = CASE WHEN status NOT IN ('delivered','completed','cancelled','refunded') THEN NULL ELSE driver_id END,
+				    pre_assigned_driver_id = NULL,
+				    payment_status = CASE WHEN payment_status = 'pending' THEN 'cancelled' ELSE payment_status END,
+				    archived_at = now(),
+				    archived_by = ?,
+				    archive_reason = ?,
+				    updated_at = now()
+				WHERE id = ?`, cancelReason, actor, reason, id).Error; err != nil {
+				return err
+			}
+
+		case "ride":
+			var row struct {
+				ID         uuid.UUID  `gorm:"column:id"`
+				Status     string     `gorm:"column:status"`
+				DriverID   *uuid.UUID `gorm:"column:driver_id"`
+				ArchivedAt *time.Time `gorm:"column:archived_at"`
+			}
+			if err := tx.Raw(`SELECT id, status, driver_id, archived_at FROM ride_trips WHERE id = ? FOR UPDATE`, id).Scan(&row).Error; err != nil || row.ID == uuid.Nil {
+				return fmt.Errorf("record not found")
+			}
+			if row.ArchivedAt != nil {
+				return fmt.Errorf("already archived")
+			}
+			isTerminal := row.Status == "completed" || row.Status == "cancelled"
+			if !isTerminal && row.DriverID != nil && *row.DriverID != uuid.Nil {
+				releasedDriverID = *row.DriverID
+			}
+			if err := tx.Exec(`
+				UPDATE ride_trips
+				SET status = CASE WHEN status NOT IN ('completed','cancelled') THEN 'cancelled' ELSE status END,
+				    cancel_reason = CASE WHEN status NOT IN ('completed','cancelled') THEN COALESCE(NULLIF(cancel_reason, ''), ?) ELSE cancel_reason END,
+				    cancelled_at = CASE WHEN status NOT IN ('completed','cancelled') THEN COALESCE(cancelled_at, now()) ELSE cancelled_at END,
+				    driver_id = CASE WHEN status NOT IN ('completed','cancelled') THEN NULL ELSE driver_id END,
+				    archived_at = now(),
+				    archived_by = ?,
+				    archive_reason = ?,
+				    updated_at = now()
+				WHERE id = ?`, cancelReason, actor, reason, id).Error; err != nil {
+				return err
+			}
+
+		case "parcel":
+			var row struct {
+				ID         uuid.UUID  `gorm:"column:id"`
+				Status     string     `gorm:"column:status"`
+				DriverID   *uuid.UUID `gorm:"column:driver_id"`
+				ArchivedAt *time.Time `gorm:"column:archived_at"`
+			}
+			if err := tx.Raw(`SELECT id, status, driver_id, archived_at FROM parcel_orders WHERE id = ? FOR UPDATE`, id).Scan(&row).Error; err != nil || row.ID == uuid.Nil {
+				return fmt.Errorf("record not found")
+			}
+			if row.ArchivedAt != nil {
+				return fmt.Errorf("already archived")
+			}
+			isTerminal := row.Status == "delivered" || row.Status == "cancelled" || row.Status == "returned"
+			if !isTerminal && row.DriverID != nil && *row.DriverID != uuid.Nil {
+				releasedDriverID = *row.DriverID
+			}
+			if err := tx.Exec(`
+				UPDATE parcel_orders
+				SET status = CASE WHEN status NOT IN ('delivered','cancelled','returned') THEN 'cancelled' ELSE status END,
+				    driver_id = CASE WHEN status NOT IN ('delivered','cancelled','returned') THEN NULL ELSE driver_id END,
+				    archived_at = now(),
+				    archived_by = ?,
+				    archive_reason = ?,
+				    updated_at = now()
+				WHERE id = ?`, actor, reason, id).Error; err != nil {
+				return err
+			}
+
+		case "service":
+			var row struct {
+				ID         uuid.UUID  `gorm:"column:id"`
+				Status     string     `gorm:"column:status"`
+				ArchivedAt *time.Time `gorm:"column:archived_at"`
+			}
+			if err := tx.Raw(`SELECT id, status, archived_at FROM service_bookings WHERE id = ? FOR UPDATE`, id).Scan(&row).Error; err != nil || row.ID == uuid.Nil {
+				return fmt.Errorf("record not found")
+			}
+			if row.ArchivedAt != nil {
+				return fmt.Errorf("already archived")
+			}
+			if err := tx.Exec(`
+				UPDATE service_bookings
+				SET status = CASE WHEN status NOT IN ('completed','cancelled') THEN 'cancelled' ELSE status END,
+				    payment_status = CASE WHEN payment_status = 'pending' THEN 'cancelled' ELSE payment_status END,
+				    archived_at = now(),
+				    archived_by = ?,
+				    archive_reason = ?,
+				    updated_at = now()
+				WHERE id = ?`, actor, reason, id).Error; err != nil {
+				return err
+			}
+		}
+
+		// Release rider back to online if they have no other active jobs
+		if releasedDriverID != uuid.Nil {
+			var remaining int64
+			_ = tx.Raw(`
+				SELECT
+					(SELECT COUNT(*) FROM orders WHERE driver_id = ? AND deleted_at IS NULL AND archived_at IS NULL AND status NOT IN ('delivered','completed','cancelled','refunded')) +
+					(SELECT COUNT(*) FROM ride_trips WHERE driver_id = ? AND archived_at IS NULL AND status NOT IN ('completed','cancelled')) +
+					(SELECT COUNT(*) FROM parcel_orders WHERE driver_id = ? AND archived_at IS NULL AND status NOT IN ('delivered','cancelled','returned'))`,
+				releasedDriverID, releasedDriverID, releasedDriverID,
+			).Scan(&remaining).Error
+			if remaining == 0 {
+				_ = tx.Exec(`
+					UPDATE drivers
+					SET status = CASE WHEN status = 'busy' THEN 'online' ELSE status END,
+					    current_active_orders = 0,
+					    eta_free_at = NULL,
+					    updated_at = now()
+					WHERE id = ?`, releasedDriverID).Error
+			} else {
+				_ = tx.Exec(`
+					UPDATE drivers
+					SET current_active_orders = ?,
+					    updated_at = now()
+					WHERE id = ?`, remaining, releasedDriverID).Error
+			}
+		}
+		return nil
+	})
+	return err
 }
 
 // UnarchiveRecord brings an archived record back into the default lists.

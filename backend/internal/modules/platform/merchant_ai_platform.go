@@ -5,6 +5,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/middleware"
+	"github.com/kazi/delivery-platform/internal/modules/restaurant"
 	"github.com/kazi/delivery-platform/internal/shared/response"
 	"gorm.io/gorm"
 	"math"
@@ -21,13 +22,16 @@ func (h *Handler) RegisterMerchantRoutes(r chi.Router, authMw func(http.Handler)
 	r.Group(func(p chi.Router) {
 		p.Use(authMw)
 
-		// Merchant Retail Media Ads
-		p.Get("/my/ads", h.ListMerchantAds)
-		p.Get("/my/ads/{id}", h.GetMerchantAdDetails)
-		p.Post("/my/ads", h.CreateMerchantAd)
-		p.Put("/my/ads/{id}", h.UpdateMerchantAd)
-		p.Delete("/my/ads/{id}", h.DeleteMerchantAd)
-		p.Post("/my/ads/{id}/simulate-event", h.RecordMerchantAdEvent)
+		// Merchant Retail Media Ads (enforced by 'ads' feature flag)
+		p.Group(func(ads chi.Router) {
+			ads.Use(restaurant.RequireMerchantFeature(h.db, "ads"))
+			ads.Get("/my/ads", h.ListMerchantAds)
+			ads.Get("/my/ads/{id}", h.GetMerchantAdDetails)
+			ads.Post("/my/ads", h.CreateMerchantAd)
+			ads.Put("/my/ads/{id}", h.UpdateMerchantAd)
+			ads.Delete("/my/ads/{id}", h.DeleteMerchantAd)
+			ads.Post("/my/ads/{id}/simulate-event", h.RecordMerchantAdEvent)
+		})
 
 		// Phase 3: Merchant On-Demand Rider Booking & Order Rider Dispatch
 		p.Get("/my/delivery-config", h.MerchantDeliveryConfig)
@@ -48,11 +52,17 @@ func (h *Handler) RegisterMerchantRoutes(r chi.Router, authMw func(http.Handler)
 		h.RegisterPhase4MerchantSubscriptionRoutes(p)
 		h.RegisterPhase4MerchantAllergenRoutes(p)
 
-		// Phase 5: Shoppable Reels & Live Shopping Streams
-		h.RegisterPhase5MerchantReelsRoutes(p)
+		// Phase 5: Shoppable Reels & Live Shopping Streams (enforced by 'reels' feature flag)
+		p.Group(func(reels chi.Router) {
+			reels.Use(restaurant.RequireMerchantFeature(h.db, "reels"))
+			h.RegisterPhase5MerchantReelsRoutes(reels)
+		})
 
-		// Phase 6: AI Dynamic Pricing, Competitor Intelligence & Waste/Expiry Rescue
-		h.RegisterPhase6MerchantPricingRoutes(p)
+		// Phase 6: AI Dynamic Pricing, Competitor Intelligence & Waste/Expiry Rescue (enforced by 'pricing_ai' feature flag)
+		p.Group(func(pricing chi.Router) {
+			pricing.Use(restaurant.RequireMerchantFeature(h.db, "pricing_ai"))
+			h.RegisterPhase6MerchantPricingRoutes(pricing)
+		})
 
 		// Phase 8: Dark Store Telemetry & 3D/AR Product Models
 		h.RegisterPhase8MerchantRoutes(p)

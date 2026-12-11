@@ -36,6 +36,7 @@ type Merchant struct {
 	IsVerified            bool       `gorm:"default:false" json:"is_verified"`
 	IsFeatured            bool       `gorm:"default:false" json:"is_featured"`
 	IsBusy                bool       `gorm:"default:false" json:"is_busy"`
+	PausedUntil           *time.Time `gorm:"column:paused_until" json:"paused_until,omitempty"`
 	Status                string     `gorm:"size:20;default:'pending'" json:"status"`
 	RatingAvg             float64    `gorm:"type:numeric(3,2);default:0" json:"rating_avg"`
 	RatingCount           int        `gorm:"default:0" json:"rating_count"`

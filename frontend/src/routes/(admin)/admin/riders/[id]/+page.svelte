@@ -5,12 +5,14 @@
 	import { api, ApiError } from '$lib/api';
 	import { auth } from '$lib/stores/auth.svelte';
 	import { country } from '$lib/stores/country.svelte';
+	import { mediaUrl } from '$lib/utils/media-url';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { Switch } from '$lib/components/ui/switch/index.js';
 	import InlineEditableField from '$lib/components/shared/InlineEditableField.svelte';
 	import AddressMapPicker from '$lib/components/map/AddressMapPicker.svelte';
+	import ImageLightbox, { type LightboxItem } from '$lib/components/onboarding/ImageLightbox.svelte';
 	import DeleteRiderModal from '../../fleet/live-map/_components/DeleteRiderModal.svelte';
 	import { toast } from 'svelte-sonner';
 	import {
@@ -34,7 +36,10 @@
 		Save,
 		Sparkles,
 		Pencil,
-		X
+		X,
+		Camera,
+		Upload,
+		Loader2
 	} from 'lucide-svelte';
 
 	interface BankAccountData {
@@ -62,6 +67,7 @@
 		landmark?: string;
 		postcode?: string;
 		city_name?: string;
+		country_id?: string | null;
 		country_code?: string;
 		zone_id?: string | null;
 		home_zone_id?: string | null;
@@ -75,13 +81,20 @@
 		sos_contact_name?: string;
 		sos_contact_phone?: string;
 		bank_account?: BankAccountData | string | null;
+		documents?: Record<string, string> | string | null;
 		status: string;
 		is_verified: boolean;
 		rating_avg?: number;
 		total_deliveries?: number;
 		city?: { id: string; name: string };
 		zone?: { id: string; name: string };
-		user?: { id?: string; full_name?: string; phone?: string; email?: string };
+		user?: { id?: string; full_name?: string; phone?: string; email?: string; avatar_url?: string };
+	}
+
+	interface CountryOption {
+		id: string;
+		code: string;
+		name: string;
 	}
 
 	interface ZoneOption {
@@ -127,10 +140,13 @@
 
 	let loading = $state(true);
 	let driver = $state<DriverDetail | null>(null);
+	let countries = $state<CountryOption[]>([]);
 	let zones = $state<ZoneOption[]>([]);
 	let stores = $state<StoreOption[]>([]);
 	let actionBusy = $state(false);
 	let togglingBool = $state<string | null>(null);
+	let uploadingSlot = $state<string | null>(null);
+	let lightboxIndex = $state<number | null>(null);
 
 	// Map picker state
 	let showMapPicker = $state(false);
@@ -164,6 +180,72 @@
 		return typeof raw === 'object' ? raw : {};
 	});
 
+	const parsedDocs = $derived.by((): Record<string, string> => {
+		const raw = driver?.documents;
+		if (!raw) return {};
+		if (typeof raw === 'string') {
+			try {
+				const obj = JSON.parse(raw);
+				return obj && typeof obj === 'object' ? (obj as Record<string, string>) : {};
+			} catch {
+				return {};
+			}
+		}
+		return typeof raw === 'object' ? (raw as Record<string, string>) : {};
+	});
+
+	const DOC_SLOTS = $derived.by(() => [
+		{
+			key: 'avatar_url',
+			label: 'Profile Photo / Avatar',
+			url: driver?.user?.avatar_url || parsedDocs.avatar_url || parsedDocs.selfie_url || parsedDocs.selfie || ''
+		},
+		{
+			key: 'nid_front_url',
+			label: 'NID / National ID Front',
+			url: parsedDocs.nid_front_url || parsedDocs.nid_front || ''
+		},
+		{
+			key: 'nid_back_url',
+			label: 'NID / National ID Back',
+			url: parsedDocs.nid_back_url || parsedDocs.nid_back || ''
+		},
+		{
+			key: 'license_url',
+			label: 'Driving License Front',
+			url: parsedDocs.license_url || parsedDocs.license || ''
+		},
+		{
+			key: 'license_back_url',
+			label: 'Driving License Back',
+			url: parsedDocs.license_back_url || parsedDocs.license_back || ''
+		},
+		{
+			key: 'vehicle_photo_url',
+			label: 'Vehicle Photo',
+			url: parsedDocs.vehicle_photo_url || parsedDocs.vehicle_photo || ''
+		}
+	]);
+
+	const lightboxItems = $derived<LightboxItem[]>(
+		DOC_SLOTS.filter((s) => Boolean(s.url)).map((s) => ({
+			key: s.key,
+			label: s.label,
+			url: s.url
+		}))
+	);
+
+	const countryOptions = $derived([
+		{ value: '', label: '— Select Country —' },
+		...countries.map((c) => ({ value: c.id, label: `${c.name} (${c.code})` }))
+	]);
+
+	const resolvedCountryId = $derived.by(() => {
+		if (driver?.country_id) return driver.country_id;
+		const cc = (driver?.country_code || '').toUpperCase();
+		return countries.find((c) => c.code.toUpperCase() === cc)?.id || '';
+	});
+
 	const zoneOptions = $derived([
 		{ value: '', label: '— Unassigned —' },
 		...zones.map((z) => ({ value: z.id, label: z.name }))
@@ -190,8 +272,9 @@
 		if (!driverId) return;
 		loading = true;
 		try {
-			const [drvRes, zonesRes, storesRes] = await Promise.all([
+			const [drvRes, countriesRes, zonesRes, storesRes] = await Promise.all([
 				api.get<DriverDetail>(`/admin/fleet/drivers/${driverId}`),
+				api.get<CountryOption[]>('/admin/countries').catch(() => null),
 				api.get<ZoneOption[]>('/admin/zones').catch(() => null),
 				api.get<any>('/admin/stores').catch(() => null)
 			]);
@@ -201,6 +284,9 @@
 			} else {
 				driver = null;
 				toast.error(drvRes.message || 'Rider not found');
+			}
+			if (countriesRes?.success && Array.isArray(countriesRes.data)) {
+				countries = countriesRes.data;
 			}
 
 			if (zonesRes?.success && Array.isArray(zonesRes.data) && zonesRes.data.length > 0) {
@@ -237,6 +323,38 @@
 	async function patchBankField(key: keyof BankAccountData, nextVal: string, label: string) {
 		const nextBank: BankAccountData = { ...parsedBank, [key]: nextVal };
 		await patchField({ bank_account: nextBank }, label);
+	}
+
+	async function uploadRiderDoc(slotKey: string, e: Event) {
+		const input = e.currentTarget as HTMLInputElement;
+		const file = input.files?.[0];
+		if (!file || !driver || !canEdit) return;
+		uploadingSlot = slotKey;
+		try {
+			const fd = new FormData();
+			fd.append('file', file);
+			const upRes = await api.upload<{ url: string }>('/upload?folder=riders', fd);
+			if (!upRes.success || !upRes.data?.url) {
+				toast.error(upRes.message || 'Upload failed');
+				return;
+			}
+			const url = upRes.data.url;
+			if (slotKey === 'avatar_url') {
+				await patchField({ avatar_url: url, documents: { avatar_url: url } }, 'Profile Photo');
+			} else {
+				await patchField({ documents: { [slotKey]: url } }, 'Document');
+			}
+		} catch (err) {
+			toast.error(err instanceof Error ? err.message : 'Upload failed');
+		} finally {
+			uploadingSlot = null;
+			input.value = '';
+		}
+	}
+
+	function openLightboxForUrl(url: string) {
+		const idx = lightboxItems.findIndex((item) => item.url === url);
+		if (idx >= 0) lightboxIndex = idx;
 	}
 
 	async function toggleBoolField(key: 'is_verified' | 'nid_verified', nextVal: boolean, label: string) {
@@ -387,9 +505,9 @@
 	<title>{driver?.user?.full_name || 'Rider Profile'} | KAZI Admin</title>
 </svelte:head>
 
-<div class="max-w-6xl mx-auto space-y-6 pb-12">
+<div class="w-full min-w-0 max-w-6xl mx-auto space-y-6 pb-12">
 	<!-- Top Navigation & Action Bar -->
-	<div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+	<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
 		<div class="flex items-start gap-3">
 			<a href="/admin/riders">
 				<Button variant="outline" size="icon" class="h-10 w-10 rounded-xl shrink-0 cursor-pointer" aria-label="Back to All Riders">
@@ -534,7 +652,7 @@
 					</label>
 				</div>
 			</div>
-			<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+			<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 min-w-0">
 				<InlineEditableField {editMode}
 					label="Full Name"
 					value={driver.user?.full_name}
@@ -557,11 +675,12 @@
 					onSave={(v) => patchField({ email: v }, 'Email')}
 				/>
 				<InlineEditableField {editMode}
-					label="Country Code"
-					mono
-					value={driver.country_code || 'BD'}
+					label="Country"
+					type="select"
+					options={countryOptions}
+					value={resolvedCountryId}
 					disabled={!canEdit}
-					onSave={(v) => patchField({ country_code: v.toUpperCase() }, 'Country Code')}
+					onSave={(v) => patchField({ country_id: v }, 'Country')}
 				/>
 				<InlineEditableField {editMode}
 					label="Status"
@@ -595,12 +714,25 @@
 				</Button>
 			</div>
 
-			<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+			<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 min-w-0">
 				<div class="sm:col-span-2">
 					<InlineEditableField {editMode}
 						label="Full Street Address"
+						type="address"
+						countryCode={driver.country_code || country.current?.code || ''}
 						value={driver.address || driver.base_zone_name}
 						disabled={!canEdit}
+						onSelectPlace={(p) =>
+							patchField(
+								{
+									address: p.display_name,
+									...(p.city ? { city_name: p.city } : {}),
+									...(p.postcode ? { postcode: p.postcode.toUpperCase() } : {}),
+									base_lat: p.lat,
+									base_lng: p.lng
+								},
+								'Address & Location'
+							)}
 						onSave={(v) => patchField({ address: v }, 'Address')}
 					/>
 				</div>
@@ -668,7 +800,7 @@
 						bind:city={mapCity}
 						bind:lat={mapLat}
 						bind:lng={mapLng}
-						countryCode={driver.country_code || country.current?.code || 'BD'}
+						countryCode={driver.country_code || country.current?.code || ''}
 					/>
 					{#if canEdit}
 						<div class="flex justify-end">
@@ -695,7 +827,7 @@
 					Fleet & Vehicle
 				</h2>
 			</div>
-			<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+			<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 min-w-0">
 				<InlineEditableField {editMode}
 					label="Fleet Type"
 					type="select"
@@ -770,7 +902,7 @@
 					KYC, Driving License & Emergency Contact
 				</h2>
 			</div>
-			<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+			<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 min-w-0">
 				<InlineEditableField {editMode}
 					label="Driving License Number"
 					mono
@@ -818,7 +950,7 @@
 					Bank & Payout Account
 				</h2>
 			</div>
-			<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+			<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 min-w-0">
 				<InlineEditableField {editMode}
 					label="Bank Name"
 					value={parsedBank.bank_name}
@@ -846,17 +978,76 @@
 					onSave={(v) => patchBankField('routing_number', v, 'Routing / Sort Code')}
 				/>
 				<InlineEditableField {editMode}
-					label="MFS (bKash / Nagad) Number"
+					label="Mobile Wallet / MFS Number"
 					type="tel"
 					mono
 					value={parsedBank.mfs_number}
 					disabled={!canEdit}
-					onSave={(v) => patchBankField('mfs_number', v, 'MFS Number')}
+					onSave={(v) => patchBankField('mfs_number', v, 'Mobile Wallet / MFS Number')}
 				/>
+			</div>
+		</section>
+
+		<!-- Section 6: Profile Photo & KYC Documents -->
+		<section class="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-2xs space-y-4">
+			<div class="flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">
+				<Camera class="w-4 h-4 text-sky-600" />
+				<h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+					Profile Photo & KYC Documents
+				</h2>
+			</div>
+			<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+				{#each DOC_SLOTS as slot (slot.key)}
+					<div class="rounded-xl border border-slate-200/80 dark:border-slate-800 p-3 space-y-2.5 bg-slate-50/50 dark:bg-slate-950/40">
+						<div class="text-xs font-bold text-slate-700 dark:text-slate-200">{slot.label}</div>
+						{#if slot.url}
+							<button
+								type="button"
+								onclick={() => openLightboxForUrl(slot.url)}
+								class="block w-full overflow-hidden rounded-lg border border-slate-200 dark:border-slate-800 cursor-zoom-in"
+							>
+								<img
+									src={mediaUrl(slot.url)}
+									alt={slot.label}
+									class="w-full h-36 object-cover bg-white dark:bg-slate-900"
+								/>
+							</button>
+						{:else}
+							<div class="w-full h-36 rounded-lg border border-dashed border-slate-300 dark:border-slate-700 flex items-center justify-center text-xs text-slate-400">
+								Not uploaded yet
+							</div>
+						{/if}
+						{#if canEdit}
+							<label class="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">
+								{#if uploadingSlot === slot.key}
+									<Loader2 class="w-3.5 h-3.5 animate-spin" />
+									<span>Uploading...</span>
+								{:else}
+									<Upload class="w-3.5 h-3.5" />
+									<span>{slot.url ? 'Replace Image' : 'Upload Image'}</span>
+								{/if}
+								<input
+									type="file"
+									accept="image/*"
+									class="hidden"
+									disabled={uploadingSlot !== null}
+									onchange={(e) => uploadRiderDoc(slot.key, e)}
+								/>
+							</label>
+						{/if}
+					</div>
+				{/each}
 			</div>
 		</section>
 	{/if}
 </div>
+
+<ImageLightbox
+	items={lightboxItems}
+	index={lightboxIndex}
+	onClose={() => (lightboxIndex = null)}
+	onIndexChange={(i) => (lightboxIndex = i)}
+/>
 
 <!-- Reset Password Modal -->
 {#if resetModalOpen}

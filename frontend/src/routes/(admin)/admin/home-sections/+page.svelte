@@ -20,6 +20,7 @@
 		Trophy
 	} from 'lucide-svelte';
 	import { api } from '$lib/api';
+	import CountryFlag from '$lib/components/CountryFlag.svelte';
 	import SearchToolbar from '$lib/components/shared/SearchToolbar.svelte';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -53,9 +54,21 @@
 
 	let sections = $state<HomeSection[]>([]);
 	let businessTypes = $state<HomeSectionBusinessType[]>([]);
+	let activeCountries = $state<Array<{ code: string; name: string }>>([]);
+	let countryFilter = $state<string>('ALL');
 	let loading = $state(true);
 	let failed = $state(false);
 	let busyId = $state('');
+
+	function scheduleState(s: HomeSection): 'scheduled' | 'live' | 'expired' | null {
+		if (!s.starts_at && !s.ends_at) return null;
+		const now = Date.now();
+		const start = s.starts_at ? new Date(s.starts_at).getTime() : null;
+		const end = s.ends_at ? new Date(s.ends_at).getTime() : null;
+		if (start && !Number.isNaN(start) && now < start) return 'scheduled';
+		if (end && !Number.isNaN(end) && now > end) return 'expired';
+		return 'live';
+	}
 
 	const titleOf = (s: HomeSection) =>
 		(s as any).title || s.title_en || TYPES[s.type].label;
@@ -79,9 +92,15 @@
 
 	const filteredSections = $derived.by(() => {
 		const q = searchQuery.trim().toLowerCase();
-		if (!q) return sections;
-		return sections.filter(
-			(s) =>
+		return sections.filter((s) => {
+			if (countryFilter !== 'ALL') {
+				const allowed = (s.allowed_countries ?? []).map((c) => c.toUpperCase());
+				if (allowed.length > 0 && !allowed.includes(countryFilter) && !allowed.includes('ALL')) {
+					return false;
+				}
+			}
+			if (!q) return true;
+			return (
 				(titleOf(s) ?? '').toLowerCase().includes(q) ||
 				(s.key ?? '').toLowerCase().includes(q) ||
 				(s.type ?? '').toLowerCase().includes(q) ||
@@ -90,7 +109,8 @@
 				(regionText(s) ?? '').toLowerCase().includes(q) ||
 				(s.is_active ? 'active visible' : 'hidden inactive').includes(q) ||
 				(s.is_system ? 'built-in system' : '').includes(q)
-		);
+			);
+		});
 	});
 
 	let removeTarget = $state<HomeSection | null>(null);
@@ -100,12 +120,17 @@
 		loading = true;
 		failed = false;
 		try {
-			const [s, b] = await Promise.all([
+			const [s, b, c] = await Promise.all([
 				api.get<HomeSection[]>('/home/admin/sections'),
-				api.get<HomeSectionBusinessType[]>('/admin/business-types').catch(() => null)
+				api.get<HomeSectionBusinessType[]>('/admin/business-types').catch(() => null),
+				api.get<Array<{ code: string; name: string; is_active: boolean }>>('/admin/countries').catch(() => null)
 			]);
 			sections = s.success && Array.isArray(s.data) ? s.data : [];
 			businessTypes = b && b.success && Array.isArray(b.data) ? b.data : [];
+			activeCountries =
+				c && c.success && Array.isArray(c.data)
+					? c.data.filter((x) => x.is_active).map((x) => ({ code: x.code.toUpperCase(), name: x.name }))
+					: [];
 		} catch {
 			failed = true;
 		} finally {
@@ -204,6 +229,33 @@
 		</span>
 	</p>
 
+	{#if activeCountries.length > 0}
+		<div class="flex flex-wrap items-center gap-1.5">
+			<span class="text-[11px] font-bold text-slate-500 mr-1">Preview Country:</span>
+			<button
+				type="button"
+				onclick={() => (countryFilter = 'ALL')}
+				class="px-2.5 py-1 rounded-lg text-xs font-bold border transition-colors cursor-pointer {countryFilter === 'ALL'
+					? 'bg-[#5B4DFF] text-white border-[#5B4DFF]'
+					: 'bg-white text-slate-600 border-slate-200 hover:border-[#5B4DFF]/50'}"
+			>
+				All
+			</button>
+			{#each activeCountries as c (c.code)}
+				<button
+					type="button"
+					onclick={() => (countryFilter = c.code)}
+					class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold border transition-colors cursor-pointer {countryFilter === c.code
+						? 'bg-[#5B4DFF] text-white border-[#5B4DFF]'
+						: 'bg-white text-slate-700 border-slate-200 hover:border-[#5B4DFF]/50'}"
+				>
+					<CountryFlag code={c.code} size="xs" />
+					<span>{c.code}</span>
+				</button>
+			{/each}
+		</div>
+	{/if}
+
 	<SearchToolbar
 		bind:value={searchQuery}
 		placeholder="Search sections by title, type, key, region..."
@@ -235,6 +287,7 @@
 		<ol class="space-y-3">
 			{#each filteredSections as s, i (s.id)}
 				{@const T = TYPES[s.type]}
+				{@const sched = scheduleState(s)}
 				<li>
 					<Card class={s.is_active ? '' : 'opacity-60'}>
 						<CardContent class="flex flex-wrap items-center gap-3 p-4">
@@ -274,6 +327,19 @@
 									{/if}
 									{#if s.is_system}
 										<Badge variant="outline" class="text-[10px]">Built-in</Badge>
+									{/if}
+									{#if sched === 'scheduled'}
+										<Badge variant="outline" class="text-[10px] bg-amber-50 text-amber-700 border-amber-200">
+											Scheduled
+										</Badge>
+									{:else if sched === 'live'}
+										<Badge variant="outline" class="text-[10px] bg-emerald-50 text-emerald-700 border-emerald-200">
+											Campaign Live
+										</Badge>
+									{:else if sched === 'expired'}
+										<Badge variant="outline" class="text-[10px] bg-rose-50 text-rose-700 border-rose-200">
+											Expired
+										</Badge>
 									{/if}
 								</p>
 								<p class="truncate text-xs text-muted-foreground">

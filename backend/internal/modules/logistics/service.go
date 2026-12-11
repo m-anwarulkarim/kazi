@@ -132,7 +132,7 @@ type LogisticsService interface {
 
 	// ETA & Geocode
 	CalculateETA(ctx context.Context, fromLat, fromLng, toLat, toLng float64) (*ETAResponse, error)
-	GeocodeSearch(ctx context.Context, query string, lat, lng *float64, lang string) ([]GeocodeLocation, error)
+	GeocodeSearch(ctx context.Context, query string, lat, lng *float64, lang, countryCode string) ([]GeocodeLocation, error)
 	ReverseGeocode(ctx context.Context, lat, lng float64, lang string) (*ReverseGeocodeResult, error)
 
 	// Ride-hailing (Customer + Driver End-to-End)

@@ -1,27 +1,17 @@
-import { Wallet } from 'lucide-svelte';
 import { i18n, t } from '$lib/i18n/index.svelte.js';
+import { country } from '$lib/stores/country.svelte';
+import { formatDateTimeInCountryTz } from '$lib/utils/country-time';
 import type { MerchantSettlement, StatusFilter } from './types';
 
-export function formatTaka(paisa: number | null | undefined): string {
-	const amount = (Number(paisa) || 0) / 100;
-	const hasDecimals = Math.abs(amount % 1) > 0.001;
-	return `৳${amount.toLocaleString('en-US', {
-		minimumFractionDigits: hasDecimals ? 2 : 0,
-		maximumFractionDigits: 2
-	})}`;
+export function formatTaka(minorAmount: number | null | undefined): string {
+	const factor = country.current?.config?.minor_units_per_major ?? 100;
+	const major = (Number(minorAmount) || 0) / factor;
+	return i18n.formatPrice(major);
 }
 
 export function formatDateTime(dateStr: string | null | undefined): string {
 	if (!dateStr) return '—';
-	const d = new Date(dateStr);
-	if (Number.isNaN(d.getTime())) return '—';
-	return d.toLocaleString(i18n.isBangla ? 'bn-BD' : 'en-US', {
-		day: '2-digit',
-		month: 'short',
-		year: 'numeric',
-		hour: '2-digit',
-		minute: '2-digit'
-	});
+	return formatDateTimeInCountryTz(dateStr);
 }
 
 export function getSettlementNet(st: MerchantSettlement): number {

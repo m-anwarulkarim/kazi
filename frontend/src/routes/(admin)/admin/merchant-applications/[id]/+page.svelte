@@ -9,8 +9,9 @@
 	import { getAllBusinessTypes } from '$lib/config/business-types';
 	import { businessTypeRegistry } from '$lib/config/business-types-registry.svelte';
 	import InlineEditableField from '$lib/components/shared/InlineEditableField.svelte';
+	import ImageUploadField from '$lib/components/shared/ImageUploadField.svelte';
 	import ArchiveAction from '$lib/components/admin/ArchiveAction.svelte';
-	import LocationPickerDialog, { type LocationValue } from '$lib/components/admin/LocationPickerDialog.svelte';
+	import AddressMapPicker from '$lib/components/map/AddressMapPicker.svelte';
 	import ImageLightbox from '$lib/components/onboarding/ImageLightbox.svelte';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -35,7 +36,10 @@
 		ExternalLink,
 		Eye,
 		EyeOff,
-		X
+		X,
+		Store,
+		Image as ImageIcon,
+		Save
 	} from 'lucide-svelte';
 	import {
 		type MerchantApp,
@@ -61,8 +65,33 @@
 	let reviewDialog = $state<'reject' | 'request_changes' | null>(null);
 	let reviewReason = $state('');
 
-	// Location dialog
-	let showLocationDialog = $state(false);
+	// Dynamic lookups from backend
+	let dynamicServices = $state<{ value: string; label: string }[]>([]);
+	let dynamicCountries = $state<{ value: string; label: string }[]>([]);
+
+	// Inline map state synced from app
+	let mapLat = $state<number | null>(null);
+	let mapLng = $state<number | null>(null);
+	let mapAddress = $state('');
+	let mapPostcode = $state('');
+	let mapCity = $state('');
+	let savingLocation = $state(false);
+
+	const mapDirty = $derived(
+		Boolean(app) &&
+			(mapLat !== (typeof app?.latitude === 'number' && !Number.isNaN(app.latitude) ? app.latitude : null) ||
+				mapLng !== (typeof app?.longitude === 'number' && !Number.isNaN(app.longitude) ? app.longitude : null) ||
+				mapAddress !== (app?.full_address || '') ||
+				mapPostcode !== (app?.postal_code || ''))
+	);
+
+	function syncMapFromApp(a: MerchantApp) {
+		mapLat = typeof a.latitude === 'number' && !Number.isNaN(a.latitude) ? a.latitude : null;
+		mapLng = typeof a.longitude === 'number' && !Number.isNaN(a.longitude) ? a.longitude : null;
+		mapAddress = a.full_address || '';
+		mapPostcode = a.postal_code || '';
+		mapCity = a.state_code || '';
+	}
 
 	// Reset password dialog
 	let showResetPwd = $state(false);
@@ -71,9 +100,22 @@
 	let resettingPwd = $state(false);
 
 	const typeOptions = $derived.by(() => {
-		const list = getAllBusinessTypes().map((c) => ({ value: c.id, label: c.labelEn }));
+		const map = new Map<string, string>();
+		for (const s of dynamicServices) map.set(s.value, s.label);
+		for (const c of getAllBusinessTypes()) {
+			if (!map.has(c.id)) map.set(c.id, c.labelEn);
+		}
 		const cur = app?.business_type;
-		if (cur && !list.some((o) => o.value === cur)) list.push({ value: cur, label: cur });
+		if (cur && !map.has(cur)) map.set(cur, cur);
+		return Array.from(map.entries()).map(([value, label]) => ({ value, label }));
+	});
+
+	const countryOptions = $derived.by(() => {
+		const list = dynamicCountries.length > 0 ? [...dynamicCountries] : [...COUNTRY_OPTIONS];
+		const cur = app?.country_code;
+		if (cur && !list.some((o) => o.value === cur)) {
+			list.push({ value: cur, label: cur });
+		}
 		return list;
 	});
 
@@ -118,6 +160,55 @@
 		}
 	}
 
+	async function loadDynamicLookups() {
+		const [treeRes, countriesRes] = await Promise.allSettled([
+			api.get<unknown>('/admin/verticals-tree'),
+			api.get<unknown>('/admin/countries')
+		]);
+		if (treeRes.status === 'fulfilled' && treeRes.value.success && treeRes.value.data) {
+			const raw = treeRes.value.data as Record<string, unknown>;
+			const verticals = Array.isArray(raw)
+				? raw
+				: Array.isArray(raw?.verticals)
+					? raw.verticals
+					: [];
+			const found: { value: string; label: string }[] = [];
+			const seen = new Set<string>();
+			for (const v of verticals as Array<Record<string, unknown>>) {
+				const svcs = Array.isArray(v?.services) ? v.services : [];
+				for (const s of svcs as Array<Record<string, unknown>>) {
+					const slug = typeof s?.slug === 'string' ? s.slug.trim() : '';
+					if (slug && s?.is_active !== false && !seen.has(slug)) {
+						seen.add(slug);
+						found.push({
+							value: slug,
+							label: typeof s?.name === 'string' && s.name.trim() ? s.name.trim() : slug
+						});
+					}
+				}
+			}
+			dynamicServices = found;
+		}
+		if (countriesRes.status === 'fulfilled' && countriesRes.value.success && countriesRes.value.data) {
+			const raw = countriesRes.value.data as Record<string, unknown>;
+			const arr = Array.isArray(raw)
+				? raw
+				: Array.isArray(raw?.countries)
+					? raw.countries
+					: Array.isArray(raw?.items)
+						? raw.items
+						: Array.isArray(raw?.data)
+							? raw.data
+							: [];
+			dynamicCountries = (arr as Array<Record<string, unknown>>)
+				.filter((c) => c.is_active !== false && typeof c.code === 'string' && c.code)
+				.map((c) => ({
+					value: String(c.code),
+					label: `${String(c.name || c.code)} (${String(c.code)})`
+				}));
+		}
+	}
+
 	async function loadApp() {
 		if (!appId) return;
 		loading = true;
@@ -125,6 +216,7 @@
 			const res = await api.get<MerchantApp>(`/admin/merchant-applications/${appId}`);
 			if (res.success && res.data) {
 				app = res.data;
+				syncMapFromApp(res.data);
 			} else {
 				toast.error(res.message || 'Merchant application not found');
 			}
@@ -197,22 +289,28 @@
 		}
 	}
 
-	async function handleSaveLocation(val: LocationValue) {
-		if (!app) return;
-		const res = await api.patch<MerchantApp>(`/admin/merchant-applications/${app.id}`, {
-			latitude: val.latitude,
-			longitude: val.longitude,
-			full_address: val.address || undefined,
-			country_code: val.country || undefined,
-			edit_reason: 'Updated coordinates on map'
-		});
-		if (res.success && res.data) {
-			app = res.data;
-			toast.success('Store location updated');
-			showLocationDialog = false;
-			void loadHistory();
-		} else {
-			toast.error(res.message || 'Failed to update location');
+	async function handleSaveMapLocation() {
+		if (!app || !canEdit || savingLocation) return;
+		savingLocation = true;
+		try {
+			const res = await api.patch<MerchantApp>(`/admin/merchant-applications/${app.id}`, {
+				...(mapLat !== null && mapLng !== null ? { latitude: mapLat, longitude: mapLng } : {}),
+				full_address: mapAddress || undefined,
+				postal_code: mapPostcode ? mapPostcode.toUpperCase() : undefined,
+				edit_reason: 'Updated coordinates on map'
+			});
+			if (res.success && res.data) {
+				app = res.data;
+				syncMapFromApp(res.data);
+				toast.success('Store location updated');
+				void loadHistory();
+			} else {
+				toast.error(res.message || 'Failed to update location');
+			}
+		} catch (err) {
+			toast.error(err instanceof ApiError ? err.message : 'Failed to update location');
+		} finally {
+			savingLocation = false;
 		}
 	}
 
@@ -248,6 +346,7 @@
 			editMode = true;
 		}
 		void businessTypeRegistry.load();
+		void loadDynamicLookups();
 		void loadApp();
 		void loadHistory();
 	});
@@ -257,7 +356,7 @@
 	<title>{app?.business_name || 'Merchant Application'} | KAZI Admin</title>
 </svelte:head>
 
-<div class="mx-auto max-w-6xl space-y-6 pb-16">
+<div class="w-full min-w-0 mx-auto max-w-6xl space-y-6 pb-16">
 	{#if loading}
 		<div class="flex items-center justify-center py-24 text-slate-400 text-xs gap-2">
 			<RefreshCw class="w-5 h-5 animate-spin text-[#5B4DFF]" />
@@ -274,7 +373,7 @@
 	{:else}
 		<!-- Sticky Top Action Header -->
 		<div class="sticky top-0 z-20 rounded-2xl border border-slate-200/90 bg-white/95 dark:bg-slate-900/95 px-4 py-3.5 shadow-2xs backdrop-blur sm:px-5">
-			<div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+			<div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
 				<div class="flex items-center gap-3 min-w-0">
 					<a
 						href="/admin/merchant-applications"
@@ -299,6 +398,15 @@
 				</div>
 
 				<div class="flex flex-wrap items-center gap-2">
+					{#if app.status === 'approved' && app.merchant_id}
+						<a
+							href="/admin/stores/{app.merchant_id}"
+							class="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors"
+						>
+							<Store class="w-3.5 h-3.5" />
+							<span>Open Live Store →</span>
+						</a>
+					{/if}
 					{#if canEdit}
 						<Button
 							type="button"
@@ -375,7 +483,7 @@
 		</div>
 
 		<!-- Tabs -->
-		<div class="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-2">
+		<div class="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-2 overflow-x-auto whitespace-nowrap">
 			<button
 				type="button"
 				onclick={() => (activeTab = 'overview')}
@@ -421,9 +529,9 @@
 				</div>
 			{/if}
 
-			<div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+			<div class="grid grid-cols-1 lg:grid-cols-2 gap-6 min-w-0">
 				<!-- 1. Business & Tax Info -->
-				<Card class="rounded-2xl border-slate-200/80 shadow-2xs">
+				<Card class="min-w-0 overflow-hidden rounded-2xl border-slate-200/80 shadow-2xs">
 					<CardHeader class="pb-3 border-b border-slate-100">
 						<CardTitle class="text-sm font-black flex items-center gap-2">
 							<Building2 class="w-4 h-4 text-[#5B4DFF]" />
@@ -470,7 +578,7 @@
 							label="Country"
 							value={app.country_code || 'BD'}
 							type="select"
-							options={COUNTRY_OPTIONS}
+							options={countryOptions}
 							disabled={!canEdit}
 							onSave={(v) => patchField('country_code', v, 'Country')}
 						/>
@@ -478,7 +586,7 @@
 				</Card>
 
 				<!-- 2. Applicant & Contact -->
-				<Card class="rounded-2xl border-slate-200/80 shadow-2xs">
+				<Card class="min-w-0 overflow-hidden rounded-2xl border-slate-200/80 shadow-2xs">
 					<CardHeader class="pb-3 border-b border-slate-100">
 						<CardTitle class="text-sm font-black flex items-center gap-2">
 							<User class="w-4 h-4 text-emerald-600" />
@@ -519,22 +627,22 @@
 				</Card>
 
 				<!-- 3. Address & Location -->
-				<Card class="rounded-2xl border-slate-200/80 shadow-2xs">
-					<CardHeader class="pb-3 border-b border-slate-100 flex flex-row items-center justify-between">
+				<Card class="min-w-0 overflow-hidden rounded-2xl border-slate-200/80 shadow-2xs">
+					<CardHeader class="pb-3 border-b border-slate-100 flex flex-row items-center justify-between gap-2">
 						<CardTitle class="text-sm font-black flex items-center gap-2">
 							<MapPin class="w-4 h-4 text-rose-500" />
 							Address & Location
 						</CardTitle>
-						{#if canEdit}
+						{#if canEdit && mapDirty}
 							<Button
 								type="button"
-								variant="outline"
 								size="sm"
-								onclick={() => (showLocationDialog = true)}
-								class="h-7 px-2.5 rounded-lg text-[11px] font-bold gap-1 cursor-pointer"
+								disabled={savingLocation}
+								onclick={() => void handleSaveMapLocation()}
+								class="h-7 px-2.5 rounded-lg bg-[#5B4DFF] hover:bg-[#493CE8] text-white text-[11px] font-bold gap-1 cursor-pointer"
 							>
-								<MapPin class="w-3 h-3" />
-								Set on Map
+								<Save class="w-3 h-3" />
+								{savingLocation ? 'Saving...' : 'Save Pin Location'}
 							</Button>
 						{/if}
 					</CardHeader>
@@ -543,8 +651,25 @@
 							<InlineEditableField {editMode}
 								label="Full Address"
 								value={app.full_address}
-								type="textarea"
+								type="address"
 								disabled={!canEdit}
+								onSelectPlace={async (p) => {
+									if (!app) return;
+									const res = await api.patch<MerchantApp>(`/admin/merchant-applications/${app.id}`, {
+										full_address: p.display_name,
+										...(p.postcode ? { postal_code: p.postcode.toUpperCase() } : {}),
+										latitude: p.lat,
+										longitude: p.lng,
+										edit_reason: 'Updated address via autocomplete'
+									});
+									if (!res.success || !res.data) {
+										throw new Error(res.message || 'Failed to update address');
+									}
+									app = res.data;
+									syncMapFromApp(res.data);
+									toast.success('Address & coordinates updated');
+									void loadHistory();
+								}}
 								onSave={(v) => patchField('full_address', v, 'Full Address')}
 							/>
 						</div>
@@ -573,18 +698,29 @@
 								GPS Coordinates
 							</span>
 							<span class="text-xs font-mono font-bold text-slate-800">
-								{#if app.latitude != null && app.longitude != null}
-									{app.latitude.toFixed(5)}, {app.longitude.toFixed(5)}
+								{#if mapLat != null && mapLng != null}
+									{mapLat.toFixed(5)}, {mapLng.toFixed(5)}
 								{:else}
 									Not pinned yet
 								{/if}
 							</span>
 						</div>
+						<div class="sm:col-span-2 pt-2 border-t border-slate-100">
+							<AddressMapPicker
+								countryCode={app.country_code || 'BD'}
+								bind:lat={mapLat}
+								bind:lng={mapLng}
+								bind:address={mapAddress}
+								bind:postcode={mapPostcode}
+								bind:city={mapCity}
+								compact
+							/>
+						</div>
 					</CardContent>
 				</Card>
 
 				<!-- 4. Bank & MFS Payout -->
-				<Card class="rounded-2xl border-slate-200/80 shadow-2xs">
+				<Card class="min-w-0 overflow-hidden rounded-2xl border-slate-200/80 shadow-2xs">
 					<CardHeader class="pb-3 border-b border-slate-100">
 						<CardTitle class="text-sm font-black flex items-center gap-2">
 							<Landmark class="w-4 h-4 text-amber-600" />
@@ -630,6 +766,36 @@
 								onSave={(v) => patchField('mfs_number', v, 'MFS Number')}
 							/>
 						</div>
+					</CardContent>
+				</Card>
+
+				<!-- 5. Store Branding & Media -->
+				<Card class="min-w-0 overflow-hidden rounded-2xl border-slate-200/80 shadow-2xs lg:col-span-2">
+					<CardHeader class="pb-3 border-b border-slate-100">
+						<CardTitle class="text-sm font-black flex items-center gap-2">
+							<ImageIcon class="w-4 h-4 text-[#5B4DFF]" />
+							Store Logo &amp; Photo
+						</CardTitle>
+					</CardHeader>
+					<CardContent class="pt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+						<ImageUploadField
+							label="Store Logo"
+							value={app.logo_url ?? ''}
+							folder="stores"
+							aspect="square"
+							disabled={!canEdit}
+							hint="Recommended: 512×512px square (PNG/JPG/WebP, max 2MB)"
+							onUploaded={(url) => patchField('logo_url', url, 'Store Logo')}
+						/>
+						<ImageUploadField
+							label="Storefront / Cover Photo"
+							value={app.store_photo_url ?? ''}
+							folder="stores"
+							aspect="banner"
+							disabled={!canEdit}
+							hint="Recommended: 1200×400px landscape (PNG/JPG/WebP)"
+							onUploaded={(url) => patchField('store_photo_url', url, 'Store Photo')}
+						/>
 					</CardContent>
 				</Card>
 			</div>
@@ -794,20 +960,6 @@
 			</div>
 		</form>
 	</div>
-{/if}
-
-{#if app && showLocationDialog}
-	<LocationPickerDialog
-		bind:open={showLocationDialog}
-		title="Set Store Location"
-		initial={{
-			latitude: app.latitude ?? undefined,
-			longitude: app.longitude ?? undefined,
-			address: app.full_address ?? '',
-			country: app.country_code ?? 'BD'
-		}}
-		onSave={handleSaveLocation}
-	/>
 {/if}
 
 {#if lightboxIndex !== null && lightboxItems.length > 0}

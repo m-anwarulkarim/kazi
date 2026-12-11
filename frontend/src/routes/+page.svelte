@@ -62,6 +62,7 @@ import PromoClaimStrip from '$lib/components/shared/PromoClaimStrip.svelte';
 		global_desc: string;
 		global_desc_bn: string;
 		section: string;
+		availability_mode?: 'live' | 'coming_soon' | 'maintenance';
 	}
 
 	let isBn = $derived(i18n.locale === 'bn');
@@ -150,7 +151,8 @@ import PromoClaimStrip from '$lib/components/shared/PromoClaimStrip.svelte';
 					subtitle: isBn ? s.subtitle_bn || s.subtitle : s.subtitle,
 					icon: s.icon,
 					badge: isBn ? s.badge_bn || s.badge : s.badge,
-					imageUrl: resolveServiceImage(s.slug, s.image_url)
+					imageUrl: resolveServiceImage(s.slug, s.image_url),
+					availabilityMode: s.availability_mode ?? 'live'
 				}))
 			: FALLBACK_SERVICES.map((s, i) => ({
 					id: `fallback-${i}`,
@@ -447,55 +449,91 @@ import PromoClaimStrip from '$lib/components/shared/PromoClaimStrip.svelte';
 	{/if}
 {/snippet}
 
-{#snippet globalBlock()}
+{#snippet globalBlock(sec: HomeSection)}
 	{#if globalServices.length > 0}
 		{#snippet globalCard(svc: ServiceItem, real: boolean)}
 							{@const IconComp = getIcon(svc.icon)}
 								{@const badgeText = isBn ? (svc.badge_bn || svc.badge) : svc.badge}
 								{@const cardImg = resolveServiceImage(svc.slug, svc.image_url)}
-								<a
-									href={svc.href_global || svc.href}
-									tabindex={real ? undefined : -1}
-									aria-hidden={real ? undefined : 'true'}
-									class="group relative overflow-hidden p-2.5 sm:p-5 lg:p-6 rounded-2xl sm:rounded-3xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 hover:border-cyan-400/40 backdrop-blur-sm transition-all duration-200 hover:-translate-y-1 flex flex-col justify-between min-h-[9.5rem] sm:min-h-[11rem] lg:min-h-[200px]"
-								>
-									{#if cardImg}
-										<img
-											src={cardImg}
-											alt={isBn ? (svc.title_bn || svc.title) : svc.title}
-											loading="lazy"
-											decoding="async"
-											class="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-										/>
-										<div class="absolute inset-0 bg-gradient-to-b from-slate-950/35 via-slate-950/55 to-slate-950/95"></div>
-									{/if}
-									<div class="relative z-10 flex items-start justify-between gap-3">
-										<div class="w-8 h-8 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-cyan-400/15 backdrop-blur-md border border-cyan-400/30 text-cyan-300 group-hover:bg-cyan-400 group-hover:text-slate-900 flex items-center justify-center transition-colors">
-											<IconComp class="w-4 h-4 sm:w-5 sm:h-5" />
-										</div>
-										<div class="hidden sm:flex items-center gap-1.5">
-											<span class="px-2 py-0.5 rounded-full text-[9px] font-bold bg-slate-950/65 backdrop-blur-md text-cyan-300 border border-cyan-400/30">
-												<Globe class="w-2.5 h-2.5 inline -mt-0.5 mr-0.5" />{t('ui_global')}
+								{@const isUnavailable = svc.availability_mode === 'coming_soon' || svc.availability_mode === 'maintenance'}
+								{#if isUnavailable}
+									<div
+										aria-disabled="true"
+										aria-hidden={real ? undefined : 'true'}
+										class="group relative overflow-hidden p-2.5 sm:p-5 lg:p-6 rounded-2xl sm:rounded-3xl bg-white/[0.04] border border-white/10 backdrop-blur-sm opacity-75 grayscale-[35%] cursor-not-allowed select-none flex flex-col justify-between min-h-[9.5rem] sm:min-h-[11rem] lg:min-h-[200px]"
+									>
+										{#if cardImg}
+											<img
+												src={cardImg}
+												alt={isBn ? (svc.title_bn || svc.title) : svc.title}
+												loading="lazy"
+												decoding="async"
+												class="absolute inset-0 w-full h-full object-cover"
+											/>
+											<div class="absolute inset-0 bg-gradient-to-b from-slate-950/45 via-slate-950/65 to-slate-950/95"></div>
+										{/if}
+										<div class="relative z-10 flex items-start justify-between gap-3">
+											<div class="w-8 h-8 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-cyan-400/15 backdrop-blur-md border border-cyan-400/30 text-cyan-300 flex items-center justify-center">
+												<IconComp class="w-4 h-4 sm:w-5 sm:h-5" />
+											</div>
+											<span class="px-2 py-0.5 rounded-full text-[9px] font-black bg-amber-400/90 text-slate-950">
+												{badgeText || (svc.availability_mode === 'maintenance' ? 'Maintenance' : 'Coming Soon')}
 											</span>
-											{#if badgeText}
-												<span class="px-2 py-0.5 rounded-full text-[9px] font-bold bg-slate-950/65 backdrop-blur-md text-white/85 border border-white/20">
-													{badgeText}
-												</span>
-											{/if}
 										</div>
-									</div>
-									<div class="relative z-10 mt-4 sm:mt-6">
-										<div class="flex items-center justify-between gap-2">
-											<h3 class="text-[0.8125rem] sm:text-base lg:text-lg leading-tight font-extrabold text-white group-hover:text-cyan-400 transition-colors">
+										<div class="relative z-10 mt-4 sm:mt-6">
+											<h3 class="text-[0.8125rem] sm:text-base lg:text-lg leading-tight font-extrabold text-white">
 												{isBn ? (svc.title_bn || svc.title) : svc.title}
 											</h3>
-											<ArrowRight class="hidden sm:block w-4 h-4 shrink-0 text-white/60 group-hover:text-cyan-400 group-hover:translate-x-1 transition-all" />
+											<p class="hidden sm:block text-xs text-white/75 mt-1.5 leading-relaxed">
+												{isBn ? (svc.global_desc_bn || svc.global_desc || svc.subtitle_bn || svc.subtitle) : (svc.global_desc || svc.subtitle)}
+											</p>
 										</div>
-										<p class="hidden sm:block text-xs text-white/75 mt-1.5 leading-relaxed">
-											{isBn ? (svc.global_desc_bn || svc.global_desc || svc.subtitle_bn || svc.subtitle) : (svc.global_desc || svc.subtitle)}
-										</p>
 									</div>
-								</a>
+								{:else}
+									<a
+										href={svc.href_global || svc.href}
+										tabindex={real ? undefined : -1}
+										aria-hidden={real ? undefined : 'true'}
+										class="group relative overflow-hidden p-2.5 sm:p-5 lg:p-6 rounded-2xl sm:rounded-3xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 hover:border-cyan-400/40 backdrop-blur-sm transition-all duration-200 hover:-translate-y-1 flex flex-col justify-between min-h-[9.5rem] sm:min-h-[11rem] lg:min-h-[200px]"
+									>
+										{#if cardImg}
+											<img
+												src={cardImg}
+												alt={isBn ? (svc.title_bn || svc.title) : svc.title}
+												loading="lazy"
+												decoding="async"
+												class="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+											/>
+											<div class="absolute inset-0 bg-gradient-to-b from-slate-950/35 via-slate-950/55 to-slate-950/95"></div>
+										{/if}
+										<div class="relative z-10 flex items-start justify-between gap-3">
+											<div class="w-8 h-8 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-cyan-400/15 backdrop-blur-md border border-cyan-400/30 text-cyan-300 group-hover:bg-cyan-400 group-hover:text-slate-900 flex items-center justify-center transition-colors">
+												<IconComp class="w-4 h-4 sm:w-5 sm:h-5" />
+											</div>
+											<div class="hidden sm:flex items-center gap-1.5">
+												<span class="px-2 py-0.5 rounded-full text-[9px] font-bold bg-slate-950/65 backdrop-blur-md text-cyan-300 border border-cyan-400/30">
+													<Globe class="w-2.5 h-2.5 inline -mt-0.5 mr-0.5" />{t('ui_global')}
+												</span>
+												{#if badgeText}
+													<span class="px-2 py-0.5 rounded-full text-[9px] font-bold bg-slate-950/65 backdrop-blur-md text-white/85 border border-white/20">
+														{badgeText}
+													</span>
+												{/if}
+											</div>
+										</div>
+										<div class="relative z-10 mt-4 sm:mt-6">
+											<div class="flex items-center justify-between gap-2">
+												<h3 class="text-[0.8125rem] sm:text-base lg:text-lg leading-tight font-extrabold text-white group-hover:text-cyan-400 transition-colors">
+													{isBn ? (svc.title_bn || svc.title) : svc.title}
+												</h3>
+												<ArrowRight class="hidden sm:block w-4 h-4 shrink-0 text-white/60 group-hover:text-cyan-400 group-hover:translate-x-1 transition-all" />
+											</div>
+											<p class="hidden sm:block text-xs text-white/75 mt-1.5 leading-relaxed">
+												{isBn ? (svc.global_desc_bn || svc.global_desc || svc.subtitle_bn || svc.subtitle) : (svc.global_desc || svc.subtitle)}
+											</p>
+										</div>
+									</a>
+								{/if}
 						{/snippet}
 
 		<section class="relative overflow-hidden">
@@ -513,10 +551,10 @@ import PromoClaimStrip from '$lib/components/shared/PromoClaimStrip.svelte';
 							</p>
 						</div>
 						<h2 class="text-3xl sm:text-4xl font-black tracking-tight text-white">
-							{t('ui_available_worldwide')}
+							{loc(sec.title_en, sec.title_bn, t('ui_available_worldwide'))}
 						</h2>
 						<p class="text-sm text-white/60 mt-2 max-w-lg">
-							{t('ui_access_international_shipping_cross_border')}
+							{loc(sec.subtitle_en, sec.subtitle_bn, t('ui_access_international_shipping_cross_border'))}
 						</p>
 					</div>
 					<a
@@ -632,7 +670,7 @@ import PromoClaimStrip from '$lib/components/shared/PromoClaimStrip.svelte';
 	{:else if sec.type === 'services'}
 		{@render servicesBlock(sec)}
 	{:else if sec.type === 'global_services'}
-		{@render globalBlock()}
+		{@render globalBlock(sec)}
 	{:else if sec.type === 'ad_slot'}
 		<HomeAdSlot placement={sec.config.placement ?? 'banner'} limit={sec.config.limit ?? 3} />
 	{:else if sec.type === 'category_stores'}

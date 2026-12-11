@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { t } from '$lib/i18n/index.svelte.js';
 	import { api } from '$lib/api';
+	import { mediaUrl } from '$lib/utils/media-url';
 	import { toast } from 'svelte-sonner';
 	import { ImageIcon, Loader2, Upload, X } from 'lucide-svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -65,7 +66,7 @@
 		<div class="relative size-10 shrink-0 overflow-hidden rounded-lg border border-border bg-muted flex items-center justify-center text-muted-foreground">
 			<ImageIcon class="size-4" aria-hidden="true" />
 			{#if value && !broken}
-				<img src={value} alt="" class="absolute inset-0 size-full object-cover" onerror={() => (broken = true)} />
+				<img src={mediaUrl(value)} alt="" class="absolute inset-0 size-full object-cover" onerror={() => (broken = true)} />
 			{/if}
 		</div>
 		<Input {id} bind:value placeholder={t('ui_paste_a_link_or_upload')} aria-invalid={error ? 'true' : undefined} class="min-w-0 flex-1" />

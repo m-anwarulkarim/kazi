@@ -2,6 +2,8 @@
   import { page } from '$app/state';
   import { goto } from '$app/navigation';
   import { api } from '$lib/api';
+  import { auth } from '$lib/stores/auth.svelte';
+  import { country } from '$lib/stores/country.svelte';
   import { i18n } from '$lib/i18n/index.svelte.js';
   import { toast } from 'svelte-sonner';
   import {
@@ -254,7 +256,7 @@
 
   const salesText = $derived.by(() => {
     const sales = stats?.today_sales ?? [];
-    if (sales.length === 0) return money(0, 'BDT');
+    if (sales.length === 0) return money(0, country.current.currency_code || 'BDT');
     return money(sales[0].amount, sales[0].currency) + (sales.length > 1 ? ` +${sales.length - 1}` : '');
   });
 
@@ -316,9 +318,29 @@
   }
 
   const initial = (name: string) => (name.trim()[0] ?? '?').toUpperCase();
-  const canCancel = (s: string) => s !== 'cancelled' && s !== 'completed';
-  const canDelete = (s: string) => s === 'cancelled' || s === 'completed';
+  const canEditStatus = $derived(auth.hasPermission('orders.edit'));
+  const canDeletePerm = $derived(auth.hasPermission('orders.delete'));
+  const canCancel = (s: string) => canEditStatus && s !== 'cancelled' && s !== 'completed';
+  const canDelete = (_s: string) => canDeletePerm;
   const open = (id: string) => void goto(`/admin/group-orders/${id}`);
+  let unlockingId = $state<string | null>(null);
+
+  async function unlockGroupOrder(id: string) {
+    unlockingId = id;
+    try {
+      const res = await api.post(`/admin/group-orders/${id}/unlock`, {});
+      if (res.success) {
+        toast.success('Group order unlocked to Open');
+        await refresh();
+      } else {
+        toast.error(res.error || res.message || 'Could not unlock group order');
+      }
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Could not unlock group order');
+    } finally {
+      unlockingId = null;
+    }
+  }
 
   async function copyCode(row: Row) {
     try {
@@ -357,13 +379,44 @@
   groupOrderId={deleteId}
   shareCode={rows.find((r) => r.id === deleteId)?.share_code ?? ''}
   memberCount={rows.find((r) => r.id === deleteId)?.member_count ?? 0}
+  isActive={(() => {
+    const st = rows.find((r) => r.id === deleteId)?.status ?? '';
+    return st !== '' && st !== 'cancelled' && st !== 'completed';
+  })()}
   onclose={() => (deleteId = null)}
   ondone={refresh}
 />
 
 {#snippet statusBadge(row: Row)}
   {@const dl = deadline(row)}
-  <Badge variant="outline" class="whitespace-nowrap font-bold {STATUS[row.status]?.tone ?? ''}">{statusLabel(row.status)}</Badge>
+  {@const canAct = !isTrash && canEditStatus && (row.status === 'locked' || canCancel(row.status))}
+  {#if canAct}
+    <select
+      aria-label="Change group order status"
+      disabled={unlockingId === row.id}
+      value={row.status}
+      onchange={(e) => {
+        const val = (e.currentTarget as HTMLSelectElement).value;
+        (e.currentTarget as HTMLSelectElement).value = row.status;
+        if (val === 'open' && row.status === 'locked') {
+          void unlockGroupOrder(row.id);
+        } else if (val === 'cancelled') {
+          cancelId = row.id;
+        }
+      }}
+      class="cursor-pointer rounded-full border px-2.5 py-0.5 text-[11px] font-bold outline-none focus:ring-2 focus:ring-primary/30 {STATUS[row.status]?.tone ?? ''}"
+    >
+      <option value={row.status}>{statusLabel(row.status)}</option>
+      {#if row.status === 'locked'}
+        <option value="open">Unlock → Open</option>
+      {/if}
+      {#if canCancel(row.status)}
+        <option value="cancelled">Cancel Group Order…</option>
+      {/if}
+    </select>
+  {:else}
+    <Badge variant="outline" class="whitespace-nowrap font-bold {STATUS[row.status]?.tone ?? ''}">{statusLabel(row.status)}</Badge>
+  {/if}
   {#if dl}
     <p class="mt-1 text-[11px] font-semibold {dl.late ? 'text-destructive' : 'text-muted-foreground'}">{dl.text}</p>
   {/if}

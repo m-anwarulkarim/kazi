@@ -331,15 +331,25 @@ func (s *logisticsService) UpdateOnboarding(ctx context.Context, userID uuid.UUI
 	track("city_id", oldCity, newCity)
 
 	updates := map[string]interface{}{
-		"city_id":        cityID,
 		"vehicle_type":   vehicleType,
-		"vehicle_number": strPtrIfNotEmpty(vehicleNumber),
-		"license_number": strPtrIfNotEmpty(strings.TrimSpace(req.LicenseNumber)),
-		"license_expiry": licenseExpiry,
-		"nid_number":     strPtrIfNotEmpty(nidNumber),
 		"last_edited_by": userID,
 		"last_edited_at": now,
 		"updated_at":     now,
+	}
+	if strings.TrimSpace(req.CityID) != "" {
+		updates["city_id"] = cityID
+	}
+	if strings.TrimSpace(req.VehicleNumber) != "" {
+		updates["vehicle_number"] = strPtrIfNotEmpty(vehicleNumber)
+	}
+	if strings.TrimSpace(req.LicenseNumber) != "" {
+		updates["license_number"] = strPtrIfNotEmpty(strings.TrimSpace(req.LicenseNumber))
+	}
+	if strings.TrimSpace(req.LicenseExpiry) != "" {
+		updates["license_expiry"] = licenseExpiry
+	}
+	if strings.TrimSpace(req.NIDNumber) != "" {
+		updates["nid_number"] = strPtrIfNotEmpty(nidNumber)
 	}
 
 	action := "edit"
@@ -419,15 +429,68 @@ func (s *logisticsService) AdminUpdateOnboardingApplication(ctx context.Context,
 			userUpdates["full_name"] = fn
 		}
 	}
+	if req.CountryID != nil && strings.TrimSpace(*req.CountryID) != "" {
+		cid, perr := uuid.Parse(strings.TrimSpace(*req.CountryID))
+		if perr != nil {
+			return nil, newLogisticsUserErr(http.StatusBadRequest, "invalid_country", "Invalid country_id UUID")
+		}
+		var cc string
+		if err := s.db.WithContext(ctx).Table("countries").Select("code").Where("id = ? AND deleted_at IS NULL", cid).Scan(&cc).Error; err == nil && strings.TrimSpace(cc) != "" {
+			cc = strings.ToUpper(strings.TrimSpace(cc))
+			countryCode = cc
+			updates["country_id"] = cid
+			updates["country_code"] = cc
+			driverUpdates["country_id"] = cid
+			driverUpdates["country_code"] = cc
+			userUpdates["country_code"] = cc
+		}
+	} else if req.CountryCode != nil && strings.TrimSpace(*req.CountryCode) != "" {
+		cc := strings.ToUpper(strings.TrimSpace(*req.CountryCode))
+		countryCode = cc
+		updates["country_code"] = cc
+		driverUpdates["country_code"] = cc
+		userUpdates["country_code"] = cc
+		var cid uuid.UUID
+		if err := s.db.WithContext(ctx).Table("countries").Select("id").Where("UPPER(code) = ? AND deleted_at IS NULL", cc).Scan(&cid).Error; err == nil && cid != uuid.Nil {
+			updates["country_id"] = cid
+			driverUpdates["country_id"] = cid
+		}
+	}
 	if req.Phone != nil {
 		if ph := strings.TrimSpace(*req.Phone); ph != "" && ph != app.Phone {
 			norm, perr := NormalizePhoneForCountry(ph, countryCode)
 			if perr != nil {
 				return nil, perr
 			}
+			var dup int64
+			if err := s.db.WithContext(ctx).Table("users").
+				Where("phone = ? AND id <> ? AND deleted_at IS NULL", norm, app.UserID).
+				Count(&dup).Error; err != nil {
+				return nil, err
+			}
+			if dup > 0 {
+				return nil, newLogisticsUserErr(http.StatusConflict, "phone_in_use", "Phone number is already in use by another account")
+			}
 			track("phone", app.Phone, norm)
 			updates["phone"] = norm
 			userUpdates["phone"] = norm
+		}
+	}
+	if req.Email != nil {
+		em := strings.ToLower(strings.TrimSpace(*req.Email))
+		if em != "" && em != riderPtrStr(app.Email) {
+			var dup int64
+			if err := s.db.WithContext(ctx).Table("users").
+				Where("LOWER(email) = ? AND id <> ? AND deleted_at IS NULL", em, app.UserID).
+				Count(&dup).Error; err != nil {
+				return nil, err
+			}
+			if dup > 0 {
+				return nil, newLogisticsUserErr(http.StatusConflict, "email_in_use", "Email address is already in use by another account")
+			}
+			track("email", riderPtrStr(app.Email), em)
+			updates["email"] = em
+			userUpdates["email"] = em
 		}
 	}
 
@@ -451,14 +514,47 @@ func (s *logisticsService) AdminUpdateOnboardingApplication(ctx context.Context,
 			if verr != nil {
 				return nil, verr
 			}
+			if vn != "" {
+				var dup int64
+				_ = s.db.WithContext(ctx).Table("drivers").
+					Where("LOWER(TRIM(vehicle_number)) = LOWER(?) AND user_id <> ? AND deleted_at IS NULL", vn, app.UserID).
+					Count(&dup).Error
+				if dup > 0 {
+					return nil, newLogisticsUserErr(http.StatusConflict, "vehicle_in_use", "Vehicle number is already registered to another rider")
+				}
+			}
 			track("vehicle_number", riderPtrStr(app.VehicleNumber), vn)
 			updates["vehicle_number"] = strPtrIfNotEmpty(vn)
 			driverUpdates["vehicle_number"] = strPtrIfNotEmpty(vn)
 		}
 	}
+	if req.VehicleBrand != nil {
+		v := strings.TrimSpace(*req.VehicleBrand)
+		updates["vehicle_brand"] = strPtrIfNotEmpty(v)
+		driverUpdates["vehicle_brand"] = strPtrIfNotEmpty(v)
+	}
+	if req.VehicleModel != nil {
+		v := strings.TrimSpace(*req.VehicleModel)
+		updates["vehicle_model"] = strPtrIfNotEmpty(v)
+		driverUpdates["vehicle_model"] = strPtrIfNotEmpty(v)
+	}
+	if req.VehicleColor != nil {
+		v := strings.TrimSpace(*req.VehicleColor)
+		updates["vehicle_color"] = strPtrIfNotEmpty(v)
+		driverUpdates["vehicle_color"] = strPtrIfNotEmpty(v)
+	}
 	if req.LicenseNumber != nil {
 		ln := strings.TrimSpace(*req.LicenseNumber)
 		if ln != riderPtrStr(app.LicenseNumber) {
+			if ln != "" {
+				var dup int64
+				_ = s.db.WithContext(ctx).Table("drivers").
+					Where("LOWER(TRIM(license_number)) = LOWER(?) AND user_id <> ? AND deleted_at IS NULL", ln, app.UserID).
+					Count(&dup).Error
+				if dup > 0 {
+					return nil, newLogisticsUserErr(http.StatusConflict, "license_in_use", "Driving license number is already registered to another rider")
+				}
+			}
 			track("license_number", riderPtrStr(app.LicenseNumber), ln)
 			updates["license_number"] = strPtrIfNotEmpty(ln)
 			driverUpdates["license_number"] = strPtrIfNotEmpty(ln)
@@ -543,6 +639,7 @@ func (s *logisticsService) AdminUpdateOnboardingApplication(ctx context.Context,
 			driverUpdates["postcode"] = pc
 		}
 	}
+	var autoZoneID *uuid.UUID
 	if req.BaseLat != nil && req.BaseLng != nil {
 		updates["base_lat"] = *req.BaseLat
 		updates["base_lng"] = *req.BaseLng
@@ -551,10 +648,122 @@ func (s *logisticsService) AdminUpdateOnboardingApplication(ctx context.Context,
 		driverUpdates["base_zone_set_at"] = now
 		driverUpdates["current_location"] = gorm.Expr("ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography", *req.BaseLng, *req.BaseLat)
 		driverUpdates["last_location_update"] = now
+		var zid uuid.UUID
+		if err := s.db.WithContext(ctx).Raw(`
+			SELECT id FROM zones
+			WHERE is_active = true AND boundary IS NOT NULL
+			  AND ST_Contains(boundary::geometry, ST_SetSRID(ST_MakePoint(?, ?), 4326))
+			ORDER BY created_at ASC LIMIT 1
+		`, *req.BaseLng, *req.BaseLat).Scan(&zid).Error; err == nil && zid != uuid.Nil {
+			autoZoneID = &zid
+			driverUpdates["zone_id"] = zid
+			if req.HomeZoneID == nil && app.HomeZoneID == nil {
+				updates["home_zone_id"] = zid
+				driverUpdates["home_zone_id"] = zid
+			}
+		}
 	}
 	if req.BaseRadiusM != nil && *req.BaseRadiusM > 0 {
 		updates["base_radius_m"] = *req.BaseRadiusM
 		driverUpdates["base_radius_m"] = *req.BaseRadiusM
+	}
+	if req.CityName != nil {
+		cn := strings.TrimSpace(*req.CityName)
+		updates["city_name"] = strPtrIfNotEmpty(cn)
+		driverUpdates["city_name"] = strPtrIfNotEmpty(cn)
+	}
+	if req.HomeZoneID != nil {
+		hz := strings.TrimSpace(*req.HomeZoneID)
+		if hz == "" {
+			updates["home_zone_id"] = nil
+			driverUpdates["home_zone_id"] = nil
+		} else if hzid, perr := uuid.Parse(hz); perr == nil {
+			updates["home_zone_id"] = hzid
+			driverUpdates["home_zone_id"] = hzid
+			if autoZoneID == nil {
+				autoZoneID = &hzid
+			}
+		} else {
+			return nil, newLogisticsUserErr(http.StatusBadRequest, "invalid_home_zone", "Invalid home_zone_id UUID")
+		}
+	}
+	if req.FleetType != nil && strings.TrimSpace(*req.FleetType) != "" {
+		ft := strings.ToLower(strings.TrimSpace(*req.FleetType))
+		if ft != FleetTypeMerchantOwn && ft != FleetTypeKaziSystem && ft != FleetTypeThirdParty {
+			return nil, newLogisticsUserErr(http.StatusBadRequest, "invalid_fleet_type", "fleet_type must be merchant_own, kazi_system, or third_party")
+		}
+		updates["fleet_type"] = ft
+		driverUpdates["fleet_type"] = ft
+	}
+	if req.MerchantID != nil {
+		ms := strings.TrimSpace(*req.MerchantID)
+		if ms == "" {
+			updates["merchant_id"] = nil
+			driverUpdates["merchant_id"] = nil
+		} else if mid, perr := uuid.Parse(ms); perr == nil {
+			updates["merchant_id"] = mid
+			driverUpdates["merchant_id"] = mid
+		} else {
+			return nil, newLogisticsUserErr(http.StatusBadRequest, "invalid_merchant", "Invalid merchant_id UUID")
+		}
+	}
+	if req.MaxWeightKg != nil {
+		if *req.MaxWeightKg <= 0 {
+			return nil, newLogisticsUserErr(http.StatusBadRequest, "invalid_weight", "max_weight_kg must be greater than 0")
+		}
+		updates["max_weight_kg"] = *req.MaxWeightKg
+		driverUpdates["max_weight_kg"] = *req.MaxWeightKg
+	}
+	if req.NIDVerified != nil {
+		updates["nid_verified"] = *req.NIDVerified
+		driverUpdates["nid_verified"] = *req.NIDVerified
+	}
+	if req.SOSContactName != nil {
+		v := strings.TrimSpace(*req.SOSContactName)
+		updates["sos_contact_name"] = strPtrIfNotEmpty(v)
+		driverUpdates["sos_contact_name"] = strPtrIfNotEmpty(v)
+	}
+	if req.SOSContactPhone != nil {
+		v := strings.TrimSpace(*req.SOSContactPhone)
+		updates["sos_contact_phone"] = strPtrIfNotEmpty(v)
+		driverUpdates["sos_contact_phone"] = strPtrIfNotEmpty(v)
+	}
+	if req.BankAccount != nil {
+		if raw, merr := json.Marshal(req.BankAccount); merr == nil {
+			updates["bank_account"] = gorm.Expr("?::jsonb", string(raw))
+			driverUpdates["bank_account"] = gorm.Expr("?::jsonb", string(raw))
+		}
+	}
+	docsTouched := false
+	if req.AvatarURL != nil {
+		v := strings.TrimSpace(*req.AvatarURL)
+		updates["avatar_url"] = strPtrIfNotEmpty(v)
+		userUpdates["avatar_url"] = strPtrIfNotEmpty(v)
+		docsTouched = true
+	}
+	if req.NIDFrontURL != nil {
+		updates["nid_front_url"] = strPtrIfNotEmpty(strings.TrimSpace(*req.NIDFrontURL))
+		docsTouched = true
+	}
+	if req.NIDBackURL != nil {
+		updates["nid_back_url"] = strPtrIfNotEmpty(strings.TrimSpace(*req.NIDBackURL))
+		docsTouched = true
+	}
+	if req.LicenseURL != nil {
+		updates["license_url"] = strPtrIfNotEmpty(strings.TrimSpace(*req.LicenseURL))
+		docsTouched = true
+	}
+	if req.LicenseBackURL != nil {
+		updates["license_back_url"] = strPtrIfNotEmpty(strings.TrimSpace(*req.LicenseBackURL))
+		docsTouched = true
+	}
+	if req.VehiclePhotoURL != nil {
+		updates["vehicle_photo_url"] = strPtrIfNotEmpty(strings.TrimSpace(*req.VehiclePhotoURL))
+		docsTouched = true
+	}
+	if req.SelfieURL != nil {
+		updates["selfie_url"] = strPtrIfNotEmpty(strings.TrimSpace(*req.SelfieURL))
+		docsTouched = true
 	}
 
 	if err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
@@ -562,10 +771,29 @@ func (s *logisticsService) AdminUpdateOnboardingApplication(ctx context.Context,
 			return err
 		}
 		if app.Status == models.OnboardingApproved && app.UserID != uuid.Nil {
+			if docsTouched {
+				var refreshed models.DriverOnboardingApplication
+				if err := tx.Where("id = ?", appID).First(&refreshed).Error; err == nil {
+					if rawDocs, merr := json.Marshal(buildDriverDocumentsFromApp(&refreshed)); merr == nil {
+						driverUpdates["documents"] = gorm.Expr("?::jsonb", string(rawDocs))
+					}
+				}
+			}
 			if len(driverUpdates) > 0 {
 				driverUpdates["updated_at"] = now
 				if err := tx.Table("drivers").Where("user_id = ?", app.UserID).Updates(driverUpdates).Error; err != nil {
 					return err
+				}
+			}
+			if autoZoneID != nil {
+				var drvID uuid.UUID
+				if err := tx.Raw(`SELECT id FROM drivers WHERE user_id = ? AND deleted_at IS NULL LIMIT 1`, app.UserID).Scan(&drvID).Error; err == nil && drvID != uuid.Nil {
+					_ = tx.Exec(`UPDATE driver_zones SET is_primary = false WHERE driver_id = ?`, drvID).Error
+					_ = tx.Exec(`
+						INSERT INTO driver_zones (driver_id, zone_id, is_primary, assigned_at)
+						VALUES (?, ?, true, now())
+						ON CONFLICT (driver_id, zone_id) DO UPDATE SET is_primary = true, assigned_at = now()
+					`, drvID, *autoZoneID).Error
 				}
 			}
 			if len(userUpdates) > 0 {

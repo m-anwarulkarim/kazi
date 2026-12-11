@@ -454,7 +454,16 @@ func (h *LogisticsHandler) ReviewOnboarding(w http.ResponseWriter, r *http.Reque
 		logisticsFail(w, "ReviewOnboarding", err, http.StatusBadRequest)
 		return
 	}
-	response.Success(w, http.StatusOK, "Onboarding application reviewed", nil)
+	var respData interface{}
+	if appID, err := uuid.Parse(req.ApplicationID); err == nil {
+		if app, aerr := h.service.GetOnboardingApplicationByID(r.Context(), appID); aerr == nil && app != nil {
+			respData = map[string]interface{}{
+				"driver_id":   app.DriverID,
+				"application": app,
+			}
+		}
+	}
+	response.Success(w, http.StatusOK, "Onboarding application reviewed", respData)
 }
 
 // ── SOS ─────────────────────────────────────────────────────────────
