@@ -1,3 +1,4 @@
+# syntax=docker/dockerfile:1
 # ==============================================================================
 # Multi-stage Dockerfile for SvelteKit Frontend
 # ==============================================================================
@@ -13,10 +14,12 @@ ENV NODE_OPTIONS="--max-old-space-size=4096"
 WORKDIR /app
 
 COPY package.json package-lock.json ./
-RUN npm ci
+RUN --mount=type=cache,target=/root/.npm \
+    npm ci
 
 COPY . .
-RUN npm run build
+RUN --mount=type=cache,target=/app/node_modules/.vite \
+    npm run build
 
 # Production Stage
 FROM node:24-alpine
@@ -25,12 +28,15 @@ RUN addgroup -S kazi && adduser -S kazi -G kazi && mkdir -p /home/kazi/app && ch
 
 WORKDIR /home/kazi/app
 
-COPY --chown=kazi:kazi --from=builder /app/build ./build
+# Install prod dependencies BEFORE copying build output so node_modules layer stays cached across code deploys
 COPY --chown=kazi:kazi --from=builder /app/package.json .
 COPY --chown=kazi:kazi --from=builder /app/package-lock.json .
+RUN --mount=type=cache,target=/root/.npm \
+    npm ci --omit=dev && chown -R kazi:kazi /home/kazi/app/node_modules
+
+COPY --chown=kazi:kazi --from=builder /app/build ./build
 
 USER kazi
-RUN npm ci --omit=dev && npm cache clean --force
 EXPOSE 3000
 
 ENV NODE_ENV=production
