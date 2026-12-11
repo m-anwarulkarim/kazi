@@ -129,16 +129,17 @@ func mapSchemaType(t string) genai.Type {
 	}
 }
 
-// ChatWithTools executes a native Gemini function-calling turn using google.golang.org/genai.
-func (g *GeminiProvider) ChatWithTools(ctx context.Context, req ToolChatRequest) (*ToolChatResponse, error) {
-	if !g.IsAvailable() {
-		return nil, errors.New("gemini provider is not available")
-	}
-
-	contents := make([]*genai.Content, 0, len(req.Turns))
-	for _, turn := range req.Turns {
+// buildGeminiToolContents converts ToolTurn slices into []*genai.Content while
+// preserving raw model Content (including Thought and ThoughtSignature parts) verbatim.
+func buildGeminiToolContents(turns []ToolTurn) []*genai.Content {
+	contents := make([]*genai.Content, 0, len(turns))
+	for _, turn := range turns {
 		switch turn.Role {
 		case "model", "assistant":
+			if raw, ok := turn.RawContent.(*genai.Content); ok && raw != nil && len(raw.Parts) > 0 {
+				contents = append(contents, raw)
+				continue
+			}
 			parts := make([]*genai.Part, 0, len(turn.ToolCalls)+1)
 			if turn.Text != "" {
 				parts = append(parts, genai.NewPartFromText(turn.Text))
@@ -166,6 +167,9 @@ func (g *GeminiProvider) ChatWithTools(ctx context.Context, req ToolChatRequest)
 				res = map[string]any{}
 			}
 			frPart := genai.NewPartFromFunctionResponse(turn.ToolName, res)
+			if turn.ToolCallID != "" && frPart.FunctionResponse != nil {
+				frPart.FunctionResponse.ID = turn.ToolCallID
+			}
 			// Merge consecutive tool responses into a single RoleUser content for parallel function calls
 			if n := len(contents); n > 0 && contents[n-1].Role == genai.RoleUser && len(contents[n-1].Parts) > 0 && contents[n-1].Parts[0].FunctionResponse != nil {
 				contents[n-1].Parts = append(contents[n-1].Parts, frPart)
@@ -181,6 +185,16 @@ func (g *GeminiProvider) ChatWithTools(ctx context.Context, req ToolChatRequest)
 			}
 		}
 	}
+	return contents
+}
+
+// ChatWithTools executes a native Gemini function-calling turn using google.golang.org/genai.
+func (g *GeminiProvider) ChatWithTools(ctx context.Context, req ToolChatRequest) (*ToolChatResponse, error) {
+	if !g.IsAvailable() {
+		return nil, errors.New("gemini provider is not available")
+	}
+
+	contents := buildGeminiToolContents(req.Turns)
 
 	if len(contents) == 0 {
 		return nil, errors.New("tool chat request has no turns")
@@ -250,6 +264,7 @@ func (g *GeminiProvider) ChatWithTools(ctx context.Context, req ToolChatRequest)
 		}
 	}
 	if len(resp.Candidates) > 0 && resp.Candidates[0] != nil && resp.Candidates[0].Content != nil {
+		out.RawContent = resp.Candidates[0].Content
 		var textParts []string
 		for _, part := range resp.Candidates[0].Content.Parts {
 			if part == nil {

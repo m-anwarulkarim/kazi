@@ -44,7 +44,7 @@ func sanitizeBusinessModels(in []string) (models.StringArr, error) {
 	if len(in) == 0 {
 		return models.StringArr{"B2C"}, nil
 	}
-	seen := make(map[string]bool, 3)
+	seen := make(map[string]bool, 4)
 	out := make(models.StringArr, 0, len(in))
 	for _, raw := range in {
 		v := strings.ToUpper(strings.TrimSpace(raw))
@@ -52,13 +52,13 @@ func sanitizeBusinessModels(in []string) (models.StringArr, error) {
 			continue
 		}
 		switch v {
-		case "B2B", "B2C", "C2C":
+		case "B2B", "B2C", "C2C", "D2C":
 			if !seen[v] {
 				seen[v] = true
 				out = append(out, v)
 			}
 		default:
-			return nil, fmt.Errorf("invalid business_model %q: must be B2B, B2C, or C2C", raw)
+			return nil, fmt.Errorf("invalid business_model %q: must be B2B, B2C, C2C, or D2C", raw)
 		}
 	}
 	if len(out) == 0 {

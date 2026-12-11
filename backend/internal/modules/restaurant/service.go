@@ -609,7 +609,7 @@ func restoFixBuildUpdates(req *UpdateRestaurantRequest, allowFeatured bool) (map
 		u["is_instant_pharmacy"] = *req.IsInstantPharmacy
 	}
 	if req.BusinessModels != nil {
-		seen := make(map[string]bool, 3)
+		seen := make(map[string]bool, 4)
 		cleaned := make(models.StringArr, 0, len(*req.BusinessModels))
 		for _, raw := range *req.BusinessModels {
 			v := strings.ToUpper(strings.TrimSpace(raw))
@@ -617,13 +617,13 @@ func restoFixBuildUpdates(req *UpdateRestaurantRequest, allowFeatured bool) (map
 				continue
 			}
 			switch v {
-			case "B2B", "B2C", "C2C":
+			case "B2B", "B2C", "C2C", "D2C":
 				if !seen[v] {
 					seen[v] = true
 					cleaned = append(cleaned, v)
 				}
 			default:
-				return nil, restoFixBadField("invalid_business_models", fmt.Sprintf("Invalid business model %q: must be B2B, B2C, or C2C", raw))
+				return nil, restoFixBadField("invalid_business_models", fmt.Sprintf("Invalid business model %q: must be B2B, B2C, C2C, or D2C", raw))
 			}
 		}
 		if len(cleaned) == 0 {
@@ -1028,6 +1028,16 @@ func (s *restaurantService) CreateProduct(ctx context.Context, req *CreateProduc
 	if br := strings.TrimSpace(req.Brand); br != "" {
 		product.Brand = &br
 	}
+	if req.BrandID != nil {
+		product.BrandID = req.BrandID
+		if product.Brand == nil || strings.TrimSpace(*product.Brand) == "" {
+			var brandName string
+			if err := s.db.WithContext(ctx).Table("brands").Select("name").Where("id = ?", *req.BrandID).Scan(&brandName).Error; err == nil && strings.TrimSpace(brandName) != "" {
+				bn := strings.TrimSpace(brandName)
+				product.Brand = &bn
+			}
+		}
+	}
 	if req.StockQty > 0 {
 		product.StockQuantity = &req.StockQty
 	}
@@ -1199,6 +1209,17 @@ func (s *restaurantService) UpdateProduct(ctx context.Context, merchantID, produ
 			product.Brand = &v
 		} else {
 			product.Brand = nil
+			product.BrandID = nil
+		}
+	}
+	if req.BrandID != nil {
+		product.BrandID = req.BrandID
+		if product.Brand == nil || strings.TrimSpace(*product.Brand) == "" {
+			var brandName string
+			if err := s.db.WithContext(ctx).Table("brands").Select("name").Where("id = ?", *req.BrandID).Scan(&brandName).Error; err == nil && strings.TrimSpace(brandName) != "" {
+				bn := strings.TrimSpace(brandName)
+				product.Brand = &bn
+			}
 		}
 	}
 	if req.DiscountReason != nil {
@@ -1506,6 +1527,7 @@ func (s *restaurantService) syncProductModifierGroups(ctx context.Context, produ
 					IsDefault:   opt.IsDefault,
 					IsAvailable: avail,
 					SortOrder:   j,
+					Metadata:    models.JSON("{}"),
 				}
 				if bn := strings.TrimSpace(opt.NameBn); bn != "" {
 					mo.NameBn = &bn

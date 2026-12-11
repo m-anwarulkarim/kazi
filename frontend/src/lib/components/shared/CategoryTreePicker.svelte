@@ -191,6 +191,20 @@
 		}
 	}
 
+	const desktopGridClass = $derived(
+		columns.length <= 1
+			? 'md:grid-cols-1'
+			: columns.length === 2
+				? 'md:grid-cols-2'
+				: 'md:grid-cols-3'
+	);
+
+	const activeMobileCol = $derived(columns[columns.length - 1] ?? columns[0]);
+
+	function navigateBreadcrumb(targetLevel: number) {
+		activePath = activePath.slice(0, targetLevel);
+	}
+
 	function removeChip(nodeId: string) {
 		const next = selectedIds.filter((id) => id !== nodeId);
 		const nextPrimary = primaryId === nodeId ? (next[0] ?? '') : primaryId;
@@ -198,10 +212,10 @@
 	}
 </script>
 
-<div class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden space-y-3 p-3.5">
+<div class="min-w-0 w-full rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden space-y-3 p-3.5">
 	<!-- Top bar: Search + Vertical badge -->
 	<div class="flex flex-wrap items-center justify-between gap-2">
-		<div class="relative flex-1 min-w-[200px]">
+		<div class="relative flex-1 min-w-0">
 			<Search class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
 			<input
 				type="text"
@@ -308,15 +322,91 @@
 			{/if}
 		</div>
 	{:else}
-		<!-- Cascading Multi-Level Columns: Parent → Child → Sub-Child -->
-		<div class="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+		<!-- Mobile (< md): Breadcrumb Drill-Down showing 1 active level at a time -->
+		<div class="md:hidden space-y-2 min-w-0">
+			<div class="flex flex-wrap items-center gap-1 text-[11px] font-semibold text-slate-500">
+				<button
+					type="button"
+					onclick={() => navigateBreadcrumb(0)}
+					class="px-2 py-0.5 rounded-md cursor-pointer transition-colors {columns.length === 1
+						? 'bg-indigo-50 text-indigo-700 font-bold dark:bg-indigo-950/60 dark:text-indigo-300'
+						: 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300'}"
+				>
+					All Categories
+				</button>
+				{#each columns.slice(1) as crumb (crumb.level)}
+					<ChevronRight class="w-3 h-3 text-slate-400 shrink-0" />
+					<button
+						type="button"
+						onclick={() => navigateBreadcrumb(crumb.level)}
+						class="px-2 py-0.5 rounded-md truncate max-w-[140px] cursor-pointer transition-colors {crumb.level === columns.length - 1
+							? 'bg-indigo-50 text-indigo-700 font-bold dark:bg-indigo-950/60 dark:text-indigo-300'
+							: 'hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300'}"
+					>
+						{crumb.parentName}
+					</button>
+				{/each}
+			</div>
+
+			{#if activeMobileCol}
+				<div class="min-w-0 rounded-xl border border-slate-200/90 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 overflow-hidden flex flex-col">
+					<div class="px-3 py-2 border-b border-slate-200/80 dark:border-slate-800 bg-slate-100/70 dark:bg-slate-900 flex items-center justify-between gap-2">
+						<span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 truncate">
+							{activeMobileCol.level === 0
+								? 'Level 1 · Parent'
+								: `Level ${activeMobileCol.level + 1} · ${activeMobileCol.parentName}`}
+						</span>
+						<span class="text-[10px] font-mono text-slate-400 shrink-0">{activeMobileCol.nodes.length}</span>
+					</div>
+					<div class="max-h-60 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800/80">
+						{#each activeMobileCol.nodes as node (node.id)}
+							{@const isActiveBranch = activePath[activeMobileCol.level] === node.id}
+							{@const isSelected = selectedIds.includes(node.id)}
+							{@const hasKids = node.children.length > 0}
+							<div
+								class="flex items-center gap-2 px-3 py-2.5 text-xs transition-colors {isActiveBranch
+									? 'bg-indigo-50/90 dark:bg-indigo-950/40 text-indigo-800 dark:text-indigo-200 font-bold'
+									: 'hover:bg-white dark:hover:bg-slate-900 text-slate-700 dark:text-slate-200'}"
+							>
+								<button
+									type="button"
+									onclick={() => toggleSelect(node.id)}
+									title={isSelected ? 'Unselect category' : 'Select category'}
+									class="w-4 h-4 rounded border flex items-center justify-center shrink-0 cursor-pointer {isSelected
+										? 'bg-indigo-600 border-indigo-600 text-white'
+										: 'border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900'}"
+								>
+									{#if isSelected}<Check class="w-3 h-3" />{/if}
+								</button>
+								<button
+									type="button"
+									onclick={() => handleNodeClick(activeMobileCol.level, node)}
+									class="flex-1 flex items-center justify-between gap-1.5 min-w-0 text-left cursor-pointer"
+								>
+									<span class="truncate">{node.name}</span>
+									{#if hasKids}
+										<span class="inline-flex items-center gap-0.5 text-[10px] text-slate-400 shrink-0">
+											<span>{node.children.length}</span>
+											<ChevronRight class="w-3.5 h-3.5" />
+										</span>
+									{/if}
+								</button>
+							</div>
+						{/each}
+					</div>
+				</div>
+			{/if}
+		</div>
+
+		<!-- Desktop (md+): Adaptive Cascading Multi-Level Columns (1 → 2 → 3 cols) -->
+		<div class="hidden md:grid {desktopGridClass} gap-2.5">
 			{#each columns as col (col.level)}
-				<div class="rounded-xl border border-slate-200/90 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 overflow-hidden flex flex-col">
-					<div class="px-3 py-2 border-b border-slate-200/80 dark:border-slate-800 bg-slate-100/70 dark:bg-slate-900 flex items-center justify-between">
+				<div class="min-w-0 rounded-xl border border-slate-200/90 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/40 overflow-hidden flex flex-col">
+					<div class="px-3 py-2 border-b border-slate-200/80 dark:border-slate-800 bg-slate-100/70 dark:bg-slate-900 flex items-center justify-between gap-2">
 						<span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 truncate">
 							{col.level === 0 ? 'Level 1 · Parent' : `Level ${col.level + 1} · ${col.parentName}`}
 						</span>
-						<span class="text-[10px] font-mono text-slate-400">{col.nodes.length}</span>
+						<span class="text-[10px] font-mono text-slate-400 shrink-0">{col.nodes.length}</span>
 					</div>
 					<div class="max-h-56 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800/80">
 						{#each col.nodes as node (node.id)}

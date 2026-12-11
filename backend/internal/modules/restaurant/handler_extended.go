@@ -127,6 +127,10 @@ func (h *RestaurantHandler) RegisterExtendedRoutes(r chi.Router, authMiddleware 
 		p.Put("/my/store-hours", h.UpdateStoreHours)
 		p.Put("/my/settings", h.UpdateMerchantSettings)
 
+		// Master selectable brands
+		p.Get("/my/brands", h.ListMyBrands)
+		p.Post("/my/brands", h.CreateMyBrand)
+
 		// Global shipping (merchant — enforced by 'global_shipping' feature flag)
 		p.Group(func(gs chi.Router) {
 			gs.Use(RequireMerchantFeature(h.service.GetDB(), "global_shipping"))

@@ -9,6 +9,7 @@
 	import ModifierGroupEditor, { type ModifierGroup } from '$lib/components/shared/ModifierGroupEditor.svelte';
 	import SkuVariantEditor, { type SkuVariantRow } from '$lib/components/shared/SkuVariantEditor.svelte';
 	import CategoryTreePicker from '$lib/components/shared/CategoryTreePicker.svelte';
+	import BrandPicker from '$lib/components/shared/BrandPicker.svelte';
 	import AiCatalogAssistButton from '$lib/components/shared/AiCatalogAssistButton.svelte';
 	import ProductPricingSection from '$lib/components/shared/ProductPricingSection.svelte';
 	import { formatCurrency } from '$lib/utils/formatters';
@@ -199,6 +200,7 @@
 	let sku = $state('');
 	let barcode = $state('');
 	let brand = $state('');
+	let brandId = $state<string | null>(null);
 	let stockQuantity = $state<number>(50);
 	let trackStock = $state(false);
 	let isAvailable = $state(true);
@@ -246,6 +248,19 @@
 	let profitMarginPct = $derived(
 		costPrice > 0 && basePrice > 0 ? Math.round(((basePrice - costPrice) / basePrice) * 100) : 0
 	);
+
+	let showFoodFields = $derived.by(() => {
+		const store = stores.find((s) => s.id === merchantId);
+		const slugs = store?.service_slugs?.length
+			? store.service_slugs
+			: store?.business_type
+				? [store.business_type]
+				: [];
+		if (slugs.length === 0) return true;
+		return getProductFormSchema(slugs).some(
+			(f) => f.key === 'dietary_tags' || f.key === 'spice_level' || f.key === 'cuisine_ids'
+		);
+	});
 
 	function toggleTag(list: string[], val: string): string[] {
 		return list.includes(val) ? list.filter((x) => x !== val) : [...list, val];
@@ -381,6 +396,7 @@
 				sku = p.sku || '';
 				barcode = (p as { barcode?: string }).barcode || '';
 				brand = (p as { brand?: string }).brand || '';
+				brandId = (p as { brand_id?: string | null }).brand_id ?? null;
 				stockQuantity = p.stock_quantity ?? 50;
 				trackStock = Boolean(p.track_stock);
 				isAvailable = Boolean(p.is_available);
@@ -568,6 +584,7 @@
 				sku: sku.trim(),
 				barcode: barcode.trim(),
 				brand: brand.trim(),
+				brand_id: brandId || undefined,
 				stock_quantity: Number(stockQuantity) || 0,
 				track_stock: trackStock,
 				is_available: isAvailable,
@@ -708,7 +725,7 @@
 	{:else}
 		<div class="grid gap-5 lg:grid-cols-12">
 			<!-- LEFT COLUMN (8 cols) -->
-			<div class="space-y-5 lg:col-span-8">
+			<div class="min-w-0 space-y-5 lg:col-span-8">
 				<!-- 1. Basic Information -->
 				<Card class="border-slate-200/80 dark:border-slate-800">
 					<CardHeader class="pb-3">
@@ -750,46 +767,52 @@
 							<Input id="p-name" bind:value={name} required />
 						</div>
 
-						<div class="grid gap-3 sm:grid-cols-3">
-							<div>
+						<div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+							<div class="min-w-0">
 								<label class="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300" for="p-short-name">
 									Kitchen Short Name (KOT)
 								</label>
-								<Input id="p-short-name" bind:value={shortName} placeholder="e.g. CHK TK MOS" />
+								<Input id="p-short-name" bind:value={shortName} placeholder="e.g. CHK TK MOS" class="min-w-0 w-full" />
 							</div>
-							<div>
+							<div class="min-w-0">
 								<label class="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300" for="p-spice">
 									Spice Level
 								</label>
-								<div class="flex items-center gap-2">
+								<div class="flex min-w-0 items-center gap-2">
 									<select
 										id="p-spice"
 										bind:value={spiceLevel}
-										class="h-9 flex-1 rounded-md border border-slate-200 bg-white px-2.5 text-xs dark:border-slate-700 dark:bg-slate-900"
+										class="h-9 min-w-0 flex-1 w-full rounded-md border border-slate-200 bg-white px-2.5 text-xs dark:border-slate-700 dark:bg-slate-900"
 									>
 										<option value="">None</option>
 										<option value="mild">Mild</option>
-										<option value="mild_medium">Mild-Medium</option>
+										{#if spiceLevel === 'mild_medium'}
+											<option value="mild_medium">Mild-Medium (Legacy)</option>
+										{/if}
 										<option value="medium">Medium</option>
-										<option value="medium_hot">Medium-Hot</option>
+										{#if spiceLevel === 'medium_hot'}
+											<option value="medium_hot">Medium-Hot (Legacy)</option>
+										{/if}
 										<option value="hot">Hot</option>
 										<option value="extra_hot">Extra Hot</option>
 									</select>
-									{#if spiceLevel}
-										<SpiceLevelBadge level={spiceLevel} compact />
+									{#if spiceLevel && spiceLevel !== 'none'}
+										<div class="shrink-0">
+											<SpiceLevelBadge level={spiceLevel} compact />
+										</div>
 									{/if}
 								</div>
 							</div>
-							<div>
+							<div class="min-w-0 sm:col-span-2 xl:col-span-1">
 								<label class="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300" for="p-unit">
 									Unit (Grouped)
 								</label>
-								<div class="flex items-center gap-1.5">
-									<Input id="p-unit-val" type="number" step="any" bind:value={unitValue} placeholder="250" class="w-20" />
+								<div class="grid grid-cols-[76px_minmax(0,1fr)] items-center gap-2">
+									<Input id="p-unit-val" type="number" step="any" min="0" bind:value={unitValue} placeholder="Qty" class="w-full min-w-0" />
 									<select
 										id="p-unit"
 										bind:value={unit}
-										class="h-9 flex-1 rounded-md border border-slate-200 bg-white px-2 text-xs dark:border-slate-700 dark:bg-slate-900"
+										class="h-9 min-w-0 w-full rounded-md border border-slate-200 bg-white px-2 text-xs dark:border-slate-700 dark:bg-slate-900"
 									>
 										<option value="">Select Unit</option>
 										{#each unitGroups as g}
@@ -831,6 +854,24 @@
 								placeholder="Ingredients, dish heritage & dietary summary (2-3 lines)..."
 							/>
 						</div>
+					</CardContent>
+				</Card>
+
+				<!-- 1b. Categories (Parent → Child → Sub-Child) in Wide Main Column -->
+				<Card class="border-slate-200/80 dark:border-slate-800">
+					<CardHeader class="pb-3">
+						<CardTitle class="flex items-center gap-2 text-sm font-bold">
+							<Layers class="h-4 w-4 text-primary" />
+							Categories (Parent → Child → Sub-Child)
+						</CardTitle>
+					</CardHeader>
+					<CardContent>
+						<CategoryTreePicker
+							categories={categories.filter((c) => !c.merchant_id || c.merchant_id === merchantId)}
+							bind:primaryId={categoryId}
+							bind:selectedIds={selectedCategoryIds}
+							verticalLabel={stores.find((s) => s.id === merchantId)?.business_type || ''}
+						/>
 					</CardContent>
 				</Card>
 
@@ -961,15 +1002,20 @@
 								<label class="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300" for="p-barcode">Barcode (EAN/UPC)</label>
 								<Input id="p-barcode" bind:value={barcode} placeholder="8941100..." class="font-mono" />
 							</div>
-							<div>
-								<label class="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300" for="p-brand">Brand</label>
-								<Input id="p-brand" bind:value={brand} placeholder="Brand name" />
+							<div class="sm:col-span-2">
+								<span class="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">Brand</span>
+								<BrandPicker
+									endpoint="/admin/catalog/brands"
+									bind:brandId={brandId}
+									bind:brandName={brand}
+									placeholder="Select or create brand..."
+								/>
 							</div>
-							<div>
+							<div class="sm:col-span-2">
 								<label class="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300" for="p-prep">
-									Prep (min)
+									{showFoodFields ? 'Kitchen Preparation Time (min)' : 'Packaging / Ready Time (min)'}
 								</label>
-								<Input id="p-prep" type="number" min="1" bind:value={prepTimeMin} />
+								<Input id="p-prep" type="number" min="0" max="240" bind:value={prepTimeMin} />
 							</div>
 						</div>
 
@@ -1047,13 +1093,13 @@
 			</div>
 
 			<!-- RIGHT COLUMN (4 cols) -->
-			<div class="space-y-5 lg:col-span-4">
-				<!-- Store & Category Tree -->
+			<div class="min-w-0 space-y-5 lg:col-span-4">
+				<!-- Store & Visibility -->
 				<Card class="border-slate-200/80 dark:border-slate-800">
 					<CardHeader class="pb-3">
 						<CardTitle class="flex items-center gap-2 text-sm font-bold">
 							<Layers class="h-4 w-4 text-primary" />
-							Store & Category Tree
+							Store & Visibility
 						</CardTitle>
 					</CardHeader>
 					<CardContent class="space-y-3">
@@ -1077,17 +1123,15 @@
 									{/each}
 								</Select.Content>
 							</Select.Root>
-						</div>
-
-						<div>
-							<span class="mb-1.5 block text-xs font-medium text-slate-700 dark:text-slate-300">
-								Categories (Parent → Child → Sub-Child)
-							</span>
-							<CategoryTreePicker
-								categories={categories.filter((c) => !c.merchant_id || c.merchant_id === merchantId)}
-								bind:primaryId={categoryId}
-								bind:selectedIds={selectedCategoryIds}
-							/>
+							<p class="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+								Need a store-independent item?
+								<a
+									href="/admin/catalog/master-products"
+									class="font-semibold text-indigo-600 hover:underline dark:text-indigo-400"
+								>
+									Create in Master Catalog →
+								</a>
+							</p>
 						</div>
 
 						<div class="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800">

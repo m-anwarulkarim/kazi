@@ -91,7 +91,7 @@ const uiStrings = {
 	ui_wallet: "Wallet",
 	ui_canc: "canc.",
 	ui_total_spent: "Total Spent",
-	ui_merchant_stores: "Merchant Stores",
+	ui_merchant_stores: "All Merchants",
 	ui_open: "Open",
 	ui_active: "Active",
 	ui_sales: "Sales",

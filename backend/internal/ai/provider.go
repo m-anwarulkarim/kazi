@@ -49,8 +49,12 @@ type ToolTurn struct {
 	Role       string         `json:"role"`                  // "user", "model", "tool"
 	Text       string         `json:"text,omitempty"`        // text message for user/model
 	ToolCalls  []ToolCall     `json:"tool_calls,omitempty"`  // model function calls
+	ToolCallID string         `json:"tool_call_id,omitempty"` // matches ToolCall.ID when Role == "tool"
 	ToolName   string         `json:"tool_name,omitempty"`   // when Role == "tool"
 	ToolResult map[string]any `json:"tool_result,omitempty"` // when Role == "tool"
+	// RawContent preserves the provider's exact native turn payload (e.g. *genai.Content
+	// including Thought and ThoughtSignature parts) across multi-turn tool-call rounds.
+	RawContent any `json:"-"`
 }
 
 // ToolChatRequest holds parameters for a native Gemini function-calling turn.
@@ -68,6 +72,7 @@ type ToolChatResponse struct {
 	ToolCalls  []ToolCall `json:"tool_calls,omitempty"`
 	TokensUsed TokenUsage `json:"tokens_used"`
 	Model      string     `json:"model"`
+	RawContent any        `json:"-"`
 }
 
 // ToolCaller is optionally implemented by providers supporting native LLM function calling.

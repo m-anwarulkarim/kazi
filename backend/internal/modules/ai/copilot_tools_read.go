@@ -499,7 +499,7 @@ func (s *AIService) executeCopilotReadTool(ctx context.Context, caller CopilotCa
 				ORDER BY created_at DESC LIMIT 1
 			`, pat, q).Scan(&st)
 			if res.Error != nil || st.ID == uuid.Nil {
-				return map[string]any{"found": false, "query": q}, []NavChip{{Label: "Merchant Stores", Href: "/admin/stores", Icon: "store"}}, nil
+				return map[string]any{"found": false, "query": q}, []NavChip{{Label: "All Merchants", Href: "/admin/stores", Icon: "store"}}, nil
 			}
 			return map[string]any{
 				"found":           true,
@@ -508,7 +508,11 @@ func (s *AIService) executeCopilotReadTool(ctx context.Context, caller CopilotCa
 				"status":          st.Status,
 				"business_type":   st.BusinessType,
 				"commission_rate": st.Commission,
-			}, []NavChip{{Label: "Open " + st.BusinessName, Href: "/admin/stores/" + st.ID.String(), Icon: "store"}}, nil
+			}, []NavChip{
+				{Label: "Open " + st.BusinessName, Href: "/admin/stores/" + st.ID.String(), Icon: "store"},
+				{Label: "+ Add Product", Href: "/admin/catalog/products/create?merchant_id=" + st.ID.String(), Icon: "plus"},
+				{Label: "Store Products", Href: "/admin/catalog/products?merchant_id=" + st.ID.String(), Icon: "package"},
+			}, nil
 
 		case "rider":
 			if !callerHasAdminPerm(caller, "drivers.view") {

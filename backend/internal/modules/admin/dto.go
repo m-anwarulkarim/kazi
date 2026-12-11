@@ -320,6 +320,7 @@ type ProductFormInput struct {
 	SKU                string               `json:"sku"`
 	Barcode            string               `json:"barcode"`
 	Brand              string               `json:"brand"`
+	BrandID            *uuid.UUID           `json:"brand_id"`
 	Unit               string               `json:"unit"`
 	UnitValue          *float64             `json:"unit_value"`
 	StockQty           *int                 `json:"stock_quantity"`

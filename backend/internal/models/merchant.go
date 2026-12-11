@@ -74,7 +74,7 @@ type Merchant struct {
 	// Delivery vs Collection-Only (delivery is default; false => Collection Only badge)
 	OffersDelivery bool `gorm:"default:true" json:"offers_delivery"`
 
-	// Batch 2: Business models (B2B/B2C/C2C), Landmark, and COD Mutual Approval
+	// Batch 2: Business models (B2B/B2C/C2C/D2C), Landmark, and COD Mutual Approval
 	BusinessModels StringArr `gorm:"type:text[];column:business_models;default:'{B2C}'" json:"business_models,omitempty"`
 	Landmark       *string   `gorm:"size:255;column:landmark" json:"landmark,omitempty"`
 	CODEnabled     bool      `gorm:"column:cod_enabled;default:false" json:"cod_enabled"`
@@ -203,6 +203,7 @@ type Product struct {
 	SKU             *string    `gorm:"size:100" json:"sku,omitempty"`
 	Barcode         *string    `gorm:"size:64;column:barcode" json:"barcode,omitempty"`
 	Brand           *string    `gorm:"size:120;column:brand" json:"brand,omitempty"`
+	BrandID         *uuid.UUID `gorm:"type:uuid;column:brand_id" json:"brand_id,omitempty"`
 	Price           int64      `gorm:"not null" json:"price"`
 	CompareAtPrice  *int64     `json:"compare_at_price,omitempty"`
 	DiscountReason  *string    `gorm:"size:120" json:"discount_reason,omitempty"`
@@ -409,7 +410,7 @@ type ProductModifierOption struct {
 	IsAvailable bool      `gorm:"default:true" json:"is_available"`
 	SortOrder   int       `gorm:"default:0" json:"sort_order"`
 	// e.g. a hex swatch for retail colors, or calories/allergens for food.
-	Metadata  JSON      `gorm:"type:jsonb" json:"metadata,omitempty"`
+	Metadata  JSON      `gorm:"type:jsonb;not null;default:'{}'" json:"metadata,omitempty"`
 	CreatedAt time.Time `gorm:"default:now()" json:"created_at"`
 	UpdatedAt time.Time `gorm:"default:now()" json:"updated_at"`
 
@@ -417,6 +418,13 @@ type ProductModifierOption struct {
 }
 
 func (ProductModifierOption) TableName() string { return "product_modifier_options" }
+
+func (o *ProductModifierOption) BeforeCreate(_ *gorm.DB) error {
+	if len(o.Metadata) == 0 {
+		o.Metadata = JSON("{}")
+	}
+	return nil
+}
 
 // ─── Global Shipping Zone (admin-managed shipping rates between countries) ───
 

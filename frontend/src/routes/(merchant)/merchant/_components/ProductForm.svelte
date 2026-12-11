@@ -9,6 +9,7 @@
 	import ModifierGroupEditor, { type ModifierGroup } from '$lib/components/shared/ModifierGroupEditor.svelte';
 	import SkuVariantEditor from '$lib/components/shared/SkuVariantEditor.svelte';
 	import CategoryTreePicker from '$lib/components/shared/CategoryTreePicker.svelte';
+	import BrandPicker from '$lib/components/shared/BrandPicker.svelte';
 	import AiCatalogAssistButton from '$lib/components/shared/AiCatalogAssistButton.svelte';
 	import { formatCurrency } from '$lib/utils/formatters';
 	import { toast } from 'svelte-sonner';
@@ -780,8 +781,13 @@
 					</div>
 				</div>
 				<div>
-					<label for="pf-brand" class={labelCls}>Brand (optional)</label>
-					<input id="pf-brand" bind:value={form.brand} placeholder="e.g. Pran, Aarong, Square" class={inputCls} />
+					<span class={labelCls}>Brand (optional)</span>
+					<BrandPicker
+						endpoint="/restaurants/my/brands"
+						bind:brandId={form.brand_id}
+						bind:brandName={form.brand}
+						placeholder="Select or create brand (e.g. Pran, Aarong)..."
+					/>
 				</div>
 				<div>
 					<label for="pf-sku" class={labelCls}>SKU Code</label>
@@ -920,7 +926,9 @@
 		</section>
 
 		<section class="bg-white rounded-2xl border border-slate-200/80 p-5 space-y-4 shadow-xs">
-			<h2 class="text-sm font-black text-slate-900">{t('ui_pricing_stock_preparation')}</h2>
+			<h2 class="text-sm font-black text-slate-900">
+				{showFoodFields ? 'Pricing, Stock & Preparation' : 'Pricing, Stock & Packaging'}
+			</h2>
 			<div class="grid grid-cols-1 md:grid-cols-3 gap-4">
 				<div>
 					<label for="pf-price" class={labelCls}>{t('ui_selling_price', { p0: currSymbol, p1: currCode })}</label>
@@ -1027,8 +1035,10 @@
 					<input id="pf-low-stock" type="number" min="0" bind:value={form.low_stock_threshold} placeholder="5" class="{inputCls} font-mono" />
 				</div>
 				<div>
-					<label for="pf-prep" class={labelCls}>{t('ui_prep_time_minutes')}</label>
-					<input id="pf-prep" type="number" min="0" max="240" bind:value={form.prep_time_min} placeholder="20" class="{inputCls} font-mono" />
+					<label for="pf-prep" class={labelCls}>
+						{showFoodFields ? 'Kitchen Preparation Time (min)' : 'Packaging / Ready Time (min)'}
+					</label>
+					<input id="pf-prep" type="number" min="0" max="240" bind:value={form.prep_time_min} placeholder={showFoodFields ? '20' : '10'} class="{inputCls} font-mono" />
 				</div>
 				<div>
 					<label for="pf-origin" class={labelCls}>{t('ui_country_of_origin_optional')}</label>

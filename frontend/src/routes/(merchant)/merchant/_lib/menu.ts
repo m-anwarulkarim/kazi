@@ -50,6 +50,7 @@ interface RawProduct {
 	sku?: string;
 	barcode?: string;
 	brand?: string;
+	brand_id?: string | null;
 	price?: number;
 	compare_at_price?: number | null;
 	discount_reason?: string;
@@ -258,6 +259,7 @@ export interface ProductFormState {
 	sku?: string;
 	barcode?: string;
 	brand?: string;
+	brand_id?: string | null;
 	stock_quantity: number | '';
 	low_stock_threshold?: number | '';
 	dietary_type: DietaryType;
@@ -438,6 +440,7 @@ export function buildProductPayload(form: ProductFormState): PayloadResult {
 	if (form.sku !== undefined) payload.sku = (form.sku || '').trim();
 	if (form.barcode !== undefined) payload.barcode = (form.barcode || '').trim();
 	if (form.brand !== undefined) payload.brand = (form.brand || '').trim();
+	if (form.brand_id) payload.brand_id = form.brand_id;
 
 	// null = inherit the store's VAT setting, 0 = exempt (explicit), otherwise the custom %.
 	payload.vat_rate_override =

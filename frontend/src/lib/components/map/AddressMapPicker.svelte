@@ -109,7 +109,11 @@
 				const pos = marker.getLatLng();
 				lat = Number(pos.lat.toFixed(6));
 				lng = Number(pos.lng.toFixed(6));
-				void reverseGeocode(lat, lng);
+				// Preserve already-entered street address when fine-tuning the pin (e.g. back entrance).
+				// Only auto-fill via reverse geocode when the address field is empty.
+				if (!address.trim()) {
+					void reverseGeocode(lat, lng);
+				}
 			});
 		} else {
 			marker.setLatLng([newLat, newLng]);
@@ -276,7 +280,9 @@
 				lat = newLat;
 				lng = newLng;
 				placeOrMoveMarker(newLat, newLng, false);
-				void reverseGeocode(newLat, newLng);
+				if (!address.trim()) {
+					void reverseGeocode(newLat, newLng);
+				}
 			});
 
 			setTimeout(() => {
@@ -325,6 +331,24 @@
 						{/if}
 						Find on Map
 					</Button>
+					{#if hasValidCoords(lat, lng) && address.trim()}
+						<Button
+							type="button"
+							variant="outline"
+							size="sm"
+							disabled={reverseLoading}
+							onclick={() => void reverseGeocode(lat as number, lng as number)}
+							class="h-7 px-2.5 rounded-lg text-[11px] font-bold gap-1 text-slate-600 border-slate-200 hover:bg-slate-50 cursor-pointer"
+							title="Replace the address text with the reverse-geocoded address at the current pin"
+						>
+							{#if reverseLoading}
+								<Loader2 class="w-3 h-3 animate-spin" />
+							{:else}
+								<MapPin class="w-3 h-3" />
+							{/if}
+							Update address from pin
+						</Button>
+					{/if}
 					<Button
 						type="button"
 						variant="outline"

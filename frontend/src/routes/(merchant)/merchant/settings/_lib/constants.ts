@@ -127,7 +127,8 @@ export const PAYOUT_METHODS: {
 export const BUSINESS_MODEL_OPTIONS = [
 	{ value: 'B2C', label: 'B2C', hint: 'Direct to Consumer' },
 	{ value: 'B2B', label: 'B2B', hint: 'Business / Wholesale' },
-	{ value: 'C2C', label: 'C2C', hint: 'Peer-to-Peer' }
+	{ value: 'C2C', label: 'C2C', hint: 'Peer-to-Peer' },
+	{ value: 'D2C', label: 'D2C', hint: 'Direct-to-Consumer' }
 ] as const;
 
 /** Ordered days of the week used by the merchant operating-hours scheduler. */

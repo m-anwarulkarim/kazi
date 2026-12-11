@@ -103,6 +103,7 @@
     { value: "B2C", label: "B2C", hint: "Direct to Consumer" },
     { value: "B2B", label: "B2B", hint: "Business / Wholesale" },
     { value: "C2C", label: "C2C", hint: "Peer / Consumer-to-Consumer" },
+    { value: "D2C", label: "D2C", hint: "Direct-to-Consumer Brand" },
   ] as const;
   let businessModels = $state<string[]>(
     Array.isArray(initialStore?.business_models) && initialStore.business_models.length > 0

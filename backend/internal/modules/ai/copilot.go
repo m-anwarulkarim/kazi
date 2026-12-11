@@ -244,9 +244,10 @@ func (s *AIService) HandleCopilotChat(ctx context.Context, caller CopilotCallerC
 			}
 
 			turns = append(turns, aicore.ToolTurn{
-				Role:      "model",
-				Text:      resp.Content,
-				ToolCalls: resp.ToolCalls,
+				Role:       "model",
+				Text:       resp.Content,
+				ToolCalls:  resp.ToolCalls,
+				RawContent: resp.RawContent,
 			})
 
 			for _, tc := range resp.ToolCalls {
@@ -273,6 +274,7 @@ func (s *AIService) HandleCopilotChat(ctx context.Context, caller CopilotCallerC
 				}
 				turns = append(turns, aicore.ToolTurn{
 					Role:       "tool",
+					ToolCallID: tc.ID,
 					ToolName:   tc.Name,
 					ToolResult: toolRes,
 				})

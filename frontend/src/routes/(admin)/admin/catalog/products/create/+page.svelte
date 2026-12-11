@@ -3,6 +3,7 @@
 	import { country } from '$lib/stores/country.svelte';
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
 	import { api } from '$lib/api';
 	import { Card, CardHeader, CardTitle, CardContent } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
@@ -14,6 +15,7 @@
 	import ModifierGroupEditor, { type ModifierGroup } from '$lib/components/shared/ModifierGroupEditor.svelte';
 	import SkuVariantEditor, { type SkuVariantRow } from '$lib/components/shared/SkuVariantEditor.svelte';
 	import CategoryTreePicker from '$lib/components/shared/CategoryTreePicker.svelte';
+	import BrandPicker from '$lib/components/shared/BrandPicker.svelte';
 	import ImageUploadField from '$lib/components/admin/category-tree/image-upload-field.svelte';
 	import AiCatalogAssistButton from '$lib/components/shared/AiCatalogAssistButton.svelte';
 	import FoodAttributesSection from '$lib/components/shared/FoodAttributesSection.svelte';
@@ -90,6 +92,8 @@
 	let sku = $state('');
 	let barcode = $state('');
 	let brand = $state('');
+	let brandId = $state<string | null>(null);
+	let prepTimeMin = $state<number>(15);
 	let stockQuantity = $state<number>(50);
 	let trackStock = $state(false);
 	let isAvailable = $state(true);
@@ -138,7 +142,12 @@
 
 			if (storeRes.success && storeRes.data) {
 				stores = storeRes.data;
-				if (stores.length > 0) merchantId = stores[0].id;
+				const paramMerchantId = page.url.searchParams.get('merchant_id')?.trim() || '';
+				if (paramMerchantId && stores.some((s) => s.id === paramMerchantId)) {
+					merchantId = paramMerchantId;
+				} else if (stores.length > 0) {
+					merchantId = stores[0].id;
+				}
 			}
 			if (catRes.success && catRes.data) {
 				categories = catRes.data;
@@ -239,6 +248,8 @@
 				sku: sku.trim() || undefined,
 				barcode: barcode.trim() || undefined,
 				brand: brand.trim() || undefined,
+				brand_id: brandId || undefined,
+				prep_time_min: Number(prepTimeMin) > 0 ? Number(prepTimeMin) : undefined,
 				stock_quantity: trackStock ? Number(stockQuantity) : null,
 				track_stock: Boolean(trackStock),
 				is_available: Boolean(isAvailable),
@@ -393,7 +404,7 @@
 					</div>
 
 					<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-						<div>
+						<div class="min-w-0">
 							<label for="restaurant-select" class="text-xs font-bold text-slate-700 block mb-1.5">
 								Restaurant / Store *
 							</label>
@@ -407,17 +418,26 @@
 									<option value={store.id}>{store.business_name}</option>
 								{/each}
 							</select>
+							<p class="mt-1.5 text-[11px] text-slate-500">
+								Need a store-independent item?
+								<a
+									href="/admin/catalog/master-products"
+									class="font-semibold text-[#5B4DFF] hover:underline"
+								>
+									Create in Master Catalog →
+								</a>
+							</p>
 						</div>
 
 						<div>
-							<label for="product-brand" class="text-xs font-bold text-slate-700 block mb-1.5">
+							<span class="text-xs font-bold text-slate-700 block mb-1.5">
 								Brand (optional)
-							</label>
-							<Input
-								id="product-brand"
-								bind:value={brand}
-								placeholder="e.g. Pran, Aarong, Square, Unilever"
-								class="h-10 rounded-xl bg-slate-50 border-slate-200 text-xs focus-visible:ring-[#5B4DFF]"
+							</span>
+							<BrandPicker
+								endpoint="/admin/catalog/brands"
+								bind:brandId={brandId}
+								bind:brandName={brand}
+								placeholder="Select or create brand..."
 							/>
 						</div>
 					</div>
@@ -457,24 +477,24 @@
 							/>
 						</div>
 
-						<div>
+						<div class="min-w-0">
 							<label for="product-unit" class="text-xs font-bold text-slate-700 block mb-1.5">
 								Unit (Grouped)
 							</label>
-							<div class="flex items-center gap-1.5">
+							<div class="grid grid-cols-[76px_minmax(0,1fr)] items-center gap-2">
 								<Input
 									id="product-unit-value"
 									type="number"
 									min="0"
 									step="any"
 									bind:value={unitValue}
-									placeholder="250"
-									class="h-10 w-20 rounded-xl bg-slate-50 border-slate-200 text-xs font-semibold focus-visible:ring-[#5B4DFF]"
+									placeholder="Qty"
+									class="h-10 w-full min-w-0 rounded-xl bg-slate-50 border-slate-200 text-xs font-semibold focus-visible:ring-[#5B4DFF]"
 								/>
 								<select
 									id="product-unit"
 									bind:value={unit}
-									class="h-10 flex-1 min-w-0 px-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-800 focus:ring-2 focus:ring-[#5B4DFF] focus:outline-none"
+									class="h-10 w-full min-w-0 px-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-800 focus:ring-2 focus:ring-[#5B4DFF] focus:outline-none"
 								>
 									<option value="">Select Unit</option>
 									{#each unitGroups as g (g.id)}
@@ -574,6 +594,21 @@
 								class="h-10 rounded-xl bg-slate-50 border-slate-200 font-mono text-xs focus-visible:ring-[#5B4DFF]"
 							/>
 						</div>
+					</div>
+
+					<div>
+						<label for="product-prep-time" class="text-xs font-bold text-slate-700 block mb-1.5">
+							{showFoodFields ? 'Kitchen Preparation Time (min)' : 'Packaging / Ready Time (min)'}
+						</label>
+						<Input
+							id="product-prep-time"
+							type="number"
+							min="0"
+							max="240"
+							bind:value={prepTimeMin}
+							placeholder={showFoodFields ? '20' : '10'}
+							class="h-10 rounded-xl bg-slate-50 border-slate-200 font-mono text-xs focus-visible:ring-[#5B4DFF]"
+						/>
 					</div>
 
 					<div class="pt-2 border-t border-slate-100 space-y-3">

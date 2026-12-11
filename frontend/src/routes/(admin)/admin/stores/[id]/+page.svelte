@@ -43,7 +43,9 @@
 		KeyRound,
 		Eye,
 		EyeOff,
-		X
+		X,
+		Plus,
+		Loader2
 	} from 'lucide-svelte';
 
 	const storeId = $derived(page.params.id ?? '');
@@ -62,6 +64,13 @@
 	let editMode = $state(false);
 	let togglingStatus = $state(false);
 	let savingToggle = $state(false);
+	let justSavedToggle = $state(false);
+	let savedToggleTimer: ReturnType<typeof setTimeout> | undefined;
+	function markToggleSaved() {
+		justSavedToggle = true;
+		if (savedToggleTimer) clearTimeout(savedToggleTimer);
+		savedToggleTimer = setTimeout(() => (justSavedToggle = false), 2500);
+	}
 	let savingLocation = $state(false);
 	let showDeleteModal = $state(false);
 	let deletingStore = $state(false);
@@ -88,7 +97,7 @@
 				mapCity !== (store?.city_name || ''))
 	);
 
-	const BUSINESS_MODEL_OPTIONS = ['B2C', 'B2B', 'C2C'] as const;
+	const BUSINESS_MODEL_OPTIONS = ['B2C', 'B2B', 'C2C', 'D2C'] as const;
 	const COD_STATUS_OPTIONS = [
 		{ value: 'disabled', label: 'Disabled' },
 		{ value: 'pending_approval', label: 'Pending Approval' },
@@ -411,6 +420,7 @@
 		savingToggle = true;
 		try {
 			await saveStore({ business_models: next }, 'Business models updated');
+			markToggleSaved();
 		} catch (err) {
 			toast.error(getErrorMessage(err, 'Failed to update business models'));
 		} finally {
@@ -441,6 +451,7 @@
 				{ service_ids: next, business_type: nextPrimary },
 				'Store services updated'
 			);
+			markToggleSaved();
 		} catch (err) {
 			toast.error(getErrorMessage(err, 'Failed to update services'));
 		} finally {
@@ -457,6 +468,7 @@
 		savingToggle = true;
 		try {
 			await saveStore({ global_category_ids: next }, 'Homepage categories updated');
+			markToggleSaved();
 		} catch (err) {
 			toast.error(getErrorMessage(err, 'Failed to update categories'));
 		} finally {
@@ -561,7 +573,7 @@
 			class="inline-flex items-center gap-2 text-xs font-bold text-slate-500 hover:text-slate-900 dark:hover:text-white transition-colors"
 		>
 			<ArrowLeft class="w-4 h-4" />
-			<span>Back to Merchant Stores</span>
+			<span>Back to All Merchants</span>
 		</a>
 		<div class="flex items-center gap-2">
 			{#if canEdit && store}
@@ -669,6 +681,14 @@
 
 				<!-- Header Actions -->
 				<div class="flex flex-wrap items-center gap-2">
+					<a
+						href="/admin/catalog/products/create?merchant_id={store.id}"
+						class="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl bg-[#5B4DFF] hover:bg-[#493CE8] text-white text-xs font-bold shadow-xs transition-colors"
+					>
+						<Plus class="w-3.5 h-3.5" />
+						<span>Add Product</span>
+					</a>
+
 					<a
 						href="/restaurants/{store.id}"
 						target="_blank"
@@ -790,6 +810,12 @@
 			<div class="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
 				<span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mr-1">Oversight:</span>
 				<a
+					href="/admin/catalog/products?merchant_id={store.id}"
+					class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-indigo-50 hover:text-[#5B4DFF] transition-colors"
+				>
+					Products →
+				</a>
+				<a
 					href="/admin/orders?search={encodeURIComponent(store.business_name)}"
 					class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-indigo-50 hover:text-[#5B4DFF] transition-colors"
 				>
@@ -900,7 +926,22 @@
 				<!-- Business Models & Services Offered -->
 				<section class="rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-5">
 					<div class="space-y-2.5">
-						<h2 class="text-sm font-black text-slate-900 dark:text-white">Business Models</h2>
+						<div class="flex flex-wrap items-center justify-between gap-2">
+							<h2 class="text-sm font-black text-slate-900 dark:text-white">Business Models</h2>
+							{#if savingToggle}
+								<span class="inline-flex items-center gap-1 text-[11px] font-bold text-indigo-600 dark:text-indigo-400">
+									<Loader2 class="w-3 h-3 animate-spin" />
+									Saving...
+								</span>
+							{:else if justSavedToggle}
+								<span class="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
+									<Check class="w-3 h-3" />
+									Saved
+								</span>
+							{:else}
+								<span class="text-[11px] font-medium text-slate-400">Auto-saves on click</span>
+							{/if}
+						</div>
 						<div class="flex flex-wrap gap-2">
 							{#each BUSINESS_MODEL_OPTIONS as model (model)}
 								{@const active = (store.business_models ?? ['B2C']).includes(model)}

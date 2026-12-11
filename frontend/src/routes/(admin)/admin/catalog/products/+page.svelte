@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import { page } from "$app/state";
   import { api } from "$lib/api";
   import {
     t,
@@ -115,6 +116,10 @@
       }
       if (storeRes.success && storeRes.data) {
         stores = storeRes.data;
+        const paramMerchantId = page.url.searchParams.get("merchant_id")?.trim() || "";
+        if (paramMerchantId && stores.some((s) => s.id === paramMerchantId)) {
+          selectedStore = paramMerchantId;
+        }
       }
       if (catRes.success && catRes.data) {
         categories = catRes.data;

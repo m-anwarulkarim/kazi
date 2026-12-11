@@ -599,6 +599,17 @@ func (s *adminService) CreateProduct(ctx context.Context, req *ProductFormInput)
 		item.Brand = &br
 	} else {
 		item.Brand = nil
+		item.BrandID = nil
+	}
+	if req.BrandID != nil {
+		item.BrandID = req.BrandID
+		if item.Brand == nil || strings.TrimSpace(*item.Brand) == "" {
+			var brandName string
+			if err := s.repo.GetDB().WithContext(ctx).Table("brands").Select("name").Where("id = ?", *req.BrandID).Scan(&brandName).Error; err == nil && strings.TrimSpace(brandName) != "" {
+				bn := strings.TrimSpace(brandName)
+				item.Brand = &bn
+			}
+		}
 	}
 	if req.UnitValue != nil {
 		item.UnitValue = req.UnitValue
@@ -736,6 +747,17 @@ func (s *adminService) UpdateProduct(ctx context.Context, id uuid.UUID, req *Pro
 		item.Brand = &br
 	} else {
 		item.Brand = nil
+		item.BrandID = nil
+	}
+	if req.BrandID != nil {
+		item.BrandID = req.BrandID
+		if item.Brand == nil || strings.TrimSpace(*item.Brand) == "" {
+			var brandName string
+			if err := s.repo.GetDB().WithContext(ctx).Table("brands").Select("name").Where("id = ?", *req.BrandID).Scan(&brandName).Error; err == nil && strings.TrimSpace(brandName) != "" {
+				bn := strings.TrimSpace(brandName)
+				item.Brand = &bn
+			}
+		}
 	}
 	if req.UnitValue != nil {
 		item.UnitValue = req.UnitValue
@@ -1035,6 +1057,7 @@ func (s *adminService) syncAdminProductModifierGroups(ctx context.Context, produ
 					IsDefault:   opt.IsDefault,
 					IsAvailable: avail,
 					SortOrder:   j,
+					Metadata:    models.JSON("{}"),
 				}
 				if bn := strings.TrimSpace(opt.NameBn); bn != "" {
 					mo.NameBn = &bn

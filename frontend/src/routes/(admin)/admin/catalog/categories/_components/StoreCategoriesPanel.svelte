@@ -811,21 +811,38 @@
                   </div>
                 </Table.Cell>
 
-                <!-- 3. Store Pill -->
+                <!-- 3. Store & Source Pill -->
                 <Table.Cell class="text-xs">
-                  <button
-                    type="button"
-                    onclick={() =>
-                      (selectedStore =
-                        selectedStore === node.merchant_id ? "ALL" : node.merchant_id)}
-                    class="inline-flex items-center gap-1.5 font-bold text-slate-700 dark:text-slate-200 hover:text-[#5B4DFF] dark:hover:text-indigo-300 max-w-[190px] cursor-pointer text-left"
-                    title={t('ui_filter_by_this_store')}
-                  >
-                    <Store class="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                    <span class="truncate">
-                      {node.merchant?.business_name || getStoreName(node.merchant_id)}
-                    </span>
-                  </button>
+                  <div class="flex flex-col items-start gap-1">
+                    <button
+                      type="button"
+                      onclick={() =>
+                        (selectedStore =
+                          selectedStore === node.merchant_id ? "ALL" : node.merchant_id)}
+                      class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg border border-slate-200/90 dark:border-slate-700 bg-slate-50/90 dark:bg-slate-800/70 font-bold text-slate-700 dark:text-slate-200 hover:border-[#5B4DFF]/50 hover:text-[#5B4DFF] dark:hover:text-indigo-300 max-w-[210px] cursor-pointer text-left transition-colors"
+                      title={t('ui_filter_by_this_store')}
+                    >
+                      <Store class="w-3 h-3 text-[#5B4DFF] shrink-0" />
+                      <span class="truncate text-[11px]">
+                        Store: {node.merchant?.business_name || getStoreName(node.merchant_id)}
+                      </span>
+                    </button>
+                    {#if (node as any).master_category_id}
+                      <Badge
+                        variant="outline"
+                        class="text-[10px] px-1.5 py-0 font-bold border-indigo-200 dark:border-indigo-500/30 bg-indigo-50/80 dark:bg-indigo-500/10 text-indigo-700 dark:text-indigo-300"
+                      >
+                        Global Master
+                      </Badge>
+                    {:else}
+                      <Badge
+                        variant="outline"
+                        class="text-[10px] px-1.5 py-0 font-semibold border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-500 dark:text-slate-400"
+                      >
+                        Store Custom
+                      </Badge>
+                    {/if}
+                  </div>
                 </Table.Cell>
 
                 <!-- 4. Products & Admin Lock Badge -->

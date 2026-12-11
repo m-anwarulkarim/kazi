@@ -614,7 +614,7 @@ const adminOps = {
 	admin_nav_gallery: "Gallery",
 	admin_nav_holo_demo: "Special Demo (Holo OS)",
 	admin_nav_ip_block: "IP Block",
-	admin_nav_merchant_stores: "Merchant Stores",
+	admin_nav_merchant_stores: "All Merchants",
 	admin_nav_my_activity: "My Activity",
 	admin_nav_orders: "Orders",
 	admin_nav_overview: "Overview",
@@ -641,7 +641,7 @@ const adminOps = {
 	admin_title_customization: "Theme & Design Studio",
 	admin_title_gallery: "Media Gallery",
 	admin_title_orders: "Orders Management",
-	admin_title_stores: "Merchant Stores",
+	admin_title_stores: "All Merchants",
 	admin_tutorial: "Tutorial",
 	ai_governance_bi: "AI Governance & BI",
 	ai_nl_bi: "AI NL BI",
@@ -1072,7 +1072,7 @@ const adminOps = {
 	// Stores & Merchants
 	// ---------------------------------------------------------------------------
 	admin_stores_subtitle: "Onboarded restaurants & grocery marts, zone commission rates & ratings",
-	admin_stores_title: "Merchant Stores",
+	admin_stores_title: "All Merchants",
 	p4_toast_03745256: "Store name is required",
 	p4_toast_85d03a29: "Commission rate must be between 0% and 100%",
 	p4_toast_c6f10f5a: "Preparation time must be between 1 and 360 minutes",

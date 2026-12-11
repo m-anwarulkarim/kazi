@@ -92,7 +92,7 @@ type UpdateRestaurantRequest struct {
 	ReturnWindowDays  *int    `json:"return_window_days,omitempty"`
 	WarrantyPolicy    *string `json:"warranty_policy,omitempty"`
 
-	// Batch 2: Business models (B2B/B2C/C2C), Landmark, and COD settings
+	// Batch 2: Business models (B2B/B2C/C2C/D2C), Landmark, and COD settings
 	BusinessModels *[]string `json:"business_models,omitempty"`
 	Landmark       *string   `json:"landmark,omitempty"`
 	CODEnabled     *bool     `json:"cod_enabled,omitempty"`
@@ -200,6 +200,7 @@ type CreateProductRequest struct {
 	SKU            string     `json:"sku,omitempty"`
 	Barcode        string     `json:"barcode,omitempty" validate:"omitempty,max=64"`
 	Brand          string     `json:"brand,omitempty" validate:"omitempty,max=120"`
+	BrandID        *uuid.UUID `json:"brand_id,omitempty"`
 	StockQty       int        `json:"stock_quantity,omitempty"`
 	PrepTimeMin    int        `json:"prep_time_min,omitempty"`
 	TrackStock     bool       `json:"track_stock,omitempty"`
@@ -239,6 +240,7 @@ type UpdateProductRequest struct {
 	SKU            *string    `json:"sku,omitempty" validate:"omitempty,max=100"`
 	Barcode        *string    `json:"barcode,omitempty" validate:"omitempty,max=64"`
 	Brand          *string    `json:"brand,omitempty" validate:"omitempty,max=120"`
+	BrandID        *uuid.UUID `json:"brand_id,omitempty"`
 	DiscountReason *string    `json:"discount_reason,omitempty" validate:"omitempty,max=120"`
 	PrepTimeMin    *int       `json:"prep_time_min,omitempty"`
 	StockQty       *int       `json:"stock_quantity,omitempty"`
