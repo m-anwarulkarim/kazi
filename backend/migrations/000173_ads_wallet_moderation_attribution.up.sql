@@ -66,7 +66,7 @@ CREATE TABLE IF NOT EXISTS ad_conversions (
     ad_set_id          UUID REFERENCES ad_sets(id) ON DELETE SET NULL,
     ad_id              UUID REFERENCES ads(id) ON DELETE SET NULL,
     impression_id      UUID,
-    order_id           UUID NOT NULL UNIQUE REFERENCES orders(id) ON DELETE CASCADE,
+    order_id           UUID NOT NULL UNIQUE,
     merchant_id        UUID REFERENCES merchants(id) ON DELETE SET NULL,
     user_id            UUID REFERENCES users(id) ON DELETE SET NULL,
     attributed_revenue BIGINT NOT NULL DEFAULT 0,
