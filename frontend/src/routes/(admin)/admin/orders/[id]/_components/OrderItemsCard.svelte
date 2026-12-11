@@ -35,7 +35,16 @@
 							</CardTitle>
 							<p class="text-xs text-slate-400 mt-0.5">
 								{t('ord_detail_restaurant_merchant')}:
-								{order.restaurant_name || order.merchant_name || 'KAZI'}
+								{#if order.merchant_id}
+									<a
+										href="/admin/stores/{order.merchant_id}"
+										class="font-semibold text-[#5B4DFF] hover:underline"
+									>
+										{order.restaurant_name || order.merchant_name || 'KAZI'}
+									</a>
+								{:else}
+									{order.restaurant_name || order.merchant_name || 'KAZI'}
+								{/if}
 							</p>
 						</div>
 						<Badge variant="outline" class="border-slate-200 text-slate-600 text-xs font-semibold">

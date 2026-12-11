@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { api } from '$lib/api';
 	import { i18n, t} from '$lib/i18n/index.svelte.js';
+	import { mediaUrl } from '$lib/utils/media-url';
 	import { PLACEHOLDER_IMG } from '$lib/utils/placeholder';
 	import { getAdStyleToken, resolveAdHref, resolveAdCtaText } from './ad-styles';
 	import { Star, Megaphone, ChevronRight } from 'lucide-svelte';
@@ -91,9 +92,10 @@
 						<!-- Image -->
 						<div class="relative h-28 w-full overflow-hidden">
 							<img
-								src={ad.media_url || ad.banner_url || ad.logo_url || PLACEHOLDER_IMG}
+								src={ad.media_url ? mediaUrl(ad.media_url) : ad.banner_url ? mediaUrl(ad.banner_url) : ad.logo_url ? mediaUrl(ad.logo_url) : PLACEHOLDER_IMG}
 								alt={ad.merchant_name}
 								style="filter: {st.imageFilter}"
+								onerror={(e) => { (e.currentTarget as HTMLImageElement).src = PLACEHOLDER_IMG; }}
 								class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
 							/>
 							<!-- Sponsored tag -->
@@ -106,7 +108,12 @@
 						<div class="p-2.5">
 							<div class="flex items-center gap-2 mb-1">
 								{#if ad.logo_url}
-									<img src={ad.logo_url} alt="" class="w-7 h-7 rounded-full border border-slate-200 dark:border-slate-600" />
+									<img
+										src={mediaUrl(ad.logo_url)}
+										alt=""
+										onerror={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
+										class="w-7 h-7 rounded-full border border-slate-200 dark:border-slate-600 object-cover"
+									/>
 								{/if}
 								<div class="flex-1 min-w-0">
 									<h3 class="text-sm font-bold text-slate-800 dark:text-white truncate">

@@ -152,7 +152,16 @@
 											class="w-2.5 h-2.5 rounded-full shrink-0 {statusMeta.dotClass}"
 											aria-hidden="true"
 										></span>
-										<span class="text-xs font-black text-foreground truncate">{d.full_name}</span>
+										{#if dispatchAccess.admin}
+											<a
+												href="/admin/riders/{d.id}"
+												class="text-xs font-black text-foreground hover:text-primary hover:underline truncate transition-colors"
+											>
+												{d.full_name}
+											</a>
+										{:else}
+											<span class="text-xs font-black text-foreground truncate">{d.full_name}</span>
+										{/if}
 										{#if d.is_verified}
 											<ShieldCheck class="w-3.5 h-3.5 text-emerald-600 shrink-0" aria-label={t('verified')} />
 										{/if}

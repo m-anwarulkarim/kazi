@@ -67,6 +67,7 @@ export interface OrderDetail {
 	customer_name?: string;
 	customer_phone?: string;
 	customer_email?: string;
+	merchant_id?: string | null;
 	restaurant_name?: string;
 	merchant_name?: string;
 	restaurant_phone?: string;

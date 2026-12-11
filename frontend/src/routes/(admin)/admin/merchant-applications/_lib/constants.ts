@@ -15,6 +15,7 @@ export interface MerchantApp {
 	business_type: string;
 	store_phone?: string;
 	full_address?: string;
+	landmark?: string;
 	country_code?: string;
 	postal_code?: string;
 	state_code?: string;
@@ -55,11 +56,15 @@ export interface AuditLogItem {
 
 /** Creates a blank admin inline-edit form state for a merchant application. */
 export const emptyEditForm = () => ({
+	applicant_name: '',
+	applicant_phone: '',
+	applicant_email: '',
 	business_name: '',
 	business_type: 'restaurant',
 	country_code: 'BD',
 	store_phone: '',
 	full_address: '',
+	landmark: '',
 	postal_code: '',
 	state_code: '',
 	latitude: '',

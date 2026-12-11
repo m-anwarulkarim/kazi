@@ -5,6 +5,7 @@ export interface PresenceEntry {
 	user_id: string;
 	name: string;
 	initials: string;
+	avatar_url?: string;
 	role: string;
 	scope: string;
 	route_key: string;

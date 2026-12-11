@@ -55,7 +55,17 @@
 					</td>
 
 					<td class="py-3 px-3 align-top max-w-[260px]">
-						<div class="font-bold text-foreground truncate" title={o.merchant_name}>{o.merchant_name}</div>
+						{#if dispatchAccess.admin && o.merchant_id}
+							<a
+								href="/admin/stores/{o.merchant_id}"
+								class="block font-bold text-foreground hover:text-primary hover:underline truncate transition-colors"
+								title={o.merchant_name}
+							>
+								{o.merchant_name}
+							</a>
+						{:else}
+							<div class="font-bold text-foreground truncate" title={o.merchant_name}>{o.merchant_name}</div>
+						{/if}
 						<div class="text-[11px] text-muted-foreground truncate flex items-center gap-1 mt-0.5" title={o.delivery_address}>
 							<MapPin class="w-3 h-3 text-muted-foreground shrink-0" /><span class="truncate">{o.delivery_address}</span>
 						</div>

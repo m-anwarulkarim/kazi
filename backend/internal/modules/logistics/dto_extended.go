@@ -32,20 +32,21 @@ type ReviewOnboardingRequest struct {
 }
 
 type AdminUpdateRiderAppRequest struct {
-	FullName      string   `json:"full_name,omitempty"`
-	Phone         string   `json:"phone,omitempty"`
-	VehicleType   string   `json:"vehicle_type,omitempty"`
-	VehicleNumber string   `json:"vehicle_number,omitempty"`
-	LicenseNumber string   `json:"license_number,omitempty"`
-	LicenseExpiry string   `json:"license_expiry,omitempty"`
-	NIDNumber     string   `json:"nid_number,omitempty"`
-	CityID        string   `json:"city_id,omitempty"`
-	Address       string   `json:"address,omitempty"`
-	Postcode      string   `json:"postcode,omitempty"`
+	FullName      *string  `json:"full_name,omitempty"`
+	Phone         *string  `json:"phone,omitempty"`
+	VehicleType   *string  `json:"vehicle_type,omitempty"`
+	VehicleNumber *string  `json:"vehicle_number,omitempty"`
+	LicenseNumber *string  `json:"license_number,omitempty"`
+	LicenseExpiry *string  `json:"license_expiry,omitempty"`
+	NIDNumber     *string  `json:"nid_number,omitempty"`
+	CityID        *string  `json:"city_id,omitempty"`
+	Address       *string  `json:"address,omitempty"`
+	Landmark      *string  `json:"landmark,omitempty"`
+	Postcode      *string  `json:"postcode,omitempty"`
 	BaseLat       *float64 `json:"base_lat,omitempty"`
 	BaseLng       *float64 `json:"base_lng,omitempty"`
 	BaseRadiusM   *int     `json:"base_radius_m,omitempty"`
-	EditReason    string   `json:"edit_reason,omitempty"`
+	EditReason    *string  `json:"edit_reason,omitempty"`
 }
 
 type DriverOnboardingStatusResponse struct {

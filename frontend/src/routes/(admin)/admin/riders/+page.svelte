@@ -9,7 +9,6 @@
 	import * as Table from '$lib/components/ui/table/index.js';
 	import { toast } from 'svelte-sonner';
 	import DeleteRiderModal from '../fleet/live-map/_components/DeleteRiderModal.svelte';
-	import EditRiderModal, { type EditableDriver } from './_components/EditRiderModal.svelte';
 	import {
 		Users,
 		RefreshCw,
@@ -26,7 +25,7 @@
 		Trash2,
 		Search,
 		X,
-		Pencil,
+		Eye,
 		PauseCircle,
 		Ban
 	} from 'lucide-svelte';
@@ -38,11 +37,20 @@
 	 * route-tracing bits that only make sense next to a live map.
 	 */
 
-	interface DriverItem extends EditableDriver {
+	interface DriverItem {
+		id: string;
+		user_id: string;
+		vehicle_type?: string;
+		vehicle_number?: string;
+		address?: string;
+		postcode?: string;
+		status: string;
+		is_verified: boolean;
 		rating_avg: number;
 		total_deliveries: number;
 		current_location?: { lat: number; lng: number } | null;
 		last_location_update?: string;
+		user?: { full_name?: string; phone?: string; email?: string };
 	}
 
 	interface ActiveOrder {
@@ -65,7 +73,6 @@
 	let statusFilter = $state<'all' | 'online' | 'busy' | 'offline' | 'inactive' | 'suspended'>('all');
 	let autoRefresh = $state(true);
 	let search = $state('');
-	let editTarget = $state<DriverItem | null>(null);
 
 	function gpsAgeSec(d: DriverItem): number | null {
 		if (!d.last_location_update) return null;
@@ -477,7 +484,12 @@
 							{@const maxCap = vType === 'bicycle' || vType === 'cycle' ? 2 : vType === 'car' ? 1 : 3}
 							<Table.TableRow>
 								<Table.TableCell>
-									<div class="font-bold text-xs text-foreground">{d.user?.full_name || t('ui_rider', { p0: d.id.slice(0, 6) })}</div>
+									<a
+										href="/admin/riders/{d.id}"
+										class="font-bold text-xs text-foreground hover:text-[#5B4DFF] hover:underline block"
+									>
+										{d.user?.full_name || t('ui_rider', { p0: d.id.slice(0, 6) })}
+									</a>
 									<div class="text-[11px] text-muted-foreground">
 										{#if d.user?.phone}
 											<a href="tel:{d.user.phone}" class="hover:underline">{d.user.phone}</a>
@@ -534,17 +546,17 @@
 								</Table.TableCell>
 								<Table.TableCell class="text-right">
 									<div class="flex items-center justify-end gap-1 flex-wrap">
-										<Button
-											variant="outline"
-											size="sm"
-											class="h-8 px-2.5 rounded-xl text-xs font-bold border-indigo-200 text-indigo-700 bg-indigo-50/50 hover:bg-indigo-100 cursor-pointer shadow-2xs"
-											onclick={() => (editTarget = d)}
-											disabled={actionInProgress === d.id}
-											title="Edit Rider Profile & Address"
-										>
-											<Pencil class="w-3.5 h-3.5 mr-1" />
-											Edit
-										</Button>
+										<a href="/admin/riders/{d.id}">
+											<Button
+												variant="outline"
+												size="sm"
+												class="h-8 px-2.5 rounded-xl text-xs font-bold border-indigo-200 text-indigo-700 bg-indigo-50/50 hover:bg-indigo-100 cursor-pointer shadow-2xs"
+												title="View & Inline-Edit Rider Profile"
+											>
+												<Eye class="w-3.5 h-3.5 mr-1" />
+												View
+											</Button>
+										</a>
 										{#if d.status !== 'online'}
 											<Button
 												variant="outline"
@@ -606,4 +618,3 @@
 </div>
 
 <DeleteRiderModal {deleteTarget} {deletingRider} {closeDeleteModal} {confirmDeleteRider} />
-<EditRiderModal driver={editTarget} onClose={() => (editTarget = null)} onSaved={() => loadFleet(true)} />

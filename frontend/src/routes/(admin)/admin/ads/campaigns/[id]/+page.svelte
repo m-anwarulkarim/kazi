@@ -4,6 +4,7 @@
 	import { goto } from '$app/navigation';
 	import { api } from '$lib/api';
 	import { i18n, formatNumber, formatPrice, t} from '$lib/i18n/index.svelte.js';
+	import { formatDateTimeInCountryTz } from '$lib/utils/country-time';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
@@ -202,7 +203,7 @@
 				<div>
 					<span class="text-slate-400 font-semibold block">{t('comm_col_schedule')}</span>
 					<span class="font-bold text-slate-800 text-xs mt-0.5 block font-mono">
-						{campaign.starts_at ? new Date(campaign.starts_at).toLocaleDateString() : '—'} → {campaign.ends_at ? new Date(campaign.ends_at).toLocaleDateString() : '—'}
+						{campaign.starts_at ? formatDateTimeInCountryTz(campaign.starts_at) : '—'} → {campaign.ends_at ? formatDateTimeInCountryTz(campaign.ends_at) : '—'}
 					</span>
 				</div>
 			</div>

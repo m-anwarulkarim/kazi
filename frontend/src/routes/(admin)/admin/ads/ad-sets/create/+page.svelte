@@ -4,6 +4,7 @@
 	import { goto } from '$app/navigation';
 	import { api } from '$lib/api';
 	import { i18n, formatNumber, formatPrice, t} from '$lib/i18n/index.svelte.js';
+	import { country } from '$lib/stores/country.svelte';
 	import AdminAdStepper from '$lib/components/ads/AdminAdStepper.svelte';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -494,7 +495,7 @@
 					<div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
 						<div>
 							<label class="block text-xs font-semibold text-slate-700 mb-1">
-								{t('ui_bid_rate', { p0: form.bid_model.toUpperCase() })}
+								{t('ui_bid_rate', { p0: form.bid_model.toUpperCase() })} ({country.current.currency_code})
 							</label>
 							<input
 								type="number"
@@ -507,7 +508,7 @@
 						</div>
 						<div>
 							<label class="block text-xs font-semibold text-slate-700 mb-1">
-								{t('daily_budget_bdt')}
+								Daily Budget ({country.current.currency_code})
 							</label>
 							<input
 								type="number"

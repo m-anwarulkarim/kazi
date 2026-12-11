@@ -102,9 +102,12 @@
         </div>
 
         <div class="flex items-center justify-between gap-2">
-          <div class="font-bold text-sm text-slate-900">
+          <a
+            href="/admin/riders/{order.driver.id}"
+            class="font-bold text-sm text-slate-900 hover:text-[#5B4DFF] hover:underline transition-colors"
+          >
             {order.driver.full_name || "KAZI Rider"}
-          </div>
+          </a>
           {#if order.driver.rating_avg}
             <span
               class="inline-flex items-center gap-0.5 text-[11px] font-bold text-amber-600 bg-white px-2 py-0.5 rounded-full border border-amber-200"

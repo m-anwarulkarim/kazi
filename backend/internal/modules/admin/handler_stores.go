@@ -20,6 +20,24 @@ func (h *AdminHandler) GetLiveDrivers(w http.ResponseWriter, r *http.Request) {
 	response.Success(w, http.StatusOK, "Drivers retrieved", drivers)
 }
 
+func (h *AdminHandler) GetDriverByID(w http.ResponseWriter, r *http.Request) {
+	driverID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid driver ID")
+		return
+	}
+	drv, err := h.service.GetDriverByID(r.Context(), driverID)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			response.Error(w, http.StatusNotFound, "Rider not found")
+			return
+		}
+		response.Error(w, http.StatusInternalServerError, "Failed to get rider", err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Rider retrieved", drv)
+}
+
 func (h *AdminHandler) ReleaseDriver(w http.ResponseWriter, r *http.Request) {
 	driverID, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
@@ -104,6 +122,24 @@ func (h *AdminHandler) GetStores(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	response.Success(w, http.StatusOK, "Stores retrieved", stores)
+}
+
+func (h *AdminHandler) GetStoreByID(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid store ID")
+		return
+	}
+	store, err := h.service.GetStoreByID(r.Context(), id)
+	if err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			response.Error(w, http.StatusNotFound, "Store not found")
+			return
+		}
+		response.Error(w, http.StatusInternalServerError, "Failed to get store", err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Store retrieved", store)
 }
 
 func (h *AdminHandler) CreateStore(w http.ResponseWriter, r *http.Request) {

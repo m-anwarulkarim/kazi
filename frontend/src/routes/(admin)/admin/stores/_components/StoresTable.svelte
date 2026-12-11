@@ -91,12 +91,13 @@
 
                 <div class="min-w-0 flex-1 space-y-1">
                   <div class="flex flex-wrap items-center gap-1.5">
-                    <span
-                      class="font-bold text-sm text-slate-900 dark:text-white leading-tight truncate max-w-[200px]"
+                    <a
+                      href="/admin/stores/{st.id}"
+                      class="font-bold text-sm text-slate-900 dark:text-white hover:text-[#5B4DFF] dark:hover:text-violet-300 hover:underline leading-tight truncate max-w-[200px] transition-colors"
                       title={st.business_name}
                     >
                       {st.business_name}
-                    </span>
+                    </a>
 
                     {#if st.is_verified}
                       <span
@@ -285,15 +286,15 @@
                     {/if}
                   </Button>
 
-                  <!-- Edit Link -->
+                  <!-- View / Inline Edit Link -->
                   <a
-                    href="/admin/stores/{st.id}/edit"
-                    title="Edit store"
-                    aria-label={`Edit ${st.business_name}`}
+                    href="/admin/stores/{st.id}"
+                    title="View & edit store"
+                    aria-label={`View and edit ${st.business_name}`}
                     class="inline-flex items-center justify-center h-7 px-2.5 rounded-lg text-[11px] font-bold cursor-pointer border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-violet-50 dark:hover:bg-violet-500/15 hover:text-[#5B4DFF] dark:hover:text-violet-300 transition-colors"
                   >
                     <Pencil class="w-3 h-3 mr-1" />
-                    <span>Edit</span>
+                    <span>View / Edit</span>
                   </a>
 
                   <!-- View Store External Link -->

@@ -456,6 +456,9 @@
 							<button onclick="window.__adminToggleDriverStatus('${esc(d.id)}')" style="background:#f8fafc;color:#334155;border:1px solid #cbd5e1;border-radius:6px;padding:5px 8px;font-size:11px;font-weight:600;cursor:pointer;">
 								${d.status === 'offline' ? (t('go_online')) : (t('go_offline'))}
 							</button>
+							<a href="/admin/riders/${encodeURIComponent(d.id)}" style="grid-column:span 2;text-align:center;background:#EEF2FF;color:#4F46E5;border:1px solid #C7D2FE;border-radius:6px;padding:5px 8px;font-size:11px;font-weight:800;text-decoration:none;">
+								Open Rider Profile →
+							</a>
 						</div>
 					</div>`
 				};
@@ -819,7 +822,12 @@
 								<Table.TableCell>
 									<div class="flex items-center gap-1.5 flex-wrap">
 										<span class="w-2 h-2 rounded-full shrink-0 {statusMeta.dotClass}"></span>
-										<span class="font-bold text-xs text-slate-900 dark:text-white">{d.user?.full_name || (t('ui_rider', { p0: d.id.slice(0, 6) }))}</span>
+										<a
+											href="/admin/riders/{d.id}"
+											class="font-bold text-xs text-slate-900 dark:text-white hover:text-[#5B4DFF] dark:hover:text-violet-300 hover:underline transition-colors"
+										>
+											{d.user?.full_name || (t('ui_rider', { p0: d.id.slice(0, 6) }))}
+										</a>
 										<span class="px-1.5 py-0.5 rounded-md border text-[9px] font-bold {fleetMeta.badgeClass}">{fleetMeta.shortLabel}</span>
 									</div>
 									<div class="text-[11px] text-slate-500 mt-0.5 flex items-center gap-1.5 flex-wrap">

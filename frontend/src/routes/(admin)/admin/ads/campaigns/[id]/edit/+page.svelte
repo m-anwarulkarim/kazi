@@ -4,6 +4,7 @@
 	import { goto } from '$app/navigation';
 	import { api } from '$lib/api';
 	import { i18n, t} from '$lib/i18n/index.svelte.js';
+	import { country } from '$lib/stores/country.svelte';
 	import AdminAdEditTabs from '$lib/components/ads/AdminAdEditTabs.svelte';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -295,7 +296,7 @@
 				<!-- Budget -->
 				<div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-slate-100">
 					<div>
-						<label class="block text-xs font-semibold text-slate-700 mb-1">{t('mads_field_total')}</label>
+						<label class="block text-xs font-semibold text-slate-700 mb-1">Total Budget ({country.current.currency_code})</label>
 						<input
 							type="number"
 							min="100"
@@ -305,7 +306,7 @@
 						/>
 					</div>
 					<div>
-						<label class="block text-xs font-semibold text-slate-700 mb-1">{t('daily_budget_bdt')}</label>
+						<label class="block text-xs font-semibold text-slate-700 mb-1">Daily Budget ({country.current.currency_code})</label>
 						<input
 							type="number"
 							min="50"

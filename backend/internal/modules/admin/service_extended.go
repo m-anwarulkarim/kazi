@@ -1303,6 +1303,10 @@ func (s *adminService) GetMerchantApplications(ctx context.Context, status, sear
 	return s.repo.GetMerchantApplications(ctx, status, search, 100)
 }
 
+func (s *adminService) GetMerchantApplicationByID(ctx context.Context, appID uuid.UUID) (*MerchantApplicationItem, error) {
+	return s.repo.GetMerchantApplicationByID(ctx, appID)
+}
+
 func (s *adminService) UpdateMerchantApplication(ctx context.Context, appID, adminID uuid.UUID, req *AdminUpdateMerchantAppRequest) (*MerchantApplicationItem, error) {
 	updated, err := s.repo.UpdateMerchantApplication(ctx, appID, adminID, req)
 	if err != nil {
@@ -1407,17 +1411,24 @@ func (s *adminService) CreateAdCampaign(ctx context.Context, req *CreateAdCampai
 		status = "active"
 	}
 
+	currencyCode := strings.ToUpper(strings.TrimSpace(req.CurrencyCode))
+	if currencyCode == "" {
+		currencyCode = "BDT"
+	}
 	camp := &models.AdCampaign{
-		MerchantID:  req.MerchantID,
-		Name:        &name,
-		Objective:   objective,
-		BuyingType:  buyingType,
-		BudgetType:  budgetType,
-		BudgetTotal: req.BudgetTotal,
-		BudgetDaily: req.BudgetDaily,
-		Status:      status,
-		StartsAt:    req.StartsAt,
-		EndsAt:      req.EndsAt,
+		MerchantID:   req.MerchantID,
+		CountryID:    req.CountryID,
+		CurrencyCode: currencyCode,
+		ServiceSlug:  req.ServiceSlug,
+		Name:         &name,
+		Objective:    objective,
+		BuyingType:   buyingType,
+		BudgetType:   budgetType,
+		BudgetTotal:  req.BudgetTotal,
+		BudgetDaily:  req.BudgetDaily,
+		Status:       status,
+		StartsAt:     req.StartsAt,
+		EndsAt:       req.EndsAt,
 	}
 	if req.Targeting != nil {
 		camp.Targeting = *req.Targeting
@@ -1437,6 +1448,15 @@ func (s *adminService) UpdateAdCampaign(ctx context.Context, id uuid.UUID, req *
 		if n != "" {
 			updates["name"] = n
 		}
+	}
+	if req.CountryID != nil {
+		updates["country_id"] = req.CountryID
+	}
+	if req.CurrencyCode != nil && strings.TrimSpace(*req.CurrencyCode) != "" {
+		updates["currency_code"] = strings.ToUpper(strings.TrimSpace(*req.CurrencyCode))
+	}
+	if req.ServiceSlug != nil {
+		updates["service_slug"] = strings.ToLower(strings.TrimSpace(*req.ServiceSlug))
 	}
 	if req.Objective != nil {
 		updates["objective"] = strings.ToLower(strings.TrimSpace(*req.Objective))
@@ -1464,6 +1484,15 @@ func (s *adminService) UpdateAdCampaign(ctx context.Context, id uuid.UUID, req *
 	}
 	if req.MerchantID != nil {
 		updates["merchant_id"] = req.MerchantID
+	}
+	if req.CountryID != nil {
+		updates["country_id"] = req.CountryID
+	}
+	if req.CurrencyCode != nil && strings.TrimSpace(*req.CurrencyCode) != "" {
+		updates["currency_code"] = strings.ToUpper(strings.TrimSpace(*req.CurrencyCode))
+	}
+	if req.ServiceSlug != nil {
+		updates["service_slug"] = strings.ToLower(strings.TrimSpace(*req.ServiceSlug))
 	}
 	if req.Targeting != nil {
 		updates["targeting"] = *req.Targeting
@@ -1515,9 +1544,16 @@ func (s *adminService) CreateAdSet(ctx context.Context, req *CreateAdSetRequest)
 		audType = "core"
 	}
 
+	setCurrency := strings.ToUpper(strings.TrimSpace(req.CurrencyCode))
+	if setCurrency == "" {
+		setCurrency = "BDT"
+	}
 	set := &models.AdSet{
 		CampaignID:   req.CampaignID,
 		MerchantID:   req.MerchantID,
+		CountryID:    req.CountryID,
+		CurrencyCode: setCurrency,
+		ServiceSlug:  req.ServiceSlug,
 		Name:         name,
 		Status:       status,
 		BidModel:     bidModel,
@@ -1545,6 +1581,15 @@ func (s *adminService) UpdateAdSet(ctx context.Context, id uuid.UUID, req *Updat
 		if n != "" {
 			updates["name"] = n
 		}
+	}
+	if req.CountryID != nil {
+		updates["country_id"] = req.CountryID
+	}
+	if req.CurrencyCode != nil && strings.TrimSpace(*req.CurrencyCode) != "" {
+		updates["currency_code"] = strings.ToUpper(strings.TrimSpace(*req.CurrencyCode))
+	}
+	if req.ServiceSlug != nil {
+		updates["service_slug"] = strings.ToLower(strings.TrimSpace(*req.ServiceSlug))
 	}
 	if req.Status != nil {
 		updates["status"] = strings.ToLower(strings.TrimSpace(*req.Status))

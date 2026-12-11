@@ -2,6 +2,8 @@
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
 	import { i18n, formatNumber, formatPrice, t} from '$lib/i18n/index.svelte.js';
+	import { mediaUrl } from '$lib/utils/media-url';
+	import { PLACEHOLDER_IMG } from '$lib/utils/placeholder';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -766,7 +768,12 @@
 										<td class="py-3.5 px-3">
 											<div class="flex items-center gap-3">
 												{#if a.media_url}
-													<img src={a.media_url} alt="" class="w-10 h-10 rounded-xl object-cover border border-slate-200 shrink-0" />
+													<img
+														src={mediaUrl(a.media_url)}
+														alt=""
+														onerror={(e) => { (e.currentTarget as HTMLImageElement).src = PLACEHOLDER_IMG; }}
+														class="w-10 h-10 rounded-xl object-cover border border-slate-200 shrink-0"
+													/>
 												{:else}
 													<div class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center font-bold text-xs shrink-0 border border-indigo-100">
 														AD

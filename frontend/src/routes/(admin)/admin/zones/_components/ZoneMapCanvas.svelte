@@ -489,6 +489,9 @@
 						</div>`
 						: ''
 				}
+				<div style="margin-top:6px;padding-top:6px;border-top:1px solid #e2e8f0;">
+					<a href="/admin/riders/${encodeURIComponent(r.id)}" style="display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;color:#5B4DFF;text-decoration:none;">Open Rider Profile →</a>
+				</div>
 			</div>`;
 
 			const marker = L.marker([pinLat, pinLng], { icon, zIndexOffset: isBusy ? 500 : 350, draggable: true }).addTo(ridersLayer);
@@ -827,6 +830,11 @@
 			}).addTo(storesLayer);
 
 			marker.bindTooltip(tooltipHtml, { direction: 'top', offset: [0, -12] });
+			marker.bindPopup(`<div style="min-width:180px;font-family:system-ui,sans-serif;">
+				<div style="font-weight:800;font-size:12px;color:#0f172a;margin-bottom:2px;">${escapeHtml(st.business_name)}</div>
+				<div style="font-size:11px;color:#64748b;margin-bottom:6px;">${zoneHint}</div>
+				<a href="/admin/stores/${encodeURIComponent(st.id)}" style="display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;color:#5B4DFF;text-decoration:none;">Open Store Profile →</a>
+			</div>`);
 
 			marker.on('dragend', async () => {
 				if (!canDragStores) {

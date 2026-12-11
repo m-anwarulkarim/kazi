@@ -7,9 +7,12 @@ import (
 )
 
 type AdCampaign struct {
-	ID          uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
-	MerchantID  *uuid.UUID `gorm:"type:uuid;index" json:"merchant_id,omitempty"`
-	Name        *string    `gorm:"size:200" json:"name,omitempty"`
+	ID           uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	MerchantID   *uuid.UUID `gorm:"type:uuid;index" json:"merchant_id,omitempty"`
+	CountryID    *uuid.UUID `gorm:"type:uuid;index" json:"country_id,omitempty"`
+	CurrencyCode string     `gorm:"size:8;default:'BDT'" json:"currency_code"`
+	ServiceSlug  *string    `gorm:"size:64;index" json:"service_slug,omitempty"`
+	Name         *string    `gorm:"size:200" json:"name,omitempty"`
 	Type        *string    `gorm:"size:20;column:type" json:"type,omitempty"`
 	Objective   string     `gorm:"size:30;default:'traffic'" json:"objective"`
 	BuyingType  string     `gorm:"size:20;default:'auction'" json:"buying_type"`
@@ -32,6 +35,9 @@ type AdSet struct {
 	ID           uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
 	CampaignID   uuid.UUID  `gorm:"type:uuid;not null;index" json:"campaign_id"`
 	MerchantID   *uuid.UUID `gorm:"type:uuid;index" json:"merchant_id,omitempty"`
+	CountryID    *uuid.UUID `gorm:"type:uuid;index" json:"country_id,omitempty"`
+	CurrencyCode string     `gorm:"size:8;default:'BDT'" json:"currency_code"`
+	ServiceSlug  *string    `gorm:"size:64;index" json:"service_slug,omitempty"`
 	Name         string     `gorm:"size:255;not null" json:"name"`
 	Status       string     `gorm:"size:20;default:'active'" json:"status"`
 	BidModel     string     `gorm:"size:10;default:'cpc'" json:"bid_model"`

@@ -41,18 +41,12 @@ func (r *adminRepo) ResolveUserIDByIdentifier(ctx context.Context, identifier st
 
 // ── Merchant Onboarding Applications ────────────────────────────────
 
-func (r *adminRepo) GetMerchantApplications(ctx context.Context, status, search string, limit int) ([]MerchantApplicationItem, error) {
-	models.EnsureOnboardingAuditSchema(r.db)
-	if limit <= 0 || limit > 200 {
-		limit = 100
-	}
-	q := r.db.WithContext(ctx).Table("merchant_onboarding_applications AS a").
-		Select(`a.id, a.user_id,
+const merchantAppSelectCols = `a.id, m.id AS merchant_id, a.user_id,
 		        COALESCE(u.full_name, '') AS applicant_name,
 		        COALESCE(u.phone, '') AS applicant_phone,
 		        COALESCE(u.email, '') AS applicant_email,
 		        a.business_name, a.business_type,
-		        a.country_code, a.store_phone, a.full_address, a.postal_code, a.state_code,
+		        a.country_code, a.store_phone, a.full_address, a.landmark, a.postal_code, a.state_code,
 		        a.latitude, a.longitude, a.logo_url, a.store_photo_url,
 		        a.trade_license, a.tin_number, a.nid_number,
 		        a.bank_name, a.bank_account, a.bank_routing,
@@ -61,9 +55,18 @@ func (r *adminRepo) GetMerchantApplications(ctx context.Context, status, search 
 		        COALESCE(a.metadata::text, '{}') AS metadata,
 		        a.status, a.reviewer_id,
 		        COALESCE(rev.full_name, '') AS reviewer_name,
-		        a.rejection_reason, a.correction_note, a.last_edited_at, a.reviewed_at, a.created_at, a.updated_at`).
+		        a.rejection_reason, a.correction_note, a.last_edited_at, a.reviewed_at, a.created_at, a.updated_at`
+
+func (r *adminRepo) GetMerchantApplications(ctx context.Context, status, search string, limit int) ([]MerchantApplicationItem, error) {
+	models.EnsureOnboardingAuditSchema(r.db)
+	if limit <= 0 || limit > 200 {
+		limit = 100
+	}
+	q := r.db.WithContext(ctx).Table("merchant_onboarding_applications AS a").
+		Select(merchantAppSelectCols).
 		Joins("LEFT JOIN users u ON u.id = a.user_id").
 		Joins("LEFT JOIN users rev ON rev.id = a.reviewer_id").
+		Joins("LEFT JOIN LATERAL (SELECT id FROM merchants WHERE user_id = a.user_id AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 1) m ON TRUE").
 		Order("a.created_at DESC").
 		Limit(limit)
 
@@ -91,6 +94,26 @@ func (r *adminRepo) GetMerchantApplications(ctx context.Context, status, search 
 		apps = []MerchantApplicationItem{}
 	}
 	return apps, err
+}
+
+func (r *adminRepo) GetMerchantApplicationByID(ctx context.Context, appID uuid.UUID) (*MerchantApplicationItem, error) {
+	models.EnsureOnboardingAuditSchema(r.db)
+	var out MerchantApplicationItem
+	res := r.db.WithContext(ctx).Table("merchant_onboarding_applications AS a").
+		Select(merchantAppSelectCols).
+		Joins("LEFT JOIN users u ON u.id = a.user_id").
+		Joins("LEFT JOIN users rev ON rev.id = a.reviewer_id").
+		Joins("LEFT JOIN LATERAL (SELECT id FROM merchants WHERE user_id = a.user_id AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 1) m ON TRUE").
+		Where("a.id = ?", appID).
+		Limit(1).
+		Scan(&out)
+	if res.Error != nil {
+		return nil, res.Error
+	}
+	if res.RowsAffected == 0 || out.ID == uuid.Nil {
+		return nil, newAdminUserErr(404, "application_not_found", "Merchant onboarding application not found")
+	}
+	return &out, nil
 }
 
 func adminPtrStr(p *string) string {
@@ -171,10 +194,75 @@ func (r *adminRepo) UpdateMerchantApplication(ctx context.Context, appID, adminI
 		}
 	}
 	str(req.CountryCode, "country_code", app.CountryCode, true, noop)
-	str(req.StorePhone, "store_phone", adminPtrStr(app.StorePhone), true, func(v *string) { merchantUpdates["phone"] = *v })
-	str(req.FullAddress, "full_address", adminPtrStr(app.FullAddress), true, func(v *string) { merchantUpdates["full_address"] = *v })
-	str(req.PostalCode, "postal_code", adminPtrStr(app.PostalCode), false, noop)
+	str(req.StorePhone, "store_phone", adminPtrStr(app.StorePhone), true, func(v *string) {
+		if v != nil {
+			merchantUpdates["phone"] = *v
+		}
+	})
+	str(req.FullAddress, "full_address", adminPtrStr(app.FullAddress), true, func(v *string) {
+		if v != nil {
+			merchantUpdates["full_address"] = *v
+		}
+	})
+	str(req.Landmark, "landmark", adminPtrStr(app.Landmark), false, func(v *string) {
+		if v == nil {
+			merchantUpdates["landmark"] = nil
+		} else {
+			merchantUpdates["landmark"] = *v
+		}
+	})
+	str(req.PostalCode, "postal_code", adminPtrStr(app.PostalCode), false, func(v *string) {
+		if v == nil {
+			merchantUpdates["postcode"] = nil
+		} else {
+			merchantUpdates["postcode"] = *v
+		}
+	})
 	str(req.StateCode, "state_code", adminPtrStr(app.StateCode), false, noop)
+
+	// Applicant identity updates (stored on users table) with 409 duplicate email/phone guard
+	userUpdates := map[string]interface{}{}
+	if app.UserID != uuid.Nil && (req.ApplicantName != nil || req.ApplicantPhone != nil || req.ApplicantEmail != nil) {
+		var applicant models.User
+		if err := r.db.WithContext(ctx).Select("id, full_name, phone, email").First(&applicant, "id = ?", app.UserID).Error; err == nil {
+			if req.ApplicantName != nil {
+				v := strings.TrimSpace(*req.ApplicantName)
+				if v != "" && v != strings.TrimSpace(applicant.FullName) {
+					track("applicant_name", applicant.FullName, v)
+					userUpdates["full_name"] = v
+				}
+			}
+			if req.ApplicantPhone != nil {
+				v := strings.TrimSpace(*req.ApplicantPhone)
+				if v != "" && v != strings.TrimSpace(applicant.Phone) {
+					var dup int64
+					_ = r.db.WithContext(ctx).Model(&models.User{}).Where("phone = ? AND id != ? AND deleted_at IS NULL", v, app.UserID).Count(&dup).Error
+					if dup > 0 {
+						return nil, newAdminUserErr(409, "phone_in_use", "Phone number is already registered to another user")
+					}
+					track("applicant_phone", applicant.Phone, v)
+					userUpdates["phone"] = v
+				}
+			}
+			if req.ApplicantEmail != nil {
+				v := strings.TrimSpace(*req.ApplicantEmail)
+				curEmail := adminPtrStr(applicant.Email)
+				if !strings.EqualFold(v, strings.TrimSpace(curEmail)) {
+					if v != "" {
+						var dup int64
+						_ = r.db.WithContext(ctx).Model(&models.User{}).Where("LOWER(email) = LOWER(?) AND id != ? AND deleted_at IS NULL", v, app.UserID).Count(&dup).Error
+						if dup > 0 {
+							return nil, newAdminUserErr(409, "email_in_use", "Email address is already registered to another user")
+						}
+						userUpdates["email"] = v
+					} else {
+						userUpdates["email"] = nil
+					}
+					track("applicant_email", curEmail, v)
+				}
+			}
+		}
+	}
 	str(req.LogoURL, "logo_url", adminPtrStr(app.LogoURL), false, func(v *string) { merchantUpdates["logo_url"] = *v })
 	str(req.StorePhotoURL, "store_photo_url", adminPtrStr(app.StorePhotoURL), false, func(v *string) { merchantUpdates["cover_image_url"] = *v })
 	str(req.TradeLicense, "trade_license", adminPtrStr(app.TradeLicense), false, func(v *string) { merchantUpdates["tax_id"] = *v })
@@ -225,14 +313,20 @@ func (r *adminRepo) UpdateMerchantApplication(ctx context.Context, appID, adminI
 		if err := tx.Model(&models.MerchantOnboardingApplication{}).Where("id = ?", appID).Updates(updates).Error; err != nil {
 			return err
 		}
+		if len(userUpdates) > 0 && app.UserID != uuid.Nil {
+			userUpdates["updated_at"] = now
+			if err := tx.Table("users").Where("id = ?", app.UserID).Updates(userUpdates).Error; err != nil {
+				return err
+			}
+		}
 		if app.Status == models.MerchantOnboardingApproved && len(merchantUpdates) > 0 {
 			merchantUpdates["updated_at"] = now
-			if err := tx.Table("merchants").Where("user_id = ?", app.UserID).Updates(merchantUpdates).Error; err != nil {
+			if err := tx.Table("merchants").Where("user_id = ? AND deleted_at IS NULL", app.UserID).Updates(merchantUpdates).Error; err != nil {
 				return err
 			}
 		}
 		if app.Status == models.MerchantOnboardingApproved && coordsChanged {
-			if err := tx.Exec(`UPDATE merchants SET location = ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, updated_at = now() WHERE user_id = ?`,
+			if err := tx.Exec(`UPDATE merchants SET location = ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, updated_at = now() WHERE user_id = ? AND deleted_at IS NULL`,
 				updates["longitude"], updates["latitude"], app.UserID).Error; err != nil {
 				return err
 			}
@@ -244,31 +338,7 @@ func (r *adminRepo) UpdateMerchantApplication(ctx context.Context, appID, adminI
 
 	models.RecordOnboardingAudit(ctx, r.db, "merchant_app", appID, adminID, "admin", "edit", changes, strings.TrimSpace(req.EditReason))
 
-	var out MerchantApplicationItem
-	err := r.db.WithContext(ctx).Table("merchant_onboarding_applications AS a").
-		Select(`a.id, a.user_id,
-		        COALESCE(u.full_name, '') AS applicant_name,
-		        COALESCE(u.phone, '') AS applicant_phone,
-		        COALESCE(u.email, '') AS applicant_email,
-		        a.business_name, a.business_type,
-		        a.country_code, a.store_phone, a.full_address, a.postal_code, a.state_code,
-		        a.latitude, a.longitude, a.logo_url, a.store_photo_url,
-		        a.trade_license, a.tin_number, a.nid_number,
-		        a.bank_name, a.bank_account, a.bank_routing,
-		        a.mfs_provider, a.mfs_number,
-		        COALESCE(a.documents::text, '{}') AS documents,
-		        COALESCE(a.metadata::text, '{}') AS metadata,
-		        a.status, a.reviewer_id,
-		        COALESCE(rev.full_name, '') AS reviewer_name,
-		        a.rejection_reason, a.correction_note, a.last_edited_at, a.reviewed_at, a.created_at, a.updated_at`).
-		Joins("LEFT JOIN users u ON u.id = a.user_id").
-		Joins("LEFT JOIN users rev ON rev.id = a.reviewer_id").
-		Where("a.id = ?", appID).
-		Scan(&out).Error
-	if err != nil {
-		return nil, err
-	}
-	return &out, nil
+	return r.GetMerchantApplicationByID(ctx, appID)
 }
 
 func (r *adminRepo) GetMerchantApplicationUserID(ctx context.Context, appID uuid.UUID) (uuid.UUID, error) {

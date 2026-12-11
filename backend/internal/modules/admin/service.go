@@ -68,11 +68,13 @@ type AdminService interface {
 	GetEmailSettings(ctx context.Context, mailer email.Mailer) (*EmailSettingsResponse, error)
 	SaveEmailSettings(ctx context.Context, req *EmailSettingsInput, mailer email.Mailer) error
 	GetLiveDrivers(ctx context.Context) ([]LiveDriverItem, error)
+	GetDriverByID(ctx context.Context, driverID uuid.UUID) (*models.Driver, error)
 	ReleaseDriver(ctx context.Context, driverID uuid.UUID) (*ReleaseDriverResult, error)
 	UpdateDriver(ctx context.Context, driverID uuid.UUID, req *AdminUpdateDriverInput) (*models.Driver, error)
 	UpdateDriverStatus(ctx context.Context, driverID uuid.UUID, status string) (*models.Driver, error)
 	DeleteDriver(ctx context.Context, driverID uuid.UUID) error
 	GetStores(ctx context.Context) ([]AdminStoreItem, error)
+	GetStoreByID(ctx context.Context, id uuid.UUID) (*AdminStoreItem, error)
 	CreateStore(ctx context.Context, ownerID uuid.UUID, req *AdminStoreFormInput) (*AdminStoreItem, error)
 	UpdateStore(ctx context.Context, id uuid.UUID, req *AdminStoreFormInput) (*AdminStoreItem, error)
 	UpdateStoreStatus(ctx context.Context, id uuid.UUID, status string) (*AdminStoreItem, error)
@@ -156,6 +158,7 @@ type AdminService interface {
 
 	GetProfitabilitySummary(ctx context.Context, days int) (*ProfitabilitySummary, error)
 	GetMerchantApplications(ctx context.Context, status, search string) ([]MerchantApplicationItem, error)
+	GetMerchantApplicationByID(ctx context.Context, appID uuid.UUID) (*MerchantApplicationItem, error)
 	UpdateMerchantApplication(ctx context.Context, appID, adminID uuid.UUID, req *AdminUpdateMerchantAppRequest) (*MerchantApplicationItem, error)
 	GetMerchantApplicationHistory(ctx context.Context, appID uuid.UUID) ([]models.OnboardingAuditLog, error)
 	ReviewMerchantApplication(ctx context.Context, appID, reviewerID uuid.UUID, req *ReviewMerchantApplicationRequest) error
@@ -1348,6 +1351,10 @@ func (s *adminService) SaveCourierSettings(ctx context.Context, req *CourierSett
 
 func (s *adminService) GetLiveDrivers(ctx context.Context) ([]LiveDriverItem, error) {
 	return s.repo.GetLiveDrivers(ctx)
+}
+
+func (s *adminService) GetDriverByID(ctx context.Context, driverID uuid.UUID) (*models.Driver, error) {
+	return s.repo.GetDriverByID(ctx, driverID)
 }
 
 func (s *adminService) ReleaseDriver(ctx context.Context, driverID uuid.UUID) (*ReleaseDriverResult, error) {

@@ -377,7 +377,12 @@ func (s *logisticsService) GetOnboardingAuditLogsByAppID(ctx context.Context, ap
 }
 
 // AdminUpdateOnboardingApplication lets an admin edit any rider application field
-// and syncs changes to the live drivers & users tables if already approved.
+func (s *logisticsService) GetOnboardingApplicationByID(ctx context.Context, appID uuid.UUID) (*models.DriverOnboardingApplication, error) {
+	return s.repo.GetOnboardingByID(ctx, appID)
+}
+
+// AdminUpdateOnboardingApplication updates fields on a rider onboarding application (true partial PATCH),
+// records an audit entry, and syncs changes to the live drivers & users tables if already approved.
 func (s *logisticsService) AdminUpdateOnboardingApplication(ctx context.Context, appID, adminID uuid.UUID, req *AdminUpdateRiderAppRequest) (*models.DriverOnboardingApplication, error) {
 	models.EnsureOnboardingAuditSchema(s.db)
 
@@ -407,24 +412,28 @@ func (s *logisticsService) AdminUpdateOnboardingApplication(ctx context.Context,
 		}
 	}
 
-	if fn := strings.TrimSpace(req.FullName); fn != "" && fn != app.FullName {
-		track("full_name", app.FullName, fn)
-		updates["full_name"] = fn
-		userUpdates["full_name"] = fn
-	}
-	if ph := strings.TrimSpace(req.Phone); ph != "" && ph != app.Phone {
-		norm, perr := NormalizePhoneForCountry(ph, countryCode)
-		if perr != nil {
-			return nil, perr
+	if req.FullName != nil {
+		if fn := strings.TrimSpace(*req.FullName); fn != "" && fn != app.FullName {
+			track("full_name", app.FullName, fn)
+			updates["full_name"] = fn
+			userUpdates["full_name"] = fn
 		}
-		track("phone", app.Phone, norm)
-		updates["phone"] = norm
-		userUpdates["phone"] = norm
+	}
+	if req.Phone != nil {
+		if ph := strings.TrimSpace(*req.Phone); ph != "" && ph != app.Phone {
+			norm, perr := NormalizePhoneForCountry(ph, countryCode)
+			if perr != nil {
+				return nil, perr
+			}
+			track("phone", app.Phone, norm)
+			updates["phone"] = norm
+			userUpdates["phone"] = norm
+		}
 	}
 
 	vt := riderPtrStr(app.VehicleType)
-	if strings.TrimSpace(req.VehicleType) != "" {
-		validatedVT, verr := validateVehicleType(req.VehicleType)
+	if req.VehicleType != nil && strings.TrimSpace(*req.VehicleType) != "" {
+		validatedVT, verr := validateVehicleType(*req.VehicleType)
 		if verr != nil {
 			return nil, verr
 		}
@@ -435,9 +444,10 @@ func (s *logisticsService) AdminUpdateOnboardingApplication(ctx context.Context,
 			vt = validatedVT
 		}
 	}
-	if req.VehicleNumber != "" || (vt != "" && req.VehicleNumber != riderPtrStr(app.VehicleNumber)) {
-		if strings.TrimSpace(req.VehicleNumber) != riderPtrStr(app.VehicleNumber) {
-			vn, verr := normalizeVehicleNumber(req.VehicleNumber, vt)
+	if req.VehicleNumber != nil {
+		trimmedVN := strings.TrimSpace(*req.VehicleNumber)
+		if trimmedVN != riderPtrStr(app.VehicleNumber) {
+			vn, verr := normalizeVehicleNumber(trimmedVN, vt)
 			if verr != nil {
 				return nil, verr
 			}
@@ -446,40 +456,53 @@ func (s *logisticsService) AdminUpdateOnboardingApplication(ctx context.Context,
 			driverUpdates["vehicle_number"] = strPtrIfNotEmpty(vn)
 		}
 	}
-	if strings.TrimSpace(req.LicenseNumber) != riderPtrStr(app.LicenseNumber) && req.LicenseNumber != "" {
-		ln := strings.TrimSpace(req.LicenseNumber)
-		track("license_number", riderPtrStr(app.LicenseNumber), ln)
-		updates["license_number"] = ln
-		driverUpdates["license_number"] = ln
-	}
-	if strings.TrimSpace(req.LicenseExpiry) != "" {
-		exp, perr := parseLicenseExpiry(req.LicenseExpiry, time.Now(), countryCode)
-		if perr != nil {
-			return nil, perr
+	if req.LicenseNumber != nil {
+		ln := strings.TrimSpace(*req.LicenseNumber)
+		if ln != riderPtrStr(app.LicenseNumber) {
+			track("license_number", riderPtrStr(app.LicenseNumber), ln)
+			updates["license_number"] = strPtrIfNotEmpty(ln)
+			driverUpdates["license_number"] = strPtrIfNotEmpty(ln)
 		}
+	}
+	if req.LicenseExpiry != nil {
+		le := strings.TrimSpace(*req.LicenseExpiry)
 		oldExp := ""
 		if app.LicenseExpiry != nil {
 			oldExp = app.LicenseExpiry.Format("2006-01-02")
 		}
-		if oldExp != req.LicenseExpiry {
-			track("license_expiry", oldExp, req.LicenseExpiry)
+		if le == "" {
+			if oldExp != "" {
+				track("license_expiry", oldExp, "")
+				updates["license_expiry"] = nil
+				driverUpdates["license_expiry"] = nil
+			}
+		} else if le != oldExp {
+			exp, perr := parseLicenseExpiry(le, time.Now(), countryCode)
+			if perr != nil {
+				return nil, perr
+			}
+			track("license_expiry", oldExp, le)
 			updates["license_expiry"] = exp
+			driverUpdates["license_expiry"] = exp
 		}
 	}
-	if strings.TrimSpace(req.NIDNumber) != "" && strings.TrimSpace(req.NIDNumber) != riderPtrStr(app.NIDNumber) {
-		nid, nerr := normalizeIDForCountry(req.NIDNumber, countryCode)
-		if nerr != nil {
-			return nil, nerr
+	if req.NIDNumber != nil {
+		rawNID := strings.TrimSpace(*req.NIDNumber)
+		if rawNID != "" && rawNID != riderPtrStr(app.NIDNumber) {
+			nid, nerr := normalizeIDForCountry(rawNID, countryCode)
+			if nerr != nil {
+				return nil, nerr
+			}
+			if taken, _ := s.CheckNIDTaken(ctx, app.UserID, nid); taken {
+				return nil, newLogisticsUserErr(http.StatusConflict, "nid_in_use", "NID number is already registered to another approved partner")
+			}
+			track("nid_number", riderPtrStr(app.NIDNumber), nid)
+			updates["nid_number"] = nid
+			driverUpdates["nid_number"] = nid
 		}
-		if taken, _ := s.CheckNIDTaken(ctx, app.UserID, nid); taken {
-			return nil, newLogisticsUserErr(http.StatusConflict, "nid_in_use", "NID number is already registered to another approved partner")
-		}
-		track("nid_number", riderPtrStr(app.NIDNumber), nid)
-		updates["nid_number"] = nid
-		driverUpdates["nid_number"] = nid
 	}
-	if strings.TrimSpace(req.CityID) != "" {
-		cid, cerr := s.resolveRiderCityID(ctx, req.CityID)
+	if req.CityID != nil && strings.TrimSpace(*req.CityID) != "" {
+		cid, cerr := s.resolveRiderCityID(ctx, *req.CityID)
 		if cerr != nil {
 			return nil, cerr
 		}
@@ -493,16 +516,32 @@ func (s *logisticsService) AdminUpdateOnboardingApplication(ctx context.Context,
 			driverUpdates["city_id"] = cid
 		}
 	}
-	if addr := strings.TrimSpace(req.Address); addr != "" && addr != riderPtrStr(app.Address) {
-		track("address", riderPtrStr(app.Address), addr)
-		updates["address"] = addr
-		driverUpdates["address"] = addr
-		driverUpdates["base_zone_name"] = addr
+	if req.Address != nil {
+		addr := strings.TrimSpace(*req.Address)
+		if addr != riderPtrStr(app.Address) {
+			track("address", riderPtrStr(app.Address), addr)
+			updates["address"] = strPtrIfNotEmpty(addr)
+			driverUpdates["address"] = addr
+			if addr != "" {
+				driverUpdates["base_zone_name"] = addr
+			}
+		}
 	}
-	if pc := strings.TrimSpace(strings.ToUpper(req.Postcode)); pc != "" && pc != riderPtrStr(app.Postcode) {
-		track("postcode", riderPtrStr(app.Postcode), pc)
-		updates["postcode"] = pc
-		driverUpdates["postcode"] = pc
+	if req.Landmark != nil {
+		lm := strings.TrimSpace(*req.Landmark)
+		if lm != riderPtrStr(app.Landmark) {
+			track("landmark", riderPtrStr(app.Landmark), lm)
+			updates["landmark"] = strPtrIfNotEmpty(lm)
+			driverUpdates["landmark"] = strPtrIfNotEmpty(lm)
+		}
+	}
+	if req.Postcode != nil {
+		pc := strings.TrimSpace(strings.ToUpper(*req.Postcode))
+		if pc != riderPtrStr(app.Postcode) {
+			track("postcode", riderPtrStr(app.Postcode), pc)
+			updates["postcode"] = strPtrIfNotEmpty(pc)
+			driverUpdates["postcode"] = pc
+		}
 	}
 	if req.BaseLat != nil && req.BaseLng != nil {
 		updates["base_lat"] = *req.BaseLat
@@ -541,7 +580,11 @@ func (s *logisticsService) AdminUpdateOnboardingApplication(ctx context.Context,
 		return nil, err
 	}
 
-	models.RecordOnboardingAudit(ctx, s.db, "rider_app", appID, adminID, "admin", "edit", changes, strings.TrimSpace(req.EditReason))
+	editReason := ""
+	if req.EditReason != nil {
+		editReason = strings.TrimSpace(*req.EditReason)
+	}
+	models.RecordOnboardingAudit(ctx, s.db, "rider_app", appID, adminID, "admin", "edit", changes, editReason)
 	return s.repo.GetOnboardingByID(ctx, appID)
 }
 

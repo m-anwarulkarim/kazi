@@ -2,7 +2,9 @@
   import { onMount, onDestroy } from "svelte";
   import { api } from "$lib/api";
   import { i18n, t } from "$lib/i18n/index.svelte.js";
+  import { country } from "$lib/stores/country.svelte";
   import { mediaUrl } from "$lib/utils/media-url";
+  import { resolveAdHref } from "$lib/components/ads/ad-styles";
   import {
     Sparkles,
     ArrowRight,
@@ -13,6 +15,9 @@
 
   interface AdSlide {
     id: string;
+    isLiveAd?: boolean;
+    adSetId?: string;
+    adId?: string;
     badge: string;
     title: string;
     subtitle: string;
@@ -27,6 +32,28 @@
   let paused = $state(false);
   let timer: ReturnType<typeof setInterval> | null = null;
   let liveAds = $state<AdSlide[]>([]);
+  let trackedImpressions = new Set<string>();
+
+  function trackImpression(slide: AdSlide) {
+    if (!slide.isLiveAd || trackedImpressions.has(slide.id)) return;
+    trackedImpressions.add(slide.id);
+    api.post(`/ads/${slide.id}/event`, {
+      event_type: "impression",
+      placement: "home_banner",
+      ad_set_id: slide.adSetId,
+      ad_id: slide.adId,
+    }).catch(() => {});
+  }
+
+  function handleSlideClick(slide: AdSlide) {
+    if (!slide.isLiveAd) return;
+    api.post(`/ads/${slide.id}/event`, {
+      event_type: "click",
+      placement: "home_banner",
+      ad_set_id: slide.adSetId,
+      ad_id: slide.adId,
+    }).catch(() => {});
+  }
 
   let fallbackSlides = $derived<AdSlide[]>([
     {
@@ -72,16 +99,20 @@
 
   onMount(async () => {
     try {
-      const res = await api.get<any[]>("/ads/serve?placement=home_banner&limit=6");
+      const cc = encodeURIComponent((country.code || "BD").toUpperCase());
+      const res = await api.get<any[]>(`/ads/active?placement=banner&limit=6&country=${cc}&device=web`);
       if (res.success && Array.isArray(res.data) && res.data.length > 0) {
         liveAds = res.data.map((ad, idx) => ({
           id: ad.id || `ad-${idx}`,
-          badge: t('ui_sponsored_3'),
+          isLiveAd: Boolean(ad.id),
+          adSetId: ad.ad_set_id,
+          adId: ad.ad_id,
+          badge: t('sponsored'),
           title: ad.headline || ad.name || "Special Offer",
           subtitle: ad.body || "",
           ctaText: ad.cta_text || (t('ui_view_offer')),
-          href: ad.cta_link || (ad.merchant_slug ? `/restaurants/${ad.merchant_slug}` : "/food"),
-          imageUrl: ad.media_url ? mediaUrl(ad.media_url) : undefined,
+          href: resolveAdHref(ad),
+          imageUrl: ad.media_url ? mediaUrl(ad.media_url) : ad.banner_url ? mediaUrl(ad.banner_url) : undefined,
           gradient:
             idx % 3 === 0
               ? "from-emerald-600 via-teal-600 to-cyan-700"
@@ -97,6 +128,11 @@
     timer = setInterval(() => {
       if (!paused) nextSlide();
     }, 4500);
+  });
+
+  $effect(() => {
+    const cur = slides[activeIndex];
+    if (cur) trackImpression(cur);
   });
 
   onDestroy(() => {
@@ -148,12 +184,14 @@
       {#each slides as slide (slide.id)}
         <a
           href={slide.href}
+          onclick={() => handleSlideClick(slide)}
           class="w-full shrink-0 relative min-h-[132px] sm:min-h-[152px] p-5 sm:p-6 bg-gradient-to-r {slide.gradient} text-white flex flex-col sm:flex-row sm:items-center justify-between gap-4 overflow-hidden group"
         >
           {#if slide.imageUrl}
             <img
               src={slide.imageUrl}
               alt={slide.title}
+              onerror={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
               class="absolute inset-0 w-full h-full object-cover opacity-25 group-hover:scale-105 transition-transform duration-500"
             />
           {/if}

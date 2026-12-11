@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/kazi/delivery-platform/internal/middleware"
 	"github.com/kazi/delivery-platform/internal/models"
 )
 
@@ -13,6 +14,9 @@ import (
 type AdminAdCampaignItem struct {
 	ID           uuid.UUID  `json:"id" gorm:"column:id"`
 	MerchantID   *uuid.UUID `json:"merchant_id" gorm:"column:merchant_id"`
+	CountryID    *uuid.UUID `json:"country_id" gorm:"column:country_id"`
+	CurrencyCode string     `json:"currency_code" gorm:"column:currency_code"`
+	ServiceSlug  *string    `json:"service_slug" gorm:"column:service_slug"`
 	MerchantName string     `json:"merchant_name" gorm:"column:merchant_name"`
 	MerchantSlug string     `json:"merchant_slug" gorm:"column:merchant_slug"`
 	Name         string     `json:"name" gorm:"column:name"`
@@ -105,8 +109,15 @@ type AdminAdsSummary struct {
 // ── Level 1: Campaigns ──────────────────────────────────────────────
 
 func (r *adminRepo) ListAdCampaigns(ctx context.Context, merchantID *uuid.UUID, status, search string, limit, offset int) ([]AdminAdCampaignItem, int64, error) {
+	gc := middleware.GetGeoContextFromContext(ctx)
+	var geoCountryID *uuid.UUID
+	if gc != nil && !gc.IsGlobal && gc.CountryID != uuid.Nil {
+		cid := gc.CountryID
+		geoCountryID = &cid
+	}
+
 	q := r.db.WithContext(ctx).Table("ad_campaigns c").
-		Select(`c.id, c.merchant_id,
+		Select(`c.id, c.merchant_id, c.country_id, COALESCE(c.currency_code, 'BDT') AS currency_code, c.service_slug,
 			COALESCE(m.business_name, 'KAZI SuperApp') AS merchant_name,
 			COALESCE(m.slug, '') AS merchant_slug,
 			COALESCE(c.name, '') AS name,
@@ -143,6 +154,9 @@ func (r *adminRepo) ListAdCampaigns(ctx context.Context, merchantID *uuid.UUID, 
 	if merchantID != nil {
 		q = q.Where("c.merchant_id = ?", *merchantID)
 	}
+	if geoCountryID != nil {
+		q = q.Where("(c.country_id IS NULL OR c.country_id = ? OR m.country_id = ?)", *geoCountryID, *geoCountryID)
+	}
 	if status != "" && status != "all" {
 		q = q.Where("c.status = ?", status)
 	}
@@ -156,6 +170,9 @@ func (r *adminRepo) ListAdCampaigns(ctx context.Context, merchantID *uuid.UUID, 
 		Joins("LEFT JOIN merchants m ON m.id = c.merchant_id")
 	if merchantID != nil {
 		countQ = countQ.Where("c.merchant_id = ?", *merchantID)
+	}
+	if geoCountryID != nil {
+		countQ = countQ.Where("(c.country_id IS NULL OR c.country_id = ? OR m.country_id = ?)", *geoCountryID, *geoCountryID)
 	}
 	if status != "" && status != "all" {
 		countQ = countQ.Where("c.status = ?", status)
@@ -182,7 +199,7 @@ func (r *adminRepo) ListAdCampaigns(ctx context.Context, merchantID *uuid.UUID, 
 func (r *adminRepo) GetAdCampaignByID(ctx context.Context, id uuid.UUID) (*AdminAdCampaignItem, error) {
 	var item AdminAdCampaignItem
 	err := r.db.WithContext(ctx).Table("ad_campaigns c").
-		Select(`c.id, c.merchant_id,
+		Select(`c.id, c.merchant_id, c.country_id, COALESCE(c.currency_code, 'BDT') AS currency_code, c.service_slug,
 			COALESCE(m.business_name, 'KAZI SuperApp') AS merchant_name,
 			COALESCE(m.slug, '') AS merchant_slug,
 			COALESCE(c.name, '') AS name,
@@ -494,10 +511,20 @@ func (r *adminRepo) DeleteAd(ctx context.Context, id uuid.UUID) error {
 
 func (r *adminRepo) GetAdsSummary(ctx context.Context, merchantID *uuid.UUID) (*AdminAdsSummary, error) {
 	var s AdminAdsSummary
+	gc := middleware.GetGeoContextFromContext(ctx)
+	var geoCountryID *uuid.UUID
+	if gc != nil && !gc.IsGlobal && gc.CountryID != uuid.Nil {
+		cid := gc.CountryID
+		geoCountryID = &cid
+	}
 
-	campQ := r.db.WithContext(ctx).Table("ad_campaigns")
+	campQ := r.db.WithContext(ctx).Table("ad_campaigns c").
+		Joins("LEFT JOIN merchants m ON m.id = c.merchant_id")
 	if merchantID != nil {
-		campQ = campQ.Where("merchant_id = ?", *merchantID)
+		campQ = campQ.Where("c.merchant_id = ?", *merchantID)
+	}
+	if geoCountryID != nil {
+		campQ = campQ.Where("(c.country_id IS NULL OR c.country_id = ? OR m.country_id = ?)", *geoCountryID, *geoCountryID)
 	}
 	var campStats struct {
 		TotalCampaigns int64 `gorm:"column:total_campaigns"`

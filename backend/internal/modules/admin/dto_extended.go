@@ -373,6 +373,7 @@ type ProfitabilitySummary struct {
 
 type MerchantApplicationItem struct {
 	ID              uuid.UUID  `json:"id"`
+	MerchantID      *uuid.UUID `json:"merchant_id,omitempty"`
 	UserID          uuid.UUID  `json:"user_id"`
 	ApplicantName   string     `json:"applicant_name"`
 	ApplicantPhone  string     `json:"applicant_phone"`
@@ -382,6 +383,7 @@ type MerchantApplicationItem struct {
 	CountryCode     string     `json:"country_code"`
 	StorePhone      *string    `json:"store_phone,omitempty"`
 	FullAddress     *string    `json:"full_address,omitempty"`
+	Landmark        *string    `json:"landmark,omitempty"`
 	PostalCode      *string    `json:"postal_code,omitempty"`
 	StateCode       *string    `json:"state_code,omitempty"`
 	Latitude        *float64   `json:"latitude,omitempty"`
@@ -419,11 +421,15 @@ type ReviewMerchantApplicationRequest struct {
 // nil = leave unchanged; "" (or a null coordinate) = clear the value, except the required
 // fields (business name / type / phone / address), which ignore blanks.
 type AdminUpdateMerchantAppRequest struct {
+	ApplicantName  *string  `json:"applicant_name,omitempty"`
+	ApplicantPhone *string  `json:"applicant_phone,omitempty"`
+	ApplicantEmail *string  `json:"applicant_email,omitempty"`
 	BusinessName   *string  `json:"business_name,omitempty"`
 	BusinessType   *string  `json:"business_type,omitempty"`
 	CountryCode    *string  `json:"country_code,omitempty"`
 	StorePhone     *string  `json:"store_phone,omitempty"`
 	FullAddress    *string  `json:"full_address,omitempty"`
+	Landmark       *string  `json:"landmark,omitempty"`
 	PostalCode     *string  `json:"postal_code,omitempty"`
 	StateCode      *string  `json:"state_code,omitempty"`
 	Latitude       *float64 `json:"latitude,omitempty"`
@@ -445,8 +451,11 @@ type AdminUpdateMerchantAppRequest struct {
 // ── Ads Manager (3-Level Meta Structure) ───────────────────────────
 
 type CreateAdCampaignRequest struct {
-	MerchantID  *uuid.UUID   `json:"merchant_id,omitempty"`
-	Name        string       `json:"name" validate:"required,min=2,max=200"`
+	MerchantID   *uuid.UUID   `json:"merchant_id,omitempty"`
+	CountryID    *uuid.UUID   `json:"country_id,omitempty"`
+	CurrencyCode string       `json:"currency_code,omitempty"`
+	ServiceSlug  *string      `json:"service_slug,omitempty"`
+	Name         string       `json:"name" validate:"required,min=2,max=200"`
 	Objective   string       `json:"objective" validate:"required,oneof=awareness traffic conversion"`
 	BuyingType  string       `json:"buying_type" validate:"omitempty,oneof=auction fixed"`
 	BudgetType  string       `json:"budget_type" validate:"omitempty,oneof=adset campaign"`
@@ -459,8 +468,11 @@ type CreateAdCampaignRequest struct {
 }
 
 type UpdateAdCampaignRequest struct {
-	MerchantID  *uuid.UUID   `json:"merchant_id,omitempty"`
-	Name        *string      `json:"name,omitempty" validate:"omitempty,min=2,max=200"`
+	MerchantID   *uuid.UUID   `json:"merchant_id,omitempty"`
+	CountryID    *uuid.UUID   `json:"country_id,omitempty"`
+	CurrencyCode *string      `json:"currency_code,omitempty"`
+	ServiceSlug  *string      `json:"service_slug,omitempty"`
+	Name         *string      `json:"name,omitempty" validate:"omitempty,min=2,max=200"`
 	Objective   *string      `json:"objective,omitempty" validate:"omitempty,oneof=awareness traffic conversion"`
 	BuyingType  *string      `json:"buying_type,omitempty" validate:"omitempty,oneof=auction fixed"`
 	BudgetType  *string      `json:"budget_type,omitempty" validate:"omitempty,oneof=adset campaign"`
@@ -475,6 +487,9 @@ type UpdateAdCampaignRequest struct {
 type CreateAdSetRequest struct {
 	CampaignID   uuid.UUID   `json:"campaign_id" validate:"required"`
 	MerchantID   *uuid.UUID  `json:"merchant_id,omitempty"`
+	CountryID    *uuid.UUID  `json:"country_id,omitempty"`
+	CurrencyCode string      `json:"currency_code,omitempty"`
+	ServiceSlug  *string     `json:"service_slug,omitempty"`
 	Name         string      `json:"name" validate:"required,min=2,max=255"`
 	Status       string      `json:"status" validate:"omitempty,oneof=active paused draft"`
 	BidModel     string      `json:"bid_model" validate:"required,oneof=cpc cpm cpa"`
@@ -489,6 +504,9 @@ type CreateAdSetRequest struct {
 }
 
 type UpdateAdSetRequest struct {
+	CountryID    *uuid.UUID   `json:"country_id,omitempty"`
+	CurrencyCode *string      `json:"currency_code,omitempty"`
+	ServiceSlug  *string      `json:"service_slug,omitempty"`
 	Name         *string      `json:"name,omitempty" validate:"omitempty,min=2,max=255"`
 	Status       *string      `json:"status,omitempty" validate:"omitempty,oneof=active paused draft archived"`
 	BidModel     *string      `json:"bid_model,omitempty" validate:"omitempty,oneof=cpc cpm cpa"`

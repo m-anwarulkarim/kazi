@@ -80,6 +80,7 @@ func (h *AdminHandler) RegisterExtendedRoutes(r chi.Router, authMiddleware func(
 
 		r.With(h.requirePerm("analytics.view")).Get("/profitability", h.GetProfitability)
 		r.With(h.requirePerm("merchants.view")).Get("/merchant-applications", h.GetMerchantApplications)
+		r.With(h.requirePerm("merchants.view")).Get("/merchant-applications/{id}", h.GetMerchantApplicationByID)
 		r.With(h.requirePerm("merchants.edit")).Patch("/merchant-applications/{id}", h.UpdateMerchantApplication)
 		r.With(h.requirePerm("merchants.edit")).Put("/merchant-applications/{id}", h.UpdateMerchantApplication)
 		r.With(h.requirePerm("merchants.view")).Get("/merchant-applications/{id}/history", h.GetMerchantApplicationHistory)
@@ -792,6 +793,20 @@ func (h *AdminHandler) GetMerchantApplications(w http.ResponseWriter, r *http.Re
 		return
 	}
 	response.Success(w, http.StatusOK, "Merchant applications retrieved", apps)
+}
+
+func (h *AdminHandler) GetMerchantApplicationByID(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid application ID", map[string]interface{}{"code": "invalid_id"})
+		return
+	}
+	app, err := h.service.GetMerchantApplicationByID(r.Context(), id)
+	if err != nil {
+		adminFail(w, "GetMerchantApplicationByID", err, http.StatusNotFound)
+		return
+	}
+	response.Success(w, http.StatusOK, "Merchant application retrieved", app)
 }
 
 func (h *AdminHandler) UpdateMerchantApplication(w http.ResponseWriter, r *http.Request) {

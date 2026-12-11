@@ -2,15 +2,42 @@ package admin
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/shared/response"
 	"github.com/kazi/delivery-platform/internal/shared/validator"
 )
+
+func validateSafeAdURL(field string, raw *string) error {
+	if raw == nil {
+		return nil
+	}
+	v := strings.TrimSpace(*raw)
+	if v == "" {
+		return nil
+	}
+	lower := strings.ToLower(v)
+	if strings.HasPrefix(lower, "javascript:") || strings.HasPrefix(lower, "data:") || strings.HasPrefix(lower, "vbscript:") {
+		return fmt.Errorf("%s contains an unsafe URL scheme", field)
+	}
+	if !strings.HasPrefix(v, "/") && !strings.HasPrefix(lower, "http://") && !strings.HasPrefix(lower, "https://") {
+		return fmt.Errorf("%s must be a relative path (/...) or http(s) URL", field)
+	}
+	return nil
+}
+
+func validateAdDateRange(startsAt, endsAt *time.Time) error {
+	if startsAt != nil && endsAt != nil && !endsAt.After(*startsAt) {
+		return fmt.Errorf("ends_at must be after starts_at")
+	}
+	return nil
+}
 
 // ── Overview ────────────────────────────────────────────────────────
 
@@ -79,6 +106,10 @@ func (h *AdminHandler) CreateAdCampaign(w http.ResponseWriter, r *http.Request) 
 		response.Error(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	if err := validateAdDateRange(req.StartsAt, req.EndsAt); err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
 
 	item, err := h.service.CreateAdCampaign(r.Context(), &req)
 	if err != nil {
@@ -97,6 +128,10 @@ func (h *AdminHandler) UpdateAdCampaign(w http.ResponseWriter, r *http.Request) 
 	var req UpdateAdCampaignRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		response.Error(w, http.StatusBadRequest, "Invalid request body")
+		return
+	}
+	if err := validateAdDateRange(req.StartsAt, req.EndsAt); err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
 		return
 	}
 
@@ -203,6 +238,10 @@ func (h *AdminHandler) CreateAdSet(w http.ResponseWriter, r *http.Request) {
 		response.Error(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	if err := validateAdDateRange(req.StartsAt, req.EndsAt); err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
 
 	item, err := h.service.CreateAdSet(r.Context(), &req)
 	if err != nil {
@@ -221,6 +260,10 @@ func (h *AdminHandler) UpdateAdSet(w http.ResponseWriter, r *http.Request) {
 	var req UpdateAdSetRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		response.Error(w, http.StatusBadRequest, "Invalid request body")
+		return
+	}
+	if err := validateAdDateRange(req.StartsAt, req.EndsAt); err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
 		return
 	}
 
@@ -333,6 +376,14 @@ func (h *AdminHandler) CreateAd(w http.ResponseWriter, r *http.Request) {
 		response.Error(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	if err := validateSafeAdURL("media_url", req.MediaURL); err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if err := validateSafeAdURL("cta_link", req.CTALink); err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
 
 	item, err := h.service.CreateAd(r.Context(), &req)
 	if err != nil {
@@ -351,6 +402,14 @@ func (h *AdminHandler) UpdateAd(w http.ResponseWriter, r *http.Request) {
 	var req UpdateAdRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		response.Error(w, http.StatusBadRequest, "Invalid request body")
+		return
+	}
+	if err := validateSafeAdURL("media_url", req.MediaURL); err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if err := validateSafeAdURL("cta_link", req.CTALink); err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
 		return
 	}
 

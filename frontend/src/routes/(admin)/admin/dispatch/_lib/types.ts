@@ -56,6 +56,7 @@ interface DispatchItemBase {
 export interface DispatchOrder extends DispatchItemBase {
 	order_number: string;
 	order_type?: string;
+	merchant_id?: string | null;
 	total_amount?: number;
 	/** ISO code of the order's money; rides and parcels are always in the base currency (BDT) */
 	currency?: string;

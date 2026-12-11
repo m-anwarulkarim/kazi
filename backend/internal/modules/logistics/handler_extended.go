@@ -50,6 +50,7 @@ func (h *LogisticsHandler) RegisterExtendedRoutes(r chi.Router, authMiddleware, 
 		protected.Group(func(adminOnly chi.Router) {
 			adminOnly.Use(middleware.RequireRole("admin", "super_admin"))
 			adminOnly.Get("/onboarding/applications", h.ListOnboardingApplications)
+			adminOnly.Get("/onboarding/applications/{id}", h.AdminGetOnboardingApplication)
 			adminOnly.Patch("/onboarding/applications/{id}", h.AdminUpdateOnboardingApplication)
 			adminOnly.Put("/onboarding/applications/{id}", h.AdminUpdateOnboardingApplication)
 			adminOnly.Get("/onboarding/applications/{id}/history", h.AdminGetOnboardingApplicationHistory)
@@ -236,6 +237,23 @@ func (h *LogisticsHandler) GetOnboardingHistory(w http.ResponseWriter, r *http.R
 		return
 	}
 	response.Success(w, http.StatusOK, "Onboarding history retrieved", logs)
+}
+
+func (h *LogisticsHandler) AdminGetOnboardingApplication(w http.ResponseWriter, r *http.Request) {
+	appID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid application ID")
+		return
+	}
+	app, err := h.service.GetOnboardingApplicationByID(r.Context(), appID)
+	if err != nil || app == nil {
+		response.Error(w, http.StatusNotFound, "Rider application not found")
+		return
+	}
+	response.Success(w, http.StatusOK, "Rider application retrieved", DriverOnboardingStatusResponse{
+		DriverOnboardingApplication: *app,
+		MissingDocuments:            computeRiderMissingDocs(app),
+	})
 }
 
 func (h *LogisticsHandler) AdminUpdateOnboardingApplication(w http.ResponseWriter, r *http.Request) {

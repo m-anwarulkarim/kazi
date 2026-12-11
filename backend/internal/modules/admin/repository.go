@@ -66,6 +66,7 @@ type AdminRepository interface {
 	GetSetting(ctx context.Context, key string) (string, error)
 	SaveSetting(ctx context.Context, key, val, desc string) error
 	GetLiveDrivers(ctx context.Context) ([]LiveDriverItem, error)
+	GetDriverByID(ctx context.Context, driverID uuid.UUID) (*models.Driver, error)
 	ReleaseDriver(ctx context.Context, driverID uuid.UUID) (*ReleaseDriverResult, error)
 	UpdateDriver(ctx context.Context, driverID uuid.UUID, req *AdminUpdateDriverInput) (*models.Driver, error)
 	UpdateDriverStatus(ctx context.Context, driverID uuid.UUID, status string) (*models.Driver, error)
@@ -166,6 +167,7 @@ type AdminRepository interface {
 
 	GetProfitabilitySummary(ctx context.Context, days int) (*ProfitabilitySummary, error)
 	GetMerchantApplications(ctx context.Context, status, search string, limit int) ([]MerchantApplicationItem, error)
+	GetMerchantApplicationByID(ctx context.Context, appID uuid.UUID) (*MerchantApplicationItem, error)
 	UpdateMerchantApplication(ctx context.Context, appID, adminID uuid.UUID, req *AdminUpdateMerchantAppRequest) (*MerchantApplicationItem, error)
 	ReviewMerchantApplication(ctx context.Context, appID, reviewerID uuid.UUID, action, reason string, force bool) error
 	// GetMerchantApplicationUserID is a cheap lookup for the service layer's post-approval referral
@@ -398,6 +400,19 @@ func (r *adminRepo) UpdateDriverStatus(ctx context.Context, driverID uuid.UUID, 
 	var drv models.Driver
 	err := r.db.WithContext(ctx).Preload("User").Preload("City").Preload("Zone").Where("id = ?", driverID).First(&drv).Error
 	return &drv, err
+}
+
+func (r *adminRepo) GetDriverByID(ctx context.Context, driverID uuid.UUID) (*models.Driver, error) {
+	var drv models.Driver
+	if err := r.db.WithContext(ctx).
+		Preload("User").
+		Preload("City").
+		Preload("Zone").
+		Where("id = ? AND deleted_at IS NULL", driverID).
+		First(&drv).Error; err != nil {
+		return nil, err
+	}
+	return &drv, nil
 }
 
 func (r *adminRepo) UpdateDriver(ctx context.Context, driverID uuid.UUID, req *AdminUpdateDriverInput) (*models.Driver, error) {

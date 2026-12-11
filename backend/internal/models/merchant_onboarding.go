@@ -21,6 +21,7 @@ type MerchantOnboardingApplication struct {
 	MFSNumber       *string    `gorm:"size:20;column:mfs_number" json:"mfs_number,omitempty"`
 	StorePhone      *string    `gorm:"size:30;column:store_phone" json:"store_phone,omitempty"`
 	FullAddress     *string    `gorm:"type:text;column:full_address" json:"full_address,omitempty"`
+	Landmark        *string    `gorm:"size:255;column:landmark" json:"landmark,omitempty"`
 	Latitude        *float64   `gorm:"type:double precision;column:latitude" json:"latitude,omitempty"`
 	Longitude       *float64   `gorm:"type:double precision;column:longitude" json:"longitude,omitempty"`
 	CountryCode     string     `gorm:"size:3;not null;default:'BD';column:country_code" json:"country_code"`

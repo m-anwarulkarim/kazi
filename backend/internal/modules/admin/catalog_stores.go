@@ -1346,6 +1346,10 @@ func (s *adminService) GetStores(ctx context.Context) ([]AdminStoreItem, error) 
 	return s.repo.GetStores(ctx)
 }
 
+func (s *adminService) GetStoreByID(ctx context.Context, id uuid.UUID) (*AdminStoreItem, error) {
+	return s.repo.GetStoreByID(ctx, id)
+}
+
 func (s *adminService) CreateStore(ctx context.Context, ownerID uuid.UUID, req *AdminStoreFormInput) (*AdminStoreItem, error) {
 	store, err := s.repo.CreateStore(ctx, ownerID, req)
 	if err != nil {

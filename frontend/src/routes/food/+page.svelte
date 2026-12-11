@@ -568,7 +568,7 @@
         api.get<ApiCuisineTag[]>("/restaurants/product-categories?business_type=food&tree=1").catch(() => null),
         api.get<ApiCuisineTag[]>("/restaurants/cuisines?vertical=food").catch(() => null),
         api.get<ApiCampaign[]>("/orders/campaigns").catch(() => null),
-        api.get<SponsoredAd[]>(`/restaurants/ads/active?limit=15&country=${encodeURIComponent(country.code || 'BD')}&city=${encodeURIComponent(userLocation.areaName || '')}&lat=${lat}&lng=${lng}`).catch(() => null),
+        api.get<SponsoredAd[]>(`/ads/active?limit=15&country=${encodeURIComponent(country.code || 'BD')}&city=${encodeURIComponent(userLocation.areaName || '')}&lat=${lat}&lng=${lng}&device=web&vertical=${isMartMode ? 'grocery' : 'food'}`).catch(() => null),
         isMartMode
           ? api.get<ApiCuisineTag[]>("/restaurants/product-categories?business_type=GROCERY_MART&tree=1").catch(() => null)
           : Promise.resolve(null),

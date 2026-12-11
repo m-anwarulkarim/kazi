@@ -43,9 +43,12 @@ func parseTargeting(raw json.RawMessage) *adTargeting {
 	return &t
 }
 
-// currentTimeSlot returns the time-of-day slot for targeting.
-func currentTimeSlot() string {
-	h := time.Now().UTC().Add(6 * time.Hour).Hour() // UTC+6 (Bangladesh)
+// currentTimeSlotInLoc returns the time-of-day slot for targeting in the target country's timezone.
+func currentTimeSlotInLoc(loc *time.Location) string {
+	if loc == nil {
+		loc = time.UTC
+	}
+	h := time.Now().In(loc).Hour()
 	switch {
 	case h >= 6 && h < 11:
 		return "breakfast"
@@ -58,6 +61,30 @@ func currentTimeSlot() string {
 	default:
 		return "late_night"
 	}
+}
+
+func (h *Handler) resolveCountryIDAndLoc(r *http.Request, countryCode string) (*uuid.UUID, *time.Location) {
+	loc := time.UTC
+	if countryCode == "" || countryCode == "ALL" || countryCode == "GLOBAL" {
+		return nil, loc
+	}
+	var row struct {
+		ID       uuid.UUID `gorm:"column:id"`
+		Timezone string    `gorm:"column:timezone"`
+	}
+	if err := h.db.WithContext(r.Context()).Raw(
+		`SELECT id, COALESCE(timezone, 'UTC') AS timezone FROM countries WHERE UPPER(code) = ? LIMIT 1`,
+		countryCode,
+	).Scan(&row).Error; err == nil && row.ID != uuid.Nil {
+		if tz := strings.TrimSpace(row.Timezone); tz != "" {
+			if loaded, lErr := time.LoadLocation(tz); lErr == nil {
+				loc = loaded
+			}
+		}
+		cid := row.ID
+		return &cid, loc
+	}
+	return nil, loc
 }
 
 func containsStr(list []string, val string) bool {
@@ -116,8 +143,13 @@ func (h *Handler) ServeActiveAds(w http.ResponseWriter, r *http.Request) {
 	qCity := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("city")))
 	qZone := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("zone")))
 	qDevice := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("device")))
+	qVertical := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("vertical")))
+	if qVertical == "" {
+		qVertical = strings.ToLower(strings.TrimSpace(r.URL.Query().Get("service")))
+	}
 	qLat, _ := strconv.ParseFloat(r.URL.Query().Get("lat"), 64)
 	qLng, _ := strconv.ParseFloat(r.URL.Query().Get("lng"), 64)
+	resolvedCountryID, countryLoc := h.resolveCountryIDAndLoc(r, qCountry)
 
 	// Read admin-configured delivery radius for location filtering
 	var adRadiusKm float64 = 15.0
@@ -185,17 +217,30 @@ func (h *Handler) ServeActiveAds(w http.ResponseWriter, r *http.Request) {
 		Joins("LEFT JOIN countries cntry ON cntry.id = m.country_id").
 		Joins(`LEFT JOIN LATERAL (
 			SELECT a.id AS ad_id, a.ad_set_id, s.placements, a.format, a.style_preset, a.carousel_cards, a.headline, a.body, a.media_url, a.cta_text, a.cta_link,
-			       s.targeting AS targeting
+			       s.targeting AS targeting, s.service_slug AS set_service_slug
 			FROM ads a
 			LEFT JOIN ad_sets s ON s.id = a.ad_set_id
-			WHERE a.campaign_id = c.id AND a.status = 'active' AND (s.id IS NULL OR s.status = 'active')
+			WHERE a.campaign_id = c.id
+			  AND a.status = 'active'
+			  AND (s.id IS NULL OR (
+			       s.status = 'active'
+			       AND (s.budget IS NULL OR s.budget <= 0 OR s.spent < s.budget)
+			       AND (s.starts_at IS NULL OR s.starts_at <= now())
+			       AND (s.ends_at IS NULL OR s.ends_at >= now())
+			  ))
 			ORDER BY a.created_at DESC LIMIT 1
 		) ad ON true`).
 		Where("c.status = 'active' AND (c.budget_total IS NULL OR c.budget_total = 0 OR c.spent_total < c.budget_total)").
 		Where("(c.starts_at IS NULL OR c.starts_at <= now()) AND (c.ends_at IS NULL OR c.ends_at >= now())")
 
+	if resolvedCountryID != nil {
+		q = q.Where("(c.country_id IS NULL OR c.country_id = ?)", *resolvedCountryID)
+	}
+	if qVertical != "" {
+		q = q.Where("(COALESCE(NULLIF(ad.set_service_slug, ''), NULLIF(c.service_slug, '')) IS NULL OR LOWER(COALESCE(NULLIF(ad.set_service_slug, ''), c.service_slug)) = ?)", qVertical)
+	}
 	if filterType != "" {
-		q = q.Where("c.type = ?", filterType)
+		q = q.Where("(c.type = ? OR (ad.placements IS NOT NULL AND ad.placements ? ?))", filterType, filterType)
 	}
 
 	// Fetch more than limit so we can filter by targeting in-memory
@@ -233,9 +278,9 @@ func (h *Handler) ServeActiveAds(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// Apply targeting filter
-	now := time.Now().UTC().Add(6 * time.Hour) // Bangladesh time
-	slot := currentTimeSlot()
+	// Apply targeting filter using the resolved country's IANA timezone
+	now := time.Now().In(countryLoc)
+	slot := currentTimeSlotInLoc(countryLoc)
 	weekday := int(now.Weekday()) // 0=Sun..6=Sat
 
 	type outputAd struct {
@@ -415,17 +460,52 @@ func (h *Handler) handleAdEventTracking(w http.ResponseWriter, r *http.Request, 
 	}
 
 	count := req.Count
-	if count <= 0 {
+	if ownerMerchantID == nil {
+		// Public tracking always records a single event per request (prevents count-amplification drain)
 		count = 1
-	}
-	if count > 50 {
-		count = 50
+	} else {
+		if count <= 0 {
+			count = 1
+		}
+		if count > 50 {
+			count = 50
+		}
 	}
 
 	var userPtr *uuid.UUID
 	if uid := middleware.GetUserID(r); uid != uuid.Nil {
 		u := uid
 		userPtr = &u
+	}
+
+	// Lightweight Redis deduplication for public impression/click tracking (graceful fallback if Redis is nil)
+	if ownerMerchantID == nil && h.rdb != nil && (evType == "click" || evType == "impression") {
+		actorKey := ""
+		if userPtr != nil {
+			actorKey = "u:" + userPtr.String()
+		} else {
+			ip := strings.TrimSpace(strings.Split(r.Header.Get("X-Forwarded-For"), ",")[0])
+			if ip == "" {
+				ip = strings.TrimSpace(r.Header.Get("X-Real-IP"))
+			}
+			if ip == "" {
+				ip = strings.TrimSpace(r.RemoteAddr)
+			}
+			actorKey = "ip:" + ip
+		}
+		ttl := 60 * time.Second
+		if evType == "click" {
+			ttl = 10 * time.Second
+		}
+		dedupKey := "ad_evt:" + campaignID.String() + ":" + evType + ":" + actorKey
+		if ok, rErr := h.rdb.SetNX(r.Context(), dedupKey, "1", ttl).Result(); rErr == nil && !ok {
+			response.Success(w, http.StatusOK, "Ad event deduplicated", map[string]interface{}{
+				"campaign_id":  campaignID,
+				"event_type":   evType,
+				"deduplicated": true,
+			})
+			return
+		}
 	}
 
 	var out struct {
@@ -441,21 +521,25 @@ func (h *Handler) handleAdEventTracking(w http.ResponseWriter, r *http.Request, 
 
 	txErr := h.db.WithContext(r.Context()).Transaction(func(tx *gorm.DB) error {
 		var camp struct {
-			ID          uuid.UUID `gorm:"column:id"`
-			MerchantID  uuid.UUID `gorm:"column:merchant_id"`
-			Type        string    `gorm:"column:type"`
-			BudgetTotal int64     `gorm:"column:budget_total"`
-			SpentTotal  int64     `gorm:"column:spent_total"`
-			BidAmount   int64     `gorm:"column:bid_amount"`
-			Status      string    `gorm:"column:status"`
+			ID          uuid.UUID  `gorm:"column:id"`
+			MerchantID  *uuid.UUID `gorm:"column:merchant_id"`
+			Type        string     `gorm:"column:type"`
+			BudgetTotal int64      `gorm:"column:budget_total"`
+			SpentTotal  int64      `gorm:"column:spent_total"`
+			BidAmount   int64      `gorm:"column:bid_amount"`
+			Status      string     `gorm:"column:status"`
 		}
-		q := tx.Table("ad_campaigns").
-			Select("id, merchant_id, COALESCE(type, 'sponsored_search') AS type, COALESCE(budget_total, 0) AS budget_total, COALESCE(spent_total, 0) AS spent_total, COALESCE(bid_amount, 0) AS bid_amount, COALESCE(status, 'draft') AS status").
-			Where("id = ?", campaignID)
+		lockSQL := `SELECT id, merchant_id, COALESCE(type, 'sponsored_search') AS type,
+			COALESCE(budget_total, 0) AS budget_total, COALESCE(spent_total, 0) AS spent_total,
+			COALESCE(bid_amount, 0) AS bid_amount, COALESCE(status, 'draft') AS status
+			FROM ad_campaigns WHERE id = ?`
+		args := []interface{}{campaignID}
 		if ownerMerchantID != nil {
-			q = q.Where("merchant_id = ?", *ownerMerchantID)
+			lockSQL += ` AND merchant_id = ?`
+			args = append(args, *ownerMerchantID)
 		}
-		if err := q.Take(&camp).Error; err != nil {
+		lockSQL += ` FOR UPDATE`
+		if err := tx.Raw(lockSQL, args...).Take(&camp).Error; err != nil {
 			return err
 		}
 
@@ -470,13 +554,6 @@ func (h *Handler) handleAdEventTracking(w http.ResponseWriter, r *http.Request, 
 		}
 		if len(placement) > 30 {
 			placement = placement[:30]
-		}
-
-		clicked := evType == "click"
-		converted := evType == "conversion"
-		perEventCost := int64(0)
-		if clicked {
-			perEventCost = camp.BidAmount
 		}
 
 		// Resolve ad_set_id & ad_id when not explicitly provided so Level-2 & Level-3 metrics stay accurate
@@ -496,6 +573,50 @@ func (h *Handler) handleAdEventTracking(w http.ResponseWriter, r *http.Request, 
 			}
 		}
 
+		// Lock linked ad_set (if any) to compute bid model & deduct ad_set spend atomically
+		var adSet struct {
+			ID        uuid.UUID `gorm:"column:id"`
+			BidModel  string    `gorm:"column:bid_model"`
+			BidAmount int64     `gorm:"column:bid_amount"`
+			Budget    int64     `gorm:"column:budget"`
+			Spent     int64     `gorm:"column:spent"`
+			Status    string    `gorm:"column:status"`
+		}
+		hasAdSet := false
+		if adSetPtr != nil && *adSetPtr != uuid.Nil {
+			if err := tx.Raw(
+				`SELECT id, COALESCE(bid_model, 'cpc') AS bid_model, COALESCE(bid_amount, 0) AS bid_amount,
+				        COALESCE(budget, 0) AS budget, COALESCE(spent, 0) AS spent, COALESCE(status, 'active') AS status
+				 FROM ad_sets WHERE id = ? FOR UPDATE`,
+				*adSetPtr,
+			).Take(&adSet).Error; err == nil && adSet.ID != uuid.Nil {
+				hasAdSet = true
+			}
+		}
+
+		clicked := evType == "click"
+		converted := evType == "conversion"
+		effectiveBid := camp.BidAmount
+		bidModel := "cpc"
+		if hasAdSet {
+			if adSet.BidAmount > 0 {
+				effectiveBid = adSet.BidAmount
+			}
+			if strings.TrimSpace(adSet.BidModel) != "" {
+				bidModel = strings.ToLower(strings.TrimSpace(adSet.BidModel))
+			}
+		}
+
+		perEventCost := int64(0)
+		if bidModel == "cpm" && evType == "impression" && effectiveBid > 0 {
+			perEventCost = effectiveBid / 1000
+			if perEventCost <= 0 {
+				perEventCost = 1
+			}
+		} else if clicked && effectiveBid > 0 {
+			perEventCost = effectiveBid
+		}
+
 		for i := 0; i < count; i++ {
 			if err := tx.Exec(`
 				INSERT INTO ad_impressions (id, campaign_id, ad_set_id, ad_id, user_id, placement, clicked, converted, cost, created_at)
@@ -511,7 +632,7 @@ func (h *Handler) handleAdEventTracking(w http.ResponseWriter, r *http.Request, 
 		newStatus := camp.Status
 		exhausted := false
 
-		if clicked && totalCostAdded > 0 {
+		if totalCostAdded > 0 {
 			if camp.BudgetTotal > 0 && newSpent >= camp.BudgetTotal {
 				newStatus = "exhausted"
 				exhausted = true
@@ -523,6 +644,22 @@ func (h *Handler) handleAdEventTracking(w http.ResponseWriter, r *http.Request, 
 				newSpent, newStatus, camp.ID,
 			).Error; err != nil {
 				return err
+			}
+
+			if hasAdSet {
+				newSetSpent := adSet.Spent + totalCostAdded
+				newSetStatus := adSet.Status
+				if adSet.Budget > 0 && newSetSpent >= adSet.Budget {
+					newSetStatus = "completed"
+				}
+				if err := tx.Exec(`
+					UPDATE ad_sets
+					SET spent = ?, status = ?, updated_at = now()
+					WHERE id = ?`,
+					newSetSpent, newSetStatus, adSet.ID,
+				).Error; err != nil {
+					return err
+				}
 			}
 		}
 

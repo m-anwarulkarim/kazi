@@ -4,6 +4,7 @@
 		normalizePresenceRoute,
 		type PresenceEntry
 	} from '$lib/stores/presence.svelte';
+	import { mediaUrl } from '$lib/utils/media-url';
 	import { Users } from 'lucide-svelte';
 
 	let {
@@ -23,6 +24,17 @@
 	} = $props();
 
 	let popoverOpen = $state(false);
+	let failedAvatars = $state<Record<string, boolean>>({});
+
+	function hasAvatar(u: PresenceEntry): boolean {
+		return Boolean(u.avatar_url && u.avatar_url.trim() !== '' && !failedAvatars[u.user_id]);
+	}
+
+	function markAvatarFailed(userId: string) {
+		if (!failedAvatars[userId]) {
+			failedAvatars = { ...failedAvatars, [userId]: true };
+		}
+	}
 
 	let visible = $derived(users.slice(0, max));
 	let overflow = $derived(Math.max(0, users.length - max));
@@ -97,9 +109,18 @@
 					{#each visible as u (u.user_id)}
 						<span
 							title={formatTooltip(u)}
-							class="inline-flex items-center justify-center rounded-full font-extrabold ring-2 ring-white dark:ring-slate-900 {sizeClasses[size]} {getPresenceColor(u.user_id)}"
+							class="inline-flex items-center justify-center overflow-hidden rounded-full font-extrabold ring-2 ring-white dark:ring-slate-900 {sizeClasses[size]} {getPresenceColor(u.user_id)}"
 						>
-							{u.initials}
+							{#if hasAvatar(u)}
+								<img
+									src={mediaUrl(u.avatar_url)}
+									alt={u.name}
+									class="h-full w-full object-cover"
+									onerror={() => markAvatarFailed(u.user_id)}
+								/>
+							{:else}
+								{u.initials}
+							{/if}
 						</span>
 					{/each}
 					{#if overflow > 0}
@@ -129,7 +150,16 @@
 						{#each users as u (u.user_id)}
 							<div class="flex items-start gap-2.5 px-3.5 py-2.5">
 								<span class="relative mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[10px] font-extrabold {getPresenceColor(u.user_id)}">
-									{u.initials}
+									{#if hasAvatar(u)}
+										<img
+											src={mediaUrl(u.avatar_url)}
+											alt={u.name}
+											class="h-full w-full rounded-full object-cover"
+											onerror={() => markAvatarFailed(u.user_id)}
+										/>
+									{:else}
+										{u.initials}
+									{/if}
 									<span class="absolute -right-0.5 -bottom-0.5 h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-slate-900"></span>
 								</span>
 								<div class="min-w-0 flex-1">
@@ -157,7 +187,16 @@
 						title={formatTooltip(u)}
 						class="relative inline-flex shrink-0 items-center justify-center rounded-full font-extrabold ring-2 ring-white dark:ring-slate-900 {sizeClasses[size]} {getPresenceColor(u.user_id)}"
 					>
-						{u.initials}
+						{#if hasAvatar(u)}
+							<img
+								src={mediaUrl(u.avatar_url)}
+								alt={u.name}
+								class="h-full w-full rounded-full object-cover"
+								onerror={() => markAvatarFailed(u.user_id)}
+							/>
+						{:else}
+							{u.initials}
+						{/if}
 						<span class="absolute -right-0.5 -bottom-0.5 h-1.5 w-1.5 rounded-full bg-emerald-400 ring-1 ring-white dark:ring-slate-900"></span>
 					</span>
 				{/each}

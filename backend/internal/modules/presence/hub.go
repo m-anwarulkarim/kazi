@@ -30,6 +30,7 @@ type PresenceEntry struct {
 	UserID      uuid.UUID `json:"user_id"`
 	Name        string    `json:"name"`
 	Initials    string    `json:"initials"`
+	AvatarURL   string    `json:"avatar_url,omitempty"`
 	Role        string    `json:"role"`
 	Scope       string    `json:"scope"`
 	RouteKey    string    `json:"route_key"`
@@ -40,11 +41,12 @@ type PresenceEntry struct {
 }
 
 type wsClient struct {
-	userID uuid.UUID
-	scope  string
-	name   string
-	role   string
-	conn   *websocket.Conn
+	userID    uuid.UUID
+	scope     string
+	name      string
+	avatarURL string
+	role      string
+	conn      *websocket.Conn
 }
 
 type wsIncoming struct {
@@ -335,21 +337,24 @@ func (h *Hub) parseToken(tokenStr string) (uuid.UUID, string, error) {
 	return uid, strings.ToLower(strings.TrimSpace(role)), nil
 }
 
-func (h *Hub) resolveUserProfile(ctx context.Context, uid uuid.UUID, fallbackRole string) (string, string) {
+func (h *Hub) resolveUserProfile(ctx context.Context, uid uuid.UUID, fallbackRole string) (string, string, string) {
 	name := "Team Member"
 	role := fallbackRole
+	avatarURL := ""
 	if h.db == nil {
-		return name, role
+		return name, role, avatarURL
 	}
 	var row struct {
-		FullName string `gorm:"column:full_name"`
-		Email    string `gorm:"column:email"`
-		Role     string `gorm:"column:role"`
+		FullName  string `gorm:"column:full_name"`
+		Email     string `gorm:"column:email"`
+		Role      string `gorm:"column:role"`
+		AvatarURL string `gorm:"column:avatar_url"`
 	}
 	if err := h.db.WithContext(ctx).Raw(`
 		SELECT COALESCE(NULLIF(TRIM(full_name), ''), email, 'Team Member') AS full_name,
 		       COALESCE(email, '') AS email,
-		       COALESCE(role, '') AS role
+		       COALESCE(role, '') AS role,
+		       COALESCE(avatar_url, '') AS avatar_url
 		FROM users WHERE id = ? LIMIT 1
 	`, uid).Scan(&row).Error; err == nil {
 		if strings.TrimSpace(row.FullName) != "" {
@@ -358,8 +363,9 @@ func (h *Hub) resolveUserProfile(ctx context.Context, uid uuid.UUID, fallbackRol
 		if role == "" && row.Role != "" {
 			role = strings.ToLower(strings.TrimSpace(row.Role))
 		}
+		avatarURL = strings.TrimSpace(row.AvatarURL)
 	}
-	return name, role
+	return name, role, avatarURL
 }
 
 // resolveScope enforces strict server-side scope isolation:
@@ -470,7 +476,7 @@ func (h *Hub) HandleWS(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	name, _ := h.resolveUserProfile(r.Context(), uid, effectiveRole)
+	name, _, avatarURL := h.resolveUserProfile(r.Context(), uid, effectiveRole)
 	conn, err := websocket.Accept(w, r, &websocket.AcceptOptions{
 		InsecureSkipVerify: true,
 	})
@@ -480,11 +486,12 @@ func (h *Hub) HandleWS(w http.ResponseWriter, r *http.Request) {
 	defer conn.Close(websocket.StatusNormalClosure, "closed")
 
 	client := &wsClient{
-		userID: uid,
-		scope:  scope,
-		name:   name,
-		role:   effectiveRole,
-		conn:   conn,
+		userID:    uid,
+		scope:     scope,
+		name:      name,
+		avatarURL: avatarURL,
+		role:      effectiveRole,
+		conn:      conn,
 	}
 	h.registerClient(client)
 	defer func() {
@@ -498,6 +505,7 @@ func (h *Hub) HandleWS(w http.ResponseWriter, r *http.Request) {
 		UserID:    uid,
 		Name:      name,
 		Initials:  computeInitials(name),
+		AvatarURL: avatarURL,
 		Role:      effectiveRole,
 		Scope:     scope,
 		RouteKey:  normalizeRouteKey(r.URL.Query().Get("route_key")),
@@ -520,6 +528,7 @@ func (h *Hub) HandleWS(w http.ResponseWriter, r *http.Request) {
 				UserID:      uid,
 				Name:        name,
 				Initials:    computeInitials(name),
+				AvatarURL:   avatarURL,
 				Role:        effectiveRole,
 				Scope:       scope,
 				RouteKey:    msg.RouteKey,
@@ -564,11 +573,12 @@ func (h *Hub) HandleHeartbeat(w http.ResponseWriter, r *http.Request) {
 		response.Error(w, http.StatusForbidden, err.Error())
 		return
 	}
-	name, _ := h.resolveUserProfile(r.Context(), uid, effectiveRole)
+	name, _, avatarURL := h.resolveUserProfile(r.Context(), uid, effectiveRole)
 	h.upsertEntry(PresenceEntry{
 		UserID:      uid,
 		Name:        name,
 		Initials:    computeInitials(name),
+		AvatarURL:   avatarURL,
 		Role:        effectiveRole,
 		Scope:       scope,
 		RouteKey:    req.RouteKey,

@@ -80,6 +80,10 @@ export function resolveAdHref(ad: AdNavTarget): string {
 	const rawLink = (ad.cta_link || '').trim();
 
 	if (rawLink) {
+		const lower = rawLink.toLowerCase();
+		if (lower.startsWith('javascript:') || lower.startsWith('data:') || lower.startsWith('vbscript:')) {
+			return merchantRef ? `/restaurants/${merchantRef}` : '/food';
+		}
 		if (/^https?:\/\//i.test(rawLink)) {
 			return rawLink;
 		}

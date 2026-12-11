@@ -1,9 +1,10 @@
 <script lang="ts">
 	import { api } from '$lib/api';
 	import { i18n, t} from '$lib/i18n/index.svelte.js';
+	import { mediaUrl } from '$lib/utils/media-url';
 	import { PLACEHOLDER_IMG } from '$lib/utils/placeholder';
 	import { getAdStyleToken, resolveAdHref, resolveAdCtaText } from './ad-styles';
-	import { Megaphone } from 'lucide-svelte';
+	import { Megaphone, ChevronLeft, ChevronRight } from 'lucide-svelte';
 
 	interface SponsoredAd {
 		id: string;
@@ -40,15 +41,30 @@
 		ads.filter((a) => a.type === 'banner' || (Array.isArray(a.placements) && a.placements.includes('banner')))
 	);
 	let currentSlide = $state(0);
-	let slideTimer: any = null;
+	let paused = $state(false);
+	let slideTimer: ReturnType<typeof setInterval> | null = null;
 	let trackedIds = new Set<string>();
+
+	function prevSlide() {
+		if (bannerAds.length <= 1) return;
+		currentSlide = (currentSlide - 1 + bannerAds.length) % bannerAds.length;
+	}
+
+	function nextSlide() {
+		if (bannerAds.length <= 1) return;
+		currentSlide = (currentSlide + 1) % bannerAds.length;
+	}
 
 	$effect(() => {
 		if (bannerAds.length > 1) {
 			slideTimer = setInterval(() => {
-				currentSlide = (currentSlide + 1) % bannerAds.length;
+				if (!paused) {
+					currentSlide = (currentSlide + 1) % bannerAds.length;
+				}
 			}, 5000);
-			return () => clearInterval(slideTimer);
+			return () => {
+				if (slideTimer) clearInterval(slideTimer);
+			};
 		}
 	});
 
@@ -81,8 +97,15 @@
 </script>
 
 {#if bannerAds.length > 0}
-	<section class="px-4 py-3">
-		<div class="relative overflow-hidden rounded-2xl shadow-lg">
+	<section
+		class="px-4 py-3"
+		aria-label={t('sponsored')}
+		onmouseenter={() => (paused = true)}
+		onmouseleave={() => (paused = false)}
+		ontouchstart={() => (paused = true)}
+		ontouchend={() => (paused = false)}
+	>
+		<div class="relative overflow-hidden rounded-2xl shadow-lg group/banner">
 			{#each bannerAds as ad, idx}
 				{@const st = getAdStyleToken(ad.style_preset)}
 				<a
@@ -112,11 +135,12 @@
 							{/if}
 						</div>
 					{:else}
-						<div class="relative h-40 sm:h-48 md:h-56 w-full">
+						<div class="relative h-44 sm:h-52 md:h-60 w-full">
 							<img
-								src={ad.media_url || ad.banner_url || PLACEHOLDER_IMG}
-								alt={ad.name}
+								src={ad.media_url ? mediaUrl(ad.media_url) : ad.banner_url ? mediaUrl(ad.banner_url) : PLACEHOLDER_IMG}
+								alt={ad.headline || ad.name}
 								style="filter: {st.imageFilter}"
+								onerror={(e) => { (e.currentTarget as HTMLImageElement).src = PLACEHOLDER_IMG; }}
 								class="w-full h-full object-cover"
 							/>
 							<!-- Gradient overlay -->
@@ -144,7 +168,12 @@
 										{/if}
 										<div class="flex items-center gap-2 mt-1.5">
 											{#if ad.logo_url}
-												<img src={ad.logo_url} alt="" class="w-6 h-6 rounded-full border border-white/30 object-cover" />
+												<img
+													src={mediaUrl(ad.logo_url)}
+													alt=""
+													onerror={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
+													class="w-6 h-6 rounded-full border border-white/30 object-cover"
+												/>
 											{/if}
 											<span class="text-white/90 text-xs font-medium">{ad.merchant_name}</span>
 										</div>
@@ -161,18 +190,39 @@
 				</a>
 			{/each}
 
-			<!-- Dots indicator -->
+			<!-- Desktop prev/next controls -->
 			{#if bannerAds.length > 1}
-				<div class="absolute bottom-2 right-3 flex gap-1.5">
-					{#each bannerAds as _, idx}
-						<button
-							type="button"
-							class="w-1.5 h-1.5 rounded-full transition-all cursor-pointer {idx === currentSlide ? 'bg-white w-4' : 'bg-white/50'}"
-							onclick={() => { currentSlide = idx; }}
-						></button>
-					{/each}
-				</div>
+				<button
+					type="button"
+					onclick={(e) => { e.preventDefault(); e.stopPropagation(); prevSlide(); }}
+					aria-label="Previous ad"
+					class="hidden sm:flex absolute left-3 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/45 hover:bg-black/65 text-white items-center justify-center backdrop-blur-xs opacity-0 group-hover/banner:opacity-100 transition-opacity cursor-pointer"
+				>
+					<ChevronLeft class="w-4 h-4" />
+				</button>
+				<button
+					type="button"
+					onclick={(e) => { e.preventDefault(); e.stopPropagation(); nextSlide(); }}
+					aria-label="Next ad"
+					class="hidden sm:flex absolute right-3 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/45 hover:bg-black/65 text-white items-center justify-center backdrop-blur-xs opacity-0 group-hover/banner:opacity-100 transition-opacity cursor-pointer"
+				>
+					<ChevronRight class="w-4 h-4" />
+				</button>
 			{/if}
 		</div>
+
+		<!-- Clean pagination dots below banner (never overlaps CTA on mobile) -->
+		{#if bannerAds.length > 1}
+			<div class="flex items-center justify-center gap-1.5 mt-2">
+				{#each bannerAds as _, idx}
+					<button
+						type="button"
+						aria-label="Go to banner {idx + 1}"
+						class="h-1.5 rounded-full transition-all cursor-pointer {idx === currentSlide ? 'bg-[#5B4DFF] w-5' : 'bg-slate-300 dark:bg-slate-600 w-1.5'}"
+						onclick={() => { currentSlide = idx; }}
+					></button>
+				{/each}
+			</div>
+		{/if}
 	</section>
 {/if}
