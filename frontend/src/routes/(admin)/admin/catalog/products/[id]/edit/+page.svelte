@@ -536,8 +536,8 @@
 			toast.error('Select a merchant');
 			return;
 		}
-		if (!(Number(basePrice) > 0)) {
-			toast.error('Base price must be greater than 0');
+		if (Number(basePrice) < 0) {
+			toast.error('Base price cannot be negative');
 			return;
 		}
 		const hasInvalidModifier = modifierGroups.some(
@@ -577,7 +577,7 @@
 				image_urls: imageUrls,
 				image_url: imageUrls[0] || '',
 				currency,
-				base_price: Number(basePrice),
+				base_price: Math.max(0, Number(basePrice) || 0),
 				compare_at_price: Number(compareAtPrice) || 0,
 				discount_reason: discountReason.trim(),
 				cost_price: Number(costPrice) || 0,

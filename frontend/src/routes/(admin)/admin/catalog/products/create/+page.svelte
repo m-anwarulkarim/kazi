@@ -207,8 +207,8 @@
 			toast.error(t('p4_toast_66609f64'));
 			return;
 		}
-		if (basePrice <= 0) {
-			toast.error(t('p4_toast_6f23542c'));
+		if (Number(basePrice) < 0) {
+			toast.error('Price cannot be negative');
 			return;
 		}
 		const hasInvalidModifier = modifierGroups.some(
@@ -241,7 +241,7 @@
 				unit: resolvedUnit || undefined,
 				unit_id: matchedUnitObj?.id || undefined,
 				unit_value: Number(unitValue) > 0 ? Number(unitValue) : undefined,
-				base_price: Number(basePrice),
+				base_price: Math.max(0, Number(basePrice) || 0),
 				compare_at_price: Number(compareAtPrice) || 0,
 				cost_price: Number(costPrice) || 0,
 				currency: selectedStoreCurrency,

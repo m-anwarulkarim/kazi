@@ -69,33 +69,32 @@
 			: 0
 	);
 
-	const priceInvalid = $derived(showValidation && netSellingPrice <= 0);
+	const priceInvalid = $derived(showValidation && netSellingPrice < 0);
 </script>
 
 <div class="space-y-4">
 	<div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
 		<div>
 			<label for="base-price-shared" class="text-xs font-bold text-slate-700 block mb-1.5">
-				Selling Price ({currencySymbol}) *
+				Selling Price ({currencySymbol})
 			</label>
 			<Input
 				id="base-price-shared"
 				type="number"
-				min="0.01"
+				min="0"
 				step="0.01"
 				inputmode="decimal"
 				bind:value={basePrice}
 				oninput={handleBasePriceChange}
-				placeholder="290"
+				placeholder="0"
 				class="h-10 rounded-xl bg-slate-50 font-black text-slate-900 text-sm focus-visible:ring-[#5B4DFF] {priceInvalid
 					? 'border-rose-500 ring-1 ring-rose-500/30 bg-rose-50/40'
 					: 'border-slate-200'}"
-				required
 			/>
 			{#if priceInvalid}
-				<span class="text-[11px] font-semibold text-rose-600 mt-1 block">Selling price must be greater than 0</span>
+				<span class="text-[11px] font-semibold text-rose-600 mt-1 block">Selling price cannot be negative</span>
 			{:else}
-				<span class="text-[10px] text-slate-400 mt-1 block">Final net price the customer pays</span>
+				<span class="text-[10px] text-slate-400 mt-1 block">Optional (defaults to 0) — final net price the customer pays</span>
 			{/if}
 		</div>
 

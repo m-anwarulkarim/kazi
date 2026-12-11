@@ -233,7 +233,7 @@
 	}
 
 	async function saveMasterProduct() {
-		if (formName.trim().length < 2) {
+		if (formName.trim().length < 1) {
 			toast.error('Product name must be at least 2 characters');
 			return;
 		}

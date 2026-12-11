@@ -302,7 +302,7 @@ type ProductFormInput struct {
 	MerchantID         uuid.UUID            `json:"merchant_id" validate:"required"`
 	CategoryID         *uuid.UUID           `json:"category_id"`
 	CategoryIDs        []uuid.UUID          `json:"category_ids,omitempty"`
-	Name               string               `json:"name" validate:"required,min=2,max=150"`
+	Name               string               `json:"name" validate:"required,min=1,max=200"`
 	NameBn             string               `json:"name_bn"`
 	ShortName          string               `json:"short_name"`
 	Description        string               `json:"description"`
@@ -312,7 +312,7 @@ type ProductFormInput struct {
 	UnitID             *uuid.UUID           `json:"unit_id"`
 	ImageURL           string               `json:"image_url"`
 	ImageURLs          []string             `json:"image_urls"`
-	BasePrice          float64              `json:"base_price" validate:"required,gt=0"`
+	BasePrice          float64              `json:"base_price" validate:"gte=0"`
 	CompareAt          float64              `json:"compare_at_price"`
 	DiscountReason     string               `json:"discount_reason"`
 	CostPrice          float64              `json:"cost_price"`

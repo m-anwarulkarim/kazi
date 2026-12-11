@@ -558,6 +558,121 @@ func (s *logisticsService) resolveUKPostcode(ctx context.Context, rawPostcode st
 	return resolved
 }
 
+// fetchPhoton queries OpenStreetMap's Photon prefix-autocomplete engine (photon.komoot.io)
+// when Nominatim returns 0 results (e.g. while the user is mid-word typing "14 Richmond Road, Rush Gre").
+func fetchPhoton(ctx context.Context, q string, biasLat, biasLng *float64, countryFilter string) []GeocodeLocation {
+	q = strings.TrimSpace(q)
+	if len(q) < 2 {
+		return nil
+	}
+	u := fmt.Sprintf("https://photon.komoot.io/api/?q=%s&limit=8", url.QueryEscape(q))
+	if biasLat != nil && biasLng != nil {
+		u += fmt.Sprintf("&lat=%f&lon=%f", *biasLat, *biasLng)
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
+	if err != nil {
+		return nil
+	}
+	req.Header.Set("User-Agent", "KAZI-SuperApp/1.0 (contact@kaziai.tech)")
+	client := &http.Client{Timeout: 4 * time.Second}
+	resp, err := client.Do(req)
+	if err != nil || resp.StatusCode != http.StatusOK {
+		if resp != nil && resp.Body != nil {
+			resp.Body.Close()
+		}
+		return nil
+	}
+	defer resp.Body.Close()
+
+	var fc struct {
+		Features []struct {
+			Geometry struct {
+				Coordinates []float64 `json:"coordinates"` // [lon, lat]
+			} `json:"geometry"`
+			Properties struct {
+				Name        string `json:"name"`
+				HouseNumber string `json:"housenumber"`
+				Street      string `json:"street"`
+				District    string `json:"district"`
+				Locality    string `json:"locality"`
+				City        string `json:"city"`
+				County      string `json:"county"`
+				Postcode    string `json:"postcode"`
+				CountryCode string `json:"countrycode"`
+			} `json:"properties"`
+		} `json:"features"`
+	}
+	b, err := io.ReadAll(resp.Body)
+	if err != nil || json.Unmarshal(b, &fc) != nil {
+		return nil
+	}
+
+	var matched, fallback []GeocodeLocation
+	for _, f := range fc.Features {
+		if len(f.Geometry.Coordinates) < 2 {
+			continue
+		}
+		lng, lat := f.Geometry.Coordinates[0], f.Geometry.Coordinates[1]
+		if lat < -90 || lat > 90 || lng < -180 || lng > 180 {
+			continue
+		}
+		p := f.Properties
+		road := strings.TrimSpace(p.Street)
+		if road == "" {
+			road = strings.TrimSpace(p.Name)
+		}
+		suburb := strings.TrimSpace(p.District)
+		if suburb == "" {
+			suburb = strings.TrimSpace(p.Locality)
+		}
+		city := strings.TrimSpace(p.City)
+		if city == "" {
+			city = strings.TrimSpace(p.County)
+		}
+		pc := strings.ToUpper(strings.TrimSpace(p.Postcode))
+		cc := strings.ToUpper(strings.TrimSpace(p.CountryCode))
+
+		var parts []string
+		if p.HouseNumber != "" && road != "" {
+			parts = append(parts, strings.TrimSpace(p.HouseNumber)+" "+road)
+		} else if road != "" {
+			parts = append(parts, road)
+		}
+		if suburb != "" && !strings.EqualFold(suburb, road) {
+			parts = append(parts, suburb)
+		}
+		if city != "" && !strings.EqualFold(city, suburb) {
+			parts = append(parts, city)
+		}
+		if pc != "" {
+			parts = append(parts, pc)
+		}
+		if len(parts) == 0 {
+			continue
+		}
+		loc := GeocodeLocation{
+			DisplayName: strings.Join(parts, ", "),
+			HouseNumber: strings.TrimSpace(p.HouseNumber),
+			Road:        road,
+			Suburb:      suburb,
+			City:        city,
+			Postcode:    pc,
+			CountryCode: cc,
+			Lat:         lat,
+			Lng:         lng,
+		}
+		if countryFilter == "" || strings.EqualFold(cc, countryFilter) {
+			matched = append(matched, loc)
+		} else {
+			fallback = append(fallback, loc)
+		}
+	}
+	if len(matched) > 0 {
+		return matched
+	}
+	return fallback
+}
+
 func (s *logisticsService) GeocodeSearch(ctx context.Context, query string, biasLat, biasLng *float64, lang, countryCode string) ([]GeocodeLocation, error) {
 	trimmed := strings.TrimSpace(query)
 	if len(trimmed) < 2 {
@@ -728,6 +843,10 @@ func (s *logisticsService) GeocodeSearch(ctx context.Context, query string, bias
 			if len(results) == 0 && propPrefix != "" && len(propRest) >= 2 {
 				results = fetchNominatim(propRest, 0, "")
 			}
+		}
+		// Prefix/typeahead fallback via Photon (handles mid-word typing like "14 Richmond Road, Rush Gre")
+		if len(results) == 0 {
+			results = fetchPhoton(ctx, trimmed, biasLat, biasLng, "")
 		}
 	}
 	if propPrefix != "" && len(results) > 0 {

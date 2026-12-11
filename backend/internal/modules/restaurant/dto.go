@@ -180,7 +180,7 @@ type CreateProductRequest struct {
 	// product belongs to. Empty means "inherit the store's primary service" (resolved in the
 	// service layer), so single-service stores never need to send this.
 	ServiceSlug    string     `json:"service_slug,omitempty"`
-	Name           string          `json:"name" validate:"required,min=2,max=200"`
+	Name           string          `json:"name" validate:"required,min=1,max=200"`
 	NameBn         string          `json:"name_bn,omitempty"`
 	ShortName      string          `json:"short_name,omitempty" validate:"max=60"`
 	Description    string          `json:"description,omitempty"`
@@ -193,7 +193,7 @@ type CreateProductRequest struct {
 	UnitValue      *float64   `json:"unit_value,omitempty"`
 	Allergens      []string   `json:"allergens,omitempty"`
 	ImageURL       string     `json:"image_url,omitempty"`
-	Price          float64    `json:"price" validate:"required,min=0"`
+	Price          float64    `json:"price" validate:"gte=0"`
 	CompareAt      float64    `json:"compare_at_price,omitempty"`
 	DiscountReason string     `json:"discount_reason,omitempty" validate:"max=120"`
 	CostPrice      float64    `json:"cost_price,omitempty"`

@@ -305,7 +305,7 @@ export function emptyProductForm(categoryId = ''): ProductFormState {
 		spice_level: '',
 		unit: '',
 		allergens: [],
-		price: 250,
+		price: '',
 		compare_at_price: '',
 		discount_reason: '',
 		category_id: categoryId && categoryId !== UNCATEGORIZED_ID ? categoryId : '',
@@ -382,10 +382,14 @@ export type PayloadResult =
 
 /** Validates the product form and builds the API payload (prices are sent in BDT, as before). */
 export function buildProductPayload(form: ProductFormState): PayloadResult {
-	const priceVal = Number(form.price);
-	if (!form.name.trim() || form.price === '' || !Number.isFinite(priceVal) || priceVal <= 0) {
-		return { ok: false, error: 'Please enter a dish name and a valid price' };
+	if (!form.name.trim()) {
+		return { ok: false, error: 'Please enter a product name' };
 	}
+	const rawPrice = form.price === '' || form.price === null || form.price === undefined ? 0 : Number(form.price);
+	if (!Number.isFinite(rawPrice) || rawPrice < 0) {
+		return { ok: false, error: 'Price must be 0 or greater' };
+	}
+	const priceVal = rawPrice;
 
 	const payload: Record<string, unknown> = {
 		name: form.name.trim(),
