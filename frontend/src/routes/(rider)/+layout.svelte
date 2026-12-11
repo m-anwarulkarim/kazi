@@ -1,8 +1,9 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import KaziCopilotWidget from "$lib/components/ai/KaziCopilotWidget.svelte";
-  import { page } from "$app/state";
+  import { page, navigating } from "$app/state";
   import { goto, afterNavigate } from "$app/navigation";
+  import { setupPortalViewTransition } from "$lib/utils/view-transition";
   import { Button } from "$lib/components/ui/button/index.js";
   import { Badge } from "$lib/components/ui/badge/index.js";
   import { Separator } from "$lib/components/ui/separator/index.js";
@@ -40,9 +41,9 @@
   } from "lucide-svelte";
   import { notificationSound, NOTIFICATION_SOUND_EVENT } from "$lib/utils/notification-sound";
   import { initPushNotifications } from "$lib/utils/push-notifications";
-  import BottomLoader from "$lib/components/layout/bottom-loader.svelte";
   import LanguageSwitcher from "$lib/components/layout/language-switcher.svelte";
   import PortalThemeSwitcher from "$lib/components/shared/portal-theme-switcher.svelte";
+  import PortalSwitcher from "$lib/components/shared/PortalSwitcher.svelte";
   import NotificationBell from "$lib/components/shared/notification-bell.svelte";
   import PortalBackButton from "$lib/components/shared/portal-back-button.svelte";
   import { t, i18n, formatNumber } from "$lib/i18n/index.svelte.js";
@@ -59,6 +60,7 @@
   import PushPermissionPrompt from "$lib/components/shared/PushPermissionPrompt.svelte";
 
   let { children }: LayoutProps = $props();
+  setupPortalViewTransition();
 
   let authChecked = $state(false);
   let roleRefreshTried = false;
@@ -1039,6 +1041,7 @@
 
           <NotificationBell />
 
+          <PortalSwitcher currentPortal="rider" />
           <PortalThemeSwitcher variant="segmented" />
           <LanguageSwitcher variant="pill" />
 
@@ -1071,7 +1074,8 @@
 
       <!-- Main Workspace Canvas -->
       <main
-        class="flex-1 p-4 sm:p-6 lg:p-7 max-w-7xl w-full mx-auto pb-24 lg:pb-7"
+        style="view-transition-name: portal-main;"
+        class="flex-1 p-4 sm:p-6 lg:p-7 max-w-7xl w-full mx-auto pb-24 lg:pb-7 transition-opacity duration-150 {navigating.to ? 'opacity-65 pointer-events-none' : ''}"
       >
         {#if pendingRidesCount > 0 && page.url.pathname !== '/rider/rides'}
           <div class="mb-4 p-4 rounded-2xl bg-amber-50 border-2 border-amber-300 flex items-center justify-between gap-3 shadow-md">
@@ -1207,7 +1211,6 @@
             >
           </button>
         </div>
-        <BottomLoader />
       </nav>
     </div>
   </div>

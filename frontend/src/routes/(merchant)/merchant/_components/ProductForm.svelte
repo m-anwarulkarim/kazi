@@ -7,6 +7,7 @@
 	import { country } from '$lib/stores/country.svelte';
 	import SpiceLevelBadge from '$lib/components/shared/SpiceLevelBadge.svelte';
 	import ModifierGroupEditor, { type ModifierGroup } from '$lib/components/shared/ModifierGroupEditor.svelte';
+	import SkuVariantEditor from '$lib/components/shared/SkuVariantEditor.svelte';
 	import CategoryTreePicker from '$lib/components/shared/CategoryTreePicker.svelte';
 	import AiCatalogAssistButton from '$lib/components/shared/AiCatalogAssistButton.svelte';
 	import { formatCurrency } from '$lib/utils/formatters';
@@ -1184,6 +1185,16 @@
 			</p>
 
 			<ModifierGroupEditor bind:groups={modifierGroups} showValidation={showModifierValidation} />
+
+			{#if !showFoodFields || (form.sku_variants?.length ?? 0) > 0}
+				<div class="pt-3 border-t border-slate-100">
+					<SkuVariantEditor
+						bind:variants={form.sku_variants}
+						currencySymbol={country.current?.currency_symbol || ''}
+						defaultPrice={Number(form.price) || 0}
+					/>
+				</div>
+			{/if}
 
 			{#if (form.addons?.length ?? 0) > 0}
 				<div class="space-y-2 pt-2 border-t border-slate-100">

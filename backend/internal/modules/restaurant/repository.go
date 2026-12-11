@@ -274,6 +274,9 @@ func (r *restaurantRepository) GetMenuWithItems(ctx context.Context, merchantID 
 			return db.Where("status = 'active' AND archived_at IS NULL").Order("sort_order ASC")
 		}).
 		Preload("Products.Variants.Options").
+		Preload("Products.SKUVariants", func(db *gorm.DB) *gorm.DB {
+			return db.Order("sort_order ASC, created_at ASC")
+		}).
 		Preload("Products.Addons").
 		Preload("Products.ModifierGroups", func(db *gorm.DB) *gorm.DB {
 			return db.Where("is_active = true").Order("sort_order ASC")
@@ -298,6 +301,9 @@ func (r *restaurantRepository) withUncategorized(ctx context.Context, merchantID
 		Where("merchant_id = ? AND category_id IS NULL AND status = 'active' AND deleted_at IS NULL AND archived_at IS NULL", merchantID).
 		Order("sort_order ASC, created_at DESC").
 		Preload("Variants.Options").
+		Preload("SKUVariants", func(db *gorm.DB) *gorm.DB {
+			return db.Order("sort_order ASC, created_at ASC")
+		}).
 		Preload("Addons").
 		Preload("ModifierGroups", func(db *gorm.DB) *gorm.DB {
 			return db.Where("is_active = true").Order("sort_order ASC")
@@ -333,6 +339,9 @@ func (r *restaurantRepository) GetMerchantMenuAll(ctx context.Context, merchantI
 			return db.Where("status = 'active' AND deleted_at IS NULL AND archived_at IS NULL").Order("sort_order ASC")
 		}).
 		Preload("Products.Variants.Options").
+		Preload("Products.SKUVariants", func(db *gorm.DB) *gorm.DB {
+			return db.Order("sort_order ASC, created_at ASC")
+		}).
 		Preload("Products.Addons").
 		Preload("Products.ModifierGroups", func(db *gorm.DB) *gorm.DB {
 			return db.Where("is_active = true").Order("sort_order ASC")
@@ -353,6 +362,9 @@ func (r *restaurantRepository) GetItemWithAddons(ctx context.Context, productID 
 	var product models.Product
 	err := r.db.WithContext(ctx).
 		Preload("Variants.Options").
+		Preload("SKUVariants", func(db *gorm.DB) *gorm.DB {
+			return db.Order("sort_order ASC, created_at ASC")
+		}).
 		Preload("Addons").
 		Preload("ModifierGroups", func(db *gorm.DB) *gorm.DB {
 			return db.Where("is_active = true").Order("sort_order ASC")

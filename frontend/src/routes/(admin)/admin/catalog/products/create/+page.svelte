@@ -12,6 +12,7 @@
 	import { Switch } from '$lib/components/ui/switch/index.js';
 	import { toast } from 'svelte-sonner';
 	import ModifierGroupEditor, { type ModifierGroup } from '$lib/components/shared/ModifierGroupEditor.svelte';
+	import SkuVariantEditor, { type SkuVariantRow } from '$lib/components/shared/SkuVariantEditor.svelte';
 	import CategoryTreePicker from '$lib/components/shared/CategoryTreePicker.svelte';
 	import ImageUploadField from '$lib/components/admin/category-tree/image-upload-field.svelte';
 	import AiCatalogAssistButton from '$lib/components/shared/AiCatalogAssistButton.svelte';
@@ -111,6 +112,7 @@
 		}
 	}
 	let modifierGroups = $state<ModifierGroup[]>([]);
+	let skuVariants = $state<SkuVariantRow[]>([]);
 	let showValidation = $state(false);
 
 	let selectedStoreSchema = $derived.by(() => {
@@ -261,6 +263,22 @@
 								is_default: Boolean(o.is_default),
 								is_available: o.is_available !== false
 							}))
+					})),
+				sku_variants: skuVariants
+					.filter((v) => v.name.trim())
+					.map((v, idx) => ({
+						name: v.name.trim(),
+						attributes: {
+							...(v.size?.trim() ? { size: v.size.trim() } : {}),
+							...(v.color?.trim() ? { color: v.color.trim() } : {}),
+							...(v.pack?.trim() ? { pack: v.pack.trim() } : {})
+						},
+						sku: v.sku.trim(),
+						barcode: v.barcode.trim(),
+						price: Number(v.price) || 0,
+						stock_quantity: Math.max(0, Number(v.stock_quantity) || 0),
+						is_available: v.is_available !== false,
+						sort_order: idx
 					}))
 			};
 
@@ -513,6 +531,13 @@
 					<ModifierGroupEditor bind:groups={modifierGroups} {showValidation} />
 				</CardContent>
 			</Card>
+
+			<!-- Retail SKU Variants Card -->
+			<SkuVariantEditor
+				bind:variants={skuVariants}
+				currencySymbol={selectedCurrencySymbol}
+				defaultPrice={Number(basePrice) || 0}
+			/>
 		</div>
 
 		<!-- Right Column: Inventory & Attributes (1 Col) -->

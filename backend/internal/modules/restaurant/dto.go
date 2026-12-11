@@ -157,6 +157,21 @@ type ProductModifierGroupInput struct {
 	Options       []ProductModifierOptionInput `json:"options"`
 }
 
+type ProductSKUVariantInput struct {
+	ID             *uuid.UUID             `json:"id,omitempty"`
+	Name           string                 `json:"name"`
+	Attributes     map[string]interface{} `json:"attributes,omitempty"`
+	SKU            string                 `json:"sku,omitempty"`
+	Barcode        string                 `json:"barcode,omitempty"`
+	Price          float64                `json:"price"`
+	CompareAtPrice float64                `json:"compare_at_price,omitempty"`
+	CostPrice      float64                `json:"cost_price,omitempty"`
+	StockQuantity  int                    `json:"stock_quantity"`
+	IsAvailable    *bool                  `json:"is_available,omitempty"`
+	ImageURL       string                 `json:"image_url,omitempty"`
+	SortOrder      int                    `json:"sort_order,omitempty"`
+}
+
 type CreateProductRequest struct {
 	MerchantID uuid.UUID  `json:"merchant_id,omitempty"`
 	CategoryID *uuid.UUID `json:"category_id,omitempty"`
@@ -193,6 +208,7 @@ type CreateProductRequest struct {
 	CountryOfOrigin *string                     `json:"country_of_origin,omitempty"`
 	SortOrder       int                         `json:"sort_order,omitempty"`
 	Variants        []ProductVariantInput       `json:"variants,omitempty"`
+	SKUVariants     []ProductSKUVariantInput    `json:"sku_variants,omitempty"`
 	Addons          []ProductAddonInput         `json:"addons,omitempty"`
 	ModifierGroups  []ProductModifierGroupInput `json:"modifier_groups,omitempty"`
 }
@@ -231,6 +247,7 @@ type UpdateProductRequest struct {
 	CountryOfOrigin *string                      `json:"country_of_origin,omitempty"`
 	IsAvailable     *bool                        `json:"is_available,omitempty"`
 	Variants        *[]ProductVariantInput       `json:"variants,omitempty"`
+	SKUVariants     *[]ProductSKUVariantInput    `json:"sku_variants,omitempty"`
 	Addons          *[]ProductAddonInput         `json:"addons,omitempty"`
 	ModifierGroups  *[]ProductModifierGroupInput `json:"modifier_groups,omitempty"`
 

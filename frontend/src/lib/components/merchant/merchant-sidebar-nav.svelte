@@ -80,26 +80,12 @@
 
 	function toggleSubmenu(item: MerchantNavItem) {
 		const key = item.href;
-		const firstHref = item.submenu?.[0]?.href;
-		const alreadyInGroup = isMerchantItemActive(page.url.pathname, item, allNavHrefs);
 		if (collapsed) {
 			openSubmenu = key;
 			onRequestExpand?.();
-			if (firstHref && !alreadyInGroup) {
-				goto(firstHref);
-				onNavigate?.();
-			}
 			return;
 		}
-		if (openSubmenu === key) {
-			openSubmenu = null;
-			return;
-		}
-		openSubmenu = key;
-		if (firstHref && !alreadyInGroup) {
-			goto(firstHref);
-			onNavigate?.();
-		}
+		openSubmenu = openSubmenu === key ? null : key;
 	}
 
 	function handleNonSubmenuClick() {
@@ -190,6 +176,7 @@
 							{@const subActive = isMerchantSubItemActive(page.url.pathname, sub.href)}
 							<a
 								href={sub.href}
+								data-sveltekit-preload-data="hover"
 								onclick={() => handleSubItemClick(item.href)}
 								class="flex items-center justify-between px-3 py-2 rounded-xl text-[13px] font-semibold transition-all group {subActive
 									? 'text-[#5B4DFF] font-bold bg-violet-50/90'
@@ -230,6 +217,7 @@
 			{@const active = isMerchantSubItemActive(page.url.pathname, item.href, allNavHrefs)}
 			<a
 				href={item.href}
+				data-sveltekit-preload-data="hover"
 				onclick={handleNonSubmenuClick}
 				title={item.title}
 				class="{collapsed

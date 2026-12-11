@@ -72,6 +72,7 @@ func (r CreateOrderRequest) MarshalJSON() ([]byte, error) {
 type OrderItemRequest struct {
 	ProductID  uuid.UUID               `json:"-"`
 	ProductRef string                  `json:"-"`
+	VariantID  *uuid.UUID              `json:"variant_id,omitempty"`
 	ItemName   string                  `json:"item_name" validate:"required"`
 	Quantity   int                     `json:"quantity" validate:"required,min=1"`
 	UnitPrice  float64                 `json:"unit_price,omitempty" validate:"omitempty,min=0"`

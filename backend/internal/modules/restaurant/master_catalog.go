@@ -1,0 +1,202 @@
+package restaurant
+
+import (
+	"encoding/json"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/kazi/delivery-platform/internal/models"
+	"github.com/kazi/delivery-platform/internal/shared/response"
+	"gorm.io/gorm"
+)
+
+type MerchantMasterCatalogItem struct {
+	models.MasterProduct
+	CategoryName string `json:"category_name,omitempty"`
+	AlreadyAdded bool   `json:"already_added"`
+}
+
+func (h *RestaurantHandler) ListMerchantMasterCatalog(w http.ResponseWriter, r *http.Request) {
+	mid, err := h.getMerchantIDForUser(r)
+	if err != nil || mid == uuid.Nil {
+		response.Error(w, http.StatusForbidden, restoFixMsgMerchantNotFound)
+		return
+	}
+
+	db := h.service.GetDB().WithContext(r.Context())
+	search := strings.TrimSpace(r.URL.Query().Get("search"))
+	verticalFilter := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("vertical")))
+
+	// Resolve store's vertical if none explicitly provided
+	if verticalFilter == "" {
+		var btype string
+		_ = db.Table("merchants").Select("COALESCE(business_type, '')").Where("id = ?", mid).Scan(&btype).Error
+		bt := strings.ToLower(strings.TrimSpace(btype))
+		switch bt {
+		case "restaurant", "cafe", "bakery", "cloud_kitchen", "food":
+			verticalFilter = "food"
+		case "pharmacy", "medical":
+			verticalFilter = "pharmacy"
+		case "grocery", "supermarket", "mart", "convenience", "grocery_mart":
+			verticalFilter = "grocery_mart"
+		}
+	}
+
+	q := db.Table("master_products mp").
+		Select(`mp.*,
+			COALESCE(mc.name, '') AS category_name,
+			EXISTS (
+				SELECT 1 FROM products p
+				WHERE p.merchant_id = ? AND p.master_product_id = mp.id AND p.deleted_at IS NULL AND p.archived_at IS NULL
+			) AS already_added`, mid).
+		Joins("LEFT JOIN merchant_categories mc ON mc.id = mp.master_category_id").
+		Where("mp.is_active = true")
+
+	if verticalFilter != "" && verticalFilter != "all" {
+		if verticalFilter == "grocery" || verticalFilter == "grocery_mart" {
+			q = q.Where("LOWER(mp.vertical) IN ('grocery', 'grocery_mart', 'mart', 'retail')")
+		} else {
+			q = q.Where("LOWER(mp.vertical) = ? OR LOWER(COALESCE(mp.service_slug, '')) = ?", verticalFilter, verticalFilter)
+		}
+	}
+	if search != "" {
+		like := "%" + search + "%"
+		q = q.Where("(mp.name ILIKE ? OR mp.brand ILIKE ? OR mp.sku ILIKE ? OR mp.barcode ILIKE ?)", like, like, like, like)
+	}
+
+	var items []MerchantMasterCatalogItem
+	if err := q.Order("already_added ASC, mp.created_at DESC").Limit(150).Scan(&items).Error; err != nil {
+		response.Error(w, http.StatusInternalServerError, "Failed to load master catalog: "+err.Error())
+		return
+	}
+	if items == nil {
+		items = []MerchantMasterCatalogItem{}
+	}
+	response.Success(w, http.StatusOK, "Master catalog retrieved", items)
+}
+
+func (h *RestaurantHandler) AdoptMasterProduct(w http.ResponseWriter, r *http.Request) {
+	mid, err := h.getMerchantIDForUser(r)
+	if err != nil || mid == uuid.Nil {
+		response.Error(w, http.StatusForbidden, restoFixMsgMerchantNotFound)
+		return
+	}
+
+	var req struct {
+		MasterProductID uuid.UUID  `json:"master_product_id"`
+		Price           *float64   `json:"price"`
+		StockQuantity   *int       `json:"stock_quantity"`
+		IsAvailable     *bool      `json:"is_available"`
+		CategoryID      *uuid.UUID `json:"category_id"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.MasterProductID == uuid.Nil {
+		response.Error(w, http.StatusBadRequest, "master_product_id is required")
+		return
+	}
+
+	db := h.service.GetDB().WithContext(r.Context())
+	var mp models.MasterProduct
+	if err := db.First(&mp, "id = ? AND is_active = true", req.MasterProductID).Error; err != nil {
+		response.Error(w, http.StatusNotFound, "Master product not found")
+		return
+	}
+
+	// Prevent duplicate adoption
+	var existing int64
+	_ = db.Table("products").
+		Where("merchant_id = ? AND master_product_id = ? AND deleted_at IS NULL AND archived_at IS NULL", mid, mp.ID).
+		Count(&existing).Error
+	if existing > 0 {
+		response.Error(w, http.StatusConflict, "This master product is already in your store catalog")
+		return
+	}
+
+	pricePaisa := mp.DefaultPrice
+	if req.Price != nil && *req.Price > 0 {
+		pricePaisa = restoFixToPaisa(*req.Price)
+	}
+	stock := 50
+	if req.StockQuantity != nil && *req.StockQuantity >= 0 {
+		stock = *req.StockQuantity
+	}
+	isAvail := true
+	if req.IsAvailable != nil {
+		isAvail = *req.IsAvailable
+	}
+
+	var created models.Product
+	now := time.Now().UTC()
+
+	txErr := db.Transaction(func(tx *gorm.DB) error {
+		catID := req.CategoryID
+		if catID == nil && mp.MasterCategoryID != nil && *mp.MasterCategoryID != uuid.Nil {
+			var found uuid.UUID
+			if err := tx.Table("product_categories").Select("id").
+				Where("merchant_id = ? AND master_category_id = ?", mid, *mp.MasterCategoryID).
+				Scan(&found).Error; err == nil && found != uuid.Nil {
+				catID = &found
+			} else {
+				var mc models.MerchantCategory
+				if err := tx.First(&mc, "id = ?", *mp.MasterCategoryID).Error; err == nil {
+					slugVal := mc.Slug + "-" + mid.String()[:6]
+					newCat := models.ProductCategory{
+						ID:               uuid.New(),
+						MerchantID:       mid,
+						MasterCategoryID: &mc.ID,
+						Name:             mc.Name,
+						NameBn:           mc.NameBn,
+						Slug:             &slugVal,
+						IsActive:         true,
+					}
+					if cerr := tx.Create(&newCat).Error; cerr == nil {
+						catID = &newCat.ID
+					}
+				}
+			}
+		}
+
+		stockCopy := stock
+		created = models.Product{
+			ID:              uuid.New(),
+			MerchantID:      mid,
+			CategoryID:      catID,
+			MasterProductID: &mp.ID,
+			Name:            mp.Name,
+			NameBn:          mp.NameBn,
+			Brand:           mp.Brand,
+			SKU:             mp.SKU,
+			Barcode:         mp.Barcode,
+			Description:     mp.Description,
+			ImageURLs:       mp.Images,
+			Price:           pricePaisa,
+			Currency:        mp.Currency,
+			Unit:            mp.Unit,
+			UnitValue:       mp.UnitValue,
+			StockQuantity:   &stockCopy,
+			TrackStock:      true,
+			IsAvailable:     isAvail,
+			DietaryTags:     mp.DietaryTags,
+			Allergens:       mp.Allergens,
+			Status:          "active",
+			CreatedAt:       now,
+			UpdatedAt:       now,
+		}
+		if err := tx.Create(&created).Error; err != nil {
+			return err
+		}
+		if catID != nil {
+			_ = tx.Exec(`
+				INSERT INTO product_category_links (product_id, category_id, is_primary)
+				VALUES (?, ?, true) ON CONFLICT DO NOTHING`, created.ID, *catID).Error
+		}
+		return nil
+	})
+	if txErr != nil {
+		response.Error(w, http.StatusInternalServerError, "Failed to adopt master product: "+txErr.Error())
+		return
+	}
+
+	response.Success(w, http.StatusCreated, "Product added to your store catalog", created)
+}

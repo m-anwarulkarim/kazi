@@ -329,6 +329,17 @@ func (s *orderService) adjustTrackedStockForOrder(ctx context.Context, merchantI
 			note = fmt.Sprintf("Customer order #%s", orderNumber)
 		}
 
+		if it.VariantID != nil && *it.VariantID != uuid.Nil {
+			_ = s.db.WithContext(ctx).Exec(`
+				UPDATE product_sku_variants
+				SET stock_quantity = GREATEST(0, stock_quantity + ?),
+				    is_available = CASE WHEN GREATEST(0, stock_quantity + ?) <= 0 THEN false ELSE true END,
+				    updated_at = NOW()
+				WHERE id = ? AND product_id = ?`,
+				delta, delta, *it.VariantID, pid,
+			)
+		}
+
 		res := s.db.WithContext(ctx).Exec(`
 			UPDATE products
 			SET stock_quantity = GREATEST(0, COALESCE(stock_quantity, 0) + ?),

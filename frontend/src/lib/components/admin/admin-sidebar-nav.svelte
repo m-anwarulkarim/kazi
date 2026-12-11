@@ -106,25 +106,12 @@
 	}
 
 	function toggleGroup(item: AdminNavItem) {
-		const firstHref = item.submenu?.[0]?.href;
 		if (collapsed) {
 			onRequestExpand?.();
 			openSubmenu = item.href;
-			if (firstHref && !hasActiveSubitem(item)) {
-				goto(firstHref);
-				onNavigate?.();
-			}
 			return;
 		}
-		if (openSubmenu === item.href) {
-			openSubmenu = null;
-			return;
-		}
-		openSubmenu = item.href;
-		if (firstHref && !hasActiveSubitem(item)) {
-			goto(firstHref);
-			onNavigate?.();
-		}
+		openSubmenu = openSubmenu === item.href ? null : item.href;
 	}
 
 	function visibleSubitems(item: AdminNavItem): AdminSubNavItem[] {
@@ -218,6 +205,7 @@
 							{@const subActive = isAdminItemActive(page.url.pathname, sub.href, allNavHrefs)}
 							<a
 								href={sub.href}
+								data-sveltekit-preload-data="hover"
 								onclick={() => handleSubitemClick(item.href)}
 								title={sub.title}
 								class="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs transition-all group/sub {subActive
@@ -269,6 +257,7 @@
 			{@const active = isAdminItemActive(page.url.pathname, item.href, allNavHrefs)}
 			<a
 				href={item.href}
+				data-sveltekit-preload-data="hover"
 				onclick={handleRootLinkClick}
 				title={item.title}
 				class="{collapsed

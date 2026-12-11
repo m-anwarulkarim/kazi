@@ -1957,3 +1957,45 @@ html[data-public-theme='glass'] {
 
 
 
+
+
+/* ─── Portal Main-Content View Transitions (sidebar & topbar stay rock-solid) ─── */
+@keyframes kazi-portal-fade-out {
+	from {
+		opacity: 1;
+	}
+	to {
+		opacity: 0;
+	}
+}
+
+@keyframes kazi-portal-fade-in {
+	from {
+		opacity: 0;
+		transform: translateY(4px);
+	}
+	to {
+		opacity: 1;
+		transform: translateY(0);
+	}
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+	animation: none;
+}
+
+::view-transition-old(portal-main) {
+	animation: 120ms cubic-bezier(0.4, 0, 1, 1) both kazi-portal-fade-out;
+}
+
+::view-transition-new(portal-main) {
+	animation: 160ms cubic-bezier(0.16, 1, 0.3, 1) both kazi-portal-fade-in;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	::view-transition-old(portal-main),
+	::view-transition-new(portal-main) {
+		animation: none;
+	}
+}

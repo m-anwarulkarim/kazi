@@ -2,6 +2,7 @@ package admin
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -646,6 +647,7 @@ func (s *adminService) CreateProduct(ctx context.Context, req *ProductFormInput)
 	err := s.repo.CreateProduct(ctx, item)
 	if err == nil {
 		_ = s.syncAdminProductCategoryLinks(ctx, item.ID, item.CategoryID, req.CategoryIDs)
+		_ = s.syncAdminProductSKUVariants(ctx, item.ID, req.SKUVariants)
 		_ = s.syncProductVariantsAndAddons(ctx, item.ID, req.Variants, req.Addons)
 		_ = s.syncAdminProductModifierGroups(ctx, item.ID, req.ModifierGroups)
 		s.invalidateMerchantMenuCache(ctx, item.MerchantID)
@@ -826,6 +828,7 @@ func (s *adminService) UpdateProduct(ctx context.Context, id uuid.UUID, req *Pro
 
 	// Clear association slices before Save so GORM doesn't try partial upserts
 	item.Variants = nil
+	item.SKUVariants = nil
 	item.Addons = nil
 	item.ModifierGroups = nil
 	item.Merchant = nil
@@ -834,6 +837,7 @@ func (s *adminService) UpdateProduct(ctx context.Context, id uuid.UUID, req *Pro
 	err = s.repo.UpdateProduct(ctx, item)
 	if err == nil {
 		_ = s.syncAdminProductCategoryLinks(ctx, item.ID, item.CategoryID, req.CategoryIDs)
+		_ = s.syncAdminProductSKUVariants(ctx, item.ID, req.SKUVariants)
 		if syncErr := s.syncProductVariantsAndAddons(ctx, item.ID, req.Variants, req.Addons); syncErr != nil {
 			return nil, syncErr
 		}
@@ -846,6 +850,65 @@ func (s *adminService) UpdateProduct(ctx context.Context, id uuid.UUID, req *Pro
 		}
 	}
 	return item, err
+}
+
+func (s *adminService) syncAdminProductSKUVariants(ctx context.Context, productID uuid.UUID, list *[]AdminSKUVariantInput) error {
+	if list == nil || productID == uuid.Nil {
+		return nil
+	}
+	db := s.repo.GetDB()
+	if db == nil {
+		return nil
+	}
+	return db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Where("product_id = ?", productID).Delete(&models.ProductSKUVariant{}).Error; err != nil {
+			return err
+		}
+		for i, v := range *list {
+			name := strings.TrimSpace(v.Name)
+			if name == "" {
+				continue
+			}
+			var attrJSON models.JSON
+			if len(v.Attributes) > 0 {
+				if raw, merr := json.Marshal(v.Attributes); merr == nil {
+					attrJSON = models.JSON(raw)
+				}
+			}
+			avail := true
+			if v.IsAvailable != nil {
+				avail = *v.IsAvailable
+			}
+			var cmpPtr, costPtr *int64
+			if v.CompareAtPrice > 0 {
+				c := ToPaisa(v.CompareAtPrice)
+				cmpPtr = &c
+			}
+			if v.CostPrice > 0 {
+				c := ToPaisa(v.CostPrice)
+				costPtr = &c
+			}
+			row := models.ProductSKUVariant{
+				ID:             uuid.New(),
+				ProductID:      productID,
+				Name:           name,
+				Attributes:     attrJSON,
+				SKU:            trimStrPtrVal(v.SKU),
+				Barcode:        trimStrPtrVal(v.Barcode),
+				Price:          ToPaisa(v.Price),
+				CompareAtPrice: cmpPtr,
+				CostPrice:      costPtr,
+				StockQuantity:  v.StockQuantity,
+				IsAvailable:    avail,
+				ImageURL:       trimStrPtrVal(v.ImageURL),
+				SortOrder:      i,
+			}
+			if err := tx.Create(&row).Error; err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 }
 
 func (s *adminService) syncAdminProductCategoryLinks(ctx context.Context, productID uuid.UUID, primaryID *uuid.UUID, categoryIDs []uuid.UUID) error {

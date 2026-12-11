@@ -285,6 +285,19 @@ type AdminModifierGroupInput struct {
 	Options       []AdminModifierOptionInput `json:"options"`
 }
 
+type AdminSKUVariantInput struct {
+	Name           string                 `json:"name"`
+	Attributes     map[string]interface{} `json:"attributes,omitempty"`
+	SKU            string                 `json:"sku,omitempty"`
+	Barcode        string                 `json:"barcode,omitempty"`
+	Price          float64                `json:"price"`
+	CompareAtPrice float64                `json:"compare_at_price,omitempty"`
+	CostPrice      float64                `json:"cost_price,omitempty"`
+	StockQuantity  int                    `json:"stock_quantity"`
+	IsAvailable    *bool                  `json:"is_available,omitempty"`
+	ImageURL       string                 `json:"image_url,omitempty"`
+}
+
 type ProductFormInput struct {
 	MerchantID         uuid.UUID            `json:"merchant_id" validate:"required"`
 	CategoryID         *uuid.UUID           `json:"category_id"`
@@ -325,6 +338,7 @@ type ProductFormInput struct {
 	GlobalPrice        *float64             `json:"global_price"`
 	GlobalCurrency     string               `json:"global_currency"`
 	Variants           *[]AdminVariantInput       `json:"variants"`
+	SKUVariants        *[]AdminSKUVariantInput    `json:"sku_variants"`
 	Addons             *[]AdminAddonInput         `json:"addons"`
 	ModifierGroups     *[]AdminModifierGroupInput `json:"modifier_groups"`
 	Translations       json.RawMessage            `json:"translations,omitempty"`

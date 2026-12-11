@@ -1070,6 +1070,11 @@ func (s *restaurantService) CreateProduct(ctx context.Context, req *CreateProduc
 			return nil, fmt.Errorf("failed to save product modifier groups: %w", err)
 		}
 	}
+	if len(req.SKUVariants) > 0 {
+		if err := s.syncProductSKUVariants(ctx, product.ID, req.SKUVariants); err != nil {
+			return nil, fmt.Errorf("failed to save product SKU variants: %w", err)
+		}
+	}
 
 	s.indexProduct(product)
 	s.invalidateMenuCache(ctx, req.MerchantID)
@@ -1315,10 +1320,116 @@ func (s *restaurantService) UpdateProduct(ctx context.Context, merchantID, produ
 			return nil, fmt.Errorf("failed to update product modifier groups: %w", err)
 		}
 	}
+	if req.SKUVariants != nil {
+		if err := s.syncProductSKUVariants(ctx, product.ID, *req.SKUVariants); err != nil {
+			return nil, fmt.Errorf("failed to update product SKU variants: %w", err)
+		}
+	}
 
 	s.invalidateMenuCache(ctx, merchantID)
 	go s.indexProduct(&product)
 	return &product, nil
+}
+
+func (s *restaurantService) syncProductSKUVariants(ctx context.Context, productID uuid.UUID, variants []ProductSKUVariantInput) error {
+	return s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		keepIDs := make([]uuid.UUID, 0, len(variants))
+		for i, v := range variants {
+			name := strings.TrimSpace(v.Name)
+			if name == "" {
+				continue
+			}
+			isAvail := true
+			if v.IsAvailable != nil {
+				isAvail = *v.IsAvailable
+			}
+			attrsJSON := models.JSON(`{}`)
+			if len(v.Attributes) > 0 {
+				if raw, err := json.Marshal(v.Attributes); err == nil {
+					attrsJSON = models.JSON(raw)
+				}
+			}
+			sortOrder := v.SortOrder
+			if sortOrder == 0 {
+				sortOrder = i
+			}
+			var skuPtr, barcodePtr, imgPtr *string
+			if sVal := strings.TrimSpace(v.SKU); sVal != "" {
+				skuPtr = &sVal
+			}
+			if bVal := strings.TrimSpace(v.Barcode); bVal != "" {
+				barcodePtr = &bVal
+			}
+			if imVal := strings.TrimSpace(v.ImageURL); imVal != "" {
+				imgPtr = &imVal
+			}
+			pricePaisa := restoFixToPaisa(v.Price)
+			var comparePtr, costPtr *int64
+			if v.CompareAtPrice > 0 {
+				cp := restoFixToPaisa(v.CompareAtPrice)
+				comparePtr = &cp
+			}
+			if v.CostPrice > 0 {
+				cp := restoFixToPaisa(v.CostPrice)
+				costPtr = &cp
+			}
+			stock := v.StockQuantity
+			if stock < 0 {
+				stock = 0
+			}
+
+			if v.ID != nil && *v.ID != uuid.Nil {
+				res := tx.Model(&models.ProductSKUVariant{}).
+					Where("id = ? AND product_id = ?", *v.ID, productID).
+					Updates(map[string]interface{}{
+						"name":             name,
+						"attributes":       attrsJSON,
+						"sku":              skuPtr,
+						"barcode":          barcodePtr,
+						"price":            pricePaisa,
+						"compare_at_price": comparePtr,
+						"cost_price":       costPtr,
+						"stock_quantity":   stock,
+						"is_available":     isAvail,
+						"image_url":        imgPtr,
+						"sort_order":       sortOrder,
+						"updated_at":       time.Now().UTC(),
+					})
+				if res.Error != nil {
+					return res.Error
+				}
+				if res.RowsAffected > 0 {
+					keepIDs = append(keepIDs, *v.ID)
+					continue
+				}
+			}
+
+			row := models.ProductSKUVariant{
+				ProductID:      productID,
+				Name:           name,
+				Attributes:     attrsJSON,
+				SKU:            skuPtr,
+				Barcode:        barcodePtr,
+				Price:          pricePaisa,
+				CompareAtPrice: comparePtr,
+				CostPrice:      costPtr,
+				StockQuantity:  stock,
+				IsAvailable:    isAvail,
+				ImageURL:       imgPtr,
+				SortOrder:      sortOrder,
+			}
+			if err := tx.Create(&row).Error; err != nil {
+				return err
+			}
+			keepIDs = append(keepIDs, row.ID)
+		}
+
+		delQ := tx.Where("product_id = ?", productID)
+		if len(keepIDs) > 0 {
+			delQ = delQ.Where("id NOT IN ?", keepIDs)
+		}
+		return delQ.Delete(&models.ProductSKUVariant{}).Error
+	})
 }
 
 func (s *restaurantService) syncProductModifierGroups(ctx context.Context, productID uuid.UUID, groups []ProductModifierGroupInput) error {

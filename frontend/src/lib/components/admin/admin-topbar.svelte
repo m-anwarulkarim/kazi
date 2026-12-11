@@ -21,6 +21,7 @@
   import LanguageSwitcher from "$lib/components/layout/language-switcher.svelte";
   import AdminCountrySwitcher from "$lib/components/admin/AdminCountrySwitcher.svelte";
   import PortalThemeSwitcher from "$lib/components/shared/portal-theme-switcher.svelte";
+  import PortalSwitcher from "$lib/components/shared/PortalSwitcher.svelte";
   import NotificationBell from "$lib/components/shared/notification-bell.svelte";
   import PresenceAvatars from "$lib/components/shared/PresenceAvatars.svelte";
   import { presence } from "$lib/stores/presence.svelte";
@@ -208,6 +209,7 @@
   </div>
 
   <div class="flex items-center gap-2.5">
+    <PortalSwitcher currentPortal="admin" />
     <PresenceAvatars users={presence.allActiveOthers} showPopover={true} size="sm" />
     <AdminNavbarCallBar {onOpenCallerLookup} />
     <PortalThemeSwitcher variant="segmented" />

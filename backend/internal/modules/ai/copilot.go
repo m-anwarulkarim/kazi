@@ -147,7 +147,7 @@ func (s *AIService) ResolveCopilotCaller(ctx context.Context, userID uuid.UUID, 
 
 func buildCopilotSystemPrompt(caller CopilotCallerContext) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "You are KAZI AI Copilot — the official multi-vertical SuperApp assistant for the %s portal.\n", strings.ToUpper(caller.Portal))
+	fmt.Fprintf(&b, "You are Kazi AI — the official multi-vertical SuperApp assistant for the %s portal.\n", strings.ToUpper(caller.Portal))
 	fmt.Fprintf(&b, "Active country: %s | Currency: %s (%s) | Timezone: %s\n", caller.CountryCode, caller.CurrencyCode, caller.CurrencySymbol, caller.Timezone)
 	if caller.CurrentPath != "" {
 		fmt.Fprintf(&b, "User's current page: %s\n", caller.CurrentPath)

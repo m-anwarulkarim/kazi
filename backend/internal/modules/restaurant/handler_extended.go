@@ -119,6 +119,10 @@ func (h *RestaurantHandler) RegisterExtendedRoutes(r chi.Router, authMiddleware 
 		p.Put("/my/products/{productId}/cuisines", h.UpdateProductCuisines)
 		p.Put("/my/products/{productId}/categories", h.UpdateProductCategories)
 
+		// Global Master Catalog (browse & adopt to store)
+		p.Get("/my/master-catalog", h.ListMerchantMasterCatalog)
+		p.Post("/my/master-catalog/adopt", h.AdoptMasterProduct)
+
 		// Store hours & settings
 		p.Put("/my/store-hours", h.UpdateStoreHours)
 		p.Put("/my/settings", h.UpdateMerchantSettings)

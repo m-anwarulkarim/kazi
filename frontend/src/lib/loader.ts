@@ -148,10 +148,7 @@ function createLoaderStore() {
 			update((s) => {
 				if (!s.active) return s;
 
-				// Give a gentle, lifelike coast (+3.5%) without rushing to 100%
-				const coastProgress = Math.min(94, s.progress + 3.5);
-
-				// Softly fade out right where the bar reached
+				// Sweep cleanly to 100% before fading out so route completions feel crisp & responsive
 				fadeTimeout = setTimeout(() => {
 					update((curr) => ({ ...curr, opacity: 0 }));
 
@@ -163,12 +160,12 @@ function createLoaderStore() {
 							opacity: 0,
 							startTime: 0
 						});
-					}, 380);
-				}, 80);
+					}, 280);
+				}, 140);
 
 				return {
 					...s,
-					progress: coastProgress,
+					progress: 100,
 					opacity: 1
 				};
 			});

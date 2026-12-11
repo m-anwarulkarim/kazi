@@ -59,6 +59,31 @@ func buildPricedItems(items []OrderItemRequest, merchantID uuid.UUID, products m
 		}
 
 		unit := p.Price
+		var chosenVariantID *uuid.UUID
+		var chosenVariantName *string
+		if it.VariantID != nil && *it.VariantID != uuid.Nil {
+			var matched *models.ProductSKUVariant
+			for idx := range p.SKUVariants {
+				if p.SKUVariants[idx].ID == *it.VariantID {
+					matched = &p.SKUVariants[idx]
+					break
+				}
+			}
+			if matched == nil {
+				return nil, 0, pricingErr(fmt.Sprintf("Selected variant is not valid for %s", p.Name))
+			}
+			if !matched.IsAvailable {
+				return nil, 0, pricingErr(fmt.Sprintf("%s (%s) is currently unavailable", p.Name, matched.Name))
+			}
+			if matched.StockQuantity < it.Quantity {
+				return nil, 0, pricingErr(fmt.Sprintf("Not enough stock for %s (%s)", p.Name, matched.Name))
+			}
+			unit = matched.Price
+			vid := matched.ID
+			vname := matched.Name
+			chosenVariantID = &vid
+			chosenVariantName = &vname
+		}
 		lineTotal := unit * int64(it.Quantity)
 
 		var selected []SelectedOption
@@ -99,6 +124,8 @@ func buildPricedItems(items []OrderItemRequest, merchantID uuid.UUID, products m
 		subtotal += lineTotal
 		out = append(out, models.OrderItem{
 			ProductID:           p.ID,
+			VariantID:           chosenVariantID,
+			VariantName:         chosenVariantName,
 			ProductName:         p.Name,
 			ShortName:           p.ShortName,
 			Quantity:            it.Quantity,
@@ -217,7 +244,7 @@ func loadPricingCatalog(ctx context.Context, db *gorm.DB, items []OrderItemReque
 	}
 
 	var prods []models.Product
-	if err := db.WithContext(ctx).Where("id IN ? AND deleted_at IS NULL", productIDs).Find(&prods).Error; err != nil {
+	if err := db.WithContext(ctx).Preload("SKUVariants").Where("id IN ? AND deleted_at IS NULL", productIDs).Find(&prods).Error; err != nil {
 		return nil, nil, nil, fmt.Errorf("failed to load products: %w", err)
 	}
 	products := make(map[uuid.UUID]models.Product, len(prods))

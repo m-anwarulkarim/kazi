@@ -1,7 +1,8 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { page } from "$app/state";
+  import { page, navigating } from "$app/state";
   import { goto, afterNavigate } from "$app/navigation";
+  import { setupPortalViewTransition } from "$lib/utils/view-transition";
   import type { LayoutProps } from "./$types";
   import { toast } from "svelte-sonner";
   import { auth } from "$lib/stores/auth.svelte";
@@ -32,6 +33,7 @@
   import { AlertTriangle, VolumeX } from "lucide-svelte";
 
   let { children }: LayoutProps = $props();
+  setupPortalViewTransition();
 
   let mobileMenuOpen = $state(false);
   let callerDrawerOpen = $state(false);
@@ -131,6 +133,7 @@
     badgeCounts.connectWS();
     if (!isLoginPage && auth.isLoggedIn && auth.isAdmin) {
       presence.connect("admin");
+      void adminBranding.load();
     }
     checkAdminAuth();
     checkUrgentPharmacyAlerts();
@@ -139,7 +142,7 @@
     const onAuthExpired = () => {
       authChecked = true;
       if (page.url.pathname !== "/admin/login") {
-        window.location.href = `/admin/login?redirect=${encodeURIComponent(page.url.pathname)}`;
+        void goto(`/admin/login?redirect=${encodeURIComponent(page.url.pathname)}`, { replaceState: true });
       }
     };
     window.addEventListener("auth:expired", onAuthExpired);
@@ -157,7 +160,6 @@
     if (!isLoginPage && auth.isLoggedIn && auth.isAdmin) {
       presence.connect("admin");
       presence.setPresenceContext({ routeKey: pathname });
-      void adminBranding.load();
     }
   });
 
@@ -202,18 +204,18 @@
         clearTimeout(fallbackTimer);
         if (!auth.isAdmin) {
           toast.error(t("admin_no_access"));
-          window.location.href = "/admin/login";
+          void goto("/admin/login", { replaceState: true });
         } else {
           authChecked = true;
         }
       }).catch(() => {
         clearTimeout(fallbackTimer);
         toast.error(t("admin_no_access"));
-        window.location.href = "/admin/login";
+        void goto("/admin/login", { replaceState: true });
       });
     } else if (!admin) {
       toast.error(t("admin_no_access"));
-      window.location.href = "/admin/login";
+      void goto("/admin/login", { replaceState: true });
     } else {
       authChecked = true;
     }
@@ -334,7 +336,10 @@
            every admin page's onMount — reloading Verticals/Services/Zones/
            Categories/Stores/Riders/Orders/Campaigns for the new country
            without each page needing its own country-change listener. -->
-      <main class="flex-1 min-w-0 overflow-x-hidden p-4 sm:p-6 lg:p-7 pb-24 lg:pb-7">
+      <main
+        style="view-transition-name: portal-main;"
+        class="flex-1 min-w-0 overflow-x-hidden p-4 sm:p-6 lg:p-7 pb-24 lg:pb-7 transition-opacity duration-150 {navigating.to ? 'opacity-65 pointer-events-none' : ''}"
+      >
         {#if !isRoutePermitted}
           <div class="max-w-lg mx-auto mt-16 p-8 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm text-center">
             <div class="w-12 h-12 rounded-2xl bg-rose-50 dark:bg-rose-950/50 text-rose-600 flex items-center justify-center mx-auto mb-4">

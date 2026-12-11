@@ -1,5 +1,6 @@
 import { api } from '$lib/api';
 import type { ModifierGroup } from '$lib/components/shared/ModifierGroupEditor.svelte';
+import type { SkuVariantRow } from '$lib/components/shared/SkuVariantEditor.svelte';
 
 export type DietaryType = 'NON_VEG' | 'VEG' | 'SPICY';
 
@@ -91,6 +92,16 @@ interface RawProduct {
 		price: number;
 		is_available?: boolean;
 	}>;
+	sku_variants?: Array<{
+		id?: string;
+		name: string;
+		attributes?: Record<string, string>;
+		sku?: string;
+		barcode?: string;
+		price?: number;
+		stock_quantity?: number;
+		is_available?: boolean;
+	}>;
 }
 
 interface RawCategory {
@@ -138,6 +149,7 @@ export interface MenuItem {
 	spicy_level: string;
 	is_available: boolean;
 	modifier_groups?: ModifierGroup[];
+	sku_variants?: SkuVariantRow[];
 }
 
 export interface MenuCategory {
@@ -253,6 +265,7 @@ export interface ProductFormState {
 	variants?: ProductVariantGroupState[];
 	addons?: ProductAddonState[];
 	modifier_groups?: ModifierGroup[];
+	sku_variants?: SkuVariantRow[];
 	// Global shipping fields
 	is_global_shippable: boolean;
 	shipping_weight_gram: number | '';
@@ -303,6 +316,7 @@ export function emptyProductForm(categoryId = ''): ProductFormState {
 		stock_quantity: 50,
 		dietary_type: 'NON_VEG',
 		modifier_groups: [],
+		sku_variants: [],
 		is_global_shippable: false,
 		shipping_weight_gram: '',
 		shipping_category: 'dry',
@@ -343,6 +357,9 @@ export function productToForm(item: MenuItem): ProductFormState {
 					...g,
 					options: (g.options || []).map((o) => ({ ...o }))
 				}))
+			: [],
+		sku_variants: Array.isArray(item.sku_variants)
+			? item.sku_variants.map((v) => ({ ...v }))
 			: [],
 		is_global_shippable: (item as any).is_global_shippable ?? false,
 		shipping_weight_gram: (item as any).shipping_weight_gram ?? '',
@@ -512,6 +529,26 @@ export function buildProductPayload(form: ProductFormState): PayloadResult {
 			}));
 	}
 
+	if (Array.isArray(form.sku_variants)) {
+		payload.sku_variants = form.sku_variants
+			.filter((v) => v.name.trim().length > 0)
+			.map((v, idx) => ({
+				id: v.id || undefined,
+				name: v.name.trim(),
+				attributes: {
+					...(v.size?.trim() ? { size: v.size.trim() } : {}),
+					...(v.color?.trim() ? { color: v.color.trim() } : {}),
+					...(v.pack?.trim() ? { pack: v.pack.trim() } : {})
+				},
+				sku: v.sku.trim(),
+				barcode: v.barcode.trim(),
+				price: Number(v.price) || 0,
+				stock_quantity: Math.max(0, Number(v.stock_quantity) || 0),
+				is_available: v.is_available !== false,
+				sort_order: idx
+			}));
+	}
+
 	// Global shipping fields
 	payload.is_global_shippable = !!form.is_global_shippable;
 	if (form.is_global_shippable) {
@@ -602,6 +639,20 @@ export async function fetchMenu(merchantId: string | null = null): Promise<MenuC
 						food_type: foodType,
 						spicy_level: p.spicy_level || (foodType === 'SPICY' ? 'SPICY' : ''),
 						is_available: p.is_available ?? true,
+						sku_variants: Array.isArray(p.sku_variants)
+							? p.sku_variants.map((sv) => ({
+									id: sv.id,
+									name: sv.name || '',
+									size: sv.attributes?.size || '',
+									color: sv.attributes?.color || '',
+									pack: sv.attributes?.pack || '',
+									sku: sv.sku || '',
+									barcode: sv.barcode || '',
+									price: Number(((sv.price || 0) / 100).toFixed(2)),
+									stock_quantity: sv.stock_quantity ?? 0,
+									is_available: sv.is_available !== false
+								}))
+							: [],
 						modifier_groups:
 							Array.isArray(p.modifier_groups) && p.modifier_groups.length > 0
 								? p.modifier_groups.map((g) => ({

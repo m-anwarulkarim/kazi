@@ -7,6 +7,7 @@
 	import { country } from '$lib/stores/country.svelte';
 	import SpiceLevelBadge from '$lib/components/shared/SpiceLevelBadge.svelte';
 	import ModifierGroupEditor, { type ModifierGroup } from '$lib/components/shared/ModifierGroupEditor.svelte';
+	import SkuVariantEditor, { type SkuVariantRow } from '$lib/components/shared/SkuVariantEditor.svelte';
 	import CategoryTreePicker from '$lib/components/shared/CategoryTreePicker.svelte';
 	import AiCatalogAssistButton from '$lib/components/shared/AiCatalogAssistButton.svelte';
 	import ProductPricingSection from '$lib/components/shared/ProductPricingSection.svelte';
@@ -221,6 +222,7 @@
 	// Variants, Modifiers & Add-ons
 	let variants = $state<VariantForm[]>([]);
 	let modifierGroups = $state<ModifierGroup[]>([]);
+	let skuVariants = $state<SkuVariantRow[]>([]);
 	let addons = $state<AddonForm[]>([]);
 
 	let fileInput = $state<HTMLInputElement | null>(null);
@@ -448,6 +450,22 @@
 					price: Number(((a.price || 0) / 100).toFixed(2)),
 					is_available: a.is_available !== false
 				}));
+
+				const rawSkuVars = (p as { sku_variants?: Array<{ id?: string; name?: string; attributes?: Record<string, string>; sku?: string; barcode?: string; price?: number; stock_quantity?: number; is_available?: boolean }> }).sku_variants;
+				skuVariants = Array.isArray(rawSkuVars)
+					? rawSkuVars.map((sv) => ({
+							id: sv.id,
+							name: sv.name || '',
+							size: sv.attributes?.size || '',
+							color: sv.attributes?.color || '',
+							pack: sv.attributes?.pack || '',
+							sku: sv.sku || '',
+							barcode: sv.barcode || '',
+							price: Number(((sv.price || 0) / 100).toFixed(2)),
+							stock_quantity: sv.stock_quantity ?? 0,
+							is_available: sv.is_available !== false
+						}))
+					: [];
 			} else {
 				toast.error('Product not found');
 			}
@@ -599,6 +617,23 @@
 								is_default: Boolean(o.is_default),
 								is_available: o.is_available !== false
 							}))
+					})),
+				sku_variants: skuVariants
+					.filter((v) => v.name.trim())
+					.map((v, idx) => ({
+						id: v.id || undefined,
+						name: v.name.trim(),
+						attributes: {
+							...(v.size?.trim() ? { size: v.size.trim() } : {}),
+							...(v.color?.trim() ? { color: v.color.trim() } : {}),
+							...(v.pack?.trim() ? { pack: v.pack.trim() } : {})
+						},
+						sku: v.sku.trim(),
+						barcode: v.barcode.trim(),
+						price: Number(v.price) || 0,
+						stock_quantity: Math.max(0, Number(v.stock_quantity) || 0),
+						is_available: v.is_available !== false,
+						sort_order: idx
 					})),
 				addons: addons
 					.filter((a) => a.name.trim())
@@ -965,6 +1000,13 @@
 						<ModifierGroupEditor bind:groups={modifierGroups} {showValidation} />
 					</CardContent>
 				</Card>
+
+				<!-- 4b. Retail SKU Variants -->
+				<SkuVariantEditor
+					bind:variants={skuVariants}
+					currencySymbol={currency}
+					defaultPrice={Number(basePrice) || 0}
+				/>
 
 				<!-- 5. Add-ons / Extras -->
 				<Card class="border-slate-200/80 dark:border-slate-800">

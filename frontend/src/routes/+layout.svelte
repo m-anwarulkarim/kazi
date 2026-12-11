@@ -87,7 +87,7 @@
         sessionStorage.removeItem("kazi_admin_return_session");
         auth.setSession(saved);
         hasAdminReturnSession = false;
-        window.location.href = "/admin";
+        void goto("/admin");
       }
     } catch {
       sessionStorage.removeItem("kazi_admin_return_session");

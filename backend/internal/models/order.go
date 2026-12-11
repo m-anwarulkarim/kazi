@@ -116,10 +116,12 @@ type Order struct {
 func (Order) TableName() string { return "orders" }
 
 type OrderItem struct {
-	ID                  uuid.UUID `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
-	OrderID             uuid.UUID `gorm:"type:uuid;not null;index" json:"order_id"`
-	ProductID           uuid.UUID `gorm:"type:uuid;not null" json:"product_id"`
-	ProductName         string    `gorm:"size:200;not null" json:"product_name"`
+	ID                  uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	OrderID             uuid.UUID  `gorm:"type:uuid;not null;index" json:"order_id"`
+	ProductID           uuid.UUID  `gorm:"type:uuid;not null" json:"product_id"`
+	VariantID           *uuid.UUID `gorm:"column:variant_id;type:uuid" json:"variant_id,omitempty"`
+	VariantName         *string    `gorm:"column:variant_name;size:160" json:"variant_name,omitempty"`
+	ProductName         string     `gorm:"size:200;not null" json:"product_name"`
 	ShortName           *string   `gorm:"size:60" json:"short_name,omitempty"`
 	Quantity            int       `gorm:"not null;default:1" json:"quantity"`
 	UnitPrice           int64     `gorm:"not null" json:"unit_price"`

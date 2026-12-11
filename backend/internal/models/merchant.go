@@ -184,8 +184,9 @@ func (ProductCategory) TableName() string { return "product_categories" }
 
 type Product struct {
 	ID         uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
-	MerchantID uuid.UUID  `gorm:"type:uuid;not null;index" json:"merchant_id"`
-	CategoryID *uuid.UUID `gorm:"type:uuid" json:"category_id,omitempty"`
+	MerchantID      uuid.UUID  `gorm:"type:uuid;not null;index" json:"merchant_id"`
+	CategoryID      *uuid.UUID `gorm:"type:uuid" json:"category_id,omitempty"`
+	MasterProductID *uuid.UUID `gorm:"type:uuid;index;column:master_product_id" json:"master_product_id,omitempty"`
 	// ServiceID: which of the merchant's services (merchant_services) this product belongs to,
 	// for a multi-service Superstore (e.g. Grocery + Pharmacy). Nil/omitted means "inherit the
 	// store's primary service", so single-service stores need never set this.
@@ -245,6 +246,7 @@ type Product struct {
 	Merchant       *Merchant              `gorm:"foreignKey:MerchantID" json:"merchant,omitempty"`
 	Category       *ProductCategory       `gorm:"foreignKey:CategoryID" json:"category,omitempty"`
 	Variants       []ProductVariant       `gorm:"foreignKey:ProductID" json:"variants,omitempty"`
+	SKUVariants    []ProductSKUVariant    `gorm:"foreignKey:ProductID" json:"sku_variants,omitempty"`
 	Addons         []ProductAddon         `gorm:"foreignKey:ProductID" json:"addons,omitempty"`
 	ModifierGroups []ProductModifierGroup `gorm:"foreignKey:ProductID" json:"modifier_groups,omitempty"`
 	CuisineIDs     []uuid.UUID            `gorm:"-" json:"cuisine_ids,omitempty"`
@@ -259,6 +261,52 @@ type ProductCuisine struct {
 }
 
 func (ProductCuisine) TableName() string { return "product_cuisines" }
+
+type MasterProduct struct {
+	ID               uuid.UUID  `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	MasterCategoryID *uuid.UUID `gorm:"type:uuid;column:master_category_id" json:"master_category_id,omitempty"`
+	Vertical         string     `gorm:"size:40;not null;default:'grocery_mart'" json:"vertical"`
+	ServiceSlug      *string    `gorm:"size:64;column:service_slug" json:"service_slug,omitempty"`
+	Name             string     `gorm:"size:200;not null" json:"name"`
+	NameBn           *string    `gorm:"size:200;column:name_bn" json:"name_bn,omitempty"`
+	Brand            *string    `gorm:"size:120" json:"brand,omitempty"`
+	SKU              *string    `gorm:"size:100;column:sku" json:"sku,omitempty"`
+	Barcode          *string    `gorm:"size:64" json:"barcode,omitempty"`
+	Description      *string    `gorm:"type:text" json:"description,omitempty"`
+	Images           StringArr  `gorm:"type:varchar(500)[]" json:"images,omitempty"`
+	DefaultPrice     int64      `gorm:"not null;default:0;column:default_price" json:"default_price"`
+	Currency         string     `gorm:"size:8;not null;default:'BDT'" json:"currency"`
+	Unit             *string    `gorm:"size:32" json:"unit,omitempty"`
+	UnitValue        *float64   `gorm:"type:numeric(10,3);column:unit_value" json:"unit_value,omitempty"`
+	DietaryTags      StringArr  `gorm:"type:varchar(64)[];column:dietary_tags" json:"dietary_tags,omitempty"`
+	Allergens        StringArr  `gorm:"type:varchar(64)[]" json:"allergens,omitempty"`
+	IsActive         bool       `gorm:"not null;default:true;column:is_active" json:"is_active"`
+	CreatedBy        *uuid.UUID `gorm:"type:uuid;column:created_by" json:"created_by,omitempty"`
+	CreatedAt        time.Time  `gorm:"default:now()" json:"created_at"`
+	UpdatedAt        time.Time  `gorm:"default:now()" json:"updated_at"`
+}
+
+func (MasterProduct) TableName() string { return "master_products" }
+
+type ProductSKUVariant struct {
+	ID             uuid.UUID `gorm:"type:uuid;primaryKey;default:gen_random_uuid()" json:"id"`
+	ProductID      uuid.UUID `gorm:"type:uuid;not null;index" json:"product_id"`
+	Name           string    `gorm:"size:160;not null" json:"name"`
+	Attributes     JSON      `gorm:"type:jsonb;default:'{}'" json:"attributes,omitempty"`
+	SKU            *string   `gorm:"size:100;column:sku" json:"sku,omitempty"`
+	Barcode        *string   `gorm:"size:64" json:"barcode,omitempty"`
+	Price          int64     `gorm:"not null;default:0" json:"price"`
+	CompareAtPrice *int64    `gorm:"column:compare_at_price" json:"compare_at_price,omitempty"`
+	CostPrice      *int64    `gorm:"column:cost_price" json:"cost_price,omitempty"`
+	StockQuantity  int       `gorm:"not null;default:0;column:stock_quantity" json:"stock_quantity"`
+	IsAvailable    bool      `gorm:"not null;default:true;column:is_available" json:"is_available"`
+	ImageURL       *string   `gorm:"size:500;column:image_url" json:"image_url,omitempty"`
+	SortOrder      int       `gorm:"not null;default:0;column:sort_order" json:"sort_order"`
+	CreatedAt      time.Time `gorm:"default:now()" json:"created_at"`
+	UpdatedAt      time.Time `gorm:"default:now()" json:"updated_at"`
+}
+
+func (ProductSKUVariant) TableName() string { return "product_sku_variants" }
 
 type ProductCategoryLink struct {
 	ProductID  uuid.UUID `gorm:"type:uuid;primaryKey" json:"product_id"`

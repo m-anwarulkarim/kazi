@@ -32,7 +32,8 @@
 		MoreVertical,
 		ArrowUp,
 		ArrowDown,
-		ArrowUpDown
+		ArrowUpDown,
+		Globe2
 	} from 'lucide-svelte';
 	import MenuTabs from '../_components/MenuTabs.svelte';
 	import { merchantStore } from '../_lib/merchant.svelte';
@@ -316,6 +317,14 @@
 				class="rounded-xl bg-[#5B4DFF] hover:bg-[#4838F5] text-white h-9 gap-1.5 text-xs font-bold cursor-pointer"
 			>
 				<Plus class="w-4 h-4" /> {terms.addItemLabel}
+			</Button>
+			<Button
+				variant="outline"
+				size="sm"
+				onclick={() => goto('/merchant/menu/master-catalog')}
+				class="rounded-xl border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 h-9 gap-1.5 text-xs font-bold cursor-pointer"
+			>
+				<Globe2 class="w-3.5 h-3.5" /> Pick from Master Catalog
 			</Button>
 			<Button
 				variant="outline"

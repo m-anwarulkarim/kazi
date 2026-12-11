@@ -27,6 +27,9 @@ func (r *adminRepo) GetProductByID(ctx context.Context, id uuid.UUID) (*models.P
 		Preload("Category").
 		Preload("Addons").
 		Preload("Variants.Options").
+		Preload("SKUVariants", func(db *gorm.DB) *gorm.DB {
+			return db.Order("sort_order ASC")
+		}).
 		Preload("ModifierGroups", func(db *gorm.DB) *gorm.DB {
 			return db.Where("is_active = true").Order("sort_order ASC")
 		}).

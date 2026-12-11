@@ -117,7 +117,7 @@ class KaziCopilotStore {
 		const userMsg: CopilotMessage = {
 			id: makeId('u'),
 			role: 'user',
-			content: trimmed || 'Attached image for Copilot review',
+			content: trimmed || 'Attached image for Kazi AI review',
 			imageUrl: imageUrl?.trim() || undefined,
 			timestamp: Date.now()
 		};
@@ -139,7 +139,7 @@ class KaziCopilotStore {
 			});
 
 			if (!res.success || !res.data) {
-				throw new Error(res.message || res.error || 'Copilot could not respond right now');
+				throw new Error(res.message || res.error || 'Kazi AI could not respond right now');
 			}
 
 			if (res.data.conversation_id) {
@@ -165,11 +165,11 @@ class KaziCopilotStore {
 			const msg =
 				err instanceof ApiError
 					? err.status === 401 || err.status === 403
-						? 'Please sign in with the right portal account to use this Copilot action.'
+						? 'Please sign in with the right portal account to use this Kazi AI action.'
 						: err.message
 					: err instanceof Error
 						? err.message
-						: 'Could not reach KAZI AI Copilot';
+						: 'Could not reach Kazi AI';
 			toast.error(msg);
 			session.messages = [
 				...session.messages,

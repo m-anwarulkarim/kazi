@@ -1,0 +1,359 @@
+package admin
+
+import (
+	"encoding/json"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
+	"github.com/kazi/delivery-platform/internal/middleware"
+	"github.com/kazi/delivery-platform/internal/models"
+	"github.com/kazi/delivery-platform/internal/shared/response"
+	"gorm.io/gorm"
+)
+
+type MasterProductInput struct {
+	MasterCategoryID *uuid.UUID `json:"master_category_id"`
+	Vertical         string     `json:"vertical"`
+	ServiceSlug      string     `json:"service_slug"`
+	Name             string     `json:"name"`
+	NameBn           string     `json:"name_bn"`
+	Brand            string     `json:"brand"`
+	SKU              string     `json:"sku"`
+	Barcode          string     `json:"barcode"`
+	Description      string     `json:"description"`
+	Images           []string   `json:"images"`
+	ImageURL         string     `json:"image_url"`
+	DefaultPrice     float64    `json:"default_price"` // major currency units
+	Currency         string     `json:"currency"`
+	Unit             string     `json:"unit"`
+	UnitValue        *float64   `json:"unit_value"`
+	DietaryTags      []string   `json:"dietary_tags"`
+	Allergens        []string   `json:"allergens"`
+	IsActive         *bool      `json:"is_active"`
+}
+
+type MasterProductView struct {
+	models.MasterProduct
+	CategoryName       string `json:"category_name,omitempty"`
+	AssignedStoreCount int64  `json:"assigned_store_count"`
+}
+
+func (h *AdminHandler) ListMasterProducts(w http.ResponseWriter, r *http.Request) {
+	q := strings.TrimSpace(r.URL.Query().Get("search"))
+	vertical := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("vertical")))
+	db := h.service.GetDB().WithContext(r.Context())
+
+	tx := db.Table("master_products mp").
+		Select(`mp.*,
+			COALESCE(mc.name, '') AS category_name,
+			COALESCE((SELECT COUNT(*) FROM products p WHERE p.master_product_id = mp.id AND p.deleted_at IS NULL AND p.archived_at IS NULL), 0) AS assigned_store_count`).
+		Joins("LEFT JOIN merchant_categories mc ON mc.id = mp.master_category_id")
+
+	if vertical != "" && vertical != "all" {
+		tx = tx.Where("LOWER(mp.vertical) = ? OR LOWER(COALESCE(mp.service_slug, '')) = ?", vertical, vertical)
+	}
+	if q != "" {
+		like := "%" + q + "%"
+		tx = tx.Where("(mp.name ILIKE ? OR mp.brand ILIKE ? OR mp.sku ILIKE ? OR mp.barcode ILIKE ?)", like, like, like, like)
+	}
+
+	var items []MasterProductView
+	if err := tx.Order("mp.created_at DESC").Limit(200).Scan(&items).Error; err != nil {
+		response.Error(w, http.StatusInternalServerError, "Failed to list master products: "+err.Error())
+		return
+	}
+	if items == nil {
+		items = []MasterProductView{}
+	}
+	response.Success(w, http.StatusOK, "Master products retrieved", items)
+}
+
+func (h *AdminHandler) CreateMasterProduct(w http.ResponseWriter, r *http.Request) {
+	var req MasterProductInput
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid JSON payload")
+		return
+	}
+	name := strings.TrimSpace(req.Name)
+	if len([]rune(name)) < 2 {
+		response.Error(w, http.StatusBadRequest, "Product name must be at least 2 characters")
+		return
+	}
+	vertical := strings.ToLower(strings.TrimSpace(req.Vertical))
+	if vertical == "" {
+		vertical = "grocery_mart"
+	}
+	currency := strings.ToUpper(strings.TrimSpace(req.Currency))
+	if currency == "" {
+		currency = "BDT"
+	}
+	imgs := normalizeMasterImages(req.Images, req.ImageURL)
+	isActive := true
+	if req.IsActive != nil {
+		isActive = *req.IsActive
+	}
+	actorID := middleware.GetUserID(r)
+	var createdBy *uuid.UUID
+	if actorID != uuid.Nil {
+		createdBy = &actorID
+	}
+
+	mp := models.MasterProduct{
+		ID:               uuid.New(),
+		MasterCategoryID: req.MasterCategoryID,
+		Vertical:         vertical,
+		ServiceSlug:      trimStrPtrVal(req.ServiceSlug),
+		Name:             name,
+		NameBn:           trimStrPtrVal(req.NameBn),
+		Brand:            trimStrPtrVal(req.Brand),
+		SKU:              trimStrPtrVal(req.SKU),
+		Barcode:          trimStrPtrVal(req.Barcode),
+		Description:      trimStrPtrVal(req.Description),
+		Images:           models.StringArr(imgs),
+		DefaultPrice:     ToPaisa(req.DefaultPrice),
+		Currency:         currency,
+		Unit:             trimStrPtrVal(req.Unit),
+		UnitValue:        req.UnitValue,
+		DietaryTags:      models.StringArr(req.DietaryTags),
+		Allergens:        models.StringArr(req.Allergens),
+		IsActive:         isActive,
+		CreatedBy:        createdBy,
+		CreatedAt:        time.Now().UTC(),
+		UpdatedAt:        time.Now().UTC(),
+	}
+
+	if err := h.service.GetDB().WithContext(r.Context()).Create(&mp).Error; err != nil {
+		response.Error(w, http.StatusInternalServerError, "Failed to create master product: "+err.Error())
+		return
+	}
+	response.Success(w, http.StatusCreated, "Master product created", mp)
+}
+
+func (h *AdminHandler) UpdateMasterProduct(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid master product ID")
+		return
+	}
+	var req MasterProductInput
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid JSON payload")
+		return
+	}
+	db := h.service.GetDB().WithContext(r.Context())
+	var mp models.MasterProduct
+	if err := db.First(&mp, "id = ?", id).Error; err != nil {
+		response.Error(w, http.StatusNotFound, "Master product not found")
+		return
+	}
+
+	if name := strings.TrimSpace(req.Name); len([]rune(name)) >= 2 {
+		mp.Name = name
+	}
+	if req.Vertical != "" {
+		mp.Vertical = strings.ToLower(strings.TrimSpace(req.Vertical))
+	}
+	mp.MasterCategoryID = req.MasterCategoryID
+	mp.ServiceSlug = trimStrPtrVal(req.ServiceSlug)
+	mp.NameBn = trimStrPtrVal(req.NameBn)
+	mp.Brand = trimStrPtrVal(req.Brand)
+	mp.SKU = trimStrPtrVal(req.SKU)
+	mp.Barcode = trimStrPtrVal(req.Barcode)
+	mp.Description = trimStrPtrVal(req.Description)
+	mp.DefaultPrice = ToPaisa(req.DefaultPrice)
+	if cc := strings.ToUpper(strings.TrimSpace(req.Currency)); cc != "" {
+		mp.Currency = cc
+	}
+	mp.Unit = trimStrPtrVal(req.Unit)
+	mp.UnitValue = req.UnitValue
+	if imgs := normalizeMasterImages(req.Images, req.ImageURL); len(imgs) > 0 {
+		mp.Images = models.StringArr(imgs)
+	}
+	if req.DietaryTags != nil {
+		mp.DietaryTags = models.StringArr(req.DietaryTags)
+	}
+	if req.Allergens != nil {
+		mp.Allergens = models.StringArr(req.Allergens)
+	}
+	if req.IsActive != nil {
+		mp.IsActive = *req.IsActive
+	}
+	mp.UpdatedAt = time.Now().UTC()
+
+	if err := db.Save(&mp).Error; err != nil {
+		response.Error(w, http.StatusInternalServerError, "Failed to update master product: "+err.Error())
+		return
+	}
+	response.Success(w, http.StatusOK, "Master product updated", mp)
+}
+
+func (h *AdminHandler) DeleteMasterProduct(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid master product ID")
+		return
+	}
+	res := h.service.GetDB().WithContext(r.Context()).Delete(&models.MasterProduct{}, "id = ?", id)
+	if res.Error != nil {
+		response.Error(w, http.StatusInternalServerError, res.Error.Error())
+		return
+	}
+	if res.RowsAffected == 0 {
+		response.Error(w, http.StatusNotFound, "Master product not found")
+		return
+	}
+	response.Success(w, http.StatusOK, "Master product deleted", map[string]interface{}{"id": id})
+}
+
+func (h *AdminHandler) AssignMasterProductToStores(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid master product ID")
+		return
+	}
+	var req struct {
+		MerchantIDs   []uuid.UUID `json:"merchant_ids"`
+		OverridePrice *float64    `json:"override_price"`
+		InitialStock  *int        `json:"initial_stock"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid JSON payload")
+		return
+	}
+	if len(req.MerchantIDs) == 0 {
+		response.Error(w, http.StatusBadRequest, "merchant_ids is required")
+		return
+	}
+
+	db := h.service.GetDB().WithContext(r.Context())
+	var mp models.MasterProduct
+	if err := db.First(&mp, "id = ?", id).Error; err != nil {
+		response.Error(w, http.StatusNotFound, "Master product not found")
+		return
+	}
+
+	pricePaisa := mp.DefaultPrice
+	if req.OverridePrice != nil && *req.OverridePrice > 0 {
+		pricePaisa = ToPaisa(*req.OverridePrice)
+	}
+	initialStock := 50
+	if req.InitialStock != nil && *req.InitialStock >= 0 {
+		initialStock = *req.InitialStock
+	}
+
+	assigned := 0
+	skipped := 0
+	now := time.Now().UTC()
+
+	err = db.Transaction(func(tx *gorm.DB) error {
+		for _, mid := range req.MerchantIDs {
+			if mid == uuid.Nil {
+				continue
+			}
+			// Idempotency: skip if store already has this master product
+			var existingCount int64
+			_ = tx.Table("products").
+				Where("merchant_id = ? AND master_product_id = ? AND deleted_at IS NULL", mid, mp.ID).
+				Count(&existingCount).Error
+			if existingCount > 0 {
+				skipped++
+				continue
+			}
+
+			// Resolve or auto-create matching store product_category from master_category_id
+			var storeCatID *uuid.UUID
+			if mp.MasterCategoryID != nil && *mp.MasterCategoryID != uuid.Nil {
+				var cid uuid.UUID
+				if err := tx.Table("product_categories").
+					Select("id").
+					Where("merchant_id = ? AND master_category_id = ?", mid, *mp.MasterCategoryID).
+					Scan(&cid).Error; err == nil && cid != uuid.Nil {
+					storeCatID = &cid
+				} else {
+					var mc models.MerchantCategory
+					if err := tx.First(&mc, "id = ?", *mp.MasterCategoryID).Error; err == nil {
+						slugVal := mc.Slug + "-" + mid.String()[:6]
+						newCat := models.ProductCategory{
+							ID:               uuid.New(),
+							MerchantID:       mid,
+							MasterCategoryID: &mc.ID,
+							Name:             mc.Name,
+							NameBn:           mc.NameBn,
+							Slug:             &slugVal,
+							IsActive:         true,
+						}
+						if cerr := tx.Create(&newCat).Error; cerr == nil {
+							storeCatID = &newCat.ID
+						}
+					}
+				}
+			}
+
+			stockCopy := initialStock
+			prod := models.Product{
+				ID:              uuid.New(),
+				MerchantID:      mid,
+				CategoryID:      storeCatID,
+				MasterProductID: &mp.ID,
+				Name:            mp.Name,
+				NameBn:          mp.NameBn,
+				Brand:           mp.Brand,
+				SKU:             mp.SKU,
+				Barcode:         mp.Barcode,
+				Description:     mp.Description,
+				ImageURLs:       mp.Images,
+				Price:           pricePaisa,
+				Currency:        mp.Currency,
+				Unit:            mp.Unit,
+				UnitValue:       mp.UnitValue,
+				StockQuantity:   &stockCopy,
+				TrackStock:      true,
+				IsAvailable:     true,
+				DietaryTags:     mp.DietaryTags,
+				Allergens:       mp.Allergens,
+				Status:          "active",
+				CreatedAt:       now,
+				UpdatedAt:       now,
+			}
+			if err := tx.Create(&prod).Error; err != nil {
+				return err
+			}
+			if storeCatID != nil {
+				_ = tx.Exec(`
+					INSERT INTO product_category_links (product_id, category_id, is_primary)
+					VALUES (?, ?, true) ON CONFLICT DO NOTHING`, prod.ID, *storeCatID).Error
+			}
+			assigned++
+		}
+		return nil
+	})
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, "Failed to assign master product: "+err.Error())
+		return
+	}
+
+	response.Success(w, http.StatusOK, "Master product assigned to stores", map[string]interface{}{
+		"master_product_id": mp.ID,
+		"assigned_count":    assigned,
+		"skipped_count":     skipped,
+	})
+}
+
+func normalizeMasterImages(list []string, single string) []string {
+	out := make([]string, 0, len(list)+1)
+	seen := map[string]bool{}
+	for _, u := range list {
+		v := strings.TrimSpace(u)
+		if v != "" && !seen[v] {
+			seen[v] = true
+			out = append(out, v)
+		}
+	}
+	if v := strings.TrimSpace(single); v != "" && !seen[v] {
+		out = append(out, v)
+	}
+	return out
+}
