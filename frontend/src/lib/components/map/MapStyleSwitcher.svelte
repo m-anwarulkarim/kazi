@@ -31,7 +31,7 @@
 <div
 	role="group"
 	aria-label="Map style"
-	class="pointer-events-auto inline-flex max-w-[calc(100%-5rem)] items-center gap-0.5 overflow-x-auto no-scrollbar rounded-xl border border-slate-200/90 bg-white/95 p-0.5 shadow-md backdrop-blur-md dark:border-slate-700/90 dark:bg-slate-900/95 {className}"
+	class="pointer-events-auto inline-flex max-w-full whitespace-nowrap items-center gap-0.5 overflow-x-auto no-scrollbar rounded-xl border border-slate-200/90 bg-white/95 p-0.5 shadow-md backdrop-blur-md dark:border-slate-700/90 dark:bg-slate-900/95 {className}"
 >
 	{#each options as opt (opt.key)}
 		{@const active = value === opt.key}

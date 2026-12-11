@@ -101,10 +101,28 @@
 		baseLayer.addTo(mapInstance);
 	}
 
+	function createCustomPinIcon() {
+		return LRef.divIcon({
+			className: 'kazi-map-pin-icon',
+			html: `<div style="position:relative;width:30px;height:40px;filter:drop-shadow(0 3px 6px rgba(15,23,42,0.35));">
+				<svg viewBox="0 0 30 40" width="30" height="40" fill="none" xmlns="http://www.w3.org/2000/svg">
+					<path d="M15 1C7.268 1 1 7.268 1 15c0 9.75 12.1 22.35 13.3 23.58a1 1 0 0 0 1.4 0C16.9 37.35 29 24.75 29 15 29 7.268 22.732 1 15 1Z" fill="#5B4DFF" stroke="#FFFFFF" stroke-width="2"/>
+					<circle cx="15" cy="14.5" r="5" fill="#FFFFFF"/>
+				</svg>
+			</div>`,
+			iconSize: [30, 40],
+			iconAnchor: [15, 40],
+			popupAnchor: [0, -36]
+		});
+	}
+
 	function placeOrMoveMarker(newLat: number, newLng: number, panMap = true) {
 		if (!LRef || !mapInstance) return;
 		if (!marker) {
-			marker = LRef.marker([newLat, newLng], { draggable: true }).addTo(mapInstance);
+			marker = LRef.marker([newLat, newLng], {
+				draggable: true,
+				icon: createCustomPinIcon()
+			}).addTo(mapInstance);
 			marker.on('dragend', () => {
 				const pos = marker.getLatLng();
 				lat = Number(pos.lat.toFixed(6));
@@ -331,24 +349,6 @@
 						{/if}
 						Find on Map
 					</Button>
-					{#if hasValidCoords(lat, lng) && address.trim()}
-						<Button
-							type="button"
-							variant="outline"
-							size="sm"
-							disabled={reverseLoading}
-							onclick={() => void reverseGeocode(lat as number, lng as number)}
-							class="h-7 px-2.5 rounded-lg text-[11px] font-bold gap-1 text-slate-600 border-slate-200 hover:bg-slate-50 cursor-pointer"
-							title="Replace the address text with the reverse-geocoded address at the current pin"
-						>
-							{#if reverseLoading}
-								<Loader2 class="w-3 h-3 animate-spin" />
-							{:else}
-								<MapPin class="w-3 h-3" />
-							{/if}
-							Update address from pin
-						</Button>
-					{/if}
 					<Button
 						type="button"
 						variant="outline"
@@ -405,7 +405,7 @@
 	<!-- Interactive Map Canvas -->
 	<div class="relative rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-700 {compact ? 'h-48' : 'h-60'}">
 		<div bind:this={mapContainer} class="w-full h-full z-0"></div>
-		<div class="absolute bottom-2.5 left-2.5 z-[500]">
+		<div class="absolute bottom-2.5 left-2.5 z-[500] max-w-[calc(100%-1.25rem)]">
 			<MapStyleSwitcher bind:value={mapStyle} onchange={applyBaseLayer} compact />
 		</div>
 		<div class="absolute top-2.5 right-2.5 z-[500] px-2.5 py-1 rounded-lg bg-white/90 dark:bg-slate-900/90 backdrop-blur-xs border border-slate-200/80 dark:border-slate-700 text-[10px] font-semibold text-slate-600 dark:text-slate-300 shadow-xs pointer-events-none">
@@ -413,27 +413,52 @@
 		</div>
 	</div>
 
-	<!-- Manual Lat / Lng Readout -->
-	<div class="grid grid-cols-2 gap-2.5">
-		<div>
-			<span class="block text-[10px] font-semibold text-slate-500 mb-1">Latitude</span>
-			<Input
-				type="text"
-				bind:value={latInput}
-				onblur={applyManualCoords}
-				placeholder="e.g. 51.572500"
-				class="h-8 text-xs font-mono bg-white dark:bg-slate-900"
-			/>
+	<!-- Manual Lat / Lng Readout + Optional Pin Reverse-Geocode -->
+	<div class="space-y-2">
+		<div class="grid grid-cols-2 gap-2.5">
+			<div>
+				<span class="block text-[10px] font-semibold text-slate-500 mb-1">Latitude</span>
+				<Input
+					type="text"
+					bind:value={latInput}
+					onblur={applyManualCoords}
+					placeholder="e.g. 51.572500"
+					class="h-8 text-xs font-mono bg-white dark:bg-slate-900"
+				/>
+			</div>
+			<div>
+				<span class="block text-[10px] font-semibold text-slate-500 mb-1">Longitude</span>
+				<Input
+					type="text"
+					bind:value={lngInput}
+					onblur={applyManualCoords}
+					placeholder="e.g. 0.188000"
+					class="h-8 text-xs font-mono bg-white dark:bg-slate-900"
+				/>
+			</div>
 		</div>
-		<div>
-			<span class="block text-[10px] font-semibold text-slate-500 mb-1">Longitude</span>
-			<Input
-				type="text"
-				bind:value={lngInput}
-				onblur={applyManualCoords}
-				placeholder="e.g. 0.188000"
-				class="h-8 text-xs font-mono bg-white dark:bg-slate-900"
-			/>
-		</div>
+		{#if hasValidCoords(lat, lng)}
+			<div class="flex items-center justify-between gap-2 flex-wrap">
+				<span class="text-[10px] text-slate-400">
+					Dragging the pin updates coordinates only (keeps your address intact).
+				</span>
+				<Button
+					type="button"
+					variant="outline"
+					size="sm"
+					disabled={reverseLoading}
+					onclick={() => void reverseGeocode(lat as number, lng as number)}
+					class="h-7 px-2.5 rounded-lg text-[11px] font-bold gap-1 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+					title="Replace the address text with the reverse-geocoded address at the current pin"
+				>
+					{#if reverseLoading}
+						<Loader2 class="w-3 h-3 animate-spin" />
+					{:else}
+						<MapPin class="w-3 h-3" />
+					{/if}
+					Refresh address from pin
+				</Button>
+			</div>
+		{/if}
 	</div>
 </div>

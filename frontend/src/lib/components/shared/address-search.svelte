@@ -109,10 +109,15 @@
 		errorMsg = '';
 		try {
 			const params = new URLSearchParams({ q: text });
-			if (effectiveCountry) params.set('country', effectiveCountry);
-			if (typeof biasLat === 'number' && typeof biasLng === 'number' && Number.isFinite(biasLat) && Number.isFinite(biasLng)) {
-				params.set('lat', String(biasLat));
-				params.set('lng', String(biasLng));
+			const looksLikeUKPostcode = /\b[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}\b/i.test(text);
+			if (looksLikeUKPostcode) {
+				params.set('country', 'GB');
+			} else {
+				if (effectiveCountry) params.set('country', effectiveCountry);
+				if (typeof biasLat === 'number' && typeof biasLng === 'number' && Number.isFinite(biasLat) && Number.isFinite(biasLng)) {
+					params.set('lat', String(biasLat));
+					params.set('lng', String(biasLng));
+				}
 			}
 			const res = await api.get<AddressSuggestion[]>(`/logistics/geocode?${params.toString()}`);
 			if (myId !== requestId) return;

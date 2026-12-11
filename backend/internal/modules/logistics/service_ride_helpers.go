@@ -411,6 +411,26 @@ func (s *logisticsService) ReverseGeocode(ctx context.Context, lat, lng float64,
 
 var ukPostcodeRe = regexp.MustCompile(`(?i)\b([A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2})\b`)
 
+// synthesizeUKPostcodeFallback builds a clean, non-duplicative DisplayName like
+// "14 Richmond Road, Romford, RM1 2DX" when Nominatim misses a house-level match.
+func synthesizeUKPostcodeFallback(streetPart string, pcLoc *GeocodeLocation) GeocodeLocation {
+	synth := *pcLoc
+	cleanStreet := strings.Trim(strings.TrimSpace(streetPart), ",; ")
+	if cleanStreet == "" {
+		return synth
+	}
+	lowerStreet := strings.ToLower(cleanStreet)
+	parts := []string{cleanStreet}
+	if pcLoc.City != "" && !strings.Contains(lowerStreet, strings.ToLower(pcLoc.City)) {
+		parts = append(parts, pcLoc.City)
+	}
+	if pcLoc.Postcode != "" && !strings.Contains(lowerStreet, strings.ToLower(pcLoc.Postcode)) {
+		parts = append(parts, pcLoc.Postcode)
+	}
+	synth.DisplayName = strings.Join(parts, ", ")
+	return synth
+}
+
 // resolveUKPostcode resolves a UK postcode (e.g. "RM1 2DX") from Redis cache,
 // local uk_postcodes table, or api.postcodes.io so UK postcodes never depend on Nominatim.
 func (s *logisticsService) resolveUKPostcode(ctx context.Context, rawPostcode string) *GeocodeLocation {
@@ -566,31 +586,30 @@ func (s *logisticsService) GeocodeSearch(ctx context.Context, query string, bias
 		}
 	}
 
-	// Detect UK postcode (standalone like "RM1 2DX" or embedded like "14 Richmond Road, Romford, RM1 2DX")
+	// Detect UK postcode regardless of active topbar/store country (e.g. admin on BD topbar
+	// editing a UK store with "14 Richmond Road, Romford, RM1 2DX" or standalone "RM1 2DX").
 	var ukPCLoc *GeocodeLocation
 	var ukStreetPart string
-	if cc == "" || cc == "gb" {
-		if m := ukPostcodeRe.FindStringSubmatch(trimmed); len(m) > 1 {
-			if pcLoc := s.resolveUKPostcode(ctx, m[1]); pcLoc != nil {
-				ukPCLoc = pcLoc
-				cc = "gb"
-				stripped := ukPostcodeRe.ReplaceAllString(trimmed, "")
-				stripped = strings.Trim(strings.TrimSpace(stripped), ",; ")
-				ukStreetPart = stripped
-				// Tighten proximity bias to the postcode centroid (~8km box)
-				latCopy, lngCopy := pcLoc.Lat, pcLoc.Lng
-				biasLat, biasLng = &latCopy, &lngCopy
-			}
+	if m := ukPostcodeRe.FindStringSubmatch(trimmed); len(m) > 1 {
+		if pcLoc := s.resolveUKPostcode(ctx, m[1]); pcLoc != nil {
+			ukPCLoc = pcLoc
+			cc = "gb"
+			stripped := ukPostcodeRe.ReplaceAllString(trimmed, "")
+			stripped = strings.Trim(strings.TrimSpace(stripped), ",; ")
+			ukStreetPart = stripped
+			// Tighten proximity bias to the postcode centroid (~8km box)
+			latCopy, lngCopy := pcLoc.Lat, pcLoc.Lng
+			biasLat, biasLng = &latCopy, &lngCopy
 		}
 	}
 
-	fetchNominatim := func(q string, boxDelta float64) []GeocodeLocation {
+	fetchNominatim := func(q string, boxDelta float64, countryFilter string) []GeocodeLocation {
 		searchURL := fmt.Sprintf("https://nominatim.openstreetmap.org/search?format=jsonv2&q=%s&limit=10&addressdetails=1",
 			url.QueryEscape(q))
-		if cc != "" {
-			searchURL += fmt.Sprintf("&countrycodes=%s", url.QueryEscape(cc))
+		if countryFilter != "" {
+			searchURL += fmt.Sprintf("&countrycodes=%s", url.QueryEscape(countryFilter))
 		}
-		if biasLat != nil && biasLng != nil {
+		if biasLat != nil && biasLng != nil && boxDelta > 0 {
 			searchURL += fmt.Sprintf("&viewbox=%f,%f,%f,%f&bounded=0",
 				*biasLng-boxDelta, *biasLat+boxDelta, *biasLng+boxDelta, *biasLat-boxDelta)
 		}
@@ -602,7 +621,7 @@ func (s *logisticsService) GeocodeSearch(ctx context.Context, query string, bias
 		req.Header.Set("User-Agent", "KAZI-SuperApp/1.0 (dev@kazi.local; contact@kazi.app)")
 		req.Header.Set("Accept-Language", acceptLang)
 
-		client := &http.Client{Timeout: 4 * time.Second}
+		client := &http.Client{Timeout: 6 * time.Second}
 		resp, err := client.Do(req)
 		if err != nil || resp.StatusCode != http.StatusOK {
 			if resp != nil && resp.Body != nil {
@@ -658,19 +677,19 @@ func (s *logisticsService) GeocodeSearch(ctx context.Context, query string, bias
 			results = []GeocodeLocation{*ukPCLoc}
 		} else {
 			// Street + UK postcode: search Nominatim tightly biased around the postcode centroid
-			results = fetchNominatim(ukStreetPart+", "+ukPCLoc.Postcode, 0.08)
+			results = fetchNominatim(ukStreetPart+", "+ukPCLoc.Postcode, 0.08, "gb")
 			if len(results) == 0 && ukPCLoc.City != "" {
-				results = fetchNominatim(ukStreetPart+", "+ukPCLoc.City, 0.08)
+				results = fetchNominatim(ukStreetPart+", "+ukPCLoc.City, 0.08, "gb")
 			}
 			if len(results) == 0 {
-				results = fetchNominatim(ukStreetPart, 0.08)
+				results = fetchNominatim(ukStreetPart, 0.08, "gb")
 			}
 			if len(results) == 0 && propPrefix != "" && len(propRest) >= 2 {
 				cleanRest := strings.Trim(strings.TrimSpace(ukPostcodeRe.ReplaceAllString(propRest, "")), ",; ")
 				if cleanRest != "" {
-					results = fetchNominatim(cleanRest+", "+ukPCLoc.Postcode, 0.08)
+					results = fetchNominatim(cleanRest+", "+ukPCLoc.Postcode, 0.08, "gb")
 					if len(results) == 0 {
-						results = fetchNominatim(cleanRest, 0.08)
+						results = fetchNominatim(cleanRest, 0.08, "gb")
 					}
 				}
 			}
@@ -685,23 +704,29 @@ func (s *logisticsService) GeocodeSearch(ctx context.Context, query string, bias
 			}
 			// If Nominatim returned nothing (or was rate-limited), synthesize clean #1 from postcode centroid
 			if len(results) == 0 {
-				synth := *ukPCLoc
-				synth.DisplayName = ukStreetPart + ", " + ukPCLoc.DisplayName
-				results = []GeocodeLocation{synth}
+				results = []GeocodeLocation{synthesizeUKPostcodeFallback(ukStreetPart, ukPCLoc)}
 			}
 		}
 	} else {
-		results = fetchNominatim(normalized, 5.0)
+		results = fetchNominatim(normalized, 5.0, cc)
 		if len(results) == 0 && normalized != trimmed {
-			results = fetchNominatim(trimmed, 5.0)
+			results = fetchNominatim(trimmed, 5.0, cc)
 		}
 		// If the user typed a leading house/property number (e.g. "18 Hartness Close" or
 		// "House 12, Road 5, Dhanmondi") and Nominatim returned 0 results for the numbered query,
 		// retry without the leading number and prepend the typed property number onto matching streets.
 		if len(results) == 0 && propPrefix != "" && len(propRest) >= 2 {
-			results = fetchNominatim(normalizeGeocodeQuery(propRest), 5.0)
+			results = fetchNominatim(normalizeGeocodeQuery(propRest), 5.0, cc)
 			if len(results) == 0 {
-				results = fetchNominatim(propRest, 5.0)
+				results = fetchNominatim(propRest, 5.0, cc)
+			}
+		}
+		// Cross-country fallback: if country-scoped search returned 0 results (e.g. admin on BD
+		// topbar searching "14 Richmond Road, Romford"), retry globally without countrycodes.
+		if len(results) == 0 && cc != "" {
+			results = fetchNominatim(trimmed, 0, "")
+			if len(results) == 0 && propPrefix != "" && len(propRest) >= 2 {
+				results = fetchNominatim(propRest, 0, "")
 			}
 		}
 	}
