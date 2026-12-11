@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { fieldErrorClass, mapApiErrorToField, scrollToFirstError, type FieldErrors } from '$lib/utils/form-errors';
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { api, ApiError } from '$lib/api';
@@ -80,6 +81,7 @@
 	let stores = $state<StoreOption[]>([]);
 	let loadingRefs = $state(true);
 	let submitting = $state(false);
+	let fieldErrors = $state<FieldErrors>({});
 	let uploadingSlot = $state<string | null>(null);
 
 	// Form state
@@ -209,12 +211,20 @@
 			toast.error('You do not have permission to create riders');
 			return;
 		}
-		if (!fullName.trim() || !phone.trim()) {
-			toast.error('Full Name and Phone are required');
-			return;
+		const errs: FieldErrors = {};
+		if (!fullName.trim()) {
+			errs.full_name = 'Full Name is required.';
+		}
+		if (!phone.trim()) {
+			errs.phone = 'Phone number is required.';
 		}
 		if (fleetType === 'merchant_own' && !merchantId) {
-			toast.error('Please select a Merchant / Store for Merchant Own Fleet');
+			errs.merchant_id = 'Please select a Merchant / Store for Merchant Own Fleet.';
+		}
+		fieldErrors = errs;
+		if (Object.keys(errs).length > 0) {
+			toast.error(Object.values(errs)[0]);
+			void scrollToFirstError(errs, ['full_name', 'phone', 'email', 'merchant_id', 'nid_number', 'license_number', 'vehicle_number']);
 			return;
 		}
 
@@ -285,14 +295,38 @@
 					await goto(`/admin/riders/${res.data.driver.id}`);
 				}
 			} else {
-				toast.error(res.message || 'Failed to create rider');
+				const msg = res.message || 'Failed to create rider';
+				const mapped = mapApiErrorToField(msg, {
+					phone: /phone/i,
+					email: /email/i,
+					nid_number: /nid/i,
+					license_number: /license/i,
+					vehicle_number: /plate|vehicle.?number/i,
+					merchant_id: /merchant|store/i,
+					full_name: /name/i
+				});
+				if (mapped) {
+					fieldErrors = { [mapped.field]: mapped.message };
+					void scrollToFirstError(fieldErrors);
+				}
+				toast.error(msg);
 			}
 		} catch (err) {
-			if (err instanceof ApiError) {
-				toast.error(err.message);
-			} else {
-				toast.error('Failed to create rider');
+			const msg = err instanceof ApiError ? err.message : 'Failed to create rider';
+			const mapped = mapApiErrorToField(msg, {
+				phone: /phone/i,
+				email: /email/i,
+				nid_number: /nid/i,
+				license_number: /license/i,
+				vehicle_number: /plate|vehicle.?number/i,
+				merchant_id: /merchant|store/i,
+				full_name: /name/i
+			});
+			if (mapped) {
+				fieldErrors = { [mapped.field]: mapped.message };
+				void scrollToFirstError(fieldErrors);
 			}
+			toast.error(msg);
 		} finally {
 			submitting = false;
 		}
@@ -360,9 +394,10 @@
 			</div>
 
 			<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-				<label class="space-y-1.5 text-xs font-semibold">
+				<label class="space-y-1.5 text-xs font-semibold" data-field="full_name">
 					<span>Full Name <span class="text-destructive">*</span></span>
-					<Input bind:value={fullName} required placeholder="Rider full name" />
+					<Input bind:value={fullName} oninput={() => (fieldErrors = { ...fieldErrors, full_name: '' })} class={fieldErrorClass(Boolean(fieldErrors.full_name))} required placeholder="Rider full name" />
+					{#if fieldErrors.full_name}<p class="text-[11px] font-medium text-red-600">{fieldErrors.full_name}</p>{/if}
 				</label>
 				<label class="space-y-1.5 text-xs font-semibold">
 					<span>Country</span>
@@ -376,13 +411,15 @@
 						{/each}
 					</select>
 				</label>
-				<label class="space-y-1.5 text-xs font-semibold">
+				<label class="space-y-1.5 text-xs font-semibold" data-field="phone">
 					<span>Phone <span class="text-destructive">*</span></span>
-					<Input bind:value={phone} type="tel" required placeholder={phonePlaceholder} />
+					<Input bind:value={phone} oninput={() => (fieldErrors = { ...fieldErrors, phone: '' })} class={fieldErrorClass(Boolean(fieldErrors.phone))} type="tel" required placeholder={phonePlaceholder} />
+					{#if fieldErrors.phone}<p class="text-[11px] font-medium text-red-600">{fieldErrors.phone}</p>{/if}
 				</label>
-				<label class="space-y-1.5 text-xs font-semibold">
+				<label class="space-y-1.5 text-xs font-semibold" data-field="email">
 					<span>Email (optional)</span>
-					<Input bind:value={email} type="email" placeholder="rider@example.com" />
+					<Input bind:value={email} oninput={() => (fieldErrors = { ...fieldErrors, email: '' })} class={fieldErrorClass(Boolean(fieldErrors.email))} type="email" placeholder="rider@example.com" />
+					{#if fieldErrors.email}<p class="text-[11px] font-medium text-red-600">{fieldErrors.email}</p>{/if}
 				</label>
 				<label class="space-y-1.5 text-xs font-semibold">
 					<span>Password (leave blank to auto-generate)</span>

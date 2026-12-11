@@ -5,6 +5,7 @@
   import { formatNumber, formatPrice, i18n } from "$lib/i18n/index.svelte.js";
   import { vehicleLabel } from "../_lib/rider-format";
   import { country } from "$lib/stores/country.svelte";
+  import { RIDER_HERO_BANNER, riderAvatarUrl } from "$lib/utils/brand-media";
   import type { DriverProfile, EarningsSummary } from "../_lib/types";
 
   interface Props {
@@ -24,14 +25,33 @@
   const todayDeliveries = $derived(earnings?.today_deliveries ?? 0);
   const bn = $derived(i18n.isBangla);
   const zoneLabel = $derived(driverProfile?.zone_name || (driverProfile?.zone_id ? "Zone assigned" : null));
+  const avatarSrc = $derived(riderAvatarUrl(auth.user?.avatar_url, driverProfile?.id || name));
 </script>
 
 {#if !isOnline}
   <div class="rounded-2xl border border-slate-200/80 bg-white shadow-xs overflow-hidden">
-    <div class="bg-slate-50/60 px-5 pt-5 pb-4 flex items-center gap-4 border-b border-slate-100">
-      <div class="w-12 h-12 rounded-2xl bg-slate-200 flex items-center justify-center shrink-0">
-        <Bike class="w-6 h-6 text-slate-400" />
+    <div class="relative h-24 w-full overflow-hidden bg-slate-900">
+      <img
+        src={RIDER_HERO_BANNER}
+        alt="KAZI Rider Fleet"
+        class="w-full h-full object-cover opacity-85"
+      />
+      <div class="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/40 to-transparent"></div>
+      <div class="absolute bottom-2.5 left-4 right-4 flex items-center justify-between gap-2">
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/15 backdrop-blur-md text-white text-[10px] font-bold tracking-wide">
+          KAZI FLEET PARTNER
+        </span>
+        {#if zoneLabel}
+          <span class="text-[10px] font-bold text-emerald-300 truncate">{zoneLabel}</span>
+        {/if}
       </div>
+    </div>
+    <div class="bg-slate-50/60 px-5 pt-4 pb-4 flex items-center gap-4 border-b border-slate-100">
+      <img
+        src={avatarSrc}
+        alt={name}
+        class="w-12 h-12 rounded-2xl object-cover border-2 border-white shadow-sm shrink-0 bg-slate-200"
+      />
       <div class="min-w-0">
         <div class="flex items-center gap-2 flex-wrap">
           <span class="text-sm font-black text-slate-900 truncate">{name}</span>

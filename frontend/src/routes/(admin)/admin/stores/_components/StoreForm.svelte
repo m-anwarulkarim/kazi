@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { fieldErrorClass, scrollToFirstError, type FieldErrors } from "$lib/utils/form-errors";
   import EntityFormLayout from "$lib/components/shared/EntityFormLayout.svelte";
   import { Badge } from "$lib/components/ui/badge/index.js";
   import { Switch } from "$lib/components/ui/switch/index.js";
@@ -274,6 +275,7 @@
   });
 
   let activeCategoryVertical = $state<string>("food");
+  let fieldErrors = $state<FieldErrors>({});
 
   $effect(() => {
     if (!selectedVerticals.includes(activeCategoryVertical)) {
@@ -478,13 +480,16 @@
       }
       if (ownerPassword.trim()) {
         if (ownerPassword.trim().length < 6) {
-          toast.error("Merchant portal password must be at least 6 characters");
+          fieldErrors = { owner_password: "Merchant portal password must be at least 6 characters." };
+          toast.error(fieldErrors.owner_password);
+          void scrollToFirstError(fieldErrors);
           return;
         }
         payload.owner_password = ownerPassword.trim();
       }
     }
 
+    fieldErrors = {};
     await onSave(payload, trimmedName);
   }
 </script>
@@ -521,7 +526,7 @@
       </div>
 
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div class="space-y-1.5 sm:col-span-2">
+        <div class="space-y-1.5 sm:col-span-2" data-field="business_name">
           <label
             for="store-business-name"
             class="block text-xs font-bold text-slate-700 dark:text-slate-300"
@@ -533,9 +538,13 @@
             type="text"
             required
             bind:value={businessName}
+            oninput={() => (fieldErrors = { ...fieldErrors, business_name: "" })}
             placeholder="e.g. Fresh Market or Bistro"
-            class="w-full h-10 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white placeholder:text-slate-400 text-sm focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]"
+            class="w-full h-10 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white placeholder:text-slate-400 text-sm focus:outline-none focus:ring-2 focus:ring-[#5B4DFF] {fieldErrorClass(Boolean(fieldErrors.business_name))}"
           />
+          {#if fieldErrors.business_name}
+            <p class="text-xs font-medium text-red-600">{fieldErrors.business_name}</p>
+          {/if}
         </div>
 
         <div class="space-y-2 sm:col-span-2">

@@ -26,15 +26,21 @@
 
 	const productId = page.params.id;
 
+	let validCuisineIds = $state<Set<string>>(new Set());
+
 	onMount(async () => {
-		const [data, tagsRes] = await Promise.all([
+		const [data, tagsRes, cuisinesRes] = await Promise.all([
 			fetchMenu(),
 			api
 				.get<{ cuisine_ids: string[]; category_ids: string[] }>(
 					`/restaurants/my/products/${productId}/tags`
 				)
-				.catch(() => null)
+				.catch(() => null),
+			api.get<Array<{ id: string }>>('/restaurants/cuisines').catch(() => null)
 		]);
+		if (cuisinesRes?.success && Array.isArray(cuisinesRes.data)) {
+			validCuisineIds = new Set(cuisinesRes.data.map((c) => c.id));
+		}
 		if (data) {
 			categories = data.filter((c) => c.id !== UNCATEGORIZED_ID);
 			item = data.flatMap((c) => c.items).find((i) => i.id === productId) ?? null;
@@ -42,7 +48,11 @@
 			toast.error(t('p4_toast_78aca134'));
 		}
 		if (tagsRes?.data) {
-			initialCuisineIds = Array.isArray(tagsRes.data.cuisine_ids) ? tagsRes.data.cuisine_ids : [];
+			const rawCuisines = Array.isArray(tagsRes.data.cuisine_ids) ? tagsRes.data.cuisine_ids : [];
+			initialCuisineIds =
+				validCuisineIds.size > 0
+					? rawCuisines.filter((id) => validCuisineIds.has(id))
+					: rawCuisines;
 			initialCategoryIds = Array.isArray(tagsRes.data.category_ids) ? tagsRes.data.category_ids : [];
 		}
 		loading = false;
@@ -54,8 +64,12 @@
 			const res = await api.put(`/restaurants/my/products/${productId}`, payload);
 			if (res.success) {
 				if (tags) {
+					const cleanCuisineIds =
+						validCuisineIds.size > 0
+							? tags.cuisineIds.filter((id) => validCuisineIds.has(id))
+							: tags.cuisineIds;
 					const calls: Promise<unknown>[] = [
-						api.put(`/restaurants/my/products/${productId}/cuisines`, { cuisine_ids: tags.cuisineIds })
+						api.put(`/restaurants/my/products/${productId}/cuisines`, { cuisine_ids: cleanCuisineIds })
 					];
 					if (tags.categoryIds.length > 0) {
 						calls.push(

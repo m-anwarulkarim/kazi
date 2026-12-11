@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { t } from '$lib/i18n/index.svelte.js';
-  import { PLACEHOLDER_IMG } from "$lib/utils/placeholder";
+  import { merchantBannerUrl } from "$lib/utils/brand-media";
   import { getDeliveryEstimate } from "$lib/utils/delivery-eta";
   import { userLocation } from "$lib/stores/location.svelte";
   import { i18n, formatNumber } from "$lib/i18n/index.svelte.js";
@@ -64,9 +64,11 @@
         >
           <div class="relative h-40 sm:h-44 w-full overflow-hidden bg-slate-100 dark:bg-[#04110D]">
             <img
-              src={rest.banner_url ||
-                rest.cover_image_url ||
-                PLACEHOLDER_IMG}
+              src={merchantBannerUrl(
+                rest.banner_url || rest.cover_image_url,
+                rest.business_type,
+                rest.slug || rest.business_name
+              )}
               alt={rest.business_name}
               loading="lazy"
               class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"

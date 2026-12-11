@@ -8,6 +8,7 @@
 	import { country } from '$lib/stores/country.svelte';
 	import { formatDistanceLabel } from '$lib/utils/delivery-eta';
 	import { mediaUrl } from '$lib/utils/media-url';
+	import { merchantBannerUrl, merchantLogoUrl } from '$lib/utils/brand-media';
 	import { i18n, formatPrice, t } from '$lib/i18n/index.svelte.js';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
@@ -858,8 +859,8 @@
 			{:else}
 			<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
 				{#each filteredStores.slice(0, 9) as st}
-					{@const coverUrl = mediaUrl(st.cover_image_url || st.banner_url || st.logo_url)}
-					{@const logoSrc = mediaUrl(st.logo_url)}
+					{@const coverUrl = merchantBannerUrl(st.cover_image_url || st.banner_url, st.business_type || vertical, st.slug || st.business_name || st.name)}
+					{@const logoSrc = merchantLogoUrl(st.logo_url, st.business_type || vertical, st.slug || st.business_name || st.name)}
 					{@const coverKey = `store-cover-${st.id}`}
 					{@const logoKey = `store-logo-${st.id}`}
 					{@const hasCover = Boolean(coverUrl) && !brokenImages[coverKey]}

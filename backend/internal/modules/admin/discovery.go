@@ -234,7 +234,12 @@ func (h *AdminHandler) GetAdminProductCuisines(w http.ResponseWriter, r *http.Re
 	}
 	var ids []uuid.UUID
 	_ = h.service.GetDB().WithContext(r.Context()).
-		Raw("SELECT cuisine_id FROM product_cuisines WHERE product_id = ?", pid).
+		Raw(`
+			SELECT pc.cuisine_id
+			FROM product_cuisines pc
+			JOIN merchant_categories mc ON mc.id = pc.cuisine_id
+			WHERE pc.product_id = ?
+			  AND COALESCE(mc.taxonomy_type, 'category') = 'cuisine'`, pid).
 		Scan(&ids).Error
 	if ids == nil {
 		ids = []uuid.UUID{}
@@ -273,7 +278,7 @@ func (h *AdminHandler) UpdateAdminProductCuisines(w http.ResponseWriter, r *http
 			`SELECT COUNT(*) FROM merchant_categories WHERE id IN ? AND COALESCE(taxonomy_type, 'category') = 'cuisine'`,
 			validIDs,
 		).Scan(&cuisineCount).Error; err != nil || int(cuisineCount) != len(validIDs) {
-			response.Error(w, http.StatusBadRequest, "One or more selected IDs are not valid cuisines (product categories cannot be assigned as cuisines)")
+			response.Error(w, http.StatusBadRequest, "One or more selected Cuisines are invalid. Please choose only Food Cuisines (not Product Categories).", map[string]interface{}{"field": "cuisines"})
 			return
 		}
 	}

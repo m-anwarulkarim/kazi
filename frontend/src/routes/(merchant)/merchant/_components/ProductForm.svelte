@@ -12,6 +12,7 @@
 	import BrandPicker from '$lib/components/shared/BrandPicker.svelte';
 	import AiCatalogAssistButton from '$lib/components/shared/AiCatalogAssistButton.svelte';
 	import { formatCurrency } from '$lib/utils/formatters';
+	import { scrollToFirstError, type FieldErrors } from '$lib/utils/form-errors';
 	import { toast } from 'svelte-sonner';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import CountrySelect from '$lib/components/shared/country-select.svelte';
@@ -449,6 +450,7 @@
 	let offerPercentInput = $state<string>('');
 	let costPriceInput = $state<string>('');
 	let showModifierValidation = $state(false);
+	let fieldErrors = $state<FieldErrors>({});
 
 	$effect(() => {
 		if (form.cost_price !== undefined && form.cost_price !== '' && costPriceInput === '') {
@@ -526,12 +528,15 @@
 	function submit(e: Event) {
 		e.preventDefault();
 		showModifierValidation = true;
+		fieldErrors = {};
 		const hasInvalidModifier = modifierGroups.some(
 			(g) => !g.name.trim() || g.options.some((o) => !o.name.trim())
 		);
 		if (hasInvalidModifier) {
 			currentStep = 3;
-			toast.error('Please fill in all highlighted Modifier Group & Option names');
+			fieldErrors = { modifier_groups: 'Please fill in all Modifier Group & Option names.' };
+			toast.error(fieldErrors.modifier_groups);
+			void scrollToFirstError(fieldErrors);
 			return;
 		}
 		if (merchantLossPerItem > 0) {

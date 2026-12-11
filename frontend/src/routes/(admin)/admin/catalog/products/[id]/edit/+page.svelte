@@ -13,6 +13,7 @@
 	import AiCatalogAssistButton from '$lib/components/shared/AiCatalogAssistButton.svelte';
 	import ProductPricingSection from '$lib/components/shared/ProductPricingSection.svelte';
 	import { formatCurrency } from '$lib/utils/formatters';
+	import { fieldErrorClass, mapApiErrorToField, scrollToFirstError, type FieldErrors } from '$lib/utils/form-errors';
 	import { getProductFormSchema } from '$lib/config/vertical-form-schemas';
 	import { mediaUrl } from '$lib/utils/media-url';
 	import { buildTree, pathLabels } from '$lib/utils/category-tree';
@@ -178,6 +179,7 @@
 	let shortName = $state('');
 	let spiceLevel = $state('');
 	let showValidation = $state(false);
+	let fieldErrors = $state<FieldErrors>({});
 	let aiDescription = $state('');
 	let unit = $state('');
 	let unitValue = $state<number>(0);
@@ -365,7 +367,11 @@
 				if (uRes.success && Array.isArray(uRes.data)) unitGroups = uRes.data;
 			}).catch(() => {});
 			if (prodCuiRes.success && Array.isArray(prodCuiRes.data?.cuisine_ids)) {
-				selectedCuisineIds = prodCuiRes.data.cuisine_ids;
+				const validCuisineSet = new Set(allCuisines.map((c) => c.id));
+				selectedCuisineIds =
+					validCuisineSet.size > 0
+						? prodCuiRes.data.cuisine_ids.filter((id) => validCuisineSet.has(id))
+						: prodCuiRes.data.cuisine_ids;
 			}
 
 			if (prodRes.success && prodRes.data) {
@@ -528,23 +534,26 @@
 	async function handleSave(e: Event) {
 		e.preventDefault();
 		showValidation = true;
+		const errs: FieldErrors = {};
 		if (!name.trim()) {
-			toast.error('Product name is required');
-			return;
+			errs.name = 'Product name is required.';
 		}
 		if (!merchantId) {
-			toast.error('Select a merchant');
-			return;
+			errs.merchant_id = 'Please select a restaurant or store.';
 		}
 		if (Number(basePrice) < 0) {
-			toast.error('Base price cannot be negative');
-			return;
+			errs.base_price = 'Base price cannot be negative.';
 		}
 		const hasInvalidModifier = modifierGroups.some(
 			(g) => !g.name.trim() || g.options.some((o) => !o.name.trim())
 		);
 		if (hasInvalidModifier) {
-			toast.error('Please fill in all highlighted Modifier Group & Option names');
+			errs.modifier_groups = 'Please fill in all Modifier Group and Option names before saving.';
+		}
+		fieldErrors = errs;
+		if (Object.keys(errs).length > 0) {
+			toast.error(Object.values(errs)[0]);
+			void scrollToFirstError(errs, ['name', 'merchant_id', 'base_price', 'modifier_groups', 'cuisines']);
 			return;
 		}
 		if (Number(costPrice) > 0 && Number(basePrice) < Number(costPrice)) {
@@ -662,19 +671,63 @@
 					}))
 			};
 
-			const [saveRes] = await Promise.all([
-				api.put(`/admin/catalog/products/${productId}`, payload),
-				api.put(`/admin/catalog/products/${productId}/cuisines`, { cuisine_ids: selectedCuisineIds })
-			]);
-
-			if (saveRes.success) {
-				toast.success('Product updated successfully');
-				goto('/admin/catalog/products');
-			} else {
-				toast.error(saveRes.message || 'Update failed');
+			const saveRes = await api.put(`/admin/catalog/products/${productId}`, payload);
+			if (!saveRes.success) {
+				const msg = saveRes.message || saveRes.error || 'Update failed';
+				const mapped = mapApiErrorToField(msg, {
+					name: /name/i,
+					merchant_id: /merchant|store/i,
+					base_price: /price/i,
+					cuisines: /cuisine/i
+				});
+				if (mapped) {
+					fieldErrors = { [mapped.field]: mapped.message };
+					void scrollToFirstError(fieldErrors);
+				}
+				toast.error(msg);
+				return;
 			}
+
+			// Intersect against loaded valid cuisines so stale non-cuisine IDs are never submitted.
+			const validCuisineSet = new Set(allCuisines.map((c) => c.id));
+			const cleanCuisineIds =
+				validCuisineSet.size > 0
+					? selectedCuisineIds.filter((id) => validCuisineSet.has(id))
+					: [];
+			try {
+				const cuiRes = await api.put(`/admin/catalog/products/${productId}/cuisines`, {
+					cuisine_ids: cleanCuisineIds
+				});
+				if (!cuiRes.success) {
+					const cMsg = cuiRes.message || cuiRes.error || 'Selected cuisines could not be saved.';
+					fieldErrors = { cuisines: cMsg };
+					toast.error(cMsg);
+					void scrollToFirstError(fieldErrors);
+					return;
+				}
+			} catch (cErr: any) {
+				const cMsg = cErr?.message || 'Selected cuisines are invalid.';
+				fieldErrors = { cuisines: cMsg };
+				toast.error(cMsg);
+				void scrollToFirstError(fieldErrors);
+				return;
+			}
+
+			toast.success('Product updated successfully');
+			goto('/admin/catalog/products');
 		} catch (err: any) {
-			toast.error(err?.message || 'Save failed');
+			const msg = err?.message || 'Save failed';
+			const mapped = mapApiErrorToField(msg, {
+				name: /name/i,
+				merchant_id: /merchant|store/i,
+				base_price: /price/i,
+				cuisines: /cuisine/i
+			});
+			if (mapped) {
+				fieldErrors = { [mapped.field]: mapped.message };
+				void scrollToFirstError(fieldErrors);
+			}
+			toast.error(msg);
 		} finally {
 			saving = false;
 		}
@@ -732,7 +785,7 @@
 						<CardTitle class="text-sm font-bold">Basic Details</CardTitle>
 					</CardHeader>
 					<CardContent class="space-y-3.5">
-						<div>
+						<div data-field="name">
 							<div class="mb-1.5 flex flex-wrap items-center justify-between gap-2">
 								<label class="text-xs font-medium text-slate-700 dark:text-slate-300" for="p-name">
 									Product Name *
@@ -764,7 +817,10 @@
 									}}
 								/>
 							</div>
-							<Input id="p-name" bind:value={name} required />
+							<Input id="p-name" bind:value={name} class={fieldErrorClass(Boolean(fieldErrors.name))} oninput={() => (fieldErrors = { ...fieldErrors, name: '' })} required />
+							{#if fieldErrors.name}
+								<p class="mt-1 text-xs font-medium text-red-600">{fieldErrors.name}</p>
+							{/if}
 						</div>
 
 						<div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -1256,14 +1312,20 @@
 						</div>
 
 						{#if allCuisines.length > 0}
-							<div>
-								<p class="mb-1.5 text-[11px] font-semibold text-slate-500 uppercase">Cuisines / Global Categories</p>
+							<div data-field="cuisines" class="rounded-xl p-2 -mx-2 transition {fieldErrors.cuisines ? 'border border-red-500 bg-red-50/60 ring-2 ring-red-500/20' : ''}">
+								<p class="mb-1.5 text-[11px] font-semibold text-slate-500 uppercase">Cuisines</p>
+								{#if fieldErrors.cuisines}
+									<p class="mb-2 text-xs font-medium text-red-600">{fieldErrors.cuisines}</p>
+								{/if}
 								<div class="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto">
 									{#each allCuisines as cui (cui.id)}
 										{@const active = selectedCuisineIds.includes(cui.id)}
 										<button
 											type="button"
-											onclick={() => (selectedCuisineIds = toggleTag(selectedCuisineIds, cui.id))}
+											onclick={() => {
+												selectedCuisineIds = toggleTag(selectedCuisineIds, cui.id);
+												fieldErrors = { ...fieldErrors, cuisines: '' };
+											}}
 											class="rounded-lg border px-2 py-1 text-[11px] font-semibold transition {active
 												? 'border-primary bg-primary text-primary-foreground'
 												: 'border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300'}"

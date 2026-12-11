@@ -934,7 +934,12 @@ func (h *RestaurantHandler) GetMyProductTags(w http.ResponseWriter, r *http.Requ
 	}
 
 	var cuisineIDs []uuid.UUID
-	_ = db.WithContext(r.Context()).Raw("SELECT cuisine_id FROM product_cuisines WHERE product_id = ?", pid).Scan(&cuisineIDs).Error
+	_ = db.WithContext(r.Context()).Raw(`
+		SELECT pc.cuisine_id
+		FROM product_cuisines pc
+		JOIN merchant_categories mc ON mc.id = pc.cuisine_id
+		WHERE pc.product_id = ?
+		  AND COALESCE(mc.taxonomy_type, 'category') = 'cuisine'`, pid).Scan(&cuisineIDs).Error
 	if cuisineIDs == nil {
 		cuisineIDs = []uuid.UUID{}
 	}
@@ -1005,7 +1010,7 @@ func (h *RestaurantHandler) UpdateProductCuisines(w http.ResponseWriter, r *http
 			`SELECT COUNT(*) FROM merchant_categories WHERE id IN ? AND COALESCE(taxonomy_type, 'category') = 'cuisine' AND COALESCE(is_active, true) = true`,
 			validIDs,
 		).Scan(&cuisineCount).Error; err != nil || int(cuisineCount) != len(validIDs) {
-			response.Error(w, http.StatusBadRequest, "One or more selected IDs are not valid cuisines")
+			response.Error(w, http.StatusBadRequest, "One or more selected IDs are not valid cuisines. Please choose only Food Cuisines.", map[string]interface{}{"field": "cuisines"})
 			return
 		}
 	}

@@ -21,6 +21,7 @@
 	import FoodAttributesSection from '$lib/components/shared/FoodAttributesSection.svelte';
 	import ProductPricingSection from '$lib/components/shared/ProductPricingSection.svelte';
 	import { formatCurrency } from '$lib/utils/formatters';
+	import { fieldErrorClass, mapApiErrorToField, scrollToFirstError, type FieldErrors } from '$lib/utils/form-errors';
 	import { getProductFormSchema } from '$lib/config/vertical-form-schemas';
 	import { resolveLocalized } from '$lib/utils/localized-field';
 	import {
@@ -118,6 +119,7 @@
 	let modifierGroups = $state<ModifierGroup[]>([]);
 	let skuVariants = $state<SkuVariantRow[]>([]);
 	let showValidation = $state(false);
+	let fieldErrors = $state<FieldErrors>({});
 
 	let selectedStoreSchema = $derived.by(() => {
 		const store = stores.find((s) => s.id === merchantId);
@@ -199,23 +201,26 @@
 	async function handleSubmit(e: Event) {
 		e.preventDefault();
 		showValidation = true;
+		const errs: FieldErrors = {};
 		if (!name.trim()) {
-			toast.error(t('p4_toast_d064b413'));
-			return;
+			errs.name = 'Product name is required.';
 		}
 		if (!merchantId) {
-			toast.error(t('p4_toast_66609f64'));
-			return;
+			errs.merchant_id = 'Please select a restaurant or store.';
 		}
 		if (Number(basePrice) < 0) {
-			toast.error('Price cannot be negative');
-			return;
+			errs.base_price = 'Price cannot be negative.';
 		}
 		const hasInvalidModifier = modifierGroups.some(
 			(g) => !g.name.trim() || g.options.some((o) => !o.name.trim())
 		);
 		if (hasInvalidModifier) {
-			toast.error('Please fill in all highlighted Modifier Group & Option names');
+			errs.modifier_groups = 'Please fill in all Modifier Group and Option names.';
+		}
+		fieldErrors = errs;
+		if (Object.keys(errs).length > 0) {
+			toast.error(Object.values(errs)[0]);
+			void scrollToFirstError(errs, ['name', 'merchant_id', 'base_price', 'modifier_groups', 'cuisines']);
 			return;
 		}
 		if (Number(costPrice) > 0 && Number(basePrice) < Number(costPrice)) {
@@ -311,10 +316,32 @@
 				toast.success(t('p4_toast_895c49b5'));
 				goto('/admin/catalog/products');
 			} else {
-				toast.error(res.error || 'Failed to save product');
+				const msg = res.error || res.message || 'Failed to save product';
+				const mapped = mapApiErrorToField(msg, {
+					name: /name/i,
+					merchant_id: /merchant|store/i,
+					base_price: /price/i,
+					cuisines: /cuisine/i
+				});
+				if (mapped) {
+					fieldErrors = { [mapped.field]: mapped.message };
+					void scrollToFirstError(fieldErrors);
+				}
+				toast.error(msg);
 			}
-		} catch (err) {
-			toast.error(t('p4_toast_76fee99d'));
+		} catch (err: any) {
+			const msg = err?.message || t('p4_toast_76fee99d');
+			const mapped = mapApiErrorToField(msg, {
+				name: /name/i,
+				merchant_id: /merchant|store/i,
+				base_price: /price/i,
+				cuisines: /cuisine/i
+			});
+			if (mapped) {
+				fieldErrors = { [mapped.field]: mapped.message };
+				void scrollToFirstError(fieldErrors);
+			}
+			toast.error(msg);
 		} finally {
 			saving = false;
 		}
@@ -367,7 +394,7 @@
 					</CardTitle>
 				</CardHeader>
 				<CardContent class="p-5 sm:p-6 space-y-4">
-					<div>
+					<div data-field="name">
 						<div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
 							<label for="product-name" class="text-xs font-bold text-slate-700">
 								Product Name *
@@ -397,27 +424,35 @@
 						<Input
 							id="product-name"
 							bind:value={name}
+							oninput={() => (fieldErrors = { ...fieldErrors, name: '' })}
 							placeholder="e.g. Basmati Mutton Kacchi Biryani"
-							class="h-10 rounded-xl bg-slate-50 border-slate-200 text-xs font-semibold focus-visible:ring-[#5B4DFF]"
+							class="h-10 rounded-xl bg-slate-50 border-slate-200 text-xs font-semibold focus-visible:ring-[#5B4DFF] {fieldErrorClass(Boolean(fieldErrors.name))}"
 							required
 						/>
+						{#if fieldErrors.name}
+							<p class="mt-1 text-xs font-medium text-red-600">{fieldErrors.name}</p>
+						{/if}
 					</div>
 
 					<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-						<div class="min-w-0">
+						<div class="min-w-0" data-field="merchant_id">
 							<label for="restaurant-select" class="text-xs font-bold text-slate-700 block mb-1.5">
 								Restaurant / Store *
 							</label>
 							<select
 								id="restaurant-select"
 								bind:value={merchantId}
-								class="w-full h-10 px-3 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-800 focus:ring-2 focus:ring-[#5B4DFF] focus:outline-none"
+								onchange={() => (fieldErrors = { ...fieldErrors, merchant_id: '' })}
+								class="w-full h-10 px-3 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-800 focus:ring-2 focus:ring-[#5B4DFF] focus:outline-none {fieldErrorClass(Boolean(fieldErrors.merchant_id))}"
 								required
 							>
 								{#each stores as store}
 									<option value={store.id}>{store.business_name}</option>
 								{/each}
 							</select>
+							{#if fieldErrors.merchant_id}
+								<p class="mt-1 text-xs font-medium text-red-600">{fieldErrors.merchant_id}</p>
+							{/if}
 							<p class="mt-1.5 text-[11px] text-slate-500">
 								Need a store-independent item?
 								<a
