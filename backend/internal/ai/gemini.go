@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	"google.golang.org/genai"
 )
@@ -147,7 +148,14 @@ func (g *GeminiProvider) ChatWithTools(ctx context.Context, req ToolChatRequest)
 				if args == nil {
 					args = map[string]any{}
 				}
-				parts = append(parts, genai.NewPartFromFunctionCall(tc.Name, args))
+				part := genai.NewPartFromFunctionCall(tc.Name, args)
+				if tc.ID != "" && part.FunctionCall != nil {
+					part.FunctionCall.ID = tc.ID
+				}
+				if len(tc.ThoughtSignature) > 0 {
+					part.ThoughtSignature = tc.ThoughtSignature
+				}
+				parts = append(parts, part)
 			}
 			if len(parts) > 0 {
 				contents = append(contents, &genai.Content{Role: genai.RoleModel, Parts: parts})
@@ -157,10 +165,16 @@ func (g *GeminiProvider) ChatWithTools(ctx context.Context, req ToolChatRequest)
 			if res == nil {
 				res = map[string]any{}
 			}
-			contents = append(contents, &genai.Content{
-				Role:  genai.RoleUser,
-				Parts: []*genai.Part{genai.NewPartFromFunctionResponse(turn.ToolName, res)},
-			})
+			frPart := genai.NewPartFromFunctionResponse(turn.ToolName, res)
+			// Merge consecutive tool responses into a single RoleUser content for parallel function calls
+			if n := len(contents); n > 0 && contents[n-1].Role == genai.RoleUser && len(contents[n-1].Parts) > 0 && contents[n-1].Parts[0].FunctionResponse != nil {
+				contents[n-1].Parts = append(contents[n-1].Parts, frPart)
+			} else {
+				contents = append(contents, &genai.Content{
+					Role:  genai.RoleUser,
+					Parts: []*genai.Part{frPart},
+				})
+			}
 		default:
 			if turn.Text != "" {
 				contents = append(contents, genai.NewContentFromText(turn.Text, genai.RoleUser))
@@ -226,8 +240,7 @@ func (g *GeminiProvider) ChatWithTools(ctx context.Context, req ToolChatRequest)
 	}
 
 	out := &ToolChatResponse{
-		Content: resp.Text(),
-		Model:   g.model,
+		Model: g.model,
 	}
 	if resp.UsageMetadata != nil {
 		out.TokensUsed = TokenUsage{
@@ -236,18 +249,32 @@ func (g *GeminiProvider) ChatWithTools(ctx context.Context, req ToolChatRequest)
 			TotalTokens:      int(resp.UsageMetadata.TotalTokenCount),
 		}
 	}
-	for _, fc := range resp.FunctionCalls() {
-		if fc == nil || fc.Name == "" {
-			continue
+	if len(resp.Candidates) > 0 && resp.Candidates[0] != nil && resp.Candidates[0].Content != nil {
+		var textParts []string
+		for _, part := range resp.Candidates[0].Content.Parts {
+			if part == nil {
+				continue
+			}
+			if part.FunctionCall != nil && part.FunctionCall.Name != "" {
+				args := part.FunctionCall.Args
+				if args == nil {
+					args = map[string]any{}
+				}
+				out.ToolCalls = append(out.ToolCalls, ToolCall{
+					ID:               part.FunctionCall.ID,
+					Name:             part.FunctionCall.Name,
+					Args:             args,
+					ThoughtSignature: part.ThoughtSignature,
+				})
+			} else if !part.Thought && part.Text != "" {
+				textParts = append(textParts, part.Text)
+			}
 		}
-		args := fc.Args
-		if args == nil {
-			args = map[string]any{}
+		if len(textParts) > 0 {
+			out.Content = strings.Join(textParts, "")
 		}
-		out.ToolCalls = append(out.ToolCalls, ToolCall{
-			Name: fc.Name,
-			Args: args,
-		})
+	} else {
+		out.Content = resp.Text()
 	}
 	return out, nil
 }

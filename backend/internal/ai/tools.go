@@ -17,8 +17,10 @@ type ToolParam struct {
 
 // ToolCall represents a tool invocation requested by the LLM.
 type ToolCall struct {
-	Name string         `json:"name"`
-	Args map[string]any `json:"args"`
+	ID               string         `json:"id,omitempty"`
+	Name             string         `json:"name"`
+	Args             map[string]any `json:"args"`
+	ThoughtSignature []byte         `json:"thought_signature,omitempty"`
 }
 
 // ToolResult holds the output of a tool execution.
