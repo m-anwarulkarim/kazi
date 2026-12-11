@@ -316,8 +316,11 @@ func (h *Hub) parseToken(tokenStr string) (uuid.UUID, string, error) {
 		return uuid.Nil, "", errors.New("missing token")
 	}
 	token, err := jwt.Parse(tokenStr, func(t *jwt.Token) (interface{}, error) {
+		if _, ok := t.Method.(*jwt.SigningMethodHMAC); !ok {
+			return nil, jwt.ErrTokenSignatureInvalid
+		}
 		return []byte(h.jwtSecret), nil
-	})
+	}, jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}))
 	if err != nil || !token.Valid {
 		return uuid.Nil, "", errors.New("invalid token")
 	}

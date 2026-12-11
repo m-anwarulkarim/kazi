@@ -79,7 +79,12 @@ export const handle: Handle = async ({ event, resolve }) => {
 
 	const response = await resolve(event);
 	response.headers.set('X-Content-Type-Options', 'nosniff');
+	response.headers.set('X-Frame-Options', 'DENY');
 	response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+	response.headers.set('Permissions-Policy', 'camera=(self), microphone=(self), geolocation=(self)');
+	if (event.url.protocol === 'https:') {
+		response.headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+	}
 	const contentType = response.headers.get('content-type') || '';
 	if (contentType.includes('text/html')) {
 		response.headers.set('Cache-Control', 'no-cache, no-store, must-revalidate');
@@ -90,6 +95,6 @@ export const handle: Handle = async ({ event, resolve }) => {
 export const handleError: HandleServerError = async ({ error, event }) => {
 	console.error('SSR Server Error on', event?.url?.pathname, ':', error);
 	return {
-		message: (error as Error)?.message || 'Internal Error'
+		message: 'Internal Server Error'
 	};
 };

@@ -40,8 +40,11 @@ func RequireAuth(jwtSecret string, rdb *redis.Client) func(http.Handler) http.Ha
 
 			claims := &JWTClaims{}
 			token, err := jwt.ParseWithClaims(tokenString, claims, func(t *jwt.Token) (interface{}, error) {
+				if _, ok := t.Method.(*jwt.SigningMethodHMAC); !ok {
+					return nil, jwt.ErrTokenSignatureInvalid
+				}
 				return []byte(jwtSecret), nil
-			})
+			}, jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}))
 
 			if err != nil || !token.Valid {
 				response.Error(w, http.StatusUnauthorized, "Unauthorized: Invalid or expired token")
@@ -56,7 +59,11 @@ func RequireAuth(jwtSecret string, rdb *redis.Client) func(http.Handler) http.Ha
 
 			if rdb != nil {
 				cctx, cancel := context.WithTimeout(r.Context(), 1*time.Second)
-				revoked, blocked := tokenState(cctx, rdb, tokenString, userID.String())
+				var iat int64
+				if claims.IssuedAt != nil {
+					iat = claims.IssuedAt.Unix()
+				}
+				revoked, blocked := tokenState(cctx, rdb, tokenString, userID.String(), iat)
 				cancel()
 				if revoked {
 					response.Error(w, http.StatusUnauthorized, "Session token has been revoked")
@@ -87,14 +94,21 @@ func OptionalAuth(jwtSecret string, rdb *redis.Client) func(http.Handler) http.H
 				tokenString := strings.TrimPrefix(authHeader, "Bearer ")
 				claims := &JWTClaims{}
 				token, err := jwt.ParseWithClaims(tokenString, claims, func(t *jwt.Token) (interface{}, error) {
+					if _, ok := t.Method.(*jwt.SigningMethodHMAC); !ok {
+						return nil, jwt.ErrTokenSignatureInvalid
+					}
 					return []byte(jwtSecret), nil
-				})
+				}, jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}))
 				if err == nil && token.Valid {
 					if userID, err := uuid.Parse(claims.UserID); err == nil {
 						rejected := false
 						if rdb != nil {
 							cctx, cancel := context.WithTimeout(r.Context(), 500*time.Millisecond)
-							revoked, blocked := tokenState(cctx, rdb, tokenString, userID.String())
+							var iat int64
+							if claims.IssuedAt != nil {
+								iat = claims.IssuedAt.Unix()
+							}
+							revoked, blocked := tokenState(cctx, rdb, tokenString, userID.String(), iat)
 							cancel()
 							rejected = revoked || blocked
 						}

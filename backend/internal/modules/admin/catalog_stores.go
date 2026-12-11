@@ -715,17 +715,22 @@ func (r *adminRepo) buildAdminStoreItems(ctx context.Context, rows []adminStoreS
 	type svcRow struct {
 		MerchantID uuid.UUID `gorm:"column:merchant_id"`
 		Slug       string    `gorm:"column:slug"`
+		IsPrimary  bool      `gorm:"column:is_primary"`
 	}
 	var svcRows []svcRow
 	_ = r.db.WithContext(ctx).Table("merchant_services ms").
-		Select("ms.merchant_id, s.slug").
+		Select("ms.merchant_id, s.slug, COALESCE(ms.is_primary, false) AS is_primary").
 		Joins("JOIN services s ON s.id = ms.service_id").
 		Where("ms.merchant_id IN ?", merchantIDs).
 		Scan(&svcRows).Error
 
 	servicesByMerchant := make(map[uuid.UUID][]string, len(rows))
+	primaryServicesByMerchant := make(map[uuid.UUID][]string, len(rows))
 	for _, sv := range svcRows {
 		servicesByMerchant[sv.MerchantID] = append(servicesByMerchant[sv.MerchantID], sv.Slug)
+		if sv.IsPrimary {
+			primaryServicesByMerchant[sv.MerchantID] = append(primaryServicesByMerchant[sv.MerchantID], sv.Slug)
+		}
 	}
 
 	for _, row := range rows {
@@ -744,6 +749,7 @@ func (r *adminRepo) buildAdminStoreItems(ctx context.Context, rows []adminStoreS
 		if svcSlugs == nil {
 			svcSlugs = []string{}
 		}
+		primarySlugs := primaryServicesByMerchant[row.ID]
 		if row.BusinessType != nil && *row.BusinessType != "" {
 			found := false
 			for _, s := range svcSlugs {
@@ -755,6 +761,12 @@ func (r *adminRepo) buildAdminStoreItems(ctx context.Context, rows []adminStoreS
 			if !found {
 				svcSlugs = append([]string{*row.BusinessType}, svcSlugs...)
 			}
+			if len(primarySlugs) == 0 {
+				primarySlugs = []string{*row.BusinessType}
+			}
+		}
+		if primarySlugs == nil {
+			primarySlugs = []string{}
 		}
 		bm := []string(row.BusinessModels)
 		if len(bm) == 0 {
@@ -817,6 +829,7 @@ func (r *adminRepo) buildAdminStoreItems(ctx context.Context, rows []adminStoreS
 			CompletedOrders:   row.CompletedOrders,
 			GlobalCategoryIDs: gCats,
 			ServiceSlugs:      svcSlugs,
+			PrimaryServiceIDs: primarySlugs,
 			DrugLicenseNumber: row.DrugLicenseNumber,
 			BusinessModels:    bm,
 			Landmark:          row.Landmark,
@@ -857,9 +870,9 @@ func (r *adminRepo) resolveServiceIDsBySlug(ctx context.Context, tx *gorm.DB, sl
 }
 
 // syncMerchantServices replaces merchantID's merchant_services rows with the given slugs,
-// marking primarySlug (the store's single business_type) as is_primary when present among them.
+// marking every slug in primarySlugs (or primarySlug fallback) as is_primary = true.
 // Unknown slugs are silently skipped (see resolveServiceIDsBySlug).
-func (r *adminRepo) syncMerchantServices(ctx context.Context, tx *gorm.DB, merchantID uuid.UUID, slugs []string, primarySlug string, replace bool) error {
+func (r *adminRepo) syncMerchantServices(ctx context.Context, tx *gorm.DB, merchantID uuid.UUID, slugs []string, primarySlug string, primarySlugs []string, replace bool) error {
 	if replace {
 		if err := tx.WithContext(ctx).Exec("DELETE FROM merchant_services WHERE merchant_id = ?", merchantID).Error; err != nil {
 			return err
@@ -869,12 +882,22 @@ func (r *adminRepo) syncMerchantServices(ctx context.Context, tx *gorm.DB, merch
 	if err != nil {
 		return err
 	}
+	primarySet := make(map[string]bool, len(primarySlugs)+1)
+	for _, ps := range primarySlugs {
+		if clean := strings.TrimSpace(ps); clean != "" {
+			primarySet[clean] = true
+		}
+	}
+	if len(primarySet) == 0 && strings.TrimSpace(primarySlug) != "" {
+		primarySet[strings.TrimSpace(primarySlug)] = true
+	}
 	for _, slug := range slugs {
-		svcID, ok := idBySlug[strings.TrimSpace(slug)]
+		cleanSlug := strings.TrimSpace(slug)
+		svcID, ok := idBySlug[cleanSlug]
 		if !ok {
 			continue
 		}
-		isPrimary := strings.TrimSpace(slug) == strings.TrimSpace(primarySlug)
+		isPrimary := primarySet[cleanSlug]
 		if err := tx.WithContext(ctx).Exec(`
 			INSERT INTO merchant_services (merchant_id, service_id, is_primary)
 			VALUES (?, ?, ?)
@@ -1293,7 +1316,7 @@ func (r *adminRepo) CreateStore(ctx context.Context, ownerID uuid.UUID, req *Adm
 		}
 
 		if len(req.ServiceSlugs) > 0 {
-			if err := r.syncMerchantServices(ctx, tx, newID, req.ServiceSlugs, businessType, false); err != nil {
+			if err := r.syncMerchantServices(ctx, tx, newID, req.ServiceSlugs, businessType, req.PrimaryServiceIDs, false); err != nil {
 				return err
 			}
 		}
@@ -1451,7 +1474,7 @@ func (r *adminRepo) UpdateStore(ctx context.Context, id uuid.UUID, req *AdminSto
 		}
 
 		if req.ServiceSlugs != nil {
-			if err := r.syncMerchantServices(ctx, tx, id, req.ServiceSlugs, businessType, true); err != nil {
+			if err := r.syncMerchantServices(ctx, tx, id, req.ServiceSlugs, businessType, req.PrimaryServiceIDs, true); err != nil {
 				return err
 			}
 		}

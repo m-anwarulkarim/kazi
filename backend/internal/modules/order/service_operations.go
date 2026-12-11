@@ -14,6 +14,7 @@ import (
 	"github.com/kazi/delivery-platform/internal/models"
 	"github.com/kazi/delivery-platform/internal/shared/security"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 func (s *orderService) CreateReview(ctx context.Context, customerID uuid.UUID, req *CreateReviewRequest) (*models.Review, error) {
@@ -362,22 +363,74 @@ func (s *orderService) adjustTrackedStockForOrder(ctx context.Context, merchantI
 }
 
 func (s *orderService) AddTip(ctx context.Context, orderID, userID uuid.UUID, tipAmount float64) (*models.Order, error) {
-	orderRecord, err := s.repo.FindByID(ctx, orderID)
-	if err != nil || orderRecord == nil {
-		return nil, errors.New("order not found")
-	}
-	if orderRecord.UserID != userID {
-		return nil, errors.New("unauthorized to tip on this order")
+	if math.IsNaN(tipAmount) || math.IsInf(tipAmount, 0) {
+		return nil, errors.New("tip amount is invalid")
 	}
 	tipPaisa := ToPaisa(tipAmount)
 	if tipPaisa <= 0 {
 		return nil, errors.New("tip must be positive")
 	}
-	now := time.Now().UTC()
-	if err := s.db.WithContext(ctx).Exec(
-		`UPDATE orders SET tip_amount = tip_amount + ?, total_amount = total_amount + ?, updated_at = ? WHERE id = ?`,
-		tipPaisa, tipPaisa, now, orderID,
-	).Error; err != nil {
+
+	const maxCumulativeTipMinor int64 = 500000 // cap post-order cumulative tips
+
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var o models.Order
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&o, "id = ?", orderID).Error; err != nil {
+			return errors.New("order not found")
+		}
+		if o.UserID != userID {
+			return errors.New("unauthorized to tip on this order")
+		}
+		if o.Status == StatusCancelled || o.Status == StatusRefunded {
+			return errors.New("cannot add tip to a cancelled or refunded order")
+		}
+		if o.TipAmount+tipPaisa > maxCumulativeTipMinor {
+			return errors.New("tip exceeds maximum allowed amount for this order")
+		}
+
+		// Atomically debit the customer's wallet so tips are always backed by settled funds.
+		var w models.Wallet
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+			Where("user_id = ?", userID).First(&w).Error; err != nil {
+			return errors.New("wallet required to add a post-order tip")
+		}
+		if w.Balance < tipPaisa {
+			return &InsufficientWalletError{Needed: tipPaisa, Balance: w.Balance}
+		}
+		newBalance := w.Balance - tipPaisa
+		now := time.Now().UTC()
+		res := tx.Model(&models.Wallet{}).Where("id = ? AND balance >= ?", w.ID, tipPaisa).
+			Updates(map[string]interface{}{"balance": gorm.Expr("balance - ?", tipPaisa), "updated_at": now})
+		if res.Error != nil {
+			return res.Error
+		}
+		if res.RowsAffected == 0 {
+			return &InsufficientWalletError{Needed: tipPaisa, Balance: w.Balance}
+		}
+
+		refType := "order_tip"
+		refID := o.ID
+		desc := fmt.Sprintf("Rider tip for order %s", o.OrderNumber)
+		if err := tx.Create(&models.WalletTransaction{
+			ID:            uuid.New(),
+			WalletID:      w.ID,
+			Type:          models.WalletTxDebit,
+			Amount:        tipPaisa,
+			BalanceAfter:  newBalance,
+			ReferenceType: &refType,
+			ReferenceID:   &refID,
+			Description:   &desc,
+			CreatedAt:     now,
+		}).Error; err != nil {
+			return err
+		}
+
+		return tx.Exec(
+			`UPDATE orders SET tip_amount = tip_amount + ?, total_amount = total_amount + ?, updated_at = ? WHERE id = ?`,
+			tipPaisa, tipPaisa, now, orderID,
+		).Error
+	})
+	if err != nil {
 		return nil, err
 	}
 	return s.repo.FindByID(ctx, orderID)

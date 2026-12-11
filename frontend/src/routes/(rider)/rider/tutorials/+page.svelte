@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { safeHref } from '$lib/utils/safe-href';
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
 	import { t, i18n, formatNumber } from '$lib/i18n/index.svelte.js';
@@ -377,9 +378,9 @@
 						{t('close')}
 					</Button>
 
-					{#if activeVideo.action_url}
+					{#if safeHref(activeVideo.action_url)}
 						<a
-							href={activeVideo.action_url}
+							href={safeHref(activeVideo.action_url)}
 							class="inline-flex items-center gap-2 text-xs font-semibold bg-emerald-600 text-white px-5 py-2.5 rounded-2xl shadow-sm hover:bg-emerald-700 transition-all"
 						>
 							<span>{activeVideo.action_label || 'Go to Feature'}</span>

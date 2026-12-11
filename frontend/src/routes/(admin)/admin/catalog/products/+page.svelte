@@ -2,6 +2,7 @@
   import { onMount } from "svelte";
   import { page } from "$app/state";
   import { api } from "$lib/api";
+  import { rankPrefixFirst } from "$lib/utils/search-rank";
   import {
     t,
     i18n,
@@ -165,6 +166,12 @@
           (p.merchant?.business_name &&
             p.merchant.business_name.toLowerCase().includes(q)),
       );
+      list = rankPrefixFirst(list, searchQuery, (p) => [
+        p.name,
+        p.name_bn,
+        p.sku,
+        p.merchant?.business_name,
+      ]);
     }
 
     return list;

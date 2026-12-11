@@ -440,6 +440,12 @@ func (s *restaurantService) GetMerchantReviews(ctx context.Context, merchantID u
 }
 
 func (s *restaurantService) RespondToReview(ctx context.Context, merchantID, reviewID uuid.UUID, text string) error {
+	var count int64
+	if err := s.db.WithContext(ctx).Table("reviews").
+		Where("id = ? AND merchant_id = ?", reviewID, merchantID).
+		Count(&count).Error; err != nil || count == 0 {
+		return restoFixUserErrCode(http.StatusForbidden, "review_not_owned", "Review not found for this store")
+	}
 	resp := &models.MerchantReviewResponse{
 		ReviewID:     reviewID,
 		MerchantID:   merchantID,
@@ -447,7 +453,16 @@ func (s *restaurantService) RespondToReview(ctx context.Context, merchantID, rev
 	}
 	err := s.repo.CreateReviewResponse(ctx, resp)
 	if err != nil {
-		return s.repo.UpdateReviewResponse(ctx, reviewID, text)
+		res := s.db.WithContext(ctx).Table("merchant_review_responses").
+			Where("review_id = ? AND merchant_id = ?", reviewID, merchantID).
+			Updates(map[string]interface{}{"response_text": text, "updated_at": time.Now().UTC()})
+		if res.Error != nil {
+			return res.Error
+		}
+		if res.RowsAffected == 0 {
+			return restoFixUserErrCode(http.StatusForbidden, "review_not_owned", "Review response not owned by this store")
+		}
+		return nil
 	}
 	return nil
 }

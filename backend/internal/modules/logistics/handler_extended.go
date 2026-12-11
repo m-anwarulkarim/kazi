@@ -124,6 +124,8 @@ func (h *LogisticsHandler) RegisterExtendedRoutes(r chi.Router, authMiddleware, 
 			// Incident Management (Admin)
 			adminOnly.Get("/admin/incidents", h.AdminListIncidents)
 			adminOnly.Post("/admin/incidents/{id}/resolve", h.AdminResolveIncident)
+			// Smart Dispatch (admin only)
+			adminOnly.Get("/dispatch/candidates", h.GetDispatchCandidates)
 		})
 
 		// Batch Orders
@@ -148,9 +150,6 @@ func (h *LogisticsHandler) RegisterExtendedRoutes(r chi.Router, authMiddleware, 
 		protected.Post("/drivers/shifts/{id}/book", h.BookDriverShift)
 		protected.Delete("/drivers/shifts/{id}/book", h.CancelDriverShift)
 		protected.Post("/drivers/shifts/{id}/request-cancel", h.RequestCancelDriverShift)
-
-		// Smart Dispatch (admin)
-		protected.Get("/dispatch/candidates", h.GetDispatchCandidates)
 
 		// ETA
 		protected.Get("/eta", h.CalculateETA)
@@ -912,9 +911,15 @@ func (h *LogisticsHandler) GetActiveBatch(w http.ResponseWriter, r *http.Request
 }
 
 func (h *LogisticsHandler) UpdateBatchItem(w http.ResponseWriter, r *http.Request) {
+	userID := middleware.GetUserID(r)
 	itemID, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
 		response.Error(w, http.StatusBadRequest, "Invalid item ID")
+		return
+	}
+	drv, err := h.service.GetDriverByUserID(r.Context(), userID)
+	if err != nil || drv == nil {
+		response.Error(w, http.StatusForbidden, "Driver profile required")
 		return
 	}
 	var req UpdateBatchItemRequest
@@ -922,21 +927,27 @@ func (h *LogisticsHandler) UpdateBatchItem(w http.ResponseWriter, r *http.Reques
 		response.Error(w, http.StatusBadRequest, "Invalid request body")
 		return
 	}
-	if err := h.service.UpdateBatchItem(r.Context(), itemID, req.Status); err != nil {
-		response.Error(w, http.StatusInternalServerError, err.Error())
+	if err := h.service.UpdateBatchItem(r.Context(), drv.ID, itemID, req.Status); err != nil {
+		response.Error(w, http.StatusForbidden, err.Error())
 		return
 	}
 	response.Success(w, http.StatusOK, "Batch item updated", nil)
 }
 
 func (h *LogisticsHandler) CompleteBatch(w http.ResponseWriter, r *http.Request) {
+	userID := middleware.GetUserID(r)
 	batchID, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
 		response.Error(w, http.StatusBadRequest, "Invalid batch ID")
 		return
 	}
-	if err := h.service.CompleteBatch(r.Context(), batchID); err != nil {
-		response.Error(w, http.StatusInternalServerError, err.Error())
+	drv, err := h.service.GetDriverByUserID(r.Context(), userID)
+	if err != nil || drv == nil {
+		response.Error(w, http.StatusForbidden, "Driver profile required")
+		return
+	}
+	if err := h.service.CompleteBatch(r.Context(), drv.ID, batchID); err != nil {
+		response.Error(w, http.StatusForbidden, err.Error())
 		return
 	}
 	response.Success(w, http.StatusOK, "Batch delivery completed", nil)

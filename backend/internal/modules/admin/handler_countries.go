@@ -79,12 +79,13 @@ func (h *CountriesHandler) RegisterAdminRoutes(r chi.Router, authMw func(http.Ha
 	r.Group(func(p chi.Router) {
 		p.Use(authMw)
 		p.Use(middleware.RequireRole("admin", "super_admin"))
+		p.Use(middleware.RequireAdminPermission(h.db, h.rdb, "platform.view"))
 
 		p.Get("/countries", h.ListCountries)
-		p.Post("/countries", h.CreateCountry)
-		p.Put("/countries/{id}", h.UpdateCountry)
-		p.Patch("/countries/{id}/toggle", h.ToggleCountry)
-		p.Delete("/countries/{id}", h.DeleteCountry)
+		p.With(middleware.RequireAdminPermission(h.db, h.rdb, "platform.create")).Post("/countries", h.CreateCountry)
+		p.With(middleware.RequireAdminPermission(h.db, h.rdb, "platform.edit")).Put("/countries/{id}", h.UpdateCountry)
+		p.With(middleware.RequireAdminPermission(h.db, h.rdb, "platform.edit")).Patch("/countries/{id}/toggle", h.ToggleCountry)
+		p.With(middleware.RequireAdminPermission(h.db, h.rdb, "platform.delete")).Delete("/countries/{id}", h.DeleteCountry)
 	})
 }
 

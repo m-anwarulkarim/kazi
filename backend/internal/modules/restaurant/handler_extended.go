@@ -944,6 +944,11 @@ func (h *RestaurantHandler) UpdatePromotion(w http.ResponseWriter, r *http.Reque
 }
 
 func (h *RestaurantHandler) TogglePromotion(w http.ResponseWriter, r *http.Request) {
+	mid, err := h.getMerchantIDForUser(r)
+	if err != nil || mid == uuid.Nil {
+		response.Error(w, http.StatusForbidden, restoFixMsgMerchantNotFound)
+		return
+	}
 	pid, err := uuid.Parse(chi.URLParam(r, "promoId"))
 	if err != nil {
 		response.Error(w, http.StatusBadRequest, "Invalid promotion ID")
@@ -956,6 +961,11 @@ func (h *RestaurantHandler) TogglePromotion(w http.ResponseWriter, r *http.Reque
 		response.Error(w, http.StatusBadRequest, restoFixMsgInvalidBody)
 		return
 	}
+	// Verify ownership before mutating
+	if _, getErr := h.service.GetPromotion(r.Context(), mid, pid); getErr != nil {
+		response.Error(w, http.StatusNotFound, "Promotion not found for this store")
+		return
+	}
 	if err := h.service.TogglePromotion(r.Context(), pid, body.Active); err != nil {
 		restoFixFail(w, "TogglePromotion", err, http.StatusInternalServerError)
 		return
@@ -964,9 +974,18 @@ func (h *RestaurantHandler) TogglePromotion(w http.ResponseWriter, r *http.Reque
 }
 
 func (h *RestaurantHandler) DeletePromotion(w http.ResponseWriter, r *http.Request) {
+	mid, err := h.getMerchantIDForUser(r)
+	if err != nil || mid == uuid.Nil {
+		response.Error(w, http.StatusForbidden, restoFixMsgMerchantNotFound)
+		return
+	}
 	pid, err := uuid.Parse(chi.URLParam(r, "promoId"))
 	if err != nil {
 		response.Error(w, http.StatusBadRequest, "Invalid promotion ID")
+		return
+	}
+	if _, getErr := h.service.GetPromotion(r.Context(), mid, pid); getErr != nil {
+		response.Error(w, http.StatusNotFound, "Promotion not found for this store")
 		return
 	}
 	if err := h.service.DeletePromotion(r.Context(), pid); err != nil {

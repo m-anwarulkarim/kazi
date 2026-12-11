@@ -62,6 +62,7 @@
 	let highlighted = $state(-1);
 	let inputEl = $state<HTMLInputElement | null>(null);
 	let debounceHandle: ReturnType<typeof setTimeout> | undefined;
+	let abortCtrl: AbortController | null = null;
 	let requestId = 0;
 
 	const effectiveCountry = $derived.by(() => {
@@ -91,6 +92,10 @@
 
 	function scheduleSearch(q: string) {
 		if (debounceHandle) clearTimeout(debounceHandle);
+		if (abortCtrl) {
+			abortCtrl.abort();
+			abortCtrl = null;
+		}
 		const text = q.trim();
 		errorMsg = '';
 		if (text.length < 2) {
@@ -100,11 +105,14 @@
 			loading = false;
 			return;
 		}
-		debounceHandle = setTimeout(() => void runSearch(text), 300);
+		debounceHandle = setTimeout(() => void runSearch(text), 280);
 	}
 
 	async function runSearch(text: string) {
 		const myId = ++requestId;
+		if (abortCtrl) abortCtrl.abort();
+		const ctrl = new AbortController();
+		abortCtrl = ctrl;
 		loading = true;
 		errorMsg = '';
 		try {
@@ -119,12 +127,16 @@
 					params.set('lng', String(biasLng));
 				}
 			}
-			const res = await api.get<AddressSuggestion[]>(`/logistics/geocode?${params.toString()}`);
-			if (myId !== requestId) return;
+			const httpRes = await fetch(`/api/v1/logistics/geocode?${params.toString()}`, {
+				signal: ctrl.signal,
+				headers: { Accept: 'application/json' }
+			});
+			const res = (httpRes.ok ? await httpRes.json() : { data: [] }) as { data?: Array<Record<string, unknown>> };
+			if (myId !== requestId || ctrl.signal.aborted) return;
 			const results = Array.isArray(res.data)
 				? res.data
-						.filter((r) => r && isValidCoordinate(Number(r.lat), Number(r.lng)))
-						.map((r) => ({
+						.filter((r: Record<string, unknown>) => r && isValidCoordinate(Number(r.lat), Number(r.lng)))
+						.map((r: Record<string, unknown>) => ({
 							display_name: String(r.display_name || ''),
 							house_number: r.house_number ? String(r.house_number) : undefined,
 							road: r.road ? String(r.road) : undefined,
@@ -140,7 +152,8 @@
 			searched = true;
 			open = true;
 			highlighted = results.length > 0 ? 0 : -1;
-		} catch {
+		} catch (err: unknown) {
+			if (err instanceof DOMException && err.name === 'AbortError') return;
 			if (myId !== requestId) return;
 			suggestions = [];
 			searched = true;

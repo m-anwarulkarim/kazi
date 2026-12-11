@@ -112,8 +112,8 @@ type LogisticsService interface {
 	// Batch delivery
 	CreateBatchDelivery(ctx context.Context, driverID uuid.UUID, req *CreateBatchRequest) (*models.BatchDeliveryGroup, error)
 	GetActiveBatch(ctx context.Context, driverID uuid.UUID) (*models.BatchDeliveryGroup, error)
-	UpdateBatchItem(ctx context.Context, itemID uuid.UUID, status string) error
-	CompleteBatch(ctx context.Context, batchID uuid.UUID) error
+	UpdateBatchItem(ctx context.Context, driverID, itemID uuid.UUID, status string) error
+	CompleteBatch(ctx context.Context, driverID, batchID uuid.UUID) error
 
 	// Heatmap
 	GetDemandHeatmap(ctx context.Context, cityID *uuid.UUID) ([]HeatmapPoint, error)

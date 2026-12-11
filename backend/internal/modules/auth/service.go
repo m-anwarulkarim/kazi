@@ -263,32 +263,41 @@ func verifyGoogleToken(ctx context.Context, idToken string) (*GoogleTokenInfo, e
 	return &info, nil
 }
 
+var verifyGoogleTokenFn = verifyGoogleToken
+
 func (s *authService) LoginWithGoogle(ctx context.Context, req *GoogleLoginRequest, userAgent, ip string) (*AuthResponse, error) {
-	// If id_token provided, verify with Google and populate verified claims
-	if req.IDToken != "" {
-		tokenInfo, err := verifyGoogleToken(ctx, req.IDToken)
-		if err == nil && tokenInfo.Email != "" {
-			// If GOOGLE_CLIENT_ID configured, check audience
-			if s.cfg.GoogleClientID != "" && tokenInfo.Audience != s.cfg.GoogleClientID {
-				return nil, errors.New("google token audience mismatch: untrusted client")
-			}
-			req.Email = tokenInfo.Email
-			if req.FullName == "" && tokenInfo.Name != "" {
-				req.FullName = tokenInfo.Name
-			}
-			if req.AvatarURL == "" && tokenInfo.Picture != "" {
-				req.AvatarURL = tokenInfo.Picture
-			}
-		} else if req.Email == "" {
-			return nil, fmt.Errorf("google authentication failed: %w", err)
-		}
+	if strings.TrimSpace(req.IDToken) == "" {
+		return nil, errors.New("google id_token is required")
+	}
+	if s.cfg == nil || strings.TrimSpace(s.cfg.GoogleClientID) == "" {
+		return nil, errors.New("google authentication is not configured on this server")
 	}
 
-	if req.Email == "" {
-		return nil, errors.New("email is required for Google login")
+	tokenInfo, err := verifyGoogleTokenFn(ctx, req.IDToken)
+	if err != nil {
+		return nil, fmt.Errorf("google authentication failed: %w", err)
+	}
+	if tokenInfo.Audience != s.cfg.GoogleClientID {
+		return nil, errors.New("google token audience mismatch: untrusted client")
+	}
+	if !strings.EqualFold(strings.TrimSpace(tokenInfo.EmailVerified), "true") {
+		return nil, errors.New("google account email is not verified")
+	}
+	verifiedEmail := strings.ToLower(strings.TrimSpace(tokenInfo.Email))
+	if verifiedEmail == "" {
+		return nil, errors.New("google token did not contain a verified email")
 	}
 
-	user, err := s.repo.FindByEmail(ctx, req.Email)
+	// Never trust caller-supplied email; derive strictly from verified Google token claims.
+	req.Email = verifiedEmail
+	if req.FullName == "" && tokenInfo.Name != "" {
+		req.FullName = tokenInfo.Name
+	}
+	if req.AvatarURL == "" && tokenInfo.Picture != "" {
+		req.AvatarURL = tokenInfo.Picture
+	}
+
+	user, err := s.repo.FindByEmail(ctx, verifiedEmail)
 	if err != nil {
 		return nil, fmt.Errorf("database query error: %w", err)
 	}
@@ -344,26 +353,74 @@ func (s *authService) LoginWithGoogle(ctx context.Context, req *GoogleLoginReque
 	return s.generateAuthResponse(ctx, newUser, userAgent, ip)
 }
 
-func (s *authService) SendOTP(ctx context.Context, phone string) (string, error) {
+func normalizeOTPPhone(raw string) string {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return ""
+	}
+	if norm, err := phone.NormalizeE164(trimmed, ""); err == nil && norm != "" {
+		return norm
+	}
+	return strings.NewReplacer(" ", "", "-", "", "(", "", ")", "").Replace(trimmed)
+}
+
+const maxOTPVerifyAttempts = 5
+
+func (s *authService) verifyAndConsumeOTP(ctx context.Context, normPhone, code string) error {
+	otpKey := fmt.Sprintf("otp:%s", normPhone)
+	attemptsKey := fmt.Sprintf("otp_attempts:%s", normPhone)
+
+	storedCode, err := s.rdb.Get(ctx, otpKey).Result()
+	if err != nil || storedCode == "" {
+		return ErrOTPExpired
+	}
+
+	if storedCode != code {
+		attempts, _ := s.rdb.Incr(ctx, attemptsKey).Result()
+		if attempts == 1 {
+			_ = s.rdb.Expire(ctx, attemptsKey, 5*time.Minute).Err()
+		}
+		if attempts >= maxOTPVerifyAttempts {
+			_ = s.rdb.Del(ctx, otpKey, attemptsKey).Err()
+			return ErrOTPExpired
+		}
+		return ErrOTPIncorrect
+	}
+
+	_ = s.rdb.Del(ctx, otpKey, attemptsKey).Err()
+	return nil
+}
+
+func (s *authService) SendOTP(ctx context.Context, rawPhone string) (string, error) {
 	if s.rdb == nil {
 		return "", errors.New("redis cache is unavailable")
 	}
 
-	rateLimitKey := fmt.Sprintf("otp_rate:%s", phone)
+	normPhone := normalizeOTPPhone(rawPhone)
+	if normPhone == "" {
+		return "", ErrInvalidPhone
+	}
+
+	rateLimitKey := fmt.Sprintf("otp_rate:%s", normPhone)
 	count, _ := s.rdb.Get(ctx, rateLimitKey).Int()
 	if count >= 5 {
 		return "", ErrOTPRateLimited
 	}
 
-	code := security.GenerateCryptoNumber(6)
-	if s.cfg.AppEnv == "development" {
+	code, err := security.GenerateCryptoNumberE(6)
+	if err != nil {
+		return "", fmt.Errorf("failed to generate OTP: %w", err)
+	}
+	if s.cfg != nil && s.cfg.AppEnv == "development" {
 		code = "123456"
 	}
 
-	otpKey := fmt.Sprintf("otp:%s", phone)
+	otpKey := fmt.Sprintf("otp:%s", normPhone)
+	attemptsKey := fmt.Sprintf("otp_attempts:%s", normPhone)
 	if err := s.rdb.Set(ctx, otpKey, code, 2*time.Minute).Err(); err != nil {
 		return "", fmt.Errorf("failed to save OTP to redis: %w", err)
 	}
+	_ = s.rdb.Del(ctx, attemptsKey).Err()
 
 	pipe := s.rdb.Pipeline()
 	pipe.Incr(ctx, rateLimitKey)
@@ -372,7 +429,7 @@ func (s *authService) SendOTP(ctx context.Context, phone string) (string, error)
 
 	if s.smsProvider != nil {
 		msg := fmt.Sprintf("KAZI: Your OTP code is %s. Valid for 2 minutes.", code)
-		if err := s.smsProvider.Send(phone, msg); err != nil {
+		if err := s.smsProvider.Send(normPhone, msg); err != nil {
 			return code, fmt.Errorf("%w: %v", ErrOTPSendFailed, err)
 		}
 	}
@@ -385,19 +442,16 @@ func (s *authService) VerifyOTP(ctx context.Context, req *VerifyOTPRequest, user
 		return nil, errors.New("redis cache is unavailable")
 	}
 
-	otpKey := fmt.Sprintf("otp:%s", req.Phone)
-	storedCode, err := s.rdb.Get(ctx, otpKey).Result()
-	if err != nil || storedCode == "" {
-		return nil, ErrOTPExpired
+	normPhone := normalizeOTPPhone(req.Phone)
+	if normPhone == "" {
+		return nil, ErrInvalidPhone
 	}
 
-	if storedCode != req.Code {
-		return nil, ErrOTPIncorrect
+	if err := s.verifyAndConsumeOTP(ctx, normPhone, req.Code); err != nil {
+		return nil, err
 	}
 
-	_ = s.rdb.Del(ctx, otpKey)
-
-	user, err := s.repo.FindByPhone(ctx, req.Phone)
+	user, err := s.repo.FindByPhone(ctx, normPhone)
 	if err != nil {
 		return nil, err
 	}
@@ -405,7 +459,7 @@ func (s *authService) VerifyOTP(ctx context.Context, req *VerifyOTPRequest, user
 	if user == nil {
 		user = &models.User{
 			FullName:      "Customer",
-			Phone:         req.Phone,
+			Phone:         normPhone,
 			Role:          RoleCustomer,
 			Status:        StatusActive,
 			PhoneVerified: true,
@@ -414,9 +468,14 @@ func (s *authService) VerifyOTP(ctx context.Context, req *VerifyOTPRequest, user
 			return nil, fmt.Errorf("failed to auto-create user: %w", err)
 		}
 		s.seedCustomerRole(ctx, user.ID)
-	} else if !user.PhoneVerified {
-		user.PhoneVerified = true
-		_ = s.repo.Update(ctx, user)
+	} else {
+		if user.Status != StatusActive {
+			return nil, ErrAccountDisabled
+		}
+		if !user.PhoneVerified {
+			user.PhoneVerified = true
+			_ = s.repo.Update(ctx, user)
+		}
 	}
 
 	return s.generateAuthResponse(ctx, user, userAgent, ip)
@@ -425,8 +484,11 @@ func (s *authService) VerifyOTP(ctx context.Context, req *VerifyOTPRequest, user
 func (s *authService) RefreshToken(ctx context.Context, refreshToken string) (*AuthResponse, error) {
 	claims := &TokenClaims{}
 	token, err := jwt.ParseWithClaims(refreshToken, claims, func(t *jwt.Token) (interface{}, error) {
+		if _, ok := t.Method.(*jwt.SigningMethodHMAC); !ok {
+			return nil, jwt.ErrTokenSignatureInvalid
+		}
 		return []byte(s.cfg.JWTRefreshSecret), nil
-	})
+	}, jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}))
 
 	if err != nil || !token.Valid {
 		return nil, errors.New("invalid or expired refresh token")
@@ -437,11 +499,19 @@ func (s *authService) RefreshToken(ctx context.Context, refreshToken string) (*A
 		return nil, errors.New("invalid user identity in token")
 	}
 
+	refreshHash := hashToken(refreshToken)
+	session, err := s.repo.FindSessionByRefreshHash(ctx, refreshHash)
+	if err != nil || session == nil || session.UserID != userID || time.Now().UTC().After(session.ExpiresAt) {
+		return nil, errors.New("refresh token has been revoked or expired")
+	}
+
 	user, err := s.repo.FindByID(ctx, userID)
 	if err != nil || user == nil || user.Status != StatusActive {
 		return nil, errors.New("user session is no longer active")
 	}
 
+	// Single-use refresh token rotation: revoke the consumed session before issuing a fresh pair.
+	_ = s.repo.RevokeSession(ctx, refreshHash)
 	return s.generateAuthResponse(ctx, user, "", "")
 }
 
@@ -999,16 +1069,15 @@ func (s *authService) ResetPassword(ctx context.Context, req *ResetPasswordReque
 		return errors.New("redis cache is unavailable")
 	}
 
-	otpKey := fmt.Sprintf("otp:%s", req.Phone)
-	storedCode, err := s.rdb.Get(ctx, otpKey).Result()
-	if err != nil || storedCode == "" {
-		return ErrOTPExpired
+	normPhone := normalizeOTPPhone(req.Phone)
+	if normPhone == "" {
+		return ErrInvalidPhone
 	}
-	if storedCode != req.Code {
-		return ErrOTPIncorrect
+	if err := s.verifyAndConsumeOTP(ctx, normPhone, req.Code); err != nil {
+		return err
 	}
 
-	user, err := s.repo.FindByPhone(ctx, req.Phone)
+	user, err := s.repo.FindByPhone(ctx, normPhone)
 	if err != nil {
 		return err
 	}
@@ -1028,8 +1097,9 @@ func (s *authService) ResetPassword(ctx context.Context, req *ResetPasswordReque
 		return fmt.Errorf("failed to update password: %w", err)
 	}
 	s.invalidateProfile(ctx, user.ID)
-
-	_ = s.rdb.Del(ctx, otpKey)
+	// Revoke all existing sessions and tokens issued prior to the password reset.
+	_ = s.repo.RevokeAllUserSessions(ctx, user.ID)
+	_ = middleware.RevokeUserTokensBefore(ctx, s.rdb, user.ID)
 	return nil
 }
 

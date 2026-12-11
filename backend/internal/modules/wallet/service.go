@@ -25,6 +25,7 @@ type WalletService interface {
 	ListTopups(ctx context.Context, status string, limit int) ([]models.WalletTopupIntent, error)
 	SetPIN(ctx context.Context, userID uuid.UUID, req *SetPINRequest) error
 	VerifyPIN(ctx context.Context, wallet *models.Wallet, pin string) error
+	GetDB() *gorm.DB
 }
 
 type walletService struct {
@@ -35,6 +36,8 @@ type walletService struct {
 	bkashClient    bkash.Client
 	sslClient      sslcommerz.Client
 }
+
+func (s *walletService) GetDB() *gorm.DB { return s.db }
 
 // Option configures optional wallet service behaviour.
 type Option func(*walletService)

@@ -104,7 +104,22 @@ func refundWalletForOrder(tx *gorm.DB, orderID uuid.UUID) error {
 			Where("user_id = ?", o.UserID).First(&w).Error; err != nil {
 			return err
 		}
-		newBalance := w.Balance + o.TotalAmount
+		// Never refund more than was actually debited from this customer's wallet for this order.
+		var totalDebited int64
+		_ = tx.Model(&models.WalletTransaction{}).
+			Select("COALESCE(SUM(ABS(amount)), 0)").
+			Where("wallet_id = ? AND reference_id = ? AND reference_type IN ? AND type = ?",
+				w.ID, o.ID, []string{walletRefOrder, "order_tip"}, models.WalletTxDebit).
+			Scan(&totalDebited).Error
+		refundAmount := o.TotalAmount
+		if totalDebited > 0 && refundAmount > totalDebited {
+			refundAmount = totalDebited
+		}
+		if refundAmount <= 0 {
+			return nil
+		}
+
+		newBalance := w.Balance + refundAmount
 		if err := tx.Model(&models.Wallet{}).Where("id = ?", w.ID).
 			Updates(map[string]interface{}{"balance": newBalance, "updated_at": time.Now().UTC()}).Error; err != nil {
 			return err
@@ -116,7 +131,7 @@ func refundWalletForOrder(tx *gorm.DB, orderID uuid.UUID) error {
 			ID:            uuid.New(),
 			WalletID:      w.ID,
 			Type:          models.WalletTxRefund,
-			Amount:        o.TotalAmount,
+			Amount:        refundAmount,
 			BalanceAfter:  newBalance,
 			ReferenceType: &refType,
 			ReferenceID:   &refID,

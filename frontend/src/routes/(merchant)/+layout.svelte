@@ -378,6 +378,27 @@
     goto("/merchant/login");
   }
 
+  let activeHeaderMeta = $derived.by(() => {
+    const p = page.url.pathname;
+    const term = merchantStore.terminology;
+    if (p.startsWith("/merchant/menu") || p.startsWith("/merchant/inventory")) {
+      return { title: term.catalogTitle, subtitle: term.catalogSubtitle };
+    }
+    if (p.startsWith("/merchant/settings")) {
+      return { title: "Store Settings", subtitle: "Manage store profile, hours, services & policies" };
+    }
+    if (p.startsWith("/merchant/payouts")) {
+      return { title: "Payouts & Commission", subtitle: "Statements, settlements & commission rates" };
+    }
+    if (p.startsWith("/merchant/analytics")) {
+      return { title: "Analytics & Insights", subtitle: "Sales trends, top items & store performance" };
+    }
+    if (p.startsWith("/merchant/orders")) {
+      return { title: "Order History", subtitle: "Completed, cancelled & past store orders" };
+    }
+    return { title: term.portalTitle, subtitle: term.portalSubtitle };
+  });
+
   onMount(() => {
     if (isPortalPath(page.url.pathname)) portalTheme.apply();
     businessTypeRegistry.load();
@@ -881,7 +902,7 @@
               <h1
                 class="text-base font-extrabold text-slate-900 tracking-tight"
               >
-                {merchantStore.terminology.portalTitle}
+                {activeHeaderMeta.title}
               </h1>
               <Badge
                 class="bg-emerald-50 text-emerald-700 border-emerald-200 text-[10px] font-bold px-2 py-0.5"
@@ -893,7 +914,7 @@
               </Badge>
             </div>
             <p class="text-[11px] text-slate-500">
-              {merchantStore.terminology.portalSubtitle}
+              {activeHeaderMeta.subtitle}
             </p>
           </div>
         </div>

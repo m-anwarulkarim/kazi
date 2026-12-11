@@ -145,7 +145,7 @@ func (h *AuthHandler) AdminImpersonateUser(w http.ResponseWriter, r *http.Reques
 
 func registerAdminImpersonateRoutes(r chi.Router, authMW func(http.Handler) http.Handler, h *AuthHandler) {
 	r.Group(func(adm chi.Router) {
-		adm.Use(authMW, middleware.RequireRole("admin", "super_admin"))
+		adm.Use(authMW, middleware.RequireRole("super_admin"))
 		adm.Get("/auth/admin/test-personas", h.AdminListTestPersonas)
 		adm.Post("/auth/admin/impersonate", h.AdminImpersonateUser)
 	})

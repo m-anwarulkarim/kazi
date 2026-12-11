@@ -30,12 +30,13 @@ func (h *ClaimableOffersHandler) RegisterAdminRoutes(r chi.Router, authMw func(h
 	r.Group(func(p chi.Router) {
 		p.Use(authMw)
 		p.Use(middleware.RequireRole("admin", "super_admin"))
+		p.Use(middleware.RequireAdminPermission(h.db, nil, "promotions.view"))
 
 		p.Get("/claimable-offers", h.List)
-		p.Post("/claimable-offers", h.Create)
-		p.Put("/claimable-offers/{id}", h.Update)
-		p.Delete("/claimable-offers/{id}", h.Delete)
-		p.Patch("/claimable-offers/{id}/toggle", h.Toggle)
+		p.With(middleware.RequireAdminPermission(h.db, nil, "promotions.create")).Post("/claimable-offers", h.Create)
+		p.With(middleware.RequireAdminPermission(h.db, nil, "promotions.edit")).Put("/claimable-offers/{id}", h.Update)
+		p.With(middleware.RequireAdminPermission(h.db, nil, "promotions.delete")).Delete("/claimable-offers/{id}", h.Delete)
+		p.With(middleware.RequireAdminPermission(h.db, nil, "promotions.edit")).Patch("/claimable-offers/{id}/toggle", h.Toggle)
 	})
 }
 

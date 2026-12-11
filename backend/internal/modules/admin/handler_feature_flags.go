@@ -38,18 +38,20 @@ type merchantFeatureOverride struct {
 func (merchantFeatureOverride) TableName() string { return "merchant_feature_overrides" }
 
 func (h *AdminHandler) RegisterFeatureFlagRoutes(r chi.Router) {
-	r.Get("/feature-flags", h.GetBusinessTypeFeatureFlags)
-	r.Put("/feature-flags", h.SetBusinessTypeFeatureFlag)
-	r.Put("/feature-flags/bulk", h.BulkSetBusinessTypeFeatureFlags)
-	r.Get("/feature-flags/types", h.GetAllBusinessTypeFlags)
-	r.Get("/feature-flags/services", h.GetFeatureFlagServices)
-	r.Get("/feature-flags/summary", h.GetFeatureFlagSummary)
-	r.Get("/feature-flags/merchants", h.SearchFeatureFlagMerchants)
-	r.Post("/feature-flags/merchants/bulk", h.BulkSetMerchantFeatureOverrides)
-	r.Get("/merchants/{id}/features", h.GetMerchantFeatureOverrides)
-	r.Put("/merchants/{id}/features", h.SetMerchantFeatureOverride)
-	r.Delete("/merchants/{id}/features", h.ResetAllMerchantFeatureOverrides)
-	r.Delete("/merchants/{id}/features/{featureKey}", h.DeleteMerchantFeatureOverride)
+	pView := middleware.RequireAdminPermission(h.service.GetDB(), h.service.GetRDB(), "platform.view")
+	pEdit := middleware.RequireAdminPermission(h.service.GetDB(), h.service.GetRDB(), "platform.edit")
+	r.With(pView).Get("/feature-flags", h.GetBusinessTypeFeatureFlags)
+	r.With(pEdit).Put("/feature-flags", h.SetBusinessTypeFeatureFlag)
+	r.With(pEdit).Put("/feature-flags/bulk", h.BulkSetBusinessTypeFeatureFlags)
+	r.With(pView).Get("/feature-flags/types", h.GetAllBusinessTypeFlags)
+	r.With(pView).Get("/feature-flags/services", h.GetFeatureFlagServices)
+	r.With(pView).Get("/feature-flags/summary", h.GetFeatureFlagSummary)
+	r.With(pView).Get("/feature-flags/merchants", h.SearchFeatureFlagMerchants)
+	r.With(pEdit).Post("/feature-flags/merchants/bulk", h.BulkSetMerchantFeatureOverrides)
+	r.With(pView).Get("/merchants/{id}/features", h.GetMerchantFeatureOverrides)
+	r.With(pEdit).Put("/merchants/{id}/features", h.SetMerchantFeatureOverride)
+	r.With(pEdit).Delete("/merchants/{id}/features", h.ResetAllMerchantFeatureOverrides)
+	r.With(pEdit).Delete("/merchants/{id}/features/{featureKey}", h.DeleteMerchantFeatureOverride)
 }
 
 func (h *AdminHandler) logFeatureFlagAudit(r *http.Request, action, details string, entityID *uuid.UUID) {

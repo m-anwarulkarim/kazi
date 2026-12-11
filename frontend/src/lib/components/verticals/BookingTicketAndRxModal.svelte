@@ -3,6 +3,7 @@
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { i18n, t } from '$lib/i18n/index.svelte.js';
+	import { safeHref } from '$lib/utils/safe-href';
 	import QRCode from 'qrcode';
 	import { QrCode, Stethoscope, Video, Printer, ExternalLink, Pill, Calendar, CheckCircle2, Ticket } from 'lucide-svelte';
 
@@ -148,8 +149,9 @@
 									{t('ui_join_encrypted_consultation_call_directly_')}
 								</p>
 							</div>
+							{#if safeHref(booking.meeting_url)}
 							<a
-								href={booking.meeting_url}
+								href={safeHref(booking.meeting_url)}
 								target="_blank"
 								rel="noopener noreferrer"
 								class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-xs"
@@ -157,6 +159,7 @@
 								<ExternalLink class="w-3.5 h-3.5" />
 								{t('ui_join_call')}
 							</a>
+							{/if}
 						</div>
 					{/if}
 

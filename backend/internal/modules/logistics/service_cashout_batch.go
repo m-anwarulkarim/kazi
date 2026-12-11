@@ -66,10 +66,22 @@ func (s *logisticsService) GetActiveBatch(ctx context.Context, driverID uuid.UUI
 	return s.repo.GetActiveBatchByDriver(ctx, driverID)
 }
 
-func (s *logisticsService) UpdateBatchItem(ctx context.Context, itemID uuid.UUID, status string) error {
+func (s *logisticsService) UpdateBatchItem(ctx context.Context, driverID, itemID uuid.UUID, status string) error {
+	var owned int64
+	if err := s.db.WithContext(ctx).Raw(`
+		SELECT COUNT(*) FROM batch_delivery_items bi
+		JOIN batch_delivery_groups bg ON bg.id = bi.batch_id
+		WHERE bi.id = ? AND bg.driver_id = ?`, itemID, driverID).Scan(&owned).Error; err != nil || owned == 0 {
+		return errors.New("batch item not found or not owned by this driver")
+	}
 	return s.repo.UpdateBatchItemStatus(ctx, itemID, status)
 }
 
-func (s *logisticsService) CompleteBatch(ctx context.Context, batchID uuid.UUID) error {
+func (s *logisticsService) CompleteBatch(ctx context.Context, driverID, batchID uuid.UUID) error {
+	var owned int64
+	if err := s.db.WithContext(ctx).Table("batch_delivery_groups").
+		Where("id = ? AND driver_id = ?", batchID, driverID).Count(&owned).Error; err != nil || owned == 0 {
+		return errors.New("batch not found or not owned by this driver")
+	}
 	return s.repo.CompleteBatch(ctx, batchID)
 }

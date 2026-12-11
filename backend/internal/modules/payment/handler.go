@@ -486,6 +486,10 @@ func (h *PaymentHandler) RecordDeposit(w http.ResponseWriter, r *http.Request) {
 		response.Error(w, http.StatusBadRequest, "Invalid request body")
 		return
 	}
+	if req.Amount <= 0 || req.Amount != req.Amount || req.Amount > 1e9 {
+		response.Error(w, http.StatusBadRequest, "Deposit amount must be a positive number")
+		return
+	}
 
 	if err := h.service.RecordRiderCashDeposit(r.Context(), riderID, req.Amount); err != nil {
 		response.Error(w, http.StatusBadRequest, err.Error())

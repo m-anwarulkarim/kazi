@@ -45,6 +45,7 @@ export interface AdminStoreItem {
   global_category_ids?: string[];
   /** every service this store offers (merchant_services), business_type's slug always included */
   service_ids?: string[];
+  primary_service_ids?: string[];
   business_models?: string[];
   landmark?: string;
   cod_enabled?: boolean;

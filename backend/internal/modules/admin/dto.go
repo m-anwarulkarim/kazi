@@ -795,6 +795,7 @@ type AdminStoreItem struct {
 	// ServiceSlugs lists every service this store offers (merchant_services), e.g. a Superstore
 	// offering both "grocery" and "pharmacy". BusinessType always stays the single primary one.
 	ServiceSlugs      []string `json:"service_ids"`
+	PrimaryServiceIDs []string `json:"primary_service_ids,omitempty"`
 	DrugLicenseNumber *string  `json:"drug_license_number,omitempty"`
 	BusinessModels    []string `json:"business_models"`
 	Landmark          *string  `json:"landmark,omitempty"`
@@ -835,6 +836,7 @@ type AdminStoreFormInput struct {
 	// the services table. nil means "leave merchant_services untouched" on update; a non-nil
 	// (possibly empty) slice replaces the full set, same semantics as GlobalCategoryIDs.
 	ServiceSlugs      []string `json:"service_ids"`
+	PrimaryServiceIDs []string `json:"primary_service_ids,omitempty"`
 	DrugLicenseNumber string   `json:"drug_license_number"`
 	BusinessModels    []string `json:"business_models,omitempty"`
 	Landmark          string   `json:"landmark"`

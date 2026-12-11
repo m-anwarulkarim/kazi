@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { api, ApiError } from '$lib/api';
+	import { rankPrefixFirst } from '$lib/utils/search-rank';
 	import ArchiveAction from '$lib/components/admin/ArchiveAction.svelte';
 	import { formatNumber, t } from '$lib/i18n/index.svelte.js';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
@@ -63,6 +64,7 @@
 					(a.license_number || '').toLowerCase().includes(q) ||
 					(a.vehicle_number || '').toLowerCase().includes(q)
 			);
+			list = rankPrefixFirst(list, q, (a) => [a.full_name, a.phone, a.license_number, a.vehicle_number]);
 		}
 		return list;
 	});

@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/models"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 type PromotionService interface {
@@ -164,15 +165,42 @@ func (s *promotionService) ApplyCoupon(ctx context.Context, userID uuid.UUID, co
 	}
 
 	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if err := tx.Create(usage).Error; err != nil {
-			return err
+		var coupon models.Coupon
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+			First(&coupon, "id = ?", result.Coupon.ID).Error; err != nil {
+			return errors.New("Coupon not found")
 		}
-		return tx.Model(&models.Coupon{}).
-			Where("id = ?", result.Coupon.ID).
-			UpdateColumn("used_count", gorm.Expr("used_count + 1")).Error
+		now := time.Now().UTC()
+		if !coupon.IsActive || now.Before(coupon.StartsAt) || now.After(coupon.ExpiresAt) {
+			return errors.New("Coupon is not active")
+		}
+		if coupon.MaxUsesTotal != nil && *coupon.MaxUsesTotal > 0 && coupon.UsedCount >= *coupon.MaxUsesTotal {
+			return errors.New("Coupon usage limit reached")
+		}
+		if coupon.MaxUsesPerUser > 0 {
+			var userCount int64
+			if err := tx.Model(&models.CouponUsage{}).
+				Where("coupon_id = ? AND user_id = ?", coupon.ID, userID).
+				Count(&userCount).Error; err != nil {
+				return err
+			}
+			if int(userCount) >= coupon.MaxUsesPerUser {
+				return errors.New("Coupon per-user usage limit reached")
+			}
+		}
+		res := tx.Model(&models.Coupon{}).
+			Where("id = ? AND (max_uses_total IS NULL OR max_uses_total <= 0 OR used_count < max_uses_total)", coupon.ID).
+			UpdateColumn("used_count", gorm.Expr("used_count + 1"))
+		if res.Error != nil {
+			return res.Error
+		}
+		if res.RowsAffected == 0 {
+			return errors.New("Coupon usage limit reached")
+		}
+		return tx.Create(usage).Error
 	})
 	if err != nil {
-		return nil, errors.New("Failed to apply coupon")
+		return nil, err
 	}
 
 	return usage, nil

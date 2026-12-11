@@ -402,14 +402,15 @@ func (h *GroupOrderHandler) GetUserGroupOrders(w http.ResponseWriter, r *http.Re
 func (h *GroupOrderHandler) RegisterAdminRoutes(r chi.Router, authMiddleware func(http.Handler) http.Handler) {
 	r.Route("/group-orders", func(sub chi.Router) {
 		sub.Use(authMiddleware, middleware.RequireRole("admin", "super_admin"))
+		sub.Use(middleware.RequireAdminPermission(h.service.GetDB(), nil, "orders.view"))
 		sub.Get("/", h.AdminListGroupOrders)
 		sub.Get("/stats", h.AdminGroupStats)
 		sub.Get("/export", h.AdminExport)
 		sub.Get("/{id}/timeline", h.AdminTimeline)
 		sub.Post("/{id}/unlock", middleware.RequireAdminPermission(h.service.GetDB(), nil, "orders.edit")(http.HandlerFunc(h.AdminUnlock)).ServeHTTP)
-		sub.Post("/{id}/remind", h.AdminRemind)
+		sub.With(middleware.RequireAdminPermission(h.service.GetDB(), nil, "orders.edit")).Post("/{id}/remind", h.AdminRemind)
 		sub.Get("/{id}", h.AdminGetGroupOrder)
-		sub.Put("/{id}", h.AdminUpdateGroupOrder)
+		sub.With(middleware.RequireAdminPermission(h.service.GetDB(), nil, "orders.edit")).Put("/{id}", h.AdminUpdateGroupOrder)
 		sub.Get("/{id}/cancel-preview", h.AdminCancelPreview)
 		sub.Post("/{id}/cancel", middleware.RequireAdminPermission(h.service.GetDB(), nil, "orders.edit")(http.HandlerFunc(h.AdminCancelGroupOrder)).ServeHTTP)
 		sub.With(middleware.RequireAdminPermission(h.service.GetDB(), nil, "orders.delete")).Delete("/{id}", h.AdminDeleteGroupOrder)

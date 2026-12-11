@@ -69,6 +69,34 @@ func SecurityHeadersMiddleware(next http.Handler) http.Handler {
 	})
 }
 
+// RateLimitMiddleware enforces a Redis-backed fixed-window rate limit per client IP.
+// If Redis is unavailable, it fails open so a cache outage does not block legitimate traffic.
+func RateLimitMiddleware(rdb *redis.Client, bucket string, limit int, window time.Duration) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if rdb != nil && limit > 0 {
+				ip := ExtractClientIP(r)
+				if ip == "" {
+					ip = "unknown"
+				}
+				key := "rl:" + bucket + ":" + ip
+				cctx, cancel := context.WithTimeout(r.Context(), 500*time.Millisecond)
+				count, err := rdb.Incr(cctx, key).Result()
+				if err == nil && count == 1 {
+					_ = rdb.Expire(cctx, key, window).Err()
+				}
+				cancel()
+				if err == nil && count > int64(limit) {
+					w.Header().Set("Retry-After", "60")
+					response.Error(w, http.StatusTooManyRequests, "Too many requests. Please try again shortly.")
+					return
+				}
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
+}
+
 // IPBlockMiddleware enforces real-time blacklisting from seedbd.shop admin panel
 func IPBlockMiddleware(db *gorm.DB, rdb *redis.Client) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {

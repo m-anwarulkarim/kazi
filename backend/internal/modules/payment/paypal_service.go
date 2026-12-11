@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -15,6 +17,8 @@ import (
 	"github.com/kazi/delivery-platform/internal/models"
 	"github.com/kazi/delivery-platform/internal/payment/paypal"
 	"github.com/kazi/delivery-platform/internal/shared/response"
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 type PayPalService interface {
@@ -102,6 +106,11 @@ func (s *paymentService) CapturePayPalOrder(ctx context.Context, userID, orderID
 	if s.paypalClient == nil {
 		return nil, ErrPayPalNotConfigured
 	}
+	paypalOrderID = strings.TrimSpace(paypalOrderID)
+	if paypalOrderID == "" {
+		return nil, errors.New("paypal_order_id is required")
+	}
+
 	var o models.Order
 	if err := s.db.WithContext(ctx).First(&o, "id = ?", orderID).Error; err != nil || o.UserID != userID {
 		return nil, ErrPayableNotFound
@@ -110,29 +119,71 @@ func (s *paymentService) CapturePayPalOrder(ctx context.Context, userID, orderID
 		return map[string]interface{}{"order_id": o.ID, "status": "already_paid"}, nil
 	}
 
+	// Verify this paypalOrderID was legitimately initiated for this exact orderID.
+	var gl PaymentGatewayLog
+	if err := s.db.WithContext(ctx).
+		Where("payment_id = ? AND order_id = ? AND gateway = ?", paypalOrderID, orderID, GatewayPayPal).
+		First(&gl).Error; err != nil {
+		return nil, errors.New("PayPal payment session does not match this order")
+	}
+	if gl.Status == "success" {
+		return map[string]interface{}{"order_id": o.ID, "paypal_order_id": paypalOrderID, "status": "already_paid"}, nil
+	}
+
 	capResp, err := s.paypalClient.CaptureOrder(ctx, paypalOrderID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to capture PayPal payment: %w", err)
 	}
 
 	if capResp.Status == "COMPLETED" {
-		now := time.Now().UTC()
-		payMethod := "paypal"
-		_ = s.db.WithContext(ctx).Model(&models.Order{}).Where("id = ?", o.ID).Updates(map[string]interface{}{
-			"payment_status": "paid",
-			"payment_method": payMethod,
-			"updated_at":     now,
-		})
+		// Verify captured amount and currency match the initiated gateway log / order.
+		if capResp.CapturedValue != "" {
+			capturedFloat, parseErr := strconv.ParseFloat(capResp.CapturedValue, 64)
+			if parseErr != nil || int64(math.Round(capturedFloat*100)) != gl.Amount {
+				return nil, errors.New("PayPal captured amount mismatch")
+			}
+		}
+		expectedCurr := strings.ToUpper(strings.TrimSpace(o.Currency))
+		if expectedCurr == "" || expectedCurr == "BDT" {
+			expectedCurr = "USD"
+		}
+		if capResp.CapturedCurrency != "" && !strings.EqualFold(capResp.CapturedCurrency, expectedCurr) {
+			return nil, errors.New("PayPal captured currency mismatch")
+		}
 
-		_ = s.db.WithContext(ctx).Model(&PaymentGatewayLog{}).Where("payment_id = ? AND gateway = ?", paypalOrderID, GatewayPayPal).Updates(map[string]interface{}{
-			"status": "success",
-			"trx_id": paypalOrderID,
-		})
+		alreadyProcessed := false
+		if err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+			var locked PaymentGatewayLog
+			if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+				Where("id = ?", gl.ID).First(&locked).Error; err != nil {
+				return err
+			}
+			if locked.Status == "success" {
+				alreadyProcessed = true
+				return nil
+			}
+			now := time.Now().UTC()
+			if err := tx.Model(&PaymentGatewayLog{}).Where("id = ?", locked.ID).Updates(map[string]interface{}{
+				"status": "success",
+				"trx_id": paypalOrderID,
+			}).Error; err != nil {
+				return err
+			}
+			return tx.Model(&models.Order{}).
+				Where("id = ? AND total_amount <= ?", o.ID, locked.Amount).
+				Updates(map[string]interface{}{
+					"payment_status": "paid",
+					"payment_method": GatewayPayPal,
+					"updated_at":     now,
+				}).Error
+		}); err != nil {
+			return nil, fmt.Errorf("failed to finalize PayPal payment: %w", err)
+		}
 
-		if s.producer != nil {
+		if !alreadyProcessed && s.producer != nil {
 			_ = s.producer.Publish(ctx, events.TopicPaymentCompleted, o.ID.String(), events.PaymentPayload{
 				OrderID:       o.ID.String(),
-				Amount:        o.TotalAmount,
+				Amount:        gl.Amount,
 				Method:        GatewayPayPal,
 				TransactionID: paypalOrderID,
 			})

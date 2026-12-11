@@ -1044,8 +1044,21 @@ func TestMultiAccount_SeedCustomerRoleAndPublicVisibility(t *testing.T) {
 		t.Fatalf("expected VerifyOTP available_roles=[customer], got %+v", otpRes.User.AvailableRoles)
 	}
 
-	// 3. LoginWithGoogle new user seeds customer role
+	// 3. LoginWithGoogle new user seeds customer role (using verified token stub)
+	origVerify := verifyGoogleTokenFn
+	env.svc.cfg.GoogleClientID = "test-google-client-id"
+	verifyGoogleTokenFn = func(_ context.Context, _ string) (*GoogleTokenInfo, error) {
+		return &GoogleTokenInfo{
+			Email:         "google_multi@kazi.local",
+			EmailVerified: "true",
+			Name:          "Google Customer",
+			Audience:      env.svc.cfg.GoogleClientID,
+		}, nil
+	}
+	defer func() { verifyGoogleTokenFn = origVerify }()
+
 	gRes, err := env.svc.LoginWithGoogle(ctx, &GoogleLoginRequest{
+		IDToken:  "verified-test-id-token",
 		Email:    "google_multi@kazi.local",
 		FullName: "Google Customer",
 	}, "ua", "127.0.0.1")

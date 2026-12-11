@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { mediaUrl } from '$lib/utils/media-url';
+	import { safeHref } from '$lib/utils/safe-href';
 	import type { CopilotConfirmationCard } from '$lib/stores/copilot.svelte';
 	import {
 		ShieldAlert,
@@ -122,10 +123,10 @@
 				: 'bg-rose-100/80 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300'}"
 		>
 			<span>{card.result_message}</span>
-			{#if card.result_link && status === 'confirmed'}
+			{#if safeHref(card.result_link) && status === 'confirmed'}
 				<a
-					href={card.result_link}
-					onclick={() => onNavigate?.(card.result_link!)}
+					href={safeHref(card.result_link)}
+					onclick={() => onNavigate?.(safeHref(card.result_link)!)}
 					class="inline-flex items-center gap-1 underline font-bold shrink-0"
 				>
 					Open
@@ -155,10 +156,10 @@
 				{/if}
 			</button>
 
-			{#if card.edit_href}
+			{#if safeHref(card.edit_href)}
 				<a
-					href={card.edit_href}
-					onclick={() => onNavigate?.(card.edit_href!)}
+					href={safeHref(card.edit_href)}
+					onclick={() => onNavigate?.(safeHref(card.edit_href)!)}
 					class="h-8.5 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 inline-flex items-center gap-1 transition-colors"
 				>
 					<Pencil class="w-3 h-3" />

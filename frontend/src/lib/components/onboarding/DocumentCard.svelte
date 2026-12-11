@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { mediaUrl } from '$lib/utils/media-url';
+	import { safeHref } from '$lib/utils/safe-href';
 	import { i18n, t} from '$lib/i18n/index.svelte.js';
 	import { AlertTriangle, CheckCircle2, Eye, Image as ImageIcon, Loader2, RefreshCw, Upload } from 'lucide-svelte';
 
@@ -106,7 +107,9 @@
 			<div class="flex h-full flex-col items-center justify-center gap-1.5 px-3 text-center">
 				<ImageIcon class="h-7 w-7 text-slate-400" aria-hidden="true" />
 				<p class="text-[11px] font-semibold text-slate-600">{t('preview_unavailable')}</p>
-				<a href={url} target="_blank" rel="noopener noreferrer" class="text-[11px] font-bold text-[#5B4DFF] underline">{t('open_file')}</a>
+				{#if safeHref(mediaUrl(url))}
+					<a href={safeHref(mediaUrl(url))} target="_blank" rel="noopener noreferrer" class="text-[11px] font-bold text-[#5B4DFF] underline">{t('open_file')}</a>
+				{/if}
 			</div>
 		{:else}
 			<button

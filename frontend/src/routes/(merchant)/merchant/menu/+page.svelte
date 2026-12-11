@@ -493,7 +493,7 @@
 						<th class={th}>{t('p4_category')}</th>
 						<th class={th}>{@render sortBtn('price', t('p4_price'))}</th>
 						<th class={th}>{@render sortBtn('stock', t('p4_stock'))}</th>
-						<th class={th}>{t('p4_prep_time')}</th>
+						<th class={th}>{merchantStore.isFoodStore ? t('p4_prep_time') : 'Packaging Time'}</th>
 						<th class="{th} text-center min-w-[140px]">{t('p4_live_status')}</th>
 						<th class="{th} text-right">{t('p4_action')}</th>
 					</tr>
@@ -557,9 +557,9 @@
 
 							<!-- Price -->
 							<td class="{td} {item.is_available ? 'bg-white' : 'bg-rose-50/40'} whitespace-nowrap">
-								<span class="font-black font-mono text-[#5B4DFF]">{formatPrice(item.base_price, country.current.currency)}</span>
+								<span class="font-black font-mono text-[#5B4DFF]">{formatPrice(item.base_price, (item as unknown as { currency?: string }).currency || (merchantStore.merchant as unknown as { currency?: string })?.currency || country.current.currency)}</span>
 								{#if item.compare_at_price && item.compare_at_price > item.base_price}
-									<span class="block text-[11px] font-mono text-slate-400 line-through">{formatPrice(item.compare_at_price, country.current.currency)}</span>
+									<span class="block text-[11px] font-mono text-slate-400 line-through">{formatPrice(item.compare_at_price, (item as unknown as { currency?: string }).currency || (merchantStore.merchant as unknown as { currency?: string })?.currency || country.current.currency)}</span>
 								{/if}
 							</td>
 

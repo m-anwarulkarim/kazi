@@ -76,6 +76,12 @@ func main() {
 	if err != nil {
 		zapLog.Fatal("Failed to load environment configuration", zap.Error(err))
 	}
+	if len(cfg.JWTAccessSecret) < 32 || len(cfg.JWTRefreshSecret) < 32 {
+		zapLog.Fatal("JWT_ACCESS_SECRET and JWT_REFRESH_SECRET must each be at least 32 characters")
+	}
+	if cfg.JWTAccessSecret == cfg.JWTRefreshSecret {
+		zapLog.Fatal("JWT_ACCESS_SECRET and JWT_REFRESH_SECRET must not be identical")
+	}
 	zapLog.Info("Configuration loaded", zap.String("env", cfg.AppEnv), zap.String("port", cfg.AppPort))
 	settingscrypt.Configure(cfg.SettingsEncKey, cfg.JWTAccessSecret)
 
@@ -148,6 +154,7 @@ func main() {
 	authRepo := auth.NewUserRepository(db)
 	authService := auth.NewAuthService(authRepo, rdb, cfg, smsProvider)
 	authHandler := auth.NewAuthHandler(authService, cfg.AppEnv)
+	authHandler.SetRedis(rdb)
 	authSecCtrl := auth.NewAuthSecurityController(db, rdb, authService)
 
 	trackingHub := tracking.NewHub(rdb, nc, cfg.JWTAccessSecret)

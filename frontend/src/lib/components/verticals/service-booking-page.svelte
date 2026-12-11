@@ -5,6 +5,7 @@
 	import { auth } from '$lib/stores/auth.svelte';
 	import { userLocation } from '$lib/stores/location.svelte';
 	import { i18n, t } from '$lib/i18n/index.svelte.js';
+	import { safeHref } from '$lib/utils/safe-href';
 	import type { VerticalConfig, VerticalOffer } from '$lib/config/verticals-catalog';
 	import * as Dialog from '$lib/components/ui/dialog/index.js';
 	import { Card, CardContent } from '$lib/components/ui/card/index.js';
@@ -367,9 +368,9 @@
 								{/if}
 
 								{#if config.slug === 'telehealth'}
-									{#if b.meeting_url && b.status !== 'cancelled'}
+									{#if safeHref(b.meeting_url) && b.status !== 'cancelled'}
 										<a
-											href={b.meeting_url}
+											href={safeHref(b.meeting_url)}
 											target="_blank"
 											rel="noopener noreferrer"
 											class="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold"

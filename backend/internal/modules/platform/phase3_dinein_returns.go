@@ -616,11 +616,11 @@ func (h *Handler) DriverUpdateReturnStatus(w http.ResponseWriter, r *http.Reques
 	case "picked_up":
 		res = h.db.WithContext(r.Context()).Exec(`
 			UPDATE return_shipments SET status = 'picked_up', courier_id = COALESCE(courier_id, ?), picked_up_at = now(), updated_at = now()
-			WHERE id = ? AND status IN ('requested', 'pickup_scheduled')`, uid, id)
+			WHERE id = ? AND ((status = 'requested' AND courier_id IS NULL) OR (status = 'pickup_scheduled' AND courier_id = ?))`, uid, id, uid)
 	case "delivered_to_merchant":
 		res = h.db.WithContext(r.Context()).Exec(`
 			UPDATE return_shipments SET status = 'received_by_merchant', received_at = now(), updated_at = now()
-			WHERE id = ? AND status IN ('pickup_scheduled', 'picked_up')`, id)
+			WHERE id = ? AND courier_id = ? AND status IN ('pickup_scheduled', 'picked_up')`, id, uid)
 	default:
 		response.Error(w, http.StatusBadRequest, "Invalid action")
 		return

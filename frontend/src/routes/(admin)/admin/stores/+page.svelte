@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { api } from "$lib/api";
+  import { rankPrefixFirst } from "$lib/utils/search-rank";
   import { t } from "$lib/i18n/index.svelte.js";
   import { Card } from "$lib/components/ui/card/index.js";
   import { toast } from "svelte-sonner";
@@ -213,6 +214,14 @@
           .toLowerCase();
         return haystack.includes(q);
       });
+      list = rankPrefixFirst(list, q, (s) => [
+        s.business_name,
+        s.slug,
+        s.city_name,
+        s.zone?.name,
+        s.zone_name,
+        s.phone,
+      ]);
     }
 
     return list;

@@ -30,23 +30,24 @@ func (h *VerticalsTreeHandler) RegisterAdminRoutes(r chi.Router, authMw func(htt
 	r.Group(func(p chi.Router) {
 		p.Use(authMw)
 		p.Use(middleware.RequireRole("admin", "super_admin"))
+		p.Use(middleware.RequireAdminPermission(h.db, nil, "platform.view"))
 
 		p.Get("/verticals-tree", h.GetVerticalsTree)
 
-		p.Post("/verticals", h.CreateVertical)
-		p.Put("/verticals/{id}", h.UpdateVertical)
-		p.Delete("/verticals/{id}", h.DeleteVertical)
-		p.Post("/verticals/{id}/restore", h.RestoreVertical)
+		p.With(middleware.RequireAdminPermission(h.db, nil, "platform.create")).Post("/verticals", h.CreateVertical)
+		p.With(middleware.RequireAdminPermission(h.db, nil, "platform.edit")).Put("/verticals/{id}", h.UpdateVertical)
+		p.With(middleware.RequireAdminPermission(h.db, nil, "platform.delete")).Delete("/verticals/{id}", h.DeleteVertical)
+		p.With(middleware.RequireAdminPermission(h.db, nil, "platform.edit")).Post("/verticals/{id}/restore", h.RestoreVertical)
 
-		p.Post("/services", h.CreateService)
-		p.Put("/services/{id}", h.UpdateService)
-		p.Delete("/services/{id}", h.DeleteService)
-		p.Post("/services/{id}/restore", h.RestoreService)
+		p.With(middleware.RequireAdminPermission(h.db, nil, "platform.create")).Post("/services", h.CreateService)
+		p.With(middleware.RequireAdminPermission(h.db, nil, "platform.edit")).Put("/services/{id}", h.UpdateService)
+		p.With(middleware.RequireAdminPermission(h.db, nil, "platform.delete")).Delete("/services/{id}", h.DeleteService)
+		p.With(middleware.RequireAdminPermission(h.db, nil, "platform.edit")).Post("/services/{id}/restore", h.RestoreService)
 
-		p.Put("/country-services/{serviceId}", h.UpsertCountryService)
+		p.With(middleware.RequireAdminPermission(h.db, nil, "platform.edit")).Put("/country-services/{serviceId}", h.UpsertCountryService)
 
 		p.Get("/zones/{zoneId}/services", h.GetZoneServices)
-		p.Put("/zones/{zoneId}/services/{serviceId}", h.UpsertZoneService)
+		p.With(middleware.RequireAdminPermission(h.db, nil, "platform.edit")).Put("/zones/{zoneId}/services/{serviceId}", h.UpsertZoneService)
 	})
 }
 

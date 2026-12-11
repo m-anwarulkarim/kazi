@@ -17,6 +17,8 @@ import (
 	"github.com/kazi/delivery-platform/internal/models"
 	"github.com/kazi/delivery-platform/internal/payment/stripe"
 	"github.com/kazi/delivery-platform/internal/shared/response"
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 const GatewayStripe = "stripe"
@@ -126,25 +128,38 @@ func (s *paymentService) HandleStripeWebhook(ctx context.Context, payload []byte
 	}
 
 	var gl PaymentGatewayLog
-	if err := s.db.WithContext(ctx).Where("payment_id = ? AND gateway = ?", piID, GatewayStripe).First(&gl).Error; err != nil {
-		return errors.New("unknown payment session") // Stripe will retry; we never mark something paid we did not start
+	alreadyProcessed := false
+	if err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+			Where("payment_id = ? AND gateway = ?", piID, GatewayStripe).First(&gl).Error; err != nil {
+			return errors.New("unknown payment session")
+		}
+		if gl.Status == "success" {
+			alreadyProcessed = true
+			return nil
+		}
+		var o models.Order
+		if err := tx.First(&o, "id = ?", gl.OrderID).Error; err != nil {
+			return ErrPayableNotFound
+		}
+		if err := validateStripeSuccess(ev, gl.Amount, o.Currency); err != nil {
+			return err
+		}
+		if err := tx.Model(&PaymentGatewayLog{}).Where("id = ?", gl.ID).Updates(map[string]interface{}{
+			"trx_id": piID,
+			"status": "success",
+		}).Error; err != nil {
+			return err
+		}
+		return tx.Model(&models.Order{}).
+			Where("id = ? AND total_amount <= ?", gl.OrderID, gl.Amount).
+			Updates(map[string]interface{}{"payment_status": "paid"}).Error
+	}); err != nil {
+		return err
 	}
-	if gl.Status == "success" {
+	if alreadyProcessed {
 		return nil
 	}
-	var o models.Order
-	if err := s.db.WithContext(ctx).First(&o, "id = ?", gl.OrderID).Error; err != nil {
-		return ErrPayableNotFound
-	}
-	if err := validateStripeSuccess(ev, gl.Amount, o.Currency); err != nil {
-		return err
-	}
-	if err := s.repo.UpdatePaymentGatewayLog(ctx, piID, piID, "success"); err != nil {
-		return err
-	}
-	_ = s.db.WithContext(ctx).Model(&models.Order{}).
-		Where("id = ? AND total_amount <= ?", gl.OrderID, gl.Amount).
-		Updates(map[string]interface{}{"payment_status": "paid"}).Error
 	s.autoAcceptPaidOrder(ctx, gl.OrderID)
 	if s.producer != nil {
 		_ = s.producer.Publish(ctx, events.TopicPaymentCompleted, gl.OrderID.String(), events.PaymentPayload{

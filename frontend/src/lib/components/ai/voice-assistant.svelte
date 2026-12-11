@@ -9,6 +9,7 @@
 	import { userLocation } from '$lib/stores/location.svelte';
 	import { api } from '$lib/api';
 	import { isValidCoordinate } from '$lib/utils/geo';
+	import { escapeHtml } from '$lib/utils/safe-href';
 	import { goto } from '$app/navigation';
 	import { onMount } from 'svelte';
 	import VoiceOrb from './voice-orb.svelte';
@@ -398,7 +399,7 @@
 					<div class="flex justify-start">
 						<div class="max-w-[85%] space-y-2">
 							<div class="px-4 py-3 rounded-2xl rounded-bl-sm bg-white/[0.05] backdrop-blur-sm border border-white/[0.08] text-xs text-emerald-100/90 leading-relaxed whitespace-pre-line">
-								{@html msg.content.replace(/\*\*([^*]+)\*\*/g, '<strong class="text-white font-bold">$1</strong>').replace(/`([^`]+)`/g, '<code class="px-1.5 py-0.5 rounded bg-[#00EB79]/15 text-[#00EB79] text-[10px] font-mono">$1</code>')}
+								{@html escapeHtml(msg.content).replace(/\*\*([^*]+)\*\*/g, '<strong class="text-white font-bold">$1</strong>').replace(/`([^`]+)`/g, '<code class="px-1.5 py-0.5 rounded bg-[#00EB79]/15 text-[#00EB79] text-[10px] font-mono">$1</code>')}
 							</div>
 
 							<!-- Action buttons -->

@@ -182,8 +182,11 @@ func (h *Hub) authenticateToken(tokenStr string) (uuid.UUID, string, error) {
 
 	claims := &wsClaims{}
 	token, err := jwt.ParseWithClaims(tokenStr, claims, func(t *jwt.Token) (interface{}, error) {
+		if _, ok := t.Method.(*jwt.SigningMethodHMAC); !ok {
+			return nil, jwt.ErrTokenSignatureInvalid
+		}
 		return []byte(h.jwtSecret), nil
-	})
+	}, jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}))
 	if err != nil || !token.Valid {
 		return uuid.Nil, "", fmt.Errorf("invalid token")
 	}

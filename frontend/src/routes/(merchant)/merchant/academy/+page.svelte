@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { safeHref } from '$lib/utils/safe-href';
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
 	import { t, i18n, formatNumber } from '$lib/i18n/index.svelte.js';
@@ -289,9 +290,9 @@
 							<span>{t('watch_tutorial')}</span>
 						</Button>
 
-						{#if featuredVideo.action_url}
+						{#if safeHref(featuredVideo.action_url)}
 							<a
-								href={featuredVideo.action_url}
+								href={safeHref(featuredVideo.action_url)}
 								class="inline-flex items-center gap-1.5 text-xs font-medium px-4 py-2.5 rounded-2xl bg-card border border-border/60 hover:bg-muted/50 text-foreground transition-colors"
 							>
 								<span>{featuredVideo.action_label || 'Go to Page'}</span>
@@ -494,9 +495,9 @@
 						{t('close')}
 					</Button>
 
-					{#if activeVideo.action_url}
+					{#if safeHref(activeVideo.action_url)}
 						<a
-							href={activeVideo.action_url}
+							href={safeHref(activeVideo.action_url)}
 							class="inline-flex items-center gap-2 text-xs font-semibold bg-primary text-primary-foreground px-5 py-2.5 rounded-2xl shadow-sm hover:bg-primary/90 transition-all"
 						>
 							<span>{activeVideo.action_label || 'Go to Feature'}</span>

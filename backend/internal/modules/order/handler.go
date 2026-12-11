@@ -485,6 +485,29 @@ func (h *OrderHandler) UpdateStaffNotes(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
+	userID := middleware.GetUserID(r)
+	role := middleware.GetUserRole(r)
+	if role != "admin" && role != "super_admin" {
+		ord, findErr := h.service.GetOrderByID(r.Context(), orderID)
+		if findErr != nil || ord == nil {
+			response.Error(w, http.StatusNotFound, "Order not found")
+			return
+		}
+		var allowed bool
+		if h.db != nil {
+			_ = h.db.WithContext(r.Context()).Raw(`
+				SELECT EXISTS(
+					SELECT 1 FROM merchants WHERE id = ? AND user_id = ? AND deleted_at IS NULL
+					UNION
+					SELECT 1 FROM merchant_staff WHERE merchant_id = ? AND user_id = ? AND is_active = true AND status = 'active'
+				)`, ord.MerchantID, userID, ord.MerchantID, userID).Scan(&allowed).Error
+		}
+		if !allowed {
+			response.Error(w, http.StatusForbidden, "Forbidden: only admins or owning store staff can update staff notes")
+			return
+		}
+	}
+
 	var req UpdateStaffNotesRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		response.Error(w, http.StatusBadRequest, "Invalid request body")
@@ -624,6 +647,12 @@ func (h *OrderHandler) GetTicketByID(w http.ResponseWriter, r *http.Request) {
 	ticket, err := h.service.GetTicketByID(r.Context(), id)
 	if err != nil || ticket == nil {
 		response.Error(w, http.StatusNotFound, "Support ticket not found")
+		return
+	}
+	actorID := middleware.GetUserID(r)
+	role := middleware.GetUserRole(r)
+	if ticket.UserID != actorID && role != "admin" && role != "super_admin" {
+		response.Error(w, http.StatusForbidden, "Forbidden: you cannot view this support ticket")
 		return
 	}
 	response.Success(w, http.StatusOK, "Support ticket details", ticket)
@@ -1085,6 +1114,15 @@ func (h *OrderHandler) GetOrderSubstitutions(w http.ResponseWriter, r *http.Requ
 		response.Error(w, http.StatusBadRequest, "Invalid order ID")
 		return
 	}
+	ord, err := h.service.GetOrderByID(r.Context(), orderID)
+	if err != nil || ord == nil {
+		response.Error(w, http.StatusNotFound, "Order not found")
+		return
+	}
+	if !h.canViewOrder(r, middleware.GetUserID(r), ord) {
+		response.Error(w, http.StatusForbidden, "Forbidden: you cannot view substitutions for this order")
+		return
+	}
 
 	subs, err := h.service.GetOrderSubstitutions(r.Context(), orderID)
 	if err != nil {
@@ -1111,10 +1149,24 @@ func (h *OrderHandler) UpdateDeliveryTime(w http.ResponseWriter, r *http.Request
 	}
 	actorRole := middleware.GetUserRole(r)
 
-	// Only rider, admin, super_admin can change delivery time
-	if actorRole != "rider" && actorRole != "admin" && actorRole != "super_admin" {
+	// Only assigned rider, admin, or super_admin can change delivery time
+	if actorRole != "rider" && actorRole != "driver" && actorRole != "admin" && actorRole != "super_admin" {
 		response.Error(w, http.StatusForbidden, "only riders and admins can update delivery time")
 		return
+	}
+	if actorRole != "admin" && actorRole != "super_admin" {
+		ord, findErr := h.service.GetOrderByID(r.Context(), orderID)
+		if findErr != nil || ord == nil {
+			response.Error(w, http.StatusNotFound, "order not found")
+			return
+		}
+		var drv struct{ ID uuid.UUID }
+		if h.db == nil || h.db.WithContext(r.Context()).Table("drivers").
+			Select("id").Where("user_id = ? AND deleted_at IS NULL", actorID).Take(&drv).Error != nil ||
+			ord.DriverID == nil || *ord.DriverID != drv.ID {
+			response.Error(w, http.StatusForbidden, "only the assigned rider can extend this order's delivery time")
+			return
+		}
 	}
 
 	var req UpdateDeliveryTimeRequest
@@ -1165,6 +1217,15 @@ func (h *OrderHandler) GetDeliveryTimeLogs(w http.ResponseWriter, r *http.Reques
 	orderID, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
 		response.Error(w, http.StatusBadRequest, "invalid order ID")
+		return
+	}
+	ord, err := h.service.GetOrderByID(r.Context(), orderID)
+	if err != nil || ord == nil {
+		response.Error(w, http.StatusNotFound, "order not found")
+		return
+	}
+	if !h.canViewOrder(r, middleware.GetUserID(r), ord) {
+		response.Error(w, http.StatusForbidden, "Forbidden: you cannot view delivery time logs for this order")
 		return
 	}
 

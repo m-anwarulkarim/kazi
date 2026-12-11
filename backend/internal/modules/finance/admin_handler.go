@@ -28,6 +28,7 @@ func (h *AdminHandler) RegisterAdminRoutes(r chi.Router, authMw func(http.Handle
 	r.Group(func(p chi.Router) {
 		p.Use(authMw)
 		p.Use(middleware.RequireRole("admin", "super_admin"))
+		p.Use(middleware.RequireAdminPermission(h.db, nil, "finance.view"))
 
 		p.Get("/finance/pnl", h.PnL)
 		p.Get("/finance/pnl/export", h.PnLExport)
@@ -35,12 +36,12 @@ func (h *AdminHandler) RegisterAdminRoutes(r chi.Router, authMw func(http.Handle
 		p.Get("/finance/journal/{kind}/{id}", h.EntityJournal)
 
 		p.Get("/finance/reconciliation", h.ListRecon)
-		p.Post("/finance/reconciliation/run", h.RunRecon)
+		p.With(middleware.RequireAdminPermission(h.db, nil, "finance.edit")).Post("/finance/reconciliation/run", h.RunRecon)
 		p.Get("/finance/reconciliation/{id}", h.GetRecon)
-		p.Post("/finance/reconciliation/settle/{kind}/{id}", h.SettleEntity)
+		p.With(middleware.RequireAdminPermission(h.db, nil, "finance.approve")).Post("/finance/reconciliation/settle/{kind}/{id}", h.SettleEntity)
 
 		p.Get("/finance/backfill/dry-run", h.BackfillPreview)
-		p.Post("/finance/backfill/apply", h.BackfillApply)
+		p.With(middleware.RequireAdminPermission(h.db, nil, "finance.approve")).Post("/finance/backfill/apply", h.BackfillApply)
 	})
 }
 

@@ -101,13 +101,21 @@
 		activeCoupons.length >= 1 && activeCoupons.length <= 2 && Boolean(activeFeaturedOffer)
 	);
 
+	let stripSeq = 0;
+
 	async function loadStrip() {
+		const mine = ++stripSeq;
 		if (userLocation.isServiceable === false) {
 			coupons = [];
 			featuredOffer = null;
+			loading = false;
 			return;
 		}
-		loading = true;
+		// Stale-while-revalidate: never flash skeleton/empty when offers are already on screen
+		const hasExisting = coupons.length > 0 || featuredOffer !== null;
+		if (!hasExisting) {
+			loading = true;
+		}
 		try {
 			const qs = verticalSlug ? `?vertical=${encodeURIComponent(verticalSlug)}` : '';
 			const res = await api.get<{
@@ -115,13 +123,13 @@
 				featured_offer: ClaimableOffer | null;
 				all_offers: ClaimableOffer[];
 			}>(`/offers/strip${qs}`);
+			if (mine !== stripSeq) return;
 			coupons = res.data?.coupons ?? [];
 			featuredOffer = res.data?.featured_offer ?? null;
 		} catch {
-			coupons = [];
-			featuredOffer = null;
+			// Keep existing offers on transient network error instead of collapsing the strip
 		} finally {
-			loading = false;
+			if (mine === stripSeq) loading = false;
 		}
 	}
 

@@ -575,9 +575,7 @@ func (s *adminService) CreateProduct(ctx context.Context, req *ProductFormInput)
 	if req.UnitID != nil {
 		item.UnitID = req.UnitID
 	}
-	if req.Currency != "" {
-		item.Currency = strings.ToUpper(strings.TrimSpace(req.Currency))
-	}
+	item.Currency = s.resolveMerchantCurrency(ctx, item.MerchantID)
 	if req.DiscountReason != "" {
 		dr := strings.TrimSpace(req.DiscountReason)
 		item.DiscountReason = &dr
@@ -666,6 +664,16 @@ func (s *adminService) CreateProduct(ctx context.Context, req *ProductFormInput)
 	return item, err
 }
 
+func (s *adminService) resolveMerchantCurrency(ctx context.Context, merchantID uuid.UUID) string {
+	var m models.Merchant
+	if err := s.repo.GetDB().WithContext(ctx).Select("id", "country_id", "currency").First(&m, "id = ?", merchantID).Error; err == nil {
+		if c := strings.TrimSpace(m.ResolveCurrency(s.repo.GetDB().WithContext(ctx))); c != "" {
+			return strings.ToUpper(c)
+		}
+	}
+	return "BDT"
+}
+
 func (s *adminService) UpdateProduct(ctx context.Context, id uuid.UUID, req *ProductFormInput) (*models.Product, error) {
 	item, err := s.repo.GetProductByID(ctx, id)
 	if err != nil {
@@ -698,9 +706,7 @@ func (s *adminService) UpdateProduct(ctx context.Context, id uuid.UUID, req *Pro
 	item.DescriptionBn = nullIfEmptyString(descBn)
 	item.Translations = models.JSON(translations)
 	item.Price = ToPaisa(req.BasePrice)
-	if req.Currency != "" {
-		item.Currency = strings.ToUpper(strings.TrimSpace(req.Currency))
-	}
+	item.Currency = s.resolveMerchantCurrency(ctx, item.MerchantID)
 	item.IsAvailable = req.IsAvailable
 	item.IsFeatured = req.IsFeatured
 	item.TrackStock = req.TrackStock

@@ -156,8 +156,49 @@ func (r *orderRepository) CreateOrderGuarded(ctx context.Context, o *models.Orde
 		}
 
 		if o.CouponID != nil {
-			_ = tx.Model(&models.Coupon{}).Where("id = ?", *o.CouponID).
+			var coupon models.Coupon
+			if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+				First(&coupon, "id = ?", *o.CouponID).Error; err != nil {
+				return fmt.Errorf("coupon no longer available")
+			}
+			now := time.Now().UTC()
+			if !coupon.IsActive || now.Before(coupon.StartsAt) || now.After(coupon.ExpiresAt) {
+				return fmt.Errorf("coupon is no longer active")
+			}
+			if coupon.MaxUsesTotal != nil && *coupon.MaxUsesTotal > 0 && coupon.UsedCount >= *coupon.MaxUsesTotal {
+				return fmt.Errorf("coupon usage limit reached")
+			}
+			if coupon.MaxUsesPerUser > 0 {
+				var userUses int64
+				if err := tx.Model(&models.CouponUsage{}).
+					Where("coupon_id = ? AND user_id = ?", coupon.ID, o.UserID).
+					Count(&userUses).Error; err != nil {
+					return err
+				}
+				if int(userUses) >= coupon.MaxUsesPerUser {
+					return fmt.Errorf("coupon per-user usage limit reached")
+				}
+			}
+			res := tx.Model(&models.Coupon{}).
+				Where("id = ? AND (max_uses_total IS NULL OR max_uses_total <= 0 OR used_count < max_uses_total)", coupon.ID).
 				UpdateColumn("used_count", gorm.Expr("used_count + 1"))
+			if res.Error != nil {
+				return res.Error
+			}
+			if res.RowsAffected == 0 {
+				return fmt.Errorf("coupon usage limit reached")
+			}
+			usage := models.CouponUsage{
+				ID:             uuid.New(),
+				CouponID:       coupon.ID,
+				UserID:         o.UserID,
+				OrderID:        o.ID,
+				DiscountAmount: o.DiscountAmount,
+				CreatedAt:      now,
+			}
+			if err := tx.Create(&usage).Error; err != nil {
+				return fmt.Errorf("failed to record coupon usage: %w", err)
+			}
 		}
 
 		return nil

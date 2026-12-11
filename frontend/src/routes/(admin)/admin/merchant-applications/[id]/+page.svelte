@@ -250,6 +250,7 @@
 			throw new Error(res.message || `Failed to update ${label}`);
 		}
 		app = res.data;
+		syncMapFromApp(res.data);
 		toast.success(`${label} updated`);
 		void loadHistory();
 	}
@@ -356,7 +357,7 @@
 	<title>{app?.business_name || 'Merchant Application'} | KAZI Admin</title>
 </svelte:head>
 
-<div class="w-full min-w-0 mx-auto max-w-6xl space-y-6 pb-16">
+<div class="w-full min-w-0 mx-auto max-w-6xl space-y-6 pb-16 overflow-x-hidden">
 	{#if loading}
 		<div class="flex items-center justify-center py-24 text-slate-400 text-xs gap-2">
 			<RefreshCw class="w-5 h-5 animate-spin text-[#5B4DFF]" />
@@ -529,7 +530,7 @@
 				</div>
 			{/if}
 
-			<div class="grid grid-cols-1 lg:grid-cols-2 gap-6 min-w-0">
+			<div class="grid grid-cols-1 xl:grid-cols-2 gap-6 min-w-0">
 				<!-- 1. Business & Tax Info -->
 				<Card class="min-w-0 overflow-hidden rounded-2xl border-slate-200/80 shadow-2xs">
 					<CardHeader class="pb-3 border-b border-slate-100">
@@ -538,7 +539,7 @@
 							Business & Tax Info
 						</CardTitle>
 					</CardHeader>
-					<CardContent class="pt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
+					<CardContent class="pt-4 grid grid-cols-1 sm:grid-cols-2 gap-3 min-w-0">
 						<InlineEditableField {editMode}
 							label="Store Name"
 							value={app.business_name}
@@ -593,7 +594,7 @@
 							Applicant & Contact
 						</CardTitle>
 					</CardHeader>
-					<CardContent class="pt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
+					<CardContent class="pt-4 grid grid-cols-1 sm:grid-cols-2 gap-3 min-w-0">
 						<InlineEditableField {editMode}
 							label="Applicant Name"
 							value={app.applicant_name}
@@ -646,12 +647,13 @@
 							</Button>
 						{/if}
 					</CardHeader>
-					<CardContent class="pt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
-						<div class="sm:col-span-2">
+					<CardContent class="pt-4 grid grid-cols-1 sm:grid-cols-2 gap-3 min-w-0">
+						<div class="sm:col-span-2 min-w-0">
 							<InlineEditableField {editMode}
 								label="Full Address"
 								value={app.full_address}
 								type="address"
+								countryCode={app.country_code || ''}
 								disabled={!canEdit}
 								onSelectPlace={async (p) => {
 									if (!app) return;
@@ -693,11 +695,11 @@
 							disabled={!canEdit}
 							onSave={(v) => patchField('state_code', v, 'State / Region')}
 						/>
-						<div class="rounded-xl border border-slate-200/80 bg-slate-50/70 px-3.5 py-2.5">
+						<div class="min-w-0 rounded-xl border border-slate-200/80 bg-slate-50/70 px-3.5 py-2.5">
 							<span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 block mb-1">
 								GPS Coordinates
 							</span>
-							<span class="text-xs font-mono font-bold text-slate-800">
+							<span class="text-xs font-mono font-bold text-slate-800 break-all">
 								{#if mapLat != null && mapLng != null}
 									{mapLat.toFixed(5)}, {mapLng.toFixed(5)}
 								{:else}
@@ -705,7 +707,7 @@
 								{/if}
 							</span>
 						</div>
-						<div class="sm:col-span-2 pt-2 border-t border-slate-100">
+						<div class="sm:col-span-2 min-w-0 pt-2 border-t border-slate-100">
 							<AddressMapPicker
 								countryCode={app.country_code || 'BD'}
 								bind:lat={mapLat}
@@ -727,7 +729,7 @@
 							Bank & MFS Payout
 						</CardTitle>
 					</CardHeader>
-					<CardContent class="pt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
+					<CardContent class="pt-4 grid grid-cols-1 sm:grid-cols-2 gap-3 min-w-0">
 						<InlineEditableField {editMode}
 							label="Bank Name"
 							value={app.bank_name}

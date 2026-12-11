@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { safeHref } from '$lib/utils/safe-href';
 	import { onMount } from 'svelte';
 	import { api } from '$lib/api';
 	import { t, i18n, formatNumber } from '$lib/i18n/index.svelte.js';
@@ -564,10 +565,10 @@
 				{/if}
 
 				<!-- Action CTA -->
-				{#if previewTutorial.action_url}
+				{#if safeHref(previewTutorial.action_url)}
 					<div class="flex justify-end pt-1">
 						<a
-							href={previewTutorial.action_url}
+							href={safeHref(previewTutorial.action_url)}
 							target="_blank"
 							rel="noopener noreferrer"
 							class="inline-flex items-center gap-1.5 text-xs font-medium bg-primary text-primary-foreground px-4 py-2 rounded-xl shadow-xs hover:bg-primary/90 transition-all"

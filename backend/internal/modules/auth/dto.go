@@ -9,7 +9,7 @@ type RegisterRequest struct {
 	FullName     string `json:"full_name" validate:"required,min=2,max=100"`
 	Phone        string `json:"phone" validate:"required,min=10,max=20"`
 	Email        string `json:"email,omitempty" validate:"omitempty,email"`
-	Password     string `json:"password" validate:"required,min=6"`
+	Password     string `json:"password" validate:"required,min=6,max=72"`
 	Role         string `json:"role,omitempty"`
 	CountryCode  string `json:"country_code,omitempty"`
 	ReferralCode string `json:"referral_code,omitempty"`
@@ -41,8 +41,8 @@ type ResetPasswordRequest struct {
 }
 
 type GoogleLoginRequest struct {
-	IDToken   string `json:"id_token,omitempty"`
-	Email     string `json:"email" validate:"required,email"`
+	IDToken   string `json:"id_token" validate:"required"`
+	Email     string `json:"email,omitempty" validate:"omitempty,email"`
 	FullName  string `json:"full_name,omitempty"`
 	AvatarURL string `json:"avatar_url,omitempty"`
 }

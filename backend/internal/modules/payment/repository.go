@@ -194,9 +194,13 @@ func (r *paymentRepository) GetRiderCashLimit(ctx context.Context, riderID uuid.
 }
 
 func (r *paymentRepository) AddRiderCashCollection(ctx context.Context, riderID uuid.UUID, amountPaisa int64) error {
+	if amountPaisa <= 0 {
+		return errors.New("cash collection amount must be positive")
+	}
 	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var limit RiderCashLimit
-		if err := tx.Where("rider_id = ?", riderID).First(&limit).Error; err != nil {
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+			Where("rider_id = ?", riderID).First(&limit).Error; err != nil {
 			return err
 		}
 
@@ -212,9 +216,13 @@ func (r *paymentRepository) AddRiderCashCollection(ctx context.Context, riderID 
 }
 
 func (r *paymentRepository) RecordRiderDeposit(ctx context.Context, riderID uuid.UUID, amountPaisa int64) error {
+	if amountPaisa <= 0 {
+		return errors.New("deposit amount must be positive")
+	}
 	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var limit RiderCashLimit
-		if err := tx.Where("rider_id = ?", riderID).First(&limit).Error; err != nil {
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+			Where("rider_id = ?", riderID).First(&limit).Error; err != nil {
 			return err
 		}
 
@@ -226,8 +234,10 @@ func (r *paymentRepository) RecordRiderDeposit(ctx context.Context, riderID uuid
 		now := time.Now().UTC()
 		// Journal the cash the rider actually hands over (never more than they hold).
 		deposited := limit.CollectedCash - newTotal
-		if _, err := finance.RecordRiderCashDeposit(ctx, tx, riderID, deposited, uuid.New().String()); err != nil {
-			return err
+		if deposited > 0 {
+			if _, err := finance.RecordRiderCashDeposit(ctx, tx, riderID, deposited, uuid.New().String()); err != nil {
+				return err
+			}
 		}
 
 		return tx.Model(&limit).Updates(map[string]interface{}{

@@ -6,32 +6,39 @@ import (
 	"log"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/middleware"
 	"github.com/kazi/delivery-platform/internal/shared/response"
 	"github.com/kazi/delivery-platform/internal/shared/validator"
+	"github.com/redis/go-redis/v9"
 )
 
 type AuthHandler struct {
 	service AuthService
 	appEnv  string
+	rdb     *redis.Client
 }
 
 func NewAuthHandler(service AuthService, appEnv string) *AuthHandler {
 	return &AuthHandler{service: service, appEnv: appEnv}
 }
 
+func (h *AuthHandler) SetRedis(rdb *redis.Client) {
+	h.rdb = rdb
+}
+
 func (h *AuthHandler) RegisterRoutes(r chi.Router, authMiddleware func(http.Handler) http.Handler) {
 	r.Get("/config", h.GetAuthConfig)
-	r.Post("/register", h.Register)
-	r.Post("/login", h.Login)
-	r.Post("/google", h.LoginWithGoogle)
-	r.Post("/otp/send", h.SendOTP)
-	r.Post("/otp/verify", h.VerifyOTP)
-	r.Post("/reset-password", h.ResetPassword)
-	r.Post("/refresh", h.RefreshToken)
+	r.With(middleware.RateLimitMiddleware(h.rdb, "auth_register", 10, 15*time.Minute)).Post("/register", h.Register)
+	r.With(middleware.RateLimitMiddleware(h.rdb, "auth_login", 20, 15*time.Minute)).Post("/login", h.Login)
+	r.With(middleware.RateLimitMiddleware(h.rdb, "auth_google", 20, 15*time.Minute)).Post("/google", h.LoginWithGoogle)
+	r.With(middleware.RateLimitMiddleware(h.rdb, "auth_otp_send", 10, 15*time.Minute)).Post("/otp/send", h.SendOTP)
+	r.With(middleware.RateLimitMiddleware(h.rdb, "auth_otp_verify", 15, 15*time.Minute)).Post("/otp/verify", h.VerifyOTP)
+	r.With(middleware.RateLimitMiddleware(h.rdb, "auth_reset_pw", 10, 15*time.Minute)).Post("/reset-password", h.ResetPassword)
+	r.With(middleware.RateLimitMiddleware(h.rdb, "auth_refresh", 60, 15*time.Minute)).Post("/refresh", h.RefreshToken)
 
 	r.Group(func(protected chi.Router) {
 		protected.Use(authMiddleware)

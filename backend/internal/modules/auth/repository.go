@@ -25,7 +25,9 @@ type UserRepository interface {
 	GetAddressesByUserID(ctx context.Context, userID uuid.UUID) ([]models.UserAddress, error)
 	DeleteAddress(ctx context.Context, addressID uuid.UUID, userID uuid.UUID) error
 	SaveSession(ctx context.Context, session *models.UserSession) error
+	FindSessionByRefreshHash(ctx context.Context, refreshHash string) (*models.UserSession, error)
 	RevokeSession(ctx context.Context, tokenHash string) error
+	RevokeAllUserSessions(ctx context.Context, userID uuid.UUID) error
 	GetNotifications(ctx context.Context, userID uuid.UUID, limit, offset int) ([]models.Notification, error)
 	MarkNotificationAsRead(ctx context.Context, id uuid.UUID, userID uuid.UUID) error
 	DB() *gorm.DB
@@ -169,8 +171,29 @@ func (r *userRepository) SaveSession(ctx context.Context, session *models.UserSe
 	return r.db.WithContext(ctx).Create(session).Error
 }
 
+func (r *userRepository) FindSessionByRefreshHash(ctx context.Context, refreshHash string) (*models.UserSession, error) {
+	if r.db == nil || refreshHash == "" {
+		return nil, nil
+	}
+	var session models.UserSession
+	err := r.db.WithContext(ctx).Where("refresh_token_hash = ?", refreshHash).First(&session).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, nil
+	}
+	return &session, err
+}
+
 func (r *userRepository) RevokeSession(ctx context.Context, tokenHash string) error {
-	return r.db.WithContext(ctx).Where("token_hash = ?", tokenHash).Delete(&models.UserSession{}).Error
+	return r.db.WithContext(ctx).
+		Where("refresh_token_hash = ? OR token_hash = ?", tokenHash, tokenHash).
+		Delete(&models.UserSession{}).Error
+}
+
+func (r *userRepository) RevokeAllUserSessions(ctx context.Context, userID uuid.UUID) error {
+	if r.db == nil {
+		return nil
+	}
+	return r.db.WithContext(ctx).Where("user_id = ?", userID).Delete(&models.UserSession{}).Error
 }
 
 func (r *userRepository) GetNotifications(ctx context.Context, userID uuid.UUID, limit, offset int) ([]models.Notification, error) {

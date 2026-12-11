@@ -22,6 +22,7 @@
 	import { formatPrice } from '$lib/i18n/index.svelte.js';
 	import { toast } from 'svelte-sonner';
 	import CategoryTreePicker, { type CategoryTreeNode } from '$lib/components/shared/CategoryTreePicker.svelte';
+	import AiCatalogAssistButton from '$lib/components/shared/AiCatalogAssistButton.svelte';
 
 	interface MasterProduct {
 		id: string;
@@ -543,18 +544,34 @@
 
 			<div class="flex-1 space-y-4 overflow-y-auto p-5">
 				<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-					<div>
-						<label class="mb-1 block text-xs font-semibold text-slate-700">Product Name *</label>
+					<div class="sm:col-span-2">
+						<div class="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+							<label class="block text-xs font-semibold text-slate-700" for="mp-name">Product Name *</label>
+							<AiCatalogAssistButton
+								entityType="product"
+								currentTitle={formName}
+								currentDescription={formDescription}
+								imageUrl={formImageUrl}
+								serviceSlug={formVertical}
+								countryCode={country.code}
+								onApply={(res) => {
+									if (res.title) formName = res.title;
+									if (res.description) formDescription = res.description;
+								}}
+							/>
+						</div>
 						<input
+							id="mp-name"
 							type="text"
 							bind:value={formName}
 							placeholder="e.g. Fresh Milk 1L"
 							class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
 						/>
 					</div>
-					<div>
-						<label class="mb-1 block text-xs font-semibold text-slate-700">Brand</label>
+					<div class="sm:col-span-2">
+						<label class="mb-1 block text-xs font-semibold text-slate-700" for="mp-brand">Brand</label>
 						<input
+							id="mp-brand"
 							type="text"
 							bind:value={formBrand}
 							placeholder="e.g. Aarong, Unilever, Square"

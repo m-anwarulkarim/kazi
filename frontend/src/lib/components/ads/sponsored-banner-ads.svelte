@@ -146,7 +146,8 @@
 				{@const st = getAdStyleToken(ad.style_preset)}
 				<a
 					href={resolveAdHref(ad)}
-					class="w-full transition-all duration-500 cursor-pointer text-left {idx === currentSlide ? 'block' : 'hidden'}"
+					style="-webkit-tap-highlight-color: transparent;"
+					class="w-full cursor-pointer text-left outline-none focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/60 select-none {idx === currentSlide ? 'block' : 'hidden'}"
 					onclick={() => handleClick(ad)}
 				>
 					{#if ad.format === 'text_banner'}

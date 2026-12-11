@@ -180,7 +180,8 @@
 	</div>
 
 	{#if editing}
-		<div class="w-full min-w-0 space-y-1.5">
+		<!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
+		<div class="w-full min-w-0 space-y-1.5" onclick={(e) => e.stopPropagation()}>
 			{#if type === 'select'}
 				<select
 					bind:this={inputEl}
@@ -241,14 +242,17 @@
 				/>
 			{/if}
 
-			<div class="flex items-center justify-between gap-2 pt-0.5">
+			<div class="flex flex-wrap items-center justify-between gap-1.5 pt-0.5">
 				<span class="text-[10px] text-slate-400 dark:text-slate-500 hidden sm:inline">
 					{type === 'textarea' ? 'Ctrl+Enter to save · Esc' : 'Enter to save · Esc'}
 				</span>
-				<div class="flex items-center gap-1.5 ml-auto">
+				<div class="flex flex-wrap items-center gap-1.5 ml-auto">
 					<button
 						type="button"
-						onclick={cancelEdit}
+						onclick={(e) => {
+							e.stopPropagation();
+							cancelEdit();
+						}}
 						disabled={saving}
 						title="Cancel (Esc)"
 						aria-label="Cancel editing {label}"
@@ -259,7 +263,10 @@
 					</button>
 					<button
 						type="button"
-						onclick={() => void commitSave()}
+						onclick={(e) => {
+							e.stopPropagation();
+							void commitSave();
+						}}
 						disabled={saving}
 						title="Save (Enter)"
 						aria-label="Save {label}"
@@ -277,7 +284,7 @@
 		</div>
 	{:else}
 		<div
-			class="text-sm font-bold text-slate-900 dark:text-white break-words min-w-0 {mono ? 'font-mono text-xs' : ''} {displayValue === '—'
+			class="text-sm font-bold text-slate-900 dark:text-white min-w-0 {type === 'email' || mono ? 'break-all' : 'break-words'} {mono ? 'font-mono text-xs' : ''} {displayValue === '—'
 				? 'text-slate-400 font-normal'
 				: ''}"
 		>

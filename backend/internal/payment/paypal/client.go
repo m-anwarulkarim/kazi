@@ -115,9 +115,12 @@ type CreateOrderInput struct {
 }
 
 type OrderResponse struct {
-	ID           string `json:"id"`
-	Status       string `json:"status"` // CREATED, SAVED, APPROVED, VOIDED, COMPLETED, PAYER_ACTION_REQUIRED
-	ApprovalLink string `json:"approval_link,omitempty"`
+	ID               string `json:"id"`
+	Status           string `json:"status"` // CREATED, SAVED, APPROVED, VOIDED, COMPLETED, PAYER_ACTION_REQUIRED
+	ApprovalLink     string `json:"approval_link,omitempty"`
+	CapturedValue    string `json:"captured_value,omitempty"`
+	CapturedCurrency string `json:"captured_currency,omitempty"`
+	ReferenceID      string `json:"reference_id,omitempty"`
 }
 
 // CreateOrder initiates a PayPal order and returns the approval URL for the customer
@@ -239,15 +242,42 @@ func (c *Client) CaptureOrder(ctx context.Context, paypalOrderID string) (*Order
 	}
 
 	var raw struct {
-		ID     string `json:"id"`
-		Status string `json:"status"`
+		ID            string `json:"id"`
+		Status        string `json:"status"`
+		PurchaseUnits []struct {
+			ReferenceID string `json:"reference_id"`
+			CustomID    string `json:"custom_id"`
+			Payments    struct {
+				Captures []struct {
+					Status string `json:"status"`
+					Amount struct {
+						CurrencyCode string `json:"currency_code"`
+						Value        string `json:"value"`
+					} `json:"amount"`
+				} `json:"captures"`
+			} `json:"payments"`
+		} `json:"purchase_units"`
 	}
 	if err := json.Unmarshal(respBytes, &raw); err != nil {
 		return nil, err
 	}
 
-	return &OrderResponse{
+	out := &OrderResponse{
 		ID:     raw.ID,
 		Status: raw.Status,
-	}, nil
+	}
+	if len(raw.PurchaseUnits) > 0 {
+		pu := raw.PurchaseUnits[0]
+		if pu.CustomID != "" {
+			out.ReferenceID = pu.CustomID
+		} else {
+			out.ReferenceID = pu.ReferenceID
+		}
+		if len(pu.Payments.Captures) > 0 {
+			cap0 := pu.Payments.Captures[0]
+			out.CapturedValue = cap0.Amount.Value
+			out.CapturedCurrency = cap0.Amount.CurrencyCode
+		}
+	}
+	return out, nil
 }

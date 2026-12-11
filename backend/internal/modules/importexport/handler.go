@@ -36,6 +36,7 @@ func (h *Handler) RegisterAdminRoutes(r chi.Router, authMw func(http.Handler) ht
 	r.Group(func(p chi.Router) {
 		p.Use(authMw)
 		p.Use(middleware.RequireRole("admin", "super_admin"))
+		p.Use(middleware.RequireAdminPermission(h.svc.db, nil, "catalog.edit"))
 		h.mount(p, true)
 		p.Get("/import/merchants", h.merchantOptions)
 	})

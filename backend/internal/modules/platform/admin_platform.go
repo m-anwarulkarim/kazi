@@ -89,6 +89,8 @@ func (h *Handler) RegisterAdminRoutes(r chi.Router, authMw func(http.Handler) ht
 	r.Group(func(p chi.Router) {
 		p.Use(authMw)
 		p.Use(middleware.RequireRole("admin", "super_admin"))
+		// Enforce active admin_user_access status + country scope across all platform admin routes
+		p.Use(middleware.RequireAdminPermission(h.db, h.rdb, "dashboard.view"))
 
 		// System settings (all 24 /admin/settings/* pages)
 		p.Get("/system-settings", h.GetAllSystemSettings)

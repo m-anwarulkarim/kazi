@@ -364,6 +364,10 @@
 				Array.isArray(store.service_ids) && store.service_ids.length > 0
 					? store.service_ids
 					: [store.business_type || 'restaurant'],
+			primary_service_ids:
+				Array.isArray(store.primary_service_ids) && store.primary_service_ids.length > 0
+					? store.primary_service_ids
+					: [store.business_type || 'restaurant'],
 			global_category_ids: Array.isArray(store.global_category_ids) ? store.global_category_ids : [],
 			cod_enabled: Boolean(store.cod_enabled),
 			cod_status: store.cod_status || 'disabled',
@@ -444,16 +448,56 @@
 		} else {
 			next = [...current, slug];
 		}
-		const nextPrimary = next.includes(store.business_type) ? store.business_type : next[0];
+		const currentPrimaries =
+			Array.isArray(store.primary_service_ids) && store.primary_service_ids.length > 0
+				? store.primary_service_ids.filter((p) => next.includes(p))
+				: [store.business_type];
+		const nextPrimaries = currentPrimaries.length > 0 ? currentPrimaries : [next[0]];
+		const nextPrimary = nextPrimaries[0];
 		savingToggle = true;
 		try {
 			await saveStore(
-				{ service_ids: next, business_type: nextPrimary },
+				{ service_ids: next, primary_service_ids: nextPrimaries, business_type: nextPrimary },
 				'Store services updated'
 			);
 			markToggleSaved();
 		} catch (err) {
 			toast.error(getErrorMessage(err, 'Failed to update services'));
+		} finally {
+			savingToggle = false;
+		}
+	}
+
+	async function togglePrimaryServiceSlug(slug: string) {
+		if (!store || !canEdit || savingToggle) return;
+		const svcs =
+			Array.isArray(store.service_ids) && store.service_ids.length > 0
+				? [...store.service_ids]
+				: [store.business_type || 'restaurant'];
+		if (!svcs.includes(slug)) svcs.push(slug);
+		const curPrimaries =
+			Array.isArray(store.primary_service_ids) && store.primary_service_ids.length > 0
+				? [...store.primary_service_ids]
+				: [store.business_type || svcs[0]];
+		let nextPrimaries: string[];
+		if (curPrimaries.includes(slug)) {
+			if (curPrimaries.length <= 1) {
+				toast.error('At least one primary service must remain starred');
+				return;
+			}
+			nextPrimaries = curPrimaries.filter((s) => s !== slug);
+		} else {
+			nextPrimaries = [...curPrimaries, slug];
+		}
+		savingToggle = true;
+		try {
+			await saveStore(
+				{ service_ids: svcs, primary_service_ids: nextPrimaries, business_type: nextPrimaries[0] },
+				'Primary services updated'
+			);
+			markToggleSaved();
+		} catch (err) {
+			toast.error(getErrorMessage(err, 'Failed to update primary services'));
 		} finally {
 			savingToggle = false;
 		}
@@ -963,23 +1007,43 @@
 					</div>
 
 					<div class="space-y-2.5 pt-3 border-t border-slate-100 dark:border-slate-800">
-						<h2 class="text-sm font-black text-slate-900 dark:text-white">Services Offered</h2>
+						<div class="flex flex-wrap items-center justify-between gap-2">
+							<h2 class="text-sm font-black text-slate-900 dark:text-white">Services Offered</h2>
+							<span class="text-[11px] text-slate-400">Star multiple services to mark as Primary</span>
+						</div>
 						<div class="flex flex-wrap gap-2">
 							{#each serviceCatalog as svc (svc.slug)}
 								{@const active = (store.service_ids ?? [store.business_type]).includes(svc.slug)}
-								<button
-									type="button"
-									disabled={!canEdit || savingToggle}
-									onclick={() => void toggleServiceSlug(svc.slug)}
-									class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer disabled:opacity-60 {active
+								{@const isPrimary = (store.primary_service_ids?.length ? store.primary_service_ids : [store.business_type]).includes(svc.slug)}
+								<div
+									class="inline-flex items-center rounded-xl border transition-colors {active
 										? 'bg-emerald-600 text-white border-emerald-600'
 										: 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-emerald-400'}"
 								>
+									<button
+										type="button"
+										disabled={!canEdit || savingToggle}
+										onclick={() => void toggleServiceSlug(svc.slug)}
+										class="inline-flex items-center gap-1.5 pl-3 pr-2 py-1.5 text-xs font-bold cursor-pointer disabled:opacity-60"
+									>
+										{#if active}
+											<Check class="w-3.5 h-3.5" />
+										{/if}
+										<span>{svc.label}</span>
+									</button>
 									{#if active}
-										<Check class="w-3.5 h-3.5" />
+										<button
+											type="button"
+											disabled={!canEdit || savingToggle}
+											onclick={() => void togglePrimaryServiceSlug(svc.slug)}
+											title={isPrimary ? 'Primary service (click to unstar)' : 'Mark as Primary service'}
+											aria-label="Toggle {svc.label} primary"
+											class="pr-2.5 pl-1 py-1.5 cursor-pointer disabled:opacity-60 transition-transform hover:scale-110"
+										>
+											<Star class="w-3.5 h-3.5 {isPrimary ? 'fill-amber-300 text-amber-300' : 'text-white/60 hover:text-amber-200'}" />
+										</button>
 									{/if}
-									<span>{svc.label}</span>
-								</button>
+								</div>
 							{/each}
 						</div>
 					</div>

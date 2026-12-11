@@ -81,13 +81,16 @@ type adminBusinessTypeRequest struct {
 }
 
 func (h *AdminHandler) RegisterBusinessTypeRoutes(r chi.Router) {
-	r.Get("/business-types", h.ListBusinessTypes)
-	r.Post("/business-types", h.CreateBusinessType)
-	r.Put("/business-types/{id}", h.UpdateBusinessType)
-	r.Delete("/business-types/{id}", h.DeleteBusinessType)
-	r.Get("/business-type-requests", h.ListBusinessTypeRequests)
-	r.Post("/business-type-requests/{id}/approve", h.ApproveBusinessTypeRequest)
-	r.Post("/business-type-requests/{id}/reject", h.RejectBusinessTypeRequest)
+	pView := middleware.RequireAdminPermission(h.service.GetDB(), h.service.GetRDB(), "merchants.view")
+	pEdit := middleware.RequireAdminPermission(h.service.GetDB(), h.service.GetRDB(), "merchants.edit")
+	pApprove := middleware.RequireAdminPermission(h.service.GetDB(), h.service.GetRDB(), "merchants.approve")
+	r.With(pView).Get("/business-types", h.ListBusinessTypes)
+	r.With(pEdit).Post("/business-types", h.CreateBusinessType)
+	r.With(pEdit).Put("/business-types/{id}", h.UpdateBusinessType)
+	r.With(pEdit).Delete("/business-types/{id}", h.DeleteBusinessType)
+	r.With(pView).Get("/business-type-requests", h.ListBusinessTypeRequests)
+	r.With(pApprove).Post("/business-type-requests/{id}/approve", h.ApproveBusinessTypeRequest)
+	r.With(pApprove).Post("/business-type-requests/{id}/reject", h.RejectBusinessTypeRequest)
 }
 
 func (h *AdminHandler) ListBusinessTypes(w http.ResponseWriter, r *http.Request) {

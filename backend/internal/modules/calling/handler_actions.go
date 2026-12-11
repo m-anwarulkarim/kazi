@@ -357,7 +357,32 @@ func (h *Handler) handleParticipantAdd(w http.ResponseWriter, r *http.Request, i
 	})
 }
 
-// UploadCallRecording (Module 4) stores the mixed WebRTC audio (.webm) in SeaweedFS/MinIO (with local ./uploads fallback)
+// detectSafeAudioType inspects magic bytes and returns a server-side allowlisted MIME type & extension.
+// Client-supplied Content-Type headers are never trusted (prevents HTML/SVG stored XSS on storage origin).
+func detectSafeAudioType(data []byte) (contentType, ext string, ok bool) {
+	if len(data) < 12 {
+		return "", "", false
+	}
+	// WebM / Matroska (EBML magic: 1A 45 DF A3)
+	if data[0] == 0x1A && data[1] == 0x45 && data[2] == 0xDF && data[3] == 0xA3 {
+		return "audio/webm", ".webm", true
+	}
+	// Ogg ("OggS")
+	if string(data[0:4]) == "OggS" {
+		return "audio/ogg", ".ogg", true
+	}
+	// MP4 / M4A ("ftyp" at offset 4)
+	if string(data[4:8]) == "ftyp" {
+		return "audio/mp4", ".m4a", true
+	}
+	// WAV ("RIFF....WAVE")
+	if string(data[0:4]) == "RIFF" && string(data[8:12]) == "WAVE" {
+		return "audio/wav", ".wav", true
+	}
+	return "", "", false
+}
+
+// UploadCallRecording (Module 4) stores the mixed WebRTC audio (.webm/.ogg/.m4a/.wav) in SeaweedFS/MinIO (with local ./uploads fallback)
 // and links recording_url on call_sessions for 1-click Admin QA playback.
 func (h *Handler) UploadCallRecording(w http.ResponseWriter, r *http.Request) {
 	callID, err := uuid.Parse(chi.URLParam(r, "id"))
@@ -366,6 +391,12 @@ func (h *Handler) UploadCallRecording(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
+	actorID := middleware.GetUserID(r)
+	actorRole := middleware.GetUserRole(r)
+	if actorID == uuid.Nil {
+		response.Error(w, http.StatusUnauthorized, "Authentication required")
+		return
+	}
 
 	var exists bool
 	_ = h.db.WithContext(ctx).Raw(`SELECT EXISTS(SELECT 1 FROM call_sessions WHERE id = ?)`, callID).Scan(&exists).Error
@@ -373,35 +404,45 @@ func (h *Handler) UploadCallRecording(w http.ResponseWriter, r *http.Request) {
 		response.Error(w, http.StatusNotFound, "Call session not found")
 		return
 	}
+	if actorRole != "admin" && actorRole != "super_admin" {
+		var isParticipant bool
+		_ = h.db.WithContext(ctx).Raw(`
+			SELECT EXISTS(
+				SELECT 1 FROM call_participants WHERE call_id = ? AND user_id = ?
+				UNION
+				SELECT 1 FROM call_sessions WHERE id = ? AND (caller_id = ? OR callee_id = ?)
+			)`, callID, actorID, callID, actorID, actorID).Scan(&isParticipant).Error
+		if !isParticipant {
+			response.Error(w, http.StatusForbidden, "Forbidden: only call participants or admins can upload recordings")
+			return
+		}
+	}
 
-	if err := r.ParseMultipartForm(25 << 20); err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid multipart audio upload")
+	const maxAudioBytes = 25 << 20
+	r.Body = http.MaxBytesReader(w, r.Body, maxAudioBytes+4096)
+	if err := r.ParseMultipartForm(maxAudioBytes); err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid or oversized multipart audio upload (max 25MB)")
 		return
 	}
-	file, header, err := r.FormFile("audio")
+	file, _, err := r.FormFile("audio")
 	if err != nil {
 		response.Error(w, http.StatusBadRequest, "Missing 'audio' file field")
 		return
 	}
 	defer file.Close()
 
-	data, err := io.ReadAll(io.LimitReader(file, 25<<20))
-	if err != nil || len(data) < 64 {
-		response.Error(w, http.StatusBadRequest, "Empty or invalid recording")
+	data, err := io.ReadAll(io.LimitReader(file, maxAudioBytes+1))
+	if err != nil || len(data) < 64 || len(data) > maxAudioBytes {
+		response.Error(w, http.StatusBadRequest, "Empty, invalid, or oversized recording")
 		return
 	}
 
-	contentType := header.Header.Get("Content-Type")
-	if contentType == "" {
-		contentType = "audio/webm"
+	contentType, ext, ok := detectSafeAudioType(data)
+	if !ok {
+		response.Error(w, http.StatusUnsupportedMediaType, "Unsupported audio format (allowed: WebM, Ogg, M4A/MP4, WAV)")
+		return
 	}
 	dateFolder := time.Now().UTC().Format("2006-01-02")
-	ext := ".webm"
-	if strings.Contains(contentType, "ogg") {
-		ext = ".ogg"
-	} else if strings.Contains(contentType, "mp4") || strings.Contains(contentType, "m4a") {
-		ext = ".m4a"
-	}
 	objectPath := fmt.Sprintf("calls/%s/%s%s", dateFolder, callID.String(), ext)
 
 	var recordingURL string

@@ -23,6 +23,7 @@ import (
 	"github.com/kazi/delivery-platform/internal/payment/paypal"
 	"github.com/kazi/delivery-platform/internal/payment/sslcommerz"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 // RiderCashDepositConfirmer is the minimal surface paymentService needs from logistics to confirm
@@ -246,6 +247,21 @@ func (s *paymentService) ExecuteBKashPayment(ctx context.Context, paymentID, trx
 	if err := s.db.WithContext(ctx).Where("payment_id = ?", paymentID).First(&gatewayLog).Error; err == nil {
 		hasLog = true
 	}
+	if !hasLog {
+		return nil, errors.New("unknown bKash payment session")
+	}
+	if gatewayLog.Status == "success" {
+		existingTrx := ""
+		if gatewayLog.TrxID != nil {
+			existingTrx = *gatewayLog.TrxID
+		}
+		return &ExecuteBKashResult{
+			PaymentID: paymentID,
+			TrxID:     existingTrx,
+			Amount:    FromPaisa(gatewayLog.Amount),
+			OrderID:   gatewayLog.OrderID,
+		}, nil
+	}
 
 	var invoiceNum string
 	var paidAmount float64
@@ -256,10 +272,16 @@ func (s *paymentService) ExecuteBKashPayment(ctx context.Context, paymentID, trx
 		if err != nil {
 			return nil, fmt.Errorf("bKash execute failed: %w", err)
 		}
+		if bkResp.TransactionStatus != "" && !strings.EqualFold(strings.TrimSpace(bkResp.TransactionStatus), "Completed") {
+			return nil, fmt.Errorf("bKash payment not completed: status=%s", bkResp.TransactionStatus)
+		}
 		trxID = bkResp.TrxID
 		invoiceNum = bkResp.MerchantInvoiceNumber
 		if amt, parseErr := strconv.ParseFloat(bkResp.Amount, 64); parseErr == nil {
 			paidAmount = amt
+		}
+		if paidAmount <= 0 || int64(math.Round(paidAmount*100)) != gatewayLog.Amount {
+			return nil, errors.New("bKash paid amount mismatch")
 		}
 	}
 
@@ -267,11 +289,35 @@ func (s *paymentService) ExecuteBKashPayment(ctx context.Context, paymentID, trx
 		return nil, errors.New("gateway transaction id could not be obtained")
 	}
 
-	if hasLog {
-		_ = s.repo.UpdatePaymentGatewayLog(ctx, paymentID, trxID, "success")
-		if paidAmount == 0 {
-			paidAmount = FromPaisa(gatewayLog.Amount)
+	// Atomically lock gateway log row to prevent duplicate execution under concurrent callbacks.
+	alreadyProcessed := false
+	if err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var locked PaymentGatewayLog
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+			Where("id = ?", gatewayLog.ID).First(&locked).Error; err != nil {
+			return err
 		}
+		if locked.Status == "success" {
+			alreadyProcessed = true
+			return nil
+		}
+		return tx.Model(&PaymentGatewayLog{}).Where("id = ?", locked.ID).Updates(map[string]interface{}{
+			"trx_id": trxID,
+			"status": "success",
+		}).Error
+	}); err != nil {
+		return nil, fmt.Errorf("failed to finalize bKash log: %w", err)
+	}
+	if alreadyProcessed {
+		return &ExecuteBKashResult{
+			PaymentID: paymentID,
+			TrxID:     trxID,
+			Amount:    FromPaisa(gatewayLog.Amount),
+			OrderID:   gatewayLog.OrderID,
+		}, nil
+	}
+	if paidAmount == 0 {
+		paidAmount = FromPaisa(gatewayLog.Amount)
 	}
 
 	// 1. Check if it's a Wallet Top-up intent

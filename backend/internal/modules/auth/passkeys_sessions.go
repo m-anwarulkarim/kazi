@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
+	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/x509"
@@ -15,6 +16,7 @@ import (
 	"math/big"
 	"net/http"
 	"net/url"
+	"os"
 	"strings"
 	"sync"
 	"time"
@@ -84,16 +86,60 @@ func b64uEncode(b []byte) string {
 	return base64.RawURLEncoding.EncodeToString(b)
 }
 
+func allowedWebAuthnOrigins() []string {
+	seen := map[string]bool{}
+	var out []string
+	add := func(raw string) {
+		v := strings.TrimRight(strings.TrimSpace(raw), "/")
+		if v == "" || seen[v] {
+			return
+		}
+		if u, err := url.Parse(v); err == nil && (u.Scheme == "https" || u.Scheme == "http") && u.Host != "" {
+			seen[v] = true
+			out = append(out, v)
+		}
+	}
+	for _, envKey := range []string{"CLIENT_URL", "FRONTEND_URL", "CORS_ALLOWED_ORIGINS"} {
+		for _, part := range strings.Split(os.Getenv(envKey), ",") {
+			add(part)
+		}
+	}
+	if strings.ToLower(strings.TrimSpace(os.Getenv("APP_ENV"))) != "production" {
+		add("http://localhost:5173")
+		add("http://localhost:5174")
+		add("http://localhost:3000")
+		add("http://127.0.0.1:5173")
+	}
+	return out
+}
+
+func isAllowedWebAuthnOrigin(origin string) bool {
+	norm := strings.TrimRight(strings.TrimSpace(origin), "/")
+	if norm == "" {
+		return false
+	}
+	allowed := allowedWebAuthnOrigins()
+	for _, a := range allowed {
+		if strings.EqualFold(norm, a) {
+			return true
+		}
+	}
+	return false
+}
+
 func resolveRPID(r *http.Request) string {
-	if origin := strings.TrimSpace(r.Header.Get("Origin")); origin != "" {
+	// Prefer configured allowed origin host over untrusted request headers.
+	if origin := strings.TrimSpace(r.Header.Get("Origin")); origin != "" && isAllowedWebAuthnOrigin(origin) {
 		if u, err := url.Parse(origin); err == nil && u.Hostname() != "" {
 			return u.Hostname()
 		}
 	}
-	host := strings.TrimSpace(r.Header.Get("X-Forwarded-Host"))
-	if host == "" {
-		host = r.Host
+	for _, a := range allowedWebAuthnOrigins() {
+		if u, err := url.Parse(a); err == nil && u.Hostname() != "" {
+			return u.Hostname()
+		}
 	}
+	host := r.Host
 	if idx := strings.IndexByte(host, ':'); idx > 0 {
 		host = host[:idx]
 	}
@@ -199,6 +245,9 @@ func validateClientData(clientDataB64u, expectedType, expectedChallenge string) 
 	}
 	if cd.Challenge != expectedChallenge {
 		return nil, errors.New("WebAuthn challenge mismatch")
+	}
+	if !isAllowedWebAuthnOrigin(cd.Origin) {
+		return nil, fmt.Errorf("WebAuthn origin %q is not allowed", cd.Origin)
 	}
 	return raw, nil
 }
@@ -488,6 +537,13 @@ func (c *AuthSecurityController) VerifyLogin(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
+	// Verify RP ID hash (first 32 bytes of authenticatorData must equal SHA-256(rpID)).
+	expectedRPIDHash := sha256.Sum256([]byte(resolveRPID(r)))
+	if !hmac.Equal(authData[:32], expectedRPIDHash[:]) {
+		response.Error(w, http.StatusUnauthorized, "Passkey RP ID verification failed")
+		return
+	}
+
 	// Verify User Present (UP) flag bit 0x01
 	if (authData[32] & 0x01) == 0 {
 		response.Error(w, http.StatusUnauthorized, "Passkey presence flag not set")
@@ -597,6 +653,7 @@ func (c *AuthSecurityController) RevokeOtherSessions(w http.ResponseWriter, r *h
 		_ = c.db.WithContext(r.Context()).Exec(`DELETE FROM user_sessions WHERE user_id = ? AND token_hash <> ?`, uid, curHash).Error
 	} else {
 		_ = c.db.WithContext(r.Context()).Exec(`DELETE FROM user_sessions WHERE user_id = ?`, uid).Error
+		_ = middleware.RevokeUserTokensBefore(r.Context(), c.rdb, uid)
 	}
 	response.Success(w, http.StatusOK, "All other sessions revoked", nil)
 }

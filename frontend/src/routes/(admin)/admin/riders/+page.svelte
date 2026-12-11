@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount, onDestroy } from 'svelte';
 	import { api } from '$lib/api';
+	import { rankPrefixFirst } from '$lib/utils/search-rank';
 	import { auth } from '$lib/stores/auth.svelte';
 	import { i18n, t } from '$lib/i18n/index.svelte.js';
 	import { Card, CardHeader, CardTitle, CardContent } from '$lib/components/ui/card/index.js';
@@ -139,12 +140,13 @@
 	let filteredDrivers = $derived.by(() => {
 		const q = search.trim().toLowerCase();
 		if (!q) return statusFiltered;
-		return statusFiltered.filter((d) => {
+		const matched = statusFiltered.filter((d) => {
 			const name = (d.user?.full_name || '').toLowerCase();
 			const phone = (d.user?.phone || '').toLowerCase();
 			const plate = (d.vehicle_number || '').toLowerCase();
 			return name.includes(q) || phone.includes(q) || plate.includes(q);
 		});
+		return rankPrefixFirst(matched, q, (d) => [d.user?.full_name, d.user?.phone, d.vehicle_number]);
 	});
 
 	let onlineCount = $derived(drivers.filter((d) => d.status === 'online').length);

@@ -31,10 +31,10 @@ func (h *WalletHandler) RegisterRoutes(r chi.Router, authMiddleware func(http.Ha
 		protected.Post("/pin", h.SetPIN)
 
 		protected.Group(func(admin chi.Router) {
-			admin.Use(middleware.RequireRole())
-			admin.Get("/admin/topups", h.AdminListTopups)
-			admin.Post("/admin/topups/{id}/approve", h.AdminApproveTopup)
-			admin.Post("/admin/topups/{id}/reject", h.AdminRejectTopup)
+			admin.Use(middleware.RequireRole("admin", "super_admin"))
+			admin.With(middleware.RequireAdminPermission(h.service.GetDB(), nil, "finance.view")).Get("/admin/topups", h.AdminListTopups)
+			admin.With(middleware.RequireAdminPermission(h.service.GetDB(), nil, "finance.approve")).Post("/admin/topups/{id}/approve", h.AdminApproveTopup)
+			admin.With(middleware.RequireAdminPermission(h.service.GetDB(), nil, "finance.approve")).Post("/admin/topups/{id}/reject", h.AdminRejectTopup)
 		})
 	})
 }
