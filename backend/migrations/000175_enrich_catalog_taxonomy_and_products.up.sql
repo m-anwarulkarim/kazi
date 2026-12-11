@@ -64,10 +64,10 @@ ON CONFLICT (slug) DO UPDATE SET
 -- 2. MERCHANT_CATEGORIES: Enrich 14 missing cuisines + insert 5 new cuisines
 -- ============================================================================
 UPDATE merchant_categories SET
-    name_bn = COALESCE(NULLIF(name_bn, ''), v.name_bn),
-    description = COALESCE(NULLIF(description, ''), v.description),
-    description_bn = COALESCE(NULLIF(description_bn, ''), v.description_bn),
-    icon_url = CASE WHEN icon_url IS NULL OR BTRIM(icon_url) = '' THEN v.icon_url ELSE icon_url END
+    name_bn = COALESCE(NULLIF(merchant_categories.name_bn, ''), v.name_bn),
+    description = COALESCE(NULLIF(merchant_categories.description, ''), v.description),
+    description_bn = COALESCE(NULLIF(merchant_categories.description_bn, ''), v.description_bn),
+    icon_url = CASE WHEN merchant_categories.icon_url IS NULL OR BTRIM(merchant_categories.icon_url) = '' THEN v.icon_url ELSE merchant_categories.icon_url END
 FROM (VALUES
     ('bangladeshi',   'à¦¬à¦¾à¦‚à¦²à¦¾à¦¦à§‡à¦¶à¦¿',       'Authentic Bangladeshi kacchi, tehari, bhuna & traditional homestyle dishes', 'à¦à¦¤à¦¿à¦¹à§à¦¯à¦¬à¦¾à¦¹à§€ à¦¬à¦¾à¦‚à¦²à¦¾à¦¦à§‡à¦¶à¦¿ à¦•à¦¾à¦šà§à¦šà¦¿, à¦¤à§‡à¦¹à¦¾à¦°à¦¿, à¦­à§à¦¨à¦¾ à¦“ à¦˜à¦°à§‹à¦¯à¦¼à¦¾ à¦–à¦¾à¦¬à¦¾à¦°', '/images/catalog/cuisines/bangladeshi.jpg'),
     ('indian',        'à¦­à¦¾à¦°à¦¤à§€à¦¯à¦¼',          'Rich North & South Indian curries, tandoori grills, dosa & fresh naan',       'à¦‰à¦¤à§à¦¤à¦° à¦“ à¦¦à¦•à§à¦·à¦¿à¦£ à¦­à¦¾à¦°à¦¤à§€à¦¯à¦¼ à¦•à¦¾à¦°à¦¿, à¦¤à¦¨à§à¦¦à§à¦°à¦¿, à¦¦à§‹à¦¸à¦¾ à¦“ à¦¨à¦¾à¦¨',          '/images/catalog/cuisines/indian.jpg'),
@@ -106,9 +106,9 @@ ON CONFLICT (slug) DO UPDATE SET
 -- 3. MERCHANT_CATEGORIES: Enrich 26 missing categories + add 5 Retail/Conv ones
 -- ============================================================================
 UPDATE merchant_categories SET
-    name_bn = COALESCE(NULLIF(name_bn, ''), v.name_bn),
-    description = COALESCE(NULLIF(description, ''), v.description),
-    icon_url = CASE WHEN icon_url IS NULL OR BTRIM(icon_url) = '' THEN v.icon_url ELSE icon_url END
+    name_bn = COALESCE(NULLIF(merchant_categories.name_bn, ''), v.name_bn),
+    description = COALESCE(NULLIF(merchant_categories.description, ''), v.description),
+    icon_url = CASE WHEN merchant_categories.icon_url IS NULL OR BTRIM(merchant_categories.icon_url) = '' THEN v.icon_url ELSE merchant_categories.icon_url END
 FROM (VALUES
     -- Food (5)
     ('seafood',                      'à¦¸à¦¿ à¦«à§à¦¡',                    'Fresh prawns, grilled fish fillets & coastal delicacies',          '/images/catalog/categories/seafood.jpg'),
