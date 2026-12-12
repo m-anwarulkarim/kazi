@@ -119,7 +119,6 @@ class CallStore {
 	roleMode = $state<'idle' | 'caller' | 'agent' | 'callee'>('idle');
 	callState = $state<'idle' | 'calling' | 'ringing' | 'connecting' | 'connected' | 'unavailable'>('idle');
 	statusNotice = $state<string>('');
-	guestCallToken = $state<string>('');
 	muted = $state(false);
 	onHold = $state(false);
 	elapsedSec = $state(0);
@@ -146,7 +145,6 @@ class CallStore {
 
 	// Monotonic session token — incremented on every startCall/acceptCall/cleanup so stale async awaits NEVER resurrect a cancelled call!
 	private sessionSeq = 0;
-	private guestCallToken = '';
 	private cancelledIds = new Set<string>();
 	private syncChannel: BroadcastChannel | null = null;
 
