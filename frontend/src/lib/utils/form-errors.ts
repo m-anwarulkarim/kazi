@@ -12,6 +12,18 @@ export function fieldErrorClass(hasError: boolean): string {
 }
 
 /**
+ * Strips or replaces raw database/SQL technical errors so users never see cryptic SQLSTATE messages.
+ */
+export function sanitizeErrorMessage(raw: string | undefined | null, fallback = 'Something went wrong. Please try again.'): string {
+	const msg = (raw || '').trim();
+	if (!msg) return fallback;
+	if (/SQLSTATE|current transaction is aborted|violates foreign key|relation\s+"|pq:|syntax error at or near|column\s+"[^"]+"\s+of relation/i.test(msg)) {
+		return fallback;
+	}
+	return msg;
+}
+
+/**
  * Maps a backend error message to a specific form field using ordered regex patterns.
  * Returns `{ field, message }` if matched, or `null` if no field matched.
  */

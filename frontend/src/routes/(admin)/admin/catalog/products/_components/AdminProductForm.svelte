@@ -13,7 +13,7 @@
 	import FoodAttributesSection from '$lib/components/shared/FoodAttributesSection.svelte';
 	import ProductPricingSection from '$lib/components/shared/ProductPricingSection.svelte';
 	import { formatCurrency } from '$lib/utils/formatters';
-	import { fieldErrorClass, mapApiErrorToField, scrollToFirstError, type FieldErrors } from '$lib/utils/form-errors';
+	import { fieldErrorClass, mapApiErrorToField, sanitizeErrorMessage, scrollToFirstError, type FieldErrors } from '$lib/utils/form-errors';
 	import { getProductFormSchema } from '$lib/config/vertical-form-schemas';
 	import { resolveLocalized } from '$lib/utils/localized-field';
 	import { mediaUrl } from '$lib/utils/media-url';
@@ -655,8 +655,17 @@
 					);
 					goto('/admin/catalog/master-products');
 				} else {
-					const msg = res.error || res.message || 'Failed to save master product';
-					const mapped = mapApiErrorToField(msg, { name: /name/i, base_price: /price/i });
+					const fallback = isDetachingToMaster
+						? 'Could not move product to Master Catalog. Please try again.'
+						: 'Could not save Master Product. Please try again.';
+					const msg = sanitizeErrorMessage(res.error || res.message, fallback);
+					const mapped = mapApiErrorToField(msg, {
+						name: /name/i,
+						base_price: /price/i,
+						sku: /sku|barcode/i,
+						category: /category/i,
+						vertical: /vertical/i
+					});
 					if (mapped) {
 						fieldErrors = { [mapped.field]: mapped.message };
 						void scrollToFirstError(fieldErrors);
@@ -779,11 +788,13 @@
 					: await api.post<{ id?: string }>('/admin/catalog/products', payload);
 
 			if (!saveRes.success) {
-				const msg = saveRes.message || saveRes.error || 'Failed to save product';
+				const msg = sanitizeErrorMessage(saveRes.message || saveRes.error, 'Could not save product. Please check the highlighted fields and try again.');
 				const mapped = mapApiErrorToField(msg, {
 					name: /name/i,
 					merchant_id: /merchant|store/i,
 					base_price: /price/i,
+					sku: /sku|barcode/i,
+					category: /category/i,
 					cuisines: /cuisine/i
 				});
 				if (mapped) {
@@ -824,11 +835,17 @@
 			toast.success(mode === 'edit' ? 'Product updated successfully' : 'Product created successfully');
 			goto('/admin/catalog/products');
 		} catch (err: any) {
-			const msg = err?.message || 'Save failed';
+			const fallback = isDetachingToMaster
+				? 'Could not move product to Master Catalog. Please try again.'
+				: 'Could not save product. Please try again.';
+			const msg = sanitizeErrorMessage(err?.message, fallback);
 			const mapped = mapApiErrorToField(msg, {
 				name: /name/i,
 				merchant_id: /merchant|store/i,
 				base_price: /price/i,
+				sku: /sku|barcode/i,
+				category: /category/i,
+				vertical: /vertical/i,
 				cuisines: /cuisine/i
 			});
 			if (mapped) {

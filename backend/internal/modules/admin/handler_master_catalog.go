@@ -2,6 +2,8 @@ package admin
 
 import (
 	"encoding/json"
+	"errors"
+	"log"
 	"net/http"
 	"strings"
 	"time"
@@ -41,6 +43,31 @@ type MasterProductView struct {
 	AssignedStoreCount int64  `json:"assigned_store_count"`
 }
 
+func friendlyMasterCatalogErr(op string, err error, fallback string) string {
+	if err == nil {
+		return fallback
+	}
+	log.Printf("[admin/master-catalog] %s failed: %v", op, err)
+	raw := err.Error()
+	lower := strings.ToLower(raw)
+	if strings.Contains(raw, "23505") || strings.Contains(lower, "duplicate key") || strings.Contains(lower, "unique constraint") {
+		if strings.Contains(lower, "sku") || strings.Contains(lower, "barcode") {
+			return "A product with this SKU or barcode already exists."
+		}
+		return "A product with these details already exists."
+	}
+	if strings.Contains(raw, "23503") || strings.Contains(lower, "foreign key") {
+		if strings.Contains(lower, "category") {
+			return "Selected category is no longer valid. Please choose another category."
+		}
+		if strings.Contains(lower, "merchant") {
+			return "Selected store is no longer available."
+		}
+		return "One of the linked references is no longer valid."
+	}
+	return fallback
+}
+
 func (h *AdminHandler) ListMasterProducts(w http.ResponseWriter, r *http.Request) {
 	q := strings.TrimSpace(r.URL.Query().Get("search"))
 	vertical := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("vertical")))
@@ -62,7 +89,7 @@ func (h *AdminHandler) ListMasterProducts(w http.ResponseWriter, r *http.Request
 
 	var items []MasterProductView
 	if err := tx.Order("mp.created_at DESC").Limit(200).Scan(&items).Error; err != nil {
-		response.Error(w, http.StatusInternalServerError, "Failed to list master products: "+err.Error())
+		response.Error(w, http.StatusInternalServerError, friendlyMasterCatalogErr("list", err, "Could not load Master Catalog right now. Please try again."))
 		return
 	}
 	if items == nil {
@@ -147,7 +174,7 @@ func (h *AdminHandler) CreateMasterProduct(w http.ResponseWriter, r *http.Reques
 	}
 
 	if err := h.service.GetDB().WithContext(r.Context()).Create(&mp).Error; err != nil {
-		response.Error(w, http.StatusInternalServerError, "Failed to create master product: "+err.Error())
+		response.Error(w, http.StatusInternalServerError, friendlyMasterCatalogErr("create", err, "Could not save Master Product. Please check the fields and try again."))
 		return
 	}
 	response.Success(w, http.StatusCreated, "Master product created", mp)
@@ -205,7 +232,7 @@ func (h *AdminHandler) UpdateMasterProduct(w http.ResponseWriter, r *http.Reques
 	mp.UpdatedAt = time.Now().UTC()
 
 	if err := db.Save(&mp).Error; err != nil {
-		response.Error(w, http.StatusInternalServerError, "Failed to update master product: "+err.Error())
+		response.Error(w, http.StatusInternalServerError, friendlyMasterCatalogErr("update", err, "Could not update Master Product. Please try again."))
 		return
 	}
 	response.Success(w, http.StatusOK, "Master product updated", mp)
@@ -219,7 +246,7 @@ func (h *AdminHandler) DeleteMasterProduct(w http.ResponseWriter, r *http.Reques
 	}
 	res := h.service.GetDB().WithContext(r.Context()).Delete(&models.MasterProduct{}, "id = ?", id)
 	if res.Error != nil {
-		response.Error(w, http.StatusInternalServerError, res.Error.Error())
+		response.Error(w, http.StatusInternalServerError, friendlyMasterCatalogErr("delete", res.Error, "Could not delete Master Product. Please try again."))
 		return
 	}
 	if res.RowsAffected == 0 {
@@ -360,7 +387,7 @@ func (h *AdminHandler) AssignMasterProductToStores(w http.ResponseWriter, r *htt
 		return nil
 	})
 	if err != nil {
-		response.Error(w, http.StatusInternalServerError, "Failed to assign master product: "+err.Error())
+		response.Error(w, http.StatusInternalServerError, friendlyMasterCatalogErr("assign", err, "Could not assign Master Product to the selected stores. Please try again."))
 		return
 	}
 
@@ -426,7 +453,9 @@ func (h *AdminHandler) MoveProductToMasterCatalog(w http.ResponseWriter, r *http
 		vertical := strings.ToLower(strings.TrimSpace(req.Vertical))
 		if vertical == "" {
 			var btype string
-			_ = tx.Table("merchants").Select("COALESCE(business_type, '')").Where("id = ?", prod.MerchantID).Scan(&btype).Error
+			if err := tx.Table("merchants").Select("COALESCE(business_type, '')").Where("id = ?", prod.MerchantID).Scan(&btype).Error; err != nil {
+				return err
+			}
 			vertical = inferMasterVerticalFromMerchant(btype)
 		}
 
@@ -434,7 +463,10 @@ func (h *AdminHandler) MoveProductToMasterCatalog(w http.ResponseWriter, r *http
 		masterCatID := req.MasterCategoryID
 		if masterCatID == nil && prod.CategoryID != nil && *prod.CategoryID != uuid.Nil {
 			var mcID uuid.UUID
-			if err := tx.Table("product_categories").Select("master_category_id").Where("id = ? AND master_category_id IS NOT NULL", *prod.CategoryID).Scan(&mcID).Error; err == nil && mcID != uuid.Nil {
+			if err := tx.Table("product_categories").Select("master_category_id").Where("id = ? AND master_category_id IS NOT NULL", *prod.CategoryID).Scan(&mcID).Error; err != nil {
+				return err
+			}
+			if mcID != uuid.Nil {
 				masterCatID = &mcID
 			}
 		}
@@ -470,7 +502,9 @@ func (h *AdminHandler) MoveProductToMasterCatalog(w http.ResponseWriter, r *http
 		// Update existing linked master product if present, otherwise insert a new one
 		var existingMP models.MasterProduct
 		if prod.MasterProductID != nil && *prod.MasterProductID != uuid.Nil {
-			_ = tx.First(&existingMP, "id = ?", *prod.MasterProductID).Error
+			if err := tx.First(&existingMP, "id = ?", *prod.MasterProductID).Error; err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+				return err
+			}
 		}
 
 		if existingMP.ID != uuid.Nil {
@@ -532,10 +566,10 @@ func (h *AdminHandler) MoveProductToMasterCatalog(w http.ResponseWriter, r *http
 
 		// Check historical order references so we never violate FKs or lose order history
 		var orderRefCount int64
-		_ = tx.Table("order_items").Where("product_id = ?", prod.ID).Count(&orderRefCount).Error
-		var subRefCount int64
-		_ = tx.Table("order_deal_substitutions").Where("proposed_product_id = ? OR customer_selected_product_id = ?", prod.ID, prod.ID).Count(&subRefCount).Error
-		hadOrders = (orderRefCount + subRefCount) > 0
+		if err := tx.Table("order_items").Where("product_id = ?", prod.ID).Count(&orderRefCount).Error; err != nil {
+			return err
+		}
+		hadOrders = orderRefCount > 0
 
 		detachUpdates := map[string]interface{}{
 			"is_available":      false,
@@ -554,15 +588,15 @@ func (h *AdminHandler) MoveProductToMasterCatalog(w http.ResponseWriter, r *http
 	})
 
 	if txErr != nil {
-		if txErr == gorm.ErrRecordNotFound {
-			response.Error(w, http.StatusNotFound, "Product not found")
+		if errors.Is(txErr, gorm.ErrRecordNotFound) {
+			response.Error(w, http.StatusNotFound, "Product not found or already moved.")
 			return
 		}
-		if txErr == gorm.ErrInvalidData {
-			response.Error(w, http.StatusBadRequest, "Product name is required")
+		if errors.Is(txErr, gorm.ErrInvalidData) {
+			response.Error(w, http.StatusBadRequest, "Product name is required.")
 			return
 		}
-		response.Error(w, http.StatusInternalServerError, "Failed to move product to Master Catalog: "+txErr.Error())
+		response.Error(w, http.StatusInternalServerError, friendlyMasterCatalogErr("move-to-master", txErr, "Could not move product to Master Catalog. Please try again."))
 		return
 	}
 
