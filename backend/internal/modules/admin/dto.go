@@ -762,6 +762,9 @@ type AdminStoreItem struct {
 	Phone             *string         `json:"phone,omitempty"`
 	Email             *string         `json:"email,omitempty"`
 	OwnerName         *string         `json:"owner_name,omitempty"`
+	OwnerRole         *string         `json:"owner_role,omitempty"`
+	OwnerPhone        *string         `json:"owner_phone,omitempty"`
+	OwnerEmail        *string         `json:"owner_email,omitempty"`
 	TaxID             *string         `json:"tax_id,omitempty"`
 	VATRateOverride   *float64        `json:"vat_rate_override,omitempty"`
 	FullAddress       *string         `json:"full_address,omitempty"`

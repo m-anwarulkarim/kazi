@@ -358,8 +358,13 @@ func normalizeOTPPhone(raw string) string {
 	if trimmed == "" {
 		return ""
 	}
-	if norm, err := phone.NormalizeE164(trimmed, ""); err == nil && norm != "" {
+	country := phone.ResolveCountry("", trimmed)
+	if norm, err := phone.NormalizeE164(trimmed, country); err == nil && norm != "" {
 		return norm
+	}
+	// Recognize local UK mobile format (07XXXXXXXXX / 7XXXXXXXXX) even without +44 prefix
+	if uk, err := phone.NormalizeUK(trimmed); err == nil && uk != "" {
+		return "+44" + uk[1:]
 	}
 	return strings.NewReplacer(" ", "", "-", "", "(", "", ")", "").Replace(trimmed)
 }
@@ -457,9 +462,13 @@ func (s *authService) VerifyOTP(ctx context.Context, req *VerifyOTPRequest, user
 	}
 
 	if user == nil {
+		countryCode, currency, timezone := resolveUserLocaleDefaults("", normPhone)
 		user = &models.User{
 			FullName:      "Customer",
 			Phone:         normPhone,
+			CountryCode:   countryCode,
+			Currency:      currency,
+			Timezone:      timezone,
 			Role:          RoleCustomer,
 			Status:        StatusActive,
 			PhoneVerified: true,
@@ -468,6 +477,7 @@ func (s *authService) VerifyOTP(ctx context.Context, req *VerifyOTPRequest, user
 			return nil, fmt.Errorf("failed to auto-create user: %w", err)
 		}
 		s.seedCustomerRole(ctx, user.ID)
+		s.provisionBaseWallet(ctx, user.ID, user.Currency)
 	} else {
 		if user.Status != StatusActive {
 			return nil, ErrAccountDisabled
@@ -1103,8 +1113,8 @@ func (s *authService) ResetPassword(ctx context.Context, req *ResetPasswordReque
 	return nil
 }
 
-func (s *authService) GetOrCreateGuestUser(ctx context.Context, phone, name string, userAgent, ip string) (*models.User, *AuthResponse, error) {
-	cleanPhone := strings.NewReplacer(" ", "", "-", "", "(", "", ")", "").Replace(strings.TrimSpace(phone))
+func (s *authService) GetOrCreateGuestUser(ctx context.Context, rawPhone, name string, userAgent, ip string) (*models.User, *AuthResponse, error) {
+	cleanPhone := normalizeOTPPhone(rawPhone)
 	if cleanPhone == "" {
 		return nil, nil, errors.New("phone number cannot be empty")
 	}
@@ -1120,9 +1130,13 @@ func (s *authService) GetOrCreateGuestUser(ctx context.Context, phone, name stri
 	}
 
 	if user == nil {
+		countryCode, currency, timezone := resolveUserLocaleDefaults("", cleanPhone)
 		user = &models.User{
 			FullName:      cleanName,
 			Phone:         cleanPhone,
+			CountryCode:   countryCode,
+			Currency:      currency,
+			Timezone:      timezone,
 			Role:          RoleCustomer,
 			Status:        StatusActive,
 			PhoneVerified: true,
@@ -1131,6 +1145,7 @@ func (s *authService) GetOrCreateGuestUser(ctx context.Context, phone, name stri
 			return nil, nil, fmt.Errorf("failed to create guest account: %w", err)
 		}
 		s.seedCustomerRole(ctx, user.ID)
+		s.provisionBaseWallet(ctx, user.ID, user.Currency)
 	} else if (user.FullName == "Customer" || user.FullName == "Guest Customer" || user.FullName == "") && cleanName != "Guest Customer" {
 		user.FullName = cleanName
 		_ = s.repo.Update(ctx, user)

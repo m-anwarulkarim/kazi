@@ -472,11 +472,21 @@
     }
 
     if (mode === "create") {
-      if (ownerEmail.trim()) {
-        payload.owner_email = ownerEmail.trim();
+      const effectiveOwnerEmail = ownerEmail.trim() || email.trim();
+      const effectiveOwnerPhone = ownerPhone.trim() || phone.trim();
+      if (!effectiveOwnerEmail && !effectiveOwnerPhone) {
+        fieldErrors = {
+          owner_phone: "Merchant portal login phone or email is required (cannot assign store to an admin account).",
+        };
+        toast.error(fieldErrors.owner_phone);
+        void scrollToFirstError(fieldErrors);
+        return;
       }
-      if (ownerPhone.trim()) {
-        payload.owner_phone = ownerPhone.trim();
+      if (effectiveOwnerEmail) {
+        payload.owner_email = effectiveOwnerEmail;
+      }
+      if (effectiveOwnerPhone) {
+        payload.owner_phone = effectiveOwnerPhone;
       }
       if (ownerPassword.trim()) {
         if (ownerPassword.trim().length < 6) {
@@ -1252,20 +1262,35 @@
     </section>
 
     {#if mode === "create"}
-      <!-- Optional Merchant Portal Login -->
+      <!-- Merchant Portal Login (Required on Create) -->
       <section
         class="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-2xs space-y-3.5"
       >
-        <div class="flex items-center gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
-          <KeyRound class="w-4 h-4 text-[#5B4DFF]" />
-          <div>
-            <h2 class="text-sm font-black text-slate-900 dark:text-white">
-              Merchant Portal Login
-            </h2>
-            <p class="text-[11px] text-slate-500 dark:text-slate-400">
-              Optional — link an existing user or create login credentials
-            </p>
+        <div class="flex items-center justify-between gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
+          <div class="flex items-center gap-2 min-w-0">
+            <KeyRound class="w-4 h-4 text-[#5B4DFF] shrink-0" />
+            <div class="min-w-0">
+              <h2 class="text-sm font-black text-slate-900 dark:text-white">
+                Merchant Portal Login <span class="text-rose-500">*</span>
+              </h2>
+              <p class="text-[11px] text-slate-500 dark:text-slate-400">
+                Link an existing merchant user or create dedicated login credentials
+              </p>
+            </div>
           </div>
+          {#if phone.trim() || email.trim()}
+            <button
+              type="button"
+              onclick={() => {
+                if (phone.trim()) ownerPhone = phone.trim();
+                if (email.trim()) ownerEmail = email.trim();
+                if (fieldErrors.owner_phone) fieldErrors = {};
+              }}
+              class="shrink-0 text-[11px] font-bold text-[#5B4DFF] hover:underline cursor-pointer"
+            >
+              Use Store Contact
+            </button>
+          {/if}
         </div>
 
         <div class="space-y-3">
@@ -1285,23 +1310,27 @@
             />
           </div>
 
-          <div class="space-y-1">
+          <div class="space-y-1" data-field="owner_phone">
             <label
               for="owner-login-phone"
               class="block text-xs font-bold text-slate-700 dark:text-slate-300"
             >
-              Owner Login Phone
+              Owner Login Phone <span class="text-rose-500">*</span>
             </label>
             <input
               id="owner-login-phone"
               type="tel"
               bind:value={ownerPhone}
+              oninput={() => { if (fieldErrors.owner_phone) fieldErrors = {}; }}
               placeholder="+880... / +44..."
-              class="w-full h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white placeholder:text-slate-400 text-xs focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]"
+              class="w-full h-9 px-3 rounded-xl border bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white placeholder:text-slate-400 text-xs focus:outline-none focus:ring-2 focus:ring-[#5B4DFF] {fieldErrorClass(Boolean(fieldErrors.owner_phone))}"
             />
+            {#if fieldErrors.owner_phone}
+              <p class="text-[11px] font-semibold text-rose-600">{fieldErrors.owner_phone}</p>
+            {/if}
           </div>
 
-          <div class="space-y-1">
+          <div class="space-y-1" data-field="owner_password">
             <label
               for="owner-login-password"
               class="block text-xs font-bold text-slate-700 dark:text-slate-300"
@@ -1313,8 +1342,9 @@
                 id="owner-login-password"
                 type={showOwnerPassword ? "text" : "password"}
                 bind:value={ownerPassword}
-                placeholder="Min 6 chars (leave blank to link existing)"
-                class="w-full h-9 pl-3 pr-9 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white placeholder:text-slate-400 text-xs focus:outline-none focus:ring-2 focus:ring-[#5B4DFF]"
+                oninput={() => { if (fieldErrors.owner_password) fieldErrors = {}; }}
+                placeholder="Min 6 chars (leave blank to link existing merchant)"
+                class="w-full h-9 pl-3 pr-9 rounded-xl border bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white placeholder:text-slate-400 text-xs focus:outline-none focus:ring-2 focus:ring-[#5B4DFF] {fieldErrorClass(Boolean(fieldErrors.owner_password))}"
               />
               <button
                 type="button"
@@ -1329,8 +1359,11 @@
                 {/if}
               </button>
             </div>
+            {#if fieldErrors.owner_password}
+              <p class="text-[11px] font-semibold text-rose-600">{fieldErrors.owner_password}</p>
+            {/if}
             <p class="text-[10px] text-slate-400 dark:text-slate-500">
-              Leave all blank to assign this store to your admin account.
+              Provide a dedicated Merchant phone/email + password (min 6 chars) for a new owner, or leave password blank to link an existing non-admin user.
             </p>
           </div>
         </div>

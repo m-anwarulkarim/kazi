@@ -16,7 +16,6 @@ import (
 	"github.com/kazi/delivery-platform/internal/shared/catalogcfg"
 	"github.com/kazi/delivery-platform/internal/shared/geozone"
 	"github.com/kazi/delivery-platform/internal/shared/localize"
-	"golang.org/x/crypto/bcrypt"
 	"gorm.io/gorm"
 )
 
@@ -650,6 +649,9 @@ type adminStoreScanRow struct {
 	Phone             *string    `gorm:"column:phone"`
 	Email             *string    `gorm:"column:email"`
 	OwnerName         *string    `gorm:"column:owner_name"`
+	OwnerRole         *string    `gorm:"column:owner_role"`
+	OwnerPhone        *string    `gorm:"column:owner_phone"`
+	OwnerEmail        *string    `gorm:"column:owner_email"`
 	TaxID             *string    `gorm:"column:tax_id"`
 	VATRateOverride   *float64   `gorm:"column:vat_rate_override"`
 	FullAddress       *string    `gorm:"column:full_address"`
@@ -797,6 +799,9 @@ func (r *adminRepo) buildAdminStoreItems(ctx context.Context, rows []adminStoreS
 			Phone:                row.Phone,
 			Email:                row.Email,
 			OwnerName:            row.OwnerName,
+			OwnerRole:            row.OwnerRole,
+			OwnerPhone:           row.OwnerPhone,
+			OwnerEmail:           row.OwnerEmail,
 			TaxID:                row.TaxID,
 			VATRateOverride:      row.VATRateOverride,
 			FullAddress:          row.FullAddress,
@@ -927,6 +932,9 @@ const adminStoreSelectSQL = `
 		m.phone,
 		m.email,
 		m.owner_name,
+		ou.role AS owner_role,
+		ou.phone AS owner_phone,
+		ou.email AS owner_email,
 		m.tax_id,
 		m.vat_rate_override,
 		m.full_address,
@@ -967,6 +975,7 @@ const adminStoreSelectSQL = `
 		COALESCE(sla.cancellation_rate, 0.0) AS cancellation_rate,
 		COALESCE(sla.completed_orders, 0) AS completed_orders
 	FROM merchants m
+	LEFT JOIN users ou ON ou.id = m.user_id AND ou.deleted_at IS NULL
 	LEFT JOIN zones z ON z.id = m.zone_id
 	LEFT JOIN cities c ON c.id = m.city_id
 	LEFT JOIN (
@@ -1158,6 +1167,15 @@ func (r *adminRepo) CreateStore(ctx context.Context, ownerID uuid.UUID, req *Adm
 	ownerEmail := strings.ToLower(strings.TrimSpace(req.OwnerEmail))
 	ownerPhone := strings.TrimSpace(req.OwnerPhone)
 	ownerPassword := strings.TrimSpace(req.OwnerPassword)
+	// Fallback to store contact credentials if dedicated owner login fields were left blank,
+	// so a newly created store is NEVER silently attached to the logged-in super_admin.
+	if ownerEmail == "" && ownerPhone == "" {
+		ownerEmail = strings.ToLower(strings.TrimSpace(req.Email))
+		ownerPhone = strings.TrimSpace(req.Phone)
+	}
+	if ownerEmail == "" && ownerPhone == "" {
+		return nil, newAdminUserErr(http.StatusBadRequest, "owner_credentials_required", "Merchant portal login phone or email is required (stores cannot be owned by an admin account)")
+	}
 
 	var freeDeliveryRadius float64
 	if req.FreeDeliveryRadius != nil {
@@ -1182,73 +1200,18 @@ func (r *adminRepo) CreateStore(ctx context.Context, ownerID uuid.UUID, req *Adm
 	}
 
 	err = r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		effectiveOwnerID := ownerID
-		if ownerEmail != "" || ownerPhone != "" {
-			var existingID uuid.UUID
-			switch {
-			case ownerEmail != "" && ownerPhone != "":
-				var emailUserID, phoneUserID uuid.UUID
-				if qErr := tx.Raw(`SELECT id FROM users WHERE deleted_at IS NULL AND LOWER(email) = ? LIMIT 1`, ownerEmail).Scan(&emailUserID).Error; qErr != nil {
-					return qErr
-				}
-				if qErr := tx.Raw(`SELECT id FROM users WHERE deleted_at IS NULL AND phone = ? LIMIT 1`, ownerPhone).Scan(&phoneUserID).Error; qErr != nil {
-					return qErr
-				}
-				if emailUserID != uuid.Nil && phoneUserID != uuid.Nil && emailUserID != phoneUserID {
-					return newAdminUserErr(http.StatusConflict, "owner_account_conflict", "Owner email and phone belong to different existing accounts")
-				}
-				if emailUserID != uuid.Nil {
-					existingID = emailUserID
-				} else if phoneUserID != uuid.Nil {
-					existingID = phoneUserID
-				}
-			case ownerEmail != "":
-				if qErr := tx.Raw(`SELECT id FROM users WHERE deleted_at IS NULL AND LOWER(email) = ? LIMIT 1`, ownerEmail).Scan(&existingID).Error; qErr != nil {
-					return qErr
-				}
-			default:
-				if qErr := tx.Raw(`SELECT id FROM users WHERE deleted_at IS NULL AND phone = ? LIMIT 1`, ownerPhone).Scan(&existingID).Error; qErr != nil {
-					return qErr
-				}
-			}
-
-			if existingID != uuid.Nil {
-				if ownerPassword != "" {
-					return newAdminUserErr(http.StatusConflict, "owner_account_exists", "An account with this email or phone already exists")
-				}
-				effectiveOwnerID = existingID
-			} else {
-				if len(ownerPassword) < 6 {
-					return newAdminUserErr(http.StatusBadRequest, "weak_owner_password", "Owner password must be at least 6 characters when creating a new merchant login")
-				}
-				hashed, herr := bcrypt.GenerateFromPassword([]byte(ownerPassword), bcrypt.DefaultCost)
-				if herr != nil {
-					return herr
-				}
-				newUserID := uuid.New()
-				fullName := strings.TrimSpace(req.OwnerName)
-				if fullName == "" {
-					fullName = strings.TrimSpace(req.BusinessName)
-				}
-				var emailPtr *string
-				if ownerEmail != "" {
-					emailPtr = &ownerEmail
-				}
-				var phonePtr *string
-				if ownerPhone != "" {
-					phonePtr = &ownerPhone
-				}
-				if err := tx.Exec(`
-					INSERT INTO users (id, full_name, email, phone, password_hash, role, is_active, created_at, updated_at)
-					VALUES (?, ?, ?, ?, ?, 'merchant', true, now(), now())
-				`, newUserID, fullName, emailPtr, phonePtr, string(hashed)).Error; err != nil {
-					if isUniqueViolation(err) {
-						return newAdminUserErr(http.StatusConflict, "owner_account_exists", "An account with this email or phone already exists")
-					}
-					return err
-				}
-				effectiveOwnerID = newUserID
-			}
+		effectiveOwnerID, ownErr := provisionOrLinkMerchantOwner(
+			ctx,
+			tx,
+			countryID,
+			req.OwnerName,
+			req.BusinessName,
+			ownerEmail,
+			ownerPhone,
+			ownerPassword,
+		)
+		if ownErr != nil {
+			return ownErr
 		}
 
 		err := tx.Exec(`

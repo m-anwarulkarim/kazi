@@ -29,6 +29,8 @@
 		ExternalLink,
 		MapPin,
 		ShieldCheck,
+		ShieldAlert,
+		UserPlus,
 		Sparkles,
 		Clock,
 		Package,
@@ -82,6 +84,64 @@
 	let showPwdText = $state(false);
 	let resettingPwd = $state(false);
 	let logoFailed = $state(false);
+
+	// Assign dedicated merchant owner modal
+	let showAssignOwner = $state(false);
+	let assignOwnerPhone = $state('');
+	let assignOwnerEmail = $state('');
+	let assignOwnerPassword = $state('');
+	let showAssignPwd = $state(false);
+	let assigningOwner = $state(false);
+
+	const isAdminOwner = $derived(
+		store?.owner_role === 'super_admin' || store?.owner_role === 'admin'
+	);
+
+	function openAssignOwnerModal() {
+		assignOwnerPhone = store?.phone || '';
+		assignOwnerEmail = store?.email || '';
+		assignOwnerPassword = '';
+		showAssignPwd = false;
+		showAssignOwner = true;
+	}
+
+	async function handleAssignMerchantOwner(e: SubmitEvent) {
+		e.preventDefault();
+		if (!store || assigningOwner) return;
+		if (!assignOwnerPhone.trim() && !assignOwnerEmail.trim()) {
+			toast.error('Enter an owner login phone or email');
+			return;
+		}
+		if (assignOwnerPassword.trim() && assignOwnerPassword.trim().length < 6) {
+			toast.error('Password must be at least 6 characters');
+			return;
+		}
+		assigningOwner = true;
+		try {
+			const res = await api.post<AdminStoreItem>(`/admin/merchants/${store.id}/assign-owner`, {
+				owner_name: store.owner_name || store.business_name,
+				owner_phone: assignOwnerPhone.trim(),
+				owner_email: assignOwnerEmail.trim(),
+				owner_password: assignOwnerPassword.trim()
+			});
+			if (res.success) {
+				if (res.data && 'business_name' in res.data) {
+					store = res.data;
+				} else {
+					await loadAll();
+				}
+				toast.success('Dedicated merchant owner assigned successfully');
+				showAssignOwner = false;
+				assignOwnerPassword = '';
+			} else {
+				toast.error(res.message || 'Failed to assign merchant owner');
+			}
+		} catch (err) {
+			toast.error(err instanceof ApiError ? err.message : 'Failed to assign merchant owner');
+		} finally {
+			assigningOwner = false;
+		}
+	}
 
 	// Map state synced from store
 	let mapLat = $state<number | null>(null);
@@ -551,13 +611,17 @@
 
 	async function handleResetOwnerPassword(e: SubmitEvent) {
 		e.preventDefault();
-		if (!store?.user_id || resettingPwd || newPassword.length < 6) {
+		if (!store?.id || resettingPwd || newPassword.length < 6) {
 			toast.error('Password must be at least 6 characters');
+			return;
+		}
+		if (isAdminOwner) {
+			toast.error('Assign a dedicated Merchant owner before resetting the store password');
 			return;
 		}
 		resettingPwd = true;
 		try {
-			const res = await api.post(`/admin/users/${store.user_id}/reset-password`, {
+			const res = await api.post(`/admin/merchants/${store.id}/reset-password`, {
 				new_password: newPassword
 			});
 			if (res.success) {
@@ -773,16 +837,29 @@
 					</a>
 
 					{#if canEdit && store.user_id}
-						<Button
-							type="button"
-							variant="outline"
-							size="sm"
-							onclick={() => (showResetPwd = true)}
-							class="h-9 px-3 rounded-xl text-xs font-bold gap-1.5 cursor-pointer"
-						>
-							<KeyRound class="w-3.5 h-3.5" />
-							<span>Reset Password</span>
-						</Button>
+						{#if isAdminOwner}
+							<Button
+								type="button"
+								variant="outline"
+								size="sm"
+								onclick={openAssignOwnerModal}
+								class="h-9 px-3 rounded-xl border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 text-xs font-bold gap-1.5 cursor-pointer"
+							>
+								<UserPlus class="w-3.5 h-3.5" />
+								<span>Assign Merchant Owner</span>
+							</Button>
+						{:else}
+							<Button
+								type="button"
+								variant="outline"
+								size="sm"
+								onclick={() => (showResetPwd = true)}
+								class="h-9 px-3 rounded-xl text-xs font-bold gap-1.5 cursor-pointer"
+							>
+								<KeyRound class="w-3.5 h-3.5" />
+								<span>Reset Password</span>
+							</Button>
+						{/if}
 					{/if}
 
 					{#if canEdit}
@@ -813,6 +890,45 @@
 					{/if}
 				</div>
 			</div>
+
+			{#if store.owner_phone || store.owner_email || store.owner_role}
+				<div
+					class="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2 text-xs {isAdminOwner
+						? 'border-amber-300 bg-amber-50/90 text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/30 dark:text-amber-200'
+						: 'border-slate-200/80 bg-slate-50/80 text-slate-700 dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-300'}"
+				>
+					<div class="flex flex-wrap items-center gap-2">
+						{#if isAdminOwner}
+							<ShieldAlert class="w-4 h-4 text-amber-600 shrink-0" />
+							<span class="font-bold">Linked to Admin Account ({store.owner_role}):</span>
+						{:else}
+							<KeyRound class="w-3.5 h-3.5 text-slate-400 shrink-0" />
+							<span class="font-bold">Portal Login:</span>
+						{/if}
+						<span class="font-mono font-semibold">
+							{store.owner_phone || store.owner_email || '—'}
+						</span>
+						{#if store.owner_phone && store.owner_email}
+							<span class="text-slate-400">·</span>
+							<span class="font-mono text-[11px]">{store.owner_email}</span>
+						{/if}
+						{#if store.owner_role}
+							<Badge variant="outline" class="text-[10px] font-bold uppercase">
+								{store.owner_role}
+							</Badge>
+						{/if}
+					</div>
+					{#if canEdit}
+						<button
+							type="button"
+							onclick={openAssignOwnerModal}
+							class="text-[11px] font-bold text-[#5B4DFF] hover:underline cursor-pointer"
+						>
+							{isAdminOwner ? 'Assign Dedicated Merchant Owner' : 'Change Owner'}
+						</button>
+					{/if}
+				</div>
+			{/if}
 
 			<!-- Quick Metrics & 30d SLA Strip -->
 			<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
@@ -1569,28 +1685,135 @@
 					<X class="w-4 h-4" />
 				</button>
 			</div>
-			<div class="relative">
-				<Input
-					type={showPwdText ? 'text' : 'password'}
-					bind:value={newPassword}
-					placeholder="New password (min 6 chars)"
-					class="pr-10"
-					required
-				/>
+			<div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 p-3 text-xs space-y-1">
+				<div class="flex items-center justify-between gap-2">
+					<span class="text-slate-500 font-semibold">Merchant Login</span>
+					{#if store?.owner_role}
+						<Badge variant="outline" class="text-[10px] font-bold uppercase">{store.owner_role}</Badge>
+					{/if}
+				</div>
+				<div class="font-mono font-bold text-slate-900 dark:text-white">
+					{store?.owner_phone || store?.owner_email || '—'}
+				</div>
+				{#if store?.owner_phone && store?.owner_email}
+					<div class="font-mono text-[11px] text-slate-500">{store.owner_email}</div>
+				{/if}
+			</div>
+			{#if isAdminOwner}
+				<div class="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 space-y-2">
+					<p class="font-bold">Cannot reset an Admin account from here.</p>
+					<p>Assign a dedicated Merchant owner user first so this store has its own login.</p>
+					<Button
+						type="button"
+						size="sm"
+						onclick={() => { showResetPwd = false; openAssignOwnerModal(); }}
+						class="bg-amber-600 hover:bg-amber-700 text-white text-xs"
+					>
+						Assign Merchant Owner
+					</Button>
+				</div>
+			{:else}
+				<div class="relative">
+					<Input
+						type={showPwdText ? 'text' : 'password'}
+						bind:value={newPassword}
+						placeholder="New password (min 6 chars)"
+						class="pr-10"
+						required
+					/>
+					<button
+						type="button"
+						onclick={() => (showPwdText = !showPwdText)}
+						class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 cursor-pointer"
+					>
+						{#if showPwdText}<EyeOff class="w-4 h-4" />{:else}<Eye class="w-4 h-4" />{/if}
+					</button>
+				</div>
+				<div class="flex justify-end gap-2">
+					<Button type="button" variant="outline" size="sm" onclick={() => (showResetPwd = false)}>
+						Cancel
+					</Button>
+					<Button type="submit" size="sm" disabled={resettingPwd} class="bg-[#5B4DFF] text-white">
+						{resettingPwd ? 'Saving...' : 'Reset Password'}
+					</Button>
+				</div>
+			{/if}
+		</form>
+	</div>
+{/if}
+
+{#if showAssignOwner}
+	<div class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+		<form
+			onsubmit={handleAssignMerchantOwner}
+			class="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-4 shadow-xl"
+		>
+			<div class="flex items-center justify-between">
+				<div>
+					<h3 class="text-sm font-black text-slate-900 dark:text-white">Assign Dedicated Merchant Owner</h3>
+					<p class="text-[11px] text-slate-500">Create a new merchant login or link an existing non-admin user</p>
+				</div>
 				<button
 					type="button"
-					onclick={() => (showPwdText = !showPwdText)}
-					class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 cursor-pointer"
+					onclick={() => (showAssignOwner = false)}
+					class="text-slate-400 hover:text-slate-700 cursor-pointer"
 				>
-					{#if showPwdText}<EyeOff class="w-4 h-4" />{:else}<Eye class="w-4 h-4" />{/if}
+					<X class="w-4 h-4" />
 				</button>
 			</div>
+
+			<div class="space-y-3">
+				<div class="space-y-1">
+					<label for="assign-owner-phone" class="block text-xs font-bold text-slate-700 dark:text-slate-300">
+						Owner Login Phone
+					</label>
+					<Input
+						id="assign-owner-phone"
+						type="tel"
+						bind:value={assignOwnerPhone}
+						placeholder="+880... or +44..."
+					/>
+				</div>
+				<div class="space-y-1">
+					<label for="assign-owner-email" class="block text-xs font-bold text-slate-700 dark:text-slate-300">
+						Owner Login Email (optional)
+					</label>
+					<Input
+						id="assign-owner-email"
+						type="email"
+						bind:value={assignOwnerEmail}
+						placeholder="owner@store.com"
+					/>
+				</div>
+				<div class="space-y-1">
+					<label for="assign-owner-pwd" class="block text-xs font-bold text-slate-700 dark:text-slate-300">
+						Initial Password (min 6 chars for new user)
+					</label>
+					<div class="relative">
+						<Input
+							id="assign-owner-pwd"
+							type={showAssignPwd ? 'text' : 'password'}
+							bind:value={assignOwnerPassword}
+							placeholder="Leave blank to link an existing merchant user"
+							class="pr-10"
+						/>
+						<button
+							type="button"
+							onclick={() => (showAssignPwd = !showAssignPwd)}
+							class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 cursor-pointer"
+						>
+							{#if showAssignPwd}<EyeOff class="w-4 h-4" />{:else}<Eye class="w-4 h-4" />{/if}
+						</button>
+					</div>
+				</div>
+			</div>
+
 			<div class="flex justify-end gap-2">
-				<Button type="button" variant="outline" size="sm" onclick={() => (showResetPwd = false)}>
+				<Button type="button" variant="outline" size="sm" onclick={() => (showAssignOwner = false)}>
 					Cancel
 				</Button>
-				<Button type="submit" size="sm" disabled={resettingPwd} class="bg-[#5B4DFF] text-white">
-					{resettingPwd ? 'Saving...' : 'Reset Password'}
+				<Button type="submit" size="sm" disabled={assigningOwner} class="bg-[#5B4DFF] text-white">
+					{assigningOwner ? 'Assigning...' : 'Assign Owner'}
 				</Button>
 			</div>
 		</form>

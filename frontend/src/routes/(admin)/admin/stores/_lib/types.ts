@@ -11,6 +11,9 @@ export interface AdminStoreItem {
   phone?: string;
   email?: string;
   owner_name?: string;
+  owner_role?: string;
+  owner_phone?: string;
+  owner_email?: string;
   tax_id?: string;
   vat_rate_override?: number | null;
   full_address?: string;

@@ -12,12 +12,176 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/middleware"
+	"github.com/kazi/delivery-platform/internal/shared/phone"
 	"github.com/kazi/delivery-platform/internal/shared/response"
 	"golang.org/x/crypto/bcrypt"
+	"gorm.io/gorm"
 )
 
 type adminResetPasswordRequest struct {
 	NewPassword string `json:"new_password"`
+}
+
+type adminAssignMerchantOwnerRequest struct {
+	OwnerName     string `json:"owner_name"`
+	OwnerEmail    string `json:"owner_email"`
+	OwnerPhone    string `json:"owner_phone"`
+	OwnerPassword string `json:"owner_password"`
+}
+
+func resolveStoreLocale(ctx context.Context, tx *gorm.DB, countryID *uuid.UUID, rawPhone string) (countryCode, currency, timezone string) {
+	explicit := ""
+	if countryID != nil && *countryID != uuid.Nil {
+		var code string
+		if err := tx.WithContext(ctx).Raw(`SELECT UPPER(code) FROM countries WHERE id = ? LIMIT 1`, *countryID).Scan(&code).Error; err == nil && strings.TrimSpace(code) != "" {
+			explicit = strings.TrimSpace(code)
+		}
+	}
+	c := phone.ResolveCountry(explicit, rawPhone)
+	switch c {
+	case "GB":
+		return "GB", "GBP", "Europe/London"
+	case "US":
+		return "US", "USD", "America/New_York"
+	default:
+		return "BD", "BDT", "Asia/Dhaka"
+	}
+}
+
+// provisionOrLinkMerchantOwner resolves or creates a dedicated merchant user account for a store.
+// It rejects admin/super_admin accounts, normalizes phone numbers to canonical E.164, seeds
+// user_active_roles ('merchant'), and provisions a base wallet for newly created owners.
+func provisionOrLinkMerchantOwner(
+	ctx context.Context,
+	tx *gorm.DB,
+	countryID *uuid.UUID,
+	ownerName, businessName, ownerEmail, ownerPhone, ownerPassword string,
+) (uuid.UUID, error) {
+	ownerEmail = strings.ToLower(strings.TrimSpace(ownerEmail))
+	ownerPhone = strings.TrimSpace(ownerPhone)
+	ownerPassword = strings.TrimSpace(ownerPassword)
+
+	if ownerEmail == "" && ownerPhone == "" {
+		return uuid.Nil, newAdminUserErr(http.StatusBadRequest, "owner_credentials_required", "Owner login phone or email is required")
+	}
+
+	countryCode, currency, timezone := resolveStoreLocale(ctx, tx, countryID, ownerPhone)
+
+	var normPhone string
+	var phoneVariants []string
+	if ownerPhone != "" {
+		np, perr := phone.NormalizeE164(ownerPhone, countryCode)
+		if perr != nil {
+			// Fallback to auto-detecting country from the phone itself if store country didn't match
+			autoCountry := phone.ResolveCountry("", ownerPhone)
+			if np2, perr2 := phone.NormalizeE164(ownerPhone, autoCountry); perr2 == nil {
+				np = np2
+				countryCode, currency, timezone = resolveStoreLocale(ctx, tx, nil, np)
+			} else if uk, uerr := phone.NormalizeUK(ownerPhone); uerr == nil {
+				np = "+44" + uk[1:]
+				countryCode, currency, timezone = "GB", "GBP", "Europe/London"
+			} else {
+				return uuid.Nil, newAdminUserErr(http.StatusBadRequest, "invalid_owner_phone", "Invalid owner phone number format")
+			}
+		}
+		normPhone = np
+		phoneVariants = phone.LookupVariants(normPhone)
+	}
+
+	type foundUser struct {
+		ID   uuid.UUID `gorm:"column:id"`
+		Role string    `gorm:"column:role"`
+	}
+	var existing foundUser
+
+	switch {
+	case ownerEmail != "" && len(phoneVariants) > 0:
+		var emailUser, phoneUser foundUser
+		if qErr := tx.WithContext(ctx).Raw(`SELECT id, role FROM users WHERE deleted_at IS NULL AND LOWER(email) = ? LIMIT 1`, ownerEmail).Scan(&emailUser).Error; qErr != nil {
+			return uuid.Nil, qErr
+		}
+		if qErr := tx.WithContext(ctx).Raw(`SELECT id, role FROM users WHERE deleted_at IS NULL AND phone IN ? LIMIT 1`, phoneVariants).Scan(&phoneUser).Error; qErr != nil {
+			return uuid.Nil, qErr
+		}
+		if emailUser.ID != uuid.Nil && phoneUser.ID != uuid.Nil && emailUser.ID != phoneUser.ID {
+			return uuid.Nil, newAdminUserErr(http.StatusConflict, "owner_account_conflict", "Owner email and phone belong to different existing accounts")
+		}
+		if emailUser.ID != uuid.Nil {
+			existing = emailUser
+		} else if phoneUser.ID != uuid.Nil {
+			existing = phoneUser
+		}
+	case ownerEmail != "":
+		if qErr := tx.WithContext(ctx).Raw(`SELECT id, role FROM users WHERE deleted_at IS NULL AND LOWER(email) = ? LIMIT 1`, ownerEmail).Scan(&existing).Error; qErr != nil {
+			return uuid.Nil, qErr
+		}
+	default:
+		if qErr := tx.WithContext(ctx).Raw(`SELECT id, role FROM users WHERE deleted_at IS NULL AND phone IN ? LIMIT 1`, phoneVariants).Scan(&existing).Error; qErr != nil {
+			return uuid.Nil, qErr
+		}
+	}
+
+	if existing.ID != uuid.Nil {
+		roleLower := strings.ToLower(strings.TrimSpace(existing.Role))
+		if roleLower == "super_admin" || roleLower == "admin" {
+			return uuid.Nil, newAdminUserErr(http.StatusConflict, "admin_owner_forbidden", "Cannot assign a store to an admin or super_admin account. Use a dedicated merchant login phone or email.")
+		}
+		if ownerPassword != "" {
+			return uuid.Nil, newAdminUserErr(http.StatusConflict, "owner_account_exists", "An account with this email or phone already exists. Leave password blank to link it, or use a different phone/email.")
+		}
+		// Ensure existing non-admin user has merchant access in user_active_roles and primary role if customer
+		_ = tx.WithContext(ctx).Exec(`
+			INSERT INTO user_active_roles (user_id, role, is_active, approved_at, created_at)
+			VALUES (?, 'merchant', true, now(), now())
+			ON CONFLICT (user_id, role) DO UPDATE SET is_active = true
+		`, existing.ID).Error
+		if roleLower == "" || roleLower == "customer" {
+			_ = tx.WithContext(ctx).Exec(`UPDATE users SET role = 'merchant', updated_at = now() WHERE id = ?`, existing.ID).Error
+		}
+		return existing.ID, nil
+	}
+
+	if len(ownerPassword) < 6 {
+		return uuid.Nil, newAdminUserErr(http.StatusBadRequest, "weak_owner_password", "Owner password must be at least 6 characters when creating a new merchant login")
+	}
+	hashed, herr := bcrypt.GenerateFromPassword([]byte(ownerPassword), bcrypt.DefaultCost)
+	if herr != nil {
+		return uuid.Nil, herr
+	}
+	newUserID := uuid.New()
+	fullName := strings.TrimSpace(ownerName)
+	if fullName == "" {
+		fullName = strings.TrimSpace(businessName)
+	}
+	var emailPtr *string
+	if ownerEmail != "" {
+		emailPtr = &ownerEmail
+	}
+	var phonePtr *string
+	if normPhone != "" {
+		phonePtr = &normPhone
+	}
+	if err := tx.WithContext(ctx).Exec(`
+		INSERT INTO users (id, full_name, email, phone, password_hash, role, status, country_code, currency, timezone, phone_verified, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, 'merchant', 'active', ?, ?, ?, true, now(), now())
+	`, newUserID, fullName, emailPtr, phonePtr, string(hashed), countryCode, currency, timezone).Error; err != nil {
+		if isUniqueViolation(err) {
+			return uuid.Nil, newAdminUserErr(http.StatusConflict, "owner_account_exists", "An account with this email or phone already exists")
+		}
+		return uuid.Nil, err
+	}
+	_ = tx.WithContext(ctx).Exec(`
+		INSERT INTO user_active_roles (user_id, role, is_active, approved_at, created_at)
+		VALUES (?, 'merchant', true, now(), now())
+		ON CONFLICT (user_id, role) DO UPDATE SET is_active = true
+	`, newUserID).Error
+	_ = tx.WithContext(ctx).Exec(`
+		INSERT INTO wallets (user_id, balance, currency, is_active, created_at, updated_at)
+		VALUES (?, 0, ?, true, now(), now())
+		ON CONFLICT (user_id) DO NOTHING
+	`, newUserID, currency).Error
+
+	return newUserID, nil
 }
 
 type adminUpdateMerchantLocationRequest struct {
@@ -83,9 +247,26 @@ func (h *AdminHandler) ResetMerchantPassword(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	merchantID = resolvedMerchantID
-	var row = struct {
-		UserID uuid.UUID
-	}{UserID: resolvedUserID}
+	var ownerRow struct {
+		ID   uuid.UUID `gorm:"column:id"`
+		Role string    `gorm:"column:role"`
+	}
+	if err := h.db().WithContext(r.Context()).Raw(
+		`SELECT id, role FROM users WHERE id = ? AND deleted_at IS NULL LIMIT 1`,
+		resolvedUserID,
+	).Scan(&ownerRow).Error; err != nil {
+		response.Error(w, http.StatusInternalServerError, "Failed to look up store owner account")
+		return
+	}
+	if ownerRow.ID == uuid.Nil {
+		response.Error(w, http.StatusNotFound, "Merchant user not found")
+		return
+	}
+	ownerRole := strings.ToLower(strings.TrimSpace(ownerRow.Role))
+	if ownerRole == "super_admin" || ownerRole == "admin" {
+		response.Error(w, http.StatusConflict, "This store is linked to an Admin account. Assign a dedicated Merchant owner user before resetting the store password.")
+		return
+	}
 
 	hashed, err := bcrypt.GenerateFromPassword([]byte(req.NewPassword), bcrypt.DefaultCost)
 	if err != nil {
@@ -95,7 +276,7 @@ func (h *AdminHandler) ResetMerchantPassword(w http.ResponseWriter, r *http.Requ
 
 	res := h.db().WithContext(r.Context()).Exec(
 		`UPDATE users SET password_hash = ?, updated_at = now() WHERE id = ? AND deleted_at IS NULL`,
-		string(hashed), row.UserID,
+		string(hashed), ownerRow.ID,
 	)
 	if res.Error != nil {
 		response.Error(w, http.StatusInternalServerError, "Failed to update password")
@@ -105,21 +286,111 @@ func (h *AdminHandler) ResetMerchantPassword(w http.ResponseWriter, r *http.Requ
 		response.Error(w, http.StatusNotFound, "Merchant user not found")
 		return
 	}
+	_ = h.db().WithContext(r.Context()).Exec(`DELETE FROM user_sessions WHERE user_id = ?`, ownerRow.ID).Error
+	if rdb := h.service.GetRDB(); rdb != nil {
+		_ = middleware.RevokeUserTokensBefore(r.Context(), rdb, ownerRow.ID)
+	}
 
 	actorID := middleware.GetUserID(r)
 	if actorID != uuid.Nil {
 		_ = writeAudit(h.db(), actorID, "admin.merchant.reset_password", "merchant", &merchantID, map[string]any{
-			"user_id": row.UserID.String(),
+			"user_id": ownerRow.ID.String(),
 		})
 	}
 
 	response.Success(w, http.StatusOK, "Merchant password reset successfully", map[string]any{
 		"merchant_id": merchantID,
-		"user_id":     row.UserID,
+		"user_id":     ownerRow.ID,
 	})
 }
 
-// ResetUserPassword resets the password for any user account by user ID.
+// AssignMerchantOwner creates or links a dedicated role='merchant' user to an existing store.
+func (h *AdminHandler) AssignMerchantOwner(w http.ResponseWriter, r *http.Request) {
+	merchantID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid merchant ID")
+		return
+	}
+
+	var req adminAssignMerchantOwnerRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid request body")
+		return
+	}
+
+	var storeRow struct {
+		ID           uuid.UUID  `gorm:"column:id"`
+		BusinessName string     `gorm:"column:business_name"`
+		OwnerName    *string    `gorm:"column:owner_name"`
+		CountryID    *uuid.UUID `gorm:"column:country_id"`
+		OldUserID    uuid.UUID  `gorm:"column:user_id"`
+	}
+	if err := h.db().WithContext(r.Context()).Raw(
+		`SELECT id, business_name, owner_name, country_id, user_id FROM merchants WHERE id = ? AND deleted_at IS NULL LIMIT 1`,
+		merchantID,
+	).Scan(&storeRow).Error; err != nil {
+		response.Error(w, http.StatusInternalServerError, "Failed to look up store")
+		return
+	}
+	if storeRow.ID == uuid.Nil {
+		response.Error(w, http.StatusNotFound, "Store not found")
+		return
+	}
+
+	ownerName := strings.TrimSpace(req.OwnerName)
+	if ownerName == "" && storeRow.OwnerName != nil {
+		ownerName = strings.TrimSpace(*storeRow.OwnerName)
+	}
+
+	var newOwnerID uuid.UUID
+	txErr := h.db().WithContext(r.Context()).Transaction(func(tx *gorm.DB) error {
+		id, perr := provisionOrLinkMerchantOwner(
+			r.Context(),
+			tx,
+			storeRow.CountryID,
+			ownerName,
+			storeRow.BusinessName,
+			req.OwnerEmail,
+			req.OwnerPhone,
+			req.OwnerPassword,
+		)
+		if perr != nil {
+			return perr
+		}
+		if err := tx.WithContext(r.Context()).Exec(
+			`UPDATE merchants SET user_id = ?, updated_at = now() WHERE id = ? AND deleted_at IS NULL`,
+			id, storeRow.ID,
+		).Error; err != nil {
+			return err
+		}
+		newOwnerID = id
+		return nil
+	})
+	if txErr != nil {
+		adminFail(w, "AssignMerchantOwner", txErr, http.StatusInternalServerError)
+		return
+	}
+
+	actorID := middleware.GetUserID(r)
+	if actorID != uuid.Nil {
+		_ = writeAudit(h.db(), actorID, "admin.merchant.assign_owner", "merchant", &storeRow.ID, map[string]any{
+			"old_user_id": storeRow.OldUserID.String(),
+			"new_user_id": newOwnerID.String(),
+		})
+	}
+
+	updated, err := h.service.GetStoreByID(r.Context(), storeRow.ID)
+	if err != nil {
+		response.Success(w, http.StatusOK, "Merchant owner assigned successfully", map[string]any{
+			"merchant_id": storeRow.ID,
+			"user_id":     newOwnerID,
+		})
+		return
+	}
+	response.Success(w, http.StatusOK, "Merchant owner assigned successfully", updated)
+}
+
+// ResetUserPassword resets the password for a non-super-admin user account by user ID.
 func (h *AdminHandler) ResetUserPassword(w http.ResponseWriter, r *http.Request) {
 	userID, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
@@ -134,6 +405,26 @@ func (h *AdminHandler) ResetUserPassword(w http.ResponseWriter, r *http.Request)
 	}
 	if len(req.NewPassword) < 6 {
 		response.Error(w, http.StatusBadRequest, "new_password must be at least 6 characters")
+		return
+	}
+
+	var target struct {
+		ID   uuid.UUID `gorm:"column:id"`
+		Role string    `gorm:"column:role"`
+	}
+	if err := h.db().WithContext(r.Context()).Raw(
+		`SELECT id, role FROM users WHERE id = ? AND deleted_at IS NULL LIMIT 1`,
+		userID,
+	).Scan(&target).Error; err != nil {
+		response.Error(w, http.StatusInternalServerError, "Failed to look up user")
+		return
+	}
+	if target.ID == uuid.Nil {
+		response.Error(w, http.StatusNotFound, "User not found")
+		return
+	}
+	if strings.ToLower(strings.TrimSpace(target.Role)) == "super_admin" {
+		response.Error(w, http.StatusForbidden, "Super Admin passwords must be managed via Admin Team Management")
 		return
 	}
 
@@ -154,6 +445,10 @@ func (h *AdminHandler) ResetUserPassword(w http.ResponseWriter, r *http.Request)
 	if res.RowsAffected == 0 {
 		response.Error(w, http.StatusNotFound, "User not found")
 		return
+	}
+	_ = h.db().WithContext(r.Context()).Exec(`DELETE FROM user_sessions WHERE user_id = ?`, userID).Error
+	if rdb := h.service.GetRDB(); rdb != nil {
+		_ = middleware.RevokeUserTokensBefore(r.Context(), rdb, userID)
 	}
 
 	actorID := middleware.GetUserID(r)

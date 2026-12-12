@@ -106,11 +106,14 @@ export function normalizePhoneWithCountryConfig(raw: string, countryConfig: Coun
 /**
  * Normalizes any phone number when no market country filter applies:
  * 1) If it matches Bangladeshi mobile format, returns 01XXXXXXXXX.
- * 2) If it is an explicit international E.164 number (+...), returns +XXXXXXXXXXXX.
+ * 2) If it matches UK mobile format (07XXXXXXXXX / 7XXXXXXXXX / +447...), returns +447XXXXXXXXX.
+ * 3) If it is an explicit international E.164 number (+...), returns +XXXXXXXXXXXX.
  */
 export function normalizePhone(raw: string): string | null {
 	const bd = normalizeBdPhone(raw);
 	if (bd) return bd;
+	const uk = normalizeUkPhone(raw);
+	if (uk) return `+44${uk.slice(1)}`;
 	const s = toAsciiDigits(raw.trim()).replace(/[\s\-().]/g, '');
 	if (/^\+[1-9]\d{7,14}$/.test(s)) {
 		return s;
