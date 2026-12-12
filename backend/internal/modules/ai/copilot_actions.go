@@ -197,9 +197,9 @@ func copilotWriteToolDeclarations(portal string) []aicore.ToolDeclaration {
 			},
 			{
 				Name:        "prepare_admin_product_draft",
-				Description: "Prepare a confirmation card for an admin to add a new product to a specific merchant store (requires catalog.create permission). Price is optional and defaults to 0. NEVER creates the product until confirmed.",
+				Description: "Prepare a confirmation card for an admin to add a new product (requires catalog.create permission). If store_id_or_name is provided, drafts a store product; if omitted, drafts a store-independent Master Catalog product (assignable to merchants later). Price is optional and defaults to 0. NEVER creates the product until confirmed.",
 				Properties: map[string]aicore.ToolProperty{
-					"store_id_or_name": {Type: "string", Description: "Target store UUID or business name (e.g. 'Bento & Box')"},
+					"store_id_or_name": {Type: "string", Description: "Optional target store UUID or business name (e.g. 'Bento & Box'). Omit to create a store-independent Master Catalog product."},
 					"name":             {Type: "string", Description: "Product name"},
 					"price":            {Type: "number", Description: "Optional selling price in major currency units (e.g. 12.50 or 350; defaults to 0)"},
 					"description":      {Type: "string", Description: "Short clear product description"},
@@ -209,7 +209,7 @@ func copilotWriteToolDeclarations(portal string) []aicore.ToolDeclaration {
 					"dietary_tags":     {Type: "array", ItemType: "string", Description: "Optional dietary tags"},
 					"image_url":        {Type: "string", Description: "Optional product image URL"},
 				},
-				Required: []string{"store_id_or_name", "name"},
+				Required: []string{"name"},
 			},
 		}
 	case "customer":
@@ -666,11 +666,83 @@ func (s *AIService) executeCopilotPrepareTool(ctx context.Context, caller Copilo
 			return map[string]any{"error": "Missing catalog.create permission to add products."}, nil, nil
 		}
 		storeRef := strings.TrimSpace(fmt.Sprint(args["store_id_or_name"]))
-		pName := strings.TrimSpace(fmt.Sprint(args["name"]))
-		priceMajor := argFloat(args, "price")
-		if storeRef == "" || pName == "" || priceMajor < 0 {
-			return map[string]any{"error": "store_id_or_name and product name are required (price must be >= 0)."}, nil, nil
+		if storeRef == "<nil>" {
+			storeRef = ""
 		}
+		pName := strings.TrimSpace(fmt.Sprint(args["name"]))
+		if pName == "<nil>" {
+			pName = ""
+		}
+		priceMajor := argFloat(args, "price")
+		if pName == "" || priceMajor < 0 {
+			return map[string]any{"error": "Product name is required (price must be >= 0)."}, nil, nil
+		}
+
+		// Store-independent Master Catalog Product when no merchant store is specified
+		if storeRef == "" {
+			desc := strings.TrimSpace(fmt.Sprint(args["description"]))
+			if desc == "<nil>" {
+				desc = ""
+			}
+			unitCode := strings.ToUpper(strings.TrimSpace(fmt.Sprint(args["unit_code"])))
+			if unitCode == "" || unitCode == "<NIL>" {
+				unitCode = "POR"
+			}
+			allergens := argStringSlice(args, "allergens")
+			dietary := argStringSlice(args, "dietary_tags")
+			imgURL := strings.TrimSpace(fmt.Sprint(args["image_url"]))
+			if imgURL == "" || imgURL == "<nil>" {
+				imgURL = caller.ImageURL
+			}
+			priceMinor := int64(math.Round(priceMajor * 100))
+			fields := []CopilotField{
+				{Label: "Catalog", Value: "Master Catalog (Store-Independent)"},
+				{Label: "Product Name", Value: pName},
+				{Label: "Default Price", Value: formatMinorCurrency(priceMinor, caller.CurrencySymbol, caller.CurrencyCode)},
+				{Label: "Unit", Value: unitCode},
+			}
+			if len(dietary) > 0 {
+				fields = append(fields, CopilotField{Label: "Dietary Tags", Value: strings.Join(dietary, ", ")})
+			}
+			if len(allergens) > 0 {
+				fields = append(fields, CopilotField{Label: "Allergens", Value: strings.Join(allergens, ", ")})
+			}
+			if desc != "" {
+				fields = append(fields, CopilotField{Label: "Description", Value: desc})
+			}
+			card := ConfirmationCard{
+				ActionID:    actionID,
+				ActionType:  "admin_master_product_draft",
+				Title:       "Add Master Product: " + pName,
+				Summary:     "Store-independent Master Product — assign to merchants anytime",
+				Fields:      fields,
+				SideEffects: []string{"Creates a global Master Catalog product that can be assigned to any merchant store later."},
+				EditHref:    "/admin/catalog/master-products",
+				DangerLevel: "low",
+				ClientData:  map[string]any{"image_url": imgURL},
+				ExpiresAt:   expiresAt,
+			}
+			globalCopilotPending.put(&PendingCopilotAction{
+				ActionID:   actionID,
+				ActionType: "admin_master_product_draft",
+				UserID:     caller.UserID,
+				Portal:     caller.Portal,
+				Payload: map[string]any{
+					"name":         pName,
+					"description":  desc,
+					"price_minor":  priceMinor,
+					"currency":     caller.CurrencyCode,
+					"unit_code":    unitCode,
+					"allergens":    allergens,
+					"dietary_tags": dietary,
+					"image_url":    imgURL,
+				},
+				Card:      card,
+				ExpiresAt: expiresAt,
+			})
+			return map[string]any{"prepared": true, "action_id": actionID, "catalog": "master_products", "requires_confirmation": true}, &card, nil
+		}
+
 		var st struct {
 			ID           uuid.UUID `gorm:"column:id"`
 			BusinessName string    `gorm:"column:business_name"`
@@ -891,6 +963,62 @@ func (s *AIService) ConfirmCopilotAction(ctx context.Context, caller CopilotCall
 			Message:    "Item ready to add to your cart.",
 			DeepLink:   "/cart",
 			Data:       act.Payload,
+		}
+
+	case "admin_master_product_draft":
+		if s.db == nil {
+			return &CopilotConfirmResult{Success: true, ActionID: act.ActionID, ActionType: act.ActionType, Message: "Master product draft confirmed (mock DB)"}, nil
+		}
+		if caller.Portal != "admin" || !callerHasAdminPerm(caller, "catalog.create") {
+			return nil, &CopilotActionError{Status: http.StatusForbidden, Message: "Missing catalog.create permission"}
+		}
+		pName := strings.TrimSpace(fmt.Sprint(act.Payload["name"]))
+		desc := strings.TrimSpace(fmt.Sprint(act.Payload["description"]))
+		priceMinor := int64(argFloat(act.Payload, "price_minor"))
+		curr := strings.ToUpper(strings.TrimSpace(fmt.Sprint(act.Payload["currency"])))
+		if len(curr) != 3 {
+			curr = "BDT"
+		}
+		unitCode := strings.TrimSpace(fmt.Sprint(act.Payload["unit_code"]))
+		imgURL := strings.TrimSpace(fmt.Sprint(act.Payload["image_url"]))
+
+		var createdBy *uuid.UUID
+		if caller.UserID != uuid.Nil {
+			uid := caller.UserID
+			createdBy = &uid
+		}
+		mp := &models.MasterProduct{
+			ID:           uuid.New(),
+			Vertical:     "grocery_mart",
+			Name:         pName,
+			DefaultPrice: priceMinor,
+			Currency:     curr,
+			DietaryTags:  models.StringArr(argStringSlice(act.Payload, "dietary_tags")),
+			Allergens:    models.StringArr(argStringSlice(act.Payload, "allergens")),
+			IsActive:     true,
+			CreatedBy:    createdBy,
+			CreatedAt:    time.Now().UTC(),
+			UpdatedAt:    time.Now().UTC(),
+		}
+		if desc != "" && desc != "<nil>" {
+			mp.Description = &desc
+		}
+		if unitCode != "" && unitCode != "<nil>" {
+			mp.Unit = &unitCode
+		}
+		if imgURL != "" && imgURL != "<nil>" {
+			mp.Images = models.StringArr{imgURL}
+		}
+		if err := s.db.WithContext(ctx).Create(mp).Error; err != nil {
+			return nil, fmt.Errorf("failed to create master product: %w", err)
+		}
+		res = &CopilotConfirmResult{
+			Success:    true,
+			ActionID:   act.ActionID,
+			ActionType: act.ActionType,
+			Message:    fmt.Sprintf("Master product \"%s\" created. You can assign it to merchants anytime.", pName),
+			DeepLink:   "/admin/catalog/master-products",
+			Data:       map[string]any{"master_product_id": mp.ID.String()},
 		}
 
 	case "admin_product_draft":

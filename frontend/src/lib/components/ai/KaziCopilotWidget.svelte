@@ -106,14 +106,61 @@
 		return ['Track my active order', 'Show my available vouchers', 'Find biryani near me'];
 	});
 
+	type MessageSegment =
+		| { kind: 'text'; text: string }
+		| { kind: 'link'; label: string; href: string };
+
+	const ROUTE_LABELS: Record<string, string> = {
+		'/admin/catalog/products/create': 'Add New Product',
+		'/admin/catalog/master-products': 'Master Catalog',
+		'/admin/catalog/products': 'Products Catalog',
+		'/admin/stores': 'All Merchants',
+		'/admin/stores/new': 'Add New Store',
+		'/admin/orders': 'Orders',
+		'/admin/dispatch': 'Dispatch Center',
+		'/merchant/menu/new': 'Add New Product',
+		'/merchant/menu': 'Catalog & Menu'
+	};
+
+	function parseMessageSegments(raw: string): MessageSegment[] {
+		if (!raw) return [];
+		// Matches [label](/internal/path) OR `/internal/path`
+		const pattern = /\[([^\]]+)\]\((\/(?:admin|merchant|rider|food|grocery|pharmacy|orders|offers|cart|search|restaurants)[^\s)]*)\)|`(\/(?:admin|merchant|rider|food|grocery|pharmacy|orders|offers|cart|search|restaurants)[^`\s]*)`/g;
+		const out: MessageSegment[] = [];
+		let lastIdx = 0;
+		let m: RegExpExecArray | null;
+		while ((m = pattern.exec(raw)) !== null) {
+			if (m.index > lastIdx) {
+				out.push({ kind: 'text', text: raw.slice(lastIdx, m.index) });
+			}
+			if (m[1] && m[2]) {
+				out.push({ kind: 'link', label: m[1].trim(), href: m[2].trim() });
+			} else if (m[3]) {
+				const href = m[3].trim();
+				const base = href.split('?')[0];
+				out.push({ kind: 'link', label: ROUTE_LABELS[base] || base, href });
+			}
+			lastIdx = pattern.lastIndex;
+		}
+		if (lastIdx < raw.length) {
+			out.push({ kind: 'text', text: raw.slice(lastIdx) });
+		}
+		return out;
+	}
+
 	$effect(() => {
+		const lastMsg = messages[messages.length - 1];
 		void messages.length;
+		void lastMsg?.navChips?.length;
+		void lastMsg?.confirmationCards?.length;
 		void copilotStore.loading;
 		if (copilotStore.isOpen) {
 			void tick().then(() => {
-				if (scrollContainer) {
-					scrollContainer.scrollTop = scrollContainer.scrollHeight;
-				}
+				requestAnimationFrame(() => {
+					if (scrollContainer) {
+						scrollContainer.scrollTop = scrollContainer.scrollHeight;
+					}
+				});
 			});
 		}
 	});
@@ -316,7 +363,24 @@
 										class="w-full max-h-36 object-cover rounded-xl mb-2 border border-white/20"
 									/>
 								{/if}
-								{msg.content}
+								{#if msg.role === 'assistant'}
+									{#each parseMessageSegments(msg.content) as seg, si (si)}
+										{#if seg.kind === 'link'}
+											<a
+												href={seg.href}
+												onclick={() => copilotStore.close()}
+												class="inline-flex items-center gap-0.5 px-1.5 py-0.5 mx-0.5 rounded-md bg-indigo-50 dark:bg-indigo-500/20 text-[#5B4DFF] dark:text-indigo-300 font-bold hover:underline align-baseline"
+											>
+												<span>{seg.label}</span>
+												<ArrowUpRight class="w-3 h-3 shrink-0" />
+											</a>
+										{:else}
+											{seg.text}
+										{/if}
+									{/each}
+								{:else}
+									{msg.content}
+								{/if}
 							</div>
 
 							<!-- Navigation Deep-Link & Quick-Reply Chips -->
