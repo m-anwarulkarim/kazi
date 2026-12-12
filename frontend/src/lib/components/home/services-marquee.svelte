@@ -1,17 +1,15 @@
 <script lang="ts" generics="T extends { id: string }">
 	import type { Snippet } from 'svelte';
-	import { ArrowRight, Pause, Play } from 'lucide-svelte';
+	import { ArrowRight, ChevronLeft, ChevronRight } from 'lucide-svelte';
 	import { serviceIcon } from '$lib/data/service-icons';
 
 	/**
-	 * Services as two sliding rows that drift in opposite directions.
+	 * Services as two horizontal snap-slider rows across mobile, tablet, and desktop.
 	 *
-	 * - Pure CSS transform animation (compositor only, no JS per frame).
+	 * - Mobile-style touch/trackpad swipe with scroll-snap and next-card peek on every viewport.
+	 * - Subtle Prev/Next arrow buttons on sm+ screens when a row overflows, plus a pill progress bar.
 	 * - Colours come from the public theme tokens (--color-*, plus --glass-* when the glass theme is
 	 *   active), so Obsidian, Light, Glass and Aurora all match without per-theme classes.
-	 * - Pauses on hover / keyboard focus, while off-screen, and with the pause button (WCAG 2.2.2).
-	 *   With prefers-reduced-motion the rows become plain swipeable lists.
-	 * - Repeated cards used to fill the loop are hidden from assistive tech and the tab order.
 	 */
 	interface MarqueeService {
 		id: string;
@@ -27,27 +25,27 @@
 	let {
 		services,
 		label,
-		pauseLabel = 'Pause',
-		playLabel = 'Play',
+		pauseLabel: _pauseLabel = 'Pause',
+		playLabel: _playLabel = 'Play',
 		card: customCard
 	}: {
 		services: T[];
 		label: string;
 		pauseLabel?: string;
 		playLabel?: string;
-		/** Optional custom card (e.g. the image cards of the Global section). `real` is false for repeated filler cards: give them tabindex=-1 and aria-hidden. */
+		/** Optional custom card (e.g. the image cards of the Global section). */
 		card?: Snippet<[T, boolean]>;
 	} = $props();
 
-	/** cards per row group: wide enough that one group always covers an ultra-wide screen */
-	const MIN_GROUP = 10;
-	/** with this few services a moving marquee looks silly, show a still grid instead */
-	const MIN_FOR_MOTION = 4;
+	/** with this few services a 2-row slider looks sparse, show a single still grid instead */
+	const MIN_FOR_SLIDER = 4;
 
-	let paused = $state(false);
-	let offscreen = $state(false);
 	let root = $state<HTMLElement | null>(null);
 	let brokenImages = $state<Record<string, boolean>>({});
+	let rowEls = $state<(HTMLDivElement | null)[]>([]);
+	let swiped = $state<number[]>([]);
+	let canScrollLeft = $state<boolean[]>([]);
+	let canScrollRight = $state<boolean[]>([]);
 
 	function markImageBroken(id: string) {
 		if (!brokenImages[id]) {
@@ -55,28 +53,44 @@
 		}
 	}
 
-	/** how far each row has been swiped, 0 to 1 */
-	let swiped = $state<number[]>([]);
-	function trackSwipe(row: number, el: HTMLElement) {
+	function updateRowScrollState(row: number, el: HTMLElement | null) {
+		if (!el) return;
 		const room = el.scrollWidth - el.clientWidth;
-		swiped[row] = room > 0 ? Math.min(1, Math.max(0, el.scrollLeft / room)) : 0;
+		swiped[row] = room > 2 ? Math.min(1, Math.max(0, el.scrollLeft / room)) : 0;
+		canScrollLeft[row] = el.scrollLeft > 4;
+		canScrollRight[row] = room - el.scrollLeft > 4;
 	}
 
-	const animate = $derived(services.length >= MIN_FOR_MOTION);
-	const rows = $derived([services.filter((_, i) => i % 2 === 0), services.filter((_, i) => i % 2 === 1)].filter((r) => r.length > 0));
-
-	/** one loop group: the row's services repeated until it is wide enough; only the first pass is "real" */
-	function groupOf(items: T[]) {
-		const reps = Math.max(1, Math.ceil(MIN_GROUP / items.length));
-		return Array.from({ length: reps * items.length }, (_, i) => ({ svc: items[i % items.length], real: i < items.length }));
+	function slideRow(row: number, direction: -1 | 1) {
+		const el = rowEls[row];
+		if (!el) return;
+		const step = Math.max(240, Math.round(el.clientWidth * 0.8));
+		el.scrollBy({ left: direction * step, behavior: 'smooth' });
 	}
 
-	// Stop animating when the section is not visible: saves battery and main-thread work.
+	const useSlider = $derived(services.length >= MIN_FOR_SLIDER);
+	const rows = $derived(
+		[services.filter((_, i) => i % 2 === 0), services.filter((_, i) => i % 2 === 1)].filter(
+			(r) => r.length > 0
+		)
+	);
+
+	// Re-measure overflow state whenever container width or row items change.
 	$effect(() => {
-		if (!root || typeof IntersectionObserver === 'undefined') return;
-		const io = new IntersectionObserver(([e]) => (offscreen = !e.isIntersecting), { rootMargin: '80px' });
-		io.observe(root);
-		return () => io.disconnect();
+		const count = rows.length;
+		if (!root || typeof ResizeObserver === 'undefined') return;
+		const syncAll = () => {
+			for (let r = 0; r < count; r++) {
+				updateRowScrollState(r, rowEls[r] ?? null);
+			}
+		};
+		const raf = requestAnimationFrame(syncAll);
+		const ro = new ResizeObserver(syncAll);
+		ro.observe(root);
+		return () => {
+			cancelAnimationFrame(raf);
+			ro.disconnect();
+		};
 	});
 </script>
 
@@ -159,35 +173,50 @@
 {/snippet}
 
 <div bind:this={root} class="svc-root" role="region" aria-label={label}>
-	{#if animate}
-		<div class="svc-rows" data-paused={paused || offscreen ? 'true' : 'false'}>
+	{#if useSlider}
+		<div class="svc-rows">
 			{#each rows as items, r (r)}
-				{@const group = groupOf(items)}
-				<div class="svc-row" onscroll={(e) => trackSwipe(r, e.currentTarget)}>
-					<div class="svc-track" class:reverse={r % 2 === 1} style="--svc-duration: {group.length * (r % 2 === 1 ? 7.5 : 6.5)}s">
-						<div class="svc-group">
-							{#each group as g, i (i)}
-								<div class="svc-cell" class:decoy={!g.real}>{@render card(g.svc, g.real)}</div>
-							{/each}
-						</div>
-						<div class="svc-group clone" aria-hidden="true">
-							{#each group as g, i (i)}
-								<div class="svc-cell">{@render card(g.svc, false)}</div>
+				{@const hasOverflow = Boolean(canScrollLeft[r] || canScrollRight[r])}
+				<div class="svc-row-wrap">
+					{#if canScrollLeft[r]}
+						<button
+							type="button"
+							class="svc-nav svc-nav-prev"
+							onclick={() => slideRow(r, -1)}
+							aria-label="Scroll services left"
+						>
+							<ChevronLeft class="h-5 w-5" aria-hidden="true" />
+						</button>
+					{/if}
+					<div
+						bind:this={rowEls[r]}
+						class="svc-row"
+						onscroll={(e) => updateRowScrollState(r, e.currentTarget)}
+					>
+						<div class="svc-track">
+							{#each items as svc (svc.id)}
+								<div class="svc-cell">{@render card(svc, true)}</div>
 							{/each}
 						</div>
 					</div>
+					{#if canScrollRight[r]}
+						<button
+							type="button"
+							class="svc-nav svc-nav-next"
+							onclick={() => slideRow(r, 1)}
+							aria-label="Scroll services right"
+						>
+							<ChevronRight class="h-5 w-5" aria-hidden="true" />
+						</button>
+					{/if}
 				</div>
-				<!-- shows where you are in a hand-swiped row; touch screens only -->
-				{#if items.length > 3}
+				{#if hasOverflow}
 					<div class="svc-progress" aria-hidden="true">
 						<span style="transform: translateX({(swiped[r] ?? 0) * 150}%)"></span>
 					</div>
 				{/if}
 			{/each}
 		</div>
-		<button type="button" class="svc-pause" onclick={() => (paused = !paused)} aria-pressed={paused}>
-			{#if paused}<Play class="h-3.5 w-3.5" aria-hidden="true" />{playLabel}{:else}<Pause class="h-3.5 w-3.5" aria-hidden="true" />{pauseLabel}{/if}
-		</button>
 	{:else}
 		<div class="svc-still">
 			{#each services as svc (svc.id)}
@@ -198,71 +227,73 @@
 </div>
 
 <style>
-	/* how many cards fit across: 3 on phones, 4 on tablets, 5 on desktop. Card width is derived from
-	   the container, so it always divides evenly whatever the screen width. */
+	/* how many cards fit across: 3.3 on phones, 4.2 on tablets, 5.2 on desktop so the next card
+	   always peeks in as a clear slider affordance on every screen size. */
 	.svc-root {
 		position: relative;
 		container-type: inline-size;
-		/* the same container as the section heading (max-w-7xl + its side padding), so the card
-		   rows start and end on the heading's lines. Phones keep the full-width swipe feel. */
 		box-sizing: border-box;
 		width: 100%;
 		max-width: 80rem;
 		margin-inline: auto;
-		--svc-n: 3;
+		--svc-n: 3.3;
 		--svc-gap: 0.5rem;
-		--svc-card-w: calc((100cqw - var(--svc-gap) * (var(--svc-n) - 1)) / var(--svc-n));
+		--svc-card-w: calc((100cqw - var(--svc-gap) * 3) / var(--svc-n));
 	}
 	@media (min-width: 640px) {
 		.svc-root {
-			--svc-n: 4;
+			--svc-n: 4.2;
 			--svc-gap: 1rem;
 			padding-inline: 1.5rem;
+			--svc-card-w: calc((100cqw - var(--svc-gap) * 4) / var(--svc-n));
 		}
 	}
 	@media (min-width: 1024px) {
 		.svc-root {
-			--svc-n: 5;
+			--svc-n: 5.2;
 			padding-inline: 2rem;
+			--svc-card-w: calc((100cqw - var(--svc-gap) * 5) / var(--svc-n));
 		}
 	}
 	.svc-rows {
 		display: flex;
 		flex-direction: column;
-		gap: 1rem;
+		gap: 0.5rem;
+	}
+	@media (min-width: 640px) {
+		.svc-rows {
+			gap: 0.875rem;
+		}
+	}
+	.svc-row-wrap {
+		position: relative;
 	}
 	.svc-row {
-		overflow: hidden;
-		contain: layout paint;
-		padding-block: 0.5rem;
-		-webkit-mask-image: linear-gradient(to right, transparent, #000 2.5%, #000 97.5%, transparent);
-		mask-image: linear-gradient(to right, transparent, #000 2.5%, #000 97.5%, transparent);
+		overflow-x: auto;
+		overscroll-behavior-x: contain;
+		scroll-snap-type: x mandatory;
+		scroll-padding-inline: 0.75rem;
+		padding: 0.5rem 0.75rem;
+		scrollbar-width: none;
+		-webkit-overflow-scrolling: touch;
 	}
-	/* inside the container the rows end on the heading's lines: a softer, wider fade so the cards
-	   dissolve into the page instead of being cut off by a hard edge */
+	.svc-row::-webkit-scrollbar {
+		display: none;
+	}
 	@media (min-width: 640px) {
 		.svc-row {
-			-webkit-mask-image: linear-gradient(to right, transparent, #000 5%, #000 95%, transparent);
-			mask-image: linear-gradient(to right, transparent, #000 5%, #000 95%, transparent);
+			scroll-padding-inline: 0.25rem;
+			padding: 0.5rem 0.25rem;
 		}
 	}
 	.svc-track {
 		display: flex;
 		width: max-content;
-		will-change: transform;
-		animation: svc-slide var(--svc-duration, 60s) linear infinite;
-	}
-	.svc-track.reverse {
-		animation-direction: reverse;
-	}
-	.svc-group {
-		display: flex;
-		flex: none;
 		gap: var(--svc-gap);
-		padding-right: var(--svc-gap); /* equals the gap, so the loop point is seamless */
 	}
 	.svc-cell {
 		display: flex;
+		scroll-snap-align: start;
 	}
 	/* custom cards: same width as the built-in card, the card itself fills the slot */
 	.svc-slot {
@@ -275,42 +306,49 @@
 	}
 	.svc-still {
 		display: grid;
-		grid-template-columns: repeat(var(--svc-n), var(--svc-card-w));
+		grid-template-columns: repeat(auto-fit, minmax(10rem, var(--svc-card-w)));
 		gap: var(--svc-gap);
 		justify-items: center;
 	}
 
-	/* pause: hover / keyboard focus on a row, the toggle button, or section off-screen */
-	.svc-row:hover .svc-track,
-	.svc-row:focus-within .svc-track,
-	.svc-rows[data-paused='true'] .svc-track {
-		animation-play-state: paused;
+	/* Desktop prev/next slider arrows (hidden on touch/phones where swipe is native) */
+	.svc-nav {
+		display: none;
 	}
-	@keyframes svc-slide {
-		to {
-			transform: translate3d(-50%, 0, 0);
+	@media (min-width: 640px) and (hover: hover) {
+		.svc-nav {
+			position: absolute;
+			top: 50%;
+			transform: translateY(-50%);
+			z-index: 10;
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			width: 2.5rem;
+			height: 2.5rem;
+			border-radius: 9999px;
+			cursor: pointer;
+			color: var(--color-foreground);
+			background: color-mix(in oklab, var(--color-card) 88%, transparent);
+			border: 1px solid color-mix(in oklab, var(--color-border) 85%, transparent);
+			box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+			backdrop-filter: blur(10px);
+			-webkit-backdrop-filter: blur(10px);
+			transition: transform 0.2s ease, border-color 0.2s ease, color 0.2s ease, background-color 0.2s ease;
 		}
-	}
-
-	.svc-pause {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.375rem;
-		margin: 0.75rem 0 0 auto;
-		padding: 0.375rem 0.75rem;
-		border-radius: 9999px;
-		font-size: 0.6875rem;
-		font-weight: 700;
-		cursor: pointer;
-		color: var(--color-muted-foreground);
-		background: var(--color-muted);
-		border: 1px solid var(--color-border);
-		transition: color 0.2s, border-color 0.2s;
-	}
-	.svc-pause:hover,
-	.svc-pause:focus-visible {
-		color: var(--color-primary);
-		border-color: color-mix(in oklab, var(--color-primary) 50%, transparent);
+		.svc-nav-prev {
+			left: -0.75rem;
+		}
+		.svc-nav-next {
+			right: -0.75rem;
+		}
+		.svc-nav:hover,
+		.svc-nav:focus-visible {
+			color: var(--color-primary-foreground);
+			background: var(--color-primary);
+			border-color: var(--color-primary);
+			transform: translateY(-50%) scale(1.06);
+		}
 	}
 
 	/* card: surface from the active theme (glass theme supplies --glass-*; the rest use their card colour) */
@@ -514,89 +552,36 @@
 		}
 	}
 
-	.svc-progress {
-		display: none;
+	.svc-card {
+		-webkit-tap-highlight-color: transparent;
 	}
-	/* phones and touch screens: nothing moves by itself. Each row is swiped by hand, snaps to a card,
-	   shows part of the next one as a hint, and answers a press. */
-	@media (hover: none), (max-width: 639px) {
-		.svc-rows {
-			gap: 0.375rem;
-			--svc-card-w: calc((100cqw - var(--svc-gap) * 3) / 3.3);
-		}
-		.svc-track {
-			animation: none;
-			will-change: auto;
-		}
-		.svc-row {
-			overflow-x: auto;
-			overscroll-behavior-x: contain;
-			scroll-snap-type: x mandatory;
-			scroll-padding-inline: 0.75rem;
-			padding-inline: 0.75rem;
-			scrollbar-width: none;
-			-webkit-mask-image: none;
-			mask-image: none;
-		}
-		.svc-row::-webkit-scrollbar {
-			display: none;
-		}
-		.svc-cell {
-			scroll-snap-align: start;
-		}
-		.clone,
-		.decoy,
-		.svc-pause {
-			display: none;
-		}
-		.svc-card {
-			-webkit-tap-highlight-color: transparent;
-		}
-		.svc-card:active {
-			transform: scale(0.96);
-			border-color: var(--color-primary);
-			box-shadow: 0 0 0 2px color-mix(in oklab, var(--color-primary) 55%, transparent);
-		}
-		.svc-progress {
-			display: block;
-			width: 3.5rem;
-			height: 0.25rem;
-			margin: 0 auto 0.5rem;
-			overflow: hidden;
-			border-radius: 9999px;
-			background: var(--color-muted);
-		}
-		.svc-progress span {
-			display: block;
-			width: 40%;
-			height: 100%;
-			border-radius: inherit;
-			background: var(--color-primary);
-		}
+	.svc-card:active {
+		transform: scale(0.97);
+		border-color: var(--color-primary);
+		box-shadow: 0 0 0 2px color-mix(in oklab, var(--color-primary) 55%, transparent);
+	}
+	.svc-progress {
+		display: block;
+		width: 3.75rem;
+		height: 0.25rem;
+		margin: 0 auto 0.25rem;
+		overflow: hidden;
+		border-radius: 9999px;
+		background: color-mix(in oklab, var(--color-muted-foreground) 25%, transparent);
+	}
+	.svc-progress span {
+		display: block;
+		width: 40%;
+		height: 100%;
+		border-radius: inherit;
+		background: var(--color-primary);
+		transition: transform 0.1s linear;
 	}
 
-	/* reduced motion: no animation, each row is a plain swipeable list without the repeated cards */
 	@media (prefers-reduced-motion: reduce) {
-		.svc-track {
-			animation: none;
-			width: auto;
-		}
-		.svc-row {
-			overflow-x: auto;
-			scroll-snap-type: x proximity;
-			-webkit-mask-image: none;
-			mask-image: none;
-		}
-		.svc-cell {
-			scroll-snap-align: start;
-		}
-		.clone,
-		.decoy,
-		.svc-pause {
-			display: none;
-		}
 		.svc-card,
-		.svc-card:hover {
+		.svc-card:hover,
+		.svc-nav {
 			transition: none;
 			transform: none;
 		}
