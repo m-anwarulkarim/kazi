@@ -125,9 +125,6 @@
 		dragWidth = Math.max(28, rect.width || 128);
 		dragHeight = Math.max(40, rect.height || 48);
 		didDrag = false;
-		try {
-			host.setPointerCapture(e.pointerId);
-		} catch {}
 	}
 
 	function handleFabPointerMove(e: PointerEvent) {
@@ -137,6 +134,9 @@
 		if (!didDrag && Math.hypot(dx, dy) > 6) {
 			didDrag = true;
 			dragging = true;
+			try {
+				fabEl?.setPointerCapture(e.pointerId);
+			} catch {}
 		}
 		if (!didDrag) return;
 		const next = clampCoords(dragOriginX + dx, dragOriginY + dy, dragWidth, dragHeight);
