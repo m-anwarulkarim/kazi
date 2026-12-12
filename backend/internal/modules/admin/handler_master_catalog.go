@@ -78,8 +78,8 @@ func (h *AdminHandler) CreateMasterProduct(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	name := strings.TrimSpace(req.Name)
-	if len([]rune(name)) < 2 {
-		response.Error(w, http.StatusBadRequest, "Product name must be at least 2 characters")
+	if len([]rune(name)) < 1 {
+		response.Error(w, http.StatusBadRequest, "Product name is required")
 		return
 	}
 	vertical := strings.ToLower(strings.TrimSpace(req.Vertical))
@@ -292,6 +292,14 @@ func (h *AdminHandler) AssignMasterProductToStores(w http.ResponseWriter, r *htt
 				}
 			}
 
+			var targetMerchant models.Merchant
+			targetCurrency := mp.Currency
+			if err := tx.Select("id", "country_id", "currency").First(&targetMerchant, "id = ?", mid).Error; err == nil {
+				if c := strings.TrimSpace(targetMerchant.ResolveCurrency(tx)); c != "" {
+					targetCurrency = strings.ToUpper(c)
+				}
+			}
+
 			stockCopy := initialStock
 			prod := models.Product{
 				ID:              uuid.New(),
@@ -306,7 +314,7 @@ func (h *AdminHandler) AssignMasterProductToStores(w http.ResponseWriter, r *htt
 				Description:     mp.Description,
 				ImageURLs:       mp.Images,
 				Price:           pricePaisa,
-				Currency:        mp.Currency,
+				Currency:        targetCurrency,
 				Unit:            mp.Unit,
 				UnitValue:       mp.UnitValue,
 				StockQuantity:   &stockCopy,

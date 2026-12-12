@@ -33,7 +33,8 @@
 		Save,
 		CheckCircle2,
 		AlertCircle,
-		Sparkles
+		Sparkles,
+		Layers
 	} from 'lucide-svelte';
 
 	interface StoreItem {
@@ -49,6 +50,7 @@
 		id: string;
 		name: string;
 		name_bn?: string;
+		parent_id?: string | null;
 		merchant_id?: string;
 	}
 
@@ -75,11 +77,14 @@
 
 	let stores = $state<StoreItem[]>([]);
 	let categories = $state<CategoryItem[]>([]);
+	let globalCategories = $state<CategoryItem[]>([]);
 	let unitGroups = $state<UnitGroup[]>([]);
 
 	// Form values
 	let name = $state('');
 	let merchantId = $state<string>('');
+	let isMasterMode = $derived(!merchantId);
+	let lastWasMaster = $state(true);
 	let categoryId = $state<string>('');
 	let selectedCategoryIds = $state<string[]>([]);
 	let description = $state('');
@@ -137,9 +142,10 @@
 	async function loadDependencies() {
 		try {
 			loading = true;
-			const [storeRes, catRes] = await Promise.all([
+			const [storeRes, catRes, globalCatRes] = await Promise.all([
 				api.get<StoreItem[]>('/admin/stores'),
-				api.get<CategoryItem[]>('/admin/catalog/categories')
+				api.get<CategoryItem[]>('/admin/catalog/categories'),
+				api.get<CategoryItem[]>('/admin/catalog/global-categories').catch(() => ({ success: false, data: [] as CategoryItem[] }))
 			]);
 
 			if (storeRes.success && storeRes.data) {
@@ -147,13 +153,17 @@
 				const paramMerchantId = page.url.searchParams.get('merchant_id')?.trim() || '';
 				if (paramMerchantId && stores.some((s) => s.id === paramMerchantId)) {
 					merchantId = paramMerchantId;
-				} else if (stores.length > 0) {
-					merchantId = stores[0].id;
+					lastWasMaster = false;
+				} else {
+					merchantId = '';
+					lastWasMaster = true;
 				}
 			}
 			if (catRes.success && catRes.data) {
 				categories = catRes.data;
-				if (categories.length > 0) categoryId = categories[0].id;
+			}
+			if (globalCatRes.success && Array.isArray(globalCatRes.data)) {
+				globalCategories = globalCatRes.data;
 			}
 			api
 				.get<UnitGroup[]>('/catalog/unit-groups')
@@ -179,7 +189,7 @@
 	}
 
 	let availableCategories = $derived.by(() => {
-		if (!merchantId) return categories;
+		if (isMasterMode) return globalCategories;
 		return categories.filter((c) => !c.merchant_id || c.merchant_id === merchantId);
 	});
 
@@ -205,17 +215,16 @@
 		if (!name.trim()) {
 			errs.name = 'Product name is required.';
 		}
-		if (!merchantId) {
-			errs.merchant_id = 'Please select a restaurant or store.';
-		}
 		if (Number(basePrice) < 0) {
 			errs.base_price = 'Price cannot be negative.';
 		}
-		const hasInvalidModifier = modifierGroups.some(
-			(g) => !g.name.trim() || g.options.some((o) => !o.name.trim())
-		);
-		if (hasInvalidModifier) {
-			errs.modifier_groups = 'Please fill in all Modifier Group and Option names.';
+		if (!isMasterMode) {
+			const hasInvalidModifier = modifierGroups.some(
+				(g) => !g.name.trim() || g.options.some((o) => !o.name.trim())
+			);
+			if (hasInvalidModifier) {
+				errs.modifier_groups = 'Please fill in all Modifier Group and Option names.';
+			}
 		}
 		fieldErrors = errs;
 		if (Object.keys(errs).length > 0) {
@@ -233,6 +242,43 @@
 		try {
 			saving = true;
 			const resolvedUnit = (unit === '__custom__' ? customUnit : unit).trim();
+
+			if (isMasterMode) {
+				const masterPayload = {
+					name: name.trim(),
+					description: description.trim() || undefined,
+					image_url: imageUrl.trim() || undefined,
+					default_price: Math.max(0, Number(basePrice) || 0),
+					currency: selectedStoreCurrency,
+					unit: resolvedUnit || undefined,
+					unit_value: Number(unitValue) > 0 ? Number(unitValue) : undefined,
+					brand: brand.trim() || undefined,
+					sku: sku.trim() || undefined,
+					barcode: barcode.trim() || undefined,
+					dietary_tags: dietaryTags,
+					allergens,
+					is_active: Boolean(isAvailable),
+					master_category_id: categoryId || undefined
+				};
+				const res = await api.post<{ id?: string }>('/admin/catalog/master-products', masterPayload);
+				if (res.success) {
+					toast.success('Product saved to Master Catalog');
+					goto('/admin/catalog/master-products');
+				} else {
+					const msg = res.error || res.message || 'Failed to save master product';
+					const mapped = mapApiErrorToField(msg, {
+						name: /name/i,
+						base_price: /price/i
+					});
+					if (mapped) {
+						fieldErrors = { [mapped.field]: mapped.message };
+						void scrollToFirstError(fieldErrors);
+					}
+					toast.error(msg);
+				}
+				return;
+			}
+
 			const matchedUnitObj = unitGroups
 				.flatMap((g) => g.units || [])
 				.find((u) => u.code === resolvedUnit || u.label === resolvedUnit);
@@ -437,15 +483,23 @@
 					<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
 						<div class="min-w-0" data-field="merchant_id">
 							<label for="restaurant-select" class="text-xs font-bold text-slate-700 block mb-1.5">
-								Restaurant / Store *
+								Restaurant / Store (optional)
 							</label>
 							<select
 								id="restaurant-select"
 								bind:value={merchantId}
-								onchange={() => (fieldErrors = { ...fieldErrors, merchant_id: '' })}
+								onchange={() => {
+									fieldErrors = { ...fieldErrors, merchant_id: '' };
+									const nowMaster = !merchantId;
+									if (nowMaster !== lastWasMaster) {
+										categoryId = '';
+										selectedCategoryIds = [];
+										lastWasMaster = nowMaster;
+									}
+								}}
 								class="w-full h-10 px-3 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-800 focus:ring-2 focus:ring-[#5B4DFF] focus:outline-none {fieldErrorClass(Boolean(fieldErrors.merchant_id))}"
-								required
 							>
+								<option value="">No Store — Save to Master Catalog (Assign Later)</option>
 								{#each stores as store}
 									<option value={store.id}>{store.business_name}</option>
 								{/each}
@@ -453,15 +507,12 @@
 							{#if fieldErrors.merchant_id}
 								<p class="mt-1 text-xs font-medium text-red-600">{fieldErrors.merchant_id}</p>
 							{/if}
-							<p class="mt-1.5 text-[11px] text-slate-500">
-								Need a store-independent item?
-								<a
-									href="/admin/catalog/master-products"
-									class="font-semibold text-[#5B4DFF] hover:underline"
-								>
-									Create in Master Catalog →
-								</a>
-							</p>
+							{#if isMasterMode}
+								<div class="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50/80 px-2.5 py-1.5 text-[11px] font-semibold text-indigo-700">
+									<Layers class="w-3.5 h-3.5 shrink-0" />
+									<span>Saving to Master Catalog — assign to one or more merchants anytime</span>
+								</div>
+							{/if}
 						</div>
 
 						<div>
@@ -574,25 +625,27 @@
 				</CardContent>
 			</Card>
 
-			<!-- Modifier / Option Groups Card -->
-			<Card class="rounded-2xl border-slate-200/90 shadow-2xs bg-white">
-				<CardHeader class="p-5 sm:p-6 border-b border-slate-100">
-					<CardTitle class="text-sm font-bold text-slate-900 flex items-center gap-2">
-						<Tags class="w-4 h-4 text-[#5B4DFF]" />
-						<span>Modifier & Option Groups ({modifierGroups.length})</span>
-					</CardTitle>
-				</CardHeader>
-				<CardContent class="p-5 sm:p-6">
-					<ModifierGroupEditor bind:groups={modifierGroups} {showValidation} />
-				</CardContent>
-			</Card>
+			{#if !isMasterMode}
+				<!-- Modifier / Option Groups Card -->
+				<Card class="rounded-2xl border-slate-200/90 shadow-2xs bg-white">
+					<CardHeader class="p-5 sm:p-6 border-b border-slate-100">
+						<CardTitle class="text-sm font-bold text-slate-900 flex items-center gap-2">
+							<Tags class="w-4 h-4 text-[#5B4DFF]" />
+							<span>Modifier & Option Groups ({modifierGroups.length})</span>
+						</CardTitle>
+					</CardHeader>
+					<CardContent class="p-5 sm:p-6">
+						<ModifierGroupEditor bind:groups={modifierGroups} {showValidation} />
+					</CardContent>
+				</Card>
 
-			<!-- Retail SKU Variants Card -->
-			<SkuVariantEditor
-				bind:variants={skuVariants}
-				currencySymbol={selectedCurrencySymbol}
-				defaultPrice={Number(basePrice) || 0}
-			/>
+				<!-- Retail SKU Variants Card -->
+				<SkuVariantEditor
+					bind:variants={skuVariants}
+					currencySymbol={selectedCurrencySymbol}
+					defaultPrice={Number(basePrice) || 0}
+				/>
+			{/if}
 		</div>
 
 		<!-- Right Column: Inventory & Attributes (1 Col) -->
@@ -631,59 +684,65 @@
 						</div>
 					</div>
 
-					<div>
-						<label for="product-prep-time" class="text-xs font-bold text-slate-700 block mb-1.5">
-							{showFoodFields ? 'Kitchen Preparation Time (min)' : 'Packaging / Ready Time (min)'}
-						</label>
-						<Input
-							id="product-prep-time"
-							type="number"
-							min="0"
-							max="240"
-							bind:value={prepTimeMin}
-							placeholder={showFoodFields ? '20' : '10'}
-							class="h-10 rounded-xl bg-slate-50 border-slate-200 font-mono text-xs focus-visible:ring-[#5B4DFF]"
-						/>
-					</div>
+					{#if !isMasterMode}
+						<div>
+							<label for="product-prep-time" class="text-xs font-bold text-slate-700 block mb-1.5">
+								{showFoodFields ? 'Kitchen Preparation Time (min)' : 'Packaging / Ready Time (min)'}
+							</label>
+							<Input
+								id="product-prep-time"
+								type="number"
+								min="0"
+								max="240"
+								bind:value={prepTimeMin}
+								placeholder={showFoodFields ? '20' : '10'}
+								class="h-10 rounded-xl bg-slate-50 border-slate-200 font-mono text-xs focus-visible:ring-[#5B4DFF]"
+							/>
+						</div>
+					{/if}
 
 					<div class="pt-2 border-t border-slate-100 space-y-3">
-						<div class="flex items-center justify-between">
-							<div>
-								<div class="text-xs font-bold text-slate-800">Enable Stock Tracking</div>
-								<div class="text-[10px] text-slate-400">Automatically deduct stock on each order</div>
+						{#if !isMasterMode}
+							<div class="flex items-center justify-between">
+								<div>
+									<div class="text-xs font-bold text-slate-800">Enable Stock Tracking</div>
+									<div class="text-[10px] text-slate-400">Automatically deduct stock on each order</div>
+								</div>
+								<Switch bind:checked={trackStock} />
 							</div>
-							<Switch bind:checked={trackStock} />
-						</div>
 
-						{#if trackStock}
-							<div>
-								<label for="stock-qty" class="text-xs font-bold text-slate-700 block mb-1">
-									Current Stock Quantity
-								</label>
-								<Input
-									id="stock-qty"
-									type="number"
-									bind:value={stockQuantity}
-									class="h-10 rounded-xl bg-slate-50 border-slate-200 text-xs font-bold"
-								/>
-							</div>
+							{#if trackStock}
+								<div>
+									<label for="stock-qty" class="text-xs font-bold text-slate-700 block mb-1">
+										Current Stock Quantity
+									</label>
+									<Input
+										id="stock-qty"
+										type="number"
+										bind:value={stockQuantity}
+										class="h-10 rounded-xl bg-slate-50 border-slate-200 text-xs font-bold"
+									/>
+								</div>
+							{/if}
 						{/if}
 
-						<div class="pt-2 border-t border-slate-100 flex items-center justify-between">
+						<div class="{isMasterMode ? '' : 'pt-2 border-t border-slate-100'} flex items-center justify-between">
 							<div>
-								<div class="text-xs font-bold text-slate-800">Active for Customers</div>
-								<div class="text-[10px] text-slate-400">In-stock live status</div>
+								<div class="text-xs font-bold text-slate-800">{isMasterMode ? 'Active in Master Catalog' : 'Active for Customers'}</div>
+								<div class="text-[10px] text-slate-400">{isMasterMode ? 'Ready to assign to merchant stores' : 'In-stock live status'}</div>
 							</div>
 							<Switch bind:checked={isAvailable} />
 						</div>
 
-						<div class="pt-2 border-t border-slate-100 flex items-center justify-between">
-							<div>
-								<div class="text-xs font-bold text-slate-800">Mark as Featured Product</div>
-								<div class="text-[10px] text-slate-400">Highlighted at the top of the homepage</div>
+						{#if !isMasterMode}
+							<div class="pt-2 border-t border-slate-100 flex items-center justify-between">
+								<div>
+									<div class="text-xs font-bold text-slate-800">Mark as Featured Product</div>
+									<div class="text-[10px] text-slate-400">Highlighted at the top of the homepage</div>
+								</div>
+								<Switch bind:checked={isFeatured} />
 							</div>
-							<Switch bind:checked={isFeatured} />
-						</div>
+						{/if}
 					</div>
 				</CardContent>
 			</Card>
@@ -697,14 +756,14 @@
 					</CardTitle>
 				</CardHeader>
 				<CardContent class="p-5 sm:p-6 space-y-4">
-					{#if showFoodFields}
+					{#if isMasterMode || showFoodFields}
 						<FoodAttributesSection
 							bind:spiceLevel
 							bind:dietaryTags
 							bind:allergens
 							showSpiceAndAllergens={true}
 						/>
-						{#if allCuisines.length > 0}
+						{#if !isMasterMode && allCuisines.length > 0}
 							<div class="pt-2 border-t border-slate-100">
 								<p class="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2">
 									Cuisines (max 5)
@@ -727,18 +786,20 @@
 						{/if}
 					{/if}
 
-					<div>
-						<label for="sort-order" class="text-xs font-bold text-slate-700 block mb-1.5">
-							Sort Order
-						</label>
-						<Input
-							id="sort-order"
-							type="number"
-							bind:value={sortOrder}
-							placeholder="0"
-							class="h-10 rounded-xl bg-slate-50 border-slate-200 text-xs"
-						/>
-					</div>
+					{#if !isMasterMode}
+						<div>
+							<label for="sort-order" class="text-xs font-bold text-slate-700 block mb-1.5">
+								Sort Order
+							</label>
+							<Input
+								id="sort-order"
+								type="number"
+								bind:value={sortOrder}
+								placeholder="0"
+								class="h-10 rounded-xl bg-slate-50 border-slate-200 text-xs"
+							/>
+						</div>
+					{/if}
 				</CardContent>
 			</Card>
 
@@ -749,7 +810,7 @@
 				disabled={saving}
 			>
 				<Save class="w-4 h-4" />
-				<span>{saving ? 'Saving product...' : 'Save Product'}</span>
+				<span>{saving ? 'Saving product...' : isMasterMode ? 'Save to Master Catalog' : 'Save Product'}</span>
 			</Button>
 		</div>
 	</form>
