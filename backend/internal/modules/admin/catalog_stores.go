@@ -404,7 +404,8 @@ func (r *adminRepo) saveCuisineSuggestions(ctx context.Context, cuisineID uuid.U
 }
 
 func (r *adminRepo) CreateGlobalCategory(ctx context.Context, req *GlobalCategoryFormInput) (*GlobalCategoryItem, error) {
-	if !catalogcfg.IsNestedCuisinesEnabled(ctx, r.db) {
+	reqTaxType := strings.ToLower(strings.TrimSpace(req.TaxonomyType))
+	if reqTaxType == "cuisine" && !catalogcfg.IsNestedCuisinesEnabled(ctx, r.db) {
 		req.ParentID = nil
 	}
 	slugBase := strings.TrimSpace(req.Slug)
@@ -486,7 +487,11 @@ func (r *adminRepo) UpdateGlobalCategory(ctx context.Context, id uuid.UUID, req 
 	if err := r.db.WithContext(ctx).First(&existing, "id = ?", id).Error; err != nil {
 		return nil, err
 	}
-	if !catalogcfg.IsNestedCuisinesEnabled(ctx, r.db) {
+	effTaxType := strings.ToLower(strings.TrimSpace(req.TaxonomyType))
+	if effTaxType == "" {
+		effTaxType = strings.ToLower(strings.TrimSpace(existing.TaxonomyType))
+	}
+	if effTaxType == "cuisine" && !catalogcfg.IsNestedCuisinesEnabled(ctx, r.db) {
 		req.ParentID = existing.ParentID
 	}
 	slug := existing.Slug

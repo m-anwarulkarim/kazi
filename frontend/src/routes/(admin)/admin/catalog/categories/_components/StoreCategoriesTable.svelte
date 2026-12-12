@@ -4,7 +4,7 @@
   import { Badge } from "$lib/components/ui/badge/index.js";
   import { Button } from "$lib/components/ui/button/index.js";
   import * as Table from "$lib/components/ui/table/index.js";
-  import { Layers, Plus, Edit3, RefreshCw, Store, Trash2, ChevronLeft, ChevronRight, Minus, ExternalLink } from "lucide-svelte";
+  import { Layers, Plus, Edit3, RefreshCw, Store, Trash2, ChevronLeft, ChevronRight, Minus, ExternalLink, GitBranch } from "lucide-svelte";
 
   import type { CategoryItem, StoreItem } from '../_lib/types.js';
 
@@ -27,6 +27,41 @@
   }
 
   let { loading, categories, stores, currentPage = $bindable(), pageSize, togglingId, sortingId, deletingId, getStoreName, filteredCategories, totalPages, paginatedCategories, handleToggleStatus, handleQuickSortStore, openDeleteStoreModal }: Props = $props();
+
+  const categoryById = $derived.by(() => {
+    const map = new Map<string, CategoryItem>();
+    for (const c of categories) {
+      map.set(c.id, c);
+    }
+    return map;
+  });
+
+  function getCategoryHierarchy(cat: CategoryItem): { depth: number; parentPath: string } {
+    const ancestors: string[] = [];
+    const seen = new Set<string>([cat.id]);
+    let curPid = cat.parent_id;
+    let guard = 0;
+    while (curPid && guard < 10) {
+      if (seen.has(curPid)) break;
+      seen.add(curPid);
+      const parent = categoryById.get(curPid);
+      if (!parent) break;
+      ancestors.unshift(i18n.locale === "bn" && parent.name_bn ? parent.name_bn : parent.name);
+      curPid = parent.parent_id;
+      guard++;
+    }
+    return {
+      depth: ancestors.length,
+      parentPath: ancestors.join(" › ")
+    };
+  }
+
+  const depthBorderColors = [
+    "",
+    "border-l-2 border-l-[#5B4DFF]/50",
+    "border-l-2 border-l-emerald-500/60",
+    "border-l-2 border-l-amber-500/60"
+  ];
 </script>
 
 <!-- 3. Categories Table Card -->
@@ -79,25 +114,46 @@
           </Table.Row>
         {:else if paginatedCategories.length > 0}
           {#each paginatedCategories as cat (cat.id)}
+            {@const hierarchy = getCategoryHierarchy(cat)}
+            {@const indentPx = Math.min(hierarchy.depth, 3) * 22}
+            {@const borderClass = depthBorderColors[Math.min(hierarchy.depth, depthBorderColors.length - 1)]}
             <Table.Row
-              class="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 border-slate-100 dark:border-slate-800/80 transition-colors"
+              class="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 border-slate-100 dark:border-slate-800/80 transition-colors {borderClass}"
             >
-              <!-- 1. Category Name & Bengali Name -->
+              <!-- 1. Category Name, Tree Indent & Breadcrumb -->
               <Table.Cell class="text-xs pl-4 py-3.5">
-                <div class="flex items-center gap-3">
+                <div class="flex items-center gap-2.5" style="padding-left: {indentPx}px">
                   <div
-                    class="w-9 h-9 rounded-xl bg-violet-50 dark:bg-violet-500/15 text-[#5B4DFF] dark:text-indigo-300 border border-violet-100 dark:border-violet-500/20 flex items-center justify-center shrink-0 font-bold"
+                    class="{hierarchy.depth > 0 ? 'w-8 h-8 rounded-lg' : 'w-9 h-9 rounded-xl'} bg-violet-50 dark:bg-violet-500/15 text-[#5B4DFF] dark:text-indigo-300 border border-violet-100 dark:border-violet-500/20 flex items-center justify-center shrink-0 font-bold"
                   >
-                    <Layers class="w-4 h-4" />
+                    {#if hierarchy.depth > 0}
+                      <GitBranch class="w-3.5 h-3.5" />
+                    {:else}
+                      <Layers class="w-4 h-4" />
+                    {/if}
                   </div>
                   <div class="min-w-0">
-                    <div
-                      class="font-bold text-slate-900 dark:text-slate-100 text-sm line-clamp-1"
-                    >
-                      {i18n.locale === "bn" && cat.name_bn
-                        ? cat.name_bn
-                        : cat.name}
+                    <div class="flex items-center gap-1.5 flex-wrap">
+                      <span
+                        class="font-bold text-slate-900 dark:text-slate-100 {hierarchy.depth > 0 ? 'text-xs' : 'text-sm'} line-clamp-1"
+                      >
+                        {i18n.locale === "bn" && cat.name_bn
+                          ? cat.name_bn
+                          : cat.name}
+                      </span>
+                      {#if hierarchy.depth > 0}
+                        <span
+                          class="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-500/30 shrink-0"
+                        >
+                          Level {hierarchy.depth + 1}
+                        </span>
+                      {/if}
                     </div>
+                    {#if hierarchy.parentPath}
+                      <div class="text-[10px] text-indigo-600/90 dark:text-indigo-400 font-semibold line-clamp-1 mt-0.5">
+                        {hierarchy.parentPath} › {i18n.locale === "bn" && cat.name_bn ? cat.name_bn : cat.name}
+                      </div>
+                    {/if}
                     {#if i18n.locale === "bn" && cat.name_bn}
                       <div
                         class="text-[11px] text-slate-500 dark:text-slate-400 font-medium line-clamp-1"
@@ -230,9 +286,18 @@
                 </button>
               </Table.Cell>
 
-              <!-- 6. Actions (Edit & Delete) -->
+              <!-- 6. Actions (+ Subcategory, Edit & Delete) -->
               <Table.Cell class="text-right pr-4">
                 <div class="inline-flex items-center gap-1.5">
+                  <a
+                    href="/admin/catalog/categories/create?parent={cat.id}"
+                    class="inline-flex items-center justify-center rounded-xl border border-indigo-200/80 dark:border-indigo-500/30 bg-indigo-50/70 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-500/25 h-8 px-2.5 text-xs font-semibold transition-colors shadow-2xs"
+                    title="Add Subcategory"
+                  >
+                    <Plus class="w-3.5 h-3.5 mr-1" />
+                    <span>Subcategory</span>
+                  </a>
+
                   <a
                     href="/admin/catalog/categories/{cat.id}/edit"
                     class="inline-flex items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 hover:border-[#5B4DFF] dark:hover:border-indigo-400 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:text-[#5B4DFF] dark:hover:text-indigo-300 h-8 px-2.5 text-xs font-semibold transition-colors shadow-2xs"

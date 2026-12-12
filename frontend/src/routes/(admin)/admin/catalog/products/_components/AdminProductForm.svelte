@@ -70,6 +70,7 @@
 		vertical?: string;
 		merchant_id?: string;
 		sort_order?: number;
+		children?: CategoryItem[];
 	}
 
 	interface UnitItem {
@@ -240,6 +241,16 @@
 			})
 			.catch(() => {});
 	});
+
+	function treeContainsId(nodes: CategoryItem[], targetId: string): boolean {
+		for (const n of nodes) {
+			if (n.id === targetId) return true;
+			if (Array.isArray(n.children) && n.children.length > 0 && treeContainsId(n.children, targetId)) {
+				return true;
+			}
+		}
+		return false;
+	}
 
 	let availableCategories = $derived.by(() => {
 		if (isMasterMode) {
@@ -417,7 +428,7 @@
 			const [storeRes, catRes, globalCatRes, unitRes, cuiRes] = await Promise.all([
 				api.get<StoreItem[]>('/admin/stores'),
 				api.get<CategoryItem[]>('/admin/catalog/categories'),
-				api.get<CategoryItem[]>('/admin/catalog/global-categories').catch(() => ({ success: false, data: [] as CategoryItem[] })),
+				api.get<CategoryItem[]>('/admin/catalog/global-categories?taxonomy_type=category').catch(() => ({ success: false, data: [] as CategoryItem[] })),
 				api.get<UnitGroup[]>('/catalog/unit-groups').catch(() => ({ success: false, data: [] as UnitGroup[] })),
 				api.get<{ id: string; name: string; name_bn?: string }[]>('/admin/cuisines').catch(() => ({ success: false, data: [] }))
 			]);
@@ -1205,9 +1216,10 @@
 					<CardContent>
 						<CategoryTreePicker
 							categories={availableCategories}
+							multi={!isMasterMode}
 							bind:primaryId={categoryId}
 							bind:selectedIds={selectedCategoryIds}
-							verticalLabel={stores.find((s) => s.id === merchantId)?.business_type || ''}
+							verticalLabel={isMasterMode ? masterVertical : (stores.find((s) => s.id === merchantId)?.business_type || '')}
 						/>
 					</CardContent>
 				</Card>
@@ -1509,7 +1521,7 @@
 											categoryId = '';
 											selectedCategoryIds = [];
 											lastWasMaster = nowMaster;
-										} else if (categoryId && !availableCategories.some((c) => c.id === categoryId)) {
+										} else if (categoryId && !treeContainsId(availableCategories, categoryId)) {
 											categoryId = '';
 											selectedCategoryIds = [];
 										}
