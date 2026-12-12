@@ -71,6 +71,17 @@
 		oncancel
 	}: Props = $props();
 
+	let form = $state<ProductFormState>(
+		untrack(() => ({
+			...initial,
+			variants: initial.variants ? initial.variants.map((v) => ({ ...v, options: [...v.options] })) : [],
+			addons: initial.addons ? initial.addons.map((a) => ({ ...a })) : [],
+			modifier_groups: initial.modifier_groups
+				? initial.modifier_groups.map((g) => ({ ...g, options: g.options.map((o) => ({ ...o })) }))
+				: []
+		}))
+	);
+
 	// For a multi-service Superstore (e.g. Grocery + Pharmacy), THIS product's own chosen service
 	// (form.service_slug) decides its field schema, not the store's whole service list — a
 	// Pharmacy item inside a Grocery+Pharmacy store still needs the Drug fields, not Grocery's.
@@ -234,17 +245,6 @@
 				c.pathLabel.toLowerCase().includes(q)
 		);
 	});
-
-	let form = $state<ProductFormState>(
-		untrack(() => ({
-			...initial,
-			variants: initial.variants ? initial.variants.map((v) => ({ ...v, options: [...v.options] })) : [],
-			addons: initial.addons ? initial.addons.map((a) => ({ ...a })) : [],
-			modifier_groups: initial.modifier_groups
-				? initial.modifier_groups.map((g) => ({ ...g, options: g.options.map((o) => ({ ...o })) }))
-				: []
-		}))
-	);
 
 	let modifierGroups = $state<ModifierGroup[]>(
 		untrack(() =>

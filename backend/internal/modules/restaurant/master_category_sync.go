@@ -41,6 +41,7 @@ func SyncMasterCategoriesForMerchant(ctx context.Context, db *gorm.DB, merchantI
 
 	serviceIDSet := make(map[uuid.UUID]struct{})
 	verticalIDSet := make(map[uuid.UUID]struct{})
+	verticalSlugSet := make(map[string]struct{})
 
 	if store.ServiceID != nil && *store.ServiceID != uuid.Nil {
 		serviceIDSet[*store.ServiceID] = struct{}{}
@@ -48,13 +49,19 @@ func SyncMasterCategoriesForMerchant(ctx context.Context, db *gorm.DB, merchantI
 	if store.VerticalID != nil && *store.VerticalID != uuid.Nil {
 		verticalIDSet[*store.VerticalID] = struct{}{}
 	}
+	if store.BusinessType != nil {
+		if v := mapSlugToMasterVertical(*store.BusinessType); v != "" {
+			verticalSlugSet[v] = struct{}{}
+		}
+	}
 
 	var linked []struct {
 		ServiceID  uuid.UUID `gorm:"column:service_id"`
 		VerticalID uuid.UUID `gorm:"column:vertical_id"`
+		Slug       string    `gorm:"column:slug"`
 	}
 	_ = db.WithContext(ctx).Raw(`
-		SELECT ms.service_id, s.vertical_id
+		SELECT ms.service_id, s.vertical_id, COALESCE(s.slug, '') AS slug
 		FROM merchant_services ms
 		JOIN services s ON s.id = ms.service_id
 		WHERE ms.merchant_id = ?
@@ -65,6 +72,9 @@ func SyncMasterCategoriesForMerchant(ctx context.Context, db *gorm.DB, merchantI
 		}
 		if row.VerticalID != uuid.Nil {
 			verticalIDSet[row.VerticalID] = struct{}{}
+		}
+		if v := mapSlugToMasterVertical(row.Slug); v != "" {
+			verticalSlugSet[v] = struct{}{}
 		}
 	}
 
@@ -88,7 +98,12 @@ func SyncMasterCategoriesForMerchant(ctx context.Context, db *gorm.DB, merchantI
 		}
 	}
 
-	if len(serviceIDSet) == 0 && len(verticalIDSet) == 0 {
+	if _, ok := verticalSlugSet["grocery_mart"]; ok {
+		verticalSlugSet["grocery"] = struct{}{}
+		verticalSlugSet["mart"] = struct{}{}
+	}
+
+	if len(serviceIDSet) == 0 && len(verticalIDSet) == 0 && len(verticalSlugSet) == 0 {
 		return nil
 	}
 
@@ -99,6 +114,10 @@ func SyncMasterCategoriesForMerchant(ctx context.Context, db *gorm.DB, merchantI
 	verticalIDs := make([]uuid.UUID, 0, len(verticalIDSet))
 	for id := range verticalIDSet {
 		verticalIDs = append(verticalIDs, id)
+	}
+	verticalSlugs := make([]string, 0, len(verticalSlugSet))
+	for v := range verticalSlugSet {
+		verticalSlugs = append(verticalSlugs, v)
 	}
 
 	type masterRow struct {
@@ -133,13 +152,22 @@ func SyncMasterCategoriesForMerchant(ctx context.Context, db *gorm.DB, merchantI
 		q = q.Where("mc.country_id IS NULL")
 	}
 
-	switch {
-	case len(serviceIDs) > 0 && len(verticalIDs) > 0:
-		q = q.Where("(mc.service_id IN ? OR (mc.service_id IS NULL AND mc.vertical_id IN ?))", serviceIDs, verticalIDs)
-	case len(serviceIDs) > 0:
-		q = q.Where("mc.service_id IN ?", serviceIDs)
-	default:
-		q = q.Where("(mc.service_id IS NULL AND mc.vertical_id IN ?)", verticalIDs)
+	var clauses []string
+	var clauseArgs []any
+	if len(serviceIDs) > 0 {
+		clauses = append(clauses, "mc.service_id IN ?")
+		clauseArgs = append(clauseArgs, serviceIDs)
+	}
+	if len(verticalIDs) > 0 {
+		clauses = append(clauses, "(mc.service_id IS NULL AND mc.vertical_id IN ?)")
+		clauseArgs = append(clauseArgs, verticalIDs)
+	}
+	if len(verticalSlugs) > 0 {
+		clauses = append(clauses, "(mc.service_id IS NULL AND mc.vertical_id IS NULL AND LOWER(COALESCE(mc.vertical, '')) IN ?)")
+		clauseArgs = append(clauseArgs, verticalSlugs)
+	}
+	if len(clauses) > 0 {
+		q = q.Where("("+strings.Join(clauses, " OR ")+")", clauseArgs...)
 	}
 
 	var masters []masterRow

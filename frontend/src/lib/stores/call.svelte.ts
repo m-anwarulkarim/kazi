@@ -146,6 +146,7 @@ class CallStore {
 	// Monotonic session token — incremented on every startCall/acceptCall/cleanup so stale async awaits NEVER resurrect a cancelled call!
 	private sessionSeq = 0;
 	private cancelledIds = new Set<string>();
+	private guestCallToken = '';
 	private syncChannel: BroadcastChannel | null = null;
 
 	private room: Room | null = null;

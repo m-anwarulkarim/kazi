@@ -363,7 +363,7 @@ func assignMasterProductTx(
 
 		var targetMerchant models.Merchant
 		targetCurrency := mp.Currency
-		if qErr := tx.Select("id", "country_id", "currency").Limit(1).Find(&targetMerchant, "id = ?", mid).Error; qErr != nil {
+		if qErr := tx.Select("id", "country_id").Limit(1).Find(&targetMerchant, "id = ?", mid).Error; qErr != nil {
 			return assigned, skipped, qErr
 		}
 		if targetMerchant.ID != uuid.Nil {

@@ -189,34 +189,54 @@ func (h *RestaurantHandler) AdoptMasterProduct(w http.ResponseWriter, r *http.Re
 			var found uuid.UUID
 			if err := tx.Table("product_categories").Select("id").
 				Where("merchant_id = ? AND master_category_id = ?", mid, *mp.MasterCategoryID).
-				Scan(&found).Error; err == nil && found != uuid.Nil {
+				Limit(1).Scan(&found).Error; err != nil {
+				return err
+			}
+			if found != uuid.Nil {
 				catID = &found
 			} else {
 				var mc models.MerchantCategory
-				if err := tx.First(&mc, "id = ?", *mp.MasterCategoryID).Error; err == nil {
-					slugVal := mc.Slug + "-" + mid.String()[:6]
-					newCat := models.ProductCategory{
-						ID:               uuid.New(),
-						MerchantID:       mid,
-						MasterCategoryID: &mc.ID,
-						Name:             mc.Name,
-						NameBn:           mc.NameBn,
-						Slug:             &slugVal,
-						IsActive:         true,
+				mcErr := tx.First(&mc, "id = ?", *mp.MasterCategoryID).Error
+				if mcErr == nil {
+					var existingByName uuid.UUID
+					if err := tx.Table("product_categories").Select("id").
+						Where("merchant_id = ? AND LOWER(name) = LOWER(?)", mid, mc.Name).
+						Limit(1).Scan(&existingByName).Error; err != nil {
+						return err
 					}
-					if cerr := tx.Create(&newCat).Error; cerr == nil {
+					if existingByName != uuid.Nil {
+						catID = &existingByName
+					} else {
+						slugVal := mc.Slug + "-" + mid.String()[:6]
+						newCat := models.ProductCategory{
+							ID:               uuid.New(),
+							MerchantID:       mid,
+							MasterCategoryID: &mc.ID,
+							Name:             mc.Name,
+							NameBn:           mc.NameBn,
+							Slug:             &slugVal,
+							IsActive:         true,
+							Translations:     models.JSON("{}"),
+						}
+						if cerr := tx.Create(&newCat).Error; cerr != nil {
+							return cerr
+						}
 						catID = &newCat.ID
 					}
+				} else if mcErr != gorm.ErrRecordNotFound {
+					return mcErr
 				}
 			}
 		}
 
 		var targetMerchant models.Merchant
 		targetCurrency := mp.Currency
-		if err := tx.Select("id", "country_id", "currency").First(&targetMerchant, "id = ?", mid).Error; err == nil {
+		if err := tx.Select("id", "country_id").First(&targetMerchant, "id = ?", mid).Error; err == nil {
 			if c := strings.TrimSpace(targetMerchant.ResolveCurrency(tx)); c != "" {
 				targetCurrency = strings.ToUpper(c)
 			}
+		} else if err != gorm.ErrRecordNotFound {
+			return err
 		}
 
 		stockCopy := stock
