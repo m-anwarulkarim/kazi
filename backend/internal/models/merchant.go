@@ -292,9 +292,12 @@ type MasterProduct struct {
 	Currency         string     `gorm:"size:8;not null;default:'BDT'" json:"currency"`
 	Unit             *string    `gorm:"size:32" json:"unit,omitempty"`
 	UnitValue        *float64   `gorm:"type:numeric(10,3);column:unit_value" json:"unit_value,omitempty"`
-	DietaryTags      StringArr  `gorm:"type:varchar(64)[];column:dietary_tags" json:"dietary_tags,omitempty"`
-	Allergens        StringArr  `gorm:"type:varchar(64)[]" json:"allergens,omitempty"`
-	IsActive         bool       `gorm:"not null;default:true;column:is_active" json:"is_active"`
+	DietaryTags           StringArr  `gorm:"type:varchar(64)[];column:dietary_tags" json:"dietary_tags,omitempty"`
+	Allergens             StringArr  `gorm:"type:varchar(64)[]" json:"allergens,omitempty"`
+	DefaultModifierGroups JSON       `gorm:"type:jsonb;column:default_modifier_groups;not null;default:'[]'" json:"default_modifier_groups,omitempty"`
+	DefaultAddons         JSON       `gorm:"type:jsonb;column:default_addons;not null;default:'[]'" json:"default_addons,omitempty"`
+	DefaultSKUVariants    JSON       `gorm:"type:jsonb;column:default_sku_variants;not null;default:'[]'" json:"default_sku_variants,omitempty"`
+	IsActive              bool       `gorm:"not null;default:true;column:is_active" json:"is_active"`
 	CreatedBy        *uuid.UUID `gorm:"type:uuid;column:created_by" json:"created_by,omitempty"`
 	CreatedAt        time.Time  `gorm:"default:now()" json:"created_at"`
 	UpdatedAt        time.Time  `gorm:"default:now()" json:"updated_at"`

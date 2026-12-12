@@ -40,9 +40,12 @@ type MasterProductInput struct {
 	Currency         string     `json:"currency"`
 	Unit             string     `json:"unit"`
 	UnitValue        *float64   `json:"unit_value"`
-	DietaryTags      []string   `json:"dietary_tags"`
-	Allergens        []string   `json:"allergens"`
-	IsActive         *bool      `json:"is_active"`
+	DietaryTags          []string                   `json:"dietary_tags"`
+	Allergens            []string                   `json:"allergens"`
+	ModifierGroups       *[]AdminModifierGroupInput `json:"modifier_groups,omitempty"`
+	Addons               *[]AdminAddonInput         `json:"addons,omitempty"`
+	SKUVariants          *[]AdminSKUVariantInput    `json:"sku_variants,omitempty"`
+	IsActive             *bool                      `json:"is_active"`
 }
 
 type MasterProductView struct {
@@ -181,9 +184,12 @@ func (h *AdminHandler) CreateMasterProduct(w http.ResponseWriter, r *http.Reques
 		Currency:         currency,
 		Unit:             trimStrPtrVal(req.Unit),
 		UnitValue:        req.UnitValue,
-		DietaryTags:      models.StringArr(req.DietaryTags),
-		Allergens:        models.StringArr(req.Allergens),
-		IsActive:         isActive,
+		DietaryTags:           models.StringArr(req.DietaryTags),
+		Allergens:             models.StringArr(req.Allergens),
+		DefaultModifierGroups: marshalMasterJSONSlice(req.ModifierGroups),
+		DefaultAddons:         marshalMasterJSONSlice(req.Addons),
+		DefaultSKUVariants:    marshalMasterJSONSlice(req.SKUVariants),
+		IsActive:              isActive,
 		CreatedBy:        createdBy,
 		CreatedAt:        time.Now().UTC(),
 		UpdatedAt:        time.Now().UTC(),
@@ -251,6 +257,15 @@ func (h *AdminHandler) UpdateMasterProduct(w http.ResponseWriter, r *http.Reques
 	}
 	if req.Allergens != nil {
 		mp.Allergens = models.StringArr(req.Allergens)
+	}
+	if req.ModifierGroups != nil {
+		mp.DefaultModifierGroups = marshalMasterJSONSlice(req.ModifierGroups)
+	}
+	if req.Addons != nil {
+		mp.DefaultAddons = marshalMasterJSONSlice(req.Addons)
+	}
+	if req.SKUVariants != nil {
+		mp.DefaultSKUVariants = marshalMasterJSONSlice(req.SKUVariants)
 	}
 	if req.IsActive != nil {
 		mp.IsActive = *req.IsActive
@@ -400,6 +415,9 @@ func assignMasterProductTx(
 				VALUES (?, ?, true) ON CONFLICT DO NOTHING`, prod.ID, *storeCatID).Error; lErr != nil {
 				return assigned, skipped, lErr
 			}
+		}
+		if mErr := materializeMasterCustomizationsTx(tx, prod.ID, mp); mErr != nil {
+			return assigned, skipped, mErr
 		}
 		assigned++
 	}
@@ -675,6 +693,15 @@ func (h *AdminHandler) MoveProductToMasterCatalog(w http.ResponseWriter, r *http
 			if req.Allergens != nil {
 				existingMP.Allergens = models.StringArr(req.Allergens)
 			}
+			if req.ModifierGroups != nil {
+				existingMP.DefaultModifierGroups = marshalMasterJSONSlice(req.ModifierGroups)
+			}
+			if req.Addons != nil {
+				existingMP.DefaultAddons = marshalMasterJSONSlice(req.Addons)
+			}
+			if req.SKUVariants != nil {
+				existingMP.DefaultSKUVariants = marshalMasterJSONSlice(req.SKUVariants)
+			}
 			existingMP.IsActive = isActive
 			existingMP.UpdatedAt = now
 			if err := tx.Save(&existingMP).Error; err != nil {
@@ -706,9 +733,12 @@ func (h *AdminHandler) MoveProductToMasterCatalog(w http.ResponseWriter, r *http
 				Currency:         currency,
 				Unit:             trimStrPtrVal(req.Unit),
 				UnitValue:        req.UnitValue,
-				DietaryTags:      models.StringArr(req.DietaryTags),
-				Allergens:        models.StringArr(req.Allergens),
-				IsActive:         isActive,
+				DietaryTags:           models.StringArr(req.DietaryTags),
+				Allergens:             models.StringArr(req.Allergens),
+				DefaultModifierGroups: marshalMasterJSONSlice(req.ModifierGroups),
+				DefaultAddons:         marshalMasterJSONSlice(req.Addons),
+				DefaultSKUVariants:    marshalMasterJSONSlice(req.SKUVariants),
+				IsActive:              isActive,
 				CreatedBy:        createdBy,
 				CreatedAt:        now,
 				UpdatedAt:        now,
@@ -776,4 +806,155 @@ func normalizeMasterImages(list []string, single string) []string {
 		out = append(out, v)
 	}
 	return out
+}
+
+func marshalMasterJSONSlice(v interface{}) models.JSON {
+	if v == nil {
+		return models.JSON("[]")
+	}
+	b, err := json.Marshal(v)
+	if err != nil || len(b) == 0 || string(b) == "null" {
+		return models.JSON("[]")
+	}
+	return models.JSON(b)
+}
+
+func materializeMasterCustomizationsTx(tx *gorm.DB, productID uuid.UUID, mp *models.MasterProduct) error {
+	now := time.Now().UTC()
+
+	// 1. Modifier Groups & Options
+	if len(mp.DefaultModifierGroups) > 2 {
+		var groups []AdminModifierGroupInput
+		if err := json.Unmarshal(mp.DefaultModifierGroups, &groups); err == nil {
+			for gi, g := range groups {
+				name := strings.TrimSpace(g.Name)
+				if name == "" {
+					continue
+				}
+				selType := strings.ToLower(strings.TrimSpace(g.SelectionType))
+				if selType != "multiple" {
+					selType = "single"
+				}
+				minSel := g.MinSelect
+				maxSel := g.MaxSelect
+				if selType == "single" {
+					maxSel = 1
+					if g.IsMandatory && minSel < 1 {
+						minSel = 1
+					}
+				} else if maxSel < 1 {
+					maxSel = len(g.Options)
+					if maxSel < 1 {
+						maxSel = 1
+					}
+				}
+				mg := models.ProductModifierGroup{
+					ID:            uuid.New(),
+					ProductID:     productID,
+					Name:          name,
+					IsMandatory:   g.IsMandatory,
+					SelectionType: selType,
+					MinSelect:     minSel,
+					MaxSelect:     maxSel,
+					SortOrder:     gi,
+					CreatedAt:     now,
+					UpdatedAt:     now,
+				}
+				if err := tx.Create(&mg).Error; err != nil {
+					return err
+				}
+				for oi, opt := range g.Options {
+					oname := strings.TrimSpace(opt.Name)
+					if oname == "" {
+						continue
+					}
+					optAvail := true
+					if opt.IsAvailable != nil {
+						optAvail = *opt.IsAvailable
+					}
+					mo := models.ProductModifierOption{
+						ID:          uuid.New(),
+						GroupID:     mg.ID,
+						Name:        oname,
+						PriceDelta:  opt.PriceDelta,
+						IsDefault:   opt.IsDefault,
+						IsAvailable: optAvail,
+						SortOrder:   oi,
+						Metadata:    models.JSON("{}"),
+						CreatedAt:   now,
+						UpdatedAt:   now,
+					}
+					if err := tx.Create(&mo).Error; err != nil {
+						return err
+					}
+				}
+			}
+		}
+	}
+
+	// 2. Add-ons / Extras
+	if len(mp.DefaultAddons) > 2 {
+		var addons []AdminAddonInput
+		if err := json.Unmarshal(mp.DefaultAddons, &addons); err == nil {
+			for ai, a := range addons {
+				name := strings.TrimSpace(a.Name)
+				if name == "" {
+					continue
+				}
+				row := models.ProductAddon{
+					ID:          uuid.New(),
+					ProductID:   productID,
+					Name:        name,
+					NameBn:      trimStrPtrVal(a.NameBn),
+					Price:       ToPaisa(a.Price),
+					IsAvailable: a.IsAvailable,
+					SortOrder:   ai,
+				}
+				if err := tx.Create(&row).Error; err != nil {
+					return err
+				}
+			}
+		}
+	}
+
+	// 3. Retail SKU Variants
+	if len(mp.DefaultSKUVariants) > 2 {
+		var skus []AdminSKUVariantInput
+		if err := json.Unmarshal(mp.DefaultSKUVariants, &skus); err == nil {
+			for si, sv := range skus {
+				name := strings.TrimSpace(sv.Name)
+				if name == "" {
+					continue
+				}
+				isAvail := true
+				if sv.IsAvailable != nil {
+					isAvail = *sv.IsAvailable
+				}
+				attrsJSON := models.JSON("{}")
+				if len(sv.Attributes) > 0 {
+					if raw, err := json.Marshal(sv.Attributes); err == nil {
+						attrsJSON = models.JSON(raw)
+					}
+				}
+				row := models.ProductSKUVariant{
+					ID:            uuid.New(),
+					ProductID:     productID,
+					Name:          name,
+					Attributes:    attrsJSON,
+					SKU:           trimStrPtrVal(sv.SKU),
+					Barcode:       trimStrPtrVal(sv.Barcode),
+					Price:         ToPaisa(sv.Price),
+					StockQuantity: sv.StockQuantity,
+					IsAvailable:   isAvail,
+					ImageURL:      trimStrPtrVal(sv.ImageURL),
+					SortOrder:     si,
+				}
+				if err := tx.Create(&row).Error; err != nil {
+					return err
+				}
+			}
+		}
+	}
+
+	return nil
 }

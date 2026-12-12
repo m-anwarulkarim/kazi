@@ -257,9 +257,14 @@ func (h *RestaurantHandler) AdoptMasterProduct(w http.ResponseWriter, r *http.Re
 			return err
 		}
 		if catID != nil {
-			_ = tx.Exec(`
+			if lErr := tx.Exec(`
 				INSERT INTO product_category_links (product_id, category_id, is_primary)
-				VALUES (?, ?, true) ON CONFLICT DO NOTHING`, created.ID, *catID).Error
+				VALUES (?, ?, true) ON CONFLICT DO NOTHING`, created.ID, *catID).Error; lErr != nil {
+				return lErr
+			}
+		}
+		if mErr := materializeAdoptedMasterCustomizationsTx(tx, created.ID, &mp); mErr != nil {
+			return mErr
 		}
 		return nil
 	})
@@ -269,4 +274,160 @@ func (h *RestaurantHandler) AdoptMasterProduct(w http.ResponseWriter, r *http.Re
 	}
 
 	response.Success(w, http.StatusCreated, "Product added to your store catalog", created)
+}
+
+func materializeAdoptedMasterCustomizationsTx(tx *gorm.DB, productID uuid.UUID, mp *models.MasterProduct) error {
+	now := time.Now().UTC()
+
+	if len(mp.DefaultModifierGroups) > 2 {
+		var groups []ProductModifierGroupInput
+		if err := json.Unmarshal(mp.DefaultModifierGroups, &groups); err == nil {
+			for gi, g := range groups {
+				name := strings.TrimSpace(g.Name)
+				if name == "" {
+					continue
+				}
+				selType := strings.ToLower(strings.TrimSpace(g.SelectionType))
+				if selType != "multiple" {
+					selType = "single"
+				}
+				minSel := g.MinSelect
+				maxSel := g.MaxSelect
+				if selType == "single" {
+					maxSel = 1
+					if g.IsMandatory && minSel < 1 {
+						minSel = 1
+					}
+				} else if maxSel < 1 {
+					maxSel = len(g.Options)
+					if maxSel < 1 {
+						maxSel = 1
+					}
+				}
+				mg := models.ProductModifierGroup{
+					ID:            uuid.New(),
+					ProductID:     productID,
+					Name:          name,
+					IsMandatory:   g.IsMandatory,
+					SelectionType: selType,
+					MinSelect:     minSel,
+					MaxSelect:     maxSel,
+					SortOrder:     gi,
+					CreatedAt:     now,
+					UpdatedAt:     now,
+				}
+				if err := tx.Create(&mg).Error; err != nil {
+					return err
+				}
+				for oi, opt := range g.Options {
+					oname := strings.TrimSpace(opt.Name)
+					if oname == "" {
+						continue
+					}
+					optAvail := true
+					if opt.IsAvailable != nil {
+						optAvail = *opt.IsAvailable
+					}
+					mo := models.ProductModifierOption{
+						ID:          uuid.New(),
+						GroupID:     mg.ID,
+						Name:        oname,
+						PriceDelta:  opt.PriceDelta,
+						IsDefault:   opt.IsDefault,
+						IsAvailable: optAvail,
+						SortOrder:   oi,
+						Metadata:    models.JSON("{}"),
+						CreatedAt:   now,
+						UpdatedAt:   now,
+					}
+					if err := tx.Create(&mo).Error; err != nil {
+						return err
+					}
+				}
+			}
+		}
+	}
+
+	if len(mp.DefaultAddons) > 2 {
+		var addons []struct {
+			Name        string  `json:"name"`
+			NameBn      string  `json:"name_bn"`
+			Price       float64 `json:"price"`
+			IsAvailable bool    `json:"is_available"`
+		}
+		if err := json.Unmarshal(mp.DefaultAddons, &addons); err == nil {
+			for ai, a := range addons {
+				name := strings.TrimSpace(a.Name)
+				if name == "" {
+					continue
+				}
+				var nameBn *string
+				if nb := strings.TrimSpace(a.NameBn); nb != "" {
+					nameBn = &nb
+				}
+				row := models.ProductAddon{
+					ID:          uuid.New(),
+					ProductID:   productID,
+					Name:        name,
+					NameBn:      nameBn,
+					Price:       restoFixToPaisa(a.Price),
+					IsAvailable: a.IsAvailable,
+					SortOrder:   ai,
+				}
+				if err := tx.Create(&row).Error; err != nil {
+					return err
+				}
+			}
+		}
+	}
+
+	if len(mp.DefaultSKUVariants) > 2 {
+		var skus []ProductSKUVariantInput
+		if err := json.Unmarshal(mp.DefaultSKUVariants, &skus); err == nil {
+			for si, sv := range skus {
+				name := strings.TrimSpace(sv.Name)
+				if name == "" {
+					continue
+				}
+				isAvail := true
+				if sv.IsAvailable != nil {
+					isAvail = *sv.IsAvailable
+				}
+				attrsJSON := models.JSON("{}")
+				if len(sv.Attributes) > 0 {
+					if raw, err := json.Marshal(sv.Attributes); err == nil {
+						attrsJSON = models.JSON(raw)
+					}
+				}
+				var skuPtr, bcPtr, imgPtr *string
+				if v := strings.TrimSpace(sv.SKU); v != "" {
+					skuPtr = &v
+				}
+				if v := strings.TrimSpace(sv.Barcode); v != "" {
+					bcPtr = &v
+				}
+				if v := strings.TrimSpace(sv.ImageURL); v != "" {
+					imgPtr = &v
+				}
+				row := models.ProductSKUVariant{
+					ID:            uuid.New(),
+					ProductID:     productID,
+					Name:          name,
+					Attributes:    attrsJSON,
+					SKU:           skuPtr,
+					Barcode:       bcPtr,
+					Price:         restoFixToPaisa(sv.Price),
+					StockQuantity: sv.StockQuantity,
+					IsAvailable:   isAvail,
+					ImageURL:      imgPtr,
+					SortOrder:     si,
+				}
+				if err := tx.Create(&row).Error; err != nil {
+					return err
+				}
+			}
+		}
+	}
+
+	return nil
 }

@@ -470,6 +470,42 @@
 					isAvailable = mp.is_active !== false;
 					categoryId = mp.master_category_id || '';
 					selectedCategoryIds = mp.master_category_id ? [mp.master_category_id] : [];
+					if (Array.isArray(mp.default_modifier_groups)) {
+						modifierGroups = mp.default_modifier_groups.map((g: any) => ({
+							name: g.name || '',
+							is_mandatory: Boolean(g.is_mandatory),
+							selection_type: g.selection_type === 'multiple' ? 'multiple' : 'single',
+							min_select: g.min_select ?? 0,
+							max_select: g.max_select ?? 1,
+							options: (g.options || []).map((o: any) => ({
+								name: o.name || '',
+								price_delta: Number(((o.price_delta || 0) / 100).toFixed(2)),
+								is_default: Boolean(o.is_default),
+								is_available: o.is_available !== false
+							}))
+						}));
+					}
+					if (Array.isArray(mp.default_addons)) {
+						addons = mp.default_addons.map((a: any) => ({
+							name: a.name || '',
+							name_bn: a.name_bn || '',
+							price: Number(a.price || 0),
+							is_available: a.is_available !== false
+						}));
+					}
+					if (Array.isArray(mp.default_sku_variants)) {
+						skuVariants = mp.default_sku_variants.map((sv: any) => ({
+							name: sv.name || '',
+							size: sv.attributes?.size || '',
+							color: sv.attributes?.color || '',
+							pack: sv.attributes?.pack || '',
+							sku: sv.sku || '',
+							barcode: sv.barcode || '',
+							price: Number(sv.price || 0),
+							stock_quantity: sv.stock_quantity ?? 0,
+							is_available: sv.is_available !== false
+						}));
+					}
 				} else {
 					toast.error('Master product not found');
 				}
@@ -616,13 +652,11 @@
 		if (Number(basePrice) < 0) {
 			errs.base_price = 'Price cannot be negative.';
 		}
-		if (!isMasterMode) {
-			const hasInvalidModifier = modifierGroups.some(
-				(g) => !g.name.trim() || g.options.some((o) => !o.name.trim())
-			);
-			if (hasInvalidModifier) {
-				errs.modifier_groups = 'Please fill in all Modifier Group and Option names.';
-			}
+		const hasInvalidModifier = modifierGroups.some(
+			(g) => !g.name.trim() || g.options.some((o) => !o.name.trim())
+		);
+		if (hasInvalidModifier) {
+			errs.modifier_groups = 'Please fill in all Modifier Group and Option names.';
 		}
 		fieldErrors = errs;
 		if (Object.keys(errs).length > 0) {
@@ -669,7 +703,48 @@
 					dietary_tags: dietaryTags,
 					allergens,
 					is_active: Boolean(isAvailable),
-					master_category_id: categoryId || null
+					master_category_id: categoryId || null,
+					modifier_groups: modifierGroups
+						.filter((g) => g.name.trim())
+						.map((g) => ({
+							name: g.name.trim(),
+							is_mandatory: Boolean(g.is_mandatory),
+							selection_type: g.selection_type === 'multiple' ? 'multiple' : 'single',
+							min_select: g.selection_type === 'single' ? (g.is_mandatory ? 1 : 0) : Number(g.min_select) || 0,
+							max_select: g.selection_type === 'single' ? 1 : Math.max(1, Number(g.max_select) || 1),
+							options: g.options
+								.filter((o) => o.name.trim())
+								.map((o) => ({
+									name: o.name.trim(),
+									price_delta: Math.round((Number(o.price_delta) || 0) * 100),
+									is_default: Boolean(o.is_default),
+									is_available: o.is_available !== false
+								}))
+						})),
+					addons: addons
+						.filter((a) => a.name.trim())
+						.map((a) => ({
+							name: a.name.trim(),
+							name_bn: a.name_bn.trim(),
+							price: Number(a.price) || 0,
+							is_available: a.is_available !== false
+						})),
+					sku_variants: skuVariants
+						.filter((v) => v.name.trim())
+						.map((v, idx) => ({
+							name: v.name.trim(),
+							attributes: {
+								...(v.size?.trim() ? { size: v.size.trim() } : {}),
+								...(v.color?.trim() ? { color: v.color.trim() } : {}),
+								...(v.pack?.trim() ? { pack: v.pack.trim() } : {})
+							},
+							sku: v.sku.trim(),
+							barcode: v.barcode.trim(),
+							price: Number(v.price) || 0,
+							stock_quantity: Math.max(0, Number(v.stock_quantity) || 0),
+							is_available: v.is_available !== false,
+							sort_order: idx
+						}))
 				};
 
 				const res = isDetachingToMaster && productId
@@ -1312,67 +1387,65 @@
 					</CardContent>
 				</Card>
 
-				{#if !isMasterMode}
-					<!-- 5. Modifier / Option Groups -->
-					<Card class="border-slate-200/80 dark:border-slate-800" data-field="modifier_groups">
-						<CardHeader class="flex flex-row items-center justify-between pb-3">
-							<CardTitle class="flex items-center gap-2 text-sm font-bold">
-								<SlidersHorizontal class="h-4 w-4 text-[#5B4DFF]" />
-								{`Modifier & Option Groups (${modifierGroups.length})`}
-							</CardTitle>
-						</CardHeader>
-						<CardContent>
-							{#if fieldErrors.modifier_groups}
-								<p class="mb-2 text-xs font-medium text-red-600">{fieldErrors.modifier_groups}</p>
-							{/if}
-							<ModifierGroupEditor bind:groups={modifierGroups} {showValidation} />
-						</CardContent>
-					</Card>
+				<!-- 5. Modifier / Option Groups -->
+				<Card class="border-slate-200/80 dark:border-slate-800" data-field="modifier_groups">
+					<CardHeader class="flex flex-row items-center justify-between pb-3">
+						<CardTitle class="flex items-center gap-2 text-sm font-bold">
+							<SlidersHorizontal class="h-4 w-4 text-[#5B4DFF]" />
+							{`Modifier & Option Groups (${modifierGroups.length})`}
+						</CardTitle>
+					</CardHeader>
+					<CardContent>
+						{#if fieldErrors.modifier_groups}
+							<p class="mb-2 text-xs font-medium text-red-600">{fieldErrors.modifier_groups}</p>
+						{/if}
+						<ModifierGroupEditor bind:groups={modifierGroups} {showValidation} />
+					</CardContent>
+				</Card>
 
-					<!-- 6. Retail SKU Variants -->
-					<SkuVariantEditor
-						bind:variants={skuVariants}
-						currencySymbol={selectedCurrencySymbol}
-						defaultPrice={Number(basePrice) || 0}
-					/>
+				<!-- 6. Retail SKU Variants -->
+				<SkuVariantEditor
+					bind:variants={skuVariants}
+					currencySymbol={selectedCurrencySymbol}
+					defaultPrice={Number(basePrice) || 0}
+				/>
 
-					<!-- 7. Add-ons / Extras -->
-					<Card class="border-slate-200/80 dark:border-slate-800">
-						<CardHeader class="flex flex-row items-center justify-between pb-3">
-							<CardTitle class="flex items-center gap-2 text-sm font-bold">
-								<Sparkles class="h-4 w-4 text-amber-500" />
-								{`Add-ons & Extras (${addons.length})`}
-							</CardTitle>
-							<Button type="button" size="sm" variant="outline" onclick={addAddonRow}>
-								<Plus class="mr-1 h-3.5 w-3.5" />Add Extra
-							</Button>
-						</CardHeader>
-						<CardContent class="space-y-2">
-							{#if addons.length === 0}
-								<p class="text-xs text-slate-400">
-									No add-ons configured (e.g. Extra Cheese +40).
-								</p>
-							{:else}
-								{#each addons as a, aIdx}
-									<div class="flex flex-wrap items-center gap-2">
-										<Input class="flex-1 min-w-[140px] h-9 text-xs" bind:value={a.name} placeholder="Add-on Name" />
-										<Input class="w-24 h-9 text-xs" type="number" step="0.01" min="0" bind:value={a.price} placeholder="Price" />
-										<Switch bind:checked={a.is_available} />
-										<Button
-											type="button"
-											size="icon"
-											variant="ghost"
-											class="h-8 w-8 text-rose-600"
-											onclick={() => (addons = addons.filter((_, i) => i !== aIdx))}
-										>
-											<Trash2 class="h-4 w-4" />
-										</Button>
-									</div>
-								{/each}
-							{/if}
-						</CardContent>
-					</Card>
-				{/if}
+				<!-- 7. Add-ons / Extras -->
+				<Card class="border-slate-200/80 dark:border-slate-800">
+					<CardHeader class="flex flex-row items-center justify-between pb-3">
+						<CardTitle class="flex items-center gap-2 text-sm font-bold">
+							<Sparkles class="h-4 w-4 text-amber-500" />
+							{`Add-ons & Extras (${addons.length})`}
+						</CardTitle>
+						<Button type="button" size="sm" variant="outline" onclick={addAddonRow}>
+							<Plus class="mr-1 h-3.5 w-3.5" />Add Extra
+						</Button>
+					</CardHeader>
+					<CardContent class="space-y-2">
+						{#if addons.length === 0}
+							<p class="text-xs text-slate-400">
+								No add-ons configured (e.g. Extra Cheese +40).
+							</p>
+						{:else}
+							{#each addons as a, aIdx}
+								<div class="flex flex-wrap items-center gap-2">
+									<Input class="flex-1 min-w-[140px] h-9 text-xs" bind:value={a.name} placeholder="Add-on Name" />
+									<Input class="w-24 h-9 text-xs" type="number" step="0.01" min="0" bind:value={a.price} placeholder="Price" />
+									<Switch bind:checked={a.is_available} />
+									<Button
+										type="button"
+										size="icon"
+										variant="ghost"
+										class="h-8 w-8 text-rose-600"
+										onclick={() => (addons = addons.filter((_, i) => i !== aIdx))}
+									>
+										<Trash2 class="h-4 w-4" />
+									</Button>
+								</div>
+							{/each}
+						{/if}
+					</CardContent>
+				</Card>
 			</div>
 
 			<!-- RIGHT COLUMN (4 cols) -->
