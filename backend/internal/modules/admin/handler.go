@@ -36,6 +36,7 @@ func (h *AdminHandler) RegisterRoutes(r chi.Router, authMiddleware func(http.Han
 		})
 
 		r.With(h.requirePerm("dashboard.view")).Get("/overview", h.GetOverview)
+		r.Get("/search", h.GlobalSearch)
 
 		r.With(h.requirePerm("orders.view")).Get("/orders", h.GetOrders)
 		r.With(h.requirePerm("orders.view")).Get("/orders/{id}", h.GetOrderDetail)

@@ -13,6 +13,7 @@
 		openSubmenu: string | null;
 		sidebarOpen?: boolean;
 		onToggleSidebar?: () => void;
+		onOpenSearch?: () => void;
 		isOnline?: boolean;
 		isTogglingDuty?: boolean;
 		onToggleDuty?: () => void;
@@ -22,13 +23,13 @@
 		openSubmenu = $bindable<string | null>(null),
 		sidebarOpen = true,
 		onToggleSidebar,
+		onOpenSearch,
 		isOnline = false,
 		isTogglingDuty = false,
 		onToggleDuty
 	}: Props = $props();
 
 	let searchQuery = $state('');
-	let searchInputEl = $state<HTMLInputElement | null>(null);
 
 	const isBn = $derived(i18n.locale === 'bn' || i18n.isBangla);
 	const mainNavItems = $derived(getRiderMainNavItems(badgeCounts.counts.pending_cashout));
@@ -40,23 +41,9 @@
 	}
 
 	onMount(() => {
-		function handleKeyDown(e: KeyboardEvent) {
-			if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K')) {
-				e.preventDefault();
-				if (!sidebarOpen) {
-					onToggleSidebar?.();
-					setTimeout(() => searchInputEl?.focus(), 150);
-				} else {
-					searchInputEl?.focus();
-				}
-			}
-		}
-
-		window.addEventListener('keydown', handleKeyDown);
 		badgeCounts.fetch();
 		badgeCounts.connectWS();
 		return () => {
-			window.removeEventListener('keydown', handleKeyDown);
 			badgeCounts.disconnectWS();
 		};
 	});
@@ -88,30 +75,31 @@
 		</a>
 	</div>
 
-	<!-- Search Input Box -->
+	<!-- Command Palette Search Trigger -->
 	{#if sidebarOpen}
 		<div class="px-4 pt-4 pb-2">
-			<div class="relative">
-				<Search class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-				<input
-					bind:this={searchInputEl}
-					type="text"
-					bind:value={searchQuery}
-					placeholder={t('search_tools_or_runs')}
-					class="w-full pl-10 pr-14 py-2 bg-slate-50 border border-slate-200/80 rounded-xl text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[#5B4DFF] focus:bg-white transition-all shadow-2xs"
-				/>
-				<span class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-mono text-slate-400 bg-slate-200/70 px-1.5 py-0.5 rounded-md font-semibold">
-					Ctrl K
+			<button
+				type="button"
+				onclick={() => onOpenSearch?.()}
+				class="w-full flex items-center gap-2.5 px-3 py-2 bg-slate-50 hover:bg-slate-100/90 border border-slate-200/80 hover:border-[#5B4DFF]/40 rounded-xl text-left transition-all shadow-2xs cursor-pointer group"
+				title="Search (Ctrl+K)"
+			>
+				<Search class="w-4 h-4 text-slate-400 group-hover:text-[#5B4DFF] shrink-0 transition-colors" />
+				<span class="flex-1 min-w-0 truncate text-xs font-medium text-slate-400 group-hover:text-slate-600">
+					Search...
 				</span>
-			</div>
+				<kbd class="shrink-0 text-[10px] font-mono text-slate-400 bg-slate-200/70 px-1.5 py-0.5 rounded-md font-semibold">
+					Ctrl K
+				</kbd>
+			</button>
 		</div>
 	{:else}
 		<div class="px-2.5 pt-3 pb-1 flex justify-center">
 			<button
 				type="button"
-				onclick={() => onToggleSidebar?.()}
+				onclick={() => onOpenSearch?.()}
 				class="w-11 h-11 rounded-xl bg-slate-50 border border-slate-200/80 text-slate-500 hover:text-[#5B4DFF] hover:bg-slate-100 flex items-center justify-center transition-colors cursor-pointer"
-				title={t('search_tools')}
+				title="Search (Ctrl+K)"
 				aria-label={t('search')}
 			>
 				<Search class="w-[18px] h-[18px]" />

@@ -38,7 +38,10 @@
     Clock,
     Loader2,
     ArrowRight,
+    Search,
   } from "lucide-svelte";
+  import PortalCommandSearch, { type CommandShortcut } from "$lib/components/shared/PortalCommandSearch.svelte";
+  import { getRiderMainNavItems } from "$lib/components/rider/rider-nav";
   import { notificationSound, NOTIFICATION_SOUND_EVENT } from "$lib/utils/notification-sound";
   import { initPushNotifications } from "$lib/utils/push-notifications";
   import LanguageSwitcher from "$lib/components/layout/language-switcher.svelte";
@@ -209,6 +212,7 @@
   let isTogglingDuty = $derived(riderDuty.toggling);
   let soundEnabled = $state(notificationSound.enabled);
   let mobileMenuOpen = $state(false);
+  let commandSearchOpen = $state(false);
   let sidebarOpen = $state(true);
   let openSubmenu = $state<string | null>(null);
 
@@ -635,9 +639,28 @@
       bind:openSubmenu
       {sidebarOpen}
       onToggleSidebar={toggleSidebar}
+      onOpenSearch={() => (commandSearchOpen = true)}
       {isOnline}
       {isTogglingDuty}
       onToggleDuty={toggleDutyShift}
+    />
+
+    <!-- Global Command Palette Search (Ctrl+K) -->
+    <PortalCommandSearch
+      portal="rider"
+      bind:open={commandSearchOpen}
+      shortcuts={getRiderMainNavItems(0).flatMap((item): CommandShortcut[] => {
+        const list: CommandShortcut[] = [];
+        if (item.href) {
+          list.push({ label: item.title, href: item.href, group: "Rider" });
+        }
+        if (item.submenu) {
+          for (const sub of item.submenu) {
+            list.push({ label: sub.title, href: sub.href, group: item.title });
+          }
+        }
+        return list;
+      })}
     />
 
     <!-- Mobile Sidebar Drawer -->
@@ -914,6 +937,17 @@
             <Compass class="w-4 h-4 text-[#5B4DFF]" />
           </button>
 
+          <!-- Search Trigger (Mobile) -->
+          <button
+            type="button"
+            onclick={() => (commandSearchOpen = true)}
+            class="w-8 h-8 rounded-full bg-slate-100/90 text-slate-600 flex items-center justify-center hover:bg-slate-200 active:scale-95 transition-all cursor-pointer shrink-0"
+            title="{t('search')} (Ctrl+K)"
+            aria-label={t("search")}
+          >
+            <Search class="w-4 h-4" />
+          </button>
+
           <!-- Notifications Bell -->
           <NotificationBell
             size="compact"
@@ -1037,6 +1071,16 @@
               <VolumeX class="w-4 h-4 text-slate-400" />
               <span class="hidden xl:inline">{t('sound_muted')}</span>
             {/if}
+          </button>
+
+          <button
+            type="button"
+            onclick={() => (commandSearchOpen = true)}
+            class="w-9 h-9 rounded-xl flex items-center justify-center text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
+            title="{t('search')} (Ctrl+K)"
+            aria-label={t("search")}
+          >
+            <Search class="w-4 h-4" />
           </button>
 
           <NotificationBell />

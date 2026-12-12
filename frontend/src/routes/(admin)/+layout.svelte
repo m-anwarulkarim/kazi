@@ -29,6 +29,7 @@
   import { getAdminPermissionForPath } from "$lib/rbac/admin-permissions";
   import PushPermissionPrompt from "$lib/components/shared/PushPermissionPrompt.svelte";
   import KaziCopilotWidget from "$lib/components/ai/KaziCopilotWidget.svelte";
+  import PortalCommandSearch, { type CommandShortcut } from "$lib/components/shared/PortalCommandSearch.svelte";
   import { api } from "$lib/api";
   import { AlertTriangle, VolumeX } from "lucide-svelte";
 
@@ -36,6 +37,7 @@
   setupPortalViewTransition();
 
   let mobileMenuOpen = $state(false);
+  let commandSearchOpen = $state(false);
   let callerDrawerOpen = $state(false);
   let callerLookupPhone = $state("");
   let callerLookupUserId = $state("");
@@ -276,6 +278,7 @@
       bind:openSubmenu
       {sidebarOpen}
       onToggleSidebar={toggleSidebar}
+      onOpenSearch={() => (commandSearchOpen = true)}
       {dashboardSubItems}
       {mainNavItems}
     />
@@ -293,6 +296,32 @@
         onToggleSidebar={toggleSidebar}
         onOpenMobileMenu={() => (mobileMenuOpen = true)}
         onOpenCallerLookup={openCallerLookup}
+        onOpenSearch={() => (commandSearchOpen = true)}
+      />
+
+      <!-- Global Command Palette Search (Ctrl+K) -->
+      <PortalCommandSearch
+        portal="admin"
+        bind:open={commandSearchOpen}
+        shortcuts={[
+          ...dashboardSubItems.map((s): CommandShortcut => ({
+            label: s.title,
+            href: s.href,
+            group: "Overview",
+          })),
+          ...mainNavItems.flatMap((item): CommandShortcut[] => {
+            const list: CommandShortcut[] = [];
+            if (item.href) {
+              list.push({ label: item.title, href: item.href, group: "Admin" });
+            }
+            if (item.submenu) {
+              for (const sub of item.submenu) {
+                list.push({ label: sub.title, href: sub.href, group: item.title });
+              }
+            }
+            return list;
+          }),
+        ]}
       />
 
       <!-- Caller 360° & Phone Lookup Drawer (outside backdrop-blur header + portaled to body) -->

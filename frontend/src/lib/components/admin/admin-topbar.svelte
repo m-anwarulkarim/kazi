@@ -36,6 +36,7 @@
     onToggleSidebar?: () => void;
     onOpenMobileMenu?: () => void;
     onOpenCallerLookup?: (phone?: string, userId?: string) => void;
+    onOpenSearch?: () => void;
   }
 
   let {
@@ -44,6 +45,7 @@
     onToggleSidebar,
     onOpenMobileMenu,
     onOpenCallerLookup,
+    onOpenSearch,
   }: Props = $props();
 
   let userInitials = $derived.by(() => {
@@ -142,9 +144,10 @@
 
     <button
       type="button"
-      onclick={() => goto("/admin/orders")}
-      class="w-8 h-8 rounded-full bg-slate-100/90 text-slate-600 flex items-center justify-center hover:bg-slate-200 active:scale-95 transition-all"
-      title={t("search")}
+      onclick={() => onOpenSearch?.()}
+      class="w-8 h-8 rounded-full bg-slate-100/90 text-slate-600 flex items-center justify-center hover:bg-slate-200 active:scale-95 transition-all cursor-pointer"
+      title="{t('search')} (Ctrl+K)"
+      aria-label={t("search")}
     >
       <Search class="w-4 h-4" />
     </button>
@@ -218,9 +221,10 @@
 
     <button
       type="button"
-      onclick={() => goto("/admin/orders")}
+      onclick={() => onOpenSearch?.()}
       class="w-9 h-9 rounded-xl flex items-center justify-center text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
-      title={t("search")}
+      title="{t('search')} (Ctrl+K)"
+      aria-label={t("search")}
     >
       <Search class="w-4 h-4" />
     </button>

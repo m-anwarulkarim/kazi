@@ -53,6 +53,7 @@
     ShieldAlert,
     PauseCircle,
     PlayCircle,
+    Search,
     ChevronDown,
   } from "lucide-svelte";
   import { formatDateTimeInCountryTz } from "$lib/utils/country-time";
@@ -69,6 +70,7 @@
   import { isPortalPath } from "$lib/utils/portal-paths";
   import MerchantSidebar from "$lib/components/merchant/merchant-sidebar.svelte";
   import { getMerchantMainNavItems, isMerchantPathAllowedForServices } from "$lib/components/merchant/merchant-nav";
+  import PortalCommandSearch, { type CommandShortcut } from "$lib/components/shared/PortalCommandSearch.svelte";
   import { badgeCounts } from "$lib/stores/badge-counts.svelte";
   import PushPermissionPrompt from "$lib/components/shared/PushPermissionPrompt.svelte";
   import KaziCopilotWidget from "$lib/components/ai/KaziCopilotWidget.svelte";
@@ -247,6 +249,7 @@
     } as Record<string, string>)[merchantStore.role] ?? t('staff'),
   );
   let mobileMenuOpen = $state(false);
+  let commandSearchOpen = $state(false);
   let sidebarOpen = $state(true);
   let openSubmenu = $state<string | null>(null);
 
@@ -637,6 +640,31 @@
       bind:openSubmenu
       {sidebarOpen}
       onToggleSidebar={toggleSidebar}
+      onOpenSearch={() => (commandSearchOpen = true)}
+    />
+
+    <!-- Global Command Palette Search (Ctrl+K) -->
+    <PortalCommandSearch
+      portal="merchant"
+      bind:open={commandSearchOpen}
+      merchantId={merchantStore.merchant?.id || ""}
+      shortcuts={getMerchantMainNavItems(
+        0,
+        0,
+        merchantStore.merchant?.business_type,
+        merchantStore.serviceSlugs
+      ).flatMap((item): CommandShortcut[] => {
+        const list: CommandShortcut[] = [];
+        if (item.href) {
+          list.push({ label: item.title, href: item.href, group: "Merchant" });
+        }
+        if (item.submenu) {
+          for (const sub of item.submenu) {
+            list.push({ label: sub.title, href: sub.href, group: item.title });
+          }
+        }
+        return list;
+      })}
     />
 
     <!-- Mobile Drawer Overlay -->
@@ -877,6 +905,15 @@
           </div>
 
           <MerchantNavbarCallBar />
+          <button
+            type="button"
+            onclick={() => (commandSearchOpen = true)}
+            class="w-8 h-8 rounded-full bg-slate-100/90 text-slate-600 flex items-center justify-center hover:bg-slate-200 active:scale-95 transition-all cursor-pointer shrink-0"
+            title="{t('search')} (Ctrl+K)"
+            aria-label={t("search")}
+          >
+            <Search class="w-4 h-4" />
+          </button>
           <!-- Notifications Bell -->
           <NotificationBell
             size="compact"
@@ -1053,6 +1090,15 @@
           <Separator orientation="vertical" class="h-6 mx-0.5 bg-slate-200" />
 
           <MerchantNavbarCallBar />
+          <button
+            type="button"
+            onclick={() => (commandSearchOpen = true)}
+            class="w-9 h-9 rounded-xl flex items-center justify-center text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
+            title="{t('search')} (Ctrl+K)"
+            aria-label={t("search")}
+          >
+            <Search class="w-4 h-4" />
+          </button>
           <NotificationBell />
 
           <PortalSwitcher currentPortal="merchant" />
