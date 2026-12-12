@@ -129,18 +129,18 @@ func copilotWriteToolDeclarations(portal string) []aicore.ToolDeclaration {
 		return []aicore.ToolDeclaration{
 			{
 				Name:        "prepare_product_draft",
-				Description: "Prepare a new product draft preview card for merchant confirmation. NEVER creates the product until confirmed.",
+				Description: "Prepare a new product draft preview card for merchant confirmation. Price is optional and defaults to 0. NEVER creates the product until confirmed.",
 				Properties: map[string]aicore.ToolProperty{
 					"name":         {Type: "string", Description: "Product name"},
 					"description":  {Type: "string", Description: "Short appetizing or clear product description"},
-					"price":        {Type: "number", Description: "Selling price in major currency units (e.g. 12.50 or 350)"},
+					"price":        {Type: "number", Description: "Optional selling price in major currency units (e.g. 12.50 or 350; defaults to 0)"},
 					"unit_code":    {Type: "string", Description: "Measurement unit code, default 'POR' for Portion"},
 					"spice_level":  {Type: "string", Description: "Spice level for food items", Enum: []string{"none", "mild", "medium", "hot", "extra_hot"}},
 					"allergens":    {Type: "array", ItemType: "string", Description: "Optional allergen warnings (e.g. dairy, nuts, gluten)"},
 					"dietary_tags": {Type: "array", ItemType: "string", Description: "Optional dietary tags (e.g. halal, veg, vegan)"},
 					"image_url":    {Type: "string", Description: "Optional product image URL"},
 				},
-				Required: []string{"name", "price"},
+				Required: []string{"name"},
 			},
 			{
 				Name:        "prepare_pause_store",
@@ -289,9 +289,12 @@ func (s *AIService) executeCopilotPrepareTool(ctx context.Context, caller Copilo
 			return map[string]any{"error": "Merchant store context required to draft a product."}, nil, nil
 		}
 		pName := strings.TrimSpace(fmt.Sprint(args["name"]))
+		if pName == "<nil>" {
+			pName = ""
+		}
 		priceMajor := argFloat(args, "price")
-		if pName == "" || priceMajor <= 0 {
-			return map[string]any{"error": "Both product name and a positive price are required."}, nil, nil
+		if pName == "" || priceMajor < 0 {
+			return map[string]any{"error": "Product name is required (price must be >= 0)."}, nil, nil
 		}
 		desc := strings.TrimSpace(fmt.Sprint(args["description"]))
 		if desc == "<nil>" {
@@ -717,7 +720,7 @@ func (s *AIService) executeCopilotPrepareTool(ctx context.Context, caller Copilo
 				Summary:     "Store-independent Master Product — assign to merchants anytime",
 				Fields:      fields,
 				SideEffects: []string{"Creates a global Master Catalog product that can be assigned to any merchant store later."},
-				EditHref:    "/admin/catalog/master-products",
+				EditHref:    "/admin/catalog/master-products/create",
 				DangerLevel: "low",
 				ClientData:  map[string]any{"image_url": imgURL},
 				ExpiresAt:   expiresAt,
@@ -890,13 +893,20 @@ func (s *AIService) executeCopilotPrepareTool(ctx context.Context, caller Copilo
 			MerchantName string    `gorm:"column:merchant_name"`
 		}
 		if s.db != nil {
-			_ = s.db.WithContext(ctx).Raw(`
+			qSQL := `
 				SELECT p.id, p.name, COALESCE(p.price, 0) AS price, p.image_url,
 				       m.id AS merchant_id, m.business_name AS merchant_name
 				FROM products p JOIN merchants m ON m.id = p.merchant_id
 				WHERE p.id::text = ? AND p.deleted_at IS NULL AND p.is_available = true
-				LIMIT 1
-			`, pidStr).Scan(&item).Error
+				  AND m.deleted_at IS NULL AND m.status = 'active'
+			`
+			qParams := []any{pidStr}
+			if caller.CountryID != nil && *caller.CountryID != uuid.Nil {
+				qSQL += " AND m.country_id = ?"
+				qParams = append(qParams, *caller.CountryID)
+			}
+			qSQL += " LIMIT 1"
+			_ = s.db.WithContext(ctx).Raw(qSQL, qParams...).Scan(&item).Error
 		}
 		if item.ID == uuid.Nil {
 			return map[string]any{"error": "Product not found or currently unavailable."}, nil, nil
@@ -951,6 +961,9 @@ func (s *AIService) ConfirmCopilotAction(ctx context.Context, caller CopilotCall
 	act, err := globalCopilotPending.consume(actionID, caller.UserID)
 	if err != nil {
 		return nil, err
+	}
+	if act.Portal != "" && caller.Portal != "" && act.Portal != caller.Portal {
+		return nil, &CopilotActionError{Status: http.StatusForbidden, Message: "Action must be confirmed from the same portal"}
 	}
 
 	var res *CopilotConfirmResult
@@ -1095,27 +1108,48 @@ func (s *AIService) ConfirmCopilotAction(ctx context.Context, caller CopilotCall
 		if caller.MerchantID == uuid.Nil || caller.MerchantID != act.MerchantID {
 			return nil, &CopilotActionError{Status: http.StatusForbidden, Message: "Store ownership verification failed"}
 		}
-		newID := uuid.New()
-		pName := fmt.Sprint(act.Payload["name"])
-		desc := fmt.Sprint(act.Payload["description"])
+		var merch models.Merchant
+		curr := "BDT"
+		if err := s.db.WithContext(ctx).Select("id, country_id").First(&merch, "id = ?", act.MerchantID).Error; err == nil {
+			curr = merch.ResolveCurrency(s.db.WithContext(ctx))
+		}
+		pName := strings.TrimSpace(fmt.Sprint(act.Payload["name"]))
+		desc := strings.TrimSpace(fmt.Sprint(act.Payload["description"]))
 		priceMinor := int64(argFloat(act.Payload, "price_minor"))
-		spice := fmt.Sprint(act.Payload["spice_level"])
-		imgURL := fmt.Sprint(act.Payload["image_url"])
-		var catIDPtr, unitIDPtr *uuid.UUID
+		unitCode := strings.TrimSpace(fmt.Sprint(act.Payload["unit_code"]))
+		spice := strings.TrimSpace(fmt.Sprint(act.Payload["spice_level"]))
+		imgURL := strings.TrimSpace(fmt.Sprint(act.Payload["image_url"]))
+
+		prod := &models.Product{
+			ID:          uuid.New(),
+			MerchantID:  act.MerchantID,
+			Name:        pName,
+			Price:       priceMinor,
+			Currency:    curr,
+			IsAvailable: true,
+			Status:      "active",
+			Allergens:   models.StringArr(argStringSlice(act.Payload, "allergens")),
+			DietaryTags: models.StringArr(argStringSlice(act.Payload, "dietary_tags")),
+		}
+		if desc != "" && desc != "<nil>" {
+			prod.Description = &desc
+		}
+		if unitCode != "" && unitCode != "<nil>" {
+			prod.Unit = &unitCode
+		}
+		if spice != "" && spice != "none" && spice != "<nil>" {
+			prod.SpiceLevel = &spice
+		}
+		if imgURL != "" && imgURL != "<nil>" {
+			prod.ImageURLs = models.StringArr{imgURL}
+		}
 		if cid, err := uuid.Parse(fmt.Sprint(act.Payload["category_id"])); err == nil && cid != uuid.Nil {
-			catIDPtr = &cid
+			prod.CategoryID = &cid
 		}
 		if uid, err := uuid.Parse(fmt.Sprint(act.Payload["unit_id"])); err == nil && uid != uuid.Nil {
-			unitIDPtr = &uid
+			prod.UnitID = &uid
 		}
-		allergensJSON, _ := json.Marshal(argStringSlice(act.Payload, "allergens"))
-		dietaryJSON, _ := json.Marshal(argStringSlice(act.Payload, "dietary_tags"))
-		if err := s.db.WithContext(ctx).Exec(`
-			INSERT INTO products (
-				id, merchant_id, category_id, unit_id, name, description, price,
-				spice_level, allergens, dietary_tags, image_url, is_available, created_at, updated_at
-			) VALUES (?, ?, ?, ?, ?, NULLIF(?, ''), ?, NULLIF(?, 'none'), ?::jsonb, ?::jsonb, NULLIF(?, ''), true, now(), now())
-		`, newID, act.MerchantID, catIDPtr, unitIDPtr, pName, desc, priceMinor, spice, string(allergensJSON), string(dietaryJSON), imgURL).Error; err != nil {
+		if err := s.db.WithContext(ctx).Create(prod).Error; err != nil {
 			return nil, fmt.Errorf("failed to create product: %w", err)
 		}
 		res = &CopilotConfirmResult{
@@ -1123,8 +1157,8 @@ func (s *AIService) ConfirmCopilotAction(ctx context.Context, caller CopilotCall
 			ActionID:   act.ActionID,
 			ActionType: act.ActionType,
 			Message:    fmt.Sprintf("Product \"%s\" created and published.", pName),
-			DeepLink:   "/merchant/menu/" + newID.String() + "/edit",
-			Data:       map[string]any{"product_id": newID.String()},
+			DeepLink:   "/merchant/menu/" + prod.ID.String() + "/edit",
+			Data:       map[string]any{"product_id": prod.ID.String()},
 		}
 
 	case "pause_store":

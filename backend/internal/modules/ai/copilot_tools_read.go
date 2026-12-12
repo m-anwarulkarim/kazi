@@ -3,6 +3,7 @@ package ai
 import (
 	"context"
 	"fmt"
+	"net/url"
 	"strings"
 	"time"
 
@@ -217,6 +218,13 @@ func (s *AIService) executeCopilotReadTool(ctx context.Context, caller CopilotCa
 
 	case "search_stores_and_items":
 		q := strings.TrimSpace(fmt.Sprint(args["query"]))
+		if q == "<nil>" {
+			q = ""
+		}
+		vertical := strings.ToLower(strings.TrimSpace(fmt.Sprint(args["vertical"])))
+		if vertical == "<nil>" {
+			vertical = ""
+		}
 		pat := "%" + strings.ToLower(q) + "%"
 		var items []struct {
 			ProductID    uuid.UUID `gorm:"column:product_id"`
@@ -240,11 +248,26 @@ func (s *AIService) executeCopilotReadTool(ctx context.Context, caller CopilotCa
 			sql += " AND m.country_id = ?"
 			params = append(params, *caller.CountryID)
 		}
+		if vertical != "" {
+			switch vertical {
+			case "food", "restaurant":
+				sql += " AND LOWER(COALESCE(m.business_type, '')) IN ('restaurant', 'food', 'bakery', 'cafe', 'cloud_kitchen', 'fast_food')"
+			case "grocery", "grocery_mart":
+				sql += " AND LOWER(COALESCE(m.business_type, '')) IN ('grocery', 'grocery_mart', 'supermarket', 'fresh_market')"
+			case "pharmacy":
+				sql += " AND LOWER(COALESCE(m.business_type, '')) IN ('pharmacy', 'medicine', 'health')"
+			case "retail", "convenience_store":
+				sql += " AND LOWER(COALESCE(m.business_type, '')) IN ('retail', 'convenience_store', 'fashion', 'electronics', 'shop')"
+			default:
+				sql += " AND LOWER(COALESCE(m.business_type, '')) = ?"
+				params = append(params, vertical)
+			}
+		}
 		sql += " ORDER BY m.rating_avg DESC, p.price ASC LIMIT 6"
 		_ = s.db.WithContext(ctx).Raw(sql, params...).Scan(&items).Error
 
 		out := make([]map[string]any, 0, len(items))
-		chips := []NavChip{{Label: "Search Catalog", Href: "/search?q=" + q, Icon: "search"}}
+		chips := []NavChip{{Label: "Search Catalog", Href: "/search?q=" + url.QueryEscape(q), Icon: "search"}}
 		seenStore := map[uuid.UUID]bool{}
 		for _, it := range items {
 			out = append(out, map[string]any{
@@ -314,8 +337,12 @@ func (s *AIService) executeCopilotReadTool(ctx context.Context, caller CopilotCa
 			Balance int64 `gorm:"column:balance"`
 		}
 		_ = s.db.WithContext(ctx).Raw(`
-			SELECT COALESCE(balance, 0) AS balance FROM wallets WHERE user_id = ? LIMIT 1
-		`, caller.UserID).Scan(&bal).Error
+			SELECT COALESCE(w.balance, 0) AS balance
+			FROM merchants m
+			JOIN wallets w ON w.user_id = m.user_id
+			WHERE m.id = ? AND m.deleted_at IS NULL
+			LIMIT 1
+		`, caller.MerchantID).Scan(&bal).Error
 
 		var pendingPayouts struct {
 			Count int64 `gorm:"column:cnt"`
@@ -359,7 +386,11 @@ func (s *AIService) executeCopilotReadTool(ctx context.Context, caller CopilotCa
 				"stock":        p.StockQuantity,
 			})
 		}
-		return map[string]any{"products": out, "count": len(out)}, []NavChip{{Label: "Catalog & Menu", Href: "/merchant/menu", Icon: "package"}, {Label: "Inventory", Href: "/merchant/inventory", Icon: "boxes"}}, nil
+		return map[string]any{"products": out, "count": len(out)}, []NavChip{
+			{Label: "+ Add Product", Href: "/merchant/menu/new", Icon: "plus"},
+			{Label: "Master Catalog", Href: "/merchant/menu/master-catalog", Icon: "layers"},
+			{Label: "Catalog & Menu", Href: "/merchant/menu", Icon: "package"},
+		}, nil
 
 	// ── RIDER READ TOOLS ────────────────────────────────────────────────
 	case "get_my_rider_summary":
@@ -409,10 +440,17 @@ func (s *AIService) executeCopilotReadTool(ctx context.Context, caller CopilotCa
 			"active_jobs":      earn.ActiveJobs,
 			"wallet_balance":   formatMinorCurrency(wal.Balance, caller.CurrencySymbol, caller.CurrencyCode),
 			"cod_cash_in_hand": formatMinorCurrency(cash.CollectedCash, caller.CurrencySymbol, caller.CurrencyCode),
-		}, []NavChip{{Label: "Rider Dashboard", Href: "/rider", Icon: "bike"}, {Label: "Earnings & Cashout", Href: "/rider/earnings", Icon: "wallet"}}, nil
+		}, []NavChip{
+			{Label: "Request Cashout", Href: "/rider/cashout", Icon: "banknote"},
+			{Label: "Earnings & COD", Href: "/rider/earnings", Icon: "wallet"},
+			{Label: "Rider Dashboard", Href: "/rider", Icon: "bike"},
+		}, nil
 
 	// ── ADMIN READ TOOLS ────────────────────────────────────────────────
 	case "get_platform_kpis":
+		if caller.Portal != "admin" {
+			return map[string]any{"error": "Admin access required"}, nil, nil
+		}
 		var kpi struct {
 			TodayOrders   int64 `gorm:"column:today_orders"`
 			TodayGMV      int64 `gorm:"column:today_gmv"`

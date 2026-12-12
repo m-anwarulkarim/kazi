@@ -46,7 +46,8 @@ var copilotRouteRegistry = map[string][]routeGuideEntry{
 		{Label: "Kitchen Display (KDS)", Href: "/merchant/kds", Icon: "chef-hat", Keywords: []string{"kds", "kitchen", "ticket", "prep", "cook"}, Summary: "Kitchen display board with live prep timers"},
 		{Label: "Order History", Href: "/merchant/orders", Icon: "shopping-bag", Keywords: []string{"history", "past order", "receipt", "kot"}, Summary: "Search past orders and print KOT/receipts"},
 		{Label: "Catalog & Menu", Href: "/merchant/menu", Icon: "package", Keywords: []string{"menu", "product", "item", "catalog", "dish", "medicine"}, Summary: "Manage products, prices, modifiers, and availability"},
-		{Label: "Add New Product", Href: "/merchant/menu/new", Icon: "plus", Keywords: []string{"add product", "new product", "create product", "add item", "add dish"}, Summary: "Create a new product with AI Catalog Assist"},
+		{Label: "Add New Product", Href: "/merchant/menu/new", Icon: "plus", Keywords: []string{"add product", "product add", "new product", "create product", "add item", "add dish", "প্রোডাক্ট", "পণ্য"}, Summary: "Create a new product with AI Catalog Assist"},
+		{Label: "Master Catalog", Href: "/merchant/menu/master-catalog", Icon: "layers", Keywords: []string{"master catalog", "master product", "import product", "pre-made", "মাস্টার ক্যাটালগ"}, Summary: "Import pre-made vertical-matched products into your store"},
 		{Label: "Inventory & Stock", Href: "/merchant/inventory", Icon: "boxes", Keywords: []string{"stock", "inventory", "out of stock", "low stock"}, Summary: "Adjust stock quantities and low-stock thresholds"},
 		{Label: "Promotions & Vouchers", Href: "/merchant/promotions", Icon: "tag", Keywords: []string{"promo", "voucher", "coupon", "discount", "bogo", "offer"}, Summary: "Create store discounts, vouchers, and BOGO deals"},
 		{Label: "Payouts & Commission", Href: "/merchant/payouts", Icon: "wallet", Keywords: []string{"payout", "balance", "earning", "withdraw", "commission", "statement"}, Summary: "View balance, request payout, and check commission rates"},
@@ -55,13 +56,17 @@ var copilotRouteRegistry = map[string][]routeGuideEntry{
 		{Label: "Store Settings", Href: "/merchant/settings", Icon: "settings", Keywords: []string{"setting", "hours", "pause", "busy", "cod", "delivery", "address", "cuisine"}, Summary: "Store hours, pause/busy mode, COD request, and delivery radius"},
 		{Label: "Staff & Permissions", Href: "/merchant/staff", Icon: "users", Keywords: []string{"staff", "team", "cashier", "manager", "role"}, Summary: "Invite staff and configure role permissions"},
 		{Label: "Analytics", Href: "/merchant/analytics", Icon: "bar-chart-3", Keywords: []string{"analytics", "report", "revenue", "sales", "top"}, Summary: "Revenue trends and top-selling items"},
+		{Label: "Merchant Support", Href: "/merchant/support", Icon: "life-buoy", Keywords: []string{"support", "help", "dispute", "ticket", "issue", "problem", "policy", "সাপোর্ট", "সাহায্য", "সমস্যা"}, Summary: "Contact Merchant Support for payout, order, or policy issues"},
 	},
 	"rider": {
 		{Label: "Rider Dashboard", Href: "/rider", Icon: "bike", Keywords: []string{"dashboard", "home", "online", "offline", "active", "delivery", "job"}, Summary: "Go online/offline and manage active deliveries"},
-		{Label: "Earnings & Cashout", Href: "/rider/earnings", Icon: "wallet", Keywords: []string{"earning", "earnings", "wallet", "cashout", "withdraw", "payout", "cod", "cash"}, Summary: "View daily earnings, COD cash-in-hand, and request cashout"},
+		{Label: "Request Cashout", Href: "/rider/cashout", Icon: "banknote", Keywords: []string{"cashout", "withdraw", "payout", "ক্যাশআউট", "টাকা তোলা"}, Summary: "Request a payout or withdraw your rider wallet balance"},
+		{Label: "Earnings & COD", Href: "/rider/earnings", Icon: "wallet", Keywords: []string{"earning", "earnings", "wallet", "cod", "cash", "আয়", "আয়"}, Summary: "View daily earnings and COD cash-in-hand"},
 		{Label: "Delivery History", Href: "/rider/history", Icon: "clock", Keywords: []string{"history", "past", "completed", "trip"}, Summary: "Browse completed deliveries and rides"},
 		{Label: "AI Demand Heatmap", Href: "/rider/heatmap", Icon: "flame", Keywords: []string{"heatmap", "demand", "busy", "surge", "zone", "hot"}, Summary: "Live high-demand delivery zones near you"},
 		{Label: "Rider Profile & Docs", Href: "/rider/profile", Icon: "user", Keywords: []string{"profile", "vehicle", "license", "nid", "document", "bank"}, Summary: "Update vehicle details, documents, and payout account"},
+		{Label: "Incidents & Support", Href: "/rider/incidents", Icon: "alert-triangle", Keywords: []string{"incident", "support", "help", "dispute", "issue", "complaint", "penalty", "সাপোর্ট", "সমস্যা", "অভিযোগ"}, Summary: "Report delivery incidents, disputes, or contact Rider Support"},
+		{Label: "Emergency SOS", Href: "/rider/sos", Icon: "shield-alert", Keywords: []string{"sos", "emergency", "accident", "danger", "urgent", "জরুরি", "দুর্ঘটনা"}, Summary: "Trigger immediate rider emergency SOS assistance"},
 	},
 	"customer": {
 		{Label: "Home", Href: "/", Icon: "home", Keywords: []string{"home", "discover", "explore"}, Summary: "SuperApp homepage with live offers and stores"},
@@ -74,6 +79,7 @@ var copilotRouteRegistry = map[string][]routeGuideEntry{
 		{Label: "Cart & Checkout", Href: "/cart", Icon: "shopping-cart", Keywords: []string{"cart", "checkout", "pay", "schedule"}, Summary: "Review cart, apply vouchers, and place order"},
 		{Label: "Search", Href: "/search", Icon: "search", Keywords: []string{"search", "find"}, Summary: "Search stores and items across all verticals"},
 		{Label: "Reviews", Href: "/reviews", Icon: "star", Keywords: []string{"review", "rate", "rating"}, Summary: "Rate your delivered orders"},
+		{Label: "Help & Support", Href: "/support", Icon: "life-buoy", Keywords: []string{"support", "help", "refund", "cancel", "complaint", "missing", "damaged", "wrong item", "সাপোর্ট", "রিফান্ড", "অভিযোগ", "সাহায্য"}, Summary: "Get help with refunds, cancellations, or missing items"},
 	},
 }
 
@@ -111,9 +117,9 @@ func SystemRouteGuide(portal string) string {
 		return ""
 	}
 	var b strings.Builder
-	b.WriteString("Verified KAZI routes for this portal (ONLY reference these exact paths):\n")
+	b.WriteString("Verified KAZI portal pages (refer to them by label only; NEVER print raw paths in your reply):\n")
 	for _, e := range entries {
-		fmt.Fprintf(&b, "- %s (`%s`): %s\n", e.Label, e.Href, e.Summary)
+		fmt.Fprintf(&b, "- %s: %s\n", e.Label, e.Summary)
 	}
 	return b.String()
 }

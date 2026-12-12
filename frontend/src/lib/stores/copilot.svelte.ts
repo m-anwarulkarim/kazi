@@ -1,6 +1,7 @@
 import { api, ApiError } from '$lib/api';
 import { cart } from '$lib/stores/cart.svelte';
 import { country } from '$lib/stores/country.svelte';
+import { SESSION_RESET_EVENT } from '$lib/utils/session-events';
 import { toast } from 'svelte-sonner';
 
 export type CopilotPortal = 'admin' | 'merchant' | 'rider' | 'customer';
@@ -77,12 +78,22 @@ class KaziCopilotStore {
 	isOpen = $state(false);
 	loading = $state(false);
 	busyActionId = $state<string | null>(null);
+	sessionVersion = $state(0);
 	sessions = $state<Record<CopilotPortal, PortalSession>>({
 		admin: { conversationId: '', messages: [] },
 		merchant: { conversationId: '', messages: [] },
 		rider: { conversationId: '', messages: [] },
 		customer: { conversationId: '', messages: [] }
 	});
+
+	constructor() {
+		if (typeof window !== 'undefined') {
+			const handleReset = () => this.resetAll();
+			window.addEventListener(SESSION_RESET_EVENT, handleReset);
+			window.addEventListener('kazi:account-switched', handleReset);
+			window.addEventListener('kazi:role-switched', handleReset);
+		}
+	}
 
 	open() {
 		this.isOpen = true;
@@ -102,6 +113,19 @@ class KaziCopilotStore {
 
 	clearPortal(portal: CopilotPortal) {
 		this.sessions[portal] = { conversationId: '', messages: [] };
+	}
+
+	resetAll() {
+		this.isOpen = false;
+		this.loading = false;
+		this.busyActionId = null;
+		this.sessions = {
+			admin: { conversationId: '', messages: [] },
+			merchant: { conversationId: '', messages: [] },
+			rider: { conversationId: '', messages: [] },
+			customer: { conversationId: '', messages: [] }
+		};
+		this.sessionVersion += 1;
 	}
 
 	async sendMessage(

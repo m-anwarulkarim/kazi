@@ -113,19 +113,28 @@
 	const ROUTE_LABELS: Record<string, string> = {
 		'/admin/catalog/products/create': 'Add New Product',
 		'/admin/catalog/master-products': 'Master Catalog',
+		'/admin/catalog/master-products/create': 'New Master Product',
 		'/admin/catalog/products': 'Products Catalog',
 		'/admin/stores': 'All Merchants',
 		'/admin/stores/new': 'Add New Store',
 		'/admin/orders': 'Orders',
 		'/admin/dispatch': 'Dispatch Center',
 		'/merchant/menu/new': 'Add New Product',
-		'/merchant/menu': 'Catalog & Menu'
+		'/merchant/menu/master-catalog': 'Master Catalog',
+		'/merchant/menu': 'Catalog & Menu',
+		'/merchant/support': 'Merchant Support',
+		'/rider/cashout': 'Request Cashout',
+		'/rider/earnings': 'Earnings & COD',
+		'/rider/incidents': 'Incidents & Support',
+		'/rider/sos': 'Emergency SOS',
+		'/support': 'Help & Support',
+		'/turbo-mart': 'Turbo Mart'
 	};
 
 	function parseMessageSegments(raw: string): MessageSegment[] {
 		if (!raw) return [];
 		// Matches [label](/internal/path) OR `/internal/path`
-		const pattern = /\[([^\]]+)\]\((\/(?:admin|merchant|rider|food|grocery|pharmacy|orders|offers|cart|search|restaurants)[^\s)]*)\)|`(\/(?:admin|merchant|rider|food|grocery|pharmacy|orders|offers|cart|search|restaurants)[^`\s]*)`/g;
+		const pattern = /\[([^\]]+)\]\((\/(?:admin|merchant|rider|food|grocery|pharmacy|turbo-mart|orders|offers|cart|search|restaurants|support)[^\s)]*)\)|`(\/(?:admin|merchant|rider|food|grocery|pharmacy|turbo-mart|orders|offers|cart|search|restaurants|support)[^`\s]*)`/g;
 		const out: MessageSegment[] = [];
 		let lastIdx = 0;
 		let m: RegExpExecArray | null;
@@ -147,6 +156,16 @@
 		}
 		return out;
 	}
+
+	let lastSessionVersion = $state(copilotStore.sessionVersion);
+	$effect(() => {
+		const v = copilotStore.sessionVersion;
+		if (v !== lastSessionVersion) {
+			lastSessionVersion = v;
+			inputText = '';
+			attachedImageUrl = '';
+		}
+	});
 
 	$effect(() => {
 		const lastMsg = messages[messages.length - 1];
