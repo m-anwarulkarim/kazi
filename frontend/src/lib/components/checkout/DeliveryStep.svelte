@@ -130,7 +130,7 @@
 		co.editAddressText(value);
 		if (debounce) clearTimeout(debounce);
 		const q = value.trim();
-		if (q.length < 3) {
+		if (q.length < 2) {
 			suggestions = [];
 			searching = false;
 			return;
@@ -139,12 +139,19 @@
 		const id = ++searchSeq;
 		debounce = setTimeout(async () => {
 			try {
-				const biasParams = isValidCoordinate(co.lat, co.lng) ? `&lat=${co.lat}&lng=${co.lng}` : '';
-				const res = await api.get<Suggestion[]>(`/logistics/geocode?q=${encodeURIComponent(q)}${biasParams}`);
+				const params = new URLSearchParams({ q });
+				if (country.code && country.code !== 'ALL') {
+					params.set('country', country.code);
+				}
+				if (isValidCoordinate(co.lat, co.lng)) {
+					params.set('lat', String(co.lat));
+					params.set('lng', String(co.lng));
+				}
+				const res = await api.get<Suggestion[]>(`/logistics/geocode?${params.toString()}`);
 				if (id !== searchSeq) return;
 				suggestions =
 					res.success && Array.isArray(res.data)
-						? res.data.filter((s) => inBangladesh(s.lat, s.lng)).slice(0, 5)
+						? res.data.filter((s) => isValidCoordinate(s.lat, s.lng)).slice(0, 8)
 						: [];
 			} catch {
 				if (id === searchSeq) suggestions = [];

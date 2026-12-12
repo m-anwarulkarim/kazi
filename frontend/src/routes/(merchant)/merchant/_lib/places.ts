@@ -5,6 +5,7 @@
  */
 import { api } from '$lib/api';
 import { t } from '$lib/i18n/index.svelte.js';
+import { country } from '$lib/stores/country.svelte';
 import { isValidCoordinate as isValidCoordinateShared } from '$lib/utils/geo';
 import { AREA_PRESETS, loadAreaPresets, type AreaPreset } from '$lib/data/service-areas.svelte';
 
@@ -69,21 +70,25 @@ export function matchPresets(q: string, isBn: boolean): PlaceSuggestion[] {
 	}).map((p) => ({ display_name: isBn ? p.bn : p.en, lat: p.lat, lng: p.lng, preset: true }));
 }
 
-/** Presets first, then the geocoder. Aborted searches throw AbortError. */
+/** Presets first (BD only), then the unified backend geocoder. Aborted searches throw AbortError. */
 export async function searchPlaces(q: string, isBn: boolean, signal?: AbortSignal): Promise<PlaceSuggestion[]> {
 	let text = q.trim();
 	if (text.length < 2) return [];
 	// Normalize common variants
 	const normalized = text.toLowerCase().replace(/nilfamari/g, 'nilphamari').replace(/bogra/g, 'bogura');
-	const presets = matchPresets(text, isBn);
-	if (text.length < 2 && presets.length > 0) return presets;
+	const activeCC = (country.code || '').trim().toUpperCase();
+	const presets = activeCC === 'BD' ? matchPresets(text, isBn) : [];
 
 	try {
-		const res = await api.get<PlaceSuggestion[]>(`/logistics/geocode?q=${encodeURIComponent(normalized)}`);
+		const params = new URLSearchParams({ q: normalized });
+		if (activeCC && activeCC !== 'ALL') {
+			params.set('country', activeCC);
+		}
+		const res = await api.get<PlaceSuggestion[]>(`/logistics/geocode?${params.toString()}`);
 		if (signal?.aborted) throw new DOMException('aborted', 'AbortError');
 		if (res.success && Array.isArray(res.data) && res.data.length > 0) {
 			const remote = res.data
-				.filter((r) => r && isInsideBangladesh(Number(r.lat), Number(r.lng)))
+				.filter((r) => r && isValidCoordinateShared(Number(r.lat), Number(r.lng)))
 				.map((r) => ({ display_name: String(r.display_name), lat: Number(r.lat), lng: Number(r.lng) }))
 				.filter((r) => !presets.some((p) => Math.abs(p.lat - r.lat) < 0.005 && Math.abs(p.lng - r.lng) < 0.005));
 			return [...presets, ...remote].slice(0, 10);

@@ -651,88 +651,68 @@ class LocationStore {
 		const q = query.trim();
 		if (q.length < 2) return [];
 
-		// UK postcodes: try the offline-first backend lookup (uk_postcodes table, with a
-		// Postcodes.io fallback+cache) ahead of Photon/Nominatim, which are poor at partial
-		// UK postcodes. Only triggers for a GB-active country or a postcode-shaped query, and
-		// never replaces the worldwide Photon/Nominatim path below -- it only prepends.
-		let postcodeResults: PlaceSuggestion[] = [];
-		if (country.code === 'GB' || UK_POSTCODE_PATTERN.test(q)) {
-			postcodeResults = await searchUKPostcodes(q);
+		const params = new URLSearchParams({ q });
+		const looksLikeUK =
+			/\b[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}\b/i.test(q) ||
+			UK_POSTCODE_PATTERN.test(q);
+		if (looksLikeUK) {
+			params.set('country', 'GB');
+		} else if (country.code && country.code !== 'ALL') {
+			params.set('country', country.code);
+		}
+		if (this.locationDetected && Number.isFinite(this.lat) && Number.isFinite(this.lng)) {
+			params.set('lat', String(this.lat));
+			params.set('lng', String(this.lng));
+		}
+		if (opts.bangla) {
+			params.set('lang', 'bn,en;q=0.8');
 		}
 
-		const near = this.locationDetected ? `&lat=${this.lat}&lon=${this.lng}` : '';
-		const biasBbox = this.locationDetected
-			? `&bbox=${this.lng - 5},${this.lat - 5},${this.lng + 5},${this.lat + 5}`
-			: '';
-		const nominatimViewbox = this.locationDetected
-			? `&viewbox=${this.lng - 5},${this.lat + 5},${this.lng + 5},${this.lat - 5}&bounded=0`
-			: '';
-
-		const fetchBoth = async (searchText: string): Promise<PlaceSuggestion[]> => {
-			const photonUrl = `https://photon.komoot.io/api/?q=${encodeURIComponent(searchText)}&limit=8${biasBbox}${near}`;
-			const nominatimUrl =
-				`https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=8&dedupe=1` +
-				`&q=${encodeURIComponent(searchText)}${nominatimViewbox}`;
-
-			const [photon, nominatim] = await Promise.allSettled([
-				fetch(photonUrl, { signal: opts.signal }).then((r) => (r.ok ? r.json() : null)),
-				fetch(nominatimUrl, {
-					signal: opts.signal,
-					headers: { 'Accept-Language': opts.bangla ? 'bn,en;q=0.8' : 'en,bn;q=0.8' }
-				}).then((r) => (r.ok ? r.json() : null))
-			]);
-
-			if (photon.status === 'rejected' && nominatim.status === 'rejected') {
-				throw new Error('place search unavailable');
-			}
-
-			const out: PlaceSuggestion[] = [];
-			if (nominatim.status === 'fulfilled' && Array.isArray(nominatim.value)) {
-				for (const item of nominatim.value) {
-					const p = formatNominatim(item);
-					if (p) out.push(p);
-				}
-			}
-			if (photon.status === 'fulfilled' && Array.isArray(photon.value?.features)) {
-				for (const f of photon.value.features) {
-					const p = formatPhoton(f);
-					if (p) out.push(p);
-				}
-			}
-			return out;
+		const httpRes = await fetch(`/api/v1/logistics/geocode?${params.toString()}`, {
+			signal: opts.signal,
+			headers: { Accept: 'application/json' }
+		});
+		if (!httpRes.ok) {
+			throw new Error('place search unavailable');
+		}
+		const payload = (await httpRes.json()) as {
+			data?: Array<{
+				display_name?: string;
+				house_number?: string;
+				road?: string;
+				suburb?: string;
+				city?: string;
+				postcode?: string;
+				country_code?: string;
+				lat?: number;
+				lng?: number;
+			}>;
 		};
+		const rows = Array.isArray(payload.data) ? payload.data : [];
 
-		const prop = extractLeadingPropertyNumber(q);
-		let results = await fetchBoth(q);
-		// If the user typed a house/property number (e.g. "18 Hartness Close") and geocoders
-		// returned no matches for the numbered string, retry with the street name alone.
-		if (results.length === 0 && prop && prop.rest.length >= 2) {
-			results = await fetchBoth(prop.rest);
-		}
-
-		// Preserve user-typed leading house/property number on matching street suggestions
-		// whenever the geocoder omitted it.
-		if (prop && results.length > 0) {
-			const lowerPrefix = prop.prefix.toLowerCase();
-			results = results.map((r) => {
-				const lowerTitle = r.title.toLowerCase();
-				const lowerAddr = r.address.toLowerCase();
-				const alreadyHas =
-					lowerTitle.startsWith(lowerPrefix + ' ') ||
-					lowerTitle.startsWith(lowerPrefix + ',') ||
-					lowerAddr.startsWith(lowerPrefix + ' ') ||
-					lowerAddr.startsWith(lowerPrefix + ',');
-				if (alreadyHas) return r;
-				const sep = prop.useComma ? ', ' : ' ';
-				const nextTitle = `${prop.prefix}${sep}${r.title}`;
-				const nextAddress = r.subtitle ? `${nextTitle}, ${r.subtitle}` : nextTitle;
-				return { ...r, title: nextTitle, address: nextAddress };
+		let results: PlaceSuggestion[] = rows
+			.filter((r) => r && Number.isFinite(Number(r.lat)) && Number.isFinite(Number(r.lng)) && (Number(r.lat) !== 0 || Number(r.lng) !== 0))
+			.map((r) => {
+				const display = String(r.display_name || '').trim();
+				const street = [r.house_number, r.road].filter(Boolean).join(' ').trim();
+				const splitParts = display.split(',').map((s) => s.trim()).filter(Boolean);
+				const title = street || splitParts[0] || display;
+				const subParts = [r.suburb, r.city, r.postcode].filter(Boolean);
+				const subtitle =
+					subParts.length > 0
+						? subParts.join(', ')
+						: splitParts.slice(1).join(', ');
+				const area = String(r.suburb || r.city || splitParts[0] || '').trim();
+				return {
+					title,
+					subtitle,
+					address: display || [title, subtitle].filter(Boolean).join(', '),
+					area,
+					lat: Number(r.lat),
+					lng: Number(r.lng),
+					countryCode: r.country_code ? String(r.country_code).toUpperCase() : undefined
+				};
 			});
-		}
-
-		// UK postcode matches are the most relevant result for a postcode-shaped query --
-		// put them first so they aren't crowded out by Photon/Nominatim street-name noise.
-		results = [...postcodeResults, ...results];
 
 		// Drop near-duplicates (same name within ~300 m) while allowing global places.
 		const unique: PlaceSuggestion[] = [];

@@ -688,7 +688,7 @@ func (s *logisticsService) GeocodeSearch(ctx context.Context, query string, bias
 		cc = ""
 	}
 	// Caller location & country bias results cleanly; include country in cache key.
-	cacheKey := fmt.Sprintf("geocode:search:v4:%s:%s:%s", cc, url.QueryEscape(strings.ToLower(normalized)), url.QueryEscape(acceptLang))
+	cacheKey := fmt.Sprintf("geocode:search:v5:%s:%s:%s", cc, url.QueryEscape(strings.ToLower(normalized)), url.QueryEscape(acceptLang))
 	if biasLat != nil && biasLng != nil {
 		cacheKey = fmt.Sprintf("%s:%.0f:%.0f", cacheKey, *biasLat, *biasLng)
 	}
@@ -698,6 +698,50 @@ func (s *logisticsService) GeocodeSearch(ctx context.Context, query string, bias
 			if err := json.Unmarshal([]byte(cached), &results); err == nil && len(results) > 0 {
 				return results, nil
 			}
+		}
+	}
+
+	// 1. Offline Google Plus Code (Open Location Code) — instant pinpoint resolution
+	if plusResults := s.tryResolvePlusCode(ctx, trimmed, biasLat, biasLng, lang, cc); len(plusResults) > 0 {
+		if s.rdb != nil {
+			if bytes, err := json.Marshal(plusResults); err == nil {
+				_ = s.rdb.Set(ctx, cacheKey, string(bytes), 7*24*time.Hour).Err()
+			}
+		}
+		return plusResults, nil
+	}
+
+	// 2. Optional Google Places Autocomplete + Details (when GOOGLE_MAPS_API_KEY is configured)
+	if gResults := fetchGooglePlaces(ctx, trimmed, biasLat, biasLng, lang, cc); len(gResults) > 0 {
+		if s.rdb != nil {
+			if bytes, err := json.Marshal(gResults); err == nil {
+				_ = s.rdb.Set(ctx, cacheKey, string(bytes), 7*24*time.Hour).Err()
+			}
+		}
+		return gResults, nil
+	}
+
+	// 3. Bangladesh 4-digit postcodes (e.g. "1205", "1212", "4000")
+	if bdPostcodeRe.MatchString(trimmed) && (cc == "" || cc == "bd") {
+		if bdResults := s.resolveBDPostcode(ctx, trimmed, acceptLang); len(bdResults) > 0 {
+			if s.rdb != nil {
+				if bytes, err := json.Marshal(bdResults); err == nil {
+					_ = s.rdb.Set(ctx, cacheKey, string(bytes), 7*24*time.Hour).Err()
+				}
+			}
+			return bdResults, nil
+		}
+	}
+
+	// 4. UK outward / partial postcodes (e.g. "E1", "SW1A", "RM1", "E1 6")
+	if ukOutwardOrPartialRe.MatchString(trimmed) && !ukPostcodeRe.MatchString(trimmed) {
+		if ukPartial := s.resolveUKPartialOrOutward(ctx, trimmed); len(ukPartial) > 0 {
+			if s.rdb != nil {
+				if bytes, err := json.Marshal(ukPartial); err == nil {
+					_ = s.rdb.Set(ctx, cacheKey, string(bytes), 7*24*time.Hour).Err()
+				}
+			}
+			return ukPartial, nil
 		}
 	}
 

@@ -117,7 +117,9 @@
 		errorMsg = '';
 		try {
 			const params = new URLSearchParams({ q: text });
-			const looksLikeUKPostcode = /\b[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}\b/i.test(text);
+			const looksLikeUKPostcode =
+				/\b[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}\b/i.test(text) ||
+				/^[A-Z]{1,2}\d[A-Z\d]?(\s*\d?[A-Z]{0,2})?$/i.test(text);
 			if (looksLikeUKPostcode) {
 				params.set('country', 'GB');
 			} else {
