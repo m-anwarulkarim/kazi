@@ -372,10 +372,32 @@
 	let unitGroups = $state<Array<{ id: string; name: string; name_bn?: string; units: Array<{ id: string; code: string; label: string; label_bn?: string }> }>>([]);
 	const ALLERGEN_CHOICES = ['Nuts', 'Peanuts', 'Dairy', 'Gluten', 'Eggs', 'Soy', 'Shellfish', 'Sesame'];
 
-	onMount(() => {
-		api.get<any[]>('/catalog/unit-groups').then((res) => {
-			if (res.success && Array.isArray(res.data)) unitGroups = res.data;
-		}).catch(() => {});
+	let activeVerticalSlug = $derived.by(() => {
+		const raw = (effectiveServiceSlugs[0] || '').toLowerCase().trim().replace(/-/g, '_');
+		if (!raw) return '';
+		if (['food', 'restaurant', 'cloud_kitchen', 'bakery', 'cafe', 'cafe_tea', 'fast_food', 'sweet_shop'].includes(raw)) {
+			return 'food';
+		}
+		if (['grocery', 'grocery_mart', 'supermarket', 'super_store', 'superstore', 'mart', 'convenience_store', 'corner_shop', 'pound_store'].includes(raw)) {
+			return 'grocery_mart';
+		}
+		if (['pharmacy', 'medicine', 'healthcare'].includes(raw)) return 'pharmacy';
+		return raw;
+	});
+
+	let lastUnitsKey = $state('');
+	$effect(() => {
+		const v = activeVerticalSlug;
+		const key = `merchant-units:${v}`;
+		if (key === lastUnitsKey) return;
+		lastUnitsKey = key;
+		const qs = v ? `?vertical=${encodeURIComponent(v)}` : '';
+		api
+			.get<any[]>(`/catalog/unit-groups${qs}`)
+			.then((res) => {
+				if (res.success && Array.isArray(res.data)) unitGroups = res.data;
+			})
+			.catch(() => {});
 	});
 
 	function toggleAllergen(tag: string) {
@@ -789,6 +811,7 @@
 					<span class={labelCls}>Brand (optional)</span>
 					<BrandPicker
 						endpoint="/restaurants/my/brands"
+						verticalSlug={activeVerticalSlug}
 						bind:brandId={form.brand_id}
 						bind:brandName={form.brand}
 						placeholder="Select or create brand (e.g. Pran, Aarong)..."
@@ -802,21 +825,21 @@
 					<label for="pf-barcode" class={labelCls}>Barcode (EAN / UPC)</label>
 					<input id="pf-barcode" bind:value={form.barcode} placeholder="e.g. 8941100310123" class="{inputCls} font-mono" />
 				</div>
-				<div>
-					<label for="pf-dietary" class={labelCls}>{t('ui_dietary_type')}</label>
-					<select id="pf-dietary" bind:value={form.dietary_type} class={inputCls}>
-						<option value="NON_VEG">{t('ui_non_veg_halal')}</option>
-						<option value="VEG">{t('ui_vegetarian_veg')}</option>
-						<option value="SPICY">{t('ui_spicy')}</option>
-					</select>
-				</div>
-				<div>
-					<label for="pf-short-name" class={labelCls}>
-						Kitchen Short Name (KOT Print)
-					</label>
-					<input id="pf-short-name" maxlength="60" bind:value={form.short_name} placeholder="e.g. CHK TK MOS" class={inputCls} />
-				</div>
 				{#if showFoodFields}
+					<div>
+						<label for="pf-dietary" class={labelCls}>{t('ui_dietary_type')}</label>
+						<select id="pf-dietary" bind:value={form.dietary_type} class={inputCls}>
+							<option value="NON_VEG">{t('ui_non_veg_halal')}</option>
+							<option value="VEG">{t('ui_vegetarian_veg')}</option>
+							<option value="SPICY">{t('ui_spicy')}</option>
+						</select>
+					</div>
+					<div>
+						<label for="pf-short-name" class={labelCls}>
+							Kitchen Short Name (KOT Print)
+						</label>
+						<input id="pf-short-name" maxlength="60" bind:value={form.short_name} placeholder="e.g. CHK TK MOS" class={inputCls} />
+					</div>
 					<div>
 						<label for="pf-spice" class={labelCls}>
 							Spice Level
@@ -877,26 +900,28 @@
 				</div>
 			</div>
 
-			<!-- Allergen Notes Chips -->
-			<div class="space-y-1.5">
-				<span class={labelCls}>
-					Allergen Notes
-				</span>
-				<div class="flex flex-wrap gap-1.5">
-					{#each ALLERGEN_CHOICES as al}
-						{@const active = (form.allergens || []).includes(al)}
-						<button
-							type="button"
-							onclick={() => toggleAllergen(al)}
-							class="px-2.5 py-1 rounded-full text-xs font-bold border cursor-pointer transition-colors {active
-								? 'bg-amber-100 text-amber-800 border-amber-400'
-								: 'bg-slate-50 text-slate-600 border-slate-200 hover:border-amber-300'}"
-						>
-							{al}
-						</button>
-					{/each}
+			<!-- Allergen Notes Chips (Food verticals only) -->
+			{#if showFoodFields}
+				<div class="space-y-1.5">
+					<span class={labelCls}>
+						Allergen Notes
+					</span>
+					<div class="flex flex-wrap gap-1.5">
+						{#each ALLERGEN_CHOICES as al}
+							{@const active = (form.allergens || []).includes(al)}
+							<button
+								type="button"
+								onclick={() => toggleAllergen(al)}
+								class="px-2.5 py-1 rounded-full text-xs font-bold border cursor-pointer transition-colors {active
+									? 'bg-amber-100 text-amber-800 border-amber-400'
+									: 'bg-slate-50 text-slate-600 border-slate-200 hover:border-amber-300'}"
+							>
+								{al}
+							</button>
+						{/each}
+					</div>
 				</div>
-			</div>
+			{/if}
 
 			<div>
 				<label for="pf-desc" class={labelCls}>{t('p4_description')}</label>

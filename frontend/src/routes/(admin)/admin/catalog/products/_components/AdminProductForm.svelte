@@ -194,19 +194,58 @@
 		return isMasterMode ? 'Save to Master Catalog' : 'Save Product';
 	});
 
+	function normalizeVerticalSlug(raw: string): string {
+		const v = (raw || '').toLowerCase().trim().replace(/-/g, '_');
+		if (!v) return '';
+		if (['food', 'restaurant', 'cloud_kitchen', 'bakery', 'cafe', 'cafe_tea', 'fast_food', 'sweet_shop', 'dining', 'dine_in', 'catering'].includes(v)) {
+			return 'food';
+		}
+		if (['grocery', 'grocery_mart', 'supermarket', 'super_store', 'superstore', 'mart', 'convenience_store', 'corner_shop', 'pound_store', 'fresh_market', 'meat_fish'].includes(v)) {
+			return 'grocery_mart';
+		}
+		if (['pharmacy', 'medicine', 'healthcare'].includes(v)) return 'pharmacy';
+		return v;
+	}
+
+	let activeVerticalSlug = $derived.by(() => {
+		if (isMasterMode) return normalizeVerticalSlug(masterVertical);
+		const store = stores.find((s) => s.id === merchantId);
+		const raw = store?.service_slugs?.[0] || store?.business_type || '';
+		return normalizeVerticalSlug(raw);
+	});
+
+	let lastUnitsVerticalKey = $state('');
+	$effect(() => {
+		const v = activeVerticalSlug;
+		const key = `units:${v}`;
+		if (key === lastUnitsVerticalKey) return;
+		lastUnitsVerticalKey = key;
+		const qs = v ? `?vertical=${encodeURIComponent(v)}` : '';
+		api
+			.get<UnitGroup[]>(`/catalog/unit-groups${qs}`)
+			.then((res) => {
+				if (res.success && Array.isArray(res.data)) unitGroups = res.data;
+			})
+			.catch(() => {});
+	});
+
 	let availableCategories = $derived.by(() => {
 		if (isMasterMode) {
 			const v = masterVertical.toLowerCase();
-			const matched = globalCategories.filter((c) => {
+			return globalCategories.filter((c) => {
 				const cv = (c.vertical || '').toLowerCase();
 				if (!cv) return true;
 				if (v === 'grocery_mart') return cv === 'grocery_mart' || cv === 'grocery' || cv === 'mart';
 				if (v === 'retail') return cv === 'retail' || cv === 'convenience' || cv === 'convenience_store';
 				return cv === v;
 			});
-			return matched.length > 0 ? matched : globalCategories;
 		}
-		return categories.filter((c) => !c.merchant_id || c.merchant_id === merchantId);
+		return categories.filter((c) => {
+			if (c.merchant_id) return c.merchant_id === merchantId;
+			const cv = normalizeVerticalSlug(c.vertical || '');
+			if (!cv || !activeVerticalSlug) return true;
+			return cv === activeVerticalSlug;
+		});
 	});
 
 	let selectedStoreCurrency = $derived.by(() => {
@@ -907,6 +946,7 @@
 								</span>
 								<BrandPicker
 									endpoint="/admin/catalog/brands"
+									verticalSlug={activeVerticalSlug}
 									bind:brandId={brandId}
 									bind:brandName={brand}
 									placeholder="Select or create brand..."
@@ -1409,7 +1449,7 @@
 				{/if}
 
 				<!-- 3. Attributes, Allergens & Cuisines -->
-				{#if isMasterMode || showFoodFields}
+				{#if showFoodFields || (isMasterMode && masterVertical === 'grocery_mart')}
 					<Card class="border-slate-200/80 dark:border-slate-800">
 						<CardHeader class="pb-3">
 							<CardTitle class="flex items-center gap-2 text-sm font-bold">

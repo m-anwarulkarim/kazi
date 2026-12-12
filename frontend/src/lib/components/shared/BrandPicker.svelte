@@ -9,10 +9,12 @@
 		name: string;
 		slug?: string;
 		logo_url?: string | null;
+		vertical_slug?: string;
 	}
 
 	let {
 		endpoint = '/admin/catalog/brands',
+		verticalSlug = '',
 		brandId = $bindable<string | null>(null),
 		brandName = $bindable(''),
 		disabled = false,
@@ -20,6 +22,7 @@
 		class: className = '',
 	}: {
 		endpoint?: '/admin/catalog/brands' | '/restaurants/my/brands';
+		verticalSlug?: string;
 		brandId?: string | null;
 		brandName?: string;
 		disabled?: boolean;
@@ -33,14 +36,19 @@
 	let open = $state(false);
 	let search = $state('');
 	let containerEl = $state<HTMLDivElement | null>(null);
+	let lastLoadedKey = $state('');
 
-	async function loadBrands(q = '') {
+	async function loadBrands(q = '', vSlug = verticalSlug) {
 		loading = true;
 		try {
-			const qs = q.trim() ? `?q=${encodeURIComponent(q.trim())}` : '';
-			const res = await api.get<{ brands: BrandOption[] }>(`${endpoint}${qs}`);
-			const list = res?.data?.brands;
-			brands = Array.isArray(list) ? list : [];
+			const params = new URLSearchParams();
+			if (q.trim()) params.set('q', q.trim());
+			if (vSlug?.trim()) params.set('vertical', vSlug.trim());
+			const qs = params.toString() ? `?${params.toString()}` : '';
+			const res = await api.get<BrandOption[] | { brands: BrandOption[] }>(`${endpoint}${qs}`);
+			const raw = res?.data;
+			const list = Array.isArray(raw) ? raw : Array.isArray(raw?.brands) ? raw.brands : [];
+			brands = list;
 		} catch {
 			// non-blocking
 		} finally {
@@ -48,8 +56,15 @@
 		}
 	}
 
+	$effect(() => {
+		const key = `${endpoint}|${(verticalSlug || '').trim().toLowerCase()}`;
+		if (key !== lastLoadedKey) {
+			lastLoadedKey = key;
+			void loadBrands('', verticalSlug);
+		}
+	});
+
 	onMount(() => {
-		loadBrands();
 		function handleOutside(e: MouseEvent) {
 			if (containerEl && !containerEl.contains(e.target as Node)) {
 				open = false;
@@ -90,8 +105,12 @@
 		if (name.length < 2 || creating) return;
 		creating = true;
 		try {
-			const res = await api.post<{ brand: BrandOption }>(endpoint, { name });
-			const created = res?.data?.brand;
+			const res = await api.post<BrandOption | { brand: BrandOption }>(endpoint, {
+				name,
+				vertical_slug: verticalSlug?.trim() || undefined
+			});
+			const raw = res?.data as any;
+			const created: BrandOption | null = raw?.brand?.id ? raw.brand : raw?.id ? raw : null;
 			if (created?.id) {
 				if (!brands.some((b) => b.id === created.id)) {
 					brands = [...brands, created].sort((a, b) => a.name.localeCompare(b.name));

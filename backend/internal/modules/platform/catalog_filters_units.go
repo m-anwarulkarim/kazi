@@ -275,12 +275,33 @@ func (h *Handler) AdminDeleteCatalogFilter(w http.ResponseWriter, r *http.Reques
 
 // ── Hierarchical Product Unit Groups & Units ────────────────────────────────
 
+func normalizeCatalogVerticalSlug(raw string) string {
+	v := strings.ToLower(strings.TrimSpace(raw))
+	v = strings.ReplaceAll(v, "-", "_")
+	switch v {
+	case "", "all", "global":
+		return v
+	case "restaurant", "cloud_kitchen", "bakery", "cafe", "cafe_tea", "fast_food", "sweet_shop", "dining", "dine_in", "catering":
+		return "food"
+	case "grocery", "supermarket", "super_store", "superstore", "mart", "convenience_store", "corner_shop", "pound_store", "fresh_market", "meat_fish":
+		return "grocery_mart"
+	case "medicine", "healthcare":
+		return "pharmacy"
+	default:
+		return v
+	}
+}
+
 func (h *Handler) ListPublicUnitGroups(w http.ResponseWriter, r *http.Request) {
-	vertical := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("vertical")))
+	vertical := normalizeCatalogVerticalSlug(r.URL.Query().Get("vertical"))
 	var groups []ProductUnitGroup
 	q := h.db.WithContext(r.Context()).Where("is_active = ?", true)
-	if vertical != "" {
-		q = q.Where("vertical_slug = '' OR LOWER(vertical_slug) = ?", vertical)
+	if vertical != "" && vertical != "all" {
+		if vertical == "global" {
+			q = q.Where("COALESCE(vertical_slug, '') = ''")
+		} else {
+			q = q.Where("COALESCE(vertical_slug, '') = '' OR LOWER(vertical_slug) = ?", vertical)
+		}
 	}
 	if err := q.
 		Order("sort_order ASC, name ASC").

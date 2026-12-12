@@ -7,17 +7,19 @@ import (
 	"strings"
 	"time"
 
+	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"github.com/kazi/delivery-platform/internal/shared/response"
 )
 
 type BrandRow struct {
-	ID        uuid.UUID `json:"id" gorm:"column:id"`
-	Name      string    `json:"name" gorm:"column:name"`
-	Slug      string    `json:"slug" gorm:"column:slug"`
-	LogoURL   *string   `json:"logo_url,omitempty" gorm:"column:logo_url"`
-	IsActive  bool      `json:"is_active" gorm:"column:is_active"`
-	CreatedAt time.Time `json:"created_at" gorm:"column:created_at"`
+	ID           uuid.UUID `json:"id" gorm:"column:id"`
+	Name         string    `json:"name" gorm:"column:name"`
+	Slug         string    `json:"slug" gorm:"column:slug"`
+	LogoURL      *string   `json:"logo_url,omitempty" gorm:"column:logo_url"`
+	VerticalSlug string    `json:"vertical_slug" gorm:"column:vertical_slug"`
+	IsActive     bool      `json:"is_active" gorm:"column:is_active"`
+	CreatedAt    time.Time `json:"created_at" gorm:"column:created_at"`
 }
 
 var brandSlugNonAlnum = regexp.MustCompile(`[^a-z0-9]+`)
@@ -28,7 +30,24 @@ func slugifyBrand(raw string) string {
 	return strings.Trim(s, "-")
 }
 
-// ListBrands handles GET /api/v1/admin/catalog/brands?q=...
+func normalizeBrandVertical(raw string) string {
+	v := strings.ToLower(strings.TrimSpace(raw))
+	v = strings.ReplaceAll(v, "-", "_")
+	switch v {
+	case "", "all", "global":
+		return v
+	case "restaurant", "cloud_kitchen", "bakery", "cafe", "cafe_tea", "fast_food", "sweet_shop", "dining", "dine_in", "catering":
+		return "food"
+	case "grocery", "supermarket", "super_store", "superstore", "mart", "convenience_store", "corner_shop", "pound_store", "fresh_market", "meat_fish":
+		return "grocery_mart"
+	case "medicine", "healthcare":
+		return "pharmacy"
+	default:
+		return v
+	}
+}
+
+// ListBrands handles GET /api/v1/admin/catalog/brands?q=...&vertical=...
 func (h *AdminHandler) ListBrands(w http.ResponseWriter, r *http.Request) {
 	db := h.service.GetDB()
 	if db == nil {
@@ -36,8 +55,15 @@ func (h *AdminHandler) ListBrands(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	q := strings.TrimSpace(r.URL.Query().Get("q"))
+	vertical := normalizeBrandVertical(r.URL.Query().Get("vertical"))
+
 	var rows []BrandRow
 	tx := db.WithContext(r.Context()).Table("brands").Where("is_active = true")
+	if vertical == "global" {
+		tx = tx.Where("COALESCE(vertical_slug, '') = ''")
+	} else if vertical != "" && vertical != "all" {
+		tx = tx.Where("COALESCE(vertical_slug, '') = '' OR LOWER(vertical_slug) = ?", vertical)
+	}
 	if q != "" {
 		like := "%" + q + "%"
 		tx = tx.Where("name ILIKE ? OR slug ILIKE ?", like, like)
@@ -55,8 +81,9 @@ func (h *AdminHandler) ListBrands(w http.ResponseWriter, r *http.Request) {
 // CreateBrand handles POST /api/v1/admin/catalog/brands
 func (h *AdminHandler) CreateBrand(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		Name    string  `json:"name"`
-		LogoURL *string `json:"logo_url,omitempty"`
+		Name         string  `json:"name"`
+		LogoURL      *string `json:"logo_url,omitempty"`
+		VerticalSlug string  `json:"vertical_slug,omitempty"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		response.Error(w, http.StatusBadRequest, "Invalid JSON payload")
@@ -72,6 +99,10 @@ func (h *AdminHandler) CreateBrand(w http.ResponseWriter, r *http.Request) {
 		response.Error(w, http.StatusBadRequest, "Invalid brand name")
 		return
 	}
+	vSlug := normalizeBrandVertical(req.VerticalSlug)
+	if vSlug == "all" || vSlug == "global" {
+		vSlug = ""
+	}
 
 	db := h.service.GetDB()
 	var existing BrandRow
@@ -81,21 +112,78 @@ func (h *AdminHandler) CreateBrand(w http.ResponseWriter, r *http.Request) {
 	}
 
 	created := BrandRow{
-		ID:        uuid.New(),
-		Name:      name,
-		Slug:      slug,
-		LogoURL:   req.LogoURL,
-		IsActive:  true,
-		CreatedAt: time.Now().UTC(),
+		ID:           uuid.New(),
+		Name:         name,
+		Slug:         slug,
+		LogoURL:      req.LogoURL,
+		VerticalSlug: vSlug,
+		IsActive:     true,
+		CreatedAt:    time.Now().UTC(),
 	}
 	if err := db.WithContext(r.Context()).Exec(`
-		INSERT INTO brands (id, name, slug, logo_url, is_active, created_at, updated_at)
-		VALUES (?, ?, ?, ?, true, now(), now())
-		ON CONFLICT (slug) DO UPDATE SET name = EXCLUDED.name, is_active = true, updated_at = now()
-	`, created.ID, created.Name, created.Slug, created.LogoURL).Error; err != nil {
+		INSERT INTO brands (id, name, slug, logo_url, vertical_slug, is_active, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, true, now(), now())
+		ON CONFLICT (slug) DO UPDATE SET
+			name = EXCLUDED.name,
+			vertical_slug = CASE WHEN brands.vertical_slug = '' THEN EXCLUDED.vertical_slug ELSE brands.vertical_slug END,
+			is_active = true,
+			updated_at = now()
+	`, created.ID, created.Name, created.Slug, created.LogoURL, created.VerticalSlug).Error; err != nil {
 		response.Error(w, http.StatusInternalServerError, "Failed to create brand")
 		return
 	}
 	_ = db.WithContext(r.Context()).Table("brands").Where("slug = ?", slug).First(&created).Error
 	response.Success(w, http.StatusCreated, "Brand created", created)
+}
+
+// UpdateBrand handles PUT /api/v1/admin/catalog/brands/{id}
+func (h *AdminHandler) UpdateBrand(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid brand ID")
+		return
+	}
+	var req struct {
+		Name         *string `json:"name,omitempty"`
+		LogoURL      *string `json:"logo_url,omitempty"`
+		VerticalSlug *string `json:"vertical_slug,omitempty"`
+		IsActive     *bool   `json:"is_active,omitempty"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid JSON payload")
+		return
+	}
+	updates := map[string]interface{}{"updated_at": time.Now().UTC()}
+	if req.Name != nil {
+		trimmed := strings.TrimSpace(*req.Name)
+		if len(trimmed) < 2 || len(trimmed) > 120 {
+			response.Error(w, http.StatusBadRequest, "Brand name must be between 2 and 120 characters")
+			return
+		}
+		updates["name"] = trimmed
+	}
+	if req.LogoURL != nil {
+		updates["logo_url"] = *req.LogoURL
+	}
+	if req.VerticalSlug != nil {
+		v := normalizeBrandVertical(*req.VerticalSlug)
+		if v == "all" || v == "global" {
+			v = ""
+		}
+		updates["vertical_slug"] = v
+	}
+	if req.IsActive != nil {
+		updates["is_active"] = *req.IsActive
+	}
+	db := h.service.GetDB()
+	if err := db.WithContext(r.Context()).Table("brands").Where("id = ?", id).Updates(updates).Error; err != nil {
+		response.Error(w, http.StatusInternalServerError, "Failed to update brand")
+		return
+	}
+	var updated BrandRow
+	if err := db.WithContext(r.Context()).Table("brands").Where("id = ?", id).First(&updated).Error; err != nil {
+		response.Error(w, http.StatusNotFound, "Brand not found")
+		return
+	}
+	response.Success(w, http.StatusOK, "Brand updated", updated)
 }
