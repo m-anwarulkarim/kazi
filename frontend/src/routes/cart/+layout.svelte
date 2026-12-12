@@ -62,16 +62,29 @@
 		merchant?.id || (cart.restaurantId && UUID_RE.test(cart.restaurantId) ? cart.restaurantId : null)
 	);
 
+	function mapCartModifiers(item: (typeof cart.items)[number]) {
+		return (item.modifiers || [])
+			.map((g) => ({
+				group_id: g.group_id,
+				option_ids: (g.options || []).map((o) => o.id).filter(Boolean)
+			}))
+			.filter((g) => g.group_id && g.option_ids.length > 0);
+	}
+
 	const quoteBody = $derived.by(() => {
 		if (cart.isMultiMerchant || cart.items.length === 0 || !merchantId) return null;
 		return {
 			merchant_id: merchantId,
 			order_type: cart.orderMode === 'curbside' ? 'pickup' : cart.orderMode,
-			items: cart.items.map((i) => ({
-				product_id: i.menuItemId,
-				quantity: i.quantity,
-				addons: i.addons.map((a) => ({ addon_id: a.id }))
-			})),
+			items: cart.items.map((i) => {
+				const mods = mapCartModifiers(i);
+				return {
+					product_id: i.menuItemId,
+					quantity: i.quantity,
+					addons: i.addons.map((a) => ({ addon_id: a.id })),
+					...(mods.length > 0 ? { modifiers: mods } : {})
+				};
+			}),
 			delivery_lat: co.lat,
 			delivery_lng: co.lng,
 			coupon_code: cart.couponCode || '',
@@ -321,12 +334,15 @@
 						prescription_url: co.prescriptionUrl.trim() || undefined,
 						table_number: cart.tableNumber,
 						curbside_vehicle: cart.curbsideVehicle,
-						items: b.items.map((i) => ({
-							product_id: i.menuItemId,
-							quantity: i.quantity,
-							addons: i.addons.map((a) => ({ addon_id: a.id })),
-							modifiers: i.modifiers
-						}))
+						items: b.items.map((i) => {
+							const mods = mapCartModifiers(i);
+							return {
+								product_id: i.menuItemId,
+								quantity: i.quantity,
+								addons: i.addons.map((a) => ({ addon_id: a.id })),
+								...(mods.length > 0 ? { modifiers: mods } : {})
+							};
+						})
 					})),
 					delivery_address: co.address.trim(),
 					delivery_lat: co.lat,
@@ -392,12 +408,16 @@
 				order_type: cart.orderMode === 'curbside' ? 'pickup' : cart.orderMode,
 				table_number: cart.tableNumber || undefined,
 				curbside_vehicle: cart.curbsideVehicle || undefined,
-				items: cart.items.map((i) => ({
-					product_id: i.menuItemId,
-					item_name: i.name,
-					quantity: i.quantity,
-					addons: i.addons.map((a) => ({ addon_id: a.id }))
-				})),
+				items: cart.items.map((i) => {
+					const mods = mapCartModifiers(i);
+					return {
+						product_id: i.menuItemId,
+						item_name: i.name,
+						quantity: i.quantity,
+						addons: i.addons.map((a) => ({ addon_id: a.id })),
+						...(mods.length > 0 ? { modifiers: mods } : {})
+					};
+				}),
 				delivery_address: co.address.trim(),
 				delivery_lat: co.lat,
 				delivery_lng: co.lng,

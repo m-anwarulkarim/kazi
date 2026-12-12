@@ -108,6 +108,7 @@
 
 	type MessageSegment =
 		| { kind: 'text'; text: string }
+		| { kind: 'bold'; text: string }
 		| { kind: 'link'; label: string; href: string };
 
 	const ROUTE_LABELS: Record<string, string> = {
@@ -133,14 +134,16 @@
 
 	function parseMessageSegments(raw: string): MessageSegment[] {
 		if (!raw) return [];
-		// Matches [label](/internal/path) OR `/internal/path`
-		const pattern = /\[([^\]]+)\]\((\/(?:admin|merchant|rider|food|grocery|pharmacy|turbo-mart|orders|offers|cart|search|restaurants|support)[^\s)]*)\)|`(\/(?:admin|merchant|rider|food|grocery|pharmacy|turbo-mart|orders|offers|cart|search|restaurants|support)[^`\s]*)`/g;
+		// Normalize leading markdown bullets (* item or - item) into clean bullet characters
+		const normalized = raw.replace(/(^|\n)[ \t]*[*-][ \t]+/g, '$1• ');
+		// Matches [label](/internal/path) OR `/internal/path` OR **bold**
+		const pattern = /\[([^\]]+)\]\((\/(?:admin|merchant|rider|food|grocery|pharmacy|turbo-mart|orders|offers|cart|search|restaurants|support)[^\s)]*)\)|`(\/(?:admin|merchant|rider|food|grocery|pharmacy|turbo-mart|orders|offers|cart|search|restaurants|support)[^`\s]*)`|\*\*([^*]+)\*\*/g;
 		const out: MessageSegment[] = [];
 		let lastIdx = 0;
 		let m: RegExpExecArray | null;
-		while ((m = pattern.exec(raw)) !== null) {
+		while ((m = pattern.exec(normalized)) !== null) {
 			if (m.index > lastIdx) {
-				out.push({ kind: 'text', text: raw.slice(lastIdx, m.index) });
+				out.push({ kind: 'text', text: normalized.slice(lastIdx, m.index) });
 			}
 			if (m[1] && m[2]) {
 				out.push({ kind: 'link', label: m[1].trim(), href: m[2].trim() });
@@ -148,11 +151,13 @@
 				const href = m[3].trim();
 				const base = href.split('?')[0];
 				out.push({ kind: 'link', label: ROUTE_LABELS[base] || base, href });
+			} else if (m[4]) {
+				out.push({ kind: 'bold', text: m[4] });
 			}
 			lastIdx = pattern.lastIndex;
 		}
-		if (lastIdx < raw.length) {
-			out.push({ kind: 'text', text: raw.slice(lastIdx) });
+		if (lastIdx < normalized.length) {
+			out.push({ kind: 'text', text: normalized.slice(lastIdx) });
 		}
 		return out;
 	}
@@ -393,6 +398,8 @@
 												<span>{seg.label}</span>
 												<ArrowUpRight class="w-3 h-3 shrink-0" />
 											</a>
+										{:else if seg.kind === 'bold'}
+											<strong class="font-bold">{seg.text}</strong>
 										{:else}
 											{seg.text}
 										{/if}

@@ -216,12 +216,12 @@ func copilotWriteToolDeclarations(portal string) []aicore.ToolDeclaration {
 		return []aicore.ToolDeclaration{
 			{
 				Name:        "prepare_add_to_cart",
-				Description: "Prepare a confirmation card to add a specific product to the customer's cart.",
+				Description: "Prepare a confirmation card to add a specific product to the customer's cart. Pass product_id (UUID from search_stores_and_items) or product_name (exact dish/product name).",
 				Properties: map[string]aicore.ToolProperty{
-					"product_id": {Type: "string", Description: "Product UUID from search_stores_and_items"},
-					"quantity":   {Type: "integer", Description: "Quantity to add (default 1)"},
+					"product_id":   {Type: "string", Description: "Product UUID from search_stores_and_items (or product name fallback)"},
+					"product_name": {Type: "string", Description: "Optional exact product or dish name if product_id UUID is not available"},
+					"quantity":     {Type: "integer", Description: "Quantity to add (default 1)"},
 				},
-				Required: []string{"product_id"},
 			},
 		}
 	default:
@@ -880,6 +880,13 @@ func (s *AIService) executeCopilotPrepareTool(ctx context.Context, caller Copilo
 
 	case "prepare_add_to_cart":
 		pidStr := strings.TrimSpace(fmt.Sprint(args["product_id"]))
+		if pidStr == "<nil>" {
+			pidStr = ""
+		}
+		pNameRef := strings.TrimSpace(fmt.Sprint(args["product_name"]))
+		if pNameRef == "<nil>" {
+			pNameRef = ""
+		}
 		qty := int(argFloat(args, "quantity"))
 		if qty <= 0 {
 			qty = 1
@@ -893,20 +900,44 @@ func (s *AIService) executeCopilotPrepareTool(ctx context.Context, caller Copilo
 			MerchantName string    `gorm:"column:merchant_name"`
 		}
 		if s.db != nil {
-			qSQL := `
-				SELECT p.id, p.name, COALESCE(p.price, 0) AS price, p.image_url,
+			baseSelect := `
+				SELECT p.id, p.name, COALESCE(p.price, 0) AS price,
+				       COALESCE(p.image_urls[1], '') AS image_url,
 				       m.id AS merchant_id, m.business_name AS merchant_name
 				FROM products p JOIN merchants m ON m.id = p.merchant_id
-				WHERE p.id::text = ? AND p.deleted_at IS NULL AND p.is_available = true
+				WHERE p.deleted_at IS NULL AND p.archived_at IS NULL AND p.is_available = true
 				  AND m.deleted_at IS NULL AND m.status = 'active'
 			`
-			qParams := []any{pidStr}
+			countryClause := ""
+			var countryArg []any
 			if caller.CountryID != nil && *caller.CountryID != uuid.Nil {
-				qSQL += " AND m.country_id = ?"
-				qParams = append(qParams, *caller.CountryID)
+				countryClause = " AND m.country_id = ?"
+				countryArg = append(countryArg, *caller.CountryID)
 			}
-			qSQL += " LIMIT 1"
-			_ = s.db.WithContext(ctx).Raw(qSQL, qParams...).Scan(&item).Error
+
+			// 1. Try exact UUID lookup if product_id is a valid UUID
+			if _, parseErr := uuid.Parse(pidStr); parseErr == nil {
+				qParams := append([]any{pidStr}, countryArg...)
+				_ = s.db.WithContext(ctx).Raw(baseSelect+" AND p.id::text = ?"+countryClause+" LIMIT 1", qParams...).Scan(&item).Error
+			}
+
+			// 2. Fallback: match by product_name or non-UUID product_id (exact match first, then substring)
+			if item.ID == uuid.Nil {
+				lookupName := pNameRef
+				if lookupName == "" {
+					lookupName = pidStr
+				}
+				if lookupName != "" {
+					likePat := "%" + strings.ToLower(lookupName) + "%"
+					qParams := []any{lookupName, likePat}
+					qParams = append(qParams, countryArg...)
+					qParams = append(qParams, lookupName)
+					_ = s.db.WithContext(ctx).Raw(
+						baseSelect+" AND (LOWER(p.name) = LOWER(?) OR LOWER(p.name) LIKE ?)"+countryClause+" ORDER BY (LOWER(p.name) = LOWER(?)) DESC, m.rating_avg DESC LIMIT 1",
+						qParams...,
+					).Scan(&item).Error
+				}
+			}
 		}
 		if item.ID == uuid.Nil {
 			return map[string]any{"error": "Product not found or currently unavailable."}, nil, nil

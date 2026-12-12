@@ -74,7 +74,12 @@
 	});
 
 	const itemErrors = $derived(
-		new Map((quote?.item_errors ?? []).map((e) => [e.product_id, e.reason ?? '']))
+		new Map(
+			(quote?.item_errors ?? []).map((e) => [
+				e.product_id,
+				(e as { message?: string; reason?: string }).message || e.reason || ''
+			])
+		)
 	);
 
 	const freeRemaining = $derived(quote?.free_delivery_remaining ?? null);
