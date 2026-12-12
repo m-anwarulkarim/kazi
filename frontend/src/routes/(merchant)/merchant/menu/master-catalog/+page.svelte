@@ -49,6 +49,29 @@
 	let adoptAvailable = $state(true);
 	let adopting = $state(false);
 
+	const storeCurrency = $derived(
+		(merchantStore.merchant as unknown as { currency?: string })?.currency || country.current.currency
+	);
+
+	const storeVerticalLabel = $derived.by(() => {
+		const bt = ((merchantStore.merchant as unknown as { business_type?: string })?.business_type || '').toLowerCase();
+		if (['restaurant', 'cafe', 'cafe_tea', 'bakery', 'cloud_kitchen', 'food', 'dessert', 'sweet_shop'].includes(bt)) {
+			return 'Food & Dining';
+		}
+		if (['pharmacy', 'medical', 'healthcare', 'medicine'].includes(bt)) {
+			return 'Pharmacy';
+		}
+		if (['grocery', 'supermarket', 'super_store', 'mart', 'grocery_mart', 'dark_store'].includes(bt)) {
+			return 'Grocery & Mart';
+		}
+		if (['convenience', 'convenience_store', 'retail', 'retail_shop'].includes(bt)) {
+			return 'Retail & Convenience';
+		}
+		if (['fashion', 'apparel'].includes(bt)) return 'Fashion';
+		if (['electronics', 'gadgets'].includes(bt)) return 'Electronics';
+		return merchantStore.terminology?.portalTitle || 'Your Store Vertical';
+	});
+
 	async function loadCatalog() {
 		loading = true;
 		try {
@@ -114,9 +137,12 @@
 				<ArrowLeft class="h-4 w-4" />
 			</a>
 			<div class="min-w-0">
-				<h1 class="flex items-center gap-2 text-lg font-bold text-slate-900 sm:text-xl">
+				<h1 class="flex flex-wrap items-center gap-2 text-lg font-bold text-slate-900 sm:text-xl">
 					<Globe2 class="h-5 w-5 text-emerald-600" />
-					Pick from Global Master Catalog
+					<span>Pick from Global Master Catalog</span>
+					<span class="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
+						Filtered for: {storeVerticalLabel}
+					</span>
 				</h1>
 				<p class="text-xs text-slate-500">
 					Add pre-configured products to {merchantStore.merchant?.name || 'your store'} in one click — you control your own price &amp; stock.
@@ -198,7 +224,7 @@
 					<div class="mt-4 flex items-center justify-between border-t border-slate-100 pt-3">
 						<div>
 							<p class="text-[11px] text-slate-400">Suggested</p>
-							<p class="text-sm font-bold text-slate-900">{formatPrice(item.default_price / 100)}</p>
+							<p class="text-sm font-bold text-slate-900">{formatPrice(item.default_price / 100, storeCurrency)}</p>
 						</div>
 						{#if item.already_added}
 							<span class="inline-flex items-center gap-1 rounded-xl bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700">
@@ -252,7 +278,7 @@
 
 				<div>
 					<label class="mb-1 block text-xs font-semibold text-slate-700">
-						Your Selling Price ({country.current?.currency_symbol || ''}) *
+						Your Selling Price ({storeCurrency}) *
 					</label>
 					<input
 						type="number"

@@ -18,6 +18,26 @@ type MerchantMasterCatalogItem struct {
 	AlreadyAdded bool   `json:"already_added"`
 }
 
+func mapSlugToMasterVertical(raw string) string {
+	s := strings.ToLower(strings.TrimSpace(raw))
+	switch s {
+	case "restaurant", "cafe", "cafe_tea", "bakery", "cloud_kitchen", "food", "dessert", "sweet_shop", "fast_food", "coffee":
+		return "food"
+	case "pharmacy", "medical", "healthcare", "medicine":
+		return "pharmacy"
+	case "grocery", "supermarket", "super_store", "superstore", "mart", "grocery_mart", "fresh_market", "meat_fish", "dark_store":
+		return "grocery_mart"
+	case "convenience", "convenience_store", "corner_shop", "retail", "retail_shop", "lifestyle", "pet_shop", "flowers_gifts":
+		return "retail"
+	case "fashion", "apparel", "clothing":
+		return "fashion"
+	case "electronics", "gadgets", "tech":
+		return "electronics"
+	default:
+		return s
+	}
+}
+
 func (h *RestaurantHandler) ListMerchantMasterCatalog(w http.ResponseWriter, r *http.Request) {
 	mid, err := h.getMerchantIDForUser(r)
 	if err != nil || mid == uuid.Nil {
@@ -27,21 +47,49 @@ func (h *RestaurantHandler) ListMerchantMasterCatalog(w http.ResponseWriter, r *
 
 	db := h.service.GetDB().WithContext(r.Context())
 	search := strings.TrimSpace(r.URL.Query().Get("search"))
-	verticalFilter := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("vertical")))
 
-	// Resolve store's vertical if none explicitly provided
-	if verticalFilter == "" {
-		var btype string
-		_ = db.Table("merchants").Select("COALESCE(business_type, '')").Where("id = ?", mid).Scan(&btype).Error
-		bt := strings.ToLower(strings.TrimSpace(btype))
-		switch bt {
-		case "restaurant", "cafe", "bakery", "cloud_kitchen", "food":
-			verticalFilter = "food"
-		case "pharmacy", "medical":
-			verticalFilter = "pharmacy"
-		case "grocery", "supermarket", "mart", "convenience", "grocery_mart":
-			verticalFilter = "grocery_mart"
+	// Resolve ALL active verticals & service slugs for this merchant (primary business_type + merchant_services)
+	var btype string
+	_ = db.Table("merchants").Select("COALESCE(business_type, '')").Where("id = ?", mid).Scan(&btype).Error
+
+	var serviceSlugs []string
+	_ = db.Table("merchant_services ms").
+		Select("LOWER(TRIM(s.slug))").
+		Joins("JOIN services s ON s.id = ms.service_id").
+		Where("ms.merchant_id = ?", mid).
+		Scan(&serviceSlugs).Error
+
+	verticalSet := map[string]bool{}
+	slugSet := map[string]bool{}
+	if bt := strings.ToLower(strings.TrimSpace(btype)); bt != "" {
+		slugSet[bt] = true
+		if v := mapSlugToMasterVertical(bt); v != "" {
+			verticalSet[v] = true
 		}
+	}
+	for _, sl := range serviceSlugs {
+		if sl == "" {
+			continue
+		}
+		slugSet[sl] = true
+		if v := mapSlugToMasterVertical(sl); v != "" {
+			verticalSet[v] = true
+		}
+	}
+
+	// Expand grocery_mart <-> grocery alias compatibility
+	if verticalSet["grocery_mart"] {
+		verticalSet["grocery"] = true
+		verticalSet["mart"] = true
+	}
+
+	verticalList := make([]string, 0, len(verticalSet))
+	for v := range verticalSet {
+		verticalList = append(verticalList, v)
+	}
+	slugList := make([]string, 0, len(slugSet))
+	for s := range slugSet {
+		slugList = append(slugList, s)
 	}
 
 	q := db.Table("master_products mp").
@@ -54,13 +102,19 @@ func (h *RestaurantHandler) ListMerchantMasterCatalog(w http.ResponseWriter, r *
 		Joins("LEFT JOIN merchant_categories mc ON mc.id = mp.master_category_id").
 		Where("mp.is_active = true")
 
-	if verticalFilter != "" && verticalFilter != "all" {
-		if verticalFilter == "grocery" || verticalFilter == "grocery_mart" {
-			q = q.Where("LOWER(mp.vertical) IN ('grocery', 'grocery_mart', 'mart', 'retail')")
-		} else {
-			q = q.Where("LOWER(mp.vertical) = ? OR LOWER(COALESCE(mp.service_slug, '')) = ?", verticalFilter, verticalFilter)
-		}
+	// Strictly scope to the merchant's own vertical(s) / service slug(s); never leak unrelated verticals
+	if len(verticalList) > 0 && len(slugList) > 0 {
+		q = q.Where("LOWER(mp.vertical) IN ? OR LOWER(COALESCE(mp.service_slug, '')) IN ?", verticalList, slugList)
+	} else if len(verticalList) > 0 {
+		q = q.Where("LOWER(mp.vertical) IN ?", verticalList)
+	} else if len(slugList) > 0 {
+		q = q.Where("LOWER(COALESCE(mp.service_slug, '')) IN ?", slugList)
+	} else {
+		// Unconfigured store without any vertical gets an empty list instead of leaking all verticals
+		response.Success(w, http.StatusOK, "Master catalog retrieved", []MerchantMasterCatalogItem{})
+		return
 	}
+
 	if search != "" {
 		like := "%" + search + "%"
 		q = q.Where("(mp.name ILIKE ? OR mp.brand ILIKE ? OR mp.sku ILIKE ? OR mp.barcode ILIKE ?)", like, like, like, like)
@@ -157,6 +211,14 @@ func (h *RestaurantHandler) AdoptMasterProduct(w http.ResponseWriter, r *http.Re
 			}
 		}
 
+		var targetMerchant models.Merchant
+		targetCurrency := mp.Currency
+		if err := tx.Select("id", "country_id", "currency").First(&targetMerchant, "id = ?", mid).Error; err == nil {
+			if c := strings.TrimSpace(targetMerchant.ResolveCurrency(tx)); c != "" {
+				targetCurrency = strings.ToUpper(c)
+			}
+		}
+
 		stockCopy := stock
 		created = models.Product{
 			ID:              uuid.New(),
@@ -171,7 +233,7 @@ func (h *RestaurantHandler) AdoptMasterProduct(w http.ResponseWriter, r *http.Re
 			Description:     mp.Description,
 			ImageURLs:       mp.Images,
 			Price:           pricePaisa,
-			Currency:        mp.Currency,
+			Currency:        targetCurrency,
 			Unit:            mp.Unit,
 			UnitValue:       mp.UnitValue,
 			StockQuantity:   &stockCopy,

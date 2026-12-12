@@ -67,6 +67,7 @@
 		parent_id?: string | null;
 		name: string;
 		name_bn?: string;
+		vertical?: string;
 		merchant_id?: string;
 		sort_order?: number;
 	}
@@ -96,6 +97,14 @@
 
 	const CURRENCIES = ['BDT', 'USD', 'GBP', 'EUR', 'AED', 'SAR'];
 	const SHIPPING_CATS = ['ambient', 'dry', 'frozen', 'fragile'];
+	const MASTER_VERTICALS = [
+		{ value: 'food', label: 'Food & Dining' },
+		{ value: 'grocery_mart', label: 'Grocery & Mart' },
+		{ value: 'pharmacy', label: 'Pharmacy' },
+		{ value: 'retail', label: 'Retail & Convenience' },
+		{ value: 'fashion', label: 'Fashion' },
+		{ value: 'electronics', label: 'Electronics' }
+	];
 
 	let isBn = $derived(i18n.isBangla);
 	let loading = $state(true);
@@ -121,6 +130,7 @@
 	let customUnit = $state('');
 	let unitValue = $state<number>(0);
 	let merchantId = $state('');
+	let masterVertical = $state('food');
 	let lastWasMaster = $state(true);
 	let categoryId = $state('');
 	let selectedCategoryIds = $state<string[]>([]);
@@ -185,7 +195,17 @@
 	});
 
 	let availableCategories = $derived.by(() => {
-		if (isMasterMode) return globalCategories;
+		if (isMasterMode) {
+			const v = masterVertical.toLowerCase();
+			const matched = globalCategories.filter((c) => {
+				const cv = (c.vertical || '').toLowerCase();
+				if (!cv) return true;
+				if (v === 'grocery_mart') return cv === 'grocery_mart' || cv === 'grocery' || cv === 'mart';
+				if (v === 'retail') return cv === 'retail' || cv === 'convenience' || cv === 'convenience_store';
+				return cv === v;
+			});
+			return matched.length > 0 ? matched : globalCategories;
+		}
 		return categories.filter((c) => !c.merchant_id || c.merchant_id === merchantId);
 	});
 
@@ -216,7 +236,7 @@
 	);
 
 	let showFoodFields = $derived.by(() => {
-		if (isMasterMode) return true;
+		if (isMasterMode) return masterVertical === 'food';
 		const store = stores.find((s) => s.id === merchantId);
 		const slugs = store?.service_slugs?.length
 			? store.service_slugs
@@ -374,6 +394,7 @@
 					const mp = mpRes.data;
 					name = mp.name || '';
 					nameBn = mp.name_bn || '';
+					masterVertical = (mp.vertical || 'food').toLowerCase();
 					description = mp.description || '';
 					brand = mp.brand || '';
 					sku = mp.sku || '';
@@ -559,6 +580,7 @@
 			// MASTER CATALOG CREATE OR EDIT
 			if (isMasterMode) {
 				const masterPayload = {
+					vertical: masterVertical || 'food',
 					name: name.trim(),
 					name_bn: nameBn.trim() || undefined,
 					description: description.trim() || undefined,
@@ -1211,6 +1233,24 @@
 									<Layers class="h-4 w-4 shrink-0" />
 									<span>Master Catalog (Store-Independent)</span>
 								</div>
+								<div>
+									<label class="mb-1.5 block text-xs font-medium text-slate-700 dark:text-slate-300" for="master-vertical-edit">
+										Target Vertical / Business Type *
+									</label>
+									<select
+										id="master-vertical-edit"
+										bind:value={masterVertical}
+										onchange={() => {
+											categoryId = '';
+											selectedCategoryIds = [];
+										}}
+										class="h-10 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+									>
+										{#each MASTER_VERTICALS as mv (mv.value)}
+											<option value={mv.value}>{mv.label}</option>
+										{/each}
+									</select>
+								</div>
 								<Button
 									type="button"
 									variant="outline"
@@ -1259,6 +1299,24 @@
 									<div class="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50/80 px-2.5 py-1.5 text-[11px] font-semibold text-indigo-700">
 										<Layers class="h-3.5 w-3.5 shrink-0" />
 										<span>Saving to Master Catalog — assign to one or more merchants anytime</span>
+									</div>
+									<div class="mt-3">
+										<label class="mb-1.5 block text-xs font-medium text-slate-700 dark:text-slate-300" for="master-vertical-create">
+											Target Vertical / Business Type *
+										</label>
+										<select
+											id="master-vertical-create"
+											bind:value={masterVertical}
+											onchange={() => {
+												categoryId = '';
+												selectedCategoryIds = [];
+											}}
+											class="h-10 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+										>
+											{#each MASTER_VERTICALS as mv (mv.value)}
+												<option value={mv.value}>{mv.label}</option>
+											{/each}
+										</select>
 									</div>
 								{/if}
 							</div>
@@ -1351,7 +1409,7 @@
 				{/if}
 
 				<!-- 3. Attributes, Allergens & Cuisines -->
-				{#if showFoodFields}
+				{#if isMasterMode || showFoodFields}
 					<Card class="border-slate-200/80 dark:border-slate-800">
 						<CardHeader class="pb-3">
 							<CardTitle class="flex items-center gap-2 text-sm font-bold">
@@ -1364,7 +1422,7 @@
 								bind:spiceLevel
 								bind:dietaryTags
 								bind:allergens
-								showSpiceAndAllergens={true}
+								showSpiceAndAllergens={showFoodFields}
 							/>
 
 							{#if !isMasterMode && allCuisines.length > 0}

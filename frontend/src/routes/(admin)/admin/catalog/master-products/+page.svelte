@@ -50,6 +50,7 @@
 		id: string;
 		business_name: string;
 		business_type?: string;
+		service_slugs?: string[];
 		status?: string;
 		city_name?: string;
 	}
@@ -59,7 +60,9 @@
 		{ value: 'food', label: 'Food & Dining' },
 		{ value: 'grocery_mart', label: 'Grocery & Mart' },
 		{ value: 'pharmacy', label: 'Pharmacy' },
-		{ value: 'retail', label: 'Retail & Convenience' }
+		{ value: 'retail', label: 'Retail & Convenience' },
+		{ value: 'fashion', label: 'Fashion' },
+		{ value: 'electronics', label: 'Electronics' }
 	];
 
 	let items = $state<MasterProduct[]>([]);
@@ -95,6 +98,7 @@
 	let showAssignModal = $state(false);
 	let assignTarget = $state<MasterProduct | null>(null);
 	let assignSearch = $state('');
+	let assignMatchingVerticalOnly = $state(true);
 	let selectedMerchantIds = $state<string[]>([]);
 	let assignOverridePrice = $state('');
 	let assignInitialStock = $state('20');
@@ -116,9 +120,34 @@
 		return matched.length > 0 ? matched : globalCategories;
 	});
 
+	function mapStoreSlugToVertical(raw: string): string {
+		const s = (raw || '').trim().toLowerCase();
+		if (['restaurant', 'cafe', 'cafe_tea', 'bakery', 'cloud_kitchen', 'food', 'dessert', 'sweet_shop', 'fast_food', 'coffee'].includes(s)) return 'food';
+		if (['pharmacy', 'medical', 'healthcare', 'medicine'].includes(s)) return 'pharmacy';
+		if (['grocery', 'supermarket', 'super_store', 'superstore', 'mart', 'grocery_mart', 'fresh_market', 'meat_fish', 'dark_store'].includes(s)) return 'grocery_mart';
+		if (['convenience', 'convenience_store', 'corner_shop', 'retail', 'retail_shop', 'lifestyle', 'pet_shop', 'flowers_gifts'].includes(s)) return 'retail';
+		if (['fashion', 'apparel', 'clothing'].includes(s)) return 'fashion';
+		if (['electronics', 'gadgets', 'tech'].includes(s)) return 'electronics';
+		return s;
+	}
+
+	function storeMatchesMasterVertical(s: StoreSummary, targetVertical: string): boolean {
+		const tv = mapStoreSlugToVertical(targetVertical);
+		if (!tv || tv === 'all') return true;
+		const slugs = [
+			...(s.service_slugs || []),
+			...(s.business_type ? [s.business_type] : [])
+		];
+		return slugs.some((sl) => mapStoreSlugToVertical(sl) === tv);
+	}
+
 	const filteredStores = $derived.by(() => {
 		const q = assignSearch.trim().toLowerCase();
+		const targetVertical = assignTarget?.vertical || '';
 		return stores.filter((s) => {
+			if (assignMatchingVerticalOnly && targetVertical && !storeMatchesMasterVertical(s, targetVertical)) {
+				return false;
+			}
 			if (!q) return true;
 			return (
 				s.business_name.toLowerCase().includes(q) ||
@@ -290,6 +319,7 @@
 	async function openAssignModal(item: MasterProduct) {
 		assignTarget = item;
 		assignSearch = '';
+		assignMatchingVerticalOnly = true;
 		selectedMerchantIds = [];
 		assignOverridePrice = item.default_price ? (item.default_price / 100).toFixed(2) : '';
 		assignInitialStock = '20';
@@ -795,6 +825,15 @@
 						Toggle All ({filteredStores.length})
 					</button>
 				</div>
+
+				<label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer select-none">
+					<input
+						type="checkbox"
+						bind:checked={assignMatchingVerticalOnly}
+						class="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+					/>
+					<span>Matching vertical only ({verticalBadgeLabel(assignTarget.vertical)})</span>
+				</label>
 
 				<div class="max-h-64 divide-y divide-slate-100 overflow-y-auto rounded-xl border border-slate-200">
 					{#each filteredStores as s (s.id)}
