@@ -176,20 +176,22 @@
 
 	let fileInput = $state<HTMLInputElement | null>(null);
 
-	let isMasterMode = $derived(mode === 'edit' ? catalogKind === 'master' : !merchantId);
+	let isDetachingToMaster = $derived(mode === 'edit' && catalogKind === 'store' && !merchantId);
+	let isMasterMode = $derived(catalogKind === 'master' || !merchantId);
 
-	let backHref = $derived(mode === 'edit' && isMasterMode ? '/admin/catalog/master-products' : '/admin/catalog/products');
+	let backHref = $derived(mode === 'edit' && catalogKind === 'master' ? '/admin/catalog/master-products' : '/admin/catalog/products');
 
 	let pageTitle = $derived(
 		mode === 'create'
 			? 'Add Product'
-			: isMasterMode
+			: catalogKind === 'master'
 				? 'Edit Master Product'
 				: 'Edit Product'
 	);
 
 	let submitLabel = $derived.by(() => {
 		if (saving) return 'Saving...';
+		if (isDetachingToMaster) return 'Move to Master Catalog';
 		if (mode === 'edit') return 'Save Changes';
 		return isMasterMode ? 'Save to Master Catalog' : 'Save Product';
 	});
@@ -584,9 +586,6 @@
 		if (!name.trim()) {
 			errs.name = 'Product name is required.';
 		}
-		if (!isMasterMode && !merchantId) {
-			errs.merchant_id = 'Please select a restaurant or store.';
-		}
 		if (Number(basePrice) < 0) {
 			errs.base_price = 'Price cannot be negative.';
 		}
@@ -638,13 +637,20 @@
 					master_category_id: categoryId || null
 				};
 
-				const res =
-					mode === 'edit' && productId
+				const res = isDetachingToMaster && productId
+					? await api.post(`/admin/catalog/products/${productId}/move-to-master`, masterPayload)
+					: mode === 'edit' && productId
 						? await api.put(`/admin/catalog/master-products/${productId}`, masterPayload)
 						: await api.post('/admin/catalog/master-products', masterPayload);
 
 				if (res.success) {
-					toast.success(mode === 'edit' ? 'Master product updated' : 'Product saved to Master Catalog');
+					toast.success(
+						isDetachingToMaster
+							? 'Product moved to Master Catalog'
+							: mode === 'edit'
+								? 'Master product updated'
+								: 'Product saved to Master Catalog'
+					);
 					goto('/admin/catalog/master-products');
 				} else {
 					const msg = res.error || res.message || 'Failed to save master product';
@@ -1267,7 +1273,7 @@
 						</CardTitle>
 					</CardHeader>
 					<CardContent class="space-y-3">
-						{#if mode === 'edit' && isMasterMode}
+						{#if mode === 'edit' && catalogKind === 'master'}
 							<div class="space-y-2.5">
 								<div class="inline-flex w-full items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50/80 px-3 py-2 text-xs font-bold text-indigo-700">
 									<Layers class="h-4 w-4 shrink-0" />
@@ -1305,16 +1311,15 @@
 						{:else}
 							<div data-field="merchant_id">
 								<label class="mb-1.5 block text-xs font-medium text-slate-700 dark:text-slate-300" for="restaurant-select">
-									{mode === 'create' ? 'Restaurant / Store (optional)' : 'Restaurant / Store *'}
+									Restaurant / Store (optional)
 								</label>
 								<select
 									id="restaurant-select"
 									bind:value={merchantId}
-									required={mode === 'edit'}
 									onchange={() => {
 										fieldErrors = { ...fieldErrors, merchant_id: '' };
 										const nowMaster = !merchantId;
-										if (mode === 'create' && nowMaster !== lastWasMaster) {
+										if (nowMaster !== lastWasMaster) {
 											categoryId = '';
 											selectedCategoryIds = [];
 											lastWasMaster = nowMaster;
@@ -1325,9 +1330,11 @@
 									}}
 									class="h-10 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#5B4DFF] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 {fieldErrorClass(Boolean(fieldErrors.merchant_id))}"
 								>
-									{#if mode === 'create'}
-										<option value="">No Store — Save to Master Catalog (Assign Later)</option>
-									{/if}
+									<option value="">
+										{mode === 'create'
+											? 'No Store — Save to Master Catalog (Assign Later)'
+											: 'No Store — Move to Master Catalog (Assign Later)'}
+									</option>
 									{#each stores as store (store.id)}
 										<option value={store.id}>{store.business_name}</option>
 									{/each}
@@ -1335,10 +1342,14 @@
 								{#if fieldErrors.merchant_id}
 									<p class="mt-1 text-xs font-medium text-red-600">{fieldErrors.merchant_id}</p>
 								{/if}
-								{#if mode === 'create' && isMasterMode}
+								{#if isMasterMode}
 									<div class="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50/80 px-2.5 py-1.5 text-[11px] font-semibold text-indigo-700">
 										<Layers class="h-3.5 w-3.5 shrink-0" />
-										<span>Saving to Master Catalog — assign to one or more merchants anytime</span>
+										<span>
+											{isDetachingToMaster
+												? 'Moving to Master Catalog — will detach from the previous store'
+												: 'Saving to Master Catalog — assign to one or more merchants anytime'}
+										</span>
 									</div>
 									<div class="mt-3">
 										<label class="mb-1.5 block text-xs font-medium text-slate-700 dark:text-slate-300" for="master-vertical-create">

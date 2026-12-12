@@ -371,6 +371,208 @@ func (h *AdminHandler) AssignMasterProductToStores(w http.ResponseWriter, r *htt
 	})
 }
 
+func inferMasterVerticalFromMerchant(businessType string) string {
+	s := strings.ToLower(strings.TrimSpace(businessType))
+	switch s {
+	case "restaurant", "cafe", "cafe_tea", "bakery", "cloud_kitchen", "food", "dessert", "sweet_shop", "fast_food", "coffee":
+		return "food"
+	case "pharmacy", "medical", "healthcare", "medicine":
+		return "pharmacy"
+	case "grocery", "supermarket", "super_store", "superstore", "mart", "grocery_mart", "fresh_market", "meat_fish", "dark_store":
+		return "grocery_mart"
+	case "convenience", "convenience_store", "corner_shop", "retail", "retail_shop", "lifestyle", "pet_shop", "flowers_gifts":
+		return "retail"
+	case "fashion", "apparel", "clothing":
+		return "fashion"
+	case "electronics", "gadgets", "tech":
+		return "electronics"
+	default:
+		if s != "" {
+			return s
+		}
+		return "food"
+	}
+}
+
+func (h *AdminHandler) MoveProductToMasterCatalog(w http.ResponseWriter, r *http.Request) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid product ID")
+		return
+	}
+	var req MasterProductInput
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid JSON payload")
+		return
+	}
+
+	db := h.service.GetDB().WithContext(r.Context())
+	actorID := middleware.GetUserID(r)
+	var createdBy *uuid.UUID
+	if actorID != uuid.Nil {
+		createdBy = &actorID
+	}
+
+	var resultMP models.MasterProduct
+	var hadOrders bool
+
+	txErr := db.Transaction(func(tx *gorm.DB) error {
+		var prod models.Product
+		if err := tx.Raw(`SELECT * FROM products WHERE id = ? AND deleted_at IS NULL FOR UPDATE`, id).Scan(&prod).Error; err != nil || prod.ID == uuid.Nil {
+			return gorm.ErrRecordNotFound
+		}
+
+		// Resolve vertical (prefer request, fallback to merchant business_type)
+		vertical := strings.ToLower(strings.TrimSpace(req.Vertical))
+		if vertical == "" {
+			var btype string
+			_ = tx.Table("merchants").Select("COALESCE(business_type, '')").Where("id = ?", prod.MerchantID).Scan(&btype).Error
+			vertical = inferMasterVerticalFromMerchant(btype)
+		}
+
+		// Resolve master_category_id (prefer request, fallback to store category's master_category_id)
+		masterCatID := req.MasterCategoryID
+		if masterCatID == nil && prod.CategoryID != nil && *prod.CategoryID != uuid.Nil {
+			var mcID uuid.UUID
+			if err := tx.Table("product_categories").Select("master_category_id").Where("id = ? AND master_category_id IS NOT NULL", *prod.CategoryID).Scan(&mcID).Error; err == nil && mcID != uuid.Nil {
+				masterCatID = &mcID
+			}
+		}
+
+		name := strings.TrimSpace(req.Name)
+		if name == "" {
+			name = prod.Name
+		}
+		if len([]rune(name)) < 1 {
+			return gorm.ErrInvalidData
+		}
+
+		currency := strings.ToUpper(strings.TrimSpace(req.Currency))
+		if currency == "" {
+			currency = strings.ToUpper(strings.TrimSpace(prod.Currency))
+		}
+		if currency == "" {
+			currency = "BDT"
+		}
+
+		imgs := normalizeMasterImages(req.Images, req.ImageURL)
+		if len(imgs) == 0 && len(prod.ImageURLs) > 0 && req.Images == nil {
+			imgs = []string(prod.ImageURLs)
+		}
+
+		isActive := true
+		if req.IsActive != nil {
+			isActive = *req.IsActive
+		}
+
+		now := time.Now().UTC()
+
+		// Update existing linked master product if present, otherwise insert a new one
+		var existingMP models.MasterProduct
+		if prod.MasterProductID != nil && *prod.MasterProductID != uuid.Nil {
+			_ = tx.First(&existingMP, "id = ?", *prod.MasterProductID).Error
+		}
+
+		if existingMP.ID != uuid.Nil {
+			existingMP.MasterCategoryID = masterCatID
+			existingMP.Vertical = vertical
+			existingMP.ServiceSlug = trimStrPtrVal(req.ServiceSlug)
+			existingMP.Name = name
+			existingMP.NameBn = trimStrPtrVal(req.NameBn)
+			existingMP.Brand = trimStrPtrVal(req.Brand)
+			existingMP.SKU = trimStrPtrVal(req.SKU)
+			existingMP.Barcode = trimStrPtrVal(req.Barcode)
+			existingMP.Description = trimStrPtrVal(req.Description)
+			existingMP.Images = models.StringArr(imgs)
+			existingMP.DefaultPrice = ToPaisa(req.DefaultPrice)
+			existingMP.Currency = currency
+			existingMP.Unit = trimStrPtrVal(req.Unit)
+			existingMP.UnitValue = req.UnitValue
+			if req.DietaryTags != nil {
+				existingMP.DietaryTags = models.StringArr(req.DietaryTags)
+			}
+			if req.Allergens != nil {
+				existingMP.Allergens = models.StringArr(req.Allergens)
+			}
+			existingMP.IsActive = isActive
+			existingMP.UpdatedAt = now
+			if err := tx.Save(&existingMP).Error; err != nil {
+				return err
+			}
+			resultMP = existingMP
+		} else {
+			mp := models.MasterProduct{
+				ID:               uuid.New(),
+				MasterCategoryID: masterCatID,
+				Vertical:         vertical,
+				ServiceSlug:      trimStrPtrVal(req.ServiceSlug),
+				Name:             name,
+				NameBn:           trimStrPtrVal(req.NameBn),
+				Brand:            trimStrPtrVal(req.Brand),
+				SKU:              trimStrPtrVal(req.SKU),
+				Barcode:          trimStrPtrVal(req.Barcode),
+				Description:      trimStrPtrVal(req.Description),
+				Images:           models.StringArr(imgs),
+				DefaultPrice:     ToPaisa(req.DefaultPrice),
+				Currency:         currency,
+				Unit:             trimStrPtrVal(req.Unit),
+				UnitValue:        req.UnitValue,
+				DietaryTags:      models.StringArr(req.DietaryTags),
+				Allergens:        models.StringArr(req.Allergens),
+				IsActive:         isActive,
+				CreatedBy:        createdBy,
+				CreatedAt:        now,
+				UpdatedAt:        now,
+			}
+			if err := tx.Create(&mp).Error; err != nil {
+				return err
+			}
+			resultMP = mp
+		}
+
+		// Check historical order references so we never violate FKs or lose order history
+		var orderRefCount int64
+		_ = tx.Table("order_items").Where("product_id = ?", prod.ID).Count(&orderRefCount).Error
+		var subRefCount int64
+		_ = tx.Table("order_deal_substitutions").Where("proposed_product_id = ? OR customer_selected_product_id = ?", prod.ID, prod.ID).Count(&subRefCount).Error
+		hadOrders = (orderRefCount + subRefCount) > 0
+
+		detachUpdates := map[string]interface{}{
+			"is_available":      false,
+			"deleted_at":        now,
+			"master_product_id": resultMP.ID,
+			"updated_at":        now,
+		}
+		if hadOrders {
+			detachUpdates["status"] = "archived"
+			detachUpdates["archived_at"] = now
+		}
+		if err := tx.Table("products").Where("id = ?", prod.ID).Updates(detachUpdates).Error; err != nil {
+			return err
+		}
+		return nil
+	})
+
+	if txErr != nil {
+		if txErr == gorm.ErrRecordNotFound {
+			response.Error(w, http.StatusNotFound, "Product not found")
+			return
+		}
+		if txErr == gorm.ErrInvalidData {
+			response.Error(w, http.StatusBadRequest, "Product name is required")
+			return
+		}
+		response.Error(w, http.StatusInternalServerError, "Failed to move product to Master Catalog: "+txErr.Error())
+		return
+	}
+
+	response.Success(w, http.StatusOK, "Product moved to Master Catalog", map[string]interface{}{
+		"master_product":      resultMP,
+		"detached_product_id": id,
+		"had_orders":          hadOrders,
+	})
+}
+
 func normalizeMasterImages(list []string, single string) []string {
 	out := make([]string, 0, len(list)+1)
 	seen := map[string]bool{}
