@@ -76,8 +76,32 @@ export interface PushInitStatus {
 
 let nativePushListenerAttached = false;
 
+// Packages registered in android/app/google-services.json with native FirebaseApp initialized.
+// Calling PushNotifications.register() on a package missing from google-services.json throws an
+// uncaught IllegalStateException in Android and immediately crashes the app.
+const NATIVE_FCM_ENABLED_APPS = new Set(['com.kazi.superapp', 'com.kazi.rider']);
+
 async function initNativePush(): Promise<PushInitStatus> {
 	try {
+		try {
+			const { App } = await import('@capacitor/app');
+			const info = await App.getInfo();
+			if (info?.id && !NATIVE_FCM_ENABLED_APPS.has(info.id)) {
+				return {
+					ok: false,
+					permission: 'unsupported',
+					error: `Native push not yet configured for ${info.id}`
+				};
+			}
+		} catch {
+			// If App plugin info is unavailable, avoid crashing native Firebase
+			return {
+				ok: false,
+				permission: 'unsupported',
+				error: 'App info unavailable'
+			};
+		}
+
 		const { PushNotifications } = await import('@capacitor/push-notifications');
 
 		const permResult = await PushNotifications.requestPermissions();
