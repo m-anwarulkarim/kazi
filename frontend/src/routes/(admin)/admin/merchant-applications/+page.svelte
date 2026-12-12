@@ -3,6 +3,7 @@
 	import { goto } from '$app/navigation';
 	import { api, ApiError } from '$lib/api';
 	import { auth } from '$lib/stores/auth.svelte';
+	import { mediaUrl } from '$lib/utils/media-url';
 	import ArchiveAction from '$lib/components/admin/ArchiveAction.svelte';
 	import { i18n, formatNumber, t } from '$lib/i18n/index.svelte.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
@@ -26,6 +27,7 @@
 	let statusFilter = $state('pending_review');
 	let initialFilterApplied = false;
 	let searchQuery = $state('');
+	let failedLogos = $state<Record<string, boolean>>({});
 
 	const pendingCount = $derived(
 		allApps.filter((a) => ['pending', 'documents_uploaded', 'under_review', 'changes_requested'].includes(a.status)).length
@@ -247,9 +249,18 @@
 							>
 								<Table.Cell class="py-3">
 									<div class="flex items-center gap-2.5">
-										<div class="w-8 h-8 rounded-full bg-teal-50 border border-teal-100 flex items-center justify-center text-teal-700 font-bold text-xs shrink-0">
-											{app.business_name ? app.business_name.charAt(0).toUpperCase() : 'M'}
-										</div>
+										{#if app.logo_url && !failedLogos[app.id]}
+											<img
+												src={mediaUrl(app.logo_url)}
+												alt={app.business_name}
+												onerror={() => (failedLogos = { ...failedLogos, [app.id]: true })}
+												class="w-8 h-8 rounded-full object-cover border border-slate-200 shrink-0 bg-white"
+											/>
+										{:else}
+											<div class="w-8 h-8 rounded-full bg-teal-50 border border-teal-100 flex items-center justify-center text-teal-700 font-bold text-xs shrink-0">
+												{app.business_name ? app.business_name.charAt(0).toUpperCase() : 'M'}
+											</div>
+										{/if}
 										<div>
 											<p class="text-xs font-bold text-slate-900 leading-tight">{app.business_name}</p>
 											<p class="text-[11px] text-slate-500 mt-0.5">

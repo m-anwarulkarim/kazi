@@ -86,13 +86,15 @@ func (s *BadgeService) GetAdminCounts(ctx context.Context) (BadgeCounts, error) 
 	).Scan(&r)
 	counts.PendingWithdrawals = r.Count
 
+	r.Count = 0
 	s.db.WithContext(ctx).Raw(
-		`SELECT COUNT(*) AS count FROM driver_onboarding_applications WHERE status IN ('pending','documents_uploaded')`,
+		`SELECT COUNT(*) AS count FROM driver_onboarding_applications WHERE status IN ('pending','documents_uploaded') AND archived_at IS NULL`,
 	).Scan(&r)
 	counts.PendingRiderApps = r.Count
 
+	r.Count = 0
 	s.db.WithContext(ctx).Raw(
-		`SELECT COUNT(*) AS count FROM merchant_onboarding_applications WHERE status IN ('pending','documents_uploaded')`,
+		`SELECT COUNT(*) AS count FROM merchant_onboarding_applications WHERE status IN ('pending','documents_uploaded') AND archived_at IS NULL`,
 	).Scan(&r)
 	counts.PendingMerchantApps = r.Count
 
