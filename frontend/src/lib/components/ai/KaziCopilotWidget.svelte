@@ -243,7 +243,7 @@
 			onclick={() => copilotStore.open()}
 			aria-label="Open Kazi AI"
 			title="Kazi AI"
-			class="fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] right-4 lg:bottom-6 lg:right-6 z-40 h-12 px-4 rounded-full bg-gradient-to-r from-[#5B4DFF] to-indigo-600 hover:from-[#493CE8] hover:to-indigo-700 text-white shadow-lg shadow-[#5B4DFF]/30 flex items-center gap-2 text-xs font-extrabold transition-all active:scale-95 cursor-pointer print:hidden"
+			class="fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] right-4 lg:bottom-6 lg:right-6 z-20 h-12 px-4 rounded-full bg-gradient-to-r from-[#5B4DFF] to-indigo-600 hover:from-[#493CE8] hover:to-indigo-700 text-white shadow-lg shadow-[#5B4DFF]/30 flex items-center gap-2 text-xs font-extrabold transition-all active:scale-95 cursor-pointer print:hidden"
 		>
 			<Sparkles class="w-4 h-4" />
 			<span class="hidden sm:inline">Kazi AI</span>
@@ -258,14 +258,14 @@
 		type="button"
 		aria-label="Close Copilot"
 		onclick={() => copilotStore.close()}
-		class="sm:hidden fixed inset-0 z-[59] bg-slate-950/30 backdrop-blur-[1px] cursor-default print:hidden"
+		class="sm:hidden fixed inset-0 z-[54] bg-slate-950/30 backdrop-blur-[1px] cursor-default print:hidden"
 	></button>
 
 	<aside
 		role="dialog"
 		aria-label={portalLabel}
 		transition:fly={{ y: 18, duration: 180 }}
-		class="fixed z-[60] bg-white dark:bg-slate-950 border border-slate-200/90 dark:border-slate-800 rounded-3xl shadow-[0_20px_60px_-15px_rgba(15,23,42,0.32)] ring-1 ring-slate-900/5 dark:ring-white/10 flex flex-col overflow-hidden transition-all duration-200 print:hidden {expanded
+		class="fixed z-[55] bg-white dark:bg-slate-950 border border-slate-200/90 dark:border-slate-800 rounded-3xl shadow-[0_20px_60px_-15px_rgba(15,23,42,0.32)] ring-1 ring-slate-900/5 dark:ring-white/10 flex flex-col overflow-hidden transition-all duration-200 print:hidden {expanded
 			? 'inset-x-3 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] h-[76vh] sm:inset-auto sm:bottom-6 sm:right-6 sm:w-[460px] sm:h-[660px] sm:max-h-[calc(100vh-3.5rem)]'
 			: 'inset-x-3 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] h-[68vh] sm:inset-auto sm:bottom-6 sm:right-6 sm:w-[380px] sm:h-[540px] sm:max-h-[calc(100vh-4rem)]'}"
 	>

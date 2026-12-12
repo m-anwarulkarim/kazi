@@ -268,7 +268,7 @@
   {@render children()}
 {:else}
   <div
-    class="min-h-screen bg-[#F8F9FD] flex text-slate-800"
+    class="min-h-screen bg-[#F8F9FD] flex text-slate-800 overflow-x-clip"
     data-portal-root="true"
   >
     <!-- Desktop Sidebar -->
@@ -345,7 +345,7 @@
            Categories/Stores/Riders/Orders/Campaigns for the new country
            without each page needing its own country-change listener. -->
       <main
-        style="view-transition-name: portal-main;"
+        style={navigating.to ? "view-transition-name: portal-main;" : undefined}
         class="flex-1 min-w-0 overflow-x-hidden p-4 sm:p-6 lg:p-7 pb-24 lg:pb-7 transition-opacity duration-150 {navigating.to ? 'opacity-65 pointer-events-none' : ''}"
       >
         {#if !isRoutePermitted}

@@ -198,10 +198,28 @@ func (h *Handler) ReviewSummary(w http.ResponseWriter, r *http.Request) {
 		response.Error(w, http.StatusBadRequest, "Invalid JSON")
 		return
 	}
-	mid, err := uuid.Parse(req.MerchantID)
+	rawID := strings.TrimSpace(req.MerchantID)
+	mid, err := uuid.Parse(rawID)
 	if err != nil {
-		response.Error(w, http.StatusBadRequest, "Invalid merchant_id")
-		return
+		if rawID != "" {
+			var resolved uuid.UUID
+			if qErr := h.db.WithContext(r.Context()).Raw(
+				`SELECT id FROM merchants WHERE slug = ? AND deleted_at IS NULL LIMIT 1`,
+				rawID,
+			).Scan(&resolved).Error; qErr == nil && resolved != uuid.Nil {
+				mid = resolved
+			}
+		}
+		if mid == uuid.Nil {
+			response.Success(w, http.StatusOK, "AI review summary", map[string]interface{}{
+				"total_reviews":  0,
+				"average_rating": 0.0,
+				"positive_count": 0,
+				"negative_count": 0,
+				"summary":        "This store has no reviews yet — be the first to leave a review and help others!",
+			})
+			return
+		}
 	}
 	var revs []struct {
 		Rating  float64 `json:"rating"`

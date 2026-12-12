@@ -57,6 +57,7 @@
 	let zones = $state<ZoneOption[]>([]);
 	let countries = $state<CountryOption[]>([]);
 	let globalCategories = $state<GlobalCategoryOption[]>([]);
+	let cuisines = $state<GlobalCategoryOption[]>([]);
 	let serviceCatalog = $state<{ slug: string; label: string }[]>(
 		BUSINESS_TYPES.map((b) => ({ slug: b.value, label: b.label }))
 	);
@@ -144,6 +145,24 @@
 	const activeCurrencySymbol = $derived(
 		storeCountryObj.currency_symbol || country.current.currency_symbol || '৳'
 	);
+	const activeCurrencyCode = $derived(
+		(storeCountryObj as { currency_code?: string }).currency_code ||
+			(country.current as { currency_code?: string; currency?: string }).currency_code ||
+			(country.current as { currency?: string }).currency ||
+			'BDT'
+	);
+	const primaryServiceSlugs = $derived.by(() => {
+		if (!store) return [];
+		if (Array.isArray(store.primary_service_ids) && store.primary_service_ids.length > 0) {
+			return store.primary_service_ids;
+		}
+		return store.business_type ? [store.business_type] : [];
+	});
+	const serviceLabelBySlug = $derived.by(() => {
+		const m = new Map<string, string>();
+		for (const s of serviceCatalog) m.set(s.slug, s.label);
+		return m;
+	});
 	const activeMinorFactor = $derived(storeCountryObj.minor_units_per_major || 100);
 	const activeDistanceUnit = $derived(
 		storeCountryObj.distance_unit === 'miles' || storeCountryObj.distance_unit === 'mi'
@@ -230,12 +249,13 @@
 		if (!storeId) return;
 		loading = true;
 		try {
-			const [storeRes, zonesRes, treeRes, countriesRes, globalCatsRes] = await Promise.allSettled([
+			const [storeRes, zonesRes, treeRes, countriesRes, globalCatsRes, cuisinesRes] = await Promise.allSettled([
 				api.get<AdminStoreItem>(`/admin/stores/${storeId}`),
 				api.get<unknown>('/admin/zones'),
 				api.get<unknown>('/admin/verticals-tree'),
 				api.get<unknown>('/admin/countries'),
-				api.get<unknown>('/admin/catalog/global-categories')
+				api.get<unknown>('/admin/catalog/global-categories'),
+				api.get<unknown>('/admin/cuisines')
 			]);
 
 			if (storeRes.status === 'fulfilled' && storeRes.value.success && storeRes.value.data) {
@@ -286,6 +306,15 @@
 				globalCategories = extractArray<GlobalCategoryOption>(globalCatsRes.value.data, [
 					'categories',
 					'global_categories',
+					'items',
+					'data'
+				]);
+			}
+
+			if (cuisinesRes.status === 'fulfilled' && cuisinesRes.value.success) {
+				cuisines = extractArray<GlobalCategoryOption>(cuisinesRes.value.data, [
+					'cuisines',
+					'categories',
 					'items',
 					'data'
 				]);
@@ -909,19 +938,71 @@
 								await saveStore({ business_name: v }, 'Store name updated');
 							}}
 						/>
-						<InlineEditableField
-							label="Primary Service / Business Type"
-							type="select"
-							value={store.business_type}
-							options={businessTypeOptions}
-							{editMode}
-							disabled={!canEdit}
-							onSave={async (v) => {
-								const svcs = Array.isArray(store?.service_ids) ? [...store.service_ids] : [];
-								if (v && !svcs.includes(v)) svcs.unshift(v);
-								await saveStore({ business_type: v, service_ids: svcs }, 'Business type updated');
-							}}
-						/>
+						<!-- Multi-Primary Services (synced two-way with starred Services Offered) -->
+						<div class="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 px-3 py-2 space-y-1.5">
+							<div class="flex items-center justify-between gap-2">
+								<span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+									Primary Services / Business Types
+								</span>
+								<span class="text-[10px] text-slate-400">
+									{primaryServiceSlugs.length} primary
+								</span>
+							</div>
+							<div class="flex flex-wrap gap-1.5">
+								{#each primaryServiceSlugs as slug (slug)}
+									<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/50 border border-amber-200/80 dark:border-amber-800 text-amber-800 dark:text-amber-200 text-xs font-bold">
+										<Star class="w-3 h-3 fill-amber-400 text-amber-500 shrink-0" />
+										<span>{serviceLabelBySlug.get(slug) || slug}</span>
+										{#if canEdit && primaryServiceSlugs.length > 1}
+											<button
+												type="button"
+												disabled={savingToggle}
+												onclick={() => void togglePrimaryServiceSlug(slug)}
+												title="Remove from primary services"
+												aria-label="Remove {serviceLabelBySlug.get(slug) || slug} from primary"
+												class="ml-0.5 text-amber-600/70 hover:text-amber-900 dark:hover:text-amber-100 cursor-pointer"
+											>
+												<X class="w-3 h-3" />
+											</button>
+										{/if}
+									</span>
+								{/each}
+								{#if canEdit}
+									{@const addablePrimaries = serviceCatalog.filter((s) => !primaryServiceSlugs.includes(s.slug))}
+									{#if addablePrimaries.length > 0}
+										<select
+											aria-label="Add primary service"
+											disabled={savingToggle}
+											value=""
+											onchange={(e) => {
+												const v = (e.currentTarget as HTMLSelectElement).value;
+												(e.currentTarget as HTMLSelectElement).value = '';
+												if (v) void togglePrimaryServiceSlug(v);
+											}}
+											class="h-7 rounded-lg border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 text-[11px] font-semibold text-slate-600 dark:text-slate-300 cursor-pointer focus:outline-none focus:border-[#5B4DFF]"
+										>
+											<option value="">+ Add primary...</option>
+											{#each addablePrimaries as opt (opt.slug)}
+												<option value={opt.slug}>{opt.label}</option>
+											{/each}
+										</select>
+									{/if}
+								{/if}
+							</div>
+						</div>
+						<div class="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 px-3 py-2 flex items-center justify-between gap-2">
+							<div>
+								<span class="block text-[10px] font-bold uppercase tracking-wider text-slate-400">
+									Store Currency
+								</span>
+								<span class="text-xs font-extrabold text-slate-900 dark:text-white font-mono">
+									{activeCurrencyCode} ({activeCurrencySymbol})
+								</span>
+							</div>
+							<Badge variant="outline" class="text-[10px] font-bold border-emerald-200 bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800">
+								{storeCountryObj.code || country.current.code}
+							</Badge>
+						</div>
 						<InlineEditableField
 							label="Owner Name"
 							value={store.owner_name}
@@ -1084,6 +1165,40 @@
 							</p>
 						{/if}
 					</div>
+
+					<!-- Cuisines (Food Stores Only) -->
+					{#if isFoodStore && cuisines.length > 0}
+						{@const selectedCuisineCount = cuisines.filter((c) => (store?.global_category_ids ?? []).includes(c.id)).length}
+						<div class="space-y-2.5 pt-3 border-t border-slate-100 dark:border-slate-800">
+							<div class="flex items-center justify-between gap-2">
+								<h2 class="text-sm font-black text-slate-900 dark:text-white flex items-center gap-1.5">
+									<Tag class="w-3.5 h-3.5 text-emerald-600" />
+									<span>Cuisines</span>
+								</h2>
+								<span class="text-[11px] font-semibold {selectedCuisineCount > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400'}">
+									{selectedCuisineCount} selected
+								</span>
+							</div>
+							<div class="flex flex-wrap gap-2">
+								{#each cuisines as cui (cui.id)}
+									{@const active = (store.global_category_ids ?? []).includes(cui.id)}
+									<button
+										type="button"
+										disabled={!canEdit || savingToggle}
+										onclick={() => void toggleGlobalCategory(cui.id)}
+										class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer disabled:opacity-60 {active
+											? 'bg-emerald-600 text-white border-emerald-600 shadow-xs ring-2 ring-emerald-500/20'
+											: 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-emerald-500/50'}"
+									>
+										{#if active}
+											<Check class="w-3.5 h-3.5 shrink-0" />
+										{/if}
+										<span>{cui.name || cui.name_bn}</span>
+									</button>
+								{/each}
+							</div>
+						</div>
+					{/if}
 				</section>
 
 				<!-- Contact, Address, Landmark & Live Map -->

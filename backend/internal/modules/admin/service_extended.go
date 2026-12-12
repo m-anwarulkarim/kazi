@@ -1336,6 +1336,9 @@ func (s *adminService) ReviewMerchantApplication(ctx context.Context, appID, rev
 	if err := s.repo.ReviewMerchantApplication(ctx, appID, reviewerID, req.Action, req.Reason, req.Force); err != nil {
 		return err
 	}
+	if s.rdb != nil {
+		_ = s.rdb.Del(ctx, "badge:admin:global").Err()
+	}
 	if req.Action == "approve" && s.referral != nil {
 		if userID, err := s.repo.GetMerchantApplicationUserID(ctx, appID); err == nil && userID != uuid.Nil {
 			if err := s.referral.QualifyReferral(ctx, userID, "merchant"); err != nil {

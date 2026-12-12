@@ -166,9 +166,9 @@
 
 <!-- Desktop Top Navbar Header -->
 <header
-  class="hidden lg:flex h-16 bg-white/95 backdrop-blur-md border-b border-slate-200/80 sticky top-0 z-20 items-center justify-between px-6 lg:px-8 shadow-2xs"
+  class="hidden lg:flex h-16 bg-white dark:bg-slate-900 border-b border-slate-200/80 dark:border-slate-800 sticky top-0 z-30 items-center justify-between gap-2 px-4 xl:px-6 min-w-0 shadow-2xs"
 >
-  <div class="flex items-center gap-3">
+  <div class="flex items-center gap-2 xl:gap-3 min-w-0 flex-1">
     <button
       type="button"
       onclick={() => onToggleSidebar?.()}
@@ -187,13 +187,13 @@
 
     <PortalBackButton home="/admin" />
 
-    <h2 class="text-base font-extrabold text-slate-900 tracking-tight">
+    <h2 class="text-sm xl:text-base font-extrabold text-slate-900 dark:text-white tracking-tight truncate min-w-0">
       {currentTitle}
     </h2>
 
     <a
       href="/admin/analytics/ai-insights"
-      class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-50 text-rose-600 border border-rose-200/70 text-xs font-semibold hover:bg-rose-100 transition-colors shadow-2xs"
+      class="hidden xl:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-50 text-rose-600 border border-rose-200/70 text-xs font-semibold hover:bg-rose-100 transition-colors shadow-2xs shrink-0"
     >
       <PlayCircle class="w-3.5 h-3.5 fill-rose-600 text-white" />
       <span>{t("admin_tutorial")}</span>
@@ -201,14 +201,14 @@
 
     <a
       href="/admin/support-tickets"
-      class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#5B4DFF] text-white text-xs font-semibold hover:bg-[#4838F5] transition-colors shadow-sm shadow-[#5B4DFF]/20"
+      class="hidden xl:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#5B4DFF] text-white text-xs font-semibold hover:bg-[#4838F5] transition-colors shadow-sm shadow-[#5B4DFF]/20 shrink-0"
     >
       <Headphones class="w-3.5 h-3.5" />
       <span>{t("admin_support")}</span>
     </a>
   </div>
 
-  <div class="flex items-center gap-2.5">
+  <div class="flex items-center gap-1.5 xl:gap-2.5 shrink-0">
     <PortalSwitcher currentPortal="admin" />
     <PresenceAvatars users={presence.allActiveOthers} showPopover={true} size="sm" />
     <AdminNavbarCallBar {onOpenCallerLookup} />
@@ -219,7 +219,7 @@
     <button
       type="button"
       onclick={() => goto("/admin/orders")}
-      class="w-9 h-9 rounded-xl flex items-center justify-center text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer"
+      class="w-9 h-9 rounded-xl flex items-center justify-center text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
       title={t("search")}
     >
       <Search class="w-4 h-4" />
@@ -227,12 +227,12 @@
 
     <NotificationBell />
 
-    <div class="relative">
+    <div class="relative shrink-0">
       <button
         type="button"
         onclick={() => (profileMenuOpen = !profileMenuOpen)}
         title={auth.user?.full_name || t("admin")}
-        class="flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-xl border border-slate-200/80 bg-slate-50/70 hover:bg-slate-100 transition-colors cursor-pointer"
+        class="flex items-center gap-2 p-1 2xl:pl-1.5 2xl:pr-3 rounded-xl border border-slate-200/80 bg-slate-50/70 hover:bg-slate-100 transition-colors cursor-pointer"
       >
         <div
           class="w-7 h-7 rounded-full overflow-hidden bg-gradient-to-tr from-indigo-500 to-violet-600 flex items-center justify-center text-white font-bold text-[11px] shrink-0"
@@ -243,7 +243,7 @@
             {userInitials}
           {/if}
         </div>
-        <span class="text-xs font-semibold text-slate-700 max-w-[120px] truncate">
+        <span class="hidden 2xl:inline text-xs font-semibold text-slate-700 max-w-[120px] truncate">
           {auth.user?.full_name || (t('admin'))}
         </span>
       </button>

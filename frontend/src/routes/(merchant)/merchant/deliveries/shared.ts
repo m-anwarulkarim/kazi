@@ -194,16 +194,49 @@ export interface OpenOrder {
 }
 
 /** Builds a currency formatter from the server-provided currency (no currency is hardcoded). */
+const CURRENCY_SYMBOLS: Record<string, string> = {
+	BDT: '৳',
+	GBP: '£',
+	USD: '$',
+	EUR: '€',
+	INR: '₹',
+	AED: 'د.إ',
+	SAR: '﷼',
+	CAD: 'C$',
+	AUD: 'A$'
+};
+
+export function currencySymbolFor(currency: string, isBn = false): string {
+	const code = (currency || '').trim().toUpperCase();
+	if (!code) return '';
+	if (CURRENCY_SYMBOLS[code]) return CURRENCY_SYMBOLS[code];
+	try {
+		return (
+			new Intl.NumberFormat(isBn ? 'bn-BD' : 'en-US', {
+				style: 'currency',
+				currency: code,
+				currencyDisplay: 'narrowSymbol'
+			})
+				.formatToParts(0)
+				.find((x) => x.type === 'currency')?.value ?? code
+		);
+	} catch {
+		return code;
+	}
+}
+
 export function makeMoney(currency: string, isBn: boolean): (v: unknown) => string {
+	const code = (currency || '').trim().toUpperCase();
+	const sym = currencySymbolFor(code, isBn);
 	return (v) => {
 		const n = Number(v);
 		const x = Number.isFinite(n) ? n : 0;
-		if (!currency) return x.toFixed(2);
-		try {
-			return new Intl.NumberFormat(isBn ? 'bn-BD' : 'en-US', { style: 'currency', currency, maximumFractionDigits: 2 }).format(x);
-		} catch {
-			return `${x.toFixed(2)} ${currency}`;
-		}
+		const formatted = new Intl.NumberFormat(isBn ? 'bn-BD' : 'en-US', {
+			minimumFractionDigits: 2,
+			maximumFractionDigits: 2
+		}).format(x);
+		if (!sym) return formatted;
+		return `${sym}${formatted}`;
 	};
 }
 

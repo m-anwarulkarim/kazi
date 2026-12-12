@@ -63,6 +63,7 @@
 	// Review action modals
 	let reviewing = $state(false);
 	let reviewDialog = $state<'reject' | 'request_changes' | null>(null);
+	let confirmApproveOpen = $state(false);
 	let reviewReason = $state('');
 
 	// Dynamic lookups from backend
@@ -438,7 +439,7 @@
 							type="button"
 							size="sm"
 							disabled={reviewing}
-							onclick={() => void handleReview('approve')}
+							onclick={() => (confirmApproveOpen = true)}
 							class="h-9 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold gap-1.5 cursor-pointer"
 						>
 							<CheckCircle2 class="w-3.5 h-3.5" />
@@ -919,6 +920,64 @@
 					class="{reviewDialog === 'reject' ? 'bg-rose-600 hover:bg-rose-700' : 'bg-amber-600 hover:bg-amber-700'} text-white"
 				>
 					{reviewing ? 'Submitting...' : 'Confirm'}
+				</Button>
+			</div>
+		</div>
+	</div>
+{/if}
+
+<!-- Confirm Approval Modal -->
+{#if confirmApproveOpen && app}
+	<div class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+		<div class="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-4 shadow-xl">
+			<div class="flex items-center justify-between">
+				<div class="flex items-center gap-2">
+					<div class="w-8 h-8 rounded-xl bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 flex items-center justify-center">
+						<CheckCircle2 class="w-4 h-4" />
+					</div>
+					<h3 class="text-sm font-black text-slate-900 dark:text-white">Confirm Store Approval</h3>
+				</div>
+				<button type="button" onclick={() => (confirmApproveOpen = false)} class="text-slate-400 hover:text-slate-700 cursor-pointer">
+					<X class="w-4 h-4" />
+				</button>
+			</div>
+			<p class="text-xs text-slate-600 dark:text-slate-300">
+				Approving this application will activate the store and grant merchant portal access to the owner.
+			</p>
+			<div class="rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 p-3 space-y-1.5 text-xs">
+				<div class="flex items-center justify-between gap-2">
+					<span class="text-slate-500">Store Name</span>
+					<span class="font-bold text-slate-900 dark:text-white truncate">{app.business_name}</span>
+				</div>
+				<div class="flex items-center justify-between gap-2">
+					<span class="text-slate-500">Owner / Applicant</span>
+					<span class="font-semibold text-slate-800 dark:text-slate-200 truncate">{app.applicant_name || app.applicant_phone || '—'}</span>
+				</div>
+				<div class="flex items-center justify-between gap-2">
+					<span class="text-slate-500">Business Type</span>
+					<span class="font-semibold capitalize text-slate-800 dark:text-slate-200">{app.business_type}</span>
+				</div>
+				<div class="flex items-center justify-between gap-2">
+					<span class="text-slate-500">Country</span>
+					<span class="font-mono font-bold text-slate-800 dark:text-slate-200">{app.country_code || 'BD'}</span>
+				</div>
+			</div>
+			<div class="flex justify-end gap-2">
+				<Button type="button" variant="outline" size="sm" onclick={() => (confirmApproveOpen = false)}>
+					Cancel
+				</Button>
+				<Button
+					type="button"
+					size="sm"
+					disabled={reviewing}
+					onclick={() => {
+						confirmApproveOpen = false;
+						void handleReview('approve');
+					}}
+					class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold gap-1.5 cursor-pointer"
+				>
+					<CheckCircle2 class="w-3.5 h-3.5" />
+					{reviewing ? 'Approving...' : 'Confirm & Approve'}
 				</Button>
 			</div>
 		</div>

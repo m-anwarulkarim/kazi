@@ -12,17 +12,16 @@ function readPublicEnv(key: string): string {
 }
 
 const firebaseConfig = {
-	apiKey: readPublicEnv('PUBLIC_FIREBASE_API_KEY') || 'AIzaSyB3qMnve_Zu-X5_jTo0jleiXZVScDtZSvs',
-	authDomain: readPublicEnv('PUBLIC_FIREBASE_AUTH_DOMAIN') || 'kazi-superapp.firebaseapp.com',
-	projectId: readPublicEnv('PUBLIC_FIREBASE_PROJECT_ID') || 'kazi-superapp',
-	storageBucket: readPublicEnv('PUBLIC_FIREBASE_STORAGE_BUCKET') || 'kazi-superapp.firebasestorage.app',
-	messagingSenderId: readPublicEnv('PUBLIC_FIREBASE_MESSAGING_SENDER_ID') || '156552405997',
-	appId: readPublicEnv('PUBLIC_FIREBASE_APP_ID') || '1:156552405997:web:7e95c27dd19a4aac02bde4'
+	apiKey: readPublicEnv('PUBLIC_FIREBASE_API_KEY'),
+	authDomain: readPublicEnv('PUBLIC_FIREBASE_AUTH_DOMAIN'),
+	projectId: readPublicEnv('PUBLIC_FIREBASE_PROJECT_ID'),
+	storageBucket: readPublicEnv('PUBLIC_FIREBASE_STORAGE_BUCKET'),
+	messagingSenderId: readPublicEnv('PUBLIC_FIREBASE_MESSAGING_SENDER_ID'),
+	appId: readPublicEnv('PUBLIC_FIREBASE_APP_ID')
 };
 
-const vapidKey =
-	readPublicEnv('PUBLIC_FIREBASE_VAPID_KEY') ||
-	'BGD6GHJGQFsWketGHh0176Iy5AZyHxXRrpDBaCzKMA1JrWPE9fsBWXazwlarbem2LJ_SCQQM2sVpS2jo8Vxs3SQ';
+const vapidKey = readPublicEnv('PUBLIC_FIREBASE_VAPID_KEY');
+const FCM_DISABLED_KEY = 'kazi_fcm_disabled';
 
 let app: FirebaseApp | null = null;
 let messaging: Messaging | null = null;
@@ -30,7 +29,10 @@ let foregroundListenerAttached = false;
 let activeToken: string | null = null;
 
 function ensureFirebaseApp(): Messaging | null {
-	if (!firebaseConfig.apiKey || !firebaseConfig.projectId || !vapidKey) {
+	if (typeof sessionStorage !== 'undefined' && sessionStorage.getItem(FCM_DISABLED_KEY) === '1') {
+		return null;
+	}
+	if (!firebaseConfig.apiKey || !firebaseConfig.projectId || !firebaseConfig.appId || !vapidKey) {
 		return null;
 	}
 	try {
@@ -239,7 +241,6 @@ async function initWebPush(): Promise<PushInitStatus> {
 
 	const msg = ensureFirebaseApp();
 	if (!msg) {
-		console.warn('[push] Firebase web push config missing — skipping push registration');
 		return { ok: false, permission, error: 'Firebase config missing' };
 	}
 
@@ -271,8 +272,17 @@ async function initWebPush(): Promise<PushInitStatus> {
 			serviceWorkerRegistration: registration
 		});
 	} catch (tokErr: any) {
+		const errMsg = String(tokErr?.message || tokErr || '');
+		if (
+			typeof sessionStorage !== 'undefined' &&
+			(errMsg.includes('API_KEY_INVALID') || errMsg.includes('API key not valid') || errMsg.includes('400'))
+		) {
+			try {
+				sessionStorage.setItem(FCM_DISABLED_KEY, '1');
+			} catch {}
+		}
 		console.warn('[push] getToken failed', tokErr);
-		return { ok: false, permission, error: `FCM Token: ${tokErr?.message || tokErr}` };
+		return { ok: false, permission, error: `FCM Token: ${errMsg}` };
 	}
 
 	if (!token) {

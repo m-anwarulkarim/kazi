@@ -82,6 +82,7 @@
   import ResultDialog from "./_components/ResultDialog.svelte";
   import RequestCard from "./_components/RequestCard.svelte";
   import {
+    currencySymbolFor,
     isActive,
     km,
     makeMoney,
@@ -228,18 +229,7 @@
   const minWeight = $derived(cfg?.min_weight_kg ?? 0);
   const maxWeight = $derived(cfg?.max_weight_kg ?? 0);
   const currency = $derived(cfg?.currency ?? "");
-  const currencySymbol = $derived.by(() => {
-    if (!currency) return "";
-    try {
-      return (
-        new Intl.NumberFormat(i18n.isBangla ? "bn-BD" : "en-US", { style: "currency", currency })
-          .formatToParts(0)
-          .find((x) => x.type === "currency")?.value ?? currency
-      );
-    } catch {
-      return currency;
-    }
-  });
+  const currencySymbol = $derived(currencySymbolFor(currency, i18n.isBangla));
   const money = $derived(makeMoney(currency, i18n.isBangla));
   const categoryLabel = (key: string) => {
     const c = categories.find((x) => x.key === key);

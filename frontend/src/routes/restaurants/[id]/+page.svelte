@@ -648,12 +648,14 @@
   }
 
   async function loadAIReviewSummary() {
+    const targetId = restaurant?.id || restId;
+    if (!targetId) return;
     try {
       const res = await api.post<{
         summary: string;
         total_reviews: number;
         positive_count: number;
-      }>("/ai/review-summary", { merchant_id: restId });
+      }>("/ai/review-summary", { merchant_id: targetId });
       if (res.success && res.data) aiReviewSummary = res.data;
     } catch {
       // non-blocking
@@ -695,8 +697,9 @@
   }
 
   onMount(() => {
-    loadMenu();
-    loadAIReviewSummary();
+    void loadMenu().finally(() => {
+      void loadAIReviewSummary();
+    });
     tryStartQrSession();
   });
 </script>

@@ -381,8 +381,32 @@
   let activeHeaderMeta = $derived.by(() => {
     const p = page.url.pathname;
     const term = merchantStore.terminology;
+    if (p.startsWith("/merchant/menu/master-catalog")) {
+      return { title: "Master Catalog", subtitle: "Browse & add pre-built products to your store" };
+    }
+    if (p.startsWith("/merchant/menu/categories")) {
+      return { title: term.categoriesTitle, subtitle: "Organize your store sections and categories" };
+    }
     if (p.startsWith("/merchant/menu") || p.startsWith("/merchant/inventory")) {
       return { title: term.catalogTitle, subtitle: term.catalogSubtitle };
+    }
+    if (p.startsWith("/merchant/deliveries")) {
+      return { title: "Deliveries & Dispatch", subtitle: "Request couriers & track active store deliveries" };
+    }
+    if (p.startsWith("/merchant/reels")) {
+      return { title: "Reels & Live", subtitle: "Short product videos & live shopping streams" };
+    }
+    if (p.startsWith("/merchant/reviews")) {
+      return { title: "Customer Reviews", subtitle: "Ratings, feedback & AI sentiment insights" };
+    }
+    if (p.startsWith("/merchant/staff")) {
+      return { title: "Team & Staff", subtitle: "Manage store staff roles & permissions" };
+    }
+    if (p.startsWith("/merchant/floor-plan") || p.startsWith("/merchant/floor-live")) {
+      return { title: "Floor Plan & Tables", subtitle: "Dine-in tables, QR menus & live occupancy" };
+    }
+    if (p.startsWith("/merchant/global-shipping")) {
+      return { title: "Global Shipping", subtitle: "Cross-border delivery destinations & rules" };
     }
     if (p.startsWith("/merchant/settings")) {
       return { title: "Store Settings", subtitle: "Manage store profile, hours, services & policies" };
@@ -458,7 +482,7 @@
 </script>
 
 <svelte:head>
-  <title>{merchantStore.terminology.portalTitle} | {t("app_name")}</title>
+  <title>{activeHeaderMeta.title} | {merchantName || t("app_name")}</title>
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 </svelte:head>
 
@@ -878,9 +902,9 @@
 
       <!-- Desktop Top Sticky Navigation Bar -->
       <header
-        class="hidden lg:flex h-16 bg-white/95 backdrop-blur-md border-b border-slate-200/80 sticky top-0 z-20 px-6 lg:px-8 items-center justify-between shadow-2xs"
+        class="hidden lg:flex h-16 bg-white dark:bg-slate-900 border-b border-slate-200/80 dark:border-slate-800 sticky top-0 z-30 px-4 xl:px-6 items-center justify-between gap-2 min-w-0 shadow-2xs"
       >
-        <div class="flex items-center gap-3">
+        <div class="flex items-center gap-2.5 min-w-0 flex-1">
           <button
             type="button"
             onclick={toggleSidebar}
@@ -897,15 +921,15 @@
             {/if}
           </button>
           <PortalBackButton home="/merchant" />
-          <div>
-            <div class="flex items-center gap-2">
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center gap-2 min-w-0">
               <h1
-                class="text-base font-extrabold text-slate-900 tracking-tight"
+                class="text-sm xl:text-base font-extrabold text-slate-900 dark:text-white tracking-tight truncate"
               >
                 {activeHeaderMeta.title}
               </h1>
               <Badge
-                class="bg-emerald-50 text-emerald-700 border-emerald-200 text-[10px] font-bold px-2 py-0.5"
+                class="bg-emerald-50 text-emerald-700 border-emerald-200 text-[10px] font-bold px-2 py-0.5 shrink-0"
               >
                 <span
                   class="w-1.5 h-1.5 rounded-full bg-emerald-500 mr-1 animate-pulse"
@@ -913,14 +937,14 @@
                 {t("active")}
               </Badge>
             </div>
-            <p class="text-[11px] text-slate-500">
+            <p class="hidden xl:block text-[11px] text-slate-500 truncate">
               {activeHeaderMeta.subtitle}
             </p>
           </div>
         </div>
 
         <!-- Right Action Controls -->
-        <div class="flex items-center gap-2.5">
+        <div class="flex items-center gap-1.5 xl:gap-2.5 shrink-0">
           <PresenceAvatars users={presence.allActiveOthers} showPopover={true} size="sm" />
           <div class="relative">
             <button
@@ -930,7 +954,7 @@
               aria-expanded={pauseMenuOpen}
               title={pauseCountdown ? `Orders paused until ${pauseCountdown.untilFormatted}` : t("rush_hour_mode")}
               aria-label={t("rush_hour_mode")}
-              class="group/rush flex items-center gap-2.5 px-3 py-1.5 rounded-xl border transition-all cursor-pointer select-none active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed {isPaused
+              class="group/rush flex items-center gap-2 px-2 xl:px-3 py-1.5 rounded-xl border transition-all cursor-pointer select-none active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed {isPaused
                 ? 'bg-rose-500/10 dark:bg-rose-500/15 border-rose-500/30 text-rose-900 dark:text-rose-200 shadow-xs'
                 : isBusy
                   ? 'bg-amber-500/10 dark:bg-amber-500/15 border-amber-500/30 text-amber-900 dark:text-amber-200 shadow-xs shadow-amber-500/10'
@@ -951,7 +975,7 @@
                   <Flame class="w-3.5 h-3.5 {isBusy ? 'animate-pulse' : ''}" />
                 {/if}
               </div>
-              <div class="flex flex-col text-left">
+              <div class="hidden xl:flex flex-col text-left">
                 <span class="text-[11px] font-bold leading-tight">
                   {#if isPaused}
                     Paused • {pauseCountdown?.remLabel}
@@ -1037,8 +1061,8 @@
 
           <a
             href="/profile"
-            title={t("profile")}
-            class="flex items-center gap-2.5 pl-1 pr-2 py-1 rounded-full hover:bg-slate-100 transition-colors cursor-pointer"
+            title={merchantName || t("profile")}
+            class="flex items-center gap-2 p-1 2xl:pl-1 2xl:pr-2 rounded-full hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
           >
             <Avatar class="w-8 h-8 border border-violet-100 shadow-xs">
               <AvatarFallback
@@ -1047,8 +1071,8 @@
                 {merchantInitials}
               </AvatarFallback>
             </Avatar>
-            <div class="flex flex-col text-left">
-              <span class="text-xs font-bold text-slate-900 leading-none"
+            <div class="hidden 2xl:flex flex-col text-left">
+              <span class="text-xs font-bold text-slate-900 dark:text-white leading-none max-w-[120px] truncate"
                 >{merchantName || merchantStore.terminology.portalTitle}</span
               >
               <span class="text-[10px] text-emerald-600 font-semibold mt-0.5"
@@ -1061,7 +1085,7 @@
 
       <!-- Main Page Canvas -->
       <main
-        style="view-transition-name: portal-main;"
+        style={navigating.to ? "view-transition-name: portal-main;" : undefined}
         class="flex-1 p-4 sm:p-6 lg:p-7 max-w-7xl w-full mx-auto space-y-6 pb-24 lg:pb-7 transition-opacity duration-150 {navigating.to ? 'opacity-65 pointer-events-none' : ''}"
       >
         {#if soundAlerts && sound.blocked}
