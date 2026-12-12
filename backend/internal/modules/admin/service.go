@@ -784,20 +784,20 @@ func (s *adminService) ensureMasterProductForAdminProduct(ctx context.Context, i
 	}
 
 	modJSON := models.JSON("[]")
-	if req != nil && len(req.ModifierGroups) > 0 {
-		if b, err := json.Marshal(req.ModifierGroups); err == nil {
+	if req != nil && req.ModifierGroups != nil && len(*req.ModifierGroups) > 0 {
+		if b, err := json.Marshal(*req.ModifierGroups); err == nil {
 			modJSON = models.JSON(b)
 		}
 	}
 	addonJSON := models.JSON("[]")
-	if req != nil && len(req.Addons) > 0 {
-		if b, err := json.Marshal(req.Addons); err == nil {
+	if req != nil && req.Addons != nil && len(*req.Addons) > 0 {
+		if b, err := json.Marshal(*req.Addons); err == nil {
 			addonJSON = models.JSON(b)
 		}
 	}
 	skuJSON := models.JSON("[]")
-	if req != nil && len(req.SKUVariants) > 0 {
-		if b, err := json.Marshal(req.SKUVariants); err == nil {
+	if req != nil && req.SKUVariants != nil && len(*req.SKUVariants) > 0 {
+		if b, err := json.Marshal(*req.SKUVariants); err == nil {
 			skuJSON = models.JSON(b)
 		}
 	}
