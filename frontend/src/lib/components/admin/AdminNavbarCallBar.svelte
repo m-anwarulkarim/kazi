@@ -173,23 +173,25 @@
 	</div>
 {:else}
 	<!-- Compact Phone Lookup + Call Center Shortcuts when idle -->
-	<div class="hidden sm:inline-flex items-center gap-1.5">
+	<div class="hidden sm:inline-flex items-center gap-1.5 shrink-0">
 		<button
 			type="button"
 			onclick={() => openCallerLookup('', '')}
 			title={t('ui_lookup_customer_merchant_by_phone')}
-			class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 hover:border-emerald-400 text-slate-600 dark:text-slate-300 hover:text-emerald-600 dark:hover:text-[#00EB79] text-xs font-bold transition-colors cursor-pointer"
+			aria-label={t('ui_phone_lookup')}
+			class="inline-flex items-center justify-center gap-1.5 w-9 h-9 2xl:w-auto 2xl:px-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 hover:border-emerald-400 text-slate-600 dark:text-slate-300 hover:text-emerald-600 dark:hover:text-[#00EB79] text-xs font-bold transition-colors cursor-pointer shrink-0"
 		>
-			<UserSearch class="w-3.5 h-3.5" />
-			<span class="hidden xl:inline">{t('ui_phone_lookup')}</span>
+			<UserSearch class="w-4 h-4 2xl:w-3.5 2xl:h-3.5 shrink-0" />
+			<span class="hidden 2xl:inline whitespace-nowrap">{t('ui_phone_lookup')}</span>
 		</button>
 		<a
 			href="/admin/call-center"
 			title={t('ui_live_call_center')}
-			class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 hover:border-emerald-400 text-slate-600 dark:text-slate-300 hover:text-emerald-600 dark:hover:text-[#00EB79] text-xs font-bold transition-colors"
+			aria-label={t('ui_call_center')}
+			class="inline-flex items-center justify-center gap-1.5 w-9 h-9 2xl:w-auto 2xl:px-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 hover:border-emerald-400 text-slate-600 dark:text-slate-300 hover:text-emerald-600 dark:hover:text-[#00EB79] text-xs font-bold transition-colors shrink-0"
 		>
-			<Headphones class="w-3.5 h-3.5" />
-			<span class="hidden lg:inline">{t('ui_call_center')}</span>
+			<Headphones class="w-4 h-4 2xl:w-3.5 2xl:h-3.5 shrink-0" />
+			<span class="hidden 2xl:inline whitespace-nowrap">{t('ui_call_center')}</span>
 		</a>
 	</div>
 {/if}

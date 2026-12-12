@@ -171,7 +171,7 @@
 <header
   class="hidden lg:flex h-16 bg-white dark:bg-slate-900 border-b border-slate-200/80 dark:border-slate-800 sticky top-0 z-30 items-center justify-between gap-2 px-4 xl:px-6 min-w-0 shadow-2xs"
 >
-  <div class="flex items-center gap-2 xl:gap-3 min-w-0 flex-1">
+  <div class="flex items-center gap-2 xl:gap-2.5 min-w-0 flex-1 overflow-hidden">
     <button
       type="button"
       onclick={() => onToggleSidebar?.()}
@@ -196,22 +196,26 @@
 
     <a
       href="/admin/analytics/ai-insights"
-      class="hidden xl:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-50 text-rose-600 border border-rose-200/70 text-xs font-semibold hover:bg-rose-100 transition-colors shadow-2xs shrink-0"
+      title={t("admin_tutorial")}
+      aria-label={t("admin_tutorial")}
+      class="inline-flex items-center justify-center gap-1.5 w-9 h-9 2xl:w-auto 2xl:h-8 2xl:px-3 rounded-xl 2xl:rounded-full bg-rose-50 text-rose-600 border border-rose-200/70 text-xs font-semibold hover:bg-rose-100 transition-colors shadow-2xs shrink-0"
     >
-      <PlayCircle class="w-3.5 h-3.5 fill-rose-600 text-white" />
-      <span>{t("admin_tutorial")}</span>
+      <PlayCircle class="w-4 h-4 2xl:w-3.5 2xl:h-3.5 fill-rose-600 text-white shrink-0" />
+      <span class="hidden 2xl:inline whitespace-nowrap">{t("admin_tutorial")}</span>
     </a>
 
     <a
       href="/admin/support-tickets"
-      class="hidden xl:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#5B4DFF] text-white text-xs font-semibold hover:bg-[#4838F5] transition-colors shadow-sm shadow-[#5B4DFF]/20 shrink-0"
+      title={t("admin_support")}
+      aria-label={t("admin_support")}
+      class="inline-flex items-center justify-center gap-1.5 w-9 h-9 2xl:w-auto 2xl:h-8 2xl:px-3 rounded-xl 2xl:rounded-full bg-[#5B4DFF] text-white text-xs font-semibold hover:bg-[#4838F5] transition-colors shadow-sm shadow-[#5B4DFF]/20 shrink-0"
     >
-      <Headphones class="w-3.5 h-3.5" />
-      <span>{t("admin_support")}</span>
+      <Headphones class="w-4 h-4 2xl:w-3.5 2xl:h-3.5 shrink-0" />
+      <span class="hidden 2xl:inline whitespace-nowrap">{t("admin_support")}</span>
     </a>
   </div>
 
-  <div class="flex items-center gap-1.5 xl:gap-2.5 shrink-0">
+  <div class="flex items-center gap-1.5 2xl:gap-2 shrink-0">
     <PortalSwitcher currentPortal="admin" />
     <PresenceAvatars users={presence.allActiveOthers} showPopover={true} size="sm" />
     <AdminNavbarCallBar {onOpenCallerLookup} />
