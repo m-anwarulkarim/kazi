@@ -79,7 +79,7 @@ let nativePushListenerAttached = false;
 // Packages registered in android/app/google-services.json with native FirebaseApp initialized.
 // Calling PushNotifications.register() on a package missing from google-services.json throws an
 // uncaught IllegalStateException in Android and immediately crashes the app.
-const NATIVE_FCM_ENABLED_APPS = new Set(['com.kazi.superapp', 'com.kazi.rider', 'com.kazi.merchant']);
+const NATIVE_FCM_ENABLED_APPS = new Set(['com.kazi.superapp', 'com.kazi.rider', 'com.kazi.merchant', 'com.kazi.admin']);
 
 async function initNativePush(): Promise<PushInitStatus> {
 	try {

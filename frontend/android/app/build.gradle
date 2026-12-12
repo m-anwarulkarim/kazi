@@ -1,8 +1,10 @@
 apply plugin: 'com.android.application'
 
 def riderApp = project.hasProperty('riderApp')
-def kaziAppId = riderApp ? "com.kazi.rider" : "com.kazi.superapp"
-def kaziAppName = riderApp ? "KAZI Rider" : "KAZI SuperApp"
+def merchantApp = project.hasProperty('merchantApp')
+def adminApp = project.hasProperty('adminApp')
+def kaziAppId = riderApp ? "com.kazi.rider" : (merchantApp ? "com.kazi.merchant" : (adminApp ? "com.kazi.admin" : "com.kazi.superapp"))
+def kaziAppName = riderApp ? "KAZI Rider" : (merchantApp ? "KAZI Merchant" : (adminApp ? "KAZI Admin" : "KAZI SuperApp"))
 
 android {
     namespace = "com.kazi.superapp"

@@ -1,14 +1,35 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
-const isRider = process.env.KAZI_APP === 'rider';
+const appMode = process.env.KAZI_APP;
+const isRider = appMode === 'rider';
+const isMerchant = appMode === 'merchant';
+const isAdmin = appMode === 'admin';
 const BASE_URL = 'https://kaziai.tech';
 
 const config: CapacitorConfig = {
-  appId: isRider ? 'com.kazi.rider' : 'com.kazi.superapp',
-  appName: isRider ? 'KAZI Rider' : 'KAZI SuperApp',
+  appId: isRider
+    ? 'com.kazi.rider'
+    : isMerchant
+      ? 'com.kazi.merchant'
+      : isAdmin
+        ? 'com.kazi.admin'
+        : 'com.kazi.superapp',
+  appName: isRider
+    ? 'KAZI Rider'
+    : isMerchant
+      ? 'KAZI Merchant'
+      : isAdmin
+        ? 'KAZI Admin'
+        : 'KAZI SuperApp',
   webDir: 'build/client',
   server: {
-    url: isRider ? `${BASE_URL}/rider` : BASE_URL,
+    url: isRider
+      ? `${BASE_URL}/rider`
+      : isMerchant
+        ? `${BASE_URL}/merchant`
+        : isAdmin
+          ? `${BASE_URL}/admin`
+          : BASE_URL,
     cleartext: false,
     androidScheme: 'https'
   },
