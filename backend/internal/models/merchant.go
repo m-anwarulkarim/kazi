@@ -231,7 +231,12 @@ type Product struct {
 	IsGlobalShippable  bool    `gorm:"default:false" json:"is_global_shippable"`
 	ShippingWeightGram *int    `json:"shipping_weight_gram,omitempty"`
 	ShippingCategory   *string `gorm:"size:30" json:"shipping_category,omitempty"` // frozen, dry, ambient, fragile
-	ShelfLifeDays      *int    `json:"shelf_life_days,omitempty"`
+	ShelfLifeDays        *int    `json:"shelf_life_days,omitempty"`
+	RequiresPrescription bool    `gorm:"column:requires_prescription;not null;default:false" json:"requires_prescription"`
+	GenericName          *string `gorm:"size:200;column:generic_name" json:"generic_name,omitempty"`
+	DosageStrength       *string `gorm:"size:80;column:dosage_strength" json:"dosage_strength,omitempty"`
+	StorageType          *string `gorm:"size:24;column:storage_type" json:"storage_type,omitempty"`
+	WarrantyText         *string `gorm:"size:160;column:warranty_text" json:"warranty_text,omitempty"`
 	// Optional: where the product was made or grown, as an ISO 3166-1 alpha-2 code (BD, GB, US ...).
 	CountryOfOrigin *string        `gorm:"size:2;column:country_of_origin" json:"country_of_origin,omitempty"`
 	GlobalPrice     *int64         `json:"global_price,omitempty"`
@@ -273,8 +278,16 @@ type MasterProduct struct {
 	Brand            *string    `gorm:"size:120" json:"brand,omitempty"`
 	SKU              *string    `gorm:"size:100;column:sku" json:"sku,omitempty"`
 	Barcode          *string    `gorm:"size:64" json:"barcode,omitempty"`
-	Description      *string    `gorm:"type:text" json:"description,omitempty"`
-	Images           StringArr  `gorm:"type:varchar(500)[]" json:"images,omitempty"`
+	Description          *string    `gorm:"type:text" json:"description,omitempty"`
+	AIDescription        *string    `gorm:"type:text;column:ai_description" json:"ai_description,omitempty"`
+	SpiceLevel           *string    `gorm:"size:20;column:spice_level" json:"spice_level,omitempty"`
+	ShelfLifeDays        *int       `gorm:"column:shelf_life_days" json:"shelf_life_days,omitempty"`
+	RequiresPrescription bool       `gorm:"column:requires_prescription;not null;default:false" json:"requires_prescription"`
+	GenericName          *string    `gorm:"size:200;column:generic_name" json:"generic_name,omitempty"`
+	DosageStrength       *string    `gorm:"size:80;column:dosage_strength" json:"dosage_strength,omitempty"`
+	StorageType          *string    `gorm:"size:24;column:storage_type" json:"storage_type,omitempty"`
+	WarrantyText         *string    `gorm:"size:160;column:warranty_text" json:"warranty_text,omitempty"`
+	Images               StringArr  `gorm:"type:varchar(500)[]" json:"images,omitempty"`
 	DefaultPrice     int64      `gorm:"not null;default:0;column:default_price" json:"default_price"`
 	Currency         string     `gorm:"size:8;not null;default:'BDT'" json:"currency"`
 	Unit             *string    `gorm:"size:32" json:"unit,omitempty"`

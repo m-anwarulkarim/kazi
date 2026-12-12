@@ -169,6 +169,14 @@
 	let shippingWeightGram = $state<number>(0);
 	let shelfLifeDays = $state<number>(0);
 
+	// Vertical-Specific Fields (Pharmacy / Grocery / Electronics & Retail)
+	let requiresPrescription = $state(false);
+	let genericName = $state('');
+	let dosageStrength = $state('');
+	let storageType = $state('');
+	let warrantyText = $state('');
+	let generatingImage = $state(false);
+
 	// Modifiers, SKU Variants & Add-ons
 	let modifierGroups = $state<ModifierGroup[]>([]);
 	let skuVariants = $state<SkuVariantRow[]>([]);
@@ -442,6 +450,14 @@
 					nameBn = mp.name_bn || '';
 					masterVertical = (mp.vertical || 'food').toLowerCase();
 					description = mp.description || '';
+					aiDescription = mp.ai_description || '';
+					spiceLevel = mp.spice_level || 'none';
+					shelfLifeDays = mp.shelf_life_days ?? 0;
+					requiresPrescription = Boolean(mp.requires_prescription);
+					genericName = mp.generic_name || '';
+					dosageStrength = mp.dosage_strength || '';
+					storageType = mp.storage_type || '';
+					warrantyText = mp.warranty_text || '';
 					brand = mp.brand || '';
 					sku = mp.sku || '';
 					barcode = mp.barcode || '';
@@ -518,6 +534,12 @@
 				shippingCategory = p.shipping_category || 'ambient';
 				countryOfOrigin = (p.country_of_origin || country.code || 'BD').toUpperCase();
 				shippingWeightGram = p.shipping_weight_gram ?? 0;
+				shelfLifeDays = p.shelf_life_days ?? 0;
+				requiresPrescription = Boolean(p.requires_prescription);
+				genericName = p.generic_name || '';
+				dosageStrength = p.dosage_strength || '';
+				storageType = p.storage_type || '';
+				warrantyText = p.warranty_text || '';
 				shelfLifeDays = p.shelf_life_days ?? 0;
 
 				const rawModGroups = Array.isArray(p.modifier_groups) ? p.modifier_groups : [];
@@ -627,6 +649,14 @@
 					name: name.trim(),
 					name_bn: nameBn.trim() || undefined,
 					description: description.trim() || undefined,
+					ai_description: aiDescription.trim() || undefined,
+					spice_level: showFoodFields && spiceLevel && spiceLevel !== 'none' ? spiceLevel : undefined,
+					shelf_life_days: Number(shelfLifeDays) > 0 ? Number(shelfLifeDays) : null,
+					requires_prescription: Boolean(requiresPrescription),
+					generic_name: genericName.trim() || undefined,
+					dosage_strength: dosageStrength.trim() || undefined,
+					storage_type: storageType.trim() || undefined,
+					warranty_text: warrantyText.trim() || undefined,
 					images: imageUrls,
 					image_url: imageUrls[0] || '',
 					default_price: Math.max(0, Number(basePrice) || 0),
@@ -724,6 +754,11 @@
 				country_of_origin: countryOfOrigin.trim().toUpperCase().slice(0, 2),
 				shipping_weight_gram: Number(shippingWeightGram) || 0,
 				shelf_life_days: Number(shelfLifeDays) || 0,
+				requires_prescription: Boolean(requiresPrescription),
+				generic_name: genericName.trim() || undefined,
+				dosage_strength: dosageStrength.trim() || undefined,
+				storage_type: storageType.trim() || undefined,
+				warranty_text: warrantyText.trim() || undefined,
 				modifier_groups: modifierGroups
 					.filter((g) => g.name.trim())
 					.map((g) => ({
@@ -861,6 +896,37 @@
 			toast.error(msg);
 		} finally {
 			saving = false;
+		}
+	}
+
+	async function handleGenerateAIImage() {
+		if (generatingImage) return;
+		if (!name.trim()) {
+			fieldErrors = { ...fieldErrors, name: 'Enter a product name first to generate an AI studio photo.' };
+			toast.error('Enter a product name first to generate an AI image.');
+			void scrollToFirstError(fieldErrors);
+			return;
+		}
+		generatingImage = true;
+		try {
+			const res = await api.post<{ url?: string; model_used?: string }>('/admin/ai/generate-product-image', {
+				name: name.trim(),
+				vertical: activeVerticalSlug || masterVertical || 'food',
+				description: description.trim(),
+				brand: brand.trim()
+			});
+			if (res.success && res.data?.url) {
+				if (!imageUrls.includes(res.data.url)) {
+					imageUrls = [...imageUrls, res.data.url];
+				}
+				toast.success('AI studio product image generated');
+			} else {
+				toast.error(sanitizeErrorMessage(res.error || res.message, 'Could not generate image right now.'));
+			}
+		} catch (err: any) {
+			toast.error(sanitizeErrorMessage(err?.message, 'AI image generation failed. Please try again.'));
+		} finally {
+			generatingImage = false;
 		}
 	}
 
@@ -1029,7 +1095,7 @@
 							/>
 						</div>
 
-						{#if !isMasterMode}
+						{#if showFoodFields}
 							<div class="rounded-xl border border-emerald-200/70 bg-emerald-50/40 p-3 dark:border-emerald-900/60 dark:bg-emerald-950/20 space-y-2">
 								<div class="flex items-center justify-between gap-2">
 									<label class="text-xs font-bold text-emerald-900 dark:text-emerald-300" for="p-ai-desc">
@@ -1081,7 +1147,23 @@
 							<ImagePlus class="h-4 w-4 text-[#5B4DFF]" />
 							{`Image Gallery (${imageUrls.length})`}
 						</CardTitle>
-						<div>
+						<div class="flex items-center gap-2">
+							<Button
+								type="button"
+								size="sm"
+								variant="outline"
+								disabled={generatingImage}
+								onclick={handleGenerateAIImage}
+								class="border-violet-200 bg-violet-50/80 text-violet-700 hover:bg-violet-100 hover:text-violet-800 cursor-pointer"
+							>
+								{#if generatingImage}
+									<Loader2 class="mr-1.5 h-3.5 w-3.5 animate-spin" />
+									Generating...
+								{:else}
+									<Sparkles class="mr-1.5 h-3.5 w-3.5" />
+									AI Generate Image
+								{/if}
+							</Button>
 							<input
 								bind:this={fileInput}
 								type="file"
@@ -1487,6 +1569,76 @@
 								</div>
 							</CardContent>
 						{/if}
+					</Card>
+				{/if}
+
+				<!-- Vertical-Specific Attributes (Pharmacy / Grocery / Electronics & Retail) -->
+				{#if activeVerticalSlug === 'pharmacy' || activeVerticalSlug === 'grocery_mart' || activeVerticalSlug === 'electronics' || activeVerticalSlug === 'retail'}
+					<Card class="border-slate-200/80 dark:border-slate-800">
+						<CardHeader class="pb-3">
+							<CardTitle class="flex items-center gap-2 text-sm font-bold">
+								<SlidersHorizontal class="h-4 w-4 text-[#5B4DFF]" />
+								{#if activeVerticalSlug === 'pharmacy'}
+									Pharmacy &amp; Dosage Details
+								{:else if activeVerticalSlug === 'grocery_mart'}
+									Storage &amp; Shelf Life
+								{:else}
+									Warranty &amp; Spec Details
+								{/if}
+							</CardTitle>
+						</CardHeader>
+						<CardContent class="space-y-3">
+							{#if activeVerticalSlug === 'pharmacy'}
+								<div class="flex items-center justify-between rounded-xl border border-rose-200/70 bg-rose-50/40 px-3 py-2.5">
+									<div>
+										<div class="text-xs font-bold text-slate-900">Requires Prescription (Rx)</div>
+										<div class="text-[11px] text-slate-500">Customers must upload a valid prescription at checkout</div>
+									</div>
+									<Switch bind:checked={requiresPrescription} />
+								</div>
+								<div>
+									<label class="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300" for="p-generic">
+										Generic Name
+									</label>
+									<Input id="p-generic" bind:value={genericName} placeholder="e.g. Paracetamol, Omeprazole" class="h-9 text-xs" />
+								</div>
+								<div>
+									<label class="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300" for="p-dosage">
+										Dosage / Strength
+									</label>
+									<Input id="p-dosage" bind:value={dosageStrength} placeholder="e.g. 500mg, 20mg, 100ml" class="h-9 text-xs" />
+								</div>
+							{:else if activeVerticalSlug === 'grocery_mart'}
+								<div>
+									<label class="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300" for="p-storage">
+										Storage Type
+									</label>
+									<select
+										id="p-storage"
+										bind:value={storageType}
+										class="h-9 w-full rounded-md border border-slate-200 bg-white px-2.5 text-xs dark:border-slate-700 dark:bg-slate-900"
+									>
+										<option value="">Not specified</option>
+										<option value="ambient">Ambient (Room Temp)</option>
+										<option value="chilled">Chilled (Refrigerated)</option>
+										<option value="frozen">Frozen</option>
+									</select>
+								</div>
+								<div>
+									<label class="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300" for="p-shelf-days">
+										Shelf Life (Days)
+									</label>
+									<Input id="p-shelf-days" type="number" min="0" bind:value={shelfLifeDays} placeholder="e.g. 7, 30, 180" class="h-9 text-xs" />
+								</div>
+							{:else}
+								<div>
+									<label class="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300" for="p-warranty">
+										Warranty Information
+									</label>
+									<Input id="p-warranty" bind:value={warrantyText} placeholder="e.g. 1 Year Official Warranty" class="h-9 text-xs" />
+								</div>
+							{/if}
+						</CardContent>
 					</Card>
 				{/if}
 

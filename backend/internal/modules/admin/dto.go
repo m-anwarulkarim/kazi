@@ -334,7 +334,12 @@ type ProductFormInput struct {
 	IsGlobalShippable  *bool                `json:"is_global_shippable"`
 	ShippingWeightGram *int                 `json:"shipping_weight_gram"`
 	ShippingCategory   string               `json:"shipping_category"`
-	ShelfLifeDays      *int                 `json:"shelf_life_days"`
+	ShelfLifeDays        *int                 `json:"shelf_life_days"`
+	RequiresPrescription *bool                `json:"requires_prescription"`
+	GenericName          string               `json:"generic_name"`
+	DosageStrength       string               `json:"dosage_strength"`
+	StorageType          string               `json:"storage_type"`
+	WarrantyText         string               `json:"warranty_text"`
 	CountryOfOrigin    string               `json:"country_of_origin"`
 	GlobalPrice        *float64             `json:"global_price"`
 	GlobalCurrency     string               `json:"global_currency"`

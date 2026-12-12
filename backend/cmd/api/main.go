@@ -592,8 +592,14 @@ func main() {
 
 		api.Route("/ai", func(r chi.Router) {
 			r.Use(optionalAuthMiddleware)
+			aiHandler.SetStorage(s3Client)
 			aiHandler.RegisterRoutes(r, authMiddleware)
 			platformHandler.RegisterAIRoutes(r, authMiddleware)
+		})
+
+		api.Group(func(r chi.Router) {
+			r.Use(authMiddleware)
+			r.With(middleware.RequireAdminPermission(db, rdb, "catalog.create")).Post("/admin/ai/generate-product-image", aiHandler.AdminGenerateProductImage)
 		})
 
 		api.Route("/home", func(r chi.Router) {

@@ -396,3 +396,67 @@ func (g *GeminiProvider) AnalyzeImage(ctx context.Context, imageBytes []byte, mi
 	}
 	return resp.Text(), nil
 }
+
+// GenerateProductImage generates a studio product photo from a text prompt using Gemini native image
+// generation first, falling back to Imagen 3 when available.
+func (g *GeminiProvider) GenerateProductImage(ctx context.Context, prompt string) ([]byte, string, error) {
+	if !g.IsAvailable() {
+		return nil, "", errors.New("gemini provider is not available")
+	}
+	prompt = strings.TrimSpace(prompt)
+	if prompt == "" {
+		return nil, "", errors.New("image prompt is required")
+	}
+
+	// 1. Primary: Gemini native image generation (fast, works with standard Gemini API keys)
+	imageModels := []string{"gemini-2.5-flash-image", "gemini-2.0-flash-exp-image-generation"}
+	var lastErr error
+	for _, mdl := range imageModels {
+		resp, err := g.client.Models.GenerateContent(
+			ctx,
+			mdl,
+			[]*genai.Content{genai.NewContentFromText(prompt, genai.RoleUser)},
+			&genai.GenerateContentConfig{
+				ResponseModalities: []string{"IMAGE", "TEXT"},
+			},
+		)
+		if err != nil {
+			lastErr = err
+			continue
+		}
+		if resp != nil {
+			for _, cand := range resp.Candidates {
+				if cand == nil || cand.Content == nil {
+					continue
+				}
+				for _, part := range cand.Content.Parts {
+					if part != nil && part.InlineData != nil && len(part.InlineData.Data) > 0 {
+						return part.InlineData.Data, mdl, nil
+					}
+				}
+			}
+		}
+	}
+
+	// 2. Fallback: Imagen 3 GenerateImages
+	imgResp, err := g.client.Models.GenerateImages(
+		ctx,
+		"imagen-3.0-generate-002",
+		prompt,
+		&genai.GenerateImagesConfig{
+			NumberOfImages: 1,
+			OutputMIMEType: "image/jpeg",
+			AspectRatio:    "1:1",
+		},
+	)
+	if err == nil && imgResp != nil && len(imgResp.GeneratedImages) > 0 && imgResp.GeneratedImages[0].Image != nil && len(imgResp.GeneratedImages[0].Image.ImageBytes) > 0 {
+		return imgResp.GeneratedImages[0].Image.ImageBytes, "imagen-3.0-generate-002", nil
+	}
+	if err != nil {
+		lastErr = err
+	}
+	if lastErr != nil {
+		return nil, "", fmt.Errorf("product image generation failed: %w", lastErr)
+	}
+	return nil, "", errors.New("product image generation returned no image data")
+}

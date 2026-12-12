@@ -625,6 +625,21 @@ func (s *adminService) CreateProduct(ctx context.Context, req *ProductFormInput)
 	if req.ShelfLifeDays != nil && *req.ShelfLifeDays > 0 {
 		item.ShelfLifeDays = req.ShelfLifeDays
 	}
+	if req.RequiresPrescription != nil {
+		item.RequiresPrescription = *req.RequiresPrescription
+	}
+	if gn := strings.TrimSpace(req.GenericName); gn != "" {
+		item.GenericName = &gn
+	}
+	if ds := strings.TrimSpace(req.DosageStrength); ds != "" {
+		item.DosageStrength = &ds
+	}
+	if st := strings.ToLower(strings.TrimSpace(req.StorageType)); st != "" {
+		item.StorageType = &st
+	}
+	if wt := strings.TrimSpace(req.WarrantyText); wt != "" {
+		item.WarrantyText = &wt
+	}
 	if req.CountryOfOrigin != "" {
 		co := strings.ToUpper(strings.TrimSpace(req.CountryOfOrigin))
 		if len(co) == 2 {
@@ -824,6 +839,29 @@ func (s *adminService) UpdateProduct(ctx context.Context, id uuid.UUID, req *Pro
 		} else {
 			item.ShelfLifeDays = nil
 		}
+	}
+	if req.RequiresPrescription != nil {
+		item.RequiresPrescription = *req.RequiresPrescription
+	}
+	if gn := strings.TrimSpace(req.GenericName); gn != "" {
+		item.GenericName = &gn
+	} else {
+		item.GenericName = nil
+	}
+	if ds := strings.TrimSpace(req.DosageStrength); ds != "" {
+		item.DosageStrength = &ds
+	} else {
+		item.DosageStrength = nil
+	}
+	if st := strings.ToLower(strings.TrimSpace(req.StorageType)); st != "" {
+		item.StorageType = &st
+	} else {
+		item.StorageType = nil
+	}
+	if wt := strings.TrimSpace(req.WarrantyText); wt != "" {
+		item.WarrantyText = &wt
+	} else {
+		item.WarrantyText = nil
 	}
 	if trimmed := strings.ToUpper(strings.TrimSpace(req.CountryOfOrigin)); len(trimmed) == 2 {
 		item.CountryOfOrigin = &trimmed

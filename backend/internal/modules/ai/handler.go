@@ -15,14 +15,20 @@ import (
 	aicore "github.com/kazi/delivery-platform/internal/ai"
 	"github.com/kazi/delivery-platform/internal/middleware"
 	"github.com/kazi/delivery-platform/internal/shared/response"
+	"github.com/kazi/delivery-platform/internal/storage"
 )
 
 type AIHandler struct {
 	service *AIService
+	s3      *storage.S3Client
 }
 
 func NewAIHandler(service *AIService) *AIHandler {
 	return &AIHandler{service: service}
+}
+
+func (h *AIHandler) SetStorage(s3 *storage.S3Client) {
+	h.s3 = s3
 }
 
 func (h *AIHandler) rateLimitMiddleware(next http.Handler) http.Handler {

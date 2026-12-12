@@ -25,8 +25,16 @@ type MasterProductInput struct {
 	Brand            string     `json:"brand"`
 	SKU              string     `json:"sku"`
 	Barcode          string     `json:"barcode"`
-	Description      string     `json:"description"`
-	Images           []string   `json:"images"`
+	Description          string     `json:"description"`
+	AIDescription        string     `json:"ai_description"`
+	SpiceLevel           string     `json:"spice_level"`
+	ShelfLifeDays        *int       `json:"shelf_life_days"`
+	RequiresPrescription *bool      `json:"requires_prescription"`
+	GenericName          string     `json:"generic_name"`
+	DosageStrength       string     `json:"dosage_strength"`
+	StorageType          string     `json:"storage_type"`
+	WarrantyText         string     `json:"warranty_text"`
+	Images               []string   `json:"images"`
 	ImageURL         string     `json:"image_url"`
 	DefaultPrice     float64    `json:"default_price"` // major currency units
 	Currency         string     `json:"currency"`
@@ -159,8 +167,16 @@ func (h *AdminHandler) CreateMasterProduct(w http.ResponseWriter, r *http.Reques
 		Brand:            trimStrPtrVal(req.Brand),
 		SKU:              trimStrPtrVal(req.SKU),
 		Barcode:          trimStrPtrVal(req.Barcode),
-		Description:      trimStrPtrVal(req.Description),
-		Images:           models.StringArr(imgs),
+		Description:          trimStrPtrVal(req.Description),
+		AIDescription:        trimStrPtrVal(req.AIDescription),
+		SpiceLevel:           trimStrPtrVal(req.SpiceLevel),
+		ShelfLifeDays:        req.ShelfLifeDays,
+		RequiresPrescription: req.RequiresPrescription != nil && *req.RequiresPrescription,
+		GenericName:          trimStrPtrVal(req.GenericName),
+		DosageStrength:       trimStrPtrVal(req.DosageStrength),
+		StorageType:          trimStrPtrVal(strings.ToLower(req.StorageType)),
+		WarrantyText:         trimStrPtrVal(req.WarrantyText),
+		Images:               models.StringArr(imgs),
 		DefaultPrice:     ToPaisa(req.DefaultPrice),
 		Currency:         currency,
 		Unit:             trimStrPtrVal(req.Unit),
@@ -211,6 +227,16 @@ func (h *AdminHandler) UpdateMasterProduct(w http.ResponseWriter, r *http.Reques
 	mp.SKU = trimStrPtrVal(req.SKU)
 	mp.Barcode = trimStrPtrVal(req.Barcode)
 	mp.Description = trimStrPtrVal(req.Description)
+	mp.AIDescription = trimStrPtrVal(req.AIDescription)
+	mp.SpiceLevel = trimStrPtrVal(req.SpiceLevel)
+	mp.ShelfLifeDays = req.ShelfLifeDays
+	if req.RequiresPrescription != nil {
+		mp.RequiresPrescription = *req.RequiresPrescription
+	}
+	mp.GenericName = trimStrPtrVal(req.GenericName)
+	mp.DosageStrength = trimStrPtrVal(req.DosageStrength)
+	mp.StorageType = trimStrPtrVal(strings.ToLower(req.StorageType))
+	mp.WarrantyText = trimStrPtrVal(req.WarrantyText)
 	mp.DefaultPrice = ToPaisa(req.DefaultPrice)
 	if cc := strings.ToUpper(strings.TrimSpace(req.Currency)); cc != "" {
 		mp.Currency = cc
@@ -256,6 +282,130 @@ func (h *AdminHandler) DeleteMasterProduct(w http.ResponseWriter, r *http.Reques
 	response.Success(w, http.StatusOK, "Master product deleted", map[string]interface{}{"id": id})
 }
 
+func assignMasterProductTx(
+	tx *gorm.DB,
+	mp *models.MasterProduct,
+	merchantIDs []uuid.UUID,
+	overridePrice *float64,
+	initialStock int,
+) (assigned int, skipped int, err error) {
+	pricePaisa := mp.DefaultPrice
+	if overridePrice != nil && *overridePrice > 0 {
+		pricePaisa = ToPaisa(*overridePrice)
+	}
+	now := time.Now().UTC()
+
+	for _, mid := range merchantIDs {
+		if mid == uuid.Nil {
+			continue
+		}
+		var existingCount int64
+		if qErr := tx.Table("products").
+			Where("merchant_id = ? AND master_product_id = ? AND deleted_at IS NULL", mid, mp.ID).
+			Count(&existingCount).Error; qErr != nil {
+			return assigned, skipped, qErr
+		}
+		if existingCount > 0 {
+			skipped++
+			continue
+		}
+
+		// Resolve or auto-create matching store product_category from master_category_id
+		var storeCatID *uuid.UUID
+		if mp.MasterCategoryID != nil && *mp.MasterCategoryID != uuid.Nil {
+			var cid uuid.UUID
+			if qErr := tx.Table("product_categories").
+				Select("id").
+				Where("merchant_id = ? AND master_category_id = ?", mid, *mp.MasterCategoryID).
+				Scan(&cid).Error; qErr != nil {
+				return assigned, skipped, qErr
+			}
+			if cid != uuid.Nil {
+				storeCatID = &cid
+			} else {
+				var mc models.MerchantCategory
+				if qErr := tx.Limit(1).Find(&mc, "id = ?", *mp.MasterCategoryID).Error; qErr != nil {
+					return assigned, skipped, qErr
+				}
+				if mc.ID != uuid.Nil {
+					slugVal := mc.Slug + "-" + mid.String()[:6]
+					newCat := models.ProductCategory{
+						ID:               uuid.New(),
+						MerchantID:       mid,
+						MasterCategoryID: &mc.ID,
+						Name:             mc.Name,
+						NameBn:           mc.NameBn,
+						Slug:             &slugVal,
+						IsActive:         true,
+					}
+					if cErr := tx.Create(&newCat).Error; cErr != nil {
+						return assigned, skipped, cErr
+					}
+					storeCatID = &newCat.ID
+				}
+			}
+		}
+
+		var targetMerchant models.Merchant
+		targetCurrency := mp.Currency
+		if qErr := tx.Select("id", "country_id", "currency").Limit(1).Find(&targetMerchant, "id = ?", mid).Error; qErr != nil {
+			return assigned, skipped, qErr
+		}
+		if targetMerchant.ID != uuid.Nil {
+			if c := strings.TrimSpace(targetMerchant.ResolveCurrency(tx)); c != "" {
+				targetCurrency = strings.ToUpper(c)
+			}
+		}
+
+		stockCopy := initialStock
+		prod := models.Product{
+			ID:                   uuid.New(),
+			MerchantID:           mid,
+			CategoryID:           storeCatID,
+			MasterProductID:      &mp.ID,
+			Name:                 mp.Name,
+			NameBn:               mp.NameBn,
+			Brand:                mp.Brand,
+			SKU:                  mp.SKU,
+			Barcode:              mp.Barcode,
+			Description:          mp.Description,
+			AIDescription:        mp.AIDescription,
+			SpiceLevel:           mp.SpiceLevel,
+			ShelfLifeDays:        mp.ShelfLifeDays,
+			RequiresPrescription: mp.RequiresPrescription,
+			GenericName:          mp.GenericName,
+			DosageStrength:       mp.DosageStrength,
+			StorageType:          mp.StorageType,
+			WarrantyText:         mp.WarrantyText,
+			ImageURLs:            mp.Images,
+			Price:                pricePaisa,
+			Currency:             targetCurrency,
+			Unit:                 mp.Unit,
+			UnitValue:            mp.UnitValue,
+			StockQuantity:        &stockCopy,
+			TrackStock:           true,
+			IsAvailable:          true,
+			DietaryTags:          mp.DietaryTags,
+			Allergens:            mp.Allergens,
+			Status:               "active",
+			CreatedAt:            now,
+			UpdatedAt:            now,
+		}
+		if cErr := tx.Create(&prod).Error; cErr != nil {
+			return assigned, skipped, cErr
+		}
+		if storeCatID != nil {
+			if lErr := tx.Exec(`
+				INSERT INTO product_category_links (product_id, category_id, is_primary)
+				VALUES (?, ?, true) ON CONFLICT DO NOTHING`, prod.ID, *storeCatID).Error; lErr != nil {
+				return assigned, skipped, lErr
+			}
+		}
+		assigned++
+	}
+	return assigned, skipped, nil
+}
+
 func (h *AdminHandler) AssignMasterProductToStores(w http.ResponseWriter, r *http.Request) {
 	id, err := uuid.Parse(chi.URLParam(r, "id"))
 	if err != nil {
@@ -283,108 +433,16 @@ func (h *AdminHandler) AssignMasterProductToStores(w http.ResponseWriter, r *htt
 		return
 	}
 
-	pricePaisa := mp.DefaultPrice
-	if req.OverridePrice != nil && *req.OverridePrice > 0 {
-		pricePaisa = ToPaisa(*req.OverridePrice)
-	}
 	initialStock := 50
 	if req.InitialStock != nil && *req.InitialStock >= 0 {
 		initialStock = *req.InitialStock
 	}
 
-	assigned := 0
-	skipped := 0
-	now := time.Now().UTC()
-
+	var assigned, skipped int
 	err = db.Transaction(func(tx *gorm.DB) error {
-		for _, mid := range req.MerchantIDs {
-			if mid == uuid.Nil {
-				continue
-			}
-			// Idempotency: skip if store already has this master product
-			var existingCount int64
-			_ = tx.Table("products").
-				Where("merchant_id = ? AND master_product_id = ? AND deleted_at IS NULL", mid, mp.ID).
-				Count(&existingCount).Error
-			if existingCount > 0 {
-				skipped++
-				continue
-			}
-
-			// Resolve or auto-create matching store product_category from master_category_id
-			var storeCatID *uuid.UUID
-			if mp.MasterCategoryID != nil && *mp.MasterCategoryID != uuid.Nil {
-				var cid uuid.UUID
-				if err := tx.Table("product_categories").
-					Select("id").
-					Where("merchant_id = ? AND master_category_id = ?", mid, *mp.MasterCategoryID).
-					Scan(&cid).Error; err == nil && cid != uuid.Nil {
-					storeCatID = &cid
-				} else {
-					var mc models.MerchantCategory
-					if err := tx.First(&mc, "id = ?", *mp.MasterCategoryID).Error; err == nil {
-						slugVal := mc.Slug + "-" + mid.String()[:6]
-						newCat := models.ProductCategory{
-							ID:               uuid.New(),
-							MerchantID:       mid,
-							MasterCategoryID: &mc.ID,
-							Name:             mc.Name,
-							NameBn:           mc.NameBn,
-							Slug:             &slugVal,
-							IsActive:         true,
-						}
-						if cerr := tx.Create(&newCat).Error; cerr == nil {
-							storeCatID = &newCat.ID
-						}
-					}
-				}
-			}
-
-			var targetMerchant models.Merchant
-			targetCurrency := mp.Currency
-			if err := tx.Select("id", "country_id", "currency").First(&targetMerchant, "id = ?", mid).Error; err == nil {
-				if c := strings.TrimSpace(targetMerchant.ResolveCurrency(tx)); c != "" {
-					targetCurrency = strings.ToUpper(c)
-				}
-			}
-
-			stockCopy := initialStock
-			prod := models.Product{
-				ID:              uuid.New(),
-				MerchantID:      mid,
-				CategoryID:      storeCatID,
-				MasterProductID: &mp.ID,
-				Name:            mp.Name,
-				NameBn:          mp.NameBn,
-				Brand:           mp.Brand,
-				SKU:             mp.SKU,
-				Barcode:         mp.Barcode,
-				Description:     mp.Description,
-				ImageURLs:       mp.Images,
-				Price:           pricePaisa,
-				Currency:        targetCurrency,
-				Unit:            mp.Unit,
-				UnitValue:       mp.UnitValue,
-				StockQuantity:   &stockCopy,
-				TrackStock:      true,
-				IsAvailable:     true,
-				DietaryTags:     mp.DietaryTags,
-				Allergens:       mp.Allergens,
-				Status:          "active",
-				CreatedAt:       now,
-				UpdatedAt:       now,
-			}
-			if err := tx.Create(&prod).Error; err != nil {
-				return err
-			}
-			if storeCatID != nil {
-				_ = tx.Exec(`
-					INSERT INTO product_category_links (product_id, category_id, is_primary)
-					VALUES (?, ?, true) ON CONFLICT DO NOTHING`, prod.ID, *storeCatID).Error
-			}
-			assigned++
-		}
-		return nil
+		var txErr error
+		assigned, skipped, txErr = assignMasterProductTx(tx, &mp, req.MerchantIDs, req.OverridePrice, initialStock)
+		return txErr
 	})
 	if err != nil {
 		response.Error(w, http.StatusInternalServerError, friendlyMasterCatalogErr("assign", err, "Could not assign Master Product to the selected stores. Please try again."))
@@ -395,6 +453,83 @@ func (h *AdminHandler) AssignMasterProductToStores(w http.ResponseWriter, r *htt
 		"master_product_id": mp.ID,
 		"assigned_count":    assigned,
 		"skipped_count":     skipped,
+	})
+}
+
+func (h *AdminHandler) BulkAssignMasterProductsToStores(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		MasterProductIDs []uuid.UUID `json:"master_product_ids"`
+		MerchantIDs      []uuid.UUID `json:"merchant_ids"`
+		InitialStock     *int        `json:"initial_stock"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid JSON payload")
+		return
+	}
+	if len(req.MasterProductIDs) == 0 {
+		response.Error(w, http.StatusBadRequest, "Select at least one Master Product.")
+		return
+	}
+	if len(req.MerchantIDs) == 0 {
+		response.Error(w, http.StatusBadRequest, "Select at least one Store.")
+		return
+	}
+
+	initialStock := 20
+	if req.InitialStock != nil && *req.InitialStock >= 0 {
+		initialStock = *req.InitialStock
+	}
+
+	db := h.service.GetDB().WithContext(r.Context())
+	var masterProducts []models.MasterProduct
+	if err := db.Where("id IN ?", req.MasterProductIDs).Find(&masterProducts).Error; err != nil {
+		response.Error(w, http.StatusInternalServerError, friendlyMasterCatalogErr("bulk-assign-load", err, "Could not load selected Master Products."))
+		return
+	}
+	if len(masterProducts) == 0 {
+		response.Error(w, http.StatusNotFound, "No matching Master Products found.")
+		return
+	}
+
+	totalAssigned := 0
+	totalSkipped := 0
+	type perProductSummary struct {
+		MasterProductID uuid.UUID `json:"master_product_id"`
+		Name            string    `json:"name"`
+		Assigned        int       `json:"assigned"`
+		Skipped         int       `json:"skipped"`
+	}
+	perProduct := make([]perProductSummary, 0, len(masterProducts))
+
+	err := db.Transaction(func(tx *gorm.DB) error {
+		for i := range masterProducts {
+			mp := &masterProducts[i]
+			a, s, txErr := assignMasterProductTx(tx, mp, req.MerchantIDs, nil, initialStock)
+			if txErr != nil {
+				return txErr
+			}
+			totalAssigned += a
+			totalSkipped += s
+			perProduct = append(perProduct, perProductSummary{
+				MasterProductID: mp.ID,
+				Name:            mp.Name,
+				Assigned:        a,
+				Skipped:         s,
+			})
+		}
+		return nil
+	})
+	if err != nil {
+		response.Error(w, http.StatusInternalServerError, friendlyMasterCatalogErr("bulk-assign", err, "Could not bulk-assign Master Products to the selected stores."))
+		return
+	}
+
+	response.Success(w, http.StatusOK, "Master products bulk-assigned to stores", map[string]interface{}{
+		"assigned_count": totalAssigned,
+		"skipped_count":  totalSkipped,
+		"product_count":  len(masterProducts),
+		"store_count":    len(req.MerchantIDs),
+		"per_product":    perProduct,
 	})
 }
 
@@ -517,6 +652,18 @@ func (h *AdminHandler) MoveProductToMasterCatalog(w http.ResponseWriter, r *http
 			existingMP.SKU = trimStrPtrVal(req.SKU)
 			existingMP.Barcode = trimStrPtrVal(req.Barcode)
 			existingMP.Description = trimStrPtrVal(req.Description)
+			existingMP.AIDescription = trimStrPtrVal(req.AIDescription)
+			existingMP.SpiceLevel = trimStrPtrVal(req.SpiceLevel)
+			existingMP.ShelfLifeDays = req.ShelfLifeDays
+			if req.RequiresPrescription != nil {
+				existingMP.RequiresPrescription = *req.RequiresPrescription
+			} else {
+				existingMP.RequiresPrescription = prod.RequiresPrescription
+			}
+			existingMP.GenericName = trimStrPtrVal(req.GenericName)
+			existingMP.DosageStrength = trimStrPtrVal(req.DosageStrength)
+			existingMP.StorageType = trimStrPtrVal(strings.ToLower(req.StorageType))
+			existingMP.WarrantyText = trimStrPtrVal(req.WarrantyText)
 			existingMP.Images = models.StringArr(imgs)
 			existingMP.DefaultPrice = ToPaisa(req.DefaultPrice)
 			existingMP.Currency = currency
@@ -545,8 +692,16 @@ func (h *AdminHandler) MoveProductToMasterCatalog(w http.ResponseWriter, r *http
 				Brand:            trimStrPtrVal(req.Brand),
 				SKU:              trimStrPtrVal(req.SKU),
 				Barcode:          trimStrPtrVal(req.Barcode),
-				Description:      trimStrPtrVal(req.Description),
-				Images:           models.StringArr(imgs),
+				Description:          trimStrPtrVal(req.Description),
+				AIDescription:        trimStrPtrVal(req.AIDescription),
+				SpiceLevel:           trimStrPtrVal(req.SpiceLevel),
+				ShelfLifeDays:        req.ShelfLifeDays,
+				RequiresPrescription: (req.RequiresPrescription != nil && *req.RequiresPrescription) || prod.RequiresPrescription,
+				GenericName:          trimStrPtrVal(req.GenericName),
+				DosageStrength:       trimStrPtrVal(req.DosageStrength),
+				StorageType:          trimStrPtrVal(strings.ToLower(req.StorageType)),
+				WarrantyText:         trimStrPtrVal(req.WarrantyText),
+				Images:               models.StringArr(imgs),
 				DefaultPrice:     ToPaisa(req.DefaultPrice),
 				Currency:         currency,
 				Unit:             trimStrPtrVal(req.Unit),

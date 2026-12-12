@@ -70,6 +70,10 @@
 	let stores = $state<StoreSummary[]>([]);
 	let storesLoaded = $state(false);
 
+	// Bulk selection state
+	let selectedMasterIds = $state<string[]>([]);
+	let bulkAssignMode = $state(false);
+
 	// Assign to Stores modal state
 	let showAssignModal = $state(false);
 	let assignTarget = $state<MasterProduct | null>(null);
@@ -105,12 +109,46 @@
 		return slugs.some((sl) => mapStoreSlugToVertical(sl) === tv);
 	}
 
+	const selectedMasterVerticals = $derived.by(() => {
+		const set = new Set<string>();
+		for (const id of selectedMasterIds) {
+			const it = items.find((x) => x.id === id);
+			if (it?.vertical) set.add(mapStoreSlugToVertical(it.vertical));
+		}
+		return Array.from(set);
+	});
+
+	const allVisibleSelected = $derived(
+		items.length > 0 && items.every((it) => selectedMasterIds.includes(it.id))
+	);
+
+	function toggleMasterSelect(id: string) {
+		if (selectedMasterIds.includes(id)) {
+			selectedMasterIds = selectedMasterIds.filter((x) => x !== id);
+		} else {
+			selectedMasterIds = [...selectedMasterIds, id];
+		}
+	}
+
+	function toggleSelectAllMaster() {
+		if (allVisibleSelected) {
+			selectedMasterIds = [];
+		} else {
+			selectedMasterIds = items.map((it) => it.id);
+		}
+	}
+
 	const filteredStores = $derived.by(() => {
 		const q = assignSearch.trim().toLowerCase();
-		const targetVertical = assignTarget?.vertical || '';
+		const targetVerticals = bulkAssignMode
+			? selectedMasterVerticals
+			: assignTarget?.vertical
+				? [mapStoreSlugToVertical(assignTarget.vertical)]
+				: [];
 		return stores.filter((s) => {
-			if (assignMatchingVerticalOnly && targetVertical && !storeMatchesMasterVertical(s, targetVertical)) {
-				return false;
+			if (assignMatchingVerticalOnly && targetVerticals.length > 0) {
+				const matchesAny = targetVerticals.some((tv) => storeMatchesMasterVertical(s, tv));
+				if (!matchesAny) return false;
 			}
 			if (!q) return true;
 			return (
@@ -173,11 +211,25 @@
 	}
 
 	async function openAssignModal(item: MasterProduct) {
+		bulkAssignMode = false;
 		assignTarget = item;
 		assignSearch = '';
 		assignMatchingVerticalOnly = true;
 		selectedMerchantIds = [];
 		assignOverridePrice = item.default_price ? (item.default_price / 100).toFixed(2) : '';
+		assignInitialStock = '20';
+		showAssignModal = true;
+		await ensureStoresLoaded();
+	}
+
+	async function openBulkAssignModal() {
+		if (selectedMasterIds.length === 0) return;
+		bulkAssignMode = true;
+		assignTarget = null;
+		assignSearch = '';
+		assignMatchingVerticalOnly = selectedMasterVerticals.length === 1;
+		selectedMerchantIds = [];
+		assignOverridePrice = '';
 		assignInitialStock = '20';
 		showAssignModal = true;
 		await ensureStoresLoaded();
@@ -202,29 +254,47 @@
 	}
 
 	async function submitAssignToStores() {
-		if (!assignTarget || selectedMerchantIds.length === 0) {
+		if (selectedMerchantIds.length === 0) {
 			toast.error('Select at least one store');
 			return;
 		}
+		if (!bulkAssignMode && !assignTarget) return;
 		assigning = true;
 		try {
-			const overridePriceNum = assignOverridePrice.trim() ? Number.parseFloat(assignOverridePrice) : null;
 			const stockNum = Number.parseInt(assignInitialStock, 10);
-			const res = await api.post<{ assigned_count: number; skipped_count: number }>(
-				`/admin/catalog/master-products/${assignTarget.id}/assign`,
-				{
-					merchant_ids: selectedMerchantIds,
-					override_price: overridePriceNum !== null && !Number.isNaN(overridePriceNum) ? overridePriceNum : undefined,
-					initial_stock: !Number.isNaN(stockNum) ? stockNum : 20
-				}
-			);
-			const assigned = res.data?.assigned_count ?? 0;
-			const skipped = res.data?.skipped_count ?? 0;
-			toast.success(`Assigned to ${assigned} store(s)${skipped > 0 ? ` (${skipped} already had it)` : ''}`);
+			if (bulkAssignMode) {
+				const res = await api.post<{ assigned_count: number; skipped_count: number; product_count: number }>(
+					'/admin/catalog/master-products/bulk-assign',
+					{
+						master_product_ids: selectedMasterIds,
+						merchant_ids: selectedMerchantIds,
+						initial_stock: !Number.isNaN(stockNum) ? stockNum : 20
+					}
+				);
+				const assigned = res.data?.assigned_count ?? 0;
+				const skipped = res.data?.skipped_count ?? 0;
+				toast.success(
+					`Bulk assigned ${assigned} store product(s)${skipped > 0 ? ` (${skipped} already existed)` : ''}`
+				);
+				selectedMasterIds = [];
+			} else if (assignTarget) {
+				const overridePriceNum = assignOverridePrice.trim() ? Number.parseFloat(assignOverridePrice) : null;
+				const res = await api.post<{ assigned_count: number; skipped_count: number }>(
+					`/admin/catalog/master-products/${assignTarget.id}/assign`,
+					{
+						merchant_ids: selectedMerchantIds,
+						override_price: overridePriceNum !== null && !Number.isNaN(overridePriceNum) ? overridePriceNum : undefined,
+						initial_stock: !Number.isNaN(stockNum) ? stockNum : 20
+					}
+				);
+				const assigned = res.data?.assigned_count ?? 0;
+				const skipped = res.data?.skipped_count ?? 0;
+				toast.success(`Assigned to ${assigned} store(s)${skipped > 0 ? ` (${skipped} already had it)` : ''}`);
+			}
 			showAssignModal = false;
 			await loadMasterProducts();
 		} catch (err: unknown) {
-			toast.error((err as Error)?.message || 'Failed to assign master product');
+			toast.error((err as Error)?.message || 'Failed to assign master product(s)');
 		} finally {
 			assigning = false;
 		}
@@ -305,10 +375,47 @@
 			<p class="mt-1 text-xs text-slate-500">Create a global product template once, then assign it to stores or let merchants adopt it.</p>
 		</div>
 	{:else}
+		{#if canEdit && selectedMasterIds.length > 0}
+			<div class="sticky top-16 z-20 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/95 px-4 py-3 shadow-sm backdrop-blur-xs">
+				<div class="flex items-center gap-2 text-xs font-bold text-emerald-900">
+					<Check class="h-4 w-4 text-emerald-600" />
+					<span>{selectedMasterIds.length} master product{selectedMasterIds.length === 1 ? '' : 's'} selected</span>
+				</div>
+				<div class="flex items-center gap-2">
+					<button
+						type="button"
+						onclick={() => (selectedMasterIds = [])}
+						class="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
+					>
+						Clear
+					</button>
+					<button
+						type="button"
+						onclick={openBulkAssignModal}
+						class="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-emerald-700 cursor-pointer"
+					>
+						<Store class="h-3.5 w-3.5" />
+						Bulk Assign to Store(s)
+					</button>
+				</div>
+			</div>
+		{/if}
+
 		<div class="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
 			<table class="min-w-full divide-y divide-slate-200 text-sm">
 				<thead class="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
 					<tr>
+						{#if canEdit}
+							<th class="w-10 px-4 py-3">
+								<input
+									type="checkbox"
+									checked={allVisibleSelected}
+									onchange={toggleSelectAllMaster}
+									aria-label="Select all master products"
+									class="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
+								/>
+							</th>
+						{/if}
 						<th class="px-4 py-3">Product</th>
 						<th class="px-4 py-3">Vertical &amp; Category</th>
 						<th class="px-4 py-3">SKU / Barcode</th>
@@ -319,7 +426,18 @@
 				</thead>
 				<tbody class="divide-y divide-slate-100">
 					{#each items as item (item.id)}
-						<tr class="hover:bg-slate-50/70">
+						<tr class="hover:bg-slate-50/70 {selectedMasterIds.includes(item.id) ? 'bg-emerald-50/40' : ''}">
+							{#if canEdit}
+								<td class="px-4 py-3">
+									<input
+										type="checkbox"
+										checked={selectedMasterIds.includes(item.id)}
+										onchange={() => toggleMasterSelect(item.id)}
+										aria-label={`Select ${item.name}`}
+										class="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
+									/>
+								</td>
+							{/if}
 							<td class="px-4 py-3">
 								<div class="flex items-center gap-3">
 									{#if item.images?.[0]}
@@ -414,13 +532,21 @@
 </div>
 
 <!-- Assign to Stores Modal -->
-{#if showAssignModal && assignTarget}
+{#if showAssignModal && (assignTarget || bulkAssignMode)}
 	<div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
 		<div class="flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
 			<div class="flex items-center justify-between border-b border-slate-200 px-5 py-4">
 				<div>
-					<h2 class="text-base font-bold text-slate-900">Assign to Stores</h2>
-					<p class="text-xs text-slate-500">Clone "{assignTarget.name}" to selected stores (already-assigned stores are skipped safely).</p>
+					<h2 class="text-base font-bold text-slate-900">
+						{bulkAssignMode ? `Bulk Assign ${selectedMasterIds.length} Master Products` : 'Assign to Stores'}
+					</h2>
+					<p class="text-xs text-slate-500">
+						{#if bulkAssignMode}
+							Clone {selectedMasterIds.length} selected product(s) to selected stores (existing copies are skipped safely).
+						{:else if assignTarget}
+							Clone "{assignTarget.name}" to selected stores (already-assigned stores are skipped safely).
+						{/if}
+					</p>
 				</div>
 				<button type="button" onclick={() => (showAssignModal = false)} class="rounded-lg p-1 text-slate-400 hover:bg-slate-100">
 					<X class="h-5 w-5" />
@@ -428,20 +554,23 @@
 			</div>
 
 			<div class="flex-1 space-y-4 overflow-y-auto p-5">
-				<div class="grid grid-cols-2 gap-3">
-					<div>
-						<label class="mb-1 block text-xs font-semibold text-slate-700">
-							Override Price ({country.current?.currency_symbol || ''})
-						</label>
-						<input
-							type="number"
-							step="0.01"
-							min="0"
-							bind:value={assignOverridePrice}
-							placeholder="Leave blank for default"
-							class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
-						/>
-					</div>
+				<div class="grid {bulkAssignMode ? 'grid-cols-1' : 'grid-cols-2'} gap-3">
+					{#if !bulkAssignMode}
+						<div>
+							<label class="mb-1 block text-xs font-semibold text-slate-700" for="assign-override-price">
+								Override Price ({country.current?.currency_symbol || ''})
+							</label>
+							<input
+								id="assign-override-price"
+								type="number"
+								step="0.01"
+								min="0"
+								bind:value={assignOverridePrice}
+								placeholder="Leave blank for default"
+								class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
+							/>
+						</div>
+					{/if}
 					<div>
 						<label class="mb-1 block text-xs font-semibold text-slate-700">Initial Stock Qty</label>
 						<input
@@ -478,7 +607,11 @@
 						bind:checked={assignMatchingVerticalOnly}
 						class="h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
 					/>
-					<span>Matching vertical only ({verticalBadgeLabel(assignTarget.vertical)})</span>
+					<span>
+						Matching vertical only ({bulkAssignMode
+							? selectedMasterVerticals.map(verticalBadgeLabel).join(', ') || 'All'
+							: verticalBadgeLabel(assignTarget?.vertical || '')})
+					</span>
 				</label>
 
 				<div class="max-h-64 divide-y divide-slate-100 overflow-y-auto rounded-xl border border-slate-200">
