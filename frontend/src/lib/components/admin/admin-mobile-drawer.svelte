@@ -7,6 +7,9 @@
 	import { t, i18n } from '$lib/i18n/index.svelte.js';
 	import AdminSidebarNav from './admin-sidebar-nav.svelte';
 	import type { AdminNavItem, AdminSubNavItem } from './admin-nav';
+	import PortalThemeSwitcher from '$lib/components/shared/portal-theme-switcher.svelte';
+	import AdminCountrySwitcher from '$lib/components/admin/AdminCountrySwitcher.svelte';
+	import LanguageSwitcher from '$lib/components/layout/language-switcher.svelte';
 
 	interface Props {
 		open: boolean;
@@ -51,6 +54,16 @@
 				{mainNavItems}
 				onNavigate={() => (open = false)}
 			/>
+
+			<!-- Mobile Preferences Strip (Theme, Country, Language) -->
+			<div class="px-3.5 py-2.5 border-t border-slate-100 bg-slate-50/70 space-y-2 shrink-0">
+				<p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Preferences</p>
+				<div class="flex flex-wrap items-center gap-2">
+					<PortalThemeSwitcher variant="compact" />
+					<AdminCountrySwitcher variant="compact" />
+					<LanguageSwitcher variant="compact" />
+				</div>
+			</div>
 
 			<div class="p-3.5 border-t border-slate-100 flex items-center justify-between text-sm shrink-0">
 				<a

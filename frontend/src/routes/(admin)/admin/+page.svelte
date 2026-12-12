@@ -187,7 +187,7 @@
 				{#if updatedText}<span class="text-xs text-slate-400">· {t('dash_updated')} {updatedText}</span>{/if}
 			</p>
 		</div>
-		<div class="flex items-center gap-2">
+		<div class="flex flex-wrap items-center gap-2">
 			<Button variant="outline" onclick={() => dash.refresh()} disabled={dash.refreshing || dash.loading} class="h-10 rounded-xl border-slate-200 text-slate-700 gap-2 text-sm font-medium">
 				<RefreshCw class="w-4 h-4 {dash.refreshing || dash.loading ? 'animate-spin' : ''}" />
 				<span>{t('admin_refresh_data')}</span>
@@ -229,10 +229,10 @@
 			{#snippet actions()}
 				<Badge variant="outline" class="border-[#5B4DFF]/30 text-[#5B4DFF] bg-[#5B4DFF]/5 text-xs font-semibold">{t('admin_live_database')}</Badge>
 			{/snippet}
-			<div class="mb-4 grid grid-cols-3 gap-3">
-				<div><div class="text-[11px] uppercase tracking-wider text-slate-500 font-semibold">{t('dash_stat_today_sales')}</div><div class="mt-0.5 text-lg font-extrabold tabular-nums text-slate-900">{formatPrice(today.sales)}</div></div>
-				<div><div class="text-[11px] uppercase tracking-wider text-slate-500 font-semibold">{t('dash_stat_today_orders')}</div><div class="mt-0.5 text-lg font-extrabold tabular-nums text-slate-900">{formatNumber(today.orders)}</div></div>
-				<div><div class="text-[11px] uppercase tracking-wider text-slate-500 font-semibold">{t('dash_stat_aov')}</div><div class="mt-0.5 text-lg font-extrabold tabular-nums text-slate-900">{formatPrice(today.aov)}</div></div>
+			<div class="mb-4 grid grid-cols-2 sm:grid-cols-3 gap-3">
+				<div class="min-w-0"><div class="text-[10px] sm:text-[11px] uppercase tracking-wider text-slate-500 font-semibold truncate">{t('dash_stat_today_sales')}</div><div class="mt-0.5 text-base sm:text-lg font-extrabold tabular-nums text-slate-900 truncate">{formatPrice(today.sales)}</div></div>
+				<div class="min-w-0"><div class="text-[10px] sm:text-[11px] uppercase tracking-wider text-slate-500 font-semibold truncate">{t('dash_stat_today_orders')}</div><div class="mt-0.5 text-base sm:text-lg font-extrabold tabular-nums text-slate-900 truncate">{formatNumber(today.orders)}</div></div>
+				<div class="min-w-0 col-span-2 sm:col-span-1"><div class="text-[10px] sm:text-[11px] uppercase tracking-wider text-slate-500 font-semibold truncate">{t('dash_stat_aov')}</div><div class="mt-0.5 text-base sm:text-lg font-extrabold tabular-nums text-slate-900 truncate">{formatPrice(today.aov)}</div></div>
 			</div>
 			<AreaChart points={chartPoints} formatValue={(n) => formatPrice(n)} formatSecondary={(n) => `${formatNumber(n)} ${t('orders_count_badge')}`} emptyText={t('no_sales_recorded_in_the_last_7_days')} />
 		</GlassPanel>

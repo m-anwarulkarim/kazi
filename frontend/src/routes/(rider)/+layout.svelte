@@ -874,7 +874,7 @@
               <Bike class="w-4 h-4" />
             </div>
             <span
-              class="text-xs font-black tracking-tight text-slate-900 uppercase shrink-0"
+              class="hidden sm:inline text-xs font-black tracking-tight text-slate-900 uppercase shrink-0"
             >
               KAZI RIDER
             </span>
@@ -954,8 +954,8 @@
             buttonClass="bg-slate-100/90 text-slate-600 hover:bg-slate-200"
           />
 
-          <!-- Language Switcher (compact on xs+) -->
-          <div class="hidden xs:inline-flex shrink-0">
+          <!-- Language Switcher (compact on sm+) -->
+          <div class="hidden sm:inline-flex items-center gap-1 shrink-0">
             <PortalThemeSwitcher variant="compact" />
             <LanguageSwitcher variant="compact" />
           </div>

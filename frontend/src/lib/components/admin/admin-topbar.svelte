@@ -108,21 +108,21 @@
 
 <!-- Mobile Top Header -->
 <header
-  class="lg:hidden h-14 bg-white border-b border-slate-200/80 sticky top-0 z-20 flex items-center justify-between px-4 shadow-2xs select-none"
+  class="lg:hidden h-14 bg-white dark:bg-slate-900 border-b border-slate-200/80 dark:border-slate-800 sticky top-0 z-20 flex items-center justify-between gap-1.5 px-3 sm:px-4 shadow-2xs select-none"
 >
-  <div class="flex items-center gap-2">
+  <div class="flex items-center gap-1.5 sm:gap-2 min-w-0">
     <button
       type="button"
       onclick={() => onOpenMobileMenu?.()}
-      class="w-8 h-8 rounded-xl border border-slate-200/80 bg-slate-50 text-slate-600 hover:bg-slate-100 flex items-center justify-center cursor-pointer"
+      class="w-8 h-8 rounded-xl border border-slate-200/80 bg-slate-50 text-slate-600 hover:bg-slate-100 flex items-center justify-center cursor-pointer shrink-0"
       aria-label={t('open_menu')}
     >
       <MenuIcon class="w-4 h-4" />
     </button>
     <PortalBackButton home="/admin" compact />
-    <a href="/admin" class="flex items-center gap-2 shrink-0 group">
+    <a href="/admin" class="flex items-center gap-1.5 shrink-0 group">
       <div
-        class="w-8 h-8 rounded-xl overflow-hidden bg-gradient-to-br from-[#5B4DFF] to-indigo-600 flex items-center justify-center text-white shadow-sm shadow-[#5B4DFF]/25"
+        class="w-8 h-8 rounded-xl overflow-hidden bg-gradient-to-br from-[#5B4DFF] to-indigo-600 flex items-center justify-center text-white shadow-sm shadow-[#5B4DFF]/25 shrink-0"
       >
         {#if adminBranding.logoUrl}
           <img src={adminBranding.logoUrl} alt={adminBranding.brandName} class="w-full h-full object-cover" />
@@ -130,33 +130,40 @@
           <Flame class="w-4 h-4" />
         {/if}
       </div>
-      <span class="text-xs font-black tracking-tight text-slate-900 uppercase">
+      <span class="hidden sm:inline text-xs font-black tracking-tight text-slate-900 dark:text-white uppercase">
         {adminBranding.brandName.split(' ')[0] || 'KAZI'}
       </span>
     </a>
   </div>
 
-  <div class="flex items-center gap-2">
-    <AdminNavbarCallBar {onOpenCallerLookup} />
-    <PortalThemeSwitcher variant="compact" />
-    <AdminCountrySwitcher variant="compact" />
-    <LanguageSwitcher variant="compact" />
+  <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+    <div class="hidden sm:inline-flex items-center gap-1.5">
+      <AdminNavbarCallBar {onOpenCallerLookup} />
+      <PortalThemeSwitcher variant="compact" />
+      <AdminCountrySwitcher variant="compact" />
+      <LanguageSwitcher variant="compact" />
+    </div>
 
     <button
       type="button"
       onclick={() => onOpenSearch?.()}
-      class="w-8 h-8 rounded-full bg-slate-100/90 text-slate-600 flex items-center justify-center hover:bg-slate-200 active:scale-95 transition-all cursor-pointer"
+      class="w-8 h-8 rounded-full bg-slate-100/90 text-slate-600 flex items-center justify-center hover:bg-slate-200 active:scale-95 transition-all cursor-pointer shrink-0"
       title="{t('search')} (Ctrl+K)"
       aria-label={t("search")}
     >
       <Search class="w-4 h-4" />
     </button>
 
+    <NotificationBell
+      size="compact"
+      buttonClass="bg-slate-100/90 text-slate-600 hover:bg-slate-200"
+    />
+
     <button
       type="button"
       onclick={() => (profileMenuOpen = !profileMenuOpen)}
       title={auth.user?.full_name || t("admin_nav_my_activity")}
-      class="w-8 h-8 rounded-full bg-gradient-to-tr from-indigo-500 to-violet-600 flex items-center justify-center text-white font-black text-xs ring-2 ring-slate-100 overflow-hidden cursor-pointer active:scale-95 transition-all"
+      class="w-8 h-8 rounded-full bg-gradient-to-tr from-indigo-500 to-violet-600 flex items-center justify-center text-white font-black text-xs ring-2 ring-slate-100 overflow-hidden cursor-pointer active:scale-95 transition-all shrink-0"
     >
       {#if auth.user?.avatar_url}
         <img src={auth.user.avatar_url} alt={auth.user.full_name || "Admin"} class="w-full h-full object-cover" />
