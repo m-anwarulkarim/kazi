@@ -7,9 +7,11 @@
   let {
     open = $bindable(false),
     onSelectFile,
+    initialMode = "choose",
   }: {
     open: boolean;
     onSelectFile: (file: File) => void;
+    initialMode?: "choose" | "camera";
   } = $props();
 
   let isBn = $derived(i18n.isBangla);
@@ -92,6 +94,29 @@
     closeModal();
     onSelectFile(file);
   }
+
+  // When opened in "camera" mode, jump straight to the live viewfinder.
+  let wasOpen = false;
+  $effect(() => {
+    const isOpen = open;
+    if (isOpen && !wasOpen && initialMode === "camera") {
+      void startLiveCamera();
+    }
+    if (!isOpen && wasOpen) {
+      stopStream();
+      mode = "choose";
+      cameraError = "";
+    }
+    wasOpen = isOpen;
+  });
+
+  // Attach the stream once the <video> element mounts after switching to camera mode.
+  $effect(() => {
+    if (videoEl && stream && videoEl.srcObject !== stream) {
+      videoEl.srcObject = stream;
+      void videoEl.play().catch(() => {});
+    }
+  });
 
   onDestroy(stopStream);
 </script>

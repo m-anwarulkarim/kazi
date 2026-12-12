@@ -2,7 +2,8 @@
 	import { onDestroy } from 'svelte';
 	import { page } from '$app/state';
 	import { toast } from 'svelte-sonner';
-	import { Mic, Square, Camera, Sparkles, Loader2 } from 'lucide-svelte';
+	import { Mic, Square, Camera, Sparkles, Loader2, Image as ImageIcon } from 'lucide-svelte';
+	import CameraOrFilePicker from './CameraOrFilePicker.svelte';
 	import { api } from '$lib/api';
 	import { i18n } from '$lib/i18n/index.svelte.js';
 	import { copilotStore, type CopilotPortal } from '$lib/stores/copilot.svelte';
@@ -45,6 +46,9 @@
 	let speechStatus = $state<SpeechStatus | null>(null);
 	let analyzingImage = $state(false);
 	let fileInputEl = $state<HTMLInputElement | null>(null);
+	let photoMenuOpen = $state(false);
+	let cameraPickerOpen = $state(false);
+	let photoMenuWrap = $state<HTMLSpanElement | null>(null);
 
 	const voiceSupported = $derived(typeof window !== 'undefined' && isSpeechSupported());
 
@@ -110,14 +114,45 @@
 
 	function triggerImagePick() {
 		if (analyzingImage) return;
+		photoMenuOpen = !photoMenuOpen;
+	}
+
+	function chooseTakePhoto() {
+		photoMenuOpen = false;
+		cameraPickerOpen = true;
+	}
+
+	function chooseFromGallery() {
+		photoMenuOpen = false;
+		// Must run synchronously inside the click gesture so mobile browsers allow the picker.
 		fileInputEl?.click();
 	}
 
-	async function handleImageSelected(e: Event) {
+	function handleWindowPointerDown(e: PointerEvent) {
+		if (!photoMenuOpen) return;
+		const target = e.target as Node | null;
+		if (photoMenuWrap && target && !photoMenuWrap.contains(target)) {
+			photoMenuOpen = false;
+		}
+	}
+
+	function handleWindowKeydown(e: KeyboardEvent) {
+		if (photoMenuOpen && e.key === 'Escape') {
+			e.stopImmediatePropagation();
+			e.preventDefault();
+			photoMenuOpen = false;
+		}
+	}
+
+	function handleImageSelected(e: Event) {
 		const input = e.currentTarget as HTMLInputElement;
 		const file = input.files?.[0];
 		input.value = '';
 		if (!file) return;
+		void processFile(file);
+	}
+
+	async function processFile(file: File) {
 		if (!file.type.startsWith('image/')) {
 			toast.error('Please choose a valid image file (JPEG, PNG, or WebP)');
 			return;
@@ -169,6 +204,12 @@
 	});
 </script>
 
+<svelte:window onpointerdown={handleWindowPointerDown} onkeydowncapture={handleWindowKeydown} />
+
+{#if enableImage}
+	<CameraOrFilePicker initialMode="camera" bind:open={cameraPickerOpen} onSelectFile={(f) => void processFile(f)} />
+{/if}
+
 <span class="inline-flex items-center gap-0.5 shrink-0 {className}">
 	{#if enableVoice && voiceSupported}
 		<button
@@ -201,26 +242,55 @@
 			bind:this={fileInputEl}
 			type="file"
 			accept="image/jpeg,image/png,image/webp,image/*"
-			capture="environment"
 			class="hidden"
 			onchange={handleImageSelected}
 		/>
-		<button
-			type="button"
-			disabled={analyzingImage}
-			onclick={triggerImagePick}
-			title={analyzingImage ? 'Analyzing photo...' : 'Search by photo'}
-			aria-label="Search by photo"
-			class="{compact ? 'w-6.5 h-6.5' : 'w-7 h-7'} rounded-lg flex items-center justify-center transition-colors cursor-pointer shrink-0 disabled:opacity-60 {analyzingImage
-				? 'bg-violet-100 text-[#5B4DFF] dark:bg-violet-500/20'
-				: 'text-slate-400 hover:text-[#5B4DFF] hover:bg-slate-200/70 dark:hover:bg-slate-700/70'}"
-		>
-			{#if analyzingImage}
-				<Loader2 class="w-3.5 h-3.5 animate-spin" />
-			{:else}
-				<Camera class="w-3.5 h-3.5" />
+		<span bind:this={photoMenuWrap} class="relative inline-flex shrink-0">
+			<button
+				type="button"
+				disabled={analyzingImage}
+				onclick={triggerImagePick}
+				title={analyzingImage ? 'Analyzing photo...' : 'Search by photo'}
+				aria-label="Search by photo"
+				aria-haspopup="menu"
+				aria-expanded={photoMenuOpen}
+				class="{compact ? 'w-6.5 h-6.5' : 'w-7 h-7'} rounded-lg flex items-center justify-center transition-colors cursor-pointer shrink-0 disabled:opacity-60 {analyzingImage || photoMenuOpen
+					? 'bg-violet-100 text-[#5B4DFF] dark:bg-violet-500/20'
+					: 'text-slate-400 hover:text-[#5B4DFF] hover:bg-slate-200/70 dark:hover:bg-slate-700/70'}"
+			>
+				{#if analyzingImage}
+					<Loader2 class="w-3.5 h-3.5 animate-spin" />
+				{:else}
+					<Camera class="w-3.5 h-3.5" />
+				{/if}
+			</button>
+			{#if photoMenuOpen}
+				<div
+					role="menu"
+					aria-label="Photo search options"
+					class="absolute right-0 top-full mt-1.5 z-[75] w-48 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xl p-1"
+				>
+					<button
+						type="button"
+						role="menuitem"
+						onclick={chooseTakePhoto}
+						class="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-left text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-violet-50 dark:hover:bg-violet-500/15 hover:text-[#5B4DFF] cursor-pointer"
+					>
+						<Camera class="w-4 h-4 shrink-0" />
+						<span>Take Photo</span>
+					</button>
+					<button
+						type="button"
+						role="menuitem"
+						onclick={chooseFromGallery}
+						class="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-left text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-violet-50 dark:hover:bg-violet-500/15 hover:text-[#5B4DFF] cursor-pointer"
+					>
+						<ImageIcon class="w-4 h-4 shrink-0" />
+						<span>Choose from Gallery</span>
+					</button>
+				</div>
 			{/if}
-		</button>
+		</span>
 	{/if}
 
 	{#if enableAi}
