@@ -117,33 +117,34 @@
 	<div class="absolute inset-0 bg-[linear-gradient(to_right,#ffffff06_1px,transparent_1px),linear-gradient(to_bottom,#ffffff06_1px,transparent_1px)] bg-[size:32px_32px] pointer-events-none"></div>
 
 	<!-- Top Header Nav -->
-	<header class="relative z-10 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 flex items-center justify-between">
-		<a href="/" class="flex items-center gap-3 group">
-			<div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-amber-500 via-orange-600 to-rose-600 flex items-center justify-center text-white shadow-lg shadow-orange-500/25 group-hover:scale-105 transition-transform">
-				<Store class="w-5 h-5" />
+	<header class="relative z-10 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 sm:py-5 flex items-center justify-between gap-2 sm:gap-4">
+		<a href="/" class="flex items-center gap-2.5 sm:gap-3 group min-w-0">
+			<div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-gradient-to-br from-amber-500 via-orange-600 to-rose-600 flex items-center justify-center text-white shadow-lg shadow-orange-500/25 group-hover:scale-105 transition-transform shrink-0">
+				<Store class="w-4 h-4 sm:w-5 sm:h-5" />
 			</div>
-			<div>
-				<div class="font-black text-base text-white tracking-tight flex items-center gap-1.5">
-					<span>KAZI SUPERAPP</span>
-					<span class="text-[9px] uppercase px-1.5 py-0.5 rounded-sm bg-orange-500/20 text-orange-300 border border-orange-500/30 font-black">MERCHANT</span>
+			<div class="min-w-0">
+				<div class="font-black text-sm sm:text-base text-white tracking-tight flex items-center gap-1.5 min-w-0">
+					<span class="whitespace-nowrap">KAZI<span class="hidden sm:inline"> SUPERAPP</span></span>
+					<span class="text-[9px] uppercase px-1.5 py-0.5 rounded-sm bg-orange-500/20 text-orange-300 border border-orange-500/30 font-black shrink-0">MERCHANT</span>
 				</div>
-				<div class="text-[11px] text-slate-400">
+				<div class="hidden sm:block text-[11px] text-slate-400 truncate">
 					{t('restaurant_live_kitchen_partner')}
 				</div>
 			</div>
 		</a>
 
-		<div class="flex items-center gap-2.5">
+		<div class="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
 			<LanguageSwitcher
 				variant="compact"
-				class="!h-8.5 !px-2.5 !rounded-full !bg-white/[0.08] !border-white/15 !text-white hover:!bg-white/[0.15] hover:!text-amber-300 shadow-sm"
+				class="!h-8.5 !px-2.5 !rounded-full !bg-white/[0.08] !border-white/15 !text-white hover:!bg-white/[0.15] hover:!text-amber-300 shadow-sm shrink-0"
 			/>
 			<a
 				href="/"
-				class="px-3.5 py-1.5 rounded-full bg-white/[0.06] hover:bg-white/[0.1] border border-white/10 text-xs text-slate-300 font-semibold transition-all flex items-center gap-1.5"
+				class="h-8.5 px-2.5 sm:px-3.5 rounded-full bg-white/[0.06] hover:bg-white/[0.1] border border-white/10 text-xs text-slate-300 font-semibold transition-all flex items-center gap-1.5 whitespace-nowrap shrink-0"
 			>
-				<User class="w-3.5 h-3.5 text-amber-400" />
-				<span>{t('back_to_main_site')}</span>
+				<User class="w-3.5 h-3.5 text-amber-400 shrink-0" />
+				<span class="sm:hidden">Site</span>
+				<span class="hidden sm:inline">{t('back_to_main_site')}</span>
 			</a>
 		</div>
 	</header>

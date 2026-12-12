@@ -129,43 +129,44 @@
 
   <!-- Top Header Nav -->
   <header
-    class="relative z-10 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 flex items-center justify-between"
+    class="relative z-10 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 sm:py-5 flex items-center justify-between gap-2 sm:gap-4"
   >
-    <a href="/" class="flex items-center gap-3 group">
+    <a href="/" class="flex items-center gap-2.5 sm:gap-3 group min-w-0">
       <div
-        class="w-10 h-10 rounded-2xl bg-gradient-to-br from-emerald-500 via-teal-600 to-cyan-600 flex items-center justify-center text-white shadow-lg shadow-emerald-500/25 group-hover:scale-105 transition-transform"
+        class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-gradient-to-br from-emerald-500 via-teal-600 to-cyan-600 flex items-center justify-center text-white shadow-lg shadow-emerald-500/25 group-hover:scale-105 transition-transform shrink-0"
       >
-        <Bike class="w-5 h-5" />
+        <Bike class="w-4 h-4 sm:w-5 sm:h-5" />
       </div>
-      <div>
+      <div class="min-w-0">
         <div
-          class="font-black text-base text-white tracking-tight flex items-center gap-1.5"
+          class="font-black text-sm sm:text-base text-white tracking-tight flex items-center gap-1.5 min-w-0"
         >
-          <span>KAZI SUPERAPP</span>
+          <span class="whitespace-nowrap">KAZI<span class="hidden sm:inline"> SUPERAPP</span></span>
           <span
-            class="text-[9px] uppercase px-1.5 py-0.5 rounded-sm bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-black"
+            class="text-[9px] uppercase px-1.5 py-0.5 rounded-sm bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-black shrink-0"
             >RIDER</span
           >
         </div>
-        <div class="text-[11px] text-slate-400">
+        <div class="hidden sm:block text-[11px] text-slate-400 truncate">
           {t('delivery_hero_rider_fleet')}
         </div>
       </div>
     </a>
 
     <!-- Top Right Actions: Language Switcher & Back Link -->
-    <div class="flex items-center gap-2.5">
+    <div class="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
       <LanguageSwitcher
         variant="compact"
-        class="!h-8.5 !px-2.5 !rounded-full !bg-white/[0.08] !border-white/15 !text-white hover:!bg-white/[0.15] hover:!text-emerald-300 shadow-sm"
+        class="!h-8.5 !px-2.5 !rounded-full !bg-white/[0.08] !border-white/15 !text-white hover:!bg-white/[0.15] hover:!text-emerald-300 shadow-sm shrink-0"
       />
 
       <a
         href="/"
-        class="px-3.5 py-1.5 rounded-full bg-white/[0.06] hover:bg-white/[0.1] border border-white/10 text-xs text-slate-300 font-semibold transition-all flex items-center gap-1.5"
+        class="h-8.5 px-2.5 sm:px-3.5 rounded-full bg-white/[0.06] hover:bg-white/[0.1] border border-white/10 text-xs text-slate-300 font-semibold transition-all flex items-center gap-1.5 whitespace-nowrap shrink-0"
       >
-        <User class="w-3.5 h-3.5 text-emerald-400" />
-        <span>{t('back_to_main_site_134')}</span>
+        <User class="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+        <span class="sm:hidden">Site</span>
+        <span class="hidden sm:inline">{t('back_to_main_site_134')}</span>
       </a>
     </div>
   </header>
