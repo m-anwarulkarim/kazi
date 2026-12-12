@@ -140,7 +140,9 @@ func EnsureMerchantSchema(db *gorm.DB) {
 
 func (r *restaurantRepository) FindAll(ctx context.Context, zoneID *uuid.UUID, businessType *string, limit, offset int) ([]models.Merchant, error) {
 	var list []models.Merchant
-	query := r.db.WithContext(ctx).Model(&models.Merchant{}).Where("status = ?", StoreStatusActive)
+	query := r.db.WithContext(ctx).Model(&models.Merchant{}).
+		Where("status = ?", StoreStatusActive).
+		Where("EXISTS (SELECT 1 FROM products p WHERE p.merchant_id = merchants.id AND p.deleted_at IS NULL AND p.is_available = true AND p.status = 'active')")
 
 	if zoneID != nil {
 		query = query.Where("zone_id = ?", *zoneID)
@@ -178,6 +180,7 @@ func (r *restaurantRepository) FindNear(ctx context.Context, lat, lng float64, r
 		WHERE status IN ('active', 'closed') AND deleted_at IS NULL
 			AND location IS NOT NULL
 			AND ST_DWithin(location, ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ? * 1000)
+			AND EXISTS (SELECT 1 FROM products p WHERE p.merchant_id = merchants.id AND p.deleted_at IS NULL AND p.is_available = true AND p.status = 'active')
 	`
 	args := []interface{}{lng, lat, lng, lat, radiusKm}
 
@@ -437,7 +440,7 @@ func (r *restaurantRepository) FindMerchantsByCategory(ctx context.Context, cate
 	var list []models.Merchant
 	err := r.db.WithContext(ctx).
 		Joins("JOIN merchant_category_map mcm ON mcm.merchant_id = merchants.id").
-		Where("mcm.category_id = ? AND merchants.status = ? AND merchants.deleted_at IS NULL",
+		Where("mcm.category_id = ? AND merchants.status = ? AND merchants.deleted_at IS NULL AND EXISTS (SELECT 1 FROM products p WHERE p.merchant_id = merchants.id AND p.deleted_at IS NULL AND p.is_available = true AND p.status = 'active')",
 			categoryID, StoreStatusActive).
 		Order("merchants.rating_avg DESC").
 		Limit(limit).Offset(offset).
@@ -447,7 +450,7 @@ func (r *restaurantRepository) FindMerchantsByCategory(ctx context.Context, cate
 	}
 	// Legacy fallback if no merchant_category_map rows exist yet
 	err = r.db.WithContext(ctx).
-		Where("business_type = (SELECT slug FROM merchant_categories WHERE id = ?) AND status = ? AND deleted_at IS NULL",
+		Where("business_type = (SELECT slug FROM merchant_categories WHERE id = ?) AND status = ? AND deleted_at IS NULL AND EXISTS (SELECT 1 FROM products p WHERE p.merchant_id = merchants.id AND p.deleted_at IS NULL AND p.is_available = true AND p.status = 'active')",
 			categoryID, StoreStatusActive).
 		Order("rating_avg DESC").
 		Limit(limit).Offset(offset).

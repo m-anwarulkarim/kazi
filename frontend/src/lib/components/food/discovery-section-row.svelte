@@ -2,6 +2,7 @@
   import { api } from "$lib/api";
   import { i18n, t } from "$lib/i18n/index.svelte.js";
   import { PLACEHOLDER_IMG } from "$lib/utils/placeholder";
+  import { DEFAULT_PREP_TIME_MIN } from "$lib/utils/delivery-eta";
   import SmartProductImage from "$lib/components/shared/SmartProductImage.svelte";
   import { ChevronLeft, ChevronRight, Star, Flame, Eye, Heart, Clock } from "lucide-svelte";
 
@@ -170,7 +171,7 @@
                   {Number(item.rating_avg || 0).toFixed(1)}
                 </span>
                 <span class="inline-flex items-center gap-1 text-[11px] text-slate-400">
-                  <Clock class="w-3 h-3" /> {item.prep_time_avg || 25}m
+                  <Clock class="w-3 h-3" /> {item.prep_time_avg || DEFAULT_PREP_TIME_MIN}m
                 </span>
               </div>
               {#if item.item_type === "product" && item.price}

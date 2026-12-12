@@ -74,8 +74,14 @@
 	let form = $state<ProductFormState>(
 		untrack(() => ({
 			...initial,
+			brand: initial.brand ?? '',
+			brand_id: initial.brand_id ?? null,
+			country_of_origin: initial.country_of_origin ?? '',
 			variants: initial.variants ? initial.variants.map((v) => ({ ...v, options: [...v.options] })) : [],
 			addons: initial.addons ? initial.addons.map((a) => ({ ...a })) : [],
+			sku_variants: Array.isArray(initial.sku_variants)
+				? initial.sku_variants.map((v) => ({ ...v }))
+				: [],
 			modifier_groups: initial.modifier_groups
 				? initial.modifier_groups.map((g) => ({ ...g, options: g.options.map((o) => ({ ...o })) }))
 				: []

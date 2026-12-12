@@ -315,6 +315,7 @@ export function emptyProductForm(categoryId = ''): ProductFormState {
 		sku: '',
 		barcode: '',
 		brand: '',
+		brand_id: null,
 		stock_quantity: 50,
 		dietary_type: 'NON_VEG',
 		modifier_groups: [],
@@ -352,6 +353,7 @@ export function productToForm(item: MenuItem): ProductFormState {
 		sku: (item as any).sku || '',
 		barcode: (item as any).barcode || '',
 		brand: (item as any).brand || '',
+		brand_id: (item as any).brand_id ?? null,
 		stock_quantity: item.stock_quantity !== null ? item.stock_quantity : '',
 		dietary_type: item.food_type,
 		modifier_groups: Array.isArray(item.modifier_groups)

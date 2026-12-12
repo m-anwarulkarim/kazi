@@ -129,26 +129,27 @@
       );
       openSubmenu = matched ? matched.href : null;
     }
-    badgeCounts.fetch();
-    badgeCounts.connectWS();
+    let alertInterval: ReturnType<typeof setInterval> | null = null;
     if (!isLoginPage && auth.isLoggedIn && auth.isAdmin) {
+      badgeCounts.fetch();
+      badgeCounts.connectWS();
       presence.connect("admin");
       void adminBranding.load();
+      checkUrgentPharmacyAlerts();
+      alertInterval = setInterval(checkUrgentPharmacyAlerts, 20000);
     }
     checkAdminAuth();
-    checkUrgentPharmacyAlerts();
-    const alertInterval = setInterval(checkUrgentPharmacyAlerts, 20000);
 
     const onAuthExpired = () => {
       authChecked = true;
       if (page.url.pathname !== "/admin/login") {
-        void goto(`/admin/login?redirect=${encodeURIComponent(page.url.pathname)}`, { replaceState: true });
+        redirectToAdminLogin(page.url.pathname);
       }
     };
     window.addEventListener("auth:expired", onAuthExpired);
 
     return () => {
-      clearInterval(alertInterval);
+      if (alertInterval) clearInterval(alertInterval);
       badgeCounts.disconnectWS();
       presence.disconnect();
       window.removeEventListener("auth:expired", onAuthExpired);
@@ -162,6 +163,20 @@
       presence.setPresenceContext({ routeKey: pathname });
     }
   });
+
+  function redirectToAdminLogin(pathname: string) {
+    if (typeof window === "undefined") return;
+    const target =
+      pathname && pathname !== "/admin/login"
+        ? `/admin/login?redirect=${encodeURIComponent(pathname)}`
+        : "/admin/login";
+    void goto(target, { replaceState: true });
+    setTimeout(() => {
+      if (window.location.pathname !== "/admin/login") {
+        window.location.replace(target);
+      }
+    }, 500);
+  }
 
   function checkAdminAuth(pathname = page.url.pathname) {
     if (typeof window === "undefined") return;
@@ -178,44 +193,37 @@
     }
 
     if (!loggedIn) {
-      goto(`/admin/login?redirect=${encodeURIComponent(pathname)}`, {
-        replaceState: true,
-      });
-      // Safety timeout: if client-side navigation stalls, redirect via location so user is never stuck on spinner
-      setTimeout(() => {
-        if (!authChecked && page.url.pathname !== "/admin/login") {
-          window.location.href = `/admin/login?redirect=${encodeURIComponent(pathname)}`;
-        }
-      }, 800);
-      authChecked = true;
+      authChecked = false;
+      redirectToAdminLogin(pathname);
     } else if (!admin && !roleRefreshTried) {
       roleRefreshTried = true;
       const fallbackTimer = setTimeout(() => {
-        if (!authChecked) {
-          if (!auth.isAdmin) {
-            window.location.href = `/admin/login?redirect=${encodeURIComponent(pathname)}`;
-          } else {
-            authChecked = true;
-          }
+        if (!authChecked && !auth.isAdmin) {
+          window.location.replace(
+            `/admin/login?redirect=${encodeURIComponent(pathname)}`
+          );
         }
       }, 1500);
 
-      auth.refreshProfile().then(() => {
-        clearTimeout(fallbackTimer);
-        if (!auth.isAdmin) {
+      auth
+        .refreshProfile()
+        .then(() => {
+          clearTimeout(fallbackTimer);
+          if (!auth.isAdmin) {
+            toast.error(t("admin_no_access"));
+            redirectToAdminLogin(pathname);
+          } else {
+            authChecked = true;
+          }
+        })
+        .catch(() => {
+          clearTimeout(fallbackTimer);
           toast.error(t("admin_no_access"));
-          void goto("/admin/login", { replaceState: true });
-        } else {
-          authChecked = true;
-        }
-      }).catch(() => {
-        clearTimeout(fallbackTimer);
-        toast.error(t("admin_no_access"));
-        void goto("/admin/login", { replaceState: true });
-      });
+          redirectToAdminLogin(pathname);
+        });
     } else if (!admin) {
       toast.error(t("admin_no_access"));
-      void goto("/admin/login", { replaceState: true });
+      redirectToAdminLogin(pathname);
     } else {
       authChecked = true;
     }
@@ -250,7 +258,7 @@
 
 {#if isLoginPage}
   {@render children()}
-{:else if !authChecked}
+{:else if !authChecked || !auth.isLoggedIn || !auth.isAdmin}
   <div class="min-h-screen bg-[#F8F9FD] flex items-center justify-center">
     <div
       class="w-10 h-10 border-4 border-[#5B4DFF] border-t-transparent rounded-full animate-spin"

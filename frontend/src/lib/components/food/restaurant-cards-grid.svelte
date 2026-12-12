@@ -8,7 +8,7 @@
   import { PLACEHOLDER_IMG } from "$lib/utils/placeholder";
   import { merchantBannerUrl, merchantLogoUrl } from "$lib/utils/brand-media";
   import { t, formatNumber, i18n } from "$lib/i18n/index.svelte.js";
-  import { getDeliveryEstimate } from "$lib/utils/delivery-eta";
+  import { getDeliveryEstimate, DEFAULT_PREP_TIME_MIN } from "$lib/utils/delivery-eta";
   import { userLocation } from "$lib/stores/location.svelte";
   import { country } from "$lib/stores/country.svelte";
   import { Card, CardContent } from "$lib/components/ui/card/index.js";
@@ -455,7 +455,7 @@
           merchantLng: r.location?.lng,
           userLat: userLocation.lat,
           userLng: userLocation.lng,
-          prepTimeMin: r.prep_time_avg || 25,
+          prepTimeMin: r.prep_time_avg || DEFAULT_PREP_TIME_MIN,
         })}
         <Card
           class="rounded-3xl border border-slate-200 dark:border-white/[0.08] shadow-xs hover:shadow-lg dark:shadow-none dark:hover:shadow-[0_0_30px_rgba(139,92,246,0.1)] transition-all overflow-hidden flex flex-col justify-between group bg-white dark:bg-white/[0.04] dark:backdrop-blur-xl hover:border-violet-400/40"

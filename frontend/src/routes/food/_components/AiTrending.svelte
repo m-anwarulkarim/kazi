@@ -3,7 +3,7 @@
   import ProductImage from "$lib/components/food/product-image.svelte";
   import { Clock, Flame, MapPin } from "lucide-svelte";
   import { formatNumber, t } from "$lib/i18n/index.svelte.js";
-  import { getDeliveryEstimate } from "$lib/utils/delivery-eta";
+  import { getDeliveryEstimate, DEFAULT_PREP_TIME_MIN } from "$lib/utils/delivery-eta";
   import type { AITrendingItem, RestaurantNearby } from "../_lib/types";
 
   interface Props {
@@ -37,7 +37,7 @@
       {#each aiTrending as item, i}
         {@const trendEta = getDeliveryEstimate({
           distanceKm: item.distance_km,
-          prepTimeMin: item.prep_time_avg || 25,
+          prepTimeMin: item.prep_time_avg || DEFAULT_PREP_TIME_MIN,
         })}
         <a
           href={item.merchant_id

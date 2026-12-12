@@ -124,7 +124,7 @@ class ApiClient {
 		sessionStorage.removeItem('access_token');
 		sessionStorage.removeItem('refresh_token');
 		sessionStorage.removeItem('kazi_user');
-		if (!ssToken || ssToken === lsToken) {
+		if (ssToken && ssToken === lsToken) {
 			localStorage.removeItem('access_token');
 			localStorage.removeItem('refresh_token');
 			localStorage.removeItem('kazi_user');

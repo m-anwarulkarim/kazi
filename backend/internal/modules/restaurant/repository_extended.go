@@ -171,14 +171,84 @@ func (r *restaurantRepository) ApproveMerchantOnboarding(ctx context.Context, ap
 		l := strings.TrimSpace(*app.StorePhotoURL)
 		logoURL = &l
 	}
+	var coverURL *string
+	if app.StorePhotoURL != nil && strings.TrimSpace(*app.StorePhotoURL) != "" {
+		c := strings.TrimSpace(*app.StorePhotoURL)
+		coverURL = &c
+	}
+	var postcode *string
+	if app.PostalCode != nil && strings.TrimSpace(*app.PostalCode) != "" {
+		pc := strings.TrimSpace(*app.PostalCode)
+		postcode = &pc
+	}
+
+	// Parse optional metadata (landmark / city_name fallbacks)
+	var appMeta map[string]interface{}
+	if len(app.Metadata) > 0 {
+		_ = json.Unmarshal(app.Metadata, &appMeta)
+	}
+	var landmark *string
+	if app.Landmark != nil && strings.TrimSpace(*app.Landmark) != "" {
+		lm := strings.TrimSpace(*app.Landmark)
+		landmark = &lm
+	} else if appMeta != nil {
+		if raw, ok := appMeta["landmark"].(string); ok && strings.TrimSpace(raw) != "" {
+			lm := strings.TrimSpace(raw)
+			landmark = &lm
+		}
+	}
+	var cityName *string
+	if appMeta != nil {
+		for _, k := range []string{"city_name", "city"} {
+			if raw, ok := appMeta[k].(string); ok && strings.TrimSpace(raw) != "" {
+				cn := strings.TrimSpace(raw)
+				cityName = &cn
+				break
+			}
+		}
+	}
+
+	// Load applicant user for OwnerName & Email
+	var ownerName *string
+	var ownerEmail *string
+	var applicant struct {
+		FullName string
+		Email    *string
+	}
+	if err := tx.Raw(`SELECT COALESCE(full_name, '') AS full_name, email FROM users WHERE id = ?`, app.UserID).Scan(&applicant).Error; err == nil {
+		if n := strings.TrimSpace(applicant.FullName); n != "" {
+			ownerName = &n
+		}
+		if applicant.Email != nil && strings.TrimSpace(*applicant.Email) != "" {
+			e := strings.TrimSpace(*applicant.Email)
+			ownerEmail = &e
+		}
+	}
+
+	// Resolve CountryID from app.CountryCode (fallback BD)
+	var countryID *uuid.UUID
+	cc := strings.ToUpper(strings.TrimSpace(app.CountryCode))
+	if cc == "" {
+		cc = "BD"
+	}
+	var countryRow struct {
+		ID uuid.UUID
+	}
+	if err := tx.Raw(`SELECT id FROM countries WHERE UPPER(code) = ? LIMIT 1`, cc).Scan(&countryRow).Error; err == nil && countryRow.ID != uuid.Nil {
+		id := countryRow.ID
+		countryID = &id
+	}
 
 	configMap := make(map[string]interface{})
 	var merchantLocation models.GeoPoint
+	var latPtr, lngPtr *float64
 	hasLocation := false
 	if app.Latitude != nil && app.Longitude != nil {
 		lat := math.Round(*app.Latitude*1e6) / 1e6
 		lng := math.Round(*app.Longitude*1e6) / 1e6
 		merchantLocation = models.GeoPoint{Lat: lat, Lng: lng}
+		latPtr = &lat
+		lngPtr = &lng
 		configMap["needs_location"] = false
 		hasLocation = true
 	} else {
@@ -188,18 +258,62 @@ func (r *restaurantRepository) ApproveMerchantOnboarding(ctx context.Context, ap
 		log.Printf("[restaurant] merchant application %s approved without location; marked needs_location=true", app.ID)
 	}
 
-	configJSON, _ := json.Marshal(configMap)
+	// Resolve ZoneID & CityID via PostGIS ST_Contains when coordinates are present
+	var matchedZoneID *uuid.UUID
+	var matchedCityID *uuid.UUID
+	if hasLocation {
+		var zRow struct {
+			ID        uuid.UUID
+			CityID    *uuid.UUID
+			CountryID *uuid.UUID
+		}
+		if err := tx.Raw(`
+			SELECT id, city_id, country_id FROM zones
+			WHERE is_active = true
+			  AND boundary IS NOT NULL
+			  AND ST_Contains(boundary, ST_SetSRID(ST_MakePoint(?, ?), 4326))
+			LIMIT 1`, *lngPtr, *latPtr).Scan(&zRow).Error; err == nil && zRow.ID != uuid.Nil {
+			zid := zRow.ID
+			matchedZoneID = &zid
+			if zRow.CityID != nil && *zRow.CityID != uuid.Nil {
+				cid := *zRow.CityID
+				matchedCityID = &cid
+			}
+			if countryID == nil && zRow.CountryID != nil && *zRow.CountryID != uuid.Nil {
+				ctry := *zRow.CountryID
+				countryID = &ctry
+			}
+		}
+	}
 
-	// Avoid creating duplicate merchant if this user already owns a store with the same name
-	var existing models.Merchant
-	errFind := tx.Where("user_id = ? AND LOWER(business_name) = LOWER(?)", app.UserID, app.BusinessName).First(&existing).Error
-	if errFind != nil {
-		var matchedCityID *uuid.UUID
-		if fullAddress != nil {
-			var c models.City
-			addrLower := strings.ToLower(*fullAddress)
+	// Fallback city lookup by address (country-scoped when countryID is known)
+	if matchedCityID == nil && fullAddress != nil {
+		var c struct {
+			ID   uuid.UUID
+			Name string
+		}
+		addrLower := strings.ToLower(*fullAddress)
+		if countryID != nil {
 			if err := tx.Raw(`
-				SELECT id FROM cities
+				SELECT id, name FROM cities
+				WHERE is_active = true
+				  AND country_id = ?
+				  AND (? ILIKE '%' || LOWER(name) || '%'
+				       OR (? ILIKE '%domar%' AND LOWER(name) = 'nilphamari')
+				       OR (? ILIKE '%saidpur%' AND LOWER(name) = 'nilphamari')
+				       OR (? ILIKE '%nilfamari%' AND LOWER(name) = 'nilphamari'))
+				ORDER BY name ASC
+				LIMIT 1`, *countryID, addrLower, addrLower, addrLower, addrLower).Scan(&c).Error; err == nil && c.ID != uuid.Nil {
+				cid := c.ID
+				matchedCityID = &cid
+				if cityName == nil && strings.TrimSpace(c.Name) != "" {
+					cn := strings.TrimSpace(c.Name)
+					cityName = &cn
+				}
+			}
+		} else {
+			if err := tx.Raw(`
+				SELECT id, name FROM cities
 				WHERE is_active = true
 				  AND (? ILIKE '%' || LOWER(name) || '%'
 				       OR (? ILIKE '%domar%' AND LOWER(name) = 'nilphamari')
@@ -207,24 +321,53 @@ func (r *restaurantRepository) ApproveMerchantOnboarding(ctx context.Context, ap
 				       OR (? ILIKE '%nilfamari%' AND LOWER(name) = 'nilphamari'))
 				ORDER BY name ASC
 				LIMIT 1`, addrLower, addrLower, addrLower, addrLower).Scan(&c).Error; err == nil && c.ID != uuid.Nil {
-				matchedCityID = &c.ID
+				cid := c.ID
+				matchedCityID = &cid
+				if cityName == nil && strings.TrimSpace(c.Name) != "" {
+					cn := strings.TrimSpace(c.Name)
+					cityName = &cn
+				}
 			}
 		}
+	}
+	if cityName == nil && matchedCityID != nil {
+		var cName string
+		if err := tx.Raw(`SELECT name FROM cities WHERE id = ? LIMIT 1`, *matchedCityID).Scan(&cName).Error; err == nil && strings.TrimSpace(cName) != "" {
+			cn := strings.TrimSpace(cName)
+			cityName = &cn
+		}
+	}
 
+	configJSON, _ := json.Marshal(configMap)
+
+	// Avoid creating duplicate merchant if this user already owns a store with the same name
+	var existing models.Merchant
+	errFind := tx.Where("user_id = ? AND LOWER(business_name) = LOWER(?)", app.UserID, app.BusinessName).First(&existing).Error
+	if errFind != nil {
 		merchant := models.Merchant{
-			UserID:       app.UserID,
-			BusinessName: app.BusinessName,
-			Slug:         fmt.Sprintf("%s-%s", app.BusinessType, uuid.New().String()[:8]),
-			BusinessType: &app.BusinessType,
-			TaxID:        app.TINNumber,
-			CityID:       matchedCityID,
-			Status:       "active",
-			IsVerified:   true,
-			Phone:        phone,
-			FullAddress:  fullAddress,
-			LogoURL:      logoURL,
-			Location:     merchantLocation,
-			Config:       configJSON,
+			UserID:        app.UserID,
+			BusinessName:  app.BusinessName,
+			Slug:          fmt.Sprintf("%s-%s", app.BusinessType, uuid.New().String()[:8]),
+			BusinessType:  &app.BusinessType,
+			OwnerName:     ownerName,
+			Email:         ownerEmail,
+			CountryID:     countryID,
+			ZoneID:        matchedZoneID,
+			CityID:        matchedCityID,
+			CityName:      cityName,
+			Postcode:      postcode,
+			Landmark:      landmark,
+			TaxID:         app.TINNumber,
+			Status:        "active",
+			IsVerified:    true,
+			Phone:         phone,
+			FullAddress:   fullAddress,
+			LogoURL:       logoURL,
+			CoverImageURL: coverURL,
+			Location:      merchantLocation,
+			Lat:           latPtr,
+			Lng:           lngPtr,
+			Config:        configJSON,
 		}
 		if app.BankAccount != nil || app.MFSNumber != nil {
 			bankJSON, _ := json.Marshal(map[string]interface{}{
@@ -243,36 +386,59 @@ func (r *restaurantRepository) ApproveMerchantOnboarding(ctx context.Context, ap
 		}
 
 		if hasLocation {
-			lat := math.Round(*app.Latitude*1e6) / 1e6
-			lng := math.Round(*app.Longitude*1e6) / 1e6
-			if err := tx.Exec(`UPDATE merchants SET location = ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography WHERE id = ?`, lng, lat, merchant.ID).Error; err != nil {
+			if err := tx.Exec(`UPDATE merchants SET location = ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, lat = ?, lng = ? WHERE id = ?`, *lngPtr, *latPtr, *latPtr, *lngPtr, merchant.ID).Error; err != nil {
 				tx.Rollback()
 				return err
 			}
 		}
 	} else {
-		// Existing merchant: ensure location/phone/address/logo are updated if set in application
+		// Existing merchant: copy application fields only where the live store is still empty (preserving admin edits)
 		updates := map[string]interface{}{
 			"status":      "active",
 			"is_verified": true,
 		}
-		if phone != nil {
+		if phone != nil && (existing.Phone == nil || strings.TrimSpace(*existing.Phone) == "") {
 			updates["phone"] = phone
 		}
-		if fullAddress != nil {
+		if fullAddress != nil && (existing.FullAddress == nil || strings.TrimSpace(*existing.FullAddress) == "") {
 			updates["full_address"] = fullAddress
 		}
-		if logoURL != nil {
+		if logoURL != nil && (existing.LogoURL == nil || strings.TrimSpace(*existing.LogoURL) == "") {
 			updates["logo_url"] = logoURL
+		}
+		if coverURL != nil && (existing.CoverImageURL == nil || strings.TrimSpace(*existing.CoverImageURL) == "") {
+			updates["cover_image_url"] = coverURL
+		}
+		if ownerName != nil && (existing.OwnerName == nil || strings.TrimSpace(*existing.OwnerName) == "") {
+			updates["owner_name"] = ownerName
+		}
+		if ownerEmail != nil && (existing.Email == nil || strings.TrimSpace(*existing.Email) == "") {
+			updates["email"] = ownerEmail
+		}
+		if countryID != nil && existing.CountryID == nil {
+			updates["country_id"] = countryID
+		}
+		if matchedZoneID != nil && existing.ZoneID == nil {
+			updates["zone_id"] = matchedZoneID
+		}
+		if matchedCityID != nil && existing.CityID == nil {
+			updates["city_id"] = matchedCityID
+		}
+		if cityName != nil && (existing.CityName == nil || strings.TrimSpace(*existing.CityName) == "") {
+			updates["city_name"] = cityName
+		}
+		if postcode != nil && (existing.Postcode == nil || strings.TrimSpace(*existing.Postcode) == "") {
+			updates["postcode"] = postcode
+		}
+		if landmark != nil && (existing.Landmark == nil || strings.TrimSpace(*existing.Landmark) == "") {
+			updates["landmark"] = landmark
 		}
 		if err := tx.Model(&existing).Updates(updates).Error; err != nil {
 			tx.Rollback()
 			return err
 		}
 		if hasLocation {
-			lat := math.Round(*app.Latitude*1e6) / 1e6
-			lng := math.Round(*app.Longitude*1e6) / 1e6
-			if err := tx.Exec(`UPDATE merchants SET location = ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, config = COALESCE(config, '{}'::jsonb) || '{"needs_location": false}'::jsonb WHERE id = ?`, lng, lat, existing.ID).Error; err != nil {
+			if err := tx.Exec(`UPDATE merchants SET location = ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, lat = ?, lng = ?, config = COALESCE(config, '{}'::jsonb) || '{"needs_location": false}'::jsonb WHERE id = ?`, *lngPtr, *latPtr, *latPtr, *lngPtr, existing.ID).Error; err != nil {
 				tx.Rollback()
 				return err
 			}

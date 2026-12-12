@@ -1,6 +1,8 @@
 import { formatNumber, i18n, t} from '$lib/i18n/index.svelte.js';
 import { country } from '$lib/stores/country.svelte';
 
+export const DEFAULT_PREP_TIME_MIN = 20;
+
 export interface DeliveryEstimate {
 	distanceKm: number;
 	prepTimeMin: number;
@@ -103,7 +105,7 @@ export function getDeliveryEstimate(params: {
 	const prep =
 		typeof params.prepTimeMin === 'number' && params.prepTimeMin > 0
 			? Math.round(params.prepTimeMin)
-			: 20;
+			: DEFAULT_PREP_TIME_MIN;
 
 	// City bike delivery speed ~18-20 km/h (~3.2 min/km), inter-city ~45 km/h (~1.33 min/km)
 	const travelTimeMin = hasExactDistance

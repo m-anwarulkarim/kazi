@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Badge } from "$lib/components/ui/badge/index.js";
   import { Clock, MapPin, Sparkles, Star, Store } from "lucide-svelte";
-  import { getDeliveryEstimate } from "$lib/utils/delivery-eta";
+  import { getDeliveryEstimate, DEFAULT_PREP_TIME_MIN } from "$lib/utils/delivery-eta";
   import { i18n, t } from "$lib/i18n/index.svelte.js";
   import type { AIRecommendation, RestaurantNearby } from "../_lib/types";
 
@@ -46,7 +46,7 @@
         {@const cover = rec.cover_image_url || store?.cover_image_url || ""}
         {@const recEta = getDeliveryEstimate({
           distanceKm: rec.distance_km ?? store?.distance_km,
-          prepTimeMin: rec.prep_time_avg || store?.prep_time_avg || 25,
+          prepTimeMin: rec.prep_time_avg || store?.prep_time_avg || DEFAULT_PREP_TIME_MIN,
         })}
         {@const reasonText = isBn
           ? rec.reason_bn || rec.reason

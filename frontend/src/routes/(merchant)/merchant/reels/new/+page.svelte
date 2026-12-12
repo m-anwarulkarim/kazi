@@ -13,7 +13,7 @@
 		}
 		saving = true;
 		try {
-			const res = await api.post('/merchants/my/reels', {
+			const res = await api.post('/restaurants/my/reels', {
 				title: payload.title,
 				caption: payload.caption,
 				video_url: payload.video_url,

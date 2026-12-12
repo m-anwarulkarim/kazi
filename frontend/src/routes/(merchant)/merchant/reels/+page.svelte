@@ -67,7 +67,7 @@
 
 	async function loadReels() {
 		try {
-			const res = await api.get<{ reels: any[] }>('/merchants/my/reels');
+			const res = await api.get<{ reels: any[] }>('/restaurants/my/reels');
 			if (res.success && Array.isArray(res.data?.reels)) {
 				reels = res.data.reels;
 			}
@@ -78,7 +78,7 @@
 
 	async function loadStreams() {
 		try {
-			const res = await api.get<{ streams: any[] }>('/merchants/my/live-streams');
+			const res = await api.get<{ streams: any[] }>('/restaurants/my/live-streams');
 			if (res.success && Array.isArray(res.data?.streams)) {
 				streams = res.data.streams;
 			}
@@ -90,7 +90,7 @@
 	async function deleteReel(id: string) {
 		if (!confirm('Are you sure you want to delete this reel?')) return;
 		try {
-			const res = await api.delete(`/merchants/my/reels/${id}`);
+			const res = await api.delete(`/restaurants/my/reels/${id}`);
 			if (res.success) {
 				toast.success('Reel deleted.');
 				await loadReels();
@@ -109,7 +109,7 @@
 		}
 		creatingLive = true;
 		try {
-			const res = await api.post('/merchants/my/live-streams', {
+			const res = await api.post('/restaurants/my/live-streams', {
 				title: lTitle.trim(),
 				description: lDesc.trim(),
 				stream_url: lStreamUrl.trim(),
@@ -135,7 +135,7 @@
 
 	async function setStreamStatus(id: string, status: 'live' | 'ended') {
 		try {
-			await api.patch(`/merchants/my/live-streams/${id}/status`, { status });
+			await api.patch(`/restaurants/my/live-streams/${id}/status`, { status });
 			toast.success(`Stream marked as ${status}.`);
 			await loadStreams();
 		} catch (err) {

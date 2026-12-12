@@ -19,6 +19,21 @@ export function portalForPath(pathname: string): Portal {
 	return 'public';
 }
 
+const PUBLIC_AUTH_PREFIXES = [
+	'/merchant/register',
+	'/merchant/login',
+	'/rider/register',
+	'/rider/login',
+	'/admin/login',
+	'/login',
+	'/register'
+];
+
+/** True on public login / onboarding routes that must never silently inherit another tab's mirrored session. */
+export function isPublicAuthRoute(pathname: string): boolean {
+	return PUBLIC_AUTH_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+}
+
 function normalizeRole(role: unknown): string {
 	const r = String(role ?? '').trim().toLowerCase();
 	return r === 'rider' ? 'driver' : r;
@@ -109,6 +124,7 @@ export async function withRefreshLock<T>(fn: () => Promise<T>): Promise<T> {
 }
 
 function mirroredLoginFitsThisTab(): boolean {
+	if (isPublicAuthRoute(window.location.pathname)) return false;
 	return roleFitsPortal(
 		readRoleFromUserJson(localStorage.getItem('kazi_user')),
 		portalForPath(window.location.pathname)

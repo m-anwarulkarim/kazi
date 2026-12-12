@@ -4,7 +4,13 @@ import { cart } from '$lib/stores/cart.svelte';
 import { riderDuty } from '$lib/stores/rider-duty.svelte';
 import type { User, MerchantMembership } from '$lib/types';
 import { hasPermission as matchPermission, hasAnyPermission as matchAnyPermission } from '$lib/rbac/matcher';
-import { portalForPath, roleFitsPortal, readRoleFromUserJson, tabOwnsMirror } from '$lib/auth/tab-session';
+import {
+	portalForPath,
+	roleFitsPortal,
+	readRoleFromUserJson,
+	tabOwnsMirror,
+	isPublicAuthRoute
+} from '$lib/auth/tab-session';
 import { emitSessionReset } from '$lib/utils/session-events';
 
 export type UserRole = 'customer' | 'merchant' | 'driver' | 'admin' | 'super_admin' | 'rider';
@@ -58,11 +64,16 @@ class AuthStore {
 			// Each tab keeps its own session in sessionStorage. A brand-new tab may adopt the mirrored
 			// (persistent-role) login from localStorage, but only if it fits the portal being opened:
 			// /merchant or /rider never silently inherit an admin/customer login.
-			const portal = portalForPath(window.location.pathname);
+			const pathname = window.location.pathname;
+			const portal = portalForPath(pathname);
 			const ssToken = sessionStorage.getItem('access_token');
 			const lsToken = localStorage.getItem('access_token');
 			const lsUser = localStorage.getItem('kazi_user');
-			const adopt = !ssToken && !!lsToken && roleFitsPortal(readRoleFromUserJson(lsUser), portal);
+			const adopt =
+				!ssToken &&
+				!!lsToken &&
+				!isPublicAuthRoute(pathname) &&
+				roleFitsPortal(readRoleFromUserJson(lsUser), portal);
 			if (adopt && lsToken) {
 				sessionStorage.setItem('access_token', lsToken);
 				const lsRefresh = localStorage.getItem('refresh_token');
@@ -350,12 +361,15 @@ class AuthStore {
 				localStorage.setItem('kazi_user', serializedUser);
 			}
 
-			// Session-only roles (merchant/rider) get session cookies (no Max-Age)
-			const maxAge = this.cookieMaxAge(role);
-			const sec = window.location.protocol === 'https:' ? ' Secure;' : '';
-			document.cookie = `kazi_auth=1; Path=/; SameSite=Lax;${sec}${maxAge}`;
-			if (role) {
-				document.cookie = `kazi_role=${encodeURIComponent(role)}; Path=/; SameSite=Lax;${sec}${maxAge}`;
+			// Session-only roles (merchant/rider) must NOT overwrite shared SSR cookies
+			// when a persistent mirror (e.g. an active Admin tab) already exists.
+			if (!this.shouldUseSessionStorage(role) || !localStorage.getItem('access_token')) {
+				const maxAge = this.cookieMaxAge(role);
+				const sec = window.location.protocol === 'https:' ? ' Secure;' : '';
+				document.cookie = `kazi_auth=1; Path=/; SameSite=Lax;${sec}${maxAge}`;
+				if (role) {
+					document.cookie = `kazi_role=${encodeURIComponent(role)}; Path=/; SameSite=Lax;${sec}${maxAge}`;
+				}
 			}
 		}
 	}
@@ -537,7 +551,7 @@ class AuthStore {
 			sessionStorage.removeItem('access_token');
 			sessionStorage.removeItem('refresh_token');
 			sessionStorage.removeItem('kazi_user');
-			if (!ownToken || ownToken === mirrored) {
+			if (ownToken && ownToken === mirrored) {
 				localStorage.removeItem('access_token');
 				localStorage.removeItem('refresh_token');
 				localStorage.removeItem('kazi_user');
