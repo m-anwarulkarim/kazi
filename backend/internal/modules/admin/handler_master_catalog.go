@@ -50,8 +50,10 @@ type MasterProductInput struct {
 
 type MasterProductView struct {
 	models.MasterProduct
-	CategoryName       string `json:"category_name,omitempty"`
-	AssignedStoreCount int64  `json:"assigned_store_count"`
+	CategoryName        string           `json:"category_name,omitempty"`
+	AssignedStoreCount  int64            `json:"assigned_store_count"`
+	AssignedMerchantIDs models.StringArr `gorm:"column:assigned_merchant_ids;type:text[]" json:"assigned_merchant_ids"`
+	AssignedStoreNames  models.StringArr `gorm:"column:assigned_store_names;type:text[]" json:"assigned_store_names"`
 }
 
 func friendlyMasterCatalogErr(op string, err error, fallback string) string {
@@ -87,7 +89,9 @@ func (h *AdminHandler) ListMasterProducts(w http.ResponseWriter, r *http.Request
 	tx := db.Table("master_products mp").
 		Select(`mp.*,
 			COALESCE(mc.name, '') AS category_name,
-			COALESCE((SELECT COUNT(*) FROM products p WHERE p.master_product_id = mp.id AND p.deleted_at IS NULL AND p.archived_at IS NULL), 0) AS assigned_store_count`).
+			COALESCE((SELECT COUNT(DISTINCT p.merchant_id) FROM products p WHERE p.master_product_id = mp.id AND p.deleted_at IS NULL AND p.archived_at IS NULL), 0) AS assigned_store_count,
+			COALESCE((SELECT ARRAY_AGG(sub.mid ORDER BY sub.bname, sub.mid) FROM (SELECT DISTINCT p.merchant_id::text AS mid, COALESCE(m.business_name, 'Store') AS bname FROM products p JOIN merchants m ON m.id = p.merchant_id WHERE p.master_product_id = mp.id AND p.deleted_at IS NULL AND p.archived_at IS NULL) sub), '{}'::text[]) AS assigned_merchant_ids,
+			COALESCE((SELECT ARRAY_AGG(sub.bname ORDER BY sub.bname, sub.mid) FROM (SELECT DISTINCT p.merchant_id::text AS mid, COALESCE(m.business_name, 'Store') AS bname FROM products p JOIN merchants m ON m.id = p.merchant_id WHERE p.master_product_id = mp.id AND p.deleted_at IS NULL AND p.archived_at IS NULL) sub), '{}'::text[]) AS assigned_store_names`).
 		Joins("LEFT JOIN merchant_categories mc ON mc.id = mp.master_category_id")
 
 	if vertical != "" && vertical != "all" {
@@ -316,7 +320,7 @@ func assignMasterProductTx(
 		}
 		var existingCount int64
 		if qErr := tx.Table("products").
-			Where("merchant_id = ? AND master_product_id = ? AND deleted_at IS NULL", mid, mp.ID).
+			Where("merchant_id = ? AND master_product_id = ? AND deleted_at IS NULL AND archived_at IS NULL", mid, mp.ID).
 			Count(&existingCount).Error; qErr != nil {
 			return assigned, skipped, qErr
 		}
@@ -332,7 +336,7 @@ func assignMasterProductTx(
 			if qErr := tx.Table("product_categories").
 				Select("id").
 				Where("merchant_id = ? AND master_category_id = ?", mid, *mp.MasterCategoryID).
-				Scan(&cid).Error; qErr != nil {
+				Limit(1).Scan(&cid).Error; qErr != nil {
 				return assigned, skipped, qErr
 			}
 			if cid != uuid.Nil {
@@ -343,20 +347,32 @@ func assignMasterProductTx(
 					return assigned, skipped, qErr
 				}
 				if mc.ID != uuid.Nil {
-					slugVal := mc.Slug + "-" + mid.String()[:6]
-					newCat := models.ProductCategory{
-						ID:               uuid.New(),
-						MerchantID:       mid,
-						MasterCategoryID: &mc.ID,
-						Name:             mc.Name,
-						NameBn:           mc.NameBn,
-						Slug:             &slugVal,
-						IsActive:         true,
+					var existingByName uuid.UUID
+					if nErr := tx.Table("product_categories").
+						Select("id").
+						Where("merchant_id = ? AND LOWER(name) = LOWER(?)", mid, mc.Name).
+						Limit(1).Scan(&existingByName).Error; nErr != nil {
+						return assigned, skipped, nErr
 					}
-					if cErr := tx.Create(&newCat).Error; cErr != nil {
-						return assigned, skipped, cErr
+					if existingByName != uuid.Nil {
+						storeCatID = &existingByName
+					} else {
+						slugVal := mc.Slug + "-" + mid.String()[:6]
+						newCat := models.ProductCategory{
+							ID:               uuid.New(),
+							MerchantID:       mid,
+							MasterCategoryID: &mc.ID,
+							Name:             mc.Name,
+							NameBn:           mc.NameBn,
+							Slug:             &slugVal,
+							IsActive:         true,
+							Translations:     models.JSON("{}"),
+						}
+						if cErr := tx.Create(&newCat).Error; cErr != nil {
+							return assigned, skipped, cErr
+						}
+						storeCatID = &newCat.ID
 					}
-					storeCatID = &newCat.ID
 				}
 			}
 		}
@@ -466,11 +482,71 @@ func (h *AdminHandler) AssignMasterProductToStores(w http.ResponseWriter, r *htt
 		response.Error(w, http.StatusInternalServerError, friendlyMasterCatalogErr("assign", err, "Could not assign Master Product to the selected stores. Please try again."))
 		return
 	}
+	h.invalidateStoreMenuCaches(r.Context(), req.MerchantIDs)
 
 	response.Success(w, http.StatusOK, "Master product assigned to stores", map[string]interface{}{
 		"master_product_id": mp.ID,
 		"assigned_count":    assigned,
 		"skipped_count":     skipped,
+	})
+}
+
+func (h *AdminHandler) invalidateStoreMenuCaches(ctx interface{ Value(any) any }, merchantIDs []uuid.UUID) {
+	rdb := h.service.GetRDB()
+	if rdb == nil {
+		return
+	}
+	c, ok := ctx.(interface {
+		Deadline() (time.Time, bool)
+		Done() <-chan struct{}
+		Err() error
+		Value(any) any
+	})
+	if !ok {
+		return
+	}
+	for _, mid := range merchantIDs {
+		if mid == uuid.Nil {
+			continue
+		}
+		_ = rdb.Del(c,
+			"rest:menu:"+mid.String(),
+			"restaurant:menu:"+mid.String(),
+		).Err()
+	}
+}
+
+func (h *AdminHandler) UnassignMasterProductFromStore(w http.ResponseWriter, r *http.Request) {
+	mpID, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid master product ID")
+		return
+	}
+	merchantID, err := uuid.Parse(chi.URLParam(r, "merchantId"))
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, "Invalid store ID")
+		return
+	}
+	now := time.Now().UTC()
+	res := h.service.GetDB().WithContext(r.Context()).
+		Table("products").
+		Where("merchant_id = ? AND master_product_id = ? AND deleted_at IS NULL AND archived_at IS NULL", merchantID, mpID).
+		Updates(map[string]any{
+			"master_product_id": nil,
+			"is_available":      false,
+			"status":            "archived",
+			"archived_at":       now,
+			"updated_at":        now,
+		})
+	if res.Error != nil {
+		response.Error(w, http.StatusInternalServerError, friendlyMasterCatalogErr("unassign", res.Error, "Could not unassign product from store."))
+		return
+	}
+	h.invalidateStoreMenuCaches(r.Context(), []uuid.UUID{merchantID})
+	response.Success(w, http.StatusOK, "Store unassigned from master product", map[string]any{
+		"master_product_id": mpID,
+		"merchant_id":       merchantID,
+		"affected":          res.RowsAffected,
 	})
 }
 
@@ -541,6 +617,7 @@ func (h *AdminHandler) BulkAssignMasterProductsToStores(w http.ResponseWriter, r
 		response.Error(w, http.StatusInternalServerError, friendlyMasterCatalogErr("bulk-assign", err, "Could not bulk-assign Master Products to the selected stores."))
 		return
 	}
+	h.invalidateStoreMenuCaches(r.Context(), req.MerchantIDs)
 
 	response.Success(w, http.StatusOK, "Master products bulk-assigned to stores", map[string]interface{}{
 		"assigned_count": totalAssigned,

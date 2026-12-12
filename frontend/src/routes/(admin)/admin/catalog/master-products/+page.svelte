@@ -12,7 +12,9 @@
 		Barcode,
 		Tag,
 		Loader2,
-		Globe2
+		Globe2,
+		ExternalLink,
+		Unlink
 	} from 'lucide-svelte';
 	import { api } from '$lib/api';
 	import { mediaUrl } from '$lib/utils/media-url';
@@ -40,6 +42,8 @@
 		unit_value?: number | null;
 		is_active: boolean;
 		assigned_store_count: number;
+		assigned_merchant_ids?: string[];
+		assigned_store_names?: string[];
 		created_at: string;
 	}
 
@@ -83,6 +87,44 @@
 	let assignOverridePrice = $state('');
 	let assignInitialStock = $state('20');
 	let assigning = $state(false);
+
+	// Assigned Stores viewer/unassign modal state
+	let showStoresModal = $state(false);
+	let storesModalItem = $state<MasterProduct | null>(null);
+	let unassigningMerchantId = $state<string | null>(null);
+
+	let searchDebounceTimer: ReturnType<typeof setTimeout> | null = null;
+	let loadSeq = 0;
+
+	const CURRENCY_SYMBOLS: Record<string, string> = {
+		GBP: '£',
+		USD: '$',
+		EUR: '€',
+		BDT: '৳',
+		INR: '₹',
+		CAD: 'CA$',
+		AUD: 'A$',
+		AED: 'AED ',
+		SAR: 'SAR ',
+		PKR: 'Rs '
+	};
+
+	function currencySymbolFor(code?: string | null): string {
+		const c = (code || '').trim().toUpperCase();
+		if (c && CURRENCY_SYMBOLS[c]) return CURRENCY_SYMBOLS[c];
+		if (c) return `${c} `;
+		return country.current?.currency_symbol || '';
+	}
+
+	function formatMasterPrice(minorUnits: number, currencyCode?: string | null): string {
+		const major = (minorUnits || 0) / 100;
+		const c = (currencyCode || '').trim().toUpperCase();
+		if (c) {
+			const sym = currencySymbolFor(c);
+			return `${sym}${major.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+		}
+		return formatPrice(major);
+	}
 
 	const canCreate = $derived(auth.hasPermission('catalog.create'));
 	const canEdit = $derived(auth.hasPermission('catalog.edit'));
@@ -159,7 +201,33 @@
 		});
 	});
 
+	const alreadyAssignedSet = $derived(
+		new Set(
+			!bulkAssignMode && assignTarget?.assigned_merchant_ids
+				? assignTarget.assigned_merchant_ids
+				: []
+		)
+	);
+
+	const assignableFilteredStores = $derived(
+		filteredStores.filter((s) => !alreadyAssignedSet.has(s.id))
+	);
+
+	function scheduleSearchLoad() {
+		if (searchDebounceTimer) clearTimeout(searchDebounceTimer);
+		searchDebounceTimer = setTimeout(() => {
+			void loadMasterProducts();
+		}, 250);
+	}
+
+	function clearSearch() {
+		search = '';
+		if (searchDebounceTimer) clearTimeout(searchDebounceTimer);
+		void loadMasterProducts();
+	}
+
 	async function loadMasterProducts() {
+		const seq = ++loadSeq;
 		loading = true;
 		try {
 			const params = new URLSearchParams();
@@ -167,11 +235,18 @@
 			if (verticalFilter !== 'all') params.set('vertical', verticalFilter);
 			const qs = params.toString() ? `?${params.toString()}` : '';
 			const res = await api.get<MasterProduct[]>(`/admin/catalog/master-products${qs}`);
+			if (seq !== loadSeq) return;
 			items = Array.isArray(res.data) ? res.data : [];
+			if (storesModalItem) {
+				const refreshed = items.find((it) => it.id === storesModalItem?.id) ?? null;
+				storesModalItem = refreshed;
+				if (!refreshed) showStoresModal = false;
+			}
 		} catch (e: unknown) {
+			if (seq !== loadSeq) return;
 			toast.error((e as Error)?.message || 'Failed to load master catalog');
 		} finally {
-			loading = false;
+			if (seq === loadSeq) loading = false;
 		}
 	}
 
@@ -235,7 +310,29 @@
 		await ensureStoresLoaded();
 	}
 
+	function openStoresModal(item: MasterProduct) {
+		storesModalItem = item;
+		showStoresModal = true;
+	}
+
+	async function unassignStore(item: MasterProduct, merchantId: string, storeName: string) {
+		if (!confirm(`Remove "${item.name}" from "${storeName}"? The store's copy will be archived.`)) {
+			return;
+		}
+		unassigningMerchantId = merchantId;
+		try {
+			await api.delete(`/admin/catalog/master-products/${item.id}/stores/${merchantId}`);
+			toast.success(`Unassigned from ${storeName}`);
+			await loadMasterProducts();
+		} catch (err: unknown) {
+			toast.error((err as Error)?.message || 'Failed to unassign store');
+		} finally {
+			unassigningMerchantId = null;
+		}
+	}
+
 	function toggleMerchantSelection(id: string) {
+		if (alreadyAssignedSet.has(id)) return;
 		if (selectedMerchantIds.includes(id)) {
 			selectedMerchantIds = selectedMerchantIds.filter((m) => m !== id);
 		} else {
@@ -244,7 +341,7 @@
 	}
 
 	function selectAllFilteredStores() {
-		const ids = filteredStores.map((s) => s.id);
+		const ids = assignableFilteredStores.map((s) => s.id);
 		const allSelected = ids.length > 0 && ids.every((id) => selectedMerchantIds.includes(id));
 		if (allSelected) {
 			selectedMerchantIds = selectedMerchantIds.filter((id) => !ids.includes(id));
@@ -254,8 +351,9 @@
 	}
 
 	async function submitAssignToStores() {
-		if (selectedMerchantIds.length === 0) {
-			toast.error('Select at least one store');
+		const targetIds = selectedMerchantIds.filter((id) => !alreadyAssignedSet.has(id));
+		if (targetIds.length === 0) {
+			toast.info('Select at least one unassigned store');
 			return;
 		}
 		if (!bulkAssignMode && !assignTarget) return;
@@ -267,29 +365,37 @@
 					'/admin/catalog/master-products/bulk-assign',
 					{
 						master_product_ids: selectedMasterIds,
-						merchant_ids: selectedMerchantIds,
+						merchant_ids: targetIds,
 						initial_stock: !Number.isNaN(stockNum) ? stockNum : 20
 					}
 				);
 				const assigned = res.data?.assigned_count ?? 0;
 				const skipped = res.data?.skipped_count ?? 0;
-				toast.success(
-					`Bulk assigned ${assigned} store product(s)${skipped > 0 ? ` (${skipped} already existed)` : ''}`
-				);
+				if (assigned === 0 && skipped > 0) {
+					toast.info(`All ${skipped} selected store product(s) were already assigned.`);
+				} else {
+					toast.success(
+						`Bulk assigned ${assigned} store product(s)${skipped > 0 ? ` (${skipped} already existed)` : ''}`
+					);
+				}
 				selectedMasterIds = [];
 			} else if (assignTarget) {
 				const overridePriceNum = assignOverridePrice.trim() ? Number.parseFloat(assignOverridePrice) : null;
 				const res = await api.post<{ assigned_count: number; skipped_count: number }>(
 					`/admin/catalog/master-products/${assignTarget.id}/assign`,
 					{
-						merchant_ids: selectedMerchantIds,
+						merchant_ids: targetIds,
 						override_price: overridePriceNum !== null && !Number.isNaN(overridePriceNum) ? overridePriceNum : undefined,
 						initial_stock: !Number.isNaN(stockNum) ? stockNum : 20
 					}
 				);
 				const assigned = res.data?.assigned_count ?? 0;
 				const skipped = res.data?.skipped_count ?? 0;
-				toast.success(`Assigned to ${assigned} store(s)${skipped > 0 ? ` (${skipped} already had it)` : ''}`);
+				if (assigned === 0 && skipped > 0) {
+					toast.info(`Already assigned to all ${skipped} selected store(s).`);
+				} else {
+					toast.success(`Assigned to ${assigned} store(s)${skipped > 0 ? ` (${skipped} already had it)` : ''}`);
+				}
 			}
 			showAssignModal = false;
 			await loadMasterProducts();
@@ -340,10 +446,21 @@
 			<input
 				type="text"
 				bind:value={search}
+				oninput={scheduleSearchLoad}
 				onkeydown={(e) => e.key === 'Enter' && loadMasterProducts()}
 				placeholder="Search by product name, brand, SKU, or barcode..."
-				class="w-full rounded-xl border border-slate-200 py-2 pl-9 pr-3 text-sm focus:border-emerald-500 focus:outline-none"
+				class="w-full rounded-xl border border-slate-200 py-2 pl-9 pr-9 text-sm focus:border-emerald-500 focus:outline-none"
 			/>
+			{#if search}
+				<button
+					type="button"
+					onclick={clearSearch}
+					aria-label="Clear search"
+					class="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-0.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600 cursor-pointer"
+				>
+					<X class="h-3.5 w-3.5" />
+				</button>
+			{/if}
 		</div>
 		<select
 			bind:value={verticalFilter}
@@ -479,7 +596,7 @@
 								{/if}
 							</td>
 							<td class="px-4 py-3 font-semibold text-slate-900">
-								{formatPrice(item.default_price / 100)}
+								{formatMasterPrice(item.default_price, item.currency)}
 								{#if item.unit}
 									<span class="block text-xs font-normal text-slate-500">
 										{item.unit_value ? `${item.unit_value} ` : ''}{item.unit}
@@ -487,10 +604,17 @@
 								{/if}
 							</td>
 							<td class="px-4 py-3">
-								<span class="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
+								<button
+									type="button"
+									onclick={() => openStoresModal(item)}
+									class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold transition-colors cursor-pointer {item.assigned_store_count > 0
+										? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200/70'
+										: 'bg-slate-100 text-slate-500 hover:bg-slate-200/80'}"
+									title="View assigned stores"
+								>
 									<Store class="h-3 w-3" />
 									{item.assigned_store_count} store{item.assigned_store_count === 1 ? '' : 's'}
-								</span>
+								</button>
 							</td>
 							<td class="px-4 py-3 text-right">
 								<div class="inline-flex items-center gap-1.5">
@@ -558,7 +682,7 @@
 					{#if !bulkAssignMode}
 						<div>
 							<label class="mb-1 block text-xs font-semibold text-slate-700" for="assign-override-price">
-								Override Price ({country.current?.currency_symbol || ''})
+								Override Price ({currencySymbolFor(assignTarget?.currency).trim() || assignTarget?.currency || country.current?.currency_symbol || ''})
 							</label>
 							<input
 								id="assign-override-price"
@@ -595,9 +719,10 @@
 					<button
 						type="button"
 						onclick={selectAllFilteredStores}
-						class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+						disabled={assignableFilteredStores.length === 0}
+						class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50"
 					>
-						Toggle All ({filteredStores.length})
+						Toggle All ({assignableFilteredStores.length})
 					</button>
 				</div>
 
@@ -616,23 +741,37 @@
 
 				<div class="max-h-64 divide-y divide-slate-100 overflow-y-auto rounded-xl border border-slate-200">
 					{#each filteredStores as s (s.id)}
-						{@const checked = selectedMerchantIds.includes(s.id)}
+						{@const isAssigned = alreadyAssignedSet.has(s.id)}
+						{@const checked = !isAssigned && selectedMerchantIds.includes(s.id)}
 						<button
 							type="button"
+							disabled={isAssigned}
 							onclick={() => toggleMerchantSelection(s.id)}
-							class="flex w-full items-center justify-between px-3.5 py-2.5 text-left hover:bg-slate-50"
+							class="flex w-full items-center justify-between px-3.5 py-2.5 text-left transition-colors {isAssigned
+								? 'bg-emerald-50/40 cursor-not-allowed opacity-80'
+								: 'hover:bg-slate-50 cursor-pointer'}"
 						>
-							<div class="min-w-0">
-								<p class="truncate text-sm font-medium text-slate-900">{s.business_name}</p>
+							<div class="min-w-0 pr-2">
+								<div class="flex items-center gap-2">
+									<p class="truncate text-sm font-medium text-slate-900">{s.business_name}</p>
+									{#if isAssigned}
+										<span class="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
+											<Check class="h-2.5 w-2.5" />
+											Already Assigned
+										</span>
+									{/if}
+								</div>
 								<p class="text-xs text-slate-500">{s.business_type || 'store'}{s.city_name ? ` · ${s.city_name}` : ''}</p>
 							</div>
-							<div
-								class="flex h-5 w-5 shrink-0 items-center justify-center rounded border {checked
-									? 'border-emerald-600 bg-emerald-600 text-white'
-									: 'border-slate-300 bg-white'}"
-							>
-								{#if checked}<Check class="h-3.5 w-3.5" />{/if}
-							</div>
+							{#if !isAssigned}
+								<div
+									class="flex h-5 w-5 shrink-0 items-center justify-center rounded border {checked
+										? 'border-emerald-600 bg-emerald-600 text-white'
+										: 'border-slate-300 bg-white'}"
+								>
+									{#if checked}<Check class="h-3.5 w-3.5" />{/if}
+								</div>
+							{/if}
 						</button>
 					{:else}
 						<p class="py-8 text-center text-xs text-slate-400">No stores match your filter.</p>
@@ -659,6 +798,104 @@
 						{#if assigning}<Loader2 class="h-4 w-4 animate-spin" />{/if}
 						Assign Selected
 					</button>
+				</div>
+			</div>
+		</div>
+	</div>
+{/if}
+
+<!-- Assigned Stores Viewer & Unassign Modal -->
+{#if showStoresModal && storesModalItem}
+	{@const assignedIds = storesModalItem.assigned_merchant_ids ?? []}
+	{@const assignedNames = storesModalItem.assigned_store_names ?? []}
+	<div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
+		<div class="flex max-h-[85vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
+			<div class="flex items-center justify-between border-b border-slate-200 px-5 py-4">
+				<div class="min-w-0 pr-3">
+					<h2 class="truncate text-base font-bold text-slate-900">Assigned Stores</h2>
+					<p class="truncate text-xs text-slate-500">{storesModalItem.name}</p>
+				</div>
+				<button
+					type="button"
+					onclick={() => (showStoresModal = false)}
+					class="rounded-lg p-1 text-slate-400 hover:bg-slate-100 cursor-pointer"
+				>
+					<X class="h-5 w-5" />
+				</button>
+			</div>
+
+			<div class="flex-1 overflow-y-auto p-5">
+				{#if assignedIds.length === 0}
+					<div class="rounded-xl border border-dashed border-slate-200 py-10 text-center">
+						<Store class="mx-auto h-8 w-8 text-slate-300" />
+						<p class="mt-2 text-sm font-semibold text-slate-700">Not assigned to any store yet</p>
+						<p class="mt-0.5 text-xs text-slate-500">Click "Assign More Stores" below to clone this product into active stores.</p>
+					</div>
+				{:else}
+					<div class="divide-y divide-slate-100 rounded-xl border border-slate-200">
+						{#each assignedIds as mid, idx (mid)}
+							{@const storeName = assignedNames[idx] || 'Store'}
+							<div class="flex items-center justify-between gap-3 px-3.5 py-2.5">
+								<div class="flex min-w-0 items-center gap-2.5">
+									<div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700">
+										<Store class="h-4 w-4" />
+									</div>
+									<p class="truncate text-sm font-semibold text-slate-900">{storeName}</p>
+								</div>
+								<div class="flex shrink-0 items-center gap-1.5">
+									<a
+										href="/admin/catalog/products?merchant_id={mid}"
+										class="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+									>
+										<span>Products</span>
+										<ExternalLink class="h-3 w-3" />
+									</a>
+									{#if canEdit}
+										<button
+											type="button"
+											disabled={unassigningMerchantId === mid}
+											onclick={() => storesModalItem && unassignStore(storesModalItem, mid, storeName)}
+											class="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-50 cursor-pointer"
+										>
+											{#if unassigningMerchantId === mid}
+												<Loader2 class="h-3 w-3 animate-spin" />
+											{:else}
+												<Unlink class="h-3 w-3" />
+											{/if}
+											<span>Unassign</span>
+										</button>
+									{/if}
+								</div>
+							</div>
+						{/each}
+					</div>
+				{/if}
+			</div>
+
+			<div class="flex items-center justify-between border-t border-slate-200 bg-slate-50 px-5 py-3.5">
+				<span class="text-xs font-semibold text-slate-600">{assignedIds.length} store(s) assigned</span>
+				<div class="flex items-center gap-2">
+					<button
+						type="button"
+						onclick={() => (showStoresModal = false)}
+						class="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
+					>
+						Close
+					</button>
+					{#if canEdit}
+						<button
+							type="button"
+							onclick={() => {
+								const target = storesModalItem;
+								showStoresModal = false;
+								if (target) void openAssignModal(target);
+							}}
+							class="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-700 cursor-pointer"
+						>
+							<Plus class="h-3.5 w-3.5" />
+							Assign More Stores
+						</button>
+					{/if}
 				</div>
 			</div>
 		</div>
