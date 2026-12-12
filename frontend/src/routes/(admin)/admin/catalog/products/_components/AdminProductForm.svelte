@@ -179,11 +179,13 @@
 	let isDetachingToMaster = $derived(mode === 'edit' && catalogKind === 'store' && !merchantId);
 	let isMasterMode = $derived(catalogKind === 'master' || !merchantId);
 
-	let backHref = $derived(mode === 'edit' && catalogKind === 'master' ? '/admin/catalog/master-products' : '/admin/catalog/products');
+	let backHref = $derived(catalogKind === 'master' ? '/admin/catalog/master-products' : '/admin/catalog/products');
 
 	let pageTitle = $derived(
 		mode === 'create'
-			? 'Add Product'
+			? catalogKind === 'master'
+				? 'New Master Product'
+				: 'Add Product'
 			: catalogKind === 'master'
 				? 'Edit Master Product'
 				: 'Edit Product'

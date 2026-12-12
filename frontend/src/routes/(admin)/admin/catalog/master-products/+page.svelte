@@ -7,7 +7,6 @@
 		Edit2,
 		Trash2,
 		Store,
-		Upload,
 		X,
 		Check,
 		Barcode,
@@ -21,8 +20,6 @@
 	import { country } from '$lib/stores/country.svelte';
 	import { formatPrice } from '$lib/i18n/index.svelte.js';
 	import { toast } from 'svelte-sonner';
-	import CategoryTreePicker, { type CategoryTreeNode } from '$lib/components/shared/CategoryTreePicker.svelte';
-	import AiCatalogAssistButton from '$lib/components/shared/AiCatalogAssistButton.svelte';
 
 	interface MasterProduct {
 		id: string;
@@ -70,29 +67,8 @@
 	let search = $state('');
 	let verticalFilter = $state('all');
 
-	let globalCategories = $state<CategoryTreeNode[]>([]);
 	let stores = $state<StoreSummary[]>([]);
 	let storesLoaded = $state(false);
-
-	// Create/Edit modal state
-	let showFormModal = $state(false);
-	let editingId = $state<string | null>(null);
-	let saving = $state(false);
-	let uploadingImage = $state(false);
-
-	let formName = $state('');
-	let formBrand = $state('');
-	let formVertical = $state('grocery_mart');
-	let formSku = $state('');
-	let formBarcode = $state('');
-	let formDefaultPrice = $state('');
-	let formUnit = $state('');
-	let formUnitValue = $state('');
-	let formDescription = $state('');
-	let formImageUrl = $state('');
-	let formIsActive = $state(true);
-	let formCategoryIds = $state<string[]>([]);
-	let formPrimaryCategoryId = $state('');
 
 	// Assign to Stores modal state
 	let showAssignModal = $state(false);
@@ -107,18 +83,6 @@
 	const canCreate = $derived(auth.hasPermission('catalog.create'));
 	const canEdit = $derived(auth.hasPermission('catalog.edit'));
 	const canDelete = $derived(auth.hasPermission('catalog.delete'));
-
-	const filteredGlobalCategories = $derived.by(() => {
-		const v = formVertical.toLowerCase();
-		const matched = globalCategories.filter((c) => {
-			const cv = (c.vertical || '').toLowerCase();
-			if (!cv) return true;
-			if (v === 'grocery_mart') return cv === 'grocery_mart' || cv === 'grocery' || cv === 'mart' || cv === 'retail';
-			if (v === 'retail') return cv === 'retail' || cv === 'grocery_mart' || cv === 'convenience';
-			return cv === v;
-		});
-		return matched.length > 0 ? matched : globalCategories;
-	});
 
 	function mapStoreSlugToVertical(raw: string): string {
 		const s = (raw || '').trim().toLowerCase();
@@ -173,15 +137,6 @@
 		}
 	}
 
-	async function loadGlobalCategories() {
-		try {
-			const res = await api.get<CategoryTreeNode[]>('/admin/catalog/global-categories');
-			globalCategories = Array.isArray(res.data) ? res.data : [];
-		} catch {
-			globalCategories = [];
-		}
-	}
-
 	async function ensureStoresLoaded() {
 		if (storesLoaded) return;
 		try {
@@ -202,106 +157,7 @@
 
 	onMount(() => {
 		void loadMasterProducts();
-		void loadGlobalCategories();
 	});
-
-	function openCreateModal() {
-		editingId = null;
-		formName = '';
-		formBrand = '';
-		formVertical = verticalFilter === 'all' ? 'grocery_mart' : verticalFilter;
-		formSku = '';
-		formBarcode = '';
-		formDefaultPrice = '';
-		formUnit = '';
-		formUnitValue = '';
-		formDescription = '';
-		formImageUrl = '';
-		formIsActive = true;
-		formCategoryIds = [];
-		formPrimaryCategoryId = '';
-		showFormModal = true;
-	}
-
-	function openEditModal(item: MasterProduct) {
-		editingId = item.id;
-		formName = item.name || '';
-		formBrand = item.brand || '';
-		formVertical = item.vertical || 'grocery_mart';
-		formSku = item.sku || '';
-		formBarcode = item.barcode || '';
-		formDefaultPrice = item.default_price ? (item.default_price / 100).toFixed(2) : '';
-		formUnit = item.unit || '';
-		formUnitValue = item.unit_value ? String(item.unit_value) : '';
-		formDescription = item.description || '';
-		formImageUrl = item.images?.[0] || '';
-		formIsActive = item.is_active;
-		formPrimaryCategoryId = item.master_category_id || '';
-		formCategoryIds = item.master_category_id ? [item.master_category_id] : [];
-		showFormModal = true;
-	}
-
-	async function handleImageUpload(e: Event) {
-		const input = e.currentTarget as HTMLInputElement;
-		const file = input.files?.[0];
-		if (!file) return;
-		uploadingImage = true;
-		try {
-			const fd = new FormData();
-			fd.append('file', file);
-			const res = await api.upload<{ url: string }>('/upload?folder=products', fd);
-			if (res.data?.url) {
-				formImageUrl = res.data.url;
-				toast.success('Image uploaded');
-			}
-		} catch (err: unknown) {
-			toast.error((err as Error)?.message || 'Image upload failed');
-		} finally {
-			uploadingImage = false;
-			input.value = '';
-		}
-	}
-
-	async function saveMasterProduct() {
-		if (formName.trim().length < 1) {
-			toast.error('Product name must be at least 2 characters');
-			return;
-		}
-		saving = true;
-		try {
-			const parsedPrice = Number.parseFloat(formDefaultPrice) || 0;
-			const parsedUnitVal = formUnitValue.trim() ? Number.parseFloat(formUnitValue) : null;
-			const payload = {
-				name: formName.trim(),
-				brand: formBrand.trim(),
-				vertical: formVertical,
-				master_category_id: formPrimaryCategoryId || null,
-				sku: formSku.trim(),
-				barcode: formBarcode.trim(),
-				default_price: parsedPrice,
-				currency: country.current?.currency_code || 'BDT',
-				unit: formUnit.trim(),
-				unit_value: parsedUnitVal && !Number.isNaN(parsedUnitVal) ? parsedUnitVal : null,
-				description: formDescription.trim(),
-				image_url: formImageUrl.trim(),
-				images: formImageUrl.trim() ? [formImageUrl.trim()] : [],
-				is_active: formIsActive
-			};
-			if (editingId) {
-				await api.put(`/admin/catalog/master-products/${editingId}`, payload);
-				toast.success('Master product updated');
-			} else {
-				await api.post('/admin/catalog/master-products', payload);
-				toast.success('Master product created');
-			}
-			showFormModal = false;
-			await loadMasterProducts();
-		} catch (err: unknown) {
-			toast.error((err as Error)?.message || 'Failed to save master product');
-		} finally {
-			saving = false;
-		}
-	}
 
 	async function deleteMasterProduct(item: MasterProduct) {
 		if (!confirm(`Delete "${item.name}" from the Global Master Catalog? Existing store products will keep working.`)) {
@@ -397,14 +253,13 @@
 			</p>
 		</div>
 		{#if canCreate}
-			<button
-				type="button"
-				onclick={openCreateModal}
+			<a
+				href="/admin/catalog/master-products/create"
 				class="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-emerald-700"
 			>
 				<Plus class="h-4 w-4" />
 				New Master Product
-			</button>
+			</a>
 		{/if}
 	</div>
 
@@ -557,215 +412,6 @@
 		</div>
 	{/if}
 </div>
-
-<!-- Create / Edit Master Product Modal -->
-{#if showFormModal}
-	<div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs">
-		<div class="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
-			<div class="flex items-center justify-between border-b border-slate-200 px-5 py-4">
-				<h2 class="text-base font-bold text-slate-900">
-					{editingId ? 'Edit Master Product' : 'New Global Master Product'}
-				</h2>
-				<button type="button" onclick={() => (showFormModal = false)} class="rounded-lg p-1 text-slate-400 hover:bg-slate-100">
-					<X class="h-5 w-5" />
-				</button>
-			</div>
-
-			<div class="flex-1 space-y-4 overflow-y-auto p-5">
-				<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-					<div class="sm:col-span-2">
-						<div class="mb-1.5 flex flex-wrap items-center justify-between gap-2">
-							<label class="block text-xs font-semibold text-slate-700" for="mp-name">Product Name *</label>
-							<AiCatalogAssistButton
-								entityType="product"
-								currentTitle={formName}
-								currentDescription={formDescription}
-								imageUrl={formImageUrl}
-								serviceSlug={formVertical}
-								countryCode={country.code}
-								onApply={(res) => {
-									if (res.title) formName = res.title;
-									if (res.description) formDescription = res.description;
-								}}
-							/>
-						</div>
-						<input
-							id="mp-name"
-							type="text"
-							bind:value={formName}
-							placeholder="e.g. Fresh Milk 1L"
-							class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
-						/>
-					</div>
-					<div class="sm:col-span-2">
-						<label class="mb-1 block text-xs font-semibold text-slate-700" for="mp-brand">Brand</label>
-						<input
-							id="mp-brand"
-							type="text"
-							bind:value={formBrand}
-							placeholder="e.g. Aarong, Unilever, Square"
-							class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
-						/>
-					</div>
-				</div>
-
-				<div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
-					<div>
-						<label class="mb-1 block text-xs font-semibold text-slate-700">Vertical *</label>
-						<select
-							bind:value={formVertical}
-							class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
-						>
-							{#each VERTICALS.filter((v) => v.value !== 'all') as v}
-								<option value={v.value}>{v.label}</option>
-							{/each}
-						</select>
-					</div>
-					<div>
-						<label class="mb-1 block text-xs font-semibold text-slate-700">
-							Default Price ({country.current?.currency_symbol || ''})
-						</label>
-						<input
-							type="number"
-							step="0.01"
-							min="0"
-							bind:value={formDefaultPrice}
-							placeholder="0.00"
-							class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
-						/>
-					</div>
-					<div class="grid grid-cols-2 gap-2">
-						<div>
-							<label class="mb-1 block text-xs font-semibold text-slate-700">Unit Value</label>
-							<input
-								type="number"
-								step="any"
-								min="0"
-								bind:value={formUnitValue}
-								placeholder="500"
-								class="w-full rounded-xl border border-slate-200 px-2.5 py-2 text-sm focus:border-emerald-500 focus:outline-none"
-							/>
-						</div>
-						<div>
-							<label class="mb-1 block text-xs font-semibold text-slate-700">Unit</label>
-							<input
-								type="text"
-								bind:value={formUnit}
-								placeholder="ml / g / pcs"
-								class="w-full rounded-xl border border-slate-200 px-2.5 py-2 text-sm focus:border-emerald-500 focus:outline-none"
-							/>
-						</div>
-					</div>
-				</div>
-
-				<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-					<div>
-						<label class="mb-1 block text-xs font-semibold text-slate-700">SKU</label>
-						<input
-							type="text"
-							bind:value={formSku}
-							placeholder="e.g. MILK-1L-001"
-							class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
-						/>
-					</div>
-					<div>
-						<label class="mb-1 block text-xs font-semibold text-slate-700">Barcode (EAN / UPC)</label>
-						<input
-							type="text"
-							bind:value={formBarcode}
-							placeholder="e.g. 8941100123456"
-							class="w-full rounded-xl border border-slate-200 px-3 py-2 font-mono text-sm focus:border-emerald-500 focus:outline-none"
-						/>
-					</div>
-				</div>
-
-				<!-- Master Category Tree Picker -->
-				<div>
-					<label class="mb-1.5 block text-xs font-semibold text-slate-700">Master Category</label>
-					<CategoryTreePicker
-						categories={filteredGlobalCategories}
-						multi={false}
-						bind:selectedIds={formCategoryIds}
-						bind:primaryId={formPrimaryCategoryId}
-						verticalLabel={verticalBadgeLabel(formVertical)}
-						emptyText="No global categories found for this vertical."
-					/>
-				</div>
-
-				<!-- Real Image Upload -->
-				<div>
-					<label class="mb-1.5 block text-xs font-semibold text-slate-700">Product Image</label>
-					<div class="flex items-center gap-4 rounded-xl border border-dashed border-slate-300 p-3">
-						{#if formImageUrl}
-							<img
-								src={mediaUrl(formImageUrl)}
-								alt="Preview"
-								class="h-16 w-16 rounded-lg border border-slate-200 object-cover"
-							/>
-						{:else}
-							<div class="flex h-16 w-16 items-center justify-center rounded-lg bg-slate-100 text-slate-400">
-								<Package class="h-6 w-6" />
-							</div>
-						{/if}
-						<div class="flex-1">
-							<label class="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">
-								{#if uploadingImage}
-									<Loader2 class="h-3.5 w-3.5 animate-spin" /> Uploading...
-								{:else}
-									<Upload class="h-3.5 w-3.5" /> {formImageUrl ? 'Replace Image' : 'Upload Image'}
-								{/if}
-								<input type="file" accept="image/*" class="hidden" onchange={handleImageUpload} disabled={uploadingImage} />
-							</label>
-							{#if formImageUrl}
-								<button
-									type="button"
-									onclick={() => (formImageUrl = '')}
-									class="ml-2 text-xs text-rose-600 hover:underline"
-								>
-									Remove
-								</button>
-							{/if}
-						</div>
-					</div>
-				</div>
-
-				<div>
-					<label class="mb-1 block text-xs font-semibold text-slate-700">Description</label>
-					<textarea
-						rows="3"
-						bind:value={formDescription}
-						placeholder="Standard product details shown when stores adopt this item..."
-						class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
-					></textarea>
-				</div>
-
-				<label class="inline-flex items-center gap-2 text-sm font-medium text-slate-700">
-					<input type="checkbox" bind:checked={formIsActive} class="h-4 w-4 rounded border-slate-300 text-emerald-600" />
-					Active in Master Catalog (visible for merchants to adopt)
-				</label>
-			</div>
-
-			<div class="flex items-center justify-end gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3.5">
-				<button
-					type="button"
-					onclick={() => (showFormModal = false)}
-					class="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
-				>
-					Cancel
-				</button>
-				<button
-					type="button"
-					onclick={saveMasterProduct}
-					disabled={saving}
-					class="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
-				>
-					{#if saving}<Loader2 class="h-4 w-4 animate-spin" />{/if}
-					{editingId ? 'Save Changes' : 'Create Master Product'}
-				</button>
-			</div>
-		</div>
-	</div>
-{/if}
 
 <!-- Assign to Stores Modal -->
 {#if showAssignModal && assignTarget}
