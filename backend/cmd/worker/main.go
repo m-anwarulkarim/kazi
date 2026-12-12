@@ -112,6 +112,14 @@ func main() {
 			}(orderID, merchantLat, merchantLng, time.Until(timing.DispatchAt))
 		}
 	}
+	orderHandler.OnReadyForDispatch = func(ctx context.Context, orderID uuid.UUID, merchantLat, merchantLng float64) {
+		if !dispatchSvc.IsAutoAssignEnabled("food") {
+			return
+		}
+		if _, err := dispatchSvc.SmartDispatchWithOffer(ctx, orderID, merchantLat, merchantLng); err != nil {
+			zapLog.Debug("ready immediate dispatch skipped or failed", zap.Error(err), zap.String("order_id", orderID.String()))
+		}
+	}
 	paymentHandler := handlers.NewPaymentEventHandler(db, producer, zapLog)
 	paymentHandler.SetNotifier(notifier)
 	notifHandler := handlers.NewNotificationHandler(zapLog, nil)

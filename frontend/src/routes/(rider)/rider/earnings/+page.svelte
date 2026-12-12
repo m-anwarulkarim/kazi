@@ -168,7 +168,7 @@
 
         <form onsubmit={requestEwaAdvance} class="flex flex-col sm:flex-row gap-3 items-end text-xs">
           <div class="w-full sm:w-56">
-            <label for="ewa-amt" class="font-bold text-slate-700 block mb-1">{`Advance Amount (${country.current.currency})`}</label>
+            <label for="ewa-amt" class="font-bold text-slate-700 block mb-1">{`Advance Amount (${country.current.currency_symbol || country.current.currency})`}</label>
             <input
               id="ewa-amt"
               type="number"

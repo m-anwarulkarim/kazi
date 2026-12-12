@@ -248,16 +248,26 @@ func (s *orderService) CreateOrder(ctx context.Context, customerID uuid.UUID, re
 		}
 	}
 
+	var (
+		merchantCountryID *uuid.UUID
+		merchantZoneID    *uuid.UUID
+	)
 	if s.db != nil {
-		var pauseRow struct {
+		var merchantMeta struct {
 			PausedUntil *time.Time `gorm:"column:paused_until"`
+			CountryID   *uuid.UUID `gorm:"column:country_id"`
+			ZoneID      *uuid.UUID `gorm:"column:zone_id"`
 		}
 		if err := s.db.WithContext(ctx).Raw(
-			`SELECT paused_until FROM merchants WHERE id = ? AND deleted_at IS NULL`,
+			`SELECT paused_until, country_id, zone_id FROM merchants WHERE id = ? AND deleted_at IS NULL`,
 			req.MerchantID,
-		).Scan(&pauseRow).Error; err == nil && pauseRow.PausedUntil != nil && pauseRow.PausedUntil.After(time.Now().UTC()) {
-			if req.ScheduledAt == nil || !req.ScheduledAt.After(*pauseRow.PausedUntil) {
-				return nil, errors.New("This store is temporarily paused and not accepting new orders right now")
+		).Scan(&merchantMeta).Error; err == nil {
+			merchantCountryID = merchantMeta.CountryID
+			merchantZoneID = merchantMeta.ZoneID
+			if merchantMeta.PausedUntil != nil && merchantMeta.PausedUntil.After(time.Now().UTC()) {
+				if req.ScheduledAt == nil || !req.ScheduledAt.After(*merchantMeta.PausedUntil) {
+					return nil, errors.New("This store is temporarily paused and not accepting new orders right now")
+				}
 			}
 		}
 	}
@@ -355,6 +365,9 @@ func (s *orderService) CreateOrder(ctx context.Context, customerID uuid.UUID, re
 		PaymentStatus:        PaymentStatusPending,
 		CountryCode:          pricing.Market.Code,
 		Currency:             pricing.Market.Currency,
+		CountryID:            merchantCountryID,
+		ZoneID:               merchantZoneID,
+		PickupZoneID:         merchantZoneID,
 		DeliveryAddress:      &req.DeliveryAddress,
 		DeliveryLocation:     models.NewGeoPoint(req.DeliveryLat, req.DeliveryLng),
 		DeliveryNote:         StrPtr(req.SpecialInstructions),
@@ -665,6 +678,9 @@ func (s *orderService) UpdateStatus(ctx context.Context, orderID uuid.UUID, stat
 			_ = s.db.WithContext(ctx).Exec(`UPDATE drivers SET total_deliveries = total_deliveries + 1, updated_at = now() WHERE id = ?`, *old.DriverID).Error
 		}
 	}
+	if (target == StatusDelivered || target == StatusCancelled) && oldStatus != target && old != nil && old.DriverID != nil && *old.DriverID != uuid.Nil {
+		s.syncDriverAvailabilityAfterOrder(ctx, *old.DriverID)
+	}
 	if target == StatusRefunded {
 		if oldStatus == StatusDelivered {
 			if _, err := finance.ReverseOrderSettlement(ctx, s.db, orderID, "order refunded"); err != nil {
@@ -725,6 +741,53 @@ func (s *orderService) UpdateStatus(ctx context.Context, orderID uuid.UUID, stat
 	}
 
 	return nil
+}
+
+// syncDriverAvailabilityAfterOrder recomputes a driver's remaining active deliveries/rides/parcels
+// whenever an assigned order finishes (delivered or cancelled) and flips drivers.status from 'busy'
+// back to 'online' when capacity is free. Prevents riders from getting stuck in 'busy' after Admin
+// status overrides or cancellations.
+func (s *orderService) syncDriverAvailabilityAfterOrder(ctx context.Context, driverID uuid.UUID) {
+	if s.db == nil || driverID == uuid.Nil {
+		return
+	}
+	var counts struct {
+		ActiveOrders int `gorm:"column:active_orders"`
+		ActiveTotal  int `gorm:"column:active_total"`
+		MaxCapacity  int `gorm:"column:max_capacity"`
+	}
+	err := s.db.WithContext(ctx).Raw(`
+		SELECT
+			(SELECT COUNT(*)::int FROM orders WHERE driver_id = ? AND status NOT IN ('delivered','cancelled','refunded') AND archived_at IS NULL) AS active_orders,
+			(
+				(SELECT COUNT(*)::int FROM orders WHERE driver_id = ? AND status NOT IN ('delivered','cancelled','refunded') AND archived_at IS NULL) +
+				(SELECT COUNT(*)::int FROM ride_trips WHERE driver_id = ? AND status NOT IN ('completed','cancelled')) +
+				(SELECT COUNT(*)::int FROM parcel_orders WHERE driver_id = ? AND status NOT IN ('delivered','cancelled'))
+			) AS active_total,
+			GREATEST(COALESCE(d.max_concurrent_orders, 1), 1) AS max_capacity
+		FROM drivers d
+		WHERE d.id = ? AND d.deleted_at IS NULL
+	`, driverID, driverID, driverID, driverID, driverID).Scan(&counts).Error
+	if err != nil {
+		log.Printf("[order] syncDriverAvailabilityAfterOrder query failed for driver %s: %v", driverID, err)
+		return
+	}
+	if counts.ActiveTotal < counts.MaxCapacity {
+		_ = s.db.WithContext(ctx).Exec(`
+			UPDATE drivers
+			SET current_active_orders = ?,
+			    status = CASE WHEN status = 'busy' THEN 'online' ELSE status END,
+			    updated_at = NOW()
+			WHERE id = ? AND deleted_at IS NULL
+		`, counts.ActiveOrders, driverID).Error
+	} else {
+		_ = s.db.WithContext(ctx).Exec(`
+			UPDATE drivers
+			SET current_active_orders = ?,
+			    updated_at = NOW()
+			WHERE id = ? AND deleted_at IS NULL
+		`, counts.ActiveOrders, driverID).Error
+	}
 }
 
 // AdminUpdateStatus applies an admin status override through the same lifecycle graph, row lock,

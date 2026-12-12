@@ -1027,16 +1027,17 @@ func (s *logisticsService) GetAvailableOrders(ctx context.Context, countryID, zo
 	// rider with no zone assigned still sees every order in their country (opt-in zone
 	// restriction, matching the "unrestricted when unassigned" rule used elsewhere for zones).
 	q := s.db.WithContext(ctx).Preload("Items").Preload("Merchant").Preload("Vertical").
-		Where("driver_id IS NULL AND status IN (?, ?, ?) AND archived_at IS NULL", order.StatusConfirmed, order.StatusPreparing, order.StatusReady)
+		Joins("LEFT JOIN merchants m ON m.id = orders.merchant_id").
+		Where("orders.driver_id IS NULL AND orders.status IN (?, ?, ?) AND orders.archived_at IS NULL AND LOWER(COALESCE(orders.order_type, 'delivery')) NOT IN ('pickup', 'dine_in')", order.StatusConfirmed, order.StatusPreparing, order.StatusReady)
 	if countryID != nil {
-		q = q.Where("country_id = ?", *countryID)
+		q = q.Where("COALESCE(orders.country_id, m.country_id) = ?", *countryID)
 	}
 	if zoneID != nil {
-		q = q.Where("zone_id = ? OR zone_id IS NULL", *zoneID)
+		q = q.Where("COALESCE(orders.zone_id, m.zone_id) = ? OR COALESCE(orders.zone_id, m.zone_id) IS NULL", *zoneID)
 	}
 	var orders []models.Order
 	err := q.
-		Order("created_at ASC").
+		Order("orders.created_at ASC").
 		Limit(30).
 		Find(&orders).Error
 	if err != nil {

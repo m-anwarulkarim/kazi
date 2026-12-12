@@ -103,7 +103,7 @@ func (h *OrderHandler) resolveOrderChatParticipant(ctx context.Context, orderID,
 		Role string `gorm:"column:role"`
 	}
 	if uRes := h.db.WithContext(ctx).Raw(`
-		SELECT COALESCE(NULLIF(TRIM(CONCAT(first_name, ' ', last_name)), ''), phone, 'User') AS name,
+		SELECT COALESCE(NULLIF(TRIM(full_name), ''), phone, 'User') AS name,
 		       COALESCE(role, 'customer') AS role
 		FROM users WHERE id = ? LIMIT 1
 	`, uid).Scan(&usr); uRes.Error != nil || uRes.RowsAffected == 0 {

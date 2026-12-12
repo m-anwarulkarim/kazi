@@ -23,6 +23,9 @@ type OrderEventHandler struct {
 	// OnConfirmedForDispatch runs when an order first becomes "confirmed" and needs
 	// a rider. The callback should compute ring time and trigger SmartDispatchWithOffer.
 	OnConfirmedForDispatch func(ctx context.Context, orderID uuid.UUID, merchantLat, merchantLng float64)
+	// OnReadyForDispatch runs when a delivery order is marked "ready" with no rider yet,
+	// bypassing prep-time ring delay to trigger immediate offer-based dispatch.
+	OnReadyForDispatch func(ctx context.Context, orderID uuid.UUID, merchantLat, merchantLng float64)
 }
 
 // NewOrderEventHandler keeps its original signature; the legacy hub argument is
@@ -204,13 +207,21 @@ func (h *OrderEventHandler) HandleOrderStatusChanged(ctx context.Context, event 
 		}
 	}
 
-	// When NewStatus == "ready" and the order has a driver and orderNeedsRider: notify that driver's user
-	if payload.NewStatus == "ready" && o.DriverID != nil && orderNeedsRider(o.OrderType) {
-		var driverUsers []uuid.UUID
-		_ = h.db.WithContext(ctx).Raw(`SELECT user_id FROM drivers WHERE id = ?`, *o.DriverID).Scan(&driverUsers).Error
-		h.notifier.NotifyMany(ctx, driverUsers, "ORDER", "Order Ready!",
-			fmt.Sprintf("Order #%s is ready — please pick it up now.", o.Number),
-			map[string]interface{}{"entity_type": "order", "order_id": payload.OrderID, "status": "ready"})
+	// When NewStatus == "ready" and orderNeedsRider:
+	// - If no rider is assigned yet, trigger immediate dispatch (bypassing prep-time ring delay).
+	// - If a rider is already assigned, notify that driver's user to pick up now.
+	if payload.NewStatus == "ready" && orderNeedsRider(o.OrderType) {
+		if !hasRider && h.OnReadyForDispatch != nil {
+			if id, err := uuid.Parse(payload.OrderID); err == nil {
+				h.OnReadyForDispatch(ctx, id, o.MLat, o.MLng)
+			}
+		} else if o.DriverID != nil {
+			var driverUsers []uuid.UUID
+			_ = h.db.WithContext(ctx).Raw(`SELECT user_id FROM drivers WHERE id = ?`, *o.DriverID).Scan(&driverUsers).Error
+			h.notifier.NotifyMany(ctx, driverUsers, "ORDER", "Order Ready!",
+				fmt.Sprintf("Order #%s is ready — please pick it up now.", o.Number),
+				map[string]interface{}{"entity_type": "order", "order_id": payload.OrderID, "status": "ready"})
+		}
 	}
 
 	if payload.NewStatus == "cancelled" {
