@@ -312,6 +312,7 @@
 
 	function removeImage(idx: number) {
 		imageUrls = imageUrls.filter((_, i) => i !== idx);
+		fieldErrors = { ...fieldErrors, image_url: '' };
 	}
 
 	function addImageByUrl() {
@@ -321,6 +322,7 @@
 			imageUrls = [...imageUrls, u];
 		}
 		newImageUrlInput = '';
+		fieldErrors = { ...fieldErrors, image_url: '' };
 	}
 
 	async function handleImageUpload(e: Event) {
@@ -337,6 +339,7 @@
 					imageUrls = [...imageUrls, res.data.url];
 				}
 			}
+			fieldErrors = { ...fieldErrors, image_url: '' };
 			toast.success('Image(s) uploaded');
 		} catch {
 			toast.error('Image upload failed');
@@ -662,6 +665,7 @@
 					const mapped = mapApiErrorToField(msg, {
 						name: /name/i,
 						base_price: /price/i,
+						image_url: /image_url|image/i,
 						sku: /sku|barcode/i,
 						category: /category/i,
 						vertical: /vertical/i
@@ -793,6 +797,7 @@
 					name: /name/i,
 					merchant_id: /merchant|store/i,
 					base_price: /price/i,
+					image_url: /image_url|image/i,
 					sku: /sku|barcode/i,
 					category: /category/i,
 					cuisines: /cuisine/i
@@ -843,6 +848,7 @@
 				name: /name/i,
 				merchant_id: /merchant|store/i,
 				base_price: /price/i,
+				image_url: /image_url|image/i,
 				sku: /sku|barcode/i,
 				category: /category/i,
 				vertical: /vertical/i,
@@ -955,8 +961,8 @@
 							{/if}
 						</div>
 
-						<div class="grid grid-cols-1 gap-3 sm:grid-cols-2 {isMasterMode ? '' : 'xl:grid-cols-3'}">
-							{#if !isMasterMode}
+						<div class="grid grid-cols-1 gap-3 sm:grid-cols-2 {!isMasterMode && showFoodFields ? 'xl:grid-cols-3' : ''}">
+							{#if !isMasterMode && showFoodFields}
 								<div class="min-w-0">
 									<label class="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300" for="p-short-name">
 										Kitchen Short Name (KOT)
@@ -978,7 +984,7 @@
 								/>
 							</div>
 
-							<div class="min-w-0 {isMasterMode ? '' : 'sm:col-span-2 xl:col-span-1'}">
+							<div class="min-w-0 {!isMasterMode && showFoodFields ? 'sm:col-span-2 xl:col-span-1' : ''}">
 								<label class="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300" for="p-unit">
 									Unit (Grouped)
 								</label>
@@ -1066,7 +1072,10 @@
 				</Card>
 
 				<!-- 3. Multi-Image Gallery -->
-				<Card class="border-slate-200/80 dark:border-slate-800">
+				<Card
+					data-field="image_url"
+					class="border-slate-200/80 dark:border-slate-800 {fieldErrorClass(Boolean(fieldErrors.image_url))}"
+				>
 					<CardHeader class="flex flex-row items-center justify-between pb-3">
 						<CardTitle class="flex items-center gap-2 text-sm font-bold">
 							<ImagePlus class="h-4 w-4 text-[#5B4DFF]" />
@@ -1092,6 +1101,9 @@
 						</div>
 					</CardHeader>
 					<CardContent class="space-y-3">
+						{#if fieldErrors.image_url}
+							<p class="text-xs font-medium text-red-600">{fieldErrors.image_url}</p>
+						{/if}
 						{#if imageUrls.length > 0}
 							<div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
 								{#each imageUrls as url, idx (url + idx)}

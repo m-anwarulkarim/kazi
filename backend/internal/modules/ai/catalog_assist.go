@@ -189,9 +189,24 @@ func loadCatalogAssistImage(ctx context.Context, rawBase64, rawURL string) ([]by
 		return data, mime, nil
 	}
 
+	// First-party static frontend asset path (/images/...) — resolve against PUBLIC_APP_URL / FRONTEND_URL or degrade cleanly
+	if strings.HasPrefix(u, "/images/") {
+		if strings.Contains(u, "..") {
+			return nil, "", merchantAIValidationError("invalid local image path")
+		}
+		base := strings.TrimRight(strings.TrimSpace(os.Getenv("PUBLIC_APP_URL")), "/")
+		if base == "" {
+			base = strings.TrimRight(strings.TrimSpace(os.Getenv("FRONTEND_URL")), "/")
+		}
+		if base == "" {
+			return nil, "", nil
+		}
+		u = base + u
+	}
+
 	parsed, err := url.Parse(u)
 	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
-		return nil, "", merchantAIValidationError("image_url must be a valid http(s) URL or /uploads/ path")
+		return nil, "", merchantAIValidationError("image_url must be a valid http(s) URL or /uploads/, /media/, or /images/ path")
 	}
 
 	client := newSSRFSafeHTTPClient()
