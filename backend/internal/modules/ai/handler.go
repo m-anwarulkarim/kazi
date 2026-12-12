@@ -99,6 +99,10 @@ func (h *AIHandler) RegisterRoutes(r chi.Router, authMw func(http.Handler) http.
 			limited.Post("/summarize", h.Summarize)
 			limited.Post("/generate", h.GenerateContent)
 
+			// Role-scoped Portal Vision Search (Merchant, Rider, Admin)
+			limited.With(middleware.RequireRole("merchant", "driver", "rider", "admin", "super_admin")).
+				Post("/portal-search/vision", h.PortalVisionSearch)
+
 			// Phase 3: Merchant Portal AI (role-restricted)
 			limited.Group(func(m chi.Router) {
 				m.Use(middleware.RequireRole("merchant", "admin", "super_admin"))

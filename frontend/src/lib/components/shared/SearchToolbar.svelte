@@ -2,6 +2,7 @@
 	import type { Snippet } from 'svelte';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { Search, X } from 'lucide-svelte';
+	import PortalMediaSearchControls from './PortalMediaSearchControls.svelte';
 
 	let {
 		value = $bindable(''),
@@ -12,6 +13,9 @@
 		onclear = undefined,
 		filters = undefined,
 		actions = undefined,
+		enableVoice = false,
+		enableImage = false,
+		portal = 'merchant',
 		class: customClass = ''
 	}: {
 		value?: string;
@@ -22,8 +26,13 @@
 		onclear?: () => void;
 		filters?: Snippet;
 		actions?: Snippet;
+		enableVoice?: boolean;
+		enableImage?: boolean;
+		portal?: 'merchant' | 'rider' | 'admin';
 		class?: string;
 	} = $props();
+
+	const hasMediaControls = $derived(enableVoice || enableImage);
 
 	const hasQuery = $derived((value ?? '').trim().length > 0);
 	const showCountBadge = $derived(
@@ -60,19 +69,31 @@
 			{placeholder}
 			aria-label={placeholder}
 			onkeydown={handleKeydown}
-			class="pl-10 pr-9 h-10 bg-slate-50 dark:bg-slate-800/80 border-slate-200 dark:border-slate-700 rounded-xl text-xs font-medium text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus-visible:ring-2 focus-visible:ring-[#5B4DFF]/30 focus-visible:border-[#5B4DFF]"
+			class="pl-10 {hasMediaControls ? (hasQuery ? 'pr-24' : 'pr-16') : 'pr-9'} h-10 bg-slate-50 dark:bg-slate-800/80 border-slate-200 dark:border-slate-700 rounded-xl text-xs font-medium text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus-visible:ring-2 focus-visible:ring-[#5B4DFF]/30 focus-visible:border-[#5B4DFF]"
 		/>
-		{#if hasQuery}
-			<button
-				type="button"
-				onclick={clearSearch}
-				aria-label="Clear search"
-				title="Clear search"
-				class="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-slate-700/70 transition-colors cursor-pointer"
-			>
-				<X class="w-3.5 h-3.5" />
-			</button>
-		{/if}
+		<div class="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex items-center gap-0.5">
+			{#if hasQuery}
+				<button
+					type="button"
+					onclick={clearSearch}
+					aria-label="Clear search"
+					title="Clear search"
+					class="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-slate-700/70 transition-colors cursor-pointer"
+				>
+					<X class="w-3.5 h-3.5" />
+				</button>
+			{/if}
+			{#if hasMediaControls}
+				<PortalMediaSearchControls
+					{portal}
+					query={value}
+					{enableVoice}
+					{enableImage}
+					compact={true}
+					onQuery={(next) => (value = next)}
+				/>
+			{/if}
+		</div>
 	</div>
 
 	{#if showCountBadge}

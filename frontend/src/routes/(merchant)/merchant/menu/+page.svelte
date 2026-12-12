@@ -7,6 +7,7 @@
 	import { i18n, formatPrice, t} from '$lib/i18n/index.svelte.js';
 	import SmartProductImage from '$lib/components/shared/SmartProductImage.svelte';
 	import VerticalIcon from '$lib/components/shared/VerticalIcon.svelte';
+	import PortalMediaSearchControls from '$lib/components/shared/PortalMediaSearchControls.svelte';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Switch } from '$lib/components/ui/switch/index.js';
@@ -399,18 +400,28 @@
 					type="text"
 					bind:value={searchQuery}
 					placeholder={t('p4_search_dish_name_description_or_category')}
-					class="w-full h-9 pl-9 pr-8 rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white focus:border-[#5B4DFF] focus:outline-none text-xs"
+					class="w-full h-9 pl-9 {searchQuery ? 'pr-22' : 'pr-16'} rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white focus:border-[#5B4DFF] focus:outline-none text-xs"
 				/>
-				{#if searchQuery}
-					<button
-						type="button"
-						onclick={() => (searchQuery = '')}
-						class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
-						title={t('p4_clear')}
-					>
-						<X class="w-3.5 h-3.5" />
-					</button>
-				{/if}
+				<div class="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex items-center gap-0.5">
+					{#if searchQuery}
+						<button
+							type="button"
+							onclick={() => (searchQuery = '')}
+							class="p-1 text-slate-400 hover:text-slate-600 cursor-pointer"
+							title={t('p4_clear')}
+						>
+							<X class="w-3.5 h-3.5" />
+						</button>
+					{/if}
+					<PortalMediaSearchControls
+						portal="merchant"
+						query={searchQuery}
+						enableVoice={true}
+						enableImage={true}
+						compact={true}
+						onQuery={(next) => (searchQuery = next)}
+					/>
+				</div>
 			</div>
 
 			<select

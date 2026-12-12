@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
 	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
 	import {
 		Search,
 		X,
@@ -19,8 +20,10 @@
 	} from 'lucide-svelte';
 	import { api } from '$lib/api';
 	import { auth } from '$lib/stores/auth.svelte';
+	import { copilotStore } from '$lib/stores/copilot.svelte';
 	import { formatPrice } from '$lib/i18n/index.svelte.js';
 	import { SESSION_RESET_EVENT } from '$lib/utils/session-events';
+	import PortalMediaSearchControls from './PortalMediaSearchControls.svelte';
 
 	export interface CommandShortcut {
 		label: string;
@@ -144,6 +147,8 @@
 	let loading = $state(false);
 	let inputEl = $state<HTMLInputElement | null>(null);
 	let entityResults = $state<SearchResultItem[]>([]);
+	let mediaControls = $state<{ stopVoice: (cancel?: boolean) => void } | null>(null);
+	let visionBadge = $state<string | null>(null);
 
 	// Scoped session caches for merchant & rider client-side filtering (cleared on logout/switch)
 	let merchantCacheKey = '';
@@ -172,6 +177,8 @@
 		activeIndex = 0;
 		loading = false;
 		entityResults = [];
+		visionBadge = null;
+		mediaControls?.stopVoice(true);
 		merchantCacheKey = '';
 		merchantOrdersCache = [];
 		merchantMenuCache = [];
@@ -182,6 +189,8 @@
 
 	function closeModal() {
 		open = false;
+		visionBadge = null;
+		mediaControls?.stopVoice(true);
 		if (debounceTimer) {
 			clearTimeout(debounceTimer);
 			debounceTimer = null;
@@ -191,6 +200,15 @@
 			activeAbort = null;
 		}
 		loading = false;
+	}
+
+	function askKaziAi(q: string) {
+		const trimmed = (q || '').trim();
+		closeModal();
+		copilotStore.open();
+		if (trimmed) {
+			void copilotStore.sendMessage(trimmed, portal, page.url.pathname);
+		}
 	}
 
 	function rankScore(text: string, q: string): number {
@@ -639,6 +657,7 @@
 			window.removeEventListener('kazi:role-switched', onReset);
 			if (debounceTimer) clearTimeout(debounceTimer);
 			if (activeAbort) activeAbort.abort();
+			mediaControls?.stopVoice(true);
 		};
 	});
 </script>
@@ -676,6 +695,7 @@
 					oninput={(e) => {
 						const v = e.currentTarget.value;
 						query = v;
+						visionBadge = null;
 						activeIndex = 0;
 						scheduleSearch(v);
 					}}
@@ -687,6 +707,7 @@
 						type="button"
 						onclick={() => {
 							query = '';
+							visionBadge = null;
 							activeIndex = 0;
 							scheduleSearch('');
 							inputEl?.focus();
@@ -697,6 +718,24 @@
 						<X class="w-4 h-4" />
 					</button>
 				{/if}
+				<PortalMediaSearchControls
+					bind:this={mediaControls}
+					{portal}
+					{query}
+					enableVoice={true}
+					enableImage={true}
+					enableAi={true}
+					onQuery={(next, src) => {
+						query = next;
+						if (src === 'voice') visionBadge = null;
+						activeIndex = 0;
+						scheduleSearch(next);
+					}}
+					onVisionDetected={(info) => {
+						visionBadge = info?.summary || null;
+					}}
+					onAskAi={askKaziAi}
+				/>
 				<button
 					type="button"
 					onclick={closeModal}
@@ -705,6 +744,23 @@
 					ESC
 				</button>
 			</div>
+
+			{#if visionBadge}
+				<div class="flex items-center justify-between gap-2 px-4 py-1.5 bg-violet-50/80 dark:bg-[#5B4DFF]/10 border-b border-violet-100 dark:border-violet-900/40 text-[11px] font-semibold text-[#5B4DFF] dark:text-violet-300">
+					<span class="inline-flex items-center gap-1.5 truncate">
+						<Sparkles class="w-3.5 h-3.5 shrink-0" />
+						<span class="truncate">AI detected: "{visionBadge}"</span>
+					</span>
+					<button
+						type="button"
+						onclick={() => (visionBadge = null)}
+						class="text-violet-400 hover:text-violet-700 cursor-pointer shrink-0"
+						aria-label="Dismiss AI detection"
+					>
+						<X class="w-3 h-3" />
+					</button>
+				</div>
+			{/if}
 
 			<!-- Filter Pills -->
 			<div class="flex items-center gap-1.5 px-4 py-2.5 border-b border-slate-100 dark:border-slate-800 overflow-x-auto scrollbar-none">
@@ -790,6 +846,16 @@
 						<p class="text-xs text-slate-400">
 							Try an order number, customer phone, store name, product, or page name.
 						</p>
+						{#if query.trim()}
+							<button
+								type="button"
+								onclick={() => askKaziAi(query)}
+								class="mt-3 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#5B4DFF] to-indigo-600 hover:from-[#493CE8] hover:to-indigo-700 text-white text-xs font-bold shadow-xs cursor-pointer transition-all"
+							>
+								<Sparkles class="w-3.5 h-3.5" />
+								<span>Ask Kazi AI about "{query.trim()}"</span>
+							</button>
+						{/if}
 					</div>
 				{:else}
 					{#each groupedVisible as group (group.key)}
